@@ -929,7 +929,10 @@ public enum ToolSteps {
         for path in arguments where path.pathExtension == "swift" {
             guard let original = readText(copies[path] ?? path) else { continue }
             // Apps from Swift Playgrounds describe themselves with a module that only Apple's tools have.
-            let playground = PlaygroundApp.withDeclarations(original), text = playground ?? original
+            let declared = PlaygroundApp.withDeclarations(original)
+            // Some import a framework that only a Mac has, without a use for it. One with a use fails either way.
+            let onMac = (declared ?? original).replacing(#/(?m)^import (?:AppKit|CoreImage|CoreGraphics|UIKit|SwiftUI|Combine|ObjectiveC|os)[ \t]*$/#, with: "")
+            let playground = onMac == original ? nil : onMac, text = onMac
             // Packages offer less where there is no Darwin. Xcode reads manifests on a Mac, which has it.
             let shown = text.contains("canImport(Darwin)") && !text.contains("import Darwin")
                 ? text.replacingOccurrences(of: "canImport(Darwin)", with: "true             ") : nil

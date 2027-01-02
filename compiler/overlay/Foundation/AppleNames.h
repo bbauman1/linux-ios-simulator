@@ -359,8 +359,13 @@ extern NSNotificationName const NSUndoManagerDidCloseUndoGroupNotification;
 @interface NSError (AppleNames)
 @property(readonly, copy, nullable) NSString *helpAnchor;
 @end
-#if !defined(__swift__) && defined(__x86_64__)
+#ifndef __swift__
 #include <objc/runtime.h>
+// Apple's answer nil for nil. libobjc2's read from it.
+static inline id _Nullable SIMAssociatedObject(id _Nullable object, const void *_Nonnull key) { return object ? objc_getAssociatedObject(object, key) : nil; }
+#define objc_getAssociatedObject(object, key) SIMAssociatedObject(object, key)
+#endif
+#if !defined(__swift__) && defined(__x86_64__)
 // forwarding.S. A method with this implementation always goes to -forwardInvocation:.
 FOUNDATION_EXPORT id _objc_msgForward(id receiver, SEL selector, ...);
 FOUNDATION_EXPORT void _objc_msgForward_stret(id receiver, SEL selector, ...);

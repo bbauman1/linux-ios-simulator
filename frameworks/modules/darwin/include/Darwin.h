@@ -205,6 +205,7 @@ struct extern_proc {
   pid_t p_pid;
   char p_comm[17];
 };
+#define p_starttime p_un.__p_starttime
 struct eproc { pid_t e_ppid; };
 struct kinfo_proc { struct extern_proc kp_proc; struct eproc kp_eproc; };
 int sysctl(int *name, unsigned int name_length, void *old, size_t *old_length, void *new_value, size_t new_length);

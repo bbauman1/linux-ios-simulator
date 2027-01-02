@@ -19,7 +19,7 @@ UIKit for Objective-C is in `uikit/`. This folder has what larger Objective-C ap
 | Core Image | Loads, crops, turns, layers and draws pictures. Filters by name leave the picture as it is and say so in the log; detectors find nothing |
 | Accelerate | vImage for 8-bit, 4-channel pictures: scaling, box blur, color matrix, channel order, alpha, conversion from and to `CGImage` and 4:2:0 video planes |
 | AVFoundation, AVKit | A device without camera, microphone or codecs: access is denied, files have no tracks, players don't play, and exports fail with an error. `AVSampleBufferDisplayLayer` shows pictures |
-| Photos, PhotosUI | A library of the pictures in the folder `SIM_PHOTOS` names, or of eight drawn landscapes. Folders are albums. Pictures can be saved and deleted, albums can't be changed, and films are left out. `SIM_PHOTOS_ACCESS` = `allow`, `deny` or `limited` |
+| Photos, PhotosUI, AssetsLibrary | A library of the pictures in the folder `SIM_PHOTOS` names, or of eight drawn landscapes. Folders are albums. Pictures can be saved and deleted, albums can't be changed, and films are left out. `SIM_PHOTOS_ACCESS` = `allow`, `deny` or `limited` |
 | UniformTypeIdentifiers | 25 common types |
 | VideoToolbox | Decoding of H.264, HEVC, MPEG-4, AV1, VP9 and JPEG, also for `AVSampleBufferDisplayLayer`. It needs the system's libavcodec, libavutil and libswscale (FFmpeg) when it's built, and finds no decoder without them. No encoding |
 | Core Motion, Core Telephony, Vision, MediaPlayer, QuickLook | The names apps use most. No sensors, nothing found, empty views |

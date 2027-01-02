@@ -8,6 +8,7 @@ NS_ASSUME_NONNULL_BEGIN
 @class UIDeferredMenuElement;
 @class UIBarButtonItemGroup;
 typedef NS_ENUM(NSInteger, UIBarButtonItemStyle) { UIBarButtonItemStylePlain = 0, UIBarButtonItemStyleDone = 2, UIBarButtonItemStyleProminent = 2 };
+#define UIBarButtonItemStyleBordered ((UIBarButtonItemStyle)1)  // from before iOS 8; looks like a plain one
 typedef NS_ENUM(NSInteger, UIBarButtonSystemItem) {
   UIBarButtonSystemItemDone, UIBarButtonSystemItemCancel, UIBarButtonSystemItemEdit, UIBarButtonSystemItemSave, UIBarButtonSystemItemAdd,
   UIBarButtonSystemItemFlexibleSpace, UIBarButtonSystemItemFixedSpace, UIBarButtonSystemItemCompose, UIBarButtonSystemItemReply,
@@ -182,6 +183,12 @@ typedef NS_ENUM(NSInteger, UINavigationItemTitleAlignment) { UINavigationItemTit
 @end
 
 typedef NS_ENUM(NSInteger, UIBarPosition) { UIBarPositionAny, UIBarPositionBottom, UIBarPositionTop, UIBarPositionTopAttached };
+#ifndef __swift__  // names from before iOS 7
+typedef UIBarPosition UIToolbarPosition;
+#define UIToolbarPositionAny UIBarPositionAny
+#define UIToolbarPositionBottom UIBarPositionBottom
+#define UIToolbarPositionTop UIBarPositionTop
+#endif
 @protocol UIBarPositioning <NSObject>
 @property(nonatomic, readonly) UIBarPosition barPosition;
 @end

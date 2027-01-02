@@ -3950,6 +3950,27 @@ static void TestParts(void) {
   if (_turns++ < 3) _item.rightBarButtonItems = @[ [[UIBarButtonItem alloc] initWithTitle:[NSString stringWithFormat:@"Turn %d", _turns] style:UIBarButtonItemStylePlain target:nil action:nil] ];
 }
 @end
+// The main window of an app from before storyboards, and a helper object
+@interface PlainHelper : NSObject
+@property(nonatomic) BOOL decoded;
+@property(nonatomic, strong) UIWindow *window;
+@end
+@implementation PlainHelper
+// As with libraries that give every class this
+- (instancetype)initWithCoder:(NSCoder *)c { if ((self = [super init])) _decoded = YES; return self; }
+@end
+static void TestWindowsInNibs(void) {
+  NSDictionary *frame = @{@"frame" : @{@"rect" : @[ @0, @0, @320, @480 ]}};
+  NSArray *nodes = @[ @{@"class" : @"NSObject", @"customClass" : @"PlainHelper", @"id" : @"a", @"outlets" : @[ @{@"property" : @"window", @"destination" : @"b"} ]},
+                      @{@"class" : @"UIWindow", @"id" : @"b", @"create" : @{@"resizesToFullScreen" : @1}, @"properties" : frame}, @{@"class" : @"UIWindow", @"id" : @"c", @"properties" : frame} ];
+  NSArray *made = [[UINib nibWithData:[NSJSONSerialization dataWithJSONObject:@{@"objects" : nodes} options:0 error:NULL] bundle:nil] instantiateWithOwner:nil options:nil];
+  CHECK(made.count == 3);
+  if (made.count != 3) return;
+  PlainHelper *helper = made[0];
+  CHECK(!helper.decoded && helper.window == made[1]);
+  CHECK(CGRectEqualToRect([made[1] frame], UIScreen.mainScreen.bounds), "%g", [made[1] frame].size.height);
+  CHECK([made[2] frame].size.height == 480);
+}
 // What Interface Builder calls attributed text
 static void TestStyledTextInNibs(void) {
   NSDictionary *text = @{@"attributedString" : @[
@@ -4162,6 +4183,7 @@ static void TestLinks(void) {
   TestParts();
     TestBarThatChangesInLayout();
   TestStyledTextInNibs();
+  TestWindowsInNibs();
   TestChatFeedback(); TestLooseWindows(); TestEarlyBarLook();
     TestRefilling();
     TestBackTitles();
@@ -4934,7 +4956,7 @@ static void TestVeilsOfSwiftUIBars(void) {
   s.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
   s.contentInset = UIEdgeInsetsMake(160, 0, 100, 0);
   [vc.view addSubview:holder]; [holder addSubview:between]; [between addSubview:s];
-  [vc setContentScrollView:s];
+  [vc setContentScrollView:s forEdge:NSDirectionalRectEdgeAll];
   [(id<VeiledBars>)holder simVeilBars:[NSValue valueWithUIEdgeInsets:UIEdgeInsetsMake(160, 44, 100, 0)]];
   s.contentSize = CGSizeMake(402, 2000);
   s.contentOffset = CGPointMake(0, -160);
@@ -6540,6 +6562,14 @@ static void TestPods(void) {
   UIScrollView *s = [UIScrollView new];
   [root addSubview:t]; [s addSubview:in]; [root addSubview:s];
   CHECK(t.size == 7 && in.size == 9 && [t.backgroundColor isEqual:UIColor.redColor]);
+  // Only in dark mode, also when the mode changes later.
+  [Tag appearanceForTraitCollection:[UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleDark]].size = 8;
+  Tag *day = [Tag new], *night = [Tag new];
+  night.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+  [root addSubview:day]; [root addSubview:night];
+  CHECK(day.size == 7 && night.size == 8, "%d %d", (int)day.size, (int)night.size);
+  day.overrideUserInterfaceStyle = UIUserInterfaceStyleDark; night.overrideUserInterfaceStyle = UIUserInterfaceStyleLight;
+  CHECK(day.size == 8 && night.size == 7, "%d %d", (int)day.size, (int)night.size);
   __unused int nothing;
 }
 
@@ -7197,6 +7227,25 @@ static void TestPresentationMotion(void) {
 @end
 @implementation OwnLabel
 @end
+// Names from before iOS 9, which older Objective-C libraries still use.
+@interface OldNamesLabel : UILabel
+@end
+@implementation OldNamesLabel
+@end
+@interface OldNamesBox : UIView
+@end
+@implementation OldNamesBox
+@end
+static void TestNamesBeforeIOS9(void) {
+  [OldNamesLabel appearanceWhenContainedIn:OldNamesBox.class, nil].textColor = UIColor.redColor;
+  UIView *root = FreshRoot();
+  OldNamesBox *box = [OldNamesBox new];
+  OldNamesLabel *inside = [OldNamesLabel new], *outside = [OldNamesLabel new];
+  [box addSubview:inside]; [root addSubview:box]; [root addSubview:outside];
+  CHECK([inside.textColor isEqual:UIColor.redColor] && ![outside.textColor isEqual:UIColor.redColor]);
+  CHECK(UIToolbarPositionAny == UIBarPositionAny && UIBarMetricsLandscapePhone == UIBarMetricsCompact);
+  CHECK(UIColor.underPageBackgroundColor);
+}
 static void TestAppearanceOrder(void) {
   UIWindow *before = nil, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
   for (UIWindow *x in UIApplication.sharedApplication.windows) if (x.isKeyWindow) before = x;
@@ -7477,6 +7526,12 @@ static void TestGuideFrames(void) {
   CHECK(CGRectEqualToRect(none.safeAreaLayoutGuide.layoutFrame, CGRectZero));
 }
 static void TestRefresh(NSString *root) {
+  // A storyboard sets it before the table is there, which must not make one.
+  UITableViewController *early = [UITableViewController new];
+  UIRefreshControl *waiting = [UIRefreshControl new];
+  early.refreshControl = waiting;
+  CHECK(!early.isViewLoaded && early.refreshControl == waiting);
+  CHECK(early.tableView.refreshControl == waiting && early.refreshControl == waiting);
   for (int large = 0; large < 2; large++) {
     UITableViewController *page = [UITableViewController new];
     RowsSource *rows = [RowsSource new];
@@ -8226,6 +8281,116 @@ static UITableViewController *RowsPage(NSString *title, RowsSource *rows) {
   return @[ a ];
 }
 @end
+// Rows and titles that say their own size, without constraints, and buttons whose title and color came the old way.
+@interface SaysHeight : UITableViewCell
+@end
+@implementation SaysHeight
+- (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(s.width, 61); }
+@end
+@interface SaysFitting : UITableViewCell
+@end
+@implementation SaysFitting
+- (CGSize)systemLayoutSizeFittingSize:(CGSize)s withHorizontalFittingPriority:(UILayoutPriority)x verticalFittingPriority:(UILayoutPriority)y {
+  CGSize r = [super systemLayoutSizeFittingSize:s withHorizontalFittingPriority:x verticalFittingPriority:y]; r.height += 30; return r;
+}
+@end
+@interface SaysTitle : UITableViewHeaderFooterView
+@end
+@implementation SaysTitle
+- (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(s.width, 47); }
+@end
+@interface SizedRows : NSObject <UITableViewDataSource, UITableViewDelegate>
+@end
+@implementation SizedRows
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return 3; }
+- (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p {
+  UITableViewCell *c = [@[ SaysHeight.class, SaysFitting.class, UITableViewCell.class ][p.row] new];
+  if (p.row) c.textLabel.text = @"Text"; else [c.contentView addSubview:[UIView new]];
+  return c;
+}
+- (UIView *)tableView:(UITableView *)t viewForHeaderInSection:(NSInteger)s { return [SaysTitle new]; }
+@end
+// What a presentation controller dims alongside, also when the page holds a navigation controller with a transition of its own.
+@interface Dimmer : UIPresentationController { @public UIView *dim; }
+@end
+@implementation Dimmer
+- (void)presentationTransitionWillBegin {
+  dim = [[UIView alloc] initWithFrame:self.containerView.bounds]; dim.alpha = 0;
+  [self.containerView addSubview:dim];
+  (void)self.presentedViewController.childViewControllers.firstObject.view.subviews;
+  [self.containerView layoutIfNeeded];
+  [self.presentingViewController.transitionCoordinator animateAlongsideTransition:^(id x) { self->dim.alpha = 1; } completion:nil];
+}
+@end
+@interface DimmedPage : UIViewController <UIViewControllerTransitioningDelegate> { @public Dimmer *dimmer; }
+@end
+@implementation DimmedPage
+- (void)viewDidLoad {
+  [super viewDidLoad];
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:[UIViewController new]];
+  [self addChildViewController:n]; [self.view addSubview:n.view]; [n didMoveToParentViewController:self];
+}
+- (UIPresentationController *)presentationControllerForPresentedViewController:(UIViewController *)a presentingViewController:(UIViewController *)b sourceViewController:(UIViewController *)c {
+  return dimmer = [[Dimmer alloc] initWithPresentedViewController:a presentingViewController:b];
+}
+@end
+@interface PaintedBar : UINavigationBar @end
+@implementation PaintedBar @end
+// What an app gives a bar itself counts more than what it gives all bars.
+static void TestOwnBarColors(void) {
+  for (id x in @[ [UIView new], [UIBarButtonItem new], [UIImage new] ]) { [x setAccessibilityIdentifier:@"n"]; CHECK([x conformsToProtocol:@protocol(UIAccessibilityIdentification)] && [[x accessibilityIdentifier] isEqual:@"n"], "%@", x); }
+  PaintedBar *all = [PaintedBar appearance];
+  all.tintColor = UIColor.brownColor; all.scrollEdgeAppearance = nil; all.barTintColor = UIColor.greenColor;
+  PaintedBar *bar = [[PaintedBar alloc] initWithFrame:CGRectMake(0, 50, 300, 44)], *plain = [[PaintedBar alloc] initWithFrame:CGRectMake(0, 100, 300, 44)];
+  bar.standardAppearance.backgroundColor = UIColor.blueColor; bar.scrollEdgeAppearance = bar.standardAppearance; bar.tintColor = UIColor.whiteColor;
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 300, 300)]; w.hidden = NO;
+  [w addSubview:bar]; [w addSubview:plain];
+  CHECK([bar.scrollEdgeAppearance.backgroundColor isEqual:UIColor.blueColor] && [bar.tintColor isEqual:UIColor.whiteColor] && [bar.barTintColor isEqual:UIColor.greenColor]);
+  CHECK([plain.tintColor isEqual:UIColor.brownColor] && !plain.scrollEdgeAppearance);
+  w.hidden = YES;
+}
+static void TestOwnSizes(void) {
+  UIView *root = FreshRoot();
+  SizedRows *d = [SizedRows new];
+  UITableView *t = [[UITableView alloc] initWithFrame:CGRectMake(0, 100, root.bounds.size.width, 600) style:UITableViewStyleGrouped];
+  t.dataSource = d; t.delegate = d;
+  [root addSubview:t]; SIMHostAdvance(0.1);
+  CGFloat plain = [t rectForRowAtIndexPath:[NSIndexPath indexPathForRow:2 inSection:0]].size.height;
+  NEAR([t rectForHeaderInSection:0].size.height, 47, 0.01);
+  NEAR([t rectForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]].size.height, 61, 0.01);
+  NEAR([t rectForRowAtIndexPath:[NSIndexPath indexPathForRow:1 inSection:0]].size.height, plain + 30, 0.34);
+
+  UIButton *b = [UIButton new];
+  b.configuration = UIButtonConfiguration.plainButtonConfiguration;
+  [b setTitle:@"Go" forState:UIControlStateNormal];
+  [b setTitleColor:UIColor.whiteColor forState:UIControlStateNormal]; [b setTitleColor:UIColor.redColor forState:UIControlStateDisabled];
+  [root addSubview:b]; SIMHostAdvance(0.1);
+  CHECK([b.titleLabel.textColor isEqual:UIColor.whiteColor], "%@", b.titleLabel.textColor);
+  b.enabled = NO; SIMHostAdvance(0.1);
+  CHECK([b.titleLabel.textColor isEqual:UIColor.redColor], "%@", b.titleLabel.textColor);
+  UIButtonConfiguration *c = [b.configuration copy]; c.baseForegroundColor = UIColor.greenColor; b.configuration = c; b.enabled = YES; SIMHostAdvance(0.1);
+  CHECK([b.titleLabel.textColor isEqual:UIColor.whiteColor], "%@", b.titleLabel.textColor);
+  c.baseForegroundColor = nil; c.title = @"Own"; b.configuration = c; SIMHostAdvance(0.1);
+  CHECK(![b.titleLabel.textColor isEqual:UIColor.whiteColor] && [b.currentTitleColor isEqual:UIColor.whiteColor]);
+
+  // A solid toolbar that appears later covers the screen down to its edge.
+  UIViewController *page = [UIViewController new];
+  UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:page];
+  gWindow.rootViewController = nav; SIMHostAdvance(0.1);
+  nav.toolbar.translucent = NO; [nav.toolbar layoutIfNeeded];
+  nav.toolbarHidden = NO; SIMHostAdvance(0.5);
+  UIView *back = nav.toolbar.subviews.firstObject;
+  if (SIMSystemVersion() < 26) NEAR(CGRectGetMaxY([back convertRect:back.bounds toView:nil]), gWindow.bounds.size.height, 0.01);
+
+  DimmedPage *dimmed = [DimmedPage new];
+  dimmed.modalPresentationStyle = UIModalPresentationCustom; dimmed.transitioningDelegate = dimmed;
+  [nav presentViewController:dimmed animated:YES completion:nil]; SIMHostAdvance(1);
+  CHECK(dimmed->dimmer && dimmed->dimmer->dim.alpha == 1);
+  CHECK(!nav.transitionCoordinator && !dimmed.transitionCoordinator);
+  [nav dismissViewControllerAnimated:NO completion:nil]; SIMHostAdvance(0.5);
+
+  CHECK([[UITableView new] numberOfRowsInSection:0] == 0);
+}
 static void TestTableMembers(NSString *dir) {
   LettersPage *m = [LettersPage new];
   UITableViewController *page = [[UITableViewController alloc] initWithStyle:UITableViewStylePlain];
@@ -10563,7 +10728,7 @@ static void TestLayerKinds(NSString *dir) {
   }
   CATextLayer *wrap = [CATextLayer layer];
   wrap.frame = CGRectMake(240, 60, 130, 110);
-  wrap.string = @"Several centred lines in bold"; wrap.font = [UIFont boldSystemFontOfSize:1]; wrap.fontSize = 20; wrap.wrapped = YES;
+  wrap.string = @"Several centred lines in bold"; wrap.font = (__bridge const void *)[UIFont boldSystemFontOfSize:1]; wrap.fontSize = 20; wrap.wrapped = YES;
   wrap.alignmentMode = kCAAlignmentCenter; wrap.foregroundColor = UIColor.redColor.CGColor;
   [root.layer addSublayer:wrap];
   CATextLayer *middle = [CATextLayer layer];
@@ -10703,6 +10868,11 @@ static void TestServices(NSString *dir) {
   link.enabled = YES;
   SIMHostAdvance(0.5);
   CHECK(ticks >= 28 && ticks <= 32);
+  link.preferredFrameRateRange = CAFrameRateRangeMake(10, 20, 15);
+  ticks = 0;
+  SIMHostAdvance(1);
+  CHECK(ticks >= 14 && ticks <= 16);
+  link.preferredFrameRateRange = CAFrameRateRangeDefault;
   [v removeFromSuperview];
   int before = ticks;
   SIMHostAdvance(0.2);
@@ -12877,7 +13047,8 @@ static void TestSharingOnAPad(void) {
   CGRect at = [copy convertRect:copy.bounds toView:copy.superview];
   CHECK(copy && !Spoken(share.view, @"Close") && (SIMSystemVersion() >= 26 ? fabs(CGRectGetMidX(at) - 58.5) < 0.6 && at.origin.y == 241.5 : at.origin.x == 16 && at.origin.y == 200 && at.size.width == 343 && at.size.height == 50));
   __block UIActivityType chosen = nil;
-  share.completionWithItemsHandler = ^(UIActivityType t, BOOL done, NSArray *r, NSError *x) { if (done) chosen = t; };
+  if (SIMSystemVersion() >= 26) share.completionWithItemsHandler = ^(UIActivityType t, BOOL done, NSArray *r, NSError *x) { if (done) chosen = t; };
+  else share.completionHandler = ^(UIActivityType t, BOOL done) { if (done) chosen = t; };
   [copy sendActionsForControlEvents:UIControlEventTouchUpInside];
   SIMHostAdvance(1);
   CHECK([chosen isEqual:UIActivityTypeCopyToPasteboard] && [UIPasteboard.generalPasteboard.string isEqual:@"Hello"] && !page.presentedViewController);
@@ -13608,7 +13779,7 @@ int main(int argc, char **argv) {
     TestCommonNames();
     TestGeometryText();
     TestOwnViewsBesideLabels(); TestAnchorsInReusedRows(); TestLateAlertActions(); TestOwnBars(); TestBarButtonWithoutTarget(); TestBarHiddenByApp(); TestInsetBeforeFirstLayout(); TestTurnedCells(); TestOwnDealloc(); TestBarRegions(); TestDynamicRangeNames(); TestRestlessLayout(); TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestReleasedWindows(); TestReleasedFields(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestNamesBeforeIOS9(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir); TestOwnSizes(); TestOwnBarColors();
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
       TestNextPageWhileOneLeaves();
     TestCollectionMembers(dir);

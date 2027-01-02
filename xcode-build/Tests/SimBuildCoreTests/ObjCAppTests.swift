@@ -230,6 +230,22 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
     }
 }
 
+/// Objective-C finds a framework that is written in Swift alone with `@import`.
+@Test func swiftFrameworksHaveAModuleMap() throws {
+    let output = FileManager.default.temporaryDirectory.appendingPathComponent("kit-\(UUID().uuidString)").path
+    defer { try? FileManager.default.removeItem(atPath: output) }
+    let load = LoadOptions(context: SettingsContext(configuration: "Debug"), locations: BuildLocations(root: output))
+    let graph = try Workspace.load(URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Sampler").path, options: load)
+    let kit = try #require(graph.targets["Sampler/Kit"])
+    kit.settings.set("DEFINES_MODULE", "YES")
+    var toolchain = Toolchain()
+    toolchain.objcInterop = true
+    let plan = try Planner(graph: graph, load: LoadOptions(context: load.context, locations: load.locations, toolchain: toolchain), options: PlanOptions(tool: "simbuild")).plan(targets: [kit.id])
+    let copy = try #require(plan.tasks.first { $0.command.last?.hasSuffix("Kit.framework/Modules/module.modulemap") == true })
+    let text = try String(contentsOfFile: copy.command[copy.command.count - 2], encoding: .utf8)
+    #expect(text.hasPrefix("framework module Kit {\n  header \"Kit-Swift.h\""))
+}
+
 /// A framework that only an app's Objective-C imports: its library is named in the object, not in a link flag.
 @Test func librariesThatObjectsName() throws {
     let folder = NSTemporaryDirectory() + "linked-" + UUID().uuidString

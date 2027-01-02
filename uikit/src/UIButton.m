@@ -186,7 +186,7 @@ static const CGFloat kMarkRoom = 49.0 / 3;
 - (UIColor *)titleShadowColorForState:(UIControlState)s { return _shadows[@(s)] ?: _shadows[@0]; }
 - (UIColor *)currentTitleShadowColor { return [self titleShadowColorForState:self.state]; }
 - (UIColor *)currentTitleColor {
-  if (_configuration) return [self simForeground];
+  if (_configuration) return _colors[@(self.state)] ?: _colors[@0] ?: [self simForeground];  // also where the title doesn't take it
   UIColor *c = _colors[@(self.state)] ?: _colors[@0];
   if (c) return c;
   if (_buttonType == UIButtonTypeCustom) return UIColor.whiteColor;
@@ -303,6 +303,11 @@ static const CGFloat kMarkRoom = 49.0 / 3;
 }
 // Behind an alert or a sheet, grey buttons look as if they were off. Measured on iOS 18.0; tinted ones are assumed to.
 - (BOOL)simFaint { return !self.enabled || (self.tintAdjustmentMode == UIViewTintAdjustmentModeDimmed && (_configuration.simLook == Gray || _configuration.simLook == Tinted) && !_configuration.baseBackgroundColor); }
+// With a configuration, setTitleColor: colors a title that came from setTitle:, and not the configuration's own. Measured on iOS 18.0 and 27.2.
+- (UIColor *)simOwnColor {
+  if (!_colors.count || _configuration.title || _configuration.attributedTitle) return nil;
+  return _colors[@(self.state)] ?: self.enabled ? _colors[@0] : nil;
+}
 - (UIColor *)simForeground {
   UIButtonConfiguration *c = _configuration;
   if (self.simFaint && (!self.enabled || !c.baseForegroundColor)) return UIColor.tertiaryLabelColor;
@@ -378,7 +383,7 @@ UIColor *SIMOffOnGlass(UIColor *tint, UITraitCollection *t) {
   if (_shownMenu) color = c.simLook == Filled ? [color colorWithAlphaComponent:0.44] : [self simFaded:color];
   _label.numberOfLines = c.titleLineBreakMode > NSLineBreakByCharWrapping ? 1 : 0;
   _label.lineBreakMode = c.titleLineBreakMode;
-  _label.attributedText = [self simText:self.simTitle rich:self.simRich font:f color:color transformer:c.titleTextAttributesTransformer];
+  _label.attributedText = [self simText:self.simTitle rich:self.simRich font:f color:self.simOwnColor ?: color transformer:c.titleTextAttributesTransformer];
   if (self.simTitle.length) [self simPut:_label]; else [_label removeFromSuperview];
   if (c.subtitle.length) {
     if (!_sub) { _sub = [UILabel new]; _sub.isAccessibilityElement = NO; _sub.numberOfLines = 0; }

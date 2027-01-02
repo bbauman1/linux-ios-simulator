@@ -120,6 +120,11 @@ final class Ticks: NSObject { @objc func tick(_ link: CADisplayLink) {} }
     card.accessibilityIdentifier = "card"; check((object as? any UIAccessibilityIdentification)?.accessibilityIdentifier == "card", "and read as one")
     let page = Page(); page.view.addSubview(card)
     page.setContentScrollView(grid, for: .top); check(page.contentScrollView(for: .top) === grid && page.contentScrollView(for: .bottom) == nil, "content scroll view")
+    page.setContentScrollView(nil); check(page.contentScrollView(for: .top) == nil, "no content scroll view")
+    let pointed = UIButton(); pointed.pointerStyleProvider = { b, _, _ in UIPointerStyle(effect: .lift(UITargetedPreview(view: b))) }
+    check(pointed.pointerStyleProvider != nil, "a button's pointer")
+    let part = UIPointerRegion(rect: .zero, identifier: 3); check(part.identifier == AnyHashable(3) && UIPointerRegion(rect: .zero).identifier == nil, "a part's number")
+    let wide = UITraitCollection { traits in traits.horizontalSizeClass = .regular }; check(wide.horizontalSizeClass == .regular, "traits from a closure")
     page.addKeyCommand(UIKeyCommand(input: "k", modifierFlags: .command, action: #selector(Page.toggleBoldface(_:)))); check(page.keyCommands?.count == 1, "key commands")
     check(page.activePresentationController == nil, "presentation")
     let x = UIView(), y = UIView(); page.view.addSubview(x); page.view.addSubview(y)

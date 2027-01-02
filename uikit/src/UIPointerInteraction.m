@@ -12,10 +12,10 @@
 - (void)invalidate {}
 @end
 @implementation UIPointerRegion
-+ (instancetype)regionWithRect:(CGRect)r identifier:(id<NSObject>)i { UIPointerRegion *p = [self new]; p->_rect = r; p->_identifier = i; return p; }
++ (instancetype)regionWithRect:(CGRect)r identifier:(id)i { UIPointerRegion *p = [self new]; p->_rect = r; p->_identifier = i; return p; }
 - (id)copyWithZone:(NSZone *)z { UIPointerRegion *p = [[self class] regionWithRect:_rect identifier:_identifier]; p.latchingAxes = _latchingAxes; return p; }
 - (BOOL)isEqual:(id)o { return [o isKindOfClass:[UIPointerRegion class]] && CGRectEqualToRect(_rect, [o rect]) && (_identifier == [o identifier] || [_identifier isEqual:[o identifier]]); }
-- (NSUInteger)hash { return (NSUInteger)(_rect.origin.x * 31 + _rect.origin.y) ^ _identifier.hash; }
+- (NSUInteger)hash { return (NSUInteger)(_rect.origin.x * 31 + _rect.origin.y) ^ [_identifier hash]; }
 @end
 @implementation UIPointerEffect
 + (instancetype)effectWithPreview:(UITargetedPreview *)p { UIPointerEffect *e = [self new]; e->_preview = [p copy]; return e; }

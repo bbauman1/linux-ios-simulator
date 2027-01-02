@@ -21,7 +21,7 @@ Each scene has `controller` (id), `objects` and `placeholders`. A controller of 
 | --- | --- |
 | `id` | What other objects refer to |
 | `class`, `customClass`, `customModule` | UIKit's class, and the app's. Swift classes are `customModule.customClass` |
-| `create` | Values needed when the object is made: `buttonType`, table and cell `style`, `systemItem`, `blurEffectStyle`, `vibrancyEffectStyle` |
+| `create` | Values needed when the object is made: `buttonType`, table and cell `style`, `systemItem`, `blurEffectStyle`, `vibrancyEffectStyle`, a window's `resizesToFullScreen`, and the `nibName` of a controller whose view is in another file |
 | `properties` | Set through key paths. Apply in alphabetical order, so that a slider gets its limits before its value |
 | `subviews`, `arrangedSubviews` | Objects. One with `existing` configures the view that the cell has under that name |
 | `priorities` | `horizontalHugging`, `verticalHugging`, `horizontalResistance`, `verticalResistance` |

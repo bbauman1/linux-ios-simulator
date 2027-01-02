@@ -634,7 +634,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 - (NSString *)simAccessibilityRole { return @"scrollView"; }
 #pragma mark Queries
 - (NSInteger)numberOfSections { [self simLoad]; return (NSInteger)_sections.count; }
-- (NSInteger)numberOfRowsInSection:(NSInteger)s { [self simLoad]; return _sections[s]->count; }
+- (NSInteger)numberOfRowsInSection:(NSInteger)s { [self simLoad]; return !_sections.count && !self.simSource ? 0 : _sections[s]->count; }  // before there is a data source, none
 - (CGRect)rectForRowAtIndexPath:(NSIndexPath *)p {
   [self simLoad];
   if (p.section >= (NSInteger)_sections.count || p.row >= _sections[p.section]->count) return CGRectZero;

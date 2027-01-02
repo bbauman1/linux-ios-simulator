@@ -182,7 +182,7 @@ out = {k: stock[k] for k in ('hostSwift', 'hostSwiftc', 'metalCompiler', 'compil
     # For plain C and C++. fcntl refuses F_FULLFSYNC, and callers fall back to fsync. Apple's headers declare strdup and the like also with -std=c11.
     'clangFlags': ['-DF_FULLFSYNC=51', '-D_DEFAULT_SOURCE', '-fblocks'],
     # What an Objective-C exception's type starts with, by its name on Apple's systems. Crash reporters compare with it.
-    'objcFlags': [*defines, '-Dobjc_ehtype_vtable=_ZTVN7gnustep7libobjc22__objc_class_type_infoE', '-fexceptions', '-fobjc-exceptions', '-Wno-c++11-narrowing',  # pthread_t is a pointer on Apple's systems and a number here, so a 0 for it can be narrowed
+    'objcFlags': [*defines, '-Dobjc_ehtype_vtable=_ZTVN7gnustep7libobjc22__objc_class_type_infoE', '-fexceptions', '-fobjc-exceptions', '-Wno-error=int-conversion', '-Wno-c++11-narrowing',  # pthread_t is a pointer on Apple's systems and a number here, so a 0 for it can be narrowed
                   '-fconstant-string-class=NSConstantString',
                   *(['-include', headers + '/SIMFoundation.h'] if extra else [])],
     'moduleSearchPaths': [s + '/overlay/include', s + '/overlay/essentials'], 'headerSearchPaths': [s + '/overlay/include', s + '/overlay/essentials', s + '/overlay/stand-ins/include', *([headers] if extra else [])],

@@ -41,6 +41,9 @@ UIColor *SIMAccentColor(void) {
 }
 // On glass, iOS 27.2 changes the system's colours with what is behind. The lighter grays aren't measured.
 - (BOOL)simFollowsGlass { return _followsGlass && SIMSystemVersion() >= 26; }
++ (UIColor *)viewFlipsideBackgroundColor { return [self colorWithRed:0.12 green:0.13 blue:0.14 alpha:1]; }
++ (UIColor *)scrollViewTexturedBackgroundColor { return [self colorWithRed:0.44 green:0.45 blue:0.48 alpha:1]; }
++ (UIColor *)underPageBackgroundColor { return [self colorWithWhite:0.71 alpha:1]; }
 + (UIColor *)groupTableViewBackgroundColor { return self.systemGroupedBackgroundColor; }
 + (UIColor *)colorWithPatternImage:(UIImage *)i { return [[self alloc] initWithPatternImage:i]; }
 - (instancetype)initWithPatternImage:(UIImage *)i {

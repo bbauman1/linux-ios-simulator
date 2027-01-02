@@ -175,13 +175,14 @@ PART(UITabBarItemAppearance, compactInlineLayoutAppearance, setCompactInlineLayo
 @end
 
 #pragma mark Bars
+static char kStandard, kEdge, kCompact, kCompactEdge, kGiven;
 static void Store(id owner, const void *key, UIBarAppearance *a) {
+  if (key == &kStandard) objc_setAssociatedObject(owner, &kGiven, a ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
   a = [a copy];
   SetParent(a, owner);
   objc_setAssociatedObject(owner, key, a, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
   [owner simAppearanceChanged];
 }
-static char kStandard, kEdge, kCompact, kCompactEdge;
 static id Standard(id owner, Class cls) {
   id a = objc_getAssociatedObject(owner, &kStandard);
   if (!a) { a = [cls new]; SetParent(a, owner); objc_setAssociatedObject(owner, &kStandard, a, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
@@ -220,6 +221,11 @@ SLOT(UITabBarAppearance, standardAppearance, setStandardAppearance, kStandard)
 SLOT(UITabBarAppearance, scrollEdgeAppearance, setScrollEdgeAppearance, kEdge)
 @end
 
+// Whether a bar was given this appearance. Reading the standard one makes one, which doesn't count.
+BOOL SIMBarWasGiven(id bar, SEL getter) {
+  const void *k = getter == @selector(standardAppearance) ? &kGiven : getter == @selector(scrollEdgeAppearance) ? &kEdge : getter == @selector(compactAppearance) ? &kCompact : getter == @selector(compactScrollEdgeAppearance) ? &kCompactEdge : NULL;
+  return k && objc_getAssociatedObject(bar, k);
+}
 UIBarAppearance *SIMBarLook(id bar, id item, BOOL under) {
 #define HAS(o, k) (o ? objc_getAssociatedObject(o, &k) : nil)
   UIBarAppearance *standard = HAS(item, kStandard) ?: HAS(bar, kStandard);

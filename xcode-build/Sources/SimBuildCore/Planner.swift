@@ -748,6 +748,10 @@ public final class Planner {
                                    layout.intermediates.appending(path: "module.modulemap"))
             result.outputs.append(planCopy(source, to: map, layout, inputs: []))
             result.hasModule = true
+        } else if hasSwift, toolchain.objcInterop {
+            // Written in Swift alone: Objective-C code finds it with `@import` too.
+            let text = "framework module \(target.moduleName) {\n  header \"\(settings.string("SWIFT_OBJC_INTERFACE_HEADER_NAME"))\"\n  requires objc\n}\n"
+            result.outputs.append(planCopy(try write(text, layout.intermediates.appending(path: "module.modulemap")), to: map, layout, inputs: []))
         }
         return result
     }
@@ -1257,9 +1261,10 @@ public final class Planner {
         if !host, isCxx, !toolchain.objcInterop, target.sources.contains(where: { $0.path.pathExtension == "mm" }) { arguments += ["-include", "cmath"] }
         // abseil itself is built for Linux, but the C++ above expects this destructor outside of the header, as on Apple's systems.
         if isCxx, toolchain.objcInterop, source.path.hasSuffix("/absl/synchronization/mutex.cc") { arguments.append("-DABSL_BUILD_DLL=1") }
-        arguments += settings.list("OTHER_CFLAGS").filter { !["-ObjC", "$(inherited)"].contains($0) }
+        // CocoaPods turned this off for apps from before iOS 6. Queues are always objects here, and the other frameworks' headers rely on it.
+        arguments += settings.list("OTHER_CFLAGS").filter { !["-ObjC", "$(inherited)", "-DOS_OBJECT_USE_OBJC=0"].contains($0) }
         if isCxx { arguments += settings.list("OTHER_CPLUSPLUSFLAGS").filter { !settings.list("OTHER_CFLAGS").contains($0) } }
-        arguments += source.flags
+        arguments += source.flags.filter { $0 != "-DOS_OBJECT_USE_OBJC=0" }
         add("Compile \(source.path.lastPathComponent)", arguments, inputs: [source.path] + inputs, outputs: [base + ".o"],
             dependencyFile: base + ".d")
         return base + ".o"
@@ -1406,6 +1411,8 @@ public final class Planner {
         if !key.host {
             if !toolchain.targetTriple.isEmpty { arguments += ["-target", toolchain.targetTriple] }
             arguments += toolchain.linkFlags
+            // Every app gets these from libSystem on iOS. Swift's libraries bring them along, but an app without Swift has none of those.
+            arguments += ["-Xlinker", "--as-needed", "-ldispatch", "-lm", "-Xlinker", "--no-as-needed"]
             for path in toolchain.librarySearchPaths { arguments += ["-L", path, "-Xlinker", "-rpath", "-Xlinker", path] }
         }
         // A module can name a library that a framework here already holds. Apple's linker shrugs when it can't find one; ours has to find it.

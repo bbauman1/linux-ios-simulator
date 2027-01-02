@@ -70,11 +70,14 @@ extension UISheetPresentationController {
 
 // UITableView.appearance() and the like. UIKit answers with a stand-in that records what is set on it.
 extension UIAppearance where Self: _SIMObject {
-    public static func appearance() -> Self { appearance(whenContainedInInstancesOf: []) }
-    public static func appearance(whenContainedInInstancesOf containers: [any UIAppearanceContainer.Type]) -> Self {
-        let c = _classes.objc(for: Self.self), s = so_sel("appearanceWhenContainedInInstancesOfClasses:")
+    public static func appearance() -> Self { _stand(nil, []) }
+    public static func appearance(whenContainedInInstancesOf containers: [any UIAppearanceContainer.Type]) -> Self { _stand(nil, containers) }
+    public static func appearance(for trait: UITraitCollection) -> Self { _stand(trait, []) }
+    public static func appearance(for trait: UITraitCollection, whenContainedInInstancesOf containers: [any UIAppearanceContainer.Type]) -> Self { _stand(trait, containers) }
+    static func _stand(_ trait: UITraitCollection?, _ containers: [any UIAppearanceContainer.Type]) -> Self {
+        let c = _classes.objc(for: Self.self), s = so_sel("appearanceForTraitCollection:whenContainedInInstancesOfClasses:")
         let list = _list(containers.compactMap { $0 as? AnyClass }) { _classes.objc(for: $0) }
-        let proxy = unsafeBitCast(so_class_lookup(c, s), to: (@convention(c) (_P, _P, _P) -> _P?).self)(c, s, list)!
+        let proxy = unsafeBitCast(so_class_lookup(c, s), to: (@convention(c) (_P, _P, _P?, _P) -> _P?).self)(c, s, trait?._o, list)!
         // Only UIKit's own classes can wrap an existing object, so an app's subclass gets a view that nobody sees
         guard let known = _classes.byClass[c], let view = _adopting(_Pending(type: known.type, object: proxy, isInitialized: true), { so_retain(proxy); return known.make() }) as? Self else { return _new(Self.self) as! Self }
         return view

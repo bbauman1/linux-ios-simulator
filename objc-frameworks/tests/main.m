@@ -77,6 +77,12 @@ static void Core(void) {
   CGFloat f = 2.5, out = 0;
   CFNumberRef n = CFNumberCreate(NULL, kCFNumberCGFloatType, &f);
   CHECK(CFNumberGetValue(n, kCFNumberCGFloatType, &out) && out == 2.5);
+  CHECK(CFNumberGetType(n) == kCFNumberFloat64Type && CFNumberIsFloatType(n) && CFNumberGetType((__bridge CFNumberRef)@7) == kCFNumberSInt32Type);
+  CFMutableDataRef bytes = CFDataCreateMutable(NULL, 0);
+  CFDataAppendBytes(bytes, (const UInt8 *)"abcd", 4);
+  CFDataReplaceBytes(bytes, CFRangeMake(1, 2), (const UInt8 *)"XYZ", 3);
+  CHECK(CFDataGetLength(bytes) == 5 && !memcmp(CFDataGetBytePtr(bytes), "aXYZd", 5) && TRUE);
+  CFRelease(bytes);
   CHECK(kCFNull == (__bridge CFNullRef)NSNull.null);
   CFRelease(s); CFRelease(d); CFRelease(n);
   // Keys are kept, not copied, so any object will do. Without callbacks they are bare pointers.

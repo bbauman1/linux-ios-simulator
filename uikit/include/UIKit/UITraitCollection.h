@@ -41,7 +41,7 @@ typedef NS_ENUM(NSInteger, UIImageDynamicRange) { UIImageDynamicRangeUnspecified
 /// Later collections win.
 + (UITraitCollection *)traitCollectionWithTraitsFromCollections:(NSArray<UITraitCollection *> *)collections;
 - (BOOL)containsTraitsInCollection:(nullable UITraitCollection *)other;
-+ (UITraitCollection *)traitCollectionWithTraits:(void (NS_NOESCAPE ^)(id<UIMutableTraits> traits))mutations NS_REFINED_FOR_SWIFT;
++ (UITraitCollection *)traitCollectionWithTraits:(void (NS_NOESCAPE ^)(id<UIMutableTraits> traits))mutations NS_SWIFT_UNAVAILABLE("Swift has init(mutations:)");
 - (UITraitCollection *)traitCollectionByModifyingTraits:(void (NS_NOESCAPE ^)(id<UIMutableTraits> traits))mutations NS_REFINED_FOR_SWIFT;
 /// For Swift, by the name of the property or of the app's own trait.
 - (nullable id)simValue:(NSString *)trait;

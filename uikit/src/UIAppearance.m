@@ -1,10 +1,11 @@
 #define _GNU_SOURCE
 // Appearance proxies, and names that apps use but that do nothing on a simulated device.
 #import "UIKitPrivate.h"
+#import "UIBarAppearancePrivate.h"
 #import <dlfcn.h>
 #import <objc/runtime.h>
 
-@interface SIMAppearanceProxy : NSProxy { @public Class _class; NSArray<Class> *_containers; NSMutableArray<NSInvocation *> *_calls; }
+@interface SIMAppearanceProxy : NSProxy { @public Class _class; NSArray<Class> *_containers; UITraitCollection *_traits; NSMutableArray<NSInvocation *> *_calls; }
 @end
 static NSMutableArray<SIMAppearanceProxy *> *gProxies;
 @implementation SIMAppearanceProxy
@@ -61,7 +62,11 @@ static BOOL SetByApp(UIView *v, NSInvocation *i, Class c) {
   if (c == [UIView class] && sel_isEqual(i.selector, @selector(setTintColor:)) && [v.superview isKindOfClass:[UIControl class]] && (v.simSetTint || v.superview.simSetTint)) return YES;
   // Cells, and what lies in controls, get values from UIKit too.
   if ([v isKindOfClass:[UITableViewCell class]] || [v isKindOfClass:[UICollectionReusableView class]] || [v isKindOfClass:[UITableViewHeaderFooterView class]] || [v.superview isKindOfClass:[UIControl class]]) return NO;
-  if ([v isKindOfClass:[UINavigationBar class]] || [v isKindOfClass:[UITabBar class]] || [v isKindOfClass:[UIToolbar class]]) return NO;
+  if ([v isKindOfClass:[UINavigationBar class]] || [v isKindOfClass:[UITabBar class]] || [v isKindOfClass:[UIToolbar class]]) {
+    if (sel_isEqual(i.selector, @selector(setTintColor:))) return v.simSetTint != nil;
+    return sel_isEqual(i.selector, @selector(setStandardAppearance:)) ? SIMBarWasGiven(v, @selector(standardAppearance)) : sel_isEqual(i.selector, @selector(setScrollEdgeAppearance:)) ? SIMBarWasGiven(v, @selector(scrollEdgeAppearance))
+      : sel_isEqual(i.selector, @selector(setCompactAppearance:)) ? SIMBarWasGiven(v, @selector(compactAppearance)) : sel_isEqual(i.selector, @selector(setCompactScrollEdgeAppearance:)) && SIMBarWasGiven(v, @selector(compactScrollEdgeAppearance));
+  }
   while (c && Home(c) != Home([UIView class])) c = class_getSuperclass(c);
   NSString *set = NSStringFromSelector(i.selector);
   if (!c || ![set hasPrefix:@"set"] || set.length < 5) return NO;
@@ -84,37 +89,65 @@ static BOOL SetByApp(UIView *v, NSInvocation *i, Class c) {
   }
   return ![Value(v, get) isEqual:Value(new, get)];
 }
-void SIMApplyAppearance(id v, UIResponder *container) {
-  if (!gProxies.count || objc_getAssociatedObject(v, @selector(appearance))) return;
-  objc_setAssociatedObject(v, @selector(appearance), @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-  // From the general to the particular: superclasses first, then more containers.
+static BOOL gForTraits;  // whether any proxy is only for some traits
+// `only`: the setters to call, or nil for all. `given`: what appearances have set on the object so far.
+static void Apply(id v, UIResponder *container, NSSet<NSString *> *only, NSMutableSet<NSString *> *given) {
+  UITraitCollection *traits = gForTraits ? ([v respondsToSelector:@selector(traitCollection)] ? [v traitCollection] : [(id)container traitCollection]) : nil;
+  // From the general to the particular: superclasses first, then more containers, then those for some traits.
   NSArray *sorted = [gProxies sortedArrayWithOptions:NSSortStable usingComparator:^NSComparisonResult(SIMAppearanceProxy *a, SIMAppearanceProxy *b) {
     if (a->_class != b->_class) return [(id)a->_class isSubclassOfClass:b->_class] ? NSOrderedDescending : [(id)b->_class isSubclassOfClass:a->_class] ? NSOrderedAscending : NSOrderedSame;
-    return a->_containers.count < b->_containers.count ? NSOrderedAscending : a->_containers.count > b->_containers.count ? NSOrderedDescending : NSOrderedSame;
+    return a->_containers.count < b->_containers.count ? NSOrderedAscending : a->_containers.count > b->_containers.count ? NSOrderedDescending : [@(a->_traits.simSpecified.count) compare:@(b->_traits.simSpecified.count)];
   }];
-  NSMutableSet *given = [NSMutableSet new];
-  for (SIMAppearanceProxy *p in sorted) if ([p simApplies:v in:container]) for (NSInvocation *i in p->_calls) {
+  for (SIMAppearanceProxy *p in sorted) if ((!p->_traits || [traits containsTraitsInCollection:p->_traits]) && [p simApplies:v in:container]) for (NSInvocation *i in p->_calls) {
     NSString *name = NSStringFromSelector(i.selector);
+    if (only && ![only containsObject:name]) continue;
     if (![given containsObject:name] && SetByApp(v, i, p->_class)) continue;
     [given addObject:name];  // a more particular proxy may change it again
     [i invokeWithTarget:v];
   }
 }
-static id Proxy(Class cls, NSArray *containers) {
+void SIMApplyAppearance(id v, UIResponder *container) {
+  if (!gProxies.count || objc_getAssociatedObject(v, @selector(appearance))) return;
+  NSMutableSet *given = [NSMutableSet new];
+  objc_setAssociatedObject(v, @selector(appearance), given, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  Apply(v, container, nil, given);
+}
+// Other traits, such as dark mode: sets again what some proxy has only for some traits.
+void SIMAppearanceTraitsChanged(UIView *v) {
+  NSMutableSet *given = gForTraits ? objc_getAssociatedObject(v, @selector(appearance)) : nil, *only = nil;
+  if (!given) return;
+  for (SIMAppearanceProxy *p in gProxies) if (p->_traits && [v isKindOfClass:p->_class]) for (NSInvocation *i in p->_calls) {
+    if (!only) only = [NSMutableSet new];
+    [only addObject:NSStringFromSelector(i.selector)];
+  }
+  if (only) Apply(v, v.nextResponder, only, given);
+}
+static id Proxy(Class cls, UITraitCollection *traits, NSArray *containers) {
   if (!gProxies) gProxies = [NSMutableArray new];
-  for (SIMAppearanceProxy *p in gProxies) if (p->_class == cls && [p->_containers isEqual:containers]) return p;
+  for (SIMAppearanceProxy *p in gProxies) if (p->_class == cls && [p->_containers isEqual:containers] && (p->_traits == traits || [p->_traits isEqual:traits])) return p;
   SIMAppearanceProxy *p = [SIMAppearanceProxy alloc];
-  p->_class = cls; p->_containers = [containers copy]; p->_calls = [NSMutableArray new];
+  p->_class = cls; p->_containers = [containers copy]; p->_traits = traits; gForTraits = gForTraits || traits; p->_calls = [NSMutableArray new];
   [gProxies addObject:p];
   return p;
 }
+static NSArray *Classes(Class first, va_list rest) {
+  NSMutableArray *all = [NSMutableArray new];
+  for (Class c = first; c; c = va_arg(rest, Class)) [all addObject:c];
+  return all;
+}
 @implementation UIView (UIAppearance)
-+ (instancetype)appearance { return Proxy(self, @[]); }
-+ (instancetype)appearanceWhenContainedInInstancesOfClasses:(NSArray *)containers { return Proxy(self, containers); }
++ (instancetype)appearance { return Proxy(self, nil, @[]); }
++ (instancetype)appearanceForTraitCollection:(UITraitCollection *)t { return Proxy(self, t, @[]); }
++ (instancetype)appearanceForTraitCollection:(UITraitCollection *)t whenContainedInInstancesOfClasses:(NSArray *)containers { return Proxy(self, t, containers); }
++ (instancetype)appearanceWhenContainedInInstancesOfClasses:(NSArray *)containers { return Proxy(self, nil, containers); }
++ (instancetype)appearanceWhenContainedIn:(Class)first, ... { va_list rest; va_start(rest, first); id p = Proxy(self, nil, Classes(first, rest)); va_end(rest); return p; }
 @end
 @implementation UIBarItem (UIAppearance)
-+ (instancetype)appearance { return Proxy(self, @[]); }
-+ (instancetype)appearanceWhenContainedInInstancesOfClasses:(NSArray *)containers { return Proxy(self, containers); }
++ (instancetype)appearance { return Proxy(self, nil, @[]); }
++ (instancetype)appearanceForTraitCollection:(UITraitCollection *)t { return Proxy(self, t, @[]); }
++ (instancetype)appearanceForTraitCollection:(UITraitCollection *)t whenContainedInInstancesOfClasses:(NSArray *)containers { return Proxy(self, t, containers); }
++ (instancetype)appearanceWhenContainedInInstancesOfClasses:(NSArray *)containers { return Proxy(self, nil, containers); }
++ (instancetype)appearanceWhenContainedIn:(Class)first, ... { va_list rest; va_start(rest, first); id p = Proxy(self, nil, Classes(first, rest)); va_end(rest); return p; }
 @end
 
 @implementation UIMotionEffect

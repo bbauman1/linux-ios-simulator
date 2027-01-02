@@ -157,4 +157,74 @@ private let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent
         let warnings = try view(#"<subviews><holographicView id="x"><rect key="frame" x="0" y="0" width="1" height="1"/></holographicView></subviews>"#).1
         #expect(warnings.map(\.message) == ["<holographicView> is not supported; using UIView"])
     }
+
+    /// A window with a controller from before storyboards, and both ways of writing lists
+    @Test func readsArchivesFromBeforeXcode5() throws {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent("old-\(UUID().uuidString).xib").path
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        try """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <archive type="com.apple.InterfaceBuilder3.CocoaTouch.XIB" version="7.10"><data>
+          <array class="NSMutableArray" key="IBDocument.RootObjects" id="100">
+            <object class="IBProxyObject" id="101"><string key="IBProxiedObjectIdentifier">IBFilesOwner</string></object>
+            <object class="IBUIWindow" id="102">
+              <nil key="NSNextResponder"/><int key="NSvFlags">292</int>
+              <object class="NSMutableArray" key="NSSubviews"><bool key="EncodedWithXMLCoder">YES</bool>
+                <object class="IBUIButton" id="103">
+                  <reference key="NSNextResponder" ref="102"/><int key="NSvFlags">-2147483356</int><string key="NSFrame">{{20, 30}, {72, 37}}</string>
+                  <int key="IBUIButtonType">1</int><string key="IBUINormalTitle">Go</string>
+                  <object class="NSColor" key="IBUINormalTitleColor"><int key="NSColorSpace">1</int><bytes key="NSRGB">MSAwLjUgMAA</bytes></object>
+                </object>
+                <object class="IBUILabel" id="104">
+                  <string key="NSFrameSize">{100, 21}</string><string key="IBUIText">Hello</string><int key="IBUITextAlignment">1</int>
+                  <object class="IBUIFontDescription" key="IBUIFontDescription"><int key="type">2</int><double key="pointSize">17</double></object>
+                </object>
+              </object>
+              <string key="NSFrameSize">{320, 480}</string><bool key="IBUIResizesToFullScreen">YES</bool>
+            </object>
+            <object class="IBUIViewController" id="105"><string key="IBUINibName">First</string></object>
+            <object class="IBUITableViewCell" id="106">
+              <array class="NSMutableArray" key="NSSubviews">
+                <object class="IBUIView" id="107"><array class="NSMutableArray" key="NSSubviews"><object class="IBUILabel" id="108"><int key="IBUITag">2</int></object></array></object>
+              </array>
+              <reference key="IBUIContentView" ref="107"/>
+            </object>
+          </array>
+          <object class="IBObjectContainer" key="IBDocument.Objects">
+            <array class="NSMutableArray" key="connectionRecords">
+              <object class="IBConnectionRecord">
+                <object class="IBCocoaTouchOutletConnection" key="connection">
+                  <string key="label">window</string><reference key="source" ref="101"/><reference key="destination" ref="102"/></object>
+                <int key="connectionID">30</int></object>
+              <object class="IBConnectionRecord">
+                <object class="IBCocoaTouchEventConnection" key="connection">
+                  <string key="label">go:</string><reference key="source" ref="103"/><reference key="destination" ref="101"/><int key="IBEventType">7</int></object>
+                <int key="connectionID">31</int></object>
+            </array>
+            <object class="IBMutableOrderedSet" key="objectRecords"><array key="orderedObjects">
+              <object class="IBObjectRecord"><int key="objectID">-1</int><reference key="object" ref="101"/></object>
+              <object class="IBObjectRecord"><int key="objectID">2</int><reference key="object" ref="102"/></object>
+              <object class="IBObjectRecord"><int key="objectID">3</int><reference key="object" ref="103"/></object>
+              <object class="IBObjectRecord"><int key="objectID">5</int><reference key="object" ref="105"/></object>
+            </array></object>
+            <dictionary class="NSMutableDictionary" key="flattenedProperties"><string key="5.CustomClassName">FirstController</string></dictionary>
+          </object>
+        </data></archive>
+        """.write(toFile: path, atomically: true, encoding: .utf8)
+        let (output, warnings) = try NibCompiler.compile(path, moduleName: "App")
+        let nib = try #require(output)
+        #expect(warnings.isEmpty)
+        #expect(nib["placeholders"]?["-1"]?["outlets"]?[0]?["destination"] == .string("2"))
+        let window = nib["objects"]?[0]
+        #expect(window?["class"] == .string("UIWindow") && window?["create"]?["resizesToFullScreen"] == .int(1))
+        let button = window?["subviews"]?[0]
+        #expect(button?["properties"]?["hidden"] == .bool(true) && button?["create"]?["buttonType"] == .int(1))
+        #expect(button?["actions"]?[0]?["events"] == .int(64) && button?["actions"]?[0]?["selector"] == .string("go:"))
+        #expect(window?["subviews"]?[1]?["properties"]?["textAlignment"] == .int(1))
+        #expect(window?["subviews"]?[1]?["properties"]?["frame"] == .object(["rect": .array([.number(0), .number(0), .number(100), .number(21)])]))
+        let controller = nib["objects"]?[1]
+        #expect(controller?["customClass"] == .string("FirstController") && controller?["create"]?["nibName"] == .string("First"))
+        let cell = nib["objects"]?[2]  // its content view isn't there twice
+        #expect(cell?["properties"]?["contentView"]?["configure"]?["subviews"]?[0]?["properties"]?["tag"] == .int(2) && cell?["subviews"] == nil)
+    }
 }

@@ -31,9 +31,10 @@ typedef NS_ENUM(NSInteger, UIPointerEffectTintMode) { UIPointerEffectTintModeNon
 - (void)invalidate;
 @end
 @interface UIPointerRegion : NSObject <NSCopying>
-+ (instancetype)regionWithRect:(CGRect)rect identifier:(nullable id<NSObject>)identifier;
+/// In Swift anything that can be a key is an identifier: see MoreNames.swift.
++ (instancetype)regionWithRect:(CGRect)rect identifier:(nullable id)identifier NS_SWIFT_NAME(init(simRect:identifier:));
 @property(nonatomic, readonly) CGRect rect;
-@property(nullable, nonatomic, readonly) id<NSObject> identifier;
+@property(nullable, nonatomic, readonly) id identifier NS_SWIFT_NAME(simIdentifier);
 @property(nonatomic) UIAxis latchingAxes;
 @end
 @interface UIPointerEffect : NSObject <NSCopying>

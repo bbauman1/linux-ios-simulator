@@ -317,7 +317,27 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
     if (v != _text && v != _detail && v != _image && !v.translatesAutoresizingMaskIntoConstraints) return SIMFitHeight(_contentView, w);
   return 0;
 }
+// A row asks the cell, which may have its own answer to either of these. Constraints count more than sizeThatFits:.
 - (CGFloat)simHeightForWidth:(CGFloat)w {
+  CGFloat h = [self systemLayoutSizeFittingSize:CGSizeMake(w, 0) withHorizontalFittingPriority:UILayoutPriorityRequired verticalFittingPriority:UILayoutPriorityFittingSizeLevel].height;
+  return h > 0 && isfinite(h) ? SIMCeilToPixel(h) : [self simFittingHeight:w];
+}
+- (CGSize)systemLayoutSizeFittingSize:(CGSize)s { return [self systemLayoutSizeFittingSize:s withHorizontalFittingPriority:UILayoutPriorityFittingSizeLevel verticalFittingPriority:UILayoutPriorityFittingSizeLevel]; }
+- (CGSize)systemLayoutSizeFittingSize:(CGSize)s withHorizontalFittingPriority:(UILayoutPriority)x verticalFittingPriority:(UILayoutPriority)y {
+  CGFloat w = s.width > 0 ? s.width : self.bounds.size.width;
+  if (_content || _contentView.constraints.count) return CGSizeMake(w, [self simFittingHeight:w]);
+  if (!self.window && self.bounds.size.width != w) {  // such answers often look at the width of the content
+    CGRect b = self.bounds, c = self.contentView.frame;
+    b.size.width = w; self.bounds = b;
+    c.size.width = [self simContentWidth:w]; self.contentView.frame = c;
+  }
+  return CGSizeMake(w, [self sizeThatFits:CGSizeMake(w, 0)].height);
+}
+- (CGSize)sizeThatFits:(CGSize)s {
+  CGFloat w = s.width > 0 && isfinite(s.width) ? s.width : self.bounds.size.width;
+  return CGSizeMake(w, [self simFittingHeight:w]);
+}
+- (CGFloat)simFittingHeight:(CGFloat)w {
   [self simUpdateConfiguration];
   [self simWrap];
   CGFloat least = Now() ? 52 : 44, cw = [self simContentWidth:w], h = 0;
@@ -609,6 +629,16 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
   [self.layer setNeedsLayout];
 }
 - (CGFloat)simHeightForWidth:(CGFloat)w {
+  [self simUpdateConfiguration];
+  if (_content || _contentView.constraints.count) return [self simFittingHeight:w];
+  CGFloat h = [self sizeThatFits:CGSizeMake(w, 0)].height;
+  return h > 0 && isfinite(h) ? SIMCeilToPixel(h) : [self simFittingHeight:w];
+}
+- (CGSize)sizeThatFits:(CGSize)s {
+  CGFloat w = s.width > 0 && isfinite(s.width) ? s.width : self.bounds.size.width;
+  return CGSizeMake(w, [self simFittingHeight:w]);
+}
+- (CGFloat)simFittingHeight:(CGFloat)w {
   [self simUpdateConfiguration];
   if (_content) return MAX(28, SIMFitHeight(_content, w));
   if (_label) return MAX(28, _label.intrinsicContentSize.height + 8);

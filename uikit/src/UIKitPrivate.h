@@ -903,6 +903,7 @@ extern UIUserInterfaceSizeClass SIMSizeClass(BOOL vertical);
 @end
 /// Sends what was set on the class's appearance proxies, once per view.
 extern void SIMApplyAppearance(id object, UIResponder *container);
+extern void SIMAppearanceTraitsChanged(UIView *view);
 @interface UIBarItem (SIM)
 /// The item's own attributes over those of its appearance proxies.
 - (NSDictionary *)simTitleAttributesFor:(UIControlState)state in:(UIView *)bar;

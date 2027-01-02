@@ -149,6 +149,8 @@ void CFDataGetBytes(CFDataRef d, CFRange r, UInt8 *to) { [(NSData *)d getBytes:t
 UInt8 *CFDataGetMutableBytePtr(CFMutableDataRef d) { return [(NSMutableData *)d mutableBytes]; }
 void CFDataSetLength(CFMutableDataRef d, CFIndex n) { ((NSMutableData *)d).length = n; }
 void CFDataAppendBytes(CFMutableDataRef d, const UInt8 *b, CFIndex n) { [(NSMutableData *)d appendBytes:b length:n]; }
+void CFDataReplaceBytes(CFMutableDataRef d, CFRange r, const UInt8 *b, CFIndex n) { [(NSMutableData *)d replaceBytesInRange:NSMakeRange(r.location, r.length) withBytes:b length:n]; }
+void CFDataDeleteBytes(CFMutableDataRef d, CFRange r) { CFDataReplaceBytes(d, r, NULL, 0); }
 
 CFAllocatorRef CFAllocatorGetDefault(void) { return kCFAllocatorDefault; }
 CFIndex CFErrorGetCode(CFErrorRef e) { return ((NSError *)e).code; }
@@ -224,6 +226,18 @@ CFNumberRef CFNumberCreate(CFAllocatorRef a, CFNumberType t, const void *v) {
   }
   return NULL;
 }
+// As on Apple's systems, which keep a number in the smallest signed type that holds its own.
+CFNumberType CFNumberGetType(CFNumberRef n) {
+  switch ([(NSNumber *)n objCType][0]) {
+    case 'c': case 'B': return kCFNumberSInt8Type;
+    case 'C': case 's': return kCFNumberSInt16Type;
+    case 'S': case 'i': return kCFNumberSInt32Type;
+    case 'f': return kCFNumberFloat32Type;
+    case 'd': return kCFNumberFloat64Type;
+    default: return kCFNumberSInt64Type;
+  }
+}
+Boolean CFNumberIsFloatType(CFNumberRef n) { CFNumberType t = CFNumberGetType(n); return t == kCFNumberFloat32Type || t == kCFNumberFloat64Type; }
 Boolean CFNumberGetValue(CFNumberRef n, CFNumberType t, void *v) {
   switch (t) {
 #define X(name, type, with, get) case kCFNumber##name##Type: *(type *)v = [(NSNumber *)n get##Value]; return true;

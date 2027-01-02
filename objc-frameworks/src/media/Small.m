@@ -108,6 +108,44 @@ NSString *const MPMediaItemPropertyPersistentID = @"persistentID", *const MPMedi
 - (NSArray *)items { return @[]; }
 - (NSArray *)collections { return @[]; }
 @end
+NSString *const MPMoviePlayerPlaybackDidFinishNotification = @"MPMoviePlayerPlaybackDidFinishNotification", *const MPMoviePlayerPlaybackDidFinishReasonUserInfoKey = @"MPMoviePlayerPlaybackDidFinishReasonUserInfoKey",
+  *const MPMoviePlayerPlaybackStateDidChangeNotification = @"MPMoviePlayerPlaybackStateDidChangeNotification", *const MPMoviePlayerLoadStateDidChangeNotification = @"MPMoviePlayerLoadStateDidChangeNotification",
+  *const MPMoviePlayerWillEnterFullscreenNotification = @"MPMoviePlayerWillEnterFullscreenNotification", *const MPMoviePlayerDidEnterFullscreenNotification = @"MPMoviePlayerDidEnterFullscreenNotification",
+  *const MPMoviePlayerWillExitFullscreenNotification = @"MPMoviePlayerWillExitFullscreenNotification", *const MPMoviePlayerDidExitFullscreenNotification = @"MPMoviePlayerDidExitFullscreenNotification";
+@implementation MPMoviePlayerController
+- (instancetype)init { return [self initWithContentURL:nil]; }
+- (instancetype)initWithContentURL:(NSURL *)url {
+  if ((self = [super init])) {
+    _contentURL = [url copy], _view = [UIView new], _backgroundView = [UIView new];
+    _view.backgroundColor = UIColor.blackColor;
+    _controlStyle = MPMovieControlStyleDefault, _scalingMode = MPMovieScalingModeAspectFit, _shouldAutoplay = YES, _currentPlaybackRate = 0;
+  }
+  return self;
+}
+- (void)prepareToPlay {
+  __weak MPMoviePlayerController *me = self;
+  dispatch_async(dispatch_get_main_queue(), ^{
+    if (me) [NSNotificationCenter.defaultCenter postNotificationName:MPMoviePlayerPlaybackDidFinishNotification object:me userInfo:@{MPMoviePlayerPlaybackDidFinishReasonUserInfoKey: @(MPMovieFinishReasonPlaybackError)}];
+  });
+}
+- (void)play { [self prepareToPlay]; }
+- (void)pause {}
+- (void)stop {}
+- (BOOL)isPreparedToPlay { return NO; }
+- (void)setFullscreen:(BOOL)f animated:(BOOL)a { _fullscreen = f; }
+@end
+@implementation MPMoviePlayerViewController
+- (instancetype)initWithContentURL:(NSURL *)url {
+  if ((self = [super initWithNibName:nil bundle:nil])) _moviePlayer = [[MPMoviePlayerController alloc] initWithContentURL:url];
+  return self;
+}
+- (void)loadView { self.view = _moviePlayer.view; }
+- (void)viewDidAppear:(BOOL)a { [super viewDidAppear:a]; if (_moviePlayer.shouldAutoplay) [_moviePlayer play]; }
+@end
+@implementation UIViewController (MPMoviePlayerViewController)
+- (void)presentMoviePlayerViewControllerAnimated:(MPMoviePlayerViewController *)page { [self presentViewController:page animated:YES completion:nil]; }
+- (void)dismissMoviePlayerViewControllerAnimated { [self dismissViewControllerAnimated:YES completion:nil]; }
+@end
 @implementation MPVolumeView
 @end
 

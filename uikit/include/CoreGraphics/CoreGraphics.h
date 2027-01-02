@@ -195,6 +195,8 @@ CG_EXTERN void CGContextSetFillColorWithColor(CGContextRef c, CGColorRef _Nullab
 CG_EXTERN void CGContextSetStrokeColorWithColor(CGContextRef c, CGColorRef _Nullable color);
 CG_EXTERN void CGContextSetRGBFillColor(CGContextRef c, CGFloat r, CGFloat g, CGFloat b, CGFloat a);
 CG_EXTERN void CGContextSetRGBStrokeColor(CGContextRef c, CGFloat r, CGFloat g, CGFloat b, CGFloat a);
+CG_EXTERN void CGContextSetGrayFillColor(CGContextRef c, CGFloat gray, CGFloat a);
+CG_EXTERN void CGContextSetGrayStrokeColor(CGContextRef c, CGFloat gray, CGFloat a);
 CG_EXTERN void CGContextSetLineWidth(CGContextRef c, CGFloat w);
 CG_EXTERN void CGContextSetLineCap(CGContextRef c, CGLineCap cap);
 CG_EXTERN void CGContextSetLineJoin(CGContextRef c, CGLineJoin join);

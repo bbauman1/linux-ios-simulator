@@ -9,6 +9,13 @@ NS_ASSUME_NONNULL_BEGIN
 @protocol UIAppearance <NSObject>
 + (instancetype)appearance;
 + (instancetype)appearanceWhenContainedInInstancesOfClasses:(NSArray<Class<UIAppearanceContainer>> *)containerTypes NS_SWIFT_NAME(appearance(whenContainedInInstancesOf:));
+#ifndef __swift__  // Swift has no lists that end with nil
+/// From before iOS 9.
++ (instancetype)appearanceWhenContainedIn:(nullable Class<UIAppearanceContainer>)containerClass, ... NS_REQUIRES_NIL_TERMINATION;
+#endif
+/// Only where the traits hold, such as in dark mode.
++ (instancetype)appearanceForTraitCollection:(UITraitCollection *)trait NS_SWIFT_NAME(appearance(for:));
++ (instancetype)appearanceForTraitCollection:(UITraitCollection *)trait whenContainedInInstancesOfClasses:(NSArray<Class<UIAppearanceContainer>> *)containerTypes NS_SWIFT_NAME(appearance(for:whenContainedInInstancesOf:));
 @end
 @interface UIView (UIAppearance) <UIAppearance, UIAppearanceContainer>
 @end

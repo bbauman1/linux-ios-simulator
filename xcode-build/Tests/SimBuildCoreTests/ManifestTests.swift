@@ -28,6 +28,7 @@ import Testing
         let plan = try targets("""
         // swift-tools-version: 5.9
         import PackageDescription
+        import CoreImage
         #if os(Linux)
         #error("Linux is not supported")
         #endif

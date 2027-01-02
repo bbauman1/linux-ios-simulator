@@ -43,6 +43,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property(class, nonatomic, readonly) UIColor *systemFillColor, *secondarySystemFillColor, *tertiarySystemFillColor, *quaternarySystemFillColor;
 /// The old name of systemGroupedBackgroundColor.
 @property(class, nonatomic, readonly) UIColor *groupTableViewBackgroundColor;
+#ifndef __swift__  // from before iOS 7, when these were textures. Plain grays close to them.
+@property(class, nonatomic, readonly) UIColor *viewFlipsideBackgroundColor, *scrollViewTexturedBackgroundColor, *underPageBackgroundColor;
+#endif
 @property(class, nonatomic, readonly) UIColor *systemBackgroundColor, *secondarySystemBackgroundColor, *tertiarySystemBackgroundColor, *systemGroupedBackgroundColor, *secondarySystemGroupedBackgroundColor, *tertiarySystemGroupedBackgroundColor;
 @end
 @interface UIColor (UIColorForObjectiveC) <NSSecureCoding>

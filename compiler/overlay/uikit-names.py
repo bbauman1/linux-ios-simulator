@@ -52,10 +52,10 @@ LegibilityWeight UserInterfaceIdiom DisplayGamut AccessibilityContrast ForceTouc
 # A class that lists its own designated initializers doesn't inherit NSObject's init(), so subclasses can declare one.
 # The others that it inherits have to be listed too: Swift gives a subclass without initializers only the designated ones, and a
 # page from a storyboard would start with its stored properties empty.
-DESIGNATED = {"UIViewController": "initWithNibName:bundle:", "UITableViewController": "initWithStyle:", "UIActivityViewController": "initWithActivityItems:applicationActivities:"}
+DESIGNATED = {"UIViewController": "initWithNibName:bundle:", "UITableViewController": "initWithStyle:", "UICollectionViewController": "initWithCollectionViewLayout:", "UIActivityViewController": "initWithActivityItems:applicationActivities:"}
 CODER = "- (nullable instancetype)initWithCoder:(NSCoder *)coder NS_DESIGNATED_INITIALIZER;\n"
 NIB = "- (instancetype)initWithNibName:(nullable NSString *)nib bundle:(nullable NSBundle *)bundle NS_DESIGNATED_INITIALIZER;\n"
-ALSO = {"UIKeyCommand": "@property(nullable, nonatomic, readonly) SEL action;\n", "UIViewController": CODER, "UITableViewController": NIB + CODER, "UITableView": CODER, "UITableViewCell": CODER, "UICollectionView": CODER, "UIButton": CODER,
+ALSO = {"UIKeyCommand": "@property(nullable, nonatomic, readonly) SEL action;\n", "UIViewController": CODER, "UITableViewController": NIB + CODER, "UICollectionViewController": NIB + CODER, "UITableView": CODER, "UITableViewCell": CODER, "UICollectionView": CODER, "UIButton": CODER,
         **dict.fromkeys(["UIBarAppearance", "UIBarButtonItemAppearance", "UITabBarItemAppearance"], "- (instancetype)copy;\n"),
         "UIActivityViewController": (NIB + CODER).replace("NS_DESIGNATED_INITIALIZER", "NS_UNAVAILABLE")}  # so a subclass needs no init(coder:)
 also = set()
@@ -148,6 +148,8 @@ for path in (inc / "UIKit").glob("*.h"):
         if cls == "UIViewController": text = text.replace("- (nullable instancetype)initWithCoder:(NSCoder *)coder;\n", "") if "@interface UIViewController : " in text else text
         text, k = re.subn(r"^(@interface " + cls + r" : (?:(?!^@end).)*)(?=^@end)", lambda m: m[1] + lines, text, count=1, flags=re.M | re.S)
         also.update([cls] * k)
+    # Pointers.swift has it, with the enums for effects and shapes.
+    text = re.sub(r"^(typedef .*UIButtonPointerStyleProvider\)|@property.* UIButtonPointerStyleProvider )[^;]*;", r"#ifndef __swift__\n\g<0>\n#endif", text, flags=re.M)
     for start, swift in NAMED.items():
         text, k = re.subn(r"(^[-+] \([^()]*\)" + start + r"[^;]*);", rf'\1 __attribute__((swift_name("{swift}")));', text, flags=re.M)
         named.update([start] * k)

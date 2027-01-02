@@ -299,16 +299,21 @@ UIActivityType const UIActivityTypePostToTencentWeibo = @"com.apple.UIKit.activi
   UIViewController *own = a.activityViewController;
   if (own) [self presentViewController:own animated:YES completion:nil]; else [a performActivity];
 }
+- (UIActivityViewControllerCompletionWithItemsHandler)simDone {
+  void (^old)(UIActivityType, BOOL) = _completionHandler;
+  return _completionWithItemsHandler ?: old ? ^(UIActivityType t, BOOL done, NSArray *r, NSError *x) { old(t, done); } : nil;
+}
 - (void)simFinish:(UIActivityType)type completed:(BOOL)done {
   if (_finished) return;
   _finished = YES;
-  UIActivityViewControllerCompletionWithItemsHandler f = _completionWithItemsHandler;
+  UIActivityViewControllerCompletionWithItemsHandler f = self.simDone;
   [self dismissViewControllerAnimated:YES completion:^{ if (f) f(type, done, nil, nil); }];
 }
 - (void)viewDidDisappear:(BOOL)a {
   [super viewDidDisappear:a];
   if (_finished || self.presentedViewController) return;
   _finished = YES;  // closed without a choice
-  if (_completionWithItemsHandler) _completionWithItemsHandler(nil, NO, nil, nil);
+  UIActivityViewControllerCompletionWithItemsHandler f = self.simDone;
+  if (f) f(nil, NO, nil, nil);
 }
 @end

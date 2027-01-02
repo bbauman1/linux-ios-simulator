@@ -11,6 +11,10 @@ static inline BOOL UIDeviceOrientationIsLandscape(UIDeviceOrientation o) { retur
 typedef NS_ENUM(NSInteger, UIStatusBarStyle) { UIStatusBarStyleDefault = 0, UIStatusBarStyleLightContent = 1, UIStatusBarStyleDarkContent = 3, UIStatusBarStyleBlackTranslucent = 1, UIStatusBarStyleBlackOpaque = 2 };
 typedef NS_ENUM(NSInteger, UIStatusBarAnimation) { UIStatusBarAnimationNone, UIStatusBarAnimationFade, UIStatusBarAnimationSlide };
 typedef NS_ENUM(NSInteger, UIBarMetrics) { UIBarMetricsDefault, UIBarMetricsCompact, UIBarMetricsDefaultPrompt = 101, UIBarMetricsCompactPrompt };
+#ifndef __swift__  // names from before iOS 8
+#define UIBarMetricsLandscapePhone UIBarMetricsCompact
+#define UIBarMetricsLandscapePhonePrompt UIBarMetricsCompactPrompt
+#endif
 typedef NS_ENUM(NSInteger, UIBarStyle) { UIBarStyleDefault = 0, UIBarStyleBlack = 1, UIBarStyleBlackOpaque = 1, UIBarStyleBlackTranslucent = 2 };
 @interface UIViewController (UIOrientation)
 @property(nonatomic, readonly) BOOL shouldAutorotate;

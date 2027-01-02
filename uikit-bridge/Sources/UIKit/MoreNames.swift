@@ -313,6 +313,10 @@ extension UIPopoverPresentationControllerSourceItem {
         return place.isNull ? nil : place
     }
 }
+extension UIPointerRegion {
+    public convenience init(rect: CGRect, identifier: AnyHashable? = nil) { self.init(simRect: rect, identifier: identifier?.base) }
+    public var identifier: AnyHashable? { simIdentifier as? AnyHashable }
+}
 
 /// Whether people chose the app for a kind of task in Settings. There is no such choice here, so the answer is always no.
 extension UIApplication {
@@ -377,14 +381,3 @@ extension UIViewController.Transition {
     public static func zoom(sourceViewProvider: @escaping (ZoomSourceViewProviderContext) -> UIView?) -> UIViewController.Transition { zoom(options: nil, sourceViewProvider: sourceViewProvider) }
 }
 
-extension UIPointerRegion { public convenience init(rect: CGRect) { self.init(rect: rect, identifier: nil) } }
-extension UIButton {
-    public typealias PointerStyleProvider = (UIButton, UIPointerEffect, UIPointerShape) -> UIPointerStyle?
-    /// Kept, but never asked: there is no pointer.
-    public var pointerStyleProvider: PointerStyleProvider? {
-        get { pointerStyles[ObjectIdentifier(self)].flatMap { $0.button === self ? $0.style : nil } }
-        set { pointerStyles = pointerStyles.filter { $0.value.button != nil }; pointerStyles[ObjectIdentifier(self)] = newValue.map { PointerStyle(button: self, style: $0) } }
-    }
-}
-@MainActor private var pointerStyles: [ObjectIdentifier: PointerStyle] = [:]
-private struct PointerStyle { weak var button: UIButton?; var style: UIButton.PointerStyleProvider }

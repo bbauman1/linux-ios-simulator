@@ -1,3 +1,4 @@
+#define SIM_FONT_IS_OBJECT 1  // CATextLayer keeps its font
 // Layers that draw something of their own: text, tiles, and a part of something larger.
 #import "UIKitPrivate.h"
 CATextLayerTruncationMode const kCATruncationNone = @"none", kCATruncationStart = @"start", kCATruncationEnd = @"end", kCATruncationMiddle = @"middle";
