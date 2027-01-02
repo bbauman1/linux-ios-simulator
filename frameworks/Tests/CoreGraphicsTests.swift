@@ -20,9 +20,9 @@ extension CGContext {
         let p = CGPoint(x: 3, y: 4).applying(t).applying(t.inverted())
         check(abs(p.x - 3) < 1e-9 && abs(p.y - 4) < 1e-9, "inverse")
         let steps = CGAffineTransformComponents(scale: CGSize(width: 2, height: 3), horizontalShear: 0.5, rotation: 0.4, translation: CGVector(dx: 7, dy: 8))
-        let moved = CGAffineTransform(scaleX: 2, y: 3).concatenating(CGAffineTransform(a: 1, b: 0, c: 0.5, d: 1, tx: 0, ty: 0)).concatenating(CGAffineTransform(rotationAngle: 0.4)).concatenating(CGAffineTransform(translationX: 7, y: 8))
-        let made = CGAffineTransform(steps), parts = moved.decomposed()
-        check([made.a - moved.a, made.b - moved.b, made.c - moved.c, made.d - moved.d, made.tx - 7, made.ty - 8].allSatisfy { abs($0) < 1e-9 }, "made of its steps")
+        let stepped = CGAffineTransform(scaleX: 2, y: 3).concatenating(CGAffineTransform(a: 1, b: 0, c: 0.5, d: 1, tx: 0, ty: 0)).concatenating(CGAffineTransform(rotationAngle: 0.4)).concatenating(CGAffineTransform(translationX: 7, y: 8))
+        let made = CGAffineTransform(steps), parts = stepped.decomposed()
+        check([made.a - stepped.a, made.b - stepped.b, made.c - stepped.c, made.d - stepped.d, made.tx - 7, made.ty - 8].allSatisfy { abs($0) < 1e-9 }, "made of its steps")
         check(abs(parts.scale.width - 2) < 1e-9 && abs(parts.scale.height - 3) < 1e-9 && abs(parts.horizontalShear - 0.5) < 1e-9 && abs(parts.rotation - 0.4) < 1e-9, "its steps")
         same(CGPoint(x: 1, y: 1).applying(CGAffineTransform(translationX: 10, y: 0).scaledBy(x: 2, y: 2)), CGPoint(x: 12, y: 2), "order")
 
