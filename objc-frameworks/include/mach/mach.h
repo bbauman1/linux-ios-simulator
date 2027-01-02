@@ -12,7 +12,8 @@
 typedef int kern_return_t;
 typedef unsigned int mach_port_t, vm_map_t, task_t;
 typedef int vm_prot_t;
-typedef uintptr_t vm_address_t, vm_size_t, mach_vm_address_t, mach_vm_size_t;
+typedef uintptr_t vm_address_t, vm_size_t;
+typedef uint64_t mach_vm_address_t, mach_vm_size_t;
 enum { VM_PROT_NONE = 0, VM_PROT_READ = 1, VM_PROT_WRITE = 2, VM_PROT_EXECUTE = 4, VM_FLAGS_ANYWHERE = 1 };
 #if !__has_include(<SimDarwin/Darwin.h>)
 typedef struct { uint32_t numer, denom; } mach_timebase_info_data_t, *mach_timebase_info_t;

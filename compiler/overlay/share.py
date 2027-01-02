@@ -110,6 +110,7 @@ def apart(text):
 
 NUMBERS = {'Int': 'NSInteger', 'UInt': 'NSUInteger', 'Bool': 'BOOL', 'Float': 'float', 'Double': 'double', 'Int8': 'int8_t', 'UInt8': 'uint8_t', 'Int16': 'int16_t', 'UInt16': 'uint16_t',
            'Int32': 'int32_t', 'UInt32': 'uint32_t', 'Int64': 'int64_t', 'UInt64': 'uint64_t', 'CGFloat': 'CGFloat'}
+FIELDS = {'Int': 'NSUInteger', 'UInt': 'unsigned long', 'ObjCBool': 'BOOL', 'SIMD2<Float>': 'simd_float2', 'SIMD4<Float>': 'simd_float4'}  # of structures
 VALUES = {'NSRange', 'CGAffineTransform', 'CGImagePropertyOrientation', 'CGVector', 'CGSize', 'CGPoint', 'CGRect', 'TimeInterval', 'CFTimeInterval', 'Void'}
 OBJECTS = {'String', 'Data', 'URL', 'Error', 'Any', 'AnyObject', 'NSObject', 'NSNumber', 'NSError', 'Date', 'Bundle', 'NSObjectProtocol', 'DispatchQueue', 'IOSurfaceRef', 'NSZone', 'CGImage', 'CGColorSpace', 'UIView', 'UIImage', 'CALayer', 'RunLoop', 'RunLoop.Mode', 'NSCoder', 'AnyHashable', 'AnyClass', 'CGContext', 'CGColor', 'NSValue', 'CGPath', 'UIColor', 'NSAttributedString', 'NSMutableDictionary', 'NSMutableData', 'UITouch', 'UIEvent', 'Selector', 'ObjCBool', 'Self', 'URLRequest', 'UIBezierPath'}
 POINTERS = {'UnsafeRawPointer', 'UnsafeMutableRawPointer', 'OpaquePointer'}
@@ -204,8 +205,8 @@ class Shared:
                 for p in reversed(parts):
                     n, _, v = p.partition('='); n, _, t = n.partition(':'); v = v.strip()
                     if t.strip(): kind = t.strip()
-                    elif v: kind = 'Int' if re.fullmatch(r'\d+', v) else (re.match(r'(\w+)[.(]', v) or [0, None])[1]
-                    if v and not (v in ('0', '.init()', f'{kind}()') or f' NS_SWIFT_NAME({v.split(".")[-1]}) = 0,' in '\n'.join(h for h in s.header if h.split('{')[0].endswith(f', {kind}) '))): return False
+                    elif v: kind = 'Int' if re.fullmatch(r'\d+', v) else (re.match(r'(\w+(?:<\w+>)?)[.(]', v) or [0, None])[1]
+                    if v and not (v in ('0', '.init()', f'{kind}()', f'{kind}.zero', 'ObjCBool(false)') or f' NS_SWIFT_NAME({v.split(".")[-1]}) = 0,' in '\n'.join(h for h in s.header if h.split('{')[0].endswith(f', {kind}) '))): return False
                     c = s.field(kind, n.strip())
                     if not c: return False
                     fields.insert(len(fields) - (len(parts) - 1 - parts.index(p)) if parts.index(p) < len(parts) - 1 else len(fields), (n.strip(), c))
@@ -227,7 +228,7 @@ class Shared:
             return f and len(set(k)) == 1 and f'{f}[{len(k)}]' or None
         seen = kind
         while kind in s.aliases: kind = s.aliases[kind]
-        return f'{dict(Int="NSUInteger", UInt="unsigned long").get(kind) or NUMBERS.get(kind) or kind} {name}' if kind in NUMBERS or kind in s.plain else None
+        return f'{FIELDS.get(kind) or NUMBERS.get(kind) or kind} {name}' if kind in NUMBERS or kind in FIELDS or kind in s.plain else None
 
     # MARK: What Objective-C can express
     inside = ''

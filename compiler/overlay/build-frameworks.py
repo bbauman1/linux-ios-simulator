@@ -143,7 +143,7 @@ def header(n, files):
         with open(types, 'w') as f: f.write((open(own(n)).read() if os.path.exists(own(n)) else '#import <Foundation/Foundation.h>\n') + '\n'.join(s.header) + '\n')
     has = os.path.exists(types); flags = []; parts = ''; exports = '  export *\n'
     if n in SHARED:   # Only what the Swift module passes on too. Core Video's users don't get all of Metal's operators.
-        exports = ''.join(f'  export {m}\n' for m in sorted({'Foundation', *re.findall(r'^@_exported import (\w+)', '\n'.join(open(f).read() for f in files), re.M)}))
+        exports = ''.join(f'  export {m}\n' for m in sorted({'Foundation', *(['UIKit'] if n == 'MetalKit' else []), *re.findall(r'^@_exported import (\w+)', '\n'.join(open(f).read() for f in files), re.M)}))
     def module(*names):
         with open(d + '/module.modulemap', 'w') as f: f.write(f'module {n} [system] {{\n' + ''.join(f'  header "{h}"\n' for h in names) + f'{parts}{exports}  link "swift{n}"\n}}\n')
     old = f'{fw}/modules/{n}/module.modulemap'

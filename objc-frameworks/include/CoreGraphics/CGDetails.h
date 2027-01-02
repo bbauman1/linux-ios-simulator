@@ -4,6 +4,8 @@
 #include <CoreGraphics/CoreGraphics.h>
 NS_ASSUME_NONNULL_BEGIN
 CG_EXTERN CFStringRef _Nullable CGColorSpaceCopyName(CGColorSpaceRef _Nullable space) CF_RETURNS_RETAINED;
+/// The name of a space that has one, as on iOS. Others give nothing here.
+CG_EXTERN CFTypeRef _Nullable CGColorSpaceCopyPropertyList(CGColorSpaceRef _Nullable space) CF_RETURNS_RETAINED;
 /// NULL: an image doesn't keep where it came from.
 CG_EXTERN CFStringRef _Nullable CGImageGetUTType(CGImageRef _Nullable image);
 CG_EXTERN CGColorRenderingIntent CGImageGetRenderingIntent(CGImageRef _Nullable image);

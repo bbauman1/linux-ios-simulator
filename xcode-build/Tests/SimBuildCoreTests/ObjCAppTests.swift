@@ -173,6 +173,6 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         func command(_ name: String) throws -> [String] { try #require(plan.tasks.first { $0.command.contains(output + name) }).command }
         let plain = try command("/Plain.cpp"), mixed = try command("/Mixed.mm")
         #expect(plain.contains("-std=gnu++20") && mixed.contains("-std=gnu++20"))
-        #expect(plain.contains("-D__APPLE__=1") && mixed.contains("-DSIM_APPLE_CXX=1"))
+        #expect(plain.contains("-D__APPLE__=1") && mixed.contains("-DSIM_APPLE_CXX=1") && !mixed.contains("-DSIM_APPLE_INT64=1"))
     }
 }

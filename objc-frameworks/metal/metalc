@@ -703,7 +703,7 @@ def split_all(ts):
 
 
 def opened(text):
-    """Takes away the namespaces that hold shaders or function constants, whose places are found by name.
+    """Takes away the namespaces that hold shaders, what they pass on, or function constants, whose places are found by name.
     Returns the text and the full names, which an app still asks for: normalBlend is metalpetal::normalBlend."""
     ts, blocks, stack, i = tokens(text), [], [], 0
     while i < len(ts):
@@ -720,6 +720,13 @@ def opened(text):
                 continue
         while stack and i >= stack[-1]["close"]:
             stack.pop()
+        if t == "struct" and stack:  # one that stages pass on: [[position]], [[color(0)]]
+            body = next((k for k in range(i, len(ts)) if ts[k] in ("{", ";", "(")), None)
+            if body and ts[body] == "{":
+                end = closing(ts, body)
+                name = ts[solid(ts, i + 1 if solid(ts, i + 1) != body else end + 1)]
+                if "[[" in ts[body:end] and not any(ts[k] in ("struct", "}") and ts[min(solid(ts, k + 1), len(ts) - 1)] == name for k in range(len(ts)) if k not in (i, end)):
+                    stack[-1]["holds"] = True
         if t in ("{", "("):
             i = closing(ts, i)
         elif t == "[[" and stack:

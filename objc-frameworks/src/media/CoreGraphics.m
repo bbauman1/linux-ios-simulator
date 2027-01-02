@@ -1,6 +1,7 @@
 #import <CoreGraphics/CGDetails.h>
 
 CFStringRef CGColorSpaceCopyName(CGColorSpaceRef s) { return (__bridge_retained CFStringRef)CGColorSpaceGetName(s); }
+CFTypeRef CGColorSpaceCopyPropertyList(CGColorSpaceRef s) { return CGColorSpaceCopyName(s); }
 CFStringRef CGImageGetUTType(CGImageRef i) { return NULL; }
 CGColorRenderingIntent CGImageGetRenderingIntent(CGImageRef i) { return kCGRenderingIntentDefault; }
 const CGFloat *CGImageGetDecode(CGImageRef i) { return NULL; }

@@ -597,3 +597,7 @@ CIVector
  z Z
 CIWarpKernel
  init(source:) kernelWithString:
+CIRenderDestinationAlphaMode
+ none CIRenderDestinationAlphaNone
+ premultiplied CIRenderDestinationAlphaPremultiplied
+ unpremultiplied CIRenderDestinationAlphaUnpremultiplied
