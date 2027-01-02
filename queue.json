@@ -104,7 +104,9 @@
    "title": "Menus close in one drop, and pull to refresh moves as on iOS",
    "body": "More of SwiftUI's movement follows recordings of Apple's simulator.\n\n- On iOS 27 a menu closes as one drop of glass while a submenu is open in it. The submenu shrinks with the drop and stays sharp.\n- Pulling to refresh starts under the finger, at 171 points. The spinner's spokes appear one after the other, make half a turn and then spin. The first 60 points follow the finger freely, and the page stays in place while the room for the spinner opens or closes.\n- Large titles and search fields come down with a page that is pulled down, and the spinner is above them.",
    "since": 1798852100.4693866,
-   "hurry": false
+   "hurry": false,
+   "ok": "8916556b8b59bfdfb799f58571661530395e0202",
+   "on": "a054a29ffa701ef8732fcb4ab8b0352a8e3a654a"
   },
   {
    "pr": 1000255,
@@ -149,23 +151,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798853573.1460886,
-  "beat": 1798853573.146089
+  "since": 1798853577.8943138,
+  "beat": 1798853577.8943138
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "c18e70d6",
-   "kind": "check",
-   "prs": [
-    1000254
-   ],
-   "shas": [
-    "8916556b8b59bfdfb799f58571661530395e0202"
-   ],
-   "since": 1798852111.4405358,
-   "beat": 1798853542.7115164
-  },
   {
    "by": "6cef524c",
    "kind": "check",
