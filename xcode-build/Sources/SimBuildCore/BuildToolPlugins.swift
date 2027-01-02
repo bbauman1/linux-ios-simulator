@@ -179,7 +179,8 @@ struct PluginInput {
         targetNumbers[target.id] = .some(nil)
         let kind: String
         switch target.kind {
-        case .packageModule, .application, .framework, .staticFramework, .staticLibrary, .dynamicLibrary, .appExtension: kind = "generic"
+        // Plugins such as R.swift's have a module of a package look for its resources in `Bundle.module`, which a project's targets don't have.
+        case .packageModule, .application, .framework, .staticFramework, .staticLibrary, .dynamicLibrary, .appExtension: kind = target.package == nil ? "executable" : "generic"
         case .commandLineTool: kind = "executable"
         case .macro: kind = "macro"
         case .unitTestBundle: kind = "test"
