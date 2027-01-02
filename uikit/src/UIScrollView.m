@@ -58,6 +58,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   BOOL _own;         // the next setContentOffset: comes from a finger, momentum or an animation
   UIEdgeInsets _appliedInset;  // the inset the offset was last fitted to
 }
+// Who hears of the scrolling. The scroll view of a page view controller adds its owner to the delegate that an app may set.
 - (id)simDelegate { return _delegate; }
 - (CGSize)visibleSize { return self.bounds.size; }
 - (UIScrollEdgeEffect *)topEdgeEffect { return [self simEdge:0]; }
@@ -204,7 +205,6 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   [self simInsetsMayHaveChanged];  // Auto Layout moves the view without setFrame:
   [self simSizeMayHaveChanged];
 }
-// Who hears of the scrolling. The scroll view of a page view controller adds its owner to the delegate that an app may set.
 - (CGPoint)simMin { UIEdgeInsets i = self.adjustedContentInset; return CGPointMake(-i.left, -i.top - _simTopSlack); }
 - (CGPoint)simMax {
   UIEdgeInsets i = self.adjustedContentInset;
