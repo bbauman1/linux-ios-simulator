@@ -200,8 +200,3 @@ extension Scanner {
 /// Stands for System's FilePath in `URL(filePath: "…")`, which can fail.
 public struct _FilePathText: ExpressibleByStringLiteral { let text: String; public init(stringLiteral text: String) { self.text = text } }
 extension URL { @_disfavoredOverload public init?(filePath path: _FilePathText, directoryHint: DirectoryHint = .inferFromPath) { self.init(filePath: path.text, directoryHint: directoryHint) } }
-
-extension Notification.Name {
-  /// Posted by AppleTexts.m.
-  public static let NSUndoManagerDidCloseUndoGroup = Self("NSUndoManagerDidCloseUndoGroupNotification")
-}

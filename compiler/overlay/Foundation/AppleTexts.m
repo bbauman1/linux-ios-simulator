@@ -1,4 +1,4 @@
-// What GNUstep says or finds differently from iOS: texts of errors, languages of bundles, undo groups, property lists and searches.
+// What GNUstep says or finds differently from iOS: texts of errors, languages of bundles, property lists and searches.
 #import <Foundation/Foundation.h>
 #include <objc/runtime.h>
 
@@ -24,19 +24,11 @@ extern NSArray *SIMMatchingLanguages(NSArray *available, NSArray *wanted);
 + (NSArray *)sim_preferredLocalizationsFromArray:(NSArray *)all forPreferences:(NSArray *)wanted { return all ? SIMMatchingLanguages(all, wanted) : @[]; }
 @end
 
-// GNUstep tells when a group of changes is about to close, but not when it has closed.
-static IMP closeGroup;
-static void CloseGroup(NSUndoManager *self, SEL name) {
-  ((void (*)(id, SEL))closeGroup)(self, name);
-  if (!self.isUndoing && !self.isRedoing) [NSNotificationCenter.defaultCenter postNotificationName:@"NSUndoManagerDidCloseUndoGroupNotification" object:self];
-}
-
 /// UIKit uses these classes before this library is loaded. A category doesn't replace methods of a class that is in use.
 __attribute__((constructor)) static void TakeOver(void) {
   SEL texts[] = {@selector(localizedDescription), @selector(localizedFailureReason), @selector(localizedRecoverySuggestion), @selector(description)};
   SEL bundles[] = {@selector(preferredLocalizations)}, lists[] = {@selector(preferredLocalizationsFromArray:), @selector(preferredLocalizationsFromArray:forPreferences:)};
   struct { Class in; SEL *names; int count; } all[] = {{NSError.class, texts, 4}, {NSBundle.class, bundles, 1}, {object_getClass(NSBundle.class), lists, 2}};
-  closeGroup = method_setImplementation(class_getInstanceMethod(NSUndoManager.class, @selector(endUndoGrouping)), (IMP)CloseGroup);
   for (int i = 0; i < 3; i++) for (int k = 0; k < all[i].count; k++) {
     Method ours = class_getInstanceMethod(all[i].in, sel_registerName([@"sim_" stringByAppendingString:NSStringFromSelector(all[i].names[k])].UTF8String));
     class_replaceMethod(all[i].in, all[i].names[k], method_getImplementation(ours), method_getTypeEncoding(ours));

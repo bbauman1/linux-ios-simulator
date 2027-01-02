@@ -9450,7 +9450,7 @@ index eb8a12d..d05fee7 100644
                                                   constant: 0.0]);
  }
 diff --git a/Source/NSUserDefaults.m b/Source/NSUserDefaults.m
-index fe1daca..5f89d03 100644
+index fe1daca..44b46ca 100644
 --- a/Source/NSUserDefaults.m
 +++ b/Source/NSUserDefaults.m
 @@ -657,6 +657,37 @@ newLanguages(NSArray *oldNames)
@@ -9468,7 +9468,7 @@ index fe1daca..5f89d03 100644
 +{
 +  NSUserDefaults	*owner;
 +
-+  if ([*name isEqualToString: processName])
++  if ([*name isEqualToString: bundleIdentifier])
 +    {
 +      return self;
 +    }
@@ -9484,7 +9484,7 @@ index fe1daca..5f89d03 100644
 +    {
 +      return self;
 +    }
-+  *name = processName;
++  *name = bundleIdentifier;
 +  return owner;
 +}
 +
@@ -9523,7 +9523,7 @@ index fe1daca..5f89d03 100644
 +	[path stringByAppendingPathComponent: defaultsFile]];
 +      [self synchronize];
 +      [self setSearchList: [NSArray arrayWithObjects: NSArgumentDomain,
-+	processName, NSGlobalDomain, NSRegistrationDomain, nil]];
++	bundleIdentifier, NSGlobalDomain, NSRegistrationDomain, nil]];
 +      if (nil == suites)
 +	{
 +	  suites = [NSMutableDictionary new];
@@ -9578,7 +9578,7 @@ index fe1daca..5f89d03 100644
            [pd empty];
 -	  if (NO == [domainName isEqualToString: NSGlobalDomain])
 +	  if (NO == [domainName isEqualToString: NSGlobalDomain]
-+	    && NO == [domainName isEqualToString: processName])
++	    && NO == [domainName isEqualToString: bundleIdentifier])
  	    {
  	      /* Remove the domain entirely.
  	       */
