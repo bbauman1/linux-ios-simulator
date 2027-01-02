@@ -137,8 +137,7 @@
   "1000224": "it conflicts with main in compiler/overlay/Foundation/AppleNames.h, compiler/overlay/build-frameworks.py, compiler/overlay/make-foundation-headers.py, compiler/overlay/objc/DeviceCheck.h, compiler/tests/objc_frameworks.m, compiler/tests/swift.sh, frameworks/Sources/DeviceCheck/DeviceCheck.swift, objc-frameworks/include/Security/Security.h. Merge origin/main into your branch, commit, and run this again",
   "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again",
   "1000355": "it conflicts with main in frameworks/Sources/AppIntents/Entities.swift, frameworks/Sources/AppIntentsMacros/Macros.swift, frameworks/Sources/CoreMotion/Rest.swift, frameworks/Sources/FoundationAdditions/Decimals.swift, frameworks/Sources/NaturalLanguage/Rest.swift, frameworks/Tests/FoundationAdditionsTests.swift, uikit/src/UIApplication.m, xcode-build/Sources/SimBuildCore/MachineLearningModel.swift. Merge origin/main into your branch, commit, and run this again",
-  "1000379": "it conflicts with main in xcode-build/Sources/SimBuildCore/Planner.swift. Merge origin/main into your branch, commit, and run this again",
-  "1000384": "it conflicts with main in xcode-build/Sources/SimBuildCore/Planner.swift. Merge origin/main into your branch, commit, and run this again"
+  "1000379": "it conflicts with main in xcode-build/Sources/SimBuildCore/Planner.swift. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
   "by": "a newer version",
