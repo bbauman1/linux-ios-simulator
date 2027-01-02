@@ -150,6 +150,14 @@
    "since": 1798899208.478517,
    "ok": "2e5f39a671fbb669b2a0e5365f52cc3fefc14da5",
    "on": "94a8c0503b59f7a4d7f857a3d2b17f07d00b76ab"
+  },
+  {
+   "pr": 1000443,
+   "branch": "uikit-bridge/swift-6.4.4",
+   "sha": "77558db8638c56bfa5f39fc56d6122fffbb46e51",
+   "title": "Swift 6.4.4 for apps without Objective-C",
+   "body": "The normal route, for apps without Objective-C, moves from Swift 6.3.3 to 6.4.4. Newer apps already need it: `any Type?` without parentheses is an error in 6.3.3, and some long arithmetic that 6.3.3 gives up on compiles in a second or two.\n\n- The toolchain comes from the official image swift:6.4.4-noble, pinned by its digest for both kinds of machine, as before.\n- Our small changes to Foundation apply to the source of 6.4.4. One is new: `#Predicate` of 6.4 accepts `localizedStandardContains`, `caseInsensitiveCompare` and one more only in Apple's Foundation, so we build that macro ourselves with them allowed.\n- The source rewriter leaves out what 6.4 does by itself.\n- Apps with Objective-C stay on their own compiler with Swift 6.3.3 for now. So code that both compile (swiftui/, frameworks/, parts of uikit-bridge/) must stay within 6.3. The check before each merge builds the shared parts with that compiler.\n\nThe first setup after this change builds everything again. scripts/fetch-swift.py replaces the older version, which it used to keep. The compiler for Objective-C is still built with 6.3.3.\n\nOur macros (SwiftUI's and SwiftData's) are built with 6.4.4 but also loaded by the compiler for apps with Objective-C. A protocol of swift-syntax that only the newer one has stopped that, so they throw a plain error now.\n\nTested with main of about 11:30 UTC together with uikit-bridge/entity-search:\n- All parts build, also those for apps with Objective-C.\n- All 107 programs of uikit-bridge/Tests and all tests of the frameworks pass.\n- The test apps give the usual results.\n- All apps of scripts/outside-apps.txt build and open.\n- An app with Objective-C packages (Mastodon's official one) built and opened with main of 07:40 UTC.\n\nNot tested: a setup on an ARM machine.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
+   "since": 1798900417.0855758
   }
  ],
  "refused": {
@@ -182,8 +190,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798900403.026619,
-  "beat": 1798900403.026619
+  "since": 1798900419.4916818,
+  "beat": 1798900419.491682
  },
  "limit": 8,
  "runs": [
@@ -454,7 +462,7 @@
   1000417,
   1000401
  ],
- "last": 1000442,
+ "last": 1000443,
  "pulls": {
   "1000098": 585,
   "1000105": 586,
