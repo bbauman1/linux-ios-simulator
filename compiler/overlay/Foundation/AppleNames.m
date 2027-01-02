@@ -479,11 +479,6 @@ static NSDictionary *SIMOwnValues(NSUserDefaults *of) {
     SIMCollecting--; return values;
   }
 }
-// Writes every set of defaults that the app uses to disk now.
-void SIMSaveDefaults(void) {
-  NSArray *all; @synchronized (NSUserDefaults.class) { all = [SIMSuites.allValues ?: @[] arrayByAddingObject:NSUserDefaults.standardUserDefaults]; }
-  for (NSUserDefaults *d in all) [d synchronize];
-}
 @implementation NSUserDefaults (SIMSuites)
 - (instancetype)initSIMSuite:(NSString *)name {
   self = [self initSIMSuite:name];  // GNUstep's, once they have changed places
@@ -495,6 +490,10 @@ void SIMSaveDefaults(void) {
   return self;
 }
 @end
+void _saveDefaults(void) {
+  NSArray<NSUserDefaults *> *suites; @synchronized (NSUserDefaults.class) { suites = SIMSuites.allValues; }
+  [NSUserDefaults.standardUserDefaults synchronize]; for (NSUserDefaults *suite in suites) [suite synchronize];
+}
 __attribute__((constructor)) static void SIMSuiteDefaults(void) {
   Class c = NSUserDefaults.class; SEL get = @selector(persistentDomainForName:), set = @selector(setPersistentDomain:forName:), clear = @selector(removePersistentDomainForName:);
   method_exchangeImplementations(class_getInstanceMethod(c, @selector(initWithSuiteName:)), class_getInstanceMethod(c, @selector(initSIMSuite:)));

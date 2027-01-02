@@ -268,6 +268,3 @@ extension NSCoder {
 }
 extension Locale { public static var isoCurrencyCodes: [String] { NSLocale.isoCurrencyCodes } }
 public let MAXFLOAT = Float.greatestFiniteMagnitude
-/// WidgetKit calls it before widgets look. The same function is in FoundationAdditions for stock Swift.
-public func _saveDefaults() { saveAllDefaults() }
-@_silgen_name("SIMSaveDefaults") private func saveAllDefaults()

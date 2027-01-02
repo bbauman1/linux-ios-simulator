@@ -324,4 +324,30 @@ import Testing
         #expect(shaders(Color.red.visualEffect { $0.colorEffect(ShaderLibrary.wave(.float($1.size.width))) }).first?.shader.values == [.floats([300])])
     }
     @Test func namesBuild() { #expect(host(300, 500, Names()).labels.contains("Send")) }
+
+    private final class Counter { var bodies = 0, mode = EditMode.inactive }
+    /// An edit mode of the app's own once made the sheet update itself without end, and it was never drawn.
+    @Test func sheetSettlesUnderAnAppsOwnEditMode() {
+        let counter = Counter()
+        struct Page: View {
+            let counter: Counter
+            @State var isOpen = false
+            var body: some View {
+                Button("Add") { isOpen = true }
+                    .popover(isPresented: $isOpen) { let _ = counter.bodies += 1; Text("Title") }
+                    .environment(\.editMode, Binding(get: { counter.mode }, set: { counter.mode = $0 }))
+            }
+        }
+        let host = phone(Page(counter: counter))
+        host.tap(host.control(label: "Add"))
+        #expect(host.element(label: "Title") != nil)
+        #expect(counter.bodies < 8)
+    }
+    @Test func copiesOfABindingMatch() {
+        let counter = Counter()
+        func make() -> Binding<Bool> { Binding(get: { counter.mode == .active }, set: { counter.mode = $0 ? .active : .inactive }) }
+        let one = make(), copy = one
+        #expect(valuesMatch(one, copy) && valuesMatch(Optional(one), Optional(copy)))
+        #expect(!valuesMatch(one, make()))
+    }
 }

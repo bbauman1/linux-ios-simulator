@@ -15,7 +15,7 @@ build() {  # name, extra flags
   for f in "$dir"/*.swift; do [ ! -f "$work/$name$f" ] || f=$work/$name$f; files+=("$f"); done
   swiftc ${UIKIT_OPT:-${SWIFT_OPT:--O}} -wmo -parse-as-library -swift-version 5 -suppress-warnings -emit-library -emit-module -module-name "$name" -module-link-name "$name" \
     -emit-module-path "$lib/$name.swiftmodule" -o "$lib/lib$name.so" -I "$lib" -L "$lib" -plugin-path "$lib/plugins" -Xlinker -rpath -Xlinker '$ORIGIN' \
-    -Xlinker -rpath-link -Xlinker "${GNUSTEP:-/opt/openswift/gnustep}/lib" -enable-experimental-feature SymbolLinkageMarkers \
+    -Xlinker -rpath-link -Xlinker "${GNUSTEP:-/opt/openswift/gnustep}/lib" -enable-experimental-feature SymbolLinkageMarkers -enable-experimental-feature Lifetimes \
     -Xfrontend -disable-cross-import-overlays "$@" "${files[@]}"
 }
 # In order: a module comes after the ones that it imports, and waits for those only. A file that needs SwiftUI and UIKit together imports _SwiftUI_UIKit itself.

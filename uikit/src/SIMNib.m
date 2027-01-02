@@ -389,6 +389,8 @@ static NSAttributedString *Styled(SIMNibContext *nib, NSArray *fragments) {
     [self.removed addObjectsFromArray:v[@"removeConstraints"] ?: @[]];
     for (NSString *key in @[ @"addSubviews", @"addConstraints" ]) for (NSString *i in v[key]) [self.removed removeObject:i];
   }
+  // The file says when a view takes no touches, also for pictures and labels, which take none when made in code.
+  if ([object isKindOfClass:[UIImageView class]] || [object isKindOfClass:[UILabel class]]) ((UIView *)object).userInteractionEnabled = YES;
   [self addSegments:node[@"segments"] to:object];  // before the properties choose one
   [self apply:node[@"properties"] to:object];
   for (NSDictionary *v in [self matching:node[@"variations"]]) [self apply:v[@"properties"] to:object];

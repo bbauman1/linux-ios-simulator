@@ -393,3 +393,5 @@ NS_ASSUME_NONNULL_END
 #define _pattern self.sim_pattern
 #define _options self.sim_options
 #endif
+// Writes the settings of the app and of its groups to disk, for its widgets and extensions, which are programs of their own.
+FOUNDATION_EXPORT void _saveDefaults(void);
