@@ -100,12 +100,12 @@ extension EnvironmentValues {
 
 public struct WindowResizability: Sendable { public static var automatic: Self { Self() }; public static var contentSize: Self { Self() }; public static var contentMinSize: Self { Self() } }
 /// Does nothing: the app has one window, as on an iPhone.
-@MainActor public struct OpenWindowAction {
+@MainActor @preconcurrency public struct OpenWindowAction {
     public func callAsFunction(id: String) {}
     public func callAsFunction<D: Codable & Hashable>(value: D) {}
     public func callAsFunction<D: Codable & Hashable>(id: String, value: D) {}
 }
-@MainActor public struct DismissWindowAction {
+@MainActor @preconcurrency public struct DismissWindowAction {
     public func callAsFunction() {}
     public func callAsFunction(id: String) {}
     public func callAsFunction<D: Codable & Hashable>(value: D) {}

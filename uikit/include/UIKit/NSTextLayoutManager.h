@@ -37,7 +37,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nullable, nonatomic, readonly, strong) NSTextRange *paragraphSeparatorRange;
 @end
 
-typedef NS_OPTIONS(NSUInteger, NSTextContentManagerEnumerationOptions) { NSTextContentManagerEnumerationOptionsNone = 0, NSTextContentManagerEnumerationOptionsReverse = 1 << 0 };
+@class NSTextContentManager, NSTextLayoutFragment, NSTextLayoutManager, NSTextSelection, NSTextSelectionNavigation;
+typedef NS_OPTIONS(NSUInteger, NSTextContentManagerEnumerationOptions) { NSTextContentManagerEnumerationOptionsNone = 0, NSTextContentManagerEnumerationOptionsReverse = 1 << 0 } NS_SWIFT_NAME(NSTextContentManager.EnumerationOptions);
 @protocol NSTextContentManagerDelegate <NSObject>
 @optional
 /// NO hides the paragraph from enumeration. It is still laid out.
@@ -71,7 +72,7 @@ typedef NS_OPTIONS(NSUInteger, NSTextContentManagerEnumerationOptions) { NSTextC
 - (nullable NSTextRange *)adjustedRangeFromRange:(NSTextRange *)textRange forEditingTextSelection:(BOOL)forEditingTextSelection;
 @end
 
-typedef NS_ENUM(NSInteger, NSTextLayoutFragmentState) { NSTextLayoutFragmentStateNone, NSTextLayoutFragmentStateEstimatedUsageBounds, NSTextLayoutFragmentStateCalculatedUsageBounds, NSTextLayoutFragmentStateLayoutAvailable };
+typedef NS_ENUM(NSInteger, NSTextLayoutFragmentState) { NSTextLayoutFragmentStateNone, NSTextLayoutFragmentStateEstimatedUsageBounds, NSTextLayoutFragmentStateCalculatedUsageBounds, NSTextLayoutFragmentStateLayoutAvailable } NS_SWIFT_NAME(NSTextLayoutFragment.State);
 @class NSTextLayoutFragment;
 typedef NS_OPTIONS(NSUInteger, NSTextLayoutFragmentEnumerationOptions) {
   NSTextLayoutFragmentEnumerationOptionsNone = 0, NSTextLayoutFragmentEnumerationOptionsReverse = 1 << 0, NSTextLayoutFragmentEnumerationOptionsEstimatesSize = 1 << 1,
@@ -111,11 +112,11 @@ typedef NS_OPTIONS(NSUInteger, NSTextLayoutFragmentEnumerationOptions) {
 - (CGRect)frameForTextAttachmentAtLocation:(id<NSTextLocation>)location;
 @end
 
-typedef NS_ENUM(NSInteger, NSTextLayoutManagerSegmentType) { NSTextLayoutManagerSegmentTypeStandard, NSTextLayoutManagerSegmentTypeSelection, NSTextLayoutManagerSegmentTypeHighlight };
+typedef NS_ENUM(NSInteger, NSTextLayoutManagerSegmentType) { NSTextLayoutManagerSegmentTypeStandard, NSTextLayoutManagerSegmentTypeSelection, NSTextLayoutManagerSegmentTypeHighlight } NS_SWIFT_NAME(NSTextLayoutManager.SegmentType);
 typedef NS_OPTIONS(NSUInteger, NSTextLayoutManagerSegmentOptions) {
   NSTextLayoutManagerSegmentOptionsNone = 0, NSTextLayoutManagerSegmentOptionsRangeNotRequired = 1 << 0, NSTextLayoutManagerSegmentOptionsMiddleFragmentsExcluded = 1 << 1,
   NSTextLayoutManagerSegmentOptionsHeadSegmentExtended = 1 << 2, NSTextLayoutManagerSegmentOptionsTailSegmentExtended = 1 << 3, NSTextLayoutManagerSegmentOptionsUpstreamAffinity = 1 << 4,
-};
+} NS_SWIFT_NAME(NSTextLayoutManager.SegmentOptions);
 @protocol NSTextLayoutManagerDelegate <NSObject>
 @optional
 - (NSTextLayoutFragment *)textLayoutManager:(NSTextLayoutManager *)textLayoutManager textLayoutFragmentForLocation:(id<NSTextLocation>)location inTextElement:(NSTextElement *)textElement;
@@ -170,8 +171,8 @@ typedef NS_OPTIONS(NSUInteger, NSTextLayoutManagerSegmentOptions) {
 - (void)adjustViewportByVerticalOffset:(CGFloat)verticalOffset;
 @end
 
-typedef NS_ENUM(NSInteger, NSTextSelectionGranularity) { NSTextSelectionGranularityCharacter, NSTextSelectionGranularityWord, NSTextSelectionGranularityParagraph, NSTextSelectionGranularityLine, NSTextSelectionGranularitySentence };
-typedef NS_ENUM(NSInteger, NSTextSelectionAffinity) { NSTextSelectionAffinityUpstream, NSTextSelectionAffinityDownstream };
+typedef NS_ENUM(NSInteger, NSTextSelectionGranularity) { NSTextSelectionGranularityCharacter, NSTextSelectionGranularityWord, NSTextSelectionGranularityParagraph, NSTextSelectionGranularityLine, NSTextSelectionGranularitySentence } NS_SWIFT_NAME(NSTextSelection.Granularity);
+typedef NS_ENUM(NSInteger, NSTextSelectionAffinity) { NSTextSelectionAffinityUpstream, NSTextSelectionAffinityDownstream } NS_SWIFT_NAME(NSTextSelection.Affinity);
 @interface NSTextSelection : NSObject
 - (instancetype)initWithRanges:(NSArray<NSTextRange *> *)textRanges affinity:(NSTextSelectionAffinity)affinity granularity:(NSTextSelectionGranularity)granularity;
 - (instancetype)initWithRange:(NSTextRange *)range affinity:(NSTextSelectionAffinity)affinity granularity:(NSTextSelectionGranularity)granularity;
@@ -189,12 +190,12 @@ typedef NS_ENUM(NSInteger, NSTextSelectionAffinity) { NSTextSelectionAffinityUps
 typedef NS_ENUM(NSInteger, NSTextSelectionNavigationDirection) {
   NSTextSelectionNavigationDirectionForward, NSTextSelectionNavigationDirectionBackward, NSTextSelectionNavigationDirectionRight, NSTextSelectionNavigationDirectionLeft,
   NSTextSelectionNavigationDirectionUp, NSTextSelectionNavigationDirectionDown,
-};
+} NS_SWIFT_NAME(NSTextSelectionNavigation.Direction);
 typedef NS_ENUM(NSInteger, NSTextSelectionNavigationDestination) {
   NSTextSelectionNavigationDestinationCharacter, NSTextSelectionNavigationDestinationWord, NSTextSelectionNavigationDestinationLine, NSTextSelectionNavigationDestinationSentence,
   NSTextSelectionNavigationDestinationParagraph, NSTextSelectionNavigationDestinationContainer, NSTextSelectionNavigationDestinationDocument,
-};
-typedef NS_OPTIONS(NSUInteger, NSTextSelectionNavigationModifier) { NSTextSelectionNavigationModifierExtend = 1 << 0, NSTextSelectionNavigationModifierVisual = 1 << 1, NSTextSelectionNavigationModifierMultiple = 1 << 2 };
+} NS_SWIFT_NAME(NSTextSelectionNavigation.Destination);
+typedef NS_OPTIONS(NSUInteger, NSTextSelectionNavigationModifier) { NSTextSelectionNavigationModifierExtend = 1 << 0, NSTextSelectionNavigationModifierVisual = 1 << 1, NSTextSelectionNavigationModifierMultiple = 1 << 2 } NS_SWIFT_NAME(NSTextSelectionNavigation.Modifier);
 @interface NSTextSelectionNavigation : NSObject
 - (instancetype)initWithDataSource:(NSTextLayoutManager *)dataSource;
 @property(nonatomic) BOOL allowsNonContiguousRanges, rotatesCoordinateSystemForLayoutOrientation;

@@ -77,7 +77,9 @@ DEFAULTS = {"configurationWithIdentifier:previewProvider:actionProvider:": {"ide
             "animateWithSpringDuration:bounce:initialSpringVelocity:delay:options:animations:completion:":
                 {"springDuration": "0.5", "bounce": "0", "initialSpringVelocity": "0", "delay": "0", "options": "[]", "completion": "nil"}}
 MAIN_METHODS = {"makeContentView()"}
-NONISOLATED_PROTOCOLS = {"UIContentConfiguration", "NSCollectionLayoutContainer", "NSCollectionLayoutEnvironment", "UITraitEnvironment", "CALayerDelegate", "CAAnimationDelegate", "CAMediaTiming", "CAAction"}
+NONISOLATED_PROTOCOLS = {"UIContentConfiguration", "NSCollectionLayoutContainer", "NSCollectionLayoutEnvironment", "UITraitEnvironment", "CALayerDelegate", "CAAnimationDelegate", "CAMediaTiming", "CAAction",
+                          "NSTextStorageDelegate", "NSLayoutManagerDelegate", "NSTextLayoutManagerDelegate", "NSTextContentManagerDelegate",
+                          "NSTextContentStorageDelegate", "NSTextLocation", "NSTextViewportLayoutControllerDelegate"}
 # A class that names a main actor protocol in its declaration belongs to the main actor as a whole. These are for any thread,
 # as in Apple's UIKit, so they adopt the protocol in an extension.
 ANY_THREAD = {"UIImage": {"UIAccessibilityIdentification"}}

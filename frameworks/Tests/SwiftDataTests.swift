@@ -81,6 +81,9 @@ enum Plan: SchemaMigrationPlan {
     same(try context.fetch(descriptor).map(\.title), ["t4", "t2", "t1", "t0"], "predicate and order"); descriptor.fetchLimit = 2; descriptor.fetchOffset = 1; same(try context.fetch(descriptor).map(\.title), ["t2", "t1"], "limit and offset")
     same(try context.fetchCount(FetchDescriptor<Tag>(predicate: #Predicate { $0.tags.contains("4") })), 1, "inside a list"); try context.delete(model: Tag.self, where: #Predicate { $0.title == "t0" }); same(try context.fetchCount(FetchDescriptor<Tag>()), 5, "deleted by predicate")
     try context.save(); let other = ModelContext(memory); same(try other.fetch(FetchDescriptor<Tag>(sortBy: [SortDescriptor(\.title, order: .reverse)])).map(\.title), ["t4", "t3", "t2", "t1", "a"], "another context")
+    let quiet = Flag(); let silent = withObservationTracking { tag.getValue(forKey: \.title) } onChange: { quiet.value = true }
+    same(silent, tag.title, "read by key path"); tag.title = "y"; check(!quiet.value, "a value read by key path is not observed")
+    tag.setValue(forKey: \.title, to: "x"); same(tag.title, "x", "set by key path")
     let change = Flag(); withObservationTracking { _ = tag.title } onChange: { change.value = true }; tag.title = "z"; check(change.value, "observed")
     let seen = Flag(), author = Author(name: "W"); withObservationTracking { _ = author.watched } onChange: { seen.value = true }; author.touch(); check(seen.value && author.watched == 1, "observed by hand")
 

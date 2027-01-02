@@ -17,10 +17,17 @@ extension ModelContainer {
   public func storeIdentifier(forConfigurationNamed: String) -> String? { _idle(); return nil }
 }
 extension PersistentModel {
-  public func getValue<Value>(forKey: KeyPath<Self, Value?>) -> Value? { nil }
-  public func setValue<Value>(forKey: KeyPath<Self, Value?>, to: Value?) {  }
-  public func setValue<Value>(forKey: KeyPath<Self, Value>, to: Value) {  }
-  public func setTransformableValue<Value>(forKey: KeyPath<Self, Value>, to: Value) {  }
+  /// The stored value, without telling Observation that it was read. The code that Apple's @Model writes uses these, and apps may too.
+  public func getValue<Value>(forKey path: KeyPath<Self, Value>) -> Value {
+    guard let name = _property(path) else { return self[keyPath: path] }
+    return persistentBackingData.value(name, of: self)
+  }
+  public func getTransformableValue<Value>(forKey path: KeyPath<Self, Value>) -> Value { getValue(forKey: path) }
+  public func setValue<Value>(forKey path: KeyPath<Self, Value>, to value: Value) {
+    if let name = _property(path) { persistentBackingData.setValue(name, of: self, to: value) }
+  }
+  public func setTransformableValue<Value>(forKey path: KeyPath<Self, Value>, to value: Value) { setValue(forKey: path, to: value) }
+  private func _property(_ path: AnyKeyPath) -> String? { persistentBackingData.entity.properties.first { $0.path == path }?.name }
 }
 extension PersistentIdentifier {
   public static func identifier<T>(for a: String, entityName: String, primaryKey: T) throws -> PersistentIdentifier { throw _unavailable() }

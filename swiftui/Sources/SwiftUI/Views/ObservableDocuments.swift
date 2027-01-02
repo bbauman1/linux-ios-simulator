@@ -148,7 +148,7 @@ private struct ObservableEditor<Document: AnyObject, Content: View>: View {
             guard document == nil else { return }
             do { document = try await load() } catch is CancellationError { dismiss() } catch { fault = error.localizedDescription }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .NSUndoManagerDidCloseUndoGroup)) { changed($0) }
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("NSUndoManagerDidCloseUndoGroupNotification"))) { changed($0) }
         .onReceive(NotificationCenter.default.publisher(for: .NSUndoManagerDidUndoChange)) { changed($0) }
         .onReceive(NotificationCenter.default.publisher(for: .NSUndoManagerDidRedoChange)) { changed($0) }
         .onDisappear { saver.now() }

@@ -48,7 +48,7 @@ extension View {
 // MARK: - Ending a search
 
 /// Clears the search field of this screen and ends its search.
-@MainActor public struct DismissSearchAction {
+@MainActor @preconcurrency public struct DismissSearchAction {
     let title: TitleCollapse?
     public func callAsFunction() {
         guard let title, title.isSearching.current else { return }
