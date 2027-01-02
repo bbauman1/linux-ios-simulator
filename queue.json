@@ -132,6 +132,14 @@
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9SiLJAcGa4xzzxkXwn6Qq6J)_\n\nFound by building open source iPad apps (OwlLuna, Manicule, Productivity-Pro, Zavala, Gladys, Nextcloud Notes, DevToys and others) without editing them.\n\n**iPad look**\n- The view below the tabs (`bottomAccessory`, `tabViewBottomAccessory`) has Apple's size and place on iOS 27: 64 points high, 20 from the edges, beside the sidebar. SwiftUI had it only on iPhone. Apple's pictures of the test pages are included.\n\n- PencilKit's tools look and stand as in Apple's pictures: a floating bar on iPad, a shelf on iPhones with iOS 18, a round button on iPhones from iOS 26 on.\n\n**Fixed**\n- UIKit views inside SwiftUI follow `scaleEffect`, `rotationEffect`, matrix effects and `allowsHitTesting(false)`.\n- A kept JavaScript function or promise was freed too early and crashed.\n- `tabStops` of a mutable paragraph style can be nil, as Apple declares it.\n- Packages that go through an `NSDataDetector`'s matches with a block compile.\n- Apps with Objective-C: a Core Graphics name was declared twice.\n- SwiftUI: a wheel picker in a scroll view had no height, and on a page it took all the room. It is 216 points high now.\n- `CGPath.intersects` gives the real answer.\n- Undo managers of an app's own that override `registerUndo(withTarget:selector:object:)` are asked.\n- PDF annotations can be archived.\n- `NSRegularExpression.matches` without a range compiles again when the app adds its own version with one.\n\n**New names**\n- JavaScriptCore's C references and deferred promises, `NSTextElementProvider`, `UIViewLayoutRegion.bar(onEdge:)`, pencil tap and squeeze values, font descriptors with features, Spotlight's provider types, `CGBitmapInfo(alpha:component:byteOrder:)`.\n\n**Tests**\n`watched-undo`, `kept-annotations`, a promise kept from outside JavaScript, `moved-places`, the drawing tools, the accessory on an iPad, the wheel's height, settings of search calls.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6qwi5P7MAP5JYpK34N",
    "since": 1798880739.4580536,
    "hurry": false
+  },
+  {
+   "pr": 1000371,
+   "branch": "uikit-bridge/swift-6.4",
+   "sha": "35e334707ddc0703c78040a4c5bef698a0fef753",
+   "title": "Swift 6.4.4 for apps without Objective-C",
+   "body": "The normal route, for apps without Objective-C, moves from Swift 6.3.3 to 6.4.4. Newer apps already need it: `any Type?` without parentheses is an error in 6.3.3, and some long arithmetic that 6.3.3 gives up on compiles in a second or two.\n\n- The toolchain comes from the official image swift:6.4.4-noble, pinned by its digest for both kinds of machine, as before.\n- Our small changes to Foundation apply to the source of 6.4.4. One is new: `#Predicate` of 6.4 accepts `localizedStandardContains`, `caseInsensitiveCompare` and one more only in Apple's Foundation, so we build that macro ourselves with them allowed.\n- The source rewriter leaves out what 6.4 does by itself.\n- Apps with Objective-C stay on their own compiler with Swift 6.3.3 for now. So code that both compile (swiftui/, frameworks/, parts of uikit-bridge/) must stay within 6.3. The check before each merge builds the shared parts with that compiler.\n\nThe first setup after this change builds everything again. scripts/fetch-swift.py replaces the older version, which it used to keep. The compiler for Objective-C is still built with 6.3.3.\n\nOur macros (SwiftUI's and SwiftData's) are built with 6.4.4 but also loaded by the compiler for apps with Objective-C. A protocol of swift-syntax that only the newer one has stopped that, so they throw a plain error now.\n\nTested with main of about 07:40 UTC:\n- All parts build, also those for apps with Objective-C.\n- All 102 programs of uikit-bridge/Tests and all tests of the frameworks pass.\n- Nine test apps give the usual results.\n- All apps of scripts/outside-apps.txt build and open.\n- An app with Objective-C packages (Mastodon's official one) builds and opens.\n\nNot tested: a setup on an ARM machine.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
+   "since": 1798881020.595166
   }
  ],
  "refused": {
@@ -158,8 +166,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798881019.433109,
-  "beat": 1798881019.4331093
+  "since": 1798881023.8627853,
+  "beat": 1798881023.8627856
  },
  "limit": 8,
  "runs": [
@@ -469,7 +477,7 @@
   1000358,
   1000360
  ],
- "last": 1000370,
+ "last": 1000371,
  "pulls": {
   "1000034": 535,
   "1000023": 536,
