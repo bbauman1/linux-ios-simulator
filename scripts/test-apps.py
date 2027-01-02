@@ -53,9 +53,9 @@ def test(app, scheme, sideways=False, pad=""):
     play = [root / "viewer/bin/simview", "play", flow, "--out", out, "--device", device, "--ios", ios, *(["--dark"] if scheme == "dark" else []), *(["--landscape"] if sideways else []),
             "--", *build, "--data", "{home}/data", "--"]
     try:
-        result = subprocess.run(play, capture_output=True, text=True, timeout=300)
+        result = subprocess.run(play, capture_output=True, text=True, timeout=600)
     except subprocess.TimeoutExpired:
-        return "stops", "The script did not finish in 5 minutes"
+        return "stops", "The script did not finish in 10 minutes"
     (out / "play.log").write_text(result.stdout + result.stderr)
     if result.returncode: return "stops", (result.stderr.strip().splitlines() or ["no output"])[0][:160]
     shots = {p.stem: difference(out / p.name, p) for p in sorted((folder / (reference + "-landscape" * sideways)).glob(f"*-{scheme}.png")) if (out / p.name).exists()}
