@@ -46,7 +46,7 @@ final class Language: Bundle, @unchecked Sendable { override func localizedStrin
         object_setClass(Bundle.main, Language.self)
         precondition(NSLocalizedString("word", comment: "") == "chosen word")
         final class Inner: UIView { final class Deeper {} }
-        precondition(NSStringFromClass(Formula.self).hasSuffix(".Formula") && NSStringFromClass(Inner.self).hasPrefix("_Tt") && NSStringFromClass(Inner.Deeper.self) != NSStringFromClass(Inner.self))
+        precondition(_simNameOfClass(Formula.self).hasSuffix(".Formula") && _simNameOfClass(Inner.self).hasPrefix("_Tt") && _simNameOfClass(Inner.Deeper.self) != _simNameOfClass(Inner.self))
         let storage = NSTextStorage(string: "one"), same = NSAttributedString(string: "one")
         precondition(storage.isEqual(to: same) && !storage.isEqual(to: NSAttributedString(string: "two")))
         let drag = NSItemProvider(); drag.teamData = Data([1])

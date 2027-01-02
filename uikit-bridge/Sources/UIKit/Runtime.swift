@@ -124,6 +124,7 @@ public func _simType(of value: Any) -> Any {
 }
 struct _InnerClass: CustomStringConvertible { let description: String }
 public func NSStringFromClass(_ type: Any) -> String { (type as? _InnerClass)?.description ?? (type as? AnyClass).map(_className) ?? String(reflecting: type) }
+public func _simNameOfClass(_ type: Any) -> String { NSStringFromClass(type) }
 /// Foundation's own stops the app for classes inside other types. Apple gives those a mangled name.
 private func _className(_ type: AnyClass) -> String {
     let name = String(reflecting: type)

@@ -376,7 +376,8 @@ public enum ToolSteps {
             let versions = rewriteVersionChecks(numbered ?? text, keepOpaque: rewriter.isEmpty) ?? numbered
             let actors = (isLenient ? relaxActors(versions ?? text) : nil) ?? versions
             let matches = enumerateAtOnce(actors ?? text) ?? actors
-            let bindable = (namesBindable ? nameBindable(matches ?? text) : nil) ?? matches
+            let classes = nameClasses(matches ?? text) ?? matches
+            let bindable = (namesBindable ? nameBindable(classes ?? text) : nil) ?? classes
             let bundles = nameBundle(bindable ?? text, hasOwn: hasOwnBundle) ?? bindable
             guard let rewritten = (hasUIKit ? importUIKit(bundles ?? text, checksMembers: checksMembers) : nil) ?? bundles else { return }
             keep(rewritten)
@@ -510,6 +511,13 @@ public enum ToolSteps {
         // An app's own method of that name has no range, or it stands in the file.
         guard text.contains("enumerateMatches(in:"), !text.contains(#/func enumerateMatches\(in [^)]*\brange\b/#) else { return nil }
         let result = text.replacing(#/\benumerateMatches(\(in:[^{}]*?\brange:)/#.wordBoundaryKind(.simple)) { "_simEnumerateMatches\($0.1)" }
+        return result == text ? nil : result
+    }
+
+    /// Linux's Foundation stops the app when it is asked for the name of a class inside another type, and an overload never wins over it.
+    static func nameClasses(_ text: String) -> String? {
+        guard text.contains("NSStringFromClass("), !text.contains("func NSStringFromClass(") else { return nil }
+        let result = text.replacing(#/(^|[^\w.])NSStringFromClass\(/#) { "\($0.1)_simNameOfClass(" }
         return result == text ? nil : result
     }
 
