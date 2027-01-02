@@ -155,6 +155,14 @@
    "title": "Open Bazel workspaces",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_[Project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95STegUK63A1L2vCjuEvWKA)_\n\n`./tapsim build` and `simbuild` now open a Bazel workspace without Bazel. `scripts/read-bazel.py` runs the BUILD files, and simbuild builds the `ios_application` with its libraries, resource bundles and commands. What works and what is left out is in `xcode-build/README.md`.\n\n- `genrule` commands run as written. Commands written for a Mac find stand-ins for `xcrun`, `libtool`, `lipo` and others (`scripts/mac-tools.sh`), which use the computer's own tools.\n- Flags of a workspace are set with `--set //App:flag=True`.\n- App extensions and a workspace's own rules are left out, with a warning.\n\nNames and types that large apps need, found with Telegram for iOS:\n- Core Foundation: `CFTypeRef` takes any object in Swift, `CFRetain` and `CFRelease` exist for run loops and timers, `dev_t` and `ino_t` have Apple's sizes.\n- A `UIFont` given to a `CTFont` variable is converted.\n- C files built with `-std=c11` see `strdup`, read-write locks and the like, as with Apple's headers.\n- WebKit: `WKOpenPanelParameters` and `__callAsyncJavaScript`. Pages don't open a file panel yet, so the delegate isn't asked.\n\nTested: all tests of the build tool, with new ones for a small workspace; all framework modules built again for apps with Objective-C; and Telegram's storage layer, drawing library, codecs and engine, built from its unchanged BUILD files. One line of its Swift code was changed for now, until the compiler imports `CFStringRef` the way Apple's does, and its part written in Lean was compiled beforehand. Telegram's source is not in this repository.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sXAkq4uJ9ZD1UMv7d",
    "since": 1798882471.8204489
+  },
+  {
+   "pr": 1000380,
+   "branch": "uikit/core",
+   "sha": "ee818d9feeb52e1d677ca12f6fd8ccfd03e37f84",
+   "title": "Attached values are found again, main XIB files, and pinned views in scroll views",
+   "body": "More UIKit example apps run unedited, among them SWTableViewCell, KMNavigationBarTransition, FXForms, animated-tab-bar and Whisper. What they needed:\n\n- **Values attached to objects are found again.** Libraries attach values with `@selector(name)` as the key and read them with `_cmd`. libobjc2 can hold several records for one name, so the value came back as nil. `SIMSelectorKeys.h` makes such keys equal in Objective-C apps.\n- **Main XIB files.** Apps with `NSMainNibFile` start from it.\n- **Pinned views in scroll views.** A view in a scroll view that is constrained to something outside of it stays in place while the content scrolls.\n- **Table cells.** A new cell has only its content view until its first layout, because libraries move all its subviews.\n- **Tab bars.** A tap selects through `setSelectedViewController:`, not the index. New buttons stay below views that an app has added to the bar.\n- **Navigation bars.** The background of a bar that an app places itself ends at the bar's edges, unless its delegate says that it is attached to the top. Bars without items lay out.\n- **Older names.** `UIScreen.applicationFrame`, `UIStoryboardPopoverSegue`, `UIActionSheet`'s `showFromToolbar:`, `showFromTabBar:` and `showFromBarButtonItem:animated:`.\n- **Swift.** Segues of a generic type can be made with a `performHandler`, as R.swift's library does.\n\nTests: new checks for all of these except the start from a main XIB, which was only tried by hand with an example app.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
+   "since": 1798883141.0189168
   }
  ],
  "refused": {
@@ -181,8 +189,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798883143.0256813,
-  "beat": 1798883143.0256815
+  "since": 1798883147.4044137,
+  "beat": 1798883147.4044137
  },
  "limit": 8,
  "runs": [
@@ -530,7 +538,7 @@
   1000368,
   1000372
  ],
- "last": 1000379,
+ "last": 1000380,
  "pulls": {
   "1000040": 540,
   "1000045": 541,
