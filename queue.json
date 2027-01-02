@@ -148,7 +148,9 @@
    "title": "Live Photos, Screen Time, notes with times in films, and other names that untried apps use",
    "body": "Live Photos, and smaller gaps that about 100 untried open source apps showed.\n\n- **Live Photos.** A picture and a `.mov` of the same name in the library's folder are one asset. Apps can save, list, pick, show, play, edit and delete them (`PHAssetCreationRequest` with a paired video, `requestLivePhoto`, `PHLivePhotoView`, `PHLivePhotoEditingContext`, `PHPickerFilter.livePhotos`). `AVCapturePhotoOutput` takes them with the camera that `SIM_CAMERA` stands in for.\n- **Notes with times in films.** `AVAssetWriterInputMetadataAdaptor` and `AVAssetReaderOutputMetadataAdaptor` write and read a track of timed metadata, such as the still image time of a Live Photo. `AVAssetWriter.metadata` keeps names of QuickTime.\n- **Predicates** understand `&`, `|`, `^`, `<<`, `>>` and `~`. Before, `(mediaSubtypes & 8) != 0` stopped the app.\n- CloudKit: `CKShareTransferRepresentation` gives the link of a share to a `ShareLink`.\n- StoreKit: `AppStore.presentOfferCodeRedeemSheet` for UIKit, with the codes of the StoreKit file.\n- RealityKit: `ObjectCaptureSession` tells its updates. HomeKit: trigger values. Notification content extensions: their context's members. Core NFC, Game Controller and Core Media names.\n- **Screen Time.** `FamilyActivityPicker` offers Screen Time's categories, some apps that come with a phone, and websites, and `Label(token)` shows them. What a `ManagedSettingsStore` restricts and the activities that `DeviceActivityCenter` monitors are kept under their names, with the limits for schedules. Nothing measures use or blocks anything.",
    "since": 1798894786.1105812,
-   "hurry": false
+   "hurry": false,
+   "ok": "6791330009be8a198054b2d9f6d3917f8aab2820",
+   "on": "642ca6adfc9419234a0f8b0dfd3084ca1c0bc867"
   },
   {
    "pr": 1000424,
@@ -226,8 +228,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798896824.6945515,
-  "beat": 1798896824.6945517
+  "since": 1798896833.8669527,
+  "beat": 1798896833.866953
  },
  "limit": 8,
  "runs": [
@@ -242,18 +244,6 @@
    ],
    "since": 1798894765.8669064,
    "beat": 1798896754.34753
-  },
-  {
-   "by": "fd394e2e",
-   "kind": "check",
-   "prs": [
-    1000423
-   ],
-   "shas": [
-    "6791330009be8a198054b2d9f6d3917f8aab2820"
-   ],
-   "since": 1798894793.6626997,
-   "beat": 1798896738.4627435
   },
   {
    "by": "50c3be39",
