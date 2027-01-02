@@ -7,6 +7,13 @@ import Foundation
 public typealias CGPDFBoolean = UInt8
 public typealias CGPDFInteger = Int
 public typealias CGPDFReal = CGFloat
+public typealias CGPDFArrayRef = OpaquePointer
+public typealias CGPDFDictionaryRef = OpaquePointer
+public typealias CGPDFObjectRef = OpaquePointer
+public typealias CGPDFStreamRef = OpaquePointer
+public typealias CGPDFStringRef = OpaquePointer
+public enum CGPDFObjectType: Int32, Sendable { case null = 1, boolean, integer, real, name, string, array, dictionary, stream }
+public enum CGPDFDataFormat: Int32, Sendable { case raw, jpegEncoded, JPEG2000 }
 
 /// The refs of the public functions are addresses of these. A document keeps its objects as long as it lives, and a scanner those that were taken from it.
 final class PDFObject {
@@ -289,9 +296,10 @@ final class PDFFile {
     private let lock = NSRecursiveLock()
     private(set) var trailer = PDFObject(.null)
     private(set) var pages: [PDFObject] = []
+    private(set) var info: PDFObject?, identifier: PDFObject?
     private let empty = PDFObject(.null)
 
-    init?(_ bytes: [UInt8]) {
+    init?(_ bytes: [UInt8], _ handle: OpaquePointer) {
         self.bytes = bytes
         // The table of contents, from the last one back to the first
         var next = Self.last("startxref", in: bytes).flatMap { at -> Int? in var r = PDFReader(bytes, at: at + 9); if case .object(let o) = r.next() { return o.integer }; return nil }
@@ -319,6 +327,27 @@ final class PDFFile {
         }
         if trailer["Root"]?["Pages"] == nil { return nil }
         collect(trailer["Root"]!["Pages"]!)
+        info = trailer["Info"] ?? Self.info(handle)
+        // The copy gets an identifier of its own.
+        let ids = [Int32(0), 1].map { which in
+            var out = [UInt8](repeating: 0, count: sim_pdf_identifier(handle, which, nil, 0))
+            _ = sim_pdf_identifier(handle, which, &out, out.count)
+            return out
+        }
+        if ids.contains(where: { !$0.isEmpty }) { identifier = PDFObject(.array(ids.map { PDFObject(string: $0) })) }
+    }
+    /// PDFium may leave this dictionary out of copies, but tells the usual texts in it.
+    private static func info(_ handle: OpaquePointer) -> PDFObject? {
+        var entries: [String: PDFObject] = [:]
+        for key in ["Title", "Author", "Subject", "Keywords", "Creator", "Producer", "CreationDate", "ModDate"] {
+            let count = sim_pdf_info(handle, key, nil, 0)
+            guard count > 0 else { continue }
+            var text = [UInt16](repeating: 0, count: count + 1)
+            _ = sim_pdf_info(handle, key, &text, text.count)
+            text.removeLast()
+            entries[key] = PDFObject(string: text.allSatisfy { $0 < 128 } ? text.map { UInt8($0) } : [0xfe, 0xff] + text.flatMap { [UInt8($0 >> 8), UInt8($0 & 255)] })
+        }
+        return entries.isEmpty ? nil : PDFObject(.dictionary(entries))
     }
     private static func last(_ word: String, in bytes: [UInt8]) -> Int? {
         let w = Array(word.utf8)
@@ -453,9 +482,9 @@ enum PDFFilters {
 // MARK: Documents and pages
 
 extension CGPDFDocument {
-    public var catalog: CGPDFDictionaryRef? { _file?.trailer["Root"].map { CGPDFDictionaryRef($0.pointer) } }
-    public var info: CGPDFDictionaryRef? { _file?.trailer["Info"].map { CGPDFDictionaryRef($0.pointer) } }
-    public var fileIdentifier: CGPDFArrayRef? { _file?.trailer["ID"].map { CGPDFArrayRef($0.pointer) } }
+    public var catalog: CGPDFDictionaryRef? { _file?.trailer["Root"].map { $0.pointer } }
+    public var info: CGPDFDictionaryRef? { _file?.info.map { $0.pointer } }
+    public var fileIdentifier: CGPDFArrayRef? { _file?.identifier.map { $0.pointer } }
     public var accessPermissions: CGPDFAccessPermissions {
         guard let _handle else { return [] }
         let bits = sim_pdf_permissions(_handle)
@@ -491,66 +520,71 @@ extension CGPDFDocument {
 }
 extension CGPDFPage {
     var object: PDFObject? { document?._file.flatMap { $0.pages.indices.contains(pageNumber - 1) ? $0.pages[pageNumber - 1] : nil } }
-    public var dictionary: CGPDFDictionaryRef? { object.map { CGPDFDictionaryRef($0.pointer) } }
+    public var dictionary: CGPDFDictionaryRef? { object.map { $0.pointer } }
 }
 
 // MARK: Objects, arrays, dictionaries, strings, streams
 
-public func CGPDFObjectGetType(_ object: CGPDFObjectRef) -> CGPDFObjectType { PDFObject.of(object.rawValue).type }
-public func CGPDFObjectGetValue(_ object: CGPDFObjectRef, _ type: CGPDFObjectType, _ value: UnsafeMutableRawPointer?) -> Bool { PDFObject.of(object.rawValue).put(type, value) }
+public func CGPDFDocumentGetCatalog(_ document: CGPDFDocument?) -> CGPDFDictionaryRef? { document?.catalog }
+public func CGPDFDocumentGetInfo(_ document: CGPDFDocument?) -> CGPDFDictionaryRef? { document?.info }
+public func CGPDFDocumentGetID(_ document: CGPDFDocument?) -> CGPDFArrayRef? { document?.fileIdentifier }
+public func CGPDFPageGetDictionary(_ page: CGPDFPage?) -> CGPDFDictionaryRef? { page?.dictionary }
 
-private func at(_ array: CGPDFArrayRef, _ index: Int) -> PDFObject? { PDFObject.of(array.rawValue).items.flatMap { $0.indices.contains(index) ? $0[index].target : nil } }
-public func CGPDFArrayGetCount(_ array: CGPDFArrayRef) -> Int { PDFObject.of(array.rawValue).items?.count ?? 0 }
-public func CGPDFArrayGetObject(_ array: CGPDFArrayRef, _ index: Int, _ value: UnsafeMutablePointer<CGPDFObjectRef?>?) -> Bool {
+public func CGPDFObjectGetType(_ object: CGPDFObjectRef?) -> CGPDFObjectType { object.map { PDFObject.of($0).type } ?? .null }
+@discardableResult public func CGPDFObjectGetValue(_ object: CGPDFObjectRef?, _ type: CGPDFObjectType, _ value: UnsafeMutableRawPointer?) -> Bool { object.map { PDFObject.of($0).put(type, value) } ?? false }
+
+private func at(_ array: CGPDFArrayRef, _ index: Int) -> PDFObject? { PDFObject.of(array).items.flatMap { $0.indices.contains(index) ? $0[index].target : nil } }
+public func CGPDFArrayGetCount(_ array: CGPDFArrayRef) -> Int { PDFObject.of(array).items?.count ?? 0 }
+@discardableResult public func CGPDFArrayGetObject(_ array: CGPDFArrayRef, _ index: Int, _ value: UnsafeMutablePointer<CGPDFObjectRef?>?) -> Bool {
     guard let found = at(array, index) else { return false }
     value?.pointee = CGPDFObjectRef(found.pointer)
     return true
 }
-public func CGPDFArrayGetNull(_ array: CGPDFArrayRef, _ index: Int) -> Bool { at(array, index)?.type == .null }
-public func CGPDFArrayGetBoolean(_ array: CGPDFArrayRef, _ index: Int, _ value: UnsafeMutablePointer<CGPDFBoolean>?) -> Bool { at(array, index)?.put(.boolean, value) ?? false }
-public func CGPDFArrayGetInteger(_ array: CGPDFArrayRef, _ index: Int, _ value: UnsafeMutablePointer<CGPDFInteger>?) -> Bool { at(array, index)?.put(.integer, value) ?? false }
-public func CGPDFArrayGetNumber(_ array: CGPDFArrayRef, _ index: Int, _ value: UnsafeMutablePointer<CGPDFReal>?) -> Bool { at(array, index)?.put(.real, value) ?? false }
-public func CGPDFArrayGetName(_ array: CGPDFArrayRef, _ index: Int, _ value: UnsafeMutablePointer<UnsafePointer<CChar>?>?) -> Bool { at(array, index)?.put(.name, value) ?? false }
-public func CGPDFArrayGetString(_ array: CGPDFArrayRef, _ index: Int, _ value: UnsafeMutablePointer<CGPDFStringRef?>?) -> Bool { at(array, index)?.put(.string, value) ?? false }
-public func CGPDFArrayGetArray(_ array: CGPDFArrayRef, _ index: Int, _ value: UnsafeMutablePointer<CGPDFArrayRef?>?) -> Bool { at(array, index)?.put(.array, value) ?? false }
-public func CGPDFArrayGetDictionary(_ array: CGPDFArrayRef, _ index: Int, _ value: UnsafeMutablePointer<CGPDFDictionaryRef?>?) -> Bool { at(array, index)?.put(.dictionary, value) ?? false }
-public func CGPDFArrayGetStream(_ array: CGPDFArrayRef, _ index: Int, _ value: UnsafeMutablePointer<CGPDFStreamRef?>?) -> Bool { at(array, index)?.put(.stream, value) ?? false }
+@discardableResult public func CGPDFArrayGetNull(_ array: CGPDFArrayRef, _ index: Int) -> Bool { at(array, index)?.type == .null }
+@discardableResult public func CGPDFArrayGetBoolean(_ array: CGPDFArrayRef, _ index: Int, _ value: UnsafeMutablePointer<CGPDFBoolean>?) -> Bool { at(array, index)?.put(.boolean, value) ?? false }
+@discardableResult public func CGPDFArrayGetInteger(_ array: CGPDFArrayRef, _ index: Int, _ value: UnsafeMutablePointer<CGPDFInteger>?) -> Bool { at(array, index)?.put(.integer, value) ?? false }
+@discardableResult public func CGPDFArrayGetNumber(_ array: CGPDFArrayRef, _ index: Int, _ value: UnsafeMutablePointer<CGPDFReal>?) -> Bool { at(array, index)?.put(.real, value) ?? false }
+@discardableResult public func CGPDFArrayGetName(_ array: CGPDFArrayRef, _ index: Int, _ value: UnsafeMutablePointer<UnsafePointer<CChar>?>?) -> Bool { at(array, index)?.put(.name, value) ?? false }
+@discardableResult public func CGPDFArrayGetString(_ array: CGPDFArrayRef, _ index: Int, _ value: UnsafeMutablePointer<CGPDFStringRef?>?) -> Bool { at(array, index)?.put(.string, value) ?? false }
+@discardableResult public func CGPDFArrayGetArray(_ array: CGPDFArrayRef, _ index: Int, _ value: UnsafeMutablePointer<CGPDFArrayRef?>?) -> Bool { at(array, index)?.put(.array, value) ?? false }
+@discardableResult public func CGPDFArrayGetDictionary(_ array: CGPDFArrayRef, _ index: Int, _ value: UnsafeMutablePointer<CGPDFDictionaryRef?>?) -> Bool { at(array, index)?.put(.dictionary, value) ?? false }
+@discardableResult public func CGPDFArrayGetStream(_ array: CGPDFArrayRef, _ index: Int, _ value: UnsafeMutablePointer<CGPDFStreamRef?>?) -> Bool { at(array, index)?.put(.stream, value) ?? false }
 public typealias CGPDFArrayApplierBlock = (Int, CGPDFObjectRef, UnsafeMutableRawPointer?) -> Bool
 public func CGPDFArrayApplyBlock(_ array: CGPDFArrayRef, _ block: CGPDFArrayApplierBlock, _ info: UnsafeMutableRawPointer?) {
-    for (i, one) in (PDFObject.of(array.rawValue).items ?? []).enumerated() where !block(i, CGPDFObjectRef(one.target.pointer), info) { return }
+    for (i, one) in (PDFObject.of(array).items ?? []).enumerated() where !block(i, CGPDFObjectRef(one.target.pointer), info) { return }
 }
 
-private func of(_ dictionary: CGPDFDictionaryRef, _ key: UnsafePointer<CChar>) -> PDFObject? { PDFObject.of(dictionary.rawValue)[String(cString: key)] }
-public func CGPDFDictionaryGetCount(_ dictionary: CGPDFDictionaryRef) -> Int { PDFObject.of(dictionary.rawValue).entries?.count ?? 0 }
-public func CGPDFDictionaryGetObject(_ dictionary: CGPDFDictionaryRef, _ key: UnsafePointer<CChar>, _ value: UnsafeMutablePointer<CGPDFObjectRef?>?) -> Bool {
+private func of(_ dictionary: CGPDFDictionaryRef, _ key: UnsafePointer<CChar>) -> PDFObject? { PDFObject.of(dictionary)[String(cString: key)] }
+public func CGPDFDictionaryGetCount(_ dictionary: CGPDFDictionaryRef) -> Int { PDFObject.of(dictionary).entries?.count ?? 0 }
+@discardableResult public func CGPDFDictionaryGetObject(_ dictionary: CGPDFDictionaryRef, _ key: UnsafePointer<CChar>, _ value: UnsafeMutablePointer<CGPDFObjectRef?>?) -> Bool {
     guard let found = of(dictionary, key) else { return false }
     value?.pointee = CGPDFObjectRef(found.pointer)
     return true
 }
-public func CGPDFDictionaryGetBoolean(_ dictionary: CGPDFDictionaryRef, _ key: UnsafePointer<CChar>, _ value: UnsafeMutablePointer<CGPDFBoolean>?) -> Bool { of(dictionary, key)?.put(.boolean, value) ?? false }
-public func CGPDFDictionaryGetInteger(_ dictionary: CGPDFDictionaryRef, _ key: UnsafePointer<CChar>, _ value: UnsafeMutablePointer<CGPDFInteger>?) -> Bool { of(dictionary, key)?.put(.integer, value) ?? false }
-public func CGPDFDictionaryGetNumber(_ dictionary: CGPDFDictionaryRef, _ key: UnsafePointer<CChar>, _ value: UnsafeMutablePointer<CGPDFReal>?) -> Bool { of(dictionary, key)?.put(.real, value) ?? false }
-public func CGPDFDictionaryGetName(_ dictionary: CGPDFDictionaryRef, _ key: UnsafePointer<CChar>, _ value: UnsafeMutablePointer<UnsafePointer<CChar>?>?) -> Bool { of(dictionary, key)?.put(.name, value) ?? false }
-public func CGPDFDictionaryGetString(_ dictionary: CGPDFDictionaryRef, _ key: UnsafePointer<CChar>, _ value: UnsafeMutablePointer<CGPDFStringRef?>?) -> Bool { of(dictionary, key)?.put(.string, value) ?? false }
-public func CGPDFDictionaryGetArray(_ dictionary: CGPDFDictionaryRef, _ key: UnsafePointer<CChar>, _ value: UnsafeMutablePointer<CGPDFArrayRef?>?) -> Bool { of(dictionary, key)?.put(.array, value) ?? false }
-public func CGPDFDictionaryGetDictionary(_ dictionary: CGPDFDictionaryRef, _ key: UnsafePointer<CChar>, _ value: UnsafeMutablePointer<CGPDFDictionaryRef?>?) -> Bool { of(dictionary, key)?.put(.dictionary, value) ?? false }
-public func CGPDFDictionaryGetStream(_ dictionary: CGPDFDictionaryRef, _ key: UnsafePointer<CChar>, _ value: UnsafeMutablePointer<CGPDFStreamRef?>?) -> Bool { of(dictionary, key)?.put(.stream, value) ?? false }
+@discardableResult public func CGPDFDictionaryGetBoolean(_ dictionary: CGPDFDictionaryRef, _ key: UnsafePointer<CChar>, _ value: UnsafeMutablePointer<CGPDFBoolean>?) -> Bool { of(dictionary, key)?.put(.boolean, value) ?? false }
+@discardableResult public func CGPDFDictionaryGetInteger(_ dictionary: CGPDFDictionaryRef, _ key: UnsafePointer<CChar>, _ value: UnsafeMutablePointer<CGPDFInteger>?) -> Bool { of(dictionary, key)?.put(.integer, value) ?? false }
+@discardableResult public func CGPDFDictionaryGetNumber(_ dictionary: CGPDFDictionaryRef, _ key: UnsafePointer<CChar>, _ value: UnsafeMutablePointer<CGPDFReal>?) -> Bool { of(dictionary, key)?.put(.real, value) ?? false }
+@discardableResult public func CGPDFDictionaryGetName(_ dictionary: CGPDFDictionaryRef, _ key: UnsafePointer<CChar>, _ value: UnsafeMutablePointer<UnsafePointer<CChar>?>?) -> Bool { of(dictionary, key)?.put(.name, value) ?? false }
+@discardableResult public func CGPDFDictionaryGetString(_ dictionary: CGPDFDictionaryRef, _ key: UnsafePointer<CChar>, _ value: UnsafeMutablePointer<CGPDFStringRef?>?) -> Bool { of(dictionary, key)?.put(.string, value) ?? false }
+@discardableResult public func CGPDFDictionaryGetArray(_ dictionary: CGPDFDictionaryRef, _ key: UnsafePointer<CChar>, _ value: UnsafeMutablePointer<CGPDFArrayRef?>?) -> Bool { of(dictionary, key)?.put(.array, value) ?? false }
+@discardableResult public func CGPDFDictionaryGetDictionary(_ dictionary: CGPDFDictionaryRef, _ key: UnsafePointer<CChar>, _ value: UnsafeMutablePointer<CGPDFDictionaryRef?>?) -> Bool { of(dictionary, key)?.put(.dictionary, value) ?? false }
+@discardableResult public func CGPDFDictionaryGetStream(_ dictionary: CGPDFDictionaryRef, _ key: UnsafePointer<CChar>, _ value: UnsafeMutablePointer<CGPDFStreamRef?>?) -> Bool { of(dictionary, key)?.put(.stream, value) ?? false }
 /// On iOS this is a C function. C doesn't know this CGPDFObjectRef, so here it is one of Swift's; a closure that captures nothing fits both.
 public typealias CGPDFDictionaryApplierFunction = (UnsafePointer<CChar>, CGPDFObjectRef, UnsafeMutableRawPointer?) -> Void
 public typealias CGPDFDictionaryApplierBlock = (UnsafePointer<CChar>, CGPDFObjectRef, UnsafeMutableRawPointer?) -> Bool
 public func CGPDFDictionaryApplyFunction(_ dictionary: CGPDFDictionaryRef, _ function: CGPDFDictionaryApplierFunction, _ info: UnsafeMutableRawPointer?) { CGPDFDictionaryApplyBlock(dictionary, { function($0, $1, $2); return true }, info) }
 public func CGPDFDictionaryApplyBlock(_ dictionary: CGPDFDictionaryRef, _ block: CGPDFDictionaryApplierBlock, _ info: UnsafeMutableRawPointer?) {
-    for (key, one) in (PDFObject.of(dictionary.rawValue).entries ?? [:]).sorted(by: { $0.key < $1.key }) where !key.withCString({ block($0, CGPDFObjectRef(one.target.pointer), info) }) { return }
+    for (key, one) in (PDFObject.of(dictionary).entries ?? [:]).sorted(by: { $0.key < $1.key }) where !key.withCString({ block($0, CGPDFObjectRef(one.target.pointer), info) }) { return }
 }
 
-public func CGPDFStringGetLength(_ string: CGPDFStringRef) -> Int { if case .string(let all) = PDFObject.of(string.rawValue).value { all.count - 1 } else { 0 } }
-public func CGPDFStringGetBytePtr(_ string: CGPDFStringRef) -> UnsafePointer<UInt8>? { if case .string(let all) = PDFObject.of(string.rawValue).value { UnsafePointer(all.baseAddress) } else { nil } }
-public func CGPDFStringCopyTextString(_ string: CGPDFStringRef) -> CFString? { PDFObject.of(string.rawValue).text.map { $0 as CFString } }
-public func CGPDFStringCopyDate(_ string: CGPDFStringRef) -> CFDate? { PDFObject.of(string.rawValue).date.map { $0 as NSDate } }
+public func CGPDFStringGetLength(_ string: CGPDFStringRef) -> Int { if case .string(let all) = PDFObject.of(string).value { all.count - 1 } else { 0 } }
+public func CGPDFStringGetBytePtr(_ string: CGPDFStringRef) -> UnsafePointer<UInt8>? { if case .string(let all) = PDFObject.of(string).value { UnsafePointer(all.baseAddress) } else { nil } }
+public func CGPDFStringCopyTextString(_ string: CGPDFStringRef) -> CFString? { PDFObject.of(string).text.map { $0 as CFString } }
+public func CGPDFStringCopyDate(_ string: CGPDFStringRef) -> CFDate? { PDFObject.of(string).date.map { $0 as NSDate } }
 
-public func CGPDFStreamGetDictionary(_ stream: CGPDFStreamRef) -> CGPDFDictionaryRef? { if case .stream(let d, _) = PDFObject.of(stream.rawValue).value { CGPDFDictionaryRef(d.pointer) } else { nil } }
+public func CGPDFStreamGetDictionary(_ stream: CGPDFStreamRef) -> CGPDFDictionaryRef? { if case .stream(let d, _) = PDFObject.of(stream).value { d.pointer } else { nil } }
 public func CGPDFStreamCopyData(_ stream: CGPDFStreamRef, _ format: UnsafeMutablePointer<CGPDFDataFormat>?) -> CFData? {
-    guard let (data, kind) = PDFObject.of(stream.rawValue).decoded() else { return nil }
+    guard let (data, kind) = PDFObject.of(stream).decoded() else { return nil }
     format?.pointee = kind
     return Data(data) as NSData
 }
@@ -578,13 +612,13 @@ public func CGPDFContentStreamCreateWithPage(_ page: CGPDFPage) -> CGPDFContentS
     return made(Content(streams.filter { $0.type == .stream }, object.flatMap { page.document?._file?.inherited("Resources", $0) }, nil, page))
 }
 public func CGPDFContentStreamCreateWithStream(_ stream: CGPDFStreamRef, _ streamResources: CGPDFDictionaryRef, _ parent: CGPDFContentStreamRef?) -> CGPDFContentStreamRef {
-    made(Content([PDFObject.of(stream.rawValue)], PDFObject.of(streamResources.rawValue), parent.map { look($0) }, nil))
+    made(Content([PDFObject.of(stream)], PDFObject.of(streamResources), parent.map { look($0) }, nil))
 }
 @discardableResult public func CGPDFContentStreamRetain(_ stream: CGPDFContentStreamRef) -> CGPDFContentStreamRef { keep(stream, Content.self) }
 public func CGPDFContentStreamRelease(_ stream: CGPDFContentStreamRef) { drop(stream, Content.self) }
-public func CGPDFContentStreamGetStreams(_ stream: CGPDFContentStreamRef) -> CFArray? { look(stream, Content.self).streams.map { CGPDFStreamRef($0.pointer) } as NSArray }
+public func CGPDFContentStreamGetStreams(_ stream: CGPDFContentStreamRef) -> CFArray? { look(stream, Content.self).streams.map { $0.pointer } as NSArray }
 public func CGPDFContentStreamGetResource(_ stream: CGPDFContentStreamRef, _ category: UnsafePointer<CChar>, _ name: UnsafePointer<CChar>) -> CGPDFObjectRef? {
-    look(stream, Content.self).resource(String(cString: category), String(cString: name)).map { CGPDFObjectRef($0.pointer) }
+    look(stream, Content.self).resource(String(cString: category), String(cString: name)).map { $0.pointer }
 }
 
 private final class Operators { var calls: [String: CGPDFOperatorCallback] = [:] }
@@ -660,12 +694,12 @@ public func CGPDFScannerRelease(_ scanner: CGPDFScannerRef) { drop(scanner, Scan
 public func CGPDFScannerStop(_ scanner: CGPDFScannerRef) { look(scanner, Scanner.self).stopped = true }
 /// Lives as long as the scanner
 public func CGPDFScannerGetContentStream(_ scanner: CGPDFScannerRef) -> CGPDFContentStreamRef { OpaquePointer(Unmanaged.passUnretained(look(scanner, Scanner.self).content).toOpaque()) }
-public func CGPDFScannerPopObject(_ scanner: CGPDFScannerRef, _ value: UnsafeMutablePointer<CGPDFObjectRef?>?) -> Bool { look(scanner, Scanner.self).pop(nil, value) }
-public func CGPDFScannerPopBoolean(_ scanner: CGPDFScannerRef, _ value: UnsafeMutablePointer<CGPDFBoolean>?) -> Bool { look(scanner, Scanner.self).pop(.boolean, value) }
-public func CGPDFScannerPopInteger(_ scanner: CGPDFScannerRef, _ value: UnsafeMutablePointer<CGPDFInteger>?) -> Bool { look(scanner, Scanner.self).pop(.integer, value) }
-public func CGPDFScannerPopNumber(_ scanner: CGPDFScannerRef, _ value: UnsafeMutablePointer<CGPDFReal>?) -> Bool { look(scanner, Scanner.self).pop(.real, value) }
-public func CGPDFScannerPopName(_ scanner: CGPDFScannerRef, _ value: UnsafeMutablePointer<UnsafePointer<CChar>?>?) -> Bool { look(scanner, Scanner.self).pop(.name, value) }
-public func CGPDFScannerPopString(_ scanner: CGPDFScannerRef, _ value: UnsafeMutablePointer<CGPDFStringRef?>?) -> Bool { look(scanner, Scanner.self).pop(.string, value) }
-public func CGPDFScannerPopArray(_ scanner: CGPDFScannerRef, _ value: UnsafeMutablePointer<CGPDFArrayRef?>?) -> Bool { look(scanner, Scanner.self).pop(.array, value) }
-public func CGPDFScannerPopDictionary(_ scanner: CGPDFScannerRef, _ value: UnsafeMutablePointer<CGPDFDictionaryRef?>?) -> Bool { look(scanner, Scanner.self).pop(.dictionary, value) }
-public func CGPDFScannerPopStream(_ scanner: CGPDFScannerRef, _ value: UnsafeMutablePointer<CGPDFStreamRef?>?) -> Bool { look(scanner, Scanner.self).pop(.stream, value) }
+@discardableResult public func CGPDFScannerPopObject(_ scanner: CGPDFScannerRef, _ value: UnsafeMutablePointer<CGPDFObjectRef?>?) -> Bool { look(scanner, Scanner.self).pop(nil, value) }
+@discardableResult public func CGPDFScannerPopBoolean(_ scanner: CGPDFScannerRef, _ value: UnsafeMutablePointer<CGPDFBoolean>?) -> Bool { look(scanner, Scanner.self).pop(.boolean, value) }
+@discardableResult public func CGPDFScannerPopInteger(_ scanner: CGPDFScannerRef, _ value: UnsafeMutablePointer<CGPDFInteger>?) -> Bool { look(scanner, Scanner.self).pop(.integer, value) }
+@discardableResult public func CGPDFScannerPopNumber(_ scanner: CGPDFScannerRef, _ value: UnsafeMutablePointer<CGPDFReal>?) -> Bool { look(scanner, Scanner.self).pop(.real, value) }
+@discardableResult public func CGPDFScannerPopName(_ scanner: CGPDFScannerRef, _ value: UnsafeMutablePointer<UnsafePointer<CChar>?>?) -> Bool { look(scanner, Scanner.self).pop(.name, value) }
+@discardableResult public func CGPDFScannerPopString(_ scanner: CGPDFScannerRef, _ value: UnsafeMutablePointer<CGPDFStringRef?>?) -> Bool { look(scanner, Scanner.self).pop(.string, value) }
+@discardableResult public func CGPDFScannerPopArray(_ scanner: CGPDFScannerRef, _ value: UnsafeMutablePointer<CGPDFArrayRef?>?) -> Bool { look(scanner, Scanner.self).pop(.array, value) }
+@discardableResult public func CGPDFScannerPopDictionary(_ scanner: CGPDFScannerRef, _ value: UnsafeMutablePointer<CGPDFDictionaryRef?>?) -> Bool { look(scanner, Scanner.self).pop(.dictionary, value) }
+@discardableResult public func CGPDFScannerPopStream(_ scanner: CGPDFScannerRef, _ value: UnsafeMutablePointer<CGPDFStreamRef?>?) -> Bool { look(scanner, Scanner.self).pop(.stream, value) }

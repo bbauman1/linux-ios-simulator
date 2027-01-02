@@ -14,6 +14,7 @@ extension URL {
   public static var moviesDirectory: URL { folder(.moviesDirectory) }
   public static var musicDirectory: URL { folder(.musicDirectory) }
   public static var sharedPublicDirectory: URL { folder(.sharedPublicDirectory) }
+  public static var applicationDirectory: URL { folder(.applicationDirectory) }
   public static var userDirectory: URL { folder(.userDirectory) }
 }
 

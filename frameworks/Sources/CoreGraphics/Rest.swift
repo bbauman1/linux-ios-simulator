@@ -47,7 +47,6 @@ extension CGBitmapInfo {
 }
 extension CGPath {
   public func componentsSeparated(using: CGPathFillRule) -> [CGPath] { _idle(); return [] }
-  public func intersects(_ a: CGPath, using: CGPathFillRule) -> Bool { _idle(); return false }
 }
 extension CGColor {
   public static var conversionTRCSize: CFString { "conversionTRCSize" as NSString }
@@ -64,47 +63,6 @@ public enum CGFontPostScriptFormat: Int32, Sendable {
   case type1 = 1
   case type3 = 3
   case type42 = 42
-}
-public struct CGPDFArrayRef: RawRepresentable, Hashable, @unchecked Sendable {
-  public let rawValue: OpaquePointer
-  public init(rawValue: OpaquePointer) { self.rawValue = rawValue }
-  public init(_ rawValue: OpaquePointer) { self.rawValue = rawValue }
-}
-public struct CGPDFObjectRef: RawRepresentable, Hashable, @unchecked Sendable {
-  public let rawValue: OpaquePointer
-  public init(rawValue: OpaquePointer) { self.rawValue = rawValue }
-  public init(_ rawValue: OpaquePointer) { self.rawValue = rawValue }
-}
-public enum CGPDFObjectType: Int32, Sendable {
-  case null = 1
-  case boolean = 2
-  case integer = 3
-  case real = 4
-  case name = 5
-  case string = 6
-  case array = 7
-  case dictionary = 8
-  case stream = 9
-}
-public struct CGPDFStreamRef: RawRepresentable, Hashable, @unchecked Sendable {
-  public let rawValue: OpaquePointer
-  public init(rawValue: OpaquePointer) { self.rawValue = rawValue }
-  public init(_ rawValue: OpaquePointer) { self.rawValue = rawValue }
-}
-public enum CGPDFDataFormat: Int32, Sendable {
-  case raw
-  case jpegEncoded
-  case JPEG2000
-}
-public struct CGPDFStringRef: RawRepresentable, Hashable, @unchecked Sendable {
-  public let rawValue: OpaquePointer
-  public init(rawValue: OpaquePointer) { self.rawValue = rawValue }
-  public init(_ rawValue: OpaquePointer) { self.rawValue = rawValue }
-}
-public struct CGPDFDictionaryRef: RawRepresentable, Hashable, @unchecked Sendable {
-  public let rawValue: OpaquePointer
-  public init(rawValue: OpaquePointer) { self.rawValue = rawValue }
-  public init(_ rawValue: OpaquePointer) { self.rawValue = rawValue }
 }
 public struct CGDeviceColor: @unchecked Sendable {
   public var blue: Float = 0

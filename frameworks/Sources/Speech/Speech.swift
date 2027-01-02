@@ -105,7 +105,7 @@ open class SFSpeechRecognizer: NSObject, @unchecked Sendable {
   public let locale: Locale
   open weak var delegate: (any SFSpeechRecognizerDelegate)?
   open var defaultTaskHint = SFSpeechRecognitionTaskHint.unspecified, queue = OperationQueue.main
-  open var supportsOnDeviceRecognition: Bool { said != nil }
+  open var supportsOnDeviceRecognition = said != nil
   /// `SFSpeechRecognizer()` can fail too, which only works as a default, because NSObject's own `init()` cannot.
   public init?(locale: Locale = Locale(identifier: "en-US")) { self.locale = locale }
   open var isAvailable: Bool { said != nil }

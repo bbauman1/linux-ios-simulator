@@ -832,9 +832,7 @@ public let kLTAGCurrentVersion: Int = 1
 public let kMORXCoverLogicalOrder: Int = 268435456
 public let kSTKCrossStreamReset: Int = 8192
 public func CTFontManagerCompareFontFamilyNames(_ a: UnsafeRawPointer, _ b: UnsafeRawPointer, _ c: UnsafeMutableRawPointer?) -> CFComparisonResult { _missing("CTFontManagerCompareFontFamilyNames") }
-public func CTFontManagerCopyAvailableFontFamilyNames() -> CFArray { _idle(); return NSArray() }
 public func CTFontManagerCopyAvailableFontURLs() -> CFArray { _idle(); return NSArray() }
-public func CTFontManagerCopyAvailablePostScriptNames() -> CFArray { _idle(); return NSArray() }
 @discardableResult public func CTFontManagerCreateFontRequestRunLoopSource(_ a: CFIndex, _ b: @escaping (CFDictionary, pid_t) -> Unmanaged<CFArray>) -> CFRunLoopSource? { _idle(); return nil }
 public func CTFontManagerEnableFontDescriptors(_ a: CFArray, _ b: Bool) { _idle() }
 public func CTFontManagerGetAutoActivationSetting(_ a: CFString?) -> CTFontManagerAutoActivationSetting { _idle(); return .`default` }

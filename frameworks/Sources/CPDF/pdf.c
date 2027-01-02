@@ -1,4 +1,3 @@
-#include <zlib.h>
 #include "pdf.h"
 #include <dlfcn.h>
 #include <fpdf_annot.h>
@@ -18,7 +17,7 @@
 #define ALL(X) X(FPDF_InitLibraryWithConfig) X(FPDF_LoadMemDocument64) X(FPDF_GetLastError) X(FPDF_CloseDocument) X(FPDF_GetPageCount) \
   X(FPDF_GetDocPermissions) X(FPDF_GetSecurityHandlerRevision) X(FPDF_GetFileVersion) X(FPDF_GetMetaText) X(FPDF_SaveAsCopy) \
   X(FPDF_ImportPagesByIndex) X(FPDF_CreateNewDocument) X(FPDFPage_New) X(FPDFPage_Delete) X(FPDF_LoadPage) X(FPDF_ClosePage) \
-  X(FPDFPageObj_NewImageObj) X(FPDFImageObj_SetBitmap) X(FPDFImageObj_SetMatrix) X(FPDFPage_InsertObject) X(FPDFPage_GenerateContent) \
+  X(FPDF_GetFileIdentifier) X(FPDFPageObj_NewImageObj) X(FPDFImageObj_SetBitmap) X(FPDFImageObj_SetMatrix) X(FPDFPage_InsertObject) X(FPDFPage_GenerateContent) \
   X(FPDFBitmap_CreateEx) X(FPDFBitmap_Destroy) X(FPDF_RenderPageBitmapWithMatrix) X(FPDF_GetPageWidthF) X(FPDF_GetPageHeightF) \
   X(FPDFPage_GetRotation) X(FPDFPage_SetRotation) X(FPDFPage_GetMediaBox) X(FPDFPage_GetCropBox) X(FPDFPage_GetBleedBox) \
   X(FPDFPage_GetTrimBox) X(FPDFPage_GetArtBox) X(FPDFPage_SetMediaBox) X(FPDFPage_SetCropBox) X(FPDFPage_SetBleedBox) \
@@ -99,30 +98,14 @@ bool sim_pdf_save(sim_pdf *d, void *context, void (*write)(void *, const void *,
 bool sim_pdf_save_plain(sim_pdf *d, void *context, void (*write)(void *, const void *, size_t)) {
   WORK(false);
   struct writer w = {{1, write_block}, context, write};
-  return f.FPDF_SaveAsCopy(d->ref, &w.base, 3);  // FPDF_REMOVE_SECURITY
+  return f.FPDF_SaveAsCopy(d->ref, &w.base, FPDF_REMOVE_SECURITY);
 }
-size_t sim_pdf_inflate(const uint8_t *bytes, size_t count, uint8_t **out) {
-  *out = NULL;
-  for (int raw = 0; raw < 2; raw++) {  // some files leave out the two bytes at the front, or have them wrong
-    z_stream z = {0};
-    const size_t skip = raw && count > 2 ? 2 : 0;
-    if (inflateInit2(&z, raw ? -15 : 15) != Z_OK) return 0;
-    z.next_in = (Bytef *)bytes + skip; z.avail_in = (uInt)(count - skip);
-    size_t room = count * 4 + 256, used = 0;
-    uint8_t *all = malloc(room);
-    int state = Z_OK;
-    while (all && state == Z_OK) {
-      if (used == room) { uint8_t *more = room < ((size_t)1 << 30) ? realloc(all, room *= 2) : NULL; if (!more) break; all = more; }
-      z.next_out = all + used; z.avail_out = (uInt)(room - used);
-      state = inflate(&z, Z_NO_FLUSH);
-      used = room - z.avail_out;
-      if (state == Z_BUF_ERROR && !z.avail_out) state = Z_OK;
-    }
-    inflateEnd(&z);
-    if (used) { *out = all; return used; }
-    free(all);
-  }
-  return 0;
+size_t sim_pdf_identifier(sim_pdf *d, int which, uint8_t *out, size_t room) {
+  WORK(0);
+  unsigned long count = f.FPDF_GetFileIdentifier(d->ref, which ? FILEIDTYPE_CHANGING : FILEIDTYPE_PERMANENT, NULL, 0);  // with a zero at the end
+  if (count < 2) return 0;
+  if (room) { char *all = malloc(count); f.FPDF_GetFileIdentifier(d->ref, which ? FILEIDTYPE_CHANGING : FILEIDTYPE_PERMANENT, all, count); memcpy(out, all, room < count - 1 ? room : count - 1); free(all); }
+  return count - 1;
 }
 bool sim_pdf_import(sim_pdf *to, sim_pdf *from, int page, int at) { WORK(false); return f.FPDF_ImportPagesByIndex(to->ref, from->ref, &page, 1, at); }
 void sim_pdf_remove(sim_pdf *d, int page) { WORK(); f.FPDFPage_Delete(d->ref, page); }

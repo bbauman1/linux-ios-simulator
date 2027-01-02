@@ -18,6 +18,9 @@ struct CoreApp: App {
             case "grids-words": GridsPage(which: 1)
             case "grid-texts": GridTextsPage()
             case "labels": LabelsPage()
+            case "list-widths": ListWidthsPage()
+            case "grid-spans": GridSpansPage()
+            case "keyboard-fills": KeyboardFillsPage(mode: UserDefaults.standard.string(forKey: "mode") ?? "style")
             default: PlacesPage()
             }
         }

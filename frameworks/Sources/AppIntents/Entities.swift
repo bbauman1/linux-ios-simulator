@@ -59,6 +59,10 @@ public struct _NoEntities<Entity: TransientAppEntity>: EntityQuery {
   public func suggestedEntities() async throws -> [Entity] { [] }
 }
 /// An entity that Spotlight finds. Its properties fill in the attributes that their `indexingKey` names.
+extension CSSearchableItem {
+  /// Siri, which would look at it, isn't there.
+  public func associateAppEntity(_ appEntity: some IndexedEntity, priority: Int = 0) {}
+}
 public protocol IndexedEntity: AppEntity { var attributeSet: CSSearchableItemAttributeSet { get }; var hideInSpotlight: Bool { get } }
 extension IndexedEntity {
   public var hideInSpotlight: Bool { false }

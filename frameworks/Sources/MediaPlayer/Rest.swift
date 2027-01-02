@@ -91,19 +91,6 @@ extension MPMediaPickerController {
 }
 extension MPMediaPickerControllerDelegate {
 }
-extension MPVolumeView {
-  public func maximumVolumeSliderImage(for a: UIControl.State) -> UIImage? { _idle(); return nil }
-  public func minimumVolumeSliderImage(for a: UIControl.State) -> UIImage? { _idle(); return nil }
-  public func setMaximumVolumeSliderImage(_ a: UIImage?, for b: UIControl.State) { _idle() }
-  public func setMinimumVolumeSliderImage(_ a: UIImage?, for b: UIControl.State) { _idle() }
-  public func setVolumeThumbImage(_ a: UIImage?, for b: UIControl.State) { _idle() }
-  public func volumeSliderRect(forBounds: CGRect) -> CGRect { _idle(); return .zero }
-  public func volumeThumbImage(for a: UIControl.State) -> UIImage? { _idle(); return nil }
-  public func volumeThumbRect(forBounds: CGRect, volumeSliderRect: CGRect, value: Float) -> CGRect { _idle(); return .zero }
-  public func routeButtonImage(for a: UIControl.State) -> UIImage? { _idle(); return nil }
-  public func routeButtonRect(forBounds: CGRect) -> CGRect { _idle(); return .zero }
-  public func setRouteButtonImage(_ a: UIImage?, for b: UIControl.State) { _idle() }
-}
 open class MPNowPlayingSession: NSObject, @unchecked Sendable {
   open private(set) var players: [AVPlayer] = []
   public init(players: [AVPlayer]) { self.players = players; super.init() }

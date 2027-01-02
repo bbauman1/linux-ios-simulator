@@ -634,6 +634,8 @@ UIView *SIMViewOfTab(id tab);  // a UITab or UITabBarItem
 @end
 @interface UIAlertController ()
 - (void)simTappedOutside;
+/// A question of the system, in the system's language and not in the app's.
+@property(nonatomic) BOOL simIsSystems;
 /// Shown as a popover beside its source (action sheets on iOS 26 and later).
 @property(nonatomic, readonly) BOOL simInPopover;
 @property(nonatomic, readonly) NSArray<UIView *> *simParts;

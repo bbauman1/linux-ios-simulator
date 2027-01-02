@@ -20,7 +20,7 @@ public final class CGPDFDocument: @unchecked Sendable {
         final class Bytes { var all: [UInt8] = [] }
         let bytes = Bytes()
         guard sim_pdf_save_plain(_handle, Unmanaged.passUnretained(bytes).toOpaque(), { Unmanaged<Bytes>.fromOpaque($0!).takeUnretainedValue().all += UnsafeRawBufferPointer(start: $1, count: $2) }),
-              let file = PDFFile(bytes.all) else { return files.last }
+              let file = PDFFile(bytes.all, _handle) else { return files.last }
         files.append(file)
         return file
     }

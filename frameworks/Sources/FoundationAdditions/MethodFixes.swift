@@ -20,6 +20,26 @@ extension CharacterSet {
   @_silgen_name("$s10Foundation12CharacterSetV8invertedACvg") public func _changeableInverted() -> CharacterSet { var c = self; c.invert(); return c }
 }
 
+// The version of iOS that the app sees, where Foundation told that of Linux. Found before Foundation's own, like the one above.
+private let version: OperatingSystemVersion = {
+  let environment = ProcessInfo.processInfo.environment
+  if let parts = environment["SIMULATOR_RUNTIME_VERSION"]?.split(separator: ".").map({ Int($0) ?? 0 }), let major = parts.first {
+    return OperatingSystemVersion(majorVersion: major, minorVersion: parts.count > 1 ? parts[1] : 0, patchVersion: parts.count > 2 ? parts[2] : 0)
+  }
+  var major = environment["SIM_IOS"].flatMap { Int($0.prefix { $0.isNumber }) } ?? 18
+  if let chosen = dlsym(nil, "SIMSystemVersion") { major = Int(unsafeBitCast(chosen, to: (@convention(c) () -> Int32).self)()) }
+  return OperatingSystemVersion(majorVersion: major, minorVersion: major >= 27 ? 2 : 0, patchVersion: 0)
+}()
+extension ProcessInfo {
+  @_silgen_name("$s20FoundationEssentials11ProcessInfoC22operatingSystemVersionAA09OperatingfG0Vvg") public func _iOSVersion() -> OperatingSystemVersion { version }
+  @_silgen_name("$s20FoundationEssentials11ProcessInfoC28operatingSystemVersionStringSSvg") public func _iOSVersionText() -> String {
+    "Version \(version.majorVersion).\(version.minorVersion)" + (version.patchVersion > 0 ? ".\(version.patchVersion)" : "")
+  }
+  @_silgen_name("$s20FoundationEssentials11ProcessInfoC24isOperatingSystemAtLeastySbAA0fG7VersionVF") public func _isAtLeast(_ v: OperatingSystemVersion) -> Bool {
+    (version.majorVersion, version.minorVersion, version.patchVersion) >= (v.majorVersion, v.minorVersion, v.patchVersion)
+  }
+}
+
 // A Double without a fraction is written as "1.0". Apple writes "1".
 extension NSNumber {
   @_silgen_name("$s10Foundation8NSNumberC11descriptionSSvg") private func foundationsDescription() -> String

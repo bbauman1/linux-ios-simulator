@@ -118,3 +118,11 @@ struct Recipes: EntityQuery { func entities(for ids: [Int]) async throws -> [Rec
     finish("Schemas")
   }
 }
+
+/// An answer made on the spot has properties too, and no identity.
+private struct Playing: TransientAppEntity {
+  static let typeDisplayRepresentation: TypeDisplayRepresentation = "Playing"
+  @Property(title: "Title") var title: String
+  @Property(title: "Author") var author: String?
+  var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(title)") }
+}
