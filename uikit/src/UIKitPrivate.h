@@ -228,6 +228,7 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 + (UIFont *)simFontWithRenderer:(const SrFont *)font;
 /// Text styles put more space between lines than the font itself does.
 @property(nonatomic) CGFloat simLineGap;
+- (void)simSetTextStyle:(NSString *)s;
 /// Set on fonts that follow the text size setting; nil from it means no change.
 @property(nonatomic, copy) UIFont * (^simForSize)(NSInteger size);
 - (UIFont *)simFontIn:(UITraitCollection *)traits;

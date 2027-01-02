@@ -52,7 +52,12 @@ extension Font {
             self = Font.system(size: size, weight: weight, design: has(.default) ? .default : has(.monospaced) ? .monospaced : has(.serif) ? .serif : .rounded)
         }
         if d.symbolicTraits.contains(.traitItalic) { self = italic() }
+        // A font made for a text style keeps that style's line distance here, also at another size.
+        if let name = d.object(forKey: .textStyle) as? String, let style = Self.styles[UIFont.TextStyle(rawValue: name)] { self = linesLike(style) }
     }
+    private static let styles: [UIFont.TextStyle: TextStyle] = [
+        .largeTitle: .largeTitle, .title1: .title, .title2: .title2, .title3: .title3, .headline: .headline, .subheadline: .subheadline,
+        .body: .body, .callout: .callout, .footnote: .footnote, .caption1: .caption, .caption2: .caption2]
 }
 
 extension Font.Resolved {

@@ -92,6 +92,7 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *t) {
   Size z = SizeFor(style, now);
   UIFont *f = [UIFont systemFontOfSize:z.size weight:[style isEqualToString:UIFontTextStyleHeadline] ? UIFontWeightSemibold : [style hasPrefix:UIFontTextStyleExtraLargeTitle] ? UIFontWeightBold : UIFontWeightRegular];
   f.simLineGap = MAX(0, z.line - f.lineHeight);
+  [f simSetTextStyle:style];
   f.simForSize = ^(NSInteger i) { return i == now ? (UIFont *)nil : SIMPreferredFont(style, [UITraitCollection simStyle:0 elevated:NO size:i]); };
   return f;
 }

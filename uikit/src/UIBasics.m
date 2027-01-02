@@ -111,6 +111,7 @@ static UIFontDescriptor *Descriptor(NSString *family, CGFloat size, double weigh
   if (name || family || a[UIFontDescriptorTraitsAttribute]) d->_name = nil;
   if (named) { UIFontDescriptor *n = named.fontDescriptor; d->_name = n->_name; d->_family = n->_family; d->_weight = n->_weight; d->_italic = n->_italic; }
   else if (family) d->_family = family;
+  if ((name || family) && !a[UIFontDescriptorTextStyleAttribute]) [more removeObjectForKey:UIFontDescriptorTextStyleAttribute];
   NSDictionary *traits = a[UIFontDescriptorTraitsAttribute];
   NSNumber *symbolic = traits[UIFontSymbolicTrait], *weight = traits[UIFontWeightTrait], *slant = traits[UIFontSlantTrait];
   if (symbolic) {
@@ -223,6 +224,8 @@ const UIFontWidth UIFontWidthCompressed = -0.3, UIFontWidthCondensed = -0.2, UIF
 }
 + (UIFont *)preferredFontForTextStyle:(UIFontTextStyle)s { return SIMPreferredFont(s, nil); }
 + (UIFont *)preferredFontForTextStyle:(UIFontTextStyle)s compatibleWithTraitCollection:(UITraitCollection *)t { return SIMPreferredFont(s, t); }
+// A system font that remembers the text style it is for.
+- (void)simSetTextStyle:(NSString *)s { if (s) _more = @{UIFontDescriptorTextStyleAttribute : s}; }
 - (UIFont *)simFontIn:(UITraitCollection *)t { return SIMFontIn(self, t); }
 static NSString *FontString(const SrFont *f, size_t (*get)(const SrFont *, char *, size_t)) {
   char buf[256];

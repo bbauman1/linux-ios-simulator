@@ -12375,6 +12375,10 @@ static void TestLayerContents(void) {
   CHECK(![[UIFont fontWithDescriptor:slanted size:0].fontName isEqual:@"Menlo-Bold"] && !([UIFont fontWithDescriptor:slanted size:0].fontDescriptor.symbolicTraits & UIFontDescriptorTraitBold));
   CHECK([[UIFont fontWithDescriptor:[UIFontDescriptor fontDescriptorWithFontAttributes:menlo.fontDescriptor.fontAttributes] size:0] isEqual:menlo]);
   CHECK([menlo.fontName isEqual:@"Menlo-Bold"] && [@"iiii" sizeWithAttributes:@{NSFontAttributeName : menlo}].width == [@"WWWW" sizeWithAttributes:@{NSFontAttributeName : menlo}].width);
+  // A font for a text style says which one, also at another size, until another family replaces it.
+  UIFont *callout = [[UIFont preferredFontForTextStyle:UIFontTextStyleCallout] fontWithSize:30];
+  CHECK([[callout.fontDescriptor objectForKey:UIFontDescriptorTextStyleAttribute] isEqual:UIFontTextStyleCallout]);
+  CHECK(![[callout.fontDescriptor fontDescriptorWithFamily:@"Menlo"] objectForKey:UIFontDescriptorTextStyleAttribute] && ![[UIFont systemFontOfSize:16].fontDescriptor objectForKey:UIFontDescriptorTextStyleAttribute]);
   CHECK([UIFont fontWithName:@"HelveticaNeue-Light" size:14] && [UIFont fontWithName:@"TimesNewRomanPSMT" size:14] && ![UIFont fontWithName:@"NoSuchFont-Bold" size:14]);
   // A variable blur is as wide as the alpha of a named sublayer says: stripes stay sharp on the left and go grey on the right.
   UIView *stripes = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 100, 40)];

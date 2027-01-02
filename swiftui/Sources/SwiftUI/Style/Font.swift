@@ -42,6 +42,8 @@ public struct Font: Hashable, Sendable {
     public enum Leading: Hashable, Sendable { case standard, tight, loose }
     var spacing = Leading.standard
     var factor: CGFloat = 1
+    /// For a fixed size that came from a text style, as UIKit's fonts do: lines are as far apart as in that style, in proportion.
+    var linesLike: TextStyle?
 
     public static func system(size: CGFloat, weight: Weight? = nil, design: Design? = nil) -> Font { Font(base: .system(size), design: design ?? .default, weight: weight) }
     public static func system(_ style: TextStyle, design: Design? = nil, weight: Weight? = nil) -> Font { Font(base: .style(style), design: design ?? .default, weight: weight) }
@@ -100,18 +102,25 @@ public struct Font: Hashable, Sendable {
     public func scaled(by factor: CGFloat) -> Font { with { $0.factor *= factor } }
     public func monospacedDigit() -> Font { with { $0.monospacedDigits = true } }
 
+    @_spi(Host) public func linesLike(_ style: TextStyle) -> Font { with { $0.linesLike = style } }
+    /// Text styles space their lines a little wider than the font alone. In parts of the font's size.
+    private static func extraLeading(_ style: TextStyle, in env: EnvironmentValues) -> CGFloat {
+        let extra = max(0, (lineHeights[style] ?? 0) / style.sizes[3] - 1.193359375)
+        // The published line heights are much tighter at accessibility sizes, 40 points for 33-point text.
+        return env.dynamicTypeSize.isAccessibilitySize ? min(extra, 0.019) : extra
+    }
+
     func resolve(in env: EnvironmentValues) -> ResolvedFont {
         if base == .inherited { return over(env.font.flatMap { $0.base == .inherited ? nil : $0 }).resolve(in: env) }
         let setting = env.dynamicTypeSize.rawValue
         var font: ResolvedFont
         switch base {
-        case .system(let size): font = ResolvedFont(size: size)
+        case .system(let size):
+            font = ResolvedFont(size: size)
+            if let linesLike { font.leading = Self.extraLeading(linesLike, in: env) * size }
         case .inherited: font = ResolvedFont(size: TextStyle.body.sizes[setting])
         case .style(let style): font = ResolvedFont(size: style.sizes[setting], weight: style == .headline ? 600 : 400)
-            // Text styles space their lines a little wider than the font alone.
-            let extra = max(0, Self.lineHeights[style]! / style.sizes[3] - 1.193359375)
-            // The published line heights are much tighter at accessibility sizes, 40 points for 33-point text.
-            font.leading = (env.dynamicTypeSize.isAccessibilitySize ? min(extra, 0.019) : extra) * font.size
+            font.leading = Self.extraLeading(style, in: env) * font.size
         case .custom(let name, let size, let style): font = ResolvedFont(family: name, size: style.map { size * $0.sizes[setting] / $0.sizes[3] } ?? size)
         }
         if let weight { font.weight = weight.value }
