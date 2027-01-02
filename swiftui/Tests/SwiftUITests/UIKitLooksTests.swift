@@ -29,10 +29,19 @@ import Testing
     @Test func controls() {
         var looks = UIKitLooks()
         (looks.segmentFill, looks.segmentsFill, looks.currentPageDot, looks.pageDot) = (.mint, .brown, .indigo, .cyan)
+        (looks.segmentTitle, looks.selectedSegmentTitle) = (.red, .white)
         let h = phone(VStack {
             Picker("Kind", selection: .constant(1)) { Text("A").tag(1); Text("B").tag(2) }.pickerStyle(.segmented)
             TabView { Text("1"); Text("2") }.tabViewStyle(.page)
         }.environment(\.uikitLooks, looks))
         for color in [Color.mint, .brown, .indigo, .cyan] { #expect(has(h, color, at: 0...900), "\(color)") }
+        var titles: [String: Color.Resolved] = [:]
+        func walk(_ node: RenderNode) {
+            if case .text(let text) = node.content { for run in text.runs { if case .color(let c) = run.paint { titles[run.string] = c } } }
+            if node.opacity > 0 { node.children.forEach(walk) }
+        }
+        walk(h.render())
+        let env = EnvironmentValues()
+        #expect(titles["A"] == Color.white.resolve(in: env) && titles["B"] == Color.red.resolve(in: env))
     }
 }
