@@ -144,7 +144,7 @@ extension Image: View, PrimitiveView {
                                                               capInsets: image.capInsets.map { [$0.top, $0.leading, $0.bottom, $0.trailing] }, isTiled: image.isTiled))
             }
             let item = ContentItem(id: node.host.itemID(node.id, 0), size: { image.isResizable ? $0.replacingUnspecifiedDimensions(by: natural) : CGSize(width: natural.width, height: natural.height - 2 * reach) },
-                                   content: { [placeholder = env.placeholder] bounds in placeholder.map { .shape(Path(roundedRect: bounds, cornerRadius: 3), $0, ShapeDrawing()) } ?? content }, baseline: baseline, reach: reach)
+                                   content: { [placeholder = env.placeholder] bounds in placeholder.map { .shape(Path(edge == nil ? bounds : bounds.insetBy(dx: bounds.width * 0.075, dy: bounds.height * 0.065)), $0, ShapeDrawing()) } ?? content }, baseline: baseline, reach: reach)
             if env.placeholder != nil { item.opacity = placeholderOpacity }
             item.traits.isImage = true
             (item.traits.top, item.traits.bottom) = (edge, edge)

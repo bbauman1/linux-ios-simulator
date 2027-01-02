@@ -192,6 +192,12 @@ extension UICollectionView {
         _borrowed(updates) { performBatchUpdates($0, completion: completion) }
     }
 }
+extension UIAction {
+    /// The menu item that scans text with the camera. Here it asks the responder, and there is no camera to answer.
+    public static func captureTextFromCamera(responder: any UIResponder & UIKeyInput, identifier: UIAction.Identifier?) -> UIAction {
+        UIAction(title: "Scan Text", image: UIImage(systemName: "text.viewfinder"), identifier: identifier) { [weak responder] in responder?.captureTextFromCamera($0) }
+    }
+}
 // The longer initializers of menu items. The shorter ones have default arguments in the two routes' own files.
 extension UIAction {
     public convenience init(title: String = "", subtitle: String?, image: UIImage? = nil, selectedImage: UIImage? = nil, identifier: UIAction.Identifier? = nil,

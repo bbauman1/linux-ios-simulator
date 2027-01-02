@@ -262,15 +262,14 @@ open class NSItemProvider: NSObject, NSCopying, @unchecked Sendable {
     }
   }
   open func loadItem(forTypeIdentifier type: String, options: [AnyHashable: Any]? = nil) async throws -> any NSSecureCoding {
-    let result: Result = await withCheckedContinuation { continuation in loadItem(forTypeIdentifier: type, options: options) { continuation.resume(returning: Result(value: $0, error: $1)) } }
+    let result: Result = await withCheckedContinuation { continuation in loadItem(forTypeIdentifier: type, options: options) { item, error in continuation.resume(returning: Result(value: item, error: error)) } }
     if let error = result.error { throw error }
-    guard let coded = result.value as? any NSSecureCoding else { throw Self.problem(.unexpectedValueClassError) }
+    guard let coded = Self.coded(result.value) else { throw Self.problem(.unexpectedValueClassError) }
     return coded
   }
-  /// The object that stands for a value, which a cast turns into the value again.
   private static func coded(_ value: Any?) -> (any NSSecureCoding)? {
-    let object: Any? = switch value { case let text as String: NSString(string: text); case let url as URL: url as NSURL; case let data as Data: data as NSData; default: value }
-    return object as? any NSSecureCoding
+    let value: Any = switch value { case let text as String: NSString(string: text); case let url as URL: url as NSURL; case let data as Data: data as NSData; case let other: other as Any }
+    return value as? any NSSecureCoding
   }
 }
 extension NSItemProvider {

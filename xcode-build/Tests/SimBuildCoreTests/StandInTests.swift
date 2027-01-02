@@ -55,6 +55,31 @@ final class StandInTests: XCTestCase {
         }
         """
 
+    func testEnumsThatHeadersAnnounce() {
+        let enums = ForwardEnums.definitions(from: """
+            @objc public enum KitLevel : Swift.UInt {
+              @objc(kKitLevelNone) case none = 0
+              @objc(kKitLevelDebug) case debug = 3
+              case warning
+              public init?(rawValue: Swift.UInt)
+              public var rawValue: Swift.UInt {
+                get
+              }
+            }
+            @objc(KITMode) public enum Mode : Swift.Int {
+              case on
+            }
+            public enum Plain : Swift.Int {
+              case one
+            }
+            """, module: "Kit")
+        XCTAssertEqual(enums.keys.sorted(), ["KITMode", "KitLevel"])
+        XCTAssertTrue(enums["KitLevel"]!.hasSuffix(" KitLevel : NSUInteger { kKitLevelNone = 0, kKitLevelDebug = 3, KitLevelWarning = 4 };"), enums["KitLevel"]!)
+        XCTAssertTrue(enums["KITMode"]!.contains("language=\"Swift\", defined_in=\"Kit\""))
+        let header = "typedef NS_ENUM(NSUInteger,\n    KitLevel); // in Swift\ntypedef NS_ENUM(NSInteger, Other);\n- (void)set:(enum KitLevel)level;"
+        XCTAssertEqual(ForwardEnums.defined(in: header, enums), header.replacingOccurrences(of: "KitLevel);", with: "KitLevel); " + enums["KitLevel"]!))
+    }
+
     func testWhatHeadersAskFor() {
         let headers = """
             #define KIT_NO_INIT \\
@@ -219,6 +244,16 @@ final class StandInTests: XCTestCase {
         XCTAssertTrue(Files.exists(folder.appending(path: "out/include/Kit/Thing.h")))
         XCTAssertFalse(Files.exists(folder.appending(path: "out/include/Kit/Kit-Swift.h")))
         XCTAssertFalse(library.hasSwift)
+    }
+
+    /// FFmpeg's folders of headers also have some for Windows, which its module leaves out.
+    func testHeadersThatAModuleLeavesOut() throws {
+        let folder = NSTemporaryDirectory().appending(path: "stand-in-out-\(getpid())"), root = folder.appending(path: "Codec.xcframework/ios-arm64_x86_64-simulator/Codec.framework")
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try Files.writeIfChanged("framework module Codec [system] {\n    umbrella \".\"\n    exclude header \"d3d.h\"\n    export *\n}\n", to: root.appending(path: "Modules/module.modulemap"))
+        for name in ["codec.h", "d3d.h"] { try Files.writeIfChanged("int \(name.dropLast(2))(void);\n", to: root.appending(path: "Headers/\(name)")) }
+        let library = try XCTUnwrap(StandIn(xcframework: folder.appending(path: "Codec.xcframework")))
+        XCTAssertEqual(library.files["include/module.modulemap"], "module Codec {\n  umbrella \"Codec\"\n  exclude header \"Codec/d3d.h\"\n  export *\n  module * { export * }\n}\n")
     }
 
     /// WebRTC writes its headers like this.

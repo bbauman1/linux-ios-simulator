@@ -1,8 +1,8 @@
 // Names of Security that the other files here lack, from Apple's public documentation. They let apps build. Functions do nothing yet,
 // and say so once.
 @_exported import Foundation
-import FoundationNetworking
 import FoundationAdditions
+import FoundationNetworking
 import CoreFoundation
 
 func _missing<T>(_ what: String = #function) -> T { fatalError("Security: \(what) does not work on Linux yet") }

@@ -93,6 +93,9 @@
 #ifndef __deprecated_msg
 #define __deprecated_msg(msg) __attribute__((__deprecated__(msg)))
 #endif
+#ifndef __deprecated_enum_msg
+#define __deprecated_enum_msg(msg) __attribute__((__deprecated__(msg)))
+#endif
 #ifndef __unavailable
 #define __unavailable __attribute__((__unavailable__))
 #endif
