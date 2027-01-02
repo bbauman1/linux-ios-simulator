@@ -84,3 +84,41 @@ extension SearchMotionTests {
         #expect(width(h.accessibilityTree()) == Double(h.size.width))
     }
 }
+private struct SongsBelow: View {
+    let isLarge: Bool, hasHeader: Bool, isBelow: Bool
+    var body: some View {
+        NavigationStack {
+            VStack {
+                if isBelow { Text("Above") }
+                List { if hasHeader { Section("Header") { Text("Song") } } else { Text("Song") } }
+            }
+            .navigationTitle("Music").navigationBarTitleDisplayMode(isLarge ? .large : .inline)
+        }
+    }
+}
+extension SearchMotionTests {
+    /// Measured on iOS 18.0 and 27.2 (pages list-below of test app 18): the distance from the list's top to the first row.
+    @Test func listsBelowOtherViewsStartAsWithoutABar() throws {
+        func scroll(_ e: AccessibilityElement) -> Double? { e.role == "scrollView" ? e.frame[1] : e.children.lazy.compactMap(scroll).first }
+        for (ios, large, header, distance) in [(18, true, false, 35), (18, true, true, 38.7), (18, false, false, 35), (18, false, true, 38.7), (27, true, false, 0), (27, false, false, 35)] as [(Int, Bool, Bool, Double)] {
+            let h = phone(SongsBelow(isLarge: large, hasHeader: header, isBelow: true), ios: ios)
+            let top = try #require(scroll(h.accessibilityTree())), row = try #require(h.element(label: "Song"))
+            #expect(abs(row.frame[1] - top - distance) < 1, "\(ios) \(large) \(header)")
+        }
+    }
+}
+extension SearchMotionTests {
+    /// Measured on a List (page edit-refresh of test app 18). iOS 18.0: 0.3 seconds, ease in-out. iOS 27.2: a spring with angular frequency 21.
+    @Test func rowsMakeRoomForEditingAsOnIOS() throws {
+        for (ios, part) in [(18, 0.5), (27, 1 - (1 + 21 * 0.15) * exp(-21 * 0.15))] {
+            let h = phone(EditedSongs(), ios: ios), player = Player(h)
+            player.commit(at: 0)
+            let before = try #require(place(h.tree, "Song 1")).origin.x
+            #expect(h.tap(h.element(label: "Edit")))
+            player.commit(at: 0)
+            let x = try [0.15, 2].map { try #require(place(player.animator.frame(at: $0), "Song 1")).origin.x }
+            #expect(abs(x[1] - before - 40) < 0.1, "\(ios)")
+            #expect(abs((x[0] - before) / (x[1] - before) - part) < 0.03, "\(ios)")
+        }
+    }
+}

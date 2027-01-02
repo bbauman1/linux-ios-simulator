@@ -222,6 +222,7 @@ extension View {
 }
 /// What a scroll view remembers from its last layout, to tell what changed.
 @MainActor final class ScrollMemory {
+    var isBelowOther: Binding<Bool>?
     var request: ScrollPosition.Request?, limit: CGPoint?, geometry: ScrollGeometry?, seen: CGPoint?
     private var phase = ScrollPhase.idle
     var observer: ScrollObserver?, showsBars = true, flashes = 0
