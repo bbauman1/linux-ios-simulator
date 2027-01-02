@@ -93,6 +93,14 @@
    "title": "Wheels, cards, sheets and segmented pickers move and measure as on iOS",
    "body": "SwiftUI moves more like iOS, from Apple's recordings.\n\n- A thrown date wheel coasts like a scroll view and stops on a row. It draws every row it passes, and its value changes once it rests.\n- Scrolling starts 10 points behind the finger.\n- Rows of cards and pages snap into place with the recorded spring.\n- On iOS 27 a dragged sheet turns from glass to solid halfway up.\n- Segmented pickers are as wide as Apple's, leave their neighbors room, and show symbols at the size of body text.\n- The page below a full sheet on iOS 18 keeps the window's color. It was see-through, so its edge was black.\n- New reference captures: page \"segments\" in 18-details-swiftui, and thrown wheels in 10-calendar-swiftui.\n\nTests: all SwiftUI tests with and without the frameworks, and the ten test apps and the glass app compared with their reference pictures.\n\nAlso:\n- A change inside an open sheet updates only the sheet, not the page below it.\n- Views that read their children (tabs, pickers, lists) are rebuilt only when those children change. A popover on a tab of the iOS 27 tab bar made the screen update without end.",
    "since": 1798848507.148181
+  },
+  {
+   "pr": 1000240,
+   "branch": "uikit-bridge/blear",
+   "sha": "c3256cb36923b5e1a2bc27e546f495e9cb301767",
+   "title": "Apps with Objective-C: CloudKit, vImage and optional selectors",
+   "body": "Fixes for apps with Objective-C, found with Blear, an open source photo app, and with CloudKit.\n\n- CloudKit compiles again with the compiler that knows Objective-C. Its sort by place used an initializer that only stock Swift's Foundation has, so apps with Objective-C and CloudKit didn't build.\n- `@import Accelerate;` in Objective-C gives vImage's functions. The module was empty for Objective-C.\n- `perform(_:)` takes an optional selector, and `NSError` has `underlyingErrors`.\n- The recovery method of `NSObject` has Apple's label `didRecoverSelector`.\n\nTested together with the coming Swift 6.4.4 branch: all framework modules build with the compiler that knows Objective-C, CloudKit included. Blear builds from its unedited project and opens, and its blur follows the slider. Not tested: saving a picture, choosing one from the library, and a CloudKit app with Objective-C.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
+   "since": 1798848951.9846003
   }
  ],
  "refused": {
@@ -118,8 +126,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798848969.2641375,
-  "beat": 1798848969.2641375
+  "since": 1798848973.1059868,
+  "beat": 1798848973.1059868
  },
  "limit": 8,
  "runs": [
@@ -447,7 +455,7 @@
   1000206,
   1000227
  ],
- "last": 1000239,
+ "last": 1000240,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
