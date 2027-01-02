@@ -199,6 +199,8 @@ extension URLSessionConfiguration {
 }
 extension URLSession {
   @_disfavoredOverload public var allTasks: [URLSessionTask] { get async { await withCheckedContinuation { done in getAllTasks { done.resume(returning: $0) } } } }
+  /// Linux has a function of this name.
+  public var tasks: ([URLSessionDataTask], [URLSessionUploadTask], [URLSessionDownloadTask]) { get async { await withCheckedContinuation { done in getTasksWithCompletionHandler { done.resume(returning: ($0, $1, $2)) } } } }
 }
 public struct URLThumbnailDictionaryItem: RawRepresentable, Hashable, Sendable {
   public let rawValue: String

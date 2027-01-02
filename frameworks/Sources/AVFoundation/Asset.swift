@@ -640,3 +640,9 @@ public func AVMakeRect(aspectRatio a: CGSize, insideRect r: CGRect) -> CGRect {
   let k = min(r.width / a.width, r.height / a.height), s = CGSize(width: a.width * k, height: a.height * k)
   return CGRect(x: r.midX - s.width / 2, y: r.midY - s.height / 2, width: s.width, height: s.height)
 }
+
+extension AVMetadataKey: _StringName {}
+extension AVMetadataKeySpace: _StringName {}
+extension AVMediaType: _StringName {}
+extension AVFileType: _StringName {}
+extension AVVideoCodecType: _StringName {}
