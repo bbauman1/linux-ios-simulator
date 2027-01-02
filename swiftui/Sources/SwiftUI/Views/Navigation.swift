@@ -76,6 +76,8 @@ struct BarContent {
     var mode = NavigationBarItemTitleDisplayMode.automatic
     var items: [ToolbarEntry] = []
     var isHidden = false, hidesBack = false, hidesSplitToggle = false
+    /// `searchPresentationToolbarBehavior(.avoidHidingContent)`: the title and buttons stay while someone searches.
+    var staysInSearch = false
     /// `toolbar(removing: .title)`: the page still has its title, for the next page's back button.
     var hidesTitle = false
     var titleAlignment = ToolbarTitleAlignment.automatic
@@ -106,7 +108,7 @@ struct BarContent {
     var hasPrincipalSearch: Bool { search?.placement.isPrincipal == true }
     /// Nothing asks for a bar. The first screen then has none, and its content starts below the status bar.
     var hasNothing: Bool {
-        title == nil && subtitle == nil && mode == .automatic && search == nil && scopes == nil && titleMenu == nil && background == nil && backgroundVisibility == .automatic
+        title == nil && subtitle == nil && mode == .automatic && search == nil && scopes == nil && !staysInSearch && titleMenu == nil && background == nil && backgroundVisibility == .automatic
             && items.allSatisfy { $0.placement.side == .bottom }
     }
     func hasItem(_ side: ToolbarItemPlacement.Side) -> Bool { items.contains { $0.placement.side == side } }
@@ -134,6 +136,7 @@ struct BarKey: PreferenceKey {
         value.document = value.document ?? next.document
         value.suggestions = value.suggestions ?? next.suggestions
         value.scopes = value.scopes ?? next.scopes
+        value.staysInSearch = value.staysInSearch || next.staysInSearch
         value.hasPinnedHeaders = value.hasPinnedHeaders || next.hasPinnedHeaders
         value.isGrouped = value.isGrouped || next.isGrouped
         value.isEditor = value.isEditor || next.isEditor
@@ -802,7 +805,7 @@ struct NavigationBar: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if !isSearching { Group { if usesGlass { glassButtons.modifier(BarButtonLook()) } else { BarLayout {
+            if !isSearching || bar.staysInSearch { Group { if usesGlass { glassButtons.modifier(BarButtonLook()) } else { BarLayout {
                 HStack(spacing: 16) {
                     if let toggle { SplitToggleButton(toggle: toggle).padding(.leading, toggle.backBar == nil ? 0 : -1.5) }
                     if !isRoot, !bar.hidesBack {
@@ -856,7 +859,7 @@ struct NavigationBar: View {
             if let content = bar.search, !floats, !hasInlineSearch, fold < search.searchHeight {
                 // Searching replaces the title and buttons until Cancel.
                 SearchRow(search: content, title: search, isSearching: isSearching, fold: fold)
-                .padding(usesGlass ? EdgeInsets(top: 0, leading: 16, bottom: min(10, search.searchHeight - fold), trailing: 16) : EdgeInsets(top: isSearching ? isWide ? 7 : 8 + 2 / 3 : 1, leading: isWide ? margin : 16, bottom: isSearching ? 7 + 1 / 3 : 15, trailing: isWide ? margin : 16))
+                .padding(usesGlass ? EdgeInsets(top: isSearching && isInSheet && !isWide && !bar.staysInSearch ? 16 : 0, leading: 16, bottom: min(10, search.searchHeight - fold), trailing: 16) : EdgeInsets(top: isSearching ? isWide ? 7 : 8 + 2 / 3 : 1, leading: isWide ? margin : 16, bottom: isSearching ? 7 + 1 / 3 : 15, trailing: isWide ? margin : 16))
                 .barElement(isSearching ? nil : .search)
                 if isSearching, let scopes = bar.scopes { ScopeBar(scopes: scopes, search: content) }
             }
