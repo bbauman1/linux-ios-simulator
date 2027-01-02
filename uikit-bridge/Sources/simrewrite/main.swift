@@ -1150,16 +1150,7 @@ final class Rewriter: SyntaxVisitor {
                 edits.append((range(n), "String(reflecting: \(name).self)"))
             }
         }
-        // `let read = await Task.detached { read() }.value`: up to Swift 6.3 the call in the closure means the constant, not the function
-        if let name = n.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text, !path.isEmpty, module[path.joined(separator: ".")]?.names.contains(where: { $0.hasPrefix(name + "(") }) == true {
-            var p = n.parent, isInside = false, isNamed = false
-            while let q = p, !q.is(FunctionDeclSyntax.self), !q.is(MemberBlockSyntax.self) {
-                if q.is(ClosureExprSyntax.self) { isInside = true }
-                if isInside, let b = q.as(PatternBindingSyntax.self), b.pattern.trimmedDescription == name { isNamed = true }
-                p = q.parent
-            }
-            if isNamed, let f = p?.as(FunctionDeclSyntax.self) { let at = range(n).lowerBound; edits.append((at..<at, f.modifiers.contains { ["static", "class"].contains($0.name.text) } ? "Self." : "self.")) }
-        }
+        if let edit = callOfOwnName(n, in: module[path.joined(separator: ".")]?.names ?? []) { edits.append(edit) }
         if n.calledExpression.trimmedDescription == "ProcessInfo", n.arguments.isEmpty, n.trailingClosure == nil { edits.append((range(n), "ProcessInfo.processInfo")) }
         // The members of an unknown class, by name
         if let m = n.calledExpression.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "value", n.arguments.count == 1, let label = n.arguments.first?.label, label.text == "forKey",
@@ -1277,6 +1268,21 @@ func fontCast(_ e: [ExprSyntax], _ i: Int, _ imports: Set<String>) -> [(Range<In
     return [(from.lowerBound..<from.lowerBound, read + "("), (from.upperBound..<range(e[i + 1]).upperBound, ")" + (mark.text == "!" ? "!" : ""))]
 }
 /// All that the compiler that knows Objective-C needs
+/// `let read = await Task.detached { read() }.value`: up to Swift 6.3 the call in the closure means the constant, not the function.
+/// `members` are those of the type around it.
+func callOfOwnName(_ n: FunctionCallExprSyntax, in members: Set<String>) -> (Range<Int>, String)? {
+    guard let name = n.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text, members.contains(where: { $0.hasPrefix(name + "(") }) else { return nil }
+    var p = n.parent, isInside = false, isNamed = false
+    while let q = p, !q.is(FunctionDeclSyntax.self), !q.is(MemberBlockSyntax.self) {
+        if q.is(ClosureExprSyntax.self) { isInside = true }
+        if isInside, let b = q.as(PatternBindingSyntax.self), b.pattern.trimmedDescription == name { isNamed = true }
+        p = q.parent
+    }
+    guard isNamed, let f = p?.as(FunctionDeclSyntax.self) else { return nil }
+    let at = range(n).lowerBound
+    return (at..<at, f.modifiers.contains { ["static", "class"].contains($0.name.text) } ? "Self." : "self.")
+}
+/// All that the compiler which knows Objective-C needs: casts to and from CTFont, and the calls above.
 final class FontCasts: SyntaxVisitor {
     let imports: Set<String>
     var edits: [(Range<Int>, String)] = []
@@ -1287,6 +1293,16 @@ final class FontCasts: SyntaxVisitor {
     override func visit(_ n: SequenceExprSyntax) -> SyntaxVisitorContinueKind {
         let e = Array(n.elements)
         for i in e.indices.dropFirst().dropLast() { edits += fontCast(e, i, imports) ?? [] }
+        return .visitChildren
+    }
+    override func visit(_ n: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+        var path: [String] = [], p = n.parent
+        while let q = p {
+            if let t = q.asProtocol(NamedDeclSyntax.self), q.isProtocol((any DeclGroupSyntax).self) { path.insert(t.name.text, at: 0) }
+            if let t = q.as(ExtensionDeclSyntax.self) { path.insert(t.extendedType.trimmedDescription, at: 0) }
+            p = q.parent
+        }
+        if let edit = callOfOwnName(n, in: all[path.joined(separator: ".")]?.names ?? []) { edits.append(edit) }
         return .visitChildren
     }
 }
