@@ -116,7 +116,10 @@ static const char kVeils;
   CGRect b = holder.bounds;
   CGFloat start = [self convertPoint:CGPointZero toView:holder].y, end = start + _contentSize.height, top = all->_bars.top, bottom = b.size.height - all->_bars.bottom;
   _simVeiledTop = [all simShow:0 in:holder area:CGRectMake(0, 0, b.size.width, !self.topEdgeEffect.hidden && start < top - 0.5 ? top : 0)];
-  [all simShow:1 in:holder area:CGRectMake(0, bottom, b.size.width, !self.bottomEdgeEffect.hidden && all->_bars.bottom > 0 && end > bottom + 0.5 ? b.size.height - bottom : 0)];
+  // At the bottom iOS 27.2 draws none (test app 14-glass-uikit, page hosted-bars), unless it is asked for.
+  BOOL asked = self.bottomEdgeEffect.style == UIScrollEdgeEffectStyle.hardStyle;
+  for (UIResponder *r = self; r && !asked; r = r.nextResponder) asked = [r isKindOfClass:[UIViewController class]] && [(UIViewController *)r contentScrollViewForEdge:NSDirectionalRectEdgeBottom] == self;
+  [all simShow:1 in:holder area:CGRectMake(0, bottom, b.size.width, asked && !self.bottomEdgeEffect.hidden && all->_bars.bottom > 0 && end > bottom + 0.5 ? b.size.height - bottom : 0)];
 }
 // Who hears of the scrolling. The scroll view of a page view controller adds its owner to the delegate that an app may set.
 - (id)simDelegate { return _delegate; }

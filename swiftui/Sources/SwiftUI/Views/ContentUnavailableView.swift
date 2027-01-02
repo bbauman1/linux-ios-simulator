@@ -6,23 +6,28 @@ public struct ContentUnavailableView<Label: View, Description: View, Actions: Vi
     nonisolated public init(@ViewBuilder label: () -> Label, @ViewBuilder description: () -> Description = { EmptyView() }, @ViewBuilder actions: () -> Actions = { EmptyView() }) {
         (self.label, self.description, self.actions) = (label(), description(), actions())
     }
+    @Environment(\.usesGlass) private var usesGlass
+    private var hasOnlyTitle: Bool { actions is EmptyView && (description is EmptyView || (description as? Text?) == .some(.none)) }
     public var body: some View {
-        VStack(spacing: 20) {
-            VStack(spacing: 6) {
+        // Measured with the page `unavailable` of test-apps/29-used-swiftui.
+        VStack(spacing: usesGlass ? 30 : 20) {
+            VStack(spacing: 3) {
                 label.labelStyle(UnavailableLabelStyle())
-                description.font(.subheadline).containerForeground(.secondary)
+                description.font(usesGlass ? .title3 : .subheadline).containerForeground(.secondary)
             }
-            actions.font(.subheadline)
+            // With nothing but a title, no room is left for what comes below it.
+            if !hasOnlyTitle { VStack(spacing: 20) { actions }.font(.subheadline).controlSize(.small) }
         }
         .multilineTextAlignment(.center).padding(.horizontal, 32).padding(.vertical)  // a card around it in a scroll view measures 16 more at the top and the bottom
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 private struct UnavailableLabelStyle: LabelStyle {
+    @Environment(\.usesGlass) private var usesGlass
     func makeBody(configuration: Configuration) -> some View {
-        VStack(spacing: 14) {
-            configuration.icon.font(.system(size: 48)).foregroundStyle(.secondary)
-            configuration.title.font(.title2.bold())
+        VStack(spacing: usesGlass ? 20 : 15) {
+            configuration.icon.font(.system(size: usesGlass ? 40 : 48)).foregroundStyle(.secondary)
+            configuration.title.font(usesGlass ? .title3.bold() : .title2.bold())
         }
     }
 }

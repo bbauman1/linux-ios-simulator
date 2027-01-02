@@ -115,6 +115,24 @@ import Testing
         #expect(h.labels == ["parent", "n1"])
         #expect(Legacy.made == 1)
     }
+    final class Own: ObservableObject {
+        nonisolated(unsafe) static var alive = 0
+        var n = 0 { willSet { objectWillChange.send() } }
+        init() { Self.alive += 1 }
+        deinit { objectWillChange.send(); Self.alive -= 1 }
+    }
+    /// Objects without @Published that announce their changes themselves
+    @Test func objectsThatSayWhenTheyChange() {
+        struct V: View { @ObservedObject var model: Own; var body: some View { Button("n\(model.n)") { model.n += 1 } } }
+        let model = Own(), h = host(V(model: model))
+        h.tap(h.element(label: "n0"))
+        #expect(h.labels == ["n1"] && model.objectWillChange === model.objectWillChange)
+        let before = Own.alive
+        for _ in 0..<300 { let one = Own(); #expect(one.objectWillChange !== model.objectWillChange) }
+        #expect(Own.alive == before)
+        h.tap(h.element(label: "n1"))
+        #expect(h.labels == ["n2"])
+    }
     @Test func environmentReachesOnlyReaders() {
         struct Reader: View { @Environment(\.lineLimit) var limit; var body: some View { Text("limit \(limit ?? 0)") } }
         struct Other: View { var body: some View { Text("other") } }

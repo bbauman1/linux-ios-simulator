@@ -170,6 +170,32 @@ struct ControlsOnGlassPage: View {
     }
 }
 
+/// The system's grays on three materials over columns of different colors. What a gray changes shows next to it, between the rows.
+struct GraysOnMaterialsPage: View {
+    private let columns: [Color] = [.white, Color(white: 0.5), .black, Color(red: 0.8, green: 0.15, blue: 0.25), Color(red: 0.1, green: 0.25, blue: 0.8), Color(red: 0.95, green: 0.8, blue: 0.1)]
+
+    var body: some View {
+        ZStack {
+            HStack(spacing: 0) { ForEach(columns.indices, id: \.self) { columns[$0] } }.ignoresSafeArea()
+            VStack(spacing: 16) {
+                grays.background(.ultraThinMaterial)
+                grays.background(.regularMaterial)
+                grays.background(.thickMaterial)
+            }
+        }
+    }
+    private var grays: some View {
+        VStack(spacing: 18) {
+            Rectangle().fill(.primary.opacity(0.3))
+            Rectangle().fill(.secondary)
+            Rectangle().fill(.secondary.opacity(0.3))
+            Rectangle().fill(.tertiary)
+            Rectangle().fill(.quaternary)
+        }
+        .frame(height: 5 * 16 + 4 * 18).padding(.vertical, 18)
+    }
+}
+
 /// Glass whose content fills it with a material or a color, to show whether the light on its edge lies above the content.
 struct FilledPage: View {
     private let shape = RoundedRectangle(cornerRadius: 28)
