@@ -195,10 +195,10 @@ struct ScopedAnimationView<Content: View>: View, PrimitiveView {
 final class ScopedAnimationNode<Content: View>: Node {
     private var child: Node?
     override var children: [Node] { child.map { [$0] } ?? [] }
-    override var scopedAnimation: AnimationScope { (view as? ScopedAnimationView<Content>)?.scope ?? .inherited }
+    override var scopedAnimation: AnimationScope { view.map { look($0, as: ScopedAnimationView<Content>.self) { $0.pointee.scope } } ?? .inherited }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        child = reconcile(child, apart { (view as! ScopedAnimationView<Content>).content as any View }, env)
+        child = reconcile(child, apart { look(view, as: ScopedAnimationView<Content>.self) { $0.pointee.content as any View } }, env)
     }
     override var readsAllItems: Bool { true }
     override func makeItems() -> [LayoutItem] {
@@ -231,20 +231,21 @@ final class AnimatedNode<Content: View, V: Equatable>: Node {
     }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         let content: any View = apart {
-            let old = self.view as! AnimatedView<Content, V>?
+            let old = self.view.map { look($0, as: AnimatedView<Content, V>.self) { $0.pointee.value } }
             super.update(view, env)
-            let view = view as! AnimatedView<Content, V>
-            if let old { if old.value != view.value { active = (view.animation, host.drawingCount) } } else { host.hasNewAnimatedViews = true }
-            return view.content
+            return look(view, as: AnimatedView<Content, V>.self) { new in
+                if let old { if old != new.pointee.value { active = (new.pointee.animation, host.drawingCount) } } else { host.hasNewAnimatedViews = true }
+                return new.pointee.content
+            }
         }
         child = reconcile(child, content, env)
     }
     override var readsAllItems: Bool { true }
     override func makeItems() -> [LayoutItem] {
         super.makeItems().map {
-            EffectItem($0, id: host.itemID(id, $0.id), env: env) { [unowned self] node in
+            EffectItem($0, id: host.itemID(id, $0.id), env: env) { [weak self] node in
                 // Layout can run again later for other reasons, which this animation must not touch.
-                node.animation = scopedAnimation
+                if let self { node.animation = self.scopedAnimation }
             }
         }
     }
@@ -343,7 +344,14 @@ final class GeometryNode<Content: View>: EvaluatingNode {
         }
         return child?.items ?? []
     }
-    override func makeItems() -> [LayoutItem] { [GeometryItem(id: host.itemID(id, 0), env: env) { [unowned self] in content(for: $0) }] }
+    override func makeItems() -> [LayoutItem] {
+        // A custom transition still draws what has left the page, as it was last.
+        var last: [LayoutItem] = []
+        return [GeometryItem(id: host.itemID(id, 0), env: env) { [weak self] in
+            if let self { last = self.content(for: $0) }
+            return last
+        }]
+    }
 }
 extension RenderContext {
     func proxy(for rect: CGRect) -> GeometryProxy {

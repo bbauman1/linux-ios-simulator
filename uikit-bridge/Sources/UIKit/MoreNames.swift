@@ -80,12 +80,12 @@ extension NSTextAttachment {
     public static var character: Int { 0xFFFC }
 }
 
-extension UIViewLayoutRegion {
-    public class func safeArea() -> UIViewLayoutRegion { safeArea(cornerAdaptation: .none) }
-    public class func margins() -> UIViewLayoutRegion { margins(cornerAdaptation: .none) }
-    public class func readableContent() -> UIViewLayoutRegion { readableContent(cornerAdaptation: .none) }
+extension UIView.LayoutRegion {
+    public class func safeArea() -> UIView.LayoutRegion { safeArea(cornerAdaptation: .none) }
+    public class func margins() -> UIView.LayoutRegion { margins(cornerAdaptation: .none) }
+    public class func readableContent() -> UIView.LayoutRegion { readableContent(cornerAdaptation: .none) }
     /// Where bars of the app's own go. The margins are a guess, not measured.
-    public class func bar(onEdge edge: NSDirectionalRectEdge, extent: CGFloat) -> UIViewLayoutRegion { margins() }
+    public class func bar(onEdge edge: NSDirectionalRectEdge, extent: CGFloat) -> UIView.LayoutRegion { margins() }
 }
 
 /// What `@Invalidating` does to a view after a change.
@@ -316,3 +316,78 @@ extension UIPopoverPresentationControllerSourceItem {
         return place.isNull ? nil : place
     }
 }
+
+/// Whether people chose the app for a kind of task in Settings. There is no such choice here, so the answer is always no.
+extension UIApplication {
+    public struct Category: Hashable, Sendable {
+        private let name: String
+        public static let webBrowser = Category(name: "webBrowser")
+    }
+    public struct CategoryDefaultError: CustomNSError {
+        public enum Code: Int, Sendable { case rateLimited = 1 }
+        public static let errorDomain = "UIApplicationCategoryDefaultErrorDomain"
+        public static let statusLastProvidedDateErrorKey = "UIApplicationCategoryDefaultStatusLastProvidedDateErrorKey"
+        public static let retryAvailableDateErrorKey = "UIApplicationCategoryDefaultRetryAvailabilityDateErrorKey"
+        public let code: Code
+        public var errorCode: Int { code.rawValue }
+    }
+    public func isDefault(_ category: Category) throws -> Bool { false }
+}
+
+/// The name of iOS 15.4, before it moved into UIApplication.
+public var UIApplicationOpenNotificationSettingsURLString: String { UIApplication.openNotificationSettingsURLString }
+
+// Initializers and the like that Apple adds for Swift
+extension UIInterfaceOrientation {
+    public var isPortrait: Bool { self == .portrait || self == .portraitUpsideDown }
+    public var isLandscape: Bool { self == .landscapeLeft || self == .landscapeRight }
+}
+
+extension UIDevice { public typealias BatteryState = UIDeviceBatteryState }
+
+extension UIDeviceOrientation {
+    public var isPortrait: Bool { self == .portrait || self == .portraitUpsideDown }
+    public var isLandscape: Bool { self == .landscapeLeft || self == .landscapeRight }
+    public var isFlat: Bool { self == .faceUp || self == .faceDown }
+    public var isValidInterfaceOrientation: Bool { isPortrait || isLandscape }
+}
+
+extension UISlider.TrackConfiguration {
+    public convenience init(allowsTickValuesOnly: Bool = true, neutralValue: Float = 0, enabledRange: ClosedRange<Float> = -.infinity ... .infinity, ticks: [Tick]) {
+        self.init(ticks: ticks)
+        _set(allowsTickValuesOnly, neutralValue, enabledRange)
+    }
+    public convenience init(allowsTickValuesOnly: Bool = true, neutralValue: Float = 0, enabledRange: ClosedRange<Float> = -.infinity ... .infinity, numberOfTicks: Int) {
+        self.init(numberOfTicks: numberOfTicks)
+        _set(allowsTickValuesOnly, neutralValue, enabledRange)
+    }
+    private func _set(_ only: Bool, _ neutral: Float, _ range: ClosedRange<Float>) { allowsTickValuesOnly = only; neutralValue = neutral; enabledRange = range }
+    public var enabledRange: ClosedRange<Float> {
+        get { minimumEnabledValue ... maximumEnabledValue }
+        set { minimumEnabledValue = newValue.lowerBound; maximumEnabledValue = newValue.upperBound }
+    }
+}
+
+extension UISlider.TrackConfiguration.Tick { public convenience init(position: Float) { self.init(position: position, title: nil, image: nil) } }
+
+extension UIGraphicsPDFRenderer {
+    public func writePDF(to url: URL, @_implicitSelfCapture withActions actions: @escaping (UIGraphicsPDFRendererContext) -> Void) throws {
+        try pdfData(actions: actions).write(to: url, options: .atomic)
+    }
+}
+
+extension UIViewController.Transition {
+    public static func zoom(sourceViewProvider: @escaping (ZoomSourceViewProviderContext) -> UIView?) -> UIViewController.Transition { zoom(options: nil, sourceViewProvider: sourceViewProvider) }
+}
+
+extension UIPointerRegion { public convenience init(rect: CGRect) { self.init(rect: rect, identifier: nil) } }
+extension UIButton {
+    public typealias PointerStyleProvider = (UIButton, UIPointerEffect, UIPointerShape) -> UIPointerStyle?
+    /// Kept, but never asked: there is no pointer.
+    public var pointerStyleProvider: PointerStyleProvider? {
+        get { pointerStyles[ObjectIdentifier(self)].flatMap { $0.button === self ? $0.style : nil } }
+        set { pointerStyles = pointerStyles.filter { $0.value.button != nil }; pointerStyles[ObjectIdentifier(self)] = newValue.map { PointerStyle(button: self, style: $0) } }
+    }
+}
+@MainActor private var pointerStyles: [ObjectIdentifier: PointerStyle] = [:]
+private struct PointerStyle { weak var button: UIButton?; var style: UIButton.PointerStyleProvider }

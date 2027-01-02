@@ -4,20 +4,20 @@ import Foundation
 // Queues of buffers and of pointers.
 
 public typealias CMBuffer = CFTypeRef
-public typealias CMBufferGetTimeCallback = (CMBuffer, UnsafeMutableRawPointer?) -> CMTime
-public typealias CMBufferGetBooleanCallback = (CMBuffer, UnsafeMutableRawPointer?) -> Bool
-public typealias CMBufferGetSizeCallback = (CMBuffer, UnsafeMutableRawPointer?) -> Int
-public typealias CMBufferCompareCallback = (CMBuffer, CMBuffer, UnsafeMutableRawPointer?) -> CFComparisonResult
+public typealias CMBufferGetTimeCallback = @Sendable (CMBuffer, UnsafeMutableRawPointer?) -> CMTime
+public typealias CMBufferGetBooleanCallback = @Sendable (CMBuffer, UnsafeMutableRawPointer?) -> Bool
+public typealias CMBufferGetSizeCallback = @Sendable (CMBuffer, UnsafeMutableRawPointer?) -> Int
+public typealias CMBufferCompareCallback = @Sendable (CMBuffer, CMBuffer, UnsafeMutableRawPointer?) -> CFComparisonResult
 public typealias CMBufferGetTimeHandler = (CMBuffer) -> CMTime
 public typealias CMBufferGetBooleanHandler = (CMBuffer) -> Bool
 public typealias CMBufferGetSizeHandler = (CMBuffer) -> Int
 public typealias CMBufferCompareHandler = (CMBuffer, CMBuffer) -> CFComparisonResult
 public typealias CMBufferQueueTriggerToken = OpaquePointer
 public typealias CMBufferQueueTriggerHandler = (CMBufferQueueTriggerToken) -> Void
-public typealias CMBufferQueueTriggerCallback = (UnsafeMutableRawPointer?, CMBufferQueueTriggerToken) -> Void
+public typealias CMBufferQueueTriggerCallback = @Sendable (UnsafeMutableRawPointer?, CMBufferQueueTriggerToken) -> Void
 public typealias CMBufferQueueTriggerCondition = Int32
 public typealias CMBufferValidationHandler = (CMBufferQueue, CMBuffer) -> OSStatus
-public typealias CMBufferValidationCallback = (CMBufferQueue, CMBuffer, UnsafeMutableRawPointer?) -> OSStatus
+public typealias CMBufferValidationCallback = @Sendable (CMBufferQueue, CMBuffer, UnsafeMutableRawPointer?) -> OSStatus
 public let kCMBufferQueueTrigger_WhenDurationBecomesLessThan: Int32 = 1, kCMBufferQueueTrigger_WhenDurationBecomesLessThanOrEqualTo: Int32 = 2, kCMBufferQueueTrigger_WhenDurationBecomesGreaterThan: Int32 = 3, kCMBufferQueueTrigger_WhenDurationBecomesGreaterThanOrEqualTo: Int32 = 4
 public let kCMBufferQueueTrigger_WhenMinPresentationTimeStampChanges: Int32 = 5, kCMBufferQueueTrigger_WhenMaxPresentationTimeStampChanges: Int32 = 6, kCMBufferQueueTrigger_WhenDataBecomesReady: Int32 = 7, kCMBufferQueueTrigger_WhenEndOfDataReached: Int32 = 8
 public let kCMBufferQueueTrigger_WhenReset: Int32 = 9, kCMBufferQueueTrigger_WhenBufferCountBecomesLessThan: Int32 = 10, kCMBufferQueueTrigger_WhenBufferCountBecomesGreaterThan: Int32 = 11, kCMBufferQueueTrigger_WhenDurationBecomesGreaterThanOrEqualToAndBufferCountBecomesGreaterThan: Int32 = 12
@@ -184,8 +184,9 @@ public final class CMBufferQueue: NSObject, @unchecked Sendable {
 @discardableResult public func CMBufferQueueCreate(allocator: CFAllocator?, capacity: CMItemCount, callbacks: UnsafePointer<CMBufferCallbacks>, queueOut: UnsafeMutablePointer<CMBufferQueue?>) -> OSStatus { status { queueOut.pointee = try CMBufferQueue(capacity: capacity, handlers: .init(callbacks.pointee)) } }
 private nonisolated(unsafe) let plain = callbacks(.unsortedSampleBuffers), sorted = callbacks(.outputPTSSortedSampleBuffers)
 private func callbacks(_ h: CMBufferQueue.Handlers) -> UnsafePointer<CMBufferCallbacks> {
-  let one = UnsafeMutablePointer<CMBufferCallbacks>.allocate(capacity: 1), compare = h.compare
-  one.initialize(to: .init(version: 1, refcon: nil, getDecodeTimeStamp: { a, _ in h.getDecodeTimeStamp!(a) }, getPresentationTimeStamp: { a, _ in h.getPresentationTimeStamp!(a) }, getDuration: { a, _ in h.getDuration(a) }, isDataReady: { a, _ in h.isDataReady!(a) }, compare: compare.map { f in { a, b, _ in f(a, b) } }, dataBecameReadyNotification: nil, getSize: { a, _ in h.getSize!(a) }))
+  let one = UnsafeMutablePointer<CMBufferCallbacks>.allocate(capacity: 1); nonisolated(unsafe) let h = h
+  let compare: CMBufferCompareCallback = { a, b, _ in h.compare!(a, b) }
+  one.initialize(to: .init(version: 1, refcon: nil, getDecodeTimeStamp: { a, _ in h.getDecodeTimeStamp!(a) }, getPresentationTimeStamp: { a, _ in h.getPresentationTimeStamp!(a) }, getDuration: { a, _ in h.getDuration(a) }, isDataReady: { a, _ in h.isDataReady!(a) }, compare: h.compare == nil ? nil : compare, dataBecameReadyNotification: nil, getSize: { a, _ in h.getSize!(a) }))
   return UnsafePointer(one)
 }
 public func CMBufferQueueGetCallbacksForUnsortedSampleBuffers() -> UnsafePointer<CMBufferCallbacks> { plain }
