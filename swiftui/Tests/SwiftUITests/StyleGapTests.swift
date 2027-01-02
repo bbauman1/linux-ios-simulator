@@ -156,6 +156,21 @@ import Testing
             #expect(abs(title.minX - 76) < 0.5, "\(name): \(title)")
         }
     }
+    /// Measured on iOS 27.2: no red at all behind a stack or tabs, and a red screen behind pages that are swiped.
+    @Test func stacksAndTabsCoverWhatIsBehindThem() {
+        func covers<V: View>(_ view: V) -> Int {
+            func count(_ node: RenderNode) -> Int {
+                var fills = false
+                if case .shape = node.content { fills = node.frame.size == CGSize(width: 402, height: 874) }
+                return (fills && node.opacity > 0 ? 1 : 0) + node.children.reduce(0) { $0 + count($1) }
+            }
+            return count(phone(view, ios: 27).render())
+        }
+        let text = Text("One"), bare = covers(text.frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.red))
+        #expect(covers(NavigationStack { text }.background(Color.red)) == bare + 1)
+        #expect(covers(TabView { Tab { text } }.background(Color.red)) == bare + 1)
+        #expect(covers(TabView { Tab { text } }.tabViewStyle(.page).background(Color.red)) == bare)
+    }
     @Test func linearColorsGoBothWays() {
         var color = Color.Resolved(red: 0.5, green: 0, blue: 1)
         #expect(abs(color.linearRed - 0.2140) < 0.001 && color.linearBlue == 1)
