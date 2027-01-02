@@ -92,6 +92,14 @@ run("attributed texts", 3000) { i in
   a.addAttribute(.init("z"), value: "v\(i % 9)", range: NSRange(location: 0, length: 3)); a.append(NSAttributedString(string: "!"))
   return a.attribute(k, at: 4, effectiveRange: nil) as? Int == i && a.string.hasSuffix("!")
 }
+let stamps = DateFormatter(); stamps.locale = Locale(identifier: "en_US_POSIX"); stamps.timeZone = dates.timeZone; stamps.dateFormat = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'"
+var oneCalendar = Calendar(identifier: .gregorian); oneCalendar.timeZone = dates.timeZone!
+run("reading dates with one formatter and one calendar", 3000) { [oneCalendar] i in
+  let text = String(format: "2026-%02d-%02dT%02d:10:20.000Z", 1 + i % 12, 1 + i % 28, i % 24)
+  guard let date = stamps.date(from: text), stamps.string(from: date) == text else { return false }
+  let parts = oneCalendar.dateComponents([.month, .day, .hour], from: date)
+  return parts.month == 1 + i % 12 && parts.day == 1 + i % 28 && parts.hour == i % 24 && numbers.number(from: numbers.string(from: NSNumber(value: 1000 + i))!) == NSNumber(value: 1000 + i)
+}
 run("files", 1500) { i in
   let u = FileManager.default.temporaryDirectory.appendingPathComponent("threads-\(getpid())-\(i)"); defer { try? FileManager.default.removeItem(at: u) }
   try! Data("x\(i)".utf8).write(to: u, options: .atomic); return (try? String(contentsOf: u, encoding: .utf8)) == "x\(i)" && FileManager.default.fileExists(atPath: u.path)
