@@ -544,6 +544,8 @@ public struct CSSearchQueryError: CustomNSError, Hashable, Sendable {
   public static var unknown: CSSearchQueryError.Code { .unknown }
 }
 extension CSSearchQueryError { public enum Code: Int, Sendable {
+  /// `catch CSSearchQueryError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? CSSearchQueryError)?.code == code }
   case cancelled = -2003
   case indexUnreachable = -2001
   case invalidQuery = -2002

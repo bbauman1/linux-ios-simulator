@@ -185,6 +185,8 @@ public struct CLSError: CustomNSError, Hashable, Sendable {
   public static var partialFailure: CLSError.Code { .partialFailure }
 }
 extension CLSError { public enum Code: Int, Sendable {
+  /// `catch CLSError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? CLSError)?.code == code }
   case none
   case authorizationDenied
   case classKitUnavailable

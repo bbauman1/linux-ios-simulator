@@ -154,6 +154,7 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(ToolSteps.enumerateAtOnce("e.enumerateMatches(in: s, range: r) { }") == "e._simEnumerateMatches(in: s, range: r) { }")
         #expect(ToolSteps.enumerateAtOnce("Self.enumerateMatches(pattern, in: s)") == nil)
         #expect(ToolSteps.showDarwin("import Foundation\nlet t = s.st_mtimespec") == "import Darwin; import Foundation\nlet t = s.st_mtimespec")
+        #expect(ToolSteps.showDarwin("#if DEBUG\n  import os\n  let n = _dyld_image_count()\n#endif") == "#if DEBUG\nimport MachO; import os\n  let n = _dyld_image_count()\n#endif")
         #expect(ToolSteps.showDarwin("import Foundation\nlet t = Darwin.close(3)") == "import Darwin; import Foundation\nlet t = Darwin.close(3)")
         #expect(ToolSteps.showDarwin("import Foundation\n// Darwin.close(3)") == nil)
         #expect(ToolSteps.showDarwin("import Foundation\nlet n = _dyld_image_count()") == "import MachO; import Foundation\nlet n = _dyld_image_count()")
@@ -164,6 +165,9 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(ToolSteps.showDarwin("import OSLog\nvar info = mach_task_basic_info()") == "import Darwin; import OSLog\nvar info = mach_task_basic_info()")
         let source = "import Foundation\n#if canImport(Darwin)\nlet lock = os_unfair_lock()\n#endif"
         #expect(ToolSteps.showDarwin(source) == "import Darwin; import Foundation\n#if true             \nlet lock = os_unfair_lock()\n#endif")
+        #expect(ToolSteps.showDarwin("import Foundation\nlet a = Darwin.ceil(b)") == "import Darwin; import Foundation\nlet a = Darwin.ceil(b)")
+        #expect(ToolSteps.adaptForInterop("public import UIKit\nlet a = NSFileProviderError.noSuchItem") == "import FileProvider; public import UIKit\nlet a = NSFileProviderError.noSuchItem")
+        #expect(ToolSteps.showDarwin("import Foundation\n// Not on Darwin. See com.apple.Darwin.notes") == nil)
         #expect(ToolSteps.showDarwin("#if canImport(Darwin)\nimport Darwin\n#endif") == nil)
         #expect(ToolSteps.showDarwin("#if !canImport(Darwin)\nimport CCrypto\nfunc memset_s() {}\n#endif")?.contains("#if !true ") == true)
         #expect(ToolSteps.hideDarwin("#if canImport(Darwin)\nimport Darwin\n#endif") == nil)
@@ -174,6 +178,11 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(ToolSteps.adaptForInterop("#if canImport(Glibc)\n#endif") == nil)
         #expect(ToolSteps.adaptForInterop("text(bundle: #bundle)", hasOwnBundle: true) == "text(bundle: Foundation.Bundle.module)")
         #expect(ToolSteps.adaptForInterop("-> Date.ComponentsFormatStyle {") == "-> Date._ComponentsFormatStyle {")
+        let crypto = "#if !canImport(Darwin)\n@_implementationOnly import CCryptoBoringSSL\n#endif"
+        #expect(ToolSteps.adaptForInterop(crypto, hasDarwin: false) == crypto.replacingOccurrences(of: "canImport(Darwin)", with: "true             "))
+        #expect(ToolSteps.adaptForInterop(crypto) == nil)
+        #expect(ToolSteps.adaptForInterop("import Foundation\nfunc open(_ mode: mode_t, _ a: Darwin.mode_t)") == "import Darwin; import Foundation\nfunc open(_ mode: Foundation.mode_t, _ a: Darwin.mode_t)")
+        #expect(ToolSteps.adaptForInterop("func open(_ mode: mode_t)") == nil)
         #expect(ToolSteps.adaptForInterop("import Foundation\nlet t = Darwin.close(3)") == "import Darwin; import Foundation\nlet t = Darwin.close(3)")
         #expect(ToolSteps.adaptForInterop("import StoreKit\nfunc a(_ b: UIScene) {}") == "import StoreKit; import UIKit\nfunc a(_ b: UIScene) {}")
         #expect(ToolSteps.adaptForInterop("import StoreKit\nlet a = Product.self") == nil)
@@ -268,5 +277,18 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
     @Test func macOnlyScripts() {
         #expect(MacTools.used(in: "# xcrun is not needed\necho \"open the app\"\npython3 make.py").isEmpty)
         #expect(MacTools.used(in: "/usr/libexec/PlistBuddy -c Print x") == ["PlistBuddy"])
+    }
+
+    @Test func macOnlyScriptsInFiles() throws {
+        let folder = NSTemporaryDirectory() + "scripts-" + UUID().uuidString
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try "#!/bin/sh\n/usr/libexec/PlistBuddy -c Print x\nopen y\n".write(toFile: folder + "/stamp.sh", atomically: true, encoding: .utf8)
+        try "print('plutil')".write(toFile: folder + "/make.py", atomically: true, encoding: .utf8)
+        let settings = SettingsScope(context: SettingsContext(), layers: [])
+        settings.set("SRCROOT", folder); settings.set("PROJECT_DIR", folder)
+        #expect(MacTools.used(in: "\"${PROJECT_DIR}\"/stamp.sh\n", settings: settings) == ["PlistBuddy"])
+        #expect(MacTools.used(in: "sh stamp.sh; python3 make.py", settings: settings) == ["PlistBuddy"])
+        #expect(MacTools.used(in: "python3 make.py", settings: settings).isEmpty)
     }
 }

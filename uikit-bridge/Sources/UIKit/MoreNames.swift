@@ -168,6 +168,7 @@ extension UILayoutPriority {
   nonisolated public static func -= (a: inout Self, b: Float) { a = a - b }
 }
 extension UISegmentedControl { nonisolated public static var noSegment: Int { -1 } }
+@available(swift, obsoleted: 4.2, renamed: "UISegmentedControl.noSegment") public var UISegmentedControlNoSegment: Int { -1 }
 // Objective-C may let go of its block a little after the call, which `withoutActuallyEscaping` alone takes for an error. So the block
 // only knows where the closure is, and doesn't own it.
 @MainActor private func _borrowed(_ work: () -> Void, _ body: ((() -> Void)?) -> Void) {
@@ -242,6 +243,26 @@ extension UITextView {
         get { _selectedRanges.map { $0.rangeValue } }
         set { _selectedRanges = newValue.map { NSValue(range: $0) } }
     }
+}
+
+extension UICornerConfiguration {
+    // The corners that share the first radius, and the other two.
+    public static func uniformTopRadius(_ radius: UICornerRadius, bottomLeftRadius: UICornerRadius? = nil, bottomRightRadius: UICornerRadius? = nil) -> UICornerConfiguration {
+        .corners(topLeftRadius: radius, topRightRadius: radius, bottomLeftRadius: bottomLeftRadius, bottomRightRadius: bottomRightRadius)
+    }
+    public static func uniformBottomRadius(_ radius: UICornerRadius, topLeftRadius: UICornerRadius? = nil, topRightRadius: UICornerRadius? = nil) -> UICornerConfiguration {
+        .corners(topLeftRadius: topLeftRadius, topRightRadius: topRightRadius, bottomLeftRadius: radius, bottomRightRadius: radius)
+    }
+    public static func uniformLeftRadius(_ radius: UICornerRadius, topRightRadius: UICornerRadius? = nil, bottomRightRadius: UICornerRadius? = nil) -> UICornerConfiguration {
+        .corners(topLeftRadius: radius, topRightRadius: topRightRadius, bottomLeftRadius: radius, bottomRightRadius: bottomRightRadius)
+    }
+    public static func uniformRightRadius(_ radius: UICornerRadius, topLeftRadius: UICornerRadius? = nil, bottomLeftRadius: UICornerRadius? = nil) -> UICornerConfiguration {
+        .corners(topLeftRadius: topLeftRadius, topRightRadius: radius, bottomLeftRadius: bottomLeftRadius, bottomRightRadius: radius)
+    }
+    // Apple's radius takes a number too.
+    @_disfavoredOverload public static func uniformCorners(radius: CGFloat) -> UICornerConfiguration { uniformCorners(radius: .fixed(radius)) }
+    public static func uniformEdges(topRadius: CGFloat, bottomRadius: CGFloat) -> UICornerConfiguration { uniformEdges(topRadius: .fixed(topRadius), bottomRadius: .fixed(bottomRadius)) }
+    public static func uniformEdges(leftRadius: CGFloat, rightRadius: CGFloat) -> UICornerConfiguration { uniformEdges(leftRadius: .fixed(leftRadius), rightRadius: .fixed(rightRadius)) }
 }
 
 extension UITabBarController.Sidebar {

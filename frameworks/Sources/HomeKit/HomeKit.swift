@@ -349,7 +349,7 @@ public struct CameraView: @unchecked Sendable {
 open class HMCameraSource: NSObject, @unchecked Sendable {
   open var aspectRatio: Double = 0
 }
-open class HMCameraView: UIView {
+@preconcurrency @MainActor open class HMCameraView: UIView {
   open var cameraSource: HMCameraSource? = nil
 }
 open class HMService: NSObject, @unchecked Sendable {
@@ -1163,6 +1163,8 @@ public struct HMError: CustomNSError, Hashable, Sendable {
   public static var homeUpgradeRequired: HMError.Code { .homeUpgradeRequired }
 }
 extension HMError { public enum Code: Int, Sendable {
+  /// `catch HMError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? HMError)?.code == code }
   case accessoryIsBlocked
   case accessoryIsBusy
   case accessoryIsSuspended

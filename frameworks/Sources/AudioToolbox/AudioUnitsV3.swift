@@ -14,6 +14,7 @@ public let AUEventSampleTimeImmediate = AUEventSampleTime(bitPattern: 0xFFFF_FFF
 public typealias AURenderPullInputBlock = (UnsafeMutablePointer<AudioUnitRenderActionFlags>, UnsafePointer<AudioTimeStamp>, AUAudioFrameCount, Int, UnsafeMutablePointer<AudioBufferList>) -> AUAudioUnitStatus
 public typealias AURenderBlock = (UnsafeMutablePointer<AudioUnitRenderActionFlags>, UnsafePointer<AudioTimeStamp>, AUAudioFrameCount, Int, UnsafeMutablePointer<AudioBufferList>, AURenderPullInputBlock?) -> AUAudioUnitStatus
 public typealias AUInternalRenderBlock = (UnsafeMutablePointer<AudioUnitRenderActionFlags>, UnsafePointer<AudioTimeStamp>, AUAudioFrameCount, Int, UnsafeMutablePointer<AudioBufferList>, UnsafePointer<AURenderEvent>?, AURenderPullInputBlock?) -> AUAudioUnitStatus
+public typealias AUInputHandler = (UnsafeMutablePointer<AudioUnitRenderActionFlags>, UnsafePointer<AudioTimeStamp>, AUAudioFrameCount, Int) -> Void
 public typealias AURenderObserver = (AudioUnitRenderActionFlags, UnsafePointer<AudioTimeStamp>, AUAudioFrameCount, Int) -> Void
 public typealias AUScheduleParameterBlock = (AUEventSampleTime, AUAudioFrameCount, AUParameterAddress, AUValue) -> Void
 public typealias AUScheduleMIDIEventBlock = (AUEventSampleTime, UInt8, Int, UnsafePointer<UInt8>) -> Void
@@ -26,7 +27,7 @@ public typealias AUHostTransportStateBlock = (UnsafeMutablePointer<AUHostTranspo
 
 // MARK: Buses and presets
 
-open class AUAudioUnitPreset: NSObject, NSSecureCoding, @unchecked Sendable {
+/*@objc(AUAudioUnitPreset)*/ /*@objcMembers*/ open class AUAudioUnitPreset: NSObject, NSSecureCoding, @unchecked Sendable {
   public static var supportsSecureCoding: Bool { true }
   open var number = 0, name = ""
   public override init() {}
@@ -34,7 +35,7 @@ open class AUAudioUnitPreset: NSObject, NSSecureCoding, @unchecked Sendable {
   open func encode(with coder: NSCoder) { coder.encode(number, forKey: "number"); coder.encode(name as NSString, forKey: "name") }
 }
 
-open class AUAudioUnitBus: NSObject, @unchecked Sendable {
+/*@objc(AUAudioUnitBus)*/ /*@objcMembers*/ open class AUAudioUnitBus: NSObject, @unchecked Sendable {
   /// What AVFoundation shows as `format`
   public var _format: AudioStreamBasicDescription { didSet { changed?(_format) } }
   var changed: ((AudioStreamBasicDescription) -> Void)?
@@ -45,7 +46,7 @@ open class AUAudioUnitBus: NSObject, @unchecked Sendable {
   open var ownerAudioUnit: AUAudioUnit { owner ?? _missing("ownerAudioUnit of a bus that belongs to no audio unit") }
 }
 
-open class AUAudioUnitBusArray: NSObject, Swift.Sequence, @unchecked Sendable {
+/*@objc(AUAudioUnitBusArray)*/ /*@objcMembers*/ open class AUAudioUnitBusArray: NSObject, Swift.Sequence, @unchecked Sendable {
   open private(set) weak var owner: AUAudioUnit?
   public let busType: AUAudioUnitBusType
   private var busses: [AUAudioUnitBus] = []
@@ -59,6 +60,12 @@ open class AUAudioUnitBusArray: NSObject, Swift.Sequence, @unchecked Sendable {
   open func replaceBusses(_ busArray: [AUAudioUnitBus]) { busses = busArray; for (i, bus) in busses.enumerated() { bus.index = i; bus.busType = busType; bus.owner = owner } }
   public func makeIterator() -> IndexingIterator<[AUAudioUnitBus]> { busses.makeIterator() }
   open func removeObserver(fromAllBusses observer: NSObject, forKeyPath keyPath: String, context: UnsafeMutableRawPointer?) { _idle() }
+}
+
+/// A size that a host has for an audio unit's view
+open class AUAudioUnitViewConfiguration: NSObject, @unchecked Sendable {
+  open var width: CGFloat = 0, height: CGFloat = 0, hostHasController = false
+  public convenience init(width: CGFloat, height: CGFloat, hostHasController: Bool) { self.init(); self.width = width; self.height = height; self.hostHasController = hostHasController }
 }
 
 // MARK: The audio unit
@@ -88,7 +95,7 @@ private final class Waiting: @unchecked Sendable {
   deinit { clear() }
 }
 
-open class AUAudioUnit: NSObject, @unchecked Sendable {
+/*@objc(AUAudioUnit)*/ /*@objcMembers*/ open class AUAudioUnit: NSObject, @unchecked Sendable {
   public let componentDescription: AudioComponentDescription
   private var unit: AudioUnit?, owns = true
   private let waiting = Waiting(), lock = NSLock()
@@ -143,6 +150,14 @@ open class AUAudioUnit: NSObject, @unchecked Sendable {
   }
 
   // MARK: About it
+
+  open var component: AudioComponent {
+    if let unit, let it = AudioComponentInstanceGetComponent(unit) { return it }
+    var about = componentDescription; return AudioComponentFindNext(nil, &about) ?? _missing("component of a class that isn't registered")
+  }
+  open func profileState(forCable cable: UInt8, channel: MIDIChannelNumber) -> MIDICIProfileState { MIDICIProfileState() }
+  /// Which of a host's sizes fit. Core Audio Kit has this on Apple's systems.
+  open func supportedViewConfigurations(_ availableViewConfigurations: [AUAudioUnitViewConfiguration]) -> IndexSet { IndexSet() }
 
   open var componentName: String? { var about = componentDescription; return AudioComponentFindNext(nil, &about).map { Component.of($0).name } }
   /// "Maker: Name" is how audio units are called.
@@ -209,7 +224,8 @@ open class AUAudioUnit: NSObject, @unchecked Sendable {
       while let event = next {
         let offset = UInt32(clamping: event.pointee.head.eventSampleTime - Int64(at.pointee.mSampleTime))
         switch event.pointee.head.eventType {
-        case .parameter, .parameterRamp: let p = event.pointee.parameter; AudioUnitSetParameter(unit, UInt32(truncatingIfNeeded: p.parameterAddress), UInt32(p.parameterAddress >> 32 & 0xFFFF), UInt32(p.parameterAddress >> 48), p.value, offset)
+        case .parameterRamp: let p = event.pointee.parameter; ramp(unit, UInt32(truncatingIfNeeded: p.parameterAddress), UInt32(p.parameterAddress >> 32 & 0xFFFF), UInt32(p.parameterAddress >> 48), to: p.value, start: Int(offset), length: Int(p.rampDurationSampleFrames))
+        case .parameter: let p = event.pointee.parameter; AudioUnitSetParameter(unit, UInt32(truncatingIfNeeded: p.parameterAddress), UInt32(p.parameterAddress >> 32 & 0xFFFF), UInt32(p.parameterAddress >> 48), p.value, offset)
         case .MIDI: let m = event.pointee.MIDI; MusicDeviceMIDIEvent(unit, UInt32(m.data.0), UInt32(m.data.1), UInt32(m.data.2), offset)
         default: break
         }
@@ -238,7 +254,7 @@ open class AUAudioUnit: NSObject, @unchecked Sendable {
       for one in watching { one(status == noErr ? [.unitRenderAction_PostRender] : [.unitRenderAction_PostRender, .unitRenderAction_PostRenderError], at, frames, bus) }; return status
     }
   }
-  open func token(byAddingRenderObserver observer: @escaping AURenderObserver) -> Int { lock.withLock { let n = nextObserver; nextObserver += 1; observers[n] = observer; return n } }
+  /*@objc(tokenByAddingRenderObserver:)*/ open func token(byAddingRenderObserver observer: @escaping AURenderObserver) -> Int { lock.withLock { let n = nextObserver; nextObserver += 1; observers[n] = observer; return n } }
   open func removeRenderObserver(_ token: Int) { _ = lock.withLock { observers.removeValue(forKey: token) } }
 
   open var scheduleParameterBlock: AUScheduleParameterBlock {
@@ -329,7 +345,7 @@ open class AUAudioUnit: NSObject, @unchecked Sendable {
     }
   }
   private var provider: Pull?
-  open var inputHandler: ((UnsafeMutablePointer<AudioUnitRenderActionFlags>, UnsafePointer<AudioTimeStamp>, AUAudioFrameCount, Int) -> Void)?
+  open var inputHandler: AUInputHandler?
   open private(set) var isRunning = false
   open func startHardware() throws { guard let unit, canPerformOutput else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(kAudioUnitErr_InvalidProperty)) }; let status = AudioOutputUnitStart(unit); guard status == noErr else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }; isRunning = true }
   open func stopHardware() { if let unit { AudioOutputUnitStop(unit) }; isRunning = false }

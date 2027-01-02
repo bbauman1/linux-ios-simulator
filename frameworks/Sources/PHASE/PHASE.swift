@@ -490,6 +490,8 @@ public struct PHASEError: CustomNSError, Hashable, Sendable {
   public static var invalidObject: PHASEError.Code { .invalidObject }
 }
 extension PHASEError { public enum Code: Int, Sendable {
+  /// `catch PHASEError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? PHASEError)?.code == code }
   case initializeFailed
   case invalidObject
 } }
@@ -507,6 +509,8 @@ public struct PHASEAssetError: CustomNSError, Hashable, Sendable {
   public static var memoryAllocation: PHASEAssetError.Code { .memoryAllocation }
 }
 extension PHASEAssetError { public enum Code: Int, Sendable {
+  /// `catch PHASEAssetError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? PHASEAssetError)?.code == code }
   case alreadyExists
   case badParameters
   case failedToLoad
@@ -528,6 +532,8 @@ public struct PHASESoundEventError: CustomNSError, Hashable, Sendable {
   public static var systemNotInitialized: PHASESoundEventError.Code { .systemNotInitialized }
 }
 extension PHASESoundEventError { public enum Code: Int, Sendable {
+  /// `catch PHASESoundEventError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? PHASESoundEventError)?.code == code }
   case apiMisuse
   case badData
   case invalidInstance

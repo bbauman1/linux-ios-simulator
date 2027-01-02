@@ -325,36 +325,43 @@ static void Show(const char *identifier, const char *title, const char *subtitle
 static _UIQuestionWindow *gQuestions;
 UIWindow *SIMQuestionWindow(void) { return gQuestions; }
 static NSMutableArray<void (^)(void)> *gNextQuestions;
-void SIMShowQuestion(NSString *title, NSString *message, NSString *refuse, NSString *allow, void (^answer)(BOOL)) {
-  if (gQuestions && !gQuestions.hidden) {  // one after the other
-    if (!gNextQuestions) gNextQuestions = [NSMutableArray new];
-    [gNextQuestions addObject:^{ SIMShowQuestion(title, message, refuse, allow, answer); }];
-    return;
-  }
+static void OpenQuestions(void) {
+  UIApplication *app = UIApplication.sharedApplication;
   if (!gQuestions) {
     gQuestions = [[_UIQuestionWindow alloc] initWithFrame:SIMWindowBounds()];
     gQuestions.windowLevel = 19000;
     gQuestions.tintColor = UIColor.systemBlueColor;  // not the app's accent color
     gQuestions.rootViewController = [UIViewController new];
   }
-  UIApplication *app = UIApplication.sharedApplication;
   gQuestions.frame = SIMWindowBounds();  // it may have changed since the last question
   gQuestions.windowScene = app.keyWindow.windowScene;
   gQuestions.hidden = NO;
   [app simSetActive:NO];
+}
+static void CloseQuestion(UIApplication *app, void (^answer)(void)) {
+  gQuestions.hidden = YES;
+  void (^next)(void) = gNextQuestions.firstObject;
+  if (next) [gNextQuestions removeObjectAtIndex:0]; else [app simSetActive:YES];
+  answer();
+  if (next) next();
+}
+void SIMShowQuestion(NSString *title, NSString *message, NSString *refuse, NSString *allow, void (^answer)(BOOL)) {
+  if (gQuestions && !gQuestions.hidden) {  // one after the other
+    if (!gNextQuestions) gNextQuestions = [NSMutableArray new];
+    [gNextQuestions addObject:^{ SIMShowQuestion(title, message, refuse, allow, answer); }];
+    return;
+  }
+  OpenQuestions();
+  UIApplication *app = UIApplication.sharedApplication;
   UIAlertController *a = [UIAlertController alertControllerWithTitle:title message:message preferredStyle:UIAlertControllerStyleAlert];
   void (^done)(BOOL) = ^(BOOL yes) {
-    gQuestions.hidden = YES;
-    void (^next)(void) = gNextQuestions.firstObject;
-    if (next) [gNextQuestions removeObjectAtIndex:0]; else [app simSetActive:YES];
-    answer(yes);
-    if (next) next();
+    CloseQuestion(app, ^{ answer(yes); });
   };
   UIAlertAction *no = [UIAlertAction actionWithTitle:refuse style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { done(NO); }];
   // More than one way to allow it, on lines of their own, come before the refusal.
   NSArray<NSString *> *ways = [allow componentsSeparatedByString:@"\n"];
   if (ways.count == 1) [a addAction:no];
-  for (NSString *way in ways) [a addAction:[UIAlertAction actionWithTitle:way style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { done(YES); }]];
+  if (allow.length) for (NSString *way in ways) [a addAction:[UIAlertAction actionWithTitle:way style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { done(YES); }]];
   if (ways.count > 1) [a addAction:no];
   [gQuestions.rootViewController presentViewController:a animated:YES completion:nil];
 }
@@ -363,10 +370,182 @@ static void Ask(const char *identifier, const char *title, const char *message, 
   NSString *i = @(identifier);
   SIMShowQuestion(@(title), @(message), @(refuse), @(allow), ^(BOOL yes) { if (gAnswerQuestion) gAnswerQuestion(i.UTF8String, yes); });
 }
+#pragma mark The rating card
+// What StoreKit shows when an app asks for a review. During development iOS shows it every time. From memory of iOS 18; the iOS 27 look follows its alerts.
+@interface _UIReviewCard : UIView
+@end
+@implementation _UIReviewCard {
+  UIView *_back, *_rows[2], *_split;
+  UIImageView *_icon;
+  UILabel *_title, *_message;
+  NSMutableArray<UIButton *> *_stars, *_buttons;
+  NSInteger _rating;
+  BOOL _sent, _glass;
+  void (^_done)(NSInteger);
+}
+- (instancetype)initWithApp:(NSString *)app done:(void (^)(NSInteger))done {
+  if (!(self = [super initWithFrame:CGRectZero])) return nil;
+  _done = [done copy];
+  _glass = SIMSystemVersion() >= 26;
+  if (_glass) {
+    SIMGlassView *g = [[SIMGlassView alloc] initWithKind:SR_GLASS_FROSTED];
+    g.radius = 34;
+    _back = g;
+  } else {
+    _back = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemMaterial]];
+    _back.layer.cornerRadius = 14; _back.layer.cornerCurve = kCACornerCurveContinuous; _back.clipsToBounds = YES;
+  }
+  _back.userInteractionEnabled = NO;
+  _icon = [[UIImageView alloc] initWithImage:SIMAppIcon()];
+  _icon.layer.cornerCurve = kCACornerCurveContinuous; _icon.clipsToBounds = YES;
+  _icon.backgroundColor = _icon.image ? UIColor.blackColor : UIColor.systemGray3Color;
+  _title = Line([NSString stringWithFormat:@"Enjoying %@?", app], [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold], UIColor.labelColor, 0);
+  _message = Line(@"Tap a star to rate it on the\nApp Store.", [UIFont systemFontOfSize:_glass ? 15 : 13], _glass ? UIColor.secondaryLabelColor : UIColor.labelColor, 0);
+  _title.textAlignment = _message.textAlignment = _glass ? NSTextAlignmentNatural : NSTextAlignmentCenter;
+  for (UIView *v in @[ _back, _icon, _title, _message ]) [self addSubview:v];
+  for (int i = 0; i < 2; i++) { _rows[i] = [UIView new]; _rows[i].backgroundColor = UIColor.separatorColor; _rows[i].hidden = _glass; [self addSubview:_rows[i]]; }
+  _split = [UIView new]; _split.backgroundColor = UIColor.separatorColor; [self addSubview:_split];
+  _stars = [NSMutableArray new]; _buttons = [NSMutableArray new];
+  __weak _UIReviewCard *me = self;
+  for (NSInteger i = 1; i <= 5; i++) {
+    UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
+    b.accessibilityLabel = i == 1 ? @"1 star" : [NSString stringWithFormat:@"%ld stars", (long)i];
+    [b addAction:[UIAction actionWithTitle:@"" image:nil identifier:nil handler:^(UIAction *x) { [me rate:i]; }] forControlEvents:UIControlEventTouchUpInside];
+    [_stars addObject:b]; [self addSubview:b];
+  }
+  [self rate:0];
+  return self;
+}
+- (void)rate:(NSInteger)n {
+  _rating = n;
+  UIImageSymbolConfiguration *size = [UIImageSymbolConfiguration configurationWithPointSize:20 weight:UIImageSymbolWeightRegular];
+  [_stars enumerateObjectsUsingBlock:^(UIButton *b, NSUInteger i, BOOL *stop) {
+    [b setImage:[UIImage systemImageNamed:(NSInteger)i < n ? @"star.fill" : @"star" withConfiguration:size] forState:UIControlStateNormal];
+    b.selected = (NSInteger)i < n;
+  }];
+  [self show:n ? @[ @"Cancel", @"Submit" ] : @[ @"Not Now" ]];
+}
+- (void)show:(NSArray<NSString *> *)names {
+  for (UIButton *b in _buttons) [b removeFromSuperview];
+  [_buttons removeAllObjects];
+  __weak _UIReviewCard *me = self;
+  for (NSString *name in names) {
+    UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
+    BOOL main = [name isEqual:@"Submit"] || [name isEqual:@"OK"];
+    [b setTitle:name forState:UIControlStateNormal];
+    [b setTitleColor:_glass ? UIColor.labelColor : self.tintColor forState:UIControlStateNormal];
+    b.titleLabel.font = [UIFont systemFontOfSize:17 weight:_glass ? UIFontWeightMedium : main ? UIFontWeightSemibold : UIFontWeightRegular];
+    if (_glass) { b.backgroundColor = [UIColor.labelColor colorWithAlphaComponent:0.12]; b.layer.cornerRadius = 24; }
+    [b addAction:[UIAction actionWithTitle:@"" image:nil identifier:nil handler:^(UIAction *x) { [me pressed:name]; }] forControlEvents:UIControlEventTouchUpInside];
+    [_buttons addObject:b]; [self addSubview:b];
+  }
+  [self setNeedsLayout];
+  [self.superview setNeedsLayout];
+}
+- (void)pressed:(NSString *)name {
+  if ([name isEqual:@"Submit"]) {
+    _sent = YES;
+    _title.text = @"Thanks for your feedback.";
+    _message.text = @"Your rating stays in this simulator.";
+    for (UIButton *b in _stars) b.hidden = YES;
+    [self show:@[ @"OK" ]];
+    return;
+  }
+  if (_done) _done(_sent ? _rating : 0);
+  _done = nil;
+}
+- (void)tintColorDidChange { [super tintColorDidChange]; if (!_glass) for (UIButton *b in _buttons) [b setTitleColor:self.tintColor forState:UIControlStateNormal]; }
+- (CGSize)sizeThatFits:(CGSize)s { CGFloat w = _glass ? 320 : 270; return CGSizeMake(w, [self placeIn:w]); }
+- (void)layoutSubviews { [super layoutSubviews]; [self placeIn:self.bounds.size.width]; _back.frame = self.bounds; }
+- (CGFloat)placeIn:(CGFloat)w {
+  CGFloat px = 1 / UIScreen.mainScreen.scale, m = _glass ? 30 : 16, y = _glass ? 24 : 20, icon = 60;
+  _icon.frame = CGRectMake(_glass ? m : (w - icon) / 2, y, icon, icon);
+  _icon.layer.cornerRadius = icon * 0.2237;
+  y += icon + 12;
+  CGFloat t = ceil([_title sizeThatFits:CGSizeMake(w - 2 * m, 0)].height), s = ceil([_message sizeThatFits:CGSizeMake(w - 2 * m, 0)].height);
+  _title.frame = CGRectMake(m, y, w - 2 * m, t);
+  y += t + (_glass ? 7 : 11 / 3.0);
+  _message.frame = CGRectMake(m, y, w - 2 * m, s);
+  y += s + (_glass ? (_sent ? 61 / 3.0 : 12) : 62 / 3.0);
+  _rows[0].frame = CGRectMake(0, y, w, px);
+  if (!_sent) {
+    y += px;
+    CGFloat side = 42, x = (w - side * 5) / 2;
+    for (UIButton *b in _stars) { b.frame = CGRectMake(x, y, side, 44); x += side; }
+    y += 44 + (_glass ? 12 : 0);
+  }
+  _rows[1].frame = CGRectMake(0, y, w, px);
+  NSUInteger n = _buttons.count;
+  _split.hidden = _glass || n < 2;
+  if (_glass) {
+    CGFloat each = n < 2 ? w - 32 : 140;
+    for (NSUInteger i = 0; i < n; i++) _buttons[i].frame = CGRectMake(16 + 148 * i, y, each, 48);
+    return y + 64;
+  }
+  y += px;
+  for (NSUInteger i = 0; i < n; i++) _buttons[i].frame = CGRectMake(w / n * i, y, w / n, 44);
+  _split.frame = CGRectMake(w / 2, y, px, 44);
+  return y + 44;
+}
+- (NSString *)simAccessibilityRole { return @"sheet"; }
+- (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
+- (NSString *)accessibilityLabel { return _title.text; }
+- (NSArray *)simAccessibilityChildren { NSMutableArray *a = [NSMutableArray arrayWithObjects:_title, _message, nil]; if (!_sent) [a addObjectsFromArray:_stars]; [a addObjectsFromArray:_buttons]; return a; }
+@end
+@interface _UIReviewPage : UIViewController
+@end
+@implementation _UIReviewPage { @public UIView *_dim; _UIReviewCard *_card; }
+- (void)viewDidLayoutSubviews {
+  [super viewDidLayoutSubviews];
+  CGRect b = self.view.bounds;
+  UIEdgeInsets safe = self.view.window ? self.view.window.safeAreaInsets : SIMScreenSafeArea();
+  CGSize s = [_card sizeThatFits:CGSizeZero];
+  _dim.frame = b;
+  _card.bounds = CGRectMake(0, 0, s.width, s.height);
+  _card.center = CGPointMake(b.size.width / 2, (safe.top + b.size.height - safe.bottom) / 2);
+}
+@end
+static _UIReviewPage *gReview;
+void SIMShowReview(void (^answer)(NSInteger stars)) {
+  if (gReview) return;  // asked again while it is open
+  if (gQuestions && !gQuestions.hidden) {
+    [gNextQuestions = gNextQuestions ?: [NSMutableArray new] addObject:^{ SIMShowReview(answer); }];
+    return;
+  }
+  UIApplication *app = UIApplication.sharedApplication;
+  OpenQuestions();
+  gReview = [_UIReviewPage new];
+  UIViewController *before = gQuestions.rootViewController;
+  NSBundle *b = NSBundle.mainBundle;
+  NSString *name = [b objectForInfoDictionaryKey:@"CFBundleDisplayName"] ?: [b objectForInfoDictionaryKey:@"CFBundleName"] ?: NSProcessInfo.processInfo.processName;
+  _UIReviewPage *page = gReview;
+  page->_dim = [UIView new];
+  page->_dim.backgroundColor = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *t) { return [UIColor colorWithWhite:0 alpha:t.userInterfaceStyle == UIUserInterfaceStyleDark ? 0.48 : 0.2]; }];
+  page->_card = [[_UIReviewCard alloc] initWithApp:name done:^(NSInteger stars) {
+    page.view.userInteractionEnabled = NO;
+    [UIView animateWithDuration:0.25 animations:^{ page.view.alpha = 0; } completion:^(BOOL done) {
+      gReview = nil;
+      gQuestions.rootViewController = before;
+      CloseQuestion(app, ^{ answer(stars); });
+    }];
+  }];
+  [page.view addSubview:page->_dim];
+  [page.view addSubview:page->_card];
+  gQuestions.rootViewController = page;
+  [page.view layoutIfNeeded];
+  page.view.alpha = 0;
+  page->_card.transform = CGAffineTransformMakeScale(1.2, 1.2);
+  [UIView animateWithDuration:0.4 delay:0 usingSpringWithDamping:1 initialSpringVelocity:0 options:0 animations:^{ page.view.alpha = 1; page->_card.transform = CGAffineTransformIdentity; } completion:nil];
+}
+static void (*gAnswerReview)(int);
+static void Review(void) { SIMShowReview(^(NSInteger stars) { if (gAnswerReview) gAnswerReview((int)stars); }); }
 void SIMListenForBanners(void) {
   void (*questions)(void (*)(const char *, const char *, const char *, const char *, const char *)) = dlsym(RTLD_DEFAULT, "tapsim_on_question");
   gAnswerQuestion = dlsym(RTLD_DEFAULT, "tapsim_answer_question");
   if (questions && gAnswerQuestion) questions(Ask);
+  void (*reviews)(void (*)(void)) = dlsym(RTLD_DEFAULT, "tapsim_on_review");
+  gAnswerReview = dlsym(RTLD_DEFAULT, "tapsim_answer_review");
+  if (reviews) reviews(Review);
   void (*watch)(void (*)(const char *, const char *, const char *, const char *)) = dlsym(RTLD_DEFAULT, "tapsim_on_banner");
   gAnswer = dlsym(RTLD_DEFAULT, "tapsim_answer_banner");
   gAnswerText = dlsym(RTLD_DEFAULT, "tapsim_answer_banner_text");
