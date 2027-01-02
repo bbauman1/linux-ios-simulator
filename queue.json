@@ -27,7 +27,9 @@
    "title": "Core Media's names no longer come twice, and the Objective-C check compiles a small app",
    "body": "Apps with Objective-C code: names of Core Media, Core Video and Core Audio that Swift has itself no longer come a second time from the C header.\n\n- Since Swift reads the rest of CoreMedia.h, `kCVPixelFormatType_32BGRA`, `kAudioFormatLinearPCM`, `CMClockGetHostTimeClock()` and others were \"ambiguous\". build-frameworks.py now writes API notes that hide the C forms from Swift.\n- scripts/check-objc-compiler.sh compiles a small app with an Objective-C header last. It catches missing headers (mach, sysctl, dyld) and names that are there twice.",
    "since": 1798897780.0725067,
-   "hurry": false
+   "hurry": false,
+   "ok": "5a68ca52c72600bb533f926d74e762817aa252e2",
+   "on": "97e1921290c8ae4eaea4debf60ae02202c95a88d"
   },
   {
    "pr": 1000432,
@@ -269,8 +271,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798898745.5642588,
-  "beat": 1798898745.5642588
+  "since": 1798898762.0883038,
+  "beat": 1798898762.0883038
  },
  "limit": 8,
  "runs": [
@@ -323,18 +325,6 @@
     1000393,
     1000405
    ]
-  },
-  {
-   "by": "939a0859",
-   "kind": "check",
-   "prs": [
-    1000436
-   ],
-   "shas": [
-    "5a68ca52c72600bb533f926d74e762817aa252e2"
-   ],
-   "since": 1798897793.3028486,
-   "beat": 1798898673.2085736
   },
   {
    "by": "b7e14176",
