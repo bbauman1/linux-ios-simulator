@@ -135,7 +135,8 @@ static double N(NSArray *a, NSUInteger i) { return i < a.count ? [a[i] doubleVal
 
 /// Apple's other frameworks are written in Swift here, so SKView is called SpriteKit.SKView.
 static Class ClassNamed(NSString *name) {
-  Class found = NSClassFromString(name);
+  // objc_getClass also knows the second names of Swift classes, from @objc(Name).
+  Class found = NSClassFromString(name) ?: (name.length ? objc_getClass(name.UTF8String) : Nil);
   if (found || !name.length) return found;
   NSString *end = [@"." stringByAppendingString:name];
   unsigned count = 0;

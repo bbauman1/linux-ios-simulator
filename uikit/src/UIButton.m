@@ -82,7 +82,7 @@ typedef NS_ENUM(int, Look) { Plain, Tinted, Gray, Filled, GlassLook, GlassPromin
 @end
 
 static const CGFloat kMarkRoom = 49.0 / 3;
-@implementation UIButton { NSMutableDictionary<NSNumber *, UIColor *> *_shadows; BOOL _menuOff; UIContextMenuInteraction *_stand; UIImageView *_mark; BOOL _marked; _UIContextMenuContainerView *_shownMenu; UILongPressGestureRecognizer *_hold;
+@implementation UIButton { CGFloat _layoutWidth; NSMutableDictionary<NSNumber *, UIColor *> *_shadows; BOOL _menuOff; UIContextMenuInteraction *_stand; UIImageView *_mark; BOOL _marked; _UIContextMenuContainerView *_shownMenu; UILongPressGestureRecognizer *_hold;
   NSMutableDictionary<NSNumber *, NSString *> *_titles;
   NSMutableDictionary<NSNumber *, NSAttributedString *> *_rich;
   NSMutableDictionary<NSNumber *, UIColor *> *_colors;
@@ -535,6 +535,20 @@ UIColor *SIMOffOnGlass(UIColor *tint, UITraitCollection *t) {
 }
 - (CGSize)intrinsicContentSize { return self.simIsClose ? CGSizeMake(30, 30) : [self simSizeFor:CGFLOAT_MAX]; }
 - (CGSize)sizeThatFits:(CGSize)s { return self.simIsClose ? CGSizeMake(30, 30) : [self simSizeFor:s.width > 0 ? s.width : CGFLOAT_MAX]; }
+// Auto Layout: a title of a configuration wraps, and the button grows with it, as a label does. Not measured on iOS yet.
+- (BOOL)simTitleWraps { return _configuration && !self.simIsClose && [self methodForSelector:@selector(intrinsicContentSize)] == [UIButton instanceMethodForSelector:@selector(intrinsicContentSize)]; }
+- (CGSize)simLayoutIntrinsicSize {
+  CGSize free = self.intrinsicContentSize;
+  if (_layoutWidth <= 0 || _layoutWidth >= free.width || !self.simTitleWraps) return free;
+  return CGSizeMake(free.width, MAX(free.height, [self simSizeFor:_layoutWidth].height));
+}
+- (CGFloat)simGivenWidth { return _layoutWidth; }
+- (BOOL)simSetLayoutWidth:(CGFloat)w {
+  if (!self.simTitleWraps || fabs(w - _layoutWidth) < 0.01) return NO;
+  CGFloat before = self.simLayoutIntrinsicSize.height;
+  _layoutWidth = w;
+  return self.simLayoutIntrinsicSize.height != before;
+}
 - (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUIButton]; }]; }
 - (void)simPlaceUIButton {
   [super layoutSubviews];
