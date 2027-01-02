@@ -68,6 +68,10 @@
 
 @interface UICollectionView () <SIMSwipeOwner, SIMSelectsMany>
 @end
+void SIMAnimateRows(void (^changes)(void), void (^done)(BOOL)) {
+  if (SIMSystemVersion() >= 27) [UIView animateWithSpringDuration:2 * M_PI / 21 bounce:0 initialSpringVelocity:0 delay:0 options:0 animations:changes completion:done];
+  else [UIView animateWithDuration:0.3 animations:changes completion:done];
+}
 @implementation UICollectionView {
   SIMSelectionPan *_many;
  UITableViewIndex *_index; BOOL _indexLoaded;
@@ -323,7 +327,13 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
   _placing = YES;
   @try { [self simPlaceNow]; } @finally { _placing = NO; }
 }
+// The app's code for a cell runs outside of any animation, as in a table.
 - (UICollectionReusableView *)simMake:(UICollectionViewLayoutAttributes *)a {
+  __block UICollectionReusableView *v;
+  [UIView performWithoutAnimation:^{ v = [self simPrepare:a]; }];
+  return v;
+}
+- (UICollectionReusableView *)simPrepare:(UICollectionViewLayoutAttributes *)a {
   NSIndexPath *p = a.indexPath;
   _making = p; _makingAs = a; _makingRow = a.simRow;
   UICollectionReusableView *v = nil;
@@ -927,7 +937,7 @@ static NSIndexPath *Shift(NSIndexPath *p, NSIndexPath *from, NSIndexPath *to) {
     if (done) done(f);
   };
   _updating = animate;
-  if (animate) [UIView animateWithDuration:0.3 animations:change completion:after];
+  if (animate) SIMAnimateRows(change, after);
   else [UIView performWithoutAnimation:^{ change(); after(YES); }];
   _updating = NO;
   [self setNeedsLayout];

@@ -1,10 +1,20 @@
 // The delegates of a web view, and what browsers tell extensions, for Swift and Objective-C.
 #import <UIKit/UIKit.h>
 
-@class WKWebView, WKNavigation, WKNavigationAction, WKNavigationResponse, WKWebpagePreferences, WKDownload;
+@class WKWebView, WKNavigation, WKNavigationAction, WKNavigationResponse, WKWebpagePreferences, WKDownload, WKWebViewConfiguration, WKWindowFeatures, WKFrameInfo, WKSecurityOrigin, WKContextMenuElementInfo;
 
 typedef NS_ENUM(NSInteger, WKNavigationActionPolicy) { WKNavigationActionPolicyCancel, WKNavigationActionPolicyAllow, WKNavigationActionPolicyDownload } NS_SWIFT_SENDABLE;
 typedef NS_ENUM(NSInteger, WKNavigationResponsePolicy) { WKNavigationResponsePolicyCancel, WKNavigationResponsePolicyAllow, WKNavigationResponsePolicyDownload } NS_SWIFT_SENDABLE;
+typedef NS_ENUM(NSInteger, WKPermissionDecision) { WKPermissionDecisionPrompt, WKPermissionDecisionGrant, WKPermissionDecisionDeny } NS_SWIFT_SENDABLE;
+typedef NS_ENUM(NSInteger, WKMediaCaptureType) { WKMediaCaptureTypeCamera, WKMediaCaptureTypeMicrophone, WKMediaCaptureTypeCameraAndMicrophone } NS_SWIFT_SENDABLE;
+typedef NS_OPTIONS(NSUInteger, WKAudiovisualMediaTypes) {
+  WKAudiovisualMediaTypeNone = 0, WKAudiovisualMediaTypeAudio = 1 << 0, WKAudiovisualMediaTypeVideo = 1 << 1, WKAudiovisualMediaTypeAll = NSUIntegerMax
+} NS_SWIFT_SENDABLE;
+typedef NS_OPTIONS(NSUInteger, WKDataDetectorTypes) {
+  WKDataDetectorTypeNone = 0, WKDataDetectorTypePhoneNumber = 1 << 0, WKDataDetectorTypeLink = 1 << 1, WKDataDetectorTypeAddress = 1 << 2,
+  WKDataDetectorTypeCalendarEvent = 1 << 3, WKDataDetectorTypeTrackingNumber = 1 << 4, WKDataDetectorTypeFlightNumber = 1 << 5,
+  WKDataDetectorTypeLookupSuggestion = 1 << 6, WKDataDetectorTypeAll = NSUIntegerMax
+} NS_SWIFT_SENDABLE;
 #define SIM_ANSWER __attribute__((swift_attr("@Sendable"))) __attribute__((swift_attr("@MainActor")))
 
 NS_ASSUME_NONNULL_BEGIN
@@ -35,12 +45,11 @@ __attribute__((swift_attr("@MainActor"))) @protocol WKDownloadDelegate <NSObject
 - (void)download:(WKDownload *)download didFailWithError:(NSError *)error resumeData:(nullable NSData *)resumeData NS_SWIFT_NAME(download(_:didFailWithError:resumeData:));
 @end
 
-typedef NS_ENUM(NSInteger, WKPermissionDecision) { WKPermissionDecisionPrompt, WKPermissionDecisionGrant, WKPermissionDecisionDeny } NS_SWIFT_SENDABLE;
-typedef NS_ENUM(NSInteger, WKMediaCaptureType) { WKMediaCaptureTypeCamera, WKMediaCaptureTypeMicrophone, WKMediaCaptureTypeCameraAndMicrophone } NS_SWIFT_SENDABLE;
 @class WKContextMenuElementInfo, WKFrameInfo, WKPreviewElementInfo, WKSecurityOrigin, WKWebViewConfiguration, WKWindowFeatures;
 @protocol WKPreviewActionItem <UIPreviewActionItem>
 @property(nonatomic, readonly, copy) NSString *identifier;
 @end
+/// Without the methods for JavaScript's windows, alert() goes on, confirm() is false and prompt() is null. Presses and menus on elements are never reported.
 __attribute__((swift_attr("@MainActor"))) @protocol WKUIDelegate <NSObject>
 @optional
 - (nullable WKWebView *)webView:(WKWebView *)webView createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration forNavigationAction:(WKNavigationAction *)navigationAction windowFeatures:(WKWindowFeatures *)windowFeatures NS_SWIFT_NAME(webView(_:createWebViewWith:for:windowFeatures:));

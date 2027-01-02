@@ -174,6 +174,15 @@ typedef void (^UITableViewCellConfigurationUpdateHandler)(__kindof UITableViewCe
 UIKIT_EXTERN BOOL UIVideoAtPathIsCompatibleWithSavedPhotosAlbum(NSString *videoPath);
 UIKIT_EXTERN void UISaveVideoAtPathToSavedPhotosAlbum(NSString *videoPath, id _Nullable completionTarget, SEL _Nullable completionSelector, void *_Nullable contextInfo);
 
+#pragma mark The accessory of a tab bar
+/// Where the accessory is: above the tab bar (regular), or inside it while the bar is small (inline). Its views read it from their traits.
+typedef NS_ENUM(NSInteger, UITabAccessoryEnvironment) { UITabAccessoryEnvironmentUnspecified, UITabAccessoryEnvironmentNone, UITabAccessoryEnvironmentRegular, UITabAccessoryEnvironmentInline } NS_SWIFT_NAME(UITabAccessory.Environment);
+@interface UITraitCollection (UITabAccessory)
+@property(nonatomic, readonly) UITabAccessoryEnvironment tabAccessoryEnvironment;
+@end
+@interface UITraitTabAccessoryEnvironment : NSObject <UITraitDefinition>
+@end
+
 #pragma mark Vertical bars
 // iPhone Duo puts the bars at the side of the screen when it is open. No device here does, so there is no edge, and the wishes have no effect.
 typedef NS_ENUM(NSInteger, UIVerticalBarEdge) { UIVerticalBarEdgeUnspecified, UIVerticalBarEdgeLeading, UIVerticalBarEdgeTrailing };

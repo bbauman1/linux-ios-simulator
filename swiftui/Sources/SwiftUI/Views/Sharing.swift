@@ -9,6 +9,7 @@ import UniformTypeIdentifiers
 /// What a share sheet says about one item.
 struct SharedItem: Identifiable {
     let id: Int, title: String, detail: String, text: String?, image: Image?
+    var isText = false, symbol = "doc.text"
     /// Writes the item into a folder, if it can be a file.
     var export: ((URL) async throws -> URL)?
     init(_ item: Any, id: Int, title: String?, image: Image?) {
@@ -16,9 +17,9 @@ struct SharedItem: Identifiable {
         self.image = image
         switch item {
         case let url as URL where url.isFileURL: (self.title, detail, text) = (title ?? url.lastPathComponent, "Document", url.path)
-        case let url as URL: (self.title, detail, text) = (title ?? url.host ?? url.absoluteString, url.host ?? "Link", url.absoluteString)
-        case let string as String: (self.title, detail, text) = (title ?? string, "Plain Text", string)
-        case let string as AttributedString: (self.title, detail, text) = (title ?? String(string.characters), "Plain Text", String(string.characters))
+        case let url as URL: (self.title, detail, text) = (title ?? url.host ?? url.absoluteString, url.host ?? "Link", url.absoluteString); symbol = "safari"
+        case let string as String: (self.title, detail, text) = (title ?? string, "Plain Text", string); isText = title == nil
+        case let string as AttributedString: (self.title, detail, text) = (title ?? String(string.characters), "Plain Text", String(string.characters)); isText = title == nil
         default: (self.title, detail, text) = (title ?? "\(type(of: item))", "\(type(of: item))", nil)
         }
         #if canImport(CoreTransferable)
@@ -40,9 +41,9 @@ extension SharedItem {
 #endif
 struct SharedItems: Identifiable {
     let id = UUID()
-    let items: [SharedItem]
+    let items: [SharedItem], anchor: FloatingAnchor
 }
-/// Opens the share sheet over everything in the window, without the styles of the app.
+/// Opens the share sheet over everything in the window, without the styles of the app. In a wide window it is a popover at the link, or at the button of the menu that the link is in.
 struct ShareHost: View {
     let shared: StateLocation<SharedItems?>
     var body: some View {
@@ -51,7 +52,7 @@ struct ShareHost: View {
         let close: @MainActor () -> Void = { [shared] in shared.set(nil, transaction: .current) }
         ZStack {
             if let current {
-                PresentationView(item: Presentation(id: 1, kind: .sheet, anchor: nil, content: AnyView(ShareSheet(items: current.items).transformEnvironment(\.self) { $0._useDismiss(isPresented: true, close); $0.isInSheet = true }), dismiss: close), setFull: { _ in })
+                PresentationView(opened: Presentation(id: 1, kind: .popover, anchor: current.anchor, content: AnyView(ShareSheet(items: current.items).transformEnvironment(\.self) { $0._useDismiss(isPresented: true, close); $0.isInSheet = true }), dismiss: close), setFull: { _ in })
             }
         }
         .animation(.present, value: current?.id)
@@ -60,12 +61,14 @@ struct ShareHost: View {
 private struct ShareSheet: View {
     let items: [SharedItem]
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.isWideWindow) private var isWide
+    @Environment(\.usesGlass) private var usesGlass
     /// The items as files, once they are written.
     @State private var files: [URL] = []
     @State private var isSaving = false
     var body: some View {
         // This sheet is above all others, so the panel takes its place instead of opening one more.
-        Group { if isSaving { savePanel } else { actions } }
+        Group { if isSaving { savePanel.frame(width: isWide ? 375 : nil, height: isWide ? 560 : nil) } else if isWide { if usesGlass { popover } else { popover.presentationBackground(Color.adaptive(0xF5F5F5, 0x1C1C1E)) } } else { actions } }
             .presentationDetents([.medium, .large])
             .onAppear { FileHandle.standardError.write(Data("[SwiftUI] The app shares \(items.map { $0.text ?? $0.title }.joined(separator: ", "))\n".utf8)) }
             .task { await write() }
@@ -98,7 +101,55 @@ private struct ShareSheet: View {
         }
         .padding(16).padding(.top, 6)
     }
+    /// On an iPad: no button to close it, rows on iOS 18, round buttons on iOS 27. Measured on 18.0 and 27.2, where a row of other apps comes first.
+    private var popover: some View {
+        let first = items.first, isText = items.count == 1 && first?.isText == true && first?.image == nil
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: usesGlass ? 15 : 8) {
+                Group {
+                    if let image = first?.image { image.resizable().scaledToFill() } else {
+                        Image(systemName: isText ? "character.cursor.ibeam" : first?.symbol ?? "doc.text").font(.system(size: usesGlass ? 28 : 18)).foregroundStyle(.secondary).accessibilityHidden(true)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity).background(isText ? Color.adaptive(0xFFFFFF, 0x2C2C2E) : Color.adaptive(0x767680, 0x767680, 0.12, 0.24))
+                    }
+                }
+                .frame(width: usesGlass ? 65 : 40, height: usesGlass ? 65 : 40).clipShape(RoundedRectangle(cornerRadius: usesGlass ? 14 : 5)).shadow(color: .black.opacity(isText ? 0.08 : 0), radius: 4)
+                VStack(alignment: .leading, spacing: usesGlass ? 4 : 2) {
+                    let title = Text(verbatim: items.count > 1 ? "\(items.count) Items" : first?.title ?? "")
+                    if isText { title.font(.system(size: usesGlass ? 15 : 13)).foregroundStyle(usesGlass ? .secondary : .primary).lineLimit(2) } else {
+                        title.font(.system(size: 15, weight: .semibold)).lineLimit(1)
+                        Text(verbatim: detail).font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, usesGlass ? 26 : 16).frame(height: usesGlass ? 65 : 40).padding(.top, usesGlass ? 26.5 : 16).padding(.bottom, usesGlass ? 15 : 16)
+            Rectangle().fill(usesGlass ? Color.primary.opacity(0.09) : Color.separator).frame(height: usesGlass ? 1 : 0.5).padding(.horizontal, usesGlass ? 26 : 0)
+            if usesGlass { HStack(alignment: .top, spacing: 0) { choices }.padding(.leading, 15.75).padding(.top, 16) } else { VStack(spacing: 10.5) { choices }.padding(.horizontal, 16).padding(.top, 15.5) }
+        }
+        .padding(.bottom, 16).frame(width: 375, alignment: .topLeading)
+    }
+    @ViewBuilder private var choices: some View {
+        let texts = items.compactMap(\.text)
+        if !texts.isEmpty { action("Copy", "doc.on.doc") { TextEditing.clipboard.write(texts.joined(separator: "\n")); dismiss() } }
+        if hasFiles { action("Save to Files", "folder") { isSaving = true } }
+    }
+    private func action(_ name: String, _ symbol: String, _ perform: @escaping @MainActor () -> Void) -> some View {
+        Button(action: perform) {
+            if usesGlass {
+                VStack(spacing: 6) {
+                    Image(systemName: symbol).font(.system(size: 26)).accessibilityHidden(true).frame(width: 65, height: 65).background(Color.primary.opacity(0.09), in: Circle())
+                    Text(verbatim: name).font(.system(size: 12)).multilineTextAlignment(.center).lineLimit(2).frame(minHeight: 32, alignment: .top)
+                }
+                .frame(width: 85.5).contentShape(Rectangle())
+            } else {
+                HStack { Text(verbatim: name).font(.system(size: 17)); Spacer(); Image(systemName: symbol).font(.system(size: 21)).accessibilityHidden(true).frame(width: 34) }
+                    .padding(.leading, 16).padding(.trailing, 9.5).frame(height: 50).background(Color.adaptive(0xFFFFFF, 0x2C2C2E), in: RoundedRectangle(cornerRadius: 10)).contentShape(Rectangle())
+            }
+        }
+        .buttonStyle(.plain)
+    }
     #if canImport(CoreTransferable)
+    private var hasFiles: Bool { !files.isEmpty }
     private var detail: String { items.count == 1 ? files.first.map(SharedItem.describe) ?? items[0].detail : items.first?.detail ?? "" }
     /// They stay in the app's folder for temporary files, where a test can pick them up.
     private func write() async {
@@ -139,6 +190,7 @@ private struct ShareSheet: View {
         } catch { FileHandle.standardError.write(Data("[SwiftUI] \(file.lastPathComponent) can't be saved: \(error)\n".utf8)) }
     }
     #else
+    private var hasFiles: Bool { false }
     private var detail: String { items.first?.detail ?? "" }
     private func write() async {}
     private var saveButton: EmptyView { EmptyView() }
@@ -178,6 +230,7 @@ public struct ShareLink<Data, PreviewImage, PreviewIcon, Label: View>: View {
     /// Each item with its title and picture.
     let items: () -> [(item: Any, title: String?, text: Text?, image: Any?)]
     @Environment(\.self) private var environment
+    @State private var anchor = FloatingAnchor()
     private init(_ label: Label, _ items: @escaping () -> [(item: Any, title: String?, text: Text?, image: Any?)]) { (self.label, self.items) = (label, items) }
     fileprivate init(_ label: Label, item: Any, _ preview: SharePreview<PreviewImage, PreviewIcon>? = nil) {
         self.init(label) { [(item, preview.flatMap { $0.title.isEmpty ? nil : $0.title }, preview?.text, preview?.image)] }
@@ -187,10 +240,13 @@ public struct ShareLink<Data, PreviewImage, PreviewIcon, Label: View>: View {
     }
     public var body: some View {
         Button {
+            // The menu is gone when its link has been chosen.
+            let button = environment.menuAnchor.map { menu in let button = FloatingAnchor(); (button.frame, button.isInBar) = (menu.frame, menu.isInBar); return button }
             environment.editing?.shared.set(SharedItems(items: items().enumerated().map { index, entry in
                 SharedItem(entry.item, id: index, title: entry.title ?? entry.text?.resolve(in: environment).string, image: picture(entry.image))
-            }), transaction: .current)
+            }, anchor: button ?? anchor), transaction: .current)
         } label: { label }
+        .modifyItems { [anchor] in FloatingAnchorItem($0, id: $1, env: $2, anchor: anchor) }
     }
 }
 extension ShareLink where PreviewImage == Never, PreviewIcon == Never {
@@ -202,12 +258,25 @@ extension ShareLink {
     public init(items: Data, subject: Text? = nil, message: Text? = nil, preview: @escaping (Data.Element) -> SharePreview<PreviewImage, PreviewIcon>, @ViewBuilder label: () -> Label) where Data: RandomAccessCollection { self.init(label(), all: items, preview) }
 }
 extension ShareLink where Label == DefaultShareLinkLabel {
+    public init(items: Data, subject: Text? = nil, message: Text? = nil, preview: @escaping (Data.Element) -> SharePreview<PreviewImage, PreviewIcon>) where Data: RandomAccessCollection { self.init(DefaultShareLinkLabel(), all: items, preview) }
+    public init(_ title: LocalizedStringKey, items: Data, subject: Text? = nil, message: Text? = nil, preview: @escaping (Data.Element) -> SharePreview<PreviewImage, PreviewIcon>) where Data: RandomAccessCollection { self.init(DefaultShareLinkLabel(title: Text(title)), all: items, preview) }
+    public init(_ title: Text, items: Data, subject: Text? = nil, message: Text? = nil, preview: @escaping (Data.Element) -> SharePreview<PreviewImage, PreviewIcon>) where Data: RandomAccessCollection { self.init(DefaultShareLinkLabel(title: title), all: items, preview) }
+    #if canImport(FoundationAdditions)
+    @_disfavoredOverload public init(_ title: LocalizedStringResource, items: Data, subject: Text? = nil, message: Text? = nil, preview: @escaping (Data.Element) -> SharePreview<PreviewImage, PreviewIcon>) where Data: RandomAccessCollection { self.init(DefaultShareLinkLabel(title: Text(title)), all: items, preview) }
+    #endif
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, items: Data, subject: Text? = nil, message: Text? = nil, preview: @escaping (Data.Element) -> SharePreview<PreviewImage, PreviewIcon>) where Data: RandomAccessCollection { self.init(DefaultShareLinkLabel(title: Text(title)), all: items, preview) }
     public init<I>(item: I, subject: Text? = nil, message: Text? = nil, preview: SharePreview<PreviewImage, PreviewIcon>) where Data == CollectionOfOne<I> { self.init(DefaultShareLinkLabel(), item: item, preview) }
     public init<I>(_ title: LocalizedStringKey, item: I, subject: Text? = nil, message: Text? = nil, preview: SharePreview<PreviewImage, PreviewIcon>) where Data == CollectionOfOne<I> { self.init(DefaultShareLinkLabel(title: Text(title)), item: item, preview) }
     public init<I>(_ title: Text, item: I, subject: Text? = nil, message: Text? = nil, preview: SharePreview<PreviewImage, PreviewIcon>) where Data == CollectionOfOne<I> { self.init(DefaultShareLinkLabel(title: title), item: item, preview) }
     @_disfavoredOverload public init<S: StringProtocol, I>(_ title: S, item: I, subject: Text? = nil, message: Text? = nil, preview: SharePreview<PreviewImage, PreviewIcon>) where Data == CollectionOfOne<I> { self.init(DefaultShareLinkLabel(title: Text(title)), item: item, preview) }
 }
 extension ShareLink where PreviewImage == Never, PreviewIcon == Never, Label == DefaultShareLinkLabel {
+    public init(_ title: LocalizedStringKey, items: Data, subject: Text? = nil, message: Text? = nil) where Data: RandomAccessCollection { self.init(DefaultShareLinkLabel(title: Text(title)), all: items) }
+    public init(_ title: Text, items: Data, subject: Text? = nil, message: Text? = nil) where Data: RandomAccessCollection { self.init(DefaultShareLinkLabel(title: title), all: items) }
+    #if canImport(FoundationAdditions)
+    @_disfavoredOverload public init(_ title: LocalizedStringResource, items: Data, subject: Text? = nil, message: Text? = nil) where Data: RandomAccessCollection { self.init(DefaultShareLinkLabel(title: Text(title)), all: items) }
+    #endif
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, items: Data, subject: Text? = nil, message: Text? = nil) where Data: RandomAccessCollection { self.init(DefaultShareLinkLabel(title: Text(title)), all: items) }
     public init<I>(item: I, subject: Text? = nil, message: Text? = nil) where Data == CollectionOfOne<I> { self.init(DefaultShareLinkLabel(), item: item) }
     public init(items: Data, subject: Text? = nil, message: Text? = nil) where Data: RandomAccessCollection { self.init(DefaultShareLinkLabel(), all: items) }
     public init<I>(_ title: LocalizedStringKey, item: I, subject: Text? = nil, message: Text? = nil) where Data == CollectionOfOne<I> { self.init(DefaultShareLinkLabel(title: Text(title)), item: item) }

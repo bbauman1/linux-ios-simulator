@@ -170,6 +170,9 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(ToolSteps.showDarwin(choice)?.contains("#if false           \nlet other") == true)
         #expect(ToolSteps.adaptForInterop("#if canImport(Darwin)\n#endif\n#if canImport(Glibc) || canImport(Musl)\n#endif") == "#if canImport(Darwin)\n#endif\n#if false            || false          \n#endif")
         #expect(ToolSteps.adaptForInterop("#if canImport(Glibc)\n#endif") == nil)
+        // Foundation brings Darwin's C library along.
+        #expect(ToolSteps.adaptForInterop("import Foundation\n#if canImport(Glibc)\n#endif") == "import Foundation\n#if false           \n#endif")
+        #expect(ToolSteps.needsRewriterWithInterop("self.init()\nself.init(size: a)") && !ToolSteps.needsRewriterWithInterop("self.init()"))
         #expect(ToolSteps.adaptForInterop("if #available(iOS 26, *) { glass() }") == "if #available(iOS 26, *), _SimIOS.runs(26, 0) { glass() }")
         #expect(ToolSteps.adaptForInterop("func a() -> some View { if #available(iOS 26, *) { return b { c } } else { return d } }") == nil)
         #expect(ToolSteps.adaptForInterop("var a: some View { if #available(iOS 26, *) { b } else { d } }")?.contains("_SimIOS.runs(26, 0) { b }") == true)
@@ -201,6 +204,19 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(ToolSteps.nameBundle("let a = text(bundle: #bundle)", hasOwn: true) == "let a = text(bundle: Foundation.Bundle.module)")
         #expect(ToolSteps.nameBundle("let a = text(bundle: #bundle)", hasOwn: false) == "let a = text(bundle: Foundation.Bundle._simOwn(#dsohandle))")
         #expect(ToolSteps.nameBundle("let bundles = 1", hasOwn: true) == nil)
+        #expect(ToolSteps.nameBindable("import SwiftUI\n@Bindable var a: A\nlet b = Bindable(a).name, c: Bindable<A>") == "import SwiftUI\n@SwiftUI.Bindable var a: A\nlet b = SwiftUI.Bindable(a).name, c: SwiftUI.Bindable<A>")
+        #expect(ToolSteps.nameBindable("import SwiftUI\n@Perception.Bindable var a: A\nlet b = Perception.Bindable(a)") == nil)
+        #expect(ToolSteps.nameBindable("@Bindable var a: A") == nil)
+        #expect(ToolSteps.nameBindable("import SwiftUI\nstruct Bindable<A> {}") == nil)
+    }
+
+    @Test func filesOfOtherSystemsAreLeftOut() {
+        let target = BuildTarget(id: "A", name: "A", kind: .application, container: "/p", settings: scope([
+            [("EXCLUDED_SOURCE_FILE_NAMES[sdk=iphonesimulator*]", "*+macOS.swift /p/Mac/*"), ("EXCLUDED_SOURCE_FILE_NAMES[sdk=macosx*]", "*+iOS.swift"),
+             ("INCLUDED_SOURCE_FILE_NAMES", "Shared.swift")]]))
+        target.sources = ["/p/Bar+macOS.swift", "/p/Bar+iOS.swift", "/p/Mac/Menu.swift", "/p/Mac/Shared.swift"].map { SourceFile(path: $0) }
+        XcodeProjectLoader.leaveOutFiles(of: target)
+        #expect(target.sources.map(\.path) == ["/p/Bar+iOS.swift", "/p/Mac/Shared.swift"])
     }
 
     @Test func platformConditionsKeepTheirLength() {

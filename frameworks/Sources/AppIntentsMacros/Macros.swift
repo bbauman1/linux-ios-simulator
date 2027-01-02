@@ -57,7 +57,10 @@ public struct EnumMacro: ExtensionMacro {
 private func named(_ type: some TypeSyntaxProtocol, _ list: [String], _ declaration: some DeclGroupSyntax, _ ending: String) throws -> ExtensionDeclSyntax {
   let name = words(type.trimmedDescription.split(separator: ".").last.map(String.init) ?? "", without: ending)
   let title = declares("typeDisplayRepresentation", declaration) ? "" : "\(access(declaration))static var typeDisplayRepresentation: AppIntents.TypeDisplayRepresentation { \"\(name)\" }"
-  return try ExtensionDeclSyntax("extension \(type.trimmed)\(raw: list.isEmpty ? "" : ": " + list.joined(separator: ", ")) { \(raw: title) }")
+  // In a module on the main actor, the extension of a type that belongs to no actor would still be on it.
+  let known = declaration.inheritanceClause?.inheritedTypes.contains { ["AppEntity", "AppEnum"].contains($0.type.trimmedDescription.split(separator: ".").last.map(String.init) ?? "") } ?? false
+  let free = known || declaration.modifiers.contains { $0.name.text == "nonisolated" } ? "nonisolated " : ""
+  return try ExtensionDeclSyntax("\(raw: free)extension \(type.trimmed)\(raw: list.isEmpty ? "" : ": " + list.joined(separator: ", ")) { \(raw: title) }")
 }
 
 /// A value that is one of several types. `Cases` names them without the values.

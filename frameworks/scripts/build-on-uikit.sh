@@ -24,6 +24,7 @@ module WebKit
 module SafariServices
 module _StoreKit_UIKit
 module _CloudKit_UIKit
+module _Testing_UIKit
 module QuickLookThumbnailing
 module QuickLook
 module MessageUI
@@ -37,6 +38,7 @@ module AVKit
 module Photos
 module PhotosUI
 module MediaPlayer
+module GLKit  # SceneKit brings its math along
 box2d=$(scripts/box2d.sh)
 module SpriteKit -I "$box2d/CBox2D" -L "$box2d" -lCBox2D -Xlinker --exclude-libs=ALL
 bullet=$(scripts/bullet.sh)
@@ -46,7 +48,7 @@ clang++ -std=c++17 -O3 -ffast-math -fPIC -fvisibility=hidden -c Sources/CBullet/
 scene=$PWD/Sources/SceneKit/Shaders/Scene.metal; tools=$(dirname "$(command -v swiftc)")
 CLANG=${CLANG:-$tools/clang} python3 ../objc-frameworks/metal/metalc "$scene" -o "$work/scene.metallib"
 clang -O2 -fPIC -fvisibility=hidden -DSCN_SOURCE="\"$scene\"" -DSCN_LIBRARY="\"$work/scene.metallib\"" -c Sources/CBullet/shaders.c -o "$work/shaders.o"
-module SceneKit -I Sources/CBullet "$work/bridge.o" "$work/shaders.o" "$work/pictures.o" -L "$bullet" -lBullet -lstdc++ -Xlinker --exclude-libs=ALL
+module SceneKit -enforce-exclusivity=unchecked -I Sources/CBullet "$work/bridge.o" "$work/shaders.o" "$work/pictures.o" -L "$bullet" -lBullet -lstdc++ -Xlinker --exclude-libs=ALL
 module GameplayKit
 module AuthenticationServices
 module LinkPresentation

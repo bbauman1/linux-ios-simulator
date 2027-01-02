@@ -94,6 +94,7 @@ an unknown `type` that has an `id` with an error, so new requests can be added.
 | `notifications` | yes | `request`: `{}` to list them, `{"deliver": id}` to show a waiting one now, or `{"open": id, "action", "text"}` to answer one that was shown. The reply's `result` has `waiting` and `shown`, or an `error`. |
 | `openURL` | yes | `url` |
 | `sound` | yes | `event`: `call_start`, `call_end`, `headphones_in` or `headphones_out`. A call stops the app's sound until it ends. |
+| `nowPlaying` | yes | `request`: `{}`, or `{"command", "value"}` for a press on the lock screen. The reply's `result` is what the app tells the lock screen about its sound, with `commands`, the buttons it listens to, or an `error`. |
 | `shortcuts` | yes | none. The reply's `result` is `{"shortcuts": [...], "intents": [...]}`: what the app offers through AppIntents. |
 | `shortcut` | yes | `request`: `{"name", "values"}`. The reply's `result` has the `dialog` and `value` of the intent, or an `error`. It comes when the intent is done, so other replies can come first. |
 
@@ -133,6 +134,9 @@ what people see where `value` is something else, such as "December" for row 11 o
 element refuse taps, `activationPoint` [x, y] says where to tap when that is
 not the middle, and `covered: true` says that it and its children are behind an
 alert, a sheet or a menu, where nothing can be tapped until that is closed.
+
+Apps can also say more about an element. SwiftUI apps send it: `hint` is what activating it does, and `actions` are the names
+of what an assistive app can do with it beyond a tap, such as `increment` or "Archive".
 
 ### For UI tests
 

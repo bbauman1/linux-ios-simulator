@@ -1,7 +1,6 @@
 // Names of the types in the other files here that those lack, from Apple's public documentation. Settings are kept, but do nothing.
 @_exported import Foundation
 import FoundationNetworking
-@_exported import SwiftUI
 @_exported import CoreGraphics
 import CoreVideo
 import CoreMedia
@@ -46,7 +45,6 @@ extension AVAssetTrack {
   public var requiresFrameReordering: Bool { get { _simKept(self, "requiresFrameReordering") ?? false } set { _simKeep(self, "requiresFrameReordering", newValue) } }
   public var commonMetadata: [AVMetadataItem] { get { _simKept(self, "commonMetadata") ?? [] } set { _simKeep(self, "commonMetadata", newValue) } }
   public var availableMetadataFormats: [AVMetadataFormat] { get { _simKept(self, "availableMetadataFormats") ?? [] } set { _simKeep(self, "availableMetadataFormats", newValue) } }
-  public var canProvideSampleCursors: Bool { get { _simKept(self, "canProvideSampleCursors") ?? false } set { _simKeep(self, "canProvideSampleCursors", newValue) } }
 }
 extension AVMetadataItem {
 }

@@ -214,7 +214,6 @@ public struct AppShortcut: Sendable {
   let _pieces: [[_PhrasePiece]]
   public let _intent: any AppIntent, _phrases: [String], _shortTitle: LocalizedStringResource?, _systemImageName: String?
   public init<Intent: AppIntent>(intent: Intent, phrases: [AppShortcutPhrase<Intent>]) { _intent = intent; _phrases = phrases.map(\.text); _pieces = phrases.map(\.pieces); _shortTitle = nil; _systemImageName = nil }
-  /// The form of iOS 16, whose title is the intent's own.
   public init<Intent: AppIntent>(intent: Intent, phrases: [AppShortcutPhrase<Intent>], systemImageName: String) { _intent = intent; _phrases = phrases.map(\.text); _pieces = phrases.map(\.pieces); _shortTitle = nil; _systemImageName = systemImageName }
   public init<Intent: AppIntent>(intent: Intent, phrases: [AppShortcutPhrase<Intent>], shortTitle: LocalizedStringResource, systemImageName: String) { _intent = intent; _phrases = phrases.map(\.text); _pieces = phrases.map(\.pieces); _shortTitle = shortTitle; _systemImageName = systemImageName }
 }

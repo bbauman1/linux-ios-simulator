@@ -4,6 +4,8 @@ NS_ASSUME_NONNULL_BEGIN
 @class UIView, UIWindow, UIGestureRecognizer;
 typedef NS_ENUM(NSInteger, UITouchPhase) {
   UITouchPhaseBegan, UITouchPhaseMoved, UITouchPhaseStationary, UITouchPhaseEnded, UITouchPhaseCancelled,
+  /// A pointer over a window without a button held. Never sent here: pointers tell hover recognizers.
+  UITouchPhaseRegionEntered, UITouchPhaseRegionMoved, UITouchPhaseRegionExited,
 };
 typedef NS_ENUM(NSInteger, UITouchType) { UITouchTypeDirect, UITouchTypeIndirect, UITouchTypePencil, UITouchTypeStylus = UITouchTypePencil, UITouchTypeIndirectPointer };
 typedef NS_OPTIONS(NSInteger, UITouchProperties) { UITouchPropertyForce = 1 << 0, UITouchPropertyAzimuth = 1 << 1, UITouchPropertyAltitude = 1 << 2, UITouchPropertyLocation = 1 << 3, UITouchPropertyRoll = 1 << 4 };

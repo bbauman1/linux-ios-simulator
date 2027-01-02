@@ -1743,6 +1743,336 @@ index 4651a1a..12f3c0f 100644
  #if GS_USE_ICU == 1
        {
          UErrorCode err = U_ZERO_ERROR;
+diff --git a/Source/NSDecimal.m b/Source/NSDecimal.m
+index 059e629..a8116bf 100644
+--- a/Source/NSDecimal.m
++++ b/Source/NSDecimal.m
+@@ -32,6 +32,7 @@
+ #endif
+ #import "Foundation/NSDecimal.h"
+ #import "Foundation/NSDictionary.h"
++#import "Foundation/NSLocale.h"
+ #import "Foundation/NSUserDefaults.h"
+ 
+ #ifndef NAN
+@@ -850,85 +851,62 @@ NSDecimalMultiplyByPowerOf10(NSDecimal *result, const NSDecimal *n, short power,
+ static NSString*
+ GSDecimalString(const GSDecimal *number, NSDictionary *locale)
+ {
+-  int i;
+-  int d;
+-  NSString *s;
+-  NSMutableString *string;
+-  NSString *sep;
+-  int size;
++  /* All digits, never an exponent, as on Apple's systems.
++   */
++  NSMutableString	*string;
++  NSString		*sep = nil;
++  char			digits[NSDecimalMaxDigit * 2 + 130];
++  int			count = 0;
++  int			size;
++  int			i;
+ 
+   if (!number->validNumber)
+     return @"NaN";
+-
+-  if ((nil == locale) ||
+-      (sep = [locale objectForKey: NSDecimalSeparator]) == nil)
+-    sep = @".";
+-
+-  string = [NSMutableString stringWithCapacity: 45];
+-
+   if (!number->length)
++    return @"0";
++
++  if (nil != locale)
+     {
+-      [string appendString: @"0"];
+-      [string appendString: sep];
+-      [string appendString: @"0"];
+-      return string;
++      sep = [locale objectForKey: NSDecimalSeparator];
++      if (nil == sep)
++	{
++	  sep = [locale objectForKey: NSLocaleDecimalSeparator];
++	}
++    }
++  if (nil == sep)
++    {
++      sep = @".";
+     }
+ 
++  string = [NSMutableString stringWithCapacity: 45];
+   if (number->isNegative)
+     [string appendString: @"-"];
+ 
+-  size = number->length + number->exponent;
+-  if ((number->length <= 6) && (0 < size) && (size < 7))
++  size = number->length + number->exponent;	// digits before the point
++  if (size <= 0)
+     {
+-      // For small numbers use the normal format
+-      for (i = 0; i < number->length; i++)
+-        {
+-	  if (size == i)
+-	    [string appendString: sep];
+-	  d = number->cMantissa[i];
+-	  s = [NSString stringWithFormat: @"%d", d];
+-	  [string appendString: s];
+-	}
+-      for (i = 0; i < number->exponent; i++)
+-        {
+-	  [string appendString: @"0"];
++      [string appendFormat: @"0%@", sep];
++      for (i = size; i < 0; i++)
++	{
++	  digits[count++] = '0';
+ 	}
+     }
+-  else if ((number->length <= 6) && (0 >= size) && (size > -3))
++  for (i = 0; i < number->length; i++)
+     {
+-      // For small numbers use the normal format
+-      [string appendString: @"0"];
+-      [string appendString: sep];
+-
+-      for (i = 0; i > size; i--)
+-        {
+-	  [string appendString: @"0"];
+-	}
+-      for (i = 0; i < number->length; i++)
+-        {
+-	  d = number->cMantissa[i];
+-	  s = [NSString stringWithFormat: @"%d", d];
+-	  [string appendString: s];
++      if (i == size && size > 0)
++	{
++	  digits[count] = 0;
++	  [string appendFormat: @"%s%@", digits, sep];
++	  count = 0;
+ 	}
++      digits[count++] = '0' + number->cMantissa[i];
+     }
+-  else
++  for (i = 0; i < number->exponent; i++)
+     {
+-      // Scientific format
+-      for (i = 0; i < number->length; i++)
+-        {
+-	  if (1 == i)
+-	    [string appendString: sep];
+-	  d = number->cMantissa[i];
+-	  s = [NSString stringWithFormat: @"%d", d];
+-	  [string appendString: s];
+-	}
+-      if (size != 1)
+-        {
+-	  s = [NSString stringWithFormat: @"E%d", size-1];
+-	  [string appendString: s];
+-	}
++      digits[count++] = '0';
+     }
+-
++  digits[count] = 0;
++  [string appendFormat: @"%s", digits];
+   return string;
+ }
+ 
+@@ -1017,73 +995,143 @@ static void
+ GSDecimalFromString(GSDecimal *result, NSString *numberValue,
+ 		    NSDictionary *locale)
+ {
+-  NSRange found;
+-  NSString *sep = [locale objectForKey: NSDecimalSeparator];
+-  const char *s;
+-  int i;
+-
+-  if (nil == sep)
+-    sep = @".";
++  NSString	*sep = [locale objectForKey: NSDecimalSeparator];
++  const char	*s = [numberValue UTF8String];
++  const char	*point;
++  size_t	pointLength;
++  BOOL		any = NO;
++  BOOL		fraction = NO;
++  BOOL		up = NO;
++  int		length = 0;
++  long		exponent = 0;
+ 
+   result->isNegative = NO;
+   result->exponent = 0;
+-  result->validNumber = YES;
++  result->validNumber = NO;
+   result->length = 0;
++  if (NULL == s)
++    {
++      return;
++    }
++  if (nil == sep)
++    {
++      /* An NSLocale, or a dictionary with its keys.
++       */
++      sep = [locale objectForKey: NSLocaleDecimalSeparator];
++    }
++  point = [sep length] ? [sep UTF8String] : ".";
++  pointLength = strlen(point);
+ 
+-  found = [numberValue rangeOfString: sep];
+-  if (found.length)
++  while (isspace((unsigned char)*s)) s++;
++  if ('-' == *s || '+' == *s)
++    {
++      result->isNegative = ('-' == *s) ? YES : NO;
++      s++;
++    }
++  while (YES)
+     {
+-      s = [[numberValue substringToIndex: found.location] lossyCString];
+-      if ('-' == *s)
++      if (isdigit((unsigned char)*s))
+         {
+-	  result->isNegative = YES;
+-	  s++;
++	  int	digit = *s++ - '0';
++
++	  any = YES;
++	  if (length < NSDecimalMaxDigit)
++	    {
++	      if (length > 0 || digit != 0)
++		{
++		  result->cMantissa[length++] = digit;
++		}
++	      if (fraction) exponent--;
++	    }
++	  else
++	    {
++	      /* No room for more digits, so only the first of them counts.
++	       */
++	      if (length == NSDecimalMaxDigit)
++		{
++		  up = (digit >= 5) ? YES : NO;
++		  length++;
++		}
++	      if (!fraction) exponent++;
++	    }
+ 	}
+-      while ((*s) && (!isdigit(*s))) s++;
+-      i = 0;
+-      while ((*s) && (isdigit(*s)))
+-        {
+-	  result->cMantissa[i++] = *s - '0';
+-	  result->length++;
+-	  s++;
++      else if (!fraction && strncmp(s, point, pointLength) == 0)
++	{
++	  fraction = YES;
++	  s += pointLength;
++	}
++      else
++	{
++	  break;
+ 	}
+-      s = [[numberValue substringFromIndex: NSMaxRange(found)] lossyCString];
+-      while ((*s) && (isdigit(*s)))
+-        {
+-	  result->cMantissa[i++] = *s - '0';
+-	  result->length++;
+-	  result->exponent--;
+-	  s++;
+-	}	
+     }
+-  else
++  if (!any)
+     {
+-      s = [numberValue lossyCString];
+-      if ('-' == *s)
+-        {
+-	  result->isNegative = YES;
+-	  s++;
++      return;
++    }
++  if (length > NSDecimalMaxDigit)
++    {
++      length = NSDecimalMaxDigit;
++    }
++  if (up)
++    {
++      int	i = length - 1;
++
++      while (i >= 0 && result->cMantissa[i] == 9)
++	{
++	  result->cMantissa[i--] = 0;
+ 	}
+-      while ((*s) && (!isdigit(*s))) s++;
+-      i = 0;
+-      while ((*s) && (isdigit(*s)))
+-        {
+-	  result->cMantissa[i++] = *s - '0';
+-	  result->length++;
+-	  s++;
++      if (i >= 0)
++	{
++	  result->cMantissa[i]++;
++	}
++      else
++	{
++	  result->cMantissa[0] = 1;	// the others are 0 now
++	  exponent++;
+ 	}
+     }
++  if ('e' == *s || 'E' == *s)
++    {
++      long	more = strtol(s + 1, NULL, 10);
+ 
+-  if ((*s == 'e') || (*s == 'E'))
++      exponent += (more > 100000) ? 100000 : (more < -100000) ? -100000 : more;
++    }
++  while (length > 0 && result->cMantissa[length - 1] == 0)
+     {
+-      s++;
+-      result->exponent += atoi(s);
++      length--;
++      exponent++;
+     }
+-
+-  if (!result->length)
+-    result->validNumber = NO;
+-
+-  GSDecimalCompact(result);
++  if (length == 0)
++    {
++      result->isNegative = NO;
++      result->validNumber = YES;
++      return;
++    }
++  /* Zeros at the end make room for a larger exponent.
++   */
++  while (exponent > 127 && length < NSDecimalMaxDigit)
++    {
++      result->cMantissa[length++] = 0;
++      exponent--;
++    }
++  if (exponent > 127)
++    {
++      return;
++    }
++  while (exponent < -128 && length > 0)
++    {
++      length--;
++      exponent++;
++    }
++  result->validNumber = YES;
++  if (length == 0)
++    {
++      result->isNegative = NO;
++      return;
++    }
++  result->length = length;
++  result->exponent = exponent;
+ }
+ 
+ #if	USE_GMP
 diff --git a/Source/NSDictionary.m b/Source/NSDictionary.m
 index 9416e4d..2048fac 100644
 --- a/Source/NSDictionary.m
@@ -3734,7 +4064,7 @@ index f3bbd6a..ad4016d 100644
          }
      }
 diff --git a/Source/NSKVOSwizzling.m b/Source/NSKVOSwizzling.m
-index 2837210..8dc9979 100644
+index 2837210..12ac4d1 100644
 --- a/Source/NSKVOSwizzling.m
 +++ b/Source/NSKVOSwizzling.m
 @@ -126,6 +126,10 @@ _NSKVOEnsureObjectIsKVOAware(id object)
@@ -3773,18 +4103,193 @@ index 2837210..8dc9979 100644
  }
  
  static inline void
-@@ -172,8 +182,10 @@ _associateSelectorWithKey(id object, SEL selector, NSString *key)
+@@ -172,71 +182,10 @@ _associateSelectorWithKey(id object, SEL selector, NSString *key)
     * came time to call didChangeValueForKey (because apparently ARC doesn't take
     * care of this properly)
     */
 +  GS_MUTEX_LOCK(selectorMappingsLock);
    NSMapInsertIfAbsent(_selectorMappingsForObject(object),
      sel_getName(selector), key);
+-}
+-
+-static void
+-notifyingVariadicSetImpl(id self, SEL _cmd, ...)
+-{
+-  NSString *key = _keyForSelector(self, _cmd);
+-
+-  /* [Source: NSInvocation.mm]
+-   * This attempts to flatten the method's arguments (as determined by its type
+-   * encoding) from the stack into a buffer. That buffer is then emitted back
+-   * onto the stack for the imp callthrough. This only works if we assume that
+-   * our calling convention passes variadics and non-variadics in the same way:
+-   * on the stack. For our two supported platforms, this seems to hold true.
+-   */
+-  NSMethodSignature *sig = [self methodSignatureForSelector: _cmd];
+-  size_t             argSz = objc_sizeof_type([sig getArgumentTypeAtIndex: 2]);
+-  size_t             nStackArgs = argSz / sizeof(uintptr_t);
+-  uintptr_t *raw = (uintptr_t *) (calloc(sizeof(uintptr_t), nStackArgs));
+-  va_list   ap;
+-
+-  va_start(ap, _cmd);
+-  for (uintptr_t i = 0; i < nStackArgs; ++i)
+-    {
+-      raw[i] = va_arg(ap, uintptr_t);
+-    }
+-  va_end(ap);
+-
+-  [self willChangeValueForKey: key];
+-  {
+-    struct objc_super super = {self, ABI_SUPER(self)};
+-    IMP imp = (id(*)(id, SEL, ...)) objc_msg_lookup_super(&super, _cmd);
+-
+-    // VSO 5955259; NSInvocation informs this implementation and this will need
+-    // to be cleaned up when NSInvocation is.
+-    switch (nStackArgs)
+-      {
+-	case 1:
+-	  imp(self, _cmd, raw[0]);
+-	  break;
+-	case 2:
+-	  imp(self, _cmd, raw[0], raw[1]);
+-	  break;
+-	case 3:
+-	  imp(self, _cmd, raw[0], raw[1], raw[2]);
+-	  break;
+-	case 4:
+-	  imp(self, _cmd, raw[0], raw[1], raw[2], raw[3]);
+-	  break;
+-	case 5:
+-	  imp(self, _cmd, raw[0], raw[1], raw[2], raw[3], raw[4]);
+-	  break;
+-	case 6:
+-	  imp(self, _cmd, raw[0], raw[1], raw[2], raw[3], raw[4], raw[5]);
+-	  break;
+-	default:
+-	  NSLog(@"Can't override setter with more than 6"
+-	    @" sizeof(long int) stack arguments.");
+-	  return;
+-      }
+-  }
+-  [self didChangeValueForKey: key];
+-
+-  free(raw);
 +  GS_MUTEX_UNLOCK(selectorMappingsLock);
  }
  
- static void
-@@ -694,13 +706,13 @@ _NSKVOEnsureKeyWillNotify(id object, NSString *key)
+ typedef void (*insertObjectAtIndexIMP)(id, SEL, id, NSUInteger);
+@@ -470,6 +419,91 @@ GENERATE_NOTIFYING_SET_IMPL(notifyingSetImplUnsignedLongLong,
+ GENERATE_NOTIFYING_SET_IMPL(notifyingSetImplObject, id);
+ GENERATE_NOTIFYING_SET_IMPL(notifyingSetImplPointer, void *);
+ 
++/* Structures are passed in different registers, or in memory, depending on
++ * what they contain. So each kind needs a setter of its own type.
++ */
++#define NOTIFYING_STRUCT(name, body)                                           \
++  typedef struct body KVO##name;                                               \
++  GENERATE_NOTIFYING_SET_IMPL(notifyingSetImpl##name, KVO##name)
++
++NOTIFYING_STRUCT(Double1, { double v[1]; })
++NOTIFYING_STRUCT(Double2, { double v[2]; })
++NOTIFYING_STRUCT(Double3, { double v[3]; })
++NOTIFYING_STRUCT(Double4, { double v[4]; })
++NOTIFYING_STRUCT(Float1, { float v[1]; })
++NOTIFYING_STRUCT(Float2, { float v[2]; })
++NOTIFYING_STRUCT(Float3, { float v[3]; })
++NOTIFYING_STRUCT(Float4, { float v[4]; })
++NOTIFYING_STRUCT(DoubleWord, { double d; uintptr_t w; })
++NOTIFYING_STRUCT(WordDouble, { uintptr_t w; double d; })
++NOTIFYING_STRUCT(Word1, { uintptr_t v[1]; })
++NOTIFYING_STRUCT(Word2, { uintptr_t v[2]; })
++/* Larger ones are copied in memory, where a few bytes too many do no harm. */
++NOTIFYING_STRUCT(Word4, { uintptr_t v[4]; })
++NOTIFYING_STRUCT(Word6, { uintptr_t v[6]; })
++NOTIFYING_STRUCT(Word8, { uintptr_t v[8]; })
++NOTIFYING_STRUCT(Word16, { uintptr_t v[16]; })
++NOTIFYING_STRUCT(Word32, { uintptr_t v[32]; })
++NOTIFYING_STRUCT(Word64, { uintptr_t v[64]; })
++
++static IMP
++notifyingSetterForStruct(const char *type)
++{
++  size_t	size = objc_sizeof_type(type);
++  size_t	words = (size + sizeof(uintptr_t) - 1) / sizeof(uintptr_t);
++  int		doubles = 0, floats = 0, others = 0;
++  char		first = 0, last = 0;
++  const char	*c = type;
++
++  while (*c)
++    {
++      if ('{' == *c)
++	{
++	  /* Skip the name, which ends where the fields start. */
++	  while (*c && '=' != *c && '}' != *c) c++;
++	  if ('=' == *c) c++;
++	  continue;
++	}
++      if ('}' != *c)
++	{
++	  if ('d' == *c) doubles++;
++	  else if ('f' == *c) floats++;
++	  else others++;
++	  if (!first) first = *c;
++	  last = *c;
++	}
++      c++;
++    }
++  if (!others && !floats) switch (doubles)
++    {
++      case 1: return (IMP)&notifyingSetImplDouble1;
++      case 2: return (IMP)&notifyingSetImplDouble2;
++      case 3: return (IMP)&notifyingSetImplDouble3;
++      case 4: return (IMP)&notifyingSetImplDouble4;
++    }
++  if (!others && !doubles) switch (floats)
++    {
++      case 1: return (IMP)&notifyingSetImplFloat1;
++      case 2: return (IMP)&notifyingSetImplFloat2;
++      case 3: return (IMP)&notifyingSetImplFloat3;
++      case 4: return (IMP)&notifyingSetImplFloat4;
++    }
++  if (words <= 1) return (IMP)&notifyingSetImplWord1;
++  if (words == 2)
++    {
++      if ('d' == first) return (IMP)&notifyingSetImplDoubleWord;
++      if ('d' == last) return (IMP)&notifyingSetImplWordDouble;
++      return (IMP)&notifyingSetImplWord2;
++    }
++  if (words <= 4) return (IMP)&notifyingSetImplWord4;
++  if (words <= 6) return (IMP)&notifyingSetImplWord6;
++  if (words <= 8) return (IMP)&notifyingSetImplWord8;
++  if (words <= 16) return (IMP)&notifyingSetImplWord16;
++  if (words <= 32) return (IMP)&notifyingSetImplWord32;
++  if (words <= 64) return (IMP)&notifyingSetImplWord64;
++  return NULL;
++}
++
+ #define KVO_SET_IMPL_CASE(type, name, capitalizedName, encodingChar)           \
+     case encodingChar: {                                                       \
+       newImpl = (IMP) (&notifyingSetImpl##capitalizedName);                    \
+@@ -529,16 +563,15 @@ _NSKVOEnsureSimpleKeyWillNotify(id object, NSString *key, const char *rawKey)
+       OBJC_APPLY_ALL_TYPE_ENCODINGS(KVO_SET_IMPL_CASE);
+     case '{':
+       case '[': {
+-        size_t valueSize = objc_sizeof_type(valueType);
+-        if (valueSize > 6 * sizeof(uintptr_t))
++        newImpl = notifyingSetterForStruct(valueType);
++        if (!newImpl)
+           {
+             [NSException raise: NSInvalidArgumentException
+                         format: @"Class %s key %@ has a value size of %u bytes"
+ 	      @", and cannot currently be KVO compliant.",
+ 	      class_getName(object_getClass(object)), key,
+-	      (unsigned int) (valueSize)];
++	      (unsigned int) objc_sizeof_type(valueType)];
+           }
+-        newImpl = (IMP) (&notifyingVariadicSetImpl);
+         break;
+       }
+     default:
+@@ -694,13 +727,13 @@ _NSKVOEnsureKeyWillNotify(id object, NSString *key)
    rawKey = mutableBufferFromString(key);
    rawKey[0] = toupper(rawKey[0]);
  
@@ -9690,7 +10195,7 @@ index eb8a12d..d05fee7 100644
                                                   constant: 0.0]);
  }
 diff --git a/Source/NSUserDefaults.m b/Source/NSUserDefaults.m
-index fe1daca..5f89d03 100644
+index fe1daca..44b46ca 100644
 --- a/Source/NSUserDefaults.m
 +++ b/Source/NSUserDefaults.m
 @@ -657,6 +657,37 @@ newLanguages(NSArray *oldNames)
@@ -9708,7 +10213,7 @@ index fe1daca..5f89d03 100644
 +{
 +  NSUserDefaults	*owner;
 +
-+  if ([*name isEqualToString: processName])
++  if ([*name isEqualToString: bundleIdentifier])
 +    {
 +      return self;
 +    }
@@ -9724,7 +10229,7 @@ index fe1daca..5f89d03 100644
 +    {
 +      return self;
 +    }
-+  *name = processName;
++  *name = bundleIdentifier;
 +  return owner;
 +}
 +
@@ -9763,7 +10268,7 @@ index fe1daca..5f89d03 100644
 +	[path stringByAppendingPathComponent: defaultsFile]];
 +      [self synchronize];
 +      [self setSearchList: [NSArray arrayWithObjects: NSArgumentDomain,
-+	processName, NSGlobalDomain, NSRegistrationDomain, nil]];
++	bundleIdentifier, NSGlobalDomain, NSRegistrationDomain, nil]];
 +      if (nil == suites)
 +	{
 +	  suites = [NSMutableDictionary new];
@@ -9818,7 +10323,7 @@ index fe1daca..5f89d03 100644
            [pd empty];
 -	  if (NO == [domainName isEqualToString: NSGlobalDomain])
 +	  if (NO == [domainName isEqualToString: NSGlobalDomain]
-+	    && NO == [domainName isEqualToString: processName])
++	    && NO == [domainName isEqualToString: bundleIdentifier])
  	    {
  	      /* Remove the domain entirely.
  	       */
@@ -9866,10 +10371,27 @@ index 13b5587..981d79e 100644
  GS_DECLARE NSString* const NSURLErrorFailingURLErrorKey = @"NSErrorFailingURLKey";
  GS_DECLARE NSString* const NSURLErrorFailingURLStringErrorKey = @"NSErrorFailingURLStringKey";
 diff --git a/Source/unix/NSStream.m b/Source/unix/NSStream.m
-index 6cd1ff5..dc6b213 100644
+index 6cd1ff5..a2521e1 100644
 --- a/Source/unix/NSStream.m
 +++ b/Source/unix/NSStream.m
-@@ -572,18 +572,24 @@
+@@ -241,6 +241,16 @@
+     {
+       [self _sendEvent: NSStreamEventHasBytesAvailable];
+     }
++  else if ([self streamStatus] == NSStreamStatusAtEnd)
++    {
++      // A file can be read at any time, so the loop would call this for ever.
++      [self _unschedule];
++      [self _sendEvent: NSStreamEventEndEncountered];
++    }
++  else if ([self streamStatus] == NSStreamStatusError)
++    {
++      [self _unschedule];
++    }
+   else
+     {
+       NSLog(@"_dispatch with unexpected status %"PRIuPTR, [self streamStatus]);
+@@ -572,18 +582,24 @@
  
  - (id) initWithData: (NSData *)data
  {
@@ -9894,7 +10416,7 @@ index 6cd1ff5..dc6b213 100644
    DESTROY(self);
    if ([url isFileURL])
      {
-@@ -628,12 +634,16 @@
+@@ -628,12 +644,16 @@
  
  - (id) initToBuffer: (uint8_t *)buffer capacity: (NSUInteger)capacity
  {
@@ -9911,7 +10433,7 @@ index 6cd1ff5..dc6b213 100644
    DESTROY(self);
    return [[GSFileOutputStream alloc] initToFileAtPath: path
  					       append: shouldAppend];  
-@@ -641,6 +651,8 @@
+@@ -641,6 +661,8 @@
  
  - (id) initToMemory
  {

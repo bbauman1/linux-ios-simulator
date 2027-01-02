@@ -1,5 +1,7 @@
 #import "UIKitPrivate.h"
 
+static BOOL Glass(void) { return SIMSystemVersion() >= 26; }
+
 #define TYPE(n) UIActivityType const UIActivityType##n = @"com.apple.UIKit.activity." #n
 TYPE(PostToFacebook); TYPE(PostToTwitter); TYPE(PostToWeibo); TYPE(Message); TYPE(Mail); TYPE(Print); TYPE(CopyToPasteboard); TYPE(AssignToContact);
 TYPE(SaveToCameraRoll); TYPE(AddToReadingList); TYPE(PostToFlickr); TYPE(PostToVimeo); TYPE(AirDrop); TYPE(MarkupAsPDF); TYPE(SharePlay); TYPE(CollaborationInviteWithLink); TYPE(CollaborationCopyLink); TYPE(AddToHomeScreen);
@@ -61,14 +63,52 @@ UIActivityType const UIActivityTypePostToTencentWeibo = @"com.apple.UIKit.activi
 - (void)performActivity { for (id i in self.items) if ([i isKindOfClass:[UIImage class]]) UIImageWriteToSavedPhotosAlbum(i, nil, NULL, NULL); [self activityDidFinish:YES]; }
 @end
 
+/// One action of an iPad's share sheet: a row on iOS 18, a round button with its name below on iOS 27. Measured on 18.0 and 27.2.
+@interface _SIMShareAction : UIControl
+@end
+@implementation _SIMShareAction { UIView *_plate; }
++ (CGFloat)wide { return 85.5; }
+- (instancetype)initWithActivity:(UIActivity *)a at:(NSUInteger)n {
+  const BOOL round = Glass();
+  if ((self = [super initWithFrame:round ? CGRectMake(15.75 + self.class.wide * (n % 4), 123.5 + 118 * (n / 4), self.class.wide, 104) : CGRectMake(16, 88 + 60.5 * n, 343, 50)])) {
+    self.accessibilityLabel = a.activityTitle;
+    CGFloat w = self.bounds.size.width;
+    _plate = [[UIView alloc] initWithFrame:round ? CGRectMake((w - 65) / 2, 0, 65, 65) : self.bounds];
+    _plate.userInteractionEnabled = NO;
+    _plate.layer.cornerRadius = round ? 32.5 : 10;
+    _plate.backgroundColor = round ? [UIColor.labelColor colorWithAlphaComponent:0.09] : UIColor.secondarySystemGroupedBackgroundColor;
+    UIImage *picture = a.activityImage;
+    if (picture.symbolImage) picture = [picture imageByApplyingSymbolConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:round ? 26 : 21 weight:UIImageSymbolWeightRegular]];
+    UIImageView *i = [[UIImageView alloc] initWithImage:[picture imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]];
+    i.contentMode = picture.symbolImage ? UIViewContentModeCenter : UIViewContentModeScaleAspectFit;
+    i.tintColor = UIColor.labelColor;
+    i.frame = round ? CGRectInset(_plate.frame, 14, 14) : CGRectMake(332.5 - 16 - 17, 8, 34, 34);
+    UILabel *l = [[UILabel alloc] initWithFrame:round ? CGRectMake(1, 71, w - 2, 32) : CGRectMake(16, 0, 268, 50)];
+    l.text = a.activityTitle;
+    l.font = [UIFont systemFontOfSize:round ? 12 : 17];
+    l.numberOfLines = round ? 2 : 1;
+    l.textAlignment = round ? NSTextAlignmentCenter : NSTextAlignmentNatural;
+    if (round) l.frame = CGRectMake(1, 71, w - 2, MIN(32, [l sizeThatFits:CGSizeMake(w - 2, 32)].height));
+    for (UIView *v in @[ _plate, i, l ]) [self addSubview:v];
+  }
+  return self;
+}
+- (BOOL)isAccessibilityElement { return YES; }
+- (NSString *)simAccessibilityRole { return @"button"; }
+- (void)setHighlighted:(BOOL)h { [super setHighlighted:h]; self.alpha = h ? 0.4 : 1; }
+@end
+
 @interface UIActivityViewController () <UITableViewDataSource, UITableViewDelegate>
 @end
-@implementation UIActivityViewController { NSArray *_items, *_own; NSArray<UIActivity *> *_shown; UITableView *_table; BOOL _finished; }
+@implementation UIActivityViewController { NSArray *_items, *_own; NSArray<UIActivity *> *_shown; UITableView *_table; UIView *_head; UIScrollView *_page; BOOL _finished; }
 - (instancetype)initWithActivityItems:(NSArray *)i applicationActivities:(NSArray *)a {
   if ((self = [super initWithNibName:nil bundle:nil])) {
     _items = [i copy]; _own = [a copy];
-    self.modalPresentationStyle = UIModalPresentationPageSheet;
-    self.sheetPresentationController.detents = @[ UISheetPresentationControllerDetent.mediumDetent, UISheetPresentationControllerDetent.largeDetent ];
+    // On an iPad it points at what the app names as its source. A narrow window has the sheet instead.
+    self.modalPresentationStyle = SIMOnPad() ? UIModalPresentationPopover : UIModalPresentationPageSheet;
+    // The arrow too. The light gray is measured on iOS 18.0; iOS 27 has the glass of other popovers.
+    if (!Glass()) self.popoverPresentationController.backgroundColor = [UIColor colorWithDynamicProvider:^(UITraitCollection *t) { return t.userInterfaceStyle == UIUserInterfaceStyleDark ? UIColor.systemGroupedBackgroundColor : [UIColor colorWithWhite:245 / 255.0 alpha:1]; }];
+    (self.popoverPresentationController.adaptiveSheetPresentationController ?: self.sheetPresentationController).detents = @[ UISheetPresentationControllerDetent.mediumDetent, UISheetPresentationControllerDetent.largeDetent ];
   }
   return self;
 }
@@ -97,6 +137,7 @@ UIActivityType const UIActivityTypePostToTencentWeibo = @"com.apple.UIKit.activi
     else if ([i isKindOfClass:[NSString class]]) title = title ?: i;
     else if ([i isKindOfClass:[NSAttributedString class]]) title = title ?: [i string];
   }
+  if (SIMIsPad()) { [self simFillPopover:title url:url image:image]; return; }
   UIImageView *icon = [[UIImageView alloc] initWithImage:image ?: [UIImage systemImageNamed:url && !url.isFileURL ? @"safari" : @"doc.text"]];
   icon.frame = CGRectMake(16, 16, 44, 44);
   icon.contentMode = image ? UIViewContentModeScaleAspectFill : UIViewContentModeCenter;
@@ -117,7 +158,63 @@ UIActivityType const UIActivityTypePostToTencentWeibo = @"com.apple.UIKit.activi
   _table.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
   _table.dataSource = self;
   _table.delegate = self;
-  for (UIView *v in @[ _table, icon, label, close ]) [self.view addSubview:v];
+  _head = [[UIView alloc] initWithFrame:CGRectMake(0, 0, w, 72)];
+  _head.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+  for (UIView *v in @[ icon, label, close ]) [_head addSubview:v];
+  for (UIView *v in @[ _table, _head ]) [self.view addSubview:v];
+}
+/// The sheet in an iPad's popover, without a button to close it. Apple's also has a row of other apps, which the simulator doesn't have.
+- (void)simFillPopover:(NSString *)title url:(NSURL *)url image:(UIImage *)image {
+  const BOOL round = Glass(), text = !url && !image;
+  self.view.backgroundColor = UIColor.clearColor;
+  _page = [[UIScrollView alloc] initWithFrame:self.view.bounds];
+  _page.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+  _page.alwaysBounceVertical = NO;
+  UIImageView *icon = [[UIImageView alloc] initWithImage:image ?: [[UIImage systemImageNamed:!url ? @"character.cursor.ibeam" : url.isFileURL ? @"doc.text" : @"safari"] imageByApplyingSymbolConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:round ? 28 : 18]]];
+  icon.frame = round ? CGRectMake(26, 26.5, 65, 65) : CGRectMake(16, 16, 40, 40);
+  icon.contentMode = image ? UIViewContentModeScaleAspectFill : UIViewContentModeCenter;
+  icon.clipsToBounds = YES;
+  icon.layer.cornerRadius = round ? 14 : 5;
+  icon.tintColor = UIColor.secondaryLabelColor;
+  icon.backgroundColor = image ? nil : text ? UIColor.secondarySystemGroupedBackgroundColor : UIColor.tertiarySystemFillColor;
+  NSString *host = url.isFileURL ? nil : url.host;
+  CGFloat x = round ? 106 : 64, mid = round ? 59 : 36, w = 375 - x - 16;
+  UILabel *name = [[UILabel alloc] initWithFrame:CGRectMake(x, mid - 20, w, 40)], *more = [UILabel new];
+  name.text = title ?: (url.isFileURL ? url.lastPathComponent : host ?: url.absoluteString) ?: (image ? @"Image" : @"");
+  name.font = text ? [UIFont systemFontOfSize:round ? 15 : 13] : [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+  if (text) { name.numberOfLines = 2; if (round) name.textColor = UIColor.secondaryLabelColor; }
+  else if (host) {
+    name.frame = CGRectMake(x, round ? 39.5 : 17.5, w, 18);
+    more.frame = CGRectMake(x, round ? 61 : 37.5, w, 16);
+    more.text = host;
+    more.font = [UIFont systemFontOfSize:13];
+    more.textColor = UIColor.secondaryLabelColor;
+  }
+  UIView *line = [[UIView alloc] initWithFrame:round ? CGRectMake(26, 106.5, 323, 1) : CGRectMake(0, 72, 375, 0.5)];
+  line.backgroundColor = round ? [UIColor.labelColor colorWithAlphaComponent:0.09] : UIColor.separatorColor;
+  for (UIView *v in @[ icon, name, more, line ]) [_page addSubview:v];
+  CGFloat end = 0;
+  for (NSUInteger n = 0; n < _shown.count; n++) {
+    _SIMShareAction *b = [[_SIMShareAction alloc] initWithActivity:_shown[n] at:n];
+    __weak UIActivityViewController *me = self;
+    [b addAction:[UIAction actionWithHandler:^(UIAction *a) { [me simChoose:n]; }] forControlEvents:UIControlEventTouchUpInside];
+    [_page addSubview:b];
+    end = CGRectGetMaxY(b.frame);
+  }
+  end = (end ?: CGRectGetMaxY(line.frame)) + 16;
+  _page.contentSize = CGSizeMake(375, end);
+  [self.view addSubview:_page];
+  if (self.preferredContentSize.height <= 0) self.preferredContentSize = CGSizeMake(375, MIN(end, 640));
+}
+- (void)viewDidLayoutSubviews {
+  [super viewDidLayoutSubviews];
+  if (_page) { _page.frame = UIEdgeInsetsInsetRect(self.view.bounds, self.view.safeAreaInsets); return; }
+  if (!SIMIsPad()) return;
+  // The arrow of a popover takes room at one side.
+  UIEdgeInsets i = self.view.safeAreaInsets;
+  CGSize z = self.view.bounds.size;
+  _head.frame = CGRectMake(i.left, i.top, z.width - i.left - i.right, 72);
+  _table.frame = CGRectMake(0, i.top + 72, z.width, z.height - i.top - 72);
 }
 - (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return _shown.count; }
 - (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p {
@@ -131,8 +228,9 @@ UIActivityType const UIActivityTypePostToTencentWeibo = @"com.apple.UIKit.activi
   c.accessoryView = i;
   return c;
 }
-- (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)p {
-  UIActivity *a = _shown[p.row];
+- (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)p { [self simChoose:p.row]; }
+- (void)simChoose:(NSUInteger)n {
+  UIActivity *a = _shown[n];
   UIActivityType type = a.activityType;
   [a prepareWithActivityItems:[self simItemsFor:type ?: @""]];
   __weak UIActivityViewController *me = self;

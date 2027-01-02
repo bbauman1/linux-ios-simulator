@@ -3,6 +3,7 @@ import Foundation
 public typealias _ColorLiteralType = UIColor
 public typealias _ImageLiteralType = UIImage
 extension UIColor: _ExpressibleByColorLiteral {}
+extension UICornerRadius: ExpressibleByFloatLiteral, ExpressibleByIntegerLiteral {}
 extension UIImage: _ExpressibleByImageLiteral {}
 
 // The names Xcode makes for the images and colors of asset catalogs, as in UIImage(resource: .logo).

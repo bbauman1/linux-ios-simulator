@@ -247,6 +247,13 @@ open class AVSpeechUtterance: NSObject, @unchecked Sendable {
   open var voice: AVSpeechSynthesisVoice?, rate = AVSpeechUtteranceDefaultSpeechRate, pitchMultiplier: Float = 1, volume: Float = 1, prefersAssistiveTechnologySettings = false, preUtteranceDelay = 0.0, postUtteranceDelay = 0.0
   public init(string: String) { speechString = string }
   public init(attributedString s: NSAttributedString) { speechString = s.string }
+  /// Text with speech markup (SSML), or nil if that isn't well formed. What it says is spoken. Of the markup, the rate and pitch of a
+  /// `prosody` around all of the text count, `sub` says its alias, and `break` and the ends of sentences and paragraphs pause.
+  public init?(ssmlRepresentation string: String) {
+    guard let marked = SpokenMarkup(string) else { return nil }
+    speechString = marked.text; super.init()
+    rate = AVSpeechUtteranceDefaultSpeechRate * marked.rate; pitchMultiplier = marked.pitch
+  }
 }
 public protocol AVSpeechSynthesizerDelegate: NSObjectProtocol {
   func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance)

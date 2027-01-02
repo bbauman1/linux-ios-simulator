@@ -289,6 +289,7 @@ extension WKUIDelegate {
   public override nonisolated init() { super.init() }
 }
 /*@objc(WKProcessPool)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKProcessPool: NSObject { public override nonisolated init() { super.init() } }
+#if !SIM_OBJC_RUNTIME  // compiler/overlay/objc has these.
 public struct WKAudiovisualMediaTypes: OptionSet, Sendable {
   public let rawValue: UInt
   public init(rawValue: UInt) { self.rawValue = rawValue }
@@ -300,6 +301,7 @@ public struct WKDataDetectorTypes: OptionSet, Sendable {
   public static let phoneNumber = Self(rawValue: 1), link = Self(rawValue: 2), address = Self(rawValue: 4), calendarEvent = Self(rawValue: 8), trackingNumber = Self(rawValue: 16), flightNumber = Self(rawValue: 32),
                     lookupSuggestion = Self(rawValue: 64), all = Self(rawValue: .max)
 }
+#endif
 /*@objc(WKSelectionGranularity)*/ public enum WKSelectionGranularity: Int, Sendable { case dynamic = 0, character }
 /*@objc(WKUserInterfaceDirectionPolicy)*/ public enum WKUserInterfaceDirectionPolicy: Int, Sendable { case content = 0, system }
 

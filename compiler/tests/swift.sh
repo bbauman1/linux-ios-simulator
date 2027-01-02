@@ -7,8 +7,8 @@ mapfile -t F < "$ov/flags"; export LD_LIBRARY_PATH=$SWIFT_LIB${LD_LIBRARY_PATH:+
 quiet() { "$@" > "$O/log" 2>&1 || { grep -E "error|undefined" "$O/log"; exit 1; }; }
 # Three at a time; the results are printed in order.
 one() { local t=$1; shift; { "$SWIFTC" "${F[@]}" -O "$@" "$t.swift" -o "$O/$t" > "$O/$t.log" 2>&1 && "$O/$t" > "$O/$t.out" 2>&1; } || echo "$t" >> "$O/failed"; }
-names=(interop_basic interop_foundation interop_apps interop_files interop_subclasses interop_predicates interop_names interop_text interop_corefoundation interop_units interop_protocols interop_generic_parents interop_delegates interop_threads)
-whole=(interop_first_use interop_async interop_dispatch interop_memory interop_values interop_main_loop)
+names=(interop_basic interop_foundation interop_apps interop_files interop_subclasses interop_predicates interop_names interop_text interop_corefoundation interop_units interop_protocols interop_generic_parents interop_delegates interop_threads interop_numbers interop_words interop_watching)
+whole=(interop_first_use interop_async interop_dispatch interop_memory interop_values interop_main_loop interop_messages)
 for t in "${names[@]}" "${whole[@]}"; do
   while [ "$(jobs -rp | wc -l)" -ge "${JOBS:-3}" ]; do wait -n || true; done
   case " ${whole[*]} " in *" $t "*) one "$t" -parse-as-library & ;; *) one "$t" & ;; esac
@@ -90,7 +90,7 @@ if [ -e "$ov/include/WebKit/WebKit.h" ] && [ -n "${UIKIT_LIB:-}" ] && [ -n "${OB
     -I"$ov/include" -I"$ov/essentials" -I../../objc-frameworks/include)
   quiet "${C[@]}" -c objc_frameworks.m -o "$O/objc_frameworks.o"; quiet "${C[@]}" -c web/Reader.m -o "$O/Reader.o"
   libs=$UIKIT_LIB:$OBJC_FRAMEWORKS:${RENDERING:-}/lib:${SYMBOLS:-}/lib; mkdir -p "$O/home"
-  L=(-L "$UIKIT_LIB" -L "$OBJC_FRAMEWORKS" -lUIKit -lswiftUIKit -lswiftWebKit -lswiftCoreLocation -lswiftUserNotifications -lswiftImageIO -lswiftCoreSpotlight -lCoreFoundation -lImageIO \
+  L=(-L "$UIKIT_LIB" -L "$OBJC_FRAMEWORKS" -lUIKit -lswiftUIKit -lswiftWebKit -lswiftCoreLocation -lswiftUserNotifications -lswiftImageIO -lswiftCoreSpotlight -lswiftDeviceCheck -lswiftStoreKit -lCoreFoundation -lImageIO \
     -Xlinker --allow-shlib-undefined)
   quiet "$SWIFTC" "${F[@]}" "$O/objc_frameworks.o" "${L[@]}" -o "$O/objc_frameworks"
   quiet "$SWIFTC" "${F[@]}" -I ../../objc-frameworks/include -import-objc-header web/Reader.h web/main.swift "$O/Reader.o" "${L[@]}" -o "$O/web"

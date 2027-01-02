@@ -110,6 +110,8 @@ std::recursive_mutex &committed_lock();
 SrLayer *commit(SrLayer *root);
 void note_portal(SrLayer *, bool is_one);
 bool moves(const SrLayer *, double time, int portals = 0);  // whether an animation runs at that time, by the clock alone
-// moving: leaves out stopped clocks. The source of a portal can be in another tree. portals: how many we came through.
+// Nothing in a hidden layer needs new frames, such as a spinner that waits for its time. A portal can still show what is in it.
+inline bool stays_hidden(const SrLayer *l) { return l->props[SR_HIDDEN][0] != 0 && l->animations.empty(); }
+// moving: leaves out stopped clocks and what is hidden. The source of a portal can be in another tree. portals: how many we came through.
 bool tree_animating(const SrLayer *, bool moving_only = false, int portals = 0);
 int property_count(int p);  // 0: any number of values

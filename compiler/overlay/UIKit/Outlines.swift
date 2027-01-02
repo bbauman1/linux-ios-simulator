@@ -91,10 +91,10 @@ extension _Numbers {
 extension UICollectionViewDiffableDataSource {
   public func apply(_ snapshot: NSDiffableDataSourceSectionSnapshot<ItemIdentifierType>, to section: SectionIdentifierType, animatingDifferences: Bool = true, completion: (() -> Void)? = nil) {
     differ.outlines = true
-    super.applySnapshot(differ.items.objc(snapshot), toSection: differ.sections.number(section), animatingDifferences: animatingDifferences, completion: completion)
+    super.applySnapshot(differ.items.objc(snapshot), toSection: differ.sections.number(.init(section)), animatingDifferences: animatingDifferences, completion: completion)
   }
   public func snapshot(for section: SectionIdentifierType) -> NSDiffableDataSourceSectionSnapshot<ItemIdentifierType> {
-    differ.items.swift(super.snapshot(forSection: differ.sections.number(section)))
+    differ.items.swift(super.snapshot(forSection: differ.sections.number(.init(section))))
   }
 
   /// What to ask and tell when the user opens or closes an item.

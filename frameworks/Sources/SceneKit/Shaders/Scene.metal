@@ -16,6 +16,7 @@ struct scn_node_t {
   float4x4 modelTransform, inverseModelTransform, modelViewTransform, inverseModelViewTransform, normalTransform, modelViewProjectionTransform, inverseModelViewProjectionTransform;
   float2x3 boundingBox, worldBoundingBox;
 };
+struct scn_place { float4x4 view, normal; };  // of one node, where many are drawn at once
 struct scn_property { float4 color, x, y; };  // x and y: how a place in the picture follows from texture coordinates. x.w is the strength.
 struct scn_material_t {
   scn_property diffuse, ambient, specular, emission, transparent, reflective, multiply, normal, metalness, roughness, occlusion, glow;
@@ -91,7 +92,12 @@ struct scn_fragment_in {
 #endif
 };
 
-vertex scn_fragment_in scn_vertex(uint i [[vertex_id]], constant SCNSceneBuffer &scn_frame [[buffer(0)]], constant scn_node_t &scn_node [[buffer(1)]],
+vertex scn_fragment_in scn_vertex(uint i [[vertex_id]], constant SCNSceneBuffer &scn_frame [[buffer(0)]],
+#ifdef SCN_MODIFIED
+    constant scn_node_t &scn_node [[buffer(1)]],
+#else
+    const device scn_place *places [[buffer(1)]], uint node [[instance_id]],
+#endif
     const device float4 *points [[buffer(2)]], const device float4 *normals [[buffer(3)]], const device float2 *pictures [[buffer(4)]], const device float4 *colors [[buffer(5), function_constant(kColors)]]
 #ifdef SCN_MODIFIED
     , const device float4 *tangents [[buffer(6)]], const device float2 *pictures1 [[buffer(7)]], constant float4 *scn_arguments [[buffer(8)]]
@@ -108,8 +114,8 @@ vertex scn_fragment_in scn_vertex(uint i [[vertex_id]], constant SCNSceneBuffer 
   out.normal = (scn_node.normalTransform * float4(_geometry.normal, 0)).xyz; out.picture = _geometry.texcoords[0]; out.color = _geometry.color;
   out.tangent = float4((scn_node.modelViewTransform * float4(_geometry.tangent.xyz, 0)).xyz, _geometry.tangent.w); out.picture1 = _geometry.texcoords[1];
 #else
-  float4 v = scn_node.modelViewTransform * float4(points[i].xyz, 1);
-  out.normal = (scn_node.normalTransform * float4(normals[i].xyz, 0)).xyz; out.picture = pictures[i]; out.color = kColors ? colors[i] : float4(1);
+  float4 v = places[node].view * float4(points[i].xyz, 1);
+  out.normal = (places[node].normal * float4(normals[i].xyz, 0)).xyz; out.picture = pictures[i]; out.color = kColors ? colors[i] : float4(1);
 #endif
   out.position = scn_frame.projectionTransform * v; out.place = v.xyz;
   return out;
@@ -171,7 +177,11 @@ static float3 scn_softly(constant float4 *s, float3 w) {
 #define SCN_AT(p, name) (scn_picture_##name.sample(scn_sampler_##name, p) * float4(float3(scn_material.name.x.w), 1))
 
 fragment float4 scn_fragment(scn_fragment_in in [[stage_in]], bool scn_front [[front_facing]],
-    constant SCNSceneBuffer &scn_frame [[buffer(0)]], constant scn_node_t &scn_node [[buffer(1)]], constant scn_material_t &scn_material [[buffer(2)]], constant scn_stage &scn_lights [[buffer(3)]], constant scn_lamp *scn_lamps [[buffer(4)]], constant float4 *scn_soft [[buffer(5)]],
+    constant SCNSceneBuffer &scn_frame [[buffer(0)]],
+#ifdef SCN_MODIFIED
+    constant scn_node_t &scn_node [[buffer(1)]],
+#endif
+    constant scn_material_t &scn_material [[buffer(2)]], constant scn_stage &scn_lights [[buffer(3)]], constant scn_lamp *scn_lamps [[buffer(4)]], constant float4 *scn_soft [[buffer(5)]],
     texture2d<float> scn_picture_diffuse [[texture(0), function_constant(kDiffuse)]], sampler scn_sampler_diffuse [[sampler(0), function_constant(kDiffuse)]],
     texture2d<float> scn_picture_ambient [[texture(1), function_constant(kAmbient)]], sampler scn_sampler_ambient [[sampler(1), function_constant(kAmbient)]],
     texture2d<float> scn_picture_specular [[texture(2), function_constant(kSpecular)]], sampler scn_sampler_specular [[sampler(2), function_constant(kSpecular)]],
@@ -249,7 +259,9 @@ fragment float4 scn_fragment(scn_fragment_in in [[stage_in]], bool scn_front [[f
     bool physical = kModel == 4;
     float metal = clamp(_surface.metalness, 0.0f, 1.0f), rough = physical ? clamp(_surface.roughness, 0.135f, 1.0f) : 1.0f;
     float3 f0 = 0.04f * (1 - metal) + base * metal; float a2 = rough * rough * rough * rough;
-    SCNShaderLightingContribution _lightingContribution; _lightingContribution.ambient = scn_frame.ambientLightingColor.rgb; _lightingContribution.diffuse = 0; _lightingContribution.specular = 0; _lightingContribution.modulate = 1;
+    SCNShaderLightingContribution _lightingContribution; _lightingContribution.ambient = scn_frame.ambientLightingColor.rgb;
+    // Without any light but ambient ones, surfaces that aren't physically based show their plain color, as measured on Apple's simulator.
+    _lightingContribution.diffuse = !physical && scn_lights.count.x == 0 ? 1 : 0; _lightingContribution.specular = 0; _lightingContribution.modulate = 1;
     float dark = 0, later = 0; float3 dark_tint = 0, later_tint = 0;
     for (int i = 0; i < scn_lights.count.x; i++) {
       if ((scn_material.lights.x & (1 << i)) == 0) continue;
@@ -295,16 +307,17 @@ fragment float4 scn_fragment(scn_fragment_in in [[stage_in]], bool scn_front [[f
     if (kModel == 5) { out = dark_tint * dark; _output.color = float4(out, dark); }
     else {
       out = base * _lightingContribution.diffuse;
-      // Ambient light falls on both colors, and without one of its own the ambient color is the diffuse one.
-      out += (physical ? base * (1 - metal) : base + _surface.ambient.rgb) * _lightingContribution.ambient * open;
+      // Without one of its own the ambient color is the diffuse one.
+      out += (physical ? base * (1 - metal) : _surface.ambient.rgb) * _lightingContribution.ambient * open;
       float3 mirrored = reflect(-v, n);
       if (physical && kAround != 0) {
         float nv = max(fabs(dot(n, v)), 1e-3f); float3 w = n, m = 2 * nv * n - v;
         m = normalize(mix(n, m, (1 - rough) * (sqrt(1 - rough) + rough)));   // what a rough surface mirrors is more ahead of it, after Lagarde and de Rousiers, "Moving Frostbite to Physically Based Rendering"
         w = (scn_frame.inverseViewTransform * float4(w, 0)).xyz; m = (scn_frame.inverseViewTransform * float4(m, 0)).xyz;
-        out += base * scn_softly(scn_soft, w) * ((1 - metal) * open * (1 - 0.2f * rough * rough));
+        float3 back = scn_reflects(f0, rough, nv), ahead = scn_reflects(f0, rough, 1);   // What is mirrored more at the edge than ahead doesn't get into the surface.
+        out += base * scn_softly(scn_soft, w) * (1 - max(back - ahead, 0.0f)) * ((1 - metal) * open * (1 - 0.2f * rough * rough));
         float3 seen = kAroundCube ? scn_around_cube.sample(scn_smooth, float3(m.x, m.y, -m.z), level(clamp(_surface.roughness, 0.0f, 1.0f) * scn_lights.around.y)).rgb * scn_lights.around.x : scn_softly(scn_soft, m);
-        out += seen * scn_reflects(f0, rough, nv) * open;
+        out += seen * back * open;
       }
       if (kMirror != 0) {
         float part = scn_material.numbers.z > 0 || _surface.fresnel != 1 ? pow(1 - max(dot(n, v), 0.0f), _surface.fresnel) : 1; float3 m = (scn_frame.inverseViewTransform * float4(mirrored, 0)).xyz;

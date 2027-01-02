@@ -10,6 +10,7 @@
 #import <Foundation/NSError.h>
 #import <Foundation/NSFileManager.h>
 #import <Foundation/NSKeyedArchiver.h>
+#import <Foundation/NSLocale.h>
 #import <Foundation/NSOperation.h>
 #import <Foundation/NSStream.h>
 #import <Foundation/NSURL.h>
@@ -22,6 +23,7 @@
 #import <Foundation/NSBundle.h>
 #import <Foundation/NSProcessInfo.h>
 #import <Foundation/NSTimer.h>
+#import <Foundation/NSUndoManager.h>
 
 #ifndef FOUNDATION_EXTERN
 #define FOUNDATION_EXTERN FOUNDATION_EXPORT
@@ -76,8 +78,8 @@ __attribute__((external_source_symbol(language="Swift", defined_in="Foundation",
 @interface NSSecureUnarchiveFromDataTransformer : NSValueTransformer
 @property (class, readonly, copy) NSArray<Class> *allowedTopLevelClasses;
 @end
-#ifndef __swift__  // Swift code of this module has these
 #define SIM_FOUNDATION_ENUMERATES_ATTRIBUTES 1  // UIKit has the code.
+#ifndef __swift__  // Swift code of this module has these
 typedef NS_OPTIONS(NSUInteger, NSAttributedStringEnumerationOptions) {
   NSAttributedStringEnumerationReverse = 1 << 1, NSAttributedStringEnumerationLongestEffectiveRangeNotRequired = 1 << 20,
 };
@@ -99,6 +101,22 @@ typedef NS_OPTIONS(NSUInteger, NSAttributedStringEnumerationOptions) {
 - (nullable NSURL *)containerURLForSecurityApplicationGroupIdentifier:(NSString *)groupIdentifier;
 @end
 #endif
+/// In the calendar's own language, without changing its first weekday: Sunday always comes first.
+@interface NSCalendar (AppleSymbols)
+@property(readonly, copy) NSArray<NSString *> *weekdaySymbols, *shortWeekdaySymbols, *veryShortWeekdaySymbols, *standaloneWeekdaySymbols,
+    *shortStandaloneWeekdaySymbols, *veryShortStandaloneWeekdaySymbols, *monthSymbols, *shortMonthSymbols, *veryShortMonthSymbols,
+    *standaloneMonthSymbols, *shortStandaloneMonthSymbols, *veryShortStandaloneMonthSymbols, *eraSymbols, *longEraSymbols,
+    *quarterSymbols, *shortQuarterSymbols, *standaloneQuarterSymbols, *shortStandaloneQuarterSymbols;
+@property(readonly, copy) NSString *AMSymbol, *PMSymbol;
+@end
+@interface NSLocale (AppleNames)
+@property(readonly, copy, nullable) NSString *currencyCode;
+@property(readonly, copy) NSString *currencySymbol;
+@end
+@interface NSBundle (AppleNames)
+/// Where the App Store would put a receipt. There is never one.
+@property(readonly, copy, nullable) NSURL *appStoreReceiptURL;
+@end
 @interface NSURLCache (AppleNames)
 - (void)getCachedResponseForDataTask:(NSURLSessionDataTask *)dataTask completionHandler:(void (^)(NSCachedURLResponse *_Nullable cachedResponse))completionHandler __attribute__((swift_name("getCachedResponse(for:completionHandler:)")));
 @end
@@ -107,7 +125,7 @@ typedef NS_OPTIONS(NSUInteger, NSAttributedStringEnumerationOptions) {
 - (void)cancelByProducingResumeData:(void (^)(NSData *_Nullable resumeData))completionHandler __attribute__((swift_name("cancel(byProducingResumeData:)")));
 @end
 
-/// The times of one request. Nothing measures them yet: a task's metrics are empty.
+/// The times of one request. Only its start and end are measured.
 __attribute__((swift_name("URLSessionTaskTransactionMetrics"))) GS_EXPORT_CLASS
 @interface NSURLSessionTaskTransactionMetrics : NSObject
 @property(copy, readonly) NSURLRequest *request;
@@ -124,9 +142,19 @@ __attribute__((swift_name("URLSessionTaskTransactionMetrics"))) GS_EXPORT_CLASS
 __attribute__((swift_name("URLSessionTaskMetrics"))) GS_EXPORT_CLASS
 @interface NSURLSessionTaskMetrics : NSObject
 @property(copy, readonly) NSArray<NSURLSessionTaskTransactionMetrics *> *transactionMetrics;
+@property(copy, readonly) NSDateInterval *taskInterval;
 @property(readonly) NSUInteger redirectCount;
 @end
 
+// A macro, which Swift reads as a constant too
+#define NSMultipleUnderlyingErrorsKey @"NSMultipleUnderlyingErrorsKey"
+@interface NSBundle (AppleNames)
+/// Where the App Store would put a receipt. There is never one.
+@property(readonly, copy, nullable) NSURL *appStoreReceiptURL;
+@end
+@interface NSURLProtocol (AppleNames)
++ (void)removePropertyForKey:(NSString *)key inRequest:(NSMutableURLRequest *)request;
+@end
 #ifndef __swift__  // Swift's Foundation has its own form of these.
 typedef NSUInteger NSDataWritingOptions;  // NSData.h has NSDataWritingAtomic
 enum { NSDataWritingWithoutOverwriting = 2, NSDataWritingFileProtectionNone = 0x10000000, NSDataWritingFileProtectionComplete = 0x20000000,
@@ -134,7 +162,30 @@ enum { NSDataWritingWithoutOverwriting = 2, NSDataWritingFileProtectionNone = 0x
   NSDataWritingFileProtectionMask = 0xf0000000 };
 @interface NSKeyedUnarchiver (AppleNames)
 - (nullable instancetype)initForReadingFromData:(NSData *)data error:(NSError *_Nullable *_Nullable)error;
+/// Always nil: what can't be read raises an exception.
+@property(readonly, copy, nullable) NSError *error;
 @end
+@interface NSKeyedArchiver (AppleNames)
+- (instancetype)initRequiringSecureCoding:(BOOL)requiresSecureCoding;
+/// What was archived. Asking for it ends the archive.
+@property(readonly, strong) NSData *encodedData;
+@property(readonly, copy, nullable) NSError *error;
+@end
+// Older code asks these for the system's version. As in FoundationAdditions, Foundation is the one of iOS 18.
+static const double NSFoundationVersionNumber = 3208.0;
+#define NSFoundationVersionNumber_iOS_7_0 1047.20
+#define NSFoundationVersionNumber_iOS_7_1 1047.25
+#define NSFoundationVersionNumber_iOS_8_0 1140.11
+#define NSFoundationVersionNumber_iOS_8_1 1141.1
+#define NSFoundationVersionNumber_iOS_8_2 1142.14
+#define NSFoundationVersionNumber_iOS_8_3 1144.17
+#define NSFoundationVersionNumber_iOS_8_4 1144.17
+#define NSFoundationVersionNumber_iOS_8_x_Max 1199
+#define NSFoundationVersionNumber_iOS_9_0 1240.1
+#define NSFoundationVersionNumber_iOS_9_x_Max 1299
+typedef NSQualityOfService NSOperationQualityOfService;
+enum { NSOperationQualityOfServiceUserInteractive = NSQualityOfServiceUserInteractive, NSOperationQualityOfServiceUserInitiated = NSQualityOfServiceUserInitiated,
+  NSOperationQualityOfServiceUtility = NSQualityOfServiceUtility, NSOperationQualityOfServiceBackground = NSQualityOfServiceBackground };
 @interface NSCoder (AppleNames)
 /// An archive that can't be read gives nil and an error, not an exception.
 - (nullable id)decodeTopLevelObjectForKey:(NSString *)key error:(NSError *_Nullable *_Nullable)error;
@@ -150,10 +201,6 @@ typedef struct { NSInteger majorVersion, minorVersion, patchVersion; } NSOperati
 @property(readonly, getter=isiOSAppOnMac) BOOL iOSAppOnMac;
 @property(readonly, getter=isMacCatalystApp) BOOL macCatalystApp;
 @property(readonly, getter=isLowPowerModeEnabled) BOOL lowPowerModeEnabled;
-@end
-@interface NSBundle (AppleNames)
-/// Where the App Store would put a receipt. There is never one.
-@property(readonly, copy, nullable) NSURL *appStoreReceiptURL;
 @end
 @interface NSTimer (AppleNames)
 /// Kept, and otherwise ignored: timers fire on time.
@@ -188,6 +235,8 @@ typedef struct __attribute__((objc_bridge(id))) __SecTrust *SecTrustRef;
 // Swift's Data.ReadingOptions and WritingOptions are types of the Swift module, which a header can't name.
 typedef NSUInteger NSDataReadingOptions, NSDataWritingOptions;
 #endif
+/// After a group of changes was closed, but not while undoing or redoing. Documents take it for a change.
+extern NSNotificationName const NSUndoManagerDidCloseUndoGroupNotification;
 #pragma clang assume_nonnull end
 
 // Older code spells _Nonnull this way. glibc has a macro of the same name with an argument, so its headers that use it go first.
@@ -241,6 +290,18 @@ typedef NSUInteger NSDataReadingOptions, NSDataWritingOptions;
 #define __nullable _Nullable
 #define __null_unspecified _Null_unspecified
 
+// Property lists that say why they can't be read or written
+@interface NSDictionary (SIMListErrors)
++ (nullable instancetype)dictionaryWithContentsOfURL:(nonnull NSURL *)url error:(NSError *_Nullable *_Nullable)error;
+- (nullable instancetype)initWithContentsOfURL:(nonnull NSURL *)url error:(NSError *_Nullable *_Nullable)error;
+- (BOOL)writeToURL:(nonnull NSURL *)url error:(NSError *_Nullable *_Nullable)error;
+@end
+@interface NSArray (SIMListErrors)
++ (nullable instancetype)arrayWithContentsOfURL:(nonnull NSURL *)url error:(NSError *_Nullable *_Nullable)error;
+- (nullable instancetype)initWithContentsOfURL:(nonnull NSURL *)url error:(NSError *_Nullable *_Nullable)error;
+- (BOOL)writeToURL:(nonnull NSURL *)url error:(NSError *_Nullable *_Nullable)error;
+@end
+
 @interface NSOperation (AppleNames)
 @property(copy, nullable) NSString *name;
 @end
@@ -261,10 +322,17 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)attemptRecoveryFromError:(NSError *)error optionIndex:(NSUInteger)recoveryOptionIndex delegate:(nullable id)delegate didRecoverSelector:(nullable SEL)didRecoverSelector contextInfo:(nullable void *)contextInfo;
 @end
 NS_ASSUME_NONNULL_END
-#ifndef __swift__  // Swift has its own names for these
 NS_ASSUME_NONNULL_BEGIN
 @interface NSObject (AppleDebugDescription)
 @property(readonly, copy) NSString *debugDescription;
 @end
 NS_ASSUME_NONNULL_END
+#ifndef __swift__  // Swift has its own names for these
 #endif
+// Guesses the encoding of text that says nothing about it.
+typedef NSString *NSStringEncodingDetectionOptionsKey __attribute__((swift_wrapper(struct))) __attribute__((swift_name("StringEncodingDetectionOptionsKey")));
+FOUNDATION_EXPORT NSStringEncodingDetectionOptionsKey const NSStringEncodingDetectionSuggestedEncodingsKey, NSStringEncodingDetectionDisallowedEncodingsKey, NSStringEncodingDetectionUseOnlySuggestedEncodingsKey,
+  NSStringEncodingDetectionAllowLossyKey, NSStringEncodingDetectionFromWindowsKey, NSStringEncodingDetectionLossySubstitutionKey, NSStringEncodingDetectionLikelyLanguageKey;
+@interface NSString (EncodingDetection)
++ (NSStringEncoding)stringEncodingForData:(NSData *)data encodingOptions:(nullable NSDictionary<NSStringEncodingDetectionOptionsKey, id> *)options convertedString:(NSString *_Nullable *_Nullable)string usedLossyConversion:(nullable BOOL *)lossy;
+@end

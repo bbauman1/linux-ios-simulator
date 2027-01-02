@@ -229,7 +229,7 @@ static const CGFloat kLead = 38, kGrip = 42;  // as in tables
   CGFloat v = Now() ? 15 : 11;
   self.contentView.layoutMargins = UIEdgeInsetsMake(v, 16, v, 16);
   _line = [UIView new];
-  _line.backgroundColor = SIMListLine();
+  _line.backgroundColor = UIColor.separatorColor;
   [self addSubview:_line];
   _accessories = @[];
   _extras = [NSMutableArray new];
@@ -416,7 +416,7 @@ static BOOL PadSidebar(void) { return SIMIsPad(); }
   [super setSimRow:r];
   UIListSeparatorConfiguration *q = self.simSeparator;
   _line.hidden = q.bottomSeparatorVisibility == UIListSeparatorVisibilityAutomatic ? !r.separator : q.bottomSeparatorVisibility == UIListSeparatorVisibilityHidden;
-  _line.backgroundColor = q ? q.color : SIMListLine();
+  _line.backgroundColor = q ? q.color : UIColor.separatorColor;
   BOOL top = q.topSeparatorVisibility == UIListSeparatorVisibilityVisible || (r.topSeparator && q.topSeparatorVisibility != UIListSeparatorVisibilityHidden);
   if (top && !_topLine) [self addSubview:_topLine = [UIView new]];
   _topLine.hidden = !top; _topLine.backgroundColor = _line.backgroundColor;

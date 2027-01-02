@@ -86,6 +86,40 @@ private func relationship(_ type: AnyClass, _ name: String) {
 /// What frameworks/ calls an object that answers for many. GNUstep's expressions only need its value(forKey:).
 protocol _KeyValueGroup { var _members: [Any] { get } }
 
+extension NSPredicate {
+  /// GNUstep compares with isEqual:, so an object is not the same as its ID, or as itself in another context. A request takes both for the object.
+  func _withObjects(of context: NSManagedObjectContext) -> NSPredicate {
+    if let predicate = self as? NSCompoundPredicate, let parts = predicate.subpredicates as? [NSPredicate] {
+      let new = parts.map { $0._withObjects(of: context) }
+      return zip(parts, new).allSatisfy { $0 === $1 } ? self : NSCompoundPredicate(type: predicate.compoundPredicateType, subpredicates: new)
+    }
+    guard let predicate = self as? NSComparisonPredicate, predicate.predicateOperatorType != .customSelector else { return self }
+    let left = predicate.leftExpression, right = predicate.rightExpression
+    // objectID is a value of its own.
+    guard ![left, right].contains(where: { $0.expressionType == .keyPath && $0.keyPath.hasSuffix("objectID") }) else { return self }
+    let a = left._withObjects(of: context), b = right._withObjects(of: context)
+    if a == nil && b == nil { return self }
+    return NSComparisonPredicate(leftExpression: a ?? left, rightExpression: b ?? right, modifier: predicate.comparisonPredicateModifier, type: predicate.predicateOperatorType, options: predicate.options)
+  }
+}
+extension NSExpression {
+  fileprivate func _withObjects(of context: NSManagedObjectContext) -> NSExpression? {
+    func object(_ value: Any) -> NSManagedObject? {
+      if let id = value as? NSManagedObjectID { return context.object(with: id) }
+      guard let object = value as? NSManagedObject, object.managedObjectContext !== context, object.managedObjectContext != nil else { return nil }
+      return context.object(with: object.objectID)
+    }
+    // GNUstep says that SELF is a constant too.
+    guard expressionType == .constantValue, self !== NSExpression.expressionForEvaluatedObject() else { return nil }
+    let value: Any? = constantValue
+    guard let value else { return nil }
+    if let object = object(value) { return NSExpression(forConstantValue: object) }
+    let items: [Any]? = (value as? NSArray).map { $0.map { $0 } } ?? (value as? NSSet)?.allObjects ?? (value as? NSOrderedSet)?.array
+    guard let items, items.contains(where: { object($0) != nil }) else { return nil }
+    return NSExpression(forConstantValue: items.map { object($0) ?? $0 } as NSArray)
+  }
+}
+
 /// What NSFetchedResultsController in CoreDataRequests.m asks of the class that does its work
 extension Results {
   @objc(initWithRequest:context:path:controller:) convenience init(_ request: _NSFetchRequestBase, _ context: NSManagedObjectContext, _ path: String?, _ controller: NSFetchedResultsController<any NSFetchRequestResult>) {

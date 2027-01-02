@@ -440,7 +440,6 @@ extension CGFloat {
     public static var max: CGFloat {
         fatalError("unavailable")
     }
-    
 }
 
 @available(*, unavailable, renamed: "CGFloat.leastNormalMagnitude")

@@ -34,6 +34,7 @@ struct StoreLayout: Codable, Equatable {
 
   static func metadata(_ file: SQLiteFile, _ key: String) -> String? { if case .text(let value)? = try? file.run("SELECT value FROM _metadata WHERE key = ?", [.text(key)]).first?.first { value } else { nil } }
   private static func set(_ file: SQLiteFile, _ key: String, _ value: String) throws { try file.run("INSERT OR REPLACE INTO _metadata VALUES (?, ?)", [.text(key), .text(value)]) }
+  static func write(_ file: SQLiteFile, _ values: [String: Any]) throws { guard metadata(file, "uuid") != nil else { throw failure(NSPersistentStoreOpenError, "The file is not a store of Core Data.") }; setMetadata(file, values) }
   static func setMetadata(_ file: SQLiteFile, _ values: [String: Any]) {
     let own = values.filter { ![NSStoreTypeKey, NSStoreUUIDKey, NSStoreModelVersionHashesKey, NSStoreModelVersionIdentifiersKey].contains($0.key) }
     if let data = try? PropertyListSerialization.data(fromPropertyList: own, format: .xml, options: 0) { try? set(file, "app", String(decoding: data, as: UTF8.self)) }

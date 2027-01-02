@@ -70,6 +70,7 @@ public struct _SIMArguments {
         if let t = v as? T { return t }
         if let n = v as? Double, let t = CGFloat(n) as? T ?? Int(exactly: n) as? T { return t }  // Storyboards write every number as a Double
         if let n = v as? NSNumber, let t = CGFloat(truncating: n) as? T ?? n.doubleValue as? T ?? n.floatValue as? T { return t }  // A whole number for a fraction
+        if let v = v as? NSValue, v._numbers != nil, let t = _geometry(v) as? T { return t }  // what a storyboard holds for a size or a point
         if let v { fatalError("The method expects \(T.self) and got \(type(of: v)): \(v)") }
         guard let none = Optional<Any>.none as? T else { fatalError("The method expects \(T.self) and got nil") }
         return none
@@ -110,8 +111,16 @@ extension NSObjectProtocol {
     @_disfavoredOverload @discardableResult public func perform(_ s: Selector!, with a: Any!, with b: Any!) -> Unmanaged<AnyObject>! { (self as? NSObject)?.perform(s, with: a, with: b) }
     @_disfavoredOverload public func isKind(of type: AnyClass) -> Bool { (self as? NSObject)?.isKind(of: type) ?? false }
     @_disfavoredOverload public func isMember(of type: AnyClass) -> Bool { (self as? NSObject)?.isMember(of: type) ?? false }
+    /// `view.conforms(to: UITextInput.self)`, where Apple's takes a Protocol
+    public func conforms<P>(to type: P.Type) -> Bool { self is P }
+}
+extension NSSortDescriptor {
+    /// `compare:`, by which every descriptor sorts here
+    public var selector: Selector? { "compare:" }
 }
 extension NSObjectProtocol where Self: NSObject {
+    /// Of the classes made in Swift, only the methods with @objc are known by name.
+    @_disfavoredOverload public static func instancesRespond(to s: Selector!) -> Bool { (self as? _SIMObject.Type)?.instancesRespond(to: s) ?? (_action(self, s.description) != nil) }
     @discardableResult public func perform(_ s: Selector!) -> Unmanaged<AnyObject>! { _result(_perform(self, s, [])) }
     @discardableResult public func perform(_ s: Selector!, with a: Any!) -> Unmanaged<AnyObject>! { _result(_perform(self, s, [a])) }
     @discardableResult public func perform(_ s: Selector!, with a: Any!, with b: Any!) -> Unmanaged<AnyObject>! { _result(_perform(self, s, [a, b])) }
@@ -126,6 +135,13 @@ extension NSObjectProtocol where Self: NSObject {
     public func performSelector(inBackground s: Selector, with a: Any?) {
         nonisolated(unsafe) let me = self, a = a
         Thread.detachNewThread { _ = _perform(me, s, [a]) }
+    }
+    /// Threads of the app have no run loops that take work, so all but the main one start the method themselves.
+    public func perform(_ s: Selector, on thread: Thread, with a: Any?, waitUntilDone wait: Bool) {
+        if thread.isMainThread { performSelector(onMainThread: s, with: a, waitUntilDone: wait) } else if thread == Thread.current { _ = _perform(self, s, [a]) } else if !wait { performSelector(inBackground: s, with: a) } else {
+            nonisolated(unsafe) let me = self, a = a; let done = DispatchSemaphore(value: 0)
+            Thread.detachNewThread { _ = _perform(me, s, [a]); done.signal() }; done.wait()
+        }
     }
     public func performSelector(onMainThread s: Selector, with a: Any?, waitUntilDone wait: Bool) {
         nonisolated(unsafe) let me = self, a = a
@@ -160,24 +176,56 @@ extension _SIMObject {
     public class func responds(to s: Selector!) -> Bool { so_responds(_class(self), s.p) }
     public class func instancesRespond(to s: Selector!) -> Bool { so_instances_respond(_class(self), s.p) }
 }
+/// The value behind a name or a path in an object of the app; NSNull where it is nil, and nil if there is no such property.
+func _ownValue(_ object: NSObject, _ path: String) -> Any? {
+    var value: Any = object
+    for part in path.split(separator: ".").map(String.init) {
+        guard let o = value as? NSObject else { return NSNull() }  // like Objective-C, which asks nil and gets nil
+        if o is _SIMObject { value = o.value(forKey: part) ?? NSNull(); continue }
+        if o is NSNull { return o }
+        guard let next = _action(o, part) != nil ? _perform(o, Selector(part), []) ?? NSNull() : _simStored(o, part) else { return nil }
+        let m = Mirror(reflecting: next)
+        value = m.displayStyle == .optional ? m.children.first?.value ?? NSNull() : next
+    }
+    return value
+}
+private func _setOwn(_ object: NSObject, _ path: String, _ value: Any?) {
+    var o = object, parts = path.split(separator: ".").map(String.init)
+    let last = parts.removeLast()
+    if !parts.isEmpty {
+        guard let next = _ownValue(object, parts.joined(separator: ".")) as? NSObject else { fatalError("\(type(of: object)) can't set the property \"\(path)\" by its name here") }
+        if next is NSNull { return }
+        o = next
+        if o is _SIMObject { return o.setValue(value, forKey: last) }
+    }
+    let name = "set" + last.prefix(1).uppercased() + last.dropFirst() + ":"
+    guard _action(o, name) != nil else { fatalError("\(type(of: o)) can't set the property \"\(last)\" by its name here") }
+    _ = _perform(o, Selector(name), [value])
+}
 extension NSObjectProtocol where Self: NSObject {
-    /// For UIKit's objects, such as layers, which keep any value under any name. The app's own classes can't look up a property by name.
+    /// UIKit's objects, such as layers, keep any value under any name. In the app's own classes this finds stored `@objc` properties.
     public func setValue(_ value: Any?, forKey key: String) {
-        guard self is _SIMObject else { fatalError("\(type(of: self)) can't set the property \"\(key)\" by its name here") }
+        guard self is _SIMObject else { return _setOwn(self, key, value) }
         _perform(self, Selector("setValue:forKey:"), [value, key])
     }
     /// Layers know paths into their values, such as `transform.scale`.
     public func setValue(_ value: Any?, forKeyPath path: String) {
-        guard self is _SIMObject else { fatalError("\(type(of: self)) can't set the property \"\(path)\" by its name here") }
+        guard self is _SIMObject else { return _setOwn(self, path, value) }
         _perform(self, Selector("setValue:forKeyPath:"), [value, path])
     }
     public func value(forKeyPath path: String) -> Any? {
-        guard self is _SIMObject else { fatalError("\(type(of: self)) can't read the property \"\(path)\" by its name here") }
+        guard self is _SIMObject else {
+            guard let v = _ownValue(self, path) else { fatalError("\(type(of: self)) can't read the property \"\(path)\" by its name here") }
+            return v is NSNull ? nil : v
+        }
         let s = Selector("valueForKeyPath:"), p = _object(self)
         return _number(_fromAny(unsafeBitCast(so_lookup(p, nil, s.p), to: (@convention(c) (_P, _P, _P?) -> _P?).self)(p, s.p, _any(path))))
     }
     public func value(forKey key: String) -> Any? {
-        guard self is _SIMObject else { fatalError("\(type(of: self)) can't read the property \"\(key)\" by its name here") }
+        guard self is _SIMObject else {
+            guard let v = _ownValue(self, key) else { fatalError("\(type(of: self)) can't read the property \"\(key)\" by its name here") }
+            return v is NSNull ? nil : v
+        }
         let s = Selector("valueForKey:"), p = _object(self)
         return _number(_fromAny(unsafeBitCast(so_lookup(p, nil, s.p), to: (@convention(c) (_P, _P, _P?) -> _P?).self)(p, s.p, _any(key))))
     }
@@ -249,4 +297,16 @@ extension NotificationCenter {
 public func class_getInstanceMethod(_ type: AnyClass?, _ name: Selector) -> Method? {
     guard let type, name.description.hasPrefix("_") || _action(type, name.description) != nil || (type as? _SIMObject.Type)?.instancesRespond(to: name) == true else { return nil }
     return OpaquePointer(name.p)
+}
+
+// MARK: Protocols as values
+
+/// Objective-C's `Protocol`. Here `UITextViewDelegate.self` is a Swift type, so that is what it stands for.
+public typealias Protocol = Any.Type
+public struct objc_method_description { public var name: Selector?, types: UnsafeMutablePointer<CChar>? }
+/// Knows UIKit's protocols. A protocol of the app has no list of its methods, so for it nothing is found.
+public func protocol_getMethodDescription(_ p: Protocol, _ s: Selector, _ isRequired: Bool, _ isInstance: Bool) -> objc_method_description {
+    let found: UnsafePointer<CChar>? = so_protocol_method(String(describing: p), s.p, isRequired, isInstance)
+    guard let types = found else { return .init(name: nil, types: nil) }
+    return .init(name: s, types: UnsafeMutablePointer(mutating: types))
 }

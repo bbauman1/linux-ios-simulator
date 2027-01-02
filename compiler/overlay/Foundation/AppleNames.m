@@ -37,6 +37,43 @@
 @implementation NSTimer (AppleNames)
 KEPT(NSTimeInterval, tolerance, setTolerance, 0)
 @end
+/// GNUstep keeps only the first property that a request gets, and can't take it away again. So they are kept beside the request, and go along with its copies.
+static const char kProperties;
+static NSDictionary *SIMProperties(id request) { return objc_getAssociatedObject(request, &kProperties); }
+static void SIMSetProperties(id request, NSDictionary *all) { objc_setAssociatedObject(request, &kProperties, all, OBJC_ASSOCIATION_COPY); }
+static void SIMSwap(Class c, SEL a, SEL b) { method_exchangeImplementations(class_getInstanceMethod(c, a), class_getInstanceMethod(c, b)); }
+@implementation NSURLProtocol (AppleNames)
++ (void)load {
+  Class meta = object_getClass([NSURLProtocol class]);
+  SIMSwap(meta, @selector(propertyForKey:inRequest:), @selector(sim_propertyForKey:inRequest:));
+  SIMSwap(meta, @selector(setProperty:forKey:inRequest:), @selector(sim_setProperty:forKey:inRequest:));
+  SIMSwap([NSURLRequest class], @selector(copyWithZone:), @selector(sim_copyWithZone:));
+  SIMSwap([NSURLRequest class], @selector(mutableCopyWithZone:), @selector(sim_mutableCopyWithZone:));
+}
++ (id)sim_propertyForKey:(NSString *)key inRequest:(NSURLRequest *)request { return SIMProperties(request)[key]; }
++ (void)sim_setProperty:(id)value forKey:(NSString *)key inRequest:(NSMutableURLRequest *)request {
+  NSMutableDictionary *all = [NSMutableDictionary dictionaryWithDictionary:SIMProperties(request)];
+  all[key] = value;
+  SIMSetProperties(request, all);
+}
++ (void)removePropertyForKey:(NSString *)key inRequest:(NSMutableURLRequest *)request {
+  NSMutableDictionary *all = [SIMProperties(request) mutableCopy];
+  [all removeObjectForKey:key];
+  SIMSetProperties(request, all);
+}
+@end
+@implementation NSURLRequest (SIMProperties)
+- (id)sim_copyWithZone:(NSZone *)z __attribute__((ns_returns_retained)) { id c = [self sim_copyWithZone:z]; if (c != self) SIMSetProperties(c, SIMProperties(self)); return c; }
+- (id)sim_mutableCopyWithZone:(NSZone *)z __attribute__((ns_returns_retained)) { id c = [self sim_mutableCopyWithZone:z]; SIMSetProperties(c, SIMProperties(self)); return c; }
+@end
+NSNotificationName const NSUndoManagerDidCloseUndoGroupNotification = @"NSUndoManagerDidCloseUndoGroupNotification";
+@implementation NSUndoManager (AppleNames)
++ (void)load { SIMSwap([NSUndoManager class], @selector(endUndoGrouping), @selector(sim_endUndoGrouping)); }
+- (void)sim_endUndoGrouping {
+  [self sim_endUndoGrouping];
+  if (!self.isUndoing && !self.isRedoing) [[NSNotificationCenter defaultCenter] postNotificationName:NSUndoManagerDidCloseUndoGroupNotification object:self];
+}
+@end
 @implementation NSURLRequest (AppleNames)
 - (BOOL)allowsCellularAccess { return YES; }
 - (BOOL)allowsExpensiveNetworkAccess { return YES; }
@@ -48,11 +85,49 @@ KEPT(tls_protocol_version_t, TLSMinimumSupportedProtocolVersion, setTLSMinimumSu
 KEPT(tls_protocol_version_t, TLSMaximumSupportedProtocolVersion, setTLSMaximumSupportedProtocolVersion, tls_protocol_version_TLSv13)
 @end
 
+@interface NSURLSessionTaskTransactionMetrics ()
+@property(copy, readwrite) NSURLRequest *request;
+@property(copy, readwrite) NSURLResponse *response;
+@property(copy, readwrite) NSDate *fetchStartDate, *responseEndDate;
+@end
 @implementation NSURLSessionTaskTransactionMetrics
 - (instancetype)init { if ((self = [super init])) _request = [NSURLRequest new]; return self; }
 @end
+// GNUstep's sessions never tell their delegate about metrics, and Alamofire takes no request for finished without them.
+@interface NSURLSessionTask (SIMMetrics)
+- (NSURLSession *)_session;
+@end
 @implementation NSURLSessionTaskMetrics
-- (instancetype)init { if ((self = [super init])) _transactionMetrics = @[]; return self; }
+- (instancetype)init { if ((self = [super init])) { _transactionMetrics = @[]; _taskInterval = [NSDateInterval new]; } return self; }
+- (instancetype)initWithTask:(NSURLSessionTask *)task start:(NSDate *)start {
+  if ((self = [super init])) {
+    NSURLSessionTaskTransactionMetrics *one = [NSURLSessionTaskTransactionMetrics new];
+    if (task.currentRequest) one.request = task.currentRequest;
+    one.response = task.response; one.fetchStartDate = start; one.responseEndDate = [NSDate date];
+    _transactionMetrics = @[one]; _taskInterval = [[NSDateInterval alloc] initWithStartDate:start endDate:one.responseEndDate];
+  }
+  return self;
+}
++ (void)load {
+  static char startKey;
+  Method resume = class_getInstanceMethod(NSURLSessionTask.class, @selector(resume)), end = class_getInstanceMethod(NSURLSessionTask.class, NSSelectorFromString(@"_transferFinishedWithCode:"));
+  if (!resume || !end) return;
+  void (*resumeNow)(id, SEL) = (void *)method_getImplementation(resume), (*endNow)(id, SEL, int) = (void *)method_getImplementation(end);
+  SEL resumeName = method_getName(resume), endName = method_getName(end);
+  method_setImplementation(resume, imp_implementationWithBlock(^(NSURLSessionTask *task) {
+    if (!objc_getAssociatedObject(task, &startKey)) objc_setAssociatedObject(task, &startKey, [NSDate date], OBJC_ASSOCIATION_RETAIN);
+    resumeNow(task, resumeName);
+  }));
+  method_setImplementation(end, imp_implementationWithBlock(^(NSURLSessionTask *task, int code) {
+    NSURLSession *session = [task _session];
+    id<NSURLSessionTaskDelegate> to = task.delegate ?: (id)session.delegate;
+    if ([to respondsToSelector:@selector(URLSession:task:didFinishCollectingMetrics:)]) {
+      NSURLSessionTaskMetrics *metrics = [[NSURLSessionTaskMetrics alloc] initWithTask:task start:objc_getAssociatedObject(task, &startKey) ?: [NSDate date]];
+      [session.delegateQueue addOperationWithBlock:^{ [to URLSession:session task:task didFinishCollectingMetrics:metrics]; }];
+    }
+    endNow(task, endName, code);
+  }));
+}
 @end
 
 static NSError *Unreadable(NSString *why) {
@@ -68,6 +143,29 @@ NSString *const NSLocalizedFailureErrorKey = @"NSLocalizedFailure";
   self.requiresSecureCoding = YES;
   return self;
 }
+@end
+@implementation NSKeyedUnarchiver (AppleErrors)
+- (NSError *)error { return nil; }
+@end
+@implementation NSKeyedArchiver (AppleNames)
+- (instancetype)initRequiringSecureCoding:(BOOL)secure {
+  NSMutableData *data = [NSMutableData data];
+  if ((self = [self initForWritingWithMutableData:data])) {
+    self.requiresSecureCoding = secure;
+    objc_setAssociatedObject(self, @selector(encodedData), data, OBJC_ASSOCIATION_RETAIN);
+  }
+  return self;
+}
+- (NSData *)encodedData {
+  NSMutableData *data = objc_getAssociatedObject(self, @selector(encodedData));
+  if (data && data.length == 0) [self finishEncoding];
+  return data ?: [NSData data];
+}
+- (NSError *)error { return nil; }
+@end
+@implementation NSLocale (AppleNames)
+- (NSString *)currencyCode { return [self objectForKey:NSLocaleCurrencyCode]; }
+- (NSString *)currencySymbol { return [self objectForKey:NSLocaleCurrencySymbol] ?: @""; }
 @end
 @implementation NSCoder (AppleNames)
 - (id)decodeTopLevelObjectForKey:(NSString *)key error:(NSError **)error {
@@ -106,6 +204,22 @@ static BOOL Write(id list, NSURL *url, NSError **error) {
   return [self components:units fromDate:[self dateFromComponents:start] toDate:[self dateFromComponents:end] options:options];
 }
 @end
+@implementation NSCalendar (AppleSymbols)
+static id Symbols(NSCalendar *c, SEL name) {
+  NSDateFormatter *f = [NSDateFormatter new];
+  f.locale = c.locale ?: [NSLocale currentLocale];
+  f.calendar = c;
+  return [f valueForKey:NSStringFromSelector(name)];
+}
+#define S(name) - (NSArray *)name { return Symbols(self, _cmd); }
+S(weekdaySymbols) S(shortWeekdaySymbols) S(veryShortWeekdaySymbols) S(standaloneWeekdaySymbols) S(shortStandaloneWeekdaySymbols)
+S(veryShortStandaloneWeekdaySymbols) S(monthSymbols) S(shortMonthSymbols) S(veryShortMonthSymbols) S(standaloneMonthSymbols)
+S(shortStandaloneMonthSymbols) S(veryShortStandaloneMonthSymbols) S(eraSymbols) S(longEraSymbols) S(quarterSymbols) S(shortQuarterSymbols)
+S(standaloneQuarterSymbols) S(shortStandaloneQuarterSymbols)
+#undef S
+- (NSString *)AMSymbol { return Symbols(self, _cmd); }
+- (NSString *)PMSymbol { return Symbols(self, _cmd); }
+@end
 @implementation NSURLCache (AppleNames)
 - (void)getCachedResponseForDataTask:(NSURLSessionDataTask *)task completionHandler:(void (^)(NSCachedURLResponse *))done { done([self cachedResponseForDataTask:task]); }
 @end
@@ -119,4 +233,120 @@ static BOOL Write(id list, NSURL *url, NSError **error) {
 @implementation NSObject (NSErrorRecoveryAttempting)
 - (BOOL)attemptRecoveryFromError:(NSError *)error optionIndex:(NSUInteger)recoveryOptionIndex { return NO; }
 - (void)attemptRecoveryFromError:(NSError *)error optionIndex:(NSUInteger)recoveryOptionIndex delegate:(id)delegate didRecoverSelector:(SEL)didRecoverSelector contextInfo:(void *)contextInfo {}
+@end
+
+// Apple's formatters for units take a plain number too: metres, joules and kilograms. GNUstep's NSMassFormatter isn't an NSFormatter
+// at first, and none of its three has a number formatter unless the app sets one, so they answered nil. The texts are those of Swift's
+// Foundation on Linux, in English.
+typedef struct { NSInteger unit; const char *brief, *medium, *one, *many; } SIMUnit;
+static NSString *unitName(const SIMUnit *units, NSInteger unit, NSFormattingUnitStyle style, BOOL one) {
+  for (; units->medium; units++) if (units->unit == unit)
+    return @(style == NSFormattingUnitStyleShort ? units->brief : style == NSFormattingUnitStyleLong ? one ? units->one : units->many : units->medium);
+  return @"";
+}
+static NSString *withUnit(NSNumberFormatter *numbers, const SIMUnit *units, double value, NSInteger unit, NSFormattingUnitStyle style) {
+  NSString *number = [numbers stringFromNumber:@(value)] ?: @"";
+  return [NSString stringWithFormat:style == NSFormattingUnitStyleShort ? @"%@%@" : @"%@ %@", number, unitName(units, unit, style, value == 1)];
+}
+static NSNumberFormatter *unitNumbers(void) {
+  NSNumberFormatter *numbers = [[NSNumberFormatter alloc] init];
+  numbers.numberStyle = NSNumberFormatterDecimalStyle;
+  return numbers;
+}
+static const SIMUnit lengths[] = {
+  {NSLengthFormatterUnitMillimeter, "mm", "mm", "millimeter", "millimeters"}, {NSLengthFormatterUnitCentimeter, "cm", "cm", "centimeter", "centimeters"},
+  {NSLengthFormatterUnitMeter, "m", "m", "meter", "meters"}, {NSLengthFormatterUnitKilometer, "km", "km", "kilometer", "kilometers"},
+  {NSLengthFormatterUnitInch, "\u2033", "in", "inch", "inches"}, {NSLengthFormatterUnitFoot, "\u2032", "ft", "foot", "feet"},
+  {NSLengthFormatterUnitYard, "yd", "yd", "yard", "yards"}, {NSLengthFormatterUnitMile, "mi", "mi", "mile", "miles"}, {0}};
+static const SIMUnit energies[] = {
+  {NSEnergyFormatterUnitJoule, "J", "J", "joule", "joules"}, {NSEnergyFormatterUnitKilojoule, "kJ", "kJ", "kilojoule", "kilojoules"},
+  {NSEnergyFormatterUnitCalorie, "cal", "cal", "calorie", "calories"}, {NSEnergyFormatterUnitKilocalorie, "kcal", "kcal", "kilocalorie", "kilocalories"}, {0}};
+static const SIMUnit masses[] = {
+  {NSMassFormatterUnitGram, "g", "g", "gram", "grams"}, {NSMassFormatterUnitKilogram, "kg", "kg", "kilogram", "kilograms"},
+  {NSMassFormatterUnitOunce, "oz", "oz", "ounce", "ounces"}, {NSMassFormatterUnitPound, "#", "lb", "pound", "pounds"},
+  {NSMassFormatterUnitStone, "st", "st", "stone", "stones"}, {0}};
+
+#define UNITS(Kind, units, fromBase, unitFromBase, choose) \
+- (NSNumberFormatter *)numberFormatter { \
+  if (!_numberFormatter) self.numberFormatter = unitNumbers(); \
+  return _numberFormatter; \
+} \
+- (NSString *)unitStringFromValue:(double)value unit:(Kind##Unit)unit { return unitName(units, unit, self.unitStyle, value == 1); } \
+- (NSString *)fromBase:(double)value { \
+  Kind##Unit unit; \
+  choose \
+  return [self stringFromValue:value unit:unit]; \
+} \
+- (NSString *)unitFromBase:(double)value usedUnit:(Kind##Unit *)used { \
+  Kind##Unit unit; \
+  choose \
+  if (used) *used = unit; \
+  return [self unitStringFromValue:value unit:unit]; \
+} \
+- (NSString *)stringForObjectValue:(id)value { return [value isKindOfClass:[NSNumber class]] ? [self fromBase:[value doubleValue]] : nil; }
+
+@implementation NSLengthFormatter (AppleNames)
+UNITS(NSLengthFormatter, lengths, stringFromMeters, unitStringFromMeters,
+  if (self.isForPersonHeightUse) { unit = NSLengthFormatterUnitCentimeter; value *= 100; }
+  else if (value > 1000 || value < 0) { unit = NSLengthFormatterUnitKilometer; value /= 1000; }
+  else if (value > 1) unit = NSLengthFormatterUnitMeter;
+  else if (value > 0.01) { unit = NSLengthFormatterUnitCentimeter; value *= 100; }
+  else { unit = NSLengthFormatterUnitMillimeter; value *= 1000; })
+- (NSString *)stringFromValue:(double)value unit:(NSLengthFormatterUnit)unit { return withUnit(self.numberFormatter, lengths, value, unit, self.unitStyle); }
+@end
+@implementation NSEnergyFormatter (AppleNames)
+UNITS(NSEnergyFormatter, energies, stringFromJoules, unitStringFromJoules,
+  if (value > 1000 || value <= 0) { unit = NSEnergyFormatterUnitKilojoule; value /= 1000; }
+  else unit = NSEnergyFormatterUnitJoule;)
+- (NSString *)stringFromValue:(double)value unit:(NSEnergyFormatterUnit)unit { return withUnit(self.numberFormatter, energies, value, unit, self.unitStyle); }
+@end
+@implementation NSMassFormatter (AppleNames)
++ (void)load { class_setSuperclass(self, [NSFormatter class]); }
+UNITS(NSMassFormatter, masses, stringFromKilograms, unitStringFromKilograms,
+  if (value > 1 || value <= 0) unit = NSMassFormatterUnitKilogram;
+  else { unit = NSMassFormatterUnitGram; value *= 1000; })
+// Stones come with the pounds that are left.
+- (NSString *)stringFromValue:(double)value unit:(NSMassFormatterUnit)unit {
+  double whole = trunc(value), pounds = fabs(value - whole) * 14;
+  if (unit != NSMassFormatterUnitStone || pounds == 0) return withUnit(self.numberFormatter, masses, value, unit, self.unitStyle);
+  return [NSString stringWithFormat:self.unitStyle == NSFormattingUnitStyleShort ? @"%@ %@" : @"%@, %@", withUnit(self.numberFormatter, masses, whole, unit, self.unitStyle),
+                                    withUnit(self.numberFormatter, masses, pounds, NSMassFormatterUnitPound, self.unitStyle)];
+}
+@end
+NSString *const NSStringEncodingDetectionSuggestedEncodingsKey = @"NSStringEncodingDetectionSuggestedEncodingsKey";
+NSString *const NSStringEncodingDetectionDisallowedEncodingsKey = @"NSStringEncodingDetectionDisallowedEncodingsKey";
+NSString *const NSStringEncodingDetectionUseOnlySuggestedEncodingsKey = @"NSStringEncodingDetectionUseOnlySuggestedEncodingsKey";
+NSString *const NSStringEncodingDetectionAllowLossyKey = @"NSStringEncodingDetectionAllowLossyKey";
+NSString *const NSStringEncodingDetectionFromWindowsKey = @"NSStringEncodingDetectionFromWindowsKey";
+NSString *const NSStringEncodingDetectionLossySubstitutionKey = @"NSStringEncodingDetectionLossySubstitutionKey";
+NSString *const NSStringEncodingDetectionLikelyLanguageKey = @"NSStringEncodingDetectionLikelyLanguageKey";
+@implementation NSString (EncodingDetection)
++ (NSStringEncoding)stringEncodingForData:(NSData *)data encodingOptions:(NSDictionary *)options convertedString:(NSString **)string usedLossyConversion:(BOOL *)lossy {
+  const uint8_t *b = data.bytes; NSUInteger n = data.length;
+  NSMutableArray<NSNumber *> *tries = [NSMutableArray array];
+  // A byte-order mark says it. Then what the caller expects, then UTF-8, which other text hardly ever is by chance.
+  if (n >= 4 && ((b[0] == 0xff && b[1] == 0xfe && !b[2] && !b[3]) || (!b[0] && !b[1] && b[2] == 0xfe && b[3] == 0xff))) [tries addObject:@(NSUTF32StringEncoding)];
+  else if (n >= 2 && ((b[0] == 0xff && b[1] == 0xfe) || (b[0] == 0xfe && b[1] == 0xff))) [tries addObject:@(NSUnicodeStringEncoding)];
+  else if (n >= 3 && b[0] == 0xef && b[1] == 0xbb && b[2] == 0xbf) [tries addObject:@(NSUTF8StringEncoding)];
+  [tries addObjectsFromArray:options[NSStringEncodingDetectionSuggestedEncodingsKey] ?: @[]];
+  if (![options[NSStringEncodingDetectionUseOnlySuggestedEncodingsKey] boolValue]) {
+    NSUInteger even = 0, odd = 0;  // zeros of UTF-16 without a mark
+    for (NSUInteger i = 0; i < n && i < 4096; i++) if (!b[i]) { if (i % 2) odd++; else even++; }
+    NSUInteger seen = MIN(n, 4096) / 2;
+    if (n % 2 == 0 && odd * 3 > seen && even * 10 < seen) [tries addObject:@(NSUTF16LittleEndianStringEncoding)];
+    if (n % 2 == 0 && even * 3 > seen && odd * 10 < seen) [tries addObject:@(NSUTF16BigEndianStringEncoding)];
+    [tries addObjectsFromArray:@[@(NSUTF8StringEncoding), @(NSWindowsCP1252StringEncoding), @(NSISOLatin1StringEncoding)]];
+  }
+  NSArray *not = options[NSStringEncodingDetectionDisallowedEncodingsKey];
+  for (NSNumber *e in tries) {
+    if ([not containsObject:e]) continue;
+    NSString *made = [[NSString alloc] initWithData:data encoding:e.unsignedIntegerValue];
+    if (!made) continue;
+    if (string) *string = made;
+    if (lossy) *lossy = NO;
+    return e.unsignedIntegerValue;
+  }
+  if (lossy) *lossy = NO;
+  return 0;
+}
 @end

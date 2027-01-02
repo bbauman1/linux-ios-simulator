@@ -17,6 +17,28 @@ import Testing
         try runProcess([Bundle.main.bundlePath + "/simbuild", command, folder, "-o", folder + "/out"])
     }
 
+    /// Google's app-check has a header for CocoaPods beside its Swift code. A second module of the same name would stop Objective-C code that uses it.
+    @Test func swiftTargetsHaveNoModuleOfHeaders() throws {
+        let folder = try write([
+            "Package.swift": """
+            // swift-tools-version: 5.9
+            import PackageDescription
+            let package = Package(name: "Check", products: [.library(name: "Check", targets: ["Check", "Old"])], targets: [
+                .target(name: "Core", publicHeadersPath: "Public"), .target(name: "Old"), .target(name: "Check", dependencies: ["Core", "Old"]),
+            ])
+            """,
+            "Sources/Core/Core.swift": "public let one = 1",
+            "Sources/Core/Public/Core/Core.h": "#error Not for Swift packages",
+            "Sources/Old/include/Old.h": "int old(void);", "Sources/Old/old.c": "int old(void) { return 1; }",
+            "Sources/Check/Check.swift": "import Core\nimport Old\npublic let two = one + Int(old())",
+        ])
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        let built = try simbuild("build", folder)
+        #expect(built.status == 0, "\(built.output)\(built.errors)")
+        let maps = Files.allFiles(folder + "/out").filter { $0.hasSuffix(".build/module.modulemap") }
+        #expect(maps.count == 1 && maps[0].contains("Old.build"), "\(maps)")
+    }
+
     @Test func pluginsMakeSources() throws {
         let folder = try write([
             "Package.swift": """
@@ -25,10 +47,12 @@ import Testing
             let package = Package(name: "Greeter", products: [.library(name: "Greeter", targets: ["Greeter"])], targets: [
                 .executableTarget(name: "maker"),
                 .plugin(name: "Words", capability: .buildTool(), dependencies: ["maker"]),
-                .target(name: "Greeter", resources: [.embedInCode("mark.txt")], plugins: ["Words"]),
+                .target(name: "Greeter", exclude: ["Lit.metal"], resources: [.embedInCode("mark.txt")], plugins: ["Words"]),
             ])
             """,
             "Sources/Greeter/mark.txt": "!",
+            // simbuild compiles shaders itself, but this plugin has nothing to do with them, as in SwiftTerm.
+            "Sources/Greeter/Lit.metal": "#include <metal_stdlib>\n",
             "Plugins/Words/Words.swift": """
             import PackagePlugin
             @main struct Words: BuildToolPlugin {

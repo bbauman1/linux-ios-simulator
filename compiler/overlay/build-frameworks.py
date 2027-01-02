@@ -13,7 +13,7 @@ out = os.path.realpath(sys.argv[1]); only = set(sys.argv[2:]); inc = out + '/inc
 flags = open(out + '/flags').read().split('\n')[:-1]
 # In other modules of the overlay: Foundation, UIKit and SwiftUI bring these, or a script of their own builds them.
 ELSEWHERE = {'MachO', 'CoreFoundation', 'Darwin', 'ObjectiveC', 'FoundationAdditions', 'UniformTypeIdentifiers', 'CoreGraphics', 'QuartzCore',
-             'CoreTransferable', 'Symbols', 'Charts', 'CoreData', '_CoreData_Combine', '_CoreData_SwiftUI'}
+             'CoreTransferable', 'Symbols', 'Charts', 'Spatial', 'CoreData', '_CoreData_Combine', '_CoreData_SwiftUI'}
 CLANG = ['clang', '-O2', '-fPIC', '-Wall', '-Wextra', '-Werror']
 def script(name): return subprocess.run([f'{fw}/scripts/{name}.sh'], check=True, capture_output=True, text=True).stdout.strip()
 def cobject(name, source, *more):
@@ -92,17 +92,18 @@ def gameplay():
                     '-isystem', G + '/include', '-c', d + '/StateMachine.m', '-o', tmp + '/GKState.o'], check=True)
     return ['-import-underlying-module', tmp + '/GKState.o']
 def coremidi(): modules('CoreMIDITypes'); return []
+def coreaudiotypes(): modules('CoreAudioCTypes', 'CoreMIDITypes'); return []
 # Modules that Objective-C code imports too. The compiler writes a header with their classes, whose Swift side says what
 # is in it: /*@objc(name:)*/ becomes the attribute here, which stock Swift on Linux doesn't take.
 # compiler/overlay/objc/NAME.h has what such a header can't: structures, sets of choices and delegates, for Swift too. NAME.swift is compiled along.
-OBJC = {'MapKit', 'SafariServices', 'CoreLocation', 'CoreSpotlight', 'UserNotifications', 'WebKit'}
+OBJC = {'DeviceCheck', 'MapKit', 'SafariServices', 'StoreKit', 'CoreLocation', 'CoreSpotlight', 'UserNotifications', 'WebKit'}
 # Modules that objc-frameworks/ has for Objective-C code. A header that Swift reads through another one gets only objc/NAME.h, because the rest are C's forms
 # of what the Swift module has.
 IN_C = {'CoreText', 'ImageIO', 'MobileCoreServices'}
 # Classes that Objective-C code makes subclasses of. Those lack Swift's table of methods, so each method is found by its Objective-C name
 # or can't be overridden.
 SUBCLASSED = {'WebKit': 'WKWebView'}
-NOT_IN_OBJC = re.compile(r'\basync\b|Result<|any WKUIDelegate|: FullscreenState|_ javaScript: String, in frame|WKFindConfiguration|completionHandler: \(@MainActor @Sendable \(Result')
+NOT_IN_OBJC = re.compile(r'\basync\b|Result<|: FullscreenState|_ javaScript: String, in frame|WKFindConfiguration|completionHandler: \(@MainActor @Sendable \(Result')
 def own(n): return f'{here}/objc/{n}.h'
 def constants(n, files):
     """The module's strings and numbers as Objective-C's constants: declarations and definitions."""
@@ -164,7 +165,7 @@ def subclassed(n, text):
     return text[:start] + '\n'.join(body) + text[end:]
 def linked(flags):  # The compiler would take objects and archives for Swift files.
     return [w for f in flags for w in (('-Xlinker', f) if f.endswith(('.o', '.a')) else (f,))]
-SPECIAL = {'CryptoKit': cryptokit, 'Security': security, 'Compression': compression, 'Network': network, 'JavaScriptCore': javascript, 'PDFKit': pdf, 'CoreMIDI': coremidi, 'GameplayKit': gameplay, 'simd': simd, 'Metal': metal,
+SPECIAL = {'CryptoKit': cryptokit, 'Security': security, 'Compression': compression, 'Network': network, 'JavaScriptCore': javascript, 'PDFKit': pdf, 'CoreMIDI': coremidi, 'CoreAudioTypes': coreaudiotypes, 'GameplayKit': gameplay, 'simd': simd, 'Metal': metal,
            'SpriteKit': box2d, 'SceneKit': bullet, '_MapData': mapdata, 'System': system, 'CoreText': renderer, 'ImageIO': sameas('ImageIO'), 'CoreImage': coreimage, 'Accelerate': sameas('Accelerate'),
            'SwiftData': lambda: swift_files(f'{fw}/Sources/SQLiteFile')}
 def swift_files(d): return sorted(os.path.join(p, f) for p, _, fs in os.walk(d) for f in fs if f.endswith('.swift'))

@@ -264,7 +264,7 @@ bool encode_image(SkImage *image, double q, SrDataWriter write, void *user) {
 bool sr_image_encode(const SrImage *i, double q, SrDataWriter write, void *user) { return i && encode_image(i->image.get(), q, write, user); }
 
 // ---------------------------------------------------------------- helpers
-bool is_glass_blend(int m) { return m >= SR_BLEND_GLASS_TINT_LIGHT && m <= SR_BLEND_GLASS_LABEL_DARK; }
+bool is_glass_blend(int m) { return m >= SR_BLEND_GLASS_TINT_LIGHT && m <= SR_BLEND_GLASS_SECOND_DARK; }
 // out = color + behind * (1 - scale) + luma * (behind's brightness) - drop, by the coverage of what is drawn.
 // The selection capsule makes the colours behind stronger and darker: fitted to the tab bars of test-apps/14-glass-uikit on
 // iOS 27.2, within 1.2 (light) and 1.7 (dark) levels of 255 on average.
@@ -295,11 +295,11 @@ static sk_sp<SkBlender> glass_blender(int m) {
             "  t = mix(c, t, d.a);"  // over nothing, as in a layer that fades, it stays as it is
             "  return half4(clamp(clamp(t, 0, 1) * s.a + d.rgb * (1 - s.a), 0, a), a);"
             "}"));
-        std::array<sk_sp<SkBlender>, 6> out;
-        static const float k[6][4] = {{0, 0, 0, 0}, {1, 0, 0, 0}, {0, -0.194f, 0.191f, -0.074f}, {0, -0.196f, 0.068f, -0.328f},
-                                      {0, 0, 0.4f, 0}, {0.33f, 0, 0, 0}};
+        std::array<sk_sp<SkBlender>, 8> out;
+        static const float k[8][4] = {{0, 0, 0, 0}, {1, 0, 0, 0}, {0, -0.194f, 0.191f, -0.074f}, {0, -0.196f, 0.068f, -0.328f},
+                                      {0, 0, 0.4f, 0}, {0.33f, 0, 0, 0}, {0, 0, 0.67f, 0}, {0.55f, 0, 0, 0}};
         for (int i = 0; tint && i < 2; i++) out[i] = tint->makeBlender(SkData::MakeWithCopy(k[i], sizeof(float)));
-        for (int i = 2; effect && i < 6; i++) out[i] = effect->makeBlender(SkData::MakeWithCopy(k[i], sizeof k[i]));
+        for (int i = 2; effect && i < 8; i++) out[i] = effect->makeBlender(SkData::MakeWithCopy(k[i], sizeof k[i]));
         return out;
     }();
     return all[m - SR_BLEND_GLASS_TINT_LIGHT];
@@ -471,11 +471,11 @@ public:
         const SkPoint corner = {std::floor(at.fLeft), std::floor(at.fTop)};
         auto look = [&](float x, float y) {
             for (auto e = entries.begin(); e != entries.end(); e++) {
-                if (e->id != id || e->x != x || e->y != y || std::abs(e->w - at.width()) > .02f || std::abs(e->h - at.height()) > .02f) continue;
+                if (e->id != id || e->smp != smp || e->x != x || e->y != y || std::abs(e->w - at.width()) > .02f || std::abs(e->h - at.height()) > .02f) continue;
                 entries.splice(entries.begin(), entries, e);
                 return true;
             }
-            entries.push_front({id, x, y, at.width(), at.height()});
+            entries.push_front({id, x, y, at.width(), at.height(), smp});
             if (entries.size() > 24) entries.pop_back();
             return false;
         };
@@ -513,7 +513,7 @@ public:
     }
 
 private:
-    struct Entry { uint32_t id; float x, y, w, h; SkPoint place = {NAN, NAN}; uint64_t frame = 0, before = 0, moved = 0, made = 0; Part part = {}; };
+    struct Entry { uint32_t id; float x, y, w, h; SkSamplingOptions smp; SkPoint place = {NAN, NAN}; uint64_t frame = 0, before = 0, moved = 0, made = 0; Part part = {}; };
     std::mutex lock;
     std::list<Entry> entries;
 };
@@ -1023,6 +1023,7 @@ private:
     void onDrawVerticesObject(const SkVertices *, SkBlendMode, const SkPaint &) override { count_ += kMany; }
     void onDrawPatch(const SkPoint[], const SkColor[], const SkPoint[], SkBlendMode, const SkPaint &) override { count_ += kMany; }
     void onDrawGlyphRunList(const sktext::GlyphRunList &, const SkPaint &) override { count_ += kMany; }
+    void onDrawTextBlob(const SkTextBlob *, SkScalar, SkScalar, const SkPaint &) override { count_ += kMany; }
     void onDrawShadowRec(const SkPath &, const SkDrawShadowRec &) override { count_ += kMany; }
     void onDrawPicture(const SkPicture *, const SkMatrix *, const SkPaint *) override { count_ += kMany; }
     void onDrawDrawable(SkDrawable *, const SkMatrix *) override { count_ += kMany; }

@@ -152,7 +152,7 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   open private(set) weak var parent: SCNNode?
   /// The entity of GameplayKit that this node belongs to. GameplayKit adds `entity`.
   public weak var _entity: AnyObject?
-  private var children: [SCNNode] = []
+  private(set) var children: [SCNNode] = []
   weak var owner: SCNScene?
   var clouds: [Cloud] = []
   var scene: SCNScene? { parent.map { $0.scene } ?? owner }
@@ -189,7 +189,15 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
     c.physicsBody = physicsBody?.copy() as? SCNPhysicsBody; c.physicsField = physicsField
     (c.place, c.facing, c.size, c.clear, c.given, c.pivoted, c.actions, c.playing) = (place, facing, size, clear, given, pivoted, [], playing)
   }
-  open func clone() -> SCNNode { let c = copy() as! SCNNode; for child in children { c.addChildNode(child.clone()) }; return c }
+  /// Skins follow the copies of their bones, as far as the bones are below this node.
+  open func clone() -> SCNNode {
+    let c = copy() as! SCNNode; for child in children { c.addChildNode(child.clone()) }
+    var copies: [ObjectIdentifier: SCNNode] = [:], skins: [(SCNSkinner, SCNNode)] = []
+    func pair(_ old: SCNNode, _ new: SCNNode) { copies[ObjectIdentifier(old)] = new; if let skinner = old.skinner { skins.append((skinner, new)) }; for (a, b) in zip(old.children, new.children) { pair(a, b) } }
+    pair(self, c)
+    for (skinner, node) in skins where skinner.bones.contains(where: { copies[ObjectIdentifier($0)] != nil }) { node.skinner = SCNSkinner(skinner) { copies[ObjectIdentifier($0)] ?? $0 } }
+    return c
+  }
   /// All geometries below this node as one.
   open func flattenedClone() -> SCNNode {
     var sources: [(SCNGeometry, simd_float4x4)] = []; let back = world.inverse
@@ -256,7 +264,7 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
         p.animation.delegate?.animationDidStop?(p.animation, finished: true)
       }
     }
-    if tweens.active(at: time) || morpher?.active(at: time) == true || light?.moving == true || camera?.moving == true || (constraints ?? []).contains(where: { $0.isEnabled && $0.moving(self, at: time) }) || geometry?.materials.contains(where: { $0.moving }) == true { moving = true }
+    if tweens.active(at: time) || morpher?.active(at: time) == true || light?.moving == true || camera?.moving == true || (constraints ?? []).contains(where: { $0.isEnabled && $0.moving(self, at: time) }) || geometry?.materials.contains(where: { $0.moves(at: time) }) == true { moving = true }
     if !clouds.isEmpty { let m = drawnWorld(at: time), scene = scene; for c in clouds where c.step(seconds, c.frame ?? m, scene, time) { moving = true } }
     for c in children where c.step(seconds, at: time) { moving = true }
     return moving

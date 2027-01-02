@@ -119,13 +119,24 @@ public struct BorderlessButtonStyle: PrimitiveButtonStyle {
 private struct BorderlessLook: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.appForeground) private var own
-    /// A color that the app sets around the button wins over the tint.
+    @Environment(\.usesGlass) private var usesGlass
+    @Environment(\.isInBar) private var isInBar
+    @Environment(\.barRow) private var barRow
+    @Environment(\.barButtonSize) private var barSize
+    /// A color that the app sets around the button wins over the tint, but not for the icon of a label in a glass bar.
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .environment(\.barIconStyle, own != nil && isEnabled && usesGlass && isInBar ? AnyShapeStyle(TintShapeStyle()) : nil)
             // Unlike a plain button's, its label also takes touches between its parts, unless the app gave it a shape.
             .effect { if !$0.hasOwnShape { $0.contentShape = Path($0.bounds) } }
             .buttonForeground(own, isEnabled ? (configuration.role == .destructive ? AnyShapeStyle(Color.red.steady) : AnyShapeStyle(TintShapeStyle())) : AnyShapeStyle(DisabledLabelStyle()))
             .opacity(configuration.isPressed ? 0.2 : 1)
+            // In a stack in a bar of iOS 27.2, texts keep their distance.
+            .modifyItems { [inStack = barRow == .stack, atTop = barSize <= 44] in
+                guard inStack else { return $0 }
+                let side: CGFloat = $0.traits.textLeading != nil ? (atTop ? 12 : 11) : atTop ? 2 : 1
+                return PaddingItem($0, id: $1, env: $2, insets: EdgeInsets(top: 0, leading: side, bottom: 0, trailing: side))
+            }
     }
 }
 private extension View {
@@ -139,6 +150,8 @@ private extension RenderNode {
     /// Whether the view, inside the nodes that its modifiers add, was given a shape for touches.
     var hasOwnShape: Bool { contentShape != nil || children.contains { $0.frame == bounds && $0.hasOwnShape } }
 }
+private struct BarIconStyleKey: EnvironmentKey { static var defaultValue: AnyShapeStyle? { nil } }
+extension EnvironmentValues { var barIconStyle: AnyShapeStyle? { get { self[BarIconStyleKey.self] } set { self[BarIconStyleKey.self] = newValue } } }
 public typealias DefaultButtonStyle = BorderlessButtonStyle
 public enum ControlSize: Hashable, CaseIterable, Sendable { case mini, small, regular, large, extraLarge }
 private struct ControlSizeKey: EnvironmentKey { static var defaultValue: ControlSize { .regular } }
@@ -187,7 +200,7 @@ struct FilledButtonBody: View {
         let shape = border.kind == .automatic || border.kind == .rounded(nil) ? (usesGlass && border.kind == .automatic ? .capsule : .roundedRectangle(radius: padding.radius)) : border
         let tint = configuration.role == .destructive ? AnyShapeStyle(Color.red.steady) : AnyShapeStyle(TintShapeStyle())
         let label = own ?? (isEnabled ? (isProminent ? AnyShapeStyle(Color.white) : tint) : AnyShapeStyle(DisabledLabelStyle()))
-        let fill = !isEnabled ? AnyShapeStyle(Color.secondaryFill) : isProminent ? tint : ownTint.map { !$0.isAccent } == true || configuration.role == .destructive ? AnyShapeStyle(_OpacityShapeStyle(base: tint, value: 0.15)) : AnyShapeStyle(Color.secondaryFill)
+        let fill = !isEnabled ? AnyShapeStyle(Color.secondaryFill) : isProminent ? (configuration.role == .destructive ? tint : AnyShapeStyle(ProminentTintShapeStyle())) : ownTint.map { !$0.isAccent } == true || configuration.role == .destructive ? AnyShapeStyle(_OpacityShapeStyle(base: tint, value: 0.15)) : AnyShapeStyle(Color.secondaryFill)
         configuration.label
             .frame(maxWidth: isFlexible ? .infinity : nil)
             .buttonForeground(own, label)

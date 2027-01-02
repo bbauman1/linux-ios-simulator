@@ -370,7 +370,7 @@ double sr_layer_convert_time(const SrLayer *l, double time) {
     return (time - l->props[SR_BEGIN_TIME][0]) * l->props[SR_SPEED][0] + l->props[SR_TIME_OFFSET][0];
 }
 bool tree_animating(const SrLayer *l, bool moving_only, int portals) {
-    if (moving_only && l->props[SR_SPEED][0] == 0) return false;
+    if (moving_only && (l->props[SR_SPEED][0] == 0 || (portals == 0 && stays_hidden(l)))) return false;
     for (auto &a : l->animations) if (!a->done) return true;
     for (auto &c : l->children) if (tree_animating(c.get(), moving_only, portals)) return true;
     if (l->portal && portals < 3 && tree_animating(seen_through(l), moving_only, portals + 1)) return true;

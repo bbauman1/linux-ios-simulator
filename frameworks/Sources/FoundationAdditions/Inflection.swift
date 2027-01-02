@@ -7,11 +7,15 @@ public enum _Inflection {
   public static func resolve(_ text: String, locale: Locale = .current, number: (Character) -> String? = { _ in nil }) -> String {
     guard text.contains("^[") else { return text }
     var result = "", rest = Substring(text)
-    while let mark = rest.firstMatch(of: /\^\[([^\]]*)\]\(([^)]*)\)/) {
-      result += rest[..<mark.range.lowerBound]
-      let changes = mark.2.contains(/inflect\s*:\s*true/) && (locale.language.languageCode?.identifier ?? "en") == "en"
-      result += changes ? inflect(String(mark.1), number) : String(mark.1)
-      rest = rest[mark.range.upperBound...]
+    // By hand, because a chart asks for its words again in every picture, and a regular expression is compiled each time.
+    while let start = rest.firstRange(of: "^[") {
+      guard let middle = rest[start.upperBound...].firstIndex(of: "]"), let end = rest[middle...].firstIndex(of: ")"), rest[middle...].hasPrefix("](") else {
+        result += rest[..<start.upperBound]; rest = rest[start.upperBound...]
+        continue
+      }
+      let phrase = String(rest[start.upperBound..<middle]), changes = rest[middle..<end].filter { !$0.isWhitespace }.contains("inflect:true") && (locale.language.languageCode?.identifier ?? "en") == "en"
+      result += rest[..<start.lowerBound] + (changes ? inflect(phrase, number) : phrase)
+      rest = rest[rest.index(after: end)...]
     }
     return result + rest
   }

@@ -457,6 +457,8 @@ void SIMUpdateStaleProperties(void) {
 // Layout can dirty more layout (a constraint changed in viewDidLayoutSubviews),
 // so repeat until it settles, within reason.
 - (void)layoutIfNeeded {
+  // The app may replace this view while it lays out, for example a bar's content by changing its buttons.
+  __attribute__((objc_precise_lifetime)) UIView *kept = self; (void)kept;
   for (int i = 0; i < 10; i++) {
     [self simSolveIfNeeded];
     NSUInteger before = SIMLayoutStamp;
@@ -468,6 +470,7 @@ void SIMUpdateStaleProperties(void) {
   // Constraints know the direction themselves.
   NSMutableSet *mirror = gMirror; UIView *of = gMirrorOf;
   gMirror = nil; gMirrorOf = nil;
+  [self simSolveIfNeeded];  // An override may have changed constraints before it called super, and reads frames right after.
   [self simApplySolvedFrames];
   gMirror = mirror; gMirrorOf = of;
 }
@@ -528,6 +531,7 @@ void SIMUpdateStaleProperties(void) {
 }
 - (void)layoutSublayersOfLayer:(CALayer *)l {
   if (l != _layer) return;
+  __attribute__((objc_precise_lifetime)) UIView *kept = self; (void)kept;
   UIViewController *vc = self.simViewController;
   __weak UIView *weak = self;
   void (^again)(void) = ^{ [weak setNeedsLayout]; };
@@ -585,6 +589,9 @@ void SIMUpdateStaleProperties(void) {
   if (!i && !l) return;
   if (!i) { [l removeFromSuperlayer]; objc_setAssociatedObject(self, @selector(simTile), nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC); return; }
   CGSize s = self.bounds.size;
+  CGFloat z = 0;
+  for (CALayer *o in _layer.sublayers) if (o.zPosition < 0) z = MIN(z, o.zPosition - 1);
+  if (l && l.zPosition != z) { [CATransaction begin]; [CATransaction setDisableActions:YES]; l.zPosition = z; [CATransaction commit]; }
   if (l && l.contents && CGSizeEqualToSize(l.bounds.size, s) && [l valueForKey:@"simPattern"] == i) return;
   if (!l) { l = [CALayer new]; l.simInternal = YES; objc_setAssociatedObject(self, @selector(simTile), l, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
   l.zPosition = -1000;  // also below subviews that an app puts at the back this way
@@ -592,6 +599,7 @@ void SIMUpdateStaleProperties(void) {
   [l setValue:i forKey:@"simPattern"];
   [CATransaction begin];
   [CATransaction setDisableActions:YES];
+  l.zPosition = z;
   l.frame = (CGRect){CGPointZero, s};
   if (s.width >= 1 && s.height >= 1 && i.size.width > 0 && i.size.height > 0) {
     UIGraphicsBeginImageContextWithOptions(s, NO, 0);

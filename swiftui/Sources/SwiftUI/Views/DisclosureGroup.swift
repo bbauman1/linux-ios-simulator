@@ -20,7 +20,7 @@ extension DisclosureGroupStyle where Self == AutomaticDisclosureGroupStyle { pub
 private struct DisclosureRows: View {
     let configuration: DisclosureGroupStyleConfiguration
     @Environment(\.isInList) private var isInList
-    @Environment(\.layoutDirection) private var direction
+    @Environment(\.usesGlass) private var usesGlass
     var body: some View {
         if isInList {
             header.trait { $0.tag = nil }
@@ -33,12 +33,12 @@ private struct DisclosureRows: View {
         }
     }
     private var header: some View {
-        Button { withAnimation { configuration.isExpanded.toggle() } } label: {
+        Button { withAnimation(isInList ? .rows(onGlass: usesGlass) : .default) { configuration.isExpanded.toggle() } } label: {
             HStack {
                 configuration.label
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.forward").font(.system(size: 14, weight: .semibold)).foregroundStyle(TintShapeStyle())
-                    .rotationEffect(.degrees(configuration.isExpanded ? (direction == .rightToLeft ? -90 : 90) : 0)).padding(.trailing, isInList ? -1 : 0).accessibilityHidden(true)
+                    .rotationEffect(.degrees(configuration.isExpanded ? 90 : 0)).padding(.trailing, isInList ? -1 : 0).accessibilityHidden(true)
             }
             .contentShape(Rectangle())
         }
@@ -78,20 +78,45 @@ extension DisclosureGroup where Label == Text {
 }
 
 /// Rows for a tree of data. Elements with children open and close.
-public struct OutlineGroup<Data: RandomAccessCollection, ID: Hashable, Content: View>: View {
-    let data: Data, id: KeyPath<Data.Element, ID>, children: KeyPath<Data.Element, Data?>, content: (Data.Element) -> Content
-    public init(_ data: Data, id: KeyPath<Data.Element, ID>, children: KeyPath<Data.Element, Data?>, @ViewBuilder content: @escaping (Data.Element) -> Content) { (self.data, self.id, self.children, self.content) = (data, id, children, content) }
-    public init(_ data: Data, children: KeyPath<Data.Element, Data?>, @ViewBuilder content: @escaping (Data.Element) -> Content) where Data.Element: Identifiable, ID == Data.Element.ID { self.init(data, id: \.id, children: children, content: content) }
+public struct OutlineGroup<Data: RandomAccessCollection, ID: Hashable, Parent, Leaf, Subgroup> {
+    enum Source { case all(Data), root(Data.Element) }
+    let source: Source, id: KeyPath<Data.Element, ID>, children: KeyPath<Data.Element, Data?>, content: (Data.Element) -> Leaf
+}
+/// The rows below an element that is open.
+public struct OutlineSubgroupChildren: View {
+    let rows: () -> AnyView
+    public var body: some View { rows() }
+}
+extension OutlineGroup: View where Parent: View, Leaf: View, Subgroup: View {
     public var body: some View {
-        ForEach(data, id: id) { element in
-            if let inner = element[keyPath: children] {
-                DisclosureGroup { AnyView(OutlineGroup(inner, id: id, children: children, content: content)) } label: { content(element) }
-            } else { content(element) }
+        switch source {
+        case .all(let data): ForEach(data, id: id) { row($0) }
+        case .root(let element): row(element)
         }
+    }
+    @ViewBuilder private func row(_ element: Data.Element) -> some View {
+        if let inner = element[keyPath: children] {
+            let (id, children, content) = (id, children, content)
+            DisclosureGroup { OutlineSubgroupChildren { AnyView(OutlineGroup<Data, ID, Leaf, Leaf, DisclosureGroup<Leaf, OutlineSubgroupChildren>>(source: .all(inner), id: id, children: children, content: content)) } } label: { content(element) }
+        } else { content(element) }
+    }
+}
+extension OutlineGroup where Parent: View, Parent == Leaf, Subgroup == DisclosureGroup<Parent, OutlineSubgroupChildren> {
+    public init<DataElement>(_ data: Data, id: KeyPath<DataElement, ID>, children: KeyPath<DataElement, Data?>, @ViewBuilder content: @escaping (DataElement) -> Leaf) where DataElement == Data.Element {
+        self.init(source: .all(data), id: id, children: children, content: content)
+    }
+    public init<DataElement>(_ root: DataElement, id: KeyPath<DataElement, ID>, children: KeyPath<DataElement, Data?>, @ViewBuilder content: @escaping (DataElement) -> Leaf) where DataElement == Data.Element {
+        self.init(source: .root(root), id: id, children: children, content: content)
+    }
+    public init<DataElement: Identifiable>(_ data: Data, children: KeyPath<DataElement, Data?>, @ViewBuilder content: @escaping (DataElement) -> Leaf) where ID == DataElement.ID, DataElement == Data.Element {
+        self.init(source: .all(data), id: \.id, children: children, content: content)
+    }
+    public init<DataElement: Identifiable>(_ root: DataElement, children: KeyPath<DataElement, Data?>, @ViewBuilder content: @escaping (DataElement) -> Leaf) where ID == DataElement.ID, DataElement == Data.Element {
+        self.init(source: .root(root), id: \.id, children: children, content: content)
     }
 }
 extension List where SelectionValue == Never {
-    public init<Data: RandomAccessCollection, Row: View>(_ data: Data, children: KeyPath<Data.Element, Data?>, @ViewBuilder rowContent: @escaping (Data.Element) -> Row) where Data.Element: Identifiable, Content == OutlineGroup<Data, Data.Element.ID, Row> {
+    public init<Data: RandomAccessCollection, Row: View>(_ data: Data, children: KeyPath<Data.Element, Data?>, @ViewBuilder rowContent: @escaping (Data.Element) -> Row) where Data.Element: Identifiable, Content == OutlineGroup<Data, Data.Element.ID, Row, Row, DisclosureGroup<Row, OutlineSubgroupChildren>> {
         self.init { OutlineGroup(data, children: children, content: rowContent) }
     }
 }

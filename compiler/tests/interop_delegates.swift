@@ -34,4 +34,22 @@ check(!NSCalendar(identifier: .gregorian)!.isEqual("a"), "a calendar isn't a tex
 
 let functions: [(String, String)] = [("uppercase:('a')", "A"), ("CAST(5, 'NSString')", "5"), ("FUNCTION('b', 'stringByAppendingString:', 'c')", "bc")]
 for (format, result) in functions { check(NSExpression(format: format).expressionValue(with: nil, context: nil) as? String == result, format) }
+do {
+  // A file read on a queue: its bytes, then its end, once
+  final class Ears: NSObject, StreamDelegate, @unchecked Sendable {
+    var bytes = 0, ends = 0, elsewhere = 0; let done = DispatchSemaphore(value: 0), mark = DispatchSpecificKey<Bool>()
+    func stream(_ stream: Stream, handle event: Stream.Event) {
+      if event == .openCompleted { return }
+      if DispatchQueue.getSpecific(key: mark) != true { elsewhere += 1 }
+      if event == .endEncountered { ends += 1; done.signal() }
+      if event == .hasBytesAvailable { var some = [UInt8](repeating: 0, count: 1000); bytes += max((stream as! InputStream).read(&some, maxLength: 1000), 0) }
+    }
+  }
+  let path = NSTemporaryDirectory() + "/stream-\(getpid())", ears = Ears(), queue = DispatchQueue(label: "ears"); queue.setSpecific(key: ears.mark, value: true)
+  FileManager.default.createFile(atPath: path, contents: Data(repeating: 7, count: 10_500))
+  let file = InputStream(fileAtPath: path)!; file.delegate = ears; CFReadStreamSetDispatchQueue(file, queue); CFReadStreamOpen(file)
+  check(ears.done.wait(timeout: .now() + 5) == .success, "a file's stream ends"); usleep(50_000)
+  queue.sync { check(ears.bytes == 10_500 && ears.ends == 1 && ears.elsewhere == 0, "all of it on its queue, and one end") }
+  CFReadStreamSetDispatchQueue(file, nil); file.close(); try? FileManager.default.removeItem(atPath: path)
+}
 print(failed == 0 ? "all good" : "\(failed) failed"); exit(failed == 0 ? 0 : 1)

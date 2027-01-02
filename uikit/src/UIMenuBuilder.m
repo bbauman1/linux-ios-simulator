@@ -98,32 +98,48 @@ static UICommand *FindCommand(UIMenu *m, SEL a, id list) {
 static void Flatten(UIMenu *m, NSMutableArray *into) {
   for (UIMenuElement *e in m.children) if ([e isKindOfClass:[UIMenu class]]) Flatten((UIMenu *)e, into); else [into addObject:e];
 }
-@implementation UIMenuSystem { NSArray *_elements; @package void (^_build)(id<UIMenuBuilder>); }
-+ (UIMenuSystem *)mainSystem { static UIMainMenuSystem *s; if (!s) s = [UIMainMenuSystem new]; return s; }
+@implementation UIMenuSystem { NSArray *_elements; }
++ (UIMenuSystem *)mainSystem { return UIMainMenuSystem.sharedSystem; }
 + (UIMenuSystem *)contextSystem { static UIMenuSystem *s; if (!s) s = [UIMenuSystem new]; return s; }
 - (void)setNeedsRebuild { _elements = nil; }
 - (void)setNeedsRevalidate {}
+- (void)simBuild:(SIMMenuBuilder *)b {
+  UIApplication *app = UIApplication.sharedApplication;
+  [app buildMenuWithBuilder:b];
+  if ([app.delegate isKindOfClass:[UIResponder class]]) [(UIResponder *)app.delegate buildMenuWithBuilder:b];
+}
 - (NSArray<UIMenuElement *> *)simElements {
   if (_elements) return _elements;
   SIMMenuBuilder *b = [SIMMenuBuilder new];
   b.system = self;
-  UIApplication *app = UIApplication.sharedApplication;
-  if (_build) _build(b); else [app buildMenuWithBuilder:b];
-  if (!_build && [app.delegate isKindOfClass:[UIResponder class]]) [(UIResponder *)app.delegate buildMenuWithBuilder:b];
+  [self simBuild:b];
   NSMutableArray *all = [NSMutableArray new];
   Flatten(b.root, all);
   return _elements = all;
 }
 @end
-@implementation UIMainMenuSystem
-+ (UIMainMenuSystem *)sharedSystem { return (UIMainMenuSystem *)UIMenuSystem.mainSystem; }
-- (void)setBuildConfiguration:(UIMainMenuSystemConfiguration *)c buildHandler:(void (^)(id<UIMenuBuilder>))h { self->_build = [h copy]; [self setNeedsRebuild]; }
+
+@implementation UIMenuSystemFindElementGroupConfiguration
+- (id)copyWithZone:(NSZone *)z { UIMenuSystemFindElementGroupConfiguration *c = [[self class] new]; c.style = _style; return c; }
 @end
 @implementation UIMainMenuSystemConfiguration
+- (instancetype)init { if ((self = [super init])) _findingConfiguration = [UIMenuSystemFindElementGroupConfiguration new]; return self; }
 - (id)copyWithZone:(NSZone *)z {
-  UIMainMenuSystemConfiguration *c = [UIMainMenuSystemConfiguration new];
-  c.newScenePreference = self.newScenePreference; c.documentPreference = self.documentPreference; c.printingPreference = self.printingPreference; c.toolbarPreference = self.toolbarPreference;
-  c.sidebarPreference = self.sidebarPreference; c.inspectorPreference = self.inspectorPreference; c.textFormattingPreference = self.textFormattingPreference;
+  UIMainMenuSystemConfiguration *c = [[self class] new];
+  c.newScenePreference = _newScenePreference; c.documentPreference = _documentPreference; c.printingPreference = _printingPreference; c.findingPreference = _findingPreference;
+  c.toolbarPreference = _toolbarPreference; c.sidebarPreference = _sidebarPreference; c.inspectorPreference = _inspectorPreference; c.textFormattingPreference = _textFormattingPreference;
+  c.findingConfiguration.style = _findingConfiguration.style;
   return c;
+}
+@end
+@implementation UIMainMenuSystem { UIMainMenuSystemConfiguration *_configuration; void (^_handler)(id<UIMenuBuilder>); }
++ (UIMainMenuSystem *)sharedSystem { static UIMainMenuSystem *s; if (!s) s = [UIMainMenuSystem new]; return s; }
+- (void)setBuildConfiguration:(UIMainMenuSystemConfiguration *)c buildHandler:(void (^)(id<UIMenuBuilder>))h { _configuration = [c copy]; _handler = [h copy]; [self setNeedsRebuild]; }
+- (void)simBuild:(SIMMenuBuilder *)b {
+  UIMainMenuSystemConfiguration *c = _configuration;
+  void (^group)(UIMenuSystemElementGroupPreference, UIMenuIdentifier) = ^(UIMenuSystemElementGroupPreference p, UIMenuIdentifier n) { if (p == UIMenuSystemElementGroupPreferenceRemoved) [b removeMenuForIdentifier:n]; };
+  group(c.newScenePreference, UIMenuNewScene); group(c.documentPreference, UIMenuDocument); group(c.printingPreference, UIMenuPrint); group(c.findingPreference, UIMenuFind);
+  group(c.toolbarPreference, UIMenuToolbar); group(c.sidebarPreference, UIMenuSidebar); group(c.textFormattingPreference, UIMenuFormat);
+  if (_handler) _handler(b); else [super simBuild:b];
 }
 @end

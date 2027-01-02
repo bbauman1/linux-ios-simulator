@@ -6,6 +6,11 @@ static BOOL SIMSizesItself(UILabel *l) {
   return class_getMethodImplementation(object_getClass(l), size) != class_getMethodImplementation([UILabel class], size);
 }
 
+// Apple's label still has the size that minimumScaleFactor replaced. Code that copies a label's settings by name reads it.
+@interface UILabel ()
+@property(nonatomic) CGFloat minimumFontSize;
+@end
+
 @implementation UILabel { NSAttributedString *_attributed; NSString *_text; UIFont *_font; UIColor *_textColor; CGFloat _layoutWidth; BOOL _drawsShadow, _onGlass; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
@@ -20,6 +25,9 @@ static BOOL SIMSizesItself(UILabel *l) {
   return self;
 }
 - (void)setAdjustsFontSizeToFitWidth:(BOOL)a { _adjustsFontSizeToFitWidth = a; [self setNeedsDisplay]; }
+// From before iOS 6, and still asked for by key: MarqueeLabel copies it from one label to another.
+- (CGFloat)minimumFontSize { return _minimumScaleFactor * self.font.pointSize; }
+- (void)setMinimumFontSize:(CGFloat)f { self.minimumScaleFactor = f <= 0 || self.font.pointSize <= 0 ? 0 : MIN(1, f / self.font.pointSize); }
 - (void)setMinimumScaleFactor:(CGFloat)f { _minimumScaleFactor = f; [self setNeedsDisplay]; }
 - (void)setBaselineAdjustment:(UIBaselineAdjustment)b { _baselineAdjustment = b; [self setNeedsDisplay]; }
 - (void)simChanged { [self invalidateIntrinsicContentSize]; [self setNeedsDisplay]; }
@@ -113,6 +121,7 @@ static BOOL SIMSizesItself(UILabel *l) {
   return CGSizeMake(free.width, [self simSize:CGSizeMake(_layoutWidth, 0) lines:_numberOfLines].height);
 }
 - (BOOL)simWrapsText { return _numberOfLines != 1 && _preferredMaxLayoutWidth <= 0; }
+- (CGFloat)simGivenWidth { return _layoutWidth; }
 - (BOOL)simSetLayoutWidth:(CGFloat)w {
   if (_numberOfLines == 1 || _preferredMaxLayoutWidth > 0 || fabs(w - _layoutWidth) < 0.01) return NO;
   CGFloat before = self.simLayoutIntrinsicSize.height;

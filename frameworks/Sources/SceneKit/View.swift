@@ -1,4 +1,5 @@
 import Metal
+import SpriteKit
 public enum SCNAntialiasingMode: UInt, Sendable { case none, multisampling2X, multisampling4X; var samples: Int { self == .none ? 1 : self == .multisampling2X ? 2 : 4 } }
 public enum SCNRenderingAPI: UInt, Sendable { case metal, openGLES2 }
 public struct SCNDebugOptions: OptionSet, Sendable {
@@ -36,6 +37,7 @@ public protocol SCNSceneRenderer: NSObjectProtocol {
   var showsStatistics: Bool { get set }
   var debugOptions: SCNDebugOptions { get set }
   var isJitteringEnabled: Bool { get set }
+  var overlaySKScene: SKScene? { get set }
   var _core: _SCNCore { get }
 }
 extension SCNSceneRenderer {
@@ -54,7 +56,8 @@ extension SCNSceneRenderer {
 /// What a view and a renderer share.
 public final class _SCNCore: NSObject {
   weak var owner: (any SCNSceneRenderer)?
-  private let canvas = Canvas()
+  @MainActor var overlay: _SKOverlay? { didSet { if oldValue?.scene !== overlay?.scene { oldValue?.leave() } } }
+  let canvas = Canvas()
   var scene: SCNScene?, eye: SCNNode?, size = CGSize.zero, defaultLight = false, samples = 1, time = 0.0
   var pointOfView: SCNNode? {
     if let eye { return eye }
@@ -67,9 +70,19 @@ public final class _SCNCore: NSObject {
   func picture(_ size: CGSize, _ scale: CGFloat, _ samples: Int, _ background: SIMD4<Float>) -> CGImage? {
     guard let scene, size.width > 0, size.height > 0 else { return nil }
     owner.map { $0.delegate?.renderer($0, willRenderScene: scene, atTime: time) }
-    let image = Painter(scene, shot(size, scale, samples, background), canvas).picture()
+    let image = Changes.apart { Painter(scene, shot(size, scale, samples, background), canvas).picture() }
     owner.map { $0.delegate?.renderer($0, didRenderScene: scene, atTime: time) }
     return image
+  }
+  func over(_ image: CGImage, _ size: CGSize) -> CGImage { anyThread { covered(image, size) } }
+  /// The picture with the 2D scene over it
+  @MainActor func covered(_ image: CGImage, _ size: CGSize) -> CGImage {
+    guard let overlay, let context = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return image }
+    context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+    context.translateBy(x: 0, y: CGFloat(image.height)); context.scaleBy(x: CGFloat(image.width) / size.width, y: -CGFloat(image.height) / size.height)
+    context.flush(); guard let cover = Cover(overlay, size, image.width, image.height), let data = context.data else { return image }
+    cover.onto(data.assumingMemoryBound(to: UInt32.self), context.bytesPerRow / 4)
+    return context.makeImage() ?? image
   }
   /// Builds what drawing this needs, by drawing it very small.
   func ready(_ object: Any) {
@@ -80,7 +93,7 @@ public final class _SCNCore: NSObject {
       whole.rootNode.addChildNode(node)
       if let scene { whole.lightingEnvironment.contents = scene.lightingEnvironment.contents; whole.fogEndDistance = scene.fogEndDistance }
     }
-    _ = Painter(whole, shot(CGSize(width: 8, height: 8), 1, samples, .zero)).picture()
+    Changes.apart { _ = Painter(whole, shot(CGSize(width: 8, height: 8), 1, samples, .zero)).picture() }
   }
   /// One frame of everything that moves. Returns whether something did.
   func step(_ seconds: Double) -> Bool {
@@ -114,6 +127,21 @@ public final class _SCNCore: NSObject {
   }
 }
 
+/// A renderer may work on any thread, and its 2D scene goes along.
+private func anyThread<T>(_ body: @MainActor () -> T) -> T { withoutActuallyEscaping(body) { unsafeBitCast($0, to: (() -> T).self)() } }
+
+final class OverlayLayer: CALayer {
+  var overlay: _SKOverlay?, cover: Cover?
+  override init() { super.init(); isOpaque = false }
+  override init(layer: Any) { super.init(layer: layer) }
+  required init?(coder: NSCoder) { super.init(coder: coder) }
+  override func action(forKey event: String) -> (any CAAction)? { nil }
+  override func display() {
+    MainActor.assumeIsolated { cover = overlay.flatMap { Cover($0, bounds.size, Int((bounds.width * contentsScale).rounded()), Int((bounds.height * contentsScale).rounded())) } }
+    contents = cover?.alone()
+  }
+}
+
 /// Draws into pictures, without a view.
 open class SCNRenderer: NSObject, SCNSceneRenderer {
   public let _core = _SCNCore(), device: Any?
@@ -124,11 +152,12 @@ open class SCNRenderer: NSObject, SCNSceneRenderer {
   open weak var delegate: (any SCNSceneRendererDelegate)?
   open var autoenablesDefaultLighting: Bool { get { _core.defaultLight } set { _core.defaultLight = newValue } }
   open var isPlaying = false, loops = false, showsStatistics = false, debugOptions: SCNDebugOptions = [], isJitteringEnabled = false, usesReverseZ = true
+  open var overlaySKScene: SKScene? { get { anyThread { _core.overlay?.scene } } set { anyThread { _core.overlay = newValue.map { _SKOverlay($0, over: nil) } } } }
   private var last: Double?
-  open func update(atTime time: CFTimeInterval) { _ = _core.step(max(0, time - (last ?? time))); last = time }
+  open func update(atTime time: CFTimeInterval) { let seconds = max(0, time - (last ?? time)); _ = _core.step(seconds); anyThread { _core.overlay?.frame(time, seconds, _core.size) }; last = time }
   open func snapshot(atTime time: CFTimeInterval, with size: CGSize, antialiasingMode: SCNAntialiasingMode) -> UIImage {
     update(atTime: time); _core.size = size
-    return _core.picture(size, 1, antialiasingMode.samples, .zero).map { UIImage(cgImage: $0) } ?? UIImage()
+    return _core.picture(size, 1, antialiasingMode.samples, .zero).map { UIImage(cgImage: _core.over($0, size)) } ?? UIImage()
   }
   /// The scene is drawn as a picture, which the command buffer then copies into the pass's texture, with 8 bits a color. What earlier passes drew under it is replaced.
   open func render(atTime time: CFTimeInterval, viewport: CGRect, commandBuffer: any MTLCommandBuffer, passDescriptor: MTLRenderPassDescriptor) {
@@ -142,7 +171,7 @@ open class SCNRenderer: NSObject, SCNSceneRenderer {
     }
     update(atTime: time); _core.size = viewport.size
     let c = first.clearColor, ground = first.loadAction == .clear ? SIMD4(Float(c.red), Float(c.green), Float(c.blue), Float(c.alpha)) : .zero
-    guard let image = _core.picture(viewport.size, 1, max(first.texture?.sampleCount ?? 1, 1) > 2 ? 4 : max(first.texture?.sampleCount ?? 1, 1), ground), let data = image.dataProvider?.data as Data? else { return }
+    guard let plain = _core.picture(viewport.size, 1, max(first.texture?.sampleCount ?? 1, 1) > 2 ? 4 : max(first.texture?.sampleCount ?? 1, 1), ground), case let image = _core.over(plain, viewport.size), let data = image.dataProvider?.data as Data? else { return }
     let left = max(0, Int(viewport.minX)), top = max(0, Int(viewport.minY)), width = min(image.width, target.width - left), height = min(image.height, target.height - top)
     guard width > 0, height > 0 else { return }
     let kind = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: target.pixelFormat, width: image.width, height: image.height, mipmapped: false)
@@ -183,22 +212,51 @@ open class SCNView: UIView, SCNSceneRenderer {
   open func play(_ sender: Any?) { isPlaying = true; scene?.isPaused = false }
   open func pause(_ sender: Any?) { isPlaying = false; scene?.isPaused = true }
   open func stop(_ sender: Any?) { isPlaying = false; _core.time = 0 }
-  open func snapshot() -> UIImage { _core.size = bounds.size; return _core.picture(bounds.size, contentScaleFactor, antialiasingMode.samples, ground).map { UIImage(cgImage: $0, scale: contentScaleFactor, orientation: .up) } ?? UIImage() }
+  open func snapshot() -> UIImage { _core.size = bounds.size; return _core.picture(bounds.size, contentScaleFactor, antialiasingMode.samples, ground).map { UIImage(cgImage: _core.covered($0, bounds.size), scale: contentScaleFactor, orientation: .up) } ?? UIImage() }
   open override var backgroundColor: UIColor? { didSet { setNeedsDisplay() } }
+
+  // MARK: A 2D scene over this one, in a layer of its own, so that either can change without the other
+
+  open var overlaySKScene: SKScene? {
+    get { _core.overlay?.scene }
+    set {
+      guard newValue !== overlaySKScene else { return }
+      _core.overlay = newValue.map { _SKOverlay($0, over: self) }; cover?.removeFromSuperlayer(); cover = nil; shown = nil
+      if let overlay = _core.overlay { let new = OverlayLayer(); new.overlay = overlay; new.contentsScale = contentScaleFactor; new.frame = bounds; layer.addSublayer(new); cover = new; new.setNeedsDisplay() }
+      run()
+    }
+  }
+  private var cover: OverlayLayer?, shown: Int?
+  private func cover(_ now: Double, _ seconds: Double) {
+    guard let overlay = _core.overlay, let cover else { return }
+    overlay.frame(now, seconds, bounds.size); let look = overlay.look(bounds.size)
+    if look == nil || look != shown { shown = look; cover.display(); mixCover(); if cover.cover?.needsBelow == true, _core.canvas.below == nil { setNeedsDisplay() } }
+  }
+  /// Mixes what is see-through in the 2D scene with the 3D scene's last picture.
+  private func mixCover() {
+    let needs = cover?.cover?.needsBelow == true; _core.canvas.keepsBelow = needs; if !needs { _core.canvas.below = nil }
+    if needs, let cover, let below = _core.canvas.below { cover.contents = cover.cover?.over(below) }
+  }
+  open override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) { if _core.overlay?.began(touches, event, self) != true { super.touchesBegan(touches, with: event) } }
+  open override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) { if _core.overlay?.moved(touches, event) != true { super.touchesMoved(touches, with: event) } }
+  open override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { if _core.overlay?.ended(touches, event) != true { super.touchesEnded(touches, with: event) } }
+  open override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { if _core.overlay?.cancelled(touches, event) != true { super.touchesCancelled(touches, with: event) } }
 
   // MARK: Frames
 
   private var full = 0.0, coarse = false
   private var link: CADisplayLink?, last = 0.0, seen = -1, times: [Double] = []
   open override func didMoveToWindow() { super.didMoveToWindow(); if window == nil { link?.invalidate(); link = nil } else { run() } }
-  open override func layoutSubviews() { super.layoutSubviews(); _core.size = bounds.size; setNeedsDisplay() }
+  open override func layoutSubviews() { super.layoutSubviews(); _core.size = bounds.size; setNeedsDisplay()
+    if let cover { CATransaction.begin(); CATransaction.setDisableActions(true); cover.frame = bounds; cover.contentsScale = contentScaleFactor; CATransaction.commit(); shown = nil; cover.setNeedsDisplay() }
+  }
   private func run() {
-    guard link == nil, window != nil, scene != nil else { return }
+    guard link == nil, window != nil, scene != nil || _core.overlay != nil else { return }
     last = 0; let link = CADisplayLink(target: self, selector: #selector(tick(_:))); link.preferredFramesPerSecond = preferredFramesPerSecond; link.add(to: .main, forMode: .common); self.link = link
   }
   @objc private func tick(_ link: CADisplayLink) {
     let now = link.timestamp, seconds = last == 0 ? 0 : min(now - last, 0.1); last = now; _core.size = bounds.size
-    let moved = _core.step(seconds)
+    cover(now, seconds); let moved = _core.step(seconds)
     // Coarser pixels while something moves, if whole frames take too long; sharp again when it rests
     let rough = moved && (full > 1.0 / 40 || coarse); if coarse, !rough { setNeedsDisplay() }; coarse = rough
     if moved || rendersContinuously || Changes.count != seen { seen = Changes.count; times.append(now); setNeedsDisplay() }
@@ -213,7 +271,7 @@ open class SCNView: UIView, SCNSceneRenderer {
     guard var image = _core.picture(bounds.size, fine, antialiasingMode.samples, ground) else { return }
     if !coarse { full = Double(DispatchTime.now().uptimeNanoseconds - start) / 1e9 }
     if showsStatistics { image = counted(image, fine) }
-    layer.contentsScale = fine; layer.contents = image
+    layer.contentsScale = fine; layer.contents = image; mixCover()
   }
   private func counted(_ image: CGImage, _ scale: CGFloat) -> CGImage {
     let format = UIGraphicsImageRendererFormat(); format.scale = scale

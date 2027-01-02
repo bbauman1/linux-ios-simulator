@@ -32,6 +32,11 @@ enum Deceleration {
     var pressed: Interaction?
     /// The long press that is over and may turn into a drag.
     var held: Interaction?
+    /// What was told that the finger rests on it.
+    var resting: Interaction?
+    /// The finger went too far for a long press, although nothing else took the touch.
+    var hasStrayed = false
+    func endRest() { resting?.onRest?(false); resting = nil }
     /// The touch stopped a moving scroll view, so it is not a tap.
     let stoppedScrolling: Bool
     init(_ point: CGPoint, _ time: Double, _ targets: [Target], stoppedScrolling: Bool) {
@@ -39,12 +44,16 @@ enum Deceleration {
         samples = [(time, point)]
     }
     /// How far the finger has pulled a scroll view past its end, before the resistance.
-    var stretch = CGSize.zero
+    var stretch = CGSize.zero, hasRefreshed = false
     /// The resistance grows with the distance and never lets the content go further than `size`.
     static func rubberBand(_ distance: CGFloat, _ size: CGFloat) -> CGFloat {
         guard size > 0 else { return 0 }
         let amount = (1 - 1 / (abs(distance) * 0.55 / size + 1)) * size
         return distance < 0 ? -amount : amount
+    }
+    /// How far the content is pulled, of which the first `free` points down meet no resistance.
+    func pulled(_ size: CGSize, free: CGFloat) -> CGSize {
+        CGSize(width: Self.rubberBand(stretch.width, size.width), height: stretch.height > free ? free + Self.rubberBand(stretch.height - free, size.height) : max(stretch.height, 0) + Self.rubberBand(min(stretch.height, 0), size.height))
     }
     var translation: CGSize { CGSize(width: location.x - start.x, height: location.y - start.y) }
     /// Points per second over the last tenth of a second.
@@ -116,6 +125,12 @@ extension ViewHost {
             decide(touch, time)
             // The movement that decided it counts too.
             step = touch.translation
+            // Scrolling begins where the finger was told from a tap. Measured on a wheel and a row of cards
+            // in test-apps/10-calendar-swiftui and 13-grids-swiftui, which stay 10 points behind the finger.
+            if case .scrolling = touch.phase {
+                let part = max(1 - Self.slop / max(hypot(step.width, step.height), 1), 0)
+                step = CGSize(width: step.width * part, height: step.height * part)
+            }
         }
         moveSides(time)
         switch touch.phase {
@@ -150,14 +165,30 @@ extension ViewHost {
                 part.width = sign * split(sign * step.width, &touch.stretch.width, target.scrollPosition.x, target.scrollLimit.x)
                 touch.stretch.width *= sign
             }
-            target.onStretch?(CGSize(width: TouchTracker.rubberBand(touch.stretch.width, node.frame.width), height: TouchTracker.rubberBand(touch.stretch.height, node.frame.height)))
+            let pulled = touch.pulled(node.frame.size, free: target.freePull)
+            target.onStretch?(pulled)
+            // It refreshes while the finger still pulls, and once per touch.
+            if !touch.hasRefreshed, pulled.height >= RefreshPull.start, target.onRefresh?() == true { touch.hasRefreshed = true }
         }
         if part != .zero { target.onScroll?(part, false) }
+    }
+    /// Room was made above the content of a scroll view, or taken away if negative. False unless a finger pulls it down: then the
+    /// content stays where it is.
+    func keepPlace(of id: Int, room: CGFloat) -> Bool {
+        guard let touch, case .scrolling(id) = touch.phase, touch.stretch.height > 0, let node = node(where: { $0.id == id })?.node, let interaction = interaction(id) else { return false }
+        // The room met no resistance when it opened, so the finger is as far from its end as before. It may be in the layout already,
+        // so `freePull` doesn't tell.
+        var pulled = touch.pulled(node.frame.size, free: max(room, 0))
+        touch.stretch.height = max(touch.stretch.height - room, 0)
+        pulled.height = max(pulled.height - room, 0)
+        interaction.onStretch?(pulled)
+        return true
     }
     public func touchEnded(at point: CGPoint, time: Double) {
         guard let touch else { return }
         if point != touch.location { touchMoved(at: point, time: time) } else { advance(to: time) }
         self.touch = nil
+        touch.endRest()
         stopTracking(touch)
         stopWatching(touch)
         let velocity = touch.velocity(at: time), sides = touch.sides
@@ -173,7 +204,6 @@ extension ViewHost {
         case .dragging(let handler, let origin): handler.ended(dragPoint(touch, time), origin)
         case .scrolling(let id):
             guard let target = interaction(id) else { break }
-            if let node = node(where: { $0.id == id })?.node, TouchTracker.rubberBand(touch.stretch.height, node.frame.height) > RefreshableContent<EmptyView>.pullDistance { target.onRefresh?() }
             let axes = target.scrollAxes, velocity = CGSize(width: axes.contains(.horizontal) ? velocity.width : 0, height: axes.contains(.vertical) ? velocity.height : 0)
             let isFast = hypot(velocity.width, velocity.height) > 50 && touch.stretch == .zero
             if target.settlesOnTargets || !isFast {
@@ -191,6 +221,7 @@ extension ViewHost {
     public func touchCancelled() {
         guard let touch else { return }
         self.touch = nil
+        touch.endRest()
         stopTracking(touch)
         stopWatching(touch)
         for side in touch.sides { side.cancelled() }
@@ -217,9 +248,12 @@ extension ViewHost {
         if let touch, case .pending = touch.phase {
             let held = time - touch.startTime
             if touch.pressed == nil, held >= Self.pressDelay, !touch.stoppedScrolling { showPress() }
-            if touch.held == nil, let target = touch.targets.first(where: { $0.interaction.isEnabled && $0.interaction.onLongPress != nil })?.interaction, held >= target.longPressDuration {
+            let target = touch.held == nil && !touch.hasStrayed ? touch.targets.first { $0.interaction.isEnabled && $0.interaction.onLongPress != nil }?.interaction : nil
+            if touch.resting == nil, held >= Self.pressDelay, !touch.stoppedScrolling, let target, target.onRest != nil { touch.resting = target; target.onRest?(true) }
+            if let target, held >= target.longPressDuration {
                 if target.endOfPress != nil { touch.held = target } else { touch.phase = .spent }
                 target.onLongPress?()
+                touch.endRest()
                 if touch.held == nil { release(touch, at: time) }
             }
         }
@@ -259,7 +293,7 @@ extension ViewHost {
     private func isWaiting(_ touch: TouchTracker) -> Bool {
         if touch.sides.contains(where: \.waitsForPress) { return true }
         guard case .pending = touch.phase else { return false }
-        return touch.pressed == nil || (touch.held == nil && touch.targets.contains { $0.interaction.onLongPress != nil })
+        return touch.pressed == nil || (touch.held == nil && !touch.hasStrayed && touch.targets.contains { $0.interaction.onLongPress != nil })
     }
 
     func closeRow() {
@@ -319,6 +353,7 @@ extension ViewHost {
         let moved = touch.translation, distance = hypot(moved.width, moved.height), isHorizontal = abs(moved.width) > abs(moved.height)
         func choose(_ phase: TouchTracker.Phase) {
             touch.phase = phase
+            touch.endRest()
             if case .scrolling = phase { stopWatching(touch) }
             touch.pressed?.onPress?(false)
             touch.pressed = nil
@@ -348,6 +383,7 @@ extension ViewHost {
             }
             if let swipe = interaction.swipe, isHorizontal, swipe.canMove(moved.width < 0 ? -1 : 1) { return choose(.dragging(swipe.handler, origin: .zero)) }
         }
+        if distance > Self.slop, touch.held == nil { touch.hasStrayed = true; touch.endRest() }
     }
     private func slide(_ id: Int, _ point: CGPoint) {
         guard let (node, origin) = node(where: { $0.id == id }), node.frame.width > 0 else { return }
@@ -361,10 +397,9 @@ extension ViewHost {
         interaction(first.node)?.onScrollPhase?(.idle)
     }
     private func settle(_ id: Int, _ rest: CGSize) {
-        withAnimation(.smooth) {
-            interaction(id)?.onScroll?(rest, true)
-            interaction(id)?.onStretch?(.zero)
-        }
+        // Cards and pages snap as recorded in test-apps/13-grids-swiftui.
+        withAnimation(interaction(id)?.settlesOnTargets == true ? .snap : .smooth) { interaction(id)?.onScroll?(rest, true) }
+        withAnimation(.smooth) { interaction(id)?.onStretch?(.zero) }
     }
     private func tap(_ touch: TouchTracker, _ time: Double) {
         for (interaction, id) in touch.targets {

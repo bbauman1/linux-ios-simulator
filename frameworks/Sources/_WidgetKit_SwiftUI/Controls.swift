@@ -9,10 +9,29 @@ import AppIntents
   @ControlWidgetConfigurationBuilder var body: Body { get }
 }
 extension ControlWidget { public static func main() { WidgetGallery.start { var list = _WidgetList(); Self().body._add(to: &list); return list } } }
-@MainActor @preconcurrency public protocol ControlWidgetConfiguration { func _add(to list: inout _WidgetList) }
-@MainActor @resultBuilder public enum ControlWidgetConfigurationBuilder { public static func buildBlock<C: ControlWidgetConfiguration>(_ configuration: C) -> C { configuration } }
-@MainActor @preconcurrency public protocol ControlWidgetTemplate { var _tile: AnyView { get } }
-@MainActor @resultBuilder public enum ControlWidgetTemplateBuilder { public static func buildBlock<C: ControlWidgetTemplate>(_ template: C) -> C { template } }
+/// An app's own type gives its control in its body.
+@MainActor @preconcurrency public protocol ControlWidgetConfiguration {
+  associatedtype Body: ControlWidgetConfiguration = EmptyControlWidgetConfiguration
+  @ControlWidgetConfigurationBuilder var body: Body { get }
+  func _add(to list: inout _WidgetList)
+}
+extension ControlWidgetConfiguration { public func _add(to list: inout _WidgetList) { body._add(to: &list) } }
+extension ControlWidgetConfiguration where Body == EmptyControlWidgetConfiguration { public var body: EmptyControlWidgetConfiguration { .init() } }
+public struct EmptyControlWidgetConfiguration: ControlWidgetConfiguration { public typealias Body = Self; public init() {}; public var body: Self { self }; public func _add(to list: inout _WidgetList) {} }
+@MainActor @resultBuilder public enum ControlWidgetConfigurationBuilder {
+  public static func buildExpression<C: ControlWidgetConfiguration>(_ content: C) -> C { content }
+  public static func buildBlock<C: ControlWidgetConfiguration>(_ configuration: C) -> C { configuration } }
+@MainActor @preconcurrency public protocol ControlWidgetTemplate {
+  associatedtype Body: ControlWidgetTemplate = EmptyControlWidgetTemplate
+  @ControlWidgetTemplateBuilder var body: Body { get }
+  var _tile: AnyView { get }
+}
+extension ControlWidgetTemplate { public var _tile: AnyView { body._tile } }
+extension ControlWidgetTemplate where Body == EmptyControlWidgetTemplate { public var body: EmptyControlWidgetTemplate { .init() } }
+public struct EmptyControlWidgetTemplate: ControlWidgetTemplate { public typealias Body = Self; public init() {}; public var body: Self { self }; public var _tile: AnyView { AnyView(EmptyView()) } }
+@MainActor @resultBuilder public enum ControlWidgetTemplateBuilder {
+  public static func buildExpression<C: ControlWidgetTemplate>(_ content: C) -> C { content }
+  public static func buildBlock<C: ControlWidgetTemplate>(_ template: C) -> C { template } }
 
 struct ControlConfiguration: ControlWidgetConfiguration { var item: _WidgetList.Item; func _add(to list: inout _WidgetList) { list.items.append(item) } }
 @MainActor private func control(_ kind: String, _ tile: @escaping @MainActor (_ preview: Bool) async -> AnyView?) -> _WidgetList.Item {
@@ -86,5 +105,12 @@ extension ControlWidgetToggle where Label == Text {
 extension ControlWidgetTemplate {
   public func tint(_ color: Color?) -> some ControlWidgetTemplate { ChangedTemplate(_tile: AnyView(_tile.tint(color))) }
   public func disabled(_ disabled: Bool) -> some ControlWidgetTemplate { ChangedTemplate(_tile: AnyView(_tile.disabled(disabled))) }
+  /// Hides the words while the device is locked, which this one never is.
+  public func privacySensitive(_ sensitive: Bool = true) -> some ControlWidgetTemplate { ChangedTemplate(_tile: AnyView(_tile.privacySensitive(sensitive))) }
 }
 struct ChangedTemplate: ControlWidgetTemplate { let _tile: AnyView }
+extension View {
+  /// Words for the control's state and for what the Action button does. The tiles here show neither.
+  public func controlWidgetStatus(_ status: LocalizedStringResource) -> some View { self }
+  public func controlWidgetActionHint(_ hint: LocalizedStringResource) -> some View { self }
+}

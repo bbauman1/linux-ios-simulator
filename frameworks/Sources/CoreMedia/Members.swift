@@ -25,12 +25,6 @@ extension CMFormatDescription.MediaSubType {
 }
 extension CMFormatDescription.Extensions.Value.CameraCalibrationDataLensCollection.Calibration {
 }
-extension CMReadySampleBuffer {
-  public var formatDescription: CMFormatDescription { _missing() }
-}
-extension CMTaggedDynamicBuffer {
-  public var content: CMTaggedDynamicBuffer.Content { _missing() }
-}
 extension CMTimeMapping {
 }
 extension CMClock {

@@ -30,6 +30,8 @@ public struct URLResourceKey: Hashable, RawRepresentable, Sendable, _SwiftNewtyp
   public static let documentIdentifierKey = Self(key: "DocumentIdentifier"), generationIdentifierKey = Self(key: "GenerationIdentifier"), tagNamesKey = Self(key: "TagNames")
   public static let isUbiquitousItemKey = Self(key: "IsUbiquitousItem"), ubiquitousItemDownloadingStatusKey = Self(key: "UbiquitousItemDownloadingStatus")
   public static let volumeTotalCapacityKey = Self(key: "VolumeTotalCapacity"), volumeAvailableCapacityKey = Self(key: "VolumeAvailableCapacity"), volumeNameKey = Self(key: "VolumeName")
+  public static let volumeSupportsCaseSensitiveNamesKey = Self(key: "VolumeSupportsCaseSensitiveNames"), volumeSupportsCasePreservedNamesKey = Self(key: "VolumeSupportsCasePreservedNames")
+  public static let volumeIsReadOnlyKey = Self(key: "VolumeIsReadOnly"), volumeIsLocalKey = Self(key: "VolumeIsLocal"), volumeSupportsFileCloningKey = Self(key: "VolumeSupportsFileCloning")
   public static let volumeAvailableCapacityForImportantUsageKey = Self(key: "VolumeAvailableCapacityForImportantUsage")
   public static let volumeAvailableCapacityForOpportunisticUsageKey = Self(key: "VolumeAvailableCapacityForOpportunisticUsage")
 }
@@ -81,6 +83,11 @@ public struct URLResourceValues {
   public var contentType: UTType? { look(.contentTypeKey) }
   public var typeIdentifier: String? { look(.typeIdentifierKey) }
   public var canonicalPath: String? { look(.canonicalPathKey) }
+  public var volumeSupportsCaseSensitiveNames: Bool? { look(.volumeSupportsCaseSensitiveNamesKey) }
+  public var volumeSupportsCasePreservedNames: Bool? { look(.volumeSupportsCasePreservedNamesKey) }
+  public var volumeIsReadOnly: Bool? { look(.volumeIsReadOnlyKey) }
+  public var volumeIsLocal: Bool? { look(.volumeIsLocalKey) }
+  public var volumeSupportsFileCloning: Bool? { look(.volumeSupportsFileCloningKey) }
   public var volumeTotalCapacity: Int? { look(.volumeTotalCapacityKey) }
   public var volumeAvailableCapacity: Int? { look(.volumeAvailableCapacityKey) }
   public var volumeAvailableCapacityForImportantUsage: Int64? { look(.volumeAvailableCapacityForImportantUsageKey) }
@@ -133,6 +140,9 @@ extension URL {
         value = types[kind] ?? .unknown
       case .contentTypeKey: value = UTType.ofFile(lastPathComponent, isFolder: isFolder)
       case .typeIdentifierKey: value = UTType.ofFile(lastPathComponent, isFolder: isFolder).identifier
+      case .volumeSupportsCaseSensitiveNamesKey, .volumeSupportsCasePreservedNamesKey, .volumeIsLocalKey: value = true  // as Linux's are
+      case .volumeIsReadOnlyKey: value = Int32(volume.f_flags) & 1 != 0  // ST_RDONLY
+      case .volumeSupportsFileCloningKey: value = false
       case .volumeTotalCapacityKey: value = Int(volume.f_blocks) * Int(volume.f_bsize)
       case .volumeAvailableCapacityKey: value = free
       case .volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityForOpportunisticUsageKey: value = Int64(free)

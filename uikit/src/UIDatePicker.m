@@ -424,6 +424,7 @@ static NSInteger Base(NSInteger n) { return 5000 - 5000 % n; }  // looping colum
     SIMDateWheels *t = [self simWheels:SIMWheelsTime];
     t.frame = CGRectMake(7, 16, 218, 172);
     [t show:_date animated:NO];
+    if (Now()) [t simPutOnGlass];
     [face addSubview:t];
     _openWheels = t;
   }

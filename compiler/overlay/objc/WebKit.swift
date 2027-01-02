@@ -23,16 +23,18 @@ extension WKDownloadDelegate {
   func download(_ d: WKDownload, didFailWithError e: any Error, resumeData r: Data?) { download?(d, didFailWithError: e, resumeData: r) }
 }
 extension WKUIDelegate {
-  func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures f: WKWindowFeatures) -> WKWebView? { webView?(w, createWebViewWith: c, for: a, windowFeatures: f) ?? nil }
   func webViewDidClose(_ w: WKWebView) { webViewDidClose?(w) }
+  func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures f: WKWindowFeatures) -> WKWebView? {
+    webView?(w, createWebViewWith: c, for: a, windowFeatures: f) ?? nil
+  }
   func webView(_ w: WKWebView, runJavaScriptAlertPanelWithMessage m: String, initiatedByFrame f: WKFrameInfo, completionHandler done: @escaping @MainActor @Sendable () -> Void) {
-    if webView?(w, runJavaScriptAlertPanelWithMessage: m, initiatedByFrame: f, completionHandler: done) == nil { done() }
+    if responds(to: NSSelectorFromString("webView:runJavaScriptAlertPanelWithMessage:initiatedByFrame:completionHandler:")) { webView?(w, runJavaScriptAlertPanelWithMessage: m, initiatedByFrame: f, completionHandler: done) } else { done() }
   }
   func webView(_ w: WKWebView, runJavaScriptConfirmPanelWithMessage m: String, initiatedByFrame f: WKFrameInfo, completionHandler done: @escaping @MainActor @Sendable (Bool) -> Void) {
-    if webView?(w, runJavaScriptConfirmPanelWithMessage: m, initiatedByFrame: f, completionHandler: done) == nil { done(false) }
+    if responds(to: NSSelectorFromString("webView:runJavaScriptConfirmPanelWithMessage:initiatedByFrame:completionHandler:")) { webView?(w, runJavaScriptConfirmPanelWithMessage: m, initiatedByFrame: f, completionHandler: done) } else { done(false) }
   }
   func webView(_ w: WKWebView, runJavaScriptTextInputPanelWithPrompt p: String, defaultText t: String?, initiatedByFrame f: WKFrameInfo, completionHandler done: @escaping @MainActor @Sendable (String?) -> Void) {
-    if webView?(w, runJavaScriptTextInputPanelWithPrompt: p, defaultText: t, initiatedByFrame: f, completionHandler: done) == nil { done(nil) }
+    if responds(to: NSSelectorFromString("webView:runJavaScriptTextInputPanelWithPrompt:defaultText:initiatedByFrame:completionHandler:")) { webView?(w, runJavaScriptTextInputPanelWithPrompt: p, defaultText: t, initiatedByFrame: f, completionHandler: done) } else { done(nil) }
   }
 }
 // Swift doesn't see the initializers that an Objective-C subclass inherits from a class in Swift. A protocol's reach any subclass.
@@ -43,14 +45,6 @@ extension _WKWebViewMaking {
   public init(frame: CGRect, configuration: WKWebViewConfiguration) {
     self = withUnsafePointer(to: frame) { make(Self.self as! AnyClass, $0, configuration).takeRetainedValue() as! Self }
   }
-}
-
-// SwiftUI has these for itself too, see SwiftUI/Host.swift.
-/// A view that stands for an element of the accessibility tree and that nobody sees.
-protocol _SIMAccessibilityRole: UIView { var _role: String { get } }
-@MainActor func _simUseRole(_ v: any _SIMAccessibilityRole) {
-  let role: @convention(block) (AnyObject) -> NSString? = { o in MainActor.assumeIsolated { ((o as? any _SIMAccessibilityRole)?._role).map { $0 as NSString } } }
-  _ = class_addMethod(type(of: v), Selector("simAccessibilityRole"), imp_implementationWithBlock(role), "@@:")
 }
 
 // A private name that browsers set by key. They stop without it.
