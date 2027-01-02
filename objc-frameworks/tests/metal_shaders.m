@@ -115,7 +115,8 @@ struct O { float4 position [[position]]; float2 uv; float light; };\n\
 vertex O floor_(uint id [[vertex_id]], uint n [[instance_id]]) { O o; float2 p = float2(id & 1, id >> 1) * 2 - 1; float w = 1.3 + p.y; o.position = float4(p.x * (1 + 0.2 * n), p.y * 0.9 * w + 0.1 * p.x, (0.3 + 0.1 * n + 0.2 * p.x) * w, w); o.uv = p * 3.1 + float(n) * 0.3; o.light = p.x; return o; }\n\
 static float4 work(O in, int which, texture2d<float> t, sampler s) { if (which == 0) return t.sample(s, in.uv); if (which == 1) return float4(fwidth(in.uv.x) * 4, abs(dfdy(in.uv)) * 4, 1); if (which == 2) { float2 g = abs(fract(in.uv) - 0.5) / fwidth(in.uv); return float4(1 - min(min(g.x, g.y), 1.0)); }\n\
   if (which == 3) { if (in.light > 0.7) discard_fragment(); return t.sample(s, in.uv, bias(0.8)) * 0.7; } return t.sample(s, in.uv * 0.5, level(1.4)) * 0.5 + 0.5 * t.sample(s, in.uv * 2); }\n\
-fragment float4 eight(O in [[stage_in]], constant int &w [[buffer(0)]], texture2d<float> t [[texture(0)]], sampler s [[sampler(0)]]) { return work(in, w, t, s); }\n\
+struct Picture { texture2d<float> t [[texture(0)]]; sampler s [[sampler(0)]]; };  // a parameter's struct may say itself where its textures are\n\
+fragment float4 eight(O in [[stage_in]], constant int &w [[buffer(0)]], Picture m) { return work(in, w, m.t, m.s); }\n\
 fragment float4 single(O in [[stage_in]], constant int &w [[buffer(0)]], texture2d<float> t [[texture(0)]], sampler s [[sampler(0)]], uint id [[primitive_id]]) { return work(in, w, t, s) + 0 * float(id); }\n";
 
 // As larger engines write them: function constants choose what a shader does, styles stand in tables, shadows in layers of depth

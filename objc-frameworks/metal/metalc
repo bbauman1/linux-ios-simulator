@@ -28,6 +28,9 @@ KEEP_STAGE = {"vertex": 1, "fragment": 2, "kernel": 3, "stitchable": 4}
 NO_BODY = '#pragma clang diagnostic error "-Wundefined-internal"\n'
 
 
+FLAT = ("texture2d", "texture2d_array", "texturecube", "depth2d", "depth2d_array")  # textures that eight pixels at once can read
+
+
 class Problem(Exception):
     pass
 
@@ -1174,12 +1177,23 @@ class Library:
         for found, rest in parameters:
             if not found and any("color" in at for _, _, _, at in self.structs.get(rest[0], [])):
                 found["held"] = ""
+            elif not found and not any(t in SPACES for t in rest) and self.bound(rest[0]):
+                found["bound"] = ""
             elif not found or set(found) == {"function_constant"}:
                 k = "texture" if any(t.startswith(("texture", "depth")) for t in rest[:2]) else "sampler" if "sampler" in rest[:2] else "buffer"
                 index = min(set(range(128)) - taken[k])
                 taken[k].add(index)
                 found[k] = str(index)
         self.functions.append((stage, name, call, result, parameters, notes))
+
+    def bound(self, name):
+        """The fields of a struct that says itself where its textures, samplers and buffers are: [(attributes, type and field as of a parameter)]."""
+        fields = [(at, kind.split() + ([field, "[", size, "]"] if size else [field])) for kind, field, size, at in self.structs.get(name, [])]
+        return fields if fields and all({"texture", "sampler", "buffer"} & set(at) for at, _ in fields) else []
+
+    def flat(self, parameters):
+        """The parameters, with the fields of such structs in place of the struct."""
+        return [p for f, r in parameters for p in (self.bound(r[0]) if "bound" in f else [(f, r)])]
 
     # Wrappers
 
@@ -1262,7 +1276,7 @@ class Library:
     def describe(self, symbol, stage, result, parameters, notes):
         """The table that `more` points to."""
         rows, attributes_, held, sampled = [], [], False, False
-        for found, rest in parameters:
+        for found, rest in self.flat(parameters):
             held |= "color" in found or "held" in found
             sampled |= "sample_id" in found
             place = next((k for k in ("buffer", "texture", "sampler", "threadgroup") if k in found), None)
@@ -1310,6 +1324,8 @@ class Library:
     def common(self, found, rest):
         """An argument that any stage can have, or None."""
         arg, many = None, "array" in rest or "[" in rest
+        if "bound" in found:
+            return f"{rest[0]}{{{', '.join(self.common(f, r) for f, r in self.bound(rest[0]))}}}"
         if "buffer" in found:
             k = number(found["buffer"])
             pointer = "*" in rest or ("]" in rest and "&" not in rest)
@@ -1456,7 +1472,7 @@ class Library:
                     "    tm_now.me = (X & 1) | (Y & 1) << 1, tm_now.calls = 0, tm_now.discarded = false;\n"
                     f"    {result_is}run(X, Y);\n    if (!asks && tm_now.calls) {{ asks = true; continue; }}\n    if (tm_now.discarded) live[i] = 0;\n   {stores}\n    break;\n    }}\n  }}\n")
             # Textures with smaller levels need to know which one, so the pixel's neighbours run too.
-            levels = [f"tm_leveled(a->textures[{number(f['texture'])}])" if "array" not in rest and "[" not in rest else "true" for f, rest in parameters if "texture" in f]
+            levels = [f"tm_leveled(a->textures[{number(f['texture'])}])" if "array" not in rest and "[" not in rest else "true" for f, rest in self.flat(parameters) if "texture" in f]
             levels += ["true" for f, rest in parameters if "buffer" in f and any(self.textured(w) for w in rest if w in self.structs)]
             text += f"  tm_now.levels = {' || '.join(levels) or 'false'};\n"
         if derived != "always":
@@ -2010,6 +2026,13 @@ class Library:
     def uniform(self, found, rest, kind, k, call, structs):
         """A parameter that is alike for all pixels: what sets it is in uniform_text. None for any other."""
         self.uniform_text = ""
+        if "bound" in found:
+            fields = self.bound(kind[0] if kind else rest[0])
+            if not all(("texture" in f and r[0] in FLAT or "sampler" in f) and "[" not in r for f, r in fields):
+                return None
+            held = [f"a->textures[{number(f['texture'])}]" if "texture" in f else "sampler(a->samplers[{0}] ? *a->samplers[{0}] : TMSampler{{}})".format(number(f["sampler"])) for f, _ in fields]
+            call.append(f"{own(rest[0])}{{{', '.join(held)}}}")
+            return True
         if "buffer" in found and "constant" in rest and "*" not in rest and "[" not in rest and len(kind) == 1:
             where = f"(a->buffers[{number(found['buffer'])}] ? a->buffers[{number(found['buffer'])}] : (void *)tm_nothing)"
             if kind[0] in self.structs:
@@ -2021,7 +2044,7 @@ class Library:
                 raise Problem(f"the parameter '{join(rest)}' is not supported")
             self.uniform_text = f"  {own(kind[0]) if kind[0] in self.structs else eight(kind[0])} a{k};\n  spread(a{k}, *(const {plain} *){where});\n"
             call.append(f"a{k}")
-        elif "texture" in found and kind[0] in ("texture2d", "texture2d_array", "texturecube", "depth2d", "depth2d_array") and "array" not in rest and "[" not in rest:
+        elif "texture" in found and kind[0] in FLAT and "array" not in rest and "[" not in rest:
             call.append(f"a->textures[{number(found['texture'])}]")
         elif "sampler" in found and "array" not in rest and "[" not in rest:
             self.uniform_text = f"  const sampler a{k}(a->samplers[{number(found['sampler'])}] ? *a->samplers[{number(found['sampler'])}] : TMSampler{{}});\n"
