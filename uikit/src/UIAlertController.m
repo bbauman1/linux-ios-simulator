@@ -132,7 +132,7 @@ static CGFloat GlassBubble(void) { return SIMIsPad() ? 288 : 240; }
 - (UILabel *)simLabel:(NSString *)t size:(CGFloat)z weight:(UIFontWeight)w {
   UILabel *l = [UILabel new];
   l.numberOfLines = 0;
-  l.textAlignment = self.simGlass ? NSTextAlignmentNatural : NSTextAlignmentCenter;
+  l.textAlignment = self.simGlass ? _simIsSystems ? NSTextAlignmentLeft : NSTextAlignmentNatural : NSTextAlignmentCenter;
   l.font = [UIFont systemFontOfSize:z weight:w];
   if (_preferredStyle == UIAlertControllerStyleActionSheet && !self.simGlass) l.textColor = UIColor.secondaryLabelColor;
   l.text = t;

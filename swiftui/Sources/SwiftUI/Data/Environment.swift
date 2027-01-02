@@ -248,8 +248,20 @@ extension EnvironmentValues {
 
 // MARK: - Modifiers that change the environment
 
+/// What a modifier changes in the environment. Not an AnyHashable: to make one, Swift looks through every library for each new kind of value
+/// that a path leads to, a millisecond each in a large app.
+enum EnvironmentKeyName {
+    case path(AnyKeyPath), object(ObjectIdentifier)
+    static func == (a: Self, b: Self) -> Bool {
+        switch (a, b) {
+        case (.path(let a), .path(let b)): a === b || a == b
+        case (.object(let a), .object(let b)): a == b
+        default: false
+        }
+    }
+}
 struct EnvironmentChange {
-    let key: AnyHashable
+    let key: EnvironmentKeyName
     let value: Any
     /// Whether this modifier writes the same thing as an earlier one with this key and value.
     let isSame: (Any) -> Bool
@@ -260,7 +272,7 @@ struct EnvironmentChange {
 struct EnvironmentModifierView<Content: View>: View, PrimitiveView {
     typealias Body = Never
     let content: Content, change: EnvironmentChange
-    nonisolated init(content: Content, key: AnyHashable, value: Any, isSame: @escaping (Any) -> Bool, apply: @escaping (inout EnvironmentValues) -> Void, agrees: ((EnvironmentValues, EnvironmentValues) -> Bool)? = nil) {
+    nonisolated init(content: Content, key: EnvironmentKeyName, value: Any, isSame: @escaping (Any) -> Bool, apply: @escaping (inout EnvironmentValues) -> Void, agrees: ((EnvironmentValues, EnvironmentValues) -> Bool)? = nil) {
         (self.content, change) = (content, EnvironmentChange(key: key, value: value, isSame: isSame, apply: apply, agrees: agrees))
     }
     func makeNode(_ context: NodeContext) -> Node { EnvironmentNode<Content>(context) }
@@ -294,18 +306,18 @@ final class EnvironmentNode<Content: View>: Node {
 
 extension View {
     nonisolated public func environment<V>(_ keyPath: WritableKeyPath<EnvironmentValues, V>, _ value: V) -> some View {
-        EnvironmentModifierView(content: self, key: keyPath, value: value,
+        EnvironmentModifierView(content: self, key: .path(keyPath), value: value,
                                 isSame: { ($0 as? V).map { valuesMatch($0, value) } ?? false },
                                 apply: { $0[keyPath: keyPath] = value })
     }
     nonisolated public func environment<T: AnyObject & Observable>(_ object: T?) -> some View { environmentReference(object) }
     nonisolated public func environmentObject<T: ObservableObject>(_ object: T) -> some View { environmentReference(object) }
     nonisolated private func environmentReference<T: AnyObject>(_ object: T?) -> some View {
-        EnvironmentModifierView(content: self, key: ObjectIdentifier(T.self), value: object as Any,
+        EnvironmentModifierView(content: self, key: .object(ObjectIdentifier(T.self)), value: object as Any,
                                 isSame: { ($0 as? T) === object }, apply: { $0.setObject(object) })
     }
     nonisolated public func transformEnvironment<V>(_ keyPath: WritableKeyPath<EnvironmentValues, V>, transform: @escaping (inout V) -> Void) -> some View {
-        EnvironmentModifierView(content: self, key: keyPath, value: 0, isSame: { _ in false },
+        EnvironmentModifierView(content: self, key: .path(keyPath), value: 0, isSame: { _ in false },
                                 apply: { transform(&$0[keyPath: keyPath]) }, agrees: { a, b in
                                     let (a, b) = (a[keyPath: keyPath], b[keyPath: keyPath])
                                     if let a = a as? EnvironmentValues, let b = b as? EnvironmentValues { return a.holdsSame(as: b) }
@@ -315,7 +327,7 @@ extension View {
     /// For a change that depends on nothing but `value` and what was there. While both stay the same, nothing inside updates.
     /// Styles need this, because what they become in the environment are closures, which can't be compared.
     nonisolated func changeEnvironment<V, W>(_ keyPath: WritableKeyPath<EnvironmentValues, V>, by value: W, transform: @escaping (inout V) -> Void) -> some View {
-        EnvironmentModifierView(content: self, key: keyPath, value: value, isSame: { ($0 as? W).map { valuesMatch($0, value) } ?? false },
+        EnvironmentModifierView(content: self, key: .path(keyPath), value: value, isSame: { ($0 as? W).map { valuesMatch($0, value) } ?? false },
                                 apply: { transform(&$0[keyPath: keyPath]) })
     }
     nonisolated public func font(_ font: Font?) -> some View { environment(\.font, font) }

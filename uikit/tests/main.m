@@ -1276,6 +1276,15 @@ static void TestTable(void) {
   @try { [t deleteRowsAtIndexPaths:@[ [NSIndexPath indexPathForRow:0 inSection:0] ] withRowAnimation:UITableViewRowAnimationNone]; }
   @catch (NSException *e) { threw = [e.name isEqual:NSInternalInconsistencyException]; }
   CHECK(threw);
+
+  // A table that hasn't asked for its rows yet: the app adds one, and inserts it.
+  BigTable *early = [[BigTable alloc] initWithStyle:UITableViewStylePlain];
+  early.rows = [NSMutableArray arrayWithObject:@"First"];
+  [early.tableView insertRowsAtIndexPaths:@[ [NSIndexPath indexPathForRow:0 inSection:0] ] withRowAnimation:UITableViewRowAnimationAutomatic];
+  CHECK([early.tableView numberOfRowsInSection:0] == 1);
+  gWindow.rootViewController = early;
+  SIMHostAdvance(0);
+  CHECK([[early.tableView cellForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]].textLabel.text isEqual:@"First"]);
 }
 
 static void Both(NSString *dir, NSString *name) {
@@ -7417,6 +7426,15 @@ static void TestRefresh(NSString *root) {
     NEAR(t.contentOffset.y, rest, 0.5);
     CHECK(c.superview == nil);
   }
+  {  // A storyboard sets it before the table is there, which must not load the table.
+    UITableViewController *page = [UITableViewController new];
+    UIRefreshControl *c = [UIRefreshControl new];
+    page.refreshControl = c;
+    CHECK(!page.viewIfLoaded && page.refreshControl == c);
+    UITableView *own = [[UITableView alloc] initWithFrame:CGRectMake(0, 0, 300, 500) style:UITableViewStylePlain];
+    page.tableView = own;
+    CHECK(own.refreshControl == c && page.refreshControl == c);
+  }
   FreshRoot();
 }
 @interface NumberedPage : UIViewController
@@ -12950,6 +12968,27 @@ static void TestInspector(void) {
   Window(W);
   w.hidden = YES;
 }
+// The app's own view at the bottom, under tabs that are at the top. Measured on an 11-inch iPad with iOS 27.2.
+static void TestAccessoryOnAPad(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  CGSize z = w.bounds.size;
+  UITabBarController *t = [UITabBarController new];
+  t.tabs = @[ [[UITab alloc] initWithTitle:@"One" image:nil identifier:@"one" viewControllerProvider:^(UITab *_) { return [UIViewController new]; }] ];
+  t.mode = UITabBarControllerModeTabSidebar;
+  UIView *player = [UIView new];
+  t.bottomAccessory = [[UITabAccessory alloc] initWithContentView:player];
+  w.rootViewController = t;
+  [w makeKeyAndVisible];
+  t.sidebar.hidden = YES;
+  SIMHostAdvance(1);
+  CGFloat up = w.safeAreaInsets.bottom + 64;
+  CHECK(Near([player convertRect:player.bounds toView:nil], 20, z.height - up, z.width - 40, 64));
+  CHECK(t.viewControllers[0].view.safeAreaInsets.bottom == up && player.traitCollection.tabAccessoryEnvironment == UITabAccessoryEnvironmentRegular);
+  t.sidebar.hidden = NO;
+  SIMHostAdvance(1);
+  CHECK(Near([player convertRect:player.bounds toView:nil], 300, z.height - up, z.width - 320, 64));
+  w.hidden = YES;
+}
 static void TestPadWindows(void) {
   UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
   UISplitViewController *s = [[UISplitViewController alloc] initWithStyle:UISplitViewControllerStyleDoubleColumn];
@@ -13363,7 +13402,7 @@ int main(int argc, char **argv) {
       SIMHostLaunch(nil);
       TestSharingOnAPad(); TestBarsBesideTabs(); TestEditorBarsOnAPad(); TestPadWindows(); TestRowsInAnOpeningPanel(); TestAssetsForAPad();
       TestTabSidebar();
-      if (SIMSystemVersion() >= 26) TestInspector();
+      if (SIMSystemVersion() >= 26) { TestInspector(); TestAccessoryOnAPad(); }
       printf("%d checks of an iPad's windows, %d failed\n", gChecks, gFailures);
       return gFailures ? 1 : 0;
     }

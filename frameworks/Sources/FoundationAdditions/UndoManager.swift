@@ -72,6 +72,11 @@ open class UndoManager: NSObject {
 
   // MARK: Registering
   open func registerUndo<Target: AnyObject>(withTarget target: Target, handler: @escaping @MainActor (Target) -> Void) {
+    __registerUndoWithTarget(target) { handler($0 as! Target) }
+  }
+  /// The method behind `registerUndo(withTarget:handler:)`, for subclasses that look at every registration.
+  open func __registerUndoWithTarget(_ target: Any, handler: @escaping @MainActor (Any) -> Void) {
+    let target = target as AnyObject
     guard disabled == 0 else { return }
     if open.isEmpty {
       precondition(groupsByEvent, "registerUndo needs an open undo group")
@@ -81,6 +86,9 @@ open class UndoManager: NSObject {
     // The manager does not keep its targets alive.
     open.last!.steps.append(.action(target: { [weak target] in target }, run: { [weak target] in if let target { handler(target) } }))
   }
+  /// Apple's answer stands in for the target and records the call made on it. Swift can't do that without Objective-C, so a call on
+  /// this one is not recorded.
+  open func prepare(withInvocationTarget target: Any) -> Any { NSObject() }
   open func removeAllActions() { undoStack.removeAll(); redoStack.removeAll(); open.removeAll(); disabled = 0 }
   open func removeAllActions(withTarget target: Any) {
     let target = target as AnyObject
@@ -89,6 +97,9 @@ open class UndoManager: NSObject {
   }
 
   // MARK: Undoing
+  /// How many groups can be undone and redone
+  open var undoCount: Int { undoStack.count + (open.contains { !$0.steps.isEmpty } ? 1 : 0) }
+  open var redoCount: Int { redoStack.count }
   open var canUndo: Bool { !undoStack.isEmpty || open.contains { !$0.steps.isEmpty } }
   /// Clients can hand in what they held back first. One that asks while it is being told, as for its Redo button, isn't told again.
   open var canRedo: Bool {

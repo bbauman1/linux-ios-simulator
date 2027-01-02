@@ -887,7 +887,7 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
                 }
             case .wheel:
                 WheelColumn(range: 0..<children.count, selection: Binding(get: { children.firstIndex(where: matches) ?? 0 }, set: { if children.indices.contains($0) { choose(children[$0]) } })) { children[$0] }
-                    .frame(maxWidth: .infinity).wheelBand().wheelPicker()
+                    .frame(maxWidth: .infinity, idealHeight: 216, maxHeight: 216).wheelBand().wheelPicker()
             case .navigationLink:
                 NavigationLink { PickerScreen(selection: $selection, title: label, content: content) } label: {
                     LabeledRow(title: label, control: current(children).foregroundStyle(Color.secondary))

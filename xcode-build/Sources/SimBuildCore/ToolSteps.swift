@@ -584,8 +584,10 @@ public enum ToolSteps {
     /// The block that NSRegularExpression runs for each match doesn't outlive the call on Apple's systems, so it can use other blocks
     /// that don't. Foundation for Linux wants one to keep. FoundationAdditions has a method that takes both.
     static func enumerateAtOnce(_ text: String) -> String? {
-        guard text.contains(".enumerateMatches(in:"), !text.contains("func enumerateMatches(in ") else { return nil }
-        return text.replacing(".enumerateMatches(in:", with: "._simEnumerateMatches(in:")
+        // An app's own method of that name has no range, or it stands in the file.
+        guard text.contains("enumerateMatches(in:"), !text.contains(#/func enumerateMatches\(in [^)]*\brange\b/#) else { return nil }
+        let result = text.replacing(#/\benumerateMatches(\(in:[^{}]*?\brange:)/#.wordBoundaryKind(.simple)) { "_simEnumerateMatches\($0.1)" }
+        return result == text ? nil : result
     }
 
     /// Darwin is hidden from `canImport`, because packages that support Linux ask for it to choose between the two. A file that has
