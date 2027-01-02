@@ -36,7 +36,7 @@ private final class Player: @unchecked Sendable {
     let solo = sequence.tracks.contains(where: \.isSolo)
     var due: [(time: Double, end: Bool, act: () -> Void)] = []
     for track in sequence.tracks where !track.isMuted && (!solo || track.isSolo) {
-      for event in track.events { for time in track.times(event, from, now) { due.append((time, false, { [self] in play(event, track, time) })) } }
+      for (event, time) in track.due(from, now) { due.append((time, false, { [self] in play(event, track, time) })) }
     }
     for note in sounding where note.end <= now { due.append((note.end, true, { [self] in send(note.track, 0x80 | note.channel, note.key, note.release) })) }
     sounding.removeAll { $0.end <= now }
@@ -54,7 +54,7 @@ private final class Player: @unchecked Sendable {
     default: break
     }
   }
-  private func send(_ track: _SimTrack, _ status: UInt8, _ one: UInt8, _ two: UInt8) { if let sink = track.sink { sink(status, one, two) } else { deliver(track, [12, 13].contains(status >> 4) ? [status, one] : [status, one, two]) } }
+  private func send(_ track: _SimTrack, _ status: UInt8, _ one: UInt8, _ two: UInt8) { if let sink = track.sink { sink(status, one, two) } else if track.endpoint == 0, let unit = track.sequence.instrument(track.node) { MusicDeviceMIDIEvent(unit, UInt32(status), UInt32(one), UInt32(two), 0) } else { deliver(track, [12, 13].contains(status >> 4) ? [status, one] : [status, one, two]) } }
   private func deliver(_ track: _SimTrack, _ bytes: [UInt8]) {
     let target = track.endpoint != 0 ? track.endpoint : track.sequence.endpoint; guard target != 0, !bytes.isEmpty else { return }
     let size = bytes.count + 64, memory = UnsafeMutableRawPointer.allocate(byteCount: size, alignment: 8), list = memory.bindMemory(to: MIDIPacketList.self, capacity: 1); defer { memory.deallocate() }

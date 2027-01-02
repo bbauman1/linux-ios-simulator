@@ -89,7 +89,7 @@ extension View {
     nonisolated public func presentationDetents(_ detents: Set<PresentationDetent>, selection: Binding<PresentationDetent>) -> some View { settings { ($0.detents, $0.selection) = (detents, selection) } }
     nonisolated public func presentationDragIndicator(_ visibility: Visibility) -> some View { settings { $0.indicator = visibility } }
     nonisolated public func presentationCornerRadius(_ radius: CGFloat?) -> some View { settings { $0.cornerRadius = radius } }
-    nonisolated public func presentationBackground<S: ShapeStyle>(_ style: S) -> some View { PresentationBackground(content: self, background: AnyView(Rectangle().fill(style))) }
+    nonisolated public func presentationBackground<S: ShapeStyle>(_ style: S) -> some View { PresentationBackground(content: self, background: AnyView(Rectangle().fill(style)), style: AnyShapeStyle(style)) }
     nonisolated public func presentationBackground<V: View>(alignment: Alignment = .center, @ViewBuilder content: () -> V) -> some View {
         PresentationBackground(content: self, background: AnyView(ZStack(alignment: alignment) { content() }))
     }
@@ -136,7 +136,8 @@ private struct DismissalDialog<Actions: View, Message: View>: ViewModifier {
 /// The background that the content asks for now. The sheet compares its settings, and two views can't be compared: handing over
 /// the background itself would count as a new setting on each update of the content, which updates the sheet and its content again.
 @MainActor final class LatestBackground {
-    let view = StateLocation<AnyView?>(nil)
+    /// The style is what a popover and its arrow are filled with. A view has none and lies behind the content only.
+    let view = StateLocation<AnyView?>(nil), style = StateLocation<AnyShapeStyle?>(nil)
     nonisolated init() {}
 }
 struct LatestBackgroundView: View {
@@ -145,17 +146,27 @@ struct LatestBackgroundView: View {
 }
 private struct PresentationBackground<Content: View>: View {
     let content: Content, background: AnyView
+    var style: AnyShapeStyle?
     @State private var latest = LatestBackground()
     var body: some View {
         let latest = latest
-        let _ = latest.view.set(background, transaction: .current)
+        let _ = latest.view.set(background, transaction: .current), _ = latest.style.set(style, transaction: .current)
         content.transformPreference(PresentationSettingsKey.self) { $0.background = latest }
     }
 }
 
 // MARK: - Sheet
 
-/// A sheet that rests at one of its heights, follows a finger between them, and closes when it is pulled below them.
+extension PresentationSettings {
+    /// Whether the screen behind a sheet of this height can be used.
+    func letsTouchesThrough(_ heights: [(detent: PresentationDetent, height: CGFloat)], _ rest: CGFloat) -> Bool {
+        switch interaction.kind {
+        case .enabled: true
+        case .upThrough(let top): rest <= (heights.first { $0.detent == top }?.height ?? 0)
+        case .automatic, .disabled: false
+        }
+    }
+}
 /// Whether what is behind a sheet can still be used.
 struct OpenBehindKey: PreferenceKey { static var defaultValue: Bool { false }; static func reduce(value: inout Bool, nextValue: () -> Bool) {} }
 /// How far the screen has sunk back behind each sheet: 1 at full height, and 0 where the sheet leaves it alone. It follows the finger.
@@ -164,6 +175,7 @@ struct OpenBehindKey: PreferenceKey { static var defaultValue: Bool { false }; s
     var values: [Int: CGFloat] = [:]
     nonisolated init() {}
 }
+/// A sheet that rests at one of its heights, follows a finger between them, and closes when it is pulled below them.
 struct SheetView: View {
     let item: Presentation
     var depths: SheetDepths?
@@ -177,11 +189,13 @@ struct SheetView: View {
     @State private var distance: CGFloat = 0
     @Environment(\.self) private var environment
     @Environment(\.isInSheet) private var isInSheet
+    /// On iOS 27.2 a narrow window's buttons stay in view above the sheet.
+    @Environment(\.hasWindowButtons) private var hasWindowButtons
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.colorScheme) private var scheme
     var body: some View {
         GeometryReader { proxy in
-            sheet(PresentationDetent.Context(maxDetentValue: proxy.size.height - (usesGlass && !isOver ? 0 : 10), environment: environment), width: proxy.size.width, safe: max(proxy.windowBottomInset, proxy.safeAreaInsets.bottom))
+            sheet(PresentationDetent.Context(maxDetentValue: proxy.size.height - (hasWindowButtons ? 44 : usesGlass && !isOver ? 0 : 10), environment: environment), width: proxy.size.width, safe: max(proxy.windowBottomInset, proxy.safeAreaInsets.bottom))
         }
     }
     private var resting: PresentationDetent? {
@@ -210,8 +224,8 @@ struct SheetView: View {
         let shape = SheetShape(radius: settings.cornerRadius ?? (usesGlass ? 38 : 10), bottomRadius: usesGlass ? 54 / scale * min(4 * float, 1) : 0, extra: usesGlass ? safe : 200)
         return ZStack(alignment: .bottom) {
             // The first sheet of full height turns the screen behind it into a card that is dimmed already.
-            Color.black.opacity(letsTouchesThrough(heights, rest) ? 0 : dimming).ignoresSafeArea().contentShape(Rectangle()).onTapGesture { _ = settings.leaves(item.dismiss) }
-                .allowsHitTesting(!letsTouchesThrough(heights, rest)).animation(.present, value: resting)
+            Color.black.opacity(settings.letsTouchesThrough(heights, rest) ? 0 : dimming).ignoresSafeArea().contentShape(Rectangle()).onTapGesture { _ = settings.leaves(item.dismiss) }
+                .allowsHitTesting(!settings.letsTouchesThrough(heights, rest)).animation(.present, value: resting)
             item.content.environment(\.sheetFloat, settings.background == nil ? glass : 0).environment(\.isInPartialSheet, !isFull || usesGlass).frame(maxWidth: .infinity, maxHeight: .infinity).avoidsKeyboard()
                 .background { if let background = settings.background { LatestBackgroundView(latest: background).ignoresSafeArea() } else { Color.systemBackground.opacity(1 - glass).animation(.sheetTurnsSolid, value: glass).ignoresSafeArea() } }
                 .overlay(alignment: .top) { if settings.indicator == .visible || (settings.indicator == .automatic && heights.count > 1) {
@@ -248,15 +262,8 @@ struct SheetView: View {
                 .animation(.present, value: resting)
                 .transition(.parts(insertion: [.window(.bottom, 1)], removal: [.window(.bottom, 1)]))
         }
-        .preference(key: OpenBehindKey.self, value: letsTouchesThrough(heights, rest))
+        .preference(key: OpenBehindKey.self, value: settings.letsTouchesThrough(heights, rest))
         .onChange(of: isFull, initial: true) { setFull($1) }
-    }
-    private func letsTouchesThrough(_ heights: [(detent: PresentationDetent, height: CGFloat)], _ rest: CGFloat) -> Bool {
-        switch settings.interaction.kind {
-        case .enabled: true
-        case .upThrough(let top): rest <= (heights.first { $0.detent == top }?.height ?? 0)
-        case .automatic, .disabled: false
-        }
     }
 }
 struct SheetGrabber: View {
@@ -315,28 +322,31 @@ extension EnvironmentValues {
 struct PopoverView: View {
     let item: Presentation, setFull: @MainActor (Bool) -> Void
     @State private var staysBubble = false
+    @State private var background: LatestBackground?
     @Environment(\.isWideWindow) private var isWide
     var body: some View {
+        let style = background?.style.get()
         ZStack {
             if isWide || staysBubble, let anchor = item.anchor {
                 Color.clear.ignoresSafeArea().contentShape(Rectangle()).onTapGesture(perform: item.dismiss).accessibilityElement().accessibilityLabel("dismiss popup")
-                item.content.transformEnvironment(\.self) { if isWide { ($0.isWideWindow, $0.horizontalSizeClass) = (true, .compact) } }.modifyItems { BubbleItem($0, id: $1, env: $2, anchor: anchor) }.onAppear { setFull(false) }
+                item.content.transformEnvironment(\.self) { if isWide { ($0.isWideWindow, $0.horizontalSizeClass) = (true, .compact) } }.background { if let background, style == nil { LatestBackgroundView(latest: background) } }.modifyItems { BubbleItem($0, id: $1, env: $2, anchor: anchor, style: style) }.onAppear { setFull(false) }
             } else {
                 SheetView(item: item, setFull: setFull)
             }
         }
-        .observePreference(PresentationSettingsKey.self) { staysBubble = [.popover, .none].contains($0.adaptation) }
+        .observePreference(PresentationSettingsKey.self) { staysBubble = [.popover, .none].contains($0.adaptation); if background !== $0.background { background = $0.background } }
     }
 }
 /// Places the content above the anchor, or below it when there is no room, on a bubble that points at it. In a wide window it can also be at the sides.
 final class BubbleItem: UnaryItem {
-    let anchor: FloatingAnchor, fill: Paint, usesGlass: Bool, isDark: Bool, isWide: Bool
+    let anchor: FloatingAnchor, fill: Paint, isFilled: Bool, usesGlass: Bool, isDark: Bool, isWide: Bool
     static let arrow = CGSize(width: 26, height: 13)
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, anchor: FloatingAnchor, isMenu: Bool = false) {
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, anchor: FloatingAnchor, isMenu: Bool = false, style: AnyShapeStyle? = nil) {
         (self.anchor, usesGlass, isDark, isWide) = (anchor, env.usesGlass, env.colorScheme == .dark, env.isWideWindow)
         var raised = env
         raised.isInSheet = true
-        fill = isMenu ? Material.regular.paint(in: env) : .color(Color.systemBackground.resolve(in: raised))
+        isFilled = style != nil
+        fill = style?.paint(in: raised) ?? (isMenu ? Material.regular.paint(in: env) : .color(Color.systemBackground.resolve(in: raised)))
         super.init(base, id: id, env: env)
     }
     override func computeSize(_ proposal: ProposedViewSize) -> CGSize { proposal.replacingUnspecifiedDimensions() }
@@ -352,15 +362,23 @@ final class BubbleItem: UnaryItem {
             case .leading, .trailing: (edge == .leading) != isRightToLeft ? from.minX - arrow - size.width >= area.minX : from.maxX + arrow + size.width <= area.maxX
             }
         }
-        let order: [Edge] = anchor.edge.map { [$0, .top, .bottom, .trailing, .leading] } ?? [.trailing, .top, .bottom, .leading]
+        let order: [Edge] = anchor.isInBar ? [.bottom, .top, .trailing, .leading] : anchor.edge.map { [$0, .top, .bottom, .trailing, .leading] } ?? [.trailing, .top, .bottom, .leading]
         return order.first(where: fits) ?? (isAbove ? .top : .bottom)
     }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
-        let area = isWide ? context.safeArea.insetBy(dx: 19, dy: 10) : context.safeArea.insetBy(dx: 10, dy: 10), arrow = Self.arrow, from = anchor.frame
+        let area = isWide ? context.safeArea.insetBy(dx: 19, dy: 10) : context.safeArea.insetBy(dx: 10, dy: 10), arrow = Self.arrow
+        // A bar button is higher than a flat symbol in it.
+        let from = isWide && anchor.isInBar ? anchor.frame.insetBy(dx: 0, dy: min(0, (anchor.frame.height - 22) / 2)) : anchor.frame
         // In a wide window the content says how large it is.
         let wish = isWide ? base.size(.unspecified) : base.size(ProposedViewSize(width: area.width, height: area.height))
         let size = CGSize(width: min(wish.width, area.width), height: min(wish.height, area.height)), side = side(size, in: area)
         let radius = usesGlass ? min(isWide ? 27 : 34, size.width / 2, size.height / 2) : 13
+        if usesGlass, isWide, anchor.isInBar {
+            // It comes out of the button and covers it.
+            let all = CGRect(origin: .zero, size: CGSize(width: context.safeArea.maxX, height: area.maxY)).insetBy(dx: 10, dy: 0)
+            let x = min(max((from.midX - size.width / 2).rounded(.down), all.minX), max(all.minX, all.maxX - size.width))
+            return bubble(CGRect(origin: CGPoint(x: x, y: from.midY - 22) - context.origin, size: size), radius, side: .top, tip: from.midX - x, hasArrow: false, context)
+        }
         if side == .leading || side == .trailing {
             let isLeft = (side == .leading) != isRightToLeft
             let x = isLeft ? from.minX - arrow.height - size.width : from.maxX + arrow.height
@@ -371,14 +389,19 @@ final class BubbleItem: UnaryItem {
         let isAbove = side == .top
         let x = min(max(((from.midX - size.width / 2) * 3).rounded(.down) / 3, area.minX), max(area.minX, area.maxX - size.width))
         let y = isAbove ? from.minY - arrow.height - size.height : from.maxY + arrow.height
-        let tip = min(max(from.midX - x, radius + arrow.width / 2), size.width - radius - arrow.width / 2)
+        // On an iPad with iOS 18 the arrow may reach into a corner, which is square then.
+        let end = arrow.width / 2 + (isWide && !usesGlass ? 0 : radius), tip = min(max(from.midX - x, end), size.width - end)
         return bubble(CGRect(origin: CGPoint(x: x, y: y) - context.origin, size: size), radius, side: isAbove ? .bottom : .top, tip: tip, context)
     }
     /// `side` is the edge of the bubble that has the arrow, whatever the direction of reading.
-    private func bubble(_ frame: CGRect, _ radius: CGFloat, side: Edge, tip: CGFloat, _ context: RenderContext) -> [RenderNode] {
+    private func bubble(_ frame: CGRect, _ radius: CGFloat, side: Edge, tip: CGFloat, hasArrow: Bool = true, _ context: RenderContext) -> [RenderNode] {
         let size = frame.size, arrow = Self.arrow, isFar = side == .bottom || side == .trailing, isSideways = side == .leading || side == .trailing
         var node = RenderNode(id: id, frame: frame)
-        var shape = RoundedRectangle(cornerRadius: radius).path(in: node.bounds)
+        let outline = isSideways || usesGlass ? RoundedRectangle(cornerRadius: radius).path(in: node.bounds) : {
+            let first = tip - arrow.width / 2 < radius ? 0 : radius, last = tip + arrow.width / 2 > size.width - radius ? 0 : radius
+            return UnevenRoundedRectangle(cornerRadii: RectangleCornerRadii(topLeading: isFar ? radius : first, bottomLeading: isFar ? first : radius, bottomTrailing: isFar ? last : radius, topTrailing: isFar ? radius : last)).path(in: node.bounds)
+        }()
+        var shape = outline
         let edge = !isFar ? 0 : isSideways ? size.width : size.height, out: CGFloat = isFar ? 1 : -1, point = edge + out * arrow.height, inside = edge - out
         func at(_ along: CGFloat, _ away: CGFloat) -> CGPoint { isSideways ? CGPoint(x: away, y: along) : CGPoint(x: along, y: away) }
         // Slightly hollow sides and a blunt tip.
@@ -390,12 +413,12 @@ final class BubbleItem: UnaryItem {
         shape.addLine(to: at(tip + arrow.width / 2, inside))
         shape.closeSubpath()
         var back = RenderNode(id: -id, frame: node.bounds)
-        back.content = .shape(shape, fill, ShapeDrawing())
+        back.content = .shape(hasArrow ? shape : outline, fill, ShapeDrawing())
         var content = RenderNode(id: -id - (1 << 41), frame: node.bounds)
-        content.clip = RoundedRectangle(cornerRadius: radius).path(in: node.bounds)
+        content.clip = outline
         content.children = base.render(in: node.bounds, ProposedViewSize(width: size.width, height: size.height), context.moved(by: frame.origin))
-        if usesGlass {
-            back.content = .glass(GlassDrawing(kind: .frosted, isDark: isDark, shapes: [.init(rect: back.bounds, cornerRadius: radius, arrow: .init(at: tip, height: arrow.height, side: isSideways ? (isFar ? 8 : 4) : isFar ? 2 : 1))]))
+        if usesGlass, !isFilled {
+            back.content = .glass(GlassDrawing(kind: .frosted, isDark: isDark, shapes: [.init(rect: back.bounds, cornerRadius: radius, arrow: hasArrow ? .init(at: tip, height: arrow.height, side: isSideways ? (isFar ? 8 : 4) : isFar ? 2 : 1) : nil)]))
             node.children = [back, content]
             node.glassBelow = isDark
         } else { node.children = [.panelShadow(id: -id - (1 << 42), frame: node.bounds, cornerRadius: radius, isBubble: !isWide), back, content] }

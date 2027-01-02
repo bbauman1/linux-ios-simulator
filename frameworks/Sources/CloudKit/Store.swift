@@ -30,6 +30,7 @@ final class Store: @unchecked Sendable {
         self.scope = scope
         file = Store.folder.appendingPathComponent(container).appendingPathComponent(["public", "private", "shared"][scope.rawValue - 1] + ".plist")
         contents = (try? Data(contentsOf: file)).flatMap { try? PropertyListDecoder().decode(Contents.self, from: $0) } ?? Contents()
+        if scope == .shared { contents.zones[CKRecordZone.ID.defaultZoneName] = nil }  // only zones of others are there
     }
 
     func read<T>(_ work: (Contents) throws -> T) throws -> T {
@@ -39,11 +40,21 @@ final class Store: @unchecked Sendable {
     func write<T>(_ work: (inout Contents) throws -> T) throws -> T {
         if Store.setting == nil { throw CKError(.notAuthenticated, "This request requires an authenticated account") }
         if scope == .shared { throw CKError(.invalidArguments, "The shared database can't be changed here") }
+        let before = lock.withLock { contents.change }
+        defer { if lock.withLock({ contents.change }) != before { for one in lock.withLock({ watchers }) where one.who != nil && one.who !== Store.origin { one.hear() } } }
         return try lock.withLock {
             defer { save() }
             return try work(&contents)
         }
     }
+
+    // MARK: Who hears of changes. Whoever makes one isn't told of it, as with pushes.
+    private struct Watcher { weak var who: AnyObject?; let hear: @Sendable () -> Void }
+    private var watchers: [Watcher] = []
+    @TaskLocal private static var origin: CKSyncEngine?
+    func watch(_ who: AnyObject, _ hear: @escaping @Sendable () -> Void) { lock.withLock { watchers.removeAll { $0.who == nil }; watchers.append(Watcher(who: who, hear: hear)) } }
+    func from<T>(_ origin: CKSyncEngine, _ work: () throws -> T) rethrows -> T { try Store.$origin.withValue(origin, operation: work) }
+
     /// Many changes in a row are written once.
     private func save() {
         guard !isDirty else { return }
@@ -92,7 +103,10 @@ final class Store: @unchecked Sendable {
                     if let server, server.recordType != record.recordType { throw CKError(.invalidArguments, "The type of a record can't change") }
                     next.change += 1
                     let new = server ?? CKRecord.make(record.recordType, id)
-                    for key in policy == .allKeys ? Set(record.fields.keys).union(record.changed) : record.changed where !["___parent", "___share", "___url"].contains(key) { new.fields[key] = try record.fields[key].map { try keep($0) } }
+                    for key in policy == .allKeys ? Set(record.fields.keys).union(record.changed) : record.changed where !["___parent", "___share", "___url"].contains(key) {
+                        new.fields[key] = try record.fields[key].map { try keep($0) }
+                        if record.encrypted.contains(key) { new.encrypted.insert(key) } else { new.encrypted.remove(key) }
+                    }
                     if record.changed.contains("___parent") || policy == .allKeys { new.parent = record.parent }
                     if record.changed.contains("___share") || policy == .allKeys { new.share = record.share }
                     if server == nil, new is CKShare { new.fields["___url"] = "https://www.icloud.com/share/0" + UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(21) }
@@ -226,7 +240,15 @@ final class Store: @unchecked Sendable {
     }
 
     // MARK: Zones
-    func zones() throws -> [CKRecordZone] { try read { $0.zones.keys.sorted().map { CKRecordZone(zoneName: $0) } } }
+    func zones() throws -> [CKRecordZone] { 
+        try read { contents in
+            contents.zones.sorted { $0.key < $1.key }.map { name, inside in
+                let zone = CKRecordZone(zoneName: name)
+                if inside.items[CKRecordNameZoneWideShare] != nil { zone.share = .init(recordID: .init(recordName: CKRecordNameZoneWideShare, zoneID: zone.zoneID), action: .none) }
+                return zone
+            }
+        }
+    }
     func modifyZones(save: [CKRecordZone], delete: [CKRecordZone.ID]) throws {
         if scope == .public { throw CKError(.invalidArguments, "The public database has only the default zone") }
         try write { contents in

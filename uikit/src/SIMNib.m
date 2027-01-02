@@ -60,6 +60,18 @@ static NSString *Find(NSBundle *bundle, NSString *name, NSString *type) {
   return [bundle pathForResource:name ofType:type] ?: [bundle pathForResource:name ofType:type inDirectory:@"Base.lproj"];
 }
 
+/// The app or the framework inside it that a storyboard names for another storyboard
+static NSBundle *NamedBundle(NSString *identifier) {
+  if (!identifier.length) return nil;
+  if ([NSBundle.mainBundle.bundleIdentifier isEqual:identifier]) return NSBundle.mainBundle;
+  NSBundle *loaded = [NSBundle bundleWithIdentifier:identifier]; if (loaded) return loaded;
+  NSString *folder = [NSBundle.mainBundle.bundlePath stringByAppendingPathComponent:@"Frameworks"];
+  for (NSString *name in [NSFileManager.defaultManager contentsOfDirectoryAtPath:folder error:NULL]) {
+    NSBundle *one = [name.pathExtension isEqual:@"framework"] ? [NSBundle bundleWithPath:[folder stringByAppendingPathComponent:name]] : nil;
+    if ([one.bundleIdentifier isEqual:identifier]) return one;
+  }
+  return nil;
+}
 static void Missing(NSString *format, ...) {
   static NSMutableSet *seen;
   if (!seen) seen = [NSMutableSet new];
@@ -131,6 +143,36 @@ static Class ClassNamed(NSString *name) {
   for (unsigned i = 0; i < count && !found; i++) if ([@(class_getName(all[i])) hasSuffix:end]) found = all[i];
   free(all);
   return found;
+}
+
+// A Swift class with a generic class above it is unknown to Objective-C until its first use. Swift's runtime finds it by its mangled name.
+// Only where Swift classes are Objective-C classes; otherwise the library that runs Swift apps has registered them all.
+static Class SwiftClassNamed(NSString *module, NSString *name) {
+  static Class (*ready)(Class); static void *(*find)(const char *, size_t, const void *, const void *const *);
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{ ready = dlsym(RTLD_DEFAULT, "swift_getInitializedObjCClass"); find = dlsym(RTLD_DEFAULT, "swift_getTypeByMangledNameInContext"); });
+  if (!ready || !find || !name.length) return Nil;
+  if (!module.length) module = [NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleExecutable"];
+  if (!module.length) return Nil;
+  NSString *m = [[module componentsSeparatedByCharactersInSet:[NSCharacterSet.alphanumericCharacterSet invertedSet]] componentsJoinedByString:@"_"];
+  const char *t = [NSString stringWithFormat:@"%zu%@%zu%@C", strlen(m.UTF8String), m, strlen(name.UTF8String), name].UTF8String;
+  Class c = (__bridge Class)find(t, strlen(t), NULL, NULL);
+  return c ? ready(c) : Nil;
+}
+
+// The one that takes an unwind in `c` or anywhere below it, such as a page of a navigation controller inside a tab bar. What `c` holds
+// is asked first, the front page before the ones under it, so an action that every controller has reaches the page before.
+// A controller that holds the source is where nothing would close, so it is only the last resort: `holder`. (Not measured. Without it,
+// the close button at the root of a navigation controller would do nothing in IBAnimatable's example.)
+static UIViewController *UnwindTarget(UIViewController *c, SEL action, UIViewController *source, id sender, UIViewController **holder) {
+  if (c == source) return nil;
+  for (UIViewController *child in c.childViewControllers.reverseObjectEnumerator) {
+    UIViewController *found = UnwindTarget(child, action, source, sender, holder);
+    if (found) return found;
+  }
+  if (![c canPerformUnwindSegueAction:action fromViewController:source sender:sender]) return nil;
+  for (UIViewController *p = source.parentViewController; p; p = p.parentViewController) if (p == c) { *holder = *holder ?: c; return nil; }
+  return c;
 }
 
 /// Text that is set to Attributed in Interface Builder. Its attributes have the names that NSAttributedString uses.
@@ -274,6 +316,7 @@ static NSAttributedString *Styled(SIMNibContext *nib, NSArray *fragments) {
   if (custom) {
     if (node[@"customModule"]) c = NSClassFromString([NSString stringWithFormat:@"%@.%@", node[@"customModule"], custom]);
     if (!c) c = ClassNamed(custom);
+    if (!c) c = SwiftClassNamed(node[@"customModule"], custom);
     if (!c) NSLog(@"Unknown class %@ in Interface Builder file.", custom);
   }
   if (!c) c = ClassNamed(name);
@@ -320,7 +363,9 @@ static NSAttributedString *Styled(SIMNibContext *nib, NSArray *fragments) {
     id v = properties[key];
     if ([v isKindOfClass:[NSDictionary class]] && v[@"configure"]) {
       id part = [object respondsToSelector:NSSelectorFromString(key)] ? [object valueForKey:key] : nil;
-      if (part) [self decode:v[@"configure"] into:part]; else Missing(@"%@ has no %@", [object class], key);
+      id own = part && v[@"configure"][@"customClass"] && [@[ @"navigationBar", @"toolbar", @"tabBar" ] containsObject:key] ? [self make:v[@"configure"]] : nil;
+      if ([own isKindOfClass:[UIView class]]) [object setValue:own forKey:key];  // a bar of the app's own class
+      else if (part) [self decode:v[@"configure"] into:part]; else Missing(@"%@ has no %@", [object class], key);
     } else if ([key isEqualToString:@"spacing"] && [v isEqual:@"system"]) {
       [self set:key of:object to:@(FLT_MIN)];  // UIStackViewSpacingUseSystem
     } else if ([key isEqualToString:@"view"] && [object isKindOfClass:[UIViewController class]]) {
@@ -344,6 +389,8 @@ static NSAttributedString *Styled(SIMNibContext *nib, NSArray *fragments) {
     [self.removed addObjectsFromArray:v[@"removeConstraints"] ?: @[]];
     for (NSString *key in @[ @"addSubviews", @"addConstraints" ]) for (NSString *i in v[key]) [self.removed removeObject:i];
   }
+  // The file says when a view takes no touches, also for pictures and labels, which take none when made in code.
+  if ([object isKindOfClass:[UIImageView class]] || [object isKindOfClass:[UILabel class]]) ((UIView *)object).userInteractionEnabled = YES;
   [self addSegments:node[@"segments"] to:object];  // before the properties choose one
   [self apply:node[@"properties"] to:object];
   for (NSDictionary *v in [self matching:node[@"variations"]]) [self apply:v[@"properties"] to:object];
@@ -432,7 +479,7 @@ static NSAttributedString *Styled(SIMNibContext *nib, NSArray *fragments) {
         id cell = [self make:c];
         if (!cell) continue;
         [cells addObject:cell];
-        [heights addObject:c[@"rowHeight"] ?: @(UITableViewAutomaticDimension)];
+        [heights addObject:c[@"rowHeight"] ?: @(((UITableView *)view).rowHeight)];  // a row without a height of its own has the table's, which may be automatic
       }
       NSMutableDictionary *d = [@{@"cells" : cells, @"heights" : heights} mutableCopy];
       if (s[@"headerTitle"]) d[@"header"] = [self text:s[@"headerTitle"]];
@@ -605,11 +652,11 @@ static NSAttributedString *Styled(SIMNibContext *nib, NSArray *fragments) {
   if ([s[@"kind"] isEqual:@"unwind"]) {
     SEL action = NSSelectorFromString(s[@"unwindAction"]);
     // Outwards from the source: its parents, whoever presented it, and what those hold.
+    UIViewController *holder = nil;
     for (UIViewController *c = source; c;) {
       c = c.parentViewController ?: c.presentingViewController;
-      UIViewController *found = [c canPerformUnwindSegueAction:action fromViewController:source sender:sender] ? c : nil;
-      for (UIViewController *child in c.childViewControllers.reverseObjectEnumerator)
-        if (!found && child != source && [child canPerformUnwindSegueAction:action fromViewController:source sender:sender]) found = child;
+      UIViewController *found = UnwindTarget(c, action, source, sender, &holder);
+      if (!found && !(c.parentViewController ?: c.presentingViewController)) found = holder;
       if (!found) continue;
       UIStoryboardSegue *segue = [[UIStoryboardSegue alloc] initWithIdentifier:identifier source:source destination:found];
       [source prepareForSegue:segue sender:sender];
@@ -622,6 +669,7 @@ static NSAttributedString *Styled(SIMNibContext *nib, NSArray *fragments) {
       for (UIViewController *p = found.parentViewController, *to = found; p; to = p, p = p.parentViewController) [p unwindForSegue:segue towardsViewController:to];
       return;
     }
+    Missing(@"no open view controller has %@, so an unwind segue did nothing", s[@"unwindAction"]);
     return;
   }
   UIViewController *destination = [self destination:s sender:sender];
@@ -640,6 +688,7 @@ static NSAttributedString *Styled(SIMNibContext *nib, NSArray *fragments) {
     if (!child) return;
     [controller prepareForSegue:[[UIStoryboardSegue alloc] initWithIdentifier:s[@"identifier"] source:controller destination:child] sender:nil];
     [controller addChildViewController:child];
+    child.view.translatesAutoresizingMaskIntoConstraints = YES;  // whatever the page's own storyboard says: it has to fill the container
     child.view.frame = [object bounds];
     child.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [object addSubview:child.view];
@@ -817,7 +866,7 @@ static NSDictionary *Read(NSData *data) {
     for (NSDictionary *node in scene[@"objects"]) {
       if (![node[@"id"] isEqual:sceneID]) continue;
       if (node[@"storyboardName"]) {
-        UIStoryboard *other = [UIStoryboard storyboardWithName:node[@"storyboardName"] bundle:_bundle];
+        UIStoryboard *other = [UIStoryboard storyboardWithName:node[@"storyboardName"] bundle:NamedBundle(node[@"bundleIdentifier"]) ?: _bundle];
         return node[@"referencedIdentifier"] ? [other instantiateViewControllerWithIdentifier:node[@"referencedIdentifier"] creator:creator]
                                              : [other instantiateInitialViewControllerWithCreator:creator];
       }

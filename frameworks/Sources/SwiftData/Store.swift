@@ -2,11 +2,9 @@ import Foundation
 
 /// One SQLite file: a table for each model, a column for each property.
 final class Store: SQLiteFile, @unchecked Sendable {
-  let identifier = UUID().uuidString
+  /// The same each time the file is opened, because tokens and identifiers that apps keep name it.
+  private(set) var identifier = UUID().uuidString
   var isInMemory: Bool { path == ":memory:" }
-  /// See History.swift.
-  let historyLock = NSLock()
-  var history: [DefaultHistoryTransaction] = []
   private struct Listener { weak var context: ModelContext? }
   private var listeners: [Listener] = []
 
@@ -25,6 +23,7 @@ final class Store: SQLiteFile, @unchecked Sendable {
   }
   private init(_ path: String) throws {
     do { try super.init(path); try run("CREATE TABLE IF NOT EXISTS \"_metadata\" (key TEXT PRIMARY KEY, value TEXT)") } catch { throw SwiftDataError.loadIssueModelContainer }
+    if let kept = metadata("identifier") { identifier = kept } else { try? setMetadata("identifier", identifier) }
   }
 
   // MARK: Tables

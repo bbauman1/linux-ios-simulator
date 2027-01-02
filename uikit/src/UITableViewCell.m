@@ -314,6 +314,12 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
   if (_text.numberOfLines == 1) _text.numberOfLines = 0;
   if (_detail.numberOfLines == 1) _detail.numberOfLines = 0;
 }
+- (CGFloat)simOwnHeight:(CGFloat)w {
+  if (!_contentView.constraints.count) return 0;
+  for (UIView *v in _contentView.subviews)
+    if (v != _text && v != _detail && v != _image && !v.translatesAutoresizingMaskIntoConstraints) return SIMFitHeight(_contentView, w);
+  return 0;
+}
 - (CGFloat)simHeightForWidth:(CGFloat)w {
   [self simUpdateConfiguration];
   [self simWrap];
@@ -325,6 +331,10 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
     CGFloat t = [_text sizeThatFits:room].height, d = [_detail sizeThatFits:room].height;
     if (SIMAccessibilitySizes()) return MAX(least, round(t + d + 2 * [self simLargeMargin]));  // whole points on every screen, with the separator inside
     else h = (_style == UITableViewCellStyleSubtitle && d > 0 ? t + d + 3 : MAX(t, d)) + 22;
+    // An app's own views, held by constraints beside these labels, count too. They decide alone where the labels are empty.
+    CGFloat own = [self simOwnHeight:cw];
+    if (own > 0 && t <= 0 && d <= 0 && !_image) { h = own; least = 0; }
+    else h = MAX(h, own);
   } else if (_contentView.subviews.count) { h = SIMFitHeight(_contentView, cw); if (h > 0) least = 0; }  // an app's own views decide alone
   // Cells laid out the old way have room for the separator inside their 44 points.
   if (!_content && (_text || _detail || _image)) least -= SeparatorRoom();
@@ -397,7 +407,8 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
   _separator.backgroundColor = self.simTable.separatorColor ?: UIColor.separatorColor;
   _separator.frame = CGRectMake(l + dx, h - SeparatorRoom(), MAX(0, w - _simEndRoom - l - r + (r > 0 ? 0 : _simEdges.right)), SeparatorRoom());
   _topSeparator.backgroundColor = _separator.backgroundColor;
-  _topSeparator.frame = CGRectMake(20 + dx, 0, MAX(0, w - 20 + _simEdges.right), SeparatorRoom());
+  CGFloat start = _hasInset ? l : 20, end = _hasInset ? r : 0;
+  _topSeparator.frame = CGRectMake(start + dx, 0, MAX(0, w - start - end + (end > 0 ? 0 : _simEdges.right)), SeparatorRoom());
   [_pull simPlaceIn:b swipe:_simSwipe];
 #undef PX
 }

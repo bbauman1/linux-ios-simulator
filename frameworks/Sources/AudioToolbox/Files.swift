@@ -7,10 +7,10 @@ import Foundation
 public typealias AudioFileID = OpaquePointer
 public enum AudioFilePermissions: Int8, Sendable { case readPermission = 1, writePermission, readWritePermission }
 public struct AudioFileFlags: OptionSet, Sendable { public let rawValue: UInt32; public init(rawValue: UInt32) { self.rawValue = rawValue }; public static let eraseFile = Self(rawValue: 1), dontPageAlignAudioData = Self(rawValue: 2) }
-public typealias AudioFile_ReadProc = (UnsafeMutableRawPointer, Int64, UInt32, UnsafeMutableRawPointer, UnsafeMutablePointer<UInt32>) -> OSStatus
-public typealias AudioFile_WriteProc = (UnsafeMutableRawPointer, Int64, UInt32, UnsafeRawPointer, UnsafeMutablePointer<UInt32>) -> OSStatus
-public typealias AudioFile_GetSizeProc = (UnsafeMutableRawPointer) -> Int64
-public typealias AudioFile_SetSizeProc = (UnsafeMutableRawPointer, Int64) -> OSStatus
+public typealias AudioFile_ReadProc = @Sendable (UnsafeMutableRawPointer, Int64, UInt32, UnsafeMutableRawPointer, UnsafeMutablePointer<UInt32>) -> OSStatus
+public typealias AudioFile_WriteProc = @Sendable (UnsafeMutableRawPointer, Int64, UInt32, UnsafeRawPointer, UnsafeMutablePointer<UInt32>) -> OSStatus
+public typealias AudioFile_GetSizeProc = @Sendable (UnsafeMutableRawPointer) -> Int64
+public typealias AudioFile_SetSizeProc = @Sendable (UnsafeMutableRawPointer, Int64) -> OSStatus
 public struct AudioFramePacketTranslation: Sendable { public var mFrame: Int64 = 0, mPacket: Int64 = 0, mFrameOffsetInPacket: UInt32 = 0; public init() {}; public init(mFrame: Int64, mPacket: Int64, mFrameOffsetInPacket: UInt32) { self.mFrame = mFrame; self.mPacket = mPacket; self.mFrameOffsetInPacket = mFrameOffsetInPacket } }
 public struct AudioBytePacketTranslation: Sendable { public var mByte: Int64 = 0, mPacket: Int64 = 0, mByteOffsetInPacket: UInt32 = 0, mFlags: AudioBytePacketTranslationFlags = []; public init() {}; public init(mByte: Int64, mPacket: Int64, mByteOffsetInPacket: UInt32, mFlags: AudioBytePacketTranslationFlags) { self.mByte = mByte; self.mPacket = mPacket; self.mByteOffsetInPacket = mByteOffsetInPacket; self.mFlags = mFlags } }
 public struct AudioBytePacketTranslationFlags: OptionSet, Sendable { public let rawValue: UInt32; public init(rawValue: UInt32) { self.rawValue = rawValue }; public static let bytePacketTranslationFlag_IsEstimate = Self(rawValue: 1) }
@@ -36,6 +36,7 @@ final class SoundFile {
     case ("RIFF", "WAVE"), ("RF64", "WAVE"), ("BW64", "WAVE"): file = wave(all)
     case ("FORM", "AIFF"), ("FORM", "AIFC"): file = aiff(all, compressed: tag(8) == "AIFC")
     case ("caff", _): file = caf(all)
+    case (_, _) where tag(4) == "ftyp": return try SoundTrack.read(all)
     default: file = frames(all)
     }
     guard let file else { throw Failure(status: kAudioFileUnsupportedFileTypeError) }

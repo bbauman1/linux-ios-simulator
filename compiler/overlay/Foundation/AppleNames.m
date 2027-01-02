@@ -42,6 +42,9 @@ static const char kProperties;
 static NSDictionary *SIMProperties(id request) { return objc_getAssociatedObject(request, &kProperties); }
 static void SIMSetProperties(id request, NSDictionary *all) { objc_setAssociatedObject(request, &kProperties, all, OBJC_ASSOCIATION_COPY); }
 static void SIMSwap(Class c, SEL a, SEL b) { method_exchangeImplementations(class_getInstanceMethod(c, a), class_getInstanceMethod(c, b)); }
+/// NSDictionary and NSSet copy their keys. iOS never copies those of a Swift dictionary that is passed on, so there any Swift object can be a key, such as a key path. Here it is its own copy.
+static id SIMSameObject(id self, SEL _cmd, NSZone *z) __attribute__((ns_returns_retained)) { return self; }
+__attribute__((constructor)) static void SIMLetSwiftObjectsBeKeys(void) { class_addMethod(objc_getClass("_TtCs12_SwiftObject"), @selector(copyWithZone:), (IMP)SIMSameObject, "@@:^v"); }
 @implementation NSURLProtocol (AppleNames)
 + (void)load {
   Class meta = object_getClass([NSURLProtocol class]);
@@ -89,6 +92,8 @@ KEPT(tls_protocol_version_t, TLSMaximumSupportedProtocolVersion, setTLSMaximumSu
 @property(copy, readwrite) NSURLRequest *request;
 @property(copy, readwrite) NSURLResponse *response;
 @property(copy, readwrite) NSDate *fetchStartDate, *responseEndDate;
+@property(readwrite) NSURLSessionTaskMetricsResourceFetchType resourceFetchType;
+@property(readwrite) int64_t countOfRequestBodyBytesSent, countOfRequestBodyBytesBeforeEncoding, countOfResponseBodyBytesReceived, countOfResponseBodyBytesAfterDecoding;
 @end
 @implementation NSURLSessionTaskTransactionMetrics
 - (instancetype)init { if ((self = [super init])) _request = [NSURLRequest new]; return self; }
@@ -104,6 +109,9 @@ KEPT(tls_protocol_version_t, TLSMaximumSupportedProtocolVersion, setTLSMaximumSu
     NSURLSessionTaskTransactionMetrics *one = [NSURLSessionTaskTransactionMetrics new];
     if (task.currentRequest) one.request = task.currentRequest;
     one.response = task.response; one.fetchStartDate = start; one.responseEndDate = [NSDate date];
+    one.resourceFetchType = NSURLSessionTaskMetricsResourceFetchTypeNetworkLoad;
+    one.countOfRequestBodyBytesSent = one.countOfRequestBodyBytesBeforeEncoding = task.countOfBytesSent;
+    one.countOfResponseBodyBytesReceived = one.countOfResponseBodyBytesAfterDecoding = task.countOfBytesReceived;
     _transactionMetrics = @[one]; _taskInterval = [[NSDateInterval alloc] initWithStartDate:start endDate:one.responseEndDate];
   }
   return self;
@@ -130,10 +138,38 @@ KEPT(tls_protocol_version_t, TLSMaximumSupportedProtocolVersion, setTLSMaximumSu
 }
 @end
 
+@interface NSURLSession (SIMTasks)
+- (NSUInteger)_nextTaskIdentifier;
+- (void)_didCreateTask:(NSURLSessionTask *)task;
+@end
+@interface NSURLSessionTask (SIMTasks)
+- (instancetype)initWithSession:(NSURLSession *)session request:(NSURLRequest *)request taskIdentifier:(NSUInteger)identifier;
+- (void)_setProperties:(NSUInteger)properties;
+@end
+@implementation NSURLSession (AppleNames)
+- (NSURLSessionStreamTask *)streamTaskWithHostName:(NSString *)hostname port:(NSInteger)port {
+  NSURLComponents *at = [NSURLComponents new]; at.scheme = @"stream"; at.host = hostname; at.port = @(port);
+  NSURLSessionStreamTask *task = [[NSURLSessionStreamTask alloc] initWithSession:self request:[NSURLRequest requestWithURL:at.URL ?: [NSURL URLWithString:@"stream://nothing"]]
+                                                                  taskIdentifier:[self _nextTaskIdentifier]];
+  task.delegate = (id)self.delegate; [task _setProperties:1 << 2];  // GSURLSessionUpdatesDelegate
+  [self _didCreateTask:task];
+  return task;
+}
+// GNUstep throws for these two. There is never anything to resume from, and Apple's tasks then end with "unsupported URL".
++ (void)load {
+  NSURLRequest *(^nowhere)(void) = ^{ return [NSURLRequest requestWithURL:[NSURL URLWithString:@"resume://nothing"]]; };
+  method_setImplementation(class_getInstanceMethod(self, @selector(downloadTaskWithResumeData:)),
+      imp_implementationWithBlock(^(NSURLSession *me, NSData *data) { return [me downloadTaskWithRequest:nowhere()]; }));
+  method_setImplementation(class_getInstanceMethod(self, @selector(downloadTaskWithResumeData:completionHandler:)),
+      imp_implementationWithBlock(^(NSURLSession *me, NSData *data, GSNSURLSessionDownloadCompletionHandler done) { return [me downloadTaskWithRequest:nowhere() completionHandler:done]; }));
+}
+@end
+
 static NSError *Unreadable(NSString *why) {
   return [NSError errorWithDomain:NSCocoaErrorDomain code:4864 userInfo:@{NSLocalizedDescriptionKey: why ?: @"The data couldn’t be read because it isn’t in the correct format."}];
 }
 NSString *const NSKeyedArchiveRootObjectKey = @"root";
+NSString *const NSLocalizedFailureErrorKey = @"NSLocalizedFailure";
 @implementation NSKeyedUnarchiver (AppleNames)
 - (instancetype)initForReadingFromData:(NSData *)data error:(NSError **)error {
   @try { self = [self initForReadingWithData:data]; }
@@ -232,6 +268,48 @@ S(standaloneQuarterSymbols) S(shortStandaloneQuarterSymbols)
 @implementation NSObject (NSErrorRecoveryAttempting)
 - (BOOL)attemptRecoveryFromError:(NSError *)error optionIndex:(NSUInteger)recoveryOptionIndex { return NO; }
 - (void)attemptRecoveryFromError:(NSError *)error optionIndex:(NSUInteger)recoveryOptionIndex delegate:(id)delegate didRecoverSelector:(SEL)didRecoverSelector contextInfo:(void *)contextInfo {}
+@end
+
+// GNUstep writes large and small numbers as 9.2E18, and takes whole numbers out of a double, which has too few digits.
+static NSString *WrittenOut(NSString *text) {
+  NSRange e = [text rangeOfString:@"E"];
+  if (e.location == NSNotFound) return text;
+  NSInteger power = [[text substringFromIndex:e.location + 1] integerValue];
+  NSString *number = [text substringToIndex:e.location], *sign = @"", *point = @".";
+  if ([number hasPrefix:@"-"]) { sign = @"-"; number = [number substringFromIndex:1]; }
+  NSRange mark = [number rangeOfCharacterFromSet:[[NSCharacterSet decimalDigitCharacterSet] invertedSet]];
+  NSInteger whole = number.length;
+  if (mark.location != NSNotFound) { whole = mark.location; point = [number substringWithRange:mark]; number = [number stringByReplacingCharactersInRange:mark withString:@""]; }
+  whole += power;
+  if (whole <= 0) return [NSString stringWithFormat:@"%@0%@%@%@", sign, point, [@"" stringByPaddingToLength:-whole withString:@"0" startingAtIndex:0], number];
+  if (whole >= (NSInteger)number.length) return [sign stringByAppendingString:[number stringByPaddingToLength:whole withString:@"0" startingAtIndex:0]];
+  return [NSString stringWithFormat:@"%@%@%@%@", sign, [number substringToIndex:whole], point, [number substringFromIndex:whole]];
+}
+@implementation NSDecimalNumber (AppleNames)
+- (NSString *)descriptionWithLocale:(id)locale { NSDecimal d = [self decimalValue]; return WrittenOut(NSDecimalString(&d, locale)); }
+- (NSString *)description { return [self descriptionWithLocale:nil]; }
+- (NSString *)stringValue { return [self descriptionWithLocale:nil]; }
+- (long long)longLongValue { return strtoll([self stringValue].UTF8String, NULL, 10); }
+- (unsigned long long)unsignedLongLongValue { return strtoull([self stringValue].UTF8String, NULL, 10); }
+- (NSInteger)integerValue { return [self longLongValue]; }
+- (NSUInteger)unsignedIntegerValue { return [self unsignedLongLongValue]; }
+@end
+@interface SIMConditionalExpression : NSExpression { NSPredicate *_test; NSExpression *_yes, *_no; }
+@end
+@implementation SIMConditionalExpression
+- (instancetype)initWithPredicate:(NSPredicate *)p yes:(NSExpression *)a no:(NSExpression *)b {
+  if ((self = [super initWithExpressionType:NSConditionalExpressionType])) { _test = p; _yes = a; _no = b; }
+  return self;
+}
+- (id)copyWithZone:(NSZone *)z { return self; }
+- (NSPredicate *)predicate { return _test; }
+- (NSExpression *)trueExpression { return _yes; }
+- (NSExpression *)falseExpression { return _no; }
+- (id)expressionValueWithObject:(id)object context:(NSMutableDictionary *)context { return [[_test evaluateWithObject:object] ? _yes : _no expressionValueWithObject:object context:context]; }
+- (NSString *)description { return [NSString stringWithFormat:@"TERNARY(%@, %@, %@)", _test, _yes, _no]; }
+@end
+@implementation NSExpression (AppleNames)
++ (NSExpression *)expressionForConditional:(NSPredicate *)p trueExpression:(NSExpression *)a falseExpression:(NSExpression *)b { return [[SIMConditionalExpression alloc] initWithPredicate:p yes:a no:b]; }
 @end
 
 // Apple's formatters for units take a plain number too: metres, joules and kilograms. GNUstep's NSMassFormatter isn't an NSFormatter
@@ -345,7 +423,92 @@ NSString *const NSStringEncodingDetectionLikelyLanguageKey = @"NSStringEncodingD
     if (lossy) *lossy = NO;
     return e.unsignedIntegerValue;
   }
+  // Nothing fits as a whole. The first choice with a stand-in for what it can't read, if the caller takes that.
+  NSNumber *allowed = options[NSStringEncodingDetectionAllowLossyKey]; NSUInteger first = [tries.firstObject unsignedIntegerValue];
+  if (n && first == NSUTF8StringEncoding && ![not containsObject:tries.firstObject] && (!allowed || allowed.boolValue)) {
+    NSString *instead = options[NSStringEncodingDetectionLossySubstitutionKey] ?: @"\uFFFD"; NSMutableString *made = [NSMutableString string];
+    for (NSUInteger i = 0; i < n;) {
+      NSUInteger size = b[i] < 0x80 ? 1 : b[i] >= 0xf0 ? 4 : b[i] >= 0xe0 ? 3 : 2;
+      NSString *one = i + size <= n ? [[NSString alloc] initWithBytes:b + i length:size encoding:NSUTF8StringEncoding] : nil;
+      [made appendString:one ?: instead]; i += one ? size : 1;
+    }
+    if (string) *string = made;
+    if (lossy) *lossy = YES;
+    return first;
+  }
   if (lossy) *lossy = NO;
   return 0;
 }
 @end
+
+// A missing behavior means the default one, which keeps every digit. GNUstep would ask nil, and round to whole numbers.
+__attribute__((constructor)) static void SIMDefaultBehavior(void) {
+  Class c = NSDecimalNumber.class;
+  for (NSString *name in @[@"decimalNumberByAdding:withBehavior:", @"decimalNumberBySubtracting:withBehavior:", @"decimalNumberByMultiplyingBy:withBehavior:", @"decimalNumberByDividingBy:withBehavior:"]) {
+    SEL s = NSSelectorFromString(name); Method m = class_getInstanceMethod(c, s);
+    NSDecimalNumber *(*was)(id, SEL, id, id) = (void *)method_getImplementation(m);
+    method_setImplementation(m, imp_implementationWithBlock(^NSDecimalNumber *(NSDecimalNumber *me, id other, id behavior) { return was(me, s, other, behavior ?: NSDecimalNumber.defaultBehavior); }));
+  }
+  SEL power = @selector(decimalNumberByRaisingToPower:withBehavior:), ten = @selector(decimalNumberByMultiplyingByPowerOf10:withBehavior:), rounded = @selector(decimalNumberByRoundingAccordingToBehavior:);
+  Method m = class_getInstanceMethod(c, power); NSDecimalNumber *(*wasPower)(id, SEL, NSUInteger, id) = (void *)method_getImplementation(m);
+  method_setImplementation(m, imp_implementationWithBlock(^NSDecimalNumber *(NSDecimalNumber *me, NSUInteger n, id behavior) { return wasPower(me, power, n, behavior ?: NSDecimalNumber.defaultBehavior); }));
+  m = class_getInstanceMethod(c, ten); NSDecimalNumber *(*wasTen)(id, SEL, short, id) = (void *)method_getImplementation(m);
+  method_setImplementation(m, imp_implementationWithBlock(^NSDecimalNumber *(NSDecimalNumber *me, short n, id behavior) { return wasTen(me, ten, n, behavior ?: NSDecimalNumber.defaultBehavior); }));
+  m = class_getInstanceMethod(c, rounded); NSDecimalNumber *(*wasRounded)(id, SEL, id) = (void *)method_getImplementation(m);
+  method_setImplementation(m, imp_implementationWithBlock(^NSDecimalNumber *(NSDecimalNumber *me, id behavior) { return wasRounded(me, rounded, behavior ?: NSDecimalNumber.defaultBehavior); }));
+}
+
+// Settings with a suite name. GNUstep keeps an app's values under its bundle identifier, but packages up to compiler-3 look for those of
+// a suite, and for domains by name, under the name of the program. So values that were saved could not be read, and resetting did nothing.
+static NSMutableDictionary<NSString *, NSUserDefaults *> *SIMSuites;
+static _Thread_local int SIMCollecting;  // GNUstep asks for domains itself while it sets a search list or collects values
+static NSUserDefaults *SIMOwnerOfDomain(NSUserDefaults *me, NSString *name) {
+  if (SIMCollecting) return nil;
+  NSString *app = NSBundle.mainBundle.bundleIdentifier;
+  if (!app || !name || [app isEqual:NSProcessInfo.processInfo.processName] || ![me.searchList containsObject:NSRegistrationDomain]) return nil;  // the last one while GNUstep sets them up
+  @synchronized (NSUserDefaults.class) { if (SIMSuites[name]) return SIMSuites[name]; }
+  return [name isEqual:app] ? NSUserDefaults.standardUserDefaults : nil;
+}
+static NSDictionary *SIMOwnValues(NSUserDefaults *of) {
+  @synchronized (of) {
+    SIMCollecting++;
+    NSArray *places = of.searchList; of.searchList = @[NSBundle.mainBundle.bundleIdentifier];
+    NSDictionary *values = [of.dictionaryRepresentation copy]; of.searchList = places;
+    SIMCollecting--; return values;
+  }
+}
+@implementation NSUserDefaults (SIMSuites)
+- (instancetype)initSIMSuite:(NSString *)name {
+  self = [self initSIMSuite:name];  // GNUstep's, once they have changed places
+  NSString *app = NSBundle.mainBundle.bundleIdentifier;
+  if (!self || !name) return self;
+  if (app && ![self.searchList containsObject:app]) { SIMCollecting++; self.searchList = @[NSArgumentDomain, app, NSGlobalDomain, NSRegistrationDomain]; SIMCollecting--; }
+  SIMCollecting++; [self synchronize]; SIMCollecting--;  // GNUstep's suites only read their file at the first of these
+  @synchronized (NSUserDefaults.class) { if (!SIMSuites) SIMSuites = [NSMutableDictionary new]; SIMSuites[name] = self; }
+  return self;
+}
+@end
+void _saveDefaults(void) {
+  NSArray<NSUserDefaults *> *suites; @synchronized (NSUserDefaults.class) { suites = SIMSuites.allValues; }
+  [NSUserDefaults.standardUserDefaults synchronize]; for (NSUserDefaults *suite in suites) [suite synchronize];
+}
+__attribute__((constructor)) static void SIMSuiteDefaults(void) {
+  Class c = NSUserDefaults.class; SEL get = @selector(persistentDomainForName:), set = @selector(setPersistentDomain:forName:), clear = @selector(removePersistentDomainForName:);
+  method_exchangeImplementations(class_getInstanceMethod(c, @selector(initWithSuiteName:)), class_getInstanceMethod(c, @selector(initSIMSuite:)));
+  Method m = class_getInstanceMethod(c, get); NSDictionary *(*wasGet)(id, SEL, id) = (void *)method_getImplementation(m);
+  method_setImplementation(m, imp_implementationWithBlock(^NSDictionary *(NSUserDefaults *me, NSString *name) {
+    NSUserDefaults *owner = SIMOwnerOfDomain(me, name); if (!owner) return wasGet(me, get, name);
+    NSDictionary *values = SIMOwnValues(owner); return values.count ? values : nil;
+  }));
+  m = class_getInstanceMethod(c, clear); void (*wasClear)(id, SEL, id) = (void *)method_getImplementation(m);
+  method_setImplementation(m, imp_implementationWithBlock(^(NSUserDefaults *me, NSString *name) {
+    NSUserDefaults *owner = SIMOwnerOfDomain(me, name); if (!owner) { wasClear(me, clear, name); return; }
+    for (NSString *key in SIMOwnValues(owner)) [owner removeObjectForKey:key];
+  }));
+  m = class_getInstanceMethod(c, set); void (*wasSet)(id, SEL, id, id) = (void *)method_getImplementation(m);
+  method_setImplementation(m, imp_implementationWithBlock(^(NSUserDefaults *me, NSDictionary *values, NSString *name) {
+    NSUserDefaults *owner = SIMOwnerOfDomain(me, name); if (!owner) { wasSet(me, set, values, name); return; }
+    for (NSString *key in SIMOwnValues(owner)) if (!values[key]) [owner removeObjectForKey:key];
+    for (NSString *key in values) [owner setObject:values[key] forKey:key];
+  }));
+}

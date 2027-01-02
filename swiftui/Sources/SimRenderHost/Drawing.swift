@@ -171,11 +171,18 @@ final class KeptGlass {
         // A material shows what is behind it, but not its own shadow.
         let sees: Path? = switch node.content {
         case .shape(let path, .material, let drawing) where drawing.stroke == nil: path
-        case .glass(let glass): Path { path in for shape in glass.shapes { path.addRoundedRect(in: shape.rect, cornerSize: CGSize(width: shape.cornerRadius, height: shape.cornerRadius)) } }
+        case .glass(let glass): Path { path in for shape in glass.shapes { if let outline = shape.placedOutline { path.addPath(outline) } else { path.addRoundedRect(in: shape.rect, cornerSize: CGSize(width: shape.cornerRadius, height: shape.cornerRadius)) } } }
         default: nil
         }
         if let sees, node.clip == nil, node.mask == nil, node.transforms.isEmpty {
             for shadow in spread.shadows.reversed() { drawShadow(shadow, of: sees, opacity, context) }
+            node.opacity *= opacity
+            return nil
+        }
+        // A card: a material behind other things, cut to a shape or drawn as one group. The shape is what casts the shadow.
+        if !spread.shadows.isEmpty, let shape = cardShape(node) {
+            // One that fades has its shadow under it too. Measured on iOS 18.0 and 27.2 with the page "cards" of test app 18.
+            for shadow in spread.shadows.reversed() { drawShadow(shadow, of: shape, opacity, context, isBelow: opacity < 1) }
             node.opacity *= opacity
             return nil
         }
@@ -208,13 +215,15 @@ final class KeptGlass {
         return 1
     }
     /// The part of the shadow outside the shape.
-    private func drawShadow(_ shadow: ShadowEffect, of path: Path, _ opacity: Double, _ context: OpaquePointer) {
+    private func drawShadow(_ shadow: ShadowEffect, of path: Path, _ opacity: Double, _ context: OpaquePointer, isBelow: Bool = false) {
         let reach = shadow.radius * 3 + max(abs(shadow.offset.width), abs(shadow.offset.height))
         var outside = Path(path.boundingRect.insetBy(dx: -reach, dy: -reach))
-        outside.addPath(path)
+        if !isBelow { outside.addPath(path) }
         sr_context_save(context)
         withPath(outside) { sr_context_clip_path(context, $0, true) }
-        sr_context_set_view_shadow(context, SrSize(width: shadow.offset.width, height: shadow.offset.height), Double(shadow.radius) * 2, SrColor({ var color = shadow.color; color.opacity *= Float(opacity); return color }()))
+        // Out of sight, so that only the shadow is drawn.
+        let aside = isBelow ? path.boundingRect.width + reach * 2 + 100 : 0, path = isBelow ? path.offsetBy(dx: aside, dy: 0) : path
+        sr_context_set_view_shadow(context, SrSize(width: shadow.offset.width - aside, height: shadow.offset.height), Double(shadow.radius) * 2, SrColor({ var color = shadow.color; color.opacity *= Float(opacity); return color }()))
         sr_context_set_fill_color(context, SrColor(r: 0, g: 0, b: 0, a: 1))
         withPath(path) { sr_context_draw_path(context, $0, UInt32(SR_DRAW_FILL)) }
         sr_context_restore(context)
@@ -224,11 +233,11 @@ final class KeptGlass {
     /// How much shows of what is drawn on glass while it fades. It has no layer for that, because the glass has to stay in sight.
     private var strength = 1.0
     /// Draws something in a system color so that the glass below changes it.
-    private func onGlass(_ paint: Paint?, _ area: CGRect, _ context: OpaquePointer, _ content: () -> Void) {
+    private func onGlass(_ paint: Paint?, _ area: @autoclosure () -> CGRect, _ context: OpaquePointer, _ content: () -> Void) {
         guard let dark = ground, paint?.followsGlass == true else { return content() }
         sr_context_save(context)
         // The blend takes a layer as large as the clip.
-        sr_context_clip_rect(context, SrRect(area))
+        sr_context_clip_rect(context, SrRect(area()))
         let isLabel = paint?.isGlassLabel == true
         sr_context_set_blend_mode(context, isLabel ? (dark ? SR_BLEND_GLASS_SECOND_DARK : SR_BLEND_GLASS_SECOND_LIGHT) : dark ? SR_BLEND_GLASS_TINT_DARK : SR_BLEND_GLASS_TINT_LIGHT)
         sr_context_begin_layer(context)
@@ -259,6 +268,17 @@ final class KeptGlass {
             if case .glass(var glass) = node.content { glass.opacity *= opacity; node.content = .glass(glass) }
             node.children = node.children.map { var child = $0; child.opacity *= opacity; return child }
         }
+        // The same goes for a blur: glass has one of its own, and materials are blurred enough already.
+        if node.blurRadius > 0, node.shadow == nil, node.mask == nil, node.colors == nil, hasMaterial(node) {
+            let radius = node.blurRadius
+            node.blurRadius = 0
+            if case .glass(var glass) = node.content {
+                if glass.light == .only { return }
+                (glass.light, glass.blur) = (.included, hypot(glass.blur, radius))
+                node.content = .glass(glass)
+            }
+            node.children = node.children.map { var child = $0; child.blurRadius = hypot(child.blurRadius, radius); return child }
+        }
         var layers = beginBlend(&node, context)
         if node.opacity < 1 || node.shadow != nil {
             sr_context_set_alpha(context, node.opacity)
@@ -273,7 +293,8 @@ final class KeptGlass {
             sr_context_begin_layer(context)
             layers += 1
         }
-        if let mode = node.compositing {
+        // A material in a group still shows the page behind it.
+        if let mode = node.compositing, mode != .group || !hasMaterial(node) {
             sr_context_set_blend_mode(context, Self.blend(mode))
             sr_context_begin_layer(context)
             layers += 1
@@ -294,15 +315,19 @@ final class KeptGlass {
             layers += 1
         }
         if let mask = node.mask {
+            var isClip = false
             // One plain shape clips the layer, which saves a second one for the mask.
             if let (shape, at) = Self.plainShape(mask) {
                 sr_context_translate(context, Double(at.x), Double(at.y))
                 if case .shape(let path, _, let drawing) = shape.content { withPath(path) { sr_context_clip_path(context, $0, drawing.evenOdd) } }
                 sr_context_translate(context, -Double(at.x), -Double(at.y))
                 node.mask = nil
+                isClip = hasMaterial(node)  // which then sees the page
             }
-            sr_context_begin_layer(context)
-            layers += 1
+            if !isClip {
+                sr_context_begin_layer(context)
+                layers += 1
+            }
         }
         if let clip = node.clip {
             if let rect = clip.plainRect { sr_context_clip_rect(context, SrRect(rect)) }
@@ -361,15 +386,19 @@ final class KeptGlass {
     }
     private func draw(_ drawing: GlassDrawing, id: Int, _ context: OpaquePointer) {
         // Typed step by step, because the compiler gives up on one long expression.
+        var outlines: [OpaquePointer] = []
+        defer { for path in outlines { sr_release(UnsafeMutableRawPointer(path)) } }
         let shapes = drawing.shapes.map { shape -> SrGlassShape in
+            let outline = shape.placedOutline.map(renderPath)
+            if let outline { outlines.append(outline) }
             let bottom: Double = shape.bottomRadius.map { max(Double($0), 0.01) } ?? 0
             let at = Double(shape.arrow?.at ?? 0), height = Double(shape.arrow?.height ?? 0)
             return SrGlassShape(rect: SrRect(shape.rect), corner_radius: Double(shape.cornerRadius), bottom_radius: bottom,
                                 arrow_side: shape.arrow?.side ?? 0, arrow_at: at, arrow_height: height,
-                                corner_curve: shape.isEased ? SR_CORNER_CONTINUOUS : SR_CORNER_CIRCULAR)
+                                corner_curve: shape.isEased ? SR_CORNER_CONTINUOUS : SR_CORNER_CIRCULAR, outline: outline)
         }
         let kind = SrGlass(UInt32(drawing.kind.rawValue)), tint: SrColor = drawing.tint.map { SrColor($0) } ?? SrColor(r: 0, g: 0, b: 0, a: 0)
-        var style = SrGlassStyle(kind: kind, dark: drawing.isDark, tint: tint, spacing: Double(drawing.spacing), light: SrGlassLight(UInt32(drawing.light.rawValue)))
+        var style = SrGlassStyle(kind: kind, dark: drawing.isDark, tint: tint, spacing: Double(drawing.spacing), light: SrGlassLight(UInt32(drawing.light.rawValue)), blur: Double(drawing.blur))
         func fill(_ id: Int, _ opacity: Double) {
             sr_context_fill_glass(context, shapes, Int32(shapes.count), &style, opacity, glass.cache(for: id))
         }
@@ -446,6 +475,22 @@ final class KeptGlass {
         if case .glass = node.content { return true }
         return node.children.contains(where: hasMaterial)
     }
+    /// The shape of a material with other things on it, if it is cut to that shape or is the back of a group.
+    private func cardShape(_ node: RenderNode, isGroup: Bool = false) -> Path? {
+        guard node.opacity == 1, !node.clipsEvenOdd, node.mask == nil, node.transforms.isEmpty, node.blendMode == nil, node.compositing == nil || node.compositing == .group else { return nil }
+        if let clip = node.clip { return hasMaterial(node, filling: clip.boundingRect) ? clip : nil }
+        guard isGroup || node.compositing != nil else { return nil }
+        if case .shape(let path, .material, let drawing) = node.content, drawing.stroke == nil { return path }
+        return node.children.lazy.compactMap { child in self.cardShape(child, isGroup: true)?.offsetBy(dx: child.frame.minX, dy: child.frame.minY) }.first
+    }
+    /// Whether a material lies behind everything in this area, which is in the node's own coordinates.
+    private func hasMaterial(_ node: RenderNode, filling area: CGRect) -> Bool {
+        if case .shape(let path, .material, let drawing) = node.content, drawing.stroke == nil { return path.boundingRect.insetBy(dx: -0.5, dy: -0.5).contains(area) }
+        return node.children.contains { child in
+            child.opacity == 1 && child.transforms.isEmpty && child.mask == nil && child.clip.map { $0.boundingRect.insetBy(dx: -0.5, dy: -0.5).contains(area.offsetBy(dx: -child.frame.minX, dy: -child.frame.minY)) } != false
+                && hasMaterial(child, filling: area.offsetBy(dx: -child.frame.minX, dy: -child.frame.minY))
+        }
+    }
     private static func isAffine(_ m: [Double]) -> Bool { m[2] == 0 && m[5] == 0 && m[8] == 1 }
     private func apply(_ transform: RenderTransform, _ node: RenderNode, _ context: OpaquePointer) {
         func around(_ anchor: UnitPoint, _ change: () -> Void) {
@@ -472,14 +517,92 @@ final class KeptGlass {
         case .matrix(let m): (matrix, anchor) = ([m[0], m[1], 0, m[2], m[3], m[4], 0, m[5], 0, 0, 1, 0, m[6], m[7], 0, m[8]], .topLeading)
         default: return
         }
+        var plain = node
+        plain.transforms = rest
+        plain.frame.origin = .zero
+        // Glass has to see the page, so it is drawn right there, between the pictures of what comes before and after it.
+        let (ax, ay) = (Double(node.frame.width * anchor.x), Double(node.frame.height * anchor.y))
+        let pieces = Self.hasGlass(plain) ? Self.pieces(of: plain) { p in
+            let x = Double(p.x) - ax, y = Double(p.y) - ay, w = x * matrix[3] + y * matrix[7] + matrix[15]
+            return w < 0.05 ? nil : CGPoint(x: (x * matrix[0] + y * matrix[4] + matrix[12]) / w + ax, y: (x * matrix[1] + y * matrix[5] + matrix[13]) / w + ay)
+        } : nil
+        for piece in pieces ?? [.content(plain)] {
+            switch piece {
+            case .glass(let glass, let id): draw(glass, id: id, context)
+            case .content(let content): drawProjected(content, matrix, anchor, context)
+            }
+        }
+    }
+    private static func hasGlass(_ node: RenderNode) -> Bool {
+        if case .glass = node.content { return true }
+        return node.children.contains(where: hasGlass)
+    }
+    private enum Piece { case content(RenderNode), glass(GlassDrawing, id: Int) }
+    /// What the node draws, in order, with its glass placed by `place`. Nil if some glass is inside of an effect that it can't be taken out of.
+    private static func pieces(of node: RenderNode, _ place: (CGPoint) -> CGPoint?) -> [Piece]? {
+        let node = node.collectingGlass()
+        var isTaken = false
+        func to(_ p: CGPoint) -> CGPoint? {
+            var p = p
+            for transform in node.transforms {
+                switch transform {
+                case .scale(let x, let y, let anchor):
+                    let at = CGPoint(x: node.frame.width * anchor.x, y: node.frame.height * anchor.y)
+                    p = CGPoint(x: at.x + (p.x - at.x) * x, y: at.y + (p.y - at.y) * y)
+                case .rotation(let radians, let anchor):
+                    let at = CGPoint(x: node.frame.width * anchor.x, y: node.frame.height * anchor.y), (dx, dy) = (p.x - at.x, p.y - at.y)
+                    p = CGPoint(x: at.x + dx * cos(radians) - dy * sin(radians), y: at.y + dx * sin(radians) + dy * cos(radians))
+                case .matrix(let m) where isAffine(m): p = CGPoint(x: p.x * m[0] + p.y * m[3] + m[6], y: p.x * m[1] + p.y * m[4] + m[7])
+                default: return nil
+                }
+            }
+            return place(CGPoint(x: p.x + node.frame.minX, y: p.y + node.frame.minY))
+        }
+        var shell = node, result: [Piece] = [], waiting: [RenderNode] = []
+        shell.content = .group
+        shell.children = []
+        func finish() {
+            guard !waiting.isEmpty || !isTaken && !isGroup(node) else { return }
+            var part = isTaken ? shell : node
+            (part.children, isTaken) = (waiting, true)
+            waiting = []
+            result.append(.content(part))
+        }
+        if case .glass(var glass) = node.content {
+            glass.opacity *= node.opacity
+            if node.blurRadius > 0 { (glass.light, glass.blur) = (.included, hypot(glass.blur, node.blurRadius)) }
+            guard let glass = glass.projected(to) else { return nil }
+            result.append(.glass(glass, id: node.id))
+            isTaken = true
+        }
+        var isInside = false
+        for child in node.children {
+            guard hasGlass(child) else { waiting.append(child); continue }
+            isInside = true
+            guard let parts = pieces(of: child, to) else { return nil }
+            for part in parts {
+                switch part {
+                case .content(let content): waiting.append(content)
+                case .glass(var glass, let id):
+                    finish()
+                    glass.opacity *= node.opacity
+                    if node.blurRadius > 0 { (glass.light, glass.blur) = (.included, hypot(glass.blur, node.blurRadius)) }
+                    result.append(.glass(glass, id: id))
+                }
+            }
+        }
+        if isInside, node.clip != nil || node.mask != nil || node.softEdge != nil || !node.shaders.isEmpty || node.colors != nil || node.compositing != nil || node.glassBlend != nil { return nil }
+        finish()
+        return result
+    }
+    private static func isGroup(_ node: RenderNode) -> Bool { if case .group = node.content { true } else { false } }
+    private func drawProjected(_ plain: RenderNode, _ matrix: [Double], _ anchor: UnitPoint, _ context: OpaquePointer) {
+        let node = plain
         // Strokes, shadows and moved parts reach over the edge of the frame.
         let around = max(node.frame.width, node.frame.height) + 100
         let area = CGRect(origin: .zero, size: node.frame.size).insetBy(dx: -around, dy: -around)
         let recorder = sr_context_create_recording_rect(SrRect(area))!
-        var plain = node
-        plain.transforms = rest
         ground = nil
-        plain.frame.origin = .zero
         draw(plain, recorder)
         let picture = sr_context_finish_recording(recorder)
         sr_release(UnsafeMutableRawPointer(recorder))
@@ -510,6 +633,12 @@ final class KeptGlass {
     }
 
     private func withPath(_ path: Path, _ body: (OpaquePointer) -> Void) {
+        let result = renderPath(path)
+        body(result)
+        sr_release(UnsafeMutableRawPointer(result))
+    }
+    /// The caller releases it.
+    private func renderPath(_ path: Path) -> OpaquePointer {
         let result = sr_path_create()!
         for element in path.elements {
             switch element {
@@ -520,8 +649,7 @@ final class KeptGlass {
             case .closeSubpath: sr_path_close(result)
             }
         }
-        body(result)
-        sr_release(UnsafeMutableRawPointer(result))
+        return result
     }
     private func draw(_ path: Path, _ paint: Paint, _ drawing: ShapeDrawing, size: CGSize, _ context: OpaquePointer) {
         withPath(path) { path in
@@ -922,6 +1050,8 @@ extension SrRect {
 
 /// Reads images straight from an uncompiled asset catalog, picking the closest scale.
 @MainActor final class AssetCatalog {
+    /// Whether the screen is an iPad's, which has pictures and colors of its own. Hosts set it before they load any.
+    static var isOnPad = false
     private let folder: URL?, scale: CGFloat
     private var cache: [String: OpaquePointer?] = [:]
     /// The catalog that `simbuild` compiled into the app, described in contracts/compiled-assets.md.
@@ -949,16 +1079,19 @@ extension SrRect {
             do { compiled = try JSONDecoder().decode(Compiled.self, from: data) } catch { print("Cannot read \(index.path): \(error)"); compiled = nil }
         } else { compiled = nil }
     }
-    /// Nil when a trait contradicts the environment, otherwise how many match.
+    /// Nil when a trait contradicts the environment, otherwise how many match. What is only for the other kind of device ranks last,
+    /// so that an app without a picture for this one still shows something.
     private func rank(_ traits: [String: Compiled.Trait]?, isDark: Bool) -> Int? {
         var matches = 0
         for (name, value) in traits ?? [:] {
             switch name {
             case "luminosity": guard value.text == (isDark ? "dark" : "light") else { return nil }
-            case "idiom": guard value.text == "iphone" || value.text == "universal" else { return nil }
+            case "idiom":
+                guard ["iphone", "ipad", "universal"].contains(value.text) else { return nil }
+                if value.text == (Self.isOnPad ? "iphone" : "ipad") { matches -= 100 }
             case "highContrast": return nil
             case "gamut": guard value.text != "display-P3" else { continue }
-            case "widthClass": guard value.text == "compact" else { return nil }
+            case "widthClass": guard value.text == (Self.isOnPad ? "regular" : "compact") else { return nil }
             case "heightClass": guard value.text == "regular" else { return nil }
             default: continue
             }
@@ -975,7 +1108,7 @@ extension SrRect {
             return (a >= target ? a : 1000 - a) < (b >= target ? b : 1000 - b)
         }!
         guard let data = try? Data(contentsOf: compiledFolder.appendingPathComponent(best.file)) else { return nil }
-        return data.withUnsafeBytes { sr_image_create_encoded($0.baseAddress, data.count, best.scale ?? 1) }
+        return data.withUnsafeBytes { sr_image_create_encoded_soon($0.baseAddress, data.count, best.scale ?? 1) }
     }
     private func other(_ folder: String) -> AssetCatalog {
         if let known = others[folder] { return known }
@@ -1008,7 +1141,7 @@ extension SrRect {
         for (suffix, times) in [("@\(Int(scale))x", Double(scale)), ("@3x", 3), ("@2x", 2), ("", 1)] {
             for type in type.isEmpty ? ["png", "jpg", "jpeg"] : [type] {
                 guard let data = try? Data(contentsOf: bundle.appendingPathComponent("\(stem)\(suffix).\(type)")) else { continue }
-                return data.withUnsafeBytes { sr_image_create_encoded($0.baseAddress, data.count, times) }
+                return data.withUnsafeBytes { sr_image_create_encoded_soon($0.baseAddress, data.count, times) }
             }
         }
         return nil
@@ -1024,7 +1157,7 @@ extension SrRect {
         }
         guard let best = files.min(by: { abs($0.1 - Double(scale)) < abs($1.1 - Double(scale)) }),
               let data = try? Data(contentsOf: set.appendingPathComponent(best.0)) else { return nil }
-        return data.withUnsafeBytes { sr_image_create_encoded($0.baseAddress, data.count, best.1) }
+        return data.withUnsafeBytes { sr_image_create_encoded_soon($0.baseAddress, data.count, best.1) }
     }
     func size(_ name: String) -> CGSize? {
         image(name).map { let s = sr_image_size($0); return CGSize(width: s.width, height: s.height) }

@@ -17,7 +17,7 @@ extension IntentResult {
     do {
       // What the result opens runs next, as when Apple's system runs the intent.
       var next: (any AppIntent)? = intent
-      while let one = next { _IntentWatchers.willRun(one); next = (try await one.perform() as? any _ResultThatOpens)?.opensIntent }
+      while let one = next { _IntentWatchers.willRun(one); next = try await _IntentProgress.$running.withValue(Progress(totalUnitCount: 0)) { (try await one.perform() as? any _ResultThatOpens)?.opensIntent } }
     } catch { FileHandle.standardError.write(Data("\(type(of: intent)) failed: \(error)\n".utf8)) }
   }
 }

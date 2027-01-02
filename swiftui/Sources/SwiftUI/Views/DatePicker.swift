@@ -10,6 +10,7 @@ private struct DatePickerStyleKey: EnvironmentKey { static var defaultValue: Any
 extension EnvironmentValues { var datePickerStyle: AnyDatePickerStyle { get { self[DatePickerStyleKey.self] } set { self[DatePickerStyleKey.self] = newValue } } }
 
 public struct DatePicker<Label: View>: View {
+    public typealias Components = DatePickerComponents
     @Binding var selection: Date
     let range: ClosedRange<Date>, components: DatePickerComponents, label: Label
     @State private var showsDate = false

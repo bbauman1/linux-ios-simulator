@@ -36,7 +36,7 @@ public class CKContainer: NSObject, @unchecked Sendable {
     nonisolated(unsafe) private static var stores: [String: [CKDatabase.Scope: Store]] = [:]
     private static let lock = NSLock()
 
-    public init(identifier containerIdentifier: String) {
+    public required init(identifier containerIdentifier: String) {
         self.containerIdentifier = containerIdentifier
         let name = containerIdentifier.replacingOccurrences(of: "/", with: "_")
         let stores = Self.lock.withLock {
@@ -47,7 +47,12 @@ public class CKContainer: NSObject, @unchecked Sendable {
         }
         publicCloudDatabase = CKDatabase(stores[.public]!); privateCloudDatabase = CKDatabase(stores[.private]!); sharedCloudDatabase = CKDatabase(stores[.shared]!)
     }
-    private static let shared = CKContainer(identifier: "iCloud." + (Bundle.main.bundleIdentifier ?? "app"))
+    /// The first container in the app's entitlements, which simbuild puts into the app.
+    static func main(of app: Bundle) -> String {
+        let entitlements = NSDictionary(contentsOf: app.bundleURL.appendingPathComponent("archived-expanded-entitlements.xcent"))
+        return (entitlements?["com.apple.developer.icloud-container-identifiers"] as? [String])?.first ?? "iCloud." + (app.bundleIdentifier ?? "app")
+    }
+    private static let shared = CKContainer(identifier: main(of: .main))
     public class func `default`() -> CKContainer { shared }
     public func database(with scope: CKDatabase.Scope) -> CKDatabase {
         switch scope {

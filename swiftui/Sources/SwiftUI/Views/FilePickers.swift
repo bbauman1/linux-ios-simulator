@@ -31,10 +31,12 @@ extension ReferenceFileDocument { public static var writableContentTypes: [UTTyp
 public struct FileDocumentReadConfiguration { public let contentType: UTType, file: FileWrapper }
 public struct FileDocumentWriteConfiguration { public let contentType: UTType, existingFile: FileWrapper? }
 
+/// The type of a file, or of a folder that is one document. `UTType(filenameExtension:)` only looks for files.
+func fileType(_ ending: String) -> UTType? { UTType(tag: ending, tagClass: .filenameExtension, conformingTo: nil) }
 /// The name for a new file, with the ending of its type.
 func fileName(_ name: String?, _ type: UTType) -> String {
     let name = name.flatMap { $0.isEmpty ? nil : $0 } ?? "Untitled"
-    guard let ending = type.preferredFilenameExtension, UTType(filenameExtension: (name as NSString).pathExtension)?.conforms(to: type) != true else { return name }
+    guard let ending = type.preferredFilenameExtension, fileType((name as NSString).pathExtension)?.conforms(to: type) != true else { return name }
     return name + "." + ending
 }
 struct FileEntry: Identifiable {
@@ -42,7 +44,7 @@ struct FileEntry: Identifiable {
     var id: String { url.path }
     /// A folder that the app reads as one document.
     func isPackage(for types: [UTType]) -> Bool {
-        guard isFolder, let type = UTType(filenameExtension: url.pathExtension) else { return false }
+        guard isFolder, let type = fileType(url.pathExtension) else { return false }
         return types.contains { type.conforms(to: $0) }
     }
     var type: UTType? { isFolder ? .folder : UTType(filenameExtension: url.pathExtension) }
@@ -125,7 +127,7 @@ struct FileFolder: View {
                 } else {
                     Button {
                         if !isMultiple { finish([entry.url]) } else if chosen.remove(entry.id) == nil { chosen.insert(entry.id) }
-                    } label: { label(entry) }.buttonStyle(.plain).disabled(!isChoice(entry)).opacity(isChoice(entry) ? 1 : 0.4)
+                    } label: { label(entry) }.buttonStyle(.plainRow).disabled(!isChoice(entry)).opacity(isChoice(entry) ? 1 : 0.4)
                         .contextMenu { if let menu = launchTexts.menu { menu([entry.url]) } }
                 }
             }

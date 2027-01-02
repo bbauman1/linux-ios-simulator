@@ -217,7 +217,7 @@ private func value<R: IntentResult>(of result: R) -> Any? { result.value }
 private func finish(_ intent: some AppIntent) async throws -> (dialog: String?, value: String?) {
   await _IntentWatchers.willRun(intent)
   let result: any IntentResult
-  do { result = try await intent.perform() } catch let error as AppIntentError {
+  do { result = try await _IntentProgress.$running.withValue(Progress(totalUnitCount: 0)) { try await intent.perform() } } catch let error as AppIntentError {
     guard let next = error.next else { if let said = error.dialog { throw _ShortcutProblem(String(localized: said.full)) }; throw error }
     try await next(); return (error.dialog.map { String(localized: $0.full) }, nil)
   }

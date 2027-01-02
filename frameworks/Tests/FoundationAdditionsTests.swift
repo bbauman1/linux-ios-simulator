@@ -65,6 +65,11 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
   /// Names that Foundation has too. If a module declares them again, code that uses them doesn't compile.
   static func names() {
     same([NSNotification.Name.NSCalendarDayChanged, .NSSystemClockDidChange].map(\.rawValue), ["NSCalendarDayChangedNotification", "NSSystemClockDidChangeNotification"], "names of notifications")
+    var number = Decimal(string: "-12.34")!
+    same([Int(number._exponent), Int(number._length), Int(number._isNegative), Int(number._mantissa.0)], [-2, 1, 1, 1234], "parts of a decimal number")
+    number._isNegative = 0; number._exponent = -1
+    same(number, Decimal(string: "123.4")!, "a decimal number with other parts")
+    same(Decimal(_exponent: 1, _length: 1, _isNegative: 1, _isCompact: 1, _reserved: 0, _mantissa: (7, 0, 0, 0, 0, 0, 0, 0)), -70, "a decimal number made of parts")
     same(NSExceptionName.decimalNumberExactnessException.rawValue, "NSDecimalNumberExactnessException", "name of an exception"); same(NSString.EnumerationOptions.localized.rawValue, 1 << 10, "an option")
   }
   static func localization() throws {
@@ -146,6 +151,8 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     box.set(1); undo.setActionName("Change"); check(undo.canUndo && undo.groupingLevel == 1, "a group opens by itself"); same(undo.undoMenuItemTitle, "Undo Change", "title")
     undo.undo(); same(box.value, 0, "undone"); check(!undo.canUndo && undo.canRedo, "can redo"); same(undo.redoActionName, "Change", "redo name")
     undo.redo(); same(box.value, 1, "redone"); undo.undo(); box.set(7); check(!undo.canRedo, "a new change ends redo")
+    nonisolated(unsafe) var asks = 0; let button = NotificationCenter.default.addObserver(forName: .NSUndoManagerCheckpoint, object: undo, queue: nil) { note in asks += 1; _ = (note.object as! UndoManager).canRedo }
+    _ = undo.canRedo; same(asks, 1, "an observer that asks again is told once"); NotificationCenter.default.removeObserver(button)
     RunLoop.main.run(until: Date().addingTimeInterval(0.02)); same(undo.groupingLevel, 0, "closed at the end of the event")
     box.set(8); RunLoop.main.run(until: Date().addingTimeInterval(0.02)); undo.undo(); same(box.value, 7, "one event at a time"); undo.undo(); same(box.value, 0, "then the one before")
     undo.groupsByEvent = false; undo.removeAllActions()
@@ -184,6 +191,7 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     try! FileManager.default.removeItem(at: place)
     check((try? URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale)) == nil, "a file that is gone")
     let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.a")!
+    check(group.path().hasSuffix(group.path) || group.path() == group.path + "/", "the shared folder has no characters that a URL writes differently")
     check(FileManager.default.fileExists(atPath: group.path) && FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "../x") == nil, "shared folder")
     let file = group.appendingPathComponent("f"), other = Presenter(file), own = Presenter(file)
     NSFileCoordinator.addFilePresenter(other); NSFileCoordinator.addFilePresenter(own)
@@ -219,6 +227,13 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     check(pthread_mutex_lock(&mutex) == 0 && pthread_mutex_trylock(&mutex) == 0, "recursive")
   }
 
+  static func serialQueues() async {
+    let store = QueueStore()
+    await withTaskGroup(of: Void.self) { group in for _ in 0..<100 { group.addTask { await store.add() } } }
+    same(await store.count, 100, "an actor on a serial queue"); same(store.countOnQueue(), 100, "an actor from its queue")
+    let set: NSSet? = ["a", "b", "a"], growing: NSMutableSet = [1, 2]; growing.add(3)
+    same([set!.count, growing.count], [2, 3], "sets from a list")
+  }
   static func process() async {
     same(ProcessInfo.processInfo.thermalState, .nominal, "thermal state"); check(!ProcessInfo.processInfo.isLowPowerModeEnabled, "low power")
     same(wait { ProcessInfo.processInfo.performExpiringActivity(withReason: "test", using: $0) }, false, "expiring activity")
@@ -233,7 +248,7 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
   }
 
   @MainActor static func main() async throws {
-    formatters(); names(); try localization(); try markdown(); try detector(); undo(); collections(); threads(); try files(); try await sharing(); await process()
+    formatters(); names(); try localization(); try markdown(); try detector(); undo(); collections(); threads(); try files(); try await sharing(); await process(); await serialQueues()
     var size = 0; check(sysctlbyname("hw.machine", nil, &size, nil, 0) == 0 && size > 1, "sysctlbyname without Darwin")
     let plain = Data(String(repeating: "compress me ", count: 5000).utf8) as NSData
     check((try plain.compressed(using: .zlib)).length < 1000, "compressed"); check(try plain.compressed(using: .zlib).decompressed(using: .zlib) == plain, "decompressed"); check((try? plain.decompressed(using: .zlib)) == nil, "not compressed data")
@@ -264,6 +279,10 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     var lines: [String] = []; for try await line in bytes.lines { lines.append(line); if lines.count == 1 { same(server.sentAll, false, "first line before the end"); server.finish() } }
     same(lines, ["one", "två", "three"], "lines")
     do { _ = try await URLSession.shared.bytes(from: URL(string: "http://127.0.0.1:1/")!); check(false, "no server") } catch { check(error is URLError, "no server: \(error)") }
+    // Nothing that was cut off can go on. iOS says "unsupported URL" when it gets data that it can't use.
+    do { _ = try await URLSession.shared.download(resumeFrom: Data([1]), delegate: nil); check(false, "no data to resume from") } catch { check((error as? URLError)?.code == .unsupportedURL, "resumed download: \(error)") }
+    let resumed: (any Error)? = await withCheckedContinuation { done in URLSession.shared.uploadTask(withResumeData: Data()) { done.resume(returning: $2) }.resume() }
+    check((resumed as? URLError)?.code == .unsupportedURL, "resumed upload: \(String(describing: resumed))")
     let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString); try Data("a\r\nb\n\nc".utf8).write(to: file)
     var read: [String] = []; for try await line in file.lines { read.append(line) }; same(read, ["a", "b", "c"], "lines of a file")
     let defaults = UserDefaults(suiteName: "sim.changes")!, changes = Changes()
@@ -349,6 +368,15 @@ same([Bird(name: "é"), Bird(name: "f"), Bird(name: "e")].sorted(using: SortDesc
     var moved = true; check(try URL(resolvingBookmarkData: mark, options: .withoutUI, relativeTo: nil, bookmarkDataIsStale: &moved).lastPathComponent == "a.txt" && !moved, "bookmark")
     try FileManager.default.moveItem(at: book, to: renamed); check(try URL(resolvingBookmarkData: mark, bookmarkDataIsStale: &moved).lastPathComponent == "b.txt" && moved, "bookmark of a renamed file")
     try FileManager.default.removeItem(at: shelf); check((try? URL(resolvingBookmarkData: mark, bookmarkDataIsStale: &moved)) == nil, "bookmark of nothing")
+do {
+  var opposite = CharacterSet.alphanumerics.inverted; opposite.remove("_"); opposite.insert(charactersIn: "xy")
+  check(opposite.contains("x") && opposite.contains("#") && !opposite.contains("_") && !opposite.contains("a"), "the opposite of a built-in set can be changed")
+  check(!CharacterSet.alphanumerics.inverted.contains("x"), "and the built-in one stays as it was")
+  same(try URL("https://a.b/c", strategy: .url).path, "/c", "an address by strategy"); check((try? URL("/only/a/path", strategy: .url)) == nil, "an address without a host")
+  same(try URL("http://q.r", strategy: .url.port(.defaultValue(80))).port, 80, "a part with a value for when it is missing")
+  let file = FileManager.default.temporaryDirectory.appendingPathComponent("named-\(UUID().uuidString)"); try Data("x".utf8).write(to: file)
+  same(NSURL.resourceValues(forKeys: [.nameKey], fromBookmarkData: try file.bookmarkData())?[.nameKey] as? String, file.lastPathComponent, "a bookmark's name"); try FileManager.default.removeItem(at: file)
+}
 let reader = NumberFormatter(); reader.numberStyle = .decimal; reader.locale = Locale(identifier: "en_US")
 for (text, value, length) in [("1,234.5", 1234.5, 7), ("12abc", 12, 2), ("1.2.3", 1.2, 3)] {
   var object: AnyObject?, range = NSRange(location: 0, length: text.utf16.count)
@@ -398,3 +426,11 @@ private final class ServiceWatcher: NSObject, NetServiceDelegate, NetServiceBrow
   func netServiceBrowserDidStopSearch(_ browser: NetServiceBrowser) { log.append("stopped") }
 }
 private func waitAMoment() { RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1)) }
+
+private actor QueueStore {
+  private let queue = DispatchSerialQueue(label: "store", qos: .utility)
+  nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
+  private(set) var count = 0
+  func add() { dispatchPrecondition(condition: .onQueue(queue)); count += 1 }
+  nonisolated func countOnQueue() -> Int { queue.sync { assumeIsolated { $0.count } } }
+}

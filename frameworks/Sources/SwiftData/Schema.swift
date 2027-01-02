@@ -18,7 +18,7 @@ public final class Schema: @unchecked Sendable, Hashable, CustomDebugStringConve
       let next = waiting.removeFirst()
       if found.contains(where: { $0 === next }) { continue }
       precondition(!found.contains { $0.name == next.name }, "Two models in one schema are called \(next.name).")
-      found.append(next); waiting += next.properties.compactMap { $0.target.map(EntityInfo.of) }
+      found.append(next); if let base = next.base { waiting.append(base) }; waiting += next.properties.compactMap { $0.target.map(EntityInfo.of) }
     }
     models = found; self.version = version
   }
@@ -39,6 +39,8 @@ public final class Schema: @unchecked Sendable, Hashable, CustomDebugStringConve
     public var relationships: Set<Relationship> { Set(info.properties.compactMap(\.describedRelationship)) }
     public var relationshipsByName: [String: Relationship] { Dictionary(uniqueKeysWithValues: relationships.map { ($0.name, $0) }) }
     public var uniquenessConstraints: [[String]] { info.unique }
+    public var superentity: Entity? { info.base.map(Entity.init) }
+    public var superentityName: String? { info.base?.name }
     public static func == (a: Entity, b: Entity) -> Bool { a.info === b.info }
     public func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(info)) }
   }
@@ -167,7 +169,7 @@ final class PropertyInfo: @unchecked Sendable {
   /// The property at the other end, named by either side, or the only one that fits.
   private(set) lazy var inverse: PropertyInfo? = EntityInfo.locked {
     guard let target, let owner else { return nil }
-    let others = EntityInfo.of(target).properties.filter { $0.target.map(ObjectIdentifier.init) == ObjectIdentifier(owner.type) }
+    let others = EntityInfo.of(target).properties.filter { $0.target.map(ObjectIdentifier.init) == ObjectIdentifier(owner.type) || $0.target.map { owner.isA($0) } == true }
     if let path = relationship?.inverseKeyPath { return others.first { $0.path == path } }
     if let named = others.first(where: { $0.relationship?.inverseKeyPath == path }) { return named }
     let mine = owner.properties.filter { $0.target.map(ObjectIdentifier.init) == ObjectIdentifier(target) && $0.relationship?.inverseKeyPath == nil }
@@ -193,6 +195,9 @@ final class EntityInfo: @unchecked Sendable {
       let info = EntityInfo(type); known[ObjectIdentifier(type)] = info; return info
     }
   }
+  /// The model that this one inherits from
+  var base: EntityInfo? { (_getSuperclass(type) as? any PersistentModel.Type).map(EntityInfo.of) }
+  func isA(_ other: any PersistentModel.Type) -> Bool { func open<T: PersistentModel>(_: T.Type) -> Bool { type is T.Type }; return open(other) }
   private init(_ type: any PersistentModel.Type) {
     self.type = type; name = Self.name(type); let all = type.schemaMetadata.map(\.info); properties = all
     byName = Dictionary(uniqueKeysWithValues: all.map { ($0.name, $0) })

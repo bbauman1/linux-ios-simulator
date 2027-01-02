@@ -101,12 +101,19 @@ final class Delegate: UIResponder, UIApplicationDelegate {
         let layer = CALayer(); layer.opacity = 0.5
         check(opacity(of: layer) == 0.5, "a value of an unknown object")
         check(made(NSObject.self) != nil, "an object of an unknown class")
+        let kind: AnyClass = Screen.self
+        check(kind.isSubclass(of: NSObject.self) && kind.isSubclass(of: Screen.self) && !NSObject.isSubclass(of: Screen.self), "classes and their superclasses")
         check(!(Editor() as UIView).canBecomeFirstResponder, "an override in an extension with a condition")
         UIView().watchAll(screen)
         let number = NSNumber(value: 0.25)
         check(unsafeBitCast(Unmanaged.passUnretained(number).toOpaque(), to: AnyObject.self).floatValue == 0.25, "a number known only by its address")
         let error: any Error = CocoaError(.fileNoSuchFile)
         check(String(format: "%@ %d", error as CVarArg, 3 as CVarArg).hasSuffix(" 3"), "an error in a text")
+
+        let block: @convention(block) (Int) -> [NSNumber]? = { [NSNumber(value: $0)] }
+        check(block(3)?.first == 3, "a block with Swift's types")
+        if let months = DateFormatter().shortMonthSymbols { check(months.count == 12, "names that may be missing on Apple's") }
+        let secondary = UITapGestureRecognizer(); check(secondary.buttonMaskRequired == .primary, "a tap's button")
 
         UIApplicationMain(CommandLine.argc, CommandLine.unsafeArgv, nil, NSStringFromClass(Delegate.self))
     }

@@ -32,6 +32,25 @@ extension NSTextStorage {
     public func addAttribute(_ name: NSAttributedString.Key, value: Any, range r: NSRange) { addAttributes([name: value], range: r) }
     public func removeAttribute(_ name: NSAttributedString.Key, range r: NSRange) { so_attributed_remove(_o, _ns(name.rawValue), range(r)) }
 }
+/// The text of a storage, as Foundation's own class: changes to it change the storage. It reads the text again when the storage has another length.
+private final class StorageText: NSMutableString {
+    private var storage: NSTextStorage!, text = NSString()
+    init(_ storage: NSTextStorage) { super.init(capacity: 0); self.storage = storage; read() }
+    required init?(coder: NSCoder) { super.init(capacity: 0) }
+    required init(capacity: Int) { super.init(capacity: capacity) }
+    required init(string: String) { super.init(capacity: 0) }
+    required init(characters: UnsafePointer<unichar>, length: Int) { super.init(capacity: 0) }
+    required init(unicodeScalarLiteral value: StaticString) { super.init(capacity: 0) }
+    required init(extendedGraphemeClusterLiteral value: StaticString) { super.init(capacity: 0) }
+    required init(stringLiteral value: StaticString) { super.init(capacity: 0) }
+    private func read() { text = _attributed(storage._o).string as NSString }
+    private func fresh() -> NSString { if storage != nil, text.length != storage.length { read() }; return text }
+    override var length: Int { fresh().length }
+    override func character(at index: Int) -> unichar { fresh().character(at: index) }
+    override func replaceCharacters(in r: NSRange, with s: String) { so_attributed_replace(storage._o, SORange(a: r.location, b: r.length), _ns(s)); read() }
+}
+extension NSTextStorage { public var mutableString: NSMutableString { StorageText(self) } }
+
 
 /// As UITextExtras.m does it for Objective-C: a paragraph has the style of its first character, and an attachment belongs to its own character.
 private protocol Fixable: AnyObject {

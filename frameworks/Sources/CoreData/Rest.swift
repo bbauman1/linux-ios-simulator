@@ -28,7 +28,6 @@ extension NSManagedObjectContext {
   /// Contexts always see the newest saved state here, as unpinned ones do.
   public func setQueryGenerationFrom(_ a: NSQueryGenerationToken?) throws { _idle() }
 #if !SIM_OBJC_RUNTIME // NSObject has it
-  public static func new() -> Self { _missing("new") }
 #endif
   public func lock() { _idle() }
   public func tryLock() -> Bool { _idle(); return false }
@@ -103,19 +102,19 @@ extension NSPersistentStoreCoordinator {
   public static var registeredStoreTypes: [String : NSValue] { [:] }
   public static func registerStoreClass(_ a: AnyClass?, type: NSPersistentStore.StoreType) { _idle() }
   public static func registerStoreClass(_ a: AnyClass?, forStoreType: String) { _idle() }
-  public func migratePersistentStore(_ a: NSPersistentStore, to: URL, options: [AnyHashable : Any]? = nil, type: NSPersistentStore.StoreType) throws -> NSPersistentStore { throw _unavailable() }
-  public func replacePersistentStore(at: URL, destinationOptions: [AnyHashable : Any]? = nil, withPersistentStoreFrom: URL, sourceOptions: [AnyHashable : Any]? = nil, type: NSPersistentStore.StoreType) throws { throw _unavailable() }
-  public static func setMetadata(_ a: [String : Any]?, type: NSPersistentStore.StoreType, at: URL, options: [AnyHashable : Any]? = nil) throws { throw _unavailable() }
-  public static func setMetadata(_ a: [String : Any]?, forPersistentStoreOfType: String, at: URL, options: [AnyHashable : Any]? = nil) throws { throw _unavailable() }
-  public func finishDeferredLightweightMigrationTask() throws { throw _unavailable() }
-  public func finishDeferredLightweightMigration() throws { throw _unavailable() }
-  public func execute(_ a: NSPersistentStoreRequest, with: NSManagedObjectContext) throws -> Any { throw _unavailable() }
-  public func currentPersistentHistoryToken(fromStores: [Any]? = nil) -> NSPersistentHistoryToken? { _idle(); return nil }
+  @discardableResult public func migratePersistentStore(_ store: NSPersistentStore, to url: URL, options: [AnyHashable : Any]? = nil, type: NSPersistentStore.StoreType) throws -> NSPersistentStore { try migratePersistentStore(store, to: url, options: options, withType: type.rawValue) }
+  public func replacePersistentStore(at url: URL, destinationOptions: [AnyHashable : Any]? = nil, withPersistentStoreFrom source: URL, sourceOptions: [AnyHashable : Any]? = nil, type: NSPersistentStore.StoreType) throws { try replacePersistentStore(at: url, destinationOptions: destinationOptions, withPersistentStoreFrom: source, sourceOptions: sourceOptions, ofType: type.rawValue) }
+  public static func setMetadata(_ a: [String : Any]?, type: NSPersistentStore.StoreType, at url: URL, options: [AnyHashable : Any]? = nil) throws { try setMetadata(a, forPersistentStoreOfType: type.rawValue, at: url, options: options) }
+  public static func setMetadata(_ a: [String : Any]?, forPersistentStoreOfType: String, at url: URL, options: [AnyHashable : Any]? = nil) throws { try StoreLayout.write(try SQLiteFile(url.path), a ?? [:]) }
+  /// Migrations are never put off here.
+  public func finishDeferredLightweightMigrationTask() throws {}
+  public func finishDeferredLightweightMigration() throws {}
+  public func execute(_ request: NSPersistentStoreRequest, with context: NSManagedObjectContext) throws -> Any { if let request = request as? _NSFetchRequestBase { return try context.results(request) }; return try context.execute(request) }
   public static func elementsDerived(fromExternalRecordAt: URL) -> [AnyHashable : Any] { _idle(); return [:] }
-  public static func metadataForPersistentStore(with: URL) throws -> [AnyHashable : Any] { throw _unavailable() }
-  public static func metadataForPersistentStore(ofType: String? = nil, at: URL) throws -> [String : Any] { throw _unavailable() }
+  public static func metadataForPersistentStore(with url: URL) throws -> [AnyHashable : Any] { try metadataForPersistentStore(ofType: NSSQLiteStoreType, at: url, options: nil) }
+  public static func metadataForPersistentStore(ofType type: String?, at url: URL) throws -> [String : Any] { try metadataForPersistentStore(ofType: type ?? NSSQLiteStoreType, at: url, options: nil) }
   public static func removeUbiquitousContentAndPersistentStore(at: URL, options: [AnyHashable : Any]? = nil) throws { throw _unavailable() }
-  public static func setMetadata(_ a: [String : Any]?, forPersistentStoreOfType: String? = nil, at: URL) throws { throw _unavailable() }
+  public static func setMetadata(_ a: [String : Any]?, forPersistentStoreOfType type: String?, at url: URL) throws { try setMetadata(a, forPersistentStoreOfType: type ?? NSSQLiteStoreType, at: url, options: nil) }
   public func importStore(withIdentifier: String? = nil, fromExternalRecordsDirectoryAt: URL, to: URL, options: [AnyHashable : Any]? = nil, ofType: String) throws -> NSPersistentStore { throw _unavailable() }
   public func tryLock() -> Bool { _idle(); return false }
   public func unlock() { _idle() }
@@ -243,8 +242,8 @@ public struct NSPersistentCloudKitContainerSchemaInitializationOptions: OptionSe
 }
 open class NSPersistentCloudKitContainerEventRequest: NSPersistentStoreRequest, @unchecked Sendable {
   open var resultType: NSPersistentCloudKitContainerEventResult.ResultType = .events
-  public static func fetchEvents(after: Date) -> Self { _missing("fetchEvents") }
-  public static func fetchEvents(after: NSPersistentCloudKitContainer.Event? = nil) -> Self { _missing("fetchEvents") }
+  public static func fetchEvents(after: Date) -> NSPersistentCloudKitContainerEventRequest { NSPersistentCloudKitContainerEventRequest() }
+  public static func fetchEvents(after: NSPersistentCloudKitContainer.Event?) -> NSPersistentCloudKitContainerEventRequest { NSPersistentCloudKitContainerEventRequest() }
 }
 open class NSPersistentCloudKitContainerEventResult: NSPersistentStoreResult, @unchecked Sendable {
   open var result: Any? = nil
@@ -258,62 +257,7 @@ extension NSPersistentCloudKitContainer { public struct EventChangedMessage: @un
   private var _event: NSPersistentCloudKitContainer.Event?; public var event: NSPersistentCloudKitContainer.Event { get { _event ?? NSPersistentCloudKitContainer.Event() } set { _event = newValue } }
   init() {}
 } }
-open class NSPersistentHistoryToken: NSObject, @unchecked Sendable {
-}
-open class NSPersistentHistoryChangeRequest: NSPersistentStoreRequest, @unchecked Sendable {
-  open var resultType: NSPersistentHistoryResultType = .statusOnly
-  open var token: NSPersistentHistoryToken? = nil
-  public static func fetchHistory(after: Date) -> Self { _missing("fetchHistory") }
-  public static func fetchHistory(after: NSPersistentHistoryToken? = nil) -> Self { _missing("fetchHistory") }
-  public static func fetchHistory(after: NSPersistentHistoryTransaction? = nil) -> Self { _missing("fetchHistory") }
-  public static func deleteHistory(before: Date) -> Self { _missing("deleteHistory") }
-  public static func deleteHistory(before: NSPersistentHistoryToken? = nil) -> Self { _missing("deleteHistory") }
-  public static func deleteHistory(before: NSPersistentHistoryTransaction? = nil) -> Self { _missing("deleteHistory") }
-}
-open class NSPersistentHistoryResult: NSPersistentStoreResult, @unchecked Sendable {
-  open var result: Any? = nil
-  open var resultType: NSPersistentHistoryResultType = .statusOnly
-}
-public enum NSPersistentHistoryResultType: Int, Sendable {
-  case statusOnly = 0
-  case count = 2
-  case objectIDs = 1
-  case transactionsAndChanges = 5
-  case transactionsOnly = 3
-  case changesOnly = 4
-}
-open class NSPersistentHistoryTransaction: NSObject, @unchecked Sendable {
-  public static var entityDescription: NSEntityDescription? { nil }
-  open var author: String? = nil
-  open var bundleID: String = ""
-  open var changes: [NSPersistentHistoryChange]? = nil
-  open var contextName: String? = nil
-  open var processID: String = ""
-  open var storeID: String = ""
-  open var timestamp: Date = Date(timeIntervalSince1970: 0)
-  private var _token: NSPersistentHistoryToken?; open var token: NSPersistentHistoryToken { get { if let it = _token { return it }; let it: NSPersistentHistoryToken = NSPersistentHistoryToken(); _token = it; return it } set { _token = newValue } }
-  open var transactionNumber: Int64 = 0
-  open func objectIDNotification() -> Notification { _missing("objectIDNotification") }
-  public static func entityDescription(with: NSManagedObjectContext) -> NSEntityDescription? { _idle(); return nil }
-}
-open class NSPersistentHistoryChange: NSObject, @unchecked Sendable {
-  public static var entityDescription: NSEntityDescription? { nil }
-  open var changeID: Int64 = 0
-  open var changeType: NSPersistentHistoryChangeType = .delete
-  open var tombstone: [AnyHashable : Any]? = nil
-  open var transaction: NSPersistentHistoryTransaction? = nil
-  open var updatedProperties: Set<NSPropertyDescription>? = nil
-  public static func entityDescription(with: NSManagedObjectContext) -> NSEntityDescription? { _idle(); return nil }
-}
-public enum NSPersistentHistoryChangeType: Int, Sendable {
-  case delete = 2
-  case insert = 0
-  case update = 1
-}
 extension NSMergePolicy {
-  public func resolve(mergeConflicts: [Any]) throws { throw _unavailable() }
-  public func resolve(constraintConflicts: [NSConstraintConflict]) throws { throw _unavailable() }
-  public func resolve(optimisticLockingConflicts: [NSMergeConflict]) throws { throw _unavailable() }
 }
 open class NSQueryGenerationToken: NSObject, @unchecked Sendable {
   public static let current: NSQueryGenerationToken = NSQueryGenerationToken()

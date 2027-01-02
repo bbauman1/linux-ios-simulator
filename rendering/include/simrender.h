@@ -107,14 +107,26 @@ SR_API bool sr_path_contains(const SrPath *, SrPoint, bool even_odd);
 SR_API SrPath *sr_path_copy_stroked(const SrPath *, double width, SrLineCap, SrLineJoin, double miter_limit);
 SR_API SrPath *sr_path_copy_dashed(const SrPath *, double phase, const double *lengths, int32_t count);
 SR_API SrPath *sr_path_copy_trimmed(const SrPath *, double start, double end);  // 0...1 by length
-SR_API SrPath *sr_path_copy_op(const SrPath *, const SrPath *, SrPathOp);
+// The fill rule says what is inside the two. The result fills the same by either rule.
+SR_API SrPath *sr_path_copy_op_rule(const SrPath *, const SrPath *, SrPathOp, bool even_odd);
+SR_API SrPath *sr_path_copy_op(const SrPath *, const SrPath *, SrPathOp);  // by the winding rule
 typedef void (*SrPathVisitor)(void *user, SrPathElement, const SrPoint *points);
 SR_API void sr_path_visit(const SrPath *, SrPathVisitor, void *user);
 
 // ----------------------------------------------------------------- images
 // RGBA, 8 bits per channel. `scale` is pixels per point.
 SR_API SrImage *sr_image_create_rgba(const void *pixels, int32_t width, int32_t height, int64_t bytes_per_row, bool premultiplied, double scale);
+typedef enum { SR_PIXELS_RGBA = 0, SR_PIXELS_RGBX, SR_PIXELS_BGRA, SR_PIXELS_BGRX, SR_PIXELS_ALPHA, SR_PIXELS_GRAY,
+               SR_PIXELS_DISPLAY_P3 = 16 } SrPixelFormat;  // in memory order; premultiplied. Add the last one for pixels in Display P3 instead of sRGB
+// The same for other formats, which are turned into RGBA on all cores. Without SR_PIXELS_DISPLAY_P3.
+SR_API SrImage *sr_image_create_pixels(const void *pixels, int32_t width, int32_t height, int64_t bytes_per_row, SrPixelFormat, double scale);
+// Triangles in space, three corners each, with four samples a pixel. `x` and `y` count samples, so they go to twice the size. A larger depth is nearer.
+// Colors are premultiplied, 0 to 1. Triangles that can be seen through are mixed from the back to the front, after the solid ones.
+typedef struct { float x, y, depth, unused, color[4]; } SrCorner;
+SR_API SrImage *sr_image_create_triangles(const SrCorner *, size_t count, int32_t width, int32_t height, double scale);
 SR_API SrImage *sr_image_create_encoded(const void *data, size_t length, double scale);  // PNG, JPEG, WebP, HEIC, AVIF, TIFF, BMP, ICO; pixels as stored
+// The same, and its pixels are worked out on another core until something needs them. Empty if it turns out that the file is broken.
+SR_API SrImage *sr_image_create_encoded_soon(const void *data, size_t length, double scale);
 // The Exif orientation of encoded data, 1 (upright) to 8. 0 if it is not an image.
 SR_API int32_t sr_image_encoded_orientation(const void *data, size_t length);
 SR_API SrImage *sr_image_create_subimage(const SrImage *, SrRect pixel_rect);
@@ -222,6 +234,10 @@ SR_API void sr_pdf_add_page(SrPdf *, const SrPicture *, SrSize);  // a null pict
 SR_API bool sr_pdf_finish(SrPdf *, void (*write)(void *user, const void *bytes, size_t count), void *user);
 // A context that owns pixels, transparent at first.
 SR_API SrContext *sr_context_create_bitmap(int32_t pixel_width, int32_t pixel_height, double scale);
+// For a context over the caller's pixels: the caller also writes them itself, so that an image of them has to look at them anew.
+SR_API void sr_context_shares_pixels(SrContext *);
+// The context's own pixels for a caller that reads or writes them, which then counts as above. They stay in place from then on.
+SR_API void *sr_context_pixels(SrContext *);
 SR_API SrImage *sr_context_copy_image(SrContext *);  // bitmap contexts only
 // For a whole frame on the caller's memory, such as memory shared with another process: 8 bits each for red, green, blue and
 // alpha, premultiplied. Starts transparent, whatever is in the memory. Unlike sr_context_create_bitmap_on, it draws on several
@@ -236,9 +252,8 @@ typedef void (*SrDone)(void *user);
 SR_API SrContext *sr_context_create_later_on(void *pixels, int32_t pixel_width, int32_t pixel_height, int64_t bytes_per_row, double scale);
 SR_API void sr_context_draw_start(SrContext *, SrDone done, void *user);
 SR_API void sr_context_flush(SrContext *);  // bitmap contexts only; does nothing for the others
-// The same over the caller's pixels, which it draws on at once and which must outlive it: CGBitmapContextCreate.
-typedef enum { SR_PIXELS_RGBA = 0, SR_PIXELS_RGBX, SR_PIXELS_BGRA, SR_PIXELS_BGRX, SR_PIXELS_ALPHA, SR_PIXELS_GRAY,
-               SR_PIXELS_DISPLAY_P3 = 16 } SrPixelFormat;  // in memory order; premultiplied. Add the last one for pixels in Display P3 instead of sRGB
+// The same over the caller's pixels, which it draws on at once and which must outlive it: CGBitmapContextCreate. With NULL they are the
+// context's own, transparent at first, and an image of them takes no copy until something else is drawn.
 SR_API SrContext *sr_context_create_bitmap_on(void *pixels, int32_t pixel_width, int32_t pixel_height, int64_t bytes_per_row, SrPixelFormat, double scale);
 
 SR_API void sr_context_save(SrContext *);
@@ -365,7 +380,7 @@ SR_API void sr_context_fill_material(SrContext *, const SrPath *, bool even_odd,
 
 // Liquid Glass (UIGlassEffect, glassEffect(_:in:)): the shapes, over what is already drawn, with rim light, outline and
 // shadow. Draw contents on top. As with materials, pass `opacity` for fades instead of using a layer. In a recording it waits
-// for the pixels that the picture is drawn on. Under rotation, or when that picture is faded or tinted, it is a plain
+// for the pixels that the picture is drawn on. When that picture is faded or tinted, it is a plain
 // translucent fill. The layer tree has the same as SR_GLASS.
 typedef enum { SR_GLASS_NONE = 0, SR_GLASS_REGULAR = 1, SR_GLASS_CLEAR = 2,
                SR_GLASS_FROSTED = 3, /* alerts: like regular glass, but nothing behind it stays sharp */
@@ -385,6 +400,9 @@ typedef struct {
     // Matters only for capsules that are wider than high: SR_CORNER_CONTINUOUS eases their ends into the long sides, as in the
     // bars of iOS 27. SwiftUI's glassEffect(in: .capsule) has plain round ends. For a layer, SR_CORNER_CURVE says it.
     SrCornerCurve corner_curve;
+    // Any other shape, or NULL. The fields above then don't count. Its edge is lit and bends what lies behind it all around, as
+    // deep as the shape is thick.
+    const SrPath *outline;
 } SrGlassShape;
 typedef struct {
     SrGlass kind;
@@ -394,6 +412,7 @@ typedef struct {
     // SwiftUI draws the light along the edge of glass over what lies in it. Where that reaches the edge, draw the glass
     // with SR_GLASS_WITHOUT_LIGHT, then the contents, then the same shapes with SR_GLASS_ONLY_LIGHT.
     SrGlassLight light;
+    double blur;  // SwiftUI's .blur(radius:) around glass: the finished glass gets out of focus, and the page behind it doesn't
 } SrGlassStyle;
 // Keep one cache for each piece of glass (or group that flows together) from frame to frame, or pass NULL: the picture is
 // the same, but slower to make.
@@ -426,6 +445,9 @@ SR_API SrFont *sr_font_create_postscript(const char *name, double size);  // NUL
 // The same font with digits of equal width (monospacedDigitSystemFont,
 // Font.monospacedDigit()). Layouts and sr_font_advances follow it.
 SR_API SrFont *sr_font_copy_monospaced_digits(const SrFont *);
+// The same font with OpenType features such as "smcp", "onum" or "frac", on top of those it has. 0 turns one off, 1 on, and more chooses
+// one of several shapes. The last entry for a tag counts. Layouts follow it, and sr_font_advances for letters that stand alone.
+SR_API SrFont *sr_font_copy_with_features(const SrFont *, const char *const *tags, const int32_t *values, int32_t count);
 typedef struct {
     double size, ascent, descent, leading, cap_height, x_height, underline_position, underline_thickness;
 } SrFontMetrics;  // all positive points; UIFont.lineHeight = ascent + descent

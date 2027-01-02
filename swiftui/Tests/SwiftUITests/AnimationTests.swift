@@ -3,7 +3,7 @@ import Foundation
 import Testing
 
 /// A host and the animator that a screen would use, on a clock that the test sets.
-@MainActor private final class Player {
+@MainActor final class Player {
     let host: ViewHost, animator = Animator()
     init(_ host: ViewHost) { self.host = host; commit(at: 0) }
     func commit(at time: Double) { let tree = host.render(); animator.update(tree, animation: host.animation, at: time) }
@@ -407,6 +407,32 @@ import Testing
         player.commit(at: 2)
         #expect(abs((player.color(2.25).first?.frame.minX ?? 0) - end[0].frame.minX - 20) < 0.01)
         #expect(player.color(3.1).isEmpty)
+    }
+    /// The views have left by then, but the transition lays them out again with another size for each frame.
+    @Test func whatReadsItsSizeIsDrawnWhileItLeaves() {
+        struct Wider: ViewModifier, Animatable {
+            var animatableData: Double
+            func body(content: Content) -> some View { content.frame(width: 50 + animatableData * 50, height: 100) }
+        }
+        struct Example: View {
+            let model: Model
+            var body: some View {
+                ZStack {
+                    if model.isOn {
+                        GeometryReader { place in ScrollView { Color.red.frame(width: place.size.width, height: 40).animation(.linear, value: place.size.width) } }
+                            .transition(.modifier(active: Wider(animatableData: 0), identity: Wider(animatableData: 1)))
+                    }
+                }.frame(width: 100, height: 100)
+            }
+        }
+        let model = Model(), player = Player(ViewHost(size: CGSize(width: 200, height: 200), rootView: Example(model: model)))
+        model.isOn = true
+        player.commit(at: 0)
+        #expect(player.color(0.1).count == 1)
+        withAnimation(.linear(duration: 1)) { model.isOn = false }
+        player.commit(at: 1)
+        for part in 1...9 { #expect(player.color(1 + Double(part) / 10).count == 1) }
+        #expect(player.color(2.1).isEmpty)
     }
     private struct Dots: ViewModifier {
         var progress: Double

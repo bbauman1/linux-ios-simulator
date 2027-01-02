@@ -40,6 +40,7 @@ open class NSPersistentContainer: NSObject, @unchecked Sendable {
   }
   open func loadPersistentStores(completionHandler block: @escaping (NSPersistentStoreDescription, (any Error)?) -> Void) {
     for description in persistentStoreDescriptions {
+      if self is NSPersistentCloudKitContainer, description.options[NSPersistentHistoryTrackingKey] == nil { description.setOption(NSNumber(value: true), forKey: NSPersistentHistoryTrackingKey) }  // iCloud needs it
       if let url = description.url, description.type != NSInMemoryStoreType, url.path != "/dev/null" { try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true) }
       persistentStoreCoordinator.addPersistentStore(with: description, completionHandler: block)
     }

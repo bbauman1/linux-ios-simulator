@@ -76,6 +76,15 @@ _CA_FLAGS(AudioUnitRenderActionFlags) {
   kAudioUnitRenderAction_DoNotCheckRenderArgs _CA_NAME(unitRenderAction_DoNotCheckRenderArgs) = 1 << 9,
 };
 
+#ifdef __cplusplus
+typedef unsigned long AUHostTransportStateFlags; enum : unsigned long
+#else
+enum __attribute__((flag_enum, enum_extensibility(open))) AUHostTransportStateFlags : unsigned long; typedef enum AUHostTransportStateFlags AUHostTransportStateFlags; enum __attribute__((flag_enum, enum_extensibility(open))) AUHostTransportStateFlags : unsigned long
+#endif
+{
+  AUHostTransportStateChanged _CA_NAME(changed) = 1, AUHostTransportStateMoving _CA_NAME(moving) = 2, AUHostTransportStateRecording _CA_NAME(recording) = 4,
+  AUHostTransportStateCycling _CA_NAME(cycling) = 8,
+};
 typedef enum __attribute__((enum_extensibility(open))) AURenderEventType : uint8_t {
   AURenderEventParameter _CA_NAME(parameter) = 1, AURenderEventParameterRamp _CA_NAME(parameterRamp) = 2, AURenderEventMIDI _CA_NAME(MIDI) = 8,
   AURenderEventMIDISysEx _CA_NAME(midiSysEx) = 9, AURenderEventMIDIEventList _CA_NAME(midiEventList) = 10,

@@ -190,7 +190,7 @@ private struct ToggleButton: View {
                 .padding(EdgeInsets(top: 7, leading: 12, bottom: 7, trailing: 12))
                 .background(isOn ? AnyShapeStyle(_OpacityShapeStyle(base: TintShapeStyle(), value: 0.15)) : AnyShapeStyle(Color.clear), in: RoundedRectangle(cornerRadius: 7))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plainRow)
         .accessibilityValue(Text(verbatim: isOn ? "1" : "0"))
     }
 }
@@ -319,7 +319,8 @@ extension ProgressViewStyle where Self == CircularProgressViewStyle { public sta
 private struct ProgressStyleBody<S: ProgressViewStyle>: View {
     var box: StyleBox<S>
     let configuration: ProgressViewStyleConfiguration
-    var body: some View { box.style.makeBody(configuration: configuration) }
+    // A progress view inside has the standard look, or the style would go on inside itself.
+    var body: some View { box.style.makeBody(configuration: configuration).environment(\.progressViewStyle, nil) }
 }
 struct AnyProgressViewStyle { let make: @MainActor (ProgressViewStyleConfiguration) -> AnyView }
 private struct ProgressStyleKey: EnvironmentKey { static var defaultValue: AnyProgressViewStyle? { nil } }

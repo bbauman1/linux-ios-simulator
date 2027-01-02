@@ -36,6 +36,9 @@ class App: UIResponder, UIApplicationDelegate {
         check("no longer followed", bar.progress == 0.25 && bar.observedProgress == nil, bar.progress)
         check("levels", (UIWindow.Level.alert + 1).rawValue == 2001 && (UILayoutPriority.required - 1).rawValue == 999)
         check("size category", !UIContentSizeCategory.newValueUserInfoKey.isEmpty)
+        func change<T>(_ value: Int, _ block: (inout Int) -> T) -> (T, Int) { var value = value; return (block(&value), value) }
+        let before = change(1) { defer { $0 = 5 }; return $0 }, nested = change(2) { defer { $0 += [1, 2].map { $0 * 2 }.reduce(0, +) }; return $0 * 10 }
+        check("defer in a block", before == (1, 5) && nested == (20, 8))
         print(failures == 0 ? "passed" : "\(failures) failed"); exit(failures == 0 ? 0 : 1)
     }
 }

@@ -6,11 +6,17 @@ __attribute__((visibility("hidden"))) void *__wrap_objc_allocWithZone(const uint
   return __real_objc_allocWithZone(cls && cls[0] == 0x305 ? (const uintptr_t *)cls[1] : cls);
 }
 
-// [[class alloc] initWithFrame:frame configuration:settings], for the initializer in WebKit.swift
+// [[class alloc] init...], for the initializers in WebKit.swift, MetalKit.swift and _Metal_UIKit.swift
 struct rect { double x, y, width, height; };
 extern void *objc_msgSend(void), *sel_registerName(const char *);
-void *SIMMakeWebView(void *class, const struct rect *frame, void *settings) {
+#define HERE __attribute__((visibility("hidden")))
+static void *new(void *class) {
   const uintptr_t *c = class; if (c[0] == 0x305) class = (void *)c[1];
-  void *new = ((void *(*)(void *, void *))(void *)objc_msgSend)(class, sel_registerName("alloc"));
-  return ((void *(*)(void *, void *, struct rect, void *))(void *)objc_msgSend)(new, sel_registerName("initWithFrame:configuration:"), *frame, settings);
+  return ((void *(*)(void *, void *))(void *)objc_msgSend)(class, sel_registerName("alloc"));
 }
+static void *with(void *class, const char *init, const struct rect *frame, void *more) {
+  return ((void *(*)(void *, void *, struct rect, void *))(void *)objc_msgSend)(new(class), sel_registerName(init), *frame, more);
+}
+HERE void *SIMMakeWebView(void *class, const struct rect *frame, void *settings) { return with(class, "initWithFrame:configuration:", frame, settings); }
+HERE void *SIMMakeMetalView(void *class, const struct rect *frame, void *device) { return with(class, "initWithFrame:device:", frame, device); }
+HERE void *SIMMakeMetalLayer(void *class) { return ((void *(*)(void *, void *))(void *)objc_msgSend)(new(class), sel_registerName("init")); }

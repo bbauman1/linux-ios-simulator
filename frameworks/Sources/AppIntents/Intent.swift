@@ -66,7 +66,33 @@ extension AppIntent {
   public func needsToContinueInForegroundError(_ dialog: IntentDialog? = nil, alwaysConfirm: Bool = true) -> AppIntentError { AppIntentError(name: "needsToContinueInForeground", dialog: dialog) }
 }
 public protocol ProgressReportingIntent: AppIntent {}
-extension ProgressReportingIntent { public var progress: Progress { Progress.current() ?? Progress(totalUnitCount: 0) } }
+extension ProgressReportingIntent { public var progress: Progress { _IntentProgress.of(Self.self) } }
+/// The progress of the intent that runs in this task, or the last one of that type for an app that calls perform() by itself
+public enum _IntentProgress {
+  @TaskLocal public static var running: Progress?
+  private static let lock = NSLock(); nonisolated(unsafe) private static var kept: [ObjectIdentifier: Progress] = [:]
+  static func of(_ type: Any.Type) -> Progress {
+    if let running { return running }
+    return lock.withLock { if let one = kept[ObjectIdentifier(type)], !one.isFinished { return one }; let new = Progress(totalUnitCount: 0); kept[ObjectIdentifier(type)] = new; return new }
+  }
+}
+/// Nothing here stops an intent for taking long, so the reason is always that someone cancelled its task.
+public struct IntentCancellationReason: Hashable, Sendable { let name: String; public static var timeout: Self { .init(name: "timeout") }; public static var userCancelled: Self { .init(name: "userCancelled") } }
+public protocol CancellableIntent: AppIntent {}
+extension CancellableIntent {
+  public func withIntentCancellationHandler<T>(operation: () async throws -> T, onCancel handler: @Sendable (IntentCancellationReason) -> Void, isolation: isolated (any Actor)? = #isolation) async rethrows -> T {
+    try await withTaskCancellationHandler(operation: operation, onCancel: { handler(.userCancelled) }, isolation: isolation)
+  }
+}
+public struct LongRunningTaskOptions: OptionSet, Sendable { public let rawValue: Int; public init(rawValue: Int) { self.rawValue = rawValue }; public static let requiresGPU = Self(rawValue: 1) }
+/// An app here is never put to sleep in the background, so a long task runs as any other.
+public protocol LongRunningIntent: ProgressReportingIntent {}
+extension LongRunningIntent {
+  @discardableResult public func performBackgroundTask<T>(options: LongRunningTaskOptions = [], operation: @escaping () async throws -> T) async throws -> T { try await operation() }
+  @discardableResult public func performBackgroundTask<T>(options: LongRunningTaskOptions = [], operation: @escaping () async throws -> T, onCancel: @escaping @Sendable (IntentCancellationReason) -> Void) async throws -> T where Self: CancellableIntent {
+    try await withTaskCancellationHandler(operation: operation, onCancel: { onCancel(.userCancelled) })
+  }
+}
 public protocol DeleteIntent: SystemIntent { associatedtype Entity: AppEntity; var entities: [Entity] { get set } }
 public protocol OpenIntent: SystemIntent { associatedtype Value; var target: Value { get set } }
 extension OpenIntent { public static var openAppWhenRun: Bool { true }; public func perform() async throws -> some IntentResult { .result() } }
@@ -144,7 +170,8 @@ extension IntentResult {
   public static func result<V>(value: V) -> Self where Self == IntentResultContainer<V, Never, Never, Never> { Self(_value: value) }
   public static func result<V>(value: V, dialog: IntentDialog) -> Self where Self == IntentResultContainer<V, Never, Never, IntentDialog> { Self(_value: value, dialog: dialog) }
   public static func result<V, O: AppIntent>(value: V, opensIntent: O) -> Self where Self == IntentResultContainer<V, O, Never, Never> { Self(_value: value, opensIntent: opensIntent) }
-  public static func result<V, O: AppIntent>(value: V, opensIntent: O, dialog: IntentDialog) -> Self where Self == IntentResultContainer<V, O, Never, IntentDialog> { Self(_value: value, dialog: dialog, opensIntent: opensIntent) }
+  /// Of the same type as without an intent: OneBusAway returns either from one function.
+  public static func result<V>(value: V, opensIntent: some AppIntent, dialog: IntentDialog) -> Self where Self == IntentResultContainer<V, Never, Never, IntentDialog> { Self(_value: value, dialog: dialog, opensIntent: opensIntent) }
   public static func result<V, O: AppIntent, S: AppIntent>(value: V, opensIntent: O, dialog: IntentDialog? = nil, snippetIntent: S) -> Self where Self == IntentResultContainer<V, O, S, IntentDialog> { Self(_value: value, dialog: dialog, opensIntent: opensIntent, snippet: snippetIntent) }
   public static func result<V, S: AppIntent>(value: V, dialog: IntentDialog? = nil, snippetIntent: S) -> Self where Self == IntentResultContainer<V, Never, S, IntentDialog> { Self(_value: value, dialog: dialog, snippet: snippetIntent) }
   public static func result<V, B: AppIntent>(value: V, actionButtonIntent: B, activityIdentifier: String? = nil, dialog: IntentDialog? = nil) -> Self where Self == IntentResultContainer<V, B, Never, IntentDialog> { Self(_value: value, dialog: dialog, action: actionButtonIntent, activity: activityIdentifier) }
@@ -196,6 +223,13 @@ public struct AppIntentError: Error, Sendable, CustomLocalizedStringResourceConv
     requestDisambiguationDialog: IntentDialog? = nil, inputConnectionBehavior: InputConnectionBehavior = .default, optionsProvider: P) { self.init(title, description, defaultValue, options: { try await optionsProvider.results() }) }
   public convenience init<Q: EntityQuery>(title: LocalizedStringResource, description: LocalizedStringResource? = nil, default defaultValue: Value? = nil, requestValueDialog: IntentDialog? = nil, requestDisambiguationDialog: IntentDialog? = nil,
     inputConnectionBehavior: InputConnectionBehavior = .default, query: Q) { self.init(title, description, defaultValue, options: { try await query.suggestedEntities() }) }
+  // Without a title, as intents that follow one of Apple's schemas have them
+  public convenience init<P: DynamicOptionsProvider>(description: LocalizedStringResource? = nil, default defaultValue: Value? = nil, requestValueDialog: IntentDialog? = nil, optionsProvider: P) {
+    self.init(nil, description, defaultValue, options: { try await optionsProvider.results() })
+  }
+  public convenience init<Q: EntityQuery>(description: LocalizedStringResource? = nil, default defaultValue: Value? = nil, requestValueDialog: IntentDialog? = nil, query: Q) {
+    self.init(nil, description, defaultValue, options: { try await query.suggestedEntities() })
+  }
 
   public enum ControlStyle: Sendable { case field, slider, stepper }
   public enum DateKind: Sendable { case date, time, dateTime }
@@ -211,7 +245,12 @@ public struct AppIntentError: Error, Sendable, CustomLocalizedStringResourceConv
 extension String {
   public struct IntentInputOptions: Sendable {
     public enum CapitalizationType: Sendable { case none, words, sentences, allCharacters }
-    public init(keyboardType: Int = 0, capitalizationType: CapitalizationType = .sentences, multiline: Bool = false, autocorrect: Bool = true, smartQuotes: Bool = true, smartDashes: Bool = true) {}
+    /// UIKeyboardType's names. UIKit isn't imported here, and no keyboard is shown, because nobody is asked for a value.
+    public enum _KeyboardType: Sendable {
+      case `default`, asciiCapable, numbersAndPunctuation, URL, numberPad, phonePad, namePhonePad, emailAddress, decimalPad, twitter, webSearch, asciiCapableNumberPad
+    }
+    public init<K: RawRepresentable>(keyboardType: K, capitalizationType: CapitalizationType = .sentences, multiline: Bool = false, autocorrect: Bool = true, smartQuotes: Bool = true, smartDashes: Bool = true) where K.RawValue == Int {}
+    public init(keyboardType: _KeyboardType = .default, capitalizationType: CapitalizationType = .sentences, multiline: Bool = false, autocorrect: Bool = true, smartQuotes: Bool = true, smartDashes: Bool = true) {}
   }
 }
 public enum InputConnectionBehavior: Sendable { case `default`, never, connectToPreviousIntentResult }

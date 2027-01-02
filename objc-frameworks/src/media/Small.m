@@ -90,6 +90,24 @@ VNBarcodeSymbology const VNBarcodeSymbologyPDF417 = @"VNBarcodeSymbologyPDF417",
 @end
 @implementation QLPreviewController
 @end
+NSString *const MPMediaItemPropertyPersistentID = @"persistentID", *const MPMediaItemPropertyMediaType = @"mediaType", *const MPMediaItemPropertyTitle = @"title", *const MPMediaItemPropertyAlbumTitle = @"albumTitle", *const MPMediaItemPropertyArtist = @"artist", *const MPMediaItemPropertyAlbumArtist = @"albumArtist", *const MPMediaItemPropertyGenre = @"genre", *const MPMediaItemPropertyComposer = @"composer", *const MPMediaItemPropertyPlaybackDuration = @"playbackDuration", *const MPMediaItemPropertyAlbumTrackNumber = @"albumTrackNumber", *const MPMediaItemPropertyArtwork = @"artwork", *const MPMediaItemPropertyAssetURL = @"assetURL", *const MPMediaItemPropertyIsCloudItem = @"isCloudItem", *const MPMediaItemPropertyPlayCount = @"playCount";
+@implementation MPMediaEntity
+- (id)valueForProperty:(NSString *)property { return nil; }
+@end
+@implementation MPMediaItem
+@end
+@implementation MPMediaItemCollection
+- (NSArray *)items { return @[]; }
+- (NSUInteger)count { return 0; }
+@end
+@implementation MPMediaQuery
++ (MPMediaQuery *)songsQuery { return [self new]; }
++ (MPMediaQuery *)albumsQuery { return [self new]; }
++ (MPMediaQuery *)artistsQuery { return [self new]; }
++ (MPMediaQuery *)playlistsQuery { return [self new]; }
+- (NSArray *)items { return @[]; }
+- (NSArray *)collections { return @[]; }
+@end
 @implementation MPVolumeView
 @end
 

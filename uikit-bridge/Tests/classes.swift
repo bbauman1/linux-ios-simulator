@@ -7,6 +7,12 @@ class Named: UIView {
     override init(frame: CGRect) { super.init(frame: frame); k += 1 }
     required init?(coder: NSCoder) { fatalError() }
 }
+final class Grid: UICollectionView {
+    var k = 1
+    override init(frame: CGRect, collectionViewLayout layout: UICollectionViewLayout) { super.init(frame: frame, collectionViewLayout: layout); k = 2 }
+    required init?(coder: NSCoder) { fatalError() }
+}
+final class Rows: UITableView { var k = 3 }
 // As a library for iOS and the Mac has it.
 #if canImport(UIKit)
 open class BothView: UIView { var both: CALayer? { layer } }
@@ -32,6 +38,14 @@ func generic<T: UIView>(_ t: T.Type) -> T { t.init() }
         check((u.init() as? Named)?.k == 8, "a typed variable")
         let f = u.init(frame: CGRect(x: 1, y: 2, width: 3, height: 4))
         check((f as? Named)?.k == 8 && f.frame == CGRect(x: 1, y: 2, width: 3, height: 4), "with a frame: \(f.frame)")
+        let layout = UICollectionViewFlowLayout(), any: AnyClass = Grid.self
+        if let type = any as? UICollectionView.Type {
+            let g = type.init(frame: f.frame, collectionViewLayout: layout)
+            check((g as? Grid)?.k == 2 && g.frame == f.frame && g.collectionViewLayout === layout, "a collection view with its layout: \(g.frame)")
+        }
+        let table: UITableView.Type = Rows.self, rows = table.init(frame: .zero, style: .insetGrouped)
+        check((rows as? Rows)?.k == 3 && rows.style == .insetGrouped, "a table with its style")
+        check(UICollectionView.init(frame: .zero, collectionViewLayout: layout).collectionViewLayout === layout, "a class by its name")
         let all: [UIView.Type] = [UILabel.self, Named.self]
         check(all[1].init() is Named && all[0].init() is UILabel, "a list")
         check(plain(Named.self) is Named && plain(UILabel.self) is UILabel, "a parameter")

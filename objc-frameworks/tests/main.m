@@ -308,6 +308,25 @@ static void Resolved(CFHostRef h, CFHostInfoType type, const CFStreamError *e, v
   NSArray *a = (__bridge NSArray *)CFHostGetAddressing(h, &done);
   resolutions += done && !e->error && a.count > 0 && ((const struct sockaddr *)[a[0] bytes])->sa_family == AF_INET;
 }
+static void HTTPMessages(void) {
+  CFHTTPMessageRef m = CFHTTPMessageCreateEmpty(NULL, true);
+  const char *text = "GET /a?b=1 HTTP/1.1\r\nHost: me:80\r\nAccept: x\r\naccept: y\r\n\r\nhi";
+  CHECK(CFHTTPMessageAppendBytes(m, (const UInt8 *)text, 30) && !CFHTTPMessageIsHeaderComplete(m) && !CFHTTPMessageCopyRequestMethod(m));
+  CHECK(CFHTTPMessageAppendBytes(m, (const UInt8 *)text + 30, strlen(text) - 30) && CFHTTPMessageIsHeaderComplete(m));
+  NSString *method = CFBridgingRelease(CFHTTPMessageCopyRequestMethod(m)); NSURL *url = CFBridgingRelease(CFHTTPMessageCopyRequestURL(m));
+  NSDictionary *fields = CFBridgingRelease(CFHTTPMessageCopyAllHeaderFields(m)); NSData *body = CFBridgingRelease(CFHTTPMessageCopyBody(m));
+  CHECK([method isEqual:@"GET"] && [url.absoluteString isEqual:@"http://me:80/a?b=1"] && [fields[@"Accept"] isEqual:@"x, y"] && body.length == 2);
+  CFRelease(m);
+  m = CFHTTPMessageCreateResponse(NULL, 404, NULL, kCFHTTPVersion1_1);
+  CFHTTPMessageSetHeaderFieldValue(m, CFSTR("Connection"), CFSTR("Close"));
+  NSString *out = [[NSString alloc] initWithData:CFBridgingRelease(CFHTTPMessageCopySerializedMessage(m)) encoding:NSUTF8StringEncoding];
+  CHECK([out isEqual:@"HTTP/1.1 404 Not Found\r\nConnection: Close\r\n\r\n"]);
+  CFRelease(m);
+  m = CFHTTPMessageCreateEmpty(NULL, true); CHECK(!CFHTTPMessageAppendBytes(m, (const UInt8 *)"nonsense\r\n\r\n", 12)); CFRelease(m);
+  NSString *charset = @"UTF-8"; CHECK(CFStringConvertIANACharSetNameToEncoding((CFStringRef)charset) == kCFStringEncodingUTF8);
+  struct sockaddr_in6 six = {.sin6_family = AF_INET6}; const struct sockaddr *any = (const struct sockaddr *)&six; CHECK(any->sa_len == sizeof six);
+  struct stat info; stat("/", &info); CHECK(info.st_mtimespec.tv_sec > 0);
+}
 static void Network(void) {
   __block bool closed = false, other = false;
   NSThread *t = [[NSThread alloc] initWithBlock:^{  // away from the main run loop, where libdispatch works too
@@ -374,7 +393,7 @@ static void Crypto(void) {
 }
 
 int main(void) {
-  @autoreleasepool { Bitmaps(); Core(); OpenGL(); RunLoop(); Gestures(); RuntimeMethods(); DynamicLayerProperties(); WeakTables(); AttributeRuns(); Network(); Timers(); Crypto(); }
+  @autoreleasepool { Bitmaps(); Core(); OpenGL(); RunLoop(); Gestures(); RuntimeMethods(); DynamicLayerProperties(); WeakTables(); AttributeRuns(); HTTPMessages(); Network(); Timers(); Crypto(); }
   printf("%d passed, %d failed\n", passed, failed);
   return failed != 0;
 }

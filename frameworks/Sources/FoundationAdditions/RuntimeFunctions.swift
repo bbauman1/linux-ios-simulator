@@ -61,3 +61,12 @@ private final class Names: @unchecked Sendable {
     func withLock(_ body: (inout [String: Name]) -> Name) -> Name { lock.withLock { body(&known) } }
 }
 private let names = Names()
+
+// simbuild writes these for `type.isSubclass(of:)` and `type.superclass()`, which only NSObject's classes have in Swift.
+public func simulatorIsSubclass(_ type: AnyClass, of other: AnyClass) -> Bool {
+    var at: AnyClass? = type
+    while let c = at { if c == other { return true }; at = _getSuperclass(c) }
+    return false
+}
+@_disfavoredOverload public func simulatorIsSubclass(_ type: AnyClass?, of other: AnyClass) -> Bool? { type.map { simulatorIsSubclass($0, of: other) } }
+public func simulatorSuperclass(_ type: AnyClass?) -> AnyClass? { type.flatMap { _getSuperclass($0) } }

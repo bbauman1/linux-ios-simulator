@@ -64,6 +64,12 @@ typedef NS_ENUM(NSInteger, UISliderStyle) { UISliderStyleDefault, UISliderStyleT
 - (nullable UIImage *)incrementImageForState:(UIControlState)state;
 - (void)setDecrementImage:(nullable UIImage *)image forState:(UIControlState)state;
 - (nullable UIImage *)decrementImageForState:(UIControlState)state;
+/// Stretched behind both sides, in place of the gray.
+- (void)setBackgroundImage:(nullable UIImage *)image forState:(UIControlState)state;
+- (nullable UIImage *)backgroundImageForState:(UIControlState)state;
+/// In place of the line between the sides. Only the one for the normal states of both is shown.
+- (void)setDividerImage:(nullable UIImage *)image forLeftSegmentState:(UIControlState)leftState rightSegmentState:(UIControlState)rightState;
+- (nullable UIImage *)dividerImageForLeftSegmentState:(UIControlState)leftState rightSegmentState:(UIControlState)rightState;
 @end
 enum { UISegmentedControlNoSegment = -1 };
 typedef NS_ENUM(NSInteger, UISegmentedControlSegment) { UISegmentedControlSegmentAny, UISegmentedControlSegmentLeft, UISegmentedControlSegmentCenter, UISegmentedControlSegmentRight, UISegmentedControlSegmentAlone };
@@ -132,7 +138,7 @@ typedef NS_ENUM(NSInteger, UIActivityIndicatorViewStyle) { UIActivityIndicatorVi
 - (void)stopAnimating;
 @end
 
-typedef NS_ENUM(NSInteger, UIDatePickerMode) { UIDatePickerModeTime, UIDatePickerModeDate, UIDatePickerModeDateAndTime, UIDatePickerModeCountDownTimer };
+typedef NS_ENUM(NSInteger, UIDatePickerMode) { UIDatePickerModeTime, UIDatePickerModeDate, UIDatePickerModeDateAndTime, UIDatePickerModeCountDownTimer, UIDatePickerModeYearAndMonth };
 typedef NS_ENUM(NSInteger, UIDatePickerStyle) { UIDatePickerStyleAutomatic, UIDatePickerStyleWheels, UIDatePickerStyleCompact, UIDatePickerStyleInline };
 @interface UIDatePicker : UIControl
 @property(nonatomic) UIDatePickerMode datePickerMode;

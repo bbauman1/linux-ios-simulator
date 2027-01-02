@@ -131,7 +131,10 @@ async function tapKey(sim: Simulator, character: string): Promise<void> {
 }
 
 async function perform(sim: Simulator, s: z.infer<typeof step>, base: string, rtl: boolean, is27: boolean): Promise<void> {
-  const at = (x: number, y: number): [number, number] => [rtl ? sim.state.device.width - x : x, y];
+  const { width, screen } = sim.state.device;
+  // Positions are on the screen, and a narrow window is in its middle on Apple's.
+  const left = screen ? (screen.width - width) / 2 : 0;
+  const at = (x: number, y: number): [number, number] => [rtl ? width - x + left : x - left, y];
   if (s.tap !== undefined || s.tapLabel !== undefined) {
     const { element, frame } = await find(sim, { identifier: s.tap, label: s.tapLabel });
     await press(sim, tapPoint(element, frame), 50);

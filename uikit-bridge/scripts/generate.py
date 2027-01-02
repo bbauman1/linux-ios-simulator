@@ -34,7 +34,10 @@ SWIFT_MEMBERS = {"UIResponder": [
     "/// Kept by the Swift object, so only objects of the app's own classes are sure to keep it.",
     "open var userActivity: NSUserActivity?",
     "open func restoreUserActivityState(_ activity: NSUserActivity) {}",
-    "open func updateUserActivityState(_ activity: NSUserActivity) {}"]}
+    "open func updateUserActivityState(_ activity: NSUserActivity) {}",
+    "/// What a Paste button hands to its target, and Command-V to a responder with a `pasteConfiguration`.",
+    "open func paste(itemProviders: [NSItemProvider]) {}",
+    "open func canPaste(_ itemProviders: [NSItemProvider]) -> Bool { _takes(itemProviders) }"]}
 # The same for protocols: the requirement and what happens in an app that leaves it out
 PROTOCOL_MEMBERS = {
     "UISceneDelegate": [("func scene(_ scene: UIScene, continue userActivity: NSUserActivity)", "SIMIgnoreLink()"), ("func scene(_ scene: UIScene, didUpdate userActivity: NSUserActivity)", "")],
@@ -67,7 +70,26 @@ STRUCT_SKIP = {"attributedTitle", "attributedSubtitle", "titleTextAttributesTran
                "backgroundColorTransformer", "strokeColorTransformer", "customState(forKey:)", "setCustomState(_:forKey:)", "simUpdated(whenOn:)", "customState", "setCustomState", "simUpdated"}
 MAIN = set("""UIResponder UIGestureRecognizer UIBarItem UIBarButtonItem UIMenuElement UIEvent UITouch UINavigationItem UIScreen UILayoutGuide NSLayoutConstraint
 NSLayoutAnchor UISceneSession UISceneConfiguration UIAlertAction UIContextualAction UISwipeActionsConfiguration UICollectionViewLayout
-UISearchDisplayController UIPresentationController UISheetPresentationControllerDetent UIStoryboard UIStoryboardSegue UINib UITextPosition UITextRange _UICollectionViewDiffableDataSource _UITableViewDiffableDataSource""".split())
+UISearchDisplayController UIPresentationController UISheetPresentationControllerDetent UIStoryboard UIStoryboardSegue UINib UITextPosition UITextRange _UICollectionViewDiffableDataSource _UITableViewDiffableDataSource
+NSCollectionLayoutAnchor NSCollectionLayoutDimension NSCollectionLayoutEdgeSpacing NSCollectionLayoutGroupCustomItem NSCollectionLayoutItem NSCollectionLayoutSection
+NSCollectionLayoutSize NSCollectionLayoutSpacing UIAccessibilityCustomAction UIAccessibilityCustomRotor UIAccessibilityCustomRotorItemResult
+UIAccessibilityCustomRotorSearchPredicate UIActivityItemsConfiguration UIBandSelectionInteraction UIBarAppearance UIBarButtonItemAppearance UIBarButtonItemGroup
+UIBarButtonItemStateAppearance UICalendarSelection UICalendarViewDecoration UICollectionLayoutSectionOrthogonalScrollingProperties
+UICollectionViewCompositionalLayoutConfiguration UICollectionViewLayoutAttributes UICollectionViewLayoutInvalidationContext UICollectionViewPlaceholder
+UICollectionViewUpdateItem UICommandAlternate UIContextMenuConfiguration UIContextMenuInteraction UICubicTimingParameters UIDevice UIDictationPhrase
+UIDocumentInteractionController UIDocumentProperties UIDragInteraction UIDragItem UIDragPreview UIDropInteraction UIDropProposal UIDynamicBehavior UIDynamicItemGroup
+UIEditMenuConfiguration UIEditMenuInteraction UIEventAttribution UIFeedbackGenerator UIFindInteraction UIFindSession UIFocusAnimationCoordinator UIFocusSystem
+UIFocusUpdateContext UIFontPickerViewControllerConfiguration UIHinge UIHingeInteraction UIHingeInteractionUpdate UIHoverStyle UIKey UILargeContentViewerInteraction
+UILexicon UILexiconEntry UILocalNotification UILocalizedIndexedCollation UIMenuController UIMenuDisplayPreferences UIMenuItem UIMenuSystem UIMotionEffect UIOpenURLContext
+UIPasteConfiguration UIPasteControlConfiguration UIPencilInteraction UIPercentDrivenInteractiveTransition UIPointerAccessory UIPointerInteraction UIPointerRegion
+UIPointerRegionRequest UIPointerStyle UIPopoverController UIPreviewAction UIPreviewActionGroup UIPreviewInteraction UIPreviewParameters UIPreviewTarget UIPrintInfo
+UIPrintInteractionController UIRegion UISceneActivationConditions UISceneActivationRequestOptions UISceneConnectionOptions UISceneDestructionRequestOptions
+UISceneOpenExternalURLOptions UISceneOpenURLOptions UISceneSizeRestrictions UIScreenshotService UIScribbleInteraction UIScrollEdgeEffect UIScrollEdgeEffectStyle
+UIScrollEdgeElementContainerInteraction UISearchSuggestionItem UISearchToken UISpringLoadedInteraction UISpringTimingParameters UIStatusBarManager UITab UITabAccessory
+UITabBarControllerSidebar UITabBarItemAppearance UITabBarItemStateAppearance UITabSidebarItem UITabSidebarItemRequest UITableViewPlaceholder UITableViewRowAction
+UITargetedPreview UITextChecker UITextInputAssistantItem UITextInputMode UITextInputPasswordRules UITextInputStringTokenizer UITextInteraction UITextItem
+UITextLoupeSession UITextPlaceholder UITextSearchOptions UITextSelectionDisplayInteraction UITextSelectionRect UIToolTipConfiguration UIToolTipInteraction UIUpdateInfo
+UIUpdateLink UIUserNotificationAction UIUserNotificationCategory UIUserNotificationSettings UIViewPropertyAnimator UIVisualEffect""".split())
 # Default arguments that Apple's Swift interface has and Swift's importer doesn't add
 DEFAULTS = {"configurationWithIdentifier:previewProvider:actionProvider:": {"identifier": "nil", "previewProvider": "nil", "actionProvider": "nil"},
             "menuWithTitle:subtitle:image:identifier:options:children:": {"title": '""', "image": "nil", "identifier": "nil", "options": "[]", "children": "[]"},
@@ -112,7 +134,8 @@ LITERALS = {"UIColor": "init(_colorLiteralRed red: Float, green: Float, blue: Fl
             "UIImage": "init(imageLiteralResourceName name: String) { self.init(named: name)! }",
             "UICornerRadius": "init(floatLiteral value: Double) { self.init(fixedRadius: value) }\n  public required convenience init(integerLiteral value: Int) { self.init(fixedRadius: CGFloat(value)) }"}
 # Members written in Swift that apps override, so they must be in the class itself
-MEMBERS = {"UIResponder": "open var undoManager: UndoManager? { UIResponder._undoManager(of: self) }"}
+MEMBERS = {"UIResponder": "open var undoManager: UndoManager? { UIResponder._undoManager(of: self) }",
+           "UIWebView": "public private(set) var request: URLRequest?\n  open func loadRequest(_ request: URLRequest) { self.request = request; loadHTMLString(\"\", baseURL: nil) }"}
 # Initializers that extensions of apps use to conform to a protocol of theirs. Apple's are Objective-C, where every initializer can do that.
 REQUIRED = {("UIImage", "init(data:)")}
 CODER = {"CALayer", "UIView", "UIViewController", "UICollectionViewLayout", "NSTextStorage", "UIBarItem"}
@@ -491,6 +514,8 @@ class Generator:
                     if k.endswith("enumelement"): self.line(f"  case {shown} = {v}")
                     elif isset: self.line(f"  public static let {shown} = {name}(rawValue: {v & 0xffffffffffffffff if raw.startswith('U') else v})")
                     else: self.line(f"  public static var {shown}: {name} {{ {name}(rawValue: {v})! }}")
+                # Apps make a curve from the keyboard's number, 7, which Apple doesn't list. A fifth case would break every switch over the four.
+                if full == "UIView.AnimationCurve": self.line("  public init?(rawValue: Int) { switch rawValue { case 1: self = .easeIn; case 2: self = .easeOut; case 3: self = .linear; case 0, 4...7: self = .easeInOut; default: return nil } }")
                 self.line("}")
             else:
                 raw = self.w.named(self.w.wrappers[full]).swift
@@ -957,7 +982,7 @@ class Generator:
         self.constants()
         self.class_decls, self.designated, self.primary = {}, {}, {}
         self.class_tables, self.protocol_tables, self.makers, self.pending = [], [], set(), []
-        self.line("// Written by scripts/generate.py from the headers in uikit/include.\nimport SimObjC\nimport Foundation\nimport CoreGraphics\n")
+        self.line("// Written by scripts/generate.py from the headers in uikit/include.\nimport SimObjC\nimport Foundation\nimport FoundationNetworking\nimport CoreGraphics\n")
         self.emit_types()
         for alias, text in self.w.aliases.items():
             if alias in HAND_ALIASES: continue
@@ -998,6 +1023,9 @@ class Generator:
             + "const char *const so_selector_names[] = {" + ", ".join(f'"{n}"' for n in names) + "};\n" + f"const int so_selector_count = {len(names)};\n"
             + "static const void *const kGlobals[] = {" + ", ".join(f"&{n}" for n in self.exports) + "};\nconst void *so_global(long i) { return kGlobals[i]; }\n"
             + "static void *const kFunctions[] = {" + ", ".join(f"(void *){n}" for n in self.functions) + "};\nvoid *so_function(long i) { return kFunctions[i]; }\n")
+        # A protocol that no class adopts isn't in the library unless something names it. The runtime is asked for them by name.
+        found = sorted({n for h in (pathlib.Path(__file__).resolve().parents[2] / "uikit/include/UIKit").glob("*.h") for n in re.findall(r"^@protocol (\w+) *(?:<.*)?$", h.read_text(), re.M)})
+        with open(self.outdir / "Exports.m", "a") as f: f.write("void so_keep_protocols(void) { Protocol *all[] = {" + ", ".join(f"@protocol({n})" for n in found) + "}; (void)all[0]; }\n")
         table = {n: {d.name: d.selector for d in ds if d.kind == "func"} for n, ds in self.class_decls.items()}
         # The optional methods of delegates, for calls such as delegate.done?(self)
         table["?"] = optional_methods(pathlib.Path(__file__).resolve().parents[2] / "frameworks/Sources") | {d.name: "Void" if d.ret.swift == "Void" else "value" for n, ds in self.protocol_decls for d in ds if d.kind == "func" and d.optional}

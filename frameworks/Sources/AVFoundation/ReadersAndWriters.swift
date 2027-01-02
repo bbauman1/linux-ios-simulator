@@ -275,7 +275,7 @@ open class AVAssetWriterInput: _AVObject, @unchecked Sendable {
   public let mediaType: AVMediaType, outputSettings: [String: Any]?, sourceFormatHint: CMFormatDescription?
   open var expectsMediaDataInRealTime = false, transform = CGAffineTransform.identity, naturalSize = CGSize.zero, metadata: [AVMetadataItem] = [], languageCode: String?, extendedLanguageTag: String?
   open var mediaTimeScale: CMTimeScale = 0, preferredVolume: Float = 1, marksOutputTrackAsEnabled = true, performsMultiPassEncodingIfSupported = false, mediaDataLocation = "", preferredMediaChunkDuration = CMTime.invalid
-  fileprivate weak var writer: AVAssetWriter?
+  weak var writer: AVAssetWriter?
   private let lock = NSCondition()
   private var waiting: [(at: Double, data: Data)] = [], finished = false, stopped = false, running = false, broken = false
   private var process: Process?, pipe: Int32 = -1, file: URL?, wants: (DispatchQueue, @Sendable () -> Void)?, asked = false
@@ -305,7 +305,7 @@ open class AVAssetWriterInput: _AVObject, @unchecked Sendable {
     if pcm == nil { pcm = sound }
     return push(at, data)
   }
-  fileprivate func append(_ b: CVPixelBuffer, _ at: CMTime) -> Bool {
+  func append(_ b: CVPixelBuffer, _ at: CMTime) -> Bool {
     let w = CVPixelBufferGetWidth(b), h = CVPixelBufferGetHeight(b), type = CVPixelBufferGetPixelFormatType(b)
     guard let kind = PixelKind.of(type) else { NSLog("tapsim: a movie can't be written from pixels of the format %u", type); writer?.fail(AVError(.exportFailed)); return false }
     if let shape { guard shape == (w, h, type) else { writer?.fail(AVError(.exportFailed)); return false } } else { shape = (w, h, type); given = VideoColors(b) }

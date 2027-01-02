@@ -8,5 +8,5 @@ NSNotificationName const UITextInputCurrentInputModeDidChangeNotification = @"UI
 - (NSString *)primaryLanguage { return NSBundle.mainBundle.preferredLocalizations.firstObject ?: @"en-US"; }
 @end
 @implementation UIResponder (UITextInputMode)
-- (UITextInputMode *)textInputMode { return UITextInputMode.currentInputMode; }
++ (void)clearTextInputContextIdentifier:(NSString *)identifier {}
 @end

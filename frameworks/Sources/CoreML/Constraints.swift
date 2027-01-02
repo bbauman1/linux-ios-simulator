@@ -84,3 +84,13 @@ extension MLModel {
   public func prediction(from input: any MLFeatureProvider, using state: MLState, options: MLPredictionOptions) throws -> any MLFeatureProvider { try prediction(from: input, options: options) }
   public func prediction(from input: any MLFeatureProvider, using state: MLState, options: MLPredictionOptions = MLPredictionOptions()) async throws -> any MLFeatureProvider { try await prediction(from: input, options: options) }
 }
+
+extension UnsafeMutableBufferPointer {
+  /// The numbers of an array in memory, as long as it lives.
+  public init(_ multiArray: MLMultiArray) throws {
+    let fits: Bool = switch multiArray.dataType { case .double: Element.self == Double.self; case .float32: Element.self == Float.self; case .int32: Element.self == Int32.self; default: MemoryLayout<Element>.size == multiArray.dataType.size }
+    guard fits else { throw MLModelError(.generic, "The array holds \(multiArray.dataType), not \(Element.self)") }
+    self.init(start: multiArray.dataPointer.assumingMemoryBound(to: Element.self), count: multiArray.count)
+  }
+}
+extension UnsafeBufferPointer { public init(_ multiArray: MLMultiArray) throws { self.init(try UnsafeMutableBufferPointer<Element>(multiArray)) } }

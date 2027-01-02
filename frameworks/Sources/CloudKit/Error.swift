@@ -21,6 +21,7 @@ public struct CKError: CustomNSError, LocalizedError, Hashable, @unchecked Senda
     public let code: Code
     public let userInfo: [String: Any]
     public init(_ code: Code, userInfo: [String: Any] = [:]) { self.code = code; self.userInfo = userInfo }
+    public init(_nsError error: NSError) { self.init(Code(rawValue: error.code) ?? .internalError, userInfo: error.userInfo) }
     init(_ code: Code, _ text: String, _ more: [String: Any] = [:]) {
         self.init(code, userInfo: more.merging([NSLocalizedDescriptionKey: text]) { $1 })
     }

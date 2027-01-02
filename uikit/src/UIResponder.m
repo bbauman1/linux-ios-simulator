@@ -3,6 +3,12 @@
 
 @implementation UIResponder { SIM_SWIFT_HALF }
 - (UIResponder *)nextResponder { return nil; }
+- (NSUserActivity *)userActivity { return objc_getAssociatedObject(self, @selector(userActivity)); }
+- (void)setUserActivity:(NSUserActivity *)a { objc_setAssociatedObject(self, @selector(userActivity), a, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+- (void)restoreUserActivityState:(NSUserActivity *)a {}
+- (void)updateUserActivityState:(NSUserActivity *)a {}
+- (UITextInputMode *)textInputMode { return UITextInputMode.currentInputMode; }
+- (NSString *)textInputContextIdentifier { return nil; }
 - (BOOL)canBecomeFirstResponder { return NO; }
 - (BOOL)canResignFirstResponder { return YES; }
 - (BOOL)isFirstResponder { return UIApplication.sharedApplication.simFirstResponder == self; }
@@ -45,7 +51,19 @@
 - (NSArray<UIKeyCommand *> *)keyCommands { return nil; }
 - (void)validateCommand:(UICommand *)c {}
 - (void)buildMenuWithBuilder:(id<UIMenuBuilder>)b {}
-- (NSUndoManager *)undoManager { return self.nextResponder.undoManager; }
+/// A view that answers with the manager of a text view inside it gets that text view's own, as the question would go round in circles.
+- (NSUndoManager *)undoManager {
+  static char own, asked;
+  if (objc_getAssociatedObject(self, &asked)) {
+    NSUndoManager *m = objc_getAssociatedObject(self, &own);
+    if (!m) { m = [NSUndoManager new]; objc_setAssociatedObject(self, &own, m, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+    return m;
+  }
+  objc_setAssociatedObject(self, &asked, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  NSUndoManager *m = self.nextResponder.undoManager;
+  objc_setAssociatedObject(self, &asked, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  return m;
+}
 - (UIEditingInteractionConfiguration)editingInteractionConfiguration { return UIEditingInteractionConfigurationDefault; }
 - (void)simRunUndo:(dispatch_block_t)b { b(); }
 @end

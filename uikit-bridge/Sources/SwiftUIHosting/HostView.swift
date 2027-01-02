@@ -27,6 +27,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     static var drawings: [Bool: Drawing] = [:]
     static func drawing(isDark: Bool) -> Drawing {
         if let d = drawings[isDark] { return d }
+        AssetCatalog.isOnPad = UIDevice.current.userInterfaceIdiom == .pad
         let d = Drawing(text: text, assets: AssetCatalog(folder: nil, scale: UIScreen.main.scale, isDark: isDark))
         drawings[isDark] = d
         _ = NamedColors.install
@@ -49,7 +50,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         return kept
     }()
     private var isDark = false, needsRender = true, isRendering = false
-    private var elements: [ElementView] = []
+    private var elements: [ElementView] = [], elementsAreOld = false
     var sizesContent = false
     /// UIKit views inside the SwiftUI tree, by the identifier that marks their place.
     var embedded: [String: UIView] = [:]
@@ -87,6 +88,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         for name in [UIResponder.keyboardWillShowNotification, UIResponder.keyboardWillChangeFrameNotification, UIResponder.keyboardWillHideNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] note in MainActor.assumeIsolated { self?.keyboardMoves(note) } }
         }
+        NotificationCenter.default.addObserver(forName: Notification.Name("UISimWillReadAccessibilityTree"), object: nil, queue: nil) { [weak self] _ in MainActor.assumeIsolated { self?.showElements() } }
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
     isolated deinit { if isMade { host.close() } }
@@ -98,7 +100,8 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         fill(&values)
         if isLaunching, values.scenePhase == .active {
             values.scenePhase = .inactive
-            DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { if UIApplication.shared.applicationState == .active { self?.enter(.active) } } }
+            // As in ViewHost.entersActiveNext
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { [weak self] in MainActor.assumeIsolated { if UIApplication.shared.applicationState == .active { self?.enter(.active) } } }
         }
         _ = Shared.drawing(isDark: isDark)
         // The real size from the start: a GeometryReader may hand its first size to something that keeps it, such as a UIKit view.
@@ -111,7 +114,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         host.showsKeyboard = getenv("SIM_KEYBOARD").map { String(cString: $0) } == "1"  // SwiftUI draws its own. The flow player sets it late.
         return host
     }
-    private func wrapped(_ root: AnyView) -> some View { ProbeLayout(probe: probe) { root } }
+    private func wrapped(_ root: AnyView) -> some View { ProbeLayout(probe: probe) { root._reportsNavigation(to: navigation) } }
     func setRoot(_ root: AnyView) {
         self.root = root
         fitted = nil
@@ -165,6 +168,17 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         }
         return nil
     }
+    /// The bar and the links of these views, when they are on a page of UIKit's navigation controller
+    let navigation = OuterNavigation()
+    /// Whether UIKit's navigation controller is the next around these views, before any SwiftUI view
+    private var isOnPage: Bool {
+        var responder = next
+        while let r = responder, !(r is HostView) {
+            if r is UINavigationController { return true }
+            responder = r.next
+        }
+        return false
+    }
     private func leave() {
         guard let (page, isPushed) = pageToLeave else { return }
         if !isPushed { page.presentingViewController?.dismiss(animated: true) }
@@ -196,6 +210,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
             let own = traitCollection.preferredContentSizeCategory
             let category = (own == .unspecified ? UIApplication.shared.preferredContentSizeCategory : own).rawValue.dropFirst("UICTContentSizeCategory".count)
             if let i = names.firstIndex(of: String(category)) { values.dynamicTypeSize = DynamicTypeSize.allCases[i] }
+            values._openLinks(in: isOnPage ? navigation : nil)
             values._useDismiss(isPresented: pageToLeave != nil) { [weak self] in self?.leave() }
         }
         // SwiftUI and UIKit imitate the same version of iOS.
@@ -245,7 +260,8 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
 
     /// What the views want of the status bar and the bar for swiping home
     private(set) var statusBar = StatusBarWish()
-    var onStatusBar: (() -> Void)?
+    var onStatusBar: (() -> Void)?, onBar: ((HostedBar) -> Void)?
+    private var barChanges = 0
     /// When the animations of the last change end that isn't one of a loop, and whether a loop has changed something since
     private var end = 0.0, loops = false
     var _isBusy: Bool { isMade && window != nil && (host.isAdvancing || host.needsUpdate && !loops || now() < end) }
@@ -263,8 +279,9 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
             fitted = (bounds.width, probe.fitted.height)
             animator.update(tree, animation: host.animation, at: time)
             if host.isOnlyLooping { loops = true } else { (loops, end) = (false, animator.end) }
-            showElements()
+            elementsAreOld = true
             if statusBar != host.statusBar { statusBar = host.statusBar; onStatusBar?() }
+            if barChanges != host.barChanges { barChanges = host.barChanges; onBar?(host.hostedBar) }
             if sizesContent, before != intrinsicContentSize { invalidateIntrinsicContentSize(); superview?.setNeedsLayout() }
             onIdealSize?(probe.ideal)
         }
@@ -314,7 +331,11 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         settle()
         return size.width > 0 && ideal.width > size.width ? fits : ideal
     }
-    private func settle() { _ = host.accessibilityElements() }
+    private func settle() {
+        ViewHost.measured = bounds.width > 0 ? nil : host
+        defer { ViewHost.measured = nil }
+        _ = host.accessibilityElements()
+    }
 
     // MARK: Input
 
@@ -348,25 +369,34 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         if isEditing, isNew { reloadInputViews() }
     }
     private var keyboard: WantedKeyboard?
-    var _keyboardWanted: (type: UIKeyboardType, returnKey: UIReturnKeyType, isSecure: Bool, capitalization: UITextAutocapitalizationType, suggests: Bool, isDark: Bool) {
-        guard let k = keyboard ?? host.wantedKeyboard else { return (.default, .default, false, .sentences, true, false) }
+    var _keyboardWanted: (type: UIKeyboardType, returnKey: UIReturnKeyType, isSecure: Bool, capitalization: UITextAutocapitalizationType, suggests: Bool, isDark: Bool, needsText: Bool) {
+        guard let k = keyboard ?? host.wantedKeyboard else { return (.default, .default, false, .sentences, true, isDark, false) }
         let type: UIKeyboardType = switch k.kind { case .text: .default; case .email: .emailAddress; case .url: .URL; case .number: .numberPad; case .decimal: .decimalPad; case .phone: .phonePad; case .punctuation: .numbersAndPunctuation; case .twitter: .twitter; case .web: .webSearch }
         let keys: [String: UIReturnKeyType] = ["done": .done, "go": .go, "send": .send, "join": .join, "route": .route, "search": .search, "next": .next, "continue": .continue]
         let capitals: UITextAutocapitalizationType = k.capitalization == .never || k.isUnderMenu ? .none : k.capitalization == .words ? .words : k.capitalization == .characters ? .allCharacters : .sentences
-        return (type, keys[k.returnKey.lowercased()] ?? .default, k.isSecure, capitals, !k.isUnderMenu, k.isDark)
+        return (type, keys[k.returnKey.lowercased()] ?? .default, k.isSecure, capitals, !k.isUnderMenu, k.isDark, k.needsText)
     }
     private var keyboardTop: CGFloat?
     func keyboardMoves(_ note: Notification) {
         guard let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue else { return }
         keyboardTop = note.name == UIResponder.keyboardWillHideNotification || end.isEmpty ? nil : end.minY
+        // A UIKit field in this view can bring a bar of its own, and that one wins over SwiftUI's keyboard toolbar.
+        var responder: UIResponder? = keyboardTop == nil ? nil : _firstResponder, hasBar = false
+        while let r = responder, r !== self { if r.inputAccessoryView != nil || r.inputAccessoryViewController != nil { hasBar = true }; responder = r.next }
+        if isMade { host.outsideKeyboardHasBar = hasBar }
         setNeedsLayout()
     }
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { lift(touches) { host.fingerCancelled($0.id, time: now()) } }
     override var canBecomeFirstResponder: Bool { true }
-    var hasText: Bool { true }
+    var hasText: Bool { keyboard?.needsText != true || host.focusedFieldHasText }
     var _textBeforeCaret: String { host.textBeforeCaret }
     var _wantsKeyboard: Bool { host.isEditingText }
     func insertText(_ text: String) { _ = host.type(text) }
+    func _pressKey(_ name: String) -> Bool {
+        guard isMade, host.pressKey(name) else { return false }
+        followFocus()
+        return true
+    }
     func deleteBackward() { _ = host.type("\u{8}") }
     // UIKit sends Command and a letter as these.
     override func selectAll(_ sender: Any?) { _ = host.pressKey("command+a") }
@@ -376,7 +406,10 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
 
     // MARK: Accessibility
 
+    /// The views for the elements are made when someone reads the tree. That is too much work for each frame.
     private func showElements() {
+        guard elementsAreOld, isMade else { return }
+        elementsAreOld = false
         let tree = host.accessibilityElements().filter { !($0.identifier.map { embedded[$0] != nil } ?? false) }
         while elements.count > tree.count { elements.removeLast().removeFromSuperview() }
         while elements.count < tree.count { let e = ElementView(frame: .zero); _simUseRole(e); elements.append(e); addSubview(e) }
@@ -401,6 +434,9 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
             // `preferredColorScheme` and `environment(\.colorScheme, …)` count for the UIKit views inside too
             let scheme = environments[p.id]?.colorScheme, style: UIUserInterfaceStyle = scheme == nil || (scheme == .dark) == isDark ? .unspecified : scheme == .dark ? .dark : .light
             if view.overrideUserInterfaceStyle != style { view.overrideUserInterfaceStyle = style }
+            // A UIKit page in SwiftUI's sheet lies above the others too: its bar keeps away from the sheet's top.
+            let isRaised = environments[p.id]?.isInSheet == true && traitCollection.userInterfaceLevel != .elevated
+            if view.isRaised != isRaised { view.isRaised = isRaised }
             view.move(to: p); order += view.shadowViews; order.append(view)
             guard i < above.count else { continue }
             let layer = layerViews[i], area = above[i].drawnArea.intersection(bounds).integral

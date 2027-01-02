@@ -127,6 +127,49 @@ struct PressPage: View {
     }
 }
 
+/// Ordinary controls on glass and on a material: which of them keep the accent color?
+struct ControlsOnGlassPage: View {
+    @State private var choice = 1
+    @State private var isOn = true
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [.orange, .purple, .pink], startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()
+            VStack(spacing: 20) {
+                controls.padding().glassEffect(in: .rect(cornerRadius: 24))
+                controls.padding().glassEffect(.clear, in: .rect(cornerRadius: 24))
+                controls.padding().background(.regularMaterial, in: .rect(cornerRadius: 24))
+            }
+        }
+    }
+    private var controls: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Picker("Size", selection: $choice) { Text("Small").tag(0); Text("Medium").tag(1) }.pickerStyle(.menu)
+                Menu("Menu") { Button("One") {} }
+                Button("Button") {}
+                Link("Link", destination: URL(string: "https://example.com")!)
+            }
+            HStack {
+                Button("Bordered") {}.buttonStyle(.bordered)
+                Button("Prominent") {}.buttonStyle(.borderedProminent)
+                Button("Tinted") {}.tint(.green)
+            }
+            Toggle("Switch", isOn: $isOn).frame(width: 200)
+            HStack {
+                Capsule().fill(.primary.opacity(0.08))
+                Capsule().fill(.primary.opacity(0.3))
+                Capsule().fill(.secondary.opacity(0.3))
+                Capsule().fill(.tertiary)
+                Capsule().fill(.quaternary)
+                Capsule().fill(.black.opacity(0.08))
+                Capsule().fill(Color.primary.opacity(0.08))
+            }
+            .frame(width: 280, height: 28)
+        }
+    }
+}
+
 /// Glass whose content fills it with a material or a color, to show whether the light on its edge lies above the content.
 struct FilledPage: View {
     private let shape = RoundedRectangle(cornerRadius: 28)
@@ -394,4 +437,169 @@ struct BarStackPage: View {
     }
 
     private func symbol(_ name: String) -> some View { Button {} label: { Image(systemName: name) } }
+}
+
+/// Bars that ask for a dark look over a dark page while the app is light, and prominent buttons with a label of their own color.
+struct BarSchemePage: View {
+    var body: some View {
+        TabView {
+            NavigationStack { page("Dark").toolbarColorScheme(.dark, for: .navigationBar, .tabBar) }.tabItem { Label("Dark", systemImage: "moon") }
+            NavigationStack { page("Plain") }.tabItem { Label("Plain", systemImage: "sun.max") }
+        }
+    }
+
+    private func page(_ title: String) -> some View {
+        VStack(spacing: 24) {
+            Button {} label: { Label("Black", systemImage: "play.fill") }.buttonStyle(.glassProminent).tint(.white).foregroundStyle(.black)
+            Button("White") {}.buttonStyle(.glassProminent).tint(.white)
+            Button("Yellow") {}.buttonStyle(.borderedProminent).tint(.yellow).foregroundStyle(.black)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(red: 0.35, green: 0.08, blue: 0.05), ignoresSafeAreaEdges: .all)
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) { Button("Star", systemImage: "star") {} }
+            ToolbarItem(placement: .confirmationAction) { Button("Done", systemImage: "checkmark") {} }
+        }
+    }
+}
+
+/// Glass that is turned in space, alone and on top of something.
+struct TiltedPage: View {
+    var body: some View {
+        StripedPage {
+            card.rotation3DEffect(.degrees(35), axis: (x: 0, y: 1, z: 0)).offset(x: 20, y: 80)
+            card.rotation3DEffect(.degrees(-35), axis: (x: 1, y: 0, z: 0), perspective: 0.6).offset(x: 210, y: 80)
+            GlassEffectContainer(spacing: 20) {
+                HStack(spacing: 6) {
+                    Image(systemName: "play.fill").frame(width: 56, height: 56).glassEffect()
+                    Image(systemName: "forward.fill").frame(width: 56, height: 56).glassEffect()
+                }
+            }
+            .scaleEffect(1.3)
+            .rotation3DEffect(.degrees(50), axis: (x: 0, y: 1, z: 0)).offset(x: 40, y: 370)
+            Text("Clear").frame(width: 150, height: 70).glassEffect(.clear, in: .rect(cornerRadius: 20)).opacity(0.7)
+                .rotation3DEffect(.degrees(40), axis: (x: 1, y: 1, z: 0)).offset(x: 220, y: 360)
+            Button("Button") {}.buttonStyle(.glassProminent).controlSize(.large)
+                .rotation3DEffect(.degrees(180), axis: (x: 0, y: 1, z: 0)).offset(x: 40, y: 500)
+            Text("Large").frame(width: 300, height: 190).glassEffect(in: .rect(cornerRadius: 34))
+                .rotation3DEffect(.degrees(30), axis: (x: 1, y: 0, z: 0)).offset(x: 50, y: 580)
+        }
+    }
+    /// Glass on top of something in the same tilted view.
+    private var card: some View {
+        LinearGradient(colors: [.indigo, .orange], startPoint: .top, endPoint: .bottom).frame(width: 170, height: 240).clipShape(.rect(cornerRadius: 24))
+            .overlay(alignment: .bottom) { Label("Paris", systemImage: "airplane").padding(12).glassEffect().padding(14) }
+    }
+}
+/// Glass in shapes other than rounded rectangles: regular at the top, clear below, then two that flow together and one out of focus.
+struct ShapesPage: View {
+    var body: some View {
+        StripedPage {
+            ForEach(0..<2) { row in
+                let glass: Glass = row == 0 ? .regular : .clear, y = 70 + CGFloat(row) * 260
+                piece(110, 110).glassEffect(glass, in: Star()).offset(x: 20, y: y)
+                piece(110, 110).glassEffect(glass, in: Ring()).offset(x: 146, y: y)
+                piece(100, 110).glassEffect(glass, in: .ellipse).offset(x: 276, y: y)
+                piece(170, 110).glassEffect(glass, in: Wave()).offset(x: 20, y: y + 130)
+                piece(170, 110).glassEffect(glass, in: UnevenRoundedRectangle(topLeadingRadius: 50, bottomTrailingRadius: 50)).offset(x: 206, y: y + 130)
+            }
+            GlassEffectContainer(spacing: 30) {
+                HStack(spacing: 8) {
+                    piece(90, 90).glassEffect(in: Star())
+                    piece(70, 90).glassEffect(in: .ellipse)
+                }
+            }
+            .offset(x: 20, y: 600)
+            piece(160, 90).glassEffect(.clear, in: Wave()).blur(radius: 4).offset(x: 210, y: 600)
+        }
+    }
+    private func piece(_ width: CGFloat, _ height: CGFloat) -> some View { Color.clear.frame(width: width, height: height) }
+}
+private struct Star: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            path.addLines((0..<10).map { i in
+                let angle = Double(i) * .pi / 5 - .pi / 2, reach = i.isMultiple(of: 2) ? 0.5 : 0.24
+                return CGPoint(x: rect.midX + cos(angle) * reach * rect.width, y: rect.midY + sin(angle) * reach * rect.height)
+            })
+            path.closeSubpath()
+        }
+    }
+}
+private struct Ring: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { $0.addEllipse(in: rect.insetBy(dx: 12, dy: 12)) }.strokedPath(StrokeStyle(lineWidth: 24))
+    }
+}
+/// A thick line, as in handwriting.
+private struct Wave: Shape {
+    func path(in rect: CGRect) -> Path {
+        let box = rect.insetBy(dx: 14, dy: 14)
+        return Path { path in
+            path.move(to: CGPoint(x: box.minX, y: box.maxY))
+            path.addCurve(to: CGPoint(x: box.midX, y: box.midY), control1: CGPoint(x: box.minX + 20, y: box.minY - 50), control2: CGPoint(x: box.midX - 10, y: box.minY - 20))
+            path.addCurve(to: CGPoint(x: box.maxX, y: box.minY), control1: CGPoint(x: box.midX + 10, y: box.maxY + 50), control2: CGPoint(x: box.maxX - 10, y: box.maxY + 30))
+        }.strokedPath(StrokeStyle(lineWidth: 26, lineCap: .round, lineJoin: .round))
+    }
+}
+
+/// Glass and materials in views with a mask: a plain rectangle, one that fades, and in a group of its own.
+struct MaskedPage: View {
+    private let fade = LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.3), .init(color: .black, location: 0.7), .init(color: .clear, location: 1)],
+                                      startPoint: .leading, endPoint: .trailing)
+    var body: some View {
+        ZStack {
+            Stripes(count: 15)
+            VStack(spacing: 16) {
+                row("No mask")
+                row("Rectangle").mask { Rectangle().padding(.vertical, -24) }
+                row("Fading").mask { fade }
+                row("Group").compositingGroup()
+                row("Half").opacity(0.5)
+                ScrollView {
+                    VStack {
+                        ForEach(0..<6) { Text("Card \($0)").frame(maxWidth: .infinity, minHeight: 70).background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20)) }
+                    }
+                }
+                .frame(height: 220)
+                .mask { LinearGradient(colors: [.clear, .black, .black, .clear], startPoint: .top, endPoint: .bottom) }
+            }
+            .padding(.horizontal, 20)
+        }
+    }
+    private func row(_ name: String) -> some View {
+        HStack {
+            Text(name).padding(12).glassEffect(.regular)
+            Text("Clear").padding(12).glassEffect(.clear)
+            Text("Tint").padding(12).glassEffect(.regular.tint(.blue))
+            Text("Thin").padding(12).background(.ultraThinMaterial, in: Capsule())
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// Segmented pickers in the bar: at the start with and without the bar's glass, as the title, and at the bottom.
+struct BarPickerPage: View {
+    /// From the launch argument `-place own|shared|title|bottom`.
+    private let place = UserDefaults.standard.string(forKey: "place") ?? "own"
+    @State private var choice = 0
+    var body: some View {
+        NavigationStack {
+            Stripes(count: 15).navigationTitle(place == "title" ? "" : "Home").navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    switch place {
+                    case "title": ToolbarItem(placement: .principal) { picker }
+                    case "bottom": ToolbarItem(placement: .bottomBar) { picker }
+                    case "shared": ToolbarItem(placement: .topBarLeading) { picker }
+                    default: ToolbarItem(placement: .topBarLeading) { picker }.sharedBackgroundVisibility(.hidden)
+                    }
+                    ToolbarItem(placement: .topBarTrailing) { Button("Account", systemImage: "person.crop.circle") {} }
+                }
+        }
+    }
+    private var picker: some View {
+        Picker("Source", selection: $choice) { Text("Music").tag(0); Text("YouTube").tag(1) }.pickerStyle(.segmented).fixedSize()
+    }
 }

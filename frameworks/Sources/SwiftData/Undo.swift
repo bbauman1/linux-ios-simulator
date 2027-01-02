@@ -12,6 +12,7 @@ enum UndoStep {
 extension ModelContext {
   /// Registers how to take a change back. Call it before the change.
   func willChange(_ model: any PersistentModel, _ step: UndoStep) {
+    if case .value(let name, _) = step { model.persistentBackingData.changedNames.insert(name) }
     guard let undoManager else { return }
     nonisolated(unsafe) let model = model, step = step, context = self
     // A context with an undo manager belongs to the main actor in practice. Others must not stop the app.

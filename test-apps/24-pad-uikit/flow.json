@@ -1,6 +1,7 @@
 {
   "devices": ["ipad18", "ipad27"],
   "scenarios": [
+    { "args": ["-page", "tabs-bars"], "steps": [{ "shot": "bars-small" }, { "tapLabel": "Middle" }, { "wait": 1.2 }, { "shot": "bars-middle" }, { "tapLabel": "Picker" }, { "wait": 1.2 }, { "shot": "bars-picker" }, { "tapLabel": "Many" }, { "wait": 1.2 }, { "shot": "bars-many" }, { "tapLabel": "Search" }, { "wait": 1.2 }, { "shot": "bars-search" }] },
     {"args": ["-page", "split"], "steps": [{"shot": "split"}, {"record": "split-toggle"}, {"tapAt": [32, 46], "tapAt27": [288, 54]}, {"wait": 1.5}, {"tapAt": [700, 700], "tapAt27": []}, {"wait": 1.5}, {"stopRecord": true}, {"shot": "split-closed"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"shot": "split-sidebar"}, {"tap": "Sent"}, {"wait": 1.2}, {"shot": "split-picked"}]},
     {"args": ["-page", "split-overlay"], "steps": [{"shot": "overlay"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"shot": "overlay-sidebar"}]},
     {"args": ["-page", "sidebar-bands"], "steps": [{"shot": "bands"}, {"tapLabel": "Show Sidebar"}, {"wait": 1.5}, {"shot": "bands-sidebar"}]},
@@ -11,7 +12,7 @@
     {"args": ["-page", "tabs"], "steps": [{"shot": "tabs"}, {"tapLabel": "Library"}, {"wait": 1.2}, {"shot": "tabs-second"}, {"swipe": [400, 900, 400, 500]}, {"wait": 1.2}, {"shot": "tabs-scrolled"}]},
     {"args": ["-page", "tabs-sidebar"], "steps": [{"shot": "adaptable"}, {"tapLabel": "Toggle sidebar"}, {"wait": 1.2}, {"shot": "adaptable-sidebar"}, {"tapLabel": "Dinner"}, {"wait": 1.2}, {"shot": "adaptable-picked"}]},
     {"args": ["-page", "tabs-sections"], "steps": [{"shot": "sections"}, {"tapLabel": "Toggle sidebar"}, {"wait": 1.2}, {"shot": "sections-sidebar"}, {"tapLabel": "Closed"}, {"wait": 1.2}, {"tapLabel": "New Playlist"}, {"wait": 1.2}, {"shot": "sections-opened"}, {"tapLabel": "Archive"}, {"wait": 1.2}, {"shot": "sections-archive"}]},
-    {"args": ["-page", "tabs-many"], "steps": [{"shot": "many"}, {"swipe": [600, 46, 250, 46]}, {"wait": 1.2}, {"shot": "many-scrolled"}, {"tapLabel": "Account"}, {"wait": 1.2}, {"shot": "many-picked"}]},
+    {"args": ["-page", "tabs-many"], "steps": [{"shot": "many"}, {"swipe": [600, 46, 250, 46]}, {"wait": 1.2}, {"shot": "many-scrolled"}, {"tapLabel": "Next Page"}, {"wait": 1.2}, {"tapLabel": "Account"}, {"wait": 1.2}, {"shot": "many-picked"}]},
     {"args": ["-page", "tabs-many"], "steps": [{"tapLabel": "Next Page"}, {"wait": 1.2}, {"shot": "many-next"}, {"tapLabel": "Previous Page"}, {"wait": 1.2}, {"shot": "many-previous"}]},
     {"args": ["-page", "sheets"], "steps": [{"shot": "sheets"}]},
     {"args": ["-page", "sheets"], "steps": [{"tap": "sheet"}, {"wait": 1.2}, {"shot": "open-sheet"}]},
@@ -55,6 +56,9 @@
     {"args": ["-page", "menus"], "steps": [{"tap": "left-4"}, {"wait": 1.2}, {"shot": "menus-left-4"}]},
     {"args": ["-page", "menus"], "steps": [{"tap": "left-5"}, {"wait": 1.2}, {"shot": "menus-left-5"}]},
     {"args": ["-page", "menus"], "steps": [{"tap": "left-6"}, {"wait": 1.2}, {"shot": "menus-left-6"}, {"tapLabel": "Sort by"}, {"wait": 1.2}, {"shot": "menus-left-6-sub"}]},
-    {"args": ["-page", "menus"], "steps": [{"tap": "right-6"}, {"wait": 1.2}, {"shot": "menus-right-6"}]}
+    {"args": ["-page", "menus"], "steps": [{"tap": "right-6"}, {"wait": 1.2}, {"shot": "menus-right-6"}]},
+    { "args": ["-page", "tabs-split"], "steps": [{ "shot": "tabs-split" }, { "tapAt": [32, 104], "tapAt27": [288, 118] }, { "wait": 1.2 }, { "shot": "tabs-split-toggled" }, { "tapLabel": "Home" }, { "wait": 1.2 }, { "shot": "tabs-split-home" }] },
+    { "args": ["-page", "share"], "steps": [{ "tapAt": [797, 54] }, { "wait": 2 }, { "shot": "share-bar" }] },
+    { "args": ["-page", "share"], "steps": [{ "tapLabel": "Share text" }, { "wait": 2 }, { "shot": "share-text" }] }
   ]
 }

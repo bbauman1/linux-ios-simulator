@@ -16,6 +16,8 @@ import Foundation
         public var arrow: Arrow? = nil
         /// The round ends of a capsule ease into its long sides.
         public var isEased = false
+        /// Any other shape, counted in `rect`: from 0 to 1 along each side. The radii then don't matter.
+        public var outline: Path? = nil
         /// In a container, pieces with the same one become a single piece.
         var union: GlassUnion?
         /// From `glassEffectID`.
@@ -30,11 +32,136 @@ import Foundation
     /// The light along the edge lies over the content. It is drawn on its own only where that makes a difference.
     public enum Light: Int, Sendable { case included, left, only }
     public var light = Light.included
+    /// From `.blur(radius:)` around it. In a layer of its own the glass would see nothing.
+    public var blur: CGFloat = 0
 }
 
+extension Path {
+    /// From 0 to 1 across the box.
+    fileprivate func inUnits(of box: CGRect) -> Path { mapPoints { CGPoint(x: ($0.x - box.minX) / box.width, y: ($0.y - box.minY) / box.height) } }
+    /// If this is a rounded rectangle, as many shapes that apps write themselves are.
+    fileprivate func cornerRadius(in box: CGRect) -> CGFloat? {
+        guard elements.count <= 20 else { return nil }
+        var side = CGFloat.infinity  // where the upper side begins
+        func look(_ p: CGPoint) { if abs(p.y - box.minY) < 0.01 { side = min(side, p.x - box.minX) } }
+        for element in elements {
+            switch element {
+            case .move(let p), .line(let p), .quadCurve(let p, _), .curve(let p, _, _): look(p)
+            case .closeSubpath: break
+            }
+        }
+        let half = min(box.width, box.height) / 2
+        for (radius, style) in [(side, RoundedCornerStyle.circular), (side / 1.528665, .continuous), (half, .circular), (half, .continuous)] where radius <= half + 0.01 {
+            let radius = min(max(radius, 0), half)
+            if isNearly(Path(roundedRect: box, cornerRadius: radius, style: style)) || isNearly(Path(roundedRect: box, cornerRadii: .init(topLeading: radius, bottomLeading: radius, bottomTrailing: radius, topTrailing: radius), style: style)) { return radius }
+        }
+        return side < 0.01 && isNearly(Path(box)) ? 0 : nil
+    }
+    private func isNearly(_ other: Path) -> Bool {
+        func near(_ a: CGPoint, _ b: CGPoint) -> Bool { abs(a.x - b.x) < 0.05 && abs(a.y - b.y) < 0.05 }
+        return elements.count == other.elements.count && zip(elements, other.elements).allSatisfy {
+            switch $0 {
+            case (.move(let a), .move(let b)), (.line(let a), .line(let b)): near(a, b)
+            case (.quadCurve(let a, let c), .quadCurve(let b, let d)): near(a, b) && near(c, d)
+            case (.curve(let a, let c, let e), .curve(let b, let d, let f)): near(a, b) && near(c, d) && near(e, f)
+            case (.closeSubpath, .closeSubpath): true
+            default: false
+            }
+        }
+    }
+}
+extension GlassDrawing {
+    /// The same glass where a projection puts it. Nil if that can't be said with an outline.
+    @_spi(Host) public func projected(_ place: (CGPoint) -> CGPoint?) -> GlassDrawing? {
+        guard kind != .lens, kind != .lensBelow, !shapes.contains(where: { $0.arrow != nil }) else { return nil }
+        var result = self
+        for i in shapes.indices {
+            let shape = shapes[i], r = shape.cornerRadius, b = shape.bottomRadius ?? r
+            let path = shape.placedOutline ?? (r == b ? Path(roundedRect: shape.rect, cornerRadius: r, style: .continuous)
+                : Path(roundedRect: shape.rect, cornerRadii: .init(topLeading: r, bottomLeading: b, bottomTrailing: b, topTrailing: r), style: .continuous))
+            guard let path = path.projected(place) else { return nil }
+            let box = path.boundingRect
+            guard box.width > 0.5, box.height > 0.5 else { return nil }
+            result.shapes[i] = Shape(rect: box, cornerRadius: 0, outline: path.inUnits(of: box))
+        }
+        return result
+    }
+}
+extension Path {
+    /// Straight lines stay straight. Curves are cut into four first, which is close enough to what a projection makes of them.
+    fileprivate func projected(_ place: (CGPoint) -> CGPoint?) -> Path? {
+        var result = Path(), last = CGPoint.zero, start = CGPoint.zero
+        func mix(_ a: CGPoint, _ b: CGPoint, _ t: CGFloat) -> CGPoint { CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t) }
+        func curve(_ p: CGPoint, _ a: CGPoint, _ b: CGPoint) -> Bool {
+            var from = last, a = a, b = b
+            for parts in stride(from: CGFloat(4), to: 0, by: -1) {
+                let t = 1 / parts, ab = mix(a, b, t), c = mix(from, a, t), d = mix(c, ab, t), e = mix(b, p, t), f = mix(ab, e, t), to = mix(d, f, t)
+                guard let x = place(c), let y = place(d), let z = place(to) else { return false }
+                result.addCurve(to: z, control1: x, control2: y)
+                (from, a, b) = (to, f, e)
+            }
+            return true
+        }
+        for element in elements {
+            switch element {
+            case .move(let p):
+                guard let q = place(p) else { return nil }
+                result.move(to: q)
+                (last, start) = (p, p)
+            case .line(let p):
+                guard let q = place(p) else { return nil }
+                result.addLine(to: q)
+                last = p
+            case .quadCurve(let p, let c):
+                guard curve(p, mix(last, c, 2 / 3), mix(p, c, 2 / 3)) else { return nil }
+                last = p
+            case .curve(let p, let a, let b):
+                guard curve(p, a, b) else { return nil }
+                last = p
+            case .closeSubpath:
+                result.closeSubpath()
+                last = start
+            }
+        }
+        return result
+    }
+}
 struct GlassUnion: Hashable, @unchecked Sendable { let id: AnyHashable, namespace: Namespace.ID }
 extension GlassDrawing.Shape {
+    /// The outline where `rect` is.
+    @_spi(Host) public var placedOutline: Path? { outline?.mapPoints { CGPoint(x: rect.minX + $0.x * rect.width, y: rect.minY + $0.y * rect.height) } }
+    /// The glass of an effect in a shape.
+    fileprivate init(_ shape: any Shape, in bounds: CGRect, isEased: Bool) {
+        let path = shape.path(in: bounds), box = path.boundingRect, half = min(box.width, box.height) / 2
+        self.init(rect: box.isNull ? .zero : box, cornerRadius: 0, isEased: isEased)
+        switch shape {
+        case let shape as SheetShape: (cornerRadius, bottomRadius) = (shape.radius, shape.bottomRadius)
+        case is DefaultGlassEffectShape, is Capsule, is Circle: cornerRadius = half
+        case let shape as RoundedRectangle: cornerRadius = min(shape.cornerSize.width, half)
+        case let shape as ButtonBorderShape:
+            switch shape.kind {
+            // The round ends of buttons ease into the sides, those of other capsules don't.
+            case .capsule, .circle: (cornerRadius, self.isEased) = (half, true)
+            case .automatic, .rounded(nil): cornerRadius = min(7, half)
+            case .rounded(let own?): cornerRadius = min(own, half)
+            }
+        case let shape as UnevenRoundedRectangle where shape.cornerRadii.topLeading == shape.cornerRadii.topTrailing && shape.cornerRadii.bottomLeading == shape.cornerRadii.bottomTrailing:
+            (cornerRadius, bottomRadius) = (min(shape.cornerRadii.topLeading, half), min(shape.cornerRadii.bottomLeading, half))
+        case let shape as AnyShape: self.init(shape.base, in: bounds, isEased: isEased)
+        default:
+            guard half > 0 else { break }
+            if let radius = path.cornerRadius(in: box) { cornerRadius = radius } else {
+                outline = path.inUnits(of: box)
+            }
+        }
+    }
     fileprivate mutating func grow(to other: Self) {
+        if outline != nil || other.outline != nil {
+            func placed(_ shape: Self) -> Path { shape.placedOutline ?? Path(roundedRect: shape.rect, cornerRadius: shape.cornerRadius) }
+            let both = Path { $0.addPath(placed(self)); $0.addPath(placed(other)) }, box = rect.union(other.rect)
+            (rect, outline) = (box, both.inUnits(of: box))
+            return
+        }
         let isRound = cornerRadius >= min(rect.width, rect.height) / 2 - 0.01
         rect = rect.union(other.rect)
         if isRound { cornerRadius = min(rect.width, rect.height) / 2 }
@@ -73,7 +200,6 @@ public struct DefaultGlassEffectShape: Shape {
     nonisolated public func path(in rect: CGRect) -> Path { Capsule().path(in: rect) }
 }
 extension View {
-    /// Glass is lit along its edge as a rounded rectangle, capsule or circle. Any other shape is cut out of the box around it.
     nonisolated public func glassEffect<S: Shape>(_ glass: Glass = .regular, in shape: S = DefaultGlassEffectShape(), isEnabled: Bool = true) -> some View {
         modifier(GlassEffect(glass: isEnabled ? glass : .identity, shape: shape))
     }
@@ -206,10 +332,10 @@ private struct GlassButtonBody: View {
         let tint = isProminent ? (isEnabled ? Color(full) : full.disabledOnGlass(isDark: environment.colorScheme == .dark)) : isEnabled ? glass.tint : nil
         // With a tint, the label of plain glass has its colour, and lets the light behind through.
         // A color that the app gives wins over it.
-        let own = isEnabled && !isProminent ? environment.appForeground : nil
+        let own = isEnabled && !(isProminent && isInBar) ? environment.appForeground : nil
         let hasTintedLabel = isEnabled && !isProminent && !isInBar && environment.tint != nil && own == nil
         configuration.label.fontWeight(isInBar && isProminent ? .semibold : nil).glassBlend(isLabel: !isEnabled, isEnabled: hasTintedLabel || !isEnabled)
-            .foregroundStyle(!isEnabled ? AnyShapeStyle(Color.primary.opacity(environment.colorScheme == .dark ? 0.6 : 0.745)) : isProminent ? AnyShapeStyle(Color.white) : own != nil ? own! : hasTintedLabel ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
+            .foregroundStyle(!isEnabled ? AnyShapeStyle(Color.primary.opacity(environment.colorScheme == .dark ? 0.6 : 0.745)) : own != nil ? own! : isProminent ? AnyShapeStyle(Color.white) : hasTintedLabel ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
             .frame(minHeight: 18).modifyItems { [side = isInBar ? 16 : padding.h, isInBar] in
                 // A symbol alone gets a circle in a bar.
                 let side = isInBar && $0.traits.textLeading == nil ? min(side, 10) : side
@@ -269,33 +395,12 @@ private final class GlassItem: UnaryItem {
         case .lensBelow: kind = .lensBelow
         case .keyboard: kind = .keyboard
         }
-        let box = shape.path(in: node.bounds).boundingRect, half = min(box.width, box.height) / 2
-        var radius: CGFloat
-        var bottomRadius: CGFloat?, cut: Path?, isEased = glass.isEased
-        switch shape {
-        case let shape as SheetShape: (radius, bottomRadius) = (shape.radius, shape.bottomRadius)
-        case is DefaultGlassEffectShape, is Capsule, is Circle: radius = half
-        case let shape as RoundedRectangle: radius = min(shape.cornerSize.width, half)
-        case let shape as ButtonBorderShape:
-            switch shape.kind {
-            // The round ends of buttons ease into the sides, those of other capsules don't.
-            case .capsule, .circle: (radius, isEased) = (half, true)
-            case .automatic, .rounded(nil): radius = min(7, half)
-            case .rounded(let own?): radius = min(own, half)
-            }
-        case let shape as UnevenRoundedRectangle:
-            // The renderer has one radius for the top and one for the bottom, so where left and right differ the path cuts the rounder corner.
-            let corners = shape.cornerRadii
-            radius = min(corners.topLeading, corners.topTrailing, half)
-            bottomRadius = min(corners.bottomLeading, corners.bottomTrailing, half)
-            if corners.topLeading != corners.topTrailing || corners.bottomLeading != corners.bottomTrailing { cut = shape.path(in: node.bounds) }
-        default: (radius, cut) = (0, shape.path(in: node.bounds))
-        }
+        var form = GlassDrawing.Shape(shape, in: node.bounds, isEased: glass.isEased)
+        (form.union, form.match) = (union, match)
         // The glass is a node of its own below the content, so that a container can collect it.
         var pane = RenderNode(id: -id, frame: node.bounds)
-        pane.content = .glass(GlassDrawing(kind: kind, isDark: isDark, tint: tint, shapes: [.init(rect: box, cornerRadius: radius, bottomRadius: bottomRadius, isEased: isEased, union: union, match: match)], opacity: glass.opacity))
-        pane.clip = cut
-        if kind.isLitOnTop, cut == nil, node.children.contains(where: { $0.covers(edgeOf: box) }), case .glass(var light) = pane.content {
+        pane.content = .glass(GlassDrawing(kind: kind, isDark: isDark, tint: tint, shapes: [form], opacity: glass.opacity))
+        if kind.isLitOnTop, node.children.contains(where: { $0.covers(edgeOf: form.rect) }), case .glass(var light) = pane.content {
             light.light = .left
             pane.content = .glass(light)
             light.light = .only
@@ -436,13 +541,13 @@ extension RenderNode {
         return node.children.allSatisfy { holdsGlass($0, CGPoint(x: origin.x + $0.frame.minX, y: origin.y + $0.frame.minY), in: clip) }
     }
     /// For a container, after any animation: its glass as one pane for each look, below the content. Glass that is
-    /// rotated, clipped or faded stays where it is.
+    /// rotated, clipped or faded stays where it is. A blur around one piece leaves its glass sharp, as in an app's pictures from iOS 26.
     @_spi(Host) public func collectingGlass() -> RenderNode {
         guard let glassSpacing else { return self }
         var result = self, panes: [GlassDrawing] = []
         result.glassSpacing = nil
         func collect(_ node: inout RenderNode, _ origin: CGPoint, _ scale: CGFloat) {
-            guard node.clip.map({ Self.holdsGlass(node, .zero, in: $0) }) ?? true, node.mask == nil, node.opacity == 1, node.shadow == nil, node.blurRadius == 0, node.shaders.isEmpty else { return }
+            guard node.clip.map({ Self.holdsGlass(node, .zero, in: $0) }) ?? true, node.mask == nil, node.opacity == 1, node.shadow == nil, node.shaders.isEmpty else { return }
             var origin = CGPoint(x: origin.x + node.frame.minX * scale, y: origin.y + node.frame.minY * scale), scale = scale
             for transform in node.transforms.reversed() {
                 guard case .scale(let x, let y, let anchor) = transform, x == y else { return }
@@ -453,7 +558,7 @@ extension RenderNode {
             // A lens lies on top of what it magnifies.
             if case .glass(let glass) = node.content, glass.kind != .lens, glass.kind != .lensBelow {
                 node.content = .group
-                let shapes = glass.shapes.map { GlassDrawing.Shape(rect: CGRect(x: origin.x + $0.rect.minX * scale, y: origin.y + $0.rect.minY * scale, width: $0.rect.width * scale, height: $0.rect.height * scale), cornerRadius: $0.cornerRadius * scale, bottomRadius: $0.bottomRadius.map { $0 * scale }, isEased: $0.isEased, union: $0.union) }
+                let shapes = glass.shapes.map { GlassDrawing.Shape(rect: CGRect(x: origin.x + $0.rect.minX * scale, y: origin.y + $0.rect.minY * scale, width: $0.rect.width * scale, height: $0.rect.height * scale), cornerRadius: $0.cornerRadius * scale, bottomRadius: $0.bottomRadius.map { $0 * scale }, isEased: $0.isEased, outline: $0.outline, union: $0.union) }
                 var look = glass
                 // One that joins an earlier piece makes that larger.
                 if let new = shapes.first, new.union != nil {
@@ -506,7 +611,10 @@ extension Animation {
 }
 /// A segmented control. The selection follows a finger that starts on it.
 struct GlassSegments: View {
-    let children: [ChildView], selectedForms: [ChildView], current: Int?, choose: @MainActor (Int) -> Void
+    let children: [ChildView], selectedForms: [ChildView], current: Int?
+    /// In a bar the control is a piece of glass itself, measured on an iPad with iOS 27.2 and seen on iPhones.
+    var isGlass = false
+    let choose: @MainActor (Int) -> Void
     @State private var pressed: Int?
     @State private var drag: (from: Int, distance: CGFloat)?
     @State private var room = Room()
@@ -528,8 +636,13 @@ struct GlassSegments: View {
             let step = space.size.width / CGFloat(max(children.count, 1)), last = step * CGFloat(max(children.count - 1, 0)), _ = room.step = max(step, 1)
             let x = drag.map { min(max(step * CGFloat($0.from) + $0.distance, 0), last) } ?? (pressed ?? current).map { step * CGFloat($0) }
             ZStack(alignment: .topLeading) {
-                Capsule().fill(Color.tertiaryFill)
-                if let x {
+                if isGlass {
+                    if let x {
+                        Capsule().fill(.black).glassBlend(isFill: true).frame(width: step - 8, height: space.size.height - 8).offset(x: x + 4, y: 4)
+                            .animation(drag == nil ? .lens : .spring(response: 0.1, dampingFraction: 1), value: x)
+                    }
+                } else { Capsule().fill(Color.tertiaryFill) }
+                if !isGlass, let x {
                     GlassKnob(color: scheme == .dark ? Color(red: 0.85, green: 0.85, blue: 0.89, opacity: 1 / 3) : .white, isLifted: pressed != nil || drag != nil, reach: CGSize(width: 9, height: 5))
                         .frame(width: step - 4, height: space.size.height - 4).offset(x: x + 2, y: 2)
                         .animation(drag == nil ? .lens : .spring(response: 0.1, dampingFraction: 1), value: x)
@@ -543,9 +656,10 @@ struct GlassSegments: View {
             drag = nil
             choose(end)
         })
-        .frame(height: 32)
+        .frame(height: isGlass ? 48 : 32)
+        .background { if isGlass { Color.clear.glassEffect(.regular, in: Capsule()) } }
         // It is drawn a point higher than the room it takes.
-        .padding(.bottom, -1)
+        .padding(.bottom, isGlass ? 0 : -1)
     }
     private func nearest(_ x: CGFloat, _ step: CGFloat) -> Int { min(max(step > 0 ? Int((x / step).rounded()) : 0, 0), max(children.count - 1, 0)) }
 }

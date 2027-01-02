@@ -28,6 +28,7 @@ bool so_instances_respond(void *cls, void *sel);
 /// The method that `cls` runs for `sel`; the object's own class when `cls` is NULL.
 void *so_lookup(void *object, so_ref cls, void *sel);
 bool so_takes_bool(void *object, void *sel);  // a method with one argument, a BOOL
+bool so_returns_object(void *object, void *sel);
 void *so_class_lookup(void *cls, void *sel);
 void *so_alloc(void *cls);                 // +1
 void *so_retain(void *object);
@@ -54,6 +55,8 @@ void *so_peer_class(const char *name, void *superclass);
 void so_peer_ready(void *cls);
 /// For views whose height depends on their width: `set` takes the width that Auto Layout found and says if the height changes, `size` writes width and height.
 void so_fits_width(void *cls, bool (*set)(void *view, double width), void (*size)(void *view, double *out));
+/// The types of a method of one of UIKit's protocols, or NULL.
+const char *so_protocol_method(const char *protocol, void *sel, bool required, bool instance);
 void so_add_method(void *cls, void *sel, void *imp, const char *types, const char *_Nullable protocol);
 typedef intptr_t (*so_extension)(void *context, void *object, intptr_t a, intptr_t b);
 void so_extend(void *cls, void *sel, so_extension f, void *context);

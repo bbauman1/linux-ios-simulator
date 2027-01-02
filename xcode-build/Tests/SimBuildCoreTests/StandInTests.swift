@@ -96,8 +96,13 @@ final class StandInTests: XCTestCase {
               final public var id: Kit.Deal
               convenience public init(text: Swift.String)
             }
+            extension Kit.Note {
+              final public func sent(to name: Swift.String) -> Kit.Event
+              final public func failure() -> Foundation.NSError
+            }
             """, module: "Kit", hasHeaders: true, superclasses: superclasses, demands: demands)
-        for part in ["public required init() { _standIn(\"Deal\") }", "init(_noValues: Swift.Void) { _standIn(\"Note\") }", "extension Kit.Deal : Kit.Relaxed"] {
+        for part in ["public required init() { _standIn(\"Deal\") }", "init(_noValues: Swift.Void) { _standIn(\"Note\") }", "extension Kit.Deal : Kit.Relaxed",
+                     "-> Kit.Event { _empty(Kit.Event.self) }", "{ Foundation.NSError(domain: \"Kit\", code: 0) }"] {
             XCTAssertTrue(text.contains(part), "\(part) is not in\n\(text)")
         }
         XCTAssertFalse(text.contains("Kit.Writable"))
@@ -123,6 +128,82 @@ final class StandInTests: XCTestCase {
         for gone in ["rawValue", "deinit", "== (a:", "import Kit"] { XCTAssertFalse(text.contains(gone), gone) }
     }
 
+    /// Headers about Mach's threads are left out, and the classes in the others answer with nothing.
+    func testSourceThatNeedsAppleKernel() throws {
+        let folder = NSTemporaryDirectory().appending(path: "stand-in-\(UUID().uuidString)"); defer { try? FileManager.default.removeItem(atPath: folder) }
+        try Files.writeIfChanged("#import <Foundation/Foundation.h>\n#include <mach/mach.h>\n@interface Reporter : NSObject\n- (BOOL)start;\n@end\n", to: folder.appending(path: "include/Reporter.h"))
+        try Files.writeIfChanged("#include <mach-o/loader.h>\nint which(void);\n", to: folder.appending(path: "include/Threads.h"))
+        let library = try XCTUnwrap(StandIn(module: "Crash", publicHeaders: folder.appending(path: "include")))
+        try library.write(to: folder.appending(path: "out"))
+        XCTAssertEqual(Files.walk(folder.appending(path: "out"), skip: { _ in false }).sorted(), ["Crash-ObjC.m", "include/Crash-Kernel.h", "include/Reporter.h"])
+        XCTAssertTrue(try String(contentsOfFile: folder.appending(path: "out/include/Reporter.h"), encoding: .utf8).contains("#include \"Crash-Kernel.h\""))
+        let code = try XCTUnwrap(library.files["Crash-ObjC.m"])
+        XCTAssertTrue(code.contains("#import \"Reporter.h\"") && !code.contains("Threads.h") && code.contains("@implementation Reporter\n- (BOOL)start"))
+    }
+
+    func testMethodsAnswerWithNothing() {
+        var methods = HeaderMethods()
+        methods.read("""
+            typedef void (^Done)(BOOL accepted); // - (void)notAMethod;
+            @protocol Sender, Receiver;
+            @protocol Sender <NSObject>
+            - (void)send:(NSString *)text done:(nullable void (^)(NSError *_Nullable error))done NS_SWIFT_NAME(send(_:done:));
+            + (Class<Receiver>)receiver;
+            @optional
+            - (BOOL)canSend;
+            @end
+            @interface Thing<Kind> : NSObject
+            - (Kind)kind;
+            @end
+            @interface Base : NSObject {
+              int count;
+            }
+            - (BOOL)canSend;
+            - (instancetype)init NS_UNAVAILABLE;
+            - (instancetype)initWithName:(nonnull NSString *)name;
+            + (nonnull instancetype)shared;
+            @property(class, nonatomic, getter=isOn) BOOL on;
+            @property(class, nonatomic, readonly, nullable) Base *main NS_SWIFT_NAME(primary);
+            @property(nonatomic) BOOL stored;
+            #if TARGET_OS_OSX
+            - (NSWindow *)window;
+            #endif
+            - (CGRect)frameOf:(int)a
+                          and:(int)b;
+            - (NSArray<NSString *> *)names;
+            - (NSString *)description;
+            - (void)log:(NSString *)format, ... NS_FORMAT_FUNCTION(1, 2);
+            @end
+            @interface Child : Base <Sender>
+            @end
+            @interface Base (More)
+            - (void)more;
+            @end
+            @interface NSString (More)
+            - (void)never;
+            @end
+            """)
+        XCTAssertEqual(methods.body(of: "Base"), """
+            - (BOOL)canSend { return (BOOL){0}; }
+            - (instancetype)initWithName:(nonnull NSString *)name { return [(id)self _standInInit]; }
+            + (nonnull instancetype)shared { return [[self alloc] _standInInit]; }
+            + (BOOL)isOn { return (BOOL){0}; }
+            + (void)setOn:(BOOL)value {}
+            + (Base *)main { return 0; }
+            - (CGRect)frameOf:(int)a and:(int)b { return (CGRect){0}; }
+            - (NSArray<NSString *> *)names { return 0; }
+            - (void)log:(NSString *)format, ... {}
+
+            """)
+        XCTAssertEqual(methods.body(of: "Child"), """
+            - (void)send:(NSString *)text done:(nullable void (^)(NSError *_Nullable error))done {}
+            + (Class<Receiver>)receiver { return 0; }
+
+            """)
+        XCTAssertEqual(methods.body(of: "Thing"), "")
+        XCTAssertEqual(methods.categories(of: ["Base", "Child"]), "@implementation Base (More)\n- (void)more {}\n@end\n")
+    }
+
     func testFrameworkWithHeaders() throws {
         let folder = NSTemporaryDirectory().appending(path: "stand-in-\(getpid())"), root = folder.appending(path: "Kit.xcframework/ios-arm64_x86_64-simulator/Kit.framework")
         defer { try? FileManager.default.removeItem(atPath: folder) }
@@ -137,6 +218,48 @@ final class StandInTests: XCTestCase {
         XCTAssertTrue(Files.exists(folder.appending(path: "out/include/Kit/Thing.h")))
         XCTAssertFalse(Files.exists(folder.appending(path: "out/include/Kit/Kit-Swift.h")))
         XCTAssertFalse(library.hasSwift)
+    }
+
+    /// WebRTC writes its headers like this.
+    func testNamesThroughMacros() {
+        let found = StandIn.objectiveC(in: "@interface KIT_TYPE (Server) : KIT_TYPE(Base) <KIT_TYPE(Shared)>\n@end\n@interface KIT (More)\n@end\nKIT_EXTERN NSString* const KitName;")
+        XCTAssertEqual(found.classes, ["Server"]); XCTAssertEqual(found.superclasses, ["Server": "Base"]); XCTAssertEqual(found.constants, ["KitName"])
+        let code = StandIn.definitions(in: """
+            #ifndef KIT_H
+            #define KIT_H
+            KIT_EXTERN BOOL KitStart(NSString* path);  // starts
+            KIT_EXTERN NSArray<KIT_TYPE(Server) *>*
+                KitServers(void);
+            extern void KitRun(void (^work)(int), ...) KIT_DEPRECATED;
+            extern const double KitRate;
+            extern NSInteger const KitCode;
+            extern double KitVersionNumber;
+            extern "C" void KitC(void);
+            static inline int KitInline(void) { return 1; }
+            #if KIT_NEW
+            extern void KitNew(void);
+            #endif
+            #endif
+            """)
+        XCTAssertEqual(code, ["KitStart": "BOOL KitStart(NSString* path) { return (BOOL){0}; }", "KitServers": "NSArray<Server *>* KitServers(void) { return (NSArray<Server *>*){0}; }",
+                              "KitRun": "void KitRun(void (^work)(int), ...) {}", "KitRate": "const double KitRate = {0};", "KitCode": "NSInteger const KitCode = {0};"])
+    }
+
+    func testMethodsOfClassesNamedThroughMacros() {
+        var methods = HeaderMethods()
+        methods.read(StandIn.withoutNameMacros("""
+            KIT_EXPORT
+            @interface KIT_TYPE (Server) : NSObject
+            - (nullable KIT_TYPE(Server) *)next;
+            @end
+            @interface KIT_TYPE (Server)
+            (More)
+            - (CGSize)size;
+            @end
+            """))
+        XCTAssert(methods.body(of: "Server").contains("- (nullable Server *)next {"), methods.body(of: "Server"))
+        XCTAssert(methods.categories(of: ["Server"]).contains("- (CGSize)size {"), methods.categories(of: ["Server"]))
+        XCTAssertEqual(StandIn.withoutNameMacros("@interface Server (More)\nKIT_LATER(Old)"), "@interface Server (More)\nKIT_LATER(Old)")
     }
 
     /// Ogg's headers ask for a file that Apple's copies don't have, and Linux has the library itself.

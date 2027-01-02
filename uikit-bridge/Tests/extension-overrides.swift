@@ -29,12 +29,31 @@ final class Second: Helper { override func awakeFromNib() { super.awakeFromNib()
 final class Third: Typed { var woken = 0; override func awakeFromNib() { woken += 1 } }
 class Typed: NSObject {}
 final class Space: NSLayoutConstraint { var woken = 0; override func awakeFromNib() { super.awakeFromNib(); woken += 1 } }
+// Belongs to the main actor, but its description to none
+@MainActor final class Driver: NSObject {}
+extension Driver { override public var debugDescription: String { "driver" } }
 // These stand in an extension themselves
 extension Split {
     override var label: String { "split, " + super.label }
     override func greet(_ name: String) -> String { super.greet(name) + "?" }
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
     override func shouldPerformSegue(withIdentifier _: String, sender _: Any?) -> Bool { false }
+}
+
+// What a library adds to its own class with `open`, for classes of other modules. A generic subclass shows that the class itself has these.
+open class Shelf: UIViewController { var log: [String] = [] }
+extension Shelf {
+    @objc open func arrange(_ things: [String], by _: Int = 2) -> Int { log += things; return things.count }
+    @objc open var name: String { get { log.first ?? "none" } set { log.insert(newValue, at: 0) } }
+}
+extension Shelf: UITableViewDataSource {
+    open func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { arrange(["a", "b"]) }
+    open func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell { UITableViewCell() }
+}
+class Sorted<T>: Shelf {
+    override func arrange(_ things: [String], by step: Int = 3) -> Int { super.arrange(things.sorted(), by: step) + 10 }
+    override var name: String { get { "sorted " + super.name } set { super.name = newValue + "!" } }
+    override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell { let c = super.tableView(tableView, cellForRowAt: indexPath); c.tag = 7; return c }
 }
 
 @main struct Test {
@@ -56,6 +75,14 @@ extension Split {
         precondition(someone.isKind(of: Typing.self) && !someone.isKind(of: Helper.self))
         precondition((Locale(identifier: "en_US") as NSLocale).localizedString(forCountryCode: "BR") == "Brazil")
         precondition(UIInterpolatingMotionEffect(keyPath: "center.x", type: .tiltAlongVerticalAxis).type == UIInterpolatingMotionEffect.EffectType.tiltAlongVerticalAxis)
+        let shelf = Shelf(), sorted = Sorted<Int>(), table = UITableView(frame: CGRect(x: 0, y: 0, width: 300, height: 400))
+        precondition(shelf.arrange(["b", "a"]) == 2 && (sorted as Shelf).arrange(["b", "a"]) == 12 && sorted.log == ["a", "b"])
+        (sorted as Shelf).name = "x"; precondition((sorted as Shelf).name == "sorted x!")
+        table.dataSource = sorted; table.reloadData(); table.layoutIfNeeded()
+        precondition(table.numberOfRows(inSection: 0) == 12 && table.cellForRow(at: IndexPath(row: 0, section: 0))?.tag == 7)
+        let values: [String: Any] = ["done": NSNumber(value: true)]
+        precondition(((values["done"] as AnyObject).boolValue)! && (values["done"] as AnyObject).boolValue)
+        precondition(Driver().debugDescription == "driver" && (Driver() as NSObject).debugDescription == "driver")
         print("extension-overrides: all passed")
     }
 }

@@ -69,6 +69,7 @@ public final class CGContext {
             if data == nil { pixels.deallocate() }
             return nil
         }
+        if data != nil, direct != nil { sr_context_shares_pixels(ref) }
         self.pixels = pixels; isDirect = direct != nil
         self.ref = ref; self.format = format; self.width = width; self.height = height
         self.bytesPerRow = row; colorSpace = format.alpha == .alphaOnly ? nil : space
@@ -180,7 +181,7 @@ public final class CGContext {
         if isShared && layers == 0 { writePixels() }
     }
     public var data: UnsafeMutableRawPointer? {
-        if isDirect { return pixels }
+        if isDirect { sr_context_shares_pixels(ref); return pixels }
         if !isShared || _simDrawnElsewhere { isShared = true; _simDrawnElsewhere = false; writePixels() }
         return pixels
     }
@@ -190,7 +191,7 @@ public final class CGContext {
         }
         readSharedPixels()
         guard let copy = sr_context_copy_image(ref) else { return nil }
-        guard format.isOpaque else { return CGImage(taking: copy, format: format, space: colorSpace, bytesPerRow: bytesPerRow) }
+        guard format.isOpaque, !isDirect else { return CGImage(taking: copy, format: format, space: colorSpace, bytesPerRow: bytesPerRow) }
         defer { release(copy) }
         var rgba = readRGBA(copy)
         for i in stride(from: 3, to: rgba.count, by: 4) { rgba[i] = 255 }
@@ -333,6 +334,7 @@ public final class CGContext {
         beginPath()
     }
     private func draw(_ path: CGPath, _ flags: UInt32) {
+        defer { withExtendedLifetime(path) {} }
         guard paint.fill != nil && flags & 1 != 0 || paint.stroke != nil && flags & 4 != 0 else { return sr_context_draw_path(ref, path.ref, flags) }
         if flags & 1 != 0 {
             if let fill = paint.fill { fill.fill(self, path.ref, evenOdd: flags & 2 != 0, phase: paint.phase) } else { sr_context_draw_path(ref, path.ref, flags & 3) }

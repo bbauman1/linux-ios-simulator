@@ -55,7 +55,7 @@ LegibilityWeight UserInterfaceIdiom DisplayGamut AccessibilityContrast ForceTouc
 DESIGNATED = {"UIViewController": "initWithNibName:bundle:", "UITableViewController": "initWithStyle:", "UIActivityViewController": "initWithActivityItems:applicationActivities:"}
 CODER = "- (nullable instancetype)initWithCoder:(NSCoder *)coder NS_DESIGNATED_INITIALIZER;\n"
 NIB = "- (instancetype)initWithNibName:(nullable NSString *)nib bundle:(nullable NSBundle *)bundle NS_DESIGNATED_INITIALIZER;\n"
-ALSO = {"UIViewController": CODER, "UITableViewController": NIB + CODER, "UITableView": CODER, "UITableViewCell": CODER, "UICollectionView": CODER, "UIButton": CODER,
+ALSO = {"UIKeyCommand": "@property(nullable, nonatomic, readonly) SEL action;\n", "UIViewController": CODER, "UITableViewController": NIB + CODER, "UITableView": CODER, "UITableViewCell": CODER, "UICollectionView": CODER, "UIButton": CODER,
         **dict.fromkeys(["UIBarAppearance", "UIBarButtonItemAppearance", "UITabBarItemAppearance"], "- (instancetype)copy;\n"),
         "UIActivityViewController": (NIB + CODER).replace("NS_DESIGNATED_INITIALIZER", "NS_UNAVAILABLE")}  # so a subclass needs no init(coder:)
 also = set()
@@ -125,8 +125,20 @@ def rename(m):
     left.discard(name)
     bridge = f', swift_bridge("UIKit.{values[name]}")' if name in values else ""
     return f'__attribute__((swift_name("_{name}"){bridge}))\n{actor}{m[0]}'
+MAIN_MARK = '__attribute__((swift_attr("@MainActor")))'
+on_main = 0
+def on_the_main_actor(m):
+    """Every member of a category of NSObject, one by one, because a category itself takes no attributes."""
+    global on_main
+    text, k = re.subn(r"^(@property\([^)]*\)) ", rf"\1 {MAIN_MARK} ", m[0], flags=re.M)
+    text, j = re.subn(r"^([-+] \([^;\n]*);", rf"\1 {MAIN_MARK};", text, flags=re.M)
+    on_main += k + j
+    return text
 for path in (inc / "UIKit").glob("*.h"):
     text = path.read_text()
+    text = re.sub(r"^@interface NSObject \(UIAccessibility\w*\)$.*?^@end$", on_the_main_actor, text, flags=re.M | re.S)
+    # Foundation/UserActivity.h has the class for Swift too.
+    if path.name in ("UIResponder.h", "UIApplication.h"): text = text.replace("#ifndef __swift__", "#if 1")
     text = re.sub(r"^@(interface|protocol) (\w+)(?! *\()(?! *;)", rename, text, flags=re.M)
     text = re.sub(r"(id<UIContentConfiguration> (?:c|headerC|footerC)ontentConfiguration)(?=;)", r"\1 __attribute__((swift_private))", text)
     for cls, start in DESIGNATED.items():
@@ -152,6 +164,7 @@ for path in (inc / "UIKit").glob("*.h"):
         lambda m: re.sub(r"^((?:@property|[-+] *\()[^;]*);", r'\1 __attribute__((swift_attr("@MainActor")));', m[0], flags=re.M), text, flags=re.M | re.S)
     path.write_text(text)
 assert not left, left
+assert on_main > 30, on_main
 assert refined == set(REFINED), refined
 assert named == set(NAMED), named
 assert also == set(ALSO), also

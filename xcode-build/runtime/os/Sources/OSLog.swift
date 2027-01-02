@@ -1,5 +1,6 @@
 @_exported import os
-import Foundation
+// Apple's OSLog is built on Foundation's headers, so an import of it brings them along.
+@_exported import Foundation
 
 /// Reads what the app itself has logged since it started, up to some thousand entries.
 public final class OSLogStore: @unchecked Sendable {
@@ -19,6 +20,8 @@ public final class OSLogStore: @unchecked Sendable {
         if let predicate { found = found.filter { predicate.evaluate(with: $0.facts) } }
         return AnySequence(options.contains(.reverse) ? found.reversed() : found)
     }
+    /// The same under the name that Objective-C's method has in Swift.
+    public func __entriesEnumerator(options: OSLogEnumerator.Options = [], position: OSLogPosition?, predicate: NSPredicate?) throws -> AnySequence<OSLogEntry> { try getEntries(with: options, at: position, matching: predicate) }
 }
 public final class OSLogPosition: Sendable { let date: Date; init(_ d: Date) { date = d } }
 public enum OSLogEnumerator {

@@ -41,6 +41,7 @@ func _perform(_ o: AnyObject, _ s: Selector, _ arguments: [Any?]) -> Any? {
     }
     guard so_responds(p, s.p) else { fatalError("\(type(of: o)) has no method \(s) that can be called by name. Is it marked @objc?") }
     let a = arguments.map(_any) + [nil, nil]
+    if so_returns_object(p, s.p) { return _fromAny(unsafeBitCast(so_lookup(p, nil, s.p), to: (@convention(c) (_P, _P, _P?, _P?) -> _P?).self)(p, s.p, a[0], a[1])) }
     let r = unsafeBitCast(so_lookup(p, nil, s.p), to: (@convention(c) (_P, _P, _P?, _P?) -> Void).self)
     r(p, s.p, a[0], a[1])
     return nil
@@ -71,6 +72,8 @@ public struct _SIMArguments {
         if let n = v as? Double, let t = CGFloat(n) as? T ?? Int(exactly: n) as? T { return t }  // Storyboards write every number as a Double
         if let n = v as? NSNumber, let t = CGFloat(truncating: n) as? T ?? n.doubleValue as? T ?? n.floatValue as? T { return t }  // A whole number for a fraction
         if let v = v as? NSValue, v._numbers != nil, let t = _geometry(v) as? T { return t }  // what a storyboard holds for a size or a point
+        // iOS hands over an outlet of another class unchecked, and stops only where it is used. Where nil is possible, that is nearest.
+        if let v, let none = Optional<Any>.none as? T { NSLog("An outlet or argument expects %@ and got %@, so it stays nil: %@", "\(T.self)", "\(type(of: v))", "\(v)"); return none }
         if let v { fatalError("The method expects \(T.self) and got \(type(of: v)): \(v)") }
         guard let none = Optional<Any>.none as? T else { fatalError("The method expects \(T.self) and got nil") }
         return none
@@ -87,8 +90,6 @@ extension UIApplication {
     public static func value(forKey key: String) -> Any? { ["sharedApplication", "shared"].contains(key) ? shared : nil }
     public static func value(forKeyPath key: String) -> Any? { value(forKey: key) }
 }
-/// Objective-C answers with an NSNumber, which Swift turns into any number type that can hold the value. A Double only turns into itself.
-private func _number(_ value: Any?) -> Any? { value.map { $0 is Double || $0 is Int || $0 is Bool ? $0 as? NSNumber ?? $0 : $0 } }
 /// The source rewriter turns function pointer types that take an object and a selector into closures.
 public func unsafeBitCast<T>(_ method: IMP?, to type: T.Type) -> T {
     let plain: (AnyObject, Selector) -> Void = { _ = _perform($0, $1, []) }
@@ -114,7 +115,18 @@ extension NSObjectProtocol {
     /// `view.conforms(to: UITextInput.self)`, where Apple's takes a Protocol
     public func conforms<P>(to type: P.Type) -> Bool { self is P }
 }
+/// `x.perform(a)?.takeUnretainedValue().perform(b)`: simrewrite takes these there, as AnyObject has no methods without Objective-C.
+extension Unmanaged {
+    public func _simTakeUnretainedValue() -> NSObject { takeUnretainedValue() as! NSObject }
+    public func _simTakeRetainedValue() -> NSObject { takeRetainedValue() as! NSObject }
+}
+extension NSSortDescriptor {
+    /// `compare:`, by which every descriptor sorts here
+    public var selector: Selector? { "compare:" }
+}
 extension NSObjectProtocol where Self: NSObject {
+    /// Of the classes made in Swift, only the methods with @objc are known by name.
+    @_disfavoredOverload public static func instancesRespond(to s: Selector!) -> Bool { (self as? _SIMObject.Type)?.instancesRespond(to: s) ?? (_action(self, s.description) != nil) }
     @discardableResult public func perform(_ s: Selector!) -> Unmanaged<AnyObject>! { _result(_perform(self, s, [])) }
     @discardableResult public func perform(_ s: Selector!, with a: Any!) -> Unmanaged<AnyObject>! { _result(_perform(self, s, [a])) }
     @discardableResult public func perform(_ s: Selector!, with a: Any!, with b: Any!) -> Unmanaged<AnyObject>! { _result(_perform(self, s, [a, b])) }
@@ -129,6 +141,13 @@ extension NSObjectProtocol where Self: NSObject {
     public func performSelector(inBackground s: Selector, with a: Any?) {
         nonisolated(unsafe) let me = self, a = a
         Thread.detachNewThread { _ = _perform(me, s, [a]) }
+    }
+    /// Threads of the app have no run loops that take work, so all but the main one start the method themselves.
+    public func perform(_ s: Selector, on thread: Thread, with a: Any?, waitUntilDone wait: Bool) {
+        if thread.isMainThread { performSelector(onMainThread: s, with: a, waitUntilDone: wait) } else if thread == Thread.current { _ = _perform(self, s, [a]) } else if !wait { performSelector(inBackground: s, with: a) } else {
+            nonisolated(unsafe) let me = self, a = a; let done = DispatchSemaphore(value: 0)
+            Thread.detachNewThread { _ = _perform(me, s, [a]); done.signal() }; done.wait()
+        }
     }
     public func performSelector(onMainThread s: Selector, with a: Any?, waitUntilDone wait: Bool) {
         nonisolated(unsafe) let me = self, a = a
@@ -206,7 +225,7 @@ extension NSObjectProtocol where Self: NSObject {
             return v is NSNull ? nil : v
         }
         let s = Selector("valueForKeyPath:"), p = _object(self)
-        return _number(_fromAny(unsafeBitCast(so_lookup(p, nil, s.p), to: (@convention(c) (_P, _P, _P?) -> _P?).self)(p, s.p, _any(path))))
+        return _fromAny(unsafeBitCast(so_lookup(p, nil, s.p), to: (@convention(c) (_P, _P, _P?) -> _P?).self)(p, s.p, _any(path)))
     }
     public func value(forKey key: String) -> Any? {
         guard self is _SIMObject else {
@@ -214,7 +233,7 @@ extension NSObjectProtocol where Self: NSObject {
             return v is NSNull ? nil : v
         }
         let s = Selector("valueForKey:"), p = _object(self)
-        return _number(_fromAny(unsafeBitCast(so_lookup(p, nil, s.p), to: (@convention(c) (_P, _P, _P?) -> _P?).self)(p, s.p, _any(key))))
+        return _fromAny(unsafeBitCast(so_lookup(p, nil, s.p), to: (@convention(c) (_P, _P, _P?) -> _P?).self)(p, s.p, _any(key)))
     }
 }
 extension NSObject {
@@ -242,12 +261,13 @@ private final class _Delayed {
 }
 extension Timer {
     public convenience init(timeInterval: TimeInterval, target: Any, selector: Selector, userInfo: Any?, repeats: Bool) {
-        let target = target as AnyObject
-        self.init(timeInterval: timeInterval, repeats: repeats) { t in _perform(target, selector, [t]) }
+        // Linux's `init(timeInterval:repeats:block:)` is due at once.
+        self.init(fireAt: Date(timeIntervalSinceNow: timeInterval), interval: timeInterval, target: target, selector: selector, userInfo: userInfo, repeats: repeats)
     }
     public convenience init(fireAt date: Date, interval: TimeInterval, target: Any, selector: Selector, userInfo: Any?, repeats: Bool) {
         let target = target as AnyObject
         self.init(fire: date, interval: interval, repeats: repeats) { t in _perform(target, selector, [t]) }
+        _keep(userInfo: userInfo)
     }
     @discardableResult
     public class func scheduledTimer(timeInterval: TimeInterval, target: Any, selector: Selector, userInfo: Any?, repeats: Bool) -> Timer {
@@ -284,4 +304,16 @@ extension NotificationCenter {
 public func class_getInstanceMethod(_ type: AnyClass?, _ name: Selector) -> Method? {
     guard let type, name.description.hasPrefix("_") || _action(type, name.description) != nil || (type as? _SIMObject.Type)?.instancesRespond(to: name) == true else { return nil }
     return OpaquePointer(name.p)
+}
+
+// MARK: Protocols as values
+
+/// Objective-C's `Protocol`. Here `UITextViewDelegate.self` is a Swift type, so that is what it stands for.
+public typealias Protocol = Any.Type
+public struct objc_method_description { public var name: Selector?, types: UnsafeMutablePointer<CChar>? }
+/// Knows UIKit's protocols. A protocol of the app has no list of its methods, so for it nothing is found.
+public func protocol_getMethodDescription(_ p: Protocol, _ s: Selector, _ isRequired: Bool, _ isInstance: Bool) -> objc_method_description {
+    let found: UnsafePointer<CChar>? = so_protocol_method(String(describing: p), s.p, isRequired, isInstance)
+    guard let types = found else { return .init(name: nil, types: nil) }
+    return .init(name: s, types: UnsafeMutablePointer(mutating: types))
 }

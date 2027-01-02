@@ -60,6 +60,14 @@ typealias fpos_t = Int64
 @usableFromInline @discardableResult nonisolated func strftime(_ text: UnsafeMutablePointer<CChar>!, _ size: Int, _ format: UnsafePointer<CChar>!, _ time: UnsafePointer<tm>!) -> Int { Foundation.strftime(text, size, format, time) }
 @usableFromInline @discardableResult nonisolated func mktime(_ time: UnsafeMutablePointer<tm>!) -> time_t { Foundation.mktime(time) }
 
+// Apple's Foundation brings the C library along.
+@usableFromInline nonisolated var AI_DEFAULT: Int32 { Foundation.AI_V4MAPPED | Foundation.AI_ADDRCONFIG }
+@usableFromInline @discardableResult nonisolated func memset_s(_ target: UnsafeMutableRawPointer!, _ size: Int, _ value: Int32, _ count: Int) -> Int32 {
+  guard let target, count <= size else { return 22 }
+  for i in 0..<count { target.storeBytes(of: UInt8(truncatingIfNeeded: value), toByteOffset: i, as: UInt8.self) }
+  return 0
+}
+
 @usableFromInline @discardableResult nonisolated func dlclose(_ library: UnsafeMutableRawPointer!) -> Int32 { Foundation.dlclose(library) }
 
 // Linux Foundation marks these as unavailable. Its URLSession never asks for them, so code that handles them compiles and does not run.
@@ -103,3 +111,15 @@ extension NSNumber {
 @usableFromInline nonisolated var stdin: UnsafeMutablePointer<FILE> { simulatorStream(0) }
 @usableFromInline nonisolated var stdout: UnsafeMutablePointer<FILE> { simulatorStream(1) }
 @usableFromInline nonisolated var stderr: UnsafeMutablePointer<FILE> { simulatorStream(2) }
+extension Foundation.FileManager {
+  @discardableResult public nonisolated func replaceItemAt(_ originalItemURL: Foundation.URL, withItemAt newItemURL: Foundation.URL, backupItemName: String? = nil, options: Foundation.FileManager.ItemReplacementOptions = []) throws -> Foundation.URL? {
+    try simulatorReplaceItem(self, originalItemURL, newItemURL, backupItemName, options); return originalItemURL
+  }
+}
+@discardableResult @usableFromInline nonisolated func setsockopt(_ socket: Int32, _ level: Int32, _ name: Int32, _ value: UnsafeRawPointer!, _ size: socklen_t) -> Int32 { simulatorSetSocketOption(socket, level, name, value, size) }
+@discardableResult @usableFromInline nonisolated func getsockopt(_ socket: Int32, _ level: Int32, _ name: Int32, _ value: UnsafeMutableRawPointer!, _ size: UnsafeMutablePointer<socklen_t>!) -> Int32 { simulatorGetSocketOption(socket, level, name, value, size) }
+extension Foundation.Progress {
+  /// Swift's own can't be set, and are always empty.
+  public nonisolated var localizedDescription: String! { get { simulatorProgressText(self, more: false) } set { simulatorSetProgressText(self, newValue, more: false) } }
+  public nonisolated var localizedAdditionalDescription: String! { get { simulatorProgressText(self, more: true) } set { simulatorSetProgressText(self, newValue, more: true) } }
+}

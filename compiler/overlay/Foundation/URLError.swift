@@ -151,8 +151,17 @@ extension URLError {
   public static var downloadDecodingFailedToComplete: Code { .downloadDecodingFailedToComplete }
 }
 
+/// `catch POSIXError.ENOENT`
+public func ~= (code: POSIXErrorCode, error: any Error) -> Bool { (error as? POSIXError)?.code == code }
 extension URLError {
   public enum NetworkUnavailableReason: Int, Sendable { case cellular, expensive, constrained }
   /// The simulator's network has no limits, so no request fails for this reason.
   public var networkUnavailableReason: NetworkUnavailableReason? { nil }
 }
+
+// The numbers that GNUstep's header lacks
+public var NSURLErrorAppTransportSecurityRequiresSecureConnection: Int { -1022 }
+public var NSURLErrorBackgroundSessionRequiresSharedContainer: Int { -995 }
+public var NSURLErrorBackgroundSessionInUseByAnotherProcess: Int { -996 }
+public var NSURLErrorBackgroundSessionWasDisconnected: Int { -997 }
+public var NSURLErrorFileOutsideSafeArea: Int { -1104 }

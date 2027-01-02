@@ -55,6 +55,30 @@ import Testing
     @Test func anEndlessWidthIsNoWidth() {
         #expect(tree(Text("Wide").frame(width: .infinity, height: 40).accessibilityElement()).first?.frame == tree(Text("Wide").frame(height: 40).accessibilityElement()).first?.frame)
     }
+    @Test func geometryWaitsForTheFirstSize() {
+        var seen: [CGSize] = []
+        let host = ViewHost(size: .zero, rootView: Color.red.padding(.bottom, 30).onGeometryChange(for: CGSize.self, of: \.size) { seen.append($0) })
+        ViewHost.measured = host; host.update(); ViewHost.measured = nil
+        #expect(seen.isEmpty)
+        host.size = CGSize(width: 100, height: 200); _ = host.render()
+        #expect(seen == [CGSize(width: 100, height: 200)])
+        // A view that keeps its size tells it all the same.
+        seen = []
+        let fixed = ViewHost(size: .zero, rootView: Color.red.frame(width: 40, height: 50).onGeometryChange(for: CGSize.self, of: \.size) { seen.append($0) })
+        ViewHost.measured = fixed; fixed.update(); ViewHost.measured = nil
+        fixed.size = CGSize(width: 100, height: 200); _ = fixed.render()
+        #expect(seen == [CGSize(width: 40, height: 50)])
+    }
+    /// In the demo app of the picture library Nuke, a small bar in a large overlay that watches its frame.
+    @Test func whatWatchesItsFrameTakesNoTouches() {
+        var taps = 0, frames: [CGRect] = []
+        let page = Button("Below") { taps += 1 }.frame(maxWidth: .infinity, maxHeight: .infinity).overlay {
+            Text("Bar").frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading).onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frames.append($0) }
+        }
+        let host = ViewHost(size: CGSize(width: 390, height: 844), rootView: page)
+        host.tap(host.control(label: "Below"))
+        #expect(taps == 1 && frames.last?.width == 390)
+    }
     @Test func rowInsetsCanChangeOneEdge() throws {
         func sizes(_ row: some View) -> [CGSize] {
             var seen: [CGSize] = []
@@ -76,6 +100,15 @@ import Testing
         #expect(letters[2].frame.minX > letters[1].frame.maxX + 1)
         for (a, b) in zip(letters.dropFirst(2), letters.dropFirst(3)) { #expect(abs(a.frame.maxX - b.frame.minX) < 0.5) }
     }
+    @Test func glassIsPlacedByAProjection() throws {
+        let glass = GlassDrawing(kind: .regular, isDark: false, shapes: [.init(rect: CGRect(x: 10, y: 20, width: 100, height: 60), cornerRadius: 10)])
+        let moved = try #require(glass.projected { CGPoint(x: $0.x * 2, y: $0.y + 5) })
+        #expect(moved.shapes[0].rect == CGRect(x: 20, y: 25, width: 200, height: 60))
+        // The right side is further away.
+        let tilted = try #require(glass.projected { CGPoint(x: $0.x / (1 + $0.x / 200), y: 50 + ($0.y - 50) / (1 + $0.x / 200)) }?.shapes[0].placedOutline)
+        #expect(tilted.contains(CGPoint(x: 15, y: 30)) && !tilted.contains(CGPoint(x: 70, y: 28)) && tilted.contains(CGPoint(x: 70, y: 40)))
+        #expect(glass.projected { $0.x > 50 ? nil : $0 } == nil)
+    }
     @Test func glassButtonsFollowTheirSizeAndShape() throws {
         func pane(_ view: some View) -> (CGRect, GlassDrawing.Shape, Path?)? {
             let host = ViewHost(size: CGSize(width: 390, height: 844), rootView: view)
@@ -93,7 +126,15 @@ import Testing
         let even = try #require(pane(Color.clear.frame(width: 100, height: 100).glassEffect(.regular, in: UnevenRoundedRectangle(topLeadingRadius: 20, topTrailingRadius: 20))))
         #expect(even.1.cornerRadius == 20 && even.1.bottomRadius == 0 && even.2 == nil)
         let side = try #require(pane(Color.clear.frame(width: 100, height: 100).glassEffect(.regular, in: UnevenRoundedRectangle(bottomTrailingRadius: 30, topTrailingRadius: 30))))
-        #expect(side.2?.contains(CGPoint(x: 99, y: 1)) == false && side.2?.contains(CGPoint(x: 1, y: 1)) == true)
+        #expect(side.1.placedOutline?.contains(CGPoint(x: 99, y: 1)) == false && side.1.placedOutline?.contains(CGPoint(x: 1, y: 1)) == true)
+        // A shape that an app writes itself is known if it is a rounded rectangle, and otherwise drawn as it is.
+        struct Own: Shape { let radius: CGFloat; func path(in rect: CGRect) -> Path { Path(roundedRect: rect.insetBy(dx: 2, dy: 2), cornerRadius: radius) } }
+        for shape in [AnyShape(Own(radius: 12)), AnyShape(RoundedRectangle(cornerRadius: 12)), AnyShape(.rect(corners: .fixed(12)))] {
+            let own = try #require(pane(Color.clear.frame(width: 100, height: 60).glassEffect(.regular, in: shape)))
+            #expect(abs(own.1.cornerRadius - 12) < 0.1 && own.1.outline == nil)
+        }
+        let round = try #require(pane(Color.clear.frame(width: 100, height: 60).glassEffect(.regular, in: Ellipse())))
+        #expect(round.1.outline != nil && round.1.rect.width == 100 && round.2 == nil)
     }
 }
 @MainActor @Test func picturesKnowTheirBundle() {

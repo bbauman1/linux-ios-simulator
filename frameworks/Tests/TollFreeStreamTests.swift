@@ -26,7 +26,13 @@ func server() -> Int {
     check(ears.bell.wait(timeout: .now() + 5) == .success, "ends"); queue.sync { same(ears.got, "HI", "the answer"); same(ears.events.first, .openCompleted, "opens first"); same(ears.events.last, .endEncountered, "ends last") }
     same(input.property(forKey: Stream.PropertyKey(CFStreamPropertyKey.socketRemoteHostName.rawValue as String)) as? String, "127.0.0.1", "whose"); input.delegate = nil; input.close(); output.close(); same(input.streamStatus, .closed, "closed")
     // On a run loop, as older code does it
-    var i: InputStream?, o: OutputStream?; Stream.getStreamsToHost(withName: "127.0.0.1", port: server(), inputStream: AutoreleasingUnsafeMutablePointer(&i), outputStream: AutoreleasingUnsafeMutablePointer(&o)); let second = Ears()
+    var i: InputStream?, o: OutputStream?
+    #if SIM_OBJC_RUNTIME
+    Stream.getStreamsToHost(withName: "127.0.0.1", port: server(), inputStream: &i, outputStream: &o)
+    #else
+    Stream.getStreamsToHost(withName: "127.0.0.1", port: server(), inputStream: AutoreleasingUnsafeMutablePointer(&i), outputStream: AutoreleasingUnsafeMutablePointer(&o))
+    #endif
+    let second = Ears()
     i!.delegate = second; i!.schedule(in: .current, forMode: .default); i!.open(); o!.open(); _ = o!.write([111, 107], maxLength: 2); let end = Date() + 5
     while second.events.last != .endEncountered, Date() < end { RunLoop.current.run(mode: .default, before: Date() + 0.1) }
     same(second.got, "OK", "over the run loop"); i!.remove(from: .current, forMode: .default); i!.close(); o!.close()

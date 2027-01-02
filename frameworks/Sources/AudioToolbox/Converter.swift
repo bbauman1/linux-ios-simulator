@@ -4,8 +4,10 @@ import Foundation
 // Converts between uncompressed formats, µ-law and A-law: sample types, rates and channels. MP3, AAC, AC-3 and Apple Lossless can be decoded. Rates change by straight lines between the samples.
 
 public typealias AudioConverterRef = OpaquePointer
-public typealias AudioConverterInputDataProc = (AudioConverterRef, UnsafeMutablePointer<UInt32>, UnsafeMutablePointer<UnsafeMutableRawPointer>, UnsafeMutableRawPointer?) -> OSStatus
-public typealias AudioConverterComplexInputDataProc = (AudioConverterRef, UnsafeMutablePointer<UInt32>, UnsafeMutablePointer<AudioBufferList>, UnsafeMutablePointer<UnsafeMutablePointer<AudioStreamPacketDescription>?>?, UnsafeMutableRawPointer?) -> OSStatus
+public typealias AudioConverterInputDataProc = @Sendable (AudioConverterRef, UnsafeMutablePointer<UInt32>, UnsafeMutablePointer<UnsafeMutableRawPointer>, UnsafeMutableRawPointer?) -> OSStatus
+public typealias AudioConverterComplexInputDataProc = @Sendable (AudioConverterRef, UnsafeMutablePointer<UInt32>, UnsafeMutablePointer<AudioBufferList>, UnsafeMutablePointer<UnsafeMutablePointer<AudioStreamPacketDescription>?>?, UnsafeMutableRawPointer?) -> OSStatus
+/// The same inside, where it may hold on to what is around it
+typealias Feed = (AudioConverterRef, UnsafeMutablePointer<UInt32>, UnsafeMutablePointer<AudioBufferList>, UnsafeMutablePointer<UnsafeMutablePointer<AudioStreamPacketDescription>?>?, UnsafeMutableRawPointer?) -> OSStatus
 public typealias AudioConverterComplexInputDataProcRealtimeSafe = AudioConverterComplexInputDataProc
 public struct AudioConverterPrimeInfo: Sendable { public var leadingFrames: UInt32 = 0, trailingFrames: UInt32 = 0; public init() {}; public init(leadingFrames: UInt32, trailingFrames: UInt32) { self.leadingFrames = leadingFrames; self.trailingFrames = trailingFrames } }
 public struct AudioConverterOptions: OptionSet, Sendable { public let rawValue: UInt32; public init(rawValue: UInt32) { self.rawValue = rawValue }; public static let unbuffered = Self(rawValue: 1 << 16) }
@@ -69,7 +71,8 @@ public func AudioConverterNewWithOptions(_ from: UnsafePointer<AudioStreamBasicD
 @discardableResult public func AudioConverterDispose(_ converter: AudioConverterRef) -> OSStatus { Unmanaged<Converter>.fromOpaque(UnsafeRawPointer(converter)).release(); return noErr }
 @discardableResult public func AudioConverterReset(_ converter: AudioConverterRef) -> OSStatus { Converter.of(converter).reset(); return noErr }
 
-public func AudioConverterFillComplexBuffer(_ id: AudioConverterRef, _ input: AudioConverterComplexInputDataProc, _ user: UnsafeMutableRawPointer?, _ packets: UnsafeMutablePointer<UInt32>, _ out: UnsafeMutablePointer<AudioBufferList>, _ descriptions: UnsafeMutablePointer<AudioStreamPacketDescription>?) -> OSStatus {
+public func AudioConverterFillComplexBuffer(_ id: AudioConverterRef, _ input: AudioConverterComplexInputDataProc, _ user: UnsafeMutableRawPointer?, _ packets: UnsafeMutablePointer<UInt32>, _ out: UnsafeMutablePointer<AudioBufferList>, _ descriptions: UnsafeMutablePointer<AudioStreamPacketDescription>?) -> OSStatus { fill(id, input, user, packets, out, descriptions) }
+func fill(_ id: AudioConverterRef, _ input: Feed, _ user: UnsafeMutableRawPointer?, _ packets: UnsafeMutablePointer<UInt32>, _ out: UnsafeMutablePointer<AudioBufferList>, _ descriptions: UnsafeMutablePointer<AudioStreamPacketDescription>?) -> OSStatus {
   let converter = Converter.of(id); guard let output = Channels(converter.to, .init(out)) else { return kAudioConverterErr_InvalidOutputSize }
   let wanted = min(Int(packets.pointee), output.frames); var done = 0, ended = false, status = noErr
   let buffers = converter.from.separate ? Int(converter.from.mChannelsPerFrame) : 1, list = AudioBufferList.allocate(maximumBuffers: buffers); defer { free(list.unsafeMutablePointer) }
@@ -109,7 +112,7 @@ public func AudioConverterConvertBuffer(_ id: AudioConverterRef, _ inSize: UInt3
   let converter = Converter.of(id); guard !converter.from.separate, !converter.to.separate else { return kAudioConverterErr_OperationNotSupported }
   let list = AudioBufferList(mNumberBuffers: 1, mBuffers: .init(mNumberChannels: converter.from.mChannelsPerFrame, mDataByteSize: inSize, mData: UnsafeMutableRawPointer(mutating: input))); var to = AudioBufferList(mNumberBuffers: 1, mBuffers: .init(mNumberChannels: converter.to.mChannelsPerFrame, mDataByteSize: outSize.pointee, mData: out))
   var given = false; let frames = inSize / max(converter.from.mBytesPerFrame, 1); var packets = outSize.pointee / max(converter.to.mBytesPerFrame, 1)
-  let status = AudioConverterFillComplexBuffer(id, { _, count, data, _, _ in if given { count.pointee = 0 } else { data.pointee = list; count.pointee = frames; given = true }; return noErr }, nil, &packets, &to, nil)
+  let status = fill(id, { _, count, data, _, _ in if given { count.pointee = 0 } else { data.pointee = list; count.pointee = frames; given = true }; return noErr }, nil, &packets, &to, nil)
   outSize.pointee = packets * converter.to.mBytesPerFrame; return status
 }
 public func AudioConverterGetPropertyInfo(_ id: AudioConverterRef, _ property: AudioConverterPropertyID, _ size: UnsafeMutablePointer<UInt32>?, _ writable: UnsafeMutablePointer<DarwinBoolean>?) -> OSStatus {
@@ -142,7 +145,7 @@ public func AudioConverterSetProperty(_ id: AudioConverterRef, _ property: Audio
   let converter = Converter.of(id)
   switch property {
   case kAudioConverterChannelMap: converter.map = Array(UnsafeRawBufferPointer(start: data, count: Int(size)).bindMemory(to: Int32.self))
-  case kAudioConverterSampleRateConverterComplexity, kAudioConverterSampleRateConverterQuality, kAudioConverterPrimeMethod, kAudioConverterPrimeInfo, kAudioConverterCodecQuality, kAudioConverterPropertyDithering, kAudioConverterPropertyDitherBitDepth, kAudioConverterInputChannelLayout, kAudioConverterOutputChannelLayout, kAudioConverterSampleRateConverterInitialPhase, kAudioConverterPropertyBitDepthHint:
+  case kAudioConverterDecompressionMagicCookie, kAudioConverterSampleRateConverterComplexity, kAudioConverterSampleRateConverterQuality, kAudioConverterPrimeMethod, kAudioConverterPrimeInfo, kAudioConverterCodecQuality, kAudioConverterPropertyDithering, kAudioConverterPropertyDitherBitDepth, kAudioConverterInputChannelLayout, kAudioConverterOutputChannelLayout, kAudioConverterSampleRateConverterInitialPhase, kAudioConverterPropertyBitDepthHint:
     converter.settings[property] = Data(bytes: data, count: Int(size))
   default: return kAudioConverterErr_PropertyNotSupported
   }
@@ -175,7 +178,7 @@ public func ExtAudioFileCreateWithURL(_ url: CFURL, _ type: AudioFileTypeID, _ f
 @discardableResult public func ExtAudioFileDispose(_ id: ExtAudioFileRef) -> OSStatus { Unmanaged<Extended>.fromOpaque(UnsafeRawPointer(id)).release(); return noErr }
 public func ExtAudioFileRead(_ id: ExtAudioFileRef, _ frames: UnsafeMutablePointer<UInt32>, _ out: UnsafeMutablePointer<AudioBufferList>) -> OSStatus {
   let one = Extended.of(id), status = one.ready(); guard status == noErr, let converter = one.converter else { return status == noErr ? kExtAudioFileError_InvalidOperationOrder : status }
-  return AudioConverterFillComplexBuffer(converter, { _, count, list, _, _ in
+  return fill(converter, { _, count, list, _, _ in
     let size = one.sound.packetSize, many = max(0, min(Int(count.pointee), one.sound.packetCount - one.position)), at = one.position * size
     list.pointee.mBuffers.mData = one.samples.baseAddress! + at
     list.pointee.mBuffers.mDataByteSize = UInt32(many * size); count.pointee = UInt32(many); one.position += many; return noErr

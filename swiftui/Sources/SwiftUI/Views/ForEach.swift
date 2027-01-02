@@ -64,15 +64,15 @@ final class ForEachNode<Data: RandomAccessCollection, ID: Hashable, Content: Vie
     override var children: [Node] { nodes.map(\.node) }
     private struct Repeated: Hashable { let id: AnyHashable, count: Int }
     override func update(_ view: any View, _ env: EnvironmentValues) {
-        let new = view as! ForEach<Data, ID, Content>, old = self.view as! ForEach<Data, ID, Content>?
-        let isSame = !needsEvaluation && !(new.data is any DeferredElements) && (host.passesSameViews || !host.passesNewAppViews && old.map { valuesMatch($0, new) } == true)
+        let type = ForEach<Data, ID, Content>.self, isDeferred = look(view, as: type) { $0.pointee.data is any DeferredElements }
+        let isSame = !needsEvaluation && !isDeferred && (host.passesSameViews || !host.passesNewAppViews && self.view.map { viewsMatch($0, view, as: type) } == true)
         super.update(view, env)
         guard isSame, nodes.isEmpty || nodes[0].node is Row == env.appearsWhenDrawn else { return reevaluate() }
         if env.appearsWhenDrawn {
-            for entry in nodes { (entry.node as! Row).update(view, env) }
+            for entry in nodes { (entry.node as! Row).update(view, env.choosing(entry.id)) }
             if !defersRows { for entry in nodes { (entry.node as! Row).build() } }
         } else {
-            for entry in nodes { _ = reconcile(entry.node, entry.node.view!, env) }
+            for entry in nodes { _ = reconcile(entry.node, entry.node.view!, env.choosing(entry.id)) }
         }
     }
     override func reevaluate() {
@@ -218,7 +218,7 @@ private struct FoldingHeader<Header: View>: View {
         Button { withAnimation { isExpanded.toggle() } } label: {
             HStack { header; Spacer(); Image(systemName: "chevron.forward").rotationEffect(.degrees(isExpanded ? 90 : 0)).foregroundStyle(.tint).imageScale(.small).accessibilityHidden(true) }.contentShape(Rectangle())
         }
-        .buttonStyle(.plain).accessibilityValue(Text(isExpanded ? "Expanded" : "Collapsed"))
+        .buttonStyle(.plainRow).accessibilityValue(Text(isExpanded ? "Expanded" : "Collapsed"))
     }
 }
 final class SectionNode<Parent: View, Content: View, Footer: View>: Node {
@@ -276,7 +276,7 @@ final class ChildrenReaderNode<Content: View, Result: View>: EvaluatingNode {
     override var children: [Node] { [content, result].compactMap { $0 } }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        content = reconcile(content, apart { (view as! ChildrenReader<Content, Result>).content as any View }, env)
+        content = reconcile(content, apart { look(view, as: ChildrenReader<Content, Result>.self) { $0.pointee.content as any View } }, env)
         reevaluate()
     }
     override func reevaluate() {

@@ -1,5 +1,9 @@
 {"scenarios": [
     {"args": ["-page", "tabs-many"], "steps": [{"shot": "more-bar"}, {"tapLabel": "More"}, {"wait": 1.2}, {"shot": "more-list"}, {"tapLabel": "Settings"}, {"wait": 1.2}, {"shot": "more-page"}, {"tapLabel": "Settings 2"}, {"wait": 1.2}, {"shot": "more-inner"}, {"tapAt": [353, 800]}, {"wait": 1.2}, {"shot": "more-again"}]},
     {"args": ["-page", "tabs-many"], "steps": [{"tapLabel": "More"}, {"wait": 1.2}, {"tapLabel": "Downloads"}, {"wait": 1.2}, {"shot": "more-plain"}, {"tapLabel": "Home"}, {"wait": 1.2}, {"shot": "more-home"}, {"tapLabel": "More"}, {"wait": 1.2}, {"shot": "more-back"}]},
-    {"args": ["-page", "tabs-sections"], "steps": [{"shot": "sections-phone"}, {"tapLabel": "More"}, {"wait": 1.2}, {"shot": "sections-more"}]}
-]}
+    {"args": ["-page", "tabs-sections"], "steps": [{"shot": "sections-phone"}, {"tapLabel": "More"}, {"wait": 1.2}, {"shot": "sections-more"}]},
+    {"args": ["-page", "title-empty"], "steps": [{"shot": "title-empty"}, {"tapLabel": "Open sheet"}, {"wait": 1.5}, {"shot": "title-empty-sheet"}]},
+    {"args": ["-page", "title-empty-inline"], "steps": [{"shot": "title-empty-inline"}, {"tapLabel": "Open sheet"}, {"wait": 1.5}, {"shot": "title-empty-inline-sheet"}]},
+    {"args": ["-page", "title-none-inline"], "steps": [{"shot": "title-none-inline"}, {"tapLabel": "Open sheet"}, {"wait": 1.5}, {"shot": "title-none-inline-sheet"}]},
+    {"args": ["-page", "title-empty-keyboard"], "steps": [{"shot": "title-empty-keyboard"}, {"tapLabel": "Open sheet"}, {"wait": 1.5}, {"shot": "title-empty-keyboard-sheet"}]}
+  ]}

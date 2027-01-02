@@ -11,7 +11,7 @@ import Testing
     @Test func scaledMetricFollowsTextSize() {
         let normal = phone(Metric()), large = phone(Metric().dynamicTypeSize(.accessibility5)), limited = phone(Metric().dynamicTypeSize(...DynamicTypeSize.large).dynamicTypeSize(.accessibility5))
         #expect(normal.frame("a")![2] == 20)
-        #expect(abs(large.frame("a")![2] - 20 * 53 / 17) < 0.4 && abs(large.frame("b")![2] - 60) < 0.4)
+        #expect(abs(large.frame("a")![2] - 20 * 62 / 22) < 0.4 && abs(large.frame("b")![2] - 34 * 70 / 41) < 0.4)
         #expect(limited.frame("a")![2] == 20)
     }
 
@@ -179,6 +179,19 @@ import Testing
         #expect(found.map { $0.strikethrough != nil } == [true, false] && found.allSatisfy { $0.kerning == 2 && $0.font.isItalic })
     }
 
+    @Test func collectByTime() async throws {
+        let source = PassthroughSubject<Int, Never>(), queue = DispatchQueue(label: "collect")
+        nonisolated(unsafe) var all: [[Int]] = [], pairs: [[Int]] = []
+        let bag = [source.collect(.byTime(queue, .milliseconds(50))).sink { all.append($0) },
+                   source.collect(.byTimeOrCount(queue, .milliseconds(50), 2)).sink { pairs.append($0) }]
+        for i in 1...3 { source.send(i) }
+        try await Task.sleep(for: .milliseconds(300))
+        source.send(4); source.send(completion: .finished)
+        queue.sync {}
+        #expect(all == [[1, 2, 3], [4]] && pairs == [[1, 2], [3], [4]])
+        withExtendedLifetime(bag) {}
+    }
+
     @Test func combineLatest() {
         let a = PassthroughSubject<Int, Never>(), b = PassthroughSubject<String, Never>(), c = CurrentValueSubject<Bool, Never>(true)
         var pairs: [String] = [], triples: [String] = [], isDone = false
@@ -311,4 +324,30 @@ import Testing
         #expect(shaders(Color.red.visualEffect { $0.colorEffect(ShaderLibrary.wave(.float($1.size.width))) }).first?.shader.values == [.floats([300])])
     }
     @Test func namesBuild() { #expect(host(300, 500, Names()).labels.contains("Send")) }
+
+    private final class Counter { var bodies = 0, mode = EditMode.inactive }
+    /// An edit mode of the app's own once made the sheet update itself without end, and it was never drawn.
+    @Test func sheetSettlesUnderAnAppsOwnEditMode() {
+        let counter = Counter()
+        struct Page: View {
+            let counter: Counter
+            @State var isOpen = false
+            var body: some View {
+                Button("Add") { isOpen = true }
+                    .popover(isPresented: $isOpen) { let _ = counter.bodies += 1; Text("Title") }
+                    .environment(\.editMode, Binding(get: { counter.mode }, set: { counter.mode = $0 }))
+            }
+        }
+        let host = phone(Page(counter: counter))
+        host.tap(host.control(label: "Add"))
+        #expect(host.element(label: "Title") != nil)
+        #expect(counter.bodies < 8)
+    }
+    @Test func copiesOfABindingMatch() {
+        let counter = Counter()
+        func make() -> Binding<Bool> { Binding(get: { counter.mode == .active }, set: { counter.mode = $0 ? .active : .inactive }) }
+        let one = make(), copy = one
+        #expect(valuesMatch(one, copy) && valuesMatch(Optional(one), Optional(copy)))
+        #expect(!valuesMatch(one, make()))
+    }
 }

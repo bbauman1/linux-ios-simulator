@@ -106,6 +106,7 @@ func _start(principal: AnyClass?, delegate: AnyClass?) -> Int32 {
     so_each_frame({ MainActor.assumeIsolated { _SIMFrames.run() }; _classes.purge(); _ = RunLoop.main.limitDate(forMode: .default) }, { MainActor.assumeIsolated { _SIMFrames.isBusy } })
     _classes.makeAll()
     _useSwiftUndo()
+    _usePasteProviders()
     _ = _takesWebLinks
     return so_application_main(CommandLine.argc, CommandLine.unsafeArgv, principal.map { _string(so_string(so_class_name(_class($0)), strlen(so_class_name(_class($0))))) }, delegate.map { String(cString: so_class_name(_classes.anyClass($0))) })
 }
@@ -209,7 +210,6 @@ extension RunLoop.Mode { public static var tracking: RunLoop.Mode { UITrackingRu
 public let MAXFLOAT: Float = .greatestFiniteMagnitude
 extension UIPointerStyle { public convenience init(effect: UIPointerEffect) { self.init(effect: effect, shape: nil) } }
 extension UIPointerStyle { public convenience init(shape: UIPointerShape) { self.init(shape: shape, constrainedAxes: []) } }
-extension UIPointerRegion { public convenience init(rect: CGRect) { self.init(rect: rect, identifier: nil) } }
 // An enum at Apple. Made the same way, but `switch` can't take it apart.
 extension UIPointerShape {
     public static let defaultCornerRadius: CGFloat = 8

@@ -1,5 +1,5 @@
 // How the command line and MCP find a running server: one private file per session.
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -40,8 +40,11 @@ export function findSession(name: string): Session | null {
 export function saveSession(name: string, session: Session): () => void {
   const file = path(name);
   mkdirSync(directory, { recursive: true, mode: 0o700 });
-  rmSync(file, { force: true }); // so that the mode below always applies
-  writeFileSync(file, JSON.stringify(session), { mode: 0o600 });
+  // In one step, because `tapsim run` looks for the file meanwhile and must not find half of it.
+  const half = `${file}.${process.pid}`;
+  rmSync(half, { force: true }); // so that the mode below always applies
+  writeFileSync(half, JSON.stringify(session), { mode: 0o600 });
+  renameSync(half, file);
   return () => rmSync(file, { force: true });
 }
 

@@ -5,6 +5,7 @@ usage: scripts/merge.sh "<title>" <file with the description>    waits until the
        scripts/merge.sh --queue                                  shows what is waiting and what is being tested
        scripts/merge.sh --work                                   tests for others until nothing waits
        scripts/merge.sh --first <branch or number>               moves a branch to the front
+       scripts/merge.sh --remove <branch or number>              takes your own branch out of the queue
 
 Several people merge at the same time, and a test takes minutes. So branches wait in a queue, and every
 machine that waits also tests, in a checkout of its own (.sim/merge), so you can go on working in yours:
@@ -244,7 +245,7 @@ def test(changed_parts, alone=False):
     # Steps that don't need the others' results can go here, beside the apps: another command in this folder with a log of its own.
     # This one shows shared code that only stock Swift can build. Status 2 means that the compiler couldn't be fetched.
     objc = TREE / "scripts/check-objc-compiler.sh"
-    needed = objc.exists() and changed_parts & {"frameworks", "compiler", "xcode-build", "setup", "uikit", "uikit-bridge"}
+    needed = objc.exists() and changed_parts & {"frameworks", "compiler", "xcode-build", "setup", "uikit", "uikit-bridge", "swiftui"}
     with beside(*([str(objc)] if needed else ["true"]), fine=(0, 2), log=".sim/merge-objc.log") as objc_result:
         return test_apps(changed_parts, alone) or objc_result()
 
@@ -322,6 +323,11 @@ def hurry(queue, wanted):
     """Moves a branch to the front. It doesn't wait for the trains that began before it, either."""
     for entry in queue["waiting"]: entry["hurry"] = wanted in (entry["branch"], str(number(entry)))
     queue["waiting"].sort(key=lambda e: not e["hurry"])
+
+def remove(queue, wanted):
+    left = [e for e in queue["waiting"] if wanted not in (e["branch"], str(number(e)))]
+    if len(left) == len(queue["waiting"]): raise Refused(f"{wanted} isn't in the queue")
+    queue["waiting"] = left
 
 def next_train(queue, waiting, runs, unchecked):
     trains = [left for run in runs if run["kind"] == "train" and (left := still(queue, run)) and not pointless(queue, run)]
@@ -641,8 +647,9 @@ def main():
         if not queue["waiting"]: print("Nothing is waiting")
         return
     if sys.argv[1:] == ["--work"]: return wait_for()
-    if len(sys.argv) == 3 and sys.argv[1] in ("--wait", "--first"):
+    if len(sys.argv) == 3 and sys.argv[1] in ("--wait", "--first", "--remove"):
         if sys.argv[1] == "--first": return change(lambda queue: hurry(queue, sys.argv[2].lstrip("#"))) and None
+        if sys.argv[1] == "--remove": return change(lambda queue: remove(queue, sys.argv[2].lstrip("#"))) and None
         return done(wait_for(int(sys.argv[2])))
     if len(sys.argv) != 3 or sys.argv[1].startswith("-"): sys.exit(__doc__)
     title, body = sys.argv[1], pathlib.Path(sys.argv[2]).read_text().strip()

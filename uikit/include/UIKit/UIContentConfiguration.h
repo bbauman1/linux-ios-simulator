@@ -27,6 +27,7 @@ typedef NS_ENUM(NSInteger, UIListContentTextTransform) { UIListContentTextTransf
 @property(nonatomic) UIListContentTextTransform transform;
 @property(nonatomic, strong) UIFont *font;
 @property(nonatomic, strong) UIColor *color;
+- (UIColor *)resolvedColor;
 @property(nonatomic) NSInteger numberOfLines;
 @property(nonatomic) NSTextAlignment alignment;
 @property(nonatomic) NSLineBreakMode lineBreakMode;

@@ -47,6 +47,11 @@ open class MLMultiArray: NSObject, @unchecked Sendable {
     var picture: CVPixelBuffer?
     public var count: Int { shape.reduce(1) { $0 * $1.intValue } }
 
+    /// Holds no numbers.
+    public override init() {
+        shape = [0]; dataType = .double; strides = [1]; steps = [1]
+        let pointer = UnsafeMutableRawPointer.allocate(byteCount: 8, alignment: 16); dataPointer = pointer; free = { pointer.deallocate() }
+    }
     public init(shape: [NSNumber], dataType: MLMultiArrayDataType) throws {
         guard !shape.isEmpty, shape.allSatisfy({ $0.intValue > 0 }) else { throw MLModelError(.generic, "The dimensions \(shape) are not valid") }
         self.shape = shape; self.dataType = dataType

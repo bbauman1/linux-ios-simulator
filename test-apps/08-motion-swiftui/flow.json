@@ -14,6 +14,37 @@
       { "tap": "toggle" }, { "wait": 1 }, { "tap": "expand" }, { "wait": 1 }, { "tap": "count" }, { "wait": 1 },
       { "stopRecord": true }, { "shot": "transitions-end" },
       { "tap": "toggle" }, { "tap": "expand" }, { "wait": 1 }, { "shot": "transitions-back" }
-    ] }
+    ] },
+    { "args": ["-page", "steps", "-trace", "YES"], "steps": [
+      { "shot": "steps-start" },
+      { "record": "steps" }, { "tap": "play" }, { "wait": 4.5 }, { "stopRecord": true },
+      { "shot": "steps-end" }, { "copyFile": "steps.trace.json" }
+    ] },
+    { "args": ["-page", "phases", "-lane", "short", "-trace", "YES"], "steps": [{ "tap": "play" }, { "wait": 6.5 }, { "copyFile": "phases-short.trace.json" }] },
+    { "args": ["-page", "phases", "-lane", "ease", "-trace", "YES"], "steps": [{ "tap": "play" }, { "wait": 6.5 }, { "copyFile": "phases-ease.trace.json" }] },
+    { "args": ["-page", "phases", "-lane", "long", "-trace", "YES"], "steps": [{ "tap": "play" }, { "wait": 6.5 }, { "copyFile": "phases-long.trace.json" }] },
+    { "args": ["-page", "phases", "-lane", "linear", "-trace", "YES"], "steps": [{ "tap": "play" }, { "wait": 6.5 }, { "copyFile": "phases-linear.trace.json" }] },
+    { "args": ["-page", "phases", "-lane", "default", "-trace", "YES"], "steps": [{ "tap": "play" }, { "wait": 6.5 }, { "copyFile": "phases-default.trace.json" }] },
+    { "args": ["-page", "phases", "-lane", "bouncy", "-trace", "YES"], "steps": [{ "tap": "play" }, { "wait": 6.5 }, { "copyFile": "phases-bouncy.trace.json" }] },
+    { "args": ["-page", "phases", "-lane", "none", "-trace", "YES"], "steps": [{ "tap": "play" }, { "wait": 6.5 }, { "copyFile": "phases-none.trace.json" }] },
+    { "args": ["-page", "phases", "-lane", "endless", "-trace", "YES"], "steps": [{ "tap": "play" }, { "wait": 6.5 }, { "copyFile": "phases-endless.trace.json" }] },
+    { "args": ["-page", "phases", "-lane", "beside", "-trace", "YES"], "steps": [{ "tap": "play" }, { "wait": 6.5 }, { "copyFile": "phases-beside.trace.json" }] },
+    { "args": ["-page", "phases", "-lane", "two", "-trace", "YES"], "steps": [{ "tap": "play" }, { "wait": 6.5 }, { "copyFile": "phases-two.trace.json" }] },
+    { "args": ["-page", "phases", "-lane", "plain", "-trace", "YES"], "steps": [{ "tap": "play" }, { "wait": 6.5 }, { "copyFile": "phases-plain.trace.json" }] },
+    { "args": ["-page", "phases", "-lane", "plain-two", "-trace", "YES"], "steps": [{ "tap": "play" }, { "wait": 6.5 }, { "copyFile": "phases-plain-two.trace.json" }] },
+    { "args": ["-page", "phases", "-lane", "plain-five", "-trace", "YES"], "steps": [{ "tap": "play" }, { "wait": 6.5 }, { "copyFile": "phases-plain-five.trace.json" }] },
+    { "args": ["-page", "phases", "-lane", "plain-default", "-trace", "YES"], "steps": [{ "tap": "play" }, { "wait": 6.5 }, { "copyFile": "phases-plain-default.trace.json" }] },
+    { "args": ["-page", "phases", "-lane", "plain-none", "-trace", "YES"], "steps": [{ "tap": "play" }, { "wait": 6.5 }, { "copyFile": "phases-plain-none.trace.json" }] },
+    { "args": ["-page", "phases", "-lane", "plain-endless", "-trace", "YES"], "steps": [{ "tap": "play" }, { "wait": 6.5 }, { "copyFile": "phases-plain-endless.trace.json" }] },
+    { "args": ["-page", "matched"], "steps": [
+      { "shot": "matched-start" },
+      { "record": "matched" },
+      { "tap": "card" }, { "wait": 1.2 }, { "tap": "marker" }, { "wait": 1 }, { "tap": "tiles" }, { "wait": 1.2 }, { "tap": "tiles" }, { "wait": 1.2 }, { "tap": "card" }, { "wait": 1.2 },
+      { "stopRecord": true }, { "shot": "matched-end" }
+    ] },
+    { "args": ["-page", "scrolled", "-row", "0"], "steps": [{ "shot": "scrolled-0" }] },
+    { "args": ["-page", "scrolled", "-row", "2.25"], "steps": [{ "shot": "scrolled-2.25" }] },
+    { "args": ["-page", "scrolled", "-row", "3.5"], "steps": [{ "shot": "scrolled-3.5" }] },
+    { "args": ["-page", "scrolled", "-row", "4.9"], "steps": [{ "shot": "scrolled-4.9" }] }
   ]
 }

@@ -130,7 +130,10 @@ open class NSEntityMigrationPolicy: NSObject, @unchecked Sendable {
 /// Copies a store into a new one of another version. Objects in both contexts are plain NSManagedObjects.
 open class NSMigrationManager: NSObject, @unchecked Sendable {
   public let sourceModel: NSManagedObjectModel, destinationModel: NSManagedObjectModel
-  public private(set) var mappingModel: NSMappingModel!, currentEntityMapping = NSEntityMapping(), migrationProgress: Float = 0
+  public private(set) var mappingModel: NSMappingModel!, currentEntityMapping = NSEntityMapping()
+  public private(set) var migrationProgress: Float = 0 { willSet { willChangeValue(forKey: "migrationProgress") } didSet { didChangeValue(forKey: "migrationProgress") } }
+  open /*override*/ func willChangeValue(forKey key: String) {}
+  open /*override*/ func didChangeValue(forKey key: String) {}
   public private(set) var sourceContext: NSManagedObjectContext, destinationContext: NSManagedObjectContext
   open var userInfo: [AnyHashable: Any]?, usesStoreSpecificMigrationManager = true
   private var pairs: [String: [(source: NSManagedObject, new: NSManagedObject)]] = [:], bySource: [NSManagedObjectID: [NSManagedObject]] = [:], stop: (any Error)?

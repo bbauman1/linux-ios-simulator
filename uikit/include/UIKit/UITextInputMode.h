@@ -9,6 +9,6 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 UIKIT_EXTERN NSNotificationName const UITextInputCurrentInputModeDidChangeNotification;
 @interface UIResponder (UITextInputMode)
-@property(nullable, nonatomic, readonly, strong) UITextInputMode *textInputMode;
++ (void)clearTextInputContextIdentifier:(NSString *)identifier;
 @end
 NS_ASSUME_NONNULL_END

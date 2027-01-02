@@ -6,7 +6,7 @@ enum KeyboardMetrics {
     static func keysHeight(_ traits: KeyboardTraits) -> CGFloat { traits.padWidth.map(PadKeyboard.keysHeight) ?? keysHeight }
     static func barHeight(_ traits: KeyboardTraits) -> CGFloat { traits.usesGlass ? 48 : 44 }
     /// The suggestions, or the room above the keys that a pad on glass has instead.
-    static func topHeight(_ traits: KeyboardTraits) -> CGFloat { traits.padWidth != nil ? PadKeyboard.barHeight : traits.usesGlass ? (traits.hasPad ? 18 : traits.isUnderMenu ? 17 : 44) : traits.hasPad ? 0 : 45 }
+    static func topHeight(_ traits: KeyboardTraits) -> CGFloat { traits.padWidth != nil ? PadKeyboard.barHeight : traits.usesGlass ? (traits.hasPad ? 18 : traits.hasSuggestions ? 44 : 17) : traits.hasSuggestions ? 45 : 0 }
     /// Phones without a home button have a strip with two more buttons.
     static func stripHeight(_ traits: KeyboardTraits, bottomInset: CGFloat) -> CGFloat { traits.padWidth != nil ? 0 : bottomInset > 0 ? (traits.usesGlass ? 68 : 75) : 0 }
     static func height(_ traits: KeyboardTraits, bottomInset: CGFloat) -> CGFloat { traits.isBarOnly ? 69 : topHeight(traits) + keysHeight(traits) + stripHeight(traits, bottomInset: bottomInset) }
@@ -165,7 +165,7 @@ struct KeyboardHost: View {
             VStack(spacing: 0) { Spacer(minLength: 0); KeyboardBar(editing: editing, traits: traits); TypingBar(editing: editing, traits: traits).padding(.bottom, 23.5) }.environment(\.dynamicTypeSize, .large).ignoresSafeArea().transition(.opacity)
         } else if let editing, let traits = editing.keyboard.get() {
             KeyboardView(editing: editing, traits: traits).transition(.parts(insertion: [.window(.bottom, 0.5)], removal: [.window(.bottom, 0.5)]))
-        } else if let editing, case let height = editing.outsideHeight.get(), height > 0 {
+        } else if let editing, case let height = editing.outsideHeight.get(), height > 0, !editing.outsideHasBar.get() {
             VStack(spacing: 0) { Spacer(minLength: 0); KeyboardBar(editing: editing, traits: editing.outsideTraits); Color.clear.frame(height: height) }.ignoresSafeArea()
         }
         if let editing, editing.showsMenu.get() || editing.copied.get() != nil { EditMenu(editing: editing).modifyItems { EditMenuMotion($0, id: $1, env: $2, editing: editing) } }
@@ -185,7 +185,7 @@ private struct KeyboardView: View {
             Spacer(minLength: 0)
             KeyboardBar(editing: editing, traits: traits)
             VStack(spacing: 0) {
-                if traits.padWidth != nil { PadBar(editing: editing, traits: traits).frame(height: PadKeyboard.barHeight) } else if !traits.hasPad, !traits.isUnderMenu { Suggestions(editing: editing, offersPasswords: traits.isSecure || traits.kind == .email, usesGlass: usesGlass).frame(height: KeyboardMetrics.topHeight(traits)) } else { Color.clear.frame(height: KeyboardMetrics.topHeight(traits)) }
+                if traits.padWidth != nil { PadBar(editing: editing, traits: traits).frame(height: PadKeyboard.barHeight) } else if traits.hasSuggestions { Suggestions(editing: editing, offersPasswords: traits.isSecure || traits.kind == .email, usesGlass: usesGlass).frame(height: KeyboardMetrics.topHeight(traits)) } else { Color.clear.frame(height: KeyboardMetrics.topHeight(traits)) }
                 ZStack(alignment: .topLeading) {
                     Color.clear
                     if usesGlass { KeyPlates(faces: keys.all.filter { $0.look == .light || $0.look == .dark }.map(\.face), radius: traits.padWidth != nil ? 10 : 8) }

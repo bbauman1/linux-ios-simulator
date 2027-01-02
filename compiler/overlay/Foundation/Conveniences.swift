@@ -58,6 +58,7 @@ extension Timer {
   }
 }
 
+extension NumberFormatter.Behavior { public static var `default`: Self { Self(rawValue: 0)! } }
 extension DateFormatter {
   @objc(setLocalizedDateFormatFromTemplate:) public func setLocalizedDateFormatFromTemplate(_ template: String) {
     dateFormat = DateFormatter.dateFormat(fromTemplate: template, options: 0, locale: locale) ?? template
@@ -78,6 +79,13 @@ extension NSSortDescriptor {
   public convenience init<Root, Value>(keyPath: KeyPath<Root, Value>, ascending: Bool, comparator: @escaping (Any, Any) -> ComparisonResult) {
     self.init(key: name(of: keyPath), ascending: ascending, comparator: comparator)
     objc_setAssociatedObject(self, sortKeyPath, keyPath, .OBJC_ASSOCIATION_RETAIN)
+  }
+  /// The values are compared as the typed descriptor does, direction included.
+  public convenience init<Compared>(_ sortDescriptor: SortDescriptor<Compared>) {
+    self.init(key: "self", ascending: true) { a, b in
+      guard let a = a as? Compared, let b = b as? Compared else { return .orderedSame }
+      return sortDescriptor.compare(a, b)
+    }
   }
   public var keyPath: AnyKeyPath? { objc_getAssociatedObject(self, sortKeyPath) as? AnyKeyPath }
 }
@@ -125,4 +133,27 @@ extension JSONEncoder.DateEncodingStrategy {
       try container.encode(formatter.string(from: date))
     }
   }
+}
+
+// Swift adds `error: ()` to these, because the old ones without an error have the same labels.
+extension NSDictionary {
+  public convenience init(contentsOf url: URL, error: ()) throws {
+    guard let all = try PropertyListSerialization.propertyList(from: Data(contentsOf: url), format: nil) as? [AnyHashable: Any] else { throw CocoaError(.propertyListReadCorrupt) }
+    self.init(dictionary: all)
+  }
+}
+extension NSArray {
+  public convenience init(contentsOf url: URL, error: ()) throws {
+    guard let all = try PropertyListSerialization.propertyList(from: Data(contentsOf: url), format: nil) as? [Any] else { throw CocoaError(.propertyListReadCorrupt) }
+    self.init(array: all)
+  }
+}
+extension NSOrderedSet {
+  public func sortedArray(using descriptors: [NSSortDescriptor]) -> [Any] { sortedArray(usingDescriptors: descriptors) }
+}
+extension NSURL { public var hasDirectoryPath: Bool { (self as URL).hasDirectoryPath } }
+
+extension NSRegularExpression {
+  /// A text that a template takes as it is: $1 and \ mean something there.
+  public class func escapedTemplate(for string: String) -> String { string.replacing("\\", with: "\\\\").replacing("$", with: "\\$") }
 }

@@ -693,7 +693,8 @@ private struct Resizing: View {
             let host = glassPhone(NavigationStack { ScrollView { Text("First") }.navigationTitle(Text(verbatim: title)) }); host.render()
             return host.element(label: "First")?.frame[1] ?? 0
         }
-        #expect(abs(top("Title") - top("") - 52) < 0.5, "\(top("Title")) \(top(""))")
+        // Not even for a bar: 54 for that and 52 for the large title.
+        #expect(abs(top("Title") - top("") - 106) < 0.5, "\(top("Title")) \(top(""))")
     }
     @Test func rowIconsDoNotMakeRowsTaller() {
         struct Rows: View {

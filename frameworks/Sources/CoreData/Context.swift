@@ -8,7 +8,11 @@ open class NSManagedObjectContext: NSObject, @unchecked Sendable {
   open var persistentStoreCoordinator: NSPersistentStoreCoordinator? { get { coordinator ?? parent?.persistentStoreCoordinator } set { coordinator = newValue; newValue?.add(self) } }
   open var parent: NSManagedObjectContext? { didSet { parent?.children.append(Child(context: self)) } }
   open var mergePolicy: Any = NSErrorMergePolicy, automaticallyMergesChangesFromParent = false, shouldDeleteInaccessibleFaults = true, retainsRegisteredObjects = false, propagatesDeletesAtEndOfEvent = true, stalenessInterval: TimeInterval = -1
-  open var name: String?, transactionAuthor: String?, undoManager: UndoManager?
+  open var name: String?, transactionAuthor: String?
+  /// None at first, as on iOS.
+  open var undoManager: UndoManager? { didSet { if undoManager !== oldValue { watchUndo(oldValue) } } }
+  private(set) var journal = Journal(), isSaving = false
+  private var checkpoint: (any NSObjectProtocol)?
   open var userInfo = NSMutableDictionary()
   private var coordinator: NSPersistentStoreCoordinator?
   private struct Child { weak var context: NSManagedObjectContext? }
@@ -76,13 +80,14 @@ open class NSManagedObjectContext: NSObject, @unchecked Sendable {
   open func insert(_ object: NSManagedObject) {
     if object.managedObjectContext === self, object.isDeleted { object.isDeleted = false; deleted[object.objectID] = nil; if !object.objectID.isTemporaryID { return } }
     guard object.managedObjectContext == nil || object.managedObjectContext === self, !object.isInserted else { return }
+    if undoManager != nil { _ = journal.entry(object, wasThere: false) }
     count += 1; object.serial = count; object.isInserted = true; object.isLoaded = true; object.isFetched = true
     register(object); inserted[object.objectID] = object; news.inserted.insert(object); schedule()
     object.awakeFromInsert()
   }
   open func delete(_ object: NSManagedObject) {
     guard object.managedObjectContext === self, !object.isDeleted else { return }
-    object.load(); object.prepareForDeletion()
+    object.load(); object.prepareForDeletion(); if undoManager != nil { journal.removes(object) }
     object.isDeleted = true; updated[object.objectID] = nil; object.isUpdated = false; news.updated.remove(object)
     // A new object that is deleted never reaches the store, and yet others have to let go of it.
     if object.isInserted { inserted[object.objectID] = nil } else { deleted[object.objectID] = object }
@@ -109,7 +114,7 @@ open class NSManagedObjectContext: NSObject, @unchecked Sendable {
   open func processPendingChanges() {
     isScheduled = false
     guard !isProcessing else { return }
-    isProcessing = true; propagate(); isProcessing = false
+    isProcessing = true; propagate(); registerUndo(); isProcessing = false
     guard !news.isEmpty else { return }
     let now = news; news = News()
     var information: [AnyHashable: Any] = [:]
@@ -209,12 +214,15 @@ open class NSManagedObjectContext: NSObject, @unchecked Sendable {
   @discardableResult open func execute(_ request: NSPersistentStoreRequest) throws -> NSPersistentStoreResult {
     if let request = request as? any AsynchronousFetch { return request.start(self) }
     guard let coordinator = persistentStoreCoordinator else { throw failure(NSCoreDataError, "This context has no coordinator.") }
-    return try coordinator.batch(request, fresh())
+    if request is NSPersistentCloudKitContainerEventRequest { let none = NSPersistentCloudKitContainerEventResult(); none.result = [NSPersistentCloudKitContainer.Event](); return none }  // nothing is exchanged with iCloud
+    if let request = request as? NSPersistentHistoryChangeRequest { return try coordinator.performAndWait { try coordinator.history(request) } }
+    let context = fresh(); context.name = name; context.transactionAuthor = transactionAuthor
+    return try coordinator.batch(request, context)
   }
 
   // MARK: Saving
   open func save() throws {
-    processPendingChanges()
+    processPendingChanges(); isSaving = true; defer { isSaving = false }
     guard hasChanges else { return }
     var asked = Set<NSManagedObject>()
     for _ in 0..<100 {
@@ -224,6 +232,7 @@ open class NSManagedObjectContext: NSObject, @unchecked Sendable {
     }
     try validate()
     NotificationCenter.default.post(name: .NSManagedObjectContextWillSave, object: self)
+    try askPolicy()
     let new = inserted.values.sorted { $0.serial < $1.serial }, changed = updated.values.filter { !$0.changedKeys.isEmpty }, gone = Array(deleted.values)
     for object in new + changed { object.derive() }
     if let parent { parent.performAndWait { parent.receive(new, changed, gone, from: self) } } else {
@@ -242,6 +251,16 @@ open class NSManagedObjectContext: NSObject, @unchecked Sendable {
     for object in kept + changed + gone { object.didSave() }
     for object in gone { registry[object.objectID] = nil; object.managedObjectContext = nil }
   }
+  /// A policy that an app wrote gets to see the conflicts before anything is stored.
+  private func askPolicy() throws {
+    guard let policy = mergePolicy as? NSMergePolicy, type(of: policy) != NSMergePolicy.self, parent == nil, let coordinator else { return }
+    let found = try coordinator.conflicts(Array(inserted.values), updated.values.filter { !$0.changedKeys.isEmpty }, Array(deleted.values), self); if found.isEmpty { return }
+    let rows = found.compactMap { ($0 as? NSConstraintConflict).flatMap { conflict in conflict.databaseObject.map { ($0, conflict.conflictingObjects) } } }, before = rows.map { row, _ in row.load(); return row.values }
+    try policy.resolve(mergeConflicts: found)
+    // The object that is being saved wins over the row, so what the app gave the row has to be in it as well.
+    for ((row, objects), old) in zip(rows, before) { for key in row.entity.attributesByName.keys where row.managedObjectContext === self && !row.same(row.values[key], old[key]) { for object in objects where object.isInserted { object.assign(row.values[key], key) } } }
+    processPendingChanges()
+  }
   private func validate() throws {
     var problems: [NSError] = []
     func add(_ work: () throws -> Void) { do { try work() } catch let error as NSError { problems += error.code == NSValidationMultipleErrorsError ? error.userInfo[NSDetailedErrorsKey] as? [NSError] ?? [error] : [error] } }
@@ -259,10 +278,11 @@ open class NSManagedObjectContext: NSObject, @unchecked Sendable {
   private func receive(_ new: [NSManagedObject], _ changed: [NSManagedObject], _ gone: [NSManagedObject], from child: NSManagedObjectContext) {
     for theirs in new {
       let mine = theirs.entity.objectClass.init(entity: theirs.entity, insertInto: nil); mine.objectID = theirs.objectID; mine.values = theirs.values; mine.isLoaded = true; mine.isFetched = true
+      if undoManager != nil { _ = journal.entry(mine, wasThere: false) }
       count += 1; mine.serial = count; mine.isInserted = true; mine.changedKeys = Set(theirs.values.keys); register(mine); inserted[mine.objectID] = mine; news.inserted.insert(mine)
     }
     for theirs in changed { let mine = object(with: theirs.objectID); mine.load(); for key in theirs.changedKeys { _ = mine.raw(key); mine.store(theirs.values[key], key) } }
-    for theirs in gone { let mine = object(with: theirs.objectID); if !mine.isDeleted { mine.load(); mine.isDeleted = true; updated[mine.objectID] = nil; if mine.isInserted { inserted[mine.objectID] = nil } else { deleted[mine.objectID] = mine }; news.deleted.insert(mine) } }
+    for theirs in gone { let mine = object(with: theirs.objectID); if !mine.isDeleted { mine.load(); if undoManager != nil { journal.removes(mine) }; mine.isDeleted = true; updated[mine.objectID] = nil; if mine.isInserted { inserted[mine.objectID] = nil } else { deleted[mine.objectID] = mine }; news.deleted.insert(mine) } }
     schedule()
   }
 
@@ -275,16 +295,57 @@ open class NSManagedObjectContext: NSObject, @unchecked Sendable {
       if object.isInserted { registry[object.objectID] = nil; object.managedObjectContext = nil; news.deleted.insert(object) } else { news.refreshed.insert(object) }
       object.values = object.committed; object.isInserted = false; object.isUpdated = false; object.isDeleted = false; object.changedKeys = []; object.eventKeys = []
     }
-    inserted = [:]; updated = [:]; deleted = [:]; news.updated = []; news.unpropagated = []; schedule()
+    inserted = [:]; updated = [:]; deleted = [:]; news.updated = []; news.unpropagated = []; forgetUndo(); schedule()
     for object in all where object.managedObjectContext != nil { object.tellWatchers() }
   }
   open func reset() {
+    forgetUndo()
     for object in registry.values.compactMap(\.object) { object.isLoaded = false; object.isFetched = false; object.values = [:]; object.changedKeys = []; object.isInserted = false; object.isUpdated = false; object.managedObjectContext = nil }
     registry = [:]; inserted = [:]; updated = [:]; deleted = [:]; news = News()
     NotificationCenter.default.post(name: .NSManagedObjectContextObjectsDidChange, object: self, userInfo: [NSInvalidatedAllObjectsKey: [NSManagedObjectID]()])
   }
-  open func undo() { undoManager?.undo() }
-  open func redo() { undoManager?.redo() }
+  open func undo() { processPendingChanges(); undoManager?.undo() }
+  open func redo() { processPendingChanges(); undoManager?.redo() }
+  private func watchUndo(_ old: UndoManager?) {
+    old?.removeAllActions(withTarget: self); journal = Journal(); if let checkpoint { NotificationCenter.default.removeObserver(checkpoint) }; checkpoint = nil
+    // Whoever opens or closes a group, or undoes, wants what changed so far to count.
+    if let undoManager { checkpoint = NotificationCenter.default.addObserver(forName: .NSUndoManagerCheckpoint, object: undoManager, queue: nil) { [weak self] _ in self?.processPendingChanges() } }
+  }
+  /// Before a value changes. Values set quietly while saving, such as a date of change, are no step of their own.
+  func note(_ object: NSManagedObject, _ key: String, quietly: Bool) { if undoManager != nil, !object.isDeleted, !(quietly && isSaving) { journal.changes(object, key) } }
+  private func registerUndo() {
+    guard let undoManager, !journal.order.isEmpty else { return }
+    let done = journal; journal = Journal()
+    if undoManager.isUndoRegistrationEnabled { undoManager.registerUndo(withTarget: self) { $0.restore(done) } }
+  }
+  private func forgetUndo() { journal = Journal(); undoManager?.removeAllActions(withTarget: self) }
+  private func restore(_ before: Journal) {
+    var events: [(NSManagedObject, NSSnapshotEventType)] = []
+    for entry in before.order {
+      let object = entry.object, id = object.objectID, isThere = object.managedObjectContext === self && !object.isDeleted
+      if isThere, !entry.wasThere {
+        object.load(); journal.removes(object); object.isDeleted = true; object.isUpdated = false; updated[id] = nil; news.updated.remove(object)
+        if object.isInserted { inserted[id] = nil } else { deleted[id] = object }
+        if news.inserted.remove(object) == nil { news.deleted.insert(object) }
+        events.append((object, .undoInsertion))
+      } else if !isThere, entry.wasThere {
+        _ = journal.entry(object, wasThere: false); object.isDeleted = false; object.isLoaded = true; object.isFetched = true; register(object)
+        if deleted.removeValue(forKey: id) == nil {
+          // It was new when it was deleted, or the store lost it since. A new row gets the old ID.
+          object.isInserted = true; object.version = 0; object.changedKeys = Set(object.values.keys); inserted[id] = object
+        }
+        if news.deleted.remove(object) == nil { news.inserted.insert(object) }
+        events.append((object, .undoDeletion))
+      }
+    }
+    for entry in before.order where entry.wasThere {
+      var changed = false
+      for (key, value) in entry.values where !entry.object.same(entry.object.raw(key), value) { entry.object.store(value, key); changed = true }
+      if changed, events.last?.0 !== entry.object { events.append((entry.object, .undoUpdate)) }
+    }
+    for (object, event) in events { object.awake(fromSnapshotEvents: event) }
+    schedule(); processPendingChanges()
+  }
   open func refresh(_ object: NSManagedObject, mergeChanges: Bool) {
     guard object.managedObjectContext === self, !object.isInserted, !object.isDeleted else { return }
     object.announce()

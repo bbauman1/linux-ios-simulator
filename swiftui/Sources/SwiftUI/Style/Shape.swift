@@ -173,7 +173,26 @@ public struct Path: Hashable, Sendable, LosslessStringConvertible {
     }
     public var boundingRect: CGRect {
         var box: (left: CGFloat, top: CGFloat, right: CGFloat, bottom: CGFloat) = (.infinity, .infinity, -.infinity, -.infinity)
-        visitPoints(steps: 12) { p, _ in box = (min(box.left, p.x), min(box.top, p.y), max(box.right, p.x), max(box.bottom, p.y)) }
+        func add(_ p: CGPoint) { box = (min(box.left, p.x), min(box.top, p.y), max(box.right, p.x), max(box.bottom, p.y)) }
+        func isInside(_ p: CGPoint) -> Bool { p.x >= box.left && p.x <= box.right && p.y >= box.top && p.y <= box.bottom }
+        // A curve stays between its ends and its control points. So if those lie inside already, as in most paths, its points needn't be worked out.
+        var goesOut = false
+        for element in elements {
+            switch element {
+            case .move(let p), .line(let p), .quadCurve(let p, _), .curve(let p, _, _): add(p)
+            case .closeSubpath: break
+            }
+        }
+        if case .move? = elements.first {
+            for element in elements where !goesOut {
+                switch element {
+                case .quadCurve(_, let c): goesOut = !isInside(c)
+                case .curve(_, let a, let b): goesOut = !isInside(a) || !isInside(b)
+                default: break
+                }
+            }
+        } else { goesOut = true }  // starts at 0, 0
+        if goesOut { visitPoints(steps: 12) { p, _ in add(p) } }
         return box.left > box.right ? .null : CGRect(x: box.left, y: box.top, width: box.right - box.left, height: box.bottom - box.top)
     }
     public func contains(_ p: CGPoint, eoFill: Bool = false) -> Bool {
@@ -323,7 +342,7 @@ public struct _ShapeView<S: Shape, Style: ShapeStyle>: View, PrimitiveView {
     var fill = FillStyle()
     var stroke: StrokeStyle?
     nonisolated init(shape: S, style: Style, fill: FillStyle = FillStyle(), stroke: StrokeStyle? = nil) { (self.shape, self.style, self.fill, self.stroke) = (shape, style, fill, stroke) }
-    func makeNode(_ context: NodeContext) -> Node { LeafNode(context) { node, view in (view as! Self).item(node) } }
+    func makeNode(_ context: NodeContext) -> Node { LeafNode(context, isSame: { valuesMatch($0 as! Self, $1 as! Self) }) { node, view in (view as! Self).item(node) } }
     fileprivate func item(_ node: LeafNode) -> LayoutItem {
         // An outline is drawn as a line, which is quicker than filling it.
         if stroke == nil, let line = shape as? any StrokedShape { return line.item(node, style) }
@@ -433,8 +452,9 @@ public struct Capsule: InsettableShape {
 extension Shape where Self == Rectangle { nonisolated public static var rect: Rectangle { .init() } }
 extension Shape where Self == Circle { nonisolated public static var circle: Circle { .init() } }
 extension Shape where Self == Capsule {
+    nonisolated public static var capsule: Capsule { .init() }
     nonisolated public static func capsule(style: RoundedCornerStyle) -> Capsule { .init(style: style) }
-    nonisolated public static var capsule: Capsule { .init() } }
+}
 extension Shape where Self == Ellipse { nonisolated public static var ellipse: Ellipse { .init() } }
 extension Shape where Self == RoundedRectangle {
     nonisolated public static func rect(cornerSize: CGSize, style: RoundedCornerStyle = .continuous) -> RoundedRectangle { .init(cornerSize: cornerSize, style: style) }

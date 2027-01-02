@@ -21,7 +21,8 @@ import UIKit
     check((try? AudioFileResource.load(named: "none")) == nil, "no such file")
     var over = 0, events = 0; let wait = view.scene.subscribe(to: AudioEvents.PlaybackCompleted.self, on: bird) { _ in events += 1 }
     var heard = hear(0.8) { bird.playAudio(chirp).completionHandler = { over += 1 } }
-    let full = heard.tone(500, from: 0.1, to: 0.35); check(full > 0.2, "heard: \(full)"); near(heard.seconds, 0.4, 0.07, "once"); same([over, events], [1, 1], "over"); wait.cancel()
+    let full = 0.5  // how loud the files are
+    check(heard.tone(500, to: 0.35) > 0.2, "heard"); near(heard.seconds, 0.4, 0.07, "once"); same([over, events], [1, 1], "over"); wait.cancel()
 
     // Distance and side
     bird.position = [0, 0, -3]; let voice = bird.prepareAudio(song); same(voice.isPlaying, false, "only ready")

@@ -11,7 +11,8 @@ final class AppDelegate: UIResponder, UIApplicationDelegate, ObservableObject {
     func application(_ application: UIApplication, configurationForConnecting session: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
         let c = UISceneConfiguration(name: nil, sessionRole: session.role)
         c.delegateClass = SceneDelegate.self
-        heard.append("scene \(options.urlContexts.count)")
+        // The session has the configuration of Info.plist already
+        heard.append("scene \(options.urlContexts.count)\(session.configuration.role == session.role ? "" : " of no kind")")
         return c
     }
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: any Error) { heard.append("no pushes") }

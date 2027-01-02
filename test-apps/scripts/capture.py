@@ -229,7 +229,7 @@ def main():
             flow, out = json.loads((app / flow_name).read_text()), app / "reference" / folder
             if key not in flow.get("devices", args.device or usual): continue
             out.mkdir(parents=True, exist_ok=True)
-            scenarios = [s for s in flow["scenarios"] if not args.shot or any(x.get("shot", x.get("record")) in args.shot for x in s["steps"])]
+            scenarios = [s for s in flow["scenarios"] if key in s.get("devices", [key]) and (not args.shot or any(x.get("shot", x.get("record")) in args.shot for x in s["steps"]))]
             if not scenarios: continue
             if not args.shot and not args.ipad:  # an app with pages for the iPad has shots of both kinds
                 for old in out.iterdir(): old.unlink()

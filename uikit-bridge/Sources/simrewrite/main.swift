@@ -20,6 +20,9 @@ struct TypeInfo { var isClass = false, isGeneric = false, isPrivate = false; var
     var extended: [String] = [], replaced: Set<String> = [], replacedInExtension: Set<String> = []
     /// Methods with @objc in extensions, which Objective-C's subclasses can override.
     var added: Set<String> = []
+    /// `open` members in extensions of an app's own class, which classes of other modules can override at Apple: the lines that put them in the
+    /// class's body, and what the file imports. And the members for which that is done.
+    var opened: [(name: String, line: String, condition: String, imports: Set<String>)] = [], lifted: Set<String> = [], imports: Set<String> = []
     /// Methods that differ only in the types of their arguments.
     var overloaded: Set<String> = []
     /// For a class: what it says it inherits from first, and where its body starts.
@@ -150,6 +153,11 @@ final class PackageTypes: SyntaxVisitor {
     }
 }
 
+/// Classes of Apple's Foundation that Swift's own doesn't have. Here they are in FoundationAdditions, also for a source that writes Foundation.UndoManager.
+let lateFoundation: Set = ["DateComponentsFormatter", "FileWrapper", "ListFormatter", "MeasurementFormatter", "NSComparisonPredicate", "NSDataDetector", "NSException", "NSExpression", "NSExtensionContext", "NSExtensionItem", "NSFileAccessIntent",
+    "NSFileCoordinator", "NSFileVersion", "NSHashTable", "NSItemProvider", "NSKeyValueObservation", "NSLinguisticTagger", "NSMapTable", "NSMetadataItem", "NSMetadataQuery", "NSURLConnection", "NSUbiquitousKeyValueStore", "NSUserActivity",
+    "PersonNameComponentsFormatter", "RelativeDateTimeFormatter", "UndoManager", "ValueTransformer"]
+
 /// First pass: what every type in the module declares.
 final class Collector: SyntaxVisitor {
     var optionals: [String: Bool] = [:]
@@ -214,8 +222,11 @@ final class Collector: SyntaxVisitor {
     override func visit(_ n: CodeBlockSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
     override func visit(_ n: AccessorBlockSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
 
+    private func isOpenInExtension(_ modifiers: DeclModifierListSyntax, _ n: some SyntaxProtocol) -> Bool {
+        extensionAround(n).map { $0.genericWhereClause == nil } == true && modifiers.contains { $0.name.text == "open" } && !isOverride(modifiers) && !modifiers.contains { ["static", "class"].contains($0.name.text) }
+    }
     private func extend(_ key: String, _ n: some SyntaxProtocol, _ line: String) {
-        let around = condition(n), line = "UIKit._simExtend(\(key).self, " + line + "\n"
+        let around = condition(n), line = "UIKit::_simExtend(\(key).self, " + line + "\n"
         types[key]!.extended.append(around.isEmpty ? line : "#if \(around)\n\(line)#endif\n")
     }
     private func isObjC(_ a: AttributeListSyntax) -> Bool {
@@ -235,7 +246,8 @@ final class Collector: SyntaxVisitor {
             types[key]!.names.insert(told)
         }
         if isOverride(n.modifiers), extensionAround(n) != nil { types[key]!.replacedInExtension.insert(swiftName(base, l)) }
-        if isOverride(n.modifiers), let e = extensionAround(n) {
+        let isOpen = isOpenInExtension(n.modifiers, n)
+        if isOverride(n.modifiers) || isOpen, let e = extensionAround(n) {
             // A parameter that the app leaves nameless gets a name here, as it's passed on.
             var signature = n.signature
             signature.parameterClause.parameters = FunctionParameterListSyntax(signature.parameterClause.parameters.enumerated().map { i, p in
@@ -250,14 +262,19 @@ final class Collector: SyntaxVisitor {
             }
             let effects = n.signature.effectSpecifiers, call = (effects?.throwsClause != nil ? "try " : "") + (effects?.asyncSpecifier != nil ? "await " : "")
             let head = n.name.trimmedDescription + (n.genericParameterClause?.trimmedDescription ?? "") + signature.trimmedDescription + " " + (n.genericWhereClause?.trimmedDescription ?? "")
-            if effects?.asyncSpecifier == nil, effects?.throwsClause == nil {
+            if isOpen {
+                types[key]!.opened.append((swiftName(base, l), "\(lead(e, n.attributes, n.modifiers)) func \(head.replacingOccurrences(of: "\n", with: " ")) { \(call)\(original)\(base)(\(arguments.joined(separator: ", "))) }", condition(n), []))
+            } else if effects?.asyncSpecifier == nil, effects?.throwsClause == nil {
                 let given = arguments.enumerated().map { i, a in a.contains(": ") ? a.components(separatedBy: ": ")[0] + ": a(\(i))" : "a(\(i))" }.joined(separator: ", ")
                 let r = n.signature.returnClause?.type.trimmedDescription ?? "Void", returns = r != "Void" && r != "()"
                 extend(key, n, "\"\(swiftName(base, l))\") { o, a in \(returns ? "return " : "")o.\(overridden(path, base))(\(given))\(returns ? "" : "; return nil") }")
             }
-            types[key]!.overrides.append((swiftName(base, l), "\(lead(e, n.attributes, n.modifiers)) func \(head.replacingOccurrences(of: "\n", with: " ")) { \(call)\(overridden(path, base))(\(arguments.joined(separator: ", "))) }", condition(n)))
+            if !isOpen { types[key]!.overrides.append((swiftName(base, l), "\(lead(e, n.attributes, n.modifiers)) func \(head.replacingOccurrences(of: "\n", with: " ")) { \(call)\(overridden(path, base))(\(arguments.joined(separator: ", "))) }", condition(n))) }
         }
         if isOverride(n.modifiers), extensionAround(n) == nil { types[key]!.replaced.insert(swiftName(base, l)) }
+        // The methods of a delegate are Objective-C's without saying so, so that a class of the app can override them where an extension has them.
+        if !isOverride(n.modifiers), !n.modifiers.contains(where: { ["static", "class", "private", "fileprivate"].contains($0.name.text) }),
+           extensionAround(n)?.inheritanceClause?.inheritedTypes.contains(where: { $0.type.trimmedDescription.hasPrefix("UI") && ["Delegate", "DataSource"].contains(where: $0.type.trimmedDescription.hasSuffix) }) == true { types[key]!.added.insert(swiftName(base, l)) }
         if isObjC(n.attributes), !isUnavailable(n), argument(of: n.attributes, "nonobjc") == nil, argument(of: n.attributes, "NSManaged") == nil, n.signature.effectSpecifiers?.asyncSpecifier == nil, n.genericParameterClause == nil,
            !n.signature.parameterClause.parameters.contains(where: { $0.type.trimmedDescription.hasPrefix("inout") || $0.type.trimmedDescription.contains("->") }) {
             if extensionAround(n) != nil, !isOverride(n.modifiers) { types[key]!.added.insert(swiftName(base, l)) }
@@ -286,6 +303,14 @@ final class Collector: SyntaxVisitor {
             if isOverride(n.modifiers) {
                 if extensionAround(n) != nil { types[key]!.replacedInExtension.insert(id) } else { types[key]!.replaced.insert(id) }
             } else if extensionAround(n) != nil, isObjC(n.attributes), b.typeAnnotation != nil, b.accessorBlock != nil { types[key]!.added.insert(id) }
+            if n.bindings.count == 1, isOpenInExtension(n.modifiers, n), let e = extensionAround(n), let type = b.typeAnnotation?.trimmedDescription, let block = b.accessorBlock {
+                var settable = false, plain = true
+                if case .accessors(let list) = block.accessors {
+                    settable = list.contains { $0.accessorSpecifier.text == "set" }
+                    plain = list.allSatisfy { ["get", "set"].contains($0.accessorSpecifier.text) && $0.effectSpecifiers == nil }
+                }
+                if plain { types[key]!.opened.append((id, "\(lead(e, n.attributes, n.modifiers)) var \(id)\(type) { \(settable ? "get { \(original)\(id) } set { \(original)\(id) = newValue }" : original + id) }", condition(n), [])) }
+            }
             if isOverride(n.modifiers), let e = extensionAround(n), let type = b.typeAnnotation?.trimmedDescription {
                 var settable = false
                 if case .accessors(let list)? = b.accessorBlock?.accessors { settable = list.contains { $0.accessorSpecifier.text == "set" } }
@@ -370,6 +395,18 @@ final class Rewriter: SyntaxVisitor {
     init(_ module: [String: TypeInfo], _ declared: Set<String>, _ framework: [String: [String: String]]) { self.module = module; self.declared = declared; self.framework = framework; super.init(viewMode: .sourceAccurate) }
 
     private func blank(_ n: some SyntaxProtocol) { edits.append((range(n), "")) }
+    /// Properties that hold a class are known before the first method: some stand below it.
+    override func visit(_ n: SourceFileSyntax) -> SyntaxVisitorContinueKind {
+        func look(_ members: MemberBlockItemListSyntax) {
+            for m in members {
+                if let v = m.decl.as(VariableDeclSyntax.self) {
+                    for b in v.bindings { if let t = b.typeAnnotation?.type.trimmedDescription, t.contains(".Type"), let v = viewType(t) { viewTypes[b.pattern.trimmedDescription] = v } }
+                } else if let inner = m.decl.asProtocol(DeclGroupSyntax.self) { look(inner.memberBlock.members) }
+            }
+        }
+        for s in n.statements { if let d = s.item.asProtocol(DeclGroupSyntax.self) { look(d.memberBlock.members) } }
+        return .visitChildren
+    }
 
     override func visit(_ n: AttributeSyntax) -> SyntaxVisitorContinueKind {
         let name = n.attributeName.trimmedDescription
@@ -381,7 +418,7 @@ final class Rewriter: SyntaxVisitor {
         if name == "NSManaged", let v = n.parent?.parent?.as(VariableDeclSyntax.self), let b = v.bindings.first, let type = b.typeAnnotation?.type, isLayer {
             blank(n)
             let key = "\"\(b.pattern.trimmedDescription)\"", end = b.endPositionBeforeTrailingTrivia.utf8Offset
-            edits.append((end..<end, " { get { UIKit._simLayerValue(self, \(key)) as \(type.trimmedDescription) } set { UIKit._simSetLayerValue(self, newValue as \(type.trimmedDescription), \(key)) } }"))
+            edits.append((end..<end, " { get { UIKit::_simLayerValue(self, \(key)) as \(type.trimmedDescription) } set { UIKit::_simSetLayerValue(self, newValue as \(type.trimmedDescription), \(key)) } }"))
         } else if name == "NSManaged" { edits.append((range(n), n.parent?.parent?.is(FunctionDeclSyntax.self) == true ? "@_NSManagedFunction" : "@_NSManaged")) }
         if name == "UIApplicationMain" { edits.append((range(n), "@main")) }
         // Apple's newest SwiftUI has a macro of this name, which a view's own type of the same name doesn't hide
@@ -466,7 +503,14 @@ final class Rewriter: SyntaxVisitor {
     }
     override func visit(_ n: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
         path.append(n.name.text)
-        if let o = module[path.joined(separator: ".")]?.overrides, !o.isEmpty {
+        if var o = module[path.joined(separator: ".")]?.overrides, !o.isEmpty {
+            // The two that UIKit asks for through a protocol, from an extension this time.
+            let asked = Set(o.map(\.name)).intersection(["responds(to:)", "forwardingTarget(for:)"])
+            let inBody = n.memberBlock.members.contains { $0.decl.as(FunctionDeclSyntax.self).map { isOverride($0.modifiers) && ["responds", "forwardingTarget"].contains($0.name.text) } ?? false }
+            if !asked.isEmpty {
+                for i in o.indices where asked.contains(o[i].name) { o[i].line = o[i].line.replacingOccurrences(of: #"^(.*?)\boverride "#, with: "$1", options: .regularExpression) }
+                if !inBody { defaults += answering(path.joined(separator: "."), asked.contains("responds(to:)"), asked.contains("forwardingTarget(for:)")) }
+            }
             let brace = n.memberBlock.rightBrace, at = brace.positionAfterSkippingLeadingTrivia.utf8Offset
             let first = n.memberBlock.members.isEmpty || brace.leadingTrivia.contains { if case .newlines = $0 { true } else { false } }
             let around = condition(n), plain = o.filter { $0.condition.isEmpty || $0.condition == around }
@@ -477,6 +521,10 @@ final class Rewriter: SyntaxVisitor {
         return .visitChildren
     }
     override func visitPost(_ n: ClassDeclSyntax) { path.removeLast() }
+    /// The class may belong to the main actor, where UIKit asks from.
+    private func answering(_ type: String, _ responds: Bool, _ forwards: Bool) -> String {
+        "extension \(type): @preconcurrency UIKit::_SIMAnswering { public func _simResponds(_ s: UIKit.Selector) -> Bool { \(responds ? "responds(to: s)" : "_simOwn(s)") }; public func _simTarget(_ s: UIKit.Selector) -> Any? { \(forwards ? "forwardingTarget(for: s)" : "nil") } }\n"
+    }
     /// The app's classes that a class inherits from, from the nearest on.
     private func ancestors(_ name: String) -> [String] {
         var out: [String] = [], at = name
@@ -565,10 +613,17 @@ final class Rewriter: SyntaxVisitor {
     override func visitPost(_ n: VariableDeclSyntax) { if supers.last?.0 == n.id { supers.removeLast() } }
     override func visitPost(_ n: FunctionDeclSyntax) { if supers.last?.0 == n.id { supers.removeLast() } }
     /// An override in an extension gets another name. The class overrides the member and calls it.
-    private func rename(_ name: TokenSyntax, _ modifiers: DeclModifierListSyntax, _ n: some SyntaxProtocol) {
+    private func rename(_ name: TokenSyntax, _ modifiers: DeclModifierListSyntax, _ n: some SyntaxProtocol, _ whole: String) {
+        if !isOverride(modifiers), extensionAround(n) != nil, modifiers.contains(where: { $0.name.text == "open" }), module[path.joined(separator: ".")]?.lifted.contains(whole) == true {
+            edits.append((range(name), original + name.text.trimmingCharacters(in: ["`"])))
+        }
         guard isOverride(modifiers), extensionAround(n) != nil, module[path.joined(separator: ".")]?.isClass == true || isFramework(path.joined(separator: "."))
                 || ["description", "debugDescription"].contains(name.text) else { return }  // of a class of another framework, which keeps its own
         for m in modifiers where m.name.text == "override" { blank(m) }
+        // NSObject's own belong to no actor, and an override in a class of the main actor doesn't either.
+        if ["description", "debugDescription", "isEqual", "hash"].contains(name.text), !modifiers.contains(where: { $0.name.text == "nonisolated" }), let first = modifiers.first {
+            edits.append((range(first).lowerBound..<range(first).lowerBound, "nonisolated "))
+        }
         edits.append((range(name), overridden(path, name.text.trimmingCharacters(in: ["`"]))))
     }
 
@@ -621,7 +676,7 @@ final class Rewriter: SyntaxVisitor {
     override func visit(_ n: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
         eraseByVersion(n.signature.returnClause?.type, n.body?.statements)
         if extensionAround(n) == nil || !isOverride(n.modifiers) { edits += bothFonts(n.name.text, n.signature, n.body) }
-        rename(n.name, n.modifiers, n)
+        rename(n.name, n.modifiers, n, swiftName(n.name.text.trimmingCharacters(in: ["`"]), labels(n.signature.parameterClause)))
         // A formatter that reads text. Its class says so with a protocol, because there is nothing to override.
         if n.name.text == "getObjectValue", isOverride(n.modifiers), n.parent?.parent?.parent?.parent?.is(ClassDeclSyntax.self) == true {
             let throwing = labels(n.signature.parameterClause) == ["_", "for", "range"]
@@ -640,7 +695,7 @@ final class Rewriter: SyntaxVisitor {
             if base == "NSObject" || base == "Foundation.NSObject", !above.contains(where: { module[$0]!.replaced.contains(swiftName("observeValue", ["forKeyPath", "of", "change", "context"])) }) {
                 for m in n.modifiers where m.name.text == "override" { blank(m) }
                 let end = parents.inheritedTypes.last!.endPositionBeforeTrailingTrivia.utf8Offset
-                edits.append((end..<end, ", UIKit._SIMKeyPathObserver"))
+                edits.append((end..<end, ", UIKit::_SIMKeyPathObserver"))
                 supers.append((n.id, "observeValue", "_simUnobserved"))
                 if !defaults.contains("import UIKit\n") { defaults += "import UIKit\n" }
             }
@@ -660,8 +715,7 @@ final class Rewriter: SyntaxVisitor {
             let all = c.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.filter { isOverride($0.modifiers) && ["responds", "forwardingTarget"].contains($0.name.text) }
             if all.first?.id == n.id {
                 let responds = all.contains { $0.name.text == "responds" }, forwards = all.contains { $0.name.text == "forwardingTarget" }
-                // The class may belong to the main actor, where UIKit asks from.
-                defaults += "extension \(path.joined(separator: ".")): @preconcurrency UIKit._SIMAnswering { public func _simResponds(_ s: UIKit.Selector) -> Bool { \(responds ? "responds(to: s)" : "_simOwn(s)") }; public func _simTarget(_ s: UIKit.Selector) -> Any? { \(forwards ? "forwardingTarget(for: s)" : "nil") } }\n"
+                defaults += answering(path.joined(separator: "."), responds, forwards)
             }
         }
         share(n)
@@ -749,7 +803,7 @@ final class Rewriter: SyntaxVisitor {
             blank(block.rightBrace)
             return .skipChildren
         }
-        rename(id, n.modifiers, n)
+        rename(id, n.modifiers, n, id.text)
         share(n, b, id)
         for each in n.bindings { note(each.pattern, each.typeAnnotation, each.initializer) }
         guard isOptional(n.modifiers), let type = b.typeAnnotation?.trimmedDescription else { return .visitChildren }
@@ -767,6 +821,18 @@ final class Rewriter: SyntaxVisitor {
             p = q.parent
         }
         return nil
+    }
+    override func visit(_ n: ForStmtSyntax) -> SyntaxVisitorContinueKind {
+        // `for key in keys as [AnyObject]`
+        if let name = n.pattern.as(IdentifierPatternSyntax.self), n.sequence.trimmedDescription.hasSuffix(" as [AnyObject]") { objects.insert(name.identifier.text) }
+        return .visitChildren
+    }
+    /// Whether the function around it has nothing but objects of any class as parameters.
+    private func comparesObjects(_ n: some SyntaxProtocol) -> Bool {
+        var p = n.parent
+        while let q = p, !q.is(FunctionDeclSyntax.self) { p = q.parent }
+        guard let all = p?.as(FunctionDeclSyntax.self)?.signature.parameterClause.parameters, !all.isEmpty else { return false }
+        return all.allSatisfy { ["AnyObject", "AnyObject?"].contains($0.type.trimmedDescription) }
     }
     /// Variables that hold a class of UIKit's or one derived from it, and lists of such.
     var viewTypes: [String: String] = [:]
@@ -816,6 +882,11 @@ final class Rewriter: SyntaxVisitor {
     override func visit(_ n: OptionalBindingConditionSyntax) -> SyntaxVisitorContinueKind {
         // `guard let window = delegate?.window` leaves one of the two.
         if let id = n.pattern.as(IdentifierPatternSyntax.self)?.identifier, let value = n.initializer?.value { keepOptionalTwice(value, id.text, ["?.", "!."], n) }
+        // Apple's DateFormatter may have none of these. The one for Linux always has them, and then there is nothing to unwrap.
+        if n.typeAnnotation == nil, let value = n.initializer?.value, let member = value.as(MemberAccessExprSyntax.self), member.declName.baseName.text.contains(#/^(very)?(short)?(standalone)?(month|weekday|quarter|era)Symbols$/#.ignoresCase()) {
+            let end = range(value).upperBound
+            edits.append((end..<end, " as [String]?"))
+        }
         note(n.pattern, n.typeAnnotation, n.initializer); return .visitChildren
     }
     /// Objective-C asks any object for its items: `table["error"]?["code"]`, where the table holds AnyObject.
@@ -850,6 +921,8 @@ final class Rewriter: SyntaxVisitor {
         guard let m = e.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "window", let base = m.base?.trimmedDescription else { return false }
         return base.hasSuffix("delegate?") || base.hasSuffix("delegate!")
     }
+    /// With two marks behind it, as in `container.window??.rootViewController`, the window can only be a delegate's.
+    private func isWindow(_ e: ExprSyntax) -> Bool { e.as(MemberAccessExprSyntax.self).map { $0.base != nil && $0.declName.baseName.text == "window" } ?? false }
     /// An optional member of a protocol, such as a text input's keyboardAppearance, is an optional on Apple's platforms: `case .dark?:`
     override func visit(_ n: SwitchExprSyntax) -> SyntaxVisitorContinueKind {
         if let member = n.subject.as(MemberAccessExprSyntax.self), member.base != nil, Self.textTraits.contains(member.declName.baseName.text),
@@ -860,14 +933,18 @@ final class Rewriter: SyntaxVisitor {
     }
     private static let textTraits: Set = ["autocapitalizationType", "autocorrectionType", "spellCheckingType", "smartQuotesType", "smartDashesType", "smartInsertDeleteType", "keyboardType", "keyboardAppearance", "returnKeyType", "textContentType"]
     override func visit(_ n: OptionalChainingExprSyntax) -> SyntaxVisitorContinueKind {
-        if let inner = n.expression.as(OptionalChainingExprSyntax.self), isDelegatesWindow(inner.expression) { edits.append((range(n.questionMark), "")) }
+        if let inner = n.expression.as(OptionalChainingExprSyntax.self), isDelegatesWindow(inner.expression) || isWindow(inner.expression) { edits.append((range(n.questionMark), "")) }
         if let member = n.expression.as(MemberAccessExprSyntax.self), member.base != nil, member.declName.baseName.text == "textInputView" {
             let start = range(n.expression).lowerBound; edits.append((start..<start, "_optional(")); edits.append((range(n.questionMark), ")?"))
         }
         return .visitChildren
     }
     override func visit(_ n: ForceUnwrapExprSyntax) -> SyntaxVisitorContinueKind {
-        if let inner = n.expression.as(ForceUnwrapExprSyntax.self), isDelegatesWindow(inner.expression) { edits.append((range(n.exclamationMark), "")) }
+        if let inner = n.expression.as(ForceUnwrapExprSyntax.self), isDelegatesWindow(inner.expression) || isWindow(inner.expression) { edits.append((range(n.exclamationMark), "")) }
+        return .visitChildren
+    }
+    override func visit(_ n: MemberTypeSyntax) -> SyntaxVisitorContinueKind {
+        if n.baseType.trimmedDescription == "Foundation", lateFoundation.contains(n.name.text) { edits.append((range(n.baseType), "FoundationAdditions")) }
         return .visitChildren
     }
     override func visit(_ n: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
@@ -875,14 +952,26 @@ final class Rewriter: SyntaxVisitor {
         if n.declName.baseName.text == "tracking", n.base?.trimmedDescription == "RunLoop.Mode" || n.parent?.as(LabeledExprSyntax.self)?.label?.text == "in" { usesUIKitNames = true }
         guard let base = n.base else { return .visitChildren }
         let name = n.declName.baseName.text, text = base.trimmedDescription
+        if text == "Foundation", lateFoundation.contains(name) { edits.append((range(base), "FoundationAdditions")) }
+        if text == "ObjectiveC", name == "autoreleasepool" { edits.append((range(base).lowerBound..<range(n.declName).lowerBound, "")) }
         // Apple's compiler finds a number's value on AnyObject. SwiftyGif reads a GIF's delays that way.
         if ["floatValue", "doubleValue", "intValue", "boolValue"].contains(name), text.hasPrefix("unsafeBitCast("), base.as(FunctionCallExprSyntax.self)?.arguments.last?.expression.trimmedDescription == "AnyObject.self" {
             edits.append((range(base).lowerBound..<range(base).lowerBound, "(")); edits.append((range(base).upperBound..<range(base).upperBound, " as! NSNumber)"))
         }
         if text == "super", let s = supers.last, s.1 == name { edits.append((range(n.declName.baseName), s.2)) }
+        // `item.responds(to: selector)`, where the function takes an AnyObject
+        if ["responds", "perform"].contains(name), let c = n.parent?.as(FunctionCallExprSyntax.self), c.calledExpression.id == n.id, !text.hasSuffix("?"), objects.contains(text) || parameter(text, of: n) == "AnyObject" {
+            edits.append((range(base), "(\(text) as! NSObject)"))
+        }
         if ["value", "setValue"].contains(name), let c = n.parent?.as(FunctionCallExprSyntax.self), c.arguments.contains(where: { $0.label?.text == "forKey" || $0.label?.text == "forKeyPath" }) {
             let object = text.hasSuffix("?") ? String(text.dropLast()) : text
             if objects.contains(object) || parameter(object, of: n) == "AnyObject" { edits.append((range(base), "(\(object) as\(text.hasSuffix("?") ? "?" : "!") NSObject)\(text.hasSuffix("?") ? "?" : "")")) }
+        }
+        // `case (let a?, let b?): a.isEqual(b)`, where the function's parameters are AnyObject
+        if name == "isEqual", base.is(DeclReferenceExprSyntax.self), objects.contains(text) || comparesObjects(n) { edits.append((range(base), "(\(text) as! NSObject)")) }
+        // `x.perform(a)?.takeUnretainedValue().perform(b)`
+        if name == "perform", let taken = base.as(FunctionCallExprSyntax.self)?.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName, ["takeUnretainedValue", "takeRetainedValue"].contains(taken.text) {
+            edits.append((range(taken), "_simT" + taken.text.dropFirst()))
         }
         if name == "init", metatypes.contains(text), n.parent?.as(FunctionCallExprSyntax.self)?.arguments.isEmpty == true {
             edits.append((range(n), "_simMake")); let call = n.parent!.cast(FunctionCallExprSyntax.self)
@@ -899,11 +988,27 @@ final class Rewriter: SyntaxVisitor {
                 edits.append((range(base).upperBound..<range(call.arguments.first!.expression).lowerBound, ", frame: "))
                 edits.append((range(base).lowerBound..<range(base).lowerBound, "_new("))
                 edits.append((range(call).upperBound..<range(call).upperBound, " as! \(type)"))
+            } else if [["frame", "collectionViewLayout"], ["frame", "style"], ["identifier", "source", "destination"], ["reuseIdentifier"], ["style", "reuseIdentifier"]].contains(call.arguments.map { $0.label?.text ?? "" }) {
+                edits.append((range(base).upperBound..<range(call.arguments.first!).lowerBound, ", "))
+                edits.append((range(base).lowerBound..<range(base).lowerBound, "(_new("))
+                edits.append((range(call).upperBound..<range(call).upperBound, " as! \(type))"))
             }
         }
         if ["doubleValue", "floatValue", "intValue", "boolValue", "uintValue", "integerValue"].contains(name) {
             let object = text.hasSuffix("?") ? String(text.dropLast()) : text
             if objects.contains(object) { edits.append((range(base), "_simNumber(\(object))?")) }
+            // `(userInfo[key] as AnyObject).doubleValue ?? 0.5`. On Apple's systems this is an optional that unwraps itself.
+            if let c = base.as(TupleExprSyntax.self), c.elements.count == 1, c.elements.first!.trimmedDescription.hasSuffix(" as AnyObject") {
+                let next = n.parent?.as(ExprListSyntax.self).flatMap { list in list.index(of: ExprSyntax(n)).flatMap { i in list.index(after: i) < list.endIndex ? list[list.index(after: i)].trimmedDescription : nil } }
+                // `((…).boolValue)!`
+                let unwrapped = n.parent?.parent?.parent?.as(TupleExprSyntax.self)?.parent?.is(ForceUnwrapExprSyntax.self) == true
+                // `(…).doubleValue!`
+                if let direct = n.parent?.as(ForceUnwrapExprSyntax.self) { blank(direct.exclamationMark) }
+                // NSString's name for it, which Objective-C's numbers know too
+                if name == "integerValue" { edits.append((range(n.declName), "intValue")) }
+                let asked = next == "??" || unwrapped || staysOptional(n) || n.parent?.parent?.is(OptionalBindingConditionSyntax.self) == true
+                edits.append((range(c).lowerBound..<range(c).lowerBound, "_simNumber")); edits.append((range(c).upperBound..<range(c).upperBound, asked ? "?" : "!"))
+            }
             if let item = base.as(OptionalChainingExprSyntax.self)?.expression.as(SubscriptCallExprSyntax.self), objectTables.contains(item.calledExpression.trimmedDescription) {
                 edits.append((range(base).lowerBound..<range(base).lowerBound, "_simNumber(")); edits.append((range(item).upperBound..<range(base).upperBound, ")?"))
             }
@@ -918,8 +1023,15 @@ final class Rewriter: SyntaxVisitor {
             let item = chained.as(SubscriptCallExprSyntax.self).map { objectTables.contains($0.calledExpression.trimmedDescription) } ?? false
             if objects.contains(chained.trimmedDescription) || item || tuple?.elements.count == 1 && tuple!.elements.first!.trimmedDescription.hasSuffix(" AnyObject")
                 || closure?.statements.last?.trimmedDescription.hasSuffix(" as AnyObject") == true {
-                let all = range(base); edits.append((all.lowerBound..<all.lowerBound, "_simValue(")); edits.append((range(chained).upperBound..<all.upperBound, isOptional ? ")?" : ")!"))
+                let all = range(base); edits.append((all.lowerBound..<all.lowerBound, "_simValue(")); edits.append((range(chained).upperBound..<all.upperBound, isOptional || staysOptional(n) ? ")?" : ")!"))
+                if !isOptional, let direct = n.parent?.as(ForceUnwrapExprSyntax.self) { blank(direct.exclamationMark) }
             }
+        }
+        // `((touches as NSSet).anyObject()! as AnyObject).location(in: self)`, which Xcode wrote when it converted old Swift
+        if ["location", "previousLocation"].contains(name), n.parent?.as(FunctionCallExprSyntax.self)?.arguments.first?.label?.text == "in",
+           let c = base.as(TupleExprSyntax.self), c.elements.count == 1, c.elements.first!.trimmedDescription.hasSuffix(" as AnyObject") {
+            let end = range(c.elements.first!).upperBound
+            edits.append((end - "as AnyObject".utf8.count..<end, "as! UITouch"))
         }
         // A class describes itself: `layer.classForCoder.description()`
         if name == "description", text.hasSuffix(".classForCoder") || classes.contains(text), let call = n.parent?.as(FunctionCallExprSyntax.self), call.arguments.isEmpty {
@@ -941,6 +1053,10 @@ final class Rewriter: SyntaxVisitor {
            n.parent?.is(FunctionCallExprSyntax.self) != true { wrap(ExprSyntax(n), name) }
         return .visitChildren
     }
+    /// `let frame = (info[key] as AnyObject).cgRectValue`. What is found on AnyObject unwraps itself, but a variable without a type gets the optional.
+    private func staysOptional(_ n: MemberAccessExprSyntax) -> Bool {
+        n.parent?.is(InitializerClauseSyntax.self) == true && n.parent?.parent?.as(PatternBindingSyntax.self).map { $0.typeAnnotation == nil } == true
+    }
     /// Optional members have a default, which says that it ran. Then the whole chain gives nil.
     private func wrap(_ e: ExprSyntax, _ name: String) {
         var e = e
@@ -958,10 +1074,20 @@ final class Rewriter: SyntaxVisitor {
         let start = name + "(" + given.map { $0 + ":" }.joined()
         return optionals.keys.sorted().first { $0.hasPrefix(start) && $0.dropFirst(start.count).filter { $0 == ":" }.count == 1 + n.additionalTrailingClosures.count }
     }
+    private func converted(_ f: FunctionTypeSyntax) -> Bool {
+        (f.parameters.map(\.type) + [f.returnClause.type]).contains { type in
+            let text = type.trimmedDescription
+            return text.contains("[") || ["String", "Data", "Date", "URL", "Any", "JSValue", "NSNumber", "NSString", "NSArray", "NSDictionary", "NSData", "NSDate", "NSURL", "NSError", "Error"].contains(text.filter { !"?!() ".contains($0) })
+        }
+    }
     // A function pointer to a method takes Objective-C's types, which C functions can't have here. The cast of an IMP gives a closure.
     override func visit(_ n: AttributedTypeSyntax) -> SyntaxVisitorContinueKind {
         if let f = n.baseType.as(FunctionTypeSyntax.self), f.parameters.count > 1, f.parameters.first!.trimmedDescription.contains("AnyObject"), f.parameters.trimmedDescription.contains("Selector") {
             for case .attribute(let a) in n.attributes where a.attributeName.trimmedDescription == "convention" { blank(a) }
+        }
+        // Blocks with Swift's own types need Objective-C's conversions. JavaScriptCore takes a closure as well.
+        if let f = n.baseType.as(FunctionTypeSyntax.self), converted(f) {
+            for case .attribute(let a) in n.attributes where a.trimmedDescription.filter({ !$0.isWhitespace }) == "@convention(block)" { blank(a) }
         }
         return .visitChildren
     }
@@ -1044,6 +1170,8 @@ final class Rewriter: SyntaxVisitor {
     override func visitPost(_ n: StructDeclSyntax) { path.removeLast() }
     override func visit(_ n: EnumDeclSyntax) -> SyntaxVisitorContinueKind { path.append(n.name.text); return .visitChildren }
     override func visitPost(_ n: EnumDeclSyntax) { path.removeLast() }
+    override func visit(_ n: ActorDeclSyntax) -> SyntaxVisitorContinueKind { path.append(n.name.text); return .visitChildren }
+    override func visitPost(_ n: ActorDeclSyntax) { path.removeLast() }
     override func visit(_ n: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind { share(n); path.append(n.extendedType.trimmedDescription); return .visitChildren }
     /// An Objective-C protocol conforms to itself, so `extension Array where Element: MKAnnotation` also serves [MKAnnotation]. Here it gets an extension of its own.
     private func share(_ n: ExtensionDeclSyntax) {
@@ -1065,6 +1193,7 @@ final class Rewriter: SyntaxVisitor {
     /// Swift 6.3 gives up on conditions such as `{ abs(a - $0) < 4 && abs(b - $1) < 4 && abs(c - $2) < 4 }`, because it checks the closure
     /// together with the call around it. As a statement of its own the condition is quick. Only for calls of Swift's collections, whose closures answer with a Bool.
     override func visit(_ n: ClosureExprSyntax) -> SyntaxVisitorContinueKind {
+        nameDeferredArguments(n)
         guard n.signature == nil, n.statements.count == 1, let sequence = n.statements.first?.item.as(SequenceExprSyntax.self), sequence.trimmedDescription.contains("$1") else { return .visitChildren }
         let signs = sequence.elements.compactMap { $0.as(BinaryOperatorExprSyntax.self)?.operator.text }
         guard signs.filter({ $0 == "&&" || $0 == "||" }).count > 1, !sequence.elements.contains(where: { $0.is(UnresolvedTernaryExprSyntax.self) || $0.is(AssignmentExprSyntax.self) }) else { return .visitChildren }
@@ -1169,6 +1298,15 @@ final class Rewriter: SyntaxVisitor {
             let end = n.endPositionBeforeTrailingTrivia.utf8Offset
             edits.append((end..<end, " as! Self)"))
         }
+        // Any class has these in Objective-C, also one that is only known as AnyClass.
+        if let m = n.calledExpression.as(MemberAccessExprSyntax.self), let base = m.base, base.trimmedDescription != "super", n.trailingClosure == nil {
+            let labels = n.arguments.map { $0.label?.text ?? "" }
+            let type = base.as(DeclReferenceExprSyntax.self)?.baseName.text.first?.isUppercase == true ? ".self" : ""
+            if m.declName.baseName.text == "isSubclass", labels == ["of"], !module.values.contains(where: { $0.names.contains("isSubclass(of:)") }) { edits.append((range(base).lowerBound..<range(base).lowerBound, "simulatorIsSubclass(")); edits.append((range(base).upperBound..<n.arguments.position.utf8Offset, type + ", ")) }
+            if m.declName.baseName.text == "superclass", labels.isEmpty, !base.is(OptionalChainingExprSyntax.self) {
+                edits.append((range(base).lowerBound..<range(base).lowerBound, "simulatorSuperclass(")); edits.append((range(base).upperBound..<range(n).upperBound, type + ")"))
+            }
+        }
         // The same for Foundation's classes that apps extend by a constant of type Self
         if called == "Self", let kind = path.last, path.count == 1, n.arguments.isEmpty, n.trailingClosure == nil, Self.isCacheOrFormatter(kind) { edits.append((range(n), "(\(kind)() as! Self)")) }
         // A stand-in until the app starts a real one, and not valid, which apps ask. Linux's Timer doesn't have this initializer, and it can't be added from outside.
@@ -1176,7 +1314,10 @@ final class Rewriter: SyntaxVisitor {
         // Apps look for UIKit's inner views by the name of their class, which Swift doesn't know here
         if called == "type", imports.contains("UIKit"), n.arguments.count == 1, let label = n.arguments.first?.label, label.text == "of", let part = n.parent?.as(LabeledExprSyntax.self) {
             let taker = part.parent?.parent?.as(FunctionCallExprSyntax.self)?.calledExpression.trimmedDescription
-            if part.parent?.parent?.is(ExpressionSegmentSyntax.self) == true || taker == "NSStringFromClass" || taker == "String" && ["describing", "reflecting"].contains(part.label?.text) {
+            if part.parent?.parent?.is(ExpressionSegmentSyntax.self) == true || part.parent?.is(ExpressionSegmentSyntax.self) == true {
+                // As a text, because a Logger takes only some types
+                edits.append((range(n.calledExpression), "String(describing: _simType")); let end = n.endPositionBeforeTrailingTrivia.utf8Offset; edits.append((end..<end, ")"))
+            } else if taker == "NSStringFromClass" || taker == "String" && ["describing", "reflecting"].contains(part.label?.text) {
                 edits.append((range(n.calledExpression), "_simType"))
             }
         }
@@ -1216,20 +1357,12 @@ final class Rewriter: SyntaxVisitor {
            let t = m.base {
             if let call = t.as(FunctionCallExprSyntax.self), call.calledExpression.trimmedDescription == "type", call.arguments.count == 1, call.arguments.first?.label?.text == "of" {
                 edits.append((range(n), "String(reflecting: \(t.trimmedDescription))"))
-            } else if let name = t.as(DeclReferenceExprSyntax.self)?.baseName.text, name.first?.isUppercase == true, module[name]?.names.contains("description()") != true {
+            } else if let name = t.as(DeclReferenceExprSyntax.self)?.baseName.text, name.first?.isUppercase == true, module[name]?.names.contains("description()") != true,
+                      name != "Self" || !module.values.contains(where: { $0.names.contains("description()") }) {  // `Self` may be one that names itself.
                 edits.append((range(n), "String(reflecting: \(name).self)"))
             }
         }
-        // `let read = await Task.detached { read() }.value`: up to Swift 6.3 the call in the closure means the constant, not the function
-        if let name = n.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text, !path.isEmpty, module[path.joined(separator: ".")]?.names.contains(where: { $0.hasPrefix(name + "(") }) == true {
-            var p = n.parent, isInside = false, isNamed = false
-            while let q = p, !q.is(FunctionDeclSyntax.self), !q.is(MemberBlockSyntax.self) {
-                if q.is(ClosureExprSyntax.self) { isInside = true }
-                if isInside, let b = q.as(PatternBindingSyntax.self), b.pattern.trimmedDescription == name { isNamed = true }
-                p = q.parent
-            }
-            if isNamed, let f = p?.as(FunctionDeclSyntax.self) { let at = range(n).lowerBound; edits.append((at..<at, f.modifiers.contains { ["static", "class"].contains($0.name.text) } ? "Self." : "self.")) }
-        }
+        if let edit = callOfOwnName(n, in: module[path.joined(separator: ".")]?.names ?? []) { edits.append(edit) }
         if n.calledExpression.trimmedDescription == "ProcessInfo", n.arguments.isEmpty, n.trailingClosure == nil { edits.append((range(n), "ProcessInfo.processInfo")) }
         // The members of an unknown class, by name
         if let m = n.calledExpression.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "value", n.arguments.count == 1, let label = n.arguments.first?.label, label.text == "forKey",
@@ -1256,12 +1389,33 @@ final class Rewriter: SyntaxVisitor {
         } else if let c = n.calledExpression.as(OptionalChainingExprSyntax.self), let m = c.expression.as(MemberAccessExprSyntax.self), m.base != nil, let name = optional(m.declName.baseName.text, n) {
             blank(c.questionMark)
             if optionals[name] == true { wrap(ExprSyntax(n), name) }
+        } else if let c = n.calledExpression.as(ForceUnwrapExprSyntax.self), let m = c.expression.as(MemberAccessExprSyntax.self), m.base != nil, optional(m.declName.baseName.text, n) != nil {
+            blank(c.exclamationMark)  // `delegate.collectionView!(view, layout: self, sizeForItemAt: path)`
         }
         return .visitChildren
     }
     /// Apple's SwiftUI brings UIKit along, so apps use its names without importing it.
     var imports: Set<String> = [], usesUIKitNames = false, usesSelector = false
     var access = ""  // public, package and so on, of the SwiftUI import
+    /// `{ defer { $0 = true }; return $0 }`: Swift before 6.4 doesn't see the arguments of a block inside `defer`, so they get names.
+    func nameDeferredArguments(_ n: ClosureExprSyntax) {
+        guard n.signature == nil, n.statements.contains(where: { $0.item.is(DeferStmtSyntax.self) }) else { return }
+        final class Find: SyntaxVisitor {
+            var found: [TokenSyntax] = [], isDeferred = false, inside = 0
+            override func visit(_ n: ClosureExprSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
+            override func visit(_ n: DeferStmtSyntax) -> SyntaxVisitorContinueKind { inside += 1; return .visitChildren }
+            override func visitPost(_ n: DeferStmtSyntax) { inside -= 1 }
+            override func visit(_ t: TokenSyntax) -> SyntaxVisitorContinueKind {
+                if case .dollarIdentifier = t.tokenKind { found.append(t); if inside > 0 { isDeferred = true } }
+                return .visitChildren
+            }
+        }
+        let find = Find(viewMode: .sourceAccurate); find.walk(n.statements)
+        guard find.isDeferred, let last = find.found.compactMap({ Int($0.text.dropFirst()) }).max() else { return }
+        let after = n.leftBrace.endPositionBeforeTrailingTrivia.utf8Offset
+        edits.append((after..<after, " " + (0...last).map { "_argument\($0)" }.joined(separator: ", ") + " in"))
+        for token in find.found { edits.append((range(token), "_argument" + token.text.dropFirst())) }
+    }
     override func visit(_ t: TokenSyntax) -> SyntaxVisitorContinueKind {
         if case .identifier(let s) = t.tokenKind, let owners = packageTypes[s], !declared.contains(where: { $0 == s || $0.hasSuffix("." + s) }),
            t.parent?.is(IdentifierTypeSyntax.self) == true || t.parent?.is(DeclReferenceExprSyntax.self) == true && t.parent?.parent?.as(MemberAccessExprSyntax.self)?.declName.id != t.parent?.id,
@@ -1373,6 +1527,10 @@ func fontCast(_ e: [ExprSyntax], _ i: Int, _ imports: Set<String>) -> [(Range<In
     guard let cast = e[i].as(UnresolvedAsExprSyntax.self) else { return nil }
     let to = e[i + 1].trimmedDescription, names = [to] + (aliases[to] ?? []), isUIFont = names.contains("UIFont") || names.contains("UIKit.UIFont")
     guard let mark = cast.questionOrExclamationMark else {
+        // `if case let font as UIFont = value` asks for the type, it casts nothing
+        var above = Syntax(cast).parent
+        while let p = above, p.is(ExprSyntax.self) || p.is(ExprListSyntax.self) || p.is(LabeledExprListSyntax.self) || p.is(LabeledExprSyntax.self) { above = p.parent }
+        if above?.is(PatternSyntax.self) == true || e[i - 1].is(PatternExprSyntax.self) { return nil }
         guard let property = names.contains("CTFont") ? "._ctFont" : isUIFont ? "._uiFont" : nil else { return nil }
         return [(range(e[i - 1]).upperBound..<range(e[i + 1]).upperBound, property)]
     }
@@ -1381,8 +1539,22 @@ func fontCast(_ e: [ExprSyntax], _ i: Int, _ imports: Set<String>) -> [(Range<In
     let from = range(e[i - 1])
     return [(from.lowerBound..<from.lowerBound, read + "("), (from.upperBound..<range(e[i + 1]).upperBound, ")" + (mark.text == "!" ? "!" : ""))]
 }
-/// All that the compiler that knows Objective-C needs
+/// `let read = await Task.detached { read() }.value`: up to Swift 6.3 the call in the closure means the constant, not the function.
+/// `members` are those of the type around it.
+func callOfOwnName(_ n: FunctionCallExprSyntax, in members: Set<String>) -> (Range<Int>, String)? {
+    guard let name = n.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text, members.contains(where: { $0.hasPrefix(name + "(") }) else { return nil }
+    var p = n.parent, isInside = false, isNamed = false
+    while let q = p, !q.is(FunctionDeclSyntax.self), !q.is(MemberBlockSyntax.self) {
+        if q.is(ClosureExprSyntax.self) { isInside = true }
+        if isInside, let b = q.as(PatternBindingSyntax.self), b.pattern.trimmedDescription == name { isNamed = true }
+        p = q.parent
+    }
+    guard isNamed, let f = p?.as(FunctionDeclSyntax.self) else { return nil }
+    let at = range(n).lowerBound
+    return (at..<at, f.modifiers.contains { ["static", "class"].contains($0.name.text) } ? "Self." : "self.")
+}
 let modeBits: Set = ["S_IFMT", "S_IFIFO", "S_IFCHR", "S_IFDIR", "S_IFBLK", "S_IFREG", "S_IFLNK", "S_IFSOCK"]
+/// All that the compiler that knows Objective-C needs
 final class FontCasts: SyntaxVisitor {
     let imports: Set<String>
     var edits: [(Range<Int>, String)] = []
@@ -1413,12 +1585,46 @@ final class FontCasts: SyntaxVisitor {
         for i in e.indices.dropFirst().dropLast() { edits += fontCast(e, i, imports) ?? [] }
         return .visitChildren
     }
+    /// A struct that Swift gives an initializer, with a CTFont in it: a second initializer takes a UIFont too.
+    override func visit(_ n: StructDeclSyntax) -> SyntaxVisitorContinueKind {
+        var given: [String] = [], set: [String] = [], hasFont = false
+        for m in n.memberBlock.members {
+            if m.decl.is(InitializerDeclSyntax.self) || m.decl.is(IfConfigDeclSyntax.self) { return .visitChildren }
+            guard let v = m.decl.as(VariableDeclSyntax.self), !v.modifiers.contains(where: { ["static", "lazy"].contains($0.name.text) }) else { continue }
+            for b in v.bindings where b.accessorBlock == nil {
+                if v.bindingSpecifier.text == "let", b.initializer != nil { continue }
+                guard v.attributes.isEmpty, !v.modifiers.contains(where: { ["private", "fileprivate"].contains($0.name.text) && $0.detail == nil }), v.bindings.count == 1,
+                      let id = b.pattern.as(IdentifierPatternSyntax.self)?.identifier.text, let type = b.typeAnnotation?.type, !"\(type)".contains("->") else { return .visitChildren }
+                let t = type.trimmedDescription, isFont = t == "CTFont" && b.initializer == nil
+                hasFont = hasFont || isFont
+                given.append("\(id): \(isFont ? "any _CTFontConvertible" : t)\(b.initializer.map { " = " + $0.value.trimmedDescription } ?? (v.bindingSpecifier.text == "var" && t.hasSuffix("?") ? " = nil" : ""))")
+                set.append("self.\(id) = \(id)\(isFont ? "._ctFont" : "")")
+            }
+        }
+        var path = [n.name.text], at = n.parent
+        while let up = at {
+            if up.is(FunctionDeclSyntax.self) || up.is(IfConfigDeclSyntax.self) || up.is(AccessorDeclSyntax.self) { return .visitChildren }
+            if let outer = up.as(ExtensionDeclSyntax.self)?.extendedType.trimmedDescription ?? (up.asProtocol(DeclGroupSyntax.self) as? any NamedDeclSyntax)?.name.text { path.insert(outer, at: 0) }
+            at = up.parent
+        }
+        if hasFont { added += "extension \(path.joined(separator: ".")) { @_disfavoredOverload init(\(given.joined(separator: ", "))) { \(set.joined(separator: "; ")) } }\n" }
+        return .visitChildren
+    }
+    /// What goes after the end of the file
+    var added = ""
     override func visit(_ n: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
         if !isOverride(n.modifiers), argument(of: n.attributes, "objc") == nil { edits += bothFonts(n.name.text, n.signature, n.body) }
         return .visitChildren
     }
     /// The delegate of a watch's session is a protocol of Swift here, whose optional methods all exist.
     override func visit(_ n: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+        var path: [String] = [], p = n.parent
+        while let q = p {
+            if let t = q.asProtocol(NamedDeclSyntax.self), q.isProtocol((any DeclGroupSyntax).self) { path.insert(t.name.text, at: 0) }
+            if let t = q.as(ExtensionDeclSyntax.self) { path.insert(t.extendedType.trimmedDescription, at: 0) }
+            p = q.parent
+        }
+        if let edit = callOfOwnName(n, in: all[path.joined(separator: ".")]?.names ?? []) { edits.append(edit) }
         if imports.contains("WatchConnectivity"), let c = n.calledExpression.as(OptionalChainingExprSyntax.self), let m = c.expression.as(MemberAccessExprSyntax.self), m.base != nil,
            ["sessionWatchStateDidChange", "sessionReachabilityDidChange", "session"].contains(m.declName.baseName.text) { edits.append((c.questionMark.positionAfterSkippingLeadingTrivia.utf8Offset..<c.questionMark.endPositionBeforeTrailingTrivia.utf8Offset, "")) }
         return .visitChildren
@@ -1561,17 +1767,17 @@ func table(_ types: [String: TypeInfo], _ all: [String: TypeInfo], file: String,
         actions += t.outlets.map { "m[\"set\(capitalized($0)):\"] = { o, a in o.\($0) = a(0); return nil }\n" }
         // UIKit asks a class for these names, so one that means something else stays out.
         let names = t.names.subtracting(t.late.filter { optionals[swiftName($0.name, $0.labels)] != nil && !mayAnswer($0) }.map { swiftName($0.name, $0.labels) })
-        let members = actions.isEmpty ? "[:]" : "m", make = actions.isEmpty ? "" : "\nvar m: [String: @MainActor @Sendable (\(type), UIKit._SIMArguments) -> Any?] = [:]\n\(actions.joined())"
-        out += when(t.condition, "extension \(name) { nonisolated \(generic ? "" : "fileprivate ")static func \(f)() { \(make)UIKit._simMembers(\(type).self, [\(names.sorted().map { "\"\($0)\"" }.joined(separator: ", "))], \(members)) } }")
+        let members = actions.isEmpty ? "[:]" : "m", make = actions.isEmpty ? "" : "\nvar m: [String: @MainActor @Sendable (\(type), UIKit::_SIMArguments) -> Any?] = [:]\n\(actions.joined())"
+        out += when(t.condition, "extension \(name) { nonisolated \(generic ? "" : "fileprivate ")static func \(f)() { \(make)UIKit::_simMembers(\(type).self, [\(names.sorted().map { "\"\($0)\"" }.joined(separator: ", "))], \(members)) } }")
         if t.hasOwnInit, !generic, isClass {
-            out += when(t.condition, "extension \(name) { nonisolated fileprivate static func \(f)_new() { UIKit._simInit(\(name).self) { \(name)() } } }")
+            out += when(t.condition, "extension \(name) { nonisolated fileprivate static func \(f)_new() { UIKit::_simInit(\(name).self) { \(name)() } } }")
             calls.append(when(t.condition, "\(name).\(f)_new()"))
         }
-        if !generic { calls.append(when(t.condition, "\(name).\(f)()")) } else if t.isClass, kind == .first { out += when(t.condition, "extension \(name): UIKit._SIMGeneric {}") }
+        if !generic { calls.append(when(t.condition, "\(name).\(f)()")) } else if t.isClass, kind == .first { out += when(t.condition, "extension \(name): UIKit::_SIMGeneric {}") }
     }
-    let uikit = internalImports && out.contains(": UIKit._SIMGeneric {}") ? "\npublic import UIKit\n" : "\nimport UIKit\n"
+    let uikit = internalImports && out.contains(": UIKit::_SIMGeneric {}") ? "\npublic import UIKit\n" : "\nimport UIKit\n"
     guard !calls.isEmpty else { return out.isEmpty ? "" : uikit + out }
-    return uikit + out + "@used @section(\".init_array\") private let _simLoad_\(id): @convention(c) () -> Void = { UIKit._simRegister {\n\(calls.joined())} }\n"
+    return uikit + out + "@used @section(\".init_array\") private let _simLoad_\(id): @convention(c) () -> Void = { UIKit::_simRegister {\n\(calls.joined())} }\n"
 }
 
 var files: [String] = [], output = ".", map = "", moduleName = "", framework: [String: [String: String]] = [:]
@@ -1642,8 +1848,11 @@ for (f, text, tree, c) in try spread(files, { f in
     ownOptionals.formUnion(c.optionals.keys)
     aliases.merge(c.aliases) { $0 + $1 }
     fontRequirements.formUnion(c.fonts)
+    let imports = c.types.contains { $0.value.isClass || !$0.value.opened.isEmpty } ? FontCasts(tree).imports : []
     for (name, t) in c.types {
         var m = all[name] ?? TypeInfo()
+        if t.isClass { m.imports = imports }
+        m.opened += t.opened.map { ($0.name, $0.line, $0.condition, imports) }
         m.isClass = m.isClass || t.isClass; m.isGeneric = m.isGeneric || t.isGeneric; m.isPrivate = m.isPrivate || t.isPrivate; m.inherits = m.inherits || t.inherits
         m.overloaded.formUnion(t.overloaded); m.overloaded.formUnion(m.names.intersection(t.names).filter { $0.hasSuffix(":)") })
         m.names.formUnion(t.names); m.hasInit = m.hasInit || t.hasInit; m.actions += t.actions; m.late += t.late; m.outlets += t.outlets; m.values += t.values; m.overrides += t.overrides; m.added.formUnion(t.added); m.replaced.formUnion(t.replaced); m.replacedInExtension.formUnion(t.replacedInExtension); if t.isClass { m.parent = t.parent }; m.extended += t.extended; m.replaced.formUnion(t.replaced)
@@ -1655,12 +1864,24 @@ if onlyCasts {
     for case let (f, copy)? in try spread(parsed, { (f, bytes, tree, _) -> (String, String)? in
         let v = FontCasts(tree)
         v.walk(tree)
-        if v.edits.isEmpty && !map.isEmpty { return nil }
-        try save(String(decoding: applying(v.edits, to: bytes), as: UTF8.self), copyName(f))
+        // What stands in for the casts is UIKit's, and a file of a larger module may import only Core Text.
+        if !v.edits.isEmpty, !v.imports.contains("UIKit"),
+           let core = tree.statements.lazy.compactMap({ $0.item.as(ImportDeclSyntax.self) }).first(where: { $0.path.first?.name.text == "CoreText" }) {
+            v.edits.append((range(core).upperBound..<range(core).upperBound, "; import UIKit"))
+        }
+        if v.edits.isEmpty && v.added.isEmpty && !map.isEmpty { return nil }
+        try save(String(decoding: applying(v.edits, to: bytes), as: UTF8.self) + (v.added.isEmpty ? "" : "\n" + v.added), copyName(f))
         return (f, output + "/" + copyName(f))
     }) { copies[f] = copy }
     if !map.isEmpty { try JSONEncoder().encode(copies).write(to: URL(fileURLWithPath: map)) }
     exit(0)
+}
+// A class of another module can only override what stands in the class itself.
+for (name, t) in all where t.isClass && !t.isGeneric && !isFramework(name) {
+    let fit = t.opened.filter { $0.imports.isSubset(of: t.imports) && !t.overloaded.contains($0.name) }
+    guard !fit.isEmpty else { continue }
+    all[name]!.lifted = Set(fit.map(\.name)); all[name]!.added.subtract(all[name]!.lifted)
+    all[name]!.overrides += fit.map { ($0.name, $0.line, $0.condition) }
 }
 // An override in an extension normally moves into the class. It can't when it overrides what another extension adds.
 for (name, t) in all where t.isClass && !t.overrides.isEmpty {
@@ -1705,7 +1926,7 @@ let written = try spread(parsed) { (f, bytes, tree, types) -> (String, String)? 
     if usesUIKit {
         for (name, t) in types.sorted(by: { $0.key < $1.key }) where t.isClass {
             // See _SIMResponder. A subclass of it could not call its `super.init()`
-            if t.parent == "UIResponder", !declared.contains("UIResponder"), all[name]?.hasInit != true, !all.values.contains(where: { $0.parent == name || $0.parent.hasSuffix("." + name) }) { r.edits.append((t.parentRange, "UIKit._SIMResponder")) }
+            if t.parent == "UIResponder", !declared.contains("UIResponder"), all[name]?.hasInit != true, !all.values.contains(where: { $0.parent == name || $0.parent.hasSuffix("." + name) }) { r.edits.append((t.parentRange, "UIKit::_SIMResponder")) }
             let kind = tables(name, all)
             guard kind != .none else { continue }
             let own = parsed.filter { $0.0 == f || $0.3[name].map { !$0.isClass && !$0.actions.isEmpty && $0.condition.isEmpty } ?? false }

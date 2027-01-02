@@ -10,16 +10,21 @@ import Foundation
     public let isSecure: Bool, capitalization: TextInputAutocapitalization
     /// iOS 27's keyboard is lower while a menu is open, without suggestions and with small letters.
     public let isUnderMenu: Bool
-    /// Whether the app chose dark for the field, whatever the system's look is.
+    /// The keys take the field's look, also where the app chose another than the system's.
     public let isDark: Bool
+    /// Whether the return key is off as long as the field is empty, as in search fields.
+    public let needsText: Bool
 }
 struct KeyboardTraits: Hashable {
     var kind = KeyboardKind.text, returnKey = SubmitLabel.return, capitalization = TextInputAutocapitalization.sentences
     var isSecure = false, isMultiline = false, needsText = false
     /// The look of iOS 26 and later.
-    var usesGlass = false, isDark = false
+    var usesGlass = false
     /// While a menu is open on iOS 27, the suggestions are gone, the keyboard is lower and the letters are small.
     var isUnderMenu = false
+    var isDark = false
+    /// Also without autocorrection, unlike in UIKit's fields. Measured on iOS 18.0 with test-apps/12-text-swiftui.
+    var hasSuggestions: Bool { !hasPad && !isUnderMenu }
     /// On an iPad, how wide the keyboard is.
     var padWidth: CGFloat?
     /// Only the small bar that an iPad shows while someone types on a keyboard of their own.
@@ -88,6 +93,8 @@ struct KeyboardTraits: Hashable {
     let hasText = StateLocation(false)
     /// How much of the window a keyboard outside this host covers.
     let outsideHeight = StateLocation(CGFloat(0))
+    /// Whether the field that shows this keyboard has a bar of its own above the keys. Then the app's keyboard toolbar isn't there.
+    let outsideHasBar = StateLocation(false)
     /// The buttons above the keyboard, and whether they show anything.
     let bar = StateLocation<[ToolbarEntry]>([]), hasBar = StateLocation(false)
     var showsKeyboard = false { didSet { update() } }
@@ -287,7 +294,7 @@ struct KeyboardTraits: Hashable {
     var coveredHeight: CGFloat {
         guard let traits = keyboard.get() else {
             let outside = outsideHeight.get()
-            return outside > 0 ? outside + (hasBar.get() ? KeyboardMetrics.barHeight(outsideTraits) : 0) : 0
+            return outside > 0 ? outside + (hasBar.get() && !outsideHasBar.get() ? KeyboardMetrics.barHeight(outsideTraits) : 0) : 0
         }
         return KeyboardMetrics.height(traits, bottomInset: host.safeAreaInsets.bottom) + (hasBar.get() ? KeyboardMetrics.barHeight(traits) : 0)
     }

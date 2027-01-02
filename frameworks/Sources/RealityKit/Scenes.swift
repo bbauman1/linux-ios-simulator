@@ -54,15 +54,15 @@ public struct SceneUpdateContext {
 }
 public enum SystemDependency { case before(any System.Type), after(any System.Type) }
 public protocol System {
-  init(scene: Scene)
+  @preconcurrency @MainActor init(scene: Scene)
   static var dependencies: [SystemDependency] { get }
-  mutating func update(context: SceneUpdateContext)
+  @preconcurrency @MainActor mutating func update(context: SceneUpdateContext)
 }
 nonisolated(unsafe) private var systems: [any System.Type] = []
 extension System {
   public static var dependencies: [SystemDependency] { [] }
-  public mutating func update(context: SceneUpdateContext) {}
-  public static func registerSystem() { if !systems.contains(where: { $0 == self }) { systems.append(self) } }
+  @preconcurrency @MainActor public mutating func update(context: SceneUpdateContext) {}
+  @preconcurrency @MainActor public static func registerSystem() { if !systems.contains(where: { $0 == self }) { systems.append(self) } }
 }
 /// In the order in which they were registered, except where one asks to be before or after another
 private func ordered() -> [any System.Type] {
@@ -77,7 +77,7 @@ private func ordered() -> [any System.Type] {
 }
 
 // MARK: The scene
-public final class Scene: EventSource, @unchecked Sendable {
+@preconcurrency @MainActor public final class Scene: EventSource, @unchecked Sendable {
   let stage = SCNScene(); private let contacts = Contacts()
   public let name = ""
   var motions: [AnimationPlaybackController] = [], changed: () -> Void = {}
@@ -178,7 +178,7 @@ public struct CollisionComponent: Component, Visible {
   func show(on entity: Entity) { entity.embody() }
   static func hide(on entity: Entity) { entity.embody() }
 }
-public class PhysicsMaterialResource: @unchecked Sendable {
+@preconcurrency @MainActor public class PhysicsMaterialResource: @unchecked Sendable {
   let friction: Float, restitution: Float
   init(_ f: Float, _ r: Float) { friction = f; restitution = r }
   public static let `default` = PhysicsMaterialResource(0.8, 0.8)
@@ -227,16 +227,16 @@ extension Entity {
     node.physicsBody = body; if let motion = parts[ObjectIdentifier(PhysicsMotionComponent.self)] as? PhysicsMotionComponent { motion.give(body) }
   }
 }
-public protocol HasCollision: HasTransform {}
+@preconcurrency @MainActor public protocol HasCollision: HasTransform {}
 extension HasCollision { public var collision: CollisionComponent? { get { components[CollisionComponent.self] } set { components[CollisionComponent.self] = newValue } } }
-public protocol HasPhysicsMotion: HasTransform {}
+@preconcurrency @MainActor public protocol HasPhysicsMotion: HasTransform {}
 extension HasPhysicsMotion {
   public var physicsMotion: PhysicsMotionComponent? {
     get { guard var m = components[PhysicsMotionComponent.self] else { return nil }; if let b = node.physicsBody, b.type == .dynamic { m.linearVelocity = SIMD3(b.velocity); let a = b.angularVelocity; m.angularVelocity = SIMD3(a.x, a.y, a.z) * a.w }; return m }
     set { components[PhysicsMotionComponent.self] = newValue }
   }
 }
-public protocol HasPhysicsBody: HasCollision {}
+@preconcurrency @MainActor public protocol HasPhysicsBody: HasCollision {}
 extension HasPhysicsBody {
   public var physicsBody: PhysicsBodyComponent? { get { components[PhysicsBodyComponent.self] } set { components[PhysicsBodyComponent.self] = newValue } }
   private func way(_ v: SIMD3<Float>, _ other: Entity?) -> SCNVector3 { SCNVector3(other?.transformMatrix(relativeTo: nil).direction(v) ?? v) }
@@ -251,9 +251,9 @@ extension HasPhysicsBody {
   public func applyImpulse(_ i: SIMD3<Float>, at p: SIMD3<Float>, relativeTo other: Entity?) { node.physicsBody?.applyForce(way(i, other), at: arm(p, other), asImpulse: true) }
   public func resetPhysicsTransform(_ t: Transform? = nil, recursive: Bool = true) { if let t { transform = t }; node.physicsBody?.velocity = SCNVector3Zero; node.physicsBody?.angularVelocity = SCNVector4Zero; node.physicsBody?.resetTransform(); if recursive { for kid in children { (kid as? any HasPhysicsBody)?.resetPhysicsTransform(recursive: true) } } }
 }
-public protocol HasPhysics: HasPhysicsBody, HasPhysicsMotion {}
+@preconcurrency @MainActor public protocol HasPhysics: HasPhysicsBody, HasPhysicsMotion {}
 /// Tells when something enters it, and is not seen
-open class TriggerVolume: Entity, HasCollision {
+@preconcurrency @MainActor open class TriggerVolume: Entity, HasCollision {
   public required init() { super.init() }
   public convenience init(shape: ShapeResource, filter: CollisionFilter = .sensor) { self.init(shapes: [shape], filter: filter) }
   public convenience init(shapes: [ShapeResource], filter: CollisionFilter = .sensor) { self.init(); collision = CollisionComponent(shapes: shapes, mode: .trigger, filter: filter) }

@@ -11,7 +11,7 @@ const CGFloat UISplitViewControllerAutomaticDimension = -CGFLOAT_MAX;
 }
 @end
 
-@implementation UISplitViewController { NSMutableDictionary<NSNumber *, UIViewController *> *_columns; UIViewController *_shown; UINavigationController *_nav; UIBarButtonItem *_modeButton; SIMSplitColumns *_wide; NSMutableDictionary<NSNumber *, UINavigationController *> *_wraps; NSDictionary<NSNumber *, UIViewController *> *_was; }
+@implementation UISplitViewController { NSMutableDictionary<NSNumber *, UIViewController *> *_columns; UIViewController *_shown; UINavigationController *_nav; UIBarButtonItem *_modeButton; BOOL _inspects; SIMSplitColumns *_wide; NSMutableDictionary<NSNumber *, UINavigationController *> *_wraps; NSDictionary<NSNumber *, UIViewController *> *_was; }
 - (instancetype)initWithNibName:(NSString *)n bundle:(NSBundle *)b { return self = [super initWithNibName:n bundle:b] ? [self simSetUp:UISplitViewControllerStyleUnspecified] : nil; }
 - (instancetype)initWithCoder:(NSCoder *)c {
   if ((self = [super initWithCoder:c])) [self simSetUp:[SIMNibCreationValue(c, @"style") integerValue]];
@@ -23,6 +23,7 @@ const CGFloat UISplitViewControllerAutomaticDimension = -CGFLOAT_MAX;
   _columns = [NSMutableDictionary new];
   _presentsWithGesture = YES;
   _preferredPrimaryColumnWidthFraction = _preferredPrimaryColumnWidth = _minimumPrimaryColumnWidth = _maximumPrimaryColumnWidth = UISplitViewControllerAutomaticDimension;
+  _preferredSecondaryColumnWidth = _preferredSecondaryColumnWidthFraction = _minimumSecondaryColumnWidth = _preferredSupplementaryColumnWidthFraction = _preferredInspectorColumnWidthFraction = UISplitViewControllerAutomaticDimension;
   _preferredInspectorColumnWidth = _minimumInspectorColumnWidth = _maximumInspectorColumnWidth = UISplitViewControllerAutomaticDimension;
   _preferredSupplementaryColumnWidth = _minimumSupplementaryColumnWidth = _maximumSupplementaryColumnWidth = UISplitViewControllerAutomaticDimension;
   return self;
@@ -48,6 +49,11 @@ WIDTH(preferredPrimaryColumnWidth, PreferredPrimaryColumnWidth)
 WIDTH(minimumPrimaryColumnWidth, MinimumPrimaryColumnWidth)
 WIDTH(maximumPrimaryColumnWidth, MaximumPrimaryColumnWidth)
 WIDTH(preferredSupplementaryColumnWidth, PreferredSupplementaryColumnWidth)
+WIDTH(preferredSupplementaryColumnWidthFraction, PreferredSupplementaryColumnWidthFraction)
+WIDTH(preferredInspectorColumnWidth, PreferredInspectorColumnWidth)
+WIDTH(preferredInspectorColumnWidthFraction, PreferredInspectorColumnWidthFraction)
+WIDTH(minimumInspectorColumnWidth, MinimumInspectorColumnWidth)
+WIDTH(maximumInspectorColumnWidth, MaximumInspectorColumnWidth)
 WIDTH(minimumSupplementaryColumnWidth, MinimumSupplementaryColumnWidth)
 WIDTH(maximumSupplementaryColumnWidth, MaximumSupplementaryColumnWidth)
 - (CGFloat)primaryColumnWidth { return [_wide widthOf:0]; }
@@ -81,6 +87,7 @@ WIDTH(maximumSupplementaryColumnWidth, MaximumSupplementaryColumnWidth)
   for (int i = 0; i < 3; i++) if (!_wraps[@(i)]) [self simWrap:i];
 }
 - (void)setViewController:(UIViewController *)vc forColumn:(UISplitViewControllerColumn)c {
+  if (c == UISplitViewControllerColumnInspector) { [self simInspect:vc]; return; }
   BOOL showing = [self simShowing:c];
   _columns[@(c)] = vc;
   // The app may ask for the page's navigation controller before anything shows.
@@ -189,6 +196,11 @@ WIDTH(maximumSupplementaryColumnWidth, MaximumSupplementaryColumnWidth)
   _wide.frame = self.view.bounds;
   _wide.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
   [self.view addSubview:_wide];
+  // Before iOS 26 there was no such column.
+  UIViewController *vc = SIMSystemVersion() >= 26 ? _columns[@(UISplitViewControllerColumnInspector)] : nil;
+  if (vc.presentingViewController) { [vc.presentingViewController dismissViewControllerAnimated:NO completion:nil]; _inspects = YES; }
+  if (vc) [_wide put:vc in:3];
+  [_wide setInspects:vc && _inspects animated:NO];
 }
 
 #pragma mark While the window's width changes
@@ -210,6 +222,9 @@ WIDTH(maximumSupplementaryColumnWidth, MaximumSupplementaryColumnWidth)
     [self setOverrideTraitCollection:nil forChildViewController:v];
     [_wide put:nil in:c];
   }
+  // As on iOS 27.2 with SwiftUI's, this column closes when the window gets narrow. As a sheet it would cover the page.
+  UIViewController *side = [_wide simIn:3];
+  if (side) { [self setOverrideTraitCollection:nil forChildViewController:side]; [_wide put:nil in:3]; side.view.autoresizingMask = UIViewAutoresizingNone; _inspects = NO; }
   [_wide removeFromSuperview];
   _wide = nil;
   _was = was;
@@ -257,10 +272,54 @@ WIDTH(maximumSupplementaryColumnWidth, MaximumSupplementaryColumnWidth)
     [_wide put:v in:c];
   }
   _was = nil;
+  if ([_delegate respondsToSelector:@selector(splitViewController:displayModeForExpandingToProposedDisplayMode:)]) _wide.chosen = [_delegate splitViewController:self displayModeForExpandingToProposedDisplayMode:_wide.mode];
   if ([_delegate respondsToSelector:@selector(splitViewControllerDidExpand:)]) [_delegate splitViewControllerDidExpand:self];
 }
-- (void)showColumn:(UISplitViewControllerColumn)c { if (_wide) [_wide show:(int)c]; else if (self.isViewLoaded) [self simShowUpTo:c animated:YES]; }
+#pragma mark The column on the right
+- (void)simInspect:(UIViewController *)vc {
+  UIViewController *old = _columns[@(UISplitViewControllerColumnInspector)];
+  if (old == vc) return;
+  _columns[@(UISplitViewControllerColumnInspector)] = vc;
+  if (!_wide && old.presentingViewController) [old.presentingViewController dismissViewControllerAnimated:NO completion:nil];
+  [_wide put:vc in:3];
+  if (!vc) { _inspects = NO; [_wide setInspects:NO animated:NO]; } else if (!_wide && _inspects) [self simInspectSheet:NO];
+}
+// In a narrow window it is a sheet over the pages.
+- (void)simInspectSheet:(BOOL)a {
+  UIViewController *vc = _columns[@(UISplitViewControllerColumnInspector)];
+  if (vc && !vc.presentingViewController && self.viewIfLoaded.window) { [self presentViewController:vc animated:a completion:nil]; }
+}
+- (void)simShowInspector:(BOOL)on {
+  UIViewController *vc = _columns[@(UISplitViewControllerColumnInspector)];
+  if (!vc || on == [self isShowingColumn:UISplitViewControllerColumnInspector]) return;
+  _inspects = on;
+  [self simTellColumn:UISplitViewControllerColumnInspector shows:on did:NO];
+  if (_wide) [_wide setInspects:on animated:YES];
+  else if (on) [self simInspectSheet:YES];
+  else [vc.presentingViewController dismissViewControllerAnimated:YES completion:nil];
+  [self simTellColumn:UISplitViewControllerColumnInspector shows:on did:YES];
+}
+- (void)simTellColumn:(UISplitViewControllerColumn)c shows:(BOOL)on did:(BOOL)did {
+  id<UISplitViewControllerDelegate> d = _delegate;
+  if (on && !did && [d respondsToSelector:@selector(splitViewController:willShowColumn:)]) [d splitViewController:self willShowColumn:c];
+  if (on && did && [d respondsToSelector:@selector(splitViewController:didShowColumn:)]) [d splitViewController:self didShowColumn:c];
+  if (!on && !did && [d respondsToSelector:@selector(splitViewController:willHideColumn:)]) [d splitViewController:self willHideColumn:c];
+  if (!on && did && [d respondsToSelector:@selector(splitViewController:didHideColumn:)]) [d splitViewController:self didHideColumn:c];
+}
+- (BOOL)isShowingColumn:(UISplitViewControllerColumn)c {
+  if (c == UISplitViewControllerColumnInspector) { UIViewController *vc = _columns[@(c)]; return vc && (_wide ? _wide.inspects : self.collapsed ? vc.presentingViewController != nil : _inspects); }
+  if (_wide) return _columns[@(c)] && [_wide shows:(int)c];
+  if (_shown && !_nav) return _shown == _columns[@(c)];
+  UIViewController *v = _columns[@(c)];  // only the page on top is seen
+  return v && _nav && [_nav.viewControllers containsObject:[self simPage:v]] && ![self simShowingAbove:c];
+}
+- (BOOL)simShowingAbove:(UISplitViewControllerColumn)c {
+  for (int up = (int)c + 1; up < 3; up++) if ([self simShowing:(UISplitViewControllerColumn)up]) return YES;
+  return NO;
+}
+- (void)showColumn:(UISplitViewControllerColumn)c { if (c == UISplitViewControllerColumnInspector) [self simShowInspector:YES]; else if (_wide) [_wide show:(int)c]; else if (self.isViewLoaded) [self simShowUpTo:c animated:YES]; }
 - (void)hideColumn:(UISplitViewControllerColumn)c {
+  if (c == UISplitViewControllerColumnInspector) { [self simShowInspector:NO]; return; }
   if (_wide) { [_wide hide:(int)c]; return; }
   if (self.isViewLoaded && c != UISplitViewControllerColumnPrimary && [self simShowing:c]) [self simShowUpTo:c == UISplitViewControllerColumnSecondary && _columns[@1] ? UISplitViewControllerColumnSupplementary : UISplitViewControllerColumnPrimary animated:YES];
 }

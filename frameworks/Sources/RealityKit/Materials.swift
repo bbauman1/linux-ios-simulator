@@ -10,15 +10,15 @@ extension Material {
   public func _node() -> SCNMaterial { let m = SCNMaterial(); m.lightingModel = .physicallyBased; m.diffuse.contents = UIColor(white: 0.6, alpha: 1); m.roughness.contents = 0.6; return m }
 }
 
-public class TextureResource: Hashable, @unchecked Sendable {
+@preconcurrency @MainActor public class TextureResource: Hashable, @unchecked Sendable {
   public enum Semantic: Hashable, Sendable { case color, scalar, normal, hdrColor, raw }
   public enum MipmapsMode: Hashable, Sendable { case none, allocateAll, allocateAndGenerateAll }
   public struct CreateOptions: Sendable { public var semantic: Semantic?, mipmapsMode: MipmapsMode; public init(semantic: Semantic?, mipmapsMode: MipmapsMode = .allocateAndGenerateAll) { self.semantic = semantic; self.mipmapsMode = mipmapsMode } }
   private(set) var image: CGImage
   public private(set) var semantic: Semantic?
   init(_ image: CGImage, _ semantic: Semantic?) { self.image = image; self.semantic = semantic }
-  public static func == (a: TextureResource, b: TextureResource) -> Bool { a === b }
-  public func hash(into h: inout Hasher) { h.combine(ObjectIdentifier(self)) }
+  nonisolated public static func == (a: TextureResource, b: TextureResource) -> Bool { a === b }
+  nonisolated public func hash(into h: inout Hasher) { h.combine(ObjectIdentifier(self)) }
   public var width: Int { image.width }
   public var height: Int { image.height }
   public var mipmapLevelCount: Int { Int(log2(Double(max(width, height)))) + 1 }

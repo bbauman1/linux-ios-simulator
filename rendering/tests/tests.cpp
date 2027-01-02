@@ -371,6 +371,33 @@ static void texts() {
     l = text("first\nsecond", st);
     CHECK(sr_text_layout_line(l, 0, &a) && a.range.length == 5 && sr_text_layout_is_truncated(l));
     sr_release(l);
+    // OpenType features.
+    {
+        SrFont *plain = sr_font_create("system", 40, 400, false);
+        auto with = [](const SrFont *f, std::vector<const char *> tags, std::vector<int32_t> values) { return sr_font_copy_with_features(f, tags.data(), values.data(), (int32_t)tags.size()); };
+        auto width = [&](const SrFont *f, const char *t) {
+            SrTextAttributes at = sr_text_attributes_default();
+            at.font = f;
+            SrText *x = sr_text_create();
+            sr_text_append(x, t, strlen(t), &at);
+            SrTextLayout *l = sr_text_layout_create(x, nullptr);
+            const double w = sr_text_layout_size(l).width;
+            sr_release(l); sr_release(x);
+            return w;
+        };
+        auto advance = [&](const SrFont *f, uint16_t c) { uint16_t g; double w; sr_font_glyphs(f, &c, &g, 1); sr_font_advances(f, &g, &w, 1); return w; };
+        SrFont *fraction = with(plain, {"frac"}, {1}), *raised = with(plain, {"sups"}, {1}), *both = with(raised, {"case"}, {1}), *off = with(both, {"case", "sups", "sups"}, {0, 1, 0});
+        CHECK(width(fraction, "1/2") < width(plain, "1/2") - 3);
+        CHECK(width(raised, "2") < width(plain, "2") - 3 && std::abs(advance(raised, '2') - width(raised, "2")) < 0.01);
+        CHECK(width(both, "2") == width(raised, "2"));  // what the font had before stays
+        CHECK(width(off, "2") == width(plain, "2") && width(off, "1/2") == width(plain, "1/2"));
+        CHECK(std::abs(advance(off, 'a') - advance(plain, 'a')) < 0.01 && advance(raised, ' ') == advance(plain, ' '));
+        SrFont *even = sr_font_copy_monospaced_digits(plain), *same = with(plain, {"tnum"}, {1}), *uneven = with(even, {"tnum"}, {0}), *kept = with(even, {"zero"}, {1});
+        CHECK(width(same, "1181") == width(even, "1181") && width(uneven, "1181") == width(plain, "1181") && width(kept, "1") == width(even, "1") && width(kept, "0") == width(kept, "1") && width(even, "0") == width(even, "1"));
+        SrFont *none = with(plain, {"toolong", nullptr}, {1, 1});
+        CHECK(width(none, "1/2") == width(plain, "1/2"));
+        for (auto *f : {plain, fraction, raised, both, off, even, same, uneven, kept, none}) sr_release(f);
+    }
     // Equal-width digits.
     {
         SrFont *f1 = sr_font_create("system", 48, 700, false), *f2 = sr_font_copy_monospaced_digits(f1);
@@ -534,6 +561,7 @@ static void contexts() {
     CHECK(back && read(back).v == p.v);
     NEAR(sr_image_size(back).width, 20, 1e-9);
     CHECK(!sr_image_create_encoded("nonsense", 8, 1));
+    CHECK(!sr_image_create_encoded_soon("nonsense", 8, 1));
     sr_release(back); sr_release(i); sr_release(c);
 
     // Unextended gradients stop at their ends.
@@ -2158,6 +2186,220 @@ static void far_effects() {
         if (wrong) std::printf("reading from the other end, layer %d, around %d: %d rows wrong\n", layer, around, wrong);
         sr_release(i); sr_release(c); sr_release(s);
     }
+}
+
+// A turned layer with a shader is worked out upright in a frame. It looks like the same layer without a frame.
+static void turned_effects() {
+    const int w = 600, h = 700;
+    const float size[2] = {300, 200};
+    const SrShaderArgument a = {SR_SHADER_FLOATS, size, 2};
+    for (const bool layer : {true, false}) for (int way = 0; way < 4; way++) {
+        SrShader *s = sr_shader_create(EFFECTS, layer ? "opposite" : "opposite_place", &a, 1);
+        auto draw = [&](SrContext *c) {
+            sr_context_set_fill_color(c, sr_rgba(1, 1, 1, 1));
+            sr_context_fill_rect(c, {{0, 0}, {w, h}});
+            sr_context_translate(c, w / 2., h / 2.);
+            sr_context_rotate(c, way == 1 ? -2.2 : .09);
+            if (way == 2) sr_context_scale(c, 1.5, .75);
+            if (way == 3) sr_context_clip_rect(c, {{-100, -60}, {160, 200}});
+            sr_context_translate(c, -150, -100);
+            if (way == 1) { sr_context_set_alpha(c, .5); sr_context_begin_layer(c); }
+            sr_context_begin_shader_layer(c, s, layer ? SR_SHADER_LAYER : SR_SHADER_DISTORTION, {{0, 0}, {300, 200}}, {0, 0});
+            for (int y = 0; y < 200; y += 20) { sr_context_set_fill_color(c, sr_rgba(y / 200., 1 - y / 200., y % 40 / 20., 1)); sr_context_fill_rect(c, {{(double)y, (double)y}, {100, 20}}); }
+            sr_context_end_layer(c);
+            if (way == 1) sr_context_end_layer(c);
+        };
+        std::vector<uint8_t> now(w * h * 4), exact(w * h * 4);
+        SrContext *c = sr_context_create_later_on(now.data(), w, h, w * 4, 1);
+        draw(c);
+        sr_context_draw_start(c, nullptr, nullptr);
+        sr_release(c);
+        sr_drawing_wait();
+        c = sr_context_create_bitmap_on(exact.data(), w, h, w * 4, SR_PIXELS_RGBA, 1);
+        draw(c);
+        sr_context_flush(c);
+        sr_release(c);
+        sr_release(s);
+        int off = 0, painted = 0;
+        for (size_t k = 0; k < now.size(); k++) off += std::abs(now[k] - exact[k]) > 24, painted += exact[k] < 250;
+        CHECK(painted > 10000 && off < 400);
+        if (off >= 400 || painted <= 10000) std::printf("turned effect, layer %d, way %d: %d values are off, %d painted\n", layer, way, off, painted);
+    }
+}
+
+// A gradient on turned letters, in a layer with a shadow. What comes before and after the gradient in its layer stays whole.
+static void turned_gradient() {
+    std::vector<uint8_t> now(600 * 700 * 4);
+    SrContext *c = sr_context_create_later_on(now.data(), 600, 700, 600 * 4, 1);
+    sr_context_set_fill_color(c, sr_rgba(1, 1, 1, 1));
+    sr_context_fill_rect(c, {{0, 0}, {600, 700}});
+    sr_context_translate(c, 300, 350);
+    sr_context_rotate(c, .1);
+    sr_context_set_shadow(c, {0, 0}, 6, sr_rgba(0, 0, 0, .5));
+    sr_context_begin_layer(c);
+    sr_context_begin_layer(c);
+    sr_context_set_fill_color(c, sr_rgba(0, 0, 0, 1));
+    sr_context_fill_rect(c, {{-200, -20}, {400, 40}});
+    sr_context_save(c);
+    sr_context_set_blend_mode(c, SR_BLEND_SOURCE_IN);
+    sr_context_begin_layer(c);
+    const SrColor colors[] = {sr_rgba(1, 0, 0, 1), sr_rgba(0, 0, 1, 1)};
+    sr_context_draw_gradient(c, SR_GRADIENT_LINEAR, colors, nullptr, 2, {-10, 0}, 0, {10, 0}, 0, 3);
+    sr_context_end_layer(c);
+    sr_context_restore(c);
+    sr_context_set_fill_color(c, sr_rgba(0, 1, 0, 1));
+    sr_context_fill_rect(c, {{-20, 200}, {40, 40}});
+    sr_context_end_layer(c);
+    sr_context_end_layer(c);
+    sr_context_draw_start(c, nullptr, nullptr);
+    sr_release(c);
+    sr_drawing_wait();
+    auto at = [&](double x, double y, int r, int g, int b, bool is = true) {
+        const uint8_t *p = &now[((size_t)std::lround(350 + x * std::sin(.1) + y * std::cos(.1)) * 600 + (size_t)std::lround(300 + x * std::cos(.1) - y * std::sin(.1))) * 4];
+        const int off = std::min(std::abs(p[0] - r) + std::abs(p[1] - g) + std::abs(p[2] - b), std::abs(p[2] - r) + std::abs(p[1] - g) + std::abs(p[0] - b));
+        if ((off <= 6) != is) std::printf("turned gradient at %g, %g: %d %d %d\n", x, y, p[0], p[1], p[2]);
+        return (off <= 6) == is;
+    };
+    CHECK(at(-150, 0, 255, 0, 0) && at(150, 0, 0, 0, 255) && at(-190, 15, 255, 0, 0) && at(190, -15, 0, 0, 255));
+    CHECK(at(0, 220, 0, 255, 0) && at(0, -100, 255, 255, 255) && at(0, 100, 255, 255, 255) && at(150, 220, 255, 255, 255));
+    CHECK(at(0, 24, 255, 255, 255, false));  // the shadow
+}
+
+// A material in a view's picture, in a recorded page: it sees the page as one that is drawn there at once does.
+static void recorded_materials() {
+    const SrMaterial thin = sr_material_system(SR_MATERIAL_THIN, false);
+    SrPath *panel = sr_path_create();
+    sr_path_add_rounded_rect(panel, {{40, 60}, {400, 300}}, 30, 30);
+    auto draw = [&](int way) {
+        std::vector<uint8_t> pixels(600 * 700 * 4);
+        SrContext *c = sr_context_create_later_on(pixels.data(), 600, 700, 600 * 4, 1);
+        for (int y = 0; y < 700; y += 50) { sr_context_set_fill_color(c, sr_rgba(y / 700., y % 100 / 50., 1 - y / 700., 1)); sr_context_fill_rect(c, {{0, (double)y}, {600, 50}}); }
+        if (way == 0) sr_context_fill_material(c, panel, false, &thin, 1);
+        else {
+            SrContext *r = sr_context_create_recording({600, 700});
+            SrLayer *l = sr_layer_create(SR_LAYER_PLAIN);
+            sr_layer_set_frame(l, {{0, 0}, {600, 700}});
+            SrPicture *inner = nullptr;
+            if (way == 1) {
+                SrContext *view = sr_context_create_recording({600, 700});
+                sr_context_fill_material(view, panel, false, &thin, 1);
+                inner = sr_context_finish_recording(view);
+                sr_release(view);
+                sr_layer_set_picture(l, inner);
+            } else {
+                SrLayer *under = sr_layer_create(SR_LAYER_PLAIN);
+                sr_layer_set_frame(under, {{40, 60}, {400, 300}});
+                sr_layer_set_number(under, SR_CORNER_RADIUS, 30);
+                sr_layer_set(under, SR_MATERIAL, (const double *)&thin, sizeof thin / sizeof(double));
+                sr_layer_insert(l, under, -1);
+                sr_release(under);
+            }
+            sr_layer_render(l, r, 0);
+            SrPicture *page = sr_context_finish_recording(r);
+            sr_context_draw_picture(c, page);
+            sr_release(page); sr_release(inner); sr_release(l); sr_release(r);
+        }
+        sr_context_draw_start(c, nullptr, nullptr);
+        sr_release(c);
+        sr_drawing_wait();
+        return pixels;
+    };
+    const auto right = draw(0);
+    for (int way = 1; way < 3; way++) {
+        const auto now = draw(way);
+        int off = 0;
+        for (size_t k = 0; k < now.size(); k++) off += std::abs(now[k] - right[k]) > 3;
+        CHECK(off < 200);
+        if (off >= 200) std::printf("recorded material, way %d: %d values are off\n", way, off);
+    }
+    sr_release(panel);
+}
+
+// Photo croppers scale a dark cover with a hole until only the hole and a part of the cover are on the screen.
+static void huge_materials() {
+    const SrMaterial dark = sr_material_system(SR_MATERIAL_THIN, true);
+    for (int kind = 0; kind < 3; kind++) for (bool later : {true, false}) {
+        auto draw = [&](double scale) {
+            std::vector<uint8_t> pixels(600 * 700 * 4);
+            SrContext *c = later ? sr_context_create_later_on(pixels.data(), 600, 700, 600 * 4, 1) : sr_context_create_bitmap_on(pixels.data(), 600, 700, 600 * 4, SR_PIXELS_RGBA, 1);
+            for (int y = 0; y < 700; y += 50) { sr_context_set_fill_color(c, sr_rgba(y / 700., y % 100 / 50., 1 - y / 700., 1)); sr_context_fill_rect(c, {{0, (double)y}, {600, 50}}); }
+            SrLayer *l = sr_layer_create(SR_LAYER_PLAIN);
+            sr_layer_set_frame(l, {{300 - 500 * scale, 350 - 500 * scale}, {1000 * scale, 1000 * scale}});
+            if (kind == 0) sr_layer_set(l, SR_MATERIAL, (const double *)&dark, sizeof dark / sizeof(double));
+            else sr_layer_set_number(l, SR_BACKDROP_BLUR_RADIUS, 20);
+            if (kind == 2) sr_layer_set_number(l, SR_BACKDROP_SATURATION, 0.2);
+            sr_layer_render(l, c, 0);
+            if (later) sr_context_draw_start(c, nullptr, nullptr); else sr_context_flush(c);
+            sr_release(c);
+            if (later) sr_drawing_wait();
+            sr_release(l);
+            return pixels;
+        };
+        const auto right = draw(1.5);
+        for (double scale : {10., 30., 75., 400.}) {
+            const auto now = draw(scale);
+            int off = 0;
+            for (size_t k = 0; k < now.size(); k++) off += std::abs(now[k] - right[k]) > 3;
+            CHECK(off == 0);
+            if (off) std::printf("huge material, kind %d, later %d, scale %g: %d values are off\n", kind, later, scale, off);
+        }
+    }
+}
+
+// A shader changes from frame to frame while what it works on stays, moves or changes. That is drawn once and used again.
+// Images whose pixels are worked out on another core are the same, whoever asks first and how many there are.
+static void images_for_later() {
+    const int w = 300, h = 200;
+    std::vector<uint8_t> px(w * h * 4), a(px.size()), b(px.size());
+    for (int i = 0; i < w * h; i++) px[i * 4] = (uint8_t)(i * 7), px[i * 4 + 1] = (uint8_t)(i / w), px[i * 4 + 2] = (uint8_t)(i * i), px[i * 4 + 3] = 255;
+    SrImage *from = sr_image_create_rgba(px.data(), w, h, w * 4, true, 2);
+    std::string png;
+    sr_image_encode(from, -1, [](void *u, const void *d, size_t n) { ((std::string *)u)->append((const char *)d, n); }, &png);
+    SrImage *now = sr_image_create_encoded(png.data(), png.size(), 2);
+    CHECK(sr_image_read_rgba(now, a.data(), w * 4, true));
+    std::vector<SrImage *> all;
+    for (int i = 0; i < 40; i++) all.push_back(sr_image_create_encoded_soon(png.data(), png.size(), 2));
+    int wrong = 0;
+    for (int i = 39; i >= 0; i--) {  // the last ones first, which nobody has begun
+        if (sr_image_pixel_width(all[i]) != w || sr_image_size(all[i]).height != h / 2) wrong++;
+        if (i % 5 == 1) { sr_release(all[i]); continue; }  // never looked at
+        SrImage *other = sr_image_copy_with_scale(all[i], 1);
+        std::fill(b.begin(), b.end(), 0);
+        if (!sr_image_read_rgba(other, b.data(), w * 4, true) || a != b || sr_image_scale(other) != 1) wrong++;
+        sr_release(other), sr_release(all[i]);
+    }
+    CHECK(wrong == 0);
+    sr_release(now), sr_release(from);
+}
+static void kept_effects() {
+    std::vector<uint8_t> now(600 * 700 * 4), exact(600 * 700 * 4);
+    int off = 0;
+    for (int frame = 0; frame < 12; frame++) {
+        const float size[2] = {500.f - frame * 7, 400.f + frame * 3};
+        const SrShaderArgument a = {SR_SHADER_FLOATS, size, 2};
+        SrShader *s = sr_shader_create(EFFECTS, "opposite", &a, 1);
+        auto draw = [&](SrContext *c) {
+            sr_context_set_fill_color(c, sr_rgba(1, 1, 1, 1));
+            sr_context_fill_rect(c, {{0, 0}, {600, 700}});
+            sr_context_translate(c, 30, 40 + (frame > 4 ? (std::min(frame, 9) - 4) * 9 : 0));
+            sr_context_begin_shader_layer(c, s, SR_SHADER_LAYER, {{0, 0}, {500, 400}}, {20, 20});
+            for (int y = 0; y < 400; y += 40) { sr_context_set_fill_color(c, sr_rgba(y / 400., frame > 9 ? 1 : 0, y % 80 / 40., 1)); sr_context_fill_rect(c, {{y / 2., (double)y}, {200, 40}}); }
+            sr_context_end_layer(c);
+        };
+        SrContext *c = sr_context_create_later_on(now.data(), 600, 700, 600 * 4, 1);
+        draw(c);
+        sr_context_draw_start(c, nullptr, nullptr);
+        sr_release(c);
+        sr_drawing_wait();
+        c = sr_context_create_bitmap_on(exact.data(), 600, 700, 600 * 4, SR_PIXELS_RGBA, 1);
+        draw(c);
+        sr_context_flush(c);
+        sr_release(c);
+        sr_release(s);
+        for (size_t k = 0; k < now.size(); k++) off += std::abs(now[k] - exact[k]) > 4;
+    }
+    CHECK(off < 100);
+    if (off >= 100) std::printf("kept effects: %d values are off\n", off);
 }
 
 // Clips that cut nothing off where a strip is, and blurs of something small in a large layer.
@@ -4099,6 +4341,225 @@ static void reading_in_round_clips() {
     }
 }
 
+// A hole drawn the same way round as what is around it is only one by the even-odd rule. Tiny shapes keep theirs as well.
+static void holes_by_rule() {
+    for (const double size : {100.0, 1.0}) {
+        SrPath *both = sr_path_create(), *none = sr_path_create();
+        for (const double r : {0.5, 0.2}) for (int i = 0; i <= 400; i++) {
+            const double a = i * std::acos(-1) / 200, x = r * std::cos(a) * size, y = r * std::sin(a) * size;
+            if (i == 400) sr_path_close(both); else if (i) sr_path_line(both, x, y); else sr_path_move(both, x, y);
+        }
+        SrPath *ring = sr_path_copy_op_rule(both, none, SR_OP_UNION, true), *disc = sr_path_copy_op(both, none, SR_OP_UNION);
+        for (const bool rule : {false, true}) {
+            CHECK(!sr_path_contains(ring, {0, 0}, rule) && sr_path_contains(ring, {0.35 * size, 0}, rule));
+            CHECK(sr_path_contains(disc, {0, 0}, rule) && !sr_path_contains(disc, {0.55 * size, 0}, rule));
+        }
+        NEAR(sr_path_bounds(ring).size.width, size, size / 1000);
+        sr_release(both), sr_release(none), sr_release(ring), sr_release(disc);
+    }
+}
+// Glass in any other shape: a capsule given as an outline looks like the one the renderer knows, and turned glass bends as well.
+static void glass_outline() {
+    const int w = 720, h = 420;
+    const double pi = std::acos(-1);
+    const auto draw = [&](const SrGlassShape &shape, double angle, SrGlass kind, SrGlassCache *cache, std::vector<uint8_t> &pixels, double x = 0, double blur = 0) {
+        pixels.assign(w * h * 4, 0);
+        SrContext *c = sr_context_create_bitmap_on(pixels.data(), w, h, w * 4, SR_PIXELS_RGBA, 3);
+        for (int i = 0; i < 12; i++) sr_context_set_fill_color(c, sr_rgba(i % 2, i % 3 / 2.0, i % 5 / 4.0, 1)), sr_context_fill_rect(c, sr_rect(i * 20, 0, 20, 140));
+        sr_context_translate(c, 120 + x, 70);
+        sr_context_rotate(c, angle);
+        const SrGlassStyle style = {kind, false, {0, 0, 0, 0}, 0, SR_GLASS_WITH_LIGHT, blur};
+        sr_context_fill_glass(c, &shape, 1, &style, 1, cache);
+        sr_release(c);
+    };
+    const auto compare = [&](const std::vector<uint8_t> &a, const std::vector<uint8_t> &b) {
+        double sum = 0;
+        int far = 0, changed = 0;
+        for (size_t i = 0; i < a.size(); i++) { const int d = std::abs(a[i] - b[i]); sum += d, changed += d > 0, far += d > 24; }
+        return std::pair{sum / std::max(changed, 1), far};
+    };
+    // The same capsule, drawn by hand so that nothing tells what it is.
+    SrPath *capsule = sr_path_create();
+    for (int i = 0; i <= 240; i++) {
+        const double a = i * pi / 120 - pi / 2, x = (i <= 120 ? 50 : -50) + 30 * std::cos(a), y = 30 * std::sin(a);
+        if (i) sr_path_line(capsule, x, y); else sr_path_move(capsule, x, y);
+    }
+    sr_path_close(capsule);
+    const SrGlassShape known = {sr_rect(-80, -30, 160, 60), 30};
+    SrGlassShape own = {};
+    own.outline = capsule;
+    std::vector<uint8_t> a, b;
+    for (const SrGlass kind : {SR_GLASS_REGULAR, SR_GLASS_CLEAR}) {
+        draw(known, 0, kind, nullptr, a), draw(own, 0, kind, nullptr, b);
+        const auto [mean, far] = compare(a, b);
+        std::printf("glass as an outline: %.2f levels off where it differs, %d values by more than 24\n", mean, far);
+        CHECK(mean < 4.5 && far < 200);
+    }
+    // Half a turn is the same capsule. So is a cache that has seen it at another place.
+    draw(known, pi, SR_GLASS_REGULAR, nullptr, b);
+    draw(known, 0, SR_GLASS_REGULAR, nullptr, a);
+    CHECK(compare(a, b).second < 500);
+    SrGlassCache *cache = sr_glass_cache_create();
+    draw(own, 0, SR_GLASS_REGULAR, cache, b, 7), draw(own, 0, SR_GLASS_REGULAR, cache, b), draw(own, 0, SR_GLASS_REGULAR, nullptr, a);
+    CHECK(compare(a, b).first < 1.5 && compare(a, b).second == 0);
+    // The stripes bend in the rim of glass that is turned.
+    draw(known, pi / 2, SR_GLASS_CLEAR, nullptr, a);
+    const auto at = [&](int x, int y) { return a[(size_t)((y * w + x) * 4)]; };
+    int bent = 0;
+    for (int x = 0; x < 20; x++) bent += std::abs(at(360 - 88 + x, 210) - at(360 - 88 + x, 10)) > 60;
+    CHECK(bent > 3);
+    // Out of focus: softer at the edge, the same in the middle, and the page around it stays sharp.
+    draw(known, 0, SR_GLASS_REGULAR, nullptr, a), draw(known, 0, SR_GLASS_REGULAR, nullptr, b, 0, 4);
+    const auto level = [&](const std::vector<uint8_t> &v, int x, int y) { return (int)v[(size_t)((y * w + x) * 4)]; };
+    CHECK(std::abs(level(a, 360, 210) - level(b, 360, 210)) < 25);
+    CHECK(level(a, 120, 30) == level(b, 120, 30) && level(a, 350, 114) != level(b, 350, 114));
+    sr_release(cache), sr_release(capsule);
+}
+
+// A layer of glass that is turned by a quarter looks like one that was made so, and a tilted one bends the page as well.
+static void turned_glass_layers() {
+    const auto page = [] {
+        SrLayer *root = box(sr_rect(0, 0, 240, 200), {1, 1, 1, 1});
+        for (int i = 0; i < 12; i++) box(sr_rect(i * 20, 0, 20, 200), {i % 2 * 1.0, i % 3 / 2.0, i % 5 / 4.0, 1}, root);
+        return root;
+    };
+    for (const bool group : {false, true}) {
+        SrLayer *roots[] = {page(), page()};
+        for (int turned = 0; turned < 2; turned++) {
+            SrLayer *parent = roots[turned];
+            if (group) parent = box(sr_rect(0, 0, 240, 200), none, parent), sr_layer_set_number(parent, SR_GLASS_SPACING, 10);
+            SrLayer *g = glass(turned ? sr_rect(50, 80, 140, 40) : sr_rect(100, 30, 40, 140), 20, SR_GLASS_CLEAR, parent);
+            const double quarter[16] = {0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+            if (turned) sr_layer_set(g, SR_TRANSFORM, quarter, 16);
+        }
+        Pixels a = render(roots[0], 240, 200, 3), b = render(roots[1], 240, 200, 3);
+        int far = 0, bent = 0;
+        for (int y = 0; y < 600; y += 2) for (int x = 0; x < 720; x += 2) far += std::abs(a.at(x, y)[1] - b.at(x, y)[1]) > 32;
+        for (int x = 300; x < 420; x++) bent += std::abs(b.at(x, 300)[1] - b.at(x, 10)[1]) > 60;
+        if (far >= 100 || bent <= 5) printf("turned layer of glass: %d values far off, %d bent\n", far, bent);
+        CHECK(far < 100 && bent > 5);
+        sr_release(roots[0]), sr_release(roots[1]);
+    }
+    SrLayer *root = page(), *g = glass(sr_rect(40, 40, 160, 120), 20, SR_GLASS_CLEAR, root);
+    const double c = std::cos(0.8), s = std::sin(0.8), tilt[16] = {c, 0, -s, s / 500, 0, 1, 0, 0, s, 0, c, -c / 500, 0, 0, 0, 1};
+    sr_layer_set(g, SR_TRANSFORM, tilt, 16);
+    Pixels p = render(root, 240, 200, 3);
+    // The stripes can be told apart in its middle, and nothing is left where it was before it was tilted.
+    CHECK(std::abs(p.at(330, 300)[2] - p.at(390, 300)[2]) > 40);
+    CHECK(std::abs(p.at(135, 300)[1] - p.at(135, 10)[1]) < 30);
+    sr_release(root);
+}
+
+// Glass and materials in a masked layer see the page below it, and fade with the mask.
+static void masked_glass() {
+    enum { PAGE, PLAIN, MASKED };
+    for (const bool material : {false, true}) {
+        std::vector<uint8_t> pixels[3];
+        for (int what = PAGE; what <= MASKED; what++) {
+            pixels[what].resize(720 * 300 * 4);
+            SrContext *c = sr_context_create_bitmap_on(pixels[what].data(), 720, 300, 720 * 4, SR_PIXELS_RGBA, 3);
+            for (int i = 0; i < 12; i++) sr_context_set_fill_color(c, sr_rgba(i % 2, i % 3 / 2.0, i % 5 / 4.0, 1)), sr_context_fill_rect(c, sr_rect(i * 20, 0, 20, 100));
+            if (what == MASKED) sr_context_begin_layer(c);
+            const SrGlassShape shape = {sr_rect(20, 20, 200, 60), 30};
+            const SrGlassStyle style = {SR_GLASS_CLEAR, false, {0, 0, 0, 0}, 0, SR_GLASS_WITH_LIGHT, 0};
+            if (what != PAGE && material) {
+                const SrMaterial thin = sr_material_system(SR_MATERIAL_ULTRA_THIN, false);
+                SrPath *path = sr_path_create();
+                sr_path_add_rect(path, shape.rect);
+                sr_context_fill_material(c, path, false, &thin, 1);
+                sr_release(path);
+            } else if (what != PAGE) {
+                sr_context_fill_glass(c, &shape, 1, &style, 1, nullptr);
+            }
+            if (what == MASKED) {
+                sr_context_set_blend_mode(c, SR_BLEND_DESTINATION_IN);
+                sr_context_begin_layer(c);
+                sr_context_set_fill_color(c, sr_rgba(0, 0, 0, 1)), sr_context_fill_rect(c, sr_rect(0, 0, 100, 100));
+                sr_context_set_fill_color(c, sr_rgba(0, 0, 0, 0.5)), sr_context_fill_rect(c, sr_rect(100, 0, 60, 100));
+                sr_context_end_layer(c);
+                sr_context_end_layer(c);
+            }
+            sr_release(c);
+        }
+        int off = 0, changed = 0;
+        for (int y = 0; y < 300; y++) for (int x = 0; x < 720; x++) for (int k = 0; k < 3; k++) {
+            const size_t i = (size_t)(y * 720 + x) * 4 + k;
+            const double part = x < 300 ? 1 : x < 480 ? 0.5 : 0;
+            off += std::abs(pixels[MASKED][i] - (pixels[PLAIN][i] * part + pixels[PAGE][i] * (1 - part))) > 2;
+            changed += std::abs(pixels[PLAIN][i] - pixels[PAGE][i]) > 20;
+        }
+        if (off) printf("masked %s: %d values differ\n", material ? "material" : "glass", off);
+        CHECK(off == 0 && changed > 1000);
+    }
+}
+
+// A small piece that lies on a larger one of its group, near its rim, doesn't dent the rim. The bar of iOS 27 that shrinks
+// keeps its search button there.
+static void glass_on_glass() {
+    const SrGlassShape pieces[] = {{sr_rect(20, 20, 300, 62), 31}, {sr_rect(265, 27, 48, 48), 24}};
+    std::vector<uint8_t> pixels[2];
+    for (int both = 0; both < 2; both++) {
+        pixels[both].resize(1020 * 300 * 4);
+        SrContext *c = sr_context_create_bitmap_on(pixels[both].data(), 1020, 300, 1020 * 4, SR_PIXELS_RGBA, 3);
+        sr_context_set_fill_color(c, sr_rgba(0, 0, 0, 1)), sr_context_fill_rect(c, sr_rect(0, 0, 340, 100));
+        const SrGlassStyle style = {SR_GLASS_REGULAR, true, {0, 0, 0, 0}, 8, SR_GLASS_WITH_LIGHT, 0};
+        sr_context_fill_glass(c, pieces, 1 + both, &style, 1, nullptr);
+        sr_release(c);
+    }
+    int most = 0;
+    for (size_t i = 0; i < pixels[0].size(); i++) most = std::max(most, std::abs(pixels[0][i] - pixels[1][i]));
+    if (most > 8) printf("glass on glass: up to %d levels from the larger piece alone\n", most);
+    CHECK(most <= 8);
+}
+
+// Pieces of one group at the ends of a screen look as they do alone.
+static void scattered_glass() {
+    const int w = 1200, h = 900;
+    const SrGlassShape pieces[] = {{sr_rect(20, 20, 90, 50), 25}, {sr_rect(40, 220, 60, 60), 12}, {sr_rect(300, 40, 70, 70), 35}, {sr_rect(290, 210, 90, 60), 30}, {sr_rect(330, 130, 40, 70), 20}};
+    std::vector<uint8_t> pixels[2];
+    for (int alone = 0; alone < 2; alone++) {
+        pixels[alone].resize(w * h * 4);
+        SrContext *c = sr_context_create_bitmap_on(pixels[alone].data(), w, h, w * 4, SR_PIXELS_RGBA, 3);
+        for (int i = 0; i < 20; i++) sr_context_set_fill_color(c, sr_rgba(i % 2, i % 3 / 2.0, i % 5 / 4.0, 1)), sr_context_fill_rect(c, sr_rect(i * 20, 0, 20, 300));
+        const SrGlassStyle style = {SR_GLASS_CLEAR, false, {0, 0, 0, 0}, 30, SR_GLASS_WITH_LIGHT, 0};
+        if (!alone) sr_context_fill_glass(c, pieces, 5, &style, 1, nullptr);
+        else for (int i = 0; i < 2; i++) sr_context_fill_glass(c, pieces + i, 1, &style, 1, nullptr);
+        if (alone) sr_context_fill_glass(c, pieces + 2, 3, &style, 1, nullptr);
+        sr_release(c);
+    }
+    int most = 0, changed = 0;
+    for (size_t i = 0; i < pixels[0].size(); i++) most = std::max(most, std::abs(pixels[0][i] - pixels[1][i]));
+    for (int y = 0; y < h; y++) changed += std::memcmp(&pixels[0][(size_t)((y * w + 1050) * 4)], &pixels[0][1050 * 4], 4) != 0;
+    if (most > 2 || changed <= 100) printf("scattered glass: %d levels off, %d rows with glass\n", most, changed);
+    CHECK(most <= 2 && changed > 100);
+}
+
+// Glass far larger than the screen looks as it does where all of it can be seen.
+static void glass_past_the_screen() {
+    std::vector<uint8_t> pixels[2];
+    const int sizes[] = {1600, 400};
+    for (int i = 0; i < 2; i++) {
+        const int n = sizes[i];
+        pixels[i].resize((size_t)n * n * 4);
+        SrContext *c = sr_context_create_bitmap_on(pixels[i].data(), n, n, n * 4, SR_PIXELS_RGBA, 1);
+        sr_context_translate(c, (400 - n) / -2.0 - 600, (400 - n) / -2.0 - 600);
+        for (int y = 0; y < 40; y++) sr_context_set_fill_color(c, sr_rgba(y % 2, y % 3 / 2.0, y % 5 / 4.0, 1)), sr_context_fill_rect(c, sr_rect(0, y * 40, 1600, 40));
+        SrPath *p = sr_path_create();
+        sr_path_add_ellipse(p, sr_rect(20, 700, 1500, 700));
+        SrGlassShape shape = {};
+        shape.rect = sr_rect(20, 700, 1500, 700), shape.outline = p;
+        const SrGlassStyle style = {SR_GLASS_CLEAR, false, {0, 0, 0, 0}, 0, SR_GLASS_WITH_LIGHT, 0};
+        sr_context_fill_glass(c, &shape, 1, &style, 1, nullptr);
+        sr_release(p);
+        sr_release(c);
+    }
+    int most = 0;
+    for (int y = 20; y < 380; y++) for (int x = 20 * 4; x < 380 * 4; x++)
+        most = std::max(most, std::abs(pixels[1][(size_t)(y * 1600 + x)] - pixels[0][(size_t)((y + 600) * 6400 + 2400 + x)]));
+    if (most > 3) printf("glass past the screen: %d levels off\n", most);
+    CHECK(most <= 3);
+}
+
 static void reading_together() {
     const int w = 600, h = 900;
     int differ = 0;
@@ -4771,8 +5232,29 @@ static void mesh() {
     const std::vector<float> across = {0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1}, half(16, .5f), oklab = {0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 1};
     auto a = draw(2, 0, 1, 0, across, clear, false);
     bool right = true;
-    for (int y = 0; y < 101; y++) for (int x = 0; x < 101; x++) for (int c = 0; c < 4; c++) right &= std::abs(a[(size_t)(y * 101 + x) * 4 + (size_t)c] - (c == 3 ? 255 : (x + .5) / 101 * 255)) < 1.1;
+    for (int y = 0; y < 101; y++) for (int x = 0; x < 101; x++) for (int c = 0; c < 4; c++) right &= std::abs(a[(size_t)(y * 101 + x) * 4 + (size_t)c] - (c == 3 ? 255 : (3 - (x + .5) / 50.5) * std::pow((x + .5) / 101, 2) * 255)) < 1.6;
     CHECK(right);
+    {
+        // Two columns of a blue that gets thinner and then turns to white. These are how much of the blue is left on white, measured on an iPhone.
+        const float rows[7][4] = {{.0667f, .1882f, .6078f, 1}, {.0333f, .0941f, .3039f, .5f}, {.01674f, .04723f, .15254f, .25096f}, {1, 1, 1, 1}, {1, 1, 1, 1}, {1, 1, 1, 1}, {1, 1, 1, 1}};
+        std::vector<float> points, colors;
+        for (int i = 0; i < 14; i++) {
+            const float px = (float)(i % 2), py = (float)(i / 2) / 6;
+            for (float v : {px, py, px - 1 / 3.f, py, px, py - 1 / 18.f, px + 1 / 3.f, py, px, py + 1 / 18.f}) points.push_back(v);
+            colors.insert(colors.end(), rows[i / 2], rows[i / 2] + 4);
+        }
+        std::vector<uint8_t> pixels(2 * 600 * 4);
+        SrImage *image = sr_image_create_mesh(2, 7, points.data(), colors.data(), clear, true, false, 2, 600);
+        CHECK(image && sr_image_read_rgba(image, pixels.data(), 8, true));
+        sr_release(image);
+        const struct { double at, left; } seen[] = {{.126, .987}, {.377, .876}, {.628, .71}, {.879, .556}, {1.13, .453}, {1.381, .368}, {1.632, .295}, {1.883, .258}, {2.134, .239}, {2.385, .166}, {2.636, .077}, {2.887, .007}};
+        for (auto s : seen) {
+            const uint8_t *p = &pixels[(size_t)(s.at * 100) * 8];
+            const double left = (p[3] - p[0]) / 255. / (1 - .0667);
+            if (std::fabs(left - s.left) > .015) printf("mesh at %.3f: %.3f, not %.3f\n", s.at, left, s.left);
+            CHECK(std::fabs(left - s.left) <= .015);
+        }
+    }
     a = draw(2, .3, .7, 0, half, clear, false);
     CHECK(a[(10 * 101 + 10) * 4 + 3] == 0 && a[(50 * 101 + 50) * 4] == 128 && a[(50 * 101 + 50) * 4 + 3] == 128);
     a = draw(2, .3, .7, 0, half, blue, false);
@@ -4973,6 +5455,78 @@ static void tilted_cards() {
 }
 
 // The same card for several frames, in which it turns, shrinks and at last changes color. Its flat picture is kept, and must fit each time.
+// An app that writes into the pixels below a context gets them in each new image, and older images stay as they were.
+static void written_pixels() {
+    for (int f = 0; f < 12; f++) {
+        const int format = f % 6, size = format < SR_PIXELS_ALPHA ? 4 : 1;
+        const bool p3 = f >= 6, swap = format == SR_PIXELS_BGRA || format == SR_PIXELS_BGRX, solid = format == SR_PIXELS_RGBX || format == SR_PIXELS_BGRX;
+        if (p3 && (size == 1 || solid)) continue;
+        std::vector<uint8_t> px(20 * 10 * 4);
+        SrContext *c = sr_context_create_bitmap_on(px.data(), 20, 10, 80, (SrPixelFormat)(format | (p3 ? SR_PIXELS_DISPLAY_P3 : 0)), 1);
+        sr_context_shares_pixels(c);
+        SrImage *made[3];
+        const uint8_t levels[3] = {100, 7, 200};
+        for (int k = 0; k < 3; k++) {
+            for (int y = 0; y < 10; y++) for (int x = 0; x < 20; x++) std::memset(px.data() + y * 80 + x * size, levels[k], (size_t)size);  // gray, so it is the same in Display P3
+            if (size == 4) px[swap ? 2 : 0] = 0;  // no red in the first one
+            made[k] = sr_context_copy_image(c);
+        }
+        for (int k = 0; k < 3; k++) {
+            uint8_t out[800];
+            CHECK(sr_image_read_rgba(made[k], out, 80, true));
+            const int v = format == SR_PIXELS_ALPHA ? 0 : levels[k], a = solid || format == SR_PIXELS_GRAY ? 255 : levels[k];
+            CHECK(std::abs(out[796] - v) < 2 && std::abs(out[797] - v) < 2 && std::abs(out[798] - v) < 2 && out[799] == a);
+            if (size == 4 && !p3) CHECK(out[0] == 0 && out[1] == v && out[2] == v);
+            sr_release(made[k]);
+        }
+        sr_release(c);
+    }
+}
+// Pixels that an app made, in each order, and triangles in space.
+static void pixels_and_triangles() {
+    const int w = 37, h = 300, stride = w * 4 + 12;
+    std::vector<uint8_t> in((size_t)(stride * h)), out((size_t)(w * h * 4));
+    for (size_t i = 0; i < in.size(); i++) in[i] = (uint8_t)(i * 37 + i / 251);
+    for (SrPixelFormat f : {SR_PIXELS_RGBA, SR_PIXELS_RGBX, SR_PIXELS_BGRA, SR_PIXELS_BGRX, SR_PIXELS_ALPHA, SR_PIXELS_GRAY}) {
+        SrImage *i = sr_image_create_pixels(in.data(), w, h, stride, f, 1);
+        CHECK(i && sr_image_read_rgba(i, out.data(), w * 4, true));
+        int wrong = 0;
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+            const uint8_t *p = in.data() + y * stride + x * (f < SR_PIXELS_ALPHA ? 4 : 1), *q = out.data() + (y * w + x) * 4;
+            const bool swap = f == SR_PIXELS_BGRA || f == SR_PIXELS_BGRX, solid = f == SR_PIXELS_RGBX || f == SR_PIXELS_BGRX;
+            uint8_t want[4] = {p[swap ? 2 : 0], p[1], p[swap ? 0 : 2], solid ? (uint8_t)255 : p[3]};
+            if (f == SR_PIXELS_ALPHA) want[0] = want[1] = want[2] = 0, want[3] = p[0];
+            if (f == SR_PIXELS_GRAY) want[0] = want[1] = want[2] = p[0], want[3] = 255;
+            wrong += std::memcmp(q, want, 4) != 0;
+        }
+        CHECK(wrong == 0);
+        sr_release(i);
+    }
+    CHECK(!sr_image_create_pixels(in.data(), w, h, w * 4 - 1, SR_PIXELS_BGRA, 1));
+    // A red triangle over the upper left half, a blue one nearer over the lower left half, and a half clear green one between them over all of it
+    const auto corner = [](float x, float y, float depth, float r, float g, float b, float a) { return SrCorner{x, y, depth, 0, {r, g, b, a}}; };
+    const SrCorner all[] = {
+        corner(0, 0, 2, 0, .5f, 0, .5f), corner(400, 0, 2, 0, .5f, 0, .5f), corner(0, 400, 2, 0, .5f, 0, .5f),
+        corner(0, 0, 1, 1, 0, 0, 1), corner(200, 0, 1, 1, 0, 0, 1), corner(0, 200, 1, 1, 0, 0, 1),
+        corner(0, 0, 3, 0, 0, 1, 1), corner(0, 200, 3, 0, 0, 1, 1), corner(200, 200, 3, 0, 0, 1, 1)};
+    SrImage *i = sr_image_create_triangles(all, 9, 100, 110, 1);
+    std::vector<uint8_t> px(100 * 110 * 4);
+    CHECK(i && sr_image_read_rgba(i, px.data(), 400, true));
+    const auto is = [&](int x, int y, int r, int g, int b, int a) {
+        const uint8_t *p = px.data() + y * 400 + x * 4;
+        return std::abs(p[0] - r) < 2 && std::abs(p[1] - g) < 2 && std::abs(p[2] - b) < 2 && std::abs(p[3] - a) < 2;
+    };
+    CHECK(is(50, 10, 128, 128, 0, 255));
+    CHECK(is(10, 50, 0, 0, 255, 255));
+    CHECK(is(90, 50, 0, 128, 0, 128));
+    CHECK(is(50, 105, 0, 128, 0, 128));
+    CHECK(px[40 * 400 + 160 + 3] == 255);  // where the two solid ones meet
+    CHECK(is(99, 109, 0, 0, 0, 0));
+    sr_release(i);
+    i = sr_image_create_triangles(nullptr, 0, 5, 5, 1);
+    CHECK(i && sr_image_read_rgba(i, px.data(), 20, true) && px[0] == 0 && px[99] == 0);
+    sr_release(i);
+}
 static void tilted_cards_go_on() {
     const int w = 900, h = 900;
     long worst = 0;
@@ -5057,6 +5611,33 @@ static void old_png_gamma() {
     sr_release(i);
 }
 
+// Contexts with pixels of their own in the app's format: an image keeps what it shows, whatever is drawn or written afterwards.
+static void own_pixels() {
+    for (auto format : {SR_PIXELS_BGRA, SR_PIXELS_BGRX, SR_PIXELS_RGBA, (SrPixelFormat)(SR_PIXELS_BGRA | SR_PIXELS_DISPLAY_P3)}) {
+        SrContext *c = sr_context_create_bitmap_on(nullptr, 40, 30, 192, format, 1);
+        auto fill = [&](double r, double b) { sr_context_set_fill_color(c, sr_rgba(r, 0, b, 1)); sr_context_fill_rect(c, sr_rect(0, 0, 40, 30)); };
+        auto shows = [](SrImage *i, int r, int b) {
+            std::vector<uint8_t> px(40 * 30 * 4);
+            return sr_image_read_rgba(i, px.data(), 160, true) && std::abs(px[4000] - r) < 3 && std::abs(px[4002] - b) < 3 && px[4003] == 255;
+        };
+        fill(1, 0);
+        SrImage *first = sr_context_copy_image(c);
+        fill(0, 1);
+        SrImage *second = sr_context_copy_image(c);
+        CHECK(shows(first, 255, 0) && shows(second, 0, 255));
+        auto *px = (uint8_t *)sr_context_pixels(c);
+        CHECK(px && (px[192 * 20 + 8] > 230) == (format != SR_PIXELS_RGBA));
+        for (int y = 0; y < 30; y++) for (int x = 0; x < 40; x++) for (int k = 0; k < 3; k++) px[y * 192 + x * 4 + k] = 0;  // the app's own writing
+        SrImage *third = sr_context_copy_image(c);
+        fill(1, 0);
+        CHECK(px == sr_context_pixels(c) && px[192 * 20 + 8 + (format == SR_PIXELS_RGBA ? 0 : 2)] > 220);  // the pixels stay in place
+        SrImage *fourth = sr_context_copy_image(c);
+        sr_release(c);
+        CHECK(shows(first, 255, 0) && shows(second, 0, 255) && shows(third, 0, 0) && shows(fourth, 255, 0));
+        for (auto *i : {first, second, third, fourth}) sr_release(i);
+    }
+}
+
 int main() {
     sr_fonts_prepare();  // the first tests with text wait for it
     old_png_gamma();
@@ -5095,6 +5676,13 @@ int main() {
     clocks();
     repeated_images();
     shaders();
+    turned_effects();
+    kept_effects();
+    images_for_later();
+    own_pixels();
+    huge_materials();
+    recorded_materials();
+    turned_gradient();
     soft_effects();
     far_effects();
     strips();
@@ -5145,6 +5733,13 @@ int main() {
     cards_that_shrink();
     reading_together();
     reading_in_round_clips();
+    holes_by_rule();
+    glass_outline();
+    turned_glass_layers();
+    masked_glass();
+    glass_on_glass();
+    scattered_glass();
+    glass_past_the_screen();
     carried_on();
     long_shapes();
     gradient_rows();
@@ -5156,6 +5751,8 @@ int main() {
     empty_masked_layers();
     tilted_layers();
     tilted_cards();
+    pixels_and_triangles();
+    written_pixels();
     tilted_cards_go_on();
     coarse_shadows();
     sr_release(nullptr);

@@ -14,6 +14,12 @@ extension OutputStream {
   @_silgen_name("tapsim_output_stream_error") public func _safeError() -> (any Error)? { streamStatus == .error ? foundationsError() : nil }
 }
 
+// The opposite of a built-in set, such as CharacterSet.alphanumerics.inverted, couldn't be changed: adding or removing a character
+// stopped the program. This one is found before Foundation's own. Inverting a copy in place gives a set that can be changed.
+extension CharacterSet {
+  @_silgen_name("$s10Foundation12CharacterSetV8invertedACvg") public func _changeableInverted() -> CharacterSet { var c = self; c.invert(); return c }
+}
+
 // A Double without a fraction is written as "1.0". Apple writes "1".
 extension NSNumber {
   @_silgen_name("$s10Foundation8NSNumberC11descriptionSSvg") private func foundationsDescription() -> String
@@ -67,6 +73,18 @@ extension NSKeyedUnarchiver {
   private static let attributes: [AnyClass] = [NSURL.self, NSData.self, NSNull.self] + ["UIFont", "UIColor", "NSParagraphStyle", "NSShadow", "NSTextAttachment"].compactMap { _typeByName("UIKit.\($0)") as? AnyClass }
 }
 
+// Foundation's timers have no way to take a userInfo, so it is always nil.
+extension Timer {
+  private final class Kept: @unchecked Sendable { weak var timer: Timer?; let value: Any; init(_ t: Timer, _ v: Any) { timer = t; value = v } }
+  nonisolated(unsafe) private static var kept: [ObjectIdentifier: Kept] = [:]
+  private static let lock = NSLock()
+  /// For the timers that UIKit makes with a target.
+  public func _keep(userInfo: Any?) {
+    Self.lock.withLock { Self.kept = Self.kept.filter { $0.value.timer != nil }; Self.kept[ObjectIdentifier(self)] = userInfo.map { Kept(self, $0) } }
+  }
+  @_silgen_name("tapsim_timer_info") public func _keptInfo() -> Any? { Self.lock.withLock { Self.kept[ObjectIdentifier(self)].flatMap { $0.timer === self ? $0.value : nil } } }
+}
+
 @_cdecl("tapsim_fix_methods") func fixMethods() {
   let methods: [(type: AnyClass, old: String, new: String)] = [
     (InputStream.self, "$s10Foundation11InputStreamC11streamErrors0E0_pSgvg", "tapsim_input_stream_error"),
@@ -78,6 +96,7 @@ extension NSKeyedUnarchiver {
     (Bundle.self, "$s10Foundation6BundleC23localizedInfoDictionarySDySSypGSgvg", "tapsim_bundle_localized_info"),
     (FileManager.self, "$s20FoundationEssentials11FileManagerC4urls3for2inSayAA3URLVGAC19SearchPathDirectoryO_AC0iJ10DomainMaskVtF", "tapsim_file_folders"),
     (NSKeyedUnarchiver.self, "$s10Foundation17NSKeyedUnarchiverC14allowedClassesSayyXlXpGSgvg", "tapsim_unarchiver_allowed"),
+    (Timer.self, "$s10Foundation5TimerC8userInfoypSgvg", "tapsim_timer_info"),
     (NSError.self, "$s10Foundation7NSErrorC8userInfoSDySSypGvg", "tapsim_error_info"),
     (NSError.self, "$s10Foundation7NSErrorC20localizedDescriptionSSvg", "tapsim_error_text"),
     (NSError.self, "$s10Foundation7NSErrorC11descriptionSSvg", "tapsim_error_description"),

@@ -152,7 +152,7 @@ public enum PHAssetCollectionSubtype: Int, Sendable {
   case albumRegular = 2, albumSyncedEvent, albumSyncedFaces, albumSyncedAlbum, albumImported
   case albumMyPhotoStream = 100, albumCloudShared
   case smartAlbumGeneric = 200, smartAlbumPanoramas, smartAlbumVideos, smartAlbumFavorites, smartAlbumTimelapses, smartAlbumAllHidden, smartAlbumRecentlyAdded, smartAlbumBursts, smartAlbumSlomoVideos, smartAlbumUserLibrary
-  case smartAlbumSelfPortraits, smartAlbumScreenshots, smartAlbumDepthEffect, smartAlbumLivePhotos, smartAlbumAnimated, smartAlbumLongExposures, smartAlbumUnableToUpload, smartAlbumRAW, smartAlbumCinematic, smartAlbumSpatial
+  case smartAlbumSelfPortraits, smartAlbumScreenshots, smartAlbumDepthEffect, smartAlbumLivePhotos, smartAlbumAnimated, smartAlbumLongExposures, smartAlbumUnableToUpload, smartAlbumRAW, smartAlbumCinematic, smartAlbumSpatial, smartAlbumScreenRecordings
   case any = 9_223_372_036_854_775_807
 }
 public enum PHCollectionListType: Int, Sendable { case momentList = 1, folder, smartFolder }
@@ -210,6 +210,8 @@ open class PHCollectionList: PHCollection, @unchecked Sendable {
   }
 }
 open class PHAssetCollection: PHCollection, @unchecked Sendable {
+  /// One without anything in it, for apps that need a placeholder
+  public convenience init() { self.init("", "", .album, .albumRegular) { _ in false } }
   public let assetCollectionType: PHAssetCollectionType, assetCollectionSubtype: PHAssetCollectionSubtype
   private let has: (PHAsset) -> Bool
   init(_ id: String, _ title: String, _ type: PHAssetCollectionType, _ subtype: PHAssetCollectionSubtype, _ has: @escaping (PHAsset) -> Bool) { assetCollectionType = type; assetCollectionSubtype = subtype; self.has = has; super.init(id, title) }

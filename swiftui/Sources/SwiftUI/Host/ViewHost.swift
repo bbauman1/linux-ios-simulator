@@ -12,6 +12,9 @@ import Foundation
     public let symbolMetrics: (SymbolRequest) -> SymbolMetrics?
     public var hasSymbol: (String) -> Bool
     public var size: CGSize { didSet { if size != oldValue { needsLayout = true; requestUpdate() } } }
+    /// The host that is only asked for its content's size and has none itself yet. What views report about their geometry waits in the list.
+    public static weak var measured: ViewHost?
+    var afterFirstSize: [() -> Void] = []
     /// Parts of the window covered by the status bar, home indicator and similar.
     public var safeAreaInsets: EdgeInsets { didSet { if safeAreaInsets != oldValue { needsLayout = true; requestUpdate() } } }
     /// Values the platform provides, such as the color scheme.
@@ -27,12 +30,16 @@ import Foundation
     /// Whether a view belongs to SwiftUI itself.
     func isOurs(_ type: any View.Type) -> Bool {
         if let known = knownAsOurs[ObjectIdentifier(type)] { return known }
-        let isOurs = String(reflecting: type).hasPrefix("SwiftUI.")
+        let isOurs = _typeName(type).hasPrefix("SwiftUI.")
         knownAsOurs[ObjectIdentifier(type)] = isOurs
         return isOurs
     }
     /// Whether the app wants to see the status bar, and how. Up to date after `render()`.
     private var wantedStatusBar = StatusBarWish()
+    private var wantedBar = BarContent()
+    /// How often the views have asked something else of the navigation bar around them, and what they ask.
+    @_spi(Host) public private(set) var barChanges = 0
+    @_spi(Host) public var hostedBar: HostedBar { HostedBar(wantedBar, in: environment) }
     /// On iOS 27.2 the keyboard covers the bar for swiping home.
     public var statusBar: StatusBarWish {
         var bar = wantedStatusBar
@@ -95,6 +102,11 @@ import Foundation
     public var showsTypingBar: Bool { get { editing.showsTypingBar } set { editing.showsTypingBar = newValue } }
     /// Whether a text field has focus.
     public var isEditingText: Bool { editing.input != nil }
+    /// Whether the field that shows this keyboard has a bar of its own there, which takes the place of the app's.
+    public var outsideKeyboardHasBar: Bool {
+        get { editing.outsideHasBar.current }
+        set { if newValue != outsideKeyboardHasBar { editing.outsideHasBar.set(newValue, transaction: .current); editing.update() } }
+    }
     /// How much of the window a keyboard outside this host covers, from the bottom. The content makes room, and what
     /// the app puts above the keyboard shows there.
     public var outsideKeyboardHeight: CGFloat {
@@ -104,8 +116,10 @@ import Foundation
     /// What the focused text field asks of such a keyboard, or nil without a focused field.
     public var wantedKeyboard: WantedKeyboard? {
         guard let wanted = editing.input?.traits() else { return nil }
-        return WantedKeyboard(kind: wanted.kind, returnKey: wanted.returnKey.title, isSecure: wanted.isSecure, capitalization: wanted.capitalization, isUnderMenu: wanted.usesGlass && !editing.openMenus.isEmpty, isDark: wanted.isDark)
+        return WantedKeyboard(kind: wanted.kind, returnKey: wanted.returnKey.title, isSecure: wanted.isSecure, capitalization: wanted.capitalization, isUnderMenu: wanted.usesGlass && !editing.openMenus.isEmpty, isDark: wanted.isDark, needsText: wanted.needsText)
     }
+    /// Whether the focused text field holds anything.
+    public var focusedFieldHasText: Bool { editing.input != nil && !editing.string.isEmpty }
     /// The window's part under the keyboard and the buttons above it. Empty while there is none.
     public var keyboardFrame: CGRect {
         let height = editing.coveredHeight
@@ -163,7 +177,8 @@ import Foundation
     }
 
     public func setRootView(_ view: some View) {
-        root.show(PresentationRoot(content: RootContent(view), isWindow: true).observePreference(StatusBarKey.self) { [unowned self] in wantedStatusBar = $0 }, environment)
+        let content = RootContent(view).observePreference(BarKey.self) { [unowned self] in wantedBar = $0; barChanges += 1 }
+        root.show(PresentationRoot(content: content, isWindow: true).observePreference(StatusBarKey.self) { [unowned self] in wantedStatusBar = $0 }, environment)
         needsLayout = true
         requestUpdate()
     }
@@ -187,7 +202,7 @@ import Foundation
                 for node in nodes { node.appear() }
             } else {
                 func visit(_ node: Node) {
-                    if let node = node as? any DrawnNode, node.leave() { outOfWindow.append(node) }
+                    if let node = node.asDrawn, node.leave() { outOfWindow.append(node) }
                     node.children.forEach(visit)
                 }
                 visit(root)
@@ -205,6 +220,15 @@ import Foundation
         update()
         requestUpdate()
     }
+    /// For an app that has just drawn its first screen: the tasks of that screen begin before it is active, as on iOS.
+    /// They get there by way of another thread, so this waits for about two frames, or until a finger comes down.
+    public func entersActiveNext() {
+        isStarting = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { [weak self] in MainActor.assumeIsolated { self?.finishStarting() } }
+    }
+    private var isStarting = false
+    /// Becoming active in the middle of a press would lose it.
+    func finishStarting() { if isStarting { isStarting = false; enter(.active) } }
     public func close() {
         root.unmount()
         runAfterLayout()
@@ -295,6 +319,10 @@ import Foundation
         guard !isRendering else { return tree }
         if OffscreenDrawing.host == nil { OffscreenDrawing.host = self }  // the one before may be gone
         update()
+        if !afterFirstSize.isEmpty, size.width > 0 {
+            let waiting = afterFirstSize; afterFirstSize = []
+            waiting.forEach { $0() }; update()
+        }
         if let time { for reference in playing { reference.node?.startAnimation(at: time) } }
         isUpdateRequested = false
         animation = pendingAnimation

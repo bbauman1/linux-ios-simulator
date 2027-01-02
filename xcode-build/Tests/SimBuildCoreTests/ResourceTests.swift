@@ -156,6 +156,26 @@ import Testing
         #expect(png[16...23].elementsEqual([0, 0, 4, 0, 0, 0, 4, 0]))  // width and height
     }
 
+    @Test func entitlementsComeWithTheirSettings() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("Notes/Notes.entitlements"), project = folder.appendingPathComponent("Notes.xcodeproj/project.xcproj")
+        for file in [file, project] { try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true) }
+        try PropertyListSerialization.data(fromPropertyList: ["com.apple.developer.icloud-container-identifiers": ["iCloud.$(PRODUCT_BUNDLE_IDENTIFIER)"]], format: .xml, options: 0).write(to: file)
+        func write(_ setting: String) throws -> InfoPlistSpec? {
+            try Data(#"""
+            { "configurations": ["Debug"], "targets": [{ "name": "Notes", "product-type": "application", "build-phases": ["compile-sources"],
+              "build-settings": { "PRODUCT_NAME": "Notes", "PRODUCT_BUNDLE_IDENTIFIER": "com.example.notes", "CODE_SIGN_ENTITLEMENTS": "\#(setting)" } }] }
+            """#.utf8).write(to: project)
+            let options = LoadOptions(context: SettingsContext(configuration: "Debug"), locations: BuildLocations(root: folder.appendingPathComponent("out").path))
+            return InfoPlistSpec(entitlementsOf: try Workspace.load(folder.path, options: options).target(named: "Notes"))
+        }
+        let output = folder.appendingPathComponent("out.xcent")
+        try #require(try write("Notes/Notes.entitlements")).write(to: output.path)
+        #expect(NSDictionary(contentsOf: output) as? [String: [String]] == ["com.apple.developer.icloud-container-identifiers": ["iCloud.com.example.notes"]])
+        #expect(try write("") == nil && write("Notes/Missing.entitlements") == nil)
+    }
+
     @Test func importsAreRecognised() {
         #expect(ImportReport.swiftImport("@testable import UIKit.UIApplication // x") == "UIKit")
         #expect(ImportReport.swiftImport("public import struct Foundation.URL") == "Foundation")

@@ -3,7 +3,7 @@
 @_exported import Foundation
 import FoundationNetworking
 import Security
-import Network
+@_exported import Network  // as in Apple's
 import AppIntents
 
 func _missing<T>(_ what: String = #function) -> T { fatalError("NetworkExtension: \(what) is not available on Linux") }
@@ -313,6 +313,8 @@ open class NEHotspotEvaluationProviderConfiguration: NSObject, @unchecked Sendab
 open class NEHotspotAuthenticationProviderConfiguration: NSObject, @unchecked Sendable {
 }
 extension NEVPNError { public enum Code: Int, Sendable {
+  /// `catch NEVPNError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? NEVPNError)?.code == code }
   case configurationInvalid = 1, configurationDisabled, connectionFailed, configurationStale, configurationReadWriteFailed, configurationUnknown
 } }
 open class NEVPNProtocolIKEv2: NEVPNProtocolIPSec, @unchecked Sendable {
@@ -497,7 +499,7 @@ public enum NEVPNConnectionError: Int, Swift.Error, Sendable {
   case serverCertificateNotYetValid = 18
   case serverCertificateExpired = 19
 }
-open class NEPacketTunnelProvider: NETunnelProvider, @unchecked Sendable {
+@MainActor @preconcurrency open class NEPacketTunnelProvider: NETunnelProvider, @unchecked Sendable {
   private var _packetFlow: NEPacketTunnelFlow?; open var packetFlow: NEPacketTunnelFlow { get { if let it = _packetFlow { return it }; let it: NEPacketTunnelFlow = NEPacketTunnelFlow(); _packetFlow = it; return it } set { _packetFlow = newValue } }
   open var virtualInterface: NWInterface? = nil
   open func startTunnel(options: [String : NSObject]? = nil, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
@@ -508,7 +510,7 @@ open class NEPacketTunnelProvider: NETunnelProvider, @unchecked Sendable {
   open func startTunnel(options: [String : NSObject]? = nil) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in startTunnel(options: options, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
   open func stopTunnel(with: NEProviderStopReason) async { await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in stopTunnel(with: with, completionHandler: { done.resume(returning: ()) }) } }
 }
-open class NETunnelProvider: NEProvider, @unchecked Sendable {
+@MainActor @preconcurrency open class NETunnelProvider: NEProvider, @unchecked Sendable {
   private var _protocolConfiguration: NEVPNProtocol?; open var protocolConfiguration: NEVPNProtocol { get { if let it = _protocolConfiguration { return it }; let it: NEVPNProtocol = NEVPNProtocol(); _protocolConfiguration = it; return it } set { _protocolConfiguration = newValue } }
   open var routingMethod: NETunnelProviderRoutingMethod = .destinationIP
   open var appRules: [NEAppRule]? = nil
@@ -519,11 +521,14 @@ open class NETunnelProvider: NEProvider, @unchecked Sendable {
   open func handleAppMessage(_ a: Data) async -> Data? { await withCheckedContinuation { (done: CheckedContinuation<Data?, Never>) in handleAppMessage(a, completionHandler: { x in done.resume(returning: x) }) } }
 }
 extension NETunnelProviderError { public enum Code: Int, Sendable {
+  /// `catch NETunnelProviderError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? NETunnelProviderError)?.code == code }
   case networkSettingsInvalid
   case networkSettingsCanceled
   case networkSettingsFailed
 } }
-open class NEProvider: NSObject, @unchecked Sendable {
+// Apple's come from Objective-C, so an app may override their methods for the main actor or for none. This allows both.
+@MainActor @preconcurrency open class NEProvider: NSObject, @unchecked Sendable {
   open var defaultPath: NWPath? = nil
   open func sleep(completionHandler: @escaping () -> Void) { completionHandler() }
   open func wake() {  }
@@ -654,7 +659,7 @@ open class NEAppRule: NSObject, @unchecked Sendable {
   public convenience init(signingIdentifier: String) { self.init() }
   public convenience init(signingIdentifier: String, designatedRequirement: String) { self.init() }
 }
-open class NEAppProxyProvider: NETunnelProvider, @unchecked Sendable {
+@MainActor @preconcurrency open class NEAppProxyProvider: NETunnelProvider, @unchecked Sendable {
   open func startProxy(options: [String : Any]? = nil, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func stopProxy(with: NEProviderStopReason, completionHandler: @escaping () -> Void) { completionHandler() }
   open func cancelProxyWithError(_ a: (any Error)?) {  }
@@ -713,6 +718,8 @@ public struct NEAppProxyFlowError: CustomNSError, Hashable, Sendable {
   public static var readAlreadyPending: NEAppProxyFlowError.Code { .readAlreadyPending }
 }
 extension NEAppProxyFlowError { public enum Code: Int, Sendable {
+  /// `catch NEAppProxyFlowError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? NEAppProxyFlowError)?.code == code }
   case notConnected
   case peerReset
   case hostUnreachable
@@ -794,7 +801,7 @@ open class NERelay: NSObject, @unchecked Sendable {
   open var syntheticDNSAnswerIPv4Prefix: String? = nil
   open var syntheticDNSAnswerIPv6Prefix: String? = nil
 }
-open class NEFilterDataProvider: NEFilterProvider, @unchecked Sendable {
+@MainActor @preconcurrency open class NEFilterDataProvider: NEFilterProvider, @unchecked Sendable {
   open func handleNewFlow(_ a: NEFilterFlow) -> NEFilterNewFlowVerdict { NEFilterNewFlowVerdict() }
   open func handleInboundData(from: NEFilterFlow, readBytesStartOffset: Int, readBytes: Data) -> NEFilterDataVerdict { NEFilterDataVerdict() }
   open func handleOutboundData(from: NEFilterFlow, readBytesStartOffset: Int, readBytes: Data) -> NEFilterDataVerdict { NEFilterDataVerdict() }
@@ -820,7 +827,7 @@ open class NEFilterRule: NSObject, @unchecked Sendable {
   open var action: NEFilterAction = .invalid
   public convenience init(networkRule: NENetworkRule, action: NEFilterAction) { self.init(); self.networkRule = networkRule; self.action = action }
 }
-open class NEFilterControlProvider: NEFilterProvider, @unchecked Sendable {
+@MainActor @preconcurrency open class NEFilterControlProvider: NEFilterProvider, @unchecked Sendable {
   open var remediationMap: [String : [String : NSObject]]? = nil
   open var urlAppendStringMap: [String : String]? = nil
   open func handleNewFlow(_ a: NEFilterFlow, completionHandler: @escaping (NEFilterControlVerdict) -> Void) {  }
@@ -829,7 +836,7 @@ open class NEFilterControlProvider: NEFilterProvider, @unchecked Sendable {
   open func handleNewFlow(_ a: NEFilterFlow) async -> NEFilterControlVerdict { await withCheckedContinuation { (done: CheckedContinuation<NEFilterControlVerdict, Never>) in handleNewFlow(a, completionHandler: { x in done.resume(returning: x) }) } }
   open func handleRemediation(for a: NEFilterFlow) async -> NEFilterControlVerdict { await withCheckedContinuation { (done: CheckedContinuation<NEFilterControlVerdict, Never>) in handleRemediation(for: a, completionHandler: { x in done.resume(returning: x) }) } }
 }
-open class NEFilterPacketProvider: NEFilterProvider, @unchecked Sendable {
+@MainActor @preconcurrency open class NEFilterPacketProvider: NEFilterProvider, @unchecked Sendable {
   open var handler: ((NEFilterPacketContext, NWInterface, NETrafficDirection, UnsafeRawBufferPointer) -> NEFilterPacketProvider.Verdict)? = nil
   open func delayCurrentPacket(_ a: NEFilterPacketContext) -> NEPacket { NEPacket() }
   open func allow(_ a: NEPacket) {  }
@@ -841,7 +848,7 @@ extension NEFilterPacketProvider { public enum Verdict: Int, Sendable {
   case drop
   case delay
 } }
-open class NEFilterProvider: NEProvider, @unchecked Sendable {
+@MainActor @preconcurrency open class NEFilterProvider: NEProvider, @unchecked Sendable {
   private var _filterConfiguration: NEFilterProviderConfiguration?; open var filterConfiguration: NEFilterProviderConfiguration { get { if let it = _filterConfiguration { return it }; let it: NEFilterProviderConfiguration = NEFilterProviderConfiguration(); _filterConfiguration = it; return it } set { _filterConfiguration = newValue } }
   open func startFilter(completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func stopFilter(with: NEProviderStopReason, completionHandler: @escaping () -> Void) { completionHandler() }
@@ -1120,7 +1127,7 @@ open class NEDNSOverTLSSettings: NEDNSSettings, @unchecked Sendable {
   open var serverName: String? = nil
   open var identityReference: Data? = nil
 }
-open class NEDNSProxyProvider: NEProvider, @unchecked Sendable {
+@MainActor @preconcurrency open class NEDNSProxyProvider: NEProvider, @unchecked Sendable {
   open var systemDNSSettings: [NEDNSSettings]? = nil
   open func startProxy(options: [String : Any]? = nil, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func stopProxy(with: NEProviderStopReason, completionHandler: @escaping () -> Void) { completionHandler() }
@@ -1196,12 +1203,14 @@ public struct NEAppPushManagerError: CustomNSError, Hashable, Sendable {
   public static var internalError: NEAppPushManagerError.Code { .internalError }
 }
 extension NEAppPushManagerError { public enum Code: Int, Sendable {
+  /// `catch NEAppPushManagerError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? NEAppPushManagerError)?.code == code }
   case configurationInvalid
   case configurationNotLoaded
   case inactiveSession
   case internalError
 } }
-open class NEAppPushProvider: NEProvider, @unchecked Sendable {
+@MainActor @preconcurrency open class NEAppPushProvider: NEProvider, @unchecked Sendable {
   open var providerConfiguration: [String : Any]? = nil
   open func start() {  }
   open func start(completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
@@ -1278,3 +1287,4 @@ public let NEDNSSettingsErrorDomain: String = "NEDNSSettingsErrorDomain"
 public let NEDNSProxyErrorDomain: String = "NEDNSProxyErrorDomain"
 public let NEAppPushErrorDomain: String = "NEAppPushErrorDomain"
 public let NERelayClientErrorDomain: String = "NERelayClientErrorDomain"
+

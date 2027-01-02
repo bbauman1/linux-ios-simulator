@@ -11,7 +11,6 @@ open class XCUITestCase: XCTestCase, @unchecked Sendable {
   /// XCTest on Linux can't stop a test, and ignores this.
   open override var continueAfterFailure: Bool { get { goesOn } set { goesOn = newValue } }
   private var goesOn = true
-  open var executionTimeAllowance: TimeInterval = 600
 
   open func addUIInterruptionMonitor(withDescription words: String, handler: @escaping (XCUIElement) -> Bool) -> any NSObjectProtocol {
     let token = NSObject()

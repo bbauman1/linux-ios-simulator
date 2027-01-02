@@ -22,6 +22,9 @@ import SQLite3
     check(sqlite3_snapshot_open(later, "main", before!) == SQLITE_OK && number(later, "SELECT COUNT(*) FROM note") == 1, "a third connection opens the first one")
     sqlite3_snapshot_free(before!); sqlite3_snapshot_free(after!)
     for option in ["ENABLE_PREUPDATE_HOOK", "ENABLE_FTS5", "ENABLE_COLUMN_METADATA"] { check(sqlite3_compileoption_used(option) == 1, option) }
+    check(number(writer, "SELECT length(uuid()) = 36 AND uuid() <> uuid() AND uuid() LIKE '________-____-4___-____-____________'") == 1, "uuid() makes a new one each time")
+    check(number(writer, "SELECT uuid_str('{A0EEBC99-9C0B4EF8BB6D-6BB9BD380A11}') = 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11' AND uuid_str(uuid_blob('a0eebc999c0b4ef8bb6d6bb9bd380a11')) = 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'") == 1, "UUIDs as text and as bytes")
+    check(number(writer, "SELECT uuid_str('a0eebc99') IS NULL AND uuid_blob(x'00') IS NULL AND uuid_str(1) IS NULL AND uuid_str('{a0eebc999c0b4ef8bb6d6bb9bd380a11') IS NULL") == 1, "what is no UUID")
     for db in [writer, reader, later] { sqlite3_close_v2(db) }
     for end in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: path + end) }
     finish("SQLiteTests")

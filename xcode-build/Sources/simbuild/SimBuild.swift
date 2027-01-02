@@ -7,7 +7,7 @@ struct SimBuild: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "simbuild",
         abstract: "Reads Xcode projects, workspaces and Swift packages on Linux and builds them for the simulator.",
-        subcommands: [List.self, Describe.self, Settings.self, Imports.self, Plan.self, Build.self, Run.self, Test.self, Tool.self])
+        subcommands: [List.self, Describe.self, Settings.self, Imports.self, SameBuild.self, Plan.self, Build.self, Run.self, Test.self, Tool.self])
 
     static func main() {
         // The package manager can't read the quoted form that git uses for file names in other alphabets.
@@ -34,8 +34,8 @@ struct ProjectOptions: ParsableArguments {
     @Argument(help: "A project, workspace, package, or a folder that holds one.")
     var path = "."
 
-    @Option(name: .shortAndLong, help: "Build configuration.")
-    var configuration = "Debug"
+    @Option(name: .shortAndLong, help: "Build configuration. Without it, the one of the scheme, or Debug.")
+    var configuration: String?
 
     @Option(name: .shortAndLong, help: "Folder for everything that is generated.")
     var output = "out"
@@ -62,7 +62,7 @@ struct ProjectOptions: ParsableArguments {
             settings[String(item[..<equals])] = String(item[item.index(after: equals)...])
         }
         var options = LoadOptions(
-            context: SettingsContext(configuration: configuration),
+            context: SettingsContext(configuration: configuration ?? "Debug"),
             locations: BuildLocations(root: root),
             toolchain: try toolchain.map(Toolchain.load) ?? Toolchain(),
             overrides: settings, readPackages: packages)
@@ -151,13 +151,21 @@ struct PlanningOptions: ParsableArguments {
     @Flag(help: "Also build the widgets and other extensions inside an app. The simulator can't start them.")
     var extensions = false
 
+    @Flag(help: "Build the app's widgets instead of the app.")
+    var widgets = false
+
     @Flag(help: "Stay with the toolchain that was given, even if there is Objective-C to build.")
     var keepToolchain = false
 
     /// Writes plan.json and build.ninja, and returns the folder they are in.
     func makePlan(tests: Bool = false) throws -> (plan: BuildPlan, folder: String, toolchain: Toolchain) {
         var options = try project.loadOptions()
+        options.includesTests = tests
         var graph = try Workspace.load(project.path, options: options)
+        if !tests, project.configuration == nil, let own = graph.schemes.first(where: { $0.name == scheme })?.configuration, own != "Debug" {
+            options.context = SettingsContext(configuration: own)
+            graph = try Workspace.load(project.path, options: options)
+        }
         if !keepToolchain, let other = try options.toolchain.forObjectiveC(graph: graph, roots: tests ? testTargets(graph) : roots(graph), extensions: extensions) {
             // The packages are read again, because some of them are different for the other compiler.
             options.toolchain = other
@@ -208,6 +216,30 @@ struct PlanningOptions: ParsableArguments {
     }
 
     private func roots(_ graph: BuildGraph) throws -> [String] {
+        let chosen = try roots(graph, target: target, scheme: scheme)
+        guard widgets else { return chosen }
+        let own = Set(chosen.flatMap { graph.targets[$0]?.dependencies.map(\.id) ?? [] })
+        let all = graph.allTargets.filter { $0.isForWidgets && (own.contains($0.id) || chosen.contains($0.id)) }
+        guard !all.isEmpty else { throw ValidationError("this app has no widgets or Live Activities") }
+        return [all[0].id]
+    }
+
+    /// What a scheme comes down to, as --target and --configuration. Nothing stands for what is built without any options.
+    func withoutScheme() throws -> [String] {
+        var options = try project.loadOptions()
+        options.readPackages = false
+        let graph = try Workspace.load(project.path, options: options), chosen = try roots(graph)
+        var result: [String] = []
+        if chosen != (try? roots(graph, target: [], scheme: nil)) { result += chosen.flatMap { id in
+            let name = graph.targets[id]?.name ?? id
+            return ["--target", (try? graph.target(named: name).id) == id ? name : id]
+        } }
+        let configuration = project.configuration ?? graph.schemes.first { $0.name == scheme }?.configuration ?? "Debug"
+        if configuration != "Debug" { result += ["--configuration", configuration] }
+        return result
+    }
+
+    private func roots(_ graph: BuildGraph, target: [String], scheme: String?) throws -> [String] {
         if !target.isEmpty { return try target.map { try graph.target(named: $0).id } }
         if let scheme {
             guard let found = graph.schemes.first(where: { $0.name == scheme }) else {
@@ -235,6 +267,16 @@ struct PlanningOptions: ParsableArguments {
 }
 
 extension PlanOptions.Scripts: ExpressibleByArgument {}
+
+/// tapsim keeps a folder with the build and the app's data for each app. As in Xcode, schemes that run the same target
+/// in the same configuration share it.
+struct SameBuild: ParsableCommand {
+    static let configuration = CommandConfiguration(
+        commandName: "same-build", abstract: "Print the --target and --configuration that stand for a scheme. Prints nothing if the scheme builds what is built without options.")
+    @OptionGroup var options: PlanningOptions
+
+    func run() throws { print(try options.withoutScheme().joined(separator: " ")) }
+}
 
 struct Plan: ParsableCommand {
     static let configuration = CommandConfiguration(abstract: "Write plan.json and build.ninja without building.")
@@ -276,6 +318,8 @@ struct BuildingOptions: ParsableArguments {
         defer { lock.release() }
         let (plan, folder, toolchain) = try planning.makePlan(tests: tests)
         if !keepGoing, plan.diagnostics.contains(where: { $0.severity == .error }) { throw ExitCode.failure }
+        // Keeping going doesn't make up for nothing to build, such as a project that holds only a Mac app.
+        if plan.products.isEmpty, plan.diagnostics.contains(where: { $0.severity == .error }) { throw ExitCode.failure }
         var arguments = ["ninja", "-f", folder + "/build.ninja", "-C", folder]
         if let jobs { arguments += ["-j", String(jobs)] }
         if keepGoing { arguments += ["-k", "0"] }
@@ -313,6 +357,7 @@ struct Run: ParsableCommand {
         discussion: "Everything after -- goes to the app. The app's data is kept in <output>/Data/<bundle identifier>.")
     @OptionGroup var options: BuildingOptions
     @Option(help: "Use this folder as the app's home instead.") var data: String?
+    @Option(help: "With --widgets: the output folder of their app, whose data they share.") var beside: String?
     @Flag(help: "Remove what the app saved in earlier runs.") var reset = false
     @Argument(parsing: .postTerminator, help: "Arguments for the app.") var arguments: [String] = []
 
@@ -333,9 +378,9 @@ struct Run: ParsableCommand {
         }
         let name = app.bundleIdentifier.isEmpty ? app.moduleName : app.bundleIdentifier
         let current = FileManager.default.currentDirectoryPath
-        let home = data.map { $0.hasPrefix("/") ? $0 : current + "/" + $0 } ?? "\(folder)/Data/\(name)"
+        let home = data.map { $0.hasPrefix("/") ? $0 : current + "/" + $0 } ?? "\(beside ?? folder)/Data/\(name)"
         let launcher = try AppLauncher(product: app, dataFolder: home, toolchain: toolchain)
-        try launcher.prepareContainer(reset: reset)
+        try launcher.prepareContainer(reset: reset, shared: beside != nil)
         try launcher.start(arguments: plan.launch.arguments + arguments, scheme: plan.launch)
     }
 }
@@ -370,6 +415,7 @@ struct Test: ParsableCommand {
             try jsonText(apps).write(toFile: list, atomically: true, encoding: .utf8)
             var extra = ["SIMBUILD_TEST_APPS": list, "SIM_TEST_ATTACHMENTS": pictures]
             extra["SIMBUILD_TEST_FILTER"] = filter
+            extra.merge(TestLauncher.environment(for: product)) { $1 }
             print("UI tests of \(product.target)")
             fflush(stdout)
             let code = try program.wait(arguments: ["--simbuild-xctest"], extra: extra)
@@ -389,11 +435,13 @@ struct Test: ParsableCommand {
             let nothingToRun: Int32 = 69
             // Tests of an app run inside it if there is a simulator. TestScan.runner looks at this.
             let inApp = Self.driver == nil ? [] : ["--simbuild-in-app"]
-            let first = try app.wait(arguments: ["--simbuild-xctest"] + inApp, extra: filter.map { ["SIMBUILD_TEST_FILTER": $0] } ?? [:])
+            var extra = TestLauncher.environment(for: product)
+            extra["SIMBUILD_TEST_FILTER"] = filter
+            let first = try app.wait(arguments: ["--simbuild-xctest"] + inApp, extra: extra)
             let report = "\(folder)/TestRuns/\(product.moduleName).xml"
             try? FileManager.default.removeItem(atPath: report)
             var second = try app.wait(arguments: inApp + ["--xunit-output", report]
-                + (filter.map { ["--filter", NSRegularExpression.escapedPattern(for: $0)] } ?? []))
+                + (filter.map { ["--filter", NSRegularExpression.escapedPattern(for: $0)] } ?? []), extra: extra)
             // It also succeeds when the filter matches nothing.
             if second == 0, let text = try? String(contentsOfFile: report, encoding: .utf8), text.contains("tests=\"0\"") { second = nothingToRun }
             if first != nothingToRun || second != nothingToRun { ran = true }
@@ -570,11 +618,12 @@ struct Tool: ParsableCommand {
         @Flag(name: .customLong("has-uikit")) var hasUIKit = false
         @Flag var checksMembers = false
         @Flag var isLenient = false
+        @Flag var namesBindable = false
         @Option var module = ""
         @Argument(parsing: .postTerminator) var rewriter: [String] = []
         func run() throws {
             try ToolSteps.prepareSources(list: sources, folder: folder, overlay: overlay, outputMap: outputMap, keepConditions: keepConditions, hasDarwin: hasDarwin, hasCamera: hasCamera, separateNetworking: separateNetworking, hasUIKit: hasUIKit, checksMembers: checksMembers, isLenient: isLenient, hideDarwin: hideDarwin,
-                                         module: module, rewriter: rewriter)
+                                         namesBindable: namesBindable, module: module, rewriter: rewriter)
         }
     }
 

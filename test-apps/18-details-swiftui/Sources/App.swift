@@ -6,6 +6,8 @@ import SwiftUI
     var body: some Scene {
         WindowGroup {
             switch UserDefaults.standard.string(forKey: "page") ?? "wrap" {
+            case "cards": Cards()
+            case "lone-spacers": LoneSpacersPage()
             case "wrap-widths": WrapWidthsPage()
             case "shadows": ShadowsPage()
             case "symbols": SymbolsPage(font: .body)
@@ -49,6 +51,12 @@ import SwiftUI
             case "ignoring-tabs": TabView { IgnoringPage().tabItem { Label("One", systemImage: "star") } }.ignoresSafeArea()
             case "underlines": UnderlinesPage()
             case "segments": SegmentsPage()
+            case "list-below-large": ListBelowPage(isLarge: true, hasHeader: false)
+            case "list-below-large-header": ListBelowPage(isLarge: true, hasHeader: true)
+            case "list-below-small": ListBelowPage(isLarge: false, hasHeader: false)
+            case "list-below-small-header": ListBelowPage(isLarge: false, hasHeader: true)
+            case "list-below-bare": ListsInStackPage()
+            case "edit-refresh": EditRefreshPage()
             case "badges": BadgesPage()
             case "subtitle": SubtitlePage(mode: .large, isOwn: false)
             case "subtitle-inline": SubtitlePage(mode: .inline, isOwn: false)
@@ -1770,6 +1778,33 @@ struct BorderedFieldsPage: View {
     }
 }
 /// How much smaller a secondary scale makes text.
+/// Stacks that hold nothing but a spacer, each in a gray box of its own size. Do they fill the line?
+struct LoneSpacersPage: View {
+    var body: some View {
+        VStack(spacing: 10) {
+            row("HStack, Spacer") { HStack { Spacer() } }
+            row("HStack, minLength 0") { HStack { Spacer(minLength: 0) } }
+            row("HStack, 3 views") { HStack { EmptyView(); Spacer(minLength: 0); EmptyView() } }
+            row("HStack, generic") { Ends(leading: EmptyView(), trailing: EmptyView()) }
+            row("HStack, one text") { Ends(leading: Text("A"), trailing: EmptyView()) }
+            row("HStack, two") { HStack { Spacer(); Spacer() } }
+            row("HStack, if") { HStack { if Bool.random() || true { Spacer() } } }
+            row("HStack, padded") { HStack { Spacer().padding(1) } }
+            row("Spacer") { Spacer() }
+            row("VStack, Spacer") { VStack { Spacer() } }
+            VStack { HStack { Spacer() }; Text("In a VStack") }.background(.yellow)
+            VStack { HStack { Spacer(minLength: 0) }; Text("In a VStack, 0") }.background(.orange)
+        }
+        .font(.footnote).padding(.horizontal, 30)
+    }
+    private struct Ends<A: View, B: View>: View {
+        let leading: A, trailing: B
+        var body: some View { HStack { leading; Spacer(minLength: 0); trailing } }
+    }
+    private func row(_ name: String, @ViewBuilder _ content: () -> some View) -> some View {
+        ZStack { Text(name); content() }.padding(6).background(.gray.opacity(0.4)).frame(height: 40)
+    }
+}
 struct TextScalePage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -1786,4 +1821,66 @@ struct SearchButtonPage: View {
         NavigationStack { search(List(0..<30) { Text("Row \($0)") }.navigationTitle("Recipes").searchable(text: $text, prompt: "Find a recipe")) }
     }
     @ViewBuilder private func search(_ view: some View) -> some View { if #available(iOS 26.0, *) { view.searchToolbarBehavior(.minimize) } else { view } }
+}
+
+/// Cards of a material with a shadow over a colorful page, in the ways that apps write them.
+struct Cards: View {
+    private let shape = RoundedRectangle(cornerRadius: 20)
+    private func card(_ name: String) -> some View { Text(name).frame(width: 300, height: 80) }
+    var body: some View {
+        VStack(spacing: 24) {
+            card("background in shape").background(.ultraThinMaterial, in: shape).shadow(radius: 5, y: 10)
+            card("background, clip").background(.ultraThinMaterial).clipShape(shape).shadow(radius: 5, y: 10)
+            shape.fill(.ultraThinMaterial).frame(width: 300, height: 80).clipShape(shape).shadow(radius: 5, y: -10)
+            card("half visible").background(.ultraThinMaterial).clipShape(shape).shadow(radius: 5, y: 10).opacity(0.5)
+            card("group").background(.ultraThinMaterial).clipShape(shape).compositingGroup().shadow(radius: 5, y: 10)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(LinearGradient(colors: [.red, .yellow, .green, .blue], startPoint: .topLeading, endPoint: .bottomTrailing))
+    }
+}
+/// How far below its top edge does a list start that is not directly under the bar?
+private struct ListBelowPage: View {
+    let isLarge: Bool, hasHeader: Bool
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading) {
+                Text("Above the list").padding(.horizontal).background(.yellow)
+                List {
+                    if hasHeader { Section("Header") { Text("Row 1"); Text("Row 2") } } else { Text("Row 1"); Text("Row 2") }
+                }
+            }
+            .navigationTitle("Below").navigationBarTitleDisplayMode(isLarge ? .large : .inline)
+        }
+    }
+}
+/// Lists without a bar, one of them empty.
+private struct ListsInStackPage: View {
+    var body: some View {
+        VStack(alignment: .leading) {
+            Text("Automatic").background(.yellow)
+            List { Text("Row 1") }
+            Text("With a header").background(.yellow)
+            List { Section("Header") { Text("Row 1") } }
+            Text("Plain").background(.yellow)
+            List { Text("Row 1") }.listStyle(.plain)
+            Text("Empty").background(.yellow)
+            List { ForEach(0..<0, id: \.self) { Text("Row \($0)") } }
+        }
+    }
+}
+/// For a clip: the list starts and ends editing, then it is pulled down.
+private struct EditRefreshPage: View {
+    @State private var rows = Array(1..<9)
+    @State private var refreshes = 0
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(rows, id: \.self) { Text("Row \($0)") }.onDelete { rows.remove(atOffsets: $0) }.onMove { rows.move(fromOffsets: $0, toOffset: $1) }
+                Text("Refreshed \(refreshes) times")
+            }
+            .refreshable { try? await Task.sleep(for: .seconds(1)); refreshes += 1 }
+            .navigationTitle("Rows").navigationBarTitleDisplayMode(.inline).toolbar { EditButton() }
+        }
+    }
 }

@@ -94,7 +94,7 @@ public class CKQueryNotification: CKNotification, @unchecked Sendable {
     public var queryNotificationReason: Reason { (details["fo"] as? Int).flatMap(Reason.init) ?? .recordCreated }
     public var recordID: CKRecord.ID? { (details["rid"] as? String).map { .init(recordName: $0, zoneID: zone ?? .default) } }
     /// The fields that the subscription's `desiredKeys` asked for
-    public var recordFields: [String: any CKRecordValue]? { (details["af"] as? [String: Any])?.compactMapValues { $0 as? any CKRecordValue } }
+    public var recordFields: [String: any CKRecordValue]? { (details["af"] as? [String: Any])?.compactMapValues { ($0 as? any CKRecordValue).map { Stored.object(Stored.plain($0)) } } }
     public override init?(fromRemoteNotificationDictionary payload: [AnyHashable: Any]) { super.init(fromRemoteNotificationDictionary: payload); if notificationType != .query { return nil } }
 }
 public class CKRecordZoneNotification: CKNotification, @unchecked Sendable {

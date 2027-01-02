@@ -37,6 +37,12 @@ bool so_takes_bool(void *o, void *s) {
   method_getArgumentType(m, 2, t, sizeof t);
   return t[0] == 'B' || t[0] == 'c' || t[0] == 'C';
 }
+bool so_returns_object(void *o, void *s) {
+  Method m = class_getInstanceMethod(object_getClass((id)o), (SEL)s);
+  char t[8] = "";
+  if (m) method_getReturnType(m, t, sizeof t);
+  return t[0] == '@';
+}
 void *so_class_lookup(void *c, void *s) {
   [(Class)c class];  // a class that was never sent a message has no method table yet
   return (void *)class_getMethodImplementation(object_getClass((id)c), (SEL)s);
@@ -127,6 +133,10 @@ static const char *Types(Class super, SEL s, const char *protocol, BOOL instance
     if (d.types) return d.types;
   }
   return fallback;
+}
+const char *so_protocol_method(const char *protocol, void *s, bool required, bool instance) {
+  Protocol *p = objc_getProtocol(protocol);
+  return p ? protocol_getMethodDescription(p, (SEL)s, required, instance).types : NULL;
 }
 void so_add_method(void *c, void *s, void *imp, const char *types, const char *protocol) {
   class_addMethod((Class)c, (SEL)s, (IMP)imp, Types(class_getSuperclass((Class)c), (SEL)s, protocol, YES, types));

@@ -65,11 +65,16 @@ public final class Planner {
     private var closures: [Key: [Key]] = [:]
     private var plan: BuildPlan
     private var claimedOutputs: Set<String> = []
+    /// What the step with this stamp copies into a product
+    private var copiedFiles: [String: Set<String>] = [:]
     private var pluginStamps: [String: [String]] = [:]
     private var headerImportsFound: [String: [String]] = [:]
+    /// The modules that the headers in a folder of a package `@import`
+    private var headerModuleImports: [String: Set<String>] = [:]
     /// Targets that others depend on, such as an app with its unit tests.
     private var usedTargets: Set<String> = []
     private let notes: SourceNotes
+    private var largeFiles = LargeFiles()
     private var diagnostics: Diagnostics { graph.diagnostics }
 
     public init(graph: BuildGraph, load: LoadOptions, options: PlanOptions) {
@@ -116,6 +121,7 @@ public final class Planner {
             if let target = graph.targets[id], target.kind != .macro { try planOnce(target, host: false) }
         }
         notes.save()
+        largeFiles.report(diagnostics)
         plan.diagnostics = diagnostics.all
         // A newer simbuild may write something else, so its own steps run again.
         for index in plan.tasks.indices where plan.tasks[index].command.first == options.tool {
@@ -300,7 +306,7 @@ public final class Planner {
             }
         }
         var swift = sources.filter { fileRole($0.path) == .swift }.map(\.path)
-        let clang = sources.filter { [.clang, .assembly].contains(fileRole($0.path)) }
+        var clang = sources.filter { [.clang, .assembly].contains(fileRole($0.path)) }
         let models = sources.map(\.path).filter { ["xcdatamodeld", "xcdatamodel", "xcmappingmodel", "mlmodel", "mlpackage", "intentdefinition"].contains($0.pathExtension) }
         var shaders = sources.map(\.path).filter { fileRole($0) == .metal }
         if !shaders.isEmpty, toolchain.metalCompiler.isEmpty {
@@ -311,7 +317,12 @@ public final class Planner {
             diagnostics.warn("\(source.path.pathExtension) files are not compiled yet", path: source.path)
         }
 
-        let resourceBundle = key.host || (target.resources.isEmpty && models.isEmpty && shaders.isEmpty) ? nil
+        // A manifest may name folders that its author never added, and then there is no bundle to copy into the app.
+        let hasResources = target.resources.contains { resource in
+            let path = target.settings.expand(resource.path)
+            return Files.exists(path) || claimedOutputs.contains(path)
+        }
+        let resourceBundle = key.host || (!hasResources && models.isEmpty && shaders.isEmpty) ? nil
             : target.package.map { "\($0.name)_\(target.name)" }
         if let resourceBundle, !swift.isEmpty {
             swift.append(try write(Templates.bundleAccessor(resourceBundle),
@@ -321,6 +332,25 @@ public final class Planner {
             if target.kind != .application { diagnostics.warn("\(target.id) names resources, but there are none") }
             swift.append(try write("import Foundation\n\nextension Foundation.Bundle {\n    nonisolated static var module: Bundle { .main }\n}\n",
                                    layout.derived.appending(path: "resource_bundle_accessor.swift")))
+        }
+
+        // Objective-C code of a package asks for its resources with SWIFTPM_MODULE_BUNDLE.
+        var bundleHeader: [String] = []
+        if let resourceBundle, target.package != nil, clang.contains(where: { ["m", "mm"].contains($0.path.pathExtension) }) {
+            let texts = Templates.objcBundleAccessor(resourceBundle)
+            bundleHeader = ["-include", try write(texts.header, layout.derived.appending(path: "resource_bundle_accessor.h"))]
+            clang.append(SourceFile(path: try write(texts.source, layout.derived.appending(path: "resource_bundle_accessor.m"))))
+        }
+        // What two modules offer together, such as managedObjectContext in SwiftUI's environment, is seen in every file on Apple,
+        // also when no file imports both. One file with the import is enough for members. An import in every file would also
+        // bring SwiftUI's own names, which then clash with an app's `List`.
+        if !key.host, !swift.isEmpty, !simulatorModules.isEmpty, !settings.bool("SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY") {
+            let imports = swift.map { Set(importedModules($0)) }, all = imports.reduce(into: Set()) { $0.formUnion($1) }
+            let missing = !all.contains("SwiftUI") ? [] : simulatorModules.compactMap { $0.firstMatch(of: #/\/_(\w+)_SwiftUI\.swiftmodule/#).map { String($0.1) } }
+                .filter { name in all.contains(name) && !imports.contains { $0.contains(name) && $0.contains("SwiftUI") } }
+            if !missing.isEmpty {
+                swift.append(try write(Set(missing).sorted().map { "import _\($0)_SwiftUI\n" }.joined(), layout.derived.appending(path: "shared_modules.swift")))
+            }
         }
 
         if !target.embedded.isEmpty, !swift.isEmpty {
@@ -344,13 +374,18 @@ public final class Planner {
             swift.append(output)
         }
 
+        // Swift takes a file name only once, and the app may have a file for its own part of the class.
+        func generatedName(_ path: String) -> String {
+            let name = path.lastPathComponent.deletingPathExtension
+            return name + (swift.contains { $0.lastPathComponent == name + ".swift" } ? "+Generated" : "") + ".swift"
+        }
         let learned = models + target.resources.filter { !$0.verbatim }.map { settings.expand($0.path) }
         for path in learned where ["mlmodel", "mlpackage"].contains(path.pathExtension) && !swift.isEmpty && !key.host {
             guard settings.string("COREML_CODEGEN_LANGUAGE") != "None" else { continue }
             // Some apps keep a copy of the class among their own files.
             let name = path.lastPathComponent.deletingPathExtension + ".swift"
             if swift.contains(where: { $0.lastPathComponent == name }) { continue }
-            let output = layout.derived.appending(path: "CoreMLGenerated/" + path.lastPathComponent.deletingPathExtension + ".swift")
+            let output = layout.derived.appending(path: "CoreMLGenerated/" + generatedName(path))
             add("Generate a class for \(path.lastPathComponent)", tool("model-class", (target.package == nil ? [] : ["--package"]) + ["--output", output, path]),
                 inputs: [MachineLearningModel.file(path)], outputs: [output])
             swift.append(output)
@@ -358,7 +393,7 @@ public final class Planner {
         // An extension that shares the file with a framework can leave the classes to it, which Xcode calls "No Generated Classes".
         for source in sources where source.path.pathExtension == "intentdefinition" && !source.flags.contains("no_codegen") && !swift.isEmpty && !key.host {
             guard !["None", "Objective-C"].contains(settings.string("INTENTS_CODEGEN_LANGUAGE")) else { continue }
-            let output = layout.derived.appending(path: "IntentDefinitionGenerated/" + source.path.lastPathComponent.deletingPathExtension + ".swift")
+            let output = layout.derived.appending(path: "IntentDefinitionGenerated/" + generatedName(source.path))
             add("Generate classes for \(source.path.lastPathComponent)", tool("intent-classes", ["--output", output, source.path]), inputs: [source.path], outputs: [output])
             swift.append(output)
         }
@@ -397,7 +432,7 @@ public final class Planner {
         let dependencyKeys = closure(of: key)
         if !key.host {
             output.extraModules = dependencyKeys.reduce(into: []) { $0.formUnion(outputs[$1]?.extraModules ?? []) }
-            for name in toolchain.modulePathsWhenImported.keys where !isLinuxPackage(target) && swift.contains(where: { notes.isTrue("needs " + name, about: $0) { ImportReport.requires(name, $0) } }) {
+            for name in toolchain.modulePathsWhenImported.keys where !isLinuxPackage(target) && swift.contains(where: { notes.isTrue("needs " + name, about: $0) { ImportReport.requires(name, $0) } || name == "Darwin" && asksTheSystem($0) }) {
                 output.extraModules.insert(name)
             }
             // Code for UIKit that can also be built on Linux: next to Foundation, which brings Darwin's C library along, it can't have Linux's.
@@ -430,7 +465,10 @@ public final class Planner {
 
         var swiftHeader: String?
         if !swift.isEmpty {
-            let result = try planSwift(target, layout, host: key.host, extraModules: output.extraModules, sources: swift, inputs: interface,
+            // The compiler for iOS leaves out by itself what ended with the app's lowest version.
+            let namesBindable = !toolchain.simulatesIOSVersion && (Double(target.settings.string("IPHONEOS_DEPLOYMENT_TARGET").split(separator: ".").first ?? "") ?? 0) >= 17
+                && dependencyKeys.contains { graph.targets[$0.id]?.moduleName == "Perception" }
+            let result = try planSwift(target, layout, host: key.host, extraModules: output.extraModules, namesBindable: namesBindable, sources: swift, inputs: interface,
                                        clangFlags: clangFlags, macros: macros, hasClang: !clang.isEmpty, hasModule: headers.hasModule)
             output.objects += result.objects; output.classNames = result.classNames
             if let module = result.module { output.interface.append(module) }
@@ -448,8 +486,20 @@ public final class Planner {
                 output.objcFlags = ["-fmodule-map-file=" + map]
             }
         }
+        var ownHeaders: [String] = []
+        if !clang.isEmpty, headers.hasModule, let wrapper = layout.wrapper {
+            // "A.h" next to a source file and <Name/A.h> in the framework are one header, as with Xcode, or both would be read.
+            let files = target.headers.filter { $0.visibility != .project }.map { header in
+                ["type": "file", "name": wrapper.appending(path: (header.visibility == .public ? "Headers/" : "PrivateHeaders/") + header.path.lastPathComponent),
+                 "external-contents": header.path]
+            }
+            struct Overlay: Encodable { var version = 0; var roots: [[String: String]] }
+            ownHeaders = ["-ivfsoverlay", try write(jsonText(Overlay(roots: files)) + "\n", layout.intermediates.appending(path: "own-headers.yaml"))]
+        }
+        let sourceFlags = withoutUnusedModuleMaps(clangFlags + objcFlags, clang.map(\.path))
         for source in clang {
-            output.objects.append(try planClang(source, target, layout, host: key.host, flags: clangFlags + objcFlags,
+            let isObjC = ["m", "mm"].contains(source.path.pathExtension)
+            output.objects.append(try planClang(source, target, layout, host: key.host, flags: ownHeaders + sourceFlags + (isObjC ? bundleHeader : []),
                                             inputs: interface + (swiftHeader.map { [$0] } ?? [])))
         }
         output.usesCxx = clang.contains { ["mm", "cc", "cpp", "cxx", "c++"].contains($0.path.pathExtension) }
@@ -572,6 +622,13 @@ public final class Planner {
             }
             result.exported = ["-I" + folder, "-fmodule-map-file=" + map]
             result.internal = ["-I" + folder]
+            if package.headersAsFramework {
+                let entries = Dictionary(target.headers.filter { $0.visibility == .public }.map { ("\(target.moduleName)/\($0.path.lastPathComponent)", $0.path) },
+                                         uniquingKeysWith: { first, _ in first })
+                let path = layout.intermediates.appending(path: target.name + ".hmap")
+                try Files.writeIfChanged(HeaderMap.data(entries), to: path)
+                result.exported.append("-I" + path)
+            }
             result.outputs = [map]
             return result
         }
@@ -593,8 +650,15 @@ public final class Planner {
             }
             for path in target.projectHeaders where entries[path.lastPathComponent] == nil { entries[path.lastPathComponent] = path }
             let path = layout.intermediates.appending(path: target.name + ".hmap")
-            try Files.writeIfChanged(HeaderMap.data(entries), to: path)
+            // These maps don't tell capital letters apart. The C library asks for <util.h> if there is one, and must not get an app's Util.h.
+            let own = entries.filter { Self.cLibraryHeaders.contains($0.key.lowercased()) }
+            try Files.writeIfChanged(HeaderMap.data(entries.filter { own[$0.key] == nil }), to: path)
             result.internal.append("-I" + path)
+            if !own.isEmpty {
+                let quoted = layout.intermediates.appending(path: target.name + "-quoted.hmap")
+                try Files.writeIfChanged(HeaderMap.data(own), to: quoted)
+                result.internal.append("-iquote" + quoted)
+            }
         }
         if let map = target.podModuleMap {
             var text = readText(map.source) ?? ""
@@ -698,7 +762,7 @@ public final class Planner {
         target.package.flatMap { toolchain.linuxPackageModulePaths[$0.identity.lowercased()] } ?? []
     }
 
-    private func planSwift(_ target: BuildTarget, _ layout: Layout, host: Bool, extraModules: Set<String>, sources: [String], inputs: [String],
+    private func planSwift(_ target: BuildTarget, _ layout: Layout, host: Bool, extraModules: Set<String>, namesBindable: Bool, sources: [String], inputs: [String],
                            clangFlags: [String], macros: [(executable: String, module: String)],
                            hasClang: Bool, hasModule: Bool) throws -> (objects: [String], module: String?, header: String?, classNames: [String]) {
         let settings = target.settings
@@ -741,7 +805,7 @@ public final class Planner {
         // The compiler that knows Objective-C leaves it only little, such as casts to and from CTFont.
         let onlyCasts = toolchain.sourceRewriter.contains("--only-casts")
         let rewrites = simulated && !toolchain.sourceRewriter.isEmpty && sources.contains {
-            !$0.hasPrefix(layout.derived + "/") && (onlyCasts ? notes.isTrue("needs rewriter with interop", about: $0, ToolSteps.needsRewriterWithInterop) : notes.isTrue("needs rewriter", about: $0, ToolSteps.needsRewriter))
+            !$0.hasPrefix(layout.derived + "/") && (onlyCasts ? notes.isTrue("needs rewriter with interop or for own names", about: $0, ToolSteps.needsRewriterWithInterop) : notes.isTrue("needs rewriter", about: $0, ToolSteps.needsRewriter))
         }
         arguments += wholeModule ? ["-whole-module-optimization", "-num-threads", "4"] : ["-incremental", "-enable-batch-mode"]
         // Otherwise a lone file is treated as a script.
@@ -770,10 +834,10 @@ public final class Planner {
         if !host, sources.contains(where: { notes.isTrue("gives OperationQueue a protocol", about: $0) { $0.contains(#/extension\s+(?:Foundation\.)?OperationQueue\s*:/#) } }) {
             arguments += ["-D", "SIM_OWN_OPERATION_QUEUE"]
         }
-        // Swift Syntax brings Foundation's members along in Xcode, so macros use them without an import.
-        if host, target.kind == .macro, sources.contains(where: { notes.isTrue("uses Foundation's texts", about: $0) {
-            $0.contains(#/\.(capitalized|components\(separatedBy:|trimmingCharacters\(in:|replacingOccurrences\(of:|range\(of:)/#)
-        } }) { arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "Foundation"] }
+        // Swift Syntax brings Foundation along on a Mac, and macros use its members of strings without an import.
+        if host, target.kind == .macro, !sources.contains(where: { importedModules($0).contains { $0.hasPrefix("Foundation") } }), sources.contains(where: { usesFoundationsStrings($0) }) {
+            arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "Foundation"]
+        }
         var prepared: [String] = []
         if !host {
             if !toolchain.targetTriple.isEmpty { arguments += ["-target", toolchain.targetTriple] }
@@ -788,14 +852,21 @@ public final class Planner {
             // The program that runs the tests uses Foundation and XCTest. It isn't written yet at a first build.
             let hasRunner = options.runsTests && target.kind.isTest
             if simulated, !toolchain.implicitImports.isEmpty, throughHeaders || hasRunner || usesFoundation(sources) {
-                arguments += toolchain.implicitImports.flatMap { ["-Xfrontend", "-import-module", "-Xfrontend", $0] }
-                // What two modules offer together, such as managedObjectContext in SwiftUI's environment, is seen in every file on Apple.
+                // Foundation brings Security along, for the code that uses it. An import that isn't needed would undo a file's
+                // `@preconcurrency import Foundation`, as Swift takes the first import that shows a type.
+                let implicit = toolchain.implicitImports.filter { name in
+                    name != "Security" || sources.contains { notes.isTrue("uses Security", about: $0) { $0.contains(#/\b((Sec|kSec|errSec|SSL|kSSL|errSSL|CMS)[A-Z]|(sec|tls|SEC)_|tls[A-Z]|URLCredential\b|serverTrust\b)/#.wordBoundaryKind(.simple)) } }
+                }
+                arguments += implicit.flatMap { ["-Xfrontend", "-import-module", "-Xfrontend", $0] }
+                // Apple's Foundation and Network bring Darwin, whose SOCK_DGRAM is an Int32. Files that don't name it see it where others do.
+                // Without interop it has other types than Glibc, so only files that ask the system get it.
+                if extraModules.contains("Darwin"), toolchain.objcInterop || sources.contains(where: asksTheSystem) { arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "Darwin"] }
                 let imported = Set(sources.flatMap(importedModules))
                 let seesOnlyImports = settings.bool("SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY")
-                for name in ["CoreData", "SwiftData"] where simulatorModules.contains(where: { $0.contains("/_\(name)_SwiftUI.swiftmodule") }) {
-                    if imported.isSuperset(of: [name, "SwiftUI"]) {
-                        arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "_\(name)_SwiftUI"]
-                    }
+                // The import in shared_modules.swift shows members, but no types. Apps use `@FetchRequest` in files that import only SwiftUI.
+                if imported.isSuperset(of: ["CoreData", "SwiftUI"]), simulatorModules.contains(where: { $0.contains("/_CoreData_SwiftUI.swiftmodule") }),
+                   sources.contains(where: { notes.isTrue("fetches without Core Data", about: $0) { $0.contains(#/\b(Sectioned)?Fetch(Request|edResults)\b/#.wordBoundaryKind(.simple)) && !$0.contains(#/import\s+CoreData\b/#) } }) {
+                    arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "_CoreData_SwiftUI"]
                 }
                 // A framework's own header is seen in all its Swift files, and so is what it imports. CocoaPods writes one with UIKit for every pod.
                 if sources.contains(where: { notes.isTrue("names UIKit", about: $0) { $0.contains("UI") && $0.contains(#/\bUI[A-Z]/#.wordBoundaryKind(.simple)) } }), simulatorModules.contains(where: { $0.contains("/UIKit.swiftmodule") }),
@@ -810,11 +881,13 @@ public final class Planner {
                     arguments += brought.sorted().flatMap { ["-Xfrontend", "-import-module", "-Xfrontend", $0] }
                 }
                 // SwiftUI brings UIKit along, and Swift finds members through the imports of a module's other files. So files without
-                // either import can use these.
-                if simulatorModules.contains(where: { $0.contains("/UIKit.swiftmodule") }),
-                   sources.contains(where: { notes.isTrue("uses UIKit's members only", about: $0) { $0.contains(#/\bui(Color|Image):|NSAttributedString\.DocumentType/#) && !ImportReport.imports("UIKit", $0) } }),
-                   sources.contains(where: { notes.isTrue("imports SwiftUI", about: $0) { ImportReport.imports("SwiftUI", $0) } }) {
-                    arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "UIKit"]
+                // either import can use these. A file with Core Text alone gives its functions UIKit's fonts.
+                if simulatorModules.contains(where: { $0.contains("/UIKit.swiftmodule") }) {
+                    let some = { [notes] (name: String) in sources.contains { notes.isTrue("imports " + name, about: $0) { ImportReport.imports(name, $0) } } }
+                    let alone = sources.contains { notes.isTrue("uses UIKit without an import", about: $0) {
+                        $0.contains(#/\bui(Color|Image):|NSAttributedString\.DocumentType|\#Preview[^{]*\{[^{}]*\breturn\b/#) && !ImportReport.imports("UIKit", $0) } }
+                    let fonts = sources.contains { notes.isTrue("has Core Text without UIKit", about: $0) { ImportReport.imports("CoreText", $0) && !ImportReport.imports("UIKit", $0) } }
+                    if alone && some("SwiftUI") || fonts && some("UIKit") { arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "UIKit"] }
                 }
                 // UIKit and SwiftUI bring Metal along on Apple, through QuartzCore. Only code that uses it has to load it here.
                 if sources.contains(where: { notes.isTrue("names Metal", about: $0) { $0.contains("MTL") || $0.contains("CAMetal") } }), simulatorModules.contains(where: { $0.contains("/_Metal_UIKit.swiftmodule") }) {
@@ -831,6 +904,10 @@ public final class Planner {
                    simulatorModules.contains(where: { $0.contains("/UserNotifications.swiftmodule") }) {
                     arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "UserNotifications"]
                 }
+                // Foundation brings CFNetwork along.
+                if sources.contains(where: { notes.isTrue("needs CFNetwork", about: $0) { $0.contains("CFNetworkCopy") } }), simulatorModules.contains(where: { $0.contains("/CFNetwork.swiftmodule") }) {
+                    arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "CFNetwork"]
+                }
                 // What Linux's XCTest lacks, such as XCTAttachment
                 if simulatorModules.contains(where: { $0.contains("/XCTestAdditions.swiftmodule") }), imported.contains("XCTest") || hasRunner {
                     arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "XCTestAdditions"]
@@ -845,7 +922,7 @@ public final class Planner {
             let checksMembers = arguments.contains { $0.hasPrefix("MemberImportVisibility") }
             if simulated, !toolchain.nativePlatformConditions || rewrites || hasCamera || sources.contains(where: {
                 let text = readText($0) ?? ""
-                return ToolSteps.adaptForInterop(text, hasDarwin: extraModules.contains("Darwin")) != nil
+                return ToolSteps.adaptForInterop(text, hasDarwin: extraModules.contains("Darwin"), namesBindable: namesBindable) != nil
                     || ToolSteps.rewriteSubmoduleImports(text) != nil || ToolSteps.holdTimers(text) != nil || ToolSteps.writeKeyPaths(text) != nil
                     || hasUIKit && ToolSteps.importUIKit(text, checksMembers: checksMembers) != nil
             }) {
@@ -856,6 +933,7 @@ public final class Planner {
                                             + (hasCamera ? ["--has-camera"] : toolchain.nativePlatformConditions ? ["--keep-conditions"] + (extraModules.contains("Darwin") ? ["--has-darwin"] : []) : [])
                                             + (toolchain.implicitImports.contains("FoundationNetworking") ? ["--separate-networking"] : [])
                                             + (extraModules.contains("Darwin") ? ["--hide-darwin"] : [])
+                                            + (namesBindable ? ["--names-bindable"] : [])
                                             + (hasUIKit ? ["--has-uikit"] + (checksMembers ? ["--checks-members"] : []) : [])
                                             + (swiftLanguageMode(settings.string("SWIFT_VERSION")) == "6" ? [] : ["--is-lenient"])
                                             + (rewrites ? ["--module", target.moduleName, "--"] + toolchain.sourceRewriter
@@ -869,6 +947,8 @@ public final class Planner {
             if !simulated, let index = flags.firstIndex(of: "-simulate-ios"), index > 0 { flags.removeSubrange(index - 1...index) }
             // A package's own lowest version is often below the app's. It may use its own Bindable, say, where the app has SwiftUI's.
             if simulated, toolchain.simulatesIOSVersion { flags += ["-Xfrontend", "-simulate-ios-version", "-Xfrontend", settings.string("IPHONEOS_DEPLOYMENT_TARGET")] }
+            // With it the compiler stops at weak references to a type of 16 or more class protocols.
+            if toolchain.objcInterop { flags += ["-Xfrontend", "-disable-large-loadable-types-reg2mem"] }
             arguments += flags
         }
         let bridging = settings.string("SWIFT_OBJC_BRIDGING_HEADER")
@@ -962,6 +1042,23 @@ public final class Planner {
         return imports?.split(separator: " ").map(String.init) ?? []
     }
 
+    private func asksTheSystem(_ path: String) -> Bool {
+        notes.isTrue("asks the system", about: path) { text in ["CTL_KERN", "CTL_HW", "kinfo_proc"].contains(where: text.contains) }
+    }
+
+    private static let cLibraryHeaders: Set<String> = Set("""
+        aio complex cpio ctype dirent dlfcn errno fcntl features fenv float fmtmsg fnmatch ftw glob grp iconv ifaddrs inttypes iso646 langinfo \
+        libgen libutil limits link locale math monetary netdb nl_types poll pthread pthread_np pty pwd regex sched search semaphore setjmp \
+        signal spawn stdarg stdbool stddef stdint stdio stdlib string strings syslog tar termios tgmath time ulimit unistd util utime utmp \
+        wait wchar wctype wordexp
+        """.split(separator: " ").map { $0 + ".h" })
+
+    private func usesFoundationsStrings(_ path: String) -> Bool {
+        notes.isTrue("foundation-strings", about: path) { text in
+            [".capitalized", ".trimmingCharacters(in", ".components(separatedBy", ".replacingOccurrences(of", ".range(of: \"", "String(format:"].contains(where: text.contains)
+        }
+    }
+
     /// Whether the public headers of a framework or pod import one of these frameworks. All its Swift files see that then.
     private func headersImport(_ names: String, _ target: BuildTarget) -> Bool {
         guard target.kind.isFramework || target.podModuleMap != nil else { return false }
@@ -1018,6 +1115,32 @@ public final class Planner {
         + ["-DTARGET_IPHONE_SIMULATOR=1"]
         // Older spellings that it also defines. `__nonnull` means something else in glibc.
         + ["-D__nullable=_Nullable", "-D__null_unspecified=_Null_unspecified"]
+
+    /// A module is compiled without what SIMFoundation.h brings, and headers written for Apple's Foundation miss Core Foundation's types
+    /// then. So Objective-C reads the headers of a package as text, and as a module only when something says `@import`.
+    private func withoutUnusedModuleMaps(_ flags: [String], _ sources: [String]) -> [String] {
+        let option = "-fmodule-map-file="
+        guard toolchain.objcInterop, flags.contains(where: { $0.hasPrefix(option) }) else { return flags }
+        var used: Set<String> = []
+        for path in sources { used.formUnion(moduleImports(path)) }
+        for flag in flags where flag.hasPrefix("-I") {
+            let folder = String(flag.dropFirst(2))
+            guard folder.contains("/checkouts/") else { continue }
+            if headerModuleImports[folder] == nil {
+                headerModuleImports[folder] = Files.allFiles(folder).filter { $0.pathExtension == "h" }.reduce(into: []) { $0.formUnion(moduleImports($1)) }
+            }
+            used.formUnion(headerModuleImports[folder] ?? [])
+        }
+        return flags.filter { flag in
+            guard flag.hasPrefix(option), let text = readText(String(flag.dropFirst(option.count))) else { return true }
+            let names = text.matches(of: #/\bmodule\s+"?([\w.]+)/#).map { String($0.1) }
+            return names.isEmpty || names.contains(where: used.contains)
+        }
+    }
+    private func moduleImports(_ path: String) -> [String] {
+        guard let text = readText(path), text.contains("@import") else { return [] }
+        return text.matches(of: #/@import\s+(\w+)/#).map { String($0.1) }
+    }
 
     private func planClang(_ source: SourceFile, _ target: BuildTarget, _ layout: Layout, host: Bool,
                            flags: [String], inputs: [String]) throws -> String {
@@ -1101,7 +1224,7 @@ public final class Planner {
             }
         }
         for name in target.systemFrameworks where name.hasPrefix("lib") { result.append("-l" + name.dropFirst(3)) }
-        let builtIn: Set<String> = ["-lc++", "-lobjc", "-lSystem", "-lc", "-lresolv", "-lstdc++"]
+        let builtIn: Set<String> = ["-lc++", "-lobjc", "-lSystem", "-lc", "-lresolv", "-liconv", "-lstdc++"]
         // These are linked as dependencies.
         let built = Set(target.dependencies.compactMap { graph.targets[$0.id] }.flatMap { $0.kind == .binary ? [$0.name + ".a", "lib\($0.name).a"] : [$0.settings.string("FULL_PRODUCT_NAME")] })
         return result.filter { flag in
@@ -1198,6 +1321,9 @@ public final class Planner {
         if isTestProgram {
             // The app has a main function as well. The first one is used, and the tests' objects come first.
             arguments += ["-lXCTest", "-lTesting", "-Xlinker", "--allow-multiple-definition"]
+            // Packages look up what their test support has by name, as in Apple's test bundles. Only Swift's names, so that no C library of an app
+            // takes the place of the system's.
+            arguments += ["-Xlinker", "--export-dynamic-symbol=$s*"]
         } else if target.kind.isTest { arguments += ["-Xlinker", "--unresolved-symbols=ignore-all"] }
         if !key.host, let name = mainFunction(of: target) { arguments += ["-Xlinker", "--defsym=main=\(name)"] }
         // The compiler gives a class its short name only within the library that has the class. Library and app may have one each of the same name.
@@ -1220,6 +1346,8 @@ public final class Planner {
             arguments += toolchain.linkFlags
             for path in toolchain.librarySearchPaths { arguments += ["-L", path, "-Xlinker", "-rpath", "-Xlinker", path] }
         }
+        // A module can name a library that a framework here already holds. Apple's linker shrugs when it can't find one; ours has to find it.
+        flags += allLibraries.flatMap { linkClosure(of: $0).statics }.flatMap { outputs[$0]?.linkFlags.filter { $0.hasPrefix("-L") } ?? [] }
         var seen: Set<String> = []
         arguments += flags.filter { seen.insert($0).inserted }
         if needsCxx { arguments.append("-lstdc++") }
@@ -1239,7 +1367,7 @@ public final class Planner {
         if !host, let own = OwnLibrary(at: path) {
             output.clangFlags = own.clangFlags
             output.interface = own.moduleMap.map { [$0] } ?? []
-            output.linkFlags = own.archives
+            output.linkFlags = ["-L" + path] + own.archives  // Its module map may name the library too
             output.linkInputs = own.archives
             return output
         }
@@ -1339,12 +1467,14 @@ public final class Planner {
             add("Compile \(path.lastPathComponent)", tool("mapping-model", ["--module", target.moduleName, "--output", output, path]), inputs: Files.allFiles(path), outputs: [output])
             stamps.append(output)
         }
+        let made = Set(target.scripts.filter { scriptRuns($0, settings) }.flatMap { $0.outputPaths(settings) })
         for resource in target.resources {
             let path = settings.expand(resource.path)
-            guard Files.exists(path) || claimedOutputs.contains(path) else {
+            guard Files.exists(path) || claimedOutputs.contains(path) || made.contains(path) else {
                 diagnostics.warn("\(target.id): resource is missing", path: path)
                 continue
             }
+            largeFiles.look(at: path)
             let type = path.pathExtension
             if type == "mlmodel" || type == "mlpackage" || type == "xcmappingmodel", !resource.verbatim { continue }
             if type == "xcassets" || type == "icon", !resource.verbatim {
@@ -1403,6 +1533,7 @@ public final class Planner {
             let stamp = layout.intermediates.appending(path: "resources.stamp")
             add("Copy \(copies.count) resources for \(target.name)",
                 tool("copy-resources", ["--list", list, "--stamp", stamp]), inputs: inputs + [list], outputs: [stamp])
+            copiedFiles[stamp] = Set(inputs)
             stamps.append(stamp)
         }
         if infoPlist {
@@ -1415,6 +1546,12 @@ public final class Planner {
             add("Process Info.plist for \(target.name)", tool("info-plist", ["--spec", specPath, "--output", destination]),
                 inputs: [specPath] + (spec.source.map { Files.exists($0) ? [$0] : [] } ?? []), outputs: [destination])
             stamps.append(destination)
+            if let spec = InfoPlistSpec(entitlementsOf: target), let source = spec.source {
+                let specPath = try write(jsonText(spec) + "\n", layout.intermediates.appending(path: "entitlements.json"))
+                let destination = folder.appending(path: "archived-expanded-entitlements.xcent")
+                add("Process entitlements for \(target.name)", tool("info-plist", ["--spec", specPath, "--output", destination]), inputs: [specPath, source], outputs: [destination])
+                stamps.append(destination)
+            }
         }
         return stamps
     }
@@ -1499,13 +1636,21 @@ public final class Planner {
         }
     }
 
+    private func scriptRuns(_ phase: ScriptPhase, _ settings: SettingsScope) -> Bool {
+        switch options.scripts {
+        case .none: false
+        case .auto: MacTools.used(in: phase.script).isEmpty && !phase.outputPaths(settings).isEmpty
+        default: true
+        }
+    }
+
     private func planScripts(_ target: BuildTarget, _ layout: Layout, beforeSources: Bool, after: [String]) throws -> [String] {
         var stamps: [String] = []
         let settings = target.settings
         for (index, phase) in target.scripts.enumerated() where phase.beforeSources == beforeSources {
             let root = settings.string("SRCROOT")
             let inputs = phase.inputPaths(settings), outputs = phase.outputPaths(settings)
-            let macTools = MacTools.used(in: phase.script)
+            let macTools = MacTools.used(in: phase.script, settings: settings)
             switch options.scripts {
             case .none:
                 diagnostics.warn("\(target.id): script '\(phase.name)' was not run")
@@ -1529,8 +1674,10 @@ public final class Planner {
             let spec = try write(jsonText(ScriptSpec(shell: phase.shell, script: script, directory: root,
                                                      environment: environment, outputs: outputs)) + "\n", base + ".json")
             let stamp = base + ".stamp"
+            // A script often comes last in a project though it makes one of the resources. Then the copying waits for it.
+            let makesResource = after.contains { !(copiedFiles[$0] ?? []).isDisjoint(with: outputs) }
             add("Run script '\(phase.name)' for \(target.name)", tool("run-script", ["--spec", spec, "--stamp", stamp]),
-                inputs: inputs.filter { Files.exists($0) || claimedOutputs.contains($0) } + [script, spec] + stamps + after,
+                inputs: inputs.filter { Files.exists($0) || claimedOutputs.contains($0) } + [script, spec] + (makesResource ? [] : stamps + after),
                 outputs: [stamp] + outputs, always: phase.alwaysOutOfDate)
             stamps.append(stamp)
         }
@@ -1560,6 +1707,19 @@ enum MacTools {
     private static let names = ["xcrun", "xcodebuild", "xcode-select", "osascript", "plutil", "PlistBuddy", "codesign",
                                 "dsymutil", "lipo", "agvtool", "sips", "ditto", "defaults", "security", "genstrings",
                                 "otool", "install_name_tool", "actool", "ibtool", "momc", "open", "brew"]
+
+    /// Looks into the project's own shell scripts that the script starts, too. Names that are also everyday words don't count there.
+    static func used(in script: String, settings: SettingsScope) -> [String] {
+        var found = used(in: script)
+        let root = settings.string("SRCROOT")
+        for word in script.replacingOccurrences(of: "\"", with: "").split(whereSeparator: { $0.isWhitespace || $0 == ";" }) {
+            let path = settings.expand(String(word)), file = standardize(path.hasPrefix("/") ? path : root.appending(path: path))
+            guard file.hasPrefix(root + "/"), !Files.isDirectory(file), let text = try? String(contentsOfFile: file, encoding: .utf8),
+                  file.pathExtension == "sh" || (text.hasPrefix("#!") && text.prefix { $0 != "\n" }.contains("sh")) else { continue }
+            found += used(in: text).filter { !["open", "defaults", "security", "brew", "ditto"].contains($0) && !found.contains($0) }
+        }
+        return found
+    }
 
     static func used(in script: String) -> [String] {
         // Comments and messages often mention a tool without running it.

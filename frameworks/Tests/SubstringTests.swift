@@ -10,6 +10,15 @@ import FoundationAdditions
     let old = "👋 Zwei Wörter" as NSString; var ranges: [NSRange] = []; old.enumerateSubstrings(in: NSRange(location: 0, length: old.length), options: .byWords) { _, range, _, _ in ranges.append(range) }; same(ranges, [NSRange(location: 3, length: 4), NSRange(location: 8, length: 6)], "NSString")
     let values = try URL(fileURLWithPath: NSHomeDirectory()).resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]); check((values.volumeAvailableCapacityForImportantUsage ?? 0) > 0, "room")
     same(UINT64_MAX, .max, "a limit")
+    // Which encoding is it?
+    func read(_ bytes: [UInt8], _ options: [StringEncodingDetectionOptionsKey: Any]? = nil) -> (UInt, String?, Bool) {
+      var text: NSString?, lossy = ObjCBool(false); let e = NSString.stringEncoding(for: Data(bytes), encodingOptions: options, convertedString: &text, usedLossyConversion: &lossy); return (e, text.map { $0 as String }, lossy.boolValue)
+    }
+    var r = read(Array("grün".utf8), [.suggestedEncodingsKey: [String.Encoding.utf8.rawValue], .likelyLanguageKey: "en"]); same(r.0, String.Encoding.utf8.rawValue, "UTF-8"); same(r.1, "grün", "its text")
+    r = read([0xEF, 0xBB, 0xBF, 0x61]); same(r.1, "a", "no mark in the text"); r = read([0xFF, 0xFE, 0x61, 0]); same(r.0, String.Encoding.utf16.rawValue, "UTF-16"); same(r.1, "a", "UTF-16 text")
+    r = read([0x67, 0x72, 0xFC, 0x6E]); same(r.0, String.Encoding.windowsCP1252.rawValue, "Windows"); same(r.1, "grün", "Windows text"); same(r.2, false, "nothing lost")
+    r = read([0x61, 0xFF], [.suggestedEncodingsKey: [String.Encoding.utf8.rawValue], .useOnlySuggestedEncodingsKey: true, .lossySubstitutionKey: "?"]); same(r.1, "a?", "something lost"); same(r.2, true, "and says so")
+    r = read([0x61, 0xFF], [.suggestedEncodingsKey: [String.Encoding.utf8.rawValue], .useOnlySuggestedEncodingsKey: true, .allowLossyKey: false]); same(r.0, 0, "none fits"); same(r.1, nil, "no text")
     finish("Substring")
   }
 }

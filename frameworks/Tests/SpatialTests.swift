@@ -41,6 +41,9 @@ import Spatial
     check(simd_distance(Point3DFloat(p).applying(AffineTransform3DFloat(t)).vector, simd_float3(4, 2, 12)) < 1e-5, "Float types"); same(Point3D(simd_float3(1, 2, 3)), p, "from Float")
     same(try JSONDecoder().decode(Pose3D.self, from: JSONEncoder().encode(a)), a, "saved and read"); same(Set([p, p, .zero]).count, 2, "in a set")
     let mirror = ScaledPose3D(position: p, rotation: quarter, scale: -2); same(ScaledPose3D(transform: AffineTransform3D(scaledPose: mirror))?.scale, -2, "negative scale"); check(ScaledPose3D(mirror.matrix)?.isApproximatelyEqual(to: mirror) == true, "mirrored and back")
+    // Those that every shape gets from its protocol
+    same(Vector3D(x: 1, y: 2, z: 3).uniformlyScaled(by: 2), Vector3D(x: 2, y: 4, z: 6), "a vector scaled"); same(Vector3D(x: 1, y: 2, z: 3).scaledBy(x: 1, y: 2, z: 3), Vector3D(x: 1, y: 4, z: 9), "by three factors"); same(Point3DFloat(x: 3, y: 0, z: 0).unapplying(Pose3DFloat(position: Point3DFloat(x: 1, y: 0, z: 0), rotation: .identity)), Point3DFloat(x: 2, y: 0, z: 0), "a point taken back")
+    same(Size3D(width: 1, height: 2, depth: 3).unapplying(AffineTransform3D(scale: Size3D(width: 2, height: 2, depth: 2))), Size3D(width: 0.5, height: 1, depth: 1.5), "a size taken back"); check(abs(cosh(Angle2D(radians: 1)) - Foundation.cosh(1.0)) < 1e-12, "cosh")
     finish("Spatial")
   }
 }

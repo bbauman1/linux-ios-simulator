@@ -20,6 +20,21 @@ struct Books: EntityStringQuery {
 }
 struct Cups: DynamicOptionsProvider { func results() async throws -> [Int] { [1, 2, 3] } }
 
+struct Brew: LongRunningIntent, CancellableIntent {
+  static let title: LocalizedStringResource = "Brew"
+  static let ended = Ended()
+  @Parameter(title: "Forever", default: false) var forever: Bool
+  func perform() async throws -> some IntentResult & ReturnsValue<Int> {
+    progress.totalUnitCount = 10
+    let done = try await performBackgroundTask {
+      progress.completedUnitCount = 5
+      if forever { try await Task.sleep(for: .seconds(20)) }
+      return Int(progress.fractionCompleted * 100)
+    } onCancel: { Self.ended.add($0) }
+    return .result(value: done)
+  }
+}
+final class Ended: @unchecked Sendable { private let lock = NSLock(); private var all: [IntentCancellationReason] = []; func add(_ one: IntentCancellationReason) { lock.withLock { all.append(one) } }; var now: [IntentCancellationReason] { lock.withLock { all } } }
 struct LogDrink: AppIntent {
   static let title: LocalizedStringResource = "Log a drink"
   static let description = IntentDescription("Adds a drink.")
@@ -55,7 +70,7 @@ func problem(_ name: String, _ values: [String: String] = [:]) async -> String {
 
 @main struct Tests {
   static func main() async throws {
-    same(_appIntents().map { "\($0)" }, ["Broken", "LogDrink", "Next", "OpenBook"], "intents found, without the hidden one")
+    same(_appIntents().map { "\($0)" }, ["Brew", "Broken", "LogDrink", "Next", "OpenBook"], "intents found, without the hidden one")
     same(_appShortcuts().count, 2, "shortcuts")
     var r = try await _runShortcut("LogDrink", values: ["drink": "tea", "cups": "3", "note": "!"])
     same(r.dialog, "Logged 3 tea!", "by name"); same(r.value, "6", "value")
@@ -84,6 +99,10 @@ func problem(_ name: String, _ values: [String: String] = [:]) async -> String {
     OpenURLIntent._open = { opened = $0 }
     _ = try? await OpenURLIntent(link).perform()
     same(opened, link, "opening a link"); same(OpenURLIntent(link).url, link, "its link")
+    same(try? await Brew().perform().value, 50, "a long task and its progress"); same(Brew().progress.totalUnitCount, 10, "one progress for an intent that the app runs itself")
+    let slow = Brew(); slow.forever = true
+    let task = Task { try await slow.perform() }; try? await Task.sleep(for: .milliseconds(100)); task.cancel(); let stopped = await task.result
+    check((try? stopped.get()) == nil, "a cancelled task throws"); same(Brew.ended.now, [.userCancelled], "why it was cancelled")
     finish("Shortcuts")
   }
 }

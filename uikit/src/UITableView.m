@@ -94,6 +94,8 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   NSMutableArray<SIMSection *> *_sections;  // nil: not loaded
   NSMutableDictionary<NSIndexPath *, UITableViewCell *> *_cells;
   NSMutableDictionary<NSString *, NSMutableArray *> *_spare, *_spareHeaders;
+  NSMutableArray<UIView *> *_leaving;
+  BOOL _reloading;
   NSMutableDictionary<NSString *, Class> *_classes, *_headerClasses;
   NSMutableSet<NSIndexPath *> *_selected;
   NSIndexPath *_pressed;
@@ -192,7 +194,8 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 - (UITableViewCell *)simDequeue:(NSString *)i {
   if (_again && [_again.reuseIdentifier isEqual:i]) { UITableViewCell *a = _again; _again = nil; return a; }
   UITableViewCell *c = _spare[i].lastObject;
-  if (c) { [_spare[i] removeLastObject]; [c prepareForReuse]; return c; }
+  if (c) { [_spare[i] removeLastObject]; [c prepareForReuse]; [c setNeedsLayout]; [c.contentView setNeedsLayout];  // apps may have moved what constraints place
+    if (_leaving) [self simTakeBack:c]; return c; }
   if ([_classes[i] isKindOfClass:[UINib class]]) {
     for (UITableViewCell *made in [(UINib *)_classes[i] instantiateWithOwner:nil options:nil]) if ([made isKindOfClass:[UITableViewCell class]]) { made.simReuse = i; return made; }
     [NSException raise:NSInternalInconsistencyException format:@"The nib registered for %@ must hold one table view cell", i];
@@ -206,15 +209,21 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 }
 - (UITableViewHeaderFooterView *)dequeueReusableHeaderFooterViewWithIdentifier:(NSString *)i {
   UITableViewHeaderFooterView *v = _spareHeaders[i].lastObject;
-  if (v) { [_spareHeaders[i] removeLastObject]; [v prepareForReuse]; return v; }
+  if (v) { [_spareHeaders[i] removeLastObject]; [v prepareForReuse]; if (_leaving) [self simTakeBack:v]; return v; }
   if ([_headerClasses[i] isKindOfClass:[UINib class]]) {
     for (UITableViewHeaderFooterView *made in [(UINib *)_headerClasses[i] instantiateWithOwner:nil options:nil]) if ([made isKindOfClass:[UITableViewHeaderFooterView class]]) { made.simReuse = i; return made; }
     [NSException raise:NSInternalInconsistencyException format:@"The nib registered for %@ must hold one header or footer view", i];
   }
   return _headerClasses[i] ? [[_headerClasses[i] alloc] initWithReuseIdentifier:i] : nil;
 }
+// As on iOS, what reloadData throws out stays in the view until the next layout, so that code which runs right after it still finds the old
+// rows among the subviews (SkeletonView clears its placeholders from them). Cells hear prepareForReuse while they are still there.
+// Measured on iOS 18.0 and 27.2.
+- (void)simLeave:(UIView *)v { if (_reloading) [_leaving addObject:v]; else [v removeFromSuperview]; }
+- (void)simTakeBack:(UIView *)v { [_leaving removeObjectIdenticalTo:v]; [v removeFromSuperview]; }
+- (void)simSendAway { for (UIView *v in _leaving) [v removeFromSuperview]; _leaving = nil; }
 - (void)simRecycle:(UITableViewCell *)c at:(NSIndexPath *)p {
-  [c removeFromSuperview];
+  [self simLeave:c];
   [_swipe forget:c];
   if (c.reuseIdentifier) {
     if (!_spare[c.reuseIdentifier]) _spare[c.reuseIdentifier] = [NSMutableArray new];
@@ -223,7 +232,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   if (p && [self.simAsked respondsToSelector:@selector(tableView:didEndDisplayingCell:forRowAtIndexPath:)]) [self.simAsked tableView:self didEndDisplayingCell:c forRowAtIndexPath:p];
 }
 - (void)simRecycleHeader:(UIView *)v {
-  [v removeFromSuperview];
+  if (v) [self simLeave:v];
   NSString *i = [v isKindOfClass:[UITableViewHeaderFooterView class]] ? ((UITableViewHeaderFooterView *)v).reuseIdentifier : nil;
   if (!i) return;
   if (!_spareHeaders[i]) _spareHeaders[i] = [NSMutableArray new];
@@ -246,9 +255,12 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 - (CGFloat)simTitleSide { return SIMSystemVersion() < 26 ? 0 : self.simSide; }
 - (void)reloadData {
   _simPlaceholders = nil;
+  _reloading = self.window != nil;
+  if (!_leaving) _leaving = [NSMutableArray new];
   for (NSIndexPath *p in _cells.allKeys) [self simRecycle:_cells[p] at:p];
   [_cells removeAllObjects];
   for (SIMSection *s in _sections) { [self simRecycleHeader:s->headerView]; [self simRecycleHeader:s->footerView]; }
+  _reloading = NO;
   _sections = nil;
   [_ahead removeAllObjects];
   [_selected removeAllObjects];
@@ -433,6 +445,10 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 - (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUITableView]; }]; }
 - (void)simPlaceUITableView {
   [super layoutSubviews];
+  [self simPlaceRows];
+  if (!_placing) [self simSendAway];  // a cell that is being made ready can lay out its list again
+}
+- (void)simPlaceRows {
   if (self.bounds.size.width <= 0) return;
   CGFloat width = self.simRowWidth;
   if (_width != width) {
@@ -454,7 +470,13 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   }
   [self simPosition];
 }
+// As on iOS, the app's code for a cell runs outside of any animation, also in a list that grows inside one.
 - (UITableViewCell *)simMakeCell:(NSIndexPath *)p {
+  __block UITableViewCell *c;
+  [UIView performWithoutAnimation:^{ c = [self simPrepareCell:p]; }];
+  return c;
+}
+- (UITableViewCell *)simPrepareCell:(NSIndexPath *)p {
   UITableViewCell *c = [self.simSource tableView:self cellForRowAtIndexPath:p];
   if (!c) [NSException raise:NSInternalInconsistencyException format:@"UITableView (%@) failed to obtain a cell from its dataSource (%@)", self, self.simSource];
   c.simTable = self;
@@ -595,7 +617,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 - (void)simStyle:(UITableViewCell *)c row:(NSInteger)r of:(SIMSection *)s {
   BOOL last = r == s->count - 1, inset = _style == UITableViewStyleInsetGrouped;
   // iOS 18 also draws a line under each header of a plain table, and above its very first row.
-  c.simTopSeparator = r == 0 && (s->headerView || s == _sections.firstObject) && !self.simGrouped && _separatorStyle != UITableViewCellSeparatorStyleNone && SIMSystemVersion() < 26;
+  c.simTopSeparator = r == 0 && (s->headerView || s == _sections.firstObject) && !self.simGrouped && _separatorStyle != UITableViewCellSeparatorStyleNone && (SIMSystemVersion() < 26 || _simStartsWithLine);
   c.simSeparatorHidden = _separatorStyle == UITableViewCellSeparatorStyleNone || (inset && last);
   if (!inset) return;
   c.layer.cornerRadius = r == 0 || last ? (SIMSystemVersion() >= 26 ? 26 : 10) : 0;
@@ -657,7 +679,11 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   UIView *v = s >= 0 && s < (NSInteger)_sections.count ? _sections[s]->headerView : nil;
   return v.superview && [v isKindOfClass:[UITableViewHeaderFooterView class]] ? (UITableViewHeaderFooterView *)v : nil;  // others have it from their delegate
 }
-- (NSArray *)indexPathsForVisibleRows { return [_cells.allKeys sortedArrayUsingSelector:@selector(compare:)]; }
+// After reloadData they are the new rows at once, unlike in a collection view (measured on iOS 18.0 and 27.2).
+- (NSArray *)indexPathsForVisibleRows {
+  if (_leaving && !_reloading && !_placing && !_updating && self.window) [self simPlaceUITableView];
+  return [_cells.allKeys sortedArrayUsingSelector:@selector(compare:)];
+}
 - (NSArray *)visibleCells { NSMutableArray *a = [NSMutableArray new]; for (NSIndexPath *p in self.indexPathsForVisibleRows) [a addObject:_cells[p]]; return a; }
 - (void)scrollToRowAtIndexPath:(NSIndexPath *)p atScrollPosition:(UITableViewScrollPosition)at animated:(BOOL)a {
   [self layoutIfNeeded];
@@ -944,7 +970,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 
 #pragma mark Placeholders
 - (id<UITableViewDataSource>)simSource { id<UITableViewDataSource> d = _dataSource; return _simPlaceholders ? [_simPlaceholders sourceFor:d] : d; }
-- (id<UITableViewDelegate>)simAsked { id<UITableViewDelegate> d = self.delegate; return _simPlaceholders ? [_simPlaceholders delegateFor:d] : d; }
+- (id<UITableViewDelegate>)simAsked { id<UITableViewDelegate> d = self.simDelegate; return _simPlaceholders ? [_simPlaceholders delegateFor:d] : d; }
 - (BOOL)hasUncommittedUpdates { return _nesting > 0 || _simPlaceholders; }
 - (NSIndexPath *)dataSourceIndexPathForPresentationIndexPath:(NSIndexPath *)p { return p && _simPlaceholders ? [_simPlaceholders told:p] : p; }
 - (NSIndexPath *)presentationIndexPathForDataSourceIndexPath:(NSIndexPath *)p { return p && _simPlaceholders ? [_simPlaceholders shown:p] : p; }

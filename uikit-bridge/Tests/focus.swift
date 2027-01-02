@@ -29,13 +29,16 @@ struct Content: View {
     }
 }
 @MainActor func run() async {
-    var failures = 0, isUp = false
+    var failures = 0, isUp = false, said: [AnyHashable: Any]?
     for (name, up) in [(UIResponder.keyboardWillShowNotification, true), (UIResponder.keyboardWillHideNotification, false)] {
-        NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { _ in isUp = up }
+        NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { isUp = up; said = $0.userInfo }
     }
     func check(_ name: String, _ ok: Bool) { if !ok { failures += 1; print("FAILED \(name): \(now() as Any) \(text.isFirstResponder) \(page.field.isFirstResponder)") } }
     func turn() async { try? await Task.sleep(nanoseconds: 200_000_000) }
     await turn(); check("focused as it appears", text.isFirstResponder && now() == 1)
+    // As apps read them: the numbers can be cast to any number type.
+    let curve = said?[UIResponder.keyboardAnimationCurveUserInfoKey], length = said?[UIResponder.keyboardAnimationDurationUserInfoKey]
+    check("the keyboard's numbers", curve as? UInt == 7 && curve as? Int == 7 && curve as? NSNumber == 7 && length is TimeInterval && length as? CGFloat != nil && said?[UIResponder.keyboardIsLocalUserInfoKey] as? Bool == true)
     text.insertText("typed"); check("typing", text.text == "typed")
     set(2); await turn(); check("moves on", page.field.isFirstResponder && !text.isFirstResponder && now() == 2)
     set(nil); await turn(); check("gives it up", !page.field.isFirstResponder && !text.isFirstResponder && now() == nil)
@@ -49,6 +52,20 @@ struct Content: View {
     func keyboard(_ v: UIView) -> Bool? { v.isFirstResponder ? (v as? any _SIMTypedText)?._keyboardWanted.isDark : v.subviews.lazy.compactMap(keyboard).first }
     set(4); await turn(); check("a dark keyboard for a dark field", keyboard(text.window!) == true)
     set(5); await turn(); check("and a light one again", keyboard(text.window!) == false)
+    // The search key is off while a search field is empty.
+    final class Query: ObservableObject { @Published var text = "" }
+    struct Search: View {
+        @ObservedObject var query: Query
+        var body: some View { NavigationStack { Text("Page").searchable(text: $query.text, isPresented: .constant(true)) } }
+    }
+    let query = Query(), window = text.window!, old = window.rootViewController
+    func typed(_ v: UIView) -> UIView? { v.isFirstResponder ? v : v.subviews.lazy.compactMap(typed).first }
+    window.rootViewController = UIHostingController(rootView: Search(query: query)); await turn(); await turn()
+    let wanted = typed(window).flatMap { $0 as? any _SIMTypedText }
+    check("a search field wants text first", wanted?._keyboardWanted.needsText == true && (wanted as? any UIKeyInput)?.hasText == false)
+    (wanted as? any UIKeyInput)?.insertText("a"); await turn()
+    check("and has it then", query.text.lowercased() == "a" && (wanted as? any UIKeyInput)?.hasText == true)
+    window.rootViewController = old
     print(failures == 0 ? "focus: all passed" : "\(failures) failed"); exit(failures == 0 ? 0 : 1)
 }
 @main struct Test: App { var body: some Scene { WindowGroup { Content() } } }

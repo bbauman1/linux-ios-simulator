@@ -15,6 +15,21 @@ final class Memory { var bytes: [CChar] = [], at = 0, closed = false }
     return String(cString: value)
   }
   static func main() {
+    do { // Files
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path; try! FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true); defer { try? FileManager.default.removeItem(atPath: folder) }
+    let one = folder + "/one", two2 = folder + "/two", read = { (path: String) in try? String(contentsOfFile: path, encoding: .utf8) }
+    try! "1".write(toFile: one, atomically: true, encoding: .utf8); try! "2".write(toFile: two2, atomically: true, encoding: .utf8)
+    check(renamex_np(one, two2, UInt32(RENAME_EXCL)) == -1 && errno == EEXIST && read(one) == "1", "renames only if nothing is there")
+    same(renamex_np(one, two2, UInt32(RENAME_SWAP)), 0, "swap"); same([read(one), read(two2)], ["2", "1"], "swapped"); same(renamex_np(one, folder + "/three", UInt32(RENAME_EXCL)), 0, "a free name"); same(read(folder + "/three"), "2", "renamed")
+    same(copyfile(two2, one, nil, copyfile_flags_t(COPYFILE_ALL | COPYFILE_EXCL)), 0, "copyfile"); same(read(one), "1", "copied"); same(clonefile(two2, one, 0), -1, "no clone over a file")
+    let fd = open(one, O_RDWR); same(fcntl(fd, F_FULLFSYNC), 0, "F_FULLFSYNC"); same(fcntl(fd, F_NOCACHE, 1), 0, "F_NOCACHE"); check(fcntl(fd, F_GETFL) >= 0, "Linux's own still work")
+    var place = [CChar](repeating: 0, count: Int(MAXPATHLEN)); same(fcntl(fd, F_GETPATH, &place), 0, "F_GETPATH"); check(String(cString: place).hasSuffix("/one"), "its path"); close(fd)
+    var before = stat(), after = stat(); stat(one, &before); let times = [timespec(tv_sec: 5, tv_nsec: 0), timespec(tv_sec: 0, tv_nsec: Int(UTIME_OMIT))]; same(utimensat(AT_FDCWD, one, times, 0), 0, "utimensat"); stat(one, &after)
+    check(after.st_atimespec.tv_sec == 5 && after.st_mtimespec.tv_sec == before.st_mtimespec.tv_sec && after.st_flags & UInt32(SF_DATALESS) == 0, "only the time of reading")
+    let list: UnsafeMutablePointer<DIR> = opendir(folder); var names: Set<String> = []; while let entry = readdir(list) { names.insert(withUnsafeBytes(of: entry.pointee.d_name) { String(cString: $0.bindMemory(to: CChar.self).baseAddress!) }) }
+    same(names, [".", "..", "one", "two", "three"], "a folder"); same(closedir(list), 0, "closed"); check(chflags(one, 0) == 0 && chflags(one, UInt32(UF_HIDDEN)) == -1, "flags")
+    }
+
     // sysctl
     same(text("hw.machine"), "x86_64", "hw.machine")
     same(text("kern.ostype"), "Darwin", "kern.ostype")
@@ -78,6 +93,12 @@ final class Memory { var bytes: [CChar] = [], at = 0, closed = false }
     defer { unlink(path) }
     var status = stat(); same(stat(path, &status), 0, "stat")
     check(abs(status.st_mtimespec.tv_sec - time(nil)) < 5 && status.st_birthtimespec.tv_sec <= status.st_mtimespec.tv_sec, "st_mtimespec")
+    let opened = open(path, O_RDONLY); var name = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+    same(name.withUnsafeMutableBufferPointer { fcntl(opened, F_GETPATH, $0.baseAddress!) }, 0, "the path of an open file")
+    same(name.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }, URL(fileURLWithPath: path).resolvingSymlinksInPath().path, "its path")
+    let sender = socket(AF_INET, SOCK_STREAM, 0); var hints = addrinfo(); hints.ai_socktype = SOCK_DGRAM; hints.ai_flags = AI_DEFAULT
+    check(sender >= 0 && close(sender) == 0 && hints.ai_socktype == 2, "kinds of sockets are numbers")
+    check(fcntl(opened, F_GETFL) >= 0 && close(opened) == 0, "fcntl")
     if setxattr(path, "com.example.a", "hello", 5, 0, 0) == 0 {
       var value = [UInt8](repeating: 0, count: 10)
       same(getxattr(path, "com.example.a", &value, 10, 0, 0), 5, "attribute size")
@@ -126,6 +147,10 @@ final class Memory { var bytes: [CChar] = [], at = 0, closed = false }
     same(OSSwapInt32(0x01020304), 0x04030201, "swap bytes")
     "find me".withCString { text in check(strnstr(text, "me", 7) == text + 5 && strnstr(text, "me", 6) == nil, "strnstr") }
     check(malloc_size(malloc(100)) >= 100, "malloc_size")
+    check(timingsafe_bcmp("abcd", "abcd", 4) == 0 && timingsafe_bcmp("abcd", "abce", 4) != 0 && timingsafe_bcmp("abcd", "abce", 3) == 0, "timingsafe_bcmp")
+    var heap = malloc_statistics_t(); malloc_zone_statistics(malloc_default_zone(), &heap); let heapBefore = heap.size_in_use
+    let big = malloc(1 << 20); malloc_zone_statistics(malloc_default_zone(), &heap); free(big)
+    check(heap.size_in_use >= heapBefore + 1 << 20 && heap.size_allocated >= heap.size_in_use, "malloc_zone_statistics")
     var hits: Int32 = 1; same(OSAtomicIncrement32(&hits), 2, "atomic, with both modules"); same(NSEC_PER_SEC / 1000, 1_000_000, "nanoseconds")
     let images = (0..<_dyld_image_count()).map { String(cString: _dyld_get_image_name($0)) }
     check(images.first?.hasSuffix("/test") == true && images.contains { $0.contains("Darwin.so") } && _dyld_get_image_name(100_000) == nil, "loaded images")
@@ -148,6 +173,8 @@ final class Memory { var bytes: [CChar] = [], at = 0, closed = false }
     free(text)
     check(access(folder, F_OK) == 0, "access")
     try? FileManager.default.removeItem(atPath: folder)
+    let hints = addrinfo(ai_flags: 0, ai_family: AF_INET, ai_socktype: 1, ai_protocol: 0, ai_addrlen: 0, ai_canonname: nil, ai_addr: nil, ai_next: nil)
+    check(hints.ai_family == AF_INET && hints.ai_socktype == 1 && hints.ai_addr == nil, "addrinfo in Apple's order")
 #endif
     finish("Darwin")
   }

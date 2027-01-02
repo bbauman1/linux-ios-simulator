@@ -1,4 +1,9 @@
 #pragma once
+// Signal, vector and matrix functions, which Objective-C apps get from the Swift module. Swift has its own.
+#if !defined(__swift__) && __has_include(<Accelerate/vDSP.h>)
+#include <Accelerate/vDSP.h>
+#endif
+#ifdef __OBJC__  // as Core Graphics' header here
 // The vImage functions for 8-bit, 4-channel images that apps use to shrink, blur and tint. Clean room, from public documentation.
 #include <CoreFoundation/CoreFoundation.h>
 #include <CoreGraphics/CoreGraphics.h>
@@ -8,7 +13,7 @@ typedef uint32_t vImage_Flags;
 typedef uint8_t Pixel_8888[4];
 typedef struct vImage_Buffer { void *data; vImagePixelCount height, width; size_t rowBytes; } vImage_Buffer;
 enum { kvImageNoFlags = 0, kvImageLeaveAlphaUnchanged = 1, kvImageCopyInPlace = 2, kvImageBackgroundColorFill = 4, kvImageEdgeExtend = 8, kvImageDoNotTile = 16, kvImageHighQualityResampling = 32,
-       kvImageTruncateKernel = 64, kvImageGetTempBufferSize = 128, kvImageNoAllocate = 512 };
+       kvImageTruncateKernel = 64, kvImageGetTempBufferSize = 128, kvImagePrintDiagnosticsToConsole = 256, kvImageNoAllocate = 512 };
 enum { kvImageNoError = 0, kvImageRoiLargerThanInputBuffer = -21766, kvImageInvalidKernelSize = -21767, kvImageInvalidEdgeStyle = -21768, kvImageMemoryAllocationError = -21771, kvImageNullPointerArgument = -21772, kvImageInvalidParameter = -21773,
        kvImageBufferSizeMismatch = -21774, kvImageUnknownFlagsBit = -21775, kvImageInvalidImageFormat = -21778 };
 typedef struct vImage_CGImageFormat { uint32_t bitsPerComponent, bitsPerPixel; CGColorSpaceRef colorSpace; CGBitmapInfo bitmapInfo; uint32_t version; const CGFloat *decode; CGColorRenderingIntent renderingIntent; } vImage_CGImageFormat;
@@ -81,6 +86,7 @@ CF_EXPORT vImage_Error vImageHistogramCalculation_ARGB8888(const vImage_Buffer *
 CF_EXPORT vImage_Error vImageConvert_BGRA8888toRGB565(const vImage_Buffer *src, const vImage_Buffer *dst, vImage_Flags flags);
 CF_EXPORT vImage_Error vImageConvert_RGB565toBGRA8888(Pixel_8 alpha, const vImage_Buffer *src, const vImage_Buffer *dst, vImage_Flags flags);
 
+#if defined(__swift__) || !__has_include(<Accelerate/vDSP.h>)
 // vDSP: Fourier transforms. Swift's Accelerate module has the simple vector functions and the names for lengths and strides.
 #ifndef __swift__
 typedef unsigned long vDSP_Length;
@@ -103,3 +109,5 @@ CF_EXPORT void vDSP_ztoc(const DSPSplitComplex *z, long iz, DSPComplex *c, long 
 CF_EXPORT void vDSP_zvabs(const DSPSplitComplex *a, long ia, float *c, long ic, unsigned long n);
 CF_EXPORT void vDSP_zvmags(const DSPSplitComplex *a, long ia, float *c, long ic, unsigned long n);
 CF_EXPORT void vDSP_hann_window(float *c, unsigned long n, int flags);
+#endif
+#endif

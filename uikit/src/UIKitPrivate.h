@@ -42,10 +42,16 @@ extern UICommand *SIMValidated(UICommand *command);
 /// Runs the key command for a key that no text input took. Keys are named as in simlink.h, or are one character.
 extern UIResponder *SIMKeyResponder(void);  // who gets keys first
 extern BOOL SIMPressKey(NSString *key, UIKeyModifierFlags flags);
+extern BOOL SIMPressSwiftUIKey(NSString *key, UIKeyModifierFlags flags);
+@interface UIView (SIMSwiftUIKeys)
+- (BOOL)simPressKeyNamed:(NSString *)name;  // only views that show SwiftUI have it
+@end
 /// Sends a press up the responder chain. NO when the first responder kept the key for itself.
 extern BOOL SIMSendPress(NSString *key, UIKeyModifierFlags flags);
 typedef NS_ENUM(NSInteger, SIMUndoStep) { SIMUndoRegister, SIMUndoForget, SIMUndoBack, SIMUndoAgain };
 extern BOOL SIMUndo(UIResponder *r, SIMUndoStep step, NSString *name, dispatch_block_t run);
+/// Hands what is on the pasteboard to a responder with a `pasteConfiguration`, or only asks whether it takes that.
+extern BOOL SIMPasteItems(UIResponder *r, BOOL paste);
 @protocol SIMUndoableText
 - (NSAttributedString *)simUndoText;
 - (NSRange)simUndoSelection;
@@ -116,16 +122,20 @@ extern UIColor *SIMOffOnGlass(UIColor *tint, UITraitCollection *t);
 @class UITabBarItem, UITab, UITabBarController;
 extern CGFloat SIMTopRow(void);
 #define SIMTopTabsRow SIMTopRow()
+NSString *SIMSpokenSymbol(UIImage *image);  // for buttons without a name
 @interface SIMTopTabs : UIView
 - (void)showItems:(NSArray<UITabBarItem *> *)items icons:(NSArray<UITabBarItem *> *)icons;  // those without their names
 @property(nonatomic) UITabBarItem *selectedItem;
 @property(nonatomic, copy) void (^tapped)(UITabBarItem *item);
 @property(nonatomic, copy) dispatch_block_t toggle;  // opens the sidebar; nil without one
+@property(nonatomic, copy) dispatch_block_t moved;   // the capsule with the tabs starts at another place
+@property(nonatomic, readonly) CGFloat simStart;
 @end
 @interface SIMTabSidebar : UIView
 @property(class, nonatomic, readonly) CGFloat width;
 @property(nonatomic) BOOL covers;  // lies over the page
 - (void)showTabs:(NSArray<UITab *> *)tabs selected:(UITab *)selected;
+- (void)simForget;  // makes the rows again next time, also where the tabs are the same
 @property(nonatomic, weak) UITabBarController *owner;
 - (void)simEnds;  // the views above, below and at the bottom changed
 - (void)simScrollTo:(CGFloat)y animated:(BOOL)animated;
@@ -143,7 +153,9 @@ extern CGFloat SIMTopRow(void);
 - (void)hide:(int)column;
 - (void)next;
 - (BOOL)shows:(int)column;
-- (CGFloat)widthOf:(int)column;
+- (CGFloat)widthOf:(int)column;  // 3 is the one on the right
+@property(nonatomic) BOOL inspects;
+- (void)setInspects:(BOOL)on animated:(BOOL)animated;
 @property(nonatomic) NSInteger chosen;  // a UISplitViewControllerDisplayMode, or 0 for the split view's own wish
 @property(nonatomic, readonly) NSInteger mode, behavior;
 - (void)setChosen:(NSInteger)mode animated:(BOOL)animated;
@@ -170,6 +182,7 @@ extern BOOL SIMInFloatingColumn(UIView *view);
 @property(nonatomic, copy) void (^simToggle)(void);  // shows and hides the columns of a split view
 @property(nonatomic) BOOL simTallRow;                  // as high as the row of the tabs, which are in a sidebar now
 @property(nonatomic) BOOL simUnderTabs;                // tabs are in the middle of its row, instead of the title
+@property(nonatomic, readonly) BOOL simTabsAway;       // a search field takes their place now
 @end
 @interface SIMGlassView : UIView
 - (instancetype)initWithKind:(SrGlass)kind;
@@ -256,6 +269,7 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
   NSMutableArray<UILayoutGuide *> *_guides;
   UILayoutPriority _hugging[2], _compression[2];
   BOOL _translates, _used, _needsUpdate, _hasSolved;
+  BOOL _wasAsked;  // for its constraints, at least once
   BOOL _dirty;    // on a root: solve again
   BOOL _alone;    // on a root: has been solved as one
   CGPoint _between;  // and how far it lay from a whole pixel then
@@ -299,6 +313,7 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 /// Content depends on size, so a resize must redraw.
 @property(nonatomic, readonly) BOOL simRedrawsOnResize;
 - (void)simSetWindow:(UIWindow *)window;
+- (void)simLeaveReleasedWindow:(UIViewController *)page;
 - (BOOL)simFocusInWindow;  // takes the keyboard once it is in a window, and returns NO
 /// Notices a new light or dark setting, here and below.
 - (void)simUpdateTraits;
@@ -374,6 +389,7 @@ void SIMTraitsChanged(id<UITraitEnvironment> who, UITraitCollection *old, UITrai
 /// The scroll view that fills a controller's view, if any.
 UIScrollView *SIMScrollOf(UIViewController *c);
 @interface UIScrollView () <SIMFrameClient, UIGestureRecognizerDelegate>
+@property(nonatomic, readonly) id simDelegate;  // the stored one: apps override `delegate` to hide a delegate of their own, which is still asked
 /// Something inside is tied to what stays in place, such as the safe area, and is placed again on each move.
 @property(nonatomic) BOOL simHasPinned;
 /// Moves back at once when the content has become too short for the offset.
@@ -416,6 +432,9 @@ void SIMDrawSpokes(CGContextRef c, CGFloat inner, CGFloat outer, CGFloat width, 
 - (void)simChanged;
 @end
 @interface UITabBarController () <SIMBarOwner>
+@property(nonatomic, readonly) BOOL simTopShows;        // its tabs are at the top of a wide window
+- (void)simShowTabs;
+@property(nonatomic, readonly) CGFloat simTabsStart;     // where those begin, or 0
 @property(nonatomic, readonly) CGFloat simBarHeight;  // without the home indicator's space
 @property(nonatomic, readonly) BOOL simBarAway;
 /// Puts the bar into a page that is about to move, and back again.
@@ -468,6 +487,8 @@ extern id SIMDropPlaceholder(UIScrollView *list, SIMPlaceholders *places, UIDrag
 - (BOOL)simHoldsItemAt:(CGPoint)point;
 @end
 @interface UITableView ()
+/// Whether a plain table has a line above its first row on iOS 26 too, as the list of the More tab does.
+@property(nonatomic) BOOL simStartsWithLine;
 /// Placeholders for what was dropped; nil unless there are some. See UIDropPlaceholder.m.
 @property(nonatomic, strong, nullable) SIMPlaceholders *simPlaceholders;
 /// Makes room for a dragged item that starts at `path`; `simGapTo:` gives where it would land.
@@ -681,6 +702,7 @@ extern NSDictionary *SIMStyling(NSAttributedString *text, NSDictionary *typing, 
 extern void SIMListenForBanners(void);
 extern UIWindow *_Nullable SIMQuestionWindow(void);
 extern void SIMShowQuestion(NSString *title, NSString *message, NSString *refuse, NSString *allow, void (^answer)(BOOL allowed));
+extern void SIMShowReview(void (^answer)(NSInteger stars));  // 0 without a rating
 /// The status bar, see SIMStatusBar.m.
 extern void SIMStatusBarChanged(void);  // the app is asked again before the next frame
 extern void SIMUpdateStatusBar(CALayer *screen);
@@ -709,6 +731,7 @@ static inline BOOL SIMKeyboardIsNumeric(UIKeyboardType t) { return t == UIKeyboa
 @property(nonatomic) BOOL simFloats;
 /// In a tab bar that turns into the field (iOS 27): narrower space before the close button above the keyboard.
 @property(nonatomic) BOOL simTight;
+@property(nonatomic) BOOL simNoClose;  // iOS 27, in place of an iPad's tabs: no button to end it, the keyboard does
 /// The round search button the field grows out of and shrinks back into, in its coordinates. CGRectNull once it is a field.
 @property(nonatomic) CGRect simButton;
 /// The tab bar controller moves it back into the button; the navigation bar leaves it alone.
@@ -879,7 +902,12 @@ void SIMRoundCorners(UIView *_Nonnull v);
 void SIMMovedCorners(UIView *_Nonnull v);
 /// The first words in a view.
 NSString *_Nullable SIMFirstText(UIView *_Nonnull v);
+/// The image as bars, tabs and segments show it: in their own color, unless it asks to keep its colors.
+static inline UIImage *_Nullable SIMTinted(UIImage *_Nullable i) {
+  return i && !i.symbolImage && i.renderingMode == UIImageRenderingModeAutomatic ? [i imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate] : i;
+}
 @interface UISplitViewController (SIMPages)
+- (void)simTellColumn:(UISplitViewControllerColumn)column shows:(BOOL)shows did:(BOOL)did;
 @property(nonatomic, readonly) BOOL simCarriesPages;
 @end
 

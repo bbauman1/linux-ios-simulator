@@ -48,6 +48,3 @@ extension NWPath {
 extension NWPathMonitor {
   public static let ethernetChannel: NWPathMonitor = NWPathMonitor()
 }
-extension BonjourListenerProvider {
-  public var service: NWListener.Service { _missing() }
-}

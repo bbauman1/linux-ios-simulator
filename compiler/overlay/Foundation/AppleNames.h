@@ -25,6 +25,19 @@
 #import <Foundation/NSTimer.h>
 #import <Foundation/NSUndoManager.h>
 
+// Which iOS versions have a name. Everything here is new enough.
+#ifndef NS_EXTENSION_UNAVAILABLE_IOS
+#define NS_AVAILABLE_IOS(...)
+#define NS_CLASS_AVAILABLE_IOS(...)
+#define NS_ENUM_AVAILABLE_IOS(...)
+#define NS_DEPRECATED_IOS(...)
+#define NS_EXTENSION_UNAVAILABLE_IOS(...)
+#endif
+enum {  // newer than GNUstep's
+  NSURLErrorBackgroundSessionRequiresSharedContainer = -995, NSURLErrorBackgroundSessionInUseByAnotherProcess = -996, NSURLErrorBackgroundSessionWasDisconnected = -997,
+  NSURLErrorAppTransportSecurityRequiresSecureConnection = -1022, NSURLErrorFileOutsideSafeArea = -1104,
+};
+
 #ifndef FOUNDATION_EXTERN
 #define FOUNDATION_EXTERN FOUNDATION_EXPORT
 #endif
@@ -125,6 +138,21 @@ typedef NS_OPTIONS(NSUInteger, NSAttributedStringEnumerationOptions) {
 - (void)cancelByProducingResumeData:(void (^)(NSData *_Nullable resumeData))completionHandler __attribute__((swift_name("cancel(byProducingResumeData:)")));
 @end
 
+@interface NSURLSession (AppleNames)
+/// Made for code that passes the call on. Nothing here talks over a bare connection, so the task ends with "unsupported URL".
+- (NSURLSessionStreamTask *)streamTaskWithHostName:(NSString *)hostname port:(NSInteger)port __attribute__((swift_name("streamTask(withHostName:port:)")));
+@end
+
+/// Where an answer came from
+typedef NS_ENUM(NSInteger, NSURLSessionTaskMetricsResourceFetchType) {
+  NSURLSessionTaskMetricsResourceFetchTypeUnknown, NSURLSessionTaskMetricsResourceFetchTypeNetworkLoad,
+  NSURLSessionTaskMetricsResourceFetchTypeServerPush, NSURLSessionTaskMetricsResourceFetchTypeLocalCache
+} __attribute__((swift_name("NSURLSessionTaskMetrics.ResourceFetchType")));
+
+@interface NSExpression (AppleNames)
++ (NSExpression *)expressionForConditional:(NSPredicate *)predicate trueExpression:(NSExpression *)trueExpression falseExpression:(NSExpression *)falseExpression;
+@end
+
 /// The times of one request. Only its start and end are measured.
 __attribute__((swift_name("URLSessionTaskTransactionMetrics"))) GS_EXPORT_CLASS
 @interface NSURLSessionTaskTransactionMetrics : NSObject
@@ -138,6 +166,12 @@ __attribute__((swift_name("URLSessionTaskTransactionMetrics"))) GS_EXPORT_CLASS
 @property(readonly, getter=isCellular) BOOL cellular;
 @property(readonly, getter=isExpensive) BOOL expensive;
 @property(readonly, getter=isConstrained) BOOL constrained;
+@property(readonly, getter=isMultipath) BOOL multipath;
+@property(readonly) NSURLSessionTaskMetricsResourceFetchType resourceFetchType;
+/// Only the bodies are counted.
+@property(readonly) int64_t countOfRequestHeaderBytesSent, countOfRequestBodyBytesSent, countOfRequestBodyBytesBeforeEncoding,
+    countOfResponseHeaderBytesReceived, countOfResponseBodyBytesReceived, countOfResponseBodyBytesAfterDecoding;
+@property(copy, readonly, nullable) NSString *localAddress, *remoteAddress;
 @end
 __attribute__((swift_name("URLSessionTaskMetrics"))) GS_EXPORT_CLASS
 @interface NSURLSessionTaskMetrics : NSObject
@@ -172,7 +206,9 @@ enum { NSDataWritingWithoutOverwriting = 2, NSDataWritingFileProtectionNone = 0x
 @property(readonly, copy, nullable) NSError *error;
 @end
 // Older code asks these for the system's version. As in FoundationAdditions, Foundation is the one of iOS 18.
-static const double NSFoundationVersionNumber = 3208.0;
+static const double NSFoundationVersionNumber __attribute__((unused)) = 3208.0;
+#define NSFoundationVersionNumber_iOS_6_0 993.00
+#define NSFoundationVersionNumber_iOS_6_1 993.00
 #define NSFoundationVersionNumber_iOS_7_0 1047.20
 #define NSFoundationVersionNumber_iOS_7_1 1047.25
 #define NSFoundationVersionNumber_iOS_8_0 1140.11
@@ -191,6 +227,8 @@ enum { NSOperationQualityOfServiceUserInteractive = NSQualityOfServiceUserIntera
 - (nullable id)decodeTopLevelObjectForKey:(NSString *)key error:(NSError *_Nullable *_Nullable)error;
 @end
 FOUNDATION_EXPORT NSString *const NSKeyedArchiveRootObjectKey;
+/// What failed, as one sentence
+FOUNDATION_EXPORT NSString *const NSLocalizedFailureErrorKey;
 typedef struct { NSInteger majorVersion, minorVersion, patchVersion; } NSOperatingSystemVersion;
 @interface NSProcessInfo (AppleNames)
 /// The iOS version that UIKit shows apps, or 18.0 without UIKit.
@@ -230,6 +268,9 @@ typedef struct __attribute__((objc_bridge(id))) __SecTrust *SecTrustRef;
 + (NSURLCredential *)credentialForTrust:(nullable SecTrustRef)trust;
 @end
 #else
+@interface NSCoder (AppleNames)  // implemented in AppleNames.m, because Swift can't catch the exceptions
+- (nullable id)decodeTopLevelObjectForKey:(nonnull NSString *)key error:(NSError *_Nullable *_Nullable)error;
+@end
 // Swift's Data.ReadingOptions and WritingOptions are types of the Swift module, which a header can't name.
 typedef NSUInteger NSDataReadingOptions, NSDataWritingOptions;
 #endif
@@ -266,6 +307,8 @@ extern NSNotificationName const NSUndoManagerDidCloseUndoGroupNotification;
 #include <sys/xattr.h>
 #include <syslog.h>
 #include <termios.h>
+// Objective-C code doesn't get <termios.h> from Apple's Foundation, and names things B0 (a filter's first number).
+#undef B0
 #include <time.h>
 #include <unistd.h>
 #include <utime.h>
@@ -288,6 +331,18 @@ extern NSNotificationName const NSUndoManagerDidCloseUndoGroupNotification;
 #define __nullable _Nullable
 #define __null_unspecified _Null_unspecified
 
+// Property lists that say why they can't be read or written
+@interface NSDictionary (SIMListErrors)
++ (nullable instancetype)dictionaryWithContentsOfURL:(nonnull NSURL *)url error:(NSError *_Nullable *_Nullable)error;
+- (nullable instancetype)initWithContentsOfURL:(nonnull NSURL *)url error:(NSError *_Nullable *_Nullable)error;
+- (BOOL)writeToURL:(nonnull NSURL *)url error:(NSError *_Nullable *_Nullable)error;
+@end
+@interface NSArray (SIMListErrors)
++ (nullable instancetype)arrayWithContentsOfURL:(nonnull NSURL *)url error:(NSError *_Nullable *_Nullable)error;
+- (nullable instancetype)initWithContentsOfURL:(nonnull NSURL *)url error:(NSError *_Nullable *_Nullable)error;
+- (BOOL)writeToURL:(nonnull NSURL *)url error:(NSError *_Nullable *_Nullable)error;
+@end
+
 @interface NSOperation (AppleNames)
 @property(copy, nullable) NSString *name;
 @end
@@ -305,7 +360,7 @@ FOUNDATION_EXPORT void objc_msgSendSuper_stret(struct objc_super *super, SEL sel
 NS_ASSUME_NONNULL_BEGIN
 @interface NSObject (NSErrorRecoveryAttempting)
 - (BOOL)attemptRecoveryFromError:(NSError *)error optionIndex:(NSUInteger)recoveryOptionIndex;
-- (void)attemptRecoveryFromError:(NSError *)error optionIndex:(NSUInteger)recoveryOptionIndex delegate:(nullable id)delegate didRecoverSelector:(nullable SEL)didRecoverSelector contextInfo:(nullable void *)contextInfo;
+- (void)attemptRecoveryFromError:(NSError *)error optionIndex:(NSUInteger)recoveryOptionIndex delegate:(nullable id)delegate didRecoverSelector:(nullable SEL)didRecoverSelector contextInfo:(nullable void *)contextInfo NS_SWIFT_NAME(attemptRecovery(fromError:optionIndex:delegate:didRecoverSelector:contextInfo:));
 @end
 NS_ASSUME_NONNULL_END
 NS_ASSUME_NONNULL_BEGIN
@@ -313,8 +368,6 @@ NS_ASSUME_NONNULL_BEGIN
 @property(readonly, copy) NSString *debugDescription;
 @end
 NS_ASSUME_NONNULL_END
-#ifndef __swift__  // Swift has its own names for these
-#endif
 // Guesses the encoding of text that says nothing about it.
 typedef NSString *NSStringEncodingDetectionOptionsKey __attribute__((swift_wrapper(struct))) __attribute__((swift_name("StringEncodingDetectionOptionsKey")));
 FOUNDATION_EXPORT NSStringEncodingDetectionOptionsKey const NSStringEncodingDetectionSuggestedEncodingsKey, NSStringEncodingDetectionDisallowedEncodingsKey, NSStringEncodingDetectionUseOnlySuggestedEncodingsKey,
@@ -322,3 +375,5 @@ FOUNDATION_EXPORT NSStringEncodingDetectionOptionsKey const NSStringEncodingDete
 @interface NSString (EncodingDetection)
 + (NSStringEncoding)stringEncodingForData:(NSData *)data encodingOptions:(nullable NSDictionary<NSStringEncodingDetectionOptionsKey, id> *)options convertedString:(NSString *_Nullable *_Nullable)string usedLossyConversion:(nullable BOOL *)lossy;
 @end
+// Writes the settings of the app and of its groups to disk, for its widgets and extensions, which are programs of their own.
+FOUNDATION_EXPORT void _saveDefaults(void);

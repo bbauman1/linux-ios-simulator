@@ -41,6 +41,10 @@ public struct ModelMacro: MemberMacro, MemberAttributeMacro, ExtensionMacro {
     let name = type.name.trimmedDescription
     let access = type.modifiers.lazy.map(\.name.text).first { ["public", "open", "package"].contains($0) }.map { $0 == "open" ? "public " : $0 + " " } ?? ""
     let properties = properties(declaration)
+    // Whoever inherits from a model has its conformances already.
+    let parents = type.inheritanceClause?.inheritedTypes.map(\.type.trimmedDescription) ?? []
+    let isSub = !parents.isEmpty && !protocols.contains { $0.trimmedDescription.hasSuffix("PersistentModel") } && !parents.contains { $0.hasSuffix("PersistentModel") }
+    let override = isSub ? "override " : ""
     let metadata = properties.map { item in
       var parts = ["name: \"\(plain(item.name))\"", "keypath: \\\(name).\(item.name)"]
       if let value = item.binding.initializer?.value.trimmedDescription { parts.append("defaultValue: \(value)") }
@@ -60,26 +64,27 @@ public struct ModelMacro: MemberMacro, MemberAttributeMacro, ExtensionMacro {
     statements += properties.map { "_\(plain($0.name)) = _SwiftDataNoType()" }
     return [
       "@SwiftData.Transient private var _$backingData: SwiftData.ModelBacking = SwiftData.ModelBacking(for: \(raw: name).self)",
-      "\(raw: access)var persistentBackingData: SwiftData.ModelBacking { get { _$backingData } set { _$backingData = newValue } }",
+      isSub ? "\(raw: access)override var persistentBackingData: SwiftData.ModelBacking { get { _$backingData.joined(super.persistentBackingData) } set { _$backingData = newValue; super.persistentBackingData = newValue } }"
+        : "\(raw: access)var persistentBackingData: SwiftData.ModelBacking { get { _$backingData } set { _$backingData = newValue } }",
       """
-      \(raw: access)static var schemaMetadata: [SwiftData.Schema.PropertyMetadata] {
-        return [\(raw: metadata.map { "\n    " + $0 }.joined(separator: ","))
+      \(raw: access)\(raw: override)class var schemaMetadata: [SwiftData.Schema.PropertyMetadata] {
+        return \(raw: isSub ? "super.schemaMetadata + " : "")[\(raw: metadata.map { "\n    " + $0 }.joined(separator: ","))
         ]
       }
       """,
-      "\(raw: access)static var uniqueKeyPaths: [[AnyKeyPath]] { let all: [[PartialKeyPath<\(raw: name)>]] = [\(raw: constraints.joined(separator: ", "))]; return all }",
+      "\(raw: access)\(raw: override)class var uniqueKeyPaths: [[AnyKeyPath]] { let all: [[PartialKeyPath<\(raw: name)>]] = [\(raw: constraints.joined(separator: ", "))]; return \(raw: isSub ? "super.uniqueKeyPaths + " : "")all }",
       """
       \(raw: access)required init(backingData: SwiftData.ModelBacking) {
         \(raw: statements.joined(separator: "\n  "))
-        self.persistentBackingData = backingData
+        \(raw: isSub ? "super.init(backingData: backingData)" : "self.persistentBackingData = backingData")
       }
       """,
       "@SwiftData.Transient private let _$observationRegistrar = Observation.ObservationRegistrar()",
       """
-      \(raw: access)func notifyChange(of name: String) {
+      \(raw: access)\(raw: override)func notifyChange(of name: String) {
         switch name {
         \(raw: properties.map { "case \"\(plain($0.name))\": _$observationRegistrar.withMutation(of: self, keyPath: \\.\($0.name)) {}" }.joined(separator: "\n  "))
-        default: break
+        default: \(raw: isSub ? "super.notifyChange(of: name)" : "break")
         }
       }
       """,

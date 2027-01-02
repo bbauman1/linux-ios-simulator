@@ -14,6 +14,8 @@ final class FloatingAnchor {
     nonisolated(unsafe) var minHeight: CGFloat = 0
     /// How far the glass of a bar button reaches beyond it at the sides.
     nonisolated(unsafe) var barMargin: CGFloat = 0
+    /// Whether it is a button in a bar. There a popover hangs below it, and on glass covers it.
+    nonisolated(unsafe) var isInBar = false
     /// How far a popover on an iPad reaches beyond the control's trailing edge.
     nonisolated(unsafe) var overhang: CGFloat = 0
     /// Whether the first choice of a menu is the one nearest to its button, and whether the menu is above that.
@@ -44,7 +46,7 @@ final class FloatingAnchorItem: UnaryItem {
     /// How many controls under an open menu were rendered, so that the glass around one knows of it.
     nonisolated(unsafe) static var underMenus = 0
     nonisolated(unsafe) static weak var lastUnderMenu: FloatingAnchor?
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, anchor: FloatingAnchor, isLifted: Bool = false) { (self.anchor, self.isLifted, usesGlass, isInBar) = (anchor, isLifted, env.usesGlass, env.isInBar); super.init(base, id: id, env: env) }
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, anchor: FloatingAnchor, isLifted: Bool = false) { (self.anchor, self.isLifted, usesGlass, isInBar) = (anchor, isLifted, env.usesGlass, env.isInBar); anchor.isInBar = env.isInBar; super.init(base, id: id, env: env) }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         anchor.frame = CGRect(origin: context.origin + rect.origin, size: rect.size)
         if !isLifted { anchor.opensUp = anchor.frame.midY > context.safeArea.midY }
