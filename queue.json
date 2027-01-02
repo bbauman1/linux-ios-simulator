@@ -53,7 +53,8 @@
    "since": 1798849138.0062902,
    "ok": "e4a31bce8c0c7917fa3e7caf8908ad6f95fe3bf3",
    "on": "c73e6ae338388c6373d806e0ef64052601aa2dae",
-   "hurry": false
+   "hurry": false,
+   "pull": 693
   },
   {
    "pr": 1000244,
@@ -85,7 +86,8 @@
    "body": "Faults found by running the example apps of Nuke, ActiveLabel, MarqueeLabel and JXSegmentedView, which now open unedited.\n\n- `onGeometryChange` no longer takes the touches meant for the view below it. Nuke's demo took no taps because of this.\n- `UITouch.Phase` has `regionEntered`, `regionMoved` and `regionExited`. They are never sent here.\n- `UILabel` answers to its old `minimumFontSize`, which MarqueeLabel reads by key.\n- `type.init(frame:collectionViewLayout:)` and `type.init(frame:style:)` on a class held in a variable make that class.\n- Two checks in the long UIKit run are corrected: one expected the wrong byte order for pictures with deep colors, and the file picker check failed when a copy from another run was still there.\n\nChecked: all Objective-C UIKit tests, all 86 Swift UIKit tests, and the SwiftUI tests with the `onGeometryChange` change. MarqueeLabel and ActiveLabel were looked at on their first page only, and Nuke's pictures could not load here because the network is closed.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
    "since": 1798853519.0551395,
    "ok": "386e7158e2207762314caaf6d4115dbdc4177462",
-   "on": "c73e6ae338388c6373d806e0ef64052601aa2dae"
+   "on": "c73e6ae338388c6373d806e0ef64052601aa2dae",
+   "pull": 692
   },
   {
    "pr": 1000257,
@@ -658,7 +660,9 @@
   "1000251": 687,
   "1000255": 688,
   "1000254": 689,
-  "1000250": 690
+  "1000250": 690,
+  "1000256": 692,
+  "1000241": 693
  },
  "clashed": [
   "mapkit/shared-names",
