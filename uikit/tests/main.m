@@ -26,6 +26,11 @@ static int gFailures, gChecks;
 #include "../examples/MotionApp.h"
 #include "../examples/CalendarApp.h"
 
+// The tests make windows without a scene, which an app whose scene has a delegate doesn't show.
+static void LaunchForTests(void) {
+  SIMHostLaunch(@"AppDelegate");
+  for (UIScene *s in UIApplication.sharedApplication.connectedScenes) s.delegate = nil;
+}
 static UIView *FreshRoot(void) {
   UIViewController *vc = [UIViewController new];
   vc.view.backgroundColor = UIColor.whiteColor;
@@ -12433,13 +12438,13 @@ int main(int argc, char **argv) {
     if (argc > 2 && !strcmp(argv[2], "first")) { SIMStartApp(nil, @"FirstDelegate"); return gFirstLayouts ? 0 : 1; }
     if (argc > 2 && !strcmp(argv[2], "sideways")) {
       SIMHostSetDevice((SIMDevice){852, 393, 3, {0, 59, 21, 59}});
-      SIMHostLaunch(@"AppDelegate");
+      LaunchForTests();
       TestSideways(dir);
       printf("%d checks sideways, %d failed\n", gChecks, gFailures);
       return gFailures > 0;
     }
     if (argc > 2 && !strcmp(argv[2], "turning")) {
-      SIMHostLaunch(@"AppDelegate");
+      LaunchForTests();
       TestTurning(dir);
       printf("%d checks while turning, %d failed\n", gChecks, gFailures);
       return gFailures > 0;
@@ -12447,7 +12452,7 @@ int main(int argc, char **argv) {
     if (argc > 2 && !strcmp(argv[2], "iphone16")) {
       SIMHostSetDevice(SIMDeviceIPhone16);
       SIMHostSetHardwareKeyboard(YES);
-      SIMHostLaunch(@"AppDelegate");
+      LaunchForTests();
       if (argc > 3) {  // one test alone, while working on it
         gWindow = UIApplication.sharedApplication.keyWindow ?: gWindow;
         if (!strcmp(argv[3], "title")) TestTitleMenu(dir);
@@ -12568,7 +12573,7 @@ int main(int argc, char **argv) {
       return gFailures != 0;
     }
     SIMHostSetHardwareKeyboard(YES);
-    SIMHostLaunch(@"AppDelegate");
+    LaunchForTests();
     TestHello(dir);
     TestGeometry();
     TestOrder();
