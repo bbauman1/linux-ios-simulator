@@ -297,6 +297,8 @@ extern NSNotificationName const NSUndoManagerDidCloseUndoGroupNotification;
 #include <sys/xattr.h>
 #include <syslog.h>
 #include <termios.h>
+// Objective-C code doesn't get <termios.h> from Apple's Foundation, and names things B0 (a filter's first number).
+#undef B0
 #include <time.h>
 #include <unistd.h>
 #include <utime.h>
