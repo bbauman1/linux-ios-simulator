@@ -57,7 +57,7 @@ public enum Workspace {
             if matches.count == 1 { return path.appending(path: matches[0]) }
             if matches.count > 1 { throw SimBuildError("several candidates in \(path): \(matches.joined(separator: ", "))") }
         }
-        if names.contains("Package.swift") { return path }
+        if names.contains("Package.swift") || BazelLoader.isWorkspace(path) { return path }
         throw SimBuildError("no workspace, project or Package.swift in \(path)")
     }
 
@@ -84,6 +84,7 @@ public enum Workspace {
             }
             projects.loadSchemes(path)
         default:
+            if !Files.exists(path.appending(path: "Package.swift")) { try BazelLoader(graph: graph, options: options).load(path); break }
             local.append(path)
             resolved.append(path.appending(path: "Package.resolved"))
         }

@@ -20,7 +20,10 @@ public let S_IFMT: mode_t = 0o170000, S_IFIFO: mode_t = 0o10000, S_IFCHR: mode_t
 public let S_IFLNK: mode_t = 0o120000, S_IFSOCK: mode_t = 0o140000, S_ISUID: mode_t = 0o4000, S_ISGID: mode_t = 0o2000, S_ISVTX: mode_t = 0o1000, S_IRWXU: mode_t = 0o700
 public let S_IRUSR: mode_t = 0o400, S_IWUSR: mode_t = 0o200, S_IXUSR: mode_t = 0o100, S_IRWXG: mode_t = 0o70, S_IRGRP: mode_t = 0o40, S_IWGRP: mode_t = 0o20
 public let S_IXGRP: mode_t = 0o10, S_IRWXO: mode_t = 0o7, S_IROTH: mode_t = 0o4, S_IWOTH: mode_t = 0o2, S_IXOTH: mode_t = 0o1
+public typealias dev_t = Int32
+public typealias ino_t = UInt64
 public typealias ino64_t = UInt64
+public typealias __darwin_ino64_t = UInt64
 
 extension stat {
   private func field<T>(_ read: (UnsafeRawPointer) -> T) -> T { withUnsafeBytes(of: self) { read($0.baseAddress!) } }
