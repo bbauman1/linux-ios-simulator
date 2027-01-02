@@ -316,3 +316,7 @@ extension UIPopoverPresentationControllerSourceItem {
         return place.isNull ? nil : place
     }
 }
+extension UIPointerRegion {
+    public convenience init(rect: CGRect, identifier: AnyHashable? = nil) { self.init(simRect: rect, identifier: identifier?.base) }
+    public var identifier: AnyHashable? { simIdentifier as? AnyHashable }
+}

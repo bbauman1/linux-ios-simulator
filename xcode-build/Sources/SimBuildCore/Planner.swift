@@ -494,7 +494,7 @@ public final class Planner {
             struct Overlay: Encodable { var version = 0; var roots: [[String: String]] }
             ownHeaders = ["-ivfsoverlay", try write(jsonText(Overlay(roots: files)) + "\n", layout.intermediates.appending(path: "own-headers.yaml"))]
         }
-        let sourceFlags = withoutUnusedModuleMaps(clangFlags + objcFlags, clang.map(\.path))
+        let sourceFlags = withoutUnusedModuleMaps(clangFlags + objcFlags, clang.map(\.path), hasSwift: swiftHeader != nil)
         for source in clang {
             let isObjC = ["m", "mm"].contains(source.path.pathExtension)
             output.objects.append(try planClang(source, target, layout, host: key.host, flags: ownHeaders + sourceFlags + (isObjC ? bundleHeader : []),
@@ -1111,8 +1111,9 @@ public final class Planner {
         + ["-D__nullable=_Nullable", "-D__null_unspecified=_Null_unspecified"]
 
     /// A module is compiled without what SIMFoundation.h brings, and headers written for Apple's Foundation miss Core Foundation's types
-    /// then. So Objective-C reads the headers of a package as text, and as a module only when something says `@import`.
-    private func withoutUnusedModuleMaps(_ flags: [String], _ sources: [String]) -> [String] {
+    /// then. So Objective-C reads the headers of a package as text, and as a module only when something says `@import`. The header that
+    /// Swift writes for the target's own classes does so for each Swift module that they use, and isn't there yet.
+    private func withoutUnusedModuleMaps(_ flags: [String], _ sources: [String], hasSwift: Bool) -> [String] {
         let option = "-fmodule-map-file="
         guard toolchain.objcInterop, flags.contains(where: { $0.hasPrefix(option) }) else { return flags }
         var used: Set<String> = []
@@ -1127,6 +1128,7 @@ public final class Planner {
         }
         return flags.filter { flag in
             guard flag.hasPrefix(option), let text = readText(String(flag.dropFirst(option.count))) else { return true }
+            if hasSwift, flag.hasSuffix("/swift.modulemap") { return true }
             let names = text.matches(of: #/\bmodule\s+"?([\w.]+)/#).map { String($0.1) }
             return names.isEmpty || names.contains(where: used.contains)
         }
@@ -1339,6 +1341,8 @@ public final class Planner {
         if !key.host {
             if !toolchain.targetTriple.isEmpty { arguments += ["-target", toolchain.targetTriple] }
             arguments += toolchain.linkFlags
+            // Every app gets these from libSystem on iOS. Swift's libraries bring them along, but an app without Swift has none of those.
+            arguments += ["-Xlinker", "--as-needed", "-ldispatch", "-lm", "-Xlinker", "--no-as-needed"]
             for path in toolchain.librarySearchPaths { arguments += ["-L", path, "-Xlinker", "-rpath", "-Xlinker", path] }
         }
         // A module can name a library that a framework here already holds. Apple's linker shrugs when it can't find one; ours has to find it.

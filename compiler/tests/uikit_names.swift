@@ -157,6 +157,7 @@ check(region === gauge.layoutMarginsGuide && gauge.edgeInsets(for: .safeArea()).
 let help = UIButton(); help.toolTip = "Help"
 help.pointerStyleProvider = { button, _, _ in UIPointerStyle(effect: .lift(UITargetedPreview(view: button))) }
 check(help.pointerStyleProvider != nil, "a button's pointer")
+let part = UIPointerRegion(rect: .zero, identifier: 3); check(part.identifier == 3 && UIPointerRegion(rect: .zero).identifier == nil, "a part's number")
 let wide = UITraitCollection { traits in traits.horizontalSizeClass = .regular }
 check(wide.horizontalSizeClass == .regular, "traits from a closure")
 final class Drawer: UIViewController { @objc var contentScrollView: UIScrollView? }  // setContentScrollView(_:) is for Swift alone

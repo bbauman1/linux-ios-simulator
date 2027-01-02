@@ -11,6 +11,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// Moves the image on a phone on its side, where tabs are lower.
 @property(nonatomic) UIEdgeInsets landscapeImagePhoneInsets;
 @property(nullable, nonatomic, strong) UIImage *landscapeImagePhone;
+/// For the large content viewer. Kept.
+@property(nullable, nonatomic, strong) UIImage *largeContentSizeImage;
+@property(nonatomic) UIEdgeInsets largeContentSizeImageInsets;
 @property(nonatomic, getter=isEnabled) BOOL enabled;
 @property(nullable, nonatomic, copy) NSString *title;
 @property(nullable, nonatomic, strong) UIImage *image;
