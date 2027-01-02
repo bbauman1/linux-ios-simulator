@@ -121,6 +121,7 @@ final class Game: SKScene, SKPhysicsContactDelegate {
     same(pixel(60, 60), [0, 0, 255, 255], "a sprite in a pass"); same(pixel(160, 160), [0, 255, 0, 255], "what the pass clears to")
     renderer.update(atTime: 10.5); renderer.update(atTime: 11); draw()
     near(red.position.x, 70, 1, "an action by the renderer's clock"); same(pixel(140, 60), [0, 0, 255, 255], "moved"); same(pixel(60, 60), [0, 255, 0, 255], "gone from there")
+
     // In SwiftUI, a scene comes on the screen once its view has a size.
     final class Measured: SKScene { var size0 = CGSize.zero, times = 0; override func didMove(to view: SKView) { size0 = view.frame.size; times += 1 } }
     let measured = Measured(), stage = UIWindow(frame: CGRect(x: 0, y: 0, width: 300, height: 400)), host = UIHostingController(rootView: SpriteView(scene: measured).frame(width: 200, height: 100))
