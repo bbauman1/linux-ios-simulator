@@ -536,7 +536,8 @@ struct TextFieldBody: View {
                 .environment(\.fieldMargins, EdgeInsets(top: 7, leading: 7, bottom: 7, trailing: 7))
         } else if style.kind == .roundedBorder || style.kind == .bordered {
             let side: CGFloat = 7, radius: CGFloat = 5
-            padded.padding(EdgeInsets(top: 6, leading: side, bottom: 6, trailing: side)).frame(minHeight: 34)
+            // Around several lines there is less room, as measured with the page `editors` of test-apps/29-used-swiftui.
+            padded.padding(EdgeInsets(top: isMultiline ? 8 / 3 : 6, leading: side, bottom: isMultiline ? 11 / 3 : 6, trailing: side)).frame(minHeight: 34)
                 .background(RoundedRectangle(cornerRadius: radius).strokeBorder(Color.adaptive(0xCCCCCC, 0x333333), lineWidth: 1 / 3))
                 .background(isEnabled ? Color.adaptive(0xFFFFFF, 0x000000) : Color.adaptive(0xFAFAFA, 0x050505), in: RoundedRectangle(cornerRadius: radius))
                 .environment(\.fieldMargins, EdgeInsets(top: 6 + 5 / 6, leading: side, bottom: 6 + 5 / 6, trailing: side))

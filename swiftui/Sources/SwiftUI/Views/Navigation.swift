@@ -1364,12 +1364,14 @@ private struct OwnColorScheme: ViewModifier {
     @State private var preferred: ColorScheme?
     @Environment(\.colorScheme) private var scheme
     func body(content: Content) -> some View {
-        content.environment(\.colorScheme, preferred ?? scheme)
+        content.environment(\.colorScheme, preferred ?? scheme).environment(\.presenterScheme, scheme)
             .transformPreference(StatusBarKey.self) { [preferred] in if isCover, $0.scheme == nil { $0.scheme = preferred } }
             .observePreference(PreferredColorSchemeKey.self) { preferred = $0 }
             .stopsPreference(PreferredColorSchemeKey.self, true)
     }
 }
+private struct PresenterSchemeKey: EnvironmentKey { static var defaultValue: ColorScheme? { nil } }
+extension EnvironmentValues { var presenterScheme: ColorScheme? { get { self[PresenterSchemeKey.self] } set { self[PresenterSchemeKey.self] = newValue } } }
 struct PresentationView: View {
     let opened: Presentation
     var latest: StateLocation<[Presentation]>?

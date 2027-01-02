@@ -80,6 +80,16 @@ private struct SchemePage: View {
         #expect(row.frame[1] < bar + 20, "\(row.frame) \(bar)")
         #expect(row.frame[1] >= bar - 1)
     }
+    @Test func aRowComesBeforeTheSectionWithItsID() throws {
+        let h = phone(ScrollViewReader { proxy in
+            List { ForEach(0..<4) { s in Section("Section \(s)") { ForEach(0..<10) { Text("Row \(s * 10 + $0)").id(s * 10 + $0) } } } }.safeAreaInset(edge: .bottom) { Button("Go") { proxy.scrollTo(1, anchor: .top) } }
+        })
+        _ = h.render()
+        h.element(label: "Go").map { _ = h.tap($0) }
+        for _ in 0..<3 { _ = h.render() }
+        #expect(h.element(label: "Row 0") == nil || h.element(label: "Row 0")!.frame[1] < 62)
+        #expect(try #require(h.element(label: "Row 1")).frame[1] < 90)
+    }
     @Test func linesBelongToBothRows() {
         func lines(_ h: ViewHost) -> Int { String(describing: h.render()).components(separatedBy: "red: 1.0, green: 0.0, blue: 0.0").count - 1 }
         let red = Color(red: 1, green: 0, blue: 0)
