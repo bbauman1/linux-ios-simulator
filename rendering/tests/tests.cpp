@@ -4894,8 +4894,29 @@ static void mesh() {
     const std::vector<float> across = {0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1}, half(16, .5f), oklab = {0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 1};
     auto a = draw(2, 0, 1, 0, across, clear, false);
     bool right = true;
-    for (int y = 0; y < 101; y++) for (int x = 0; x < 101; x++) for (int c = 0; c < 4; c++) right &= std::abs(a[(size_t)(y * 101 + x) * 4 + (size_t)c] - (c == 3 ? 255 : (x + .5) / 101 * 255)) < 1.1;
+    for (int y = 0; y < 101; y++) for (int x = 0; x < 101; x++) for (int c = 0; c < 4; c++) right &= std::abs(a[(size_t)(y * 101 + x) * 4 + (size_t)c] - (c == 3 ? 255 : (3 - (x + .5) / 50.5) * std::pow((x + .5) / 101, 2) * 255)) < 1.6;
     CHECK(right);
+    {
+        // Two columns of a blue that gets thinner and then turns to white. These are how much of the blue is left on white, measured on an iPhone.
+        const float rows[7][4] = {{.0667f, .1882f, .6078f, 1}, {.0333f, .0941f, .3039f, .5f}, {.01674f, .04723f, .15254f, .25096f}, {1, 1, 1, 1}, {1, 1, 1, 1}, {1, 1, 1, 1}, {1, 1, 1, 1}};
+        std::vector<float> points, colors;
+        for (int i = 0; i < 14; i++) {
+            const float px = (float)(i % 2), py = (float)(i / 2) / 6;
+            for (float v : {px, py, px - 1 / 3.f, py, px, py - 1 / 18.f, px + 1 / 3.f, py, px, py + 1 / 18.f}) points.push_back(v);
+            colors.insert(colors.end(), rows[i / 2], rows[i / 2] + 4);
+        }
+        std::vector<uint8_t> pixels(2 * 600 * 4);
+        SrImage *image = sr_image_create_mesh(2, 7, points.data(), colors.data(), clear, true, false, 2, 600);
+        CHECK(image && sr_image_read_rgba(image, pixels.data(), 8, true));
+        sr_release(image);
+        const struct { double at, left; } seen[] = {{.126, .987}, {.377, .876}, {.628, .71}, {.879, .556}, {1.13, .453}, {1.381, .368}, {1.632, .295}, {1.883, .258}, {2.134, .239}, {2.385, .166}, {2.636, .077}, {2.887, .007}};
+        for (auto s : seen) {
+            const uint8_t *p = &pixels[(size_t)(s.at * 100) * 8];
+            const double left = (p[3] - p[0]) / 255. / (1 - .0667);
+            if (std::fabs(left - s.left) > .015) printf("mesh at %.3f: %.3f, not %.3f\n", s.at, left, s.left);
+            CHECK(std::fabs(left - s.left) <= .015);
+        }
+    }
     a = draw(2, .3, .7, 0, half, clear, false);
     CHECK(a[(10 * 101 + 10) * 4 + 3] == 0 && a[(50 * 101 + 50) * 4] == 128 && a[(50 * 101 + 50) * 4 + 3] == 128);
     a = draw(2, .3, .7, 0, half, blue, false);
