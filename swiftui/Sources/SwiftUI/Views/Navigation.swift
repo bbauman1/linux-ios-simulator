@@ -109,7 +109,7 @@ struct BarContent {
     var hasPrincipalSearch: Bool { search?.placement.isPrincipal == true }
     /// Nothing asks for a bar. The first screen then has none, and its content starts below the status bar.
     var hasNothing: Bool {
-        title?.isBlank != false && subtitle == nil && search == nil && scopes == nil && titleMenu == nil && background == nil && backgroundVisibility == .automatic
+        title?.isBlank != false && subtitle == nil && search == nil && scopes == nil && titleMenu == nil && backgroundVisibility != .visible
             && items.allSatisfy { $0.placement.side == .bottom }
     }
     func hasItem(_ side: ToolbarItemPlacement.Side) -> Bool { items.contains { $0.placement.side == side } }
@@ -174,8 +174,7 @@ extension View {
     }
     /// Not for a toolbar without anything in it, which both could be.
     @_disfavoredOverload nonisolated public func toolbar<C: View>(@ViewBuilder content: () -> C) -> some View {
-        let entry = ToolbarEntry(placement: .automatic, content: AnyView(content()))
-        return transformPreference(BarKey.self) { $0.items.append(entry) }
+        modifier(HandingOn(part: AnyView(content())) { $0.items.append(ToolbarEntry(placement: .automatic, content: $1)) })
     }
 }
 
@@ -407,7 +406,7 @@ public struct NavigationStack<Data, Root: View>: View {
         }
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)  // also without any content
         .modifyItems { PageBottomItem($0, id: $1, env: $2, edge: title.bottom) }
-        .background { Color.systemBackground.opacity(columnFloats ? 0 : 1 - sheetFloat).animation(.sheetTurnsSolid, value: sheetFloat).ignoresSafeArea(.container) }  // the whole page, also below the bars
+        .background(Color.systemBackground.opacity(columnFloats ? 0 : 1 - sheetFloat).animation(.sheetTurnsSolid, value: sheetFloat).ignoresSafeArea())  // nothing behind a stack is seen, measured on iOS 27.2
         .interactive { if previous != nil { $0.goBack = swipe.handler(pop) } }
         .transformEnvironment(\.dismiss) { if previous != nil { $0 = dismissal } }
         .transformEnvironment(\.isPresented) { if previous != nil { $0 = true } }  // a stack in a sheet stays presented
@@ -846,7 +845,7 @@ struct NavigationBar: View {
         if bar.hasPrincipalSearch, let content = bar.search {
             // A little less than a phone's width without buttons beside it, and what there is with some.
             SearchRow(search: content, title: search, isSearching: search.isSearching.get()).frame(minWidth: 120, idealWidth: 280, maxWidth: .infinity).environment(\.isInBar, false).imageScale(.medium)
-        } else if let entry = items(.center).first { entry.element.content } else if isEditor, !isTitle { if !sharesRow {
+        } else if isTitle || !isEditor, let entry = items(.center).first { entry.element.content } else if isEditor, !isTitle { if !sharesRow {
             let buttons = ForEach(Array(bar.items.filter(\.placement.isSecondary).enumerated()), id: \.offset) { $0.element.content.environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly)) }
             if usesGlass { ChildrenReader(buttons.environment(\.fontWeight, .medium)) { if !$0.isEmpty { SharedBarGlass(children: Array($0)) } } } else { HStack(spacing: 29) { buttons }.imageScale(.large) } }
         } else if let own = items(.title).first, usesGlass || !isLarge || collapsed >= titleHeight - 1 { withMenu(own.element.content, label: nil)
@@ -880,8 +879,10 @@ struct NavigationBar: View {
     private var hasInlineLarge: Bool { bar.hasInlineLargeTitle && isRoot && search.offset.get() < 8 }
     private var isInlineLarge: Bool { bar.hasInlineLargeTitle && isRoot && !usesGlass }
     /// At the start instead of in the middle, if the app asks for that. A search field in place of the title takes the room there is.
-    private var placedTitle: some View { ZStack { titleView }.layoutValue(key: TitleAtStart.self, value: titleIsAtStart) }
-    private var titleIsAtStart: Bool { bar.titleAlignment == .leading && bar.mode != .large || hasInlineLarge }
+    private var placedTitle: some View { ZStack { if hasItemAtStart { titleView.environment(\.fontWeight, .medium) } else { titleView } }.layoutValue(key: TitleAtStart.self, value: titleIsAtStart) }
+    /// A phone's bar of the editor kind has its middle item there too, on iOS 27.2 but not on 18.0.
+    private var titleIsAtStart: Bool { bar.titleAlignment == .leading && bar.mode != .large || hasItemAtStart || hasInlineLarge }
+    private var hasItemAtStart: Bool { usesGlass && bar.isEditor && !isEditor && !items(.center).isEmpty }
     /// The buttons between two spacers share one piece of glass. A button with a glass style of its own does not take part.
     private func glassGroups(_ side: ToolbarItemPlacement.Side) -> some View {
         let groups = ordered(side).filter { !$0.placement.isEmphasized }.split(whereSeparator: \.isSpacer).map { Array($0.enumerated()) }
@@ -1102,7 +1103,8 @@ private struct FewerButtons<Content: View, All: View, Row: View>: View {
     let content: Content, symbol: String, all: All
     let row: @MainActor ([ChildView]) -> Row
     var body: some View {
-        ChildrenReader(content) { children in
+        // These are only counted, so they don't open anything.
+        ChildrenReader(content.stopsPreference(PresentationKey.self, true)) { children in
             let count = children.count
             ViewThatFits(in: .horizontal) {
                 all
@@ -1322,6 +1324,8 @@ struct PresentationRoot<Content: View>: View {
     @State private var depths = SheetDepths()
     /// Sheets that leave what is behind them usable.
     @State private var open: Set<Int> = []
+    /// Covers that may show what is behind them.
+    @State private var seenThrough: Set<Int> = []
     @Environment(\.editing) private var editing
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.cardRadius) private var cardRadius
@@ -1339,7 +1343,7 @@ struct PresentationRoot<Content: View>: View {
         let full = usesGlass && !isWide ? presented.filter { $0.kind == .sheet && !partial.contains($0.id) }.map(\.id) : []
         ZStack {
             // A cover takes the whole window, so what is under it stays alive without drawing.
-            Single(content: Page(content: content)).modifyItems { [container] in AnchorItem($0, id: $0.id, env: $2) { container.report($0.frame.size, $1) } }.environment(\.containerSize, container).avoidsKeyboard()
+            Single(content: Page(content: content)).modifyItems { [container] in AnchorItem($0, id: $0.id, env: $2) { container.report($1.frame.size, $2) } }.environment(\.containerSize, container).avoidsKeyboard()
                 .environment(\.isTintDimmed, !usesGlass && (isSharing || presented.contains { $0.kind != .floating }))
                 .environment(\.areControlsDimmed, isSharing || presented.contains { $0.kind != .floating || $0.anchor?.style == .popover })
                 .effect { [isBehindMenu = presented.contains { $0.kind == .floating }, isBlocked = (blocker != nil || isSharing) && !AccessibilityElement.isTested] in
@@ -1356,7 +1360,7 @@ struct PresentationRoot<Content: View>: View {
                 }
                 .modifyItems { [ids = usesGlass ? [] : presented.map(\.id), isCard = !usesGlass && presented.contains { ($0.kind == .sheet || $0.kind == .popover) && !partial.contains($0.id) }] in SheetBackdropItem($0, id: $1, env: $2, isCard: isCard, depth: { [depths] in ids.compactMap { depths.values[$0] }.max() }) }
                 .transformPreference(KeyboardBarKey.self) { [isBehind = presented.contains { $0.kind == .cover || $0.kind == .sheet }] in if isBehind { $0 = [] } }
-                .screen(isCovered: presented.contains { $0.kind == .cover }, by: [], resetsAnimation: false)
+                .screen(isCovered: presented.contains { $0.kind == .cover && !seenThrough.contains($0.id) }, by: [], resetsAnimation: false)
                 .modifyItems { [cardRadius, cardFoot] in cardRadius == nil ? $0 : CardClipItem($0, id: $1, env: $2, radius: cardRadius ?? 0, foot: cardFoot) }
                 .environment(\.cardRadius, nil)
             // Behind a held view.
@@ -1369,8 +1373,9 @@ struct PresentationRoot<Content: View>: View {
                 // The status bar goes by what is behind a sheet.
                 .transformPreference(StatusBarKey.self) { if item.kind != .cover { $0 = StatusBarWish() } }
                 .modifyItems { [cardRadius] in cardRadius == nil ? $0 : WindowItem($0, id: $1, env: $2) }
-                .environment(\.cardRadius, nil)
+                .environment(\.cardRadius, nil).environment(\.isInFreeCard, false)
                 .testCovered(item.id != presented.last?.id)
+                .observePreference(SeeThroughKey.self) { if $0 != seenThrough.contains(item.id) { if $0 { seenThrough.insert(item.id) } else { seenThrough.remove(item.id) } } }
                 .observePreference(OpenBehindKey.self) { if $0 != open.contains(item.id) { if $0 { open.insert(item.id) } else { open.remove(item.id) } } }
                 .modifyItems { [isBlocked = (isSharing || presented.firstIndex { $0.id == item.id }.map { $0 < blocker ?? 0 } == true) && !AccessibilityElement.isTested] in isBlocked ? EffectItem($0, id: $1, env: $2) { $0.accessibility = AccessibilityProperties(isCovered: true) } : $0 }
             }
@@ -1408,6 +1413,20 @@ private struct OwnColorScheme: ViewModifier {
 }
 private struct PresenterSchemeKey: EnvironmentKey { static var defaultValue: ColorScheme? { nil } }
 extension EnvironmentValues { var presenterScheme: ColorScheme? { get { self[PresenterSchemeKey.self] } set { self[PresenterSchemeKey.self] = newValue } } }
+/// A cover with a background of its own doesn't have to be opaque: with a clear one, the screen behind it stays in view.
+private struct CoverView: View {
+    let content: AnyView
+    @State private var background: LatestBackground?
+    var body: some View {
+        Page(content: content).frame(maxWidth: .infinity, maxHeight: .infinity).avoidsKeyboard()
+            .background { if let background { LatestBackgroundView(latest: background).ignoresSafeArea() } else { Color.systemBackground } }
+            // It takes all touches, whatever it shows.
+            .background { Color.clear.contentShape(Rectangle()).ignoresSafeArea() }
+            .observePreference(PresentationSettingsKey.self) { background = $0.background }
+            .preference(key: SeeThroughKey.self, value: background != nil)
+    }
+}
+private struct SeeThroughKey: PreferenceKey { static var defaultValue: Bool { false }; static func reduce(value: inout Bool, nextValue: () -> Bool) {} }
 struct PresentationView: View {
     let opened: Presentation
     var latest: StateLocation<[Presentation]>?
@@ -1419,7 +1438,7 @@ struct PresentationView: View {
     var body: some View {
         let item = latest?.get().first { $0.id == opened.id } ?? opened
         switch item.kind {
-        case .cover: Page(content: item.content).frame(maxWidth: .infinity, maxHeight: .infinity).avoidsKeyboard().background(Color.systemBackground).transition(.parts(insertion: [.window(.bottom, 1)], removal: [.window(.bottom, 1)])).zoomsFromSource()
+        case .cover: CoverView(content: item.content).transition(.parts(insertion: [.window(.bottom, 1)], removal: [.window(.bottom, 1)])).zoomsFromSource()
         case .sheet where isWide:
             CardSheet(item: item, setFull: setFull)
         case .sheet:
@@ -1540,12 +1559,12 @@ struct PresentationSource<Content: View, Presented: View>: View {
             guard isPresented else { return }
             let view = PresentationRoot(content: Deferred(make: presented))
                 .transformEnvironment(\.self) {
-                    let float = $0.sheetFloat, isPartial = $0.isInPartialSheet, radius = $0.cardRadius, foot = $0.cardFoot, isWide = $0.isWideWindow, width = $0.horizontalSizeClass
+                    let float = $0.sheetFloat, isPartial = $0.isInPartialSheet, radius = $0.cardRadius, foot = $0.cardFoot, isFree = $0.isInFreeCard, isWide = $0.isWideWindow, width = $0.horizontalSizeClass
                     $0 = environment
                     ($0.sheetFloat, $0.isInPartialSheet) = (float, isPartial)
                     // A card or bubble is narrow, whatever it was opened from.
                     if isWide { ($0.isWideWindow, $0.horizontalSizeClass) = (true, width) }
-                    ($0.cardRadius, $0.cardFoot) = (radius, foot)
+                    ($0.cardRadius, $0.cardFoot, $0.isInFreeCard) = (radius, foot, isFree)
                     ($0.isFirstOfThree, $0.isOnPanel) = (false, false)
                     $0.dismiss = dismissal
                     $0.isPresented = true
@@ -2016,6 +2035,8 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
                     if let overflow, showsMore { MoreTabs(labels: labels, shown: overflow.more, select: select) }
                 }
                 .avoidsKeyboard()
+                // What lies behind the tabs is not seen, as each page is a screen of its own.
+                .background(Color.systemBackground)
                 if !isWide { pages.modifyItems { [edge] in ContentBottomItem($0, id: $1, env: $2, edge: edge) } }
                 if isWide { TopTabs(labels: labels, current: current, isHidden: isBarHidden, showsSidebar: showsSidebar, covers: isSideways != true, setSidebar: setSidebar, select: select, pages: pages).environment(\.roomBesideTabs, roomBesideTabs).environment(\.tabsAreAway, tabsAreAway) } else if isBarHidden {} else { let (labels, current, select) = inBar(current, select); if usesGlass { GlassTabBar(labels: labels, current: current, edge: edge, select: select, hasScheme: look.scheme != nil).testContainer("tabBar", label: Text(verbatim: "Tab Bar")).barScheme(look.scheme).zIndex(1) } else { HStack(spacing: 0) {
                     ForEach(Array(labels.enumerated()), id: \.offset) { offset, item in

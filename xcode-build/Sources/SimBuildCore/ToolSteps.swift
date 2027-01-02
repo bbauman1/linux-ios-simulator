@@ -142,6 +142,7 @@ public enum ToolSteps {
             // Swiftly puts itself in place of every tool, and refuses to be started by a tool that it started. Its swiftc says where the real one is.
             if real.lastPathComponent == "swiftly" { places = [try resourceFolder(of: compiler).deletingLastPathComponent.deletingLastPathComponent.appending(path: "bin")] }
         }
+        for object in objects(in: command) where object.contains(".mm") { keepPrivateGroups(in: object) }
         let command = command + librariesForObjectiveC(command)
         if let tool = places.map({ $0.appending(path: "swift-autolink-extract") }).first(where: FileManager.default.isExecutableFile(atPath:)) {
             setenv(autolinkVariable, tool, 1)
@@ -152,8 +153,37 @@ public enum ToolSteps {
 
     /// Flags for frameworks that only Objective-C files import. Clang notes their libraries in the objects in a way that Linux's linker passes over.
     static func librariesForObjectiveC(_ command: [String]) -> [String] {
-        let words = command.flatMap { $0.hasPrefix("@") ? splitWords(readText(String($0.dropFirst())) ?? "") : [$0] }
-        return Set(words.filter { $0.hasSuffix(".o") }.flatMap { linkedLibraries(of: $0) }.filter { $0.hasPrefix("swift") }).sorted().map { "-l" + $0 }
+        Set(objects(in: command).flatMap { linkedLibraries(of: $0) }.filter { $0.hasPrefix("swift") }).sorted().map { "-l" + $0 }
+    }
+
+    private static func objects(in command: [String]) -> [String] {
+        command.flatMap { $0.hasPrefix("@") ? splitWords(readText(String($0.dropFirst())) ?? "") : [$0] }.filter { $0.hasSuffix(".o") }
+    }
+
+    /// The linker keeps one of several groups of the same name, as templates need. Clang also puts the private functions in such groups that copy
+    /// and destroy what a block holds, if that is a C++ value of a type that only its file knows, such as a lambda. Then two files have different
+    /// functions of the same name, and the linker stops with "relocation refers to a discarded section". Here those groups are marked as not shared.
+    static func keepPrivateGroups(in object: String) {
+        guard let file = try? Data(contentsOf: URL(fileURLWithPath: object), options: .alwaysMapped), file.count > 64, file.starts(with: [0x7f, 0x45, 0x4c, 0x46, 2, 1]) else { return }
+        var marks: [Int] = []
+        file.withUnsafeBytes { bytes in
+            func read<T: FixedWidthInteger>(_ at: Int, _: T.Type) -> Int { at >= 0 && at <= bytes.count - MemoryLayout<T>.size ? Int(truncatingIfNeeded: bytes.loadUnaligned(fromByteOffset: at, as: T.self)) : 0 }
+            let table = read(40, UInt64.self)
+            func section(_ index: Int) -> Int { table + index * 64 }
+            for index in 0..<read(60, UInt16.self) where read(section(index) + 4, UInt32.self) == 17 {  // SHT_GROUP
+                // Its link is the table of symbols, and its info the symbol that it is named after.
+                let group = read(section(index) + 24, UInt64.self), symbols = read(section(read(section(index) + 40, UInt32.self)) + 24, UInt64.self)
+                let symbol = symbols + 24 * read(section(index) + 44, UInt32.self), isLocal = symbol + 24 <= bytes.count && read(symbol + 4, UInt8.self) >> 4 == 0
+                if isLocal, read(group, UInt32.self) == 1 { marks.append(group) }
+            }
+        }
+        guard !marks.isEmpty, let handle = FileHandle(forWritingAtPath: object) else { return }
+        defer { try? handle.close() }
+        var before = stat()
+        let isKnown = fstat(handle.fileDescriptor, &before) == 0
+        for mark in marks { try? handle.seek(toOffset: UInt64(mark)); try? handle.write(contentsOf: Data(count: 4)) }
+        // Ninja compiles a file again if its object is newer than it remembers.
+        if isKnown { _ = futimens(handle.fileDescriptor, [before.st_atim, before.st_mtim]) }
     }
 
     /// The older Swift driver in the compiler for Objective-C always starts its own tool. But it tells which two programs it would run, the
@@ -327,6 +357,7 @@ public enum ToolSteps {
             || text.contains(#/\b(UI|CI|CA|UN)[A-Z]|#(color|image)Literal|\.(keyboardType|textContentType)\(|\b(uiColor|uiImage):|\.uiImage\b/#.wordBoundaryKind(.simple))
             // Foundation for Linux refuses this in async functions
             || text.contains("Timer.scheduledTimer(") || text.contains("in: .tracking") || text.contains("RunLoop.Mode.tracking")
+            || text.contains(#/class \w+ *: *(Foundation\.)?Bundle\b/#.wordBoundaryKind(.simple))
             // A type of a package with a name that Foundation or Combine has too. The rewriter has the full list.
             || text.contains(#/\b(?!Foundation|Combine|SwiftUI)[A-Z]\w*\.(Notification|Operation|Process|Thread|Stream|Timer|Progress|Unit|Data|Date|Calendar|Predicate|Expression|Record|Publisher|Subject)\b/#.wordBoundaryKind(.simple))
             // Watching a property by its key path
@@ -374,7 +405,7 @@ public enum ToolSteps {
         DispatchQueue.concurrentPerform(iterations: paths.count) { index in
             let path = paths[index]
             guard let original = readText(path) else { return }
-            let spelled = spellOptionals(original), text = spelled ?? original
+            let optionals = spellOptionals(original), spelled = freeTokens(optionals ?? original) ?? optionals, text = spelled ?? original
             let copy = folder.appending(path: "\(stableHash(Data(path.utf8)))-\(path.lastPathComponent)")
             func keep(_ rewritten: String) {
                 let result = Result { try Files.writeIfChanged(rewritten, to: copy); return (path, copy) }
@@ -392,7 +423,8 @@ public enum ToolSteps {
                 let named = (hasUIKit ? importUIKit(imports ?? text, checksMembers: checksMembers) : nil) ?? imports
                 return (writeKeyPaths(named ?? text) ?? named).map(keep) ?? ()
             }
-            let streams = showNetworking(text) ?? spelled
+            let hidden = hideNetwork(text) ?? spelled
+            let streams = showNetworking(hidden ?? text) ?? hidden
             let shown = showDarwin(streams ?? text) ?? (hideDarwin ? Self.hideDarwin(streams ?? text) : nil) ?? showObjectiveC(streams ?? text) ?? streams
             // The compiler can't answer this one by itself: see below.
             let asDevice = hasCamera && isAboutCamera(text)
@@ -403,9 +435,11 @@ public enum ToolSteps {
             let held = holdTimers(networking ?? text) ?? networking
             let numbered = (separateNetworking ? nameErrorCodes(held ?? text) : nil) ?? held
             let versions = rewriteVersionChecks(numbered ?? text, keepOpaque: rewriter.isEmpty) ?? numbered
-            let actors = (isLenient ? relaxActors(versions ?? text) : nil) ?? versions
+            let relaxed = relaxFoundation(versions ?? text) ?? versions
+            let actors = (isLenient ? relaxActors(relaxed ?? text) : nil) ?? relaxed
             let matches = enumerateAtOnce(actors ?? text) ?? actors
-            let bindable = (namesBindable ? nameBindable(matches ?? text) : nil) ?? matches
+            let classes = nameClasses(matches ?? text) ?? matches
+            let bindable = (namesBindable ? nameBindable(classes ?? text) : nil) ?? classes
             let bundles = nameBundle(bindable ?? text, hasOwn: hasOwnBundle) ?? bindable
             guard let rewritten = (hasUIKit ? importUIKit(bundles ?? text, checksMembers: checksMembers) : nil) ?? bundles else { return }
             keep(rewritten)
@@ -543,6 +577,13 @@ public enum ToolSteps {
         return result == text ? nil : result
     }
 
+    /// Linux's Foundation stops the app when it is asked for the name of a class inside another type, and an overload never wins over it.
+    static func nameClasses(_ text: String) -> String? {
+        guard text.contains("NSStringFromClass("), !text.contains("func NSStringFromClass(") else { return nil }
+        let result = text.replacing(#/(^|[^\w.])NSStringFromClass\(/#) { "\($0.1)_simNameOfClass(" }
+        return result == text ? nil : result
+    }
+
     /// Darwin is hidden from `canImport`, because packages that support Linux ask for it to choose between the two. A file that has
     /// os_unfair_lock behind that question would lose the lock: we do have it, so the answer in such a file is yes.
     ///
@@ -635,7 +676,8 @@ public enum ToolSteps {
     /// dependencies, needs Darwin, while code expects only one of them. Foundation brings Darwin along.
     static func adaptForInterop(_ original: String, hasDarwin: Bool = true, hasOwnBundle: Bool = false, namesBindable: Bool = false) -> String? {
         // `Darwin.close(file)` says it by name, also in a file that only imports Foundation.
-        let text = hasDarwin && original.contains("Darwin.") && !original.contains("canImport(Darwin)") ? showDarwin(original) ?? original : original
+        let start = hideNetwork(original) ?? original
+        let text = hasDarwin && start.contains("Darwin.") && !start.contains("canImport(Darwin)") ? showDarwin(start) ?? start : start
         let linux = hasDarwin && (text.contains("canImport(Darwin)") || text.contains(#/(?m)^\s*(?:@\w+ )?(?:public )?import (?:Foundation|UIKit|SwiftUI)\b/#)) ? text.replacing(#/canImport\((?:Glibc|Musl|Bionic)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) } : text
         var named = linux
         // UIKit brings the File Provider along on Apple's systems.
@@ -729,6 +771,8 @@ public enum ToolSteps {
         text.contains("addOperation") && text.contains(#/\boverride\s+(?:\w+\s+)*func\s+addOperation\s*\(\s*_\s+\w+\s*:\s*(?:@|\()/#)
     }
 
+    /// Whether a bundle of the module's own finds texts itself, as in apps that let people choose a language.
+    static func overridesLocalizedString(_ text: String) -> Bool { text.contains("localizedString(forKey") && text.contains(#/\boverride\s+(?:\w+\s+)*func\s+localizedString\(forKey/#) }
     /// `#bundle` is a macro of Apple's Foundation: the bundle that holds the resources of the code around it.
     static func nameBundle(_ text: String, hasOwn: Bool) -> String? {
         guard text.contains("#bundle") else { return nil }
@@ -798,6 +842,11 @@ public enum ToolSteps {
         return changed ? lines.joined(separator: "\n") : nil
     }
 
+    /// SwiftNIO is built as on Linux, with the sockets and number types of Linux. So the packages on top of it don't take Apple's Network for it either.
+    static func hideNetwork(_ text: String) -> String? {
+        guard text.contains("canImport(Network)"), text.contains(#/\bimport NIO\w*/#) else { return nil }
+        return text.replacingOccurrences(of: "canImport(Network)", with: "false             ")
+    }
     /// `URLError.Code(rawValue:)` can fail in Linux's Foundation and can't in Apple's. FoundationAdditions has one that can't.
     static func nameErrorCodes(_ text: String) -> String? {
         guard text.contains("URLError.Code(rawValue:") else { return nil }
@@ -829,6 +878,32 @@ public enum ToolSteps {
         }
         return result == text ? nil : result
     }
+    /// Apps in Swift 6 mode use the tokens of notifications in the `deinit` of a class on the main actor, and build with Apple's tools.
+    /// The Swift here calls that an error, as a token is no Sendable type. So the properties for tokens that a `deinit` names become `nonisolated(unsafe)`.
+    static func freeTokens(_ text: String) -> String? {
+        guard text.contains("deinit"), text.contains("NSObjectProtocol") else { return nil }
+        var used = ""
+        for start in text.matches(of: #/\bdeinit\s*\{/#) {
+            var depth = 1, at = start.range.upperBound
+            while at < text.endIndex, depth > 0 { if text[at] == "{" { depth += 1 } else if text[at] == "}" { depth -= 1 }; at = text.index(after: at) }
+            used += text[start.range.upperBound..<at]
+        }
+        let names = Set(used.matches(of: #/\w+/#).map(\.output))
+        let result = text.replacing(#/(?m)^([ \t]*(?:@ObservationIgnored\s+)?)((?:(?:private|fileprivate|internal)\s+)?var (\w+)\s*:\s*\[?\(?(?:any )?NSObjectProtocol\b)/#) {
+            names.contains($0.3) ? "\($0.1)nonisolated(unsafe) \($0.2)" : String($0.0)
+        }
+        return result == text ? nil : result
+    }
+    /// On Apple `NSObjectProtocol` comes from Objective-C's own module, which no app imports by name. So in a file with
+    /// `@preconcurrency import AVFoundation` Swift only warns when it crosses actors, even beside `import Foundation`. Here it is
+    /// Foundation's, whose own import decides.
+    static func relaxFoundation(_ text: String) -> String? {
+        guard text.contains("NSObjectProtocol"), text.contains("@preconcurrency import "), let plain = text.firstMatch(of: #/(?m)^import Foundation\b/#),
+              let named = text.firstMatch(of: #/(?m)^@preconcurrency import (\w+)/#), simulatedFrameworksWithObjectiveC.contains(String(named.1)) else { return nil }
+        return text.replacingCharacters(in: plain.range, with: "@preconcurrency import Foundation")
+    }
+    private static let simulatedFrameworksWithObjectiveC: Set = ["AVFoundation", "AVKit", "CoreBluetooth", "CoreData", "CoreLocation", "CoreML", "CoreMotion", "EventKit", "HealthKit", "MapKit", "MediaPlayer", "MultipeerConnectivity",
+                                                                 "NearbyInteraction", "PassKit", "Photos", "Speech", "StoreKit", "UIKit", "UserNotifications", "Vision", "WatchConnectivity", "WebKit"]
     /// Marks what is on the main actor as `@preconcurrency`, for projects in Swift 5 mode. There Xcode only warns when the block of a
     /// timer, a notification or a web request changes a main actor class, as Apple's Foundation is written in Objective-C. With
     /// Foundation for Linux, which is written in Swift, it is an error.
@@ -903,6 +978,11 @@ public enum ToolSteps {
     /// Swift modules, which have no parts.
     static func rewriteSubmoduleImports(_ text: String) -> String? {
         guard text.contains("import ") || text.contains("canImport(") else { return nil }
+        // Apple's RTLD_DEFAULT, RTLD_SELF and RTLD_MAIN_ONLY as numbers. Here nil stands for all three, and dlsym stops the program for others.
+        if text.contains("dlsym("), text.contains(#/bitPattern: ?-[235]\b/#) {
+            let found = text.replacing(#/(bitPattern: ?)-[235]\b/#) { "\($0.1) 0" }
+            return rewriteSubmoduleImports(found) ?? found
+        }
         // Xcode's completion writes the module that holds a part of SwiftUI on Apple's systems.
         if text.contains("import SwiftUICore") {
             let whole = text.replacing(#/(?m)^([ \t]*(?:(?:@\w+(?:\([^)\n]*\))?|public|package|internal|fileprivate|private)[ \t]+)*import )SwiftUICore\b/#) { "\($0.1)SwiftUI" }

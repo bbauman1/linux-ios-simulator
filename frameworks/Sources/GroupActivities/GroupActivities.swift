@@ -83,15 +83,27 @@ public struct GroupActivityTransferRepresentation<Item: Transferable>: TransferR
   public var body: Never { fatalError("has no body") }
   public var _forms: [_TransferForm<Item>] { [] }
 }
-open class GroupActivitySharingController: NSObject, @unchecked Sendable {
-  open var result: GroupActivitySharingResult = .cancelled
-  private var _modalPresentationStyle: UIModalPresentationStyle?; open var modalPresentationStyle: UIModalPresentationStyle { get { _modalPresentationStyle ?? _missing() } set { _modalPresentationStyle = newValue } }
-  public convenience init<ActivityType>(_ a: ActivityType) throws { self.init() }
-  public convenience init<ActivityType>(preparationHandler: @escaping () async throws -> ActivityType) { self.init() }
-  open func viewDidLoad() {  }
-  open func loadView() {  }
-  open func viewWillAppear() {  }
-  open func viewWillAppear(_ a: Bool) {  }
+/// The sheet that invites others. Nobody can be invited from here, so it says that, and its result is always that it was cancelled.
+@preconcurrency @MainActor open class GroupActivitySharingController: UIViewController {
+  private var waiting: [CheckedContinuation<GroupActivitySharingResult, Never>] = []
+  private var ending: GroupActivitySharingResult?
+  /// Known once the sheet is closed.
+  public var result: GroupActivitySharingResult {
+    get async { if let ending { ending } else { await withCheckedContinuation { waiting.append($0) } } }
+  }
+  public convenience init<ActivityType: GroupActivity>(_ activity: ActivityType) throws { self.init(nibName: nil, bundle: nil) }
+  public convenience init<ActivityType: GroupActivity>(preparationHandler: @escaping () async throws -> ActivityType) { self.init(nibName: nil, bundle: nil) }
+  open override func viewDidLoad() {
+    super.viewDidLoad()
+    view.backgroundColor = .systemBackground
+    let text = UILabel(); text.text = "SharePlay isn’t available here."; text.textAlignment = .center; text.numberOfLines = 0; text.textColor = .secondaryLabel
+    text.frame = view.bounds.insetBy(dx: 20, dy: 0); text.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    view.addSubview(text)
+  }
+  open override func viewDidDisappear(_ animated: Bool) {
+    super.viewDidDisappear(animated)
+    ending = .cancelled; waiting.forEach { $0.resume(returning: .cancelled) }; waiting = []
+  }
 }
 public enum GroupActivitySharingResult: Sendable {
   case cancelled
@@ -125,10 +137,17 @@ extension GroupSession { public struct Sessions: AsyncSequence, Sendable {
 } }
 /// Waits until the task is cancelled, like a sequence with nothing to report.
 func _never<T>() async -> T? { while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }; return nil }
-extension GroupSession { public enum State: Sendable {
+extension GroupSession { public enum State: Sendable, Equatable {
   case waiting
   case joined
   case invalidated(reason: any Error)
+  public static func == (a: Self, b: Self) -> Bool {
+    switch (a, b) {
+    case (.waiting, .waiting), (.joined, .joined): true
+    case (.invalidated(let a), .invalidated(let b)): a as NSError == b as NSError
+    default: false
+    }
+  }
 } }
 public struct GroupSessionEvent: @unchecked Sendable {
   private var _originator: Participant?; public var originator: Participant { get { _originator ?? Participant() } set { _originator = newValue } }
@@ -339,6 +358,8 @@ extension GroupSessionJournal { public struct Attachment: Identifiable, @uncheck
   public func load<AttachmentType>(_ a: AttachmentType.Type) async throws -> AttachmentType { throw _unavailable() }
   public func loadMetadata<MetadataType>(of: MetadataType.Type) async throws -> MetadataType { throw _unavailable() }
 } }
-open class GroupStateObserver: NSObject, @unchecked Sendable {
-  open var isEligibleForGroupSession: Bool = false
+/// Nobody is on a call here, so there is never anybody to share with.
+public final class GroupStateObserver: ObservableObject, @unchecked Sendable {
+  @Published public private(set) var isEligibleForGroupSession = false
+  public init() {}
 }

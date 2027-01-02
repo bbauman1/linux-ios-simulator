@@ -13,8 +13,7 @@ public struct Image: Equatable, Sendable {
     var isResizable = false
     var capInsets: EdgeInsets?
     var isTiled = false
-    /// From `.interpolation(.none)`: enlarged pixels keep their edges.
-    var isPixelated = false
+    var isSharp = false
     var renderingMode: TemplateRenderingMode?
     var symbolMode: SymbolRenderingMode?
     var variableValue: Double?
@@ -33,7 +32,8 @@ public struct Image: Equatable, Sendable {
     nonisolated public init(decorative name: String, variableValue: Double?, bundle: Bundle? = nil) { self.init(decorative: name, bundle: bundle) }
     nonisolated public func resizable(capInsets: EdgeInsets = EdgeInsets(), resizingMode: ResizingMode = .stretch) -> Image { var copy = self; copy.isResizable = true; copy.capInsets = capInsets == EdgeInsets() ? nil : capInsets; copy.isTiled = resizingMode == .tile; return copy }
     nonisolated public func renderingMode(_ mode: TemplateRenderingMode?) -> Image { var copy = self; copy.renderingMode = mode; return copy }
-    nonisolated public func interpolation(_ interpolation: Interpolation) -> Image { var copy = self; copy.isPixelated = interpolation == .none; return copy }
+    /// Only `.none` looks different.
+    nonisolated public func interpolation(_ interpolation: Interpolation) -> Image { var copy = self; copy.isSharp = interpolation == .none; return copy }
 }
 private struct ImageScaleKey: EnvironmentKey { static var defaultValue: Image.Scale { .medium } }
 extension EnvironmentValues { public var imageScale: Image.Scale { get { self[ImageScaleKey.self] } set { self[ImageScaleKey.self] = newValue } } }
@@ -139,11 +139,11 @@ extension Image: View, PrimitiveView {
             case .pixels(let pixels, let scale, let label):
                 natural = pixels.map { CGSize(width: CGFloat($0.width) / scale, height: CGFloat($0.height) / scale) } ?? .zero
                 content = pixels.map { .image(.pixels($0.look(env.colorScheme), label: label?.resolve(in: env).string), ImageDrawing(tint: image.isTemplate(in: env) ? ForegroundStyle().paint(in: env) : nil,
-                                                                        capInsets: image.capInsets.map { [$0.top, $0.leading, $0.bottom, $0.trailing] }, isTiled: image.isTiled, isPixelated: image.isPixelated)) } ?? .group
+                                                                        capInsets: image.capInsets.map { [$0.top, $0.leading, $0.bottom, $0.trailing] }, isTiled: image.isTiled, isSharp: image.isSharp)) } ?? .group
             case .named(let name):
                 natural = node.host.imageSize(name) ?? .zero
                 content = .image(.named(name), ImageDrawing(label: image.label?.resolve(in: env).string, tint: image.isTemplate(in: env) ? ForegroundStyle().paint(in: env) : nil,
-                                                              capInsets: image.capInsets.map { [$0.top, $0.leading, $0.bottom, $0.trailing] }, isTiled: image.isTiled, isPixelated: image.isPixelated))
+                                                              capInsets: image.capInsets.map { [$0.top, $0.leading, $0.bottom, $0.trailing] }, isTiled: image.isTiled, isSharp: image.isSharp))
             }
             let item = ContentItem(id: node.host.itemID(node.id, 0), size: { image.isResizable ? $0.replacingUnspecifiedDimensions(by: natural) : CGSize(width: natural.width, height: natural.height - 2 * reach) },
                                    content: { [placeholder = env.placeholder] bounds in placeholder.map { .shape(Path(edge == nil ? bounds : bounds.insetBy(dx: bounds.width * 0.075, dy: bounds.height * 0.065)), $0, ShapeDrawing()) } ?? content }, baseline: baseline, reach: reach)
@@ -208,12 +208,14 @@ public struct Label<Title: View, Icon: View>: View {
 }
 /// Icons in the lists of iOS 27.2 are centered in 24 points, and reach a little into the margins of a row instead of making it taller.
 private struct ListIconLayout: Layout {
+    /// Resizable pictures fit into the icon's column. Symbols keep their own size.
+    private let room = ProposedViewSize(width: 24, height: 22)
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let height = subviews.map { $0.sizeThatFits(.unspecified).height }.max() ?? 0
+        let height = subviews.map { $0.sizeThatFits(room).height }.max() ?? 0
         return CGSize(width: 24, height: max(height - 8, min(height, 20)))
     }
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        for view in subviews { view.place(at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center, proposal: .unspecified) }
+        for view in subviews { view.place(at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center, proposal: room) }
     }
 }
 extension Label where Title == Text, Icon == Image {

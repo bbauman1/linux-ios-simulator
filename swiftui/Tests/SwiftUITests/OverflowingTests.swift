@@ -44,9 +44,9 @@ import Testing
 
 @MainActor @Suite struct PixelatedImageTests {
     @Test func onlyImagesWithoutInterpolationKeepTheirPixels() {
-        #expect(Image("a").interpolation(.none).isPixelated)
-        #expect(!Image("a").interpolation(.high).isPixelated)
-        #expect(!Image("a").interpolation(.none).interpolation(.low).isPixelated)
+        #expect(Image("a").interpolation(.none).isSharp)
+        #expect(!Image("a").interpolation(.high).isSharp)
+        #expect(!Image("a").interpolation(.none).interpolation(.low).isSharp)
     }
 }
 

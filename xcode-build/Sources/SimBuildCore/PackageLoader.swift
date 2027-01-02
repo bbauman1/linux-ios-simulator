@@ -584,7 +584,15 @@ final class PackageLoader {
             values["OTHER_LDFLAGS", default: []] += library.systemLibraries.map { "-l:" + $0 }
             if let path = library.linuxLibrary { values["OTHER_LDFLAGS", default: []] += ["-L" + path.deletingLastPathComponent, "-l:" + path.lastPathComponent] }
             // In Xcode the headers of a package's frameworks find each other, as vorbis' do with ogg's.
-            let others = (package["targets"] as? [[String: Any]] ?? []).filter { $0["type"] as? String == "binary" }.compactMap { $0["name"] as? String }.filter { $0 != name }
+            // Some packages have one framework in several forms, as Sentry's does. Only one of each may be found, and none whose headers
+            // ask for this one's in turn: those look which of the forms is there.
+            var modules: Set = [library.module]
+            let others = (package["targets"] as? [[String: Any]] ?? []).filter { $0["type"] as? String == "binary" }.compactMap { other -> String? in
+                guard let title = other["name"] as? String, title != name else { return nil }
+                let path = compiledLibrary(title, other, directory: directory), module = path.flatMap(StandIn.module(ofXcframework:)) ?? title
+                if let path, module != library.module, StandIn.headers(ofXcframework: path, name: library.module) { return nil }
+                return modules.insert(module).inserted ? title : nil
+            }
             values["HEADER_SEARCH_PATHS", default: []] += others.map { options.locations.packages.appending(path: "stand-ins/\(identity)/\($0)/include") }
         }
         var layer = values.mapValues { $0.map(settingQuote).joined(separator: " ") }
@@ -634,8 +642,8 @@ final class PackageLoader {
         if let standIn {
             if standIn.library.systemLibraries.isEmpty, standIn.library.linuxLibrary == nil { graph.diagnostics.warn(isCrashReporter ? "package target '\(name)' \(standIn.reason), so it gets a stand-in with its names that does nothing" : "package target '\(name)' is only available compiled, so it gets a stand-in with its names that does nothing: \(standIn.reason)", path: directory) }
             addFiles([:], root: root, toolsVersion: toolsVersion, to: target)
-            // A package says nothing about which of its compiled libraries need each other. Their headers and interfaces do.
-            for module in StandIn.imports(in: root) where module != name { pending.append((target, identity, ["target": [module]])) }
+            // A package says nothing about which of its compiled libraries need each other. Their headers and interfaces do, also for other packages.
+            for module in StandIn.imports(in: root) where module != name { pending.append((target, identity, ["module": [module]])) }
         } else if kind == .binary {
             // Some have a stand-in among the toolchain's modules.
             if options.toolchain.modulePathsWhenImported[name] == nil {
@@ -827,6 +835,8 @@ final class PackageLoader {
             rules.append((standardize(path), copies || rule == "embedInCode"))
         }
 
+        let headers = absolute(publicHeaders, relativeTo: root)
+        if headers.hasPrefix(options.locations.packages + "/") { Self.mendLinks(in: headers) }
         var publicFiles: [String] = []
         for path in Files.walk(root, skip: { path in excluded.contains { inside(path, $0) } },
                                      // A package with a copy of another one in its folder can name single files of that as its own.
@@ -863,6 +873,25 @@ final class PackageLoader {
         }
     }
 
+    /// Links to headers that are only found where capitals don't matter, as on most Macs: Realm has one to `../../realm/` where the folder
+    /// is `Realm`. They are made again in the downloaded copy.
+    static func mendLinks(in folder: String) {
+        let files = FileManager.default
+        for name in files.enumerator(atPath: folder)?.compactMap({ $0 as? String }) ?? [] {
+            let link = folder.appending(path: name)
+            guard let wanted = try? files.destinationOfSymbolicLink(atPath: link), !wanted.hasPrefix("/"), !files.fileExists(atPath: link) else { continue }
+            var place = link.deletingLastPathComponent, found: [String] = []
+            for part in wanted.split(separator: "/").map(String.init) {
+                let there = part == ".." || part == "." ? part
+                    : (try? files.contentsOfDirectory(atPath: place))?.first { $0.lowercased() == part.lowercased() }
+                guard let there else { break }
+                found.append(there); place = standardize(place.appending(path: there))
+            }
+            guard found.count == wanted.split(separator: "/").count, (try? files.removeItem(atPath: link)) != nil else { continue }
+            try? files.createSymbolicLink(atPath: link, withDestinationPath: found.joined(separator: "/"))
+        }
+    }
+
     // MARK: Connecting targets
 
     private func connect(_ target: BuildTarget, package: String, _ dependency: [String: Any]) {
@@ -870,6 +899,11 @@ final class PackageLoader {
         let ownTarget = targetID(package, name)
         if key == "target" || (key == "byName" && graph.targets[ownTarget] != nil) {
             if graph.targets[ownTarget] != nil { target.addDependency(ownTarget, link: true) }
+            return
+        }
+        if key == "module" {
+            let ids = graph.targets[ownTarget] != nil ? [ownTarget] : products[name]?.first?.targets ?? []
+            for id in ids where id != target.id && graph.targets[id] != nil { target.addDependency(id, link: true) }
             return
         }
         guard let product = find(name, in: products, package: key == "product" && list.count > 1 ? list[1] as? String : nil) else {

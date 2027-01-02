@@ -407,7 +407,15 @@ public struct ViewThatFits<Content: View>: View {
     }
     let axes: Axis.Set, content: Content
     public init(in axes: Axis.Set = [.horizontal, .vertical], @ViewBuilder content: () -> Content) { (self.axes, self.content) = (axes, content()) }
-    public var body: some View { LayoutView(layout: Choice(axes: axes), content: content) }
+    @State private var shown = StateLocation<Int?>(nil)
+    /// Only the chosen view is drawn, and only it can open sheets, popovers and alerts.
+    public var body: some View {
+        let shown = shown, id = shown.get()
+        LayoutView(layout: Choice(axes: axes), content: ShownScreens(choices: content.modifyItems {
+            let id = $1
+            return AnchorItem($0, id: id, env: $2) { _, _, host in if shown.current != id { host.scheduleAfterLayout { shown.set(id, transaction: Transaction()) } } }
+        }) { items in items.firstIndex { $0.id == id } ?? 0 })
+    }
 }
 
 // MARK: - Spacer and Divider

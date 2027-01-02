@@ -57,6 +57,10 @@ final class App: UIResponder, UIApplicationDelegate {
       strokes.append(PKStroke(ink: PKInk(type, color: colors[i]), path: PKStrokePath(controlPoints: points, creationDate: Date())))
     }
     canvas.drawing = PKDrawing(strokes: strokes); run(); same(ear.changes, 1, "told"); same(ear.rendered, 1, "drawn")
+    // A canvas zooms its own drawing, whatever view its delegate names, as the one of the scroll view around it does.
+    let zoomed = PKCanvasView(frame: CGRect(x: 0, y: 0, width: 200, height: 200)), names = Names(); zoomed.delegate = names; zoomed.contentSize = CGSize(width: 200, height: 400)
+    zoomed.maximumZoomScale = 4; zoomed.zoomScale = 2; same(zoomed.zoomScale, 2, "keeps the zoom"); same(zoomed.contentSize, CGSize(width: 400, height: 800), "grows"); check(names.view.transform.isIdentity, "leaves the view alone")
+    zoomed.zoomScale = 9; same(zoomed.zoomScale, 4, "within its limits"); zoomed.zoomScale = 4; same(names.zooms, 2, "told of each change")
     let picker = PKToolPicker(); picker.prefersDismissControlVisible = true; picker.addObserver(canvas); picker.addObserver(ear); picker.setVisible(true, forFirstResponder: canvas); check(!picker.isVisible, "not yet"); check(canvas.becomeFirstResponder(), "first responder"); check(picker.isVisible, "visible"); same(ear.shown, [true], "told that it shows"); check(picker.frameObscured(in: canvas).minY > 650, "covers the bottom")
     shoot(window, "pencilkit"); let buttons = all(UIButton.self, in: window), press = { (name: String) in all(UIButton.self, in: window).first { $0.accessibilityLabel == name }?.sendActions(for: .primaryActionTriggered) }; if !buttons.contains(where: { $0.accessibilityLabel == "Marker" }) { same(picker.frameObscured(in: canvas).width, 80, "a round button"); press("Pen"); shoot(window, "pencilkit-open") }; check(all(UIButton.self, in: window).contains { $0.accessibilityLabel == "Marker" }, "tools"); press("Marker"); same((canvas.tool as? PKInkingTool)?.inkType, .marker, "canvas takes the tool"); if all(UIButton.self, in: window).contains(where: { $0.accessibilityLabel == "Blue" }) { press("Blue"); same((canvas.tool as? PKInkingTool)?.color, .systemBlue.withAlphaComponent(0.8), "and the color") }; press("Marker"); press("Width 5"); same((canvas.tool as? PKInkingTool)?.width, 80, "and the width"); press("Eraser"); check(canvas.tool is PKEraserTool, "eraser"); press("Ruler"); check(canvas.isRulerActive, "ruler")
     picker.selectedTool = PKInkingTool(.pen, color: .red, width: 8); same(picker.selectedToolItem.identifier, "com.apple.ink.pen", "set from code"); same((canvas.tool as? PKInkingTool)?.width, 8, "reaches the canvas"); press("Lasso"); canvas.selectAll(nil); same(canvas.selection.count, 8, "all held"); shoot(window, "pencilkit-lasso"); canvas.delete(nil); same(canvas.drawing.strokes.count, 0, "deleted"); canvas.undoManager?.undo(); same(canvas.drawing.strokes.count, 8, "undone")
@@ -64,4 +68,9 @@ final class App: UIResponder, UIApplicationDelegate {
     window.overrideUserInterfaceStyle = .dark; run(); shoot(window, "pencilkit-dark"); press("Done"); check(!picker.isVisible, "done"); same(ear.shown, [true, false], "told that it hides")
     finish("PencilKit")
   }
+}
+final class Names: NSObject, PKCanvasViewDelegate {
+  let view = UIView(); var zooms = 0
+  func viewForZooming(in scrollView: UIScrollView) -> UIView? { view }
+  func scrollViewDidZoom(_ scrollView: UIScrollView) { zooms += 1 }
 }

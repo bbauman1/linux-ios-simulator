@@ -187,9 +187,10 @@ final class StandInTests: XCTestCase {
         let folder = NSTemporaryDirectory().appending(path: "stand-in-\(UUID().uuidString)"); defer { try? FileManager.default.removeItem(atPath: folder) }
         try Files.writeIfChanged("#import <Foundation/Foundation.h>\n#include <mach/mach.h>\n@interface Reporter : NSObject\n- (BOOL)start;\n@end\n", to: folder.appending(path: "include/Reporter.h"))
         try Files.writeIfChanged("#include <mach-o/loader.h>\nint which(void);\n", to: folder.appending(path: "include/Threads.h"))
+        try Files.writeIfChanged("#include <dlfcn.h>\n#include <mach-o/dyld.h>\nint find(Dl_info *const info);\n", to: folder.appending(path: "include/Images.h"))
         let library = try XCTUnwrap(StandIn(module: "Crash", publicHeaders: folder.appending(path: "include")))
         try library.write(to: folder.appending(path: "out"))
-        XCTAssertEqual(Files.walk(folder.appending(path: "out"), skip: { _ in false }).sorted(), ["Crash-ObjC.m", "include/Crash-Kernel.h", "include/Reporter.h"])
+        XCTAssertEqual(Files.walk(folder.appending(path: "out"), skip: { _ in false }).sorted(), ["Crash-ObjC.m", "include/Crash-Kernel.h", "include/Images.h", "include/Reporter.h"])
         XCTAssertTrue(try String(contentsOfFile: folder.appending(path: "out/include/Reporter.h"), encoding: .utf8).contains("#include \"Crash-Kernel.h\""))
         let code = try XCTUnwrap(library.files["Crash-ObjC.m"])
         XCTAssertTrue(code.contains("#import \"Reporter.h\"") && !code.contains("Threads.h") && code.contains("@implementation Reporter\n- (BOOL)start"))
@@ -320,6 +321,7 @@ final class StandInTests: XCTestCase {
             extern const double KitRate;
             extern NSInteger const KitCode;
             extern double KitVersionNumber;
+            KIT_EXTERN NSNotificationName const KitLevelChanged NS_SWIFT_NAME(LevelChanged);
             extern "C" void KitC(void);
             static inline int KitInline(void) { return 1; }
             #if KIT_NEW
@@ -328,7 +330,7 @@ final class StandInTests: XCTestCase {
             #endif
             """)
         XCTAssertEqual(code, ["KitStart": "BOOL KitStart(NSString* path) { return (BOOL){0}; }", "KitServers": "NSArray<Server *>* KitServers(void) { return (NSArray<Server *>*){0}; }",
-                              "KitRun": "void KitRun(void (^work)(int), ...) {}", "KitRate": "const double KitRate = {0};", "KitCode": "NSInteger const KitCode = {0};"])
+                              "KitRun": "void KitRun(void (^work)(int), ...) {}", "KitRate": "const double KitRate = {0};", "KitCode": "NSInteger const KitCode = {0};", "KitLevelChanged": "NSNotificationName const KitLevelChanged = {0};"])
     }
 
     /// Facebook's headers give constants a second name for Swift, on the next line.
@@ -392,9 +394,30 @@ final class StandInTests: XCTestCase {
         try Files.writeIfChanged("framework module ogg {\n  umbrella header \"ogg.h\"\n}\n", to: root.appending(path: "Modules/module.modulemap"))
         try Files.writeIfChanged("#include <ogg/config_types.h>\n", to: root.appending(path: "Headers/ogg.h"))
         let library = try XCTUnwrap(StandIn(xcframework: folder.appending(path: "ogg.xcframework")))
+        XCTAssertEqual(StandIn.module(ofXcframework: folder.appending(path: "ogg.xcframework")), "ogg")
+        XCTAssert(StandIn.headers(ofXcframework: folder.appending(path: "ogg.xcframework"), name: "ogg") && !StandIn.headers(ofXcframework: folder.appending(path: "ogg.xcframework"), name: "vorbis"))
         try library.write(to: folder.appending(path: "out"))
         XCTAssert(try XCTUnwrap(readText(folder.appending(path: "out/include/ogg/config_types.h"))).contains("ogg_int64_t"))
         XCTAssert([[], ["libogg.so.0"]].contains(library.systemLibraries))
+    }
+    /// A framework without a module map has its headers, and a map can name a header by its folder.
+    func testHeadersWithoutAMap() throws {
+        let folder = NSTemporaryDirectory().appending(path: "stand-in-map-\(getpid())")
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        for (name, map) in [("plain", nil), ("led", "module led {\n  umbrella header \"Headers/first.h\"\n}\n" as String?)] {
+            let root = folder.appending(path: "\(name).xcframework/ios-arm64_x86_64-simulator/\(name).framework")
+            try Files.writeIfChanged("int first(void);\n", to: root.appending(path: "Headers/first.h"))
+            try Files.writeIfChanged("#include <vector>\n", to: root.appending(path: "Headers/second.h"))
+            if let map { try Files.writeIfChanged(map, to: root.appending(path: "Modules/module.modulemap")) }
+            let library = try XCTUnwrap(StandIn(xcframework: folder.appending(path: "\(name).xcframework")))
+            try library.write(to: folder.appending(path: name))
+            XCTAssert(Files.exists(folder.appending(path: "\(name)/include/\(name)/first.h")))
+            XCTAssert(try XCTUnwrap(library.files["include/module.modulemap"]).contains(map == nil ? "module plain {\n}" : "umbrella header \"led/first.h\""))
+        }
+        let maps = ["a", "b", "c"].map { folder.appending(path: $0 + ".modulemap") }
+        for (path, text) in zip(maps, ["module One {}", "module One {}", "module Two {}"]) { try Files.writeIfChanged(text, to: path) }
+        let flags = maps.map { "-fmodule-map-file=" + $0 } + ["-Iinclude"]
+        XCTAssertEqual(Planner.withoutTwinModuleMaps(flags), [flags[0], flags[2], flags[3]])
     }
     /// Linux's ffmpeg takes the place of one with the same first number, and of no other.
     func testFFmpegAsFramework() throws {

@@ -30,6 +30,9 @@ extension addrinfo {
     self.init(ai_flags: ai_flags, ai_family: ai_family, ai_socktype: ai_socktype, ai_protocol: ai_protocol, ai_addrlen: ai_addrlen, ai_addr: ai_addr, ai_canonname: ai_canonname, ai_next: ai_next)
   }
 }
+/// What an app may still use. Zero in Apple's simulator. The module os has it too.
+@_disfavoredOverload
+public func os_proc_available_memory() -> Int { 0 }
 /// Compares in a time that doesn't tell where the bytes differ: 0 if they are the same. Darwin has it too, in C.
 @_disfavoredOverload public func timingsafe_bcmp(_ a: UnsafeRawPointer!, _ b: UnsafeRawPointer!, _ count: Int) -> Int32 {
   var found: UInt8 = 0
@@ -77,7 +80,14 @@ extension NSMutableData {
 
 /// For a generic type that Apple's Foundation knows to be a class, but that Linux can't tell apart from others.
 @_disfavoredOverload
-public func NSStringFromClass(_ type: Any.Type) -> String { (type as? AnyClass).map { Foundation.NSStringFromClass($0) } ?? String(reflecting: type) }
+public func NSStringFromClass(_ type: Any.Type) -> String { _simNameOfClass(type) }
+/// What simbuild calls in place of NSStringFromClass
+public func _simNameOfClass(_ type: Any.Type) -> String {
+  // Foundation's own stops the app for classes inside other types. Apple gives those a mangled name.
+  let name = String(reflecting: type)
+  guard let one = type as? AnyClass else { return name }
+  return name.contains { "(<".contains($0) } || name.filter { $0 == "." }.count > 1 ? "_Tt" + (_mangledTypeName(type) ?? name) : Foundation.NSStringFromClass(one)
+}
 
 extension UserDefaults {
   public func value(forKey key: String) -> Any? { object(forKey: key) }

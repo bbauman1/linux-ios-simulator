@@ -269,7 +269,7 @@ FIXES = {
     'NSISO8601DateFormatter.h': [RESETS], 'NSMeasurementFormatter.h': [RESETS],
     # A delegate that takes [String: String] as the attributes is only called with exactly this type.
     # GNUstep's search is abstract: starting it stops the app. Swift gets the one of FoundationAdditions.
-    'NSMetadata.h': [(r'\A', '#ifndef __swift__\n'), (r'\Z', '\n#endif\n')],
+    'NSMetadata.h': [(r'\A', '#ifndef __swift__\n'), (r'\Z', '\n#else\n#import <Foundation/NSObject.h>\n@class NSNetService, NSNetServiceBrowser;  // for headers that name them\n#endif\n')],
     # GNUstep's need a running Avahi service. Swift gets those of FoundationAdditions, which find services of this machine without it.
     'NSNetServices.h': [(r'\A', '#ifndef __swift__\n'), (r'\Z', '\n#endif\n')],
     'NSXMLParser.h': [(r'attributes: \(nullable NSDictionary ?\*\)', 'attributes: (NSDictionary<NSString *, NSString *> *)'),
@@ -378,7 +378,7 @@ FIXES = {
                               (r'^GS_EXPORT NSString \*const (?=NSKeyValueChange\w+Key;)', 'GS_EXPORT NSKeyValueChangeKey const '),
                               (r'(?<=change: \()NSDictionary\s*\*', 'nullable NSDictionary<NSKeyValueChangeKey, id> *'), (r'(?<=observeValueForKeyPath: \()NSString\s*\*', 'nullable NSString *'),
                               (r'(?<=ofObject: \()id(?=\)anObject)', 'nullable id')],
-    'NSThread.h': [(r'(?<=modes: \()NSArray\s*\*(?=\)anArray)', 'nullable NSArray<NSString *> *')],
+    'NSThread.h': [(r'^- \(id\) init;', '- (instancetype)init NS_DESIGNATED_INITIALIZER;'), (r'(?<=modes: \()NSArray\s*\*(?=\)anArray)', 'nullable NSArray<NSString *> *')],
     'NSRunLoop.h': [(r'(?<=modes: \()NSArray\s*\*', 'NSArray<NSRunLoopMode> *'), (r'(?<=[mM]ode: \()NSString\s*\*', 'NSRunLoopMode'), (r'nullable\) NSString\* currentMode', 'nullable) NSRunLoopMode currentMode')],
     'NSPropertyList.h': [(r'^typedef NSUInteger NSPropertyListReadOptions;', 'typedef NSPropertyListMutabilityOptions NSPropertyListReadOptions;'),
                          (r'(?<=format: \()NSPropertyListFormat\*', 'nullable NSPropertyListFormat *')],
@@ -523,6 +523,10 @@ def main(src, dst):
     if k != 1: sys.exit(f'NSObject+GNUstepBase.h: contentSizeOf: found {k} times')
     t = t.replace('- (NSComparisonResult) compare: (id)anObject;\n', '')  # Not Apple's, and an app may have a compare(_:) of its own
     open(p, 'w').write(t)
+    # An app may have a header called block.h, and Xcode's header maps don't tell capitals apart. Beside this folder it's the right one.
+    p = os.path.join(dst, 'GNUstepBase', 'GSVersionMacros.h'); t = open(p).read(); k = t.count('<Block.h>')
+    if k != 2: sys.exit(f'GSVersionMacros.h: Block.h {k} times, not 2')
+    open(p, 'w').write(t.replace('<Block.h>', '"../Block.h"'))
     f = os.path.join(dst, 'Foundation')
     n = 0
     for name in sorted(os.listdir(f)):

@@ -32,6 +32,20 @@ public struct StandIn {
     /// C definitions of the enums that Swift declares for Objective-C, by name
     private var swiftEnums: [String: String] = [:]
 
+    /// The module's name alone
+    static func module(ofXcframework path: String) -> String? {
+        guard let slice = slice(of: path) else { return nil }
+        let framework = (try? FileManager.default.contentsOfDirectory(atPath: slice))?.first { $0.hasSuffix(".framework") }
+        return framework?.deletingPathExtension ?? readText(slice.appending(path: "Headers/module.modulemap")).flatMap { moduleName(inMap: $0) }
+    }
+
+    /// Whether its headers import those of a module
+    static func headers(ofXcframework path: String, name module: String) -> Bool {
+        guard let slice = slice(of: path) else { return false }
+        let framework = (try? FileManager.default.contentsOfDirectory(atPath: slice))?.first { $0.hasSuffix(".framework") }
+        return Files.allFiles(slice.appending(path: (framework.map { $0 + "/" } ?? "") + "Headers")).contains { $0.hasSuffix(".h") && readText($0)?.contains("<\(module)/") == true }
+    }
+
     /// Nil when the framework has nothing that says what is in it.
     public init?(xcframework: String) {
         guard let slice = Self.slice(of: xcframework) else { return nil }
@@ -58,7 +72,7 @@ public struct StandIn {
             headers = folder; headerPlace = "include/\(module)"
             // Headers for other systems, which the framework leaves out. FFmpeg has some for Windows.
             let without = own.filter { map.contains("exclude header \"\($0)\"") }
-            let umbrella = own.first { map.contains("\"\($0)\"") && !without.contains($0) } ?? own.first { $0 == module + ".h" }
+            let umbrella = own.first { (map.contains("\"\($0)\"") || map.contains("/\($0)\"")) && !without.contains($0) } ?? own.first { $0 == module + ".h" }
             files["include/module.modulemap"] = "module \(module) {\n" + (umbrella.map { "  umbrella header \"\(module)/\($0)\"" } ?? "  umbrella \"\(module)\"")
                 + without.map { "\n  exclude header \"\(module)/\($0)\"" }.joined() + "\n  export *\n  module * { export * }\n}\n"
             addObjectiveC(from: folder, importing: (umbrella.map { [$0] } ?? own.filter { !without.contains($0) }).map { "<\(module)/\($0)>" })
@@ -90,9 +104,10 @@ public struct StandIn {
     /// Whether a header, and those beside it that it includes, can be read without what only Apple's kernel and linker have.
     private func readable(_ header: String, seen: Set<String> = []) -> Bool {
         guard needsKernel, let text = readText(header) else { return true }
-        return !text.contains("Dl_info") && text.matches(of: #/(?m)^\s*#\s*(?:include|import)\s*[<"]([^>"\n]+)[>"]/#).allSatisfy { found in
+        return text.matches(of: #/(?m)^\s*#\s*(?:include|import)\s*[<"]([^>"\n]+)[>"]/#).allSatisfy { found in
             let name = String(found.1), beside = header.deletingLastPathComponent.appending(path: name)
-            if name.hasPrefix("mach-o/") || name.hasPrefix("SystemConfiguration/") || name == "sys/sysctl.h" { return false }
+            if name.hasPrefix("mach-o/"), name != "mach-o/dyld.h", name != "mach-o/dyld_images.h" { return false }
+            if name.hasPrefix("SystemConfiguration/") || name == "sys/sysctl.h" { return false }
             return seen.contains(name) || !Files.exists(beside) || readable(beside, seen: seen.union([name]))
         }
     }
@@ -107,7 +122,9 @@ public struct StandIn {
         guard needsKernel else { return text }
         // Threads are numbers on Linux, and can't be nil.
         return text.replacing(#/\bpthread_t\s+(?:_Nonnull|_Nullable)\b/#, with: "pthread_t")
-            .replacing(#/(?m)^\s*#\s*(?:include|import)\s*<(?:(?:mach|CoreFoundation)/[^>\n]+|sys/syslimits\.h)>/#, with: "#include \"\(module)-Kernel.h\"")
+            .replacing(#/(?m)^\s*#\s*(?:include|import)\s*<(?:(?:mach|CoreFoundation)/[^>\n]+|sys/syslimits\.h|dlfcn\.h)>/#, with: "#include \"\(module)-Kernel.h\"")
+            // Linux has it only for code that asks for GNU's names.
+            .replacing(#/\bDl_info\b/#, with: "struct SIMDlInfo")
     }
     /// The names of Mach's threads and ports, for functions that nobody calls
     private static let kernelNames = """
@@ -119,6 +136,10 @@ public struct StandIn {
         #include <sys/ucontext.h>
         #ifdef __OBJC__
         #import <Foundation/Foundation.h>
+        #endif
+        #ifndef SIM_DL_INFO
+        #define SIM_DL_INFO
+        struct SIMDlInfo { const char *dli_fname; void *dli_fbase; const char *dli_sname; void *dli_saddr; };
         #endif
         typedef int kern_return_t;
         typedef unsigned int mach_port_t, task_t, thread_t, thread_act_t, natural_t, mach_msg_type_number_t;
@@ -250,10 +271,12 @@ public struct StandIn {
         }
     }
 
-    /// Open libraries that apps carry as finished frameworks. Linux has the same ones, and they come with ffmpeg, so these stand-ins work.
+    /// Open libraries that apps carry as finished frameworks. Linux has the same ones, and they come with ffmpeg and curl, so these stand-ins work.
     var systemLibraries: [String] {
         guard !hasSwift, headers != nil else { return [] }
-        var files = ["ogg": ["libogg.so.0"], "vorbis": ["libvorbis.so.0", "libvorbisfile.so.3"], "opus": ["libopus.so.0"]][module] ?? []
+        var files = ["ogg": ["libogg.so.0"], "vorbis": ["libvorbis.so.0", "libvorbisfile.so.3", "libvorbisenc.so.2"], "opus": ["libopus.so.0"]][module] ?? []
+        // Every OpenSSL 3 keeps the functions of the ones before. A name that only a newer one has is missing when the app is linked.
+        if module.lowercased() == "openssl", let headers, readText(headers.appending(path: "opensslv.h"))?.contains(#/OPENSSL_VERSION_MAJOR +3\b/#) == true { files = ["libssl.so.3", "libcrypto.so.3"] }
         // ffmpeg's own libraries stay the same for programs as long as this number does.
         if module.wholeMatch(of: #/lib(av|sw)[a-z]+/#) != nil, let headers,
            let major = ["version_major.h", "version.h"].lazy.compactMap({ name in readText(headers.appending(path: name))?.firstMatch(of: #/_VERSION_MAJOR +(\d+)/#)?.1 }).first {

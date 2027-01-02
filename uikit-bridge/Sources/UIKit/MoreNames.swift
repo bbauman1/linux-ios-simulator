@@ -314,6 +314,20 @@ extension UIPopoverPresentationControllerSourceItem {
     }
 }
 
+/// Makes what is shared only when it is needed. A subclass answers `item`.
+open class UIActivityItemProvider: Operation, UIActivityItemSource, @unchecked Sendable {
+    public let placeholderItem: Any?
+    public private(set) var activityType: UIActivity.ActivityType?
+    public init(placeholderItem: Any) { self.placeholderItem = placeholderItem }
+    open var item: Any { placeholderItem ?? "" }
+    open override func main() {}
+    @MainActor open func activityViewControllerPlaceholderItem(_ activityViewController: UIActivityViewController) -> Any { placeholderItem ?? "" }
+    @MainActor open func activityViewController(_ activityViewController: UIActivityViewController, itemForActivityType activityType: UIActivity.ActivityType?) -> Any? {
+        self.activityType = activityType
+        return item
+    }
+}
+
 /// Whether people chose the app for a kind of task in Settings. There is no such choice here, so the answer is always no.
 extension UIApplication {
     public struct Category: Hashable, Sendable {

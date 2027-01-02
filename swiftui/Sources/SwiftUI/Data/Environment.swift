@@ -47,6 +47,19 @@ public struct EnvironmentValues: CustomStringConvertible {
             return _openExistential(value, do: matches)
         }
     }
+    /// What parts of a page that are shown elsewhere, such as the buttons in the bar, take from the page: the app's own objects and values,
+    /// and those of SwiftUI that don't say how something looks.
+    var handedOn: EnvironmentValues {
+        var copy = self
+        copy.values = values.filter { HandedKeys.contains($0.key) }
+        if copy.values.count != values.count { copy.id = EnvironmentID.shared.next() }
+        return copy
+    }
+    mutating func take(_ handed: EnvironmentValues) {
+        guard !handed.values.isEmpty else { return }
+        values.merge(handed.values) { $1 }
+        id = EnvironmentID.shared.next()
+    }
     public var description: String { "EnvironmentValues(\(values.count) values)" }
 }
 
@@ -162,16 +175,43 @@ struct SteadyAction<Action, Value>: ViewModifier {
     let keyPath: WritableKeyPath<EnvironmentValues, Value?>, action: Action
     /// Makes the value for the environment, which asks for the newest action whenever it is used.
     let make: @MainActor (_ newest: @escaping @MainActor () -> Action) -> Value
+    /// How the value joins the one from further out. Without it, it takes its place.
+    var add: (@MainActor (inout Value?, Value) -> Void)?
     @State private var latest = Latest()
     @State private var newest = Latest()
     func body(content: Content) -> some View {
         newest.action = action
         if latest.value == nil { latest.value = make { [newest] in newest.action! } }
-        return content.changeEnvironment(keyPath, by: ObjectIdentifier(latest)) { [value = latest.value] in $0 = value }
+        return content.changeEnvironment(keyPath, by: ObjectIdentifier(latest)) { [value = latest.value, add] in if let add, let value { add(&$0, value) } else { $0 = value } }
     }
 }
 extension DismissAction: ViewValueComparable {
     func isSameViewValue(as other: Any) -> Bool { latest != nil && (other as? Self)?.latest === latest }
+}
+
+/// Which values `handedOn` has. Keys are found by their type, whose name says which module it is from.
+enum HandedKeys {
+    nonisolated(unsafe) private static var known: [ObjectIdentifier: Bool] = [Keys.Enabled.self, Keys.CurrentLocale.self, Keys.CurrentCalendar.self, Keys.CurrentTimeZone.self, Keys.OpenURL.self, Keys.Dismiss.self, EditModeKey.self]
+        .reduce(into: [:]) { $0[ObjectIdentifier($1 as Any.Type)] = true }
+    private static let lock = NSLock()
+    static func contains(_ key: ObjectIdentifier) -> Bool {
+        lock.withLock {
+            if let known = known[key] { return known }
+            let name = String(reflecting: unsafeBitCast(key, to: Any.Type.self)), isOurs = name.hasPrefix("SwiftUI.") || name.hasPrefix("SwiftUIHosting.")
+            known[key] = !isOurs
+            return !isOurs
+        }
+    }
+}
+extension View {
+    /// For a part of a page that is shown somewhere else.
+    nonisolated func taking(_ handed: EnvironmentValues) -> some View { transformEnvironment(\.self) { $0.take(handed) } }
+}
+/// Gives the parts of a page that are shown elsewhere to `place`, with what the page sees.
+struct HandingOn: ViewModifier {
+    let part: AnyView, place: @Sendable (inout BarContent, AnyView) -> Void
+    @Environment(\.handedOn) private var handed
+    func body(content: Content) -> some View { content.transformPreference(BarKey.self) { [part, place, handed] in place(&$0, AnyView(part.taking(handed))) } }
 }
 
 /// Key types for the built-in environment values.

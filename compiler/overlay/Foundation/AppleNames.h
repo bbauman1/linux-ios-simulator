@@ -70,6 +70,8 @@ typedef NSURL *CFURLRef;
 typedef NSError *CFErrorRef;
 typedef NSNumber *CFNumberRef, *CFBooleanRef;
 typedef NSDate *CFDateRef;
+typedef NSInputStream *CFReadStreamRef;
+typedef NSOutputStream *CFWriteStreamRef;
 typedef const void __attribute__((objc_bridge(id))) *CFTypeRef;  // Swift makes it AnyObject, and functions in headers can cast to it
 typedef NSUUID *CFUUIDRef;
 typedef long CFIndex;
@@ -125,6 +127,7 @@ typedef NS_OPTIONS(NSUInteger, NSAttributedStringEnumerationOptions) {
 @end
 @interface NSFileManager (AppleNames)
 - (nullable NSURL *)containerURLForSecurityApplicationGroupIdentifier:(NSString *)groupIdentifier;
+@property (readonly, copy) NSURL *temporaryDirectory;
 @end
 #endif
 /// In the calendar's own language, without changing its first weekday: Sunday always comes first.
@@ -164,6 +167,7 @@ typedef NS_ENUM(NSInteger, NSURLSessionTaskMetricsResourceFetchType) {
 
 @interface NSExpression (AppleNames)
 + (NSExpression *)expressionForConditional:(NSPredicate *)predicate trueExpression:(NSExpression *)trueExpression falseExpression:(NSExpression *)falseExpression;
+@property(readonly, copy) NSExpression *trueExpression, *falseExpression;
 @end
 
 /// The times of one request. Only its start and end are measured.
@@ -329,6 +333,7 @@ extern NSNotificationName const NSUndoManagerDidCloseUndoGroupNotification;
 #include <wchar.h>
 #include <dlfcn.h>
 #include <ftw.h>
+#include <getopt.h>
 #include <nl_types.h>
 #include <aio.h>
 #include <mqueue.h>
@@ -389,6 +394,23 @@ FOUNDATION_EXPORT NSStringEncodingDetectionOptionsKey const NSStringEncodingDete
 @interface NSString (EncodingDetection)
 + (NSStringEncoding)stringEncodingForData:(NSData *)data encodingOptions:(nullable NSDictionary<NSStringEncodingDetectionOptionsKey, id> *)options convertedString:(NSString *_Nullable *_Nullable)string usedLossyConversion:(nullable BOOL *)lossy;
 @end
+
+NS_ASSUME_NONNULL_BEGIN
+@interface NSString (AppleBytes)
+/// Whole characters only. What didn't fit is in `leftover`.
+- (BOOL)getBytes:(nullable void *)buffer maxLength:(NSUInteger)most usedLength:(nullable NSUInteger *)used encoding:(NSStringEncoding)encoding options:(NSStringEncodingConversionOptions)options
+           range:(NSRange)range remainingRange:(nullable NSRangePointer)leftover;
+@end
+NS_ASSUME_NONNULL_END
+#ifdef SIM_REGULAR_EXPRESSION_IVARS
+// Apple's class has two instance variables that subclasses and categories may use. These make the expression again when they are set.
+@interface NSRegularExpression (AppleIvars)
+@property(copy, nullable) NSString *sim_pattern;
+@property NSRegularExpressionOptions sim_options;
+@end
+#define _pattern self.sim_pattern
+#define _options self.sim_options
+#endif
 /// What a Swift CollectionDifference is for Objective-C.
 @interface NSOrderedCollectionDifference : NSObject
 @property (nonatomic, readonly) BOOL hasChanges;

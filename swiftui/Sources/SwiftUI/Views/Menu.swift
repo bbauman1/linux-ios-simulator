@@ -49,7 +49,7 @@ final class FloatingAnchorItem: UnaryItem {
     init(_ base: LayoutItem, id: Int, env: EnvironmentValues, anchor: FloatingAnchor, isLifted: Bool = false) { (self.anchor, self.isLifted, usesGlass, isInBar) = (anchor, isLifted, env.usesGlass, env.isInBar); anchor.isInBar = env.isInBar; super.init(base, id: id, env: env) }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         anchor.frame = CGRect(origin: context.origin + rect.origin, size: rect.size)
-        if !isLifted { anchor.opensUp = anchor.frame.midY > context.safeArea.midY }
+        if !isLifted { anchor.opensUp = anchor.frame.midY > context.safeArea.midY - 0.5 }
         let turnsToDrop = usesGlass && anchor.style == .menu
         guard anchor.style == .preview || isLifted || turnsToDrop else { return super.render(in: rect, p, context) }
         var node = RenderNode(id: id, frame: rect)
@@ -164,7 +164,7 @@ final class FloatingItem: UnaryItem {
         else { x = from.midX > area.midX ? from.maxX + anchor.overhang - size.width : from.minX - anchor.overhang }
         x = min(max(x, area.minX), max(area.minX, area.maxX - size.width))
         let fitsBelow = from.maxY + gap + size.height <= area.maxY, fitsAbove = from.minY - gap - size.height >= area.minY
-        let isBelow = covers ? !anchor.opensUp : (isPreview || !usesGlass && isMenu) && fitsBelow && fitsAbove ? from.midY < area.midY + 0.5 : fitsBelow || !fitsAbove && area.maxY - from.maxY >= from.minY - area.minY
+        let isBelow = covers ? !anchor.opensUp : (isPreview || !usesGlass && isMenu) && fitsBelow && fitsAbove ? from.midY < area.midY - 0.5 : fitsBelow || !fitsAbove && area.maxY - from.maxY >= from.minY - area.minY
         let y = min(max(covers ? (isBelow ? from.minY : from.maxY - size.height) : isBelow ? from.maxY + gap : from.minY - gap - size.height, area.minY), max(area.minY, area.maxY - size.height))
         anchor.isAbove = !isBelow
         let frame = CGRect(origin: CGPoint(x: x, y: y) - context.origin, size: size)

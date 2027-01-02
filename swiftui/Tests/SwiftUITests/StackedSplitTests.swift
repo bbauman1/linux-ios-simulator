@@ -23,6 +23,22 @@ import Testing
         h.advance(to: 2)
         #expect(symbols(h.render(), 0).filter { $0 > 40 }.isEmpty)
     }
+    private struct ConstantPage: View {
+        @State private var isOpen = true
+        var body: some View {
+            NavigationSplitView(columnVisibility: .constant(isOpen ? .all : .detailOnly)) { Button("In the sidebar") {} } detail: { Button("Change") { isOpen.toggle() } }
+        }
+    }
+    /// The button works although nothing keeps what it writes, until the app asks for something else.
+    @Test(arguments: [18, 27]) func aConstantDoesNotLockTheSidebar(version: Int) {
+        var wide = EnvironmentValues()
+        (wide.systemVersion, wide.isWideWindow, wide.horizontalSizeClass) = (version, true, .regular)
+        let h = ViewHost(size: CGSize(width: 1210, height: 834), safeAreaInsets: EdgeInsets(top: 24, leading: 0, bottom: 20, trailing: 0), environment: wide, rootView: ConstantPage())
+        h.advance(to: 1); #expect(h.labels.contains("In the sidebar"))
+        h.tap(h.element(label: "Hide Sidebar")); h.advance(to: 3); #expect(!h.labels.contains("In the sidebar"))
+        h.tap(h.element(label: "Show Sidebar")); h.advance(to: 5); #expect(h.labels.contains("In the sidebar"))
+        h.tap(h.element(label: "Change")); h.advance(to: 7); #expect(!h.labels.contains("In the sidebar"))
+    }
     private struct SetPage: View {
         @State private var many: Set<Int> = []
         var body: some View {

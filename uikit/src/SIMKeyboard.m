@@ -795,6 +795,7 @@ static BOOL Predicts(void) { static int on = -1; if (on < 0) { const char *e = g
 @interface _UIKBHost : UIView { @public UIView *_accessory, *_input, *_back; _UIKBSuggestions *_bar; _UIKBKeyboard *_keyboard; _UIKBTypingBar *_typing; }
 @end
 @implementation _UIKBHost
+- (BOOL)simPlacesSubviews { return YES; }
 @end
 @implementation UITextEffectsWindow
 // One that is sliding away takes no more touches.
@@ -863,7 +864,13 @@ static void Swap(UIView *__strong *slot, UIView *v) {
   if (*slot == v && (!v || v.superview == gHost)) return;
   if ((*slot).superview == gHost) [*slot removeFromSuperview];
   *slot = v;
-  if (v) [gHost addSubview:v];
+  if (!v) return;
+  [gHost addSubview:v];
+  if (v.translatesAutoresizingMaskIntoConstraints || slot != &gHost->_accessory) return;
+  // A bar that leaves its place to constraints is as wide as the keyboard. Its height is its own.
+  NSLayoutConstraint *end = [v.trailingAnchor constraintEqualToAnchor:gHost.trailingAnchor];
+  end.priority = 999;
+  [NSLayoutConstraint activateConstraints:@[[v.topAnchor constraintEqualToAnchor:gHost.topAnchor], [v.leadingAnchor constraintEqualToAnchor:gHost.leadingAnchor], end]];
 }
 
 void SIMReloadKeyboard(void) {

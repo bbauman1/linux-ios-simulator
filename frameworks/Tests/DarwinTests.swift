@@ -74,6 +74,9 @@ final class Memory { var bytes: [CChar] = [], at = 0, closed = false }
     small = 2
     same(withUnsafeMutablePointer(to: &basic) { $0.withMemoryRebound(to: integer_t.self, capacity: 2) {
       task_info(mach_task_self_, task_flavor_t(MACH_TASK_BASIC_INFO), $0, &small) } }, KERN_INVALID_ARGUMENT, "too little room")
+    var role = task_category_policy(), isDefault: boolean_t = 1; small = 1
+    let asked = withUnsafeMutablePointer(to: &role) { $0.withMemoryRebound(to: integer_t.self, capacity: 1) { task_policy_get(mach_task_self_, task_policy_flavor_t(TASK_CATEGORY_POLICY), $0, &small, &isDefault) } }
+    check(asked == KERN_SUCCESS && role.role == TASK_FOREGROUND_APPLICATION.rawValue && isDefault == 0, "an app in front")
     var times = task_thread_times_info(); small = mach_msg_type_number_t(MemoryLayout<task_thread_times_info>.size / 4)
     let timed = withUnsafeMutablePointer(to: &times) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(small)) { task_info(mach_task_self_, task_flavor_t(TASK_THREAD_TIMES_INFO), $0, &small) } }
     check(timed == KERN_SUCCESS && times.user_time.seconds + times.user_time.microseconds + times.system_time.microseconds > 0, "thread times")
@@ -180,6 +183,12 @@ final class Memory { var bytes: [CChar] = [], at = 0, closed = false }
     let local = localtime(&moment); var written = [CChar](repeating: 0, count: 20)
     strftime(&written, written.count, "%Y", local)
     check(["1970", "1971"].contains(String(cString: written)) && mktime(local) == moment, "strftime and mktime without unwrapping")
+    var disk = statfs(), marker = 0
+    check(statfs("/", &disk) == 0 && disk.f_blocks > 0 && disk.f_bsize >= 512 && disk.f_flags & UInt32(MNT_SNAPSHOT) == 0, "statfs")
+    let top = UInt(bitPattern: pthread_get_stackaddr_np(pthread_self())), here = withUnsafeMutablePointer(to: &marker) { UInt(bitPattern: $0) }
+    check(here < top && here > top - UInt(pthread_get_stacksize_np(pthread_self())), "where a thread's stack is")
+    let angle = __sincos_stret(.pi / 2)
+    check(angle.__sinval == 1 && abs(angle.__cosval) < 1e-15, "sine and cosine together")
 #if SIM_OBJC_RUNTIME
     // What Darwin takes although it may be missing
     let folder = NSTemporaryDirectory() + "/interop-c-\(getpid())"

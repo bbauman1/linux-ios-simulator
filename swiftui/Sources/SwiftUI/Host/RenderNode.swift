@@ -29,7 +29,7 @@ import Foundation
     public var capInsets: [CGFloat]?
     public var isTiled = false
     /// Enlarged pixels keep their edges.
-    public var isPixelated = false
+    public var isSharp = false
     /// The part of the picture that accessibility reports, as fractions of its size.
     var outline: CGRect?
     /// A symbol's drawn part reaches the edges, without the room that symbols otherwise have around them.
@@ -389,6 +389,10 @@ struct DrawingStep {
     /// Where the finger is while `onTap` runs, in the window and in the view. Nil when something else than a finger set it off.
     var tapPlace: (window: CGPoint, view: CGPoint)?
     public var tapCount = 1
+    /// What fewer taps than `tapCount` do. Some wait until no further tap comes.
+    var fewerTaps: [(count: Int, waits: Bool, action: () -> Void)] = []
+    /// Whether the gestures of the views inside are turned off.
+    var mutesInside = false
     /// Where the named coordinate spaces around the view start, in the window.
     var spaces: [AnyHashable: CGPoint] = [:]
     /// The start of a space in the window, when the view itself starts at `origin`.
@@ -406,6 +410,8 @@ struct DrawingStep {
     var onTouch: ((Bool) -> Void)?
     public var onLongPress: (() -> Void)?
     public var longPressDuration = 0.5
+    /// How far the finger may move before the press is over.
+    var longPressDistance: CGFloat = 10
     /// Whether a finger rests here that may become a long press. It starts a moment after the touch, and ends when it moves on, lifts or has been held long enough.
     var onRest: ((Bool) -> Void)?
     /// Set where a drag may only follow the long press. Runs when the finger lifts without one.
@@ -450,6 +456,8 @@ struct DrawingStep {
     /// Moves a list row aside to show its buttons. The flag says whether it can move in a direction, 1 for right and -1 for left.
     var swipe: (handler: DragHandler, canMove: (CGFloat) -> Bool)?
     var isSwipeButton = false
+    /// In the menu over a text, which any other touch closes.
+    var isInEditMenu = false
     /// Picks up what the view stands for, once the finger has rested on it. Nil when there is nothing to pick up.
     var lift: (() -> DragPayload?)?
     /// The movable list row that this is, so that content of the row with a payload of its own can still move the row.

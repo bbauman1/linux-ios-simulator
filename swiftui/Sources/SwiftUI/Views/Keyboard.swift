@@ -459,7 +459,7 @@ private struct EditMenu: View {
                 ForEach(commands, id: \.self) { command in
                     Text(verbatim: command.rawValue).font(.system(size: 15)).padding(.horizontal, 16).frame(height: 44)
                         .overlay(alignment: .leading) { if command != commands.first { Color.adaptive(0x3C3C43, 0x767680, 0.12, 0.3).frame(width: 1, height: 18) } }
-                        .contentShape(Rectangle()).interactive { $0.onTap = { editing.perform(command) } }
+                        .contentShape(Rectangle()).interactive { $0.isInEditMenu = true; $0.onTap = { editing.perform(command) } }
                         .accessible { $0.element = .combineChildren; $0.role = "button" }
                 }
                 if commands.first == .cut {
@@ -481,7 +481,7 @@ private struct EditMenu: View {
                 ForEach(commands, id: \.self) { command in
                     if command != commands.first { Color.adaptive(0xB6B6B6, 0x545454).frame(width: 1 / 3, height: 40) }
                     Text(verbatim: command.rawValue).font(.system(size: 15)).padding(.horizontal, 16).frame(height: 40)
-                        .contentShape(Rectangle()).interactive { $0.onTap = { editing.perform(command) } }
+                        .contentShape(Rectangle()).interactive { $0.isInEditMenu = true; $0.onTap = { editing.perform(command) } }
                         .accessible { $0.element = .combineChildren; $0.role = "button" }
                 }
                 if isPaged {
