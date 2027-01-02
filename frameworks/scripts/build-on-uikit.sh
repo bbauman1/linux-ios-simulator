@@ -37,6 +37,7 @@ module AVKit
 module Photos
 module PhotosUI
 module MediaPlayer
+module GLKit  # SceneKit brings its math along
 box2d=$(scripts/box2d.sh)
 module SpriteKit -I "$box2d/CBox2D" -L "$box2d" -lCBox2D -Xlinker --exclude-libs=ALL
 bullet=$(scripts/bullet.sh)
