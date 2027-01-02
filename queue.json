@@ -46,7 +46,8 @@
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nMany 3D apps do their math with GLKit and only import SceneKit. That works now.\n\n**New**\n- `import SceneKit` brings GLKit's vectors, matrices and quaternions along, as on Apple's platforms, with `SCNMatrix4ToGLKMatrix4`, `SCNVector3FromGLKVector3` and the other four conversions.\n- `GLKView`'s color, depth, stencil and multisample formats, and the missing properties of `GLKTextureInfo`. They are kept, but nothing is drawn: there is no OpenGL ES here.\n\nGLKit is now built before SceneKit instead of with the service frameworks.\n\n**Tests**\nFour new checks in SceneKitNamedTests, among them that a point moved by a converted matrix lands where SceneKit puts it. SceneKitTests (290), SceneOverlayTests (16) and GLKitTests (28) pass. Both modules build with the Objective-C compiler too. Found with MetalScope, a viewer for 360 degree pictures; in a copy moved from Swift 3 to today's names it builds and starts, but its picture is still black, because its scene has no lights. That is being looked at separately.\n\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
    "since": 1798849307.1240056,
    "ok": "f73f40ddb588e1dc469f01ad2ceaf60780dccf51",
-   "on": "79150685dbb517a24c55b1df6b11b078ee2b4e56"
+   "on": "79150685dbb517a24c55b1df6b11b078ee2b4e56",
+   "pull": 682
   },
   {
    "pr": 1000244,
@@ -616,7 +617,8 @@
   "1000236": 678,
   "1000231": 679,
   "1000239": 680,
-  "1000237": 681
+  "1000237": 681,
+  "1000242": 682
  },
  "clashed": [
   "mapkit/shared-names",
