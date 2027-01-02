@@ -153,6 +153,9 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
     @Test func filesWithAnUnfairLockSeeDarwin() {
         #expect(ToolSteps.enumerateAtOnce("e.enumerateMatches(in: s, range: r) { }") == "e._simEnumerateMatches(in: s, range: r) { }")
         #expect(ToolSteps.enumerateAtOnce("Self.enumerateMatches(pattern, in: s)") == nil)
+        #expect(ToolSteps.enumerateAtOnce("detector.enumerateMatches(in: text) { result in }") == nil)
+        #expect(ToolSteps.enumerateAtOnce("func enumerateMatches(in text: String, match: M) { enumerateMatches(in: text, options: [], range: r) { } }")
+                == "func enumerateMatches(in text: String, match: M) { _simEnumerateMatches(in: text, options: [], range: r) { } }")
         #expect(ToolSteps.showDarwin("import Foundation\nlet t = s.st_mtimespec") == "import Darwin; import Foundation\nlet t = s.st_mtimespec")
         #expect(ToolSteps.showDarwin("#if DEBUG\n  import os\n  let n = _dyld_image_count()\n#endif") == "#if DEBUG\nimport MachO; import os\n  let n = _dyld_image_count()\n#endif")
         #expect(ToolSteps.showDarwin("import Foundation\nlet t = Darwin.close(3)") == "import Darwin; import Foundation\nlet t = Darwin.close(3)")

@@ -1246,6 +1246,11 @@ final class Rewriter: SyntaxVisitor {
             let end = n.endPositionBeforeTrailingTrivia.utf8Offset
             edits.append((end..<end, " as! Self)"))
         }
+        // `NSClassFromString("NSApplication")?.value(forKeyPath: …)`: a class as an object
+        if let m = n.calledExpression.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "value", ["forKey", "forKeyPath"].contains(n.arguments.first?.label?.text ?? ""),
+           let chain = m.base?.as(OptionalChainingExprSyntax.self), let call = chain.expression.as(FunctionCallExprSyntax.self), call.calledExpression.trimmedDescription == "NSClassFromString" {
+            edits.append((range(call).lowerBound..<range(call).lowerBound, "_classAsObject(")); edits.append((range(call).upperBound..<range(call).upperBound, ")"))
+        }
         // Any class has these in Objective-C, also one that is only known as AnyClass.
         if let m = n.calledExpression.as(MemberAccessExprSyntax.self), let base = m.base, base.trimmedDescription != "super", n.trailingClosure == nil {
             let labels = n.arguments.map { $0.label?.text ?? "" }

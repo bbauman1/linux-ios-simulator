@@ -94,6 +94,8 @@ extension UIInterfaceOrientation {
     public var isPortrait: Bool { self == .portrait || self == .portraitUpsideDown }
     public var isLandscape: Bool { self == .landscapeLeft || self == .landscapeRight }
 }
+/// Classes have no values by name here. Apps ask those of macOS, which don't exist on iOS either.
+public func _classAsObject(_ type: AnyClass?) -> NSObject? { nil }
 /// Apple's text input protocol doesn't ask for `textInputView`, so code writes `input.textInputView?.`. The rewriter makes that `_optional(input.textInputView)?.`
 public func _optional<T>(_ value: T) -> T? { value }
 public func _optional<T>(_ value: T?) -> T? { value }
