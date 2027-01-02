@@ -54,6 +54,7 @@ class PartCard: UIView { override var partNames: [String] { super.partNames + ["
 final class Log: UIScrollView { var moves = 0; override var contentOffset: CGPoint { didSet { moves += 1 } } }
 func width(_ font: CTFont) -> CGFloat { CTFontGetSize(font) }
 struct Line: Hashable { let text: NSAttributedString }
+enum Source { case platform(CTFont), named(String) }
 struct Sized { var font: CTFont; var scale: CGFloat = 1 }
 extension UIView { typealias Keep = NSCache<NSString, UIView> }
 extension UIView.Keep { static var small: Self { let keep = Self(); keep.countLimit = 3; return keep } }
@@ -108,6 +109,8 @@ final class Archived: UIView {
     let wide = UIFont.systemFont(ofSize: 17, weight: .bold) as CTFont, face = CTFontCreateCopyWithAttributes(wide, 20, nil, nil) as Face
     check(face.pointSize == 20 && face.fontDescriptor.symbolicTraits.contains(.traitBold) && [wide].map { $0 as UIFont }.first?.pointSize == 17, "fonts of both kinds")
     check(CTFontGetSize(Sized(font: UIFont.systemFont(ofSize: 9)).font) == 9 && Sized(font: wide, scale: 2).scale == 2, "either font for a struct's CTFont")
+    let sources: [Source] = [.platform(UIFont.systemFont(ofSize: 9)), .platform(wide), .named("x")]
+    check(sources.compactMap { if case .platform(let font) = $0 { CTFontGetSize(font) } else { nil } } == [9, 17], "either font for an enum's CTFont")
     #endif
     check(UIKeyboardHIDUsage.keyboardLockingCapsLock.rawValue == 0x82 && UIKeyboardHIDUsage.keyboardLANG9.rawValue == 0x98 && UIButton(type: .roundedRect).buttonType == .system, "keys and buttons")
     check(UITapGestureRecognizer().modifierFlags.isEmpty && UIPointerRegionRequest().modifiers.isEmpty, "modifiers"); _ = UIPointerStyle(shape: .verticalBeam(length: 10))
