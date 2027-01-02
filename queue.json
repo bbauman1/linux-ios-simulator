@@ -198,6 +198,14 @@
    "body": "Measured on new pictures from iOS 27.2 (in the test apps' reference folders):\n\n- The glass around a single symbol in a bar is 12 points wider than the symbol, and a circle if that is less than 44 (48 in the bottom bar). Ours was 20 points wider.\n- With `toolbarColorScheme`, the chosen tab is black or white even if the app has a tint.\n- Labels on tinted buttons in bars turn black only from a brightness of about 0.77.\n- The status bar turns light a little earlier on dark pages.\n- Gray text on thin material has its own numbers.\n\nMore apps build unedited:\n\n- Image I/O's names work as keys of Core Image's options (`kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption`).\n- ContactsUI and Contacts no longer both declare `CNContactProperty`.\n- `Slider` takes `neutralValue` or `enabledBounds` without a `currentValueLabel`.\n- The delegate of VisionKit's document camera runs on the main actor.\n\nTest apps 14 have new pages: wide symbols, tall buttons, bars with a scheme and a tint, tints between white and black labels, and gray text on three more materials.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
    "since": 1798896017.5536706,
    "hurry": false
+  },
+  {
+   "pr": 1000433,
+   "branch": "apps/shrinking-labels",
+   "sha": "b8aee1ec9adbfe6371c722469f1cf462914c5767",
+   "title": "Labels with several lines shrink their text to fit",
+   "body": "A label with several lines and adjustsFontSizeToFitWidth shrinks its text, in quarters of a point, until all of it fits and no word is broken. Before, it kept its size and was cut off.\n\nMeasured on iOS 18.0 and 27.2. Test: TestShrinkingLines. Builds on apps/more-gaps.",
+   "since": 1798896886.5071657
   }
  ],
  "refused": {
@@ -229,8 +237,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798896884.2625268,
-  "beat": 1798896884.2625268
+  "since": 1798896889.186417,
+  "beat": 1798896889.1864173
  },
  "limit": 8,
  "runs": [
@@ -596,7 +604,7 @@
   1000416,
   1000419
  ],
- "last": 1000432,
+ "last": 1000433,
  "pulls": {
   "1000090": 572,
   "1000078": 573,
