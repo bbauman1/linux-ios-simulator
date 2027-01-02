@@ -23,18 +23,6 @@
    "on": "7f8f5ca8395c8d81eeaa86afe916064977f2da08"
   },
   {
-   "pr": 1000419,
-   "branch": "metal/games",
-   "sha": "489e4674405b1e49b8111b2ebdc23b17bf84206b",
-   "title": "Share pixel buffers, Core Image, SpriteKit, SceneKit and GameKit between Objective-C and Swift",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nObjective-C libraries and games can now use pixel buffers, Core Image, SpriteKit and SceneKit together with Swift, as they share Metal since #701. MetalPetal, an open source video effects library in both languages, builds unmodified with this, and all twelve pages of its example open. So does MetalFilters, a photo filter app. Three SpriteKit games from 2014, all in Objective-C, play: Bouncy Brick unmodified, Scary Flight, and First Squadron without one line that changes the insides of Apple's output stream. So does Text Shooter, unmodified.\n\nTwo things in the published compiler still get in MetalPetal's way: vectors in Objective-C objects are 8 bytes off, and a weak pointer to an object with associated objects can outlive it. Both fixes come with compiler-4. With a build of that, plain `./tapsim run` builds and runs MetalPetal, and its pages were looked at that way.\n\n**Shared with Swift**\n- IOSurface, Core Video, Core Image, SpriteKit, SceneKit, GameKit, Core Motion and StoreKit's store page for Objective-C come from the Swift modules. The names are from Apple's public documentation. C functions such as `CVPixelBufferCreate` keep their rules about who releases what.\n- Objects that Objective-C makes with a method of the class, such as `[SCNBox boxWithWidth:height:length:chamferRadius:]`, are class methods for all of these frameworks. They were instance methods before, which nobody could call.\n- Headers of an app that mention AVFoundation or Core Media no longer make `AVAsset` or `CMTime` ambiguous in Swift. These two are still separate for the two languages.\n- Objective-C can make subclasses of SpriteKit's and SceneKit's nodes, scenes and views, as every game in it does. They are found by their Objective-C names, because such classes have no Swift table of methods.\n\n- Kinds and classes inside a class, such as `GKMatch.SendDataMode`, have their own Objective-C names, and delegates whose methods have a fixed answer cross too, such as `GKMatchDelegate`. GameKit still connects to no server, so matches report that they are unavailable.\n- Names that Swift writes in backticks, such as `staticBody` and `repeatAction:count:`.\n\n**New**\n- `SKRenderer` draws a SpriteKit scene into an app's own Metal pass. That the scene's background color isn't drawn is a guess.\n- More of `simd` and `CGColorSpaceCopyPropertyList` for Objective-C.\n- PVRTC, the compressed texture format of older iPhone games and photo filters, with 2 and 4 bits per pixel, and the second version of the PVR file format. As on iOS, both sides have to be powers of two, and a level is filled as a whole.\n\n**Fixed**\n- In Objective-C `uint64_t` is `unsigned long long`, as on iOS. Some libraries have one function for it and another for `unsigned long`. Objective-C++ has this only in apps without plain C++.\n- Shaders can take a structure from a namespace in a header.\n- Function constants of a shader can have any index. Those of 64 and more read random memory.\n- A Metal heap gives out the memory of aliasable textures and buffers again. Textures that can't be made say why in the log.\n- `.scn` files whose data is in an `NSMutableData`, such as the ship of Xcode's game template, showed nothing.\n- `NSBundle` finds resources whose name has a folder in it, such as `art.scnassets/ship.scn`.\n- Building the frameworks for Objective-C failed by chance with \"expected '}'\" in a module map: one job read the file while another wrote it a second time. Each map is now written once, when its module is complete.\n- A matchmaker's view controller no longer keeps its delegate alive.\n- `NSPointerArray`'s `compact` lost the entries in front of the first nil.\n- `COREVIDEO_SUPPORTS_METAL` and the macros like it are there for Objective-C.\n- A pixel buffer that an Objective-C method returned to Swift was never freed.\n- An app's own `boundingBox` of a SceneKit node or shape counts. It was ignored.\n- A sprite whose `centerRect` leaves the texture wasn't drawn at all. It is now stretched whole, which is a guess: Apple doesn't document this case.\n- Outlets in storyboards connect to instance variables, and `UIScreen` has `applicationFrame`. Older apps use both.\n- SceneKit shapes from plain arrays (`geometrySourceWithVertices:count:`) and `getBoundingBoxMin:max:` are there for Objective-C.\n- Apps with only Objective-C code link libdispatch and libm.\n- `CMRotationMatrix()` and `CMQuaternion()` are all zeros, as structures of C are, and a phone without a compass says that its magnetic field is uncalibrated.\n- WidgetKit compiles with the compiler for Objective-C again.\n- The parts of a `Decimal`, such as `_length` and `_mantissa`, were read in the wrong order, so a test on main failed.\n\n**Not yet**: AVFoundation and Core Media are separate for the two languages. MetalPetal's video page was only opened, because the photo library here has no video to choose.\n\n**Tested**: `compiler/tests/metal` has an Objective-C library that hands pixel buffers, filters and scenes to Swift and back, and a small game with its own SpriteKit and SceneKit classes. PVRTC gives the same pixels as texture2ddecoder, an independent open source decoder, for random data in seven sizes. UIKit, SpriteKit, SceneKit, Core Motion and the Xcode project builder pass their tests, with new checks for the changes above.\n\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
-   "since": 1798894049.1265948,
-   "hurry": false,
-   "ok": "489e4674405b1e49b8111b2ebdc23b17bf84206b",
-   "on": "7f8f5ca8395c8d81eeaa86afe916064977f2da08",
-   "pull": 805
-  },
-  {
    "pr": 1000417,
    "branch": "apps/more-gaps",
    "sha": "6900479d81b0d7b70ef9b3113eeef1d8283dc28e",
@@ -400,9 +388,6 @@
  ],
  "failed": [],
  "landed": [
-  1000221,
-  1000214,
-  1000214,
   1000218,
   1000206,
   1000227,
@@ -599,7 +584,10 @@
   1000409,
   1000418,
   1000418,
-  1000416
+  1000416,
+  1000418,
+  1000416,
+  1000419
  ],
  "last": 1000431,
  "pulls": {
