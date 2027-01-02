@@ -389,6 +389,29 @@ void CFRunLoopPerformBlock(CFRunLoopRef r, CFTypeRef mode, void (^block)(void)) 
   CFRunLoopAddObserver(r, o, kCFRunLoopCommonModes);
   CFRelease(o);
 }
+@interface SIMTimerTarget : NSObject { @public CFRunLoopTimerCallBack _call; CFRunLoopTimerContext _context; void (^_block)(CFRunLoopTimerRef); } @end
+@implementation SIMTimerTarget
+- (void)fire:(NSTimer *)t { if (_block) _block((CFRunLoopTimerRef)t); else _call((CFRunLoopTimerRef)t, _context.info); }
+- (void)dealloc { if (_context.release) _context.release(_context.info); [_block release]; [super dealloc]; }
+@end
+static CFRunLoopTimerRef Timer(SIMTimerTarget *target, CFAbsoluteTime at, CFTimeInterval interval) {
+  NSTimer *t = [[NSTimer alloc] initWithFireDate:[NSDate dateWithTimeIntervalSinceReferenceDate:at] interval:interval target:target selector:@selector(fire:) userInfo:nil repeats:interval > 0];
+  [target release]; return (CFRunLoopTimerRef)t;
+}
+CFRunLoopTimerRef CFRunLoopTimerCreate(CFAllocatorRef a, CFAbsoluteTime at, CFTimeInterval interval, CFOptionFlags flags, CFIndex order, CFRunLoopTimerCallBack call, CFRunLoopTimerContext *context) {
+  SIMTimerTarget *target = [SIMTimerTarget new]; target->_call = call;
+  if (context) { target->_context = *context; if (context->retain) target->_context.info = (void *)context->retain(context->info); }
+  return Timer(target, at, interval);
+}
+CFRunLoopTimerRef CFRunLoopTimerCreateWithHandler(CFAllocatorRef a, CFAbsoluteTime at, CFTimeInterval interval, CFOptionFlags flags, CFIndex order, void (^block)(CFRunLoopTimerRef)) {
+  SIMTimerTarget *target = [SIMTimerTarget new]; target->_block = [block copy]; return Timer(target, at, interval);
+}
+void CFRunLoopTimerInvalidate(CFRunLoopTimerRef t) { [(NSTimer *)t invalidate]; }
+Boolean CFRunLoopTimerIsValid(CFRunLoopTimerRef t) { return [(NSTimer *)t isValid]; }
+CFAbsoluteTime CFRunLoopTimerGetNextFireDate(CFRunLoopTimerRef t) { return [(NSTimer *)t fireDate].timeIntervalSinceReferenceDate; }
+void CFRunLoopTimerSetNextFireDate(CFRunLoopTimerRef t, CFAbsoluteTime at) { [(NSTimer *)t setFireDate:[NSDate dateWithTimeIntervalSinceReferenceDate:at]]; }
+CFTimeInterval CFRunLoopTimerGetInterval(CFRunLoopTimerRef t) { return [(NSTimer *)t timeInterval]; }
+Boolean CFRunLoopTimerDoesRepeat(CFRunLoopTimerRef t) { return [(NSTimer *)t timeInterval] > 0; }
 void CFRunLoopAddTimer(CFRunLoopRef r, CFRunLoopTimerRef timer, CFRunLoopMode mode) {
   if (!r || !timer) return;
   NSRunLoop *loop = (__bridge NSRunLoop *)r;

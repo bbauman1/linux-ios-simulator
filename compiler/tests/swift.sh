@@ -94,8 +94,10 @@ if [ -e "$ov/include/WebKit/WebKit.h" ] && [ -n "${UIKIT_LIB:-}" ] && [ -n "${OB
     -Xlinker --allow-shlib-undefined)
   quiet "$SWIFTC" "${F[@]}" "$O/objc_frameworks.o" "${L[@]}" -o "$O/objc_frameworks"
   quiet "${C[@]}" -c audio_toolbox.m -o "$O/audio_toolbox.o"; quiet "$SWIFTC" "${F[@]}" "$O/audio_toolbox.o" "${L[@]}" -lswiftAudioToolbox -ldispatch -lm -o "$O/audio_toolbox"
+  quiet "${C[@]}" -c c_streams.m -o "$O/c_streams.o"; quiet "$SWIFTC" "${F[@]}" "$O/c_streams.o" "${L[@]}" -lswiftAudioToolbox -lswiftAccelerate -ldispatch -lm -o "$O/c_streams"
   quiet "$SWIFTC" "${F[@]}" -I ../../objc-frameworks/include -import-objc-header web/Reader.h web/main.swift "$O/Reader.o" "${L[@]}" -o "$O/web"
   HOME=$O/home LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/objc_frameworks"
   HOME=$O/home LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/audio_toolbox"
+  HOME=$O/home LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/c_streams"
   HOME=$O/home LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/web"
 fi
