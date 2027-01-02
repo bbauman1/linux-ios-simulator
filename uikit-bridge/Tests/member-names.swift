@@ -230,7 +230,7 @@ final class Ticks: NSObject { @objc func tick(_ link: CADisplayLink) {} }
     UIPasteboard.remove(withName: asked.name)
     let ticks = Ticks(), ticking = UIScreen.main.displayLink(withTarget: ticks, selector: #selector(Ticks.tick(_:)))
     check(UIScreen.screens == [UIScreen.main] && UIScreen.main.mirrored == nil && ticking?.isPaused == false && UIScreen.didConnectNotification != UIScreen.didDisconnectNotification, "the only screen")
-    let named = UITab(title: "T", image: nil, identifier: "t"); named.accessibilityIdentifier = "first"; check(named.accessibilityIdentifier == "first", "a tab's identifier for tests")
+    let marked = UITab(title: "T", image: nil, identifier: "t"); marked.accessibilityIdentifier = "first"; check(marked.accessibilityIdentifier == "first", "a tab's identifier for tests")
     print(failed == 0 ? "member names: passed" : "member names: \(failed) failed"); exit(failed == 0 ? 0 : 1)
   }
 }
