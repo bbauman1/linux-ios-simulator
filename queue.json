@@ -148,6 +148,14 @@
    "title": "Apple's folding iPhone as a device, and gradients of colors by Apple's rule",
    "body": "Apps can run on Apple's folding iPhone (iOS 27.1): `tapsim run --device iphone-duo`, and `tapsim fold angle=120` to open or close it while the app runs.\n\n- **Device:** two displays (466 x 678 and 951 x 669 points), a hinge, the status bar in its place at the side. Flows have a `hinge` step, and the browser viewer a slider.\n- **SwiftUI:** `onHingeChange`, `reservedRegions`, `ArrangementView` with its styles, `toolbarVerticalBehavior`, `visibilityPriority`, `ToolbarOverflowMenu`, container margins. Split views go around the fold.\n- **UIKit:** `UIHinge`, `UIHingeInteraction`, `UIView.ReservedRegion`, `verticalBarEdge`. Split view controllers go around the fold.\n- **Bar at the side:** buttons with symbols and tabs stand in a column at the trailing edge, in both frameworks. What doesn't fit goes behind three dots.\n- **Test apps:** `32-fold-swiftui` and `32-fold-uikit`, one page for each thing worth comparing.\n\nNothing of this is measured on Apple's simulator yet. The sizes come from Apple's public documentation and from the pictures of an open source catalog app, and some places are guesses, which the code says.\n\nAlso for all iPhones and iPads:\n\n- `Color.gradient` follows Apple's rule, measured on iOS 18.0 and 27.2: light colors get darker towards the bottom, the others start lighter at the top. It was a guess before.\n- A chosen row in a list with a selection shows its gray on iPhones too.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
    "since": 1798905351.32294
+  },
+  {
+   "pr": 1000461,
+   "branch": "rendering/engine",
+   "sha": "11f5278776d185691cd85fbc60ea13f5e3ee2e03",
+   "title": "Scrolling to a row goes to the app's row",
+   "body": "`ScrollViewReader`'s `scrollTo` could go to the wrong row of a list, or not move at all. In a list of 2,000 rows with their numbers as ids, rows 75 to 100 went to rows 0 to 25.\n\nCause: where SwiftUI goes through an app's views itself, for example to put a list's row around each of them, it uses numbers of its own as ids. Those were noted as places to scroll to as well, so an app's row with the same number as id was found at the wrong place. They aren't noted any more.\n\nTest: `scrollToGoesToEachRow` goes to many rows of a list, from the top each time. It fails without the fix.",
+   "since": 1798905719.528171
   }
  ],
  "refused": {
@@ -181,8 +189,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798905720.5323508,
-  "beat": 1798905720.5323508
+  "since": 1798905725.1769621,
+  "beat": 1798905725.1769626
  },
  "limit": 8,
  "runs": [
@@ -507,7 +515,7 @@
   1000448,
   1000451
  ],
- "last": 1000460,
+ "last": 1000461,
  "pulls": {
   "1000119": 592,
   "1000116": 593,
