@@ -42,6 +42,9 @@ static const char kProperties;
 static NSDictionary *SIMProperties(id request) { return objc_getAssociatedObject(request, &kProperties); }
 static void SIMSetProperties(id request, NSDictionary *all) { objc_setAssociatedObject(request, &kProperties, all, OBJC_ASSOCIATION_COPY); }
 static void SIMSwap(Class c, SEL a, SEL b) { method_exchangeImplementations(class_getInstanceMethod(c, a), class_getInstanceMethod(c, b)); }
+/// NSDictionary and NSSet copy their keys. iOS never copies those of a Swift dictionary that is passed on, so there any Swift object can be a key, such as a key path. Here it is its own copy.
+static id SIMSameObject(id self, SEL _cmd, NSZone *z) __attribute__((ns_returns_retained)) { return self; }
+__attribute__((constructor)) static void SIMLetSwiftObjectsBeKeys(void) { class_addMethod(objc_getClass("_TtCs12_SwiftObject"), @selector(copyWithZone:), (IMP)SIMSameObject, "@@:^v"); }
 @implementation NSURLProtocol (AppleNames)
 + (void)load {
   Class meta = object_getClass([NSURLProtocol class]);
@@ -152,14 +155,6 @@ KEPT(tls_protocol_version_t, TLSMaximumSupportedProtocolVersion, setTLSMaximumSu
   [self _didCreateTask:task];
   return task;
 }
-// GNUstep throws for these two. There is never anything to resume from, and Apple's tasks then end with "unsupported URL".
-+ (void)load {
-  NSURLRequest *(^nowhere)(void) = ^{ return [NSURLRequest requestWithURL:[NSURL URLWithString:@"resume://nothing"]]; };
-  method_setImplementation(class_getInstanceMethod(self, @selector(downloadTaskWithResumeData:)),
-      imp_implementationWithBlock(^(NSURLSession *me, NSData *data) { return [me downloadTaskWithRequest:nowhere()]; }));
-  method_setImplementation(class_getInstanceMethod(self, @selector(downloadTaskWithResumeData:completionHandler:)),
-      imp_implementationWithBlock(^(NSURLSession *me, NSData *data, GSNSURLSessionDownloadCompletionHandler done) { return [me downloadTaskWithRequest:nowhere() completionHandler:done]; }));
-}
 @end
 
 static NSError *Unreadable(NSString *why) {
@@ -254,9 +249,6 @@ S(standaloneQuarterSymbols) S(shortStandaloneQuarterSymbols)
 @end
 @implementation NSURLCache (AppleNames)
 - (void)getCachedResponseForDataTask:(NSURLSessionDataTask *)task completionHandler:(void (^)(NSCachedURLResponse *))done { done([self cachedResponseForDataTask:task]); }
-@end
-@implementation NSURLSessionDownloadTask (AppleNames)
-- (void)cancelByProducingResumeData:(void (^)(NSData *))done { [self cancel]; done(nil); }
 @end
 
 @implementation NSObject (AppleDebugDescription)
@@ -485,6 +477,10 @@ static NSDictionary *SIMOwnValues(NSUserDefaults *of) {
   return self;
 }
 @end
+void _saveDefaults(void) {
+  NSArray<NSUserDefaults *> *suites; @synchronized (NSUserDefaults.class) { suites = SIMSuites.allValues; }
+  [NSUserDefaults.standardUserDefaults synchronize]; for (NSUserDefaults *suite in suites) [suite synchronize];
+}
 __attribute__((constructor)) static void SIMSuiteDefaults(void) {
   Class c = NSUserDefaults.class; SEL get = @selector(persistentDomainForName:), set = @selector(setPersistentDomain:forName:), clear = @selector(removePersistentDomainForName:);
   method_exchangeImplementations(class_getInstanceMethod(c, @selector(initWithSuiteName:)), class_getInstanceMethod(c, @selector(initSIMSuite:)));

@@ -64,5 +64,43 @@ func parts() {
     check(soon(l.done) && l.error == nil && (t.response as? HTTPURLResponse)?.statusCode == 304, "not modified, which has no other place"); _ = s }
   do { let (l, s) = session(); l.disposition = .cancel; s.dataTask(with: at("big")).resume(); check(soon(l.done) && l.error.map(wasCancelled) == true && l.received == 0, "a response that isn't wanted") }
 }
+/// Downloads that stop and go on.
+final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+  var file: Data?, error: Error?, from: Int64 = 0, total: Int64 = 0, written: Int64 = 0, expected: Int64 = 0, stopAt: Int64 = .max, rest: Data?, asked = false
+  let done = DispatchSemaphore(value: 0), stopped = DispatchSemaphore(value: 0)
+  func urlSession(_ s: URLSession, downloadTask t: URLSessionDownloadTask, didFinishDownloadingTo url: URL) { file = try? Data(contentsOf: url) }
+  func urlSession(_ s: URLSession, downloadTask t: URLSessionDownloadTask, didResumeAtOffset o: Int64, expectedTotalBytes n: Int64) { from = o; total = n }
+  func urlSession(_ s: URLSession, downloadTask t: URLSessionDownloadTask, didWriteData: Int64, totalBytesWritten w: Int64, totalBytesExpectedToWrite e: Int64) {
+    written = w; expected = e
+    if w >= stopAt && !asked { asked = true; t.cancel { self.rest = $0; self.stopped.signal() } }
+  }
+  func urlSession(_ s: URLSession, task: URLSessionTask, didCompleteWithError e: Error?) { error = e; done.signal() }
+}
+func downloads() {
+  let whole = Data((0..<400_000).map { UInt8($0 * 7 % 251) })
+  func run(_ d: Downloader, _ task: (URLSession) -> URLSessionDownloadTask) -> Bool {
+    let s = URLSession(configuration: .ephemeral, delegate: d, delegateQueue: nil); task(s).resume(); defer { s.finishTasksAndInvalidate() }
+    return soon(d.done) && (d.stopAt == .max || soon(d.stopped))
+  }
+  let first = Downloader(); first.stopAt = 60_000; let stopped = run(first) { $0.downloadTask(with: at("part")) }
+  check(stopped && first.rest != nil && first.file == nil && first.error.map(wasCancelled) == true, "a download that is stopped leaves data to go on, and no file")
+  let second = Downloader(), ended = run(second) { $0.downloadTask(withResumeData: first.rest ?? Data()) }
+  check(ended && second.file == whole && second.from >= 60_000 && second.total == 400_000 && second.written == 400_000 && second.expected == 400_000, "and goes on where it was: \(second.from) of \(second.total), \(second.written) of \(second.expected)")
+  let again = Downloader(); _ = run(again) { $0.downloadTask(withResumeData: first.rest ?? Data()) }
+  check(again.file == whole && again.from == 0, "the same data once more starts over")
+  let other = Downloader(); other.stopAt = 60_000; _ = run(other) { $0.downloadTask(with: at("other")) }
+  let changed = Downloader(); _ = run(changed) { $0.downloadTask(withResumeData: other.rest ?? Data()) }
+  check(other.rest != nil && changed.file == whole && changed.from == 0 && changed.written == 400_000, "a file that has changed is loaded from the beginning")
+  let slow = Downloader(); slow.stopAt = 60_000; _ = run(slow) { $0.downloadTask(with: at("slow")) }
+  check(slow.asked && slow.rest == nil, "without a tag or date there is nothing to go on from")
+  let cut = Downloader(); _ = run(cut) { $0.downloadTask(with: at("cut")) }
+  let lost = cut.error as? URLError, kept = lost?.downloadTaskResumeData
+  check(lost?.code == .networkConnectionLost && kept != nil && cut.file == nil, "a lost connection tells where to go on")
+  let rest = Downloader(); _ = run(rest) { $0.downloadTask(withResumeData: kept ?? Data()) }
+  check(rest.file == whole && rest.from == 100_000, "and the rest comes: \(rest.from)")
+  let bad = Downloader(); _ = run(bad) { $0.downloadTask(withResumeData: Data("x".utf8)) }
+  check((bad.error as? URLError)?.code == .unsupportedURL, "data that isn't any")
+}
 parts()
+downloads()
 exit(failed ? 1 : 0)

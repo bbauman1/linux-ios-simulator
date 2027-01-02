@@ -173,6 +173,8 @@ final class Memory { var bytes: [CChar] = [], at = 0, closed = false }
     free(text)
     check(access(folder, F_OK) == 0, "access")
     try? FileManager.default.removeItem(atPath: folder)
+    let order = addrinfo(ai_flags: 0, ai_family: AF_INET, ai_socktype: 1, ai_protocol: 0, ai_addrlen: 0, ai_canonname: nil, ai_addr: nil, ai_next: nil)
+    check(order.ai_family == AF_INET && order.ai_socktype == 1 && order.ai_addr == nil, "addrinfo in Apple's order")
 #endif
     finish("Darwin")
   }

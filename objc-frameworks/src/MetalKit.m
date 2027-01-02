@@ -71,8 +71,13 @@ static id Fail(NSError **e, NSString *what) { if (e) *e = [NSError errorWithDoma
 - (id<MTLTexture>)newTextureWithCGImage:(CGImageRef)i options:(NSDictionary *)o error:(NSError **)e {
   if (!i) return Fail(e, @"There is no image.");
   size_t w = CGImageGetWidth(i), h = CGImageGetHeight(i), stride = w * 4;
-  NSData *px = CGDataProviderCopyNSData(CGImageGetDataProvider(i));  // red first, alpha multiplied in, top row first
-  if (px.length < stride * h) return Fail(e, @"The image can't be read.");
+  // Red first, alpha multiplied in, top row first, however the image has its pixels
+  NSMutableData *px = [NSMutableData dataWithLength:stride * h];
+  CGColorSpaceRef rgb = CGColorSpaceCreateDeviceRGB();
+  CGContextRef c = CGBitmapContextCreate(px.mutableBytes, w, h, 8, stride, rgb, kCGImageAlphaPremultipliedLast);
+  CGColorSpaceRelease(rgb);
+  if (!c) return Fail(e, @"The image can't be read.");
+  CGContextDrawImage(c, CGRectMake(0, 0, w, h), i); CGContextRelease(c);
   id srgb = o[MTKTextureLoaderOptionSRGB], usage = o[MTKTextureLoaderOptionTextureUsage];
   MTLTextureDescriptor *d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:srgb && ![srgb boolValue] ? MTLPixelFormatRGBA8Unorm : MTLPixelFormatRGBA8Unorm_sRGB width:w height:h
       mipmapped:[o[MTKTextureLoaderOptionAllocateMipmaps] boolValue] || [o[MTKTextureLoaderOptionGenerateMipmaps] boolValue]];

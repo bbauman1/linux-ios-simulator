@@ -6,8 +6,8 @@ import Foundation
 
 public typealias AudioFileStreamID = OpaquePointer
 public typealias AudioFileStreamPropertyID = UInt32
-public typealias AudioFileStream_PropertyListenerProc = (UnsafeMutableRawPointer, AudioFileStreamID, AudioFileStreamPropertyID, UnsafeMutablePointer<AudioFileStreamPropertyFlags>) -> Void
-public typealias AudioFileStream_PacketsProc = (UnsafeMutableRawPointer, UInt32, UInt32, UnsafeRawPointer, UnsafeMutablePointer<AudioStreamPacketDescription>?) -> Void
+public typealias AudioFileStream_PropertyListenerProc = @Sendable (UnsafeMutableRawPointer, AudioFileStreamID, AudioFileStreamPropertyID, UnsafeMutablePointer<AudioFileStreamPropertyFlags>) -> Void
+public typealias AudioFileStream_PacketsProc = @Sendable (UnsafeMutableRawPointer, UInt32, UInt32, UnsafeRawPointer, UnsafeMutablePointer<AudioStreamPacketDescription>?) -> Void
 
 public let kAudioFileStreamProperty_ReadyToProducePackets: AudioFileStreamPropertyID = 0x72656479  // 'redy'
 public let kAudioFileStreamProperty_FileFormat = kAudioFilePropertyFileFormat, kAudioFileStreamProperty_DataFormat = kAudioFilePropertyDataFormat, kAudioFileStreamProperty_FormatList = kAudioFilePropertyFormatList

@@ -217,15 +217,15 @@ static CGImageRef Deep(size_t w, size_t h, size_t bpc, size_t bpp, size_t stride
   if (i) ((__bridge SIMCGImage *)(void *)i)->_opaque = opaque;
   return i;
 }
-CGImageRef CGImageCreate(size_t w, size_t h, size_t bpc, size_t bpp, size_t stride, CGColorSpaceRef s, CGBitmapInfo info, CGDataProviderRef provider,
-                         const CGFloat *decode, bool interpolate, CGColorRenderingIntent intent) {
+static CGImageRef Create(size_t w, size_t h, size_t bpc, size_t bpp, size_t stride, CGColorSpaceRef s, CGBitmapInfo info, CGDataProviderRef provider) {
   SrPixelFormat f; bool straight, alphaLeads;
   if (provider && s && w && h && w <= 32767 && h <= 32767 && bpc > 8) return Deep(w, h, bpc, bpp, stride, s, info, Retain(provider));
   if (!provider || !w || !h || w > 32767 || h > 32767 || !Format(bpc, bpp, s, info, &f, &straight, &alphaLeads)) return NULL;
   SIMCGDataProvider *p = Retain(provider);
   if (stride < w * bpp / 8 || p->_size < stride * (h - 1) + w * bpp / 8) return NULL;
   SrImage *made;
-  if (f == SR_PIXELS_RGBA && !alphaLeads) made = sr_image_create_rgba(p->_bytes, (int32_t)w, (int32_t)h, (int64_t)stride, !straight, 1);
+  if (!straight && !alphaLeads) made = sr_image_create_pixels(p->_bytes, (int32_t)w, (int32_t)h, (int64_t)stride, f, 1);
+  else if (f == SR_PIXELS_RGBA && !alphaLeads) made = sr_image_create_rgba(p->_bytes, (int32_t)w, (int32_t)h, (int64_t)stride, false, 1);
   else {
     uint8_t *rgba = malloc(w * h * 4);
     for (size_t y = 0; y < h; y++) {
@@ -233,14 +233,10 @@ CGImageRef CGImageCreate(size_t w, size_t h, size_t bpc, size_t bpp, size_t stri
       uint32_t *out = (uint32_t *)(void *)(rgba + y * w * 4), v;
       // One loop for each kind, so that the compiler can do many pixels at once.
       #define EACH(to) for (size_t x = 0; x < w; x++) { memcpy(&v, in + x * 4, 4); out[x] = (to); }
-      if (f == SR_PIXELS_ALPHA) for (size_t x = 0; x < w; x++) out[x] = (uint32_t)in[x] << 24;
-      else if (f == SR_PIXELS_GRAY) for (size_t x = 0; x < w; x++) out[x] = in[x] * 0x010101u | 0xff000000u;
-      else {
-        if (alphaLeads) EACH(v >> 8 | v << 24) else EACH(v)
-        if (f == SR_PIXELS_BGRA || f == SR_PIXELS_BGRX) for (size_t x = 0; x < w; x++) out[x] = (out[x] & 0xff00ff00) | (out[x] & 255) << 16 | (out[x] >> 16 & 255);
-        if (f == SR_PIXELS_RGBX || f == SR_PIXELS_BGRX) for (size_t x = 0; x < w; x++) out[x] |= 0xff000000u;
-      }
+      if (alphaLeads) EACH(v >> 8 | v << 24) else EACH(v)
       #undef EACH
+      if (f == SR_PIXELS_BGRA || f == SR_PIXELS_BGRX) for (size_t x = 0; x < w; x++) out[x] = (out[x] & 0xff00ff00) | (out[x] & 255) << 16 | (out[x] >> 16 & 255);
+      if (f == SR_PIXELS_RGBX || f == SR_PIXELS_BGRX) for (size_t x = 0; x < w; x++) out[x] |= 0xff000000u;
     }
     made = sr_image_create_rgba(rgba, (int32_t)w, (int32_t)h, (int64_t)w * 4, !straight, 1);
     free(rgba);
@@ -248,6 +244,14 @@ CGImageRef CGImageCreate(size_t w, size_t h, size_t bpc, size_t bpp, size_t stri
   if (IsP3(s) && f <= SR_PIXELS_BGRX) { SrImage *p3 = made; made = sr_image_copy_from_display_p3(p3); sr_release(p3); }
   CGImageRef i = Image(made);
   if (i) ((__bridge SIMCGImage *)(void *)i)->_opaque = f == SR_PIXELS_RGBX || f == SR_PIXELS_BGRX || f == SR_PIXELS_GRAY;
+  return i;
+}
+CGImageRef CGImageCreate(size_t w, size_t h, size_t bpc, size_t bpp, size_t stride, CGColorSpaceRef s, CGBitmapInfo info, CGDataProviderRef provider,
+                         const CGFloat *decode, bool interpolate, CGColorRenderingIntent intent) {
+  CGImageRef i = Create(w, h, bpc, bpp, stride, s, info, provider);
+  if (!i) return NULL;
+  SIMCGImage *o = (__bridge SIMCGImage *)(void *)i;
+  o->_pixels = Retain(provider); o->_space = s ? Retain(s) : nil; o->_stride = stride; o->_info = info; o->_bits = (uint8_t)bpc; o->_pixelBits = (uint8_t)bpp;
   return i;
 }
 static CGImageRef FromFile(CGDataProviderRef provider, const char *magic, size_t n) {
@@ -307,7 +311,7 @@ CGImageRef CGImageCreateWithMask(CGImageRef i, CGImageRef mask) {
 }
 CGColorSpaceRef CGColorSpaceCreateExtended(CGColorSpaceRef s) { return CGColorSpaceRetain(s); }
 bool CGColorSpaceUsesITUR_2100TF(CGColorSpaceRef s) { return false; }
-CGImageRef CGImageCreateCopyWithColorSpace(CGImageRef i, CGColorSpaceRef s) { return i && s && CGColorSpaceGetModel(CGImageGetColorSpace(i)) == CGColorSpaceGetModel(s) ? IsP3(s) ? Image(sr_image_copy_from_display_p3(SIMImage(i))) : CGImageRetain(i) : NULL; }
+CGImageRef CGImageCreateCopyWithColorSpace(CGImageRef i, CGColorSpaceRef s) { return i && s && CGColorSpaceGetModel(CGImageGetColorSpace(i)) == CGColorSpaceGetModel(s) ? IsP3(s) && !IsP3(CGImageGetColorSpace(i)) ? Image(sr_image_copy_from_display_p3(SIMImage(i))) : CGImageRetain(i) : NULL; }
 CGImageRef CGImageCreateCopy(CGImageRef i) { return CGImageRetain(i); }  // images don't change
 CGImageRef CGImageCreateWithImageInRect(CGImageRef i, CGRect r) {
   if (!i) return NULL;
@@ -316,16 +320,20 @@ CGImageRef CGImageCreateWithImageInRect(CGImageRef i, CGRect r) {
   if (part) ((__bridge SIMCGImage *)(void *)part)->_opaque = ((__bridge SIMCGImage *)(void *)i)->_opaque;
   return part;
 }
-size_t CGImageGetBitsPerComponent(CGImageRef i) { return i ? 8 : 0; }
-size_t CGImageGetBitsPerPixel(CGImageRef i) { return i ? 32 : 0; }
-size_t CGImageGetBytesPerRow(CGImageRef i) { return CGImageGetWidth(i) * 4; }
-CGImageAlphaInfo CGImageGetAlphaInfo(CGImageRef i) { return !i ? kCGImageAlphaNone : ((__bridge SIMCGImage *)(void *)i)->_opaque ? kCGImageAlphaNoneSkipLast : kCGImageAlphaPremultipliedLast; }
-CGBitmapInfo CGImageGetBitmapInfo(CGImageRef i) { return (CGBitmapInfo)CGImageGetAlphaInfo(i); }
-CGColorSpaceRef CGImageGetColorSpace(CGImageRef i) { return i ? RGB() : NULL; }
+#define OWN(i) ((__bridge SIMCGImage *)(void *)(i))
+size_t CGImageGetBitsPerComponent(CGImageRef i) { return !i ? 0 : OWN(i)->_pixels ? OWN(i)->_bits : 8; }
+size_t CGImageGetBitsPerPixel(CGImageRef i) { return !i ? 0 : OWN(i)->_pixels ? OWN(i)->_pixelBits : 32; }
+size_t CGImageGetBytesPerRow(CGImageRef i) { return i && OWN(i)->_pixels ? OWN(i)->_stride : CGImageGetWidth(i) * 4; }
+CGBitmapInfo CGImageGetBitmapInfo(CGImageRef i) {
+  return !i ? kCGImageAlphaNone : OWN(i)->_pixels ? OWN(i)->_info : OWN(i)->_opaque ? kCGImageAlphaNoneSkipLast : kCGImageAlphaPremultipliedLast;
+}
+CGImageAlphaInfo CGImageGetAlphaInfo(CGImageRef i) { return (CGImageAlphaInfo)(CGImageGetBitmapInfo(i) & kCGBitmapAlphaInfoMask); }
+CGColorSpaceRef CGImageGetColorSpace(CGImageRef i) { return !i ? NULL : OWN(i)->_space ? (__bridge CGColorSpaceRef)OWN(i)->_space : RGB(); }
 static void Free(void *info, const void *data, size_t size) { free((void *)data); }
 #include <objc/runtime.h>
 CGDataProviderRef CGImageGetDataProvider(CGImageRef i) {
   if (!i) return NULL;
+  if (OWN(i)->_pixels) return (__bridge CGDataProviderRef)OWN(i)->_pixels;
   static char key;
   id image = Retain(i);
   @synchronized(image) {
@@ -381,6 +389,7 @@ CGContextRef CGBitmapContextCreateWithData(void *data, size_t w, size_t h, size_
   if (pixels && drawn && alphaLeads && data) Turn(data, drawn, w, h, stride, false);
   SrContext *sr = pixels && drawn ? sr_context_create_bitmap_on(drawn, (int32_t)w, (int32_t)h, (int64_t)stride, IsP3(s) ? f | SR_PIXELS_DISPLAY_P3 : f, 1) : NULL;
   if (!sr) { if (!data) free(pixels); if (alphaLeads) free(drawn); return NULL; }
+  if (data && !alphaLeads) sr_context_shares_pixels(sr);
   sr_context_translate(sr, 0, (double)h);
   sr_context_scale(sr, 1, -1);
   SIMCGBitmapContext *c = [[SIMCGBitmapContext alloc] initTaking:sr];
@@ -407,7 +416,12 @@ SIMCGContext *SIMImageContext(size_t w, size_t h, double k, BOOL opaque) {
 CGContextRef CGBitmapContextCreate(void *data, size_t w, size_t h, size_t bpc, size_t stride, CGColorSpaceRef s, uint32_t info) {
   return CGBitmapContextCreateWithData(data, w, h, bpc, stride, s, info, NULL, NULL);
 }
-void *CGBitmapContextGetData(CGContextRef c) { SIMCGBitmapContext *b = Bitmap(c); [b show]; return b ? b->_data : NULL; }
+void *CGBitmapContextGetData(CGContextRef c) {
+  SIMCGBitmapContext *b = Bitmap(c);
+  if (b && !b->_drawn) sr_context_shares_pixels(b->_c);
+  [b show];
+  return b ? b->_data : NULL;
+}
 size_t CGBitmapContextGetWidth(CGContextRef c) { SIMCGBitmapContext *b = Bitmap(c); return b ? b->_w : 0; }
 size_t CGBitmapContextGetHeight(CGContextRef c) { SIMCGBitmapContext *b = Bitmap(c); return b ? b->_h : 0; }
 size_t CGBitmapContextGetBytesPerRow(CGContextRef c) { SIMCGBitmapContext *b = Bitmap(c); return b ? b->_stride : 0; }
