@@ -63,7 +63,7 @@ HAND_ALIASES = {"UIConfigurationTextAttributesTransformer", "UIConfigurationColo
 BY_HAND = {"_UICollectionViewDiffableDataSource", "_UITableViewDiffableDataSource"}  # only their properties and initializers are generated
 NAMED = {"init": "_sel_init", "initWithCollectionView:cellProvider:": "_sel_initCollection", "initWithTableView:cellProvider:": "_sel_initTable",
          "applySnapshot:animatingDifferences:completion:": "_sel_apply", "applySnapshotUsingReloadData:": "_sel_applyReload"}
-STRUCT_SKIP = {"attributedTitle", "attributedSubtitle", "titleTextAttributesTransformer", "subtitleTextAttributesTransformer", "imageColorTransformer",
+STRUCT_SKIP = {"attributedTitle", "attributedSubtitle", "titleTextAttributesTransformer", "subtitleTextAttributesTransformer", "imageColorTransformer", "activityIndicatorColorTransformer", "indicatorColorTransformer",
                "backgroundColorTransformer", "strokeColorTransformer", "customState(forKey:)", "setCustomState(_:forKey:)", "simUpdated(whenOn:)", "customState", "setCustomState", "simUpdated"}
 MAIN = set("""UIResponder UIGestureRecognizer UIBarItem UIBarButtonItem UIMenuElement UIEvent UITouch UINavigationItem UIScreen UILayoutGuide NSLayoutConstraint
 NSLayoutAnchor UISceneSession UISceneConfiguration UIAlertAction UIContextualAction UISwipeActionsConfiguration UICollectionViewLayout

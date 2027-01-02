@@ -33,7 +33,7 @@ typedef NS_ENUM(int, Look) { Plain, Tinted, Gray, Filled, GlassLook, GlassPromin
   UIButtonConfiguration *c = [UIButtonConfiguration new];
   c->_simLook = _simLook; c->_background = [_background copy]; c->_cornerStyle = _cornerStyle; c->_buttonSize = _buttonSize;
   c->_baseForegroundColor = _baseForegroundColor; c->_baseBackgroundColor = _baseBackgroundColor;
-  c->_image = _image; c->_imageColorTransformer = _imageColorTransformer; c->_preferredSymbolConfigurationForImage = _preferredSymbolConfigurationForImage;
+  c->_image = _image; c->_imageColorTransformer = _imageColorTransformer; c->_activityIndicatorColorTransformer = _activityIndicatorColorTransformer; c->_indicatorColorTransformer = _indicatorColorTransformer; c->_preferredSymbolConfigurationForImage = _preferredSymbolConfigurationForImage;
   c->_showsActivityIndicator = _showsActivityIndicator;
   c->_title = _title; c->_subtitle = _subtitle; c->_attributedTitle = _attributedTitle; c->_attributedSubtitle = _attributedSubtitle;
   c->_titleTextAttributesTransformer = _titleTextAttributesTransformer; c->_subtitleTextAttributesTransformer = _subtitleTextAttributesTransformer;
@@ -380,7 +380,7 @@ static UIColor *OffOnGlass(UIColor *tint, UITraitCollection *t) {
   _label.textAlignment = _sub.textAlignment = side;
   if (c.showsActivityIndicator) {
     if (!_spinner) { _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium]; [_spinner startAnimating]; }
-    _spinner.color = color;
+    _spinner.color = c.activityIndicatorColorTransformer ? c.activityIndicatorColorTransformer(color) : color;
     [self simPut:_spinner];
   } else { [_spinner removeFromSuperview]; _spinner = nil; }
   if (self.simImage && !c.showsActivityIndicator) {
@@ -395,7 +395,7 @@ static UIColor *OffOnGlass(UIColor *tint, UITraitCollection *t) {
   if (k != UIButtonConfigurationIndicatorNone) {
     if (!_mark) { _mark = [UIImageView new]; _mark.contentMode = UIViewContentModeCenter; _mark.isAccessibilityElement = NO; _mark.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:12 weight:UIImageSymbolWeightMedium]; }
     _mark.image = [UIImage systemImageNamed:k == UIButtonConfigurationIndicatorPopup ? @"chevron.up.chevron.down" : @"chevron.down"];
-    _mark.tintColor = color;
+    _mark.tintColor = c.indicatorColorTransformer ? c.indicatorColorTransformer(color) : color;
     [self simPut:_mark];
   } else { [_mark removeFromSuperview]; _mark = nil; }
   // Pressed: the whole button fades a little, or grows and lights up on glass.

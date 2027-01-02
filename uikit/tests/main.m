@@ -1645,6 +1645,18 @@ static void TestButtons(void) {
   CHECK([b.currentTitle isEqual:@"On"]);
   b.enabled = NO;
   CHECK([b.currentTitle isEqual:@"Off"]);
+  b.configurationUpdateHandler = nil;
+  c.showsActivityIndicator = YES; c.indicator = UIButtonConfigurationIndicatorPopup;
+  c.activityIndicatorColorTransformer = ^(UIColor *k) { return UIColor.whiteColor; };
+  c.indicatorColorTransformer = ^(UIColor *k) { return UIColor.redColor; };
+  b.configuration = c;
+  SIMHostAdvance(0);
+  BOOL white = NO, red = NO;
+  for (UIView *v in b.subviews) {
+    if ([v isKindOfClass:UIActivityIndicatorView.class]) white = [((UIActivityIndicatorView *)v).color isEqual:UIColor.whiteColor];
+    if ([v isKindOfClass:UIImageView.class] && [v.tintColor isEqual:UIColor.redColor]) red = YES;
+  }
+  CHECK(white && red);
 
   UIButton *old = [UIButton buttonWithType:UIButtonTypeCustom];
   [old setImage:plus forState:UIControlStateNormal];

@@ -108,6 +108,12 @@ extension UIButton.Configuration {
     public var imageColorTransformer: UIConfigurationColorTransformer? {
         get { _ref.imageColorTransformer.map { .init($0) } } set { _own(); _ref.imageColorTransformer = newValue?.transform }
     }
+    public var activityIndicatorColorTransformer: UIConfigurationColorTransformer? {
+        get { _ref.activityIndicatorColorTransformer.map { .init($0) } } set { _own(); _ref.activityIndicatorColorTransformer = newValue?.transform }
+    }
+    public var indicatorColorTransformer: UIConfigurationColorTransformer? {
+        get { _ref.indicatorColorTransformer.map { .init($0) } } set { _own(); _ref.indicatorColorTransformer = newValue?.transform }
+    }
 }
 
 // MARK: Attributed strings

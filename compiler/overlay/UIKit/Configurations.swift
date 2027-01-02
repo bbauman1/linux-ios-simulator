@@ -90,6 +90,12 @@ public struct _UIButtonConfigurationValue: _ObjectValue {
   public var imageColorTransformer: UIConfigurationColorTransformer? {
     get { _object.imageColorTransformer.map { .init($0) } } set { _own().imageColorTransformer = newValue?.transform }
   }
+  public var activityIndicatorColorTransformer: UIConfigurationColorTransformer? {
+    get { _object.activityIndicatorColorTransformer.map { .init($0) } } set { _own().activityIndicatorColorTransformer = newValue?.transform }
+  }
+  public var indicatorColorTransformer: UIConfigurationColorTransformer? {
+    get { _object.indicatorColorTransformer.map { .init($0) } } set { _own().indicatorColorTransformer = newValue?.transform }
+  }
 }
 extension UIButton { public typealias Configuration = _UIButtonConfigurationValue }
 
