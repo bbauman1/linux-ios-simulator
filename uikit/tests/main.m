@@ -1617,6 +1617,18 @@ static void TestEffects(void) {
   v.effect = nil;
   CHECK(Read(back, SR_MATERIAL) == 0);
 }
+static void TestSideViewOfConstraints(void) {
+  UITextField *f = [[UITextField alloc] initWithFrame:CGRectMake(0, 0, 300, 55)];
+  UIView *side = [UIView new], *inner = [UIView new];
+  inner.translatesAutoresizingMaskIntoConstraints = NO;
+  [side addSubview:inner];
+  [NSLayoutConstraint activateConstraints:@[[inner.leadingAnchor constraintEqualToAnchor:side.leadingAnchor constant:8], [side.trailingAnchor constraintEqualToAnchor:inner.trailingAnchor constant:4],
+    [inner.topAnchor constraintEqualToAnchor:side.topAnchor], [inner.bottomAnchor constraintEqualToAnchor:side.bottomAnchor],
+    [inner.widthAnchor constraintEqualToConstant:20], [inner.heightAnchor constraintEqualToConstant:18]]];
+  f.leftView = side; f.leftViewMode = UITextFieldViewModeAlways;
+  [f layoutIfNeeded];
+  CHECK(CGRectEqualToRect(side.frame, CGRectMake(0, 18.5, 32, 18)) && [f textRectForBounds:f.bounds].origin.x == 32);
+}
 static int goneTextViews, goneOthers;
 @interface UITextView (Gone) - (void)swappedDealloc; @end
 @implementation UITextView (Gone)
@@ -11653,6 +11665,7 @@ int main(int argc, char **argv) {
     TestControls();
     TestFlow();
     TestExchangedDealloc();
+  TestSideViewOfConstraints();
   TestButtons();
     TestEffects();
     TestDrawnUnseen(); TestBundles(dir); TestPlainColumns();

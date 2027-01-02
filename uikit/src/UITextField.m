@@ -305,8 +305,10 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 - (CGRect)editingRectForBounds:(CGRect)b { return [self textRectForBounds:b]; }
 - (CGRect)placeholderRectForBounds:(CGRect)b { return _editing ? [self editingRectForBounds:b] : [self textRectForBounds:b]; }
 - (CGRect)clearButtonRectForBounds:(CGRect)b { return CGRectMake(CGRectGetMaxX(b) - (_borderStyle == UITextBorderStyleRoundedRect ? 5.33 : self.simInset) - 19.67, b.origin.y + (b.size.height - 19) / 2 + 0.5, 19.67, 19); }
-- (CGRect)leftViewRectForBounds:(CGRect)b { CGSize s = _leftView.bounds.size; return CGRectMake(b.origin.x + self.simInset, b.origin.y + (b.size.height - s.height) / 2, s.width, s.height); }
-- (CGRect)rightViewRectForBounds:(CGRect)b { CGSize s = _rightView.bounds.size; return CGRectMake(CGRectGetMaxX(b) - self.simInset - s.width, b.origin.y + (b.size.height - s.height) / 2, s.width, s.height); }
+// A side view that was never given a size gets the one that its content or its constraints ask for, as since iOS 13.
+static CGSize simSideSize(UIView *v) { CGSize s = v.bounds.size; return s.width > 0 || s.height > 0 || !v ? s : [v systemLayoutSizeFittingSize:UILayoutFittingCompressedSize]; }
+- (CGRect)leftViewRectForBounds:(CGRect)b { CGSize s = simSideSize(_leftView); return CGRectMake(b.origin.x + self.simInset, b.origin.y + (b.size.height - s.height) / 2, s.width, s.height); }
+- (CGRect)rightViewRectForBounds:(CGRect)b { CGSize s = simSideSize(_rightView); return CGRectMake(CGRectGetMaxX(b) - self.simInset - s.width, b.origin.y + (b.size.height - s.height) / 2, s.width, s.height); }
 - (void)setLeftView:(UIView *)v { [_leftView removeFromSuperview]; _leftView = v; [self setNeedsLayout]; }
 - (void)setRightView:(UIView *)v { [_rightView removeFromSuperview]; _rightView = v; [self setNeedsLayout]; }
 - (void)setLeftViewMode:(UITextFieldViewMode)m { _leftViewMode = m; [self setNeedsLayout]; }
