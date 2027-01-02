@@ -5,6 +5,8 @@ NSNotificationName const UIPasteboardChangedNotification = @"UIPasteboardChanged
 static NSString *const kText = @"public.utf8-plain-text", *const kURL = @"public.url", *const kImage = @"public.png", *const kColor = @"com.apple.uikit.color";
 
 UIPasteboardName const UIPasteboardNameGeneral = @"com.apple.UIKit.pboard.general";
+UIApplicationExtensionPointIdentifier const UIApplicationKeyboardExtensionPointIdentifier = @"com.apple.keyboard-service";
+NSString *const UIPasteboardTypeAutomatic = @"com.apple.uikit.type-automatic";
 UIPasteboardOption const UIPasteboardOptionExpirationDate = @"UIPasteboardOptionExpirationDate", UIPasteboardOptionLocalOnly = @"UIPasteboardOptionLocalOnly";
 UIApplicationOpenExternalURLOptionsKey const UIApplicationOpenURLOptionUniversalLinksOnly = @"UIApplicationOpenURLOptionUniversalLinksOnly";
 static NSData *Bytes(id v) {

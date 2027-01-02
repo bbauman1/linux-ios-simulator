@@ -8,6 +8,8 @@ typedef NSString *UIPasteboardName NS_TYPED_EXTENSIBLE_ENUM NS_SWIFT_NAME(UIPast
 UIKIT_EXTERN UIPasteboardName const UIPasteboardNameGeneral;
 /// When the items go away (a date), and whether they stay on this device (a number).
 UIKIT_EXTERN UIPasteboardOption const UIPasteboardOptionExpirationDate, UIPasteboardOptionLocalOnly;
+/// Stands for the type that fits the value.
+UIKIT_EXTERN NSString *const UIPasteboardTypeAutomatic NS_SWIFT_NAME(UIPasteboard.typeAutomatic);
 @interface UIPasteboard : NSObject
 /// The options change nothing: items stay until others replace them, and never leave the device.
 - (void)setItems:(NSArray<NSDictionary<NSString *, id> *> *)items options:(NSDictionary<UIPasteboardOption, id> *)options;

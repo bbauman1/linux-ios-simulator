@@ -40,6 +40,10 @@ public var SEG_LINKEDIT: String { "__LINKEDIT" }
 public var LC_SEGMENT: Int32 { 1 }
 public var LC_SEGMENT_64: Int32 { 0x19 }
 public var LC_UUID: Int32 { 0x1b }
+public var LC_ENCRYPTION_INFO: Int32 { 0x21 }
+public var LC_ENCRYPTION_INFO_64: Int32 { 0x2c }
+public struct encryption_info_command { public var cmd: UInt32 = 0, cmdsize: UInt32 = 0, cryptoff: UInt32 = 0, cryptsize: UInt32 = 0, cryptid: UInt32 = 0; public init() {} }
+public struct encryption_info_command_64 { public var cmd: UInt32 = 0, cmdsize: UInt32 = 0, cryptoff: UInt32 = 0, cryptsize: UInt32 = 0, cryptid: UInt32 = 0, pad: UInt32 = 0; public init() {} }
 public var MH_MAGIC_64: UInt32 { 0xfeed_facf }
 public func _dyld_get_image_header(_ index: UInt32) -> UnsafePointer<mach_header>? { nil }
 /// Apple calls these for each image with such a header.
