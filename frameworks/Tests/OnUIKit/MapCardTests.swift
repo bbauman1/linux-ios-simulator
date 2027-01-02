@@ -52,6 +52,12 @@ struct NoText: TextEngine { func measure(_ text: ResolvedText, in proposal: Prop
       let h = host(Map(initialPosition: region, selection: .constant(1 as Int?)) { Marker(item: item).tag(1).mapItemDetailSelectionAccessory(style) })
       soon("SwiftUI's card: \(texts(h))") { h.advance(to: Date().timeIntervalSinceReferenceDate); _ = h.render(); return texts(h).contains("Phone") == isThere }
     }
+    // ForEach's ids are tags where they have the type of the selection
+    let each = ForEach([item], id: \.self) { Marker(item: $0).mapItemDetailSelectionAccessory(.callout(.full)) }
+    let byItem = host(Map(initialPosition: region, selection: .constant(item as MKMapItem?)) { each })
+    soon("chosen by its id: \(texts(byItem))") { byItem.advance(to: Date().timeIntervalSinceReferenceDate); _ = byItem.render(); return texts(byItem).contains("Phone") }
+    let byEither = host(Map(initialPosition: region, selection: .constant(MapSelection(item) as MapSelection<MKMapItem>?)) { each })
+    soon("also in a MapSelection: \(texts(byEither))") { byEither.advance(to: Date().timeIntervalSinceReferenceDate); _ = byEither.render(); return texts(byEither).contains("Phone") }
     let alone = host(Text("Hi").mapItemDetailSheet(item: .constant(item), displaysMap: false)); soon("a sheet by itself: \(texts(alone))") { _ = alone.render(); return texts(alone).contains("example.com") }
     // Controls
     let controls = host(Map(initialPosition: region).mapControls { MapCompass(); Button("Recenter") {}; MapScaleView().mapControlVisibility(.visible); MapPitchToggle() })

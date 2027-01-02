@@ -15,6 +15,8 @@ public struct _MapMark {
   }
   var id: AnyHashable, kind: Kind
   var tag: AnyHashable? = nil
+  /// The ids that `ForEach` gave it, the innermost first. One of them stands in for a tag, if it has the type of the selection.
+  var ids: [AnyHashable] = []
   var fill: AnyShapeStyle?, stroke: AnyShapeStyle?, strokeStyle = StrokeStyle(lineWidth: 2)
   var tint: Color?, hidesTitle = false
   /// `words` are the title's, to find out how much room it takes.
@@ -74,7 +76,7 @@ extension ForEach: MapContent where Content: MapContent {
   public typealias MapBody = Never
   public var body: Never { return fatalError() }
   public var _marks: [_MapMark] {
-    data.flatMap { element in content(element)._marks.map { var mark = $0; mark.id = AnyHashable([AnyHashable(_id(of: element)), mark.id]); return mark } }
+    data.flatMap { element in content(element)._marks.map { var mark = $0; let id = AnyHashable(_id(of: element)); mark.id = AnyHashable([id, mark.id]); mark.ids.append(id); return mark } }
   }
 }
 extension ForEach where Content: MapContent {

@@ -140,9 +140,11 @@ public final class Maps: @unchecked Sendable {
   public init(setting: String, folder: URL? = Maps.standardFolder) {
     self.setting = setting; self.folder = folder
     workers.maxConcurrentOperationCount = 8
-    if setting == "none" || setting == "offline" || ProcessInfo.processInfo.environment["SIM_NETWORK"] == "none" { state = .failed(.distantFuture) }
+    if setting == "none" || setting == "offline" || ProcessInfo.processInfo.environment["SIM_NETWORK"] == "none" && !Self.isLocal(setting) { state = .failed(.distantFuture) }
     else if let folder { DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 5) { Self.tidy(folder) } }
   }
+  /// Files on this machine don't need a network.
+  static func isLocal(_ setting: String) -> Bool { setting.hasPrefix("/") || setting.hasPrefix("file:") }
   /// Of the person's own home, since HOME is the app's folder.
   public static let standardFolder: URL? = getpwuid(getuid()).flatMap { $0.pointee.pw_dir }.map { URL(fileURLWithPath: String(cString: $0)).appendingPathComponent(".cache/tapsim/maps") }
 

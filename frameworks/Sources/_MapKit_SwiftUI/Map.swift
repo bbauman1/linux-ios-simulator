@@ -528,7 +528,7 @@ extension Map where Content == EmptyView {
   public init<V: Hashable, C: MapContent>(initialPosition: MapCameraPosition = .automatic, bounds: MapCameraBounds? = nil, interactionModes: MapInteractionModes = .all, selection: Binding<V?>,
                                           scope: Namespace.ID? = nil, @MapContentBuilder content: () -> C) {
     self.init(position: nil, initial: initialPosition, bounds: bounds, modes: interactionModes, scope: scope, selected: selection.wrappedValue.map(_key),
-              select: { selection.wrappedValue = $0.flatMap(_value) }, takesFeatures: V.self == MapFeature.self || V.self is any _FeatureSelecting.Type, marks: content()._marks)
+              select: { selection.wrappedValue = $0.flatMap(_value) }, takesFeatures: V.self == MapFeature.self || V.self is any _FeatureSelecting.Type, marks: _tagged(content()._marks, for: V.self))
   }
   public init<V: Hashable>(initialPosition: MapCameraPosition = .automatic, bounds: MapCameraBounds? = nil, interactionModes: MapInteractionModes = .all, selection: Binding<V?>, scope: Namespace.ID? = nil) {
     self.init(initialPosition: initialPosition, bounds: bounds, interactionModes: interactionModes, selection: selection, scope: scope) { _MapMarks([]) }
@@ -546,7 +546,7 @@ extension Map where Content == EmptyView {
   public init<V: Hashable, C: MapContent>(position: Binding<MapCameraPosition>, bounds: MapCameraBounds? = nil, interactionModes: MapInteractionModes = .all, selection: Binding<V?>,
                                           scope: Namespace.ID? = nil, @MapContentBuilder content: () -> C) {
     self.init(position: position, initial: .automatic, bounds: bounds, modes: interactionModes, scope: scope, selected: selection.wrappedValue.map(_key),
-              select: { selection.wrappedValue = $0.flatMap(_value) }, takesFeatures: V.self == MapFeature.self || V.self is any _FeatureSelecting.Type, marks: content()._marks)
+              select: { selection.wrappedValue = $0.flatMap(_value) }, takesFeatures: V.self == MapFeature.self || V.self is any _FeatureSelecting.Type, marks: _tagged(content()._marks, for: V.self))
   }
 }
 

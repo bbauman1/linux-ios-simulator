@@ -38,6 +38,9 @@ extension MapSelection: _FeatureSelecting {
 /// Tags are compared as they are, whatever wraps them in the app's selection.
 func _key<V: Hashable>(_ value: V) -> AnyHashable { (value as? any _FeatureSelecting)?.key ?? AnyHashable(value) }
 func _value<V: Hashable>(_ key: AnyHashable) -> V? { key.base as? V ?? (V.self as? any _FeatureSelecting.Type)?.init(key: key) as? V }
+func _tagged<V: Hashable>(_ marks: [_MapMark], for type: V.Type) -> [_MapMark] {
+  marks.map { var mark = $0; if mark.tag == nil { mark.tag = mark.ids.first { (_value($0) as V?) != nil } }; return mark }
+}
 
 private struct DisabledKey: EnvironmentKey { static var defaultValue: (MapFeature) -> Bool { { _ in false } } }
 extension EnvironmentValues { var mapFeatureIsDisabled: (MapFeature) -> Bool { get { self[DisabledKey.self] } set { self[DisabledKey.self] = newValue } } }
