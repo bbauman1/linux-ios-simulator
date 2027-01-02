@@ -170,6 +170,14 @@
    "title": "Core Graphics reads the inside of PDF files",
    "body": "What a reader app for books and audio with Objective-C packages needed:\n\n- Core Graphics: a PDF's catalog, info, identifier, outline and page dictionaries, with all the functions that read dictionaries, arrays, strings and streams (Flate with predictors, ASCII85, ASCIIHex and RunLength). PDFium doesn't show these, so they are read from the plain copy that it writes. They were empty before.\n- `CGDataProvider` from an app's own functions, sequential and direct.\n- Apps with Objective-C: how many bytes a session task expects can be set, `cancel()` of a download isn't taken for the async one, and `off_t` has one meaning.\n\nTested with the new PDFObjectsTests (42 checks) on both compilers.",
    "since": 1798866050.7268772
+  },
+  {
+   "pr": 1000317,
+   "branch": "viewer/widgets",
+   "sha": "1a5cb156670a1d4449f365c118f6525bcd7770c2",
+   "title": "tapsim widgets: an app's widgets and Live Activities beside the running app",
+   "body": "`tapsim widgets <app folder>` shows an app's widgets, controls and Live Activities in a session of its own, beside the running app. It finds the widget extension by itself and gives it the app's data.\n\nUntil now they could be opened with `--target <name>`, but in a data folder of their own, so they never saw what the app had saved. They also didn't hear from it: notifications of the Darwin center stayed inside one program.\n\n- Darwin notifications now reach other programs with the same home folder, through a socket in it. So `WidgetCenter.reloadAllTimelines()` and changes to a Live Activity show up in the widgets at once.\n- The app's defaults are on disk before its widgets look, and the widgets read them again.\n- Text in the Dynamic Island is white by default, as on iOS. It was black on black.\n- `frameworks/README.md` and `tapsim help` describe the command.\n\nTested with a small step counter: its widget and Live Activity follow each tap in the app, and the activity goes away when the app ends it. New tests cover the notifications between programs and how the extension is found.\n- `scripts/merge.sh --remove <branch>` takes a branch out of the merge queue.",
+   "since": 1798866288.7744098
   }
  ],
  "refused": {
@@ -196,8 +204,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798866288.897306,
-  "beat": 1798866288.8973062
+  "since": 1798866292.425006,
+  "beat": 1798866292.4250062
  },
  "limit": 8,
  "runs": [
@@ -529,7 +537,7 @@
   1000304,
   1000300
  ],
- "last": 1000316,
+ "last": 1000317,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
