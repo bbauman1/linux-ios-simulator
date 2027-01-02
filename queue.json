@@ -144,7 +144,9 @@
    "title": "Swift 6.4.4 for apps without Objective-C",
    "body": "The normal route, for apps without Objective-C, moves from Swift 6.3.3 to 6.4.4. Newer apps already need it: `any Type?` without parentheses is an error in 6.3.3, and some long arithmetic that 6.3.3 gives up on compiles in a second or two.\n\n- The toolchain comes from the official image swift:6.4.4-noble, pinned by its digest for both kinds of machine, as before.\n- Our small changes to Foundation apply to the source of 6.4.4. One is new: `#Predicate` of 6.4 accepts `localizedStandardContains`, `caseInsensitiveCompare` and one more only in Apple's Foundation, so we build that macro ourselves with them allowed.\n- The source rewriter leaves out what 6.4 does by itself.\n- Apps with Objective-C stay on their own compiler with Swift 6.3.3 for now. So code that both compile (swiftui/, frameworks/, parts of uikit-bridge/) must stay within 6.3. The check before each merge builds the shared parts with that compiler.\n\nThe first setup after this change builds everything again. scripts/fetch-swift.py replaces the older version, which it used to keep. The compiler for Objective-C is still built with 6.3.3.\n\nOur macros (SwiftUI's and SwiftData's) are built with 6.4.4 but also loaded by the compiler for apps with Objective-C. A protocol of swift-syntax that only the newer one has stopped that, so they throw a plain error now.\n\nTested with main of about 11:30 UTC together with uikit-bridge/entity-search:\n- All parts build, also those for apps with Objective-C.\n- All 107 programs of uikit-bridge/Tests and all tests of the frameworks pass.\n- The test apps give the usual results.\n- All apps of scripts/outside-apps.txt build and open.\n- An app with Objective-C packages (Mastodon's official one) built and opened with main of 07:40 UTC.\n\nNot tested: a setup on an ARM machine.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
    "since": 1798892304.9803967,
-   "hurry": false
+   "hurry": false,
+   "ok": "088ae9f691cd45262868d1fbac06aba419cb24b9",
+   "on": "649f35eb663c6a162b78a24fbc6b91c23b0b36b0"
   },
   {
    "pr": 1000416,
@@ -213,23 +215,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798895205.1039555,
-  "beat": 1798895205.1039555
+  "since": 1798895214.2852328,
+  "beat": 1798895214.2852333
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "a53f0452",
-   "kind": "check",
-   "prs": [
-    1000414
-   ],
-   "shas": [
-    "088ae9f691cd45262868d1fbac06aba419cb24b9"
-   ],
-   "since": 1798893463.0926447,
-   "beat": 1798895104.7503045
-  },
   {
    "by": "3fb8300e",
    "kind": "check",
