@@ -162,6 +162,14 @@
    "title": "iPad: what twelve more apps need",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9SiLJAcGa4xzzxkXwn6Qq6J)_\n\nThe third part of running open source iPad apps unedited. What twelve more of them miss:\n\n- **Taps:** a tap that SwiftUI takes is none for a tap recognizer of a UIKit view around it, such as one on a scroll view that ends editing (Productivity-Pro).\n- **Own languages:** subclasses of `Bundle` can be built, and `object_setClass` on a bundle works, which is how apps switch their language (sketchbook-app).\n- **Class names:** `NSStringFromClass` gives nested, private and generic classes a name instead of stopping the app (OwlLuna).\n- **Opened once:** only the view that `ViewThatFits` chooses opens sheets, popovers and alerts. Before, each one it tried did. A crowded bar on iPad works that way, and Productivity-Pro's inspector opened eight times on top of itself.\n- **Turning the screen:** the old `UIDevice` way does nothing, as since iOS 16, instead of stopping the app (sketchbook-app).\n- **Bars on iPad:** the small view below the tabs isn't dimmed by an open sidebar (Apple's picture: 2.2% of pixels apart before, 0.4% now). A bar with the editor role shows its main item once.\n- **SwiftUI:** preferences that are handed over unread (`_delay`, `_force`), and no second capsule behind a sidebar row with a background of its own.\n- **UIKit:** `UIUpdateLink` with phases, and estimated touches.\n- **Foundation and the C library:** where Markdown comes from in its source, aliases, the trash, paths with a tilde, `statfs`, a thread's stack, sine and cosine together.\n- **Project builder:** compiled frameworks without a module map, OpenSSL from Linux, compiled frameworks that need one from another package, two copies of one package with the same C module, and generic code for `BitwiseCopyable` points, which needs the Objective-C compiler.\n\nMost have a test. Not the last three in the project builder, and not the editor's bar, which was looked at by eye.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6qwi5P7MAP5JYpK34N",
    "since": 1798888917.4744408
+  },
+  {
+   "pr": 1000399,
+   "branch": "viewer/save-asks",
+   "sha": "a46dab29a16a5a59cbe32b1cf5b64393c01d252d",
+   "title": "Saving a picture to Photos asks for permission first",
+   "body": "`UIImageWriteToSavedPhotosAlbum`, `UISaveVideoAtPathToSavedPhotosAlbum` and `PHPhotoLibrary.performChanges` saved without asking, and left the Photos permission at \"not determined\". The photo app Blear checks it after saving, and told its user that it has no access.\n\nNow the first one asks \"Would Like to Add to your Photos\", as iOS does, and the Photos framework knows the answer. After a refusal nothing is saved, and the app gets the error. `SIM_PHOTOS_ACCESS=allow` or `deny` answers without a question, as before. `performChangesAndWait` doesn't ask by itself yet.\n\nThe usual callback, `image(_:didFinishSavingWithError:contextInfo: UnsafeRawPointer)`, ended the app when the context was nil, which is what nearly every app passes. Its method now gets the null pointer, as on iOS.\n\nTested with a new test in uikit-bridge (`save-photo`), the existing `photos` test and UIKit's own tests (1,305 checks).",
+   "since": 1798889082.745833
   }
  ],
  "refused": {
@@ -188,8 +196,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798889083.207105,
-  "beat": 1798889083.207105
+  "since": 1798889087.2256265,
+  "beat": 1798889087.2256267
  },
  "limit": 8,
  "runs": [
@@ -532,7 +540,7 @@
   1000382,
   1000386
  ],
- "last": 1000398,
+ "last": 1000399,
  "pulls": {
   "1000065": 554,
   "1000063": 555,
