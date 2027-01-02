@@ -18,7 +18,7 @@ private let address: DNSServiceGetAddrInfoReply = { _, flags, _, code, _, addres
     same(DNSServiceProcessResult(first), 0, "its answer is read"); same(log.last, "registered 0 My.App 7", "with name and context")
     same(DNSServiceProcessResult(browser), 0, "the browser's too"); same(log.last, "+My.App|_http._tcp.|local.", "it found the service")
     same(DNSServiceRegister(&second, 0, 0, "My.App", "_http._tcp", nil, nil, 1, 0, nil, register, &number), 0, "the same name again"); _ = DNSServiceProcessResult(second); same(log.last, "registered 0 My.App (2) 7", "gets a number")
-    var third: DNSServiceRef?; same(DNSServiceRegister(&third, UInt32(kDNSServiceFlagsNoAutoRename), 0, "My.App", "_http._tcp", nil, nil, 1, 0, nil, nil, nil), DNSServiceErrorType(kDNSServiceErr_NameConflict), "or is refused")
+    var third: DNSServiceRef?; same(DNSServiceRegister(&third, kDNSServiceFlagsNoAutoRename, 0, "My.App", "_http._tcp", nil, nil, 1, 0, nil, nil, nil), DNSServiceErrorType(kDNSServiceErr_NameConflict), "or is refused")
     same(DNSServiceRegister(&third, 0, 0, "x", "http", nil, nil, 1, 0, nil, nil, nil), DNSServiceErrorType(kDNSServiceErr_BadParam), "a wrong type")
     var resolver: DNSServiceRef?
     let resolve: DNSServiceResolveReply = { _, _, _, _, full, host, port, length, text, _ in
@@ -36,7 +36,7 @@ private let address: DNSServiceGetAddrInfoReply = { _, flags, _, code, _, addres
     same(TXTRecordGetItemAtIndex(UInt16(record.count), record, 3, 256, &key, &size, &value), DNSServiceErrorType(kDNSServiceErr_Invalid), "past the end")
     // Addresses, on a queue
     let done = DispatchSemaphore(value: 0); var lookup: DNSServiceRef?
-    same(DNSServiceGetAddrInfo(&lookup, 0, 0, UInt32(kDNSServiceProtocol_IPv4), "localhost", address, Unmanaged.passUnretained(done).toOpaque()), 0, "looking up a host")
+    same(DNSServiceGetAddrInfo(&lookup, 0, 0, kDNSServiceProtocol_IPv4, "localhost", address, Unmanaged.passUnretained(done).toOpaque()), 0, "looking up a host")
     same(DNSServiceSetDispatchQueue(lookup, .global()), 0, "with a queue"); check(done.wait(timeout: .now() + 5) == .success, "it answers"); same(log.last, "2130706433", "127.0.0.1")
     DNSServiceRefDeallocate(lookup); DNSServiceRefDeallocate(browser); DNSServiceRefDeallocate(resolver); DNSServiceRefDeallocate(second)
     // Mail servers of a domain, whose names point back into the reply

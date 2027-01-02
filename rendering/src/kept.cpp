@@ -98,7 +98,7 @@ private:
         part(p.getShader());
         part(p.getColorFilter()), part(p.getPathEffect()), part(p.getMaskFilter());
         if (const SkImageFilter *f = p.getImageFilter()) {
-            if (is_soft(f)) add(soft_numbers(f)); else if (ours(f)) known = false; else part(f);
+            if (is_soft(f)) add(soft_numbers(f)); else if (is_shader(f)) add(shader_key(f)); else if (ours(f)) known = false; else part(f);
         }
     }
     void paint(const SkPaint *p) { if (p) paint(*p); else add('-'); }
@@ -180,6 +180,8 @@ private:
     void begin_layer(const SaveLayerRec &rec, Group &g, bool plain) {
         const SkImageFilter *f = rec.fPaint ? rec.fPaint->getImageFilter() : nullptr;
         g.layer = true, g.matrix = this->getTotalMatrix(), g.clip = this->getDeviceClipBounds();
+        // A shader effect says itself how far it reaches.
+        if (is_shader(f) && g.matrix.isScaleTranslate()) if (!g.clip.intersect(g.matrix.mapRect(f->computeFastBounds(SkRect::MakeEmpty())).makeOutset(2, 2).roundOut())) g.clip.setEmpty();
         if (f) g.filter = sk_ref_sp(f), g.spreads = is_soft(f) && !g.matrix.hasPerspective() ? Group::SOFT : Group::ALL;
         if (!known) sum = unique(), known = true;
         state_ = sum;

@@ -168,6 +168,8 @@ public struct ParameterSummaryWhenCondition<Intent: AppIntent>: ParameterSummary
   public init<V, A: ParameterSummary, B: ParameterSummary>(_ path: KeyPath<Intent, IntentParameter<V>>, _ comparison: ComparableComparisonOperator, _ value: V, @ParameterSummaryBuilder _ then: () -> A, @ParameterSummaryBuilder otherwise: () -> B) {}
   public init<V, A: ParameterSummary, B: ParameterSummary>(_ path: KeyPath<Intent, IntentParameter<V>>, _ comparison: HasAnyValueOperator, @ParameterSummaryBuilder _ then: () -> A, @ParameterSummaryBuilder otherwise: () -> B) {}
   public init<V, A: ParameterSummary, B: ParameterSummary>(_ path: KeyPath<Intent, IntentParameter<V>>, _ comparison: ContainsOperator, _ values: [V], @ParameterSummaryBuilder _ then: () -> A, @ParameterSummaryBuilder otherwise: () -> B) {}
+  public init<A: ParameterSummary, B: ParameterSummary>(widgetFamily comparison: EquatableComparisonOperator, _ family: IntentWidgetFamily, @ParameterSummaryBuilder _ then: () -> A, @ParameterSummaryBuilder otherwise: () -> B) {}
+  public init<A: ParameterSummary, B: ParameterSummary>(widgetFamily comparison: OneOfComparisonOperator, _ families: [IntentWidgetFamily], @ParameterSummaryBuilder _ then: () -> A, @ParameterSummaryBuilder otherwise: () -> B) {}
 }
 
 public struct ParameterSummarySwitchCondition<Intent: AppIntent>: ParameterSummary {

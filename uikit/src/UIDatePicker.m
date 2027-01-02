@@ -369,7 +369,9 @@ static NSInteger Base(NSInteger n) { return 5000 - 5000 % n; }  // looping colum
   CGFloat line = MAX(_compact.day.hidden ? 0 : _compact.day.line, _compact.time.hidden ? 0 : _compact.time.line);
   return CGSizeMake(self.simCompactWidth, field + (line > 21 ? line - 61.0 / 3 : 0));
 }
-- (CGSize)intrinsicContentSize { return [self simSize:_compact.day.hidden || _compact.time.hidden ? 103.0 / 3 : 36 width:self.bounds.size.width]; }  // both heights are measured
+// Apple's says it has none when it is compact, and still takes this size in a layout.
+- (CGSize)intrinsicContentSize { return _compact && !_month && !_wheels ? CGSizeMake(UIViewNoIntrinsicMetric, UIViewNoIntrinsicMetric) : self.simLayoutIntrinsicSize; }
+- (CGSize)simLayoutIntrinsicSize { return [self simSize:_compact.day.hidden || _compact.time.hidden ? 103.0 / 3 : 36 width:self.bounds.size.width]; }  // both heights are measured
 - (CGSize)sizeThatFits:(CGSize)s { return [self simSize:103.0 / 3 width:s.width]; }
 - (void)setBounds:(CGRect)b { BOOL wider = b.size.width != self.bounds.size.width; [super setBounds:b]; if (wider && _month) [self invalidateIntrinsicContentSize]; }
 - (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUIDatePicker]; }]; }

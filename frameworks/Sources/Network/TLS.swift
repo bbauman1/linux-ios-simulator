@@ -71,7 +71,7 @@ public enum tls_ciphersuite_t: UInt16, Sendable {
 #else
 public typealias tls_ciphersuite_t = FoundationNetworking.tls_ciphersuite_t
 #endif
-#if !SIM_OBJC_RUNTIME
+#if !SIM_OBJC_RUNTIME // there Dispatch has it
 /// The class behind DispatchData on Apple's systems
 public typealias __DispatchData = DispatchData
 #endif
