@@ -113,7 +113,9 @@
    "title": "Glass flows out of neighbours also with an offset, text menus with AutoFill and Look Up",
    "body": "Found by opening iOS 26 style apps and comparing them with iOS.\n\n- New glass in a container comes out of its neighbour also when `.offset` moves it away. How near it was laid out counts when it comes, how near it is seen when it goes. Test app 14 has a page for it, `-page flow-offset`.\n- UIKit's menu over text has AutoFill, Look Up and Share, as on iOS.\n- The gray of a segmented control is made of image views, which apps with an own look hide, and its radius is the one of iOS 26.\n- The band in the wheels of a date picker's pop-up has its color for glass.\n\nChecked: 736 SwiftUI tests, UIKit's tests, and the pictures of the calendar and text test apps next to iOS 27.2.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
    "since": 1798852691.4968817,
-   "hurry": false
+   "hurry": false,
+   "ok": "bb40f5c90b505f1c1d46adb7bde652695bebfaff",
+   "on": "c73e6ae338388c6373d806e0ef64052601aa2dae"
   }
  ],
  "refused": {
@@ -139,8 +141,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798853439.5788014,
-  "beat": 1798853439.5788014
+  "since": 1798853462.1038494,
+  "beat": 1798853462.1038494
  },
  "limit": 8,
  "runs": [
@@ -167,18 +169,6 @@
    ],
    "since": 1798852311.7391887,
    "beat": 1798853404.4545944
-  },
-  {
-   "by": "5bd434ef",
-   "kind": "check",
-   "prs": [
-    1000255
-   ],
-   "shas": [
-    "bb40f5c90b505f1c1d46adb7bde652695bebfaff"
-   ],
-   "since": 1798852697.7409954,
-   "beat": 1798853357.2660315
   },
   {
    "by": "0f8ff0bf",
