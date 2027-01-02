@@ -4886,6 +4886,17 @@ static void TestBarButtonWithoutTarget(void) {
 @implementation CountingLayout
 - (BOOL)shouldInvalidateLayoutForBoundsChange:(CGRect)b { _asked++; [self.collectionView numberOfSections]; return NO; }
 @end
+// Apps swap a class's dealloc with one that logs. Were it only inherited, NSObject's would be swapped, for every object.
+static void TestOwnDealloc(void) {
+  SEL d = sel_registerName("dealloc");
+  for (Class c in @[ UIResponder.class, UIView.class, UIViewController.class, UINavigationController.class, UIWindow.class, UIControl.class, UIButton.class, UILabel.class, UIImageView.class, UIScrollView.class, UITableView.class, UICollectionView.class, UITextField.class, UITextView.class, UITableViewCell.class, UIGestureRecognizer.class ])
+    CHECK(class_getInstanceMethod(c, d) != class_getInstanceMethod(class_getSuperclass(c), d), "%s", class_getName(c));
+  UIImageView *v = [UIImageView new];
+  CHECK(v.coordinateSpace == v && [v conformsToProtocol:@protocol(UIFocusItemContainer)]);
+  UIViewController *p = [UIViewController new];
+  p.restorationClass = (Class)UIViewController.class;
+  CHECK((id)p.restorationClass == UIViewController.class);
+}
 static void TestBarRegions(void) {
   UIView *v = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 300, 200)];
   UIViewLayoutRegion *low = [UIViewLayoutRegion layoutRegionForBarOnEdge:UIRectEdgeBottom extent:50], *first = [UIViewLayoutRegion layoutRegionForBarOnDirectionalEdge:NSDirectionalRectEdgeLeading extent:30];
@@ -13064,7 +13075,7 @@ int main(int argc, char **argv) {
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
-    TestOwnViewsBesideLabels(); TestAnchorsInReusedRows(); TestLateAlertActions(); TestOwnBars(); TestBarButtonWithoutTarget(); TestBarHiddenByApp(); TestInsetBeforeFirstLayout(); TestTurnedCells(); TestBarRegions(); TestDynamicRangeNames(); TestRestlessLayout(); TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestReleasedWindows(); TestReleasedFields(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+    TestOwnViewsBesideLabels(); TestAnchorsInReusedRows(); TestLateAlertActions(); TestOwnBars(); TestBarButtonWithoutTarget(); TestBarHiddenByApp(); TestInsetBeforeFirstLayout(); TestTurnedCells(); TestOwnDealloc(); TestBarRegions(); TestDynamicRangeNames(); TestRestlessLayout(); TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestReleasedWindows(); TestReleasedFields(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
       TestNextPageWhileOneLeaves();

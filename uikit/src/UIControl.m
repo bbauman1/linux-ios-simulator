@@ -181,4 +181,5 @@ static const CGFloat kTouchSlop = 70;  // how far a finger may stray and stay "i
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g {
   return g.view == self || !_enabled || ![g isKindOfClass:[UITapGestureRecognizer class]];
 }
+- (void)dealloc {}  // its own, for apps that swap it
 @end

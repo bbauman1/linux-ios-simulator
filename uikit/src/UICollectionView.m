@@ -981,6 +981,7 @@ static NSIndexPath *Shift(NSIndexPath *p, NSIndexPath *from, NSIndexPath *to) {
   }
   [self setNeedsLayout];
 }
+- (void)dealloc {}  // its own, for apps that swap it
 @end
 
 @interface UICollectionViewController () <UIGestureRecognizerDelegate>

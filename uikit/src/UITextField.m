@@ -639,4 +639,5 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   for (UIView *v in @[ _leftView ?: self, _clear ?: self, _rightView ?: self ]) if (v != self && v.superview == self) [a addObject:v];
   return a;
 }
+- (void)dealloc {}  // its own, for apps that swap it
 @end

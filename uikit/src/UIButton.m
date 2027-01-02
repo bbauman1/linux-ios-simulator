@@ -589,4 +589,5 @@ UIColor *SIMOffOnGlass(UIColor *tint, UITraitCollection *t) {
   if (!t.length && !_configuration.subtitle.length) return SIMSpokenSymbol(_configuration.image ?: self.currentImage) ?: t;
   return _configuration.subtitle.length ? [NSString stringWithFormat:@"%@, %@", t ?: @"", _configuration.subtitle] : t;
 }
+- (void)dealloc {}  // its own, for apps that swap it
 @end
