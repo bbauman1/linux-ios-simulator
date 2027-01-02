@@ -11461,6 +11461,12 @@ static void TestStoryboardHeights(void) {
   UITableView *grouped = [[UITableView alloc] initWithFrame:CGRectMake(0, 0, 300, 400) style:UITableViewStyleGrouped];
   grouped.sectionHeaderHeight = grouped.sectionFooterHeight = 10; grouped.dataSource = source; [root addSubview:grouped]; [grouped layoutIfNeeded];
   CHECK([grouped rectForHeaderInSection:1].size.height > 25 && [grouped rectForFooterInSection:0].size.height == 10);
+  // Fixed rows: one without a height of its own has the table's.
+  NSDictionary *node = @{@"version" : @1, @"placeholders" : @{}, @"objects" : @[ @{@"class" : @"UITableView", @"id" : @"t", @"properties" : @{@"rowHeight" : @66, @"frame" : @{@"$rect" : @[ @0, @0, @300, @400 ]}},
+    @"sections" : @[ @{@"cells" : @[ @{@"class" : @"UITableViewCell", @"id" : @"a", @"rowHeight" : @50}, @{@"class" : @"UITableViewCell", @"id" : @"b"} ]} ]} ]};
+  UITableView *fixed = [[UINib nibWithData:[NSJSONSerialization dataWithJSONObject:node options:0 error:NULL] bundle:nil] instantiateWithOwner:nil options:nil].firstObject;
+  NSArray *heights = fixed.simStaticSections.firstObject[@"heights"];
+  CHECK([heights isEqual:(@[ @50, @66 ])], "%s", heights.description.UTF8String);
   ConstraintsController *c = [ConstraintsController new];
   [root addSubview:c.view]; SIMHostAdvance(0.1);
   CHECK(c->_updates == 1);
