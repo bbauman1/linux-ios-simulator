@@ -18,6 +18,8 @@ sed -i "/header \"Foundation\/Foundation.h\"/{n;r /dev/stdin
 "$here/flags.sh" "$out" > "$out/flags"
 rm -rf "$out/essentials"/Dispatch.swift* # where older versions of build-essentials.sh put it
 cp "$here"/Dispatch/{module.modulemap,Dispatch.apinotes} "$out/include/dispatch/"
+# A second copy of stat and S_IFDIR in a module of its own hides what SimDarwin adds to them, see SIMAppleMacros.h.
+sed -i 's/^#include <fcntl.h>$/#ifndef __swift__\n&\n#endif/' "$out/include/dispatch/dispatch.h"
 mapfile -t F < <(grep -v '^-lswift' "$out/flags") # the first two modules come before those libraries
 build() { # module sources...
   local m=$1; shift
