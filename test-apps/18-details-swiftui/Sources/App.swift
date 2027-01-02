@@ -34,6 +34,7 @@ import SwiftUI
             case "wrap-long": WrapLongPage()
             case "wrap-kinds": WrapKindsPage()
             case "wrap-sizes": WrapSizesPage()
+            case "wrap-share": WrapSharePage()
             case "edges": EdgesPage()
             case "grids": GridsPage()
             case "spacing": SpacingPage()
@@ -505,6 +506,24 @@ struct WrapSizesPage: View {
             HStack { short(.caption2, 11); short(.body, 17) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// Ever more words before the last two, in a frame that holds all but the last one. Letters of one width, so that lengths are exact.
+struct WrapSharePage: View {
+    private func block(_ end: String, _ last: String) -> some View {
+        ForEach(1..<10) { (count: Int) in
+            let start = Array(repeating: "nnnn", count: count).joined(separator: " ") + " " + end
+            Text(start + " " + last).frame(width: (CGFloat(start.count) + 1.5) * 9 * 0.605, alignment: .leading).background(Color.yellow.opacity(0.4))
+        }
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            block("nnnnn", "nnnnnnnn").padding(.bottom, 1)
+            block("nnn", "nnnnnnnnnnn").padding(.bottom, 1)
+            block("nnnnn", "nnn")
+        }
+        .font(.system(size: 9, design: .monospaced)).frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
