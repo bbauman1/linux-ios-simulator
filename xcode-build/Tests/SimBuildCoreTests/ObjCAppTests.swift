@@ -201,3 +201,22 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
     #expect(ToolSteps.librariesForObjectiveC(["swiftc", "@" + folder + "/objects.rsp", "-o", folder + "/app"]) == ["-lswiftGadget"])
     #expect(ToolSteps.linkedLibraries(of: folder + "/plain.o").isEmpty && ToolSteps.linkedLibraries(of: folder + "/use.m").isEmpty)
 }
+
+/// Two files with blocks that hold a C++ value of a type of their own, as Realm has.
+@Test func blocksWithPrivateValues() throws {
+    let folder = NSTemporaryDirectory() + "blocks-" + UUID().uuidString
+    try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true); defer { try? FileManager.default.removeItem(atPath: folder) }
+    for (name, step) in [("one", 1), ("two", 10)] {
+        try """
+        typedef int (^Work)();
+        int run(Work);
+        namespace { struct Count { int n; Count(int n) : n(n) {} Count(const Count &o) : n(o.n + \(step)) {} }; }
+        int \(name)() { Count count(0); return run(^{ return count.n; }); }
+
+        """.write(toFile: folder + "/\(name).mm", atomically: true, encoding: .utf8)
+        #expect(try runProcess(["clang++", "-fblocks", "-fPIC", "-c", folder + "/\(name).mm", "-o", folder + "/\(name).mm.o"]).status == 0)
+    }
+    func link() throws -> Int32 { try runProcess(["clang++", "-fuse-ld=lld", "-shared", folder + "/one.mm.o", folder + "/two.mm.o", "-o", folder + "/both.so"]).status }
+    for name in ["one", "two"] { ToolSteps.keepPrivateGroups(in: folder + "/\(name).mm.o") }
+    #expect(try link() == 0)
+}
