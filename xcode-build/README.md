@@ -45,6 +45,8 @@ one folder, so that the second one compiles nothing again and finds the app's da
 In releases up to January 2027 each scheme had a folder of its own. `tapsim run` moves the app's data from there to the shared folder.
 If both have some, the data used last counts, and the other stays beside it as `Data.other-scheme`.
 
+Projects can keep large files in Git LFS. If those weren't downloaded, the plan names how many there are and where to run `git lfs pull`.
+
 The entitlements file of a target goes into the app as `archived-expanded-entitlements.xcent`, with its settings filled in. Nothing is
 checked against it: CloudKit and SwiftData look up the app's iCloud containers and app groups there.
 
