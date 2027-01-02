@@ -1822,6 +1822,22 @@ static void TestCovered(void) {
   SIMHostTap(CGPointMake(120, 700));
   CHECK([Buttons(NO) isEqual:@"Save"] && ![Buttons(YES) length]);
 }
+// Asks as it leaves the window whether another page may come. SwiftUI's onDisappear runs there.
+@interface LeavingView : UIView @property(nonatomic, weak) UIViewController *page; @property(nonatomic) BOOL wasFree; @end
+@implementation LeavingView
+- (void)didMoveToWindow { [super didMoveToWindow]; if (!self.window) self.wasFree = !self.page.presentedViewController; }
+@end
+static void TestNextPageWhileOneLeaves(void) {
+  UIViewController *a = [UIViewController new], *b = [UIViewController new];
+  gWindow.rootViewController = a; SIMHostAdvance(0);
+  LeavingView *v = [LeavingView new]; v.page = a; [b.view addSubview:v];
+  for (int animated = 0; animated < 2; animated++) {
+    [a presentViewController:b animated:animated completion:nil]; SIMHostAdvance(1);
+    v.wasFree = NO;
+    [a dismissViewControllerAnimated:animated completion:nil]; SIMHostAdvance(1);
+    CHECK(v.wasFree && !b.view.window, "animated: %d", animated);
+  }
+}
 static void TestPresenting(NSString *dir) {
   Recorder *a = [Recorder new], *b = [Recorder new];
   a.view.backgroundColor = UIColor.systemTealColor;
@@ -12261,7 +12277,7 @@ int main(int argc, char **argv) {
     TestCommonNames();
     TestGeometryText();
     TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
+      TestPresenting(dir); TestNextPageWhileOneLeaves(); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
@@ -12346,7 +12362,7 @@ int main(int argc, char **argv) {
     TestAnimator();
     TestPods();
     TestKeys(); TestBarItemAppearance();
-    TestPresenting(dir);
+    TestPresenting(dir); TestNextPageWhileOneLeaves();
     TestControls();
     TestFlow();
     TestButtons();
