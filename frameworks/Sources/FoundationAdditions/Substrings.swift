@@ -67,3 +67,6 @@ extension NSString {
     convertedString?.pointee = text as NSString; usedLossyConversion?.pointee = true; return String.Encoding.utf8.rawValue
   }
 }
+// Apple's take an NSString as well
+extension NSString { public convenience init(string: NSString) { self.init(string: string as String) } }
+extension NSMutableString { public convenience init(string: NSString, _simMutable: Void = ()) { self.init(string: string as String) } }

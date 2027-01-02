@@ -5,14 +5,6 @@
 #import <UIKit/UIDragInteraction.h>
 
 @implementation UIDragPreviewParameters
-- (instancetype)initWithTextLineRects:(NSArray<NSValue *> *)r {
-  if ((self = [super init])) {
-    UIBezierPath *p = [UIBezierPath bezierPath];
-    for (NSValue *v in r) [p appendPath:[UIBezierPath bezierPathWithRoundedRect:CGRectInset(v.CGRectValue, -4, -2) cornerRadius:4]];
-    self.visiblePath = p;
-  }
-  return self;
-}
 - (id)copyWithZone:(NSZone *)z { UIDragPreviewParameters *p = [UIDragPreviewParameters new]; p.visiblePath = self.visiblePath; p.shadowPath = self.shadowPath; p.backgroundColor = self.backgroundColor; return p; }
 @end
 @implementation UIDragPreviewTarget

@@ -120,6 +120,8 @@ final class Keeper {
         let label = UILabel(); label.attributedText = editor.textStorage; check("a storage that is assigned", label.text == live.string)
         let own: NSMutableAttributedString = storage.asText; own.append(NSAttributedString(string: "\nlet z = 0"))
         check("a live text of a storage of its own class", storage.string.hasSuffix("let z = 0") && own.string == storage.string && own.attribute(.foregroundColor, at: own.length - 9, effectiveRange: nil) as? UIColor == .red, own)
+        let kept = NSTextStorage(string: "kept")
+        check("key", CacheKey(width: 1, attributedText: kept) == CacheKey(width: 1, attributedText: NSAttributedString(string: "kept")))
         print(failures == 0 ? "storage: all passed" : "\(failures) failed"); exit(failures == 0 ? 0 : 1)
     }
 }
@@ -146,3 +148,5 @@ final class Picture: NSTextAttachment {
 /// As RichTextKit and others have them
 extension UITextView { var writer: NSMutableAttributedString? { textStorage } }
 extension Highlighter { var asText: NSMutableAttributedString { let textStorage: NSTextStorage = self; return textStorage } }
+/// As StyledTextKit has it
+struct CacheKey: Hashable { let width: CGFloat, attributedText: NSAttributedString }

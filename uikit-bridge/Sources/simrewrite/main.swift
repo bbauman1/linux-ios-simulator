@@ -966,6 +966,11 @@ final class Rewriter: SyntaxVisitor {
             edits.append((range(base).lowerBound..<range(base).lowerBound, "NSStringFromClass("))
             edits.append((range(base).upperBound..<range(call).upperBound, ")"))
         }
+        // `guard let helper = value(forKey: "helper") as? AnyObject, helper.responds(to: …)`
+        if objects.contains(text), let call = n.parent?.as(FunctionCallExprSyntax.self), call.calledExpression.id == n.id,
+           name == "responds" && call.arguments.first?.label?.text == "to" || name == "value" && call.arguments.first?.label?.text == "forKey" {
+            edits.append((range(base), "(\(text) as! NSObject)"))
+        }
         // Any method can be called on an AnyObject. These are NSString's.
         if objects.contains(text), let call = n.parent?.as(FunctionCallExprSyntax.self), call.calledExpression.id == n.id,
            let label = Self.textMethods[name], label == call.arguments.first?.label?.text {
@@ -1321,6 +1326,7 @@ final class Rewriter: SyntaxVisitor {
     }
     /// Apple's SwiftUI brings UIKit along, so apps use its names without importing it.
     var imports: Set<String> = [], usesUIKitNames = false, usesSelector = false
+    var storages: Set<String> = []
     var access = ""  // public, package and so on, of the SwiftUI import
     /// `{ defer { $0 = true }; return $0 }`: Swift before 6.4 doesn't see the arguments of a block inside `defer`, so they get names.
     func nameDeferredArguments(_ n: ClosureExprSyntax) {
@@ -1348,7 +1354,7 @@ final class Rewriter: SyntaxVisitor {
         if case .identifier("Selector") = t.tokenKind, !declared.contains("Selector"), t.parent?.is(IdentifierTypeSyntax.self) == true || t.parent?.is(DeclReferenceExprSyntax.self) == true { usesSelector = true }
         if case .identifier("ComponentsFormatStyle") = t.tokenKind, !declared.contains(where: { $0.hasSuffix("ComponentsFormatStyle") }) { edits.append((range(t), "_ComponentsFormatStyle")) }
         if case .identifier("NSSelectorFromString") = t.tokenKind { usesSelector = true }
-        if t.text.hasSuffix("extStorage"), !imports.isDisjoint(with: ["UIKit", "SwiftUI"]), let e = handedOver(t) { let r = range(e); edits.append((r.lowerBound..<r.lowerBound, e.trimmedDescription.contains("?") ? "_simTextIfAny(" : "_simText(")); edits.append((r.upperBound..<r.upperBound, ")")) }
+        if t.text.hasSuffix("extStorage") || storages.contains(t.text), !imports.isDisjoint(with: ["UIKit", "SwiftUI"]), let e = handedOver(t) { let r = range(e); edits.append((r.lowerBound..<r.lowerBound, e.trimmedDescription.contains("?") ? "_simTextIfAny(" : "_simText(")); edits.append((r.upperBound..<r.upperBound, ")")) }
         if case .identifier(let s) = t.tokenKind, !usesUIKitNames, !declared.contains(s) {
             usesUIKitNames = uikitNames.contains(s) || s.hasPrefix("NS") && s.contains(#/^NS(Text(?!CheckingResult)|Layout|WritingDirection|(Mutable)?ParagraphStyle|Directional|Collection|DiffableDataSource|Shadow|StringDrawing|DataAsset)/#) || ["UI", "CA", "CI", "UN"].contains(s.prefix(2)) && s.count > 3 && s.dropFirst(2).first!.isUppercase && s.dropFirst(3).first!.isLowercase
         }
@@ -1819,8 +1825,11 @@ func isFromUIKit(_ name: String) -> Bool {
 let written = try spread(parsed) { (f, bytes, tree, types) -> (String, String)? in
     let r = Rewriter(all, declared, framework)
     r.usesErrorKeys = String(decoding: bytes, as: UTF8.self).contains("NSError.UserInfoKey")
-    r.walk(tree)
     let original = String(decoding: bytes, as: UTF8.self)
+    if original.contains("NSTextStorage") {  // what the file calls its text storages
+        r.storages = Set(original.matches(of: #/\b(\w+) *(?:: *|= *(?=NSTextStorage\())NSTextStorage\b/#.wordBoundaryKind(.simple)).map { String($0.1) })
+    }
+    r.walk(tree)
     // Selector is in Foundation at Apple
     let wantsUIKit = r.usesUIKitNames && !r.imports.isDisjoint(with: ["SwiftUI", "StoreKit"]) || r.usesSelector && !r.imports.isDisjoint(with: ["Foundation", "ObjectiveC", "SwiftUI", "StoreKit"])
     // These bring UIKit with them, so their delegates can be written without importing it

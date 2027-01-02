@@ -5,6 +5,8 @@
 NS_ASSUME_NONNULL_BEGIN
 @class UIBezierPath, UIViewController, UIContextMenuInteraction, UIContextMenuConfiguration;
 @interface UIPreviewParameters : NSObject <NSCopying>
+- (instancetype)init;
+- (instancetype)initWithTextLineRects:(NSArray<NSValue *> *)textLineRects;
 @property(nullable, nonatomic, copy) UIBezierPath *visiblePath, *shadowPath;
 @property(null_resettable, nonatomic, copy) UIColor *backgroundColor;
 @end

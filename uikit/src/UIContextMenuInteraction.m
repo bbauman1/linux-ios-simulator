@@ -2,6 +2,14 @@
 
 @implementation UIPreviewParameters
 - (instancetype)init { if ((self = [super init])) _backgroundColor = UIColor.clearColor; return self; }  // iOS uses the background behind
+- (instancetype)initWithTextLineRects:(NSArray<NSValue *> *)r {
+  if ((self = [self init])) {
+    UIBezierPath *p = [UIBezierPath bezierPath];
+    for (NSValue *v in r) [p appendPath:[UIBezierPath bezierPathWithRoundedRect:CGRectInset(v.CGRectValue, -4, -2) cornerRadius:4]];
+    self.visiblePath = p;
+  }
+  return self;
+}
 - (void)setBackgroundColor:(UIColor *)c { _backgroundColor = [c copy] ?: UIColor.clearColor; }
 - (id)copyWithZone:(NSZone *)z {
   UIPreviewParameters *p = [UIPreviewParameters new];

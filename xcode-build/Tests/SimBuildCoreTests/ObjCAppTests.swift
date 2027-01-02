@@ -163,7 +163,8 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         let graph = try Workspace.load(folder.appendingPathComponent("Fixtures/HelloObjC").path, options: load)
         let app = try #require(graph.targets["HelloObjC/HelloObjC"])
         app.settings.set("CLANG_CXX_LANGUAGE_STANDARD", "gnu++20")
-        for name in ["/Plain.cpp", "/Mixed.mm"] {
+        app.settings.set("GCC_C_LANGUAGE_STANDARD", "c11")
+        for name in ["/Plain.cpp", "/Mixed.mm", "/Strict.c"] {
             try "int a;".write(toFile: output + name, atomically: true, encoding: .utf8)
             app.sources.append(SourceFile(path: output + name))
         }
@@ -174,6 +175,8 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         let plain = try command("/Plain.cpp"), mixed = try command("/Mixed.mm")
         #expect(plain.contains("-std=gnu++20") && mixed.contains("-std=gnu++20"))
         #expect(plain.contains("-D__APPLE__=1") && mixed.contains("-DSIM_APPLE_CXX=1"))
+        // Strict C hides fdopen and others on Linux, but not at Apple
+        #expect(try command("/Strict.c").contains("-D_DEFAULT_SOURCE") && !plain.contains("-D_DEFAULT_SOURCE"))
     }
 }
 
