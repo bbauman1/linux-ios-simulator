@@ -322,6 +322,50 @@ final class TintedController: UIViewController {
 }
 
 /// Which buttons in bars take a tint color. `-tint window|bar|item|none` says where it is set.
+/// An app's own views as bar items: `-views round|wide|lone|bottom`.
+final class OwnViewsController: UINavigationController {
+    private func own(_ width: CGFloat, _ height: CGFloat, _ color: UIColor, radius: CGFloat = 0) -> UIBarButtonItem {
+        let view = UIView(frame: CGRect(x: 0, y: 0, width: width, height: height))
+        view.backgroundColor = color
+        view.layer.cornerRadius = radius
+        return UIBarButtonItem(customView: view)
+    }
+
+    private func label(_ text: String) -> UIBarButtonItem {
+        let label = UILabel()
+        label.text = text
+        label.font = .systemFont(ofSize: 17, weight: .bold)
+        return UIBarButtonItem(customView: label)
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        let page = UIViewController(), stripes = StripesView(count: 20, width: 402)
+        page.view.addSubview(stripes)
+        page.title = "Own"
+        let text = UIBarButtonItem(title: "Edit", style: .plain, target: nil, action: nil)
+        let plus = UIBarButtonItem(image: UIImage(systemName: "plus"), style: .plain, target: nil, action: nil)
+        switch UserDefaults.standard.string(forKey: "views") {
+        case "wide":  // a long text, and a view that is higher than the bar
+            page.navigationItem.leftBarButtonItem = label("A long text at the leading side")
+            page.navigationItem.rightBarButtonItem = own(60, 60, .systemOrange)
+        case "lone":  // without the shared glass, and apart from the others
+            let bare = own(30, 30, .systemOrange, radius: 15), apart = own(30, 30, .systemPink, radius: 15)
+            bare.hidesSharedBackground = true
+            apart.sharesBackground = false
+            page.navigationItem.leftBarButtonItems = [bare, own(30, 30, .systemTeal, radius: 15)]
+            page.navigationItem.rightBarButtonItems = [apart, plus]
+        case "bottom":
+            page.toolbarItems = [own(30, 30, .systemOrange, radius: 15), plus, .flexibleSpace(), label("Own"), .flexibleSpace(), own(30, 30, .systemPink), own(40, 30, .systemTeal)]
+            setToolbarHidden(false, animated: false)
+        default:
+            page.navigationItem.leftBarButtonItems = [own(36, 36, .systemOrange, radius: 18), text]
+            page.navigationItem.rightBarButtonItems = [own(30, 30, .systemPink, radius: 15), plus, own(40, 30, .systemTeal)]
+        }
+        setViewControllers([page], animated: false)
+    }
+}
+
 final class BarTintController: UINavigationController {
     private let place = UserDefaults.standard.string(forKey: "tint") ?? "none"
 

@@ -2205,7 +2205,7 @@ static const char kAsksForTools;
     sizes[i] = flexible ? CGSizeZero : [v isKindOfClass:[_UIButtonBarButton class]] ? [v sizeThatFits:CGSizeZero] : v.bounds.size;
     if (Glass() && [v isKindOfClass:[_UIButtonBarButton class]]) sizes[i] = CGSizeMake(over || ((_UIButtonBarButton *)v).grouped ? sizes[i].width : MAX(tall, sizes[i].width - (sizes[i].width > 44 && tall > 44 && ((_UIButtonBarButton *)v).item.image)), tall);
     else if ([v isKindOfClass:[SIMSearchPlace class]]) { field = i; sizes[i] = CGSizeMake(0, tall); }
-    else if (v.superview) sizes[i].width += 2 * own;
+    else if (v.superview) sizes[i].width = own > 0 ? MAX(tall, sizes[i].width + 2 * own) : sizes[i].width;  // never narrower than high: a guess
     loose += flexible;
     used += sizes[i].width + (i + 1 < _views.count ? [self simGapAfter:i in:gap] : 0);
   }
@@ -2236,7 +2236,8 @@ static const char kAsksForTools;
     CGFloat in = g ? own : 0;
     g.frame = CGRectMake(x, (h - tall) / 2, sizes[i].width, tall);
     if (plain) sizes[i].height = MIN(sizes[i].height, h);
-    if (v.superview) v.frame = CGRectMake(x + in, (h - sizes[i].height) / 2, sizes[i].width - 2 * in, sizes[i].height);
+    CGFloat wide = g && !over ? MIN(v.bounds.size.width, sizes[i].width - 2 * in) : sizes[i].width;
+    if (v.superview) v.frame = CGRectMake(x + (sizes[i].width - wide) / 2, (h - sizes[i].height) / 2, wide, sizes[i].height);
     x += sizes[i].width + [self simGapAfter:i in:gap];
   }
   if (field >= 0) ((SIMSearchPlace *)_views[field]).placed();
