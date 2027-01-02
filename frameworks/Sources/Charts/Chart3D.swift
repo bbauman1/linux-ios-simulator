@@ -176,7 +176,8 @@ private struct Mesh {
       if let own = style.gradient { return own.stops.map { (Double($0.location), Look.plain($0.color, environment)) } }
       return Look.heights
     } ?? []
-    let (bottom, top) = style?.range.map { (side.place(.number(Double($0.lowerBound))) ?? low.y, side.place(.number(Double($0.upperBound))) ?? high.y) } ?? (low.y, high.y)
+    // By themselves the colors belong to places, not to values: in a flat box only those of the middle show.
+    let (bottom, top) = style?.range.map { (side.place(.number(Double($0.lowerBound))) ?? low.y, side.place(.number(Double($0.upperBound))) ?? high.y) } ?? (-0.5, 0.5)
     var made: [[Corner?]] = []
     for j in 0...count {
       made.append((0...count).map { i in
@@ -240,7 +241,7 @@ private struct Look {
     let c = color.resolve(in: environment)
     return .init(c.red * c.opacity, c.green * c.opacity, c.blue * c.opacity, c.opacity)
   }
-  /// The colors of a surface by its height, from the bottom of the box to the top. The middle half is measured on iOS 27.2, the ends are a guess. Some are brighter than a screen's
+  /// The colors of a surface by its height, across the length 1 around the middle. The middle half is measured on iOS 27.2, the ends are a guess. Some are brighter than a screen's
   /// brightest, and the light makes them darker.
   static let heights: [(Double, SIMD4<Float>)] = [(0, 0, 130, 280), (0.25, 0, 195, 260), (0.3125, 0, 245, 204), (0.375, 0, 282, 148), (0.4375, 89, 301, 76), (0.5, 166, 300, 0), (0.5625, 220, 275, 0),
     (0.625, 267, 233, 13), (0.6875, 288, 178, 18), (0.75, 281, 117, 0), (1, 255, 56, 60)].map { ($0.0, SIMD4($0.1, $0.2, $0.3, 255) / 255) }
@@ -496,8 +497,8 @@ private struct Chart3DPlot: View {
           add("\(axis) \(index)", make?(mark.value, nil) ?? AnyView(AxisText.text(mark.value, nil)), element.font ?? font, element.style ?? AnyShapeStyle(.primary), place + edge.out * Self.toLabel)
         }
       }
-      // Without a name of its own, an axis is called X, Y or Z, whatever its values are called.
-      let names = space.marks.lazy.compactMap(\.solid.names).first, own = names.map { [$0.x, $0.y, $0.z][axis] } ?? Text(verbatim: ["X", "Y", "Z"][axis])
+      // Without `chartXAxisLabel` an axis is called X, Y or Z, whatever its values are called.
+      let own = Text(verbatim: ["X", "Y", "Z"][axis])
       if space.sides[axis].title != nil || !ticks[axis].isEmpty {
         add("\(axis) title", space.sides[axis].title?.view ?? AnyView(own), font, AnyShapeStyle(.primary), (edge.from + edge.to) / 2 + edge.out * (axis == 1 ? Self.toSideTitle : Self.toTitle))
       }

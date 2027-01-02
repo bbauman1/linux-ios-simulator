@@ -14,3 +14,12 @@ extension UIContentSizeCategory: Comparable {
     public static func < (a: Self, b: Self) -> Bool { (order.firstIndex(of: a) ?? -1) < (order.firstIndex(of: b) ?? -1) }
     public var isAccessibilityCategory: Bool { self >= .accessibilityMedium }
 }
+// What a text field or view asks when something is pasted. Kept: both paste by themselves.
+@MainActor private var pasteDelegates: [ObjectIdentifier: PasteDelegate] = [:]
+private struct PasteDelegate { weak var view: UIView?; weak var delegate: (any UITextPasteDelegate)? }
+@MainActor private func pasteDelegate(of view: UIView) -> (any UITextPasteDelegate)? { pasteDelegates[ObjectIdentifier(view)].flatMap { $0.view === view ? $0.delegate : nil } }
+@MainActor private func setPasteDelegate(_ delegate: (any UITextPasteDelegate)?, of view: UIView) {
+    pasteDelegates = pasteDelegates.filter { $0.value.view != nil }; pasteDelegates[ObjectIdentifier(view)] = PasteDelegate(view: view, delegate: delegate)
+}
+extension UITextField: UITextPasteConfigurationSupporting { @objc public var pasteDelegate: (any UITextPasteDelegate)? { get { UIKit.pasteDelegate(of: self) } set { setPasteDelegate(newValue, of: self) } } }
+extension UITextView: UITextPasteConfigurationSupporting { @objc public var pasteDelegate: (any UITextPasteDelegate)? { get { UIKit.pasteDelegate(of: self) } set { setPasteDelegate(newValue, of: self) } } }

@@ -3,7 +3,8 @@
 
 usage: SWIFTC=path UIKIT_LIB=dir RENDERING=dir overlay/build-frameworks.py OVERLAY_DIR [module...]
 Works out the order from the imports, builds four modules at a time (JOBS=n), and goes on past failures: a module that
-fails takes only the ones that import it along. Logs are in OVERLAY_DIR/tmp/frameworks. With module names, it builds those again.
+fails takes only the ones that import it along. Logs are in OVERLAY_DIR/tmp/frameworks. With module names, it builds those again,
+and with +AVFoundation that module and everything it needs.
 build-uikit.sh calls it with the word uikit, for the modules that `import UIKit` brings along; they are left out afterwards.
 MACROS=dir says where the plugins with the macros of SwiftData, TipKit, FoundationModels and AppIntents are, if the compiler doesn't have them.
 """
@@ -222,12 +223,17 @@ def imports(n):
 needs = {n: imports(n) for n in names}
 with_uikit = {'Accessibility', 'CoreImage', 'CoreText', 'UserNotifications'}
 while more := set().union(*(needs[n] for n in with_uikit)) - with_uikit: with_uikit |= more
+fresh = not only or any(n.startswith('+') for n in only)
 if only == {'uikit'}: only = with_uikit
+elif only and fresh:   # with all that they need
+    only = {n.lstrip('+') for n in only}
+    while more := set().union(*(needs[n] for n in only)) - only: only |= more
+    only -= with_uikit
 elif not only: names -= with_uikit
 if not only: shutil.rmtree(tmp, ignore_errors=True)
 os.makedirs(tmp, exist_ok=True)
-if not only or 'UserNotifications' in only: modules('SQLite3', 'zlib')   # C libraries that Swift code imports by name. Notifications know places, which know maps.
-if not only:
+if fresh or 'UserNotifications' in only: modules('SQLite3', 'zlib')   # C libraries that Swift code imports by name. Notifications know places, which know maps.
+if fresh:
     simsound()
     if os.path.isdir('/usr/include/libxml2/libxml'):
         modules('libxml'); shutil.copytree('/usr/include/libxml2/libxml', f'{inc}/libxml', dirs_exist_ok=True)

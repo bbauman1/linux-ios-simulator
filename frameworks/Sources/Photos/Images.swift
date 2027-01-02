@@ -152,6 +152,8 @@ open class PHAssetResource: NSObject, @unchecked Sendable {
   open var pixelWidth: Int { asset.pixelWidth }
   open var pixelHeight: Int { asset.pixelHeight }
   open class func assetResources(for asset: PHAsset) -> [PHAssetResource] { [PHAssetResource(asset)] }
+  /// Live Photos here are only their still picture, made by the app itself, so they have no files.
+  open class func assetResources(for livePhoto: PHLivePhoto) -> [PHAssetResource] { [] }
 }
 public typealias PHAssetResourceDataRequestID = Int32
 open class PHAssetResourceRequestOptions: NSObject, @unchecked Sendable { open var isNetworkAccessAllowed = false, progressHandler: (@Sendable (Double) -> Void)? }
