@@ -2742,6 +2742,9 @@ static void TestTextMembers(void) {
   SIMHostTouch(UITouchPhaseEnded, 1, [t convertPoint:CGPointMake(30, 18) toView:key]);
   for (int i = 0; i < 4; i++) SIMHostAdvance(0.1);
   CHECK(d.shown == 1 && d.closed == 0, "the edit menu opens: %d %d", d.shown, d.closed);
+  NSMutableArray *names = [NSMutableArray new];
+  for (UIMenu *g in [SIMEditMenu standardActionsFor:t]) for (UIMenuElement *e in g.children) [names addObject:e.title];
+  CHECK([[names componentsJoinedByString:@" "] hasSuffix:@"AutoFill Look Up Share…"], "what the system adds: %s", [names componentsJoinedByString:@" "].UTF8String);
   t.text = @"Hello world!";
   for (int i = 0; i < 5; i++) SIMHostAdvance(0.1);
   CHECK(d.closed == 1, "and closes: %d", d.closed);
