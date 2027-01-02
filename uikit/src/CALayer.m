@@ -759,6 +759,7 @@ NSUInteger SIMLayoutStamp;
   for (CALayer *p = _superlayer; p && p->_needsLayout; p = p->_superlayer) top = p;
   [top simLayoutTree];
 }
+static BOOL gRestless;  // the last layout ended at its limit
 // The layers of this subtree that need layout, as iOS orders them (measured): each before its sublayers, and the last sublayer's branch first.
 // Branches where nothing is marked are left out. NO if there are none.
 - (BOOL)simCollect:(NSMutableArray<CALayer *> *)list {
@@ -771,6 +772,7 @@ NSUInteger SIMLayoutStamp;
   }
   return _needsLayout || _marksBelow;
 }
+- (BOOL)simRestless { return gRestless; }
 - (void)simLayoutTree {
   // What is marked while others are laid out waits for the next round, unless its turn is still to come. A layer may mark itself again
   // each time; the limit keeps that from hanging.
@@ -783,6 +785,7 @@ NSUInteger SIMLayoutStamp;
     }
     if (round < 99) [list removeAllObjects];
   }
+  gRestless = round == 100;
   if (round == 100) {
     for (CALayer *l in list) if (l->_needsLayout && getenv("SIM_FRAME_TIMES")) fprintf(stderr, "slow: the layout of %s asks for another one each time\n", object_getClassName(l.delegate ?: l));
   }
