@@ -144,6 +144,14 @@
    "title": "Core ML runs real models, an app's own Core Image kernels, and more of Apple's system frameworks",
    "body": "Core ML runs real models, and more of Apple's system frameworks, found by building open source projects that use them.\n\n- **Core ML**: neural networks and ML Programs (about 170 operations, compressed weights, states, several functions) run on the processor, next to the trees, regressions and pipelines that ran before. YOLO26n takes about 0.08 seconds for a picture. Models learn on the device with `MLUpdateTask`. An app's own layers (`MLCustomLayer`, also those that work only with Metal) and models (`MLCustomModel`) run, and `MLModelStructure` and `MLComputePlan` tell what a model is made of.\n- **Core Image**: an app's own kernels run, written in Metal (`[[stitchable]]` or `extern \"C\"`, from a `.ci.metallib` or the app's library) or in the older kernel language: color, warp, general and blend kernels, samplers, accumulators and processors that work in tiles. They are compiled to code that handles eight pixels at a time. Categories, names, defaults and slider ranges of the filters are those of Apple's simulator.\n- **Vision**: requests with an app's own models. Turned photos of 20 megapixels take 0.06 to 0.2 seconds instead of up to 30.\n- **simbuild**: classes generated for models that learn (`\u2026TrainingInput`); Vapor and its packages build inside an app; imports inside `#if` get the modules they need; older versions of The Composable Architecture build.\n- **UIKit**: pictures that UIKit draws have blue first, as at Apple, so apps that read their bytes get the right colors. An app whose scene manifest lists no configurations gets its window from its storyboard.\n- **Core Media with the Objective-C compiler**: `CMTime` and `CMTimeRange` are C structures, so `@objc` methods can take them.\n- **Darwin**: statistics of the processors together and one by one, of the app's threads, and `vm_allocate`/`vm_deallocate`. The network's first connection goes by a phone's name for Wi-Fi, `en0`.\n- **App Intents**: the tools for Siri of iOS 27 (`@AppIntent(.tool)`, `@AppEntity(.generable)`), both also with a schema.\n- **CloudKit**: one-time links for shares, participant identifiers.\n- **Foundation**: `Progress` says what it does in Apple's words, also for files (\"1.0 MB of 3.0 MB (250 KB/s) \u2014 About 1 minute, 15 seconds remaining\"), and has the names for files. The parts of a `Decimal` were read from the wrong bits.\n- `AXNameFromColor`, the types that `AVURLAsset` plays and the operations that `MLModelStructure` lists are named as on Apple's simulator. `internal import CoreImage.CIFilterBuiltins` next to a plain `import CoreImage` builds.\n- **Foundation Models**: `ImageReference` in tools and answers finds its picture in the session's history. **MetricKit**: `mxSignpost` and `makeLogHandle`.\n- Errors of Contacts, Event Kit, Core ML and Multipeer Connectivity keep their words as an `NSError`; `NSUserActivity` can be dragged and dropped; camera limits of maps by their Swift names; 11 types that are option sets at Apple are now.\n\nTried with unedited apps: an object detector, a background changer, a symbol reader, one that follows a person's joints, one that takes things out of photos, one that learns from its user's pictures, a mirror effect for the camera, three samples with their own Core Image kernels, the photo editor Brightroom and the contacts app StevePinyin.",
    "since": 1798875446.048395
+  },
+  {
+   "pr": 1000352,
+   "branch": "swiftui/merge",
+   "sha": "9551565fd648890015d9be829f8bb1eba226221e",
+   "title": "SwiftUI: places inside moved views, text sizes, scroll transitions and taps on list rows as on iOS",
+   "body": "SwiftUI does more as on iOS, after comparing with Apple's simulator (test-apps/30-core-swiftui and 08-motion-swiftui, iOS 18.0 and 27.2).\n\n- `frame(in:)`, `bounds(of:)` and anchors know about scaled, turned and projected views around them\n- `ScaledMetric` follows the line heights of its text style\n- A flexible frame doesn't pass on the layout priority of its content\n- Preferences of a background come before those of the content\n- A tap on a list row runs all its buttons without a style of their own, also a button inside a link's label\n- Scroll transitions with an uneven curve run it while a view comes in, on both sides\n- The keyboard keeps its suggestions with `autocorrectionDisabled()`, as in Apple's pictures of 12-text-swiftui. UIKit's own fields are unchanged.\n\nAll tests pass with and without the frameworks, and the pictures of the test apps match as before.",
+   "since": 1798875598.2402906
   }
  ],
  "refused": {
@@ -170,8 +178,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798875575.658767,
-  "beat": 1798875575.6587675
+  "since": 1798875600.7004766,
+  "beat": 1798875600.700477
  },
  "limit": 8,
  "runs": [
@@ -527,7 +535,7 @@
   1000335,
   1000336
  ],
- "last": 1000351,
+ "last": 1000352,
  "pulls": {
   "1000011": 523,
   "1000012": 524,
