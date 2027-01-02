@@ -198,7 +198,8 @@ running = set()
 def run(*command, fine=(0,), log=".sim/merge.log"):
     """Runs a step of the test. Returns the end of its output if it fails."""
     # Made for a test and thrown away, so the modules need no optimizing, which takes most of the time.
-    environment = {**os.environ, "SIM_QUICK_BUILD": "1"}
+    # Settings such as SIMFRAMEWORKS_DIR, left over in the shell, would lead the test to libraries of another build.
+    environment = {**{k: v for k, v in os.environ.items() if not k.startswith("SIM")}, "SIM_QUICK_BUILD": "1"}
     with open(ROOT / log, "a+") as log:
         start = log.seek(0, os.SEEK_END)
         step = subprocess.Popen(command, cwd=TREE, stdout=log, stderr=subprocess.STDOUT, env=environment, start_new_session=True)
