@@ -160,7 +160,7 @@ extension SKPaymentTransactionObserver {
   open func start() { DispatchQueue.main.async { if !self.cancelled { self.finish(); self.delegate?._finished(self) } } }
   func finish() {}
 }
-/*@objc(SKReceiptRefreshRequest)*/ /*@objcMembers*/ open class SKReceiptRefreshRequest: SKRequest, @unchecked Sendable { public init(receiptProperties: [String: Any]? = nil) {} }
+/*@objc(SKReceiptRefreshRequest)*/ /*@objcMembers*/ open class SKReceiptRefreshRequest: SKRequest, @unchecked Sendable { public override init() {}; public init(receiptProperties: [String: Any]? = nil) {} }
 /*@objc(SKProductsResponse)*/ /*@objcMembers*/ open class SKProductsResponse: NSObject, @unchecked Sendable {
   private let found: [SKProduct], missing: [String]
   open var products: [SKProduct] { found }

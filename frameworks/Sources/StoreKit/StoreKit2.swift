@@ -201,7 +201,9 @@ public struct Product: Identifiable, Hashable, Sendable {
 }
 
 public struct Transaction: Identifiable, Hashable, Sendable {
-  public enum OwnershipType: String, Sendable { case purchased = "PURCHASED", familyShared = "FAMILY_SHARED" }
+  public struct OwnershipType: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
+    public static let purchased = Self(rawValue: "PURCHASED"), familyShared = Self(rawValue: "FAMILY_SHARED"), assigned = Self(rawValue: "ASSIGNED")
+    public var localizedDescription: String { self == .purchased ? "Purchased" : self == .familyShared ? "Family Shared" : "Assigned" } }
   public struct RevocationReason: RawRepresentable, Hashable, Sendable { public let rawValue: Int; public init(rawValue: Int) { self.rawValue = rawValue }
     public static let other = Self(rawValue: 0), developerIssue = Self(rawValue: 1)
     public var localizedDescription: String { self == .developerIssue ? "Developer Issue" : "Other" } }

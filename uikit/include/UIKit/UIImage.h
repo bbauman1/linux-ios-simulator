@@ -1,10 +1,10 @@
 #pragma once
 #import <UIKit/UIGeometry.h>
 #import <UIKit/UIFont.h>
+#import <UIKit/UITraitCollection.h>
 NS_ASSUME_NONNULL_BEGIN
 @class UIColor, UITraitCollection, UIImageAsset;
 typedef NS_ENUM(NSInteger, UIImageRenderingMode) { UIImageRenderingModeAutomatic, UIImageRenderingModeAlwaysOriginal, UIImageRenderingModeAlwaysTemplate };
-typedef NS_ENUM(NSInteger, UIImageDynamicRange) { UIImageDynamicRangeUnspecified = -1, UIImageDynamicRangeStandard, UIImageDynamicRangeConstrainedHigh, UIImageDynamicRangeHigh };
 typedef NS_ENUM(NSInteger, UIImageResizingMode) { UIImageResizingModeTile, UIImageResizingModeStretch };
 typedef NS_ENUM(NSInteger, UIImageOrientation) {
   UIImageOrientationUp, UIImageOrientationDown, UIImageOrientationLeft, UIImageOrientationRight,
@@ -180,6 +180,8 @@ typedef NS_ENUM(NSInteger, UIGraphicsImageRendererFormatRange) { UIGraphicsImage
 @interface UIGraphicsImageRendererFormat (UIImageRange)
 /// Kept, but not followed: images are always 8 bits of sRGB.
 @property(nonatomic) UIGraphicsImageRendererFormatRange preferredRange;
++ (instancetype)formatForTraitCollection:(UITraitCollection *)traitCollection;
+@property(nonatomic, readonly) BOOL supportsHighDynamicRange;  // always NO
 @end
 @interface UIImage (UIImageRendererFormat)
 @property(nonatomic, readonly) UIGraphicsImageRendererFormat *imageRendererFormat;

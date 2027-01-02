@@ -272,9 +272,14 @@ FIXES = {
     # GNUstep's need a running Avahi service. Swift gets those of FoundationAdditions, which find services of this machine without it.
     'NSNetServices.h': [(r'\A', '#ifndef __swift__\n'), (r'\Z', '\n#endif\n')],
     'NSXMLParser.h': [(r'attributes: \(nullable NSDictionary ?\*\)', 'attributes: (NSDictionary<NSString *, NSString *> *)'),
-                      (r'(namespaceURI|qualifiedName): \((?=NSString ?\*\))', r'\1: (nullable ')],
+                      (r'(namespaceURI|qualifiedName): \((?=NSString ?\*\))', r'\1: (nullable '),
+                      # So that a parser of an app can have an init() of its own, without "override"
+                      (r'^(- \(instancetype\) initWith(?:Data|Stream): \(NS\w+ ?\*\)\w+);', r'\1 NS_DESIGNATED_INITIALIZER;')],
     # Extensions of NSCache name its types.
     'NSCache.h': [(r'\bKeyT\b', 'KeyType'), (r'\bValT\b', 'ObjectType')],
+    'NSFileWrapper.h': [(r'nonnull\) NSDictionary \* fileWrappers;', 'nullable) NSDictionary<NSString *, NSFileWrapper *> * fileWrappers;'), (r'(?<=WithFileWrappers:\()NSDictionary \*', 'NSDictionary<NSString *, NSFileWrapper *> *'),
+                        (r'nonnull\) (?=NS(?:String|Data|URL) \* (?:serializedRepresentation|filename|preferredFilename|regularFileContents|symbolicLinkDestination|symbolicLinkDestinationURL);)', 'nullable) '),
+                        (r'(?<=ilename:\()NSString \*', 'nullable NSString *'), (r'\(NSString \*\)(?=keyForFileWrapper)', '(nullable NSString *)'), (r'NSDictionary \*(?=\)(?:attributes|fileAttributes);)', 'NSDictionary<NSString *, id> *')],
     'NSPort.h': [(r'components: \(NSMutableArray ?\*\)', 'components: (nullable NSMutableArray *)')],
     'NSException.h': [(r'NSUncaughtExceptionHandler\(NSException \*exception\)', 'NSUncaughtExceptionHandler(NSException *_Nonnull exception)'), (r'^@class\s+NSDictionary;', r'\g<0>\ntypedef NSString *NSExceptionName;'), (r'^GS_EXPORT NSString ?\* ?const (?=NS\w+Exception;)', 'GS_EXPORT NSExceptionName const '),
                       (r'^\+ \(void\) raise: \(NSString\*\)', '+ (void) raise: (NSExceptionName)'), (r'nonnull\) NSString\* reason;', 'nullable) NSString *reason;'), (r'nonnull\) NSDictionary\* userInfo;', 'nullable) NSDictionary *userInfo;'),
@@ -282,7 +287,8 @@ FIXES = {
                       (r'^- \(nullable id\) initWithName: \(NSString\*\)name\s+reason: \(NSString\*\)reason\s+userInfo:', '- (instancetype) initWithName: (NSExceptionName)name reason: (nullable NSString *)reason userInfo:')],
     'NSValue.h': [(r'nonnull\) void\* pointerValue;', 'nullable) void *pointerValue;')],
     # Apple's are [String]!, String! and so on: apps write `formatter.monthSymbols?[0]` and `formatter.calendar.component(...)`.
-    'NSDateFormatter.h': [(r'^\+ \(NSString \*\)(?= dateFormatFromTemplate)', '+ (nullable NSString *)'), (r'(?:nonnull|nullable)\) (?=(?:NSArray<NSString \*> \*\w+Symbols|NSString \* (?:dateFormat|AMSymbol|PMSymbol)|NSCalendar \* calendar|NSLocale \* locale|NSTimeZone \* timeZone);)', 'null_resettable) ')],
+    'NSDateFormatter.h': [(r'(?:nonnull|nullable)\) (?=(?:NSArray<NSString \*> \*\w+Symbols|NSString \* (?:dateFormat|AMSymbol|PMSymbol)|NSCalendar \* calendar|NSLocale \* locale|NSTimeZone \* timeZone);)', 'null_resettable) '),
+                          (r'^\+ \((?:nonnull )?NSString \*\)(?= ?dateFormatFromTemplate:)', '+ (nullable NSString *)')],
     'NSNumberFormatter.h': [RESETS, (r'\(NSString \*\)(?= stringFromNumber:)', '(nullable NSString *)'),
                             (r'nullable\) NSString \* (?=currency(Symbol|Code);)', 'null_resettable) NSString * ')],
     'NSDateComponentsFormatter.h': [(r'readonly, nonatomic, nullable\) NSCalendar \* calendar;', 'readwrite, nonatomic, strong, nullable, setter=setCalender:) NSCalendar * calendar;'), (r'^- \(void\) setCalender: .*$', ''), (r'\(NSString \*\)(?= stringFrom)', '(nullable NSString *)')],
@@ -303,7 +309,9 @@ FIXES = {
     'NSArray.h': [(r'^- \((GS_GENERIC_TYPE\(ElementT\))\) (first|last)Object;', r'@property (readonly, nonatomic, nullable) \1 \2Object;')],
     'NSFormatter.h': [(r'(?<=stringForObjectValue: \()id(?=\))', 'nullable id')],
     'NSValueTransformer.h': [(r'(?<=ransformedValue: \()id(?=\))', 'nullable id')],
-    'NSURLProtocol.h': [(r'nonnull\) id <NSURLProtocolClient> client;', 'nullable) id <NSURLProtocolClient> client;'), (r'nonnull(?=\) NSURLSessionTask \* task;)', 'nullable')],
+    'NSURLProtocol.h': [(r'nonnull\) id <NSURLProtocolClient> client;', 'nullable) id <NSURLProtocolClient> client;'),
+                        (r'cachedResponse: \((?=NSCachedURLResponse ?\*\)cachedResponse\s+client)', 'cachedResponse: (nullable '), (r'(?<=client: \()(?=id ?<NSURLProtocolClient>\)client;)', 'nullable '),
+                        (r'nonnull(?=\) NSURLSessionTask \* task;)', 'nullable')],
     'NSStream.h': [(r'^typedef NS_ENUM\(NSUInteger, NSStreamEvent\)', 'typedef NS_OPTIONS(NSUInteger, NSStreamEvent)'), (r'^@class NSRunLoop;', '#import <Foundation/NSRunLoop.h>\n@protocol NSStreamDelegate;\ntypedef NSString *NSStreamPropertyKey;\ntypedef NSString *NSStreamSocketSecurityLevel;\ntypedef NSString *NSStreamSOCKSProxyConfiguration;\ntypedef NSString *NSStreamSOCKSProxyVersion;'),
                    (r'nonatomic, strong, nullable\) id delegate;', 'nonatomic, weak, nullable) id<NSStreamDelegate> delegate;'), (r'^GS_EXPORT NSString \* const (?=NSStream(DataWrittenToMemoryStream|FileCurrentOffset|SocketSecurityLevel|SOCKSProxyConfiguration)Key;)', 'GS_EXPORT NSStreamPropertyKey const '),
                    (r'^GS_EXPORT NSString \* const (?=NSStreamSocketSecurityLevel(?!Key))', 'GS_EXPORT NSStreamSocketSecurityLevel const '),

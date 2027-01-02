@@ -18,6 +18,8 @@ public struct StandIn {
     private var demands = HeaderDemands()
     /// Swift for the methods in the headers that take Metal's objects
     private var metal: [String] = []
+    /// C definitions of the enums that Swift declares for Objective-C, by name
+    private var swiftEnums: [String: String] = [:]
 
     /// Nil when the framework has nothing that says what is in it.
     public init?(xcframework: String) {
@@ -43,13 +45,16 @@ public struct StandIn {
         let own = ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).filter { $0.hasSuffix(".h") && $0 != "\(module)-Swift.h" }.sorted()
         if !own.isEmpty, own != ["\(module)-umbrella.h"], let map {
             headers = folder; headerPlace = "include/\(module)"
-            let umbrella = own.first { map.contains("\"\($0)\"") } ?? own.first { $0 == module + ".h" }
+            // Headers for other systems, which the framework leaves out. FFmpeg has some for Windows.
+            let without = own.filter { map.contains("exclude header \"\($0)\"") }
+            let umbrella = own.first { map.contains("\"\($0)\"") && !without.contains($0) } ?? own.first { $0 == module + ".h" }
             files["include/module.modulemap"] = "module \(module) {\n" + (umbrella.map { "  umbrella header \"\(module)/\($0)\"" } ?? "  umbrella \"\(module)\"")
-                + "\n  export *\n  module * { export * }\n}\n"
-            addObjectiveC(from: folder, importing: (umbrella.map { [$0] } ?? own).map { "<\(module)/\($0)>" })
+                + without.map { "\n  exclude header \"\(module)/\($0)\"" }.joined() + "\n  export *\n  module * { export * }\n}\n"
+            addObjectiveC(from: folder, importing: (umbrella.map { [$0] } ?? own.filter { !without.contains($0) }).map { "<\(module)/\($0)>" })
         }
         if let interface, let text = readText(interfaces.appending(path: interface)) {
             files[module + ".swift"] = SwiftInterface.sources(from: text, module: module, hasHeaders: headers != nil, superclasses: superclasses, demands: demands, extra: metal)
+            swiftEnums = ForwardEnums.definitions(from: text, module: module)
             hasSwift = true
         }
         if files.isEmpty { return nil }
@@ -202,7 +207,12 @@ public struct StandIn {
     /// Open libraries that apps carry as finished frameworks. Linux has the same ones, and they come with ffmpeg, so these stand-ins work.
     var systemLibraries: [String] {
         guard !hasSwift, headers != nil else { return [] }
-        let files = ["ogg": ["libogg.so.0"], "vorbis": ["libvorbis.so.0", "libvorbisfile.so.3"], "opus": ["libopus.so.0"]][module] ?? []
+        var files = ["ogg": ["libogg.so.0"], "vorbis": ["libvorbis.so.0", "libvorbisfile.so.3"], "opus": ["libopus.so.0"]][module] ?? []
+        // ffmpeg's own libraries stay the same for programs as long as this number does.
+        if module.wholeMatch(of: #/lib(av|sw)[a-z]+/#) != nil, let headers,
+           let major = ["version_major.h", "version.h"].lazy.compactMap({ name in readText(headers.appending(path: name))?.firstMatch(of: #/_VERSION_MAJOR +(\d+)/#)?.1 }).first {
+            files = ["\(module).so.\(major)"]
+        }
         let folders = ["/usr/lib/x86_64-linux-gnu", "/usr/lib/aarch64-linux-gnu", "/usr/lib64", "/usr/lib"]
         return files.allSatisfy { file in folders.contains { Files.exists($0.appending(path: file)) } } ? files : []
     }
@@ -212,10 +222,11 @@ public struct StandIn {
         if let headers {
             let copy = folder.appending(path: headerPlace)
             for file in Files.walk(headers, skip: { _ in false }) where !file.hasSuffix("-Swift.h") && !file.hasSuffix(".modulemap") && readable(headers.appending(path: file)) {
-                try Files.writeIfChanged(adapted(readText(headers.appending(path: file)) ?? ""), to: copy.appending(path: file))
+                try Files.writeIfChanged(ForwardEnums.defined(in: adapted(readText(headers.appending(path: file)) ?? ""), swiftEnums), to: copy.appending(path: file))
             }
         }
-        for (name, text) in files { try Files.writeIfChanged(text, to: folder.appending(path: name)) }
+        let works = !systemLibraries.isEmpty
+        for (name, text) in files { try Files.writeIfChanged(works && name.hasSuffix(".m") ? "// Linux's own library has it all.\n" : text, to: folder.appending(path: name)) }
         // Its headers ask for this one everywhere but on Apple's systems, which is why it isn't among them.
         if module == "ogg", headers != nil {
             try Files.writeIfChanged("""
@@ -397,7 +408,7 @@ enum SwiftInterface {
     }
     struct Writer {
         let module: String, hasHeaders: Bool, superclasses: [String: String], demands: HeaderDemands
-        var output: [String] = [], kinds: [String: Kind] = [:], aliases: [String: String] = [:]
+        var output: [String] = [], kinds: [String: Kind] = [:], aliases: [String: String] = [:], wrappers: Set<String> = []
         init(module: String, hasHeaders: Bool, superclasses: [String: String], demands: HeaderDemands) { self.module = module; self.hasHeaders = hasHeaders; self.superclasses = superclasses; self.demands = demands }
 
         private static func name(_ rest: String) -> String { String(rest.prefix { !" :<{(".contains($0) }) }
@@ -414,6 +425,7 @@ enum SwiftInterface {
                 if node.keyword == "extension" { collect(node.children, in: own(Self.name(node.rest))); continue }
                 guard Self.types.contains(node.keyword) else { continue }
                 let head = Self.name(node.rest), here = full(head, in: path)
+                if node.attributes.contains("@propertyWrapper") { wrappers.insert(here) }
                 let list = SwiftInterface.pieces(node.rest.components(separatedBy: " where ")[0], at: ":")
                 var kind = Kind(name: here, keyword: node.keyword, parents: list.count > 1 ? SwiftInterface.pieces(list[1], at: ",") : [])
                 kind.rawEnum = node.keyword == "enum" && kind.parents.first.map { ["Swift.String", "Swift.Character", "Swift.IntegerLiteralType"].contains($0) || Self.isNumber($0) } == true
@@ -482,6 +494,14 @@ enum SwiftInterface {
             return value(type) ?? "_standIn(\"\(name)\")"
         }
 
+        /// Views and view controllers of UIKit have a required `init(coder:)`, and so do all classes below them.
+        private func asksForCoder(_ kind: Kind) -> Bool {
+            guard var parent = kind.parents.first else { return false }
+            parent = aliases[own(parent)] ?? parent
+            if let next = kinds[own(parent)] { return asksForCoder(next) }
+            return parent.hasPrefix("UIKit.UI") && ["View", "Control", "Controller", "Cell", "Button", "Label", "Field", "Bar", "Window"].contains(where: parent.hasSuffix)
+        }
+
         /// An object of one of the library's own types, from an initializer whose arguments can all be empty
         private func made(_ type: String, for user: Node) -> String? {
             guard let kind = kinds[own(type)], ["class", "struct"].contains(kind.keyword) else { return nil }
@@ -528,6 +548,10 @@ enum SwiftInterface {
                 if let inner, node.keyword == "class", !inner.hasPlainInit, let parent = inner.parents.first, demands.classes.contains(own(parent)) {
                     output.append(indent + "  public required init() { _standIn(\"\(here)\") }")
                 }
+                // Left out of the interface where apps can't call it, but the class above asks for it.
+                if let inner, node.keyword == "class", inner.hasDesignatedInit, asksForCoder(inner), !inner.inits.contains(where: { $0.rest.contains("(coder ") || $0.rest.contains("(coder:") }) {
+                    output.append(indent + "  public required init?(coder: Foundation.NSCoder) { return nil }")
+                }
                 output.append(indent + "}")
             case "deinit": break
             case "func":
@@ -569,9 +593,12 @@ enum SwiftInterface {
         private mutating func write(property node: Node, type: String, _ label: String, indent: String) {
             let accessors = node.children.filter { $0.line != "" }
             var line = node.line
+            // The interface shows what the wrapper of a property makes of it, next to the wrapper.
+            node.attributes.removeAll { wrappers.contains(own(String($0.dropFirst().prefix { $0 != "(" && $0 != "<" }))) }
             if line.contains("lazy ") { line = line.replacingOccurrences(of: "lazy ", with: "") }
             output.append(indent + (node.attributes + [line + " {"]).joined(separator: " "))
-            let words = accessors.map { Set($0.line.split(separator: " ").map(String.init)) }
+            // A setter can name its value: `set(newValue)`.
+            let words = accessors.map { Set($0.line.split { $0 == " " || $0 == "(" }.map(String.init)) }
             for (a, w) in zip(accessors, words) {
                 let head = (a.attributes + [a.line]).joined(separator: " ")
                 if a.hasBlock { output.append("\(indent)  \(head) {"); output += a.raw }
@@ -729,5 +756,34 @@ enum MetalNames {
         else { bare = ["void": "Swift.Void", "BOOL": "Swift.Bool", "NSInteger": "Swift.Int", "NSUInteger": "Swift.Int", "double": "Swift.Double", "float": "Swift.Float", "NSString": "Swift.String",
                        "NSError": "any Swift.Error", "id": "Any"][bare] ?? bare }
         return isOptional ? "(\(bare))?" : bare
+    }
+}
+
+/// Headers announce enums that the library's Swift half declares: `typedef NS_ENUM(NSUInteger, Level);`. Swift leaves out every method that
+/// takes one, unless it finds a C definition marked as coming from Swift. Xcode's is in the header that Swift writes, which comes with the library.
+enum ForwardEnums {
+    static func definitions(from interface: String, module: String) -> [String: String] {
+        var found: [String: String] = [:]
+        let heads = #/@objc(?:\((\w+)\))?\s+(?:@frozen\s+)?public enum (\w+)\s*:\s*(?:Swift\.)?(U?Int\d*)\b[^{]*\{([^}]*)\}/#
+        for head in interface.matches(of: heads) {
+            let name = head.1.map(String.init) ?? String(head.2)
+            var next = 0, cases: [String] = []
+            for line in head.4.split(separator: "\n") {
+                guard let one = line.firstMatch(of: #/^\s*(?:@objc\((\w+)\)\s*)?case\s+`?(\w+)`?\s*(?:=\s*(-?\d+))?\s*$/#) else { continue }
+                if let value = one.3.flatMap({ Int($0) }) { next = value }
+                let text = String(one.2)
+                cases.append("\(one.1.map(String.init) ?? name + text.prefix(1).uppercased() + text.dropFirst()) = \(next)")
+                next += 1
+            }
+            let type = switch head.3 { case "Int": "NSInteger"; case "UInt": "NSUInteger"; default: head.3.lowercased() + "_t" }
+            guard !cases.isEmpty else { continue }
+            found[name] = "enum __attribute__((external_source_symbol(language=\"Swift\", defined_in=\"\(module)\", generated_declaration), enum_extensibility(closed))) \(name) : \(type) { \(cases.joined(separator: ", ")) };"
+        }
+        return found
+    }
+    static func defined(in header: String, _ enums: [String: String]) -> String {
+        enums.isEmpty ? header : header.replacing(#/typedef\s+NS_(?:CLOSED_)?ENUM\(\s*\w+\s*,\s*(\w+)\s*\)\s*;/#) { match in
+            String(match.0) + (enums[String(match.1)].map { " " + $0 } ?? "")
+        }
     }
 }

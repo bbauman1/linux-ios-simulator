@@ -246,7 +246,14 @@ extension MKMapViewDelegate {
     let camera = camera.copy() as! MKMapCamera
     go(.camera(camera), animated: animated)
   }
-  open func setRegion(_ region: MKCoordinateRegion, animated: Bool) { setVisibleMapRect(Projection.rect(around: region), animated: animated) }
+  open func setRegion(_ region: MKCoordinateRegion, animated: Bool) {
+    // What is there already is no change. Apps set the region again when they hear of one, and would never get out of that:
+    // on this map a region is a little higher on one side of its middle, so each time the map would show a little more.
+    let old = self.region, far = max(bounds.width, bounds.height, 1), (width, height) = (old.span.longitudeDelta / far / 2, old.span.latitudeDelta / far / 2)
+    if aim != nil || started, abs(old.center.longitude - region.center.longitude) < width, abs(old.center.latitude - region.center.latitude) < height,
+       abs(old.span.longitudeDelta - region.span.longitudeDelta) < width, abs(old.span.latitudeDelta - region.span.latitudeDelta) < height { return }
+    setVisibleMapRect(Projection.rect(around: region), animated: animated)
+  }
   open func setCenter(_ coordinate: CLLocationCoordinate2D, animated: Bool) {
     if bounds.isEmpty, case .rect(let rect, let padding)? = aim {
       let p = MKMapPoint(coordinate)

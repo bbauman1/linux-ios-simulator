@@ -8,6 +8,8 @@ import Glibc
 @_disfavoredOverload public func strdup(_ text: UnsafePointer<CChar>!) -> UnsafeMutablePointer<CChar>! { Glibc.strdup(text!) }
 @_disfavoredOverload public func atoi(_ text: UnsafePointer<CChar>!) -> Int32 { Glibc.atoi(text!) }
 @_disfavoredOverload public func strcmp(_ text: UnsafePointer<CChar>!, _ other: UnsafePointer<CChar>!) -> Int32 { Glibc.strcmp(text!, other!) }
+/// Swift passes bytes for characters only to functions of C.
+@_disfavoredOverload public func strcmp(_ text: UnsafePointer<UInt8>!, _ other: UnsafePointer<UInt8>!) -> Int32 { Glibc.strcmp(text!, other!) }
 @_disfavoredOverload public func access(_ path: UnsafePointer<CChar>!, _ mode: Int32) -> Int32 { Glibc.access(path!, mode) }
 @_disfavoredOverload @discardableResult public func unlink(_ path: UnsafePointer<CChar>!) -> Int32 { Glibc.unlink(path!) }
 @_disfavoredOverload @discardableResult public func pthread_key_create(_ key: UnsafeMutablePointer<pthread_key_t>!, _ end: (@convention(c) (UnsafeMutableRawPointer) -> Void)?) -> Int32 {

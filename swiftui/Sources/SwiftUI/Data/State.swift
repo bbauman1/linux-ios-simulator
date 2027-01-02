@@ -15,7 +15,7 @@ class StateLocationBase: @unchecked Sendable {
         for entry in dependents.values {
             guard let host = entry.node?.host, !told.contains(where: { $0 === host }) else { continue }
             told.append(host)
-            host.willChange(transaction)
+            host.willChange(transaction, for: dependents.values.lazy.compactMap(\.node))
         }
     }
 
@@ -89,6 +89,7 @@ extension State: StoredProperty {
     }
 }
 extension State: ViewValueComparable {
+    static var isFilledIn: Bool { true }
     // Only the first initial value counts, so a new one is not a change.
     func isSameViewValue(as other: Any) -> Bool { true }
 }
@@ -104,6 +105,9 @@ public struct Binding<Value> {
         let object: AnyObject
         let path: [AnyHashable]
         static func == (a: Identity, b: Identity) -> Bool { a.object === b.object && a.path == b.path }
+        private final class Own: Sendable {}
+        /// For functions of an app's own: only copies of the binding are the same. An environment that holds one would always look changed otherwise.
+        static var own: Identity { Identity(object: Own(), path: []) }
     }
     let identity: Identity?
     public var transaction = Transaction()
@@ -116,14 +120,14 @@ public struct Binding<Value> {
         setter = set
     }
     public init(get: @escaping () -> Value, set: @escaping (Value) -> Void) {
-        self.init(identity: nil, get: get, set: { value, _ in set(value) })
+        self.init(identity: .own, get: get, set: { value, _ in set(value) })
     }
     public init(get: @escaping () -> Value, set: @escaping (Value, Transaction) -> Void) {
-        self.init(identity: nil, get: get, set: set)
+        self.init(identity: .own, get: get, set: set)
     }
     public init(projectedValue: Binding<Value>) { self = projectedValue }
     public static func constant(_ value: Value) -> Binding<Value> {
-        Binding(identity: nil, get: { value }, set: { _, _ in })
+        Binding(identity: .own, get: { value }, set: { _, _ in })
     }
 
     public var wrappedValue: Value {
@@ -281,6 +285,7 @@ extension StateObject: StoredProperty {
     }
 }
 extension StateObject: ViewValueComparable {
+    static var isFilledIn: Bool { true }
     func isSameViewValue(as other: Any) -> Bool { true }
 }
 
@@ -309,6 +314,7 @@ extension EnvironmentObject: StoredProperty {
     }
 }
 extension EnvironmentObject: ViewValueComparable {
+    static var isFilledIn: Bool { true }
     func isSameViewValue(as other: Any) -> Bool { true }
 }
 
@@ -347,6 +353,7 @@ public struct AppStorage<Value>: DynamicProperty {
     }
 }
 extension AppStorage: ViewValueComparable {
+    static var isFilledIn: Bool { true }
     func isSameViewValue(as other: Any) -> Bool { (other as? AppStorage<Value>).map { $0.key == key && $0.given === given } ?? false }
 }
 extension AppStorage: StoredProperty {
@@ -479,5 +486,6 @@ extension FocusState: StoredProperty {
     }
 }
 extension FocusState: ViewValueComparable {
+    static var isFilledIn: Bool { true }
     func isSameViewValue(as other: Any) -> Bool { true }
 }

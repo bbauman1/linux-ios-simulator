@@ -82,6 +82,9 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(settings.string("BOTH") == "top base")
         #expect(settings.string("URL") == "https://example.com")
         #expect(settings.string("X") == "yes")
+        try "KEY =\n".write(to: folder.appendingPathComponent("Secrets.template.xcconfig"), atomically: true, encoding: .utf8)
+        _ = XCConfigFile.load(folder.appendingPathComponent("Secrets.xcconfig").path, diagnostics: diagnostics)
+        #expect(diagnostics.all.count == 1 && diagnostics.all[0].message.contains("Secrets.template.xcconfig to copy to Secrets.xcconfig"))
     }
 }
 
@@ -155,10 +158,13 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(ToolSteps.enumerateAtOnce("e.enumerateMatches(in: s, range: r) { }") == "e._simEnumerateMatches(in: s, range: r) { }")
         #expect(ToolSteps.enumerateAtOnce("Self.enumerateMatches(pattern, in: s)") == nil)
         #expect(ToolSteps.showDarwin("import Foundation\nlet t = s.st_mtimespec") == "import Darwin; import Foundation\nlet t = s.st_mtimespec")
-        #expect(ToolSteps.showDarwin("#if DEBUG\n  import os\n  let n = _dyld_image_count()\n#endif") == "#if DEBUG\nimport MachO; import os\n  let n = _dyld_image_count()\n#endif")
+        #expect(ToolSteps.showDarwin("#if DEBUG\n  import os\n  let n = _dyld_image_count()\n#endif") == "#if DEBUG\n  import MachO; import os\n  let n = _dyld_image_count()\n#endif")
         #expect(ToolSteps.showDarwin("import Foundation\nlet t = Darwin.close(3)") == "import Darwin; import Foundation\nlet t = Darwin.close(3)")
         #expect(ToolSteps.showDarwin("import Foundation\n// Darwin.close(3)") == nil)
         #expect(ToolSteps.showDarwin("import Foundation\nlet n = _dyld_image_count()") == "import MachO; import Foundation\nlet n = _dyld_image_count()")
+        let indented = "#if DEBUG\n  import os\n  let n = _dyld_image_count()\n#endif"
+        #expect(ToolSteps.showDarwin(indented)?.contains("\n  import MachO; import os\n") == true)
+        #expect(ToolSteps.adaptForInterop(indented)?.contains("import MachO; import os") == true && ImportReport.requires("MachO", indented))
         #expect(ToolSteps.showDarwin("import StoreKit\nlet s: UIWindowScene") == "import StoreKit; import UIKit\nlet s: UIWindowScene")
         #expect(ToolSteps.showDarwin("import StoreKit\nimport SwiftUI\nlet s: UIWindowScene") == nil)
         // A whole file for Darwin, whose names the rest of the package uses without asking
@@ -171,7 +177,7 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(ToolSteps.showDarwin("import Foundation\n// Not on Darwin. See com.apple.Darwin.notes") == nil)
         #expect(ToolSteps.showDarwin("#if canImport(Darwin)\nimport Darwin\n#endif") == nil)
         #expect(ToolSteps.showDarwin("#if !canImport(Darwin)\nimport CCrypto\nfunc memset_s() {}\n#endif")?.contains("#if !true ") == true)
-        #expect(ToolSteps.showDarwin("#if canImport(os)\n  import os\n  let a = _dyld_image_count()\n#endif") == "#if canImport(os)\nimport MachO; import os\n  let a = _dyld_image_count()\n#endif")
+        #expect(ToolSteps.showDarwin("#if canImport(os)\n  import os\n  let a = _dyld_image_count()\n#endif") == "#if canImport(os)\n  import MachO; import os\n  let a = _dyld_image_count()\n#endif")
         #expect(ToolSteps.hideDarwin("#if canImport(Darwin)\nimport Darwin\n#endif") == nil)
         #expect(ToolSteps.hideApple("#if canImport(Network)\n#elseif canImport(Glibc)\n#endif") == "#if false             \n#elseif canImport(Glibc)\n#endif")
         #expect(ToolSteps.hideDarwin("#if !canImport(Darwin)\nlet a = 1\n#endif") == "#if !false            \nlet a = 1\n#endif")

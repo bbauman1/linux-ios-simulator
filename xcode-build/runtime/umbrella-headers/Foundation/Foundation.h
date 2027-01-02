@@ -39,6 +39,7 @@ typedef bool BOOL;
 #define NS_REFINED_FOR_SWIFT __attribute__((swift_private))
 #define NS_SWIFT_UNAVAILABLE(_text)
 #define NS_INLINE static inline
+#define NS_NOESCAPE __attribute__((noescape))
 #define NS_ASSUME_NONNULL_BEGIN _Pragma("clang assume_nonnull begin")
 #define NS_ASSUME_NONNULL_END _Pragma("clang assume_nonnull end")
 

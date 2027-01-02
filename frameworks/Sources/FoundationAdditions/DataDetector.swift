@@ -41,6 +41,15 @@ extension NSTextCheckingResult {
   public class func transitInformationCheckingResult(range: NSRange, components: [NSTextCheckingKey: String]) -> NSTextCheckingResult { Found(range, .transitInformation, facts: components) }
 }
 
+#if !SIM_OBJC_RUNTIME
+/// What addresses and flights consist of. Linux's Foundation has these, for itself only.
+extension NSTextCheckingKey {
+  public static let name = Self(rawValue: "Name"), jobTitle = Self(rawValue: "JobTitle"), organization = Self(rawValue: "Organization")
+  public static let street = Self(rawValue: "Street"), city = Self(rawValue: "City"), state = Self(rawValue: "State"), zip = Self(rawValue: "ZIP")
+  public static let country = Self(rawValue: "Country"), phone = Self(rawValue: "Phone"), airline = Self(rawValue: "Airline"), flight = Self(rawValue: "Flight")
+}
+#endif
+
 /// Finds links, email addresses, phone numbers, dates, addresses and flights: see TextDates.swift for the last three.
 /// Unlike Apple's it is not a subclass of NSRegularExpression, which can't be subclassed outside Foundation on Linux.
 open class NSDataDetector: NSObject, @unchecked Sendable {
@@ -104,25 +113,14 @@ open class NSDataDetector: NSObject, @unchecked Sendable {
   open func rangeOfFirstMatch(in string: String, options: MatchingOptions = [], range: NSRange) -> NSRange {
     firstMatch(in: string, options: options, range: range)?.range ?? NSRange(location: NSNotFound, length: 0)
   }
+  /// What simbuild calls in place of enumerateMatches (MethodFixes.swift).
+  public func _simEnumerateMatches(in string: String, options: MatchingOptions = [], range: NSRange,
+                                   using block: (NSTextCheckingResult?, NSRegularExpression.MatchingFlags, UnsafeMutablePointer<ObjCBool>) -> Void) {
+    enumerateMatches(in: string, options: options, range: range, using: block)
+  }
   open func enumerateMatches(in string: String, options: MatchingOptions = [], range: NSRange,
                              using block: (NSTextCheckingResult?, NSRegularExpression.MatchingFlags, UnsafeMutablePointer<ObjCBool>) -> Void) {
     var stop = ObjCBool(false)
     for match in matches(in: string, options: options, range: range) { block(match, [], &stop); if stop.boolValue { return } }
   }
 }
-
-#if !SIM_OBJC_RUNTIME
-extension NSTextCheckingKey {
-  public static let name = NSTextCheckingKey(rawValue: "Name")
-  public static let jobTitle = NSTextCheckingKey(rawValue: "JobTitle")
-  public static let organization = NSTextCheckingKey(rawValue: "Organization")
-  public static let street = NSTextCheckingKey(rawValue: "Street")
-  public static let city = NSTextCheckingKey(rawValue: "City")
-  public static let state = NSTextCheckingKey(rawValue: "State")
-  public static let zip = NSTextCheckingKey(rawValue: "ZIP")
-  public static let country = NSTextCheckingKey(rawValue: "Country")
-  public static let phone = NSTextCheckingKey(rawValue: "Phone")
-  public static let airline = NSTextCheckingKey(rawValue: "Airline")
-  public static let flight = NSTextCheckingKey(rawValue: "Flight")
-}
-#endif

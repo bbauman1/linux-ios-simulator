@@ -14,7 +14,7 @@ extension DateFormatter {
 }
 
 // MARK: The parts of a decimal number, which Apple's Foundation shows and swift-foundation keeps to itself
-// Its bytes: the exponent, then from the top the length (4 bits), the sign and whether it is compact, two spare bytes, and the digits.
+// Its bytes: the exponent, then from the lowest bit on two spare ones, whether it is compact, the sign and the length (4 bits), two spare bytes, and the digits.
 extension Decimal {
   public typealias _Mantissa = (UInt16, UInt16, UInt16, UInt16, UInt16, UInt16, UInt16, UInt16)
   private func flag(_ bit: UInt8, _ width: UInt8 = 1) -> UInt32 { withUnsafeBytes(of: self) { UInt32($0[1] >> bit) & (1 << width - 1) } }

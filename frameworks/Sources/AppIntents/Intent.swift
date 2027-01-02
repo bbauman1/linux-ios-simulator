@@ -62,6 +62,8 @@ extension ForegroundContinuableIntent {
   public func needsToContinueInForegroundError(_ dialog: IntentDialog? = nil, continuation: (@MainActor @Sendable () async throws -> Void)? = nil) -> AppIntentError { AppIntentError(name: "needsToContinueInForeground", dialog: dialog, next: continuation) }
 }
 extension AppIntent {
+  /// Where the intent runs: here always in an app that is in front.
+  public var systemContext: IntentSystemContext { var context = IntentSystemContext(); context.currentMode = .foreground; context.currentMode.canContinueInForeground = true; return context }
   public func continueInForeground(_ dialog: IntentDialog? = nil, alwaysConfirm: Bool = true) async throws {}
   public func needsToContinueInForegroundError(_ dialog: IntentDialog? = nil, alwaysConfirm: Bool = true) -> AppIntentError { AppIntentError(name: "needsToContinueInForeground", dialog: dialog) }
 }

@@ -141,6 +141,16 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     same(try runs("see [the **site**](https://a.co/x_(y) \"T\")!"), "see :0|the :0→https://a.co/x_(y)|site:2→https://a.co/x_(y)|!:0", "link"); same(try runs("1 \\* 2"), "1 * 2:0", "escape")
     same(try runs("<https://a.co> [x"), "https://a.co:0→https://a.co| [x:0", "autolink"); same(try runs("# Head\n\n- one\n- two", .full), "Head:0|one:0|two:0", "blocks")
     same(try runs("*a **b** c*"), "a :1|b:3| c:1", "nested"); same(try runs("a\n b", .full), "a:0| :64|b:0", "soft break"); same(try runs("a\n b", .inlineOnlyPreservingWhitespace), "a\n b:0", "white space kept")
+    let picture = try AttributedString(markdown: "see ![a *cat*](cat.png \"T\")", baseURL: URL(string: "https://a.co/")!)
+    same(String(picture.characters), "see a cat", "a picture's words"); same(picture.runs.last?.imageURL?.absoluteString, "https://a.co/cat.png", "its address"); same(picture.runs.last?.link, nil, "no link")
+    func blocks(_ text: String) throws -> String {
+      let result = try AttributedString(markdown: text)
+      return result.runs[AttributeScopes.FoundationAttributes.PresentationIntentAttribute.self].map { "\(String(result[$0.1].characters))<\(($0.0?.components ?? []).map { $0.kind.debugDescription }.joined(separator: " "))" }.joined(separator: "|")
+    }
+    same(try blocks("1. a\n   - b\n   - c\n2. d\n\ne"), "a<paragraph listItem 1 orderedList|b<paragraph listItem 1 unorderedList listItem 1 orderedList|c<paragraph listItem 2 unorderedList listItem 1 orderedList|d<paragraph listItem 2 orderedList|e<paragraph", "a list in a list")
+    same(try blocks("> a\nb\n>\n> - c\n\nd"), "a b<paragraph blockQuote|c<paragraph listItem 1 unorderedList blockQuote|d<paragraph", "a list in a quote")
+    same(try blocks("|a|b|\n|:-:|--:|\n|1|`x|y`|\n\nz"), "a<tableCell 0 tableHeaderRow table 2|b<tableCell 1 tableHeaderRow table 2|1<tableCell 0 tableRow 1 table 2|x|y<tableCell 1 tableRow 1 table 2|z<paragraph", "a table")
+    same(try blocks("- a\n\n  ```swift\n  x\n    y\n  ```\n- b\n\nT\n==\n\n    code"), "a<paragraph listItem 1 unorderedList|x\n  y\n<codeBlock 'swift' listItem 1 unorderedList|b<paragraph listItem 2 unorderedList|T<header 1|code\n<codeBlock ''", "code in a list and a heading by its line")
   }
 
   /// As if it were Saturday, 2 January 2027, 10:30 in New York
@@ -241,6 +251,11 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     same(wait { done in picture.loadFileRepresentation(forTypeIdentifier: "public.png") { url, _ in done("\(url!.lastPathComponent) \((try? Data(contentsOf: url!))?.count ?? 0)") } }, "cat.png 2", "file")
     let link = NSItemProvider(item: URL(string: "https://a.co"), typeIdentifier: UTType.url.identifier)
     same((try await link.loadItem(forTypeIdentifier: "public.url") as? NSURL)?.absoluteString, "https://a.co", "link")
+    func passedOn(_ provider: NSItemProvider) async -> (any NSSecureCoding)? { await withCheckedContinuation { next in provider.loadItem(forTypeIdentifier: "public.url") { item, _ in nonisolated(unsafe) let item = item; next.resume(returning: item) } } }
+    same((await passedOn(link) as? URL)?.absoluteString, "https://a.co", "link with Apple's type")
+    var addresses: [String] = []
+    try! NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)._simEnumerateMatches(in: "See https://a.co.", range: NSRange(location: 0, length: 17)) { match, _, _ in addresses.append(match?.url?.absoluteString ?? "") }
+    same(addresses, ["https://a.co"], "links one by one")
     check(wait { done in link.loadDataRepresentation(forTypeIdentifier: "public.png") { data, error in done(data == nil && error != nil) } } == true, "missing form")
     struct Place: Codable, Equatable { var id = "a", floor: Int? = 2 }
     let plan = NSUserActivity(activityType: "plan"), carrier = NSItemProvider(); plan.title = "Trip"; plan.userInfo = ["days": 3]; carrier.registerObject(plan, visibility: .all)
@@ -421,6 +436,8 @@ for (text, value, length) in [("1,234.5", 1234.5, 7), ("12abc", 12, 2), ("1.2.3"
 }
 var nothing: AnyObject?, whole = NSRange(location: 0, length: 3)
 check((try? reader.getObjectValue(&nothing, for: "abc", range: &whole)) == nil, "no number in a word")
+let early = NSDate(timeIntervalSince1970: 0), old: NSDate = early.addingTimeInterval(60), either = early.addingTimeInterval(60)
+check(old.timeIntervalSince1970 == 60 && type(of: either) == Date.self, "a later date of the old kind")
 same(Notification.Name.NSCalendarDayChanged.rawValue, "NSCalendarDayChangedNotification", "one name for the next day")
 do { var room = [UInt8](repeating: 1, count: 4); room.withUnsafeMutableBytes { let start: UnsafeMutableRawPointer? = $0.baseAddress; memset(start, 7, 3) }; same(room, [7, 7, 7, 1], "memset with an optional pointer") }
 finish("FoundationAdditions")

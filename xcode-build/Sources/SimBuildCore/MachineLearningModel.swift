@@ -86,6 +86,15 @@ struct MachineLearningModel {
         return text.first?.isNumber ?? true ? "_" + text : text
     }
 
+    private static let keywords = Set("""
+        auto break case char const continue default do double else enum extern float for goto if inline int long register restrict
+        return short signed sizeof static struct switch typedef union unsigned void volatile while as associatedtype catch class
+        defer deinit extension fallthrough false fileprivate func guard import in init inout internal is let nil open
+        operator private protocol public repeat rethrows self subscript super throw throws true try typealias var where
+        """.split { $0 == " " || $0 == "\n" }.map(String.init))
+    /// Xcode puts an underscore after words that Swift or C keep for themselves.
+    static func property(_ name: String) -> String { let text = identifier(name); return keywords.contains(text) ? text + "_" : text }
+
     private func type(_ f: Feature) -> String {
         let base = switch f.kind {
         case .int64: "Int64"
@@ -129,7 +138,7 @@ struct MachineLearningModel {
     private func other(_ kind: Kindred) -> (parameters: String, given: String)? {
         guard inputs.contains(where: { $0.kind == kind.feature }), !inputs.contains(where: { $0.kind == kind.feature && $0.isOptional }) else { return nil }
         let all = inputs.map { f -> (String, String) in
-            let plain = Self.identifier(f.name), n = "`\(plain)`"
+            let plain = Self.property(f.name), n = "`\(plain)`"
             guard f.kind == kind.feature else { return ("\(n): \(type(f))" + (f.isOptional ? " = nil" : ""), "\(n): \(n)") }
             let size = "pixelsWide: \(f.picture.wide), pixelsHigh: \(f.picture.high), pixelFormatType: \(f.picture.format), options: nil).imageBufferValue!"
             return switch kind {
@@ -142,14 +151,14 @@ struct MachineLearningModel {
     }
     /// The class that holds what the model takes
     private func inputClass(_ title: String) -> String {
-        let names = inputs.map { "`\(Self.identifier($0.name))`" }
+        let names = inputs.map { "`\(Self.property($0.name))`" }
         let parameters = zip(inputs, names).map { "\($1): \(type($0))" + ($0.isOptional ? " = nil" : "") }.joined(separator: ", ")
         let values = zip(inputs, names).map { f, n in
             "        if featureName == \(swiftLiteral(f.name)) { " + (f.isOptional ? "return \(n).map { \(pack(f, "$0")) }" : "return \(pack(f, n))") + " }\n"
         }.joined()
         let more = Kindred.allCases.compactMap { kind in other(kind).map { "    convenience init(\($0.parameters))\(kind == .shaped ? "" : " throws") { \(kind == .shaped ? "" : "try ")self.init(\($0.given)) }\n" } }.joined()
         let setters = zip(inputs, names).filter { $0.0.kind == .image }.map { f, n in
-            let plain = Self.identifier(f.name), size = "pixelsWide: \(f.picture.wide), pixelsHigh: \(f.picture.high), pixelFormatType: \(f.picture.format), options: nil).imageBufferValue!"
+            let plain = Self.property(f.name), size = "pixelsWide: \(f.picture.wide), pixelsHigh: \(f.picture.high), pixelFormatType: \(f.picture.format), options: nil).imageBufferValue!"
             return "    func set\(plain.prefix(1).uppercased() + plain.dropFirst())(with \(n): CGImage) throws { self.\(n) = try MLFeatureValue(cgImage: \(n), \(size) }\n"
                 + "    func set\(plain.prefix(1).uppercased() + plain.dropFirst())(with \(n): URL) throws { self.\(n) = try MLFeatureValue(imageAt: \(n), \(size) }\n"
         }.joined()
@@ -167,7 +176,7 @@ struct MachineLearningModel {
         """
     }
     func swiftSource(name: String, isPackage: Bool) -> String {
-        let model = Self.identifier(name), names = inputs.map { "`\(Self.identifier($0.name))`" }
+        let model = Self.identifier(name), names = inputs.map { "`\(Self.property($0.name))`" }
         let parameters = zip(inputs, names).map { "\($1): \(type($0))" + ($0.isOptional ? " = nil" : "") }.joined(separator: ", ")
         let given = names.map { "\($0): \($0)" }.joined(separator: ", ")
         var asked = self; asked.inputs = training
@@ -192,7 +201,7 @@ struct MachineLearningModel {
         \(inputClass(model + "Input"))\(training.isEmpty ? "" : "\n" + asked.inputClass(model + "TrainingInput"))
         class \(model)Output: MLFeatureProvider {
             private let provider: any MLFeatureProvider
-        \(outputs.map { "    var `\(Self.identifier($0.name))`: \(type($0)) { \(unpack($0)) }\n" + ($0.kind == .multiArray ? "    var `\(Self.identifier($0.name))ShapedArray`: MLShapedArray<\($0.numbers)> { MLShapedArray<\($0.numbers)>(`\(Self.identifier($0.name))`) }\n" : "") }.joined())
+        \(outputs.map { "    var `\(Self.property($0.name))`: \(type($0)) { \(unpack($0)) }\n" + ($0.kind == .multiArray ? "    var `\(Self.property($0.name))ShapedArray`: MLShapedArray<\($0.numbers)> { MLShapedArray<\($0.numbers)>(`\(Self.property($0.name))`) }\n" : "") }.joined())
             var featureNames: Set<String> { provider.featureNames }
             func featureValue(for featureName: String) -> MLFeatureValue? { provider.featureValue(for: featureName) }
             init(features: any MLFeatureProvider) { provider = features }

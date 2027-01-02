@@ -51,7 +51,7 @@ extension Scene {
 
 public struct ListSectionSpacing: Sendable {
     let points: CGFloat?
-    public static let `default` = Self(points: nil), compact = Self(points: 17)
+    public static let `default` = Self(points: nil), compact = Self(points: 12)
     public static func custom(_ spacing: CGFloat) -> Self { Self(points: spacing) }
 }
 public enum Prominence: Hashable, Sendable { case standard, increased }
@@ -244,7 +244,7 @@ public struct RenameButton<Label: View>: View {
 extension SceneStorage: StoredProperty {
     mutating func install(_ slot: PropertySlot, node: EvaluatingNode, env: EnvironmentValues) { base.install(slot, node: node, env: env) }
 }
-extension SceneStorage: ViewValueComparable { func isSameViewValue(as other: Any) -> Bool { (other as? Self).map { base.isSameViewValue(as: $0.base) } ?? false } }
+extension SceneStorage: ViewValueComparable { static var isFilledIn: Bool { true }; func isSameViewValue(as other: Any) -> Bool { (other as? Self).map { base.isSameViewValue(as: $0.base) } ?? false } }
 
 // MARK: - Pasting
 

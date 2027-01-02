@@ -826,9 +826,12 @@ void UIRectFill(CGRect r) { CGContextRef c = UIGraphicsGetCurrentContext(); if (
   self.image = i;
   [self simRegister];
 }
+- (void)dealloc {}  // its own, for apps that swap it
 @end
 
 @implementation UIGraphicsImageRendererFormat (UIImageRange)
++ (instancetype)formatForTraitCollection:(UITraitCollection *)t { UIGraphicsImageRendererFormat *f = [self defaultFormat]; if (t.displayScale > 0) f.scale = t.displayScale; return f; }
+- (BOOL)supportsHighDynamicRange { return NO; }
 - (UIGraphicsImageRendererFormatRange)preferredRange { return UIGraphicsImageRendererFormatRangeStandard; }
 - (void)setPreferredRange:(UIGraphicsImageRendererFormatRange)r {}
 @end

@@ -75,7 +75,6 @@ clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -c Sources/CLocalized/
  swift_module CoreTransferable Sources/CoreTransferable -swift-version 5
  # Like Darwin, ObjectiveC is what packages ask for to tell Apple's systems from Linux, so it has a folder of its own too.
  mkdir -p "$out/objectivec/include"
- swift_module NaturalLanguage Sources/NaturalLanguage -swift-version 5
  swift_module Translation Sources/Translation -swift-version 6
  # Its module is written there at once: seen beside the others for a moment, it would change what those ask.
  swift_module ObjectiveC Sources/ObjectiveC -swift-version 5 -emit-module-path "$out/objectivec/include/ObjectiveC.swiftmodule"
@@ -148,6 +147,7 @@ if [ "${SIMRENDER_DIR:-}" ]; then
    clang++ -std=c++17 -O3 -ffp-contract=fast -fno-math-errno -fno-trapping-math -fPIC -shared -fvisibility=hidden -Wall Sources/CoreML/kernels/kernels.cpp -o "$out/libTapsimNeural.so" \
      -I "$(dirname "$(command -v swiftc)")/../lib/swift" -L "$(dirname "$(command -v swiftc)")/../lib/swift/linux" -ldispatch
    swift_module CoreML Sources/CoreML -swift-version 6
+   swift_module NaturalLanguage Sources/NaturalLanguage -swift-version 5
    swift_module Vision Sources/Vision -swift-version 6; wait) &
 else
   echo "SIMRENDER_DIR is not set: leaving out CoreGraphics, CoreText, ImageIO and CoreImage" >&2

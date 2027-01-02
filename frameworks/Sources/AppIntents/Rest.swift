@@ -25,8 +25,9 @@ public struct IntentExecutionTargets: @unchecked Sendable {
   public static var widgetKitExtension: IntentExecutionTargets { var it = IntentExecutionTargets(); it._which = "widgetKitExtension"; return it }
   init() {}
 }
-extension IntentModes { public struct Current: @unchecked Sendable {
+extension IntentModes { public struct Current: Hashable, CustomDebugStringConvertible, Sendable {
   private var _which = ""
+  public var debugDescription: String { _which }
   public var canContinueInForeground: Bool = false
   public static var background: IntentModes.Current { var it = Current(); it._which = "background"; return it }
   public static var foreground: IntentModes.Current { var it = Current(); it._which = "foreground"; return it }

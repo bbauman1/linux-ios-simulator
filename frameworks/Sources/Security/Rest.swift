@@ -1,6 +1,7 @@
 // Names of Security that the other files here lack, from Apple's public documentation. They let apps build. Functions do nothing yet,
 // and say so once.
 @_exported import Foundation
+import FoundationAdditions
 import FoundationNetworking
 import CoreFoundation
 
@@ -283,6 +284,7 @@ public enum SSLSessionState: Int32, Sendable {
   case aborted
 }
 public typealias tls_protocol_version_t = FoundationNetworking.tls_protocol_version_t
+#if SIM_OBJC_RUNTIME
 public enum SSLProtocol: Int32, Sendable {
   case sslProtocolUnknown = 0
   case sslProtocol2 = 1
@@ -298,6 +300,9 @@ public enum SSLProtocol: Int32, Sendable {
   case dtlsProtocol1 = 9
   case dtlsProtocol12 = 11
 }
+#else
+public typealias SSLProtocol = FoundationAdditions.SSLProtocol
+#endif
 public enum tls_ciphersuite_group_t: UInt16, Sendable {
   case ats = 3
   case ats_compatibility = 4

@@ -34,6 +34,7 @@ BADGES = {  # name: (icon, on a disc?)
     "ellipsis": ("dots-three", True), "clock": ("clock", False), "key": ("key", False), "moon": ("moon", False),
     "gearshape": ("gear", False), "gear": ("gear", False), "shield.checkmark": ("shield-check", False), "mic": ("microphone", False),
     "person.crop": ("user", False), "arrow.up": ("arrow-up", True), "pause": ("pause", True), ".": (None, True),
+    "lock": ("lock-simple", False), "hourglass": ("hourglass", False), "magnifyingglass": ("magnifying-glass", False), "sparkles": ("sparkle", False),
 }
 
 

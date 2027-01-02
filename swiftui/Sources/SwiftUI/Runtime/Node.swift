@@ -38,6 +38,8 @@ class Node {
     }
     deinit { link.node = nil }
 
+    /// Itself, if it wants to hear when it is on the screen.
+    var asDrawn: (any DrawnNode)? { nil }
     /// The animation of the current changes in this part of the tree.
     var scopedAnimation: AnimationScope { .inherited }
     final var currentAnimation: Animation? {
@@ -48,6 +50,7 @@ class Node {
             case .transform(let change): changes.append(change)
             case .inherited: break
             }
+            if let own = current.host.ownAnimation(of: current) { animation = own; break }
             node = current.parent
         }
         // From the outside in, as when it is drawn.
@@ -55,6 +58,12 @@ class Node {
         return animation
     }
 
+    /// Also true for the node itself.
+    final func isInside(_ other: Node) -> Bool {
+        var node: Node? = self
+        while let current = node, current.depth >= other.depth { if current === other { return true }; node = current.parent }
+        return false
+    }
     /// Whether what is inside can be exchanged as a whole. See Host/LifecycleOrder.swift.
     var isExchangeable: Bool { false }
     /// Whether it is one view to what is around it, whatever is inside.
@@ -108,6 +117,7 @@ class Node {
         itemCache = items
         return items
     }
+    final var knownItems: [LayoutItem]? { itemCache }
     /// Drops the items built from this node, here and in every ancestor. An update that starts at
     /// the parent does not need this, because `update` clears each node on its way down.
     final func invalidateLayout() {
@@ -127,6 +137,13 @@ class Node {
         let items = items
         if items.count <= 1 { return items.first }
         return LayoutContainerItem(id: host.itemID(id, -1), layout: ZStackLayout(alignment: alignment), items: items, env: env)
+    }
+
+    /// The same for a page: what shows several views without a stack of its own has them below each other.
+    final func pageItem() -> LayoutItem? {
+        let items = items
+        if items.count <= 1 { return items.first }
+        return LayoutContainerItem(id: host.itemID(id, -1), layout: VStackLayout(), items: items, env: env)
     }
 
     // MARK: Preferences
@@ -184,7 +201,10 @@ private func preferenceBit<K: PreferenceKey>(_ key: K.Type) -> UInt64 {
 
 @MainActor
 func makeNode(for view: any View, _ context: NodeContext) -> Node {
-    if let primitive = view as? any PrimitiveView { return primitive.makeNode(context) }
+    if let type = Conformances.type(type(of: view), as: (any PrimitiveView).self, { $0 as? any PrimitiveView.Type }) {
+        func primitive<P: PrimitiveView>(_: P.Type) -> Node { (view as! P).makeNode(context) }
+        return primitive(type)
+    }
     func composite<V: View>(_ view: V) -> Node { CompositeNode<V>(context) }
     return composite(view)
 }
@@ -322,14 +342,13 @@ final class CompositeNode<V: View>: EvaluatingNode {
     }
     /// The content if it, or what is around it, is new.
     private func take(_ view: any View, _ env: EnvironmentValues) -> (any View)? {
-        let new = view as! V
-        let old = self.view as! V?
+        let old = self.view
         let environmentChanged = env.id != self.env.id
         super.update(view, env)
-        let changed = old.map { !valuesMatch($0, new) } ?? true
+        let changed = old.map { !viewsMatch($0, view, as: V.self) } ?? true
         // Finding the animation goes up to the root, so only for what changed.
         if changed, let old, host.playsAnimatedValues, case let animation = currentAnimation, animation != nil || animated != nil {
-            let (from, to) = (Self.animatable(old), Self.animatable(new))
+            let (from, to) = (Self.animatable(old as! V), Self.animatable(view as! V))
             if animated == nil { animated = AnimatedValue.make(for: to) }
             animated?.change(from: from, to: to, animation)
             if animated?.isOver == true { animated = nil }

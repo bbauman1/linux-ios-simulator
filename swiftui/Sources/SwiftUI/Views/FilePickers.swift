@@ -127,7 +127,7 @@ struct FileFolder: View {
                 } else {
                     Button {
                         if !isMultiple { finish([entry.url]) } else if chosen.remove(entry.id) == nil { chosen.insert(entry.id) }
-                    } label: { label(entry) }.buttonStyle(.plain).disabled(!isChoice(entry)).opacity(isChoice(entry) ? 1 : 0.4)
+                    } label: { label(entry) }.buttonStyle(.plainRow).disabled(!isChoice(entry)).opacity(isChoice(entry) ? 1 : 0.4)
                         .contextMenu { if let menu = launchTexts.menu { menu([entry.url]) } }
                 }
             }
@@ -279,6 +279,8 @@ extension View {
     /// Only a Mac shows these two.
     nonisolated public func fileDialogMessage(_ message: Text?) -> some View { self }
     nonisolated public func fileDialogConfirmationLabel(_ label: Text?) -> some View { self }
+    nonisolated public func fileDialogConfirmationLabel(_ label: LocalizedStringKey) -> some View { self }
+    @_disfavoredOverload nonisolated public func fileDialogConfirmationLabel<S: StringProtocol>(_ label: S) -> some View { self }
     /// The folder that the panels of the view open with.
     nonisolated public func fileDialogDefaultDirectory(_ directory: URL?) -> some View { environment(\.fileDialogDirectory, directory) }
 }
