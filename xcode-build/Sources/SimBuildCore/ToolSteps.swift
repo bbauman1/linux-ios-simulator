@@ -104,8 +104,9 @@ public enum ToolSteps {
 
     /// Runs swiftc, which remembers only the second in which a file was changed. It would miss a change in the same second as the
     /// one before it, so the objects of files that changed since the last time are taken away: then it compiles them.
-    public static func compileSwift(outputMap: String?, command: [String]) throws -> Int32 {
-        guard let outputMap else { return try compileAgainIfSlow(command) }
+    /// `wholeMap` is the map of a module that is compiled as a whole, where the driver looks after that.
+    public static func compileSwift(outputMap: String?, wholeMap: String? = nil, command: [String]) throws -> Int32 {
+        guard let outputMap else { return try compileAgainIfSlow(command, outputMap: wholeMap) }
         let stamp = outputMap + ".started"
         if let last = SourceNotes.lastChange(stamp) {
             let map = try JSONDecoder().decode([String: [String: String]].self, from: read(outputMap))

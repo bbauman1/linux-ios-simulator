@@ -572,8 +572,9 @@ struct Tool: ParsableCommand {
     struct CompileSwift: ParsableCommand {
         static let configuration = CommandConfiguration(commandName: "compile-swift")
         @Option var outputMap: String?
+        @Option var wholeMap: String?
         @Argument(parsing: .captureForPassthrough) var command: [String] = []
-        func run() throws { throw ExitCode(try ToolSteps.compileSwift(outputMap: outputMap, command: command.first == "--" ? Array(command.dropFirst()) : command)) }
+        func run() throws { throw ExitCode(try ToolSteps.compileSwift(outputMap: outputMap, wholeMap: wholeMap, command: command.first == "--" ? Array(command.dropFirst()) : command)) }
     }
 
     /// The compiler for one file, see ToolSteps.compileFile
