@@ -539,14 +539,12 @@ private final class Halo: UIView {
   public static func appearance() -> Self { sample() as! Self }
 #endif
   final func takeAppearance() {
-    var type: AnyClass? = Self.self
-    while !Self.samples.isEmpty, let t = type {
-      if let s = Self.samples[ObjectIdentifier(t)], s !== self {
-        if markerTintColor == nil { markerTintColor = s.markerTintColor }
-        if glyphTintColor == nil { glyphTintColor = s.glyphTintColor }
-        if glyphText == nil, glyphImage == nil { glyphText = s.glyphText; glyphImage = s.glyphImage }
-      }
-      type = t.superclass()
+    // The app's own classes first, then the ones they come from.
+    let known = Self.samples.values.filter { $0 !== self && isKind(of: type(of: $0)) }.sorted { $0 !== $1 && $0.isKind(of: type(of: $1)) }
+    for s in known {
+      if markerTintColor == nil { markerTintColor = s.markerTintColor }
+      if glyphTintColor == nil { glyphTintColor = s.glyphTintColor }
+      if glyphText == nil, glyphImage == nil { glyphText = s.glyphText; glyphImage = s.glyphImage }
     }
   }
   open var titleVisibility = MKFeatureVisibility.adaptive, subtitleVisibility = MKFeatureVisibility.adaptive
