@@ -390,7 +390,7 @@ FIXES = {
     'NSURLAuthenticationChallenge.h': [(r'nonnull(?=\) (?:NSURLResponse \* failureResponse|NSURLCredential \* proposedCredential|id<NSURLAuthenticationChallengeSender> sender);)', 'nullable')],
     'NSURLCache.h': [(r'(?<=diskPath: \()(?=NSString \*\))', 'nullable '), (r'^- \((?=NSCachedURLResponse ?\*\) cachedResponseFor)', '- (nullable '),
                      (r'nullable(?=\) NSURLResponse \* response;)', 'nonnull'), (r'nonnull(?=\) NSDictionary \* userInfo;)', 'nullable')],
-    'NSLocale.h': [(r'^\+ \(NSDictionary ?\*\)(?= componentsFromLocaleIdentifier:)', '+ (NSDictionary<NSString *, NSString *> *)'), (r'^\+ \(instancetype\) (currentLocale|systemLocale);', r'@property (class, readonly, copy, nonnull) NSLocale *\1;'),
+    'NSLocale.h': [(r'^\+ \(instancetype\) (currentLocale|systemLocale);', r'@property (class, readonly, copy, nonnull) NSLocale *\1;'),
                    (r'GS_EXPORT NSString \* const NSLocaleIdentifier;', '@class NSLocale;\ntypedef NSString *NSLocaleKey __attribute__((swift_wrapper(struct))) __attribute__((swift_name("NSLocale.Key")));\nGS_EXPORT NSLocaleKey const NSLocaleIdentifier;'),
                    (r'GS_EXPORT NSString \* const (?=NSLocale[A-Z]\w*;)', 'GS_EXPORT NSLocaleKey const '),
                    (r'^\+ \(NSDictionary \*\)(?= componentsFromLocaleIdentifier:)', '+ (NSDictionary<NSString *, NSString *> *)'), (r'(?<=localeIdentifierFromComponents: \()NSDictionary ?\*', 'NSDictionary<NSString *, NSString *> *'),
