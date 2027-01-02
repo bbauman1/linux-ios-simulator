@@ -2,10 +2,34 @@
 import FoundationEssentials
 import ObjectiveC
 
-/// Walks any NSEnumerator.
+/// Walks any NSEnumerator, or whatever else `for … in` of Objective-C can walk.
 public struct NSFastEnumerationIterator: IteratorProtocol {
   let source: NSEnumerator?
-  public mutating func next() -> Any? { source?.nextObject() }
+  private var walk: Walk?
+  init(source: NSEnumerator?) { self.source = source }
+  public init(_ enumerable: any NSFastEnumeration) { source = enumerable as? NSEnumerator; if source == nil { walk = Walk(enumerable) } }
+  public mutating func next() -> Any? { walk.map { $0.next() } ?? source?.nextObject() }
+
+  /// Asks for some objects at a time. They belong to the collection, or to the autorelease pool.
+  private final class Walk {
+    let collection: any NSFastEnumeration
+    let state = UnsafeMutablePointer<NSFastEnumerationState>.allocate(capacity: 1), room = UnsafeMutablePointer<AnyObject?>.allocate(capacity: 16)
+    var index = 0, count = 0, ended = false
+    init(_ collection: any NSFastEnumeration) {
+      self.collection = collection
+      memset(state, 0, MemoryLayout<NSFastEnumerationState>.size); room.initialize(repeating: nil, count: 16)
+    }
+    // The collection writes into the room without retaining, so nothing is released here.
+    deinit { state.deallocate(); room.deallocate() }
+    func next() -> Any? {
+      if index == count, !ended {
+        index = 0; count = Int(collection.countByEnumerating(with: state, objects: AutoreleasingUnsafeMutablePointer(room), count: 16)); ended = count == 0
+      }
+      guard !ended, let items = state.pointee.itemsPtr else { return nil }
+      defer { index += 1 }
+      return UnsafeRawPointer(items).loadUnaligned(fromByteOffset: index * MemoryLayout<UnsafeRawPointer>.stride, as: UnsafeRawPointer?.self).map { Unmanaged<AnyObject>.fromOpaque($0).takeUnretainedValue() }  // GNUstep keeps an array right behind its 4-byte count
+    }
+  }
 }
 extension NSEnumerator: @retroactive Sequence {
   public func makeIterator() -> NSFastEnumerationIterator { .init(source: self) }
