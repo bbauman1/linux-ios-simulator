@@ -389,6 +389,8 @@ battery.50	match	battery-medium	Phosphor Icons 2.1.1 (MIT)
 battery.50percent	match	battery-medium	Phosphor Icons 2.1.1 (MIT)
 battery.75	match	battery-high	Phosphor Icons 2.1.1 (MIT)
 battery.75percent	match	battery-high	Phosphor Icons 2.1.1 (MIT)
+batteryblock	match	battery_block	this project
+batteryblock.fill	match	battery_block	this project
 beats.headphones	match	headphones	Phosphor Icons 2.1.1 (MIT)
 bed.double	match	bed	Phosphor Icons 2.1.1 (MIT)
 bed.double.fill	match	bed	Phosphor Icons 2.1.1 (MIT)
@@ -423,6 +425,8 @@ bolt.badge.automatic	match	lightning, letter_a	Phosphor Icons 2.1.1 (MIT); this 
 bolt.badge.automatic.fill	match	lightning, letter_a	Phosphor Icons 2.1.1 (MIT); this project
 bolt.badge.clock	match	lightning, badge, clock	Phosphor Icons 2.1.1 (MIT); this project
 bolt.badge.clock.fill	match	lightning, badge, clock	Phosphor Icons 2.1.1 (MIT); this project
+bolt.batteryblock	match	battery_block, lightning	this project; Phosphor Icons 2.1.1 (MIT)
+bolt.batteryblock.fill	match	battery_block, lightning	this project; Phosphor Icons 2.1.1 (MIT)
 bolt.car	match	car, lightning	Phosphor Icons 2.1.1 (MIT)
 bolt.car.fill	match	car, lightning	Phosphor Icons 2.1.1 (MIT)
 bolt.fill	match	lightning	Phosphor Icons 2.1.1 (MIT)
@@ -524,6 +528,7 @@ camera.fill	match	camera	this project
 camera.filters	match	intersect-three	Phosphor Icons 2.1.1 (MIT)
 camera.macro	match	flower-tulip	Phosphor Icons 2.1.1 (MIT)
 camera.metering.center.weighted	match	metering	this project
+camera.metering.matrix	match	metering_matrix	this project
 camera.metering.none	match	metering_frame	this project
 camera.on.rectangle	match	rectangle, camera	this project
 camera.on.rectangle.fill	match	rectangle, camera	this project
@@ -535,6 +540,7 @@ capslock	match	arrow-fat-line-up	Phosphor Icons 2.1.1 (MIT)
 capslock.fill	match	arrow-fat-line-up	Phosphor Icons 2.1.1 (MIT)
 capsule	match	capsule	this project
 capsule.fill	match	capsule	this project
+capsule.inset.filled	match	capsule_inset	this project
 capsule.portrait	match	capsule	this project
 capsule.portrait.fill	match	capsule	this project
 captions.bubble	match	bubble, caption_lines	this project
@@ -593,6 +599,8 @@ chart.pie	match	chart-pie-slice	Phosphor Icons 2.1.1 (MIT)
 chart.pie.fill	match	chart-pie-slice	Phosphor Icons 2.1.1 (MIT)
 chart.xyaxis.line	match	chart_axes, zigzag	this project
 checkerboard.rectangle	match	checkerboard	Phosphor Icons 2.1.1 (MIT)
+checkerboard.shield	match	shield-checkered	Phosphor Icons 2.1.1 (MIT)
+checkerboard.shield.fill	match	shield-checkered	Phosphor Icons 2.1.1 (MIT)
 checklist	match	list-checks	Phosphor Icons 2.1.1 (MIT)
 checklist.checked	match	checklist_done	this project
 checklist.unchecked	match	checklist_open	this project
@@ -679,6 +687,7 @@ circle.inset.filled	match	circle_inset	this project
 circle.lefthalf.fill	match	circle	Phosphor Icons 2.1.1 (MIT)
 circle.lefthalf.filled	match	circle	Phosphor Icons 2.1.1 (MIT)
 circle.lefthalf.filled.inverse	match	half_inverse	this project
+circle.lefthalf.striped.horizontal	match	half_striped	this project
 circle.righthalf.fill	match	circle	Phosphor Icons 2.1.1 (MIT)
 circle.righthalf.filled	match	circle	Phosphor Icons 2.1.1 (MIT)
 circle.slash	match	circle, slash	Phosphor Icons 2.1.1 (MIT); this project
@@ -733,6 +742,8 @@ cloud.moon.rain	match	moon, cloud, rain	Phosphor Icons 2.1.1 (MIT); this project
 cloud.moon.rain.fill	match	moon, cloud, rain	Phosphor Icons 2.1.1 (MIT); this project
 cloud.rain	match	cloud, rain	Phosphor Icons 2.1.1 (MIT); this project
 cloud.rain.fill	match	cloud, rain	Phosphor Icons 2.1.1 (MIT); this project
+cloud.slash	match	cloud, slash	Phosphor Icons 2.1.1 (MIT); this project
+cloud.slash.fill	match	cloud, slash	Phosphor Icons 2.1.1 (MIT); this project
 cloud.sleet	match	cloud, sleet	Phosphor Icons 2.1.1 (MIT); this project
 cloud.sleet.fill	match	cloud, sleet	Phosphor Icons 2.1.1 (MIT); this project
 cloud.snow	match	cloud-snow	Phosphor Icons 2.1.1 (MIT)
@@ -741,6 +752,8 @@ cloud.sun	match	sun, cloud	Phosphor Icons 2.1.1 (MIT)
 cloud.sun.fill	match	sun, cloud	Phosphor Icons 2.1.1 (MIT)
 cloud.sun.rain	match	sun, cloud, rain	Phosphor Icons 2.1.1 (MIT); this project
 cloud.sun.rain.fill	match	sun, cloud, rain	Phosphor Icons 2.1.1 (MIT); this project
+cloud.sun.slash	match	sun, slash, cloud	Phosphor Icons 2.1.1 (MIT); this project
+cloud.sun.slash.fill	match	sun, slash, cloud	Phosphor Icons 2.1.1 (MIT); this project
 coloncurrencysign	match	colon_currency	this project
 comb	match	comb_teeth	this project
 comb.fill	match	comb_teeth	this project
@@ -902,6 +915,7 @@ dot.circle	match	circle	Phosphor Icons 2.1.1 (MIT)
 dot.radiowaves.forward	match	wifi-high	Phosphor Icons 2.1.1 (MIT)
 dot.radiowaves.left.and.right	match	broadcast	Phosphor Icons 2.1.1 (MIT)
 dot.radiowaves.right	match	wifi-high	Phosphor Icons 2.1.1 (MIT)
+dot.radiowaves.up.and.down	match	broadcast	Phosphor Icons 2.1.1 (MIT)
 dot.radiowaves.up.forward	match	rss-simple	Phosphor Icons 2.1.1 (MIT)
 dot.scope	match	crosshair-simple, dot	Phosphor Icons 2.1.1 (MIT); this project
 dot.square	match	square, dot	this project
@@ -978,6 +992,7 @@ exclamationmark.shield.fill	match	shield-warning	Phosphor Icons 2.1.1 (MIT)
 exclamationmark.triangle	match	warning	Phosphor Icons 2.1.1 (MIT)
 exclamationmark.triangle.fill	match	warning	Phosphor Icons 2.1.1 (MIT)
 externaldrive	match	drive	this project
+externaldrive.badge.arrow.down	match	drive, arrow-circle-down	this project; Phosphor Icons 2.1.1 (MIT)
 externaldrive.badge.checkmark	match	drive, badge, check	this project; Phosphor Icons 2.1.1 (MIT)
 externaldrive.badge.exclamationmark	match	drive, badge, exclamation-mark	this project; Phosphor Icons 2.1.1 (MIT)
 externaldrive.badge.icloud	match	drive, cloud	this project; Phosphor Icons 2.1.1 (MIT)
@@ -1111,6 +1126,8 @@ flip.horizontal.fill	match	flip-horizontal	Phosphor Icons 2.1.1 (MIT)
 flowchart	match	flowchart	this project
 flowchart.fill	match	flowchart	this project
 folder	match	folder	this project
+folder.badge.clock	match	folder, clock	this project; Phosphor Icons 2.1.1 (MIT)
+folder.badge.clock.fill	match	folder, clock	this project; Phosphor Icons 2.1.1 (MIT)
 folder.badge.gear	match	folder, badge, gear	this project; Phosphor Icons 2.1.1 (MIT)
 folder.badge.gearshape	match	folder, badge, gear	this project; Phosphor Icons 2.1.1 (MIT)
 folder.badge.minus	match	folder, badge, minus	this project; Phosphor Icons 2.1.1 (MIT)
@@ -1344,8 +1361,10 @@ ipad.gen2	match	tablet	this project
 ipad.landscape	match	tablet	this project
 iphone	match	device-mobile-camera	Phosphor Icons 2.1.1 (MIT)
 iphone.and.arrow.forward	match	device-mobile-camera, arrow-right	Phosphor Icons 2.1.1 (MIT)
+iphone.and.arrow.forward.inward	match	device-mobile-camera, arrow-right	Phosphor Icons 2.1.1 (MIT)
 iphone.and.arrow.right.inward	match	device-mobile-camera, arrow-right	Phosphor Icons 2.1.1 (MIT)
 iphone.and.arrow.right.outward	match	device-mobile-camera, arrow-right	Phosphor Icons 2.1.1 (MIT)
+iphone.badge.exclamationmark	match	device-mobile-camera, exclamation-mark	Phosphor Icons 2.1.1 (MIT)
 iphone.badge.play	match	device-mobile-camera, play	Phosphor Icons 2.1.1 (MIT); this project
 iphone.gen1	match	phone_button	this project
 iphone.gen2	match	device-mobile-speaker	Phosphor Icons 2.1.1 (MIT)
@@ -1402,7 +1421,10 @@ laurel.leading	match	laurel	this project
 laurel.trailing	match	laurel	this project
 leaf	match	leaf	Phosphor Icons 2.1.1 (MIT)
 leaf.arrow.circlepath	match	leaf_in_circle_arrow	this project
+leaf.arrow.triangle.circlepath	match	leaf_in_circle_arrow	this project
 leaf.fill	match	leaf	Phosphor Icons 2.1.1 (MIT)
+leaf.slash	match	leaf, slash	Phosphor Icons 2.1.1 (MIT); this project
+leaf.slash.fill	match	leaf, slash	Phosphor Icons 2.1.1 (MIT); this project
 lessthan	match	less-than	Phosphor Icons 2.1.1 (MIT)
 level	match	level	this project
 level.fill	match	level	this project
@@ -1555,6 +1577,7 @@ menucard.fill	match	page, fork-knife	this project; Phosphor Icons 2.1.1 (MIT)
 message	match	message	this project
 message.badge	match	message, badge	this project
 message.badge.fill	match	message, badge	this project
+message.badge.filled.fill	match	message	this project
 message.fill	match	message	this project
 metronome	match	metronome	Phosphor Icons 2.1.1 (MIT)
 metronome.fill	match	metronome	Phosphor Icons 2.1.1 (MIT)
@@ -1582,6 +1605,8 @@ minus	match	minus	Phosphor Icons 2.1.1 (MIT)
 minus.diamond	match	diamond, minus	Phosphor Icons 2.1.1 (MIT)
 minus.diamond.fill	match	diamond, minus	Phosphor Icons 2.1.1 (MIT)
 minus.magnifyingglass	match	magnifying-glass-minus	Phosphor Icons 2.1.1 (MIT)
+minus.plus.batteryblock	match	battery_block, minus, plus	this project; Phosphor Icons 2.1.1 (MIT)
+minus.plus.batteryblock.fill	match	battery_block, minus, plus	this project; Phosphor Icons 2.1.1 (MIT)
 minus.rectangle	match	rectangle, minus	this project; Phosphor Icons 2.1.1 (MIT)
 minus.rectangle.fill	match	rectangle, minus	this project; Phosphor Icons 2.1.1 (MIT)
 moon	match	moon	Phosphor Icons 2.1.1 (MIT)
@@ -1660,6 +1685,8 @@ paintbrush	match	paint-brush	Phosphor Icons 2.1.1 (MIT)
 paintbrush.fill	match	paint-brush	Phosphor Icons 2.1.1 (MIT)
 paintbrush.pointed	match	paint-brush	Phosphor Icons 2.1.1 (MIT)
 paintbrush.pointed.fill	match	paint-brush	Phosphor Icons 2.1.1 (MIT)
+paintbucket	match	paint-bucket	Phosphor Icons 2.1.1 (MIT)
+paintbucket.fill	match	paint-bucket	Phosphor Icons 2.1.1 (MIT)
 paintpalette	match	palette	Phosphor Icons 2.1.1 (MIT)
 paintpalette.fill	match	palette	Phosphor Icons 2.1.1 (MIT)
 pano	match	panorama	this project
@@ -2206,7 +2233,7 @@ slash.circle.fill	match	circle, slash	Phosphor Icons 2.1.1 (MIT); this project
 sleep	match	moon_power	this project
 slider.horizontal.2.square	match	square, two_sliders	this project
 slider.horizontal.2.square.on.square	match	two_squares, two_sliders	this project
-slider.horizontal.3	match	sliders-horizontal	Phosphor Icons 2.1.1 (MIT)
+slider.horizontal.3	match	three_sliders	this project
 slider.horizontal.below.rectangle	match	slider_below	this project
 slider.horizontal.below.square.and.square.filled	match	slider_below	this project
 slider.horizontal.below.square.filled.and.square	match	slider_below	this project
@@ -2275,6 +2302,8 @@ square.3.layers.3d.down.backward	match	stack	Phosphor Icons 2.1.1 (MIT)
 square.3.layers.3d.down.forward	match	stack	Phosphor Icons 2.1.1 (MIT)
 square.3.layers.3d.down.left	match	stack	Phosphor Icons 2.1.1 (MIT)
 square.3.layers.3d.down.right	match	stack	Phosphor Icons 2.1.1 (MIT)
+square.3.layers.3d.slash	match	stack, slash	Phosphor Icons 2.1.1 (MIT); this project
+square.3.layers.3d.slash.fill	match	stack, slash	Phosphor Icons 2.1.1 (MIT); this project
 square.3.layers.3d.top.filled	match	sheets_top	this project
 square.3.stack.3d	match	stack	Phosphor Icons 2.1.1 (MIT)
 square.3.stack.3d.bottom.filled	match	sheets_bottom	this project
@@ -2287,6 +2316,7 @@ square.and.arrow.down.badge.clock	match	box_arrow_down, clock	this project; Phos
 square.and.arrow.down.badge.clock.fill	match	box_arrow_down, clock	this project; Phosphor Icons 2.1.1 (MIT)
 square.and.arrow.down.fill	match	box_arrow_down	this project
 square.and.arrow.down.on.square	match	box_arrow_down_2	this project
+square.and.arrow.down.on.square.fill	match	box_arrow_down_2	this project
 square.and.arrow.up	match	box_arrow_up	this project
 square.and.arrow.up.fill	match	box_arrow_up	this project
 square.and.arrow.up.on.square	match	box_arrow_up_2	this project
@@ -2353,6 +2383,7 @@ square.text.square	match	square_in_text	this project
 square.text.square.fill	match	square_in_text	this project
 square.tophalf.fill	match	square	this project
 square.tophalf.filled	match	square	this project
+square.topthird.inset.filled	match	top_third	this project
 squareshape	match	shape_square	this project
 squareshape.controlhandles.on.squareshape.controlhandles	match	handles	this project
 squareshape.fill	match	shape_square	this project
@@ -2387,6 +2418,8 @@ storefront.fill	match	storefront	Phosphor Icons 2.1.1 (MIT)
 stove	match	oven	Phosphor Icons 2.1.1 (MIT)
 stove.fill	match	oven	Phosphor Icons 2.1.1 (MIT)
 strikethrough	match	text-strikethrough	Phosphor Icons 2.1.1 (MIT)
+stroller	match	baby-carriage	Phosphor Icons 2.1.1 (MIT)
+stroller.fill	match	baby-carriage	Phosphor Icons 2.1.1 (MIT)
 studentdesk	match	reader	this project
 suit.club	match	club	Phosphor Icons 2.1.1 (MIT)
 suit.club.fill	match	club	Phosphor Icons 2.1.1 (MIT)
@@ -2423,9 +2456,13 @@ sunrise	match	sun-horizon, arrow-up	Phosphor Icons 2.1.1 (MIT)
 sunrise.fill	match	sun-horizon, arrow-up	Phosphor Icons 2.1.1 (MIT)
 sunset	match	sun-horizon, arrow-down	Phosphor Icons 2.1.1 (MIT)
 sunset.fill	match	sun-horizon, arrow-down	Phosphor Icons 2.1.1 (MIT)
+swatchpalette	match	swatches	Phosphor Icons 2.1.1 (MIT)
+swatchpalette.fill	match	swatches	Phosphor Icons 2.1.1 (MIT)
 switch.2	match	switches	this project
 syringe	match	syringe	Phosphor Icons 2.1.1 (MIT)
 syringe.fill	match	syringe	Phosphor Icons 2.1.1 (MIT)
+table.furniture	match	side_table	this project
+table.furniture.fill	match	side_table	this project
 tablecells	match	table	Phosphor Icons 2.1.1 (MIT)
 tablecells.badge.ellipsis	match	table, dots-three	Phosphor Icons 2.1.1 (MIT)
 tablecells.badge.ellipsis.fill	match	table, dots-three	Phosphor Icons 2.1.1 (MIT)
@@ -2516,6 +2553,7 @@ thermometer.variable	match	thermometer_medium, variable_mark	this project
 thermometer.variable.and.figure	match	thermometer_medium, person	this project
 ticket	match	ticket	Phosphor Icons 2.1.1 (MIT)
 ticket.fill	match	ticket	Phosphor Icons 2.1.1 (MIT)
+timeline.selection	match	timeline_selection	this project
 timer	match	timer	Phosphor Icons 2.1.1 (MIT)
 togglepower	match	power_toggle	this project
 toilet	match	toilet	Phosphor Icons 2.1.1 (MIT)
@@ -2631,6 +2669,7 @@ waveform.badge.magnifyingglass	match	waveform, magnifying-glass	Phosphor Icons 2
 waveform.badge.mic	match	waveform, badge, microphone	Phosphor Icons 2.1.1 (MIT); this project
 waveform.badge.minus	match	waveform, minus	Phosphor Icons 2.1.1 (MIT)
 waveform.badge.plus	match	waveform, badge, plus	Phosphor Icons 2.1.1 (MIT); this project
+waveform.mid	match	waveform_low	this project
 waveform.path	match	wave_path	this project
 waveform.path.badge.minus	match	wave_path, minus	this project; Phosphor Icons 2.1.1 (MIT)
 waveform.path.ecg	match	pulse	Phosphor Icons 2.1.1 (MIT)
@@ -2648,6 +2687,7 @@ wifi.router.fill	match	router	this project
 wifi.slash	match	wifi-high, slash	Phosphor Icons 2.1.1 (MIT); this project
 wind	match	wind	Phosphor Icons 2.1.1 (MIT)
 wind.snow	match	wind_flakes	this project
+window.vertical.closed	match	window_closed	this project
 windshield.front.and.heat.waves	match	front_heat	this project
 windshield.front.and.wiper	match	front_wiper	this project
 windshield.rear.and.heat.waves	match	rear_heat	this project

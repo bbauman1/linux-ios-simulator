@@ -1543,6 +1543,63 @@ def metering_frame(w, solid):
     return layered(stroke(polyline((104, 128), (152, 128)), w), frame)
 
 
+def three_sliders(w, solid):
+    knobs = [(96, 60), (164, 128), (116, 196)]
+    lines = union(*(stroke(polyline((24, y), (232, y)), w) for _, y in knobs))
+    for x, y in knobs:
+        lines = union(subtract(lines, disc(x, y, 22)), ring(x, y, 22, w))
+    return lines
+
+
+def battery_block(w, solid):
+    """A car's battery: a box with two poles."""
+    poles = union(round_rect(48, 44, 48, 30, 8), round_rect(160, 44, 48, 30, 8))
+    return union(subtract(poles, box(16, 62, 224, 146, 30)(0)), outlined(box(16, 62, 224, 146, 30), w, solid))
+
+
+def metering_matrix(w, solid):
+    dots = [disc(x, y, 9) for x in (76, 128, 180) for y in (92, 128, 164)]
+    return union(rectangle(w, False), *dots)
+
+
+def capsule_inset(w, solid):
+    return union(capsule(w, False), round_rect(12 + 2 * w, 68 + 2 * w, 232 - 4 * w, 120 - 4 * w, 60 - 2 * w))
+
+
+def half_striped(w, solid):
+    """Lines across the left half of a circle."""
+    half = combine(disc(128, 128, 104), round_rect(0, 0, 128, 256, 1), PathOp.INTERSECTION)
+    stripes = union(*(round_rect(0, y, 128, 10, 2) for y in range(40, 220, 22)))
+    return union(ring(128, 128, 104, w), stroke(polyline((128, 30), (128, 226)), w), combine(half, stripes, PathOp.INTERSECTION))
+
+
+def waveform_low(w, solid):
+    heights = (10, 30, 56, 34, 70, 44, 24, 10)
+    return union(*(stroke(polyline((30 + 28 * i, 128 - h), (30 + 28 * i, 128 + h)), w) for i, h in enumerate(heights)))
+
+
+def window_closed(w, solid):
+    """A tall window with two panes that can slide, on its sill."""
+    frame = outlined(box(48, 24, 160, 192, 22), w, False)
+    return union(frame, stroke(polyline((52, 120), (204, 120)), w), stroke(polyline((32, 224), (224, 224)), w))
+
+
+def side_table(w, solid):
+    top = outlined(box(16, 72, 224, 36, 14), w, solid)
+    return union(top, *(stroke(polyline((x, 112), (x, 196)), w * 1.2) for x in (44, 212)))
+
+
+def timeline_selection(w, solid):
+    """A chosen stretch between two marks."""
+    marks = union(*(stroke(polyline((x, 48), (x, 208)), w) for x in (72, 184)))
+    return union(marks, round_rect(92, 104, 72, 48, 10), round_rect(16, 104, 36, 48, 10), round_rect(204, 104, 36, 48, 10))
+
+
+def top_third(w, solid):
+    frame = outlined(box(32, 32, 192, 192, 40), w, False)
+    return union(frame, round_rect(32 + 1.8 * w, 32 + 1.8 * w, 192 - 3.6 * w, 52, 14))
+
+
 def burst(w, solid):
     """Nine long points around a small middle, as on a price tag that shouts."""
     def star(i):
