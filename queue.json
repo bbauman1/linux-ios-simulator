@@ -21,18 +21,6 @@
    "on": "7f8f5ca8395c8d81eeaa86afe916064977f2da08"
   },
   {
-   "pr": 1000420,
-   "branch": "xcode-build/bazel",
-   "sha": "fe69d50c309dd0b0b01c4c4b06016bc944ac6985",
-   "title": "Open Bazel projects, with their own rules and Rust libraries",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_[Project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95STegUK63A1L2vCjuEvWKA)_\n\n`./tapsim build` and `simbuild` now open a Bazel workspace without Bazel. `scripts/read-bazel.py` runs the BUILD files, and simbuild builds the `ios_application` with its libraries, resource bundles and commands. What works and what is left out is in `xcode-build/README.md`.\n\n- `genrule` commands run as written. Commands written for a Mac find stand-ins for `xcrun`, `libtool`, `lipo` and others (`scripts/mac-tools.sh`), which use the computer's own tools.\n- Flags of a workspace are set with `--set //App:flag=True`.\n- Rules that a workspace writes itself run too: the reader evaluates them and lists their commands, and simbuild runs those, several at a time. Programs in C, libraries in Rust (with `cargo`), `http_archive` and repository rules work as well, and so do pieces of Info.plist that a command makes.\n- App extensions are left out, with a warning.\n\nNames and types that large apps need, found with Telegram for iOS:\n- Core Foundation: `CFTypeRef` takes any object in Swift, `CFRetain` and `CFRelease` exist for run loops and timers, `dev_t` and `ino_t` have Apple's sizes.\n- A `UIFont` given to a `CTFont` variable is converted.\n- C files built with `-std=c11` see `strdup`, read-write locks and the like, as with Apple's headers.\n- WebKit: `WKOpenPanelParameters` and `__callAsyncJavaScript`. Pages don't open a file panel yet, so the delegate isn't asked.\n\nTested: all tests of the build tool, with new ones for small workspaces; Telegram's wallet library, built from its Rust source; all framework modules built again for apps with Objective-C; and Telegram's storage layer, drawing library, codecs and engine, built from its unchanged BUILD files. One line of its Swift code was changed for now, until the compiler imports `CFStringRef` the way Apple's does, and its part written in Lean was compiled beforehand. Telegram's source is not in this repository.\n\nPlanning is faster too: source files are searched by bytes instead of by characters, and the slowest patterns were rewritten. For an app of 5,900 steps, planning went from about 5 minutes to 1.4, with the same plan.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sXAkq4uJ9ZD1UMv7d",
-   "since": 1798894391.3175626,
-   "hurry": false,
-   "ok": "fe69d50c309dd0b0b01c4c4b06016bc944ac6985",
-   "on": "7f8f5ca8395c8d81eeaa86afe916064977f2da08",
-   "pull": 806
-  },
-  {
    "pr": 1000417,
    "branch": "apps/more-gaps",
    "sha": "6900479d81b0d7b70ef9b3113eeef1d8283dc28e",
@@ -420,10 +408,6 @@
  ],
  "failed": [],
  "landed": [
-  1000218,
-  1000206,
-  1000227,
-  1000230,
   1000228,
   1000236,
   1000231,
@@ -619,7 +603,11 @@
   1000416,
   1000418,
   1000416,
-  1000419
+  1000419,
+  1000418,
+  1000416,
+  1000419,
+  1000420
  ],
  "last": 1000435,
  "pulls": {
