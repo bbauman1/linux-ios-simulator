@@ -210,7 +210,7 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     same(wait { done in picture.loadFileRepresentation(forTypeIdentifier: "public.png") { url, _ in done("\(url!.lastPathComponent) \((try? Data(contentsOf: url!))?.count ?? 0)") } }, "cat.png 2", "file")
     let link = NSItemProvider(item: URL(string: "https://a.co"), typeIdentifier: UTType.url.identifier)
     same((try await link.loadItem(forTypeIdentifier: "public.url") as? NSURL)?.absoluteString, "https://a.co", "link")
-    func passedOn(_ provider: NSItemProvider) async -> (any NSSecureCoding)? { await withCheckedContinuation { next in provider.loadItem(forTypeIdentifier: "public.url") { item, _ in next.resume(returning: item) } } }
+    func passedOn(_ provider: NSItemProvider) async -> (any NSSecureCoding)? { await withCheckedContinuation { next in provider.loadItem(forTypeIdentifier: "public.url") { item, _ in nonisolated(unsafe) let item = item; next.resume(returning: item) } } }
     same((await passedOn(link) as? URL)?.absoluteString, "https://a.co", "link with Apple's type")
     var addresses: [String] = []
     try! NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)._simEnumerateMatches(in: "See https://a.co.", range: NSRange(location: 0, length: 17)) { match, _, _ in addresses.append(match?.url?.absoluteString ?? "") }
