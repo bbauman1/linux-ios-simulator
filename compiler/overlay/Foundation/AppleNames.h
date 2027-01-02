@@ -317,6 +317,7 @@ extern NSNotificationName const NSUndoManagerDidCloseUndoGroupNotification;
 #include <wchar.h>
 #include <dlfcn.h>
 #include <ftw.h>
+#include <getopt.h>
 #include <nl_types.h>
 #include <aio.h>
 #include <mqueue.h>

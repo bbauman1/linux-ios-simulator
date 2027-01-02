@@ -20,17 +20,3 @@
 
 /// See darwin.c for what it does. Foundation has the name too, for files that import only that.
 @_disfavoredOverload @_alwaysEmitIntoClient public var SO_NOSIGPIPE: Int32 { 0x1022 }
-
-// What FD_SET, FD_CLR and FD_ISSET are in Apple's headers
-@_alwaysEmitIntoClient public func __darwin_fd_set(_ file: Int32, _ set: UnsafeMutablePointer<fd_set>) {
-  guard file >= 0, file < 1024 else { return }
-  UnsafeMutableRawPointer(set).assumingMemoryBound(to: UInt.self)[Int(file) / 64] |= 1 << UInt(file % 64)
-}
-@_alwaysEmitIntoClient public func __darwin_fd_clr(_ file: Int32, _ set: UnsafeMutablePointer<fd_set>) {
-  guard file >= 0, file < 1024 else { return }
-  UnsafeMutableRawPointer(set).assumingMemoryBound(to: UInt.self)[Int(file) / 64] &= ~(1 << UInt(file % 64))
-}
-@_alwaysEmitIntoClient public func __darwin_fd_isset(_ file: Int32, _ set: UnsafePointer<fd_set>) -> Int32 {
-  guard file >= 0, file < 1024 else { return 0 }
-  return UnsafeRawPointer(set).assumingMemoryBound(to: UInt.self)[Int(file) / 64] >> UInt(file % 64) & 1 == 1 ? 1 : 0
-}

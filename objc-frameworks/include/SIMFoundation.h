@@ -220,6 +220,7 @@ static inline __attribute__((overloadable)) int pthread_setname_np(const char *n
 #include <execinfo.h>
 #include <fcntl.h>
 #include <ftw.h>
+#include <getopt.h>
 #include <mqueue.h>
 #include <pwd.h>
 #include <semaphore.h>
