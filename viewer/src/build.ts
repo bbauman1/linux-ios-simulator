@@ -177,7 +177,8 @@ function declaredTypes(steps: { files: string[] }[]): Set<string> {
   return found;
 }
 
-const readArguments = (file: string) =>
+/** None if the build stopped before it wrote them. */
+const readArguments = (file: string) => !existsSync(file) ? [] :
   readFileSync(file, "utf8").split("\n").filter(Boolean).map((line) => line.startsWith('"') ? JSON.parse(line) as string : line);
 
 /** Checks a failed step again with empty stand-ins for missing frameworks, until no more turn up. */
