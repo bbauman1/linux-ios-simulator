@@ -16,7 +16,7 @@ struct Recipe {
 }
 
 open class CIFilter: NSObject, NSCopying, @unchecked Sendable {
-  open private(set) var name: String
+  open var name: String
   private let recipe: Recipe?
   private var values: [String: Any]
   /// The app's own filter that a registered name stands for

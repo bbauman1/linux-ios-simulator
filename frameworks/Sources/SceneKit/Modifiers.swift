@@ -25,13 +25,13 @@ struct Modifiers: Hashable {
     private static let words: [String: String] = {
       var all = ["vec2": "float2", "vec3": "float3", "vec4": "float4", "ivec2": "int2", "ivec3": "int3", "ivec4": "int4", "bvec2": "bool2", "bvec3": "bool3", "bvec4": "bool4", "mat2": "float2x2", "mat3": "float3x3", "mat4": "float4x4", "mat4x4": "float4x4",
                  "sampler2D": "texture2d<float>", "samplerCube": "texturecube<float>", "inversesqrt": "rsqrt", "dFdx": "dfdx", "dFdy": "dfdy", "texture2D": "scn_texture", "textureCube": "scn_texture", "mod": "scn_mod", "highp": "", "mediump": "", "lowp": "",
-                 "u_time": "scn_frame.time", "u_boundingBox": "scn_node.boundingBox", "u_viewTransform": "scn_frame.viewTransform", "u_inverseViewTransform": "scn_frame.inverseViewTransform", "u_projectionTransform": "scn_frame.projectionTransform",
+                 "u_time": "scn_frame.time", "u_inverseResolution": "scn_frame.inverseResolution", "u_viewportSize": "scn_frame.viewportSize", "gl_FragCoord": "in.position", "u_boundingBox": "scn_node.boundingBox", "u_viewTransform": "scn_frame.viewTransform", "u_inverseViewTransform": "scn_frame.inverseViewTransform", "u_projectionTransform": "scn_frame.projectionTransform",
                  "u_modelTransform": "scn_node.modelTransform", "u_inverseModelTransform": "scn_node.inverseModelTransform", "u_modelViewTransform": "scn_node.modelViewTransform", "u_inverseModelViewTransform": "scn_node.inverseModelViewTransform",
                  "u_normalTransform": "scn_node.normalTransform", "u_modelViewProjectionTransform": "scn_node.modelViewProjectionTransform", "u_inverseModelViewProjectionTransform": "scn_node.inverseModelViewProjectionTransform"]
       for p in ["diffuse", "ambient", "specular", "normal", "emission", "transparent", "multiply"] { all["u_\(p)Texture"] = "scn_picture_\(p)" }
       return all
     }()
-    private static let old = try! NSRegularExpression(pattern: "\\b(vec[234]|mat[34]|uniform|u_[a-zA-Z]+|texture2D|textureCube|sampler2D)\\b")
+    private static let old = try! NSRegularExpression(pattern: "\\b(vec[234]|mat[34]|uniform|u_[a-zA-Z]+|gl_FragCoord|texture2D|textureCube|sampler2D)\\b")
     private static let word = try! NSRegularExpression(pattern: "\\b[A-Za-z_]\\w*\\b")
 
     private static func translated(_ text: String) -> String {

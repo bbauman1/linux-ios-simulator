@@ -10,7 +10,9 @@ struct SCNSceneBuffer {
   float4 ambientLightingColor, fogColor;
   float3 fogParameters;  // how clear it is: x * distance + y. z is the power
   float time, sinTime, cosTime, random01;
-  float4 size;  // of the picture, in pixels
+  float4 viewportSize;  // in pixels, and 1 / that
+  float4x4 inverseProjectionTransform, inverseViewProjectionTransform;
+  float2 inverseResolution;
 };
 struct scn_node_t {
   float4x4 modelTransform, inverseModelTransform, modelViewTransform, inverseModelViewTransform, normalTransform, modelViewProjectionTransform, inverseModelViewProjectionTransform;
@@ -366,6 +368,9 @@ fragment float4 scn_sky(scn_sky_in in [[stage_in]], constant float4x4 &back [[bu
   float3 d = normalize(b.xyz * a.w - a.xyz * b.w) * (a.w * b.w < 0 ? -1.0f : 1.0f);
   return float4((kAroundCube ? cube.sample(scn_smooth, float3(d.x, d.y, -d.z), level(0)).rgb : wide.sample(scn_wide, scn_panorama(d), level(0)).rgb) * numbers.x, 1);
 }
+
+// A picture over what is there, premultiplied
+fragment float4 scn_over(scn_sky_in in [[stage_in]], texture2d<float> flat [[texture(0)]]) { constexpr sampler s(filter::linear, address::clamp_to_edge); return flat.sample(s, in.at); }
 
 // One side of a cube with what is around, as a surface of some roughness reflects it. The spots are directions around the way it faces, and how detailed the picture is read there.
 fragment float4 scn_rough(scn_sky_in in [[stage_in]], constant int4 &side [[buffer(0)]], constant float4 *spots [[buffer(1)]], texturecube<float> cube [[texture(12), function_constant(kAroundCube)]], texture2d<float> wide [[texture(12), function_constant(kAroundFlat)]]) {

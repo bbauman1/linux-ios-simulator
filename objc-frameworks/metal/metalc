@@ -2438,7 +2438,9 @@ def preprocess(path, args):
     except (Problem, ValueError, IndexError, StopIteration):
         whole = pre.stdout
     # ::Name means the file's own names, which stand in a namespace here.
-    whole = re.sub(r"(?<![\w>:\]\)])::(?=[A-Za-z_])", "", whole)
+    # Where a class has a function of the same name, it has to say so, or the class's own is called.
+    own = {m[1] for m in re.finditer(r"\b(\w+)\s*\([^(){};]*\)\s*(?:const\s*)?\{", whole)}
+    whole = re.sub(r"(?<![\w>:\]\)])::(?=([A-Za-z_]\w*)(\s*\()?)", lambda m: "tm_file::" if m[2] and m[1] in own else "", whole)
     return core_image(re.sub(r"\bmetal\s*::\s*(?=(?:packed_)?(?:float|half|int|uint|short|ushort|char|uchar|long|ulong|bool)(?:[234](?:x[234])?)?\b)", "", whole))
 
 

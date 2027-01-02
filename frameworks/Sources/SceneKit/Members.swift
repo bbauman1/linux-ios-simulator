@@ -21,7 +21,6 @@ extension SCNView {
   public var drawableResizesAsynchronously: Bool { get { _simKept(self, "drawableResizesAsynchronously") ?? false } set { _simKeep(self, "drawableResizesAsynchronously", newValue) } }
 }
 extension SCNNode {
-  public var filters: [CIFilter]? { get { _simKept(self, "filters") ?? nil } set { _simKeep(self, "filters", newValue) } }
   public var rendererDelegate: (any SCNNodeRendererDelegate)? { get { _simKept(self, "rendererDelegate") ?? nil } set { _simKeep(self, "rendererDelegate", newValue) } }
 }
 extension SCNRenderer {

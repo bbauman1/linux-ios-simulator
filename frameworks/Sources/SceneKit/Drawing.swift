@@ -8,6 +8,8 @@ import simd
 struct FrameValues {
   var view = simd_float4x4.same, inverseView = simd_float4x4.same, projection = simd_float4x4.same, viewProjection = simd_float4x4.same, viewToCube = simd_float4x4.same
   var ambient = SIMD4<Float>.zero, fogColor = SIMD4<Float>.zero, fog = SIMD3<Float>.zero, time: Float = 0, sinTime: Float = 0, cosTime: Float = 1, random: Float = 0, size = SIMD4<Float>.zero
+  /// For shaders of an app's own
+  var inverseProjection = simd_float4x4.same, inverseViewProjection = simd_float4x4.same, inverseSize = SIMD2<Float>.zero
 }
 struct NodeValues {
   var model: simd_float4x4, inverseModel: simd_float4x4, modelView: simd_float4x4, inverseModelView: simd_float4x4, normal: simd_float4x4, all: simd_float4x4, inverseAll: simd_float4x4

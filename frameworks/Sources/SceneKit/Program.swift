@@ -87,7 +87,9 @@ open class SCNProgram: NSObject, NSCopying, @unchecked Sendable {
     func writeBytes(_ from: UnsafeRawPointer, count: Int) { bytes.append(from.assumingMemoryBound(to: UInt8.self), count: count) }
   }
   /// What was written for this frame already
-  final class Written { var frame: [String: Data] = [:], node: [String: Data] = [:], of: ObjectIdentifier? }
+  final class Written { var frame: [Name: Data] = [:], node: [Name: Data] = [:], of: ObjectIdentifier? }
+  /// Several programs can have a buffer of the same name.
+  struct Name: Hashable { var program: ObjectIdentifier, name: String }
 
   struct Scene { var frame: FrameValues, node: NodeValues, of: SCNNode, geometry: SCNGeometry, material: SCNMaterial?, renderer: SCNRenderer, onMaterial: Bool, bound: SCNTechnique.Bound? = nil }
 
@@ -127,10 +129,10 @@ open class SCNProgram: NSObject, NSCopying, @unchecked Sendable {
     if b.name == "scn_frame" { return whole(withUnsafeBytes(of: s.frame) { Data($0) }) }
     if let d = s.bound?.data(b.name, b.bufferDataType, s) { return whole(d) }
     if let handler = handlers[b.name] {
-      let of = ObjectIdentifier(s.of); if written.of != of { written.of = of; written.node = [:] }
-      if handler.often == .perFrame, let d = written.frame[b.name] { return d }; if handler.often == .perNode, let d = written.node[b.name] { return d }
+      let of = ObjectIdentifier(s.of), name = Name(program: ObjectIdentifier(self), name: b.name); if written.of != of { written.of = of; written.node = [:] }
+      if handler.often == .perFrame, let d = written.frame[name] { return d }; if handler.often == .perNode, let d = written.node[name] { return d }
       let stream = Stream(), shadable: any SCNShadable = s.onMaterial ? s.material ?? s.geometry : s.geometry; handler.run(stream, s.of, shadable, s.renderer); let d = whole(stream.bytes)
-      if handler.often == .perFrame { written.frame[b.name] = d } else if handler.often == .perNode { written.node[b.name] = d }
+      if handler.often == .perFrame { written.frame[name] = d } else if handler.often == .perNode { written.node[name] = d }
       return d
     }
     let given = value(b.name, s); if let d = given as? Data { return whole(d) }

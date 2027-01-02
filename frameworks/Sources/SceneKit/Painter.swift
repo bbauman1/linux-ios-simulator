@@ -1,4 +1,5 @@
 @_implementationOnly import CBullet
+import CoreImage
 import Metal
 func corners(_ b: (min: SIMD3<Float>, max: SIMD3<Float>)) -> [SIMD3<Float>] {
   var out: [SIMD3<Float>] = []
@@ -65,13 +66,15 @@ private final class Finish {
     if !clear { look.flags |= Look.Flag.solid }
   }
 }
-private struct Item { var node: SCNNode, geometry: SCNGeometry, mesh: Mesh, world: simd_float4x4, part: Int, finish: Finish, order: Int, distance: Float, mask: Int, casts: Bool }
+private struct Item { var node: SCNNode, geometry: SCNGeometry, mesh: Mesh, world: simd_float4x4, part: Int, finish: Finish, order: Int, distance: Float, mask: Int, casts: Bool, group: Int? = nil }
 
 final class Painter {
   private let shot: Shot, scene: SCNScene
   /// All items, and those that the camera sees, in the order in which they are drawn.
   private var items: [Item] = [], seen: [Int] = [], lamps: [LampValues] = [], masks: [Int] = [], shadows: [Int: any MTLTexture] = [:], ambient = SIMD3<Float>.zero, eye = simd_float4x4.same, camera: SCNCamera?, plainLight = false, view = simd_float4x4.same
   private(set) var project = simd_float4x4.same
+  /// Filters of nodes. What such a node holds is drawn by itself: its items have the number here as their group.
+  private var filtered: [[CIFilter]] = []
   private var lens = simd_float4x4.same
   static var drawnFaces = 0, drawnNodes = 0
 
@@ -105,8 +108,10 @@ final class Painter {
       if let last, last.0 == key { return last.1 }
       let one = finishes[key] ?? Finish(m, g, opacity: opacity); finishes[key] = one; last = (key, one); return one
     }
+    var within: Int?
     func visit(_ n: SCNNode, _ up: simd_float4x4, _ opacity: Float) {
       if n.isHidden { return }
+      let outer = within; defer { within = outer }; if outer == nil, let filters = n.filters, !filters.isEmpty { within = filtered.count; filtered.append(filters.map { $0.copy() as? CIFilter ?? $0 }) }
       let pose = n.seen(at: shot.time), alpha = opacity * max(0, min(1, pose.opacity)); if alpha <= 0 { return }
       let m = n.constraints?.isEmpty ?? true ? up * n.local(pose) : n.drawnWorld(at: shot.time)
       if let light = n.light { lights.append((light, m)) }
@@ -120,14 +125,14 @@ final class Painter {
         if shades, !(g is SCNFloor) { let b = covering(mesh.box, m); casters = casters.map { (simd_min($0.min, b.min), simd_max($0.max, b.max)) } ?? b }
         for part in mesh.parts.indices {
           let material = g.material(for: part) ?? bare
-          items.append(Item(node: n, geometry: g, mesh: mesh, world: m, part: part, finish: finish(material, g, alpha), order: n.renderingOrder, distance: distance, mask: n.categoryBitMask, casts: n.castsShadow))
+          items.append(Item(node: n, geometry: g, mesh: mesh, world: m, part: part, finish: finish(material, g, alpha), order: n.renderingOrder, distance: distance, mask: n.categoryBitMask, casts: n.castsShadow, group: within))
         }
       }
       for cloud in n.clouds {
         cloud.draw(cloud.frame ?? m, eye, shot.time) { mesh, one in
           let finish = Finish(one.system.material, nil, opacity: alpha); finish.clear = true; finish.look.flags &= ~Look.Flag.solid; one.shape.materials = []
           let ahead = covering(mesh.box, view); reach = (min(reach.0, -ahead.max.z), max(reach.1, -ahead.min.z))
-          items.append(Item(node: n, geometry: one.shape, mesh: mesh, world: .same, part: 0, finish: finish, order: n.renderingOrder, distance: simd_length((mesh.box.min + mesh.box.max) / 2 - eye.columns.3.xyz), mask: n.categoryBitMask, casts: false))
+          items.append(Item(node: n, geometry: one.shape, mesh: mesh, world: .same, part: 0, finish: finish, order: n.renderingOrder, distance: simd_length((mesh.box.min + mesh.box.max) / 2 - eye.columns.3.xyz), mask: n.categoryBitMask, casts: false, group: within))
         }
       }
       for c in n.children { visit(c, m, alpha) }
@@ -226,10 +231,10 @@ final class Painter {
     let width = shot.width, height = shot.height; guard width > 0, height > 0 else { return nil }
     let effects = shot.pointOfView?.camera.flatMap { Effects($0, width, height, projection: Painter.halves * lens, canvas) }, techniques = [camera?.technique, shot.technique].compactMap { $0 }
     guard let end = canvas.texture("end", .rgba8Unorm_srgb, width, height), let whole = effects == nil ? end : canvas.texture("whole", .rgba16Float, width, height) else { return nil }
-    let depths = effects?.focused == true || techniques.contains(where: \.readsDepth) ? canvas.texture("depths", .depth32Float, width, height) : nil   // for what is out of focus, and for passes that ask
+    let depths = effects?.focused == true || techniques.contains(where: \.readsDepth) || !filtered.isEmpty ? canvas.texture("depths", .depth32Float, width, height) : nil   // for what is out of focus, and for passes that ask
     Painter.drawnFaces = 0; Painter.drawnNodes = 0
     if techniques.first?.needsScene ?? true {
-      var into = Into(color: whole, depth: depths); into.samples = shot.samples; render(into); effects?.run(buffer, canvas, whole, depths, to: end)
+      var into = Into(color: whole, depth: depths); into.samples = shot.samples; render(into); for i in filtered.indices { filter(i, whole, depths) }; effects?.run(buffer, canvas, whole, depths, to: end)
     }
     let last = techniques.reduce(end) { run($1, $0, depths) }
     buffer.commit(); buffer.waitUntilCompleted(); effects?.adapt(canvas)
@@ -243,6 +248,7 @@ final class Painter {
     /// The color to begin with, or nil for the scene's background
     var ground: SIMD4<Float>? = nil, bound: SCNTechnique.Bound? = nil
     var pass: SCNTechnique.Pass? { bound?.pass }
+    var group: Int? = nil
   }
   private func attachments(_ into: Into, _ ground: SIMD4<Float>) -> MTLRenderPassDescriptor {
     let pass = MTLRenderPassDescriptor(), first = pass.colorAttachments[0]!, width = into.color.width, height = into.color.height
@@ -257,6 +263,24 @@ final class Painter {
     }
     return pass
   }
+
+  /// Draws the nodes of a group into a picture of their own, puts their filters on it, and lays it over the rest. What is nearer hides them, as it is in the depths already.
+  private func filter(_ group: Int, _ onto: any MTLTexture, _ depths: (any MTLTexture)?) {
+    let width = onto.width, height = onto.height, filters = filtered[group], name = " filtered \(group)"
+    guard self.seen.contains(where: { items[$0].group == group }), let own = canvas.texture("own" + name, .rgba8Unorm_srgb, width, height), let done = canvas.texture("done" + name, .rgba8Unorm_srgb, width, height) else { return }
+    var into = Into(color: own, depth: depths, name: name); into.group = group; into.ground = .zero; into.clearsDepth = depths == nil; render(into)
+    nonisolated(unsafe) let from = own, to = done
+    _simRun(buffer) {
+      let whole = CGRect(x: 0, y: 0, width: width, height: height); guard let first = CIImage(mtlTexture: from) else { return }
+      let image = filters.reduce(first) { $1.setValue($0, forKey: kCIInputImageKey); return $1.outputImage ?? $0 }
+      Painter.filters.render(image, to: to, commandBuffer: nil, bounds: whole, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!)
+    }
+    let pass = MTLRenderPassDescriptor(), first = pass.colorAttachments[0]!; first.texture = onto; first.loadAction = .load; first.storeAction = .store
+    pass.depthAttachment.texture = canvas.texture("depth" + name, .depth32Float, width, height); pass.depthAttachment.loadAction = .clear; pass.depthAttachment.clearDepth = 1; pass.depthAttachment.storeAction = .dontCare
+    guard let way = Drawing.pipeline(Way(vertex: "scn_sky_vertex", fragment: "scn_over", blend: .alpha, color: onto.pixelFormat, modifiers: nil)), let e = buffer.makeRenderCommandEncoder(descriptor: pass) else { return }
+    e.setRenderPipelineState(way); e.setDepthStencilState(Drawing.depth(reads: false, writes: false, equal: false)); e.setCullMode(.none); e.setFragmentTexture(done, index: 0); e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3); e.endEncoding()
+  }
+  nonisolated(unsafe) private static let filters = CIContext()
 
   /// The passes of a technique. Returns what its color went into in the end.
   private func run(_ technique: SCNTechnique, _ color: any MTLTexture, _ depth: (any MTLTexture)?) -> any MTLTexture {
@@ -318,11 +342,12 @@ final class Painter {
     let start = Float(scene.fogStartDistance), stop = Float(scene.fogEndDistance), k = 1 / max(stop - start, 1e-6)
     frame.fog = SIMD3(-k, 1 + start * k, Float(max(scene.fogDensityExponent, 0.001))); frame.fogColor = (scene.fogColor as? UIColor).map { linear($0.cgColor) } ?? .one
     let time = Float(shot.sceneTime); frame.time = time; frame.sinTime = sin(time); frame.cosTime = cos(time); frame.random = Float.random(in: 0..<1); frame.size = SIMD4(Float(width), Float(height), 1 / Float(width), 1 / Float(height))
+    frame.inverseProjection = projection.inverse; frame.inverseViewProjection = frame.viewProjection.inverse; frame.inverseSize = SIMD2(1 / Float(width), 1 / Float(height))
     return frame
   }
   /// Draws the scene, or what a technique's pass wants of it.
   private func render(_ into: Into) {
-    let projection = Painter.halves * lens, samples = into.samples, format = into.color.pixelFormat, pass = into.pass, seen = pass.map { p in self.seen.filter { takes(items[$0], p) } } ?? self.seen
+    let projection = Painter.halves * lens, samples = into.samples, format = into.color.pixelFormat, pass = into.pass, seen = pass.map { p in self.seen.filter { takes(items[$0], p) } } ?? (filtered.isEmpty ? self.seen : self.seen.filter { items[$0].group == into.group })
     var ground = into.ground ?? shot.background; let plain = scene.background.contents == nil || scene.background.contents is NSNull ? nil : scene.background.color
     if into.ground == nil, plain != nil { let c = scene.background.seen; ground = SIMD4(c.xyz * c.w, c.w) }
     let all = attachments(into, ground), fogged = scene.fogEndDistance > 0

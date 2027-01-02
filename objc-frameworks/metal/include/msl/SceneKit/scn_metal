@@ -10,4 +10,7 @@ struct SCNSceneBuffer {
   float4 ambientLightingColor, fogColor;
   float3 fogParameters;
   float time, sinTime, cosTime, random01;
+  float4 viewportSize;
+  float4x4 inverseProjectionTransform, inverseViewProjectionTransform;
+  float2 inverseResolution;
 };

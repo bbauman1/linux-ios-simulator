@@ -170,13 +170,14 @@ final class Mover: NSObject, SCNSceneRendererDelegate {
   fragment half4 deep(Out in [[stage_in]], depth2d<float> depths [[texture(0)]]) { float d = depths.sample(s, in.uv); return half4(d < 1 ? 1 : 0, 0, 0, 1); }
   """
   let library = try! device.makeLibrary(source: code, options: nil)
-  func draw(_ t: SCNTechnique?, onCamera: Bool = false, samples: SCNAntialiasingMode = .none, _ size: Int = 64) -> (Int, Int) -> [Int] {
+  func draw(_ t: SCNTechnique?, onCamera: Bool = false, _ change: (SCNNode) -> Void = { _ in }, samples: SCNAntialiasingMode = .none, _ size: Int = 64) -> (Int, Int) -> [Int] {
     t?.library = library
     let scene = SCNScene(), eye = SCNNode(), lens = SCNCamera(); lens.usesOrthographicProjection = true; lens.orthographicScale = 1; eye.camera = lens; eye.position = SCNVector3(0, 0, 5); scene.rootNode.addChildNode(eye); scene.background.contents = UIColor.blue
     for (x, color, mask, name) in [(-0.5, UIColor.red, 2, "left"), (0.5, .green, 4, "right")] {
       let plane = SCNPlane(width: 0.6, height: 0.6); plane.firstMaterial!.lightingModel = .constant; plane.firstMaterial!.diffuse.contents = color
       let n = SCNNode(geometry: plane); n.position.x = Float(x); n.categoryBitMask = mask; n.name = name; scene.rootNode.addChildNode(n)
     }
+    change(scene.rootNode)
     let r = SCNRenderer(device: device, options: nil); r.scene = scene; r.pointOfView = eye; if onCamera { lens.technique = t } else { r.technique = t }
     let image = r.snapshot(atTime: 0, with: CGSize(width: size, height: size), antialiasingMode: samples).cgImage!; var bytes = [UInt8](repeating: 0, count: size * size * 4)
     CGContext(data: &bytes, width: size, height: size, bitsPerComponent: 8, bytesPerRow: size * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.draw(image, in: CGRect(x: 0, y: 0, width: size, height: size))
@@ -223,4 +224,16 @@ final class Mover: NSObject, SCNSceneRendererDelegate {
   for samples in [SCNAntialiasingMode.none, .multisampling4X] { at = draw(SCNTechnique(dictionary: ["passes": ["deep": quad("deep", ["depths": "DEPTH"])], "sequence": ["deep"]]), samples: samples); check(three(at) == [red, red, black], "the depths \(three(at))") }
   check(SCNTechnique(dictionary: ["passes": [:] as [String: Any], "sequence": ["missing"]]) == nil, "a technique without its pass")
   at = draw(nil); check(three(at) == [red, green, blue], "without one \(three(at))")
+  // Filters of a node: on its own picture, not on what is behind or beside it. What is nearer still covers it.
+  for samples in [SCNAntialiasingMode.none, .multisampling4X] {
+    at = draw(nil, { root in
+      let left = root.childNode(withName: "left", recursively: false)!; left.filters = [CIFilter(name: "CIColorInvert")!]; check((left.clone() as SCNNode).filters?.count == 1, "a clone keeps the filters")
+      let front = SCNNode(geometry: SCNPlane(width: 0.2, height: 0.6)); front.geometry!.firstMaterial!.lightingModel = .constant; front.geometry!.firstMaterial!.diffuse.contents = UIColor.white; front.position = SCNVector3(-0.7, 0, 1); root.addChildNode(front)
+    }, samples: samples)
+    check(three(at) == [[0, 255, 255], green, blue] && at(9, 32) == white, "a filter \(three(at)) \(at(9, 32))")
+  }
+  at = draw(nil, { $0.childNode(withName: "left", recursively: false)!.filters = [CIFilter(name: "CIGaussianBlur", parameters: ["inputRadius": 4])!] }); let edge = at(6, 32); check(edge[0] > 20 && edge[2] > 100 && at(48, 32) == green, "a blur reaches beyond the node \(edge)")
+  // OpenGL's names in a modifier
+  at = draw(nil, { $0.childNode(withName: "left", recursively: false)!.geometry!.firstMaterial!.shaderModifiers = [.fragment: "vec2 uv = gl_FragCoord.xy * u_inverseResolution.xy; _output.color = vec4(uv.x < 0.25 ? 1.0 : 0.0, 1.0, 0.0, 1.0);"] })
+  check(at(10, 32) == [255, 255, 0] && at(22, 32) == green, "places on the screen \(at(10, 32)) \(at(22, 32))")
 }

@@ -3,6 +3,8 @@ public enum SCNMovabilityHint: Int, Sendable { case fixed, movable }
 open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   private var isAdjusting = false
   open var name: String?
+  /// Core Image filters for the picture of the node and what is below it
+  open var filters: [CIFilter]? { didSet { Changes.note() } }
   private var kept: [String: Any] = [:]
   /// Nodes keep any value under any name. The names of their own properties don't change the properties.
   /*override*/ open func setValue(_ value: Any?, forKey key: String) { kept[key] = value }
@@ -192,7 +194,7 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   open class func _simMade() -> Any? { nil }
 #endif
   func take(_ c: SCNNode) {
-    (c.name, c.geometry, c.light, c.camera, c.isHidden, c.castsShadow, c.renderingOrder, c.categoryBitMask, c.constraints) = (name, geometry, light, camera, isHidden, castsShadow, renderingOrder, categoryBitMask, constraints)
+    (c.name, c.geometry, c.light, c.camera, c.isHidden, c.castsShadow, c.renderingOrder, c.categoryBitMask, c.constraints) = (name, geometry, light, camera, isHidden, castsShadow, renderingOrder, categoryBitMask, constraints); c.filters = filters
     c.morpher = morpher?.copy() as? SCNMorpher; c.skinner = skinner
     c.physicsBody = physicsBody?.copy() as? SCNPhysicsBody; c.physicsField = physicsField
     (c.place, c.facing, c.size, c.clear, c.given, c.spun, c.pivoted, c.actions, c.playing) = (place, facing, size, clear, given, spun, pivoted, [], playing)
