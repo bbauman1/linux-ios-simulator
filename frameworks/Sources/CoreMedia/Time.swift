@@ -29,8 +29,6 @@ public struct CMTime: Sendable {
   public var value: CMTimeValue, timescale: CMTimeScale, flags: CMTimeFlags, epoch: CMTimeEpoch
   public init(value: CMTimeValue, timescale: CMTimeScale, flags: CMTimeFlags, epoch: CMTimeEpoch) { self.value = value; self.timescale = timescale; self.flags = flags; self.epoch = epoch }
   public init() { self.init(value: 0, timescale: 0, flags: [], epoch: 0) }
-}
-extension CMTime {
   public init(value: CMTimeValue, timescale: CMTimeScale) { self.init(value: value, timescale: timescale, flags: timescale > 0 ? .valid : [], epoch: 0) }
   public init(seconds: Double, preferredTimescale: CMTimeScale) {
     guard !seconds.isNaN, preferredTimescale > 0 else { self = .invalid; return }
@@ -146,7 +144,6 @@ public func CMTimeMultiplyByRatio(_ t: CMTime, multiplier: Int32, divisor: Int32
   return CMTime(seconds: t.seconds * Double(multiplier) / Double(divisor), preferredTimescale: max(t.timescale, 65536))
 }
 
-#if !SIM_OBJC_RUNTIME
 public struct CMTimeRange: Hashable, Codable, Sendable {
   public var start: CMTime, duration: CMTime
   // Written out, because Swift makes them up only for structures that aren't from C, as this one is for Objective-C.
@@ -156,19 +153,8 @@ public struct CMTimeRange: Hashable, Codable, Sendable {
   public static func == (a: Self, b: Self) -> Bool { a.start == b.start && a.duration == b.duration }
   public func hash(into h: inout Hasher) { h.combine(start); h.combine(duration) }
   public init(start: CMTime, duration: CMTime) { self.start = start; self.duration = duration }
-  public init() { self.init(start: .invalid, duration: .invalid) }
-}
-#else
-extension CMTimeRange: Hashable, Codable {
-  private enum CodingKeys: CodingKey { case start, duration }
-  public init(from decoder: any Decoder) throws { let c = try decoder.container(keyedBy: CodingKeys.self); self.init(start: try c.decode(CMTime.self, forKey: .start), duration: try c.decode(CMTime.self, forKey: .duration)) }
-  public func encode(to encoder: any Encoder) throws { var c = encoder.container(keyedBy: CodingKeys.self); try c.encode(start, forKey: .start); try c.encode(duration, forKey: .duration) }
-  public static func == (a: Self, b: Self) -> Bool { a.start == b.start && a.duration == b.duration }
-  public func hash(into h: inout Hasher) { h.combine(start); h.combine(duration) }
-}
-#endif
-extension CMTimeRange {
   public init(start: CMTime, end: CMTime) { self.init(start: start, duration: end - start) }
+  public init() { self.init(start: .invalid, duration: .invalid) }
   public static let zero = CMTimeRange(start: .zero, duration: .zero), invalid = CMTimeRange()
   public var end: CMTime { start + duration }
   public var isValid: Bool { start.isValid && duration.isValid && duration >= .zero }

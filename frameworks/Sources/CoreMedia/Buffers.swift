@@ -85,13 +85,10 @@ public func CMBlockBufferGetTypeID() -> CFTypeID { 0x434D42 }
 // MARK: Samples
 
 public typealias CMItemIndex = CFIndex
-public struct CMSampleTimingInfo: Sendable {
+public struct CMSampleTimingInfo: Equatable, Sendable {
   public var duration: CMTime, presentationTimeStamp: CMTime, decodeTimeStamp: CMTime
   public init(duration: CMTime, presentationTimeStamp: CMTime, decodeTimeStamp: CMTime) { (self.duration, self.presentationTimeStamp, self.decodeTimeStamp) = (duration, presentationTimeStamp, decodeTimeStamp) }
-  public init() { self = .invalid }
-}
-extension CMSampleTimingInfo: Equatable {
-  public static func == (a: Self, b: Self) -> Bool { a.duration == b.duration && a.presentationTimeStamp == b.presentationTimeStamp && a.decodeTimeStamp == b.decodeTimeStamp }
+  public init() { self.init(duration: .zero, presentationTimeStamp: .zero, decodeTimeStamp: .zero) }
   public static let invalid = Self(duration: .invalid, presentationTimeStamp: .invalid, decodeTimeStamp: .invalid)
   public static func == (a: Self, b: Self) -> Bool { a.duration == b.duration && a.presentationTimeStamp == b.presentationTimeStamp && a.decodeTimeStamp == b.decodeTimeStamp }
 }
