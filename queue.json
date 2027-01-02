@@ -109,6 +109,14 @@
    "title": "iPad: what more apps need, the drawing tools, and the view below the tabs",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9SiLJAcGa4xzzxkXwn6Qq6J)_\n\nFound by building open source iPad apps (OwlLuna, Manicule, Productivity-Pro, Zavala, Gladys, Nextcloud Notes, DevToys and others) without editing them.\n\n**iPad look**\n- The view below the tabs (`bottomAccessory`, `tabViewBottomAccessory`) has Apple's size and place on iOS 27: 64 points high, 20 from the edges, beside the sidebar. SwiftUI had it only on iPhone. Apple's pictures of the test pages are included.\n\n- PencilKit's tools look and stand as in Apple's pictures: a floating bar on iPad, a shelf on iPhones with iOS 18, a round button on iPhones from iOS 26 on.\n\n**Fixed**\n- UIKit views inside SwiftUI follow `scaleEffect`, `rotationEffect`, matrix effects and `allowsHitTesting(false)`.\n- A kept JavaScript function or promise was freed too early and crashed.\n- `tabStops` of a mutable paragraph style can be nil, as Apple declares it.\n- Packages that go through an `NSDataDetector`'s matches with a block compile.\n- Apps with Objective-C: a Core Graphics name was declared twice.\n- SwiftUI: a wheel picker in a scroll view had no height, and on a page it took all the room. It is 216 points high now.\n- `CGPath.intersects` gives the real answer.\n- Undo managers of an app's own that override `registerUndo(withTarget:selector:object:)` are asked.\n- PDF annotations can be archived.\n- `NSRegularExpression.matches` without a range compiles again when the app adds its own version with one.\n\n**New names**\n- JavaScriptCore's C references and deferred promises, `NSTextElementProvider`, `UIViewLayoutRegion.bar(onEdge:)`, pencil tap and squeeze values, font descriptors with features, Spotlight's provider types, `CGBitmapInfo(alpha:component:byteOrder:)`.\n\n**Tests**\n`watched-undo`, `kept-annotations`, a promise kept from outside JavaScript, `moved-places`, the drawing tools, the accessory on an iPad, the wheel's height, settings of search calls.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6qwi5P7MAP5JYpK34N",
    "since": 1798880739.4580536
+  },
+  {
+   "pr": 1000370,
+   "branch": "uikit-bridge/swift-updates",
+   "sha": "8541ade6e1395d8b2d059fe7877bd89b79b9acd0",
+   "title": "The merge check can go back to another version of Swift",
+   "body": "Each machine keeps its test checkout, with the Swift toolchain in it. A test of a branch with a newer Swift leaves that version behind, and the next test without that branch then stops with \"This needs Swift 6.3.3\". The merge script now takes a toolchain away when the version to test needs another one, and setup fetches the right one.\n\nThis comes before the move to Swift 6.4.4. It changes only the merge script, so nobody has to build anything again.\n\nTested: scripts/test-merge.py passes, and a small program with three cases (the same version, a newer one and back). Not tested: a whole check that changes the version, which the Swift 6.4.4 branch does next.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
+   "since": 1798880810.852322
   }
  ],
  "refused": {
@@ -135,8 +143,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798880791.730918,
-  "beat": 1798880791.7309182
+  "since": 1798880814.0786765,
+  "beat": 1798880814.0786767
  },
  "limit": 8,
  "runs": [
@@ -430,7 +438,7 @@
   1000358,
   1000360
  ],
- "last": 1000369,
+ "last": 1000370,
  "pulls": {
   "1000034": 535,
   "1000023": 536,
