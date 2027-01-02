@@ -445,24 +445,25 @@ struct SearchRow: View {
     let search: SearchContent, title: TitleCollapse, isSearching: Bool
     var floats = false, fold: CGFloat = 0
     @Environment(\.usesGlass) private var usesGlass
+    @Environment(\.layoutDirection) private var direction
     var body: some View {
-        let title = title, search = search, _ = title.search = search
+        let title = title, search = search, _ = title.search = search, pace = Animation.search(onGlass: usesGlass)
         HStack(spacing: floats ? 12 : 11) {
             SearchField(search: search, look: floats ? .floating : title.foldsSearch.get() && !isSearching ? .folding(fold) : .bar)
-                .environment(\.focusBinding, Binding(identity: .init(object: title, path: ["focus"]), get: { title.isSearching.get() }, set: { [weak title] value, _ in if value, let title { search.wasUsed?.set(true, transaction: .current); title.isSearching.set(true, transaction: .current); title.search?.isPresented?.wrappedValue = true } }))
+                .environment(\.focusBinding, Binding(identity: .init(object: title, path: ["focus"]), get: { title.isSearching.get() }, set: { [weak title] value, _ in if value, let title { search.wasUsed?.set(true, transaction: .current); withAnimation(pace) { title.isSearching.set(true, transaction: .current) }; title.search?.isPresented?.wrappedValue = true } }))
             if isSearching {
-                let cancel: @MainActor () -> Void = { search.text.wrappedValue = ""; title.isSearching.set(false, transaction: .current); search.isPresented?.wrappedValue = false }
+                let cancel: @MainActor () -> Void = { search.text.wrappedValue = ""; withAnimation(pace) { title.isSearching.set(false, transaction: .current) }; search.isPresented?.wrappedValue = false }
                 if usesGlass {
                     Button(action: cancel) { Image(systemName: "xmark").font(.system(size: 20, weight: .semibold)).accessibilityLabel(floats ? "close" : "Close") }.tint(Color.primary)
                         .frame(width: floats ? 48 : 44, height: floats ? 48 : 44).barButtonGlass()
-                } else { Button(action: cancel) { Text(verbatim: "Cancel") } }
+                } else { Button(action: cancel) { Text(verbatim: "Cancel") }.transition(.offset(x: direction == .rightToLeft ? -64 : 64).combined(with: .opacity)) }
             }
         }
         // An app can start and end the search too.
         .onChange(of: search.isPresented?.wrappedValue, initial: true) { _, wanted in
             guard let wanted, wanted != title.isSearching.current else { return }
             if wanted { search.wasUsed?.set(true, transaction: .current) }
-            withAnimation(.spring(response: 0.35, dampingFraction: 1)) { title.isSearching.set(wanted, transaction: .current) }
+            withAnimation(pace) { title.isSearching.set(wanted, transaction: .current) }
         }
     }
 }
@@ -837,6 +838,7 @@ struct NavigationBar: View {
             .frame(height: isInSheet && !usesGlass ? 56 : isPad ? 50 : 44)
             .frame(height: topTabsHeight > 0 && !usesGlass ? topTabsHeight : nil, alignment: .top)
             .padding(EdgeInsets(top: usesGlass && isInSheet ? (isWide ? 10 : 16) : 0, leading: 0, bottom: usesGlass ? 10 : 0, trailing: 0))
+            .transition(usesGlass ? .opacity : .beforeSearch)
             }
             if isLarge, collapsed < titleHeight - 1, let title = bar.title {
                 // Measured on iOS 27.2. The subtitle reaches into the title's line.
@@ -855,10 +857,12 @@ struct NavigationBar: View {
                     .frame(height: collapsed > 0 ? titleHeight - collapsed : (isWide || hasWindowButtons) && !typeSize.isAccessibilitySize ? titleHeight : nil, alignment: .bottom).clipped()
                     // It comes down with a page that is pulled down.
                     .offset(y: search.pull.get())
+                    .transition(usesGlass ? .opacity : .beforeSearch)
             }
             if let content = bar.search, !floats, !hasInlineSearch, fold < search.searchHeight {
                 // Searching replaces the title and buttons until Cancel.
                 SearchRow(search: content, title: search, isSearching: isSearching, fold: fold)
+                .geometryGroup()  // The button that comes in stays level with the field.
                 .padding(usesGlass ? EdgeInsets(top: 0, leading: 16, bottom: min(10, search.searchHeight - fold), trailing: 16) : EdgeInsets(top: isSearching ? isWide ? 7 : 8 + 2 / 3 : 1, leading: isWide ? margin : 16, bottom: isSearching ? 7 + 1 / 3 : 15, trailing: isWide ? margin : 16))
                 .offset(y: isSearching ? 0 : search.pull.get())
                 .barElement(isSearching ? nil : .search)

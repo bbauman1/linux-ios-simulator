@@ -122,6 +122,8 @@ extension Animation {
     static func push(onGlass: Bool) -> Animation { onGlass ? .spring(response: 2 * .pi / 22, dampingFraction: 1) : .present }
     /// Rows of a list, whatever animation the app asks for. Measured on iOS 18.0 and 27.2.
     static func rows(onGlass: Bool) -> Animation { onGlass ? .spring(response: 0.3, dampingFraction: 1) : .easeInOut(duration: 0.3) }
+    /// A search field that opens or closes. Measured on iOS 18.0, and an estimate on glass.
+    static func search(onGlass: Bool) -> Animation { onGlass ? .spring(response: 0.35, dampingFraction: 1) : .easeInOut(duration: 0.3) }
     /// An estimate by eye.
     static let snap = Animation.spring(response: 0.39, dampingFraction: 1)
     static let sheetTurnsSolid = Animation.easeInOut(duration: 0.3)
@@ -134,4 +136,8 @@ extension Animation {
     static let submenu = Animation.spring(response: 2 * .pi / 15.5, dampingFraction: 0.85), submenuDim = Animation.spring(response: 2 * .pi / 15.5, dampingFraction: 1).delay(0.13)
     /// A view with a context menu grows while a finger rests on it. Measured on both.
     static let rest = Animation.spring(response: 2 * .pi / 8, dampingFraction: 1)
+}
+extension AnyTransition {
+    /// The title and buttons of a bar are gone long before its search field has taken their place. That they come back as late is a guess.
+    static var beforeSearch: AnyTransition { .asymmetric(insertion: .opacity.animation(.linear(duration: 0.07).delay(0.23)), removal: .opacity.animation(.linear(duration: 0.07))) }
 }
