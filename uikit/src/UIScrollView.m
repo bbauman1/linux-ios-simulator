@@ -661,4 +661,5 @@ static const char kVeils;
   [SIMAnimationState pop];
   if (_dragging || _decelerating || _animating) [self simShowBarsFor:0.4];
 }
+- (void)dealloc {}  // its own, for apps that swap it
 @end

@@ -2055,6 +2055,7 @@ static const char kAsksForTools;
     u.simDim = 1;
   } completion:^(BOOL f) { [self.tabBarController simSettleBar]; [u removeFromSuperview]; below.simInTransition = NO; [below simEndDisappear]; }];
 }
+- (void)dealloc {}  // its own, for apps that swap it
 @end
 
 @implementation UIViewController (UINavigationControllerItem)

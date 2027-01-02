@@ -20,6 +20,8 @@ static CGPoint ConvertPoint(CGPoint p, UIView *from, UIView *to) { return Conver
   - (CGRect)convertRect:(CGRect)r fromCoordinateSpace:(id<UICoordinateSpace>)s { return Convert(r, ViewOf(s), me); }
 @implementation UIView (UICoordinateSpace)
 SPACE(self)
+- (id<UICoordinateSpace>)coordinateSpace { return self; }
+- (NSArray *)focusItemsInRect:(CGRect)r { return @[]; }
 @end
 @implementation UIScreen (UICoordinateSpace)
 SPACE(nil)
@@ -27,7 +29,6 @@ SPACE(nil)
 - (id<UICoordinateSpace>)fixedCoordinateSpace { return self; }
 @end
 @implementation UIWindow (UIWindowConversion)
-- (id<UICoordinateSpace>)coordinateSpace { return self; }
 - (CGPoint)convertPoint:(CGPoint)p toWindow:(UIWindow *)w { return ConvertPoint(p, self, w); }
 - (CGPoint)convertPoint:(CGPoint)p fromWindow:(UIWindow *)w { return ConvertPoint(p, w, self); }
 - (CGRect)convertRect:(CGRect)r toWindow:(UIWindow *)w { return Convert(r, self, w); }

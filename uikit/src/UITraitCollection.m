@@ -75,6 +75,7 @@ ONLY(traitCollectionWithDisplayGamut, UIDisplayGamut, displayGamut, @(v))
 ONLY(traitCollectionWithForceTouchCapability, UIForceTouchCapability, forceTouchCapability, @(v))
 ONLY(traitCollectionWithAccessibilityContrast, UIAccessibilityContrast, accessibilityContrast, @(v))
 ONLY(traitCollectionWithLegibilityWeight, UILegibilityWeight, legibilityWeight, @(v))
+ONLY(traitCollectionWithImageDynamicRange, UIImageDynamicRange, imageDynamicRange, @(v))
 + (UITraitCollection *)traitCollectionWithTraitsFromCollections:(NSArray<UITraitCollection *> *)a {
   NSMutableDictionary *d = [NSMutableDictionary new];
   for (UITraitCollection *t in a) [d addEntriesFromDictionary:t.simSpecified];
@@ -110,6 +111,7 @@ GET(UIDisplayGamut, displayGamut, integerValue, UIDisplayGamutP3, UIDisplayGamut
 GET(UIForceTouchCapability, forceTouchCapability, integerValue, UIForceTouchCapabilityUnavailable, UIForceTouchCapabilityUnknown)
 GET(UIAccessibilityContrast, accessibilityContrast, integerValue, UIAccessibilityContrastNormal, UIAccessibilityContrastUnspecified)
 GET(UILegibilityWeight, legibilityWeight, integerValue, UILegibilityWeightRegular, UILegibilityWeightUnspecified)
+GET(UIImageDynamicRange, imageDynamicRange, integerValue, UIImageDynamicRangeStandard, UIImageDynamicRangeUnspecified)
 GET(UITabAccessoryEnvironment, tabAccessoryEnvironment, integerValue, UITabAccessoryEnvironmentNone, UITabAccessoryEnvironmentUnspecified)
 - (BOOL)hasDifferentColorAppearanceComparedToTraitCollection:(UITraitCollection *)o {
   return !o || o.userInterfaceStyle != _userInterfaceStyle || o.userInterfaceLevel != _userInterfaceLevel || o.accessibilityContrast != self.accessibilityContrast;
