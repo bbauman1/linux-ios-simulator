@@ -55,6 +55,8 @@ static id Value(id v, SEL getter) {
 // What an app set on a view itself counts more than the appearance. It shows as a difference from a new view of the same class of UIKit.
 static BOOL SetByApp(UIView *v, NSInvocation *i, Class c) {
   if (i.methodSignature.numberOfArguments != 3 || ![v isKindOfClass:[UIView class]]) return NO;
+  // What lies in a control with a tint of its own keeps that one when the app gives all views a tint.
+  if (c == [UIView class] && sel_isEqual(i.selector, @selector(setTintColor:)) && [v.superview isKindOfClass:[UIControl class]] && (v.simSetTint || v.superview.simSetTint)) return YES;
   // Cells, and what lies in controls, get values from UIKit too.
   if ([v isKindOfClass:[UITableViewCell class]] || [v isKindOfClass:[UICollectionReusableView class]] || [v isKindOfClass:[UITableViewHeaderFooterView class]] || [v.superview isKindOfClass:[UIControl class]]) return NO;
   if ([v isKindOfClass:[UINavigationBar class]] || [v isKindOfClass:[UITabBar class]] || [v isKindOfClass:[UIToolbar class]]) return NO;

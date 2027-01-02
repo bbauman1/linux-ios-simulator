@@ -204,6 +204,11 @@ typedef NS_ENUM(NSInteger, UIBarButtonItemVisibilityPriority) { UIBarButtonItemV
 /// Which items go into the overflow menu first. Kept for the app: our bars have no such menu.
 @property(nonatomic) UIBarButtonItemVisibilityPriority visibilityPriority;
 @end
+typedef NS_ENUM(NSInteger, UIBarContainerBehavior) { UIBarContainerBehaviorAutomatic, UIBarContainerBehaviorLocal };
+@interface UINavigationController (UIBarContainerBehavior)
+/// Kept for the app. Every navigation controller here draws a bar of its own, which is what `local` asks for.
+@property(nonatomic) UIBarContainerBehavior barContainerBehavior;
+@end
 
 #pragma mark Parts of a view to lay out in
 typedef NS_ENUM(NSInteger, UIViewLayoutRegionAdaptivityAxis) { UIViewLayoutRegionAdaptivityAxisNone, UIViewLayoutRegionAdaptivityAxisHorizontal, UIViewLayoutRegionAdaptivityAxisVertical } NS_SWIFT_NAME(UIViewLayoutRegion.AdaptivityAxis);

@@ -135,6 +135,7 @@ NSString *SIMSpokenSymbol(UIImage *image);  // for buttons without a name
 @property(class, nonatomic, readonly) CGFloat width;
 @property(nonatomic) BOOL covers;  // lies over the page
 - (void)showTabs:(NSArray<UITab *> *)tabs selected:(UITab *)selected;
+- (void)simForget;  // makes the rows again next time, also where the tabs are the same
 @property(nonatomic, weak) UITabBarController *owner;
 - (void)simEnds;  // the views above, below and at the bottom changed
 - (void)simScrollTo:(CGFloat)y animated:(BOOL)animated;
