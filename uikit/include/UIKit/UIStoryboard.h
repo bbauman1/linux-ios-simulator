@@ -20,11 +20,6 @@ typedef __kindof UIViewController *_Nullable (^UIStoryboardViewControllerCreator
 @property(nonatomic, readonly) __kindof UIViewController *destinationViewController NS_SWIFT_NAME(destination);
 - (void)perform;
 @end
-/// From before iOS 9. The popover is nil here: the segue presents the controller itself.
-@class UIPopoverController;
-@interface UIStoryboardPopoverSegue : UIStoryboardSegue
-@property(nullable, nonatomic, strong, readonly) UIPopoverController *popoverController;
-@end
 
 @interface UIViewController (UIStoryboard)
 @property(nullable, nonatomic, readonly, strong) UIStoryboard *storyboard;

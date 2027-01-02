@@ -25,6 +25,7 @@ final class SafeAreaInsetNode<Content: View, Bar: View>: Node {
     }
 }
 final class SafeAreaInsetItem: UnaryItem {
+    override func findDrawnIDs(_ ids: inout [Int]) -> Bool { false }
     let bar: LayoutItem?, edge: VerticalEdge, alignment: HorizontalAlignment, spacing: CGFloat, fades: Bool
     init(_ base: LayoutItem, id: Int, env: EnvironmentValues, bar: LayoutItem?, edge: VerticalEdge, alignment: HorizontalAlignment, spacing: CGFloat, fades: Bool) {
         (self.bar, self.edge, self.alignment, self.spacing, self.fades) = (bar, edge, alignment, spacing, fades)
@@ -95,6 +96,7 @@ final class SideInsetNode<Content: View, Bar: View>: Node {
     }
 }
 final class SideInsetItem: UnaryItem {
+    override func findDrawnIDs(_ ids: inout [Int]) -> Bool { false }
     let bar: LayoutItem?, edge: HorizontalEdge, alignment: VerticalAlignment, spacing: CGFloat
     init(_ base: LayoutItem, id: Int, env: EnvironmentValues, bar: LayoutItem?, edge: HorizontalEdge, alignment: VerticalAlignment, spacing: CGFloat) {
         (self.bar, self.edge, self.alignment, self.spacing) = (bar, edge, alignment, spacing)

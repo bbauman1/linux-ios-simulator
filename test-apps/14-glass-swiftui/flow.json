@@ -66,6 +66,7 @@
     { "args": ["-page", "turned"], "steps": [{ "shot": "turned" }] },
     { "args": ["-page", "tilted"], "steps": [{ "shot": "tilted" }] },
     { "args": ["-page", "controls-on-glass"], "steps": [{ "shot": "controls-on-glass" }] },
+    { "args": ["-page", "grays-on-materials"], "steps": [{ "shot": "grays-on-materials" }] },
     { "args": ["-page", "faded"], "steps": [{ "shot": "faded" }] },
     { "args": ["-page", "accent", "-accent", "orange"], "steps": [{ "shot": "accent-orange" }] },
     { "args": ["-page", "accent", "-accent", "green"], "steps": [{ "shot": "accent-green" }] },

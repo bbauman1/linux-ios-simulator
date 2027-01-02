@@ -5,6 +5,13 @@ import Testing
 private let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Boards").path
 
 @Suite struct NibTests {
+    /// Launch screens with large pictures inside them
+    @Test func readsStoryboardsWithPictures() {
+        let picture = Data("<mutableData key=\"keyedArchiveRepresentation\">\n".utf8) + Data(repeating: 65, count: 11_000_000) + Data("</mutableData>".utf8)
+        let tree = XMLTree.parse(XMLTree.withoutPictures(Data("<document><image>".utf8) + picture + Data("</image><a/></document>".utf8)))
+        #expect(tree?.children.map(\.name) == ["image", "a"])
+    }
+
     /// Compiles the contents of a XIB's view.
     private func view(_ xml: String, attributes: String = "") throws -> (NibValue, [Diagnostic]) {
         let path = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).xib").path
