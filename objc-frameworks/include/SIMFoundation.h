@@ -19,6 +19,9 @@
 #ifndef __deprecated_msg
 #define __deprecated_msg(msg) __attribute__((__deprecated__(msg)))
 #endif
+#ifndef __deprecated_enum_msg
+#define __deprecated_enum_msg(msg) __attribute__((__deprecated__(msg)))
+#endif
 #ifndef DEPRECATED_ATTRIBUTE
 #define DEPRECATED_ATTRIBUTE __attribute__((__deprecated__))
 #define DEPRECATED_MSG_ATTRIBUTE(msg) __attribute__((__deprecated__(msg)))
