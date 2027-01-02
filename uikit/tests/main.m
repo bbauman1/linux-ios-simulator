@@ -12151,6 +12151,20 @@ static void TestMovingAnimatedLayers(void) {
   [c removeFromSuperlayer];
   SIMHostAdvance(0.02);
   CHECK(![c animationForKey:@"fade"]);
+  // Animations that are meant to stay come back with their layer: a paused one, as Lottie's pictures, one that has ended, and one without an end.
+  UIView *row = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 50, 50)]; [w addSubview:row];
+  CALayer *paused = [CALayer layer], *ended = [CALayer layer], *turning = [CALayer layer];
+  for (CALayer *l in @[ paused, ended, turning ]) [row.layer addSublayer:l];
+  fade.removedOnCompletion = NO; fade.fillMode = kCAFillModeBoth;
+  paused.speed = 0; [paused addAnimation:fade forKey:@"stay"]; paused.timeOffset = 2.5;
+  fade.duration = 0.05; [ended addAnimation:fade forKey:@"stay"]; ended.opacity = 0;
+  fade.repeatCount = INFINITY; [turning addAnimation:fade forKey:@"stay"];
+  fade.removedOnCompletion = YES; [turning addAnimation:fade forKey:@"passes"];
+  SIMHostAdvance(0.1);
+  NEAR(paused.presentationLayer.opacity, 0.5, 0.01);
+  for (int i = 0; i < 2; i++) { [row removeFromSuperview]; SIMHostAdvance(0.1); [w addSubview:row]; SIMHostAdvance(0.05); }
+  NEAR(paused.presentationLayer.opacity, 0.5, 0.01); NEAR(ended.presentationLayer.opacity, 1, 0.01);
+  CHECK([paused animationForKey:@"stay"] && [ended animationForKey:@"stay"] && [turning.animationKeys isEqual:@[ @"stay" ]], "%@", turning.animationKeys);
   w.hidden = YES;
 }
 static void TestGraphicsValuesByName(void) {
