@@ -793,6 +793,11 @@ final class Rewriter: SyntaxVisitor {
         }
         return nil
     }
+    override func visit(_ n: ForStmtSyntax) -> SyntaxVisitorContinueKind {
+        // `for key in keys as [AnyObject]`
+        if let name = n.pattern.as(IdentifierPatternSyntax.self), n.sequence.trimmedDescription.hasSuffix(" as [AnyObject]") { objects.insert(name.identifier.text) }
+        return .visitChildren
+    }
     /// Whether the function around it has nothing but objects of any class as parameters.
     private func comparesObjects(_ n: some SyntaxProtocol) -> Bool {
         var p = n.parent
