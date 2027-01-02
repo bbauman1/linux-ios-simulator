@@ -34,7 +34,10 @@ SWIFT_MEMBERS = {"UIResponder": [
     "/// Kept by the Swift object, so only objects of the app's own classes are sure to keep it.",
     "open var userActivity: NSUserActivity?",
     "open func restoreUserActivityState(_ activity: NSUserActivity) {}",
-    "open func updateUserActivityState(_ activity: NSUserActivity) {}"]}
+    "open func updateUserActivityState(_ activity: NSUserActivity) {}",
+    "/// What a Paste button hands to its target, and Command-V to a responder with a `pasteConfiguration`.",
+    "open func paste(itemProviders: [NSItemProvider]) {}",
+    "open func canPaste(_ itemProviders: [NSItemProvider]) -> Bool { _takes(itemProviders) }"]}
 # The same for protocols: the requirement and what happens in an app that leaves it out
 PROTOCOL_MEMBERS = {
     "UISceneDelegate": [("func scene(_ scene: UIScene, continue userActivity: NSUserActivity)", "SIMIgnoreLink()"), ("func scene(_ scene: UIScene, didUpdate userActivity: NSUserActivity)", "")],

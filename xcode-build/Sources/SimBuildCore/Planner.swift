@@ -781,7 +781,7 @@ public final class Planner {
         // The compiler that knows Objective-C leaves it only little, such as casts to and from CTFont.
         let onlyCasts = toolchain.sourceRewriter.contains("--only-casts")
         let rewrites = simulated && !toolchain.sourceRewriter.isEmpty && sources.contains {
-            !$0.hasPrefix(layout.derived + "/") && (onlyCasts ? notes.isTrue("needs rewriter with interop", about: $0, ToolSteps.needsRewriterWithInterop) : notes.isTrue("needs rewriter", about: $0, ToolSteps.needsRewriter))
+            !$0.hasPrefix(layout.derived + "/") && (onlyCasts ? notes.isTrue("needs rewriter with interop or for own names", about: $0, ToolSteps.needsRewriterWithInterop) : notes.isTrue("needs rewriter", about: $0, ToolSteps.needsRewriter))
         }
         arguments += wholeModule ? ["-whole-module-optimization", "-num-threads", "4"] : ["-incremental", "-enable-batch-mode"]
         // Otherwise a lone file is treated as a script.

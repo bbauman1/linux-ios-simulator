@@ -230,7 +230,7 @@ def build(n):
         t = t.replace('  public static func new() -> Self {', '  override public class func new() -> Self {')
         t = re.sub(r'@_specialize\(where T == \w+\) ?', '', t) # The compiler stops on some of these. The optimizer makes the versions that are called by itself.
         t = re.sub(r'\b(FoundationAdditions|FoundationNetworking|Glibc)\.(?=\w)', 'Foundation.', re.sub(r'^import Glibc$', 'import Foundation', t, flags=re.M))
-        t = re.sub(r'\b(?:Foundation\.)?(SOCK_(?:STREAM|DGRAM|RAW|SEQPACKET|RDM))\.rawValue\b', r'\1', t)  # numbers in this Foundation, as in Apple's
+        t = re.sub(r'\b(?:Foundation\.)?(SOCK_(?:STREAM|DGRAM|RAW|SEQPACKET|RDM))\.rawValue\b', r'UInt32(\1)', t)  # numbers in this Foundation, as in Apple's
         t = t if n in SHARED else subclassed(n, t)
         if n in OBJC and f.endswith('/Rest.swift'): t = re.sub(r'^extension (?=(\w+) )', lambda m: '@nonobjc extension ' if m[1] in classes else m[0], t, flags=re.M)  # names for Swift that do nothing
         if t != s: open(f, 'w').write(t)
@@ -245,7 +245,7 @@ def build(n):
         *linked(objc), *linked(extra), *files], stdout=log, stderr=log)
     if r.returncode == 0 and n == 'MapKit':   # Apps see it without the word required, which Apple's doesn't ask for.
         seen = subprocess.run([f'{fw}/scripts/mapkit-interface.sh', d + '-seen', *files], check=True, capture_output=True, text=True).stdout.split('\n')[:-1]
-        r = subprocess.run([*common, '-module-name', n, '-module-link-name', 'swift' + n, '-emit-module-path', f'{inc}/{n}.swiftmodule', '-Xfrontend', '-disable-cross-import-overlays', *linked(w for w in extra if not w.endswith(('.o', '.a'))), *seen], stdout=log, stderr=log)
+        r = subprocess.run([*common, '-module-name', n, '-module-link-name', 'swift' + n, '-emit-module-path', f'{inc}/{n}.swiftmodule', '-Xfrontend', '-disable-cross-import-overlays', *(w for w in objc if w == '-import-underlying-module' or w.endswith('.swift')), *linked(w for w in extra if not w.endswith(('.o', '.a'))), *seen], stdout=log, stderr=log)
     if r.returncode == 0: finish()
     cross = f'{fw}/modules/{n}.swiftcrossimport'
     if r.returncode == 0 and os.path.isdir(cross): shutil.copytree(cross, f'{inc}/{n}.swiftcrossimport', dirs_exist_ok=True)

@@ -364,6 +364,18 @@ static __weak UIView *gWantsFocus;
   if (gWantsFocus == self) gWantsFocus = nil;
   return [super resignFirstResponder];
 }
+// A window that is released tells its page that it disappears, also when it was hidden or without a scene before, and the page's view has no
+// window any more by then. Measured on iOS 18.0 and 27.2.
+static BOOL gWindowGone;
+- (void)simLeaveReleasedWindow:(UIViewController *)page {
+  _superview = nil;  // nothing may hold on to a window that is going away
+  [_layer removeFromSuperlayer];
+  gWindowGone = YES;
+  [self simSetWindow:nil];
+  gWindowGone = NO;
+  [page simBeginDisappear:NO];
+  [page simEndDisappear];
+}
 - (void)simSetWindow:(UIWindow *)w {
   _window = w;
   if (w && gWantsFocus == self) SIMAfterLayout(^{
@@ -377,7 +389,7 @@ static __weak UIView *gWantsFocus;
   [self simCheckSafeArea];
   for (UIView *v in [_subviews copy]) [v simSetWindow:w];
   UIViewController *vc = self.simViewController;
-  if (!vc) return;
+  if (!vc || gWindowGone) return;
   SIMAfterLayout(^{
     if (vc.simInTransition || (vc.parentViewController && !vc.parentViewController.shouldAutomaticallyForwardAppearanceMethods)) return;
     if (w) [vc simEndAppear]; else [vc simEndDisappear];

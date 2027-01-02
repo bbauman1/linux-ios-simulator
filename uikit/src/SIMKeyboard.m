@@ -842,7 +842,7 @@ static CGFloat HeightOf(UIView *v, CGFloat fallback) {
 }
 // The height that the constraints inside a bar ask for. It is asked every frame, so it is worked out only when something changed.
 static CGFloat FittingHeight(UIView *v) {
-  static __weak UIView *last, *lastWindow; static NSUInteger changes; static CGFloat width, height;
+  static __weak UIView *last; static __weak UIView *lastWindow; static NSUInteger changes; static CGFloat width, height;
   CGFloat w = UIScreen.mainScreen.bounds.size.width;
   if (last == v && lastWindow == v.window && changes == v.simLayoutChanges && width == w) return height;
   height = [v systemLayoutSizeFittingSize:CGSizeMake(w, 0) withHorizontalFittingPriority:UILayoutPriorityRequired verticalFittingPriority:UILayoutPriorityFittingSizeLevel].height;
