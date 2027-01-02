@@ -404,7 +404,7 @@ extension AVCaptureResolvedPhotoSettings {
   public var rawPhotoDimensions: CMVideoDimensions { CMVideoDimensions() }
   public var previewDimensions: CMVideoDimensions { CMVideoDimensions() }
   public var embeddedThumbnailDimensions: CMVideoDimensions { CMVideoDimensions() }
-  public var livePhotoMovieDimensions: CMVideoDimensions { CMVideoDimensions() }
+  public var livePhotoMovieDimensions: CMVideoDimensions { _simKept(self, "film") ?? CMVideoDimensions() }
   public var deferredPhotoProxyDimensions: CMVideoDimensions { CMVideoDimensions() }
   public var photoProcessingTimeRange: CMTimeRange { CMTimeRange(start: .zero, duration: CMTime(value: 1, timescale: 2)) }
 }

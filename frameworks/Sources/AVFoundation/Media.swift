@@ -58,7 +58,7 @@ enum Media {
     r.tags = (format?["tags"] as? [String: String]) ?? [:]
     r.tracks = streams.compactMap { s in
       let kind: AVMediaType
-      switch s["codec_type"] as? String { case "video": kind = .video; case "audio": kind = .audio; case "subtitle": kind = .text; default: return nil }
+      switch s["codec_type"] as? String { case "video": kind = .video; case "audio": kind = .audio; case "subtitle": kind = .text; case "data" where s["codec_tag_string"] as? String == "mebx": kind = .metadata; default: return nil }
       if (s["disposition"] as? [String: Any]).map({ number($0["attached_pic"]) == 1 }) == true { return nil }  // an album cover
       let turn = (s["side_data_list"] as? [[String: Any]])?.lazy.compactMap { $0["rotation"] }.first.map { Int(number($0)) } ?? 0
       let rate = (s["avg_frame_rate"] as? String)?.split(separator: "/").compactMap { Double($0) } ?? []

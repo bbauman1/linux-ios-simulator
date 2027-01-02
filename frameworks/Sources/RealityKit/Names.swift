@@ -1362,31 +1362,6 @@ extension PhotogrammetrySample { public struct Camera: Identifiable, @unchecked 
   public init(session: ObjectCaptureSession) {  }
   init() {}
 }
-@MainActor open class ObjectCaptureSession: NSObject, @unchecked Sendable {
-  public static var isSupported: Bool { false }
-  open var feedback: Set<ObjectCaptureSession.Feedback> = []
-  open var isPaused: Bool = false
-  open var state: ObjectCaptureSession.CaptureState = .capturing
-  open var cameraTracking: ObjectCaptureSession.Tracking = .normal
-  private var _configuration: ObjectCaptureSession.Configuration?; open var configuration: ObjectCaptureSession.Configuration { get { _configuration ?? .init() } set { _configuration = newValue } }
-  open var isAutoCaptureEnabled: Bool = false
-  open var shouldPlayHaptics: Bool = false
-  open var maximumNumberOfInputImages: Int = 0
-  open var canRequestImageCapture: Bool = false
-  open var numberOfShotsTaken: Int = 0
-  open var userCompletedScanPass: Bool = false
-  open func cancel() {  }
-  open func finish() {  }
-  open func pause() {  }
-  open func requestImageCapture() {  }
-  open func resume() {  }
-  open func startCapturing() {  }
-  open func start(imagesDirectory: URL, configuration: ObjectCaptureSession.Configuration) {  }
-  open func startDetecting() -> Bool { false }
-  open func resetDetection() -> Bool { false }
-  open func beginNewScanPass() {  }
-  open func beginNewScanPassAfterFlip() {  }
-}
 extension ObjectCaptureSession { public enum Feedback: Sendable {
   case environmentLowLight
   case environmentTooDark
@@ -1398,7 +1373,7 @@ extension ObjectCaptureSession { public enum Feedback: Sendable {
   case outOfFieldOfView
   case overCapturing
 } }
-extension ObjectCaptureSession { public enum Tracking: Sendable {
+extension ObjectCaptureSession { public enum Tracking: Hashable, Sendable {
   case limited(reason: ObjectCaptureSession.Tracking.Reason)
   case normal
   case notAvailable
@@ -1414,15 +1389,6 @@ extension ObjectCaptureSession { public struct Configuration: @unchecked Sendabl
   public var isOverCaptureEnabled: Bool = false
   public init() {  }
 } }
-extension ObjectCaptureSession { public enum CaptureState: Sendable, Equatable {
-  public static func == (a: Self, b: Self) -> Bool { String(describing: a) == String(describing: b) }
-  case capturing
-  case completed
-  case detecting
-  case finishing
-  case initializing
-  case ready
-} }
 extension ObjectCaptureSession { public enum Error: Swift.Error, Sendable {
   case cancelled
   case directoryNotEmpty(URL)
@@ -1430,12 +1396,6 @@ extension ObjectCaptureSession { public enum Error: Swift.Error, Sendable {
   case sensorFailed
   case trackingFailed
   public var localizedDescription: String { "" }
-} }
-extension ObjectCaptureSession { public struct Updates: @unchecked Sendable {
-  init() {}
-} }
-extension ObjectCaptureSession.Updates { public struct Iterator: @unchecked Sendable {
-  init() {}
 } }
 @MainActor public struct ObjectCapturePointCloudView: @unchecked Sendable {
   public init(session: ObjectCaptureSession) {  }
