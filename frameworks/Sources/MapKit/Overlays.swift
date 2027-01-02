@@ -5,6 +5,23 @@ import UIKit
 
 // What goes on a map: annotations, shapes, and the views and renderers that draw them.
 
+#if SIM_OBJC_RUNTIME
+@objc public protocol MKAnnotation: NSObjectProtocol {
+  var coordinate: CLLocationCoordinate2D { get }
+  @objc optional var title: String? { get }
+  @objc optional var subtitle: String? { get }
+}
+extension MKAnnotation {
+  var heading: String? { title ?? nil }
+  var details: String? { subtitle ?? nil }
+}
+@objc public protocol MKOverlay: MKAnnotation {
+  var boundingMapRect: MKMapRect { get }
+  @objc(intersectsMapRect:) optional func intersects(_ mapRect: MKMapRect) -> Bool
+  @objc optional func canReplaceMapContent() -> Bool
+}
+extension MKOverlay { var hidesMap: Bool { canReplaceMapContent?() ?? false } }
+#else
 /// In Apple's Objective-C protocol the titles are optional members, so reading one through `any MKAnnotation` gives `String??`,
 /// while a class of the app declares a plain `String?`. Two protocols give both.
 public protocol _MKTitled {
@@ -37,10 +54,12 @@ public protocol MKOverlay: MKAnnotation {
 extension MKOverlay {
   public func intersects(_ mapRect: MKMapRect) -> Bool { boundingMapRect.intersects(mapRect) }
   public func canReplaceMapContent() -> Bool { false }
+  var hidesMap: Bool { canReplaceMapContent() }
 }
+#endif
 
 /*@objc(MKShape)*/ open class MKShape: NSObject, @unchecked Sendable {
-  open var title: String?, subtitle: String?
+  /*@objc*/ open var title: String?, subtitle: String?
   public override init() {}
 }
 /*@objc(MKPointAnnotation)*/ open class MKPointAnnotation: MKShape, MKAnnotation, @unchecked Sendable {
@@ -83,8 +102,8 @@ extension MKOverlay {
   open func getCoordinates(_ target: UnsafeMutablePointer<CLLocationCoordinate2D>, range: NSRange) {
     for i in 0..<range.length { target[i] = places[range.location + i] }
   }
-  open var coordinate: CLLocationCoordinate2D { MKMapPoint(x: boundingMapRect.midX, y: boundingMapRect.midY).coordinate }
-  open var boundingMapRect: MKMapRect {
+  /*@objc*/ open var coordinate: CLLocationCoordinate2D { MKMapPoint(x: boundingMapRect.midX, y: boundingMapRect.midY).coordinate }
+  /*@objc*/ open var boundingMapRect: MKMapRect {
     places.map(MKMapPoint.init).reduce(.null) { $0.union(MKMapRect(origin: $1, size: .init())) }
   }
 }
@@ -452,7 +471,7 @@ public struct MKAnnotationViewZPriority: RawRepresentable, Hashable, Sendable {
 /// `type.init(annotation:reuseIdentifier:)` in an app. simrewrite puts this there.
 @MainActor public func _simMake<T: MKAnnotationView>(_ type: T.Type, annotation: (any MKAnnotation)?, reuseIdentifier: String?) -> T { type.init(annotation: annotation, reuseIdentifier: reuseIdentifier) }
 /*@objc(MKAnnotationView)*/ @preconcurrency @MainActor open class MKAnnotationView: UIView {
-  public enum DragState: UInt, Sendable { case none, starting, dragging, canceling, ending }
+  /*@objc(MKAnnotationViewDragState)*/ public enum DragState: UInt, Sendable { case none, starting, dragging, canceling, ending }
   public enum CollisionMode: Int, Sendable { case rectangle, circle, none }
   open var annotation: (any MKAnnotation)?
   /// The view of the cluster that this one is hidden in.

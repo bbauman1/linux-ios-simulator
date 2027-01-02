@@ -4,7 +4,7 @@ import FoundationAdditions
 @_exported import UIKit
 
 public enum MKMapType: UInt, Sendable { case standard, satellite, hybrid, satelliteFlyover, hybridFlyover, mutedStandard }
-public enum MKUserTrackingMode: Int, Sendable { case none, follow, followWithHeading }
+/*@objc*/ public enum MKUserTrackingMode: Int, Sendable { case none, follow, followWithHeading }
 public enum MKOverlayLevel: Int, Sendable { case aboveRoads, aboveLabels }
 
 /*@objc(MKMapConfiguration)*/ open class MKMapConfiguration: NSObject, @unchecked Sendable {
@@ -61,6 +61,63 @@ public let MKMapCameraZoomDefault: CLLocationDistance = -1
   public convenience init?(coordinateRegion region: MKCoordinateRegion) { self.init(mapRect: region.mapRect) }
 }
 
+#if SIM_OBJC_RUNTIME
+@objc @preconcurrency @MainActor public protocol MKMapViewDelegate: NSObjectProtocol {
+  @objc(mapView:viewForAnnotation:) optional func mapView(_ mapView: MKMapView, viewFor annotation: any MKAnnotation) -> MKAnnotationView?
+  @objc(mapView:rendererForOverlay:) optional func mapView(_ mapView: MKMapView, rendererFor overlay: any MKOverlay) -> MKOverlayRenderer
+  @objc(mapView:didAddAnnotationViews:) optional func mapView(_ mapView: MKMapView, didAdd views: [MKAnnotationView])
+  @objc(mapView:didAddOverlayRenderers:) optional func mapView(_ mapView: MKMapView, didAdd renderers: [MKOverlayRenderer])
+  @objc optional func mapView(_ mapView: MKMapView, regionWillChangeAnimated animated: Bool)
+  @objc optional func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool)
+  @objc optional func mapViewDidChangeVisibleRegion(_ mapView: MKMapView)
+  @objc optional func mapViewWillStartLoadingMap(_ mapView: MKMapView)
+  @objc optional func mapViewWillStartRenderingMap(_ mapView: MKMapView)
+  @objc optional func mapViewWillStartLocatingUser(_ mapView: MKMapView)
+  @objc optional func mapViewDidStopLocatingUser(_ mapView: MKMapView)
+  @objc optional func mapViewDidFinishLoadingMap(_ mapView: MKMapView)
+  @objc optional func mapViewDidFailLoadingMap(_ mapView: MKMapView, withError error: any Error)
+  @objc optional func mapViewDidFinishRenderingMap(_ mapView: MKMapView, fullyRendered: Bool)
+  @objc(mapView:didSelectAnnotationView:) optional func mapView(_ mapView: MKMapView, didSelect view: MKAnnotationView)
+  @objc(mapView:didDeselectAnnotationView:) optional func mapView(_ mapView: MKMapView, didDeselect view: MKAnnotationView)
+  @objc(mapView:didSelectAnnotation:) optional func mapView(_ mapView: MKMapView, didSelect annotation: any MKAnnotation)
+  @objc(mapView:didDeselectAnnotation:) optional func mapView(_ mapView: MKMapView, didDeselect annotation: any MKAnnotation)
+  @objc optional func mapView(_ mapView: MKMapView, annotationView view: MKAnnotationView, calloutAccessoryControlTapped control: UIControl)
+  @objc(mapView:annotationView:didChangeDragState:fromOldState:) optional func mapView(_ mapView: MKMapView, annotationView view: MKAnnotationView, didChange newState: MKAnnotationView.DragState, fromOldState oldState: MKAnnotationView.DragState)
+  @objc(mapView:didUpdateUserLocation:) optional func mapView(_ mapView: MKMapView, didUpdate userLocation: MKUserLocation)
+  @objc optional func mapView(_ mapView: MKMapView, didFailToLocateUserWithError error: any Error)
+  @objc(mapView:didChangeUserTrackingMode:animated:) optional func mapView(_ mapView: MKMapView, didChange mode: MKUserTrackingMode, animated: Bool)
+  @objc optional func mapView(_ mapView: MKMapView, clusterAnnotationForMemberAnnotations memberAnnotations: [any MKAnnotation]) -> MKClusterAnnotation
+  @objc(mapView:selectionAccessoryForAnnotation:) optional func mapView(_ mapView: MKMapView, selectionAccessoryFor annotation: any MKAnnotation) -> MKSelectionAccessory?
+}
+// What the map does where its delegate has no method.
+extension MKMapViewDelegate {
+  func mapView(_ mapView: MKMapView, viewFor annotation: any MKAnnotation) -> MKAnnotationView? { mapView?(mapView, viewFor: annotation) ?? nil }
+  func mapView(_ mapView: MKMapView, selectionAccessoryFor annotation: any MKAnnotation) -> MKSelectionAccessory? { mapView?(mapView, selectionAccessoryFor: annotation) ?? nil }
+  func mapView(_ mapView: MKMapView, rendererFor overlay: any MKOverlay) -> MKOverlayRenderer { mapView?(mapView, rendererFor: overlay) ?? MKOverlayRenderer(overlay: overlay) }
+  func mapView(_ mapView: MKMapView, didAdd views: [MKAnnotationView]) { mapView?(mapView, didAdd: views) }
+  func mapView(_ mapView: MKMapView, didAdd renderers: [MKOverlayRenderer]) { mapView?(mapView, didAdd: renderers) }
+  func mapView(_ mapView: MKMapView, regionWillChangeAnimated animated: Bool) { mapView?(mapView, regionWillChangeAnimated: animated) }
+  func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) { mapView?(mapView, regionDidChangeAnimated: animated) }
+  func mapViewDidChangeVisibleRegion(_ mapView: MKMapView) { mapViewDidChangeVisibleRegion?(mapView) }
+  func mapViewWillStartLoadingMap(_ mapView: MKMapView) { mapViewWillStartLoadingMap?(mapView) }
+  func mapViewWillStartRenderingMap(_ mapView: MKMapView) { mapViewWillStartRenderingMap?(mapView) }
+  func mapViewWillStartLocatingUser(_ mapView: MKMapView) { mapViewWillStartLocatingUser?(mapView) }
+  func mapViewDidStopLocatingUser(_ mapView: MKMapView) { mapViewDidStopLocatingUser?(mapView) }
+  func mapViewDidFinishLoadingMap(_ mapView: MKMapView) { mapViewDidFinishLoadingMap?(mapView) }
+  func mapViewDidFailLoadingMap(_ mapView: MKMapView, withError error: any Error) { mapViewDidFailLoadingMap?(mapView, withError: error) }
+  func mapViewDidFinishRenderingMap(_ mapView: MKMapView, fullyRendered: Bool) { mapViewDidFinishRenderingMap?(mapView, fullyRendered: fullyRendered) }
+  func mapView(_ mapView: MKMapView, didSelect view: MKAnnotationView) { mapView?(mapView, didSelect: view) }
+  func mapView(_ mapView: MKMapView, didDeselect view: MKAnnotationView) { mapView?(mapView, didDeselect: view) }
+  func mapView(_ mapView: MKMapView, didSelect annotation: any MKAnnotation) { mapView?(mapView, didSelect: annotation) }
+  func mapView(_ mapView: MKMapView, didDeselect annotation: any MKAnnotation) { mapView?(mapView, didDeselect: annotation) }
+  func mapView(_ mapView: MKMapView, annotationView view: MKAnnotationView, calloutAccessoryControlTapped control: UIControl) { mapView?(mapView, annotationView: view, calloutAccessoryControlTapped: control) }
+  func mapView(_ mapView: MKMapView, annotationView view: MKAnnotationView, didChange newState: MKAnnotationView.DragState, fromOldState oldState: MKAnnotationView.DragState) { mapView?(mapView, annotationView: view, didChange: newState, fromOldState: oldState) }
+  func mapView(_ mapView: MKMapView, didUpdate userLocation: MKUserLocation) { mapView?(mapView, didUpdate: userLocation) }
+  func mapView(_ mapView: MKMapView, didFailToLocateUserWithError error: any Error) { mapView?(mapView, didFailToLocateUserWithError: error) }
+  func mapView(_ mapView: MKMapView, didChange mode: MKUserTrackingMode, animated: Bool) { mapView?(mapView, didChange: mode, animated: animated) }
+  func mapView(_ mapView: MKMapView, clusterAnnotationForMemberAnnotations memberAnnotations: [any MKAnnotation]) -> MKClusterAnnotation { mapView?(mapView, clusterAnnotationForMemberAnnotations: memberAnnotations) ?? MKClusterAnnotation(memberAnnotations: memberAnnotations) }
+}
+#else
 @preconcurrency @MainActor public protocol MKMapViewDelegate: AnyObject {
   func mapView(_ mapView: MKMapView, viewFor annotation: any MKAnnotation) -> MKAnnotationView?
   func mapView(_ mapView: MKMapView, rendererFor overlay: any MKOverlay) -> MKOverlayRenderer
@@ -115,15 +172,10 @@ extension MKMapViewDelegate {
   public func mapView(_ mapView: MKMapView, didChange mode: MKUserTrackingMode, animated: Bool) {}
   public func mapView(_ mapView: MKMapView, clusterAnnotationForMemberAnnotations memberAnnotations: [any MKAnnotation]) -> MKClusterAnnotation { _simMissing(); return .init(memberAnnotations: memberAnnotations) }
 }
+#endif
 
 /*@objc(MKMapView)*/ @preconcurrency @MainActor open class MKMapView: UIView {
-#if SIM_OBJC_RUNTIME
-  // Objective-C can't see this protocol, so an outlet in a storyboard is set by its name.
-  open weak var delegate: (any MKMapViewDelegate)?
-  @objc(setDelegate:) final func _setOutlet(delegate: AnyObject?) { self.delegate = delegate as? any MKMapViewDelegate }
-#else
-  @IBOutlet open weak var delegate: (any MKMapViewDelegate)?
-#endif
+  /*@objc*/ @IBOutlet open weak var delegate: (any MKMapViewDelegate)?
   open var mapType = MKMapType.standard { didSet { refresh() } }
   open var preferredConfiguration: MKMapConfiguration = MKStandardMapConfiguration() {
     didSet {
@@ -563,7 +615,7 @@ extension MKMapViewDelegate {
     let was = feed.isJoined; feed.isJoined = low.isHidden
     if was, !low.isHidden, feed.picture?.whole != nil { show() }  // the names go above the shapes
   }
-  private func changedShapes() { layOutShapes(); redrawShapes(); setNeedsLayout(); if shapes.contains(where: { $0.overlay.canReplaceMapContent() || ($0.overlay as? MKTileOverlay)?.canReplaceMapContent == true }) != isReplaced { refresh() } }
+  private func changedShapes() { layOutShapes(); redrawShapes(); setNeedsLayout(); if shapes.contains(where: { $0.overlay.hidesMap || ($0.overlay as? MKTileOverlay)?.canReplaceMapContent == true }) != isReplaced { refresh() } }
   private var isReplaced = false
   func redrawShapes() { low.setNeedsDisplay(); high.setNeedsDisplay() }
   private func paint(_ context: CGContext, _ level: MKOverlayLevel) {
@@ -586,7 +638,7 @@ extension MKMapViewDelegate {
     if !shapes.isEmpty { redrawShapes() }
     guard started, projection.size == bounds.size else { return }
     var scene = Self.scene(projection, pixels: window?.screen.scale ?? UIScreen.main.scale, dark: traitCollection.userInterfaceStyle == .dark, type: mapType, buildings: showsBuildings, places: showsPointsOfInterest, filter: pointOfInterestFilter)
-    isReplaced = shapes.contains { $0.overlay.canReplaceMapContent() || ($0.overlay as? MKTileOverlay)?.canReplaceMapContent == true }
+    isReplaced = shapes.contains { $0.overlay.hidesMap || ($0.overlay as? MKTileOverlay)?.canReplaceMapContent == true }
     scene.showsNames = !isReplaced; scene.markers = markers
     ground.isHidden = isReplaced; names.isHidden = isReplaced
     layOutShapes()
