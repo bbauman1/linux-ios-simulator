@@ -65,18 +65,6 @@
    "hurry": false
   },
   {
-   "pr": 1000282,
-   "branch": "xcode-build/small-fixes",
-   "sha": "6054e207ebd8ceebd7073ca7fe438952488e4de0",
-   "title": "Fixes from BookPlayer and isowords: tab bars, shaders and Git LFS",
-   "body": "Fixes found with the open source apps BookPlayer and isowords.\n\n- SwiftUI: a tab bar keeps its background above a list when the app has an inset of its own over the bar.\n- Shaders: fields of a struct can have first values, such as `int side = -1;`. SceneKit's shader modifiers write their varyings this way, and were drawn in magenta.\n- simbuild: when a project's Git LFS files weren't downloaded, it says how many and where to run `git lfs pull`.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
-   "since": 1798860183.2445552,
-   "ok": "6054e207ebd8ceebd7073ca7fe438952488e4de0",
-   "on": "f2cc663581ec0050d982249df82e041010b3d633",
-   "hurry": false,
-   "pull": 711
-  },
-  {
    "pr": 1000285,
    "branch": "apps/untried-swiftui-6",
    "sha": "ba8dbf1e7c6704448dc984e78fc2a7d7e072c5a8",
@@ -297,7 +285,6 @@
  ],
  "failed": [],
  "landed": [
-  1000108,
   1000115,
   1000100,
   1000103,
@@ -496,7 +483,8 @@
   1000271,
   1000274,
   1000276,
-  1000279
+  1000279,
+  1000282
  ],
  "last": 1000292,
  "pulls": {
