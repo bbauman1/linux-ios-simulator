@@ -20,6 +20,9 @@ struct GlassApp: App {
             case "tilted": TiltedPage()
             case "controls-on-glass": ControlsOnGlassPage()
             case "grays-on-materials": GraysOnMaterialsPage()
+            case "texts-on-materials": TextsOnMaterialsPage()
+            case "inline-large": InlineLargePage()
+            case "prominent-tab": if #available(iOS 27.0, *) { ProminentTabPage() }
             case "beyond-safe-area": BeyondSafeAreaPage()
             case "light-tints": LightTintsPage()
             case "faded": FadedPage()
