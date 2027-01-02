@@ -169,6 +169,12 @@ BOOL SIMAppearsQuietly;  // while a page only moves from a card into a sheet or 
 - (void)viewDidLayoutSubviews {}
 - (void)updateViewConstraints { [self.view updateConstraints]; }
 - (void)preferredContentSizeDidChangeForChildContentContainer:(id<UIContentContainer>)c {}
+// Apps that show pages in containers make room for them with this.
+- (void)setPreferredContentSize:(CGSize)z {
+  if (CGSizeEqualToSize(z, _preferredContentSize)) return;
+  _preferredContentSize = z;
+  [self.parentViewController preferredContentSizeDidChangeForChildContentContainer:self];
+}
 - (void)viewWillTransitionToSize:(CGSize)s withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)c { for (UIViewController *v in self.childViewControllers) [v viewWillTransitionToSize:s withTransitionCoordinator:c]; }
 - (void)willTransitionToTraitCollection:(UITraitCollection *)t withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)c { for (UIViewController *v in self.childViewControllers) [v willTransitionToTraitCollection:t withTransitionCoordinator:c]; }
 - (void)viewSafeAreaInsetsDidChange {}

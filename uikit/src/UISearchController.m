@@ -623,7 +623,7 @@
   [self simChanged];
 }
 - (BOOL)searchBarPlacementAllowsToolbarIntegration { return ![objc_getAssociatedObject(self, _cmd) isEqual:@NO]; }
-- (void)setSearchBarPlacementAllowsToolbarIntegration:(BOOL)a { objc_setAssociatedObject(self, @selector(searchBarPlacementAllowsToolbarIntegration), @(a), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+- (void)setSearchBarPlacementAllowsToolbarIntegration:(BOOL)a { objc_setAssociatedObject(self, @selector(searchBarPlacementAllowsToolbarIntegration), @(a), OBJC_ASSOCIATION_RETAIN_NONATOMIC); [self simChanged]; }
 - (BOOL)searchBarPlacementAllowsExternalIntegration { return [objc_getAssociatedObject(self, _cmd) boolValue]; }
 - (void)setSearchBarPlacementAllowsExternalIntegration:(BOOL)a { objc_setAssociatedObject(self, @selector(searchBarPlacementAllowsExternalIntegration), @(a), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 - (BOOL)hidesSearchBarWhenScrolling { return ![objc_getAssociatedObject(self, @selector(hidesSearchBarWhenScrolling)) isEqual:@NO]; }
