@@ -46,7 +46,9 @@
    "sha": "9382361749bea681eb9518278c60506f4f4be797",
    "title": "The merge test also builds SwiftUI for apps with Objective-C",
    "body": "Shared SwiftUI and Charts code broke the build for apps with Objective-C twice, and the test before a merge didn't notice, because setup and the test apps use stock Swift. The check with the other compiler now also builds SwiftUI, Charts and what joins them to UIKit and Core Data. It takes 210 s, was 132, and runs beside the test apps.\n\n- Tried: passes with the current code, and with a mistake put into a SwiftUI file it names the file and the line.",
-   "since": 1798855292.2496593
+   "since": 1798855292.2496593,
+   "ok": "9382361749bea681eb9518278c60506f4f4be797",
+   "on": "bc6f03e70778066c78b7d85a908bba2917eabcd0"
   },
   {
    "pr": 1000261,
@@ -91,8 +93,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798856077.1589005,
-  "beat": 1798856077.1589005
+  "since": 1798856078.9263568,
+  "beat": 1798856078.9263568
  },
  "limit": 8,
  "runs": [
@@ -107,18 +109,6 @@
    ],
    "since": 1798855021.5079103,
    "beat": 1798855998.021086
-  },
-  {
-   "by": "93a8d22b",
-   "kind": "check",
-   "prs": [
-    1000260
-   ],
-   "shas": [
-    "9382361749bea681eb9518278c60506f4f4be797"
-   ],
-   "since": 1798855324.0349755,
-   "beat": 1798856077.1588993
   },
   {
    "by": "a2574df9",
