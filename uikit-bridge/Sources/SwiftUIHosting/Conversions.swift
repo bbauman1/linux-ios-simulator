@@ -157,14 +157,6 @@ extension DynamicTypeSize {
 }
 extension UIContentSizeCategory {
     public init(_ size: DynamicTypeSize?) { self = categories.first { $0.1 == size }?.0 ?? .unspecified }
-    public init(_ category: SwiftUI.ContentSizeCategory?) { self.init(category.flatMap { one in zip(SwiftUI.ContentSizeCategory.allCases, DynamicTypeSize.allCases).first { $0.0 == one }?.1 }) }
-}
-extension SwiftUI.ContentSizeCategory {
-    /// Nil for `unspecified`.
-    public init?(_ category: UIContentSizeCategory) {
-        guard let size = DynamicTypeSize(category), let one = zip(Self.allCases, DynamicTypeSize.allCases).first(where: { $0.1 == size })?.0 else { return nil }
-        self = one
-    }
 }
 
 extension View {
