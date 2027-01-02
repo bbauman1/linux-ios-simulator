@@ -411,7 +411,8 @@ FIXES = {
                        (r'^\+ \(instancetype\)(?= fileHandleFor\w+AtPath)', '+ (nullable instancetype)')],
     'NSIndexSet.h': [(r'^\+ \(id\)', '+ (instancetype)'), (r'^- \(id\)(?= init)', '- (instancetype)')],
     # Regions are added per declaration below, and one can't open inside another.
-    'NSURLAuthenticationChallenge.h': [(r'nonnull(?=\) (?:NSURLResponse \* failureResponse|NSURLCredential \* proposedCredential|id<NSURLAuthenticationChallengeSender> sender);)', 'nullable')],
+    'NSURLAuthenticationChallenge.h': [(r'nonnull(?=\) (?:NSURLResponse \* failureResponse|NSURLCredential \* proposedCredential|id<NSURLAuthenticationChallengeSender> sender);)', 'nullable'),
+                                       (r'(?s)(@protocol NSURLAuthenticationChallengeSender <NSObject>.*?)(?=^@end)', r'\1@optional\n- (void) performDefaultHandlingForAuthenticationChallenge: (NSURLAuthenticationChallenge*)challenge;\n- (void) rejectProtectionSpaceAndContinueWithChallenge: (NSURLAuthenticationChallenge*)challenge;\n')],
     'NSURLCache.h': [(r'(?<=diskPath: \()(?=NSString \*\))', 'nullable '), (r'^- \((?=NSCachedURLResponse ?\*\) cachedResponseFor)', '- (nullable '),
                      (r'nullable(?=\) NSURLResponse \* response;)', 'nonnull'), (r'nonnull(?=\) NSDictionary \* userInfo;)', 'nullable')],
     'NSLocale.h': [(r'^\+ \((?:id|instancetype)\) (currentLocale|systemLocale);', r'@property (class, readonly, copy, nonnull) NSLocale *\1;'), (r'nonnull\) id autoupdatingCurrentLocale;', 'nonnull) NSLocale *autoupdatingCurrentLocale;'),

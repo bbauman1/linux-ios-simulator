@@ -58,6 +58,7 @@ typedef unsigned char Boolean;
 #if !defined(__swift__) && !defined(TRUE)  // from Apple's MacTypes.h
 #define TRUE 1
 #define FALSE 0
+enum { normal = 0, bold = 1, italic = 2, underline = 4, outline = 8, shadow = 16, condense = 32, extend = 64 };  // some code names one by accident
 #endif
 typedef uint8_t UInt8;
 typedef uint16_t UInt16, UniChar;

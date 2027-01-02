@@ -38,6 +38,9 @@ typedef void (^UIActivityViewControllerCompletionWithItemsHandler)(UIActivityTyp
 @interface UIActivityViewController : UIViewController
 - (instancetype)initWithActivityItems:(NSArray *)activityItems applicationActivities:(nullable NSArray<__kindof UIActivity *> *)applicationActivities;
 @property(nullable, nonatomic, copy) UIActivityViewControllerCompletionWithItemsHandler completionWithItemsHandler;
+#ifndef __swift__  // from before iOS 8
+@property(nullable, nonatomic, copy) void (^completionHandler)(UIActivityType _Nullable activityType, BOOL completed);
+#endif
 @property(nullable, nonatomic, copy) NSArray<UIActivityType> *excludedActivityTypes;
 @property(nonatomic) BOOL allowsProminentActivity;
 @end

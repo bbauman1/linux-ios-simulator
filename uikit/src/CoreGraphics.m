@@ -280,6 +280,8 @@ void CGContextSetFillColorWithColor(CGContextRef c, CGColorRef k) { SIMForgetPat
 void CGContextSetStrokeColorWithColor(CGContextRef c, CGColorRef k) { SIMForgetPattern(c, 1); sr_context_set_stroke_color(C(c), SIMColor(k)); }
 void CGContextSetRGBFillColor(CGContextRef c, CGFloat r, CGFloat g, CGFloat b, CGFloat a) { SIMForgetPattern(c, 0); gFill = sr_rgba(r, g, b, a); sr_context_set_fill_color(C(c), sr_rgba(r, g, b, a)); }
 void CGContextSetRGBStrokeColor(CGContextRef c, CGFloat r, CGFloat g, CGFloat b, CGFloat a) { SIMForgetPattern(c, 1); sr_context_set_stroke_color(C(c), sr_rgba(r, g, b, a)); }
+void CGContextSetGrayFillColor(CGContextRef c, CGFloat gray, CGFloat a) { CGContextSetRGBFillColor(c, gray, gray, gray, a); }
+void CGContextSetGrayStrokeColor(CGContextRef c, CGFloat gray, CGFloat a) { CGContextSetRGBStrokeColor(c, gray, gray, gray, a); }
 void CGContextSetLineWidth(CGContextRef c, CGFloat w) { sr_context_set_line_width(C(c), w); }
 void CGContextSetLineCap(CGContextRef c, CGLineCap v) { sr_context_set_line_cap(C(c), (SrLineCap)v); }
 void CGContextSetLineJoin(CGContextRef c, CGLineJoin v) { sr_context_set_line_join(C(c), (SrLineJoin)v); }

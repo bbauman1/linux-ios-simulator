@@ -955,4 +955,6 @@ static inline UIImage *_Nullable SIMTinted(UIImage *_Nullable i) {
 - (void)simTellColumn:(UISplitViewControllerColumn)column shows:(BOOL)shows did:(BOOL)did;
 @property(nonatomic, readonly) BOOL simCarriesPages;
 @end
-
+@interface UITableViewController (SIMRefresh)
+- (void)simPlaceRefreshControl;
+@end

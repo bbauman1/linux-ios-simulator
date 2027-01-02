@@ -7424,6 +7424,12 @@ static void TestGuideFrames(void) {
   CHECK(CGRectEqualToRect(none.safeAreaLayoutGuide.layoutFrame, CGRectZero));
 }
 static void TestRefresh(NSString *root) {
+  // A storyboard sets it before the table is there, which must not make one.
+  UITableViewController *early = [UITableViewController new];
+  UIRefreshControl *waiting = [UIRefreshControl new];
+  early.refreshControl = waiting;
+  CHECK(!early.isViewLoaded && early.refreshControl == waiting);
+  CHECK(early.tableView.refreshControl == waiting && early.refreshControl == waiting);
   for (int large = 0; large < 2; large++) {
     UITableViewController *page = [UITableViewController new];
     RowsSource *rows = [RowsSource new];
@@ -10611,7 +10617,7 @@ static void TestLayerKinds(NSString *dir) {
   }
   CATextLayer *wrap = [CATextLayer layer];
   wrap.frame = CGRectMake(240, 60, 130, 110);
-  wrap.string = @"Several centred lines in bold"; wrap.font = [UIFont boldSystemFontOfSize:1]; wrap.fontSize = 20; wrap.wrapped = YES;
+  wrap.string = @"Several centred lines in bold"; wrap.font = (__bridge const void *)[UIFont boldSystemFontOfSize:1]; wrap.fontSize = 20; wrap.wrapped = YES;
   wrap.alignmentMode = kCAAlignmentCenter; wrap.foregroundColor = UIColor.redColor.CGColor;
   [root.layer addSublayer:wrap];
   CATextLayer *middle = [CATextLayer layer];
@@ -12916,7 +12922,8 @@ static void TestSharingOnAPad(void) {
   CGRect at = [copy convertRect:copy.bounds toView:copy.superview];
   CHECK(copy && !Spoken(share.view, @"Close") && (SIMSystemVersion() >= 26 ? fabs(CGRectGetMidX(at) - 58.5) < 0.6 && at.origin.y == 241.5 : at.origin.x == 16 && at.origin.y == 200 && at.size.width == 343 && at.size.height == 50));
   __block UIActivityType chosen = nil;
-  share.completionWithItemsHandler = ^(UIActivityType t, BOOL done, NSArray *r, NSError *x) { if (done) chosen = t; };
+  if (SIMSystemVersion() >= 26) share.completionWithItemsHandler = ^(UIActivityType t, BOOL done, NSArray *r, NSError *x) { if (done) chosen = t; };
+  else share.completionHandler = ^(UIActivityType t, BOOL done) { if (done) chosen = t; };
   [copy sendActionsForControlEvents:UIControlEventTouchUpInside];
   SIMHostAdvance(1);
   CHECK([chosen isEqual:UIActivityTypeCopyToPasteboard] && [UIPasteboard.generalPasteboard.string isEqual:@"Hello"] && !page.presentedViewController);

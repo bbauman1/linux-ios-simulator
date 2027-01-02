@@ -132,6 +132,16 @@ static const struct { CGFloat pull; unsigned char dark[8]; } kFill[] = {
 }
 @end
 @implementation UITableViewController (UIRefreshControl)
-- (UIRefreshControl *)refreshControl { return self.tableView.refreshControl; }
-- (void)setRefreshControl:(UIRefreshControl *)c { self.tableView.refreshControl = c; }
+// A storyboard sets it before the table is there. It waits then, as asking for the table would make an empty one.
+static char kWaiting;
+- (UIRefreshControl *)refreshControl { return self.viewIfLoaded ? self.tableView.refreshControl : objc_getAssociatedObject(self, &kWaiting); }
+- (void)setRefreshControl:(UIRefreshControl *)c {
+  if (self.viewIfLoaded) self.tableView.refreshControl = c; else objc_setAssociatedObject(self, &kWaiting, c, OBJC_ASSOCIATION_RETAIN);
+}
+- (void)simPlaceRefreshControl {
+  UIRefreshControl *c = objc_getAssociatedObject(self, &kWaiting);
+  if (!c) return;
+  objc_setAssociatedObject(self, &kWaiting, nil, OBJC_ASSOCIATION_RETAIN);
+  if ([self.tableView isKindOfClass:[UITableView class]]) self.tableView.refreshControl = c;
+}
 @end
