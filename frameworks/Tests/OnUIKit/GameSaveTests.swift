@@ -32,7 +32,6 @@ import UIKit
         func labels(_ view: UIView) -> [UILabel] { (view as? UILabel).map { [$0] } ?? view.subviews.flatMap(labels) }
         typealias Touch = @convention(c) (Int, Int, Double, Double) -> Void
         let touch = unsafeBitCast(dlsym(nil, "SIMHostTouch")!, to: Touch.self), label = labels(alert.view).last { $0.text == alert.actions.last!.title }!, at = label.convert(CGPoint(x: label.bounds.midX, y: label.bounds.midY), to: nil)
-        if ProcessInfo.processInfo.environment["LOOK"] != nil { print(at, label.text!, alert.view.frame, window.hitTest(at, with: nil) as Any) }
         touch(0, 1, Double(at.x), Double(at.y)); clock(0.1); touch(3, 1, Double(at.x), Double(at.y))
       }
       for _ in 0..<60 { clock(1.0 / 60); try? await Task.sleep(for: .milliseconds(5)) }
@@ -50,8 +49,8 @@ import UIKit
     }
     if step != "leave" { folder.close(); if case .closed = folder.state {} else { say("not closed") } }
   }
-  @MainActor static func main() async {
-    if let step = ProcessInfo.processInfo.environment["STEP"] { await play(step); return }
+  @MainActor static func main() {
+    if ProcessInfo.processInfo.environment["STEP"] != nil { exit(UIApplicationMain(CommandLine.argc, CommandLine.unsafeArgv, nil, NSStringFromClass(Player.self))) }
     let base = FileManager.default.temporaryDirectory.appendingPathComponent("saves-\(getpid())"), cloud = base.appendingPathComponent("cloud"), a = base.appendingPathComponent("a"), b = base.appendingPathComponent("b"), c = base.appendingPathComponent("c")
     same(start("alone", c, nil), ["local nothing"], "nobody is signed in"); same(start("look", c, nil), ["local alone"], "kept on the device")
     same(start("one", a, cloud), ["ready nothing"], "first device"); same(start("two", b, cloud), ["ready one", "true false"], "the other one has it, and uploads once"); same(start("look", a, cloud), ["ready two"], "back on the first")
@@ -64,3 +63,7 @@ import UIKit
   }
 }
 private func tell(_ lines: [String]) { for line in lines { print("> " + line) } }
+/// One step of one device, as an app
+final class Player: UIResponder, UIApplicationDelegate {
+  func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool { Task { await GameSaveTests.play(ProcessInfo.processInfo.environment["STEP"]!); fflush(stdout); exit(0) }; return true }
+}
