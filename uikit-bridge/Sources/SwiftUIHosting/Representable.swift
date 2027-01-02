@@ -23,6 +23,11 @@ extension UIViewRepresentableContext {
     func makeCoordinator() -> Coordinator
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UIViewType, context: Context) -> CGSize?
 }
+/// Nobody outside of SwiftUI can make other options than none.
+public struct _PlatformViewRepresentableLayoutOptions: OptionSet, Sendable {
+    public let rawValue: Int
+    public init(rawValue: Int) { self.rawValue = rawValue }
+}
 extension UIViewRepresentable {
     public static func dismantleUIView(_ uiView: UIViewType, coordinator: Coordinator) {}
     public func sizeThatFits(_ proposal: ProposedViewSize, uiView: UIViewType, context: Context) -> CGSize? { nil }
@@ -181,7 +186,7 @@ public struct _RepresentedView: View {
     init(maker: Maker) { self.maker = maker }
     public var body: some View {
         let made = holder.update(maker, environment)
-        return ViewLayout(made: made) { SwiftUI.Color.clear.contentShape(SwiftUI.Rectangle()) }.accessibilityElement(children: .ignore).accessibilityIdentifier(made.id)._tellingCoveredEdges()
+        return ViewLayout(made: made) { SwiftUI.Color.clear }.accessibilityElement(children: .ignore).accessibilityIdentifier(made.id)._tellingCoveredEdges()
     }
 }
 private struct ViewLayout: Layout {
@@ -204,10 +209,4 @@ private struct ViewLayout: Layout {
         let content = v.intrinsicContentSize
         return CGSize(width: side(content.width, proposal.width, .horizontal), height: side(content.height, proposal.height, .vertical))
     }
-}
-
-/// Nobody outside of SwiftUI can make other options than none.
-public struct _PlatformViewRepresentableLayoutOptions: OptionSet, Sendable {
-    public let rawValue: Int
-    public init(rawValue: Int) { self.rawValue = rawValue }
 }
