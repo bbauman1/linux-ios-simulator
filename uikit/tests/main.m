@@ -4654,6 +4654,41 @@ static void TestLateAlertActions(void) {
     CHECK(ButtonsIn(c.view).count == 4, "style %d: %lu", style, (unsigned long)ButtonsIn(c.view).count);
   }
 }
+// Context-Menu.iOS moves the anchor of an icon in a reused row, and constraints put the icon back.
+@interface AnchorRows : NSObject <UITableViewDataSource>
+@end
+@implementation AnchorRows
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return 3; }
+- (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p {
+  UITableViewCell *c = [t dequeueReusableCellWithIdentifier:@"a"];
+  UIView *icon = [c.contentView viewWithTag:7];
+  if (!c) {
+    c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"a"];
+    icon = [UIView new]; icon.tag = 7; icon.translatesAutoresizingMaskIntoConstraints = NO;
+    [c.contentView addSubview:icon];
+    for (NSString *f in (@[ @"V:|[i]|", @"H:|[i]|" ])) [c.contentView addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:f options:0 metrics:nil views:@{@"i" : icon}]];
+  }
+  icon.layer.anchorPoint = CGPointMake(0.5, 0.5);
+  return c;
+}
+@end
+static void TestAnchorsInReusedRows(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
+  UITableView *t = [[UITableView alloc] initWithFrame:w.bounds style:UITableViewStylePlain];
+  AnchorRows *rows = [AnchorRows new];
+  t.rowHeight = 60; t.dataSource = rows;
+  [w addSubview:t]; w.hidden = NO;
+  [t layoutIfNeeded];
+  for (UITableViewCell *c in t.visibleCells) [c.contentView viewWithTag:7].layer.anchorPoint = CGPointMake(0.5, 0);
+  [t reloadData]; [t layoutIfNeeded];
+  CHECK(t.visibleCells.count == 3, "%lu", (unsigned long)t.visibleCells.count);
+  for (UITableViewCell *c in t.visibleCells) { CGRect f = [c.contentView viewWithTag:7].frame; CHECK(fabs(f.origin.y) < 0.01 && f.size.height > 50, "%s", NSStringFromCGRect(f).UTF8String); }
+  // And when the anchor was moved together with the position, as the library does
+  for (UITableViewCell *c in t.visibleCells) { CALayer *l = [c.contentView viewWithTag:7].layer; CGRect f = l.frame; l.anchorPoint = CGPointMake(0.5, 0); l.position = CGPointMake(CGRectGetMidX(f), f.origin.y); }
+  [t reloadData]; [t layoutIfNeeded];
+  for (UITableViewCell *c in t.visibleCells) { CGRect f = [c.contentView viewWithTag:7].frame; CHECK(fabs(f.origin.y) < 0.01 && f.size.height > 50, "moved: %s", NSStringFromCGRect(f).UTF8String); }
+  w.hidden = YES;
+}
 static void TestMaskLeavesTree(void) {
   UIView *page = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)], *fade = [[UIView alloc] initWithFrame:page.bounds], *other = [UIView new];
   [page addSubview:fade]; [page addSubview:other];
@@ -12635,7 +12670,7 @@ int main(int argc, char **argv) {
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
-    TestOwnViewsBesideLabels(); TestLateAlertActions(); TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestReleasedWindows(); TestReleasedFields(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+    TestOwnViewsBesideLabels(); TestAnchorsInReusedRows(); TestLateAlertActions(); TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestReleasedWindows(); TestReleasedFields(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
     TestCollectionMembers(dir);

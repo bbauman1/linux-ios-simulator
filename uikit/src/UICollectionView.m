@@ -202,7 +202,7 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
   NSString *key = Key(kind, name);
   UICollectionReusableView *v = _spare[key].lastObject;
   id made = _classes[key];
-  if (v) { [_spare[key] removeLastObject]; [v prepareForReuse]; if (_leaving) [self simTakeBack:v]; }
+  if (v) { [_spare[key] removeLastObject]; [v prepareForReuse]; [v setNeedsLayout]; if ([v isKindOfClass:[UICollectionViewCell class]]) [((UICollectionViewCell *)v).contentView setNeedsLayout]; if (_leaving) [self simTakeBack:v]; }
   else if ([made isKindOfClass:[UINib class]]) {
     for (id x in [(UINib *)made instantiateWithOwner:nil options:nil]) if ([x isKindOfClass:[UICollectionReusableView class]]) { v = x; break; }
   } else if (made) {
