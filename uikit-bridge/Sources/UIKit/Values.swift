@@ -71,6 +71,7 @@ func _ns(_ n: NSNumber) -> _P {
     switch UInt8(bitPattern: n.objCType.pointee) {
     case UInt8(ascii: "d"), UInt8(ascii: "f"): return so_number_double(n.doubleValue)
     case UInt8(ascii: "B"): return so_number_bool(n.boolValue)
+    case UInt8(ascii: "c") where n == 0 || n == 1: return so_number_bool(n.boolValue)  // What Foundation for Linux says for a Bool.
     default: return so_number_int(n.int64Value)
     }
 }
@@ -216,11 +217,13 @@ func _fromAny(_ p: _P?) -> Any? {
     if so_is_peer(p) { return _wrap(p) }
     switch so_kind(p) {
     case SO_STRING: return _string(p)
+    // An NSNumber, as on iOS: Swift casts it to any number type that can hold the value. An Int could only be cast to Int, and
+    // apps write `userInfo[UIResponder.keyboardAnimationCurveUserInfoKey] as! UInt`.
     case SO_NUMBER:
         switch UInt8(bitPattern: so_number_type(p)) {
-        case UInt8(ascii: "B"): return so_number_int_value(p) != 0
-        case UInt8(ascii: "d"): return so_number_double_value(p)
-        default: return Int(so_number_int_value(p))
+        case UInt8(ascii: "B"): return NSNumber(value: so_number_int_value(p) != 0)
+        case UInt8(ascii: "d"): return NSNumber(value: so_number_double_value(p))
+        default: return NSNumber(value: Int(so_number_int_value(p)))
         }
     case SO_ARRAY: return _array(p) { _fromAny($0)! }
     case SO_DICTIONARY: return _dictFrom(p, { _fromAny($0) as! AnyHashable }, { _fromAny($0)! })

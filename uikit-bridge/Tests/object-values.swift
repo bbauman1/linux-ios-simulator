@@ -22,6 +22,22 @@ private let keys: [String: [String]] = [
               let end = info[UIResponder.keyboardFrameEndUserInfoKey]?.cgRectValue,
               let time: TimeInterval = info[UIResponder.keyboardAnimationDurationUserInfoKey]?.doubleValue else { fatalError("no values") }
         precondition(end.height == 300 && time == 0.25 && info["none"]?.cgRectValue == nil)
+        // Numbers from UIKit can be cast to any number type that holds them, as apps do with the keyboard's.
+        var said: [AnyHashable: Any]?
+        let watch = NotificationCenter.default.addObserver(forName: UIResponder.keyboardWillShowNotification, object: nil, queue: nil) { said = $0.userInfo }
+        let window = UIWindow(frame: UIScreen.main.bounds), field = UITextField()
+        window.rootViewController = UIViewController(); window.makeKeyAndVisible(); window.addSubview(field); field.becomeFirstResponder()
+        RunLoop.main.run(until: Date() + 0.2)
+        NotificationCenter.default.removeObserver(watch)
+        let curve = said?[UIResponder.keyboardAnimationCurveUserInfoKey], length = said?[UIResponder.keyboardAnimationDurationUserInfoKey]
+        precondition(curve as? UInt == 7 && curve as? Int == 7 && curve as? NSNumber == 7 && curve as? CGFloat == 7 && length is TimeInterval && length as? CGFloat != nil)
+        precondition(said?[UIResponder.keyboardIsLocalUserInfoKey] as? Bool == true)
+        let text = NSMutableAttributedString(string: "a", attributes: [.kern: 1.5, .underlineStyle: NSUnderlineStyle.single.rawValue, .baselineOffset: 2])
+        let label = UILabel(); label.attributedText = text
+        let back = label.attributedText!.attributes(at: 0, effectiveRange: nil)
+        precondition(back[.kern] as? CGFloat == 1.5 && back[.kern] as? Double == 1.5 && back[.underlineStyle] as? Int == 1 && back[.baselineOffset] as? CGFloat == 2)
+        view.layer.setValue(true, forKey: "mine"); view.layer.setValue(UInt(3), forKey: "three")
+        precondition(view.layer.value(forKey: "mine") as? Bool == true && view.layer.value(forKey: "three") as? UInt == 3)
         let layer: CALayer = CAShapeLayer()
         precondition(keys[layer.classForCoder.description()] == ["path"] && keys[CALayer().classForCoder.description()] == nil)
         // Rectangles that touch don't overlap. As printed on macOS.

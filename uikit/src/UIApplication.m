@@ -73,6 +73,7 @@ NSNotificationName const UIWindowDidResignKeyNotification = @"UIWindowDidResignK
 @implementation UIWindow { UITransitionView *_container; NSUndoManager *_undo; __weak UIWindowScene *_windowScene; }
 // Nothing here keeps a window: one that its app lets go of leaves the screen.
 - (void)dealloc {
+  [_container simLeaveReleasedWindow:_rootViewController];
   if (self.hidden) return;
   [self.layer removeFromSuperlayer];
   [UIApplication.sharedApplication simFindKeyWindow];

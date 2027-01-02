@@ -304,6 +304,7 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 /// Content depends on size, so a resize must redraw.
 @property(nonatomic, readonly) BOOL simRedrawsOnResize;
 - (void)simSetWindow:(UIWindow *)window;
+- (void)simLeaveReleasedWindow:(UIViewController *)page;
 - (BOOL)simFocusInWindow;  // takes the keyboard once it is in a window, and returns NO
 /// Notices a new light or dark setting, here and below.
 - (void)simUpdateTraits;

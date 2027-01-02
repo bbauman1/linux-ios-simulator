@@ -87,8 +87,6 @@ extension UIApplication {
     public static func value(forKey key: String) -> Any? { ["sharedApplication", "shared"].contains(key) ? shared : nil }
     public static func value(forKeyPath key: String) -> Any? { value(forKey: key) }
 }
-/// Objective-C answers with an NSNumber, which Swift turns into any number type that can hold the value. A Double only turns into itself.
-private func _number(_ value: Any?) -> Any? { value.map { $0 is Double || $0 is Int || $0 is Bool ? $0 as? NSNumber ?? $0 : $0 } }
 /// The source rewriter turns function pointer types that take an object and a selector into closures.
 public func unsafeBitCast<T>(_ method: IMP?, to type: T.Type) -> T {
     let plain: (AnyObject, Selector) -> Void = { _ = _perform($0, $1, []) }
@@ -219,7 +217,7 @@ extension NSObjectProtocol where Self: NSObject {
             return v is NSNull ? nil : v
         }
         let s = Selector("valueForKeyPath:"), p = _object(self)
-        return _number(_fromAny(unsafeBitCast(so_lookup(p, nil, s.p), to: (@convention(c) (_P, _P, _P?) -> _P?).self)(p, s.p, _any(path))))
+        return _fromAny(unsafeBitCast(so_lookup(p, nil, s.p), to: (@convention(c) (_P, _P, _P?) -> _P?).self)(p, s.p, _any(path)))
     }
     public func value(forKey key: String) -> Any? {
         guard self is _SIMObject else {
@@ -227,7 +225,7 @@ extension NSObjectProtocol where Self: NSObject {
             return v is NSNull ? nil : v
         }
         let s = Selector("valueForKey:"), p = _object(self)
-        return _number(_fromAny(unsafeBitCast(so_lookup(p, nil, s.p), to: (@convention(c) (_P, _P, _P?) -> _P?).self)(p, s.p, _any(key))))
+        return _fromAny(unsafeBitCast(so_lookup(p, nil, s.p), to: (@convention(c) (_P, _P, _P?) -> _P?).self)(p, s.p, _any(key)))
     }
 }
 extension NSObject {
