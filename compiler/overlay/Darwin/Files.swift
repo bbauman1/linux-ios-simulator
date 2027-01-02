@@ -38,9 +38,6 @@ public var stdin: UnsafeMutablePointer<FILE> { input }
 public var stdout: UnsafeMutablePointer<FILE> { output }
 public var stderr: UnsafeMutablePointer<FILE> { errors }
 
-@_disfavoredOverload @discardableResult public func fseeko(_ file: UnsafeMutablePointer<FILE>!, _ offset: off_t, _ from: Int32) -> Int32 { Glibc.fseeko(file, Int(offset), from) }
-@_disfavoredOverload public func ftello(_ file: UnsafeMutablePointer<FILE>!) -> off_t { off_t(Glibc.ftello(file)) }
-
 /// No library here has Apple's header. MachO has this function with the header's type.
 @_disfavoredOverload public func _dyld_get_image_header(_ index: UInt32) -> UnsafeRawPointer? { nil }
 
