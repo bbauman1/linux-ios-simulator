@@ -1,17 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 1000246,
-   "branch": "apps/objc-gaps",
-   "sha": "4b8ee84599a0efb3b5bd67542e09e60018bf7e80",
-   "title": "Keychain, sign-in, suites and Safari pages for Objective-C packages",
-   "body": "Packages written in Objective-C, such as Google Sign-In, AppAuth and RevenueCat's, needed things that only Swift code had.\n\n- **Keychain:** SecItemAdd, CopyMatching, Update and Delete work from Objective-C. They use the keychain of the Swift module Security, with iOS's own key names. Before, every call failed.\n- **Frameworks for Objective-C:** LocalAuthentication, the web sign-in sessions of AuthenticationServices and SafariServices, and SFSafariViewController's delegate. Sign in with Apple itself stays Swift only.\n- **Foundation with the compiler for Objective-C:** NSDecimalRound, NSDecimalAdd and the others with pointers to Decimal, and the writing directions of Locale.\n- **Smaller:** `@import CoreMedia`, CGDataProvider from a file name, whole-number constants of Swift frameworks (they were declared as double), UIPasteboard's openURL:.\n\nTests: compiler/tests/objc_frameworks.m covers the keychain, web sessions, local authentication and CoreMedia; compiler/tests/interop_decimals.swift covers the decimals and directions.\n\nAlso:\n- Settings with a suite name are read back in apps whose bundle identifier differs from the program's name, and so are domains by name (new test interop_suites, run as an app, twice). The patch for GNUstep has the same fix for the next compiler package.\n- What only Objective-C files import is linked, with Swift's older driver too.\n- `WKWebView.requestMediaPlaybackState`.\n- With the Objective-C compiler, a struct with a CTFont takes a UIFont, as it does without it.\n- SwiftUI: the background of a page ends where the page ends, above an app's own tab bar.",
-   "since": 1798849583.6484046,
-   "ok": "4b8ee84599a0efb3b5bd67542e09e60018bf7e80",
-   "on": "8a7be244efb6508c1b357e7c079041d3cca83ab1",
-   "hurry": false
-  },
-  {
    "pr": 1000258,
    "branch": "apps/untried-swiftui-5",
    "sha": "497694fc627e7f08e69b359baebf43dcbcf73be2",
@@ -105,13 +94,14 @@
   "1000222": "it conflicts with main in compiler/overlay/UIKit/UIKit.swift, swiftui/Sources/SwiftUI/Style/Color.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift, uikit/tests/main.m, xcode-build/Sources/SimBuildCore/Planner.swift, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again",
   "1000223": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Controls.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again",
   "1000224": "it conflicts with main in compiler/overlay/Foundation/AppleNames.h, compiler/overlay/build-frameworks.py, compiler/overlay/make-foundation-headers.py, compiler/overlay/objc/DeviceCheck.h, compiler/tests/objc_frameworks.m, compiler/tests/swift.sh, frameworks/Sources/DeviceCheck/DeviceCheck.swift, objc-frameworks/include/Security/Security.h. Merge origin/main into your branch, commit, and run this again",
-  "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again"
+  "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again",
+  "1000246": "it conflicts with main in compiler/overlay/Foundation/AppleNames.m, compiler/tests/swift.sh. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798858513.296279,
-  "beat": 1798858513.296279
+  "since": 1798858516.4760494,
+  "beat": 1798858516.4760494
  },
  "limit": 8,
  "runs": [
@@ -195,18 +185,6 @@
    "clashing": [
     1000246
    ]
-  },
-  {
-   "by": "9b994249",
-   "kind": "train",
-   "prs": [
-    1000246
-   ],
-   "shas": [
-    "4b8ee84599a0efb3b5bd67542e09e60018bf7e80"
-   ],
-   "since": 1798858511.4059348,
-   "beat": 1798858511.405935
   }
  ],
  "failed": [],
@@ -591,7 +569,8 @@
   "uikit-bridge/objc-compiler",
   "scenekit/overlay",
   "glass/charts-3d",
-  "sound/apps"
+  "sound/apps",
+  "apps/objc-gaps"
  ],
  "behind": [
   [
