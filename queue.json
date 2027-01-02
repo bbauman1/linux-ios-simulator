@@ -84,6 +84,14 @@
    "title": "Share Metal objects between Objective-C and Swift",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\nApps with both Objective-C and Swift had two kinds of Metal: Swift's module, and a separate one for Objective-C with classes of the same names. A device from one side wasn't a device on the other. Now there is one.\n\n- `compiler/overlay/share.py` writes, from the Swift sources of Metal, MetalKit, Model I/O and Metal Performance Shaders, a version whose classes and protocols Objective-C knows under Apple's names, and a header with their enums, option sets and plain structs. The Swift sources stay as they are, and apps without Objective-C don't change.\n- Selectors come from `compiler/overlay/objc/NAME.names`, made from Apple's public documentation.\n- Apps can subclass `MTKView` and `CAMetalLayer` from both languages.\n- Objective-C gets what only Swift had so far, such as heaps, Metal 4, matrix kernels and Model I/O.\n- The Objective-C `Metal` and `MetalKit` are still built for apps that don't use Swift (`OBJC_METAL=ON`).\n\nThe toolchain builds from source with these (255 frameworks, none failed), and [RxSwift-MVVM-iOS](https://github.com/yokurin/RxSwift-MVVM-iOS), which has Objective-C packages, builds and opens with it. `compiler/tests/metal` passes devices, buffers, textures and encoders both ways between the two languages, and subclasses views and layers in Objective-C. The Metal, MetalKit and Performance Shaders tests also pass when built with the Objective-C compiler.\n\nCore Video, IOSurface and Core Image follow in the next pull request.\n\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
    "since": 1798857358.6406894
+  },
+  {
+   "pr": 1000269,
+   "branch": "glass/free-shapes",
+   "sha": "ff777cccd8d936f8f2d7e2fb8196e150489dee15",
+   "title": "Glass in any shape, and fixes from five iOS 26 style apps",
+   "body": "Fixes from five more iOS 26 style apps, compared with their own pictures from iOS.\n\n**Glass**\n- `glassEffect(in:)` with any shape: a star, a ring, a written word. Its edge is lit and bends what lies behind it, as deep as the shape is thick. Until now the shape was only cut out of a flat box. The renderer measures the distance from the outline, 3 to 5 ms for a word of 320 points that changes every frame, and keeps it while the shape stays the same. Pieces in a container flow together as before.\n- Glass that is rotated keeps its glass instead of a plain fill.\n- `.blur(radius:)` around glass no longer makes it black. In a container the glass stays sharp, as in an app's pictures from iOS 26.\n- Bars on glass follow `toolbarColorScheme`, and prominent glass buttons keep a label color of their own.\n\n**Paths**\n- `union`, `normalized` and the others follow the even-odd rule, and shapes as small as a unit square no longer fall apart.\n- Fixed a crash when a temporary path was released while it was being read.\n\n**Apple Intelligence**\n- `@Generable` types inside other types, guides with a key and a pattern, attachments from a `CIImage`.\n- `@AppIntent(.tool)` and `@AppEntity(.generable)`, and `#Playground` blocks, which do nothing in an app.\n\nNew test pages `shapes` and `bar-scheme` in 14-glass-swiftui. How iOS 27.2 draws them is not captured yet.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
+   "since": 1798857650.2778735
   }
  ],
  "refused": {
@@ -110,8 +118,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798857639.3684342,
-  "beat": 1798857639.3684342
+  "since": 1798857652.5211544,
+  "beat": 1798857652.5211546
  },
  "limit": 8,
  "runs": [
@@ -381,7 +389,7 @@
   1000252,
   1000253
  ],
- "last": 1000268,
+ "last": 1000269,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
