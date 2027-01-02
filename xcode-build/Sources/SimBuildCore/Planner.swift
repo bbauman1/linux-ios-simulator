@@ -559,8 +559,15 @@ public final class Planner {
             }
             for path in target.projectHeaders where entries[path.lastPathComponent] == nil { entries[path.lastPathComponent] = path }
             let path = layout.intermediates.appending(path: target.name + ".hmap")
-            try Files.writeIfChanged(HeaderMap.data(entries), to: path)
+            // These maps don't tell capital letters apart. The C library asks for <util.h> if there is one, and must not get an app's Util.h.
+            let own = entries.filter { Self.cLibraryHeaders.contains($0.key.lowercased()) }
+            try Files.writeIfChanged(HeaderMap.data(entries.filter { own[$0.key] == nil }), to: path)
             result.internal.append("-I" + path)
+            if !own.isEmpty {
+                let quoted = layout.intermediates.appending(path: target.name + "-quoted.hmap")
+                try Files.writeIfChanged(HeaderMap.data(own), to: quoted)
+                result.internal.append("-iquote" + quoted)
+            }
         }
         if let map = target.podModuleMap {
             var text = readText(map.source) ?? ""
@@ -776,7 +783,7 @@ public final class Planner {
                 // SwiftUI brings UIKit along, and Swift finds members through the imports of a module's other files. So files without
                 // either import can use these.
                 if simulatorModules.contains(where: { $0.contains("/UIKit.swiftmodule") }),
-                   sources.contains(where: { notes.isTrue("uses UIKit's members only", about: $0) { $0.contains(#/\bui(Color|Image):|NSAttributedString\.DocumentType/#) && !ImportReport.imports("UIKit", $0) } }),
+                   sources.contains(where: { notes.isTrue("uses UIKit without an import", about: $0) { $0.contains(#/\bui(Color|Image):|NSAttributedString\.DocumentType|\#Preview[^{]*\{[^{}]*\breturn\b/#) && !ImportReport.imports("UIKit", $0) } }),
                    sources.contains(where: { notes.isTrue("imports SwiftUI", about: $0) { ImportReport.imports("SwiftUI", $0) } }) {
                     arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "UIKit"]
                 }
@@ -928,6 +935,13 @@ public final class Planner {
     private func asksTheSystem(_ path: String) -> Bool {
         notes.isTrue("asks the system", about: path) { text in ["CTL_KERN", "CTL_HW", "kinfo_proc"].contains(where: text.contains) }
     }
+
+    private static let cLibraryHeaders: Set<String> = Set("""
+        aio complex cpio ctype dirent dlfcn errno fcntl features fenv float fmtmsg fnmatch ftw glob grp iconv ifaddrs inttypes iso646 langinfo \
+        libgen libutil limits link locale math monetary netdb nl_types poll pthread pthread_np pty pwd regex sched search semaphore setjmp \
+        signal spawn stdarg stdbool stddef stdint stdio stdlib string strings syslog tar termios tgmath time ulimit unistd util utime utmp \
+        wait wchar wctype wordexp
+        """.split(separator: " ").map { $0 + ".h" })
 
     private func usesFoundationsStrings(_ path: String) -> Bool {
         notes.isTrue("foundation-strings", about: path) { text in

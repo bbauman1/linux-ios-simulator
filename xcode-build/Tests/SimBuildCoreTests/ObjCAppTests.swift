@@ -144,7 +144,7 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         let kit = BuildTarget(id: "HelloObjC/Kit", name: "Kit", kind: .framework, container: "HelloObjC", settings: settings)
         kit.sources = [SourceFile(path: output + "/Kit/Part.m")]
         kit.headers = [HeaderFile(path: output + "/Kit/Kit.h", visibility: .public), HeaderFile(path: output + "/Kit/Hidden.h", visibility: .project), HeaderFile(path: output + "/Mapped/Mapped.h", visibility: .public)]
-        kit.projectHeaders = [output + "/Kit/Elsewhere.h", output + "/Kit/Kit.h"]
+        kit.projectHeaders = [output + "/Kit/Elsewhere.h", output + "/Kit/Util.h", output + "/Kit/Kit.h"]
         graph.add(kit)
         let plan = try Planner(graph: graph, load: load, options: PlanOptions(tool: "simbuild")).plan(targets: [kit.id])
         let compile = try #require(plan.tasks.first { $0.command.contains { $0.hasSuffix("/Part.m") } }).command
@@ -154,6 +154,9 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         }
         let map = try names("-I", "/Kit.hmap")
         #expect(map.contains("Kit/Hidden.h") && map.contains("Elsewhere.h"))
+        // The C library's <util.h> isn't the app's header, which only "Util.h" finds.
+        #expect(!map.contains("Util.h"))
+        #expect(try names("-iquote", "/Kit-quoted.hmap").contains("Util.h"))
         let overlay = try names("-ivfsoverlay", "/headers.yaml")
         #expect(overlay.contains("Kit.framework/Headers/Kit.h") && overlay.contains(output + "/Kit/Kit.h") && !overlay.contains("Mapped.h"))
     }
