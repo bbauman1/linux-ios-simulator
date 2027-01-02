@@ -78,6 +78,8 @@ public struct _SIMArguments {
         // iOS hands over an outlet of another class unchecked, and stops only where it is used. Where nil is possible, that is nearest.
         if let v, let none = Optional<Any>.none as? T { NSLog("An outlet or argument expects %@ and got %@, so it stays nil: %@", "\(T.self)", "\(type(of: v))", "\(v)"); return none }
         if let v { fatalError("The method expects \(T.self) and got \(type(of: v)): \(v)") }
+        // `contextInfo: UnsafeRawPointer` is how most apps write it, and they pass nil. iOS hands the null pointer over unchecked.
+        if T.self is any _Pointer.Type || T.self == OpaquePointer.self { return Swift.unsafeBitCast(0, to: T.self) }
         guard let none = Optional<Any>.none as? T else { fatalError("The method expects \(T.self) and got nil") }
         return none
     }
