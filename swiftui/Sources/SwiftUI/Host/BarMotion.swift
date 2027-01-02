@@ -1,7 +1,7 @@
 import Foundation
 
 /// Parts of a navigation bar that go their own way while a page comes or goes, and what they are in.
-enum BarElement { case page, bar, glassBar, item, title, largeTitle, search, chevron, backTitle }
+enum BarElement { case page, /** Of a split view. Its page stays in it, also while the column lies beside the window. */ column, bar, glassBar, item, title, largeTitle, search, chevron, backTitle }
 
 /// On iOS 18 the bar stays where it is while pages move below it: buttons fade in place, the title comes part of the way,
 /// and the title of the page before turns into the label of the back button. This rearranges a finished drawing by how far
@@ -51,7 +51,7 @@ enum BarElement { case page, bar, glassBar, item, title, largeTitle, search, che
     private static func page(in node: RenderNode) -> (path: [Int], ids: [Int], x: CGFloat, width: CGFloat)? {
         var node = node, path: [Int] = [], ids: [Int] = [], x: CGFloat = 0
         for _ in 0..<8 {
-            guard node.transforms.isEmpty else { return nil }
+            guard node.transforms.isEmpty, node.barElement != .column else { return nil }
             x += node.frame.minX
             ids.append(node.id)
             if node.barElement == .page { return node.children.isEmpty ? nil : (path, ids, x, node.frame.width) }
@@ -67,7 +67,7 @@ enum BarElement { case page, bar, glassBar, item, title, largeTitle, search, che
         var found: [Piece] = [], isGlass = false
         func isTaken(_ part: BarElement) -> Bool {
             switch part {
-            case .page, .bar, .glassBar: false
+            case .page, .column, .bar, .glassBar: false
             case .item, .chevron: true
             case .search: !isGlass || !isLeaving
             default: !isGlass
