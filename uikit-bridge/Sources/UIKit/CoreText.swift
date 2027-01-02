@@ -44,6 +44,13 @@ public func CTFontGetDescent(_ font: UIFont) -> CGFloat { CTFontGetDescent(font.
 public func CTFontGetLeading(_ font: UIFont) -> CGFloat { CTFontGetLeading(font._ctFont) }
 public func CTFontGetSize(_ font: UIFont) -> CGFloat { CTFontGetSize(font._ctFont) }
 public func CTFontGetSymbolicTraits(_ font: UIFont) -> CTFontSymbolicTraits { CTFontGetSymbolicTraits(font._ctFont) }
+public func CTFontCopyTraits(_ font: UIFont) -> CFDictionary { CTFontCopyTraits(font._ctFont) }
+public func CTFontCreateCopyWithSymbolicTraits(_ font: UIFont, _ size: CGFloat, _ matrix: UnsafePointer<CGAffineTransform>?, _ value: CTFontSymbolicTraits, _ mask: CTFontSymbolicTraits) -> UIFont? {
+    CTFontCreateCopyWithSymbolicTraits(font._ctFont, size, matrix, value, mask)?._uiFont
+}
+public func CTFontCreateCopyWithAttributes(_ font: UIFont, _ size: CGFloat, _ matrix: UnsafePointer<CGAffineTransform>?, _ attributes: CTFontDescriptor?) -> UIFont {
+    (CTFontCreateCopyWithAttributes(font._ctFont, size, matrix, attributes) as CTFont)._uiFont
+}
 public func CTFontGetGlyphsForCharacters(_ font: UIFont, _ characters: UnsafePointer<UniChar>, _ glyphs: UnsafeMutablePointer<CGGlyph>, _ count: CFIndex) -> Bool { CTFontGetGlyphsForCharacters(font._ctFont, characters, glyphs, count) }
 @discardableResult public func CTFontGetAdvancesForGlyphs(_ font: UIFont, _ orientation: CTFontOrientation, _ glyphs: UnsafePointer<CGGlyph>, _ advances: UnsafeMutablePointer<CGSize>?, _ count: CFIndex) -> Double { CTFontGetAdvancesForGlyphs(font._ctFont, orientation, glyphs, advances, count) }
 @discardableResult public func CTFontGetBoundingRectsForGlyphs(_ font: UIFont, _ orientation: CTFontOrientation, _ glyphs: UnsafePointer<CGGlyph>, _ rects: UnsafeMutablePointer<CGRect>?, _ count: CFIndex) -> CGRect { CTFontGetBoundingRectsForGlyphs(font._ctFont, orientation, glyphs, rects, count) }

@@ -250,3 +250,12 @@ extension NSCoder {
 }
 extension Locale { public static var isoCurrencyCodes: [String] { NSLocale.isoCurrencyCodes } }
 public let MAXFLOAT = Float.greatestFiniteMagnitude
+
+extension XMLParser {
+  public enum ExternalEntityResolvingPolicy: UInt, Sendable { case never, noNetwork, sameOriginOnly, always }
+  /// What is between never and always counts as never.
+  public var externalEntityResolvingPolicy: ExternalEntityResolvingPolicy {
+    get { shouldResolveExternalEntities ? .always : .never }
+    set { shouldResolveExternalEntities = newValue == .always }
+  }
+}

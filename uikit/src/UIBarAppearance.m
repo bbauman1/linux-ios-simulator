@@ -24,16 +24,20 @@ static void Changed(id part) {
 - (void)simTake:(UIBarAppearance *)a {
   _backgroundEffect = a->_backgroundEffect; _backgroundColor = a->_backgroundColor; _backgroundImage = a->_backgroundImage;
   _backgroundImageContentMode = a->_backgroundImageContentMode; _shadowColor = a->_shadowColor; _shadowImage = a->_shadowImage;
+  _overrideUserInterfaceStyle = a->_overrideUserInterfaceStyle;
 }
+- (instancetype)copy { return [super copy]; }
 - (id)copyWithZone:(NSZone *)z { return [[[self class] alloc] initWithBarAppearance:self]; }
 - (void)encodeWithCoder:(NSCoder *)c {
   [c encodeInteger:_idiom forKey:@"idiom"]; [c encodeInteger:_backgroundImageContentMode forKey:@"mode"];
+  [c encodeInteger:_overrideUserInterfaceStyle forKey:@"style"];
   if ([_backgroundColor conformsToProtocol:@protocol(NSCoding)]) [c encodeObject:_backgroundColor forKey:@"color"];
   if ([_shadowColor conformsToProtocol:@protocol(NSCoding)]) [c encodeObject:_shadowColor forKey:@"shadow"];
   if ([_backgroundEffect conformsToProtocol:@protocol(NSCoding)]) [c encodeObject:(id)_backgroundEffect forKey:@"effect"];
 }
 - (instancetype)initWithCoder:(NSCoder *)c {
   if ((self = [self initWithIdiom:[c decodeIntegerForKey:@"idiom"]])) {
+    _overrideUserInterfaceStyle = [c decodeIntegerForKey:@"style"];
     _backgroundImageContentMode = [c decodeIntegerForKey:@"mode"]; _backgroundColor = [c decodeObjectForKey:@"color"]; _shadowColor = [c decodeObjectForKey:@"shadow"]; _backgroundEffect = [c decodeObjectForKey:@"effect"];
   }
   return self;

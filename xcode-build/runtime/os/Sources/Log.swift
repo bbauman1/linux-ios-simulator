@@ -94,6 +94,9 @@ public struct Logger: Sendable {
     public init(subsystem: String, category: String) { log = OSLog(subsystem: subsystem, category: category) }
     public init(_ logObj: OSLog) { log = logObj }
 
+    /// Everything is written here.
+    public func isEnabled(type: OSLogType) -> Bool { log.isEnabled(type: type) }
+
     public func log(_ message: @autoclosure () -> OSLogMessage) { log.write(.default, message().text) }
     public func log(level: OSLogType, _ message: @autoclosure () -> OSLogMessage) { log.write(level, message().text) }
     public func trace(_ message: @autoclosure () -> OSLogMessage) { log.write(.debug, message().text) }

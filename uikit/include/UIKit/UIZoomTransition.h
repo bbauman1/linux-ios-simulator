@@ -19,7 +19,7 @@ NS_ASSUME_NONNULL_BEGIN
 @interface UIZoomTransitionOptions : NSObject <NSCopying>
 @property(nullable, nonatomic, copy) BOOL (^interactiveDismissShouldBegin)(UIZoomTransitionInteractionContext *context);
 /// The part of the page, in its view's coordinates, that lies over the source while small.
-@property(nullable, nonatomic, copy) CGRect (^alignmentRectProvider)(UIZoomTransitionAlignmentRectContext *context);
+@property(nullable, nonatomic, copy) CGRect (^alignmentRectProvider)(UIZoomTransitionAlignmentRectContext *context) NS_SWIFT_NAME(_alignmentRectProvider);
 @property(nullable, nonatomic, copy) UIColor *dimmingColor;
 /// Kept, but only the colour is shown.
 @property(nullable, nonatomic, copy) UIVisualEffect *dimmingVisualEffect;

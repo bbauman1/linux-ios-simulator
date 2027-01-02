@@ -1621,6 +1621,25 @@ func callOfOwnName(_ n: FunctionCallExprSyntax, in members: Set<String>) -> (Ran
     let at = range(n).lowerBound
     return (at..<at, f.modifiers.contains { ["static", "class"].contains($0.name.text) } ? "Self." : "self.")
 }
+/// The same for `latest = (1, x)`, where the file declares `var latest: (Int, Double)?`.
+func optionalPair(_ n: SequenceExprSyntax) -> [(Range<Int>, String)] {
+    let e = Array(n.elements)
+    guard e.count == 3, e[1].is(AssignmentExprSyntax.self), let pair = e[2].as(TupleExprSyntax.self), pair.elements.count > 1,
+          let name = e[0].as(DeclReferenceExprSyntax.self)?.baseName.text ?? e[0].as(MemberAccessExprSyntax.self)?.declName.baseName.text else { return [] }
+    final class Find: SyntaxVisitor {
+        var name = "", count = 0, found = false, others = false
+        override func visit(_ b: PatternBindingSyntax) -> SyntaxVisitorContinueKind {
+            guard b.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == name else { return .visitChildren }
+            if let whole = b.typeAnnotation?.type.as(OptionalTypeSyntax.self)?.wrappedType.as(TupleTypeSyntax.self), whole.elements.count == count,
+               whole.elements.contains(where: { ["Double", "CGFloat", "CFTimeInterval", "TimeInterval"].contains($0.type.trimmedDescription) }) { found = true } else { others = true }
+            return .visitChildren
+        }
+    }
+    let find = Find(viewMode: .sourceAccurate); find.name = name; find.count = pair.elements.count; find.walk(n.root)
+    guard find.found, !find.others else { return [] }
+    let r = range(pair)
+    return [(r.lowerBound..<r.lowerBound, ".some("), (r.upperBound..<r.upperBound, ")")]
+}
 let modeBits: Set = ["S_IFMT", "S_IFIFO", "S_IFCHR", "S_IFDIR", "S_IFBLK", "S_IFREG", "S_IFLNK", "S_IFSOCK"]
 /// `return (1, x)` from a function with `-> (Int, Double)?`, where `x` is a CGFloat: Swift before 6.4 makes it a Double in a pair, but not in
 /// one that becomes an optional as well. `.some((1, x))` says the same in one step less.
@@ -1669,6 +1688,7 @@ final class FontCasts: SyntaxVisitor {
     override func visit(_ n: SequenceExprSyntax) -> SyntaxVisitorContinueKind {
         let e = Array(n.elements)
         for i in e.indices.dropFirst().dropLast() { edits += fontCast(e, i, imports) ?? [] }
+        edits += optionalPair(n)
         return .visitChildren
     }
     override func visit(_ n: ReturnStmtSyntax) -> SyntaxVisitorContinueKind { edits += optionalPair(n); return .visitChildren }

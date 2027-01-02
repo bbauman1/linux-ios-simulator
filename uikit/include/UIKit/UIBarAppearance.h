@@ -12,6 +12,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (nullable instancetype)initWithCoder:(NSCoder *)coder;
 - (void)encodeWithCoder:(NSCoder *)coder;
 @property(nonatomic, readonly) UIUserInterfaceIdiom idiom;
+- (instancetype)copy;
+/// Kept, but the bar follows its own style.
+@property(nonatomic) UIUserInterfaceStyle overrideUserInterfaceStyle;
 - (void)configureWithDefaultBackground;
 - (void)configureWithOpaqueBackground;
 - (void)configureWithTransparentBackground;

@@ -55,7 +55,10 @@ extension Font {
     }
 }
 
-extension Font.Resolved {
+/// A CTFont goes where a UIFont is expected, as on iOS. In a protocol, so that a second property of this name can have another type
+public protocol _ResolvedFont { var ctFont: CTFont { get } }
+extension _ResolvedFont { @_disfavoredOverload public var ctFont: UIFont { (ctFont as CTFont)._uiFont } }
+extension Font.Resolved: _ResolvedFont {
     public var ctFont: CTFont {
         let weights: [(Double, UIFont.Weight)] = [(100, .ultraLight), (200, .thin), (300, .light), (400, .regular), (500, .medium), (600, .semibold), (700, .bold), (800, .heavy), (900, .black)]
         let weight = weights.min { abs($0.0 - font.weight) < abs($1.0 - font.weight) }!.1

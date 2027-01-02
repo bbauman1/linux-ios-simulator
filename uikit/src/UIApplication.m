@@ -359,6 +359,7 @@ static void Tell(NSNotificationName n, UIScene *s) { [NSNotificationCenter.defau
 - (UIResponder *)nextResponder { return UIApplication.sharedApplication; }
 @end
 @implementation UIWindowScene
+- (CADisplayLink *)displayLinkWithTarget:(id)target selector:(SEL)sel { return [self.screen displayLinkWithTarget:target selector:sel]; }
 - (void)traitCollectionDidChange:(UITraitCollection *)previous {}
 - (BOOL)isFullScreen { return YES; }
 - (UIInterfaceOrientation)interfaceOrientation { return SIMSceneOrientation(); }

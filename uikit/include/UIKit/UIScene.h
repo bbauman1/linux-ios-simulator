@@ -3,7 +3,7 @@
 #import <UIKit/UIOrientation.h>
 @protocol UICoordinateSpace;
 NS_ASSUME_NONNULL_BEGIN
-@class NSUserActivity, UIApplicationShortcutItem, UITraitCollection, UIWindowScene, UIWindowSceneGeometry, UIWindowSceneWindowingControlStyle, UIStoryboard, UIWindow, UIScreen, UIScene, UISceneConfiguration;
+@class CADisplayLink, NSUserActivity, UIApplicationShortcutItem, UITraitCollection, UIWindowScene, UIWindowSceneGeometry, UIWindowSceneWindowingControlStyle, UIStoryboard, UIWindow, UIScreen, UIScene, UISceneConfiguration;
 typedef NSString *UISceneSessionRole NS_TYPED_ENUM;
 /// There is never a second screen, so no scene has the other roles.
 UIKIT_EXTERN UISceneSessionRole const UIWindowSceneSessionRoleApplication, UIWindowSceneSessionRoleExternalDisplayNonInteractive, UIWindowSceneSessionRoleExternalDisplay;
@@ -127,6 +127,8 @@ typedef NS_ENUM(NSInteger, UISceneErrorCode) { UISceneErrorCodeMultipleScenesNot
 - (void)requestGeometryUpdateWithPreferences:(UIWindowSceneGeometryPreferences *)geometryPreferences errorHandler:(void (^_Nullable)(NSError *error))errorHandler;
 @property(nonatomic, readonly) UITraitCollection *traitCollection;
 @property(nonatomic, readonly) UIScreen *screen;
+/// Runs with the screen. iOS 27
+- (nullable CADisplayLink *)displayLinkWithTarget:(id)target selector:(SEL)sel NS_SWIFT_NAME(displayLink(target:selector:));
 @property(nonatomic, readonly) id<UICoordinateSpace> coordinateSpace;
 @property(nonatomic, readonly) NSArray<UIWindow *> *windows;
 @property(nullable, nonatomic, readonly) UIWindow *keyWindow;

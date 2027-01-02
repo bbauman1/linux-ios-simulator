@@ -237,7 +237,15 @@ static NSArray<UIBarButtonItem *> *Flat(NSArray<UIBarButtonItemGroup *> *groups)
   for (UIBarButtonItemGroup *g in groups) if (!g.hidden) [all addObjectsFromArray:g.barButtonItems];
   return all;
 }
+@implementation UIBarMinimization
+- (id)copyWithZone:(NSZone *)z {
+  UIBarMinimization *m = [UIBarMinimization new];
+  m.minimizationBehavior = _minimizationBehavior; m.restorationBehavior = _restorationBehavior; m.safeAreaAdjustment = _safeAreaAdjustment;
+  return m;
+}
+@end
 @implementation UINavigationItem { UIBarButtonItem *_searchPlace; }
+- (UIBarMinimization *)navigationBarMinimization { return _navigationBarMinimization ?: (_navigationBarMinimization = [UIBarMinimization new]); }
 - (id<UIPopoverPresentationControllerSourceItem>)overflowPresentationSource { return nil; }
 @synthesize leadingItemGroups = _leadingItemGroups, trailingItemGroups = _trailingItemGroups, centerItemGroups = _centerItemGroups;
 - (void)setHidesBackButton:(BOOL)h animated:(BOOL)a { self.hidesBackButton = h; }

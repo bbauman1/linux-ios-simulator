@@ -130,6 +130,15 @@ typedef NS_ENUM(NSInteger, UINavigationItemSearchBarPlacement) {
 @property(nonatomic) BOOL wantsIconRepresentation;
 @end
 typedef NS_ENUM(NSInteger, UINavigationItemTitleAlignment) { UINavigationItemTitleAlignmentAutomatic, UINavigationItemTitleAlignmentLeading, UINavigationItemTitleAlignmentCenter };
+typedef NS_ENUM(NSInteger, UIBarMinimizationBehavior) { UIBarMinimizationBehaviorAutomatic, UIBarMinimizationBehaviorNever, UIBarMinimizationBehaviorOnScrollDown, UIBarMinimizationBehaviorOnScrollUp };
+typedef NS_ENUM(NSInteger, UIBarMinimizationRestorationBehavior) { UIBarMinimizationRestorationBehaviorAutomatic, UIBarMinimizationRestorationBehaviorAtScrollEdge };
+typedef NS_ENUM(NSInteger, UIBarMinimizationSafeAreaAdjustment) { UIBarMinimizationSafeAreaAdjustmentAutomatic, UIBarMinimizationSafeAreaAdjustmentEnabled, UIBarMinimizationSafeAreaAdjustmentDisabled };
+/// How a navigation bar gets out of the way while its page scrolls. Swift has a struct of this name.
+NS_SWIFT_NAME(_UIBarMinimization) @interface UIBarMinimization : NSObject <NSCopying>
+@property(nonatomic) UIBarMinimizationBehavior minimizationBehavior;
+@property(nonatomic) UIBarMinimizationRestorationBehavior restorationBehavior;
+@property(nonatomic) UIBarMinimizationSafeAreaAdjustment safeAreaAdjustment;
+@end
 @interface UINavigationItem : NSObject
 /// Kept.
 @property(nonatomic) BOOL searchBarPlacementAllowsToolbarIntegration, searchBarPlacementAllowsExternalIntegration;
@@ -179,6 +188,8 @@ typedef NS_ENUM(NSInteger, UINavigationItemTitleAlignment) { UINavigationItemTit
 /// Names the document at the top of the title's menu, and shares it.
 @property(nullable, nonatomic, strong) UIDocumentProperties *documentProperties;
 @property(nonatomic) UINavigationItemLargeTitleDisplayMode largeTitleDisplayMode;
+/// Kept: the bar stays as tall as it is while the page scrolls. iOS 27
+@property(nonatomic, copy) UIBarMinimization *navigationBarMinimization NS_SWIFT_NAME(_navigationBarMinimization);
 - (void)setLeftBarButtonItem:(nullable UIBarButtonItem *)item animated:(BOOL)animated;
 - (void)setLeftBarButtonItems:(nullable NSArray<UIBarButtonItem *> *)items animated:(BOOL)animated;
 - (void)setRightBarButtonItems:(nullable NSArray<UIBarButtonItem *> *)items animated:(BOOL)animated;

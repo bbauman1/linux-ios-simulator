@@ -313,8 +313,8 @@ public enum ToolSteps {
             || text.contains(#/\b(?:let|var) (\w+)(?: *:[^=\n]*)? *=[^\n]*?\{[^;]{0,400}?[^.\w]\1\(/#)  // a function called while a constant of its name is made
     }
 
-    /// A function that returns numbers as an optional pair, see `optionalPair` in the rewriter
-    static func returnsOptionalPair(_ text: String) -> Bool { text.contains("return (") && text.contains(#/\([^()\n]*: ?(Double|CGFloat)\b[^()\n]*\)\?|\([^()\n]*, ?(Double|CGFloat)\)\?|\((Double|CGFloat),[^()\n]*\)\?/#) }
+    /// A function that returns numbers as an optional pair, or a variable that holds them, see `optionalPair` in the rewriter
+    static func returnsOptionalPair(_ text: String) -> Bool { (text.contains("return (") || text.contains(" = (")) && text.contains(#/\([^()\n]*: ?(Double|CGFloat|CFTimeInterval|TimeInterval)\b[^()\n]*\)\?|\([^()\n]*, ?(Double|CGFloat)\)\?|\((Double|CGFloat),[^()\n]*\)\?/#) }
 
     /// Whether a source uses something that only the source rewriter can make compile. SwiftUI apps can use UIKit's names, such as
     /// `UIDevice`, without importing it.

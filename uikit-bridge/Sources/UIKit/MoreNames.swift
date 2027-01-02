@@ -218,6 +218,55 @@ extension UINavigationItem {
     public var attributedSubtitle: AttributedString? { get { _attributedSubtitle.map { AttributedString($0) } } set { _attributedSubtitle = newValue.map { NSAttributedString($0) } } }
     public var largeAttributedSubtitle: AttributedString? { get { _largeAttributedSubtitle.map { AttributedString($0) } } set { _largeAttributedSubtitle = newValue.map { NSAttributedString($0) } } }
 }
+extension UIViewController.Transition.ZoomOptions {
+    /// Nil means the top of the page.
+    public var alignmentRectProvider: ((AlignmentRectContext) -> CGRect?)? {
+        get { _alignmentRectProvider.map { f in { let r = f($0); return r.isNull ? nil : r } } }
+        set { _alignmentRectProvider = newValue.map { f in { f($0) ?? .null } } }
+    }
+}
+/// How a navigation bar gets out of the way while its page scrolls. iOS 27
+public struct UIBarMinimization: Equatable, Sendable {
+    public var minimizationBehavior = UIBarMinimizationBehavior.automatic, restorationBehavior = UIBarMinimizationRestorationBehavior.automatic
+    public var safeAreaAdjustment = UIBarMinimizationSafeAreaAdjustment.automatic
+    public init() {}
+}
+extension UINavigationItem {
+    /// Kept: the bar stays as tall as it is.
+    public var navigationBarMinimization: UIBarMinimization {
+        get {
+            let o = _navigationBarMinimization; var m = UIBarMinimization()
+            (m.minimizationBehavior, m.restorationBehavior, m.safeAreaAdjustment) = (o.minimizationBehavior, o.restorationBehavior, o.safeAreaAdjustment)
+            return m
+        }
+        set {
+            let o = _UIBarMinimization()
+            (o.minimizationBehavior, o.restorationBehavior, o.safeAreaAdjustment) = (newValue.minimizationBehavior, newValue.restorationBehavior, newValue.safeAreaAdjustment)
+            _navigationBarMinimization = o
+        }
+    }
+}
+extension UIListContentConfiguration.ImageProperties {
+    /// For `reservedLayoutSize`: as much room as the system's symbols take
+    public static var standardDimension: CGFloat { -1 }
+}
+extension UICellAccessory {
+    public enum AccessoryType: Hashable { case disclosureIndicator, outlineDisclosure, checkmark, delete, insert, reorder, multiselect, popUpMenu, label, detail, customView(UIView) }
+    public var accessoryType: AccessoryType {
+        switch object {
+        case is _UICellAccessoryDisclosureIndicator: .disclosureIndicator
+        case is _UICellAccessoryOutlineDisclosure: .outlineDisclosure
+        case is _UICellAccessoryCheckmark: .checkmark
+        case is _UICellAccessoryDelete: .delete
+        case is _UICellAccessoryInsert: .insert
+        case is _UICellAccessoryReorder: .reorder
+        case is _UICellAccessoryMultiselect: .multiselect
+        case is _UICellAccessoryDetail: .detail
+        case let o as _UICellAccessoryCustomView: .customView(o.customView)
+        default: .label
+        }
+    }
+}
 extension UICommand {
     public convenience init(title: String = "", subtitle: String? = nil, image: UIImage? = nil, selectedImage: UIImage? = nil, action: Selector, propertyList: Any? = nil,
                             alternates: [UICommandAlternate] = [], discoverabilityTitle: String? = nil, attributes: UIMenuElement.Attributes = [], state: UIMenuElement.State = .off) {

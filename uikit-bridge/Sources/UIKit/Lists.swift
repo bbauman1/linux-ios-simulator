@@ -183,6 +183,12 @@ func _dictionary(_ c: AttributeContainer) -> [NSAttributedString.Key: Any] {
     d[_link] = c[AttributeScopes.FoundationAttributes.LinkAttribute.self]
     return d
 }
+extension Dictionary where Key == NSAttributedString.Key, Value == Any {
+    public init(_ attributes: AttributeContainer) { self = _dictionary(attributes) }
+    /// Every attribute that UIKit knows, whichever scope is named
+    public init<S: AttributeScope>(_ attributes: AttributeContainer, including scope: KeyPath<AttributeScopes, S.Type>) throws { self = _dictionary(attributes) }
+    public init<S: AttributeScope>(_ attributes: AttributeContainer, including scope: S.Type) throws { self = _dictionary(attributes) }
+}
 extension AttributeContainer { public init(_ attributes: [NSAttributedString.Key: Any]) { self = _container(attributes) } }
 func _container(_ d: [NSAttributedString.Key: Any]) -> AttributeContainer {
     var c = AttributeContainer()
