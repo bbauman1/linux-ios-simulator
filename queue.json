@@ -146,7 +146,9 @@
    "title": "Create ML, saved and copied objects in 50 frameworks, and calendars, Bluetooth and calls for Objective-C apps",
    "body": "More of the system frameworks.\n\n- **Create ML** trains for real: boosted trees, random forests, decision trees, linear and logistic regression on tables; text, picture and sound classifiers; training sessions, metrics, checkpoints, data tables. The models it writes load in Core ML, Vision, Natural Language and Sound Analysis here. They are marked as tapsim's own and aren't meant for Apple's devices.\n- **Saved and copied objects**: classes have the superclasses and protocols that Apple's documentation lists; over 50 modules can archive and copy their classes (`NSSecureCoding`, `NSCopying`).\n- More types are `Codable`, `CaseIterable`, option sets or have raw values, among them colors and color spaces.\n- **Sign-in and keys**: `LARightStore` and its rights, ECIES encryption in Security, passkey names, `ASCredentialIdentityStore` keeps identities (`SIM_AUTOFILL=1`).\n- Names of texts with capitals, Core NFC, Core AI, Group Activities, `MatterAddDeviceRequest`, MetricKit, entitlements of the running app, `URLSession.tasks`.\n\nTests: ArchivedTests, CreateMLTests, RightsTests, HybridKeysTests, and more in ServicesOnUIKitTests.\n\nFor Objective-C apps: EventKit, Core Bluetooth, CallKit and PushKit get headers. `compiler/overlay/make-names.py` writes the list of Objective-C names of a framework from Apple's documentation index, which is what was missing to share more of the Swift frameworks with Objective-C code. New compiler tests: `calendar_radio.m`, `calls.m`.\n\nAlso: stand-ins for finished libraries read their private interface, and EventKit finds the first day of a repeating event whose start has parts of a second.",
    "since": 1798904140.888335,
-   "hurry": false
+   "hurry": false,
+   "ok": "ff476bbb6a085b0109aeaf6e74f2e8d4fbe55d13",
+   "on": "b2e08fa8b6c309317d2e2c433a10e7c0f9d211d4"
   }
  ],
  "refused": {
@@ -179,8 +181,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798905233.8631377,
-  "beat": 1798905233.8631377
+  "since": 1798905246.481374,
+  "beat": 1798905246.4813743
  },
  "limit": 8,
  "runs": [
@@ -195,18 +197,6 @@
    ],
    "since": 1798904125.7532952,
    "beat": 1798905222.5571558
-  },
-  {
-   "by": "103890db",
-   "kind": "check",
-   "prs": [
-    1000457
-   ],
-   "shas": [
-    "ff476bbb6a085b0109aeaf6e74f2e8d4fbe55d13"
-   ],
-   "since": 1798904146.4760358,
-   "beat": 1798905233.8631353
   },
   {
    "by": "266b3995",
