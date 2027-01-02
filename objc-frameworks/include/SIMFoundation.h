@@ -175,6 +175,13 @@ static inline int pthread_main_np(void) { return syscall(SYS_gettid) == getpid()
 #else
 #include <SimDarwin/Darwin.h>
 #endif
+/// Apple's names the current thread, and Linux's takes a thread as well.
+extern int prctl(int option, ...);
+#ifdef __cplusplus
+static inline int pthread_setname_np(const char *name) { return prctl(15 /* PR_SET_NAME */, name); }
+#else
+static inline __attribute__((overloadable)) int pthread_setname_np(const char *name) { return prctl(15 /* PR_SET_NAME */, name); }
+#endif
 // Apple's compiler knows __nonnull as an older spelling of _Nonnull. In glibc it is a macro with another meaning, so all of its headers that use it come first.
 #include <aio.h>
 #include <dirent.h>

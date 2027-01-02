@@ -83,6 +83,21 @@ final class Heard {
     // The same without the headers, as films keep it: the settings come from the format or from a cookie
     let bare = Heard(); bare.about = aac.about; bare.packets = aac.packets.map { Data($0.dropFirst($0[1] & 1 == 1 ? 7 : 9)) }; let film = decoded(bare); check(abs(film.tone - 1000) <= 2, "\(film.tone) Hz without headers")
     let told = decoded(bare, cookie: Data([0x12, 0x10])); check(abs(told.tone - 1000) <= 2, "\(told.tone) Hz with a cookie")
+    // MPEG-4, whose table says where the packets are. It has to come first in a stream.
+    for (name, more, id, frames) in [("AAC", ["-c:a", "aac"], kAudioFormatMPEG4AAC, UInt32(1024)), ("Apple Lossless", ["-c:a", "alac"], kAudioFormatAppleLossless, 4096)] {
+      let m4a = try file("a.m4a", more + ["-movflags", "+faststart"]), song = Heard(), film = open(song); feed(film, m4a, by: 3001); var cookie = Data(count: 200), size: UInt32 = 200
+      same(song.type, kAudioFileM4AType, "M4A"); same(song.about.mFormatID, id, name); same(song.about.mSampleRate, 44100, "rate"); same(song.about.mChannelsPerFrame, 2, "channels"); same(song.about.mFramesPerPacket, frames, "frames"); same(song.properties.last, kAudioFileStreamProperty_ReadyToProducePackets, "ready last")
+      same(UInt64(song.packets.count), song.count, "as many as it says"); same(UInt64(song.packets.reduce(0) { $0 + $1.count }), song.bytes, "and as long")
+      same(cookie.withUnsafeMutableBytes { AudioFileStreamGetProperty(film, kAudioFileStreamProperty_MagicCookieData, &size, $0.baseAddress!) }, 0, "its cookie"); cookie = Data(cookie.prefix(Int(size)))
+      let sound = decoded(song, cookie: cookie); check(abs(sound.tone - 1000) <= 2, "\(sound.tone) Hz in \(name)"); check(sound.loud > 0.05, "loud \(sound.loud)")
+      let before = song.packets; song.packets = []; same(AudioFileStreamSeek(film, 15, &at, &flags), 0, "seeks"); check(!flags.contains(.offsetIsEstimated), "exactly")
+      let rest = Data(m4a[(Int(song.offset) + Int(at))...]); rest.withUnsafeBytes { _ = AudioFileStreamParseBytes(film, UInt32(rest.count), $0.baseAddress, .discontinuity) }; same(song.packets.count, before.count - 15, "the rest"); same(song.packets.first, before[15], "from there on"); AudioFileStreamClose(film)
+      let url = FileManager.default.temporaryDirectory.appendingPathComponent("whole-\(getpid()).m4a"); try m4a.write(to: url); defer { try? FileManager.default.removeItem(at: url) }
+      var whole: AudioFileID?; same(AudioFileOpenURL(url as NSURL, .readPermission, 0, &whole), 0, "as a file"); if let whole { var n: UInt64 = 0; size = 8; same(AudioFileGetProperty(whole, kAudioFilePropertyAudioDataPacketCount, &size, &n), 0, "count"); same(n, UInt64(before.count), "the same packets"); AudioFileClose(whole) }
+      // Cut anywhere, neither crashes.
+      for end in stride(from: 9, to: min(m4a.count, 3000), by: 37) { let cut = Heard(), s = open(cut); feed(s, Data(m4a[..<end]), by: 500); AudioFileStreamClose(s); var broken = m4a; broken[end] ^= 0x55; let odd = Heard(), t = open(odd); feed(t, broken, by: 60000); AudioFileStreamClose(t) }
+    }
+    let last = try file("b.m4a", ["-c:a", "aac"]), late2 = open(Heard()); same(last.withUnsafeBytes { AudioFileStreamParseBytes(late2, UInt32(last.count), $0.baseAddress, []) }, kAudioFileStreamError_NotOptimized, "the table after the sound")
     let noise = Heard(), five = open(noise); feed(five, Data((0..<200_000).map { UInt8($0 % 251) }), by: 5000); same(AudioFileStreamParseBytes(five, 0, nil, []), kAudioFileStreamError_UnsupportedFileType, "not a sound"); AudioFileStreamClose(five)
     // The packets of the MP3 file, as an audio queue plays them
     final class Ended: @unchecked Sendable { let lock = NSLock(); var buffers = 0 }

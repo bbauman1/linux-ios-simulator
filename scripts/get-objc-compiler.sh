@@ -157,9 +157,9 @@ out = {k: stock[k] for k in ('hostSwift', 'hostSwiftc', 'metalCompiler') if k in
                   *(['-include', headers + '/SIMFoundation.h'] if extra else [])],
     'moduleSearchPaths': [s + '/overlay/include', s + '/overlay/essentials'], 'headerSearchPaths': [s + '/overlay/include', s + '/overlay/essentials', s + '/overlay/stand-ins/include', *([headers] if extra else [])],
     'librarySearchPaths': libraries, 'runtimeLibraryPaths': [s + '/usr/lib/swift/linux', *libraries],
-    'linkFlags': ['-use-ld=lld', '-lswiftFoundationEssentials', '-lswiftFoundationInternationalization', '-lswiftDispatch', '-lUIKit',
+    'linkFlags': ['-use-ld=lld', '-lswiftFoundationEssentials', '-lswiftFoundationInternationalization', '-lswiftDispatch', '-ldispatch', '-lm', '-lUIKit',
                   # Loaded only by what calls them
-                  *(['-Xlinker', '--as-needed', *('-l' + l for l in ('CoreFoundation', 'ImageIO', 'MediaFrameworks', 'CommonCrypto', 'CoreText', 'Metal', 'MetalKit')), *(f'-lswift{l}' for l in ('AudioToolbox', 'Accelerate') if os.path.exists(f'{s}/overlay/lib/libswift{l}.so')), *('-l' + l for l in stand_ins), '-Xlinker', '--no-as-needed'] if extra else []),
+                  *(['-Xlinker', '--as-needed', *('-l' + l for l in ('CoreFoundation', 'ImageIO', 'MediaFrameworks', 'CommonCrypto', 'CoreText', 'Metal', 'MetalKit')), *(f'-lswift{l}' for l in ('AudioToolbox', 'Accelerate', 'SimDarwin') if os.path.exists(f'{s}/overlay/lib/libswift{l}.so')), *('-l' + l for l in stand_ins), '-Xlinker', '--no-as-needed'] if extra else []),
                   '-lgnustep-base', '-lobjc', *(o for o in [sim + '/objc/ProtocolReferences.o'] if os.path.exists(o))],
     'modulePathsWhenImported': {m: [s + '/overlay/darwin/include'] for m in ('Darwin', 'MachO')} | {l: [s + '/overlay/stand-ins/include'] for l in stand_ins},
     'environment': {k: v for k, v in stock.get('environment', {}).items() if k != 'SWIFTUI_HOST'}}

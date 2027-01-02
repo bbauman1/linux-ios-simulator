@@ -36,6 +36,7 @@ final class SoundFile {
     case ("RIFF", "WAVE"), ("RF64", "WAVE"), ("BW64", "WAVE"): file = wave(all)
     case ("FORM", "AIFF"), ("FORM", "AIFC"): file = aiff(all, compressed: tag(8) == "AIFC")
     case ("caff", _): file = caf(all)
+    case (_, _) where tag(4) == "ftyp": return try SoundTrack.read(all)
     default: file = frames(all)
     }
     guard let file else { throw Failure(status: kAudioFileUnsupportedFileTypeError) }

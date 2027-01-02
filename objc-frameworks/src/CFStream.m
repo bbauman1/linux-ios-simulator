@@ -243,3 +243,11 @@ void CFStreamCreatePairWithSocketToHost(CFAllocatorRef a, CFStringRef host, UInt
   if (read) *read = (__bridge_retained CFReadStreamRef)in;
   if (write) *write = (__bridge_retained CFWriteStreamRef)out;
 }
+
+/// GNUstep goes on watching a file that was read to its end, and logs a line each time it is called about it.
+static void (*dispatch)(id, SEL);
+static void Dispatch(NSStream *s, SEL _cmd) { if (s.streamStatus == NSStreamStatusOpen) dispatch(s, _cmd); else if ([s respondsToSelector:@selector(_unschedule)]) ((void (*)(id, SEL))objc_msgSend)(s, @selector(_unschedule)); }
+__attribute__((constructor)) static void Quiet(void) {
+  Method m = class_getInstanceMethod(NSClassFromString(@"GSFileInputStream"), NSSelectorFromString(@"_dispatch"));
+  if (m) dispatch = (void *)method_setImplementation(m, (IMP)Dispatch);
+}
