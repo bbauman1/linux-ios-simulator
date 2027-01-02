@@ -72,7 +72,8 @@
    "body": "On 2 January WidgetKit stopped compiling for apps with Objective-C (PR 724), and no check before the merge noticed.\n\nAfter AVFoundation, `scripts/check-objc-compiler.sh` now also builds AVKit, Photos, WidgetKit, ActivityKit and what they need, 15 modules in all.\n\nTried with that fault on main: the check fails and names `WidgetKit/Providers.swift:69`. With its repair it passes.",
    "since": 1798874238.679167,
    "ok": "7a65979924087696f10afe9bc58cd529d426578c",
-   "on": "2313fd5f15da5f2d6e7c4030defd74eb279f6cb3"
+   "on": "2313fd5f15da5f2d6e7c4030defd74eb279f6cb3",
+   "pull": 750
   },
   {
    "pr": 1000346,
@@ -82,7 +83,8 @@
    "body": "Builds and publishes release compiler-4 (Swift 6.3.3), reusing what the run for compiler-3 compiled.\n\nNew since compiler-3: patch 0022 (a second simple Swift error could end an app), the weak pointer fix in the Objective-C runtime, and Foundation fixes found with DuckDuckGo, Wikipedia and NetNewsWire. Foundation's 558 checks pass with it. Installs stay on compiler-2 until the published package has been tested.",
    "since": 1798874573.875028,
    "ok": "2057e98526bc7296809040ae937d3abc9bce952f",
-   "on": "2313fd5f15da5f2d6e7c4030defd74eb279f6cb3"
+   "on": "2313fd5f15da5f2d6e7c4030defd74eb279f6cb3",
+   "pull": 751
   },
   {
    "pr": 1000348,
@@ -92,7 +94,8 @@
    "body": "The example apps of Former (forms) and XLActionController (action sheets) now build and run unedited.\n\n- **Storyboards**: pictures and labels take touches unless the file says no, so a gesture on a picture works.\n- **Grids**: a layout isn't asked about new bounds before the first layout. A layout that looks at the number of sections when asked fixed it too early, and the next update crashed.\n- **Keyboard**: `UIView.AnimationCurve(rawValue: 7)`, the keyboard's own number, makes a curve instead of nil.\n- **Bars**: the arrow items that apps ask for by number (101 to 106) exist.\n- **Swift source rules**: optional delegate methods called with `!`, cells and headers made from a class that is kept in a property, `(x as AnyObject).doubleValue!` and `.integerValue!`, and `let frame = (x as AnyObject).cgRectValue` that is unwrapped later.\n- **Bars**: two branches had each added the 16 point margin of an app's own views, so they stood 8 points too far in. One is gone.\n\nTested: all Objective-C tests and all 97 Swift UIKit tests, with new checks for each item, and every page of both example apps.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
    "since": 1798874849.7279348,
    "ok": "faa66225bf749081d7f76327258a57720aea1d0e",
-   "on": "8493900ccfcac0aaa01f46451fb83798bc3422b1"
+   "on": "8493900ccfcac0aaa01f46451fb83798bc3422b1",
+   "pull": 752
   },
   {
    "pr": 1000349,
@@ -454,9 +457,6 @@
  ],
  "last": 1000353,
  "pulls": {
-  "1000019": 526,
-  "1000017": 527,
-  "1000021": 528,
   "1000026": 529,
   "1000029": 530,
   "1000028": 531,
@@ -653,7 +653,10 @@
   "1000336": 746,
   "1000340": 747,
   "1000329": 748,
-  "1000341": 749
+  "1000341": 749,
+  "1000345": 750,
+  "1000346": 751,
+  "1000348": 752
  },
  "clashed": [
   "mapkit/shared-names",
