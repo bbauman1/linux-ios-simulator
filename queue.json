@@ -7,7 +7,7 @@
    "title": "Apps with swift-http-types build again",
    "body": "Apps with swift-http-types stopped building: \"cannot use conformance of 'String' to 'RegexComponent' here; 'RegexBuilder' was not imported by this file\".\n\nThe Markdown reader in Foundation imported RegexBuilder. Apps load what Foundation imports, and with RegexBuilder loaded, `split(separator: \"; \")` takes its separator for a regex. A package that turns on MemberImportVisibility then fails, since it doesn't import RegexBuilder itself. The one place that used a builder is now one regex.\n\n`OwnNamesTests` is built with MemberImportVisibility and has the package's line in it, so this can't come back unnoticed. All 320 checks of FoundationAdditions pass.",
    "since": 1798894412.3017197,
-   "hurry": true,
+   "hurry": false,
    "ok": "0eec1ac4888ef626238dbe662402ed5702dfbd22",
    "on": "7f8f5ca8395c8d81eeaa86afe916064977f2da08"
   },
@@ -138,7 +138,8 @@
    "sha": "a3373634206c3fa6db2c50bba8273cfc7d22916f",
    "title": "SwiftUI parts of a UIKit page open their sheets over the whole window",
    "body": "A SwiftUI view that is only a part of a UIKit page, such as the header of a table, opened its sheets, covers and alerts inside its own small frame. They now go over the whole window, as a page that UIKit presents, and close again with the state they came from. If UIKit code takes them away, the state follows.\n\nFound with Feather, an open source app whose news cards open a cover from a table's header.\n\nTested: a new program, `uikit-bridge/Tests/sheets-of-parts.swift`, the 36 UIKit programs that use SwiftUI, and pictures of all four kinds in the looks of iOS 18 and iOS 27. On iOS 18, Apple also shrinks the page behind a full sheet. Here it only gets darker. Feather itself wasn't built again. Not compared with Apple's simulator.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
-   "since": 1798894760.1834216
+   "since": 1798894760.1834216,
+   "hurry": false
   },
   {
    "pr": 1000423,
@@ -146,7 +147,8 @@
    "sha": "6791330009be8a198054b2d9f6d3917f8aab2820",
    "title": "Live Photos, Screen Time, notes with times in films, and other names that untried apps use",
    "body": "Live Photos, and smaller gaps that about 100 untried open source apps showed.\n\n- **Live Photos.** A picture and a `.mov` of the same name in the library's folder are one asset. Apps can save, list, pick, show, play, edit and delete them (`PHAssetCreationRequest` with a paired video, `requestLivePhoto`, `PHLivePhotoView`, `PHLivePhotoEditingContext`, `PHPickerFilter.livePhotos`). `AVCapturePhotoOutput` takes them with the camera that `SIM_CAMERA` stands in for.\n- **Notes with times in films.** `AVAssetWriterInputMetadataAdaptor` and `AVAssetReaderOutputMetadataAdaptor` write and read a track of timed metadata, such as the still image time of a Live Photo. `AVAssetWriter.metadata` keeps names of QuickTime.\n- **Predicates** understand `&`, `|`, `^`, `<<`, `>>` and `~`. Before, `(mediaSubtypes & 8) != 0` stopped the app.\n- CloudKit: `CKShareTransferRepresentation` gives the link of a share to a `ShareLink`.\n- StoreKit: `AppStore.presentOfferCodeRedeemSheet` for UIKit, with the codes of the StoreKit file.\n- RealityKit: `ObjectCaptureSession` tells its updates. HomeKit: trigger values. Notification content extensions: their context's members. Core NFC, Game Controller and Core Media names.\n- **Screen Time.** `FamilyActivityPicker` offers Screen Time's categories, some apps that come with a phone, and websites, and `Label(token)` shows them. What a `ManagedSettingsStore` restricts and the activities that `DeviceActivityCenter` monitors are kept under their names, with the limits for schedules. Nothing measures use or blocks anything.",
-   "since": 1798894786.1105812
+   "since": 1798894786.1105812,
+   "hurry": false
   },
   {
    "pr": 1000424,
@@ -154,7 +156,8 @@
    "sha": "bd063d252983b25ec74b0b3615de0288d67e04aa",
    "title": "Run Firefox for iOS",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9NCt5DokaFiqXyzAAnyAAur)_\n\nFirefox for iOS builds from its unmodified project and works against made-up web pages: welcome pages, home page, suggestions, search, links, bookmarks, history, find in page, tabs, private tabs, settings and the dark theme. What that took:\n\n- **Mozilla's Rust library from source.** Firefox gets its bookmarks, history, logins and search from a library that Mozilla only offers compiled for Apple's systems. tapsim builds it from its public source, once, and keeps the result in its cache.\n- **Scripts of a project** get their lists of input and output files (`.xcfilelist`), and find the Mac's `grep` and `unzip` behavior as well as its `sed`.\n- **Linking**: frameworks that only hold packages, Mac libraries named with a version, and SQLite for code that includes `<sqlite3.h>`.\n- **Stand-ins** for libraries without source make the objects that apps keep, so an app that reads `Library.shared` starts.\n- **UIKit**: a page presented while another one leaves comes after it, popovers stay above the keyboard, hints that are measured after their layout keep their lines, constraints outlive a move to a neighbor view, rows find their height from views outside the content view, search fields show an app's own clear picture. Also pasting item providers, function keys, `uniformAcrossSiblings`, and smaller names.\n- **WebKit**: style sheets that a scheme handler gives without naming a type, the navigation answer that only keeps links out of other apps counts as allowed, and the old page's title is gone before the new address is told.\n- **Web servers inside apps** start on machines without IPv6, such as most containers.\n- **Foundation and others**: CFNetwork's errors, Markdown for `NSAttributedString`, Dispatch sources are `Sendable` by their protocol, proxies and the HTTPS policy of web pages, identities for password managers, tent blurs in Accelerate, and smaller names.\n\nMozilla's statistics and crash reports are stand-ins that do nothing.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pqeRnmJr5ZHsVZWYP",
-   "since": 1798895345.630145
+   "since": 1798895345.630145,
+   "hurry": false
   },
   {
    "pr": 1000426,
@@ -164,7 +167,8 @@
    "body": "SwiftUI's text fields of one line, found by looking at pictures of open source apps while something typed into them:\n\n- A text longer than its field ended in \"\u2026\" while someone typed, and the cursor stood below the line, somewhere in the middle. The line now moves along so that the cursor stays in view, and only as far as it has to. Without the keyboard it ends in dots, as before.\n- `multilineTextAlignment(.trailing)` and `.center` were ignored in fields of one line, for the text and the placeholder. They are common in forms, for amounts.\n- The line below a list's row starts at the field's edge, wherever its text stands.\n\nTested with new tests (`FieldLineTests`), all 856 tests of SwiftUI before the last point and the tests of lists, rows and fields after it, and a form with every case as a picture.",
    "since": 1798895472.4990687,
    "ok": "77bf96c785e4e51cdf2b08af271c02a416c51564",
-   "on": "642ca6adfc9419234a0f8b0dfd3084ca1c0bc867"
+   "on": "642ca6adfc9419234a0f8b0dfd3084ca1c0bc867",
+   "hurry": false
   },
   {
    "pr": 1000429,
@@ -172,7 +176,8 @@
    "sha": "ea7be173018de2a88231a51e407cfe3d2bf389d3",
    "title": "Apple's packages are in the checks, and Core Foundation takes raw pointers",
    "body": "Apps that use Apple's swift-http-types broke without a check noticing. Two things:\n\n- `scripts/packages-app` is a small app that uses swift-http-types, swift-collections, swift-algorithms, swift-async-algorithms and swift-log, at fixed versions, and shows whether each one works. It is in the list of apps that are built and opened before each release, and in the quick check before each merge (about 30 s). It fails with main as it was at 33f808cec and passes with the repair from rendering/engine, which is part of this branch, in case this one lands first.\n- C functions accept raw pointers where they want bytes. Swift allows that only for functions imported from C, and our Core Foundation functions are written in Swift. Version 1.3 of swift-http-types counts on it. The 26 functions concerned stand in `RawBytes.swift` once more with raw pointers, and `RawBytesTests` tries them.\n- A merge test that is started from a shell with SIMFRAMEWORKS_DIR or the like used the libraries of that other build. That hid faults, or made the test fail when that build changed. Settings whose names start with SIM no longer reach the test.",
-   "since": 1798895823.3236172
+   "since": 1798895823.3236172,
+   "hurry": false
   },
   {
    "pr": 1000430,
@@ -180,7 +185,8 @@
    "sha": "9c684193f7d79bcaf398d848a74d04e719d04787",
    "title": "Bars as measured on iOS 27.2: glass around wide symbols, chosen tabs, black labels; three more apps build",
    "body": "Measured on new pictures from iOS 27.2 (in the test apps' reference folders):\n\n- The glass around a single symbol in a bar is 12 points wider than the symbol, and a circle if that is less than 44 (48 in the bottom bar). Ours was 20 points wider.\n- With `toolbarColorScheme`, the chosen tab is black or white even if the app has a tint.\n- Labels on tinted buttons in bars turn black only from a brightness of about 0.77.\n- The status bar turns light a little earlier on dark pages.\n- Gray text on thin material has its own numbers.\n\nMore apps build unedited:\n\n- Image I/O's names work as keys of Core Image's options (`kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption`).\n- ContactsUI and Contacts no longer both declare `CNContactProperty`.\n- `Slider` takes `neutralValue` or `enabledBounds` without a `currentValueLabel`.\n- The delegate of VisionKit's document camera runs on the main actor.\n\nTest apps 14 have new pages: wide symbols, tall buttons, bars with a scheme and a tint, tints between white and black labels, and gray text on three more materials.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
-   "since": 1798896017.5536706
+   "since": 1798896017.5536706,
+   "hurry": false
   }
  ],
  "refused": {
