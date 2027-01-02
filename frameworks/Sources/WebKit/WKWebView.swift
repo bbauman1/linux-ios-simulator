@@ -531,26 +531,26 @@ import Security
   }
   /// Pages from the app itself: HTML that it handed over, files next to it, and what its scheme handlers say.
   private func answer(_ id: String, _ s: String, _ request: URLRequest) -> Bool {
-    func fulfil(_ data: Data?, _ type: String, _ status: Int = 200, _ headers: [String: String] = [:]) {
+    func fulfil(_ data: Data?, _ type: String?, _ status: Int = 200, _ headers: [String: String] = [:]) {
       var h = headers; h["Content-Type"] = h["Content-Type"] ?? type; h["Access-Control-Allow-Origin"] = h["Access-Control-Allow-Origin"] ?? "*"
       send("Fetch.fulfillRequest", ["requestId": id, "responseCode": data == nil ? 404 : status, "responseHeaders": h.map { ["name": $0.key, "value": $0.value] }, "body": (data ?? Data()).base64EncodedString()])
     }
     if let (data, type) = pages[s] { fulfil(data, type); return true }
     guard let u = URL(string: s), let host = u.host, host.hasSuffix(".tapsim.invalid") else { return false }
+    let types = ["html": "text/html", "htm": "text/html", "css": "text/css", "js": "text/javascript", "mjs": "text/javascript", "json": "application/json", "svg": "image/svg+xml", "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif", "webp": "image/webp", "woff": "font/woff", "woff2": "font/woff2", "ttf": "font/ttf", "otf": "font/otf", "mp4": "video/mp4", "mp3": "audio/mpeg"]
     if host.hasSuffix(".scheme.tapsim.invalid"), let scheme = request.url?.scheme, let handler = configuration.schemes[scheme] {
       let task = SchemeTask(request) { [weak self] r, data in
         guard let self else { return }
-        let type = r?.mimeType ?? "application/octet-stream"
+        let type = r?.mimeType ?? types[u.pathExtension.lowercased()]  // a style sheet without a type is one, and any other type isn't
         var data = data
         // The page's own full addresses have to take the detour too
-        if ["text/html", "text/css", "text/javascript", "application/javascript"].contains(type), let d = data, let t = String(data: d, encoding: .utf8) { data = Data(inside(t).utf8) }
+        if ["text/html", "text/css", "text/javascript", "application/javascript"].contains(type ?? ""), let d = data, let t = String(data: d, encoding: .utf8) { data = Data(inside(t).utf8) }
         fulfil(data, type, (r as? HTTPURLResponse)?.statusCode ?? 200, (r as? HTTPURLResponse)?.allHeaderFields as? [String: String] ?? [:])
       }
       handler.webView(self, start: task)
       return true
     }
     let file = folders[host].map { $0.appendingPathComponent(u.path) }
-    let types = ["html": "text/html", "htm": "text/html", "css": "text/css", "js": "text/javascript", "mjs": "text/javascript", "json": "application/json", "svg": "image/svg+xml", "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif", "webp": "image/webp", "woff": "font/woff", "woff2": "font/woff2", "ttf": "font/ttf", "otf": "font/otf", "mp4": "video/mp4", "mp3": "audio/mpeg"]
     fulfil(file.flatMap { $0.standardizedFileURL.path.hasPrefix(folders[host]!.standardizedFileURL.path) ? try? Data(contentsOf: $0) : nil }, types[u.pathExtension.lowercased()] ?? "application/octet-stream")
     return true
   }

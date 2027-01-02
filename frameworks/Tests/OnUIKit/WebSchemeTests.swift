@@ -5,13 +5,14 @@ import WebKit
 
 private final class Files: NSObject, WKURLSchemeHandler {
   func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
-    let url = task.request.url!, script = url.path.hasSuffix(".js")
+    let url = task.request.url!, script = url.path.hasSuffix(".js"), look = url.path.hasSuffix("look")
     let text = script ? """
       const kind = "shelf:" === location.protocol ? 'app' : 'web';
       window.found = [location.protocol === 'shelf:', location.protocol !== 'shelf:', kind, location.href === 'shelf://home/index.html',
-        isSecureContext, typeof crypto.randomUUID, 'serviceWorker' in navigator, 'shelf:' + 'x', window.early].join(' ');
-      """ : "<!doctype html><title>Shelf</title><script src='app.js'></script>"
-    task.didReceive(URLResponse(url: url, mimeType: script ? "text/javascript" : "text/html", expectedContentLength: text.utf8.count, textEncodingName: "utf-8"))
+        isSecureContext, typeof crypto.randomUUID, 'serviceWorker' in navigator, 'shelf:' + 'x', window.early,
+        getComputedStyle(document.documentElement).color].join(' ');
+      """ : look ? "html { color: rgb(1, 2, 3) }" : "<!doctype html><title>Shelf</title><link rel=stylesheet href=look><script src='app.js'></script>"
+    task.didReceive(URLResponse(url: url, mimeType: look ? nil : script ? "text/javascript" : "text/html", expectedContentLength: text.utf8.count, textEncodingName: "utf-8"))
     task.didReceive(Data(text.utf8)); task.didFinish()
   }
   func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) {}
@@ -34,7 +35,7 @@ private final class Retiring: NSObject, WKNavigationDelegate {
     web.load(URLRequest(url: URL(string: "shelf://home/index.html")!))
     var found: String?
     for _ in 0..<200 where found == nil { try await Task.sleep(for: .milliseconds(50)); found = try? await web.evaluateJavaScript("window.found") as? String }
-    let expected = "true false app true true function false shelf:x true"
+    let expected = "true false app true true function false shelf:x true rgb(1, 2, 3)"
     same(found, expected, "what the page sees")
 
     // An app that ends a page: out of the window, stopped, and then an empty page that counts once it is there
