@@ -458,6 +458,7 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
   return self;
 }
 - (BOOL)simBack { return _back; }
+- (BOOL)simDone { return _item.style == UIBarButtonItemStyleDone; }
 - (BOOL)simIsSymbol { return _image && !_label && !_back; }
 - (UILabel *)simLabel { return _label; }
 - (UIView *)simArrow { return _back ? _image : nil; }
@@ -568,7 +569,7 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
     CGFloat x = 31;
     _label.frame = CGRectMake(x, (b.size.height - t.height) / 2, MAX(0, b.size.width - x), t.height);
   } else if (_plate) { _plate.frame = CGRectMake(8, 23.0 / 3, 30, 30); _image.frame = _plate.frame; }
-  else if (_image) _image.frame = _grouped ? CGRectMake(_lead, 0, SIMIsPad() ? b.size.width - _lead - _trail : i.width, b.size.height) : UIEdgeInsetsInsetRect(b, _back ? UIEdgeInsetsZero : _item.imageInsets);
+  else if (_image) _image.frame = _grouped && b.size.height <= 50 /* not in a bar at the side */ ? CGRectMake(_lead, 0, SIMIsPad() ? b.size.width - _lead - _trail : i.width, b.size.height) : UIEdgeInsetsInsetRect(b, _back ? UIEdgeInsetsZero : _item.imageInsets);
   // iOS 18 keeps the title against the side facing the middle of the bar.
   else _label.frame = CGRectMake(Glass() || _place != SIMBarPlaceEdge ? (b.size.width - t.width) / 2 : [self.superview simAcross:CGRectGetMidX(self.frame)] > self.superview.bounds.size.width / 2 ? (b.size.width - t.width < 5 ? MAX(0, (b.size.width - t.width) / 2) : 0) : b.size.width - t.width, (b.size.height - t.height) / 2, t.width, t.height);
 }
@@ -688,6 +689,7 @@ static UIMenuElement *MenuElement(UIBarButtonItem *b);
   int _panel;
   BOOL _leads;  // the title comes first, not in the middle
   BOOL _placing;
+  NSArray<UIView *> *_side;  // the buttons in the bar at the side of a folding iPhone, from the top
   NSMutableArray<NSArray<_UIButtonBarButton *> *> *_groups;  // from left to right
   NSMutableArray<SIMGlassView *> *_groupGlass;
 }
@@ -708,7 +710,44 @@ static UIMenuElement *MenuElement(UIBarButtonItem *b);
   else if (IsAdaptor(v)) [(_UITAMICAdaptorView *)v simRefit];
 }
 - (void)layoutSubviews { _placing = YES; [self simMirrored:^{ [self simPlaceUINavigationBarContentView]; }]; _placing = NO; }
+// Buttons with symbols go to the bar at the side. Those with text and an app's own views stay, and the title is at the start.
 - (void)simPlaceUINavigationBarContentView {
+  NSArray *lefts = _lefts, *rights = _rights;
+  UIView *bar = self.superview;
+  _side = nil;
+  if (!Glass() || !SIMHasVerticalBar() || !self.window || bar.safeAreaInsets.right < kSideArea - 1 || [self convertPoint:CGPointZero toView:nil].y > 40) { [self simPlaceRow]; return; }
+  // A piece of glass goes as a whole.
+  BOOL (^moves)(UIView *) = ^BOOL(UIView *v) {
+    for (NSArray *g in self->_groups) if ([g containsObject:v]) { for (UIView *o in g) if (!IsSymbol(o)) return NO; return YES; }
+    return IsSymbol(v) || ([v isKindOfClass:[_UIButtonBarButton class]] && [(_UIButtonBarButton *)v simBack]);
+  };
+  NSMutableArray<UIView *> *side = [NSMutableArray new], *l = [NSMutableArray new], *r = [NSMutableArray new], *prominent = [NSMutableArray new], *others = [NSMutableArray new];
+  for (UIView *v in lefts) [moves(v) ? side : l addObject:v];
+  for (UIView *v in rights) if (!moves(v)) [r addObject:v];
+  for (UIView *v in rights.reverseObjectEnumerator) if (moves(v)) [((_UIButtonBarButton *)v).simDone ? prominent : others addObject:v];
+  [side addObjectsFromArray:prominent]; [side addObjectsFromArray:others];
+  const BOOL leads = _leads; const CGFloat margin = _margin;
+  _lefts = l; _rights = r; _leads = YES; _margin = 20;
+  [self simPlaceRow];
+  _lefts = lefts; _rights = rights; _leads = leads; _margin = margin;
+  _side = side;
+  const CGFloat w = self.bounds.size.width, x = self.simRTL ? kSideMiddle - kSideArea - kSideSize / 2 : w + kSideArea - kSideMiddle - kSideSize / 2;
+  __block CGFloat y = SIMSideTop() - [self convertPoint:CGPointZero toView:nil].y;
+  for (UIView *v in side) {
+    NSUInteger at = [_groups indexOfObjectPassingTest:^BOOL(NSArray *g, NSUInteger i, BOOL *stop) { return [g containsObject:v]; }];
+    if (at == NSNotFound || !_groups.count) { v.frame = CGRectMake(x, y, kSideSize, kSideSize); y += kSideSize + kSideGap; continue; }
+    NSArray *g = _groups[at];
+    const CGFloat tall = kSideStep * g.count - (kSideStep - kSideSize);
+    const NSUInteger i = [g indexOfObjectIdenticalTo:v];
+    v.frame = CGRectMake(x, y + kSideStep * i - (kSideStep - kSideSize) / 2, kSideSize, kSideStep);
+    if (v == g.lastObject) { _groupGlass[at].frame = CGRectMake(x, y, kSideSize, tall); y += tall + kSideGap; }
+  }
+}
+- (BOOL)pointInside:(CGPoint)p withEvent:(UIEvent *)e {
+  for (UIView *v in _side) if (CGRectContainsPoint(v.frame, p)) return YES;
+  return [super pointInside:p withEvent:e];
+}
+- (void)simPlaceRow {
   [super layoutSubviews];
   CGFloat w = self.bounds.size.width, h = BarHeight(), m = _margin ?: SIMSideMargin(w), gap = Glass() ? 12 : 0, between = !Glass() ? 8 : 0 /* symbols */, l = Glass() ? (_panel == 2 ? 16 : BarSide(w)) : m - 8, r = l;
   // The buttons of a window that doesn't fill the screen come first.
@@ -1067,7 +1106,8 @@ static void FitCustomView(UIView *v) {
   _line.alpha = on ? 1 : 0;
 }
 - (BOOL)simWantsLarge {
-  if (!_prefersLargeTitles || Low() || self.simPanel || (!Glass() && self.simTabSaysTitle)) return NO;
+  // With the buttons at the side a large title would be in their row. Ours is small there so far.
+  if (!_prefersLargeTitles || Low() || (Glass() && SIMHasVerticalBar()) || self.simPanel || (!Glass() && self.simTabSaysTitle)) return NO;
   for (UINavigationItem *i in _items.reverseObjectEnumerator)  // automatic follows the item below
     if (i.largeTitleDisplayMode != UINavigationItemLargeTitleDisplayModeAutomatic) return i.largeTitleDisplayMode == UINavigationItemLargeTitleDisplayModeAlways;
   return YES;

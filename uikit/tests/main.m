@@ -13249,6 +13249,53 @@ static void TestFolding(void) {
   CHECK([told.lastObject isEqual:@"none"]);
   w.hidden = YES;
 }
+// Where the parts of bars are at the side of a folding iPhone, from the pictures of iPhone-Duo-by-Examples.
+static void TestSideBar(NSString *dir) {
+  SIMDevice open = {951, 669, 3, {28, 0, 34, 84}, CGSizeZero, YES, 180}, closed = {466, 678, 3, {28, 0, 34, 84}, CGSizeZero, YES, 0};
+  CHECK(!SIMHostTurn(open, NO));
+  UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  UIViewController *first = [UIViewController new], *second = [UIViewController new], *other = [UIViewController new];
+  first.title = @"First"; second.title = @"Second"; other.title = @"Other";
+  __block int taps = 0;
+  UIBarButtonItem *(^symbol)(NSString *) = ^(NSString *s) { return [[UIBarButtonItem alloc] initWithPrimaryAction:[UIAction actionWithTitle:@"" image:[UIImage systemImageNamed:s] identifier:nil handler:^(UIAction *a) { taps++; }]]; };
+  UIBarButtonItem *star = symbol(@"star"), *heart = symbol(@"heart"), *text = [[UIBarButtonItem alloc] initWithTitle:@"Select" style:UIBarButtonItemStylePlain target:nil action:NULL];
+  second.navigationItem.rightBarButtonItems = @[ star, heart, text ];
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:first];
+  first.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"First" image:[UIImage systemImageNamed:@"star"] tag:0];
+  other.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Other" image:[UIImage systemImageNamed:@"heart"] tag:1];
+  UITabBarController *tabs = [UITabBarController new];
+  tabs.viewControllers = @[ n, other ];
+  w.rootViewController = tabs;
+  [w makeKeyAndVisible];
+  [n pushViewController:second animated:NO];
+  SIMHostAdvance(0.5);
+  CGRect (^place)(UIBarButtonItem *) = ^(UIBarButtonItem *i) { return [i.view convertRect:i.view.bounds toView:nil]; };
+  CGRect s = place(star), h = place(heart);
+  CHECK(fabs(CGRectGetMidX(s) - 902.7) < 0.5 && fabs(CGRectGetMidX(h) - 902.7) < 0.5, "%f", CGRectGetMidX(s));
+  // The back button's circle is above them.
+  CHECK(fabs(CGRectGetMidY(h) - 204) < 0.5 && fabs(CGRectGetMidY(s) - 256) < 0.5, "%f %f", CGRectGetMidY(h), CGRectGetMidY(s));
+  CHECK(CGRectGetMaxX(place(text)) < 867 && CGRectGetMidY(place(text)) < 82);
+  CHECK(second.view.safeAreaInsets.top == 82 && second.view.safeAreaInsets.bottom == 34, "%f %f", second.view.safeAreaInsets.top, second.view.safeAreaInsets.bottom);
+  CHECK([[w hitTest:CGPointMake(902, 256) withEvent:nil] isDescendantOfView:star.view]);
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"side-bar-open.png"]);
+  SIMHostTap(CGPointMake(902, 256));
+  CHECK(taps == 1);
+  SIMHostTap(CGPointMake(902, 610));  // the second tab
+  CHECK(tabs.selectedIndex == 1, "%lu", (unsigned long)tabs.selectedIndex);
+  tabs.selectedIndex = 0;
+  SIMHostTap(CGPointMake(902, 144));
+  SIMHostAdvance(1);
+  CHECK(n.topViewController == first);
+  [n pushViewController:second animated:NO];
+  CHECK(!SIMHostTurn(closed, NO));
+  SIMHostAdvance(0.5);
+  CHECK(fabs(CGRectGetMidY(place(heart)) - 254) < 0.5, "%f", CGRectGetMidY(place(heart)));
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"side-bar-closed.png"]);
+  CHECK(!SIMHostTurn(SIMDeviceIPhone17, YES));
+  SIMHostAdvance(0.5);
+  CHECK(CGRectGetMidY(place(star)) < 100 && CGRectGetMaxX(place(star)) < 402 && second.view.safeAreaInsets.bottom > 60);
+  w.hidden = YES;
+}
 static void TestTurning(NSString *dir) {
   SIMDevice up = SIMDeviceIPhone17, side = {874, 402, 3, {20, 62, 20, 62}};
   UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
@@ -13541,7 +13588,7 @@ int main(int argc, char **argv) {
     if (argc > 2 && !strcmp(argv[2], "turning")) {
       LaunchForTests();
       TestTurning(dir);
-      if (SIMSystemVersion() >= 26) TestFolding();
+      if (SIMSystemVersion() >= 26) { TestFolding(); TestSideBar(dir); }
       printf("%d checks while turning, %d failed\n", gChecks, gFailures);
       return gFailures > 0;
     }

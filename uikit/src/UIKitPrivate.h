@@ -886,6 +886,9 @@ extern CGFloat SIMHinge(void);
 extern BOOL SIMIsOpen(void);
 /// Whether the bars are at the trailing side, as on a folding iPhone except where it is open and held upright.
 extern BOOL SIMHasVerticalBar(void);
+// Its parts, from the pictures of a catalog app by others (iPhone-Duo-by-Examples). Nothing is measured on Apple's simulator yet. swiftui's SideBar.swift does the same.
+static const CGFloat kSideSize = 48, kSideStep = 52, kSideGap = 12, kSideBottom = 24, kSideMiddle = 48.3 /* from the screen's edge */, kSideArea = 84, kSideTabStep = 50, kSideTabPill = 58;
+static inline CGFloat SIMSideTop(void) { return SIMIsOpen() ? 120 : 170; }
 extern void SIMHingeMoved(void);
 extern void SIMHingeFrame(void);
 // A value of the app's Info.plist, where a key that ends in ~iphone or ~ipad goes first.

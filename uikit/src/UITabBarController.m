@@ -73,7 +73,9 @@ static const CGFloat kPadAccessory = 64, kPadAccessoryMargin = 20;
 @end
 // Measured on iOS 18.0 with the store on a phone on its side: a bar of 32 points, with each title beside its symbol.
 static BOOL Low(void) { return !Glass() && SIMSizeClass(YES) == UIUserInterfaceSizeClassCompact; }
-static CGFloat TabHeight(void) { return Low() ? 32 : Glass() && SIMOnPad() ? 57 : 49; }  // in a narrow window of an iPad, whose safe area is lower than a phone's
+// The bar is at the side of a folding iPhone.
+static BOOL AtSide(void) { return Glass() && SIMHasVerticalBar(); }
+static CGFloat TabHeight(void) { return AtSide() ? 0 : Low() ? 32 : Glass() && SIMOnPad() ? 57 : 49; }  // in a narrow window of an iPad, whose safe area is lower than a phone's
 // Symbols and titles blur as they come and go on glass.
 static void Appear(UIView *v, BOOL on) {
   if ((v.alpha > 0) == on) return;
@@ -395,7 +397,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   [self simPlaceLens];
 }
 - (void)touchesBegan:(NSSet<UITouch *> *)t withEvent:(UIEvent *)e {
-  if (!Glass()) { [super touchesBegan:t withEvent:e]; return; }
+  if (!Glass() || AtSide()) { [super touchesBegan:t withEvent:e]; return; }
   if (self.simTiny || (_simParts && CGRectContainsPoint(self.simSearchButton, [self simPlaceOf:t.anyObject]))) return;
   NSArray<_UITabBarButton *> *in = self.simInside;
   CGFloat x = [self simInBar:t.anyObject];
@@ -412,6 +414,10 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   _to = MIN(MAX(_from + x - _start, [self simMiddle:0]), [self simMiddle:(NSInteger)self.simInside.count - 1]);
 }
 - (void)touchesEnded:(NSSet<UITouch *> *)t withEvent:(UIEvent *)e {
+  if (AtSide()) {
+    for (_UITabBarButton *b in _buttons) if (b.enabled && CGRectContainsPoint(CGRectInset(b.frame, 0, 4), [t.anyObject locationInView:_bar])) { [self simTap:b]; break; }
+    return;
+  }
   CGPoint at = [self simPlaceOf:t.anyObject];
   if (Glass() && !_down && _simParts && !self.simTiny && CGRectContainsPoint(self.simSearchButton, at)) { [self simTap:self.simSearchView]; return; }
   if (Glass() && _simKept) {
@@ -501,6 +507,31 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   [super layoutSubviews];
   CGFloat w = self.bounds.size.width, h = self.bounds.size.height;
   NSUInteger n = _buttons.count;
+  if (AtSide()) {
+    const CGFloat tall = n ? kSideTabStep * (n - 1) + kSideTabPill + 4 : 0;
+    _bar.transform = CGAffineTransformIdentity;
+    _bar.bounds = CGRectMake(0, 0, kSideSize, tall);
+    _bar.center = CGPointMake(self.simRTL ? kSideMiddle : w - kSideMiddle, self.superview.bounds.size.height - self.frame.origin.y - kSideBottom - tall / 2);
+    _bar.hidden = !n;
+    _base.frame = _back.frame = _bar.bounds;
+    _glow.alpha = 0;
+    _over.hidden = _lens.hidden = _below.hidden = _tail.hidden = YES;
+    _base.layer.mask = nil;
+    NSUInteger chosen = [_buttons indexOfObjectPassingTest:^BOOL(_UITabBarButton *b, NSUInteger i, BOOL *s) { return b->_item == self->_selectedItem; }];
+    _pill.hidden = chosen == NSNotFound || !n;
+    _pill.alpha = 1;
+    _pill.layer.cornerRadius = 22;
+    if (!_pill.hidden) _pill.frame = CGRectMake(2, 2 + kSideTabStep * chosen, kSideSize - 4, kSideTabPill);
+    for (NSUInteger i = 0; i < n; i++) {
+      _UITabBarButton *b = _buttons[i];
+      b->_folded = YES; b->_gone = NO;
+      b.transform = CGAffineTransformIdentity;
+      b.frame = CGRectMake(0, 2 + kSideTabStep * i, kSideSize, kSideTabPill);
+      [b setNeedsLayout];
+    }
+    return;
+  }
+  for (_UITabBarButton *b in _buttons) if (!_simParts && !self.simTiny) b->_folded = NO;  // after the side
   if (Glass()) {
     NSArray<_UITabBarButton *> *in = self.simInside;
     BOOL tiny = self.simTiny;
@@ -572,6 +603,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
 }
 - (BOOL)pointInside:(CGPoint)p withEvent:(UIEvent *)e { 
   if (!Glass()) return [super pointInside:p withEvent:e];
+  if (AtSide()) return CGRectContainsPoint(_bar.frame, p);
   if (_simAccessory && CGRectContainsPoint(_room.frame, p)) return YES;
   if (!_simKept && !_simSmall && CGRectContainsPoint(_bar.frame, p)) return YES;
   p.x = [self simAcross:p.x];
