@@ -190,7 +190,8 @@ extension View {
   nonisolated public func widgetCurvesContent(_ curves: Bool = true) -> some View { self }
   nonisolated public func activityBackgroundTint(_ color: Color?) -> some View { preference(key: ActivityTintKey.self, value: color) }
   nonisolated public func activitySystemActionForegroundColor(_ color: Color?) -> some View { self }
-  nonisolated public func dynamicIsland(verticalPlacement: DynamicIslandExpandedRegionVerticalPlacement) -> some View { self }
+  /// Beside the camera there is little room. Content that is wider goes below it.
+  nonisolated public func dynamicIsland(verticalPlacement: DynamicIslandExpandedRegionVerticalPlacement) -> some View { _BelowCamera(content: self) }
 }
 extension Image {
   public func widgetAccentedRenderingMode(_ mode: WidgetAccentedRenderingMode?) -> some View { self }

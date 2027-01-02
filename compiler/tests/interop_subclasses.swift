@@ -33,4 +33,8 @@ do {
   if let methods: UnsafeMutablePointer<Method> = class_copyMethodList(NSString.self, nil) { free(methods) }  // as Apple declares it
   check(n == 4 && ivar_getOffset(last) + 8 <= class_getInstanceSize(Waits.self), "room for every field: \(ivar_getOffset(last)), \(class_getInstanceSize(Waits.self))")
 }
+// An extension's class method reaches the one of the class above
+check(NSCountedSet.description() == "own NSCountedSet" && Counted.description().hasPrefix("my own "), "super in a class method of an extension")
 print(bad, "failures"); exit(bad == 0 ? 0 : 1)
+extension NSCountedSet { open override class func description() -> String { "own " + super.description() } }
+final class Counted: NSCountedSet { override class func description() -> String { "my " + super.description() } }

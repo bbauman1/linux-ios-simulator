@@ -48,12 +48,12 @@ typedef NS_ENUM(int, GuideKind) { GuidePlain, GuideOffset, GuideSafeArea, GuideM
 @end
 
 static UIView *ViewOf(id item) { return [item isKindOfClass:[UILayoutGuide class]] ? ((UILayoutGuide *)item).owningView : item; }
-static UIView *TopOf(UIView *v) { for (UIView *p; (p = v.superview);) v = p; return v; }
+static UIView *TopOf(UIView *v) { for (UIView *p; (p = v.simLayoutSuperview);) v = p; return v; }
 // Whether the view, which has no constraints of its own, grows with a superview that has some.
 static BOOL Grows(UIView *v) {
   UIViewAutoresizing m = v.autoresizingMask;
   if (!(m & (UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight))) return NO;
-  SIMLayoutState *up = v.superview.simLayoutIfLoaded;
+  SIMLayoutState *up = v.simLayoutSuperview.simLayoutIfLoaded;
   return up && !up->_translates;
 }
 // A view with a frame of its own is solved alone with all that is in it, up to the next such views, unless constraints reach into it
@@ -65,12 +65,12 @@ static BOOL IsPlaced(UIView *v) {
   return list.simPlacesSubviews || ([v isKindOfClass:[UICollectionReusableView class]] && [list isKindOfClass:[UICollectionView class]]) || ([v isKindOfClass:[UITableViewCell class]] && [list isKindOfClass:[UITableView class]]);
 }
 static BOOL IsRoot(UIView *v) {
-  if (!v.superview) return YES;
+  if (!v.simLayoutSuperview) return YES;
   if (SIMSolveWhole) return NO;
   SIMLayoutState *s = v.simLayoutIfLoaded;
   return (!s || ((s->_translates || IsPlaced(v)) && !s->_crossed)) && !Grows(v);
 }
-static UIView *RootOf(UIView *v) { while (!IsRoot(v)) v = v.superview; return v; }
+static UIView *RootOf(UIView *v) { while (!IsRoot(v)) v = v.simLayoutSuperview; return v; }
 static BOOL UsesLayout(UIView *v) {
   if (v.simLayoutIfLoaded) return YES;
   if ([v.class requiresConstraintBasedLayout]) return YES;
@@ -80,11 +80,11 @@ static BOOL UsesLayout(UIView *v) {
 static void MarkRoot(UIView *r) {
   r.simLayout->_dirty = YES;
   UIView *top = r;
-  for (UIView *v = r; v; v = v.superview) { v.simWaits = YES; top = v; }
+  for (UIView *v = r; v; v = v.simLayoutSuperview) { v.simWaits = YES; top = v; }
   top.simLayout->_changes++;
   top.simInsetsMoved = YES;
   [top.layer setNeedsLayout];
-  [r.superview simPartChanged:r];
+  [r.simLayoutSuperview simPartChanged:r];
 }
 
 #pragma mark Per-view state
@@ -175,19 +175,19 @@ static Box Outset(Box b, UIEdgeInsets i) { return Inset(b, UIEdgeInsetsMake(-i.t
     CGSize z = v.bounds.size;
     return CGRectMake(c.x - k.x * z.width, c.y - k.y * z.height, z.width, z.height);
   }
-  CGRect f = [self frameOf:v], p = [self frameOf:v.superview];
+  CGRect f = [self frameOf:v], p = [self frameOf:v.simLayoutSuperview];
   return CGRectOffset(f, -p.origin.x, -p.origin.y);
 }
 - (CGRect)insideOf:(UIView *)v { return (CGRect){v.bounds.origin, [self placeOf:v].size}; }
 - (UIEdgeInsets)solvedSafe:(UIView *)v {
   // A class with its own answer keeps it, as the one that holds a UIKit view between SwiftUI's bars.
   if (v == _root || [v methodForSelector:@selector(safeAreaInsets)] != [UIView instanceMethodForSelector:@selector(safeAreaInsets)]) return v.safeAreaInsets;
-  return [v simSafeAreaAt:[self placeOf:v] in:[self insideOf:v.superview] with:[self solvedSafe:v.superview]];
+  return [v simSafeAreaAt:[self placeOf:v] in:[self insideOf:v.simLayoutSuperview] with:[self solvedSafe:v.simLayoutSuperview]];
 }
 - (UIEdgeInsets)solvedMargins:(UIView *)v {
   if (v == _root || OwnMargins(v)) return MarginsOf(v);
   UIEdgeInsets s = v.insetsLayoutMarginsFromSafeArea ? [self solvedSafe:v] : UIEdgeInsetsZero;
-  return MarginsIn(v, s, v.preservesSuperviewLayoutMargins, [self placeOf:v], [self insideOf:v.superview], v.preservesSuperviewLayoutMargins ? [self solvedMargins:v.superview] : UIEdgeInsetsZero);
+  return MarginsIn(v, s, v.preservesSuperviewLayoutMargins, [self placeOf:v], [self insideOf:v.simLayoutSuperview], v.preservesSuperviewLayoutMargins ? [self solvedMargins:v.simLayoutSuperview] : UIEdgeInsetsZero);
 }
 static BOOL Moved(NSMapTable<UIView *, NSValue *> *t, UIEdgeInsets (^now)(UIView *)) {
   BOOL moved = NO;
@@ -243,14 +243,14 @@ static void Stretch(Expr *at, Expr *size, Expr whole, CGFloat now, BOOL before, 
   }
   UIView *v = item;
   if (![self solves:v]) {
-    Box p = Outset([self box:v.superview], v.superview == _root ? UIEdgeInsetsZero : v.superview.alignmentRectInsets);
+    Box p = Outset([self box:v.simLayoutSuperview], v.simLayoutSuperview == _root ? UIEdgeInsetsZero : v.simLayoutSuperview.alignmentRectInsets);
     CGRect f = v.frame;
     b = (Box){Plus(p.x, Constant(f.origin.x), 1), Plus(p.y, Constant(f.origin.y), 1), Constant(f.size.width), Constant(f.size.height)};
     // A view that stretches with its superview passes on what its own contents ask for, as the content of an effect view does.
     // One that keeps its distance to the far edge moves along.
-    if (v.superview.autoresizesSubviews) {
+    if (v.simLayoutSuperview.autoresizesSubviews) {
       UIViewAutoresizing m = v.autoresizingMask;
-      CGSize z = v.superview.bounds.size;
+      CGSize z = v.simLayoutSuperview.bounds.size;
       Stretch(&b.x, &b.w, p.w, z.width, m & UIViewAutoresizingFlexibleLeftMargin, m & UIViewAutoresizingFlexibleWidth, m & UIViewAutoresizingFlexibleRightMargin);
       Stretch(&b.y, &b.h, p.h, z.height, m & UIViewAutoresizingFlexibleTopMargin, m & UIViewAutoresizingFlexibleHeight, m & UIViewAutoresizingFlexibleBottomMargin);
     }
@@ -261,8 +261,8 @@ static void Stretch(Expr *at, Expr *size, Expr whole, CGFloat now, BOOL before, 
     [self fit:b.w to:s.width view:v axis:UILayoutConstraintAxisHorizontal];
     [self fit:b.h to:s.height view:v axis:UILayoutConstraintAxisVertical];
     // Where no constraint gives a place, a view lies at its superview's corner.
-    if (v.superview) {
-      Box p = Outset([self box:v.superview], v.superview == _root ? UIEdgeInsetsZero : v.superview.alignmentRectInsets);
+    if (v.simLayoutSuperview) {
+      Box p = Outset([self box:v.simLayoutSuperview], v.simLayoutSuperview == _root ? UIEdgeInsetsZero : v.simLayoutSuperview.alignmentRectInsets);
       if (![_placed[0] containsObject:v]) [self add:Plus(b.x, p.x, -1) rel:SIM_EQ priority:0.01];
       if (![_placed[1] containsObject:v]) [self add:Plus(b.y, p.y, -1) rel:SIM_EQ priority:0.01];
     }
@@ -308,9 +308,9 @@ static void Stretch(Expr *at, Expr *size, Expr whole, CGFloat now, BOOL before, 
 // How far the scroll views around a view have moved it past something outside of them, which stays where it is.
 static CGPoint Floating(UIView *v, UIView *outside) {
   CGPoint at = CGPointZero;
-  UIView *up = v.superview;
-  if (!outside || outside == v || outside == up || outside.superview == up || outside.superview == v) return at;
-  for (; up && up != outside; up = up.superview) {
+  UIView *up = v.simLayoutSuperview;
+  if (!outside || outside == v || outside == up || outside.simLayoutSuperview == up || outside.simLayoutSuperview == v) return at;
+  for (; up && up != outside; up = up.simLayoutSuperview) {
     if (![up isKindOfClass:[UIScrollView class]]) continue;
     if ([outside isDescendantOfView:up]) break;
     ((UIScrollView *)up).simHasPinned = YES;
@@ -396,7 +396,7 @@ static void Complain(NSLayoutConstraint *c) {
   [said addObject:what];
   NSMutableString *s = [NSMutableString stringWithFormat:@"[UIKit] Unable to simultaneously satisfy constraints. Ignoring %@", what];
   int others = 0;
-  for (UIView *v = c->_holder; v; v = v.superview) {
+  for (UIView *v = c->_holder; v; v = v.simLayoutSuperview) {
     SIMLayoutState *state = v.simLayoutIfLoaded;
     if (state) others += Rivals(c, state->_constraints, s, others);
   }
@@ -500,7 +500,7 @@ static CGFloat Pixel(CGFloat v) { CGFloat s = UIScreen.mainScreen.scale; return 
 }
 - (void)simPartChanged:(UIView *)part {}
 - (void)simMarkLayoutDirty {
-  UIView *r = RootOf(self), *up = self.superview;
+  UIView *r = RootOf(self), *up = self.simLayoutSuperview;
   MarkRoot(r);
   SIMLayoutState *s = self.simLayoutIfLoaded;
   if (r == self && up && s && s->_used) MarkRoot(RootOf(up));  // constraints outside may name it too
@@ -512,19 +512,19 @@ static CGFloat Pixel(CGFloat v) { CGFloat s = UIScreen.mainScreen.scale; return 
   SIMLayoutState *s = v.simLayoutIfLoaded;
   if (!s || !s->_alone || s->_dirty) { MarkRoot(v); }
   UIView *top = self;
-  for (UIView *p = self; p; p = p.superview) { if (v.simWaits) p.simWaits = YES; if (v.simReads) p.simReads = YES; top = p; }
+  for (UIView *p = self; p; p = p.simLayoutSuperview) { if (v.simWaits) p.simWaits = YES; if (v.simReads) p.simReads = YES; top = p; }
   if (v.simReads) top.simInsetsMoved = YES;
   if (v.simReads || v.simWaits) [top.layer setNeedsLayout];
 }
 - (void)simLayoutMaskChanged {
-  SIMLayoutState *up = self.superview.simLayoutIfLoaded;
+  SIMLayoutState *up = self.simLayoutSuperview.simLayoutIfLoaded;
   if (!up || up->_translates || !UsesLayout(self)) return;
-  MarkRoot(RootOf(self.superview));
+  MarkRoot(RootOf(self.simLayoutSuperview));
   if (IsRoot(self)) MarkRoot(self);
 }
 - (NSUInteger)simLayoutChanges { return TopOf(self).simLayout->_changes; }
 - (UIEdgeInsets)simEffectiveMargins {
-  UIView *up = self.preservesSuperviewLayoutMargins ? self.superview : nil;
+  UIView *up = self.preservesSuperviewLayoutMargins ? self.simLayoutSuperview : nil;
   // A view that wasn't placed yet lies at the top left corner, under the status bar, only by chance.
   BOOL safe = self.insetsLayoutMarginsFromSafeArea && !CGSizeEqualToSize(self.bounds.size, CGSizeZero);
   return MarginsIn(self, safe ? self.safeAreaInsets : UIEdgeInsetsZero, up != nil, self.frame, up.bounds, up ? MarginsOf(up) : UIEdgeInsetsZero);
@@ -586,14 +586,14 @@ static void SolveInside(UIView *v) {
 // Edges round to whole pixels of the window, so how far a root lies between two pixels counts.
 static CGPoint OffPixel(UIView *root) {
   CGPoint at = CGPointZero;
-  for (UIView *v = root, *up; (up = v.superview); v = up) { CGPoint o = v.frame.origin; at.x += o.x; at.y += o.y; }
+  for (UIView *v = root, *up; (up = v.simLayoutSuperview); v = up) { CGPoint o = v.frame.origin; at.x += o.x; at.y += o.y; }
   at.x -= Pixel(at.x); at.y -= Pixel(at.y);
   return CGPointMake(fabs(at.x) < 1e-6 ? 0 : at.x, fabs(at.y) < 1e-6 ? 0 : at.y);
 }
 - (void)simInsetsMayMove { TopOf(self).simInsetsMoved = YES; }
 - (void)simLookAtPlace {
   SIMLayoutState *s = self.simLayoutIfLoaded;
-  if (!s || !s->_alone || s->_dirty || !self.superview) return;
+  if (!s || !s->_alone || s->_dirty || !self.simLayoutSuperview) return;
   CGPoint now = OffPixel(self);
   if ((fabs(now.x - s->_between.x) > 1e-3 || fabs(now.y - s->_between.y) > 1e-3) && IsRoot(self)) MarkRoot(self);
 }
@@ -627,12 +627,12 @@ static CGPoint OffPixel(UIView *root) {
         if ([v isKindOfClass:[UIScrollView class]] && [pass contentSize:&content of:v]) ((UIScrollView *)v).contentSize = content;
         if (v == root || ![pass solves:v]) { s->_hasSolved = NO; continue; }
         // Round edges, not sizes, so neighbours still touch.
-        CGRect p = [pass frameOf:v.superview];
+        CGRect p = [pass frameOf:v.simLayoutSuperview];
         CGFloat x0 = Pixel(mine.origin.x) - Pixel(p.origin.x), y0 = Pixel(mine.origin.y) - Pixel(p.origin.y);
         CGFloat x1 = Pixel(CGRectGetMaxX(mine)) - Pixel(p.origin.x), y1 = Pixel(CGRectGetMaxY(mine)) - Pixel(p.origin.y);
         s->_solved = CGRectMake(x0, y0, MAX(0, x1 - x0), MAX(0, y1 - y0));
         s->_hasSolved = YES;
-        if (![v simIsAt:s->_solved]) { moved = YES; [v.superview.layer setNeedsLayout]; }
+        if (![v simIsAt:s->_solved]) { moved = YES; [v.simLayoutSuperview.layer setNeedsLayout]; }
       }
     SIMSolverFree(solver);
     if (!again) break;
@@ -641,7 +641,7 @@ static CGPoint OffPixel(UIView *root) {
   NSMutableArray *read = safe.count || margins.count ? [NSMutableArray new] : nil;
   if (read) { Read(safe, NO, read); Read(margins, YES, read); }
   rs->_read = read;
-  if (read) for (UIView *v = root; v; v = v.superview) v.simReads = YES;
+  if (read) for (UIView *v = root; v; v = v.simLayoutSuperview) v.simReads = YES;
   if (moved) TopOf(root).simInsetsMoved = YES;
 }
 - (BOOL)simIsAt:(CGRect)f {
@@ -664,7 +664,7 @@ static CGPoint OffPixel(UIView *root) {
 }
 // Constraints that reach outside a view being removed go with it.
 - (void)simDropOutsideConstraints {
-  for (UIView *p = self.superview; p; p = p.superview) {
+  for (UIView *p = self.simLayoutSuperview; p; p = p.simLayoutSuperview) {
     SIMLayoutState *s = p.simLayoutIfLoaded;
     for (NSLayoutConstraint *c in s ? [s->_constraints copy] : @[]) {
       UIView *a = ViewOf(c.firstItem), *b = ViewOf(c.secondItem);
@@ -835,7 +835,7 @@ Y(lastBaselineAnchor, NSLayoutAttributeLastBaseline)
     UIView *v = ViewOf(item);
     v.simLayout->_used = YES;
     // The views between are no longer solved alone. For a guide, that includes the view that has it.
-    if (v != self) for (UIView *p = item == v ? v.superview : v; p && p != self; p = p.superview) p.simLayout->_crossed = YES;
+    if (v != self) for (UIView *p = item == v ? v.simLayoutSuperview : v; p && p != self; p = p.simLayoutSuperview) p.simLayout->_crossed = YES;
   }
   [self simMarkLayoutDirty];
 }
@@ -843,7 +843,7 @@ Y(lastBaselineAnchor, NSLayoutAttributeLastBaseline)
 - (void)exerciseAmbiguityInLayout {}
 - (NSArray *)constraintsAffectingLayoutForAxis:(UILayoutConstraintAxis)axis {
   NSMutableArray *found = [NSMutableArray new];
-  for (UIView *v = self; v; v = v.superview) for (NSLayoutConstraint *c in v.constraints) {
+  for (UIView *v = self; v; v = v.simLayoutSuperview) for (NSLayoutConstraint *c in v.constraints) {
     if (!c.active || (c.firstItem != self && c.secondItem != self)) continue;
     NSLayoutAttribute a = c.firstItem == self ? c.firstAttribute : c.secondAttribute;
     BOOL up = a == NSLayoutAttributeTop || a == NSLayoutAttributeBottom || a == NSLayoutAttributeHeight || a == NSLayoutAttributeCenterY || a == NSLayoutAttributeFirstBaseline || a == NSLayoutAttributeLastBaseline
