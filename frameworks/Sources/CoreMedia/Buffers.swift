@@ -98,7 +98,7 @@ nonisolated(unsafe) public let kCMSampleBufferAttachmentKey_ResetDecoderBeforeDe
 nonisolated(unsafe) public let kCMSampleBufferDroppedFrameReason_FrameWasLate: CFString = "FrameWasLate", kCMSampleBufferDroppedFrameReason_OutOfBuffers: CFString = "OutOfBuffers", kCMSampleBufferDroppedFrameReason_Discontinuity: CFString = "Discontinuity"
 public let kCMSampleBufferFlag_AudioBufferList_Assure16ByteAlignment: UInt32 = 1
 
-public typealias CMSampleBufferMakeDataReadyCallback = (CMSampleBuffer, UnsafeMutableRawPointer?) -> OSStatus
+public typealias CMSampleBufferMakeDataReadyCallback = @Sendable (CMSampleBuffer, UnsafeMutableRawPointer?) -> OSStatus
 
 public final class CMSampleBuffer: Hashable, @unchecked Sendable {
   public private(set) var dataBuffer: CMBlockBuffer?
