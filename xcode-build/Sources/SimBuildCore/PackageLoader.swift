@@ -439,8 +439,8 @@ final class PackageLoader {
         // Firebase Crashlytics has its source, but works only with Apple's kernel. Its stand-in replaces it like that of a compiled library.
         if kind == .packageModule, name.hasPrefix("Firebase"), options.toolchain.modulePathsWhenImported[name] != nil { kind = .binary }
 
-        // So does KSCrash, all but its Swift parts. It reads other threads' registers and the kernel's list of images.
-        let isCrashReporter = kind == .packageModule && identity == "kscrash" && options.toolchain.objcInterop
+        // So do PLCrashReporter and KSCrash, all but the Swift parts. They read other threads' registers and the kernel's list of images.
+        let isCrashReporter = kind == .packageModule && ["kscrash", "plcrashreporter"].contains(identity) && options.toolchain.objcInterop
             && targetDirectory(name, type: type, json, directory).map { root in !Files.walk(root, skip: { _ in false }).contains { $0.hasSuffix(".swift") } } == true
 
         let toolsVersion = Self.toolsVersion(package)

@@ -238,7 +238,6 @@ BOOL SIMAppearsQuietly;  // while a page only moves from a card into a sheet or 
 - (void)setRestoresFocusAfterTransition:(BOOL)v { objc_setAssociatedObject(self, @selector(restoresFocusAfterTransition), @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 - (BOOL)performsActionsWhilePresentingModally { NSNumber *n = objc_getAssociatedObject(self, @selector(performsActionsWhilePresentingModally)); return n ? n.boolValue : YES; }
 - (void)setPerformsActionsWhilePresentingModally:(BOOL)v { objc_setAssociatedObject(self, @selector(performsActionsWhilePresentingModally), @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
-- (void)setContentScrollView:(UIScrollView *)s { [self setContentScrollView:s forEdge:NSDirectionalRectEdgeAll]; }
 - (void)setContentScrollView:(UIScrollView *)s forEdge:(NSDirectionalRectEdge)e {
   NSMutableDictionary *all = [objc_getAssociatedObject(self, @selector(contentScrollViewForEdge:)) mutableCopy] ?: [NSMutableDictionary new];
   for (NSUInteger bit = 1; bit < 16; bit <<= 1) if (e & bit) all[@(bit)] = s;

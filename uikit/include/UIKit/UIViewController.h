@@ -107,7 +107,6 @@ typedef NS_ENUM(NSInteger, UIModalTransitionStyle) { UIModalTransitionStyleCover
 - (void)setNeedsUpdateOfPrefersInterfaceOrientationLocked;
 @property(nonatomic) BOOL restoresFocusAfterTransition, performsActionsWhilePresentingModally;
 /// The scroll view that a bar at an edge follows. Kept: bars find the page's scroll view themselves.
-- (void)setContentScrollView:(nullable UIScrollView *)scrollView;
 - (void)setContentScrollView:(nullable UIScrollView *)scrollView forEdge:(NSDirectionalRectEdge)edge NS_SWIFT_NAME(setContentScrollView(_:for:));
 - (nullable UIScrollView *)contentScrollViewForEdge:(NSDirectionalRectEdge)edge NS_SWIFT_NAME(contentScrollView(for:));
 @property(nullable, nonatomic, readonly) UIViewController *childViewControllerForStatusBarStyle, *childViewControllerForStatusBarHidden,

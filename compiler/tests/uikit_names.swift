@@ -155,6 +155,13 @@ check(rail.attachmentRange.maximum == 5 && UIFloatRange.infinite.isInfinite, "ph
 let region = gauge.layoutGuide(for: .margins(cornerAdaptation: .horizontal))
 check(region === gauge.layoutMarginsGuide && gauge.edgeInsets(for: .safeArea()).top == 0, "physics and regions")
 let help = UIButton(); help.toolTip = "Help"
+help.pointerStyleProvider = { button, _, _ in UIPointerStyle(effect: .lift(UITargetedPreview(view: button))) }
+check(help.pointerStyleProvider != nil, "a button's pointer")
+let wide = UITraitCollection { traits in traits.horizontalSizeClass = .regular }
+check(wide.horizontalSizeClass == .regular, "traits from a closure")
+final class Drawer: UIViewController { @objc var contentScrollView: UIScrollView? }  // setContentScrollView(_:) is for Swift alone
+let drawer = Drawer(); let scrolls = UIScrollView(); drawer.contentScrollView = scrolls
+check(drawer.contentScrollView === scrolls && drawer.contentScrollView(for: .top) == nil, "a property of the app's own")
 let pointer = UIPointerStyle.system(); pointer.accessories = [.arrow(.top)]
 check(help.toolTipInteraction?.defaultToolTip == "Help" && pointer.accessories[0].position == .top, "tool tips")
 let shape = UIGraphicsImageRendererFormat.default(); shape.scale = 1; shape.opaque = true

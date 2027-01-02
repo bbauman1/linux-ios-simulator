@@ -148,6 +148,8 @@ for path in (inc / "UIKit").glob("*.h"):
         if cls == "UIViewController": text = text.replace("- (nullable instancetype)initWithCoder:(NSCoder *)coder;\n", "") if "@interface UIViewController : " in text else text
         text, k = re.subn(r"^(@interface " + cls + r" : (?:(?!^@end).)*)(?=^@end)", lambda m: m[1] + lines, text, count=1, flags=re.M | re.S)
         also.update([cls] * k)
+    # Pointers.swift has it, with the enums for effects and shapes.
+    text = re.sub(r"(UIButtonPointerStyleProvider\)\([^;]*) NS_SWIFT_NAME\([^)]*\);", r"\1;", text).replace("pointerStyleProvider;", "pointerStyleProvider __attribute__((swift_private));")
     for start, swift in NAMED.items():
         text, k = re.subn(r"(^[-+] \([^()]*\)" + start + r"[^;]*);", rf'\1 __attribute__((swift_name("{swift}")));', text, flags=re.M)
         named.update([start] * k)
