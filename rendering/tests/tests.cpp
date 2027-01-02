@@ -4208,6 +4208,49 @@ static void turned_glass_layers() {
     sr_release(root);
 }
 
+// Glass and materials in a masked layer see the page below it, and fade with the mask.
+static void masked_glass() {
+    enum { PAGE, PLAIN, MASKED };
+    for (const bool material : {false, true}) {
+        std::vector<uint8_t> pixels[3];
+        for (int what = PAGE; what <= MASKED; what++) {
+            pixels[what].resize(720 * 300 * 4);
+            SrContext *c = sr_context_create_bitmap_on(pixels[what].data(), 720, 300, 720 * 4, SR_PIXELS_RGBA, 3);
+            for (int i = 0; i < 12; i++) sr_context_set_fill_color(c, sr_rgba(i % 2, i % 3 / 2.0, i % 5 / 4.0, 1)), sr_context_fill_rect(c, sr_rect(i * 20, 0, 20, 100));
+            if (what == MASKED) sr_context_begin_layer(c);
+            const SrGlassShape shape = {sr_rect(20, 20, 200, 60), 30};
+            const SrGlassStyle style = {SR_GLASS_CLEAR, false, {0, 0, 0, 0}, 0, SR_GLASS_WITH_LIGHT, 0};
+            if (what != PAGE && material) {
+                const SrMaterial thin = sr_material_system(SR_MATERIAL_ULTRA_THIN, false);
+                SrPath *path = sr_path_create();
+                sr_path_add_rect(path, shape.rect);
+                sr_context_fill_material(c, path, false, &thin, 1);
+                sr_release(path);
+            } else if (what != PAGE) {
+                sr_context_fill_glass(c, &shape, 1, &style, 1, nullptr);
+            }
+            if (what == MASKED) {
+                sr_context_set_blend_mode(c, SR_BLEND_DESTINATION_IN);
+                sr_context_begin_layer(c);
+                sr_context_set_fill_color(c, sr_rgba(0, 0, 0, 1)), sr_context_fill_rect(c, sr_rect(0, 0, 100, 100));
+                sr_context_set_fill_color(c, sr_rgba(0, 0, 0, 0.5)), sr_context_fill_rect(c, sr_rect(100, 0, 60, 100));
+                sr_context_end_layer(c);
+                sr_context_end_layer(c);
+            }
+            sr_release(c);
+        }
+        int off = 0, changed = 0;
+        for (int y = 0; y < 300; y++) for (int x = 0; x < 720; x++) for (int k = 0; k < 3; k++) {
+            const size_t i = (size_t)(y * 720 + x) * 4 + k;
+            const double part = x < 300 ? 1 : x < 480 ? 0.5 : 0;
+            off += std::abs(pixels[MASKED][i] - (pixels[PLAIN][i] * part + pixels[PAGE][i] * (1 - part))) > 2;
+            changed += std::abs(pixels[PLAIN][i] - pixels[PAGE][i]) > 20;
+        }
+        if (off) printf("masked %s: %d values differ\n", material ? "material" : "glass", off);
+        CHECK(off == 0 && changed > 1000);
+    }
+}
+
 // Pieces of one group at the ends of a screen look as they do alone.
 static void scattered_glass() {
     const int w = 1200, h = 900;
@@ -5326,6 +5369,7 @@ int main() {
     holes_by_rule();
     glass_outline();
     turned_glass_layers();
+    masked_glass();
     scattered_glass();
     glass_past_the_screen();
     carried_on();

@@ -544,3 +544,38 @@ private struct Wave: Shape {
         }.strokedPath(StrokeStyle(lineWidth: 26, lineCap: .round, lineJoin: .round))
     }
 }
+
+/// Glass and materials in views with a mask: a plain rectangle, one that fades, and in a group of its own.
+struct MaskedPage: View {
+    private let fade = LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.3), .init(color: .black, location: 0.7), .init(color: .clear, location: 1)],
+                                      startPoint: .leading, endPoint: .trailing)
+    var body: some View {
+        ZStack {
+            Stripes(count: 15)
+            VStack(spacing: 16) {
+                row("No mask")
+                row("Rectangle").mask { Rectangle().padding(.vertical, -24) }
+                row("Fading").mask { fade }
+                row("Group").compositingGroup()
+                row("Half").opacity(0.5)
+                ScrollView {
+                    VStack {
+                        ForEach(0..<6) { Text("Card \($0)").frame(maxWidth: .infinity, minHeight: 70).background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20)) }
+                    }
+                }
+                .frame(height: 220)
+                .mask { LinearGradient(colors: [.clear, .black, .black, .clear], startPoint: .top, endPoint: .bottom) }
+            }
+            .padding(.horizontal, 20)
+        }
+    }
+    private func row(_ name: String) -> some View {
+        HStack {
+            Text(name).padding(12).glassEffect(.regular)
+            Text("Clear").padding(12).glassEffect(.clear)
+            Text("Tint").padding(12).glassEffect(.regular.tint(.blue))
+            Text("Thin").padding(12).background(.ultraThinMaterial, in: Capsule())
+        }
+        .frame(maxWidth: .infinity)
+    }
+}

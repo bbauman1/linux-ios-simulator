@@ -311,15 +311,19 @@ final class KeptGlass {
             layers += 1
         }
         if let mask = node.mask {
+            var isClip = false
             // One plain shape clips the layer, which saves a second one for the mask.
             if let (shape, at) = Self.plainShape(mask) {
                 sr_context_translate(context, Double(at.x), Double(at.y))
                 if case .shape(let path, _, let drawing) = shape.content { withPath(path) { sr_context_clip_path(context, $0, drawing.evenOdd) } }
                 sr_context_translate(context, -Double(at.x), -Double(at.y))
                 node.mask = nil
+                isClip = hasMaterial(node)  // which then sees the page
             }
-            sr_context_begin_layer(context)
-            layers += 1
+            if !isClip {
+                sr_context_begin_layer(context)
+                layers += 1
+            }
         }
         if let clip = node.clip {
             if let rect = clip.plainRect { sr_context_clip_rect(context, SrRect(rect)) }
