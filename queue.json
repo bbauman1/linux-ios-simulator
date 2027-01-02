@@ -1,12 +1,24 @@
 {
  "waiting": [
   {
+   "pr": 1000331,
+   "branch": "mixed-apps/duckduckgo",
+   "sha": "0fd5b305ea1b67e423314d90be703e448bee6f90",
+   "title": "Run DuckDuckGo's iOS browser unedited",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9NCt5DokaFiqXyzAAnyAAur)_\n\nDuckDuckGo's iOS browser, which mixes Swift and Objective-C, builds from its unmodified project and works: searching, tabs, bookmarks, favorites, the fire button, passwords and settings. It was tried against a made-up internet on this machine. What it needed, for all apps:\n\n**simbuild**\n- A package library that is only compiled for Apple's C++ or as a dynamic library is built from its public source instead.\n- Private packages are left out with a message, and SSH addresses are read over HTTPS.\n\n**WebKit**\n- Words can be found in a page, with UIKit's find bar (`findInteraction`).\n- Downloads (`WKDownload`), browser extensions' manifests and permissions (their scripts don't run), `pageZoom`, and word of rendering progress.\n- A load asks the app after `load()` has returned, and snapshots leave the page on the screen alone.\n\n**SwiftUI and UIKit**\n- SwiftUI pages in a `UINavigationController` put their title and buttons into its bar, and their links push pages there.\n- A link in a list opens its page when its label is a button.\n- A sheet has ended before its views leave, so that the next one may open from `onDisappear`.\n- What reads its size is still drawn while a custom transition takes it away.\n- What Lottie needs: layers without a size wait with drawing, masks know their layer, and animations in groups keep their last picture.\n\n**Foundation and Core Data with Objective-C**\n- `ANY folders CONTAINS folder` and predicates with bits, ISO 8601 dates as Apple writes them, older text encodings, and call stacks with names.\n- Copied date formatters no longer release their time zone too often, which crashed.\n- GNUstep's Foundation is built with optimization.\n\nThe changes to GNUstep (`compiler/patches`, `compiler/build-from-source.sh`) reach users with the next release of the compiler package.\n\nTests for these are in `uikit/tests`, `uikit-bridge/Tests`, `swiftui/Tests`, `frameworks/Tests`, `xcode-build/Tests` and `compiler/tests`.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pqeRnmJr5ZHsVZWYP",
+   "since": 1798872322.6999412,
+   "ok": "0fd5b305ea1b67e423314d90be703e448bee6f90",
+   "on": "7ac42b1b09784dd8a47cee071e62c553670100f3",
+   "hurry": true
+  },
+  {
    "pr": 1000335,
    "branch": "rendering/engine",
    "sha": "a9d5064ef8905f4e924ee3c624f41230bfa2fd18",
    "title": "Pictures from an app's own pixels with fewer copies, faster 3D charts and shader cards, and materials of any size",
    "body": "Apps that make a picture from their own pixels in every frame, such as games, emulators and video filters, spent more time on copying than on anything else.\n\n**Pictures from pixels**\n\n- A `CGImage` from a data provider is copied once, by the renderer and on all cores. Before, it was copied up to four times, mostly on one core. Blue first, without alpha, gray and alpha only are turned into the renderer's order on the way.\n- `CGDataProvider(dataInfo:data:size:releaseData:)` in Swift keeps the app's memory until the provider is released, as in Objective-C, and doesn't copy it.\n- What an app writes into the memory of a bitmap context itself is in the next image of that context. Before, every image after the first showed the first one, until something was drawn with Core Graphics.\n- An image keeps the data provider that it handed out, as on iOS, so apps can ask for one pixel at a time. Reading the pixels takes 1 ms for a full screen, was 11.\n- Large memory that an app asks for again in every frame is kept (up to 64 MB) instead of handed back to the system and cleared anew.\n- 3D charts are painted by the renderer, with many samples at once. The picture differs from before by at most one step of 255.\n\n**Shader effects and cards**\n\n- Shaders work out `tan`, `asin`, `acos`, `atan`, `atan2`, `sinh`, `cosh`, `tanh`, `fmod` and logarithms for eight pixels at once. Powers and logarithms of 0 are right there too.\n- A turned layer with a shader is worked out upright, on all cores, and turned afterwards.\n- A gradient in turned letters no longer makes the layers around it as large as the screen.\n- Materials in recorded pages wait for the pixels behind them, instead of stopping the whole page until they are drawn.\n- What a shader works on is kept while only the shader changes.\n\n**Fixed:** a material in a layer far larger than the screen (over 16,384 pixels) wasn't drawn at all. Photo croppers scale such a cover until its hole fits the crop.\n\nOn four cores: a full iPhone screen from `Data` through a provider to an image 6 to 10 ms, now 3 to 4. A 3D surface of 8,192 triangles over 1100 x 1100 pixels 14 ms of CPU time, now 6. Shader pages of an open source collection, CPU per picture while the machine was busy: a fractal in tilted cards 241 to 166 ms, a light tunnel 27 to 19, a deck of photo cards about 125 to 88.\n\nNew tests write into contexts of each format between images. Others compare every pixel for each order of colors, and triangles in space that cover each other, with and without see-through ones. The functions for eight pixels are compared with the ordinary ones, and materials, turned effects and kept effects with pictures drawn the plain way.",
-   "since": 1798872584.39734
+   "since": 1798872584.39734,
+   "hurry": false
   },
   {
    "pr": 1000327,
@@ -25,7 +37,8 @@
    "body": "On 2 January AVFoundation, and the 35 frameworks that need it, stopped compiling with the compiler for Objective-C. Setup only warned, and no check before a merge looked at them.\n\n`scripts/check-objc-compiler.sh` now builds AVFoundation and everything it needs, after SwiftUI and Charts. This adds less than a minute, because it is built without optimization. Building all 255 modules would take several minutes, so the others are still only checked before a release.\n\n`build-frameworks.py` takes `+AVFoundation` for a module with everything it needs.\n\nTried on main 958877fb7: the check passes, and with a type error put into AVFoundation it fails and names the file and line.",
    "since": 1798872216.7946343,
    "ok": "7732ef3d6996548337ccd96b695aa93d864d4527",
-   "on": "7ac42b1b09784dd8a47cee071e62c553670100f3"
+   "on": "7ac42b1b09784dd8a47cee071e62c553670100f3",
+   "hurry": false
   },
   {
    "pr": 1000329,
@@ -33,7 +46,8 @@
    "sha": "96852d784b98003b6c5f40bc3ecb3a2f54cafed8",
    "title": "Sampled instruments as loud as Apple's, long music without stalls, and iOS 27's audio tap",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc91BxMwV22xHcQV7cGBuLyd3)_\n\nSynthInC, an open source app that plays \"In C\" with eight sampled instruments, now builds unedited and is heard.\n\n- `import GameKit` brings GameplayKit along, as on iOS.\n- `Unmanaged.passUnretained(url as CFURL)` pointed to an object that was already gone, so the app crashed when it loaded its first instrument. The last 64 objects passed on this way are now kept alive. This covers URLs, strings, numbers, arrays and dictionaries.\n- Sampled instruments are as loud as on Apple's sampler, measured with a test tone on macOS 27.2.1: 4.29 dB quieter than before, a tenth of the attenuation written in a SoundFont, one pan with equal power from all its sources, and the square of the velocity for plain sound files too. A key that is struck again while it is down replaces its first note. All 35 measured lines agree within 0.01 dB.\n- The music player looked at every note of every track 250 times a second, and eight tracks with thousands of notes could stall an app on a busy machine. It now looks only at the notes that are due.\n- iOS 27's `AVReadOnlyAudioPCMBuffer` and `installAudioTap`, which hundreds of public apps already use.\n- C callbacks of Audio Toolbox, Core MIDI, Core Media, Core Video and VideoToolbox, such as `AudioConverterComplexInputDataProc`, are sendable, as C functions are. Apps in Swift 6 mode can keep one in a constant.\n\nChecked: the tests of sound banks (46), the engine (1511), audio units (965) and music sequences (32109) pass, and the changed modules build with both compilers. CoreFoundation's tests pass too (128 of 128, one of them new), and SynthInC was opened without a network and recorded while it played.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rjhoAcgCgt1VJWYyw",
-   "since": 1798872232.5426574
+   "since": 1798872232.5426574,
+   "hurry": false
   },
   {
    "pr": 1000330,
@@ -43,17 +57,8 @@
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9CkT8rem9bn9e415GJcXYrm)_\n\nA new test app, `29-used-swiftui`, has 34 pages with the SwiftUI calls that 140 open source apps use most and that no captured page had: gestures and which of them wins, row styling, sections, scrolling by code, color filters, older navigation bar calls, bar colors, sheets, questions, menus and the order of changes. It runs here. Apple's pictures of it are still to come, so nothing in it is compared yet.\n\nTwo faults that it showed by Apple's documentation alone are fixed:\n- `listSectionSpacing` works on a single section too. Between two sections the smaller value counts.\n- `ContentUnavailableView.search` names what was searched for, from the search field around it or from `search(text:)`.\n\nUnit tests: 737 pass without the frameworks and 785 with them.\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_",
    "since": 1798872285.7475963,
    "ok": "7224f8b6ca6310348540ef522ac1189272f6f780",
-   "on": "7ac42b1b09784dd8a47cee071e62c553670100f3"
-  },
-  {
-   "pr": 1000331,
-   "branch": "mixed-apps/duckduckgo",
-   "sha": "0fd5b305ea1b67e423314d90be703e448bee6f90",
-   "title": "Run DuckDuckGo's iOS browser unedited",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9NCt5DokaFiqXyzAAnyAAur)_\n\nDuckDuckGo's iOS browser, which mixes Swift and Objective-C, builds from its unmodified project and works: searching, tabs, bookmarks, favorites, the fire button, passwords and settings. It was tried against a made-up internet on this machine. What it needed, for all apps:\n\n**simbuild**\n- A package library that is only compiled for Apple's C++ or as a dynamic library is built from its public source instead.\n- Private packages are left out with a message, and SSH addresses are read over HTTPS.\n\n**WebKit**\n- Words can be found in a page, with UIKit's find bar (`findInteraction`).\n- Downloads (`WKDownload`), browser extensions' manifests and permissions (their scripts don't run), `pageZoom`, and word of rendering progress.\n- A load asks the app after `load()` has returned, and snapshots leave the page on the screen alone.\n\n**SwiftUI and UIKit**\n- SwiftUI pages in a `UINavigationController` put their title and buttons into its bar, and their links push pages there.\n- A link in a list opens its page when its label is a button.\n- A sheet has ended before its views leave, so that the next one may open from `onDisappear`.\n- What reads its size is still drawn while a custom transition takes it away.\n- What Lottie needs: layers without a size wait with drawing, masks know their layer, and animations in groups keep their last picture.\n\n**Foundation and Core Data with Objective-C**\n- `ANY folders CONTAINS folder` and predicates with bits, ISO 8601 dates as Apple writes them, older text encodings, and call stacks with names.\n- Copied date formatters no longer release their time zone too often, which crashed.\n- GNUstep's Foundation is built with optimization.\n\nThe changes to GNUstep (`compiler/patches`, `compiler/build-from-source.sh`) reach users with the next release of the compiler package.\n\nTests for these are in `uikit/tests`, `uikit-bridge/Tests`, `swiftui/Tests`, `frameworks/Tests`, `xcode-build/Tests` and `compiler/tests`.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pqeRnmJr5ZHsVZWYP",
-   "since": 1798872322.6999412,
-   "ok": "0fd5b305ea1b67e423314d90be703e448bee6f90",
-   "on": "7ac42b1b09784dd8a47cee071e62c553670100f3"
+   "on": "7ac42b1b09784dd8a47cee071e62c553670100f3",
+   "hurry": false
   },
   {
    "pr": 1000332,
@@ -63,7 +68,8 @@
    "body": "What the example apps of Eureka, Lightbox, BonMot, IBAnimatable and TLPhotoPicker needed. They run unedited now.\n\n**Apps on stock Swift**\n- `open` members that a library adds to its own class in an extension can be overridden from other modules. They move into the class itself.\n- `perform` on `AnyObject` returns objects, `(x as AnyObject).boolValue` can be unwrapped, and classes with generic superclasses load from nibs.\n- New names: more font descriptor traits, `imageExportPreset`, `videoExportPreset`, `smartAlbumScreenRecordings`, resources of Live Photos.\n\n**Behaviour**\n- Unwind segues ask a page before its container, and prefer a page that closes something.\n- Navigation bars, toolbars and tab bars of an app's own class come out of storyboards.\n- Bar buttons without a target send their action up from where they stand.\n- A navigation bar that the app hides itself leaves no room. This and the unwind order for a page's own container are from memory of iOS, not measured.\n- Buttons that an alert gets after it is shown appear.\n- Reused rows and cells are laid out again.\n\n**Speed and crashes**\n- Text fields that set the same value again in each layout no longer ask for another one. A page with such fields took seconds to open.\n- A layout that never rests is stopped instead of repeating for ever.\n- Text fields without a side view no longer crash.\n\nTested with all Objective-C tests of `uikit/` on this merge. All 96 Swift tests passed before main was joined; the queue runs the checks on the result.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
    "since": 1798872330.5924075,
    "ok": "e3fc77060604971a42342a415db4d19d2f9789ff",
-   "on": "7ac42b1b09784dd8a47cee071e62c553670100f3"
+   "on": "7ac42b1b09784dd8a47cee071e62c553670100f3",
+   "hurry": false
   },
   {
    "pr": 1000334,
@@ -71,7 +77,8 @@
    "sha": "901a5e204c4ebb32180f12aa0ae9f34bab161345",
    "title": "iPad: endless layouts, UIKit's column on the right, a view below the tabs",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9SiLJAcGa4xzzxkXwn6Qq6J)_\n\nFound by running a music player and a few other open source iPad apps unedited.\n\n- **Pages that laid out without end:** an app that changes its constraints in every layout pass, or that has a sidebar beside its tabs, could keep the main thread busy forever. Layout no longer climbs into views that are being laid out, and the tab sidebar makes its rows again only when a tab changes.\n- **Column on the right in UIKit:** `UISplitViewController` shows its inspector column, with widths, `isShowing`, and the delegate calls for columns that come and go. In a narrow window it is a sheet.\n- **An app's own view below the tabs on iPad:** `bottomAccessory` was missing where the tabs are at the top. Its exact place is a guess until there are pictures from Apple's simulator.\n- **Tints:** a tint for all views no longer changes the icons inside controls that have a tint of their own.\n- **Flipped layers:** `geometryFlipped` turns layers that hold only shapes, so level meters stand on the floor again.\n- **Names:** `UIBarContainerBehavior`, `#Preview` with traits in files that import only UIKit, text location offsets, animation signposts.\n\nThe two iPad test apps have new pages for the column and for the view below the tabs.\n\nChecked: UIKit's full test run (2,928 checks on an iPhone, 130 and 119 in an iPad's windows on iOS 27 and 18), and the UIKit iPad test pages against Apple's pictures upright on both versions. Landscape and SwiftUI's pages weren't compared again.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6qwi5P7MAP5JYpK34N",
-   "since": 1798872531.634655
+   "since": 1798872531.634655,
+   "hurry": false
   },
   {
    "pr": 1000336,
@@ -79,7 +86,8 @@
    "sha": "89baebcc07830be816df0dbfe4ce996f63884e64",
    "title": "Row heights of lists with long values, switches below texts, and what the Composable Architecture needs",
    "body": "Row heights and colors of controls, from comparing every measured page with iOS 18.0 and 27.2 again.\n\n- Switches and steppers below a text in one list row take only their label's height on iOS 27, as Apple's do. On iOS 18 they keep their full height in stacks.\n- A `LabeledContent` value of several lines keeps the row's full margins, and the second line of a label follows closer at the accessibility text sizes.\n- `accentColor(_:)` no longer changes the color of switches, only `tint(_:)` does.\n- `listItemTint(.monochrome)` is the secondary gray instead of black.\n\nChecked with new tests for each of these, and with the pictures of the test apps.\n\nAlso: importing only `OSLog` brings Foundation along, as on iOS. The Composable Architecture relies on that.\n- With the Objective-C compiler, a Swift dictionary whose keys are plain Swift objects, such as key paths, can be kept by Objective-C. It crashed before. UIKitNavigation does this.",
-   "since": 1798872680.4152167
+   "since": 1798872680.4152167,
+   "hurry": false
   },
   {
    "pr": 1000338,
@@ -87,7 +95,8 @@
    "sha": "889947e9da945505b871e0484b6f5a3d0d30cf19",
    "title": "Live wallpapers, photos and shader effects draw far less, and UIKit content under SwiftUI's bars",
    "body": "## What changes\n**Speed**, found with two apps made for iOS 26, opened unedited:\n- A photo that an app loads from its file again whenever a view is worked out keeps its pixels for a few seconds. Decoding them took up to 0.7 seconds a frame.\n- Blurs inside of layers are worked out first, and all the layers around them are then drawn in strips at once. Before, each layer got a picture as large as the screen, one inside of the other, as for a live wallpaper with a mask and a color filter.\n- Color filters that change nothing (`brightness(0)`, `hueRotation(.zero)`) and cards that face the page (`rotation3DEffect` at 0 or 180 degrees) need no layer.\n- A shader effect says how far it reaches and whether its numbers changed. Before, a small one made the whole screen draw again in every frame.\n\nWith these, a home screen with wiggling icons over a live wallpaper draws about four times as many frames, and a page with a shader effect at rest takes 5 ms instead of 41.\n\n**Glass and bars**\n- UIKit scroll views under SwiftUI's bars (`safeAreaBar`, navigation bars): glass in masked layers sees the page (it was black), the bars' veils lie over the content, and large titles stand below the bars.\n- `setContentScrollView(_:for:)` counts for bars and large titles.\n- A `CATextLayer`'s single line is centered or right-aligned when it fits.\n- Weather symbols have their own colors with `.symbolRenderingMode(.multicolor)`.\n- New test page `hosted-bars` in app 14.\n\n## Checked\n- Renderer (10,730 checks), UIKit (iOS 18 and 27, sideways, iPad) and SwiftUI (788 tests) pass. New tests compare blurs in layers, repeated files and shader effects that change or rest with drawing everything.\n- All eight pages of an app with a UIKit scroll view under SwiftUI's bars, and the new test page in light and dark mode, looked at.\n\nThe colors of the weather symbols are from memory, not measured.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
-   "since": 1798872919.2802718
+   "since": 1798872919.2802718,
+   "hurry": false
   },
   {
    "pr": 1000339,
@@ -95,7 +104,8 @@
    "sha": "b804a347902111fd3475179702d24764e1bf89ff",
    "title": "Untried apps: gaps of about 30 more that now open",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95vVtcJjeHBU3dA7Jdg8QvL)_\n\nMore gaps that open source apps showed when built and opened unedited.\n\nSwiftUI and Combine\n- Objects without `@Published` are heard when they call `objectWillChange.send()`. Each call reached a new publisher before, so apps with such models opened and then ignored every tap\n- A page of several views without a stack (a window, a screen in a stack, a tab, a sheet) has them below each other. They lay on top of each other, or spread over the whole screen\n- Loops in toolbars, shape styles without a `resolve`, text renderers outside the main actor\n- All of UIKit's system colors, without importing UIKit\n- `NavigationTransition._outputs(for:)`, the types of ended and changed gestures, `MapPitchButton`\n- The words of the back button give way when a bar has many buttons (EchoRead)\n\nUIKit and the bridge\n- Pencil taps and squeezes, documents as file presenters, `#Preview` with traits for UIKit views\n- Kinds of text on the pasteboard (`detectPatterns`, `detectValues`), scanning text with the camera as an action\n- A sheet's own `backgroundEffect`, and `UIColorEffect`\n- `UIUpdateLink(windowScene:actionHandler:)`, `UIScreen.screens`, a screen's own display link, `UIScrollView.visibleSize`, `NSParagraphStyle.defaultWritingDirection(forLanguage:)`, `UIAnimationDragCoefficient`, identifiers of tabs for tests\n\nOther frameworks\n- A map no longer calls its delegate without end when the app sets the region in answer to each change (BTC Map)\n- Assigned purchases in StoreKit, text models in Natural Language, `MKRoute()`, `AppIntent.systemContext` and comparing its modes, `AVMetadataItem.dataType`, and sound taps in Objective-C's form\n\nBuilding\n- A project whose Info.plist is missing, because its maker keeps it out of Git, gets one made from the build settings\n- Classes of a data model are not bound to the main actor in targets where that is the default\n- An import behind an app's own condition, such as `#if !LAB_PAD`, counts when that condition holds\n- Headers that a finished framework's module leaves out stay out of its stand-in\n- Python's own cache files no longer make the modules for Objective-C compile again for 15 minutes\n- Plugins that collect the licenses of packages find them in `SourcePackages`, as in Xcode (LicenseList)\n\nIcons: 100 more names, with estimated sizes until they are measured.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r2GvZLYRi5JvbZWe6",
-   "since": 1798873077.850197
+   "since": 1798873077.850197,
+   "hurry": false
   },
   {
    "pr": 1000340,
@@ -103,7 +113,8 @@
    "sha": "17d68e006f54466ef6fa10ef3b5712649224a2cd",
    "title": "Changing an inverted character set, packages inside packages, and other gaps found with well-known apps",
    "body": "Found by using well-known open source SwiftUI apps past their first screen.\n\n- `CharacterSet.alphanumerics.inverted` can be changed afterwards. On Linux the first `remove` or `insert` on it stopped the program, which ended an AI chat app on the first message (its syntax highlighter does this).\n- Files that import only UniformTypeIdentifiers or LinkPresentation get Foundation's names with the compiler for Objective-C too, as in Xcode. A Lemmy client stopped there.\n- `@Bindable` means SwiftUI's on that compiler too when an app uses the Composable Architecture, and a file with single imports from Foundation finds Core Foundation's names.\n- A package may name resources that aren't in its folder. The app then tried to copy a bundle that nothing makes.\n- A package may name source files inside another package in its own folder (secp256k1.swift with Swift Crypto).\n- New names: `URL(_:strategy:)` with `URL.ParseStrategy`, `NSURL.resourceValues(forKeys:fromBookmarkData:)`, `Darwin.OSStatus`, `_EndedGesture` and `_ChangedGesture`.\n\nTests: six new checks for Foundation pass, as do all 158 tests of xcode-build, with new ones for the three build changes.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
-   "since": 1798873231.64599
+   "since": 1798873231.64599,
+   "hurry": false
   },
   {
    "pr": 1000341,
@@ -111,7 +122,8 @@
    "sha": "a5e542ec52da6fcac0be00e1410a05c9c126f709",
    "title": "WidgetKit compiles for apps with Objective-C again",
    "body": "WidgetKit didn't compile for apps with Objective-C any more: since PR 724 it writes the app's settings to disk before widgets read them, with a function that only the stock Foundation had. Since PR 731 that holds back releases. The Objective-C Foundation now has the function too. It writes the app's own settings and those of its groups.\n\nTested with the Objective-C compiler of today's installs: WidgetKit and its SwiftUI part compile again, and a small program finds its own and its group's settings on disk after the call. Not tested: an app with Objective-C and widgets.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
-   "since": 1798873330.5664697
+   "since": 1798873330.5664697,
+   "hurry": false
   }
  ],
  "refused": {
