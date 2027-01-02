@@ -375,7 +375,7 @@ bool sr_image_encode(const SrImage *i, double q, SrDataWriter write, void *user)
 // ---------------------------------------------------------------- helpers
 static int glass_blend_index(int m) {
     if (m >= SR_BLEND_GLASS_TINT_LIGHT && m <= SR_BLEND_GLASS_SECOND_DARK) return m - SR_BLEND_GLASS_TINT_LIGHT;
-    return m >= SR_BLEND_MATERIAL_FIRST_LIGHT && m <= SR_BLEND_MATERIAL_THIRD_DARK ? 8 + m - SR_BLEND_MATERIAL_FIRST_LIGHT : -1;
+    return m >= SR_BLEND_MATERIAL_FIRST_LIGHT && m <= SR_BLEND_MATERIAL_TEXT_LAST ? 8 + m - SR_BLEND_MATERIAL_FIRST_LIGHT : -1;
 }
 bool is_glass_blend(int m) { return glass_blend_index(m) >= 0; }
 // out = color + behind * (1 - scale) + luma * (behind's brightness) - drop, by the coverage of what is drawn.
@@ -388,7 +388,11 @@ const float kGlassBlends[kGlassBlendCount][5] = {
     {0, 0, 0.4f, 0, 1}, {0.33f, 0, 0, 0, 1}, {0, 0, 0.67f, 0, 1}, {0.55f, 0, 0, 0, 1},
     // The grays on materials, within 4 levels of 255 over white, gray, black, red, blue and yellow.
     {0, -0.961f, -0.033f, -1.559f, 0.45f}, {0, -0.713f, -0.497f, -1.206f, 0.497f}, {0, -0.385f, 0.011f, -0.524f, 0.145f},
-    {0, -0.381f, -0.177f, -0.556f, 0.177f}, {0, -0.244f, 0.088f, -0.232f, 0.08f}, {0, -0.096f, -0.119f, -0.126f, 0.119f}};
+    {0, -0.381f, -0.177f, -0.556f, 0.177f}, {0, -0.244f, 0.088f, -0.232f, 0.08f}, {0, -0.096f, -0.119f, -0.126f, 0.119f},
+    // Gray text on them, for label colors that are 60, 30 and 18 (dark 16) percent opaque. Within 5 levels.
+    {0, -0.144f, -0.061f, -0.865f, 1}, {0, 0.024f, -0.881f, -0.907f, 1}, {0, -1.605f, 0.033f, -2.323f, 1}, {0, -0.761f, -0.917f, -1.721f, 1},
+    {0, 0.017f, -0.046f, -0.823f, 1}, {0, -0.628f, -1.029f, -1.690f, 1}, {0, -2.235f, 0.080f, -3.009f, 1}, {0, -2.200f, -0.975f, -3.199f, 1},
+    {0, -2.140f, 0.059f, -2.911f, 1}, {0, -2.393f, -1.103f, -3.476f, 1}};
 static const std::array<sk_sp<SkBlender>, kGlassBlendCount> &glass_blenders() {
     static const auto all = [] {
         auto [effect, error] = SkRuntimeEffect::MakeForBlender(SkString(
