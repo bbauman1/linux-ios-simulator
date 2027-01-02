@@ -62,6 +62,15 @@ struct MachineLearningModel {
         return text.first?.isNumber ?? true ? "_" + text : text
     }
 
+    private static let keywords = Set("""
+        auto break case char const continue default do double else enum extern float for goto if inline int long register restrict
+        return short signed sizeof static struct switch typedef union unsigned void volatile while as associatedtype catch class
+        defer deinit extension fallthrough false fileprivate func guard import in init inout internal is let nil open
+        operator private protocol public repeat rethrows self subscript super throw throws true try typealias var where
+        """.split { $0 == " " || $0 == "\n" }.map(String.init))
+    /// Xcode puts an underscore after words that Swift or C keep for themselves.
+    static func property(_ name: String) -> String { let text = identifier(name); return keywords.contains(text) ? text + "_" : text }
+
     private func type(_ f: Feature) -> String {
         let base = switch f.kind {
         case .int64: "Int64"
@@ -99,7 +108,7 @@ struct MachineLearningModel {
     }
 
     func swiftSource(name: String, isPackage: Bool) -> String {
-        let model = Self.identifier(name), names = inputs.map { "`\(Self.identifier($0.name))`" }
+        let model = Self.identifier(name), names = inputs.map { "`\(Self.property($0.name))`" }
         let parameters = zip(inputs, names).map { "\($1): \(type($0))" + ($0.isOptional ? " = nil" : "") }.joined(separator: ", ")
         let given = names.map { "\($0): \($0)" }.joined(separator: ", ")
         let bundle = isPackage ? "Bundle.module" : "Bundle(for: self)"
@@ -128,7 +137,7 @@ struct MachineLearningModel {
 
         class \(model)Output: MLFeatureProvider {
             private let provider: any MLFeatureProvider
-        \(outputs.map { "    var `\(Self.identifier($0.name))`: \($0.kind == .image ? "Any" : type($0)) { \(unpack($0)) }\n" }.joined())
+        \(outputs.map { "    var `\(Self.property($0.name))`: \($0.kind == .image ? "Any" : type($0)) { \(unpack($0)) }\n" }.joined())
             var featureNames: Set<String> { provider.featureNames }
             func featureValue(for featureName: String) -> MLFeatureValue? { provider.featureValue(for: featureName) }
             init(features: any MLFeatureProvider) { provider = features }
@@ -141,6 +150,8 @@ struct MachineLearningModel {
                 \(bundle).url(forResource: \(swiftLiteral(name)), withExtension: "mlmodelc") ?? \(bundle).bundleURL.appendingPathComponent(\(swiftLiteral(name + ".mlmodelc")))
             }
             init(model: MLModel) { self.model = model }
+            @available(*, deprecated, message: "Use init(configuration:) instead and handle errors appropriately.")
+            convenience init() { try! self.init(contentsOf: type(of: self).urlOfModelInThisBundle) }
             convenience init(configuration: MLModelConfiguration = MLModelConfiguration()) throws {
                 try self.init(contentsOf: type(of: self).urlOfModelInThisBundle, configuration: configuration)
             }

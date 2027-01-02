@@ -18,17 +18,18 @@ import Testing
     }
 
     @Test func readsInputsAndOutputs() throws {
-        let about = field(1, feature("cups of coffee", field(2, []))) + field(1, feature("size", field(1, []) + optional))
+        let about = field(1, feature("cups of coffee", field(2, []))) + field(1, feature("restrict", field(1, []) + optional))
             + field(10, feature("sleep", field(2, []))) + field(10, feature("odds", field(6, field(2, []))))
         for name in ["2 Sleep.mlmodel", "2 Sleep.mlpackage"] {
             let model = try MachineLearningModel(write(about, name))
-            #expect(model.inputs.map(\.name) == ["cups of coffee", "size"])
+            #expect(model.inputs.map(\.name) == ["cups of coffee", "restrict"])
             #expect(model.inputs.map(\.isOptional) == [false, true])
             let source = model.swiftSource(name: "2 Sleep", isPackage: false)
             #expect(source.contains("class _2_Sleep: @unchecked Sendable"))
-            #expect(source.contains("func prediction(`cups_of_coffee`: Double, `size`: Int64? = nil) throws -> _2_SleepOutput"))
+            #expect(source.contains("func prediction(`cups_of_coffee`: Double, `restrict_`: Int64? = nil) throws -> _2_SleepOutput"))
             #expect(source.contains("featureName == \"cups of coffee\""))
             #expect(source.contains("var `odds`: [String: Double]"))
+            #expect(source.contains("featureName == \"restrict\"") && source.contains("convenience init() {"))
             #expect(source.contains("forResource: \"2 Sleep\""))
         }
         #expect(MachineLearningModel.destination("/a/Sleep.mlpackage") == "Sleep.mlmodelc/model.mlmodel")

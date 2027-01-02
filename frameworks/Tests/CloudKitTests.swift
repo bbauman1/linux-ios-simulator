@@ -200,6 +200,8 @@ extension __CKRecordObjCValue {
         }
         let push: [AnyHashable: Any] = ["ck": ["cid": "iCloud.x", "fet": ["zid": "People", "zoid": "_me", "sid": "people"]], "aps": ["alert": "Hi"]]
         same(CKRecordZoneNotification(fromRemoteNotificationDictionary: push)?.recordZoneID?.zoneName, "People", "zone notification"); same(CKNotification(fromRemoteNotificationDictionary: push)?.alertBody, "Hi", "its alert")
+        let worded = CKNotification(fromRemoteNotificationDictionary: ["ck": ["fet": [:]], "aps": ["alert": ["title-loc-key": "NEWS", "title-loc-args": ["Ann"], "loc-key": "TEXT"], "badge": 3, "sound": "ping"]])
+        check(worded?.titleLocalizationKey == "NEWS" && worded?.titleLocalizationArgs == ["Ann"] && worded?.alertLocalizationKey == "TEXT" && worded?.badge == 3 && worded?.soundName == "ping" && worded?.alertBody == nil, "what a push says by its keys")
         check(CKQueryNotification(fromRemoteNotificationDictionary: push) == nil && CKNotification(fromRemoteNotificationDictionary: [:]) == nil, "other notifications")
         try await Task.sleep(nanoseconds: 300_000_000)  // the file is written in the background
         finish("  with an account")
