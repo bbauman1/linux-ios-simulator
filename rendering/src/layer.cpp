@@ -425,17 +425,33 @@ struct Renderer {
     struct Glass { GlassStyle style; float alpha; std::vector<GlassShape> shapes; std::vector<SkRRect> plain; };
     static bool is_lens(const Presentation &p) { const int kind = (int)p.num(SR_GLASS); return kind == SR_GLASS_LENS || kind == SR_GLASS_LENS_BELOW; }
     static float opacity_of(const Presentation &p) { return (float)std::clamp(p.num(SR_OPACITY), 0.0, 1.0); }
+    // How many pixels a point is, in the middle of a layer
+    static float scale_of(const SkMatrix &m, const SkRect &r) {
+        if (m.isScaleTranslate()) return std::sqrt(std::fabs(m.getScaleX() * m.getScaleY()));
+        const SkPoint c = r.center(), o = m.mapPoint(c), x = m.mapPoint({c.x() + 1, c.y()}) - o, y = m.mapPoint({c.x(), c.y() + 1}) - o;
+        // Rounded, so that what only turns keeps its look.
+        return std::max(0.25f, std::round(std::max(x.length(), y.length()) * 16) / 16);
+    }
     // Adds this layer's glass to the group with the same style. `m` maps the layer to the device.
     static void add_glass(std::vector<Glass> &groups, const Presentation &p, const SkMatrix &m, float spacing, float alpha) {
         SkRect r = m.mapRect(p.bounds());
         if (r.isEmpty()) return;
-        float scale = std::sqrt(std::fabs(m.getScaleX() * m.getScaleY()));
+        // Turned or tilted, it is an outline like any other.
+        SkPath outline;
+        if (!m.isScaleTranslate()) {
+            outline = shape(p).makeTransform(m);
+            r = outline.computeTightBounds();
+            if (!r.isFinite() || r.width() < 1 || r.height() < 1) return;
+            outline = outline.makeOffset(-r.left(), -r.top());
+        }
+        const float scale = scale_of(m, p.bounds());
         SrColor t = p.color(SR_GLASS_TINT);
         GlassStyle s{(int)p.num(SR_GLASS), p.num(SR_GLASS_DARK) != 0, sk(t), scale, spacing};
         Glass *g = nullptr;
         for (auto &x : groups) if (x.style == s && x.alpha == alpha) g = &x;
         if (!g) { groups.push_back({s, alpha, {}, {}}); g = &groups.back(); }
         const float radius = (float)p.num(SR_CORNER_RADIUS) * scale, low = (float)p.num(SR_GLASS_BOTTOM_RADIUS) * scale;
+        if (!outline.isEmpty()) { g->shapes.push_back({r, 0, 0, false, false, outline}); return; }
         g->shapes.push_back({r, radius, low < 0 ? radius : low, false, p.num(SR_CORNER_CURVE) == SR_CORNER_CONTINUOUS});
         if (auto &a = p.get(SR_GLASS_ARROW); a[0] > 0 && a[2] > 0) {
             g->shapes.push_back(glass_arrow(r, (int)a[0], m.mapPoint({(float)a[1], (float)a[1]}), (float)a[2], scale));
@@ -446,7 +462,7 @@ struct Renderer {
             Presentation q(c.get(), time);
             if (q.num(SR_HIDDEN) || q.num(SR_OPACITY) <= 0 || q.num(SR_GLASS_SPACING) > 0) continue;
             SkMatrix n = m * to_parent(q, &p).asM33();
-            if (q.num(SR_GLASS) && !is_lens(q) && n.isScaleTranslate()) add_glass(groups, q, n, spacing, alpha * opacity_of(q));
+            if (q.num(SR_GLASS) && !is_lens(q)) add_glass(groups, q, n, spacing, alpha * opacity_of(q));
             collect_glass(groups, c.get(), q, n, spacing, alpha * opacity_of(q));
         }
     }
@@ -504,7 +520,10 @@ struct Renderer {
                 paint.setColor4f(plain_glass(g.style, g.alpha));
                 canvas->save();
                 canvas->resetMatrix();
-                for (auto &s : g.shapes) canvas->drawRoundRect(s.rect, s.radius, s.radius, paint);
+                for (auto &s : g.shapes) {
+                    if (s.outline.isEmpty()) canvas->drawRoundRect(s.rect, s.radius, s.radius, paint);
+                    else canvas->drawPath(s.outline.makeOffset(s.rect.left(), s.rect.top()), paint);
+                }
                 canvas->restore();
             };
             SkRect area = SkRect::MakeEmpty();
@@ -517,6 +536,7 @@ struct Renderer {
             auto near = [](double v) { return std::round(v * 32); };
             for (auto &g : groups[i].shapes)
                 key = live_key({near(g.rect.left() - area.left()), near(g.rect.top() - area.top()), near(g.rect.width()), near(g.rect.height()), g.radius, g.low, (double)g.turned, (double)g.eased}, key);
+            for (auto &g : groups[i].shapes) for (const SkPoint &q : g.outline.points()) key = live_key({near(q.x()), near(q.y())}, key);
             if (frame) draw_reading(canvas, area, draw, key, kept.get()); else draw(canvas);
             canvas->restore();
         }
@@ -526,11 +546,11 @@ struct Renderer {
         const float alpha = opacity_of(p) * fade;
         if (p.num(SR_GLASS_SPACING) > 0) {
             std::vector<Glass> groups;
-            if (p.num(SR_GLASS) && m.isScaleTranslate()) add_glass(groups, p, m, (float)p.num(SR_GLASS_SPACING), alpha);
+            if (p.num(SR_GLASS)) add_glass(groups, p, m, (float)p.num(SR_GLASS_SPACING), alpha);
             collect_glass(groups, l, p, m, (float)p.num(SR_GLASS_SPACING), alpha);
             draw_glass_groups(l, groups);
         } else if (p.num(SR_GLASS)) {
-            if (m.isScaleTranslate()) {
+            if (m.isScaleTranslate() || !is_lens(p)) {
                 if (in_glass_container && !is_lens(p)) return;  // drawn with its container; a lens bends what is drawn before it
                 std::vector<Glass> one;
                 add_glass(one, p, m, 0, alpha);
