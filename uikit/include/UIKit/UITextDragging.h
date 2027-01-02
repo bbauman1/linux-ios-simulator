@@ -6,7 +6,7 @@
 NS_ASSUME_NONNULL_BEGIN
 @protocol UITextDragDelegate, UITextDropDelegate, UITextDraggable, UITextDroppable;
 
-typedef NS_OPTIONS(NSInteger, UITextDragOptions) { UITextDragOptionsNone = 0, UITextDragOptionStripTextColorFromPreviews = 1 << 0 };
+typedef NS_OPTIONS(NSInteger, UITextDragOptions) { UITextDragOptionsNone = 0, UITextDragOptionStripTextColorFromPreviews NS_SWIFT_NAME(stripTextColorFromPreviews) = 1 << 0 };
 typedef NS_ENUM(NSUInteger, UITextDropAction) { UITextDropActionInsert, UITextDropActionReplaceSelection, UITextDropActionReplaceAll } NS_SWIFT_NAME(UITextDropProposal.Action);
 typedef NS_ENUM(NSUInteger, UITextDropProgressMode) { UITextDropProgressModeSystem, UITextDropProgressModeCustom } NS_SWIFT_NAME(UITextDropProposal.ProgressMode);
 typedef NS_ENUM(NSUInteger, UITextDropPerformer) { UITextDropPerformerView, UITextDropPerformerDelegate } NS_SWIFT_NAME(UITextDropProposal.Performer);
