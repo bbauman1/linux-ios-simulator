@@ -25,6 +25,8 @@
 #include "include/encode/SkJpegEncoder.h"
 #include "include/encode/SkPngEncoder.h"
 
+#include <deque>
+#include <thread>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -164,7 +166,12 @@ static sk_sp<SkImage> in_srgb(sk_sp<SkImage> i) {
     return b.asImage();
 }
 SrImage *sr_image_copy_from_display_p3(const SrImage *i) { return i ? wrap_image(in_srgb(i->image->reinterpretColorSpace(display_p3())), i->scale) : nullptr; }
-SrImage *sr_image_copy_with_scale(const SrImage *i, double scale) { return i ? wrap_image(i->image, scale) : nullptr; }
+SrImage *sr_image_copy_with_scale(const SrImage *i, double scale) {
+    if (!i) return nullptr;
+    auto *made = new SrImage;
+    made->image = i->image, made->scale = scale > 0 ? scale : 1;
+    return made;
+}
 // Many PNG files say sRGB in an old way: a gamma of 1 / 2.2 (gAMA) and the primaries of sRGB (cHRM). iOS draws those as they
 // are. Skia takes the gamma at its word and makes dark parts darker. Returns where the first chunk after the header begins
 // in such a file, or 0.
@@ -201,7 +208,31 @@ std::unique_ptr<SkCodec> open_codec(const void *data, size_t length) {
     } else bytes = SkData::MakeWithCopy(data, length);
     return SkCodec::MakeFromData(std::move(bytes), decoders);
 }
-SrImage *sr_image_create_encoded(const void *data, size_t length, double scale) {
+// Two threads at most work out images that were made for later, and end when there are no more.
+static void work_soon(std::shared_ptr<SoonImage::Work> work) {
+    static auto &lock = *new std::mutex;
+    static auto &waiting = *new std::deque<std::shared_ptr<SoonImage::Work>>;
+    static int threads = 0;
+    const std::lock_guard hold(lock);
+    waiting.push_back(std::move(work));
+    if (threads >= 2) return;
+    threads++;
+    std::thread([] {
+        for (;;) {
+            std::shared_ptr<SoonImage::Work> next;
+            {
+                const std::lock_guard hold(lock);
+                if (waiting.empty()) { threads--; return; }
+                next = std::move(waiting.front()), waiting.pop_front();
+            }
+            next->finish();
+        }
+    }).detach();
+}
+static SrImage *create_encoded(const void *data, size_t length, double scale, bool soon);
+SrImage *sr_image_create_encoded(const void *data, size_t length, double scale) { return create_encoded(data, length, scale, false); }
+SrImage *sr_image_create_encoded_soon(const void *data, size_t length, double scale) { return create_encoded(data, length, scale, true); }
+static SrImage *create_encoded(const void *data, size_t length, double scale, bool soon) {
     if (HeifFile::is_heif(data, length)) {
         SrImageFile *f = sr_image_file_open(data, length);
         SrImage *i = f ? sr_image_file_copy_frame(f, 0, 0) : nullptr, *out = sr_image_copy_with_scale(i, scale);
@@ -224,6 +255,15 @@ SrImage *sr_image_create_encoded(const void *data, size_t length, double scale) 
     // getPixels, unlike getImage, leaves the Exif orientation alone.
     SkBitmap b;
     if (!b.tryAllocPixels(rgba_info(codec->dimensions().width(), codec->dimensions().height()))) return nullptr;
+    if (soon && (int64_t)b.width() * b.height() > 20000) {
+        auto work = std::make_shared<SoonImage::Work>();
+        work->run = [b, codec = std::shared_ptr<SkCodec>(std::move(codec))] { if (const auto r = codec->getPixels(b.pixmap()); r != SkCodec::kSuccess && r != SkCodec::kIncompleteInput) b.pixmap().erase(SK_ColorTRANSPARENT); };
+        b.setImmutable();
+        auto *made = wrap_image(b.asImage(), scale);
+        made->image.set(made->image.ready(), work);
+        work_soon(std::move(work));
+        return made;
+    }
     auto result = codec->getPixels(b.pixmap());
     if (result != SkCodec::kSuccess && result != SkCodec::kIncompleteInput) return nullptr;
     b.setImmutable();
@@ -252,10 +292,10 @@ SrImage *sr_image_create_from_picture(const SrPicture *p, SrSize size, double sc
     if (p->picture) s->getCanvas()->drawPicture(p->picture);
     return wrap_image(s->makeImageSnapshot(), scale);
 }
-int32_t sr_image_pixel_width(const SrImage *i) { return i ? i->image->width() : 0; }
-int32_t sr_image_pixel_height(const SrImage *i) { return i ? i->image->height() : 0; }
+int32_t sr_image_pixel_width(const SrImage *i) { return i ? i->image.size()->width() : 0; }
+int32_t sr_image_pixel_height(const SrImage *i) { return i ? i->image.size()->height() : 0; }
 double sr_image_scale(const SrImage *i) { return i ? i->scale : 0; }
-SrSize sr_image_size(const SrImage *i) { return i ? SrSize{i->image->width() / i->scale, i->image->height() / i->scale} : SrSize{}; }
+SrSize sr_image_size(const SrImage *i) { return i ? SrSize{i->image.size()->width() / i->scale, i->image.size()->height() / i->scale} : SrSize{}; }
 bool sr_image_read_rgba(const SrImage *i, void *out, int64_t stride, bool premul) {
     if (!i || !out || stride < (int64_t)i->image->width() * 4) return false;
     return i->image->readPixels(nullptr, rgba_info(i->image->width(), i->image->height(), premul), out, (size_t)stride, 0, 0);

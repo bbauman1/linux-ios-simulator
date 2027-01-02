@@ -534,6 +534,7 @@ static void contexts() {
     CHECK(back && read(back).v == p.v);
     NEAR(sr_image_size(back).width, 20, 1e-9);
     CHECK(!sr_image_create_encoded("nonsense", 8, 1));
+    CHECK(!sr_image_create_encoded_soon("nonsense", 8, 1));
     sr_release(back); sr_release(i); sr_release(c);
 
     // Unextended gradients stop at their ends.
@@ -2319,6 +2320,30 @@ static void huge_materials() {
 }
 
 // A shader changes from frame to frame while what it works on stays, moves or changes. That is drawn once and used again.
+// Images whose pixels are worked out on another core are the same, whoever asks first and how many there are.
+static void images_for_later() {
+    const int w = 300, h = 200;
+    std::vector<uint8_t> px(w * h * 4), a(px.size()), b(px.size());
+    for (int i = 0; i < w * h; i++) px[i * 4] = (uint8_t)(i * 7), px[i * 4 + 1] = (uint8_t)(i / w), px[i * 4 + 2] = (uint8_t)(i * i), px[i * 4 + 3] = 255;
+    SrImage *from = sr_image_create_rgba(px.data(), w, h, w * 4, true, 2);
+    std::string png;
+    sr_image_encode(from, -1, [](void *u, const void *d, size_t n) { ((std::string *)u)->append((const char *)d, n); }, &png);
+    SrImage *now = sr_image_create_encoded(png.data(), png.size(), 2);
+    CHECK(sr_image_read_rgba(now, a.data(), w * 4, true));
+    std::vector<SrImage *> all;
+    for (int i = 0; i < 40; i++) all.push_back(sr_image_create_encoded_soon(png.data(), png.size(), 2));
+    int wrong = 0;
+    for (int i = 39; i >= 0; i--) {  // the last ones first, which nobody has begun
+        if (sr_image_pixel_width(all[i]) != w || sr_image_size(all[i]).height != h / 2) wrong++;
+        if (i % 5 == 1) { sr_release(all[i]); continue; }  // never looked at
+        SrImage *other = sr_image_copy_with_scale(all[i], 1);
+        std::fill(b.begin(), b.end(), 0);
+        if (!sr_image_read_rgba(other, b.data(), w * 4, true) || a != b || sr_image_scale(other) != 1) wrong++;
+        sr_release(other), sr_release(all[i]);
+    }
+    CHECK(wrong == 0);
+    sr_release(now), sr_release(from);
+}
 static void kept_effects() {
     std::vector<uint8_t> now(600 * 700 * 4), exact(600 * 700 * 4);
     int off = 0;
@@ -5359,6 +5384,7 @@ int main() {
     shaders();
     turned_effects();
     kept_effects();
+    images_for_later();
     huge_materials();
     recorded_materials();
     turned_gradient();

@@ -74,8 +74,33 @@ struct SrPath : SrObject {
     }
     SkPath drawn(bool even_odd = false) const { return for_filling(path(even_odd)); }  // for canvases only
 };
+// An image whose pixels may still be worked out on another core. Whoever wants the pixels waits for them, or works them out if
+// nobody has begun. Its size is known from the start.
+class SoonImage {
+public:
+    struct Work {
+        std::function<void()> run;
+        std::atomic<int> state = 0;  // 1: begun, 2: done
+        void finish() {
+            if (int none = 0; state.compare_exchange_strong(none, 1)) run(), run = nullptr, state = 2, state.notify_all();
+            else while (state != 2) state.wait(1);
+        }
+    };
+    SoonImage &operator=(sk_sp<SkImage> i) { image_ = std::move(i), work_ = nullptr; return *this; }
+    void set(sk_sp<SkImage> i, std::shared_ptr<Work> work) { image_ = std::move(i), work_ = std::move(work); }
+    const sk_sp<SkImage> &ready() const { if (work_) work_->finish(); return image_; }
+    const SkImage *size() const { return image_.get(); }  // without its pixels
+    SkImage *get() const { return ready().get(); }
+    SkImage *operator->() const { return get(); }
+    operator const sk_sp<SkImage> &() const { return ready(); }
+    explicit operator bool() const { return (bool)image_; }
+
+private:
+    sk_sp<SkImage> image_;
+    std::shared_ptr<Work> work_;
+};
 struct SrImage : SrObject {
-    sk_sp<SkImage> image;
+    SoonImage image;
     double scale = 1;
 };
 struct SrPicture : SrObject {

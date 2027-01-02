@@ -980,7 +980,7 @@ extension SrRect {
             return (a >= target ? a : 1000 - a) < (b >= target ? b : 1000 - b)
         }!
         guard let data = try? Data(contentsOf: compiledFolder.appendingPathComponent(best.file)) else { return nil }
-        return data.withUnsafeBytes { sr_image_create_encoded($0.baseAddress, data.count, best.scale ?? 1) }
+        return data.withUnsafeBytes { sr_image_create_encoded_soon($0.baseAddress, data.count, best.scale ?? 1) }
     }
     private func other(_ folder: String) -> AssetCatalog {
         if let known = others[folder] { return known }
@@ -1013,7 +1013,7 @@ extension SrRect {
         for (suffix, times) in [("@\(Int(scale))x", Double(scale)), ("@3x", 3), ("@2x", 2), ("", 1)] {
             for type in type.isEmpty ? ["png", "jpg", "jpeg"] : [type] {
                 guard let data = try? Data(contentsOf: bundle.appendingPathComponent("\(stem)\(suffix).\(type)")) else { continue }
-                return data.withUnsafeBytes { sr_image_create_encoded($0.baseAddress, data.count, times) }
+                return data.withUnsafeBytes { sr_image_create_encoded_soon($0.baseAddress, data.count, times) }
             }
         }
         return nil
@@ -1029,7 +1029,7 @@ extension SrRect {
         }
         guard let best = files.min(by: { abs($0.1 - Double(scale)) < abs($1.1 - Double(scale)) }),
               let data = try? Data(contentsOf: set.appendingPathComponent(best.0)) else { return nil }
-        return data.withUnsafeBytes { sr_image_create_encoded($0.baseAddress, data.count, best.1) }
+        return data.withUnsafeBytes { sr_image_create_encoded_soon($0.baseAddress, data.count, best.1) }
     }
     func size(_ name: String) -> CGSize? {
         image(name).map { let s = sr_image_size($0); return CGSize(width: s.width, height: s.height) }

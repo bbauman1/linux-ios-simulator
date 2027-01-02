@@ -123,6 +123,8 @@ SR_API SrImage *sr_image_create_pixels(const void *pixels, int32_t width, int32_
 typedef struct { float x, y, depth, unused, color[4]; } SrCorner;
 SR_API SrImage *sr_image_create_triangles(const SrCorner *, size_t count, int32_t width, int32_t height, double scale);
 SR_API SrImage *sr_image_create_encoded(const void *data, size_t length, double scale);  // PNG, JPEG, WebP, HEIC, AVIF, TIFF, BMP, ICO; pixels as stored
+// The same, and its pixels are worked out on another core until something needs them. Empty if it turns out that the file is broken.
+SR_API SrImage *sr_image_create_encoded_soon(const void *data, size_t length, double scale);
 // The Exif orientation of encoded data, 1 (upright) to 8. 0 if it is not an image.
 SR_API int32_t sr_image_encoded_orientation(const void *data, size_t length);
 SR_API SrImage *sr_image_create_subimage(const SrImage *, SrRect pixel_rect);
