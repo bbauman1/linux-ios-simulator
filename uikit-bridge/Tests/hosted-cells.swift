@@ -51,6 +51,20 @@ final class Rows: UITableViewController {
         expect(wide > 30 && wide < 120, "three or four lines at 300 points: \(wide)")
         expect(below.frame.minY > wide * 1.7, "about twice as many at 150: \(below.frame.minY)")
 
+        // The size is asked for right after a change, before a frame was drawn
+        let growing = UIHostingController(rootView: AnyView(Color.red.frame(width: 50, height: 40)))
+        growing.sizingOptions = [.intrinsicContentSize]
+        let holder = UIViewController()
+        growing.view.translatesAutoresizingMaskIntoConstraints = false
+        holder.addChild(growing); holder.view.addSubview(growing.view)
+        NSLayoutConstraint.activate([growing.view.topAnchor.constraint(equalTo: holder.view.topAnchor), growing.view.leadingAnchor.constraint(equalTo: holder.view.leadingAnchor)])
+        window!.rootViewController = holder; holder.view.layoutIfNeeded()
+        for _ in 0..<10 { advance(0.05) }
+        growing.rootView = AnyView(Color.red.frame(width: 50, height: 90))
+        _ = growing.view.intrinsicContentSize
+        for _ in 0..<10 { advance(0.05) }
+        expect(growing.view.frame.height == 90, "a view whose size was already asked for grows too: \(growing.view.frame.height)")
+
         // What glass keeps for the next frame goes with it. Each of these is some megabytes.
         func megabytes() -> Int { Int(try! String(contentsOfFile: "/proc/self/statm", encoding: .utf8).split(separator: " ")[1])! * 4096 / 1_048_576 }
         let changing = UIHostingController(rootView: AnyView(EmptyView()))
