@@ -1,7 +1,7 @@
 @_exported import Foundation
 @_exported import Observation
 
-@attached(member, names: named(_$backingData), named(persistentBackingData), named(schemaMetadata), named(uniqueKeyPaths), named(init), named(_$observationRegistrar), named(notifyChange), named(access), named(withMutation), named(_SwiftDataNoType))
+@attached(member, conformances: Observable, PersistentModel, names: named(_$backingData), named(persistentBackingData), named(schemaMetadata), named(uniqueKeyPaths), named(init), named(_$observationRegistrar), named(notifyChange), named(access), named(withMutation), named(_SwiftDataNoType))
 @attached(memberAttribute)
 @attached(extension, conformances: Observable, PersistentModel)
 public macro Model() = #externalMacro(module: "SwiftDataMacros", type: "ModelMacro")

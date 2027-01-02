@@ -5,11 +5,24 @@ import FoundationAdditions
 import SimObjC
 
 @MainActor private var _undoManagers: [UnsafeMutableRawPointer: UndoManager] = [:]
+@MainActor private var _undoAsked: Set<UnsafeMutableRawPointer> = []
 @MainActor private var _undoTargets: [UnsafeMutableRawPointer: NSObject] = [:]
+@MainActor private var _typedInto: Set<ObjectIdentifier> = []
 extension UIResponder {
-    /// Up the responder chain to the window, which has one.
+    /// Up the responder chain to the window, which has one. A view that answers with the manager of a text view inside it
+    /// gets that text view's own, as the question would go round in circles.
     @MainActor static func _undoManager(of r: UIResponder) -> UndoManager? {
-        guard r is UIWindow else { return r.next?.undoManager }
+        guard r is UIWindow else {
+            let object = r._o
+            if !_undoAsked.insert(object).inserted {
+                if let box = so_attached(object) { return Unmanaged<UndoManager>.fromOpaque(so_box_context(box)).takeUnretainedValue() }
+                let own = UndoManager()
+                so_attach(object, so_box(Unmanaged.passRetained(own).toOpaque()) { Unmanaged<AnyObject>.fromOpaque($0).release() })
+                return own
+            }
+            defer { _undoAsked.remove(object) }
+            return r.next?.undoManager
+        }
         if let m = _undoManagers[r._o] { return m }
         let m = UndoManager()
         _undoManagers[r._o] = m
@@ -35,6 +48,7 @@ private final class _UndoBlock: @unchecked Sendable {
                 // The Swift object of a text view may be gone soon, so another object stands for it.
                 let target = _undoTargets[object] ?? NSObject()
                 _undoTargets[object] = target
+                _typedInto.insert(ObjectIdentifier(m))
                 m.registerUndo(withTarget: target) { _ in block?.run() }
                 if !m.isUndoing, !m.isRedoing { m.setActionName(title) }
             case 1: if let target = _undoTargets.removeValue(forKey: object) { m.removeAllActions(withTarget: target) }
@@ -45,6 +59,14 @@ private final class _UndoBlock: @unchecked Sendable {
         }
     }
     so_add_method(so_class("UIResponder")!, so_sel("simUndo:name:run:"), unsafeBitCast(step, to: _P.self), "C@:q@@", nil)
+    // The keyboard keeps its own undo and redo keys up to date, for which it asks after each step. That sends a checkpoint,
+    // and apps with buttons of their own wait for it.
+    for name in [Notification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
+        NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { note in
+            nonisolated(unsafe) let m = note.object as? UndoManager
+            DispatchQueue.main.async { MainActor.assumeIsolated { if let m, _typedInto.contains(ObjectIdentifier(m)) { _ = m.canRedo } } }
+        }
+    }
 }
 
 @preconcurrency @MainActor
@@ -105,6 +127,11 @@ open class UIDocument: NSObject {
     }
     open var hasUnsavedChanges: Bool { states[at] != saved }
     private func markSaved() { saved = states[at]; _endTypingSteps() }
+    /// The file has another name or place now.
+    open nonisolated func presentedItemDidMove(to newURL: URL) {
+        let move: @MainActor @Sendable () -> Void = { self.fileURL = newURL }
+        if Thread.isMainThread { MainActor.assumeIsolated(move) } else { DispatchQueue.main.sync(execute: move) }
+    }
     open func updateChangeCount(_ change: ChangeKind) {
         func new() -> Int { made += 1; return made }
         switch change {
@@ -156,14 +183,14 @@ open class UIDocument: NSObject {
             }
         }
     }
-    open func open(completionHandler: (@MainActor @Sendable (Bool) -> Void)? = nil) {
+    @preconcurrency open func open(completionHandler: (@Sendable (Bool) -> Void)? = nil) {
         read(fileURL) { ok in
             if ok { self.markSaved(); self.ownUndo?.removeAllActions(); self.documentState = .normal }
             completionHandler?(ok)
         }
     }
     @discardableResult public func open() async -> Bool { await withCheckedContinuation { c in open { c.resume(returning: $0) } } }
-    open func revert(toContentsOf url: URL, completionHandler: (@MainActor @Sendable (Bool) -> Void)? = nil) {
+    @preconcurrency open func revert(toContentsOf url: URL, completionHandler: (@Sendable (Bool) -> Void)? = nil) {
         disableEditing()
         documentState.insert(.editingDisabled)
         read(url) { ok in
@@ -187,7 +214,7 @@ open class UIDocument: NSObject {
         let known = Dictionary((attributes ?? [:]).compactMap { k, v in (k as? FileAttributeKey).map { ($0, v) } }) { a, _ in a }
         if !known.isEmpty { try? FileManager.default.setAttributes(known, ofItemAtPath: url.path) }
     }
-    open func save(to url: URL, for saveOperation: SaveOperation, completionHandler: (@MainActor @Sendable (Bool) -> Void)? = nil) {
+    @preconcurrency open func save(to url: URL, for saveOperation: SaveOperation, completionHandler: (@Sendable (Bool) -> Void)? = nil) {
         nonisolated(unsafe) let made = Result { (try contents(forType: savingFileType ?? "public.data"), try fileAttributesToWrite(to: url, for: saveOperation)) }
         nonisolated(unsafe) let token = changeCountToken(for: saveOperation)
         _endTypingSteps()
@@ -214,12 +241,12 @@ open class UIDocument: NSObject {
         }
     }
     @discardableResult public func save(to url: URL, for saveOperation: SaveOperation) async -> Bool { await withCheckedContinuation { c in save(to: url, for: saveOperation) { c.resume(returning: $0) } } }
-    open func autosave(completionHandler: (@MainActor @Sendable (Bool) -> Void)? = nil) {
+    @preconcurrency open func autosave(completionHandler: (@Sendable (Bool) -> Void)? = nil) {
         guard hasUnsavedChanges else { DispatchQueue.main.async { completionHandler?(true) }; return }
         save(to: fileURL, for: .forOverwriting, completionHandler: completionHandler)
     }
     @discardableResult public func autosave() async -> Bool { await withCheckedContinuation { c in autosave { c.resume(returning: $0) } } }
-    open func close(completionHandler: (@MainActor @Sendable (Bool) -> Void)? = nil) {
+    @preconcurrency open func close(completionHandler: (@Sendable (Bool) -> Void)? = nil) {
         autosave { ok in
             if ok { self.documentState.insert(.closed) }
             completionHandler?(ok)

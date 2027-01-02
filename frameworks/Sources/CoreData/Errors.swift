@@ -114,6 +114,13 @@ public enum NSMergePolicyType: UInt, Sendable { case errorMergePolicyType = 0, m
 open class NSMergePolicy: NSObject, @unchecked Sendable {
   public let mergeType: NSMergePolicyType
   public init(merge type: NSMergePolicyType) { mergeType = type }
+  // For subclasses. What they change in the objects counts, and what they leave is settled by the merge type afterwards.
+  open func resolve(mergeConflicts list: [Any]) throws {
+    let rows = list.compactMap { $0 as? NSMergeConflict }, values = list.compactMap { $0 as? NSConstraintConflict }
+    if !rows.isEmpty { try resolve(optimisticLockingConflicts: rows) }; if !values.isEmpty { try resolve(constraintConflicts: values) }
+  }
+  open func resolve(optimisticLockingConflicts list: [NSMergeConflict]) throws { if mergeType == .errorMergePolicyType { throw failure(NSManagedObjectMergeError, "Could not merge changes.", [NSPersistentStoreSaveConflictsErrorKey: list]) } }
+  open func resolve(constraintConflicts list: [NSConstraintConflict]) throws { if mergeType == .errorMergePolicyType { throw failure(NSManagedObjectConstraintMergeError, "Could not merge changes.", [NSPersistentStoreSaveConflictsErrorKey: list]) } }
   public class var error: NSMergePolicy { NSErrorMergePolicy }
   public class var rollback: NSMergePolicy { NSRollbackMergePolicy }
   public class var overwrite: NSMergePolicy { NSOverwriteMergePolicy }

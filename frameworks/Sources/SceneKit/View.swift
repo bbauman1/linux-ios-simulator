@@ -70,7 +70,7 @@ public final class _SCNCore: NSObject {
   func picture(_ size: CGSize, _ scale: CGFloat, _ samples: Int, _ background: SIMD4<Float>) -> CGImage? {
     guard let scene, size.width > 0, size.height > 0 else { return nil }
     owner.map { $0.delegate?.renderer($0, willRenderScene: scene, atTime: time) }
-    let image = Painter(scene, shot(size, scale, samples, background), canvas).picture()
+    let image = Changes.apart { Painter(scene, shot(size, scale, samples, background), canvas).picture() }
     owner.map { $0.delegate?.renderer($0, didRenderScene: scene, atTime: time) }
     return image
   }
@@ -93,7 +93,7 @@ public final class _SCNCore: NSObject {
       whole.rootNode.addChildNode(node)
       if let scene { whole.lightingEnvironment.contents = scene.lightingEnvironment.contents; whole.fogEndDistance = scene.fogEndDistance }
     }
-    _ = Painter(whole, shot(CGSize(width: 8, height: 8), 1, samples, .zero)).picture()
+    Changes.apart { _ = Painter(whole, shot(CGSize(width: 8, height: 8), 1, samples, .zero)).picture() }
   }
   /// One frame of everything that moves. Returns whether something did.
   func step(_ seconds: Double) -> Bool {

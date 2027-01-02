@@ -18,16 +18,20 @@ public struct ModelConfiguration: Identifiable, Hashable, Sendable {
   public internal(set) var schema: Schema?
   public var id: String { url.path }
   public init(_ name: String? = nil, schema: Schema? = nil, isStoredInMemoryOnly: Bool = false, allowsSave: Bool = true, groupContainer: GroupContainer = .automatic, cloudKitDatabase: CloudKitDatabase = .automatic) {
-    let group = groupContainer.id.flatMap { $0.isEmpty ? nil : $0 }
+    let group = groupContainer.id.flatMap { $0.isEmpty ? Self.entitled("com.apple.security.application-groups") : $0 }
     let folder = group.flatMap { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0)?.appendingPathComponent("Library/Application Support", isDirectory: true) } ?? .applicationSupportDirectory
     self.name = name ?? "default"; self.schema = schema; self.isStoredInMemoryOnly = isStoredInMemoryOnly; self.allowsSave = allowsSave
-    url = isStoredInMemoryOnly ? URL(fileURLWithPath: "/dev/null") : folder.appendingPathComponent(self.name + ".store"); groupAppContainerIdentifier = group; cloudKitContainerIdentifier = cloudKitDatabase.id.flatMap { $0.isEmpty ? nil : $0 }
+    url = isStoredInMemoryOnly ? URL(fileURLWithPath: "/dev/null") : folder.appendingPathComponent(self.name + ".store"); groupAppContainerIdentifier = group; cloudKitContainerIdentifier = cloudKitDatabase.id.flatMap { $0.isEmpty ? Self.entitled("com.apple.developer.icloud-container-identifiers") : $0 }
+  }
+  /// The first of the containers or groups in the app's entitlements, which simbuild puts into the app.
+  static func entitled(_ key: String, app: Bundle = .main) -> String? {
+    (NSDictionary(contentsOf: app.bundleURL.appendingPathComponent("archived-expanded-entitlements.xcent"))?[key] as? [String])?.first
   }
   public init(isStoredInMemoryOnly: Bool) { self.init(String?.none, schema: nil, isStoredInMemoryOnly: isStoredInMemoryOnly, allowsSave: true) }
   public init(for type: any PersistentModel.Type, _ more: any PersistentModel.Type..., isStoredInMemoryOnly: Bool = false) { self.init(String?.none, schema: Schema([type] + more), isStoredInMemoryOnly: isStoredInMemoryOnly, allowsSave: true) }
   public init(_ name: String? = nil, schema: Schema? = nil, url: URL, allowsSave: Bool = true, cloudKitDatabase: CloudKitDatabase = .automatic) {
     self.name = name ?? url.deletingPathExtension().lastPathComponent; self.schema = schema; self.url = url; self.allowsSave = allowsSave
-    isStoredInMemoryOnly = url.path == "/dev/null"; groupAppContainerIdentifier = nil; cloudKitContainerIdentifier = cloudKitDatabase.id.flatMap { $0.isEmpty ? nil : $0 }
+    isStoredInMemoryOnly = url.path == "/dev/null"; groupAppContainerIdentifier = nil; cloudKitContainerIdentifier = cloudKitDatabase.id.flatMap { $0.isEmpty ? Self.entitled("com.apple.developer.icloud-container-identifiers") : $0 }
   }
 }
 
@@ -56,7 +60,7 @@ public final class ModelContainer: @unchecked Sendable, Equatable {
     self.schema = schema; self.migrationPlan = migrationPlan; self.configurations = Set(configurations); self.stores = stores
     for store in Set(stores.values.map { ObjectIdentifier($0.store) }).compactMap({ id in stores.values.first { ObjectIdentifier($0.store) == id }?.store }) {
       if let migrationPlan { try Self.migrate(store, migrationPlan, to: schema) }
-      try store.transaction { for entity in schema.models where stores[entity.name]?.store === store { try store.prepare(entity) } }
+      try store.transaction { for entity in schema.models where stores[entity.name]?.store === store { try store.prepare(entity) }; try store.prepareHistory() }
       try store.setMetadata("version", schema.version.description)
       // Core Data reads these to say which models a store fits.
       let hashes = Dictionary(uniqueKeysWithValues: schema.models.filter { stores[$0.name]?.store === store }.map { ($0.name, $0.versionHash) })
@@ -87,6 +91,8 @@ public final class ModelContainer: @unchecked Sendable, Equatable {
     }
   }
 
+  /// A model and those that inherit from it, each of which has a table with all its properties
+  func family(_ type: any PersistentModel.Type) -> [EntityInfo] { let mine = EntityInfo.of(type), all = schema.models.filter { $0 === mine || $0.isA(type) }; return all.isEmpty ? [mine] : all }
   func store(_ entity: String) -> Store {
     guard let store = stores[entity]?.store else { fatalError("\(entity) is not in the schema of this ModelContainer, which has \(schema.models.map(\.name).joined(separator: ", ")).") }
     return store
