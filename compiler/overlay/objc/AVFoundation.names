@@ -69,7 +69,7 @@ AVAssetExportSession
  estimateOutputFileLength(completionHandler:) estimateOutputFileLengthWithCompletionHandler:
  exportAsynchronously(completionHandler:) exportAsynchronouslyWithCompletionHandler:
  exportPresets(compatibleWith:) exportPresetsCompatibleWithAsset:
- init?(asset:presetName:) initWithAsset:presetName:
+ init(asset:presetName:) initWithAsset:presetName:
 AVAssetExportSessionResumptionFailureReason = AVAssetExportSession.ResumptionFailureReason
  incompatibleSessionSettings AVAssetExportSessionResumptionFailureReasonIncompatibleSessionSettings
  incompatibleTemporaryDirectoryContents AVAssetExportSessionResumptionFailureReasonIncompatibleTemporaryDirectoryContents
@@ -322,7 +322,7 @@ AVAudioApplicationRecordPermission = AVAudioApplication.recordPermission
  undetermined AVAudioApplicationRecordPermissionUndetermined
 AVAudioChannelLayout
  init(layout:) initWithLayout:
- init?(layoutTag:) initWithLayoutTag:
+ init(layoutTag:) initWithLayoutTag:
  isEqual(_:) isEqual:
 AVAudioCommonFormat
  otherFormat AVAudioOtherFormat
@@ -373,7 +373,7 @@ AVAudioContentSource
 AVAudioConverter
  convert(to:error:withInputFrom:) convertToBuffer:error:withInputFromBlock:
  convert(to:from:) convertToBuffer:fromBuffer:error:
- init?(from:to:) initFromFormat:toFormat:
+ init(from:to:) initFromFormat:toFormat:
  reset() reset
 AVAudioConverterInputStatus
  endOfStream AVAudioConverterInputStatus_EndOfStream
@@ -470,12 +470,12 @@ AVAudioFormat
  init(cmAudioFormatDescription:) initWithCMAudioFormatDescription:
  init(commonFormat:sampleRate:interleaved:channelLayout:) initWithCommonFormat:sampleRate:interleaved:channelLayout:
  init(standardFormatWithSampleRate:channelLayout:) initStandardFormatWithSampleRate:channelLayout:
- init?(commonFormat:sampleRate:channels:interleaved:) initWithCommonFormat:sampleRate:channels:interleaved:
- init?(formatDescription:) initWithFormatDescription:
- init?(settings:) initWithSettings:
- init?(standardFormatWithSampleRate:channels:) initStandardFormatWithSampleRate:channels:
- init?(streamDescription:) initWithStreamDescription:
- init?(streamDescription:channelLayout:) initWithStreamDescription:channelLayout:
+ init(commonFormat:sampleRate:channels:interleaved:) initWithCommonFormat:sampleRate:channels:interleaved:
+ init(formatDescription:) initWithFormatDescription:
+ init(settings:) initWithSettings:
+ init(standardFormatWithSampleRate:channels:) initStandardFormatWithSampleRate:channels:
+ init(streamDescription:) initWithStreamDescription:
+ init(streamDescription:channelLayout:) initWithStreamDescription:channelLayout:
  isEqual(_:) isEqual:
  isInterleaved interleaved
  isStandard standard
@@ -505,8 +505,8 @@ AVAudioNode
  removeTap(onBus:) removeTapOnBus:
  reset() reset
 AVAudioPCMBuffer
- init?(pcmFormat:bufferListNoCopy:deallocator:) initWithPCMFormat:bufferListNoCopy:deallocator:
- init?(pcmFormat:frameCapacity:) initWithPCMFormat:frameCapacity:
+ init(pcmFormat:bufferListNoCopy:deallocator:) initWithPCMFormat:bufferListNoCopy:deallocator:
+ init(pcmFormat:frameCapacity:) initWithPCMFormat:frameCapacity:
 AVAudioPlayer
  averagePower(forChannel:) averagePowerForChannel:
  init(contentsOf:) initWithContentsOfURL:error:
@@ -1188,8 +1188,8 @@ AVCaptureDeskViewApplication
  present(launchConfiguration:completionHandler:) presentWithLaunchConfiguration:completionHandler:
 AVCaptureDeskViewApplicationLaunchConfiguration = AVCaptureDeskViewApplication.LaunchConfiguration
 AVCaptureDevice
- `default`(_:for:position:) defaultDeviceWithDeviceType:mediaType:position:
- `default`(for:) defaultDeviceWithMediaType:
+ default(_:for:position:) defaultDeviceWithDeviceType:mediaType:position:
+ default(for:) defaultDeviceWithMediaType:
  activePrimaryConstituent activePrimaryConstituentDevice
  authorizationStatus(for:) authorizationStatusForMediaType:
  autoExposureDuration AVCaptureExposureDurationAuto
@@ -1211,7 +1211,7 @@ AVCaptureDevice
  devices(for:) devicesWithMediaType:
  extrinsicMatrix(from:to:) extrinsicMatrixFromDevice:toDevice:
  hasMediaType(_:) hasMediaType:
- init?(uniqueID:) deviceWithUniqueID:
+ init(uniqueID:) deviceWithUniqueID:
  isAdjustingExposure adjustingExposure
  isAdjustingFocus adjustingFocus
  isAdjustingSignalCompensationDelayWhileRunningSupported adjustingSignalCompensationDelayWhileRunningSupported
@@ -1613,7 +1613,7 @@ AVCaptureSceneMonitoringStatus
  notEnoughLight AVCaptureSceneMonitoringStatusNotEnoughLight
 AVCaptureScreenInput
  init() init
- init?(displayID:) initWithDisplayID:
+ init(displayID:) initWithDisplayID:
 AVCaptureSession
  addConnection(_:) addConnection:
  addControl(_:) addControl:
@@ -2941,6 +2941,7 @@ AVMetricPlaybackMode
  airPlayVideo AVMetricPlaybackModeAirPlayVideo
  local AVMetricPlaybackModeLocal
 AVMovie
+ init(url:) -
  init(URL:options:) -
  `is`(compatibleWithFileType:) isCompatibleWithFileType:
  init(data:options:) initWithData:options:
@@ -2949,10 +2950,11 @@ AVMovie
  loadTracks(withMediaCharacteristic:completionHandler:) loadTracksWithMediaCharacteristic:completionHandler:
  loadTracks(withMediaType:completionHandler:) loadTracksWithMediaType:completionHandler:
  makeMovieHeader(fileType:) movieHeaderWithFileType:error:
+ tracks -
  movieTypes() movieTypes
- track(withTrackID:) trackWithTrackID:
- tracks(withMediaCharacteristic:) tracksWithMediaCharacteristic:
- tracks(withMediaType:) tracksWithMediaType:
+ track(withTrackID:) -
+ tracks(withMediaCharacteristic:) -
+ tracks(withMediaType:) -
  url URL
  writeHeader(to:fileType:options:) writeMovieHeaderToURL:fileType:options:error:
 AVMovieWritingOptions
@@ -2996,10 +2998,11 @@ AVMutableComposition
  removeTimeRange(_:) removeTimeRange:
  removeTrack(_:) removeTrack:
  scaleTimeRange(_:toDuration:) scaleTimeRange:toDuration:
- track(withTrackID:) trackWithTrackID:
- tracks(withMediaCharacteristic:) tracksWithMediaCharacteristic:
- tracks(withMediaType:) tracksWithMediaType:
+ track(withTrackID:) -
+ tracks(withMediaCharacteristic:) -
+ tracks(withMediaType:) -
 AVMutableCompositionTrack
+ segments -
  addTrackAssociation(to:type:) addTrackAssociationToTrack:type:
  insertEmptyTimeRange(_:) insertEmptyTimeRange:
  insertTimeRange(_:of:at:) insertTimeRange:ofTrack:atTime:error:
@@ -3035,11 +3038,12 @@ AVMutableMovie
  removeTimeRange(_:) removeTimeRange:
  removeTrack(_:) removeTrack:
  scale(_:toDuration:) scaleTimeRange:toDuration:
- track(withTrackID:) trackWithTrackID:
- tracks(withMediaCharacteristic:) tracksWithMediaCharacteristic:
- tracks(withMediaType:) tracksWithMediaType:
+ track(withTrackID:) -
+ tracks(withMediaCharacteristic:) -
+ tracks(withMediaType:) -
  unusedTrackID() unusedTrackID
 AVMutableMovieTrack
+ segments -
  addTrackAssociation(to:type:) addTrackAssociationToTrack:type:
  append(_:decodeTime:presentationTime:) appendSampleBuffer:decodeTime:presentationTime:error:
  associatedTracks(ofType:) associatedTracksOfType:
@@ -3073,7 +3077,7 @@ AVMutableVideoCompositionLayerInstruction
  setTransformRamp(fromStart:toEnd:timeRange:) setTransformRampFromStartTransform:toEndTransform:timeRange:
 AVOutputSettingsAssistant
  availableOutputSettingsPresets() availableOutputSettingsPresets
- init?(preset:) outputSettingsAssistantWithPreset:
+ init(preset:) outputSettingsAssistantWithPreset:
 AVOutputSettingsPreset
  hevc1920x1080 AVOutputSettingsPresetHEVC1920x1080
  hevc1920x1080WithAlpha AVOutputSettingsPresetHEVC1920x1080WithAlpha
@@ -3529,8 +3533,8 @@ AVSpeechSynthesisProviderVoice
  updateSpeechVoices() updateSpeechVoices
 AVSpeechSynthesisVoice
  currentLanguageCode() currentLanguageCode
- init?(identifier:) voiceWithIdentifier:
- init?(language:) voiceWithLanguage:
+ init(identifier:) voiceWithIdentifier:
+ init(language:) voiceWithLanguage:
  speechVoices() speechVoices
 AVSpeechSynthesisVoiceGender
  female AVSpeechSynthesisVoiceGenderFemale
@@ -3567,18 +3571,18 @@ AVSpeechSynthesizerMarkerCallback = AVSpeechSynthesizer.MarkerCallback
 AVSpeechUtterance
  init(attributedString:) initWithAttributedString:
  init(string:) initWithString:
- init?(ssmlRepresentation:) initWithSSMLRepresentation:
+ init(ssmlRepresentation:) initWithSSMLRepresentation:
 AVSynchronizedLayer
  init(playerItem:) synchronizedLayerWithPlayerItem:
 AVTextStyleRule
- init?(textMarkupAttributes:) initWithTextMarkupAttributes:
- init?(textMarkupAttributes:textSelector:) initWithTextMarkupAttributes:textSelector:
+ init(textMarkupAttributes:) initWithTextMarkupAttributes:
+ init(textMarkupAttributes:textSelector:) initWithTextMarkupAttributes:textSelector:
  propertyList(for:) propertyListForTextStyleRules:
  textStyleRules(fromPropertyList:) textStyleRulesFromPropertyList:
 AVTimedMetadataGroup
  copyFormatDescription() copyFormatDescription
  init(items:timeRange:) initWithItems:timeRange:
- init?(sampleBuffer:) initWithSampleBuffer:
+ init(sampleBuffer:) initWithSampleBuffer:
 AVURLAsset
  audiovisualMIMETypes() audiovisualMIMETypes
  audiovisualTypes() audiovisualTypes
@@ -3650,3 +3654,7 @@ AVVideoRange
  hlg AVVideoRangeHLG
  pq AVVideoRangePQ
  sdr AVVideoRangeSDR
+AVAssetExportSessionStatus = AVAssetExportSession.Status
+
+_AVObject
+ owner -

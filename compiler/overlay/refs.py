@@ -74,6 +74,10 @@ def prepare(n, text):
     if n == 'CoreVideo':
         text = re.sub(r'^  public static func == \(a: CVBuffer.*\n  public func hash\(into.*\n', '', text, flags=re.M)
     if n == 'AVFoundation': text = re.sub(r'(?!@objc (?:private )?func tick\()(?:/\*)?@(?:non)?objc\w*(?:\([\w:]*\))?(?:\*/)? ?', '', text)   # Marks from when Objective-C had classes of its own
+    if n == 'AVFoundation':   # Objective-C leaves methods out instead of inheriting them, so the older one is asked where the photo is handed over.
+        old = 'photoOutput(output, didFinishProcessingPhoto: error == nil ? photo.sample : nil, previewPhoto: nil, resolvedSettings: photo.resolvedSettings, bracketSettings: nil, error: error)'
+        text = text.replace(' {\n    ' + old + '\n  }', ' {}')
+        text = text.replace('    delegate.photoOutput(self, didFinishProcessingPhoto: photo, error: error)', '    if delegate.photoOutput?(self, didFinishProcessingPhoto: photo, error: error) == nil { delegate.' + old.replace('photoOutput(output', 'photoOutput?(self') + ' }')
     text = outside(n, text)
     if n == 'CoreImage':   # An app's own filter keeps its inputs in properties.
         own = 'recipe == nil && key.first.map { responds(to: Selector(%s)) } == true'

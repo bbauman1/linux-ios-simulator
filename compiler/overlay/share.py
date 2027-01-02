@@ -148,7 +148,7 @@ class Shared:
                 if defaults and all(m.kind == 'func' and re.search(r'\{\s*(false|true|nil|\w+\((\[:\]|false)?\))?\s*\}$', m.code) for m in defaults): s.choices[d.name] = {m.key for m in defaults}   # Methods that do nothing or have a fixed answer are optional ones.
                 elif defaults: d.public = False
         for d in s.classes.values():
-            if d.name.startswith('_') or all(p.split()[-1] in ('Sendable', 'Hashable', 'Equatable', 'Identifiable') or p in s.protocols for p in d.parents) or re.search(rf'\bclass {d.name}<', d.head): d.public = False   # Without NSObject above it, or generic
+            if d.name.startswith('_') and d.name not in s.names or all(p.split()[-1] in ('Sendable', 'Hashable', 'Equatable', 'Identifiable') or p in s.protocols for p in d.parents) or re.search(rf'\bclass {d.name}<', d.head): d.public = False   # Without NSObject above it, or generic
         s.plain = {k: v for o in others for k, v in o.plain.items()}; s.header = []; s.numbers(); s.words = {k: k for o in others for k in o.words} | {m: m for m in re.findall(r'typedef NSString \*(\w+) NS_TYPED', given)}; s.constants = []; s.keys = set(); s.typed()
         while True:   # A structure can hold others.
             new = [d for d in s.all if d.kind == 'struct' and d.public and d.name not in s.plain and s.structure(d)]
@@ -189,7 +189,7 @@ class Shared:
     def typed(s):
         """Keys and kinds that are texts or numbers of their own type, with a name for each one. s.constants: where they are defined."""
         def read(m, type):
-            values = [re.fullmatch(rf'\s*`?(\w+)`?(?:: (?:Self|{type}))? = (?:\.init|\w+)\(rawValue: ("[^"\\]*"|-?\d+)\)\s*', v) for v in split(m.code.split(' let ', 1)[1], ',')] if 'static' in m.modifiers and m.kind == 'let' else [None]
+            values = [re.fullmatch(rf'\s*`?(\w+)`?(?:: (?:Self|{type}))? = (?:\.init|\w+)\((?:rawValue: )?("[^"\\]*"|-?\d+)\)\s*', v) for v in split(m.code.split(' let ', 1)[1], ',')] if 'static' in m.modifiers and m.kind == 'let' else [None]
             return [(s.named(type, v[1]), v[1], v[2]) for v in values] if all(values) else None
         for d in s.all:
             raw = next((m.type for m in d.members if m.name == 'rawValue'), None) if d.kind == 'struct' and d.public and 'RawRepresentable' in d.parents else None
@@ -323,14 +323,14 @@ class Shared:
             if m.kind not in ('func', 'var', 'init', 'subscript') or {'static', 'final', 'override'} & set(m.modifiers): continue
             head, rest = m.text[:m.at], m.text[m.at:]; closed = '@nonobjc' in head
             if m.kind == 'init':
-                if not m.shown or not all(s.fits(p[2]) for p in m.params): continue
+                if not m.shown or not all(s.fits(p[2]) and p[2].strip() != '()' for p in m.params): continue
                 # One that Objective-C makes with a method of the class gets a name that only Swift uses.
                 if closed: head = head.replace('@nonobjc ', f'@objc({s.hidden_init(m)}) ')
                 new = head + 'dynamic ' + rest
             elif m.key in over and not m.shown: new = head.replace('@nonobjc ', '') + f'@objc(_sim_{m.name}{":" + "".join(p[0] + ":" for p in m.params[1:]) if m.params else ""}) dynamic ' + rest
             elif 'open' in m.modifiers and not closed and (m.kind == 'var' and not m.type or s.keeps(d.name, m)): new = head + 'dynamic ' + rest
             elif m.kind == 'var' and m.several or 'class' in m.modifiers and not m.shown: new = head + 'final ' + rest
-            else: new = head + 'final ' + re.sub(r'\bopen\b', 'public', rest, count=1)
+            else: new = head + 'final ' + (re.sub(r'\bopen\b', 'public', rest, count=1) if 'open' in m.modifiers else rest)
             text = text.replace(m.text, new, 1)
         return text + ''.join('\n' + t for (c, _), t in s.tops.items() if c == d.name)
     def hidden_init(s, m): return 'initSim' + ''.join('_' + (p[0] if p[0] != '_' else '') + ':' for p in m.params) + ('_error:' if m.throws else '')
@@ -421,7 +421,7 @@ class Shared:
             # Setters that only the Objective-C runtime looks for. The properties have them here.
             if m.kind == 'func' and '@objc' in m.attributes and m.name[:3] == 'set' and m.name[3:4].lower() + m.name[4:] in vars | {'paused'}: text = text.replace(m.text, '', 1); continue
             # The property's own setter does the same. What only the module sees can have a name like another method's.
-            if m.kind == 'func' and '@objc' not in m.text and 'override' not in m.modifiers and (m.shown and m.name[:3] == 'set' and m.name[3:4].lower() + m.name[4:] in vars and [p[0] for p in m.params] == ['_'] or not m.shown and 'private' not in m.modifiers):
+            if m.kind == 'func' and '@objc' not in m.text and 'override' not in m.modifiers and (m.shown and m.name[:3] == 'set' and m.name[3:4].lower() + m.name[4:] in vars and [p[0] for p in m.params] == ['_'] and not m.throws or not m.shown and 'private' not in m.modifiers):
                 text = text.replace(m.text, m.text[:m.at] + '@nonobjc ' + m.text[m.at:], 1); continue
             if m.kind == 'init' and not m.shown and not {'override', 'required'} & set(m.modifiers): text = text.replace(m.text, m.text[:m.at] + '@nonobjc ' + m.text[m.at:], 1)
             if not m.shown or m.kind not in ('func', 'var', 'let', 'init') or 'override' in m.modifiers or '@_implements' in m.text: continue

@@ -2117,6 +2117,7 @@ open class AVMovie: AVAsset, @unchecked Sendable {
   open var url: URL? = nil
   open var data: Data? = nil
   open var tracks: [AVMovieTrack] = []
+  override var _tracks: [AVAssetTrack] { tracks }
   open var defaultMediaDataStorage: AVMediaDataStorage? = nil
   public convenience init(url: URL) { self.init(); self.url = url }
   public convenience init(url: URL, options: [String : Any]? = nil) { self.init(); self.url = url }

@@ -260,7 +260,10 @@ open class AVAsset: NSObject, AVAsynchronousKeyValueLoading, @unchecked Sendable
   /// Where the media is, for ffmpeg. A resource loader's data is in a file of its own.
   func location() -> URL? { nil }
   /// Reads the file's description on first use and waits for it, as Apple's synchronous properties do.
-  var probe: Probe? {
+  var probe: Probe? { probed as? Probe }
+  /// The same. Classes that Objective-C code can subclass have no other types than its own in what they override.
+  var probed: Any? { find().map { $0 } }
+  private func find() -> Probe? {
     loading.lock(); defer { loading.unlock() }
     if let result { return result }
     let p = location().flatMap(Media.probe)
@@ -473,7 +476,9 @@ public let AVAssetExportPresetHEVCHighestQuality = "AVAssetExportPresetHEVCHighe
 public let AVAssetExportPreset640x480 = "AVAssetExportPreset640x480", AVAssetExportPreset960x540 = "AVAssetExportPreset960x540", AVAssetExportPreset1280x720 = "AVAssetExportPreset1280x720", AVAssetExportPreset1920x1080 = "AVAssetExportPreset1920x1080", AVAssetExportPreset3840x2160 = "AVAssetExportPreset3840x2160"
 /// Writes a smaller or shorter copy of a video. HEVC presets give H.264 here.
 /// The name from before Swift had nested ones.
+#if !canImport(_AVFoundationObjC)
 public typealias AVAssetExportSessionStatus = AVAssetExportSession.Status
+#endif
 open class AVAssetExportSession: _AVObject, @unchecked Sendable {
   public enum Status: Int, Sendable { case unknown, waiting, exporting, completed, failed, cancelled }
   public let asset: AVAsset, presetName: String

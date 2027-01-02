@@ -201,7 +201,7 @@ open class AVComposition: AVAsset, NSCopying, NSMutableCopying, @unchecked Senda
   override var _tracks: [AVAssetTrack] { list }
   open override var duration: CMTime { list.map(\.timeRange.duration).max() ?? .zero }
   open override var naturalSize: CGSize { size ?? list.first { $0.kind == .video && !$0.parts.isEmpty }?.naturalSize ?? .zero }
-  override var probe: Probe? {
+  override var probed: Any? {
     let all = list.filter { !$0.parts.isEmpty }.map(\.probed)
     guard !all.isEmpty else { return nil }
     var p = Probe(); p.tracks = all; p.duration = duration.seconds; return p

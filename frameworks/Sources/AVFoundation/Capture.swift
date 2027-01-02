@@ -444,34 +444,39 @@ open class AVCapturePhotoOutput: AVCaptureOutput, @unchecked Sendable {
     if let completionHandler { DispatchQueue.global().async { completionHandler(true, nil) } }
   }
   open var availablePhotoCodecTypes: [AVVideoCodecType] { made == nil ? [] : [.hevc, .jpeg] }
-  open func capturePhoto(with s: AVCapturePhotoSettings, delegate d: any AVCapturePhotoCaptureDelegate) { 
+  open func capturePhoto(with s: AVCapturePhotoSettings, delegate d: any AVCapturePhotoCaptureDelegate) {
     if let session, session.isRunning, let made {
-      let (w, h) = photoSize(s, session), t = Film.seconds, d = _Sent(d), type = number(s.format?[kCVPixelBufferPixelFormatTypeKey as String]).map { OSType($0) }
+      let (w, h) = photoSize(s, session), t = Film.seconds, sent = _Sent(d), type = number(s.format?[kCVPixelBufferPixelFormatTypeKey as String]).map { OSType($0) }
       let settings = AVCaptureResolvedPhotoSettings(uniqueID: s.uniqueID, CMVideoDimensions(width: Int32(w), height: Int32(h)), count: max(1, (s as? AVCapturePhotoBracketSettings)?.bracketedSettings.count ?? 1))
       taking(1)
       DispatchQueue.main.async {
-        d.value.photoOutput(self, willBeginCaptureFor: settings)
-        d.value.photoOutput(self, willCapturePhotoFor: settings)
-        d.value.photoOutput(self, didCapturePhotoFor: settings)
+        let delegate = sent.value
+        delegate.photoOutput(self, willBeginCaptureFor: settings)
+        delegate.photoOutput(self, willCapturePhotoFor: settings)
+        delegate.photoOutput(self, didCapturePhotoFor: settings)
       }
       return DispatchQueue.global(qos: .userInitiated).async {
         let photos = (0..<settings.expectedPhotoCount).map { i in AVCapturePhoto.take(session, made, settings, type, at: t + Double(i) / 30) }
         self.taking(-1)
         DispatchQueue.main.async {
-          let error = photos.contains { $0 == nil } ? AVError(.unknown) : nil
+          let delegate = sent.value, error = photos.contains { $0 == nil } ? AVError(.unknown) : nil
           for (i, photo) in photos.enumerated() {
             photo?.photoCount = i + 1
-            d.value.photoOutput(self, didFinishProcessingPhoto: photo ?? AVCapturePhoto(), error: photo == nil ? error : nil)
+            self.hand(photo ?? AVCapturePhoto(), photo == nil ? error : nil, to: delegate)
           }
-          d.value.photoOutput(self, didFinishCaptureFor: settings, error: error)
+          delegate.photoOutput(self, didFinishCaptureFor: settings, error: error)
         }
       }
     }
-    let settings = AVCaptureResolvedPhotoSettings(uniqueID: s.uniqueID), error = AVError(.sessionNotRunning)
+    let settings = AVCaptureResolvedPhotoSettings(uniqueID: s.uniqueID), error = AVError(.sessionNotRunning), sent = _Sent(d)
     DispatchQueue.main.async {
-      d.photoOutput(self, didFinishProcessingPhoto: AVCapturePhoto(), error: error)
-      d.photoOutput(self, didFinishCaptureFor: settings, error: error)
+      let delegate = sent.value
+      self.hand(AVCapturePhoto(), error, to: delegate)
+      delegate.photoOutput(self, didFinishCaptureFor: settings, error: error)
     }
+  }
+  private func hand(_ photo: AVCapturePhoto, _ error: (any Error)?, to delegate: any AVCapturePhotoCaptureDelegate) {
+    delegate.photoOutput(self, didFinishProcessingPhoto: photo, error: error)
   }
 }
 public struct AVVideoCodecType: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }

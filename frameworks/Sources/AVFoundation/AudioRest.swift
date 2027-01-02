@@ -200,8 +200,8 @@ extension AVAudioChannelLayout {
 extension AVAudioConverter {
 }
 public struct AVAudioConverterPrimeInfo: @unchecked Sendable {
-  private var _leadingFrames: AVAudioFrameCount?; public var leadingFrames: AVAudioFrameCount { get { _leadingFrames ?? 0 } set { _leadingFrames = newValue } }
-  private var _trailingFrames: AVAudioFrameCount?; public var trailingFrames: AVAudioFrameCount { get { _trailingFrames ?? 0 } set { _trailingFrames = newValue } }
+  public var leadingFrames: AVAudioFrameCount = 0
+  public var trailingFrames: AVAudioFrameCount = 0
   public init() {  }
   public init(leadingFrames: AVAudioFrameCount, trailingFrames: AVAudioFrameCount) { self.leadingFrames = leadingFrames; self.trailingFrames = trailingFrames }
 }
