@@ -109,6 +109,7 @@ public final class Planner {
         let roots = roots.filter { !foreign.contains($0) }
         plan.roots = roots
         let targets = try graph.closure(of: roots)
+        orderByImports(targets)
         usedTargets = Set(targets.flatMap { $0.dependencies.map(\.id) })
         // Each brings along what it depends on. Programs that only run during the build are not made for the simulator.
         for id in roots {
@@ -129,6 +130,29 @@ public final class Planner {
             graph.targets[id]?.dependencies.removeAll { dependency in
                 guard !roots.contains(dependency.id), let kind = graph.targets[dependency.id]?.kind else { return false }
                 return kind == .unsupported || (kind == .appExtension && !options.extensions)
+            }
+        }
+    }
+
+    /// A target can import a module of another package without saying that it depends on it. Xcode finds it in the folder of all products,
+    /// if that was built before. Here it always is. Linking stays with the targets that name the module.
+    private func orderByImports(_ targets: [BuildTarget]) {
+        let owners = Dictionary(grouping: targets.filter { [.packageModule, .framework, .staticFramework, .staticLibrary].contains($0.kind) }, by: \.moduleName)
+        func leads(_ from: String, _ to: String) -> Bool {
+            var seen: Set = [from], next = [from]
+            while let id = next.popLast() {
+                if id == to { return true }
+                next += (graph.targets[id]?.dependencies ?? []).map(\.id).filter { seen.insert($0).inserted }
+            }
+            return false
+        }
+        for target in targets where target.kind != .macro && target.kind != .unsupported {
+            var imports: [String: String] = [:]
+            for file in target.sources where file.path.hasSuffix(".swift") { for name in importedModules(file.path) where imports[name] == nil { imports[name] = file.path } }
+            for (name, file) in imports.sorted(by: { $0.key < $1.key }) where name != target.moduleName {
+                guard let found = owners[name], found.count == 1, let owner = found.first, !leads(target.id, owner.id), !leads(owner.id, target.id),
+                      readText(file)?.contains("canImport(\(name))") == false else { continue }
+                target.addDependency(owner.id, link: false)
             }
         }
     }
@@ -376,6 +400,11 @@ public final class Planner {
             for name in toolchain.modulePathsWhenImported.keys where !isLinuxPackage(target) && swift.contains(where: { notes.isTrue("needs " + name, about: $0) { ImportReport.requires(name, $0) } }) {
                 output.extraModules.insert(name)
             }
+            // Code for UIKit that can also be built on Linux: next to Foundation, which brings Darwin's C library along, it can't have Linux's.
+            if toolchain.nativePlatformConditions, toolchain.modulePathsWhenImported["Darwin"] != nil, !isLinuxPackage(target), !output.extraModules.contains("Darwin"),
+               swift.contains(where: { importedModules($0).contains("UIKit") }), swift.contains(where: { notes.isTrue("chooses a C library", about: $0) { $0.contains("import Darwin") && $0.contains("import Glibc") } }) {
+                output.extraModules.insert("Darwin")
+            }
         }
         // As in SwiftPM, a target of Swift code has no module of C headers, whatever lies in its folder of public headers.
         let isSwiftOnly = target.package != nil && clang.isEmpty && target.sources.contains { fileRole($0.path) == .swift }
@@ -424,7 +453,7 @@ public final class Planner {
                                             inputs: interface + (swiftHeader.map { [$0] } ?? [])))
         }
         output.usesCxx = clang.contains { ["mm", "cc", "cpp", "cxx", "c++"].contains($0.path.pathExtension) }
-        output.linkFlags = linkFlags(target)
+        output.linkFlags = linkFlags(target) + (key.host ? [] : objcRuntime(for: clang))
 
         // Resources go in before the later scripts, which may change them.
         var completion = scriptStamps
@@ -502,6 +531,20 @@ public final class Planner {
         var hasModule = false
     }
 
+    /// The headers of a target that one of them imports, directly or through others.
+    private func headersRead(by header: String, among headers: [String]) -> [String] {
+        let named = Dictionary(headers.map { ($0.lastPathComponent, $0) }, uniquingKeysWith: { first, _ in first })
+        var found: [String] = [], open = [header]
+        while let next = open.popLast() {
+            for line in (readText(next) ?? "").split(separator: "\n") where line.drop(while: \.isWhitespace).hasPrefix("#") {
+                guard let name = line.firstMatch(of: #/#\s*(?:import|include)\s*[<"]([^>"]+)[>"]/#)?.1,
+                      let path = named[String(name).lastPathComponent], path != header, !found.contains(path) else { continue }
+                found.append(path); open.append(path)
+            }
+        }
+        return found
+    }
+
     private func planHeaders(_ target: BuildTarget, _ layout: Layout, hasSwift: Bool) throws -> Headers {
         var result = Headers()
         let settings = target.settings
@@ -515,8 +558,16 @@ public final class Planner {
                                 folder.appending(path: target.moduleName + "/" + target.moduleName + ".h")]
                     .first(where: headers.contains)
                 if headers.isEmpty { return result }
+                // What every Objective-C file gets with `-include`. A module's headers don't see that, so they get it as their first header.
+                var first: String?
+                if toolchain.objcInterop, let place = toolchain.objcFlags.firstIndex(of: "-include"), place + 1 < toolchain.objcFlags.count,
+                   target.sources.contains(where: { ["m", "mm"].contains($0.path.pathExtension) }) {
+                    first = try write("#if defined(__OBJC__) && !defined(__swift__)\n#import \"\(toolchain.objcFlags[place + 1])\"\n#endif\n",
+                                      layout.intermediates.appending(path: "ModuleStart.h"))
+                }
                 map = try write(Templates.moduleMap(target.moduleName, umbrella: umbrella ?? folder,
-                                                    isFolder: umbrella == nil, framework: false, swiftHeader: nil),
+                                                    isFolder: umbrella == nil, framework: false, swiftHeader: nil, first: first,
+                                                    headers: first == nil ? [] : umbrella.map { headersRead(by: $0, among: headers) } ?? []),
                                 layout.intermediates.appending(path: "module.modulemap"))
             }
             result.exported = ["-I" + folder, "-fmodule-map-file=" + map]
@@ -604,21 +655,21 @@ public final class Planner {
         return result
     }
 
+    /// Folders in which a setting says to look, seen from the project's folder. "/**" adds all folders inside.
+    private func searchFolders(_ setting: String, _ settings: SettingsScope) -> [String] {
+        settings.list(setting).flatMap { entry -> [String] in
+            let recursive = entry.hasSuffix("/**")
+            let path = absolute(recursive ? String(entry.dropLast(3)) : entry, relativeTo: settings.string("SRCROOT"))
+            return recursive ? [path] + Files.subfolders(path) : [path]
+        }
+    }
+
     private func commonClangFlags(_ target: BuildTarget, _ layout: Layout, host: Bool) throws -> [String] {
         let settings = target.settings
-        let root = settings.string("SRCROOT")
         var flags = settings.list("GCC_PREPROCESSOR_DEFINITIONS").map { "-D" + $0 }
-        func folders(_ setting: String) -> [String] {
-            settings.list(setting).flatMap { entry -> [String] in
-                let recursive = entry.hasSuffix("/**")
-                let path = absolute(recursive ? String(entry.dropLast(3)) : entry, relativeTo: root)
-                guard recursive else { return [path] }
-                return [path] + Files.subfolders(path)
-            }
-        }
-        flags += folders("USER_HEADER_SEARCH_PATHS").map { "-iquote" + $0 }
-        flags += folders("HEADER_SEARCH_PATHS").map { "-I" + $0 }
-        flags += folders("FRAMEWORK_SEARCH_PATHS").map { "-F" + $0 }
+        flags += searchFolders("USER_HEADER_SEARCH_PATHS", settings).map { "-iquote" + $0 }
+        flags += searchFolders("HEADER_SEARCH_PATHS", settings).map { "-I" + $0 }
+        flags += searchFolders("FRAMEWORK_SEARCH_PATHS", settings).map { "-F" + $0 }
         if let package = target.package { flags.append("-I" + package.directory) }
         flags.append("-I" + layout.derived)
         if !host {
@@ -687,10 +738,10 @@ public final class Planner {
         ]
         let simulated = !host && !isLinuxPackage(target)
         // Generated files are left out: on a first build they don't exist yet, and the answer must not change on the next one.
-        // The compiler that knows Objective-C leaves it only the casts to and from CTFont.
+        // The compiler that knows Objective-C leaves it only little, such as casts to and from CTFont.
         let onlyCasts = toolchain.sourceRewriter.contains("--only-casts")
         let rewrites = simulated && !toolchain.sourceRewriter.isEmpty && sources.contains {
-            !$0.hasPrefix(layout.derived + "/") && (onlyCasts ? notes.isTrue("names CTFont", about: $0) { $0.contains("CTFont") } : notes.isTrue("needs rewriter", about: $0, ToolSteps.needsRewriter))
+            !$0.hasPrefix(layout.derived + "/") && (onlyCasts ? notes.isTrue("needs rewriter with interop", about: $0, ToolSteps.needsRewriterWithInterop) : notes.isTrue("needs rewriter", about: $0, ToolSteps.needsRewriter))
         }
         arguments += wholeModule ? ["-whole-module-optimization", "-num-threads", "4"] : ["-incremental", "-enable-batch-mode"]
         // Otherwise a lone file is treated as a script.
@@ -715,6 +766,14 @@ public final class Planner {
             .flatMap { ["-I", absolute($0, relativeTo: settings.string("SRCROOT"))] }
         for macro in macros { arguments += ["-load-plugin-executable", "\(macro.executable)#\(macro.module)"] }
 
+        // As in Kingfisher: what fulfils a public protocol has to be public, and only Foundation's own function is.
+        if !host, sources.contains(where: { notes.isTrue("gives OperationQueue a protocol", about: $0) { $0.contains(#/extension\s+(?:Foundation\.)?OperationQueue\s*:/#) } }) {
+            arguments += ["-D", "SIM_OWN_OPERATION_QUEUE"]
+        }
+        // Swift Syntax brings Foundation's members along in Xcode, so macros use them without an import.
+        if host, target.kind == .macro, sources.contains(where: { notes.isTrue("uses Foundation's texts", about: $0) {
+            $0.contains(#/\.(capitalized|components\(separatedBy:|trimmingCharacters\(in:|replacingOccurrences\(of:|range\(of:)/#)
+        } }) { arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "Foundation"] }
         var prepared: [String] = []
         if !host {
             if !toolchain.targetTriple.isEmpty { arguments += ["-target", toolchain.targetTriple] }
@@ -979,6 +1038,12 @@ public final class Planner {
             arguments += toolchain.objcFlags
             if settings.bool("CLANG_ENABLE_OBJC_ARC") { arguments.append("-fobjc-arc") }
             if settings.bool("CLANG_ENABLE_OBJC_WEAK") { arguments.append("-fobjc-weak") }
+            // Without the compiler that knows Objective-C, these files are C and C++ with blocks, such as an audio unit's signal
+            // processing. They get the headers of Apple's kernel, and Dispatch as Linux has it: its queues are no objects.
+            if !host, !toolchain.objcInterop {
+                arguments += (toolchain.modulePathsWhenImported["Darwin"] ?? []).map { "-I" + $0 }
+                arguments += ["-I" + toolchain.swiftc.deletingLastPathComponent.deletingLastPathComponent.appending(path: "lib/swift"), "-DOS_OBJECT_USE_OBJC=0"]
+            }
             // Clang reads the changed text in place of the file, so paths, lines and what it includes stay the same.
             if !host, let text = readText(source.path), let changed = SelectorComparison.rewrite(text) {
                 let copy = try write(changed, base + "." + type)
@@ -1003,6 +1068,8 @@ public final class Planner {
             arguments += [type == "mm" ? "-DSIM_APPLE_CXX=1" : "-D__APPLE__=1", "-fblocks", "-D__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__=180000",
                           "-DGPR_ABSEIL_SYNC=1"] // gRPC is built for Linux, and its locks have another size there than on Apple's systems.
         }
+        // The C++ library of Apple's systems brings the functions of math.h along with nearly every header.
+        if !host, isCxx, !toolchain.objcInterop, target.sources.contains(where: { $0.path.pathExtension == "mm" }) { arguments += ["-include", "cmath"] }
         // abseil itself is built for Linux, but the C++ above expects this destructor outside of the header, as on Apple's systems.
         if isCxx, toolchain.objcInterop, source.path.hasSuffix("/absl/synchronization/mutex.cc") { arguments.append("-DABSL_BUILD_DLL=1") }
         arguments += settings.list("OTHER_CFLAGS").filter { !["-ObjC", "$(inherited)"].contains($0) }
@@ -1014,6 +1081,13 @@ public final class Planner {
     }
 
     // MARK: Linking
+
+    /// Counting references to blocks and catching exceptions needs the runtime of Objective-C, which UIKit runs on here in any case.
+    private func objcRuntime(for sources: [SourceFile]) -> [String] {
+        guard !toolchain.objcInterop, sources.contains(where: { ["m", "mm"].contains($0.path.pathExtension) }),
+              let folder = toolchain.runtimeLibraryPaths.first(where: { Files.exists($0.appending(path: "libobjc.so.4.6")) }) else { return [] }
+        return ["-L" + folder, "-l:libobjc.so.4.6"]
+    }
 
     private func linkFlags(_ target: BuildTarget) -> [String] {
         var result: [String] = []
@@ -1199,7 +1273,7 @@ public final class Planner {
     /// All of a target's shaders become one library, because they may call each other's functions.
     private func planShaders(_ shaders: [String], of target: BuildTarget, into folder: String) -> String {
         let settings = target.settings, output = folder.appending(path: "default.metallib")
-        let options = settings.list("MTL_HEADER_SEARCH_PATHS").flatMap { ["-I", $0] } + settings.list("MTL_PREPROCESSOR_DEFINITIONS").flatMap { ["-D", $0] }
+        let options = searchFolders("MTL_HEADER_SEARCH_PATHS", settings).flatMap { ["-I", $0] } + settings.list("MTL_PREPROCESSOR_DEFINITIONS").flatMap { ["-D", $0] }
         // Shaders and the app's own code often share headers.
         let headers = target.headers.map { settings.expand($0.path) }.filter(Files.exists)
         add("Compile Metal shaders of \(target.name)", toolchain.metalCompiler + options + ["-o", output] + shaders,

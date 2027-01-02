@@ -130,7 +130,7 @@ SwiftUI is counted more closely: `swiftui/scripts/coverage.py` reads which platf
 | SpriteKit | 621 of 948 |
 | StoreKit | 921 of 1,051 |
 | StoreKit Test | 236 of 239 |
-| SwiftUI | 5,259 of 5,410 |
+| SwiftUI | 5,328 of 5,410 |
 | System Configuration | 528 of 558 |
 | Translation | 52 of 67 |
 | UIKit | 7,053 of 10,120 |

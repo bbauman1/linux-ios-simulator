@@ -33,6 +33,9 @@ extension FileManager {
   public func url(forUbiquityContainerIdentifier identifier: String?) -> URL? { nil }
   public func isUbiquitousItem(at url: URL) -> Bool { false }
   public func startDownloadingUbiquitousItem(at url: URL) throws { throw CocoaError(.fileNoSuchFile) }
+  public func evictUbiquitousItem(at url: URL) throws { throw CocoaError(.fileNoSuchFile) }
+  public func setUbiquitous(_ flag: Bool, itemAt url: URL, destinationURL: URL) throws { throw CocoaError(CocoaError.Code(rawValue: 4353)) }
+  public func url(forPublishingUbiquitousItemAt url: URL, expiration: AutoreleasingUnsafeMutablePointer<NSDate?>?) throws -> URL { throw CocoaError(CocoaError.Code(rawValue: 4353)) }
 }
 
 public protocol NSFilePresenter: NSObjectProtocol {
@@ -162,6 +165,10 @@ open class NSUbiquitousKeyValueStore: NSObject, @unchecked Sendable {
   open func longLong(forKey key: String) -> Int64 { Int64(defaults.integer(forKey: key)) }
   open func double(forKey key: String) -> Double { defaults.double(forKey: key) }
   open func bool(forKey key: String) -> Bool { defaults.bool(forKey: key) }
+  open func set(_ value: String?, forKey key: String) { defaults.set(value, forKey: key) }
+  open func set(_ value: Data?, forKey key: String) { defaults.set(value, forKey: key) }
+  open func set(_ value: [Any]?, forKey key: String) { defaults.set(value, forKey: key) }
+  open func set(_ value: [String: Any]?, forKey key: String) { defaults.set(value, forKey: key) }
   open func set(_ value: Int64, forKey key: String) { defaults.set(Int(value), forKey: key) }
   open func set(_ value: Double, forKey key: String) { defaults.set(value, forKey: key) }
   open func set(_ value: Bool, forKey key: String) { defaults.set(value, forKey: key) }

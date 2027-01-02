@@ -264,7 +264,7 @@ bool encode_image(SkImage *image, double q, SrDataWriter write, void *user) {
 bool sr_image_encode(const SrImage *i, double q, SrDataWriter write, void *user) { return i && encode_image(i->image.get(), q, write, user); }
 
 // ---------------------------------------------------------------- helpers
-bool is_glass_blend(int m) { return m >= SR_BLEND_GLASS_TINT_LIGHT && m <= SR_BLEND_GLASS_LABEL_DARK; }
+bool is_glass_blend(int m) { return m >= SR_BLEND_GLASS_TINT_LIGHT && m <= SR_BLEND_GLASS_SECOND_DARK; }
 // out = color + behind * (1 - scale) + luma * (behind's brightness) - drop, by the coverage of what is drawn.
 // The selection capsule makes the colours behind stronger and darker: fitted to the tab bars of test-apps/14-glass-uikit on
 // iOS 27.2, within 1.2 (light) and 1.7 (dark) levels of 255 on average.
@@ -295,11 +295,11 @@ static sk_sp<SkBlender> glass_blender(int m) {
             "  t = mix(c, t, d.a);"  // over nothing, as in a layer that fades, it stays as it is
             "  return half4(clamp(clamp(t, 0, 1) * s.a + d.rgb * (1 - s.a), 0, a), a);"
             "}"));
-        std::array<sk_sp<SkBlender>, 6> out;
-        static const float k[6][4] = {{0, 0, 0, 0}, {1, 0, 0, 0}, {0, -0.194f, 0.191f, -0.074f}, {0, -0.196f, 0.068f, -0.328f},
-                                      {0, 0, 0.4f, 0}, {0.33f, 0, 0, 0}};
+        std::array<sk_sp<SkBlender>, 8> out;
+        static const float k[8][4] = {{0, 0, 0, 0}, {1, 0, 0, 0}, {0, -0.194f, 0.191f, -0.074f}, {0, -0.196f, 0.068f, -0.328f},
+                                      {0, 0, 0.4f, 0}, {0.33f, 0, 0, 0}, {0, 0, 0.67f, 0}, {0.55f, 0, 0, 0}};
         for (int i = 0; tint && i < 2; i++) out[i] = tint->makeBlender(SkData::MakeWithCopy(k[i], sizeof(float)));
-        for (int i = 2; effect && i < 6; i++) out[i] = effect->makeBlender(SkData::MakeWithCopy(k[i], sizeof k[i]));
+        for (int i = 2; effect && i < 8; i++) out[i] = effect->makeBlender(SkData::MakeWithCopy(k[i], sizeof k[i]));
         return out;
     }();
     return all[m - SR_BLEND_GLASS_TINT_LIGHT];

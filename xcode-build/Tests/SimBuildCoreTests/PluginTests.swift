@@ -47,10 +47,12 @@ import Testing
             let package = Package(name: "Greeter", products: [.library(name: "Greeter", targets: ["Greeter"])], targets: [
                 .executableTarget(name: "maker"),
                 .plugin(name: "Words", capability: .buildTool(), dependencies: ["maker"]),
-                .target(name: "Greeter", resources: [.embedInCode("mark.txt")], plugins: ["Words"]),
+                .target(name: "Greeter", exclude: ["Lit.metal"], resources: [.embedInCode("mark.txt")], plugins: ["Words"]),
             ])
             """,
             "Sources/Greeter/mark.txt": "!",
+            // simbuild compiles shaders itself, but this plugin has nothing to do with them, as in SwiftTerm.
+            "Sources/Greeter/Lit.metal": "#include <metal_stdlib>\n",
             "Plugins/Words/Words.swift": """
             import PackagePlugin
             @main struct Words: BuildToolPlugin {

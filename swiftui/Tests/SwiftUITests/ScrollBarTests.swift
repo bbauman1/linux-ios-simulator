@@ -18,9 +18,9 @@ import Testing
         drag(host)
         let bar = bars(host.render())
         #expect(bar.count == 1 && bar[0].opacity == 1)
-        // A quarter of the content shows, on a track of 200 points.
+        // Scrolling starts 10 points behind the finger. A quarter of the content shows, on a track of 200 points.
         #expect(bar[0].frame.maxX == 197 && bar[0].frame.height == 50)
-        #expect(abs(bar[0].frame.minY - (3 + 150 * 50 / 618)) < 0.01)
+        #expect(abs(bar[0].frame.minY - (3 + 150 * 40 / 618)) < 0.01)
     }
     @Test func theBarFadesAndGoes() {
         let host = long()

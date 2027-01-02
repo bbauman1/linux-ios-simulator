@@ -60,14 +60,14 @@ import Testing
         var assets = CompiledAssets()
         let image = CompiledAssets.Image(preservesVector: false, renditions: [])
         assets.images = ["logo": image, "Icons/star": image, "Icons/Small/moon": image]
-        assets.colors = ["AccentColor": [], "default": []]
+        assets.colors = ["AccentColor": [], "default": [], "Skin/Dark/text": []]
         try Files.writeIfChanged(AssetSymbols.swiftSource(assets, extensions: true, isPackage: false), to: folder + "/Symbols.swift")
         try Files.writeIfChanged("""
         import DeveloperToolsSupport
         import SwiftUI
         import UIKit
         let resources: [ImageResource] = [.logo, .Icons.star, .Icons.Small.moon]
-        let color: SwiftUI.Color = .accent
+        let color: SwiftUI.Color = .accent, text: SwiftUI.Color = .Skin.Dark.text, image: UIImage = .Icons.star
         let uiColor: UIColor = .default
         func style<S: ShapeStyle>(_ style: S) {}
         func use() { style(.accent) }
@@ -259,5 +259,9 @@ import Testing
         #expect(!requires("#if (os(iOS) && DEBUG) || TEST\nimport Darwin\n#endif"))
         #expect(requires("import Foundation\nvar info = mach_task_basic_info()"))  // Apple's Foundation has these names
         #expect(!requires("// import Darwin\nlet Darwin = 1"))
+        #expect(requires("#if canImport(Network)\nimport Darwin\n#endif"))
+        // As in swift-crypto, which leaves its own library out for iOS
+        #expect(requires("#if !canImport(Darwin)\n@_implementationOnly import CCryptoBoringSSL\n#endif"))
+        #expect(!requires("#if !canImport(Darwin)\nimport FoundationNetworking\n#endif"))
     }
 }

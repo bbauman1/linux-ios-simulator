@@ -111,6 +111,13 @@ test("shortcuts are listed and run", async () => {
   await assert.rejects(go("shortcut", { name: "Add Item" }), /needs a value for "title"/);
 });
 
+test("the lock screen's buttons reach the app", async () => {
+  assert.equal(await go("now_playing"), "Playing: Song, Singer, 1:05 of 3:10\nButtons: toggle");
+  assert.match(await go("now_playing", { command: "toggle" }), /^Paused: Song/);
+  await assert.rejects(go("now_playing", { command: "next" }), /doesn't listen to next. It listens to toggle/);
+  await assert.rejects(go("now_playing", { command: "position" }), /needs value/);
+});
+
 test("a screen that is drawn again without a change is still there for a screenshot", async () => {
   const shot = async () => (await perform(sim, "screenshot", {})).image!;
   await go("tap", { label: "Settings" });

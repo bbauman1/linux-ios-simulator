@@ -70,6 +70,7 @@ public struct _SIMArguments {
         if let t = v as? T { return t }
         if let n = v as? Double, let t = CGFloat(n) as? T ?? Int(exactly: n) as? T { return t }  // Storyboards write every number as a Double
         if let n = v as? NSNumber, let t = CGFloat(truncating: n) as? T ?? n.doubleValue as? T ?? n.floatValue as? T { return t }  // A whole number for a fraction
+        if let v = v as? NSValue, v._numbers != nil, let t = _geometry(v) as? T { return t }  // what a storyboard holds for a size or a point
         if let v { fatalError("The method expects \(T.self) and got \(type(of: v)): \(v)") }
         guard let none = Optional<Any>.none as? T else { fatalError("The method expects \(T.self) and got nil") }
         return none

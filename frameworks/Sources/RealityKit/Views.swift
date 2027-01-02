@@ -165,8 +165,8 @@ extension RealityViewCameraContent: RealityCoordinateSpaceProjecting {
 /// `.realityViewCameraControls`: what a drag does to the camera
 public struct CameraControls: Hashable, Sendable { let name: String; public static let none = Self(name: "none"), orbit = Self(name: "orbit"), dolly = Self(name: "dolly"), pan = Self(name: "pan"), tilt = Self(name: "tilt") }
 private struct ControlsKey: EnvironmentKey { static let defaultValue = CameraControls.none }
-extension EnvironmentValues { fileprivate var realityControls: CameraControls { get { self[ControlsKey.self] } set { self[ControlsKey.self] = newValue } } }
-extension SwiftUI.View { public func realityViewCameraControls(_ c: CameraControls) -> some SwiftUI.View { environment(\.realityControls, c) } }
+extension EnvironmentValues { public var realityViewCameraControls: CameraControls { get { self[ControlsKey.self] } set { self[ControlsKey.self] = newValue } } }
+extension SwiftUI.View { public func realityViewCameraControls(_ c: CameraControls) -> some SwiftUI.View { environment(\.realityViewCameraControls, c) } }
 
 /// The view that was touched last, for the gestures on entities
 final class RealityHost: ARView {
@@ -201,7 +201,7 @@ private struct RealityPane: UIViewRepresentable {
     let v = RealityHost(frame: .zero); v.backgroundColor = .clear; v.environment.background = .color(.clear); v.scene.addAnchor(v.root); v.addGestureRecognizer(UIPanGestureRecognizer(target: v, action: #selector(RealityHost.dragged))); let keeper = context.coordinator
     Task { @MainActor in var c = RealityViewCameraContent(view: v, root: v.root); await make(&c); keeper.content = c; ready = true; update?(&c); keeper.content = c }; return v
   }
-  func updateUIView(_ v: RealityHost, context: Context) { v.controls = context.environment.realityControls; v.gestureRecognizers?.first?.isEnabled = v.controls != .none; if var c = context.coordinator.content { update?(&c); context.coordinator.content = c } }
+  func updateUIView(_ v: RealityHost, context: Context) { v.controls = context.environment.realityViewCameraControls; v.gestureRecognizers?.first?.isEnabled = v.controls != .none; if var c = context.coordinator.content { update?(&c); context.coordinator.content = c } }
 }
 
 // MARK: Gestures on entities

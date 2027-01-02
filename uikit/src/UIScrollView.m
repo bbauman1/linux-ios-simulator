@@ -12,7 +12,10 @@ static CGFloat RubberBand(CGFloat x, CGFloat d) { return d <= 0 ? 0 : (1 - 1 / (
 typedef struct {
   BOOL active, spring;
   double t0, x0, v0, target;
+  double w;  // the spring's speed, if not kSpring
+  BOOL exact;  // slows down like a thrown scroll view, and ends on the target
 } SIMAxis;
+static const double kStiffSpring = 29;  // a wheel between two rows, measured on iOS 18.0 and 27.2
 static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
 
 @implementation UIScrollEdgeEffectStyle
@@ -303,7 +306,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   double at[2] = {o.x, o.y}, mn[2] = {lo.x, lo.y}, mx[2] = {hi.x, hi.y}, page[2] = {self.bounds.size.width, self.bounds.size.height}, to[2];
   double k = -1000 * log(_decelerationRate);  // decay per second
   for (int i = 0; i < 2; i++) {
-    if (fabs(v[i]) < 20) v[i] = 0;
+    if (fabs(v[i]) < (self.simStiffWithin > 0 ? 100 : 20)) v[i] = 0;  // at 64 points a second a wheel isn't thrown yet (measured on iOS 18.0); where it starts to be lies above
     to[i] = at[i] + (v[i] - copysign(v[i] ? 10 : 0, v[i])) / k;  // it stops once it is slower than 10 points a second
     if (_pagingEnabled && page[i] > 0) {
       double here = (at[i] - mn[i]) / page[i];
@@ -328,6 +331,11 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
     BOOL go = v[i] != 0 || outside || (chosen && tt[i] != at[i]);
     if (![self simBounces:i] && !chosen && ((at[i] <= mn[i] && v[i] < 0) || (at[i] >= mx[i] && v[i] > 0))) go = NO;
     _axis[i] = (SIMAxis){go, chosen || outside, now, at[i], v[i], outside && !chosen ? (at[i] < mn[i] ? mn[i] : mx[i]) : tt[i]};
+    if (self.simStiffWithin <= 0 || !go || (outside && !chosen)) { moving |= go; continue; }
+    double way = tt[i] - at[i];
+    // Measured on iOS 18.0 and 27.2: a thrown wheel coasts to its row, which it reaches as it gets slower than 10 points a second.
+    if (!outside && v[i] * way > 0) _axis[i] = (SIMAxis){.active = YES, .exact = YES, .t0 = now, .x0 = at[i], .v0 = way * k + copysign(10, way), .target = tt[i]};
+    else _axis[i].w = kStiffSpring;
     moving |= go;
   }
   if ([d respondsToSelector:@selector(scrollViewDidEndDragging:willDecelerate:)]) [d scrollViewDidEndDragging:self willDecelerate:moving];
@@ -336,6 +344,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   if ([d respondsToSelector:@selector(scrollViewWillBeginDecelerating:)]) [d scrollViewWillBeginDecelerating:self];
   SIMAddFrameClient((id<SIMFrameClient>)self);
 }
+- (CGFloat)simStiffWithin { return 0; }  // the height of a wheel's rows; wheels come to rest in their own way
 - (void)simStayInside {
   CGPoint o = self.contentOffset, lo = self.simMin, hi = self.simMax;
   if (_dragging || o.y <= hi.y || o.y <= lo.y) return;
@@ -364,6 +373,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   double t = now - a->t0, k = -1000 * log(_decelerationRate);
   if (!a->spring) {
     double x = a->x0 + a->v0 / k * (1 - exp(-k * t)), v = a->v0 * exp(-k * t);
+    if (a->exact) { if (fabs(v) > 10) return x; a->active = NO; return a->target; }
     if (x >= lo && x <= hi) { if (fabs(v) < 10) a->active = NO; return x; }
     double edge = x < lo ? lo : hi;
     if (![self simBounces:i]) { a->active = NO; return edge; }
@@ -373,8 +383,8 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
     *a = (SIMAxis){YES, YES, a->t0 + hit, edge, a->v0 * exp(-k * hit), edge};
     t = now - a->t0;
   }
-  double d = a->x0 - a->target, x = a->target + (d + (a->v0 + kSpring * d) * t) * exp(-kSpring * t);
-  double speed = (a->v0 - (a->v0 + kSpring * d) * kSpring * t) * exp(-kSpring * t);
+  double w = a->w ?: kSpring, d = a->x0 - a->target, x = a->target + (d + (a->v0 + w * d) * t) * exp(-w * t);
+  double speed = (a->v0 - (a->v0 + w * d) * w * t) * exp(-w * t);
   if (fabs(x - a->target) < 0.2 && fabs(speed) < 5) { a->active = NO; return a->target; }
   return x;
 }
@@ -383,8 +393,8 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   if (_dragging) { CGPoint v = [_panGestureRecognizer velocityInView:nil]; return _lock == 2 - i ? 0 : -(i ? v.y : v.x) / 1000; }
   const SIMAxis a = _axis[i];
   if (!a.active) return 0;
-  double t = SIMNow() - a.t0, d = a.x0 - a.target, k = -1000 * log(_decelerationRate);
-  return (a.spring ? (a.v0 - (a.v0 + kSpring * d) * kSpring * t) * exp(-kSpring * t) : a.v0 * exp(-k * t)) / 1000;
+  double t = SIMNow() - a.t0, d = a.x0 - a.target, k = -1000 * log(_decelerationRate), w = a.w ?: kSpring;
+  return (a.spring ? (a.v0 - (a.v0 + w * d) * w * t) * exp(-w * t) : a.v0 * exp(-k * t)) / 1000;
 }
 - (double)_horizontalVelocity { return [self simVelocity:0]; }
 - (double)_verticalVelocity { return [self simVelocity:1]; }

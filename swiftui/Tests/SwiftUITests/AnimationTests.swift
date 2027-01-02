@@ -137,6 +137,21 @@ import Testing
         #expect(!player.animator.isAnimating)
     }
 
+    @Test func transactionOnlyFollowsItsValue() {
+        let model = Model()
+        struct Content: View {
+            let model: Model
+            var body: some View { Color.red.frame(width: 10, height: 10).offset(x: model.isOn ? 100 : 0, y: model.other).transaction(value: model.isOn) { $0.animation = .linear(duration: 1) } }
+        }
+        let player = Player(host(10, 10, Content(model: model)))
+        model.other = 50
+        player.commit(at: 0)
+        #expect(!player.animator.isAnimating)
+        model.isOn = true
+        player.commit(at: 1)
+        #expect(abs(player.color(1.5)[0].frame.minX - 50) < 1e-3)
+    }
+
     /// animation(_:body:) moves what the body adds, and what is inside keeps the animation around it.
     @Test func animationForOneModifier() {
         let model = Model()
@@ -757,6 +772,27 @@ import Testing
         #expect(h.element(label: "Copy") != nil)
         #expect(scales(h.update()).contains { abs($0 - 1.13) < 0.001 })
         #expect(!scales(h.update()).contains(1.07))
+    }
+    /// On iOS 27 a sheet is glass until halfway to its full height, and then turns solid by itself.
+    @Test func sheetsTurnSolidHalfwayUp() throws {
+        struct Page: View { @State var isShown = true; var body: some View { Color.clear.sheet(isPresented: $isShown) { Text("In").presentationDetents([.medium, .large]) } } }
+        let h = phone(Page(), ios: 27)
+        func solid() -> Double {
+            var most = 0.0
+            func walk(_ node: RenderNode, _ opacity: Double) {
+                let opacity = opacity * node.opacity
+                if case .shape(_, .color(let c), _) = node.content, c.red == 1, c.green == 1, c.blue == 1, node.frame.width > 350, node.frame.height > 300, node.frame.height < 830 { most = max(most, opacity * Double(c.opacity)) }
+                node.children.forEach { walk($0, opacity) }
+            }
+            walk(h.update(), 1)
+            return most
+        }
+        #expect(solid() == 0)
+        h.touchBegan(at: CGPoint(x: 200, y: 470), time: 0)
+        h.touchMoved(at: CGPoint(x: 200, y: 350), time: 0.3)
+        #expect(solid() == 0)
+        h.touchMoved(at: CGPoint(x: 200, y: 220), time: 0.6)
+        #expect(solid() == 1)
     }
     /// On iOS 18 an open submenu goes into the button by itself, faster than the menu below it would take it there.
     @Test func submenusCloseIntoTheButton() throws {

@@ -37,3 +37,40 @@ typedef bool BOOL;
 #define NS_INLINE static inline
 #define NS_ASSUME_NONNULL_BEGIN _Pragma("clang assume_nonnull begin")
 #define NS_ASSUME_NONNULL_END _Pragma("clang assume_nonnull end")
+
+// Apple's plain types from MacTypes.h, and the brackets around C functions. For C alone, since Swift has names of its own for them.
+#define _SIM_FOR_C(_name) __attribute__((swift_name("_C" #_name)))
+typedef uint8_t UInt8 _SIM_FOR_C(UInt8);
+typedef int8_t SInt8 _SIM_FOR_C(SInt8);
+typedef uint16_t UInt16 _SIM_FOR_C(UInt16);
+typedef int16_t SInt16 _SIM_FOR_C(SInt16);
+typedef uint32_t UInt32 _SIM_FOR_C(UInt32);
+typedef int32_t SInt32 _SIM_FOR_C(SInt32);
+typedef uint64_t UInt64 _SIM_FOR_C(UInt64);
+typedef int64_t SInt64 _SIM_FOR_C(SInt64);
+typedef float Float32 _SIM_FOR_C(Float32);
+typedef double Float64 _SIM_FOR_C(Float64);
+typedef unsigned char Boolean _SIM_FOR_C(Boolean);
+typedef int32_t OSStatus _SIM_FOR_C(OSStatus);
+typedef uint32_t OSType _SIM_FOR_C(OSType);
+#ifdef __cplusplus
+#define CF_EXTERN_C_BEGIN extern "C" {
+#define CF_EXTERN_C_END }
+#else
+#define CF_EXTERN_C_BEGIN
+#define CF_EXTERN_C_END
+#endif
+
+// Code that catches exceptions names this class. In Swift's view it is a pointer to nothing known.
+#ifdef __OBJC__
+#ifndef nil
+#ifdef __cplusplus
+#define nil __null
+#else
+#define nil ((void *)0)
+#endif
+#endif
+@class NSException;
+#else
+typedef struct NSException NSException;
+#endif

@@ -3,6 +3,7 @@ import CoreVideo
 import Dispatch
 import Foundation
 import ImageIO
+@_exported import simd  // as at Apple, whose camera headers use its matrices
 
 // More of capturing: sound, depth, several outputs in step. Without a camera or microphone none of it delivers anything, but depth maps from files work.
 
@@ -84,8 +85,13 @@ open class AVDepthData: NSObject, @unchecked Sendable {
     }, nw, nh, depthDataType)
   }
 }
-/// The lens of a camera; there is none.
-open class AVCameraCalibrationData: NSObject, @unchecked Sendable { override init() { super.init() } }
+/// Which lens took a picture. No camera here gives one out.
+open class AVCameraCalibrationData: NSObject, @unchecked Sendable {
+  override init() { super.init() }
+  open var intrinsicMatrix: matrix_float3x3 { matrix_identity_float3x3 }
+  /// Turned by the first three columns, moved by the last, in millimeters
+  open var extrinsicMatrix: matrix_float4x3 { matrix_float4x3(columns: ([1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, 0])) }
+}
 public protocol AVCaptureDepthDataOutputDelegate: NSObjectProtocol {
   func depthDataOutput(_ output: AVCaptureDepthDataOutput, didOutput depthData: AVDepthData, timestamp: CMTime, connection: AVCaptureConnection)
   func depthDataOutput(_ output: AVCaptureDepthDataOutput, didDrop depthData: AVDepthData, timestamp: CMTime, connection: AVCaptureConnection, reason: AVCaptureOutput.DataDroppedReason)
