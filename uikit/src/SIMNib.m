@@ -145,15 +145,34 @@ static Class ClassNamed(NSString *name) {
   return found;
 }
 
-// The one that takes an unwind in `c` or anywhere below it, such as a page of a navigation controller inside a tab bar.
-static UIViewController *UnwindTarget(UIViewController *c, SEL action, UIViewController *source, id sender) {
+// A Swift class with a generic class above it is unknown to Objective-C until its first use. Swift's runtime finds it by its mangled name.
+// Only where Swift classes are Objective-C classes; otherwise the library that runs Swift apps has registered them all.
+static Class SwiftClassNamed(NSString *module, NSString *name) {
+  static Class (*ready)(Class); static void *(*find)(const char *, size_t, const void *, const void *const *);
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{ ready = dlsym(RTLD_DEFAULT, "swift_getInitializedObjCClass"); find = dlsym(RTLD_DEFAULT, "swift_getTypeByMangledNameInContext"); });
+  if (!ready || !find || !name.length) return Nil;
+  if (!module.length) module = [NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleExecutable"];
+  if (!module.length) return Nil;
+  NSString *m = [[module componentsSeparatedByCharactersInSet:[NSCharacterSet.alphanumericCharacterSet invertedSet]] componentsJoinedByString:@"_"];
+  const char *t = [NSString stringWithFormat:@"%zu%@%zu%@C", strlen(m.UTF8String), m, strlen(name.UTF8String), name].UTF8String;
+  Class c = (__bridge Class)find(t, strlen(t), NULL, NULL);
+  return c ? ready(c) : Nil;
+}
+
+// The one that takes an unwind in `c` or anywhere below it, such as a page of a navigation controller inside a tab bar. What `c` holds
+// is asked first, the front page before the ones under it, so an action that every controller has reaches the page before.
+// A controller that holds the source is where nothing would close, so it is only the last resort: `holder`. (Not measured. Without it,
+// the close button at the root of a navigation controller would do nothing in IBAnimatable's example.)
+static UIViewController *UnwindTarget(UIViewController *c, SEL action, UIViewController *source, id sender, UIViewController **holder) {
   if (c == source) return nil;
-  if ([c canPerformUnwindSegueAction:action fromViewController:source sender:sender]) return c;
   for (UIViewController *child in c.childViewControllers.reverseObjectEnumerator) {
-    UIViewController *found = UnwindTarget(child, action, source, sender);
+    UIViewController *found = UnwindTarget(child, action, source, sender, holder);
     if (found) return found;
   }
-  return nil;
+  if (![c canPerformUnwindSegueAction:action fromViewController:source sender:sender]) return nil;
+  for (UIViewController *p = source.parentViewController; p; p = p.parentViewController) if (p == c) { *holder = *holder ?: c; return nil; }
+  return c;
 }
 
 /// Text that is set to Attributed in Interface Builder. Its attributes have the names that NSAttributedString uses.
@@ -302,6 +321,7 @@ static BOOL HasVariable(Class c, NSString *key) {
   if (custom) {
     if (node[@"customModule"]) c = NSClassFromString([NSString stringWithFormat:@"%@.%@", node[@"customModule"], custom]);
     if (!c) c = ClassNamed(custom);
+    if (!c) c = SwiftClassNamed(node[@"customModule"], custom);
     if (!c) NSLog(@"Unknown class %@ in Interface Builder file.", custom);
   }
   if (!c) c = ClassNamed(name);
@@ -348,7 +368,9 @@ static BOOL HasVariable(Class c, NSString *key) {
     id v = properties[key];
     if ([v isKindOfClass:[NSDictionary class]] && v[@"configure"]) {
       id part = [object respondsToSelector:NSSelectorFromString(key)] ? [object valueForKey:key] : nil;
-      if (part) [self decode:v[@"configure"] into:part]; else Missing(@"%@ has no %@", [object class], key);
+      id own = part && v[@"configure"][@"customClass"] && [@[ @"navigationBar", @"toolbar", @"tabBar" ] containsObject:key] ? [self make:v[@"configure"]] : nil;
+      if ([own isKindOfClass:[UIView class]]) [object setValue:own forKey:key];  // a bar of the app's own class
+      else if (part) [self decode:v[@"configure"] into:part]; else Missing(@"%@ has no %@", [object class], key);
     } else if ([key isEqualToString:@"spacing"] && [v isEqual:@"system"]) {
       [self set:key of:object to:@(FLT_MIN)];  // UIStackViewSpacingUseSystem
     } else if ([key isEqualToString:@"view"] && [object isKindOfClass:[UIViewController class]]) {
@@ -633,9 +655,11 @@ static BOOL HasVariable(Class c, NSString *key) {
   if ([s[@"kind"] isEqual:@"unwind"]) {
     SEL action = NSSelectorFromString(s[@"unwindAction"]);
     // Outwards from the source: its parents, whoever presented it, and what those hold.
+    UIViewController *holder = nil;
     for (UIViewController *c = source; c;) {
       c = c.parentViewController ?: c.presentingViewController;
-      UIViewController *found = UnwindTarget(c, action, source, sender);
+      UIViewController *found = UnwindTarget(c, action, source, sender, &holder);
+      if (!found && !(c.parentViewController ?: c.presentingViewController)) found = holder;
       if (!found) continue;
       UIStoryboardSegue *segue = [[UIStoryboardSegue alloc] initWithIdentifier:identifier source:source destination:found];
       [source prepareForSegue:segue sender:sender];
