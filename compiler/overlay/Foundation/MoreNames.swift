@@ -70,8 +70,6 @@ extension URLResourceValues {
   public var ubiquitousItemDownloadingError: NSError? { nil }
   public var ubiquitousItemUploadingError: NSError? { nil }
 }
-/// The compiler doesn't show Swift the one in AppleNames.h.
-public let NSLocalizedFailureErrorKey = "NSLocalizedFailure"
 public let NSHelpAnchorErrorKey = "NSHelpAnchor"
 public let NSURLErrorFailingURLPeerTrustErrorKey = "NSURLErrorFailingURLPeerTrustErrorKey"
 extension UserDefaults {
@@ -80,21 +78,10 @@ extension UserDefaults {
   public class var registrationDomain: String { NSRegistrationDomain }
 }
 extension Scanner {
-  @available(*, deprecated) @discardableResult public func scanHexInt64(_ result: UnsafeMutablePointer<UInt64>?) -> Bool {
-    guard let value = scanUInt64(representation: .hexadecimal) else { return false }
-    result?.pointee = value; return true
-  }
   @available(*, deprecated) @discardableResult public func scanHexInt32(_ result: UnsafeMutablePointer<UInt32>?) -> Bool {
     guard let value = scanInt64(representation: .hexadecimal) else { return false }
     result?.pointee = UInt32(clamping: value); return true
   }
-}
-extension UnitDuration {
-  private static func part(_ symbol: String, _ seconds: Double) -> UnitDuration { UnitDuration(symbol: symbol, converter: UnitConverterLinear(coefficient: seconds)) }
-  public class var milliseconds: UnitDuration { part("ms", 1e-3) }
-  public class var microseconds: UnitDuration { part("µs", 1e-6) }
-  public class var nanoseconds: UnitDuration { part("ns", 1e-9) }
-  public class var picoseconds: UnitDuration { part("ps", 1e-12) }
 }
 // Apple's standard library has these without a promise that they stay, but `set.flatMap(Set<Page>.init)` finds them.
 extension Set { public init(_immutableCocoaSet set: __owned AnyObject) { self = set as! Set<Element> } }
@@ -240,10 +227,3 @@ extension Scanner {
 public struct _FilePathText: ExpressibleByStringLiteral { let text: String; public init(stringLiteral text: String) { self.text = text } }
 extension URL { @_disfavoredOverload public init?(filePath path: _FilePathText, directoryHint: DirectoryHint = .inferFromPath) { self.init(filePath: path.text, directoryHint: directoryHint) } }
 
-public let NSMultipleUnderlyingErrorsKey = "NSMultipleUnderlyingErrorsKey"
-extension NSError {
-  /// The one error behind this one, then the others
-  public var underlyingErrors: [any Error] {
-    ((userInfo[NSUnderlyingErrorKey] as? any Error).map { [$0] } ?? []) + (userInfo[NSMultipleUnderlyingErrorsKey] as? [any Error] ?? [])
-  }
-}

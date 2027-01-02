@@ -81,17 +81,6 @@ public func gmtime(_ time: UnsafePointer<time_t>!) -> UnsafeMutablePointer<tm>! 
 @discardableResult public func strftime(_ text: UnsafeMutablePointer<CChar>!, _ size: Int, _ format: UnsafePointer<CChar>!, _ time: UnsafePointer<tm>!) -> Int { Glibc.strftime(text, size, format, time) }
 @discardableResult public func mktime(_ time: UnsafeMutablePointer<tm>!) -> time_t { Glibc.mktime(time) }
 
-// MARK: Renaming
-public let RENAME_SWAP: UInt32 = 2, RENAME_EXCL: UInt32 = 4, RENAME_NOFOLLOW_ANY: UInt32 = 16
-@_silgen_name("renameat2") private func renameat2(_ from: Int32, _ old: UnsafePointer<CChar>?, _ to: Int32, _ new: UnsafePointer<CChar>?, _ flags: UInt32) -> Int32
-/// Linux can also swap two files and refuse to replace one, with other numbers.
-public func renameatx_np(_ from: Int32, _ old: UnsafePointer<CChar>!, _ to: Int32, _ new: UnsafePointer<CChar>!, _ flags: UInt32) -> Int32 {
-  let swap = flags & RENAME_SWAP != 0, alone = flags & RENAME_EXCL != 0
-  guard flags & ~(RENAME_SWAP | RENAME_EXCL | RENAME_NOFOLLOW_ANY) == 0, !(swap && alone) else { errno = EINVAL; return -1 }
-  return renameat2(from, old, to, new, (alone ? 1 : 0) | (swap ? 2 : 0))
-}
-public func renamex_np(_ old: UnsafePointer<CChar>!, _ new: UnsafePointer<CChar>!, _ flags: UInt32) -> Int32 { renameatx_np(AT_FDCWD, old, AT_FDCWD, new, flags) }
-
 /// The header of an IP packet, with the names that BSD gives its fields
 public struct ip {
   private var first: UInt8 = 0

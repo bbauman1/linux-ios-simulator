@@ -30,5 +30,3 @@ extension UITextPasteConfigurationSupporting {
 }
 extension UITextView: UITextPasteConfigurationSupporting {}
 extension UITextField: UITextPasteConfigurationSupporting {}
-extension UITextField: UITextPasteConfigurationSupporting {}
-extension UITextView: UITextPasteConfigurationSupporting {}

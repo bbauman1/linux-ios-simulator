@@ -27,11 +27,6 @@ extension POSIXError: _ObjectiveCBridgeableError {
   }
 }
 
-extension POSIXError {
-  /// This type keeps no more than its code here.
-  public init(_ code: Code, userInfo: [String: Any]) { self.init(code) }
-}
-
 /// An error from loading a URL.
 public struct URLError: Error, CustomNSError, Hashable, _ObjectiveCBridgeableError, @unchecked Sendable {
   public struct Code: RawRepresentable, Hashable, Sendable {
@@ -106,9 +101,6 @@ extension URLError.Code {
   public static var downloadDecodingFailedToComplete: Self { Self(rawValue: -3007) }
 }
 extension URLError {
-  public enum NetworkUnavailableReason: Int, Sendable { case cellular, expensive, constrained }
-  /// The simulator's network has no limits, so no request fails for this reason.
-  public var networkUnavailableReason: NetworkUnavailableReason? { nil }
   public static var unknown: Code { .unknown }
   public static var cancelled: Code { .cancelled }
   public static var backgroundSessionRequiresSharedContainer: Code { .backgroundSessionRequiresSharedContainer }

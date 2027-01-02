@@ -131,14 +131,6 @@ extension UIUserInterfaceStyle {
 extension UIAccessibilityContrast {
     public init(_ contrast: ColorSchemeContrast?) { self = contrast.map { $0 == .increased ? .high : .normal } ?? .unspecified }
 }
-extension UserInterfaceSizeClass {
-    public init?(_ uiUserInterfaceSizeClass: UIUserInterfaceSizeClass) {
-        switch uiUserInterfaceSizeClass { case .compact: self = .compact; case .regular: self = .regular; default: return nil }
-    }
-}
-extension UIUserInterfaceSizeClass {
-    public init(_ sizeClass: UserInterfaceSizeClass?) { self = sizeClass == nil ? .unspecified : sizeClass == .compact ? .compact : .regular }
-}
 extension ColorSchemeContrast {
     public init?(_ contrast: UIAccessibilityContrast) {
         switch contrast { case .normal: self = .standard; case .high: self = .increased; default: return nil }

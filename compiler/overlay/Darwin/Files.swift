@@ -45,7 +45,6 @@ public var stderr: UnsafeMutablePointer<FILE> { errors }
 @_disfavoredOverload @discardableResult public func mkdir(_ path: UnsafePointer<CChar>!, _ mode: UInt16) -> Int32 { Glibc.mkdir(path, Glibc.mode_t(mode)) }
 @_disfavoredOverload @discardableResult public func lchmod(_ path: UnsafePointer<CChar>!, _ mode: UInt16) -> Int32 { Glibc.lchmod(path, Glibc.mode_t(mode)) }
 @_disfavoredOverload @discardableResult public func chmod(_ path: UnsafePointer<CChar>!, _ mode: UInt16) -> Int32 { Glibc.chmod(path, Glibc.mode_t(mode)) }
-@_disfavoredOverload @discardableResult public func lchmod(_ path: UnsafePointer<CChar>!, _ mode: UInt16) -> Int32 { Glibc.lchmod(path, Glibc.mode_t(mode)) }
 
 @_disfavoredOverload @discardableResult public func fchmod(_ fd: Int32, _ mode: UInt16) -> Int32 { Glibc.fchmod(fd, Glibc.mode_t(mode)) }
 @_disfavoredOverload @discardableResult public func umask(_ mode: UInt16) -> UInt16 { UInt16(Glibc.umask(Glibc.mode_t(mode))) }
