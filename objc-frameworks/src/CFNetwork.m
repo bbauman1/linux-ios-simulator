@@ -153,26 +153,6 @@ CFRunLoopSourceRef CFSocketCreateRunLoopSource(CFAllocatorRef a, CFSocketRef ref
   return (CFRunLoopSourceRef)CFRetain(s->_source);
 }
 
-#pragma mark Streams, which can't be made yet
-void CFStreamCreatePairWithSocket(CFAllocatorRef a, CFSocketNativeHandle fd, CFReadStreamRef *read, CFWriteStreamRef *write) {
-  if (read) *read = NULL;
-  if (write) *write = NULL;
-}
-#define STREAM(kind) \
-  CFStreamStatus CF##kind##StreamGetStatus(CF##kind##StreamRef s) { return kCFStreamStatusError; } \
-  CFErrorRef CF##kind##StreamCopyError(CF##kind##StreamRef s) { return (__bridge_retained CFErrorRef)[NSError errorWithDomain:NSPOSIXErrorDomain code:ENOTSUP userInfo:nil]; } \
-  Boolean CF##kind##StreamOpen(CF##kind##StreamRef s) { return false; } \
-  void CF##kind##StreamClose(CF##kind##StreamRef s) {} \
-  Boolean CF##kind##StreamSetProperty(CF##kind##StreamRef s, CFStringRef name, CFTypeRef value) { return false; } \
-  Boolean CF##kind##StreamSetClient(CF##kind##StreamRef s, CFOptionFlags e, CF##kind##StreamClientCallBack c, CFStreamClientContext *x) { return false; } \
-  void CF##kind##StreamScheduleWithRunLoop(CF##kind##StreamRef s, CFRunLoopRef l, CFRunLoopMode m) {} \
-  void CF##kind##StreamUnscheduleFromRunLoop(CF##kind##StreamRef s, CFRunLoopRef l, CFRunLoopMode m) {}
-STREAM(Read)
-STREAM(Write)
-Boolean CFReadStreamHasBytesAvailable(CFReadStreamRef s) { return false; }
-CFIndex CFReadStreamRead(CFReadStreamRef s, UInt8 *buffer, CFIndex n) { return -1; }
-Boolean CFWriteStreamCanAcceptBytes(CFWriteStreamRef s) { return false; }
-CFIndex CFWriteStreamWrite(CFWriteStreamRef s, const UInt8 *buffer, CFIndex n) { return -1; }
 NAME(kCFErrorDomainCFNetwork) NAME(kCFGetAddrInfoFailureKey)
 NAME(kCFStreamPropertyShouldCloseNativeSocket) NAME(kCFStreamPropertySSLSettings) NAME(kCFStreamNetworkServiceType) NAME(kCFStreamNetworkServiceTypeVoIP)
 NAME(kCFStreamSSLLevel) NAME(kCFStreamSSLPeerName) NAME(kCFStreamSSLCertificates) NAME(kCFStreamSSLIsServer) NAME(kCFStreamSSLValidatesCertificateChain)

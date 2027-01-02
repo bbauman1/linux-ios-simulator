@@ -387,7 +387,7 @@ public func AudioUnitGetParameter(_ unit: AudioUnit, _ id: AudioUnitParameterID,
 
 public typealias AUGraph = OpaquePointer
 public typealias AUNode = Int32
-private final class Graph {
+final class Graph {
   var nodes: [AUNode: (AudioComponentDescription, AudioUnit?)] = [:], next: AUNode = 1, links: [(AUNode, UInt32, AUNode, UInt32)] = [], calls: [(AUNode, UInt32, AURenderCallbackStruct)] = [], opened = false, ready = false, running = false
   static func of(_ id: AUGraph) -> Graph { Unmanaged<Graph>.fromOpaque(UnsafeRawPointer(id)).takeUnretainedValue() }
   func connect() {

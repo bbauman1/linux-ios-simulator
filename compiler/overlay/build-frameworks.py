@@ -85,6 +85,9 @@ def mapdata(): return [*cmap('_MapData'), cobject('mapdata', '_MapData/data.S', 
 def sameas(n):
     def f(): modules(n); return ['-import-underlying-module', *(renderer() if n == 'ImageIO' else [])]
     return f
+def accelerate():   # Objective-C's Accelerate.h brings in the header with the functions.
+    modules('Accelerate'); subprocess.run([sys.executable, here + '/c-functions.py', 'Accelerate', root, inc + '/Accelerate/vDSP.h', tmp + '/Accelerate/ForC.swift'], check=True, stdout=subprocess.DEVNULL)
+    return ['-import-underlying-module']
 def gameplay():
     G = E.get('GNUSTEP_PREFIX', '/opt/openswift/gnustep'); d = here + '/GameplayKit'
     shutil.copytree(d + '/include', inc + '/GameplayKit', dirs_exist_ok=True); shutil.copy(d + '/StateMachine.swift', tmp + '/GameplayKit/StateMachine.swift')
@@ -95,7 +98,7 @@ def coremidi(): modules('CoreMIDITypes'); return []
 def coreaudiotypes(): modules('CoreAudioCTypes', 'CoreMIDITypes'); return []
 def audiotoolbox():   # C's functions, and a header for them under each of the names that C code imports
     d = inc + '/AudioToolbox'; os.makedirs(d, exist_ok=True); swift = tmp + '/AudioToolbox/ForC.swift'
-    subprocess.run([sys.executable, here + '/audiotoolbox.py', root, d + '/AudioToolboxC.h', swift], check=True, stdout=subprocess.DEVNULL)
+    subprocess.run([sys.executable, here + '/c-functions.py', 'AudioToolbox', root, d + '/AudioToolboxC.h', swift], check=True, stdout=subprocess.DEVNULL)
     with open(d + '/AudioToolbox.h', 'w') as f: f.write('#ifdef __swift__\n' + open(own('AudioToolbox')).read() + '#else\n#include <AudioToolbox/AudioToolboxC.h>\n#endif\n')
     for n in [f'AudioToolbox/{h}.h' for h in ('AudioServices', 'AudioQueue', 'AudioFile', 'AudioFileStream', 'AudioFormat', 'AudioConverter', 'ExtendedAudioFile', 'AUGraph', 'MusicPlayer', 'MusicDevice',
               'AudioComponent', 'AudioUnit', 'AudioUnitProperties', 'AudioUnitParameters', 'AudioOutputUnit', 'AUComponent')] + [f'AudioUnit/{h}.h' for h in ('AudioUnit', 'AudioUnitProperties', 'AudioUnitParameters', 'AudioComponent', 'AUComponent',
@@ -178,7 +181,7 @@ def subclassed(n, text):
 def linked(flags):  # The compiler would take objects and archives for Swift files.
     return [w for f in flags for w in (('-Xlinker', f) if f.endswith(('.o', '.a')) else (f,))]
 SPECIAL = {'CryptoKit': cryptokit, 'Security': security, 'Compression': compression, 'Network': network, 'JavaScriptCore': javascript, 'PDFKit': pdf, 'CoreMIDI': coremidi, 'CoreAudioTypes': coreaudiotypes, 'AudioToolbox': audiotoolbox, 'GameplayKit': gameplay, 'simd': simd, 'Metal': metal,
-           'SpriteKit': box2d, 'SceneKit': bullet, '_MapData': mapdata, 'System': system, 'CoreText': renderer, 'ImageIO': sameas('ImageIO'), 'CoreImage': coreimage, 'Accelerate': sameas('Accelerate'),
+           'SpriteKit': box2d, 'SceneKit': bullet, '_MapData': mapdata, 'System': system, 'CoreText': renderer, 'ImageIO': sameas('ImageIO'), 'CoreImage': coreimage, 'Accelerate': accelerate,
            'SwiftData': lambda: swift_files(f'{fw}/Sources/SQLiteFile')}
 def swift_files(d): return sorted(os.path.join(p, f) for p, _, fs in os.walk(d) for f in fs if f.endswith('.swift'))
 

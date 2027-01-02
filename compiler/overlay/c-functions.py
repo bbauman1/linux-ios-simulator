@@ -1,6 +1,6 @@
-"""Audio Toolbox for C and Objective-C, made from the Swift module, whose functions C can't call: a header with the module's constants and functions,
-and a Swift file with a C function for each, which turns C's callbacks into closures. What it can't translate it leaves out.
-usage: audiotoolbox.py REPOSITORY HEADER SWIFT_FILE   (the types are in objc/AudioToolboxForC.h)
+"""Audio Toolbox and Accelerate for C and Objective-C, made from the Swift modules, whose functions C can't call: a header with the module's constants
+and functions, and a Swift file with a C function for each, which turns C's callbacks into closures. What it can't translate it leaves out.
+usage: c-functions.py MODULE REPOSITORY HEADER SWIFT_FILE   (the types are in objc/MODULEForC.h)
 """
 import glob, os, re, sys
 here = os.path.dirname(os.path.abspath(__file__))
@@ -17,16 +17,19 @@ KINDS = {'u': MUT + '?', 'm': MUT + '?', 'b': MUT + '?', 'c': RAW + '?', 'o': 'O
 def closure(name, call):
     return '{ ' + ', '.join(f'a{i}' for i in range(len(call))) + f' in {name}(' + ', '.join(f'{MUT}(a{i})' if k in 'umb' else f'{RAW}(a{i})' if k == 'c' else f'a{i}' for i, k in enumerate(call)) + ') }'
 def convention(call, result, how='c'): return f'@convention({how}) (' + ', '.join(KINDS[k] for k in call) + f') -> {result or "Void"}'
-NUMBERS = {'UInt32', 'Int32', 'Int64', 'UInt64', 'Int16', 'Int8', 'UInt8', 'Float64', 'Float32', 'AUNode', 'MusicTimeStamp', 'AudioUnitParameterValue', 'AudioQueueParameterValue', 'SystemSoundID', 'MIDIEndpointRef'}
+NUMBERS = {'UInt32', 'Int32', 'Int64', 'UInt64', 'Int16', 'Int8', 'UInt8', 'Float64', 'Float32', 'AUNode', 'MusicTimeStamp', 'AudioUnitParameterValue', 'AudioQueueParameterValue', 'SystemSoundID', 'MIDIEndpointRef',
+           'Float', 'Double', 'vDSP_Length', 'vDSP_Stride', 'FFTDirection', 'FFTRadix'}
 IN_C = {'Int32': 'SInt32', 'Int64': 'SInt64', 'Int16': 'SInt16', 'Int8': 'SInt8', 'DarwinBoolean': 'Boolean', 'CChar': 'char'}
+PLAIN = {'Int32': 'int', 'Float': 'float', 'Double': 'double', 'UInt32': 'uint32_t', 'Int8': 'char', 'UInt8': 'unsigned char', 'Int16': 'short', 'UInt16': 'unsigned short'}   # without Apple's names
 OPAQUE = {'AudioQueueRef', 'AudioQueueTimelineRef', 'AudioConverterRef', 'ExtAudioFileRef', 'AudioFileStreamID', 'AudioFileID', 'MusicPlayer', 'MusicSequence', 'MusicTrack', 'MusicEventIterator',
-          'AudioUnit', 'AudioComponent', 'AudioComponentInstance', 'AUGraph'}
-CHOICES = {'AudioFilePermissions', 'MusicSequenceType', 'MusicSequenceFileTypeID'}
-SETS = {'AudioFileFlags', 'AudioConverterOptions', 'AudioFileStreamParseFlags', 'AudioComponentInstantiationOptions', 'MusicSequenceLoadFlags', 'MusicSequenceFileFlags'}
+          'AudioUnit', 'AudioComponent', 'AudioComponentInstance', 'AUGraph', 'FFTSetup', 'FFTSetupD', 'vDSP_DFT_Setup', 'vDSP_DFT_SetupD', 'vDSP_DFT_Interleaved_Setup', 'vDSP_DFT_Interleaved_SetupD',
+          'vDSP_biquad_Setup', 'vDSP_biquad_SetupD', 'vDSP_biquadm_Setup', 'vDSP_biquadm_SetupD'}
+CHOICES = {'AudioFilePermissions', 'MusicSequenceType', 'MusicSequenceFileTypeID', 'vDSP_DFT_Direction', 'vDSP_DFT_RealtoComplex', 'vDSP_DCT_Type'}
+SETS = {'AudioFileFlags', 'AudioConverterOptions', 'AudioFileStreamParseFlags', 'AudioComponentInstantiationOptions', 'MusicSequenceLoadFlags', 'MusicSequenceFileFlags', 'CBLAS_ORDER', 'CBLAS_TRANSPOSE', 'CBLAS_UPLO', 'CBLAS_DIAG', 'CBLAS_SIDE'}
 
 def parameter(t, n):
     """One argument of a Swift function: its type in C, in the C function's Swift, what to check, and how it is passed on."""
-    t = t.replace('@escaping ', ''); maybe = t.endswith('?'); t = t.rstrip('?'); need = '' if maybe else f'let {n}'
+    t = t.replace('@escaping ', ''); maybe = t.endswith(('?', '!')); t = t.rstrip('?!'); need = '' if maybe else f'let {n}'
     if t.startswith('(') and maybe and t[1:-1] in CALLS: t = t[1:-1]
     if t in CALLS:
         call, result = CALLS[t]; one = f'unsafeBitCast({n}, to: ({convention(call, result)}).self)'
@@ -39,7 +42,7 @@ def parameter(t, n):
     if t == 'AudioServicesSystemSoundCompletionProc': return f'{t} {n}', t + '?', need, n
     if t == 'Bool': return f'Boolean {n}', 'UInt8', '', f'{n} != 0'
     if t in OPAQUE: return f'{t} {n}', 'OpaquePointer?', need, n
-    if t in CHOICES: return f'{t} {n}', 'Int8' if t == 'AudioFilePermissions' else 'UInt32', f'let {n} = {t}(rawValue: {n})', n
+    if t in CHOICES: return f'{t} {n}', 'Int8' if t == 'AudioFilePermissions' else 'Int32' if t.startswith('vDSP') else 'UInt32', f'let {n} = {t}(rawValue: {n})', n
     if t in SETS: return f'{t} {n}', 'UInt32', '', f'{t}(rawValue: {n})'
     if t in NUMBERS or re.fullmatch(r'\w+(PropertyID|ParameterID|FileTypeID|Scope|Element|EventType|InstrumentID)', t): return f'{IN_C.get(t, t)} {n}', t, '', n
     if t == 'AudioQueueBufferRef': return f'{t} {n}', MUT + '?', need, f'{n}.assumingMemoryBound(to: AudioQueueBuffer.self)'
@@ -62,21 +65,21 @@ def split(s):
         else: one += ch
     return [p.strip() for p in (*parts, one) if p.strip()]
 
-def functions(text, written):
+RESULTS = {'': ('void', '', ''), 'OSStatus': ('OSStatus', ' -> OSStatus', '-50'), 'Int32': ('SInt32', ' -> Int32', '-50'), 'UInt32': ('UInt32', ' -> UInt32', '0'), 'Int16': ('SInt16', ' -> Int16', '0'),
+           'Float': ('float', ' -> Float', '0'), 'Double': ('double', ' -> Double', '0'), 'CFDictionary': ('CFDictionaryRef', f' -> {RAW}?', 'nil')}
+def functions(text, written, wanted=r'\w'):
     for m in re.finditer(r'^(?:@discardableResult )?public func (\w+)\((.*?)\)(?: -> ([^{)]+?))? \{', text, re.M | re.S):
         name, result = m[1], m[3] or ''
-        if name in written or name.startswith('_') or re.match(r'.*_idle\(\)', text[m.start():text.find('\n', m.end())]): continue
+        if name in written or not re.match(wanted, name) or name.startswith('_') or re.match(r'.*_idle\(\)', text[m.start():text.find('\n', m.end())]): continue
         made = []
         for i, p in enumerate(split(m[2])):
-            n, t = p.split(':', 1); made.append(parameter(t.strip(), f'p{i}_' + n.split()[-1]))
-        c = {'': 'void', 'OSStatus': 'OSStatus', 'Int32': 'OSStatus', 'UInt32': 'UInt32', 'Int16': 'SInt16', 'AudioComponent?': 'AudioComponent', 'CFDictionary': 'CFDictionaryRef'}.get(result)
+            n, t = p.split(':', 1); made.append(parameter(t.strip(), f'p{i}_' + re.sub(r'\W', '', n.split()[-1])))
+        c, kind, fail = RESULTS.get(result) or ((result[:-1], ' -> OpaquePointer?', 'nil') if result[:-1] in OPAQUE and result[-1] == '?' else (None,) * 3)
         if None in made or not c: yield name, None, None; continue
-        fail = {'': '', 'AudioComponent?': 'nil', 'CFDictionary': 'nil', 'UInt32': '0', 'Int16': '0'}.get(result, '-50')
-        kind = {'': '', 'AudioComponent?': ' -> OpaquePointer?', 'CFDictionary': f' -> {RAW}?'}.get(result, f' -> {result}')
         needs = [x[2] for x in made if x[2]]; call = f'{name}(' + ', '.join(x[3] for x in made) + ')'
         if result == 'CFDictionary': call = f'{RAW}(Unmanaged.passRetained({call}).toOpaque())'
         names = [re.search(r'(p\d+_\w+)', x[0])[1] for x in made]
-        yield (name, f'{c} {name}(' + (', '.join(re.sub(r'\bp\d+_', '', x[0]) for x in made) or 'void') + ')',
+        yield (name, f'{c} {name}(' + (', '.join(re.sub(r'\bp\d+_(if|do|in\b)?', lambda m: m[1] + '_' if m[1] in ('if', 'do') and not x[0][m.end():m.end() + 1].isalnum() else m[1] or '', x[0]) for x in made) or 'void') + ')',
                f'@_cdecl("{name}") @_spi(C) public func c_{name}(' + ', '.join(f'_ {n}: {x[1]}' for n, x in zip(names, made)) + f'){kind} {{ '
                + (f'guard {", ".join(needs)} else {{ return {fail} }}; ' if needs else '') + f'return {call} }}'.replace('return (', 'return ('))
 
@@ -100,20 +103,22 @@ def constants(text, known):
         left = later
     return values, [n for n, _, _ in left]
 
-def main(root, header, swift):
+def main(module, root, header, swift):
     F = root + '/frameworks/Sources/'; read = lambda *ds: '\n'.join(open(f).read() for d in ds for f in sorted(glob.glob(F + d + '/*.swift')))
-    types = open(here + '/objc/AudioToolboxForC.h').read(); media = open(root + '/objc-frameworks/include/CoreAudio/SIMSoundTypes.h').read(); own = open(here + '/objc/AudioToolboxForC.swift').read()
-    known = set(re.findall(r'\bk\w+', types + media)); body, code, out = [], [], []
-    values, lost = constants(read('CoreAudioTypes', 'CoreAudio', 'AudioToolbox'), known)
-    for n, (t, x) in values.items():
+    types = open(f'{here}/objc/{module}ForC.h').read(); own = f'{here}/objc/{module}ForC.swift'; own = open(own).read() if os.path.exists(own) else f'import Foundation\n'
+    body, code, out = [], [], []; sound = module == 'AudioToolbox'
+    if sound: constant(body, types + open(root + '/objc-frameworks/include/CoreAudio/SIMSoundTypes.h').read(), read('CoreAudioTypes', 'CoreAudio', module))
+    else: IN_C.clear(); IN_C.update(PLAIN)
+    for n, c, s in functions(read(module), set(re.findall(r'@_cdecl\("(\w+)"\)', own)), r'\w' if sound else r'vDSP_|vv|cblas_|catlas_'):
+        if c: body.append(f'CF_EXPORT {c};' if sound else f'extern {c};'.replace('SInt32', 'int')); code.append(s)
+        else: out.append(n)
+    body += re.findall(r'^// C: (.*)', own, re.M)
+    with open(header, 'w') as f: f.write(types + '\n' + '\n'.join(body) + '\n#ifdef __cplusplus\n}\n#endif\n' + ('#pragma clang diagnostic pop\n' if sound else ''))
+    with open(swift, 'w') as f: f.write(own + '\n' + '\n'.join(code) + '\n')
+    return out, len(code)
+def constant(body, known, text):
+    for n, (t, x) in constants(text, set(re.findall(r'\bk\w+', known)))[0].items():
         if t == 'String': body.append(f'#define {n} "{x}"')
         elif isinstance(x, float): body.append(f'static const Float64 {n} = {x!r};')
         elif -2**31 <= x < 2**32: body.append(f'enum : {"SInt32" if x < 0 or t in ("OSStatus", "Int32", "Int") and x < 2**31 else "UInt32"} {{ {n} = {x if x < 2**31 else hex(x)} }};')
-    for n, c, s in functions(read('AudioToolbox'), set(re.findall(r'@_cdecl\("(\w+)"\)', own))):
-        if c: body.append(f'CF_EXPORT {c};'); code.append(s)
-        else: out.append(n)
-    body += re.findall(r'^// C: (.*)', own, re.M)
-    with open(header, 'w') as f: f.write(types + '\n' + '\n'.join(body) + '\n#ifdef __cplusplus\n}\n#endif\n#pragma clang diagnostic pop\n')
-    with open(swift, 'w') as f: f.write(own + '\n' + '\n'.join(code) + '\n')
-    return lost, out, len(code), len(values)
 if __name__ == '__main__': print(*main(*sys.argv[1:]), sep='\n')

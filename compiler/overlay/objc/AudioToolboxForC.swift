@@ -1,4 +1,4 @@
-// Functions of Audio Toolbox for C whose data holds callbacks: C's are two words long, Swift's three. audiotoolbox.py makes the others.
+// Functions of Audio Toolbox for C whose data holds callbacks: C's are two words long, Swift's three. c-functions.py makes the others.
 // A line that starts with "// C:" goes into the header.
 import CoreAudioTypes
 import Foundation
@@ -55,6 +55,7 @@ private func region(_ c: UnsafeRawPointer) -> ScheduledAudioFileRegion? {
 // C: CF_EXPORT OSStatus AUGraphSetNodeInputCallback(AUGraph graph, AUNode node, UInt32 input, const AURenderCallbackStruct *call);
 @_cdecl("AUGraphSetNodeInputCallback") @_spi(C) public func c_AUGraphSetNodeInputCallback(_ graph: OpaquePointer?, _ node: AUNode, _ input: UInt32, _ call: UnsafeRawPointer?) -> OSStatus {
   guard let graph, let call else { return -50 }
+  given.withLock { $0["\(graph) \(node) \(input)"] = (call.load(as: UInt.self), call.load(fromByteOffset: 8, as: UInt.self)) }
   var one = render(call); return AUGraphSetNodeInputCallback(graph, node, input, &one)
 }
 
@@ -63,3 +64,83 @@ private func region(_ c: UnsafeRawPointer) -> ScheduledAudioFileRegion? {
   guard let sequence, let out else { return -50 }
   var type = MusicSequenceType.beats; let status = MusicSequenceGetSequenceType(sequence, &type); out.pointee = type.rawValue; return status
 }
+
+// C: CF_EXPORT OSStatus AUGraphCountNodeInteractions(AUGraph graph, AUNode node, UInt32 *count);
+// C: CF_EXPORT OSStatus AUGraphGetNodeInteractions(AUGraph graph, AUNode node, UInt32 *count, AUNodeInteraction *out);
+@_cdecl("AUGraphCountNodeInteractions") @_spi(C) public func c_AUGraphCountNodeInteractions(_ graph: OpaquePointer?, _ node: AUNode, _ count: UnsafeMutablePointer<UInt32>?) -> OSStatus {
+  guard let graph, let count else { return -50 }
+  let one = Graph.of(graph); count.pointee = UInt32(one.links.filter { $0.0 == node || $0.2 == node }.count + one.calls.filter { $0.0 == node }.count); return noErr
+}
+@_cdecl("AUGraphGetNodeInteractions") @_spi(C) public func c_AUGraphGetNodeInteractions(_ graph: OpaquePointer?, _ node: AUNode, _ count: UnsafeMutablePointer<UInt32>?, _ out: UnsafeMutableRawPointer?) -> OSStatus {
+  guard let graph, let count, let out else { return -50 }
+  let one = Graph.of(graph), room = Int(count.pointee); var n = 0   // 32 bytes each: the kind, and at 8 the connection or the callback
+  for link in one.links where n < room && (link.0 == node || link.2 == node) {
+    let to = out + n * 32; n += 1; to.storeBytes(of: kAUNodeInteraction_Connection, as: UInt32.self); to.storeBytes(of: link.0, toByteOffset: 8, as: Int32.self)
+    to.storeBytes(of: link.1, toByteOffset: 12, as: UInt32.self); to.storeBytes(of: link.2, toByteOffset: 16, as: Int32.self); to.storeBytes(of: link.3, toByteOffset: 20, as: UInt32.self)
+  }
+  for call in one.calls where n < room && call.0 == node {
+    let to = out + n * 32, c = given.withLock { $0["\(graph) \(node) \(call.1)"] }; n += 1; to.storeBytes(of: kAUNodeInteraction_InputCallback, as: UInt32.self); to.storeBytes(of: node, toByteOffset: 8, as: Int32.self)
+    to.storeBytes(of: call.1, toByteOffset: 12, as: UInt32.self); to.storeBytes(of: c?.0 ?? 0, toByteOffset: 16, as: UInt.self); to.storeBytes(of: c?.1 ?? 0, toByteOffset: 24, as: UInt.self)
+  }
+  count.pointee = UInt32(n); return noErr
+}
+private let given = Kept<[String: (UInt, UInt)]>([:])   // C's callbacks of graphs, to give them back
+private final class Kept<T>: @unchecked Sendable {
+  private var value: T; private let lock = NSLock(); init(_ value: T) { self.value = value }
+  func withLock<R>(_ body: (inout T) -> R) -> R { lock.lock(); defer { lock.unlock() }; return body(&value) }
+}
+
+// The session from before AVAudioSession, in C. It remembers what it's told, and nothing interrupts it.
+private struct Session { var values: [UInt32: [UInt8]] = [:] }
+private let session = Kept(Session())
+private func fact(_ id: UInt32) -> [UInt8]? {
+  func bytes<T>(_ v: T) -> [UInt8] { withUnsafeBytes(of: v) { Array($0) } }
+  if let set = session.withLock({ $0.values[id] }) { return set }
+  return switch Int(id) {
+  case kAudioSessionProperty_CurrentHardwareSampleRate, kAudioSessionProperty_PreferredHardwareSampleRate: bytes(48000.0)
+  case kAudioSessionProperty_CurrentHardwareOutputNumberChannels: bytes(UInt32(2))
+  case kAudioSessionProperty_CurrentHardwareInputNumberChannels, kAudioSessionProperty_AudioInputAvailable: bytes(UInt32(1))
+  case kAudioSessionProperty_CurrentHardwareOutputVolume: bytes(Float(1))
+  case kAudioSessionProperty_CurrentHardwareIOBufferDuration, kAudioSessionProperty_PreferredHardwareIOBufferDuration: bytes(Float(1024.0 / 48000))
+  case kAudioSessionProperty_CurrentHardwareInputLatency, kAudioSessionProperty_CurrentHardwareOutputLatency: bytes(Float(0.01))
+  case kAudioSessionProperty_AudioCategory: bytes(UInt32(kAudioSessionCategory_SoloAmbientSound))
+  case kAudioSessionProperty_Mode: bytes(UInt32(kAudioSessionMode_Default))
+  case kAudioSessionProperty_OtherAudioIsPlaying: bytes(UInt32(0))
+  case kAudioSessionProperty_InterruptionType: bytes(UInt32(kAudioSessionInterruptionType_ShouldResume))
+  case 0x726f7574: bytes(Unmanaged.passRetained("Speaker" as NSString).toOpaque())   // 'rout'
+  default: nil
+  }
+}
+// C: typedef UInt32 AudioSessionPropertyID;
+// C: typedef void (*AudioSessionInterruptionListener)(void *clientData, UInt32 state);
+// C: typedef void (*AudioSessionPropertyListener)(void *clientData, AudioSessionPropertyID property, UInt32 size, const void *data);
+// C: enum { kAudioSessionNoError = 0, kAudioSessionNotInitialized = '!ini', kAudioSessionAlreadyInitialized = 'init', kAudioSessionUnsupportedPropertyError = 'pty?', kAudioSessionProperty_AudioRoute = 'rout' };
+// C: #define kAudioSession_AudioRouteChangeKey_Reason "OutputDeviceDidChange_Reason"
+// C: #define kAudioSession_AudioRouteChangeKey_OldRoute "OutputDeviceDidChange_OldRoute"
+// C: CF_EXPORT OSStatus AudioSessionInitialize(CFRunLoopRef loop, CFStringRef mode, AudioSessionInterruptionListener listener, void *clientData);
+// C: CF_EXPORT OSStatus AudioSessionSetActive(Boolean active);
+// C: CF_EXPORT OSStatus AudioSessionSetActiveWithFlags(Boolean active, UInt32 flags);
+// C: CF_EXPORT OSStatus AudioSessionGetPropertySize(AudioSessionPropertyID property, UInt32 *size);
+// C: CF_EXPORT OSStatus AudioSessionGetProperty(AudioSessionPropertyID property, UInt32 *size, void *out);
+// C: CF_EXPORT OSStatus AudioSessionSetProperty(AudioSessionPropertyID property, UInt32 size, const void *data);
+// C: CF_EXPORT OSStatus AudioSessionAddPropertyListener(AudioSessionPropertyID property, AudioSessionPropertyListener listener, void *clientData);
+// C: CF_EXPORT OSStatus AudioSessionRemovePropertyListener(AudioSessionPropertyID property);
+// C: CF_EXPORT OSStatus AudioSessionRemovePropertyListenerWithUserData(AudioSessionPropertyID property, AudioSessionPropertyListener listener, void *clientData);
+@_cdecl("AudioSessionInitialize") @_spi(C) public func c_AudioSessionInitialize(_ loop: UnsafeRawPointer?, _ mode: UnsafeRawPointer?, _ listener: UnsafeRawPointer?, _ user: UnsafeRawPointer?) -> OSStatus { noErr }
+@_cdecl("AudioSessionSetActive") @_spi(C) public func c_AudioSessionSetActive(_ active: UInt8) -> OSStatus { noErr }
+@_cdecl("AudioSessionSetActiveWithFlags") @_spi(C) public func c_AudioSessionSetActiveWithFlags(_ active: UInt8, _ flags: UInt32) -> OSStatus { noErr }
+@_cdecl("AudioSessionGetPropertySize") @_spi(C) public func c_AudioSessionGetPropertySize(_ id: UInt32, _ size: UnsafeMutablePointer<UInt32>?) -> OSStatus {
+  guard let size, let fact = fact(id) else { return 0x7074793f }
+  size.pointee = UInt32(fact.count); return noErr
+}
+@_cdecl("AudioSessionGetProperty") @_spi(C) public func c_AudioSessionGetProperty(_ id: UInt32, _ size: UnsafeMutablePointer<UInt32>?, _ out: UnsafeMutableRawPointer?) -> OSStatus {
+  guard let size, let out, let fact = fact(id) else { return 0x7074793f }
+  let n = min(Int(size.pointee), fact.count); fact.withUnsafeBytes { out.copyMemory(from: $0.baseAddress!, byteCount: n) }; size.pointee = UInt32(n); return noErr
+}
+@_cdecl("AudioSessionSetProperty") @_spi(C) public func c_AudioSessionSetProperty(_ id: UInt32, _ size: UInt32, _ data: UnsafeRawPointer?) -> OSStatus {
+  guard let data else { return -50 }
+  session.withLock { $0.values[id] = Array(UnsafeRawBufferPointer(start: data, count: Int(size))) }; return noErr
+}
+@_cdecl("AudioSessionAddPropertyListener") @_spi(C) public func c_AudioSessionAddPropertyListener(_ id: UInt32, _ call: UnsafeRawPointer?, _ user: UnsafeRawPointer?) -> OSStatus { noErr }
+@_cdecl("AudioSessionRemovePropertyListener") @_spi(C) public func c_AudioSessionRemovePropertyListener(_ id: UInt32) -> OSStatus { noErr }
+@_cdecl("AudioSessionRemovePropertyListenerWithUserData") @_spi(C) public func c_AudioSessionRemovePropertyListenerWithUserData(_ id: UInt32, _ call: UnsafeRawPointer?, _ user: UnsafeRawPointer?) -> OSStatus { noErr }

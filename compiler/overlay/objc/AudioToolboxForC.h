@@ -1,4 +1,4 @@
-// Audio Toolbox and Audio Unit for C and Objective-C: types, written from public documentation. audiotoolbox.py adds the constants and functions,
+// Audio Toolbox and Audio Unit for C and Objective-C: types, written from public documentation. c-functions.py adds the constants and functions,
 // which it takes from the Swift module.
 #pragma once
 #include <CoreFoundation/CoreFoundation.h>
@@ -6,6 +6,10 @@
 #include <CoreMIDITypes/CoreMIDITypes.h>
 #include <dispatch/dispatch.h>
 #include <stdio.h>
+#ifndef TRUE  // from Apple's MacTypes.h
+#define TRUE 1
+#define FALSE 0
+#endif
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wnullability-completeness"
 #ifdef __cplusplus
@@ -131,6 +135,9 @@ typedef CF_ENUM(UInt32, AUReverbRoomType) { kReverbRoomType_SmallRoom, kReverbRo
 // Graphs, sequences
 typedef struct OpaqueAUGraph *AUGraph;
 typedef SInt32 AUNode;
+typedef struct AudioUnitNodeConnection { AUNode sourceNode; UInt32 sourceOutputNumber; AUNode destNode; UInt32 destInputNumber; } AudioUnitNodeConnection, AUNodeConnection;
+typedef struct AUNodeRenderCallback { AUNode destNode; AudioUnitElement destInputNumber; AURenderCallbackStruct cback; } AUNodeRenderCallback;
+typedef struct AUNodeInteraction { UInt32 nodeInteractionType; union { AudioUnitNodeConnection connection; AUNodeRenderCallback inputCallback; } nodeInteraction; } AUNodeInteraction;
 typedef struct OpaqueMusicPlayer *MusicPlayer;
 typedef struct OpaqueMusicSequence *MusicSequence;
 typedef struct OpaqueMusicTrack *MusicTrack;
