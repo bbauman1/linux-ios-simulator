@@ -41,6 +41,7 @@ open class CKLocationSortDescriptor: NSSortDescriptor, @unchecked Sendable {
     #endif
   }
   #if SIM_OBJC_RUNTIME
+  public override init() { relativeLocation = CLLocation(latitude: 0, longitude: 0); super.init() }  // GNUstep's copies start with it
   public required init?(coder: NSCoder) { relativeLocation = CLLocation(latitude: 0, longitude: 0); super.init(coder: coder) }
   #endif
 }

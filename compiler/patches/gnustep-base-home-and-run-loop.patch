@@ -1731,6 +1731,225 @@ index 0a9e384..0e0da74 100644
    return [self initWithTimeIntervalSinceReferenceDate: GSPrivateTimeNow()];
  }
  
+diff --git a/Source/NSDateFormatter.m b/Source/NSDateFormatter.m
+index 4651a1a..329fbf0 100644
+--- a/Source/NSDateFormatter.m
++++ b/Source/NSDateFormatter.m
+@@ -30,13 +30,15 @@
+   NSTimeZone *_tz; \
+   NSDateFormatterStyle _timeStyle; \
+   NSDateFormatterStyle _dateStyle; \
+-  void      *_formatter
++  void      *_formatter; \
++  NSMutableDictionary *_symbols /* the app's own words, by kind */
+ 
+ #define	EXPOSE_NSDateFormatter_IVARS	1
+ #import "common.h"
+ #import "Foundation/NSArray.h"
+ #import "Foundation/NSDate.h"
+ #import "Foundation/NSDictionary.h"
++#import "Foundation/NSValue.h"
+ #import "Foundation/NSCalendar.h"
+ #import "Foundation/NSCalendarDate.h"
+ #import "Foundation/NSLocale.h"
+@@ -62,6 +64,7 @@
+ 
+ @interface NSDateFormatter (PrivateMethods)
+ - (void) _resetUDateFormat;
++- (void) _applySymbols;
+ - (void) _setSymbols: (NSArray *)array : (NSInteger)symbol;
+ - (NSArray *) _getSymbols: (NSInteger)symbol;
+ @end
+@@ -136,6 +139,8 @@ static NSDateFormatterBehavior _defaultBehavior = 0;
+     {
+       GS_COPY_INTERNAL(o, zone)
+       IF_NO_ARC(RETAIN(GSIVar(o,_locale));)
++      IF_NO_ARC(RETAIN(GSIVar(o,_tz));)
++      GSIVar(o,_symbols) = [internal->_symbols mutableCopy];
+ #if GS_USE_ICU == 1
+       {
+         UErrorCode err = U_ZERO_ERROR;
+@@ -159,6 +164,7 @@ static NSDateFormatterBehavior _defaultBehavior = 0;
+     {
+       RELEASE(internal->_locale);
+       RELEASE(internal->_tz);
++      RELEASE(internal->_symbols);
+ #if GS_USE_ICU == 1
+       udat_close (internal->_formatter);
+ #endif
+@@ -505,7 +511,23 @@ static NSDateFormatterBehavior _defaultBehavior = 0;
+ 
+ - (void) setAMSymbol: (NSString *) string
+ {
+-  return;
++#if GS_USE_ICU == 1
++  NSMutableArray *array
++    = AUTORELEASE([[self _getSymbols: UDAT_AM_PMS] mutableCopy]);
++
++  /* nil gives back the language's word. */
++  if (string == nil)
++    {
++      NSArray *own = array;
++
++      [self _setSymbols: nil : UDAT_AM_PMS];
++      array = AUTORELEASE([[self _getSymbols: UDAT_AM_PMS] mutableCopy]);
++      [array replaceObjectAtIndex: 1 withObject: [own objectAtIndex: 1]];
++    }
++  else
++    [array replaceObjectAtIndex: 0 withObject: string];
++  [self _setSymbols: array : UDAT_AM_PMS];
++#endif
+ }
+ 
+ - (NSString *) PMSymbol
+@@ -521,7 +543,23 @@ static NSDateFormatterBehavior _defaultBehavior = 0;
+ 
+ - (void) setPMSymbol: (NSString *)string
+ {
+-  return;
++#if GS_USE_ICU == 1
++  NSMutableArray *array
++    = AUTORELEASE([[self _getSymbols: UDAT_AM_PMS] mutableCopy]);
++
++  /* nil gives back the language's word. */
++  if (string == nil)
++    {
++      NSArray *own = array;
++
++      [self _setSymbols: nil : UDAT_AM_PMS];
++      array = AUTORELEASE([[self _getSymbols: UDAT_AM_PMS] mutableCopy]);
++      [array replaceObjectAtIndex: 0 withObject: [own objectAtIndex: 0]];
++    }
++  else
++    [array replaceObjectAtIndex: 1 withObject: string];
++  [self _setSymbols: array : UDAT_AM_PMS];
++#endif
+ }
+ 
+ - (NSArray *) weekdaySymbols
+@@ -826,7 +864,7 @@ static NSDateFormatterBehavior _defaultBehavior = 0;
+ - (NSArray *) veryShortWeekdaySymbols
+ {
+ #if GS_USE_ICU == 1
+-  return [self _getSymbols: UDAT_SHORT_WEEKDAYS];
++  return [self _getSymbols: UDAT_NARROW_WEEKDAYS];
+ #else
+   return nil;
+ #endif
+@@ -835,7 +873,7 @@ static NSDateFormatterBehavior _defaultBehavior = 0;
+ - (void) setVeryShortWeekdaySymbols: (NSArray *)array
+ {
+ #if GS_USE_ICU == 1
+-  [self _setSymbols: array : UDAT_SHORT_WEEKDAYS];
++  [self _setSymbols: array : UDAT_NARROW_WEEKDAYS];
+ #else
+   return;
+ #endif
+@@ -960,6 +998,7 @@ static NSDateFormatterBehavior _defaultBehavior = 0;
+   if (pat)
+     free(pat);
+   free(tzID);
++  [self _applySymbols];
+ #else
+   return;
+ #endif
+@@ -972,6 +1011,7 @@ symbolRange(NSInteger symbol, int *from)
+   switch (symbol)
+     {
+       case UDAT_SHORT_WEEKDAYS:
++      case UDAT_NARROW_WEEKDAYS:
+       case UDAT_STANDALONE_NARROW_WEEKDAYS:
+       case UDAT_STANDALONE_SHORT_WEEKDAYS:
+       case UDAT_STANDALONE_WEEKDAYS:
+@@ -991,30 +1031,60 @@ symbolRange(NSInteger symbol, int *from)
+ - (void) _setSymbols: (NSArray*)array : (NSInteger)symbol
+ {
+ #if GS_USE_ICU == 1
+-  int idx;
+-  int count = udat_countSymbols (internal->_formatter, symbol);
+-  
+-  symbolRange(symbol, &idx);
+-  if ([array count] == count - idx)
++  NSNumber *key = [NSNumber numberWithInteger: symbol];
++
++  /* Any number of words is kept as it is, and nil gives back the
++   * language's own. */
++  if (array == nil)
++    {
++      if ([internal->_symbols objectForKey: key] != nil)
++        {
++          [internal->_symbols removeObjectForKey: key];
++          [self _resetUDateFormat];
++        }
++      return;
++    }
++  if (internal->_symbols == nil)
++    internal->_symbols = [NSMutableDictionary new];
++  array = [array copy];
++  [internal->_symbols setObject: array forKey: key];
++  RELEASE(array);
++  [self _applySymbols];
++#endif
++}
++
++/* A new ICU formatter starts with the language's words. */
++- (void) _applySymbols
++{
++#if GS_USE_ICU == 1
++  NSEnumerator *keys = [internal->_symbols keyEnumerator];
++  NSNumber     *key;
++
++  if (internal->_formatter == NULL)
++    return;
++  while ((key = [keys nextObject]) != nil)
+     {
+-      while (idx < count)
++      NSArray   *array = [internal->_symbols objectForKey: key];
++      NSInteger symbol = [key integerValue];
++      int       count = udat_countSymbols(internal->_formatter, symbol);
++      int       from;
++      int       i;
++
++      symbolRange(symbol, &from);
++      for (i = 0; i < (int)[array count] && from + i < count; i++)
+         {
+-          int           length;
+-          UChar         *value;
++          NSString      *string = [array objectAtIndex: i];
++          int           length = [string length];
++          UChar         *value = malloc(sizeof(UChar) * (length + 1));
+           UErrorCode    err = U_ZERO_ERROR;
+-          NSString      *string = [array objectAtIndex: idx];
+-          
+-          length = [string length];
+-          value = malloc(sizeof(unichar) * length);
++
+           [string getCharacters: value range: NSMakeRange(0, length)];
+-          udat_setSymbols(internal->_formatter, symbol, idx,
++          udat_setSymbols(internal->_formatter, symbol, from + i,
+             value, length, &err);
+           free(value);
+-          ++idx;
+         }
+     }
+ #endif
+-  return;
+ }
+ 
+ - (NSArray *) _getSymbols: (NSInteger)symbol
+@@ -1023,7 +1093,11 @@ symbolRange(NSInteger symbol, int *from)
+   NSMutableArray        *mArray;
+   int                   idx;
+   int                   count;
+-  
++  NSArray               *own;
++
++  own = [internal->_symbols objectForKey: [NSNumber numberWithInteger: symbol]];
++  if (own != nil)
++    return own;
+   count = udat_countSymbols(internal->_formatter, symbol);
+   symbolRange(symbol, &idx);
+   mArray = [NSMutableArray arrayWithCapacity: count - idx];
 diff --git a/Source/NSDecimal.m b/Source/NSDecimal.m
 index 059e629..a8116bf 100644
 --- a/Source/NSDecimal.m
@@ -7325,10 +7544,20 @@ index c567546..21b5395 100644
  
  /**
 diff --git a/Source/NSURL.m b/Source/NSURL.m
-index 6bbe80a..bb4964d 100644
+index 6bbe80a..81e9018 100644
 --- a/Source/NSURL.m
 +++ b/Source/NSURL.m
-@@ -838,7 +838,7 @@ static NSUInteger	urlAlign;
+@@ -690,7 +690,8 @@ static NSUInteger	urlAlign;
+         {
+           aPath = [aPath stringByStandardizingPath];
+         }
+-      isDir = flag;
++      /* A caller who says it's a folder is believed, as on Apple's. */
++      isDir = isDir || flag;
+     }
+   if (isDir == YES && [aPath hasSuffix:@"/"] == NO)
+     {
+@@ -838,7 +839,7 @@ static NSUInteger	urlAlign;
        BOOL	usesQueries = YES;
        BOOL	canBeGeneric = YES;
  
@@ -7337,7 +7566,7 @@ index 6bbe80a..bb4964d 100644
        buf = _data = (parsedURL*)NSZoneMalloc(NSDefaultMallocZone(), size);
        memset(buf, '\0', size);
        start = end = (char*)&buf[1];
-@@ -945,12 +945,23 @@ static NSUInteger	urlAlign;
+@@ -945,12 +946,23 @@ static NSUInteger	urlAlign;
  	       * Set 'end' to point to the start of the path, or just past
  	       * the 'authority' if there is no path.
  	       */

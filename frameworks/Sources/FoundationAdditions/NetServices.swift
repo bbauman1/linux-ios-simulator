@@ -1,4 +1,3 @@
-#if !SIM_OBJC_RUNTIME // GNUstep has these classes
 import Foundation
 import Glibc
 
@@ -237,4 +236,3 @@ open class NetServiceBrowser: NSObject, @unchecked Sendable {
 }
 
 extension NSDate { public class var now: Date { Date() } }
-#endif

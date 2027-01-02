@@ -34,4 +34,13 @@ nonisolated(unsafe) var found = -1
 let end = NotificationCenter.default.addObserver(forName: .NSMetadataQueryDidFinishGathering, object: query, queue: .main) { _ in found = query.resultCount }
 check(query.start(), "a search starts"); let limit = Date() + 5; while found < 0 && Date() < limit { RunLoop.main.run(mode: .default, before: Date() + 0.05) }
 check(found == 1, "a search finds a file")
+
+let words = DateFormatter(); words.locale = Locale(identifier: "en_US"); words.timeZone = TimeZone(identifier: "UTC")
+check(words.veryShortWeekdaySymbols[1] == "M" && words.shortWeekdaySymbols[1] == "Mon", "letters of the days")
+words.pmSymbol = "p"; words.dateFormat = "h a EEEE"; let time = Date(timeIntervalSince1970: 50000)
+words.weekdaySymbols = ["0", "1", "2", "3", "four", "5", "6"]; check(words.string(from: time) == "1 p four", "own words in a date")
+let other = words.copy() as! DateFormatter; other.pmSymbol = nil; check(other.string(from: time) == "1 PM four" && words.pmSymbol == "p", "a copy has words of its own")
+words.monthSymbols = ["first"]; check(words.monthSymbols == ["first"], "fewer words than months")
+words.monthSymbols = nil; check(words.monthSymbols[0] == "January", "nil gives back the language's")
+check(NSURL.fileURL(withPath: folder.appendingPathComponent("a.txt").path, isDirectory: true).hasDirectoryPath, "a path said to be a folder")
 exit(failed == 0 ? 0 : 1)
