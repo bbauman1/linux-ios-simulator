@@ -10,6 +10,7 @@ struct MotionApp: App {
                 switch page {
                 case "transitions": TransitionsPage()
                 case "steps": StepsPage()
+                case "phases": PhasesPage()
                 case "matched": MatchedPage()
                 case "scrolled": ScrolledPage()
                 default: CurvesPage()
