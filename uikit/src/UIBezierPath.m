@@ -62,7 +62,8 @@ static CGPoint StepEnd(const SIMStep *s) { return s->p[s->kind == kCGPathElement
   return b;
 }
 + (instancetype)bezierPathWithCGPath:(CGPathRef)p { return [[self alloc] initTaking:CGPathCreateMutableCopy(p)]; }
-- (CGPathRef)CGPath { return _p; }
+// A copy that outlives this path, as in `[UIBezierPath bezierPathWithRect:r].CGPath` kept in a variable. Later changes of this path don't change it.
+- (CGPathRef)CGPath { __autoreleasing id kept = (__bridge_transfer id)(void *)CGPathCreateCopy(_p); return (CGPathRef)(__bridge void *)kept; }
 - (void)setCGPath:(CGPathRef)p { CGMutablePathRef c = CGPathCreateMutableCopy(p); CGPathRelease(_p); _p = c; }
 - (void)moveToPoint:(CGPoint)p { CGPathMoveToPoint(_p, NULL, p.x, p.y); }
 - (void)addLineToPoint:(CGPoint)p { CGPathAddLineToPoint(_p, NULL, p.x, p.y); }
