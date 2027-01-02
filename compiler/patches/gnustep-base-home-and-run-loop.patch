@@ -4331,7 +4331,7 @@ index 0d18261..3a801ea 100644
  
  
 diff --git a/Source/NSPredicate.m b/Source/NSPredicate.m
-index d07557d..db55521 100644
+index d07557d..e5ab055 100644
 --- a/Source/NSPredicate.m
 +++ b/Source/NSPredicate.m
 @@ -25,6 +25,7 @@
@@ -4627,7 +4627,22 @@ index d07557d..db55521 100644
        case NSInPredicateOperatorType:
  	/* Handle special case where rightResult is a collection
  	 * and leftResult an element of it.
-@@ -1244,6 +1344,48 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+@@ -1120,6 +1220,14 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+ 	    NSEnumerator *e;
+ 	    id value;
+ 
++	    /* "ANY folders CONTAINS %@" asks this of each folder.  Core Data
++	     * takes that as the folder itself.
++	     */
++	    if (_modifier != NSDirectPredicateModifier && rightResult != nil
++	      && ![rightResult respondsToSelector: @selector(objectEnumerator)])
++	      {
++		return [rightResult isEqual: leftResult];
++	      }
+ 	    if (![rightResult respondsToSelector: @selector(objectEnumerator)])
+ 	      {
+ 		[NSException raise: NSInvalidArgumentException 
+@@ -1244,6 +1352,48 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
    return evaluatedObjectExpression;
  }
  
@@ -4676,7 +4691,7 @@ index d07557d..db55521 100644
  + (NSExpression *) expressionForFunction: (NSString *)name
                                 arguments: (NSArray *)args
  {
-@@ -1252,7 +1394,7 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+@@ -1252,7 +1402,7 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
  
    e = AUTORELEASE([[GSFunctionExpression alloc]
      initWithExpressionType: NSFunctionExpressionType]);
@@ -4685,7 +4700,7 @@ index d07557d..db55521 100644
    e->_selector = NSSelectorFromString(s);
    if (![e respondsToSelector: e->_selector])
      {
-@@ -1262,11 +1404,17 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+@@ -1262,11 +1412,17 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
    ASSIGN(e->_function, name);
    e->_argc = [args count];
    ASSIGN(e->_args, args);
@@ -4703,7 +4718,7 @@ index d07557d..db55521 100644
    return e;
  }
  
-@@ -1297,6 +1445,20 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+@@ -1297,6 +1453,20 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
    return e;
  }
  
@@ -4724,7 +4739,7 @@ index d07557d..db55521 100644
  + (NSExpression *) expressionForVariable: (NSString *)string
  {
    GSVariableExpression *e;
-@@ -1327,7 +1489,7 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+@@ -1327,7 +1497,7 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
  
    e = AUTORELEASE([[GSAggregateExpression alloc]
      initWithExpressionType: NSAggregateExpressionType]);
@@ -4733,7 +4748,7 @@ index d07557d..db55521 100644
    
    return e;
  }
-@@ -1480,6 +1642,12 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+@@ -1480,6 +1650,12 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
    return nil;
  }
  
@@ -4746,7 +4761,7 @@ index d07557d..db55521 100644
  - (id) collection
  {
    [self subclassResponsibility: _cmd];
-@@ -1523,18 +1691,39 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+@@ -1523,18 +1699,39 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
  {
    if ([_obj isKindOfClass: [NSString class]])
      {
@@ -4791,7 +4806,7 @@ index d07557d..db55521 100644
    return [_obj description];
  }
  
-@@ -1872,6 +2061,104 @@ do { \
+@@ -1872,6 +2069,104 @@ do { \
  @end
  
  @implementation GSSubqueryExpression
@@ -4896,7 +4911,7 @@ index d07557d..db55521 100644
  @end
  
  @implementation GSAggregateExpression
-@@ -1893,7 +2180,8 @@ do { \
+@@ -1893,7 +2188,8 @@ do { \
  
  - (NSString *) description
  {
@@ -4906,7 +4921,7 @@ index d07557d..db55521 100644
  }
  
  - (id) collection
-@@ -1959,7 +2247,8 @@ do { \
+@@ -1959,7 +2255,8 @@ do { \
  
        return [NSString stringWithFormat: @"%@ %@ %@", a0, _op, a1];
      }
@@ -4916,7 +4931,7 @@ index d07557d..db55521 100644
  }
  
  - (NSString *) function
-@@ -1981,8 +2270,25 @@ do { \
+@@ -1981,8 +2278,25 @@ do { \
  
    for (i = 0; i < _argc; i++)
      {
@@ -4944,7 +4959,7 @@ index d07557d..db55521 100644
      }
    // apply method selector
    return [self performSelector: _selector
-@@ -2034,6 +2340,72 @@ do { \
+@@ -2034,6 +2348,72 @@ do { \
     return [NSExpression expressionForFunction: _function arguments: args];
  }
  
@@ -5017,7 +5032,7 @@ index d07557d..db55521 100644
  - (id) _eval__chs: (NSArray *)expressions
  {
    return [NSNumber numberWithInt: -[[expressions objectAtIndex: 0] intValue]];
-@@ -2074,6 +2446,46 @@ do { \
+@@ -2074,6 +2454,46 @@ do { \
      pow([left doubleValue], [right doubleValue])];
  }
  
@@ -5064,7 +5079,7 @@ index d07557d..db55521 100644
  - (id) _eval__mul: (NSArray *)expressions
  {
    id left = [expressions objectAtIndex: 0];
-@@ -2132,40 +2544,105 @@ do { \
+@@ -2132,40 +2552,105 @@ do { \
    return [NSNumber numberWithDouble: sum / count];
  }
  
@@ -5191,7 +5206,7 @@ index d07557d..db55521 100644
  }
  
  - (id) _eval_sum: (NSArray *)expressions
-@@ -2192,11 +2669,31 @@ do { \
+@@ -2192,11 +2677,31 @@ do { \
  	[left doubleValue]];
      }
  
@@ -5224,7 +5239,7 @@ index d07557d..db55521 100644
  
  @end
  
-@@ -2301,7 +2798,9 @@ do { \
+@@ -2301,7 +2806,9 @@ do { \
  
  - (id) nextArg
  {
@@ -5235,7 +5250,7 @@ index d07557d..db55521 100644
  }
  
  - (BOOL) scanPredicateKeyword: (NSString *)key
-@@ -2427,8 +2926,56 @@ do { \
+@@ -2427,8 +2934,56 @@ do { \
    return l;
  }
  
@@ -5292,7 +5307,7 @@ index d07557d..db55521 100644
    if ([self scanString: @"(" intoString: NULL])
      {
        NSPredicate *r = [self parsePredicate];
-@@ -2529,7 +3076,6 @@ do { \
+@@ -2529,7 +3084,6 @@ do { \
    NSExpression *right;
    NSPredicate *p;
    BOOL negate = NO;
@@ -5300,7 +5315,7 @@ index d07557d..db55521 100644
  
    if ([self scanPredicateKeyword: @"ANY"])
      {
-@@ -2601,41 +3147,11 @@ do { \
+@@ -2601,41 +3155,11 @@ do { \
      }
    else if ([self scanPredicateKeyword: @"CONTAINS"])
      {
@@ -5344,7 +5359,7 @@ index d07557d..db55521 100644
      }
    else
      {
-@@ -2659,14 +3175,6 @@ do { \
+@@ -2659,14 +3183,6 @@ do { \
      }
  
    right = [self parseExpression];
@@ -5359,7 +5374,7 @@ index d07557d..db55521 100644
    p = [NSComparisonPredicate predicateWithLeftExpression: left 
                               rightExpression: right
                               modifier: modifier 
-@@ -2704,6 +3212,38 @@ do { \
+@@ -2704,6 +3220,38 @@ do { \
    return [NSExpression expressionForKeyPath: ident];
  }
  
@@ -5398,7 +5413,7 @@ index d07557d..db55521 100644
  - (NSExpression *) parseSimpleExpression
  {
    unsigned      location;
-@@ -2780,6 +3320,40 @@ do { \
+@@ -2780,6 +3328,40 @@ do { \
      {
        return [NSExpression expressionForEvaluatedObject];
      }
@@ -5439,7 +5454,7 @@ index d07557d..db55521 100644
    if ([self scanString: @"$" intoString: NULL])
      {
        // variable
-@@ -2833,32 +3407,20 @@ do { \
+@@ -2833,32 +3415,20 @@ do { \
                  return [NSExpression expressionForConstantValue:
                    [self nextArg]];
  
@@ -5486,7 +5501,7 @@ index d07557d..db55521 100644
                  break;
              }
          }
-@@ -2868,44 +3430,13 @@ do { \
+@@ -2868,44 +3438,13 @@ do { \
  	
    if ([self scanString: @"\"" intoString: NULL])
      {
@@ -5535,7 +5550,7 @@ index d07557d..db55521 100644
      }
  
    if ([self scanString: @"@" intoString: NULL])
-@@ -2932,7 +3463,9 @@ do { \
+@@ -2932,7 +3471,9 @@ do { \
      
    while (YES)
      {
@@ -5546,7 +5561,7 @@ index d07557d..db55521 100644
          { 
            // function - this parser allows for (max)(a, b, c) to be properly 
            // recognized and even (%K)(a, b, c) if %K evaluates to "max"
-@@ -3007,7 +3540,8 @@ do { \
+@@ -3007,7 +3548,8 @@ do { \
            if (evaluatedObjectExpression != left)
              {
  	      // if both are simple key expressions (identifiers)
@@ -5556,7 +5571,7 @@ index d07557d..db55521 100644
  	        {
                    // concatenate
                    left = [NSExpression expressionForKeyPath:
-@@ -3109,9 +3643,44 @@ do { \
+@@ -3109,9 +3651,44 @@ do { \
      }
  }
  
@@ -5602,7 +5617,7 @@ index d07557d..db55521 100644
    
    while (YES)
      {
-@@ -3120,7 +3689,7 @@ do { \
+@@ -3120,7 +3697,7 @@ do { \
        if ([self scanString: @":=" intoString: NULL])	// assignment
          {
            // check left to be a variable?

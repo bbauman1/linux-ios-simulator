@@ -20,3 +20,5 @@ t("IN", NSPredicate(format: "age IN %@", [1, 7]).evaluate(with: p))
 t("BETWEEN", NSPredicate(format: "age BETWEEN {5, 8}").evaluate(with: p))
 t("&", NSPredicate(format: "(age & %d) != 0", 4).evaluate(with: p) && !NSPredicate(format: "(age & 8) != 0").evaluate(with: p))
 t("| ^ << >> && ||", NSPredicate(format: "age | 8 == 15 && age ^ 2 == 5 && age << 1 == 14 && (age >> 1 == 3 || age == 0)").evaluate(with: p))
+final class Owner: NSObject { @objc var pets: NSSet = [p]; @objc var friend = p }
+t("ANY of objects CONTAINS one", NSPredicate(format: "ANY pets CONTAINS %@", p).evaluate(with: Owner()) && !NSPredicate(format: "ANY pets CONTAINS %@", Pet()).evaluate(with: Owner()))
