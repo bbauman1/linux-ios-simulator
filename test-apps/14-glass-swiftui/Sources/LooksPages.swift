@@ -225,6 +225,36 @@ struct BeyondSafeAreaPage: View {
     }
 }
 
+/// Prominent buttons in tints from white to black: which color their labels have. The bar's confirm button has the page's tint.
+struct LightTintsPage: View {
+    @State private var tint = 0
+    private let tints: [Color] = [.white, .yellow, Color(red: 0.6, green: 0.9, blue: 0.7), .mint, .orange, Color(white: 0.6), .blue, .black]
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 14) {
+                ForEach(tints.indices, id: \.self) { i in
+                    HStack(spacing: 14) {
+                        Button("Glass") {}.buttonStyle(.glassProminent)
+                        Button("", systemImage: "checkmark") {}.labelStyle(.iconOnly).buttonStyle(.glassProminent)
+                        Button("Bordered") {}.buttonStyle(.borderedProminent)
+                        Text("Own").padding(8).glassEffect(.regular.tint(tints[i]))
+                    }
+                    .tint(tints[i])
+                }
+                Button("Next tint") { tint = (tint + 1) % tints.count }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(red: 0.55, green: 0.6, blue: 0.7))
+            .navigationTitle("Tints").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Save") {}.buttonStyle(.glassProminent) }
+                ToolbarItem(placement: .confirmationAction) { Button(role: .confirm) {} }
+            }
+        }
+        .tint(tints[tint])
+    }
+}
+
 /// Glass whose content fills it with a material or a color, to show whether the light on its edge lies above the content.
 struct FilledPage: View {
     private let shape = RoundedRectangle(cornerRadius: 28)

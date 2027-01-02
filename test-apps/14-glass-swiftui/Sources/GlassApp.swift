@@ -21,6 +21,7 @@ struct GlassApp: App {
             case "controls-on-glass": ControlsOnGlassPage()
             case "grays-on-materials": GraysOnMaterialsPage()
             case "beyond-safe-area": BeyondSafeAreaPage()
+            case "light-tints": LightTintsPage()
             case "faded": FadedPage()
             case "masked": MaskedPage()
             case "bar-picker": BarPickerPage()
