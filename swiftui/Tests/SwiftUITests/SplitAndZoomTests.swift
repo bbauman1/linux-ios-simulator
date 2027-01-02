@@ -199,6 +199,12 @@ import Testing
         func collect(_ node: RenderNode) { if node.frame.height == 100, node.opacity > 0, node.opacity < 1 { opacities.append(node.opacity) }; node.children.forEach(collect) }
         collect(host.render())
         #expect(opacities.count == 1)
+        // The curve runs while a row comes in, so that one more than half out of a slow start has nearly left.
+        let shown = opacities.first ?? 0
+        let eased = phone(ScrollView { VStack(spacing: 0) { ForEach(0..<30) { row in Text("Row \(row)").frame(height: 100).scrollTransition(.interactive(timingCurve: .easeIn)) { $0.opacity($1.isIdentity ? 1 : 0) } } } })
+        opacities = []
+        collect(eased.render())
+        #expect(opacities.count == 1 && abs(opacities[0] - UnitCurve.easeIn.value(at: shown)) < 0.001)
     }
     private struct Commanded: App {
         init() {}
