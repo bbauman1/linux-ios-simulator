@@ -534,7 +534,9 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
     }
   }
   [self simSetActive:YES];
-  // As at Apple, the first layout comes before anything that a timer or a queue does.
+  // As at Apple, the first layout comes before anything that a timer or a queue does, and after the blocks that the run loop was given.
+  void (*blocks)(void) = dlsym(RTLD_DEFAULT, "SIMCombineBeforeFirstLayout");
+  if (blocks) blocks();
   Layout();
 }
 - (void)simSetActive:(BOOL)active {

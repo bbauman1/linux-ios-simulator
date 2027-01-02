@@ -202,7 +202,11 @@ ENUM_MACROS = """
 #undef _GS_NAMED_ENUM
 #define _GS_NAMED_ENUM(ty, name) enum __attribute__((enum_extensibility(open))) name : ty name; enum name : ty
 #define NS_ENUM(...) _GS_GET_ENUM_MACRO(__VA_ARGS__,_GS_NAMED_ENUM,_GS_ANON_ENUM)(__VA_ARGS__)
+#ifdef __cplusplus  // As with Apple: in C++ they are plain numbers, which shifts and `|` give.
+#define NS_OPTIONS(ty, name) ty name; enum : ty
+#else
 #define NS_OPTIONS(ty, name) enum __attribute__((flag_enum,enum_extensibility(open))) name : ty name; enum name : ty
+#endif
 """
 
 # Types whose values GNUstep declares away from the typedef: (header, type, how the value names start).

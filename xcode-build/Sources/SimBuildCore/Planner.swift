@@ -836,11 +836,13 @@ public final class Planner {
                     arguments += brought.sorted().flatMap { ["-Xfrontend", "-import-module", "-Xfrontend", $0] }
                 }
                 // SwiftUI brings UIKit along, and Swift finds members through the imports of a module's other files. So files without
-                // either import can use these.
-                if simulatorModules.contains(where: { $0.contains("/UIKit.swiftmodule") }),
-                   sources.contains(where: { notes.isTrue("uses UIKit without an import", about: $0) { $0.contains(#/\bui(Color|Image):|NSAttributedString\.DocumentType|\#Preview[^{]*\{[^{}]*\breturn\b/#) && !ImportReport.imports("UIKit", $0) } }),
-                   sources.contains(where: { notes.isTrue("imports SwiftUI", about: $0) { ImportReport.imports("SwiftUI", $0) } }) {
-                    arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "UIKit"]
+                // either import can use these. A file with Core Text alone gives its functions UIKit's fonts.
+                if simulatorModules.contains(where: { $0.contains("/UIKit.swiftmodule") }) {
+                    let some = { (name: String) in sources.contains { notes.isTrue("imports " + name, about: $0) { ImportReport.imports(name, $0) } } }
+                    let alone = sources.contains { notes.isTrue("uses UIKit without an import", about: $0) {
+                        $0.contains(#/\bui(Color|Image):|NSAttributedString\.DocumentType|\#Preview[^{]*\{[^{}]*\breturn\b/#) && !ImportReport.imports("UIKit", $0) } }
+                    let fonts = sources.contains { notes.isTrue("has Core Text without UIKit", about: $0) { ImportReport.imports("CoreText", $0) && !ImportReport.imports("UIKit", $0) } }
+                    if alone && some("SwiftUI") || fonts && some("UIKit") { arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "UIKit"] }
                 }
                 // UIKit and SwiftUI bring Metal along on Apple, through QuartzCore. Only code that uses it has to load it here.
                 if sources.contains(where: { notes.isTrue("names Metal", about: $0) { $0.contains("MTL") || $0.contains("CAMetal") } }), simulatorModules.contains(where: { $0.contains("/_Metal_UIKit.swiftmodule") }) {
