@@ -382,6 +382,7 @@ extension MKMapViewDelegate {
       let view = delegate?.mapView(self, viewFor: annotation)
         ?? (annotation is MKUserLocation ? MKUserLocationView(annotation: annotation, reuseIdentifier: nil) : dequeueReusableAnnotationView(withIdentifier: standard, for: annotation))
       view.annotation = annotation
+      (view as? MKMarkerAnnotationView)?.takeAppearance()
       view.accessibilityLabel = annotation.heading; view.isAccessibilityElement = annotation.heading != nil
       views[ObjectIdentifier(annotation)] = view
       insertSubview(view, belowSubview: credit)

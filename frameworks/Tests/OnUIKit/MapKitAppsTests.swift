@@ -74,6 +74,9 @@ func picture(_ done: @escaping (UIImage?) -> Void) {
   relay.next = silent; let other = MKPointAnnotation(); other.coordinate = .init(latitude: 41, longitude: 12); map.addAnnotation(other); map.layoutIfNeeded()
   same((map.view(for: other) as? BalloonView)?.glyphText, "B", "a delegate without the method gives way")
   same(StyledView(annotation: stop, reuseIdentifier: nil, style: 3).style, 3, "an initializer of its own")
+  MKMarkerAnnotationView.appearance().markerTintColor = .purple; defer { MKMarkerAnnotationView.appearance().markerTintColor = nil }
+  let plain = MKMapView(frame: map.frame), own = MKPointAnnotation(coordinate: stop.coordinate); plain.addAnnotation(own)
+  same((plain.view(for: own) as? MKMarkerAnnotationView)?.markerTintColor, .purple, "a marker takes the app's appearance")
   let fresh = map.fresh(PriceView.self); check(fresh.label.superview === fresh && fresh.reuseIdentifier == "fresh", "made from a class that was handed over")
   let all: [MKAnnotation] = [stop, other]; same(all.subtracted([stop]).count, 1, "any annotations"); same([stop].subtracted([stop]).count, 0, "one kind of them")
   let shape: MKOverlay = MKCircle(center: .init(), radius: 5); check(shape.isKind(of: MKCircle.self) && !shape.isKind(of: MKPolygon.self), "kinds")

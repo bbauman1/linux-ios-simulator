@@ -527,6 +527,28 @@ private final class Halo: UIView {
   open var glyphText: String? { didSet { setNeedsDisplay() } }
   open var glyphImage: UIImage? { didSet { setNeedsDisplay() } }
   open var selectedGlyphImage: UIImage?, animatesWhenAdded = false
+  /// What an app set on `appearance()` of a class. Markers on a map take it where they have no value of their own.
+  private static var samples: [ObjectIdentifier: MKMarkerAnnotationView] = [:]
+  private static func sample() -> MKMarkerAnnotationView {
+    if let known = samples[ObjectIdentifier(self)] { return known }
+    let new = _simMake(self, annotation: nil, reuseIdentifier: nil); samples[ObjectIdentifier(self)] = new; return new
+  }
+#if SIM_OBJC_RUNTIME
+  public override class func appearance() -> Self { sample() as! Self }
+#else
+  public static func appearance() -> Self { sample() as! Self }
+#endif
+  final func takeAppearance() {
+    var type: AnyClass? = Self.self
+    while !Self.samples.isEmpty, let t = type {
+      if let s = Self.samples[ObjectIdentifier(t)], s !== self {
+        if markerTintColor == nil { markerTintColor = s.markerTintColor }
+        if glyphTintColor == nil { glyphTintColor = s.glyphTintColor }
+        if glyphText == nil, glyphImage == nil { glyphText = s.glyphText; glyphImage = s.glyphImage }
+      }
+      type = t.superclass()
+    }
+  }
   open var titleVisibility = MKFeatureVisibility.adaptive, subtitleVisibility = MKFeatureVisibility.adaptive
   public required init(annotation: (any MKAnnotation)?, reuseIdentifier: String?) {
     super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
