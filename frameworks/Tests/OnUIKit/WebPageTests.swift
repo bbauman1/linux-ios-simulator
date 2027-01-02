@@ -8,8 +8,24 @@ import _WebKit_SwiftUI
 @MainActor private struct Refusing: WebPage.NavigationDeciding {
   mutating func decidePolicy(for action: WebPage.NavigationAction, preferences: inout WebPage.NavigationPreferences) async -> WKNavigationActionPolicy { action.request.url?.path == "/no" ? .cancel : .allow }
 }
+private final class OwnWebView: WKWebView {
+  var seen = ""
+  override init(frame: CGRect, configuration: WKWebViewConfiguration) { super.init(frame: frame, configuration: configuration); seen = configuration.applicationNameForUserAgent ?? "" }
+  required init?(coder: NSCoder) { fatalError() }
+}
+extension WKWebView {
+  class func named(_ name: String) -> WKWebView {
+    let c = WKWebViewConfiguration(); c.applicationNameForUserAgent = name
+    return self.init(frame: CGRect(x: 0, y: 0, width: 9, height: 9), configuration: c)
+  }
+}
 @main struct WebPageTests {
   @MainActor static func main() async throws {
+    // Made from the class, as libraries do
+    let own = OwnWebView.named("own"), plain = WKWebView.named("plain")
+    same((own as? OwnWebView)?.seen, "own", "a subclass's own initializer"); same(own.configuration.applicationNameForUserAgent, "own", "its configuration")
+    same(plain.configuration.applicationNameForUserAgent, "plain", "configuration"); same(plain.frame.width, 9, "frame")
+    check(WKWebView(frame: .zero).configuration.applicationNameForUserAgent != "plain", "the next one has its own")
     let page = WebPage(navigationDecider: Refusing())
     var events: [WebPage.NavigationEvent] = []
     let base = URL(string: "http://example.com/one")!
