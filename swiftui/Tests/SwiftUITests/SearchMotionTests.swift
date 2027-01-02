@@ -74,3 +74,13 @@ extension SearchMotionTests {
         #expect(rows[1].origin.x - rows[0].origin.x > 20)
     }
 }
+private struct EmptySongs: View {
+    var body: some View { VStack { Text("None"); List { ForEach(0..<0, id: \.self) { Text("Song \($0)") } } } }
+}
+extension SearchMotionTests {
+    @Test func aListWithoutRowsIsAsWideAsTheScreen() throws {
+        let h = phone(EmptySongs(), ios: 18)
+        func width(_ e: AccessibilityElement) -> Double? { e.role == "scrollView" ? e.frame[2] : (e.children ?? []).lazy.compactMap(width).first }
+        #expect(width(h.accessibilityTree()) == Double(h.size.width))
+    }
+}

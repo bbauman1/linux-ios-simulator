@@ -560,6 +560,8 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
             let endsLow = usesGlass && groups.last?.footers.isEmpty == false
             let extents = SectionExtent.chain(groups.map { ($0.id, !$0.headers.isEmpty) }, stuck)
             VStack(alignment: .leading, spacing: 0) {
+                // A list without rows is as wide as any other, so that it can be found and pulled down.
+                if groups.isEmpty { Color.clear.frame(height: 0) }
                 ForEach(groups) { group in
                     let extent = extents[group.id] ?? SectionExtent(), isFirst = group.id == groups.first?.id
                     let margins = (group.rows.first ?? group.headers.first ?? group.footers.first)?.traits.list.sectionMargins ?? [:], own = isInset ? side : 0
