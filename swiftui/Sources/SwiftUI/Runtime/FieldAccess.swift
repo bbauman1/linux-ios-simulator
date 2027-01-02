@@ -89,7 +89,11 @@ enum FieldAccess {
         var found = Comparing(asItself: asItself, asEquatable: asEquatable,
                               castsToItself: !Conformances.rulesOut(valueOf: type, (any ViewValueComparable).self),
                               castsToEquatable: !Conformances.rulesOut(valueOf: type, (any Equatable).self), hasOwnType: hasOwnType)
-        if asEquatable != nil {
+        // As on iOS, the `==` of a view counts only if the view holds references or has `.equatable()`. Otherwise its parts are compared.
+        if asEquatable != nil, isPlain(type), type is any View.Type, !(type is any ComparedView.Type) {
+            found.asEquatable = nil
+            found.castsToEquatable = false
+        } else if asEquatable != nil {
             let name = _typeName(type)
             found.isSystemValue = ["Swift.", "SwiftUI.", "Foundation.", "FoundationEssentials."].contains(where: name.hasPrefix) && !name.contains("<")
         }
@@ -100,6 +104,11 @@ enum FieldAccess {
         }
         cache.comparing[ObjectIdentifier(type)] = found
         return found
+    }
+    /// Whether values of the type hold no references.
+    private static func isPlain(_ type: Any.Type) -> Bool {
+        func isPlain<T>(_: T.Type) -> Bool { _isPOD(T.self) }
+        return _openExistential(type, do: isPlain)
     }
     static func isStruct(_ type: Any.Type) -> Bool { runtimeMetadataKind(type) == 0x200 }
 
@@ -191,6 +200,11 @@ private func memoryMatches(_ type: Any.Type, _ a: UnsafeRawPointer, _ b: UnsafeR
 
 /// What the view's own `==` says.
 func equatableMatch<V>(_ a: V, _ b: V) -> Bool { (a as! any Equatable).matches(b) }
+
+/// A view that is always compared with its `==`.
+protocol ComparedView {}
+extension EquatableView: ComparedView {}
+
 extension Equatable {
     fileprivate func matches(_ other: Any) -> Bool { (other as? Self) == self }
 }
