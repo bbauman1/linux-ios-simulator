@@ -712,12 +712,12 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
   if ((self = [super init])) { _presentedViewController = p; _presentingViewController = b; }
   return self;
 }
-- (CGSize)preferredContentSize { return _presentedViewController.preferredContentSize; }
-- (void)preferredContentSizeDidChangeForChildContentContainer:(id<UIContentContainer>)c {}
-- (CGSize)sizeForChildContentContainer:(id<UIContentContainer>)c withParentContainerSize:(CGSize)s { return s; }
-- (void)systemLayoutFittingSizeDidChangeForChildContentContainer:(id<UIContentContainer>)c {}
 - (void)viewWillTransitionToSize:(CGSize)s withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)c {}
 - (void)willTransitionToTraitCollection:(UITraitCollection *)t withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)c {}
+- (CGSize)preferredContentSize { return _presentedViewController.preferredContentSize; }
+- (void)preferredContentSizeDidChangeForChildContentContainer:(id<UIContentContainer>)c { [self.containerView setNeedsLayout]; }
+- (CGSize)sizeForChildContentContainer:(id<UIContentContainer>)c withParentContainerSize:(CGSize)s { return s; }
+- (void)systemLayoutFittingSizeDidChangeForChildContentContainer:(id<UIContentContainer>)c {}
 - (UIModalPresentationStyle)presentationStyle { return _presentedViewController.modalPresentationStyle; }
 - (UITraitOverrides *)traitOverrides { return self.presentedViewController.traitOverrides; }
 - (void)setOverrideTraitCollection:(UITraitCollection *)t {
@@ -1112,6 +1112,7 @@ static __weak UIViewController *SIMWaited;
       return;
     }
     [c dismissalTransitionDidEnd:YES];
+    root.simPresentation = nil; root.simInTransition = NO;  // what runs as the page's views leave, such as SwiftUI's onDisappear, may present the next page
     [p.stage removeFromSuperview];
     if (p.popover) {
       vc.view.layer.mask = nil; vc.view.simBarInsets = UIEdgeInsetsZero;
@@ -1123,8 +1124,7 @@ static __weak UIViewController *SIMWaited;
     vc.simPresenter = nil;
     if (vc.modalPresentationStyle == UIModalPresentationCustom) vc.simController = nil;
     c.simPresentation = nil;
-    root.simPresentation = nil;
-    vc.simInTransition = root.simInTransition = NO;
+    vc.simInTransition = NO;
     [vc simEndDisappear];
     if (covers) [root simEndAppear];
     if ([animator respondsToSelector:@selector(animationEnded:)]) [animator animationEnded:f];

@@ -1,18 +1,17 @@
 @_spi(Host) import SwiftUI
 import UIKit
-// `navigationTitle`, `toolbar` and their relatives inside a page that a UINavigationController shows.
+// `navigationTitle`, `toolbar` and their relatives inside a page that a UINavigationController shows. PageInBar has its links, and hides the bar.
 
 /// Only changes what the views ask for, so that the page's own settings stay.
 @MainActor struct HostedBarItems {
     private var views: [HostView] = [], kinds: [String] = []
-    private var title: String?, isHidden = false, hidesBack = false, isLarge: Bool?
+    private var title: String?, hidesBack = false, isLarge: Bool?
 
     mutating func show(_ bar: HostedBar, on page: UIViewController, environment: HostView) {
         // On iOS the title also names the page, as for a tab.
         if bar.title != title { title = bar.title; page.navigationItem.title = bar.title }
         if bar.isLarge != isLarge { isLarge = bar.isLarge; page.navigationItem.largeTitleDisplayMode = bar.isLarge.map { $0 ? .always : .never } ?? .automatic }
         if bar.hidesBack != hidesBack { hidesBack = bar.hidesBack; page.navigationItem.hidesBackButton = bar.hidesBack }
-        if bar.isHidden != isHidden { isHidden = bar.isHidden; page.navigationController?.setNavigationBarHidden(bar.isHidden, animated: false) }
 
         // The same buttons with other contents keep their views, and with them their state.
         let new = bar.items.map { "\($0.side)\($0.isFlexibleSpace)" }

@@ -64,6 +64,13 @@ private let lock = NSLock()
     var on = DarwinBoolean(false); _ = MusicPlayerIsPlaying(p!, &on); check(on.boolValue, "still playing"); _ = MusicPlayerStop(p!); _ = MusicPlayerIsPlaying(p!, &on); check(!on.boolValue, "stopped")
     let all = lock.withLock { heard }; same(all.map { [$0.1.first! & 0xF0, $0.1[1]] }, [[0x90, 60], [0x80, 60], [0x90, 64], [0x80, 64]], "on and off in turn"); if all.count == 4 { let gap = all[2].0 - all[0].0; check(gap > 0.2 && gap < 0.6, "a quarter of a second: \(gap)") }
     _ = DisposeMusicPlayer(p!)
+    // The end of a track repeats: a beat, twice more
+    lock.withLock { heard = [] }; let round = new(), u = track(round); note(u, 0, 50, 0.1); note(u, 0.5, 51, 0.1); var length = 1.0, loop = MusicTrackLoopInfo(loopDuration: 0.5, numberOfLoops: 3); same(MusicTrackSetDestMIDIEndpoint(u, destination), 0, "its endpoint")
+    same(MusicTrackSetProperty(u, kSequenceTrackProperty_TrackLength, &length, 8), 0, "its length"); same(MusicTrackSetProperty(u, kSequenceTrackProperty_LoopInfo, &loop, UInt32(MemoryLayout<MusicTrackLoopInfo>.size)), 0, "its loop")
+    var q: MusicPlayer?; _ = NewMusicPlayer(&q); _ = MusicPlayerSetSequence(q!, round); same(MusicPlayerStart(q!), 0, "starts"); usleep(1_300_000); _ = MusicPlayerStop(q!); same(lock.withLock { heard.filter { $0.1[0] & 0xF0 == 0x90 }.map { $0.1[1] } }, [50, 51, 51, 51], "its last half beat is heard three times"); _ = DisposeMusicPlayer(q!)
+    // Eight tracks of 4000 notes cost next to nothing between their notes.
+    let long = new(); for _ in 0..<8 { let one = track(long); for i in 0..<4000 { note(one, Double(i) + 2, 60, 0.5) } }
+    _ = NewMusicPlayer(&q); _ = MusicPlayerSetSequence(q!, long); _ = MusicPlayerStart(q!); let before = clock(); usleep(500_000); let cost = Double(clock() - before) / Double(CLOCKS_PER_SEC); _ = MusicPlayerStop(q!); check(cost < 0.25, "half a second of long music took \(cost) s"); _ = DisposeMusicPlayer(q!)
   }
   static func parameters() {
     let cutoff = AUParameterTree.createParameter(withIdentifier: "cutoff", name: "Cutoff", address: 7, min: 10, max: 1000, unit: .hertz, unitName: nil, flags: [.flag_IsReadable, .flag_IsWritable], valueStrings: nil, dependentParameters: nil)

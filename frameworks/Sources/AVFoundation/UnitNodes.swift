@@ -37,7 +37,8 @@ final class Host: @unchecked Sendable {
     AudioUnitUninitialize(unit); put(kAudioUnitProperty_MaximumFramesPerSlice, kAudioUnitScope_Global, 0, UInt32(1 << 18)); put(kAudioUnitProperty_StreamFormat, kAudioUnitScope_Output, UInt32(bus), Self.floats(rate, channels))
     for (i, link) in links.enumerated() {
       if let link { put(kAudioUnitProperty_StreamFormat, kAudioUnitScope_Input, UInt32(i), Self.floats(rate, link.from.width(link.bus))) }
-      put(kAudioUnitProperty_SetRenderCallback, kAudioUnitScope_Input, UInt32(i), AURenderCallbackStruct(inputProc: link == nil ? nil : { user, _, _, element, frames, list in Unmanaged<Host>.fromOpaque(user).takeUnretainedValue().give(element, Int(frames), list) }, inputProcRefCon: Unmanaged.passUnretained(self).toOpaque()))
+      let ask: AURenderCallback = { user, _, _, element, frames, list in Unmanaged<Host>.fromOpaque(user).takeUnretainedValue().give(element, Int(frames), list) }
+      put(kAudioUnitProperty_SetRenderCallback, kAudioUnitScope_Input, UInt32(i), AURenderCallbackStruct(inputProc: link == nil ? nil : ask, inputProcRefCon: Unmanaged.passUnretained(self).toOpaque()))
     }
     // An effect has one format for both sides; the block takes over whatever comes out.
     AudioUnitInitialize(unit)

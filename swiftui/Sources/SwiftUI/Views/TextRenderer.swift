@@ -194,7 +194,7 @@ extension Text {
     var onChange: (() -> Void)?
     nonisolated init() {}
     var value: [Text.LayoutKey.AnchoredLayout] {
-        order.compactMap { id in entries[id].map { .init(origin: Anchor(value: $0.frame.origin, moved: { $0 + $1 }), layout: $0.layout) } }
+        order.compactMap { id in entries[id].map { .init(origin: Anchor(value: $0.frame.origin, tilt: nil, moved: { $0 + $1 }, tilted: { $0.applying($1.values) }), layout: $0.layout) } }
     }
     func add(_ item: TextItem, _ frame: CGRect, _ host: ViewHost) {
         pass.append(item.id)

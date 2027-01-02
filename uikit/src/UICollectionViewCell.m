@@ -50,6 +50,7 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
   UIView *_plate;  // what backgroundConfiguration draws
   BOOL _stale, _rounded;
 }
+- (void)dragStateDidChange:(UICollectionViewCellDragState)s {}
 - (void)simSetUp {
   _stale = _automaticallyUpdatesContentConfiguration = _automaticallyUpdatesBackgroundConfiguration = YES;
   _contentView = [[SIMCellContent alloc] initWithFrame:self.bounds];

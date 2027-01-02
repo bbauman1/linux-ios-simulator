@@ -201,11 +201,19 @@ typedef NS_ENUM(NSInteger, UIBarButtonItemAxisBehavior) { UIBarButtonItemAxisBeh
 - (void)setNeedsUpdateOfVerticalBarBehavior;
 @property(nonatomic, readonly, nullable) UIViewController *childViewControllerForPreferredVerticalBarBehavior NS_SWIFT_NAME(childForPreferredVerticalBarBehavior);
 @end
+@interface UINavigationController (UIVerticalBar)
+- (void)setNeedsUpdateOfVerticalBarConfiguration;
+@end
 typedef NS_ENUM(NSInteger, UIBarButtonItemVisibilityPriority) { UIBarButtonItemVisibilityPriorityAutomatic, UIBarButtonItemVisibilityPriorityLow, UIBarButtonItemVisibilityPriorityHigh } NS_SWIFT_NAME(UIBarButtonItem.VisibilityPriority);
 @interface UIBarButtonItem (UIVerticalBar)
 @property(nonatomic) UIBarButtonItemAxisBehavior axisBehavior;
 /// Which items go into the overflow menu first. Kept for the app: our bars have no such menu.
 @property(nonatomic) UIBarButtonItemVisibilityPriority visibilityPriority;
+@end
+typedef NS_ENUM(NSInteger, UIBarContainerBehavior) { UIBarContainerBehaviorAutomatic, UIBarContainerBehaviorLocal };
+@interface UINavigationController (UIBarContainerBehavior)
+/// Kept for the app. Every navigation controller here draws a bar of its own, which is what `local` asks for.
+@property(nonatomic) UIBarContainerBehavior barContainerBehavior;
 @end
 
 #pragma mark Parts of a view to lay out in
@@ -220,6 +228,16 @@ typedef NS_ENUM(NSInteger, UIViewLayoutRegionAdaptivityAxis) { UIViewLayoutRegio
 - (UILayoutGuide *)layoutGuideForLayoutRegion:(UIViewLayoutRegion *)layoutRegion;
 - (UIEdgeInsets)edgeInsetsForLayoutRegion:(UIViewLayoutRegion *)layoutRegion;
 - (NSDirectionalEdgeInsets)directionalEdgeInsetsForLayoutRegion:(UIViewLayoutRegion *)layoutRegion;
+@end
+
+#pragma mark What text comes from
+@interface UITextInputContext : NSObject
+/// nil while nothing takes text.
++ (nullable instancetype)currentInputContext NS_SWIFT_NAME(current());
+/// A Mac's keyboard types here, but as on a phone without one, the keys on the screen are shown.
+@property(nonatomic, getter=isPencilInputExpected) BOOL pencilInputExpected;
+@property(nonatomic, getter=isDictationInputExpected) BOOL dictationInputExpected;
+@property(nonatomic, getter=isHardwareKeyboardInputExpected) BOOL hardwareKeyboardInputExpected;
 @end
 
 #pragma mark Notification settings before UserNotifications
