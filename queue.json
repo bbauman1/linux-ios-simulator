@@ -109,6 +109,14 @@
    "title": "Scheduled releases again, and none without support for Objective-C",
    "body": "Releases are built every six hours again when main has changed. They were off for the launch.\n\nA release is now held back when the package for apps with Objective-C fails. Before, it went out without that package, and such apps would have stopped working after an update.",
    "since": 1798858982.4736094
+  },
+  {
+   "pr": 1000280,
+   "branch": "telegram/signal-build",
+   "sha": "063752244dae022f497ca6a5a525e36ea79d6f19",
+   "title": "Run a large messaging app in Swift and Objective-C unedited",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_[Project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95STegUK63A1L2vCjuEvWKA)_\n\nWhat a large open source messaging app, written in Swift and Objective-C, needed to build unedited and open on Linux. It was run with the network cut off, up to the page that asks for a phone number.\n\nIn UIKit, for every app:\n\n- Points, sizes and rectangles arrive whole when an app observes a view's `bounds`, `center`, `contentOffset` or `transform`. GNUstep's observing garbled them.\n- Delegates that an app hides by overriding the `delegate` getter are still asked.\n- Sheets know their width while their heights are worked out, and settle on the right height after opening.\n- A scroll offset that is no longer possible is put right when the size changes.\n- Pictures in a catalog with one language direction are found, and mirrored for the other.\n- The app's language is found by its parts, so `en-US` finds `en`.\n- Windows made for a scene don't go through `init(frame:)`. A text field's first subview has Apple's name. Style fonts at the standard size can be scaled.\n\nIn the compiler's overlay and the build tool:\n\n- C headers of packages see `TARGET_OS_IOS` and the others before any header is read, as with Apple's Clang.\n- C functions with `__nonnull` in Apple's style take optional pointers in Swift, as they do there.\n- `CoreFoundation.h` and `Foundation.h` can be read as Clang modules in either order. The missing `NS_AVAILABLE_IOS` names are there.\n- Foundation: `NSURL`'s parts are optional, `NSData(bytes:length:)` takes an optional pointer, `NSUUID` takes and gives bytes as `UInt8`, `Scanner.scanHexInt64`, `NSDecimalNumber(value:)` for every integer, `NSData` is `DataProtocol`, `fseeko` and `ftello` with Apple's `off_t`.\n- `CGFloat` no longer has an `abs` that hides the free function.\n- `CNContactsUserDefaults` for Objective-C, and more font traits.\n- simbuild: Objective-C package targets with resources get `SWIFTPM_MODULE_BUNDLE`. A script phase that calls Mac-only tools through one of the project's own script files is recognized. Objective-C libraries that only have headers get a stand-in that does nothing, and projects can bring their own libraries with `SIM_LIBRARIES`.\n- Linking keeps each library once, which large apps need.\n- Spatial is built before SwiftUI, because 3D charts need it. Without that, a fresh machine couldn't build the part for Objective-C apps.\n\nCalls and payments of that app can't work, because their libraries are only given out compiled for Apple's systems.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sXAkq4uJ9ZD1UMv7d",
+   "since": 1798859493.725924
   }
  ],
  "refused": {
@@ -135,8 +143,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798859487.0149207,
-  "beat": 1798859487.014921
+  "since": 1798859496.8637612,
+  "beat": 1798859496.8637614
  },
  "limit": 8,
  "runs": [
@@ -462,7 +470,7 @@
   1000268,
   1000258
  ],
- "last": 1000279,
+ "last": 1000280,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
