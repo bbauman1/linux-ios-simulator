@@ -161,7 +161,7 @@ public enum MLModelStructure: Sendable {
     }
     public static func load(contentsOf url: URL) async throws -> MLModelStructure { try await load(asset: MLModelAsset(url: url)) }
     public static func load(asset: MLModelAsset) async throws -> MLModelStructure { try asset.runner(nil).structure() }
-    public static func load(contentsOf url: URL, completionHandler: @escaping @Sendable (Result<MLModelStructure, any Error>) -> Void) { DispatchQueue.global().async { completionHandler(Result { try MLModelAsset(url: url).runner(nil).structure() }) } }
+    @preconcurrency public static func load(contentsOf url: URL, completionHandler: @escaping @Sendable (Result<MLModelStructure, any Error>) -> Void) { DispatchQueue.global().async { completionHandler(Result { try MLModelAsset(url: url).runner(nil).structure() }) } }
 }
 /// Where the parts of a model run, which is always the processor here
 open class MLComputePlan: NSObject, @unchecked Sendable {

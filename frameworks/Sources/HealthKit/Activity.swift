@@ -190,7 +190,7 @@ open class HKWorkoutRouteQuery: HKQuery, @unchecked Sendable {
 }
 open class HKHeartbeatSeriesQuery: HKQuery, @unchecked Sendable {
   private let series: HKHeartbeatSeriesSample, handler: @Sendable (HKHeartbeatSeriesQuery, TimeInterval, Bool, Bool, (any Error)?) -> Void
-  public init(heartbeatSeries: HKHeartbeatSeriesSample, dataHandler: @escaping @Sendable (HKHeartbeatSeriesQuery, TimeInterval, Bool, Bool, (any Error)?) -> Void) { series = heartbeatSeries; handler = dataHandler; super.init([heartbeatSeries.sampleType], nil) }
+  @preconcurrency public init(heartbeatSeries: HKHeartbeatSeriesSample, dataHandler: @escaping @Sendable (HKHeartbeatSeriesQuery, TimeInterval, Bool, Bool, (any Error)?) -> Void) { series = heartbeatSeries; handler = dataHandler; super.init([heartbeatSeries.sampleType], nil) }
   override func first() { for (i, row) in series.rows.enumerated() { handler(self, row[0], row[1] == 1, i == series.rows.count - 1, nil) } }
 }
 /// The points of one series, one after the other.

@@ -297,7 +297,7 @@ open class MLModel: NSObject, @unchecked Sendable {
     init(_ runner: Runner, _ configuration: MLModelConfiguration, _ source: [UInt8]? = nil) { self.runner = runner; self.configuration = configuration; self.source = source }
     public convenience init(contentsOf url: URL) throws { try self.init(contentsOf: url, configuration: MLModelConfiguration()) }
     open class func load(contentsOf url: URL, configuration: MLModelConfiguration = MLModelConfiguration()) async throws -> MLModel { try MLModel(contentsOf: url, configuration: configuration) }
-    open class func load(contentsOf url: URL, configuration: MLModelConfiguration = MLModelConfiguration(), completionHandler handler: @escaping @Sendable (Result<MLModel, any Error>) -> Void) {
+    @preconcurrency open class func load(contentsOf url: URL, configuration: MLModelConfiguration = MLModelConfiguration(), completionHandler handler: @escaping @Sendable (Result<MLModel, any Error>) -> Void) {
         DispatchQueue.global().async { handler(Result { try MLModel(contentsOf: url, configuration: configuration) }) }
     }
 

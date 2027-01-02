@@ -54,7 +54,7 @@ final class KernelProgram: @unchecked Sendable {
     lock.lock(); defer { lock.unlock() }
     if let known = libraries[data] { return known }
     guard let device else { throw KernelError(text: "There is no Metal device.") }
-    let new = try data.withUnsafeBytes { try device.makeLibrary(data: DispatchData(bytes: $0) as __DispatchData) }
+    let new = try data.withUnsafeBytes { try device.makeLibrary(data: DispatchData(bytes: $0)) }
     libraries[data] = new; return new
   }
   static func compiled(_ source: String) throws -> any MTLLibrary {

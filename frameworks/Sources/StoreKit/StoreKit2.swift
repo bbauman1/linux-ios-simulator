@@ -151,7 +151,7 @@ public struct Product: Identifiable, Hashable, Sendable {
     public static func introductoryOfferEligibility(compactJWS: String) -> Self { .init(kind: .other) }
     public static func winBackOffer(_ offer: SubscriptionOffer) -> Self { .init(kind: .other) }
     public static func billingPlanType(_ type: SubscriptionInfo.BillingPlanType) -> Self { .init(kind: .other) }
-    public static func onStorefrontChange(shouldContinuePurchase: @escaping @Sendable (Storefront) -> Bool) -> Self { .init(kind: .other) }
+    @preconcurrency public static func onStorefrontChange(shouldContinuePurchase: @escaping @Sendable (Storefront) -> Bool) -> Self { .init(kind: .other) }
     public static func custom(key: String, value: String) -> Self { .init(kind: .other) }
     public static func custom(key: String, value: Double) -> Self { .init(kind: .other) }
     public static func custom(key: String, value: Bool) -> Self { .init(kind: .other) }
