@@ -1,4 +1,5 @@
 // EAGL and GLKit over EGL. Mesa's surfaceless platform needs neither a GPU nor a display.
+#import <CoreFoundation/CoreFoundation.h>
 #import <GLKit/GLKit.h>
 #include <EGL/egl.h>
 #include <EGL/eglext.h>

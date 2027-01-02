@@ -335,7 +335,19 @@ final class PackageLoader {
             }
         }
         guard let result = Self.recorded(in: scratch) else { throw SimBuildError("cannot read \(state)") }
+        try Self.showPackages(of: scratch, in: options.locations.packages)
         return result.map { ($0.identity, $0.path) }
+    }
+
+    /// Xcode keeps the packages right in `SourcePackages`, where plugins that collect licenses look for them.
+    static func showPackages(of scratch: String, in folder: String) throws {
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        for name in ["workspace-state.json", "checkouts"] {
+            let link = folder.appending(path: name), target = scratch.appending(path: name)
+            if (try? FileManager.default.destinationOfSymbolicLink(atPath: link)) == target { continue }
+            try? FileManager.default.removeItem(atPath: link)
+            try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: target)
+        }
     }
 
     /// The packages that SwiftPM wrote down: its checkouts, and folders that another package names by path.
@@ -509,9 +521,11 @@ final class PackageLoader {
         // Firebase Crashlytics has its source, but works only with Apple's kernel. Its stand-in replaces it like that of a compiled library.
         if kind == .packageModule, name.hasPrefix("Firebase"), options.toolchain.modulePathsWhenImported[name] != nil { kind = .binary }
 
-        // So does KSCrash, all but its Swift parts. It reads other threads' registers and the kernel's list of images.
-        let isCrashReporter = kind == .packageModule && identity == "kscrash" && options.toolchain.objcInterop
-            && targetDirectory(name, type: type, json, directory).map { root in !Files.walk(root, skip: { _ in false }).contains { $0.hasSuffix(".swift") } } == true
+        // So do KSCrash, all but its Swift parts, and PLCrashReporter. They read other threads' registers and the kernel's list of images.
+        let isCrashReporter = kind == .packageModule && ["kscrash", "plcrashreporter"].contains(identity) && options.toolchain.objcInterop
+            && targetDirectory(name, type: type, json, directory).map { root in
+                !Files.walk(root, skip: { _ in false }).contains { $0.hasSuffix(".swift") && !$0.lastPathComponent.hasPrefix("Package") }
+            } == true
 
         let toolsVersion = Self.toolsVersion(package)
         let languages = package["swiftLanguageVersions"] as? [String] ?? []
@@ -619,6 +633,8 @@ final class PackageLoader {
         if let standIn {
             if standIn.library.systemLibraries.isEmpty { graph.diagnostics.warn(isCrashReporter ? "package target '\(name)' \(standIn.reason), so it gets a stand-in with its names that does nothing" : "package target '\(name)' is only available compiled, so it gets a stand-in with its names that does nothing: \(standIn.reason)", path: directory) }
             addFiles([:], root: root, toolsVersion: toolsVersion, to: target)
+            // A package says nothing about which of its compiled libraries need each other. Their headers and interfaces do.
+            for module in StandIn.imports(in: root) where module != name { pending.append((target, identity, ["target": [module]])) }
         } else if kind == .binary {
             // Some have a stand-in among the toolchain's modules.
             if options.toolchain.modulePathsWhenImported[name] == nil {

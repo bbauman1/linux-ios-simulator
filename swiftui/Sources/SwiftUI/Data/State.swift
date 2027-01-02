@@ -15,7 +15,7 @@ class StateLocationBase: @unchecked Sendable {
         for entry in dependents.values {
             guard let host = entry.node?.host, !told.contains(where: { $0 === host }) else { continue }
             told.append(host)
-            host.willChange(transaction)
+            host.willChange(transaction, for: dependents.values.lazy.compactMap(\.node))
         }
     }
 

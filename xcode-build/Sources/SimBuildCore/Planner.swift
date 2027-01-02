@@ -410,6 +410,7 @@ public final class Planner {
             if model.generatesSwift, target.sources.contains(where: { fileRole($0.path) == .swift }) {
                 let output = layout.derived.appending(path: path.lastPathComponent.deletingPathExtension + "+CoreDataClasses.swift")
                 add("Generate classes for \(path.lastPathComponent)", tool("data-model-classes", (toolchain.objcInterop ? [] : ["--macros"])
+                    + (settings.string("SWIFT_DEFAULT_ACTOR_ISOLATION") == "MainActor" ? ["--nonisolated"] : [])
                     + model.identifiable(in: sources.map(\.path).filter { fileRole($0) == .swift }).flatMap { ["--identifiable", $0] } + ["--output", output, path]),
                     inputs: Files.allFiles(path), outputs: [output])
                 swift.append(output)
@@ -435,7 +436,8 @@ public final class Planner {
         let dependencyKeys = closure(of: key)
         if !key.host {
             output.extraModules = dependencyKeys.reduce(into: []) { $0.formUnion(outputs[$1]?.extraModules ?? []) }
-            for name in toolchain.modulePathsWhenImported.keys where !isLinuxPackage(target) && swift.contains(where: { notes.isTrue("needs " + name, about: $0) { ImportReport.requires(name, $0) } || name == "Darwin" && asksTheSystem($0) }) {
+            let active = conditions(settings).sorted(), asked = active.joined(separator: " ")
+            for name in toolchain.modulePathsWhenImported.keys where !isLinuxPackage(target) && swift.contains(where: { notes.isTrue("needs \(name) with \(asked)", about: $0) { ImportReport.requires(name, $0, conditions: Set(active)) } || name == "Darwin" && asksTheSystem($0) }) {
                 output.extraModules.insert(name)
             }
             // Code for UIKit that can also be built on Linux: next to Foundation, which brings Darwin's C library along, it can't have Linux's.
@@ -482,6 +484,21 @@ public final class Planner {
                 let copy = planCopy(header, to: wrapper.appending(path: "Headers/" + header.lastPathComponent), layout, inputs: [])
                 output.interface.append(copy)
                 swiftHeader = copy
+            }
+            // The headers of a finished library's stand-in may name what its Swift half declares, so for others its module has both, as
+            // Apple's frameworks do. The Swift half itself is compiled against the headers alone.
+            if let header = result.header, target.package != nil, !key.host, !headers.exported.isEmpty,
+               let at = output.clangFlags.firstIndex(where: { $0.hasPrefix("-fmodule-map-file=") }) {
+                let plain = String(output.clangFlags[at].dropFirst("-fmodule-map-file=".count)), folder = plain.deletingLastPathComponent
+                // In a folder of its own: the compiler also reads the map that lies beside the headers, and the two would clash.
+                let whole = layout.intermediates.appending(path: "Whole")
+                let map = try write((readText(plain) ?? "") + "\nmodule \(target.moduleName).Swift {\n  header \"\(header)\"\n  requires objc\n  export *\n}\n",
+                                    whole.appending(path: "module.modulemap"))
+                for name in try FileManager.default.contentsOfDirectory(atPath: folder) where name != "module.modulemap" && !Files.exists(whole.appending(path: name)) {
+                    try FileManager.default.createSymbolicLink(atPath: whole.appending(path: name), withDestinationPath: folder.appending(path: name))
+                }
+                output.clangFlags = ["-I" + whole, "-fmodule-map-file=" + map]
+                output.interface.append(header)
             }
             if let header = result.header, target.package != nil, !key.host, clang.isEmpty {
                 let map = try write("module \(target.moduleName) {\n  header \"\(header)\"\n  requires objc\n  export *\n}\n",
@@ -914,7 +931,7 @@ public final class Planner {
                     arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "UserNotifications"]
                 }
                 // Foundation brings CFNetwork along.
-                if sources.contains(where: { notes.isTrue("needs CFNetwork", about: $0) { $0.contains("CFNetworkCopy") } }), simulatorModules.contains(where: { $0.contains("/CFNetwork.swiftmodule") }) {
+                if sources.contains(where: { notes.isTrue("needs CFNetwork", about: $0) { $0.contains("CFNetworkCopy") || $0.contains(#/\bCFHTTP(?:Message|Authentication)/#) } }), simulatorModules.contains(where: { $0.contains("/CFNetwork.swiftmodule") }) {
                     arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "CFNetwork"]
                 }
                 // What Linux's XCTest lacks, such as XCTAttachment
@@ -1165,7 +1182,11 @@ public final class Planner {
         let level = settings.string("GCC_OPTIMIZATION_LEVEL")
         arguments.append("-O" + (level.isEmpty ? "s" : level))
         let standard = settings.string(isCxx ? "CLANG_CXX_LANGUAGE_STANDARD" : "GCC_C_LANGUAGE_STANDARD")
-        if !standard.isEmpty, standard != "compiler-default" { arguments.append("-std=" + standard) }
+        if !standard.isEmpty, standard != "compiler-default" {
+            arguments.append("-std=" + standard)
+            // Plain C hides strdup, arc4random and the like in Linux's headers, never in Apple's.
+            if !host, !isCxx, !standard.hasPrefix("gnu") { arguments.append("-D_DEFAULT_SOURCE") }
+        }
         if isObjC {
             if !host { arguments += Self.platformMacros }
             arguments += toolchain.objcFlags
@@ -1202,6 +1223,8 @@ public final class Planner {
                           "-DGPR_ABSEIL_SYNC=1"] // gRPC is built for Linux, and its locks have another size there than on Apple's systems.
         }
         // The C++ library of Apple's systems brings the functions of math.h along with nearly every header.
+        // Apple's C++ library brings uint32_t along with most of its headers, and libraries such as GEOS forget to ask for it.
+        if !host, isCxx { arguments += ["-include", "cstdint"] }
         if !host, isCxx, !toolchain.objcInterop, target.sources.contains(where: { $0.path.pathExtension == "mm" }) { arguments += ["-include", "cmath"] }
         // abseil itself is built for Linux, but the C++ above expects this destructor outside of the header, as on Apple's systems.
         if isCxx, toolchain.objcInterop, source.path.hasSuffix("/absl/synchronization/mutex.cc") { arguments.append("-DABSL_BUILD_DLL=1") }
@@ -1550,8 +1573,8 @@ public final class Planner {
             let spec = InfoPlistSpec(target: target, catalogs: catalogs)
             let specPath = try write(jsonText(spec) + "\n", layout.intermediates.appending(path: "info-plist.json"))
             let destination = folder.appending(path: "Info.plist")
-            if let source = spec.source, !Files.exists(source) {
-                diagnostics.error("\(target.id): Info.plist file is missing", path: source)
+            if let missing = spec.missing {
+                diagnostics.warn("\(target.id): Info.plist file is missing, so the app gets one with the usual keys. Xcode would stop here", path: missing)
             }
             add("Process Info.plist for \(target.name)", tool("info-plist", ["--spec", specPath, "--output", destination]),
                 inputs: [specPath] + (spec.source.map { Files.exists($0) ? [$0] : [] } ?? []), outputs: [destination])

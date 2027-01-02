@@ -72,6 +72,8 @@ import Testing
         try "extension ShopItem : Hashable2, Identifiable {\n}".write(toFile: own, atomically: true, encoding: .utf8)
         #expect(parsed.identifiable(in: [own]) == ["ShopItem"])
         #expect(!parsed.swiftSource(identifiable: ["ShopItem"]).contains("extension ShopItem: Identifiable"))
+        let free = parsed.swiftSource(macros: true, nonisolated: true)
+        #expect(free.contains("\nnonisolated public class ShopItem") && free.contains("\nnonisolated extension ShopItem {") && !free.contains("\nextension "))
         let macros = try DataModel(DataModel.versions(model(["Shop": shop])).current).swiftSource(macros: true)
         #expect(!macros.contains("@objc") && !macros.contains("@nonobjc") && !macros.contains("@NSManaged"))
         #expect(macros.contains("    @_NSManaged public var count: Int32"))

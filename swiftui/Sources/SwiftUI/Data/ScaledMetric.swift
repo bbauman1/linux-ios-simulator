@@ -17,11 +17,11 @@ extension ScaledMetric: Sendable where Value: Sendable {}
 
 extension Font.TextStyle {
     /// How much larger than usual things are that grow with this style: as much as its lines are, not its letters. The heights are in Apple's Human
-    /// Interface Guidelines under "Typography". Measured on iOS 18.0 and 27.2 with four styles. Two are not as published there: 51 for the headline and 29 for the second caption.
+    /// Interface Guidelines under "Typography". Measured on iOS 18.0 and 27.2 with four styles. Three are not as published there: 51 for the headline, 29 for the second caption and 36 for the title.
     func scale(at size: DynamicTypeSize) -> CGFloat {
         let lines: [CGFloat] = switch self {
         case .largeTitle: [38, 39, 40, 41, 43, 46, 48, 52, 57, 61, 66, 70]
-        case .title: [31, 32, 33, 34, 37, 39, 41, 46, 51, 57, 62, 68]
+        case .title: [31, 32, 33, 34, 36, 39, 41, 46, 51, 57, 62, 68]
         case .title2: [24, 25, 26, 28, 30, 32, 34, 41, 47, 52, 59, 66]
         case .title3: [22, 23, 24, 25, 28, 30, 32, 38, 44, 51, 58, 65]
         case .headline: [19, 20, 21, 22, 24, 26, 29, 34, 40, 48, 51, 62]

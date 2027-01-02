@@ -6,6 +6,17 @@ import Foundation
 /// sources with the same names. What they do is as little as possible: functions that can fail do, others return nothing or
 /// something empty, and where that isn't possible the app stops with a message that names the library.
 public struct StandIn {
+    /// The modules that the sources in a folder ask for
+    static func imports(in folder: String) -> [String] {
+        var names: Set<String> = []
+        for path in Files.walk(folder) where ["h", "m", "swift"].contains(path.pathExtension) {
+            for line in (readText(folder.appending(path: path)) ?? "").split(separator: "\n") where line.contains("import") || line.contains("#include") {
+                if let name = ImportReport.swiftImport(line) ?? ImportReport.clangImport(line) { names.insert(name) }
+            }
+        }
+        return names.sorted()
+    }
+
     public let module: String
     /// The text of each file by its name, and the headers to copy
     public var files: [String: String] = [:]
@@ -45,15 +56,19 @@ public struct StandIn {
         let own = ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).filter { $0.hasSuffix(".h") && $0 != "\(module)-Swift.h" }.sorted()
         if !own.isEmpty, own != ["\(module)-umbrella.h"], let map {
             headers = folder; headerPlace = "include/\(module)"
-            let umbrella = own.first { map.contains("\"\($0)\"") } ?? own.first { $0 == module + ".h" }
+            // Headers for other systems, which the framework leaves out. FFmpeg has some for Windows.
+            let without = own.filter { map.contains("exclude header \"\($0)\"") }
+            let umbrella = own.first { map.contains("\"\($0)\"") && !without.contains($0) } ?? own.first { $0 == module + ".h" }
             files["include/module.modulemap"] = "module \(module) {\n" + (umbrella.map { "  umbrella header \"\(module)/\($0)\"" } ?? "  umbrella \"\(module)\"")
-                + "\n  export *\n  module * { export * }\n}\n"
-            addObjectiveC(from: folder, importing: (umbrella.map { [$0] } ?? own).map { "<\(module)/\($0)>" })
+                + without.map { "\n  exclude header \"\(module)/\($0)\"" }.joined() + "\n  export *\n  module * { export * }\n}\n"
+            addObjectiveC(from: folder, importing: (umbrella.map { [$0] } ?? own.filter { !without.contains($0) }).map { "<\(module)/\($0)>" })
         }
         if let interface, let text = readText(interfaces.appending(path: interface)) {
             files[module + ".swift"] = SwiftInterface.sources(from: text, module: module, hasHeaders: headers != nil, superclasses: superclasses, demands: demands, extra: metal)
             swiftEnums = ForwardEnums.definitions(from: text, module: module)
             hasSwift = true
+            // A package target with only Swift in it has no module of C headers, but the library's Swift half shows them.
+            if headers != nil, !files.keys.contains(where: { $0.hasSuffix(".m") }) { files["\(module)-empty.m"] = "" }
         }
         if files.isEmpty { return nil }
     }
@@ -75,8 +90,13 @@ public struct StandIn {
         }
     }
     /// A header's text as it is copied
+    /// Facebook's headers ask for a mark, such as `extern char FBLinkable_ ## NAME;`, that keeps Apple's linker from leaving a category out.
+    /// The mark is in the finished library, which isn't here.
+    static func withWeakMarks(_ header: String) -> String {
+        header.replacing(#/\bextern\s+char\s+(\w+\s*##\s*\w+)\s*;/#) { "extern char __attribute__((weak)) \($0.1);" }
+    }
     private func adapted(_ original: String) -> String {
-        let text = MetalNames.removed(from: original)
+        let text = Self.withWeakMarks(MetalNames.removed(from: original))
         guard needsKernel else { return text }
         // Threads are numbers on Linux, and can't be nil.
         return text.replacing(#/\bpthread_t\s+(?:_Nonnull|_Nullable)\b/#, with: "pthread_t")
@@ -133,9 +153,10 @@ public struct StandIn {
         demands = HeaderDemands(in: all, superclasses: &superclasses)
         guard !classes.isEmpty || !constants.isEmpty || !others.isEmpty else { return }
         for name in constants { others[name] = nil }
+        others = Self.withTexts(others, in: all)
         files["\(module)-ObjC.m"] = "#import <Foundation/Foundation.h>\n" + importing.map { "#import \($0)\n" }.joined()
             + "#pragma clang diagnostic ignored \"-Weverything\"\n"
-            + Set(constants).sorted().map { "NSString *const \($0) = @\"\($0)\";\n" }.joined()
+            + Self.texts(named: constants, in: all)
             // Some classes say that init can't be called.
             + "@interface NSObject (StandIn\(module))\n- (id)_standInInit;\n@end\n@implementation NSObject (StandIn\(module))\n- (id)_standInInit { return [self init]; }\n@end\n"
             + Set(classes).sorted().map { "@implementation \($0)\n\(methods.body(of: $0))@end\n" }.joined() + methods.categories(of: Set(classes))
@@ -189,17 +210,37 @@ public struct StandIn {
         for match in text.matches(of: start) {
             let statement = text[match.range.upperBound...].prefix { !";{}@#\"".contains($0) }
             guard text[statement.endIndex...].hasPrefix(";") else { continue }
-            let plain = String(statement).replacing(macro) { $0.1 }  // KIT_TYPE(Name)
+            // NS_SWIFT_NAME(Name) after a declaration is what Swift calls it, and not a part of it.
+            let plain = String(statement).replacing(#/\b(?:NS|CF)_SWIFT_NAME\s*\((?:[^()]|\([^()]*\))*\)/#) { _ in "" }
+                .replacing(macro) { $0.1 }  // KIT_TYPE(Name)
             if let function = plain.prefixMatch(of: #/([\w\s*<>,]*[\s*>])(\w+)\s*\(((?:[^()]|\([^()]*\))*)\)/#) {
                 let result = function.1.split { $0.isWhitespace }.joined(separator: " ")
                 guard !result.contains("typedef"), !function.3.contains("va_list") else { continue }
                 found[String(function.2)] = "\(result) \(function.2)(\(function.3)) {\(result == "void" ? "" : " return (\(result)){0}; ")}"
-            } else if !plain.contains("("), !plain.contains("["), !plain.contains("NSString"), plain.contains(#/\bconst\b/#),
+            } else if !plain.contains("("), !plain.contains("["), plain.contains(#/\bconst\b/#),
                       let name = plain.firstMatch(of: #/(\w+)\s*$/#) {
                 found[String(name.1)] = plain.split { $0.isWhitespace }.joined(separator: " ") + " = {0};"
             }
         }
         return found
+    }
+
+    /// Texts that a library has under a name. Some headers leave out `const`, and then the definition has to as well.
+    static func texts(named names: [String], in headers: String) -> String {
+        Set(names).sorted().map { name in
+            let isVariable = headers.contains(try! Regex("NSString\\s*\\*\\s*\(name)\\s*;"))
+            return "NSString *\(isVariable ? "" : "const ")\(name) = @\"\(name)\";\n"
+        }.joined()
+    }
+    /// Constants that are texts, such as the names of notifications, say their own name. Nothing would mean every notification to an observer.
+    static func withTexts(_ definitions: [String: String], in headers: String) -> [String: String] {
+        let named = headers.matches(of: #/typedef\s+NSString\s*\*\s*(?:const\s+)?(\w+)/#).map { String($0.1) }
+        let texts = Set(named + ["NSNotificationName", "NSErrorDomain", "NSErrorUserInfoKey", "NSExceptionName", "NSRunLoopMode", "NSString"])
+        return definitions.reduce(into: [:]) { result, item in
+            let words = item.value.split { !$0.isLetter && !$0.isNumber && $0 != "_" }.map(String.init)
+            let isText = item.value.hasSuffix(" = {0};") && words.first { !["const", "nonnull", "_Nonnull", "nullable", "_Nullable"].contains($0) }.map(texts.contains) == true
+            result[item.key] = isText ? item.value.dropLast("{0};".count) + "@\"\(item.key)\";" : item.value
+        }
     }
 
     /// Open libraries that apps carry as finished frameworks. Linux has the same ones, and they come with ffmpeg, so these stand-ins work.
@@ -406,7 +447,7 @@ enum SwiftInterface {
     }
     struct Writer {
         let module: String, hasHeaders: Bool, superclasses: [String: String], demands: HeaderDemands
-        var output: [String] = [], kinds: [String: Kind] = [:], aliases: [String: String] = [:]
+        var output: [String] = [], kinds: [String: Kind] = [:], aliases: [String: String] = [:], wrappers: Set<String> = []
         init(module: String, hasHeaders: Bool, superclasses: [String: String], demands: HeaderDemands) { self.module = module; self.hasHeaders = hasHeaders; self.superclasses = superclasses; self.demands = demands }
 
         private static func name(_ rest: String) -> String { String(rest.prefix { !" :<{(".contains($0) }) }
@@ -423,6 +464,7 @@ enum SwiftInterface {
                 if node.keyword == "extension" { collect(node.children, in: own(Self.name(node.rest))); continue }
                 guard Self.types.contains(node.keyword) else { continue }
                 let head = Self.name(node.rest), here = full(head, in: path)
+                if node.attributes.contains("@propertyWrapper") { wrappers.insert(here) }
                 let list = SwiftInterface.pieces(node.rest.components(separatedBy: " where ")[0], at: ":")
                 var kind = Kind(name: here, keyword: node.keyword, parents: list.count > 1 ? SwiftInterface.pieces(list[1], at: ",") : [])
                 kind.rawEnum = node.keyword == "enum" && kind.parents.first.map { ["Swift.String", "Swift.Character", "Swift.IntegerLiteralType"].contains($0) || Self.isNumber($0) } == true
@@ -491,6 +533,14 @@ enum SwiftInterface {
             return value(type) ?? "_standIn(\"\(name)\")"
         }
 
+        /// Views and view controllers of UIKit have a required `init(coder:)`, and so do all classes below them.
+        private func asksForCoder(_ kind: Kind) -> Bool {
+            guard var parent = kind.parents.first else { return false }
+            parent = aliases[own(parent)] ?? parent
+            if let next = kinds[own(parent)] { return asksForCoder(next) }
+            return parent.hasPrefix("UIKit.UI") && ["View", "Control", "Controller", "Cell", "Button", "Label", "Field", "Bar", "Window"].contains(where: parent.hasSuffix)
+        }
+
         /// An object of one of the library's own types, from an initializer whose arguments can all be empty
         private func made(_ type: String, for user: Node) -> String? {
             guard let kind = kinds[own(type)], ["class", "struct"].contains(kind.keyword) else { return nil }
@@ -537,6 +587,10 @@ enum SwiftInterface {
                 if let inner, node.keyword == "class", !inner.hasPlainInit, let parent = inner.parents.first, demands.classes.contains(own(parent)) {
                     output.append(indent + "  public required init() { _standIn(\"\(here)\") }")
                 }
+                // Left out of the interface where apps can't call it, but the class above asks for it.
+                if let inner, node.keyword == "class", inner.hasDesignatedInit, asksForCoder(inner), !inner.inits.contains(where: { $0.rest.contains("(coder ") || $0.rest.contains("(coder:") }) {
+                    output.append(indent + "  public required init?(coder: Foundation.NSCoder) { return nil }")
+                }
                 output.append(indent + "}")
             case "deinit": break
             case "func":
@@ -578,9 +632,12 @@ enum SwiftInterface {
         private mutating func write(property node: Node, type: String, _ label: String, indent: String) {
             let accessors = node.children.filter { $0.line != "" }
             var line = node.line
+            // The interface shows what the wrapper of a property makes of it, next to the wrapper.
+            node.attributes.removeAll { wrappers.contains(own(String($0.dropFirst().prefix { $0 != "(" && $0 != "<" }))) }
             if line.contains("lazy ") { line = line.replacingOccurrences(of: "lazy ", with: "") }
             output.append(indent + (node.attributes + [line + " {"]).joined(separator: " "))
-            let words = accessors.map { Set($0.line.split(separator: " ").map(String.init)) }
+            // A setter can name its value: `set(newValue)`.
+            let words = accessors.map { Set($0.line.split { $0 == " " || $0 == "(" }.map(String.init)) }
             for (a, w) in zip(accessors, words) {
                 let head = (a.attributes + [a.line]).joined(separator: " ")
                 if a.hasBlock { output.append("\(indent)  \(head) {"); output += a.raw }

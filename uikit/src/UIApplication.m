@@ -64,6 +64,10 @@ static id gDelegate;  // see SIMHostLaunchWith
 static void (^gLaunched)(void);
 
 @implementation UIScreen
+- (CGRect)applicationFrame {
+  CGFloat top = UIApplication.sharedApplication.statusBarFrame.size.height;
+  return UIEdgeInsetsInsetRect(self.bounds, UIEdgeInsetsMake(top, 0, 0, 0));
+}
 + (UIScreen *)mainScreen {
   static UIScreen *s; static dispatch_once_t once;
   dispatch_once(&once, ^{ s = [UIScreen new]; });
@@ -295,7 +299,7 @@ BOOL SIMAppIsRightToLeft(void) {
 - (NSString *)handoffUserActivityType { return nil; }
 @end
 static NSArray<NSDictionary *> *SceneEntries(UISceneSessionRole role) {
-  NSDictionary *m = [NSBundle.mainBundle objectForInfoDictionaryKey:@"UIApplicationSceneManifest"];
+  NSDictionary *m = SIMInfo(@"UIApplicationSceneManifest");
   return m[@"UISceneConfigurations"][role ?: UIWindowSceneSessionRoleApplication];
 }
 @implementation UISceneConfiguration
@@ -403,6 +407,7 @@ static void Layout(void);
   __weak UIWindow *_keyBefore;
   BOOL _hadKey;
   id _delegateOwner;
+  NSArray *_mainNib;  // what the app's main XIB holds
   UISceneSession *_session;
   BOOL _ownScene;  // the app knows nothing of scenes: it still has one, without a delegate
   NSInteger _ignoring;
@@ -541,13 +546,19 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
 
 - (void)simLaunch:(id<UIApplicationDelegate>)d {
   SIMListenForBanners();
+  // Apps from before storyboards name a XIB. Its owner is the app, and it holds the delegate and the window.
+  NSString *nib = SIMInfo(@"NSMainNibFile");
+  if (nib.length && !SIMInfo(@"UIMainStoryboardFile") && !SIMInfo(@"UIApplicationSceneManifest") && !gLaunched) {
+    [self simMakeOwnScene];
+    _mainNib = [[UINib nibWithNibName:nib bundle:nil] instantiateWithOwner:self options:nil];
+    if (self.delegate && d == (id)self) d = self.delegate;  // a class named in UIApplicationMain counts more
+  }
   _delegateOwner = d;
   self.delegate = d;
-  NSBundle *b = NSBundle.mainBundle;
   BOOL asks = [d respondsToSelector:@selector(application:configurationForConnectingSceneSession:options:)];
-  BOOL scenes = asks || [b objectForInfoDictionaryKey:@"UIApplicationSceneManifest"];
-  if (!scenes && !gLaunched) [self simMakeOwnScene];
-  NSString *main = scenes ? nil : [b objectForInfoDictionaryKey:@"UIMainStoryboardFile"];
+  BOOL scenes = asks || SIMInfo(@"UIApplicationSceneManifest");
+  if (!scenes && !gLaunched && !_mainNib) [self simMakeOwnScene];
+  NSString *main = scenes ? nil : SIMInfo(@"UIMainStoryboardFile");
   UIWindow *w = main.length ? [self simOpen:[UIStoryboard storyboardWithName:main bundle:nil] scene:nil for:d] : nil;
   if ([d respondsToSelector:@selector(application:willFinishLaunchingWithOptions:)]) [d application:self willFinishLaunchingWithOptions:nil];
   if ([d respondsToSelector:@selector(application:didFinishLaunchingWithOptions:)]) [d application:self didFinishLaunchingWithOptions:nil];
@@ -722,10 +733,13 @@ BOOL SIMHeldSideways(void) { return gHeldKnown ? gHeldSideways : Sideways(gDevic
 
 static void Layout(void) { SIMUpdateStaleProperties(); for (UIWindow *w in gApp.simWindows) { [w setNeedsLayout]; [w layoutIfNeeded]; } }
 
+id SIMInfo(NSString *key) {
+  NSBundle *b = NSBundle.mainBundle;
+  return [b objectForInfoDictionaryKey:[key stringByAppendingString:SIMOnPad() ? @"~ipad" : @"~iphone"]] ?: [b objectForInfoDictionaryKey:key];
+}
+
 static UIInterfaceOrientationMask FromInfo(void) {
-  NSDictionary *info = NSBundle.mainBundle.infoDictionary;
-  NSString *key = @"UISupportedInterfaceOrientations";
-  NSArray *all = info[[key stringByAppendingString:SIMOnPad() ? @"~ipad" : @"~iphone"]] ?: info[key];
+  NSArray *all = SIMInfo(@"UISupportedInterfaceOrientations");
   UIInterfaceOrientationMask m = 0;
   if ([all isKindOfClass:[NSArray class]]) for (NSString *o in all)
     m |= [o hasSuffix:@"LandscapeLeft"] ? UIInterfaceOrientationMaskLandscapeLeft : [o hasSuffix:@"LandscapeRight"] ? UIInterfaceOrientationMaskLandscapeRight
@@ -856,7 +870,7 @@ void SIMTurnIfNeeded(void) {
 
 void SIMHostSetDarkMode(BOOL dark) {
   // An app can ask for one look in its Info.plist, whatever the system uses.
-  id look = [NSBundle.mainBundle objectForInfoDictionaryKey:@"UIUserInterfaceStyle"];
+  id look = SIMInfo(@"UIUserInterfaceStyle");
   if ([look isEqual:@"Dark"]) dark = YES;
   else if ([look isEqual:@"Light"]) dark = NO;
   gDark = dark;
