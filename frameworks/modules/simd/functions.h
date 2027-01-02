@@ -659,5 +659,343 @@ TAPSIM_SIMD simd_quatd simd_slerp(simd_quatd a, simd_quatd b, double t) {
   return simd_quaternion(a.vector * (sin((1 - t) * angle) / whole) + b.vector * (sin(t * angle) / whole));
 }
 
+// Whole vectors compared, and the older names for matrices.
+TAPSIM_SIMD bool simd_equal(simd_float2 a, simd_float2 b) { for (int i = 0; i < 2; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_float3 a, simd_float3 b) { for (int i = 0; i < 3; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_float4 a, simd_float4 b) { for (int i = 0; i < 4; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_float8 a, simd_float8 b) { for (int i = 0; i < 8; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_float16 a, simd_float16 b) { for (int i = 0; i < 16; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_double2 a, simd_double2 b) { for (int i = 0; i < 2; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_double3 a, simd_double3 b) { for (int i = 0; i < 3; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_double4 a, simd_double4 b) { for (int i = 0; i < 4; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_double8 a, simd_double8 b) { for (int i = 0; i < 8; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_int2 a, simd_int2 b) { for (int i = 0; i < 2; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_int3 a, simd_int3 b) { for (int i = 0; i < 3; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_int4 a, simd_int4 b) { for (int i = 0; i < 4; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_int8 a, simd_int8 b) { for (int i = 0; i < 8; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_int16 a, simd_int16 b) { for (int i = 0; i < 16; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_uint2 a, simd_uint2 b) { for (int i = 0; i < 2; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_uint3 a, simd_uint3 b) { for (int i = 0; i < 3; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_uint4 a, simd_uint4 b) { for (int i = 0; i < 4; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_uint8 a, simd_uint8 b) { for (int i = 0; i < 8; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_uint16 a, simd_uint16 b) { for (int i = 0; i < 16; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_short2 a, simd_short2 b) { for (int i = 0; i < 2; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_short3 a, simd_short3 b) { for (int i = 0; i < 3; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_short4 a, simd_short4 b) { for (int i = 0; i < 4; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_short8 a, simd_short8 b) { for (int i = 0; i < 8; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_short16 a, simd_short16 b) { for (int i = 0; i < 16; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_ushort2 a, simd_ushort2 b) { for (int i = 0; i < 2; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_ushort3 a, simd_ushort3 b) { for (int i = 0; i < 3; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_ushort4 a, simd_ushort4 b) { for (int i = 0; i < 4; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_ushort8 a, simd_ushort8 b) { for (int i = 0; i < 8; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_ushort16 a, simd_ushort16 b) { for (int i = 0; i < 16; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_char2 a, simd_char2 b) { for (int i = 0; i < 2; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_char3 a, simd_char3 b) { for (int i = 0; i < 3; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_char4 a, simd_char4 b) { for (int i = 0; i < 4; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_char8 a, simd_char8 b) { for (int i = 0; i < 8; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_char16 a, simd_char16 b) { for (int i = 0; i < 16; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_uchar2 a, simd_uchar2 b) { for (int i = 0; i < 2; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_uchar3 a, simd_uchar3 b) { for (int i = 0; i < 3; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_uchar4 a, simd_uchar4 b) { for (int i = 0; i < 4; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_uchar8 a, simd_uchar8 b) { for (int i = 0; i < 8; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_uchar16 a, simd_uchar16 b) { for (int i = 0; i < 16; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_long2 a, simd_long2 b) { for (int i = 0; i < 2; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_long3 a, simd_long3 b) { for (int i = 0; i < 3; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_long4 a, simd_long4 b) { for (int i = 0; i < 4; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_long8 a, simd_long8 b) { for (int i = 0; i < 8; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_ulong2 a, simd_ulong2 b) { for (int i = 0; i < 2; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_ulong3 a, simd_ulong3 b) { for (int i = 0; i < 3; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_ulong4 a, simd_ulong4 b) { for (int i = 0; i < 4; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_ulong8 a, simd_ulong8 b) { for (int i = 0; i < 8; i++) if (a[i] != b[i]) return false; return true; }
+TAPSIM_SIMD bool simd_equal(simd_quatf a, simd_quatf b) { return simd_equal(a.vector, b.vector); }
+TAPSIM_SIMD bool simd_equal(simd_quatd a, simd_quatd b) { return simd_equal(a.vector, b.vector); }
+TAPSIM_SIMD simd_float2x2 matrix_scale(float k, simd_float2x2 m) { return simd_mul(k, m); }
+TAPSIM_SIMD simd_float2x2 matrix_add(simd_float2x2 a, simd_float2x2 b) { return simd_add(a, b); }
+TAPSIM_SIMD simd_float2x2 matrix_subtract(simd_float2x2 a, simd_float2x2 b) { return simd_sub(a, b); }
+TAPSIM_SIMD simd_float2x2 matrix_linear_combination(float j, simd_float2x2 a, float k, simd_float2x2 b) { return simd_add(simd_mul(j, a), simd_mul(k, b)); }
+TAPSIM_SIMD simd_float2x2 simd_linear_combination(float j, simd_float2x2 a, float k, simd_float2x2 b) { return simd_add(simd_mul(j, a), simd_mul(k, b)); }
+TAPSIM_SIMD bool matrix_equal(simd_float2x2 a, simd_float2x2 b) { return simd_equal(a, b); }
+TAPSIM_SIMD simd_float2x2 matrix_transpose(simd_float2x2 m) { return simd_transpose(m); }
+TAPSIM_SIMD simd_float2 matrix_multiply(simd_float2x2 m, simd_float2 v) { return simd_mul(m, v); }
+TAPSIM_SIMD simd_float2 matrix_multiply(simd_float2 v, simd_float2x2 m) { return simd_mul(v, m); }
+TAPSIM_SIMD simd_float2x2 matrix_multiply(simd_float2x2 a, simd_float2x2 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_float3x2 matrix_multiply(simd_float2x2 a, simd_float3x2 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_float4x2 matrix_multiply(simd_float2x2 a, simd_float4x2 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_float2x2 matrix_from_columns(simd_float2 c0, simd_float2 c1) { return simd_matrix(c0, c1); }
+TAPSIM_SIMD simd_float2x2 simd_matrix_from_rows(simd_float2 r0, simd_float2 r1) { simd_float2x2 m = {{r0, r1}}; return simd_transpose(m); }
+TAPSIM_SIMD simd_float2x2 matrix_from_rows(simd_float2 r0, simd_float2 r1) { simd_float2x2 m = {{r0, r1}}; return simd_transpose(m); }
+TAPSIM_SIMD simd_float2x3 matrix_scale(float k, simd_float2x3 m) { return simd_mul(k, m); }
+TAPSIM_SIMD simd_float2x3 matrix_add(simd_float2x3 a, simd_float2x3 b) { return simd_add(a, b); }
+TAPSIM_SIMD simd_float2x3 matrix_subtract(simd_float2x3 a, simd_float2x3 b) { return simd_sub(a, b); }
+TAPSIM_SIMD simd_float2x3 matrix_linear_combination(float j, simd_float2x3 a, float k, simd_float2x3 b) { return simd_add(simd_mul(j, a), simd_mul(k, b)); }
+TAPSIM_SIMD simd_float2x3 simd_linear_combination(float j, simd_float2x3 a, float k, simd_float2x3 b) { return simd_add(simd_mul(j, a), simd_mul(k, b)); }
+TAPSIM_SIMD bool matrix_equal(simd_float2x3 a, simd_float2x3 b) { return simd_equal(a, b); }
+TAPSIM_SIMD simd_float3x2 matrix_transpose(simd_float2x3 m) { return simd_transpose(m); }
+TAPSIM_SIMD simd_float3 matrix_multiply(simd_float2x3 m, simd_float2 v) { return simd_mul(m, v); }
+TAPSIM_SIMD simd_float2 matrix_multiply(simd_float3 v, simd_float2x3 m) { return simd_mul(v, m); }
+TAPSIM_SIMD simd_float2x3 matrix_multiply(simd_float2x3 a, simd_float2x2 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_float3x3 matrix_multiply(simd_float2x3 a, simd_float3x2 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_float4x3 matrix_multiply(simd_float2x3 a, simd_float4x2 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_float2x3 matrix_from_columns(simd_float3 c0, simd_float3 c1) { return simd_matrix(c0, c1); }
+TAPSIM_SIMD simd_float2x3 simd_matrix_from_rows(simd_float2 r0, simd_float2 r1, simd_float2 r2) { simd_float3x2 m = {{r0, r1, r2}}; return simd_transpose(m); }
+TAPSIM_SIMD simd_float2x3 matrix_from_rows(simd_float2 r0, simd_float2 r1, simd_float2 r2) { simd_float3x2 m = {{r0, r1, r2}}; return simd_transpose(m); }
+TAPSIM_SIMD simd_float2x4 matrix_scale(float k, simd_float2x4 m) { return simd_mul(k, m); }
+TAPSIM_SIMD simd_float2x4 matrix_add(simd_float2x4 a, simd_float2x4 b) { return simd_add(a, b); }
+TAPSIM_SIMD simd_float2x4 matrix_subtract(simd_float2x4 a, simd_float2x4 b) { return simd_sub(a, b); }
+TAPSIM_SIMD simd_float2x4 matrix_linear_combination(float j, simd_float2x4 a, float k, simd_float2x4 b) { return simd_add(simd_mul(j, a), simd_mul(k, b)); }
+TAPSIM_SIMD simd_float2x4 simd_linear_combination(float j, simd_float2x4 a, float k, simd_float2x4 b) { return simd_add(simd_mul(j, a), simd_mul(k, b)); }
+TAPSIM_SIMD bool matrix_equal(simd_float2x4 a, simd_float2x4 b) { return simd_equal(a, b); }
+TAPSIM_SIMD simd_float4x2 matrix_transpose(simd_float2x4 m) { return simd_transpose(m); }
+TAPSIM_SIMD simd_float4 matrix_multiply(simd_float2x4 m, simd_float2 v) { return simd_mul(m, v); }
+TAPSIM_SIMD simd_float2 matrix_multiply(simd_float4 v, simd_float2x4 m) { return simd_mul(v, m); }
+TAPSIM_SIMD simd_float2x4 matrix_multiply(simd_float2x4 a, simd_float2x2 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_float3x4 matrix_multiply(simd_float2x4 a, simd_float3x2 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_float4x4 matrix_multiply(simd_float2x4 a, simd_float4x2 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_float2x4 matrix_from_columns(simd_float4 c0, simd_float4 c1) { return simd_matrix(c0, c1); }
+TAPSIM_SIMD simd_float2x4 simd_matrix_from_rows(simd_float2 r0, simd_float2 r1, simd_float2 r2, simd_float2 r3) { simd_float4x2 m = {{r0, r1, r2, r3}}; return simd_transpose(m); }
+TAPSIM_SIMD simd_float2x4 matrix_from_rows(simd_float2 r0, simd_float2 r1, simd_float2 r2, simd_float2 r3) { simd_float4x2 m = {{r0, r1, r2, r3}}; return simd_transpose(m); }
+TAPSIM_SIMD simd_float2x2 matrix_from_diagonal(simd_float2 d) { return simd_diagonal_matrix(d); }
+TAPSIM_SIMD simd_float2x2 matrix_invert(simd_float2x2 m) { return simd_inverse(m); }
+TAPSIM_SIMD float matrix_determinant(simd_float2x2 m) { return simd_determinant(m); }
+TAPSIM_SIMD simd_float3x2 matrix_scale(float k, simd_float3x2 m) { return simd_mul(k, m); }
+TAPSIM_SIMD simd_float3x2 matrix_add(simd_float3x2 a, simd_float3x2 b) { return simd_add(a, b); }
+TAPSIM_SIMD simd_float3x2 matrix_subtract(simd_float3x2 a, simd_float3x2 b) { return simd_sub(a, b); }
+TAPSIM_SIMD simd_float3x2 matrix_linear_combination(float j, simd_float3x2 a, float k, simd_float3x2 b) { return simd_add(simd_mul(j, a), simd_mul(k, b)); }
+TAPSIM_SIMD simd_float3x2 simd_linear_combination(float j, simd_float3x2 a, float k, simd_float3x2 b) { return simd_add(simd_mul(j, a), simd_mul(k, b)); }
+TAPSIM_SIMD bool matrix_equal(simd_float3x2 a, simd_float3x2 b) { return simd_equal(a, b); }
+TAPSIM_SIMD simd_float2x3 matrix_transpose(simd_float3x2 m) { return simd_transpose(m); }
+TAPSIM_SIMD simd_float2 matrix_multiply(simd_float3x2 m, simd_float3 v) { return simd_mul(m, v); }
+TAPSIM_SIMD simd_float3 matrix_multiply(simd_float2 v, simd_float3x2 m) { return simd_mul(v, m); }
+TAPSIM_SIMD simd_float2x2 matrix_multiply(simd_float3x2 a, simd_float2x3 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_float3x2 matrix_multiply(simd_float3x2 a, simd_float3x3 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_float4x2 matrix_multiply(simd_float3x2 a, simd_float4x3 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_float3x2 matrix_from_columns(simd_float2 c0, simd_float2 c1, simd_float2 c2) { return simd_matrix(c0, c1, c2); }
+TAPSIM_SIMD simd_float3x2 simd_matrix_from_rows(simd_float3 r0, simd_float3 r1) { simd_float2x3 m = {{r0, r1}}; return simd_transpose(m); }
+TAPSIM_SIMD simd_float3x2 matrix_from_rows(simd_float3 r0, simd_float3 r1) { simd_float2x3 m = {{r0, r1}}; return simd_transpose(m); }
+TAPSIM_SIMD simd_float3x3 matrix_scale(float k, simd_float3x3 m) { return simd_mul(k, m); }
+TAPSIM_SIMD simd_float3x3 matrix_add(simd_float3x3 a, simd_float3x3 b) { return simd_add(a, b); }
+TAPSIM_SIMD simd_float3x3 matrix_subtract(simd_float3x3 a, simd_float3x3 b) { return simd_sub(a, b); }
+TAPSIM_SIMD simd_float3x3 matrix_linear_combination(float j, simd_float3x3 a, float k, simd_float3x3 b) { return simd_add(simd_mul(j, a), simd_mul(k, b)); }
+TAPSIM_SIMD simd_float3x3 simd_linear_combination(float j, simd_float3x3 a, float k, simd_float3x3 b) { return simd_add(simd_mul(j, a), simd_mul(k, b)); }
+TAPSIM_SIMD bool matrix_equal(simd_float3x3 a, simd_float3x3 b) { return simd_equal(a, b); }
+TAPSIM_SIMD simd_float3x3 matrix_transpose(simd_float3x3 m) { return simd_transpose(m); }
+TAPSIM_SIMD simd_float3 matrix_multiply(simd_float3x3 m, simd_float3 v) { return simd_mul(m, v); }
+TAPSIM_SIMD simd_float3 matrix_multiply(simd_float3 v, simd_float3x3 m) { return simd_mul(v, m); }
+TAPSIM_SIMD simd_float2x3 matrix_multiply(simd_float3x3 a, simd_float2x3 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_float3x3 matrix_multiply(simd_float3x3 a, simd_float3x3 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_float4x3 matrix_multiply(simd_float3x3 a, simd_float4x3 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_float3x3 matrix_from_columns(simd_float3 c0, simd_float3 c1, simd_float3 c2) { return simd_matrix(c0, c1, c2); }
+TAPSIM_SIMD simd_float3x3 simd_matrix_from_rows(simd_float3 r0, simd_float3 r1, simd_float3 r2) { simd_float3x3 m = {{r0, r1, r2}}; return simd_transpose(m); }
+TAPSIM_SIMD simd_float3x3 matrix_from_rows(simd_float3 r0, simd_float3 r1, simd_float3 r2) { simd_float3x3 m = {{r0, r1, r2}}; return simd_transpose(m); }
+TAPSIM_SIMD simd_float3x4 matrix_scale(float k, simd_float3x4 m) { return simd_mul(k, m); }
+TAPSIM_SIMD simd_float3x4 matrix_add(simd_float3x4 a, simd_float3x4 b) { return simd_add(a, b); }
+TAPSIM_SIMD simd_float3x4 matrix_subtract(simd_float3x4 a, simd_float3x4 b) { return simd_sub(a, b); }
+TAPSIM_SIMD simd_float3x4 matrix_linear_combination(float j, simd_float3x4 a, float k, simd_float3x4 b) { return simd_add(simd_mul(j, a), simd_mul(k, b)); }
+TAPSIM_SIMD simd_float3x4 simd_linear_combination(float j, simd_float3x4 a, float k, simd_float3x4 b) { return simd_add(simd_mul(j, a), simd_mul(k, b)); }
+TAPSIM_SIMD bool matrix_equal(simd_float3x4 a, simd_float3x4 b) { return simd_equal(a, b); }
+TAPSIM_SIMD simd_float4x3 matrix_transpose(simd_float3x4 m) { return simd_transpose(m); }
+TAPSIM_SIMD simd_float4 matrix_multiply(simd_float3x4 m, simd_float3 v) { return simd_mul(m, v); }
+TAPSIM_SIMD simd_float3 matrix_multiply(simd_float4 v, simd_float3x4 m) { return simd_mul(v, m); }
+TAPSIM_SIMD simd_float2x4 matrix_multiply(simd_float3x4 a, simd_float2x3 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_float3x4 matrix_multiply(simd_float3x4 a, simd_float3x3 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_float4x4 matrix_multiply(simd_float3x4 a, simd_float4x3 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_float3x4 matrix_from_columns(simd_float4 c0, simd_float4 c1, simd_float4 c2) { return simd_matrix(c0, c1, c2); }
+TAPSIM_SIMD simd_float3x4 simd_matrix_from_rows(simd_float3 r0, simd_float3 r1, simd_float3 r2, simd_float3 r3) { simd_float4x3 m = {{r0, r1, r2, r3}}; return simd_transpose(m); }
+TAPSIM_SIMD simd_float3x4 matrix_from_rows(simd_float3 r0, simd_float3 r1, simd_float3 r2, simd_float3 r3) { simd_float4x3 m = {{r0, r1, r2, r3}}; return simd_transpose(m); }
+TAPSIM_SIMD simd_float3x3 matrix_from_diagonal(simd_float3 d) { return simd_diagonal_matrix(d); }
+TAPSIM_SIMD simd_float3x3 matrix_invert(simd_float3x3 m) { return simd_inverse(m); }
+TAPSIM_SIMD float matrix_determinant(simd_float3x3 m) { return simd_determinant(m); }
+TAPSIM_SIMD simd_float4x2 matrix_scale(float k, simd_float4x2 m) { return simd_mul(k, m); }
+TAPSIM_SIMD simd_float4x2 matrix_add(simd_float4x2 a, simd_float4x2 b) { return simd_add(a, b); }
+TAPSIM_SIMD simd_float4x2 matrix_subtract(simd_float4x2 a, simd_float4x2 b) { return simd_sub(a, b); }
+TAPSIM_SIMD simd_float4x2 matrix_linear_combination(float j, simd_float4x2 a, float k, simd_float4x2 b) { return simd_add(simd_mul(j, a), simd_mul(k, b)); }
+TAPSIM_SIMD simd_float4x2 simd_linear_combination(float j, simd_float4x2 a, float k, simd_float4x2 b) { return simd_add(simd_mul(j, a), simd_mul(k, b)); }
+TAPSIM_SIMD bool matrix_equal(simd_float4x2 a, simd_float4x2 b) { return simd_equal(a, b); }
+TAPSIM_SIMD simd_float2x4 matrix_transpose(simd_float4x2 m) { return simd_transpose(m); }
+TAPSIM_SIMD simd_float2 matrix_multiply(simd_float4x2 m, simd_float4 v) { return simd_mul(m, v); }
+TAPSIM_SIMD simd_float4 matrix_multiply(simd_float2 v, simd_float4x2 m) { return simd_mul(v, m); }
+TAPSIM_SIMD simd_float2x2 matrix_multiply(simd_float4x2 a, simd_float2x4 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_float3x2 matrix_multiply(simd_float4x2 a, simd_float3x4 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_float4x2 matrix_multiply(simd_float4x2 a, simd_float4x4 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_float4x2 matrix_from_columns(simd_float2 c0, simd_float2 c1, simd_float2 c2, simd_float2 c3) { return simd_matrix(c0, c1, c2, c3); }
+TAPSIM_SIMD simd_float4x2 simd_matrix_from_rows(simd_float4 r0, simd_float4 r1) { simd_float2x4 m = {{r0, r1}}; return simd_transpose(m); }
+TAPSIM_SIMD simd_float4x2 matrix_from_rows(simd_float4 r0, simd_float4 r1) { simd_float2x4 m = {{r0, r1}}; return simd_transpose(m); }
+TAPSIM_SIMD simd_float4x3 matrix_scale(float k, simd_float4x3 m) { return simd_mul(k, m); }
+TAPSIM_SIMD simd_float4x3 matrix_add(simd_float4x3 a, simd_float4x3 b) { return simd_add(a, b); }
+TAPSIM_SIMD simd_float4x3 matrix_subtract(simd_float4x3 a, simd_float4x3 b) { return simd_sub(a, b); }
+TAPSIM_SIMD simd_float4x3 matrix_linear_combination(float j, simd_float4x3 a, float k, simd_float4x3 b) { return simd_add(simd_mul(j, a), simd_mul(k, b)); }
+TAPSIM_SIMD simd_float4x3 simd_linear_combination(float j, simd_float4x3 a, float k, simd_float4x3 b) { return simd_add(simd_mul(j, a), simd_mul(k, b)); }
+TAPSIM_SIMD bool matrix_equal(simd_float4x3 a, simd_float4x3 b) { return simd_equal(a, b); }
+TAPSIM_SIMD simd_float3x4 matrix_transpose(simd_float4x3 m) { return simd_transpose(m); }
+TAPSIM_SIMD simd_float3 matrix_multiply(simd_float4x3 m, simd_float4 v) { return simd_mul(m, v); }
+TAPSIM_SIMD simd_float4 matrix_multiply(simd_float3 v, simd_float4x3 m) { return simd_mul(v, m); }
+TAPSIM_SIMD simd_float2x3 matrix_multiply(simd_float4x3 a, simd_float2x4 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_float3x3 matrix_multiply(simd_float4x3 a, simd_float3x4 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_float4x3 matrix_multiply(simd_float4x3 a, simd_float4x4 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_float4x3 matrix_from_columns(simd_float3 c0, simd_float3 c1, simd_float3 c2, simd_float3 c3) { return simd_matrix(c0, c1, c2, c3); }
+TAPSIM_SIMD simd_float4x3 simd_matrix_from_rows(simd_float4 r0, simd_float4 r1, simd_float4 r2) { simd_float3x4 m = {{r0, r1, r2}}; return simd_transpose(m); }
+TAPSIM_SIMD simd_float4x3 matrix_from_rows(simd_float4 r0, simd_float4 r1, simd_float4 r2) { simd_float3x4 m = {{r0, r1, r2}}; return simd_transpose(m); }
+TAPSIM_SIMD simd_float4x4 matrix_scale(float k, simd_float4x4 m) { return simd_mul(k, m); }
+TAPSIM_SIMD simd_float4x4 matrix_add(simd_float4x4 a, simd_float4x4 b) { return simd_add(a, b); }
+TAPSIM_SIMD simd_float4x4 matrix_subtract(simd_float4x4 a, simd_float4x4 b) { return simd_sub(a, b); }
+TAPSIM_SIMD simd_float4x4 matrix_linear_combination(float j, simd_float4x4 a, float k, simd_float4x4 b) { return simd_add(simd_mul(j, a), simd_mul(k, b)); }
+TAPSIM_SIMD simd_float4x4 simd_linear_combination(float j, simd_float4x4 a, float k, simd_float4x4 b) { return simd_add(simd_mul(j, a), simd_mul(k, b)); }
+TAPSIM_SIMD bool matrix_equal(simd_float4x4 a, simd_float4x4 b) { return simd_equal(a, b); }
+TAPSIM_SIMD simd_float4x4 matrix_transpose(simd_float4x4 m) { return simd_transpose(m); }
+TAPSIM_SIMD simd_float4 matrix_multiply(simd_float4x4 m, simd_float4 v) { return simd_mul(m, v); }
+TAPSIM_SIMD simd_float4 matrix_multiply(simd_float4 v, simd_float4x4 m) { return simd_mul(v, m); }
+TAPSIM_SIMD simd_float2x4 matrix_multiply(simd_float4x4 a, simd_float2x4 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_float3x4 matrix_multiply(simd_float4x4 a, simd_float3x4 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_float4x4 matrix_multiply(simd_float4x4 a, simd_float4x4 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_float4x4 matrix_from_columns(simd_float4 c0, simd_float4 c1, simd_float4 c2, simd_float4 c3) { return simd_matrix(c0, c1, c2, c3); }
+TAPSIM_SIMD simd_float4x4 simd_matrix_from_rows(simd_float4 r0, simd_float4 r1, simd_float4 r2, simd_float4 r3) { simd_float4x4 m = {{r0, r1, r2, r3}}; return simd_transpose(m); }
+TAPSIM_SIMD simd_float4x4 matrix_from_rows(simd_float4 r0, simd_float4 r1, simd_float4 r2, simd_float4 r3) { simd_float4x4 m = {{r0, r1, r2, r3}}; return simd_transpose(m); }
+TAPSIM_SIMD simd_float4x4 matrix_from_diagonal(simd_float4 d) { return simd_diagonal_matrix(d); }
+TAPSIM_SIMD simd_float4x4 matrix_invert(simd_float4x4 m) { return simd_inverse(m); }
+TAPSIM_SIMD float matrix_determinant(simd_float4x4 m) { return simd_determinant(m); }
+TAPSIM_SIMD simd_double2x2 matrix_scale(double k, simd_double2x2 m) { return simd_mul(k, m); }
+TAPSIM_SIMD simd_double2x2 matrix_add(simd_double2x2 a, simd_double2x2 b) { return simd_add(a, b); }
+TAPSIM_SIMD simd_double2x2 matrix_subtract(simd_double2x2 a, simd_double2x2 b) { return simd_sub(a, b); }
+TAPSIM_SIMD simd_double2x2 matrix_linear_combination(double j, simd_double2x2 a, double k, simd_double2x2 b) { return simd_add(simd_mul(j, a), simd_mul(k, b)); }
+TAPSIM_SIMD simd_double2x2 simd_linear_combination(double j, simd_double2x2 a, double k, simd_double2x2 b) { return simd_add(simd_mul(j, a), simd_mul(k, b)); }
+TAPSIM_SIMD bool matrix_equal(simd_double2x2 a, simd_double2x2 b) { return simd_equal(a, b); }
+TAPSIM_SIMD simd_double2x2 matrix_transpose(simd_double2x2 m) { return simd_transpose(m); }
+TAPSIM_SIMD simd_double2 matrix_multiply(simd_double2x2 m, simd_double2 v) { return simd_mul(m, v); }
+TAPSIM_SIMD simd_double2 matrix_multiply(simd_double2 v, simd_double2x2 m) { return simd_mul(v, m); }
+TAPSIM_SIMD simd_double2x2 matrix_multiply(simd_double2x2 a, simd_double2x2 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_double3x2 matrix_multiply(simd_double2x2 a, simd_double3x2 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_double4x2 matrix_multiply(simd_double2x2 a, simd_double4x2 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_double2x2 matrix_from_columns(simd_double2 c0, simd_double2 c1) { return simd_matrix(c0, c1); }
+TAPSIM_SIMD simd_double2x2 simd_matrix_from_rows(simd_double2 r0, simd_double2 r1) { simd_double2x2 m = {{r0, r1}}; return simd_transpose(m); }
+TAPSIM_SIMD simd_double2x2 matrix_from_rows(simd_double2 r0, simd_double2 r1) { simd_double2x2 m = {{r0, r1}}; return simd_transpose(m); }
+TAPSIM_SIMD simd_double2x3 matrix_scale(double k, simd_double2x3 m) { return simd_mul(k, m); }
+TAPSIM_SIMD simd_double2x3 matrix_add(simd_double2x3 a, simd_double2x3 b) { return simd_add(a, b); }
+TAPSIM_SIMD simd_double2x3 matrix_subtract(simd_double2x3 a, simd_double2x3 b) { return simd_sub(a, b); }
+TAPSIM_SIMD simd_double2x3 matrix_linear_combination(double j, simd_double2x3 a, double k, simd_double2x3 b) { return simd_add(simd_mul(j, a), simd_mul(k, b)); }
+TAPSIM_SIMD simd_double2x3 simd_linear_combination(double j, simd_double2x3 a, double k, simd_double2x3 b) { return simd_add(simd_mul(j, a), simd_mul(k, b)); }
+TAPSIM_SIMD bool matrix_equal(simd_double2x3 a, simd_double2x3 b) { return simd_equal(a, b); }
+TAPSIM_SIMD simd_double3x2 matrix_transpose(simd_double2x3 m) { return simd_transpose(m); }
+TAPSIM_SIMD simd_double3 matrix_multiply(simd_double2x3 m, simd_double2 v) { return simd_mul(m, v); }
+TAPSIM_SIMD simd_double2 matrix_multiply(simd_double3 v, simd_double2x3 m) { return simd_mul(v, m); }
+TAPSIM_SIMD simd_double2x3 matrix_multiply(simd_double2x3 a, simd_double2x2 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_double3x3 matrix_multiply(simd_double2x3 a, simd_double3x2 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_double4x3 matrix_multiply(simd_double2x3 a, simd_double4x2 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_double2x3 matrix_from_columns(simd_double3 c0, simd_double3 c1) { return simd_matrix(c0, c1); }
+TAPSIM_SIMD simd_double2x3 simd_matrix_from_rows(simd_double2 r0, simd_double2 r1, simd_double2 r2) { simd_double3x2 m = {{r0, r1, r2}}; return simd_transpose(m); }
+TAPSIM_SIMD simd_double2x3 matrix_from_rows(simd_double2 r0, simd_double2 r1, simd_double2 r2) { simd_double3x2 m = {{r0, r1, r2}}; return simd_transpose(m); }
+TAPSIM_SIMD simd_double2x4 matrix_scale(double k, simd_double2x4 m) { return simd_mul(k, m); }
+TAPSIM_SIMD simd_double2x4 matrix_add(simd_double2x4 a, simd_double2x4 b) { return simd_add(a, b); }
+TAPSIM_SIMD simd_double2x4 matrix_subtract(simd_double2x4 a, simd_double2x4 b) { return simd_sub(a, b); }
+TAPSIM_SIMD simd_double2x4 matrix_linear_combination(double j, simd_double2x4 a, double k, simd_double2x4 b) { return simd_add(simd_mul(j, a), simd_mul(k, b)); }
+TAPSIM_SIMD simd_double2x4 simd_linear_combination(double j, simd_double2x4 a, double k, simd_double2x4 b) { return simd_add(simd_mul(j, a), simd_mul(k, b)); }
+TAPSIM_SIMD bool matrix_equal(simd_double2x4 a, simd_double2x4 b) { return simd_equal(a, b); }
+TAPSIM_SIMD simd_double4x2 matrix_transpose(simd_double2x4 m) { return simd_transpose(m); }
+TAPSIM_SIMD simd_double4 matrix_multiply(simd_double2x4 m, simd_double2 v) { return simd_mul(m, v); }
+TAPSIM_SIMD simd_double2 matrix_multiply(simd_double4 v, simd_double2x4 m) { return simd_mul(v, m); }
+TAPSIM_SIMD simd_double2x4 matrix_multiply(simd_double2x4 a, simd_double2x2 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_double3x4 matrix_multiply(simd_double2x4 a, simd_double3x2 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_double4x4 matrix_multiply(simd_double2x4 a, simd_double4x2 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_double2x4 matrix_from_columns(simd_double4 c0, simd_double4 c1) { return simd_matrix(c0, c1); }
+TAPSIM_SIMD simd_double2x4 simd_matrix_from_rows(simd_double2 r0, simd_double2 r1, simd_double2 r2, simd_double2 r3) { simd_double4x2 m = {{r0, r1, r2, r3}}; return simd_transpose(m); }
+TAPSIM_SIMD simd_double2x4 matrix_from_rows(simd_double2 r0, simd_double2 r1, simd_double2 r2, simd_double2 r3) { simd_double4x2 m = {{r0, r1, r2, r3}}; return simd_transpose(m); }
+TAPSIM_SIMD simd_double2x2 matrix_from_diagonal(simd_double2 d) { return simd_diagonal_matrix(d); }
+TAPSIM_SIMD simd_double2x2 matrix_invert(simd_double2x2 m) { return simd_inverse(m); }
+TAPSIM_SIMD double matrix_determinant(simd_double2x2 m) { return simd_determinant(m); }
+TAPSIM_SIMD simd_double3x2 matrix_scale(double k, simd_double3x2 m) { return simd_mul(k, m); }
+TAPSIM_SIMD simd_double3x2 matrix_add(simd_double3x2 a, simd_double3x2 b) { return simd_add(a, b); }
+TAPSIM_SIMD simd_double3x2 matrix_subtract(simd_double3x2 a, simd_double3x2 b) { return simd_sub(a, b); }
+TAPSIM_SIMD simd_double3x2 matrix_linear_combination(double j, simd_double3x2 a, double k, simd_double3x2 b) { return simd_add(simd_mul(j, a), simd_mul(k, b)); }
+TAPSIM_SIMD simd_double3x2 simd_linear_combination(double j, simd_double3x2 a, double k, simd_double3x2 b) { return simd_add(simd_mul(j, a), simd_mul(k, b)); }
+TAPSIM_SIMD bool matrix_equal(simd_double3x2 a, simd_double3x2 b) { return simd_equal(a, b); }
+TAPSIM_SIMD simd_double2x3 matrix_transpose(simd_double3x2 m) { return simd_transpose(m); }
+TAPSIM_SIMD simd_double2 matrix_multiply(simd_double3x2 m, simd_double3 v) { return simd_mul(m, v); }
+TAPSIM_SIMD simd_double3 matrix_multiply(simd_double2 v, simd_double3x2 m) { return simd_mul(v, m); }
+TAPSIM_SIMD simd_double2x2 matrix_multiply(simd_double3x2 a, simd_double2x3 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_double3x2 matrix_multiply(simd_double3x2 a, simd_double3x3 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_double4x2 matrix_multiply(simd_double3x2 a, simd_double4x3 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_double3x2 matrix_from_columns(simd_double2 c0, simd_double2 c1, simd_double2 c2) { return simd_matrix(c0, c1, c2); }
+TAPSIM_SIMD simd_double3x2 simd_matrix_from_rows(simd_double3 r0, simd_double3 r1) { simd_double2x3 m = {{r0, r1}}; return simd_transpose(m); }
+TAPSIM_SIMD simd_double3x2 matrix_from_rows(simd_double3 r0, simd_double3 r1) { simd_double2x3 m = {{r0, r1}}; return simd_transpose(m); }
+TAPSIM_SIMD simd_double3x3 matrix_scale(double k, simd_double3x3 m) { return simd_mul(k, m); }
+TAPSIM_SIMD simd_double3x3 matrix_add(simd_double3x3 a, simd_double3x3 b) { return simd_add(a, b); }
+TAPSIM_SIMD simd_double3x3 matrix_subtract(simd_double3x3 a, simd_double3x3 b) { return simd_sub(a, b); }
+TAPSIM_SIMD simd_double3x3 matrix_linear_combination(double j, simd_double3x3 a, double k, simd_double3x3 b) { return simd_add(simd_mul(j, a), simd_mul(k, b)); }
+TAPSIM_SIMD simd_double3x3 simd_linear_combination(double j, simd_double3x3 a, double k, simd_double3x3 b) { return simd_add(simd_mul(j, a), simd_mul(k, b)); }
+TAPSIM_SIMD bool matrix_equal(simd_double3x3 a, simd_double3x3 b) { return simd_equal(a, b); }
+TAPSIM_SIMD simd_double3x3 matrix_transpose(simd_double3x3 m) { return simd_transpose(m); }
+TAPSIM_SIMD simd_double3 matrix_multiply(simd_double3x3 m, simd_double3 v) { return simd_mul(m, v); }
+TAPSIM_SIMD simd_double3 matrix_multiply(simd_double3 v, simd_double3x3 m) { return simd_mul(v, m); }
+TAPSIM_SIMD simd_double2x3 matrix_multiply(simd_double3x3 a, simd_double2x3 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_double3x3 matrix_multiply(simd_double3x3 a, simd_double3x3 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_double4x3 matrix_multiply(simd_double3x3 a, simd_double4x3 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_double3x3 matrix_from_columns(simd_double3 c0, simd_double3 c1, simd_double3 c2) { return simd_matrix(c0, c1, c2); }
+TAPSIM_SIMD simd_double3x3 simd_matrix_from_rows(simd_double3 r0, simd_double3 r1, simd_double3 r2) { simd_double3x3 m = {{r0, r1, r2}}; return simd_transpose(m); }
+TAPSIM_SIMD simd_double3x3 matrix_from_rows(simd_double3 r0, simd_double3 r1, simd_double3 r2) { simd_double3x3 m = {{r0, r1, r2}}; return simd_transpose(m); }
+TAPSIM_SIMD simd_double3x4 matrix_scale(double k, simd_double3x4 m) { return simd_mul(k, m); }
+TAPSIM_SIMD simd_double3x4 matrix_add(simd_double3x4 a, simd_double3x4 b) { return simd_add(a, b); }
+TAPSIM_SIMD simd_double3x4 matrix_subtract(simd_double3x4 a, simd_double3x4 b) { return simd_sub(a, b); }
+TAPSIM_SIMD simd_double3x4 matrix_linear_combination(double j, simd_double3x4 a, double k, simd_double3x4 b) { return simd_add(simd_mul(j, a), simd_mul(k, b)); }
+TAPSIM_SIMD simd_double3x4 simd_linear_combination(double j, simd_double3x4 a, double k, simd_double3x4 b) { return simd_add(simd_mul(j, a), simd_mul(k, b)); }
+TAPSIM_SIMD bool matrix_equal(simd_double3x4 a, simd_double3x4 b) { return simd_equal(a, b); }
+TAPSIM_SIMD simd_double4x3 matrix_transpose(simd_double3x4 m) { return simd_transpose(m); }
+TAPSIM_SIMD simd_double4 matrix_multiply(simd_double3x4 m, simd_double3 v) { return simd_mul(m, v); }
+TAPSIM_SIMD simd_double3 matrix_multiply(simd_double4 v, simd_double3x4 m) { return simd_mul(v, m); }
+TAPSIM_SIMD simd_double2x4 matrix_multiply(simd_double3x4 a, simd_double2x3 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_double3x4 matrix_multiply(simd_double3x4 a, simd_double3x3 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_double4x4 matrix_multiply(simd_double3x4 a, simd_double4x3 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_double3x4 matrix_from_columns(simd_double4 c0, simd_double4 c1, simd_double4 c2) { return simd_matrix(c0, c1, c2); }
+TAPSIM_SIMD simd_double3x4 simd_matrix_from_rows(simd_double3 r0, simd_double3 r1, simd_double3 r2, simd_double3 r3) { simd_double4x3 m = {{r0, r1, r2, r3}}; return simd_transpose(m); }
+TAPSIM_SIMD simd_double3x4 matrix_from_rows(simd_double3 r0, simd_double3 r1, simd_double3 r2, simd_double3 r3) { simd_double4x3 m = {{r0, r1, r2, r3}}; return simd_transpose(m); }
+TAPSIM_SIMD simd_double3x3 matrix_from_diagonal(simd_double3 d) { return simd_diagonal_matrix(d); }
+TAPSIM_SIMD simd_double3x3 matrix_invert(simd_double3x3 m) { return simd_inverse(m); }
+TAPSIM_SIMD double matrix_determinant(simd_double3x3 m) { return simd_determinant(m); }
+TAPSIM_SIMD simd_double4x2 matrix_scale(double k, simd_double4x2 m) { return simd_mul(k, m); }
+TAPSIM_SIMD simd_double4x2 matrix_add(simd_double4x2 a, simd_double4x2 b) { return simd_add(a, b); }
+TAPSIM_SIMD simd_double4x2 matrix_subtract(simd_double4x2 a, simd_double4x2 b) { return simd_sub(a, b); }
+TAPSIM_SIMD simd_double4x2 matrix_linear_combination(double j, simd_double4x2 a, double k, simd_double4x2 b) { return simd_add(simd_mul(j, a), simd_mul(k, b)); }
+TAPSIM_SIMD simd_double4x2 simd_linear_combination(double j, simd_double4x2 a, double k, simd_double4x2 b) { return simd_add(simd_mul(j, a), simd_mul(k, b)); }
+TAPSIM_SIMD bool matrix_equal(simd_double4x2 a, simd_double4x2 b) { return simd_equal(a, b); }
+TAPSIM_SIMD simd_double2x4 matrix_transpose(simd_double4x2 m) { return simd_transpose(m); }
+TAPSIM_SIMD simd_double2 matrix_multiply(simd_double4x2 m, simd_double4 v) { return simd_mul(m, v); }
+TAPSIM_SIMD simd_double4 matrix_multiply(simd_double2 v, simd_double4x2 m) { return simd_mul(v, m); }
+TAPSIM_SIMD simd_double2x2 matrix_multiply(simd_double4x2 a, simd_double2x4 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_double3x2 matrix_multiply(simd_double4x2 a, simd_double3x4 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_double4x2 matrix_multiply(simd_double4x2 a, simd_double4x4 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_double4x2 matrix_from_columns(simd_double2 c0, simd_double2 c1, simd_double2 c2, simd_double2 c3) { return simd_matrix(c0, c1, c2, c3); }
+TAPSIM_SIMD simd_double4x2 simd_matrix_from_rows(simd_double4 r0, simd_double4 r1) { simd_double2x4 m = {{r0, r1}}; return simd_transpose(m); }
+TAPSIM_SIMD simd_double4x2 matrix_from_rows(simd_double4 r0, simd_double4 r1) { simd_double2x4 m = {{r0, r1}}; return simd_transpose(m); }
+TAPSIM_SIMD simd_double4x3 matrix_scale(double k, simd_double4x3 m) { return simd_mul(k, m); }
+TAPSIM_SIMD simd_double4x3 matrix_add(simd_double4x3 a, simd_double4x3 b) { return simd_add(a, b); }
+TAPSIM_SIMD simd_double4x3 matrix_subtract(simd_double4x3 a, simd_double4x3 b) { return simd_sub(a, b); }
+TAPSIM_SIMD simd_double4x3 matrix_linear_combination(double j, simd_double4x3 a, double k, simd_double4x3 b) { return simd_add(simd_mul(j, a), simd_mul(k, b)); }
+TAPSIM_SIMD simd_double4x3 simd_linear_combination(double j, simd_double4x3 a, double k, simd_double4x3 b) { return simd_add(simd_mul(j, a), simd_mul(k, b)); }
+TAPSIM_SIMD bool matrix_equal(simd_double4x3 a, simd_double4x3 b) { return simd_equal(a, b); }
+TAPSIM_SIMD simd_double3x4 matrix_transpose(simd_double4x3 m) { return simd_transpose(m); }
+TAPSIM_SIMD simd_double3 matrix_multiply(simd_double4x3 m, simd_double4 v) { return simd_mul(m, v); }
+TAPSIM_SIMD simd_double4 matrix_multiply(simd_double3 v, simd_double4x3 m) { return simd_mul(v, m); }
+TAPSIM_SIMD simd_double2x3 matrix_multiply(simd_double4x3 a, simd_double2x4 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_double3x3 matrix_multiply(simd_double4x3 a, simd_double3x4 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_double4x3 matrix_multiply(simd_double4x3 a, simd_double4x4 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_double4x3 matrix_from_columns(simd_double3 c0, simd_double3 c1, simd_double3 c2, simd_double3 c3) { return simd_matrix(c0, c1, c2, c3); }
+TAPSIM_SIMD simd_double4x3 simd_matrix_from_rows(simd_double4 r0, simd_double4 r1, simd_double4 r2) { simd_double3x4 m = {{r0, r1, r2}}; return simd_transpose(m); }
+TAPSIM_SIMD simd_double4x3 matrix_from_rows(simd_double4 r0, simd_double4 r1, simd_double4 r2) { simd_double3x4 m = {{r0, r1, r2}}; return simd_transpose(m); }
+TAPSIM_SIMD simd_double4x4 matrix_scale(double k, simd_double4x4 m) { return simd_mul(k, m); }
+TAPSIM_SIMD simd_double4x4 matrix_add(simd_double4x4 a, simd_double4x4 b) { return simd_add(a, b); }
+TAPSIM_SIMD simd_double4x4 matrix_subtract(simd_double4x4 a, simd_double4x4 b) { return simd_sub(a, b); }
+TAPSIM_SIMD simd_double4x4 matrix_linear_combination(double j, simd_double4x4 a, double k, simd_double4x4 b) { return simd_add(simd_mul(j, a), simd_mul(k, b)); }
+TAPSIM_SIMD simd_double4x4 simd_linear_combination(double j, simd_double4x4 a, double k, simd_double4x4 b) { return simd_add(simd_mul(j, a), simd_mul(k, b)); }
+TAPSIM_SIMD bool matrix_equal(simd_double4x4 a, simd_double4x4 b) { return simd_equal(a, b); }
+TAPSIM_SIMD simd_double4x4 matrix_transpose(simd_double4x4 m) { return simd_transpose(m); }
+TAPSIM_SIMD simd_double4 matrix_multiply(simd_double4x4 m, simd_double4 v) { return simd_mul(m, v); }
+TAPSIM_SIMD simd_double4 matrix_multiply(simd_double4 v, simd_double4x4 m) { return simd_mul(v, m); }
+TAPSIM_SIMD simd_double2x4 matrix_multiply(simd_double4x4 a, simd_double2x4 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_double3x4 matrix_multiply(simd_double4x4 a, simd_double3x4 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_double4x4 matrix_multiply(simd_double4x4 a, simd_double4x4 b) { return simd_mul(a, b); }
+TAPSIM_SIMD simd_double4x4 matrix_from_columns(simd_double4 c0, simd_double4 c1, simd_double4 c2, simd_double4 c3) { return simd_matrix(c0, c1, c2, c3); }
+TAPSIM_SIMD simd_double4x4 simd_matrix_from_rows(simd_double4 r0, simd_double4 r1, simd_double4 r2, simd_double4 r3) { simd_double4x4 m = {{r0, r1, r2, r3}}; return simd_transpose(m); }
+TAPSIM_SIMD simd_double4x4 matrix_from_rows(simd_double4 r0, simd_double4 r1, simd_double4 r2, simd_double4 r3) { simd_double4x4 m = {{r0, r1, r2, r3}}; return simd_transpose(m); }
+TAPSIM_SIMD simd_double4x4 matrix_from_diagonal(simd_double4 d) { return simd_diagonal_matrix(d); }
+TAPSIM_SIMD simd_double4x4 matrix_invert(simd_double4x4 m) { return simd_inverse(m); }
+TAPSIM_SIMD double matrix_determinant(simd_double4x4 m) { return simd_determinant(m); }
 #undef TAPSIM_SIMD
 #endif

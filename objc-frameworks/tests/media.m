@@ -240,6 +240,13 @@ int main(void) {
     vDSP_destroy_fftsetup(fft);
     vDSP_hann_window(re, 8, vDSP_HANN_DENORM);
     CHECK(re[0] == 0 && fabsf(re[4] - 1) < 1e-6 && fabsf(re[2] - 0.5) < 1e-6);
+    const float five = 5, two[4] = {1, 2, 3, 4}, turn[4] = {0, 1, 1, 0};
+    vDSP_vfill(&five, im, 1, 8);
+    vDSP_vsub(two, 1, im, 2, loud, 1, 4);
+    vDSP_mmul(two, 1, turn, 1, re, 1, 2, 2, 2);
+    CHECK(im[7] == 5 && loud[0] == 4 && loud[3] == 1 && re[0] == 2 && re[1] == 1 && re[2] == 4 && re[3] == 3);
+    vDSP_rmsqv(im, 1, re, 8), vDSP_maxmgv(loud, 1, re + 1, 4);
+    CHECK(re[0] == 5 && re[1] == 4);
 
     uint8_t half[4] = {128, 100, 50, 0}, back[4];
     vImage_Buffer px = {half, 1, 1, 4}, px2 = {back, 1, 1, 4};
