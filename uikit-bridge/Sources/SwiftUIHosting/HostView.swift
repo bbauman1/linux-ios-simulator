@@ -102,7 +102,8 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         fill(&values)
         if isLaunching, values.scenePhase == .active {
             values.scenePhase = .inactive
-            DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { if UIApplication.shared.applicationState == .active { self?.enter(.active) } } }
+            // As in ViewHost.entersActiveNext
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { [weak self] in MainActor.assumeIsolated { if UIApplication.shared.applicationState == .active { self?.enter(.active) } } }
         }
         _ = Shared.drawing(isDark: isDark)
         // The real size from the start: a GeometryReader may hand its first size to something that keeps it, such as a UIKit view.

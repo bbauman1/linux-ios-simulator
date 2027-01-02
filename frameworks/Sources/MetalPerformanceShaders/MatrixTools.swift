@@ -351,7 +351,7 @@ public class MPSMatrixRandom: MPSKernel {
   public final var batchStart = 0, batchSize = Int.max
   public final var distributionType: MPSMatrixRandomDistribution { shape.distributionType }
   private let shape: MPSMatrixRandomDistributionDescriptor, state: State
-  private override init(device: any MTLDevice) { fatalError("MPSMatrixRandom: use MPSMatrixRandomPhilox or MPSMatrixRandomMTGP32") }
+  override init(device: any MTLDevice) { fatalError("MPSMatrixRandom: use MPSMatrixRandomPhilox or MPSMatrixRandomMTGP32") }
   init(_ device: any MTLDevice, _ t: MPSDataType, _ seed: Int, _ kind: UInt32, _ d: MPSMatrixRandomDistributionDescriptor) {
     destinationDataType = t; shape = d.copy() as! MPSMatrixRandomDistributionDescriptor; state = State(Philox(key: .init(UInt32(truncatingIfNeeded: seed), UInt32(truncatingIfNeeded: seed >> 32) ^ kind))); super.init(device: device)
   }
@@ -391,11 +391,11 @@ public class MPSMatrixRandom: MPSKernel {
 public final class MPSMatrixRandomPhilox: MPSMatrixRandom {
   public init(device: any MTLDevice, destinationDataType: MPSDataType, seed: Int, distributionDescriptor: MPSMatrixRandomDistributionDescriptor) { super.init(device, destinationDataType, seed, 0, distributionDescriptor) }
   public convenience init(device: any MTLDevice, destinationDataType: MPSDataType, seed: Int) { self.init(device: device, destinationDataType: destinationDataType, seed: seed, distributionDescriptor: .default()) }
-  public convenience init(device: any MTLDevice) { self.init(device: device, destinationDataType: .uInt32, seed: 0) }
+  public override convenience init(device: any MTLDevice) { self.init(device: device, destinationDataType: .uInt32, seed: 0) }
 }
 public final class MPSMatrixRandomMTGP32: MPSMatrixRandom {
   public init(device: any MTLDevice, destinationDataType: MPSDataType, seed: Int, distributionDescriptor: MPSMatrixRandomDistributionDescriptor) { super.init(device, destinationDataType, seed, 0x4d54_4750, distributionDescriptor) }
   public convenience init(device: any MTLDevice, destinationDataType: MPSDataType, seed: Int) { self.init(device: device, destinationDataType: destinationDataType, seed: seed, distributionDescriptor: .default()) }
-  public convenience init(device: any MTLDevice) { self.init(device: device, destinationDataType: .uInt32, seed: 0) }
+  public override convenience init(device: any MTLDevice) { self.init(device: device, destinationDataType: .uInt32, seed: 0) }
   public func synchronizeState(on commandBuffer: any MTLCommandBuffer) {}
 }
