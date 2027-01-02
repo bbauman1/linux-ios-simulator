@@ -9,6 +9,7 @@ public struct IMP: Equatable { public static func == (a: Self, b: Self) -> Bool 
 public typealias objc_property_t = OpaquePointer
 public typealias Ivar = OpaquePointer
 
+public func objc_getClass(_ name: UnsafePointer<CChar>) -> Any! { NSClassFromString(String(cString: name)) }
 public func object_getClass(_ object: Any?) -> AnyClass? { object.map { type(of: $0 as AnyObject) } }
 public func class_getName(_ type: AnyClass?) -> UnsafePointer<CChar> {
     // The runtime's names live as long as the program, so these do too.
@@ -19,6 +20,7 @@ public func class_getName(_ type: AnyClass?) -> UnsafePointer<CChar> {
         return new
     }.text
 }
+public func object_getClassName(_ object: Any?) -> UnsafePointer<CChar> { class_getName(object_getClass(object)) }
 /// Objects made in Swift keep their class, except for bundles, whose texts apps replace this way. The new class can't add anything stored.
 @discardableResult public func object_setClass(_ object: Any?, _ type: AnyClass) -> AnyClass? {
     let old: AnyClass? = object_getClass(object)

@@ -76,6 +76,11 @@ public class CKDatabaseSubscription: CKSubscription, @unchecked Sendable {
 public class CKNotification: NSObject, @unchecked Sendable {
     public enum NotificationType: Int, Sendable { case query = 1, recordZone, readNotification, database }
     public let notificationType: NotificationType, containerIdentifier: String?, subscriptionID: CKSubscription.ID?, alertBody: String?
+    public let title: String?, subtitle: String?, soundName: String?, category: String?, alertLaunchImage: String?, badge: NSNumber?
+    public let titleLocalizationKey: String?, subtitleLocalizationKey: String?, alertLocalizationKey: String?, alertActionLocalizationKey: String?
+    public let titleLocalizationArgs: [String]?, subtitleLocalizationArgs: [String]?, alertLocalizationArgs: [String]?
+    /// Whether the push had no room for everything.
+    public let isPruned: Bool
     fileprivate let details: [AnyHashable: Any]
 
     public init?(fromRemoteNotificationDictionary payload: [AnyHashable: Any]) {
@@ -84,8 +89,15 @@ public class CKNotification: NSObject, @unchecked Sendable {
         guard let (key, type) = kinds.first(where: { cloud[$0.0] != nil }), let details = cloud[key] as? [AnyHashable: Any] else { return nil }
         notificationType = type; self.details = details
         containerIdentifier = cloud["cid"] as? String; subscriptionID = details["sid"] as? String
-        let alert = (payload["aps"] as? [AnyHashable: Any])?["alert"]
-        alertBody = alert as? String ?? (alert as? [AnyHashable: Any])?["body"] as? String
+        let aps = payload["aps"] as? [AnyHashable: Any] ?? [:], alert = aps["alert"] as? [AnyHashable: Any] ?? [:]
+        alertBody = aps["alert"] as? String ?? alert["body"] as? String
+        title = alert["title"] as? String; subtitle = alert["subtitle"] as? String; alertLaunchImage = alert["launch-image"] as? String
+        titleLocalizationKey = alert["title-loc-key"] as? String; titleLocalizationArgs = alert["title-loc-args"] as? [String]
+        subtitleLocalizationKey = alert["subtitle-loc-key"] as? String; subtitleLocalizationArgs = alert["subtitle-loc-args"] as? [String]
+        alertLocalizationKey = alert["loc-key"] as? String; alertLocalizationArgs = alert["loc-args"] as? [String]
+        alertActionLocalizationKey = alert["action-loc-key"] as? String
+        soundName = aps["sound"] as? String; category = aps["category"] as? String; badge = (aps["badge"] as? Int).map { NSNumber(value: $0) }
+        isPruned = (cloud["p"] as? Int).map { $0 != 0 } ?? false
     }
     fileprivate var zone: CKRecordZone.ID? { (details["zid"] as? String).map { .init(zoneName: $0, ownerName: details["zoid"] as? String ?? CKCurrentUserDefaultName) } }
 }

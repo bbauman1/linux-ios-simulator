@@ -57,7 +57,7 @@ public func _dnsRecords(_ packet: [UInt8], type wanted: UInt16) -> [_DNSRecord] 
 func ask(_ host: String, _ kind: Int32, _ type: Int32, _ body: @escaping @Sendable ([_DNSRecord], Int32) -> Void) {
   DispatchQueue.global().async {
     var packet = [UInt8](repeating: 0, count: 65535); let count = res_query(host, kind, type, &packet, Int32(packet.count))
-    if count < 0 { return body([], lookupError().pointee == 2 ? kDNSServiceErr_ServiceNotRunning : kDNSServiceErr_NoSuchRecord) }  // 2: no answer, try again
+    if count < 0 { return body([], lookupError().pointee == 2 ? DNSServiceErrorType(kDNSServiceErr_ServiceNotRunning) : DNSServiceErrorType(kDNSServiceErr_NoSuchRecord)) }  // 2: no answer, try again
     body(_dnsRecords(Array(packet.prefix(Int(count))), type: UInt16(type)), 0)
   }
 }

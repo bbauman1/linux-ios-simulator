@@ -125,4 +125,42 @@ import Testing
         #expect(Font.title.leading(.loose).resolve(in: env).leading == title + 2 && Font.title.leading(.tight).resolve(in: env).leading == max(0, title - 2))
         #expect(SwiftUICore.Font.system(size: 11).leading(.tight).resolve(in: env).leading == 0)
     }
+    /// Packages wrap any transition in one of their own, by Apple's requirement.
+    @Test func aWrappedTransitionStaysWhatItIs() {
+        struct Wrapper: NavigationTransition {
+            let inner: any NavigationTransition
+            func _outputs(for inputs: _NavigationTransitionInputs) -> _NavigationTransitionOutputs { inner._outputs(for: inputs) }
+        }
+        struct Page: View {
+            @Namespace var space
+            let seen: (Bool, Bool) -> Void
+            var body: some View {
+                let _ = seen(Wrapper(inner: .zoom(sourceID: 1, in: space))._source != nil, Wrapper(inner: .automatic)._source == nil)
+                Text("Page")
+            }
+        }
+        var found: [Bool] = []
+        _ = host(300, 200, Page { found = [$0, $1] }).render()
+        #expect(found == [true, true])
+    }
+    @Test func gestureStepsAndSystemColorsByName() {
+        func width(_ value: _EndedGesture<DragGesture>.Value) -> CGFloat { value.translation.width }
+        _ = DragGesture().onEnded { _ = width($0) }
+        #expect(Color(.tertiarySystemFill).resolve(in: EnvironmentValues()).opacity == 0.12)
+    }
+    /// Beside many buttons and without a title between, the words of the back button go and its arrow stays.
+    @Test func backButtonGivesWayToManyButtons() {
+        func words(_ buttons: Int) -> Int {
+            let view = NavigationSplitView(preferredCompactColumn: .constant(.detail)) { Text("Side").navigationTitle("Long words") } detail: {
+                Text("Detail").navigationTitle("Library").toolbar { ToolbarItemGroup(placement: .topBarTrailing) { ForEach(0..<buttons) { _ in Button {} label: { Image(systemName: "plus") } } } }
+            }
+            func count(_ node: RenderNode) -> Int {
+                var own = 0
+                if case .text(let text) = node.content, text.string == "Long words" { own = 1 }
+                return own + node.children.map(count).reduce(0, +)
+            }
+            return count(phone(view).render())
+        }
+        #expect(words(1) == 1 && words(7) == 0)
+    }
 }

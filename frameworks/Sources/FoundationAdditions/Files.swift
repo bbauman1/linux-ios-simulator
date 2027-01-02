@@ -182,14 +182,14 @@ open class NSFileCoordinator: NSObject, @unchecked Sendable {
   open func item(at old: URL, didMoveTo new: URL) { tell(old) { $0.presentedItemDidMove(to: new) } }
 }
 
-extension Notification.Name {
-  /// Posted when somebody signs in to or out of iCloud, which doesn't happen here.
-  public static let NSUbiquityIdentityDidChange = Self("NSUbiquityIdentityDidChangeNotification")
-}
 /// What `didChangeExternallyNotification` says on Apple's platforms. It is never posted here.
 public let NSUbiquitousKeyValueStoreChangeReasonKey = "NSUbiquitousKeyValueStoreChangeReasonKey", NSUbiquitousKeyValueStoreChangedKeysKey = "NSUbiquitousKeyValueStoreChangedKeysKey"
 public let NSUbiquitousKeyValueStoreServerChange = 0, NSUbiquitousKeyValueStoreInitialSyncChange = 1, NSUbiquitousKeyValueStoreQuotaViolationChange = 2, NSUbiquitousKeyValueStoreAccountChange = 3
 /// iCloud's key-value store, for a device where nobody is signed in: values stay on this machine.
+extension Notification.Name {
+  /// Never sent: nobody signs in to iCloud here.
+  public static let NSUbiquityIdentityDidChange = Notification.Name("NSUbiquityIdentityDidChangeNotification")
+}
 open class NSUbiquitousKeyValueStore: NSObject, @unchecked Sendable {
   public static let `default` = NSUbiquitousKeyValueStore()
   public static let didChangeExternallyNotification = Notification.Name("NSUbiquitousKeyValueStoreDidChangeExternallyNotification")

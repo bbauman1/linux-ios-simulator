@@ -179,6 +179,9 @@ public final class Planner {
     private func dependencies(of key: Key) -> [Key] {
         (graph.targets[key.id]?.dependencies ?? []).compactMap { dependency in
             guard let target = graph.targets[dependency.id], target.kind != .unsupported else { return nil }
+            // Only what a script runs has to be made for the Mac.
+            if target.kind == .commandLineTool, target.package == nil, target.settings.string("EFFECTIVE_PLATFORM_NAME").isEmpty,
+               !graph.targets[key.id]!.scripts.contains(where: { ([$0.script] + $0.inputs).contains { $0.contains(target.settings.string("PRODUCT_NAME")) } }) { return nil }
             return Key(id: dependency.id, host: key.host || target.kind == .macro || dependency.host)
         }
     }
@@ -407,6 +410,7 @@ public final class Planner {
             if model.generatesSwift, target.sources.contains(where: { fileRole($0.path) == .swift }) {
                 let output = layout.derived.appending(path: path.lastPathComponent.deletingPathExtension + "+CoreDataClasses.swift")
                 add("Generate classes for \(path.lastPathComponent)", tool("data-model-classes", (toolchain.objcInterop ? [] : ["--macros"])
+                    + (settings.string("SWIFT_DEFAULT_ACTOR_ISOLATION") == "MainActor" ? ["--nonisolated"] : [])
                     + model.identifiable(in: sources.map(\.path).filter { fileRole($0) == .swift }).flatMap { ["--identifiable", $0] } + ["--output", output, path]),
                     inputs: Files.allFiles(path), outputs: [output])
                 swift.append(output)
@@ -432,7 +436,8 @@ public final class Planner {
         let dependencyKeys = closure(of: key)
         if !key.host {
             output.extraModules = dependencyKeys.reduce(into: []) { $0.formUnion(outputs[$1]?.extraModules ?? []) }
-            for name in toolchain.modulePathsWhenImported.keys where !isLinuxPackage(target) && swift.contains(where: { notes.isTrue("needs " + name, about: $0) { ImportReport.requires(name, $0) } || name == "Darwin" && asksTheSystem($0) }) {
+            let active = conditions(settings).sorted(), asked = active.joined(separator: " ")
+            for name in toolchain.modulePathsWhenImported.keys where !isLinuxPackage(target) && swift.contains(where: { notes.isTrue("needs \(name) with \(asked)", about: $0) { ImportReport.requires(name, $0, conditions: Set(active)) } || name == "Darwin" && asksTheSystem($0) }) {
                 output.extraModules.insert(name)
             }
             // Code for UIKit that can also be built on Linux: next to Foundation, which brings Darwin's C library along, it can't have Linux's.
@@ -862,6 +867,12 @@ public final class Planner {
                     name != "Security" || sources.contains { notes.isTrue("uses Security", about: $0) { $0.contains(#/\b((Sec|kSec|errSec|SSL|kSSL|errSSL|CMS)[A-Z]|(sec|tls|SEC)_|tls[A-Z]|URLCredential\b|serverTrust\b)/#.wordBoundaryKind(.simple)) } }
                 }
                 arguments += implicit.flatMap { ["-Xfrontend", "-import-module", "-Xfrontend", $0] }
+                // Code for Linux names what it needs of Foundation one by one, with the networking part from a module of its own.
+                // Where Foundation is whole, as in the Objective-C toolchain, that module doesn't exist.
+                if !toolchain.implicitImports.contains("FoundationNetworking"), !throughHeaders,
+                   sources.contains(where: { notes.isTrue("names FoundationNetworking", about: $0) { $0.contains("FoundationNetworking") } }) {
+                    arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "Foundation"]
+                }
                 // Apple's Foundation and Network bring Darwin, whose SOCK_DGRAM is an Int32. Files that don't name it see it where others do.
                 // Without interop it has other types than Glibc, so only files that ask the system get it.
                 if extraModules.contains("Darwin"), toolchain.objcInterop || sources.contains(where: asksTheSystem) { arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "Darwin"] }
@@ -1211,6 +1222,8 @@ public final class Planner {
                           "-DGPR_ABSEIL_SYNC=1"] // gRPC is built for Linux, and its locks have another size there than on Apple's systems.
         }
         // The C++ library of Apple's systems brings the functions of math.h along with nearly every header.
+        // Apple's C++ library brings uint32_t along with most of its headers, and libraries such as GEOS forget to ask for it.
+        if !host, isCxx { arguments += ["-include", "cstdint"] }
         if !host, isCxx, !toolchain.objcInterop, target.sources.contains(where: { $0.path.pathExtension == "mm" }) { arguments += ["-include", "cmath"] }
         // abseil itself is built for Linux, but the C++ above expects this destructor outside of the header, as on Apple's systems.
         if isCxx, toolchain.objcInterop, source.path.hasSuffix("/absl/synchronization/mutex.cc") { arguments.append("-DABSL_BUILD_DLL=1") }
@@ -1242,6 +1255,7 @@ public final class Planner {
             }
         }
         for name in target.systemFrameworks where name.hasPrefix("lib") { result.append("-l" + name.dropFirst(3)) }
+        // glibc has most of these itself.
         let builtIn: Set<String> = ["-lc++", "-lobjc", "-lSystem", "-lc", "-lresolv", "-liconv", "-lstdc++"]
         // These are linked as dependencies.
         let built = Set(target.dependencies.compactMap { graph.targets[$0.id] }.flatMap { $0.kind == .binary ? [$0.name + ".a", "lib\($0.name).a"] : [$0.settings.string("FULL_PRODUCT_NAME")] })
@@ -1558,8 +1572,8 @@ public final class Planner {
             let spec = InfoPlistSpec(target: target, catalogs: catalogs)
             let specPath = try write(jsonText(spec) + "\n", layout.intermediates.appending(path: "info-plist.json"))
             let destination = folder.appending(path: "Info.plist")
-            if let source = spec.source, !Files.exists(source) {
-                diagnostics.error("\(target.id): Info.plist file is missing", path: source)
+            if let missing = spec.missing {
+                diagnostics.warn("\(target.id): Info.plist file is missing, so the app gets one with the usual keys. Xcode would stop here", path: missing)
             }
             add("Process Info.plist for \(target.name)", tool("info-plist", ["--spec", specPath, "--output", destination]),
                 inputs: [specPath] + (spec.source.map { Files.exists($0) ? [$0] : [] } ?? []), outputs: [destination])

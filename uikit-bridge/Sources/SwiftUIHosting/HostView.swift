@@ -122,6 +122,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         needsRender = true
         setNeedsLayout()
     }
+    func _renderNow() { setNeedsLayout(); layoutIfNeeded() }
 
     // MARK: SwiftUI around UIKit around SwiftUI
 
