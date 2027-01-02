@@ -239,6 +239,10 @@ struct KeyboardTraits: Hashable {
         while isPart(end) { end += 1 }
         return start..<end
     }
+    /// Any touch beside the menu closes it. One in the text itself decides about its menu when it ends.
+    func closeMenu(touched: [Interaction]) {
+        if showsMenu.current, !touched.contains(where: { $0.isInEditMenu || $0.text != nil }) { showsMenu.set(false, transaction: .current) }
+    }
     func longPress(_ new: Interaction.TextInput) {
         focus(new)
         showsMenu.set(true, transaction: .current)

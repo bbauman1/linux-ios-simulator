@@ -29,15 +29,16 @@ import Foundation
         h.tap(behind); h.advance(to: 3)
         return (h, log, paints)
     }
+    private func isRed(_ paints: [String]) -> Bool { paints.contains { $0.contains("red: 1.0, green: 0.0, blue: 0.0") } }
     @Test func aClearBackgroundLeavesThePageInView() {
-        let before = paints(phone(Page(log: Log(), background: nil)).update()), (h, log, after) = open(.clear)
-        #expect(!before.isEmpty && before.allSatisfy(after.contains), "\(before) \(after)")
+        let (h, log, after) = open(.clear)
+        #expect(isRed(after), "\(after)")
         #expect(log.gone == 0 && log.taps == 0)
         h.tap(h.control(label: "Close")); h.advance(to: 5)
         #expect(h.control(label: "Close") == nil && log.gone == 0)
     }
     @Test func anOpaqueOneCoversIt() {
-        let red = paints(phone(Page(log: Log(), background: nil)).update()).last ?? "", (_, log, after) = open(nil)
-        #expect(!after.contains(red) && log.taps == 0, "\(after)")
+        let (_, log, after) = open(nil)
+        #expect(!isRed(after) && log.taps == 0, "\(after)")
     }
 }

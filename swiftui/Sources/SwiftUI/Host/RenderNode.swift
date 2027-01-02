@@ -440,6 +440,8 @@ struct DrawingStep {
     /// Moves a list row aside to show its buttons. The flag says whether it can move in a direction, 1 for right and -1 for left.
     var swipe: (handler: DragHandler, canMove: (CGFloat) -> Bool)?
     var isSwipeButton = false
+    /// In the menu over a text, which any other touch closes.
+    var isInEditMenu = false
     /// Picks up what the view stands for, once the finger has rested on it. Nil when there is nothing to pick up.
     var lift: (() -> DragPayload?)?
     /// The movable list row that this is, so that content of the row with a payload of its own can still move the row.
