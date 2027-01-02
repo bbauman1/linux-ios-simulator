@@ -52,17 +52,19 @@ final class Memory { var bytes: [CChar] = [], at = 0, closed = false }
 
     // Memory use, written as apps write it
     var usage = rusage(); same(getrusage(RUSAGE_SELF, &usage), 0, "getrusage")
-    var list: thread_act_array_t?, threads: mach_msg_type_number_t = 0
-    same(task_threads(mach_task_self_, &list, &threads), KERN_SUCCESS, "task_threads")
-    let mine = (0..<Int(threads)).first { list?[$0] == mach_thread_self() }; same(mine != nil, true, "this thread is in the list")
-    func share() -> Int32 {
-      var basic = thread_basic_info_data_t(), room = mach_msg_type_number_t(MemoryLayout<thread_basic_info_data_t>.size / MemoryLayout<natural_t>.size)
-      let result = withUnsafeMutablePointer(to: &basic) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(room)) { thread_info(mach_thread_self(), thread_flavor_t(THREAD_BASIC_INFO), $0, &room) } }
-      same(result == KERN_SUCCESS && basic.run_state == TH_STATE_RUNNING && basic.flags & TH_FLAGS_IDLE == 0, true, "thread_info"); return basic.cpu_usage
+    do {
+      var list: thread_act_array_t?, threads: mach_msg_type_number_t = 0
+      same(task_threads(mach_task_self_, &list, &threads), KERN_SUCCESS, "task_threads")
+      let mine = (0..<Int(threads)).first { list?[$0] == mach_thread_self() }; same(mine != nil, true, "this thread is in the list")
+      func share() -> Int32 {
+        var basic = thread_basic_info_data_t(), room = mach_msg_type_number_t(MemoryLayout<thread_basic_info_data_t>.size / MemoryLayout<natural_t>.size)
+        let result = withUnsafeMutablePointer(to: &basic) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(room)) { thread_info(mach_thread_self(), thread_flavor_t(THREAD_BASIC_INFO), $0, &room) } }
+        same(result == KERN_SUCCESS && basic.run_state == TH_STATE_RUNNING && basic.flags & TH_FLAGS_IDLE == 0, true, "thread_info"); return basic.cpu_usage
+      }
+      _ = share(); let busy = mach_absolute_time() + 200_000_000; while mach_absolute_time() < busy {}
+      let used = share(); same(used > 200 && used <= TH_USAGE_SCALE, true, "a busy thread's share")
+      same(vm_deallocate(mach_task_self_, vm_address_t(bitPattern: list), vm_size_t(Int(threads) * MemoryLayout<thread_t>.stride)), KERN_SUCCESS, "vm_deallocate")
     }
-    _ = share(); let busy = mach_absolute_time() + 200_000_000; while mach_absolute_time() < busy {}
-    let used = share(); same(used > 200 && used <= TH_USAGE_SCALE, true, "a busy thread's share")
-    same(vm_deallocate(mach_task_self_, vm_address_t(bitPattern: list), vm_size_t(Int(threads) * MemoryLayout<thread_t>.stride)), KERN_SUCCESS, "vm_deallocate")
     var vm = task_vm_info_data_t()
     var count = mach_msg_type_number_t(MemoryLayout<task_vm_info>.size) / 4
     func footprint() -> UInt64 {
