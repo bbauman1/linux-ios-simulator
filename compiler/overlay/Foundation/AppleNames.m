@@ -479,6 +479,7 @@ static NSDictionary *SIMOwnValues(NSUserDefaults *of) {
     SIMCollecting--; return values;
   }
 }
+// Writes every set of defaults that the app uses to disk now.
 void SIMSaveDefaults(void) {
   NSArray *all; @synchronized (NSUserDefaults.class) { all = [SIMSuites.allValues ?: @[] arrayByAddingObject:NSUserDefaults.standardUserDefaults]; }
   for (NSUserDefaults *d in all) [d synchronize];

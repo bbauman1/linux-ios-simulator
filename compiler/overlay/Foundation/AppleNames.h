@@ -228,8 +228,6 @@ enum { NSOperationQualityOfServiceUserInteractive = NSQualityOfServiceUserIntera
 - (nullable id)decodeTopLevelObjectForKey:(NSString *)key error:(NSError *_Nullable *_Nullable)error;
 @end
 FOUNDATION_EXPORT NSString *const NSKeyedArchiveRootObjectKey;
-/// Writes every set of defaults that the app uses to disk now.
-FOUNDATION_EXPORT void SIMSaveDefaults(void);
 /// What failed, as one sentence
 FOUNDATION_EXPORT NSString *const NSLocalizedFailureErrorKey;
 typedef struct { NSInteger majorVersion, minorVersion, patchVersion; } NSOperatingSystemVersion;
