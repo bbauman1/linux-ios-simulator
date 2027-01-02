@@ -338,7 +338,7 @@ CHANGED(UIEdgeInsets, _sectionInset, setSectionInset) CHANGED(UICollectionViewFl
   return a;
 }
 - (UICollectionViewLayoutAttributes *)layoutAttributesForItemAtIndexPath:(NSIndexPath *)p {
-  if (_stale) [self simArrange];
+  if (_stale || (!_items && self.collectionView)) [self simArrange];
   return p.section < (NSInteger)_items.count && p.item < (NSInteger)_items[p.section].count ? _items[p.section][p.item] : [_sizing.indexPath isEqual:p] ? _sizing : nil;
 }
 - (UICollectionViewLayoutAttributes *)layoutAttributesForSupplementaryViewOfKind:(NSString *)k atIndexPath:(NSIndexPath *)p {
