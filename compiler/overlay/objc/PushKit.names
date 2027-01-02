@@ -1,0 +1,10 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+PKPushRegistry
+ init(queue:) initWithQueue:
+ pushToken(for:) pushTokenForType:
+PKPushRegistryDelegate
+ pushRegistry(_:didInvalidatePushTokenFor:) pushRegistry:didInvalidatePushTokenForType:
+ pushRegistry(_:didReceiveIncomingPushWith:for:) pushRegistry:didReceiveIncomingPushWithPayload:forType:
+ pushRegistry(_:didReceiveIncomingPushWith:for:completion:) pushRegistry:didReceiveIncomingPushWithPayload:forType:withCompletionHandler:
+ pushRegistry(_:didReceiveIncomingVoIPPushWith:metadata:withCompletionHandler:) pushRegistry:didReceiveIncomingVoIPPushWithPayload:metadata:withCompletionHandler:
+ pushRegistry(_:didUpdate:for:) pushRegistry:didUpdatePushCredentials:forType:

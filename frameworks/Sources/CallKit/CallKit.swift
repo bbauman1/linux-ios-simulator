@@ -221,18 +221,20 @@ open class CXProvider: NSObject, @unchecked Sendable {
         }
       }
       guard let delegate else { return transaction.actions.forEach { $0.fail() } }
-      if delegate.provider(self, execute: transaction) { return }
+      if delegate.provider(self, execute: transaction) == true { return }   // no answer where an Objective-C class lacks the method
       for action in transaction.actions where !action.isComplete {
+        let asked: Void?
         switch action {
-        case let action as CXStartCallAction: delegate.provider(self, perform: action)
-        case let action as CXAnswerCallAction: delegate.provider(self, perform: action)
-        case let action as CXEndCallAction: delegate.provider(self, perform: action)
-        case let action as CXSetHeldCallAction: delegate.provider(self, perform: action)
-        case let action as CXSetMutedCallAction: delegate.provider(self, perform: action)
-        case let action as CXSetGroupCallAction: delegate.provider(self, perform: action)
-        case let action as CXPlayDTMFCallAction: delegate.provider(self, perform: action)
-        default: action.fail()
+        case let action as CXStartCallAction: asked = delegate.provider(self, perform: action)
+        case let action as CXAnswerCallAction: asked = delegate.provider(self, perform: action)
+        case let action as CXEndCallAction: asked = delegate.provider(self, perform: action)
+        case let action as CXSetHeldCallAction: asked = delegate.provider(self, perform: action)
+        case let action as CXSetMutedCallAction: asked = delegate.provider(self, perform: action)
+        case let action as CXSetGroupCallAction: asked = delegate.provider(self, perform: action)
+        case let action as CXPlayDTMFCallAction: asked = delegate.provider(self, perform: action)
+        default: asked = nil
         }
+        if asked == nil { action.fail() }
         queue.asyncAfter(deadline: .now() + 60) { [weak self] in if let self, !action.isComplete { self.delegate?.provider(self, timedOutPerforming: action); action.fail() } }
       }
     }

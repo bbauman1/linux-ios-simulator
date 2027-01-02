@@ -116,7 +116,8 @@ open class EKRecurrenceRule: EKObject, @unchecked Sendable {
     var found: [Date] = [], step = 0, empty = 0
     let unit: Calendar.Component = [.daily: .day, .weekly: .weekOfYear, .monthly: .month, .yearly: .year][saved.frequency]!
     let time = calendar.dateComponents([.hour, .minute, .second], from: first), day = calendar.component(.day, from: first)
-    func at(_ date: Date) -> Date? { calendar.date(bySettingHour: time.hour!, minute: time.minute!, second: time.second!, of: date) }
+    let rest = first.timeIntervalSinceReferenceDate - first.timeIntervalSinceReferenceDate.rounded(.down)   // Dates such as now have parts of a second.
+    func at(_ date: Date) -> Date? { calendar.date(bySettingHour: time.hour!, minute: time.minute!, second: time.second!, of: date)?.addingTimeInterval(rest) }
     // Periods without a day, such as February 30, pass; a rule that never has one ends.
     while found.count < 5000, empty < 500 {
       defer { step += 1 }

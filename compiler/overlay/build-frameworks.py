@@ -119,12 +119,12 @@ def audiotoolbox():   # C's functions, and a header for them under each of the n
 # compiler/overlay/objc/NAME.h has what such a header can't: structures, sets of choices and delegates, for Swift too. NAME.swift is compiled along.
 OBJC = {'AuthenticationServices', 'Contacts', 'DeviceCheck', 'LocalAuthentication', 'MapKit', 'SafariServices', 'StoreKit', 'CoreLocation', 'CoreSpotlight', 'UserNotifications', 'WebKit'}
 # Of these, Objective-C gets everything that it can express, under the names in objc/NAME.names. share.py says how. objc/NAME.more.h has what comes after the classes.
-SHARED = {'_StoreKit_UIKit': [], 'GameKit': [], 'CoreMotion': [], 'SceneKit': ['SpriteKit', 'CoreImage', 'CoreVideo', 'ModelIO', 'Metal', 'IOSurface'], 'SpriteKit': ['Metal', 'IOSurface'], 'IOSurface': [], 'Metal': ['IOSurface'], 'CoreVideo': ['Metal', 'IOSurface'], 'CoreImage': ['CoreVideo', 'Metal', 'IOSurface'], 'ModelIO': [], 'MetalPerformanceShaders': ['Metal'], '_Metal_UIKit': ['Metal'], 'MetalKit': ['_Metal_UIKit', 'Metal', 'ModelIO']}   # with the ones that each builds on
+SHARED = {'_StoreKit_UIKit': [], 'EventKit': [], 'CallKit': [], 'PushKit': [], 'CoreBluetooth': [], 'GameKit': [], 'CoreMotion': [], 'SceneKit': ['SpriteKit', 'CoreImage', 'CoreVideo', 'ModelIO', 'Metal', 'IOSurface'], 'SpriteKit': ['Metal', 'IOSurface'], 'IOSurface': [], 'Metal': ['IOSurface'], 'CoreVideo': ['Metal', 'IOSurface'], 'CoreImage': ['CoreVideo', 'Metal', 'IOSurface'], 'ModelIO': [], 'MetalPerformanceShaders': ['Metal'], '_Metal_UIKit': ['Metal'], 'MetalKit': ['_Metal_UIKit', 'Metal', 'ModelIO']}   # with the ones that each builds on
 # The same for whole families: these classes with all of their children. share.py's opened() prepares them.
 FAMILIES = {'SpriteKit': ['SKNode', 'SKView'], 'SceneKit': ['SCNNode', 'SCNView', 'SCNScene']}
 def shared(n, files=None):
     read = lambda p: open(p).read() if os.path.exists(p) else ''
-    s = share.Shared({f: refs.prepare(n, re.sub(r'^#if !canImport\(\w+\)\n(?:(?!#(?:else|if|endif)).*\n)*#endif\n', '', open(f).read(), flags=re.M)) for f in files or swift_files(folder(n))}, read(f'{here}/objc/{n}.names'), read(own(n)), [shared(o) for o in SHARED[n]], n == 'Metal')
+    s = share.Shared({f: refs.prepare(n, re.sub(r'^/\*@objc\*/ (?=public enum )|^#if !canImport\(\w+\)\n(?:(?!#(?:else|if|endif)).*\n)*#endif\n', '', open(f).read(), flags=re.M)) for f in files or swift_files(folder(n))}, read(f'{here}/objc/{n}.names'), read(own(n)), [shared(o) for o in SHARED[n]], n == 'Metal')
     s.roots = FAMILIES.get(n, []); return s
 OBJC |= set(SHARED)
 # Headers that code also imports by themselves. Each brings the whole framework.

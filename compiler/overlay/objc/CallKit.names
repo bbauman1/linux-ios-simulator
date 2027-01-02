@@ -1,0 +1,106 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+CXAction
+ init(coder:) initWithCoder:
+ isComplete complete
+ uuid UUID
+CXAnswerCallAction
+ fulfill(withDateConnected:) fulfillWithDateConnected:
+CXCall
+ isOnHold onHold
+ isOutgoing outgoing
+ uuid UUID
+CXCallAction
+ init(call:) initWithCallUUID:
+ init(coder:) initWithCoder:
+CXCallController
+ init(queue:) initWithQueue:
+ request(_:completion:) requestTransaction:completion:
+ requestTransaction(with:completion:)#CXAction requestTransactionWithAction:completion:
+ requestTransaction(with:completion:)#[CXAction] requestTransactionWithActions:completion:
+CXCallDirectoryExtensionContext
+ addBlockingEntry(withNextSequentialPhoneNumber:) addBlockingEntryWithNextSequentialPhoneNumber:
+ addIdentificationEntry(withNextSequentialPhoneNumber:label:) addIdentificationEntryWithNextSequentialPhoneNumber:label:
+ completeRequest(completionHandler:) completeRequestWithCompletionHandler:
+ isIncremental incremental
+ removeBlockingEntry(withPhoneNumber:) removeBlockingEntryWithPhoneNumber:
+ removeIdentificationEntry(withPhoneNumber:) removeIdentificationEntryWithPhoneNumber:
+CXCallDirectoryExtensionContextDelegate
+ requestFailed(for:withError:) requestFailedForExtensionContext:withError:
+CXCallDirectoryManager
+ getEnabledStatusForExtension(withIdentifier:completionHandler:) getEnabledStatusForExtensionWithIdentifier:completionHandler:
+ openSettings(completionHandler:) openSettingsWithCompletionHandler:
+ reloadExtension(withIdentifier:completionHandler:) reloadExtensionWithIdentifier:completionHandler:
+CXCallDirectoryEnabledStatus = CXCallDirectoryManager.EnabledStatus
+CXCallDirectoryProvider
+ beginRequest(with:) beginRequestWithExtensionContext:
+CXCallObserver
+ setDelegate(_:queue:) setDelegate:queue:
+CXCallObserverDelegate
+ callObserver(_:callChanged:) callObserver:callChanged:
+CXEndCallAction
+ fulfill(withDateEnded:) fulfillWithDateEnded:
+CXErrorCode = CXError.Code
+CXErrorCodeCallDirectoryManagerError = CXErrorCodeCallDirectoryManagerError.Code
+CXErrorCodeIncomingCallError = CXErrorCodeIncomingCallError.Code
+CXErrorCodeNotificationServiceExtensionError = CXErrorCodeNotificationServiceExtensionError.Code
+CXErrorCodeRequestTransactionError = CXErrorCodeRequestTransactionError.Code
+CXHandle
+ init(type:value:) initWithType:value:
+CXHandleType = CXHandle.HandleType
+CXPlayDTMFCallAction
+ init(call:digits:type:) initWithCallUUID:digits:type:
+ init(coder:) initWithCoder:
+CXPlayDTMFCallActionType = CXPlayDTMFCallAction.ActionType
+CXProvider
+ init(configuration:) initWithConfiguration:
+ pendingCallActions(of:withCall:) pendingCallActionsOfClass:withCallUUID:
+ reportCall(with:endedAt:reason:) reportCallWithUUID:endedAtDate:reason:
+ reportCall(with:updated:) reportCallWithUUID:updated:
+ reportNewIncomingCall(with:update:completion:) reportNewIncomingCallWithUUID:update:completion:
+ reportNewIncomingVoIPPushPayload(_:completion:) reportNewIncomingVoIPPushPayload:completion:
+ reportOutgoingCall(with:connectedAt:) reportOutgoingCallWithUUID:connectedAtDate:
+ reportOutgoingCall(with:startedConnectingAt:) reportOutgoingCallWithUUID:startedConnectingAtDate:
+ setDelegate(_:queue:) setDelegate:queue:
+CXProviderConfiguration
+ init(localizedName:) initWithLocalizedName:
+CXProviderDelegate
+ provider(_:didActivate:) provider:didActivateAudioSession:
+ provider(_:didDeactivate:) provider:didDeactivateAudioSession:
+ provider(_:execute:) provider:executeTransaction:
+ provider(_:perform:)#CXAnswerCallAction provider:performAnswerCallAction:
+ provider(_:perform:)#CXEndCallAction provider:performEndCallAction:
+ provider(_:perform:)#CXPlayDTMFCallAction provider:performPlayDTMFCallAction:
+ provider(_:perform:)#CXSetGroupCallAction provider:performSetGroupCallAction:
+ provider(_:perform:)#CXSetHeldCallAction provider:performSetHeldCallAction:
+ provider(_:perform:)#CXSetMutedCallAction provider:performSetMutedCallAction:
+ provider(_:perform:)#CXSetTranslatingCallAction provider:performSetTranslatingCallAction:
+ provider(_:perform:)#CXStartCallAction provider:performStartCallAction:
+ provider(_:timedOutPerforming:) provider:timedOutPerformingAction:
+ providerDidBegin(_:) providerDidBegin:
+ providerDidReset(_:) providerDidReset:
+CXSetGroupCallAction
+ init(call:callUUIDToGroupWith:) initWithCallUUID:callUUIDToGroupWith:
+ init(coder:) initWithCoder:
+CXSetHeldCallAction
+ init(call:onHold:) initWithCallUUID:onHold:
+ init(coder:) initWithCoder:
+ isOnHold onHold
+CXSetMutedCallAction
+ init(call:muted:) initWithCallUUID:muted:
+ init(coder:) initWithCoder:
+ isMuted muted
+CXSetTranslatingCallAction
+ fulfill(using:) fulfillUsingTranslationEngine:
+ init(call:isTranslating:localLanguage:remoteLanguage:) initWithCallUUID:isTranslating:localLanguage:remoteLanguage:
+ init(coder:) initWithCoder:
+CXStartCallAction
+ fulfill(withDateStarted:) fulfillWithDateStarted:
+ init(call:handle:) initWithCallUUID:handle:
+ init(coder:) initWithCoder:
+ isVideo video
+CXTransaction
+ addAction(_:) addAction:
+ init(action:) initWithAction:
+ init(actions:) initWithActions:
+ isComplete complete
+ uuid UUID

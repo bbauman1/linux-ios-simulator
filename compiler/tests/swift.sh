@@ -102,6 +102,11 @@ if [ -e "$ov/include/WebKit/WebKit.h" ] && [ -n "${UIKIT_LIB:-}" ] && [ -n "${OB
   HOME=$O/home LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/audio_toolbox"
   HOME=$O/home LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/c_streams"
   HOME=$O/home LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/web"
+  for t in "calendar_radio EventKit CoreBluetooth" "calls CallKit PushKit"; do
+    read -r n modules <<< "$t"; [ -e "$ov/include/${modules%% *}/${modules%% *}.h" ] || continue
+    quiet "${C[@]}" -c $n.m -o "$O/$n.o"; quiet "$SWIFTC" "${F[@]}" "$O/$n.o" "${L[@]}" $(printf -- '-lswift%s ' $modules) -ldispatch -o "$O/$n"
+    mkdir -p "$O/home-$n"; HOME=$O/home-$n LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/$n"
+  done
   if [ -e "$ov/include/Metal/Metal.h" ]; then
     quiet "${C[@]}" -Wno-deprecated-declarations -fsyntax-only metal/Painter.m metal/Game.m  # with modules, as most apps are built
     quiet "${C[@]}" -fno-modules -Wno-deprecated-declarations -c metal/Painter.m -o "$O/Painter.o"

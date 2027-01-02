@@ -116,21 +116,23 @@ def apart(text):
 NUMBERS = {'Int': 'NSInteger', 'UInt': 'NSUInteger', 'Bool': 'BOOL', 'Float': 'float', 'Double': 'double', 'Int8': 'int8_t', 'UInt8': 'uint8_t', 'Int16': 'int16_t', 'UInt16': 'uint16_t',
            'Int32': 'int32_t', 'UInt32': 'uint32_t', 'Int64': 'int64_t', 'UInt64': 'uint64_t', 'CGFloat': 'CGFloat'}
 FIELDS = {'Int': 'NSUInteger', 'UInt': 'unsigned long', 'ObjCBool': 'BOOL', 'SIMD2<Float>': 'simd_float2', 'SIMD4<Float>': 'simd_float4'}  # of structures
-VALUES = {'NSRange', 'CGAffineTransform', 'CGImagePropertyOrientation', 'CGVector', 'CGSize', 'CGPoint', 'CGRect', 'TimeInterval', 'CFTimeInterval', 'Void', 'simd_float2', 'simd_float3', 'simd_float4', 'simd_float3x3', 'simd_float4x4', 'simd_quatf'}
-OBJECTS = {'String', 'Data', 'URL', 'Error', 'Any', 'AnyObject', 'NSObject', 'NSNumber', 'NSError', 'Date', 'Bundle', 'NSObjectProtocol', 'DispatchQueue', 'IOSurfaceRef', 'NSZone', 'CGImage', 'CGColorSpace', 'UIView', 'UIImage', 'CALayer', 'RunLoop', 'RunLoop.Mode', 'NSCoder', 'AnyHashable', 'AnyClass', 'CGContext', 'CGColor', 'NSValue', 'CGPath', 'UIColor', 'NSAttributedString', 'NSMutableDictionary', 'NSMutableData', 'UITouch', 'UIEvent', 'Selector', 'ObjCBool', 'Self', 'URLRequest', 'UIBezierPath', 'OperationQueue', 'UIViewController', 'UIWindow', 'UIFont', 'CAAnimation', 'CAMediaTimingFunction'}
+VALUES = {'NSRange', 'CGAffineTransform', 'CGImagePropertyOrientation', 'CGVector', 'CGSize', 'CGPoint', 'CGRect', 'TimeInterval', 'CFTimeInterval', 'CFAbsoluteTime', 'Void', 'simd_float2', 'simd_float3', 'simd_float4', 'simd_float3x3', 'simd_float4x4', 'simd_quatf'}
+OBJECTS = {'String', 'Data', 'URL', 'Error', 'Any', 'AnyObject', 'NSObject', 'NSNumber', 'NSError', 'Date', 'Bundle', 'NSObjectProtocol', 'DispatchQueue', 'IOSurfaceRef', 'NSZone', 'CGImage', 'CGColorSpace', 'UIView', 'UIImage', 'CALayer', 'RunLoop', 'RunLoop.Mode', 'NSCoder', 'AnyHashable', 'AnyClass', 'CGContext', 'CGColor', 'NSValue', 'CGPath', 'UIColor', 'NSAttributedString', 'NSMutableDictionary', 'NSMutableData', 'UITouch', 'UIEvent', 'Selector', 'ObjCBool', 'Self', 'URLRequest', 'UIBezierPath', 'OperationQueue', 'UIViewController', 'UIWindow', 'UIFont', 'CAAnimation', 'CAMediaTimingFunction',
+           'UUID', 'TimeZone', 'Locale', 'Calendar', 'DateComponents', 'DateInterval', 'NSPredicate', 'IndexSet', 'IndexPath', 'InputStream', 'OutputStream', 'Progress', 'NSItemProvider', 'NSUserActivity', 'CLLocation', 'CLRegion', 'CNContact', 'AVAudioSession', 'URLResponse', 'NSSortDescriptor'}
 POINTERS = {'UnsafeRawPointer', 'UnsafeMutableRawPointer', 'OpaquePointer'}
 
 class Shared:
     def __init__(s, files, names, given='', others=(), parts=False):
         """files: {path: text}; names: the lines of objc/NAME.names; given: objc/NAME.h; others: the modules that this one builds on.
         parts: Objective-C also gets protocols that it can express only in part. A class of an app's own can't be one of those."""
-        s.names = {}; s.left = []; s.roots = []; s.tops = {}; table = None; alone = set(); nested = {}
+        s.names = {}; s.codes = set(); s.left = []; s.roots = []; s.tops = {}; table = None; alone = set(); nested = {}
         for l in names.split('\n'):
             if l.startswith('#') or not l.strip(): continue
             if l.startswith('-'): alone.add(l[1:].strip()); continue   # a protocol that stays Swift's
             if not l.startswith(' '):
                 name, _, place = l.partition('='); table = s.names.setdefault(name.strip(), {})
-                if place: nested[place.strip()] = name.strip()
+                if place and place.strip() == name.strip() + '.Code': s.codes.add(name.strip())   # Swift's structure for the error has the name of the numbers.
+                elif place: nested[place.strip()] = name.strip()
             else: k, v = l.split(); table[k] = v
         s.files = {f: declarations(apart(s.lifted(t, nested))) for f, t in files.items()}; s.all = [d for l in s.files.values() for d in l]
         s.bridged = False   # True if refs.py gives C its functions
@@ -150,7 +152,8 @@ class Shared:
             # An app's class doesn't have to have all of it, and defaults that Swift gives can't stand in for what Objective-C asks for.
             if d.name.endswith(('DataSource', 'Delegate', 'Listener')):
                 mine = {m.key: m for m in d.members if m.kind}; defaults = [m for e in s.all if e.kind == 'extension' and e.name == d.name for m in e.members if m.key in mine]
-                if defaults and all(m.kind == 'func' and re.search(r'\{\s*(false|true|nil|\w+\((\[:\]|false)?\))?\s*\}$', m.code) for m in defaults): s.choices[d.name] = {m.key for m in defaults}   # Methods that do nothing or have a fixed answer are optional ones.
+                # Methods that do nothing, have a fixed answer pass on to an older form of the same method or refuse are optional ones. In the last two cases the module looks at the answer, which is nil for a missing method.
+                if defaults and all(m.kind == 'func' and re.search(rf'\{{\s*(false|true|nil|\w+\((\[:\]|false)?\)|{m.name}\([^{{}}]*\)|\w+\.fail\(\))?\s*\}}$', m.code) for m in defaults): s.choices[d.name] = {m.key for m in defaults}
                 elif defaults: d.public = False
         for d in s.classes.values():
             if d.name.startswith('_') or all(p.split()[-1] in ('Sendable', 'Hashable', 'Equatable', 'Identifiable') or p in s.protocols for p in d.parents) or any('<' in p for p in d.parents[:1]): d.public = False   # Without NSObject above it, or with a generic class, which Objective-C can't have
@@ -166,7 +169,7 @@ class Shared:
     def lifted(s, text, nested):
         """text, in which enumerations and classes inside classes stand on their own, as Objective-C has them. nested: {Class.Name: its name there}"""
         for d in declarations(text) if nested else ():
-            for m in d.members if d.kind in ('class', 'extension') else ():
+            for m in d.members if d.kind in ('class', 'extension', 'struct') else ():
                 n = re.search(r'\b(?:enum|class) (\w+)', m.code) if m.kind in ('enum', 'class') else None; name = n and nested.get(f'{d.name}.{n[1]}')
                 if name: text = text.replace(m.text, f'\n  public typealias {n[1]} = {name}\n', 1) + '\n' + re.sub(rf'\b(enum|class) {n[1]}\b', rf'\1 {name}', m.code.strip(), count=1) + '\n'
         return text
@@ -174,6 +177,13 @@ class Shared:
     # MARK: Numbers and structures, for the header
     def numbers(s):
         for d in s.all:
+            for m in d.members if d.name in s.codes and d.kind in ('struct', 'extension') else ():
+                if m.kind != 'enum' or not (code := re.search(r'\benum Code: (\w+)', m.code)) or code[1] not in NUMBERS: continue
+                n, lines = 0, []
+                for c in (c for l in re.findall(r'^\s*case (.*)', m.code[m.code.index('{') + 1:], re.M) for c in split(l.split(';')[0], ',')):
+                    c, _, v = c.partition('='); c = c.split('//')[0].strip().strip('`} '); n = int(v.strip(' }'), 0) if v.strip() else n
+                    lines.append(f'  {s.named(d.name, c)} = {n},'); n += 1
+                s.header.append(f'#ifndef __swift__\ntypedef NS_ENUM({NUMBERS[code[1]]}, {d.name}) {{\n' + '\n'.join(lines) + '\n};\n#endif')
             if d.kind == 'enum' and d.public and d.parents and d.parents[0] in NUMBERS and 'Error' not in d.parents:
                 n, lines = 0, []
                 for m in d.members:

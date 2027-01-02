@@ -1,0 +1,114 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+CBATTError = CBATTError.Code
+CBAttribute
+ uuid UUID
+CBCentralManager
+ cancelPeripheralConnection(_:) cancelPeripheralConnection:
+ connect(_:options:) connectPeripheral:options:
+ init(delegate:queue:) initWithDelegate:queue:
+ init(delegate:queue:options:) initWithDelegate:queue:options:
+ registerForConnectionEvents(options:) registerForConnectionEventsWithOptions:
+ retrieveConnectedPeripherals(withServices:) retrieveConnectedPeripheralsWithServices:
+ retrievePeripherals(withIdentifiers:) retrievePeripheralsWithIdentifiers:
+ scanForPeripherals(withServices:options:) scanForPeripheralsWithServices:options:
+ supports(_:) supportsFeatures:
+CBCentralManagerFeature = CBCentralManager.Feature
+CBCentralManagerDelegate
+ centralManager(_:connectionEventDidOccur:for:) centralManager:connectionEventDidOccur:forPeripheral:
+ centralManager(_:didConnect:) centralManager:didConnectPeripheral:
+ centralManager(_:didDisconnectPeripheral:error:) centralManager:didDisconnectPeripheral:error:
+ centralManager(_:didDisconnectPeripheral:timestamp:isReconnecting:error:) centralManager:didDisconnectPeripheral:timestamp:isReconnecting:error:
+ centralManager(_:didDiscover:advertisementData:rssi:) centralManager:didDiscoverPeripheral:advertisementData:RSSI:
+ centralManager(_:didFailToConnect:error:) centralManager:didFailToConnectPeripheral:error:
+ centralManager(_:didUpdateANCSAuthorizationFor:) centralManager:didUpdateANCSAuthorizationForPeripheral:
+ centralManager(_:willRestoreState:) centralManager:willRestoreState:
+ centralManagerDidUpdateState(_:) centralManagerDidUpdateState:
+CBChannelSoundingSessionConfiguration
+ init(role:) initWithRole:
+CBChannelSoundingSessionConfigurationRole = CBChannelSoundingSessionConfiguration.Role
+CBCharacteristicProperties
+ authenticatedSignedWrites CBCharacteristicPropertyAuthenticatedSignedWrites
+ broadcast CBCharacteristicPropertyBroadcast
+ extendedProperties CBCharacteristicPropertyExtendedProperties
+ indicate CBCharacteristicPropertyIndicate
+ indicateEncryptionRequired CBCharacteristicPropertyIndicateEncryptionRequired
+ notify CBCharacteristicPropertyNotify
+ notifyEncryptionRequired CBCharacteristicPropertyNotifyEncryptionRequired
+ read CBCharacteristicPropertyRead
+ write CBCharacteristicPropertyWrite
+ writeWithoutResponse CBCharacteristicPropertyWriteWithoutResponse
+CBCharacteristicWriteType
+ withResponse CBCharacteristicWriteWithResponse
+ withoutResponse CBCharacteristicWriteWithoutResponse
+CBError = CBError.Code
+ uuidNotAllowed CBErrorUUIDNotAllowed
+CBL2CAPChannel
+ psm PSM
+CBMutableCharacteristic
+ init(type:properties:value:permissions:) initWithType:properties:value:permissions:
+CBMutableDescriptor
+ init(type:value:) initWithType:value:
+CBMutableService
+ init(type:primary:) initWithType:primary:
+CBPeripheral
+ discoverCharacteristics(_:for:) discoverCharacteristics:forService:
+ discoverDescriptors(for:) discoverDescriptorsForCharacteristic:
+ discoverIncludedServices(_:for:) discoverIncludedServices:forService:
+ discoverServices(_:) discoverServices:
+ maximumWriteValueLength(for:) maximumWriteValueLengthForType:
+ openL2CAPChannel(_:) openL2CAPChannel:
+ readValue(for:)#CBCharacteristic readValueForCharacteristic:
+ readValue(for:)#CBDescriptor readValueForDescriptor:
+ rssi RSSI
+ setNotifyValue(_:for:) setNotifyValue:forCharacteristic:
+ startChannelSoundingSession(_:) startChannelSoundingSession:
+ writeValue(_:for:) writeValue:forDescriptor:
+ writeValue(_:for:type:) writeValue:forCharacteristic:type:
+CBPeripheralDelegate
+ peripheral(_:didCompleteChannelSoundingSession:) peripheral:didCompleteChannelSoundingSession:
+ peripheral(_:didDiscoverCharacteristicsFor:error:) peripheral:didDiscoverCharacteristicsForService:error:
+ peripheral(_:didDiscoverDescriptorsFor:error:) peripheral:didDiscoverDescriptorsForCharacteristic:error:
+ peripheral(_:didDiscoverIncludedServicesFor:error:) peripheral:didDiscoverIncludedServicesForService:error:
+ peripheral(_:didDiscoverServices:) peripheral:didDiscoverServices:
+ peripheral(_:didModifyServices:) peripheral:didModifyServices:
+ peripheral(_:didOpen:error:) peripheral:didOpenL2CAPChannel:error:
+ peripheral(_:didReadRSSI:error:) peripheral:didReadRSSI:error:
+ peripheral(_:didReceive:error:) peripheral:didReceiveChannelSoundingProcedureResults:error:
+ peripheral(_:didUpdateNotificationStateFor:error:) peripheral:didUpdateNotificationStateForCharacteristic:error:
+ peripheral(_:didUpdateValueFor:error:)#CBCharacteristic peripheral:didUpdateValueForCharacteristic:error:
+ peripheral(_:didUpdateValueFor:error:)#CBDescriptor peripheral:didUpdateValueForDescriptor:error:
+ peripheral(_:didWriteValueFor:error:)#CBCharacteristic peripheral:didWriteValueForCharacteristic:error:
+ peripheral(_:didWriteValueFor:error:)#CBDescriptor peripheral:didWriteValueForDescriptor:error:
+ peripheralDidUpdateName(_:) peripheralDidUpdateName:
+ peripheralDidUpdateRSSI(_:error:) peripheralDidUpdateRSSI:error:
+ peripheralIsReady(toSendWriteWithoutResponse:) peripheralIsReadyToSendWriteWithoutResponse:
+CBPeripheralManager
+ add(_:) addService:
+ init(delegate:queue:) initWithDelegate:queue:
+ init(delegate:queue:options:) initWithDelegate:queue:options:
+ publishL2CAPChannel(withEncryption:) publishL2CAPChannelWithEncryption:
+ remove(_:) removeService:
+ respond(to:withResult:) respondToRequest:withResult:
+ setDesiredConnectionLatency(_:for:) setDesiredConnectionLatency:forCentral:
+ startAdvertising(_:) startAdvertising:
+ unpublishL2CAPChannel(_:) unpublishL2CAPChannel:
+ updateValue(_:for:onSubscribedCentrals:) updateValue:forCharacteristic:onSubscribedCentrals:
+CBPeripheralManagerDelegate
+ peripheralManager(_:central:didSubscribeTo:) peripheralManager:central:didSubscribeToCharacteristic:
+ peripheralManager(_:central:didUnsubscribeFrom:) peripheralManager:central:didUnsubscribeFromCharacteristic:
+ peripheralManager(_:didAdd:error:) peripheralManager:didAddService:error:
+ peripheralManager(_:didOpen:error:) peripheralManager:didOpenL2CAPChannel:error:
+ peripheralManager(_:didPublishL2CAPChannel:error:) peripheralManager:didPublishL2CAPChannel:error:
+ peripheralManager(_:didReceiveRead:) peripheralManager:didReceiveReadRequest:
+ peripheralManager(_:didReceiveWrite:) peripheralManager:didReceiveWriteRequests:
+ peripheralManager(_:didUnpublishL2CAPChannel:error:) peripheralManager:didUnpublishL2CAPChannel:error:
+ peripheralManager(_:willRestoreState:) peripheralManager:willRestoreState:
+ peripheralManagerDidStartAdvertising(_:error:) peripheralManagerDidStartAdvertising:error:
+ peripheralManagerDidUpdateState(_:) peripheralManagerDidUpdateState:
+ peripheralManagerIsReady(toUpdateSubscribers:) peripheralManagerIsReadyToUpdateSubscribers:
+CBUUID
+ init(cfuuid:) UUIDWithCFUUID:
+ init(data:) UUIDWithData:
+ init(nsuuid:) UUIDWithNSUUID:
+ init(string:) UUIDWithString:
+ uuidString UUIDString

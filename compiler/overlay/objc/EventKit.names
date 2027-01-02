@@ -1,0 +1,131 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+EKAlarm
+ init(absoluteDate:) alarmWithAbsoluteDate:
+ init(relativeOffset:) alarmWithRelativeOffset:
+EKCalendar
+ cgColor CGColor
+ init(eventStore:) calendarWithEventStore:
+ init(for:eventStore:) calendarForEntityType:eventStore:
+ isImmutable immutable
+ isSubscribed subscribed
+EKCalendarEventAvailabilityMask
+ busy EKCalendarEventAvailabilityBusy
+ free EKCalendarEventAvailabilityFree
+ tentative EKCalendarEventAvailabilityTentative
+ unavailable EKCalendarEventAvailabilityUnavailable
+EKCalendarItem
+ addAlarm(_:) addAlarm:
+ addRecurrenceRule(_:) addRecurrenceRule:
+ removeAlarm(_:) removeAlarm:
+ removeRecurrenceRule(_:) removeRecurrenceRule:
+ url URL
+ uuid UUID
+EKErrorCode = EKError.Code
+ alarmGreaterThanRecurrence EKErrorAlarmGreaterThanRecurrence
+ alarmProximityNotSupported EKErrorAlarmProximityNotSupported
+ calendarDoesNotAllowEvents EKErrorCalendarDoesNotAllowEvents
+ calendarDoesNotAllowReminders EKErrorCalendarDoesNotAllowReminders
+ calendarHasNoSource EKErrorCalendarHasNoSource
+ calendarIsImmutable EKErrorCalendarIsImmutable
+ calendarReadOnly EKErrorCalendarReadOnly
+ calendarSourceCannotBeModified EKErrorCalendarSourceCannotBeModified
+ datesInverted EKErrorDatesInverted
+ durationGreaterThanRecurrence EKErrorDurationGreaterThanRecurrence
+ eventNotMutable EKErrorEventNotMutable
+ eventStoreNotAuthorized EKErrorEventStoreNotAuthorized
+ internalFailure EKErrorInternalFailure
+ invalidEntityType EKErrorInvalidEntityType
+ invalidInviteReplyCalendar EKErrorInvalidInviteReplyCalendar
+ invalidSpan EKErrorInvalidSpan
+ invitesCannotBeMoved EKErrorInvitesCannotBeMoved
+ last EKErrorLast
+ noCalendar EKErrorNoCalendar
+ noEndDate EKErrorNoEndDate
+ noStartDate EKErrorNoStartDate
+ notificationCollectionMismatch EKErrorNotificationCollectionMismatch
+ notificationSavedWithoutCollection EKErrorNotificationSavedWithoutCollection
+ notificationsCollectionFlagNotSet EKErrorNotificationsCollectionFlagNotSet
+ objectBelongsToDifferentStore EKErrorObjectBelongsToDifferentStore
+ osNotSupported EKErrorOSNotSupported
+ priorityIsInvalid EKErrorPriorityIsInvalid
+ procedureAlarmsNotMutable EKErrorProcedureAlarmsNotMutable
+ recurringReminderRequiresDueDate EKErrorRecurringReminderRequiresDueDate
+ reminderAlarmContainsEmailOrUrl EKErrorReminderAlarmContainsEmailOrUrl
+ reminderLocationsNotSupported EKErrorReminderLocationsNotSupported
+ sourceDoesNotAllowCalendarAddDelete EKErrorSourceDoesNotAllowCalendarAddDelete
+ sourceDoesNotAllowEvents EKErrorSourceDoesNotAllowEvents
+ sourceDoesNotAllowReminders EKErrorSourceDoesNotAllowReminders
+ sourceMismatch EKErrorSourceMismatch
+ startDateCollidesWithOtherOccurrence EKErrorStartDateCollidesWithOtherOccurrence
+ startDateTooFarInFuture EKErrorStartDateTooFarInFuture
+ structuredLocationsNotSupported EKErrorStructuredLocationsNotSupported
+EKEvent
+ compareStartDate(with:) compareStartDateWithEvent:
+ init(eventStore:) eventWithEventStore:
+ isAllDay allDay
+EKEventStore
+ authorizationStatus(for:) authorizationStatusForEntityType:
+ calendar(withIdentifier:) calendarWithIdentifier:
+ calendarItem(withIdentifier:) calendarItemWithIdentifier:
+ calendarItems(withExternalIdentifier:) calendarItemsWithExternalIdentifier:
+ calendars(for:) calendarsForEntityType:
+ cancelFetchRequest(_:) cancelFetchRequest:
+ commit() commit:
+ enumerateEvents(matching:using:) enumerateEventsMatchingPredicate:usingBlock:
+ event(withIdentifier:) eventWithIdentifier:
+ events(matching:) eventsMatchingPredicate:
+ fetchReminders(matching:completion:) fetchRemindersMatchingPredicate:completion:
+ init(sources:) initWithSources:
+ predicateForCompletedReminders(withCompletionDateStarting:ending:calendars:) predicateForCompletedRemindersWithCompletionDateStarting:ending:calendars:
+ predicateForEvents(withStart:end:calendars:) predicateForEventsWithStartDate:endDate:calendars:
+ predicateForIncompleteReminders(withDueDateStarting:ending:calendars:) predicateForIncompleteRemindersWithDueDateStarting:ending:calendars:
+ predicateForReminders(in:) predicateForRemindersInCalendars:
+ remove(_:commit:) removeReminder:commit:error:
+ remove(_:span:) removeEvent:span:error:
+ remove(_:span:commit:) removeEvent:span:commit:error:
+ removeCalendar(_:commit:) removeCalendar:commit:error:
+ requestAccess(to:completion:) requestAccessToEntityType:completion:
+ requestFullAccessToEvents(completion:) requestFullAccessToEventsWithCompletion:
+ requestFullAccessToReminders(completion:) requestFullAccessToRemindersWithCompletion:
+ requestWriteOnlyAccessToEvents(completion:) requestWriteOnlyAccessToEventsWithCompletion:
+ save(_:commit:) saveReminder:commit:error:
+ save(_:span:) saveEvent:span:error:
+ save(_:span:commit:) saveEvent:span:commit:error:
+ saveCalendar(_:commit:) saveCalendar:commit:error:
+ source(withIdentifier:) sourceWithIdentifier:
+EKObject
+ isNew new
+EKParticipant
+ abPerson(in:) ABPersonInAddressBook:
+ abRecord(with:) ABRecordWithAddressBook:
+ isCurrentUser currentUser
+ url URL
+EKRecurrenceDayOfWeek
+ init(_:) dayOfWeek:
+ init(_:weekNumber:) dayOfWeek:weekNumber:
+ init(dayOfTheWeek:weekNumber:) initWithDayOfTheWeek:weekNumber:
+EKRecurrenceEnd
+ init(end:) recurrenceEndWithEndDate:
+ init(occurrenceCount:) recurrenceEndWithOccurrenceCount:
+EKRecurrenceRule
+ init(recurrenceWith:interval:daysOfTheWeek:daysOfTheMonth:monthsOfTheYear:weeksOfTheYear:daysOfTheYear:setPositions:end:) initRecurrenceWithFrequency:interval:daysOfTheWeek:daysOfTheMonth:monthsOfTheYear:weeksOfTheYear:daysOfTheYear:setPositions:end:
+ init(recurrenceWith:interval:end:) initRecurrenceWithFrequency:interval:end:
+EKReminder
+ init(eventStore:) reminderWithEventStore:
+ isCompleted completed
+EKSource
+ calendars(for:) calendarsForEntityType:
+EKStructuredLocation
+ init(mapItem:) locationWithMapItem:
+ init(title:) locationWithTitle:
+EKVirtualConferenceDescriptor
+ init(title:urlDescriptors:conferenceDetails:) initWithTitle:URLDescriptors:conferenceDetails:
+ urlDescriptors URLDescriptors
+EKVirtualConferenceProvider
+ fetchAvailableRoomTypes(completionHandler:) fetchAvailableRoomTypesWithCompletionHandler:
+ fetchVirtualConference(identifier:completionHandler:) fetchVirtualConferenceForIdentifier:completionHandler:
+EKVirtualConferenceRoomTypeDescriptor
+ init(title:identifier:) initWithTitle:identifier:
+EKVirtualConferenceURLDescriptor
+ init(title:url:) initWithTitle:URL:
+ url URL

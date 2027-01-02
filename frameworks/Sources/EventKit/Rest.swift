@@ -76,13 +76,11 @@ open class EKVirtualConferenceDescriptor: NSObject, @unchecked Sendable {
   open var urlDescriptors: [EKVirtualConferenceURLDescriptor] = []
   open var conferenceDetails: String? = nil
   public convenience init(title: String? = nil, urlDescriptors: [EKVirtualConferenceURLDescriptor], conferenceDetails: String? = nil) { self.init(); self.title = title; self.urlDescriptors = urlDescriptors; self.conferenceDetails = conferenceDetails }
-  public convenience init(title: String? = nil, URLDescriptors: [EKVirtualConferenceURLDescriptor], conferenceDetails: String? = nil) { self.init(); self.title = title; self.conferenceDetails = conferenceDetails }
 }
 open class EKVirtualConferenceURLDescriptor: NSObject, @unchecked Sendable {
   open var title: String? = nil
   open var url: URL = URL(fileURLWithPath: "/")
   public convenience init(title: String? = nil, url: URL) { self.init(); self.title = title; self.url = url }
-  public convenience init(title: String? = nil, URL: URL) { self.init(); self.title = title }
 }
 open class EKVirtualConferenceRoomTypeDescriptor: NSObject, @unchecked Sendable {
   open var title: String = ""

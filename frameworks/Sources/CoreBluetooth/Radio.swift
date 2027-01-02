@@ -128,10 +128,15 @@ open class CBCentralManager: CBManager, @unchecked Sendable {
     peripheral.state = .connecting; peripheral.manager = self; guard peripheral.device.isConnectable else { return }
     later(0.05) { [weak self] in guard let self, peripheral.state == .connecting else { return }; peripheral.state = .connected; delegate?.centralManager(self, didConnect: peripheral) }
   }
+  /// iOS calls the newer method where an app has it, and else the older one.
+  private func tell(_ delegate: any CBCentralManagerDelegate, withoutNow peripheral: CBPeripheral) {
+    let asked: Void? = delegate.centralManager(self, didDisconnectPeripheral: peripheral, timestamp: Date().timeIntervalSinceReferenceDate, isReconnecting: false, error: nil)
+    if asked == nil { delegate.centralManager(self, didDisconnectPeripheral: peripheral, error: nil) }   // Only Objective-C's methods can be missing.
+  }
   open func cancelPeripheralConnection(_ peripheral: CBPeripheral) {
     guard peripheral.state == .connected || peripheral.state == .connecting else { return }
     peripheral.state = .disconnecting; peripheral.leave()
-    later { [weak self] in guard let self, peripheral.state == .disconnecting else { return }; peripheral.state = .disconnected; delegate?.centralManager(self, didDisconnectPeripheral: peripheral, timestamp: Date().timeIntervalSinceReferenceDate, isReconnecting: false, error: nil) }
+    later { [weak self] in guard let self, peripheral.state == .disconnecting else { return }; peripheral.state = .disconnected; if let delegate { tell(delegate, withoutNow: peripheral) } }
   }
   open func retrievePeripherals(withIdentifiers identifiers: [UUID]) -> [CBPeripheral] { identifiers.compactMap { id in Radio.shared.devices.first { $0.id == id } }.map(peripheral) }
   open func retrieveConnectedPeripherals(withServices serviceUUIDs: [CBUUID]) -> [CBPeripheral] { known.values.filter { it in it.state == .connected && it.device.groups.contains { serviceUUIDs.contains($0.uuid) } } }
@@ -215,51 +220,51 @@ open class CBPeripheral: CBPeer, @unchecked Sendable {
     manager?.later(0.01) { [weak self] in if let self, state == .connected, let delegate { body(delegate) } }
   }
   fileprivate func leave() { for service in found ?? [] { for one in service.found ?? [] { one.isTold = false; one.round += 1 } }; found = nil }
-  open func readRSSI() { answer { [self] in $0.peripheral(self, didReadRSSI: NSNumber(value: device.rssi), error: nil) } }
+  open func readRSSI() { answer { [self] delegate in delegate.peripheral(self, didReadRSSI: NSNumber(value: device.rssi), error: nil) } }
   open func discoverServices(_ serviceUUIDs: [CBUUID]?) {
-    answer { [self] in
+    answer { [self] delegate in
       var all = found ?? []
       for group in device.groups where serviceUUIDs?.contains(group.uuid) ?? true && !all.contains(where: { $0.uuid == group.uuid }) { let one = CBService(group.uuid); one.group = group; one.peripheral = self; all.append(one) }
-      found = all; $0.peripheral(self, didDiscoverServices: nil)
+      found = all; delegate.peripheral(self, didDiscoverServices: nil)
     }
   }
-  open func discoverIncludedServices(_ includedServiceUUIDs: [CBUUID]?, for service: CBService) { answer { [self] in service.inside = []; $0.peripheral(self, didDiscoverIncludedServicesFor: service, error: nil) } }
+  open func discoverIncludedServices(_ includedServiceUUIDs: [CBUUID]?, for service: CBService) { answer { [self] delegate in service.inside = []; delegate.peripheral(self, didDiscoverIncludedServicesFor: service, error: nil) } }
   open func discoverCharacteristics(_ characteristicUUIDs: [CBUUID]?, for service: CBService) {
-    answer { [self] in
+    answer { [self] delegate in
       var all = service.found ?? []
       for part in service.group?.parts ?? [] where characteristicUUIDs?.contains(part.uuid) ?? true && !all.contains(where: { $0.part === part }) { let one = CBCharacteristic(part.uuid); one.part = part; one.service = service; all.append(one) }
-      service.found = all; $0.peripheral(self, didDiscoverCharacteristicsFor: service, error: nil)
+      service.found = all; delegate.peripheral(self, didDiscoverCharacteristicsFor: service, error: nil)
     }
   }
   open func discoverDescriptors(for characteristic: CBCharacteristic) {
-    answer { [self] in
+    answer { [self] delegate in
       if characteristic.found == nil { characteristic.found = (characteristic.part?.about ?? []).map { let one = CBDescriptor($0.0); one.kept = $0.1; one.characteristic = characteristic; return one } }
-      $0.peripheral(self, didDiscoverDescriptorsFor: characteristic, error: nil)
+      delegate.peripheral(self, didDiscoverDescriptorsFor: characteristic, error: nil)
     }
   }
   open func readValue(for characteristic: CBCharacteristic) {
-    answer { [self] in
-      guard let part = characteristic.part, part.properties.contains(.read) else { return $0.peripheral(self, didUpdateValueFor: characteristic, error: CBATTError(.readNotPermitted)) }
-      characteristic.now = part.value; $0.peripheral(self, didUpdateValueFor: characteristic, error: nil)
+    answer { [self] delegate in
+      guard let part = characteristic.part, part.properties.contains(.read) else { delegate.peripheral(self, didUpdateValueFor: characteristic, error: CBATTError(.readNotPermitted)); return }
+      characteristic.now = part.value; delegate.peripheral(self, didUpdateValueFor: characteristic, error: nil)
     }
   }
-  open func readValue(for descriptor: CBDescriptor) { answer { [self] in descriptor.value = descriptor.kept; $0.peripheral(self, didUpdateValueFor: descriptor, error: nil) } }
-  open func writeValue(_ data: Data, for descriptor: CBDescriptor) { answer { [self] in descriptor.kept = data; $0.peripheral(self, didWriteValueFor: descriptor, error: nil) } }
+  open func readValue(for descriptor: CBDescriptor) { answer { [self] delegate in descriptor.value = descriptor.kept; delegate.peripheral(self, didUpdateValueFor: descriptor, error: nil) } }
+  open func writeValue(_ data: Data, for descriptor: CBDescriptor) { answer { [self] delegate in descriptor.kept = data; delegate.peripheral(self, didWriteValueFor: descriptor, error: nil) } }
   open func writeValue(_ data: Data, for characteristic: CBCharacteristic, type: CBCharacteristicWriteType) {
-    answer { [self] in
+    answer { [self] delegate in
       let needed: CBCharacteristicProperties = type == .withResponse ? .write : .writeWithoutResponse
-      guard let part = characteristic.part, part.properties.contains(needed) else { if type == .withResponse { $0.peripheral(self, didWriteValueFor: characteristic, error: CBATTError(.writeNotPermitted)) }; return }
+      guard let part = characteristic.part, part.properties.contains(needed) else { if type == .withResponse { delegate.peripheral(self, didWriteValueFor: characteristic, error: CBATTError(.writeNotPermitted)) }; return }
       part.value = data
-      if type == .withResponse { $0.peripheral(self, didWriteValueFor: characteristic, error: nil) }
+      if type == .withResponse { delegate.peripheral(self, didWriteValueFor: characteristic, error: nil) }
       if part.echoes, characteristic.isTold { tell(characteristic, data) }
     }
   }
   private func tell(_ characteristic: CBCharacteristic, _ data: Data) { characteristic.now = data; delegate?.peripheral(self, didUpdateValueFor: characteristic, error: nil) }
   open func setNotifyValue(_ enabled: Bool, for characteristic: CBCharacteristic) {
-    answer { [self] in
-      guard let part = characteristic.part, !part.properties.isDisjoint(with: [.notify, .indicate]) else { return $0.peripheral(self, didUpdateNotificationStateFor: characteristic, error: CBATTError(.requestNotSupported)) }
+    answer { [self] delegate in
+      guard let part = characteristic.part, !part.properties.isDisjoint(with: [.notify, .indicate]) else { delegate.peripheral(self, didUpdateNotificationStateFor: characteristic, error: CBATTError(.requestNotSupported)); return }
       let changes = characteristic.isTold != enabled; characteristic.isTold = enabled; if changes { characteristic.round += 1 }
-      $0.peripheral(self, didUpdateNotificationStateFor: characteristic, error: nil)
+      delegate.peripheral(self, didUpdateNotificationStateFor: characteristic, error: nil)
       if enabled, changes, !part.notes.isEmpty { send(characteristic, part, 0, characteristic.round) }
     }
   }
@@ -271,9 +276,9 @@ open class CBPeripheral: CBPeer, @unchecked Sendable {
     }
   }
   open func maximumWriteValueLength(for type: CBCharacteristicWriteType) -> Int { type == .withResponse ? 512 : 182 }
-  open func openL2CAPChannel(_ PSM: CBL2CAPPSM) { answer { [self] in $0.peripheral(self, didOpen: nil, error: CBError(.operationNotSupported)) } }
+  open func openL2CAPChannel(_ PSM: CBL2CAPPSM) { answer { [self] delegate in delegate.peripheral(self, didOpen: nil, error: CBError(.operationNotSupported)) } }
   open func cancelChannelSoundingSession() {}
-  open func startChannelSoundingSession(_ configuration: CBChannelSoundingSessionConfiguration) { answer { [self] in $0.peripheral(self, didCompleteChannelSoundingSession: CBError(.operationNotSupported)) } }
+  open func startChannelSoundingSession(_ configuration: CBChannelSoundingSessionConfiguration) { answer { [self] delegate in delegate.peripheral(self, didCompleteChannelSoundingSession: CBError(.operationNotSupported)) } }
 }
 
 /// The phone as a device. Its services and advertising are taken, but nobody else is there to connect.
