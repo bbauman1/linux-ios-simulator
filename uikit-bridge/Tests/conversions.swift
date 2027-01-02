@@ -15,9 +15,9 @@ final class Coordinator: NSObject, UINavigationControllerDelegate { init(_ c: UI
         let assets = Bundle.main.bundleURL.appendingPathComponent("Assets.simassets")
         try? FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
         try? #"{"version":1,"colors":{"TestPaper":[{"components":[1,0.2,0,1],"space":"srgb","traits":{}}]},"images":{}}"#.write(to: assets.appendingPathComponent("index.json"), atomically: true, encoding: .utf8)
-        var (red, green, blue) = (CGFloat(0), CGFloat(0), CGFloat(0))
-        UIColor(Color("TestPaper")).resolvedColor(with: UITraitCollection(userInterfaceStyle: .light)).getRed(&red, green: &green, blue: &blue, alpha: nil)
-        check("named color", red == 1 && abs(green - 0.2) < 0.01 && blue == 0)
+        var (namedRed, green, blue) = (CGFloat(0), CGFloat(0), CGFloat(0))
+        UIColor(Color("TestPaper")).resolvedColor(with: UITraitCollection(userInterfaceStyle: .light)).getRed(&namedRed, green: &green, blue: &blue, alpha: nil)
+        check("named color", namedRed == 1 && abs(green - 0.2) < 0.01 && blue == 0)
         try? FileManager.default.removeItem(at: assets)
         func rgb(_ c: Color, _ scheme: ColorScheme) -> [Int] {
             var env = EnvironmentValues(); env.colorScheme = scheme
