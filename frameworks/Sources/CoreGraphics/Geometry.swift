@@ -71,7 +71,7 @@ extension CGSize: @retroactive CustomDebugStringConvertible { public var debugDe
 extension CGRect: @retroactive CustomDebugStringConvertible { public var debugDescription: String { "(\(origin.x), \(origin.y), \(size.width), \(size.height))" } }
 
 /// The steps of a transform, done in this order: scale, shear, rotation, translation.
-public struct CGAffineTransformComponents: Hashable, Sendable {
+public struct CGAffineTransformComponents: Equatable, Sendable {
     public var scale: CGSize, horizontalShear: CGFloat, rotation: CGFloat, translation: CGVector
     public init() { self.init(scale: .zero, horizontalShear: 0, rotation: 0, translation: CGVector(dx: 0, dy: 0)) }
     public init(scale: CGSize, horizontalShear: CGFloat, rotation: CGFloat, translation: CGVector) {
