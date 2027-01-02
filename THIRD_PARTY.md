@@ -43,8 +43,8 @@ libobjc2, GNUstep and libdispatch come from the copies kept by [OpenSwiftProject
 
 | What | Used for | License |
 | --- | --- | --- |
-| [Swift](https://swift.org) 6.3.3 toolchain | Compiler, standard library, Foundation, SwiftSyntax | Apache 2.0 with Runtime Library Exception |
-| [swift-foundation](https://github.com/swiftlang/swift-foundation) 6.3.3, changed by `frameworks/patches/` | One of Foundation's libraries | Apache 2.0 with Runtime Library Exception |
+| [Swift](https://swift.org) 6.4.4 toolchain | Compiler, standard library, Foundation, SwiftSyntax | Apache 2.0 with Runtime Library Exception |
+| [swift-foundation](https://github.com/swiftlang/swift-foundation) 6.4.4, changed by `frameworks/patches/` | One of Foundation's libraries | Apache 2.0 with Runtime Library Exception |
 | [Skia](https://github.com/google/skia), with one line removed by `rendering/scripts/build-skia.sh` | Drawing | BSD-3-Clause |
 | [libobjc2](https://github.com/gnustep/libobjc2) 2.3 | Objective-C runtime under UIKit | MIT |
 | [GNUstep Base](https://github.com/gnustep/libs-base) 1.31.1 | Foundation under UIKit, as a separate shared library | LGPL-2.1 |

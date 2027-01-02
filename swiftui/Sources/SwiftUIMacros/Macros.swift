@@ -1,14 +1,12 @@
 // The macros of SwiftUI. They run inside the compiler, as a library in the folder that -plugin-path names.
-import SwiftDiagnostics
 import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
 
-struct Problem: DiagnosticMessage, Error {
-    let message: String
-    init(_ message: String) { self.message = message }
-    var diagnosticID: MessageID { MessageID(domain: "SwiftUI", id: "macro") }
-    var severity: DiagnosticSeverity { .error }
+// Not a DiagnosticMessage: Swift 6.4 added a member to that, and these libraries are also loaded by the compiler for apps with Objective-C, which is older.
+struct Problem: Error, CustomStringConvertible {
+    let description: String
+    init(_ message: String) { description = message }
 }
 
 /// `#Preview` leaves nothing behind: nothing asks for previews outside Xcode.

@@ -39,6 +39,13 @@ extension Split {
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
     override func shouldPerformSegue(withIdentifier _: String, sender _: Any?) -> Bool { false }
 }
+// As Epoxy has it: one that the app itself may not call
+extension Field {
+    @available(
+        *, unavailable,
+        message: "Not for this field")
+    override public func addTarget(_ target: Any?, action: Selector, for events: UIControl.Event) { super.addTarget(target, action: action, for: events) }
+}
 
 // What a library adds to its own class with `open`, for classes of other modules. A generic subclass shows that the class itself has these.
 open class Shelf: UIViewController { var log: [String] = [] }

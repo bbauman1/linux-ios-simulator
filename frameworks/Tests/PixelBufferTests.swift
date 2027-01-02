@@ -27,7 +27,7 @@ func near(_ a: [UInt8], _ b: [UInt8], _ by: Int) -> Bool { a.count == b.count &&
       let one = made(16, 8, f); check(one._simFill(rgba: picture, rowBytes: 64), "fill \(f)"); check(near(one._simRGBA()!, picture, by), "colors of \(f)")
     }
     // Memory of the app's own
-    let own = UnsafeMutableRawPointer.allocate(byteCount: 64, alignment: 16); nonisolated(unsafe) var freed = false
+    nonisolated(unsafe) let own = UnsafeMutableRawPointer.allocate(byteCount: 64, alignment: 16); nonisolated(unsafe) var freed = false
     do { var x: CVPixelBuffer?; CVPixelBufferCreateWithBytes(nil, 4, 4, kCVPixelFormatType_32BGRA, own, 16, { _, p in freed = p == UnsafeRawPointer(own) }, nil, nil, &x); check(CVPixelBufferGetBaseAddress(x!) == own, "same memory"); check(!freed, "still in use") }
     check(freed, "given back"); own.deallocate()
 
