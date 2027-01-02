@@ -218,7 +218,7 @@ private struct FoldingHeader<Header: View>: View {
         Button { withAnimation { isExpanded.toggle() } } label: {
             HStack { header; Spacer(); Image(systemName: "chevron.forward").rotationEffect(.degrees(isExpanded ? 90 : 0)).foregroundStyle(.tint).imageScale(.small).accessibilityHidden(true) }.contentShape(Rectangle())
         }
-        .buttonStyle(.plain).accessibilityValue(Text(isExpanded ? "Expanded" : "Collapsed"))
+        .buttonStyle(.plainRow).accessibilityValue(Text(isExpanded ? "Expanded" : "Collapsed"))
     }
 }
 final class SectionNode<Parent: View, Content: View, Footer: View>: Node {
