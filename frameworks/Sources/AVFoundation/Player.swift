@@ -242,7 +242,7 @@ open class AVPlayer: _AVObject, @unchecked Sendable {
   private var sound: OpaquePointer?, soundFor: (jumps: Int, rate: Float)?
   func mix() {
     guard sound != nil else { return }
-    let own = currentItem.flatMap { i in i.sounds != nil ? 1 : i.audioMix.flatMap { m in i.asset.info?.tracks.first { $0.kind == .audio }.map { m.volume(of: $0.id, at: i.at) } } } ?? 1
+    let own: Float = currentItem.flatMap { i in i.sounds != nil ? 1 : i.audioMix.flatMap { m in i.asset.info?.tracks.first { $0.kind == .audio }.map { m.volume(of: $0.id, at: i.at) } } } ?? 1
     simsound_player_set_volume(sound, isMuted ? 0 : volume * own, 0, 0)
   }
   /// Another mix. A tap needs a new start, but only if the sound doesn't have it yet.
