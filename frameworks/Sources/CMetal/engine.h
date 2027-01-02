@@ -67,12 +67,11 @@ static inline void cm_stencil(TMDraw *d, const TMTexture *t, uint32_t level, uin
   for (uint32_t s = 0; s < d->samples; s++) { TMTexture p = cm_picture(t, level, slice * d->samples + s); d->stencil[s] = p.bytes[0], d->stencilStride = p.stride[0], d->stencilSlice = p.slice * d->samples; }
   d->stencilPixel = pixel, d->stencilAt = pixel == 8 ? 4 : 0;
 }
-static inline void cm_clear(TMDraw *d, uint32_t k, const double color[4]) {
-  for (uint32_t s = 0; s < d->samples; s++) for (uint32_t l = 0; l < d->layers || !l; l++) {
-    TMTexture t = d->targets[k].planes[s];
-    t.bytes[0] += l * t.slice;
-    tm_clear(&t, 0, color);
-  }
+static inline void cm_clear(TMDraw *d, uint32_t k, const double color[4]) { tm_clear_target(d, k, color); }
+// The only layer of a target, with the rows that nothing was drawn in
+static inline void cm_average_target(const TMDraw *d, uint32_t k, const TMTexture *to, uint32_t toLevel, uint32_t toSlice) {
+  const TMTexture out = cm_picture(to, toLevel, toSlice);
+  tm_resolve_target(d, k, d->targets[k].planes, &out);
 }
 static inline void cm_clear_depth(TMDraw *d, double depth) { tm_clear_depth(d, &depth, 0); }
 static inline void cm_clear_stencil(TMDraw *d, uint8_t v) { tm_clear_depth(d, 0, &v); }
