@@ -1667,7 +1667,25 @@ static void TestEffects(void) {
 @implementation SIMTopBar
 - (UIBarPosition)positionForBar:(id<UIBarPositioning>)bar { return UIBarPositionTopAttached; }
 @end
+@interface SIMTabsSeen : UITabBarController @property NSUInteger pages, indexes; @end
+@implementation SIMTabsSeen
+- (void)setSelectedViewController:(UIViewController *)c { _pages++; [super setSelectedViewController:c]; }
+- (void)setSelectedIndex:(NSUInteger)i { _indexes++; [super setSelectedIndex:i]; }
+@end
 static void TestTallText(void) {
+  // A tap on a tab selects the page, not the index. New titles leave the buttons below an app's own views.
+  SIMTabsSeen *tabs = [SIMTabsSeen new];
+  UIViewController *one = [UIViewController new], *two = [UIViewController new]; one.title = @"One"; two.title = @"Two";
+  tabs.viewControllers = @[one, two];
+  UIViewController *before = gWindow.rootViewController; gWindow.rootViewController = tabs; [gWindow layoutIfNeeded];
+  UIView *over = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 10, 10)]; [tabs.tabBar addSubview:over];
+  NSUInteger pages = tabs.pages, indexes = tabs.indexes;
+  ((void (*)(id, SEL, id))objc_msgSend)(tabs, NSSelectorFromString(@"simTap:"), two.tabBarItem);
+  CHECK(tabs.selectedIndex == 1 && tabs.pages == pages + 1 && tabs.indexes == indexes);
+  two.tabBarItem.title = @"Other"; [gWindow layoutIfNeeded];
+  CHECK(tabs.tabBar.subviews.lastObject == over);
+  tabs.selectedIndex = 0; CHECK(tabs.pages == pages + 1 && tabs.selectedViewController == one);
+  gWindow.rootViewController = before; [gWindow layoutIfNeeded];
   // A view in a scroll view that is pinned to something outside of it stays in place while the content moves.
   UIView *frame = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 200, 100)];
   UIScrollView *moving = [[UIScrollView alloc] initWithFrame:frame.bounds]; moving.contentSize = CGSizeMake(600, 100);
