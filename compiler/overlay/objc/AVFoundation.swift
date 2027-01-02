@@ -32,3 +32,8 @@ extension AVCaptureDeviceInput {
 extension AVMutableCompositionTrack {
   @objc(setSegments:) public func _objc_set(segments s: [AVCompositionTrackSegment]?) { segments = s }
 }
+extension AVAudioEngine {
+  @objc(renderOffline:toBuffer:error:) public func _objc_render(_ frames: AVAudioFrameCount, _ b: AVAudioPCMBuffer, _ error: NSErrorPointer) -> AVAudioEngineManualRenderingStatus {
+    do { return try renderOffline(frames, to: b) } catch let e { error?.pointee = e as NSError; return .error }
+  }
+}

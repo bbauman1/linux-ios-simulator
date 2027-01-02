@@ -26,8 +26,8 @@ if(NOT OBJC_WEBKIT)
   list(FILTER media EXCLUDE REGEX "/WebKit\\.m$")
 endif()
 option(OBJC_METAL "Link the Objective-C Metal. Turn it off where apps get Metal from frameworks/, whose classes have the same names" ON)
-if(NOT OBJC_METAL)  # Pixel buffers, surfaces, Core Image, Core Motion and Core Media are Swift's too.
-  list(FILTER media EXCLUDE REGEX "/(CoreVideo|CoreImage|CoreImageFilters|CoreMotion|CoreMedia)\\.m$")
+if(NOT OBJC_METAL)  # Pixel buffers, surfaces, Core Image, Core Motion, Core Media and AVFoundation are Swift's too.
+  list(FILTER media EXCLUDE REGEX "/(CoreVideo|CoreImage|CoreImageFilters|CoreMotion|CoreMedia|AVFoundation|AVFAudio|SampleRendering)\\.m$")
 endif()
 add_library(MediaFrameworks SHARED ${media})
 target_include_directories(MediaFrameworks PRIVATE ../uikit/src ${SIMRENDER_INCLUDE})
@@ -76,9 +76,9 @@ target_link_libraries(CoreText PUBLIC CoreFoundation)
 target_link_libraries(MediaFrameworks PUBLIC CoreFoundation ImageIO)
 if(OBJC_METAL)
   target_link_libraries(MediaFrameworks PUBLIC Metal)
-else()  # Loads Swift's Core Video and Core Media, which don't exist yet when this is built. Empty libraries have their names.
+else()  # Loads Swift's Core Video, Core Media and AVFoundation, which don't exist yet when this is built. Empty libraries have their names.
   file(WRITE ${CMAKE_BINARY_DIR}/later/empty.c "")
-  foreach(name CoreVideo CoreMedia)
+  foreach(name CoreVideo CoreMedia AVFoundation)
     add_library(later${name} SHARED ${CMAKE_BINARY_DIR}/later/empty.c)
     set_target_properties(later${name} PROPERTIES OUTPUT_NAME swift${name} LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/later)
     add_dependencies(MediaFrameworks later${name})

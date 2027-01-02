@@ -130,6 +130,11 @@ PARTS = {
              'MTLDevice MTLDrawable MTLEvent MTLFence MTLHeap MTLLibrary MTLPixelFormat MTLRenderCommandEncoder MTLRenderPass MTLRenderPipeline MTLResource MTLSampler MTLStageInputOutputDescriptor MTLTexture MTLTypes MTLVertexDescriptor',
     'MetalKit': 'MTKMesh MTKTextureLoader MTKView',
     'CoreVideo': 'CVBase CVBuffer CVHostTime CVImageBuffer CVMetalTexture CVMetalTextureCache CVPixelBuffer CVPixelBufferIOSurface CVPixelBufferPool CVPixelFormatDescription CVReturn',
+    'AVFoundation': 'AVAnimation AVAsset AVAssetExportSession AVAssetImageGenerator AVAssetReader AVAssetReaderOutput AVAssetResourceLoader AVAssetTrack AVAssetTrackSegment AVAssetWriter AVAssetWriterInput AVAsynchronousKeyValueLoading '
+                    'AVAudioBuffer AVAudioConverter AVAudioEngine AVAudioFile AVAudioFormat AVAudioMix AVAudioNode AVAudioPlayer AVAudioPlayerNode AVAudioProcessingSettings AVAudioRecorder AVAudioSession AVAudioSettings AVAudioTime AVAudioUnit '
+                    'AVAudioUnitEQ AVAudioUnitReverb AVAudioUnitSampler AVAudioUnitTimePitch AVBase AVCaptureDevice AVCaptureFileOutput AVCaptureInput AVCaptureOutput AVCapturePhotoOutput AVCaptureSession AVCaptureVideoDataOutput '
+                    'AVCaptureVideoPreviewLayer AVComposition AVCompositionTrack AVError AVFAudio AVMediaFormat AVMediaSelectionGroup AVMetadataFormat AVMetadataItem AVMetadataObject AVMIDIPlayer AVPlayer AVPlayerItem AVPlayerItemOutput '
+                    'AVPlayerLayer AVPlayerLooper AVSampleBufferAudioRenderer AVSampleBufferDisplayLayer AVSampleBufferRenderSynchronizer AVSpeechSynthesis AVSynchronizedLayer AVTime AVTimedMetadataGroup AVUtilities AVVideoComposition AVVideoSettings',
     'CoreMedia': 'CMAttachment CMAudioClock CMAudioDeviceClock CMBase CMBlockBuffer CMBufferQueue CMFormatDescription CMFormatDescriptionBridge CMMemoryPool CMMetadata CMSampleBuffer CMSimpleQueue CMSync CMTextMarkup CMTime CMTimeRange',
     'CoreImage': 'CIColor CIContext CIDetector CIFeature CIFilter CIFilterBuiltins CIImage CIImageProcessor CIKernel CIRenderDestination CISampler CIVector',
 }
@@ -234,6 +239,10 @@ def header(n, files):
             if len(made) > 1:   # Categories are declared as they are written there.
                 f.write('#ifndef __swift__\nNS_ASSUME_NONNULL_BEGIN\n' + re.sub(r'^([-+] .*?) \{.*\}$', r'\1;', made[1], flags=re.M).replace('@implementation', '@interface').replace('NS_ASSUME_NONNULL_END', '').strip() + '\nNS_ASSUME_NONNULL_END\n#endif\n')
         for h in PARTS.get(n, '').split(): open(f'{d}/{h}.h', 'w').write(f'#import <{n}/{n}.h>\n')
+        if n == 'AVFoundation':   # Its sound half has a name of its own, for #import and @import.
+            os.makedirs(f'{inc}/AVFAudio', exist_ok=True); open(f'{inc}/AVFAudio/module.modulemap', 'w').write('module AVFAudio [system] {\n  header "AVFAudio.h"\n  export *\n  link "swiftAVFoundation"\n}\n')
+            for h in PARTS[n].split():
+                if h.startswith('AVAudio') or h in ('AVFAudio', 'AVMIDIPlayer', 'AVSpeechSynthesis'): open(f'{inc}/AVFAudio/{h}.h', 'w').write('#import <AVFoundation/AVFoundation.h>\n')
         if n in INSIDE:
             hs = [f'{n}.h', *([f'{n}Types.h'] if has else []), f'{n}-Swift.h']; o = INSIDE[n]
             whole = ''.join(re.sub(rf'^(@import {o};|#import <({n}|{o})/.*)\n', '', open(f'{d}/{h}').read(), flags=re.M) for h in hs[1:] + hs[:1])

@@ -1,5 +1,6 @@
 #import <Foundation/Foundation.h>
 #include <CoreAudioCTypes/CoreAudioCTypes.h>
+#import <simd/simd.h>
 #ifdef __swift__
 @import CoreMedia;
 #define SIM_C __attribute__((swift_private))
@@ -9,7 +10,6 @@
 #import <CoreGraphics/CoreGraphics.h>
 #import <QuartzCore/QuartzCore.h>
 #import <dispatch/dispatch.h>
-#import <simd/simd.h>
 #define SIM_C
 #endif
 typedef uint32_t AVAudioFrameCount SIM_C, AVAudioPacketCount SIM_C, AVAudioChannelCount SIM_C;

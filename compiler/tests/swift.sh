@@ -116,5 +116,10 @@ if [ -e "$ov/include/WebKit/WebKit.h" ] && [ -n "${UIKIT_LIB:-}" ] && [ -n "${OB
     quiet "$SWIFTC" "${F[@]}" -Xcc -I"$ov/include" -Xcc -I"$ov/essentials" -Xcc -I../../objc-frameworks/include -I media media/main.swift "$O/Frames.o" \
       -L "$UIKIT_LIB" -L "$OBJC_FRAMEWORKS" -lUIKit -lMediaFrameworks -lCoreFoundation -lswiftCoreMedia -lswiftCoreVideo -Xlinker --allow-shlib-undefined -o "$O/media"
     HOME=$O/home LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/media"
+    echo "Objective-C and Swift share players"
+    quiet "${C[@]}" -fno-modules -c players/Players.m -o "$O/Players.o"
+    quiet "$SWIFTC" "${F[@]}" -Xcc -I"$ov/include" -Xcc -I"$ov/essentials" -Xcc -I../../objc-frameworks/include -I players players/main.swift ../../frameworks/Tests/Support/Ear.swift "$O/Players.o" \
+      -L "$UIKIT_LIB" -L "$OBJC_FRAMEWORKS" -lUIKit -lMediaFrameworks -lCoreFoundation -lswiftAVFoundation -lswiftCoreMedia -lswiftCoreVideo -Xlinker --allow-shlib-undefined -o "$O/players"
+    HOME=$O/home LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/players"
   fi
 fi
