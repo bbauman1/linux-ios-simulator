@@ -177,7 +177,7 @@ def imports(n):
     text = '\n'.join(open(f).read() for f in swift_files(folder(n)))
     return set(re.findall(r'^\s*(?:@\S+\s+)*(?:public |internal )?import (?:class |struct |enum |func |protocol )?(\w+)', text, re.M)) & names - {n}
 needs = {n: imports(n) for n in names}
-with_uikit = {'Accessibility', 'CoreImage', 'CoreText', 'UserNotifications'}
+with_uikit = {'Accessibility', 'CoreImage', 'CoreText', 'UserNotifications', 'Spatial'}  # Charts, which build-swiftui.sh builds, needs Spatial.
 while more := set().union(*(needs[n] for n in with_uikit)) - with_uikit: with_uikit |= more
 if only == {'uikit'}: only = with_uikit
 elif not only: names -= with_uikit
