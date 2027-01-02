@@ -430,6 +430,10 @@ static void TestProxyTarget(void) {
   [b sendActionsForControlEvents:UIControlEventTouchUpInside];
   CHECK(counter.taps == 1);
 }
+@interface BothGestures : NSObject <UIGestureRecognizerDelegate> { @public BOOL _allows; } @end
+@implementation BothGestures
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)a shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)b { return _allows; }
+@end
 static void TestControlsAndGestures(void) {
   UIView *root = FreshRoot();
   Probe *p = [[Probe alloc] initWithFrame:CGRectMake(100, 300, 100, 50)];
@@ -455,6 +459,20 @@ static void TestControlsAndGestures(void) {
   SIMHostAdvance(0.5);
   SIMHostTap(CGPointMake(150, 430));
   CHECK(other.taps == 3, "%d", other.taps);
+  // A tap on the text itself, for links or boxes to tick, lets the text be edited if its delegate allows both.
+  text.editable = YES;
+  [text resignFirstResponder];
+  UITapGestureRecognizer *ticks = [[UITapGestureRecognizer alloc] initWithTarget:other action:@selector(tap)];
+  BothGestures *both = [BothGestures new];
+  ticks.delegate = both;
+  [text addGestureRecognizer:ticks];
+  SIMHostAdvance(0.5);
+  SIMHostTap(CGPointMake(150, 430));
+  CHECK(!text.isFirstResponder);
+  both->_allows = YES;
+  SIMHostAdvance(0.5);
+  SIMHostTap(CGPointMake(150, 430));
+  CHECK(other.taps == 5 && text.isFirstResponder, "%d", other.taps);
 
   root = FreshRoot();
   Probe *q = [Probe new];

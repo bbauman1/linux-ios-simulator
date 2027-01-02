@@ -522,6 +522,8 @@ _UIContextMenuContainerView *SIMShowMenu(UIMenu *menu, UIControl *from, CGRect t
 @end
 extern id SIMDropPlaceholder(UIScrollView *list, SIMPlaceholders *places, UIDragItem *item, id placeholder, id<UIDragAnimating> (^land)(NSIndexPath *shown, UIDragPreviewParameters *(^look)(id)));
 @interface UITextView ()
+/// Whether the app lets its tap happen together with the one that places the cursor.
+- (BOOL)simTapsAlongWith:(UIGestureRecognizer *)g;
 - (BOOL)simHoldsItemAt:(CGPoint)point;
 @end
 @interface UITableView ()
