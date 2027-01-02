@@ -54,18 +54,6 @@
    "on": "52885a2ee1d0d0f933c15389f73d3c83f664a761"
   },
   {
-   "pr": 1000291,
-   "branch": "sound/gaps",
-   "sha": "a24e6e0811268a263e68481f47e326b1aa97cfa1",
-   "title": "Sampled instruments, gliding parameters, and Audio Toolbox for Objective-C",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc91BxMwV22xHcQV7cGBuLyd3)_\n\nThree gaps that kept sound apps from working, and what the first apps that use them still missed.\n\n**Sampled instruments.** `AVAudioUnitSampler` and the sampler audio unit play SoundFont 2 and DLS banks: keys, velocities, loops, envelopes, filters, pitch and modulation. Nine instruments were compared with FluidSynth and match.\n\n**Gliding parameters.** `scheduleParameterBlock` and scheduled ramps of audio units move a parameter over time, to the sample.\n\n**Audio Toolbox for Objective-C, C and C++.** It existed only in Swift. Now about 200 functions, their structures and some 1,300 constants can be called from .m, .c, .cpp and .mm files: queues, files, streams, converters, audio units, graphs, sequences, system sounds, and the old C audio session. `compiler/overlay/c-functions.py` writes the header and the wrappers from the Swift module, so they stay in step. Accelerate's signal functions (vDSP) come the same way, 631 of them.\n\nWhat old sound libraries also need:\n- `CFReadStream` and `CFHTTPMessage` load over HTTP, `CFRunLoopRun`, `CFRunLoopStop` and run loop timers work in C, and blocks queued from a block no longer wait.\n- M4A with AAC or Apple Lossless in `AudioFile` and `AudioFileStream`. `AudioConverter` accepts a magic cookie; it was refused before.\n- Apps that are all Objective-C link, and a static library from a neighboring project is found by its name.\n\nAlso fixed:\n- A build that has nothing to build, such as a project with only a Mac app, ended as a success without a word. It fails now and says why.\n- `scripts/get-objc-compiler.sh` failed when it ran again after the path of the C compiler had changed.\n- Swift 4 names: `UISegmentedControlNoSegment`, `setCategory(_:with:)`, `setActive(_:with:)`.\n\nStreamingKit's example app (Objective-C) builds without changes and is heard playing MP3 over HTTP, an Icecast stream, its own M4A file and WAVE over HTTP, against a local server.\n\nTests: sound banks 42, engine 1449, audio units 965, streams 411, `audio_toolbox.m` 105 and `c_streams.m` 13, all pass.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rjhoAcgCgt1VJWYyw",
-   "since": 1798861934.5531492,
-   "hurry": false,
-   "ok": "a24e6e0811268a263e68481f47e326b1aa97cfa1",
-   "on": "afe38cd937d7778496f6be14346a55b9314166b0",
-   "pull": 725
-  },
-  {
    "pr": 1000292,
    "branch": "glass/tilted",
    "sha": "9852faa121fe92c5c8c6cb76e616e0902507bdde",
@@ -128,18 +116,6 @@
    "body": "What a reader app for books and audio with Objective-C packages needed:\n\n- Core Graphics: a PDF's catalog, info, identifier, outline and page dictionaries, with all the functions that read dictionaries, arrays, strings and streams (Flate with predictors, ASCII85, ASCIIHex and RunLength). PDFium doesn't show these, so they are read from the plain copy that it writes. They were empty before.\n- `CGDataProvider` from an app's own functions, sequential and direct.\n- Apps with Objective-C: how many bytes a session task expects can be set, `cancel()` of a download isn't taken for the async one, and `off_t` has one meaning.\n\nTested with the new PDFObjectsTests (42 checks) on both compilers.\n\nAlso more of what Objective-C packages and apps that use them ask for:\n\n- Differences of collections as objects, which Core Data's delegate gets; run loop timers with a block; the written path and query of an address; CFNetwork and the memory left together with Foundation; string encodings as whole numbers; mutable character sets by name\n- Pencil taps and squeezes, a volume view whose slider can be placed, properties of transient entities for Siri, DNS constants as whole numbers\n- `return (1, x)` for an optional pair of numbers, where `x` is a CGFloat: Swift before 6.4 refuses it, so the rewriter writes it in one step less",
    "since": 1798866050.7268772,
    "hurry": false
-  },
-  {
-   "pr": 1000317,
-   "branch": "viewer/widgets",
-   "sha": "1a5cb156670a1d4449f365c118f6525bcd7770c2",
-   "title": "tapsim widgets: an app's widgets and Live Activities beside the running app",
-   "body": "`tapsim widgets <app folder>` shows an app's widgets, controls and Live Activities in a session of its own, beside the running app. It finds the widget extension by itself and gives it the app's data.\n\nUntil now they could be opened with `--target <name>`, but in a data folder of their own, so they never saw what the app had saved. They also didn't hear from it: notifications of the Darwin center stayed inside one program.\n\n- Darwin notifications now reach other programs with the same home folder, through a socket in it. So `WidgetCenter.reloadAllTimelines()` and changes to a Live Activity show up in the widgets at once.\n- The app's defaults are on disk before its widgets look, and the widgets read them again.\n- Text in the Dynamic Island is white by default, as on iOS. It was black on black.\n- `frameworks/README.md` and `tapsim help` describe the command.\n\nTested with a small step counter: its widget and Live Activity follow each tap in the app, and the activity goes away when the app ends it. New tests cover the notifications between programs and how the extension is found.\n- `scripts/merge.sh --remove <branch>` takes a branch out of the merge queue.",
-   "since": 1798866288.7744098,
-   "hurry": false,
-   "ok": "1a5cb156670a1d4449f365c118f6525bcd7770c2",
-   "on": "afe38cd937d7778496f6be14346a55b9314166b0",
-   "pull": 724
   },
   {
    "pr": 1000318,
@@ -322,9 +298,6 @@
  ],
  "failed": [],
  "landed": [
-  1000128,
-  1000131,
-  1000132,
   1000137,
   1000134,
   1000125,
@@ -521,7 +494,10 @@
   1000313,
   1000310,
   1000313,
-  1000294
+  1000294,
+  1000294,
+  1000317,
+  1000291
  ],
  "last": 1000323,
  "pulls": {
