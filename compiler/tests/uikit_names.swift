@@ -18,6 +18,16 @@ class Drops: NSObject, UIDropInteractionDelegate {
   func dropInteraction(_ i: UIDropInteraction, canHandle s: UIDropSession) -> Bool { s.hasItemsConforming(toTypeIdentifiers: ["public.image"]) && s.canLoadObjects(ofClass: UIImage.self) }
   func dropInteraction(_ i: UIDropInteraction, performDrop s: UIDropSession) { _ = s.loadObjects(ofClass: UIImage.self) { images in print(images.count) } }
 }
+// A subclass with its own two ways to start also has the one with a frame.
+final class SectionHead: UITableViewHeaderFooterView {
+  var made = ""
+  override init(reuseIdentifier: String?) { super.init(reuseIdentifier: reuseIdentifier); made = "here" }
+  required init?(coder: NSCoder) { nil }
+}
+do {
+  let head = SectionHead(frame: CGRect(x: 0, y: 0, width: 200, height: 50))
+  check(head.made == "here" && head.frame.height == 50, "a table's header made with a frame")
+}
 // Cells that follow their state
 extension UIConfigurationStateCustomKey { static let starred = UIConfigurationStateCustomKey("starred") }
 final class StateCell: UITableViewCell {

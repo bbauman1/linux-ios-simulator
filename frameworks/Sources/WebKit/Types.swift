@@ -289,6 +289,9 @@ extension WKUIDelegate {
 /*@objc(WKWebpagePreferences)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKWebpagePreferences: NSObject {
   public enum ContentMode: Int, Sendable { case recommended = 0, mobile, desktop }
   open var preferredContentMode = ContentMode.recommended, allowsContentJavaScript = true, isLockdownModeEnabled = false
+  public enum UpgradeToHTTPSPolicy: Int, Sendable { case keepAsRequested = 0, automaticFallbackToHTTP, userMediatedFallbackToHTTP, errorOnFailure }
+  /// Kept, but a page is always loaded as asked.
+  open var preferredHTTPSNavigationPolicy = UpgradeToHTTPSPolicy.keepAsRequested
   public override nonisolated init() { super.init() }
 }
 /*@objc(WKProcessPool)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKProcessPool: NSObject { public override nonisolated init() { super.init() } }

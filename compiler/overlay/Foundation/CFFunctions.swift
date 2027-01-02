@@ -429,3 +429,5 @@ public func CFAttributedStringReplaceString(_ s: CFMutableAttributedString!, _ r
 public func CFAttributedStringReplaceAttributedString(_ s: CFMutableAttributedString!, _ range: CFRange, _ new: CFAttributedString!) { s.replaceCharacters(in: ns(range), with: new) }
 public func CFAttributedStringBeginEditing(_ s: CFMutableAttributedString!) { s.beginEditing() }
 public func CFAttributedStringEndEditing(_ s: CFMutableAttributedString!) { s.endEditing() }
+// Foundation brings it along on Apple's systems.
+nonisolated(unsafe) public let kCFErrorDomainCFNetwork: CFString = "kCFErrorDomainCFNetwork" as NSString
