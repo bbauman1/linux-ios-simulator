@@ -127,6 +127,14 @@
    "body": "SwiftUI layout as measured on iOS 18.0 and 27.2, and Foundation texts that open source packages use.\n\n- Grid: cells choose their widths one after the other, the ones that can stretch least first, and each is offered an equal share of what is left. Tables of text get the same column widths as on iOS.\n- Label: beside a title of several lines the icon stays at the first line. In a list it is in the middle.\n- List on iOS 18: narrow lists have margins of 16 points instead of 20.\n- Markdown for `NSAttributedString`, HTML blocks in Markdown, and `AttributedString` can be written and read (`Codable`).\n- `Group(subviews:)` and `ForEach(subviews:)` pass on preferences, texts that end in pictures are not cut off, glyph names of CFF fonts, and font weights show their value to `Mirror`.\n- `DateComponentsFormatter` keeps seven days as \"7 days\".",
    "since": 1798886552.3714054,
    "hurry": false
+  },
+  {
+   "pr": 1000393,
+   "branch": "mapkit/realm",
+   "sha": "0d825c2e3a8d24d2cdd0b84a0bb857e4a804d546",
+   "title": "Soundscape and the Realm database run unedited",
+   "body": "Soundscape, an open source audio map for blind people, builds from its unedited project. It has 761 Swift files, and its database is Realm, which many other apps use too. So most of this is about Realm and applies to them as well.\n\n**Realm**\n- realm-core, realm-cocoa and RealmSwift compile unedited with the compiler for Objective-C. realm-core only knows Apple's systems and Linux without Objective-C, so the builder compiles it as for Apple's, with one header in front (`SIMAppleCxx.h`).\n- For that there are `sys/event.h` (kqueue, on top of epoll), `net/if_dl.h`, `Security/SecTrust.h`, `os/log.h` for C and C++, and more of Core Foundation's strings and run loops.\n- Every write asked for `fcntl(F_FULLFSYNC)`, which Linux refuses. It now gets a command that answers 0, as on the route for stock Swift.\n- Every search takes an `NSPredicate` apart. GNUstep's are now like Apple's there: combined predicates are of the public class, predicates that say the same are equal, `a == 1` has a whole number, and `SUBQUERY(\u2026).@count` and variables that stand for `SELF` are function calls.\n- Clang puts private helpers of blocks into groups that the linker shares by name. Two files with a lambda in a block then failed to link (\"relocation refers to a discarded section\"). simbuild marks such groups as not shared before it links.\n\n**Objective-C and Foundation**\n- Sign in with Apple for Objective-C code.\n- Searches that ignore accents and widths, conditional expressions, `NSFastEnumerationIterator`, `NSMutableCharacterSet.alphanumeric()` and the others like it.\n- Links inside downloaded packages that only work where capitals don't matter.\n\n**Frameworks**\n- MapKit: optional map content in SwiftUI, `userTrackingMode` can be set, `CLGeocodeCompletionHandler`.\n- Subclasses of `AVAudioPlayer` inherit its initializers. Headphone motion with a handler (no headphones are ever connected). Remote command answers from Objective-C.\n- Speech written into buffers (`AVSpeechSynthesizer.write`) tells the delegate that it started and ended, and can be stopped. `AVAudioFile` also takes a path that was made into a URL without `file:`.\n- Motion & Fitness: activities and steps ask for permission with the system's question, and the answer stays. There is still nothing to find.\n\n**UIKit**\n- `searchBarPlacementAllowsToolbarIntegration = false` and a stacked placement keep the search field at the top on iOS 26 and later. The setting was also lost: getters that look up their value under `_cmd` don't find what was stored under `@selector(\u2026)`. `allowedTouchTypes` and `allowedPressTypes` had the same fault.\n\n**Checked**\n- Soundscape, unedited and cut off from its servers: its introduction with spoken callouts, permissions and audio beacon, then the home page. A marker was saved, listed, found again after a restart, renamed and deleted, and the list followed by itself. Not tried: anything that needs its map server.\n- On a merge with main from 07:20Z: UIKit's own tests (1,258 checks), MapKit (131 and 29), speech (44), motion (17) and all 164 tests of the builder. On the newest state: the Foundation names for the Objective-C compiler and the C++ test, both with new checks for the two Realm points above. After the last merge with main only the headers and the C++ test were compiled again.\n- Known: on the page with the markers, an empty round button stands at the top right until another page was opened.",
+   "since": 1798887877.3651996
   }
  ],
  "refused": {
@@ -153,8 +161,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798887817.3738666,
-  "beat": 1798887817.3738666
+  "since": 1798887880.4296968,
+  "beat": 1798887880.429697
  },
  "limit": 8,
  "runs": [
@@ -431,7 +439,7 @@
   1000382,
   1000386
  ],
- "last": 1000392,
+ "last": 1000393,
  "pulls": {
   "1000065": 554,
   "1000063": 555,
