@@ -70,7 +70,7 @@ private final class _UndoBlock: @unchecked Sendable {
 }
 
 @preconcurrency @MainActor
-open class UIDocument: NSObject {
+open class UIDocument: NSObject, NSFilePresenter {
     public enum ChangeKind: Int, Sendable { case done, undone, redone, cleared }
     public enum SaveOperation: Int, Sendable { case forCreating, forOverwriting }
     public struct State: OptionSet, Sendable {
@@ -81,7 +81,9 @@ open class UIDocument: NSObject {
     }
     public nonisolated static let stateChangedNotification = Notification.Name("UIDocumentStateChangedNotification")
 
-    public private(set) var fileURL: URL
+    public private(set) var fileURL: URL { didSet { let url = fileURL; placeLock.withLock { place = url } } }
+    private nonisolated(unsafe) var place: URL?
+    private nonisolated let placeLock = NSLock()
     open var fileModificationDate: Date?
     public private(set) var documentState: State = .closed {
         didSet { if documentState != oldValue { NotificationCenter.default.post(name: Self.stateChangedNotification, object: self) } }
@@ -93,7 +95,7 @@ open class UIDocument: NSObject {
     private nonisolated(unsafe) var watching: [any NSObjectProtocol] = [], leaving: [any NSObjectProtocol] = []
 
     public init(fileURL url: URL) {
-        fileURL = url
+        (fileURL, place) = (url, url)
         super.init()
         leaving = [UIApplication.willResignActiveNotification, UIApplication.didEnterBackgroundNotification, UIApplication.willTerminateNotification].map {
             NotificationCenter.default.addObserver(forName: $0, object: nil, queue: nil) { [weak self] _ in MainActor.assumeIsolated { self?.saveIfNeeded() } }
@@ -128,6 +130,13 @@ open class UIDocument: NSObject {
     open var hasUnsavedChanges: Bool { states[at] != saved }
     private func markSaved() { saved = states[at]; _endTypingSteps() }
     /// The file has another name or place now.
+    /// As a file presenter, which only tells of changes that go through a file coordinator of this app.
+    open nonisolated var presentedItemURL: URL? { placeLock.withLock { place } }
+    open nonisolated var presentedItemOperationQueue: OperationQueue { .main }
+    open nonisolated func presentedItemDidChange() {}
+    open nonisolated func presentedSubitemDidChange(at url: URL) {}
+    open nonisolated func savePresentedItemChanges(completionHandler: @escaping @Sendable ((any Error)?) -> Void) { completionHandler(nil) }
+    open nonisolated func accommodatePresentedItemDeletion(completionHandler: @escaping @Sendable ((any Error)?) -> Void) { completionHandler(nil) }
     open nonisolated func presentedItemDidMove(to newURL: URL) {
         let move: @MainActor @Sendable () -> Void = { self.fileURL = newURL }
         if Thread.isMainThread { MainActor.assumeIsolated(move) } else { DispatchQueue.main.sync(execute: move) }

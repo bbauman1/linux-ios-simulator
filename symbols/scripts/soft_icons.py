@@ -943,10 +943,10 @@ def kitchen_weight(w, solid):
     return union(subtract(knob, body), shell(body, w, solid))
 
 
-def _sheets(w, tops):
+def _sheets(w, tops, heights=(-52, 0, 52)):
     """Flat sheets above each other. tops: which of them are solid, from the top."""
     path, cover = Path(), Path()
-    for y, full in zip((-52, 0, 52), tops):
+    for y, full in zip(heights, tops):
         sheet = polygon((0, y - 52, 14), (112, y, 12), (0, y + 52, 14), (-112, y, 12))
         path = union(path, subtract(shell(sheet, w, full), cover))
         cover = union(cover, grown(sheet, 10))
@@ -955,6 +955,18 @@ def _sheets(w, tops):
 
 def sheets_top(w, solid):
     return _sheets(fine(w, 22), (True, False, False))
+
+
+def sheets_bottom(w, solid):
+    return _sheets(fine(w, 22), (False, False, True))
+
+
+def two_sheets_top(w, solid):
+    return _sheets(fine(w, 22), (True, False), (-28, 28))
+
+
+def two_sheets_bottom(w, solid):
+    return _sheets(fine(w, 22), (False, True), (-28, 28))
 
 
 def sheets_dotted(w, solid):

@@ -409,7 +409,10 @@ public struct GCDirectionPadElementName: @unchecked Sendable {
   public static var thumbstick: GCDirectionPadElementName { var it = GCDirectionPadElementName(); it._which = "thumbstick"; return it }
   init() {}
 }
+public typealias GCMotionValueChangedHandler = (GCMotion) -> Void
 open class GCMotion: NSObject, @unchecked Sendable {
+  /// Kept and not called: no controller here moves.
+  open var valueChangedHandler: GCMotionValueChangedHandler? = nil
   open var controller: GCController? = nil
   open var hasAttitude: Bool = false
   open var hasRotationRate: Bool = false

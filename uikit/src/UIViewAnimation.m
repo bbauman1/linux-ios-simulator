@@ -483,3 +483,6 @@ static NSMutableArray<SIMOldAnimation *> *gOld;
   [self simFinish:where];
 }
 @end
+
+// How much slower animations run while the simulator's Slow Animations are on. Some packages ask for it by this name.
+float UIAnimationDragCoefficient(void) { return 1; }
