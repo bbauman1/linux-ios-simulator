@@ -19,13 +19,13 @@ public class CKSubscription: NSObject, NSCopying, @unchecked Sendable {
             self.alertBody = alertBody; self.title = title; self.subtitle = subtitle; self.soundName = soundName; self.desiredKeys = desiredKeys; self.category = category
             self.shouldBadge = shouldBadge; self.shouldSendContentAvailable = shouldSendContentAvailable; self.shouldSendMutableContent = shouldSendMutableContent
         }
-        public func copy(with zone: NSZone? = nil) -> Any { self }
+        public func copy(with zone: NSZone? = nil) -> Any { _simCopy(of: self) }
     }
 
     public let subscriptionID: ID, subscriptionType: SubscriptionType
     public var notificationInfo: NotificationInfo?
     init(_ id: ID, _ type: SubscriptionType) { subscriptionID = id; subscriptionType = type }
-    public func copy(with zone: NSZone? = nil) -> Any { self }
+    public func copy(with zone: NSZone? = nil) -> Any { _simCopy(of: self) }
 
     var stored: Store.Subscription {
         let query = self as? CKQuerySubscription

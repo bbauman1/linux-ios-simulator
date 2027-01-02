@@ -95,7 +95,7 @@ struct NoText: TextEngine { func measure(_ text: ResolvedText, in proposal: Prop
           let a = SIMD2<Double>(a), d = SIMD2<Double>(b) - a, t = min(max(((p - a) * d).sum() / (d * d).sum(), 0), 1), e = p - a - d * t
           far = min(far, (e * e).sum().squareRoot() * 5400 / 4096)
         }
-        let yellow = Int(bytes[at]) - Int(bytes[at + 2]) > 60
+        let yellow = abs(Int(bytes[at]) - Int(bytes[at + 2])) > 60  // red or blue can be first
         if yellow { seen += 1 }; if yellow ? far > 40 : far < 1 { wrong += 1 }
       } }
     }

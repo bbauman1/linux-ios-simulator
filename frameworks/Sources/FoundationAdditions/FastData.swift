@@ -20,7 +20,34 @@ private func redirect(_ old: String, _ new: String) {
   jump.withUnsafeBytes { old.copyMemory(from: $0.baseAddress!, byteCount: $0.count) }
   mprotect(page, length, PROT_READ | PROT_EXEC)
 }
+
+/// What one of Foundation's functions did before `redirect`: a copy of its beginning, which saves registers in 13 bytes, and a jump
+/// to what follows. Nil if it begins in another way.
+private func original(_ name: String) -> UnsafeMutableRawPointer? {
+  let begin: [UInt8] = [0x55, 0x48, 0x89, 0xe5, 0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x53], size = Int(getpagesize())
+  guard let old = dlsym(nil, name), UnsafeRawBufferPointer(start: old, count: 13).elementsEqual(begin) else { return nil }
+  let all = begin + [0x48, 0xb8] + withUnsafeBytes(of: UInt(bitPattern: old) + 13) { Array($0) } + [0xff, 0xe0]   // rax holds nothing yet
+  guard let page = mmap(nil, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0), page != MAP_FAILED else { return nil }
+  all.withUnsafeBytes { page.copyMemory(from: $0.baseAddress!, byteCount: $0.count) }
+  return mprotect(page, size, PROT_READ | PROT_EXEC) == 0 ? page : nil
+}
 #endif
+
+// Foundation stops the program when asked for the name of a class inside another type, also while it archives one.
+private typealias NameOf = @convention(thin) (AnyClass) -> String
+private typealias ClassOf = @convention(thin) (String) -> AnyClass?
+nonisolated(unsafe) private var nameOf: NameOf?, classOf: ClassOf?
+@_silgen_name("tapsim_class_name") public func _className(_ type: AnyClass) -> String {
+  let full = String(reflecting: type); return full.utf8.count { $0 == UInt8(ascii: ".") } == 1 ? nameOf!(type) : full
+}
+@_silgen_name("tapsim_class_named") public func _classNamed(_ name: String) -> AnyClass? {
+  let parts = name.split(separator: ".", omittingEmptySubsequences: false)
+  guard parts.count > 2, parts.count < 7, parts.allSatisfy({ part in !part.isEmpty && part.utf8.allSatisfy { $0 == UInt8(ascii: "_") || ($0 | 32) &- 97 < 26 || $0 &- 48 < 10 } }) else { return classOf!(name) }
+  // Each of the types around it can be a class, a structure or an enumeration.
+  let words = parts.map { "\($0.utf8.count)\($0)" }
+  var starts = [words[0]]; for word in words[1..<(words.count - 1)] { starts = starts.flatMap { start in ["C", "V", "O"].map { start + word + $0 } } }
+  return starts.lazy.compactMap { _typeByName($0 + words.last! + "C") as? AnyClass }.first
+}
 
 @_cdecl("tapsim_fix_data") func fixData() {
   #if arch(x86_64)
@@ -32,6 +59,10 @@ private func redirect(_ old: String, _ new: String) {
   redirect("$s10Foundation6CGRectV10intersectsySbACF", "tapsim_rect_intersects")  // Rects.swift
   // NSString can only walk by lines and paragraphs there, and stops the program for words (Substrings.swift).
   redirect("$s10Foundation8NSStringC19enumerateSubstrings2in7options5usingyAA8_NSRangeV_AC18EnumerationOptionsVySSSg_A2ISpyAA8ObjCBoolVGtXEtF", "tapsim_string_enumerate")
+  let name = "$s10Foundation17NSStringFromClassySSyXlXpF", named = "$s10Foundation17NSClassFromStringyyXlXpSgSSF"
+  if let old = original(name), let second = original(named) {
+    nameOf = unsafeBitCast(old, to: NameOf.self); classOf = unsafeBitCast(second, to: ClassOf.self); redirect(name, "tapsim_class_name"); redirect(named, "tapsim_class_named")
+  }
   // A cast such as `value as? Data` goes through the table of Swift's bridging protocol: a description, the type NSData, then to
   // Objective-C and the three ways back.
   guard let find = dlsym(nil, "swift_conformsToProtocol"), let bridging = dlsym(nil, "$ss21_ObjectiveCBridgeableMp"),

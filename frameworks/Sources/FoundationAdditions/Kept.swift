@@ -99,19 +99,46 @@ private func hasPointer(_ type: Any.Type) -> Bool { "\(type)".contains("Pointer"
 /// Data, a text or a list that stands for a value, or nil if it can't be saved.
 private func node<V>(_ v: V) -> Any? {
   if !isAny(V.self), let it = v as? any Holder { return it._nodes() }
+  if let it = v as? NSPredicate { return it._format == "BLOCKPREDICATE" ? nil : ["predicate", Data(it._format.utf8)] }
   if let it = v as? NSObject & NSCoding {
     if saving.contains(ObjectIdentifier(it)) { return nil }
     return $saving.withValue(saving + [ObjectIdentifier(it)]) {
       let out = NSKeyedArchiver(requiringSecureCoding: false); out.encode(it, forKey: "it"); return ["object", out.encodedData]
     }
   }
+  if V.self == AnyHashable.self { return loose((v as! AnyHashable).base) }
   if isAny(V.self) { return loose(v) }
   if let it = v as? any Encodable {
     func write<E: Encodable>(_ e: E) -> Data? { let c = PropertyListEncoder(); c.outputFormat = .binary; return try? c.encode([e]) }
     if let d = write(it) { return d }
   }
+  if !_isPOD(V.self), isStructure(V.self), _simFields(V.self).allSatisfy({ $0.isStrong }) { return withUnsafePointer(to: v) { nodes(V.self, UnsafeRawPointer($0)) } }
   guard _isPOD(V.self), !hasPointer(V.self) else { return nil }
   return withUnsafeBytes(of: v) { Data($0) }
+}
+private func isStructure(_ type: Any.Type) -> Bool { unsafeBitCast(type, to: UnsafePointer<Int>.self).pointee == 0x200 }
+/// The properties of an object or a structure, by their names
+private func nodes(_ type: Any.Type, _ at: UnsafeRawPointer) -> [String: Any] {
+  var out: [String: Any] = [:]
+  for f in _simFields(type) where f.isStrong {
+    func read<T>(_: T.Type) -> Any? { node((at + f.offset).assumingMemoryBound(to: T.self).pointee) }
+    if let n = _openExistential(f.type, do: read) { out[f.name] = n }
+  }
+  return out
+}
+/// Writes them to new memory. False if one that can't be empty is missing, and then none is left there.
+private func fill(_ type: Any.Type, _ at: UnsafeMutableRawPointer, _ kept: [String: Any]) -> Bool {
+  var done: [() -> Void] = []
+  for f in _simFields(type) where f.isStrong {
+    func write<T>(_: T.Type) -> Bool {
+      guard let v = kept[f.name].flatMap({ value(T.self, $0) }) ?? ((T.self as? any Holder.Type)?._nothing as? T) else { return false }
+      (at + f.offset).initializeMemory(as: T.self, to: v)
+      done.append { (at + f.offset).assumingMemoryBound(to: T.self).deinitialize(count: 1) }
+      return true
+    }
+    if !_openExistential(f.type, do: write) { done.forEach { $0() }; return false }
+  }
+  return true
 }
 /// A value of any type: kept if it is one of the kinds that a property list has.
 private func loose(_ v: Any) -> Any? { (try? PropertyListSerialization.data(fromPropertyList: ["it": v], format: .binary, options: 0)).map { ["loose", $0] } }
@@ -120,12 +147,17 @@ private func value<V>(_: V.Type, _ n: Any) -> V? {
   if let list = n as? [Any], list.count == 2, let kind = list[0] as? String, let data = list[1] as? Data {
     if kind == "object" {
       guard let from = try? NSKeyedUnarchiver(forReadingFrom: data) else { return nil }
-      from.requiresSecureCoding = false
+      from.requiresSecureCoding = false; from.decodingFailurePolicy = .setErrorAndReturn
       return from.decodeObject(forKey: "it").flatMap { $0 as? V }
     }
+    if kind == "predicate" { return NSPredicate(format: String(decoding: data, as: UTF8.self), argumentArray: nil) as? V }
     return ((try? PropertyListSerialization.propertyList(from: data, options: [], format: nil)) as? [String: Any])?["it"].flatMap { $0 as? V }
   }
   if let holder = V.self as? any Holder.Type { return holder._from(n) as? V }
+  if let kept = n as? [String: Any], isStructure(V.self) {
+    let at = UnsafeMutablePointer<V>.allocate(capacity: 1); defer { at.deallocate() }
+    return fill(V.self, at, kept) ? at.move() : nil
+  }
   guard let data = n as? Data else { return nil }
   if let type = V.self as? any Decodable.Type {
     func read<D: Decodable>(_: D.Type) -> D? { (try? PropertyListDecoder().decode([D].self, from: data))?.first }
@@ -143,13 +175,7 @@ extension _SimArchived {
   public static var supportsSecureCoding: Bool { true }
   public func encode(with coder: NSCoder) {
     let me = self as AnyObject, at = UnsafeRawPointer(Unmanaged.passUnretained(me).toOpaque())
-    var out: [String: Any] = [:]
-    $saving.withValue(saving + [ObjectIdentifier(me)]) {
-      for f in _simFields(type(of: me)) where f.isStrong {
-        func read<V>(_: V.Type) -> Any? { node((at + f.offset).assumingMemoryBound(to: V.self).pointee) }
-        if let n = _openExistential(f.type, do: read) { out[f.name] = n }
-      }
-    }
+    let out = $saving.withValue(saving + [ObjectIdentifier(me)]) { nodes(type(of: me), at) }
     if let data = try? PropertyListSerialization.data(fromPropertyList: out, format: .binary, options: 0) { coder.encode(data as NSData, forKey: "simulator.values") }
   }
   public init?(coder: NSCoder) {
@@ -158,17 +184,9 @@ extension _SimArchived {
     #else
     guard let type = Self.self as? AnyClass, let data = coder.decodeObject(of: NSData.self, forKey: "simulator.values") as Data?,
       let kept = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any] else { return nil }
-    let at = blank(type); var done: [() -> Void] = []
-    for f in _simFields(type) where f.isStrong {
-      func write<V>(_: V.Type) -> Bool {
-        guard let v = kept[f.name].flatMap({ value(V.self, $0) }) ?? ((V.self as? any Holder.Type)?._nothing as? V) else { return false }
-        (at + f.offset).initializeMemory(as: V.self, to: v)
-        done.append { (at + f.offset).assumingMemoryBound(to: V.self).deinitialize(count: 1) }
-        return true
-      }
-      // The memory stays: freeing it would run the class's own end with properties that were never set.
-      if !_openExistential(f.type, do: write) { done.forEach { $0() }; return nil }
-    }
+    let at = blank(type)
+    // The memory stays if it fails: freeing it would run the class's own end with properties that were never set.
+    guard fill(type, at, kept) else { return nil }
     guard let it = Unmanaged<AnyObject>.fromOpaque(at).takeRetainedValue() as? Self else { return nil }
     self = it
     #endif

@@ -693,7 +693,4 @@ extension NFCFeliCaTag {
 extension NFCMiFareTag {
 }
 extension NFCNDEFTag {
-  public func readNDEF() async throws -> NFCNDEFMessage? {
-    try await withCheckedThrowingContinuation { done in readNDEF(completionHandler: { v0, error in if let error { done.resume(throwing: error) } else { done.resume(returning: v0) } }) }
-  }
 }

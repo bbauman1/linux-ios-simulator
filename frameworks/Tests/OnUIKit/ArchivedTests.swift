@@ -12,6 +12,8 @@ import PDFKit
 import UserNotifications
 import Vision
 
+enum Shelf { struct Row { final class Book: NSObject, NSCoding { var title = ""; override init() {}; func encode(with coder: NSCoder) { coder.encode(title, forKey: "t") }; init?(coder: NSCoder) { title = coder.decodeObject(forKey: "t") as? String ?? "" } } } }
+
 // Objects that Apple's frameworks let an app save and copy
 @main struct ArchivedTests {
   static func back<T: NSObject & NSCoding>(_ it: T, _ name: String) -> T? {
@@ -19,6 +21,10 @@ import Vision
     let out = try? NSKeyedUnarchiver.unarchivedObject(ofClass: T.self, from: data); check(out != nil && out !== it, "\(name) read"); return out
   }
   @MainActor static func main() {
+    // Classes inside other types, and the plain ones as before
+    let name = NSStringFromClass(Shelf.Row.Book.self); check(name.hasSuffix(".Shelf.Row.Book"), name); check(NSClassFromString(name) == Shelf.Row.Book.self, "found by its name"); check(NSClassFromString(name + "s") == nil, "none")
+    same(NSStringFromClass(NSArray.self), "NSArray", "a class of Foundation"); check(NSClassFromString("NSArray") == NSArray.self, "found"); same(NSStringFromClass(CKRecord.self), "CloudKit.CKRecord", "of a module"); check(NSClassFromString("CloudKit.CKRecord") == CKRecord.self, "found too")
+    let book = Shelf.Row.Book(); book.title = "A"; same((try? NSKeyedUnarchiver.unarchiveTopLevelObjectWithData(NSKeyedArchiver.archivedData(withRootObject: book, requiringSecureCoding: false)) as? Shelf.Row.Book)?.title, "A", "a book")
     let region = CLCircularRegion(center: CLLocationCoordinate2D(latitude: 52.5, longitude: 13.4), radius: 120, identifier: "home"); region.notifyOnExit = false
     let again = back(region, "region"); same(again?.center.latitude, 52.5, "middle"); same(again?.radius, 120, "radius"); same(again?.identifier, "home", "identifier"); same(again?.notifyOnExit, false, "told on leaving")
     let steps = HKQuantityType(.stepCount), sample = HKQuantitySample(type: steps, quantity: HKQuantity(unit: .count(), doubleValue: 1234), start: Date(timeIntervalSince1970: 100), end: Date(timeIntervalSince1970: 200), metadata: ["a": "b"])
