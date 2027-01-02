@@ -270,6 +270,8 @@ FIXES = {
                       (r'nullable\) NSString\* name;', 'nonnull) NSExceptionName name;'),
                       (r'^- \(nullable id\) initWithName: \(NSString\*\)name\s+reason: \(NSString\*\)reason\s+userInfo:', '- (instancetype) initWithName: (NSExceptionName)name reason: (nullable NSString *)reason userInfo:')],
     'NSValue.h': [(r'nonnull\) void\* pointerValue;', 'nullable) void *pointerValue;')],
+    # Apple's are [String]!, String! and so on: apps write `formatter.monthSymbols?[0]` and `formatter.calendar.component(...)`.
+    'NSDateFormatter.h': [(r'(?:nonnull|nullable)\) (?=(?:NSArray<NSString \*> \*\w+Symbols|NSString \* (?:dateFormat|AMSymbol|PMSymbol)|NSCalendar \* calendar|NSLocale \* locale|NSTimeZone \* timeZone);)', 'null_resettable) ')],
     'NSNumberFormatter.h': [(r'\(NSString \*\)(?= stringFromNumber:)', '(nullable NSString *)'),
                             (r'nullable\) NSString \* (?=currency(Symbol|Code);)', 'null_resettable) NSString * ')],
     'NSDateComponentsFormatter.h': [(r'\(NSString \*\)(?= stringFrom)', '(nullable NSString *)')],
@@ -288,7 +290,7 @@ FIXES = {
     'NSArray.h': [(r'^- \((GS_GENERIC_TYPE\(ElementT\))\) (first|last)Object;', r'@property (readonly, nonatomic, nullable) \1 \2Object;')],
     'NSFormatter.h': [(r'(?<=stringForObjectValue: \()id(?=\))', 'nullable id')],
     'NSValueTransformer.h': [(r'(?<=ransformedValue: \()id(?=\))', 'nullable id')],
-    'NSURLProtocol.h': [(r'nonnull\) NSURLSessionTask \* task;', 'nullable) NSURLSessionTask *task;'), (r'nonnull\) id <NSURLProtocolClient> client;', 'nullable) id <NSURLProtocolClient> client;')],
+    'NSURLProtocol.h': [(r'nonnull\) id <NSURLProtocolClient> client;', 'nullable) id <NSURLProtocolClient> client;'), (r'nonnull(?=\) NSURLSessionTask \* task;)', 'nullable')],
     'NSStream.h': [(r'^typedef NS_ENUM\(NSUInteger, NSStreamEvent\)', 'typedef NS_OPTIONS(NSUInteger, NSStreamEvent)'), (r'^@class NSRunLoop;', '#import <Foundation/NSRunLoop.h>\n@protocol NSStreamDelegate;\ntypedef NSString *NSStreamPropertyKey;\ntypedef NSString *NSStreamSocketSecurityLevel;\ntypedef NSString *NSStreamSOCKSProxyConfiguration;\ntypedef NSString *NSStreamSOCKSProxyVersion;'),
                    (r'nonatomic, strong, nullable\) id delegate;', 'nonatomic, weak, nullable) id<NSStreamDelegate> delegate;'), (r'^GS_EXPORT NSString \* const (?=NSStream(DataWrittenToMemoryStream|FileCurrentOffset|SocketSecurityLevel|SOCKSProxyConfiguration)Key;)', 'GS_EXPORT NSStreamPropertyKey const '),
                    (r'^GS_EXPORT NSString \* const (?=NSStreamSocketSecurityLevel(?!Key))', 'GS_EXPORT NSStreamSocketSecurityLevel const '),
@@ -305,6 +307,7 @@ FIXES = {
     'NSKeyValueCoding.h': [(r'^(- \(void\) setValue: \()id\)', r'\1nullable id)'), (r'^- \(NSDictionary\*\)(?= dictionaryWithValuesForKeys: )\s*dictionaryWithValuesForKeys: \(NSArray\*\)', '- (NSDictionary<NSString *, id> *) dictionaryWithValuesForKeys: (NSArray<NSString *> *)'),
                            (r'(?<=setValuesForKeysWithDictionary: \()NSDictionary\*\)\s*aDictionary;', 'NSDictionary<NSString *, id> *)aDictionary __attribute__((swift_name("setValuesForKeys(_:)")));')],
     'NSComparisonPredicate.h': [(r'NSUInteger(?=\s+options;)', 'NSComparisonPredicateOptions'), (r'(?<=options: \()NSUInteger(?=\))', 'NSComparisonPredicateOptions')],
+    'NSMapTable.h': [(r'^@property \([^)]*\) NSDictionary\s*\*\s*dictionaryRepresentation;', '- (NSDictionary<KeyT, ValT> *) dictionaryRepresentation;')],
     'NSUUID.h': [(r'(?<=initWithUUIDBytes: \()(?=gsuuid_t)', 'const '), (r'^(-\s*)\((id|instancetype)\)(?=\s*initWithUUIDString:)', r'\1(nullable \2)')],
     'NSCalendar.h': [(r'options: \(NSUInteger\) ?(?=opts;)', 'options: (NSCalendarOptions)'), (r'^([-+]\s*)\((id|instancetype)\)(?=\s*(initWithCalendarIdentifier|calendarWithIdentifier):)', r'\1(nullable \2)'), (r'(NSTimeZone associated with the receiver\.\n \*/\n@property \([^)]*)nullable', r'\1nonnull'),
         (r'(\* calendarIdentifier);', r'\1 __attribute__((swift_private));'), (r'(minimumRangeofUnit: \(NSCalendarUnit\) unit);', r'\1 __attribute__((unavailable));'),
@@ -324,13 +327,15 @@ FIXES = {
     'NSFileWrapper.h': [(r'^originalContentsURL:\(NSURL \*\)', 'originalContentsURL:(nullable NSURL *)')],
     'NSSortDescriptor.h': [(r'(?<=sortedArrayUsingDescriptors: \()NSArray \*', 'NSArray<NSSortDescriptor *> *'), (r'(?<=sortUsingDescriptors: \()NSArray \*', 'NSArray<NSSortDescriptor *> *')],
     'NSBundle.h': [(r'(?<=\()(?=NSString ?\*\)\s*(?:name|extension|subpath|ext|bundlePath|localizationName|localization)\b)', 'nullable '), (r'^- \(id\)(?= initWithURL:)', '- (nullable instancetype)'), (r'NSDictionary\* (infoDictionary|localizedInfoDictionary);', r'NSDictionary<NSString *, id> *\1;')],
-    'NSDictionary.h': [(r'^- \(void\) ?setObject:[^;]*forKeyedSubscript:[^;]*;', NOT_SWIFT), (r'^- \((?!void)[^;]*objectForKeyedSubscript:[^;]*;', NOT_SWIFT)],  # Foundation/Collections.swift has one that takes any key.
+    'NSDictionary.h': [(r'^- \((GS_GENERIC_CLASS\(NSArray, ?KeyT\)\*)\) allKeys;', r'@property (readonly, nonatomic, copy) \1 allKeys;'),
+                       (r'^- \((GS_GENERIC_CLASS\(NSArray, ?ValT\)\*)\) allValues;', r'@property (readonly, nonatomic, copy) \1 allValues;'),
+                       (r'^- \(void\) ?setObject:[^;]*forKeyedSubscript:[^;]*;', NOT_SWIFT), (r'^- \((?!void)[^;]*objectForKeyedSubscript:[^;]*;', NOT_SWIFT)],  # Foundation/Collections.swift has one that takes any key.
     # GNUstep's answers nothing. Swift gets the one of FoundationAdditions, which finds words and sentences.
     'NSLinguisticTagger.h': [(r'\A', '#ifndef __swift__\n'), (r'\Z', '\n#endif\n')],
     **{f'NS{n}Formatter.h': [(rf'NS_OPTIONS\(NSInteger, NS{n}FormatterUnit\)', f'NS_ENUM(NSInteger, NS{n}FormatterUnit)'),
                               (rf'^@interface NS{n}Formatter : NS(Object|Formatter)', f'@interface NS{n}Formatter : NSFormatter')] for n in ['Mass', 'Length', 'Energy']},
     'NSPredicate.h': [(r'GSBlockPredicateBlock, BOOL, id, (GS_GENERIC_CLASS\(NSDictionary,NSString\*,id\)\*)', r'GSBlockPredicateBlock, BOOL, id _Nullable, \1 _Nullable')],
-    'NSObject.h': [(r'^\+ \(BOOL\) instancesRespondToSelector:', r'+ (nonnull NSString *) description;\n\g<0>'), (r'^@property[^;]*\bclassName;', ''), (r'^- \(IMP\)(?=\s*methodForSelector:)', '- (nullable IMP)'), (r'^- \(BOOL\) isEqual: \(id\).*', r'NS_ASSUME_NONNULL_END\n\g<0>\nNS_ASSUME_NONNULL_BEGIN'), (r'^([-+]) \(nullable id\)(?=\s*performSelector:)', r'\1 (null_unspecified id)')],
+    'NSObject.h': [(r'^\+ \(BOOL\) instancesRespondToSelector:', r'+ (nonnull NSString *) description;\n\g<0>'), (r'^@property[^;]*\bclassName;', ''), (r'^- \(id\)(?= forwardingTargetForSelector:)', '- (nullable id)'), (r'^- \(IMP\)(?=\s*methodForSelector:)', '- (nullable IMP)'), (r'^- \(BOOL\) isEqual: \(id\).*', r'NS_ASSUME_NONNULL_END\n\g<0>\nNS_ASSUME_NONNULL_BEGIN'), (r'^([-+]) \(nullable id\)(?=\s*performSelector:)', r'\1 (null_unspecified id)')],
     'NSString.h': [(r'GSNSStringEnumerationBlock, void, NSString\*', 'GSNSStringEnumerationBlock, void, NSString* _Nullable'), (r'^- \(NSString \*\)(?= stringByAddingPercentEncodingWithAllowedCharacters:)', '- (nullable NSString *)'), (r'options: \(NSUInteger\)opts', 'options: (NSStringCompareOptions)opts'),
                    (r'nullable\) (?=NSString\s*\*\s*(lastPathComponent|pathExtension);|NSArray<NSString \*> \*\s*pathComponents;)', 'nonnull) '),
                    (r'(?<=                       end: \()(?=NSUInteger \*\)parEndIndex)', 'nullable '), (r'^typedef NS_OPTIONS\(NSUInteger, NSStringCompareOptions\)\s*\{[^}]*\};', '#include <_FoundationTypes/_FoundationTypes.h>'),

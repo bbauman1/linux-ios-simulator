@@ -79,7 +79,7 @@ else
     sed -E '/^(@_exported )?import (Foundation|CoreFoundation)$/d; /as _CFObject/d; 1i import CoreFoundation' "$f" > "$out/tmp/types/CF$(basename "$f")"
   done
   # Of these only the types, plain values and notifications
-  { echo 'import CoreFoundation'; sed -n '/^public typealias CFMutableAttributedString/,$p' "$A/CoreFoundation/Objects.swift"
+  { echo 'import CoreFoundation'; sed -n '/^public typealias CFMutableAttributedString/,$p' "$A/CoreFoundation/Objects.swift" | grep -v '^public struct DarwinBoolean'  # SimDarwin has it
     sed -n -e '/^public typealias CFComparatorFunction/,/^public typealias CFBagCallBacks/p' -e '/^public func CFErrorCreate/,/^public let kCFErrorDomainPOSIX/p' \
       -e '/^public let kCFAbsoluteTimeIntervalSince1970/,/^public var kCFBundleExecutableArchitectureARM64/p' -e '/^public struct CFGregorianDate/,/^\/\/\/ libFoundation leaves/p' "$A/CoreFoundation/Collections.swift"
     sed -n '/^public typealias CFContextRetain/,/^private class Holder/p' "$A/CoreFoundation/Sources.swift" | grep -v '^private class Holder'
@@ -88,11 +88,11 @@ else
     sed -n '/^\/\/ MARK: Notifications/,/^public func CFNotificationCenterGetTypeID/p' "$A/CoreFoundation/Sources.swift"
   } > "$out/tmp/types/CFOnlyTypes.swift"
 fi
-for f in AppleNames AppleFiles UserActivity Plurals; do
+for f in AppleNames AppleTexts AppleFiles UserActivity Plurals; do
   clang -w -O2 -fPIC -fobjc-arc -fobjc-exceptions -include dispatch/dispatch.h -fconstant-string-class=NSConstantString "${C[@]}" -I "$out/include" -I "$out/essentials" -c "$here/Foundation/$f.m" -o "$out/$f.o"
 done
 build Foundation -D SIM_OBJC_RUNTIME -enable-bare-slash-regex "${own[@]}" "$out"/tmp/types/*.swift \
-  "$here/../../frameworks/Sources/FoundationAdditions"/{Localization,Markdown,ICU,Inflection}.swift -Xcc "-fmodule-map-file=$L/module.modulemap" -l_FoundationICU "$out/AppleNames.o" "$out/AppleFiles.o" "$out/UserActivity.o" "$out/Plurals.o" "$out/localized.o" "$out/lock.o" "$out/main-loop.o" "$out/forwarding.o" "$out/transform.o" "$out/breaks.o" \
+  "$here/../../frameworks/Sources/FoundationAdditions"/{Localization,Markdown,ICU,Inflection}.swift -Xcc "-fmodule-map-file=$L/module.modulemap" -l_FoundationICU "$out/AppleNames.o" "$out/AppleTexts.o" "$out/AppleFiles.o" "$out/UserActivity.o" "$out/Plurals.o" "$out/localized.o" "$out/lock.o" "$out/main-loop.o" "$out/forwarding.o" "$out/transform.o" "$out/breaks.o" \
   -Xlinker '--defsym=._OBJC_CLASS_NSSecureUnarchiveFromDataTransformer=OBJC_CLASS_$_NSSecureUnarchiveFromDataTransformer' # how clang calls it
 touch "$out/include/Foundation.swiftmodule"  # also when only its headers changed, so that simbuild builds apps again
 cp -r "$here/../../frameworks/modules/UniformTypeIdentifiers" "$out/include/"

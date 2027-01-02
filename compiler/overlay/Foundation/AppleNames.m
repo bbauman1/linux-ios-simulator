@@ -37,6 +37,43 @@
 @implementation NSTimer (AppleNames)
 KEPT(NSTimeInterval, tolerance, setTolerance, 0)
 @end
+/// GNUstep keeps only the first property that a request gets, and can't take it away again. So they are kept beside the request, and go along with its copies.
+static const char kProperties;
+static NSDictionary *SIMProperties(id request) { return objc_getAssociatedObject(request, &kProperties); }
+static void SIMSetProperties(id request, NSDictionary *all) { objc_setAssociatedObject(request, &kProperties, all, OBJC_ASSOCIATION_COPY); }
+static void SIMSwap(Class c, SEL a, SEL b) { method_exchangeImplementations(class_getInstanceMethod(c, a), class_getInstanceMethod(c, b)); }
+@implementation NSURLProtocol (AppleNames)
++ (void)load {
+  Class meta = object_getClass([NSURLProtocol class]);
+  SIMSwap(meta, @selector(propertyForKey:inRequest:), @selector(sim_propertyForKey:inRequest:));
+  SIMSwap(meta, @selector(setProperty:forKey:inRequest:), @selector(sim_setProperty:forKey:inRequest:));
+  SIMSwap([NSURLRequest class], @selector(copyWithZone:), @selector(sim_copyWithZone:));
+  SIMSwap([NSURLRequest class], @selector(mutableCopyWithZone:), @selector(sim_mutableCopyWithZone:));
+}
++ (id)sim_propertyForKey:(NSString *)key inRequest:(NSURLRequest *)request { return SIMProperties(request)[key]; }
++ (void)sim_setProperty:(id)value forKey:(NSString *)key inRequest:(NSMutableURLRequest *)request {
+  NSMutableDictionary *all = [NSMutableDictionary dictionaryWithDictionary:SIMProperties(request)];
+  all[key] = value;
+  SIMSetProperties(request, all);
+}
++ (void)removePropertyForKey:(NSString *)key inRequest:(NSMutableURLRequest *)request {
+  NSMutableDictionary *all = [SIMProperties(request) mutableCopy];
+  [all removeObjectForKey:key];
+  SIMSetProperties(request, all);
+}
+@end
+@implementation NSURLRequest (SIMProperties)
+- (id)sim_copyWithZone:(NSZone *)z __attribute__((ns_returns_retained)) { id c = [self sim_copyWithZone:z]; if (c != self) SIMSetProperties(c, SIMProperties(self)); return c; }
+- (id)sim_mutableCopyWithZone:(NSZone *)z __attribute__((ns_returns_retained)) { id c = [self sim_mutableCopyWithZone:z]; SIMSetProperties(c, SIMProperties(self)); return c; }
+@end
+NSNotificationName const NSUndoManagerDidCloseUndoGroupNotification = @"NSUndoManagerDidCloseUndoGroupNotification";
+@implementation NSUndoManager (AppleNames)
++ (void)load { SIMSwap([NSUndoManager class], @selector(endUndoGrouping), @selector(sim_endUndoGrouping)); }
+- (void)sim_endUndoGrouping {
+  [self sim_endUndoGrouping];
+  if (!self.isUndoing && !self.isRedoing) [[NSNotificationCenter defaultCenter] postNotificationName:NSUndoManagerDidCloseUndoGroupNotification object:self];
+}
+@end
 @implementation NSURLRequest (AppleNames)
 - (BOOL)allowsCellularAccess { return YES; }
 - (BOOL)allowsExpensiveNetworkAccess { return YES; }
@@ -128,6 +165,22 @@ static BOOL Write(id list, NSURL *url, NSError **error) {
   return [self components:units fromDate:[self dateFromComponents:start] toDate:[self dateFromComponents:end] options:options];
 }
 @end
+@implementation NSCalendar (AppleSymbols)
+static id Symbols(NSCalendar *c, SEL name) {
+  NSDateFormatter *f = [NSDateFormatter new];
+  f.locale = c.locale ?: [NSLocale currentLocale];
+  f.calendar = c;
+  return [f valueForKey:NSStringFromSelector(name)];
+}
+#define S(name) - (NSArray *)name { return Symbols(self, _cmd); }
+S(weekdaySymbols) S(shortWeekdaySymbols) S(veryShortWeekdaySymbols) S(standaloneWeekdaySymbols) S(shortStandaloneWeekdaySymbols)
+S(veryShortStandaloneWeekdaySymbols) S(monthSymbols) S(shortMonthSymbols) S(veryShortMonthSymbols) S(standaloneMonthSymbols)
+S(shortStandaloneMonthSymbols) S(veryShortStandaloneMonthSymbols) S(eraSymbols) S(longEraSymbols) S(quarterSymbols) S(shortQuarterSymbols)
+S(standaloneQuarterSymbols) S(shortStandaloneQuarterSymbols)
+#undef S
+- (NSString *)AMSymbol { return Symbols(self, _cmd); }
+- (NSString *)PMSymbol { return Symbols(self, _cmd); }
+@end
 @implementation NSURLCache (AppleNames)
 - (void)getCachedResponseForDataTask:(NSURLSessionDataTask *)task completionHandler:(void (^)(NSCachedURLResponse *))done { done([self cachedResponseForDataTask:task]); }
 @end
@@ -141,43 +194,6 @@ static BOOL Write(id list, NSURL *url, NSError **error) {
 @implementation NSObject (NSErrorRecoveryAttempting)
 - (BOOL)attemptRecoveryFromError:(NSError *)error optionIndex:(NSUInteger)recoveryOptionIndex { return NO; }
 - (void)attemptRecoveryFromError:(NSError *)error optionIndex:(NSUInteger)recoveryOptionIndex delegate:(id)delegate didRecoverSelector:(SEL)didRecoverSelector contextInfo:(void *)contextInfo {}
-@end
-NSString *const NSStringEncodingDetectionSuggestedEncodingsKey = @"NSStringEncodingDetectionSuggestedEncodingsKey";
-NSString *const NSStringEncodingDetectionDisallowedEncodingsKey = @"NSStringEncodingDetectionDisallowedEncodingsKey";
-NSString *const NSStringEncodingDetectionUseOnlySuggestedEncodingsKey = @"NSStringEncodingDetectionUseOnlySuggestedEncodingsKey";
-NSString *const NSStringEncodingDetectionAllowLossyKey = @"NSStringEncodingDetectionAllowLossyKey";
-NSString *const NSStringEncodingDetectionFromWindowsKey = @"NSStringEncodingDetectionFromWindowsKey";
-NSString *const NSStringEncodingDetectionLossySubstitutionKey = @"NSStringEncodingDetectionLossySubstitutionKey";
-NSString *const NSStringEncodingDetectionLikelyLanguageKey = @"NSStringEncodingDetectionLikelyLanguageKey";
-@implementation NSString (EncodingDetection)
-+ (NSStringEncoding)stringEncodingForData:(NSData *)data encodingOptions:(NSDictionary *)options convertedString:(NSString **)string usedLossyConversion:(BOOL *)lossy {
-  const uint8_t *b = data.bytes; NSUInteger n = data.length;
-  NSMutableArray<NSNumber *> *tries = [NSMutableArray array];
-  // A byte-order mark says it. Then what the caller expects, then UTF-8, which other text hardly ever is by chance.
-  if (n >= 4 && ((b[0] == 0xff && b[1] == 0xfe && !b[2] && !b[3]) || (!b[0] && !b[1] && b[2] == 0xfe && b[3] == 0xff))) [tries addObject:@(NSUTF32StringEncoding)];
-  else if (n >= 2 && ((b[0] == 0xff && b[1] == 0xfe) || (b[0] == 0xfe && b[1] == 0xff))) [tries addObject:@(NSUnicodeStringEncoding)];
-  else if (n >= 3 && b[0] == 0xef && b[1] == 0xbb && b[2] == 0xbf) [tries addObject:@(NSUTF8StringEncoding)];
-  [tries addObjectsFromArray:options[NSStringEncodingDetectionSuggestedEncodingsKey] ?: @[]];
-  if (![options[NSStringEncodingDetectionUseOnlySuggestedEncodingsKey] boolValue]) {
-    NSUInteger even = 0, odd = 0;  // zeros of UTF-16 without a mark
-    for (NSUInteger i = 0; i < n && i < 4096; i++) if (!b[i]) { if (i % 2) odd++; else even++; }
-    NSUInteger seen = MIN(n, 4096) / 2;
-    if (n % 2 == 0 && odd * 3 > seen && even * 10 < seen) [tries addObject:@(NSUTF16LittleEndianStringEncoding)];
-    if (n % 2 == 0 && even * 3 > seen && odd * 10 < seen) [tries addObject:@(NSUTF16BigEndianStringEncoding)];
-    [tries addObjectsFromArray:@[@(NSUTF8StringEncoding), @(NSWindowsCP1252StringEncoding), @(NSISOLatin1StringEncoding)]];
-  }
-  NSArray *not = options[NSStringEncodingDetectionDisallowedEncodingsKey];
-  for (NSNumber *e in tries) {
-    if ([not containsObject:e]) continue;
-    NSString *made = [[NSString alloc] initWithData:data encoding:e.unsignedIntegerValue];
-    if (!made) continue;
-    if (string) *string = made;
-    if (lossy) *lossy = NO;
-    return e.unsignedIntegerValue;
-  }
-  if (lossy) *lossy = NO;
-  return 0;
-}
 @end
 
 // Apple's formatters for units take a plain number too: metres, joules and kilograms. GNUstep's NSMassFormatter isn't an NSFormatter
@@ -258,92 +274,40 @@ UNITS(NSMassFormatter, masses, stringFromKilograms, unitStringFromKilograms,
                                     withUnit(self.numberFormatter, masses, pounds, NSMassFormatterUnitPound, self.unitStyle)];
 }
 @end
-
-#pragma mark Texts of errors
-
-// What errors say on iOS, from frameworks/Sources/FoundationAdditions/ErrorTexts.swift. GNUstep says "NSCocoaErrorDomain 260".
-extern NSString *SIMErrorText(NSError *error, int kind);
-@implementation NSError (SIMTexts)
-- (NSString *)sim_localizedDescription { return SIMErrorText(self, 0); }
-- (NSString *)sim_localizedFailureReason { return SIMErrorText(self, 1); }
-- (NSString *)sim_localizedRecoverySuggestion { return SIMErrorText(self, 2); }
-- (NSString *)sim_description { return SIMErrorText(self, 3); }
-@end
-
-#pragma mark Languages of a bundle
-
-// GNUstep compares whole names, so "en-US" doesn't find en.lproj. The rule is in FoundationAdditions/Localization.swift.
-extern NSArray *SIMBundleLanguages(NSBundle *bundle);
-extern NSArray *SIMMatchingLanguages(NSArray *available, NSArray *wanted);
-@implementation NSBundle (SIMLanguages)
-- (NSArray *)sim_preferredLocalizations { return SIMBundleLanguages(self); }
-+ (NSArray *)sim_preferredLocalizationsFromArray:(NSArray *)all { return all ? SIMMatchingLanguages(all, nil) : @[]; }
-+ (NSArray *)sim_preferredLocalizationsFromArray:(NSArray *)all forPreferences:(NSArray *)wanted { return all ? SIMMatchingLanguages(all, wanted) : @[]; }
-@end
-
-// GNUstep tells when a group of changes is about to close, but not when it has closed.
-static IMP closeGroup;
-static void CloseGroup(NSUndoManager *self, SEL name) {
-  ((void (*)(id, SEL))closeGroup)(self, name);
-  if (!self.isUndoing && !self.isRedoing) [NSNotificationCenter.defaultCenter postNotificationName:@"NSUndoManagerDidCloseUndoGroupNotification" object:self];
-}
-
-/// UIKit uses these classes before this library is loaded. A category doesn't replace methods of a class that is in use.
-__attribute__((constructor)) static void TakeOver(void) {
-  SEL texts[] = {@selector(localizedDescription), @selector(localizedFailureReason), @selector(localizedRecoverySuggestion), @selector(description)};
-  SEL bundles[] = {@selector(preferredLocalizations)}, lists[] = {@selector(preferredLocalizationsFromArray:), @selector(preferredLocalizationsFromArray:forPreferences:)};
-  struct { Class in; SEL *names; int count; } all[] = {{NSError.class, texts, 4}, {NSBundle.class, bundles, 1}, {object_getClass(NSBundle.class), lists, 2}};
-  closeGroup = method_setImplementation(class_getInstanceMethod(NSUndoManager.class, @selector(endUndoGrouping)), (IMP)CloseGroup);
-  for (int i = 0; i < 3; i++) for (int k = 0; k < all[i].count; k++) {
-    Method ours = class_getInstanceMethod(all[i].in, sel_registerName([@"sim_" stringByAppendingString:NSStringFromSelector(all[i].names[k])].UTF8String));
-    class_replaceMethod(all[i].in, all[i].names[k], method_getImplementation(ours), method_getTypeEncoding(ours));
+NSString *const NSStringEncodingDetectionSuggestedEncodingsKey = @"NSStringEncodingDetectionSuggestedEncodingsKey";
+NSString *const NSStringEncodingDetectionDisallowedEncodingsKey = @"NSStringEncodingDetectionDisallowedEncodingsKey";
+NSString *const NSStringEncodingDetectionUseOnlySuggestedEncodingsKey = @"NSStringEncodingDetectionUseOnlySuggestedEncodingsKey";
+NSString *const NSStringEncodingDetectionAllowLossyKey = @"NSStringEncodingDetectionAllowLossyKey";
+NSString *const NSStringEncodingDetectionFromWindowsKey = @"NSStringEncodingDetectionFromWindowsKey";
+NSString *const NSStringEncodingDetectionLossySubstitutionKey = @"NSStringEncodingDetectionLossySubstitutionKey";
+NSString *const NSStringEncodingDetectionLikelyLanguageKey = @"NSStringEncodingDetectionLikelyLanguageKey";
+@implementation NSString (EncodingDetection)
++ (NSStringEncoding)stringEncodingForData:(NSData *)data encodingOptions:(NSDictionary *)options convertedString:(NSString **)string usedLossyConversion:(BOOL *)lossy {
+  const uint8_t *b = data.bytes; NSUInteger n = data.length;
+  NSMutableArray<NSNumber *> *tries = [NSMutableArray array];
+  // A byte-order mark says it. Then what the caller expects, then UTF-8, which other text hardly ever is by chance.
+  if (n >= 4 && ((b[0] == 0xff && b[1] == 0xfe && !b[2] && !b[3]) || (!b[0] && !b[1] && b[2] == 0xfe && b[3] == 0xff))) [tries addObject:@(NSUTF32StringEncoding)];
+  else if (n >= 2 && ((b[0] == 0xff && b[1] == 0xfe) || (b[0] == 0xfe && b[1] == 0xff))) [tries addObject:@(NSUnicodeStringEncoding)];
+  else if (n >= 3 && b[0] == 0xef && b[1] == 0xbb && b[2] == 0xbf) [tries addObject:@(NSUTF8StringEncoding)];
+  [tries addObjectsFromArray:options[NSStringEncodingDetectionSuggestedEncodingsKey] ?: @[]];
+  if (![options[NSStringEncodingDetectionUseOnlySuggestedEncodingsKey] boolValue]) {
+    NSUInteger even = 0, odd = 0;  // zeros of UTF-16 without a mark
+    for (NSUInteger i = 0; i < n && i < 4096; i++) if (!b[i]) { if (i % 2) odd++; else even++; }
+    NSUInteger seen = MIN(n, 4096) / 2;
+    if (n % 2 == 0 && odd * 3 > seen && even * 10 < seen) [tries addObject:@(NSUTF16LittleEndianStringEncoding)];
+    if (n % 2 == 0 && even * 3 > seen && odd * 10 < seen) [tries addObject:@(NSUTF16BigEndianStringEncoding)];
+    [tries addObjectsFromArray:@[@(NSUTF8StringEncoding), @(NSWindowsCP1252StringEncoding), @(NSISOLatin1StringEncoding)]];
   }
+  NSArray *not = options[NSStringEncodingDetectionDisallowedEncodingsKey];
+  for (NSNumber *e in tries) {
+    if ([not containsObject:e]) continue;
+    NSString *made = [[NSString alloc] initWithData:data encoding:e.unsignedIntegerValue];
+    if (!made) continue;
+    if (string) *string = made;
+    if (lossy) *lossy = NO;
+    return e.unsignedIntegerValue;
+  }
+  if (lossy) *lossy = NO;
+  return 0;
 }
-
-#pragma mark Property lists that say why they can't be read
-
-extern NSData *SIMReadData(NSURL *url, NSUInteger options, NSError **error);  // in Errors.swift
-static id ListAt(NSURL *url, Class kind, NSError **error) {
-  NSData *data = SIMReadData(url, 0, error);
-  id list = data ? [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListImmutable format:NULL error:error] : nil;
-  if (!list || [list isKindOfClass:kind]) return list;
-  if (error) *error = [NSError errorWithDomain:NSCocoaErrorDomain code:3840 userInfo:@{NSURLErrorKey: url}];
-  return nil;
-}
-static BOOL WriteList(id list, NSURL *url, NSError **error) {
-  NSData *data = [NSPropertyListSerialization dataWithPropertyList:list format:NSPropertyListXMLFormat_v1_0 options:0 error:error];
-  return data && [data writeToURL:url options:NSDataWritingAtomic error:error];
-}
-@implementation NSDictionary (SIMListErrors)
-+ (instancetype)dictionaryWithContentsOfURL:(NSURL *)url error:(NSError **)error { return [[self alloc] initWithContentsOfURL:url error:error]; }
-- (instancetype)initWithContentsOfURL:(NSURL *)url error:(NSError **)error { NSDictionary *list = ListAt(url, NSDictionary.class, error); return list ? [self initWithDictionary:list] : nil; }
-- (BOOL)writeToURL:(NSURL *)url error:(NSError **)error { return WriteList(self, url, error); }
-@end
-@implementation NSArray (SIMListErrors)
-+ (instancetype)arrayWithContentsOfURL:(NSURL *)url error:(NSError **)error { return [[self alloc] initWithContentsOfURL:url error:error]; }
-- (instancetype)initWithContentsOfURL:(NSURL *)url error:(NSError **)error { NSArray *list = ListAt(url, NSArray.class, error); return list ? [self initWithArray:list] : nil; }
-- (BOOL)writeToURL:(NSURL *)url error:(NSError **)error { return WriteList(self, url, error); }
-@end
-
-// For CFGetTypeID, as CFReadStreamGetTypeID and CFWriteStreamGetTypeID in CFSockets.swift say
-@implementation NSInputStream (SIMType)
-- (unsigned long)sim_cfTypeID { return 55; }
-@end
-@implementation NSOutputStream (SIMType)
-- (unsigned long)sim_cfTypeID { return 56; }
-@end
-
-// GNUstep's search for files stops the app with "should be overridden by subclass". There is no iCloud here, so a search ends without results.
-@implementation NSMetadataQuery (SIMSearch)
-- (BOOL)startQuery {
-  if (!self.predicate) return NO;
-  [NSNotificationCenter.defaultCenter postNotificationName:NSMetadataQueryDidStartGatheringNotification object:self];
-  [NSOperationQueue.mainQueue addOperationWithBlock:^{ [NSNotificationCenter.defaultCenter postNotificationName:NSMetadataQueryDidFinishGatheringNotification object:self]; }];
-  return YES;
-}
-- (void)stopQuery {}
-- (void)enableUpdates {}
-- (void)disableUpdates {}
-- (NSUInteger)resultCount { return 0; }
-- (NSArray *)results { return @[]; }
 @end

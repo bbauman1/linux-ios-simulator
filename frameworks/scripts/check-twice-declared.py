@@ -5,6 +5,10 @@ import glob, json, os, re, subprocess, sys, tempfile
 
 # Whole types that replace Foundation's on purpose, because its own do nothing or too little. modules/shadow/FoundationShadow.swift says which one apps get.
 REPLACED = {"FoundationAdditions": ["NSExpression", "NSComparisonPredicate", "PersonNameComponentsFormatter", "Measurement.FormatStyle"]}
+# Marked as disfavored, which the compiler's list of names doesn't say: the words of a DateFormatter as Apple declares them, [String]! instead of [String].
+REPLACED["FoundationAdditions"] += ["DateFormatter." + n for n in "amSymbol pmSymbol eraSymbols longEraSymbols".split()]
+REPLACED["FoundationAdditions"] += [f"DateFormatter.{form[:1].lower() + form[1:]}Symbols" for kind in ("Month", "Weekday", "Quarter")
+                                    for form in (kind, "Short" + kind, "VeryShort" + kind, "Standalone" + kind, "ShortStandalone" + kind, "VeryShortStandalone" + kind)]
 
 lib, wanted = sys.argv[1], sys.argv[2:]
 target = json.loads(subprocess.run(["swiftc", "-print-target-info"], capture_output=True, check=True).stdout)["target"]["triple"]

@@ -41,7 +41,12 @@ CGRect CGRectIntersection(CGRect a, CGRect b) {
   if (x1 < x0 || y1 < y0) return CGRectNull;
   return CGRectMake(x0, y0, x1 - x0, y1 - y0);
 }
-bool CGRectIntersectsRect(CGRect a, CGRect b) { return !CGRectIsEmpty(CGRectIntersection(a, b)); }
+// Edges that only touch don't count. An empty rectangle does, unless it is at the other's far edge. Measured on macOS 27.2.
+static bool Meet(CGFloat a, CGFloat b, CGFloat c, CGFloat d) { CGFloat at = MAX(a, c); return at <= MIN(b, d) && (a == b || at < b) && (c == d || at < d); }
+bool CGRectIntersectsRect(CGRect a, CGRect b) {
+  return !CGRectIsNull(a) && !CGRectIsNull(b) && Meet(CGRectGetMinX(a), CGRectGetMaxX(a), CGRectGetMinX(b), CGRectGetMaxX(b)) &&
+         Meet(CGRectGetMinY(a), CGRectGetMaxY(a), CGRectGetMinY(b), CGRectGetMaxY(b));
+}
 CGRect CGRectUnion(CGRect a, CGRect b) {
   if (CGRectIsNull(a)) return b;
   if (CGRectIsNull(b)) return a;

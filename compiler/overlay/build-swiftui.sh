@@ -39,7 +39,6 @@ build _SwiftUI_UIKit "$host" -D SIM_OBJC_RUNTIME -Xfrontend -disable-cross-impor
 mkdir "$inc/SwiftUI.swiftcrossimport"
 for m in UIKit Foundation; do printf 'version: 1\nmodules:\n- name: _SwiftUI_UIKit\n' > "$inc/SwiftUI.swiftcrossimport/$m.swiftoverlay"; done
 
-build Charts "$root/frameworks/Sources/Charts" -lUIKit
 # @FetchRequest and the rest of what a file gets that imports both. Needs build-coredata.sh to have run.
 if [ -e "$inc/CoreData.swiftmodule" ]; then
   for m in _CoreData_Combine _CoreData_SwiftUI; do copy "$root/frameworks/Sources/$m"; build $m "$tmp/$m" -Xfrontend -disable-cross-import-overlays -lUIKit; done

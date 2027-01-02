@@ -1009,6 +1009,9 @@ static void glass_layers() {
     CHECK(near4(on_color({0, 165 / 255.0, 38 / 255.0, 1}, SR_BLEND_GLASS_TINT_DARK, accent), 50, 195, 255));
     CHECK(near4(on_grey(253 / 255.0, black, SR_BLEND_GLASS_LABEL_LIGHT), 151, 151, 151));
     CHECK(near4(on_grey(43 / 255.0, {1, 1, 1, 1}, SR_BLEND_GLASS_LABEL_DARK), 127, 127, 127));
+    // Secondary text, 60% opaque. Measured on page sheet-colors of test app 14 on iOS 27.2.
+    CHECK(near4(on_grey(199 / 255.0, {60 / 255.0, 60 / 255.0, 67 / 255.0, 0.6}, SR_BLEND_GLASS_SECOND_LIGHT), 97, 97, 97));
+    CHECK(near4(on_grey(100 / 255.0, {235 / 255.0, 235 / 255.0, 235 / 255.0, 0.6}, SR_BLEND_GLASS_SECOND_DARK), 178, 178, 178));
 
     // The ends of a capsule with continuous corners start to curve earlier. Everything else stays where it was.
     sr_layer_set_number(g, SR_GLASS_DARK, 1);
@@ -3550,6 +3553,7 @@ static void ios_font_names() {
     check("AvenirNext-Regular", 400, false); check("HelveticaNeue", 400, false); check("HelveticaNeue-CondensedBold", 700, false);
     check("HelveticaNeue-UltraLightItalic", 100, true); check("AvenirNext-DemiBoldItalic", 600, true); check("Arial-BoldItalicMT", 700, true);
     check("TimesNewRomanPSMT", 400, false); check("ArialRoundedMTBold", 700, false); check("Menlo-Regular", 400, false);
+    check("Damascus", 400, false); check("DamascusBold", 700, false); check("HiraMinProN-W6", 600, false); check("KohinoorBangla-Semibold", 600, false);
     // Weights inside one variable font go by the names that the file gives them.
     if (SrFont *thin = sr_font_create_postscript("NotoSansCJKjp-Thin", 12)) {
         SrFont *bold = sr_font_create_postscript("NotoSansCJKjp-Bold", 12);
@@ -4968,6 +4972,49 @@ static void tilted_cards() {
     }
 }
 
+// The same card for several frames, in which it turns, shrinks and at last changes color. Its flat picture is kept, and must fit each time.
+static void tilted_cards_go_on() {
+    const int w = 900, h = 900;
+    long worst = 0;
+    for (int frame = 0; frame < 14; frame++) {
+        const double a = (-40 + frame * 6) * M_PI / 180, c = std::cos(a), s = std::sin(a), d = 1500, size = 1 - frame * 0.012;
+        const double turn[16] = {c, 0, -s, s / d, 0, 1, 0, 0, s, 0, c, -c / d, 0, 0, 0, 1};
+        SrContext *r = sr_context_create_recording_rect(sr_rect(-100, -100, 500, 500));
+        sr_context_translate(r, 150 + frame * 2, 150), sr_context_scale(r, size, size), sr_context_translate(r, -150, -150);
+        sr_context_save(r);
+        sr_context_set_view_shadow(r, {0, 6}, 12, sr_rgba(0, 0, 0, 0.5));
+        sr_context_begin_layer(r);
+        SrPath *card = sr_path_create();
+        sr_path_add_rounded_rect(card, sr_rect(20, 20, 260, 260), 30, 30);
+        sr_context_clip_path(r, card, false);
+        for (int i = 0; i < 40; i++) sr_context_set_fill_color(r, sr_rgba(frame < 11 ? i % 3 / 2.0 : 0.5, i % 4 / 3.0, i % 5 / 4.0, 1)), sr_context_fill_rect(r, sr_rect(i * 37 % 300, i * 61 % 300, 80, 60));
+        sr_context_end_layer(r);
+        sr_context_restore(r);
+        SrPicture *p = sr_context_finish_recording(r);
+        SrLayer *layer = sr_layer_create(SR_LAYER_PLAIN), *box = sr_layer_create(SR_LAYER_PLAIN);
+        const double bounds[4] = {0, 0, 300, 300}, inside[4] = {-100, -100, 500, 500}, middle[2] = {150, 150};
+        sr_layer_set(box, SR_BOUNDS, bounds, 4), sr_layer_set(layer, SR_BOUNDS, inside, 4);
+        sr_layer_set(layer, SR_POSITION, middle, 2), sr_layer_set(layer, SR_TRANSFORM, turn, 16);
+        sr_layer_set_picture(layer, p), sr_layer_insert(box, layer, -1);
+        std::vector<uint8_t> pixels[2];
+        for (int way = 0; way < 2; way++) {
+            pixels[way].resize(w * h * 4);
+            SrContext *f = way ? sr_context_create_frame_on(pixels[1].data(), w, h, w * 4, 3) : sr_context_create_bitmap_on(pixels[0].data(), w, h, w * 4, SR_PIXELS_RGBA, 3);
+            sr_context_set_fill_color(f, sr_rgba(1, 1, 0.9, 1));
+            sr_context_fill_rect(f, sr_rect(0, 0, w, h));
+            sr_layer_render(box, f, 0);
+            sr_context_flush(f);
+            sr_release(f);
+        }
+        long sum = 0, many = 0;
+        for (size_t i = 0; i < pixels[0].size(); i++) { const int e = std::abs(pixels[0][i] - pixels[1][i]); sum += e, many += e > 40; }
+        if (std::getenv("SHOW")) std::printf("card in frame %d: %.3f of 255 on average, %ld far off\n", frame, (double)sum / pixels[0].size(), many);
+        worst = std::max(worst, sum);
+        CHECK(sum < (long)pixels[0].size() && many < 12000);
+        for (void *o : {(void *)r, (void *)p, (void *)card, (void *)layer, (void *)box}) sr_release(o);
+    }
+}
+
 // The large soft shadow of a solid card, turned and straight, next to the one that is worked out from all that the card draws.
 static void coarse_shadows() {
     const int w = 1000, h = 1000;
@@ -5109,6 +5156,7 @@ int main() {
     empty_masked_layers();
     tilted_layers();
     tilted_cards();
+    tilted_cards_go_on();
     coarse_shadows();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);

@@ -127,7 +127,7 @@ open class SFSpeechRecognizer: NSObject, @unchecked Sendable {
 // MARK: iOS 26
 public protocol SpeechModule: AnyObject, Sendable {
   associatedtype Result: SpeechModuleResult, Sendable
-  associatedtype Results: AsyncSequence, Sendable
+  associatedtype Results: AsyncSequence, Sendable where Results.Element == Result
   var results: Results { get }
   func _hear(_ sound: AsyncStream<Double>) async
 }
