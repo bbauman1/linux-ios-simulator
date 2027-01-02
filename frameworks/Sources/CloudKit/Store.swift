@@ -30,6 +30,7 @@ final class Store: @unchecked Sendable {
         self.scope = scope
         file = Store.folder.appendingPathComponent(container).appendingPathComponent(["public", "private", "shared"][scope.rawValue - 1] + ".plist")
         contents = (try? Data(contentsOf: file)).flatMap { try? PropertyListDecoder().decode(Contents.self, from: $0) } ?? Contents()
+        if scope == .shared { contents.zones[CKRecordZone.ID.defaultZoneName] = nil }  // only zones of others are there
     }
 
     func read<T>(_ work: (Contents) throws -> T) throws -> T {
