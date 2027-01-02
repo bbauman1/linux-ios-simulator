@@ -56,8 +56,6 @@ public final class Planner {
     struct Key: Hashable { var id: String; var host: Bool }
 
     private let graph: BuildGraph
-    /// Plain C++ that Objective-C++ may call, whose functions have the kinds of their numbers in their names.
-    private lazy var hasPlainCxx = graph.targets.values.contains { $0.sources.contains { ["cc", "cpp", "cxx", "c++"].contains($0.path.pathExtension) } }
     private let toolchain: Toolchain
     private let simulatorModules: [String]
     private let options: PlanOptions
@@ -72,7 +70,8 @@ public final class Planner {
     private var pluginStamps: [String: [String]] = [:]
     private var headerImportsFound: [String: [String]] = [:]
     /// The modules that the headers in a folder of a package `@import`
-    private var headerModuleImports: [String: Set<String>] = [:], swiftImportsFound: [String: Set<String>] = [:]
+    private var headerModuleImports: [String: Set<String>] = [:]
+    private var targetModuleImports: [String: Set<String>] = [:]
     /// Targets that others depend on, such as an app with its unit tests.
     private var usedTargets: Set<String> = []
     private let notes: SourceNotes
@@ -518,7 +517,7 @@ public final class Planner {
             struct Overlay: Encodable { var version = 0; var roots: [[String: String]] }
             ownHeaders = ["-ivfsoverlay", try write(jsonText(Overlay(roots: files)) + "\n", layout.intermediates.appending(path: "own-headers.yaml"))]
         }
-        let sourceFlags = withoutUnusedModuleMaps(clangFlags + objcFlags, clang.map(\.path), swift: target.package == nil ? [key] + closure(of: key) : [])
+        let sourceFlags = withoutUnusedModuleMaps(clangFlags + objcFlags, clang.map(\.path), target)
         for source in clang {
             let isObjC = ["m", "mm"].contains(source.path.pathExtension)
             output.objects.append(try planClang(source, target, layout, host: key.host, flags: ownHeaders + sourceFlags + (isObjC ? bundleHeader : []),
@@ -616,9 +615,6 @@ public final class Planner {
         }
         return found
     }
-
-    /// What every C++ file gets with `-include`, if the toolchain has it.
-    private lazy var cxxNames = toolchain.headerSearchPaths.map { $0.appending(path: "SIMCxx.h") }.first { FileManager.default.fileExists(atPath: $0) }
 
     /// What every Objective-C file gets with `-include`. A module's headers don't see that, so they get it as their first header.
     private func moduleStart(_ target: BuildTarget, _ layout: Layout) throws -> String? {
@@ -1161,13 +1157,12 @@ public final class Planner {
 
     /// A module is compiled without what SIMFoundation.h brings, and headers written for Apple's Foundation miss Core Foundation's types
     /// then. So Objective-C reads the headers of a package as text, and as a module only when something says `@import`.
-    /// The header that Swift writes for a target says it too, for modules that its files import. It isn't written yet, so the files are read.
-    func withoutUnusedModuleMaps(_ flags: [String], _ sources: [String], swift: [Key]) -> [String] {
+    func withoutUnusedModuleMaps(_ flags: [String], _ sources: [String], _ target: BuildTarget) -> [String] {
         let option = "-fmodule-map-file="
         guard toolchain.objcInterop, flags.contains(where: { $0.hasPrefix(option) }) else { return flags }
         var used: Set<String> = []
         for path in sources { used.formUnion(moduleImports(path)) }
-        for key in swift { used.formUnion(swiftImports(key.id)) }
+        used.formUnion(projectModuleImports(target))
         for flag in flags where flag.hasPrefix("-I") {
             let folder = String(flag.dropFirst(2))
             guard folder.contains("/checkouts/") else { continue }
@@ -1182,15 +1177,21 @@ public final class Planner {
             return names.isEmpty || names.contains(where: used.contains)
         }
     }
-    private func swiftImports(_ id: String) -> Set<String> {
-        if let known = swiftImportsFound[id] { return known }
-        var found: Set<String> = []
-        for source in graph.targets[id]?.sources ?? [] where fileRole(source.path) == .swift {
-            for line in (readText(source.path) ?? "").split(separator: "\n") where line.contains("import ") { if let name = ImportReport.swiftImport(line) { found.insert(name) } }
+    /// What the headers of a project's own target and of those it builds on import. The header of their Swift classes imports
+    /// the modules that the Swift code does.
+    private func projectModuleImports(_ target: BuildTarget) -> Set<String> {
+        if let known = targetModuleImports[target.id] { return known }
+        targetModuleImports[target.id] = [] // for circles
+        guard target.package == nil else { return [] }
+        var found = Set((target.headers.map(\.path) + target.projectHeaders).flatMap(moduleImports))
+        for source in target.sources where source.path.pathExtension == "swift" {
+            found.formUnion(importedModules(source.path))
         }
-        swiftImportsFound[id] = found
+        for dependency in target.dependencies { if let other = graph.targets[dependency.id] { found.formUnion(projectModuleImports(other)) } }
+        targetModuleImports[target.id] = found
         return found
     }
+
     private func moduleImports(_ path: String) -> [String] {
         guard let text = readText(path), text.contains("@import") else { return [] }
         return text.matches(of: #/@import\s+(\w+)/#).map { String($0.1) }
@@ -1250,8 +1251,6 @@ public final class Planner {
             arguments += [type == "mm" ? "-DSIM_APPLE_CXX=1" : "-D__APPLE__=1", "-fblocks", "-D__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__=180000",
                           "-DGPR_ABSEIL_SYNC=1"] // gRPC is built for Linux, and its locks have another size there than on Apple's systems.
         }
-        if !host, isCxx, let names = cxxNames { arguments += ["-include", names] }
-        if !host, type == "mm", toolchain.objcInterop, !hasPlainCxx { arguments.append("-DSIM_APPLE_INT64=1") } // see bits/stdint-uintn.h
         // The C++ library of Apple's systems brings the functions of math.h along with nearly every header.
         // Apple's C++ library brings uint32_t along with most of its headers, and libraries such as GEOS forget to ask for it.
         if !host, isCxx { arguments += ["-include", "cstdint"] }
@@ -1261,8 +1260,6 @@ public final class Planner {
         arguments += settings.list("OTHER_CFLAGS").filter { !["-ObjC", "$(inherited)"].contains($0) }
         if isCxx { arguments += settings.list("OTHER_CPLUSPLUSFLAGS").filter { !settings.list("OTHER_CFLAGS").contains($0) } }
         arguments += source.flags
-        if !host, !isObjC, readText(source.path)?.contains("__unused") == true { arguments.append("-D__unused=__attribute__((__unused__))") }  // from Apple's <sys/cdefs.h>
-        if !host, toolchain.objcInterop, isObjC, readText(source.path).map(BoolBlocks.concerns) == true { arguments = tool("compile-blocks", ["--"] + arguments) }
         add("Compile \(source.path.lastPathComponent)", arguments, inputs: [source.path] + inputs, outputs: [base + ".o"],
             dependencyFile: base + ".d")
         return base + ".o"
@@ -1410,8 +1407,6 @@ public final class Planner {
             if !toolchain.targetTriple.isEmpty { arguments += ["-target", toolchain.targetTriple] }
             arguments += toolchain.linkFlags
             for path in toolchain.librarySearchPaths { arguments += ["-L", path, "-Xlinker", "-rpath", "-Xlinker", path] }
-            // Apple's linker finds these in libSystem. Swift's objects ask for them by themselves, but an app in Objective-C has none.
-            if toolchain.objcInterop { arguments += ["-ldispatch", "-lm"] }
         }
         // A module can name a library that a framework here already holds. Apple's linker shrugs when it can't find one; ours has to find it.
         flags += allLibraries.flatMap { linkClosure(of: $0).statics }.flatMap { outputs[$0]?.linkFlags.filter { $0.hasPrefix("-L") } ?? [] }

@@ -132,6 +132,7 @@ simbuild build path/to/workspace --target //App:App --set //App:someFlag=True
 - Git submodules have to be there: `git submodule update --init`.
 - Rules that the workspace writes itself run too. The reader works out the commands that they ask for, and simbuild runs those, several
   at a time and only the ones with something new.
+- Reading a workspace can already run its commands: repository rules, and those that make pieces of Info.plist.
 - `http_archive` and the workspace's repository rules are made in `~/.cache/tapsim/bazel` when something needs them. An archive with a
   tool for the Mac is replaced by the one for Linux if it has the same address apart from that word; its sum can't be checked then.
 - `rust_static_library` and programs in Rust are built by `cargo`, which has to be installed (https://rustup.rs). Crates get the versions

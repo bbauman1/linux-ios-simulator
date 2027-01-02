@@ -91,7 +91,17 @@ import Security
     setUp()
   }
   public convenience init() { self.init(frame: .zero, configuration: WKWebViewConfiguration()) }
-  public override convenience init(frame: CGRect) { self.init(frame: frame, configuration: WKWebViewConfiguration()) }
+  public override convenience init(frame: CGRect) {
+    let given = WKWebView.asked; WKWebView.asked = nil
+    self.init(frame: frame, configuration: given ?? WKWebViewConfiguration())
+  }
+  private static var asked: WKWebViewConfiguration?
+  /// What the source rewriter makes of `self.init(frame:configuration:)` in an app's class members. It goes through init(frame:),
+  /// which every subclass has, and from there into the subclass's own initializer.
+  public static func _made<T: WKWebView>(_ type: T.Type, frame: CGRect, configuration: WKWebViewConfiguration? = nil) -> T {
+    asked = configuration
+    return (type as UIView.Type).init(frame: frame) as! T
+  }
   public required init?(coder: NSCoder) {
     configuration = WKWebViewConfiguration()
     super.init(coder: coder)
@@ -258,12 +268,13 @@ import Security
   @discardableResult open func loadSimulatedRequest(_ request: URLRequest, response: URLResponse, responseData data: Data) -> WKNavigation {
     load(data, mimeType: response.mimeType ?? "text/html", characterEncodingName: response.textEncodingName ?? "utf-8", baseURL: request.url!) ?? WKNavigation()
   }
-  @discardableResult open func reload() -> WKNavigation? { url == nil ? nil : begin(URLRequest(url: url!), .reload) { self.send("Page.reload") } }
-  @discardableResult open func reloadFromOrigin() -> WKNavigation? { url == nil ? nil : begin(URLRequest(url: url!), .reload) { self.send("Page.reload", ["ignoreCache": true]) } }
-  @discardableResult open func goBack() -> WKNavigation? { backForwardList.backItem.flatMap { go(to: $0) } }
-  @discardableResult open func goForward() -> WKNavigation? { backForwardList.forwardItem.flatMap { go(to: $0) } }
+  // Toolbar buttons are often aimed straight at these.
+  @objc @discardableResult open func reload() -> WKNavigation? { url == nil ? nil : begin(URLRequest(url: url!), .reload) { self.send("Page.reload") } }
+  @objc @discardableResult open func reloadFromOrigin() -> WKNavigation? { url == nil ? nil : begin(URLRequest(url: url!), .reload) { self.send("Page.reload", ["ignoreCache": true]) } }
+  @objc @discardableResult open func goBack() -> WKNavigation? { backForwardList.backItem.flatMap { go(to: $0) } }
+  @objc @discardableResult open func goForward() -> WKNavigation? { backForwardList.forwardItem.flatMap { go(to: $0) } }
   /*@objc(goToBackForwardListItem:)*/ @discardableResult open func go(to item: WKBackForwardListItem) -> WKNavigation? { begin(URLRequest(url: item.url), .backForward) { self.send("Page.navigateToHistoryEntry", ["entryId": item.id]) } }
-  open func stopLoading() {
+  @objc open func stopLoading() {
     stops += 1
     send("Page.stopLoading")
     if isLoading { fail(NSError(domain: NSURLErrorDomain, code: NSURLErrorCancelled, userInfo: [NSLocalizedDescriptionKey: "cancelled"])) }

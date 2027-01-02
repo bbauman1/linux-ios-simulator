@@ -2,6 +2,11 @@
 // Written from Apple's public documentation. AppleNames.m has the implementations.
 #pragma once
 #include <strings.h>  // bzero
+/// BOOL is a small number here, as on Apple's Intel machines, and no C bool.
+#ifndef OBJC_BOOL_IS_BOOL
+#define OBJC_BOOL_IS_BOOL 0
+#define OBJC_BOOL_IS_CHAR 1
+#endif
 #if __has_include(<os/base.h>)
 #include <os/base.h>  // OS_USED and the like
 #endif
