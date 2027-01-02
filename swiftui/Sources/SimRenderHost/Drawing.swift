@@ -235,21 +235,31 @@ final class KeptGlass {
     private var ground: Bool?
     /// How much shows of what is drawn on glass while it fades. It has no layer for that, because the glass has to stay in sight.
     private var strength = 1.0
+    /// Inside of a layer that lets what is below through.
+    private var isBlending = false
     /// Draws something in a system color so that the glass below changes it.
     private func onGlass(_ paint: Paint?, _ area: @autoclosure () -> CGRect, _ context: OpaquePointer, _ content: () -> Void) {
-        guard let dark = ground, paint?.followsGlass == true else { return content() }
+        let gray: SwiftUI.Color.Resolved? = if case .color(let color) = paint, color.materialGray > 1 { color } else { nil }
+        guard gray != nil || ground != nil && paint?.followsGlass == true else { return content() }
+        let ground = ground, dark = gray.map { $0.red > 0.5 } ?? ground ?? false
         sr_context_save(context)
         // The blend takes a layer as large as the clip.
         sr_context_clip_rect(context, SrRect(area()))
         let isLabel = paint?.isGlassLabel == true
-        sr_context_set_blend_mode(context, isLabel ? (dark ? SR_BLEND_GLASS_SECOND_DARK : SR_BLEND_GLASS_SECOND_LIGHT) : dark ? SR_BLEND_GLASS_TINT_DARK : SR_BLEND_GLASS_TINT_LIGHT)
+        if let gray {
+            let row = gray.materialGray > 3 ? 4 : Int(gray.materialGray - 2) * 2 + (gray.isOnThinMaterial ? 0 : 1)
+            sr_context_set_blend_mode(context, SrBlendMode(rawValue: SR_BLEND_MATERIAL_TEXT_LIGHT.rawValue + numericCast(row * 2 + (dark ? 1 : 0))))
+        } else { sr_context_set_blend_mode(context, isLabel ? (dark ? SR_BLEND_GLASS_SECOND_DARK : SR_BLEND_GLASS_SECOND_LIGHT) : dark ? SR_BLEND_GLASS_TINT_DARK : SR_BLEND_GLASS_TINT_LIGHT) }
         sr_context_begin_layer(context)
         let strength = strength
-        (ground, self.strength) = (nil, 1)  // the layer hides it
+        (self.ground, self.strength) = (nil, 1)  // the layer hides it
         if strength < 1 { sr_context_set_alpha(context, strength); sr_context_begin_layer(context) }
+        let wasBlending = isBlending
+        isBlending = true
+        defer { isBlending = wasBlending }
         content()
         if strength < 1 { sr_context_end_layer(context) }
-        (ground, self.strength) = (dark, strength)
+        (self.ground, self.strength) = (ground, strength)
         sr_context_end_layer(context)
         sr_context_restore(context)
     }
@@ -260,9 +270,9 @@ final class KeptGlass {
             node.opacity = 1
         }
         // Text and symbols in a system color fade with what they add to the glass. Others get a layer below.
-        let before = strength, isLabel = node.isLabelOnGlass && node.children.isEmpty
+        let before = strength, isLabel = node.children.isEmpty && (ground != nil && node.isLabelOnGlass || node.isLabelOnMaterial)
         defer { strength = before }
-        if isLabel, ground != nil, node.opacity < 1, node.shadow == nil, node.mask == nil, node.blurRadius == 0, node.colors == nil, node.compositing == nil, node.glassBlend == nil, node.shaders.isEmpty, node.softEdge == nil, node.blendMode == nil || node.blendMode == .normal { (strength, node.opacity) = (strength * node.opacity, 1) }
+        if isLabel, node.opacity < 1, node.shadow == nil, node.mask == nil, node.blurRadius == 0, node.colors == nil, node.compositing == nil, node.glassBlend == nil, node.shaders.isEmpty, node.softEdge == nil, node.blendMode == nil || node.blendMode == .normal { (strength, node.opacity) = (strength * node.opacity, 1) }
         // Materials and glass see only their own layer, so they fade by themselves instead of with one.
         if node.opacity < 1, node.shadow == nil, node.mask == nil, node.isPlainLabel ? false : hasMaterial(node) {
             let opacity = node.opacity
@@ -345,10 +355,10 @@ final class KeptGlass {
             let line = drawing.stroke.map { $0.lineWidth * max(1, $0.miterLimit) } ?? 0
             let paint = drawing.blendsNumbers ? paint : paint.perceptual
             if case .color(let gray) = paint, gray.vibrancy > 0 {
-                // Adds or takes the same light from every color below. In a layer of its own the glass is out of reach.
-                let isDark = gray.red > 0.5, color = Paint.color(isDark ? .init(red: 1, green: 1, blue: 1, opacity: paint.vibrancy) : .init(red: 0, green: 0, blue: 0, opacity: paint.vibrancy))
+                // On glass, adds or takes the same light from every color below. In a layer of its own the glass is out of reach.
+                let isDark = gray.red > 0.5, onMaterial = gray.materialGray > 0, color = Paint.color(isDark && !onMaterial ? .init(red: 1, green: 1, blue: 1, opacity: paint.vibrancy) : .init(red: 0, green: 0, blue: 0, opacity: paint.vibrancy))
                 sr_context_save(context)
-                sr_context_set_blend_mode(context, isDark ? SR_BLEND_PLUS_LIGHTER : SR_BLEND_PLUS_DARKER)
+                sr_context_set_blend_mode(context, onMaterial ? materialBlends[min(Int(gray.materialGray), 3) - 1][isDark ? 1 : 0] : isDark ? SR_BLEND_PLUS_LIGHTER : SR_BLEND_PLUS_DARKER)
                 draw(path, color, drawing, size: node.frame.size, context)
                 sr_context_restore(context)
                 break
@@ -877,7 +887,7 @@ final class KeptGlass {
                 sr_context_restore(context)
             }
         }
-        if ground != nil, drawing.layers.isEmpty, drawing.tint?.followsGlass == true {
+        if drawing.layers.isEmpty, let tint = drawing.tint, ground != nil && tint.followsGlass || tint.isMaterialLabel, !isBlending {
             return onGlass(drawing.tint, rect.insetBy(dx: -rect.width / 4 - 4, dy: -rect.height / 4 - 4), context) { draw(source, drawing, rect, context) }
         }
         func show(_ image: OpaquePointer) {
@@ -1240,6 +1250,13 @@ private final class EngineImage {
 private extension RenderNode {
     /// Text or a picture, without anything over it.
     var isPlainLabel: Bool { if !children.isEmpty { return false }; switch content { case .text, .image: return true; default: return false } }
+    var isLabelOnMaterial: Bool {
+        switch content {
+        case .text(let text): !text.runs.isEmpty && text.runs.allSatisfy { $0.shownPaint?.isMaterialLabel == true }
+        case .image(_, let drawing): drawing.layers.isEmpty && drawing.tint?.isMaterialLabel == true
+        default: false
+        }
+    }
     /// Whether all of the text or symbol takes its color from the glass below.
     var isLabelOnGlass: Bool {
         switch content {
@@ -1258,3 +1275,6 @@ private extension RenderNode {
         }
     }
 }
+
+private let materialBlends = [[SR_BLEND_MATERIAL_FIRST_LIGHT, SR_BLEND_MATERIAL_FIRST_DARK], [SR_BLEND_MATERIAL_SECOND_LIGHT, SR_BLEND_MATERIAL_SECOND_DARK],
+                              [SR_BLEND_MATERIAL_THIRD_LIGHT, SR_BLEND_MATERIAL_THIRD_DARK]]

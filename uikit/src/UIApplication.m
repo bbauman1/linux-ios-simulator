@@ -556,9 +556,9 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   _delegateOwner = d;
   self.delegate = d;
   BOOL asks = [d respondsToSelector:@selector(application:configurationForConnectingSceneSession:options:)];
-  // The key alone, without a scene in it, leaves an app that has a main storyboard with its delegate's window.
-  NSDictionary *manifest = SIMInfo(@"UIApplicationSceneManifest");
-  BOOL scenes = asks || (manifest && ([manifest[@"UISceneConfigurations"] count] || ![SIMInfo(@"UIMainStoryboardFile") length] || gLaunched));
+  // A manifest that lists no configurations doesn't make an app one with scenes (TorchCoreMLDemo ships so, and its window comes from its storyboard).
+  NSDictionary *listed = SIMInfo(@"UIApplicationSceneManifest")[@"UISceneConfigurations"];
+  BOOL scenes = asks || listed.count;
   if (!scenes && !gLaunched && !_mainNib) [self simMakeOwnScene];
   NSString *main = scenes ? nil : SIMInfo(@"UIMainStoryboardFile");
   UIWindow *w = main.length ? [self simOpen:[UIStoryboard storyboardWithName:main bundle:nil] scene:nil for:d] : nil;

@@ -135,7 +135,7 @@ import simd
 extension MeshResource {
   public convenience init(from mesh: LowLevelMesh) throws {
     let all = mesh.contents()
-    if all.models.first?.parts.isEmpty ?? true { self.init(SCNGeometry(sources: [SCNGeometrySource(vertices: [])], elements: [])) } else { let (g, n) = try Self.build(all); self.init(g, materials: n) }
+    if all.models.first?.parts.isEmpty ?? true { self.init(SCNGeometry(sources: [SCNGeometrySource(vertices: [])], elements: [])) } else { let b = try Self.build(all); self.init(b.geometry, materials: b.count) }
     source = mesh; mesh.follow(self); bounds = mesh.box
   }
   /// The mesh that this one shows, if it was made from one
@@ -144,7 +144,7 @@ extension MeshResource {
   fileprivate func readAgain() {
     guard let source else { return }
     let all = source.contents(); let parts = all.models.first?.parts
-    if parts?.isEmpty ?? true { geometry = SCNGeometry(sources: [SCNGeometrySource(vertices: [])], elements: []) } else if let (g, n) = try? Self.build(all) { geometry = g; expectedMaterialCount = n } else { return }
+    if parts?.isEmpty ?? true { geometry = SCNGeometry(sources: [SCNGeometrySource(vertices: [])], elements: []) } else if let b = try? Self.build(all) { geometry = b.geometry; expectedMaterialCount = b.count } else { return }
     bounds = source.box
     shownOn = shownOn.filter { $0.value() }
   }
