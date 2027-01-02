@@ -1,7 +1,8 @@
-// Which of UIKit's protocols a class may conform to, found in one pass over what the compiler wrote down about all types.
+// Which of UIKit's protocols a class conforms to, found in one pass over what the compiler wrote down about all types.
 //
 // Asking Swift with `is` looks through every conformance of every loaded library when the answer is no. An app with many packages has
-// tens of thousands of those and hundreds of classes, and asking for each class and each protocol took seconds at every start.
+// tens of thousands of those and hundreds of classes, and asking for each class and each protocol took seconds at every start. A yes
+// costs Swift as much the first time, so it is only asked where a conformance has conditions.
 
 @_silgen_name("swift_enumerateAllMetadataSections")
 private func _eachImage(_ body: @convention(c) (UnsafeRawPointer, UnsafeMutableRawPointer) -> Bool, _ context: UnsafeMutableRawPointer)
@@ -9,8 +10,9 @@ private func _eachImage(_ body: @convention(c) (UnsafeRawPointer, UnsafeMutableR
 private func _descriptor(_ type: UnsafeRawPointer) -> UnsafeRawPointer?
 
 struct _Conformances {
+    private struct Found { let place: Int, isCertain: Bool }
     /// For the description of a type, the places of its protocols in `protocols`.
-    private var found: [UnsafeRawPointer: [Int]] = [:]
+    private var found: [UnsafeRawPointer: [Found]] = [:]
     /// Protocols that this can't look up, so that Swift has to be asked.
     private var unknown: [Int] = []
     private let places: [UnsafeRawPointer: Int]
@@ -28,15 +30,17 @@ struct _Conformances {
         self.places = places
     }
 
-    /// The protocols, in their order, that are worth asking Swift about.
-    mutating func candidates(_ type: AnyClass) -> [Int] {
+    /// The protocols that a class conforms to, in their order. `ask` is for those where only Swift knows.
+    mutating func protocols(of type: AnyClass, ask: (Int) -> Bool) -> [Int] {
         update()
-        var all = Set(unknown), c: AnyClass? = type
+        var certain: Set<Int> = [], maybe = Set(unknown), c: AnyClass? = type
         while let k = c {
-            if let d = _descriptor(unsafeBitCast(k, to: UnsafeRawPointer.self)), let more = found[d] { all.formUnion(more) }
+            if let d = _descriptor(unsafeBitCast(k, to: UnsafeRawPointer.self)), let more = found[d] {
+                for f in more { if f.isCertain { certain.insert(f.place) } else { maybe.insert(f.place) } }
+            }
             c = _getSuperclass(k)
         }
-        return all.sorted()
+        return (certain.union(maybe.subtracting(certain).filter(ask))).sorted()
     }
 
     /// Reads the libraries that were loaded since the last time.
@@ -62,9 +66,9 @@ struct _Conformances {
                 let isIndirect = conformance.load(as: Int32.self) & 1 != 0
                 guard let named = target(conformance, isIndirect: isIndirect, mask: ~1), let place = places[named] else { continue }
                 // 0 is a type of the same image, 1 one of another. The others are for Objective-C.
-                let kind = conformance.load(fromByteOffset: 12, as: UInt32.self) >> 3 & 7
+                let flags = conformance.load(fromByteOffset: 12, as: UInt32.self), kind = flags >> 3 & 7
                 guard kind < 2, let type = target(conformance + 4, isIndirect: kind == 1) else { continue }
-                found[type, default: []].append(place)
+                found[type, default: []].append(Found(place: place, isCertain: flags & 0x8ff00 == 0))  // no conditions, and not tied to an actor
             }
         }
     }

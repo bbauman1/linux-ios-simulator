@@ -34,7 +34,7 @@
             for node in nodes { node.appear() }
         } else {
             func visit(_ node: Node) {
-                if let node = node as? any DrawnNode, !node.ignoresHiding, node.leave() { wait(node) }
+                if let node = node.asDrawn, !node.ignoresHiding, node.leave() { wait(node) }
                 node.children.forEach(visit)
             }
             visit(node)

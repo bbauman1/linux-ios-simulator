@@ -22,15 +22,27 @@ private func runtimeFieldType(_ type: Any.Type, index: Int, fieldMetadata: Unsaf
 struct StoredField {
     let type: Any.Type
     let offset: Int
+    /// False if it certainly isn't one.
+    let mayBeDynamic: Bool, mayBeGesture: Bool
 }
 
 enum FieldAccess {
     private final class Cache: @unchecked Sendable {
         let lock = NSLock()
         var fields: [ObjectIdentifier: [StoredField]] = [:]
+        var comparing: [ObjectIdentifier: (bySelf: Bool, byEquatable: Bool)] = [:]
     }
     private static let cache = Cache()
 
+    /// Whether a value may know itself how to compare. Nearly all views don't.
+    static func comparing(_ type: Any.Type) -> (bySelf: Bool, byEquatable: Bool) {
+        cache.lock.lock()
+        defer { cache.lock.unlock() }
+        if let known = cache.comparing[ObjectIdentifier(type)] { return known }
+        let found = (bySelf: !Conformances.rulesOut(type, (any ViewValueComparable).self), byEquatable: !Conformances.rulesOut(type, (any Equatable).self))
+        cache.comparing[ObjectIdentifier(type)] = found
+        return found
+    }
     static func isStruct(_ type: Any.Type) -> Bool { runtimeMetadataKind(type) == 0x200 }
 
     /// The stored properties of a struct type or the parts of a tuple. Empty for every other kind of type.
@@ -44,7 +56,9 @@ enum FieldAccess {
                 var metadata = FieldReflectionMetadata()
                 let fieldType = runtimeFieldType(type, index: index, fieldMetadata: &metadata)
                 metadata.freeFunction?(metadata.name)
-                result.append(StoredField(type: fieldType, offset: runtimeFieldOffset(type, index: index)))
+                result.append(StoredField(type: fieldType, offset: runtimeFieldOffset(type, index: index),
+                                          mayBeDynamic: !Conformances.rulesOut(fieldType, (any DynamicProperty).self),
+                                          mayBeGesture: !Conformances.rulesOut(fieldType, (any Gesture).self)))
             }
         }
         cache.fields[ObjectIdentifier(type)] = result
@@ -71,10 +85,11 @@ private func memoryMatches(_ type: Any.Type, _ a: UnsafeRawPointer, _ b: UnsafeR
     func compare<T>(_: T.Type) -> Bool {
         if MemoryLayout<T>.size == 0 || memcmp(a, b, MemoryLayout<T>.size) == 0 { return true }
         let left = a.assumingMemoryBound(to: T.self), right = b.assumingMemoryBound(to: T.self)
-        if let comparable = left.pointee as? any ViewValueComparable {
+        let knows = FieldAccess.comparing(T.self)
+        if knows.bySelf, let comparable = left.pointee as? any ViewValueComparable {
             return comparable.isSameViewValue(as: right.pointee)
         }
-        if let equatable = left.pointee as? any Equatable { return equatable.matches(right.pointee) }
+        if knows.byEquatable, let equatable = left.pointee as? any Equatable { return equatable.matches(right.pointee) }
         let fields = FieldAccess.fields(of: T.self)
         guard !fields.isEmpty else { return false }
         return fields.allSatisfy { memoryMatches($0.type, a + $0.offset, b + $0.offset) }

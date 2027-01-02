@@ -37,7 +37,7 @@ final class PropertyStore {
 
     private func install(type: Any.Type, at base: UnsafeMutableRawPointer, node: EvaluatingNode, env: EnvironmentValues, searchAll: Bool) {
         for field in FieldAccess.fields(of: type) {
-            if let property = field.type as? any DynamicProperty.Type {
+            if field.mayBeDynamic, let property = field.type as? any DynamicProperty.Type {
                 let slot = slot(at: field.offset)
                 func open<P: DynamicProperty>(_: P.Type) {
                     let pointer = (base + field.offset).assumingMemoryBound(to: P.self)
@@ -51,7 +51,7 @@ final class PropertyStore {
                     }
                 }
                 open(property)
-            } else if searchAll || field.type is any Gesture.Type, FieldAccess.isStruct(field.type) {
+            } else if searchAll || field.mayBeGesture && field.type is any Gesture.Type, FieldAccess.isStruct(field.type) {
                 nestedStore(slot(at: field.offset))
                     .install(type: field.type, at: base + field.offset, node: node, env: env, searchAll: false)
             }

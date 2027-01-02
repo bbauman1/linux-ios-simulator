@@ -27,7 +27,7 @@ import Foundation
     /// Whether a view belongs to SwiftUI itself.
     func isOurs(_ type: any View.Type) -> Bool {
         if let known = knownAsOurs[ObjectIdentifier(type)] { return known }
-        let isOurs = String(reflecting: type).hasPrefix("SwiftUI.")
+        let isOurs = _typeName(type).hasPrefix("SwiftUI.")
         knownAsOurs[ObjectIdentifier(type)] = isOurs
         return isOurs
     }
@@ -192,7 +192,7 @@ import Foundation
                 for node in nodes { node.appear() }
             } else {
                 func visit(_ node: Node) {
-                    if let node = node as? any DrawnNode, node.leave() { outOfWindow.append(node) }
+                    if let node = node.asDrawn, node.leave() { outOfWindow.append(node) }
                     node.children.forEach(visit)
                 }
                 visit(root)

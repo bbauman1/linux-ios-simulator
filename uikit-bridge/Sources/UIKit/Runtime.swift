@@ -298,6 +298,8 @@ final class _Classes: @unchecked Sendable {
     var inits: [ObjectIdentifier: () -> AnyObject] = [:]  // see _simInit
     private var boxes: [ObjectIdentifier: _P] = [:]  // classes of Swift objects that aren't UIKit's
     private var loaded = 0
+    private var conforming: [ObjectIdentifier: [Int]] = [:]
+    private var answering = _Conformances([(any _SIMAnswering).self]), generic = _Conformances([(any _SIMGeneric).self])
     private lazy var conformances = _Conformances(_generatedProtocols.map(\.type))
 
     init() {
@@ -316,7 +318,7 @@ final class _Classes: @unchecked Sendable {
     func own(_ t: AnyClass) -> _SIMMembers? {
         if let m = members[ObjectIdentifier(t)] { return m }
         if t == _SIMResponder.self { return _SIMMembers(names: [], actions: [:]) }
-        guard let g = t as? any _SIMGeneric.Type else { return nil }
+        guard !generic.protocols(of: t, ask: { _ in true }).isEmpty, let g = t as? any _SIMGeneric.Type else { return nil }
         g._simTables()  // a subclass without its own table gets its parent's, for the parent
         return members[ObjectIdentifier(t)]
     }
@@ -353,6 +355,13 @@ final class _Classes: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         return t is _SIMObject.Type ? objc(for: t) : boxClass(t)
     }
+    /// The places in `_generatedProtocols` of those that a class conforms to.
+    private func protocols(of t: AnyClass) -> [Int] {
+        if let known = conforming[ObjectIdentifier(t)] { return known }
+        let found = conformances.protocols(of: t) { _generatedProtocols[$0].matches(t) }
+        conforming[ObjectIdentifier(t)] = found
+        return found
+    }
     private func add(to c: _P, _ t: AnyClass) {
         let own = own(t), lists = t is _UICollectionViewDiffableDataSource.Type
         var seen: Set<String> = []
@@ -364,11 +373,12 @@ final class _Classes: @unchecked Sendable {
         }
         var s: AnyClass? = _getSuperclass(t)
         while let k = s { if let list = entries[ObjectIdentifier(k)] { take(list, from: nil) }; s = _getSuperclass(k) }
-        for p in conformances.candidates(t).map({ _generatedProtocols[$0] }) where p.matches(t) {
-            take(reached(p, from: t), from: p.name)
+        for i in protocols(of: t) {
+            let p = _generatedProtocols[i]
+            take(reached(i, from: t), from: p.name)
             so_add_protocol(c, p.name)
         }
-        if t is any _SIMAnswering.Type {
+        if !answering.protocols(of: t, ask: { _ in t is any _SIMAnswering.Type }).isEmpty {
             so_add_method(c, so_sel("respondsToSelector:"), _answersImp, "B@::", nil)
             so_add_method(c, so_sel("forwardingTargetForSelector:"), _targetImp, "@@::", nil)
         }
@@ -377,15 +387,17 @@ final class _Classes: @unchecked Sendable {
     /// When a parent class conforms, Swift calls what that class or one above it has, and overrides of those. An optional method that only
     /// a subclass has is in the subclass's table. Where a generic class is involved it is out of reach, as on iOS, unless it is marked
     /// @objc with its Objective-C name.
-    private func reached(_ p: _GeneratedProtocol, from t: AnyClass) -> [_Entry] {
-        guard let mine = own(t), let parent = _getSuperclass(t), p.matches(parent) else { return p.entries }
+    private func reached(_ i: Int, from t: AnyClass) -> [_Entry] {
+        let p = _generatedProtocols[i]
+        func matches(_ c: AnyClass) -> Bool { protocols(of: c).contains(i) }
+        guard let mine = own(t), let parent = _getSuperclass(t), matches(parent) else { return p.entries }
         var names: Set<String> = [], s: AnyClass? = parent
         while let k = s, k != NSObject.self, bySwift[ObjectIdentifier(k)].map({ byClass[$0] == nil }) ?? true {
             guard let m = own(k) else { return p.entries }
             s = _getSuperclass(k)
-            if !(s.map(p.matches) ?? false) { names.formUnion(m.names) }
+            if !(s.map(matches) ?? false) { names.formUnion(m.names) }
         }
-        if let s, p.matches(s) { return p.entries }  // one of UIKit's own classes conforms, whose methods Objective-C calls
+        if let s, matches(s) { return p.entries }  // one of UIKit's own classes conforms, whose methods Objective-C calls
         return p.entries.filter { !$0.isOptional || !mine.names.contains($0.name) || names.contains($0.name) || mine.actions["?" + $0.name] != nil || mine.actions[String(cString: so_sel_name(_S[$0.selector]!))] != nil }
     }
     private func addActions(_ names: [String], to c: _P) {

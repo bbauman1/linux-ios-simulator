@@ -24,6 +24,7 @@ final class LifecycleNode<Content: View, V: Equatable>: Node, DrawnNode {
     /// The tab that this is around.
     private var around: VisibilityScope?
     override var children: [Node] { child.map { [$0] } ?? [] }
+    override var asDrawn: (any DrawnNode)? { self }
     private var current: LifecycleView<Content, V> { view as! LifecycleView<Content, V> }
 
     override func update(_ view: any View, _ env: EnvironmentValues) {

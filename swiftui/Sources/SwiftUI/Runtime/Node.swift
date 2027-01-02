@@ -38,6 +38,8 @@ class Node {
     }
     deinit { link.node = nil }
 
+    /// Itself, if it wants to hear when it is on the screen.
+    var asDrawn: (any DrawnNode)? { nil }
     /// The animation of the current changes in this part of the tree.
     var scopedAnimation: AnimationScope { .inherited }
     final var currentAnimation: Animation? {
@@ -184,7 +186,7 @@ private func preferenceBit<K: PreferenceKey>(_ key: K.Type) -> UInt64 {
 
 @MainActor
 func makeNode(for view: any View, _ context: NodeContext) -> Node {
-    if let primitive = view as? any PrimitiveView { return primitive.makeNode(context) }
+    if !Conformances.rulesOut(type(of: view), (any PrimitiveView).self), let primitive = view as? any PrimitiveView { return primitive.makeNode(context) }
     func composite<V: View>(_ view: V) -> Node { CompositeNode<V>(context) }
     return composite(view)
 }
