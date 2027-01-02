@@ -2,7 +2,7 @@ import CoreGraphics
 import UIKit
 
 /// A node that shows pictures which another framework makes, such as SceneKit's for `SK3DNode`.
-@preconcurrency @MainActor open class _SKPictureNode: SKNode {
+@preconcurrency @MainActor open class SKSimPictureNode: SKNode {
   /// Around the node's place, as large as this and moved by the anchor point
   open var _area: CGSize { .zero }
   open var _anchor: CGPoint { CGPoint(x: 0.5, y: 0.5) }

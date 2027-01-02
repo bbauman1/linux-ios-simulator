@@ -64,6 +64,27 @@ SKAction
  wait(forDuration:) waitForDuration:
  wait(forDuration:withRange:) waitForDuration:withRange:
  warp(to:duration:) warpTo:duration:
+ animate(withNormalTextures:timePerFrame:) animateWithNormalTextures:timePerFrame:
+ animate(withNormalTextures:timePerFrame:resize:restore:) animateWithNormalTextures:timePerFrame:resize:restore:
+ applyImpulse(_:at:duration:) applyImpulse:atPoint:duration:
+ changeCharge(by:duration:) changeChargeBy:duration:
+ changeCharge(to:duration:) changeChargeTo:duration:
+ changeMass(by:duration:) changeMassBy:duration:
+ changeMass(to:duration:) changeMassTo:duration:
+ changeObstruction(by:duration:) changeObstructionBy:duration:
+ changeObstruction(to:duration:) changeObstructionTo:duration:
+ changeOcclusion(by:duration:) changeOcclusionBy:duration:
+ changeOcclusion(to:duration:) changeOcclusionTo:duration:
+ changeReverb(by:duration:) changeReverbBy:duration:
+ changeReverb(to:duration:) changeReverbTo:duration:
+ falloff(by:duration:) falloffBy:duration:
+ falloff(to:duration:) falloffTo:duration:
+ reach(to:rootNode:duration:)#CGPoint reachTo:rootNode:duration:
+ reach(to:rootNode:duration:)#SKNode reachToNode:rootNode:duration:
+ reach(to:rootNode:velocity:)#CGPoint reachTo:rootNode:velocity:
+ reach(to:rootNode:velocity:)#SKNode reachToNode:rootNode:velocity:
+ strength(by:duration:) strengthBy:duration:
+ strength(to:duration:) strengthTo:duration:
 SKAudioNode
  init(coder:) initWithCoder:
  init(fileNamed:) initWithFileNamed:
@@ -83,6 +104,8 @@ SKConstraint
  zRotation(_:) zRotation:
 SKEmitterNode
  advanceSimulationTime(_:) advanceSimulationTime:
+ setValue(_:forAttribute:) setValue:forAttributeNamed:
+ value(forAttributeNamed:) valueForAttributeNamed:
 SKFieldNode
  customField(evaluationBlock:) customFieldWithEvaluationBlock:
  isEnabled enabled
@@ -91,6 +114,7 @@ SKFieldNode
  noiseField(withSmoothness:animationSpeed:) noiseFieldWithSmoothness:animationSpeed:
  turbulenceField(withSmoothness:animationSpeed:) turbulenceFieldWithSmoothness:animationSpeed:
  velocityField(withVector:) velocityFieldWithVector:
+ velocityField(with:) velocityFieldWithTexture:
 SKKeyframeSequence
  addKeyframeValue(_:time:) addKeyframeValue:time:
  getKeyframeTime(for:) getKeyframeTimeForIndex:
@@ -101,6 +125,7 @@ SKKeyframeSequence
  sample(atTime:) sampleAtTime:
  setKeyframeTime(_:for:) setKeyframeTime:forIndex:
  setKeyframeValue(_:for:) setKeyframeValue:forIndex:
+ setKeyframeValue(_:time:for:) setKeyframeValue:time:forIndex:
 SKLabelNode
  init(attributedText:) labelNodeWithAttributedText:
  init(fontNamed:) initWithFontNamed:
@@ -131,6 +156,9 @@ SKNode
  run(_:completion:) runAction:completion:
  run(_:withKey:) runAction:withKey:
  setScale(_:) setScale:
+ isEqual(to:) isEqualToNode:
+ setValue(_:forAttribute:) setValue:forAttributeNamed:
+ value(forAttributeNamed:) valueForAttributeNamed:
 SKPhysicsBody
  init(edgeLoopFrom:)#CGPath bodyWithEdgeLoopFromPath:
  applyAngularImpulse(_:) applyAngularImpulse:
@@ -192,6 +220,10 @@ SKRegion
  init(path:) initWithPath:
  init(radius:) initWithRadius:
  init(size:) initWithSize:
+ byDifference(from:) regionByDifferenceFromRegion:
+ byIntersection(with:) regionByIntersectionWithRegion:
+ byUnion(with:) regionByUnionWithRegion:
+ inverse() inverseRegion
 SKScene
  convertPoint(fromView:) convertPointFromView:
  convertPoint(toView:) convertPointToView:
@@ -226,6 +258,8 @@ SKShapeNode
  init(rectOf:cornerRadius:) shapeNodeWithRectOfSize:cornerRadius:
  init(splinePoints:count:) shapeNodeWithSplinePoints:count:
  isAntialiased antialiased
+ setValue(_:forAttribute:) setValue:forAttributeNamed:
+ value(forAttributeNamed:) valueForAttributeNamed:
 SKSpriteNode
  init(coder:) initWithCoder:
  init(color:size:) initWithColor:size:
@@ -234,6 +268,10 @@ SKSpriteNode
  init(texture:color:size:) initWithTexture:color:size:
  init(texture:size:) spriteNodeWithTexture:size:
  scale(to:) scaleToSize:
+ init(imageNamed:normalMapped:) spriteNodeWithImageNamed:normalMapped:
+ init(texture:normalMap:) spriteNodeWithTexture:normalMap:
+ setValue(_:forAttribute:) setValue:forAttributeNamed:
+ value(forAttributeNamed:) valueForAttributeNamed:
 SKTexture
  applying(_:) textureByApplyingCIFilter:
  cgImage() CGImage
@@ -246,6 +284,10 @@ SKTexture
  init(rect:in:) textureWithRect:inTexture:
  preload(_:withCompletionHandler:) preloadTextures:withCompletionHandler:
  preload(completionHandler:) preloadWithCompletionHandler:
+ generatingNormalMap(withSmoothness:contrast:) textureByGeneratingNormalMapWithSmoothness:contrast:
+ init(data:size:flipped:) textureWithData:size:flipped:
+ init(data:size:rowLength:alignment:) textureWithData:size:rowLength:alignment:
+ init(vectorNoiseWithSmoothness:size:) textureVectorNoiseWithSmoothness:size:
 SKTextureAtlas
  init(dictionary:) atlasWithDictionary:
  init(named:) atlasNamed:
@@ -267,13 +309,17 @@ SKTransition
  moveIn(with:duration:) moveInWithDirection:duration:
  push(with:duration:) pushWithDirection:duration:
  reveal(with:duration:) revealWithDirection:duration:
+ init(ciFilter:duration:) transitionWithCIFilter:duration:
 SKUniform
  init(name:) initWithName:
- init(name:float:) initWithName:floatVector4:
+ init(name:float:) initWithName:float:
  init(name:texture:) initWithName:texture:
  init(name:vectorFloat2:) initWithName:vectorFloat2:
  init(name:vectorFloat3:) initWithName:vectorFloat3:
  init(name:vectorFloat4:) initWithName:vectorFloat4:
+ init(name:matrixFloat2x2:) initWithName:matrixFloat2x2:
+ init(name:matrixFloat3x3:) initWithName:matrixFloat3x3:
+ init(name:matrixFloat4x4:) initWithName:matrixFloat4x4:
 SKView
  convert(_:from:) convertPoint:fromScene:
  convert(_:to:) convertPoint:toScene:
@@ -288,7 +334,102 @@ SKViewDelegate
 SKWarpGeometryGrid
  destPosition(at:) destPositionAtIndex:
  sourcePosition(at:) sourcePositionAtIndex:
+ init(columns:rows:) gridWithColumns:rows:
 SKRenderer
  render(withViewport:commandBuffer:renderPassDescriptor:) renderWithViewport:commandBuffer:renderPassDescriptor:
  render(withViewport:renderCommandEncoder:renderPassDescriptor:commandQueue:) renderWithViewport:renderCommandEncoder:renderPassDescriptor:commandQueue:
  update(atTime:) updateAtTime:
+SK3DNode
+ init(viewportSize:) initWithViewportSize:
+SKAttribute
+ init(name:type:) initWithName:type:
+SKAttributeValue
+ init(float:) valueWithFloat:
+ init(vectorFloat2:) valueWithVectorFloat2:
+ init(vectorFloat3:) valueWithVectorFloat3:
+ init(vectorFloat4:) valueWithVectorFloat4:
+SKEffectNode
+ setValue(_:forAttribute:) setValue:forAttributeNamed:
+ value(forAttributeNamed:) valueForAttributeNamed:
+SKMutableTexture
+ init(size:) initWithSize:
+ init(size:pixelFormat:) initWithSize:pixelFormat:
+ modifyPixelData(_:) modifyPixelDataWithBlock:
+SKReachConstraints
+ init(lowerAngleLimit:upperAngleLimit:) initWithLowerAngleLimit:upperAngleLimit:
+SKTileDefinition
+ init(texture:) initWithTexture:
+ init(texture:normalTexture:size:) initWithTexture:normalTexture:size:
+ init(texture:size:) initWithTexture:size:
+ init(textures:normalTextures:size:timePerFrame:) initWithTextures:normalTextures:size:timePerFrame:
+ init(textures:size:timePerFrame:) initWithTextures:size:timePerFrame:
+SKTileGroup
+ empty() emptyTileGroup
+ init(rules:) initWithRules:
+ init(tileDefinition:) initWithTileDefinition:
+SKTileGroupRule
+ init(adjacency:tileDefinitions:) initWithAdjacency:tileDefinitions:
+SKTileMapNode
+ centerOfTile(atColumn:row:) centerOfTileAtColumn:row:
+ fill(with:) fillWithTileGroup:
+ init(tileSet:columns:rows:tileSize:) initWithTileSet:columns:rows:tileSize:
+ init(tileSet:columns:rows:tileSize:fillWith:) initWithTileSet:columns:rows:tileSize:fillWithTileGroup:
+ init(tileSet:columns:rows:tileSize:tileGroupLayout:) initWithTileSet:columns:rows:tileSize:tileGroupLayout:
+ setValue(_:forAttribute:) setValue:forAttributeNamed:
+ tileColumnIndex(fromPosition:) tileColumnIndexFromPosition:
+ tileDefinition(atColumn:row:) tileDefinitionAtColumn:row:
+ tileGroup(atColumn:row:) tileGroupAtColumn:row:
+ tileRowIndex(fromPosition:) tileRowIndexFromPosition:
+ value(forAttributeNamed:) valueForAttributeNamed:
+SKTileSet
+ init(from:) tileSetFromURL:
+ init(named:) tileSetNamed:
+ init(tileGroups:) initWithTileGroups:
+ init(tileGroups:tileSetType:) initWithTileGroups:tileSetType:
+SKVideoNode
+ init(avPlayer:) initWithAVPlayer:
+ init(fileNamed:) initWithFileNamed:
+ init(url:) initWithURL:
+ init(videoFileNamed:) initWithVideoFileNamed:
+ init(videoURL:) initWithVideoURL:
+SKTileAdjacencyMask
+ adjacencyUp SKTileAdjacencyUp
+ adjacencyUpperRight SKTileAdjacencyUpperRight
+ adjacencyRight SKTileAdjacencyRight
+ adjacencyLowerRight SKTileAdjacencyLowerRight
+ adjacencyDown SKTileAdjacencyDown
+ adjacencyLowerLeft SKTileAdjacencyLowerLeft
+ adjacencyLeft SKTileAdjacencyLeft
+ adjacencyUpperLeft SKTileAdjacencyUpperLeft
+ adjacencyAll SKTileAdjacencyAll
+ adjacencyUpEdge SKTileAdjacencyUpEdge
+ adjacencyUpperRightEdge SKTileAdjacencyUpperRightEdge
+ adjacencyRightEdge SKTileAdjacencyRightEdge
+ adjacencyLowerRightEdge SKTileAdjacencyLowerRightEdge
+ adjacencyDownEdge SKTileAdjacencyDownEdge
+ adjacencyLowerLeftEdge SKTileAdjacencyLowerLeftEdge
+ adjacencyLeftEdge SKTileAdjacencyLeftEdge
+ adjacencyUpperLeftEdge SKTileAdjacencyUpperLeftEdge
+ adjacencyUpperRightCorner SKTileAdjacencyUpperRightCorner
+ adjacencyLowerRightCorner SKTileAdjacencyLowerRightCorner
+ adjacencyLowerLeftCorner SKTileAdjacencyLowerLeftCorner
+ adjacencyUpperLeftCorner SKTileAdjacencyUpperLeftCorner
+ hexFlatAdjacencyUp SKTileHexFlatAdjacencyUp
+ hexFlatAdjacencyUpperRight SKTileHexFlatAdjacencyUpperRight
+ hexFlatAdjacencyLowerRight SKTileHexFlatAdjacencyLowerRight
+ hexFlatAdjacencyDown SKTileHexFlatAdjacencyDown
+ hexFlatAdjacencyLowerLeft SKTileHexFlatAdjacencyLowerLeft
+ hexFlatAdjacencyUpperLeft SKTileHexFlatAdjacencyUpperLeft
+ hexFlatAdjacencyAll SKTileHexFlatAdjacencyAll
+ hexPointyAdjacencyUpperLeft SKTileHexPointyAdjacencyUpperLeft
+ hexPointyAdjacencyUpperRight SKTileHexPointyAdjacencyUpperRight
+ hexPointyAdjacencyRight SKTileHexPointyAdjacencyRight
+ hexPointyAdjacencyLowerRight SKTileHexPointyAdjacencyLowerRight
+ hexPointyAdjacencyLowerLeft SKTileHexPointyAdjacencyLowerLeft
+ hexPointyAdjacencyLeft SKTileHexPointyAdjacencyLeft
+ hexPointyAdjacencyAdd SKTileHexPointyAdjacencyAdd
+SKTileDefinitionRotation
+ rotation0 SKTileDefinitionRotation0
+ rotation90 SKTileDefinitionRotation90
+ rotation180 SKTileDefinitionRotation180
+ rotation270 SKTileDefinitionRotation270

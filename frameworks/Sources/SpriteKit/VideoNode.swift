@@ -5,7 +5,7 @@ import QuartzCore
 import UIKit
 
 /// A video among the nodes of a scene
-@preconcurrency @MainActor open class SKVideoNode: _SKPictureNode {
+@preconcurrency @MainActor open class SKVideoNode: SKSimPictureNode {
   private let player: AVPlayer, output = AVPlayerItemVideoOutput(pixelBufferAttributes: [kCVPixelBufferPixelFormatTypeKey as String: NSNumber(value: kCVPixelFormatType_32BGRA)])
   private weak var watched: AVPlayerItem?
   private var image: CGImage?

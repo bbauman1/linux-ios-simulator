@@ -325,7 +325,8 @@ class Shared:
                 # One that Objective-C makes with a method of the class gets a name that only Swift uses.
                 if closed: head = head.replace('@nonobjc ', f'@objc({s.hidden_init(m)}) ')
                 new = head + 'dynamic ' + rest
-            elif m.key in over and not m.shown: new = head.replace('@nonobjc ', '') + f'@objc(_sim_{m.name}{":" + "".join(p[0] + ":" for p in m.params[1:]) if m.params else ""}) dynamic ' + rest
+            # Ours with an underscore are overridden in other modules too.
+            elif m.key in over and not m.shown or m.name[:1] == '_' and 'open' in m.modifiers and 'class' not in m.modifiers and not s.keeps(d.name, m): new = head.replace('@nonobjc ', '') + f'@objc(_sim_{m.name}{":" + "".join(p[0] + ":" for p in m.params[1:]) if m.params else ""}) dynamic ' + rest
             elif 'open' in m.modifiers and not closed and (m.kind == 'var' and not m.type or s.keeps(d.name, m)): new = head + 'dynamic ' + rest
             elif m.kind == 'var' and m.several or 'class' in m.modifiers and not m.shown: new = head + 'final ' + rest
             else: new = head + 'final ' + re.sub(r'\bopen\b', 'public', rest, count=1)

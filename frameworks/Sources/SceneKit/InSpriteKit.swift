@@ -4,7 +4,7 @@ import SpriteKit
 import simd
 
 /// A 3D scene as a flat picture among SpriteKit's nodes
-@preconcurrency @MainActor open class SK3DNode: _SKPictureNode {
+@preconcurrency @MainActor open class SK3DNode: SKSimPictureNode {
   private let renderer = SCNRenderer(device: MTLCreateSystemDefaultDevice())
   /// Starts at no size; apps give one.
   open var viewportSize = CGSize.zero { didSet { renderer._core.size = viewportSize } }

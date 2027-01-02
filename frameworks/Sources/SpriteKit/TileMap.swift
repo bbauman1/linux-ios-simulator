@@ -8,18 +8,17 @@ public enum SKTileSetType: UInt, Sendable { case grid = 0, isometric, hexagonalF
 public struct SKTileAdjacencyMask: OptionSet, Sendable {
   public let rawValue: UInt
   public init(rawValue: UInt) { self.rawValue = rawValue }
-  private init(_ bits: UInt) { rawValue = bits }
-  public static let adjacencyUp = Self(1), adjacencyUpperRight = Self(2), adjacencyRight = Self(4), adjacencyLowerRight = Self(8)
-  public static let adjacencyDown = Self(16), adjacencyLowerLeft = Self(32), adjacencyLeft = Self(64), adjacencyUpperLeft = Self(128)
-  public static let adjacencyAll = Self(255)
+  public static let adjacencyUp = Self(rawValue: 1), adjacencyUpperRight = Self(rawValue: 2), adjacencyRight = Self(rawValue: 4), adjacencyLowerRight = Self(rawValue: 8)
+  public static let adjacencyDown = Self(rawValue: 16), adjacencyLowerLeft = Self(rawValue: 32), adjacencyLeft = Self(rawValue: 64), adjacencyUpperLeft = Self(rawValue: 128)
+  public static let adjacencyAll = Self(rawValue: 255)
   // The upper edge of a field has neighbors on every side but the upper one, and so on.
-  public static let adjacencyUpEdge = Self(124), adjacencyUpperRightEdge = Self(112), adjacencyRightEdge = Self(241), adjacencyLowerRightEdge = Self(193)
-  public static let adjacencyDownEdge = Self(199), adjacencyLowerLeftEdge = Self(7), adjacencyLeftEdge = Self(31), adjacencyUpperLeftEdge = Self(28)
-  public static let adjacencyUpperRightCorner = Self(223), adjacencyLowerRightCorner = Self(127), adjacencyLowerLeftCorner = Self(253), adjacencyUpperLeftCorner = Self(247)
-  public static let hexFlatAdjacencyUp = Self(1), hexFlatAdjacencyUpperRight = Self(2), hexFlatAdjacencyLowerRight = Self(4), hexFlatAdjacencyDown = Self(8)
-  public static let hexFlatAdjacencyLowerLeft = Self(16), hexFlatAdjacencyUpperLeft = Self(32), hexFlatAdjacencyAll = Self(63)
-  public static let hexPointyAdjacencyUpperLeft = Self(1), hexPointyAdjacencyUpperRight = Self(2), hexPointyAdjacencyRight = Self(4), hexPointyAdjacencyLowerRight = Self(8)
-  public static let hexPointyAdjacencyLowerLeft = Self(16), hexPointyAdjacencyLeft = Self(32), hexPointyAdjacencyAdd = Self(63)
+  public static let adjacencyUpEdge = Self(rawValue: 124), adjacencyUpperRightEdge = Self(rawValue: 112), adjacencyRightEdge = Self(rawValue: 241), adjacencyLowerRightEdge = Self(rawValue: 193)
+  public static let adjacencyDownEdge = Self(rawValue: 199), adjacencyLowerLeftEdge = Self(rawValue: 7), adjacencyLeftEdge = Self(rawValue: 31), adjacencyUpperLeftEdge = Self(rawValue: 28)
+  public static let adjacencyUpperRightCorner = Self(rawValue: 223), adjacencyLowerRightCorner = Self(rawValue: 127), adjacencyLowerLeftCorner = Self(rawValue: 253), adjacencyUpperLeftCorner = Self(rawValue: 247)
+  public static let hexFlatAdjacencyUp = Self(rawValue: 1), hexFlatAdjacencyUpperRight = Self(rawValue: 2), hexFlatAdjacencyLowerRight = Self(rawValue: 4), hexFlatAdjacencyDown = Self(rawValue: 8)
+  public static let hexFlatAdjacencyLowerLeft = Self(rawValue: 16), hexFlatAdjacencyUpperLeft = Self(rawValue: 32), hexFlatAdjacencyAll = Self(rawValue: 63)
+  public static let hexPointyAdjacencyUpperLeft = Self(rawValue: 1), hexPointyAdjacencyUpperRight = Self(rawValue: 2), hexPointyAdjacencyRight = Self(rawValue: 4), hexPointyAdjacencyLowerRight = Self(rawValue: 8)
+  public static let hexPointyAdjacencyLowerLeft = Self(rawValue: 16), hexPointyAdjacencyLeft = Self(rawValue: 32), hexPointyAdjacencyAdd = Self(rawValue: 63)
 }
 
 /// One picture, or a few in turn, that a tile map can repeat
