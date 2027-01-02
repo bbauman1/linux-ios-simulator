@@ -56,6 +56,23 @@ class Sorted<T>: Shelf {
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell { let c = super.tableView(tableView, cellForRowAt: indexPath); c.tag = 7; return c }
 }
 
+// An @objc protocol makes a method Objective-C's without a word at the method. Some of its members stand inside #if.
+@objc protocol Waving {
+    func wave() -> Int
+    #if !os(macOS)
+    @objc optional func bow(_ depth: Int) -> Int
+    #endif
+}
+class Guest: NSObject {}
+extension Guest: Waving { func wave() -> Int { 1 } }
+final class Dancer: Guest {
+    override func wave() -> Int { super.wave() + 10 }
+}
+final class Butler: NSObject, Waving {
+    func wave() -> Int { 5 }
+    func bow(_ depth: Int) -> Int { depth * 2 }
+}
+
 @main struct Test {
     @MainActor static func main() {
         let base = Base(), below = Below(), other = Other(), all: [UIViewController] = [base, below, other]
@@ -83,6 +100,11 @@ class Sorted<T>: Shelf {
         let values: [String: Any] = ["done": NSNumber(value: true)]
         precondition(((values["done"] as AnyObject).boolValue)! && (values["done"] as AnyObject).boolValue)
         precondition(Driver().debugDescription == "driver" && (Driver() as NSObject).debugDescription == "driver")
+        let guests: [Waving] = [Guest(), Dancer(), Butler()]
+        precondition(guests.map { $0.wave() } == [1, 11, 5] && guests.map { $0.bow?(3) } == [nil, nil, 6], "\(guests.map { $0.wave() })")
+        // A dictionary sets an entry by its name, and removes it for nil
+        let entries = NSMutableDictionary(); (entries as NSObject).setValue("red", forKey: "color"); (entries as NSObject).setValue(2, forKey: "size"); (entries as NSObject).setValue(nil, forKey: "size")
+        precondition(entries["color"] as? String == "red" && entries.count == 1, "\(entries)")
         print("extension-overrides: all passed")
     }
 }
