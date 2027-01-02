@@ -588,6 +588,7 @@ final class TextInputNode: EvaluatingNode {
     private var field: TextInputField { view as! TextInputField }
     /// The selection that the app and the field last agreed on.
     var toldSelection: TextSelection?
+    private let linePlace = FieldLine.Place()
     private var lastString = "", isFocused = false, showsHandles = false, selection: Range<Int>?
     override func reevaluate() {
         let (string, wantsFocus) = evaluate {
@@ -616,8 +617,14 @@ final class TextInputNode: EvaluatingNode {
             content.hidden()
             Text(verbatim: shown.prefix(caret) + "\u{200B}").lineLimit(nil).hidden()
         }.clipped()) : content
+        // While someone types, a long line moves along so that the cursor stays in view. Otherwise it ends in dots.
+        let line = isFocused && !string.isEmpty && !field.isMultiline ? AnyView(FieldLine(place: linePlace) {
+            content.lineLimit(1).fixedSize()
+            Text(verbatim: shown.prefix(caret) + "\u{200B}").lineLimit(1).fixedSize().hidden()
+        }.clipped().transition(.identity)) : AnyView(content.lineLimit(1).transition(.identity))
+        if !isFocused { linePlace.left = 0 }
         let side: Alignment = switch env.multilineTextAlignment { case .leading: .topLeading; case .center: .top; case .trailing: .topTrailing }
-        child = reconcile(child, field.isMultiline ? AnyView(lines.frame(maxWidth: .infinity, minHeight: field.minHeight, alignment: side)) : AnyView(content.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)), env)
+        child = reconcile(child, field.isMultiline ? AnyView(lines.frame(maxWidth: .infinity, minHeight: field.minHeight, alignment: side)) : AnyView(line.frame(maxWidth: .infinity, alignment: side)), env)
         if let wantsFocus {
             host.scheduleAfterLayout { [weak self] in
                 guard let self, isMounted, env.focusBinding?.wrappedValue == wantsFocus else { return }
@@ -691,6 +698,23 @@ extension TextField {
     public init(text: Binding<String>, prompt: Text? = nil, axis: Axis, @ViewBuilder label: () -> Label) { self.init(prompt: prompt ?? label() as? Text ?? Text(verbatim: ""), text: text, isMultiline: axis == .vertical) }
 }
 /// The whole text, the same text cut off at the limit, and the part before the cursor. Only the first is seen.
+/// One line of text that may be longer than its field, and the hidden part of it before the cursor.
+private struct FieldLine: Layout {
+    /// How far the line has moved to the left. It moves only as far as the cursor needs.
+    final class Place { var left: CGFloat = 0 }
+    let place: Place
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let whole = subviews[0].sizeThatFits(.unspecified)
+        return CGSize(width: min(whole.width, max(proposal.width ?? .infinity, 0)), height: whole.height)
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let whole = subviews[0].sizeThatFits(.unspecified).width, before = subviews[1].sizeThatFits(.unspecified).width, cursor: CGFloat = 2
+        if whole <= bounds.width + 0.5 { place.left = 0 } else {
+            place.left = min(max(place.left, before + cursor - bounds.width), before, whole + cursor - bounds.width)
+        }
+        for view in subviews { view.place(at: CGPoint(x: bounds.minX - place.left, y: bounds.minY), proposal: .unspecified) }
+    }
+}
 private struct FieldWindow: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { subviews[1].sizeThatFits(.init(width: proposal.width, height: nil)) }
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
