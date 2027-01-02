@@ -54,7 +54,7 @@ clang -O2 -fPIC -I "$D/modules" -c "$D/Sources/Darwin/darwin.c" -o "$out/tmp/dar
 clang -O2 -fPIC -c "$here/Darwin/stat.c" -o "$out/tmp/stat.o"
 # sys/xattr.h gives code in C and Swift Apple's XATTR_CREATE and XATTR_REPLACE.
 sed '/^public var XATTR_\(CREATE\|REPLACE\)/d; s/@_exported import Darwin/@_exported import SimDarwin/' "$D/Sources/Darwin/Darwin.swift" > "$out/tmp/SimDarwin.swift"
-build SimDarwin -import-underlying-module "$out/tmp/SimDarwin.swift" "$D/Sources/Darwin/Files.swift" "$here"/Darwin/*.swift "$out"/tmp/{darwin,stat}.o
+build SimDarwin -import-underlying-module "$out/tmp/SimDarwin.swift" "$D/Sources/Darwin/FileCopies.swift" "$here"/Darwin/*.swift "$out"/tmp/{darwin,stat}.o
 sed -e 's/header "Darwin.h"/header "empty.h"/' -e '/link "Darwin"/d' "$D/modules/darwin/include/module.modulemap" > "$out/darwin/include/module.modulemap"
 : > "$out/darwin/include/empty.h"; printf '@_exported import %s\n' Darwin SimDarwin > "$out/tmp/Darwin.swift"
 "$SWIFTC" "${F[@]}" -parse-as-library -import-underlying-module -module-name Darwin -emit-module -emit-module-path "$out/darwin/include/Darwin.swiftmodule" -I "$out/darwin/include" "$out/tmp/Darwin.swift"
