@@ -173,3 +173,18 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         #expect(plain.contains("-D__APPLE__=1") && mixed.contains("-DSIM_APPLE_CXX=1"))
     }
 }
+
+/// A framework that only an app's Objective-C imports: its library is named in the object, not in a link flag.
+@Test func librariesThatObjectsName() throws {
+    let folder = NSTemporaryDirectory() + "linked-" + UUID().uuidString
+    try FileManager.default.createDirectory(atPath: folder + "/Gadget", withIntermediateDirectories: true); defer { try? FileManager.default.removeItem(atPath: folder) }
+    try "void gadget(void);\n".write(toFile: folder + "/Gadget/Gadget.h", atomically: true, encoding: .utf8)
+    try "module Gadget { header \"Gadget.h\" link \"swiftGadget\" }\n".write(toFile: folder + "/Gadget/module.modulemap", atomically: true, encoding: .utf8)
+    try "#import <Gadget/Gadget.h>\nvoid use(void) { gadget(); }\n".write(toFile: folder + "/use.m", atomically: true, encoding: .utf8)
+    try "void nothing(void) {}\n".write(toFile: folder + "/plain.c", atomically: true, encoding: .utf8)
+    for (file, object) in [("use.m", "use.o"), ("plain.c", "plain.o")] {
+        #expect(try runProcess(["clang", "-fmodules", "-fmodules-cache-path=" + folder, "-I", folder, "-c", folder + "/" + file, "-o", folder + "/" + object]).status == 0)
+    }
+    #expect(ToolSteps.linkedLibraries(of: folder + "/use.o") == ["swiftGadget"])
+    #expect(ToolSteps.linkedLibraries(of: folder + "/plain.o").isEmpty && ToolSteps.linkedLibraries(of: folder + "/use.m").isEmpty)
+}

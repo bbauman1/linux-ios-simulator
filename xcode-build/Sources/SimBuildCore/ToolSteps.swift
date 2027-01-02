@@ -168,9 +168,30 @@ public enum ToolSteps {
         }
         guard let option = words.lastIndex(of: "-o"), option + 1 < words.count else { return 0 }
         var seen: Set<Substring> = []
-        let lines = String(decoding: try read(words[option + 1]), as: UTF8.self).split(separator: "\n").filter { !$0.hasPrefix("-l") || seen.insert($0).inserted }
+        // Frameworks that only Objective-C files import. Clang notes their libraries in another way, which Linux's linker passes over.
+        let noted = words.filter { $0.hasSuffix(".o") }.flatMap { linkedLibraries(of: $0) }.filter { $0.hasPrefix("swift") }.map { "-l" + $0 }
+        let lines = (String(decoding: try read(words[option + 1]), as: UTF8.self).split(separator: "\n") + noted.map { $0[...] }).filter { !$0.hasPrefix("-l") || seen.insert($0).inserted }
         try Data((lines.joined(separator: "\n") + "\n").utf8).write(to: URL(fileURLWithPath: words[option + 1]))
         return 0
+    }
+
+    /// The libraries that an object's `.linker-options` name, which clang writes for `link "name"` in the module maps of imported modules.
+    static func linkedLibraries(of object: String) -> [String] {
+        guard let file = try? Data(contentsOf: URL(fileURLWithPath: object), options: .alwaysMapped), file.count > 64, file.starts(with: [0x7f, 0x45, 0x4c, 0x46, 2, 1]) else { return [] }
+        func number(_ place: Int, _ size: Int) -> Int {
+            guard place >= 0, place + size <= file.count else { return 0 }
+            return (0..<size).reversed().reduce(0) { $0 << 8 | Int(truncatingIfNeeded: UInt64(file[place + $1])) }
+        }
+        let table = number(0x28, 8), entry = number(0x3a, 2), count = number(0x3c, 2), names = number(table + number(0x3e, 2) * entry + 0x18, 8)
+        let wanted = Data(".linker-options\0".utf8)
+        var result: [String] = []
+        for header in (0..<count).map({ table + $0 * entry }) {
+            let name = names + number(header, 4), start = number(header + 0x18, 8), size = number(header + 0x20, 8)
+            guard name >= 0, name + wanted.count <= file.count, file[name..<name + wanted.count] == wanted, start >= 0, size >= 0, start <= file.count, size <= file.count - start else { continue }
+            let words = file[start..<start + size].split(separator: 0).map { String(decoding: $0, as: UTF8.self) }
+            result += zip(words, words.dropFirst()).enumerated().filter { $0.offset % 2 == 0 && $0.element.0 == "lib" }.map(\.element.1)
+        }
+        return result
     }
 
     public static func convertLibrary(_ library: String, to output: String, support: String, clang: String, archiver: String) throws {
