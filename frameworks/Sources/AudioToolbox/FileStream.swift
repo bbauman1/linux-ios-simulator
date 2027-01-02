@@ -2,7 +2,7 @@ import CoreAudioTypes
 import Foundation
 
 // A sound file that arrives bit by bit, as in internet radio. Hands out its format, then its packets as soon as they are whole.
-// WAVE, AIFF, AIFF-C and Core Audio Format with packets of one size, MP3 and ADTS. Not MPEG-4.
+// WAVE, AIFF, AIFF-C and Core Audio Format with packets of one size, MP3, ADTS, and MPEG-4 whose table comes before the sound.
 
 public typealias AudioFileStreamID = OpaquePointer
 public typealias AudioFileStreamPropertyID = UInt32
@@ -34,6 +34,8 @@ private final class Arriving {
   var bytes: Int?, packets: Int?
   /// Where each packet begins that was seen, as far as they came without a gap, and which packet comes next
   var starts: [Int64] = [0], next: Int64 = 0, largest: UInt32 = 0, isLost = false
+  /// An MPEG-4 file says where its packets are, and other things may lie between them. `place` is where `rest` begins in the file.
+  var table: [(offset: Int, size: Int)]?, place = 0
   init(_ user: UnsafeMutableRawPointer, _ told: @escaping AudioFileStream_PropertyListenerProc, _ give: @escaping AudioFileStream_PacketsProc) { self.user = user; self.told = told; self.give = give }
   static func of(_ id: AudioFileStreamID) -> Arriving { Unmanaged<Arriving>.fromOpaque(UnsafeRawPointer(id)).takeUnretainedValue() }
   var id: AudioFileStreamID { OpaquePointer(Unmanaged.passUnretained(self).toOpaque()) }
@@ -96,15 +98,30 @@ private final class Arriving {
     return nil
   }
 
+  private func movie(_ kind: AudioFileTypeID) throws -> (SoundFile, Int, Int?)? {
+    for box in SoundTrack.boxes(rest, 0..<rest.count) {
+      if box.name == "mdat" { throw SoundFile.Failure(status: kAudioFileStreamError_NotOptimized) }
+      guard box.range.upperBound <= rest.count else { return nil }; guard box.name == "moov" else { continue }
+      let track = try SoundTrack(rest, movie: box.head..<box.range.upperBound); guard let first = track.packets.first, !track.about.mSampleRate.isZero else { throw SoundFile.Failure(status: kAudioFileStreamError_InvalidFile) }
+      let found = SoundFile(type: kind, about: track.about, sound: Data()); found.packets = []; found.cookie = track.cookie
+      guard first.offset >= box.range.upperBound else { throw SoundFile.Failure(status: kAudioFileStreamError_NotOptimized) }
+      guard first.offset <= rest.count else { return nil }
+      table = track.packets; packets = track.packets.count; largest = UInt32(track.packets.map(\.size).max()!); place = first.offset
+      starts = track.packets.map { Int64($0.offset - first.offset) } + [Int64(track.packets.last!.offset + track.packets.last!.size - first.offset)]
+      return (found, first.offset, track.packets.reduce(0) { $0 + $1.size })
+    }
+    return nil
+  }
   private func tell(_ property: AudioFileStreamPropertyID) { var flags = AudioFileStreamPropertyFlags(rawValue: 0); told(user, id, property, &flags) }
   private func open() throws -> Bool {
-    guard let (start, length) = try beginning() else { return false }
-    let found: SoundFile
-    if ["RIFF", "RF64", "BW64", "FORM", "caff"].contains(String(decoding: rest[0..<4], as: UTF8.self)) {
+    let found: SoundFile, start: Int, length: Int?
+    if let kind = SoundTrack.kind(rest) {
+      guard let all = try movie(kind) else { return false }; (found, start, length) = all
+    } else if let all = try beginning() { (start, length) = all; if ["RIFF", "RF64", "BW64", "FORM", "caff"].contains(String(decoding: rest[0..<4], as: UTF8.self)) {
       guard let read = try? SoundFile.read(Data(rest[0..<start])) else { throw SoundFile.Failure(status: kAudioFileStreamError_UnsupportedDataFormat) }
       found = read; found.sound = Data()
     } else if let (_, about, kind) = SoundFile.frame(rest, start) { found = SoundFile(type: kind, about: about, sound: Data()); found.packets = [] }
-    else { throw SoundFile.Failure(status: kAudioFileStreamError_InvalidFile) }
+    else { throw SoundFile.Failure(status: kAudioFileStreamError_InvalidFile) } } else { return false }
     guard found.packets != nil || found.packetSize > 0 else { throw SoundFile.Failure(status: kAudioFileStreamError_NotOptimized) }   // sizes of packets that stand behind them
     found.offset = start; file = found; bytes = length; if found.packetSize > 0, let length { packets = length / found.packetSize }
     rest = Data(rest[start...])
@@ -124,6 +141,16 @@ private final class Arriving {
         let left = packets.map { max(0, $0 - Int(next)) } ?? .max, count = min(rest.count / size, left); guard count > 0 else { if left == 0 { rest = Data() }; return noErr }
         let part = Data(rest.prefix(count * size)); rest = Data(rest[(count * size)...]); next += Int64(count)
         part.withUnsafeBytes { give(user, UInt32(part.count), UInt32(count), $0.baseAddress!, nil) }; return noErr
+      }
+      if let table {
+        var part = Data(), whole: [AudioStreamPacketDescription] = [], used = 0
+        while next < table.count, case let one = table[Int(next)], one.offset + one.size <= place + rest.count {
+          guard one.offset >= place else { next += 1; continue }
+          whole.append(.init(mStartOffset: Int64(part.count), mVariableFramesInPacket: 0, mDataByteSize: UInt32(one.size))); part.append(rest[one.offset - place..<one.offset - place + one.size]); used = one.offset - place + one.size; next += 1
+        }
+        if next >= table.count { used = rest.count }
+        rest = Data(rest[used...]); place += used; guard !whole.isEmpty else { return noErr }
+        part.withUnsafeBytes { bytes in whole.withUnsafeMutableBufferPointer { give(user, UInt32(part.count), UInt32($0.count), bytes.baseAddress!, $0.baseAddress) } }; return noErr
       }
       var at = 0, whole: [AudioStreamPacketDescription] = [], from = 0
       while true {
@@ -145,7 +172,7 @@ private final class Arriving {
   }
   /// The next bytes will be those of another packet. Returns where they are, and whether that is a guess.
   func seek(_ packet: Int64) -> (Int64, Bool) {
-    rest = Data(); next = packet; if size > 0 { return (packet * Int64(size), false) }
+    rest = Data(); next = packet; if let table, packet < table.count { place = table[Int(packet)].offset }; if size > 0 { return (packet * Int64(size), false) }
     if packet < starts.count { return (starts[Int(packet)], false) }
     isLost = true
     let each = bytes.flatMap { all in packets.map { $0 > 0 ? Double(all) / Double($0) : average } } ?? average; return (Int64(Double(packet) * each), true)

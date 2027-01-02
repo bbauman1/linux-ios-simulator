@@ -313,10 +313,12 @@ On iOS an app's widgets are a program of their own, which the system asks for on
 that it supports, its controls, and the Live Activities that the app has running. Build the extension's target and run it like an app:
 
 ```sh
-./tapsim run MyApp --target MyAppWidgets
+./tapsim run MyApp --background
+./tapsim widgets MyApp
+./tapsim screenshot --session widgets
 ```
 
-Widgets follow their timelines and get new ones when the app calls `WidgetCenter`, if both run with the same home folder. A tap opens the widget's link, and buttons run their intents.
+Widgets follow their timelines and get new ones when the app calls `WidgetCenter`. `tapsim widgets` gives them the app's home folder, so they see what it saves. Notifications of the Darwin center also reach programs with the same home folder. A tap opens the widget's link, and buttons run their intents.
 `SIM_WIDGET=<kind>` shows one widget, `SIM_WIDGET_FAMILY=systemSmall,systemMedium` some sizes, and `SIM_WIDGETS_OUT=<folder>` writes each one as a picture at three times its size and ends.
 
 ## NFC tags

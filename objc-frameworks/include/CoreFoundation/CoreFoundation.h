@@ -1,6 +1,9 @@
 // The part of Core Foundation that Objective-C apps use beside Foundation. Clean room, from public documentation.
 // Every CF object is the Foundation object of the same kind, so bridging casts cost nothing. Allocators are ignored.
 #pragma once
+#ifndef __deprecated_msg
+#define __deprecated_msg(msg) __attribute__((__deprecated__(msg)))
+#endif
 #ifdef __OBJC__
 #import <Foundation/Foundation.h>
 #else
@@ -178,6 +181,7 @@ CF_EXPORT CFStringRef CFStringConvertEncodingToIANACharSetName(CFStringEncoding 
 
 CF_EXPORT CFTypeID CFDataGetTypeID(void);
 CF_EXPORT CFDataRef CFDataCreate(CFAllocatorRef a, const UInt8 *bytes, CFIndex n) CF_RETURNS_RETAINED;
+CF_EXPORT CFDataRef CFDataCreateWithBytesNoCopy(CFAllocatorRef a, const UInt8 *bytes, CFIndex n, CFAllocatorRef release) CF_RETURNS_RETAINED;
 CF_EXPORT CFMutableDataRef CFDataCreateMutable(CFAllocatorRef a, CFIndex capacity) CF_RETURNS_RETAINED;
 CF_EXPORT CFIndex CFDataGetLength(CFDataRef d);
 CF_EXPORT const UInt8 *CFDataGetBytePtr(CFDataRef d);
@@ -272,13 +276,24 @@ typedef CF_OPTIONS(CFOptionFlags, CFRunLoopActivity) {
   kCFRunLoopExit = 128, kCFRunLoopAllActivities = 0x0FFFFFFFU,
 };
 CF_EXPORT const CFRunLoopMode kCFRunLoopDefaultMode __attribute__((swift_name("CFRunLoopMode.defaultMode"))), kCFRunLoopCommonModes __attribute__((swift_name("CFRunLoopMode.commonModes")));
+typedef CF_ENUM(SInt32, CFRunLoopRunResult) { kCFRunLoopRunFinished = 1, kCFRunLoopRunStopped = 2, kCFRunLoopRunTimedOut = 3, kCFRunLoopRunHandledSource = 4 };
+CF_EXPORT void CFRunLoopRun(void);
+CF_EXPORT CFRunLoopRunResult CFRunLoopRunInMode(CFRunLoopMode mode, double seconds, Boolean returnAfterSourceHandled);
+CF_EXPORT void CFRunLoopStop(CFRunLoopRef loop);
 CF_EXPORT CFRunLoopRef CFRunLoopGetMain(void);
 CF_EXPORT CFRunLoopRef CFRunLoopGetCurrent(void);
 CF_EXPORT void CFRunLoopWakeUp(CFRunLoopRef r);
-typedef CF_ENUM(SInt32, CFRunLoopRunResult) { kCFRunLoopRunFinished = 1, kCFRunLoopRunStopped = 2, kCFRunLoopRunTimedOut = 3, kCFRunLoopRunHandledSource = 4 };
-/// Runs the current thread's loop. Nothing tells why it came back early, so that counts as a source.
-CF_EXPORT CFRunLoopRunResult CFRunLoopRunInMode(CFRunLoopMode mode, CFTimeInterval seconds, Boolean returnAfterSourceHandled);
 /// Adds a timer from any thread.
+typedef void (*CFRunLoopTimerCallBack)(CFRunLoopTimerRef timer, void *info);
+typedef struct { CFIndex version; void *info; const void *(*retain)(const void *info); void (*release)(const void *info); CFStringRef (*copyDescription)(const void *info); } CFRunLoopTimerContext;
+CF_EXPORT CFRunLoopTimerRef CFRunLoopTimerCreate(CFAllocatorRef a, CFAbsoluteTime fireDate, CFTimeInterval interval, CFOptionFlags flags, CFIndex order, CFRunLoopTimerCallBack callout, CFRunLoopTimerContext *context) CF_RETURNS_RETAINED;
+CF_EXPORT CFRunLoopTimerRef CFRunLoopTimerCreateWithHandler(CFAllocatorRef a, CFAbsoluteTime fireDate, CFTimeInterval interval, CFOptionFlags flags, CFIndex order, void (^block)(CFRunLoopTimerRef timer)) CF_RETURNS_RETAINED;
+CF_EXPORT void CFRunLoopTimerInvalidate(CFRunLoopTimerRef timer);
+CF_EXPORT Boolean CFRunLoopTimerIsValid(CFRunLoopTimerRef timer);
+CF_EXPORT Boolean CFRunLoopTimerDoesRepeat(CFRunLoopTimerRef timer);
+CF_EXPORT CFTimeInterval CFRunLoopTimerGetInterval(CFRunLoopTimerRef timer);
+CF_EXPORT CFAbsoluteTime CFRunLoopTimerGetNextFireDate(CFRunLoopTimerRef timer);
+CF_EXPORT void CFRunLoopTimerSetNextFireDate(CFRunLoopTimerRef timer, CFAbsoluteTime fireDate);
 CF_EXPORT void CFRunLoopAddTimer(CFRunLoopRef r, CFRunLoopTimerRef timer, CFRunLoopMode mode);
 #ifdef __BLOCKS__
 CF_EXPORT void CFRunLoopPerformBlock(CFRunLoopRef r, CFTypeRef mode, void (^block)(void));
