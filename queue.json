@@ -91,7 +91,9 @@
    "title": "Page views scroll as on iOS, and new pages hear of their size",
    "body": "Faults found with two more library examples, the photo cropper Mantis and the tab library Tabman.\n\n- **Page views** keep the current page in the middle of three, as on iOS, and go on working when an app makes itself the delegate of their scroll view. Tabman showed an empty page after a swipe.\n- **New pages** are laid out a second time, so `viewDidLayoutSubviews` comes once more when views deep inside stacks have their sizes. Mantis never set up its crop page without it.\n- **Fonts** for a text style can be scaled with `UIFontMetrics`. That crashed before.\n- Views that have no place yet leave the safe area out of their margins. It led to warnings about constraints that fit.\n\nTested with all Objective-C and Swift tests, and six UIKit test apps next to Apple's pictures.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
    "since": 1798858873.8974946,
-   "hurry": false
+   "hurry": false,
+   "ok": "a93f579c1e9ae9048be25d7830477ad2781654ba",
+   "on": "75eafa9bf48ba0aaa25bb1f9a29b20a065a9765f"
   },
   {
    "pr": 1000278,
@@ -145,8 +147,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798859705.5605533,
-  "beat": 1798859705.5605533
+  "since": 1798859710.8484013,
+  "beat": 1798859710.8484015
  },
  "limit": 8,
  "runs": [
@@ -173,18 +175,6 @@
    ],
    "since": 1798858776.8435757,
    "beat": 1798859651.8678198
-  },
-  {
-   "by": "5ac85ac7",
-   "kind": "check",
-   "prs": [
-    1000276
-   ],
-   "shas": [
-    "a93f579c1e9ae9048be25d7830477ad2781654ba"
-   ],
-   "since": 1798858879.9850013,
-   "beat": 1798859638.700583
   },
   {
    "by": "c8f72370",
