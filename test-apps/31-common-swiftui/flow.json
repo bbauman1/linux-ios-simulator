@@ -1,0 +1,279 @@
+{
+ "scenarios": [
+  {
+   "args": [
+    "-page",
+    "shapes"
+   ],
+   "steps": [
+    {
+     "wait": 0.5
+    },
+    {
+     "shot": "shapes"
+    }
+   ]
+  },
+  {
+   "args": [
+    "-page",
+    "styles"
+   ],
+   "steps": [
+    {
+     "wait": 0.5
+    },
+    {
+     "shot": "styles"
+    }
+   ]
+  },
+  {
+   "args": [
+    "-page",
+    "toggles"
+   ],
+   "steps": [
+    {
+     "wait": 0.5
+    },
+    {
+     "shot": "toggles"
+    },
+    {
+     "tapLabel": "Several"
+    },
+    {
+     "wait": 1
+    },
+    {
+     "shot": "toggles-several"
+    }
+   ]
+  },
+  {
+   "args": [
+    "-page",
+    "access"
+   ],
+   "steps": [
+    {
+     "wait": 0.5
+    },
+    {
+     "shot": "access"
+    }
+   ]
+  },
+  {
+   "args": [
+    "-page",
+    "grouped"
+   ],
+   "steps": [
+    {
+     "wait": 0.5
+    },
+    {
+     "shot": "grouped"
+    }
+   ]
+  },
+  {
+   "args": [
+    "-page",
+    "columns"
+   ],
+   "steps": [
+    {
+     "wait": 0.5
+    },
+    {
+     "shot": "columns"
+    }
+   ]
+  },
+  {
+   "args": [
+    "-page",
+    "legacy"
+   ],
+   "steps": [
+    {
+     "wait": 0.5
+    },
+    {
+     "shot": "legacy"
+    },
+    {
+     "tapLabel": "Ask"
+    },
+    {
+     "wait": 1
+    },
+    {
+     "shot": "legacy-alert"
+    },
+    {
+     "tapLabel": "Cancel"
+    },
+    {
+     "wait": 1
+    },
+    {
+     "tapLabel": "Open by code"
+    },
+    {
+     "wait": 1
+    },
+    {
+     "shot": "legacy-next"
+    }
+   ]
+  },
+  {
+   "args": [
+    "-page",
+    "title-menu"
+   ],
+   "steps": [
+    {
+     "wait": 0.5
+    },
+    {
+     "shot": "title-menu"
+    },
+    {
+     "tapAt": [
+      196,
+      81
+     ]
+    },
+    {
+     "wait": 1
+    },
+    {
+     "shot": "title-menu-open"
+    }
+   ]
+  },
+  {
+   "args": [
+    "-page",
+    "events"
+   ],
+   "steps": [
+    {
+     "wait": 0.5
+    },
+    {
+     "tapLabel": "Count"
+    },
+    {
+     "wait": 1
+    },
+    {
+     "tapLabel": "Value"
+    },
+    {
+     "wait": 1
+    },
+    {
+     "tapLabel": "Animated"
+    },
+    {
+     "wait": 1
+    },
+    {
+     "tapLabel": "Same"
+    },
+    {
+     "wait": 1
+    },
+    {
+     "tapLabel": "Own 0"
+    },
+    {
+     "wait": 1
+    },
+    {
+     "tapLabel": "Show"
+    },
+    {
+     "wait": 1
+    },
+    {
+     "shot": "events"
+    }
+   ]
+  },
+  {
+   "args": [
+    "-page",
+    "pager"
+   ],
+   "steps": [
+    {
+     "wait": 0.5
+    },
+    {
+     "shot": "pager"
+    }
+   ]
+  },
+  {
+   "args": [
+    "-page",
+    "moved"
+   ],
+   "steps": [
+    {
+     "wait": 0.5
+    },
+    {
+     "shot": "moved"
+    }
+   ]
+  },
+  {
+   "args": [
+    "-page",
+    "blurs"
+   ],
+   "steps": [
+    {
+     "wait": 0.5
+    },
+    {
+     "shot": "blurs"
+    }
+   ]
+  },
+  {
+   "args": [
+    "-page",
+    "springs"
+   ],
+   "steps": [
+    {
+     "wait": 0.5
+    },
+    {
+     "tapLabel": "Start"
+    },
+    {
+     "wait": 4
+    },
+    {
+     "tapLabel": "Show"
+    },
+    {
+     "wait": 1
+    },
+    {
+     "shot": "springs"
+    }
+   ]
+  }
+ ]
+}

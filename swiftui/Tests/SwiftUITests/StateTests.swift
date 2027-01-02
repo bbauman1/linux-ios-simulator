@@ -2,6 +2,31 @@
 import Testing
 
 @MainActor @Suite struct StateTests {
+    /// The app's own comparison sees the value that a binding had, although both bindings read the same place by now.
+    @Test(arguments: [false, true]) func bindingsInEquatableViews(isWrapped: Bool) {
+        struct Row: View, Equatable {
+            @Binding var choice: Int?
+            nonisolated static func == (a: Self, b: Self) -> Bool { MainActor.assumeIsolated { a.choice == b.choice } }
+            var body: some View { Text("row \(choice ?? 0)") }
+        }
+        final class Model: ObservableObject { @Published var all: [Int] = []; var first: Int? { get { all.first } set { all = newValue.map { [$0] } ?? [] } } }
+        struct Page: View {
+            @StateObject var model = Model()
+            let isWrapped: Bool
+            var body: some View { VStack { if isWrapped { Row(choice: $model.first).equatable() } else { Row(choice: $model.first) }; Button("go") { model.first = (model.first ?? 0) + 1 } } }
+        }
+        let h = host(Page(isWrapped: isWrapped))
+        #expect(h.labels.contains("row 0"))
+        h.tap(h.element(label: "go")); #expect(h.labels.contains("row 1"))
+        h.tap(h.element(label: "go")); #expect(h.labels.contains("row 2"))
+    }
+    /// Each view of a group gets an app's own transition, and the row still lays them out beside each other.
+    @Test func transitionOfAGroup() throws {
+        struct Shrink: ViewModifier { let part: Double; func body(content: Content) -> some View { content.scaleEffect(part).opacity(part) } }
+        let h = host(HStack(spacing: 4) { Group { Text("One"); Text("Two") }.transition(.modifier(active: Shrink(part: 0), identity: Shrink(part: 1))) })
+        let one = try #require(h.element(label: "One")).frame, two = try #require(h.element(label: "Two")).frame
+        #expect(two[0] == one[0] + one[2] + 4 && one[1] == two[1], "\(one) \(two)")
+    }
     @Test func stateUpdatesOnlyReaders() {
         struct Child: View { let n: Int; var body: some View { Text("child \(n)") } }
         struct Quiet: View { var body: some View { Text("quiet") } }
@@ -358,5 +383,27 @@ extension View {
         #expect(ViewHost.open(URL(string: "app://seven")!))
         h.render()
         #expect(h.labels.contains("Screen 7"))
+    }
+    /// A picture that reports its size through a binding, which the view around shows though its `==` leaves it out.
+    @Test func equatableViewsFollowBindingsThatTheyLeaveOut() {
+        struct Picture: View, Equatable {
+            static func == (a: Self, b: Self) -> Bool { a.name == b.name }
+            @Binding var size: CGSize?
+            let name: String
+            var body: some View {
+                Color.red.frame(width: 50, height: 40).background(GeometryReader { geo in Color.clear.onAppear { size = geo.size }.onChange(of: geo.size) { _, new in size = new } })
+            }
+        }
+        struct Around: View, Equatable {
+            static func == (a: Self, b: Self) -> Bool { a.name == b.name }
+            @Binding var size: CGSize?
+            let name: String
+            var body: some View { Picture(size: $size, name: name).overlay { Text("size \(Int(size?.width ?? -1))") } }
+        }
+        struct Page: View {
+            @State var size: CGSize? = .zero
+            var body: some View { Around(size: $size, name: "a").equatable() }
+        }
+        #expect(phone(Page()).labels == ["size 50"])
     }
 }
