@@ -43,17 +43,6 @@
    "hurry": false
   },
   {
-   "pr": 1000405,
-   "branch": "uikit/core",
-   "sha": "37b3704dc11e50367c50e42418fa491f20d1546e",
-   "title": "Bars over SwiftUI pages, version checks in Objective-C, and fixes from 30 more UIKit libraries",
-   "body": "More UIKit library examples open unedited, and pages that mix UIKit and SwiftUI scroll as on iOS.\n\n- **SwiftUI inside UIKit**: bars turn solid once a SwiftUI page scrolls under them, and a swipe that starts on a UIKit view inside a SwiftUI scroll view scrolls it.\n- **Storyboards** find Swift classes by the name given in `@objc(Name)`, and so does `NSClassFromString`.\n- **Buttons** with a configuration grow taller when their title wraps. Not yet compared with Apple's simulator.\n- **Tables**: titles of grouped sections start where the rows' text does, and tables up to 320 points wide have margins of 16.\n- **Bars**: `barStyle = .black` works for toolbars and tab bars, and a navigation bar has its size while the first page loads.\n- **Smaller**: the center of a scroll view no longer moves with its content, `NSTextTab` options, and the older `CGPath(__byStroking:)` and `CGPath(__byDashing:)`.\n\nExamples that open now: GuillotineMenu, SwipeableTabBarController, QRCodeReader, Toast-Swift, reel-search, FSPagerView, DynamicButton and MKRingProgressView.\n\nTested with UIKit's Objective-C checks, all Swift tests of the bridge, and pictures of the examples.\n\n## Since then\n\nFound with JazzHands, XLForm, IQDropDownTextField, SDCycleScrollView, folding-cell, Hero, CollectionKit, PopupDialog, ChatLayout and ImageSlideshow, which run unedited apart from where their Podfiles get packages.\n\n- **Auto Layout** puts a view's center in the middle of its solved rectangle whatever its anchor point is, as measured on iOS 18.0 and 27.2.\n- **Pickers** ask for their rows when they are shown, and keep a row that was chosen before it existed.\n- **Storyboards** connect outlets that are instance variables without a property, as in old Objective-C apps.\n- **Scroll views** hear when a view around them moves out of the safe area.\n- **Buttons** whose configured title wraps have Apple's line distance, subtitle size and alignment.\n- **Collection views**: an app's own layout hears that items came and went without having to start over, and cells tell their sizes again after it did start over. It starts over after the view has its new bounds.\n- **Labels** of two lines give a last word company, as measured on iOS 18.0 and 27.2, with `lineBreakStrategy` to turn that off.\n- **Numbers** give their bytes with `getValue`, which the keyboard code of some apps uses.\n- **Core Graphics**: a copy of a fixed path is the same path, which JazzHands relies on.\n- **Objective-C**: trust and certificate objects, run loop ports that stay, queues as plain pointers, more C and C++ headers, and smaller names.\n- **Swift**: a protocol of an app can ask for UIColor's initializers, and an app can add `@objc` members to layout anchors. Apps with the Objective-C compiler get the lists of languages, regions and currencies.\n\n## And the newest part\n\nFound with Floaty, CHTCollectionViewWaterfallLayout, BSImagePicker, SlackTextViewController, NotificationBanner, Gallery, TTTAttributedLabel, NYTPhotoViewer and others.\n\n- **Version checks** in Objective-C, `@available(iOS 27, *)`, follow the iOS version that the app runs with. They were always true before, so apps with the look of iOS 18 took the newest way.\n- **Accessibility tree**: elements that apps make for what they draw themselves, as in charts and labels with links, are in the tree.\n- **Status bar**: no window of an app covers it, as since iOS 13.\n- **Static frameworks**: their classes' bundle is the app, so pods find their pictures.\n- **Languages**: Base.lproj counts as the development language. `stringByApplyingTransform`.\n- **New names of iOS 27**: the two-page container `UIArrangementViewController`, reserved regions, windowing behaviors, roll and azimuth of hovering pencils. Only their names and plain behavior, compared with Apple's documentation and not with its simulator.\n- **Weak outlets** without a property are no longer freed too early, and swapping a method that a class added itself leaves its superclass alone.\n- **Private keys** of UIKit read as nil with a line in the log, instead of ending the app.\n- **Smaller**: `AVRoutePickerView`, dates and addresses as `NSTextCheckingResult`, line spacing below zero, files read without asking for their encoding.\n\nTested with UIKit's Objective-C checks, the Swift tests of the bridge, the framework tests for Objective-C, and pictures of the examples. Two UIKit checks that failed on main (pixels of deep pictures, files in a bundle's folders) are mended too.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
-   "since": 1798890230.0723574,
-   "ok": "37b3704dc11e50367c50e42418fa491f20d1546e",
-   "on": "d070435ce783a9b9aac5bd09b4eabe4d6a151121",
-   "hurry": false
-  },
-  {
    "pr": 1000410,
    "branch": "swiftui/merge",
    "sha": "f5d7623dad4c28617013cb1881a0e8a231eddf0d",
@@ -178,13 +167,14 @@
   "1000411": "it conflicts with main in uikit-bridge/Sources/UIKit/MoreNames.swift. Merge origin/main into your branch, commit, and run this again",
   "1000413": "it conflicts with main in frameworks/Sources/Darwin/Control.swift, frameworks/Sources/FoundationAdditions/AppleFoundation.swift, uikit-bridge/Sources/UIKit/MoreNames.swift, uikit/src/UIApplication.m. Merge origin/main into your branch, commit, and run this again",
   "1000394": "setup or the test apps fail on your branch together with main at 7f8f5ca. If main alone fails too, tell the thread that owns the part. The end of the output:\nFoundation no longer builds with the compiler for Objective-C, which apps with Objective-C code need.\n130 |   public init(from decoder: any Decoder) throws { var list = try decoder.unkeyedContainer(); self.init(width: try list.decode(CGFloat.self), height: try list.decode(CGFloat.self)) }\n131 |   public func encode(to encoder: any Encoder) throws { var list = encoder.unkeyedContainer(); try list.encode(width); try list.encode(height) }\n\n/home/claude/ghost/.sim/merge/compiler/overlay/CoreFoundation/Geometry.swift:133:19: warning: 'retroactive' attribute does not apply; 'CGRect' is declared in this module; this is an error in the Swift 6 language mode\n131 |   public func encode(to encoder: any Encoder) throws { var list = encoder.unkeyedContainer(); try list.encode(width); try list.encode(height) }\n132 | }\n133 | extension CGRect: @retroactive Codable {\n    |                   `- warning: 'retroactive' attribute does not apply; 'CGRect' is declared in this module; this is an error in the Swift 6 language mode\n134 |   public init(from decoder: any Decoder) throws { var list = try decoder.unkeyedContainer(); self.init(origin: try list.decode(CGPoint.self), size: try list.decode(CGSize.self)) }\n135 |   public func encode(to encoder: any Encoder) throws { var list = encoder.unkeyedContainer(); try list.encode(origin); try list.encode(size) }\n\n/home/claude/ghost/.sim/merge/compiler/overlay/CoreFoundation/Geometry.swift:133:19: warning: 'retroactive' attribute does not apply; 'CGRect' is declared in this module; this is an error in the Swift 6 language mode\n131 |   public func encode(to encoder: any Encoder) throws { var list = encoder.unkeyedContainer(); try list.encode(width); try list.encode(height) }\n132 | }\n133 | extension CGRect: @retroactive Codable {\n    |                   `- warning: 'retroactive' attribute does not apply; 'CGRect' is declared in this module; this is an error in the Swift 6 language mode\n134 |   public init(from decoder: any Decoder) throws { var list = try decoder.unkeyedContainer(); self.init(origin: try list.decode(CGPoint.self), size: try list.decode(CGSize.self)) }\n135 |   public func encode(to encoder: any Encoder) throws { var list = encoder.unkeyedContainer(); try list.encode(origin); try list.encode(size) }\n<unknown>:0: warning: using (deprecated) legacy driver, Swift installation does not contain swift-driver at: '/home/claude/ghost/.sim/merge/.sim/objc/sim-swift/usr/bin/swift-driver-new'\n<unknown>:0: error: no such file or directory: '/home/claude/ghost/.sim/merge/compiler/overlay/../../frameworks/Sources/FoundationAdditions/AttributedStringCoding.swift'\nCode that only stock Swift needs goes between #if !SIM_OBJC_RUNTIME and #endif. The whole output is in /home/claude/ghost/.sim/merge/.sim/objc/check/log",
-  "1000434": "it conflicts with main in compiler/overlay/Foundation/AppleNames.h. Merge origin/main into your branch, commit, and run this again"
+  "1000434": "it conflicts with main in compiler/overlay/Foundation/AppleNames.h. Merge origin/main into your branch, commit, and run this again",
+  "1000405": "it conflicts with main in objc-frameworks/include/Security/Security.h, uikit/src/SIMLanguages.m, uikit/src/UIAutoLayout.m, uikit/tests/main.m. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798905304.8359716,
-  "beat": 1798905304.8359718
+  "since": 1798905311.9870791,
+  "beat": 1798905311.9870791
  },
  "limit": 8,
  "runs": [
@@ -280,18 +270,6 @@
    "clashing": [
     1000405
    ]
-  },
-  {
-   "by": "e0d657cd",
-   "kind": "train",
-   "prs": [
-    1000405
-   ],
-   "shas": [
-    "37b3704dc11e50367c50e42418fa491f20d1546e"
-   ],
-   "since": 1798905304.8359706,
-   "beat": 1798905304.8359706
   }
  ],
  "failed": [],
@@ -715,7 +693,8 @@
   "apps/objc-gaps-3",
   "xcode-build/old-xibs",
   "xcode-build/next",
-  "sound/objc-media"
+  "sound/objc-media",
+  "uikit/core"
  ],
  "behind": [
   [
