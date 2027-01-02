@@ -1,12 +1,24 @@
 {
  "waiting": [
   {
+   "pr": 1000429,
+   "branch": "viewer/package-check",
+   "sha": "ea7be173018de2a88231a51e407cfe3d2bf389d3",
+   "title": "Apple's packages are in the checks, and Core Foundation takes raw pointers",
+   "body": "Apps that use Apple's swift-http-types broke without a check noticing. Two things:\n\n- `scripts/packages-app` is a small app that uses swift-http-types, swift-collections, swift-algorithms, swift-async-algorithms and swift-log, at fixed versions, and shows whether each one works. It is in the list of apps that are built and opened before each release, and in the quick check before each merge (about 30 s). It fails with main as it was at 33f808cec and passes with the repair from rendering/engine, which is part of this branch, in case this one lands first.\n- C functions accept raw pointers where they want bytes. Swift allows that only for functions imported from C, and our Core Foundation functions are written in Swift. Version 1.3 of swift-http-types counts on it. The 26 functions concerned stand in `RawBytes.swift` once more with raw pointers, and `RawBytesTests` tries them.\n- A merge test that is started from a shell with SIMFRAMEWORKS_DIR or the like used the libraries of that other build. That hid faults, or made the test fail when that build changed. Settings whose names start with SIM no longer reach the test.",
+   "since": 1798895823.3236172,
+   "hurry": true,
+   "ok": "ea7be173018de2a88231a51e407cfe3d2bf389d3",
+   "on": "642ca6adfc9419234a0f8b0dfd3084ca1c0bc867"
+  },
+  {
    "pr": 1000438,
    "branch": "apps/third",
    "sha": "e638791ff31df4fe14aa957261e74a6f2a361aab",
    "title": "More gaps found with well-known SwiftUI apps",
    "body": "More gaps found with well-known SwiftUI apps that nobody had tried (winston, Damus, bitchat, Construct, Feather, Meshtastic):\n\n- Foundation: `Scanner.scanUnsignedLongLong` and Core Foundation's allocator callbacks are there for the Objective-C compiler.\n- Darwin and os: task roles, when a process began, and activities (`os_activity_scope_enter` and friends).\n- UIKit: `UIActivityItemProvider`, `UIPressType`'s Swift name, and a scene delegate's `window` that is optional twice, as an app's delegate's already was. A share sheet's provider may override `activityViewControllerLinkMetadata`.\n- Packages with Objective-C: `CFReadStreamRef` and `CFWriteStreamRef` in headers, `sun_len`, more names of Secure Transport, and more of the crash reporter KSCrash's stand-in (its list of loaded libraries).\n- Packages that ask for `MemberImportVisibility` build with the Objective-C compiler, where C's names come from other modules than on a Mac. ConsoleKit builds as on Linux.\n- SwiftUI: an `Equatable` view with bindings compares what its bindings had when it was last drawn, so it follows them again. An app's own transition on a `Group` or `ForEach` applies to each view in it. Icons in lists have the sizes measured on iOS 27.2, also for resizable pictures and shapes, and nothing behind a `TabView` or a `NavigationStack` shows, also in the safe areas (measured too). Each of several views with an `anchorPreference` has an anchor of its own.\n- Foundation and system: item providers hand out `any NSSecureCoding`, files have their protection, `getopt_long` is there beside Foundation, `CFMessagePort` works within an app, Dispatch takes `@Sendable` work as on iOS in Swift 6, and Darwin has Apple's `__darwin_` names.\n- Headers of Objective-C packages: AVFAudio, ReplayKit, `TRUE` and `FALSE`, `CF_EXTERN_C_BEGIN`, and stand-ins that no longer clash with the names of an app.\n- Network and Security: one `SSLProtocol` for both compilers, the `sec_protocol_options` functions take C strings as on iOS, and their older names and `SecTrustEvaluateAsync` exist. Swift server packages such as AsyncHTTPClient need them.\n- MapKit and NearbyInteraction: a map's `userTrackingMode` can be set, and sessions take each kind of configuration.\n- Packages that import an Apple framework with `@preconcurrency` get the same leniency for Foundation, whose notification tokens are `Sendable` on iOS.\n- The source rewriter leaves a function's parameter alone when a member of the type has the same name.\n- `dlsym` with Apple's numbers for its special handles, written as `bitPattern: -2`, finds the function instead of ending the app.\n- Compiled libraries (static ones for the iOS Simulator) can use the network: sockets, `kqueue`, `sigaction` and `sysctl` with Apple's numbers and structures. bitchat's Tor library, written in Rust, starts.\n- The OpenSSL package's compiled framework is replaced by Linux's own OpenSSL 3.\n- Xcode projects: build scripts written as a list of lines run. Packages on SwiftNIO stay on sockets and don't see `Network`. `@import Darwin` and `@import MachO` work in Objective-C headers, with headers for the format of Apple's program files.\n- Foundation: an app's own `URLSession.data(for:)` and `String(localized:)` win over Foundation's, and `URLCache` can change its size in apps with Objective-C.\n- SwiftUI: a view that measures an anchor in `onAppear` gets its real size, not 0.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
-   "since": 1798897980.0858648
+   "since": 1798897980.0858648,
+   "hurry": false
   },
   {
    "pr": 1000436,
@@ -15,7 +27,7 @@
    "title": "Core Media's names no longer come twice, and the Objective-C check compiles a small app",
    "body": "Apps with Objective-C code: names of Core Media, Core Video and Core Audio that Swift has itself no longer come a second time from the C header.\n\n- Since Swift reads the rest of CoreMedia.h, `kCVPixelFormatType_32BGRA`, `kAudioFormatLinearPCM`, `CMClockGetHostTimeClock()` and others were \"ambiguous\". build-frameworks.py now writes API notes that hide the C forms from Swift.\n- scripts/check-objc-compiler.sh compiles a small app with an Objective-C header last. It catches missing headers (mach, sysctl, dyld) and names that are there twice.",
    "since": 1798897780.0725067,
-   "hurry": true
+   "hurry": false
   },
   {
    "pr": 1000432,
@@ -170,17 +182,6 @@
    "on": "642ca6adfc9419234a0f8b0dfd3084ca1c0bc867"
   },
   {
-   "pr": 1000429,
-   "branch": "viewer/package-check",
-   "sha": "ea7be173018de2a88231a51e407cfe3d2bf389d3",
-   "title": "Apple's packages are in the checks, and Core Foundation takes raw pointers",
-   "body": "Apps that use Apple's swift-http-types broke without a check noticing. Two things:\n\n- `scripts/packages-app` is a small app that uses swift-http-types, swift-collections, swift-algorithms, swift-async-algorithms and swift-log, at fixed versions, and shows whether each one works. It is in the list of apps that are built and opened before each release, and in the quick check before each merge (about 30 s). It fails with main as it was at 33f808cec and passes with the repair from rendering/engine, which is part of this branch, in case this one lands first.\n- C functions accept raw pointers where they want bytes. Swift allows that only for functions imported from C, and our Core Foundation functions are written in Swift. Version 1.3 of swift-http-types counts on it. The 26 functions concerned stand in `RawBytes.swift` once more with raw pointers, and `RawBytesTests` tries them.\n- A merge test that is started from a shell with SIMFRAMEWORKS_DIR or the like used the libraries of that other build. That hid faults, or made the test fail when that build changed. Settings whose names start with SIM no longer reach the test.",
-   "since": 1798895823.3236172,
-   "hurry": false,
-   "ok": "ea7be173018de2a88231a51e407cfe3d2bf389d3",
-   "on": "642ca6adfc9419234a0f8b0dfd3084ca1c0bc867"
-  },
-  {
    "pr": 1000430,
    "branch": "glass/wide-symbols",
    "sha": "9c684193f7d79bcaf398d848a74d04e719d04787",
@@ -217,7 +218,8 @@
    "sha": "4cf4e307ea2edd6b11b4c46770579ba6b74376e1",
    "title": "The check before a merge covers changed frameworks with the Objective-C compiler",
    "body": "Network, ModelIO and the frameworks that need them stopped compiling with the compiler for Objective-C apps, and no check before the merge noticed.\n\n- The check now compiles each framework whose folder in `frameworks/Sources` a change touches, and everything that imports it, besides AVKit, Photos, WidgetKit and ActivityKit as before. For most changes that is a few modules more, for AVFoundation itself 59.\n- It also runs for changes in `objc-frameworks/`, which it left out.\n- `compiler/overlay/build-frameworks.py OVERLAY ^Network` builds a framework with all that import it.",
-   "since": 1798897810.6342962
+   "since": 1798897810.6342962,
+   "hurry": false
   },
   {
    "pr": 1000439,
@@ -225,7 +227,8 @@
    "sha": "3b485710d1cbd2271e62b334f03cd75783e38ff5",
    "title": "Untried apps: about 30 more open, faster vector math, and 75 more icon names",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95vVtcJjeHBU3dA7Jdg8QvL)_\n\nMore gaps that open source apps showed when built and opened unedited.\n\nBuilding\n- An expression that Swift gives up on as too long is tried once more with the compiler's earlier rules for choosing overloads. When two files need different rules, each gets its own\n- Long arithmetic on vectors compiles up to 40 times faster in files that import simd or Metal\n- Keys of string catalogs get the names that Xcode gives them (`SECURITY_TEXT` is `securityText`)\n- Scripts that need a program which is missing here, and only make resources, leave an empty file and a warning instead of stopping the build\n- `import MachO.dyld`, packages that bring a URLSession of their own for Linux, and plain C folders with an umbrella header\n- Metal shader files that have functions of the same name are linked together. Shaders of one name in two namespaces stay apart. Shaders that a build plugin compiles find headers in other folders\n- Packages that offer one library twice (Sentry), compiled libraries that build on each other (Vorbis and Ogg), and files that import Foundation only on Windows (ZIPFoundation)\n- Apps that look up C functions with Core Foundation's objects, or use a `UIFont` as a `CTFont`, get the compiler that knows Objective-C\n- A constant that hides a property of the same name in closures above it means the property there, as with Apple's newest compiler\n- Custom symbols whose weights share a shape\n\nNames\n- SwiftUI: pages of several views in a UIKit host lie below each other, `LabeledContent` outside the main actor, `Color.Resolved` in animations, `RectangleMark()` for a whole chart\n- Core Graphics: `CGAffineTransformComponents`. MapKit: shapes have a `coordinate` that apps can override\n- Darwin: network interfaces, Mach-O headers, a process's start time, comparing texts kept as bytes\n- Objective-C: MessageUI, `import VideoToolbox`, the list of WebKit's content rules, `Progress.userInfo` as a property, preferences in Core Foundation\n- App Intents entities in Spotlight, `UIPasteboard.DetectionPattern`, a Vision request's devices, the Watch's corner widget as an unavailable case\n- Copies of a Core Animation layer keep their contents, which Lottie needs\n- `#Preview` with one trait, heading levels in attributed text, previews and link details of shared items\n- Memory calls of the kernel (`vm_allocate`, `vm_remap`) are the same in C, Objective-C and Swift\n- simd: a number wins over one that isn't a number in `min`, `max` and `clamp`\n\nFixes\n- A background, overlay or `onGeometryChange` on several views at once applies to each view by itself. A page that read its scroll position that way never settled\n- Shaders whose parameter is a struct that names its own textures and samplers no longer draw black\n- Two tests no longer depend on a used folder or on the old order of colors in pictures\n- Short web pages stay clear of the navigation bar\n\nIcons\n- 2,633 names, with three sliders in `slider.horizontal.3`. Names that Apple does not have are gone\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r2GvZLYRi5JvbZWe6",
-   "since": 1798897986.961547
+   "since": 1798897986.961547,
+   "hurry": false
   }
  ],
  "refused": {
