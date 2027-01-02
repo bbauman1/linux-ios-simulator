@@ -7,7 +7,7 @@ public struct GraphicsContext {
             case style(AnyShapeStyle), foreground, backdrop
             // Points are in the context's own coordinates.
             case linear(Gradient, CGPoint, CGPoint, GradientOptions), radial(Gradient, CGPoint, CGFloat, CGFloat, GradientOptions), conic(Gradient, CGPoint, Angle)
-            case tiled(Image, CGPoint, CGFloat)
+            case tiled(Image, CGPoint, part: CGRect, CGFloat)
         }
         let kind: Kind
         /// The color, if it is a plain one.
@@ -32,8 +32,8 @@ public struct GraphicsContext {
             return .radialGradient(gradient.gradient, center: endCenter, startRadius: startRadius, endRadius: endRadius, options: options)
         }
         public static func conicGradient(_ gradient: Gradient, center: CGPoint, angle: Angle = Angle(), options: GradientOptions = .init()) -> Shading { .init(kind: .conic(gradient, center, angle)) }
-        /// Tiles start at `origin`. A part of the image is not cut out.
-        public static func tiledImage(_ image: Image, origin: CGPoint = .zero, sourceRect: CGRect = CGRect(x: 0, y: 0, width: 1, height: 1), scale: CGFloat = 1) -> Shading { .init(kind: .tiled(image, origin, scale)) }
+        /// Tiles start at `origin`. `sourceRect` is the part of the image to use, in unit points.
+        public static func tiledImage(_ image: Image, origin: CGPoint = .zero, sourceRect: CGRect = CGRect(x: 0, y: 0, width: 1, height: 1), scale: CGFloat = 1) -> Shading { .init(kind: .tiled(image, origin, part: sourceRect, scale)) }
         public static func shader(_ shader: Shader, bounds: CGRect = .zero) -> Shading { .style(shader) }
         /// The first one is used.
         public static func palette(_ shadings: [Shading]) -> Shading { shadings.first ?? .foreground }
@@ -358,14 +358,20 @@ public struct GraphicsContext {
             if case .color = paint { add(.shape(path, paint, drawing), frame: bounds); return }
             guard frame.width > 0, frame.height > 0, frame.width.isFinite, frame.height.isFinite else { return }
             add(.shape(path.mapPoints { CGPoint(x: $0.x - frame.minX, y: $0.y - frame.minY) }, paint, drawing), frame: frame)
-        } else if case .tiled(let image, let origin, let scale) = shading.kind, let tile = resolve(image).image, scale > 0, tile.size.width > 0, tile.size.height > 0, box.width < 10_000, box.height < 10_000 {
+        } else if case .tiled(let image, let origin, let part, let scale) = shading.kind, let tile = resolve(image).image, scale > 0, part.width > 0, part.height > 0, tile.size.width > 0, tile.size.height > 0, box.width < 10_000, box.height < 10_000 {
             // Tiles stay upright. They cover the shape from the last whole tile before it.
-            let step = CGSize(width: tile.size.width * scale, height: tile.size.height * scale), start = map(origin)
+            let whole = CGSize(width: tile.size.width * scale, height: tile.size.height * scale), step = CGSize(width: whole.width * part.width, height: whole.height * part.height), start = map(origin)
             let x = start.x + ((box.minX - start.x) / step.width).rounded(.down) * step.width, y = start.y + ((box.minY - start.y) / step.height).rounded(.down) * step.height
             let columns = Int(((box.maxX - x) / step.width).rounded(.up)), rows = Int(((box.maxY - y) / step.height).rounded(.up))
             guard columns > 0, rows > 0, columns * rows <= 10_000 else { return }
+            let isCut = part != CGRect(x: 0, y: 0, width: 1, height: 1)
             let tiles = (0..<(columns * rows)).map { index in
-                RenderNode(id: 0, frame: CGRect(x: x + CGFloat(index % columns) * step.width, y: y + CGFloat(index / columns) * step.height, width: step.width, height: step.height), content: .image(tile.source, tile.drawing))
+                let place = CGRect(x: x + CGFloat(index % columns) * step.width, y: y + CGFloat(index / columns) * step.height, width: step.width, height: step.height)
+                guard isCut else { return RenderNode(id: 0, frame: place, content: .image(tile.source, tile.drawing)) }
+                var node = RenderNode(id: 0, frame: place)
+                node.clip = Path(CGRect(origin: .zero, size: step))
+                node.children = [RenderNode(id: 0, frame: CGRect(x: -part.minX * whole.width, y: -part.minY * whole.height, width: whole.width, height: whole.height), content: .image(tile.source, tile.drawing))]
+                return node
             }
             let shape = RenderNode(id: 0, frame: bounds, content: .shape(path, Self.solid, drawing))
             add([wrap(tiles) { $0.mask = [shape] }])
