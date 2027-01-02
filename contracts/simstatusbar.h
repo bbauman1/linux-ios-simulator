@@ -16,7 +16,7 @@
 /// the bar, not by dark mode: a white page in dark mode has black contents. `pixels` is the finished frame, four bytes a
 /// pixel in any order of red, green and blue with alpha last. Looks beside the contents, so it doesn't matter if they are
 /// already in the picture. Measured in glass apps on iOS 27.2:
-/// it turns light at gray 0.3 on the way down, is still light at 0.6 on the way up and dark at 0.8 (and over systemYellow, 0.65). There the time and the
+/// it turns light at gray 0.3 (and over a violet of 0.364) on the way down, is still light at 0.6 on the way up and dark at 0.8 (and over systemYellow, 0.65). There the time and the
 /// icons at the right each go by the page near them. iOS 18.0 gets one look for both, and also starts from its mode: in dark
 /// mode the contents are light over orange and green (0.57, page behind of test app 18) and dark over white, in light mode dark down to a gray of 0.35.
 /// For the first frame `was` is -1, or -2 in dark mode. iOS 27.2 then starts from dark contents, or light ones in dark mode: over a green of 0.46
@@ -34,7 +34,7 @@ static inline int sim_status_bar_wants_light(const void *pixels, int64_t bytes_p
     int look = 0;
     for (int side = 0; side < 2; side++) {
         double tone = sum[side] / 12;
-        look |= tone < 0.35 ? 1 << side : tone > 0.63 ? 0 : was & 1 << side;
+        look |= tone < 0.375 ? 1 << side : tone > 0.63 ? 0 : was & 1 << side;
     }
     return look;
 }

@@ -136,7 +136,7 @@ public struct TLS: StreamProtocol, Changeable, Sendable {
     public func localIdentity(_ identity: sec_identity_t) -> TLS { withTLS { $0.identity = identity } }
     public func version(min: tls_protocol_version_t? = nil, max: tls_protocol_version_t? = nil) -> TLS { withTLS { $0.least = min ?? $0.least; $0.most = max ?? $0.most } }
     public func peerAuthentication(_ kind: PeerAuthentication) -> TLS { withTLS { $0.verifies = kind == .required } }
-    public func certificateValidator(_ validator: @escaping @Sendable (sec_protocol_metadata_t, sec_trust_t) async -> Bool) -> TLS { withTLS { decide($0, validator) } }
+    public func certificateValidator(@_inheritActorContext _ validator: @escaping @isolated(any) @Sendable (sec_protocol_metadata_t, sec_trust_t) async -> Bool) -> TLS { withTLS { decide($0, validator) } }
     // OpenSSL chooses these three.
     public func cipherSuites(_ suites: [tls_ciphersuite_t]) -> TLS { self }
     public func ticketsEnabled(_ on: Bool) -> TLS { self }
@@ -164,7 +164,7 @@ public struct DTLS: DatagramProtocol, Changeable, Sendable {
     public func localIdentity(_ identity: sec_identity_t) -> DTLS { withTLS { $0.identity = identity } }
     public func version(min: tls_protocol_version_t? = nil, max: tls_protocol_version_t? = nil) -> DTLS { withTLS { $0.least = min ?? $0.least; $0.most = max ?? $0.most } }
     public func peerAuthentication(_ kind: PeerAuthentication) -> DTLS { withTLS { $0.verifies = kind == .required } }
-    public func certificateValidator(_ validator: @escaping @Sendable (sec_protocol_metadata_t, sec_trust_t) async -> Bool) -> DTLS { withTLS { decide($0, validator) } }
+    public func certificateValidator(@_inheritActorContext _ validator: @escaping @isolated(any) @Sendable (sec_protocol_metadata_t, sec_trust_t) async -> Bool) -> DTLS { withTLS { decide($0, validator) } }
     public func cipherSuites(_ suites: [tls_ciphersuite_t]) -> DTLS { self }
     public func ticketsEnabled(_ on: Bool) -> DTLS { self }
     public func earlyDataEnabled(_ on: Bool) -> DTLS { self }

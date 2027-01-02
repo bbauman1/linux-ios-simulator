@@ -189,10 +189,15 @@ import Foundation
 
     public func setRootView(_ view: some View) {
         let content = RootContent(view).observePreference(BarKey.self) { [unowned self] in wantedBar = $0; barChanges += 1 }
-        root.show(PresentationRoot(content: content, isWindow: true).observePreference(StatusBarKey.self) { [unowned self] in wantedStatusBar = $0 }, environment)
+        root.show(PresentationRoot(content: content, isWindow: true, isPart: partOfPage).observePreference(PresentationKey.self) { [unowned self] in onPresent?(OutsidePresentations(list: $0)) }
+            .observePreference(StatusBarKey.self) { [unowned self] in wantedStatusBar = $0 }, environment)
         needsLayout = true
         requestUpdate()
     }
+    private let partOfPage = StateLocation(false)
+    /// Whether the views are only a part of the page on the screen. Then `onPresent` gets the sheets, covers and alerts that they open.
+    public var isPartOfPage = false { didSet { if isPartOfPage != oldValue { partOfPage.set(isPartOfPage, transaction: .current) } } }
+    public var onPresent: ((OutsidePresentations) -> Void)?
     public func updateEnvironment(_ change: (inout EnvironmentValues) -> Void) {
         let old = environment.id
         change(&environment)

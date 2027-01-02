@@ -18,7 +18,8 @@ public struct Color: Hashable, Sendable {
         /// On a material, where it depends on the color below, `vibrancy` is only the opacity, and this is the gray: 1 for `.primary` and up
         /// to 5. Text and symbols go by it too.
         @_spi(Host) public var materialGray: Int8 = 0
-        @_spi(Host) public var isOnThinMaterial = false
+        /// 0 on ultra-thin material, 1 on thin, and 2 on all thicker ones
+        @_spi(Host) public var materialThickness: Int8 = 2
         public static func == (a: Self, b: Self) -> Bool { a.red == b.red && a.green == b.green && a.blue == b.blue && a.opacity == b.opacity }
         public func hash(into hasher: inout Hasher) { hasher.combine(red); hasher.combine(green); hasher.combine(blue); hasher.combine(opacity) }
         public init(red: Float, green: Float, blue: Float, opacity: Float = 1) { (self.red, self.green, self.blue, self.opacity) = (red, green, blue, opacity) }
@@ -151,7 +152,7 @@ public struct Color: Hashable, Sendable {
 
     public func resolve(in env: EnvironmentValues) -> Resolved {
         var color = plain(in: env)
-        if let surface = env.surface, surface != .glass, self == .secondary { (color.materialGray, color.isOnThinMaterial) = (2, surface == .thinMaterial) }
+        if let surface = env.surface, let thickness = surface.materialThickness, self == .secondary { (color.materialGray, color.materialThickness) = (2, thickness) }
         return color
     }
     private func plain(in env: EnvironmentValues) -> Resolved {
@@ -430,7 +431,10 @@ public struct SeparatorShapeStyle: PaintableStyle {
     func paint(in env: EnvironmentValues) -> Paint { .color(Color.separator.resolve(in: env)) }
 }
 /// What the nearest `glassEffect` or material around a view is made of. Grays of the system look different there.
-enum Surface { case glass, material, thinMaterial }
+enum Surface {
+    case glass, material, thinMaterial, ultraThinMaterial
+    var materialThickness: Int8? { switch self { case .glass: nil; case .material: 2; case .thinMaterial: 1; case .ultraThinMaterial: 0 } }
+}
 private struct SurfaceKey: EnvironmentKey { static var defaultValue: Surface? { nil } }
 extension EnvironmentValues { var surface: Surface? { get { self[SurfaceKey.self] } set { self[SurfaceKey.self] = newValue } } }
 
@@ -449,8 +453,8 @@ public struct HierarchicalShapeStyle: PaintableStyle {
     func setVibrancy(of color: inout Color.Resolved, in env: EnvironmentValues) {
         switch env.surface {
         case .glass where env.usesGlass: color.vibrancy = (env.colorScheme == .dark ? [43, 40, 28, 20] : [50, 40, 31, 20])[min(level, 3)] / 255
-        case .material, .thinMaterial: (color.vibrancy, color.materialGray, color.isOnThinMaterial) = (1, Int8(level + 1), env.surface == .thinMaterial)
-        default: break
+        case .glass, nil: break
+        case let surface?: (color.vibrancy, color.materialGray, color.materialThickness) = (1, Int8(level + 1), surface.materialThickness ?? 2)
         }
     }
     func effects(in env: EnvironmentValues) -> StyleEffects { env.foregroundStyle?.level(level)?.effects(in: env.withoutForeground) ?? .init() }
