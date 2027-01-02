@@ -4312,6 +4312,38 @@ static void TestSizesWhilePreparing(void) {
 @implementation AsideView
 - (UIEdgeInsets)layoutMargins { return self.frame.origin.x != 0 ? before : super.layoutMargins; }
 @end
+// Where an app's own views and buttons stand in bars, measured on an iPhone 16 with iOS 18.0.
+static UIBarButtonItem *Own(CGFloat w, CGFloat h) {
+  UIView *v = [[UIView alloc] initWithFrame:CGRectMake(0, 0, w, h)];
+  return [[UIBarButtonItem alloc] initWithCustomView:v];
+}
+static void TestOwnViewsInBars(void) {
+  if (SIMSystemVersion() != 18) return;
+  UIViewController *vc = [UIViewController new];
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:vc];
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
+  w.rootViewController = n;
+  [w makeKeyAndVisible];
+  UIBarButtonItem *a = Own(30, 30), *b = Own(40, 30), *c = Own(30, 30), *d = Own(40, 30);
+  vc.navigationItem.leftBarButtonItems = @[ a, b ];
+  vc.navigationItem.rightBarButtonItems = @[ c, d ];
+  [w layoutIfNeeded];
+  CGFloat (^x)(UIBarButtonItem *) = ^(UIBarButtonItem *i) { return [i.customView convertRect:i.customView.bounds toView:w].origin.x; };
+  CHECK(fabs(x(a) - 16) < 0.5 && fabs(x(b) - 54) < 0.5);
+  CHECK(fabs(x(c) - 347) < 0.5 && fabs(x(d) - 299) < 0.5);
+  UIBarButtonItem *tall = Own(100, 60);
+  vc.navigationItem.leftBarButtonItems = @[ tall ];
+  [w layoutIfNeeded];
+  CHECK(fabs(tall.customView.bounds.size.height - 44) < 0.5);
+  UIBarButtonItem *e = Own(30, 30), *f = Own(40, 30), *g = Own(30, 30);
+  UIBarButtonItem *space = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace target:nil action:nil];
+  n.toolbarHidden = NO;
+  vc.toolbarItems = @[ e, f, space, g ];
+  [w layoutIfNeeded];
+  CHECK(fabs(x(e) - 16) < 0.5 && fabs(x(f) - 46) < 0.5 && fabs(x(g) - 347) < 0.5);
+  w.hidden = YES;
+}
+
 static void TestAskedForConstraints(void) {
   UIView *root = FreshRoot();
   // A view chooses its constraints where UIKit asks for them, without asking to be asked.
@@ -12012,7 +12044,7 @@ int main(int argc, char **argv) {
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
-    TestAskedForConstraints(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+    TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
     TestCollectionMembers(dir);
