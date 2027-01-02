@@ -116,6 +116,7 @@ import Security
   private func setUp() {
     backgroundColor = .systemBackground
     scroller.page = self; picture.page = self
+    scroller.alwaysBounceVertical = true  // so a short page stays clear of the bars too
     scroller.panGestureRecognizer.isEnabled = false  // Chromium scrolls
     scroller.showsVerticalScrollIndicator = true
     addSubview(scroller); scroller.addSubview(picture)
