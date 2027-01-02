@@ -176,6 +176,7 @@ static NSHashTable<CALayer *> *gLive;  // layers with SIMLiveContents
   CGColorRef _background, _border, _shadow;
   CGPathRef _shadowPath;
   CALayerContentsGravity _gravity;
+  BOOL _geometryFlipped, _flips; CATransform3D _ownSublayerTransform;  // the second says that the renderer's sublayer transform has the flip in it
   BOOL _needsLayout, _marksBelow, _isLayingOut, _needsDisplay, _hasPicture, _shown, _trilinear, _ordered;
   NSMutableDictionary *_extra;
   CALayer *_model;  // of a presentation copy
@@ -476,8 +477,21 @@ COLOR(shadowColor, setShadowColor, _shadow, SR_SHADOW_COLOR)
 #undef COLOR
 - (BOOL)allowsEdgeAntialiasing { return [self simNumber:SR_EDGE_ANTIALIASING] != 0; }
 - (void)setAllowsEdgeAntialiasing:(BOOL)a { sr_layer_set_number(_sr, SR_EDGE_ANTIALIASING, a); }
-- (CATransform3D)sublayerTransform { CATransform3D t; sr_layer_get(_sr, SR_SUBLAYER_TRANSFORM, &t.m11, 16); return t; }
-- (void)setSublayerTransform:(CATransform3D)t { [self simSet:SR_SUBLAYER_TRANSFORM values:&t.m11 count:16]; }
+- (CATransform3D)sublayerTransform { if (_flips) return _ownSublayerTransform; CATransform3D t; sr_layer_get(_sr, SR_SUBLAYER_TRANSFORM, &t.m11, 16); return t; }
+- (BOOL)isGeometryFlipped { return _geometryFlipped; }
+- (void)setGeometryFlipped:(BOOL)f { if (f != _geometryFlipped) { _geometryFlipped = f; [self simFlip]; } }
+// Upside down with everything in it. Pictures and texts would have to stay upright, so it is only done for layers that hold nothing but shapes.
+- (void)simFlip {
+  BOOL flips = _geometryFlipped && _subs.count && CATransform3DIsIdentity(self.sublayerTransform);
+  for (CALayer *l in _subs) if (![l isKindOfClass:[CAShapeLayer class]] || l->_subs.count || l->_contents) flips = NO;
+  if (flips == _flips) return;
+  CATransform3D own = self.sublayerTransform, t = own;
+  // It turns around the anchor, which may not be the middle.
+  if (flips) { t = CATransform3DMakeScale(1, -1, 1); t.m42 = self.bounds.size.height * (1 - 2 * self.anchorPoint.y); }
+  _flips = flips; _ownSublayerTransform = own;
+  [self simSet:SR_SUBLAYER_TRANSFORM values:&t.m11 count:16];
+}
+- (void)setSublayerTransform:(CATransform3D)t { _flips = NO; [self simSet:SR_SUBLAYER_TRANSFORM values:&t.m11 count:16]; }
 - (CGPathRef)shadowPath { return _shadowPath; }
 - (void)setShadowPath:(CGPathRef)p {
   CGPathRef copy = p ? CGPathCreateCopy(p) : NULL;
@@ -583,6 +597,7 @@ static void MarkAbove(CALayer *l) { for (CALayer *p = l->_superlayer ?: l->_mask
   keep->_superlayer = self;
   if (keep->_needsLayout || keep->_marksBelow) { _marksBelow = YES; MarkAbove(self); }
   sr_layer_insert(_sr, keep->_sr, (int32_t)i);
+  if (_geometryFlipped) [self simFlip];
   [_simFilterSources hideIn:self];
   if (keep->_ordered != self.simOnScreen) [keep simTellOrder:!keep->_ordered];
   // A layout that adds new layers each time would otherwise go on and on.
@@ -759,7 +774,8 @@ NSUInteger SIMLayoutStamp;
 - (void)layoutIfNeeded {
   CALayer *top = self;
   // Up to the first one that needs no layout. What waits further up may be in the middle of its own update.
-  for (CALayer *p = _superlayer; p && p->_needsLayout; p = p->_superlayer) top = p;
+  // Nor into one that is being laid out now: a page that changes a constraint and then lays out a subview would start over each time.
+  for (CALayer *p = _superlayer; p && p->_needsLayout && !p->_isLayingOut; p = p->_superlayer) top = p;
   [top simLayoutTree];
 }
 static BOOL gRestless;  // the last layout ended at its limit

@@ -22,7 +22,7 @@ private final class InARowNode<Content: View>: Node {
         super.update(view, env)
         var env = env
         env.stackAxis = .horizontal
-        child = reconcile(child, apart { (view as! InARow<Content>).content as any View }, env)
+        child = reconcile(child, apart { look(view, as: InARow<Content>.self) { $0.pointee.content as any View } }, env)
     }
     override func makeItems() -> [LayoutItem] {
         let items = super.makeItems()
@@ -77,6 +77,11 @@ struct PressableButton<S: ButtonStyle>: View {
             .buttonBehavior(configuration.action) { isPressed = $0 }
     }
 }
+private struct FillsRowKey: EnvironmentKey { static var defaultValue: Bool { true } }
+extension EnvironmentValues {
+    /// Whether a list row passes its taps to the button. Not when the button has a style of its own.
+    var buttonFillsRow: Bool { get { self[FillsRowKey.self] } set { self[FillsRowKey.self] = newValue } }
+}
 private struct InButtonKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues { var isInButton: Bool { get { self[InButtonKey.self] } set { self[InButtonKey.self] = newValue } } }
 private struct TriggerStyleBody<S: PrimitiveButtonStyle>: View {
@@ -93,7 +98,7 @@ extension View {
             interaction.isEnabled = env.isEnabled
             interaction.onTap = action
             interaction.onPress = onPress
-            interaction.fillsRow = true
+            interaction.fillsRow = env.buttonFillsRow
             return EffectItem(base, id: id, env: env) {
                 $0.interaction = interaction
                 $0.accessibility = AccessibilityProperties(element: .combineChildren, role: "button", isDisabled: !env.isEnabled)
@@ -107,6 +112,9 @@ public struct PlainButtonStyle: PrimitiveButtonStyle {
     public init() {}
     public func makeBody(configuration: Configuration) -> some View { PressableButton(style: PlainLook(), configuration: configuration) }
 }
+/// The same for the system's own rows, which respond as a whole.
+struct PlainRowButtonStyle: PrimitiveButtonStyle { func makeBody(configuration: Configuration) -> some View { PlainButtonStyle().makeBody(configuration: configuration) } }
+extension PrimitiveButtonStyle where Self == PlainRowButtonStyle { static var plainRow: Self { .init() } }
 private struct PlainLook: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     /// Disabled, all of the label is at half strength, also colors that the app chose. Measured on iOS 27.2.
@@ -234,7 +242,8 @@ struct AnyButtonStyle {
     let make: @MainActor (PrimitiveButtonStyleConfiguration) -> AnyView
     /// Whether it is the grey `.bordered` style.
     var isBordered = false
-    nonisolated init<S: PrimitiveButtonStyle>(_ style: S, in outer: AnyButtonStyle? = nil) { make = { AnyView(TriggerStyleBody(box: StyleBox(style: style), outer: outer, configuration: $0)) }; isBordered = style is BorderedButtonStyle }
+    var fillsRow = false
+    nonisolated init<S: PrimitiveButtonStyle>(_ style: S, in outer: AnyButtonStyle? = nil) { make = { AnyView(TriggerStyleBody(box: StyleBox(style: style), outer: outer, configuration: $0)) }; isBordered = style is BorderedButtonStyle; fillsRow = style is PlainRowButtonStyle }
     nonisolated init<S: ButtonStyle>(_ style: S, in outer: AnyButtonStyle? = nil) { self.init(PressStyleAdapter(style: style), in: outer) }
 }
 private struct ButtonStyleKey: EnvironmentKey { static var defaultValue: AnyButtonStyle? { nil } }
@@ -252,17 +261,13 @@ public struct Button<Label: View>: View {
     @Environment(\.buttonStyle) private var style
     @Environment(\.isInAlert) private var isInAlert
     @Environment(\.usesGlass) private var usesGlass
-    @Environment(\.linkOfRow) private var linkOfRow
     @preconcurrency public init(role: ButtonRole? = nil, action: @escaping @MainActor () -> Void, @ViewBuilder label: () -> Label) { (self.role, self.action, self.label) = (role, action, label()) }
     public var body: some View {
-        (style ?? AnyButtonStyle(BorderlessButtonStyle())).make(.init(role: role, label: StyleContent(view: isInAlert && !usesGlass && role == .cancel ? AnyView(InARow(content: label.fontWeight(.semibold))) : AnyView(InARow(content: label))), action: act))
+        (style ?? AnyButtonStyle(BorderlessButtonStyle())).make(.init(role: role, label: StyleContent(view: isInAlert && !usesGlass && role == .cancel ? AnyView(InARow(content: label.fontWeight(.semibold))) : AnyView(InARow(content: label))), action: action))
+            .environment(\.buttonFillsRow, style?.fillsRow ?? true)
             .trait { $0.isButton = true; if let role { $0.buttonRole = role } }
     }
-    /// A tap on a list row works all its buttons without a style of their own, and the link that the row may be.
-    private func act() { action(); if style == nil { linkOfRow?() } }
 }
-private struct LinkOfRowKey: EnvironmentKey { static var defaultValue: (() -> Void)? { nil } }
-extension EnvironmentValues { var linkOfRow: (() -> Void)? { get { self[LinkOfRowKey.self] } set { self[LinkOfRowKey.self] = newValue } } }
 extension Button where Label == PrimitiveButtonStyleConfiguration.Label {
     /// For styles that change the button they get. It looks as the style around them says.
     public init(_ configuration: PrimitiveButtonStyleConfiguration) { self.init(role: configuration.role, action: configuration.action) { configuration.label } }
