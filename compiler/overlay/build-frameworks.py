@@ -8,7 +8,7 @@ build-uikit.sh calls it with the word uikit, for the modules that `import UIKit`
 MACROS=dir says where the plugins with the macros of SwiftData, TipKit, FoundationModels and AppIntents are, if the compiler doesn't have them.
 """
 import concurrent.futures as cf, glob, os, re, shlex, shutil, subprocess, sys
-here = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, here); import refs, share; root = os.path.dirname(os.path.dirname(here)); fw = root + '/frameworks'
+here = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, here); import private, refs, share; root = os.path.dirname(os.path.dirname(here)); fw = root + '/frameworks'
 out = os.path.realpath(sys.argv[1]); only = set(sys.argv[2:]); inc = out + '/include'; tmp = out + '/tmp/frameworks'; E = os.environ
 flags = open(out + '/flags').read().split('\n')[:-1]
 # In other modules of the overlay: Foundation, UIKit and SwiftUI bring these, or a script of their own builds them.
@@ -271,6 +271,7 @@ def build(n):
     if r.returncode == 0 and os.path.isdir(cross): shutil.copytree(cross, f'{inc}/{n}.swiftcrossimport', dirs_exist_ok=True)
     return r.returncode == 0
 
+if os.path.exists(f'{inc}/Foundation'): private.write(f'{here}/../../objc-frameworks/include', inc, f'{fw}/modules/CoreAudioCTypes/CoreAudioCTypes.h')
 todo = set(only or names); done, failed, running = set(), {}, {}
 with cf.ThreadPoolExecutor(int(E.get('JOBS', 4))) as pool:
     while todo or running:
