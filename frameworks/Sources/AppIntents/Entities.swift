@@ -47,7 +47,17 @@ public protocol AppEntity: _IntentValue, Identifiable, Sendable, DisplayRepresen
   static var defaultQuery: DefaultQuery { get }
 }
 extension AppEntity { public typealias Property = EntityProperty }
-public protocol TransientAppEntity: _IntentValue, Sendable, DisplayRepresentable { init() }
+/// What only lives as long as the intent: nothing finds it again.
+public protocol TransientAppEntity: AppEntity { init() }
+extension TransientAppEntity {
+  public var id: String { "" }
+  public static var defaultQuery: _NoEntities<Self> { .init() }
+}
+public struct _NoEntities<Entity: TransientAppEntity>: EntityQuery {
+  public init() {}
+  public func entities(for identifiers: [Entity.ID]) async throws -> [Entity] { [] }
+  public func suggestedEntities() async throws -> [Entity] { [] }
+}
 /// An entity that Spotlight finds. Its properties fill in the attributes that their `indexingKey` names.
 public protocol IndexedEntity: AppEntity { var attributeSet: CSSearchableItemAttributeSet { get }; var hideInSpotlight: Bool { get } }
 extension IndexedEntity {

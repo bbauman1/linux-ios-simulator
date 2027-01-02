@@ -1,3 +1,4 @@
+import CoreImage
 import Foundation
 import FoundationModels
 
@@ -63,6 +64,11 @@ nonisolated(nonsending) func thrown(_ work: () async throws -> Void) async -> (a
     same(session.transcript.count, 7, "instructions and three pairs"); check(!session.isResponding, "done"); check(session.usage.totalTokenCount > 0, "usage")
     let saved = try JSONDecoder().decode(Transcript.self, from: JSONEncoder().encode(session.transcript)); check(saved == session.transcript, "transcript saved: \(zip(saved, session.transcript).filter { $0 != $1 }.map { "\($0)\n\($1)" })")
     same(LanguageModelSession(transcript: saved).transcript.count, 7, "carried on")
+    let square = CIImage(color: .red).cropped(to: CGRect(x: 0, y: 0, width: 6, height: 4)), looking = LanguageModelSession()
+    _ = try? await looking.respond { "Look:"; Attachment(square).label("one") }
+    let seen = looking.transcript.compactMap { entry -> [Transcript.Segment]? in if case .prompt(let it) = entry { it.segments } else { nil } }.flatMap { $0 }.compactMap { segment -> Transcript.ImageAttachment? in
+      if case .attachment(let it) = segment, case .image(let image) = it.content, it.label == "one" { image } else { nil } }
+    check(seen.first.map { $0.cgImage.width == 6 && $0.cgImage.height == 4 } ?? false, "a picture of Core Image in a prompt: \(looking.transcript.count)")
     // Streams
     var counts: [Int] = [], ids = Set<GenerationID>(); let stream = session.streamResponse(to: "Plan", generating: Trip.self)
     for try await one in stream { counts.append(one.content.stops?.count ?? -1); ids.insert(one.content.id) }

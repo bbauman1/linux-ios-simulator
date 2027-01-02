@@ -161,6 +161,33 @@ open class MLFeatureValue: NSObject, NSCopying, @unchecked Sendable {
         guard let s = CGImageSourceCreateWithURL(url as NSURL, nil), let picture = CGImageSourceCreateImageAtIndex(s, 0, nil) else { throw MLModelError(.io) }
         try self.init(cgImage: picture, pixelsWide: pixelsWide, pixelsHigh: pixelsHigh, pixelFormatType: pixelFormatType, options: options)
     }
+    public convenience init(cgImage: CGImage, constraint: MLImageConstraint, options: [ImageOption: Any]? = nil) throws {
+        try self.init(cgImage: cgImage, pixelsWide: constraint.pixelsWide, pixelsHigh: constraint.pixelsHigh, pixelFormatType: constraint.pixelFormatType, options: options)
+    }
+    public convenience init(cgImage: CGImage, orientation: CGImagePropertyOrientation, constraint: MLImageConstraint, options: [ImageOption: Any]? = nil) throws {
+        try self.init(cgImage: Self.upright(cgImage, orientation), constraint: constraint, options: options)
+    }
+    public convenience init(cgImage: CGImage, orientation: CGImagePropertyOrientation, pixelsWide: Int, pixelsHigh: Int, pixelFormatType: OSType, options: [ImageOption: Any]? = nil) throws {
+        try self.init(cgImage: Self.upright(cgImage, orientation), pixelsWide: pixelsWide, pixelsHigh: pixelsHigh, pixelFormatType: pixelFormatType, options: options)
+    }
+    public convenience init(imageAt url: URL, constraint: MLImageConstraint, options: [ImageOption: Any]? = nil) throws {
+        try self.init(imageAt: url, pixelsWide: constraint.pixelsWide, pixelsHigh: constraint.pixelsHigh, pixelFormatType: constraint.pixelFormatType, options: options)
+    }
+    public convenience init(imageAt url: URL, orientation: CGImagePropertyOrientation, constraint: MLImageConstraint, options: [ImageOption: Any]? = nil) throws {
+        try self.init(imageAt: url, orientation: orientation, pixelsWide: constraint.pixelsWide, pixelsHigh: constraint.pixelsHigh, pixelFormatType: constraint.pixelFormatType, options: options)
+    }
+    public convenience init(imageAt url: URL, orientation: CGImagePropertyOrientation, pixelsWide: Int, pixelsHigh: Int, pixelFormatType: OSType, options: [ImageOption: Any]? = nil) throws {
+        guard let s = CGImageSourceCreateWithURL(url as NSURL, nil), let picture = CGImageSourceCreateImageAtIndex(s, 0, nil) else { throw MLModelError(.io) }
+        try self.init(cgImage: Self.upright(picture, orientation), pixelsWide: pixelsWide, pixelsHigh: pixelsHigh, pixelFormatType: pixelFormatType, options: options)
+    }
+    /// The picture as a person sees it, from pixels that lie the way a camera wrote them
+    private static func upright(_ picture: CGImage, _ way: CGImagePropertyOrientation) -> CGImage {
+        let w = CGFloat(picture.width), h = CGFloat(picture.height), isTurned = way.rawValue > 4, size = isTurned ? CGSize(width: h, height: w) : CGSize(width: w, height: h)
+        guard way != .up, let space = CGColorSpace(name: CGColorSpace.sRGB),
+            let c = CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return picture }
+        c.concatenate(way._upright(picture.width, picture.height))
+        c.draw(picture, in: CGRect(x: 0, y: 0, width: w, height: h)); return c.makeImage() ?? picture
+    }
     public struct ImageOption: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }; public static let cropRect = Self(rawValue: "MLFeatureValueImageOptionCropRect"), cropAndScale = Self(rawValue: "MLFeatureValueImageOptionCropAndScale") }
     open var imageBufferValue: CVPixelBuffer? { value as? CVPixelBuffer }
     open var multiArrayValue: MLMultiArray? { value as? MLMultiArray }

@@ -19,6 +19,20 @@ public macro AppEnum<T: AppSchemaEnum>(schema: T) = #externalMacro(module: "AppI
 @attached(extension, conformances: AppEnum, AssistantSchemaEnum, names: named(typeDisplayRepresentation))
 public macro AssistantEnum<T: AssistantSchemas.Enum>(schema: T) = #externalMacro(module: "AppIntentsMacros", type: "EnumMacro")
 
+// MARK: Tools
+
+/// An intent that Siri's model can call by itself, and an entity that it can fill in. Here both only say what they are for.
+public protocol ToolIntent: AppIntent {}
+public protocol GenerableEntity: TransientAppEntity {}
+public struct AppIntentTraits: OptionSet, Sendable { public let rawValue: Int; public init(rawValue: Int) { self.rawValue = rawValue }; public static let tool = Self(rawValue: 1) }
+public struct AppEntityTraits: OptionSet, Sendable { public let rawValue: Int; public init(rawValue: Int) { self.rawValue = rawValue }; public static let generable = Self(rawValue: 1) }
+@attached(extension, conformances: ToolIntent) public macro AppIntent(_ traits: AppIntentTraits) = #externalMacro(module: "AppIntentsMacros", type: "TraitMacro")
+@attached(extension, conformances: GenerableEntity) public macro AppEntity(_ traits: AppEntityTraits) = #externalMacro(module: "AppIntentsMacros", type: "TraitMacro")
+@attached(memberAttribute) @attached(extension, conformances: ToolIntent, AppIntent, AssistantSchemaIntent, ShowInAppSearchResultsIntent, OpenIntent, DeleteIntent, AudioPlaybackIntent, names: named(title))
+public macro AppIntent<T: AppSchemaIntent>(_ traits: AppIntentTraits, schema: T) = #externalMacro(module: "AppIntentsMacros", type: "IntentMacro")
+@attached(memberAttribute) @attached(extension, conformances: GenerableEntity, AppEntity, AssistantSchemaEntity, names: named(typeDisplayRepresentation))
+public macro AppEntity<T: AppSchemaEntity>(_ traits: AppEntityTraits, schema: T) = #externalMacro(module: "AppIntentsMacros", type: "EntityMacro")
+
 @attached(extension, conformances: AppUnionValue, names: named(Cases), named(_case)) public macro UnionValue() = #externalMacro(module: "AppIntentsMacros", type: "UnionMacro")
 
 extension AppUnionValue {

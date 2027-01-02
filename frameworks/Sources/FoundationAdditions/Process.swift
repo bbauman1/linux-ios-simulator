@@ -70,3 +70,11 @@ extension DispatchSourceMemoryPressure {
   public var data: DispatchSource.MemoryPressureEvent { .init(rawValue: (self as any DispatchSourceProtocol).data) }
   public var mask: DispatchSource.MemoryPressureEvent { .all }
 }
+#if !SIM_OBJC_RUNTIME
+extension Unmanaged {
+  /// Given back when the main thread has finished what it is doing, as with Apple's pools.
+  public func autorelease() -> Unmanaged<Instance> {
+    nonisolated(unsafe) let held = self; DispatchQueue.main.async { held.release() }; return self
+  }
+}
+#endif

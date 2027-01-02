@@ -162,7 +162,8 @@ and relative paths are relative to the file. `Sources/SimBuildCore/Toolchain.swi
   `canImport(Darwin)`, and would take their Apple branch if every target could find it.
 - `linuxPackages`: packages to build the way they are built for Linux, by name in lowercase. They get Linux's answers to `#if`
   and none of the simulator's modules or headers. Use it for packages that support Linux and rely on parts of Apple's systems that the
-  simulator lacks, such as `swift-numerics`.
+  simulator lacks, such as `swift-numerics`. One that depends on `swift-crypto`, such as `vapor`, still finds the simulator's modules,
+  because that package takes CryptoKit there.
 - `linuxPackageModulePaths`: module folders for single packages of `linuxPackages`, by package name, as in
   `{ "grdb.swift": ["modules/combine"] }`. GRDB offers publishers when it can import Combine, and is otherwise built for Linux.
 - `pluralStrings`: set to false when Foundation cannot read `.stringsdict` files. String catalogs are then built with only

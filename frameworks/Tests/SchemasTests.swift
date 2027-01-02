@@ -17,6 +17,18 @@ struct AlbumQuery: EntityQuery {
   case vivid, noir
   static let caseDisplayRepresentations: [Self: DisplayRepresentation] = [.vivid: "Vivid", .noir: "Noir"]
 }
+@AppEntity(.generable) struct FlightSearch: TransientAppEntity {
+  static let typeDisplayRepresentation: TypeDisplayRepresentation = "Flight Search"
+  @Property(title: "Origin", description: "Code of the airport") var origin: String
+  init() {}
+  var displayRepresentation: DisplayRepresentation { "\(origin)" }
+}
+@AppIntent(.tool) struct FindFlights: AppIntent {
+  static let title: LocalizedStringResource = "Find Flights"
+  @Parameter(title: "Search", description: "The route") var search: FlightSearch
+  func perform() async throws -> some IntentResult { .result() }
+}
+@AppIntent([.tool], schema: .photos.openAlbum) struct OpenTripIntent: OpenIntent { var target: AlbumEntity; func perform() async throws -> some IntentResult { .result() } }
 @AppIntent(schema: .photos.openAlbum) struct OpenAlbumIntent: OpenIntent {
   var target: AlbumEntity
   @MainActor static var opened = ""
@@ -27,6 +39,8 @@ struct AlbumQuery: EntityQuery {
   var filter: FilterType
   func perform() async throws -> some IntentResult & ReturnsValue<String> { .result(value: filter.rawValue) }
 }
+/// Its parameter has the name of what an intent is called.
+@AppIntent(.tool, schema: .journal.createEntry) struct LogMealIntent { var title: String?; var entryDate: Date?; func perform() async throws -> some IntentResult { .result() } }
 @UnionValue enum Found { case album(AlbumEntity), text(String) }
 
 struct Recipe: IndexedEntity {
@@ -73,6 +87,7 @@ struct Recipes: EntityQuery { func entities(for ids: [Int]) async throws -> [Rec
     try await index.deleteAppEntities(identifiedBy: [1], ofType: Recipe.self); same(try await find("creator == 'Ada'"), [], "deleted")
     same(try await find("creator == 'Bo'"), ["2"], "the other stays"); try await index.deleteAppEntities(ofType: Recipe.self); same(try await find("creator == 'Bo'"), [], "all deleted")
     same(AppSchema(.photos.openAlbum as _AppSchemaIntent)._schema, "photos.openAlbum", "a schema knows its name")
+    check(FindFlights() as Any is any ToolIntent && OpenTripIntent.self as Any is any ToolIntent.Type && FlightSearch() as Any is any GenerableEntity && !(OpenAlbumIntent.self as Any is any ToolIntent.Type), "tools for Siri"); same(String(localized: LogMealIntent.title), "Log meal", "a parameter called title")
     finish("Schemas")
   }
 }

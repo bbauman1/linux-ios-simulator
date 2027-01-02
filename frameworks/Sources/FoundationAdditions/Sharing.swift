@@ -88,6 +88,26 @@ extension ObjectIdentifier {
   /// Only objects are items on Apple's systems. Strings and addresses are here too.
   @_disfavoredOverload public init(_ item: any NSItemProviderWriting) { self.init(item as AnyObject) }
 }
+#if !SIM_OBJC_RUNTIME
+extension NSUserActivity: NSItemProviderReading, NSItemProviderWriting {
+  public static var readableTypeIdentifiersForItemProvider: [String] { writableTypeIdentifiersForItemProvider }
+  public static var writableTypeIdentifiersForItemProvider: [String] { ["com.apple.foundation.useractivity"] }
+  public static func object(withItemProviderData data: Data, typeIdentifier: String) throws -> Self {
+    guard let all = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any], let type = all["type"] as? String,
+      case let new = NSUserActivity(activityType: type), let result = new as? Self else { throw NSItemProvider.problem(.unexpectedValueClassError) }
+    new.title = all["title"] as? String; new.userInfo = all["info"] as? [String: Any]; new.webpageURL = (all["page"] as? String).flatMap { URL(string: $0) }
+    new.targetContentIdentifier = all["target"] as? String
+    return result
+  }
+  public func loadData(withTypeIdentifier type: String, forItemProviderCompletionHandler handler: @escaping @Sendable (Data?, Error?) -> Void) -> Progress? {
+    var all: [String: Any] = ["type": activityType]
+    all["title"] = title; all["page"] = webpageURL?.absoluteString; all["target"] = targetContentIdentifier
+    if let info = userInfo as? [String: Any], !info.isEmpty { all["info"] = info }
+    do { handler(try PropertyListSerialization.data(fromPropertyList: all, format: .binary, options: 0), nil) } catch { handler(nil, error) }
+    return nil
+  }
+}
+#endif
 public protocol NSItemProviderReading {
   static var readableTypeIdentifiersForItemProvider: [String] { get }
   static func object(withItemProviderData data: Data, typeIdentifier: String) throws -> Self

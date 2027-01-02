@@ -172,7 +172,7 @@ final class Store: @unchecked Sendable {
         try read { contents in
             for zone in contents.zones.values {
                 for item in zone.items.values where item.record.type == CKRecord.SystemType.share {
-                    guard let share = item.record.record as? CKShare, share.url == url else { continue }
+                    guard let share = item.record.record as? CKShare, share.url == url || share.oneTimeURL(for: url.fragment ?? "") == url else { continue }
                     return (share, zone.items.values.first { if case .reference(item.record.name, _, _, _)? = $0.record.share { true } else { false } }?.record.record)
                 }
             }

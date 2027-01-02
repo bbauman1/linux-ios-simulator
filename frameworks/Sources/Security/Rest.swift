@@ -84,19 +84,19 @@ public struct SecCSFlags: OptionSet, @unchecked Sendable {
 }
 open class SecStaticCode: NSObject, @unchecked Sendable {
 }
-public struct SecCodeSignatureFlags: RawRepresentable, Hashable, @unchecked Sendable {
+public struct SecCodeSignatureFlags: OptionSet, Hashable, @unchecked Sendable {
   public let rawValue: UInt32
   public init(rawValue: UInt32) { self.rawValue = rawValue }
-  public static let host = SecCodeSignatureFlags(rawValue: 0)
-  public static let adhoc = SecCodeSignatureFlags(rawValue: 1)
-  public static let forceHard = SecCodeSignatureFlags(rawValue: 2)
-  public static let forceKill = SecCodeSignatureFlags(rawValue: 3)
-  public static let forceExpiration = SecCodeSignatureFlags(rawValue: 4)
-  public static let enforcement = SecCodeSignatureFlags(rawValue: 5)
-  public static let libraryValidation = SecCodeSignatureFlags(rawValue: 6)
-  public static let restrict = SecCodeSignatureFlags(rawValue: 7)
-  public static let runtime = SecCodeSignatureFlags(rawValue: 8)
-  public static let linkerSigned = SecCodeSignatureFlags(rawValue: 9)
+  public static let host = SecCodeSignatureFlags(rawValue: 1)
+  public static let adhoc = SecCodeSignatureFlags(rawValue: 2)
+  public static let forceHard = SecCodeSignatureFlags(rawValue: 0x100)
+  public static let forceKill = SecCodeSignatureFlags(rawValue: 0x200)
+  public static let forceExpiration = SecCodeSignatureFlags(rawValue: 0x400)
+  public static let enforcement = SecCodeSignatureFlags(rawValue: 0x1000)
+  public static let libraryValidation = SecCodeSignatureFlags(rawValue: 0x2000)
+  public static let restrict = SecCodeSignatureFlags(rawValue: 0x800)
+  public static let runtime = SecCodeSignatureFlags(rawValue: 0x10000)
+  public static let linkerSigned = SecCodeSignatureFlags(rawValue: 0x20000)
 }
 public enum SecCSDigestAlgorithm: UInt32, Sendable {
   case codeSignatureHashSHA1
@@ -117,14 +117,14 @@ public enum SecRequirementType: UInt32, Sendable {
   case invalidRequirementType
   public static var requirementTypeCount: SecRequirementType { .hostRequirementType }
 }
-public struct SecCodeStatus: RawRepresentable, Hashable, @unchecked Sendable {
+public struct SecCodeStatus: OptionSet, Hashable, @unchecked Sendable {
   public let rawValue: UInt32
   public init(rawValue: UInt32) { self.rawValue = rawValue }
-  public static let valid = SecCodeStatus(rawValue: 0)
-  public static let hard = SecCodeStatus(rawValue: 1)
-  public static let kill = SecCodeStatus(rawValue: 2)
-  public static let debugged = SecCodeStatus(rawValue: 3)
-  public static let platform = SecCodeStatus(rawValue: 4)
+  public static let valid = SecCodeStatus(rawValue: 1)
+  public static let hard = SecCodeStatus(rawValue: 0x100)
+  public static let kill = SecCodeStatus(rawValue: 0x200)
+  public static let debugged = SecCodeStatus(rawValue: 0x10000000)
+  public static let platform = SecCodeStatus(rawValue: 0x4000000)
 }
 open class SecTask: NSObject, @unchecked Sendable {
 }
@@ -222,16 +222,16 @@ public enum SecQWACTLSBindingError: CFIndex, Swift.Error, Sendable {
   case signature
   case unavailable
 }
-public struct CMSSignedAttributes: RawRepresentable, Hashable, @unchecked Sendable {
+public struct CMSSignedAttributes: OptionSet, Hashable, @unchecked Sendable {
   public let rawValue: UInt32
   public init(rawValue: UInt32) { self.rawValue = rawValue }
-  public static let attrSmimeCapabilities = CMSSignedAttributes(rawValue: 0)
-  public static let attrSmimeEncryptionKeyPrefs = CMSSignedAttributes(rawValue: 1)
-  public static let attrSmimeMSEncryptionKeyPrefs = CMSSignedAttributes(rawValue: 2)
-  public static let attrSigningTime = CMSSignedAttributes(rawValue: 3)
-  public static let attrAppleCodesigningHashAgility = CMSSignedAttributes(rawValue: 4)
-  public static let attrAppleCodesigningHashAgilityV2 = CMSSignedAttributes(rawValue: 5)
-  public static let attrAppleExpirationTime = CMSSignedAttributes(rawValue: 6)
+  public static let attrSmimeCapabilities = CMSSignedAttributes(rawValue: 1)
+  public static let attrSmimeEncryptionKeyPrefs = CMSSignedAttributes(rawValue: 2)
+  public static let attrSmimeMSEncryptionKeyPrefs = CMSSignedAttributes(rawValue: 4)
+  public static let attrSigningTime = CMSSignedAttributes(rawValue: 8)
+  public static let attrAppleCodesigningHashAgility = CMSSignedAttributes(rawValue: 16)
+  public static let attrAppleCodesigningHashAgilityV2 = CMSSignedAttributes(rawValue: 32)
+  public static let attrAppleExpirationTime = CMSSignedAttributes(rawValue: 64)
 }
 public enum CMSCertificateChainMode: UInt32, Sendable {
   case none

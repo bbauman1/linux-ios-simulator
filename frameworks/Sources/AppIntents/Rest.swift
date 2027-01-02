@@ -962,24 +962,10 @@ extension AudioContext { public struct WorkoutIntensityLevel: OptionSet, @unchec
   public static let low = WorkoutIntensityLevel(rawValue: 1 << 1)
   public static let medium = WorkoutIntensityLevel(rawValue: 1 << 2)
 } }
-public struct AppIntentTraits: @unchecked Sendable {
-  private var _which = ""
-  public static var tool: AppIntentTraits { var it = AppIntentTraits(); it._which = "tool"; return it }
-  init() {}
-}
 public struct IntentVisibility: @unchecked Sendable {
   private var _which = ""
   public static var `default`: IntentVisibility { var it = IntentVisibility(); it._which = "default"; return it }
   public static var `internal`: IntentVisibility { var it = IntentVisibility(); it._which = "internal"; return it }
-  init() {}
-}
-public protocol ToolIntent: AppIntent {
-}
-public protocol GenerableEntity: TransientAppEntity {
-}
-public struct AppEntityTraits: @unchecked Sendable {
-  private var _which = ""
-  public static var generable: AppEntityTraits { var it = AppEntityTraits(); it._which = "generable"; return it }
   init() {}
 }
 public protocol UITableViewAppIntentsDataSource {

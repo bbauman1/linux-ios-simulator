@@ -24,14 +24,14 @@ open class AVViewport: NSObject, @unchecked Sendable {
 open class AVPortalViewport: NSObject, @unchecked Sendable {
   open var aspectRatio: Double? = nil
 }
-public struct AVVideoFrameAnalysisType: RawRepresentable, Hashable, @unchecked Sendable {
+public struct AVVideoFrameAnalysisType: OptionSet, Hashable, @unchecked Sendable {
   public let rawValue: UInt
   public init(rawValue: UInt) { self.rawValue = rawValue }
-  public static let `default` = AVVideoFrameAnalysisType(rawValue: 0)
-  public static let text = AVVideoFrameAnalysisType(rawValue: 1)
-  public static let subject = AVVideoFrameAnalysisType(rawValue: 2)
-  public static let visualSearch = AVVideoFrameAnalysisType(rawValue: 3)
-  public static let machineReadableCode = AVVideoFrameAnalysisType(rawValue: 4)
+  public static let `default` = AVVideoFrameAnalysisType(rawValue: 1)
+  public static let text = AVVideoFrameAnalysisType(rawValue: 2)
+  public static let subject = AVVideoFrameAnalysisType(rawValue: 4)
+  public static let visualSearch = AVVideoFrameAnalysisType(rawValue: 8)
+  public static let machineReadableCode = AVVideoFrameAnalysisType(rawValue: 16)
 }
 extension AVPlaybackSpeed {
 }

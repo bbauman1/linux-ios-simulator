@@ -71,6 +71,8 @@ public final class CIImage: NSObject, NSCopying, @unchecked Sendable {
   /// The same row by row, so that several changes of colors go over the pixels once
   let lines: (Area) -> Line
   public private(set) var cgImage: CGImage?
+  /// The picture that this one is, without any filter, and how its pixels lie
+  private var written: (picture: CGImage, way: CGImagePropertyOrientation)?
   public internal(set) var pixelBuffer: CVPixelBuffer?
   var texture: AnyObject?
   public private(set) var properties: [String: Any] = [:]
@@ -95,7 +97,7 @@ public final class CIImage: NSObject, NSCopying, @unchecked Sendable {
       return bytes
     }
     self.init(width: w, height: h) { cache.value }
-    self.cgImage = cgImage
+    self.cgImage = cgImage; written = (cgImage, .up)
   }
   /// From rows of red, green, blue and alpha in sRGB, the top one first
   convenience init(width w: Int, height h: Int, _ read: @escaping () -> [UInt8]) {
@@ -184,7 +186,18 @@ public final class CIImage: NSObject, NSCopying, @unchecked Sendable {
   public func transformed(by matrix: CGAffineTransform, highQualityDownsample: Bool) -> CIImage { transformed(by: matrix) }
   public func samplingNearest() -> CIImage { let other = CIImage(extent, render); other.keepsSquares = true; return other }
   public func samplingLinear() -> CIImage { self }
-  public func oriented(_ orientation: CGImagePropertyOrientation) -> CIImage { transformed(by: orientationTransform(for: orientation)) }
+  public func oriented(_ orientation: CGImagePropertyOrientation) -> CIImage {
+    if orientation == .up { return self }
+    let out = transformed(by: orientationTransform(for: orientation)); if let cgImage { out.written = (cgImage, orientation) }
+    return out
+  }
+  /// Draws the picture over a whole context, without the way through linear light. Not for one that a filter changed: then nothing happens.
+  public func _drawWritten(in c: CGContext) -> Bool {
+    guard let (picture, way) = written else { return false }
+    c.saveGState(); defer { c.restoreGState() }
+    c.scaleBy(x: CGFloat(c.width) / extent.width, y: CGFloat(c.height) / extent.height); c.concatenate(way._upright(picture.width, picture.height))
+    c.draw(picture, in: CGRect(x: 0, y: 0, width: picture.width, height: picture.height)); return true
+  }
   public func oriented(forExifOrientation orientation: Int32) -> CIImage { oriented(CGImagePropertyOrientation(rawValue: UInt32(orientation)) ?? .up) }
   public func orientationTransform(for orientation: CGImagePropertyOrientation) -> CGAffineTransform {
     let w = extent.width, h = extent.height
@@ -363,6 +376,8 @@ public final class CIContext: NSObject, @unchecked Sendable {
   public func createCGImage(_ image: CIImage, from rect: CGRect) -> CGImage? {
     let area = Area(rect)
     guard area.width > 0, area.height > 0, area.width <= 32768, area.height <= 32768 else { return nil }
+    if !plain, !plainOutput, rect == image.extent, let space = CGColorSpace(name: CGColorSpace.sRGB),
+      let c = CGContext(data: nil, width: area.width, height: area.height, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue), image._drawWritten(in: c) { return c.makeImage() }
     let line = lines(image, area), plain = plain, count = area.width * area.height * 4
     let bytes = [UInt8](unsafeUninitializedCapacity: count) { bytes, made in
       made = count; let start = bytes.baseAddress!

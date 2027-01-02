@@ -18,9 +18,13 @@ private func isPlainVariable(_ member: some DeclSyntaxProtocol) -> String? {
 private func declares(_ name: String, _ group: some DeclGroupSyntax) -> Bool {
   group.memberBlock.members.contains { $0.decl.as(VariableDeclSyntax.self)?.bindings.contains { $0.pattern.trimmedDescription == name } ?? false }
 }
+/// An intent can have a parameter with the name of something that the protocol wants of the type.
+private func declaresForType(_ name: String, _ group: some DeclGroupSyntax) -> Bool {
+  group.memberBlock.members.contains { $0.decl.as(VariableDeclSyntax.self).map { v in v.modifiers.contains { $0.name.text == "static" } && v.bindings.contains { $0.pattern.trimmedDescription == name } } ?? false }
+}
 private func access(_ group: some DeclGroupSyntax) -> String { group.modifiers.contains { ["public", "open"].contains($0.name.text) } ? "public " : "" }
 /// ".photos.openAlbum" of `(schema: .photos.openAlbum)`
-private func schema(_ node: AttributeSyntax) -> String { node.arguments?.as(LabeledExprListSyntax.self)?.first?.expression.trimmedDescription ?? "" }
+private func schema(_ node: AttributeSyntax) -> String { node.arguments?.as(LabeledExprListSyntax.self)?.first { $0.label?.text == "schema" }?.expression.trimmedDescription ?? "" }
 
 public struct IntentMacro: MemberAttributeMacro, ExtensionMacro {
   public static func expansion(of node: AttributeSyntax, attachedTo declaration: some DeclGroupSyntax, providingAttributesFor member: some DeclSyntaxProtocol, in context: some MacroExpansionContext) throws -> [AttributeSyntax] {
@@ -29,14 +33,20 @@ public struct IntentMacro: MemberAttributeMacro, ExtensionMacro {
   public static func expansion(of node: AttributeSyntax, attachedTo declaration: some DeclGroupSyntax, providingExtensionsOf type: some TypeSyntaxProtocol, conformingTo protocols: [TypeSyntax], in context: some MacroExpansionContext) throws -> [ExtensionDeclSyntax] {
     let schema = schema(node), action = schema.split(separator: ".").last.map(String.init) ?? "", missing = protocols.map(\.trimmedDescription)
     // Only what every intent is, and what the schema itself says.
-    var wanted: Set<String> = ["AppIntent", "AssistantSchemaIntent"]
+    var wanted: Set<String> = ["AppIntent", "AssistantSchemaIntent", "ToolIntent"]
     if schema.hasPrefix(".system.search") { wanted.insert("ShowInAppSearchResultsIntent") }
     if action.hasPrefix("open"), declares("target", declaration) { wanted.insert("OpenIntent") }
     if action.hasPrefix("delete"), declares("entities", declaration) { wanted.insert("DeleteIntent") }
     if action.hasPrefix("play") { wanted.insert("AudioPlaybackIntent") }
     let list = missing.filter { wanted.contains(String($0.split(separator: ".").last ?? "")) }
-    let title = declares("title", declaration) ? "" : "\(access(declaration))static var title: AppIntents.LocalizedStringResource { \"\(words(type.trimmedDescription.split(separator: ".").last.map(String.init) ?? "", without: "Intent"))\" }"
+    let title = declaresForType("title", declaration) ? "" : "\(access(declaration))static var title: AppIntents.LocalizedStringResource { \"\(words(type.trimmedDescription.split(separator: ".").last.map(String.init) ?? "", without: "Intent"))\" }"
     return [try ExtensionDeclSyntax("extension \(type.trimmed)\(raw: list.isEmpty ? "" : ": " + list.joined(separator: ", ")) { \(raw: title) }")]
+  }
+}
+/// `.tool` and `.generable` on a type that is an intent or an entity already
+public struct TraitMacro: ExtensionMacro {
+  public static func expansion(of node: AttributeSyntax, attachedTo declaration: some DeclGroupSyntax, providingExtensionsOf type: some TypeSyntaxProtocol, conformingTo protocols: [TypeSyntax], in context: some MacroExpansionContext) throws -> [ExtensionDeclSyntax] {
+    protocols.isEmpty ? [] : [try ExtensionDeclSyntax("extension \(type.trimmed): \(raw: protocols.map(\.trimmedDescription).joined(separator: ", ")) {}")]
   }
 }
 public struct EntityMacro: MemberAttributeMacro, ExtensionMacro {
@@ -45,7 +55,7 @@ public struct EntityMacro: MemberAttributeMacro, ExtensionMacro {
     return ["@AppIntents.EntityProperty"]
   }
   public static func expansion(of node: AttributeSyntax, attachedTo declaration: some DeclGroupSyntax, providingExtensionsOf type: some TypeSyntaxProtocol, conformingTo protocols: [TypeSyntax], in context: some MacroExpansionContext) throws -> [ExtensionDeclSyntax] {
-    let list = protocols.map(\.trimmedDescription).filter { ["AppEntity", "AssistantSchemaEntity"].contains($0.split(separator: ".").last.map(String.init) ?? "") }
+    let list = protocols.map(\.trimmedDescription).filter { ["AppEntity", "AssistantSchemaEntity", "GenerableEntity"].contains($0.split(separator: ".").last.map(String.init) ?? "") }
     return [try named(type, list, declaration, "Entity")]
   }
 }
@@ -56,7 +66,7 @@ public struct EnumMacro: ExtensionMacro {
 }
 private func named(_ type: some TypeSyntaxProtocol, _ list: [String], _ declaration: some DeclGroupSyntax, _ ending: String) throws -> ExtensionDeclSyntax {
   let name = words(type.trimmedDescription.split(separator: ".").last.map(String.init) ?? "", without: ending)
-  let title = declares("typeDisplayRepresentation", declaration) ? "" : "\(access(declaration))static var typeDisplayRepresentation: AppIntents.TypeDisplayRepresentation { \"\(name)\" }"
+  let title = declaresForType("typeDisplayRepresentation", declaration) ? "" : "\(access(declaration))static var typeDisplayRepresentation: AppIntents.TypeDisplayRepresentation { \"\(name)\" }"
   // In a module on the main actor, the extension of a type that belongs to no actor would still be on it.
   let known = declaration.inheritanceClause?.inheritedTypes.contains { ["AppEntity", "AppEnum"].contains($0.type.trimmedDescription.split(separator: ".").last.map(String.init) ?? "") } ?? false
   let free = known || declaration.modifiers.contains { $0.name.text == "nonisolated" } ? "nonisolated " : ""

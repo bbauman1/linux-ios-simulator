@@ -309,12 +309,12 @@ open class ASPasskeyCredentialIdentity: NSObject, @unchecked Sendable {
   open var recordIdentifier: String? = nil
   public convenience init(relyingPartyIdentifier: String, userName: String, credentialID: Data, userHandle: Data, recordIdentifier: String? = nil) { self.init(); self.relyingPartyIdentifier = relyingPartyIdentifier; self.userName = userName; self.credentialID = credentialID; self.userHandle = userHandle; self.recordIdentifier = recordIdentifier }
 }
-extension ASCredentialIdentityStore { public struct IdentityTypes: RawRepresentable, Hashable, @unchecked Sendable {
+extension ASCredentialIdentityStore { public struct IdentityTypes: OptionSet, Hashable, @unchecked Sendable {
   public let rawValue: UInt
   public init(rawValue: UInt) { self.rawValue = rawValue }
   public static let passkey = IdentityTypes(rawValue: 2)
   public static let password = IdentityTypes(rawValue: 1)
-  public static let oneTimeCode = IdentityTypes(rawValue: 2)
+  public static let oneTimeCode = IdentityTypes(rawValue: 4)
 } }
 public struct ASCredentialIdentityStoreError: CustomNSError, Hashable, Sendable {
   public let code: Code; public var userInfo: [String: String] = [:]

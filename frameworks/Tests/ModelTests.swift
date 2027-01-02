@@ -1,5 +1,6 @@
 import CoreML
 import CoreVideo
+import ImageIO
 import Vision
 
 /// Writes the fields of a model file.
@@ -104,6 +105,15 @@ private func models() throws {
         do { _ = try MLModel(contentsOf: URL(fileURLWithPath: "/nowhere.mlmodelc")); check(false, "loaded") } catch { same((error as? MLModelError)?.code, .io, "no file") }
         do { _ = try await MLModel.load(contentsOf: URL(fileURLWithPath: "/proc/self/exe")); check(false, "loaded") } catch { same((error as? MLModelError)?.code, .generic, "can't run") }
         try rules(); try models()
+        // A picture that lies on its side: red at the left, as written, is on top for a person
+        let c = CGContext(data: nil, width: 40, height: 20, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        c.setFillColor(CGColor(red: 0, green: 0, blue: 1, alpha: 1)); c.fill([CGRect(x: 0, y: 0, width: 40, height: 20)]); c.setFillColor(CGColor(red: 1, green: 0, blue: 0, alpha: 1)); c.fill([CGRect(x: 0, y: 0, width: 20, height: 20)])
+        let rule = MLImageConstraint(); rule.pixelsWide = 4; rule.pixelsHigh = 8; rule.pixelFormatType = kCVPixelFormatType_32BGRA
+        for (way, top) in [(CGImagePropertyOrientation.right, 255), (.left, 0)] as [(CGImagePropertyOrientation, UInt8)] {
+            let b = try MLFeatureValue(cgImage: c.makeImage()!, orientation: way, constraint: rule).imageBufferValue!; CVPixelBufferLockBaseAddress(b, .readOnly)
+            same([CVPixelBufferGetWidth(b), CVPixelBufferGetHeight(b)], [4, 8], "the size that the model asks for")
+            same(CVPixelBufferGetBaseAddress(b)!.load(fromByteOffset: 2, as: UInt8.self), top, "turned upright")
+        }
         finish("CoreML")
     }
 }

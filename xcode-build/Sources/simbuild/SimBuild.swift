@@ -574,11 +574,12 @@ struct Tool: ParsableCommand {
         @Flag var checksMembers = false
         @Flag var isLenient = false
         @Flag var namesBindable = false
+        @Flag var asLinux = false
         @Option var module = ""
         @Argument(parsing: .postTerminator) var rewriter: [String] = []
         func run() throws {
             try ToolSteps.prepareSources(list: sources, folder: folder, overlay: overlay, outputMap: outputMap, keepConditions: keepConditions, hasDarwin: hasDarwin, hasCamera: hasCamera, separateNetworking: separateNetworking, hasUIKit: hasUIKit, checksMembers: checksMembers, isLenient: isLenient, hideDarwin: hideDarwin,
-                                         namesBindable: namesBindable, module: module, rewriter: rewriter)
+                                         namesBindable: namesBindable, asLinux: asLinux, module: module, rewriter: rewriter)
         }
     }
 

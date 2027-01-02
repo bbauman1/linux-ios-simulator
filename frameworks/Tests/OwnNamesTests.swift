@@ -62,7 +62,10 @@ open class Comparison: NSComparisonPredicate, @unchecked Sendable {}
     let progress = Progress(totalUnitCount: 4); progress.completedUnitCount = 1
     precondition(progress.localizedDescription == "25% completed" && progress.localizedAdditionalDescription == "1 of 4")
     progress.localizedDescription = "Working"; precondition(progress.localizedDescription == "Working"); progress.localizedDescription = nil; precondition(progress.localizedDescription == "25% completed")
-    print("Types of an app with Foundation's names: passed")
+    var list: UnsafeMutablePointer<ifaddrs>?; precondition(getifaddrs(&list) == 0)
+    let names = Swift.Set(sequence(first: list!, next: { $0.pointee.ifa_next }).map { String(cString: $0.pointee.ifa_name) }); Glibc.freeifaddrs(list)
+    precondition(!names.contains("en0") || (if_nametoindex("en0") > 1 && !names.contains("eth0")), "\(names)"); precondition(if_nametoindex("lo") == 1 && if_nametoindex("none") == 0)
+    print("Interfaces: \(names.sorted().joined(separator: " "))"); print("Types of an app with Foundation's names: passed")
   }
 }
 final class Hits: @unchecked Sendable { private let lock = NSLock(); private(set) var count = 0; func add() { lock.withLock { count += 1 } } }

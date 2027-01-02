@@ -281,7 +281,7 @@ public enum ToolSteps {
     /// The compiler only compiles files again that changed on disk, and does not see that the copy of another one did, as
     /// rewriting one file can depend on others. So the object file of each source with a new copy is deleted.
     public static func prepareSources(list: String, folder: String, overlay: String, outputMap: String = "", keepConditions: Bool = false, hasDarwin: Bool = true, hasCamera: Bool = false, separateNetworking: Bool = false, hasUIKit: Bool = false, checksMembers: Bool = false, isLenient: Bool = false, hideDarwin: Bool = false,
-                                      namesBindable: Bool = false, module: String = "", rewriter: [String] = []) throws {
+                                      namesBindable: Bool = false, asLinux: Bool = false, module: String = "", rewriter: [String] = []) throws {
         let paths = splitWords(readText(list) ?? "")
         var copies: [String: String] = [:]
         let hasOwnBundle = paths.contains { $0.lastPathComponent == "resource_bundle_accessor.swift" }
@@ -294,6 +294,10 @@ public enum ToolSteps {
             func keep(_ rewritten: String) {
                 let result = Result { try Files.writeIfChanged(rewritten, to: copy); return (path, copy) }
                 made.withLock { $0.append(result) }
+            }
+            if asLinux {
+                let failures = expectFailures(text)
+                return (hideApple(failures ?? text) ?? failures).map(keep) ?? ()
             }
             // The compiler answers most questions like one for iOS.
             let timers = holdTimers(text)
@@ -460,7 +464,7 @@ public enum ToolSteps {
             return text.replacing(#/(?m)^import /#, with: "import Darwin; import ", maxReplacements: 1)
         }
         if text.contains("_dyld_"), !text.contains(#/import (?:MachO|Darwin)\b/#) {
-            return text.replacing(#/(?m)^import /#, with: "import MachO; import ", maxReplacements: 1)
+            return text.replacing(#/(?m)^[ \t]*import /#, with: "import MachO; import ", maxReplacements: 1)
         }
         // Apple's AVFoundation brings the log.
         if text.contains("OSLog."), text.contains("import AVFoundation"), !text.contains(#/import (?:os|OSLog)\b/#) {
@@ -483,6 +487,7 @@ public enum ToolSteps {
     /// functions, stays as it is.
     static func showObjectiveC(_ text: String) -> String? {
         let question = "#if canImport(ObjectiveC)"
+        if let whole = expectFailures(text) { return whole }
         guard text.contains(question), !text.contains("import ObjectiveC"), !text.contains("#else"), !text.contains("import XCTest") else { return nil }
         let code = text.replacing(#/(?s)/\*.*?\*//#, with: "").split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty && !$0.hasPrefix("//") }
@@ -505,17 +510,35 @@ public enum ToolSteps {
         return result == text ? nil : result
     }
 
+    /// For a package that is built as on Linux, while the simulator's modules can be found too.
+    static func hideApple(_ text: String) -> String? {
+        let result = text.replacing(#/canImport\((?:Darwin|Network|Security|CryptoKit|CommonCrypto|os|OSLog|Combine|ObjectiveC|UIKit|SwiftUI|CoreFoundation|CoreServices|SystemConfiguration|Compression)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) }
+        return result == text ? nil : result
+    }
     /// One file of a module that needs Darwin makes it visible to the others, whose questions have to get the usual answer.
     static func hideDarwin(_ text: String) -> String? {
         guard text.contains("canImport(Darwin)"), !text.contains("import Darwin") else { return nil }
         return text.replacingOccurrences(of: "canImport(Darwin)", with: "false            ")
     }
 
+    /// The stores of older versions of The Composable Architecture, which apps use too, call this for their tests.
+    static func expectFailures(_ text: String) -> String? {
+        guard text.contains("XCTExpectFailureWithOptionsInBlock"), text.contains("#if canImport(ObjectiveC)"), !text.contains("#else") else { return nil }
+        return text + """
+
+            #if !canImport(ObjectiveC)
+            @_disfavoredOverload public func XCTExpectFailure<R>(_ failureReason: String? = nil, enabled: Bool? = nil, strict: Bool? = nil, failingBlock: () throws -> R) rethrows -> R { try failingBlock() }
+            @_disfavoredOverload public func XCTExpectFailure(_ failureReason: String? = nil, enabled: Bool? = nil, strict: Bool? = nil) {}
+            #endif
+
+            """
+    }
+
     /// Files that the compiler with interop would misread. There a module has both Darwin and Glibc once one of its files, or of its
     /// dependencies, needs Darwin, while code expects only one of them. Foundation brings Darwin along.
     static func adaptForInterop(_ text: String, hasDarwin: Bool = true) -> String? {
         let linux = hasDarwin && (text.contains("canImport(Darwin)") || text.contains(#/(?m)^\s*(?:@\w+ )?(?:public )?import (?:Foundation|UIKit|SwiftUI)\b/#)) ? text.replacing(#/canImport\((?:Glibc|Musl|Bionic)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) } : text
-        let combine = publishCombine(linux) ?? linux
+        let failures = expectFailures(linux) ?? linux, combine = publishCombine(failures) ?? failures
         let result = rewriteVersionChecks(combine, keepOpaque: true) ?? combine
         return result == text ? nil : result
     }

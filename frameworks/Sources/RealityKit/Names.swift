@@ -1022,7 +1022,7 @@ public struct AnimationState: @unchecked Sendable {
   public func storeAnimatedJoints(transforms: [Transform], jointIndex: Int) -> Bool { false }
   public func storeAnimatedValue<ValueType>(_ a: ValueType) -> Bool { false }
 }
-public struct ActionEventType: RawRepresentable, Hashable, @unchecked Sendable {
+public struct ActionEventType: OptionSet, Hashable, @unchecked Sendable {
   public let rawValue: UInt
   public init(rawValue: UInt) { self.rawValue = rawValue }
   public static let started = ActionEventType(rawValue: 1)

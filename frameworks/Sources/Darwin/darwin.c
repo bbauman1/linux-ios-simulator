@@ -6,6 +6,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <dirent.h>
+#include <sys/mman.h>
 #include <sys/resource.h>
 #include <sys/utsname.h>
 #include <unistd.h>
@@ -135,7 +137,100 @@ kern_return_t host_statistics64(host_t host, host_flavor_t flavor, host_info64_t
   memcpy(info, &result, *count * sizeof(integer_t));
   return KERN_SUCCESS;
 }
+/// The ticks of up to `most` lines of /proc/stat, which has one for all processors together and then one for each
+static long processor_ticks(unsigned int *to, long first, long most) {
+  FILE *file = fopen("/proc/stat", "re");
+  if (!file) return 0;
+  char line[512];
+  long found = 0;
+  for (long at = 0; found < most && fgets(line, sizeof line, file) && !strncmp(line, "cpu", 3); at++) {
+    unsigned long long v[8] = { 0 };   // user, nice, system, idle, waiting, interrupts, soft interrupts, stolen
+    if (at < first || sscanf(line, "%*s %llu %llu %llu %llu %llu %llu %llu %llu", v, v + 1, v + 2, v + 3, v + 4, v + 5, v + 6, v + 7) < 4) continue;
+    unsigned int *out = to + CPU_STATE_MAX * found++;
+    out[CPU_STATE_USER] = (unsigned int)v[0]; out[CPU_STATE_NICE] = (unsigned int)v[1];
+    out[CPU_STATE_SYSTEM] = (unsigned int)(v[2] + v[5] + v[6]); out[CPU_STATE_IDLE] = (unsigned int)(v[3] + v[4] + v[7]);
+  }
+  fclose(file);
+  return found;
+}
+static size_t whole_pages(vm_size_t size) { return (size + vm_page_size - 1) & ~(vm_page_size - 1); }
+kern_return_t vm_allocate(vm_map_t task, vm_address_t *address, vm_size_t size, int flags) {
+  if (task != mach_task_self_ || !address) return KERN_INVALID_ARGUMENT;
+  if (!size) { *address = 0; return KERN_SUCCESS; }
+  bool anywhere = flags & VM_FLAGS_ANYWHERE;
+  void *at = mmap(anywhere ? NULL : (void *)*address, whole_pages(size), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | (anywhere ? 0 : MAP_FIXED_NOREPLACE), -1, 0);
+  if (at == MAP_FAILED) return 3;   // KERN_NO_SPACE
+  *address = (vm_address_t)at;
+  return KERN_SUCCESS;
+}
+kern_return_t vm_deallocate(vm_map_t task, vm_address_t address, vm_size_t size) {
+  if (task != mach_task_self_) return KERN_INVALID_ARGUMENT;
+  return !size || !munmap((void *)address, whole_pages(size)) ? KERN_SUCCESS : 1;   // KERN_INVALID_ADDRESS
+}
+kern_return_t host_processor_info(host_t host, processor_flavor_t flavor, natural_t *processors, processor_info_array_t *info, mach_msg_type_number_t *count) {
+  if (host != host_port || flavor != PROCESSOR_CPU_LOAD_INFO || !processors || !info || !count) return KERN_INVALID_ARGUMENT;
+  long most = sysconf(_SC_NPROCESSORS_CONF);
+  vm_address_t room = 0;
+  if (most < 1 || vm_allocate(mach_task_self_, &room, (vm_size_t)most * sizeof(struct processor_cpu_load_info), VM_FLAGS_ANYWHERE)) return KERN_FAILURE;
+  *processors = (natural_t)processor_ticks((unsigned int *)room, 1, most);
+  *info = (processor_info_array_t)room;
+  *count = (mach_msg_type_number_t)most * CPU_STATE_MAX;   // all of it, so that the caller gives all of it back
+  return KERN_SUCCESS;
+}
+
+kern_return_t task_threads(task_inspect_t task, thread_act_array_t *threads, mach_msg_type_number_t *count) {
+  if (task != mach_task_self_ || !threads || !count) return KERN_INVALID_ARGUMENT;
+  DIR *folder = opendir("/proc/self/task");
+  if (!folder) return KERN_FAILURE;
+  long most = 0;
+  while (readdir(folder)) most++;
+  rewinddir(folder);
+  vm_address_t room = 0;
+  if (vm_allocate(mach_task_self_, &room, (vm_size_t)most * sizeof(thread_act_t), VM_FLAGS_ANYWHERE)) { closedir(folder); return KERN_FAILURE; }
+  mach_msg_type_number_t found = 0;
+  for (struct dirent *one; found < most && (one = readdir(folder));) if (one->d_name[0] != '.') ((thread_act_t *)room)[found++] = (thread_act_t)atoi(one->d_name);
+  closedir(folder);
+  *threads = (thread_act_array_t)room;
+  *count = found;
+  return KERN_SUCCESS;
+}
+kern_return_t thread_info(thread_inspect_t thread, thread_flavor_t flavor, thread_info_t info, mach_msg_type_number_t *count) {
+  if (flavor != THREAD_BASIC_INFO || !info || !count || *count < THREAD_BASIC_INFO_COUNT) return KERN_INVALID_ARGUMENT;
+  char path[64], line[1024];
+  snprintf(path, sizeof path, "/proc/self/task/%u/stat", thread);
+  if (!read_file(path, line, sizeof line)) return KERN_INVALID_ARGUMENT;
+  char *rest = strrchr(line, ')'), state;   // a name can have spaces
+  unsigned long long user, system, start;
+  if (!rest || sscanf(rest + 1, " %c %*d %*d %*d %*d %*d %*u %*u %*u %*u %*u %llu %llu %*d %*d %*d %*d %*d %*d %llu", &state, &user, &system, &start) != 4) return KERN_FAILURE;
+  // How busy it was since the last question, or since its start
+  static struct { mach_port_t thread; integer_t usage; double ticks, at; unsigned long long start; } known[256];
+  static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+  double second = (double)sysconf(_SC_CLK_TCK), ticks = (double)(user + system);
+  struct timespec time;
+  clock_gettime(CLOCK_BOOTTIME, &time);
+  double now = (double)time.tv_sec + (double)time.tv_nsec / 1e9;
+  pthread_mutex_lock(&lock);
+  __typeof__(&known[0]) last = &known[thread % 256];
+  if (last->thread != thread || last->start != start) { last->thread = thread; last->start = start; last->ticks = 0; last->at = (double)start / second; last->usage = 0; now = now > last->at + 0.01 ? now : last->at + 0.01; }
+  if (now - last->at >= 0.01) {   // the kernel counts in such steps
+    double usage = (ticks - last->ticks) / second / (now - last->at) * TH_USAGE_SCALE;
+    last->usage = (integer_t)(usage > TH_USAGE_SCALE ? TH_USAGE_SCALE : usage); last->ticks = ticks; last->at = now;
+  }
+  integer_t usage = last->usage;
+  pthread_mutex_unlock(&lock);
+#define TIME(t) { (integer_t)((double)(t) / second), (integer_t)((double)((t) % (unsigned long long)second) / second * 1e6) }
+  struct thread_basic_info result = { .user_time = TIME(user), .system_time = TIME(system), .cpu_usage = usage, .policy = 1,
+    .run_state = state == 'R' ? TH_STATE_RUNNING : state == 'D' ? TH_STATE_UNINTERRUPTIBLE : state == 'T' || state == 't' ? TH_STATE_STOPPED : TH_STATE_WAITING };
+#undef TIME
+  memcpy(info, &result, sizeof result);
+  *count = THREAD_BASIC_INFO_COUNT;
+  return KERN_SUCCESS;
+}
 kern_return_t host_statistics(host_t host, host_flavor_t flavor, host_info_t info, mach_msg_type_number_t *count) {
+  if (flavor == HOST_CPU_LOAD_INFO && host == host_port && info && count && *count >= HOST_CPU_LOAD_INFO_COUNT) {
+    *count = HOST_CPU_LOAD_INFO_COUNT;
+    return processor_ticks((unsigned int *)info, 0, 1) == 1 ? KERN_SUCCESS : KERN_FAILURE;
+  }
   if (flavor != HOST_VM_INFO || !info || !count) return KERN_INVALID_ARGUMENT;
   struct vm_statistics64 now;
   mach_msg_type_number_t all = HOST_VM_INFO64_COUNT;

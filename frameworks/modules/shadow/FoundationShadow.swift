@@ -54,6 +54,10 @@ extension DispatchQueue {
 // A number on Apple, a structure on Linux. For code that makes its own files with funopen.
 typealias fpos_t = Int64
 
+// The phone's names of the network's interfaces
+@usableFromInline nonisolated func getifaddrs(_ list: UnsafeMutablePointer<UnsafeMutablePointer<ifaddrs>?>!) -> Int32 { _getifaddrs(list) }
+@usableFromInline nonisolated func if_nametoindex(_ name: UnsafePointer<CChar>!) -> UInt32 { _if_nametoindex(name) }
+
 // Apple's headers don't say whether these can give nothing, so code uses what they give without unwrapping it.
 @usableFromInline nonisolated func localtime(_ time: UnsafePointer<time_t>!) -> UnsafeMutablePointer<tm>! { Foundation.localtime(time) }
 @usableFromInline nonisolated func gmtime(_ time: UnsafePointer<time_t>!) -> UnsafeMutablePointer<tm>! { Foundation.gmtime(time) }

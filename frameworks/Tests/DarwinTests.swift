@@ -74,6 +74,24 @@ final class Memory { var bytes: [CChar] = [], at = 0, closed = false }
     var times = task_thread_times_info(); small = mach_msg_type_number_t(MemoryLayout<task_thread_times_info>.size / 4)
     let timed = withUnsafeMutablePointer(to: &times) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(small)) { task_info(mach_task_self_, task_flavor_t(TASK_THREAD_TIMES_INFO), $0, &small) } }
     check(timed == KERN_SUCCESS && times.user_time.seconds + times.user_time.microseconds + times.system_time.microseconds > 0, "thread times")
+    // What apps that show how busy a device is ask for
+    var load = host_cpu_load_info(), loadCount = mach_msg_type_number_t(MemoryLayout<host_cpu_load_info>.size / MemoryLayout<integer_t>.size)
+    same(withUnsafeMutablePointer(to: &load) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(loadCount)) { host_statistics(mach_host_self(), HOST_CPU_LOAD_INFO, $0, &loadCount) } }, KERN_SUCCESS, "the processors together")
+    check(load.cpu_ticks.0 > 0 && load.cpu_ticks.2 > 0, "busy and idle")
+    var each: processor_info_array_t?, eachCount: mach_msg_type_number_t = 0, processors: natural_t = 0
+    same(host_processor_info(mach_host_self(), PROCESSOR_CPU_LOAD_INFO, &processors, &each, &eachCount), KERN_SUCCESS, "each processor")
+    check(Int(processors) >= ProcessInfo.processInfo.activeProcessorCount && Int(eachCount) >= Int(processors) * Int(CPU_STATE_MAX) && each![Int(CPU_STATE_IDLE)] > 0, "their ticks")
+    same(vm_deallocate(mach_task_self_, vm_address_t(bitPattern: each), vm_size_t(eachCount) * vm_size_t(MemoryLayout<integer_t>.size)), KERN_SUCCESS, "given back")
+    let busy = Thread { var n = 0.0; while !Thread.current.isCancelled { n += 1 } }; busy.start(); let from = Date(); while Date().timeIntervalSince(from) < 0.15 { usleep(10_000) }
+    var threads: thread_act_array_t?, threadCount: mach_msg_type_number_t = 0
+    same(task_threads(mach_task_self_, &threads, &threadCount), KERN_SUCCESS, "the threads"); var most: Int32 = 0, own: Int32 = -1
+    for i in 0..<Int(threadCount) {
+      var info = thread_basic_info(), n = mach_msg_type_number_t(THREAD_INFO_MAX)
+      let result = withUnsafeMutablePointer(to: &info) { $0.withMemoryRebound(to: integer_t.self, capacity: 1) { thread_info(threads![i], thread_flavor_t(THREAD_BASIC_INFO), $0, &n) } }
+      if result == KERN_SUCCESS { most = max(most, info.cpu_usage); if threads![i] == mach_thread_self() { own = info.run_state } }
+    }
+    busy.cancel(); check(threadCount >= 2 && own == TH_STATE_RUNNING && most > 100 && most <= TH_USAGE_SCALE, "a busy thread \(most) of \(threadCount)")
+    _ = vm_deallocate(mach_task_self_, vm_address_t(bitPattern: threads), vm_size_t(threadCount) * vm_size_t(MemoryLayout<thread_act_t>.size))
     var host = vm_statistics64(), hostCount = mach_msg_type_number_t(MemoryLayout<vm_statistics64>.size / 4)
     let hostResult = withUnsafeMutablePointer(to: &host) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(hostCount)) {
       host_statistics64(mach_host_self(), HOST_VM_INFO64, $0, &hostCount) } }

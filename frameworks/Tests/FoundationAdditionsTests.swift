@@ -206,6 +206,12 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     same((try await link.loadItem(forTypeIdentifier: "public.url") as? NSURL)?.absoluteString, "https://a.co", "link")
     check(wait { done in link.loadDataRepresentation(forTypeIdentifier: "public.png") { data, error in done(data == nil && error != nil) } } == true, "missing form")
     struct Place: Codable, Equatable { var id = "a", floor: Int? = 2 }
+    let plan = NSUserActivity(activityType: "plan"), carrier = NSItemProvider(); plan.title = "Trip"; plan.userInfo = ["days": 3]; carrier.registerObject(plan, visibility: .all)
+    let brought = try await withCheckedThrowingContinuation { (c: CheckedContinuation<[String], any Error>) in _ = carrier.loadObject(ofClass: NSUserActivity.self) { one, error in
+      let it = one as? NSUserActivity; c.resume(returning: [it?.activityType ?? "\(error as Any)", it?.title ?? "", "\(it?.userInfo?["days"] ?? 0)"]) } }
+    same(brought, ["plan", "Trip", "3"], "an activity is dragged along")
+    final class Kept {}; weak var watched: Kept?; do { let one = Kept(); watched = one; _ = Unmanaged.passRetained(one).autorelease() }; check(watched != nil, "autoreleased later")
+    try await Task.sleep(for: .milliseconds(20)); check(watched == nil, "and then freed")
     let visit = NSUserActivity(activityType: "visit"); try? visit.setTypedPayload(Place())
     check((try? visit.typedPayload(Place.self)) == Place() && visit.userInfo?["id"] as? String == "a" && (try? visit.setTypedPayload([1])) == nil, "a payload with a type")
     let address = URL(string: "https://me@www.a.co:8080/b?c=d#e")!

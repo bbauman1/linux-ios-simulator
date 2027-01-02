@@ -147,7 +147,65 @@ struct vm_statistics {
 };
 typedef struct vm_statistics vm_statistics_data_t;
 #define HOST_VM_INFO_COUNT ((mach_msg_type_number_t)(sizeof(vm_statistics_data_t) / sizeof(integer_t)))
+#define HOST_CPU_LOAD_INFO 3
+#define CPU_STATE_USER 0
+#define CPU_STATE_SYSTEM 1
+#define CPU_STATE_IDLE 2
+#define CPU_STATE_NICE 3
+#define CPU_STATE_MAX 4
+/// Hundredths of a second since the start, as /proc/stat counts them
+struct host_cpu_load_info { natural_t cpu_ticks[CPU_STATE_MAX]; };
+typedef struct host_cpu_load_info host_cpu_load_info_data_t;
+typedef struct host_cpu_load_info *host_cpu_load_info_t;
+#define HOST_CPU_LOAD_INFO_COUNT ((mach_msg_type_number_t)(sizeof(host_cpu_load_info_data_t) / sizeof(integer_t)))
+// HOST_VM_INFO and HOST_CPU_LOAD_INFO
 kern_return_t host_statistics(host_t host, host_flavor_t flavor, host_info_t info, mach_msg_type_number_t *count);
+
+typedef int processor_flavor_t;
+typedef integer_t *processor_info_array_t;
+#define PROCESSOR_CPU_LOAD_INFO 2
+struct processor_cpu_load_info { unsigned int cpu_ticks[CPU_STATE_MAX]; };
+typedef struct processor_cpu_load_info processor_cpu_load_info_data_t;
+typedef struct processor_cpu_load_info *processor_cpu_load_info_t;
+/// Only PROCESSOR_CPU_LOAD_INFO. The caller gives the list back with vm_deallocate.
+kern_return_t host_processor_info(host_t host, processor_flavor_t flavor, natural_t *processors, processor_info_array_t *info, mach_msg_type_number_t *count);
+
+// Memory in whole pages
+typedef task_t vm_map_t;
+#define VM_FLAGS_FIXED 0
+#define VM_FLAGS_ANYWHERE 1
+kern_return_t vm_allocate(vm_map_t task, vm_address_t *address, vm_size_t size, int flags);
+kern_return_t vm_deallocate(vm_map_t task, vm_address_t address, vm_size_t size);
+
+// Threads. Their ports are Linux's numbers.
+typedef task_t task_inspect_t;
+typedef thread_act_t *thread_act_array_t;
+typedef thread_act_t *thread_array_t;
+typedef thread_act_t thread_inspect_t;
+typedef natural_t thread_flavor_t;
+typedef integer_t *thread_info_t;
+typedef integer_t policy_t;
+#define THREAD_INFO_MAX 32
+#define THREAD_BASIC_INFO 3
+#define TH_USAGE_SCALE 1000
+#define TH_STATE_RUNNING 1
+#define TH_STATE_STOPPED 2
+#define TH_STATE_WAITING 3
+#define TH_STATE_UNINTERRUPTIBLE 4
+#define TH_STATE_HALTED 5
+#define TH_FLAGS_SWAPPED 1
+#define TH_FLAGS_IDLE 2
+struct thread_basic_info {
+  time_value_t user_time, system_time;
+  integer_t cpu_usage;   // of TH_USAGE_SCALE, since the thread was last asked about
+  policy_t policy;
+  integer_t run_state, flags, suspend_count, sleep_time;
+};
+typedef struct thread_basic_info thread_basic_info_data_t;
+typedef struct thread_basic_info *thread_basic_info_t;
+#define THREAD_BASIC_INFO_COUNT ((mach_msg_type_number_t)(sizeof(thread_basic_info_data_t) / sizeof(natural_t)))
+kern_return_t task_threads(task_inspect_t task, thread_act_array_t *threads, mach_msg_type_number_t *count);
+kern_return_t thread_info(thread_inspect_t thread, thread_flavor_t flavor, thread_info_t info, mach_msg_type_number_t *count);
 
 // MARK: sysctl
 #define CTL_KERN 1
