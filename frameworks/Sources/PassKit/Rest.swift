@@ -181,6 +181,8 @@ public struct PKDisbursementError: CustomNSError, Hashable, Sendable {
   public static var unsupportedCardError: PKDisbursementError.Code { .unsupportedCardError }
 }
 extension PKDisbursementError { public enum Code: Int, Sendable {
+  /// `catch PKDisbursementError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? PKDisbursementError)?.code == code }
   case recipientContactInvalidError = 2
   case unsupportedCardError = 1
   case unknownError = -1
@@ -204,6 +206,8 @@ public struct PKPaymentError: CustomNSError, Hashable, Sendable {
   public static var unknownError: PKPaymentError.Code { .unknownError }
 }
 extension PKPaymentError { public enum Code: Int, Sendable {
+  /// `catch PKPaymentError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? PKPaymentError)?.code == code }
   case couponCodeExpiredError = 5
   case couponCodeInvalidError = 4
   case billingContactInvalidError = 2
@@ -660,6 +664,8 @@ public struct PKAddSecureElementPassError: CustomNSError, Hashable, Sendable {
   public static var osVersionNotSupportedError: PKAddSecureElementPassError.Code { .osVersionNotSupportedError }
 }
 extension PKAddSecureElementPassError { public enum Code: Int, Sendable {
+  /// `catch PKAddSecureElementPassError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? PKAddSecureElementPassError)?.code == code }
   case deviceNotReadyError = 5
   case deviceNotSupportedError = 4
   case genericError = 0
@@ -686,6 +692,8 @@ public struct PKIdentityError: CustomNSError, Hashable, Sendable {
   public static var regionNotSupported: PKIdentityError.Code { .regionNotSupported }
 }
 extension PKIdentityError { public enum Code: Int, Sendable {
+  /// `catch PKIdentityError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? PKIdentityError)?.code == code }
   case cancelled = 2
   case invalidElement = 7
   case invalidNonce = 6
@@ -706,6 +714,8 @@ public struct PKShareSecureElementPassError: CustomNSError, Hashable, Sendable {
   public static var unknownError: PKShareSecureElementPassError.Code { .unknownError }
 }
 extension PKShareSecureElementPassError { public enum Code: Int, Sendable {
+  /// `catch PKShareSecureElementPassError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? PKShareSecureElementPassError)?.code == code }
   case setupError = 1
   case unknownError = 0
 } }

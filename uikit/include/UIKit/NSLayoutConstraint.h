@@ -41,6 +41,8 @@ UIKIT_EXTERN NSDictionary<NSString *, id> *_NSDictionaryOfVariableBindings(NSStr
 @property(nonatomic, readonly) NSLayoutRelation relation;
 @property(nonatomic, getter=isActive) BOOL active;
 @property(nullable, nonatomic, copy) NSString *identifier;
+/// Kept for archives: whether a view that is saved takes the constraint along.
+@property(nonatomic) BOOL shouldBeArchived;
 @end
 
 @interface NSLayoutConstraint (SIMVisualFormat)

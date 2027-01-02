@@ -28,6 +28,8 @@ public struct EABluetoothAccessoryPickerError: CustomNSError, Hashable, Sendable
   public static var resultNotFound: EABluetoothAccessoryPickerError.Code { .resultNotFound }
 }
 extension EABluetoothAccessoryPickerError { public enum Code: Int, Sendable {
+  /// `catch EABluetoothAccessoryPickerError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? EABluetoothAccessoryPickerError)?.code == code }
   case alreadyConnected
   case resultNotFound
   case resultCancelled
