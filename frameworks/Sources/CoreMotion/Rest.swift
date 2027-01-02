@@ -16,12 +16,6 @@ extension CMMotionManager {
 }
 public protocol CMBodyIdentifiable: NSObjectProtocol {
 }
-extension CMCalibratedMagneticField {
-  public init(field: CMMagneticField, accuracy: CMMagneticFieldCalibrationAccuracy) { self.field = field; self.accuracy = accuracy }
-}
-extension CMRotationMatrix {
-  public init(m11: Double, m12: Double, m13: Double, m21: Double, m22: Double, m23: Double, m31: Double, m32: Double, m33: Double) { self.m11 = m11; self.m12 = m12; self.m13 = m13; self.m21 = m21; self.m22 = m22; self.m23 = m23; self.m31 = m31; self.m32 = m32; self.m33 = m33 }
-}
 open class CMHeadphoneMotionManager: NSObject, @unchecked Sendable {
   open var isDeviceMotionAvailable: Bool = false
   open var isDeviceMotionActive: Bool = false

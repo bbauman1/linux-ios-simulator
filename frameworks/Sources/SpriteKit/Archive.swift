@@ -5,8 +5,9 @@ import UIKit
 /// the binary property list itself and picks out the values that it understands.
 final class SceneArchive {
   enum Value { case null, flag(Bool), int(Int), real(Double), string(String), data([UInt8]), list([Value]), map([String: Value]), ref(Int) }
-  struct Object {
+  final class Object: NSObject {
     let archive: SceneArchive, map: [String: Value]
+    init(archive: SceneArchive, map: [String: Value]) { (self.archive, self.map) = (archive, map) }
     func value(_ key: String) -> Value? { map[key].map { archive.resolved($0) } }
     var className: String { if case .map(let c)? = value("$class"), case .string(let name)? = c["$classname"].map({ archive.resolved($0) }) { return name }; return "" }
     func object(_ key: String) -> Object? { value(key).flatMap { archive.object($0) } }
