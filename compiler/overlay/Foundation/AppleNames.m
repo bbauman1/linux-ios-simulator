@@ -341,3 +341,54 @@ __attribute__((constructor)) static void SIMDefaultBehavior(void) {
   m = class_getInstanceMethod(c, rounded); NSDecimalNumber *(*wasRounded)(id, SEL, id) = (void *)method_getImplementation(m);
   method_setImplementation(m, imp_implementationWithBlock(^NSDecimalNumber *(NSDecimalNumber *me, id behavior) { return wasRounded(me, rounded, behavior ?: NSDecimalNumber.defaultBehavior); }));
 }
+
+// Settings with a suite name. GNUstep keeps an app's values under its bundle identifier, but packages up to compiler-3 look for those of
+// a suite, and for domains by name, under the name of the program. So values that were saved could not be read, and resetting did nothing.
+static NSMutableDictionary<NSString *, NSUserDefaults *> *SIMSuites;
+static _Thread_local int SIMCollecting;  // GNUstep asks for domains itself while it sets a search list or collects values
+static NSUserDefaults *SIMOwnerOfDomain(NSUserDefaults *me, NSString *name) {
+  if (SIMCollecting) return nil;
+  NSString *app = NSBundle.mainBundle.bundleIdentifier;
+  if (!app || !name || [app isEqual:NSProcessInfo.processInfo.processName] || ![me.searchList containsObject:NSRegistrationDomain]) return nil;  // the last one while GNUstep sets them up
+  @synchronized (NSUserDefaults.class) { if (SIMSuites[name]) return SIMSuites[name]; }
+  return [name isEqual:app] ? NSUserDefaults.standardUserDefaults : nil;
+}
+static NSDictionary *SIMOwnValues(NSUserDefaults *of) {
+  @synchronized (of) {
+    SIMCollecting++;
+    NSArray *places = of.searchList; of.searchList = @[NSBundle.mainBundle.bundleIdentifier];
+    NSDictionary *values = [of.dictionaryRepresentation copy]; of.searchList = places;
+    SIMCollecting--; return values;
+  }
+}
+@implementation NSUserDefaults (SIMSuites)
+- (instancetype)initSIMSuite:(NSString *)name {
+  self = [self initSIMSuite:name];  // GNUstep's, once they have changed places
+  NSString *app = NSBundle.mainBundle.bundleIdentifier;
+  if (!self || !name) return self;
+  if (app && ![self.searchList containsObject:app]) { SIMCollecting++; self.searchList = @[NSArgumentDomain, app, NSGlobalDomain, NSRegistrationDomain]; SIMCollecting--; }
+  SIMCollecting++; [self synchronize]; SIMCollecting--;  // GNUstep's suites only read their file at the first of these
+  @synchronized (NSUserDefaults.class) { if (!SIMSuites) SIMSuites = [NSMutableDictionary new]; SIMSuites[name] = self; }
+  return self;
+}
+@end
+__attribute__((constructor)) static void SIMSuiteDefaults(void) {
+  Class c = NSUserDefaults.class; SEL get = @selector(persistentDomainForName:), set = @selector(setPersistentDomain:forName:), clear = @selector(removePersistentDomainForName:);
+  method_exchangeImplementations(class_getInstanceMethod(c, @selector(initWithSuiteName:)), class_getInstanceMethod(c, @selector(initSIMSuite:)));
+  Method m = class_getInstanceMethod(c, get); NSDictionary *(*wasGet)(id, SEL, id) = (void *)method_getImplementation(m);
+  method_setImplementation(m, imp_implementationWithBlock(^NSDictionary *(NSUserDefaults *me, NSString *name) {
+    NSUserDefaults *owner = SIMOwnerOfDomain(me, name); if (!owner) return wasGet(me, get, name);
+    NSDictionary *values = SIMOwnValues(owner); return values.count ? values : nil;
+  }));
+  m = class_getInstanceMethod(c, clear); void (*wasClear)(id, SEL, id) = (void *)method_getImplementation(m);
+  method_setImplementation(m, imp_implementationWithBlock(^(NSUserDefaults *me, NSString *name) {
+    NSUserDefaults *owner = SIMOwnerOfDomain(me, name); if (!owner) { wasClear(me, clear, name); return; }
+    for (NSString *key in SIMOwnValues(owner)) [owner removeObjectForKey:key];
+  }));
+  m = class_getInstanceMethod(c, set); void (*wasSet)(id, SEL, id, id) = (void *)method_getImplementation(m);
+  method_setImplementation(m, imp_implementationWithBlock(^(NSUserDefaults *me, NSDictionary *values, NSString *name) {
+    NSUserDefaults *owner = SIMOwnerOfDomain(me, name); if (!owner) { wasSet(me, set, values, name); return; }
+    for (NSString *key in SIMOwnValues(owner)) if (!values[key]) [owner removeObjectForKey:key];
+    for (NSString *key in values) [owner setObject:values[key] forKey:key];
+  }));
+}
