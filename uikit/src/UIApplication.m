@@ -1356,7 +1356,9 @@ NSDictionary *SIMHostFindElement(NSString *s) {
 }
 
 // Schemes and tests choose the language with AppleLanguages; Foundation reads NSLanguages.
+void SIMFindGNUstep(void);
 __attribute__((constructor)) static void CopyLanguages(void) {
+  SIMFindGNUstep();
   @autoreleasepool {
     NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
     id wanted = [[d volatileDomainForName:NSArgumentDomain] objectForKey:@"AppleLanguages"];
@@ -1384,6 +1386,7 @@ int UIApplicationMain(int argc, char **argv, NSString *principal, NSString *dele
 __attribute__((constructor)) void SIMReadTimeZone(void) {
   const char *tz = getenv("TZ");
   if (!tz || !*tz) return;
+  SIMFindGNUstep();
   @autoreleasepool {
     NSTimeZone *z = [NSTimeZone timeZoneWithName:@(tz + (*tz == ':'))];
     if (!z) return;

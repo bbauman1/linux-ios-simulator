@@ -45,3 +45,11 @@ extension Font: CustomReflectable {
     }
     public var customMirror: Mirror { Mirror(self, children: ["provider": ProviderBox(base: provider)], displayStyle: .struct) }
 }
+
+/// `value` is on UIFont.Weight's scale from -1 to 1, so that libraries can hand it on to a font descriptor.
+extension Font.Weight: CustomReflectable {
+    private static let steps: [CGFloat] = [-0.8, -0.6, -0.4, 0, 0.23, 0.3, 0.4, 0.56, 0.62]
+    public var customMirror: Mirror {
+        Mirror(self, children: ["value": Self.steps[Int(min(max((value / 100).rounded() - 1, 0), 8))]], displayStyle: .struct)
+    }
+}
