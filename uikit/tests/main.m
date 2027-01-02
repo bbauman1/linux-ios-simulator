@@ -11151,7 +11151,15 @@ static void TestNewEditMenu(NSString *dir) {
   FreshRoot();
 }
 // The iOS 27 look of search, in a tab and without tabs. The places are Apple's, from test app 14.
+@interface RoomMaker : UIViewController { @public int _told; CGFloat _height; } @end
+@implementation RoomMaker
+- (void)preferredContentSizeDidChangeForChildContentContainer:(id<UIContentContainer>)c { [super preferredContentSizeDidChangeForChildContentContainer:c]; _told++; _height = c.preferredContentSize.height; }
+@end
 static void TestNewSearch(NSString *dir) {
+  RoomMaker *room = [RoomMaker new]; UIViewController *guest = [UIViewController new];
+  guest.preferredContentSize = CGSizeMake(0, 50); [room addChildViewController:guest];
+  guest.preferredContentSize = CGSizeMake(0, 157); guest.preferredContentSize = CGSizeMake(0, 157);
+  CHECK(room->_told == 1 && room->_height == 157, "%d %g", room->_told, room->_height);
   UISearchController *(^search)(UIViewController *) = ^(UIViewController *c) {
     UIScrollView *s = [[UIScrollView alloc] initWithFrame:UIScreen.mainScreen.bounds];
     s.contentSize = CGSizeMake(402, 3000);
@@ -11222,6 +11230,16 @@ static void TestNewSearch(NSString *dir) {
   find = search(alone);
   gWindow.rootViewController = [[UINavigationController alloc] initWithRootViewController:alone]; SIMHostAdvance(0.5);
   CHECK(CGRectEqualToRect(place(find), CGRectMake(28, 798, 346, 48)), "%@", NSStringFromCGRect(place(find)));
+  // A page can keep the field at the top.
+  alone.navigationItem.searchBarPlacementAllowsToolbarIntegration = NO; SIMHostAdvance(0.5);
+  CHECK(!alone.navigationItem.searchBarPlacementAllowsToolbarIntegration && place(find).origin.y < 200, "%@", NSStringFromCGRect(place(find)));
+  alone.navigationItem.searchBarPlacementAllowsToolbarIntegration = YES; SIMHostAdvance(0.5);
+  alone.navigationItem.preferredSearchBarPlacement = UINavigationItemSearchBarPlacementStacked; SIMHostAdvance(0.5);
+  CHECK(place(find).origin.y < 200, "%@", NSStringFromCGRect(place(find)));
+  alone.navigationItem.preferredSearchBarPlacement = UINavigationItemSearchBarPlacementAutomatic; SIMHostAdvance(0.5);
+  CHECK(CGRectEqualToRect(place(find), CGRectMake(28, 798, 346, 48)), "%@", NSStringFromCGRect(place(find)));
+  UITapGestureRecognizer *typed = [UITapGestureRecognizer new]; typed.allowedTouchTypes = @[ @(UITouchTypePencil) ]; typed.allowedPressTypes = @[ @4 ];
+  CHECK([typed.allowedTouchTypes isEqual:@[ @(UITouchTypePencil) ]] && [typed.allowedPressTypes isEqual:@[ @4 ]]);
   SIMHostSetHardwareKeyboard(NO);
   SIMHostTap(CGPointMake(180, 822)); SIMHostAdvance(1);
   CGRect f = [find.searchBar convertRect:find.searchBar.bounds toView:nil];
