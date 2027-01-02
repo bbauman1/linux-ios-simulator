@@ -177,7 +177,9 @@
    "title": "Compile the modules for Objective-C once, not again for the next app",
    "body": "The first app with Objective-C compiles Foundation, UIKit, SwiftUI and the other frameworks for that compiler, which takes 10 to 25 minutes. Python left a cache file in `compiler/overlay` while doing so, and that counted as a change, so the next app compiled all of them a second time. Python's cache folders no longer count.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
    "since": 1798866511.7825985,
-   "hurry": false
+   "hurry": false,
+   "ok": "bd4f0fbfa480db9cf0ffd1029eefa343bf3ce96c",
+   "on": "958877fb79aaed4ec0376f60c6d0aa2076d147e5"
   },
   {
    "pr": 1000320,
@@ -230,8 +232,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798867687.8066516,
-  "beat": 1798867687.8066516
+  "since": 1798867701.7657177,
+  "beat": 1798867701.765718
  },
  "limit": 8,
  "runs": [
@@ -340,18 +342,6 @@
    ],
    "since": 1798867312.9577212,
    "beat": 1798867646.5616345
-  },
-  {
-   "by": "a28794cf",
-   "kind": "check",
-   "prs": [
-    1000319
-   ],
-   "shas": [
-    "bd4f0fbfa480db9cf0ffd1029eefa343bf3ce96c"
-   ],
-   "since": 1798867319.1440494,
-   "beat": 1798867655.1175272
   },
   {
    "by": "5c84af74",
