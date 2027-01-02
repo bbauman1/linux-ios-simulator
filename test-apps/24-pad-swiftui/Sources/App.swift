@@ -15,6 +15,8 @@ import SwiftUI
             case "tabs-only-sidebar": OnlySidebarTabs()
             case "tabs-many": ManyTabs()
             case "tabs-split": SplitInTabs()
+            case "tabs-accessory": AccessoryTabs(isAdaptable: false)
+            case "tabs-accessory-sidebar": AccessoryTabs(isAdaptable: true)
             case "split-links": LinksInSidebar()
             case "tabs-bars": BarsInTabs()
             case "sheets": Sheets()
@@ -172,6 +174,35 @@ struct Tabs: View {
                 Tab("Dinner", systemImage: "fork.knife", value: "dinner") { TabPage(title: "Dinner") }
             }
         }
+    }
+}
+
+/// A view of the app's own at the bottom, as players have it.
+struct AccessoryTabs: View {
+    let isAdaptable: Bool
+
+    var body: some View {
+        if #available(iOS 26.0, *) {
+            Tabs(isAdaptable: isAdaptable)
+                .tabViewBottomAccessory { AccessoryRow() }
+                .tabBarMinimizeBehavior(.onScrollDown)
+        } else { Tabs(isAdaptable: isAdaptable) }
+    }
+}
+
+@available(iOS 26.0, *)
+struct AccessoryRow: View {
+    @Environment(\.tabViewBottomAccessoryPlacement) private var placement
+
+    var body: some View {
+        HStack {
+            Text(placement == .inline ? "inline" : placement == .expanded ? "expanded" : "none")
+            Spacer()
+            Button("Play", systemImage: "play.fill") {}.labelStyle(.iconOnly)
+        }
+        .padding(.horizontal)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay { Metrics(name: "player") }
     }
 }
 

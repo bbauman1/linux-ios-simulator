@@ -41,7 +41,7 @@ import Testing
         host.type("x\n", capitalizes: false)
         #expect(host.labels.contains { $0.hasPrefix("count 57 ") })
     }
-    @Test func fieldsWithoutCorrectionsHaveNoSuggestions() {
+    @Test func fieldsWithoutCorrectionsKeepTheirSuggestions() {
         let host = phone(VStack {
             TextField("Plain", text: .constant("")).accessibilityIdentifier("plain")
             TextField("Exact", text: .constant("")).autocorrectionDisabled().accessibilityIdentifier("exact")
@@ -50,7 +50,7 @@ import Testing
         host.tap(host.element(identifier: "plain"))
         let usual = host.keyboardFrame.height
         host.tap(host.element(identifier: "exact"))
-        #expect(usual - host.keyboardFrame.height == 45, "\(usual) \(host.keyboardFrame.height)")
+        #expect(usual == host.keyboardFrame.height)
     }
     @Test func lineHeightsAreWrittenAsAppleDoes() throws {
         for (height, text) in [(AttributedString.LineHeight.multiple(factor: 1.5), #"{"baselineInterval":{"multiple":{"factor":1.5}}}"#), (.exact(points: 20), #"{"baselineInterval":{"exact":{"points":20}}}"#), (.variable, #"{"baselineInterval":{"variable":{}}}"#)] {

@@ -127,7 +127,7 @@ struct FileFolder: View {
                 } else {
                     Button {
                         if !isMultiple { finish([entry.url]) } else if chosen.remove(entry.id) == nil { chosen.insert(entry.id) }
-                    } label: { label(entry) }.buttonStyle(.plain).disabled(!isChoice(entry)).opacity(isChoice(entry) ? 1 : 0.4)
+                    } label: { label(entry) }.buttonStyle(.plainRow).disabled(!isChoice(entry)).opacity(isChoice(entry) ? 1 : 0.4)
                         .contextMenu { if let menu = launchTexts.menu { menu([entry.url]) } }
                 }
             }
