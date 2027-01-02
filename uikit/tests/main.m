@@ -13338,6 +13338,16 @@ static void TestSideBar(NSString *dir) {
   SIMHostAdvance(0.5);
   CHECK(fabs(CGRectGetMidY(place(heart)) - 254) < 0.5, "%f", CGRectGetMidY(place(heart)));
   SIMHostWritePNG([dir stringByAppendingPathComponent:@"side-bar-closed.png"]);
+  // What doesn't fit goes behind three dots.
+  NSMutableArray<UIBarButtonItem *> *many = [NSMutableArray new];
+  for (int i = 0; i < 12; i++) [many addObject:symbol(@"star")];
+  second.navigationItem.rightBarButtonItems = many;
+  SIMHostAdvance(0.5);
+  int seen = 0;
+  for (UIBarButtonItem *i in many) if (!SIMBarView(i).hidden) { seen++; CHECK(CGRectGetMaxY(place(i)) < 678 - 24 - 112 - 52, "%f", CGRectGetMaxY(place(i))); }
+  CHECK(seen == 4, "%d", seen);
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"side-bar-many.png"]);
+  second.navigationItem.rightBarButtonItems = @[ star, heart, text ];
   CHECK(!SIMHostTurn(SIMDeviceIPhone17, YES));
   SIMHostAdvance(0.5);
   CHECK(CGRectGetMidY(place(star)) < 100 && CGRectGetMaxX(place(star)) < 402 && second.view.safeAreaInsets.bottom > 60);

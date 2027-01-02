@@ -73,7 +73,7 @@ struct SideBarItems: View {
         let buttons = moving.filter { !$0.element.isSpacer && !$0.element.placement.isSecondary && $0.element.overflow == nil }
         ChildrenReader(ForEach(buttons, id: \.offset) { offset, entry in
             Group { if entry.placement.isEmphasized { entry.barContent.buttonStyle(.glassProminent) } else { entry.barContent } }.trait { $0.barEntry = offset }
-        }.tint(Color.primary).modifier(BarButtonLook()).environment(\.fontWeight, .medium).environment(\.barRow, .item).environment(\.barButtonSize, SideBar.size)) { children in
+        }.environment(\.prominentTint, tintColor).tint(Color.primary).modifier(BarButtonLook()).environment(\.fontWeight, .medium).environment(\.barRow, .item).environment(\.barButtonSize, SideBar.size)) { children in
             let found = Set(children.filter { child in
                 let isSymbol = child.traits.isButton && child.traits.textLeading == nil
                 return !isSymbol && child.traits.barEntry.map { bar.items[$0].axis != .verticalPreferred } == true

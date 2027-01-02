@@ -856,7 +856,7 @@ static UIModalPresentationStyle Resolve(UIViewController *vc, UIPresentationCont
 
 // Whether a sheet is a card in the middle of the window.
 static BOOL IsCard(UIViewController *vc, UIModalPresentationStyle s, UIWindow *w) {
-  return s == UIModalPresentationPageSheet && SIMIsPad() && !(Glass() && vc.modalPresentationStyle == UIModalPresentationPageSheet && vc.preferredContentSize.height <= 0 && w.bounds.size.width <= kGlassPage);
+  return s == UIModalPresentationPageSheet && (SIMIsPad() || SIMIsOpen()) && !(Glass() && vc.modalPresentationStyle == UIModalPresentationPageSheet && vc.preferredContentSize.height <= 0 && w.bounds.size.width <= kGlassPage);
 }
 extern BOOL SIMAppearsQuietly;
 /// Before the window gets another size: a page behind a sheet of iOS 18 is not shrunk while its frame changes.

@@ -889,6 +889,8 @@ extern BOOL SIMIsOpen(void);
 extern BOOL SIMHasVerticalBar(void);
 // Its parts, from the pictures of a catalog app by others (iPhone-Duo-by-Examples). Nothing is measured on Apple's simulator yet. swiftui's SideBar.swift does the same.
 static const CGFloat kSideSize = 48, kSideStep = 52, kSideGap = 12, kSideBottom = 24, kSideMiddle = 48.3 /* from the screen's edge */, kSideArea = 84, kSideTabStep = 50, kSideTabPill = 58;
+/// What a tab bar at the side takes there, with the gap above it. Zero without one around the view.
+extern CGFloat SIMSideTabsHeight(UIView *v);
 static inline CGFloat SIMSideTop(void) { return SIMIsOpen() ? 120 : 170; }
 extern void SIMHingeMoved(void);
 extern void SIMHingeFrame(void);

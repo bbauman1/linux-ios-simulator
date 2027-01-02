@@ -191,13 +191,17 @@ struct SheetView: View {
     @Environment(\.isInSheet) private var isInSheet
     /// On iOS 27.2 a narrow window's buttons stay in view above the sheet.
     @Environment(\.hasWindowButtons) private var hasWindowButtons
+    @Environment(\.deviceFold) private var fold
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.colorScheme) private var scheme
     /// The dimming goes by the page below, also where the sheet has a scheme of its own.
     @Environment(\.presenterScheme) private var presenterScheme
     var body: some View {
         GeometryReader { proxy in
-            sheet(PresentationDetent.Context(maxDetentValue: proxy.size.height - (hasWindowButtons ? 44 : usesGlass && !isOver ? 0 : 10), environment: environment), width: proxy.size.width, safe: max(proxy.windowBottomInset, proxy.safeAreaInsets.bottom))
+            // On the outer display of a folding iPhone it covers the bar at the side, but not with its content.
+            let side = fold?.hasVerticalBar == true ? proxy.safeAreaInsets.trailing : 0
+            sheet(PresentationDetent.Context(maxDetentValue: proxy.size.height - (hasWindowButtons ? 44 : usesGlass && !isOver ? 0 : 10), environment: environment), width: proxy.size.width + side, safe: max(proxy.windowBottomInset, proxy.safeAreaInsets.bottom), side: side)
+                .ignoresSafeArea(.container, edges: side > 0 ? .trailing : [])
         }
     }
     private var resting: PresentationDetent? {
@@ -205,7 +209,7 @@ struct SheetView: View {
         if let wanted = settings.selection?.wrappedValue ?? chosen, detents.contains(wanted) { return wanted }
         return nil
     }
-    private func sheet(_ context: PresentationDetent.Context, width: CGFloat, safe: CGFloat) -> some View {
+    private func sheet(_ context: PresentationDetent.Context, width: CGFloat, safe: CGFloat, side: CGFloat) -> some View {
         let large = context.maxDetentValue
         let heights = (settings.detents.flatMap { $0.isEmpty ? nil : $0 } ?? [.large]).map { (detent: $0, height: $0.height(context)) }.sorted { $0.height < $1.height }
         let rest = heights.first { $0.detent == resting }?.height ?? heights[0].height
@@ -228,7 +232,7 @@ struct SheetView: View {
             // The first sheet of full height turns the screen behind it into a card that is dimmed already.
             Color.black.opacity(settings.letsTouchesThrough(heights, rest) ? 0 : dimming).contentShape(Rectangle()).ignoresSafeArea().onTapGesture { _ = settings.leaves(item.dismiss) }
                 .allowsHitTesting(!settings.letsTouchesThrough(heights, rest)).animation(.present, value: resting)
-            Page(content: item.content).environment(\.sheetFloat, settings.background == nil ? glass : 0).environment(\.isInPartialSheet, !isFull || usesGlass).frame(maxWidth: .infinity, maxHeight: .infinity).avoidsKeyboard()
+            Page(content: item.content).environment(\.sheetFloat, settings.background == nil ? glass : 0).environment(\.isInPartialSheet, !isFull || usesGlass).frame(maxWidth: .infinity, maxHeight: .infinity).avoidsKeyboard().safeAreaPadding(.trailing, side)
                 .background { if let background = settings.background { LatestBackgroundView(latest: background).ignoresSafeArea() } else { Color.systemBackground.opacity(1 - glass).environment(\.isInSheet, true).animation(.sheetTurnsSolid, value: glass).ignoresSafeArea() } }
                 .overlay(alignment: .top) { if settings.indicator == .visible || (settings.indicator == .automatic && heights.count > 1) {
                     // A tap goes on to the next height, and from the last one to the first.

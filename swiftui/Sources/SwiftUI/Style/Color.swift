@@ -44,6 +44,8 @@ public struct Color: Hashable, Sendable {
         /// A background, which is lighter in dark sheets.
         case surface(light: Resolved, dark: Resolved, elevated: Resolved)
         case mix(Color, Color, Double, Gradient.ColorSpace)
+        /// The top or the bottom of the color's own gradient.
+        case gradientEnd(Color, top: Bool)
         /// Light multiplied by a power of two.
         case exposed(Color, stops: Double)
         /// How much brighter than white the color may get. Only `resolveHDR` tells it.
@@ -148,7 +150,14 @@ public struct Color: Hashable, Sendable {
     @_disfavoredOverload public init<S: ShapeStyle>(_ color: S, _rank: Void = (), _least: Void = ()) where S == Color { self = color }
 
     public func opacity(_ opacity: Double) -> Color { Color(.opacity(self, opacity)) }
-    public var gradient: AnyGradient { AnyGradient(Gradient(colors: [mix(with: .white, by: 0.2, in: .device), self])) }
+    /// Measured on iOS 18.0 and 27.2 (test app 14, page gradients): light colors get darker towards the bottom, the others
+    /// start lighter at the top. The color itself fills the other third.
+    public var gradient: AnyGradient {
+        AnyGradient(Gradient(stops: [
+            .init(color: Color(.gradientEnd(self, top: true)), location: 0),
+            .init(color: self, location: 0.3), .init(color: self, location: 0.7), .init(color: Color(.gradientEnd(self, top: false)), location: 1),
+        ]))
+    }
 
     public func resolve(in env: EnvironmentValues) -> Resolved {
         var color = plain(in: env)
@@ -184,6 +193,17 @@ public struct Color: Hashable, Sendable {
             color.followsGlass = false
             return color
         case .headroom(let base, _): return base.resolve(in: env)
+        case .gradientEnd(let base, let top):
+            var color = base.resolve(in: env)
+            color.followsGlass = false
+            let light = 0.2126 * color.red + 0.7152 * color.green + 0.0722 * color.blue
+            guard (light <= 0.75) == top else { return color }
+            // A part of white or black, and then 1.2 times as far from the gray that is as light.
+            let part: Float = !top ? 0.1 : light > 0.5 ? 0.3 : light > 0.25 ? 0.25 : 0.2, goal: Float = top ? 1 : 0
+            let gray = light + (goal - light) * part
+            func moved(_ value: Float) -> Float { gray + (value + (goal - value) * part - gray) * 1.2 }
+            (color.red, color.green, color.blue) = (moved(color.red), moved(color.green), moved(color.blue))
+            return color
         }
     }
 }

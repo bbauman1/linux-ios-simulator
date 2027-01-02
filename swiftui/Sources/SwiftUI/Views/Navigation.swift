@@ -1436,12 +1436,15 @@ struct PresentationView: View {
     @Environment(\.isWideWindow) private var isWide
     @Environment(\.colorScheme) private var scheme
     @Environment(\.usesGlass) private var usesGlass
+    @Environment(\.deviceFold) private var fold
+    /// On a folding iPhone the middle is that of the whole window, also with a bar at the side. A guess.
+    private var beside: Edge.Set { fold?.hasVerticalBar == true ? .horizontal : [] }
     var body: some View {
         let item = latest?.get().first { $0.id == opened.id } ?? opened
         switch item.kind {
         case .cover: Page(content: item.content).frame(maxWidth: .infinity, maxHeight: .infinity).avoidsKeyboard().background(Color.systemBackground).transition(.parts(insertion: [.window(.bottom, 1)], removal: [.window(.bottom, 1)])).zoomsFromSource()
         case .sheet where isWide:
-            CardSheet(item: item, setFull: setFull)
+            CardSheet(item: item, setFull: setFull).ignoresSafeArea(.container, edges: beside)
         case .sheet:
             SheetView(item: item, depths: depths, isBehind: isBehind, isOver: isOver, setFull: setFull)
         case .popover:
@@ -1461,6 +1464,7 @@ struct PresentationView: View {
                     // Choices come from just below the screen: their own height and what is under them.
                     .transition(item.kind == .alert ? .parts(insertion: [.opacity, .scale(x: 1.2, y: 1.2, anchor: .center)], removal: [.opacity]) : .parts(insertion: [.move(.bottom), .window(.bottom, 0.04)], removal: [.move(.bottom), .window(.bottom, 0.04)]))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: item.kind == .alert ? .center : .bottom).avoidsKeyboard()
+                    .ignoresSafeArea(.container, edges: beside)
             }
         case .floating:
             ZStack {
