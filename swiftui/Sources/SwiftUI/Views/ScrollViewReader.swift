@@ -65,11 +65,7 @@ import Foundation
         outer?.find(in: item, memory, context, rect)
     }
     private func place(of id: AnyHashable) -> Place? {
-        if let place = places[id], layouts[id] == host?.layoutCount {
-            // A list's row around a view counts, not the view inside its margins.
-            for find in containers.values { if let row = find(id, false), row.rect.insetBy(dx: -0.5, dy: -0.5).contains(place.rect) { return row } }
-            return place
-        }
+        if let place = places[id], layouts[id] == host?.layoutCount { return place }
         for find in containers.values { if let place = find(id, false) { return place } }
         if let place = places[id] ?? headers[id] { return place }
         for find in containers.values { if let place = find(id, true) { return place } }
@@ -93,7 +89,7 @@ final class ScrollPlaceItem: UnaryItem {
     let places: ScrollPlaces, key: AnyHashable
     init(_ base: LayoutItem, id: Int, env: EnvironmentValues, places: ScrollPlaces, key: AnyHashable) { (self.places, self.key) = (places, key); super.init(base, id: id, env: env) }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
-        places.record(key, rect.offsetBy(dx: context.origin.x, dy: context.origin.y), context, isHeader: section?.role == .header)
+        places.record(key, context.row ?? rect.offsetBy(dx: context.origin.x, dy: context.origin.y), context, isHeader: section?.role == .header)
         ScrollPlaces.depth += 1
         defer { ScrollPlaces.depth -= 1 }
         return super.render(in: rect, p, context)

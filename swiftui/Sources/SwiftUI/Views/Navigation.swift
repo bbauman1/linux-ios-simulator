@@ -1356,7 +1356,7 @@ struct PresentationRoot<Content: View>: View {
         .observePreference(KeyboardBarKey.self) { editing?.bar.set($0, transaction: .current) }
         .environment(\.editMode, $editMode)
         .observePreference(PreferredColorSchemeKey.self) { preferredScheme = $0 }
-        .modifyItems { [fills = preferredScheme != nil] in WindowColorItem($0, id: $1, env: $2, fills: fills) }
+        .modifyItems { [fills = isWindow && preferredScheme != nil] in WindowColorItem($0, id: $1, env: $2, fills: fills) }
         .environment(\.colorScheme, preferredScheme ?? scheme)
     }
 }

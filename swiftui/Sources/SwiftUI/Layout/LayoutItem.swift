@@ -92,6 +92,8 @@ struct RenderContext {
     var areaBetweenBars: CGRect?
     /// The room that a navigation stack or a tab view takes inside `ignoresSafeArea`: its bars stay clear of the status bar.
     var barRoom: CGRect?
+    /// The row of a list around what is drawn, in the window. `scrollTo` goes to the whole row.
+    var row: CGRect?
     /// Collects the context menus of the list row around this.
     var rowMenus: RowMenus?
     /// The safe area as it was before the keyboard took part of it.

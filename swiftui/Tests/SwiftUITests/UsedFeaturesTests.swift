@@ -90,6 +90,25 @@ private struct SchemePage: View {
         #expect(h.element(label: "Row 0") == nil || h.element(label: "Row 0")!.frame[1] < 62)
         #expect(try #require(h.element(label: "Row 1")).frame[1] < 90)
     }
+    @Test func aDarkHalfSheetStaysGlass() throws {
+        struct Page: View {
+            @State private var isOpen = false
+            var body: some View {
+                Button("Open") { isOpen = true }.sheet(isPresented: $isOpen) { Text("sheet").presentationDetents([.medium]).preferredColorScheme(.dark) }
+            }
+        }
+        let h = phone(Page(), ios: 27), player = Player(h)
+        h.element(label: "Open").map { _ = h.tap($0) }
+        for time in stride(from: 1.0, to: 5, by: 0.25) { h.advance(to: time); player.commit(at: time) }
+        var fills = 0, glass = 0
+        func walk(_ node: RenderNode) {
+            if case .shape(_, .color(let c), _) = node.content, node.frame.width > 400, c.opacity > 0.9, abs(c.red - 28 / 255) < 0.01 { fills += 1 }
+            if case .glass = node.content { glass += 1 }
+            node.children.forEach(walk)
+        }
+        walk(player.animator.frame(at: 6))
+        #expect(fills == 0 && glass == 1)
+    }
     @Test func linesBelongToBothRows() {
         func lines(_ h: ViewHost) -> Int { String(describing: h.render()).components(separatedBy: "red: 1.0, green: 0.0, blue: 0.0").count - 1 }
         let red = Color(red: 1, green: 0, blue: 0)

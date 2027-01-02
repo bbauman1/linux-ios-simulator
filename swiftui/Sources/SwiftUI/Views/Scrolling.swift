@@ -271,6 +271,7 @@ final class ScrollItem: UnaryItem {
         node.accessibility = AccessibilityProperties(element: .containChildren, role: "scrollView")
         let start = CGPoint(x: isRightToLeft && axes.contains(.horizontal) ? rect.maxX - content.width + position.x : rect.minX - position.x, y: rect.minY - position.y + collapsed) + CGPoint(x: stretch.width, y: stretch.height) + aligned(content, in: rect.size)
         var inner = context.moved(by: area.origin)
+        inner.row = nil
         inner.viewport = ScrollViewport(visible: CGRect(x: origin.x, y: origin.y, width: rect.width, height: rect.height), titleRoom: isUnderTitle ? title!.stops.last! - collapsed : 0, position: position, limit: limit, axes: axes, isRightToLeft: isRightToLeft, move: observer == nil ? setOffset : { memory.animates(from: position, to: $0); setOffset($0) })
         let own = env.scrollMargins
         let corner = CGPoint(x: context.origin.x + rect.minX + own.leading, y: context.origin.y + rect.minY + own.top)
@@ -892,6 +893,7 @@ private final class RowItem: UnaryItem {
         let menus = RowMenus()
         var inner = context.moved(by: rect.origin)
         inner.rowMenus = menus
+        inner.row = CGRect(origin: context.origin + rect.origin, size: rect.size)
         node.children = base.render(in: node.bounds, p, inner)
         node.contentShape = Path(node.bounds)
         for (anchor, isLifted) in menus.found {
