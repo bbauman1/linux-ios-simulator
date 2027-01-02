@@ -72,6 +72,7 @@ import Testing
                       ("@MainActor struct A {\n  static let key = \"k\"\n}", true),
                       ("struct R { init(f: @escaping F = R.go) {}\n  @concurrent static func go() async {} }", true), ("struct R { init(f: @escaping F = { }) {}\n  @concurrent static func go() async {} }", false),
                       ("func a() -> (n: Int, part: Double)? { return (1, x) }", true), ("func a() -> (Int, CGFloat)? { return (1, x) }", true), ("func a() -> (Int, Double) { return (1, x) }", false),
+                      ("var a: (Int, Double)?\nfunc b() { a = (1, x) }", true),
                       ("import SwiftUI\nstruct V: View { let myUIName = 1 }", false)])
     func sources(text: String, expected: Bool) { #expect(ToolSteps.needsRewriter(text) == expected) }
 

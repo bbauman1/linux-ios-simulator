@@ -66,6 +66,9 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
 
   /// Names that Foundation has too. If a module declares them again, code that uses them doesn't compile.
   static func names() {
+    let list = [1, 2, 3], copy = list, other = [1, 2, 3].map { $0 }, table = ["a": 1]
+    check(list.isTriviallyIdentical(to: copy) && !list.isTriviallyIdentical(to: other) && list[1...].isTriviallyIdentical(to: copy[1...]), "arrays with the same storage")
+    check(table.isTriviallyIdentical(to: table) && !table.isTriviallyIdentical(to: ["b": 1]) && "abc".isTriviallyIdentical(to: "abc"), "tables and texts with the same storage")
     same([NSNotification.Name.NSCalendarDayChanged, .NSSystemClockDidChange].map(\.rawValue), ["NSCalendarDayChangedNotification", "NSSystemClockDidChangeNotification"], "names of notifications")
     var number = Decimal(string: "-12.34")!
     same([Int(number._exponent), Int(number._length), Int(number._isNegative), Int(number._mantissa.0)], [-2, 1, 1, 1234], "parts of a decimal number")

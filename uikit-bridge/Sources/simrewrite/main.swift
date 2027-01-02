@@ -1302,6 +1302,7 @@ final class Rewriter: SyntaxVisitor {
     // Linux has no bridging that turns values into NSCopying. See _asNSCopying in the UIKit module.
     override func visit(_ n: SequenceExprSyntax) -> SyntaxVisitorContinueKind {
         let e = Array(n.elements)
+        edits += optionalPair(n)
         // The keys of an NSError are NSString, which only Apple's Swift turns into String
         if usesErrorKeys { for i in e.indices.dropFirst().dropLast() {
             guard let cast = e[i].as(UnresolvedAsExprSyntax.self), cast.questionOrExclamationMark == nil, !e[i - 1].is(DictionaryExprSyntax.self), !e[i - 1].is(StringLiteralExprSyntax.self),

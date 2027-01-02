@@ -41,6 +41,9 @@ class App: UIResponder, UIApplicationDelegate {
         check("defer in a block", before == (1, 5) && nested == (20, 8))
         func place(_ x: CGFloat) -> (page: Int, part: Double)? { guard x > 0 else { return nil }; let part = min(x / 2, 1); return (1, part) }
         check("a pair of numbers that may be missing", place(1)?.part == 0.5 && place(0) == nil)
+        var latest: (page: Int, part: Double, whole: CGFloat)?; let wide: CGFloat = 0.25
+        latest = (1, wide, wide * 2)
+        check("numbers kept in a pair that may be missing", latest?.part == 0.25 && latest?.whole == 0.5)
         print(failures == 0 ? "passed" : "\(failures) failed"); exit(failures == 0 ? 0 : 1)
     }
 }

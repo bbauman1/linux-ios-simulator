@@ -122,6 +122,20 @@ final class Coordinator: NSObject, UINavigationControllerDelegate { init(_ c: UI
         var spaced = AttributeContainer(); spaced.uiKit.tracking = 2; spaced.uiKit.strokeColor = .green; spaced.uiKit.ligature = 0
         let old = NSAttributedString(AttributedString("a", attributes: spaced)).attributes(at: 0, effectiveRange: nil)
         check("tracking and strokes", old[.tracking] as? CGFloat == 2 && old[.strokeColor] as? UIColor == .green && AttributeContainer(old).uiKit.ligature == 0)
+        check("attributes as a dictionary", Dictionary(spaced)[.tracking] as? CGFloat == 2 && Dictionary(spaced).count == 3)
+        // A UIFont and a CTFont are one class at Apple
+        let bold: UIFont = CTFontCreateCopyWithSymbolicTraits(UIFont.systemFont(ofSize: 15), 0, nil, .traitBold, .traitBold) ?? .systemFont(ofSize: 1)
+        func plain(_ font: Font.Resolved) -> UIFont { font.ctFont }
+        check("bold font", bold.pointSize == 15 && (CTFontCopyTraits(bold) as NSDictionary).count > 0)
+        check("kinds of accessories", UICellAccessory.reorder(displayed: .always).accessoryType == .reorder && UICellAccessory.checkmark().accessoryType != .delete)
+        let item = UINavigationItem(); item.navigationBarMinimization.restorationBehavior = .atScrollEdge
+        check("bar minimization", item.navigationBarMinimization.restorationBehavior == .atScrollEdge && item.navigationBarMinimization.minimizationBehavior == .automatic)
+        let options = UIViewController.Transition.ZoomOptions()
+        options.alignmentRectProvider = { _ in nil }
+        check("no alignment rectangle", options.alignmentRectProvider != nil)
+        let dark = UITraitCollection { traits in traits.userInterfaceStyle = .dark }
+        let look = UITabBarAppearance(); look.overrideUserInterfaceStyle = .dark
+        check("bar style", dark.userInterfaceStyle == .dark && look.copy().overrideUserInterfaceStyle == .dark)
         check("attributes of a scope", (try? AttributedString(marked, including: \.uiKit))?.uiKit.foregroundColor == .red)
         let names = [NSDictionary(dictionary: ["name": "b"]), NSDictionary(dictionary: ["name": "a10"]), NSDictionary(dictionary: ["name": "A9"])]
         let byName = NSSortDescriptor(key: "name", ascending: true, selector: #selector(NSString.localizedStandardCompare(_:)))
