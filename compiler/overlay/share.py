@@ -93,6 +93,20 @@ class Declaration:
             i = text.index('{', m.end()); j = close(text, i); head = text[m.end():i]; s.head = text[m.start():i]; s.body = text[i + 1:j]; s.where = head.split(' where ')[1] if ' where ' in head else ''
             s.parents = [p.strip() for p in head.split(' where ')[0].lstrip(' :').split(',') if p.strip()]; s.members = members(s.body)
 def declarations(text): return [Declaration(p) for p in split(text, '\n') if p.strip()]
+def apart(text):
+    """Text with a declaration of its own for each property of a class, because only one can have an Objective-C name."""
+    for d in declarations(text):
+        if d.kind not in ('class', 'extension'): continue
+        body = d.text
+        for m in d.members:
+            if m.kind not in ('var', 'let') or not m.shown: continue
+            i = m.text.index(m.code); first = re.match(rf'.*?\b{m.kind}\s+(?=`?{m.name}\b)', m.code, re.S)[0]; parts = [p.strip() for p in split(m.code[len(first):], ',')]
+            if len(parts) < 2 or not all(re.match(rf'`?{WORD}`?\s*([:=]|$)', p) for p in parts): continue
+            for k in range(len(parts) - 2, -1, -1):
+                if re.fullmatch(rf'`?{WORD}`?', parts[k]): parts[k] += ': ' + until(split(parts[k + 1], ':')[1])
+            body = body.replace(m.text, m.text[:i] + '\n  '.join(first + p for p in parts) + m.text[i + len(m.code):], 1)
+        text = text.replace(d.text, body, 1)
+    return text
 
 NUMBERS = {'Int': 'NSInteger', 'UInt': 'NSUInteger', 'Bool': 'BOOL', 'Float': 'float', 'Double': 'double', 'Int8': 'int8_t', 'UInt8': 'uint8_t', 'Int16': 'int16_t', 'UInt16': 'uint16_t',
            'Int32': 'int32_t', 'UInt32': 'uint32_t', 'Int64': 'int64_t', 'UInt64': 'uint64_t', 'CGFloat': 'CGFloat'}
@@ -104,7 +118,7 @@ class Shared:
     def __init__(s, files, names, given='', others=(), parts=False):
         """files: {path: text}; names: the lines of objc/NAME.names; given: objc/NAME.h; others: the modules that this one builds on.
         parts: Objective-C also gets protocols that it can express only in part. A class of an app's own can't be one of those."""
-        s.files = {f: declarations(t) for f, t in files.items()}; s.all = [d for l in s.files.values() for d in l]; s.names = {}; s.left = []; table = None
+        s.files = {f: declarations(apart(t)) for f, t in files.items()}; s.all = [d for l in s.files.values() for d in l]; s.names = {}; s.left = []; table = None
         for l in names.split('\n'):
             if l.startswith('#') or not l.strip(): continue
             if not l.startswith(' '): table = s.names.setdefault(l.strip(), {})
@@ -316,7 +330,7 @@ class Shared:
             lines.append(f'  {a} {code}')
         for x, (_, sets) in s.extras.get(n, []):
             lines.append('  ' + x.replace(')', ') optional', 1) + (' { get set }' if sets is True else ' { get }' if sets is False else f' {{ @objc({sets}) get }}' if sets else ''))
-        out = f'{d.lead}@objc({n}) public protocol {n}: {", ".join(d.parents)} {{\n' + '\n'.join(lines) + '\n}'
+        out = f'{d.lead}@objc({n}) public protocol {n}{": " * bool(d.parents)}{", ".join(d.parents)} {{\n' + '\n'.join(lines) + '\n}'
         if hidden:
             out += f'\npublic protocol _Swift{n}: {n} {{\n' + '\n'.join('  ' + m.code for m in hidden) + f'\n}}\nextension {n} {{\n'
             for m in hidden:

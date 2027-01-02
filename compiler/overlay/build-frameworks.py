@@ -130,9 +130,11 @@ def header(n, files):
         s = shared(n, files); s.bridged = n in refs.CLASSES; types = f'{tmp}/{n}/{n}Types.h'
         for f, t in s.write().items(): open(f, 'w').write(subclassed(n, t))
         with open(types, 'w') as f: f.write((open(own(n)).read() if os.path.exists(own(n)) else '#import <Foundation/Foundation.h>\n') + '\n'.join(s.header) + '\n')
-    has = os.path.exists(types); flags = []; parts = ''
+    has = os.path.exists(types); flags = []; parts = ''; exports = '  export *\n'
+    if n in SHARED:   # Only what the Swift module passes on too. Core Video's users don't get all of Metal's operators.
+        exports = ''.join(f'  export {m}\n' for m in sorted({'Foundation', *re.findall(r'^@_exported import (\w+)', '\n'.join(open(f).read() for f in files), re.M)}))
     def module(*names):
-        with open(d + '/module.modulemap', 'w') as f: f.write(f'module {n} [system] {{\n' + ''.join(f'  header "{h}"\n' for h in names) + f'{parts}  export *\n  link "swift{n}"\n}}\n')
+        with open(d + '/module.modulemap', 'w') as f: f.write(f'module {n} [system] {{\n' + ''.join(f'  header "{h}"\n' for h in names) + f'{parts}{exports}  link "swift{n}"\n}}\n')
     old = f'{fw}/modules/{n}/module.modulemap'
     if os.path.exists(old): parts = ''.join(re.findall(r'^  module .*\n', open(old).read(), re.M))
     for h in (f'{n}.h', f'{n}-Swift.h'): os.path.exists(f'{d}/{h}') and os.remove(f'{d}/{h}')
@@ -185,7 +187,7 @@ def subclassed(n, text):
     end = text.find('\n}\n', start); body = text[start:end].split('\n')
     for i, l in enumerate(body):
         m = re.match(r'  (?! )(.*?)\b(?:open|public)\b(?! typealias| enum| struct| override| required| class func| init\?)', l)
-        if not m or 'override' in l.split('{')[0] or l.lstrip().startswith('//'): continue
+        if not m or 'override' in l.split('{')[0] or '@nonobjc' in l or l.lstrip().startswith('//'): continue
         if re.match(r'  (@objc\S* )?public (convenience )?init', l) or 'typealias' in l or ' enum ' in l.split('{')[0]: body[i] = re.sub(r'^  (@objc\([^)]*\)) public init', r'  \1 public dynamic init', l); continue
         if NOT_IN_OBJC.search(l.split('{')[0]): body[i] = re.sub(r'\bopen ', 'final public ', re.sub(r'@objc\S* ?', '', l), count=1)
         elif ' let ' not in l.split('=')[0]: body[i] = '  ' + ('' if '@objc' in l else '@objc ') + re.sub(r'\b(open|public)\b', r'\1 dynamic', l[2:], count=1)

@@ -1,3 +1,4 @@
 #import <Foundation/Foundation.h>
+#ifndef __swift__
 #import <CoreGraphics/CoreGraphics.h>
-#import <simd/simd.h>
+#endif

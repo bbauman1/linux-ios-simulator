@@ -73,7 +73,7 @@ public protocol CIMinimumComponent: CIFilterProtocol { var inputImage: CIImage? 
 public protocol CILinearToSRGBToneCurve: CIFilterProtocol { var inputImage: CIImage? { get set } }
 public protocol CISRGBToneCurveToLinear: CIFilterProtocol { var inputImage: CIImage? { get set } }
 public protocol CIVignette: CIFilterProtocol { var inputImage: CIImage? { get set }; var radius: Float { get set }; var intensity: Float { get set } }
-public protocol CIPhotoEffect: CIFilterProtocol { var inputImage: CIImage? { get set } }
+public protocol CIPhotoEffect: CIFilterProtocol { var inputImage: CIImage? { get set }; var extrapolate: Bool { get set } }
 public protocol CICompositeOperation: CIFilterProtocol { var inputImage: CIImage? { get set }; var backgroundImage: CIImage? { get set } }
 public protocol CIBlendWithMask: CIFilterProtocol { var inputImage: CIImage? { get set }; var backgroundImage: CIImage? { get set }; var maskImage: CIImage? { get set } }
 public protocol CIDissolveTransition: CIFilterProtocol { var inputImage: CIImage? { get set }; var targetImage: CIImage? { get set }; var time: Float { get set } }

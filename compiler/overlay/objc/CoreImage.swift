@@ -2,7 +2,7 @@
 import CoreVideo
 import Foundation
 import Metal
-import UIKit
+import CoreGraphics
 
 extension CIImage {
   @objc(imageWithCGImage:) public class func _objc_make(_ i: CGImage) -> CIImage { CIImage(cgImage: i) }
