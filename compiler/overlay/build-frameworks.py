@@ -145,7 +145,7 @@ IN_C = {'CoreText', 'ImageIO', 'MobileCoreServices', 'CoreMedia', 'AVFoundation'
 REST_IN_C = {'CoreMedia'}
 # That header brings these modules' C names along. What Swift has itself is hidden from it there (as __NAME), or each use would be ambiguous.
 ALONG = ['CoreMedia', 'CoreVideo', 'CoreAudioTypes', 'CoreAudio']
-def hide(d, n):
+def hide_names(d, n):
     words = ''.join(open(f).read() for m in ALONG for f in sorted(glob.glob(f'{fw}/Sources/{m}/*.swift')))
     functions = sorted(set(re.findall(r'^(?:@\w+(?:\([^)]*\))? )*public func (\w+)', words, re.M)))
     values = set()
@@ -195,7 +195,7 @@ def header(n, files):
     for h in (f'{n}.h', f'{n}-Swift.h'): os.path.exists(f'{d}/{h}') and os.remove(f'{d}/{h}')
     if n in IN_C:
         with open(f'{d}/{n}.h', 'w') as f: f.write('#ifdef __swift__\n' + (open(own(n)).read() if has else '#import <Foundation/Foundation.h>\n') + (f'#if __has_include_next(<{n}/{n}.h>)\n#include_next <{n}/{n}.h>\n#endif\n' if n in REST_IN_C else '') + f'#else\n#include_next <{n}/{n}.h>\n#endif\n')
-        if n in REST_IN_C: hide(d, n)
+        if n in REST_IN_C: hide_names(d, n)
         module(f'{n}.h'); return ['-import-underlying-module'] if has and n != 'AVFoundation' else [], lambda: None
     if has: shutil.copy(types, f'{d}/{n}Types.h'); module(f'{d}/{n}Types.h', to=own_map); flags += ['-import-underlying-module', '-Xcc', f'-fmodule-map-file={own_map}']
     head, body = constants(n, files); numbers = []
