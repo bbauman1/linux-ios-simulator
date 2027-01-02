@@ -73,7 +73,7 @@ import Testing
     @Test func sharedModulesComeWithOneFile() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("shared-\(UUID().uuidString)").path
         defer { try? FileManager.default.removeItem(atPath: folder) }
-        for name in ["SwiftUI", "Kit", "_Kit_SwiftUI"] { try Files.writeIfChanged("", to: "\(folder)/sdk/\(name).swiftmodule") }
+        for name in ["SwiftUI", "Kit", "_Kit_SwiftUI", "_CoreData_SwiftUI"] { try Files.writeIfChanged("", to: "\(folder)/sdk/\(name).swiftmodule") }
         try Files.writeIfChanged(#"{ "moduleSearchPaths": ["sdk"], "implicitImports": ["Foundation", "Security"] }"#, to: folder + "/toolchain.json")
         try Files.writeIfChanged("// swift-tools-version: 5.9\nimport PackageDescription\nlet package = Package(name: \"App\", targets: [.target(name: \"App\")])\n",
                                  to: folder + "/App/Package.swift")
@@ -89,6 +89,9 @@ import Testing
         #expect(apart.shared == ["import _Kit_SwiftUI\n"] && !apart.arguments.contains("_Kit_SwiftUI") && apart.arguments.contains("Security"))
         let together = try plan("import SwiftUI\nimport Kit\n", "import Foundation\n")
         #expect(together.shared.isEmpty && !together.arguments.contains("Security"))
+        // A type of theirs has to be seen in the file that names it.
+        #expect(try plan("import SwiftUI\n@FetchRequest var all: FetchedResults<Note>\n", "import CoreData\n").arguments.contains("_CoreData_SwiftUI"))
+        #expect(try !plan("import SwiftUI\nimport CoreData\n@FetchRequest var all: FetchedResults<Note>\n", "import CoreData\n").arguments.contains("_CoreData_SwiftUI"))
     }
 
     /// A compiler that knows iOS versions gets each package's own lowest one.
