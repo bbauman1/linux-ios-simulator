@@ -314,7 +314,8 @@ rectangle.stack soft:rect_stack f b=plus,minus,person.crop
 square.stack soft:square_stack f b=plus
 square.stack.3d.up stack f s
 square.stack.3d.down.right stack|rot=-90 f
-square.3.layers.3d stack f=stack! s
+square.3.layers.3d stack s
+square.3.layers.3d.fill stack!
 square.2.layers.3d stack-simple f=stack-simple!
 square.on.square soft:two_squares f
 rectangle.on.rectangle cards|round=32 f s
@@ -886,8 +887,8 @@ sun.horizon sun-horizon f
 sunrise sun-horizon|over=-arrow-up@128,44,64 f
 sunset sun-horizon|over=-arrow-down@128,44,64 f
 sun.haze sun|at=128,72,144|over=own:haze_lines@128,192,200 f=sun!|at=128,72,144|over=-own:haze_lines@128,192,200
-cloud cloud f s
-cloud.sun sun|at=88,84,152|front=cloud@148,152,192 f=sun!|at=88,84,152|front=cloud@148,152,192 s
+cloud cloud f
+cloud.sun sun|at=88,84,152|front=cloud@148,152,192 f=sun!|at=88,84,152|front=cloud@148,152,192
 cloud.moon moon|at=88,80,136|front=cloud@148,152,192 f=moon!|at=88,80,136|front=cloud@148,152,192
 cloud.rain cloud|at=128,96,200|with=soft:rain@128,220,120 f=cloud!|at=128,96,200|over=-soft:rain@128,220,120
 cloud.heavyrain cloud|at=128,96,200|with=own:heavy_rain@128,216,140 f=cloud!|at=128,96,200|over=-own:heavy_rain@128,216,140
@@ -909,7 +910,7 @@ thermometer.sun own:thermometer_high|at=84,128,224|with=sun@200,84,104 f=own:the
 thermometer.snowflake own:thermometer_low|at=84,128,224|with=snowflake@200,84,92
 humidity soft:damp f
 rainbow rainbow
-leaf leaf f s
+leaf leaf f
 tree tree f
 camera.macro flower-tulip
 laurel.leading own:laurel
@@ -1708,27 +1709,23 @@ theatermask.and.paintbrush mask-happy|at=112,120,204|over=paint-brush@188,176,12
 wave.3.forward own:waves3
 wave.3.backward own:waves3|flipx
 
-# --- used by apps for iOS 26 and 27, not measured yet
-dot.radiowaves.up.and.down broadcast|rot=90 size=dot.radiowaves.left.and.right
-checkerboard.shield shield-checkered f
+# --- used by apps for iOS 26 and 27
+checkerboard.shield shield-checkered
 swatchpalette swatches f
-paintbucket paint-bucket f
 message.badge.filled.fill soft:message!|badge=.
 window.vertical.closed own:window_closed
-waveform.mid own:waveform_low size=waveform
+waveform.mid own:waveform_low
 timeline.selection own:timeline_selection
 table.furniture own:side_table f
 stroller baby-carriage f
-square.topthird.inset.filled own:top_third size=square
-square.and.arrow.down.on.square.fill soft:box_arrow_down_2! size=square.and.arrow.down.on.square
+square.topthird.inset.filled own:top_third
+square.and.arrow.down.on.square.fill soft:box_arrow_down_2!
 batteryblock own:battery_block f
 minus.plus.batteryblock own:battery_block|with=minus@80,135,56|with=plus@176,135,56 f
 bolt.batteryblock own:battery_block|with=lightning!@128,135,96 f
 leaf.arrow.triangle.circlepath soft:leaf_in_circle_arrow
 iphone.badge.exclamationmark device-mobile-camera|round=38|badge=exclamationmark
-iphone.and.arrow.forward.inward device-mobile-camera|round=38|at=160,128,224|over=-arrow-right@84,128,128 size=iphone.and.arrow.right.inward
-folder.badge.clock soft:folder|badge=clock f
-externaldrive.badge.arrow.down soft:drive|front=-arrow-circle-down!@200,188,92
-circle.lefthalf.striped.horizontal own:half_striped size=circle
-capsule.inset.filled own:capsule_inset size=capsule
-camera.metering.matrix own:metering_matrix size=camera.metering.none
+iphone.and.arrow.forward.inward device-mobile-camera|round=38|at=160,128,224|over=-arrow-right@84,128,128
+circle.lefthalf.striped.horizontal own:half_striped
+capsule.inset.filled own:capsule_inset
+camera.metering.matrix own:metering_matrix
