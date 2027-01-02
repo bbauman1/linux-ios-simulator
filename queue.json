@@ -1,14 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 1000235,
-   "branch": "apps/objc-gaps",
-   "sha": "ce5da31c26e287b9d7742c86bc3e8cbbc17aa066",
-   "title": "Keychain, sign-in and Safari pages for Objective-C packages",
-   "body": "Packages written in Objective-C, such as Google Sign-In, AppAuth and RevenueCat's, needed things that only Swift code had.\n\n- **Keychain:** SecItemAdd, CopyMatching, Update and Delete work from Objective-C. They use the keychain of the Swift module Security, with iOS's own key names. Before, every call failed.\n- **Frameworks for Objective-C:** LocalAuthentication, the web sign-in sessions of AuthenticationServices and SafariServices, and SFSafariViewController's delegate. Sign in with Apple itself stays Swift only.\n- **Foundation with the compiler for Objective-C:** NSDecimalRound, NSDecimalAdd and the others with pointers to Decimal, and the writing directions of Locale.\n- **Smaller:** `@import CoreMedia`, CGDataProvider from a file name, whole-number constants of Swift frameworks (they were declared as double), UIPasteboard's openURL:.\n\nTests: compiler/tests/objc_frameworks.m covers the keychain, web sessions, local authentication and CoreMedia; compiler/tests/interop_decimals.swift covers the decimals and directions.",
-   "since": 1798848274.053226
-  },
-  {
    "pr": 1000231,
    "branch": "apps/untried-swiftui-3",
    "sha": "174d5add4c83f4cd0d32dfb9f587b1383ed71fb2",
@@ -123,28 +115,17 @@
   "1000220": "it conflicts with main in uikit-bridge/Sources/UIKit/TextStorage.swift, uikit-bridge/Sources/simrewrite/main.swift. Merge origin/main into your branch, commit, and run this again",
   "1000222": "it conflicts with main in compiler/overlay/UIKit/UIKit.swift, swiftui/Sources/SwiftUI/Style/Color.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift, uikit/tests/main.m, xcode-build/Sources/SimBuildCore/Planner.swift, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again",
   "1000223": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Controls.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again",
-  "1000224": "it conflicts with main in compiler/overlay/Foundation/AppleNames.h, compiler/overlay/build-frameworks.py, compiler/overlay/make-foundation-headers.py, compiler/overlay/objc/DeviceCheck.h, compiler/tests/objc_frameworks.m, compiler/tests/swift.sh, frameworks/Sources/DeviceCheck/DeviceCheck.swift, objc-frameworks/include/Security/Security.h. Merge origin/main into your branch, commit, and run this again"
+  "1000224": "it conflicts with main in compiler/overlay/Foundation/AppleNames.h, compiler/overlay/build-frameworks.py, compiler/overlay/make-foundation-headers.py, compiler/overlay/objc/DeviceCheck.h, compiler/tests/objc_frameworks.m, compiler/tests/swift.sh, frameworks/Sources/DeviceCheck/DeviceCheck.swift, objc-frameworks/include/Security/Security.h. Merge origin/main into your branch, commit, and run this again",
+  "1000235": "setup or the test apps fail on your branch together with main at 40cfa7c. If main alone fails too, tell the thread that owns the part. The end of the output:\ntest'\nrecognizers: all passed\nphotos: all passed\n\nscenedelegate: passed\nsceneless: all passed\nsetters: passed\nshared-names: all passed\nscanner: all passed\nservices: all passed\n2027-01-02 00:23:28.970 test[30819:30819] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'test.Screen' for executable '/tmp/tmp.5g4WGAQ4k4/test'\nswift6: passed\nstatus-bar: all passed\nstorage: all passed\ntabsfind: all passed\n2027-01-02 00:23:30.931 test[30937:30937] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'test.Page' for executable '/tmp/tmp.eMG06ifw4B/test'\nCalling [test.Layout -viewportBoundsForTextViewportLayoutController:] with incorrect signature.  Method has {CGRect=dddd}@:@ ({CGRect=dddd}@:@), selector has {CGRect={CGPoint=dd}{CGSize=dd}}24@0:8@16\ntextkit2: all passed\ntextitems: all passed\ntextdrag: all passed\n2027-01-02 00:23:32.655 test[31050:31050] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'test.Page' for executable '/tmp/tmp.I0pfN9eEor/test'\n2027-01-02 00:23:32.785 test[31048:31048] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'test.Page' for executable '/tmp/tmp.MkD6L6tTmm/test'\ntitles: all passed\ntraits: all passed\nversions: all passed\npassed\ntapsim: changes of NSObject.nothing can't be watched with addObserver on Linux. The observer won't be called.\nwatching: all passed\n2027-01-02 00:23:34.821 test[31182:31182] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'test.Page' for executable '/tmp/tmp.qr8PFIvscW/test'\nweak: all passed\nAgain: any-items\n/tmp/tmp.VI2QfFl1Bf/home/claude/tap-link/.sim/merge/uikit-bridge/Tests/any-items.swift:13:128: error: cannot use optional chaining on non-optional value of type '(SFSafariViewController) -> ()'\n11 |   var finished = 0\n12 |   weak var next: (any SFSafariViewControllerDelegate)?\n13 |   func safariViewControllerDidFinish(_ controller: SFSafariViewController) { finished += 1; next?.safariViewControllerDidFinish?(controller) }\n   |                                                                                                                                `- error: cannot use optional chaining on non-optional value of type '(SFSafariViewController) -> ()'\n14 |   func safariViewController(_ controller: SFSafariViewController, activityItemsFor URL: URL, title: String?) -> [UIActivity] {\n15 |     next?.safariViewController?(controller, activityItemsFor: URL, title: title) ?? [UIActivity()]\n\n/tmp/tmp.VI2QfFl1Bf/home/claude/tap-link/.sim/merge/uikit-bridge/Tests/any-items.swift:15:31: error: cannot use optional chaining on non-optional value of type '(SFSafariViewController, URL, String?) -> [UIActivity]'\n13 |   func safariViewControllerDidFinish(_ controller: SFSafariViewController) { finished += 1; next?.safariViewControllerDidFinish?(controller) }\n14 |   func safariViewController(_ controller: SFSafariViewController, activityItemsFor URL: URL, title: String?) -> [UIActivity] {\n15 |     next?.safariViewController?(controller, activityItemsFor: URL, title: title) ?? [UIActivity()]\n   |                               `- error: cannot use optional chaining on non-optional value of type '(SFSafariViewController, URL, String?) -> [UIActivity]'\n16 |   }\n17 | }\ntimeout: failed to run command \u2018/tmp/tmp.VI2QfFl1Bf/test\u2019: No such file or directory\nFAILED any-items.swift, exit 127"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798849418.198947,
-  "beat": 1798849418.198947
+  "since": 1798849424.5283034,
+  "beat": 1798849424.5283036
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "fb5dc25e",
-   "kind": "check",
-   "prs": [
-    1000235
-   ],
-   "shas": [
-    "ce5da31c26e287b9d7742c86bc3e8cbbc17aa066"
-   ],
-   "since": 1798848287.180215,
-   "beat": 1798849404.5328667
-  },
   {
    "by": "4a2588b2",
    "kind": "check",
