@@ -6,13 +6,15 @@ import Foundation
 
 struct Blocks {
   let width, height, bytes: Int, unpacked: MTLPixelFormat
+  /// PVRTC: blocks depend on their neighbors, a level has at least two each way, and only whole levels can be filled.
+  let whole: Bool
   init?(_ f: MTLPixelFormat) {
     var w: UInt32 = 0, h: UInt32 = 0, n: UInt32 = 0, to: UInt32 = 0
     guard tm_block_format(UInt32(f.rawValue), &w, &h, &n, &to) != 0 else { return nil }
-    width = Int(w); height = Int(h); bytes = Int(n); unpacked = MTLPixelFormat(rawValue: UInt(to))!
+    width = Int(w); height = Int(h); bytes = Int(n); unpacked = MTLPixelFormat(rawValue: UInt(to))!; whole = 160...167 ~= f.rawValue
   }
-  func rowBytes(_ width: Int) -> Int { (width + self.width - 1) / self.width * bytes }
-  func rows(_ height: Int) -> Int { (height + self.height - 1) / self.height }
+  func rowBytes(_ width: Int) -> Int { max(whole ? 2 : 1, (width + self.width - 1) / self.width) * bytes }
+  func rows(_ height: Int) -> Int { max(whole ? 2 : 1, (height + self.height - 1) / self.height) }
 }
 extension MTLPixelFormat {
   /// How the pixels lie in memory here
@@ -23,6 +25,17 @@ extension Texture {
   func fill(_ from: UnsafeRawPointer, stride: Int, image: Int, _ o: MTLOrigin, _ n: MTLSize, level: Int, slice: Int) {
     guard let blocks else { return move(UnsafeMutableRawPointer(mutating: from), stride: stride, image: image, o, n, level: level, slice: slice, in: true) }
     guard holds(o, n, level: level, slice: slice), n.width > 0, n.height > 0 else { return NSLog("tapsim: Metal copy outside a texture of %ld x %ld", width, height) }
+    if blocks.whole {
+      let w = max(1, width >> level), h = max(1, height >> level), size = blocks.rowBytes(w) * blocks.rows(h)
+      guard o.x == 0, o.y == 0, n.width == w, n.height == h else { return NSLog("tapsim: a PVRTC texture can only be filled a whole level at a time") }
+      let format = UInt32(pixelFormat.rawValue), own = cm_stride(shared, UInt32(level)), plane = own * Int(cm_height(shared, UInt32(level))), parts = (h + 15) / 16
+      nonisolated(unsafe) let from = from.assumingMemoryBound(to: UInt8.self), to = at(o, level: level, slice: slice)
+      DispatchQueue.concurrentPerform(iterations: parts * n.depth) { i in
+        let z = i / parts, y = i % parts * 16
+        tm_unpack_pvrtc(format, from + z * (image == 0 ? size : image), Int32(w), Int32(h), Int32(y), Int32(min(h, y + 16)), to + z * plane, own)
+      }
+      return
+    }
     guard o.x % blocks.width == 0, o.y % blocks.height == 0 else { return NSLog("tapsim: a part of a compressed texture has to start at a block") }
     let across = blocks.rowBytes(n.width) / blocks.bytes, down = blocks.rows(n.height), own = cm_stride(shared, UInt32(level))
     let stride = stride == 0 ? across * blocks.bytes : stride, image = image == 0 ? stride * down : image, format = UInt32(pixelFormat.rawValue), row = blocks.width * pixel
@@ -59,6 +72,7 @@ private func glFormat(_ f: Int) -> UInt? {
   case 0x93D0...0x93DD: astcFormat(f - 0x93D0, true)
   case 0x9270: 170; case 0x9271: 172; case 0x9272: 174; case 0x9273: 176
   case 0x8D64, 0x9274: 180; case 0x9275: 181; case 0x9276: 182; case 0x9277: 183; case 0x9278: 178; case 0x9279: 179
+  case 0x8C01: 160; case 0x8C00: 162; case 0x8C03: 164; case 0x8C02: 166; case 0x8A54: 161; case 0x8A55: 163; case 0x8A56: 165; case 0x8A57: 167
   case 0x83F0, 0x83F1: 130; case 0x83F2: 132; case 0x83F3: 134; case 0x8C4C, 0x8C4D: 131; case 0x8C4E: 133; case 0x8C4F: 135
   case 0x8DBB: 140; case 0x8DBC: 141; case 0x8DBD: 142; case 0x8DBE: 143
   case 0x8E8C: 152; case 0x8E8D: 153; case 0x8E8E: 150; case 0x8E8F: 151
@@ -72,6 +86,7 @@ private func vulkanFormat(_ f: Int) -> UInt? {
   case 131, 133: 130; case 132, 134: 131; case 135...138: UInt(132 + f - 135); case 139...142: UInt(140 + f - 139)
   case 143: 151; case 144: 150; case 145: 152; case 146: 153
   case 147...150: UInt(180 + f - 147); case 151: 178; case 152: 179; case 153: 170; case 154: 172; case 155: 174; case 156: 176
+  case 1000054000: 164; case 1000054001: 166; case 1000054004: 165; case 1000054005: 167
   case 9: 10; case 16: 30; case 37: 70; case 43: 71; case 44: 80; case 50: 81; case 97: 115; case 109: 125
   default: nil
   }
@@ -80,6 +95,7 @@ private func pvrFormat(_ low: Int, _ high: Int, _ srgb: Bool) -> UInt? {
   if high != 0 { return low == 0x6162_6772 && high == 0x0808_0808 ? (srgb ? 71 : 70) : nil }
   let s: UInt = srgb ? 1 : 0
   switch low {
+  case 0: return 160 + s; case 1: return 164 + s; case 2: return 162 + s; case 3: return 166 + s
   case 6, 22: return 180 + s
   case 7: return 130 + s; case 9: return 132 + s; case 11: return 134 + s
   case 23: return 178 + s; case 24: return 182 + s; case 25: return 170; case 26: return 174
@@ -119,6 +135,15 @@ public func _simTexture(file data: Data, device: any MTLDevice, srgb: Bool?, _ c
     format = pvrFormat(try r.u32(8), try r.u32(12), try r.u32(16) == 1); h = try r.u32(24); w = try r.u32(28); let n = try r.u32(36); layers = n > 1 ? n : 0; faces = try r.u32(40); levels = max(1, try r.u32(44)); try check()
     var at = 52 + (try r.u32(48))
     for l in 0..<levels { let one = try size(l).all; for s in 0..<max(1, layers) * faces { parts.append((l, s, at)); at += one } }
+  } else if data.count >= 52, data.starts(with: [0x34, 0, 0, 0]), data[44..<48].elementsEqual("PVR!".utf8) {
+    // The second version of PVR: each side of a cube with all its levels, and the number of levels without the largest
+    let flags = try r.u32(16), type = flags & 0xFF, sides = max(1, try r.u32(48)), cube = flags & 0x1000 != 0
+    guard sides == (cube ? 6 : 1) else { throw _SimTextureFileError.format }
+    let mask = try r.u32(40), alpha = flags & 0x8000 != 0 || mask != 0
+    format = switch type { case 0x0C, 0x18: alpha ? 164 : 160; case 0x0D, 0x19: alpha ? 166 : 162; case 0x12: 70; case 0x1A: 80; default: nil }
+    h = try r.u32(4); w = try r.u32(8); levels = try r.u32(12) + 1; faces = sides; try check()
+    var at = 52
+    for s in 0..<sides { for l in 0..<levels { parts.append((l, s, at)); at += try size(l).all } }
   } else { return nil }
 
   var f = MTLPixelFormat(rawValue: format!)!
@@ -126,7 +151,7 @@ public func _simTexture(file data: Data, device: any MTLDevice, srgb: Bool?, _ c
     let raw = f.rawValue, other: UInt = switch raw {
     case 186...200: srgb ? raw : raw + 18
     case 204...218: srgb ? raw - 18 : raw
-    case 70, 71, 80, 81, 130...135, 152, 153, 178...183: srgb ? raw | 1 : raw & ~1
+    case 70, 71, 80, 81, 130...135, 152, 153, 160...167, 178...183: srgb ? raw | 1 : raw & ~1
     default: raw
     }
     f = MTLPixelFormat(rawValue: other)!

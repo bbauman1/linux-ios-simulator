@@ -78,6 +78,7 @@ final class Texture: NSObject, MTLTexture, @unchecked Sendable {
       return nil
     }
     guard d.width > 0, d.height > 0, d.depth > 0, d.arrayLength > 0, d.mipmapLevelCount > 0, d.mipmapLevelCount <= Int(TMLevels), d.width <= (d.textureType == .typeTextureBuffer ? 1 << 28 : 16384), d.height <= 16384, d.depth <= 2048, d.arrayLength <= 2048, samples <= Int(TMSamples), memory == nil || flat else { return nil }
+    if 160...167 ~= d.pixelFormat.rawValue, d.width & (d.width - 1) != 0 || d.height & (d.height - 1) != 0 { NSLog("tapsim: PVRTC textures need sides that are powers of two, not %ld x %ld", d.width, d.height); return nil }
     let slices = d.arrayLength * samples * faces
     var size = 0, places: [(at: Int, width: Int, height: Int, stride: Int)] = []
     for l in 0..<d.mipmapLevelCount {
