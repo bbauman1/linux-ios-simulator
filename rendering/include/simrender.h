@@ -107,7 +107,8 @@ SR_API bool sr_path_contains(const SrPath *, SrPoint, bool even_odd);
 SR_API SrPath *sr_path_copy_stroked(const SrPath *, double width, SrLineCap, SrLineJoin, double miter_limit);
 SR_API SrPath *sr_path_copy_dashed(const SrPath *, double phase, const double *lengths, int32_t count);
 SR_API SrPath *sr_path_copy_trimmed(const SrPath *, double start, double end);  // 0...1 by length
-SR_API SrPath *sr_path_copy_op(const SrPath *, const SrPath *, SrPathOp);
+// The fill rule says what is inside the two. The result fills the same by either rule.
+SR_API SrPath *sr_path_copy_op(const SrPath *, const SrPath *, SrPathOp, bool even_odd);
 typedef void (*SrPathVisitor)(void *user, SrPathElement, const SrPoint *points);
 SR_API void sr_path_visit(const SrPath *, SrPathVisitor, void *user);
 
@@ -365,7 +366,7 @@ SR_API void sr_context_fill_material(SrContext *, const SrPath *, bool even_odd,
 
 // Liquid Glass (UIGlassEffect, glassEffect(_:in:)): the shapes, over what is already drawn, with rim light, outline and
 // shadow. Draw contents on top. As with materials, pass `opacity` for fades instead of using a layer. In a recording it waits
-// for the pixels that the picture is drawn on. Under rotation, or when that picture is faded or tinted, it is a plain
+// for the pixels that the picture is drawn on. When that picture is faded or tinted, it is a plain
 // translucent fill. The layer tree has the same as SR_GLASS.
 typedef enum { SR_GLASS_NONE = 0, SR_GLASS_REGULAR = 1, SR_GLASS_CLEAR = 2,
                SR_GLASS_FROSTED = 3, /* alerts: like regular glass, but nothing behind it stays sharp */
@@ -385,6 +386,9 @@ typedef struct {
     // Matters only for capsules that are wider than high: SR_CORNER_CONTINUOUS eases their ends into the long sides, as in the
     // bars of iOS 27. SwiftUI's glassEffect(in: .capsule) has plain round ends. For a layer, SR_CORNER_CURVE says it.
     SrCornerCurve corner_curve;
+    // Any other shape, or NULL. The fields above then don't count. Its edge is lit and bends what lies behind it all around, as
+    // deep as the shape is thick.
+    const SrPath *outline;
 } SrGlassShape;
 typedef struct {
     SrGlass kind;
@@ -394,6 +398,7 @@ typedef struct {
     // SwiftUI draws the light along the edge of glass over what lies in it. Where that reaches the edge, draw the glass
     // with SR_GLASS_WITHOUT_LIGHT, then the contents, then the same shapes with SR_GLASS_ONLY_LIGHT.
     SrGlassLight light;
+    double blur;  // SwiftUI's .blur(radius:) around glass: the finished glass gets out of focus, and the page behind it doesn't
 } SrGlassStyle;
 // Keep one cache for each piece of glass (or group that flows together) from frame to frame, or pass NULL: the picture is
 // the same, but slower to make.
