@@ -27,6 +27,22 @@ struct AlbumQuery: EntityQuery {
   var filter: FilterType
   func perform() async throws -> some IntentResult & ReturnsValue<String> { .result(value: filter.rawValue) }
 }
+@AppEntity(.generable) struct Draft {
+  @Property(title: "Name", description: "Such as eggs") var name: String
+  @Property(title: "Amount") var amount: Double?
+  var displayRepresentation: DisplayRepresentation { "\(name)" }
+  init() {}
+}
+@AppIntent(.tool) struct AddDraftIntent {
+  static let title: LocalizedStringResource = "Add"
+  @Parameter(title: "Draft", description: "What to add") var draft: Draft
+  func perform() async throws -> some ReturnsValue<String> { .result(value: draft.name) }
+}
+/// Its parameter has the name of what every intent has.
+@AppIntent(.tool, schema: .photos.openAlbum) struct RenameIntent {
+  var title: String?
+  func perform() async throws -> some ReturnsValue<String> { .result(value: title ?? "") }
+}
 @UnionValue enum Found { case album(AlbumEntity), text(String) }
 
 struct Recipe: IndexedEntity {
@@ -72,6 +88,9 @@ struct Recipes: EntityQuery { func entities(for ids: [Int]) async throws -> [Rec
     same(try await type("le so"), ["item 1"], "words that begin"); same(try await type("rye"), ["goes on to Rye bread", "item 2"], "a suggestion"); same(try await type("milk"), [], "nothing"); same(try await type("ada"), ["item 1"], "by the author")
     try await index.deleteAppEntities(identifiedBy: [1], ofType: Recipe.self); same(try await find("creator == 'Ada'"), [], "deleted")
     same(try await find("creator == 'Bo'"), ["2"], "the other stays"); try await index.deleteAppEntities(ofType: Recipe.self); same(try await find("creator == 'Bo'"), [], "all deleted")
+    let draft = Draft(); draft.name = "Eggs"; let add = AddDraftIntent(); add.draft = draft
+    same(try await add.perform().value, "Eggs", "a tool takes a value that Siri writes")
+    let rename = RenameIntent(); rename.title = "A"; same(try await rename.perform().value, "A", "a parameter called title"); same(RenameIntent.title.key, "Rename", "and the intent's own title")
     same(AppSchema(.photos.openAlbum as _AppSchemaIntent)._schema, "photos.openAlbum", "a schema knows its name")
     finish("Schemas")
   }
