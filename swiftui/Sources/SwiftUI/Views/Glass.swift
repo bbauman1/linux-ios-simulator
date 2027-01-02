@@ -29,6 +29,8 @@ import Foundation
     public var spacing: CGFloat = 0
     public var shapes: [Shape] = []
     public var opacity = 1.0
+    /// Lies on other glass, so a container around both leaves it there.
+    var isApart = false
     /// The light along the edge lies over the content. It is drawn on its own only where that makes a difference.
     public enum Light: Int, Sendable { case included, left, only }
     public var light = Light.included
@@ -183,6 +185,9 @@ extension EnvironmentValues {
 public struct Glass: Equatable, Sendable {
     enum Kind { case regular, clear, frosted, lens, keyboard, lensBelow, identity }
     var kind: Kind, tint: Color? = nil, isInteractive = false, isEased = false
+    /// Lies on other glass and is no part of its container.
+    var isApart = false
+    var apart: Glass { var copy = self; copy.isApart = true; return copy }
     /// Below 1, it fades along with the button whose glass it is.
     var opacity = 1.0
     public static let regular = Self(kind: .regular), clear = Self(kind: .clear)
@@ -400,7 +405,7 @@ private final class GlassItem: UnaryItem {
         (form.union, form.match) = (union, match)
         // The glass is a node of its own below the content, so that a container can collect it.
         var pane = RenderNode(id: -id, frame: node.bounds)
-        pane.content = .glass(GlassDrawing(kind: kind, isDark: isDark, tint: tint, shapes: [form], opacity: glass.opacity))
+        pane.content = .glass(GlassDrawing(kind: kind, isDark: isDark, tint: tint, shapes: [form], opacity: glass.opacity, isApart: glass.isApart))
         if kind.isLitOnTop, node.children.contains(where: { $0.covers(edgeOf: form.rect) }), case .glass(var light) = pane.content {
             light.light = .left
             pane.content = .glass(light)
@@ -557,7 +562,7 @@ extension RenderNode {
                 scale *= x
             }
             // A lens lies on top of what it magnifies.
-            if case .glass(let glass) = node.content, glass.kind != .lens, glass.kind != .lensBelow {
+            if case .glass(let glass) = node.content, glass.kind != .lens, glass.kind != .lensBelow, !glass.isApart {
                 node.content = .group
                 let shapes = glass.shapes.map { GlassDrawing.Shape(rect: CGRect(x: origin.x + $0.rect.minX * scale, y: origin.y + $0.rect.minY * scale, width: $0.rect.width * scale, height: $0.rect.height * scale), cornerRadius: $0.cornerRadius * scale, bottomRadius: $0.bottomRadius.map { $0 * scale }, isEased: $0.isEased, outline: $0.outline, union: $0.union) }
                 var look = glass
@@ -659,8 +664,8 @@ struct GlassSegments: View {
         })
         .frame(height: isGlass ? 48 : 32)
         .trait { $0.holdsBarButtons = isGlass }  // the bar leaves 4 points beside it, too
-        // In a container of its own, or the glass of a bar at the bottom takes it in. Apple draws one on the other.
-        .background { if isGlass { GlassEffectContainer { Color.clear.glassEffect(.regular, in: Capsule()) } } }
+        // Not part of the container of a bar at the bottom: Apple draws it on the bar's glass.
+        .background { if isGlass { Color.clear.glassEffect(.regular.apart, in: Capsule()) } }
         // It is drawn a point higher than the room it takes.
         .padding(.bottom, isGlass ? 0 : -1)
     }
