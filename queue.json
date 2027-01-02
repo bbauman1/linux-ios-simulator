@@ -6,7 +6,9 @@
    "sha": "75b9c17a9dba45148893fe11ae5a3ab23fc7a129",
    "title": "Schemes share the build and the app's data, and names for newer apps",
    "body": "More open source apps build from their unedited code, and schemes share what they can.\n\n- **Schemes, as in Xcode:** schemes that run the same target in the same configuration now use one build folder and the same app data, also together with a plain `tapsim run` when that builds the same app. Before, a second scheme compiled everything again and started with an empty app. `simbuild same-build` says what a scheme comes down to; it takes about 0.1 seconds. An app that was run with `--scheme` before starts once with fresh data.\n- **A scheme's own configuration counts:** a scheme that runs \"Release\" or \"Staging\" is built that way, unless `--configuration` names another.\n- **iPad apps:** an app that is only for iPad starts on an iPad if no device is named.\n- **Build phases:** scripts for `/bin/sh` run in bash, which is what `/bin/sh` is on a Mac.\n- **What two modules offer together** with SwiftUI is seen in a whole target, as with Apple's compiler, also when no single file imports both.\n- **Source rewriter:** blocks with Swift's own types become closures, and a date formatter's names of months and days can be unwrapped.\n- **Names:** `UITapGestureRecognizer.buttonMaskRequired`, `UIPasteboard.typeAutomatic`, keyboard extensions, `textInputMode` to override, colors of underlines in attributed strings, `requestAgeRange`, `participantID` of CloudKit shares, the keyboard types of an intent's text, encryption entries of Mach-O files, Darwin's order of `addrinfo`, and smaller ones.\n- CloudKit compiles for apps with Objective-C again.\n- **Foundation and Combine:** `collect(.byTime)` and `collect(.byTimeOrCount)`, conditional `NSExpression`s, resource values of `NSURL`, byte counts and addresses in the metrics of a request, `URLFileProtection`, and `Scanner.scanHexInt64`.\n- **Apps with Objective-C:** `@import CoreMedia` works, and `NS_UNAVAILABLE` takes a method away as it does on Apple's systems.\n- **Imports simbuild adds:** `Security` only for code that uses it, `Darwin` for code that writes `Darwin.close` with only Foundation imported.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
-   "since": 1798856064.8937705
+   "since": 1798856064.8937705,
+   "ok": "75b9c17a9dba45148893fe11ae5a3ab23fc7a129",
+   "on": "a61cea599595a3f721ce7f52f909acc8457f5b06"
   },
   {
    "pr": 1000246,
@@ -132,23 +134,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798857901.7402854,
-  "beat": 1798857901.7402854
+  "since": 1798857904.000614,
+  "beat": 1798857904.0006142
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "976b147c",
-   "kind": "check",
-   "prs": [
-    1000263
-   ],
-   "shas": [
-    "75b9c17a9dba45148893fe11ae5a3ab23fc7a129"
-   ],
-   "since": 1798856097.4528773,
-   "beat": 1798857850.0048401
-  },
   {
    "by": "1ed0b3fc",
    "kind": "check",
