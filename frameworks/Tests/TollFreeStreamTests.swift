@@ -24,7 +24,7 @@ func server() -> Int {
     let input: InputStream = read!.takeRetainedValue(), output: OutputStream = write!.takeRetainedValue(), ears = Ears(), queue = DispatchQueue(label: "streams")
     same(input.streamStatus, .notOpen, "not open"); input.delegate = ears; CFReadStreamSetDispatchQueue(input, queue); input.open(); output.open(); same(output.write([104, 105], maxLength: 2), 2, "writes")
     check(ears.bell.wait(timeout: .now() + 5) == .success, "ends"); queue.sync { same(ears.got, "HI", "the answer"); same(ears.events.first, .openCompleted, "opens first"); same(ears.events.last, .endEncountered, "ends last") }
-    same(input.property(forKey: Stream.PropertyKey(CFStreamPropertyKey.socketRemoteHostName.rawValue)) as? String, "127.0.0.1", "whose"); input.delegate = nil; input.close(); output.close(); same(input.streamStatus, .closed, "closed")
+    same(input.property(forKey: Stream.PropertyKey(CFStreamPropertyKey.socketRemoteHostName.rawValue as String)) as? String, "127.0.0.1", "whose"); input.delegate = nil; input.close(); output.close(); same(input.streamStatus, .closed, "closed")
     // On a run loop, as older code does it
     var i: InputStream?, o: OutputStream?; Stream.getStreamsToHost(withName: "127.0.0.1", port: server(), inputStream: AutoreleasingUnsafeMutablePointer(&i), outputStream: AutoreleasingUnsafeMutablePointer(&o)); let second = Ears()
     i!.delegate = second; i!.schedule(in: .current, forMode: .default); i!.open(); o!.open(); _ = o!.write([111, 107], maxLength: 2); let end = Date() + 5

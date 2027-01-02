@@ -499,7 +499,7 @@ extension Animation {
 }
 /// A segmented control. The selection follows a finger that starts on it.
 struct GlassSegments: View {
-    let children: [ChildView], current: Int?
+    let children: [ChildView], selectedForms: [ChildView], current: Int?
     /// In the bar of a wide window the control is a piece of glass itself, measured on an iPad with iOS 27.2.
     var isGlass = false
     let choose: @MainActor (Int) -> Void
@@ -510,9 +510,12 @@ struct GlassSegments: View {
     /// How wide a segment is.
     private final class Room { nonisolated(unsafe) var step: CGFloat = 1; nonisolated init() {} }
     var body: some View {
-        SegmentRow(spacing: 0) {
+        SegmentRow(spacing: 0, least: 32) {
             ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
-                child.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
+                let bold = index == current && index < selectedForms.count ? selectedForms[index] : nil
+                child.opacity(bold == nil ? 1 : 0).accessibilityHidden(bold != nil)
+                    .padding(.horizontal, SegmentRow.inset).frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .overlay { if let bold { bold.padding(.horizontal, SegmentRow.inset) } }.contentShape(Rectangle())
                     .buttonBehavior({ choose(index) }) { pressed = $0 ? index : nil }
                     .accessible { $0.role = "radioButton"; $0.value = index == current ? "1" : "0" }
             }
@@ -543,6 +546,8 @@ struct GlassSegments: View {
         })
         .frame(height: isGlass ? 48 : 32)
         .background { if isGlass { Color.clear.glassEffect(.regular, in: Capsule()) } }
+        // It is drawn a point higher than the room it takes.
+        .padding(.bottom, isGlass ? 0 : -1)
     }
     private func nearest(_ x: CGFloat, _ step: CGFloat) -> Int { min(max(step > 0 ? Int((x / step).rounded()) : 0, 0), max(children.count - 1, 0)) }
 }

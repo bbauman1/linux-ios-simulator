@@ -1,7 +1,6 @@
 // Names of the types in the other files here that those lack, from Apple's public documentation. Settings are kept, but do nothing.
 @_exported import Foundation
 import FoundationNetworking
-@_exported import SwiftUI
 @_exported import CoreGraphics
 import CoreVideo
 import CoreMedia

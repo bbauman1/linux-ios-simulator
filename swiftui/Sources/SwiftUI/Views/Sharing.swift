@@ -52,7 +52,7 @@ struct ShareHost: View {
         let close: @MainActor () -> Void = { [shared] in shared.set(nil, transaction: .current) }
         ZStack {
             if let current {
-                PresentationView(item: Presentation(id: 1, kind: .popover, anchor: current.anchor, content: AnyView(ShareSheet(items: current.items).transformEnvironment(\.self) { $0._useDismiss(isPresented: true, close); $0.isInSheet = true }), dismiss: close), setFull: { _ in })
+                PresentationView(opened: Presentation(id: 1, kind: .popover, anchor: current.anchor, content: AnyView(ShareSheet(items: current.items).transformEnvironment(\.self) { $0._useDismiss(isPresented: true, close); $0.isInSheet = true }), dismiss: close), setFull: { _ in })
             }
         }
         .animation(.present, value: current?.id)

@@ -62,7 +62,7 @@ sed -e 's/header "Darwin.h"/header "empty.h"/' -e '/link "Darwin"/d' "$D/modules
 build CoreFoundation "$here"/CoreFoundation/*.swift
 # NSItemProvider needs UTType, so Foundation holds the uniform types too, and the module of that name passes them on.
 A=$here/../../frameworks/Sources; mkdir -p "$out/tmp/types"; rm -f "$out"/tmp/types/*.swift
-for f in "$A"/UniformTypeIdentifiers/*.swift "$A"/FoundationAdditions/{AddressFormat,ExtraValues,MeasurementStyle,StringComparators,Questions,DiffableSnapshots,Sharing,AttributedRanges,TextBreaks,PredicateText,DateFormatters,OtherFormatters,ValueTransformer,Files,AppleFoundation,DataDetector,Threads,Atomics,Sendable,Networking,WebSocket,Locks,Streams,NotificationSequence,AttributedStrings,Bookmarks,CFunctions,Limits,Coding}.swift; do
+for f in "$A"/UniformTypeIdentifiers/*.swift "$A"/FoundationAdditions/{AddressFormat,LinguisticTagger,ExtraValues,MeasurementStyle,StringComparators,Questions,DiffableSnapshots,Sharing,AttributedRanges,TextBreaks,PredicateText,DateFormatters,OtherFormatters,ValueTransformer,Files,AppleFoundation,DataDetector,Threads,Atomics,Sendable,Networking,WebSocket,Locks,Streams,NotificationSequence,AttributedStrings,Bookmarks,CFunctions,Limits,Coding}.swift; do
   sed -E '/^(@_exported )?import (Foundation|CoreFoundation|UniformTypeIdentifiers|FoundationNetworking)$/d; s:/\*\?\*/:?:g; s:/\*(@objc\([A-Za-z\:]*\))\*/:\1:g; 1i import CoreFoundation' "$f" > "$out/tmp/types/Shared$(basename "$f")"
 done
 # On Apple's systems, Foundation brings Core Foundation's types and functions along. Its run
@@ -79,7 +79,7 @@ else
     sed -E '/^(@_exported )?import (Foundation|CoreFoundation)$/d; /as _CFObject/d; 1i import CoreFoundation' "$f" > "$out/tmp/types/CF$(basename "$f")"
   done
   # Of these only the types, plain values and notifications
-  { echo 'import CoreFoundation'; sed -n '/^public typealias CFMutableAttributedString/,$p' "$A/CoreFoundation/Objects.swift"
+  { echo 'import CoreFoundation'; sed -n '/^public typealias CFMutableAttributedString/,$p' "$A/CoreFoundation/Objects.swift" | grep -v '^public struct DarwinBoolean'  # SimDarwin has it
     sed -n -e '/^public typealias CFComparatorFunction/,/^public typealias CFBagCallBacks/p' -e '/^public func CFErrorCreate/,/^public let kCFErrorDomainPOSIX/p' \
       -e '/^public let kCFAbsoluteTimeIntervalSince1970/,/^public var kCFBundleExecutableArchitectureARM64/p' -e '/^public struct CFGregorianDate/,/^\/\/\/ libFoundation leaves/p' "$A/CoreFoundation/Collections.swift"
     sed -n '/^public typealias CFContextRetain/,/^private class Holder/p' "$A/CoreFoundation/Sources.swift" | grep -v '^private class Holder'

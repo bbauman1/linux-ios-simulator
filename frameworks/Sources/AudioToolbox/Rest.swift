@@ -31,13 +31,6 @@ public struct AUHostTransportStateFlags: OptionSet, @unchecked Sendable {
   public static let moving = AUHostTransportStateFlags(rawValue: 2)
   public static let recording = AUHostTransportStateFlags(rawValue: 4)
 }
-public enum AURenderEventType: UInt8, Sendable {
-  case MIDI = 8
-  case midiSysEx = 9
-  case parameter = 1
-  case parameterRamp = 2
-  case midiEventList = 10
-}
 open class AUHeadTrackingBinauralRenderer: AUAudioUnit, @unchecked Sendable {
   open var deviceUID: String? = nil
   open var isDisabled: Bool = false

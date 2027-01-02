@@ -108,7 +108,7 @@ extension Image: View, PrimitiveView {
             case .system(let plain):
                 // The variants that the environment asks for, where the symbol has them.
                 let name = env.symbolVariants.suffixes.reduce(plain) { let next = $0 + "." + $1; return !$0.hasSuffix("." + $1) && node.host.hasSymbol(next) ? next : $0 }
-                var font = env.isTabLabel ? .system(size: 18, weight: .medium) : env.font ?? .body
+                var font = env.isTabLabel ? .system(size: 18, weight: .medium) : env.segmentFont.map { $0 == env.font ? .body : env.font ?? .body } ?? env.font ?? .body
                 if let weight = env.fontWeight { font.weight = weight }
                 let resolved = font.resolve(in: env)
                 // Tab bars prefer the filled form of a symbol.

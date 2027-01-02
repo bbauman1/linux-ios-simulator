@@ -222,6 +222,13 @@ extension CGContext {
   public func saveGState() { CGContextSaveGState(self) }
   public func restoreGState() { CGContextRestoreGState(self) }
   public var ctm: CGAffineTransform { CGContextGetCTM(self) }
+  public var userSpaceToDeviceSpaceTransform: CGAffineTransform { ctm }
+  public func convertToDeviceSpace(_ point: CGPoint) -> CGPoint { point.applying(ctm) }
+  public func convertToUserSpace(_ point: CGPoint) -> CGPoint { point.applying(ctm.inverted()) }
+  public func convertToDeviceSpace(_ rect: CGRect) -> CGRect { rect.applying(ctm) }
+  public func convertToUserSpace(_ rect: CGRect) -> CGRect { rect.applying(ctm.inverted()) }
+  public func convertToDeviceSpace(_ size: CGSize) -> CGSize { size.applying(ctm) }
+  public func convertToUserSpace(_ size: CGSize) -> CGSize { size.applying(ctm.inverted()) }
   public func translateBy(x: CGFloat, y: CGFloat) { CGContextTranslateCTM(self, x, y) }
   public func scaleBy(x: CGFloat, y: CGFloat) { CGContextScaleCTM(self, x, y) }
   public func rotate(by angle: CGFloat) { CGContextRotateCTM(self, angle) }

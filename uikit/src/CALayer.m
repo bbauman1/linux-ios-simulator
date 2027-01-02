@@ -671,6 +671,8 @@ static id OwnInit(CALayer *l) {
   typedef id (*Init)(id __attribute__((ns_consumed)), SEL) __attribute__((ns_returns_retained));
   return ((Init)init)(l, @selector(init));
 }
+// Not in the header, as in Apple's: Swift only takes `required init?(coder:)` in subclasses if the protocol alone asks for it.
+// Gives a new layer, because the ones in archives aren't read.
 - (instancetype)initWithCoder:(NSCoder *)coder { return OwnInit(self); }
 - (void)encodeWithCoder:(NSCoder *)coder {}
 + (BOOL)supportsSecureCoding { return YES; }

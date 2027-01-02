@@ -102,6 +102,41 @@ const std::map<std::string, std::vector<const char *>> &aliases() {
         {"party let", {"tapsim rounded", "inter"}},
         {"papyrus", {"tapsim rounded", "inter"}},
         {"zapfino", {"tapsim rounded", "inter"}},
+        // For other scripts: the letters come from the fallback fonts below
+        {"al nile", {"inter", "liberation sans"}},
+        {"apple symbols", {"inter", "liberation sans"}},
+        {"bangla sangam mn", {"inter", "liberation sans"}},
+        {"damascus", {"inter", "liberation sans"}},
+        {"devanagari sangam mn", {"inter", "liberation sans"}},
+        {"diwan mishafi", {"inter", "liberation sans"}},
+        {"euphemia ucas", {"inter", "liberation sans"}},
+        {"farah", {"inter", "liberation sans"}},
+        {"grantha sangam mn", {"inter", "liberation sans"}},
+        {"gujarati sangam mn", {"inter", "liberation sans"}},
+        {"gurmukhi mn", {"inter", "liberation sans"}},
+        {"hiragino maru gothic pron", {"inter", "liberation sans"}},
+        {"kailasa", {"inter", "liberation sans"}},
+        {"kannada sangam mn", {"inter", "liberation sans"}},
+        {"kefa", {"inter", "liberation sans"}},
+        {"khmer sangam mn", {"inter", "liberation sans"}},
+        {"kohinoor bangla", {"inter", "liberation sans"}},
+        {"kohinoor gujarati", {"inter", "liberation sans"}},
+        {"kohinoor telugu", {"inter", "liberation sans"}},
+        {"lao sangam mn", {"inter", "liberation sans"}},
+        {"malayalam sangam mn", {"inter", "liberation sans"}},
+        {"mishafi", {"inter", "liberation sans"}},
+        {"mukta mahee", {"inter", "liberation sans"}},
+        {"myanmar sangam mn", {"inter", "liberation sans"}},
+        {"noto nastaliq urdu", {"inter", "liberation sans"}},
+        {"oriya sangam mn", {"inter", "liberation sans"}},
+        {"pingfang mo", {"inter", "liberation sans"}},
+        {"sinhala sangam mn", {"inter", "liberation sans"}},
+        {"tamil sangam mn", {"inter", "liberation sans"}},
+        {"telugu sangam mn", {"inter", "liberation sans"}},
+        {"bodoni 72 oldstyle", {"gelasio", "liberation serif", "noto serif", "dejavu serif"}},
+        {"bodoni 72 smallcaps", {"gelasio", "liberation serif", "noto serif", "dejavu serif"}},
+        {"hiragino mincho pron", {"gelasio", "liberation serif", "noto serif", "dejavu serif"}},
+        {"stix two text", {"gelasio", "liberation serif", "noto serif", "dejavu serif"}},
     };
     return t;
 }
@@ -601,9 +636,11 @@ static SrFont *ios_font(const char *ps, double size) {
     if (const size_t dash = name.find('-'); dash != std::string::npos) { style = name.substr(dash + 1); name.resize(dash); }
     auto cut = [](std::string &t, const char *end) { const size_t n = strlen(end); if (t.size() > n && t.compare(t.size() - n, n, end) == 0) t.resize(t.size() - n); };
     cut(style, "mt");
+    if (name.rfind("damascus", 0) == 0 && name.size() > 8) { style = name.substr(8); name.resize(8); }  // DamascusBold, without a dash
     static const std::map<std::string, const char *> odd = {{"arialmt", "arial"}, {"timesnewromanpsmt", "times new roman"}, {"timesnewromanps", "times new roman"},
         {"couriernewpsmt", "courier new"}, {"couriernewps", "courier new"}, {"trebuchet", "trebuchet ms"}, {"arialroundedmtbold", "arial rounded mt bold"}, {"markerfelt", "marker felt"},
-        {"bodonisvtytwoitctt", "bodoni 72"}, {"hoeflertext", "hoefler text"}, {"bradleyhanditctt", "bradley hand"}, {"rockwell", "rockwell"}};
+        {"bodonisvtytwoitctt", "bodoni 72"}, {"hoeflertext", "hoefler text"}, {"bradleyhanditctt", "bradley hand"}, {"rockwell", "rockwell"},
+        {"hiraminpron", "hiragino mincho pron"}, {"hiramarupron", "hiragino maru gothic pron"}, {"bodonisvtytwoositctt", "bodoni 72 oldstyle"}, {"bodonisvtytwoscitctt", "bodoni 72 smallcaps"}};
     std::string family;
     if (auto it = odd.find(name); it != odd.end()) family = it->second;
     else for (auto &a : aliases()) {
@@ -614,7 +651,7 @@ static SrFont *ios_font(const char *ps, double size) {
     if (family.empty()) return nullptr;
     // The longer words first: "demibold" also has "bold" in it
     static const std::pair<const char *, int> words[] = {{"ultralight", 100}, {"thin", 200}, {"light", 300}, {"book", 400}, {"roman", 400}, {"regular", 400}, {"medium", 500}, {"demibold", 600},
-        {"semibold", 600}, {"extrabold", 800}, {"bold", 700}, {"heavy", 800}, {"extrablack", 900}, {"black", 900}, {"wide", 700}, {"w3", 300}, {"w6", 600}, {"w7", 700}};
+        {"semibold", 600}, {"extrabold", 800}, {"bold", 700}, {"heavy", 800}, {"extrablack", 900}, {"black", 900}, {"wide", 700}, {"w3", 300}, {"w4", 400}, {"w6", 600}, {"w7", 700}};
     int weight = family == "arial rounded mt bold" ? 700 : 400;
     bool italic = false, known = true;
     while (!style.empty()) {

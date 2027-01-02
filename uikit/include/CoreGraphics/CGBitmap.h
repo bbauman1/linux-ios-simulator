@@ -50,6 +50,11 @@ CG_EXTERN CGColorSpaceRef CGColorSpaceCreateDeviceRGB(void);
 CG_EXTERN CGColorSpaceRef CGColorSpaceCreateDeviceGray(void);
 /// NULL for a name it doesn't know.
 CG_EXTERN CGColorSpaceRef _Nullable CGColorSpaceCreateWithName(NSString *_Nullable name);
+#ifndef __swift__  // CGColorSpace(iccData:) there
+/// From a profile, as NSData or a data provider. NULL if it isn't one.
+CG_EXTERN CGColorSpaceRef _Nullable CGColorSpaceCreateWithICCData(const void *_Nullable data);
+CG_EXTERN CGColorSpaceRef _Nullable CGColorSpaceCreateWithICCProfile(const void *_Nullable data);
+#endif
 /// NULL for the device spaces
 CG_EXTERN NSString *_Nullable CGColorSpaceGetName(CGColorSpaceRef _Nullable s);
 CG_EXTERN CGColorSpaceRef _Nullable CGColorSpaceRetain(CGColorSpaceRef _Nullable s);
