@@ -34,7 +34,9 @@
    "title": "More names for apps with Objective-C packages, and ONNX Runtime's Linux library",
    "body": "Names and behavior that more open source apps with Objective-C packages need:\n\n- NSFileHandle: readabilityHandler and writeabilityHandler with the Objective-C compiler\n- Mach-O: segment_command, uuid_command and their constants; the 32-bit magic numbers\n- Files: O_SYMLINK, and F_PUNCHHOLE with fpunchhole_t, which really frees the space\n- Core Data: `self.init(context:)` in extensions of NSManagedObject makes an object of the right class\n- CGBitmapInfo.byteOrderDefault with the Objective-C compiler, which hid an option that is zero\n- AVAudioSession's ports for line in, line out, DisplayPort and others; animated artwork closures as Apple declares them\n- Packages with a compiled ONNX Runtime use its official Linux release, fetched on the user's machine when the app is built\n- Compiled frameworks that have C headers and no module can be imported\n- timingsafe_bcmp was ambiguous where Foundation and Darwin are both imported (DarwinTests didn't compile)\n\nTests: DarwinTests, interop_files, interop_coredata_threads, interop_structs, macho, StandInTests, ManifestTests.\n\nAlso:\n- UIControl.enumerateEventHandlers with a target and its selector as a pair, UIButton.ConfigurationUpdateHandler, NSLocale.regionCode and languageIdentifier\n- CMAudioFormatDescriptionGetFormatList, GetRichestDecodableFormat and GetMostCompatibleFormat; OutputStream.toMemory() with its type\n- sysconf and pathconf take the names of their values as they are\n- A function that an app marks `obsoleted:` yields to Apple's own\n- Enums that a compiled library's Swift half declares are defined once (Sentry)\n- A main storyboard opens in the window that the app's delegate has ready, also when Info.plist has a scene manifest without any scene in it\n- A view that masks another has it as its superview and next responder, moves to its window and hears of both, in the order measured on iOS 18.0 and 27.2",
    "since": 1798893177.2514756,
-   "hurry": false
+   "hurry": false,
+   "ok": "6900479d81b0d7b70ef9b3113eeef1d8283dc28e",
+   "on": "cc033f8b0bccf37d51a5f82776f90491020a0205"
   },
   {
    "pr": 1000415,
@@ -202,8 +204,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798894693.7644942,
-  "beat": 1798894693.7644942
+  "since": 1798894698.5729778,
+  "beat": 1798894698.5729778
  },
  "limit": 8,
  "runs": [
@@ -230,18 +232,6 @@
    ],
    "since": 1798892964.8491733,
    "beat": 1798894677.9765174
-  },
-  {
-   "by": "ab85d9dd",
-   "kind": "check",
-   "prs": [
-    1000417
-   ],
-   "shas": [
-    "6900479d81b0d7b70ef9b3113eeef1d8283dc28e"
-   ],
-   "since": 1798893189.110693,
-   "beat": 1798894608.9439187
   },
   {
    "by": "a53f0452",
