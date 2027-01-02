@@ -116,12 +116,15 @@ class Shared:
         for o in others:
             for mine, theirs in ((s.aliases, o.aliases), (s.protocols, o.protocols), (s.classes, o.classes)):
                 for k, v in theirs.items(): mine.setdefault(k, v)
-        for d in s.protocols.values():   # One that builds on something of Swift's alone stays Swift's.
+        values = {p for d in s.all if d.kind in ('struct', 'enum') for p in d.parents}
+        for _ in s.protocols: values |= {q for p in values if p in s.protocols for q in s.protocols[p].parents}
+        for d in s.protocols.values():   # One that builds on something of Swift's alone, or that structures have, stays Swift's.
+            if d.name in values: d.public = False
             if d.name.startswith('_') or set(d.parents) - set(s.protocols) - {'NSObjectProtocol', 'NSCopying', 'Sendable', 'AnyObject'}: d.public = False
             # An app's class doesn't have to have all of it, and defaults that Swift gives can't stand in for what Objective-C asks for.
             if d.name.endswith(('DataSource', 'Delegate')) and any(e.kind == 'extension' and e.name == d.name and {m.key for m in e.members} & {m.key for m in d.members if m.kind} for e in s.all): d.public = False
         for d in s.classes.values():
-            if d.name.startswith('_'): d.public = False
+            if d.name.startswith('_') or all(p.split()[-1] in ('Sendable', 'Hashable', 'Equatable', 'Identifiable') or p in s.protocols for p in d.parents): d.public = False   # Without NSObject above it
         s.plain = {k: v for o in others for k, v in o.plain.items()}; s.header = []; s.numbers(); s.words = {k: k for o in others for k in o.words} | {m: m for m in re.findall(r'typedef NSString \*(\w+) NS_TYPED', given)}; s.constants = []; s.keys = set(); s.typed()
         while True:   # A structure can hold others.
             new = [d for d in s.all if d.kind == 'struct' and d.public and d.name not in s.plain and s.structure(d)]
