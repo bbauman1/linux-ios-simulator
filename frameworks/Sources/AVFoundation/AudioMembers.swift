@@ -53,8 +53,8 @@ extension AVAudioSession {
   public func setIsNowPlayingCandidate(_ a: Bool) throws { throw _unavailable() }
   public func deactivate(options: AVAudioSessionDeactivationOptions = [], completionHandler: @escaping (Bool, (any Error)?) -> Void) { completionHandler(false, _unavailable()) }
   public func prepareRouteSelectionForPlayback(completionHandler: @escaping (Bool, AVAudioSession.RouteSelection) -> Void) { completionHandler(false, .none) }
-  public func setPrefersNoInterruptionsFromSystemAlerts(_ a: Bool) throws { throw _unavailable() }
-  public func setPrefersInterruptionOnRouteDisconnect(_ a: Bool) throws { throw _unavailable() }
+  public func setPrefersNoInterruptionsFromSystemAlerts(_ a: Bool) throws { _simKeep(self, "prefersNoInterruptionsFromSystemAlerts", a) }
+  public func setPrefersInterruptionOnRouteDisconnect(_ a: Bool) throws { _simKeep(self, "prefersInterruptionOnRouteDisconnect", a) }
   public func setPreferredInputOrientation(_ a: AVAudioSession.StereoOrientation) throws { throw _unavailable() }
   public func setPreferredMicrophoneInjectionMode(_ a: AVAudioSession.MicrophoneInjectionMode) throws { throw _unavailable() }
   public func setPrefersEchoCancelledInput(_ a: Bool) throws { throw _unavailable() }

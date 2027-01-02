@@ -81,7 +81,7 @@ UIDocumentInteractionController UIDocumentProperties UIDragInteraction UIDragIte
 UIEditMenuConfiguration UIEditMenuInteraction UIEventAttribution UIFeedbackGenerator UIFindInteraction UIFindSession UIFocusAnimationCoordinator UIFocusSystem
 UIFocusUpdateContext UIFontPickerViewControllerConfiguration UIHinge UIHingeInteraction UIHingeInteractionUpdate UIHoverStyle UIKey UILargeContentViewerInteraction
 UILexicon UILexiconEntry UILocalNotification UILocalizedIndexedCollation UIMenuController UIMenuDisplayPreferences UIMenuItem UIMenuSystem UIMotionEffect UIOpenURLContext
-UIPasteConfiguration UIPasteControlConfiguration UIPencilInteraction UIPercentDrivenInteractiveTransition UIPointerAccessory UIPointerInteraction UIPointerRegion
+UIPasteConfiguration UIPasteControlConfiguration UIPencilInteraction UIPencilInteractionTap UIPencilInteractionSqueeze UIPencilHoverPose UIPercentDrivenInteractiveTransition UIPointerAccessory UIPointerInteraction UIPointerRegion
 UIPointerRegionRequest UIPointerStyle UIPopoverController UIPreviewAction UIPreviewActionGroup UIPreviewInteraction UIPreviewParameters UIPreviewTarget UIPrintInfo
 UIPrintInteractionController UIRegion UISceneActivationConditions UISceneActivationRequestOptions UISceneConnectionOptions UISceneDestructionRequestOptions
 UISceneOpenExternalURLOptions UISceneOpenURLOptions UISceneSizeRestrictions UIScreenshotService UIScribbleInteraction UIScrollEdgeEffect UIScrollEdgeEffectStyle
@@ -139,7 +139,7 @@ LITERALS = {"UIColor": "init(_colorLiteralRed red: Float, green: Float, blue: Fl
 MEMBERS = {"UIResponder": "open var undoManager: UndoManager? { UIResponder._undoManager(of: self) }",
            "UIWebView": "public private(set) var request: URLRequest?\n  open func loadRequest(_ request: URLRequest) { self.request = request; loadHTMLString(\"\", baseURL: nil) }"}
 # Initializers that extensions of apps use to conform to a protocol of theirs. Apple's are Objective-C, where every initializer can do that.
-REQUIRED = {("UIImage", "init(data:)")}
+REQUIRED = {("UIImage", "init(data:)"), ("UIStoryboardSegue", "init(identifier:source:destination:performHandler:)")}  # the segue for generic types, as in R.swift
 CODER = {"CALayer", "UIView", "UIViewController", "UICollectionViewLayout", "NSTextStorage", "UIBarItem"}
 ACCESSIBILITY = ["UIResponder", "UIBarItem", "UIBarButtonItem", "UINavigationItem"]
 

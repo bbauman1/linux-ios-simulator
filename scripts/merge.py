@@ -236,10 +236,21 @@ def check_room(gigabytes, output=""):
     if free < gigabytes or "No space left on device" in output:
         raise Full(f"this machine's disk is full ({free:.1f} GB free, a test needs up to 9). The branch stays in the queue. Free some space and run this again")
 
+def match_swift():
+    """Takes away the test checkout's Swift if the version to test needs another one. A test of a branch with a newer Swift leaves that behind."""
+    wanted = re.search(r"Swift (\d+(?:\.\d+)+) toolchain", (TREE / "scripts/fetch-swift.py").read_text())
+    compiler = TREE / ".sim/swift/usr/bin/swiftc"
+    if not wanted or not compiler.exists(): return
+    found = subprocess.run([compiler, "--version"], capture_output=True, text=True)
+    if f"Swift version {wanted[1]} " in found.stdout + found.stderr: return
+    shutil.rmtree(TREE / ".sim/swift", ignore_errors=True)
+    (TREE / ".sim/stamps/swift").unlink(missing_ok=True)
+
 def test(changed_parts, alone=False):
     # A first build here makes about 6 GB, later ones replace it.
     check_room(3 if (TREE / ".sim/stamps").exists() else 9)
     git("clean", "-fdq", cwd=TREE)
+    match_swift()
     error = run("./tapsim", "setup")
     if error: return error
     # Steps that don't need the others' results can go here, beside the apps: another command in this folder with a log of its own.
