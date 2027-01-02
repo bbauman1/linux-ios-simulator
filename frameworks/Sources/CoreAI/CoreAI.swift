@@ -75,8 +75,8 @@ extension AIModelAsset { public struct ValueDescriptor: @unchecked Sendable {
 public struct InferenceFunction: @unchecked Sendable {
   private var _descriptor: InferenceFunctionDescriptor?; public var descriptor: InferenceFunctionDescriptor { get { _descriptor ?? InferenceFunctionDescriptor() } set { _descriptor = newValue } }
   init() {}
-  public func run(inputs: [String : NDArray], states: InferenceFunction.MutableViews, outputViews: InferenceFunction.MutableViews) async throws -> InferenceFunction.Outputs { throw _unavailable() }
-  public func run(inputs: InferenceFunction.Inputs, states: InferenceFunction.MutableViews, outputViews: InferenceFunction.MutableViews) async throws -> InferenceFunction.Outputs { throw _unavailable() }
+  public func run(inputs: [String : NDArray], states: InferenceFunction.MutableViews = InferenceFunction.MutableViews(), outputViews: InferenceFunction.MutableViews = InferenceFunction.MutableViews()) async throws -> InferenceFunction.Outputs { throw _unavailable() }
+  public func run(inputs: InferenceFunction.Inputs, states: InferenceFunction.MutableViews = InferenceFunction.MutableViews(), outputViews: InferenceFunction.MutableViews = InferenceFunction.MutableViews()) async throws -> InferenceFunction.Outputs { throw _unavailable() }
   public func encode(inputs: [String : InferenceFunction.AsyncValue], states: InferenceFunction.AsyncMutableViews, outputViews: InferenceFunction.AsyncMutableViews, to: ComputeStream) throws -> [String : InferenceFunction.AsyncValue] { throw _unavailable() }
 }
 extension InferenceFunction { public struct Inputs: @unchecked Sendable {
@@ -175,7 +175,11 @@ public struct NDArray: @unchecked Sendable {
   public init(shape: [Int], scalarType: NDArray.ScalarType) { self.shape = shape; self.scalarType = scalarType }
   public init(shape: [Int], scalarType: NDArray.ScalarType, strides: [Int]) { self.shape = shape; self.scalarType = scalarType; self.strides = strides }
   public init(shape: [Int], scalarType: NDArray.ScalarType, strides: [Int], interleaveLayout: NDArray.InterleaveLayout) { self.shape = shape; self.scalarType = scalarType; self.strides = strides; self.interleaveLayout = interleaveLayout }
-  public init(descriptor: NDArrayDescriptor) {  }
+  public init(descriptor: NDArrayDescriptor) { shape = descriptor.shape; scalarType = descriptor.scalarType }
+  public init<Scalar: BitwiseCopyable>(scalars: some Sequence<Scalar>, shape: [Int]) {
+    self.shape = shape
+    scalarType = switch Scalar.self { case is Float.Type: .float32; case is Int32.Type: .int32; case is Float64.Type: .float64; case is Int8.Type: .int8; case is Int16.Type: .int16; case is Int64.Type: .int64; default: .float16 }
+  }
   init() {}
   public func rawView() -> NDArray.RawView { NDArray.RawView() }
   public func mutableRawView() -> NDArray.MutableRawView { NDArray.MutableRawView() }

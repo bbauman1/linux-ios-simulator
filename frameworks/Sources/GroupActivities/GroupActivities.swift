@@ -335,6 +335,8 @@ extension GroupSessionJournal { public struct Attachment: Identifiable, @uncheck
   public func load<AttachmentType>(_ a: AttachmentType.Type) async throws -> AttachmentType { throw _unavailable() }
   public func loadMetadata<MetadataType>(of: MetadataType.Type) async throws -> MetadataType { throw _unavailable() }
 } }
-open class GroupStateObserver: NSObject, @unchecked Sendable {
-  open var isEligibleForGroupSession: Bool = false
+/// Nobody else is in a call here, so this stays false.
+public final class GroupStateObserver: ObservableObject, @unchecked Sendable {
+  @Published public private(set) var isEligibleForGroupSession = false
+  public init() {}
 }

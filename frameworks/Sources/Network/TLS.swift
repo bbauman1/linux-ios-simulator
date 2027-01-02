@@ -202,3 +202,5 @@ final class TLSSide {
     }
     func finish() -> Data { sim_tls_finish(tls); return drain() }
 }
+/// The string has to be freed by who asked for it, and there is none when nothing was agreed on.
+public func sec_protocol_metadata_copy_negotiated_protocol(_ metadata: sec_protocol_metadata_t) -> UnsafePointer<CChar>? { metadata.chosen.flatMap { UnsafePointer(strdup($0)) } }

@@ -109,8 +109,9 @@ extension ASAuthorizationPublicKeyCredentialAssertion {
   public var userID: Data! { nil }
   public var rawAuthenticatorData: Data! { nil }
 }
-open class ASAuthorizationSecurityKeyPublicKeyCredentialAssertion: NSObject, @unchecked Sendable {
+open class ASAuthorizationSecurityKeyPublicKeyCredentialAssertion: NSObject, ASAuthorizationPublicKeyCredentialAssertion, @unchecked Sendable {
   open var appID: Bool = false
+  open var rawAuthenticatorData: Data! = Data(), userID: Data! = Data(), signature: Data! = Data(), rawClientDataJSON = Data(), credentialID = Data()
   open var prf: ASAuthorizationPublicKeyCredentialPRFAssertionOutput? = nil
 }
 extension ASAuthorizationPublicKeyCredentialAssertionRequest {
@@ -301,13 +302,15 @@ extension ASCredentialIdentity {
   public var user: String { "" }
   public var recordIdentifier: String? { nil }
 }
-open class ASPasskeyCredentialIdentity: NSObject, @unchecked Sendable {
+open class ASPasskeyCredentialIdentity: NSObject, ASCredentialIdentity, @unchecked Sendable {
   open var rank: Int = 0
   open var userName: String = ""
   open var userHandle: Data = Data()
   open var relyingPartyIdentifier: String = ""
   open var credentialID: Data = Data()
   open var recordIdentifier: String? = nil
+  open var serviceIdentifier: ASCredentialServiceIdentifier { .init(identifier: relyingPartyIdentifier, type: .domain) }
+  open var user: String { userName }
   public convenience init(relyingPartyIdentifier: String, userName: String, credentialID: Data, userHandle: Data, recordIdentifier: String? = nil) { self.init(); self.relyingPartyIdentifier = relyingPartyIdentifier; self.userName = userName; self.credentialID = credentialID; self.userHandle = userHandle; self.recordIdentifier = recordIdentifier }
 }
 extension ASCredentialIdentityStore { public struct IdentityTypes: OptionSet, Hashable, @unchecked Sendable {

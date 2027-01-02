@@ -56,6 +56,8 @@ public enum MLMultiArrayShapeConstraintType: Int, Sendable {
   case unspecified = 1
 }
 open class MLSequenceConstraint: NSObject, @unchecked Sendable {
+  /// What each value of the sequence is like
+  open var valueDescription = MLFeatureDescription(name: "", type: .invalid, isOptional: false)
   open var countRange: NSRange = NSRange()
 }
 open class MLParameterDescription: NSObject, @unchecked Sendable {

@@ -328,9 +328,10 @@ open class NFCTagCommandConfiguration: NSObject, @unchecked Sendable {
 public enum NFCTypeNameFormat: UInt8, Sendable {
   case empty, nfcWellKnown, media, absoluteURI, nfcExternal, unknown, unchanged
 }
-open class CardSession: NSObject, @unchecked Sendable {
+open class CardSession: @unchecked Sendable {
   public static var isSupported: Bool { false }
-  public static var isEligible: Bool { false }
+  public static var isEligible: Bool { get async { false } }
+  public init() async throws { throw Error.systemNotAvailable }
   open var isEmulationInProgress: Bool = false
   private var _eventStream: CardSession.EventStream?; open var eventStream: CardSession.EventStream { get { if let it = _eventStream { return it }; let it: CardSession.EventStream = CardSession.EventStream(); _eventStream = it; return it } set { _eventStream = newValue } }
   open var alertMessage: String = ""
@@ -353,9 +354,13 @@ extension CardSession { public enum EmulationUIStatus: Sendable {
   case success
   case failure
 } }
-extension CardSession { open class EventStream: NSObject, @unchecked Sendable {
+/// Ends at once, because no reader can come near.
+extension CardSession { public final class EventStream: AsyncSequence, @unchecked Sendable {
+  public typealias Element = CardSession.Event
+  public func makeAsyncIterator() -> Iterator { Iterator() }
 } }
-extension CardSession.EventStream { open class Iterator: NSObject, @unchecked Sendable {
+extension CardSession.EventStream { public final class Iterator: AsyncIteratorProtocol {
+  public func next() async -> CardSession.Event? { nil }
 } }
 extension CardSession { public enum Event: Sendable {
   case sessionStarted
@@ -583,3 +588,112 @@ public struct NFCISO15693SystemInfo: @unchecked Sendable {
 public let NFCISO15693TagResponseErrorKey: String = "ISO15693TagResponseErrorCode"
 public let NFCErrorDomain: String = "NFCError"
 public let NFCTagResponseUnexpectedLengthErrorKey: String = "TagResponseInvalidLength"
+
+// The same with async, which Swift makes of each completion handler at Apple
+extension NFCISO15693Tag {
+  public func getSystemInfo(requestFlags: NFCISO15693RequestFlag) async throws -> (Int, Int, Int, Int, Int) {
+    try await withCheckedThrowingContinuation { done in getSystemInfo(requestFlags: requestFlags, completionHandler: { v0, v1, v2, v3, v4, error in if let error { done.resume(throwing: error) } else { done.resume(returning: (v0, v1, v2, v3, v4)) } }) }
+  }
+  public func readSingleBlock(requestFlags: NFCISO15693RequestFlag, blockNumber: UInt8) async throws -> Data {
+    try await withCheckedThrowingContinuation { done in readSingleBlock(requestFlags: requestFlags, blockNumber: blockNumber, completionHandler: { v0, error in if let error { done.resume(throwing: error) } else { done.resume(returning: v0) } }) }
+  }
+  public func writeSingleBlock(requestFlags: NFCISO15693RequestFlag, blockNumber: UInt8, dataBlock: Data) async throws {
+    try await withCheckedThrowingContinuation { done in writeSingleBlock(requestFlags: requestFlags, blockNumber: blockNumber, dataBlock: dataBlock, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) }
+  }
+  public func lockBlock(requestFlags: NFCISO15693RequestFlag, blockNumber: UInt8) async throws {
+    try await withCheckedThrowingContinuation { done in lockBlock(requestFlags: requestFlags, blockNumber: blockNumber, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) }
+  }
+  public func readMultipleBlocks(requestFlags: NFCISO15693RequestFlag, blockRange: NSRange) async throws -> [Data] {
+    try await withCheckedThrowingContinuation { done in readMultipleBlocks(requestFlags: requestFlags, blockRange: blockRange, completionHandler: { v0, error in if let error { done.resume(throwing: error) } else { done.resume(returning: v0) } }) }
+  }
+  public func writeMultipleBlocks(requestFlags: NFCISO15693RequestFlag, blockRange: NSRange, dataBlocks: [Data]) async throws {
+    try await withCheckedThrowingContinuation { done in writeMultipleBlocks(requestFlags: requestFlags, blockRange: blockRange, dataBlocks: dataBlocks, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) }
+  }
+  public func getMultipleBlockSecurityStatus(requestFlags: NFCISO15693RequestFlag, blockRange: NSRange) async throws -> [NSNumber] {
+    try await withCheckedThrowingContinuation { done in getMultipleBlockSecurityStatus(requestFlags: requestFlags, blockRange: blockRange, completionHandler: { v0, error in if let error { done.resume(throwing: error) } else { done.resume(returning: v0) } }) }
+  }
+  public func writeAFI(requestFlags: NFCISO15693RequestFlag, afi: UInt8) async throws {
+    try await withCheckedThrowingContinuation { done in writeAFI(requestFlags: requestFlags, afi: afi, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) }
+  }
+  public func lockAFI(requestFlags: NFCISO15693RequestFlag) async throws {
+    try await withCheckedThrowingContinuation { done in lockAFI(requestFlags: requestFlags, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) }
+  }
+  public func writeDSFID(requestFlags: NFCISO15693RequestFlag, dsfid: UInt8) async throws {
+    try await withCheckedThrowingContinuation { done in writeDSFID(requestFlags: requestFlags, dsfid: dsfid, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) }
+  }
+  public func lockDFSID(requestFlags: NFCISO15693RequestFlag) async throws {
+    try await withCheckedThrowingContinuation { done in lockDFSID(requestFlags: requestFlags, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) }
+  }
+  public func resetToReady(requestFlags: NFCISO15693RequestFlag) async throws {
+    try await withCheckedThrowingContinuation { done in resetToReady(requestFlags: requestFlags, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) }
+  }
+  public func select(requestFlags: NFCISO15693RequestFlag) async throws {
+    try await withCheckedThrowingContinuation { done in select(requestFlags: requestFlags, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) }
+  }
+  public func stayQuiet() async throws {
+    try await withCheckedThrowingContinuation { done in stayQuiet(completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) }
+  }
+  public func customCommand(requestFlags: NFCISO15693RequestFlag, customCommandCode: Int, customRequestParameters: Data) async throws -> Data {
+    try await withCheckedThrowingContinuation { done in customCommand(requestFlags: requestFlags, customCommandCode: customCommandCode, customRequestParameters: customRequestParameters, completionHandler: { v0, error in if let error { done.resume(throwing: error) } else { done.resume(returning: v0) } }) }
+  }
+  public func extendedReadSingleBlock(requestFlags: NFCISO15693RequestFlag, blockNumber: Int) async throws -> Data {
+    try await withCheckedThrowingContinuation { done in extendedReadSingleBlock(requestFlags: requestFlags, blockNumber: blockNumber, completionHandler: { v0, error in if let error { done.resume(throwing: error) } else { done.resume(returning: v0) } }) }
+  }
+  public func extendedWriteSingleBlock(requestFlags: NFCISO15693RequestFlag, blockNumber: Int, dataBlock: Data) async throws {
+    try await withCheckedThrowingContinuation { done in extendedWriteSingleBlock(requestFlags: requestFlags, blockNumber: blockNumber, dataBlock: dataBlock, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) }
+  }
+  public func extendedLockBlock(requestFlags: NFCISO15693RequestFlag, blockNumber: Int) async throws {
+    try await withCheckedThrowingContinuation { done in extendedLockBlock(requestFlags: requestFlags, blockNumber: blockNumber, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) }
+  }
+  public func extendedReadMultipleBlocks(requestFlags: NFCISO15693RequestFlag, blockRange: NSRange) async throws -> [Data] {
+    try await withCheckedThrowingContinuation { done in extendedReadMultipleBlocks(requestFlags: requestFlags, blockRange: blockRange, completionHandler: { v0, error in if let error { done.resume(throwing: error) } else { done.resume(returning: v0) } }) }
+  }
+  public func lockDSFID(requestFlags: NFCISO15693RequestFlag) async throws {
+    try await withCheckedThrowingContinuation { done in lockDSFID(requestFlags: requestFlags, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) }
+  }
+  public func readMultipleBlock(readConfiguration: NFCISO15693ReadMultipleBlocksConfiguration) async throws -> Data {
+    try await withCheckedThrowingContinuation { done in readMultipleBlock(readConfiguration: readConfiguration, completionHandler: { v0, error in if let error { done.resume(throwing: error) } else { done.resume(returning: v0) } }) }
+  }
+  public func sendCustomCommand(commandConfiguration: NFCISO15693CustomCommandConfiguration) async throws -> Data {
+    try await withCheckedThrowingContinuation { done in sendCustomCommand(commandConfiguration: commandConfiguration, completionHandler: { v0, error in if let error { done.resume(throwing: error) } else { done.resume(returning: v0) } }) }
+  }
+}
+extension NFCFeliCaTag {
+  public func polling(systemCode: Data, requestCode: NFCFeliCaPollingRequestCode, timeSlot: NFCFeliCaPollingTimeSlot) async throws -> (Data, Data) {
+    try await withCheckedThrowingContinuation { done in polling(systemCode: systemCode, requestCode: requestCode, timeSlot: timeSlot, completionHandler: { v0, v1, error in if let error { done.resume(throwing: error) } else { done.resume(returning: (v0, v1)) } }) }
+  }
+  public func requestService(nodeCodeList: [Data]) async throws -> [Data] {
+    try await withCheckedThrowingContinuation { done in requestService(nodeCodeList: nodeCodeList, completionHandler: { v0, error in if let error { done.resume(throwing: error) } else { done.resume(returning: v0) } }) }
+  }
+  public func requestServiceV2(nodeCodeList: [Data]) async throws -> (Int, Int, NFCFeliCaEncryptionId, [Data], [Data]) {
+    try await withCheckedThrowingContinuation { done in requestServiceV2(nodeCodeList: nodeCodeList, completionHandler: { v0, v1, v2, v3, v4, error in if let error { done.resume(throwing: error) } else { done.resume(returning: (v0, v1, v2, v3, v4)) } }) }
+  }
+  public func requestResponse() async throws -> Int {
+    try await withCheckedThrowingContinuation { done in requestResponse(completionHandler: { v0, error in if let error { done.resume(throwing: error) } else { done.resume(returning: v0) } }) }
+  }
+  public func requestSpecificationVersion() async throws -> (Int, Int, Data, Data) {
+    try await withCheckedThrowingContinuation { done in requestSpecificationVersion(completionHandler: { v0, v1, v2, v3, error in if let error { done.resume(throwing: error) } else { done.resume(returning: (v0, v1, v2, v3)) } }) }
+  }
+  public func requestSystemCode() async throws -> [Data] {
+    try await withCheckedThrowingContinuation { done in requestSystemCode(completionHandler: { v0, error in if let error { done.resume(throwing: error) } else { done.resume(returning: v0) } }) }
+  }
+  public func resetMode() async throws -> (Int, Int) {
+    try await withCheckedThrowingContinuation { done in resetMode(completionHandler: { v0, v1, error in if let error { done.resume(throwing: error) } else { done.resume(returning: (v0, v1)) } }) }
+  }
+  public func readWithoutEncryption(serviceCodeList: [Data], blockList: [Data]) async throws -> (Int, Int, [Data]) {
+    try await withCheckedThrowingContinuation { done in readWithoutEncryption(serviceCodeList: serviceCodeList, blockList: blockList, completionHandler: { v0, v1, v2, error in if let error { done.resume(throwing: error) } else { done.resume(returning: (v0, v1, v2)) } }) }
+  }
+  public func writeWithoutEncryption(serviceCodeList: [Data], blockList: [Data], blockData: [Data]) async throws -> (Int, Int) {
+    try await withCheckedThrowingContinuation { done in writeWithoutEncryption(serviceCodeList: serviceCodeList, blockList: blockList, blockData: blockData, completionHandler: { v0, v1, error in if let error { done.resume(throwing: error) } else { done.resume(returning: (v0, v1)) } }) }
+  }
+  public func sendFeliCaCommand(commandPacket: Data) async throws -> Data {
+    try await withCheckedThrowingContinuation { done in sendFeliCaCommand(commandPacket: commandPacket, completionHandler: { v0, error in if let error { done.resume(throwing: error) } else { done.resume(returning: v0) } }) }
+  }
+}
+extension NFCMiFareTag {
+}
+extension NFCNDEFTag {
+  public func readNDEF() async throws -> NFCNDEFMessage? {
+    try await withCheckedThrowingContinuation { done in readNDEF(completionHandler: { v0, error in if let error { done.resume(throwing: error) } else { done.resume(returning: v0) } }) }
+  }
+}
