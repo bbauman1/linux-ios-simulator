@@ -1,0 +1,1015 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+MTL4Archive
+ makeBinaryFunction(descriptor:) newBinaryFunctionWithDescriptor:error:
+MTL4ArgumentTable
+ setAddress(_:attributeStride:index:) setAddress:attributeStride:atIndex:
+ setAddress(_:index:) setAddress:atIndex:
+ setResource(_:bufferIndex:) setResource:atBufferIndex:
+ setSamplerState(_:index:) setSamplerState:atIndex:
+ setTexture(_:index:) setTexture:atIndex:
+MTL4BinaryFunctionOptions
+ pipelineIndependent MTL4BinaryFunctionOptionPipelineIndependent
+MTL4CommandBuffer
+ beginCommandBuffer(allocator:) beginCommandBufferWithAllocator:
+ beginCommandBuffer(allocator:options:) beginCommandBufferWithAllocator:options:
+ makeComputeCommandEncoder() computeCommandEncoder
+ makeMachineLearningCommandEncoder() machineLearningCommandEncoder
+ makeRenderCommandEncoder(descriptor:options:) renderCommandEncoderWithDescriptor:options:
+ pushDebugGroup(_:) pushDebugGroup:
+ useResidencySet(_:) useResidencySet:
+ writeTimestamp(counterHeap:index:) writeTimestampIntoHeap:atIndex:
+MTL4CommandEncoder
+ insertDebugSignpost(_:) insertDebugSignpost:
+ pushDebugGroup(_:) pushDebugGroup:
+ updateFence(_:afterEncoderStages:) updateFence:afterEncoderStages:
+ waitForFence(_:beforeEncoderStages:) waitForFence:beforeEncoderStages:
+MTL4CommandQueue
+ addResidencySet(_:) addResidencySet:
+ removeResidencySet(_:) removeResidencySet:
+ signalDrawable(_:) signalDrawable:
+ signalEvent(_:value:) signalEvent:value:
+ waitForDrawable(_:) waitForDrawable:
+ waitForEvent(_:value:) waitForEvent:value:
+MTL4CommitFeedback
+ gpuEndTime GPUEndTime
+ gpuStartTime GPUStartTime
+MTL4CommitOptions
+ addFeedbackHandler(_:) addFeedbackHandler:
+MTL4Compiler
+ makeDynamicLibrary(library:) newDynamicLibrary:error:
+ makeDynamicLibrary(url:) newDynamicLibraryWithURL:error:
+ makeLibrary(descriptor:) newLibraryWithDescriptor:error:
+MTL4ComputeCommandEncoder
+ copy(sourceBuffer:sourceOffset:destinationBuffer:destinationOffset:size:) copyFromBuffer:sourceOffset:toBuffer:destinationOffset:size:
+ copy(sourceTensor:sourceOrigin:sourceDimensions:destinationTensor:destinationOrigin:destinationDimensions:) copyFromTensor:sourceOrigin:sourceDimensions:toTensor:destinationOrigin:destinationDimensions:
+ copy(sourceTensor:sourceOrigin:sourceDimensions:sourcePlane:destinationTensor:destinationOrigin:destinationDimensions:destinationPlane:) copyFromTensor:sourceOrigin:sourceDimensions:sourcePlane:toTensor:destinationOrigin:destinationDimensions:destinationPlane:
+ copy(sourceTexture:destinationTexture:) copyFromTexture:toTexture:
+ copy(sourceTexture:sourceSlice:sourceLevel:destinationTexture:destinationSlice:destinationLevel:sliceCount:levelCount:) copyFromTexture:sourceSlice:sourceLevel:toTexture:destinationSlice:destinationLevel:sliceCount:levelCount:
+ copy(sourceTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:destinationTexture:destinationSlice:destinationLevel:destinationOrigin:) copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:
+ dispatchThreadgroups(indirectBuffer:threadsPerThreadgroup:) dispatchThreadgroupsWithIndirectBuffer:threadsPerThreadgroup:
+ dispatchThreadgroups(threadgroupsPerGrid:threadsPerThreadgroup:) dispatchThreadgroups:threadsPerThreadgroup:
+ dispatchThreads(indirectBuffer:) dispatchThreadsWithIndirectBuffer:
+ dispatchThreads(threadsPerGrid:threadsPerThreadgroup:) dispatchThreads:threadsPerThreadgroup:
+ executeCommands(buffer:indirectBuffer:) executeCommandsInBuffer:indirectBuffer:
+ generateMipmaps(texture:) generateMipmapsForTexture:
+ optimizeContents(forCPUAccess:) optimizeContentsForCPUAccess:
+ optimizeContents(forCPUAccess:slice:level:) optimizeContentsForCPUAccess:slice:level:
+ optimizeContents(forGPUAccess:) optimizeContentsForGPUAccess:
+ optimizeContents(forGPUAccess:slice:level:) optimizeContentsForGPUAccess:slice:level:
+ setArgumentTable(_:) setArgumentTable:
+ setComputePipelineState(_:) setComputePipelineState:
+ setImageblockSize(width:height:) setImageblockWidth:height:
+ setThreadgroupMemoryLength(_:index:) setThreadgroupMemoryLength:atIndex:
+ writeTimestamp(granularity:counterHeap:index:) writeTimestampWithGranularity:intoHeap:atIndex:
+MTL4MachineLearningCommandEncoder
+ dispatchNetwork(intermediatesHeap:) dispatchNetworkWithIntermediatesHeap:
+ setArgumentTable(_:) setArgumentTable:
+ setPipelineState(_:) setPipelineState:
+MTL4MachineLearningPipelineDescriptor
+ inputDimensions(bufferIndex:) inputDimensionsAtBufferIndex:
+MTL4MeshRenderPipelineDescriptor
+ isRasterizationEnabled rasterizationEnabled
+MTL4PipelineDataSetSerializer
+ serializeAsArchiveAndFlush(url:) serializeAsArchiveAndFlushToURL:error:
+ serializeAsPipelinesScript() serializeAsPipelinesScriptWithError:
+MTL4RenderCommandEncoder
+ dispatchThreadsPerTile(_:) dispatchThreadsPerTile:
+ drawIndexedPrimitives(primitiveType:indexCount:indexType:indexBuffer:indexBufferLength:) drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferLength:
+ drawIndexedPrimitives(primitiveType:indexCount:indexType:indexBuffer:indexBufferLength:instanceCount:) drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferLength:instanceCount:
+ drawIndexedPrimitives(primitiveType:indexCount:indexType:indexBuffer:indexBufferLength:instanceCount:baseVertex:baseInstance:) drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferLength:instanceCount:baseVertex:baseInstance:
+ drawIndexedPrimitives(primitiveType:indexType:indexBuffer:indexBufferLength:indirectBuffer:) drawIndexedPrimitives:indexType:indexBuffer:indexBufferLength:indirectBuffer:
+ drawMeshThreadgroups(indirectBuffer:threadsPerObjectThreadgroup:threadsPerMeshThreadgroup:) drawMeshThreadgroupsWithIndirectBuffer:threadsPerObjectThreadgroup:threadsPerMeshThreadgroup:
+ drawMeshThreadgroups(threadgroupsPerGrid:threadsPerObjectThreadgroup:threadsPerMeshThreadgroup:) drawMeshThreadgroups:threadsPerObjectThreadgroup:threadsPerMeshThreadgroup:
+ drawMeshThreads(threadsPerGrid:threadsPerObjectThreadgroup:threadsPerMeshThreadgroup:) drawMeshThreads:threadsPerObjectThreadgroup:threadsPerMeshThreadgroup:
+ drawPrimitives(primitiveType:indirectBuffer:) drawPrimitives:indirectBuffer:
+ drawPrimitives(primitiveType:vertexStart:vertexCount:) drawPrimitives:vertexStart:vertexCount:
+ drawPrimitives(primitiveType:vertexStart:vertexCount:instanceCount:) drawPrimitives:vertexStart:vertexCount:instanceCount:
+ drawPrimitives(primitiveType:vertexStart:vertexCount:instanceCount:baseInstance:) drawPrimitives:vertexStart:vertexCount:instanceCount:baseInstance:
+ executeCommands(buffer:indirectBuffer:) executeCommandsInBuffer:indirectBuffer:
+ setArgumentTable(_:stages:) setArgumentTable:atStages:
+ setBlendColor(red:green:blue:alpha:) setBlendColorRed:green:blue:alpha:
+ setColorAttachmentMap(_:) setColorAttachmentMap:
+ setColorStoreAction(_:index:) setColorStoreAction:atIndex:
+ setCullMode(_:) setCullMode:
+ setDepthBias(_:slopeScale:clamp:) setDepthBias:slopeScale:clamp:
+ setDepthClipMode(_:) setDepthClipMode:
+ setDepthStencilState(_:) setDepthStencilState:
+ setDepthStoreAction(_:) setDepthStoreAction:
+ setFrontFacing(_:) setFrontFacingWinding:
+ setObjectThreadgroupMemoryLength(_:index:) setObjectThreadgroupMemoryLength:atIndex:
+ setRenderPipelineState(_:) setRenderPipelineState:
+ setScissorRect(_:) setScissorRect:
+ setStencilReferenceValue(_:) setStencilReferenceValue:
+ setStencilReferenceValue(front:back:) setStencilFrontReferenceValue:backReferenceValue:
+ setStencilStoreAction(_:) setStencilStoreAction:
+ setThreadgroupMemoryLength(_:offset:index:) setThreadgroupMemoryLength:offset:atIndex:
+ setTriangleFillMode(_:) setTriangleFillMode:
+ setViewport(_:) setViewport:
+ setVisibilityResultMode(_:offset:) setVisibilityResultMode:offset:
+ writeTimestamp(granularity:after:counterHeap:index:) writeTimestampWithGranularity:afterStage:intoHeap:atIndex:
+MTL4RenderEncoderOptions
+ resuming MTL4RenderEncoderOptionResuming
+ suspending MTL4RenderEncoderOptionSuspending
+MTL4RenderPipelineDescriptor
+ isRasterizationEnabled rasterizationEnabled
+MTL4VisibilityOptions
+ device MTL4VisibilityOptionDevice
+ resourceAlias MTL4VisibilityOptionResourceAlias
+MTLAccelerationStructureCommandEncoder
+ build(accelerationStructure:descriptor:scratchBuffer:scratchBufferOffset:) buildAccelerationStructure:descriptor:scratchBuffer:scratchBufferOffset:
+ copy(sourceAccelerationStructure:destinationAccelerationStructure:) copyAccelerationStructure:toAccelerationStructure:
+ copyAndCompact(sourceAccelerationStructure:destinationAccelerationStructure:) copyAndCompactAccelerationStructure:toAccelerationStructure:
+ refit(sourceAccelerationStructure:descriptor:destinationAccelerationStructure:scratchBuffer:scratchBufferOffset:) refitAccelerationStructure:descriptor:destination:scratchBuffer:scratchBufferOffset:
+ refit(sourceAccelerationStructure:descriptor:destinationAccelerationStructure:scratchBuffer:scratchBufferOffset:options:) refitAccelerationStructure:descriptor:destination:scratchBuffer:scratchBufferOffset:options:
+ sampleCounters(sampleBuffer:sampleIndex:barrier:) sampleCountersInBuffer:atSampleIndex:withBarrier:
+ updateFence(_:) updateFence:
+ useHeap(_:) useHeap:
+ useResource(_:usage:) useResource:usage:
+ waitForFence(_:) waitForFence:
+ writeCompactedSize(accelerationStructure:buffer:offset:) writeCompactedAccelerationStructureSize:toBuffer:offset:
+ writeCompactedSize(accelerationStructure:buffer:offset:sizeDataType:) writeCompactedAccelerationStructureSize:toBuffer:offset:sizeDataType:
+MTLAccelerationStructureInstanceOptions
+ disableTriangleCulling MTLAccelerationStructureInstanceOptionDisableTriangleCulling
+ nonOpaque MTLAccelerationStructureInstanceOptionNonOpaque
+ opaque MTLAccelerationStructureInstanceOptionOpaque
+ triangleFrontFacingWindingCounterClockwise MTLAccelerationStructureInstanceOptionTriangleFrontFacingWindingCounterClockwise
+MTLAccelerationStructureRefitOptions
+ perPrimitiveData MTLAccelerationStructureRefitOptionPerPrimitiveData
+ vertexData MTLAccelerationStructureRefitOptionVertexData
+MTLArgument
+ isActive active
+MTLArgumentBuffersTier
+ tier1 MTLArgumentBuffersTier1
+ tier2 MTLArgumentBuffersTier2
+MTLArgumentEncoder
+ constantData(at:) constantDataAtIndex:
+ makeArgumentEncoderForBuffer(atIndex:) newArgumentEncoderForBufferAtIndex:
+ setAccelerationStructure(_:index:) setAccelerationStructure:atIndex:
+ setArgumentBuffer(_:offset:) setArgumentBuffer:offset:
+ setArgumentBuffer(_:startOffset:arrayElement:) setArgumentBuffer:startOffset:arrayElement:
+ setBuffer(_:offset:index:) setBuffer:offset:atIndex:
+ setComputePipelineState(_:index:) setComputePipelineState:atIndex:
+ setDepthStencilState(_:index:) setDepthStencilState:atIndex:
+ setIndirectCommandBuffer(_:index:) setIndirectCommandBuffer:atIndex:
+ setIntersectionFunctionTable(_:index:) setIntersectionFunctionTable:atIndex:
+ setRenderPipelineState(_:index:) setRenderPipelineState:atIndex:
+ setSamplerState(_:index:) setSamplerState:atIndex:
+ setTexture(_:index:) setTexture:atIndex:
+ setVisibleFunctionTable(_:index:) setVisibleFunctionTable:atIndex:
+MTLArrayType
+ element() elementArrayType
+MTLAttribute
+ isActive active
+ isPatchControlPointData patchControlPointData
+ isPatchData patchData
+MTLAttributeFormat
+ uchar MTLAttributeFormatUChar
+ uchar2 MTLAttributeFormatUChar2
+ uchar2Normalized MTLAttributeFormatUChar2Normalized
+ uchar3 MTLAttributeFormatUChar3
+ uchar3Normalized MTLAttributeFormatUChar3Normalized
+ uchar4 MTLAttributeFormatUChar4
+ uchar4Normalized MTLAttributeFormatUChar4Normalized
+ uchar4Normalized_bgra MTLAttributeFormatUChar4Normalized_BGRA
+ ucharNormalized MTLAttributeFormatUCharNormalized
+ uint MTLAttributeFormatUInt
+ uint1010102Normalized MTLAttributeFormatUInt1010102Normalized
+ uint2 MTLAttributeFormatUInt2
+ uint3 MTLAttributeFormatUInt3
+ uint4 MTLAttributeFormatUInt4
+ ushort MTLAttributeFormatUShort
+ ushort2 MTLAttributeFormatUShort2
+ ushort2Normalized MTLAttributeFormatUShort2Normalized
+ ushort3 MTLAttributeFormatUShort3
+ ushort3Normalized MTLAttributeFormatUShort3Normalized
+ ushort4 MTLAttributeFormatUShort4
+ ushort4Normalized MTLAttributeFormatUShort4Normalized
+ ushortNormalized MTLAttributeFormatUShortNormalized
+MTLBinaryArchive
+ addComputePipelineFunctions(descriptor:) addComputePipelineFunctionsWithDescriptor:error:
+ addFunction(descriptor:library:) addFunctionWithDescriptor:library:error:
+ addLibrary(descriptor:) addLibraryWithDescriptor:error:
+ addMeshRenderPipelineFunctions(descriptor:) addMeshRenderPipelineFunctionsWithDescriptor:error:
+ addRenderPipelineFunctions(descriptor:) addRenderPipelineFunctionsWithDescriptor:error:
+ addTileRenderPipelineFunctions(descriptor:) addTileRenderPipelineFunctionsWithDescriptor:error:
+ serialize(to:) serializeToURL:error:
+MTLBinding
+ isArgument argument
+ isUsed used
+MTLBlitCommandEncoder
+ copy(from:sourceOffset:sourceBytesPerRow:sourceBytesPerImage:sourceSize:to:destinationSlice:destinationLevel:destinationOrigin:) copyFromBuffer:sourceOffset:sourceBytesPerRow:sourceBytesPerImage:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:
+ copy(from:sourceOffset:sourceBytesPerRow:sourceBytesPerImage:sourceSize:to:destinationSlice:destinationLevel:destinationOrigin:options:) copyFromBuffer:sourceOffset:sourceBytesPerRow:sourceBytesPerImage:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:options:
+ copy(from:sourceOffset:to:destinationOffset:size:) copyFromBuffer:sourceOffset:toBuffer:destinationOffset:size:
+ copy(from:sourceOrigin:sourceDimensions:sourcePlane:to:destinationOrigin:destinationDimensions:destinationPlane:) copyFromTensor:sourceOrigin:sourceDimensions:sourcePlane:toTensor:destinationOrigin:destinationDimensions:destinationPlane:
+ copy(from:sourceOrigin:sourceDimensions:to:destinationOrigin:destinationDimensions:) copyFromTensor:sourceOrigin:sourceDimensions:toTensor:destinationOrigin:destinationDimensions:
+ copy(from:sourceSlice:sourceLevel:sourceOrigin:sourceSize:to:destinationOffset:destinationBytesPerRow:destinationBytesPerImage:) copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toBuffer:destinationOffset:destinationBytesPerRow:destinationBytesPerImage:
+ copy(from:sourceSlice:sourceLevel:sourceOrigin:sourceSize:to:destinationOffset:destinationBytesPerRow:destinationBytesPerImage:options:) copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toBuffer:destinationOffset:destinationBytesPerRow:destinationBytesPerImage:options:
+ copy(from:sourceSlice:sourceLevel:sourceOrigin:sourceSize:to:destinationSlice:destinationLevel:destinationOrigin:) copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:
+ copy(from:sourceSlice:sourceLevel:to:destinationSlice:destinationLevel:sliceCount:levelCount:) copyFromTexture:sourceSlice:sourceLevel:toTexture:destinationSlice:destinationLevel:sliceCount:levelCount:
+ copy(from:to:) copyFromTexture:toTexture:
+ generateMipmaps(for:) generateMipmapsForTexture:
+ optimizeContentsForCPUAccess(texture:) optimizeContentsForCPUAccess:
+ optimizeContentsForCPUAccess(texture:slice:level:) optimizeContentsForCPUAccess:slice:level:
+ optimizeContentsForGPUAccess(texture:) optimizeContentsForGPUAccess:
+ optimizeContentsForGPUAccess(texture:slice:level:) optimizeContentsForGPUAccess:slice:level:
+ sampleCounters(sampleBuffer:sampleIndex:barrier:) sampleCountersInBuffer:atSampleIndex:withBarrier:
+ synchronize(resource:) synchronizeResource:
+ synchronize(texture:slice:level:) synchronizeTexture:slice:level:
+ updateFence(_:) updateFence:
+ waitForFence(_:) waitForFence:
+MTLBuffer
+ makeTensor(descriptor:offset:) newTensorWithDescriptor:offset:error:
+ makeTexture(descriptor:offset:bytesPerRow:) newTextureWithDescriptor:offset:bytesPerRow:
+MTLBufferSparseTier
+ tier1 MTLBufferSparseTier1
+ tierNone MTLBufferSparseTierNone
+MTLCaptureDestination
+ gpuTraceDocument MTLCaptureDestinationGPUTraceDocument
+MTLCaptureManager
+ makeCaptureScope(commandQueue:) newCaptureScopeWithCommandQueue:
+ makeCaptureScope(commandQueue:)#MTL4CommandQueue newCaptureScopeWithMTL4CommandQueue:
+ makeCaptureScope(device:) newCaptureScopeWithDevice:
+ shared() sharedCaptureManager
+ startCapture(commandQueue:) startCaptureWithCommandQueue:
+ startCapture(device:) startCaptureWithDevice:
+ startCapture(scope:) startCaptureWithScope:
+ startCapture(with:) startCaptureWithDescriptor:error:
+ supportsDestination(_:) supportsDestination:
+MTLCaptureScope
+ begin() beginScope
+ end() endScope
+MTLCommandBuffer
+ addCompletedHandler(_:) addCompletedHandler:
+ addScheduledHandler(_:) addScheduledHandler:
+ encodeSignalEvent(_:value:) encodeSignalEvent:value:
+ encodeWaitForEvent(_:value:) encodeWaitForEvent:value:
+ gpuEndTime GPUEndTime
+ gpuStartTime GPUStartTime
+ makeAccelerationStructureCommandEncoder() accelerationStructureCommandEncoder
+ makeAccelerationStructureCommandEncoder(descriptor:) accelerationStructureCommandEncoderWithDescriptor:
+ makeBlitCommandEncoder() blitCommandEncoder
+ makeBlitCommandEncoder(descriptor:) blitCommandEncoderWithDescriptor:
+ makeComputeCommandEncoder() computeCommandEncoder
+ makeComputeCommandEncoder(descriptor:) computeCommandEncoderWithDescriptor:
+ makeComputeCommandEncoder(dispatchType:) computeCommandEncoderWithDispatchType:
+ makeParallelRenderCommandEncoder(descriptor:) parallelRenderCommandEncoderWithDescriptor:
+ makeRenderCommandEncoder(descriptor:) renderCommandEncoderWithDescriptor:
+ makeResourceStateCommandEncoder() resourceStateCommandEncoder
+ present(_:) presentDrawable:
+ present(_:afterMinimumDuration:) presentDrawable:afterMinimumDuration:
+ present(_:atTime:) presentDrawable:atTime:
+ pushDebugGroup(_:) pushDebugGroup:
+ resourceStateCommandEncoder(with:) resourceStateCommandEncoderWithDescriptor:
+ useResidencySet(_:) useResidencySet:
+MTLCommandEncoder
+ barrier(afterQueueStages:beforeStages:) barrierAfterQueueStages:beforeStages:
+ insertDebugSignpost(_:) insertDebugSignpost:
+ pushDebugGroup(_:) pushDebugGroup:
+MTLCommandQueue
+ addResidencySet(_:) addResidencySet:
+ makeCommandBuffer() commandBuffer
+ makeCommandBuffer(descriptor:) commandBufferWithDescriptor:
+ makeCommandBufferWithUnretainedReferences() commandBufferWithUnretainedReferences
+ removeResidencySet(_:) removeResidencySet:
+MTLComputeCommandEncoder
+ dispatchThreadgroups(_:threadsPerThreadgroup:) dispatchThreadgroups:threadsPerThreadgroup:
+ dispatchThreadgroups(indirectBuffer:indirectBufferOffset:threadsPerThreadgroup:) dispatchThreadgroupsWithIndirectBuffer:indirectBufferOffset:threadsPerThreadgroup:
+ dispatchThreads(_:threadsPerThreadgroup:) dispatchThreads:threadsPerThreadgroup:
+ memoryBarrier(scope:) memoryBarrierWithScope:
+ sampleCounters(sampleBuffer:sampleIndex:barrier:) sampleCountersInBuffer:atSampleIndex:withBarrier:
+ setAccelerationStructure(_:bufferIndex:) setAccelerationStructure:atBufferIndex:
+ setBuffer(_:offset:attributeStride:index:) setBuffer:offset:attributeStride:atIndex:
+ setBuffer(_:offset:index:) setBuffer:offset:atIndex:
+ setBufferOffset(_:index:) setBufferOffset:atIndex:
+ setBufferOffset(offset:attributeStride:index:) setBufferOffset:attributeStride:atIndex:
+ setBytes(_:length:attributeStride:index:) setBytes:length:attributeStride:atIndex:
+ setBytes(_:length:index:) setBytes:length:atIndex:
+ setComputePipelineState(_:) setComputePipelineState:
+ setImageblockWidth(_:height:) setImageblockWidth:height:
+ setIntersectionFunctionTable(_:bufferIndex:) setIntersectionFunctionTable:atBufferIndex:
+ setSamplerState(_:index:) setSamplerState:atIndex:
+ setSamplerState(_:lodMinClamp:lodMaxClamp:index:) setSamplerState:lodMinClamp:lodMaxClamp:atIndex:
+ setStageInRegion(_:) setStageInRegion:
+ setStageInRegionWithIndirectBuffer(_:indirectBufferOffset:) setStageInRegionWithIndirectBuffer:indirectBufferOffset:
+ setTexture(_:index:) setTexture:atIndex:
+ setThreadgroupMemoryLength(_:index:) setThreadgroupMemoryLength:atIndex:
+ setVisibleFunctionTable(_:bufferIndex:) setVisibleFunctionTable:atBufferIndex:
+ updateFence(_:) updateFence:
+ useHeap(_:) useHeap:
+ useResource(_:usage:) useResource:usage:
+ waitForFence(_:) waitForFence:
+MTLComputePipelineState
+ functionHandle(function:) functionHandleWithFunction:
+ functionHandle(function:)#MTL4BinaryFunction functionHandleWithBinaryFunction:
+ functionHandle(withName:) functionHandleWithName:
+ imageblockMemoryLength(forDimensions:) imageblockMemoryLengthForDimensions:
+ makeComputePipelineState(additionalBinaryFunctions:) newComputePipelineStateWithBinaryFunctions:error:
+ makeComputePipelineStateWithAdditionalBinaryFunctions(functions:) newComputePipelineStateWithAdditionalBinaryFunctions:error:
+ makeIntersectionFunctionTable(descriptor:) newIntersectionFunctionTableWithDescriptor:
+ makeVisibleFunctionTable(descriptor:) newVisibleFunctionTableWithDescriptor:
+ recommendedPersistentThreadgroupsPerGrid(forThreadsPerThreadgroup:) recommendedPersistentThreadgroupsPerGridForThreadsPerThreadgroup:
+MTLDataType
+ bfloat MTLDataTypeBFloat
+ bfloat2 MTLDataTypeBFloat2
+ bfloat3 MTLDataTypeBFloat3
+ bfloat4 MTLDataTypeBFloat4
+ rg11b10Float MTLDataTypeRG11B10Float
+ rg16Snorm MTLDataTypeRG16Snorm
+ rg16Unorm MTLDataTypeRG16Unorm
+ rg8Snorm MTLDataTypeRG8Snorm
+ rg8Unorm MTLDataTypeRG8Unorm
+ rgb10a2Unorm MTLDataTypeRGB10A2Unorm
+ rgb9e5Float MTLDataTypeRGB9E5Float
+ rgba16Snorm MTLDataTypeRGBA16Snorm
+ rgba16Unorm MTLDataTypeRGBA16Unorm
+ rgba8Snorm MTLDataTypeRGBA8Snorm
+ rgba8Unorm MTLDataTypeRGBA8Unorm
+ rgba8Unorm_srgb MTLDataTypeRGBA8Unorm_sRGB
+ uchar MTLDataTypeUChar
+ uchar2 MTLDataTypeUChar2
+ uchar3 MTLDataTypeUChar3
+ uchar4 MTLDataTypeUChar4
+ uint MTLDataTypeUInt
+ uint2 MTLDataTypeUInt2
+ uint3 MTLDataTypeUInt3
+ uint4 MTLDataTypeUInt4
+ ulong MTLDataTypeULong
+ ulong2 MTLDataTypeULong2
+ ulong3 MTLDataTypeULong3
+ ulong4 MTLDataTypeULong4
+ ushort MTLDataTypeUShort
+ ushort2 MTLDataTypeUShort2
+ ushort3 MTLDataTypeUShort3
+ ushort4 MTLDataTypeUShort4
+MTLDepthStencilDescriptor
+ isDepthWriteEnabled depthWriteEnabled
+MTLDevice
+ accelerationStructureSizes(descriptor:) accelerationStructureSizesWithDescriptor:
+ areBarycentricCoordsSupported barycentricCoordsSupported
+ areProgrammableSamplePositionsSupported programmableSamplePositionsSupported
+ areRasterOrderGroupsSupported rasterOrderGroupsSupported
+ convertSparsePixelRegions(_:toTileRegions:withTileSize:alignmentMode:numRegions:) convertSparsePixelRegions:toTileRegions:withTileSize:alignmentMode:numRegions:
+ convertSparseTileRegions(_:toPixelRegions:withTileSize:numRegions:) convertSparseTileRegions:toPixelRegions:withTileSize:numRegions:
+ functionHandle(function:) functionHandleWithFunction:
+ functionHandle(function:)#MTL4BinaryFunction functionHandleWithBinaryFunction:
+ heapAccelerationStructureSizeAndAlign(descriptor:) heapAccelerationStructureSizeAndAlignWithDescriptor:
+ heapAccelerationStructureSizeAndAlign(size:) heapAccelerationStructureSizeAndAlignWithSize:
+ heapBufferSizeAndAlign(length:options:) heapBufferSizeAndAlignWithLength:options:
+ heapTextureSizeAndAlign(descriptor:) heapTextureSizeAndAlignWithDescriptor:
+ isDepth24Stencil8PixelFormatSupported depth24Stencil8PixelFormatSupported
+ isHeadless headless
+ isLowPower lowPower
+ isRemovable removable
+ makeAccelerationStructure(descriptor:) newAccelerationStructureWithDescriptor:
+ makeAccelerationStructure(size:) newAccelerationStructureWithSize:
+ makeArchive(url:) newArchiveWithURL:error:
+ makeArgumentEncoder(arguments:) newArgumentEncoderWithArguments:
+ makeArgumentEncoder(bufferBinding:) newArgumentEncoderWithBufferBinding:
+ makeArgumentTable(descriptor:) newArgumentTableWithDescriptor:error:
+ makeBinaryArchive(descriptor:) newBinaryArchiveWithDescriptor:error:
+ makeBuffer(bytes:length:options:) newBufferWithBytes:length:options:
+ makeBuffer(bytesNoCopy:length:options:deallocator:) newBufferWithBytesNoCopy:length:options:deallocator:
+ makeBuffer(length:options:) newBufferWithLength:options:
+ makeBuffer(length:options:placementSparsePageSize:) newBufferWithLength:options:placementSparsePageSize:
+ makeCommandAllocator() newCommandAllocator
+ makeCommandAllocator(descriptor:) newCommandAllocatorWithDescriptor:error:
+ makeCommandBuffer() newCommandBuffer
+ makeCommandQueue() newCommandQueue
+ makeCommandQueue(descriptor:) newCommandQueueWithDescriptor:
+ makeCommandQueue(maxCommandBufferCount:) newCommandQueueWithMaxCommandBufferCount:
+ makeCompiler(descriptor:) newCompilerWithDescriptor:error:
+ makeComputePipelineState(descriptor:options:completionHandler:) newComputePipelineStateWithDescriptor:options:completionHandler:
+ makeComputePipelineState(descriptor:options:reflection:) newComputePipelineStateWithDescriptor:options:reflection:error:
+ makeComputePipelineState(function:) newComputePipelineStateWithFunction:error:
+ makeComputePipelineState(function:completionHandler:) newComputePipelineStateWithFunction:completionHandler:
+ makeComputePipelineState(function:options:completionHandler:) newComputePipelineStateWithFunction:options:completionHandler:
+ makeComputePipelineState(function:options:reflection:) newComputePipelineStateWithFunction:options:reflection:error:
+ makeCounterHeap(descriptor:) newCounterHeapWithDescriptor:error:
+ makeCounterSampleBuffer(descriptor:) newCounterSampleBufferWithDescriptor:error:
+ makeDefaultLibrary() newDefaultLibrary
+ makeDefaultLibrary(bundle:) newDefaultLibraryWithBundle:error:
+ makeDepthStencilState(descriptor:) newDepthStencilStateWithDescriptor:
+ makeDynamicLibrary(library:) newDynamicLibrary:error:
+ makeDynamicLibrary(url:) newDynamicLibraryWithURL:error:
+ makeEvent() newEvent
+ makeFence() newFence
+ makeHeap(descriptor:) newHeapWithDescriptor:
+ makeIOCommandQueue(descriptor:) newIOCommandQueueWithDescriptor:error:
+ makeIOFileHandle(url:) newIOFileHandleWithURL:error:
+ makeIOFileHandle(url:compressionMethod:) newIOFileHandleWithURL:compressionMethod:error:
+ makeIndirectCommandBuffer(descriptor:maxCommandCount:options:) newIndirectCommandBufferWithDescriptor:maxCommandCount:options:
+ makeLibrary(URL:) newLibraryWithURL:error:
+ makeLibrary(data:) newLibraryWithData:error:
+ makeLibrary(filepath:) newLibraryWithFile:error:
+ makeLibrary(source:options:) newLibraryWithSource:options:error:
+ makeLibrary(source:options:completionHandler:) newLibraryWithSource:options:completionHandler:
+ makeLibrary(stitchedDescriptor:) newLibraryWithStitchedDescriptor:error:
+ makeLibrary(stitchedDescriptor:completionHandler:) newLibraryWithStitchedDescriptor:completionHandler:
+ makeLogState(descriptor:) newLogStateWithDescriptor:error:
+ makeMTL4CommandQueue() newMTL4CommandQueue
+ makeMTL4CommandQueue(descriptor:) newMTL4CommandQueueWithDescriptor:error:
+ makePipelineDataSetSerializer(descriptor:) newPipelineDataSetSerializerWithDescriptor:
+ makeRasterizationRateMap(descriptor:) newRasterizationRateMapWithDescriptor:
+ makeRenderPipelineState(descriptor:) newRenderPipelineStateWithDescriptor:error:
+ makeRenderPipelineState(descriptor:completionHandler:) newRenderPipelineStateWithDescriptor:completionHandler:
+ makeRenderPipelineState(descriptor:options:completionHandler:) newRenderPipelineStateWithDescriptor:options:completionHandler:
+ makeRenderPipelineState(descriptor:options:completionHandler:)#MTLMeshRenderPipelineDescriptor newRenderPipelineStateWithMeshDescriptor:options:completionHandler:
+ makeRenderPipelineState(descriptor:options:reflection:) newRenderPipelineStateWithDescriptor:options:reflection:error:
+ makeRenderPipelineState(tileDescriptor:options:completionHandler:) newRenderPipelineStateWithTileDescriptor:options:completionHandler:
+ makeRenderPipelineState(tileDescriptor:options:reflection:) newRenderPipelineStateWithTileDescriptor:options:reflection:error:
+ makeResidencySet(descriptor:) newResidencySetWithDescriptor:error:
+ makeSamplerState(descriptor:) newSamplerStateWithDescriptor:
+ makeSharedEvent() newSharedEvent
+ makeSharedEvent(handle:) newSharedEventWithHandle:
+ makeSharedTexture(descriptor:) newSharedTextureWithDescriptor:
+ makeSharedTexture(handle:) newSharedTextureWithHandle:
+ makeTensor(descriptor:) newTensorWithDescriptor:error:
+ makeTensor(descriptor:attachments:) newTensorWithDescriptor:attachments:error:
+ makeTexture(descriptor:) newTextureWithDescriptor:
+ makeTexture(descriptor:iosurface:plane:) newTextureWithDescriptor:iosurface:plane:
+ makeTextureViewPool(descriptor:) newTextureViewPoolWithDescriptor:error:
+ minimumLinearTextureAlignment(for:) minimumLinearTextureAlignmentForPixelFormat:
+ minimumTextureBufferAlignment(for:) minimumTextureBufferAlignmentForPixelFormat:
+ size(ofCounterHeapEntry:) sizeOfCounterHeapEntry:
+ sparseTileSize(textureType:pixelFormat:sampleCount:sparsePageSize:) sparseTileSizeWithTextureType:pixelFormat:sampleCount:sparsePageSize:
+ sparseTileSize(with:pixelFormat:sampleCount:) sparseTileSizeWithTextureType:pixelFormat:sampleCount:
+ sparseTileSizeInBytes(sparsePageSize:) sparseTileSizeInBytesForSparsePageSize:
+ supportsCounterSampling(_:) supportsCounterSampling:
+ supportsFamily(_:) supportsFamily:
+ supportsFeatureSet(_:) supportsFeatureSet:
+ supportsRasterizationRateMap(layerCount:) supportsRasterizationRateMapWithLayerCount:
+ supportsTextureSampleCount(_:) supportsTextureSampleCount:
+ supportsVertexAmplificationCount(_:) supportsVertexAmplificationCount:
+ tensorSizeAndAlign(descriptor:) tensorSizeAndAlignWithDescriptor:
+MTLDrawable
+ addPresentedHandler(_:) addPresentedHandler:
+ present(afterMinimumDuration:) presentAfterMinimumDuration:
+ present(at:) presentAtTime:
+MTLDynamicLibrary
+ serialize(to:) serializeToURL:error:
+MTLFeatureSet
+ iOS_GPUFamily1_v1 MTLFeatureSet_iOS_GPUFamily1_v1
+ iOS_GPUFamily1_v2 MTLFeatureSet_iOS_GPUFamily1_v2
+ iOS_GPUFamily1_v3 MTLFeatureSet_iOS_GPUFamily1_v3
+ iOS_GPUFamily1_v4 MTLFeatureSet_iOS_GPUFamily1_v4
+ iOS_GPUFamily1_v5 MTLFeatureSet_iOS_GPUFamily1_v5
+ iOS_GPUFamily2_v1 MTLFeatureSet_iOS_GPUFamily2_v1
+ iOS_GPUFamily2_v2 MTLFeatureSet_iOS_GPUFamily2_v2
+ iOS_GPUFamily2_v3 MTLFeatureSet_iOS_GPUFamily2_v3
+ iOS_GPUFamily2_v4 MTLFeatureSet_iOS_GPUFamily2_v4
+ iOS_GPUFamily2_v5 MTLFeatureSet_iOS_GPUFamily2_v5
+ iOS_GPUFamily3_v1 MTLFeatureSet_iOS_GPUFamily3_v1
+ iOS_GPUFamily3_v2 MTLFeatureSet_iOS_GPUFamily3_v2
+ iOS_GPUFamily3_v3 MTLFeatureSet_iOS_GPUFamily3_v3
+ iOS_GPUFamily3_v4 MTLFeatureSet_iOS_GPUFamily3_v4
+ iOS_GPUFamily4_v1 MTLFeatureSet_iOS_GPUFamily4_v1
+ iOS_GPUFamily4_v2 MTLFeatureSet_iOS_GPUFamily4_v2
+ iOS_GPUFamily5_v1 MTLFeatureSet_iOS_GPUFamily5_v1
+ macOS_GPUFamily1_v1 MTLFeatureSet_macOS_GPUFamily1_v1
+ macOS_GPUFamily1_v2 MTLFeatureSet_macOS_GPUFamily1_v2
+ macOS_GPUFamily1_v3 MTLFeatureSet_macOS_GPUFamily1_v3
+ macOS_GPUFamily1_v4 MTLFeatureSet_macOS_GPUFamily1_v4
+ macOS_GPUFamily2_v1 MTLFeatureSet_macOS_GPUFamily2_v1
+ macOS_ReadWriteTextureTier2 MTLFeatureSet_macOS_ReadWriteTextureTier2
+ osx_GPUFamily1_v1 MTLFeatureSet_OSX_GPUFamily1_v1
+ osx_GPUFamily1_v2 MTLFeatureSet_OSX_GPUFamily1_v2
+ osx_ReadWriteTextureTier2 MTLFeatureSet_OSX_ReadWriteTextureTier2
+ tvOS_GPUFamily1_v1 MTLFeatureSet_tvOS_GPUFamily1_v1
+ tvOS_GPUFamily1_v2 MTLFeatureSet_tvOS_GPUFamily1_v2
+ tvOS_GPUFamily1_v3 MTLFeatureSet_tvOS_GPUFamily1_v3
+ tvOS_GPUFamily1_v4 MTLFeatureSet_tvOS_GPUFamily1_v4
+ tvOS_GPUFamily2_v1 MTLFeatureSet_tvOS_GPUFamily2_v1
+ tvOS_GPUFamily2_v2 MTLFeatureSet_tvOS_GPUFamily2_v2
+ tvos_GPUFamily1_v1 MTLFeatureSet_TVOS_GPUFamily1_v1
+MTLForwardProgressUsage
+ simdGroupParallel MTLForwardProgressUsageSIMDGroupParallel
+MTLFunction
+ makeArgumentEncoder(bufferIndex:) newArgumentEncoderWithBufferIndex:
+ makeArgumentEncoder(bufferIndex:reflection:) newArgumentEncoderWithBufferIndex:reflection:
+MTLFunctionConstantValues
+ setConstantValue(_:type:index:) setConstantValue:type:atIndex:
+ setConstantValue(_:type:withName:) setConstantValue:type:withName:
+MTLFunctionLogDebugLocation
+ url URL
+MTLFunctionOptions
+ compileToBinary MTLFunctionOptionCompileToBinary
+ failOnBinaryArchiveMiss MTLFunctionOptionFailOnBinaryArchiveMiss
+ pipelineIndependent MTLFunctionOptionPipelineIndependent
+ storeFunctionInMetalPipelinesScript MTLFunctionOptionStoreFunctionInMetalPipelinesScript
+ storeFunctionInMetalScript MTLFunctionOptionStoreFunctionInMetalScript
+MTLFunctionStitchingFunctionNode
+ init(name:arguments:controlDependencies:) initWithName:arguments:controlDependencies:
+MTLFunctionStitchingGraph
+ init(functionName:nodes:outputNode:attributes:) initWithFunctionName:nodes:outputNode:attributes:
+MTLFunctionStitchingInputNode
+ init(argumentIndex:) initWithArgumentIndex:
+MTLHeap
+ makeAccelerationStructure(descriptor:) newAccelerationStructureWithDescriptor:
+ makeAccelerationStructure(descriptor:offset:) newAccelerationStructureWithDescriptor:offset:
+ makeAccelerationStructure(size:) newAccelerationStructureWithSize:
+ makeAccelerationStructure(size:offset:) newAccelerationStructureWithSize:offset:
+ makeBuffer(length:options:) newBufferWithLength:options:
+ makeBuffer(length:options:offset:) newBufferWithLength:options:offset:
+ makeTexture(descriptor:) newTextureWithDescriptor:
+ makeTexture(descriptor:offset:) newTextureWithDescriptor:offset:
+ maxAvailableSize(alignment:) maxAvailableSizeWithAlignment:
+ setPurgeableState(_:) setPurgeableState:
+MTLIOCommandBuffer
+ addCompletedHandler(_:) addCompletedHandler:
+ copyStatus(buffer:offset:) copyStatusToBuffer:offset:
+ load(_:offset:size:sourceHandle:sourceHandleOffset:) loadBuffer:offset:size:sourceHandle:sourceHandleOffset:
+ load(_:slice:level:size:sourceBytesPerRow:sourceBytesPerImage:destinationOrigin:sourceHandle:sourceHandleOffset:) loadTexture:slice:level:size:sourceBytesPerRow:sourceBytesPerImage:destinationOrigin:sourceHandle:sourceHandleOffset:
+ loadBytes(_:size:sourceHandle:sourceHandleOffset:) loadBytes:size:sourceHandle:sourceHandleOffset:
+ pushDebugGroup(_:) pushDebugGroup:
+ signalEvent(_:value:) signalEvent:value:
+ waitForEvent(_:value:) waitForEvent:value:
+MTLIOCommandQueue
+ makeCommandBuffer() commandBuffer
+ makeCommandBufferWithUnretainedReferences() commandBufferWithUnretainedReferences
+MTLIOCompressionMethod
+ lz4 MTLIOCompressionMethodLZ4
+ lzBitmap MTLIOCompressionMethodLZBitmap
+ lzfse MTLIOCompressionMethodLZFSE
+ lzma MTLIOCompressionMethodLZMA
+MTLIOScratchBufferAllocator
+ makeScratchBuffer(minimumSize:) newScratchBufferWithMinimumSize:
+MTLIndexType
+ uint16 MTLIndexTypeUInt16
+ uint32 MTLIndexTypeUInt32
+MTLIndirectCommandBuffer
+ indirectComputeCommandAt(_:) indirectComputeCommandAtIndex:
+ indirectRenderCommandAt(_:) indirectRenderCommandAtIndex:
+MTLIndirectComputeCommand
+ concurrentDispatchThreadgroups(_:threadsPerThreadgroup:) concurrentDispatchThreadgroups:threadsPerThreadgroup:
+ concurrentDispatchThreads(_:threadsPerThreadgroup:) concurrentDispatchThreads:threadsPerThreadgroup:
+ setComputePipelineState(_:) setComputePipelineState:
+ setImageblockWidth(_:height:) setImageblockWidth:height:
+ setKernelBuffer(_:offset:at:) setKernelBuffer:offset:atIndex:
+ setKernelBuffer(_:offset:attributeStride:at:) setKernelBuffer:offset:attributeStride:atIndex:
+ setStageInRegion(_:) setStageInRegion:
+ setThreadgroupMemoryLength(_:index:) setThreadgroupMemoryLength:atIndex:
+MTLIndirectRenderCommand
+ drawIndexedPatches(_:patchStart:patchCount:patchIndexBuffer:patchIndexBufferOffset:controlPointIndexBuffer:controlPointIndexBufferOffset:instanceCount:baseInstance:tessellationFactorBuffer:tessellationFactorBufferOffset:tessellationFactorBufferInstanceStride:) drawIndexedPatches:patchStart:patchCount:patchIndexBuffer:patchIndexBufferOffset:controlPointIndexBuffer:controlPointIndexBufferOffset:instanceCount:baseInstance:tessellationFactorBuffer:tessellationFactorBufferOffset:tessellationFactorBufferInstanceStride:
+ drawIndexedPrimitives(_:indexCount:indexType:indexBuffer:indexBufferOffset:instanceCount:baseVertex:baseInstance:) drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:instanceCount:baseVertex:baseInstance:
+ drawMeshThreadgroups(_:threadsPerObjectThreadgroup:threadsPerMeshThreadgroup:) drawMeshThreadgroups:threadsPerObjectThreadgroup:threadsPerMeshThreadgroup:
+ drawMeshThreads(_:threadsPerObjectThreadgroup:threadsPerMeshThreadgroup:) drawMeshThreads:threadsPerObjectThreadgroup:threadsPerMeshThreadgroup:
+ drawPatches(_:patchStart:patchCount:patchIndexBuffer:patchIndexBufferOffset:instanceCount:baseInstance:tessellationFactorBuffer:tessellationFactorBufferOffset:tessellationFactorBufferInstanceStride:) drawPatches:patchStart:patchCount:patchIndexBuffer:patchIndexBufferOffset:instanceCount:baseInstance:tessellationFactorBuffer:tessellationFactorBufferOffset:tessellationFactorBufferInstanceStride:
+ drawPrimitives(_:vertexStart:vertexCount:instanceCount:baseInstance:) drawPrimitives:vertexStart:vertexCount:instanceCount:baseInstance:
+ setCullMode(_:) setCullMode:
+ setDepthBias(_:slopeScale:clamp:) setDepthBias:slopeScale:clamp:
+ setDepthClipMode(_:) setDepthClipMode:
+ setDepthStencilState(_:) setDepthStencilState:
+ setFragmentBuffer(_:offset:at:) setFragmentBuffer:offset:atIndex:
+ setFrontFacing(_:) setFrontFacingWinding:
+ setMeshBuffer(_:offset:at:) setMeshBuffer:offset:atIndex:
+ setObjectBuffer(_:offset:at:) setObjectBuffer:offset:atIndex:
+ setObjectThreadgroupMemoryLength(_:index:) setObjectThreadgroupMemoryLength:atIndex:
+ setRenderPipelineState(_:) setRenderPipelineState:
+ setTriangleFillMode(_:) setTriangleFillMode:
+ setVertexBuffer(_:offset:at:) setVertexBuffer:offset:atIndex:
+ setVertexBuffer(_:offset:attributeStride:at:) setVertexBuffer:offset:attributeStride:atIndex:
+MTLIntersectionFunctionTable
+ setBuffer(_:offset:index:) setBuffer:offset:atIndex:
+ setFunction(_:index:) setFunction:atIndex:
+ setOpaqueCurveIntersectionFunction(signature:index:) setOpaqueCurveIntersectionFunctionWithSignature:atIndex:
+ setOpaqueCurveIntersectionFunction(signature:range:) setOpaqueCurveIntersectionFunctionWithSignature:withRange:
+ setOpaqueTriangleIntersectionFunction(signature:index:) setOpaqueTriangleIntersectionFunctionWithSignature:atIndex:
+ setOpaqueTriangleIntersectionFunction(signature:range:) setOpaqueTriangleIntersectionFunctionWithSignature:withRange:
+ setVisibleFunctionTable(_:bufferIndex:) setVisibleFunctionTable:atBufferIndex:
+MTLLanguageVersion
+ version1_0 MTLLanguageVersion1_0
+ version1_1 MTLLanguageVersion1_1
+ version1_2 MTLLanguageVersion1_2
+ version2_0 MTLLanguageVersion2_0
+ version2_1 MTLLanguageVersion2_1
+ version2_2 MTLLanguageVersion2_2
+ version2_3 MTLLanguageVersion2_3
+ version2_4 MTLLanguageVersion2_4
+ version3_0 MTLLanguageVersion3_0
+ version3_1 MTLLanguageVersion3_1
+ version3_2 MTLLanguageVersion3_2
+ version4_0 MTLLanguageVersion4_0
+ version4_1 MTLLanguageVersion4_1
+MTLLibrary
+ makeFunction(descriptor:) newFunctionWithDescriptor:error:
+ makeFunction(descriptor:completionHandler:) newFunctionWithDescriptor:completionHandler:
+ makeFunction(name:) newFunctionWithName:
+ makeFunction(name:constantValues:) newFunctionWithName:constantValues:error:
+ makeFunction(name:constantValues:completionHandler:) newFunctionWithName:constantValues:completionHandler:
+ makeIntersectionFunction(descriptor:) newIntersectionFunctionWithDescriptor:error:
+ makeIntersectionFunction(descriptor:completionHandler:) newIntersectionFunctionWithDescriptor:completionHandler:
+ reflection(functionName:) reflectionForFunctionWithName:
+MTLLogState
+ addLogHandler(_:) addLogHandler:
+MTLMeshRenderPipelineDescriptor
+ isAlphaToCoverageEnabled alphaToCoverageEnabled
+ isAlphaToOneEnabled alphaToOneEnabled
+ isRasterizationEnabled rasterizationEnabled
+MTLParallelRenderCommandEncoder
+ makeRenderCommandEncoder() renderCommandEncoder
+ setColorStoreAction(_:index:) setColorStoreAction:atIndex:
+ setDepthStoreAction(_:) setDepthStoreAction:
+ setStencilStoreAction(_:) setStencilStoreAction:
+MTLPixelFormat
+ a1bgr5Unorm MTLPixelFormatA1BGR5Unorm
+ abgr4Unorm MTLPixelFormatABGR4Unorm
+ astc_10x10_hdr MTLPixelFormatASTC_10x10_HDR
+ astc_10x10_ldr MTLPixelFormatASTC_10x10_LDR
+ astc_10x10_srgb MTLPixelFormatASTC_10x10_sRGB
+ astc_10x5_hdr MTLPixelFormatASTC_10x5_HDR
+ astc_10x5_ldr MTLPixelFormatASTC_10x5_LDR
+ astc_10x5_srgb MTLPixelFormatASTC_10x5_sRGB
+ astc_10x6_hdr MTLPixelFormatASTC_10x6_HDR
+ astc_10x6_ldr MTLPixelFormatASTC_10x6_LDR
+ astc_10x6_srgb MTLPixelFormatASTC_10x6_sRGB
+ astc_10x8_hdr MTLPixelFormatASTC_10x8_HDR
+ astc_10x8_ldr MTLPixelFormatASTC_10x8_LDR
+ astc_10x8_srgb MTLPixelFormatASTC_10x8_sRGB
+ astc_12x10_hdr MTLPixelFormatASTC_12x10_HDR
+ astc_12x10_ldr MTLPixelFormatASTC_12x10_LDR
+ astc_12x10_srgb MTLPixelFormatASTC_12x10_sRGB
+ astc_12x12_hdr MTLPixelFormatASTC_12x12_HDR
+ astc_12x12_ldr MTLPixelFormatASTC_12x12_LDR
+ astc_12x12_srgb MTLPixelFormatASTC_12x12_sRGB
+ astc_4x4_hdr MTLPixelFormatASTC_4x4_HDR
+ astc_4x4_ldr MTLPixelFormatASTC_4x4_LDR
+ astc_4x4_srgb MTLPixelFormatASTC_4x4_sRGB
+ astc_5x4_hdr MTLPixelFormatASTC_5x4_HDR
+ astc_5x4_ldr MTLPixelFormatASTC_5x4_LDR
+ astc_5x4_srgb MTLPixelFormatASTC_5x4_sRGB
+ astc_5x5_hdr MTLPixelFormatASTC_5x5_HDR
+ astc_5x5_ldr MTLPixelFormatASTC_5x5_LDR
+ astc_5x5_srgb MTLPixelFormatASTC_5x5_sRGB
+ astc_6x5_hdr MTLPixelFormatASTC_6x5_HDR
+ astc_6x5_ldr MTLPixelFormatASTC_6x5_LDR
+ astc_6x5_srgb MTLPixelFormatASTC_6x5_sRGB
+ astc_6x6_hdr MTLPixelFormatASTC_6x6_HDR
+ astc_6x6_ldr MTLPixelFormatASTC_6x6_LDR
+ astc_6x6_srgb MTLPixelFormatASTC_6x6_sRGB
+ astc_8x5_hdr MTLPixelFormatASTC_8x5_HDR
+ astc_8x5_ldr MTLPixelFormatASTC_8x5_LDR
+ astc_8x5_srgb MTLPixelFormatASTC_8x5_sRGB
+ astc_8x6_hdr MTLPixelFormatASTC_8x6_HDR
+ astc_8x6_ldr MTLPixelFormatASTC_8x6_LDR
+ astc_8x6_srgb MTLPixelFormatASTC_8x6_sRGB
+ astc_8x8_hdr MTLPixelFormatASTC_8x8_HDR
+ astc_8x8_ldr MTLPixelFormatASTC_8x8_LDR
+ astc_8x8_srgb MTLPixelFormatASTC_8x8_sRGB
+ b5g6r5Unorm MTLPixelFormatB5G6R5Unorm
+ bc1_rgba MTLPixelFormatBC1_RGBA
+ bc1_rgba_srgb MTLPixelFormatBC1_RGBA_sRGB
+ bc2_rgba MTLPixelFormatBC2_RGBA
+ bc2_rgba_srgb MTLPixelFormatBC2_RGBA_sRGB
+ bc3_rgba MTLPixelFormatBC3_RGBA
+ bc3_rgba_srgb MTLPixelFormatBC3_RGBA_sRGB
+ bc4_rSnorm MTLPixelFormatBC4_RSnorm
+ bc4_rUnorm MTLPixelFormatBC4_RUnorm
+ bc5_rgSnorm MTLPixelFormatBC5_RGSnorm
+ bc5_rgUnorm MTLPixelFormatBC5_RGUnorm
+ bc6H_rgbFloat MTLPixelFormatBC6H_RGBFloat
+ bc6H_rgbuFloat MTLPixelFormatBC6H_RGBUfloat
+ bc7_rgbaUnorm MTLPixelFormatBC7_RGBAUnorm
+ bc7_rgbaUnorm_srgb MTLPixelFormatBC7_RGBAUnorm_sRGB
+ bgr10_xr MTLPixelFormatBGR10_XR
+ bgr10_xr_srgb MTLPixelFormatBGR10_XR_sRGB
+ bgr10a2Unorm MTLPixelFormatBGR10A2Unorm
+ bgr5A1Unorm MTLPixelFormatBGR5A1Unorm
+ bgra10_xr MTLPixelFormatBGRA10_XR
+ bgra10_xr_srgb MTLPixelFormatBGRA10_XR_sRGB
+ bgra8Unorm MTLPixelFormatBGRA8Unorm
+ bgra8Unorm_srgb MTLPixelFormatBGRA8Unorm_sRGB
+ bgrg422 MTLPixelFormatBGRG422
+ depth24Unorm_stencil8 MTLPixelFormatDepth24Unorm_Stencil8
+ depth32Float_stencil8 MTLPixelFormatDepth32Float_Stencil8
+ eac_r11Snorm MTLPixelFormatEAC_R11Snorm
+ eac_r11Unorm MTLPixelFormatEAC_R11Unorm
+ eac_rg11Snorm MTLPixelFormatEAC_RG11Snorm
+ eac_rg11Unorm MTLPixelFormatEAC_RG11Unorm
+ eac_rgba8 MTLPixelFormatEAC_RGBA8
+ eac_rgba8_srgb MTLPixelFormatEAC_RGBA8_sRGB
+ etc2_rgb8 MTLPixelFormatETC2_RGB8
+ etc2_rgb8_srgb MTLPixelFormatETC2_RGB8_sRGB
+ etc2_rgb8a1 MTLPixelFormatETC2_RGB8A1
+ etc2_rgb8a1_srgb MTLPixelFormatETC2_RGB8A1_sRGB
+ gbgr422 MTLPixelFormatGBGR422
+ pvrtc_rgb_2bpp MTLPixelFormatPVRTC_RGB_2BPP
+ pvrtc_rgb_2bpp_srgb MTLPixelFormatPVRTC_RGB_2BPP_sRGB
+ pvrtc_rgb_4bpp MTLPixelFormatPVRTC_RGB_4BPP
+ pvrtc_rgb_4bpp_srgb MTLPixelFormatPVRTC_RGB_4BPP_sRGB
+ pvrtc_rgba_2bpp MTLPixelFormatPVRTC_RGBA_2BPP
+ pvrtc_rgba_2bpp_srgb MTLPixelFormatPVRTC_RGBA_2BPP_sRGB
+ pvrtc_rgba_4bpp MTLPixelFormatPVRTC_RGBA_4BPP
+ pvrtc_rgba_4bpp_srgb MTLPixelFormatPVRTC_RGBA_4BPP_sRGB
+ r8Unorm_srgb MTLPixelFormatR8Unorm_sRGB
+ rg11b10Float MTLPixelFormatRG11B10Float
+ rg16Float MTLPixelFormatRG16Float
+ rg16Sint MTLPixelFormatRG16Sint
+ rg16Snorm MTLPixelFormatRG16Snorm
+ rg16Uint MTLPixelFormatRG16Uint
+ rg16Unorm MTLPixelFormatRG16Unorm
+ rg32Float MTLPixelFormatRG32Float
+ rg32Sint MTLPixelFormatRG32Sint
+ rg32Uint MTLPixelFormatRG32Uint
+ rg8Sint MTLPixelFormatRG8Sint
+ rg8Snorm MTLPixelFormatRG8Snorm
+ rg8Uint MTLPixelFormatRG8Uint
+ rg8Unorm MTLPixelFormatRG8Unorm
+ rg8Unorm_srgb MTLPixelFormatRG8Unorm_sRGB
+ rgb10a2Uint MTLPixelFormatRGB10A2Uint
+ rgb10a2Unorm MTLPixelFormatRGB10A2Unorm
+ rgb16Float MTLPixelFormatRGB16Float
+ rgb16Sint MTLPixelFormatRGB16Sint
+ rgb16Snorm MTLPixelFormatRGB16Snorm
+ rgb16Uint MTLPixelFormatRGB16Uint
+ rgb16Unorm MTLPixelFormatRGB16Unorm
+ rgb32Float MTLPixelFormatRGB32Float
+ rgb32Sint MTLPixelFormatRGB32Sint
+ rgb32Uint MTLPixelFormatRGB32Uint
+ rgb8Sint MTLPixelFormatRGB8Sint
+ rgb8Snorm MTLPixelFormatRGB8Snorm
+ rgb8Uint MTLPixelFormatRGB8Uint
+ rgb8Unorm MTLPixelFormatRGB8Unorm
+ rgb9e5Float MTLPixelFormatRGB9E5Float
+ rgba16Float MTLPixelFormatRGBA16Float
+ rgba16Sint MTLPixelFormatRGBA16Sint
+ rgba16Snorm MTLPixelFormatRGBA16Snorm
+ rgba16Uint MTLPixelFormatRGBA16Uint
+ rgba16Unorm MTLPixelFormatRGBA16Unorm
+ rgba32Float MTLPixelFormatRGBA32Float
+ rgba32Sint MTLPixelFormatRGBA32Sint
+ rgba32Uint MTLPixelFormatRGBA32Uint
+ rgba8Sint MTLPixelFormatRGBA8Sint
+ rgba8Snorm MTLPixelFormatRGBA8Snorm
+ rgba8Uint MTLPixelFormatRGBA8Uint
+ rgba8Unorm MTLPixelFormatRGBA8Unorm
+ rgba8Unorm_srgb MTLPixelFormatRGBA8Unorm_sRGB
+ x24_stencil8 MTLPixelFormatX24_Stencil8
+ x32_stencil8 MTLPixelFormatX32_Stencil8
+MTLRasterizationRateLayerDescriptor
+ init(sampleCount:) initWithSampleCount:
+MTLRasterizationRateMap
+ copyParameterData(buffer:offset:) copyParameterDataToBuffer:offset:
+ parameterDataSizeAndAlign parameterBufferSizeAndAlign
+ physicalCoordinates(screenCoordinates:layer:) mapScreenToPhysicalCoordinates:forLayer:
+ physicalSize(layer:) physicalSizeForLayer:
+ screenCoordinates(physicalCoordinates:layer:) mapPhysicalToScreenCoordinates:forLayer:
+MTLRasterizationRateMapDescriptor
+ layer(at:) layerAtIndex:
+ setLayer(_:at:) setLayer:atIndex:
+MTLReadWriteTextureTier
+ tier1 MTLReadWriteTextureTier1
+ tier2 MTLReadWriteTextureTier2
+ tierNone MTLReadWriteTextureTierNone
+MTLRenderCommandEncoder
+ dispatchThreadsPerTile(_:) dispatchThreadsPerTile:
+ drawIndexedPatches(numberOfPatchControlPoints:patchIndexBuffer:patchIndexBufferOffset:controlPointIndexBuffer:controlPointIndexBufferOffset:indirectBuffer:indirectBufferOffset:) drawIndexedPatches:patchIndexBuffer:patchIndexBufferOffset:controlPointIndexBuffer:controlPointIndexBufferOffset:indirectBuffer:indirectBufferOffset:
+ drawIndexedPatches(numberOfPatchControlPoints:patchStart:patchCount:patchIndexBuffer:patchIndexBufferOffset:controlPointIndexBuffer:controlPointIndexBufferOffset:instanceCount:baseInstance:) drawIndexedPatches:patchStart:patchCount:patchIndexBuffer:patchIndexBufferOffset:controlPointIndexBuffer:controlPointIndexBufferOffset:instanceCount:baseInstance:
+ drawIndexedPrimitives(type:indexCount:indexType:indexBuffer:indexBufferOffset:) drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:
+ drawIndexedPrimitives(type:indexCount:indexType:indexBuffer:indexBufferOffset:instanceCount:) drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:instanceCount:
+ drawIndexedPrimitives(type:indexCount:indexType:indexBuffer:indexBufferOffset:instanceCount:baseVertex:baseInstance:) drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:instanceCount:baseVertex:baseInstance:
+ drawIndexedPrimitives(type:indexType:indexBuffer:indexBufferOffset:indirectBuffer:indirectBufferOffset:) drawIndexedPrimitives:indexType:indexBuffer:indexBufferOffset:indirectBuffer:indirectBufferOffset:
+ drawMeshThreadgroups(_:threadsPerObjectThreadgroup:threadsPerMeshThreadgroup:) drawMeshThreadgroups:threadsPerObjectThreadgroup:threadsPerMeshThreadgroup:
+ drawMeshThreadgroups(indirectBuffer:indirectBufferOffset:threadsPerObjectThreadgroup:threadsPerMeshThreadgroup:) drawMeshThreadgroupsWithIndirectBuffer:indirectBufferOffset:threadsPerObjectThreadgroup:threadsPerMeshThreadgroup:
+ drawMeshThreads(_:threadsPerObjectThreadgroup:threadsPerMeshThreadgroup:) drawMeshThreads:threadsPerObjectThreadgroup:threadsPerMeshThreadgroup:
+ drawPatches(numberOfPatchControlPoints:patchIndexBuffer:patchIndexBufferOffset:indirectBuffer:indirectBufferOffset:) drawPatches:patchIndexBuffer:patchIndexBufferOffset:indirectBuffer:indirectBufferOffset:
+ drawPatches(numberOfPatchControlPoints:patchStart:patchCount:patchIndexBuffer:patchIndexBufferOffset:instanceCount:baseInstance:) drawPatches:patchStart:patchCount:patchIndexBuffer:patchIndexBufferOffset:instanceCount:baseInstance:
+ drawPrimitives(type:indirectBuffer:indirectBufferOffset:) drawPrimitives:indirectBuffer:indirectBufferOffset:
+ drawPrimitives(type:vertexStart:vertexCount:) drawPrimitives:vertexStart:vertexCount:
+ drawPrimitives(type:vertexStart:vertexCount:instanceCount:) drawPrimitives:vertexStart:vertexCount:instanceCount:
+ drawPrimitives(type:vertexStart:vertexCount:instanceCount:baseInstance:) drawPrimitives:vertexStart:vertexCount:instanceCount:baseInstance:
+ memoryBarrier(scope:after:before:) memoryBarrierWithScope:afterStages:beforeStages:
+ sampleCounters(sampleBuffer:sampleIndex:barrier:) sampleCountersInBuffer:atSampleIndex:withBarrier:
+ setBlendColor(red:green:blue:alpha:) setBlendColorRed:green:blue:alpha:
+ setColorAttachmentMap(_:) setColorAttachmentMap:
+ setColorStoreAction(_:index:) setColorStoreAction:atIndex:
+ setColorStoreActionOptions(_:index:) setColorStoreActionOptions:atIndex:
+ setCullMode(_:) setCullMode:
+ setDepthBias(_:slopeScale:clamp:) setDepthBias:slopeScale:clamp:
+ setDepthClipMode(_:) setDepthClipMode:
+ setDepthStencilState(_:) setDepthStencilState:
+ setDepthStoreAction(_:) setDepthStoreAction:
+ setDepthStoreActionOptions(_:) setDepthStoreActionOptions:
+ setFragmentAccelerationStructure(_:bufferIndex:) setFragmentAccelerationStructure:atBufferIndex:
+ setFragmentBuffer(_:offset:index:) setFragmentBuffer:offset:atIndex:
+ setFragmentBufferOffset(_:index:) setFragmentBufferOffset:atIndex:
+ setFragmentBytes(_:length:index:) setFragmentBytes:length:atIndex:
+ setFragmentIntersectionFunctionTable(_:bufferIndex:) setFragmentIntersectionFunctionTable:atBufferIndex:
+ setFragmentSamplerState(_:index:) setFragmentSamplerState:atIndex:
+ setFragmentSamplerState(_:lodMinClamp:lodMaxClamp:index:) setFragmentSamplerState:lodMinClamp:lodMaxClamp:atIndex:
+ setFragmentTexture(_:index:) setFragmentTexture:atIndex:
+ setFragmentVisibleFunctionTable(_:bufferIndex:) setFragmentVisibleFunctionTable:atBufferIndex:
+ setFrontFacing(_:) setFrontFacingWinding:
+ setMeshBuffer(_:offset:index:) setMeshBuffer:offset:atIndex:
+ setMeshBufferOffset(_:index:) setMeshBufferOffset:atIndex:
+ setMeshBytes(_:length:index:) setMeshBytes:length:atIndex:
+ setMeshSamplerState(_:index:) setMeshSamplerState:atIndex:
+ setMeshSamplerState(_:lodMinClamp:lodMaxClamp:index:) setMeshSamplerState:lodMinClamp:lodMaxClamp:atIndex:
+ setMeshTexture(_:index:) setMeshTexture:atIndex:
+ setObjectBuffer(_:offset:index:) setObjectBuffer:offset:atIndex:
+ setObjectBufferOffset(_:index:) setObjectBufferOffset:atIndex:
+ setObjectBytes(_:length:index:) setObjectBytes:length:atIndex:
+ setObjectSamplerState(_:index:) setObjectSamplerState:atIndex:
+ setObjectSamplerState(_:lodMinClamp:lodMaxClamp:index:) setObjectSamplerState:lodMinClamp:lodMaxClamp:atIndex:
+ setObjectTexture(_:index:) setObjectTexture:atIndex:
+ setObjectThreadgroupMemoryLength(_:index:) setObjectThreadgroupMemoryLength:atIndex:
+ setRenderPipelineState(_:) setRenderPipelineState:
+ setScissorRect(_:) setScissorRect:
+ setStencilReferenceValue(_:) setStencilReferenceValue:
+ setStencilReferenceValues(front:back:) setStencilFrontReferenceValue:backReferenceValue:
+ setStencilStoreAction(_:) setStencilStoreAction:
+ setStencilStoreActionOptions(_:) setStencilStoreActionOptions:
+ setTessellationFactorBuffer(_:offset:instanceStride:) setTessellationFactorBuffer:offset:instanceStride:
+ setTessellationFactorScale(_:) setTessellationFactorScale:
+ setThreadgroupMemoryLength(_:offset:index:) setThreadgroupMemoryLength:offset:atIndex:
+ setTileAccelerationStructure(_:bufferIndex:) setTileAccelerationStructure:atBufferIndex:
+ setTileBuffer(_:offset:index:) setTileBuffer:offset:atIndex:
+ setTileBufferOffset(_:index:) setTileBufferOffset:atIndex:
+ setTileBytes(_:length:index:) setTileBytes:length:atIndex:
+ setTileIntersectionFunctionTable(_:bufferIndex:) setTileIntersectionFunctionTable:atBufferIndex:
+ setTileSamplerState(_:index:) setTileSamplerState:atIndex:
+ setTileSamplerState(_:lodMinClamp:lodMaxClamp:index:) setTileSamplerState:lodMinClamp:lodMaxClamp:atIndex:
+ setTileTexture(_:index:) setTileTexture:atIndex:
+ setTileVisibleFunctionTable(_:bufferIndex:) setTileVisibleFunctionTable:atBufferIndex:
+ setTriangleFillMode(_:) setTriangleFillMode:
+ setVertexAccelerationStructure(_:bufferIndex:) setVertexAccelerationStructure:atBufferIndex:
+ setVertexAmplificationCount(_:viewMappings:) setVertexAmplificationCount:viewMappings:
+ setVertexBuffer(_:offset:attributeStride:index:) setVertexBuffer:offset:attributeStride:atIndex:
+ setVertexBuffer(_:offset:index:) setVertexBuffer:offset:atIndex:
+ setVertexBufferOffset(_:index:) setVertexBufferOffset:atIndex:
+ setVertexBufferOffset(offset:attributeStride:index:) setVertexBufferOffset:attributeStride:atIndex:
+ setVertexBytes(_:length:attributeStride:index:) setVertexBytes:length:attributeStride:atIndex:
+ setVertexBytes(_:length:index:) setVertexBytes:length:atIndex:
+ setVertexIntersectionFunctionTable(_:bufferIndex:) setVertexIntersectionFunctionTable:atBufferIndex:
+ setVertexSamplerState(_:index:) setVertexSamplerState:atIndex:
+ setVertexSamplerState(_:lodMinClamp:lodMaxClamp:index:) setVertexSamplerState:lodMinClamp:lodMaxClamp:atIndex:
+ setVertexTexture(_:index:) setVertexTexture:atIndex:
+ setVertexVisibleFunctionTable(_:bufferIndex:) setVertexVisibleFunctionTable:atBufferIndex:
+ setViewport(_:) setViewport:
+ setVisibilityResultMode(_:offset:) setVisibilityResultMode:offset:
+ updateFence(_:after:) updateFence:afterStages:
+ useHeap(_:) useHeap:
+ useHeap(_:stages:) useHeap:stages:
+ useResource(_:usage:) useResource:usage:
+ useResource(_:usage:stages:) useResource:usage:stages:
+ waitForFence(_:before:) waitForFence:beforeStages:
+MTLRenderPipelineColorAttachmentDescriptor
+ isBlendingEnabled blendingEnabled
+MTLRenderPipelineDescriptor
+ isAlphaToCoverageEnabled alphaToCoverageEnabled
+ isAlphaToOneEnabled alphaToOneEnabled
+ isRasterizationEnabled rasterizationEnabled
+ isTessellationFactorScaleEnabled tessellationFactorScaleEnabled
+MTLRenderPipelineState
+ functionHandle(function:stage:) functionHandleWithFunction:stage:
+ functionHandle(function:stage:)#MTL4BinaryFunction functionHandleWithBinaryFunction:stage:
+ functionHandle(withName:stage:) functionHandleWithName:stage:
+ imageblockMemoryLength(forDimensions:) imageblockMemoryLengthForDimensions:
+ makeIntersectionFunctionTable(descriptor:stage:) newIntersectionFunctionTableWithDescriptor:stage:
+ makeRenderPipelineDescriptorForSpecialization() newRenderPipelineDescriptorForSpecialization
+ makeRenderPipelineState(additionalBinaryFunctions:) newRenderPipelineStateWithAdditionalBinaryFunctions:error:
+ makeVisibleFunctionTable(descriptor:stage:) newVisibleFunctionTableWithDescriptor:stage:
+MTLRenderStages
+ fragment MTLRenderStageFragment
+ mesh MTLRenderStageMesh
+ object MTLRenderStageObject
+ tile MTLRenderStageTile
+ vertex MTLRenderStageVertex
+MTLResidencySet
+ addAllocation(_:) addAllocation:
+ containsAllocation(_:) containsAllocation:
+ removeAllocation(_:) removeAllocation:
+MTLResource
+ setPurgeableState(_:) setPurgeableState:
+MTLResourceOptions
+ cpuCacheModeWriteCombined MTLResourceCPUCacheModeWriteCombined
+ hazardTrackingModeTracked MTLResourceHazardTrackingModeTracked
+ hazardTrackingModeUntracked MTLResourceHazardTrackingModeUntracked
+ optionCPUCacheModeWriteCombined MTLResourceOptionCPUCacheModeWriteCombined
+ storageModeManaged MTLResourceStorageModeManaged
+ storageModeMemoryless MTLResourceStorageModeMemoryless
+ storageModePrivate MTLResourceStorageModePrivate
+ storageModeShared MTLResourceStorageModeShared
+MTLResourceStateCommandEncoder
+ moveTextureMappings(sourceTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:destinationTexture:destinationSlice:destinationLevel:destinationOrigin:) moveTextureMappingsFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:
+ update(_:) updateFence:
+ updateTextureMapping(_:mode:indirectBuffer:indirectBufferOffset:) updateTextureMapping:mode:indirectBuffer:indirectBufferOffset:
+ updateTextureMapping(_:mode:region:mipLevel:slice:) updateTextureMapping:mode:region:mipLevel:slice:
+ updateTextureMappings(_:mode:regions:mipLevels:slices:numRegions:) updateTextureMappings:mode:regions:mipLevels:slices:numRegions:
+ wait(for:) waitForFence:
+MTLSharedEvent
+ makeSharedEventHandle() newSharedEventHandle
+ notify(_:atValue:block:) notifyListener:atValue:block:
+ wait(untilSignaledValue:timeoutMS:) waitUntilSignaledValue:timeoutMS:
+MTLSharedEventListener
+ init(dispatchQueue:) initWithDispatchQueue:
+ shared() sharedListener
+MTLSparsePageSize
+ size16 MTLSparsePageSize16
+ size256 MTLSparsePageSize256
+ size64 MTLSparsePageSize64
+MTLStages
+ accelerationStructure MTLStageAccelerationStructure
+ all MTLStageAll
+ blit MTLStageBlit
+ dispatch MTLStageDispatch
+ fragment MTLStageFragment
+ machineLearning MTLStageMachineLearning
+ mesh MTLStageMesh
+ object MTLStageObject
+ resourceState MTLStageResourceState
+ tile MTLStageTile
+ vertex MTLStageVertex
+MTLStitchedLibraryOptions
+ failOnBinaryArchiveMiss MTLStitchedLibraryOptionFailOnBinaryArchiveMiss
+ storeLibraryInMetalPipelinesScript MTLStitchedLibraryOptionStoreLibraryInMetalPipelinesScript
+MTLStoreActionOptions
+ customSamplePositions MTLStoreActionOptionCustomSamplePositions
+MTLStructType
+ memberByName(_:) memberByName:
+MTLTensor
+ getBytes(_:strides:sliceOrigin:sliceDimensions:) getBytes:strides:fromSliceOrigin:sliceDimensions:
+ getBytes(_:strides:sliceOrigin:sliceDimensions:plane:) getBytes:strides:fromSliceOrigin:sliceDimensions:plane:
+ replace(sliceOrigin:sliceDimensions:plane:withBytes:strides:) replaceSliceOrigin:sliceDimensions:plane:withBytes:strides:
+ replace(sliceOrigin:sliceDimensions:withBytes:strides:) replaceSliceOrigin:sliceDimensions:withBytes:strides:
+MTLTensorAuxiliaryPlaneDescriptorMap
+ descriptor(for:) descriptorForPlane:
+ setDescriptor(_:for:) setDescriptor:forPlane:
+MTLTensorBufferAttachments
+ buffer(for:) bufferForPlane:
+ offset(for:) offsetForPlane:
+ setBuffer(_:offset:for:) setBuffer:offset:forPlane:
+MTLTensorDataType
+ bfloat16 MTLTensorDataTypeBFloat16
+ metalFloat4e2m1 MTLTensorDataTypeMetalFloat4E2M1
+ metalFloat8e4m3 MTLTensorDataTypeMetalFloat8E4M3
+ metalFloat8e5m2 MTLTensorDataTypeMetalFloat8E5M2
+ metalFloat8ue8m0 MTLTensorDataTypeMetalFloat8UE8M0
+ uint16 MTLTensorDataTypeUInt16
+ uint2 MTLTensorDataTypeUInt2
+ uint32 MTLTensorDataTypeUInt32
+ uint4 MTLTensorDataTypeUInt4
+ uint8 MTLTensorDataTypeUInt8
+MTLTessellationControlPointIndexType
+ uint16 MTLTessellationControlPointIndexTypeUInt16
+ uint32 MTLTessellationControlPointIndexTypeUInt32
+MTLTexture
+ getBytes(_:bytesPerRow:bytesPerImage:from:mipmapLevel:slice:) getBytes:bytesPerRow:bytesPerImage:fromRegion:mipmapLevel:slice:
+ getBytes(_:bytesPerRow:from:mipmapLevel:) getBytes:bytesPerRow:fromRegion:mipmapLevel:
+ isFramebufferOnly framebufferOnly
+ isShareable shareable
+ makeSharedTextureHandle() newSharedTextureHandle
+ makeTextureView(pixelFormat:) newTextureViewWithPixelFormat:
+ newTextureView(with:) newTextureViewWithDescriptor:
+ parent parentTexture
+ replace(region:mipmapLevel:slice:withBytes:bytesPerRow:bytesPerImage:) replaceRegion:mipmapLevel:slice:withBytes:bytesPerRow:bytesPerImage:
+ replace(region:mipmapLevel:withBytes:bytesPerRow:) replaceRegion:mipmapLevel:withBytes:bytesPerRow:
+MTLTextureBinding
+ isDepthTexture depthTexture
+MTLTextureDescriptor
+ texture2DDescriptor(pixelFormat:width:height:mipmapped:) texture2DDescriptorWithPixelFormat:width:height:mipmapped:
+ textureBufferDescriptor(with:width:resourceOptions:usage:) textureBufferDescriptorWithPixelFormat:width:resourceOptions:usage:
+ textureCubeDescriptor(pixelFormat:size:mipmapped:) textureCubeDescriptorWithPixelFormat:size:mipmapped:
+MTLTextureSparseTier
+ tier1 MTLTextureSparseTier1
+ tier2 MTLTextureSparseTier2
+ tierNone MTLTextureSparseTierNone
+MTLTextureType
+ type1D MTLTextureType1D
+ type1DArray MTLTextureType1DArray
+ type2D MTLTextureType2D
+ type2DArray MTLTextureType2DArray
+ type2DMultisample MTLTextureType2DMultisample
+ type2DMultisampleArray MTLTextureType2DMultisampleArray
+ type3D MTLTextureType3D
+ typeCube MTLTextureTypeCube
+ typeCubeArray MTLTextureTypeCubeArray
+ typeTextureBuffer MTLTextureTypeTextureBuffer
+MTLTextureViewPool
+ setTextureView(buffer:descriptor:offset:bytesPerRow:index:) setTextureViewFromBuffer:descriptor:offset:bytesPerRow:atIndex:
+ setTextureView(texture:descriptor:index:) setTextureView:descriptor:atIndex:
+ setTextureView(texture:index:) setTextureView:atIndex:
+MTLVertexFormat
+ uchar MTLVertexFormatUChar
+ uchar2 MTLVertexFormatUChar2
+ uchar2Normalized MTLVertexFormatUChar2Normalized
+ uchar3 MTLVertexFormatUChar3
+ uchar3Normalized MTLVertexFormatUChar3Normalized
+ uchar4 MTLVertexFormatUChar4
+ uchar4Normalized MTLVertexFormatUChar4Normalized
+ uchar4Normalized_bgra MTLVertexFormatUChar4Normalized_BGRA
+ ucharNormalized MTLVertexFormatUCharNormalized
+ uint MTLVertexFormatUInt
+ uint1010102Normalized MTLVertexFormatUInt1010102Normalized
+ uint2 MTLVertexFormatUInt2
+ uint3 MTLVertexFormatUInt3
+ uint4 MTLVertexFormatUInt4
+ ushort MTLVertexFormatUShort
+ ushort2 MTLVertexFormatUShort2
+ ushort2Normalized MTLVertexFormatUShort2Normalized
+ ushort3 MTLVertexFormatUShort3
+ ushort3Normalized MTLVertexFormatUShort3Normalized
+ ushort4 MTLVertexFormatUShort4
+ ushort4Normalized MTLVertexFormatUShort4Normalized
+ ushortNormalized MTLVertexFormatUShortNormalized
+MTLVisibleFunctionTable
+ setFunction(_:index:) setFunction:atIndex:

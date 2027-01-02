@@ -44,8 +44,21 @@ TEXT
 need_setup() { [ -f "$sim/toolchain.json" ] || { echo "Run ./tapsim setup first"; exit 1; }; export PATH=$sim/swift/usr/bin:$PATH; }
 # The app to use: a folder with a project, workspace or package, or one of those itself. Without a name, the current folder.
 app_folder() { [ -e "$1" ] || { echo "There is no $1. Name your app's folder, the one with its Xcode project"; exit 1; }; realpath "$1"; }
+folder_for() { echo "$(basename "$1")-$(printf %s "$2" | sha256sum | cut -c1-8)"; }  # app folder, what is built
+# Until January 2027 each scheme had a folder of its own. What the app saved there moves to the folder that schemes share now.
+# If both have something, the one used last counts, and the other stays beside it.
+keep_data() {  # old folder, new folder
+  local old=$1/Data new=$2/Data
+  [ "$1" != "$2" ] && [ -d "$old" ] || return 0
+  last_used() { find "$1" -printf '%T@\n' | sort -n | tail -1; }
+  if [ -d "$new" ]; then
+    [ ! -e "$new.other-scheme" ] && [ "$(printf '%s\n' "$(last_used "$new")" "$(last_used "$old")" | sort -n | tail -1)" != "$(last_used "$new")" ] || return 0
+    mv "$new" "$new.other-scheme"
+  fi
+  mkdir -p "$2"; mv "$old" "$new"
+}
 simbuild() {  # command, app folder, options of simbuild
-  local action=$1 app=$2 same; shift 2; same="$app $*"
+  local action=$1 app=$2 same before; shift 2; same="$app $*"; before=$same
   # With and without --target, tests are built the same way, so one folder does for both.
   [ "$action" != test ] || same=$(sed -E 's/ --target [^ ]+//g' <<< "$same")
   # Schemes that run the same target in the same configuration share the build and the app's data, as in Xcode.
@@ -60,7 +73,8 @@ simbuild() {  # command, app folder, options of simbuild
     fi
     rm -rf "$work"
   fi
-  id=$(basename "$app")-$(printf %s "$same" | sha256sum | cut -c1-8)
+  id=$(folder_for "$app" "$same")
+  [ "$action" != run ] || keep_data "$sim/apps/$(folder_for "$app" "$before")" "$sim/apps/$id"
   # Tests are built with another main function for the app, so they can't share its files.
   [ "$action" != test ] || id=$id-tests
   mkdir -p "$sim/apps/$id"
