@@ -85,6 +85,7 @@ public struct URLResourceValues {
   public var fileResourceIdentifier: (any NSCopying & NSSecureCoding & NSObjectProtocol)? { (look(.fileResourceIdentifierKey) as Data?).map { $0 as NSData } }
   public var fileResourceType: URLFileResourceType? { look(.fileResourceTypeKey) }
   public var contentType: UTType? { look(.contentTypeKey) }
+  public var typeIdentifier: String? { look(.typeIdentifierKey) }
   public var canonicalPath: String? { look(.canonicalPathKey) }
   public var volumeSupportsCaseSensitiveNames: Bool? { look(.volumeSupportsCaseSensitiveNamesKey) }
   public var volumeSupportsCasePreservedNames: Bool? { look(.volumeSupportsCasePreservedNamesKey) }
@@ -142,6 +143,7 @@ extension URL {
           UInt32(S_IFIFO): .namedPipe, UInt32(S_IFCHR): .characterSpecial, UInt32(S_IFBLK): .blockSpecial]
         value = types[kind] ?? .unknown
       case .contentTypeKey: value = UTType.ofFile(lastPathComponent, isFolder: isFolder)
+      case .typeIdentifierKey: value = UTType.ofFile(lastPathComponent, isFolder: isFolder).identifier
       case .volumeSupportsCaseSensitiveNamesKey, .volumeSupportsCasePreservedNamesKey, .volumeIsLocalKey: value = true  // as Linux's are
       case .volumeIsReadOnlyKey: value = Int32(volume.f_flags) & 1 != 0  // ST_RDONLY
       case .volumeSupportsFileCloningKey: value = false

@@ -41,6 +41,26 @@ extension FileManager {
   public func url(forPublishingUbiquitousItemAt url: URL, expiration: AutoreleasingUnsafeMutablePointer<NSDate?>?) throws -> URL { throw CocoaError(CocoaError.Code(rawValue: 4353)) }
 }
 
+#if SIM_OBJC_RUNTIME
+/// Objective-C's, so that subclasses may override what an extension fulfils.
+@objc public protocol NSFilePresenter: NSObjectProtocol {
+  var presentedItemURL: URL? { get }
+  var presentedItemOperationQueue: OperationQueue { get }
+  @objc optional func relinquishPresentedItem(toReader reader: @escaping @Sendable ((@Sendable () -> Void)?) -> Void)
+  @objc optional func relinquishPresentedItem(toWriter writer: @escaping @Sendable ((@Sendable () -> Void)?) -> Void)
+  @objc optional func savePresentedItemChanges(completionHandler: @escaping @Sendable (Error?) -> Void)
+  @objc optional func accommodatePresentedItemDeletion(completionHandler: @escaping @Sendable (Error?) -> Void)
+  @objc(presentedItemDidMoveToURL:) optional func presentedItemDidMove(to newURL: URL)
+  @objc optional func presentedItemDidChange()
+  @objc(presentedSubitemDidAppearAtURL:) optional func presentedSubitemDidAppear(at url: URL)
+  @objc(presentedSubitemDidChangeAtURL:) optional func presentedSubitemDidChange(at url: URL)
+}
+extension NSFilePresenter {
+  fileprivate func presentedItemDidMove(to newURL: URL) { presentedItemDidMove?(to: newURL) }
+  fileprivate func presentedItemDidChange() { presentedItemDidChange?() }
+  fileprivate func presentedSubitemDidChange(at url: URL) { presentedSubitemDidChange?(at: url) }
+}
+#else
 public protocol NSFilePresenter: NSObjectProtocol {
   var presentedItemURL: URL? { get }
   var presentedItemOperationQueue: OperationQueue { get }
@@ -63,6 +83,7 @@ extension NSFilePresenter {
   public func presentedSubitemDidAppear(at url: URL) {}
   public func presentedSubitemDidChange(at url: URL) {}
 }
+#endif
 
 open class NSFileAccessIntent: NSObject, @unchecked Sendable {
   public let url: URL

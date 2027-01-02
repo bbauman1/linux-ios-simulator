@@ -176,10 +176,11 @@ static NSHashTable<CALayer *> *gLive;  // layers with SIMLiveContents
   CGColorRef _background, _border, _shadow;
   CGPathRef _shadowPath;
   CALayerContentsGravity _gravity;
-  BOOL _needsLayout, _marksBelow, _isLayingOut, _needsDisplay, _shown, _trilinear, _ordered;
+  BOOL _needsLayout, _marksBelow, _isLayingOut, _needsDisplay, _hasPicture, _shown, _trilinear, _ordered;
   NSMutableDictionary *_extra;
   CALayer *_model;  // of a presentation copy
   NSMutableDictionary<NSNumber *, NSNumber *> *_later;  // how many delayed animations wait behind a running one, by property
+  __weak CALayer *_superlayer;
   __weak CALayer *_masked;  // the layer that this one is the mask of
 }
 @synthesize simIsScreenRoot = _simIsScreenRoot, simFollowsViews = _simFollowsViews, simRecords = _simRecords, simRedraw = _simRedraw;
@@ -555,6 +556,8 @@ static void MarkAbove(CALayer *l) { for (CALayer *p = l->_superlayer ?: l->_mask
 - (void)setName:(NSString *)n { _name = [n copy]; sr_layer_set_name(_sr, n.UTF8String); }
 
 #pragma mark Tree
+// As on iOS, a mask's superlayer is the layer that it masks.
+- (CALayer *)superlayer { return _superlayer ?: _masked; }
 - (NSArray *)simSublayers { return [_subs copy] ?: @[]; }
 - (NSArray *)sublayers {
   NSArray *all = _subs.count ? [_subs copy] : nil;
@@ -647,7 +650,7 @@ static CGRect ConvertRect(CGRect r, CGPoint (^f)(CGPoint)) {
 - (CALayer *)hitTest:(CGPoint)p {
   if (self.hidden) return nil;
   // A presentation layer has no superlayer of its own, so its model's place says how to get here, at this moment.
-  CALayer *place = _model ?: self, *parent = place->_superlayer;
+  CALayer *place = _model ?: self, *parent = place.superlayer;
   SrPoint at = {p.x, p.y};
   sr_layer_convert_point(parent ? parent->_sr : NULL, place->_sr, SIMPoint(p), _model ? SIMNow() : NAN, &at);
   CGPoint q = CGPointMake(at.x, at.y);
@@ -792,7 +795,12 @@ static BOOL gRestless;  // the last layout ended at its limit
 }
 - (void)setNeedsDisplay { _needsDisplay = YES; }
 - (BOOL)needsDisplay { return _needsDisplay; }
-- (void)displayIfNeeded { if (_needsDisplay) { _needsDisplay = NO; [self display]; } }
+- (void)displayIfNeeded {
+  if (!_needsDisplay) return;
+  // A layer without a size waits until it has one. Lottie starts its animations in -display and needs the sizes there.
+  if (CGRectIsEmpty(self.bounds)) { if (_hasPicture) { _hasPicture = NO; sr_layer_set_picture(_sr, NULL); } return; }
+  _needsDisplay = NO; [self display];
+}
 - (void)simDisplayTree {
   _shown = YES;
   [self displayIfNeeded];
@@ -809,7 +817,7 @@ static BOOL gRestless;  // the last layout ended at its limit
   // As it looks now, if it draws from properties that are moving.
   [_simRedraw && self.simOwnMoves ? self.presentationLayer : self drawInContext:c.ref];
   SrPicture *p = sr_context_finish_recording(c->_c);
-  sr_layer_set_picture(_sr, p);
+  sr_layer_set_picture(_sr, p); _hasPicture = YES;
   sr_release(p);
 }
 - (void)drawInContext:(CGContextRef)c {

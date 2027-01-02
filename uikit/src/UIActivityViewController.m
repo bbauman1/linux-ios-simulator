@@ -4,7 +4,7 @@ static BOOL Glass(void) { return SIMSystemVersion() >= 26; }
 
 #define TYPE(n) UIActivityType const UIActivityType##n = @"com.apple.UIKit.activity." #n
 TYPE(PostToFacebook); TYPE(PostToTwitter); TYPE(PostToWeibo); TYPE(Message); TYPE(Mail); TYPE(Print); TYPE(CopyToPasteboard); TYPE(AssignToContact);
-TYPE(SaveToCameraRoll); TYPE(AddToReadingList); TYPE(PostToFlickr); TYPE(PostToVimeo); TYPE(AirDrop); TYPE(MarkupAsPDF); TYPE(SharePlay);
+TYPE(SaveToCameraRoll); TYPE(AddToReadingList); TYPE(PostToFlickr); TYPE(PostToVimeo); TYPE(AirDrop); TYPE(MarkupAsPDF); TYPE(SharePlay); TYPE(CollaborationInviteWithLink); TYPE(CollaborationCopyLink); TYPE(AddToHomeScreen);
 UIActivityType const UIActivityTypePostToTencentWeibo = @"com.apple.UIKit.activity.TencentWeibo", UIActivityTypeOpenInIBooks = @"com.apple.UIKit.activity.OpenInIBooks";
 
 @interface UIActivity ()
