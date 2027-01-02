@@ -139,7 +139,12 @@ static void Add(NSMutableDictionary<NSString *, NSMutableArray<NSIndexPath *> *>
 }
 - (BOOL)flipsHorizontallyInOppositeLayoutDirection { return NO; }
 - (CGPoint)targetContentOffsetForProposedContentOffset:(CGPoint)p { return p; }
-- (void)simPrepare { if (_ready) return; _ready = YES; [self prepareLayout]; }
+- (void)simPrepare {
+  if (_ready) return;
+  _ready = YES;
+  BOOL outer = _simPreparing;
+  _simPreparing = YES; [self prepareLayout]; _simPreparing = outer;
+}
 - (void)prepareLayout {}
 - (CGSize)collectionViewContentSize { return CGSizeZero; }
 - (NSArray *)layoutAttributesForElementsInRect:(CGRect)r { return nil; }
@@ -173,19 +178,28 @@ static void Add(NSMutableDictionary<NSString *, NSMutableArray<NSIndexPath *> *>
   NSMutableDictionary<NSIndexPath *, NSValue *> *_asked;
   CGSize _content;
   CGFloat _breadth;
+  BOOL _stale;
 }
 - (instancetype)init {
   if ((self = [super init])) { _minimumLineSpacing = _minimumInteritemSpacing = 10; _itemSize = CGSizeMake(50, 50); _asked = [NSMutableDictionary new]; }
   return self;
 }
-#define CHANGED(type, name, set) - (void)set:(type)v { name = v; [self invalidateLayout]; }
+// Layouts often set their sizes in prepareLayout, before or after calling super. That counts at once and doesn't ask for another layout.
+#define CHANGED(type, name, set) \
+  - (void)set:(type)v { \
+    if (!memcmp(&name, &v, sizeof v)) return; \
+    name = v; \
+    if (self.simPreparing) _stale = YES; else [self invalidateLayout]; \
+  }
 CHANGED(CGFloat, _minimumLineSpacing, setMinimumLineSpacing) CHANGED(CGFloat, _minimumInteritemSpacing, setMinimumInteritemSpacing)
 CHANGED(CGSize, _itemSize, setItemSize) CHANGED(CGSize, _estimatedItemSize, setEstimatedItemSize)
 CHANGED(CGSize, _headerReferenceSize, setHeaderReferenceSize) CHANGED(CGSize, _footerReferenceSize, setFooterReferenceSize)
 CHANGED(UIEdgeInsets, _sectionInset, setSectionInset) CHANGED(UICollectionViewFlowLayoutSectionInsetReference, _sectionInsetReference, setSectionInsetReference) CHANGED(UICollectionViewScrollDirection, _scrollDirection, setScrollDirection)
 + (Class)invalidationContextClass { return [UICollectionViewFlowLayoutInvalidationContext class]; }
 - (BOOL)selfSizing { return _estimatedItemSize.width > 0 || _estimatedItemSize.height > 0; }
-- (void)prepareLayout {
+- (void)prepareLayout { [super prepareLayout]; [self simArrange]; }
+- (void)simArrange {
+  _stale = NO;
   UICollectionView *v = self.collectionView;
   id<UICollectionViewDelegateFlowLayout> d = (id)v.delegate;
   BOOL side = _scrollDirection == UICollectionViewScrollDirectionHorizontal, own = [self selfSizing];
@@ -279,7 +293,7 @@ CHANGED(UIEdgeInsets, _sectionInset, setSectionInset) CHANGED(UICollectionViewFl
 #undef R
 #undef PX
 }
-- (CGSize)collectionViewContentSize { return _content; }
+- (CGSize)collectionViewContentSize { if (_stale) [self simArrange]; return _content; }
 - (UICollectionViewLayoutAttributes *)pinned:(UICollectionViewLayoutAttributes *)e {
   BOOL head = [e.representedElementKind isEqual:UICollectionElementKindSectionHeader];
   if (!(head ? _sectionHeadersPinToVisibleBounds : _sectionFootersPinToVisibleBounds)) return e;
@@ -296,15 +310,18 @@ CHANGED(UIEdgeInsets, _sectionInset, setSectionInset) CHANGED(UICollectionViewFl
   return e;
 }
 - (NSArray *)layoutAttributesForElementsInRect:(CGRect)r {
+  if (_stale) [self simArrange];
   NSMutableArray *a = [NSMutableArray new];
   for (NSArray *s in _items) for (UICollectionViewLayoutAttributes *e in s) if (CGRectIntersectsRect(e.frame, r)) [a addObject:e];
   for (UICollectionViewLayoutAttributes *e in _edges) { UICollectionViewLayoutAttributes *p = [self pinned:e]; if (CGRectIntersectsRect(p.frame, r)) [a addObject:p]; }
   return a;
 }
 - (UICollectionViewLayoutAttributes *)layoutAttributesForItemAtIndexPath:(NSIndexPath *)p {
+  if (_stale) [self simArrange];
   return p.section < (NSInteger)_items.count && p.item < (NSInteger)_items[p.section].count ? _items[p.section][p.item] : nil;
 }
 - (UICollectionViewLayoutAttributes *)layoutAttributesForSupplementaryViewOfKind:(NSString *)k atIndexPath:(NSIndexPath *)p {
+  if (_stale) [self simArrange];
   for (UICollectionViewLayoutAttributes *e in _edges) if ([e.representedElementKind isEqual:k] && [e.indexPath isEqual:p]) return [self pinned:e];
   return nil;
 }

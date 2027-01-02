@@ -23,7 +23,7 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
     _align = NSTextAlignmentCenter;
     self.showsVerticalScrollIndicator = NO;
     self.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
-    self.decelerationRate = 0.99;
+    self.decelerationRate = UIScrollViewDecelerationRateNormal;  // measured on iOS 18.0 and 27.2
     self.alwaysBounceVertical = YES;
     self.delegate = self;
     [self addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(simTap:)]];

@@ -4213,6 +4213,44 @@ static void TestFontMatrix(void) {
   CHECK([leaning.postscriptName isEqual:plain.postscriptName]);
   CHECK(CGAffineTransformEqualToTransform([[plain fontDescriptorWithMatrix:lean] fontDescriptorWithSize:9].matrix, lean));
 }
+/// Takes its sizes from the collection view after calling super, as many libraries do.
+@interface LateSizes : UICollectionViewFlowLayout
+@property(nonatomic) int prepared;
+@end
+@implementation LateSizes
+- (void)prepareLayout {
+  [super prepareLayout]; _prepared++;
+  CGSize s = self.collectionView.bounds.size;
+  self.itemSize = CGSizeMake(s.width / 2, s.height);
+}
+@end
+static void TestSizesWhilePreparing(void) {
+  UIView *root = FreshRoot();
+  LateSizes *l = [LateSizes new];
+  l.scrollDirection = UICollectionViewScrollDirectionHorizontal; l.itemSize = CGSizeMake(1, 1); l.minimumLineSpacing = l.minimumInteritemSpacing = 0;
+  GridSource *data = [GridSource new]; data.rows = [NSMutableArray arrayWithObject:[@[ @"a", @"b", @"c", @"d" ] mutableCopy]];
+  UICollectionView *c = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 100, 300, 40) collectionViewLayout:l];
+  [c registerClass:[UICollectionViewCell class] forCellWithReuseIdentifier:@"c"];
+  c.dataSource = data;
+  [root addSubview:c]; [root layoutIfNeeded];
+  CHECK(c.visibleCells.count == 2); CHECK([c layoutAttributesForItemAtIndexPath:[NSIndexPath indexPathForItem:1 inSection:0]].frame.origin.x == 150);
+  int before = l.prepared;
+  for (int k = 0; k < 5; k++) { SIMHostAdvance(1 / 60.0); [root layoutIfNeeded]; }
+  CHECK(l.prepared == before);
+}
+static void TestKeptPaths(void) {
+  @autoreleasepool {
+    CAShapeLayer *l = [CAShapeLayer layer];
+    CGPathRef p; CGColorRef c;
+    { p = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(0, 0, 30, 30) cornerRadius:15].CGPath; c = [UIColor colorWithRed:0.1 green:0.2 blue:0.3 alpha:1].CGColor; }
+    for (int k = 0; k < 20; k++) (void)[UIBezierPath bezierPathWithRect:CGRectMake(0, 0, k, k)];
+    l.path = p; l.fillColor = c;
+    CHECK(CGPathGetBoundingBox(l.path).size.width == 30); CHECK(CGColorGetComponents(l.fillColor)[2] > 0.29);
+    UIBezierPath *b = [UIBezierPath bezierPathWithRect:CGRectMake(0, 0, 10, 10)];
+    CGPathRef was = b.CGPath; [b addLineToPoint:CGPointMake(50, 50)];
+    CHECK(CGPathGetBoundingBox(was).size.width == 10);
+  }
+}
 static void TestMaskLeavesTree(void) {
   UIView *page = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)], *fade = [[UIView alloc] initWithFrame:page.bounds], *other = [UIView new];
   [page addSubview:fade]; [page addSubview:other];
@@ -4221,6 +4259,7 @@ static void TestMaskLeavesTree(void) {
   page.layer.mask = fade.layer;
   CHECK(page.layer.mask == fade.layer, "the mask stays");
 }
+static UILabel *LabelWith(UIView *in, NSString *text);
 static void TestWheelSettles(void) {
   UIViewController *c = [UIViewController new];
   gWindow.rootViewController = c;
@@ -4238,6 +4277,28 @@ static void TestWheelSettles(void) {
   while (!rows.told && t < 2) { SIMHostAdvance(1 / 60.0); t += 1 / 60.0; }
   CHECK(rows.told == 1, "%ld", (long)rows.told);
   CHECK(t > 0.1 && t < 0.4, "%g", t);
+  // Thrown, it coasts as a scroll view does: y = (way + 5) (1 - e^(-2t)).
+  [p selectRow:0 inComponent:0 animated:NO]; rows.told = 0; SIMHostAdvance(1 / 60.0);
+  for (int i = 0; i <= 5; i++) { SIMHostTouch(i ? UITouchPhaseMoved : UITouchPhaseBegan, 0, CGPointMake(170, 260 - 8 * i)); SIMHostAdvance(1 / 60.0); }
+  SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(170, 220));
+  t = 0;
+  while (!rows.told && t < 4) { SIMHostAdvance(1 / 60.0); t += 1 / 60.0; }
+  CHECK(rows.told > 2, "%ld", (long)rows.told);
+  CHECK(t > 1.2 && t < 3, "%g", t);
+}
+static void TestSegmentWidths(void) {
+  BOOL now = SIMSystemVersion() >= 26;
+  // The widths of Apple's segments.
+  NSDictionary *each = @{@"Two" : @44, @"Three" : @55, @"Only" : @47, @"i" : now ? @32 : @22, @"A much longer one" : @135};
+  for (NSString *t in each) NEAR([[UISegmentedControl alloc] initWithItems:@[ t ]].intrinsicContentSize.width, [each[t] doubleValue], 0.01);
+  UISegmentedControl *s = [[UISegmentedControl alloc] initWithItems:@[ @"One", @"A much longer one", @"3" ]];
+  CGFloat wide = 135 * 3 + (now ? 0 : 2);
+  NEAR(s.intrinsicContentSize.width, wide, 0.01);
+  s.selectedSegmentIndex = 1; [s layoutIfNeeded];
+  NEAR(s.intrinsicContentSize.width, wide, 0.01);
+  s.frame = CGRectMake(0, 0, 120, 32); [s layoutIfNeeded];
+  UILabel *l = LabelWith(s, @"A much longer one");
+  NEAR(l.frame.origin.x, 6, 0.01);
 }
 static void TestScrollDistance(void) {
   UIViewController *c = [UIViewController new];
@@ -5822,6 +5883,48 @@ static void TestMeasuringDuringLayout(void) {
   } else [super layoutSubviews];
 }
 @end
+/// Says when it is laid out.
+@interface Telling : UIView
+@property(nonatomic) NSString *name;
+@property(nonatomic, copy) void (^during)(void);
+@end
+static NSMutableArray<NSString *> *gTold;
+@implementation Telling
+- (void)layoutSubviews { [super layoutSubviews]; [gTold addObject:_name]; void (^b)(void) = _during; _during = nil; if (b) b(); }
+@end
+static Telling *Tells(NSString *name, UIView *child) {
+  Telling *t = [[Telling alloc] initWithFrame:CGRectMake(0, 0, 10, 10)]; t.name = name;
+  if (child) [t addSubview:child];
+  return t;
+}
+// Every line as measured on iOS 18.0 and 27.2; where they differ, as on 27.2.
+static void TestLayoutOrder(void) {
+  gTold = [NSMutableArray new];
+  NSString *(^told)(void) = ^{ SIMHostAdvance(1 / 60.0); NSString *s = [gTold componentsJoinedByString:@" "]; [gTold removeAllObjects]; return s; };
+  Telling *e = Tells(@"E", nil), *c = Tells(@"C", e), *d = Tells(@"D", nil), *f = Tells(@"F", d), *a = Tells(@"A", c), *b = Tells(@"B", f), *root = Tells(@"root", a);
+  [root addSubview:b];
+  NSArray<Telling *> *all = @[ root, a, b, c, d, e, f ];
+  [FreshRoot() addSubview:root];
+  CHECK([told() isEqual:@"root B F D A C E"]);
+  for (Telling *t in all) [t setNeedsLayout];
+  [root layoutIfNeeded];
+  CHECK([told() isEqual:@"root B F D A C E"]);
+  a.during = ^{ [c setNeedsLayout]; [d setNeedsLayout]; }; [a setNeedsLayout];
+  CHECK([told() isEqual:@"A D C"]);
+  e.during = ^{ b.frame = CGRectMake(0, 0, 11, 10); };
+  for (Telling *t in all) [t setNeedsLayout];
+  CHECK([told() isEqual:@"root B F D A C E B"]);
+  d.during = ^{ [a setNeedsLayout]; };
+  for (Telling *t in all) [t setNeedsLayout];
+  CHECK([told() isEqual:@"root B F D A C E"]);
+  [c setNeedsLayout]; [b setNeedsLayout]; [c layoutIfNeeded];
+  CHECK([gTold isEqual:@[ @"C" ]]); CHECK([told() isEqual:@"C B"]);
+  // A mask, and a branch that was marked before it was added
+  CALayer *mask = [CALayer layer]; c.layer.mask = mask; (void)told();
+  CHECK(!mask.needsLayout); [mask setNeedsLayout]; (void)told(); CHECK(!mask.needsLayout);
+  Telling *late = Tells(@"late", Tells(@"inner", nil)); [e addSubview:late];
+  CHECK([told() isEqual:@"E late inner"]);
+}
 static void TestConstraintsInLayout(void) {
   UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 200, 200)];
   LateConstraintsScroll *s = [[LateConstraintsScroll alloc] initWithFrame:CGRectMake(0, 0, 200, 80)];
@@ -11732,7 +11835,7 @@ int main(int argc, char **argv) {
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
-    TestMaskLeavesTree(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+    TestSegmentWidths(); TestLayoutOrder(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
     TestCollectionMembers(dir);
