@@ -1678,6 +1678,26 @@ void sr_context_draw_path(SrContext *c, const SrPath *p, uint32_t mode) {
     if (mode & (SR_DRAW_FILL | SR_DRAW_EVEN_ODD)) c->canvas->drawPath(p->drawn(mode & SR_DRAW_EVEN_ODD), c->paint());
     if ((mode & SR_DRAW_STROKE) && c->s().width > 0) c->canvas->drawPath(p->drawn(), c->paint(true));
 }
+// A large picture drawn pixel for pixel into a bitmap, such as a view's into a picture of it: on all cores.
+static bool draw_whole(SrContext *c, const SkImage *image, const SkRect &r, const SkPaint &paint) {
+    if (!c->surface || c->frame || c->recorder || !c->groups.empty() || (int64_t)image->width() * image->height() < 200000 || paint.getMaskFilter() || paint.getImageFilter()) return false;
+    const SkMatrix m = c->canvas->getTotalMatrix();
+    SkRect d;
+    if (!m.isScaleTranslate() || m.getScaleX() <= 0 || m.getScaleY() <= 0 || !m.mapRect(&d, r) || d != SkRect::Make(d.round()) || d.round().size() != image->dimensions() || !c->canvas->isClipRect()) return false;
+    SkIRect area = d.round();
+    SkPixmap all, from;
+    if (!area.intersect(c->canvas->getDeviceClipBounds()) || !image->peekPixels(&from)) return false;
+    if (!c->shares_pixels) c->surface->notifyContentWillChange(SkSurface::kRetain_ContentChangeMode);  // a picture taken before keeps its pixels
+    if (!c->surface->peekPixels(&all)) return false;
+    constexpr int rows = 96;
+    in_parallel((area.height() + rows - 1) / rows, [&](int i) {
+        SkPixmap band;
+        if (!all.extractSubset(&band, SkIRect::MakeXYWH(area.left(), area.top() + i * rows, area.width(), std::min(rows, area.height() - i * rows)))) return;
+        auto s = SkSurfaces::WrapPixels(band);
+        s->getCanvas()->drawImage(image, d.fLeft - (float)area.left(), d.fTop - (float)(area.top() + i * rows), SkSamplingOptions(), &paint);
+    });
+    return true;
+}
 void sr_context_draw_image(SrContext *c, const SrImage *i, SrRect r) {
     NEED_CANVAS();
     if (!i) return;
@@ -1689,7 +1709,7 @@ void sr_context_draw_image(SrContext *c, const SrImage *i, SrRect r) {
         if (on.width() * on.height() >= 1000 && (float)i->image->width() * (float)i->image->height() <= 4 * on.width() * on.height())
             if (auto made = convert(i->image.get(), true)) return draw_image(c->canvas, made.get(), sk(r), sampling(c->s().filter), p, false);
     }
-    draw_image(c->canvas, i->image.get(), sk(r), sampling(c->s().filter), p, c->knows_pixels());
+    if (!draw_whole(c, i->image.get(), sk(r), p)) draw_image(c->canvas, i->image.get(), sk(r), sampling(c->s().filter), p, c->knows_pixels());
 }
 void sr_context_draw_image_tinted(SrContext *c, const SrImage *i, SrRect r, SrColor tint) {
     NEED_CANVAS();

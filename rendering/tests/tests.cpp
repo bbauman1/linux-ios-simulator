@@ -5482,6 +5482,44 @@ static void written_pixels() {
         sr_release(c);
     }
 }
+// A large picture drawn pixel for pixel into a bitmap goes there in strips. Its place, the clip, its alpha and earlier pictures have to hold.
+static void large_pictures_in_bitmaps() {
+    const int w = 700, h = 500;
+    std::vector<uint8_t> in((size_t)(w * h * 4)), out(in.size());
+    for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+        uint8_t *p = in.data() + (y * w + x) * 4;
+        p[3] = (uint8_t)(y % 256), p[0] = (uint8_t)(x % (p[3] + 1)), p[1] = (uint8_t)(y * 7 % (p[3] + 1)), p[2] = 0;
+    }
+    SrImage *i = sr_image_create_pixels(in.data(), w, h, w * 4, SR_PIXELS_RGBA, 1);
+    for (double alpha : {1.0, 0.5}) {
+        SrContext *c = sr_context_create_bitmap(w, h, 1);
+        sr_context_set_fill_color(c, SrColor{0, 0, 1, 1});
+        sr_context_fill_rect(c, sr_rect(0, 0, w, h));
+        SrImage *before = sr_context_copy_image(c);
+        sr_context_clip_rect(c, sr_rect(10, 20, 600, 470));
+        sr_context_set_alpha(c, alpha);
+        sr_context_draw_image(c, i, sr_rect(-30, 5, w, h));
+        SrImage *after = sr_context_copy_image(c);
+        CHECK(sr_image_read_rgba(before, out.data(), w * 4, true));
+        int wrong = 0;
+        for (int k = 0; k < w * h; k++) wrong += out[(size_t)k * 4] != 0 || out[(size_t)k * 4 + 2] != 255;
+        CHECK(wrong == 0);
+        CHECK(sr_image_read_rgba(after, out.data(), w * 4, true));
+        wrong = 0;
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+            const uint8_t *q = out.data() + (y * w + x) * 4;
+            double want[4] = {0, 0, 255, 255};
+            if (x >= 10 && x < 610 && y >= 20 && y < 490) {
+                const uint8_t *p = in.data() + ((y - 5) * w + x + 30) * 4;
+                for (int k = 0; k < 4; k++) want[k] = p[k] * alpha + want[k] * (1 - p[3] * alpha / 255);
+            }
+            for (int k = 0; k < 4; k++) wrong += std::abs(q[k] - want[k]) > 2;
+        }
+        CHECK(wrong == 0);
+        sr_release(before); sr_release(after); sr_release(c);
+    }
+    sr_release(i);
+}
 // Pixels that an app made, in each order, and triangles in space.
 static void pixels_and_triangles() {
     const int w = 37, h = 300, stride = w * 4 + 12;
@@ -5753,6 +5791,7 @@ int main() {
     tilted_cards();
     pixels_and_triangles();
     written_pixels();
+    large_pictures_in_bitmaps();
     tilted_cards_go_on();
     coarse_shadows();
     sr_release(nullptr);
