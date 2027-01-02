@@ -222,6 +222,13 @@ public struct AppIntentError: Error, Sendable, CustomLocalizedStringResourceConv
     requestDisambiguationDialog: IntentDialog? = nil, inputConnectionBehavior: InputConnectionBehavior = .default, optionsProvider: P) { self.init(title, description, defaultValue, options: { try await optionsProvider.results() }) }
   public convenience init<Q: EntityQuery>(title: LocalizedStringResource, description: LocalizedStringResource? = nil, default defaultValue: Value? = nil, requestValueDialog: IntentDialog? = nil, requestDisambiguationDialog: IntentDialog? = nil,
     inputConnectionBehavior: InputConnectionBehavior = .default, query: Q) { self.init(title, description, defaultValue, options: { try await query.suggestedEntities() }) }
+  // Without a title, as intents that follow one of Apple's schemas have them
+  public convenience init<P: DynamicOptionsProvider>(description: LocalizedStringResource? = nil, default defaultValue: Value? = nil, requestValueDialog: IntentDialog? = nil, optionsProvider: P) {
+    self.init(nil, description, defaultValue, options: { try await optionsProvider.results() })
+  }
+  public convenience init<Q: EntityQuery>(description: LocalizedStringResource? = nil, default defaultValue: Value? = nil, requestValueDialog: IntentDialog? = nil, query: Q) {
+    self.init(nil, description, defaultValue, options: { try await query.suggestedEntities() })
+  }
 
   public enum ControlStyle: Sendable { case field, slider, stepper }
   public enum DateKind: Sendable { case date, time, dateTime }
