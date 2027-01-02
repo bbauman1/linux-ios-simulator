@@ -718,3 +718,38 @@ struct BarPickerPage: View {
         Picker("Source", selection: $choice) { Text("Music").tag(0); Text("YouTube").tag(1) }.pickerStyle(.segmented).fixedSize()
     }
 }
+
+/// A large title in the row of the buttons, before and after scrolling, and on a second page.
+struct InlineLargePage: View {
+    var body: some View {
+        NavigationStack {
+            list("Inline Large").navigationDestination(for: Int.self) { _ in list("Second") }
+        }
+    }
+    private func list(_ title: String) -> some View {
+        List(0..<40, id: \.self) { NavigationLink("Row \($0)", value: $0) }
+            .navigationTitle(title).toolbarTitleDisplayMode(.inlineLarge)
+            .toolbar {
+                Button("Search", systemImage: "magnifyingglass") {}
+                Button("Bell", systemImage: "bell") {}
+            }
+    }
+}
+
+/// A tab with the prominent role beside two and four others, resting and chosen.
+struct ProminentTabPage: View {
+    @State private var tab = 0
+    @State private var hasMore = false
+
+    var body: some View {
+        TabView(selection: $tab) {
+            Tab("Home", systemImage: "house.fill", value: 0) { Button("More tabs") { hasMore = true } }
+            Tab("Budget", systemImage: "chart.pie.fill", value: 1) { Text("Budget") }
+            if hasMore {
+                Tab("Profile", systemImage: "person.fill", value: 2) { Text("Profile") }
+                Tab("Saved", systemImage: "bookmark.fill", value: 3) { Text("Saved") }
+            }
+            Tab("Add", systemImage: "plus", value: 4, role: .prominent) { Text("Added") }
+        }
+    }
+}

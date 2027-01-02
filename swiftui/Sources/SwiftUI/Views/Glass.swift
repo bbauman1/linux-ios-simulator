@@ -743,7 +743,7 @@ struct GlassTabBar: View {
                     }
                 }
                 .padding(.horizontal, extra / 2)
-                .clipShape(PillShape(pill: pill, isHole: true), style: FillStyle(eoFill: true))
+                .clipShape(PillShape(pill: slot == nil && !isLifted ? CGRect(x: pill.midX, y: pill.midY, width: 0, height: 0) : pill, isHole: true), style: FillStyle(eoFill: true))
                 HStack(spacing: 0) {
                     ForEach(tabs, id: \.offset) { _, item in
                         tab(item, pitch, isSmall: isSmall, isSelected: true).scaleEffect(isLifted ? Self.magnification : 1)
@@ -828,7 +828,7 @@ struct GlassTabBar: View {
     private var button: Int? { searchButton ?? labels.firstIndex(where: \.isProminent) }
     private func searchIcon(_ index: Int) -> some View {
         TabLabel(content: labels[index].label, iconOnly: true).environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly))
-            .foregroundStyle(Color.primary)
+            .foregroundStyle(index == current && labels[index].isProminent ? chosen : AnyShapeStyle(Color.primary))
     }
     private func lens(_ part: Glass, _ pill: CGRect, _ isLifted: Bool) -> some View {
         Color.clear.frame(width: pill.width, height: pill.height).glassEffect(part).opacity(isLifted ? 1 : 0)
