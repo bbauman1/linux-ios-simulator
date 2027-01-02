@@ -287,7 +287,7 @@ extension RenderContext {
 protocol MaterialHolder { var surface: Surface? { get } }
 struct StyledShape<S: Shape, Style: ShapeStyle>: View, MaterialHolder {
     let shape: S, style: Style, fill: FillStyle
-    nonisolated var surface: Surface? { (style as? Material ?? (style as? AnyShapeStyle)?.style as? Material).map { $0.level == 0 ? .thinMaterial : .material } }
+    nonisolated var surface: Surface? { (style as? Material ?? (style as? AnyShapeStyle)?.style as? Material).map { $0.level == 0 ? .ultraThinMaterial : $0.level == 1 ? .thinMaterial : .material } }
     var body: some View { shape.fill(style, style: fill) }
 }
 extension View {
@@ -366,7 +366,8 @@ final class CoveredEdgesItem: UnaryItem {
     }
 }
 @_spi(Host) extension View {
-    nonisolated public func _tellingCoveredEdges() -> some View { modifyItems { CoveredEdgesItem($0, id: $1, env: $2) } }
+    /// It stands for a view of UIKit, which takes touches in all of its frame.
+    nonisolated public func _tellingCoveredEdges() -> some View { contentShape(Rectangle()).modifyItems { CoveredEdgesItem($0, id: $1, env: $2) } }
 }
 final class IgnoresSafeAreaItem: UnaryItem {
     let edges: Edge.Set, regions: SafeAreaRegions, alignment: Alignment?

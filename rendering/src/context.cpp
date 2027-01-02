@@ -392,7 +392,9 @@ const float kGlassBlends[kGlassBlendCount][5] = {
     // Gray text on them, for label colors that are 60, 30 and 18 (dark 16) percent opaque. Within 5 levels.
     {0, -0.144f, -0.061f, -0.865f, 1}, {0, 0.024f, -0.881f, -0.907f, 1}, {0, -1.605f, 0.033f, -2.323f, 1}, {0, -0.761f, -0.917f, -1.721f, 1},
     {0, 0.017f, -0.046f, -0.823f, 1}, {0, -0.628f, -1.029f, -1.690f, 1}, {0, -2.235f, 0.080f, -3.009f, 1}, {0, -2.200f, -0.975f, -3.199f, 1},
-    {0, -2.140f, 0.059f, -2.911f, 1}, {0, -2.393f, -1.103f, -3.476f, 1}};
+    {0, -2.140f, 0.059f, -2.911f, 1}, {0, -2.393f, -1.103f, -3.476f, 1},
+    // On thin material, page texts-on-other-materials. Within 3 levels.
+    {0, -0.142f, -0.040f, -0.839f, 1}, {0, 0.027f, -0.875f, -0.876f, 1}, {0, 0.026f, -0.033f, -0.800f, 1}, {0, -0.603f, -1.022f, -1.631f, 1}};
 static const std::array<sk_sp<SkBlender>, kGlassBlendCount> &glass_blenders() {
     static const auto all = [] {
         auto [effect, error] = SkRuntimeEffect::MakeForBlender(SkString(
@@ -1516,12 +1518,12 @@ struct SrContext : SrObject {
         canvas->restore();
     }
     // Drawing that reads the pixels under it waits until the group is drawn.
-    bool draw_live(std::function<void(SkCanvas *)> draw, const SkRect &area = kAnywhere, uint64_t key = 0, const void *cache = nullptr, const SkRect &tight = SkRect::MakeEmpty()) {
-        if (on_frame()) { draw_reading(canvas, area, std::move(draw), key, cache, tight); return true; }
+    bool draw_live(std::function<void(SkCanvas *)> draw, const SkRect &area = kAnywhere, uint64_t key = 0, const void *cache = nullptr, const SkRect &tight = SkRect::MakeEmpty(), std::optional<Plain> plain = {}) {
+        if (on_frame()) { draw_reading(canvas, area, std::move(draw), key, cache, tight, plain); return true; }
         if (groups.empty() && !recorder) return false;
         auto d = sk_make_sp<LiveDrawable>();
         d->draw = std::move(draw);
-        d->whole = area, d->key = key, d->cache = cache, d->tight = tight;
+        d->whole = area, d->key = key, d->cache = cache, d->tight = tight, d->plain = plain;
         d->area = canvas->getLocalClipBounds().makeOutset(LiveDrawable::kMore, LiveDrawable::kMore);
         if (!d->area.intersect(area)) return true;
         canvas->drawDrawable(d.get());
@@ -1971,7 +1973,7 @@ void sr_context_fill_material(SrContext *c, const SrPath *p, bool even_odd, cons
     static_assert(sizeof *m % sizeof(double) == 0);
     uint64_t key = live_key({alpha});
     for (size_t i = 0; i < sizeof *m / sizeof(double); i++) key = live_key({((const double *)m)[i]}, key);
-    if (!c->draw_live(draw, path.getBounds().makeOutset(1, 1), key, nullptr, path.getBounds())) draw(c->canvas);
+    if (!c->draw_live(draw, path.getBounds().makeOutset(1, 1), key, nullptr, path.getBounds(), Plain{path.getBounds(), plain_material(*m, alpha)})) draw(c->canvas);
     c->canvas->restore();
 }
 void sr_context_begin_layer(SrContext *c) { NEED_CANVAS(); c->begin_group(c->image_paint()); }

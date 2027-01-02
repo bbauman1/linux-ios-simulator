@@ -54,6 +54,22 @@ extension View {
 }
 
 #if canImport(FoundationAdditions)
+/// Keeps an activity of the app up to date while its view is shown.
+struct UserActivityModifier: ViewModifier {
+    let type: String, update: ((NSUserActivity) -> Void)?
+    @State private var held = Held()
+    final class Held { var activity: NSUserActivity?; nonisolated init() {} }
+    func body(content: Content) -> some View {
+        content.onMount(perform: show) { [held] in held.activity?.invalidate(); held.activity = nil }.onChange(of: update != nil) { show() }
+    }
+    private func show() {
+        guard let update else { held.activity?.resignCurrent(); return }
+        let activity = held.activity ?? NSUserActivity(activityType: type)
+        held.activity = activity
+        update(activity)
+        activity.becomeCurrent()
+    }
+}
 /// The only activity that arrives here is a link to a web page. A view that waits for another type never hears of one.
 private struct WebActivityModifier: ViewModifier {
     let type: String, action: (NSUserActivity) -> Void

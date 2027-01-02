@@ -109,6 +109,11 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     func chosen(_ wanted: String...) -> String? { simulatorLanguages(from: ["Base", "ja", "de", "zh-Hant", "pt-BR", "en"], for: wanted).first }
     same(chosen("en-US"), "en", "the phone's language, not the first one"); same(chosen("fr-CA", "de-AT"), "de", "the second language that is wanted")
     same(chosen("zh-TW"), "zh-Hant", "Chinese by region"); same(chosen("pt-PT"), "pt-BR", "another region"); same(chosen("zh-Hans-CN", "en"), "en", "not the other script")
+    // An app with Base.lproj and one translation: what it was written in is in Base.lproj.
+    let small = folder.appendingPathComponent("small")
+    for name in ["Base", "he"] { try FileManager.default.createDirectory(at: small.appendingPathComponent("\(name).lproj"), withIntermediateDirectories: true) }
+    try PropertyListSerialization.data(fromPropertyList: ["CFBundleDevelopmentRegion": "en", "CFBundleIdentifier": "org.example.small"], format: .xml, options: 0).write(to: small.appendingPathComponent("Info.plist"))
+    same(simulatorLanguages(of: Bundle(path: small.path)!), ["en"], "Base.lproj counts as the language that the app was written in")
     // The folder of one language as a bundle: its own rules for plurals, whatever the phone speaks
     let ar = folder.appendingPathComponent("ar.lproj"); try FileManager.default.createDirectory(at: ar, withIntermediateDirectories: true)
     try PropertyListSerialization.data(fromPropertyList: ["in %lld years": ["NSStringLocalizedFormatKey": "%#@n@", "n": ["zero": "z", "one": "o", "two": "t", "few": "f", "many": "m", "other": "x"]]], format: .xml, options: 0).write(to: ar.appendingPathComponent("Localizable.plurals"))
@@ -268,6 +273,10 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     same(wait { done in picture.loadFileRepresentation(forTypeIdentifier: "public.png") { url, _ in done("\(url!.lastPathComponent) \((try? Data(contentsOf: url!))?.count ?? 0)") } }, "cat.png 2", "file")
     let link = NSItemProvider(item: URL(string: "https://a.co"), typeIdentifier: UTType.url.identifier)
     same((try await link.loadItem(forTypeIdentifier: "public.url") as? NSURL)?.absoluteString, "https://a.co", "link")
+    same(wait { done in link.loadItem(forTypeIdentifier: "public.url") { (item: NSSecureCoding?, _) in done(item as? URL) } } ?? nil, URL(string: "https://a.co"), "a link for a handler")
+    same(wait { done in NSItemProvider(item: "hello" as NSString, typeIdentifier: "public.plain-text").loadItem(forTypeIdentifier: "public.plain-text") { item, _ in done(item as? String) } } ?? nil, "hello", "a text for a handler")
+    same(wait { done in picture.loadItem(forTypeIdentifier: "public.png") { item, _ in done(item as? Data) } } ?? nil, Data([1, 2]), "data for a handler")
+    same(try? URL(fileURLWithPath: "/tmp").resourceValues(forKeys: [.isDirectoryKey, .fileProtectionKey]).fileProtection, URLFileProtection.none, "protection of a file")
     func passedOn(_ provider: NSItemProvider) async -> (any NSSecureCoding)? { await withCheckedContinuation { next in provider.loadItem(forTypeIdentifier: "public.url") { item, _ in nonisolated(unsafe) let item = item; next.resume(returning: item) } } }
     same((await passedOn(link) as? URL)?.absoluteString, "https://a.co", "link with Apple's type")
     var addresses: [String] = []
@@ -360,12 +369,11 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     told("text") { defaults.set("a", forKey: "k") }; told("the same text") { defaults.set("a", forKey: "k") }; told("a number") { defaults.set(1, forKey: "n") }; told("yes") { defaults.set(true, forKey: "b") }
     told("a link") { defaults.set(URL(string: "https://example.com"), forKey: "u") }; told("removing") { defaults.removeObject(forKey: "k") }; told("setting a domain") { defaults.setPersistentDomain(["x": 1, "y": 2], forName: "sim.changes") }; told("removing a domain") { defaults.removePersistentDomain(forName: "sim.changes") }
     check(defaults.object(forKey: "n") == nil && defaults.object(forKey: "k") == nil, "removed"); NotificationCenter.default.removeObserver(token)
-    #if !SIM_OBJC_RUNTIME // apps don't call synchronize(), so what they set has to reach the disk without it
+    // Apps don't call synchronize(), so what they set has to reach the disk without it.
     let kept = UserDefaults(suiteName: "sim.kept")!, home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] ?? NSHomeDirectory()
     func onDisk() -> String { (FileManager.default.enumerator(atPath: home)?.compactMap { $0 as? String } ?? []).filter { $0.contains("sim.kept") }.compactMap { FileManager.default.contents(atPath: home + "/" + $0) }.map { String(decoding: $0, as: UTF8.self) }.joined() }
     kept.set("first-value", forKey: "k"); kept.set(2, forKey: "n"); for _ in 0..<40 where !onDisk().contains("first-value") { try await Task.sleep(nanoseconds: 50_000_000) }
     check(onDisk().contains("first-value"), "defaults are saved by themselves"); kept.set("second-value", forKey: "k"); _saveDefaults(); check(onDisk().contains("second-value") && !onDisk().contains("first-value"), "and at once before the end")
-    #endif
     let search = "CAFE", equal = ComparisonResult.orderedSame
     let finds = #Predicate<String> { $0.localizedStandardContains(search) }, equals = #Predicate<String> { $0.caseInsensitiveCompare(search) == equal }
     same(["Café au lait", "cafe", "tea"].map { (try? finds.evaluate($0)) ?? false }, [true, true, false], "text search in a predicate"); same(["Café", "cafe"].map { (try? equals.evaluate($0)) ?? false }, [false, true], "comparing in a predicate")
@@ -445,6 +453,13 @@ do {
   same(try URL("http://q.r", strategy: .url.port(.defaultValue(80))).port, 80, "a part with a value for when it is missing")
   let file = FileManager.default.temporaryDirectory.appendingPathComponent("named-\(UUID().uuidString)"); try Data("x".utf8).write(to: file)
   same(NSURL.resourceValues(forKeys: [.nameKey], fromBookmarkData: try file.bookmarkData())?[.nameKey] as? String, file.lastPathComponent, "a bookmark's name"); try FileManager.default.removeItem(at: file)
+}
+do {
+  var text = try AttributedString(markdown: "Read **this** [page](https://a.b/c)"); let data = try JSONEncoder().encode(text)
+  same(try JSONDecoder().decode(AttributedString.self, from: data), text, "a text with attributes comes back")
+  text = AttributedString("plain"); same(String(decoding: try JSONEncoder().encode([text]), as: UTF8.self), "[\"plain\"]", "a plain text is a string")
+  let table = #"{"runs":["a",1,"b",0],"attributeTable":[{},{"NSLanguage":"de"}]}"#
+  text = try JSONDecoder().decode(AttributedString.self, from: Data(table.utf8)); check(String(text.characters) == "ab" && text.runs.first?.languageIdentifier == "de", "attributes in a table")
 }
 let reader = NumberFormatter(); reader.numberStyle = .decimal; reader.locale = Locale(identifier: "en_US")
 for (text, value, length) in [("1,234.5", 1234.5, 7), ("12abc", 12, 2), ("1.2.3", 1.2, 3)] {

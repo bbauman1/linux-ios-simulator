@@ -17,8 +17,8 @@ extension MKPolyline {
     self.init(points: points, count: points.count)
   }
 }
-public final class MKRoute: NSObject, @unchecked Sendable {
-  public final class Step: NSObject, @unchecked Sendable {
+/*@objc(MKRoute)*/ /*@objcMembers*/ public final class MKRoute: NSObject, @unchecked Sendable {
+  /*@objc(MKRouteStep)*/ /*@objcMembers*/ public final class Step: NSObject, @unchecked Sendable {
     public let instructions: String, notice: String?, polyline: MKPolyline, distance: CLLocationDistance, transportType: MKDirectionsTransportType
     init(_ step: Route.Step, _ type: MKDirectionsTransportType) {
       instructions = step.instructions; notice = step.notice.isEmpty ? nil : step.notice; polyline = MKPolyline(step.points); distance = step.distance; transportType = type
@@ -36,9 +36,9 @@ public final class MKRoute: NSObject, @unchecked Sendable {
     transportType = type; polyline = MKPolyline(route.points); steps = route.steps.map { Step($0, type) }; hasHighways = route.hasHighways
   }
 }
-public final class MKDirections: NSObject, @unchecked Sendable {
-  public enum RoutePreference: Int, Sendable { case any, avoid }
-  public final class Request: NSObject, NSCopying, @unchecked Sendable {
+/*@objc(MKDirections)*/ /*@objcMembers*/ public final class MKDirections: NSObject, @unchecked Sendable {
+  /*@objc(MKDirectionsRoutePreference)*/ public enum RoutePreference: Int, Sendable { case any, avoid }
+  /*@objc(MKDirectionsRequest)*/ /*@objcMembers*/ public final class Request: NSObject, NSCopying, @unchecked Sendable {
     public var source: MKMapItem?, destination: MKMapItem?, transportType = MKDirectionsTransportType.any
     public var requestsAlternateRoutes = false, departureDate: Date?, arrivalDate: Date?, tollPreference = RoutePreference.any, highwayPreference = RoutePreference.any
     public override init() {}
@@ -49,11 +49,11 @@ public final class MKDirections: NSObject, @unchecked Sendable {
       return copy
     }
   }
-  public final class Response: NSObject, @unchecked Sendable {
+  /*@objc(MKDirectionsResponse)*/ /*@objcMembers*/ public final class Response: NSObject, @unchecked Sendable {
     public let source: MKMapItem, destination: MKMapItem, routes: [MKRoute]
     init(source: MKMapItem, destination: MKMapItem, routes: [MKRoute]) { self.source = source; self.destination = destination; self.routes = routes }
   }
-  public final class ETAResponse: NSObject, @unchecked Sendable {
+  /*@objc(MKETAResponse)*/ /*@objcMembers*/ public final class ETAResponse: NSObject, @unchecked Sendable {
     public let source: MKMapItem, destination: MKMapItem, expectedTravelTime: TimeInterval, distance: CLLocationDistance
     public let expectedArrivalDate: Date, expectedDepartureDate: Date, transportType: MKDirectionsTransportType
     init(_ response: Response, _ request: Request) {
@@ -68,7 +68,7 @@ public final class MKDirections: NSObject, @unchecked Sendable {
   private let lookup = Lookup(), request: Request
   public var isCalculating: Bool { lookup.isRunning }
   public init(request: Request) { self.request = request.copy() as! Request }
-  public func calculate(completionHandler: @escaping DirectionsHandler) {
+  /*@objc(calculateDirectionsWithCompletionHandler:)*/ public func calculate(completionHandler: @escaping DirectionsHandler) {
     let request = request
     let source = request.source, destination = request.destination
     lookup.run { () -> (Travel, [Route]) in
@@ -84,15 +84,15 @@ public final class MKDirections: NSObject, @unchecked Sendable {
       }
     }
   }
-  public func calculateETA(completionHandler: @escaping ETAHandler) {
+  /*@objc(calculateETAWithCompletionHandler:)*/ public func calculateETA(completionHandler: @escaping ETAHandler) {
     let request = request
     calculate { response, error in completionHandler(response.map { ETAResponse($0, request) }, error) }
   }
-  public func calculate() async throws -> Response {
+  /*@nonobjc*/ public func calculate() async throws -> Response {
     try await withTaskCancellationHandler {
       try await withCheckedThrowingContinuation { next in calculate { next.resume(with: $0.map { .success($0) } ?? .failure($1 ?? MKError(.unknown))) } }
     } onCancel: { cancel() }
   }
-  public func calculateETA() async throws -> ETAResponse { try await ETAResponse(calculate(), request) }
+  /*@nonobjc*/ public func calculateETA() async throws -> ETAResponse { try await ETAResponse(calculate(), request) }
   public func cancel() { lookup.cancel() }
 }

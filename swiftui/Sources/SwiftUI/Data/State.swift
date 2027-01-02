@@ -173,6 +173,15 @@ public struct Binding<Value> {
     }
 }
 extension Binding: DynamicProperty {}
+/// A view that an app compares itself (`Equatable`) is kept with the values that its bindings had. Otherwise the old and the new one
+/// would both read the same place, and never differ.
+protocol HoldsLiveValue { func withPresentValue() -> Self }
+extension Binding: HoldsLiveValue {
+    func withPresentValue() -> Self {
+        let value = getter()
+        return Binding(identity: identity, get: { value }, set: setter)
+    }
+}
 extension Binding: ViewValueComparable {
     func isSameViewValue(as other: Any) -> Bool {
         guard let identity, let other = (other as? Binding<Value>)?.identity else { return false }

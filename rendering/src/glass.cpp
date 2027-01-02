@@ -1668,8 +1668,19 @@ static void render_row(const GlassCache::Data &d, Lines &l, const Shade &f, int 
     }
 }
 
+static bool draw_with(SkCanvas *canvas, const std::vector<GlassShape> &given, const GlassStyle &style, float alpha, GlassCache &cache);
 bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &given, const GlassStyle &style, float alpha, GlassCache &cache) {
     if (given.empty()) return true;
+    // An app can make a picture of a view while a frame with the same view is drawn. The second one keeps nothing.
+    if (cache.busy.exchange(true)) {
+        GlassCache own;
+        return draw_with(canvas, given, style, alpha, own);
+    }
+    const bool drawn = draw_with(canvas, given, style, alpha, cache);
+    cache.busy = false;
+    return drawn;
+}
+static bool draw_with(SkCanvas *canvas, const std::vector<GlassShape> &given, const GlassStyle &style, float alpha, GlassCache &cache) {
     std::vector<GlassShape> shapes = given;
     // A keyboard slides in with the same shape. On whole pixels it keeps its map, which is the largest part of drawing it.
     if (style.kind == SR_GLASS_KEYBOARD) for (auto &s : shapes)
