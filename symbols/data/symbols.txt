@@ -822,7 +822,7 @@ lamp.desk own:desk_lamp f
 lamp.floor own:floor_lamp f
 lamp.table lamp f
 lamp.ceiling lamp-pendant f
-fan fan f
+fan fan f s
 shower shower f
 bathtub bathtub f
 toilet toilet f
@@ -1645,3 +1645,40 @@ square.grid.4x3.fill own:cells_4x3!
 square.stack.3d.up.trianglebadge.exclamationmark stack|at=116,112,212|front=-own:warning_badge!@196,192,104 f
 tv.and.mediabox soft:television|at=108,112,200|over=-soft:set_top_box!@184,196,112 f
 appletvremote.gen4 own:tv_remote f
+
+# --- found in open source apps, 2027-01-02, second round
+bell.badge.waveform bell|at=108,140,200|front=-waveform@196,72,104 f
+car.side.lock car-profile|at=112,120,208|front=-lock-simple!@204,188,84 f
+cloud.moon.bolt moon|at=88,72,124|front=cloud@148,140,176|over=lightning!@148,220,72 f
+cloud.moon.rain moon|at=84,68,128|over=cloud@144,124,180|with=soft:rain@148,220,112 f=moon!|at=84,68,128|over=cloud@144,124,180|over=-soft:rain@148,220,112
+delete.forward backspace|round=26|flipx f
+envelope.badge.minus soft:envelope|badge=minus f
+externaldrive.badge.timemachine soft:drive|front=-clock-counter-clockwise@200,184,92 f
+figure.indoor.soccer own:figure_kick|with=own:kicked_ball
+figure.volleyball own:sport_throw|at=124,140,224|over=-volleyball!@216,40,60
+figure.walk.treadmill person-simple-walk|at=112,104,200|with=own:treadmill
+iphone.and.arrow.right.inward device-mobile-camera|round=38|at=160,128,224|over=-arrow-right@84,128,128
+iphone.and.arrow.right.outward device-mobile-camera|round=38|at=96,128,224|over=-arrow-right@176,128,128
+location.app own:app|with=navigation-arrow!^flipx@128,128,116 f
+location.magnifyingglass navigation-arrow|flipx|front=-magnifying-glass@188,188,112
+lock.badge.clock soft:lock|badge=clock f
+pencil.tip.crop.circle.badge.plus marker-circle|badge=plus f
+pencil.tip.crop.circle.badge.minus marker-circle|badge=minus f
+pencil.tip.crop.circle.badge.arrow.forward marker-circle|front=-arrow-circle-right!@196,188,92 f
+person.crop.square.badge.camera soft:person_square|front=-soft:camera!@196,192,104 f
+rectangle.lefthalf.inset.filled.arrow.left soft:part_left|front=-arrow-left@196,188,96
+rectangle.righthalf.inset.filled.arrow.right soft:part_right|front=-arrow-right@60,188,96
+signpost.right.and.left own:two_signs f
+slider.horizontal.2.square soft:square|with=own:two_sliders@128,128,112 f
+square.fill.on.circle.fill circle!|at=96,96,152|over=-soft:square!@164,164,144
+square.grid.3x3.square soft:square|with=grid-nine!@128,128,124 f
+steeringwheel.and.heat.waves steering-wheel|at=128,100,184|over=soft:heat_lines@128,226,72
+text.rectangle.page soft:page|with=soft:rectangle@128,96,84|with=text-align-left@128,176,76 f
+wifi.badge.checkmark wifi-high|badge=checkmark
+windshield.front.and.heat.waves soft:front_heat f
+windshield.rear.and.heat.waves soft:rear_heat f
+windshield.front.and.wiper soft:front_wiper f
+wrench.trianglebadge.exclamationmark wrench|front=-own:warning_badge!@196,192,104 f
+xmark.rectangle soft:rectangle|with=x@128,128,100 f
+xmark.rectangle.portrait soft:portrait|with=x@128,128,100 f
+heat.waves soft:heat_lines

@@ -1393,6 +1393,17 @@ def tv_remote(w, solid):
     return cut_or_add(body, marks, solid)
 
 
+def two_signs(w, solid):
+    """A post with a sign to the right, and one to the left below it."""
+    def sign(points, y):
+        line = polyline(*((x, y + dy) for x, dy in points), closed=True)
+        return union(line, stroke(line, w)) if solid else stroke(line, w)
+    right = [(44, -28), (180, -28), (212, 0), (180, 28), (44, 28)]
+    left = [(256 - x, dy) for x, dy in right]
+    post = union(*(stroke(polyline((128, a), (128, b)), w) for a, b in ((20, 40), (112, 128), (200, 240))))
+    return union(sign(right, 76), sign(left, 164), post)
+
+
 def projector(w, solid):
     """A box on two feet with a lens to the right and a button to the left."""
     body = outlined(box(20, 76, 216, 96, 26), w, solid)

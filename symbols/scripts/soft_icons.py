@@ -1017,6 +1017,39 @@ def rear_wiper(w, solid):
     return union(subtract(shell(glass, w, solid), grown(arm)), arm)
 
 
+def _heat(t, xs, top, bottom):
+    """Warm air rising, as S-shaped lines."""
+    h = (bottom - top) / 2
+    r, out = h * 0.778, h * 0.596  # two arcs of 80 degrees that meet in the middle
+    return union(*(union(curve(t, x + out, top + h / 2, r, r, 140, 220), curve(t, x - out, top + h * 1.5, r, r, -40, 40)) for x in xs))
+
+
+def _windshield(w, solid):
+    """Glass that is wider at the bottom"""
+    return shell(polygon((-88, -84, 34), (88, -84, 34), (120, 40, 34), (-120, 40, 34)), w, solid)
+
+
+def front_heat(w, solid):
+    t = fine(w, 24)
+    return union(_windshield(w, solid), _heat(t, (-52, 0, 52), 58, 122))
+
+
+def rear_heat(w, solid):
+    t = fine(w, 24)
+    heat = _heat(t, (-44, 0, 44), -56, 14)
+    return union(detail(_windshield(w, solid), heat, solid), line(t, (-60, 84), (60, 84)))
+
+
+def front_wiper(w, solid):
+    t = fine(w, 24)
+    arms = union(line(t, (-20, 92), (-76, -12)), line(t, (62, 92), (6, -12)), disc(-20, 92, 6 + t * 0.5), disc(62, 92, 6 + t * 0.5))
+    return union(subtract(_windshield(w, solid), grown(arms)), arms)
+
+
+def heat_lines(w, solid):
+    return _heat(fine(w, 26), (-56, 0, 56), -70, 70)
+
+
 def wrong_way(w, solid):
     return detail(shell(disc(0, 0, 104), w, solid), rect(-60, -19, 120, 38, 12), solid)
 
