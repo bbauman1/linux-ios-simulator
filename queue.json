@@ -182,6 +182,14 @@
    "title": "SwiftUI parts of a UIKit page open their sheets over the whole window",
    "body": "A SwiftUI view that is only a part of a UIKit page, such as the header of a table, opened its sheets, covers and alerts inside its own small frame. They now go over the whole window, as a page that UIKit presents, and close again with the state they came from. If UIKit code takes them away, the state follows.\n\nFound with Feather, an open source app whose news cards open a cover from a table's header.\n\nTested: a new program, `uikit-bridge/Tests/sheets-of-parts.swift`, the 36 UIKit programs that use SwiftUI, and pictures of all four kinds in the looks of iOS 18 and iOS 27. On iOS 18, Apple also shrinks the page behind a full sheet. Here it only gets darker. Feather itself wasn't built again. Not compared with Apple's simulator.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
    "since": 1798894760.1834216
+  },
+  {
+   "pr": 1000423,
+   "branch": "frameworks/system-modules",
+   "sha": "6791330009be8a198054b2d9f6d3917f8aab2820",
+   "title": "Live Photos, Screen Time, notes with times in films, and other names that untried apps use",
+   "body": "Live Photos, and smaller gaps that about 100 untried open source apps showed.\n\n- **Live Photos.** A picture and a `.mov` of the same name in the library's folder are one asset. Apps can save, list, pick, show, play, edit and delete them (`PHAssetCreationRequest` with a paired video, `requestLivePhoto`, `PHLivePhotoView`, `PHLivePhotoEditingContext`, `PHPickerFilter.livePhotos`). `AVCapturePhotoOutput` takes them with the camera that `SIM_CAMERA` stands in for.\n- **Notes with times in films.** `AVAssetWriterInputMetadataAdaptor` and `AVAssetReaderOutputMetadataAdaptor` write and read a track of timed metadata, such as the still image time of a Live Photo. `AVAssetWriter.metadata` keeps names of QuickTime.\n- **Predicates** understand `&`, `|`, `^`, `<<`, `>>` and `~`. Before, `(mediaSubtypes & 8) != 0` stopped the app.\n- CloudKit: `CKShareTransferRepresentation` gives the link of a share to a `ShareLink`.\n- StoreKit: `AppStore.presentOfferCodeRedeemSheet` for UIKit, with the codes of the StoreKit file.\n- RealityKit: `ObjectCaptureSession` tells its updates. HomeKit: trigger values. Notification content extensions: their context's members. Core NFC, Game Controller and Core Media names.\n- **Screen Time.** `FamilyActivityPicker` offers Screen Time's categories, some apps that come with a phone, and websites, and `Label(token)` shows them. What a `ManagedSettingsStore` restricts and the activities that `DeviceActivityCenter` monitors are kept under their names, with the limits for schedules. Nothing measures use or blocks anything.",
+   "since": 1798894786.1105812
   }
  ],
  "refused": {
@@ -212,8 +220,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798894787.6451564,
-  "beat": 1798894787.6451564
+  "since": 1798894791.0035017,
+  "beat": 1798894791.003502
  },
  "limit": 8,
  "runs": [
@@ -555,7 +563,7 @@
   1000407,
   1000409
  ],
- "last": 1000422,
+ "last": 1000423,
  "pulls": {
   "1000084": 569,
   "1000086": 570,
