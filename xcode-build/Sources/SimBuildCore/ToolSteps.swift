@@ -476,7 +476,8 @@ public enum ToolSteps {
     /// keep each line's length, so error messages still point at the right place. Returns nil when
     /// there is nothing to change.
     static func rewritePlatformConditions(_ text: String, answers: [(String, String)] = [("os", "iOS"), ("targetEnvironment", "simulator")]) -> String? {
-        guard text.contains("os(") || text.contains("targetEnvironment(") else { return nil }
+        // `#if os (iOS)` is allowed too.
+        guard ["os(", "os (", "targetEnvironment(", "targetEnvironment ("].contains(where: text.contains) else { return nil }
         var changed = false
         let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map { line -> String in
             let start = line.drop { $0 == " " || $0 == "\t" }
@@ -484,7 +485,7 @@ public enum ToolSteps {
             var result = String(line)
             for (name, truth) in answers {
                 var from = result.startIndex
-                while let range = result.range(of: name + "(", range: from..<result.endIndex) {
+                while let range = result.range(of: name + " ?\\(", options: .regularExpression, range: from..<result.endIndex) {
                     let previous = range.lowerBound > result.startIndex ? result[result.index(before: range.lowerBound)] : " "
                     guard !previous.isLetter, !previous.isNumber, previous != "_",
                           let close = result[range.upperBound...].firstIndex(of: ")") else {
@@ -740,6 +741,8 @@ public enum ToolSteps {
         var frameworks: Set = ["AVKit", "ContactsUI", "EventKitUI", "MapKit", "MessageUI", "PassKit", "PhotosUI", "QuickLook", "SafariServices", "StoreKit", "WebKit"]
         // A preview that returns a UIKit view needs UIKit's `#Preview`. SwiftUI's own builds views, and allows no `return`.
         if checksMembers || text.contains("#Preview") && text.contains(#/(?m)^\s+return\b/#) { frameworks.insert("SwiftUI") }
+        // `Font(_: CTFont)` is part of what SwiftUI gets together with UIKit.
+        if text.contains("CTFont"), text.contains(#/\bFont\(/#) { frameworks.insert("SwiftUI") }
         guard frameworks.contains(where: text.contains) else { return nil }
         var lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
         let names = lines.map { $0.contains("import ") ? ImportReport.swiftImport($0[...]) : nil }

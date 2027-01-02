@@ -144,6 +144,7 @@ import Testing
         #expect(ToolSteps.importUIKit("import StoreKit\nimport UIKit") == nil)
         #expect(ToolSteps.importUIKit("import StoreKitTest") == nil)
         #expect(ToolSteps.importUIKit("import SwiftUI") == nil)
+        #expect(ToolSteps.importUIKit("import SwiftUI\nlet a = Font(own as CTFont)") == "import SwiftUI; import UIKit\nlet a = Font(own as CTFont)")
         #expect(ToolSteps.importUIKit("import SwiftUI", checksMembers: true) == "import SwiftUI; import UIKit")
         #expect(ToolSteps.importUIKit("public import SwiftUI", checksMembers: true) == "public import SwiftUI; public import UIKit")
         let newer = "// swift-tools-version: 6.4\nlet package = Package(name: \"A\", platforms: [.iOS(.v27), .macOS(.v26)])"

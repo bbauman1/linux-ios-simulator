@@ -254,6 +254,7 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(result == "#if true    || false      \nlet a = \"os(iOS)\"\n  #elseif !true                        \n#endif")
         #expect(result?.count == source.count)
         #expect(ToolSteps.rewritePlatformConditions("#if DEBUG\nmacos(iOS)\n#endif") == nil)
+        #expect(ToolSteps.rewritePlatformConditions("#if os (iOS)\n#endif") == "#if true    \n#endif")
     }
 
     /// With a stand-in camera, files that use one are built as for a device, and the others as before.
