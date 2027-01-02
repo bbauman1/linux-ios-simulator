@@ -323,7 +323,7 @@ public struct _ShapeView<S: Shape, Style: ShapeStyle>: View, PrimitiveView {
     var fill = FillStyle()
     var stroke: StrokeStyle?
     nonisolated init(shape: S, style: Style, fill: FillStyle = FillStyle(), stroke: StrokeStyle? = nil) { (self.shape, self.style, self.fill, self.stroke) = (shape, style, fill, stroke) }
-    func makeNode(_ context: NodeContext) -> Node { LeafNode(context) { node, view in (view as! Self).item(node) } }
+    func makeNode(_ context: NodeContext) -> Node { LeafNode(context, isSame: { valuesMatch($0 as! Self, $1 as! Self) }) { node, view in (view as! Self).item(node) } }
     fileprivate func item(_ node: LeafNode) -> LayoutItem {
         // An outline is drawn as a line, which is quicker than filling it.
         if stroke == nil, let line = shape as? any StrokedShape { return line.item(node, style) }
