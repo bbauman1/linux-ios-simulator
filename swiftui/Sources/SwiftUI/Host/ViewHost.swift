@@ -486,7 +486,7 @@ import Foundation
         for character in string {
             if asksHandlers, press(character, editing.input?.keyHandlers() ?? keyFocus?.handlers ?? []) { update(); continue }
             guard let input = editing.input else { continue }
-            let isCapital = capitalizes && editing.shift.current != .off && input.traits().capitalization == .sentences
+            let isCapital = capitalizes && editing.shift.current != .off && input.traits().capitalization == .sentences && !input.traits().isSecure
             switch character {
             case "\u{8}": editing.deleteBackward()
             default: editing.insert(isCapital ? character.uppercased() : String(character))
