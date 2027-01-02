@@ -43,9 +43,14 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         framework.headers = [HeaderFile(path: try file("Logging.h", "@import Lumber;\n"), visibility: .public)]
         framework.sources = [SourceFile(path: try file("Kit.swift", "import Foundation\npublic import Pictures\n"))]
         graph.add(framework); app.addDependency(framework.id, link: true)
-        let flags = try ["Lumber", "Pictures", "Unused"].map { "-fmodule-map-file=" + (try file($0 + ".modulemap", "module \($0) {\n}\n")) }
+        // A package whose Swift classes are built on its Objective-C ones
+        let package = BuildTarget(id: "Pictures/Pictures", name: "Pictures", kind: .packageModule, container: app.container, settings: app.settings)
+        package.package = PackageTargetInfo(identity: "pictures", name: "Pictures", directory: output)
+        package.sources = [SourceFile(path: try file("Pictures.swift", "@_exported import PicturesObjC\n"))]
+        graph.add(package); framework.addDependency(package.id, link: true)
+        let flags = try ["Lumber", "Pictures", "PicturesObjC", "Unused"].map { "-fmodule-map-file=" + (try file($0 + ".modulemap", "module \($0) {\n}\n")) }
         let planner = Planner(graph: graph, load: load, options: PlanOptions(tool: "simbuild"))
-        #expect(planner.withoutUnusedModuleMaps(flags, app.sources.map(\.path), app) == Array(flags.prefix(2)))
+        #expect(planner.withoutUnusedModuleMaps(flags, app.sources.map(\.path), app) == Array(flags.prefix(3)))
     }
 
     @Test func namesAPackagesBundleForObjectiveC() {

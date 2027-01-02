@@ -17,7 +17,27 @@ public struct WCError: CustomNSError, Hashable, Sendable {
   public static var notReachable: Code { .notReachable }
   public static var sessionNotActivated: Code { .sessionNotActivated }
 }
-public enum WCSessionActivationState: Int, Sendable { case notActivated, inactive, activated }
+/*@objc(WCSessionActivationState)*/ public enum WCSessionActivationState: Int, Sendable { case notActivated, inactive, activated }
+#if SIM_OBJC_RUNTIME
+@objc(WCSessionDelegate) public protocol WCSessionDelegate: NSObjectProtocol {
+  @objc(session:activationDidCompleteWithState:error:) func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: (any Error)?)
+  func sessionDidBecomeInactive(_ session: WCSession)
+  func sessionDidDeactivate(_ session: WCSession)
+  @objc optional func sessionWatchStateDidChange(_ session: WCSession)
+  @objc optional func sessionReachabilityDidChange(_ session: WCSession)
+  @objc optional func session(_ session: WCSession, didReceiveMessage message: [String: Any])
+  @objc optional func session(_ session: WCSession, didReceiveMessage message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void)
+  @objc optional func session(_ session: WCSession, didReceiveMessageData messageData: Data)
+  @objc optional func session(_ session: WCSession, didReceiveMessageData messageData: Data, replyHandler: @escaping (Data) -> Void)
+  @objc optional func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any])
+  @objc optional func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any])
+  @objc(session:didFinishUserInfoTransfer:error:) optional func session(_ session: WCSession, didFinish userInfoTransfer: WCSessionUserInfoTransfer, error: (any Error)?)
+  @objc(session:didFinishFileTransfer:error:) optional func session(_ session: WCSession, didFinish fileTransfer: WCSessionFileTransfer, error: (any Error)?)
+  @objc(session:didReceiveFile:) optional func session(_ session: WCSession, didReceive file: WCSessionFile)
+}
+private func tell(_ d: (any WCSessionDelegate)?, _ s: WCSession, _ t: WCSessionUserInfoTransfer, _ e: WCError) { d?.session?(s, didFinish: t, error: e) }
+private func tell(_ d: (any WCSessionDelegate)?, _ s: WCSession, _ t: WCSessionFileTransfer, _ e: WCError) { d?.session?(s, didFinish: t, error: e) }
+#else
 public protocol WCSessionDelegate: NSObjectProtocol {
   func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: (any Error)?)
   func sessionDidBecomeInactive(_ session: WCSession)
@@ -48,32 +68,35 @@ extension WCSessionDelegate {
   public func session(_ session: WCSession, didFinish fileTransfer: WCSessionFileTransfer, error: (any Error)?) {}
   public func session(_ session: WCSession, didReceive file: WCSessionFile) {}
 }
-open class WCSessionUserInfoTransfer: NSObject, @unchecked Sendable {
+private func tell(_ d: (any WCSessionDelegate)?, _ s: WCSession, _ t: WCSessionUserInfoTransfer, _ e: WCError) { d?.session(s, didFinish: t, error: e) }
+private func tell(_ d: (any WCSessionDelegate)?, _ s: WCSession, _ t: WCSessionFileTransfer, _ e: WCError) { d?.session(s, didFinish: t, error: e) }
+#endif
+/*@objc(WCSessionUserInfoTransfer)*/ /*@objcMembers*/ open class WCSessionUserInfoTransfer: NSObject, @unchecked Sendable {
   public let userInfo: [String: Any], isCurrentComplicationInfo = false
   open var isTransferring: Bool { false }
   init(_ info: [String: Any]) { userInfo = info }
   open func cancel() {}
 }
-open class WCSessionFile: NSObject, @unchecked Sendable {
+/*@objc(WCSessionFile)*/ /*@objcMembers*/ open class WCSessionFile: NSObject, @unchecked Sendable {
   public let fileURL: URL, metadata: [String: Any]?
   init(_ url: URL, _ metadata: [String: Any]?) { fileURL = url; self.metadata = metadata }
 }
-open class WCSessionFileTransfer: NSObject, @unchecked Sendable {
+/*@objc(WCSessionFileTransfer)*/ /*@objcMembers*/ open class WCSessionFileTransfer: NSObject, @unchecked Sendable {
   public let file: WCSessionFile, progress = Progress(totalUnitCount: 1)
   open var isTransferring: Bool { false }
   init(_ file: WCSessionFile) { self.file = file }
   open func cancel() {}
 }
-open class WCSession: NSObject, @unchecked Sendable {
+/*@objc(WCSession)*/ /*@objcMembers*/ open class WCSession: NSObject, @unchecked Sendable {
   private static let one = WCSession()
   open class func isSupported() -> Bool { true }
-  open class var `default`: WCSession { one }
+  /*@objc(defaultSession)*/ open class var `default`: WCSession { one }
   open weak var delegate: (any WCSessionDelegate)?
   open private(set) var activationState = WCSessionActivationState.notActivated
-  open var isPaired: Bool { false }
-  open var isWatchAppInstalled: Bool { false }
-  open var isComplicationEnabled: Bool { false }
-  open var isReachable: Bool { false }
+  /*@objc(paired)*/ open var isPaired: Bool { false }
+  /*@objc(watchAppInstalled)*/ open var isWatchAppInstalled: Bool { false }
+  /*@objc(complicationEnabled)*/ open var isComplicationEnabled: Bool { false }
+  /*@objc(reachable)*/ open var isReachable: Bool { false }
   open var hasContentPending: Bool { false }
   open var watchDirectoryURL: URL? { nil }
   open var remainingComplicationUserInfoTransfers: Int { 0 }
@@ -82,23 +105,23 @@ open class WCSession: NSObject, @unchecked Sendable {
   open var outstandingUserInfoTransfers: [WCSessionUserInfoTransfer] { [] }
   open var outstandingFileTransfers: [WCSessionFileTransfer] { [] }
 
-  open func activate() {
+  /*@objc(activateSession)*/ open func activate() {
     DispatchQueue.global().async { [self] in activationState = .activated; delegate?.session(self, activationDidCompleteWith: .activated, error: nil) }
   }
   private var problem: WCError { WCError(activationState == .activated ? .deviceNotPaired : .sessionNotActivated) }
   open func sendMessage(_ message: [String: Any], replyHandler: (([String: Any]) -> Void)?, errorHandler: (((any Error)) -> Void)? = nil) { fail(errorHandler) }
   open func sendMessageData(_ data: Data, replyHandler: ((Data) -> Void)?, errorHandler: (((any Error)) -> Void)? = nil) { fail(errorHandler) }
   private func fail(_ handler: (((any Error)) -> Void)?) { let problem = problem; nonisolated(unsafe) let handler = handler; DispatchQueue.global().async { handler?(problem) } }
-  open func updateApplicationContext(_ applicationContext: [String: Any]) throws { throw problem }
+  /*@objc(updateApplicationContext:error:)*/ open func updateApplicationContext(_ applicationContext: [String: Any]) throws { throw problem }
   @discardableResult open func transferUserInfo(_ userInfo: [String: Any] = [:]) -> WCSessionUserInfoTransfer {
     let transfer = WCSessionUserInfoTransfer(userInfo), problem = problem
-    DispatchQueue.global().async { [self] in delegate?.session(self, didFinish: transfer, error: problem) }
+    DispatchQueue.global().async { [self] in tell(delegate, self, transfer, problem) }
     return transfer
   }
   @discardableResult open func transferCurrentComplicationUserInfo(_ userInfo: [String: Any] = [:]) -> WCSessionUserInfoTransfer { transferUserInfo(userInfo) }
   @discardableResult open func transferFile(_ file: URL, metadata: [String: Any]?) -> WCSessionFileTransfer {
     let transfer = WCSessionFileTransfer(WCSessionFile(file, metadata)), problem = problem
-    DispatchQueue.global().async { [self] in delegate?.session(self, didFinish: transfer, error: problem) }
+    DispatchQueue.global().async { [self] in tell(delegate, self, transfer, problem) }
     return transfer
   }
 }

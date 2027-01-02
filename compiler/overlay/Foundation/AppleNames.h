@@ -382,6 +382,10 @@ NS_ASSUME_NONNULL_END
 typedef NSString *NSStringEncodingDetectionOptionsKey __attribute__((swift_wrapper(struct))) __attribute__((swift_name("StringEncodingDetectionOptionsKey")));
 FOUNDATION_EXPORT NSStringEncodingDetectionOptionsKey const NSStringEncodingDetectionSuggestedEncodingsKey, NSStringEncodingDetectionDisallowedEncodingsKey, NSStringEncodingDetectionUseOnlySuggestedEncodingsKey,
   NSStringEncodingDetectionAllowLossyKey, NSStringEncodingDetectionFromWindowsKey, NSStringEncodingDetectionLossySubstitutionKey, NSStringEncodingDetectionLikelyLanguageKey;
+@interface NSString (SIMBytes)
+/// Whole characters that fit. What didn't is `left`.
+- (BOOL)getBytes:(nullable void *)buffer maxLength:(NSUInteger)size usedLength:(nullable NSUInteger *)used encoding:(NSStringEncoding)encoding options:(NSStringEncodingConversionOptions)options range:(NSRange)range remainingRange:(nullable NSRangePointer)left;
+@end
 @interface NSString (EncodingDetection)
 + (NSStringEncoding)stringEncodingForData:(NSData *)data encodingOptions:(nullable NSDictionary<NSStringEncodingDetectionOptionsKey, id> *)options convertedString:(NSString *_Nullable *_Nullable)string usedLossyConversion:(nullable BOOL *)lossy;
 @end

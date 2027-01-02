@@ -1174,6 +1174,16 @@ public final class Planner {
             }
             used.formUnion(headerModuleImports[folder] ?? [])
         }
+        // A package's Swift classes: their header imports what the Swift code does, which may be more Swift classes.
+        var packages = [target.id: target], waiting = [target]
+        while let next = waiting.popLast() {
+            for other in next.dependencies.compactMap({ graph.targets[$0.id] }) where packages.updateValue(other, forKey: other.id) == nil { waiting.append(other) }
+        }
+        packages = packages.filter { $0.value.package != nil }
+        while let found = packages.values.first(where: { used.contains($0.moduleName) }) {
+            packages[found.id] = nil
+            for source in found.sources where source.path.pathExtension == "swift" { used.formUnion(importedModules(source.path)) }
+        }
         return flags.filter { flag in
             guard flag.hasPrefix(option), let text = readText(String(flag.dropFirst(option.count))) else { return true }
             let names = text.matches(of: #/\bmodule\s+"?([\w.]+)/#).map { String($0.1) }

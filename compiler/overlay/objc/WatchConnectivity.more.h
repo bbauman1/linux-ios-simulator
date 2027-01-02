@@ -1,0 +1,7 @@
+#ifndef __swift__
+typedef NS_ERROR_ENUM(WCErrorDomain, WCErrorCode) {
+  WCErrorCodeGenericError = 7001, WCErrorCodeSessionNotSupported, WCErrorCodeSessionMissingDelegate, WCErrorCodeSessionNotActivated, WCErrorCodeDeviceNotPaired, WCErrorCodeWatchAppNotInstalled,
+  WCErrorCodeNotReachable, WCErrorCodeInvalidParameter, WCErrorCodePayloadTooLarge, WCErrorCodePayloadUnsupportedTypes, WCErrorCodeMessageReplyFailed, WCErrorCodeMessageReplyTimedOut, WCErrorCodeFileAccessDenied,
+  WCErrorCodeDeliveryFailed, WCErrorCodeInsufficientSpace, WCErrorCodeSessionInactive, WCErrorCodeTransferTimedOut, WCErrorCodeCompanionAppNotInstalled, WCErrorCodeWatchOnlyApp,
+};
+#endif

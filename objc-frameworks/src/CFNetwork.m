@@ -158,14 +158,14 @@ CFRunLoopSourceRef CFSocketCreateRunLoopSource(CFAllocatorRef a, CFSocketRef ref
 }
 
 NAME(kCFErrorDomainCFNetwork) NAME(kCFGetAddrInfoFailureKey)
-NAME(kCFStreamPropertyShouldCloseNativeSocket) NAME(kCFStreamPropertySSLSettings) NAME(kCFStreamNetworkServiceType) NAME(kCFStreamNetworkServiceTypeVoIP)
+NAME(kCFStreamPropertyShouldCloseNativeSocket) NAME(kCFStreamPropertySSLPeerTrust) NAME(kCFStreamPropertySSLContext) NAME(kCFStreamPropertySSLPeerCertificates) NAME(kCFStreamPropertySSLSettings) NAME(kCFStreamNetworkServiceType) NAME(kCFStreamNetworkServiceTypeVoIP)
 NAME(kCFStreamSSLLevel) NAME(kCFStreamSSLPeerName) NAME(kCFStreamSSLCertificates) NAME(kCFStreamSSLIsServer) NAME(kCFStreamSSLValidatesCertificateChain)
 NAME(kCFStreamSSLAllowsAnyRoot) NAME(kCFStreamSSLAllowsExpiredRoots) NAME(kCFStreamSSLAllowsExpiredCertificates) NAME(kCFStreamSocketSecurityLevelNegotiatedSSL)
 NAME(kCFStreamSocketSecurityLevelSSLv2) NAME(kCFStreamSocketSecurityLevelSSLv3) NAME(kCFStreamSocketSecurityLevelTLSv1)
 
 #pragma mark Reachability
 // SIM_NETWORK (none, wifi, cellular, ethernet) wins over the machine's interfaces, as in the Swift frameworks.
-static SCNetworkReachabilityFlags Reachable(void) {
+SCNetworkReachabilityFlags SIMReachable(void) {
   const char *pretend = getenv("SIM_NETWORK");
   if (pretend && !strcmp(pretend, "none")) return 0;
   if (pretend && !strcmp(pretend, "cellular")) return kSCNetworkReachabilityFlagsReachable | kSCNetworkReachabilityFlagsIsWWAN;
@@ -185,7 +185,7 @@ static SCNetworkReachabilityFlags Reachable(void) {
 #define REACH(r) ((__bridge SIMReachability *)(r))
 SCNetworkReachabilityRef SCNetworkReachabilityCreateWithAddress(CFAllocatorRef a, const struct sockaddr *address) { return (__bridge_retained SCNetworkReachabilityRef)[SIMReachability new]; }
 SCNetworkReachabilityRef SCNetworkReachabilityCreateWithName(CFAllocatorRef a, const char *name) { return (__bridge_retained SCNetworkReachabilityRef)[SIMReachability new]; }
-Boolean SCNetworkReachabilityGetFlags(SCNetworkReachabilityRef r, SCNetworkReachabilityFlags *flags) { *flags = Reachable(); return true; }
+Boolean SCNetworkReachabilityGetFlags(SCNetworkReachabilityRef r, SCNetworkReachabilityFlags *flags) { *flags = SIMReachable(); return true; }
 Boolean SCNetworkReachabilitySetCallback(SCNetworkReachabilityRef ref, SCNetworkReachabilityCallBack callback, SCNetworkReachabilityContext *context) {
   SIMReachability *r = REACH(ref);
   @synchronized(r) {
@@ -202,13 +202,13 @@ Boolean SCNetworkReachabilitySetDispatchQueue(SCNetworkReachabilityRef ref, disp
   @synchronized(r) {
     if (r->_timer) { dispatch_source_cancel(r->_timer); r->_timer = nil; }
     if (!queue) return true;
-    r->_last = Reachable();
+    r->_last = SIMReachable();
     r->_timer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, queue);
     dispatch_source_set_timer(r->_timer, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC), 5 * NSEC_PER_SEC, NSEC_PER_SEC);
     __weak SIMReachability *weak = r;
     dispatch_source_set_event_handler(r->_timer, ^{
       SIMReachability *me = weak;
-      SCNetworkReachabilityFlags now = Reachable();
+      SCNetworkReachabilityFlags now = SIMReachable();
       if (!me || now == me->_last) return;
       me->_last = now;
       SCNetworkReachabilityCallBack call; SCNetworkReachabilityContext c;

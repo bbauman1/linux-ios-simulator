@@ -229,6 +229,11 @@ static inline int SIMAnyBind(int s, const struct sockaddr *a, socklen_t n) {
 #ifndef MAXFLOAT
 #define MAXFLOAT 3.402823466e+38F
 #endif
+#define OBJC_API_VERSION 2
+#ifndef SIZE_T_MAX
+#define SIZE_T_MAX SIZE_MAX
+#endif
+#define IN_LINKLOCALNETNUM ((uint32_t)0xA9FE0000)  // 169.254.0.0
 #include <CoreImage/CoreImage.h>  // Apple's UIKit brings it
 #include <CoreGraphics/CGDetails.h>
 #include <sys/SIMXattr.h>

@@ -417,6 +417,11 @@ extension ToolSteps {
             try write(path, to: output)
         } else {
             for version in versions.all {
+                // Written by Xcode 3, in a binary form. It only served to open stores of that time.
+                guard version == versions.current || Files.exists(version.appending(path: "contents")) else {
+                    print(Diagnostic(severity: .warning, message: "left out, this old version of the model has no contents file", path: version).description)
+                    continue
+                }
                 try write(version, to: output.appending(path: version.lastPathComponent.deletingPathExtension + ".mom"))
             }
             let information: [String: Any] = ["NSManagedObjectModel_CurrentVersionName": versions.current.lastPathComponent.deletingPathExtension,

@@ -126,6 +126,8 @@ CF_EXPORT CFHashCode CFHash(CFTypeRef o);
 CF_EXPORT CFTypeID CFGetTypeID(CFTypeRef o);
 CF_EXPORT CFTypeID CFUUIDGetTypeID(void);
 CF_EXPORT CFStringRef CFCopyDescription(CFTypeRef o) CF_RETURNS_RETAINED;
+/// From the days of garbage collection: does nothing.
+CF_EXPORT CFTypeRef CFMakeCollectable(CFTypeRef o);
 #if __has_feature(objc_arc)
 #define CFBridgingRetain(o) ((__bridge_retained CFTypeRef)(o))
 #define CFBridgingRelease(o) ((__bridge_transfer id)(CFTypeRef)(o))
@@ -169,6 +171,15 @@ CF_EXPORT CFTypeID CFStringGetTypeID(void);
 CF_EXPORT CFStringRef CFStringCreateWithCString(CFAllocatorRef a, const char *s, CFStringEncoding e) CF_RETURNS_RETAINED;
 CF_EXPORT CFStringRef CFStringCreateWithBytes(CFAllocatorRef a, const UInt8 *bytes, CFIndex n, CFStringEncoding e, Boolean hasBOM) CF_RETURNS_RETAINED;
 CF_EXPORT CFStringRef CFStringCreateCopy(CFAllocatorRef a, CFStringRef s) CF_RETURNS_RETAINED;
+CF_EXPORT CFStringRef CFStringCreateWithCharacters(CFAllocatorRef a, const UniChar *characters, CFIndex n) CF_RETURNS_RETAINED;
+/// Takes over the characters, which the allocator frees, or free() without one.
+CF_EXPORT CFStringRef CFStringCreateWithCharactersNoCopy(CFAllocatorRef a, const UniChar *characters, CFIndex n, CFAllocatorRef release) CF_RETURNS_RETAINED;
+CF_EXPORT CFStringRef CFStringCreateWithSubstring(CFAllocatorRef a, CFStringRef s, CFRange range) CF_RETURNS_RETAINED;
+/// Always NULL: callers copy the characters then.
+CF_EXPORT const UniChar *CFStringGetCharactersPtr(CFStringRef s);
+CF_EXPORT void CFStringGetCharacters(CFStringRef s, CFRange range, UniChar *buffer);
+CF_EXPORT Boolean CFStringHasPrefix(CFStringRef s, CFStringRef prefix);
+CF_EXPORT Boolean CFStringHasSuffix(CFStringRef s, CFStringRef suffix);
 CF_EXPORT CFIndex CFStringGetLength(CFStringRef s);
 CF_EXPORT UniChar CFStringGetCharacterAtIndex(CFStringRef s, CFIndex i);
 /// The number of characters that fit. `used` gets the number of bytes, also without a buffer. What the encoding lacks becomes `loss`, or ends it when that is 0.
@@ -399,6 +410,7 @@ CF_EXPORT CFStringRef CFURLCreateStringByReplacingPercentEscapesUsingEncoding(CF
 #include <libkern/OSByteOrder.h>
 #include <CoreFoundation/CFSocket.h>
 #include <CoreFoundation/CFStream.h>
+#include <CoreFoundation/CFText.h>
 #endif  // SIM_SWIFT_CORE_FOUNDATION
 #endif
 

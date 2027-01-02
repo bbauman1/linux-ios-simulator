@@ -98,6 +98,21 @@ CFStringRef CFStringCreateWithBytes(CFAllocatorRef a, const UInt8 *b, CFIndex n,
 }
 CFStringRef CFStringCreateWithCString(CFAllocatorRef a, const char *s, CFStringEncoding e) { return s ? CFStringCreateWithBytes(a, (const UInt8 *)s, strlen(s), e, false) : NULL; }
 CFStringRef CFStringCreateCopy(CFAllocatorRef a, CFStringRef s) { return (CFStringRef)[(NSString *)s copy]; }
+CFStringRef CFStringCreateWithCharacters(CFAllocatorRef a, const UniChar *c, CFIndex n) { return (CFStringRef)[[NSString alloc] initWithCharacters:c length:n]; }
+CFStringRef CFStringCreateWithCharactersNoCopy(CFAllocatorRef a, const UniChar *c, CFIndex n, CFAllocatorRef release) {
+  CFStringRef s = CFStringCreateWithCharacters(a, c, n);
+  if (release != kCFAllocatorNull) {
+    CFAllocatorContext how; CFAllocatorGetContext(release, &how);
+    how.deallocate ? how.deallocate((void *)c, how.info) : free((void *)c);
+  }
+  return s;
+}
+CFStringRef CFStringCreateWithSubstring(CFAllocatorRef a, CFStringRef s, CFRange r) { return (CFStringRef)[[(NSString *)s substringWithRange:NSMakeRange(r.location, r.length)] copy]; }
+const UniChar *CFStringGetCharactersPtr(CFStringRef s) { return NULL; }
+void CFStringGetCharacters(CFStringRef s, CFRange r, UniChar *out) { [(NSString *)s getCharacters:out range:NSMakeRange(r.location, r.length)]; }
+Boolean CFStringHasPrefix(CFStringRef s, CFStringRef p) { return ![(NSString *)p length] || [(NSString *)s hasPrefix:(NSString *)p]; }
+Boolean CFStringHasSuffix(CFStringRef s, CFStringRef p) { return ![(NSString *)p length] || [(NSString *)s hasSuffix:(NSString *)p]; }
+CFTypeRef CFMakeCollectable(CFTypeRef o) { return o; }
 CFIndex CFStringGetLength(CFStringRef s) { return [(NSString *)s length]; }
 UniChar CFStringGetCharacterAtIndex(CFStringRef s, CFIndex i) { return [(NSString *)s characterAtIndex:i]; }
 Boolean CFStringGetCString(CFStringRef s, char *out, CFIndex size, CFStringEncoding e) {

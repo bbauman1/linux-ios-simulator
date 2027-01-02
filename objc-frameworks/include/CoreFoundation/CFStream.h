@@ -15,6 +15,9 @@ CF_EXPORT const CFStringRef kCFStreamPropertyShouldCloseNativeSocket, kCFStreamP
     kCFStreamSocketSecurityLevelSSLv3, kCFStreamSocketSecurityLevelTLSv1;
 CF_EXPORT const CFStringRef kCFStreamPropertyFileCurrentOffset, kCFStreamPropertyDataWritten, kCFStreamPropertySocketSecurityLevel, kCFStreamNetworkServiceTypeBackground,
     kCFStreamNetworkServiceTypeVideo, kCFStreamNetworkServiceTypeVoice;
+#ifndef __swift__  // Swift has its own
+CF_EXPORT const CFStringRef kCFStreamPropertySSLPeerTrust, kCFStreamPropertySSLContext, kCFStreamPropertySSLPeerCertificates;
+#endif
 CF_EXPORT void CFStreamCreatePairWithSocketToHost(CFAllocatorRef a, CFStringRef host, UInt32 port, CFReadStreamRef *read, CFWriteStreamRef *write);
 CF_EXPORT CFReadStreamRef CFReadStreamCreateWithBytesNoCopy(CFAllocatorRef a, const UInt8 *bytes, CFIndex length, CFAllocatorRef release) CF_RETURNS_RETAINED;
 CF_EXPORT void CFStreamCreatePairWithSocket(CFAllocatorRef a, CFSocketNativeHandle fd, CFReadStreamRef *read, CFWriteStreamRef *write);

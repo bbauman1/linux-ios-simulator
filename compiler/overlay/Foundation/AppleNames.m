@@ -420,6 +420,31 @@ NSString *const NSStringEncodingDetectionAllowLossyKey = @"NSStringEncodingDetec
 NSString *const NSStringEncodingDetectionFromWindowsKey = @"NSStringEncodingDetectionFromWindowsKey";
 NSString *const NSStringEncodingDetectionLossySubstitutionKey = @"NSStringEncodingDetectionLossySubstitutionKey";
 NSString *const NSStringEncodingDetectionLikelyLanguageKey = @"NSStringEncodingDetectionLikelyLanguageKey";
+@implementation NSString (SIMBytes)
+- (BOOL)getBytes:(void *)buffer maxLength:(NSUInteger)size usedLength:(NSUInteger *)used encoding:(NSStringEncoding)encoding options:(NSStringEncodingConversionOptions)options range:(NSRange)range remainingRange:(NSRangePointer)left {
+  NSUInteger i = range.location, end = NSMaxRange(range), n = 0;
+  if (end > self.length) [NSException raise:NSRangeException format:@"%s: the range is past the end", __func__];
+  while (i < end) @autoreleasepool {
+    // Many at once, and single characters where that is too much or something can't be said in the encoding
+    NSUInteger step = MIN(end - i, (NSUInteger)256); NSData *data = nil;
+    for (;;) {
+      NSUInteger count = step; unichar last = [self characterAtIndex:i + count - 1];
+      if (last >= 0xD800 && last < 0xDC00 && i + count < end) count++;
+      data = [[self substringWithRange:NSMakeRange(i, count)] dataUsingEncoding:encoding allowLossyConversion:(options & NSStringEncodingConversionAllowLossy) != 0];
+      if (data && (!buffer || n + data.length <= size)) { step = count; break; }
+      data = nil;
+      if (step == 1) break;
+      step /= 2;
+    }
+    if (!data) break;
+    if (buffer) [data getBytes:(char *)buffer + n length:data.length];
+    n += data.length; i += step;
+  }
+  if (used) *used = n;
+  if (left) *left = NSMakeRange(i, end - i);
+  return i > range.location || !range.length;
+}
+@end
 @implementation NSString (EncodingDetection)
 + (NSStringEncoding)stringEncodingForData:(NSData *)data encodingOptions:(NSDictionary *)options convertedString:(NSString **)string usedLossyConversion:(BOOL *)lossy {
   const uint8_t *b = data.bytes; NSUInteger n = data.length;

@@ -8,9 +8,9 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(GLES REQUIRED egl glesv2)
 pkg_check_modules(ICU REQUIRED icu-i18n icu-uc)
 
-add_library(CoreFoundation SHARED src/CoreFoundation.m src/CFNetwork.m src/CFStream.m src/CFHTTPMessage.m src/SIMRuntime.m src/CFStringTokenizer.m ../xcode-build/runtime/os/Sources/lock.c)
+add_library(CoreFoundation SHARED src/CoreFoundation.m src/CFNetwork.m src/NetworkPath.m src/CFStream.m src/CFHTTPMessage.m src/SIMRuntime.m src/CFStringTokenizer.m src/CFText.m ../xcode-build/runtime/os/Sources/lock.c)
 target_include_directories(CoreFoundation PUBLIC ../xcode-build/runtime/os/include)
-set_source_files_properties(src/CoreFoundation.m src/SIMRuntime.m src/CFStringTokenizer.m PROPERTIES COMPILE_OPTIONS -fno-objc-arc)  # comes after the -fobjc-arc from UIKit
+set_source_files_properties(src/CoreFoundation.m src/SIMRuntime.m src/CFStringTokenizer.m src/CFText.m PROPERTIES COMPILE_OPTIONS -fno-objc-arc)  # comes after the -fobjc-arc from UIKit
 add_library(OpenGLES SHARED src/OpenGLES.m)
 target_compile_options(OpenGLES PRIVATE -Wall)
 add_library(CoreText SHARED src/CoreText.m)

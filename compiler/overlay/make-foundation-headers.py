@@ -406,12 +406,17 @@ FIXES = {
     'NSHTTPCookieStorage.h': [(r'^(\s+forURL: \()(?=NSURL)', r'\1nullable '), (r'mainDocumentURL: \(NSURL', 'mainDocumentURL: (nullable NSURL'), (r'nonnull\) (?=NSArray<NSHTTPCookie \*> \*cookies;)', 'nullable) '), (r'^- \(NSArray<NSHTTPCookie \*> \*\) cookiesForURL', '- (nullable NSArray<NSHTTPCookie *> *) cookiesForURL')],
     'NSOperation.h': [(r'nonnull\) id mainQueue;', 'nonnull) NSOperationQueue *mainQueue;'), (r'nonatomic\) (?=GSOperationCompletionBlock completionBlock)', 'nonatomic, copy, nullable) ')],
     'NSURLCredentialStorage.h': [(r'^- \(NSDictionary \*\)(?= credentialsForProtectionSpace:)', '- (nullable NSDictionary<NSString *, NSURLCredential *> *)')],
+    # Older ways of a delegate to check a server. Connections here don't ask for them, libraries pass them on.
+    'NSURLConnection.h': [(r'^@interface NSObject \(NSURLConnectionDelegate\)\n#endif$', r'\g<0>\n- (void)connection:(NSURLConnection *)connection willSendRequestForAuthenticationChallenge:(NSURLAuthenticationChallenge *)challenge;\n'
+                            r'- (BOOL)connection:(NSURLConnection *)connection canAuthenticateAgainstProtectionSpace:(NSURLProtectionSpace *)space;')],
     'NSURLProtectionSpace.h': [(r'(\b(?:protocol|realm|authenticationMethod): \()(?=NSString)', r'\1nullable '), (r'nullable(?=\) NSString \* host;)', 'nonnull'), (r'nonnull(?=\) NSString \* (protocol|proxyType|realm);)', 'nullable')],
     'NSFileHandle.h': [(r'^\+ \((?:id|instancetype)\) fileHandleWith(Standard\w+|NullDevice);', r'@property (class, readonly, nonnull) NSFileHandle *fileHandleWith\1;'),
                        (r'^\+ \(instancetype\)(?= fileHandleFor\w+AtPath)', '+ (nullable instancetype)')],
     'NSIndexSet.h': [(r'^\+ \(id\)', '+ (instancetype)'), (r'^- \(id\)(?= init)', '- (instancetype)')],
     # Regions are added per declaration below, and one can't open inside another.
-    'NSURLAuthenticationChallenge.h': [(r'nonnull(?=\) (?:NSURLResponse \* failureResponse|NSURLCredential \* proposedCredential|id<NSURLAuthenticationChallengeSender> sender);)', 'nullable')],
+    'NSURLAuthenticationChallenge.h': [(r'^- \(void\) cancelAuthenticationChallenge:', '@optional\n- (void)performDefaultHandlingForAuthenticationChallenge:(NSURLAuthenticationChallenge *)challenge;\n'
+                                        r'- (void)rejectProtectionSpaceAndContinueWithChallenge:(NSURLAuthenticationChallenge *)challenge;\n@required\n\g<0>'),
+                                       (r'nonnull(?=\) (?:NSURLResponse \* failureResponse|NSURLCredential \* proposedCredential|id<NSURLAuthenticationChallengeSender> sender);)', 'nullable')],
     'NSURLCache.h': [(r'(?<=diskPath: \()(?=NSString \*\))', 'nullable '), (r'^- \((?=NSCachedURLResponse ?\*\) cachedResponseFor)', '- (nullable '),
                      (r'nullable(?=\) NSURLResponse \* response;)', 'nonnull'), (r'nonnull(?=\) NSDictionary \* userInfo;)', 'nullable')],
     'NSLocale.h': [(r'^\+ \((?:id|instancetype)\) (currentLocale|systemLocale);', r'@property (class, readonly, copy, nonnull) NSLocale *\1;'), (r'nonnull\) id autoupdatingCurrentLocale;', 'nonnull) NSLocale *autoupdatingCurrentLocale;'),

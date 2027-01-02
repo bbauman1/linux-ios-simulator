@@ -94,6 +94,9 @@ import Testing
         func files() throws -> [String] { try FileManager.default.contentsOfDirectory(atPath: output).sorted() }
         try ToolSteps.dataModel(path, moduleName: "App", output: output, stamp: path + "/../stamp")
         #expect(try files() == ["Shop 2.mom", "Shop.mom", "VersionInfo.plist"])
+        try FileManager.default.removeItem(atPath: path + "/Shop.xcdatamodel/contents") // as Xcode 3 wrote it
+        try ToolSteps.dataModel(path, moduleName: "App", output: output, stamp: path + "/../stamp")
+        #expect(try files() == ["Shop 2.mom", "VersionInfo.plist"])
         try FileManager.default.removeItem(atPath: path + "/Shop.xcdatamodel")
         try ToolSteps.dataModel(path, moduleName: "App", output: output, stamp: path + "/../stamp")
         #expect(try files() == ["Shop 2.mom", "VersionInfo.plist"])
