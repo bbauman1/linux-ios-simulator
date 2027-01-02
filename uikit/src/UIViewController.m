@@ -156,6 +156,8 @@ BOOL SIMAppearsQuietly;  // while a page only moves from a card into a sheet or 
   [self viewDidLoad];
 }
 - (void)setTitle:(NSString *)t { _title = [t copy]; self.navigationItem.title = t; self.simTabItem.title = t; }
+- (void)viewWillUnload {}
+- (void)viewDidUnload {}
 - (void)viewDidLoad {}
 - (void)didReceiveMemoryWarning {}
 // A container that says these itself is the one who tells: measured on iOS 27.2, UIKit then doesn't say them again when the view
