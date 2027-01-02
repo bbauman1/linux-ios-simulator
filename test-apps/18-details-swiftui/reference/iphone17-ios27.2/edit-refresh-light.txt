@@ -1,0 +1,5 @@
+# touch down, touch up (seconds), then the step as asked. Points on 402 x 874. Zero is 0.210 s after "Recording started".
+1.003 1.089 1.00 tap 355 84 # Edit
+2.505 2.585 2.50 tap 364 84 # Done
+4.007 5.316 4.00 drag-hold 201 300 201 560 1.0 0.3 # from y 300 to y 560 over 1 s, held for 0.3 s, then let go | 60 moves
+7.506 7.506 7.50 end
