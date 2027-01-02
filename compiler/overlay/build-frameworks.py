@@ -98,10 +98,10 @@ def coreaudiotypes(): modules('CoreAudioCTypes', 'CoreMIDITypes'); return []
 # compiler/overlay/objc/NAME.h has what such a header can't: structures, sets of choices and delegates, for Swift too. NAME.swift is compiled along.
 OBJC = {'DeviceCheck', 'MapKit', 'SafariServices', 'StoreKit', 'CoreLocation', 'CoreSpotlight', 'UserNotifications', 'WebKit'}
 # Of these, Objective-C gets everything that it can express, under the names in objc/NAME.names. share.py says how. objc/NAME.more.h has what comes after the classes.
-SHARED = {'Metal': [], 'ModelIO': [], '_Metal_UIKit': ['Metal'], 'MetalKit': ['_Metal_UIKit', 'Metal', 'ModelIO']}   # with the ones that each builds on
+SHARED = {'Metal': [], 'ModelIO': [], 'MetalPerformanceShaders': ['Metal'], '_Metal_UIKit': ['Metal'], 'MetalKit': ['_Metal_UIKit', 'Metal', 'ModelIO']}   # with the ones that each builds on
 def shared(n, files=None):
     read = lambda p: open(p).read() if os.path.exists(p) else ''
-    return share.Shared({f: open(f).read() for f in files or swift_files(folder(n))}, read(f'{here}/objc/{n}.names'), read(own(n)), [shared(o) for o in SHARED[n]], n == 'Metal')
+    return share.Shared({f: re.sub(r'^#if !canImport\(\w+\)\n(?:(?!#(?:else|if|endif)).*\n)*#endif\n', '', open(f).read(), flags=re.M) for f in files or swift_files(folder(n))}, read(f'{here}/objc/{n}.names'), read(own(n)), [shared(o) for o in SHARED[n]], n == 'Metal')
 OBJC |= set(SHARED)
 # Modules that objc-frameworks/ has for Objective-C code. A header that Swift reads through another one gets only objc/NAME.h, because the rest are C's forms
 # of what the Swift module has.

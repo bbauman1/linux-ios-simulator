@@ -16,6 +16,10 @@ MainActor.assumeIsolated {
     precondition(status == .completed)
     var pixel = [UInt8](repeating: 0, count: 4); texture.getBytes(&pixel, bytesPerRow: 4, from: MTLRegionMake2D(3, 3, 1, 1), mipmapLevel: 0)
     precondition(pixel == [255, 128, 0, 255], "\(pixel)")
+    let other = try! painter.texture(of: MTLSize(width: 5, height: 6, depth: 1), usage: [.shaderRead, .shaderWrite])
+    painter.blur(texture, into: other, sigma: 2)
+    var blurred = [UInt8](repeating: 0, count: 4); other.getBytes(&blurred, bytesPerRow: 4, from: MTLRegionMake2D(0, 5, 1, 1), mipmapLevel: 0)
+    precondition(blurred == pixel, "\(blurred)")
   }
   precondition(seen == nil && painter.letsGo())
   do { _ = try painter.texture(of: MTLSize(width: 0, height: 1, depth: 1), usage: .shaderRead); preconditionFailure() } catch { precondition((error as NSError).domain == "Painter" && (error as NSError).code == 3) }

@@ -1,5 +1,6 @@
 // An Objective-C library that takes and hands over Metal's objects, as Swift sees it
 #import <MetalKit/MetalKit.h>
+#import <MetalPerformanceShaders/MetalPerformanceShaders.h>
 #import <CoreVideo/CVMetalTexture.h>
 NS_ASSUME_NONNULL_BEGIN
 @interface Painter : NSObject <MTKViewDelegate>
@@ -15,6 +16,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (BOOL)letsGo;
 - (BOOL)drawsOnLayer:(CAMetalLayer *)layer drawable:(nullable id<CAMetalDrawable>)drawable;
 - (nullable id<MTLTexture>)load:(CGImageRef)image options:(nullable NSDictionary<MTKTextureLoaderOption, id> *)options;
+- (void)blur:(id<MTLTexture>)texture into:(id<MTLTexture>)other sigma:(float)sigma;
 - (int)byteThroughTextureCache;
 @end
 // Subclasses of classes that are Swift's here

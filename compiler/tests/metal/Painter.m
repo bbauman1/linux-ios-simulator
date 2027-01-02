@@ -50,6 +50,11 @@
 - (id<MTLTexture>)load:(CGImageRef)image options:(NSDictionary<MTKTextureLoaderOption, id> *)options {
   return [[[MTKTextureLoader alloc] initWithDevice:_device] newTextureWithCGImage:image options:options error:NULL];
 }
+- (void)blur:(id<MTLTexture>)texture into:(id<MTLTexture>)other sigma:(float)sigma {
+  MPSImageGaussianBlur *blur = [[MPSImageGaussianBlur alloc] initWithDevice:_device sigma:sigma]; blur.edgeMode = MPSImageEdgeModeClamp;
+  id<MTLCommandBuffer> buffer = [[_device newCommandQueue] commandBuffer];
+  [blur encodeToCommandBuffer:buffer sourceTexture:texture destinationTexture:other]; [buffer commit]; [buffer waitUntilCompleted];
+}
 - (int)byteThroughTextureCache {
   CVPixelBufferRef pixels; if (CVPixelBufferCreate(NULL, 8, 8, kCVPixelFormatType_32BGRA, NULL, &pixels)) return -1;
   CVPixelBufferLockBaseAddress(pixels, 0); memset(CVPixelBufferGetBaseAddress(pixels), 77, CVPixelBufferGetBytesPerRow(pixels) * 8); CVPixelBufferUnlockBaseAddress(pixels, 0);
