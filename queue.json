@@ -9,7 +9,8 @@
    "since": 1798897980.0858648,
    "hurry": false,
    "ok": "e638791ff31df4fe14aa957261e74a6f2a361aab",
-   "on": "97e1921290c8ae4eaea4debf60ae02202c95a88d"
+   "on": "97e1921290c8ae4eaea4debf60ae02202c95a88d",
+   "pull": 818
   },
   {
    "pr": 1000415,
@@ -118,7 +119,8 @@
    "body": "Pages that slide or fade with glass and round corners need less work, and glass can be drawn by two threads at once.\n\n- A layer that begins with what is behind it, such as a bar of glass or material that fades out at its edge, was drawn on one core while the others waited. It is now drawn on all cores over a copy of the page, as layers with an image filter already were.\n- A clip with round corners is only worked out as a shape in the strips that hold its corners. Between them it is a rectangle.\n- An app can make a picture of a view while a frame with the same view is drawn, as snapshot tests do. With glass in it both changed the same kept map, and the app crashed. The second drawing now keeps nothing.\n\nChecked with the renderer's tests (a new one draws the same glass on two threads, and fails without the fix) and with the test apps that use glass, sheets and effects.\n\nAlso: a test that fails when a module under Foundation brings RegexBuilder along, which stopped swift-http-types from building (the check in the pull request with that fix didn't catch it), and 10 minutes for each app in `./tapsim test`, since the SwiftUI glass app needs over 5.",
    "since": 1798898470.5696144,
    "ok": "68f119b5ecb1d21743ea016f98e36eb20c61e624",
-   "on": "272b7f05d9cd7e3b76707e409cb82d9c2d26bf33"
+   "on": "272b7f05d9cd7e3b76707e409cb82d9c2d26bf33",
+   "pull": 819
   },
   {
    "pr": 1000441,
@@ -487,8 +489,6 @@
  ],
  "last": 1000446,
  "pulls": {
-  "1000098": 585,
-  "1000105": 586,
   "1000108": 587,
   "1000115": 588,
   "1000110": 589,
@@ -686,7 +686,9 @@
   "1000408": 814,
   "1000436": 815,
   "1000417": 816,
-  "1000401": 817
+  "1000401": 817,
+  "1000438": 818,
+  "1000440": 819
  },
  "clashed": [
   "mapkit/shared-names",
