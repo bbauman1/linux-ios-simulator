@@ -884,6 +884,7 @@ static void FitCustomView(UIView *v) {
   UIView *home = !floats ? self : tabs ? _simOwner.tabBarController.viewIfLoaded : _simOwner.viewIfLoaded;
   [UIView performWithoutAnimation:^{
     self->_search.simFloats = floats;
+    if (floats) { self->_search.hidden = NO; if (!self->_search.simComing) self->_search.alpha = 1; }  // it may have been folded away under the titles
     if (home && self->_search.superview != home) [home addSubview:self->_search];
     if (floats) { SIMFollowKeyboard(self); [self simKeyboardChanged]; }
   }];
