@@ -1084,9 +1084,10 @@ class Library:
             if "{" in part:  # a function before this field
                 part = part[len(part) - part[::-1].index("}"):] if "}" in part else []
             found, rest = attributes(part)
-            if len(rest) < 2 or "(" in rest:
+            pieces = [p[:p.index("=")] if "=" in p else p for p in split(rest)]  # without first values, as in `int side = -1`
+            if not pieces or len(pieces[0]) < 2 or any("(" in p for p in pieces):
                 continue
-            first, *more = split(rest)
+            first, *more = pieces
             kind = first[:-1]
             size = None
             if first[-1] == "]":
