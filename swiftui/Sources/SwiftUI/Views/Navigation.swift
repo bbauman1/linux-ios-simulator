@@ -1167,11 +1167,13 @@ public struct NavigationLink<Label: View, Destination: View>: View {
         } else { button }
     }
     private func current(_ target: NavigationEntry.Target) -> NavigationEntry.Target { if case .view(let view) = target { latest.open(view) } else { target } }
+    private func open() { if let isActive { isActive.wrappedValue = true } else if case .value(let value)? = target, pickInList?(value) == true {} else if let target { tapped = navigator?.push(current(target), nil) } }
+    private var isDisabled: Bool { target == nil || navigator == nil && pickInList == nil }
     @ViewBuilder private var button: some View {
         // In another button, as in a style that borrows the look of a row with an arrow, only that button takes the tap.
         if isInButton { row } else {
-            let button = Button { if let isActive { isActive.wrappedValue = true } else if case .value(let value)? = target, pickInList?(value) == true {} else if let target { tapped = navigator?.push(current(target), nil) } } label: { row.transformEnvironment(\.self) { if isShown || isChosen, !(usesGlass && isFirstOfThree) { $0 = $0.chosenInSidebar } } }
-                .disabled(target == nil || navigator == nil && pickInList == nil)
+            let button = Button(action: open) { row.environment(\.linkOfRow, isInList && !isDisabled ? open : nil).transformEnvironment(\.self) { if isShown || isChosen, !(usesGlass && isFirstOfThree) { $0 = $0.chosenInSidebar } } }
+                .disabled(isDisabled)
             if isInList { button.buttonStyle(.plain).trait { $0.list.showsBadge = true; $0.list.isOpen = isShown; if case .value(let value)? = target { $0.list.link = value } } } else { button }
         }
     }
