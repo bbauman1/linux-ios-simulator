@@ -92,7 +92,8 @@
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9SiLJAcGa4xzzxkXwn6Qq6J)_\n\nFound by running 27 open source iPad apps unedited.\n\n- **Keyboard shortcuts:** `keyboardShortcut` and `onKeyPress` did nothing in SwiftUI apps that also contain a UIKit view. Keys of a hardware keyboard now reach SwiftUI there. A UIKit text field keeps its own keys.\n- **Split views:** a closed column's buttons and search field were drawn over the page.\n- **Documents:** apps whose documents are folders can create and open them. A failure is shown as an alert.\n- **Share sheet on iPad:** it has the row of other apps and Apple's height.\n- **\"More\" tab in UIKit:** Edit opens a page where icons can be dragged to the tab bar. Its sizes are a guess, because there is no picture from Apple's simulator to compare with.\n- **Sidebars in UIKit:** lists with the sidebar look show their section headers.\n- **Pasting and dragging:** `UIPasteConfiguration`, paste buttons with a target of their own, and links and styled text in item providers.\n- **File picker in a sheet:** its bar is no longer cut off.\n- **Foundation and logging:** `FileWrapper` is an `NSObject`, `Decimal` has its stored parts, and a few missing names were added.\n\nChecked: 760 SwiftUI tests, UIKit's iPad window tests in both looks, all uikit-bridge tests, and the iPad test pages against Apple's pictures upright (SwiftUI on iOS 27, UIKit on iOS 18 and 27). Landscape wasn't compared again.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6qwi5P7MAP5JYpK34N",
    "since": 1798863197.0090432,
    "ok": "5c747c705593b73af967b333459eabaf1c1d1144",
-   "on": "d27eda795eaed7c1fad38e8077a45171cf4014d4"
+   "on": "d27eda795eaed7c1fad38e8077a45171cf4014d4",
+   "pull": 717
   },
   {
    "pr": 1000299,
@@ -667,7 +668,8 @@
   "1000285": 713,
   "1000290": 714,
   "1000293": 715,
-  "1000296": 716
+  "1000296": 716,
+  "1000298": 717
  },
  "clashed": [
   "mapkit/shared-names",
