@@ -10765,6 +10765,15 @@ static void TestTextExtras(void) {
 }
 static uint32_t PixelOf(CGImageRef i, size_t x, size_t y) {
   uint32_t v = 0;
+  if (CGImageGetBitsPerComponent(i) != 8) {  // its own data has other numbers, so look at how it is drawn
+    size_t w = CGImageGetWidth(i), h = CGImageGetHeight(i);
+    CGColorSpaceRef rgb = CGColorSpaceCreateDeviceRGB();
+    CGContextRef c = CGBitmapContextCreate(NULL, w, h, 8, w * 4, rgb, kCGImageAlphaPremultipliedLast);
+    CGContextDrawImage(c, CGRectMake(0, 0, w, h), i);
+    memcpy(&v, (const char *)CGBitmapContextGetData(c) + y * CGBitmapContextGetBytesPerRow(c) + x * 4, 4);
+    CGContextRelease(c); CGColorSpaceRelease(rgb);
+    return v;
+  }
   NSData *d = CGDataProviderCopyNSData(CGImageGetDataProvider(i));
   memcpy(&v, (const char *)d.bytes + (y * CGImageGetWidth(i) + x) * 4, 4);
   return v;
@@ -12515,12 +12524,12 @@ static void TestBundles(NSString *dir) {
   [[NSPropertyListSerialization dataWithPropertyList:@{@"hello": @"Good day"} format:NSPropertyListXMLFormat_v1_0 options:0 error:NULL]
       writeToFile:[language stringByAppendingPathComponent:@"Table.strings"] atomically:YES];
   [@"\"bye\" = \"Farewell\";" writeToFile:[language stringByAppendingPathComponent:@"Plain.strings"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
-  NSBundle *b = [NSBundle bundleWithPath:folder];
+  [NSFileManager.defaultManager createDirectoryAtPath:[folder stringByAppendingPathComponent:@"art/deep"] withIntermediateDirectories:YES attributes:nil error:NULL];
+  [@"ship" writeToFile:[folder stringByAppendingPathComponent:@"art/deep/ship.scn"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+  NSBundle *b = [NSBundle bundleWithPath:folder];  // it remembers which files there are
   CHECK([b pathForResource:@"page" ofType:@".html"].length > 0);
   CHECK([[b URLForResource:@"page" withExtension:@".html"] isEqual:[b URLForResource:@"page" withExtension:@"html"]]);
   CHECK([b pathsForResourcesOfType:@".html" inDirectory:nil].count == 1);
-  [NSFileManager.defaultManager createDirectoryAtPath:[folder stringByAppendingPathComponent:@"art/deep"] withIntermediateDirectories:YES attributes:nil error:NULL];
-  [@"ship" writeToFile:[folder stringByAppendingPathComponent:@"art/deep/ship.scn"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
   CHECK([[b pathForResource:@"art/deep/ship.scn" ofType:nil] hasSuffix:@"/art/deep/ship.scn"] && [b pathForResource:@"art/deep/ship" ofType:@"scn"].length > 0);
   CHECK([b pathForResource:@"deep/ship" ofType:@"scn" inDirectory:@"art"].length > 0 && [b URLForResource:@"art/deep/ship" withExtension:@"scn"] && ![b pathForResource:@"art/ship" ofType:@"scn"]);
   CHECK([[b localizedStringForKey:@"hello" value:nil table:@"Table"] isEqual:@"Good day"]);
