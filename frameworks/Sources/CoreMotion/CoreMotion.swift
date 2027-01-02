@@ -16,15 +16,11 @@ public struct CMQuaternion: Sendable { public var x, y, z, w: Double; public ini
 public struct CMRotationMatrix: Sendable {
   public var m11, m12, m13, m21, m22, m23, m31, m32, m33: Double
   public init() { self.init(m11: 0, m12: 0, m13: 0, m21: 0, m22: 0, m23: 0, m31: 0, m32: 0, m33: 0) }
-  public init(m11: Double, m12: Double, m13: Double, m21: Double, m22: Double, m23: Double, m31: Double, m32: Double, m33: Double) {
-    self.m11 = m11; self.m12 = m12; self.m13 = m13; self.m21 = m21; self.m22 = m22; self.m23 = m23; self.m31 = m31; self.m32 = m32; self.m33 = m33
-  }
 }
 public enum CMMagneticFieldCalibrationAccuracy: Int32, Sendable { case uncalibrated = -1, low, medium, high }
 public struct CMCalibratedMagneticField: Sendable {
   public var field: CMMagneticField, accuracy: CMMagneticFieldCalibrationAccuracy
   public init() { self.init(field: .init(), accuracy: .low) }
-  public init(field: CMMagneticField, accuracy: CMMagneticFieldCalibrationAccuracy) { self.field = field; self.accuracy = accuracy }
 }
 public struct CMAttitudeReferenceFrame: OptionSet, Sendable {
   public let rawValue: UInt; public init(rawValue: UInt) { self.rawValue = rawValue }
