@@ -65,6 +65,7 @@
   return byte[1];
 }
 - (CVPixelBufferRef)invert:(CVPixelBufferRef)pixels {
+  if (fabs([[CIColor alloc] initWithColor:[UIColor.redColor colorWithAlphaComponent:0.5]].alpha - 0.5) > 0.01) return NULL;  // from UIKit's color
   CIFilter *filter = [CIFilter filterWithName:@"CIColorInvert"]; [filter setValue:[CIImage imageWithCVPixelBuffer:pixels] forKey:kCIInputImageKey];
   NSDictionary *like = @{(id)kCVPixelBufferWidthKey: @(CVPixelBufferGetWidth(pixels)), (id)kCVPixelBufferHeightKey: @(CVPixelBufferGetHeight(pixels)),
     (id)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_32BGRA), (id)kCVPixelBufferIOSurfacePropertiesKey: @{}};

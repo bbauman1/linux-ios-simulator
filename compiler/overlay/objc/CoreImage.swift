@@ -24,11 +24,14 @@ extension CIImage {
   @objc(imageWithColor:) public class func _objc_make(_ c: CIColor) -> CIImage { CIImage(color: c) }
   @objc(imageByApplyingFilter:) public func _objc_filter(_ name: String) -> CIImage { applyingFilter(name) }
 }
+@objc private protocol _Colored { @objc(CGColor) var _cg: CGColor { get } }
 extension CIColor {
   @objc(colorWithRed:green:blue:) public class func _objc_make(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat) -> CIColor { CIColor(red: r, green: g, blue: b) }
   @objc(colorWithRed:green:blue:alpha:) public class func _objc_make(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ a: CGFloat) -> CIColor { CIColor(red: r, green: g, blue: b, alpha: a) }
   @objc(initWithRed:green:blue:) public convenience init(_objc r: CGFloat, _ g: CGFloat, _ b: CGFloat) { self.init(red: r, green: g, blue: b, alpha: 1) }
   @objc(colorWithCGColor:) public class func _objc_make(_ c: CGColor) -> CIColor { CIColor(cgColor: c) }
+  /// From a UIColor, which this module doesn't know.
+  @objc(initWithColor:) public convenience init(_objc color: NSObject) { self.init(cgColor: unsafeBitCast(color, to: _Colored.self)._cg) }
 }
 extension CIVector {
   @objc(vectorWithX:) public class func _objc_make(_ x: CGFloat) -> CIVector { CIVector(x: x) }
