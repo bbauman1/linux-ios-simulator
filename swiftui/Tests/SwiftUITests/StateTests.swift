@@ -366,4 +366,26 @@ extension View {
         h.render()
         #expect(h.labels.contains("Screen 7"))
     }
+    /// A picture that reports its size through a binding, which the view around shows though its `==` leaves it out.
+    @Test func equatableViewsFollowBindingsThatTheyLeaveOut() {
+        struct Picture: View, Equatable {
+            static func == (a: Self, b: Self) -> Bool { a.name == b.name }
+            @Binding var size: CGSize?
+            let name: String
+            var body: some View {
+                Color.red.frame(width: 50, height: 40).background(GeometryReader { geo in Color.clear.onAppear { size = geo.size }.onChange(of: geo.size) { _, new in size = new } })
+            }
+        }
+        struct Around: View, Equatable {
+            static func == (a: Self, b: Self) -> Bool { a.name == b.name }
+            @Binding var size: CGSize?
+            let name: String
+            var body: some View { Picture(size: $size, name: name).overlay { Text("size \(Int(size?.width ?? -1))") } }
+        }
+        struct Page: View {
+            @State var size: CGSize? = .zero
+            var body: some View { Around(size: $size, name: "a").equatable() }
+        }
+        #expect(phone(Page()).labels == ["size 50"])
+    }
 }
