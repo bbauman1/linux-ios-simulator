@@ -1,17 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 1000302,
-   "branch": "xcode-build/achn",
-   "sha": "7c1662e7c3bb107fbf2c5b7d90105ba8a3a72e8b",
-   "title": "Fixes from four more open source apps: pages, passwords, SpriteKit and Core Data",
-   "body": "Fixes found with open source apps: an Animal Crossing app, a synthesizer, the Composable Architecture's examples and Nuke's demo.\n\n**UIKit**\n- A navigation controller that isn't on screen loads the views of its pages when they are laid out or appear, as on iOS. Before, a page loaded inside whatever code pushed it, and an app that observes its state built its screen again at each key.\n- Password fields no longer start with a capital letter.\n- `#Preview` for view controllers takes `traits:`, and no longer clashes with SwiftUI's.\n- `EdgeInsets` and `NSDirectionalEdgeInsets` convert into each other.\n\n**SpriteKit**\n- A scene in a `SpriteView` is told that it is on screen once it has a size. Scenes that divide by their size crashed.\n- `SKTransformNode`, which turns in space.\n\n**For apps with Objective-C**\n- Key paths and Swift objects work as keys of an `NSDictionary`.\n- A fetched results controller tells its delegate the changes as a `CollectionDifference`.\n- `URLSessionTaskMetrics.DomainResolutionProtocol`; `URLProtocol`'s initializers take nil as on Apple's systems.\n\n**Building**\n- Classes made for Core ML models have the names that Xcode gives them.\n\nTested: simbuild 150, SwiftUI 717, Core Data 151 checks, UIKit's four test programs, SpriteKit 49. Five of the compiler's language tests fail on my machine with and without this change, because its compiler package is older than they are.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
-   "since": 1798864068.5737348,
-   "hurry": false,
-   "ok": "7c1662e7c3bb107fbf2c5b7d90105ba8a3a72e8b",
-   "on": "24bf48b33bcaaac6f4ce01fd2768a6594b548e65"
-  },
-  {
    "pr": 1000314,
    "branch": "xcode-build/more-apps",
    "sha": "c765b10872aa0d5673bc0e538d5b6f05b6f477f5",
@@ -92,13 +81,14 @@
   "1000223": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Controls.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again",
   "1000224": "it conflicts with main in compiler/overlay/Foundation/AppleNames.h, compiler/overlay/build-frameworks.py, compiler/overlay/make-foundation-headers.py, compiler/overlay/objc/DeviceCheck.h, compiler/tests/objc_frameworks.m, compiler/tests/swift.sh, frameworks/Sources/DeviceCheck/DeviceCheck.swift, objc-frameworks/include/Security/Security.h. Merge origin/main into your branch, commit, and run this again",
   "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again",
-  "1000299": "it conflicts with main in compiler/overlay/make-foundation-headers.py, frameworks/Sources/ARKit/ARKit.swift, frameworks/Sources/SceneKit/View.swift, objc-frameworks/include/Accelerate/Accelerate.h, scripts/get-objc-compiler.sh. Merge origin/main into your branch, commit, and run this again"
+  "1000299": "it conflicts with main in compiler/overlay/make-foundation-headers.py, frameworks/Sources/ARKit/ARKit.swift, frameworks/Sources/SceneKit/View.swift, objc-frameworks/include/Accelerate/Accelerate.h, scripts/get-objc-compiler.sh. Merge origin/main into your branch, commit, and run this again",
+  "1000302": "it conflicts with main in compiler/overlay/make-foundation-headers.py, uikit-bridge/Sources/UIKit/Previews.swift. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798870566.6175015,
-  "beat": 1798870566.6175017
+  "since": 1798870569.8568125,
+  "beat": 1798870569.8568127
  },
  "limit": 8,
  "runs": [
@@ -125,22 +115,6 @@
    ],
    "since": 1798869572.8159275,
    "beat": 1798870546.3436754
-  },
-  {
-   "by": "507dad64",
-   "kind": "train",
-   "prs": [
-    1000302,
-    1000314,
-    1000316
-   ],
-   "shas": [
-    "7c1662e7c3bb107fbf2c5b7d90105ba8a3a72e8b",
-    "c765b10872aa0d5673bc0e538d5b6f05b6f477f5",
-    "7cceeb4be66a5dba3fbe957ec7753aa06d2f2e9e"
-   ],
-   "since": 1798870556.4623423,
-   "beat": 1798870556.4623425
   },
   {
    "by": "4ca3fecc",
@@ -572,7 +546,8 @@
   "frameworks/system-modules",
   "uikit-bridge/mastodon",
   "glass/tilted",
-  "metal/pixels"
+  "metal/pixels",
+  "xcode-build/achn"
  ],
  "behind": [
   [
