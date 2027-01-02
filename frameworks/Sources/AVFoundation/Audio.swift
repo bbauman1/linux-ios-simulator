@@ -301,12 +301,3 @@ extension AVSpeechSynthesizerDelegate {
   public func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {}
   public func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, willSpeakRangeOfSpeechString characterRange: NSRange, utterance: AVSpeechUtterance) {}
 }
-
-extension AVAudioSession {
-  /// The system's numbers are four letters each, such as `!act` for a session that is busy.
-  public enum ErrorCode: Int, Sendable {
-    case none = 0, mediaServicesFailed = 1836282486, isBusy = 560030580, incompatibleCategory = 560161140
-    case cannotInterruptOthers = 560557684, missingEntitlement = 1701737535, siriIsRecording = 1936290409, cannotStartPlaying = 561015905, cannotStartRecording = 561145187, badParam = -50
-    case insufficientPriority = 561017449, resourceNotAvailable = 561145203, unspecified = 2003329396, expiredSession = 561210739, sessionNotActive = 1768841571
-  }
-}
