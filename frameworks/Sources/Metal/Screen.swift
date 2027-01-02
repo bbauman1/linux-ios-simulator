@@ -40,4 +40,4 @@ public func _simAddRows(_ y: UnsafeMutablePointer<Float>, _ x: UnsafePointer<Flo
 /// Adds, subtracts, multiplies or divides pairs of numbers; `one` says that the first (1) or second (2) side is a single number
 public func _simPairs(_ o: UnsafeMutablePointer<Float>, _ a: UnsafePointer<Float>, _ b: UnsafePointer<Float>, _ what: Int, _ one: Int, _ n: Int) { cm_pairs(o, a, b, Int32(what), Int32(one), n) }
 public func _simDot(_ a: UnsafePointer<Float>, _ b: UnsafePointer<Float>, _ n: Int) -> Float { cm_dot(a, b, n) }
-public func _simRun(_ buffer: any MTLCommandBuffer, _ work: @escaping @Sendable () -> Void) { if let b = buffer as? any _SimWrapper { _simRun(b._simInside, work) } else if let b = buffer as? CommandBuffer { b.add(work) } else { work() } }
+@preconcurrency public func _simRun(_ buffer: any MTLCommandBuffer, _ work: @escaping @Sendable () -> Void) { if let b = buffer as? any _SimWrapper { _simRun(b._simInside, work) } else if let b = buffer as? CommandBuffer { b.add(work) } else { work() } }

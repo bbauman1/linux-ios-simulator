@@ -191,11 +191,21 @@ open class AVSampleBufferGeneratorBatch: NSObject, @unchecked Sendable {
 // MARK: Tracks and types of files
 
 extension AVURLAsset {
-  private static let kinds: [(type: String, mime: String)] = [("public.mpeg-4", "video/mp4"), ("com.apple.quicktime-movie", "video/quicktime"), ("com.apple.m4v-video", "video/x-m4v"), ("public.3gpp", "video/3gpp"), ("public.3gpp2", "video/3gpp2"),
-    ("public.avi", "video/avi"), ("com.apple.m4a-audio", "audio/x-m4a"), ("public.mpeg-4-audio", "audio/mp4"), ("public.mp3", "audio/mpeg"), ("com.microsoft.waveform-audio", "audio/wav"), ("public.aiff-audio", "audio/aiff"),
-    ("public.aifc-audio", "audio/x-aiff"), ("com.apple.coreaudio-format", "audio/x-caf"), ("org.xiph.flac", "audio/flac"), ("public.ac3-audio", "audio/ac3"), ("public.aac-audio", "audio/aac"), ("public.m3u-playlist", "application/vnd.apple.mpegurl")]
-  public static var audiovisualContentTypes: [UTType] { kinds.map { UTType(importedAs: $0.type) } }
-  public static func audiovisualMIMETypes() -> [String] { kinds.map(\.mime) }
+  /// The types that Apple's simulator names, without those that have no declared type
+  static let playable = """
+    com.apple.coreaudio-format com.apple.immersive-video com.apple.itunes-timed-text com.apple.m4a-audio com.apple.m4v-video com.apple.mpeg-4-ringtone com.apple.protected-mpeg-4-audio
+    com.apple.protected-mpeg-4-audio-b com.apple.quicktime-audio com.apple.quicktime-movie com.audible.aa-audiobook com.audible.aax-audiobook com.microsoft.waveform-audio com.scenarist.closed-caption
+    com.sony.wave64 org.3gpp.adaptive-multi-rate-audio org.w3.webvtt org.xiph.flac org.xiph.ogg-audio public.3gpp public.3gpp2 public.aac-audio public.ac3-audio public.aifc-audio public.aiff-audio
+    public.au-audio public.avi public.enhanced-ac3-audio public.m3u-playlist public.mp2 public.mp3 public.mp4a-loas public.mpeg-4 public.mpeg-4-audio public.pls-playlist
+    """.split(whereSeparator: \.isWhitespace).map(String.init)
+  private static let playableMIME = """
+    application/mp4 application/ogg application/ttml+xml application/vnd.apple.mpegurl application/x-mpegurl audio/3gpp audio/3gpp2 audio/AMR audio/AMR-WB audio/aac audio/aacp audio/aiff audio/basic audio/flac
+    audio/mp3 audio/mp4 audio/mpa audio/mpeg audio/mpeg3 audio/mpegurl audio/mpg audio/ogg audio/scpls audio/usac audio/vnd.wave audio/wav audio/wave audio/x-aac audio/x-aiff audio/x-caf audio/x-m4a audio/x-m4b
+    audio/x-m4p audio/x-m4r audio/x-mp3 audio/x-mpeg audio/x-mpeg3 audio/x-mpegurl audio/x-mpg audio/x-quicktime audio/x-scpls audio/x-wav text/scc text/vtt video/3gpp video/3gpp2 video/avi video/mp4
+    video/msvideo video/quicktime video/vnd.avi video/x-m4v video/x-msvideo
+    """.split(whereSeparator: \.isWhitespace).map(String.init)
+  public static var audiovisualContentTypes: [UTType] { playable.map { UTType(importedAs: $0) } }
+  public static func audiovisualMIMETypes() -> [String] { playableMIME }
   /// A track whose media can go into this track of a composition without being encoded again
   public func compatibleTrack(for a: AVCompositionTrack) -> AVAssetTrack? {
     let first = a.parts.lazy.compactMap(\.track).first

@@ -15,6 +15,10 @@ public protocol _CFTyped: AnyObject { static var _cfTypeID: CFTypeID { get } }
 @_silgen_name("swift_retainCount") private func retainCount(_ object: UnsafeMutableRawPointer) -> UInt
 /// How many hold the object, in Swift's count. Apps compare it before and after some work.
 public func CFGetRetainCount(_ value: CFTypeRef!) -> CFIndex { value.map { CFIndex(retainCount(Unmanaged.passUnretained($0).toOpaque())) } ?? 0 }
+private let made = NSLock()
+nonisolated(unsafe) private var numbers: [ObjectIdentifier: CFTypeID] = [:]
+/// A number for a class of another module, such as SecKey, that has none of its own. Numbers are handed out in the order of asking, as at Apple.
+public func _cfTypeID(of type: AnyClass) -> CFTypeID { made.withLock { if let old = numbers[ObjectIdentifier(type)] { return old }; let new = CFTypeID(1000 + numbers.count); numbers[ObjectIdentifier(type)] = new; return new } }
 public func CFGetTypeID(_ value: CFTypeRef!) -> CFTypeID {
     switch value {
     case let made as _CFObject: made.ownType
@@ -39,8 +43,9 @@ public func CFGetTypeID(_ value: CFTypeRef!) -> CFTypeID {
     case let object as NSObject:
         if case let ask = NSSelectorFromString("sim_cfTypeID"), object.responds(to: ask) {
             CFTypeID(unsafeBitCast(object.method(for: ask), to: (@convention(c) (NSObject, Selector) -> UInt).self)(object, ask))
-        } else { 1 }
+        } else { _cfTypeID(of: type(of: object)) }
     #endif
+    case let other?: _cfTypeID(of: type(of: other))
     default: 1
     }
 }

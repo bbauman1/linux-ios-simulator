@@ -74,6 +74,12 @@ BulletJoint *bulletSlider(BulletBody *a, const float *axisA, const float *anchor
 BulletJoint *bulletConeTwist(BulletBody *a, const float *frameA, BulletBody *_Nullable b, const float *_Nullable frameB);
 void bulletSliderSet(BulletJoint *joint, float low, float high, float lowAngle, float highAngle, float speed, float force, float turnSpeed, float torque);
 void bulletConeTwistSet(BulletJoint *joint, float swing1, float swing2, float twist);
+/// A joint that allows each of the six ways to move (along x, y, z and around them) between `low` and `high`; where low is above high, freely.
+BulletJoint *bulletSix(BulletBody *a, const float *frameA, BulletBody *b, const float *frameB, const float *low, const float *high);
+/// Keeps two points between `least` and `most` apart.
+BulletJoint *bulletDistance(BulletBody *a, const float *anchorA, BulletBody *b, const float *anchorB, float least, float most);
+/// The two bodies of a joint pass through each other. To be said before the joint is added.
+void bulletJointApart(BulletJoint *joint);
 void bulletJointAdd(BulletWorld *world, BulletJoint *joint);
 void bulletJointFree(BulletJoint *joint);
 

@@ -202,19 +202,21 @@ extension _SIMObject {
     public class func instancesRespond(to s: Selector!) -> Bool { so_instances_respond(_class(self), s.p) }
 }
 /// The value behind a name or a path in an object of the app; NSNull where it is nil, and nil if there is no such property.
-func _ownValue(_ object: NSObject, _ path: String) -> Any? {
+func _ownValue(_ object: NSObject, _ path: String, isFilter: Bool = false) -> Any? {
     var value: Any = object
     for part in path.split(separator: ".").map(String.init) {
         guard let o = value as? NSObject else { return NSNull() }  // like Objective-C, which asks nil and gets nil
         if o is _SIMObject { value = o.value(forKey: part) ?? NSNull(); continue }
         if o is NSNull { return o }
+        // A filter keeps its values itself, and asks here for the properties of an app's own one.
+        if !isFilter, let filter = o as? CIFilter { value = filter.value(forKey: part) ?? NSNull(); continue }
         guard let next = _action(o, part) != nil ? _perform(o, Selector(part), []) ?? NSNull() : _simStored(o, part) else { return nil }
         let m = Mirror(reflecting: next)
         value = m.displayStyle == .optional ? m.children.first?.value ?? NSNull() : next
     }
     return value
 }
-private func _setOwn(_ object: NSObject, _ path: String, _ value: Any?) {
+func _setOwn(_ object: NSObject, _ path: String, _ value: Any?) {
     var o = object, parts = path.split(separator: ".").map(String.init)
     let last = parts.removeLast()
     if !parts.isEmpty {
