@@ -1,3 +1,4 @@
+@_exported import Foundation
 import FoundationAdditions
 @_exported import _LinkPresentationCore
 import UIKit
