@@ -37,19 +37,23 @@ NSDictionary *SIMAssets(NSBundle *b) {
   return cache[key] = found;
 }
 NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitCollection *t, CGFloat scale) {
-  NSDictionary *env = @{@"idiom" : @"iphone", @"luminosity" : t.userInterfaceStyle == UIUserInterfaceStyleDark ? @"dark" : @"light",
-                        @"widthClass" : @"compact", @"heightClass" : @"regular"};
+  BOOL pad = SIMOnPad();
+  NSDictionary *env = @{@"idiom" : pad ? @"ipad" : @"iphone", @"luminosity" : t.userInterfaceStyle == UIUserInterfaceStyleDark ? @"dark" : @"light",
+                        @"widthClass" : SIMIsPad() ? @"regular" : @"compact", @"heightClass" : @"regular"};
   NSDictionary *best = nil;
-  NSUInteger bestTraits = 0;
+  NSInteger bestTraits = 0;
   double bestCost = 0;
   for (NSDictionary *v in variants) {
     NSDictionary *traits = v[@"traits"];
     BOOL fits = YES;
-    for (NSString *k in traits) if (![env[k] isEqual:traits[k]]) fits = NO;
+    // What is only for the other kind of device comes last, so that an app without a picture for this one still shows something.
+    BOOL other = [traits[@"idiom"] isEqual:pad ? @"iphone" : @"ipad"];
+    for (NSString *k in traits) if (![env[k] isEqual:traits[k]] && !(other && [k isEqual:@"idiom"])) fits = NO;
     if (!fits) continue;
+    NSInteger count = (NSInteger)traits.count - (other ? 100 : 0);
     double s = [v[@"scale"] doubleValue] ?: 1;
     double cost = s >= scale ? s - scale : 100 + scale - s;  // nearest from above, else the largest
-    if (!best || traits.count > bestTraits || (traits.count == bestTraits && cost < bestCost)) { best = v; bestTraits = traits.count; bestCost = cost; }
+    if (!best || count > bestTraits || (count == bestTraits && cost < bestCost)) { best = v; bestTraits = count; bestCost = cost; }
   }
   return best;
 }
@@ -834,3 +838,37 @@ void UIRectFill(CGRect r) { CGContextRef c = UIGraphicsGetCurrentContext(); if (
   [c encodeDouble:self.scale forKey:@"SIMImageScale"];
 }
 @end
+
+#pragma mark Spoken names
+/// What a button with only a symbol is called. Lower case as in Apple's trees of UIKit apps; SwiftUI has the same names with capitals (SpokenSymbols.swift).
+/// Read from iOS 18.0 and 27.2 (page symbol-names of 24-pad-uikit), except "New Folder". A symbol without a name is called what the app calls it, "gearshape", on iOS 18.
+NSString *SIMSpokenSymbol(UIImage *image) {
+  static NSDictionary<NSString *, NSString *> *names, *newer;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    names = @{
+      @"folder" : @"move", @"tray" : @"inbox", @"doc" : @"document", @"book" : @"bookmark", @"bell" : @"notifications", @"tag" : @"tag", @"heart" : @"love", @"star" : @"favorite",
+      @"flag" : @"flag", @"pencil" : @"edit", @"trash" : @"trash", @"plus" : @"add", @"ellipsis" : @"More", @"magnifyingglass" : @"Search", @"xmark" : @"Close", @"checkmark" : @"selected",
+      @"arrow.up" : @"Up", @"photo" : @"photo", @"gear" : @"settings", @"square.and.arrow.up" : @"Share", @"person.crop.circle" : @"account", @"folder.badge.plus" : @"new folder", @"chevron.right" : @"Forward", @"chevron.forward" : @"Forward",
+      @"chevron.left" : @"Back", @"chevron.backward" : @"Back", @"minus" : @"remove", @"square.and.pencil" : @"compose", @"square.and.arrow.down" : @"download", @"arrow.down" : @"Down", @"arrow.left" : @"Left", @"arrow.right" : @"Right",
+      @"arrow.clockwise" : @"refresh", @"chevron.up" : @"go up", @"chevron.down" : @"go down", @"house" : @"home", @"envelope" : @"get mail", @"phone" : @"Call", @"message" : @"message", @"bubble.left" : @"comment left",
+      @"paperplane" : @"send", @"camera" : @"camera", @"video" : @"video", @"mic" : @"microphone", @"play" : @"play", @"pause" : @"pause", @"stop" : @"stop", @"backward" : @"go backward",
+      @"forward" : @"go forward", @"speaker.wave.2" : @"volume high", @"music.note" : @"song", @"bookmark" : @"bookmark", @"doc.text" : @"plain text document", @"calendar" : @"calendar", @"clock" : @"clock", @"timer" : @"Timer",
+      @"map" : @"show map", @"location" : @"location services", @"globe" : @"Globe", @"lock" : @"lock", @"lock.open" : @"unlock", @"key" : @"passwords", @"eye" : @"show", @"eye.slash" : @"hide",
+      @"hand.thumbsup" : @"like", @"info.circle" : @"info", @"exclamationmark.triangle" : @"warning", @"line.3.horizontal" : @"drag", @"line.3.horizontal.decrease.circle" : @"filter", @"list.bullet" : @"List", @"square.grid.2x2" : @"Grid view", @"slider.horizontal.3" : @"edit",
+      @"cart" : @"shopping cart", @"creditcard" : @"card", @"gift" : @"gift", @"wifi" : @"Wi-Fi", @"paperclip" : @"attachements",
+    };
+    newer = @{
+      @"gearshape" : @"Gear shape", @"person" : @"Person silhouette", @"paperclip" : @"Attachments", @"stop" : @"Stop button square", @"arrow.counterclockwise" : @"Counterclockwise curved arrow", @"person.2" : @"Two people", @"questionmark.circle" : @"Question mark in a circle",
+    };
+  });
+  NSString *n = image.simSymbolName;
+  while (n.length) {
+    NSString *known = (SIMSystemVersion() >= 26 ? newer[n] : nil) ?: names[n];
+    if (known) return known;
+    NSString *shorter = nil;
+    for (NSString *shape in @[ @".fill", @".circle", @".square" ]) if ([n hasSuffix:shape]) { shorter = [n substringToIndex:n.length - shape.length]; break; }
+    n = shorter;
+  }
+  return image.simSymbolName;
+}
