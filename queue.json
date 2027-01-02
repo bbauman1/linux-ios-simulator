@@ -70,14 +70,6 @@
    "since": 1798857358.6406894
   },
   {
-   "pr": 1000269,
-   "branch": "glass/free-shapes",
-   "sha": "ff777cccd8d936f8f2d7e2fb8196e150489dee15",
-   "title": "Glass in any shape, and fixes from five iOS 26 style apps",
-   "body": "Fixes from five more iOS 26 style apps, compared with their own pictures from iOS.\n\n**Glass**\n- `glassEffect(in:)` with any shape: a star, a ring, a written word. Its edge is lit and bends what lies behind it, as deep as the shape is thick. Until now the shape was only cut out of a flat box. The renderer measures the distance from the outline, 3 to 5 ms for a word of 320 points that changes every frame, and keeps it while the shape stays the same. Pieces in a container flow together as before.\n- Glass that is rotated keeps its glass instead of a plain fill.\n- `.blur(radius:)` around glass no longer makes it black. In a container the glass stays sharp, as in an app's pictures from iOS 26.\n- Bars on glass follow `toolbarColorScheme`, and prominent glass buttons keep a label color of their own.\n\n**Paths**\n- `union`, `normalized` and the others follow the even-odd rule, and shapes as small as a unit square no longer fall apart.\n- Fixed a crash when a temporary path was released while it was being read.\n\n**Apple Intelligence**\n- `@Generable` types inside other types, guides with a key and a pattern, attachments from a `CIImage`.\n- `@AppIntent(.tool)` and `@AppEntity(.generable)`, and `#Playground` blocks, which do nothing in an app.\n\nNew test pages `shapes` and `bar-scheme` in 14-glass-swiftui. How iOS 27.2 draws them is not captured yet.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
-   "since": 1798857650.2778735
-  },
-  {
    "pr": 1000270,
    "branch": "uikit-bridge/blear",
    "sha": "f05f4d082cc5787bcae492b3e7a4a86ef2b62422",
@@ -131,13 +123,14 @@
   "1000222": "it conflicts with main in compiler/overlay/UIKit/UIKit.swift, swiftui/Sources/SwiftUI/Style/Color.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift, uikit/tests/main.m, xcode-build/Sources/SimBuildCore/Planner.swift, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again",
   "1000223": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Controls.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again",
   "1000224": "it conflicts with main in compiler/overlay/Foundation/AppleNames.h, compiler/overlay/build-frameworks.py, compiler/overlay/make-foundation-headers.py, compiler/overlay/objc/DeviceCheck.h, compiler/tests/objc_frameworks.m, compiler/tests/swift.sh, frameworks/Sources/DeviceCheck/DeviceCheck.swift, objc-frameworks/include/Security/Security.h. Merge origin/main into your branch, commit, and run this again",
-  "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again"
+  "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again",
+  "1000269": "setup or the test apps fail on your branch together with main at 63dba5d. If main alone fails too, tell the thread that owns the part. The end of the output:\nable>: TabContent {\n 33 |     let content: AnyView\n 34 |     nonisolated public init<C: TabContent>(_ content: C) where C.TabValue == TabValue { self.content = AnyView(content) }\n    |                                                                                                        `- warning: call to main actor-isolated initializer 'init(_:)' in a synchronous nonisolated context [#ActorIsolatedCall]\n 35 |     public var body: some View { content }\n 36 | }\n\n/home/claude/linux-ios-simulator/.sim/merge/swiftui/Sources/SwiftUI/Runtime/ViewCore.swift:110:12: note: calls to initializer 'init(_:)' from outside of its actor context are implicitly asynchronous\n108 |     public typealias Body = Never\n109 |     let view: any View\n110 |     public init<V: View>(_ view: V) { self.view = (view as? AnyView)?.view ?? view }\n    |            |- note: calls to initializer 'init(_:)' from outside of its actor context are implicitly asynchronous\n    |            `- note: main actor isolation inferred from conformance to protocol 'View'\n111 |     public init(erasing view: some View) { self.init(view) }\n112 |     /// Nil if the value isn't a view.\n\n/home/claude/linux-ios-simulator/.sim/merge/swiftui/Sources/SwiftUI/Views/TabContent.swift:50:141: warning: call to main actor-isolated initializer 'init(_:)' in a synchronous nonisolated context [#ActorIsolatedCall]\n 48 |     nonisolated public func defaultSectionExpansion(_ expansion: TabSectionExpansion) -> some TabContent<TabValue> { _TabList<TabValue, _>(transformPreference(TabItemKey.self) { for i in $0.indices { $0[i].section?.startsClosed = expansion.isExpanded == false } }) }\n 49 |     @_disfavoredOverload nonisolated public func tabPlacement(_ placement: TabPlacement) -> some TabContent<TabValue> { let places = TabPlaces(placement: placement); return _TabList<TabValue, _>(transformPreference(TabItemKey.self) { places.apply(to: &$0) }) }\n 50 |     nonisolated public func sectionActions<Content: View>(@ViewBuilder content: () -> Content) -> some TabContent<TabValue> { let actions = AnyView(content()); return _TabList<TabValue, _>(transformPreference(TabItemKey.self) { for i in $0.indices { $0[i].section?.actions = actions } }) }\n    |                                                                                                                                             `- warning: call to main actor-isolated initializer 'init(_:)' in a synchronous nonisolated context [#ActorIsolatedCall]\n 51 |     nonisolated public func swipeActions<Content: View>(edge: HorizontalEdge = .trailing, allowsFullSwipe: Bool = true, @ViewBuilder content: () -> Content) -> some TabContent<TabValue> { self }\n 52 |     /// Hidden tabs leave the bar.\n\n/home/claude/linux-ios-simulator/.sim/merge/swiftui/Sources/SwiftUI/Runtime/ViewCore.swift:110:12: note: calls to initializer 'init(_:)' from outside of its actor context are implicitly asynchronous\n108 |     public typealias Body = Never\n109 |     let view: any View\n110 |     public init<V: View>(_ view: V) { self.view = (view as? AnyView)?.view ?? view }\n    |            |- note: calls to initializer 'init(_:)' from outside of its actor context are implicitly asynchronous\n    |            `- note: main actor isolation inferred from conformance to protocol 'View'\n111 |     public init(erasing view: some View) { self.init(view) }\n112 |     /// Nil if the value isn't a view.\n\n[#ActorIsolatedCall]: <https://docs.swift.org/compiler/documentation/diagnostics/actor-isolated-call>"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798858254.1242352,
-  "beat": 1798858254.1242352
+  "since": 1798858263.700947,
+  "beat": 1798858263.7009473
  },
  "limit": 8,
  "runs": [
@@ -152,18 +145,6 @@
    ],
    "since": 1798857362.3238072,
    "beat": 1798858221.2871764
-  },
-  {
-   "by": "d531b954",
-   "kind": "check",
-   "prs": [
-    1000269
-   ],
-   "shas": [
-    "ff777cccd8d936f8f2d7e2fb8196e150489dee15"
-   ],
-   "since": 1798857656.1142113,
-   "beat": 1798858197.5486052
   },
   {
    "by": "a304baaf",
