@@ -428,7 +428,11 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
 - (void)simTap:(id)s event:(UIEvent *)e {
   if (_tapped) { _tapped(); return; }
   if (_item.primaryAction) [_item.primaryAction simPerformFrom:_item];
-  else if (_item.action) [UIApplication.sharedApplication sendAction:_item.action to:_item.target from:_item forEvent:e];
+  else if (_item.action) {
+    // Without a target, the action goes up from the first responder, and then from here: the item itself is no responder.
+    id to = _item.target ?: [UIApplication.sharedApplication.simFirstResponder targetForAction:_item.action withSender:_item] ?: [self targetForAction:_item.action withSender:_item];
+    [UIApplication.sharedApplication sendAction:_item.action to:to from:_item forEvent:e];
+  }
 }
 - (void)didMoveToSuperview { [super didMoveToSuperview]; [self simStateChanged]; }
 - (void)tintColorDidChange { [self simStateChanged]; }
