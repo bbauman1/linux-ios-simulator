@@ -154,6 +154,14 @@
    "title": "Attached values are found again, main XIB files, and pinned views in scroll views",
    "body": "More UIKit example apps run unedited, among them SWTableViewCell, KMNavigationBarTransition, FXForms, animated-tab-bar and Whisper. What they needed:\n\n- **Values attached to objects are found again.** Libraries attach values with `@selector(name)` as the key and read them with `_cmd`. libobjc2 can hold several records for one name, so the value came back as nil. `SIMSelectorKeys.h` makes such keys equal in Objective-C apps.\n- **Main XIB files.** Apps with `NSMainNibFile` start from it.\n- **Pinned views in scroll views.** A view in a scroll view that is constrained to something outside of it stays in place while the content scrolls.\n- **Table cells.** A new cell has only its content view until its first layout, because libraries move all its subviews.\n- **Tab bars.** A tap selects through `setSelectedViewController:`, not the index. New buttons stay below views that an app has added to the bar.\n- **Navigation bars.** The background of a bar that an app places itself ends at the bar's edges, unless its delegate says that it is attached to the top. Bars without items lay out.\n- **Older names.** `UIScreen.applicationFrame`, `UIStoryboardPopoverSegue`, `UIActionSheet`'s `showFromToolbar:`, `showFromTabBar:` and `showFromBarButtonItem:animated:`.\n- **Swift.** Segues of a generic type can be made with a `performHandler`, as R.swift's library does.\n\nTests: new checks for all of these except the start from a main XIB, which was only tried by hand with an example app.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
    "since": 1798883141.0189168
+  },
+  {
+   "pr": 1000381,
+   "branch": "viewer/bool-actions",
+   "sha": "6b92dbe500b0031e27ea2d8e62432110e881beec",
+   "title": "Buttons whose action takes a Bool, and Screen Time's question",
+   "body": "Found by tapping through open source apps with the public release:\n\n- A control can send its action to a method whose parameter is a `Bool`, as Open GPX Tracker's Save button does. tapsim stopped the app. iOS reads the lowest bit of the control's address, so the method gets `false`, and now it does here too.\n- FamilyControls: `requestAuthorization(for: .individual)` always failed, so apps that limit screen time couldn't get past their first pages. Now the user is asked, the answer is kept, and it can be taken back.\n- CoreText: `CTFontManagerCopyAvailableFontFamilyNames` and `CTFontManagerCopyAvailablePostScriptNames` list the fonts that are there.",
+   "since": 1798883246.1717541
   }
  ],
  "refused": {
@@ -180,8 +188,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798883245.3091965,
-  "beat": 1798883245.3091965
+  "since": 1798883248.4423656,
+  "beat": 1798883248.442366
  },
  "limit": 8,
  "runs": [
@@ -515,7 +523,7 @@
   1000372,
   1000367
  ],
- "last": 1000380,
+ "last": 1000381,
  "pulls": {
   "1000045": 541,
   "1000043": 543,
