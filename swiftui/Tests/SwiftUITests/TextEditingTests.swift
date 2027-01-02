@@ -35,6 +35,16 @@ import Testing
         editing.perform(.paste); editing.perform(.paste)
         #expect(has(host, "[onex\ny2 threeonex\ny2 three]"))
     }
+    /// A long address moves to the side, so that its end and the cursor are seen.
+    @Test func aLongLineFollowsTheCursor() throws {
+        let host = phone(Page()), editing = host.editing!
+        host.tap(host.element(identifier: "name"))
+        host.type("https://example.com/a/rather/long/address/that/does/not/fit/in/the/field", capitalizes: false)
+        let field = host.element(identifier: "name")!.frame, end = try #require(editing.selectionFrame)
+        #expect(abs(end.minY - field[1]) < 4 && end.minX > field[0] + field[2] - 20 && end.maxX <= field[0] + field[2] + 1)
+        for _ in 0..<200 { host.moveCaret(by: -1) }
+        #expect(abs(try #require(editing.selectionFrame).minX - field[0]) < 2)
+    }
     @Test func commandKeysSelectCutAndPaste() {
         let host = phone(Page())
         host.tap(host.element(identifier: "notes"))
