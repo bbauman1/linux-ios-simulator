@@ -53,17 +53,6 @@
    "hurry": false
   },
   {
-   "pr": 1000424,
-   "branch": "mixed-apps/firefox",
-   "sha": "f08974c13df29e4729296fe42176047f71e0428d",
-   "title": "Run Firefox for iOS",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9NCt5DokaFiqXyzAAnyAAur)_\n\nFirefox for iOS builds from its unmodified project and works against made-up web pages: welcome pages, home page, suggestions, search, links, bookmarks, history, find in page, tabs, private tabs, settings and the dark theme. What that took:\n\n- **Mozilla's Rust library from source.** Firefox gets its bookmarks, history, logins and search from a library that Mozilla only offers compiled for Apple's systems. tapsim builds it from its public source, once, and keeps the result in its cache.\n- **Scripts of a project** get their lists of input and output files (`.xcfilelist`), and find the Mac's `grep` and `unzip` behavior as well as its `sed`.\n- **Linking**: frameworks that only hold packages, Mac libraries named with a version, and SQLite for code that includes `<sqlite3.h>`.\n- **Stand-ins** for libraries without source make the objects that apps keep, so an app that reads `Library.shared` starts.\n- **UIKit**: a page presented while another one leaves comes after it, popovers stay above the keyboard, hints that are measured after their layout keep their lines, constraints outlive a move to a neighbor view, rows find their height from views outside the content view, search fields show an app's own clear picture. Also pasting item providers, function keys, `uniformAcrossSiblings`, and smaller names.\n- **WebKit**: style sheets that a scheme handler gives without naming a type, the navigation answer that only keeps links out of other apps counts as allowed, and the old page's title is gone before the new address is told.\n- **Web servers inside apps** start on machines without IPv6, such as most containers.\n- **Foundation and others**: CFNetwork's errors, Markdown for `NSAttributedString`, Dispatch sources are `Sendable` by their protocol, proxies and the HTTPS policy of web pages, identities for password managers, tent blurs in Accelerate, and smaller names.\n\nMozilla's statistics and crash reports are stand-ins that do nothing.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pqeRnmJr5ZHsVZWYP",
-   "since": 1798895345.630145,
-   "hurry": false,
-   "ok": "bd063d252983b25ec74b0b3615de0288d67e04aa",
-   "on": "642ca6adfc9419234a0f8b0dfd3084ca1c0bc867"
-  },
-  {
    "pr": 1000457,
    "branch": "frameworks/system-modules",
    "sha": "ff476bbb6a085b0109aeaf6e74f2e8d4fbe55d13",
@@ -162,28 +151,17 @@
   "1000434": "it conflicts with main in compiler/overlay/Foundation/AppleNames.h. Merge origin/main into your branch, commit, and run this again",
   "1000400": "it conflicts with main in compiler/overlay/build.sh, uikit/src/UISystemServices.m, uikit/tests/main.m, xcode-build/Sources/SimBuildCore/ObjCToolchain.swift. Merge origin/main into your branch, commit, and run this again",
   "1000462": "it conflicts with main in uikit-bridge/Sources/simrewrite/main.swift, uikit/tests/main.m. Merge origin/main into your branch, commit, and run this again",
-  "1000463": "it conflicts with main in xcode-build/Sources/SimBuildCore/PackageLoader.swift, xcode-build/Sources/SimBuildCore/StandIns.swift, xcode-build/Tests/SimBuildCoreTests/ObjCToolchainTests.swift. Merge origin/main into your branch, commit, and run this again"
+  "1000463": "it conflicts with main in xcode-build/Sources/SimBuildCore/PackageLoader.swift, xcode-build/Sources/SimBuildCore/StandIns.swift, xcode-build/Tests/SimBuildCoreTests/ObjCToolchainTests.swift. Merge origin/main into your branch, commit, and run this again",
+  "1000424": "setup or the test apps fail on your branch together with main at 1ebd36a. If main alone fails too, tell the thread that owns the part. The end of the output:\nFoundation no longer builds with the compiler for Objective-C, which apps with Objective-C code need.\n  compiler/overlay/Foundation/MoreNames.swift:233:15: error: invalid redeclaration of 'scanUnsignedLongLong'\nCode that only stock Swift needs goes between #if !SIM_OBJC_RUNTIME and #endif. The whole output is in /home/claude/work/mg/.sim/merge/.sim/objc/check/log"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798907627.15393,
-  "beat": 1798907627.1539302
+  "since": 1798907636.463938,
+  "beat": 1798907636.4639382
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "2448340f",
-   "kind": "check",
-   "prs": [
-    1000424
-   ],
-   "shas": [
-    "f08974c13df29e4729296fe42176047f71e0428d"
-   ],
-   "since": 1798906515.1729481,
-   "beat": 1798907590.5507276
-  },
   {
    "by": "29c3989c",
    "kind": "train",
