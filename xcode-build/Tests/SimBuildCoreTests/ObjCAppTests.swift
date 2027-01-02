@@ -171,7 +171,7 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         app.sources = [SourceFile(path: output + "/Use.m"), SourceFile(path: output + "/Use.swift")]
         let maps = ["logs", "other"].map { "-fmodule-map-file=\(output)/\($0).modulemap" }
         let planner = Planner(graph: graph, load: load, options: PlanOptions(tool: "simbuild"))
-        let kept = planner.withoutUnusedModuleMaps(["-DA=1"] + maps, [output + "/Use.m"], swift: [Planner.Key(id: app.id, host: false)])
+        let kept = planner.withoutUnusedModuleMaps(["-DA=1"] + maps, [output + "/Use.m"], app)
         #expect(kept == ["-DA=1"] + (imports ? [maps[0]] : []))
     }
 
