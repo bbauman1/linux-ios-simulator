@@ -319,9 +319,12 @@ public enum ToolSteps {
                 made.withLock { $0.append(result) }
             }
             // The compiler answers most questions like one for iOS.
+            let timers = holdTimers(text)
             if keepConditions {
-                let timers = holdTimers(text), adapted = adaptForInterop(timers ?? text, hasDarwin: hasDarwin) ?? timers
-                return ((hasUIKit ? importUIKit(adapted ?? text, checksMembers: checksMembers) : nil) ?? adapted).map(keep) ?? ()
+                let adapted = adaptForInterop(timers ?? text, hasDarwin: hasDarwin) ?? timers
+                let imports = rewriteSubmoduleImports(adapted ?? text) ?? adapted
+                let named = (hasUIKit ? importUIKit(imports ?? text, checksMembers: checksMembers) : nil) ?? imports
+                return (writeKeyPaths(named ?? text) ?? named).map(keep) ?? ()
             }
             let streams = showNetworking(text)
             let shown = showDarwin(streams ?? text) ?? (hideDarwin ? Self.hideDarwin(streams ?? text) : nil) ?? showObjectiveC(streams ?? text) ?? streams
@@ -668,6 +671,14 @@ public enum ToolSteps {
         guard text.contains("Foundation.") else { return nil }
         let pattern = #/\bFoundation\.(URLRequest|URLResponse|HTTPURLResponse|URLSession\w*|URLCache|CachedURLResponse|URLCredential\w*|URLProtectionSpace|URLAuthenticationChallenge\w*|URLProtocol\w*|HTTPCookie\w*|NSURLRequest|NSMutableURLRequest)\b/#.wordBoundaryKind(.simple)
         let result = text.replacing(pattern) { "FoundationNetworking.\($0.1)" }
+        return result == text ? nil : result
+    }
+
+    /// `#keyPath(AVPlayerItem.status)` needs properties that Objective-C knows. AVFoundation is written in Swift, with structures and enums
+    /// that Objective-C can't have, and answers to these names itself.
+    static func writeKeyPaths(_ text: String) -> String? {
+        guard text.contains("#keyPath(") else { return nil }
+        let result = text.replacing(#/#keyPath\(\s*AV[A-Z]\w*\.([\w.]+)\s*\)/#) { "\"\($0.1)\"" }
         return result == text ? nil : result
     }
 

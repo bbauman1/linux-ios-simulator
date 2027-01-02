@@ -97,3 +97,45 @@ struct FlowPage: View {
             .clipShape(Circle())
     }
 }
+
+/// Small glass that comes out of wider glass: moved away by an offset, right below it, and the latter with an own transition.
+struct FlowOffsetPage: View {
+    @State private var open: Set<Int> = []
+    @Namespace private var namespace
+
+    var body: some View {
+        StripedPage {
+            example(0, size: 100, gap: 8, spacing: 40, offset: 40, isSet: false).offset(y: 70)
+            example(1, size: 60, gap: 12, spacing: 20, offset: 0, isSet: false).offset(y: 360)
+            example(2, size: 60, gap: 12, spacing: 20, offset: 0, isSet: true).offset(y: 520)
+        }
+    }
+
+    private func example(_ index: Int, size: CGFloat, gap: CGFloat, spacing: CGFloat, offset: CGFloat, isSet: Bool) -> some View {
+        GlassEffectContainer(spacing: spacing) {
+            VStack(spacing: gap) {
+                Button { withAnimation(.linear(duration: 1)) { open.formSymmetricDifference([index]) } } label: { Text("Open").frame(width: 200, height: size) }
+                    .buttonStyle(.plain)
+                    .glassEffect()
+                    .glassEffectID("wide \(index)", in: namespace)
+                    .modifier(OwnTransition(isSet: isSet))
+                    .accessibilityIdentifier("wide\(index)")
+                if open.contains(index) {
+                    Image(systemName: "star").frame(width: size, height: size)
+                        .glassEffect()
+                        .glassEffectID("round \(index)", in: namespace)
+                        .modifier(OwnTransition(isSet: isSet))
+                        .offset(y: offset)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .top)
+    }
+}
+
+private struct OwnTransition: ViewModifier {
+    let isSet: Bool
+    func body(content: Content) -> some View {
+        if isSet { content.glassEffectTransition(.matchedGeometry) } else { content }
+    }
+}

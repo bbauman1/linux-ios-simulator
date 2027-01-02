@@ -42,6 +42,14 @@ extension Image: Transferable {
     }
 }
 #endif
+#if canImport(CoreTransferable)
+extension Color: Transferable {
+    /// Colors that depend on where they are shown go as they look in the default environment. Only apps that run here understand the format.
+    public static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(contentType: UTType(exportedAs: "dev.tapsim.color")) { try JSONEncoder().encode($0.resolve(in: EnvironmentValues())) } importing: { Color(try JSONDecoder().decode(Color.Resolved.self, from: $0)) }
+    }
+}
+#endif
 private struct AsyncImageSessionKey: EnvironmentKey { static var defaultValue: URLSession { .shared } }
 extension EnvironmentValues { fileprivate var asyncImageSession: URLSession { get { self[AsyncImageSessionKey.self] } set { self[AsyncImageSessionKey.self] = newValue } } }
 extension View {

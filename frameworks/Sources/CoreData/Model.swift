@@ -201,7 +201,7 @@ open class NSManagedObjectModel: NSObject, NSCopying, @unchecked Sendable {
   public convenience init?(byMerging models: [NSManagedObjectModel]?) {
     guard let models, !models.isEmpty else { return nil }
     self.init()
-    entities = models.flatMap { ($0.copy() as! NSManagedObjectModel).entities }
+    entities = models.flatMap { ($0.copy() as! NSManagedObjectModel).entities }; link()  // observers may stay quiet in an initializer
     for model in models { configured.merge(model.configured) { $0 + $1 }; templates.merge(model.templates) { $1 }; versionIdentifiers.formUnion(model.versionIdentifiers) }
     if models.count == 1 { fileName = models[0].fileName; folder = models[0].folder }
   }

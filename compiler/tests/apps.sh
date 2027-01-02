@@ -37,6 +37,7 @@ P
 }
 export -f one
 mapfile -t F < "$OV/flags"; mkdir -p "$OUT/names"
+"$SWIFTC" "${F[@]}" -Xfrontend -simulate-ios -swift-version 4 -parse-as-library -typecheck "$(dirname "$APPS")/compiler/tests/uikit_swift4.swift" > "$OUT/names/swift4.log" 2>&1 || { echo "FAIL old names in Swift 4"; grep -m5 error: "$OUT/names/swift4.log"; exit 1; }
 "$SWIFTC" "${F[@]}" -Xfrontend -simulate-ios -L "$UIKIT_LIB" -Xlinker -rpath-link -Xlinker "$LIBS" -lUIKit "$(dirname "$APPS")/compiler/tests/uikit_names.swift" -o "$OUT/names/names" > "$OUT/names/build.log" 2>&1 ||
   { grep -m5 'error:' "$OUT/names/build.log"; exit 1; }
 LD_LIBRARY_PATH=$LIBS "$OUT/names/names"

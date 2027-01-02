@@ -157,6 +157,13 @@ struct Corner { var x, y: Float; var color: (UInt8, UInt8, UInt8, UInt8) }
     let many = try pipeline("plain", "colored") { $0.vertexDescriptor = layout; $0.rasterSampleCount = 4 }
     draw(smooth) { e in e.setRenderPipelineState(many); e.setVertexBuffer(square, offset: 0, index: 0); e.setVertexBytes(&move, length: 8, index: 1); e.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4) }
     same(pixel(resolved, 0, 2)[0], 255, "inside"); same(pixel(resolved, 1, 2)[0], 128, "an edge through the middle of a pixel"); same(pixel(resolved, 2, 2)[0], 0, "outside")
+    // What was cleared stays for the next pass, also in rows that nothing was drawn in.
+    smooth.colorAttachments[0].clearColor = MTLClearColorMake(0, 0, 1, 1); smooth.colorAttachments[0].storeAction = .storeAndMultisampleResolve
+    draw(smooth) { _ in }
+    same(pixel(resolved, 1, 1), [0, 0, 255, 255], "a pass that draws nothing")
+    smooth.colorAttachments[0].loadAction = .load; smooth.colorAttachments[0].clearColor = MTLClearColorMake(1, 0, 0, 1)
+    draw(smooth) { e in e.setRenderPipelineState(many); e.setVertexBuffer(square, offset: 0, index: 0); e.setVertexBytes(&move, length: 8, index: 1); e.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4) }
+    same(pixel(resolved, 2, 2), [0, 0, 255, 255], "what the pass before left"); same(pixel(resolved, 2, 0), [0, 0, 255, 255], "also above")
 
     // Compute: function constants, dispatchThreads with a rest, textures in 3D, threadgroup memory
     let values = MTLFunctionConstantValues(); var times: Int32 = 3, yes = true

@@ -20,7 +20,9 @@ func _geometry(_ v: Any) -> Any {
     }
 }
 func _tellObserver(_ observer: NSObject, _ path: String, _ object: Any, _ change: [NSKeyValueChangeKey: Any], _ context: UnsafeMutableRawPointer?) {
-    let change = change.mapValues(_geometry)  // Swift apps ask for `as? CGSize`
+    // Swift apps ask for `as? CGSize`. A player has no rectangles: four numbers are a time there.
+    let hasTimes = object is any _SIMWatched && !(object is _SIMObject)
+    let change = change.mapValues { hasTimes && ($0 as? NSValue)?._numbers?.count == 4 ? $0 : _geometry($0) }
     if let o = observer as? _SIMObject { o.observeValue(forKeyPath: path, of: object, change: change, context: context) }
     else if let o = observer as? any _SIMKeyPathObserver { o.observeValue(forKeyPath: path, of: object, change: change, context: context) }
 }
