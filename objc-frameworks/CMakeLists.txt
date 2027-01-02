@@ -26,8 +26,8 @@ if(NOT OBJC_WEBKIT)
   list(FILTER media EXCLUDE REGEX "/WebKit\\.m$")
 endif()
 option(OBJC_METAL "Link the Objective-C Metal. Turn it off where apps get Metal from frameworks/, whose classes have the same names" ON)
-if(NOT OBJC_METAL)  # Pixel buffers and surfaces are Swift's too.
-  list(FILTER media EXCLUDE REGEX "/CoreVideo\\.m$")
+if(NOT OBJC_METAL)  # Pixel buffers, surfaces and Core Image are Swift's too.
+  list(FILTER media EXCLUDE REGEX "/(CoreVideo|CoreImage|CoreImageFilters)\\.m$")
 endif()
 add_library(MediaFrameworks SHARED ${media})
 target_include_directories(MediaFrameworks PRIVATE ../uikit/src ${SIMRENDER_INCLUDE})
