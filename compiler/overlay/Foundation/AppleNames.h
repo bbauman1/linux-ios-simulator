@@ -62,6 +62,8 @@ typedef NSURL *CFURLRef;
 typedef NSError *CFErrorRef;
 typedef NSNumber *CFNumberRef, *CFBooleanRef;
 typedef NSDate *CFDateRef;
+typedef NSInputStream *CFReadStreamRef;
+typedef NSOutputStream *CFWriteStreamRef;
 typedef id CFTypeRef;
 typedef long CFIndex;
 typedef double CFTimeInterval, CFAbsoluteTime;
