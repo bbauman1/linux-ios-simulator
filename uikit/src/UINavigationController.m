@@ -1416,7 +1416,9 @@ static CGFloat WidthOf(NSArray<UIView *> *views) {
 - (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUINavigationBar]; }]; }
 - (void)simPlaceUINavigationBar {
   [super layoutSubviews];
-  CGFloat top = self.frame.origin.y, w = self.bounds.size.width, h = self.bounds.size.height;
+  // Behind the status bar too, for the bar of a navigation controller and for one whose delegate says that it is attached to the top.
+  CGFloat top = _simOwner ? self.frame.origin.y : self.window && self.barPosition == UIBarPositionTopAttached ? MAX(0, [self convertPoint:CGPointZero toView:nil].y) : 0;
+  CGFloat w = self.bounds.size.width, h = self.bounds.size.height;
   _back.frame = CGRectMake(0, -top, w, top + h);
   _fade.frame = CGRectMake(0, -top, w, top);
   CGFloat px = 1 / UIScreen.mainScreen.scale;
@@ -1424,6 +1426,7 @@ static CGFloat WidthOf(NSArray<UIView *> *views) {
   UIEdgeInsets e = self.safeAreaInsets;  // the sides, on a phone on its side
   CGFloat x = e.left;
   w = MAX(0, w - e.left - e.right);
+  if (!_content) return;  // no items yet: only the background
   _content.frame = CGRectMake(x, _simPad + self.simPrompt, w, self.simRow + _simLarge);
   [self simPlacePrompt];
   BOOL searching = _search && self.simSearching;

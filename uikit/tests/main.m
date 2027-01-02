@@ -1663,7 +1663,19 @@ static void TestEffects(void) {
 }
 // Font features by Apple's numbers: fractions are narrower than three signs, and turning a feature off brings the plain look back.
 // Measured on iOS 18.0 and 27.2 (label-probe).
+@interface SIMTopBar : NSObject <UINavigationBarDelegate> @end
+@implementation SIMTopBar
+- (UIBarPosition)positionForBar:(id<UIBarPositioning>)bar { return UIBarPositionTopAttached; }
+@end
 static void TestTallText(void) {
+  // A bar that an app places itself ends at its own edges, unless its delegate says that it is attached to the top.
+  UINavigationBar *loose = [[UINavigationBar alloc] initWithFrame:CGRectMake(0, 60, 393, 44)];
+  [gWindow.rootViewController.view addSubview:loose]; [loose layoutIfNeeded];
+  UIView *behind = [loose valueForKey:@"_backgroundView"];
+  CHECK(CGRectEqualToRect(behind.frame, loose.bounds));
+  SIMTopBar *attached = [SIMTopBar new]; loose.delegate = attached; [loose setNeedsLayout]; [loose layoutIfNeeded];
+  CHECK(behind.frame.origin.y == -60 && behind.frame.size.height == 104);
+  [loose removeFromSuperview];
   // What a getter finds under its own selector, _cmd, is what the setter put under @selector().
   UITapGestureRecognizer *press = [UITapGestureRecognizer new]; press.allowedPressTypes = @[ @4 ];
   UINavigationItem *bar = [UINavigationItem new]; bar.searchBarPlacementAllowsToolbarIntegration = NO;
