@@ -117,6 +117,14 @@
    "body": "Apps that make a picture from their own pixels in every frame, such as games, emulators and video filters, spent more time on copying than on anything else.\n\n**Pictures from pixels**\n\n- A `CGImage` from a data provider is copied once, by the renderer and on all cores. Before, it was copied up to four times, mostly on one core. Blue first, without alpha, gray and alpha only are turned into the renderer's order on the way.\n- `CGDataProvider(dataInfo:data:size:releaseData:)` in Swift keeps the app's memory until the provider is released, as in Objective-C, and doesn't copy it.\n- What an app writes into the memory of a bitmap context itself is in the next image of that context. Before, every image after the first showed the first one, until something was drawn with Core Graphics.\n- An image keeps the data provider that it handed out, as on iOS, so apps can ask for one pixel at a time. Reading the pixels takes 1 ms for a full screen, was 11.\n- Large memory that an app asks for again in every frame is kept (up to 64 MB) instead of handed back to the system and cleared anew.\n- 3D charts are painted by the renderer, with many samples at once. The picture differs from before by at most one step of 255.\n\n**Shader effects and cards**\n\n- Shaders work out `tan`, `asin`, `acos`, `atan`, `atan2`, `sinh`, `cosh`, `tanh`, `fmod` and logarithms for eight pixels at once. Powers and logarithms of 0 are right there too.\n- A turned layer with a shader is worked out upright, on all cores, and turned afterwards.\n- A gradient in turned letters no longer makes the layers around it as large as the screen.\n- Materials in recorded pages wait for the pixels behind them, instead of stopping the whole page until they are drawn.\n- What a shader works on is kept while only the shader changes.\n\n**Fixed:** a material in a layer far larger than the screen (over 16,384 pixels) wasn't drawn at all. Photo croppers scale such a cover until its hole fits the crop.\n\nOn four cores: a full iPhone screen from `Data` through a provider to an image 6 to 10 ms, now 3 to 4. A 3D surface of 8,192 triangles over 1100 x 1100 pixels 14 ms of CPU time, now 6. Shader pages of an open source collection, CPU per picture while the machine was busy: a fractal in tilted cards 241 to 166 ms, a light tunnel 27 to 19, a deck of photo cards about 125 to 88.\n\nNew tests write into contexts of each format between images. Others compare every pixel for each order of colors, and triangles in space that cover each other, with and without see-through ones. The functions for eight pixels are compared with the ordinary ones, and materials, turned effects and kept effects with pictures drawn the plain way.",
    "since": 1798858927.9699907,
    "hurry": false
+  },
+  {
+   "pr": 1000279,
+   "branch": "viewer/releases-on",
+   "sha": "d79c58bee66812dbcd1122696c0413509fbef8d5",
+   "title": "Scheduled releases again, and none without support for Objective-C",
+   "body": "Releases are built every six hours again when main has changed. They were off for the launch.\n\nA release is now held back when the package for apps with Objective-C fails. Before, it went out without that package, and such apps would have stopped working after an update.",
+   "since": 1798858982.4736094
   }
  ],
  "refused": {
@@ -143,8 +151,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798858962.924815,
-  "beat": 1798858962.924815
+  "since": 1798858984.3711894,
+  "beat": 1798858984.3711894
  },
  "limit": 8,
  "runs": [
@@ -481,7 +489,7 @@
   1000263,
   1000270
  ],
- "last": 1000278,
+ "last": 1000279,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
