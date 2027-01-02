@@ -70,7 +70,7 @@ struct BottomBar: View {
         // leading end and the others at the trailing one. What is in a group stays together, and one text alone is in the middle.
         let shown = children.filter { !$0.traits.splitsBarGlass }, sides = around(shown), status = sides.status
         let items = shown.filter { !$0.traits.isBarStatus }, isSplit = !status.isEmpty && !items.isEmpty
-        func isTitle(_ child: ChildView?) -> Bool { child?.traits.textLeading != nil && child?.traits.isButton == true }
+        let isTitle = { (child: ChildView?) -> Bool in child?.traits.textLeading != nil && child?.traits.isButton == true }
         let first = isTitle(items.first), last = isTitle(items.last)
         // On an iPad everything is in the middle, unless spacers push it apart.
         let hasSpacer = items.contains(where: \.traits.isSpacer)
