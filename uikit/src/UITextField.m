@@ -123,14 +123,15 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   return [[typed substringWithRange:first].uppercaseString stringByAppendingString:[typed substringFromIndex:NSMaxRange(first)]];
 }
 
-@interface UIFieldEditor : UIView
+/// Draws the text. Apps find it by this name as the first subview, and put what screenshots must not show into it.
+@interface _UITextLayoutCanvasView : UIView
 @property(nonatomic, weak) UITextField *field;
 @end
 @interface UITextField ()
 - (void)simDraw:(CGRect)r;
 - (void)simPress:(CGPoint)p count:(NSUInteger)n;
 @end
-@implementation UIFieldEditor
+@implementation _UITextLayoutCanvasView
 - (BOOL)simRedrawsOnResize { return YES; }
 - (void)drawRect:(CGRect)r { [_field simDraw:self.bounds]; }
 @end
@@ -148,7 +149,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   NSRange _selection, _marked;
   NSDictionary *_typing;  // set by the app while editing
   SIMTextUndo *_undo;
-  UIFieldEditor *_editor;
+  _UITextLayoutCanvasView *_editor;
   UIView *_caret;
   UIButton *_clear;
   CGFloat _scroll;  // how far the text has moved left to keep the caret in view
@@ -166,7 +167,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
     _autocapitalizationType = UITextAutocapitalizationTypeSentences;
     _leftViewMode = _rightViewMode = UITextFieldViewModeNever;
     self.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
-    _editor = [UIFieldEditor new];
+    _editor = [_UITextLayoutCanvasView new];
     _editor.field = self;
     _editor.userInteractionEnabled = NO;
     _editor.clipsToBounds = YES;

@@ -93,6 +93,7 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *t) {
   UIFont *f = [UIFont systemFontOfSize:z.size weight:[style isEqualToString:UIFontTextStyleHeadline] ? UIFontWeightSemibold : [style hasPrefix:UIFontTextStyleExtraLargeTitle] ? UIFontWeightBold : UIFontWeightRegular];
   f.simLineGap = MAX(0, z.line - f.lineHeight);
   f.simForSize = ^(NSInteger i) { return i == now ? (UIFont *)nil : SIMPreferredFont(style, [UITraitCollection simStyle:0 elevated:NO size:i]); };
+  f.simIsStandardSize = now == kLarge;
   return f;
 }
 UIFont *SIMFontIn(UIFont *f, UITraitCollection *t) { return f.simForSize ? f.simForSize(IndexIn(t)) ?: f : f; }
@@ -106,7 +107,7 @@ UIFont *SIMFontIn(UIFont *f, UITraitCollection *t) { return f.simForSize ? f.sim
 - (UIFont *)scaledFontForFont:(UIFont *)f maximumPointSize:(CGFloat)m { return [self scaledFontForFont:f maximumPointSize:m compatibleWithTraitCollection:nil]; }
 - (UIFont *)scaledFontForFont:(UIFont *)f compatibleWithTraitCollection:(UITraitCollection *)t { return [self scaledFontForFont:f maximumPointSize:0 compatibleWithTraitCollection:t]; }
 - (UIFont *)scaledFontForFont:(UIFont *)font maximumPointSize:(CGFloat)most compatibleWithTraitCollection:(UITraitCollection *)t {
-  if (font.simForSize) [NSException raise:NSInvalidArgumentException format:@"The font is already scaled"];
+  if (font.simForSize && !font.simIsStandardSize) [NSException raise:NSInvalidArgumentException format:@"The font is already scaled"];
   NSInteger now = IndexIn(t);
   CGFloat s = font.pointSize * [self simScale:now];
   UIFont *f = [font fontWithSize:most > 0 ? MIN(s, most) : s];

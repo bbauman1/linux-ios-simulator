@@ -212,6 +212,7 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 @property(nonatomic) CGFloat simLineGap;
 /// Set on fonts that follow the text size setting; nil from it means no change.
 @property(nonatomic, copy) UIFont * (^simForSize)(NSInteger size);
+@property(nonatomic) BOOL simIsStandardSize;  // a text style's font at the standard text size, which can still be scaled
 - (UIFont *)simFontIn:(UITraitCollection *)traits;
 @end
 

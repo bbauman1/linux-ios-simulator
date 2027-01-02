@@ -88,18 +88,21 @@ NSNotificationName const UIWindowDidResignKeyNotification = @"UIWindowDidResignK
 }
 - (NSUndoManager *)undoManager { if (!_undo) _undo = [NSUndoManager new]; return _undo; }
 - (instancetype)init { return [self initWithFrame:SIMWindowBounds()]; }
+/// Not public, but apps ask for it. Nothing here keeps a window from turning.
+- (BOOL)isInterfaceAutorotationDisabled { return NO; }
+- (void)simStartIn:(UIWindowScene *)scene {
+  _screen = UIScreen.mainScreen;
+  [super setHidden:YES];  // until shown
+  [self simSetWindow:self];
+  if (scene) self.windowScene = scene;
+}
 - (instancetype)initWithFrame:(CGRect)f {
-  if ((self = [super initWithFrame:f])) {
-    _screen = UIScreen.mainScreen;
-    [super setHidden:YES];  // until shown
-    [self simSetWindow:self];
-    UIWindowScene *own = UIApplication.sharedApplication.simOwnScene;
-    if (own) self.windowScene = own;
-  }
+  if ((self = [super initWithFrame:f])) [self simStartIn:UIApplication.sharedApplication.simOwnScene];
   return self;
 }
 - (instancetype)initWithWindowScene:(UIWindowScene *)s {
-  if ((self = [self initWithFrame:SIMWindowBounds()])) self.windowScene = s;
+  // Not through initWithFrame:, which a subclass may forbid
+  if ((self = [super initWithFrame:SIMWindowBounds()])) [self simStartIn:s];
   return self;
 }
 - (void)simSetWindow:(UIWindow *)w { if (w) [super simSetWindow:w]; }
