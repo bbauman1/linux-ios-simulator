@@ -1,12 +1,14 @@
 // The part of Core Foundation that Objective-C apps use beside Foundation. Clean room, from public documentation.
 // Every CF object is the Foundation object of the same kind, so bridging casts cost nothing. Allocators are ignored.
-#pragma once
 #ifndef __deprecated_msg
 #define __deprecated_msg(msg) __attribute__((__deprecated__(msg)))
 #endif
 #ifdef __OBJC__
-#import <Foundation/Foundation.h>
-#else
+#import <Foundation/Foundation.h>  // as a module, it has this header in it
+#endif
+#ifndef SIM_CORE_FOUNDATION_H  // a name instead of #pragma once, because Clang's modules pass on macros
+#define SIM_CORE_FOUNDATION_H
+#ifndef __OBJC__
 #include <CoreFoundation/CFWithoutObjC.h>
 #endif
 #include <CoreFoundation/CFCGTypes.h>
@@ -122,6 +124,7 @@ CF_EXPORT CFIndex CFGetRetainCount(CFTypeRef o);
 CF_EXPORT Boolean CFEqual(CFTypeRef a, CFTypeRef b);
 CF_EXPORT CFHashCode CFHash(CFTypeRef o);
 CF_EXPORT CFTypeID CFGetTypeID(CFTypeRef o);
+CF_EXPORT CFTypeID CFUUIDGetTypeID(void);
 CF_EXPORT CFStringRef CFCopyDescription(CFTypeRef o) CF_RETURNS_RETAINED;
 #if __has_feature(objc_arc)
 #define CFBridgingRetain(o) ((__bridge_retained CFTypeRef)(o))
@@ -294,11 +297,15 @@ CF_EXPORT CFTimeInterval CFRunLoopTimerGetInterval(CFRunLoopTimerRef timer);
 CF_EXPORT CFAbsoluteTime CFRunLoopTimerGetNextFireDate(CFRunLoopTimerRef timer);
 CF_EXPORT void CFRunLoopTimerSetNextFireDate(CFRunLoopTimerRef timer, CFAbsoluteTime fireDate);
 CF_EXPORT void CFRunLoopAddTimer(CFRunLoopRef r, CFRunLoopTimerRef timer, CFRunLoopMode mode);
+#ifdef __BLOCKS__
 CF_EXPORT void CFRunLoopPerformBlock(CFRunLoopRef r, CFTypeRef mode, void (^block)(void));
+#endif
 typedef struct { CFIndex version; void *info; const void *(*retain)(const void *); void (*release)(const void *); CFStringRef (*copyDescription)(const void *); } CFRunLoopObserverContext;
 typedef void (*CFRunLoopObserverCallBack)(CFRunLoopObserverRef o, CFRunLoopActivity activity, void *info);
 CF_EXPORT CFRunLoopObserverRef CFRunLoopObserverCreate(CFAllocatorRef a, CFOptionFlags activities, Boolean repeats, CFIndex order, CFRunLoopObserverCallBack call, CFRunLoopObserverContext *context) CF_RETURNS_RETAINED;
+#ifdef __BLOCKS__
 CF_EXPORT CFRunLoopObserverRef CFRunLoopObserverCreateWithHandler(CFAllocatorRef a, CFOptionFlags activities, Boolean repeats, CFIndex order, void (^block)(CFRunLoopObserverRef o, CFRunLoopActivity activity)) CF_RETURNS_RETAINED;
+#endif
 /// The mode is ignored: observers run in every mode.
 CF_EXPORT void CFRunLoopAddObserver(CFRunLoopRef r, CFRunLoopObserverRef o, CFRunLoopMode mode);
 CF_EXPORT void CFRunLoopRemoveObserver(CFRunLoopRef r, CFRunLoopObserverRef o, CFRunLoopMode mode);
@@ -374,18 +381,6 @@ CF_EXPORT CFTypeRef CFStringTokenizerCopyCurrentTokenAttribute(CFStringTokenizer
 
 #pragma clang arc_cf_code_audited end
 
-// Core Graphics functions that take CF types. CoreGraphics.h itself only knows Foundation.
-#ifdef __OBJC__
-#import <CoreGraphics/CoreGraphics.h>
-#define CGDataProviderCreateWithCFData(d) CGDataProviderCreateWithNSData((__bridge NSData *)(CFDataRef)(d))
-#define CGDataProviderCreateWithURL(u) CGDataProviderCreateWithNSData([NSData dataWithContentsOfURL:(__bridge NSURL *)(CFURLRef)(u)])
-#define CGDataProviderCreateWithFilename(name) CGDataProviderCreateWithNSData([NSData dataWithContentsOfFile:[NSFileManager.defaultManager stringWithFileSystemRepresentation:(name) length:strlen(name)]])
-#define CGDataProviderCopyData(p) ((__bridge_retained CFDataRef)CGDataProviderCopyNSData(p))
-// Core Graphics' own declaration takes the colors as an NSArray; apps also pass a CFArray.
-static inline __attribute__((overloadable)) CF_RETURNS_RETAINED CGGradientRef CGGradientCreateWithColors(CGColorSpaceRef space, CFArrayRef colors, const CGFloat *locations) {
-  return CGGradientCreateWithColors(space, (__bridge NSArray *)colors, locations);
-}
-#endif
 #pragma clang arc_cf_code_audited begin
 /// Takes the names below, or any ICU transform.
 CF_EXPORT Boolean CFStringTransform(CFMutableStringRef s, CFRange *range, CFStringRef transform, Boolean reverse);
@@ -400,3 +395,24 @@ CF_EXPORT CFStringRef CFURLCreateStringByReplacingPercentEscapesUsingEncoding(CF
 #include <CoreFoundation/CFSocket.h>
 #include <CoreFoundation/CFStream.h>
 #endif  // SIM_SWIFT_CORE_FOUNDATION
+#endif
+
+// Core Graphics functions that take CF types. CoreGraphics.h itself only knows Foundation, so when Clang builds Foundation as a
+// module, with this header in it, they can't be a part of it.
+#if __has_feature(modules)
+#define SIM_IN_FOUNDATION __building_module(Foundation)
+#else
+#define SIM_IN_FOUNDATION 0
+#endif
+#if defined(__OBJC__) && !defined(SIM_SWIFT_CORE_FOUNDATION) && !SIM_IN_FOUNDATION && !defined(SIM_CORE_FOUNDATION_GRAPHICS)
+#define SIM_CORE_FOUNDATION_GRAPHICS
+#import <CoreGraphics/CoreGraphics.h>
+#define CGDataProviderCreateWithCFData(d) CGDataProviderCreateWithNSData((__bridge NSData *)(CFDataRef)(d))
+#define CGDataProviderCreateWithURL(u) CGDataProviderCreateWithNSData([NSData dataWithContentsOfURL:(__bridge NSURL *)(CFURLRef)(u)])
+#define CGDataProviderCreateWithFilename(name) CGDataProviderCreateWithNSData([NSData dataWithContentsOfFile:[NSFileManager.defaultManager stringWithFileSystemRepresentation:(name) length:strlen(name)]])
+#define CGDataProviderCopyData(p) ((__bridge_retained CFDataRef)CGDataProviderCopyNSData(p))
+// Core Graphics' own declaration takes the colors as an NSArray; apps also pass a CFArray.
+static inline __attribute__((overloadable)) CF_RETURNS_RETAINED CGGradientRef CGGradientCreateWithColors(CGColorSpaceRef space, CFArrayRef colors, const CGFloat *locations) {
+  return CGGradientCreateWithColors(space, (__bridge NSArray *)colors, locations);
+}
+#endif

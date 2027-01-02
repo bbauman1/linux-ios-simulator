@@ -345,9 +345,7 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
       [self addSubview:_glass];
     }
     if (image) {
-      // Bars tint every picture that doesn't ask to keep its colours.
-      if (image.renderingMode == UIImageRenderingModeAutomatic && !image.symbolImage) image = [image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
-      _image = [[UIImageView alloc] initWithImage:image];
+      _image = [[UIImageView alloc] initWithImage:SIMTinted(image)];
       _image.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:17 weight:back ? UIImageSymbolWeightSemibold : done ? UIImageSymbolWeightSemibold : UIImageSymbolWeightMedium scale:UIImageSymbolScaleLarge];
       _image.contentMode = UIViewContentModeCenter;
       [self addSubview:_image];
@@ -1619,7 +1617,7 @@ static const char kAsksForTools;
     return;
   }
   a = a && from && to && self.view.window && UIView.areAnimationsEnabled;
-  id<UINavigationControllerDelegate> del = self.delegate;
+  id<UINavigationControllerDelegate> del = _delegate;
   if (to && [del respondsToSelector:@selector(navigationController:willShowViewController:animated:)]) [del navigationController:self willShowViewController:to animated:a];
   SIMPageTransition *x = nil;
   NSArray *before = _settled;
@@ -1913,7 +1911,7 @@ static const char kAsksForTools;
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g {
   CGPoint v = [_edge velocityInView:self.view];
   // An app with its own animations brings its own gesture too.
-  if ([self.delegate respondsToSelector:@selector(navigationController:animationControllerForOperation:fromViewController:toViewController:)]) return NO;
+  if ([_delegate respondsToSelector:@selector(navigationController:animationControllerForOperation:fromViewController:toViewController:)]) return NO;
   if ([SIMZoom zoomFor:self.topViewController]) return NO;
   return [self.view simTrailing:v.x] > fabs(v.y) && !_navigationBarHidden && !self.topViewController.navigationItem.hidesBackButton;
 }

@@ -37,7 +37,7 @@ open class NCWidgetController: NSObject, @unchecked Sendable {
   open func setHasContent(_ a: Bool, forWidgetWithBundleIdentifier: String) {  }
   public static func `default`() -> NCWidgetController { NCWidgetController() }
 }
-open class NCWidgetSearchViewController: UIViewController {
+@preconcurrency @MainActor open class NCWidgetSearchViewController: UIViewController {
   open weak var delegate: (any NCWidgetSearchViewDelegate)? = nil
   open var searchDescription: String? = nil
   open var searchResultsPlaceholderString: String? = nil
@@ -54,7 +54,7 @@ extension NCWidgetSearchViewDelegate {
   public func widgetSearch(_ a: NCWidgetSearchViewController, resultSelected: Any) {  }
   public func widgetSearchTermCleared(_ a: NCWidgetSearchViewController) {  }
 }
-open class NCWidgetListViewController: UIViewController {
+@preconcurrency @MainActor open class NCWidgetListViewController: UIViewController {
   open weak var delegate: (any NCWidgetListViewDelegate)? = nil
   open var contents: [Any] = []
   open var minimumVisibleRowCount: Int = 0

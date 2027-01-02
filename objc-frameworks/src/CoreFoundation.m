@@ -34,15 +34,16 @@ CFIndex CFGetRetainCount(CFTypeRef o) { return [(id)o retainCount]; }
 Boolean CFEqual(CFTypeRef a, CFTypeRef b) { return a == b || [(id)a isEqual:(id)b]; }
 CFHashCode CFHash(CFTypeRef o) { return [(id)o hash]; }
 CFStringRef CFCopyDescription(CFTypeRef o) { return (CFStringRef)[[(id)o description] copy]; }
-enum { TypeOther = 1, TypeString, TypeData, TypeArray, TypeDictionary, TypeNumber, TypeUUID, TypeBoolean };
+enum { TypeOther = 1, TypeString, TypeData, TypeArray, TypeDictionary, TypeNumber, TypeBoolean, TypeUUID = 38 };
 @interface NSObject (SIMTypeID)
 - (unsigned long)sim_cfTypeID;  // Core Graphics objects have it (uikit/src/SIMBridge.h)
 @end
 CFTypeID CFGetTypeID(CFTypeRef ref) {
   id o = (id)ref;
   if (o == (id)kCFBooleanTrue || o == (id)kCFBooleanFalse) return TypeBoolean;
-  Class classes[] = {NSString.class, NSData.class, NSArray.class, NSDictionary.class, NSNumber.class, NSUUID.class};
-  for (int i = 0; i < 6; i++) if ([o isKindOfClass:classes[i]]) return TypeString + i;
+  Class classes[] = {NSString.class, NSData.class, NSArray.class, NSDictionary.class, NSNumber.class};
+  for (int i = 0; i < 5; i++) if ([o isKindOfClass:classes[i]]) return TypeString + i;
+  if ([o isKindOfClass:NSUUID.class]) return TypeUUID;
   return [o respondsToSelector:@selector(sim_cfTypeID)] ? [o sim_cfTypeID] : TypeOther;
 }
 CFTypeID CFStringGetTypeID(void) { return TypeString; }
@@ -50,8 +51,8 @@ CFTypeID CFDataGetTypeID(void) { return TypeData; }
 CFTypeID CFArrayGetTypeID(void) { return TypeArray; }
 CFTypeID CFDictionaryGetTypeID(void) { return TypeDictionary; }
 CFTypeID CFNumberGetTypeID(void) { return TypeNumber; }
-CFTypeID CFUUIDGetTypeID(void) { return TypeUUID; }
 CFTypeID CFBooleanGetTypeID(void) { return TypeBoolean; }
+CFTypeID CFUUIDGetTypeID(void) { return TypeUUID; }
 CFAbsoluteTime CFAbsoluteTimeGetCurrent(void) { return NSDate.timeIntervalSinceReferenceDate; }
 
 #pragma mark Strings and data

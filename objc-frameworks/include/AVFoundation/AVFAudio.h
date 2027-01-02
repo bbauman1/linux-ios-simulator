@@ -10,6 +10,12 @@ typedef int64_t AVAudioFramePosition;
 typedef NSUInteger AVAudioNodeBus;
 typedef NS_ENUM(NSUInteger, AVAudioCommonFormat) { AVAudioOtherFormat = 0, AVAudioPCMFormatFloat32 = 1, AVAudioPCMFormatFloat64 = 2, AVAudioPCMFormatInt16 = 3, AVAudioPCMFormatInt32 = 4 };
 
+#ifdef __swift__
+/// In a header that Swift reads, this is the class that Swift knows. It answers to the same messages, so Objective-C takes one for its own.
+__attribute__((external_source_symbol(language="Swift", defined_in="AVFoundation", generated_declaration), objc_runtime_name("_TtC12AVFoundation13AVAudioFormat")))
+@interface AVAudioFormat : NSObject
+@end
+#else
 @interface AVAudioFormat : NSObject <NSCopying>
 - (nullable instancetype)initWithCommonFormat:(AVAudioCommonFormat)format sampleRate:(double)sampleRate channels:(AVAudioChannelCount)channels interleaved:(BOOL)interleaved;
 - (nullable instancetype)initStandardFormatWithSampleRate:(double)sampleRate channels:(AVAudioChannelCount)channels;
@@ -24,6 +30,7 @@ typedef NS_ENUM(NSUInteger, AVAudioCommonFormat) { AVAudioOtherFormat = 0, AVAud
 @property(nonatomic, readonly) const AudioStreamBasicDescription *streamDescription NS_RETURNS_INNER_POINTER;
 @property(nonatomic, readonly) NSDictionary<NSString *, id> *settings;
 @end
+#endif
 
 @interface AVAudioBuffer : NSObject
 @property(nonatomic, readonly) AVAudioFormat *format;

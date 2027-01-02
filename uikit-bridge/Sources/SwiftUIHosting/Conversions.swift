@@ -190,12 +190,25 @@ extension ProjectionTransform {
         (m31, m32, m33) = (m.m41, m.m42, m.m44)
     }
 }
+extension EdgeInsets {
+    public init(_ insets: NSDirectionalEdgeInsets) { self.init(top: insets.top, leading: insets.leading, bottom: insets.bottom, trailing: insets.trailing) }
+}
+extension NSDirectionalEdgeInsets {
+    public init(_ insets: EdgeInsets) { self.init(top: insets.top, leading: insets.leading, bottom: insets.bottom, trailing: insets.trailing) }
+}
 extension Text.LineStyle {
     /// Nil for no line at all.
     public init?(nsUnderlineStyle style: NSUnderlineStyle) {
         let patterns: [Int: Pattern] = [0x100: .dot, 0x200: .dash, 0x300: .dashDot, 0x400: .dashDotDot]
         guard style.rawValue != 0 else { return nil }
         self.init(pattern: patterns[style.rawValue & 0x700] ?? .solid)
+    }
+}
+extension NSUnderlineStyle {
+    /// A single line with the pattern
+    public init(_ style: Text.LineStyle) {
+        let patterns: [Text.LineStyle.Pattern: Int] = [.dot: 0x100, .dash: 0x200, .dashDot: 0x300, .dashDotDot: 0x400]
+        self.init(rawValue: 1 | (patterns[style._pattern] ?? 0))
     }
 }
 extension UserInterfaceSizeClass {

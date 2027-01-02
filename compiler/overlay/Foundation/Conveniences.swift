@@ -58,6 +58,7 @@ extension Timer {
   }
 }
 
+extension NumberFormatter.Behavior { public static var `default`: Self { Self(rawValue: 0)! } }
 extension DateFormatter {
   @objc(setLocalizedDateFormatFromTemplate:) public func setLocalizedDateFormatFromTemplate(_ template: String) {
     dateFormat = DateFormatter.dateFormat(fromTemplate: template, options: 0, locale: locale) ?? template
@@ -134,6 +135,19 @@ extension JSONEncoder.DateEncodingStrategy {
   }
 }
 
+// Swift adds `error: ()` to these, because the old ones without an error have the same labels.
+extension NSDictionary {
+  public convenience init(contentsOf url: URL, error: ()) throws {
+    guard let all = try PropertyListSerialization.propertyList(from: Data(contentsOf: url), format: nil) as? [AnyHashable: Any] else { throw CocoaError(.propertyListReadCorrupt) }
+    self.init(dictionary: all)
+  }
+}
+extension NSArray {
+  public convenience init(contentsOf url: URL, error: ()) throws {
+    guard let all = try PropertyListSerialization.propertyList(from: Data(contentsOf: url), format: nil) as? [Any] else { throw CocoaError(.propertyListReadCorrupt) }
+    self.init(array: all)
+  }
+}
 extension NSOrderedSet {
   public func sortedArray(using descriptors: [NSSortDescriptor]) -> [Any] { sortedArray(usingDescriptors: descriptors) }
 }

@@ -114,7 +114,7 @@ extension NSCoder {
   @_disfavoredOverload public func decodeCGSize(forKey key: String) -> CGSize { (self as? NSKeyedUnarchiver)?.decodeSize(forKey: key) ?? .zero }
   @_disfavoredOverload public func decodeCGRect(forKey key: String) -> CGRect { (self as? NSKeyedUnarchiver)?.decodeRect(forKey: key) ?? .zero }
   public func decodeTopLevelObject<T: NSObject & NSCoding>(of kind: T.Type, forKey key: String) throws -> T? { let value = decodeObject(of: kind, forKey: key); if let error { throw error }; return value }
-  public func decodeTopLevelObject(of classes: [AnyClass], forKey key: String) throws -> Any? { let value = decodeObject(of: classes, forKey: key); if let error { throw error }; return value }
+  public func decodeTopLevelObject(of classes: [AnyClass]?, forKey key: String) throws -> Any? { let value = decodeObject(of: classes, forKey: key); if let error { throw error }; return value }
 }
 extension NSExceptionName {
   public static let invalidArchiveOperationException = Self(rawValue: "NSInvalidArchiveOperationException"), invalidUnarchiveOperationException = Self(rawValue: "NSInvalidUnarchiveOperationException")

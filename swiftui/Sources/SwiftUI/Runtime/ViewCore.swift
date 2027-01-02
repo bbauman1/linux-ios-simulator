@@ -107,8 +107,8 @@ final class ConditionalNode<A: View, B: View>: Node {
 public struct AnyView: View, PrimitiveView {
     public typealias Body = Never
     let view: any View
-    public init<V: View>(_ view: V) { self.view = (view as? AnyView)?.view ?? view }
-    public init(erasing view: some View) { self.init(view) }
+    nonisolated public init<V: View>(_ view: V) { self.view = (view as? AnyView)?.view ?? view }
+    nonisolated public init(erasing view: some View) { self.init(view) }
     /// Nil if the value isn't a view.
     public init?(_fromValue value: Any) {
         guard let view = value as? any View else { return nil }
