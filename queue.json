@@ -156,6 +156,14 @@
    "title": "Toolbar buttons can be aimed straight at a web view",
    "body": "`UIBarButtonItem(barButtonSystemItem: .refresh, target: webView, action: #selector(webView.reload))` is a common way to make a browser's toolbar. tapsim ended the app when the button was tapped. The actions reload, reloadFromOrigin, goBack, goForward and stopLoading can now be called by name.\n\nFound by tapping through the apps of the README with the public release (Hacking with Swift, project 4).",
    "since": 1798885054.8565745
+  },
+  {
+   "pr": 1000388,
+   "branch": "sound/oneplay",
+   "sha": "b7ec98876a890ae8bd747571229c3b66b4a70da0",
+   "title": "MP3s read piece by piece are heard, and what a player for home music servers needs",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc91BxMwV22xHcQV7cGBuLyd3)_\n\nFound with OnePlay, an open source player for home music servers. It now builds unedited, loads its demo library, plays a song that can be heard, and answers the lock screen's buttons.\n\n- **MP3 and AAC files read with `ExtAudioFileRead` were silent.** Their packets now go through the decoder, for files opened by address or through callbacks. A jump gives the same samples as reading from the start.\n- **Pages that an app serves itself** (`WKURLSchemeHandler`) can use `crypto.randomUUID` and the like, see their own scheme in `location.protocol`, and have no service workers, as in WebKit.\n- **Scenes in Info.plist without a name** use their delegate and storyboard.\n- **With the compiler for Objective-C:** `$1` in the new text of a regular expression is filled in, and `FileHandle` fails with the same errors as on iOS.\n- **Audio sessions** keep more wishes (echo cancellation, microphone direction, spatial sound and others) instead of failing.\n- **Core Media's times:** the checks such as `CMTIME_IS_VALID`, moving times between ranges, and dictionaries work. They only had their names before.\n\nTests: AudioToolbox (MP3 and M4A, read and jumped through), TimeFunctionsTests, WebSchemeTests, EngineTests, the storyboard test, and the Objective-C route's text and file tests.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rjhoAcgCgt1VJWYyw",
+   "since": 1798885608.6412768
   }
  ],
  "refused": {
@@ -182,8 +190,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798885598.5252368,
-  "beat": 1798885598.5252368
+  "since": 1798885610.7430615,
+  "beat": 1798885610.743062
  },
  "limit": 8,
  "runs": [
@@ -529,7 +537,7 @@
   1000343,
   1000380
  ],
- "last": 1000387,
+ "last": 1000388,
  "pulls": {
   "1000049": 548,
   "1000054": 549,
