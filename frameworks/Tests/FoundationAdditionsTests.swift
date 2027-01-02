@@ -119,6 +119,16 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     #endif
     var before: NSString?
     check(Scanner(string: "ab<c").scanUpTo("<", into: &before), "scan up to"); same(before, "ab", "text before")
+    let loose = Data("\u{FEFF}// a\n{name: 'it\\'s \"so\"', /* b */ $n: [+.5, 5., 0x1F, -2e3, true, null,], \"url\": 'https://a/b',}".utf8)
+    #if SIM_OBJC_RUNTIME
+    let read = try! JSONSerialization.jsonObject(with: loose, options: .json5Allowed) as! NSDictionary
+    same(read, ["name": "it's \"so\"", "$n": [0.5, 5, 31, -2000, true, NSNull()] as [Any], "url": "https://a/b"] as NSDictionary, "loose JSON")
+    same(try! JSONSerialization.jsonObject(with: Data("a: 1".utf8), options: [.json5Allowed, .topLevelDictionaryAssumed]) as! NSDictionary, ["a": 1], "without braces")
+    check((try? JSONSerialization.jsonObject(with: Data("[oops]".utf8), options: .json5Allowed)) == nil, "what isn't JSON in any way")
+    #else
+    check((try? JSONSerialization.jsonObject(with: loose, options: .json5Allowed)) == nil, "loose JSON needs the Objective-C route")
+    #endif
+    check((try? JSONSerialization.jsonObject(with: loose)) == nil, "loose JSON only if asked")
     let long = Scanner(string: " 18446744073709551615 x"); var number: UInt64 = 0; check(long.scanUnsignedLongLong(&number) && number == .max, "a long number"); check(!long.scanUnsignedLongLong(&number), "no number")
     check(NSBundleResourceRequest(tags: ["level"]).tags == ["level"], "on-demand resources")
     let scanned = Scanner(string: "12ab"); var digits: NSString?; check(scanned.scanCharacters(from: .decimalDigits, into: &digits), "scan characters"); same(digits, "12", "the digits"); check(!scanned.scanUpToCharacters(from: .letters, into: &digits), "nothing before the letters")
