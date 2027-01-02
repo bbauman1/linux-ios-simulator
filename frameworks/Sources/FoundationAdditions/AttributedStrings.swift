@@ -43,9 +43,6 @@ extension AttributedString {
 }
 // With the attributes of one scope, such as \.uiKit, or an app's own, whose attributes have their own names and values.
 // UIKit's and Foundation's always stay too.
-@_silgen_name("swift_reflectionMirror_recursiveCount") private func fieldCount(_ type: Any.Type) -> Int
-@_silgen_name("swift_reflectionMirror_recursiveChildMetadata")
-private func fieldType(_ type: Any.Type, index: Int, fieldMetadata: UnsafeMutableRawPointer) -> Any.Type
 private enum OwnKeys {
   private static let lock = NSLock()
   nonisolated(unsafe) private static var known = [ObjectIdentifier: [any AttributedStringKey.Type]]()
@@ -58,9 +55,8 @@ private enum OwnKeys {
     if let keys = known[ObjectIdentifier(scope)] { return keys }
     var keys = [any AttributedStringKey.Type]()
     for i in 0..<fieldCount(scope) {
-      let about = UnsafeMutableRawPointer.allocate(byteCount: 64, alignment: 16); defer { about.deallocate() }
-      about.initializeMemory(as: UInt8.self, repeating: 0, count: 64)
-      let type = fieldType(scope, index: i, fieldMetadata: about)
+      var info = FieldInfo(); defer { info.release?(info.name) }
+      let type = fieldType(scope, index: i, fieldMetadata: &info)
       if let key = type as? any AttributedStringKey.Type { keys.append(key) }
       else if let inner = type as? any AttributeScope.Type { keys += find(inner) }
     }
