@@ -51,6 +51,9 @@ public struct BuildRule: Codable, Sendable {
 enum MetalTools {
     private struct Shaders: Codable { var sources: [String], options: [String] }
 
+    /// Scripts that give the tool's place on a Mac find the one in PATH instead.
+    static func findable(_ script: String) -> String { script.replacingOccurrences(of: "/usr/bin/xcrun", with: "xcrun") }
+
     /// The command that compiles the library, or nil when nothing is left to do.
     static func command(_ words: [String], compiler: [String], directory: String) throws -> [String]? {
         var words = words[...]

@@ -22,7 +22,7 @@ import Testing
       R2 = {isa = PBXBuildRule; compilerSpec = com.apple.compilers.proxy.script; filePatterns = "*.ci.metal"; fileType = pattern.proxy; inputFiles = ();
             outputFiles = ("$(DERIVED_FILE_DIR)/$(INPUT_FILE_BASE).air"); script = "xcrun metal -c $MTL_HEADER_SEARCH_PATHS -fcikernel \"${INPUT_FILE_PATH}\" -o \"${SCRIPT_OUTPUT_FILE_0}\"\n"; };
       R3 = {isa = PBXBuildRule; compilerSpec = com.apple.compilers.proxy.script; filePatterns = "*.ci.air"; fileType = pattern.proxy; inputFiles = ();
-            outputFiles = ("$(METAL_LIBRARY_OUTPUT_DIR)/$(INPUT_FILE_BASE).metallib"); script = "xcrun metallib -cikernel \"${INPUT_FILE_PATH}\" -o \"${SCRIPT_OUTPUT_FILE_0}\"\n"; };
+            outputFiles = ("$(METAL_LIBRARY_OUTPUT_DIR)/$(INPUT_FILE_BASE).metallib"); script = "/usr/bin/xcrun metallib -cikernel \"${INPUT_FILE_PATH}\" -o \"${SCRIPT_OUTPUT_FILE_0}\"\n"; };
       R4 = {isa = PBXBuildRule; compilerSpec = com.apple.compilers.proxy.script; filePatterns = "*.plist"; fileType = pattern.proxy; inputFiles = ();
             outputFiles = ("$(DERIVED_FILE_DIR)/x"); script = "plutil -lint \"$INPUT_FILE_PATH\""; };
       T = {isa = PBXNativeTarget; name = Rules; productType = "com.apple.product-type.application"; buildConfigurationList = L; buildPhases = (S); buildRules = (R1, R2, R3, R4); dependencies = (); };
@@ -53,6 +53,9 @@ import Testing
         #expect(library.inputs.contains(air) && library.outputs.contains { $0.hasSuffix("/Rules.app/Warm.ci.metallib") })
         #expect(try task("Compile Metal shaders of Rules").command.last == folder + "/Plain.metal")
         #expect(plan.diagnostics.contains { $0.message.contains("the build rule for *.plist was not run; it uses plutil") })
+
+        let last = library.command, place = try #require(last.firstIndex(of: "--spec")).advanced(by: 1)
+        #expect(try String(contentsOfFile: last[place].replacingOccurrences(of: ".json", with: ".sh"), encoding: .utf8).hasPrefix("xcrun metallib"))
 
         // The first script, as the build runs it
         let command = words.command, spec = try #require(command.firstIndex(of: "--spec")).advanced(by: 1)

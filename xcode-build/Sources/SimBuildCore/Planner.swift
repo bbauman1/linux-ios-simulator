@@ -1728,7 +1728,7 @@ public final class Planner {
             let path = waiting.removeFirst()
             guard let rule = rules.first(where: { $0.matches(path) }) else { continue }
             let outputs = rule.outputs(for: path, settings), base = layout.intermediates.appending(path: "Rules/\(path.lastPathComponent)-\(stableHash(Data(path.utf8)).prefix(8))")
-            let script = try write(rule.script + "\n", base + ".sh")
+            let script = try write(MetalTools.findable(rule.script) + "\n", base + ".sh")
             let inputs = rule.inputs.map { absolute(settings.expand($0), relativeTo: root) }
             var own = environment.merging(BuildRule.environment(for: path)) { $1 }
             own["SCRIPT_INPUT_FILE_COUNT"] = String(inputs.count)
@@ -1788,7 +1788,7 @@ public final class Planner {
             default: break
             }
             let base = layout.intermediates.appending(path: "Scripts/script-\(index)")
-            let script = try write(phase.script + "\n", base + ".sh")
+            let script = try write(MetalTools.findable(phase.script) + "\n", base + ".sh")
             var environment = scriptEnvironment(settings)
             environment["SCRIPT_INPUT_FILE_COUNT"] = String(phase.inputs.count)
             environment["SCRIPT_OUTPUT_FILE_COUNT"] = String(phase.outputs.count)
