@@ -136,6 +136,14 @@
    "title": "Sampled instruments, gliding parameters, and Audio Toolbox for Objective-C",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc91BxMwV22xHcQV7cGBuLyd3)_\n\nThree gaps that kept sound apps from working, and what the first apps that use them still missed.\n\n**Sampled instruments.** `AVAudioUnitSampler` and the sampler audio unit play SoundFont 2 and DLS banks: keys, velocities, loops, envelopes, filters, pitch and modulation. Nine instruments were compared with FluidSynth and match.\n\n**Gliding parameters.** `scheduleParameterBlock` and scheduled ramps of audio units move a parameter over time, to the sample.\n\n**Audio Toolbox for Objective-C, C and C++.** It existed only in Swift. Now about 200 functions, their structures and some 1,300 constants can be called from .m, .c, .cpp and .mm files: queues, files, streams, converters, audio units, graphs, sequences, system sounds, and the old C audio session. `compiler/overlay/c-functions.py` writes the header and the wrappers from the Swift module, so they stay in step. Accelerate's signal functions (vDSP) come the same way, 631 of them.\n\nWhat old sound libraries also need:\n- `CFReadStream` and `CFHTTPMessage` load over HTTP, `CFRunLoopRun`, `CFRunLoopStop` and run loop timers work in C, and blocks queued from a block no longer wait.\n- M4A with AAC or Apple Lossless in `AudioFile` and `AudioFileStream`. `AudioConverter` accepts a magic cookie; it was refused before.\n- Apps that are all Objective-C link, and a static library from a neighboring project is found by its name.\n\nAlso fixed:\n- A build that has nothing to build, such as a project with only a Mac app, ended as a success without a word. It fails now and says why.\n- `scripts/get-objc-compiler.sh` failed when it ran again after the path of the C compiler had changed.\n- Swift 4 names: `UISegmentedControlNoSegment`, `setCategory(_:with:)`, `setActive(_:with:)`.\n\nStreamingKit's example app (Objective-C) builds without changes and is heard playing MP3 over HTTP, an Icecast stream, its own M4A file and WAVE over HTTP, against a local server.\n\nTests: sound banks 42, engine 1449, audio units 965, streams 411, `audio_toolbox.m` 105 and `c_streams.m` 13, all pass.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rjhoAcgCgt1VJWYyw",
    "since": 1798861934.5531492
+  },
+  {
+   "pr": 1000292,
+   "branch": "glass/tilted",
+   "sha": "9852faa121fe92c5c8c6cb76e616e0902507bdde",
+   "title": "Tilted glass, own views on glass in bars, and mesh gradients as on iOS",
+   "body": "## What changes\n- **Glass tilted in space** (SwiftUI `rotation3DEffect`, `projectionEffect`) shows the page behind it. It was flat gray before.\n- **An app's own views in navigation bars** are on glass in the iOS 27 look. They share it with the icons beside them, and stand where they stand on iOS 27.2 (measured with a probe).\n- **Mesh gradients** blend from row to row as on an iPhone. They no longer go past a color, which drew a pink band in an app.\n- **3D charts**: colors by height belong to places in the box, and the axes are always called X, Y and Z.\n- **Previews** may declare variables and return UIKit views without type annotations. `addrinfo`'s initializer has Apple's order.\n- New test pages: `tilted`, `controls-on-glass`, `hero-under`, `own-views` (app 14) and `lone-spacers` (app 18).\n\n## Checked\n- Renderer, UIKit (iOS 18 and 27), SwiftUI, Charts, Darwin and preview tests pass.\n- Seen next to Apple's pictures: the 3D chart, and the gradient (within half a percent at 12 places).\n- Two more iOS 26 style apps open unedited.\n\nNot measured yet: own views in toolbars, and the new test pages.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
+   "since": 1798862035.4167464
   }
  ],
  "refused": {
@@ -162,8 +170,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798862035.3190334,
-  "beat": 1798862035.3190334
+  "since": 1798862038.011429,
+  "beat": 1798862038.0114293
  },
  "limit": 8,
  "runs": [
@@ -515,7 +523,7 @@
   1000276,
   1000279
  ],
- "last": 1000291,
+ "last": 1000292,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
