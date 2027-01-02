@@ -1,5 +1,6 @@
 // Headless UIKit tests. Usage: uikit_tests [output folder for screenshots] [iphone16]
 // With iphone16 it only takes the test apps' screenshots, on iOS 18.
+#import <objc/runtime.h>
 #import "../src/SIMHostPrivate.h"
 #import "../src/UICollectionViewPrivate.h"
 #import <SIMHost.h>
@@ -1615,6 +1616,19 @@ static void TestEffects(void) {
   CHECK(Read(back, SR_GLASS) == SR_GLASS_NONE && Read(back, SR_MATERIAL) > 0);
   v.effect = nil;
   CHECK(Read(back, SR_MATERIAL) == 0);
+}
+static int goneTextViews, goneOthers;
+@interface UITextView (Gone) - (void)swappedDealloc; @end
+@implementation UITextView (Gone)
+- (void)swappedDealloc { if ([self isKindOfClass:UITextView.class]) goneTextViews++; else goneOthers++; [self swappedDealloc]; }
+@end
+// A placeholder library does this to text views. Other views must not notice.
+static void TestExchangedDealloc(void) {
+  Method own = class_getInstanceMethod(UITextView.class, NSSelectorFromString(@"dealloc")), other = class_getInstanceMethod(UITextView.class, @selector(swappedDealloc));
+  method_exchangeImplementations(own, other);
+  @autoreleasepool { [UITextView new]; [UIScrollView new]; [UILabel new]; [UIViewController new]; }
+  method_exchangeImplementations(own, other);
+  CHECK(goneTextViews == 1 && goneOthers == 0);
 }
 static void TestButtons(void) {
   UIView *root = FreshRoot();
@@ -11668,7 +11682,8 @@ int main(int argc, char **argv) {
     TestPresenting(dir);
     TestControls();
     TestFlow();
-    TestButtons();
+    TestExchangedDealloc();
+  TestButtons();
     TestEffects();
     TestDrawnUnseen(); TestBundles(dir); TestPlainColumns();
     TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestMovingAnimatedLayers(); TestStackInBar(); TestEmptySplitColumn(); TestStoryboardHeights();
