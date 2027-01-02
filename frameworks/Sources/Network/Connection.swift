@@ -629,6 +629,8 @@ public final class NWListener: @unchecked Sendable, CustomDebugStringConvertible
             (queue ?? .main).async { [self] in newConnectionHandler?(connection) }
         }
     }
+    /// Cancels, and returns once the socket is closed, so that the port is free again.
+    func end() async { cancel(); await withCheckedContinuation { done in work.async { done.resume() } } }
     public func cancel() {
         work.async { [self] in
             watch?.close(); watch = nil

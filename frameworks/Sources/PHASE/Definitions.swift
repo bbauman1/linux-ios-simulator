@@ -11,7 +11,7 @@ open class PHASEContainerNodeDefinition: PHASESoundEventNodeDefinition, @uncheck
   public init() { super.init(nil) }
   public init(identifier: String) { super.init(identifier) }
   public required init(_new: Void) { super.init(nil) }
-  open class func new() -> Self { Self(_new: ()) }
+  open /*override*/ class func new() -> Self { Self(_new: ()) }
   open func addSubtree(_ subtree: PHASESoundEventNodeDefinition) { children.append(subtree) }
 }
 open class PHASESwitchNodeDefinition: PHASESoundEventNodeDefinition, @unchecked Sendable {
