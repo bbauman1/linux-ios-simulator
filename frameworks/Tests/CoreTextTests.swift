@@ -33,6 +33,7 @@ func near(_ a: Double, _ b: Double, _ tolerance: Double, _ name: String) { check
         var twice = CGAffineTransform(scaleX: 2, y: 2)
         near(Double(CTFontCreatePathForGlyph(bold, glyphs[0], &twice)!.boundingBoxOfPath.height), Double(box.height) * 2, 0.1, "path with a matrix")
         var space: [CGGlyph] = [0]; _ = CTFontGetGlyphsForCharacters(bold, [32], &space, 1); check(CTFontCreatePathForGlyph(bold, space[0], nil) == nil, "a space has no path")
+        let known = CTFontCopyCharacterSet(bold) as CharacterSet; check(known.contains("H") && known.contains("é") && known.contains(" ") && !known.contains("\u{E123}") && !known.contains("\u{2A6DE}"), "the characters of a font")
         let bigger = CTFontCreateCopyWithAttributes(bold, 24, nil, nil)
         same(CTFontGetSize(bigger), 24, "copy"); check(CTFontGetSymbolicTraits(bigger).contains(.traitBold), "copy stays bold")
         check(CTFontGetSymbolicTraits(CTFontCreateForString(system, "\u{1F600}" as CFString, CFRange(location: 0, length: 2))).contains(.traitColorGlyphs), "font for emoji")

@@ -627,7 +627,22 @@ extension CTAdaptiveImageProviding {
 }
 public func CTFontCopyDefaultCascadeListForLanguages(_ a: CTFont, _ b: CFArray?) -> CFArray? { _idle(); return nil }
 public func CTFontCopyLocalizedName(_ a: CTFont, _ b: CFString, _ c: UnsafeMutablePointer<Unmanaged<CFString>?>?) -> CFString? { _idle(); return nil }
-public func CTFontCopyCharacterSet(_ a: CTFont) -> CFCharacterSet { _missing("CTFontCopyCharacterSet") }
+public func CTFontCopyCharacterSet(_ a: CTFont) -> CFCharacterSet {
+  let set = NSMutableCharacterSet(); var units = [UniChar](repeating: 0, count: 0x10000), glyphs = [CGGlyph](repeating: 0, count: 0x10000)
+  for plane in [UInt32(0), 1, 2] {
+    // One code point each: 65,536 units of the first plane, and pairs of the others in two halves
+    for half in 0..<(plane == 0 ? 1 : 2) {
+      let count = plane == 0 ? 0x10000 : 0x8000, from = plane << 16 + UInt32(half * count)
+      if plane == 0 { for i in 0..<count { units[i] = UniChar(i) } } else { for i in 0..<count { let v = from + UInt32(i) - 0x10000; units[2 * i] = UniChar(0xD800 + v >> 10); units[2 * i + 1] = UniChar(0xDC00 + v & 0x3FF) } }
+      _ = CTFontGetGlyphsForCharacters(a, units, &glyphs, units.count); var start: Int?
+      for i in 0...count {
+        let has = i < count && (plane > 0 || !(0xD800...0xDFFF).contains(i)) && glyphs[plane == 0 ? i : 2 * i] != 0
+        if has, start == nil { start = i } else if !has, let s = start { set.addCharacters(in: NSRange(location: Int(from) + s, length: i - s)); start = nil }
+      }
+    }
+  }
+  return set
+}
 public func CTFontGetStringEncoding(_ a: CTFont) -> CFStringEncoding { _missing("CTFontGetStringEncoding") }
 public func CTFontCopySupportedLanguages(_ a: CTFont) -> CFArray { _idle(); return NSArray() }
 public func CTFontGetBoundingBox(_ a: CTFont) -> CGRect { _idle(); return .zero }

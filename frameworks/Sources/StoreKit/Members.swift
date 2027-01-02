@@ -73,10 +73,10 @@ extension AppStore {
   public static var ageRatingCode: Int? { nil }
 }
 extension AppTransaction {
-  public var originalPlatform: AppStore.Platform { _missing() }
-  public var storeType: AppTransaction.StoreType { _missing() }
-  public var originalPlatformStringRepresentation: String { "" }
-  public var storeTypeStringRepresentation: String { "" }
+  public var originalPlatform: AppStore.Platform { .iOS }
+  public var storeType: AppTransaction.StoreType { .consumer }
+  public var originalPlatformStringRepresentation: String { "iOS" }
+  public var storeTypeStringRepresentation: String { "consumer" }
   public var revocationDate: Date? { nil }
 }
 extension AdvancedCommerceProduct {
