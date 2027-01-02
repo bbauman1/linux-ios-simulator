@@ -13,6 +13,8 @@ typedef NSString *UIApplicationLaunchOptionsKey NS_TYPED_ENUM;
 UIKIT_EXTERN UIApplicationLaunchOptionsKey const UIApplicationLaunchOptionsURLKey, UIApplicationLaunchOptionsSourceApplicationKey, UIApplicationLaunchOptionsAnnotationKey,
     UIApplicationLaunchOptionsRemoteNotificationKey, UIApplicationLaunchOptionsLocalNotificationKey, UIApplicationLaunchOptionsLocationKey,
     UIApplicationLaunchOptionsUserActivityDictionaryKey, UIApplicationLaunchOptionsUserActivityTypeKey, UIApplicationLaunchOptionsBluetoothCentralsKey, UIApplicationLaunchOptionsBluetoothPeripheralsKey, UIApplicationLaunchOptionsShortcutItemKey;
+typedef NSString *UIApplicationExtensionPointIdentifier NS_TYPED_ENUM NS_SWIFT_NAME(UIApplication.ExtensionPointIdentifier);
+UIKIT_EXTERN UIApplicationExtensionPointIdentifier const UIApplicationKeyboardExtensionPointIdentifier NS_SWIFT_NAME(UIApplicationExtensionPointIdentifier.keyboard);
 typedef NSString *UIApplicationOpenURLOptionsKey NS_TYPED_ENUM;
 UIKIT_EXTERN UIApplicationOpenURLOptionsKey const UIApplicationOpenURLOptionsSourceApplicationKey, UIApplicationOpenURLOptionsAnnotationKey, UIApplicationOpenURLOptionsOpenInPlaceKey;
 typedef NS_ENUM(NSInteger, UIInterfaceOrientation) {
@@ -37,6 +39,8 @@ typedef NS_OPTIONS(NSUInteger, UIInterfaceOrientationMask) {
 - (void)applicationDidEnterBackground:(UIApplication *)application;
 - (void)applicationWillEnterForeground:(UIApplication *)application;
 - (void)applicationWillTerminate:(UIApplication *)application;
+/// Never asked, because there are no keyboards and the like from other apps.
+- (BOOL)application:(UIApplication *)application shouldAllowExtensionPointIdentifier:(UIApplicationExtensionPointIdentifier)extensionPointIdentifier;
 - (UIInterfaceOrientationMask)application:(UIApplication *)application supportedInterfaceOrientationsForWindow:(nullable UIWindow *)window;
 // Not called: nothing opens URLs in the app, sends it pushes or fetches in the background. Registering for pushes fails.
 - (void)applicationDidReceiveMemoryWarning:(UIApplication *)application;

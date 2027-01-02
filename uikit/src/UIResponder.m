@@ -7,6 +7,8 @@
 - (void)setUserActivity:(NSUserActivity *)a { objc_setAssociatedObject(self, @selector(userActivity), a, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 - (void)restoreUserActivityState:(NSUserActivity *)a {}
 - (void)updateUserActivityState:(NSUserActivity *)a {}
+- (UITextInputMode *)textInputMode { return UITextInputMode.currentInputMode; }
+- (NSString *)textInputContextIdentifier { return nil; }
 - (BOOL)canBecomeFirstResponder { return NO; }
 - (BOOL)canResignFirstResponder { return YES; }
 - (BOOL)isFirstResponder { return UIApplication.sharedApplication.simFirstResponder == self; }

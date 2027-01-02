@@ -1,0 +1,14 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+CAEDRMetadata
+ hdr10(minLuminance:maxLuminance:opticalOutputScale:) HDR10MetadataWithMinLuminance:maxLuminance:opticalOutputScale:
+ hlg HLGMetadata
+ isAvailable available
+CAMetalDisplayLink
+ add(to:forMode:) addToRunLoop:forMode:
+ init(metalLayer:) initWithMetalLayer:
+ isPaused paused
+ remove(from:forMode:) removeFromRunLoop:forMode:
+CAMetalDisplayLinkDelegate
+ metalDisplayLink(_:needsUpdate:) metalDisplayLink:needsUpdate:
+CAMetalLayer
+ edrMetadata EDRMetadata

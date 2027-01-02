@@ -24,6 +24,9 @@ Works, each covered by a test that passes:
 - `URLSession` and `URLRequest`, attributed strings with typed keys, regular expressions, measurements, index sets and localized strings
 - Core Data from `../frameworks`, with the compiler's own `@NSManaged` for properties and relationship functions, also from Objective-C
 - CoreLocation, CoreSpotlight, DeviceCheck, SafariServices, StoreKit, UserNotifications and WebKit from Objective-C (`OBJC` in `overlay/build-frameworks.py`, `overlay/objc`)
+- Metal, MetalKit, Model I/O and `CAMetalLayer` from Objective-C, with the same objects as Swift's (`SHARED` in `overlay/build-frameworks.py`, `tests/metal`). They are the
+  Swift modules of `../frameworks`; `overlay/share.py` writes their headers, and `overlay/objc/NAME.names` has Objective-C's names for their members. A member that isn't there
+  is missing in Objective-C only.
 - Many threads at once: messages, new classes, associated objects, observers, network requests, Core Data, drawing and measuring texts
 - `NSMapTable`, `weak` in Objective-C and associated objects with Swift classes that aren't `NSObject`s
 - The test apps, UIKit and SwiftUI, unmodified, each playing every step of its flow. SwiftUI is the source in `../swiftui`, on `uikit/`.

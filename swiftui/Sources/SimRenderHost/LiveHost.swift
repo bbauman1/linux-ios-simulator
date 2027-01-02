@@ -150,7 +150,7 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
                 needsRender = false
                 let tree = host.render(at: time)
                 // The app is in front once its first screen is there.
-                if !hasStarted { hasStarted = true; host.enter(.active) }
+                if !hasStarted { hasStarted = true; host.entersActiveNext() }
                 statusBar.update(host.statusBar)
                 animator.update(tree, animation: host.animation, at: time)
                 if host.isOnlyLooping { loops = true } else { (loops, end) = (false, animator.end) }

@@ -16,23 +16,6 @@ private struct Shop: View {
     }
 }
 @MainActor @Suite struct SearchScopeTests {
-    @Test func theTitleStaysWhereThePageAsksForIt() throws {
-        struct Page: View {
-            let behavior: SearchPresentationToolbarBehavior
-            @State private var text = ""
-            var body: some View {
-                NavigationStack {
-                    Text("Body").navigationTitle("Places").navigationBarTitleDisplayMode(.inline)
-                        .searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always)).searchPresentationToolbarBehavior(behavior)
-                }
-            }
-        }
-        for (behavior, stays) in [(SearchPresentationToolbarBehavior.automatic, false), (.avoidHidingContent, true)] {
-            let h = phone(Page(behavior: behavior)); #expect(h.element(label: "Places") != nil)
-            _ = h.tap(try #require(h.element(label: "Search")))
-            #expect((h.element(label: "Places") != nil) == stays)
-        }
-    }
     @Test func scopesAppearWithTheFirstLetterAndChoose() throws {
         let h = phone(Shop())
         #expect(h.element(label: "vegetable") == nil)

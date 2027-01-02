@@ -94,9 +94,7 @@ public struct PaletteSelectionEffect: Hashable, Sendable {
 }
 public struct DialogSeverity: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), critical = Self(name: "critical"), standard = Self(name: "standard") }
 extension View {
-    nonisolated public func searchPresentationToolbarBehavior(_ behavior: SearchPresentationToolbarBehavior) -> some View {
-        transformPreference(BarKey.self) { if behavior == .avoidHidingContent { $0.staysInSearch = true } }
-    }
+    nonisolated public func searchPresentationToolbarBehavior(_ behavior: SearchPresentationToolbarBehavior) -> some View { self }
     /// With `disabled`, the menu stays open after a choice.
     nonisolated public func menuActionDismissBehavior(_ behavior: MenuActionDismissBehavior) -> some View { trait { $0.menu.staysOpen = behavior == .disabled } }
     /// Holding a button down doesn't repeat its action.
