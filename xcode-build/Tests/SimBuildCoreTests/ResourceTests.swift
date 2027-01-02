@@ -263,6 +263,8 @@ import Testing
 
     @Test func requiredModules() {
         func requires(_ text: String) -> Bool { ImportReport.requires("Darwin", text) }
+        #expect(ImportReport.requires("Darwin", "#if !LAB_PAD\nimport Darwin\n#endif", conditions: ["DEBUG"]) && !ImportReport.requires("Darwin", "#if LAB_PAD && DEBUG\nimport Darwin\n#endif", conditions: ["DEBUG"]))
+        #expect(ImportReport.requires("Darwin", "#if MAC\nimport AppKit\n#else\nimport Darwin\n#endif", conditions: []) && !requires("#if !LAB_PAD\nimport Darwin\n#endif"))
         #expect(requires("import Foundation\nimport Darwin.C\n"))
         #expect(requires("#if os(iOS) || os(macOS)\nimport Darwin\n#else\nimport Glibc\n#endif"))
         #expect(requires("#if os(Linux)\nimport Glibc\n#else\nimport Darwin\n#endif"))

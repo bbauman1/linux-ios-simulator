@@ -426,7 +426,8 @@ public final class Planner {
         let dependencyKeys = closure(of: key)
         if !key.host {
             output.extraModules = dependencyKeys.reduce(into: []) { $0.formUnion(outputs[$1]?.extraModules ?? []) }
-            for name in toolchain.modulePathsWhenImported.keys where !isLinuxPackage(target) && swift.contains(where: { notes.isTrue("needs " + name, about: $0) { ImportReport.requires(name, $0) } || name == "Darwin" && asksTheSystem($0) }) {
+            let active = conditions(settings).sorted(), asked = active.joined(separator: " ")
+            for name in toolchain.modulePathsWhenImported.keys where !isLinuxPackage(target) && swift.contains(where: { notes.isTrue("needs \(name) with \(asked)", about: $0) { ImportReport.requires(name, $0, conditions: Set(active)) } || name == "Darwin" && asksTheSystem($0) }) {
                 output.extraModules.insert(name)
             }
             // Code for UIKit that can also be built on Linux: next to Foundation, which brings Darwin's C library along, it can't have Linux's.
