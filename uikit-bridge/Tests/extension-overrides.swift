@@ -44,6 +44,12 @@ extension Field {
     override public func addTarget(_ target: Any?, action: Selector, for events: UIControl.Event) { super.addTarget(target, action: action, for: events) }
 }
 
+// An initializer like one that UIKit has as a class method
+final class Notebook: UITextView { var pages = [1: "one"]; var isOwn = false }
+extension Notebook {
+    convenience init(usingTextLayoutManager: Bool) { self.init(frame: CGRect(x: 0, y: 0, width: 5, height: 5), textContainer: nil); isOwn = true }
+}
+
 @main struct Test {
     @MainActor static func main() {
         let base = Base(), below = Below(), other = Other(), all: [UIViewController] = [base, below, other]
@@ -63,6 +69,7 @@ extension Field {
         precondition(someone.isKind(of: Typing.self) && !someone.isKind(of: Helper.self))
         precondition((Locale(identifier: "en_US") as NSLocale).localizedString(forCountryCode: "BR") == "Brazil")
         precondition(UIInterpolatingMotionEffect(keyPath: "center.x", type: .tiltAlongVerticalAxis).type == UIInterpolatingMotionEffect.EffectType.tiltAlongVerticalAxis)
+        let notes = Notebook(usingTextLayoutManager: false); precondition(notes.isOwn && notes.pages[1] == "one" && notes.frame.width == 5)
         print("extension-overrides: all passed")
     }
 }

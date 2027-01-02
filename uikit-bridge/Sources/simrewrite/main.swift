@@ -448,6 +448,13 @@ final class Rewriter: SyntaxVisitor {
         if module[path.joined(separator: ".")]?.parent.hasSuffix("NSManagedObject") == true, isUnavailable(n), [[], ["context"]].contains(labels(n.signature.parameterClause)) {
             edits.append((range(n), String(repeating: "\n", count: n.trimmedDescription.filter { $0 == "\n" }.count))); return .skipChildren
         }
+        // An extension may have a convenience initializer like one of UIKit's, which Objective-C has as a class method there:
+        // `textViewUsingTextLayoutManager:`. Here it's an initializer, and Swift would take the app's for an override.
+        if n.attributes.isEmpty, let word = n.modifiers.first(where: { $0.name.text == "convenience" }), !isOverride(n.modifiers),
+           n.parent?.as(MemberBlockItemSyntax.self)?.parent?.parent?.parent?.is(ExtensionDeclSyntax.self) == true {
+            let at = (n.modifiers.first ?? word).positionAfterSkippingLeadingTrivia.utf8Offset
+            edits.append((at..<at, "@_nonoverride "))
+        }
         return .visitChildren
     }
     override func visit(_ n: DeclModifierSyntax) -> SyntaxVisitorContinueKind {
