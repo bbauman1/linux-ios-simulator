@@ -91,7 +91,10 @@ final class Collada {
   private(set) var entries: [String: NSObject] = [:]
 
   static func fits(_ data: Data) -> Bool { String(decoding: data.prefix(4096), as: UTF8.self).contains("COLLADA") }
-  init(_ data: Data, folder: URL) throws {
+  /// What the file is called. Animations without a name have it with a number.
+  private let title: String
+  init(_ data: Data, folder: URL, name: String) throws {
+    title = name
     let reader = TagReader(), parser = XMLParser(data: data); parser.delegate = reader
     guard parser.parse(), reader.open.isEmpty, let root = reader.root, root.name == "COLLADA" else {
       throw NSError(domain: "SCNKitErrorDomain", code: 1, userInfo: [NSLocalizedDescriptionKey: "The COLLADA file is damaged at line \(parser.lineNumber)."])
@@ -400,18 +403,18 @@ final class Collada {
     return Track(times: times, values: values, ways: lists["INTERPOLATION"]?.names ?? [], into: lists["IN_TANGENT"], out: lists["OUT_TANGENT"])
   }
   private func animate(_ scene: SCNScene, _ policy: SCNSceneSource.AnimationImportPolicy) {
-    var moves: [(node: SCNNode, id: String, name: String?, changes: [(step: Int, member: Int?, track: Track)])] = [], weights: [(SCNNode, Int, Track, String?)] = [], end: Float = 0
-    func visit(_ tag: Tag, _ outer: String?) {
-      let name = tag.attributes["id"] ?? tag.attributes["name"] ?? outer
+    var moves: [(node: SCNNode, id: String, name: String?, changes: [(step: Int, member: Int?, track: Track)], outer: [String])] = [], weights: [(SCNNode, Int, Track, String?, [String])] = [], end: Float = 0
+    func visit(_ tag: Tag, _ outer: String?, _ above: [String]) {
+      let name = tag.attributes["id"] ?? tag.attributes["name"] ?? outer, all = above + [tag.attributes["id"], tag.attributes["name"]].compactMap { $0 }
       for c in tag.children {
-        if c.name == "animation" { visit(c, name) }
+        if c.name == "animation" { visit(c, name, all) }
         guard c.name == "channel", let target = c.attributes["target"], let track = c.link("source").flatMap({ ids[$0] }).flatMap(track) else { continue }
         // node/step, node/step.X, node/step(1)(2) or weights(3)
         let halves = target.split(separator: "/", maxSplits: 1).map(String.init); guard let first = halves.first else { continue }
         func numbers(_ s: Substring) -> [Int] { s.split(whereSeparator: { "()".contains($0) }).compactMap { Int($0) } }
         if halves.count == 1 || morphs[first] != nil {
           let open = first.firstIndex(of: "(") ?? first.endIndex, list = String(first[..<open])
-          for node in morphs[list] ?? [] { if let i = numbers(first[open...]).first ?? (halves.count > 1 ? halves[1].firstIndex(of: "(").flatMap { numbers(halves[1][$0...]).first } : nil), i >= 0, i < node.morpher?.targets.count ?? 0 { weights.append((node, i, track, name)); end = max(end, track.times.last!) } }
+          for node in morphs[list] ?? [] { if let i = numbers(first[open...]).first ?? (halves.count > 1 ? halves[1].firstIndex(of: "(").flatMap { numbers(halves[1][$0...]).first } : nil), i >= 0, i < node.morpher?.targets.count ?? 0 { weights.append((node, i, track, name, all)); end = max(end, track.times.last!) } }
           continue
         }
         guard let node = byID[first], let own = steps[ObjectIdentifier(node)] else { continue }
@@ -422,10 +425,10 @@ final class Collada {
         else if tail.hasPrefix("(") { let n = numbers(tail); guard let a = n.first else { continue }; member = n.count > 1 ? n[1] * 4 + a : a }
         if let m = member, m < 0 || m >= own[step].values.count { continue }
         end = max(end, track.times.last!)
-        if let i = moves.firstIndex(where: { $0.node === node }) { moves[i].changes.append((step, member, track)) } else { moves.append((node, first, name, [(step, member, track)])) }
+        if let i = moves.firstIndex(where: { $0.node === node }) { moves[i].changes.append((step, member, track)); moves[i].outer += all } else { moves.append((node, first, name, [(step, member, track)], all)) }
       }
     }
-    for library in root.all("library_animations") { for one in library.all("animation") { visit(one, nil) } }
+    var count = 0; for library in root.all("library_animations") { for one in library.all("animation") { count += 1; visit(one, nil, one.attributes["id"] == nil && one.attributes["name"] == nil ? ["\(title)-\(count)"] : []) } }
     guard end > 0 else { return }
     func times(_ tracks: [Track]) -> [Float] {
       var all = Set(tracks.flatMap(\.times)); all.insert(0); all.insert(end)
@@ -437,10 +440,17 @@ final class Collada {
       let k = CAKeyframeAnimation(keyPath: path); k.keyTimes = at.map { NSNumber(value: $0 / end) }; k.values = values; k.duration = Double(end); return k
     }
     func start(_ node: SCNNode, _ a: CAAnimation, _ name: String) {
-      a.duration = Double(end); a.repeatCount = policy == .play ? 1 : .infinity; a.isRemovedOnCompletion = policy == .play; entries[name] = a
+      a.duration = Double(end); a.repeatCount = policy == .play ? 1 : .infinity; a.isRemovedOnCompletion = policy == .play
       if policy != .doNotPlay { node.addAnimation(a, forKey: name) }
     }
-    for (node, id, name, changes) in moves {
+    // An animation of the file as one that an app takes out and adds to a character. Its paths name the nodes.
+    var wholes: [String: (parts: [CAAnimation], end: Float)] = [:]
+    func also(_ node: SCNNode, _ all: [CAKeyframeAnimation], _ outer: [String], _ last: Float) {
+      guard let name = node.name else { return }
+      let parts = all.map { a in let b = a.copy() as! CAKeyframeAnimation; b.keyPath = "/\(name).\(a.keyPath ?? "")"; return b }
+      for o in Set(outer) { wholes[o, default: ([], 0)].parts += parts; wholes[o]!.end = max(wholes[o]!.end, last) }
+    }
+    for (node, id, name, changes, outer) in moves {
       let own = steps[ObjectIdentifier(node)]!, at = times(changes.map(\.track)); var places: [Any] = [], turns: [Any] = [], sizes: [Any] = [], before: simd_quatf?
       for t in at {
         var now = own
@@ -450,10 +460,14 @@ final class Collada {
         if let b = before, simd_dot(b.vector, q.vector) < 0 { q = simd_quatf(vector: -q.vector) }; before = q
         places.append(SCNVector3(parts.position)); turns.append(SCNVector4(q.vector)); sizes.append(SCNVector3(parts.scale))
       }
-      let group = CAAnimationGroup(); group.animations = [keys("position", at, places), keys("orientation", at, turns), keys("scale", at, sizes)]
+      let group = CAAnimationGroup(), all = [keys("position", at, places), keys("orientation", at, turns), keys("scale", at, sizes)]; group.animations = all; also(node, all, outer, changes.map { $0.track.times.last! }.max()!)
       start(node, group, name ?? id)
     }
-    for (node, i, track, name) in weights { let at = times([track]); start(node, keys("morpher.weights[\(i)]", at, at.map { NSNumber(value: track.value($0).first ?? 0) }), "\(name ?? "weights")-\(i)") }
+    for (node, i, track, name, outer) in weights {
+      let at = times([track]), all = keys("morpher.weights[\(i)]", at, at.map { NSNumber(value: track.value($0).first ?? 0) }); also(node, [all], outer, track.times.last!)
+      start(node, all, "\(name ?? "weights")-\(i)")
+    }
+    for (name, (parts, last)) in wholes { let g = CAAnimationGroup(); g.animations = parts; g.duration = Double(last); g.repeatCount = policy == .play ? 1 : .infinity; if entries[name] == nil || entries[name] is CAAnimation { entries[name] = g } else { entries[name + "-animation"] = g } }
     for (key, value) in [(SCNScene.Attribute.startTime, 0), (.endTime, Double(end))] { scene.setAttribute(value, forKey: key.rawValue) }
   }
 }

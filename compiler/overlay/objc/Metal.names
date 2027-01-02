@@ -1,4 +1,6 @@
 # The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+MTLRenderPassDescriptor
+ setSamplePositions(_:) setSamplePositions:count:
 MTL4Archive
  makeBinaryFunction(descriptor:) newBinaryFunctionWithDescriptor:error:
 MTL4ArgumentTable
@@ -198,7 +200,6 @@ MTLBinding
  isArgument argument
  isUsed used
 MTLBlitCommandEncoder
- fill(buffer:range:value:) fillBuffer:range:value:
  copy(from:sourceOffset:sourceBytesPerRow:sourceBytesPerImage:sourceSize:to:destinationSlice:destinationLevel:destinationOrigin:) copyFromBuffer:sourceOffset:sourceBytesPerRow:sourceBytesPerImage:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:
  copy(from:sourceOffset:sourceBytesPerRow:sourceBytesPerImage:sourceSize:to:destinationSlice:destinationLevel:destinationOrigin:options:) copyFromBuffer:sourceOffset:sourceBytesPerRow:sourceBytesPerImage:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:options:
  copy(from:sourceOffset:to:destinationOffset:size:) copyFromBuffer:sourceOffset:toBuffer:destinationOffset:size:
@@ -209,17 +210,22 @@ MTLBlitCommandEncoder
  copy(from:sourceSlice:sourceLevel:sourceOrigin:sourceSize:to:destinationSlice:destinationLevel:destinationOrigin:) copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:
  copy(from:sourceSlice:sourceLevel:to:destinationSlice:destinationLevel:sliceCount:levelCount:) copyFromTexture:sourceSlice:sourceLevel:toTexture:destinationSlice:destinationLevel:sliceCount:levelCount:
  copy(from:to:) copyFromTexture:toTexture:
+ copyIndirectCommandBuffer(_:sourceRange:destination:destinationIndex:) copyIndirectCommandBuffer:sourceRange:destination:destinationIndex:
+ fill(buffer:range:value:) fillBuffer:range:value:
  generateMipmaps(for:) generateMipmapsForTexture:
  optimizeContentsForCPUAccess(texture:) optimizeContentsForCPUAccess:
  optimizeContentsForCPUAccess(texture:slice:level:) optimizeContentsForCPUAccess:slice:level:
  optimizeContentsForGPUAccess(texture:) optimizeContentsForGPUAccess:
  optimizeContentsForGPUAccess(texture:slice:level:) optimizeContentsForGPUAccess:slice:level:
+ optimizeIndirectCommandBuffer(_:range:) optimizeIndirectCommandBuffer:withRange:
+ resetCommandsInBuffer(_:range:) resetCommandsInBuffer:withRange:
  sampleCounters(sampleBuffer:sampleIndex:barrier:) sampleCountersInBuffer:atSampleIndex:withBarrier:
  synchronize(resource:) synchronizeResource:
  synchronize(texture:slice:level:) synchronizeTexture:slice:level:
  updateFence(_:) updateFence:
  waitForFence(_:) waitForFence:
 MTLBuffer
+ addDebugMarker(_:range:) addDebugMarker:range:
  makeTensor(descriptor:offset:) newTensorWithDescriptor:offset:error:
  makeTexture(descriptor:offset:bytesPerRow:) newTextureWithDescriptor:offset:bytesPerRow:
 MTLBufferSparseTier
@@ -263,20 +269,26 @@ MTLCommandBuffer
  pushDebugGroup(_:) pushDebugGroup:
  resourceStateCommandEncoder(with:) resourceStateCommandEncoderWithDescriptor:
  useResidencySet(_:) useResidencySet:
+ useResidencySets(_:) useResidencySets:count:
 MTLCommandEncoder
  barrier(afterQueueStages:beforeStages:) barrierAfterQueueStages:beforeStages:
  insertDebugSignpost(_:) insertDebugSignpost:
  pushDebugGroup(_:) pushDebugGroup:
 MTLCommandQueue
  addResidencySet(_:) addResidencySet:
+ addResidencySets(_:) addResidencySets:count:
  makeCommandBuffer() commandBuffer
  makeCommandBuffer(descriptor:) commandBufferWithDescriptor:
  makeCommandBufferWithUnretainedReferences() commandBufferWithUnretainedReferences
  removeResidencySet(_:) removeResidencySet:
+ removeResidencySets(_:) removeResidencySets:count:
 MTLComputeCommandEncoder
  dispatchThreadgroups(_:threadsPerThreadgroup:) dispatchThreadgroups:threadsPerThreadgroup:
  dispatchThreadgroups(indirectBuffer:indirectBufferOffset:threadsPerThreadgroup:) dispatchThreadgroupsWithIndirectBuffer:indirectBufferOffset:threadsPerThreadgroup:
  dispatchThreads(_:threadsPerThreadgroup:) dispatchThreads:threadsPerThreadgroup:
+ executeCommandsInBuffer(_:indirectBuffer:offset:) executeCommandsInBuffer:indirectBuffer:indirectBufferOffset:
+ executeCommandsInBuffer(_:range:) executeCommandsInBuffer:withRange:
+ memoryBarrier(resources:) memoryBarrierWithResources:count:
  memoryBarrier(scope:) memoryBarrierWithScope:
  sampleCounters(sampleBuffer:sampleIndex:barrier:) sampleCountersInBuffer:atSampleIndex:withBarrier:
  setAccelerationStructure(_:bufferIndex:) setAccelerationStructure:atBufferIndex:
@@ -298,7 +310,9 @@ MTLComputeCommandEncoder
  setVisibleFunctionTable(_:bufferIndex:) setVisibleFunctionTable:atBufferIndex:
  updateFence(_:) updateFence:
  useHeap(_:) useHeap:
+ useHeaps(_:) useHeaps:count:
  useResource(_:usage:) useResource:usage:
+ useResources(_:usage:) useResources:count:usage:
  waitForFence(_:) waitForFence:
 MTLComputePipelineState
  functionHandle(function:) functionHandleWithFunction:
@@ -491,6 +505,7 @@ MTLFunction
 MTLFunctionConstantValues
  setConstantValue(_:type:index:) setConstantValue:type:atIndex:
  setConstantValue(_:type:withName:) setConstantValue:type:withName:
+ setConstantValues(_:type:range:) setConstantValues:type:withRange:
 MTLFunctionLogDebugLocation
  url URL
 MTLFunctionOptions
@@ -779,6 +794,9 @@ MTLRenderCommandEncoder
  drawPrimitives(type:vertexStart:vertexCount:) drawPrimitives:vertexStart:vertexCount:
  drawPrimitives(type:vertexStart:vertexCount:instanceCount:) drawPrimitives:vertexStart:vertexCount:instanceCount:
  drawPrimitives(type:vertexStart:vertexCount:instanceCount:baseInstance:) drawPrimitives:vertexStart:vertexCount:instanceCount:baseInstance:
+ executeCommandsInBuffer(_:indirectBuffer:offset:) executeCommandsInBuffer:indirectBuffer:indirectBufferOffset:
+ executeCommandsInBuffer(_:range:) executeCommandsInBuffer:withRange:
+ memoryBarrier(resources:after:before:) memoryBarrierWithResources:count:afterStages:beforeStages:
  memoryBarrier(scope:after:before:) memoryBarrierWithScope:afterStages:beforeStages:
  sampleCounters(sampleBuffer:sampleIndex:barrier:) sampleCountersInBuffer:atSampleIndex:withBarrier:
  setBlendColor(red:green:blue:alpha:) setBlendColorRed:green:blue:alpha:
@@ -816,6 +834,7 @@ MTLRenderCommandEncoder
  setObjectThreadgroupMemoryLength(_:index:) setObjectThreadgroupMemoryLength:atIndex:
  setRenderPipelineState(_:) setRenderPipelineState:
  setScissorRect(_:) setScissorRect:
+ setScissorRects(_:) setScissorRects:count:
  setStencilReferenceValue(_:) setStencilReferenceValue:
  setStencilReferenceValues(front:back:) setStencilFrontReferenceValue:backReferenceValue:
  setStencilStoreAction(_:) setStencilStoreAction:
@@ -847,12 +866,15 @@ MTLRenderCommandEncoder
  setVertexTexture(_:index:) setVertexTexture:atIndex:
  setVertexVisibleFunctionTable(_:bufferIndex:) setVertexVisibleFunctionTable:atBufferIndex:
  setViewport(_:) setViewport:
+ setViewports(_:) setViewports:count:
  setVisibilityResultMode(_:offset:) setVisibilityResultMode:offset:
  updateFence(_:after:) updateFence:afterStages:
  useHeap(_:) useHeap:
  useHeap(_:stages:) useHeap:stages:
+ useHeaps(_:stages:) useHeaps:count:stages:
  useResource(_:usage:) useResource:usage:
  useResource(_:usage:stages:) useResource:usage:stages:
+ useResources(_:usage:stages:) useResources:count:usage:stages:
  waitForFence(_:before:) waitForFence:beforeStages:
 MTLRenderPipelineColorAttachmentDescriptor
  isBlendingEnabled blendingEnabled
@@ -878,8 +900,10 @@ MTLRenderStages
  vertex MTLRenderStageVertex
 MTLResidencySet
  addAllocation(_:) addAllocation:
+ addAllocations(_:) addAllocations:count:
  containsAllocation(_:) containsAllocation:
  removeAllocation(_:) removeAllocation:
+ removeAllocations(_:) removeAllocations:count:
 MTLResource
  setPurgeableState(_:) setPurgeableState:
 MTLResourceOptions
@@ -961,6 +985,8 @@ MTLTexture
  isShareable shareable
  makeSharedTextureHandle() newSharedTextureHandle
  makeTextureView(pixelFormat:) newTextureViewWithPixelFormat:
+ makeTextureView(pixelFormat:textureType:levels:slices:) newTextureViewWithPixelFormat:textureType:levels:slices:
+ makeTextureView(pixelFormat:textureType:levels:slices:swizzle:) newTextureViewWithPixelFormat:textureType:levels:slices:swizzle:
  newTextureView(with:) newTextureViewWithDescriptor:
  parent parentTexture
  replace(region:mipmapLevel:slice:withBytes:bytesPerRow:bytesPerImage:) replaceRegion:mipmapLevel:slice:withBytes:bytesPerRow:bytesPerImage:

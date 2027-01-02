@@ -29,7 +29,7 @@ open class SCNScene: NSObject {
     guard url.pathExtension.lowercased() == "obj" else {
       // Apple's own format also hides behind .dae: Xcode turns models into it and keeps their names.
       let data = try Data(contentsOf: url)
-      if Collada.fits(data) { let file = try Collada(data, folder: url.deletingLastPathComponent()); self.init(); file.fill(self, options: options); identified = file.entries; return }
+      if Collada.fits(data) { let file = try Collada(data, folder: url.deletingLastPathComponent(), name: url.deletingPathExtension().lastPathComponent); self.init(); file.fill(self, options: options); identified = file.entries; return }
       let file = try SceneFile(url); self.init(); file.fill(self); return
     }
     let geometry = try Model(url).geometry

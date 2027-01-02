@@ -145,8 +145,6 @@ extension SCNAnimatable {
   public func removeAnimation(forKey: String, blendOutDuration: CGFloat) {  }
   public func setAnimationSpeed(_ a: CGFloat, forKey: String) {  }
 }
-open class SCNAnimationEvent: NSObject, @unchecked Sendable {
-}
 open class SCNTimingFunction: NSObject, @unchecked Sendable {
   public convenience init(CAMediaTimingFunction: CAMediaTimingFunction) { self.init() }
   public convenience init(caMediaTimingFunction: CAMediaTimingFunction) { self.init() }

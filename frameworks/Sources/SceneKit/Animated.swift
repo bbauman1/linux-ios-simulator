@@ -18,7 +18,7 @@ public final class _SCNMoves {
   func seen(_ name: String, _ model: SIMD4<Float>, at time: Double = CACurrentMediaTime()) -> SIMD4<Float> {
     guard !all.isEmpty else { return model }
     var out = model
-    for m in all { Playing.follow(m.playing.animation, (m.held ?? time) - m.playing.start, nil, { self.name($0) == name ? out : nil }) { if self.name($0) == name { out = $1 } } }
+    for m in all { m.playing.curve.follow((m.held ?? time) - m.playing.start, { self.name($0) == name ? out : nil }) { if self.name($0) == name { out = $1 } } }
     return out
   }
   /// Takes out what has ended, and tells its delegate. Returns whether something still moves.
@@ -44,7 +44,7 @@ public final class _SCNMoves {
   func find(_ key: String) -> CAAnimation? { all.first { $0.key == key }?.playing.animation }
   func pause(_ key: String, _ stop: Bool) {
     guard let i = all.firstIndex(where: { $0.key == key }), (all[i].held != nil) != stop else { return }; let now = CACurrentMediaTime()
-    if let held = all[i].held { let p = all[i].playing; all[i].playing = Playing(animation: p.animation, start: p.start + now - held, key: key, over: p.over); all[i].held = nil } else { all[i].held = now }
+    if let held = all[i].held { let p = all[i].playing; all[i].playing = Playing(animation: p.animation, start: p.start + now - held, key: key, curve: p.curve); all[i].playing.over = p.over; all[i].held = nil } else { all[i].held = now }
     Changes.note()
   }
   func paused(_ key: String) -> Bool { all.first { $0.key == key }?.held != nil }
@@ -107,6 +107,4 @@ extension SCNNode {
   open func resumeAnimation(forKey key: String) { animationPlayer(forKey: key)?.paused = false }
   open func isAnimationPaused(forKey key: String) -> Bool { animationPlayer(forKey: key)?.paused ?? false }
   open func setAnimationSpeed(_ speed: CGFloat, forKey key: String) { animationPlayer(forKey: key)?.speed = speed }
-  open func removeAnimation(forKey key: String, fadeOutDuration: CGFloat) { removeAnimation(forKey: key) }
-  open func removeAllAnimations(withBlendOutDuration: CGFloat) { removeAllAnimations() }
 }

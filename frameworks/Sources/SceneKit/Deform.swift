@@ -161,7 +161,7 @@ open class SCNAnimationPlayer: NSObject, SCNAnimatable {
   public convenience init?(coder: NSCoder) { nil }
   open var paused = false { didSet { if paused != oldValue { renew() } } }
   open var speed: CGFloat = 1 { didSet { if speed != oldValue { renew() } } }
-  open var blendFactor: CGFloat = 1
+  open var blendFactor: CGFloat = 1 { didSet { if blendFactor != oldValue { node?.share(key, Float(blendFactor)) } } }
   /// How far it had come when it stopped
   private var reached = 0.0, since: Double?
   private func renew() {
@@ -171,9 +171,9 @@ open class SCNAnimationPlayer: NSObject, SCNAnimatable {
   private var was = 1.0
   /// For an animation that already runs without a player
   func began(at time: Double) { since = time }
-  open func play() { paused = false; reached = 0; was = Double(speed); since = CACurrentMediaTime(); node?.run(self, from: 0) }
+  open func play() { paused = false; reached = 0; was = Double(speed); since = CACurrentMediaTime(); if let node { node.run(self, from: 0); animation.animationDidStart?(animation, node) } }
   open func stop() { since = nil; reached = 0; node?.removeRunning(key) }
-  open func stop(withBlendOutDuration seconds: TimeInterval) { stop() }
+  open func stop(withBlendOutDuration seconds: TimeInterval) { since = nil; reached = 0; node?.removeRunning(key, seconds) }
   open func addAnimation(_ animation: SCNAnimationProtocol, forKey key: String?) {}
   open func removeAnimation(forKey key: String) {}
   open func removeAllAnimations() {}
@@ -226,7 +226,7 @@ private func _simIsA(_ object: NSObject, _ type: AnyClass) -> Bool { var c: AnyC
 extension SCNScene {
   convenience init(_data data: Data, _ options: [LoadingOption: Any]?) throws {
     if data.starts(with: [0x50, 0x4b]) || data.starts(with: Array("PXR-USDC".utf8)) || data.starts(with: Array("#usda".utf8)) { let file = USDScene(try _USDStage(data, nil)); self.init(); file.fill(self, options: options); return }
-    if Collada.fits(data) { let file = try Collada(data, folder: URL(fileURLWithPath: "/")); self.init(); file.fill(self, options: options); identified = file.entries; return }
+    if Collada.fits(data) { let file = try Collada(data, folder: URL(fileURLWithPath: "/"), name: ""); self.init(); file.fill(self, options: options); identified = file.entries; return }
     let file = try SceneFile(data); self.init(); file.fill(self)
   }
 }

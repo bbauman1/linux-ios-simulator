@@ -64,9 +64,6 @@ extension SCNGeometrySource.Semantic {
   public static let edgeCrease = SCNGeometrySource.Semantic(rawValue: "kGeometrySourceSemanticEdgeCrease")
   public static let vertexCrease = SCNGeometrySource.Semantic(rawValue: "kGeometrySourceSemanticVertexCrease")
 }
-extension SCNAnimation {
-  public var animationEvents: [SCNAnimationEvent]? { get { _simKept(self, "animationEvents") ?? nil } set { _simKeep(self, "animationEvents", newValue) } }
-}
 extension SCNAudioPlayer {
   public var audioNode: AVAudioNode? { get { _simKept(self, "audioNode") ?? nil } set { _simKeep(self, "audioNode", newValue) } }
 }

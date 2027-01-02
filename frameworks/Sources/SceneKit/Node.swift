@@ -277,44 +277,80 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
       }
       SCNTransaction.commit()
     }
-    if !playing.isEmpty {
-      moving = true
-      for p in playing where !p.over && p.done(at: time) {
-        if p.animation.isRemovedOnCompletion { playing.removeAll { $0.key == p.key } } else if let i = playing.firstIndex(where: { $0.key == p.key }) { playing[i].over = true }
-        p.animation.delegate?.animationDidStop?(p.animation, finished: true)
-      }
-    }
+    if !playing.isEmpty { moving = true; goOn(at: time) }
     if tweens.active(at: time) || morpher?.active(at: time) == true || light?.moving == true || camera?.moving == true || (constraints ?? []).contains(where: { $0.isEnabled && $0.moving(self, at: time) }) || geometry?.moving(at: time) == true || geometry?.materials.contains(where: { $0.moves(at: time) }) == true { moving = true }
     if !clouds.isEmpty { let m = drawnWorld(at: time), scene = scene; for c in clouds where c.step(seconds, c.frame ?? m, scene, time) { moving = true } }
     for c in children where c.step(seconds, at: time) { moving = true }
     return moving
   }
 
-  open func addAnimation(_ animation: SCNAnimationProtocol, forKey key: String?) {
-    guard let a = animation as? CAAnimation ?? (animation as? SCNAnimation)?.made else { return }
-    if let path = (a as? CAPropertyAnimation)?.keyPath, let (thing, rest) = owner(of: path) { let inner = a.copy() as! CAPropertyAnimation; inner.keyPath = rest; inner.delegate = a.delegate; return thing.addAnimation(inner, forKey: key) }
-    let key = key ?? UUID().uuidString; playing.removeAll { $0.key == key }
-    playing.append(Playing(animation: a, start: Playing.begin(a), key: key)); Changes.note()
-    a.delegate?.animationDidStart?(a)
+  /// Tells of what the animations came by, and takes out those that have ended.
+  private func goOn(at time: Double) {
+    for p in playing where !p.limb && p.leaving == nil {
+      guard let i = playing.firstIndex(where: { !$0.limb && $0.leaving == nil && $0.key == p.key }) else { continue }
+      for (e, back) in playing[i].events(at: time) { e.block(p.source ?? p.animation, self, back) }
+      guard !p.over, p.done(at: time) else { continue }
+      if p.source?.isAppliedOnCompletion == true { settle(p) }
+      if p.curve.timing.removed { drop(p.key) } else if let i = playing.firstIndex(where: { !$0.limb && $0.leaving == nil && $0.key == p.key }) { playing[i].over = true }
+      p.source?.animationDidStop?(p.source!, self, true); p.animation.delegate?.animationDidStop?(p.animation, finished: true)
+    }
+    playing.removeAll { $0.gone(at: time) }
   }
-  open func removeAnimation(forKey key: String) { playing.removeAll { $0.key == key }; Changes.note() }
-  open func removeAnimation(forKey key: String, blendOutDuration: CGFloat) { removeAnimation(forKey: key) }
-  open func removeAllAnimations() { playing = []; players = [:]; Changes.note() }
+  /// The nodes stay as the animation leaves them.
+  private func settle(_ p: Playing) {
+    let at = (p.end ?? p.start) - 1e-4 - p.start
+    func keep(_ n: SCNNode, _ c: Curve) { var q = n.pose; c.follow(at, { q.value($0) }) { q.set($0, $1) }; (n.simdPosition, n.simdOrientation, n.simdScale, n.opacity) = (q.position, q.orientation, q.scale, CGFloat(q.opacity)) }
+    SCNTransaction.begin(); SCNTransaction.animationDuration = 0; defer { SCNTransaction.commit() }
+    keep(self, p.curve); if p.hasLimbs { let limbs = p.curve.limbs(); for (name, n) in named(limbs.keys) { keep(n, limbs[name]!) } }
+  }
+  /// Starts an animation here and in the nodes that it names, in place of the one with the same key.
+  private func start(_ one: Playing) {
+    var p = one; drop(p.key, p.fadeIn, fades: false); let limbs = p.curve.limbs(); p.hasLimbs = !limbs.isEmpty; playing.append(p)
+    if p.hasLimbs { for (name, n) in named(limbs.keys) { n.playing.append(p.limb(limbs[name]!)) } }; Changes.note()
+  }
+  /// Ends an animation here and in the nodes that it names, over some time or at once.
+  private func drop(_ key: String?, _ seconds: Double = 0, fades: Bool = true) {
+    guard let all = Optional(playing.filter { !$0.limb && $0.leaving == nil && (key == nil || $0.key == key) }), !all.isEmpty else { return }; let now = CACurrentMediaTime(), keys = Set(all.map(\.key))
+    func end(_ n: SCNNode, limb: Bool) {
+      if seconds <= 0 { n.playing.removeAll { $0.limb == limb && keys.contains($0.key) } } else { for i in n.playing.indices where n.playing[i].limb == limb && n.playing[i].leaving == nil && keys.contains(n.playing[i].key) { n.playing[i].leaving = (now, seconds, fades) } }
+    }
+    end(self, limb: false)
+    if all.contains(where: \.hasLimbs) { enumerateHierarchy { n, _ in end(n, limb: true); for b in n.skinner?.bones ?? [] { end(b, limb: true) } } }
+    Changes.note()
+  }
+  open func addAnimation(_ animation: SCNAnimationProtocol, forKey key: String?) {
+    let source = animation as? SCNAnimation; guard let a = source?.made ?? (animation as? CAAnimation)?.whole() else { return }
+    if let path = (a as? CAPropertyAnimation)?.keyPath, let (thing, rest) = owner(of: path) { let inner = a.whole() as! CAPropertyAnimation; inner.keyPath = rest; return thing.addAnimation(inner, forKey: key) }
+    start(Playing(animation: a, start: Playing.begin(a), key: key ?? UUID().uuidString, source: source))
+    source?.animationDidStart?(source!, self); a.delegate?.animationDidStart?(a)
+  }
+  open func removeAnimation(forKey key: String) { drop(key) }
+  open func removeAnimation(forKey key: String, blendOutDuration: CGFloat) { drop(key, Double(blendOutDuration)) }
+  open func removeAnimation(forKey key: String, fadeOutDuration: CGFloat) { drop(key, Double(fadeOutDuration)) }
+  open func removeAllAnimations() { drop(nil); players = [:] }
+  open func removeAllAnimations(withBlendOutDuration seconds: CGFloat) { drop(nil, Double(seconds)); players = [:] }
   /// It is there, and starts with `play()` or by itself unless it is paused.
   open func addAnimationPlayer(_ player: SCNAnimationPlayer, forKey key: String?) { let key = key ?? UUID().uuidString; (player.node, player.key) = (self, key); players[key] = player; if !player.paused { player.play() } }
-  open func animationPlayer(forKey key: String) -> SCNAnimationPlayer? { players[key] ?? playing.first { $0.key == key }.map { let p = SCNAnimationPlayer(animation: SCNAnimation(caAnimation: $0.animation)); (p.node, p.key) = (self, key); p.began(at: $0.start); players[key] = p; return p } }
-  func removeRunning(_ key: String) { playing.removeAll { $0.key == key }; Changes.note() }
+  open func animationPlayer(forKey key: String) -> SCNAnimationPlayer? { players[key] ?? own.first { $0.key == key }.map { let p = SCNAnimationPlayer(animation: $0.source ?? SCNAnimation(caAnimation: $0.animation)); (p.node, p.key) = (self, key); p.began(at: $0.start); players[key] = p; return p } }
+  func removeRunning(_ key: String, _ seconds: Double = 0) { drop(key, seconds) }
   func run(_ player: SCNAnimationPlayer, from: Double) {
-    let a = player.animation.made; a.speed = Float(player.speed)
-    a.timeOffset += from; playing.removeAll { $0.key == player.key }; playing.append(Playing(animation: a, start: Playing.begin(a), key: player.key)); Changes.note()
+    let a = player.animation.made; a.speed = Float(player.speed); a.timeOffset += from
+    var p = Playing(animation: a, start: Playing.begin(a), key: player.key, source: player.animation); p.share = Float(player.blendFactor); if from > 0 { p.fadeIn = 0 }; start(p)
+  }
+  /// How much of an animation is seen
+  func share(_ key: String, _ share: Float) {
+    for i in playing.indices where playing[i].key == key { playing[i].share = share }
+    enumerateHierarchy { n, _ in for i in n.playing.indices where n.playing[i].limb && n.playing[i].key == key { n.playing[i].share = share } }; Changes.note()
   }
   /// Stays where it is.
   func halt(_ key: String, at reached: Double) {
-    guard let i = playing.firstIndex(where: { $0.key == key }) else { return }; let a = playing[i].animation.copy() as! CAAnimation
-    a.speed = 0; a.timeOffset = reached; playing[i] = Playing(animation: a, start: CACurrentMediaTime(), key: key); Changes.note()
+    guard let old = own.first(where: { $0.key == key }) else { return }; let a = old.animation.whole()
+    a.speed = 0; a.timeOffset = reached; var p = Playing(animation: a, start: CACurrentMediaTime(), key: key, source: old.source); (p.fadeIn, p.fadeOut, p.share) = (0, 0, old.share); start(p)
   }
-  open var animationKeys: [String] { playing.map(\.key) }
-  func animations(_ key: String) -> [CAAnimation] { playing.filter { $0.key == key }.map(\.animation) }
+  /// The animations that were added here and have not been taken out
+  private var own: [Playing] { playing.filter { !$0.limb && $0.leaving == nil } }
+  open var animationKeys: [String] { own.map(\.key) }
+  func animations(_ key: String) -> [CAAnimation] { own.filter { $0.key == key }.map(\.animation) }
   /// This node as it is seen now.
   open var presentation: SCNNode {
     if SCNIKConstraint.exist, let root = scene?.rootNode { SCNIKConstraint.solve(root, CACurrentMediaTime()) }

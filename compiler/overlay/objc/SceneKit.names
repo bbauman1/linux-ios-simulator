@@ -1,4 +1,10 @@
 # The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+SCNAnimationEvent
+ init(keyTime:block:) initWithKeyTime:block: animationEventWithKeyTime:block:
+SCNAnimation
+ init(caAnimation:) initWithCAAnimation: animationWithCAAnimation:
+ init(contentsOf:) initWithContentsOfURL: animationWithContentsOfURL:
+ init(named:) initWithName: animationNamed:
 SCNAction
  customAction(duration:action:) customActionWithDuration:actionBlock:
  fadeIn(duration:) fadeInWithDuration:
@@ -264,6 +270,7 @@ SCNPhysicsWorld
 SCNPlane
  init(width:height:) planeWithWidth:height:
 SCNProgram
+ handleBinding(ofBufferNamed:frequency:handler:) handleBindingOfBufferNamed:frequency:usingBlock:
  isOpaque opaque
  semantic(forSymbol:) semanticForSymbol:
  setSemantic(_:forSymbol:options:) setSemantic:forSymbol:options:
@@ -337,6 +344,7 @@ SCNSphere
  init(radius:) sphereWithRadius:
  isGeodesic geodesic
 SCNTechnique
+ handleBinding(ofSymbol:using:) handleBindingOfSymbol:usingBlock:
  init(bySequencingTechniques:) techniqueBySequencingTechniques:
  init(dictionary:) techniqueWithDictionary:
  setObject(_:forKeyedSubscript:) setObject:forKeyedSubscript:

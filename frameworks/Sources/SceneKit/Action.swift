@@ -192,10 +192,12 @@ open class SCNAnimation: NSObject, SCNAnimationProtocol {
   let source: CAAnimation
   public init(caAnimation: CAAnimation) { source = caAnimation; super.init(); (duration, repeatCount, autoreverses, isRemovedOnCompletion, timingFunction) = (source.duration, CGFloat(source.repeatCount), source.autoreverses, source.isRemovedOnCompletion, nil)
     (startDelay, timeOffset, fillsForward, fillsBackward, keyPath) = (source.delay(at: CACurrentMediaTime()), source.timeOffset, [.forwards, .both].contains(source.fillMode), [.backwards, .both].contains(source.fillMode), (source as? CAPropertyAnimation)?.keyPath)
+    (blendInDuration, blendOutDuration, usesSceneTimeBase, animationEvents) = (Double(source.fadeInDuration), Double(source.fadeOutDuration), source.usesSceneTimeBase, source.animationEvents)
   }
+  open var animationDidStart: SCNAnimationDidStartBlock?, animationDidStop: SCNAnimationDidStopBlock?, animationEvents: [SCNAnimationEvent]?
   /// The animation with what was set here
   var made: CAAnimation {
-    let a = source.copy() as! CAAnimation; (a.delegate, a.duration, a.repeatCount, a.autoreverses, a.isRemovedOnCompletion) = (source.delegate, duration, Float(repeatCount), autoreverses, isRemovedOnCompletion)
+    let a = source.copy() as! CAAnimation; (a.fadeInDuration, a.fadeOutDuration, a.usesSceneTimeBase, a.animationEvents) = (CGFloat(blendInDuration), CGFloat(blendOutDuration), usesSceneTimeBase, animationEvents); (a.delegate, a.duration, a.repeatCount, a.autoreverses, a.isRemovedOnCompletion) = (source.delegate, duration, Float(repeatCount), autoreverses, isRemovedOnCompletion)
     (a.beginTime, a.timeOffset, a.fillMode) = (startDelay, timeOffset, fillsForward ? (fillsBackward ? .both : .forwards) : fillsBackward ? .backwards : .removed)
     if let f = timingFunction as? CAMediaTimingFunction { a.timingFunction = f }
     if let p = a as? CAPropertyAnimation { p.keyPath = keyPath }
@@ -210,67 +212,6 @@ extension CAAnimation {
   func delay(at now: Double) -> Double { abs(beginTime - now) < beginTime ? max(0, beginTime - now) : max(0, beginTime) }
 }
 
-struct Playing {
-  /// From when its own `beginTime` counts, if it is added now
-  static func begin(_ a: CAAnimation) -> Double { let now = CACurrentMediaTime(); return now + a.delay(at: now) - max(0, a.beginTime) }
-  let animation: CAAnimation, start: Double, key: String
-  var over = false
-  /// Where it is between its start and its end, or nil after its end.
-  static func progress(_ a: CAAnimation, _ elapsed: Double, _ whole: Double?) -> Double? {
-    let one = a.duration > 0 ? a.duration : whole ?? 0.25, time = (elapsed - max(a.beginTime, 0)) * Double(a.speed) + a.timeOffset
-    if time < 0 { return a.fillMode == .backwards || a.fillMode == .both ? 0 : nil }
-    let round = a.autoreverses ? one * 2 : one, total = a.repeatDuration > 0 ? a.repeatDuration : a.repeatCount > 0 ? round * Double(a.repeatCount) : round
-    if time >= total { return a.isRemovedOnCompletion ? nil : a.fillMode == .forwards || a.fillMode == .both ? (a.autoreverses ? 0 : 1) : nil }
-    let t = time.truncatingRemainder(dividingBy: round) / one
-    return t > 1 ? 2 - t : t
-  }
-  func done(at time: Double) -> Bool {
-    let a = animation; if a.repeatCount == .infinity { return false }
-    let one = a.duration > 0 ? a.duration : 0.25
-    return (time - start - max(a.beginTime, 0)) * Double(a.speed) >= (a.repeatDuration > 0 ? a.repeatDuration : one * (a.autoreverses ? 2 : 1) * Double(a.repeatCount > 0 ? a.repeatCount : 1))
-  }
-  func apply(to pose: inout Pose, at time: Double) { var p = pose; Playing.follow(animation, time - start, nil, { p.value($0) }) { p.set($0, $1) }; pose = p }
-  /// Hands on what an animation says now. `value` gives what a path has without it, or nil for one that isn't meant.
-  static func follow(_ a: CAAnimation, _ elapsed: Double, _ whole: Double?, _ value: (String) -> SIMD4<Float>?, _ set: (String, SIMD4<Float>) -> Void) {
-    guard let t = progress(a, elapsed, whole) else { return }
-    let e = a.timingFunction.map { easing($0)(Float(t)) } ?? Float(t)
-    switch a {
-    case let g as CAAnimationGroup:
-      let long = a.duration > 0 ? a.duration : 0.25
-      for child in g.animations ?? [] { follow(child, Double(e) * long, long, value, set) }
-    case let b as CABasicAnimation:
-      guard let path = b.keyPath, let now = value(path) else { return }
-      let from = number(b.fromValue), to = number(b.toValue), by = number(b.byValue)
-      let start = from ?? (to != nil && by != nil ? to! - by! : now), end = to ?? (by != nil ? start + by! : now)
-      set(path, start + (end - start) * e)
-    case let k as CAKeyframeAnimation:
-      guard let path = k.keyPath, value(path) != nil else { return }
-      let values = (k.values ?? []).compactMap(number); guard let first = values.first else { return }
-      let last = values.count - 1; guard last > 0 else { return set(path, first) }
-      let times = k.keyTimes.flatMap { $0.count == values.count ? $0.map(\.floatValue) : nil } ?? values.indices.map { Float($0) / Float(last) }
-      let i = max(0, min(last - 1, (times.lastIndex { $0 <= e } ?? 0))), part = times[i + 1] > times[i] ? min(1, (e - times[i]) / (times[i + 1] - times[i])) : 1
-      set(path, k.calculationMode == .discrete ? values[part >= 1 ? i + 1 : i] : values[i] + (values[i + 1] - values[i]) * part)
-    default: break
-    }
-  }
-  static func number(_ v: Any?) -> SIMD4<Float>? {
-    switch v {
-    case let v as SCNVector3: SIMD4(v.x, v.y, v.z, 0)
-    case let v as SCNVector4: SIMD4(v)
-    case let v as SIMD3<Float>: SIMD4(v, 0)
-    case let v as SIMD4<Float>: v
-    case let v as NSNumber: SIMD4(repeating: v.floatValue)
-    case let v as NSValue: SIMD4(v.scnVector4Value)
-    case let v as UIColor: linear(v.cgColor)
-    case let v as Double: SIMD4(repeating: Float(v))
-    case let v as Float: SIMD4(repeating: v)
-    case let v as CGFloat: SIMD4(repeating: Float(v))
-    case let v as Int: SIMD4(repeating: Float(v))
-    case let v?: CFGetTypeID(v as AnyObject) == CGColor.typeID ? linear(v as! CGColor) : nil
-    case nil: nil
-    }
-  }
-}
 // Four numbers fit into Foundation's rectangle.
 extension NSValue {
   public convenience init(scnVector4 v: SCNVector4) { self.init(rect: CGRect(x: Double(v.x), y: Double(v.y), width: Double(v.z), height: Double(v.w))) }
