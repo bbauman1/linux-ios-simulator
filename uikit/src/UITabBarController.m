@@ -882,7 +882,7 @@ UIView *SIMViewOfTab(id tab) {
 
 @interface UITabBarController () <UINavigationControllerDelegate>
 @end
-@implementation UITabBarController { SIMGlassView *_padGlass; UIView *_padRoom; NSHashTable<UITabBarItem *> *_visited; NSInteger _batch; BOOL _batchChanged; CGFloat _kept; __weak UIViewController *_keptBy; dispatch_block_t _endSwitch; __weak UIViewController *_inFront;  // whose view is in the container
+@implementation UITabBarController { SIMGlassView *_padGlass; UIView *_padRoom; NSHashTable<UITabBarItem *> *_visited; NSInteger _batch; BOOL _batchChanged; CGFloat _kept, _insetFor; __weak UIViewController *_keptBy; dispatch_block_t _endSwitch; __weak UIViewController *_inFront;  // whose view is in the container
   UINavigationController *_more; _UIMoreListController *_moreList; UITabBarItem *_moreItem; BOOL _inMore; UINavigationController *_arranging; NSMutableArray<UIViewController *> *_order; UIViewController *_lent; __weak UIViewController *_lastOfMore; NSArray<UIViewController *> *_lentStack; UITabBarControllerSidebar *_sidebar; UIView *_container; UIView *_carrier; NSUInteger _index; CGFloat _scrolled; UITabBarItem *_last; UISearchBar *_field; BOOL _starts; SIMTopTabs *_top; SIMTabSidebar *_side; UIControl *_shade; int _turn; }
 - (UIViewController *)childViewControllerForStatusBarStyle { return self.selectedViewController; }
 - (UIViewController *)childViewControllerForStatusBarHidden { return self.selectedViewController; }
@@ -1069,7 +1069,7 @@ UIView *SIMViewOfTab(id tab) {
   if (!CGRectEqualToRect(side, _side.frame)) { _side.frame = side; [_side setNeedsLayout]; }
   _side.accessibilityElementsHidden = !x;
 }
-- (CGFloat)simBarHeight { return _top ? (self.simPadAccessory ? kPadAccessory : 0) : _tabBarHidden ? 0 : TabHeight() + (_tabBar.simAccessory && !_tabBar.simSmall ? kAccessoryUp : 0); }
+- (CGFloat)simBarHeight { return _top ? (self.simPadAccessory ? kPadAccessory : 0) : _tabBarHidden ? 0 : self.simTabRoom + (_tabBar.simAccessory && !_tabBar.simSmall ? kAccessoryUp : 0); }
 - (CGFloat)simLargeHeight { return 0; }
 - (CGFloat)simSearchFold { return 0; }
 - (UINavigationController *)simNav { UIViewController *c = self.simFront; return [c isKindOfClass:[UINavigationController class]] ? (UINavigationController *)c : nil; }
@@ -1567,9 +1567,11 @@ UIView *SIMViewOfTab(id tab) {
 }
 
 #pragma mark Bar
+/// A card in the middle of an iPad has no safe area below, so the bar stays as far from its edge as from its sides.
+- (CGFloat)simTabRoom { return Glass() && SIMIsPad() && self.view.window && self.view.safeAreaInsets.bottom < 1 ? 62 + 21 : TabHeight(); }
 - (void)simPlaceBar {
   UIView *in = _tabBar.superview;
-  CGFloat h = TabHeight() + (self.view.window ? self.view.safeAreaInsets.bottom : SIMScreenSafeArea().bottom);
+  CGFloat h = self.simTabRoom + (self.view.window ? self.view.safeAreaInsets.bottom : SIMScreenSafeArea().bottom);
   _tabBar.frame = CGRectMake(0, in.bounds.size.height - h, in.bounds.size.width, h);
 }
 - (void)simCarryBar:(UIView *)page {
@@ -1611,6 +1613,9 @@ UIView *SIMViewOfTab(id tab) {
     _kept = kept; _keptBy = c;
     if ((was || kept > 0) && c.viewIfLoaded.superview == _container) { [self simInset:c]; c.view.frame = [self simFrameFor:c]; }
   }
+  // The room depends on the safe area, which comes with the window.
+  CGFloat room = self.simBarHeight;
+  if (room != _insetFor && SIMIsPad()) { _insetFor = room; [self simInsetAll]; }
   [self simPlaceBar];
   [self simPlaceWide];
   [self simUpdateBackground];

@@ -702,6 +702,20 @@ private struct Resizing: View {
         #expect(top(page.toolbarBackground(.red, for: .navigationBar)) == top(page) && top(page.toolbarBackground(.hidden, for: .navigationBar)) == top(page))
         #expect(top(page.toolbarBackground(.red, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar)) > top(page) + 50)
     }
+    @Test(arguments: [nil, Set([PresentationDetent.medium, .large])]) func tabsInACardStayInside(detents: Set<PresentationDetent>?) {
+        struct Page: View {
+            let detents: Set<PresentationDetent>?
+            var body: some View { Color.white.sheet(isPresented: .constant(true)) { if let detents { tabs.presentationDetents(detents, selection: .constant(.large)) } else { tabs } } }
+            private var tabs: some View { TabView { ForEach(0..<3) { i in Color.red.accessibilityElement().accessibilityLabel("page \(i)").tabItem { Label("T\(i)", systemImage: "star") }.tag(i) } } }
+        }
+        var wide = EnvironmentValues()
+        (wide.horizontalSizeClass, wide.verticalSizeClass, wide.systemVersion) = (.regular, .regular, 27)
+        let host = ViewHost(size: CGSize(width: 834, height: 1210), environment: wide, rootView: Page(detents: detents))
+        host.update(); host.advance(to: 1)
+        let bar = host.control(label: "T1")?.frame ?? [], page = host.element(label: "page 0")?.frame ?? []
+        // As far from the lower edge as from the sides.
+        #expect(bar.count == 4 && page.count == 4 && (detents == nil ? 935 : 1210) - (bar[1] + bar[3]) == 21, "\(bar) \(page)")
+    }
     @Test func rowIconsDoNotMakeRowsTaller() {
         struct Rows: View {
             var body: some View {

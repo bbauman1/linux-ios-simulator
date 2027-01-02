@@ -13088,6 +13088,25 @@ static void TestAccessoryOnAPad(void) {
   CHECK(Near([player convertRect:player.bounds toView:nil], 300, z.height - up, z.width - 320, 64));
   w.hidden = YES;
 }
+// A card in the middle of an iPad has no safe area below. Its tab bar keeps the distance to the edge that it has to the sides.
+static void TestTabsInACard(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  w.rootViewController = [UIViewController new];
+  [w makeKeyAndVisible];
+  UITabBarController *tabs = [UITabBarController new];
+  UIViewController *a = [UIViewController new], *b = [UIViewController new];
+  a.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"A" image:nil tag:0];
+  b.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"B" image:nil tag:1];
+  tabs.viewControllers = @[ a, b ];
+  tabs.modalPresentationStyle = UIModalPresentationFormSheet;
+  [w.rootViewController presentViewController:tabs animated:NO completion:nil];
+  SIMHostAdvance(0.5);
+  CGFloat high = SIMSystemVersion() >= 26 ? 83 : 49;
+  CHECK(tabs.view.bounds.size.width < 834 && tabs.tabBar.superview && tabs.tabBar.bounds.size.height == high);
+  CHECK(CGRectGetMaxY(tabs.tabBar.frame) == tabs.view.bounds.size.height && a.view.safeAreaInsets.bottom == high);
+  [w.rootViewController dismissViewControllerAnimated:NO completion:nil];
+  w.hidden = YES;
+}
 static void TestPadWindows(void) {
   UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
   UISplitViewController *s = [[UISplitViewController alloc] initWithStyle:UISplitViewControllerStyleDoubleColumn];
@@ -13509,7 +13528,7 @@ int main(int argc, char **argv) {
     if (argc > 2 && !strcmp(argv[2], "windows")) {
       SIMHostSetDevice(gPad);
       SIMHostLaunch(nil);
-      TestSharingOnAPad(); TestBarsBesideTabs(); TestEditorBarsOnAPad(); TestPadWindows(); TestRowsInAnOpeningPanel(); TestAssetsForAPad();
+      TestSharingOnAPad(); TestBarsBesideTabs(); TestEditorBarsOnAPad(); TestTabsInACard(); TestPadWindows(); TestRowsInAnOpeningPanel(); TestAssetsForAPad();
       TestTabSidebar();
       if (SIMSystemVersion() >= 26) { TestInspector(); TestAccessoryOnAPad(); }
       printf("%d checks of an iPad's windows, %d failed\n", gChecks, gFailures);

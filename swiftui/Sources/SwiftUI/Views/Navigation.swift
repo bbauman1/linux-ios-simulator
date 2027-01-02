@@ -1353,7 +1353,7 @@ struct PresentationRoot<Content: View>: View {
                 // The status bar goes by what is behind a sheet.
                 .transformPreference(StatusBarKey.self) { if item.kind != .cover { $0 = StatusBarWish() } }
                 .modifyItems { [cardRadius] in cardRadius == nil ? $0 : WindowItem($0, id: $1, env: $2) }
-                .environment(\.cardRadius, nil)
+                .environment(\.cardRadius, nil).environment(\.isInFreeCard, false)
                 .testCovered(item.id != presented.last?.id)
                 .observePreference(OpenBehindKey.self) { if $0 != open.contains(item.id) { if $0 { open.insert(item.id) } else { open.remove(item.id) } } }
                 .modifyItems { [isBlocked = (isSharing || presented.firstIndex { $0.id == item.id }.map { $0 < blocker ?? 0 } == true) && !AccessibilityElement.isTested] in isBlocked ? EffectItem($0, id: $1, env: $2) { $0.accessibility = AccessibilityProperties(isCovered: true) } : $0 }
@@ -1518,12 +1518,12 @@ struct PresentationSource<Content: View, Presented: View>: View {
             guard isPresented else { return }
             let view = PresentationRoot(content: Deferred(make: presented))
                 .transformEnvironment(\.self) {
-                    let float = $0.sheetFloat, isPartial = $0.isInPartialSheet, radius = $0.cardRadius, foot = $0.cardFoot, isWide = $0.isWideWindow, width = $0.horizontalSizeClass
+                    let float = $0.sheetFloat, isPartial = $0.isInPartialSheet, radius = $0.cardRadius, foot = $0.cardFoot, isFree = $0.isInFreeCard, isWide = $0.isWideWindow, width = $0.horizontalSizeClass
                     $0 = environment
                     ($0.sheetFloat, $0.isInPartialSheet) = (float, isPartial)
                     // A card or bubble is narrow, whatever it was opened from.
                     if isWide { ($0.isWideWindow, $0.horizontalSizeClass) = (true, width) }
-                    ($0.cardRadius, $0.cardFoot) = (radius, foot)
+                    ($0.cardRadius, $0.cardFoot, $0.isInFreeCard) = (radius, foot, isFree)
                     ($0.isFirstOfThree, $0.isOnPanel) = (false, false)
                     $0.dismiss = dismissal
                     $0.isPresented = true
