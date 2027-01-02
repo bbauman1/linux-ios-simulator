@@ -151,12 +151,16 @@ struct PlanningOptions: ParsableArguments {
     @Flag(help: "Also build the widgets and other extensions inside an app. The simulator can't start them.")
     var extensions = false
 
+    @Flag(help: "Build the app's widgets instead of the app.")
+    var widgets = false
+
     @Flag(help: "Stay with the toolchain that was given, even if there is Objective-C to build.")
     var keepToolchain = false
 
     /// Writes plan.json and build.ninja, and returns the folder they are in.
     func makePlan(tests: Bool = false) throws -> (plan: BuildPlan, folder: String, toolchain: Toolchain) {
         var options = try project.loadOptions()
+        options.includesTests = tests
         var graph = try Workspace.load(project.path, options: options)
         if !tests, project.configuration == nil, let own = graph.schemes.first(where: { $0.name == scheme })?.configuration, own != "Debug" {
             options.context = SettingsContext(configuration: own)
@@ -211,7 +215,14 @@ struct PlanningOptions: ParsableArguments {
         return (apps + tests.map(\.id)).filter { seen.insert($0).inserted }
     }
 
-    private func roots(_ graph: BuildGraph) throws -> [String] { try roots(graph, target: target, scheme: scheme) }
+    private func roots(_ graph: BuildGraph) throws -> [String] {
+        let chosen = try roots(graph, target: target, scheme: scheme)
+        guard widgets else { return chosen }
+        let own = Set(chosen.flatMap { graph.targets[$0]?.dependencies.map(\.id) ?? [] })
+        let all = graph.allTargets.filter { $0.isForWidgets && (own.contains($0.id) || chosen.contains($0.id)) }
+        guard !all.isEmpty else { throw ValidationError("this app has no widgets or Live Activities") }
+        return [all[0].id]
+    }
 
     /// What a scheme comes down to, as --target and --configuration. Nothing stands for what is built without any options.
     func withoutScheme() throws -> [String] {
@@ -346,6 +357,7 @@ struct Run: ParsableCommand {
         discussion: "Everything after -- goes to the app. The app's data is kept in <output>/Data/<bundle identifier>.")
     @OptionGroup var options: BuildingOptions
     @Option(help: "Use this folder as the app's home instead.") var data: String?
+    @Option(help: "With --widgets: the output folder of their app, whose data they share.") var beside: String?
     @Flag(help: "Remove what the app saved in earlier runs.") var reset = false
     @Argument(parsing: .postTerminator, help: "Arguments for the app.") var arguments: [String] = []
 
@@ -366,9 +378,9 @@ struct Run: ParsableCommand {
         }
         let name = app.bundleIdentifier.isEmpty ? app.moduleName : app.bundleIdentifier
         let current = FileManager.default.currentDirectoryPath
-        let home = data.map { $0.hasPrefix("/") ? $0 : current + "/" + $0 } ?? "\(folder)/Data/\(name)"
+        let home = data.map { $0.hasPrefix("/") ? $0 : current + "/" + $0 } ?? "\(beside ?? folder)/Data/\(name)"
         let launcher = try AppLauncher(product: app, dataFolder: home, toolchain: toolchain)
-        try launcher.prepareContainer(reset: reset)
+        try launcher.prepareContainer(reset: reset, shared: beside != nil)
         try launcher.start(arguments: plan.launch.arguments + arguments, scheme: plan.launch)
     }
 }
