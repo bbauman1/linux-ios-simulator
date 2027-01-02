@@ -68,7 +68,6 @@ static void ReadStart(void) {
   static BOOL done;
   if (done) return;
   done = YES;
-  NSBundle *b = NSBundle.mainBundle;
   gAppHidden = [SIMInfo(@"UIStatusBarHidden") boolValue];
   NSString *style = SIMInfo(@"UIStatusBarStyle");
   if ([style isEqual:@"UIStatusBarStyleLightContent"]) gAppStyle = UIStatusBarStyleLightContent;

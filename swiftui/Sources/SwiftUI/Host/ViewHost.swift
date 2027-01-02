@@ -68,6 +68,12 @@ import Foundation
     private var pendingAnimation: Animation?
     /// Drawings since the last `render()` that came before a change with another animation.
     private var steps: [DrawingStep] = []
+    /// Views that change with an animation of their own, and what they draw. A row of views that each start a little later
+    /// than the one before would otherwise need a drawing of the whole page for each.
+    private var ownAnimations: [Int: Animation?] = [:], ownDrawn: [Int: Animation?] = [:], aroundOwn: Set<Int> = []
+    func ownAnimation(of node: Node) -> Animation?? { ownAnimations.isEmpty ? nil : ownAnimations[node.id] }
+    /// Whether something was moved without looking at a view since the last layout.
+    private var hasMoved = false
     /// Whether a state has changed, or views were placed, since the last step or `render()`.
     private var hasChanged = false, hasLaidOut = false
     private var hasOwnChange = true
@@ -244,17 +250,56 @@ import Foundation
 
     /// Called before a state changes. Changes with different animations are applied one after the other, so that
     /// in `x = 1; withAnimation { x = 0 }` the view jumps to 1 and moves from there.
-    func willChange(_ transaction: Transaction) {
+    func willChange(_ transaction: Transaction, for nodes: some Sequence<EvaluatingNode>) {
         let new = transaction.disablesAnimations ? nil : transaction.animation
-        guard hasChanged || hasLaidOut, new != pendingAnimation || isFirstChange, !(new == nil && mergesPlainChanges), !isRendering || isActing, steps.count < 200 else { return }
+        // A view that has its own animation already, or has such a view around or inside it, changes once more.
+        let isSecond = !ownAnimations.isEmpty && !(new == nil && mergesPlainChanges) && nodes.contains { node in
+            if aroundOwn.contains(node.id) { return true }
+            var node: Node? = node
+            while let current = node { if let own = ownAnimations[current.id], own != new { return true }; node = current.parent }
+            return false
+        }
+        guard isSecond || hasChanged || hasLaidOut, isSecond || new != pendingAnimation || isFirstChange, !(new == nil && mergesPlainChanges), !isRendering || isActing, steps.count < 200 else { return }
         let wasRendering = isRendering, wasActing = isActing
         (isRendering, isActing) = (true, false)
-        updateDirtyNodes()
-        if needsLayout { layout() }
+        let isApart = !isSecond && !hasLaidOut && !isFirstChange && !hasMoved && (!needsLayout || !ownAnimations.isEmpty) && setApart(before: nodes)
+        if !isApart {
+            updateDirtyNodes()
+            if needsLayout { layout() }
+        }
         (isRendering, isActing) = (wasRendering, wasActing)
-        steps.append(DrawingStep(tree: tree, animation: pendingAnimation))
+        if !isApart { steps.append(DrawingStep(tree: finishTree(), animation: pendingAnimation)) }
         (pendingAnimation, hasChanged, hasLaidOut, isFirstChange) = (nil, false, false, false)
         requestUpdate()
+    }
+    /// Updates the views that have changed, and notes that they have this animation for themselves. Only if that moves nothing around them,
+    /// and what changes next is elsewhere.
+    private func setApart(before next: some Sequence<EvaluatingNode>) -> Bool {
+        let nodes = dirty.filter { $0.isMounted && $0.needsEvaluation }
+        for (one, other) in next.lazy.flatMap({ one in nodes.lazy.map { (one, $0) } }) where one.isInside(other) || other.isInside(one) { return false }
+        let old = nodes.map(\.knownItems)
+        updateDirtyNodes()
+        var ids: [Int] = []
+        for (node, old) in zip(nodes, old) where node.isMounted {
+            guard let old else { return false }
+            let items = node.items
+            guard items.count == old.count, zip(items, old).allSatisfy({ $0.takesThePlace(of: $1) }), items.allSatisfy({ $0.findDrawnIDs(&ids) }) else { return false }
+        }
+        for id in ids { ownDrawn[id] = .some(pendingAnimation) }
+        for node in nodes where node.isMounted {
+            ownAnimations[node.id] = .some(pendingAnimation)
+            var next = node.parent
+            while let current = next, aroundOwn.insert(current.id).inserted { next = current.parent }
+        }
+        return true
+    }
+    /// The drawing with the animations that parts of it have for themselves.
+    private func finishTree() -> RenderNode {
+        guard !ownAnimations.isEmpty else { return tree }
+        var drawing = tree
+        drawing.ownAnimations = ownDrawn
+        (ownAnimations, ownDrawn, aroundOwn) = ([:], [:], [])
+        return drawing
     }
     func nextNodeID() -> Int { lastNodeID += 1; return lastNodeID }
     func itemID(_ node: Int, _ item: Int) -> Int {
@@ -272,7 +317,7 @@ import Foundation
     }
     /// Places everything again without looking at any view: for things that only move.
     func layoutAgain() {
-        needsLayout = true
+        (needsLayout, hasMoved) = (true, true)
         noteAnimation()
         requestUpdate()
     }
@@ -355,8 +400,7 @@ import Foundation
         (isOnlyLooping, hasOwnChange) = (!hasOwnChange, false)
         (hasChanged, hasLaidOut) = (false, false)
         drawingCount += 1
-        guard !steps.isEmpty else { return tree }
-        var drawing = tree
+        var drawing = finishTree()
         drawing.earlier = steps
         steps = []
         return drawing
@@ -406,7 +450,7 @@ import Foundation
         }
     }
     private func layout() {
-        needsLayout = false
+        (needsLayout, hasMoved) = (false, false)
         layoutCount += 1
         hasLaidOut = true
         let window = CGRect(origin: .zero, size: size)
@@ -517,7 +561,7 @@ import Foundation
         for character in string {
             if asksHandlers, press(character, editing.input?.keyHandlers() ?? keyFocus?.handlers ?? []) { update(); continue }
             guard let input = editing.input else { continue }
-            let isCapital = capitalizes && editing.shift.current != .off && input.traits().capitalization == .sentences
+            let isCapital = capitalizes && editing.shift.current != .off && input.traits().capitalization == .sentences && !input.traits().isSecure
             switch character {
             case "\u{8}": editing.deleteBackward()
             default: editing.insert(isCapital ? character.uppercased() : String(character))
