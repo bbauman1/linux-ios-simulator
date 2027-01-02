@@ -78,7 +78,8 @@ import Security
   open var underPageBackgroundColor: UIColor! = .systemBackground
   open var interactionState: Any? {
     get { backForwardList.state }
-    set { if let d = newValue as? Data, let page = backForwardList.restore(d) { _watchers.tell(); go(to: page) } }
+    // A load that was asked for just before is dropped, or its page would come into the list as one more
+    set { if let d = newValue as? Data, let page = backForwardList.restore(d) { stops += 1; _watchers.tell(); go(to: page) } }
   }
   open class func handlesURLScheme(_ scheme: String) -> Bool { ["http", "https", "file", "about", "data", "blob"].contains(scheme.lowercased()) }
 
@@ -245,7 +246,7 @@ import Security
   // MARK: Loading
 
   private var current: WKNavigation?, isCommitted = false, isAllowed = false, pending: URLRequest?, stops = 0, pages: [String: (Data, String)] = [:], folders: [String: URL] = [:], count = 0
-  private var kind = WKNavigationType.other, loader: String?
+  private var kind = WKNavigationType.other, asksForFile = false, loader: String?
 
   /*@objc(loadRequest:)*/ @discardableResult open func load(_ request: URLRequest) -> WKNavigation? {
     guard let u = request.url else { return nil }
@@ -395,6 +396,7 @@ import Security
     case "Page.frameRequestedNavigation":
       guard isMain, let s = p["url"] as? String, let u = outside(s) else { return }
       switch p["reason"] as? String { case "anchorClick": kind = .linkActivated; case "formSubmissionGet", "formSubmissionPost": kind = .formSubmitted; case "reload": kind = .reload; default: kind = .other }
+      asksForFile = p["disposition"] as? String == "download"
       // Chromium leaves schemes that it doesn't know to other programs. The app may want them, for example to end signing in.
       if !["http", "https", "file", "about", "data", "blob", "javascript"].contains(u.scheme?.lowercased() ?? "") {
         let r = URLRequest(url: u), from = here()
@@ -500,15 +502,24 @@ import Security
         }
         return
       }
-      guard isMain, isPage, !(300..<400).contains(status.intValue), let r = HTTPURLResponse(url: u, statusCode: status.intValue, httpVersion: "HTTP/1.1", headerFields: headers), let d = navigationDelegate else { send("Fetch.continueRequest", ["requestId": id]); return }
+      guard isMain, isPage, !(300..<400).contains(status.intValue), let r = HTTPURLResponse(url: u, statusCode: status.intValue, httpVersion: "HTTP/1.1", headerFields: headers) else { send("Fetch.continueRequest", ["requestId": id]); return }
       let mime = r.mimeType ?? "text/html", canShow = mime.hasPrefix("text/") || mime.hasPrefix("image/") || mime.hasPrefix("video/") || mime.hasPrefix("audio/") || ["application/json", "application/pdf", "application/xhtml+xml", "application/xml", "application/javascript"].contains(mime)
       let response = WKNavigationResponse(isForMainFrame: true, response: r, canShow: canShow)
-      d.webView(self, decidePolicyFor: response) { [self] policy in
-        if policy == .allow { send("Fetch.continueRequest", ["requestId": id]); return }
+      let decided = { @MainActor @Sendable [self] (policy: WKNavigationResponsePolicy) in
+        if policy == .allow, canShow {
+          // Chromium would save what the server calls an attachment. WebKit shows it.
+          if headers.contains(where: { $0.key.lowercased() == "content-disposition" }) {
+            send("Fetch.continueResponse", ["requestId": id, "responseCode": status.intValue, "responseHeaders": headers.filter { $0.key.lowercased() != "content-disposition" }.map { ["name": $0.key, "value": $0.value] }])
+          } else { send("Fetch.continueRequest", ["requestId": id]) }
+          return
+        }
+        let n = current; current = nil  // Chromium's own word about the end comes without the reason
         send("Fetch.failRequest", ["requestId": id, "errorReason": "Aborted"])
-        if policy == .download { let file = WKDownload(request, from: self); d.webView(self, navigationResponse: response, didBecome: file); file.start() }
-        fail(NSError(domain: "WebKitErrorDomain", code: 102, userInfo: [NSLocalizedDescriptionKey: "Frame load interrupted", NSURLErrorFailingURLErrorKey: u]))
+        if policy == .download { let file = WKDownload(request, from: self); navigationDelegate?.webView(self, navigationResponse: response, didBecome: file); file.start() }
+        current = n
+        fail(NSError(domain: "WebKitErrorDomain", code: policy == .allow ? 100 : 102, userInfo: [NSLocalizedDescriptionKey: policy == .allow ? "Content with specified MIME type can’t be shown." : "Frame load interrupted", NSURLErrorFailingURLErrorKey: u]))
       }
+      if let d = navigationDelegate { d.webView(self, decidePolicyFor: response, decisionHandler: decided) } else { decided(.allow) }
       return
     }
     if p["responseErrorReason"] != nil { send("Fetch.continueRequest", ["requestId": id]); return }
@@ -527,7 +538,7 @@ import Security
     }
     guard isPage, !(isMain && isAllowed) || p["redirectedRequestId"] != nil else { go(); return }
     let type = isMain ? kind : .other, frame = WKFrameInfo(isMainFrame: isMain, request: request, webView: self)
-    ask(WKNavigationAction(source: isMain ? here() : frame, target: frame, type: type, request: request)) { [self] allowed in
+    ask(WKNavigationAction(source: isMain ? here() : frame, target: frame, type: type, request: request, isDownload: isMain && asksForFile)) { [self] allowed in
       guard allowed else {
         send("Fetch.failRequest", ["requestId": id, "errorReason": "Aborted"])
         if isMain, current != nil { fail(NSError(domain: "WebKitErrorDomain", code: 102, userInfo: [NSLocalizedDescriptionKey: "Frame load interrupted", NSURLErrorFailingURLErrorKey: u])) }
@@ -553,7 +564,7 @@ import Security
         var data = data
         // The page's own full addresses have to take the detour too
         if ["text/html", "text/css", "text/javascript", "application/javascript"].contains(type ?? ""), let d = data, let t = String(data: d, encoding: .utf8) { data = Data(inside(t).utf8) }
-        fulfil(data, type, (r as? HTTPURLResponse)?.statusCode ?? 200, (r as? HTTPURLResponse)?.allHeaderFields as? [String: String] ?? [:])
+        fulfil(data, type.map { t in (r?.textEncodingName).map { "\(t); charset=\($0)" } ?? t }, (r as? HTTPURLResponse)?.statusCode ?? 200, (r as? HTTPURLResponse)?.allHeaderFields as? [String: String] ?? [:])
       }
       handler.webView(self, start: task)
       return true

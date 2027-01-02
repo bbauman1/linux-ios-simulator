@@ -10,7 +10,7 @@ private final class Files: NSObject, WKURLSchemeHandler {
       const kind = "shelf:" === location.protocol ? 'app' : 'web';
       window.found = [location.protocol === 'shelf:', location.protocol !== 'shelf:', kind, location.href === 'shelf://home/index.html',
         isSecureContext, typeof crypto.randomUUID, 'serviceWorker' in navigator, 'shelf:' + 'x', window.early,
-        getComputedStyle(document.documentElement).color].join(' ');
+        getComputedStyle(document.documentElement).color, document.characterSet].join(' ');
       """ : look ? "html { color: rgb(1, 2, 3) }" : "<!doctype html><title>Shelf</title><link rel=stylesheet href=look><script src='app.js'></script>"
     task.didReceive(URLResponse(url: url, mimeType: look ? nil : script ? "text/javascript" : "text/html", expectedContentLength: text.utf8.count, textEncodingName: "utf-8"))
     task.didReceive(Data(text.utf8)); task.didFinish()
@@ -35,7 +35,7 @@ private final class Retiring: NSObject, WKNavigationDelegate {
     web.load(URLRequest(url: URL(string: "shelf://home/index.html")!))
     var found: String?
     for _ in 0..<200 where found == nil { try await Task.sleep(for: .milliseconds(50)); found = try? await web.evaluateJavaScript("window.found") as? String }
-    let expected = "true false app true true function false shelf:x true rgb(1, 2, 3)"
+    let expected = "true false app true true function false shelf:x true rgb(1, 2, 3) UTF-8"
     same(found, expected, "what the page sees")
 
     // A tab that comes back in a later run: its pages are there again, and going to them loads them
@@ -52,7 +52,7 @@ private final class Retiring: NSObject, WKNavigationDelegate {
     try await open("two", web) { web.goBack() }
     same(list(web), "index.html one two three, two", "pages of a tab")
     let later = WKWebView(frame: web.frame, configuration: settings)
-    try await open("two", later) { later.interactionState = web.interactionState as? Data }
+    try await open("two", later) { to("two", later); later.interactionState = web.interactionState as? Data; to("two", later) }
     same(list(later), "index.html one two three, two", "pages that came back")
     try await open("one", later) { later.goBack() }
     same(list(later), "index.html one two three, one", "back to a page of before")

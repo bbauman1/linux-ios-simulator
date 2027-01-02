@@ -60,10 +60,10 @@ public enum WKMediaPlaybackState: Int, Sendable { case none = 0, playing, paused
 }
 /*@objc(WKNavigationAction)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKNavigationAction: NSObject {
   public let sourceFrame: WKFrameInfo, targetFrame: WKFrameInfo?, navigationType: WKNavigationType, request: URLRequest
-  public let shouldPerformDownload = false, modifierFlags: UIKeyModifierFlags = []
+  public let shouldPerformDownload: Bool, modifierFlags: UIKeyModifierFlags = []
   /// Every link is followed by a tap.
   public var buttonNumber: UIEvent.ButtonMask { navigationType == .linkActivated ? .primary : [] }
-  init(source: WKFrameInfo, target: WKFrameInfo?, type: WKNavigationType, request: URLRequest) { sourceFrame = source; targetFrame = target; navigationType = type; self.request = request }
+  init(source: WKFrameInfo, target: WKFrameInfo?, type: WKNavigationType, request: URLRequest, isDownload: Bool = false) { shouldPerformDownload = isDownload; sourceFrame = source; targetFrame = target; navigationType = type; self.request = request }
 }
 /*@objc(WKNavigationResponse)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKNavigationResponse: NSObject {
   public let isForMainFrame: Bool, response: URLResponse, canShowMIMEType: Bool
@@ -92,7 +92,7 @@ public enum WKMediaPlaybackState: Int, Sendable { case none = 0, playing, paused
     let now = entries[current]
     if let i = items.firstIndex(where: { $0.id == now.id }) { at = i }
     else if let aim { items[aim] = now; at = aim; self.aim = nil }
-    else if isReplaced { items[at] = now }
+    else if isReplaced || items.indices.contains(at) && items[at].id < 0 && items[at].url == now.url { items[at] = now }  // or loaded by its address
     else { items.replaceSubrange((at + 1)..., with: [now]); at += 1 }
   }
   /// What an app keeps of a tab: the addresses and titles of its pages.
@@ -183,7 +183,19 @@ public enum WKDownloadRedirectPolicy: Int, Sendable { case cancel = 0, allow }
   /// Called right after the app got the download, so that its delegate is set.
   func start() {
     DispatchQueue.main.async { [self] in
-      guard let request = originalRequest, !isOver else { return }
+      guard let request = originalRequest, let store = webView?.configuration.websiteDataStore.httpCookieStore else { load(nil); return }
+      store.getAllCookies { [self] all in load(request.url.map { u in all.filter { Self.fits($0, u) } }) }
+    }
+  }
+  private static func fits(_ c: HTTPCookie, _ u: URL) -> Bool {
+    let host = (u.host ?? "").lowercased(), domain = c.domain.lowercased(), path = u.path.isEmpty ? "/" : u.path
+    return (domain.hasPrefix(".") ? ("." + host).hasSuffix(domain) : host == domain) && (!c.isSecure || u.scheme == "https")
+      && (path == c.path || path.hasPrefix(c.path.hasSuffix("/") ? c.path : c.path + "/"))
+  }
+  private func load(_ cookies: [HTTPCookie]?) {
+    do {
+      guard var request = originalRequest, !isOver else { return }
+      if let cookies, !cookies.isEmpty { for (k, v) in HTTPCookie.requestHeaderFields(with: cookies) { request.setValue(v, forHTTPHeaderField: k) } }
       let session = URLSession(configuration: .default, delegate: Loader(self), delegateQueue: nil)
       self.session = session
       session.downloadTask(with: request).resume()
@@ -213,7 +225,9 @@ public enum WKDownloadRedirectPolicy: Int, Sendable { case cancel = 0, allow }
     func drop() { if let file { try? FileManager.default.removeItem(at: file) } }
     guard !isOver, let delegate else { drop(); return }
     guard let file, let response else { drop(); delegate.download(self, didFailWithError: error ?? URLError(.unknown), resumeData: nil); return }
-    delegate.download(self, decideDestinationUsing: response, suggestedFilename: response.suggestedFilename ?? "Unknown") { place in
+    var name = response.suggestedFilename ?? "Unknown"
+    if name == "Unknown", let last = response.url?.lastPathComponent, last != "/", !last.isEmpty { name = last }  // Linux's Foundation looks at the headers only
+    delegate.download(self, decideDestinationUsing: response, suggestedFilename: name) { place in
       guard let place, !self.isOver else { drop(); return }
       do { try FileManager.default.moveItem(at: file, to: place); self.delegate?.downloadDidFinish(self) } catch { drop(); self.delegate?.download(self, didFailWithError: error, resumeData: nil) }
     }
@@ -222,11 +236,17 @@ public enum WKDownloadRedirectPolicy: Int, Sendable { case cancel = 0, allow }
 #if !SIM_OBJC_RUNTIME  // compiler/overlay/objc has it.
 @MainActor @preconcurrency public protocol WKDownloadDelegate: NSObjectProtocol {
   func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String, completionHandler: @escaping @MainActor @Sendable (URL?) -> Void)
+  func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String) async -> URL?
   func download(_ download: WKDownload, decidedPolicyForHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest) async -> WKDownload.RedirectPolicy
   func downloadDidFinish(_ download: WKDownload)
   func download(_ download: WKDownload, didFailWithError error: any Error, resumeData: Data?)
 }
 extension WKDownloadDelegate {
+  // An app writes one of these two.
+  @preconcurrency public func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String, completionHandler: @escaping @MainActor @Sendable (URL?) -> Void) {
+    Task { @MainActor in completionHandler(await self.download(download, decideDestinationUsing: response, suggestedFilename: suggestedFilename)) }
+  }
+  public func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String) async -> URL? { nil }
   public func download(_ download: WKDownload, decidedPolicyForHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest) async -> WKDownload.RedirectPolicy { .allow }
   public func downloadDidFinish(_ download: WKDownload) {}
   public func download(_ download: WKDownload, didFailWithError error: any Error, resumeData: Data?) {}

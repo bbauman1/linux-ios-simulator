@@ -29,6 +29,7 @@ final class Browser: @unchecked Sendable {
     isRunning = true; input = i; output = o
     let t = Thread { [weak self] in self?.read() }
     t.stackSize = 1 << 20; t.name = "WebKit.read"; t.start()
+    send("Browser.setDownloadBehavior", ["behavior": "deny"])  // the app saves files, or nobody does
   }
 
   private static func start(_ path: String) -> (Int32, Int32)? {
