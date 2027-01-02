@@ -11,14 +11,14 @@ public protocol _SIMAccessibilityRole: UIView {
   /// More fields for UI tests, as JSON
   var _testDetails: String? { get }
 }
-@MainActor private var taught: Set<ObjectIdentifier> = []
+@MainActor private var withRoles: Set<ObjectIdentifier> = []
 @MainActor public func _simUseRole(_ v: any _SIMAccessibilityRole) {
-  // Once for each class. UIView has these methods too, so asking for them would say nothing.
-  guard taught.insert(ObjectIdentifier(type(of: v))).inserted else { return }
+  guard withRoles.insert(ObjectIdentifier(type(of: v))).inserted else { return }
   func add(_ name: String, _ value: @escaping @MainActor (any _SIMAccessibilityRole) -> String?) {
     let get: @convention(block) (AnyObject) -> NSString? = { o in
       MainActor.assumeIsolated { (o as? any _SIMAccessibilityRole).flatMap(value).map { $0 as NSString } }
     }
+    // UIView has them as well, so what counts is whether this class itself got them.
     _ = class_addMethod(type(of: v), Selector(name), imp_implementationWithBlock(get), "@@:")
   }
   add("simAccessibilityRole") { $0._role }

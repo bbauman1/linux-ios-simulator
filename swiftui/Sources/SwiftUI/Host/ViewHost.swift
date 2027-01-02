@@ -213,6 +213,9 @@ import Foundation
         update()
         requestUpdate()
     }
+    /// For an app that has just drawn its first screen: the tasks of that screen begin before it is active, as on iOS.
+    /// They get there by way of another thread, so this waits for about two frames.
+    public func entersActiveNext() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { [weak self] in MainActor.assumeIsolated { self?.enter(.active) } } }
     public func close() {
         root.unmount()
         runAfterLayout()
