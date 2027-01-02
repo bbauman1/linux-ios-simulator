@@ -1512,7 +1512,9 @@ static Shade prepare_frame(GlassCache::Data &d, const View &back) {
     // makes the tint a little stronger. Measured with blue, green, yellow, orange and pink. Clear glass has the bare tint over white.
     const float gray = 0.2126f * tint[0] + 0.7152f * tint[1] + 0.0722f * tint[2];
     const float most = std::max({tint[0], tint[1], tint[2]}), least = std::min({tint[0], tint[1], tint[2]});
-    const float colorless = 1 - unit((most - least) / 0.15f);
+    // On light glass half opaque grays, as on turned-off buttons (page glass-off of test app 18), are like other tints. White and black aren't.
+    const float middle = 1 - std::pow(2 * most - 1, 4.f);
+    const float colorless = (1 - unit((most - least) / 0.15f)) * (style.dark ? 1 : 1 - middle * (1 - unit((tint[3] - 0.45f) / 0.55f)));
     // Pale tints get more colour on light glass and less on dark glass. Measured with one, (0.6, 0.9, 0.7), on page light-tints;
     // purple with a quarter of white doesn't do it yet.
     const float pale = unit((least / std::max(most, 0.01f) - 0.3f) / 0.365f);
@@ -1525,7 +1527,7 @@ static Shade prepare_frame(GlassCache::Data &d, const View &back) {
         if (!clear) f.tint_base[i] = mix(f.tint_base[i], tint[i] * (1.08f + (style.dark ? 0 : 0.235f * (1 - tint[i]))), colorless), f.tint_gain[i] *= 1 - colorless;
     }
     // They let a quarter of the page's colour through, without its brightness.
-    if (!clear) f.tint_chroma = 0.27f * colorless;
+    if (!clear) f.tint_chroma = 0.27f * colorless * (style.dark ? unit(most * 4) : 1);  // in dark mode black stays black
     auto &table = kResponse[style.dark ? 1 : 0];
     f.deep = big;
     f.large = kLarge[f.frosted ? 2 + style.dark : !style.dark];
