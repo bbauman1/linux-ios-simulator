@@ -117,6 +117,8 @@ class Shared:
                 for k, v in theirs.items(): mine.setdefault(k, v)
         for d in s.protocols.values():   # One that builds on something of Swift's alone stays Swift's.
             if d.name.startswith('_') or set(d.parents) - set(s.protocols) - {'NSObjectProtocol', 'NSCopying', 'Sendable', 'AnyObject'}: d.public = False
+            # An app's class doesn't have to have all of it, and defaults that Swift gives can't stand in for what Objective-C asks for.
+            if d.name.endswith(('DataSource', 'Delegate')) and any(e.kind == 'extension' and e.name == d.name and {m.key for m in e.members} & {m.key for m in d.members if m.kind} for e in s.all): d.public = False
         for d in s.classes.values():
             if d.name.startswith('_'): d.public = False
         s.plain = {k: v for o in others for k, v in o.plain.items()}; s.header = []; s.numbers(); s.words = {k: k for o in others for k in o.words} | {m: m for m in re.findall(r'typedef NSString \*(\w+) NS_TYPED', given)}
