@@ -231,7 +231,8 @@ open class SKTransition: NSObject, NSCopying {
 @preconcurrency @MainActor open class SKView: UIView {
   open private(set) var scene: SKScene?
   open weak var delegate: (any SKViewDelegate)?
-  open var isPaused = false, isAsynchronous = true, ignoresSiblingOrder = false, shouldCullNonVisibleNodes = true
+  open var isPaused = false { didSet { if isPaused != oldValue { setNeedsDisplay() } } }
+  open var isAsynchronous = true, ignoresSiblingOrder = false, shouldCullNonVisibleNodes = true
   open var allowsTransparency = false { didSet { isOpaque = !allowsTransparency } }
   open var showsFPS = false, showsNodeCount = false, showsDrawCount = false, showsQuadCount = false, showsPhysics = false, showsFields = false
   open var preferredFramesPerSecond = 60 { didSet { link?.preferredFramesPerSecond = preferredFramesPerSecond } }
@@ -294,7 +295,7 @@ open class SKTransition: NSObject, NSCopying {
       if scene.camera == nil { context.clip(to: scene.frame.applying(t)) }
       context.setFillColor(scene.backgroundColor.cgColor); context.fill(bounds)
     }
-    Lighting.begin(scene, t, bounds.size)
+    Lighting.begin(scene, t, bounds.size, live: !isPaused)
     if EffectPainter.wanted(scene) {
       context.saveGState(); context.concatenate(t); EffectPainter.draw(scene, context, alpha: scene.alpha, background: scene.backgroundColor); context.restoreGState()
     } else { Painter.paint(scene, context, t, scene.alpha, itself: false) }

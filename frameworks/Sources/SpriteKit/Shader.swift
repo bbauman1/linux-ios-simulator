@@ -148,7 +148,7 @@ open class SKShader: NSObject, NSCopying {
   struct Kept {
     let state: any MTLRenderPipelineState, values: [SIMD4<Float>], pictures: [(any MTLTexture)?], sharp: [Bool], lines: [SIMD4<Float>], width: Int, height: Int
     func same(_ b: Kept) -> Bool {
-      state === b.state && width == b.width && height == b.height && values == b.values && sharp == b.sharp && lines == b.lines && zip(pictures, b.pictures).allSatisfy { $0 === $1 }
+      state === b.state && width >= b.width && height >= b.height && values == b.values && sharp == b.sharp && lines == b.lines && zip(pictures, b.pictures).allSatisfy { $0 === $1 }
     }
   }
   private static func time(_ node: SKNode, _ text: ShaderText) -> Float { text.usesTime ? Float(node.scene?.elapsed ?? 0) : 0 }
@@ -169,7 +169,8 @@ open class SKShader: NSObject, NSCopying {
       // Edges between two pixels stay soft, so the picture isn't larger than what it shows.
       if all.contains(whole) { part = CGRect(x: left / all.width, y: low / all.height, width: whole.width / all.width, height: whole.height / all.height); width = whole.width; height = whole.height }
     }
-    let coarse = max(shader.coarse, max(width, height) / 4096), w = max(1, Int((width / coarse).rounded())), h = max(1, Int((height / coarse).rounded()))
+    let isLight = shader is Lighting.Shader, began = DispatchTime.now().uptimeNanoseconds
+    let coarse = max(isLight ? Lighting.coarse : shader.coarse, max(width, height) / 4096), w = max(1, Int((width / coarse).rounded())), h = max(1, Int((height / coarse).rounded()))
     let now = time(node, built.text), picture = texture?.whole ?? texture, part0 = texture?.whole == nil ? CGRect(x: 0, y: 0, width: 1, height: 1) : texture!.part
     let zero = CGPoint(x: bounds.minX, y: bounds.minY).applying(m), high = recording ? below.map { $0 * density } : CGFloat(context.height), flip: CGFloat = high == nil ? 1 : -1
     var values: [SIMD4<Float>] = [
@@ -183,7 +184,7 @@ open class SKShader: NSObject, NSCopying {
     }
     for a in shader.attributes { values.append(node.attributes[a.name]?.all ?? .zero) }
     let pictures = ([picture] + shader.uniforms.filter { $0.uniformType == .texture }.map(\.textureValue)).map { ($0?.metal == nil ? white : $0!) }
-    // The same picture as in the last frame isn't worked out again.
+    // The same picture as in the last frame isn't worked out again, nor one that is sharper than asked for.
     let kept = Kept(state: state, values: values, pictures: pictures.map(\.metal), sharp: pictures.map { $0.filteringMode == .nearest }, lines: path?.lines ?? [], width: w, height: h)
     func show(_ image: CGImage) {
       context.setAlpha(1); context.interpolationQuality = coarse > 1 ? .default : .none
@@ -209,12 +210,13 @@ open class SKShader: NSObject, NSCopying {
     let start = DispatchTime.now().uptimeNanoseconds
     buffer.commit(); buffer.waitUntilCompleted()
     let took = Double(DispatchTime.now().uptimeNanoseconds - start) / 1e6, size = CGFloat(w * h)
-    if built.text.usesTime || shader is Lighting.Shader {
+    if built.text.usesTime {
       if took > 24, size > 20_000, shader.coarse < 4 { shader.coarse = min(shader.coarse * 1.5, 4) } else if took < 5, shader.coarse > 1 { shader.coarse = max(shader.coarse / 1.5, 1) }
     }
     var bytes = [UInt8](repeating: 0, count: w * h * 4)
     bytes.withUnsafeMutableBytes { target.getBytes($0.baseAddress!, bytesPerRow: w * 4, from: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0) }
     guard let image = SKTexture.picture(bytes, w, h) else { return false }
+    if isLight { Lighting.spent += Double(DispatchTime.now().uptimeNanoseconds - began) / 1e6 }
     if !built.text.usesTime { node.shaded[path == nil ? 0 : 1] = (kept, image) }; show(image)
     return true
   }

@@ -32,10 +32,19 @@ import simd
   /// From the scene to the view that shows it, and the shorter side of that view. Distances are measured in it.
   private static var view = CGAffineTransform.identity, side: CGFloat = 1, reach: CGFloat = 1
 
-  /// Called before a scene is drawn
-  static func begin(_ scene: SKScene, _ toView: CGAffineTransform, _ size: CGSize) {
-    lights = []; casters = []
+  /// Lit pictures of a view are drawn coarser than the screen while they take long, and sharp again once little changes.
+  static var coarse: CGFloat { isLive ? rough : 1 }
+  static var spent = 0.0
+  private static var rough: CGFloat = 1, isLive = false
+
+  /// Called before a scene is drawn. Only a view that moves on is `live`; snapshots and paused views are always sharp.
+  static func begin(_ scene: SKScene, _ toView: CGAffineTransform, _ size: CGSize, live: Bool = false) {
+    isLive = live; lights = []; casters = []
     guard isUsed else { return }
+    if live {
+      if spent > 14 { rough = min(rough * 1.5, 3) } else if spent < 3 { rough = max(rough / 1.5, 1) }
+      spent = 0
+    }
     (view, side, reach) = (toView, max(min(size.width, size.height), 1), 8 * max(hypot(scene.frame.width, scene.frame.height), 1))
     var order = 0
     func look(_ node: SKNode, _ z: CGFloat) {
