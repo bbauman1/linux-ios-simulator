@@ -438,7 +438,7 @@ extension EnvironmentValues { var scrollBarMargins: EdgeInsets { get { self[Scro
 
 // MARK: - List
 
-struct ListTraits { /* The value of the row's link, which a list can select too. */ var link: AnyHashable?; var insets: EdgeInsets?; var insetEdges: [Edge: CGFloat] = [:]; var indexLabel: Text?; var sectionMargins: [Edge: CGFloat] = [:]; var background: AnyView?; var hidesSeparator = false, separatorTint: Color?; /** The lines around a whole section. */ var hidesSectionTop = false, hidesSectionBottom = false, sectionTint: Color?, hidesTopSeparator = false, topTint: Color?, sectionTopTint: Color?, isNotSelectable = false, isOpen = false; var badge: RowBadgeLabel?, showsBadge = false; /** How far the row is moved in, inside open groups. */ var indent: CGFloat = 0 }
+struct ListTraits { /* The value of the row's link, which a list can select too. */ var link: AnyHashable?; var insets: EdgeInsets?; var insetEdges: [Edge: CGFloat] = [:]; var indexLabel: Text?; var sectionMargins: [Edge: CGFloat] = [:]; var sectionSpacing: CGFloat?; var background: AnyView?; var hidesSeparator = false, separatorTint: Color?; /** The lines around a whole section. */ var hidesSectionTop = false, hidesSectionBottom = false, sectionTint: Color?, hidesTopSeparator = false, topTint: Color?, sectionTopTint: Color?, isNotSelectable = false, isOpen = false; var badge: RowBadgeLabel?, showsBadge = false; /** How far the row is moved in, inside open groups. */ var indent: CGFloat = 0 }
 public enum _ListStyleKind: Sendable { case automatic, plain, grouped, insetGrouped, sidebar }
 private struct ListStyleKey: EnvironmentKey { static var defaultValue: _ListStyleKind { .automatic } }
 private struct ListRowSpacingKey: EnvironmentKey { static var defaultValue: CGFloat? { nil } }
@@ -532,7 +532,9 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     @Environment(\.isLoneColumn) private var isLoneColumn
     private var isOnPanel: Bool { isInInspector || isLoneColumn && usesGlass || isWide && sheetFloat == 1 }
     private struct Group: Identifiable { let id: Int; var headers: [ChildView] = [], rows: [ChildView] = [], footers: [ChildView] = []
-        var indexLabel: Text? { (rows.first ?? headers.first ?? footers.first)?.traits.list.indexLabel }
+        private var traits: ListTraits? { (rows.first ?? headers.first ?? footers.first)?.traits.list }
+        var indexLabel: Text? { traits?.indexLabel }
+        var spacing: CGFloat? { traits?.sectionSpacing }
     }
     private static func groups(_ children: [ChildView]) -> [Group] {
         var result: [Group] = []
@@ -551,7 +553,11 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     private func gap(above group: Group, in groups: [Group], top: CGFloat) -> CGFloat {
         let hasHeader = !group.headers.isEmpty, margin: CGFloat = 17 + 2 / 3
         guard let index = groups.firstIndex(where: { $0.id == group.id }), index > 0 else { return top > 0 && !hasHeader ? 15 : 0 }
-        if let spacing { return hasHeader ? max(spacing - 17, 0) : spacing }
+        let above = groups[index - 1].spacing ?? spacing, below = group.spacing ?? spacing
+        if above != nil || below != nil {
+            let spacing = min(above ?? 2 * margin, below ?? 2 * margin)
+            return hasHeader ? max(spacing - 17, 0) : spacing
+        }
         return (hasHeader ? 0 : margin) + (groups[index - 1].footers.isEmpty ? margin : 0)
     }
     public var body: some View {
