@@ -114,6 +114,17 @@ struct PhasesPage: View {
                 case "none": phases(dot, nil)
                 case "endless":
                     dot.phaseAnimator([0, 0.5, 1]) { $0.modifier(Travel(fraction: $1, lane: lane, trace: trace)) } animation: { _ in .easeInOut(duration: 0.4) }
+                case "two": dot.phaseAnimator([0, 1], trigger: runs) { $0.modifier(Travel(fraction: $1, lane: lane, trace: trace)) } animation: { _ in .easeInOut(duration: 0.4) }
+                case "plain": plain(dot, [0, 0.5, 1], .easeInOut(duration: 0.4))
+                case "plain-two": plain(dot, [0, 1], .easeInOut(duration: 0.4))
+                case "plain-five": plain(dot, [0, 0.25, 0.5, 0.75, 1], .easeInOut(duration: 0.4))
+                case "plain-default": plain(dot, [0, 0.5, 1], .default)
+                case "plain-none": plain(dot, [0, 0.5, 1], nil)
+                case "plain-endless":
+                    dot.phaseAnimator([0, 1]) { view, phase in
+                        let _ = trace.add(phase, lane: lane)
+                        view.offset(x: phase * 280)
+                    } animation: { _ in .easeInOut(duration: 0.4) }
                 default: phases(dot, .easeInOut(duration: 0.4))
                 }
             }
@@ -130,6 +141,13 @@ struct PhasesPage: View {
         .padding(.top, 70)
     }
 
+    /// Without a modifier of our own. The trace has the moment of every new phase.
+    private func plain(_ dot: AnyView, _ all: [Double], _ animation: Animation?) -> some View {
+        dot.phaseAnimator(all, trigger: runs) { view, phase in
+            let _ = trace.add(phase, lane: lane)
+            view.offset(x: phase * 280)
+        } animation: { _ in animation }
+    }
     private func phases(_ dot: AnyView, _ animation: Animation?) -> some View {
         dot.phaseAnimator([0, 0.5, 1], trigger: runs) { $0.modifier(Travel(fraction: $1, lane: lane, trace: trace)) } animation: { _ in animation }
     }

@@ -668,8 +668,8 @@ final class PreferenceStopNode<Content: View, K: PreferenceKey>: Node {
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        stops = (view as! PreferenceStop<Content, K>).stops
-        child = reconcile(child, apart { (view as! PreferenceStop<Content, K>).content as any View }, env)
+        stops = look(view, as: PreferenceStop<Content, K>.self) { $0.pointee.stops }
+        child = reconcile(child, apart { look(view, as: PreferenceStop<Content, K>.self) { $0.pointee.content as any View } }, env)
     }
     override func preference<Other: PreferenceKey>(_ key: Other.Type) -> Other.Value? { stops && key == K.self ? nil : super.preference(key) }
     override func preferenceRevisions<Other: PreferenceKey>(_ key: Other.Type) -> [Int] { stops && key == K.self ? [] : super.preferenceRevisions(key) }
@@ -688,7 +688,7 @@ final class PreferenceReporterNode<Content: View, K: PreferenceKey>: Node {
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        child = reconcile(child, apart { (view as! PreferenceReporter<Content, K>).content as any View }, env)
+        child = reconcile(child, apart { look(view, as: PreferenceReporter<Content, K>.self) { $0.pointee.content as any View } }, env)
         host.observePreferences(self, isEarly: true) { [unowned self] in
             let version = host.preferenceVersion(K.self)
             if let version, version == checkedVersion { return }
@@ -705,7 +705,7 @@ final class PreferenceReporterNode<Content: View, K: PreferenceKey>: Node {
             let revisions = child?.preferenceRevisions(K.self) ?? []
             guard revisions != reported else { return }
             reported = revisions
-            (self.view as! PreferenceReporter<Content, K>).action(child?.preference(K.self) ?? K.defaultValue)
+            look(self.view, as: PreferenceReporter<Content, K>.self) { $0.pointee.action }(child?.preference(K.self) ?? K.defaultValue)
         }
     }
     override func willUnmount() { host.stopObservingPreferences(self) }
@@ -1199,9 +1199,9 @@ public struct NavigationLink<Label: View, Destination: View>: View {
     @ViewBuilder private var button: some View {
         // In another button, as in a style that borrows the look of a row with an arrow, only that button takes the tap.
         if isInButton { row } else {
-            let button = Button(action: open) { row.environment(\.linkOfRow, isInList && !isDisabled ? open : nil).transformEnvironment(\.self) { if isShown || isChosen, !(usesGlass && isFirstOfThree) { $0 = $0.chosenInSidebar } } }
+            let button = Button(action: open) { row.transformEnvironment(\.self) { if isShown || isChosen, !(usesGlass && isFirstOfThree) { $0 = $0.chosenInSidebar } } }
                 .disabled(isDisabled)
-            if isInList { button.buttonStyle(.plain).trait { $0.list.showsBadge = true; $0.list.isOpen = isShown; if case .value(let value)? = target { $0.list.link = value } } } else { button }
+            if isInList { button.buttonStyle(.plainRow).trait { $0.list.showsBadge = true; $0.list.isOpen = isShown; if case .value(let value)? = target { $0.list.link = value } } } else { button }
         }
     }
     /// Whether it is, or is in, the chosen row of a sidebar. A button's style would take the colors of that away.
@@ -1302,7 +1302,7 @@ struct PresentationRoot<Content: View>: View {
         let full = usesGlass && !isWide ? presented.filter { $0.kind == .sheet && !partial.contains($0.id) }.map(\.id) : []
         ZStack {
             // A cover takes the whole window, so what is under it stays alive without drawing.
-            Single(content: content).modifyItems { [container] in AnchorItem($0, id: $0.id, env: $2) { container.report($0.size, $1) } }.environment(\.containerSize, container).avoidsKeyboard()
+            Single(content: content).modifyItems { [container] in AnchorItem($0, id: $0.id, env: $2) { container.report($0.frame.size, $1) } }.environment(\.containerSize, container).avoidsKeyboard()
                 .environment(\.isTintDimmed, !usesGlass && (isSharing || presented.contains { $0.kind != .floating }))
                 .environment(\.areControlsDimmed, isSharing || presented.contains { $0.kind != .floating || $0.anchor?.style == .popover })
                 .effect { [isBehindMenu = presented.contains { $0.kind == .floating }, isBlocked = (blocker != nil || isSharing) && !AccessibilityElement.isTested] in
@@ -1507,6 +1507,7 @@ struct PresentationSource<Content: View, Presented: View>: View {
                     $0.isTintDimmed = false
                     $0.areControlsDimmed = false
                     $0.isInList = false
+                    $0.surface = nil
                 }
             list.append(Presentation(id: id, kind: kind, anchor: anchor, content: AnyView(view), dismiss: dismiss))
         }

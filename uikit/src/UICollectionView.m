@@ -215,6 +215,7 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
   // The view gets its place before the app fills it, as apps shape a mask by the sizes of the views inside.
   if ([p isEqual:_makingAs.indexPath] && (kind ? [kind isEqual:_makingAs.representedElementKind] : _makingAs.representedElementCategory == UICollectionElementCategoryCell)) {
     UICollectionViewLayoutAttributes *a = _makingAs;
+    v.simTurned = (CATransform3D){0};
     [UIView performWithoutAnimation:^{ [self simApply:a to:v]; }];
   }
   return v;
@@ -334,7 +335,8 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
   [super setFrame:f];
 }
 - (void)setBounds:(CGRect)b {
-  if (_collectionViewLayout && !CGRectEqualToRect(b, self.bounds) && [_collectionViewLayout shouldInvalidateLayoutForBoundsChange:b]) [_collectionViewLayout invalidateLayoutWithContext:[_collectionViewLayout invalidationContextForBoundsChange:b]];
+  // Before the first layout there is nothing to start over. Layouts that look at the sections when asked would fix their number too early.
+  if (_placedSize.width > 0 && _collectionViewLayout && !CGRectEqualToRect(b, self.bounds) && [_collectionViewLayout shouldInvalidateLayoutForBoundsChange:b]) [_collectionViewLayout invalidateLayoutWithContext:[_collectionViewLayout invalidationContextForBoundsChange:b]];
   [super setBounds:b];
 }
 - (void)simPlace {
@@ -401,7 +403,11 @@ void SIMVeil(UICollectionReusableView *v, BOOL pinned) {
   if (a.simScroller >= 0) { CGPoint o = _scrollers[@(a.simScroller)].simInfo->_frame.origin; c.x -= o.x; c.y -= o.y; }
   CGRect b = v.bounds;
   b.size = a.size;
-  if (!CATransform3DEqualToTransform(v.transform3D, a.transform3D)) v.transform3D = a.transform3D;
+  // Only when the layout's own changes: an app may turn a cell while it fills it, as JTAppleCalendar does from right to left.
+  if (!CATransform3DEqualToTransform(v.simTurned, a.transform3D)) {
+    v.simTurned = a.transform3D;
+    if (!CATransform3DEqualToTransform(v.transform3D, a.transform3D)) v.transform3D = a.transform3D;
+  }
   if (!CGRectEqualToRect(b, v.bounds)) v.bounds = b;
   if (!CGPointEqualToPoint(c, v.center)) v.center = c;
   if (v.alpha != a.alpha) v.alpha = a.alpha;
@@ -953,7 +959,7 @@ static NSIndexPath *Shift(NSIndexPath *p, NSIndexPath *from, NSIndexPath *to) {
     if (told) [l finalizeCollectionViewUpdates];
   };
   void (^after)(BOOL) = ^(BOOL f) {
-    for (UICollectionReusableView *v in leaving) { v.alpha = 1; v.transform3D = CATransform3DIdentity; [self simRecycle:v at:nil]; }
+    for (UICollectionReusableView *v in leaving) { v.alpha = 1; v.transform3D = CATransform3DIdentity; v.simTurned = (CATransform3D){0}; [self simRecycle:v at:nil]; }
     if (done) done(f);
   };
   _updating = animate;
@@ -975,6 +981,7 @@ static NSIndexPath *Shift(NSIndexPath *p, NSIndexPath *from, NSIndexPath *to) {
   }
   [self setNeedsLayout];
 }
+- (void)dealloc {}  // its own, for apps that swap it
 @end
 
 @interface UICollectionViewController () <UIGestureRecognizerDelegate>

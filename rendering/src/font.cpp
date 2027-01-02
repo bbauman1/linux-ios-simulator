@@ -686,27 +686,62 @@ SrFont *sr_font_create_postscript(const char *ps, double size) {
     if (f) f->asked = ps;
     return f;
 }
-SrFont *sr_font_copy_monospaced_digits(const SrFont *f) {
-    if (!f) return nullptr;
-    Lock l(text_mutex());
+static SrFont *copy(const SrFont *f) {
     auto *r = new SrFont;
-    r->face = f->face; r->typeface = f->typeface; r->family = f->family;
+    r->face = f->face; r->typeface = f->typeface; r->family = f->family; r->asked = f->asked;
     r->size = f->size; r->weight = f->weight; r->italic = f->italic;
-    r->draw_scale = f->draw_scale; r->tracking = f->tracking; r->digit_tracking = f->digit_tracking;
+    r->draw_scale = f->draw_scale; r->tracking = f->tracking; r->digit_tracking = f->digit_tracking; r->own_digit_tracking = f->own_digit_tracking;
+    r->equal_digits = f->equal_digits; r->features = f->features;
     r->metrics = f->metrics;
-    r->equal_digits = -1;  // asks the layout for the font's own equal-width digits
+    return r;
+}
+static double width_alone(const SrFont *f, uint32_t c) {
+    char16_t u[2]; int n = 0;
+    U16_APPEND_UNSAFE(u, n, c);
     SrTextAttributes a = sr_text_attributes_default();
-    a.font = r;
+    a.font = f;
     SrText *t = sr_text_create();
-    sr_text_append(t, "0", 1, &a);
-    SrTextLayout *one = sr_text_layout_create(t, nullptr);
-    r->equal_digits = sr_text_layout_size(one).width;
-    if (f->digit_tracking) {  // the stand-in for San Francisco
-        const double want = equal_digit_width(f->size, f->weight);
+    const SkString utf8 = SkUnicode::convertUtf16ToUtf8(std::u16string(u, n));
+    sr_text_append(t, utf8.c_str(), utf8.size(), &a);
+    SrTextLayout *l = sr_text_layout_create(t, nullptr);
+    const double w = sr_text_layout_size(l).width;
+    sr_release(l); sr_release(t);
+    return w;
+}
+static void make_digits_equal(SrFont *r) {
+    if (r->equal_digits) return;
+    r->own_digit_tracking = r->digit_tracking;
+    // The font's own equal-width digits. Another font is measured, because layouts are kept for each font and this one still changes.
+    SrFont *measured = copy(r);
+    measured->equal_digits = -1;
+    r->equal_digits = width_alone(measured, '0');
+    sr_release(measured);
+    if (r->digit_tracking) {  // the stand-in for San Francisco
+        const double want = equal_digit_width(r->size, r->weight);
         r->digit_tracking += want - r->equal_digits;
         r->equal_digits = want;
     }
-    sr_release(one); sr_release(t);
+}
+SrFont *sr_font_copy_monospaced_digits(const SrFont *f) {
+    if (!f) return nullptr;
+    Lock l(text_mutex());
+    SrFont *r = copy(f);
+    make_digits_equal(r);
+    return r;
+}
+SrFont *sr_font_copy_with_features(const SrFont *f, const char *const *tags, const int32_t *values, int32_t count) {
+    if (!f) return nullptr;
+    Lock l(text_mutex());
+    SrFont *r = copy(f);
+    int equal = -1;
+    for (int i = 0; tags && values && i < count; i++) {
+        if (!tags[i] || strlen(tags[i]) != 4) continue;
+        if (strcmp(tags[i], "tnum") == 0) equal = values[i] != 0;
+        else r->features[tags[i]] = std::max(values[i], 0);
+    }
+    // Other shapes of the digits can have other widths.
+    if (r->equal_digits) { if (equal < 0) equal = 1; r->digit_tracking = r->own_digit_tracking; r->equal_digits = 0; }
+    if (equal > 0) make_digits_equal(r);
     return r;
 }
 SrFontMetrics sr_font_metrics(const SrFont *f) { return f ? f->metrics : SrFontMetrics{}; }
@@ -744,6 +779,19 @@ void sr_font_advances(const SrFont *f, const uint16_t *g, double *out, int32_t n
     for (int i = 0; i < n; i++) {
         bool digit = std::find(digits, digits + 10, g[i]) != digits + 10;
         out[i] = digit && f->equal_digits > 0 ? f->equal_digits : w[i] + (w[i] <= 0 ? 0 : digit ? f->digit_tracking : f->tracking);
+    }
+    if (f->features.empty()) return;
+    // A feature can put another shape in a letter's place. The layout knows which, and how wide it is.
+    Lock l(text_mutex());
+    if (f->shaped.empty())
+        for (auto r : {std::pair(0x21, 0x24F), std::pair(0x370, 0x52F), std::pair(0x2010, 0x205E), std::pair(0x20A0, 0x20BF)})
+            for (int c = r.first; c <= r.second; c++)
+                if (const uint16_t own = f->typeface->unicharToGlyph(c)) f->shaped.try_emplace(own, -(double)c);  // worked out when asked for
+    for (int i = 0; i < n; i++) {
+        auto at = f->shaped.find(g[i]);
+        if (at == f->shaped.end() || w[i] <= 0) continue;
+        if (at->second < 0) at->second = width_alone(f, (uint32_t)-at->second);
+        out[i] = at->second;
     }
 }
 SrPath *sr_font_copy_glyph_path(const SrFont *f, uint16_t glyph) {

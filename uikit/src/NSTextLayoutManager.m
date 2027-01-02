@@ -346,6 +346,8 @@ NSTextAttachment *SIMRoomForView(NSTextAttachmentViewProvider *p, NSDictionary *
   NSMutableDictionary<NSNumber *, NSTextAttachmentViewProvider *> *_views;
   BOOL _busy, _extra;
 }
+- (id<NSTextLocation>)locationFromLocation:(id<NSTextLocation>)l withOffset:(NSInteger)d { return [_textContentManager locationFromLocation:l withOffset:d]; }
+- (NSInteger)offsetFromLocation:(id<NSTextLocation>)a toLocation:(id<NSTextLocation>)b { return (NSInteger)At(b) - (NSInteger)At(a); }
 - (instancetype)init {
   if ((self = [super init])) {
     _layout = [SIMTextLayout new]; _layout.owner = self;

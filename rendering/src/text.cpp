@@ -290,6 +290,7 @@ Piece SrTextLayout::build(int64_t from, int64_t to, SrTextAlign align, bool rtl,
         s.setFontFamilies({fonts::exact_family(r.font->face)});
         // Our stand-in for SF Mono joins signs such as -> and != into one. Apple's has nothing of the kind.
         if (r.font->family == "system-mono") s.addFontFeature(SkString("calt"), 0);
+        for (auto &f : r.font->features) s.addFontFeature(SkString(f.first), f.second);
         s.setFontStyle(r.font->typeface->fontStyle());
         s.setFontSize((float)(r.font->size * r.font->draw_scale));
         s.setFontHinting(SkFontHinting::kNone);
@@ -834,9 +835,12 @@ static SrTextLayout *laid_out(const SrText *t, const SrParagraphStyle *style) {
         l->width = 0;
         return l;
     }
+    const double room = w;
     if (s.line_break == SR_BREAK_CLIP && max_lines == 1) w = inf;
 
     l->arrange(max_lines, w);
+    // A line that is not cut off still stands in the middle or at the right.
+    if (std::isinf(w) && std::isfinite(room) && l->width <= room) l->arrange(max_lines, w = room);
     if (std::isfinite(h) && l->height > h + 0.01) {
         int fit = 0;
         for (auto &line : l->lines) if (line.top + line.height <= h + 0.01) fit++;
