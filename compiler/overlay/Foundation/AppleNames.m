@@ -412,6 +412,24 @@ NSString *const NSStringEncodingDetectionAllowLossyKey = @"NSStringEncodingDetec
 NSString *const NSStringEncodingDetectionFromWindowsKey = @"NSStringEncodingDetectionFromWindowsKey";
 NSString *const NSStringEncodingDetectionLossySubstitutionKey = @"NSStringEncodingDetectionLossySubstitutionKey";
 NSString *const NSStringEncodingDetectionLikelyLanguageKey = @"NSStringEncodingDetectionLikelyLanguageKey";
+// GNUstep's own refuses to compare the objects themselves, which is what no key means, and forgets its block when it is turned around.
+#define PART(type, name) (*(type *)(void *)((char *)(__bridge void *)self + ivar_getOffset(class_getInstanceVariable([NSSortDescriptor class], name))))
+@implementation NSSortDescriptor (SIMWhole)
+- (instancetype)initWithKey:(NSString *)key ascending:(BOOL)ascending selector:(SEL)selector {
+  if ((self = [super init])) { PART(NSString *__strong, "_key") = [(key ?: @"self") copy]; PART(BOOL, "_ascending") = ascending; PART(SEL, "_selector") = selector ?: @selector(compare:); }
+  return self;
+}
+- (instancetype)initWithKey:(NSString *)key ascending:(BOOL)ascending comparator:(NSComparator)comparator {
+  if ((self = [super init])) { PART(NSString *__strong, "_key") = [(key ?: @"self") copy]; PART(BOOL, "_ascending") = ascending; PART(__strong NSComparator, "_comparator") = [comparator copy]; }
+  return self;
+}
+- (id)reversedSortDescriptor {
+  NSComparator block = PART(__strong NSComparator, "_comparator");
+  if (!block) return [[NSSortDescriptor alloc] initWithKey:self.key ascending:!self.ascending selector:self.selector];
+  return [[NSSortDescriptor alloc] initWithKey:self.key ascending:!self.ascending comparator:block];
+}
+@end
+#undef PART
 @implementation NSString (SIMBytes)
 - (BOOL)getBytes:(void *)buffer maxLength:(NSUInteger)size usedLength:(NSUInteger *)used encoding:(NSStringEncoding)encoding options:(NSStringEncodingConversionOptions)options range:(NSRange)range remainingRange:(NSRangePointer)left {
   NSUInteger i = range.location, end = NSMaxRange(range), n = 0;

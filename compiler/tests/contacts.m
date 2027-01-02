@@ -64,7 +64,10 @@ int main(void) {
     check(!dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC)) && fine, @"and out again");
 
     check([@"Ein Ärger" localizedStandardContainsString:@"arger"] && [@"Simple NOTE" localizedCaseInsensitiveContainsString:@"note"], @"texts that contain others");
-    check([[NSSortDescriptor alloc] initWithKey:@"title" ascending:YES selector:nil] != nil, @"a sort descriptor without a selector");
+    NSArray *words = @[@"pear", @"Fig", @"apple"];
+    NSSortDescriptor *plain = [NSSortDescriptor sortDescriptorWithKey:nil ascending:YES selector:nil], *length = [NSSortDescriptor sortDescriptorWithKey:nil ascending:YES comparator:^NSComparisonResult(NSString *a, NSString *b) { return [@(a.length) compare:@(b.length)]; }];
+    check([[words sortedArrayUsingDescriptors:@[plain]] isEqual:@[@"Fig", @"apple", @"pear"]], @"sorts the objects themselves");
+    check([[words sortedArrayUsingDescriptors:@[length]].firstObject isEqual:@"Fig"] && [[words sortedArrayUsingDescriptors:@[length.reversedSortDescriptor]].firstObject isEqual:@"apple"], @"sorts with a block, and turned around");
   }
   if (!failed) printf("contacts, intents and search from Objective-C: ok\n");
   return failed;
