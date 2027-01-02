@@ -64,6 +64,8 @@ public struct ColorMatrix: Hashable, Sendable {
     public var a4: Float { get { Float(values[18]) } set { values[18] = Double(newValue) } }
     public var a5: Float { get { Float(values[19]) } set { values[19] = Double(newValue) } }
     init(_ values: [Double]) { self.values = values }
+    /// Whether colors stay as they are, to far less than one step of 255.
+    @_spi(Host) public var changesNothing: Bool { zip(values, Self().values).allSatisfy { abs($0 - $1) < 1e-4 } }
     private static func mixing(_ m: [Double], offset: Double = 0) -> Self { .init([m[0], m[1], m[2], 0, offset, m[3], m[4], m[5], 0, offset, m[6], m[7], m[8], 0, offset, 0, 0, 0, 1, 0]) }
     static func brightness(_ amount: Double) -> Self { mixing([1, 0, 0, 0, 1, 0, 0, 0, 1], offset: amount) }
     static func contrast(_ c: Double) -> Self { mixing([c, 0, 0, 0, c, 0, 0, 0, c], offset: (1 - c) / 2) }

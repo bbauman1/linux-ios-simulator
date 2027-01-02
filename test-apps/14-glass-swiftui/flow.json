@@ -107,6 +107,11 @@
     { "args": ["-page", "hero"], "steps": [{ "shot": "hero" }, { "swipe": [200, 700, 200, 600] }, { "wait": 1.5 }, { "shot": "hero-scrolled" }] },
     { "args": ["-page", "hero-under"], "steps": [{ "shot": "hero-under" }, { "swipe": [200, 700, 200, 600] }, { "wait": 1.5 }, { "shot": "hero-under-scrolled" }] },
     { "args": ["-page", "index"], "steps": [{ "shot": "index" }, { "tapAt": [392, 494] }, { "wait": 1.5 }, { "shot": "index-jumped" }] },
-    { "args": ["-page", "index-plain"], "steps": [{ "shot": "index-plain" }, { "tapAt": [392, 494] }, { "wait": 1.5 }, { "shot": "index-plain-jumped" }] }
+    { "args": ["-page", "index-plain"], "steps": [{ "shot": "index-plain" }, { "tapAt": [392, 494] }, { "wait": 1.5 }, { "shot": "index-plain-jumped" }] },
+    { "args": ["-page", "masked"], "steps": [{ "wait": 0.5 }, { "shot": "masked" }] },
+    { "args": ["-page", "bar-picker", "-place", "own"], "steps": [{ "wait": 0.5 }, { "shot": "bar-picker-own" }] },
+    { "args": ["-page", "bar-picker", "-place", "shared"], "steps": [{ "wait": 0.5 }, { "shot": "bar-picker-shared" }] },
+    { "args": ["-page", "bar-picker", "-place", "title"], "steps": [{ "wait": 0.5 }, { "shot": "bar-picker-title" }] },
+    { "args": ["-page", "bar-picker", "-place", "bottom"], "steps": [{ "wait": 0.5 }, { "shot": "bar-picker-bottom" }] }
   ]
 }

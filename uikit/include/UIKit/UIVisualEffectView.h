@@ -46,6 +46,10 @@ typedef NS_ENUM(NSInteger, UIGlassEffectStyle) { UIGlassEffectStyleRegular, UIGl
 + (instancetype)capsuleConfiguration;
 + (instancetype)capsuleConfigurationWithMaximumRadius:(CGFloat)radius;
 + (instancetype)configurationWithUniformRadius:(UICornerRadius *)radius;
+/// Apple's names in Objective-C.
++ (instancetype)configurationWithRadius:(UICornerRadius *)radius NS_SWIFT_UNAVAILABLE("Use corners(radius:)");
++ (instancetype)configurationWithUniformTopRadius:(UICornerRadius *)top uniformBottomRadius:(UICornerRadius *)bottom NS_SWIFT_UNAVAILABLE("Use uniformEdges(topRadius:bottomRadius:)");
++ (instancetype)configurationWithUniformLeftRadius:(UICornerRadius *)left uniformRightRadius:(UICornerRadius *)right NS_SWIFT_UNAVAILABLE("Use uniformEdges(leftRadius:rightRadius:)");
 /// The same radius for all corners. For corners that follow their container Apple takes the largest one everywhere; here each has its own.
 + (instancetype)uniformCornersWithRadius:(UICornerRadius *)radius;
 + (instancetype)uniformEdgesWithTopRadius:(nullable UICornerRadius *)top bottomRadius:(nullable UICornerRadius *)bottom;
