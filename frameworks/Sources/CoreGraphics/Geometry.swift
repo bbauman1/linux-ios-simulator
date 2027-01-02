@@ -70,6 +70,27 @@ extension CGPoint: @retroactive CustomDebugStringConvertible { public var debugD
 extension CGSize: @retroactive CustomDebugStringConvertible { public var debugDescription: String { "(\(width), \(height))" } }
 extension CGRect: @retroactive CustomDebugStringConvertible { public var debugDescription: String { "(\(origin.x), \(origin.y), \(size.width), \(size.height))" } }
 
+/// The steps of a transform, done in this order: scale, shear, rotation, translation.
+public struct CGAffineTransformComponents: Hashable, Sendable {
+    public var scale: CGSize, horizontalShear: CGFloat, rotation: CGFloat, translation: CGVector
+    public init() { self.init(scale: .zero, horizontalShear: 0, rotation: 0, translation: CGVector(dx: 0, dy: 0)) }
+    public init(scale: CGSize, horizontalShear: CGFloat, rotation: CGFloat, translation: CGVector) {
+        (self.scale, self.horizontalShear, self.rotation, self.translation) = (scale, horizontalShear, rotation, translation)
+    }
+}
+extension CGAffineTransform {
+    public init(_ components: CGAffineTransformComponents) {
+        let (sx, sy, shear) = (components.scale.width, components.scale.height, components.horizontalShear)
+        let (sine, cosine) = (sin(components.rotation), cos(components.rotation))
+        self.init(a: sx * cosine, b: sx * sine, c: sy * (shear * cosine - sine), d: sy * (shear * sine + cosine), tx: components.translation.dx, ty: components.translation.dy)
+    }
+    public func decomposed() -> CGAffineTransformComponents {
+        let sx = hypot(a, b), turn = sx == 0 ? 0 : atan2(b, a)
+        let sy = d * cos(turn) - c * sin(turn), sheared = c * cos(turn) + d * sin(turn)
+        return CGAffineTransformComponents(scale: CGSize(width: sx, height: sy), horizontalShear: sy == 0 ? 0 : sheared / sy, rotation: turn, translation: CGVector(dx: tx, dy: ty))
+    }
+}
+
 // Lists of numbers, as Apple writes them
 extension CGVector: Codable {
     public init(from decoder: any Decoder) throws {
