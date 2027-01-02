@@ -43,6 +43,8 @@ enum Deceleration {
         (start, startTime, self.targets, self.stoppedScrolling) = (point, time, targets, stoppedScrolling)
         samples = [(time, point)]
     }
+    /// The one direction it scrolls in, where the scroll view keeps to one.
+    var scrollsHorizontally: Bool?
     /// How far the finger has pulled a scroll view past its end, before the resistance.
     var stretch = CGSize.zero, hasRefreshed = false
     /// What the finger moved by beyond whole pixels, which the content has yet to follow.
@@ -179,7 +181,12 @@ extension ViewHost {
             stretch = reached - new
             return position - reached
         }
-        var part = CGSize.zero
+        var part = CGSize.zero, step = step
+        if target.locksAxis {
+            let isHorizontal = touch.scrollsHorizontally ?? (abs(touch.translation.width) > abs(touch.translation.height))
+            touch.scrollsHorizontally = isHorizontal
+            if isHorizontal { step.height = 0 } else { step.width = 0 }
+        }
         if target.onStretch == nil { part = step } else {
             if target.scrollAxes.contains(.vertical) { part.height = split(step.height, &touch.stretch.height, &touch.rest.height, target.scrollPosition.y, target.scrollLimit.y) }
             if target.scrollAxes.contains(.horizontal) {
@@ -230,7 +237,7 @@ extension ViewHost {
         case .dragging(let handler, let origin): handler.ended(dragPoint(touch, time), origin)
         case .scrolling(let id):
             guard let target = interaction(id) else { break }
-            let axes = target.scrollAxes, velocity = CGSize(width: axes.contains(.horizontal) ? velocity.width : 0, height: axes.contains(.vertical) ? velocity.height : 0)
+            let axes = touch.scrollsHorizontally.map { $0 ? .horizontal : .vertical } ?? target.scrollAxes, velocity = CGSize(width: axes.contains(.horizontal) ? velocity.width : 0, height: axes.contains(.vertical) ? velocity.height : 0)
             let isFast = hypot(velocity.width, velocity.height) > 50 && touch.stretch == .zero
             if target.settlesOnTargets || !isFast {
                 settle(id, isFast ? CGSize(width: Deceleration.distance(velocity.width), height: Deceleration.distance(velocity.height)) : .zero)

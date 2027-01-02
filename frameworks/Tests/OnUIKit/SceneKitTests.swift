@@ -73,6 +73,11 @@ final class Page: UIViewController { override func loadView() { view = SCNView()
     }
     let ring = UIBezierPath(ovalIn: CGRect(x: -2, y: -2, width: 4, height: 4)); ring.append(UIBezierPath(ovalIn: CGRect(x: -1, y: -1, width: 2, height: 2))); ring.usesEvenOddFillRule = true
     let holed = SCNNode(geometry: SCNShape(path: ring, extrusionDepth: 1)); same(holed.hitTestWithSegment(from: SCNVector3(0, 0, 5), to: SCNVector3(0, 0, -5)).count, 0, "a hole"); same(holed.hitTestWithSegment(from: SCNVector3(1.5, 0, 5), to: SCNVector3(1.5, 0, -5)).count, 1, "beside it")
+    do {  // an app's own bounding box
+      let node = SCNNode(geometry: SCNBox(width: 1, height: 1, length: 1, chamferRadius: 0)), parent = SCNNode(); parent.addChildNode(node)
+      node.boundingBox = (SCNVector3(-2, -2, -2), SCNVector3(2, 4, 2))
+      check(node.boundingBox.max.y == 4 && node.boundingSphere.center.y == 1 && parent.boundingBox.min.x == -2 && node.geometry!.boundingBox.max.y == 0.5, "a given bounding box")
+    }
     let text = SCNText(string: "Hi\nyou", extrusionDepth: 2); text.font = .systemFont(ofSize: 10); let t = text.boundingBox; check(t.max.x > 10 && t.max.x < 30 && t.max.y > 15 && t.max.y < 26 && t.max.z == 2, "text \(t)")
     let own = SCNGeometry(sources: [SCNGeometrySource(vertices: [SCNVector3(0, 0, 0), SCNVector3(1, 0, 0), SCNVector3(0, 1, 0), SCNVector3(1, 1, 0)])], elements: [SCNGeometryElement(indices: [0, 1, 2, 3] as [Int32], primitiveType: .triangleStrip)])
     same(own.elements[0].primitiveCount, 2, "a strip"); same(SCNNode(geometry: own).hitTestWithSegment(from: SCNVector3(0.8, 0.8, 1), to: SCNVector3(0.8, 0.8, -1)).first?.faceIndex, 1, "its second face")

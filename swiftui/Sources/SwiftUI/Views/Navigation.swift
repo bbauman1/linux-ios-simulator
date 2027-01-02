@@ -1006,7 +1006,7 @@ struct SharedBarGlass: View {
         if size > 44, children.allSatisfy({ !$0.traits.isButton }) { return 5 }
         if children.contains(where: { $0.traits.textLeading != nil && $0.traits.isButton }) { return 16 }
         if children.contains(where: { $0.traits.textLeading != nil }) { return 5 }
-        return isOnPad ? 7 : 10
+        return isOnPad ? 7 : 6  // measured on iOS 27.2 with wide symbols (page wide-symbols of test app 14)
     }
     var body: some View {
         HStack(spacing: 30) { ForEach(children, id: \.id) { $0.frame(minWidth: isOnPad && size <= 44 && $0.traits.textLeading == nil ? 22 : nil) } }
@@ -1286,6 +1286,18 @@ struct Presentation: Identifiable {
     var goesToWindow: Bool { kind != .floating && (kind != .dialog || anchor == nil) }
     var motion: Animation { kind == .alert || kind == .dialog ? .question : .present }
 }
+/// Sheets, covers and alerts that a part of a page opens, for a host as large as the window.
+@_spi(Host) public struct OutsidePresentations {
+    let list: [Presentation]
+    public var isEmpty: Bool { list.isEmpty }
+    @MainActor public func dismiss() { list.forEach { $0.dismiss() } }
+    /// Nothing but what is presented, over whatever is behind the host
+    @MainActor public static func view(of shown: OutsidePresentations?) -> AnyView {
+        AnyView(Color.clear.ignoresSafeArea().allowsHitTesting(false).preference(key: PresentationKey.self, value: shown?.list ?? []))
+    }
+}
+private struct OverOtherPageKey: EnvironmentKey { static var defaultValue: Bool { false } }
+extension EnvironmentValues { @_spi(Host) public var isOverOtherPage: Bool { get { self[OverOtherPageKey.self] } set { self[OverOtherPageKey.self] = newValue } } }
 struct PresentationKey: PreferenceKey {
     static var defaultValue: [Presentation] { [] }
     static func reduce(value: inout [Presentation], nextValue: () -> [Presentation]) { value += nextValue() }
@@ -1295,6 +1307,8 @@ struct PresentationRoot<Content: View>: View {
     let content: Content
     /// The window shows the one keyboard, above everything presented. In a menu it would also widen the panel.
     var isWindow = false
+    /// Set while this is only a part of a page, such as a table's header. What opens then goes over the whole window, in a host of its own.
+    var isPart: StateLocation<Bool>?
     /// Changes only when something opens or closes. What is in it then comes from `latest`, so that the page below isn't updated along:
     /// its glass tab bar would make its buttons anew, and with them what they present.
     @State private var presented: [Presentation] = []
@@ -1318,7 +1332,10 @@ struct PresentationRoot<Content: View>: View {
     @Environment(\.isWideWindow) private var isWide
     /// What a sheet below its full height, or any sheet on iOS 27, presents goes over the whole window, so the root around the sheet shows it.
     @Environment(\.isInPartialSheet) private var isInPartialSheet
+    /// Which of these are for whoever shows the page around this
+    private func handsOn(_ item: Presentation) -> Bool { item.goesToWindow && (isInPartialSheet || isPart?.get() == true && !(isWide && item.anchor != nil)) }
     var body: some View {
+        let _ = isPart?.get()
         let holdsPreview = presented.contains { $0.anchor?.style == .preview }, isPlain = usesGlass || isWide
         let isSharing = isWindow && editing?.shared.get() != nil, blocker = presented.lastIndex { !open.contains($0.id) }
         // On iOS 27 a full sheet over another one leaves the top of that visible.
@@ -1364,15 +1381,15 @@ struct PresentationRoot<Content: View>: View {
             if isWindow, let editing { ShareHost(shared: editing.shared) }
             if isWindow { KeyboardHost() }
         }
-        .observePreference(PresentationKey.self) { [isInPartialSheet] all in
-            let new = isInPartialSheet ? all.filter { !$0.goesToWindow } : all
+        .observePreference(PresentationKey.self) { all in
+            let new = all.filter { !handsOn($0) }
             let old = Set(presented.map(\.id)), ids = Set(new.map(\.id))
             if let opened = new.first(where: { !old.contains($0.id) }) { motion = opened.kind == .floating ? (usesGlass ? .glassMenuOpen : .menuOpen) : opened.motion }
             else if let closed = presented.first(where: { !ids.contains($0.id) }) { motion = closed.kind == .floating ? (usesGlass ? .glassMenuClose : .menuClose) : closed.motion }
             latest.set(new, transaction: .current)
             if !presented.elementsEqual(new, by: { $0.id == $1.id && $0.kind == $1.kind && $0.anchor === $1.anchor }) { presented = new }
         }
-        .transformPreference(PresentationKey.self) { [isInPartialSheet] in $0 = isInPartialSheet ? $0.filter(\.goesToWindow) : [] }
+        .transformPreference(PresentationKey.self) { $0 = $0.filter(handsOn) }
         .animation(motion, value: presented.map(\.id))
         .observePreference(KeyboardBarKey.self) { editing?.bar.set($0, transaction: .current) }
         .environment(\.editMode, $editMode)
@@ -1464,11 +1481,17 @@ private final class WindowColorItem: UnaryItem {
 }
 /// Shrinks the screen behind a sheet into a card on black.
 private final class SheetBackdropItem: UnaryItem {
-    let isCard: Bool, isDark: Bool, isRoot: Bool, back: Paint, depth: @MainActor () -> CGFloat?
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, isCard: Bool, depth: @escaping @MainActor () -> CGFloat?) { self.depth = depth; isDark = env.colorScheme == .dark; back = AnyShapeStyle(Color.systemBackground).paint(in: env); isRoot = !env.isInSheet && !env.isFloating; self.isCard = isCard && isRoot; super.init(base, id: id, env: env) }
+    let isCard: Bool, isDark: Bool, isRoot: Bool, back: Paint, isOver: Bool, depth: @MainActor () -> CGFloat?
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, isCard: Bool, depth: @escaping @MainActor () -> CGFloat?) { self.depth = depth; isDark = env.colorScheme == .dark; back = AnyShapeStyle(Color.systemBackground).paint(in: env); isRoot = !env.isInSheet && !env.isFloating; self.isCard = isCard && isRoot; isOver = env.isOverOtherPage; super.init(base, id: id, env: env) }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         guard isRoot else { return super.render(in: rect, p, context) }
         let window = context.container.offsetBy(dx: -context.origin.x, dy: -context.origin.y)
+        if isOver {  // The page behind belongs to UIKit and keeps its size. It only gets darker.
+            var dim = RenderNode(id: -id - (1 << 40), frame: window)
+            dim.content = .shape(Path(dim.bounds), .color(.init(red: 0, green: 0, blue: 0, opacity: isDark ? 0.48 : 0.2)), ShapeDrawing())
+            dim.opacity = isCard ? self.depth() ?? 1 : 0
+            return [dim] + super.render(in: rect, p, context)
+        }
         // The way down is even, and the sides come in a little sooner, by up to 16 points.
         let depth = self.depth() ?? (isCard ? 1 : 0), scale = 1 - 32 * depth * (1 + 0.38 * (1 - depth)) / max(window.width, 33)
         var black = RenderNode(id: -id, frame: window)

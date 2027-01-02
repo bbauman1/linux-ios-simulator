@@ -76,6 +76,9 @@ NSNotificationName const UIScreenDidConnectNotification = @"UIScreenDidConnectNo
   UIScreenModeDidChangeNotification = @"UIScreenModeDidChangeNotification";
 static CGFloat gBrightness = 0.5;
 - (UITraitCollection *)traitCollection { return [UITraitCollection simStyle:SIMSystemStyle() elevated:NO]; }
+- (CGRect)applicationFrame {
+  CGRect all = self.bounds, bar = UIApplication.sharedApplication.statusBarFrame; return CGRectMake(0, bar.size.height, all.size.width, all.size.height - bar.size.height);
+}
 - (CGRect)nativeBounds { CGSize s = self.bounds.size; return CGRectMake(0, 0, s.width * self.scale, s.height * self.scale); }
 - (CGFloat)nativeScale { return self.scale; }
 - (NSInteger)maximumFramesPerSecond { return 60; }

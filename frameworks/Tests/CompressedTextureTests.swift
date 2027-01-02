@@ -38,7 +38,7 @@ import Metal
     blit.copy(from: buffer, sourceOffset: 0, sourceBytesPerRow: 32, sourceBytesPerImage: 32, sourceSize: MTLSize(width: 12, height: 6, depth: 1), to: there, destinationSlice: 0, destinationLevel: 0, destinationOrigin: MTLOrigin()); blit.copy(from: there, to: copy)
     blit.endEncoding(); commands.commit(); commands.waitUntilCompleted(); same([pixel(copy, 5, 5), pixel(copy, 11, 0)], [pixel(astc, 5, 5), pixel(astc, 11, 0)], "copies")
     let view = astc.makeTextureView(pixelFormat: .astc_6x6_srgb); check(view != nil && pixel(view!, 0, 0)[0] < 100, "the same pixels as sRGB")
-    check(make(.pvrtc_rgba_4bpp, 8, 8) == nil && make(.astc_4x4_hdr, 8, 8) == nil, "formats that don't work here")
+    check(make(.pvrtc_rgba_4bpp, 12, 8) == nil && make(.astc_4x4_hdr, 8, 8) == nil, "formats that don't work here")
 
     // Files. KTX with two levels, KTX 2, and PVR
     let magic: [UInt8] = [0xAB, 0x4B, 0x54, 0x58, 0x20], end: [UInt8] = [0xBB, 0x0D, 0x0A, 0x1A, 0x0A]
@@ -50,6 +50,16 @@ import Metal
     let three = try _simTexture(file: Data(pvr), device: device, srgb: nil) { _ in }; check(three.map { pixel($0, 11, 0) } == pixel(astc, 11, 0), "PVR")
     check(try _simTexture(file: Data([1, 2, 3]), device: device, srgb: nil) { _ in } == nil, "another file")
     do { _ = try _simTexture(file: Data(ktx.dropLast(20)), device: device, srgb: nil) { _ in }; check(false, "a file that is cut off") } catch { check(true, "") }
+
+    // PVRTC: sums over all pixels, which an independent decoder (texture2ddecoder) gives for the same bytes
+    var seed = 7; let noise = (0..<256).map { _ in seed = (seed * 1_103_515_245 + 12345) & 0x7FFF_FFFF; return UInt8(seed >> 16 & 255) }
+    func sum(_ t: any MTLTexture) -> Int { var h = 0; for y in 0..<t.height { for x in 0..<t.width { for v in pixel(t, x, y) { h = (h * 31 + v) & 0xFFFF_FFFF } } }; return h }
+    let four = make(.pvrtc_rgba_4bpp, 32, 16)!; fill(four, noise, row: 0); same(sum(four), 2_547_624_601, "PVRTC with 4 bits")
+    let bits = make(.pvrtc_rgba_2bpp, 32, 16)!; fill(bits, noise, row: 0); same(sum(bits), 2_373_542_296, "PVRTC with 2 bits")
+    let solid = make(.pvrtc_rgb_4bpp, 32, 16)!; fill(solid, noise, row: 0); same(Array(pixel(solid, 9, 7)[0..<3]) + [255], pixel(solid, 9, 7), "PVRTC without alpha")
+    // An old PVR file with a second level, 16 x 8
+    let old = u32([52, 16, 32, 1, 0x8219, 320, 4, 0, 0, 0, 1, 0x2152_5650, 1]) + noise + noise[0..<64]
+    let six = try _simTexture(file: Data(old), device: device, srgb: nil) { _ in }; check(six?.pixelFormat == .pvrtc_rgba_4bpp && six?.mipmapLevelCount == 2 && six.map(sum) == 2_547_624_601, "PVR, second version")
 
     let large = make(.astc_6x6_ldr, 2048, 2048)!, data = (0..<342 * 171).flatMap { _ in first + second }, t = Date(); fill(large, data, row: 342 * 16)
     print("2048 x 2048 pixels of ASTC 6x6 unpacked in \(Int(Date().timeIntervalSince(t) * 1000)) ms")
