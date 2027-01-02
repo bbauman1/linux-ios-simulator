@@ -104,6 +104,9 @@ public struct Binding<Value> {
         let object: AnyObject
         let path: [AnyHashable]
         static func == (a: Identity, b: Identity) -> Bool { a.object === b.object && a.path == b.path }
+        private final class Own: Sendable {}
+        /// For functions of an app's own: only copies of the binding are the same. An environment that holds one would always look changed otherwise.
+        static var own: Identity { Identity(object: Own(), path: []) }
     }
     let identity: Identity?
     public var transaction = Transaction()
@@ -116,14 +119,14 @@ public struct Binding<Value> {
         setter = set
     }
     public init(get: @escaping () -> Value, set: @escaping (Value) -> Void) {
-        self.init(identity: nil, get: get, set: { value, _ in set(value) })
+        self.init(identity: .own, get: get, set: { value, _ in set(value) })
     }
     public init(get: @escaping () -> Value, set: @escaping (Value, Transaction) -> Void) {
-        self.init(identity: nil, get: get, set: set)
+        self.init(identity: .own, get: get, set: set)
     }
     public init(projectedValue: Binding<Value>) { self = projectedValue }
     public static func constant(_ value: Value) -> Binding<Value> {
-        Binding(identity: nil, get: { value }, set: { _, _ in })
+        Binding(identity: .own, get: { value }, set: { _, _ in })
     }
 
     public var wrappedValue: Value {
