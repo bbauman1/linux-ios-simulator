@@ -1,6 +1,7 @@
 import CoreGraphics
 import CoreMedia
 import Foundation
+import FoundationAdditions
 
 // Recording movies from the camera. Without one, a recording ends at once with an error, as on a phone whose session doesn't run.
 // With the stand-in camera (Camera.swift), ffmpeg writes the movie when the recording stops: what the film showed in that time.
@@ -46,25 +47,32 @@ open class AVCaptureFileOutput: AVCaptureOutput, @unchecked Sendable {
     let length = max(0.1, Film.seconds - tape.began), sent = _Sent((tape, connections))
     DispatchQueue.global(qos: .userInitiated).async {
       let (tape, connections) = sent.value
-      let ear = ProcessInfo.processInfo.environment["SIM_MICROPHONE"].flatMap { FileManager.default.fileExists(atPath: $0) ? URL(fileURLWithPath: $0) : nil }
-      // As on a phone, the frames stay the way the sensor lies, and the track says how to turn them.
-      let turn = tape.view.angle, raw = turn == 0 ? tape.file : FileManager.default.temporaryDirectory.appendingPathComponent("lying-\(UUID().uuidString).mov")
-      var lying = tape.view; lying.angle = 0; lying.mirrored = false
-      var a = ["-v", "error", "-nostdin", "-y"] + (film.isStill ? ["-loop", "1", "-framerate", "30"] : ["-stream_loop", "-1", "-ss", String(Film.place(tape.began))]) + Media.source(film.url)
-      if tape.listens { a += ear.map { ["-stream_loop", "-1"] + Media.source($0) } ?? ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono"] }
-      a += ["-map", "0:v:0"] + (tape.listens ? ["-map", "1:a:0", "-c:a", "aac"] : []) + ["-t", String(length), "-vf", "fps=30," + lying.filter + (tape.view.mirrored ? turn % 180 == 0 ? ",hflip" : ",vflip" : ""), "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p"] + VideoColors.hd.arguments + ["-movflags", "+faststart", "-f", tape.file.pathExtension.lowercased() == "mp4" ? "mp4" : "mov", "file:" + raw.path]
-      var done = false
-      if let (p, out) = Media.start("ffmpeg", a) { _ = out.readDataToEndOfFile(); p.finish(); done = p.terminationStatus == 0 }
-      if turn != 0 {
-        if done, let (p, out) = Media.start("ffmpeg", ["-v", "error", "-nostdin", "-y", "-display_rotation:v:0", String(-turn), "-i", "file:" + raw.path, "-map", "0", "-c", "copy", "-movflags", "+faststart", "-f", tape.file.pathExtension.lowercased() == "mp4" ? "mp4" : "mov", "file:" + tape.file.path]) { _ = out.readDataToEndOfFile(); p.finish(); done = p.terminationStatus == 0 }
-        try? FileManager.default.removeItem(at: raw)
-      }
+      let done = film.record(to: tape.file, tape.view, from: tape.began, length: length, listens: tape.listens)
       let error: AVError? = done ? why : AVError(.unknown)
       DispatchQueue.main.async { tape.delegate.fileOutput(self, didFinishRecordingTo: tape.file, from: connections, error: error) }
     }
   }
   open func pauseRecording() {}
   open func resumeRecording() {}
+}
+extension Film {
+  /// Writes what the camera showed from some time on. This takes about as long as ffmpeg needs for it.
+  func record(to file: URL, _ view: View, from start: Double, length: Double, listens: Bool) -> Bool {
+    let ear = ProcessInfo.processInfo.environment["SIM_MICROPHONE"].flatMap { FileManager.default.fileExists(atPath: $0) ? URL(fileURLWithPath: $0) : nil }
+    // As on a phone, the frames stay the way the sensor lies, and the track says how to turn them.
+    let turn = view.angle, raw = turn == 0 ? file : FileManager.default.temporaryDirectory.appendingPathComponent("lying-\(UUID().uuidString).mov")
+    var lying = view; lying.angle = 0; lying.mirrored = false
+    var a = ["-v", "error", "-nostdin", "-y"] + (isStill ? ["-loop", "1", "-framerate", "30"] : ["-stream_loop", "-1", "-ss", String(Film.place(start))]) + Media.source(url)
+    if listens { a += ear.map { ["-stream_loop", "-1"] + Media.source($0) } ?? ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono"] }
+    a += ["-map", "0:v:0"] + (listens ? ["-map", "1:a:0", "-c:a", "aac"] : []) + ["-t", String(length), "-vf", "fps=30," + lying.filter + (view.mirrored ? turn % 180 == 0 ? ",hflip" : ",vflip" : ""), "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p"] + VideoColors.hd.arguments + ["-movflags", "+faststart", "-f", file.pathExtension.lowercased() == "mp4" ? "mp4" : "mov", "file:" + raw.path]
+    var done = false
+    if let (p, out) = Media.start("ffmpeg", a) { _ = out.readDataToEndOfFile(); p.finish(); done = p.terminationStatus == 0 }
+    if turn != 0 {
+      if done, let (p, out) = Media.start("ffmpeg", ["-v", "error", "-nostdin", "-y", "-display_rotation:v:0", String(-turn), "-i", "file:" + raw.path, "-map", "0", "-c", "copy", "-movflags", "+faststart", "-f", file.pathExtension.lowercased() == "mp4" ? "mp4" : "mov", "file:" + file.path]) { _ = out.readDataToEndOfFile(); p.finish(); done = p.terminationStatus == 0 }
+      try? FileManager.default.removeItem(at: raw)
+    }
+    return done
+  }
 }
 open class AVCaptureMovieFileOutput: AVCaptureFileOutput, @unchecked Sendable {
   open var movieFragmentInterval = CMTime(value: 10, timescale: 1), metadata: [AVMetadataItem]?
@@ -79,9 +87,24 @@ extension AVCaptureDevice {
   public var isVirtualDevice: Bool { false }
 }
 extension AVCapturePhotoOutput {
-  public var isLivePhotoCaptureSupported: Bool { false }
+  public var isLivePhotoCaptureSupported: Bool { session != nil && made != nil && Film.shared != nil }
   /// Can't be turned on without a camera.
-  public var isLivePhotoCaptureEnabled: Bool { get { false } set {} }
+  public var isLivePhotoCaptureEnabled: Bool { get { isLivePhotoCaptureSupported && _simKept(self, "live") == true } set { _simKeep(self, "live", newValue) } }
+  /// The film of a Live Photo: a second and a half before the picture and after it, with a mark where the picture is.
+  func film(_ s: AVCapturePhotoSettings, _ settings: AVCaptureResolvedPhotoSettings, _ view: Film.View, _ listens: Bool, at t: Double, to url: URL, _ delegate: any AVCapturePhotoCaptureDelegate, then: @escaping @Sendable () -> Void) {
+    let d = _Sent(delegate), start = Film.shared?.isStill == true ? t - 1.5 : max(min(Film.began, t), t - 1.5), length = t + 1.5 - start
+    DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 1.5) {
+      DispatchQueue.main.async { d.value.photoOutput(self, didFinishRecordingLivePhotoMovieForEventualFileAt: url, resolvedSettings: settings) }
+      let note = AVMutableMetadataItem(), at = CMTime(seconds: t - start, preferredTimescale: 600)
+      note.identifier = AVMetadataIdentifier(rawValue: "mdta/com.apple.quicktime.still-image-time"); note.value = NSNumber(value: 0); note.dataType = "com.apple.metadata.datatype.int8"
+      let done = Film.shared?.record(to: url, view, from: start, length: length, listens: listens) == true
+        && (try? TimedNotes.add([[AVTimedMetadataGroup(items: [note], timeRange: CMTimeRange(start: at, duration: CMTime(value: 1, timescale: 600)))]], to: url, from: .zero)) != nil
+      DispatchQueue.main.async {
+        d.value.photoOutput(self, didFinishProcessingLivePhotoToMovieFileAt: url, duration: CMTime(seconds: length, preferredTimescale: 600), photoDisplayTime: at, resolvedSettings: settings, error: done ? nil : AVError(.unknown))
+        then()
+      }
+    }
+  }
 }
 extension AVCaptureSession {
   /// Nothing interrupts the stand-in camera, so no notification has one of these.

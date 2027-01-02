@@ -417,6 +417,8 @@ public protocol AVCapturePhotoCaptureDelegate: NSObjectProtocol {
   func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: (any Error)?)
   /// The older one, for apps that don't have the one above
   func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photoSampleBuffer: CMSampleBuffer?, previewPhoto previewPhotoSampleBuffer: CMSampleBuffer?, resolvedSettings: AVCaptureResolvedPhotoSettings, bracketSettings: AVCaptureBracketedStillImageSettings?, error: (any Error)?)
+  func photoOutput(_ output: AVCapturePhotoOutput, didFinishRecordingLivePhotoMovieForEventualFileAt outputFileURL: URL, resolvedSettings: AVCaptureResolvedPhotoSettings)
+  func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingLivePhotoToMovieFileAt outputFileURL: URL, duration: CMTime, photoDisplayTime: CMTime, resolvedSettings: AVCaptureResolvedPhotoSettings, error: (any Error)?)
   func photoOutput(_ output: AVCapturePhotoOutput, didFinishCaptureFor resolvedSettings: AVCaptureResolvedPhotoSettings, error: (any Error)?)
 }
 extension AVCapturePhotoCaptureDelegate {
@@ -449,6 +451,8 @@ open class AVCapturePhotoOutput: AVCaptureOutput, @unchecked Sendable {
       let (w, h) = photoSize(s, session), t = Film.seconds, d = _Sent(d), type = number(s.format?[kCVPixelBufferPixelFormatTypeKey as String]).map { OSType($0) }
       let settings = AVCaptureResolvedPhotoSettings(uniqueID: s.uniqueID, CMVideoDimensions(width: Int32(w), height: Int32(h)), count: max(1, (s as? AVCapturePhotoBracketSettings)?.bracketedSettings.count ?? 1))
       taking(1)
+      let live = isLivePhotoCaptureEnabled && !isLivePhotoCaptureSuspended ? s.livePhotoMovieFileURL : nil, view = session.view(made), listens = session.listens, asked = _Sent(s)
+      if live != nil { let (w, h) = view.size; _simKeep(settings, "film", CMVideoDimensions(width: Int32(w), height: Int32(h))) }
       DispatchQueue.main.async {
         d.value.photoOutput(self, willBeginCaptureFor: settings)
         d.value.photoOutput(self, willCapturePhotoFor: settings)
@@ -463,7 +467,8 @@ open class AVCapturePhotoOutput: AVCaptureOutput, @unchecked Sendable {
             photo?.photoCount = i + 1
             d.value.photoOutput(self, didFinishProcessingPhoto: photo ?? AVCapturePhoto(), error: photo == nil ? error : nil)
           }
-          d.value.photoOutput(self, didFinishCaptureFor: settings, error: error)
+          if let live, error == nil { self.film(asked.value, settings, view, listens, at: t, to: live, d.value) { d.value.photoOutput(self, didFinishCaptureFor: settings, error: nil) } }
+          else { d.value.photoOutput(self, didFinishCaptureFor: settings, error: error) }
         }
       }
     }

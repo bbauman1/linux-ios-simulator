@@ -28,7 +28,7 @@ struct Film: Sendable {
     return Film(url: url, size: video.turned % 180 == 0 ? video.size : CGSize(width: video.size.height, height: video.size.width), duration: video.duration, isStill: still, colors: video.colors)
   }()
   /// The film started when the app first looked.
-  private static let began = seconds
+  static let began = seconds
   static var seconds: Double { Double(DispatchTime.now().uptimeNanoseconds) / 1e9 }
   static func place(_ t: Double) -> Double { guard let d = shared?.duration, d > 0 else { return 0 }; return max(0, t - began).truncatingRemainder(dividingBy: d) }
 
