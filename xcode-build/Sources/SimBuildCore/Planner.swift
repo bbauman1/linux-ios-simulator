@@ -297,6 +297,7 @@ public final class Planner {
 
         var scriptStamps = try planScripts(target, layout, beforeSources: true, after: [])
         scriptStamps += try planPlugins(target, layout)
+        scriptStamps += try planBuildRules(target, layout)
         let generated = Set(plan.tasks.flatMap(\.outputs))
         var sources: [SourceFile] = []
         for source in target.sources {
@@ -1694,6 +1695,59 @@ public final class Planner {
         return stamps
     }
 
+    private func scriptEnvironment(_ settings: SettingsScope) -> [String: String] {
+        var environment: [String: String] = [:]
+        for name in settings.names where !name.contains("[") { environment[name] = settings.string(name) }
+        return environment
+    }
+
+    private func metalTools() throws -> [String]? { toolchain.metalCompiler.isEmpty ? nil : try [options.tool, "tool", "xcrun", jsonText(toolchain.metalCompiler), "--"] }
+
+    /// Gives files to the scripts that the project has for them. What a script makes can be the input of another rule.
+    private func planBuildRules(_ target: BuildTarget, _ layout: Layout) throws -> [String] {
+        guard !target.buildRules.isEmpty, options.scripts != .none else { return [] }
+        let settings = target.settings, root = settings.string("SRCROOT")
+        var rules = target.buildRules
+        for (index, rule) in rules.enumerated().reversed() {
+            let macTools = MacTools.used(in: rule.script, settings: settings)
+            guard options.scripts == .auto, !macTools.isEmpty || rule.outputs.isEmpty else { continue }
+            diagnostics.warn("\(target.id): the build rule for \(rule.name) was not run; "
+                + (macTools.isEmpty ? "it does not say what it produces" : "it uses \(macTools.joined(separator: ", "))"))
+            rules.remove(at: index)
+        }
+        var waiting: [String] = [], stamps: [String] = [], known: Set<String> = []
+        func takes(_ path: String) -> Bool {
+            guard rules.contains(where: { $0.matches(path) }) else { return false }
+            if known.insert(path).inserted { waiting.append(path) }
+            return true
+        }
+        target.sources.removeAll { takes(settings.expand($0.path)) }
+        target.resources.removeAll { takes(settings.expand($0.path)) }
+        let environment = waiting.isEmpty ? [:] : scriptEnvironment(settings)
+        while !waiting.isEmpty {
+            let path = waiting.removeFirst()
+            guard let rule = rules.first(where: { $0.matches(path) }) else { continue }
+            let outputs = rule.outputs(for: path, settings), base = layout.intermediates.appending(path: "Rules/\(path.lastPathComponent)-\(stableHash(Data(path.utf8)).prefix(8))")
+            let script = try write(rule.script + "\n", base + ".sh")
+            let inputs = rule.inputs.map { absolute(settings.expand($0), relativeTo: root) }
+            var own = environment.merging(BuildRule.environment(for: path)) { $1 }
+            own["SCRIPT_INPUT_FILE_COUNT"] = String(inputs.count)
+            own["SCRIPT_OUTPUT_FILE_COUNT"] = String(outputs.count)
+            for (number, path) in inputs.enumerated() { own["SCRIPT_INPUT_FILE_\(number)"] = path }
+            for (number, path) in outputs.enumerated() { own["SCRIPT_OUTPUT_FILE_\(number)"] = path }
+            let spec = try write(jsonText(ScriptSpec(shell: "/bin/sh", script: script, directory: root, environment: own, outputs: outputs, metal: metalTools())) + "\n", base + ".json")
+            add("Process \(path.lastPathComponent) for \(target.name)", tool("run-script", ["--spec", spec, "--stamp", base + ".stamp"]),
+                inputs: [path] + inputs.filter { Files.exists($0) || claimedOutputs.contains($0) } + [script, spec], outputs: [base + ".stamp"] + outputs)
+            stamps.append(base + ".stamp")
+            // A file that the script puts right into the app is where it belongs.
+            addMade(outputs.filter { !takes($0) && !(layout.wrapper.map($0.hasPrefix) ?? false) }, to: target)
+            for (number, flags) in rule.flags.enumerated() where number < outputs.count && !flags.isEmpty {
+                if let index = target.sources.firstIndex(where: { $0.path == outputs[number] }) { target.sources[index].flags = splitWords(flags) }
+            }
+        }
+        return stamps
+    }
+
     private func addMade(_ files: [String], to target: BuildTarget) {
         for path in files {
             switch fileRole(path) {
@@ -1735,14 +1789,13 @@ public final class Planner {
             }
             let base = layout.intermediates.appending(path: "Scripts/script-\(index)")
             let script = try write(phase.script + "\n", base + ".sh")
-            var environment: [String: String] = [:]
-            for name in settings.names where !name.contains("[") { environment[name] = settings.string(name) }
+            var environment = scriptEnvironment(settings)
             environment["SCRIPT_INPUT_FILE_COUNT"] = String(phase.inputs.count)
             environment["SCRIPT_OUTPUT_FILE_COUNT"] = String(phase.outputs.count)
             for (number, path) in ScriptPhase.paths(phase.inputs, [], settings).enumerated() { environment["SCRIPT_INPUT_FILE_\(number)"] = path }
             for (number, path) in ScriptPhase.paths(phase.outputs, [], settings).enumerated() { environment["SCRIPT_OUTPUT_FILE_\(number)"] = path }
             let spec = try write(jsonText(ScriptSpec(shell: phase.shell, script: script, directory: root,
-                                                     environment: environment, outputs: outputs)) + "\n", base + ".json")
+                                                     environment: environment, outputs: outputs, metal: metalTools())) + "\n", base + ".json")
             let stamp = base + ".stamp"
             // A script often comes last in a project though it makes one of the resources. Then the copying waits for it.
             let makesResource = after.contains { !(copiedFiles[$0] ?? []).isDisjoint(with: outputs) }
@@ -1792,9 +1845,10 @@ enum MacTools {
     }
 
     static func used(in script: String) -> [String] {
-        // Comments and messages often mention a tool without running it.
+        // Comments and messages often mention a tool without running it. Apple's compiler for Metal has a replacement, `MetalTools`.
         let code = script.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.hasPrefix("#") && !$0.hasPrefix("echo ") }.joined(separator: "\n")
+            .replacing(#/\bxcrun(\s+--?(sdk|toolchain)\s+\S+)*\s+(metal|metallib)\b/#, with: "")
         let words = Set(code.split(whereSeparator: { !($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-") }).map(String.init))
         return names.filter(words.contains)
     }

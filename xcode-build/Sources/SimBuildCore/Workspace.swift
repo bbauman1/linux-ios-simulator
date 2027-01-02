@@ -111,9 +111,9 @@ public enum Workspace {
         CompiledLibraries.adopt(graph)
         CocoaPods.adapt(graph)
         LinkerFlags.resolve(graph)
-        for target in graph.allTargets where !target.buildRulePatterns.isEmpty {
-            graph.diagnostics.warn("\(target.id) has custom build rules, which are not run: "
-                + target.buildRulePatterns.joined(separator: ", "))
+        for target in graph.allTargets where !target.otherBuildRules.isEmpty {
+            graph.diagnostics.warn("\(target.id) has build rules that choose another compiler, which are left out: "
+                + target.otherBuildRules.joined(separator: ", "))
         }
         return graph
     }

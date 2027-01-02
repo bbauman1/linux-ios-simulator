@@ -278,7 +278,10 @@ final class XcodeProjectLoader {
             loadPhase(phase, id: phaseID, beforeSources: !reachedSources, into: target, in: file)
         }
         for rule in object.strings("buildRules").compactMap({ file.object($0) }) {
-            target.buildRulePatterns.append(rule.string("filePatterns") ?? rule.string("fileType") ?? "?")
+            let type = rule.string("fileType") ?? "pattern.proxy"
+            guard let script = rule.string("script"), !script.isEmpty else { target.otherBuildRules.append(rule.string("filePatterns") ?? type); continue }
+            target.buildRules.append(BuildRule(patterns: type == "pattern.proxy" ? splitWords(rule.string("filePatterns") ?? "") : [], fileType: type, script: script,
+                                               inputs: rule.strings("inputFiles"), outputs: rule.strings("outputFiles"), flags: rule.strings("outputFilesCompilerFlags")))
         }
         loadSynchronizedGroups(targetID: id, object, into: target, in: file)
         Self.leaveOutFiles(of: target)

@@ -12,6 +12,8 @@ struct ScriptSpec: Codable {
     var directory: String
     var environment: [String: String]
     var outputs: [String]
+    /// What `xcrun metal` starts, see `MetalTools`.
+    var metal: [String]? = nil
 }
 
 /// The steps that a build plan runs through `simbuild tool`.
@@ -253,7 +255,7 @@ public enum ToolSteps {
 
     /// On a Mac, `sed -i` wants the ending of a backup as a word of its own, and scripts pass an empty one: `sed -i '' "s/a/b/" file`.
     /// This is a folder with a `sed` that takes both.
-    static func macSed(beside path: String) throws -> String? {
+    static func macTools(beside path: String, metal: [String]?) throws -> String? {
         guard let sed = ["/usr/bin/sed", "/bin/sed"].first(where: Files.exists) else { return nil }
         let folder = path + ".tools", file = folder.appending(path: "sed")
         try Files.writeIfChanged("""
@@ -268,6 +270,11 @@ public enum ToolSteps {
 
             """, to: file)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file)
+        if let metal {
+            let file = folder.appending(path: "xcrun")
+            try Files.writeIfChanged("#!/bin/bash\nexec " + metal.map(shellQuote).joined(separator: " ") + " \"$@\"\n", to: file)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file)
+        }
         return folder
     }
 
@@ -282,7 +289,7 @@ public enum ToolSteps {
         process.currentDirectoryURL = URL(fileURLWithPath: spec.directory)
         var environment = ProcessInfo.processInfo.environment
         for (name, value) in spec.environment where name != "PATH" && name != "HOME" { environment[name] = value }
-        if let folder = try macSed(beside: path) { environment["PATH"] = folder + ":" + (environment["PATH"] ?? "/usr/local/bin:/usr/bin:/bin") }
+        if let folder = try macTools(beside: path, metal: spec.metal) { environment["PATH"] = folder + ":" + (environment["PATH"] ?? "/usr/local/bin:/usr/bin:/bin") }
         process.environment = environment
         for output in spec.outputs {
             try FileManager.default.createDirectory(atPath: output.deletingLastPathComponent, withIntermediateDirectories: true)
@@ -303,6 +310,12 @@ public enum ToolSteps {
             throw SimBuildError("script did not produce \(output)")
         }
         try touch(stamp)
+    }
+
+    /// Stands in for Apple's `xcrun` in a project's scripts. Only the tools for Metal are there.
+    public static func xcrun(compiler: [String], _ words: [String]) throws {
+        guard let command = try MetalTools.command(words, compiler: compiler, directory: FileManager.default.currentDirectoryPath) else { return }
+        try replaceProcess(with: command)
     }
 
     // MARK: Platform conditions

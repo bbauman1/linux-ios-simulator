@@ -461,7 +461,7 @@ struct Tool: ParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "Steps that a build plan calls.", shouldDisplay: false,
         subcommands: [Copy.self, CopyResources.self, InfoPlist.self, Assets.self, AssetSymbolNames.self, StringSymbolNames.self, Strings.self, Nib.self, DataModel.self, MappingModel.self, DataModelClasses.self, ModelClass.self, IntentClasses.self, FindTests.self, CompileManifest.self, CompileSwift.self, NameClasses.self, Link.self, ConvertLibrary.self,
-                      PrepareSources.self, RunScript.self])
+                      PrepareSources.self, RunScript.self, Xcrun.self])
 
     struct Copy: ParsableCommand {
         @Option var stamp: String
@@ -628,6 +628,14 @@ struct Tool: ParsableCommand {
         func run() throws {
             try ToolSteps.prepareSources(list: sources, folder: folder, overlay: overlay, outputMap: outputMap, keepConditions: keepConditions, hasDarwin: hasDarwin, hasCamera: hasCamera, separateNetworking: separateNetworking, hasUIKit: hasUIKit, checksMembers: checksMembers, isLenient: isLenient, hideDarwin: hideDarwin,
                                          namesBindable: namesBindable, asLinux: asLinux, module: module, rewriter: rewriter)
+        }
+    }
+
+    struct Xcrun: ParsableCommand {
+        @Argument(help: "The command for shaders, as a JSON list.") var compiler: String
+        @Argument(parsing: .captureForPassthrough) var words: [String] = []
+        func run() throws {
+            try ToolSteps.xcrun(compiler: JSONDecoder().decode([String].self, from: Data(compiler.utf8)), words.first == "--" ? Array(words.dropFirst()) : words)
         }
     }
 

@@ -118,7 +118,9 @@ public final class BuildTarget {
     public var resources: [ResourceFile] = []
     public var copyPhases: [CopyPhase] = []
     public var scripts: [ScriptPhase] = []
-    public var buildRulePatterns: [String] = []
+    public var buildRules: [BuildRule] = []
+    /// Rules that choose another compiler instead of running a script.
+    public var otherBuildRules: [String] = []
     public var systemFrameworks: [String] = []
     /// Libraries and frameworks that already exist on disk.
     public var prebuiltLibraries: [String] = []

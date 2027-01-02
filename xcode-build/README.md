@@ -274,8 +274,12 @@ the build. These modules are compiled whole after a change, because one file's r
 
 ## Not done yet
 
-These are reported as warnings when a project uses them: generated Objective-C classes for Core Data,
-custom build rules, and binary-only frameworks.
+These are reported as warnings when a project uses them: generated Objective-C classes for Core Data
+and binary-only frameworks.
+
+A target's own build rules run for the files that match them, and what a script makes is compiled, copied or given to the next
+rule. `xcrun metal` and `xcrun metallib` work in scripts, as Apple's guide for Core Image kernels uses them. Rules that choose
+another compiler instead of a script are left out with a warning.
 
 Script phases run only if they name their outputs and use nothing that is specific to macOS. `--scripts all` runs every
 script and `--scripts none` runs none.

@@ -241,7 +241,10 @@ struct JSONProject {
             list.append(id)
         }
         let rules = (json["build-rules"] as? [JSON] ?? []).map { rule in
-            add("PBXBuildRule", ["filePatterns": (rule["file-patterns"] as? String).map { .string($0) }, "fileType": (rule["file-type"] as? String).map { .string($0) }])
+            // The keys of a script are those of a script phase.
+            let script = rule["script"] as? String ?? (rule["script"] as? [String])?.joined(separator: "\n")
+            return add("PBXBuildRule", ["filePatterns": (rule["file-patterns"] as? String).map { .string($0) }, "fileType": (rule["file-type"] as? String).map { .string($0) },
+                                        "script": script.map { .string($0) }, "inputFiles": (rule["input-paths"] as? [String]).map(Self.list), "outputFiles": (rule["output-paths"] as? [String]).map(Self.list)])
         }
         targets[name] = add(isa, id: json["id"] as? String, ["name": .string(name), "productType": type.map { .string($0) }, "buildPhases": Self.list(list), "buildRules": Self.list(rules)])
     }

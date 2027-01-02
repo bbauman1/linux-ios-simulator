@@ -11,7 +11,7 @@ func fileRole(_ path: String) -> FileRole {
     case "metal": return .metal
     case "xcdatamodeld", "xcdatamodel", "intentdefinition", "mlmodel", "mlpackage", "xcmappingmodel": return .model
     case "xcconfig", "entitlements", "modulemap", "docc", "apinotes", "xcodeproj", "xcworkspace",
-         "xctestplan", "playground", "tbd": return .ignored
+         "xctestplan", "playground", "tbd", "air": return .ignored
     default: return .resource
     }
 }
