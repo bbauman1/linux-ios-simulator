@@ -35,37 +35,37 @@ public protocol ManagedSettingsGroup {
 }
 public struct AccountSettings: @unchecked Sendable {
   public var lockAccounts: Bool? = nil
-  public static var lockAccounts: SettingMetadata<Bool> { _missing() }
+  public static var lockAccounts: SettingMetadata<Bool> { .init(false) }
   init() {}
 }
 public struct CellularSettings: @unchecked Sendable {
   public var lockAppCellularData: Bool? = nil
-  public static var lockAppCellularData: SettingMetadata<Bool> { _missing() }
+  public static var lockAppCellularData: SettingMetadata<Bool> { .init(false) }
   public var lockCellularPlan: Bool? = nil
-  public static var lockCellularPlan: SettingMetadata<Bool> { _missing() }
+  public static var lockCellularPlan: SettingMetadata<Bool> { .init(false) }
   public var lockESIM: Bool? = nil
-  public static var lockESIM: SettingMetadata<Bool> { _missing() }
+  public static var lockESIM: SettingMetadata<Bool> { .init(false) }
   init() {}
 }
 public struct DateAndTimeSettings: @unchecked Sendable {
   public var requireAutomaticDateAndTime: Bool? = nil
-  public static var requireAutomaticDateAndTime: SettingMetadata<Bool> { _missing() }
+  public static var requireAutomaticDateAndTime: SettingMetadata<Bool> { .init(false) }
   init() {}
 }
 public struct PasscodeSettings: @unchecked Sendable {
   public var lockPasscode: Bool? = nil
-  public static var lockPasscode: SettingMetadata<Bool> { _missing() }
+  public static var lockPasscode: SettingMetadata<Bool> { .init(false) }
   init() {}
 }
 public struct ShieldSettings: @unchecked Sendable {
   public var applications: Set<ApplicationToken>? = nil
-  public static var applications: SettingMetadata<Set<ApplicationToken>> { _missing() }
+  public static var applications: SettingMetadata<Set<ApplicationToken>> { .init([]) }
   public var webDomains: Set<WebDomainToken>? = nil
-  public static var webDomains: SettingMetadata<Set<WebDomainToken>> { _missing() }
+  public static var webDomains: SettingMetadata<Set<WebDomainToken>> { .init([]) }
   public var applicationCategories: ShieldSettings.ActivityCategoryPolicy<Application>? = nil
-  public static var applicationCategories: SettingMetadata<ShieldSettings.ActivityCategoryPolicy<Application>> { _missing() }
+  public static var applicationCategories: SettingMetadata<ShieldSettings.ActivityCategoryPolicy<Application>> { .init(.none) }
   public var webDomainCategories: ShieldSettings.ActivityCategoryPolicy<WebDomain>? = nil
-  public static var webDomainCategories: SettingMetadata<ShieldSettings.ActivityCategoryPolicy<WebDomain>> { _missing() }
+  public static var webDomainCategories: SettingMetadata<ShieldSettings.ActivityCategoryPolicy<WebDomain>> { .init(.none) }
   init() {}
 }
 extension ShieldSettings { public enum ActivityCategoryPolicy<Activity>: Sendable, Equatable {
@@ -75,52 +75,52 @@ extension ShieldSettings { public enum ActivityCategoryPolicy<Activity>: Sendabl
 } }
 public struct SiriSettings: @unchecked Sendable {
   public var denySiri: Bool? = nil
-  public static var denySiri: SettingMetadata<Bool> { _missing() }
+  public static var denySiri: SettingMetadata<Bool> { .init(false) }
   init() {}
 }
 public struct AppStoreSettings: @unchecked Sendable {
   public var denyInAppPurchases: Bool? = nil
-  public static var denyInAppPurchases: SettingMetadata<Bool> { _missing() }
+  public static var denyInAppPurchases: SettingMetadata<Bool> { .init(false) }
   public var maximumRating: Int? = nil
-  public static var maximumRating: BoundedSettingMetadata<Int> { _missing() }
+  public static var maximumRating: BoundedSettingMetadata<Int> { .init(0...1000) }
   public var requirePasswordForPurchases: Bool? = nil
-  public static var requirePasswordForPurchases: SettingMetadata<Bool> { _missing() }
+  public static var requirePasswordForPurchases: SettingMetadata<Bool> { .init(false) }
   init() {}
 }
 public struct ApplicationSettings: @unchecked Sendable {
   public var blockedApplications: Set<Application>? = nil
-  public static var blockedApplications: SettingMetadata<Set<Application>> { _missing() }
+  public static var blockedApplications: SettingMetadata<Set<Application>> { .init([]) }
   public var denyAppInstallation: Bool? = nil
-  public static var denyAppInstallation: SettingMetadata<Bool> { _missing() }
+  public static var denyAppInstallation: SettingMetadata<Bool> { .init(false) }
   public var denyAppRemoval: Bool? = nil
-  public static var denyAppRemoval: SettingMetadata<Bool> { _missing() }
+  public static var denyAppRemoval: SettingMetadata<Bool> { .init(false) }
   init() {}
 }
 public struct GameCenterSettings: @unchecked Sendable {
   public var denyMultiplayerGaming: Bool? = nil
-  public static var denyMultiplayerGaming: SettingMetadata<Bool> { _missing() }
+  public static var denyMultiplayerGaming: SettingMetadata<Bool> { .init(false) }
   public var denyAddingFriends: Bool? = nil
-  public static var denyAddingFriends: SettingMetadata<Bool> { _missing() }
+  public static var denyAddingFriends: SettingMetadata<Bool> { .init(false) }
   init() {}
 }
 public struct MediaSettings: @unchecked Sendable {
   public var maximumMovieRating: Int? = nil
   public var maximumTVShowRating: Int? = nil
-  public static var maximumMovieRating: BoundedSettingMetadata<Int> { _missing() }
-  public static var maximumTVShowRating: BoundedSettingMetadata<Int> { _missing() }
+  public static var maximumMovieRating: BoundedSettingMetadata<Int> { .init(0...1000) }
+  public static var maximumTVShowRating: BoundedSettingMetadata<Int> { .init(0...1000) }
   public var denyExplicitContent: Bool? = nil
-  public static var denyExplicitContent: SettingMetadata<Bool> { _missing() }
+  public static var denyExplicitContent: SettingMetadata<Bool> { .init(false) }
   public var denyMusicService: Bool? = nil
-  public static var denyMusicService: SettingMetadata<Bool> { _missing() }
+  public static var denyMusicService: SettingMetadata<Bool> { .init(false) }
   public var denyBookstoreErotica: Bool? = nil
-  public static var denyBookstoreErotica: SettingMetadata<Bool> { _missing() }
+  public static var denyBookstoreErotica: SettingMetadata<Bool> { .init(false) }
   init() {}
 }
 public struct SafariSettings: @unchecked Sendable {
   public var cookiePolicy: SafariSettings.CookiePolicy? = nil
-  public static var cookiePolicy: SettingMetadata<SafariSettings.CookiePolicy> { _missing() }
+  public static var cookiePolicy: SettingMetadata<SafariSettings.CookiePolicy> { .init(.always) }
   public var denyAutoFill: Bool? = nil
-  public static var denyAutoFill: SettingMetadata<Bool> { _missing() }
+  public static var denyAutoFill: SettingMetadata<Bool> { .init(false) }
   init() {}
 }
 extension SafariSettings { public enum CookiePolicy: Sendable {
@@ -131,7 +131,7 @@ extension SafariSettings { public enum CookiePolicy: Sendable {
 } }
 public struct WebContentSettings: @unchecked Sendable {
   public var blockedByFilter: WebContentSettings.FilterPolicy? = nil
-  public static var blockedByFilter: SettingMetadata<WebContentSettings.FilterPolicy> { _missing() }
+  public static var blockedByFilter: SettingMetadata<WebContentSettings.FilterPolicy> { .init(.none) }
   init() {}
 }
 extension WebContentSettings { public enum FilterPolicy: Sendable, Equatable {
@@ -141,13 +141,12 @@ extension WebContentSettings { public enum FilterPolicy: Sendable, Equatable {
   case specific(Set<WebDomain>)
 } }
 public struct BoundedSettingMetadata<Value: Comparable>: @unchecked Sendable {
-  private var _bounds: ClosedRange<Value>?; public var bounds: ClosedRange<Value> { get { _bounds ?? _missing() } set { _bounds = newValue } }
-  private var _defaultValue: Value?; public var defaultValue: Value { get { _defaultValue ?? _missing() } set { _defaultValue = newValue } }
-  init() {}
+  public let bounds: ClosedRange<Value>, defaultValue: Value
+  init(_ bounds: ClosedRange<Value>) { self.bounds = bounds; defaultValue = bounds.upperBound }
 }
 public struct SettingMetadata<Value>: @unchecked Sendable {
-  private var _defaultValue: Value?; public var defaultValue: Value { get { _defaultValue ?? _missing() } set { _defaultValue = newValue } }
-  init() {}
+  public let defaultValue: Value
+  init(_ value: Value) { defaultValue = value }
 }
 extension ManagedSettingsStore { public struct Name: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String

@@ -31,6 +31,10 @@ extension CGImage {
     public func _simRead(into bytes: UnsafeMutableRawPointer, bytesPerRow: Int) -> Bool { sr_image_read_rgba(ref, bytes, Int64(bytesPerRow), true) }
     public var _simRetained: UnsafeMutableRawPointer { sr_retain(UnsafeMutableRawPointer(ref)); return UnsafeMutableRawPointer(ref) }
     public static func _sim(retaining ref: UnsafeMutableRawPointer, alpha: CGImageAlphaInfo = .premultipliedLast) -> CGImage { _sim(retaining: ref, alpha: alpha, gray: false) }
+    public static func _sim(retaining ref: UnsafeMutableRawPointer, info: CGBitmapInfo) -> CGImage {
+        sr_retain(ref); let space = CGColorSpace(name: CGColorSpace.sRGB)!
+        return CGImage(taking: OpaquePointer(ref), format: PixelFormat(space: space, info: info, bitsPerPixel: 32)!, space: space)
+    }
     public static func _sim(retaining ref: UnsafeMutableRawPointer, alpha: CGImageAlphaInfo, gray: Bool) -> CGImage {
         sr_retain(ref)
         let space = gray ? CGColorSpaceCreateDeviceGray() : CGColorSpace(name: CGColorSpace.sRGB)!

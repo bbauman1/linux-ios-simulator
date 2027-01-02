@@ -61,6 +61,7 @@ constant bool kColors = (kFlags & 256) != 0;
 constant bool kShadows = (kFlags & 512) != 0;
 constant bool kSolid = (kFlags & 1024) != 0;
 constant bool kCorners = (kFlags & 4096) != 0;
+constant bool kToned = (kFlags & 8192) != 0;
 constant bool kAroundCube = kAround == 1;
 constant bool kAroundFlat = kAround == 2 || kAround == 3;
 constant bool kMirrorCube = kMirror == 1;
@@ -339,6 +340,7 @@ fragment float4 scn_fragment(scn_fragment_in in [[stage_in]], bool scn_front [[f
   if (kModel != 5) {
     if (kHasMultiply || kMultiply) out *= _surface.multiply.rgb;
     if (kHasFog) { float f = pow(clamp(1 - (length(in.place) * scn_frame.fogParameters.x + scn_frame.fogParameters.y), 0.0f, 1.0f), scn_frame.fogParameters.z); out = mix(out, scn_frame.fogColor.rgb, f); }
+    if (kToned) { out = max(out, 0.0f); out = out / (1 + 0.5f * out); }   // RealityKit's bright colors get duller, measured on a picture of a RealityKit app
     _output.color = float4(out * thin * (kRGBZero && kHasTransparent ? _surface.diffuse.a : alpha), alpha);
   }
   /*@fragment@*/

@@ -1,3 +1,4 @@
+import ModelIO
 import Foundation
 import UIKit
 import simd
@@ -224,6 +225,7 @@ open class SCNSceneSource: NSObject {
 private func _simIsA(_ object: NSObject, _ type: AnyClass) -> Bool { var c: AnyClass? = Swift.type(of: object); while let now = c { if now == type { return true }; c = _getSuperclass(now) }; return false }
 extension SCNScene {
   convenience init(_data data: Data, _ options: [LoadingOption: Any]?) throws {
+    if data.starts(with: [0x50, 0x4b]) || data.starts(with: Array("PXR-USDC".utf8)) || data.starts(with: Array("#usda".utf8)) { let file = USDScene(try _USDStage(data, nil)); self.init(); file.fill(self, options: options); return }
     if Collada.fits(data) { let file = try Collada(data, folder: URL(fileURLWithPath: "/")); self.init(); file.fill(self, options: options); identified = file.entries; return }
     let file = try SceneFile(data); self.init(); file.fill(self)
   }

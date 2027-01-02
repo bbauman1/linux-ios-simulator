@@ -136,9 +136,9 @@ open class AVSampleBufferAudioRenderer: NSObject, AVQueuedSampleBufferRendering,
   open var hasSufficientMediaDataForReliablePlaybackStart: Bool { sound.enough }
   open func enqueue(_ sampleBuffer: CMSampleBuffer) { sound.add(sampleBuffer) }
   open func flush() { sound.clear() }
-  open func flush(fromSourceTime time: CMTime, completionHandler: @escaping @Sendable (Bool) -> Void) { completionHandler(sound.clear(from: time.seconds)) }
+  @preconcurrency open func flush(fromSourceTime time: CMTime, completionHandler: @escaping @Sendable (Bool) -> Void) { completionHandler(sound.clear(from: time.seconds)) }
   open func flush(fromSourceTime time: CMTime) async -> Bool { sound.clear(from: time.seconds) }
-  open func requestMediaDataWhenReady(on queue: DispatchQueue, using block: @escaping @Sendable () -> Void) { sound.ask(queue, block) }
+  @preconcurrency open func requestMediaDataWhenReady(on queue: DispatchQueue, using block: @escaping @Sendable () -> Void) { sound.ask(queue, block) }
   open func stopRequestingMediaData() { sound.stopAsking() }
 }
 public let AVSampleBufferAudioRendererFlushTimeKey = "AVSampleBufferAudioRendererFlushTimeKey"
@@ -196,7 +196,7 @@ open class AVSampleBufferRenderSynchronizer: NSObject, @unchecked Sendable {
     }
   }
   /// At a time that hasn't come yet, the renderer goes on until then.
-  open func removeRenderer(_ renderer: any AVQueuedSampleBufferRendering, at time: CMTime, completionHandler: (@Sendable (Bool) -> Void)? = nil) {
+  @preconcurrency open func removeRenderer(_ renderer: any AVQueuedSampleBufferRendering, at time: CMTime, completionHandler: (@Sendable (Bool) -> Void)? = nil) {
     nonisolated(unsafe) let renderer = renderer
     if time.isNumeric, timebase.rate > 0, time.seconds > timebase.time.seconds { DispatchQueue.global().asyncAfter(deadline: .now() + (time.seconds - timebase.time.seconds) / timebase.rate) { let did = self.drop(renderer); completionHandler?(did) } } else { let did = drop(renderer); completionHandler?(did) }
   }
@@ -204,11 +204,11 @@ open class AVSampleBufferRenderSynchronizer: NSObject, @unchecked Sendable {
 
   // MARK: Being told the time
 
-  @discardableResult open func addPeriodicTimeObserver(forInterval interval: CMTime, queue: DispatchQueue? = nil, using block: @escaping @Sendable (CMTime) -> Void) -> Any {
+  @preconcurrency @discardableResult open func addPeriodicTimeObserver(forInterval interval: CMTime, queue: DispatchQueue? = nil, using block: @escaping @Sendable (CMTime) -> Void) -> Any {
     let step = max(interval.seconds.isFinite ? interval.seconds : 1, 0.001); var last = Int.min
     return add(Watch(queue, block) { now in let count = Int((now / step + 1e-6).rounded(.down)); defer { last = count }; return count != last })
   }
-  @discardableResult open func addBoundaryTimeObserver(forTimes times: [NSValue], queue: DispatchQueue? = nil, using block: @escaping @Sendable () -> Void) -> Any {
+  @preconcurrency @discardableResult open func addBoundaryTimeObserver(forTimes times: [NSValue], queue: DispatchQueue? = nil, using block: @escaping @Sendable () -> Void) -> Any {
     let times = times.map { $0.timeValue.seconds }; var last = timebase.time.seconds
     return add(Watch(queue, { _ in block() }) { now in defer { last = now }; return now > last && now - last < 0.5 && times.contains { $0 > last && $0 <= now } })
   }
