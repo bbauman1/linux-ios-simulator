@@ -285,6 +285,35 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 - (UITraitCollection *)simWith:(NSDictionary<NSString *, id> *)values;
 @end
 @interface UIView ()
+// In the header these are in categories, which make no variables.
+@property(nonatomic) CGRect frame;
+@property(nonatomic) CGRect bounds;
+@property(nonatomic) CGPoint center;
+@property(nonatomic) CGAffineTransform transform;
+@property(nonatomic) CATransform3D transform3D;
+@property(nonatomic) CGPoint anchorPoint;
+@property(nonatomic) CGFloat contentScaleFactor;
+@property(nonatomic, getter=isMultipleTouchEnabled) BOOL multipleTouchEnabled;
+@property(nonatomic, getter=isExclusiveTouch) BOOL exclusiveTouch;
+@property(nonatomic) BOOL autoresizesSubviews;
+@property(nonatomic) UIViewAutoresizing autoresizingMask;
+@property(nonatomic, readonly, nullable) UIView *superview;
+@property(nonatomic, readonly, copy) NSArray<__kindof UIView *> *subviews;
+@property(nonatomic, readonly, nullable) UIWindow *window;
+@property(nonatomic) UIEdgeInsets layoutMargins;
+@property(nonatomic) NSDirectionalEdgeInsets directionalLayoutMargins;
+@property(nonatomic) BOOL preservesSuperviewLayoutMargins;
+@property(nonatomic) BOOL insetsLayoutMarginsFromSafeArea;
+@property(nullable, nonatomic, strong) UIView *maskView;
+@property(nonatomic) BOOL clipsToBounds;
+@property(nonatomic, copy, nullable) UIColor *backgroundColor;
+@property(nonatomic) CGFloat alpha;
+@property(nonatomic, getter=isOpaque) BOOL opaque;
+@property(nonatomic) BOOL clearsContextBeforeDrawing;
+@property(nonatomic, getter=isHidden) BOOL hidden;
+@property(nonatomic) UIViewContentMode contentMode;
+@property(null_resettable, nonatomic, strong) UIColor *tintColor;
+@property(nonatomic) UIViewTintAdjustmentMode tintAdjustmentMode;
 /// Calls `updateProperties` of the view and of its controller until nobody asks for it again.
 - (void)simUpdateProperties;
 /// Whether `updateProperties` has run since it was last asked for.
