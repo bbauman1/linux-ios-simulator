@@ -106,17 +106,6 @@
    "on": "3b4df3767763d7aabbc906034b419b5e3e7963b8"
   },
   {
-   "pr": 1000437,
-   "branch": "viewer/check-importers",
-   "sha": "4cf4e307ea2edd6b11b4c46770579ba6b74376e1",
-   "title": "The check before a merge covers changed frameworks with the Objective-C compiler",
-   "body": "Network, ModelIO and the frameworks that need them stopped compiling with the compiler for Objective-C apps, and no check before the merge noticed.\n\n- The check now compiles each framework whose folder in `frameworks/Sources` a change touches, and everything that imports it, besides AVKit, Photos, WidgetKit and ActivityKit as before. For most changes that is a few modules more, for AVFoundation itself 59.\n- It also runs for changes in `objc-frameworks/`, which it left out.\n- `compiler/overlay/build-frameworks.py OVERLAY ^Network` builds a framework with all that import it.",
-   "since": 1798897810.6342962,
-   "hurry": false,
-   "ok": "4cf4e307ea2edd6b11b4c46770579ba6b74376e1",
-   "on": "97e1921290c8ae4eaea4debf60ae02202c95a88d"
-  },
-  {
    "pr": 1000441,
    "branch": "telegram/video-toolbox",
    "sha": "ffeba246e37ff56815a8691f68fe9bf6ab5a1949",
