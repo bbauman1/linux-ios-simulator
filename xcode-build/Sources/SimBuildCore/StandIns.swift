@@ -46,8 +46,10 @@ public struct StandIn {
             // Headers for other systems, which the framework leaves out. FFmpeg has some for Windows.
             let without = own.filter { map.contains("exclude header \"\($0)\"") }
             let umbrella = own.first { map.contains("\"\($0)\"") && !without.contains($0) } ?? own.first { $0 == module + ".h" }
+            // Plain C headers often count on what another one included. Apart from each other, they only see that from Apple's own modules.
+            let isPlainC = umbrella == nil && !own.contains { name in readText(folder.appending(path: name)).map { $0.contains("@interface") || $0.contains("@protocol") } == true }
             files["include/module.modulemap"] = "module \(module) {\n" + (umbrella.map { "  umbrella header \"\(module)/\($0)\"" } ?? "  umbrella \"\(module)\"")
-                + without.map { "\n  exclude header \"\(module)/\($0)\"" }.joined() + "\n  export *\n  module * { export * }\n}\n"
+                + without.map { "\n  exclude header \"\(module)/\($0)\"" }.joined() + (isPlainC ? "\n  export *\n}\n" : "\n  export *\n  module * { export * }\n}\n")
             addObjectiveC(from: folder, importing: (umbrella.map { [$0] } ?? own.filter { !without.contains($0) }).map { "<\(module)/\($0)>" })
         }
         if let interface, let text = readText(interfaces.appending(path: interface)) {

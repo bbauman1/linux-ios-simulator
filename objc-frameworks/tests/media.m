@@ -9,6 +9,7 @@
 #import <CoreMotion/CoreMotion.h>
 #import <Photos/Photos.h>
 #include <mach/mach.h>
+#import <MessageUI/MessageUI.h>
 #import <UIKit/UIKit.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <Vision/Vision.h>
@@ -25,11 +26,12 @@ static BOOL near(int a, int b) { return abs(a - b) <= 2; }
 static BOOL is(const uint8_t *p, int a, int b, int c, int d) { return near(p[0], a) && near(p[1], b) && near(p[2], c) && near(p[3], d); }
 
 int RunRuntimeTests(void), RunWebKitTests(void);
-@interface Listener : NSObject <AVSpeechSynthesizerDelegate>
+@interface Listener : NSObject <AVSpeechSynthesizerDelegate, MFMailComposeViewControllerDelegate>
 @property(nonatomic) NSMutableString *log;
 @end
 @implementation Listener
 - (instancetype)init { if (self = [super init]) _log = [NSMutableString new]; return self; }
+- (void)mailComposeController:(MFMailComposeViewController *)c didFinishWithResult:(MFMailComposeResult)r error:(NSError *)e { [_log appendFormat:@"mail %ld", (long)r]; }
 - (void)speechSynthesizer:(AVSpeechSynthesizer *)s didStartSpeechUtterance:(AVSpeechUtterance *)u { [_log appendFormat:@"start %@, ", u.speechString]; }
 - (void)speechSynthesizer:(AVSpeechSynthesizer *)s didFinishSpeechUtterance:(AVSpeechUtterance *)u { [_log appendFormat:@"end %@, ", u.speechString]; }
 @end
@@ -50,6 +52,14 @@ static void Ear(void) {
   pthread_t t; pthread_create(&t, NULL, Hear, (void *)(intptr_t)s);
 }
 int main(void) {
+  @autoreleasepool {  // Mail from Objective-C code: none can be sent, and the page can be left.
+    Listener *listener = [Listener new]; MFMailComposeViewController *mail = [MFMailComposeViewController new];
+    mail.mailComposeDelegate = listener; [mail setSubject:@"Hello"];
+    UIBarButtonItem *cancel = mail.viewControllers.firstObject.navigationItem.leftBarButtonItem;
+    CHECK(!MFMailComposeViewController.canSendMail && cancel.target == mail);
+    ((void (*)(id, SEL))[cancel.target methodForSelector:cancel.action])(cancel.target, cancel.action);
+    CHECK([listener.log isEqual:@"mail 0"]);
+  }
   @autoreleasepool {
     CHECK(!RunRuntimeTests());
     CHECK(!RunWebKitTests());

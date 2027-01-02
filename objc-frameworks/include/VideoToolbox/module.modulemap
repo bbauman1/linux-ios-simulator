@@ -1,0 +1,5 @@
+// For "@import VideoToolbox", and so that each of several modules that include the header sees what is in it
+module VideoToolbox [system] {
+  header "VideoToolbox.h"
+  export *
+}

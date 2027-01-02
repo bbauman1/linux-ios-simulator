@@ -245,6 +245,19 @@ uint32_t _dyld_image_count(void);
 const char *_dyld_get_image_name(uint32_t index);
 intptr_t _dyld_get_image_vmaddr_slide(uint32_t index);
 
+// ---- <net/if_dl.h>, <net/if_types.h>, <net/if_var.h>. getifaddrs() has no entries of this family here, so code that looks for them finds none.
+#define AF_LINK 18
+#define IFT_OTHER 0x1
+#define IFT_ETHER 0x6
+#define IFT_LOOP 0x18
+#define IFT_CELLULAR 0xff
+struct sockaddr_dl { uint8_t sdl_len, sdl_family; uint16_t sdl_index; uint8_t sdl_type, sdl_nlen, sdl_alen, sdl_slen; char sdl_data[12]; };
+struct if_data {
+  uint8_t ifi_type, ifi_typelen, ifi_physical, ifi_addrlen, ifi_hdrlen, ifi_recvquota, ifi_xmitquota, ifi_unused1;
+  uint32_t ifi_mtu, ifi_metric, ifi_baudrate, ifi_ipackets, ifi_ierrors, ifi_opackets, ifi_oerrors, ifi_collisions, ifi_ibytes, ifi_obytes;
+  uint32_t ifi_imcasts, ifi_omcasts, ifi_iqdrops, ifi_noproto, ifi_recvtiming, ifi_xmittiming;
+};
+
 enum { OSUnknownByteOrder, OSLittleEndian, OSBigEndian };
 static inline int32_t OSHostByteOrder(void) { return OSLittleEndian; }
 #ifdef __cplusplus

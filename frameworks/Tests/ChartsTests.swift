@@ -154,6 +154,9 @@ private struct Sliding: View {
     // Bars between two values have the height of a bar, also when marks for the hidden axis are given.
     let pyramid = draw(Chart(items) { BarMark(xStart: .value("a", 0), xEnd: .value("b", -$0.count), y: .value("Name", $0.name)) }.chartYAxis { AxisMarks { AxisValueLabel() } }.chartYAxis(.hidden).chartXAxis(.hidden))
     same(pyramid.nodes.contains { abs($0.frame.height - 70) < 0.01 }, true, "height of a lying bar")
+    // A rectangle over the whole plot cuts off what reaches over its edges, and shows the rest.
+    let cut = draw(Chart { PointMark(x: .value("x", 5), y: .value("y", 12)).mask { RectangleMark() } }.chartXAxis(.hidden).chartYAxis(.hidden)).nodes.flatMap { $0.mask ?? [] }
+    same(cut.contains { $0.frame.width > 100 && $0.frame.height > 50 }, true, "a mask over the whole plot")
     // Marks that show through a mask
     let masked = Chart { RectangleMark(xStart: .value("x", 0), xEnd: .value("x", 10)).mask { PointMark(x: .value("x", 5), y: .value("y", 12)).annotation { Text(verbatim: "note") } } }
     same(words(masked.chartYScale(domain: 0...20).chartXAxis(.hidden)), Set(stride(from: 0, through: 20, by: 5).map { "\($0)" }), "values in a mask have an axis")

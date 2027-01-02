@@ -242,6 +242,8 @@ public struct RectangleMark: ChartContent {
   public init<X: Plottable>(x: PlottableValue<X>, yStart: CGFloat? = nil, yEnd: CGFloat? = nil, width: MarkDimension = .automatic) { mark = .init(.rectangle, x: x.datum); mark.width = width }
   public init<X: Plottable>(xStart: PlottableValue<X>, xEnd: PlottableValue<X>, yStart: CGFloat? = nil, yEnd: CGFloat? = nil) { mark = .init(.rectangle, x: xStart.datum, xEnd: xEnd.datum) }
   public init<Y: Plottable>(xStart: CGFloat? = nil, xEnd: CGFloat? = nil, yStart: PlottableValue<Y>, yEnd: PlottableValue<Y>) { mark = .init(.rectangle, y: yStart.datum, yEnd: yEnd.datum) }
+  /// The whole plot, for example to cut off what reaches over its edges
+  public init(xStart: CGFloat? = nil, xEnd: CGFloat? = nil, yStart: CGFloat? = nil, yEnd: CGFloat? = nil) { mark = .init(.rectangle) }
   public init<Y: Plottable>(xStart: CGFloat? = nil, xEnd: CGFloat? = nil, y: PlottableValue<Y>, height: MarkDimension = .automatic) { mark = .init(.rectangle, y: y.datum); mark.height = height }
   public var _marks: [_ChartMark] { [mark] }
   public var body: Never { return fatalError() }

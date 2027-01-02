@@ -22,7 +22,7 @@ UIKit for Objective-C is in `uikit/`. This folder has what larger Objective-C ap
 | Photos, PhotosUI | A library of the pictures in the folder `SIM_PHOTOS` names, or of eight drawn landscapes. Folders are albums. Pictures can be saved and deleted, albums can't be changed, and films are left out. `SIM_PHOTOS_ACCESS` = `allow`, `deny` or `limited` |
 | UniformTypeIdentifiers | 25 common types |
 | VideoToolbox | Decoding of H.264, HEVC, MPEG-4, AV1, VP9 and JPEG, also for `AVSampleBufferDisplayLayer`. It needs the system's libavcodec, libavutil and libswscale (FFmpeg) when it's built, and finds no decoder without them. No encoding |
-| Core Motion, Core Telephony, Vision, MediaPlayer, QuickLook | The names apps use most. No sensors, nothing found, empty views |
+| Core Motion, Core Telephony, Vision, MediaPlayer, QuickLook, MessageUI | The names apps use most. No sensors, nothing found, empty views |
 | WebKit | Settings, scripts, cookies and delegates. There is no web engine: loading a page asks the delegate as usual and then reports an error, and so does running a script |
 | CloudKit | Containers, databases and records. Every request reports that no iCloud account is signed in |
 | LinkPresentation | A link view with title and host. Nothing is fetched: a request for a page's details ends with an error |
