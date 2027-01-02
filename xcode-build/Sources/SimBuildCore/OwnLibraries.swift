@@ -23,6 +23,7 @@ struct OwnLibrary {
 
     /// Nil for an xcframework and for a folder without a library.
     init?(at path: String) {
+        if path.pathExtension == "a" { (archives, headers) = ([path], nil); return }  // Made while building
         guard path.pathExtension != "xcframework", path.pathExtension != "artifactbundle" else { return nil }
         archives = ((try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []).filter { $0.pathExtension == "a" }.sorted().map { path.appending(path: $0) }
         if archives.isEmpty { return nil }

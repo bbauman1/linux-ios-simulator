@@ -94,6 +94,85 @@ import Testing
         #expect(graph.targets["@table//file:file"]?.scripts.first?.script.contains("curl") == true)
     }
 
+    /// Rules that the workspace writes itself: one hands files on to the next, and their commands run in the right order.
+    @Test func runsRulesOfTheWorkspace() throws {
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try write("words = use_repo_rule(\"//rules:make.bzl\", \"words\")\nwords(name = \"greetings\", source = \"//App:hello.txt\")\n", "MODULE.bazel")
+        try write("""
+        Joined = provider(fields = ["text", "count"])
+
+        def _join(ctx):
+            parts = []
+            for f in ctx.files.srcs:
+                part = ctx.actions.declare_file(ctx.label.name + "/" + f.basename + ".part")
+                args = ctx.actions.args()
+                args.add(f)
+                args.add("--out", part)
+                ctx.actions.run_shell(inputs = [f], outputs = [part], arguments = [args], command = "cat $1 > $3; echo $2 >> $3")
+                parts.append(part)
+            out = ctx.outputs.out
+            ctx.actions.run_shell(inputs = parts, outputs = [out], command = "(echo '/*'; cat {}; echo '*/') > {}".format(" ".join([p.path for p in parts]), out.path))
+            return [DefaultInfo(files = depset([out])), Joined(text = out, count = len(parts)), OutputGroupInfo(parts = depset(parts))]
+
+        join = rule(implementation = _join, attrs = {"srcs": attr.label_list(allow_files = True), "out": attr.output()})
+
+        def _count(ctx):
+            out = ctx.actions.declare_file(ctx.label.name + ".swift")
+            ctx.actions.expand_template(template = ctx.file._form, output = out, substitutions = {"{N}": str(ctx.attr.of[Joined].count)})
+            return [DefaultInfo(files = depset([out], transitive = [ctx.attr.of.files]))]
+
+        count = rule(implementation = _count, attrs = {"of": attr.label(providers = [Joined]), "_form": attr.label(default = "//rules:form.txt", allow_single_file = True)})
+
+        def _piece(ctx):
+            ctx.actions.write(output = ctx.outputs.out, content = ctx.attr.text)
+
+        piece = rule(implementation = _piece, attrs = {"text": attr.string()}, outputs = {"out": "%{name}.plist"})
+
+        def _words(rctx):
+            rctx.file("words.txt", rctx.read(rctx.path(rctx.attr.source)) + "more")
+            rctx.file("BUILD", "exports_files([\\"words.txt\\"])")
+
+        words = repository_rule(implementation = _words, attrs = {"source": attr.label()})
+        """, "rules/make.bzl")
+        try write("#include <words.h>\n#include <stdio.h>\nint main(void) { printf(\"let told = %d\\n\", words()); }\n", "App/teller.c")
+        try write("int words(void);\n", "App/words/words.h"); try write("#include \"words.h\"\nint words(void) { return 7; }\n", "App/words.c")
+        try write("let count = {N}\n", "rules/form.txt"); try write("", "rules/BUILD"); try write("hello \(UUID().uuidString)\n", "App/hello.txt")
+        try write("""
+        load("//rules:make.bzl", "join", "count", "piece")
+        join(name = "Joined", srcs = ["hello.txt", "@greetings//:words.txt"], out = "All.swift")
+        count(name = "Count", of = ":Joined")
+        filegroup(name = "Parts", srcs = [":Joined"], output_group = "parts")
+        swift_library(name = "Kit", srcs = [":Count", ":Told"], data = [":Parts"])
+        genrule(name = "Told", outs = ["Told.swift"], tools = [":teller"], cmd = "$(location :teller) > $@")
+        cc_binary(name = "teller", srcs = ["teller.c"], deps = [":words"], linkopts = ["-Wl,-dead_strip"])
+        cc_library(name = "words", srcs = ["words.c"], hdrs = ["words/words.h"], includes = ["words"])
+        ios_application(name = "App", bundle_id = "a.b", deps = [":Kit"], infoplists = [":Version", ":Name"])
+        genrule(name = "Version", outs = ["Version.plist"], srcs = ["version.txt"], cmd = "echo '<plist version=\\"1.0\\"><dict><key>V</key><string>'$$(cat $<)'</string></dict></plist>' > $@")
+        piece(name = "Name", text = "<plist version=\\"1.0\\"><dict><key>N</key><string>n</string></dict></plist>")
+        """, "App/BUILD")
+        try write("1.2\n", "App/version.txt")
+        let graph = try Workspace.load(folder + "/work", options: options())
+        #expect(graph.targets["//App:Kit"]?.sources.map(\.path.lastPathComponent) == ["Count.swift", "All.swift", "Told.swift"])
+        let info = NSDictionary(contentsOfFile: try #require(graph.targets["//App:App"]).settings.string("INFOPLIST_FILE"))
+        #expect(info?["V"] as? String == "1.2" && info?["N"] as? String == "n")
+        let scripts = try ["//App:Joined", "//App:Count", "//App:words.a", "//App:teller", "//App:Told"].map { try #require(graph.targets[$0]?.scripts.first) }
+        for script in scripts {
+            let file = folder + "/step.sh"; try Files.writeIfChanged(script.script, to: file)
+            let ran = try runProcess(["/bin/bash", file]); #expect(ran.status == 0, "\(ran.errors)\(ran.output)")
+        }
+        let made = try [0, 1, 4].map { scripts[$0] }.map { try String(contentsOfFile: try #require($0.outputs.first), encoding: .utf8) }
+        #expect(made[0].hasPrefix("/*\nhello ") && made[0].hasSuffix("more--out\n*/\n") && made[1] == "let count = 2\n" && made[2] == "let told = 7\n", "\(made)")
+    }
+
+    /// Programs for a Mac aren't any use here, so a select that knows this computer's kind takes that, and flags for ARM stay out on Intel.
+    @Test func leavesOutWhatIsForOtherProcessors() throws {
+        #expect(["-DARCH_ARM64", "-DHAVE_NEON=1", "-DNEON"].allSatisfy(BazelLoader.saysARM) && !["-DARMOR", "-DNEONATE", "-O3"].contains(where: BazelLoader.saysARM))
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        for file in ["mix.c", "mix_neon.c", "mix_sse2.c", "mix_avx2.c", "mix_arm64.S"] { try write("", "mix/" + file) }
+        let sources = BazelLoader.forIntel(["mix.c", "mix_neon.c", "mix_arm64.S"].map { SourceFile(path: folder + "/work/mix/" + $0) })
+        #expect(sources.map(\.path.lastPathComponent) == ["mix.c", "mix_avx2.c", "mix_sse2.c"] && sources.map { $0.flags } == [[], ["-mavx2", "-mfma"], ["-msse2"]])
+    }
+
     /// The compiler of a Mac is asked for things that the one here doesn't know.
     @Test func macToolsUseTheComputersOwn() throws {
         defer { try? FileManager.default.removeItem(atPath: folder) }
@@ -104,7 +183,7 @@ import Testing
         sdk=$(xcrun --sdk iphonesimulator --show-sdk-path); [ -d "$sdk" ]; [ -d "$(xcode-select -p)/Platforms/iPhoneSimulator.platform" ]
         xcrun clang -arch arm64 -isysroot "$sdk" -miphonesimulator-version-min=13.0 --target=arm64-apple-ios13.0-simulator -c three.c -o three.o
         libtool -static -o one.a three.o; libtool -static -o libthree.a one.a; lipo -create libthree.a -output all.a
-        clang main.c all.a -o main; status=0; ./main || status=$?; echo "status $status"
+        clang main.c all.a -o main; nm -m main | grep -qE '\\(__TEXT,__text\\) external _three$'; nm main | grep -q ' T _three$'; status=0; ./main || status=$?; echo "status $status"
         python3 -I -c 'import zipfile; zipfile.ZipFile("x.zip", "w").writestr("in/side.txt", "hello")'; mkdir out; tar -xzf x.zip --directory out; cat out/in/side.txt
         """])
         #expect(result.status == 0 && result.output == "status 3\nhello", "\(result.output)\(result.errors)")
