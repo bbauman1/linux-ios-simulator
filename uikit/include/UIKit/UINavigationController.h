@@ -15,6 +15,9 @@ typedef NS_ENUM(NSInteger, UIBarButtonSystemItem) {
   UIBarButtonSystemItemRefresh, UIBarButtonSystemItemStop, UIBarButtonSystemItemCamera, UIBarButtonSystemItemTrash, UIBarButtonSystemItemPlay,
   UIBarButtonSystemItemPause, UIBarButtonSystemItemRewind, UIBarButtonSystemItemFastForward, UIBarButtonSystemItemUndo, UIBarButtonSystemItemRedo,
   UIBarButtonSystemItemClose = 24,
+  // Numbers that Apple doesn't list, but apps use for arrows above the keyboard. Swift on Linux knows only listed numbers.
+  UIBarButtonSystemItemSimBack = 101, UIBarButtonSystemItemSimForward, UIBarButtonSystemItemSimUp, UIBarButtonSystemItemSimDown,
+  UIBarButtonSystemItemSimLeft, UIBarButtonSystemItemSimRight,
 };
 /// A number, a text or a dot at the corner of a bar button. Colors and font that are nil are the system's.
 @interface UIBarButtonItemBadge : NSObject <NSCopying>
