@@ -1276,6 +1276,15 @@ static void TestTable(void) {
   @try { [t deleteRowsAtIndexPaths:@[ [NSIndexPath indexPathForRow:0 inSection:0] ] withRowAnimation:UITableViewRowAnimationNone]; }
   @catch (NSException *e) { threw = [e.name isEqual:NSInternalInconsistencyException]; }
   CHECK(threw);
+
+  // A table that hasn't asked for its rows yet: the app adds one, and inserts it.
+  BigTable *early = [[BigTable alloc] initWithStyle:UITableViewStylePlain];
+  early.rows = [NSMutableArray arrayWithObject:@"First"];
+  [early.tableView insertRowsAtIndexPaths:@[ [NSIndexPath indexPathForRow:0 inSection:0] ] withRowAnimation:UITableViewRowAnimationAutomatic];
+  CHECK([early.tableView numberOfRowsInSection:0] == 1);
+  gWindow.rootViewController = early;
+  SIMHostAdvance(0);
+  CHECK([[early.tableView cellForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]].textLabel.text isEqual:@"First"]);
 }
 
 static void Both(NSString *dir, NSString *name) {
@@ -7416,6 +7425,15 @@ static void TestRefresh(NSString *root) {
     page.refreshControl = nil; SIMHostAdvance(1);
     NEAR(t.contentOffset.y, rest, 0.5);
     CHECK(c.superview == nil);
+  }
+  {  // A storyboard sets it before the table is there, which must not load the table.
+    UITableViewController *page = [UITableViewController new];
+    UIRefreshControl *c = [UIRefreshControl new];
+    page.refreshControl = c;
+    CHECK(!page.viewIfLoaded && page.refreshControl == c);
+    UITableView *own = [[UITableView alloc] initWithFrame:CGRectMake(0, 0, 300, 500) style:UITableViewStylePlain];
+    page.tableView = own;
+    CHECK(own.refreshControl == c && page.refreshControl == c);
   }
   FreshRoot();
 }
