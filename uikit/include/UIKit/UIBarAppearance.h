@@ -21,6 +21,10 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nullable, nonatomic, copy) UIColor *shadowColor;
 @property(nullable, nonatomic, strong) UIImage *shadowImage;
 @end
+#ifndef __swift__
+@interface UIBarAppearance (UIBarAppearanceCoding) <NSSecureCoding>
+@end
+#endif
 
 /// The font and the foreground colour are used; offsets are kept but do nothing.
 @interface UIBarButtonItemStateAppearance : NSObject
@@ -35,6 +39,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, readonly, strong) UIBarButtonItemStateAppearance *normal, *highlighted, *disabled, *focused;
 @end
 @interface UINavigationBarAppearance : UIBarAppearance
+/// The name of `doneButtonAppearance` since iOS 26.
+@property(nonatomic, copy) UIBarButtonItemAppearance *prominentButtonAppearance;
 @property(nonatomic, copy) NSDictionary<NSAttributedStringKey, id> *titleTextAttributes, *largeTitleTextAttributes, *subtitleTextAttributes, *largeSubtitleTextAttributes;
 @property(nonatomic) UIOffset titlePositionAdjustment;
 @property(nonatomic, copy) UIBarButtonItemAppearance *buttonAppearance, *doneButtonAppearance, *backButtonAppearance;
@@ -42,6 +48,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)setBackIndicatorImage:(nullable UIImage *)backIndicatorImage transitionMaskImage:(nullable UIImage *)backIndicatorTransitionMaskImage;
 @end
 @interface UIToolbarAppearance : UIBarAppearance
+/// The name of `doneButtonAppearance` since iOS 26.
+@property(nonatomic, copy) UIBarButtonItemAppearance *prominentButtonAppearance;
 @property(nonatomic, copy) UIBarButtonItemAppearance *buttonAppearance, *doneButtonAppearance;
 @end
 

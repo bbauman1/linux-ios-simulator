@@ -323,6 +323,9 @@ static const int32_t kExif[] = {1, 3, 8, 6, 2, 4, 5, 7};  // for each UIImageOri
   if (i) { i->_hasValue = _hasValue; i->_value = _value; }
   return i;
 }
+// Apple's own way to its private symbols, which libraries use for all of them.
++ (UIImage *)_systemImageNamed:(NSString *)n { return [self systemImageNamed:n withConfiguration:nil]; }
++ (UIImage *)_systemImageNamed:(NSString *)n withConfiguration:(UIImageConfiguration *)c { return [self systemImageNamed:n withConfiguration:c]; }
 + (UIImage *)systemImageNamed:(NSString *)n { return [self systemImageNamed:n withConfiguration:nil]; }
 // Drawn at the screen's scale at its final size.
 + (UIImage *)systemImageNamed:(NSString *)n compatibleWithTraitCollection:(UITraitCollection *)t { return [self systemImageNamed:n withConfiguration:nil]; }

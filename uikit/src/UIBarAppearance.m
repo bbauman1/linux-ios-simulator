@@ -4,7 +4,15 @@
 
 static char kParent;
 static void SetParent(id child, id parent) { if (!child) return; __weak id w = parent; objc_setAssociatedObject(child, &kParent, ^id { return w; }, OBJC_ASSOCIATION_COPY_NONATOMIC); }
+// Who is told of changes, a name of Apple's that libraries with bars of their own use (LNPopupController).
+static char kObserver;
+@interface NSObject (SIMAppearanceObserver)
+- (void)appearance:(UIBarAppearance *)appearance categoriesChanged:(NSInteger)categories;
+@end
 static void Changed(id part) {
+  id (^who)(void) = objc_getAssociatedObject(part, &kObserver);
+  id observer = who ? who() : nil;
+  if ([observer respondsToSelector:@selector(appearance:categoriesChanged:)]) [observer appearance:part categoriesChanged:-1];
   id (^up)(void) = objc_getAssociatedObject(part, &kParent);
   id p = up ? up() : nil;
   if ([p respondsToSelector:@selector(simAppearanceChanged)]) [p simAppearanceChanged]; else if (p) Changed(p);
@@ -40,6 +48,11 @@ KEEP(UIImage *, setBackgroundImage, _backgroundImage, v)
 KEEP(UIViewContentMode, setBackgroundImageContentMode, _backgroundImageContentMode, v)
 KEEP(UIColor *, setShadowColor, _shadowColor, v)
 KEEP(UIImage *, setShadowImage, _shadowImage, v)
+@end
+
+@implementation UIBarAppearance (SIMAppearanceObserver)
+- (id)changeObserver { id (^who)(void) = objc_getAssociatedObject(self, &kObserver); return who ? who() : nil; }
+- (void)setChangeObserver:(id)o { __weak id w = o; objc_setAssociatedObject(self, &kObserver, ^id { return w; }, OBJC_ASSOCIATION_COPY_NONATOMIC); }
 @end
 
 @implementation UIBarButtonItemStateAppearance
@@ -101,6 +114,8 @@ KEEP(NSDictionary *, setSubtitleTextAttributes, _subtitleTextAttributes, [v copy
 KEEP(NSDictionary *, setLargeSubtitleTextAttributes, _largeSubtitleTextAttributes, [v copy] ?: @{})
 PART(UIBarButtonItemAppearance, buttonAppearance, setButtonAppearance, _buttonAppearance)
 PART(UIBarButtonItemAppearance, doneButtonAppearance, setDoneButtonAppearance, _doneButtonAppearance)
+- (UIBarButtonItemAppearance *)prominentButtonAppearance { return self.doneButtonAppearance; }
+- (void)setProminentButtonAppearance:(UIBarButtonItemAppearance *)a { self.doneButtonAppearance = a; }
 PART(UIBarButtonItemAppearance, backButtonAppearance, setBackButtonAppearance, _backButtonAppearance)
 static UIImage *Chevron(void) { return [UIImage systemImageNamed:@"chevron.backward"]; }
 - (UIImage *)backIndicatorImage { return _backIndicatorImage ?: Chevron(); }
@@ -118,6 +133,8 @@ static UIImage *Chevron(void) { return [UIImage systemImageNamed:@"chevron.backw
 }
 PART(UIBarButtonItemAppearance, buttonAppearance, setButtonAppearance, _buttonAppearance)
 PART(UIBarButtonItemAppearance, doneButtonAppearance, setDoneButtonAppearance, _doneButtonAppearance)
+- (UIBarButtonItemAppearance *)prominentButtonAppearance { return self.doneButtonAppearance; }
+- (void)setProminentButtonAppearance:(UIBarButtonItemAppearance *)a { self.doneButtonAppearance = a; }
 @end
 
 @implementation UITabBarItemStateAppearance
@@ -260,3 +277,42 @@ void SIMApplyBarLook(UIView *back, UIView *line, UIBarAppearance *a, SrMaterialK
   line.backgroundColor = a.shadowImage ? nil : a.shadowColor;
   line.alpha = a.shadowColor || a.shadowImage ? 1 : 0;
 }
+
+#pragma mark Archives
+// Each part is written by the names of its properties. What is missing in an archive keeps the value that it starts with.
+static NSDictionary<NSString *, NSArray<NSString *> *> *Parts(void) {
+  return @{ @"UIBarButtonItemAppearance": @[ @"normal", @"highlighted", @"disabled", @"focused" ], @"UITabBarItemAppearance": @[ @"normal", @"selected", @"disabled", @"focused" ],
+            @"UINavigationBarAppearance": @[ @"buttonAppearance", @"doneButtonAppearance", @"backButtonAppearance" ], @"UIToolbarAppearance": @[ @"buttonAppearance", @"doneButtonAppearance" ],
+            @"UITabBarAppearance": @[ @"stackedLayoutAppearance", @"inlineLayoutAppearance", @"compactInlineLayoutAppearance" ] };
+}
+static NSDictionary<NSString *, NSArray<NSString *> *> *Values(void) {
+  return @{ @"UIBarAppearance": @[ @"backgroundColor", @"backgroundImage", @"backgroundImageContentMode", @"shadowColor", @"shadowImage" ],
+            @"UIBarButtonItemStateAppearance": @[ @"titleTextAttributes", @"backgroundImage" ],
+            @"UINavigationBarAppearance": @[ @"titleTextAttributes", @"largeTitleTextAttributes", @"subtitleTextAttributes", @"largeSubtitleTextAttributes" ],
+            @"UITabBarItemStateAppearance": @[ @"titleTextAttributes", @"badgeTextAttributes", @"iconColor", @"badgeBackgroundColor" ],
+            @"UITabBarAppearance": @[ @"stackedItemPositioning", @"stackedItemWidth", @"stackedItemSpacing", @"selectionIndicatorTintColor", @"selectionIndicatorImage" ] };
+}
+static void Walk(id object, NSString *path, void (^each)(id object, NSString *name, NSString *path)) {
+  for (Class c = [object class]; c && c != [NSObject class]; c = [c superclass]) {
+    for (NSString *n in Values()[NSStringFromClass(c)]) each(object, n, [path stringByAppendingString:n]);
+    for (NSString *n in Parts()[NSStringFromClass(c)]) Walk([object valueForKey:n], [NSString stringWithFormat:@"%@%@.", path, n], each);
+  }
+}
+@implementation UIBarAppearance (UIBarAppearanceCoding)
++ (BOOL)supportsSecureCoding { return YES; }
+- (void)encodeWithCoder:(NSCoder *)coder {
+  [coder encodeInteger:self.idiom forKey:@"idiom"];
+  [coder encodeBool:self.backgroundEffect != nil forKey:@"hasEffect"];
+  Walk(self, @"", ^(id o, NSString *n, NSString *path) { id v = [o valueForKey:n]; if (v) [coder encodeObject:v forKey:path]; });
+}
+- (instancetype)initWithCoder:(NSCoder *)coder {
+  if (!(self = [self initWithIdiom:[coder decodeIntegerForKey:@"idiom"]])) return nil;
+  if ([coder containsValueForKey:@"hasEffect"]) {
+    [self configureWithTransparentBackground];
+    if ([coder decodeBoolForKey:@"hasEffect"]) self.backgroundEffect = [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemChromeMaterial];
+  }
+  NSSet *known = [NSSet setWithObjects:[NSDictionary class], [NSString class], [NSNumber class], [UIColor class], [UIFont class], [UIImage class], [NSShadow class], [NSParagraphStyle class], nil];
+  Walk(self, @"", ^(id o, NSString *n, NSString *path) { id v = [coder containsValueForKey:path] ? [coder decodeObjectOfClasses:known forKey:path] : nil; if (v) [o setValue:v forKey:n]; });
+  return self;
+}
+@end

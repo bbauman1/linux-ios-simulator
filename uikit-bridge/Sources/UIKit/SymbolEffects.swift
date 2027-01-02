@@ -92,3 +92,8 @@ extension UIImageView {
         simReplaceSymbol(with: image, style: e.style == .upUp ? 1 : e.style == .offUp ? 2 : 0, magic: magic, speed: max(options.speed, 0.01), completion: told(completion, nil, contentTransition))
     }
 }
+
+extension UIBarButtonItem {
+    /// The new symbol is there at once: bars don't animate it yet.
+    public func setSymbolImage<T: ContentTransitionSymbolEffect & SymbolEffect>(_ image: UIImage, contentTransition: T, options: SymbolEffectOptions = .default) { self.image = image }
+}

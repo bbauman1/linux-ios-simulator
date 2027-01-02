@@ -8,6 +8,12 @@
 NS_ASSUME_NONNULL_BEGIN
 /// Changes traits for a view or controller and everything in it. Unspecified takes an override away.
 /// Overriding the layout direction or size class tells the app's code, and doesn't change UIKit's own layout.
+#ifndef __swift__  // In Objective-C, apps know it as a protocol: id<UITraitOverrides>.
+@protocol UITraitOverrides <UIMutableTraits>
+- (BOOL)containsTrait:(UITrait)trait;
+- (void)removeTrait:(UITrait)trait;
+@end
+#endif
 @interface UITraitOverrides : NSObject
 @property(nonatomic) UIUserInterfaceStyle userInterfaceStyle;
 @property(nonatomic) UIUserInterfaceLevel userInterfaceLevel;
@@ -26,6 +32,10 @@ NS_ASSUME_NONNULL_BEGIN
 - (BOOL)containsTrait:(UITrait)trait;
 - (void)removeTrait:(UITrait)trait;
 @end
+#ifndef __swift__
+@interface UITraitOverrides (UITraitOverridesProtocol) <UITraitOverrides>
+@end
+#endif
 typedef NS_ENUM(NSUInteger, UISystemAnimation) { UISystemAnimationDelete };
 @interface UIView (UIViewMore)
 /// Follows the language and semanticContentAttribute.
@@ -56,9 +66,16 @@ typedef NS_ENUM(NSUInteger, UISystemAnimation) { UISystemAnimationDelete };
 - (nullable UITraitCollection *)overrideTraitCollectionForChildViewController:(UIViewController *)childViewController NS_SWIFT_NAME(overrideTraitCollection(forChild:));
 @property(nullable, nonatomic, copy) NSString *restorationIdentifier;
 @end
+typedef NS_ENUM(NSInteger, UILabelVibrancy) { UILabelVibrancyNone, UILabelVibrancyAutomatic };
 @interface UILabel (UILabelMore)
 /// Kept: there is no pointer to rest on a label.
 @property(nonatomic) BOOL showsExpansionTextWhenTruncated;
+/// Kept: a label in a vibrant view always takes part.
+@property(nonatomic) UILabelVibrancy preferredVibrancy;
+#ifndef __swift__  // from before iOS 7
+@property(nonatomic) CGFloat minimumFontSize;
+@property(nonatomic) BOOL adjustsLetterSpacingToFitWidth;
+#endif
 @end
 @interface UIGestureRecognizer (UIGestureRecognizerMore)
 /// Kept: only fingers are sent here.

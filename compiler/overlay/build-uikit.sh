@@ -43,9 +43,10 @@ build DeveloperToolsSupport -wmo -swift-version 5 -suppress-warnings "$root"/swi
 sed '/ColorLiteral/d; /ImageLiteral/d; /UICornerRadius/d' "$root/uikit-bridge/Sources/UIKit/Resources.swift" > "$out/maps/Resources.swift"
 build Symbols -wmo -swift-version 5 -suppress-warnings "$fw"/Sources/Symbols/*.swift
 sed '/^import SimObjC$/d' "$root/uikit-bridge/Sources/UIKit/Traits.swift" > "$out/maps/Traits.swift"
+sed '/^import SimObjC$/d' "$root/uikit-bridge/Sources/UIKit/Detection.swift" > "$out/maps/Detection.swift"
 sed '/^import FoundationAdditions$/d' "$root/uikit-bridge/Sources/UIKit/Commands.swift" > "$out/maps/Commands.swift"
 # A notification reaches those who listen for a message of its name by itself here.
 sed '/^\/\/\/ Swift.s Foundation for Linux/,/^}$/d' "$root/uikit-bridge/Sources/UIKit/Messages.swift" > "$out/maps/Messages.swift"
-build UIKit "$here"/UIKit/*.swift "$root"/uikit-bridge/Sources/UIKit/{CoreText,DragDrop,ModelTracking,MoreNames,OldNames,Previews,Scribble,SymbolEffects,TextItem}.swift "$out"/maps/{Observing,Traits,Commands,Resources,Messages}.swift "$out/maps/Flow.o"
+build UIKit "$here"/UIKit/*.swift "$root"/uikit-bridge/Sources/UIKit/{Arrangement,CoreText,DragDrop,ModelTracking,MoreNames,OldNames,Previews,ReservedRegions,Scribble,SymbolEffects,TextItem}.swift "$out"/maps/{Observing,Traits,Commands,Resources,Messages,Detection}.swift "$out/maps/Flow.o"
 # The compiler leaves a module's file alone when only the C headers behind it changed. Its date tells simbuild to build apps again.
 touch "$inc/UIKit.swiftmodule"

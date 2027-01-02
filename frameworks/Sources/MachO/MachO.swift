@@ -2,6 +2,25 @@
 // It is in Darwin.h, because Darwin has the C part of these modules.
 @_exported import Darwin
 
+/// What the machine's processor is called, as <mach-o/arch.h> says it
+public struct NXArchInfo { public var name: UnsafePointer<CChar>!, cputype: Int32, cpusubtype: Int32, byteorder: NXByteOrder, description: UnsafePointer<CChar>!
+  public init(name: UnsafePointer<CChar>!, cputype: Int32, cpusubtype: Int32, byteorder: NXByteOrder, description: UnsafePointer<CChar>!) {
+    self.name = name; self.cputype = cputype; self.cpusubtype = cpusubtype; self.byteorder = byteorder; self.description = description
+  }
+}
+public struct NXByteOrder: RawRepresentable, Equatable, Sendable { public var rawValue: UInt32; public init(rawValue: UInt32) { self.rawValue = rawValue }; public init(_ rawValue: UInt32) { self.rawValue = rawValue } }
+public let NX_UnknownByteOrder = NXByteOrder(0), NX_LittleEndian = NXByteOrder(1), NX_BigEndian = NXByteOrder(2)
+nonisolated(unsafe) private let localArchitecture: UnsafePointer<NXArchInfo> = {
+  let place = UnsafeMutablePointer<NXArchInfo>.allocate(capacity: 1)
+  #if arch(arm64)
+  place.initialize(to: NXArchInfo(name: strdup("arm64"), cputype: 0x0100_000C, cpusubtype: 0, byteorder: NX_LittleEndian, description: strdup("ARM64")))
+  #else
+  place.initialize(to: NXArchInfo(name: strdup("x86_64"), cputype: 0x0100_0007, cpusubtype: 3, byteorder: NX_LittleEndian, description: strdup("Intel x86-64")))
+  #endif
+  return UnsafePointer(place)
+}()
+public func NXGetLocalArchInfo() -> UnsafePointer<NXArchInfo>! { localArchitecture }
+
 /// The headers of a Mach-O file, for code that walks through them. No image here has one.
 public struct mach_header { public var magic: UInt32 = 0, cputype: Int32 = 0, cpusubtype: Int32 = 0, filetype: UInt32 = 0, ncmds: UInt32 = 0, sizeofcmds: UInt32 = 0, flags: UInt32 = 0; public init() {} }
 public struct mach_header_64 { public var magic: UInt32 = 0, cputype: Int32 = 0, cpusubtype: Int32 = 0, filetype: UInt32 = 0, ncmds: UInt32 = 0, sizeofcmds: UInt32 = 0, flags: UInt32 = 0, reserved: UInt32 = 0; public init() {} }
@@ -10,6 +29,17 @@ public struct segment_command_64 {
   public typealias Name = (CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar)
   public var cmd: UInt32 = 0, cmdsize: UInt32 = 0, segname: Name = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
   public var vmaddr: UInt64 = 0, vmsize: UInt64 = 0, fileoff: UInt64 = 0, filesize: UInt64 = 0, maxprot: Int32 = 0, initprot: Int32 = 0, nsects: UInt32 = 0, flags: UInt32 = 0
+  public init() {}
+}
+/// The one of 32-bit files
+public struct segment_command {
+  public var cmd: UInt32 = 0, cmdsize: UInt32 = 0, segname: segment_command_64.Name = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+  public var vmaddr: UInt32 = 0, vmsize: UInt32 = 0, fileoff: UInt32 = 0, filesize: UInt32 = 0, maxprot: Int32 = 0, initprot: Int32 = 0, nsects: UInt32 = 0, flags: UInt32 = 0
+  public init() {}
+}
+public struct uuid_command {
+  public var cmd: UInt32 = 0, cmdsize: UInt32 = 0
+  public var uuid: (UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8) = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
   public init() {}
 }
 public struct section_64 {
@@ -44,7 +74,11 @@ public var LC_ENCRYPTION_INFO: Int32 { 0x21 }
 public var LC_ENCRYPTION_INFO_64: Int32 { 0x2c }
 public struct encryption_info_command { public var cmd: UInt32 = 0, cmdsize: UInt32 = 0, cryptoff: UInt32 = 0, cryptsize: UInt32 = 0, cryptid: UInt32 = 0; public init() {} }
 public struct encryption_info_command_64 { public var cmd: UInt32 = 0, cmdsize: UInt32 = 0, cryptoff: UInt32 = 0, cryptsize: UInt32 = 0, cryptid: UInt32 = 0, pad: UInt32 = 0; public init() {} }
+public var MH_MAGIC: UInt32 { 0xfeed_face }
 public var MH_MAGIC_64: UInt32 { 0xfeed_facf }
+/// The same with the bytes of the other order
+public var MH_CIGAM: UInt32 { 0xcefa_edfe }
+public var MH_CIGAM_64: UInt32 { 0xcffa_edfe }
 public func _dyld_get_image_header(_ index: UInt32) -> UnsafePointer<mach_header>? { nil }
 /// Apple calls these for each image with such a header.
 public func _dyld_register_func_for_add_image(_ function: ((UnsafePointer<mach_header>?, Int) -> Void)?) {}

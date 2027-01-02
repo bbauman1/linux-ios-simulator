@@ -33,6 +33,16 @@
 #import <Foundation/NSTimer.h>
 #import <Foundation/NSUndoManager.h>
 
+// On Linux clang takes every `@available(iOS 27, *)` as true. Here it becomes `@"iOS 27, *".simRunsHere`, which asks which iOS the app
+// runs as, so that an app with the look of iOS 18 takes the way that it takes there. A call without arguments stays as it is.
+#if defined(__OBJC__) && !defined(available)
+@interface NSString (SIMVersionCheck)
+@property(nonatomic, readonly) BOOL simRunsHere;
+@end
+#define SIM_VERSION_TEXT(...) #__VA_ARGS__
+#define available(...) SIM_VERSION_TEXT(__VA_ARGS__).simRunsHere
+#endif
+
 // Which iOS versions have a name. Everything here is new enough.
 #ifndef NS_EXTENSION_UNAVAILABLE_IOS
 #define NS_AVAILABLE_IOS(...)
@@ -70,18 +80,28 @@ typedef NSURL *CFURLRef;
 typedef NSError *CFErrorRef;
 typedef NSNumber *CFNumberRef, *CFBooleanRef;
 typedef NSDate *CFDateRef;
+typedef NSInputStream *CFReadStreamRef;
+typedef NSOutputStream *CFWriteStreamRef;
+typedef const void __attribute__((objc_bridge(id))) *CFTypeRef;  // Swift makes it AnyObject, and functions in headers can cast to it
 typedef NSUUID *CFUUIDRef;
-typedef id CFTypeRef;
 typedef long CFIndex;
 typedef double CFTimeInterval, CFAbsoluteTime;
 typedef unsigned long CFTypeID, CFOptionFlags;
 typedef unsigned int CFStringEncoding;
 #ifndef CF_RETURNS_RETAINED
+#ifdef __swift__  // Pixel buffers are objects for Swift.
+#define CF_RETURNS_RETAINED __attribute__((cf_returns_retained)) __attribute__((ns_returns_retained))
+#else
 #define CF_RETURNS_RETAINED __attribute__((cf_returns_retained))
+#endif
 #define CF_RETURNS_NOT_RETAINED __attribute__((cf_returns_not_retained))
 #endif
 @class CIImage, CIFilter, CIColor, CIContext;
 #endif
+@interface NSValue (AppleNames)
+/// Raises if the value isn't of that size.
+- (void)getValue:(void *)value size:(NSUInteger)size;
+@end
 @interface NSArray (AppleNames)
 - (BOOL)writeToURL:(NSURL *)url error:(NSError **)error;
 @end
@@ -110,6 +130,16 @@ typedef NS_OPTIONS(NSUInteger, NSAttributedStringEnumerationOptions) {
 - (void)enumerateAttributesInRange:(NSRange)range options:(NSAttributedStringEnumerationOptions)options usingBlock:(void(NS_NOESCAPE ^)(NSDictionary<NSString *, id> *attributes, NSRange range, BOOL *stop))block;
 - (void)enumerateAttribute:(NSString *)name inRange:(NSRange)range options:(NSAttributedStringEnumerationOptions)options usingBlock:(void(NS_NOESCAPE ^)(id _Nullable value, NSRange range, BOOL *stop))block;
 @end
+#ifndef __swift__  // StringTransform there
+typedef NSString *NSStringTransform;
+FOUNDATION_EXPORT NSStringTransform const NSStringTransformLatinToKatakana, NSStringTransformLatinToHiragana, NSStringTransformLatinToHangul, NSStringTransformLatinToArabic, NSStringTransformLatinToHebrew, NSStringTransformLatinToThai, NSStringTransformLatinToCyrillic, NSStringTransformLatinToGreek, NSStringTransformToLatin, NSStringTransformMandarinToLatin, NSStringTransformHiraganaToKatakana, NSStringTransformFullwidthToHalfwidth, NSStringTransformToXMLHex, NSStringTransformToUnicodeName, NSStringTransformStripCombiningMarks, NSStringTransformStripDiacritics;
+@interface NSString (NSStringTransform)
+- (nullable NSString *)stringByApplyingTransform:(NSStringTransform)transform reverse:(BOOL)reverse;
+@end
+@interface NSMutableString (NSStringTransform)
+- (BOOL)applyTransform:(NSStringTransform)transform reverse:(BOOL)reverse range:(NSRange)range updatedRange:(nullable NSRangePointer)resultingRange;
+@end
+#endif
 @interface NSString (AppleNames)
 - (NSComparisonResult)localizedStandardCompare:(NSString *)string;
 - (NSString *)uppercaseStringWithLocale:(nullable NSLocale *)locale;
@@ -286,6 +316,11 @@ typedef NSUInteger NSDataReadingOptions, NSDataWritingOptions;
 #endif
 /// After a group of changes was closed, but not while undoing or redoing. Documents take it for a change.
 extern NSNotificationName const NSUndoManagerDidCloseUndoGroupNotification;
+/// Changes that may be lost when a document closes, such as scrolling. For the open group, or the last one.
+@interface NSUndoManager (SIMDiscardable)
+- (void)setActionIsDiscardable:(BOOL)discardable;
+@property(readonly) BOOL undoActionIsDiscardable, redoActionIsDiscardable;
+@end
 #pragma clang assume_nonnull end
 
 // Older code spells _Nonnull this way. glibc has a macro of the same name with an argument, so its headers that use it go first.
@@ -325,6 +360,7 @@ extern NSNotificationName const NSUndoManagerDidCloseUndoGroupNotification;
 #include <wchar.h>
 #include <dlfcn.h>
 #include <ftw.h>
+#include <getopt.h>
 #include <nl_types.h>
 #include <aio.h>
 #include <mqueue.h>
@@ -398,3 +434,8 @@ FOUNDATION_EXPORT NSStringEncodingDetectionOptionsKey const NSStringEncodingDete
 @end
 // Writes the settings of the app and of its groups to disk, for its widgets and extensions, which are programs of their own.
 FOUNDATION_EXPORT void _saveDefaults(void);
+@interface NSURL (FileSystemRepresentation)
+/// The file's path as C functions take it. It lives as long as the address.
+@property (readonly, nonnull) const char *fileSystemRepresentation __attribute__((objc_returns_inner_pointer));
+- (BOOL)getFileSystemRepresentation:(nonnull char *)buffer maxLength:(NSUInteger)maxBufferLength;
+@end

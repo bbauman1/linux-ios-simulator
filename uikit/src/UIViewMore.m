@@ -58,6 +58,9 @@ KEPT(NSString *, restorationIdentifier, setRestorationIdentifier, OBJC_ASSOCIATI
 @end
 @implementation UILabel (UILabelMore)
 KEPT_BOOL(showsExpansionTextWhenTruncated, setShowsExpansionTextWhenTruncated)
+static char kVibrancy;
+- (UILabelVibrancy)preferredVibrancy { NSNumber *v = objc_getAssociatedObject(self, &kVibrancy); return v ? v.integerValue : UILabelVibrancyAutomatic; }
+- (void)setPreferredVibrancy:(UILabelVibrancy)v { objc_setAssociatedObject(self, &kVibrancy, @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 @end
 @implementation UIGestureRecognizer (UIGestureRecognizerMore)
 - (NSArray *)allowedPressTypes { return objc_getAssociatedObject(self, _cmd) ?: @[]; }

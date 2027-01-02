@@ -10,6 +10,7 @@ typedef NS_ENUM(NSInteger, UIAlertControllerStyle) { UIAlertControllerStyleActio
 @property(nonatomic, readonly) UIAlertActionStyle style;
 @property(nonatomic, getter=isEnabled) BOOL enabled;
 @end
+typedef NS_ENUM(NSInteger, UIAlertControllerSeverity) { UIAlertControllerSeverityDefault, UIAlertControllerSeverityCritical };
 @interface UIAlertController : UIViewController
 + (instancetype)alertControllerWithTitle:(nullable NSString *)title message:(nullable NSString *)message preferredStyle:(UIAlertControllerStyle)style;
 - (void)addAction:(UIAlertAction *)action;
@@ -19,5 +20,7 @@ typedef NS_ENUM(NSInteger, UIAlertControllerStyle) { UIAlertControllerStyleActio
 @property(nullable, nonatomic, readonly) NSArray<UITextField *> *textFields;
 @property(nullable, nonatomic, copy) NSString *message;
 @property(nonatomic, readonly) UIAlertControllerStyle preferredStyle;
+/// Kept: alerts only look different for it on a Mac.
+@property(nonatomic) UIAlertControllerSeverity severity;
 @end
 NS_ASSUME_NONNULL_END

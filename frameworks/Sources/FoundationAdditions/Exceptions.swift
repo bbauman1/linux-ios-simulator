@@ -30,6 +30,7 @@ private final class Handler: @unchecked Sendable {
   func withLock<T>(_ body: (inout (@Sendable (NSException) -> Void)?) -> T) -> T { lock.holding { body(&value) } }
 }
 private let handler = Handler()
+public typealias NSUncaughtExceptionHandler = @Sendable (NSException) -> Void
 public func NSGetUncaughtExceptionHandler() -> (@Sendable (NSException) -> Void)? { handler.withLock { $0 } }
 /// Crash reporters set one. It runs for exceptions that Swift code raises, not for UIKit's own.
 public func NSSetUncaughtExceptionHandler(_ new: (@Sendable (NSException) -> Void)?) { handler.withLock { $0 = new } }

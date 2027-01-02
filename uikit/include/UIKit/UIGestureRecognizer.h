@@ -67,7 +67,9 @@ typedef NS_OPTIONS(NSInteger, UIScrollTypeMask) { UIScrollTypeMaskDiscrete = 1 <
 @end
 /// Never begins, because there is no pointer.
 @interface UIHoverGestureRecognizer : UIGestureRecognizer
-@property(nonatomic, readonly) CGFloat zOffset, altitudeAngle;
+@property(nonatomic, readonly) CGFloat zOffset, altitudeAngle, rollAngle;
+- (CGFloat)azimuthAngleInView:(nullable UIView *)view;
+- (CGVector)azimuthUnitVectorInView:(nullable UIView *)view;
 @end
 typedef NS_OPTIONS(NSUInteger, UISwipeGestureRecognizerDirection) {
   UISwipeGestureRecognizerDirectionRight = 1 << 0, UISwipeGestureRecognizerDirectionLeft = 1 << 1,

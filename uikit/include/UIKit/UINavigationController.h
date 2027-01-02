@@ -159,6 +159,8 @@ typedef NS_ENUM(NSInteger, UINavigationItemTitleAlignment) { UINavigationItemTit
 @property(nonatomic, copy) NSArray<UIBarButtonItemGroup *> *leadingItemGroups, *trailingItemGroups, *centerItemGroups;
 @property(nullable, nonatomic, strong) UIBarButtonItemGroup *pinnedTrailingGroup;
 @property(nonatomic) UINavigationItemStyle style;
+/// The button of the overflow menu. Our bars have none.
+@property(nullable, nonatomic, readonly, strong) id<UIPopoverPresentationControllerSourceItem> overflowPresentationSource;
 /// More for the menu at the end of the bar, on wide screens.
 @property(nullable, nonatomic, copy) UIDeferredMenuElement *additionalOverflowItems;
 /// Automatic is in the row of the buttons on an iPad, and below the titles or at the bottom of the screen on an iPhone.

@@ -183,7 +183,7 @@ void SIMUpdateStatusBar(CALayer *screen) {
     gBar = [_UIStatusBarLayer layer];
     gBar.simFollowsViews = YES;
     gBar.anchorPoint = CGPointZero;
-    gBar.zPosition = UIWindowLevelStatusBar;
+    gBar.zPosition = 8000;  // Since iOS 13 no window of an app covers it, whatever its level. Banners of the system do.
     gBar.contentsScale = UIScreen.mainScreen.scale;
     ReadStart();
     [gBar setNeedsDisplay];

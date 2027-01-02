@@ -106,6 +106,22 @@ import UIKit
             check(about?["Orientation"] as? UInt32 == 6, "and its file says how to turn it: \(about?["Orientation"] ?? "nothing")")
         } else { check(false, "a photo") }
 
+        // A Live Photo: the picture first, then its film, which says where the picture is
+        final class Live: NSObject, AVCapturePhotoCaptureDelegate, @unchecked Sendable {
+            var steps: [String] = [], length = 0.0, at = 0.0
+            func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) { steps.append("photo") }
+            func photoOutput(_ output: AVCapturePhotoOutput, didFinishRecordingLivePhotoMovieForEventualFileAt file: URL, resolvedSettings: AVCaptureResolvedPhotoSettings) { steps.append("recorded \(resolvedSettings.livePhotoMovieDimensions.width > 0)") }
+            func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingLivePhotoToMovieFileAt file: URL, duration: CMTime, photoDisplayTime: CMTime, resolvedSettings: AVCaptureResolvedPhotoSettings, error: Error?) { steps.append(error == nil ? "film" : "no film"); length = duration.seconds; at = photoDisplayTime.seconds }
+            func photoOutput(_ output: AVCapturePhotoOutput, didFinishCaptureFor resolvedSettings: AVCaptureResolvedPhotoSettings, error: Error?) { steps.append("end") }
+        }
+        check(photos.isLivePhotoCaptureSupported && !photos.isLivePhotoCaptureEnabled, "Live Photos are possible, and off"); photos.isLivePhotoCaptureEnabled = true
+        let live = Live(), asked = AVCapturePhotoSettings(), liveFilm = FileManager.default.temporaryDirectory.appendingPathComponent("live-\(UUID().uuidString).mov"); asked.livePhotoMovieFileURL = liveFilm
+        photos.capturePhoto(with: asked, delegate: live); wait(10) { live.steps.last == "end" }; photos.isLivePhotoCaptureEnabled = false
+        check(live.steps == ["photo", "recorded true", "film", "end"], "in this order: \(live.steps)")
+        let filmed = AVURLAsset(url: liveFilm)
+        check(live.at > 0 && abs(live.length - live.at - 1.5) < 0.01 && abs(filmed.duration.seconds - live.length) < 0.1, "a second and a half after the picture: \(live.at) of \(live.length), \(filmed.duration.seconds)")
+        check(filmed.tracks(withMediaType: .metadata).count == 1 && filmed.tracks(withMediaType: .video).first?.preferredTransform != .identity, "with the mark and the turn"); try? FileManager.default.removeItem(at: liveFilm)
+
         final class Older: NSObject, AVCapturePhotoCaptureDelegate, @unchecked Sendable {
             var buffer: CMSampleBuffer?
             func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto b: CMSampleBuffer?, previewPhoto: CMSampleBuffer?, resolvedSettings: AVCaptureResolvedPhotoSettings, bracketSettings: AVCaptureBracketedStillImageSettings?, error: (any Error)?) { buffer = b }

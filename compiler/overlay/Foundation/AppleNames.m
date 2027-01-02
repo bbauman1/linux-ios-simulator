@@ -8,6 +8,13 @@
 #define KEPT(type, get, Set, start) \
   - (type)get { NSNumber *v = objc_getAssociatedObject(self, @selector(get)); return v ? (type)v.doubleValue : (start); } \
   - (void)Set:(type)v { objc_setAssociatedObject(self, @selector(get), @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+@implementation NSValue (AppleNames)
+- (void)getValue:(void *)value size:(NSUInteger)size {
+  NSUInteger own = 0; NSGetSizeAndAlignment(self.objCType, &own, NULL);
+  if (own != size) [NSException raise:NSInvalidArgumentException format:@"Cannot get value with size %lu. The type encoded as %s is expected to be %lu bytes", (unsigned long)size, self.objCType, (unsigned long)own];
+  [self getValue:value];
+}
+@end
 @implementation NSProcessInfo (AppleNames)
 - (NSOperatingSystemVersion)operatingSystemVersion {
   // As in Names.swift
@@ -73,12 +80,20 @@ __attribute__((constructor)) static void SIMLetSwiftObjectsBeKeys(void) { class_
 - (id)sim_mutableCopyWithZone:(NSZone *)z __attribute__((ns_returns_retained)) { id c = [self sim_mutableCopyWithZone:z]; SIMSetProperties(c, SIMProperties(self)); return c; }
 @end
 NSNotificationName const NSUndoManagerDidCloseUndoGroupNotification = @"NSUndoManagerDidCloseUndoGroupNotification";
+static char kDiscardable, kMarked;
 @implementation NSUndoManager (AppleNames)
 + (void)load { SIMSwap([NSUndoManager class], @selector(endUndoGrouping), @selector(sim_endUndoGrouping)); }
 - (void)sim_endUndoGrouping {
+  if (self.groupingLevel == 1) {  // what the open group was marked with now counts for the last one
+    if (!self.isUndoing && !self.isRedoing) objc_setAssociatedObject(self, &kDiscardable, objc_getAssociatedObject(self, &kMarked), OBJC_ASSOCIATION_RETAIN);
+    objc_setAssociatedObject(self, &kMarked, nil, OBJC_ASSOCIATION_RETAIN);
+  }
   [self sim_endUndoGrouping];
   if (!self.isUndoing && !self.isRedoing) [[NSNotificationCenter defaultCenter] postNotificationName:NSUndoManagerDidCloseUndoGroupNotification object:self];
 }
+- (void)setActionIsDiscardable:(BOOL)d { objc_setAssociatedObject(self, self.groupingLevel ? &kMarked : &kDiscardable, @(d), OBJC_ASSOCIATION_RETAIN); }
+- (BOOL)undoActionIsDiscardable { return self.canUndo && [objc_getAssociatedObject(self, self.groupingLevel ? &kMarked : &kDiscardable) boolValue]; }
+- (BOOL)redoActionIsDiscardable { return self.canRedo && [objc_getAssociatedObject(self, &kDiscardable) boolValue]; }
 @end
 @implementation NSURLRequest (AppleNames)
 - (BOOL)allowsCellularAccess { return YES; }
@@ -158,14 +173,6 @@ KEPT(tls_protocol_version_t, TLSMaximumSupportedProtocolVersion, setTLSMaximumSu
   task.delegate = (id)self.delegate; [task _setProperties:1 << 2];  // GSURLSessionUpdatesDelegate
   [self _didCreateTask:task];
   return task;
-}
-// GNUstep throws for these two. There is never anything to resume from, and Apple's tasks then end with "unsupported URL".
-+ (void)load {
-  NSURLRequest *(^nowhere)(void) = ^{ return [NSURLRequest requestWithURL:[NSURL URLWithString:@"resume://nothing"]]; };
-  method_setImplementation(class_getInstanceMethod(self, @selector(downloadTaskWithResumeData:)),
-      imp_implementationWithBlock(^(NSURLSession *me, NSData *data) { return [me downloadTaskWithRequest:nowhere()]; }));
-  method_setImplementation(class_getInstanceMethod(self, @selector(downloadTaskWithResumeData:completionHandler:)),
-      imp_implementationWithBlock(^(NSURLSession *me, NSData *data, GSNSURLSessionDownloadCompletionHandler done) { return [me downloadTaskWithRequest:nowhere() completionHandler:done]; }));
 }
 @end
 
@@ -268,6 +275,20 @@ S(standaloneQuarterSymbols) S(shortStandaloneQuarterSymbols)
 - (NSString *)PMSymbol { return Symbols(self, _cmd); }
 @end
 @implementation NSURLCache (AppleNames)
+// GNUstep stops the app when these are set. What was kept stays within its own limit for memory; nothing is kept on disk.
+static char memoryRoom, diskRoom;
+static NSUInteger (*firstMemoryRoom)(id, SEL), (*firstDiskRoom)(id, SEL);
+static NSUInteger MemoryRoom(id self, SEL name) { NSNumber *set = objc_getAssociatedObject(self, &memoryRoom); return set ? set.unsignedIntegerValue : firstMemoryRoom(self, name); }
+static NSUInteger DiskRoom(id self, SEL name) { NSNumber *set = objc_getAssociatedObject(self, &diskRoom); return set ? set.unsignedIntegerValue : firstDiskRoom(self, name); }
++ (void)load {
+  firstMemoryRoom = (void *)method_setImplementation(class_getInstanceMethod(self, @selector(memoryCapacity)), (IMP)MemoryRoom);
+  firstDiskRoom = (void *)method_setImplementation(class_getInstanceMethod(self, @selector(diskCapacity)), (IMP)DiskRoom);
+}
+- (void)setMemoryCapacity:(NSUInteger)size {
+  objc_setAssociatedObject(self, &memoryRoom, @(size), OBJC_ASSOCIATION_RETAIN);
+  if (self.currentMemoryUsage > size) [self removeAllCachedResponses];
+}
+- (void)setDiskCapacity:(NSUInteger)size { objc_setAssociatedObject(self, &diskRoom, @(size), OBJC_ASSOCIATION_RETAIN); }
 - (void)getCachedResponseForDataTask:(NSURLSessionDataTask *)task completionHandler:(void (^)(NSCachedURLResponse *))done { done([self cachedResponseForDataTask:task]); }
 @end
 @interface NSURLSessionTask (AppleNames)
@@ -275,9 +296,6 @@ S(standaloneQuarterSymbols) S(shortStandaloneQuarterSymbols)
 @implementation NSURLSessionTask (AppleNames)
 - (void)setCountOfBytesClientExpectsToSend:(int64_t)count { _countOfBytesClientExpectsToSend = count; }
 - (void)setCountOfBytesClientExpectsToReceive:(int64_t)count { _countOfBytesClientExpectsToReceive = count; }
-@end
-@implementation NSURLSessionDownloadTask (AppleNames)
-- (void)cancelByProducingResumeData:(void (^)(NSData *))done { [self cancel]; done(nil); }
 @end
 
 @implementation NSObject (AppleDebugDescription)
@@ -527,10 +545,6 @@ static void SIMReadGroup(NSUserDefaults *suite, NSString *name) {
   return self;
 }
 @end
-void _saveDefaults(void) {
-  NSDictionary<NSString *, NSUserDefaults *> *suites; @synchronized (NSUserDefaults.class) { suites = [SIMSuites copy]; }
-  [NSUserDefaults.standardUserDefaults synchronize]; for (NSString *name in suites) { SIMReadGroup(suites[name], name); [suites[name] synchronize]; }
-}
 __attribute__((constructor)) static void SIMSuiteDefaults(void) {
   Class c = NSUserDefaults.class; SEL get = @selector(persistentDomainForName:), set = @selector(setPersistentDomain:forName:), clear = @selector(removePersistentDomainForName:);
   method_exchangeImplementations(class_getInstanceMethod(c, @selector(initWithSuiteName:)), class_getInstanceMethod(c, @selector(initSIMSuite:)));
@@ -585,3 +599,122 @@ static const char PortsKey;
   }
 }
 @end
+
+NSString *const NSStringTransformLatinToKatakana = @"Latin-Katakana";
+NSString *const NSStringTransformLatinToHiragana = @"Latin-Hiragana";
+NSString *const NSStringTransformLatinToHangul = @"Latin-Hangul";
+NSString *const NSStringTransformLatinToArabic = @"Latin-Arabic";
+NSString *const NSStringTransformLatinToHebrew = @"Latin-Hebrew";
+NSString *const NSStringTransformLatinToThai = @"Latin-Thai";
+NSString *const NSStringTransformLatinToCyrillic = @"Latin-Cyrillic";
+NSString *const NSStringTransformLatinToGreek = @"Latin-Greek";
+NSString *const NSStringTransformToLatin = @"Any-Latin";
+NSString *const NSStringTransformMandarinToLatin = @"Han-Latin";
+NSString *const NSStringTransformHiraganaToKatakana = @"Hiragana-Katakana";
+NSString *const NSStringTransformFullwidthToHalfwidth = @"Fullwidth-Halfwidth";
+NSString *const NSStringTransformToXMLHex = @"Any-Hex/XML";
+NSString *const NSStringTransformToUnicodeName = @"Any-Name";
+NSString *const NSStringTransformStripCombiningMarks = @"NFD; [:nonspacing mark:]Remove; NFC";
+NSString *const NSStringTransformStripDiacritics = @"NFD; [:Diacritic:]Remove; NFC";
+uint16_t *sim_transform(const uint16_t *name, int32_t nameLength, int32_t reverse, const uint16_t *text, int32_t length, int32_t *newLength);  // transform.c
+@implementation NSString (NSStringTransform)
+- (NSString *)stringByApplyingTransform:(NSString *)transform reverse:(BOOL)reverse {
+  NSData *name = [transform dataUsingEncoding:NSUTF16LittleEndianStringEncoding], *text = [self dataUsingEncoding:NSUTF16LittleEndianStringEncoding];
+  int32_t length = 0;
+  uint16_t *made = sim_transform(name.bytes, (int32_t)name.length / 2, reverse, text.bytes, (int32_t)text.length / 2, &length);
+  if (!made) return nil;
+  NSString *result = [NSString stringWithCharacters:made length:(NSUInteger)length];
+  free(made);
+  return result;
+}
+@end
+@implementation NSMutableString (NSStringTransform)
+- (BOOL)applyTransform:(NSString *)transform reverse:(BOOL)reverse range:(NSRange)range updatedRange:(NSRangePointer)updated {
+  NSString *made = [[self substringWithRange:range] stringByApplyingTransform:transform reverse:reverse];
+  if (!made) return NO;
+  [self replaceCharactersInRange:range withString:made];
+  if (updated) *updated = NSMakeRange(range.location, made.length);
+  return YES;
+}
+@end
+
+// Callers that don't ask for the encoding give nil, where GNUstep writes it all the same.
+__attribute__((constructor)) static void SIMEncodingNotAskedFor(void) {
+  for (NSString *name in @[@"initWithContentsOfFile:usedEncoding:error:", @"initWithContentsOfURL:usedEncoding:error:"]) {
+    SEL s = NSSelectorFromString(name);
+    Method m = class_getInstanceMethod(NSString.class, s);
+    // The receiver is used up, as by every initializer.
+    void *(*was)(void *, SEL, void *, NSStringEncoding *, NSError **) = (void *)method_getImplementation(m);
+    method_setImplementation(m, imp_implementationWithBlock(^void *(void *me, void *place, NSStringEncoding *used, NSError **error) {
+      NSStringEncoding mine = 0;
+      return was(me, s, place, used ?: &mine, error);
+    }));
+  }
+}
+
+@implementation NSURL (FileSystemRepresentation)
+- (const char *)fileSystemRepresentation {
+  static char kPath;
+  NSData *kept = objc_getAssociatedObject(self, &kPath);
+  if (!kept) {
+    const char *path = self.path.fileSystemRepresentation ?: "";
+    objc_setAssociatedObject(self, &kPath, kept = [NSData dataWithBytes:path length:strlen(path) + 1], OBJC_ASSOCIATION_RETAIN);
+  }
+  return kept.bytes;
+}
+- (BOOL)getFileSystemRepresentation:(char *)buffer maxLength:(NSUInteger)length { return [self.path getFileSystemRepresentation:buffer maxLength:length]; }
+@end
+
+#pragma mark - Version checks
+
+/// Follows SIM_IOS, as Swift's checks do (versionDeclaration in xcode-build's ToolSteps.swift): 18 stands for 18.0, and 27 for 27.2.
+static int SIMVersionHere(void) {
+  static int version;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    int major = 0, minor = -1;
+    const char *set = getenv("SIM_IOS");
+    if (set) sscanf(set, "%d.%d", &major, &minor);
+    if (!major) {  // without the setting, UIKit goes by the size of the screen
+      int (*asked)(void) = (int (*)(void))dlsym(RTLD_DEFAULT, "SIMSystemVersion");
+      major = asked ? asked() : 18;
+    }
+    version = major * 100 + (minor >= 0 ? minor : major == 27 ? 2 : 0);
+  });
+  return version;
+}
+@implementation NSString (SIMVersionCheck)
+- (BOOL)simRunsHere {
+  const char *s = self.UTF8String, *at = s;
+  while ((at = strstr(at, "iOS")) && at > s && (isalnum(at[-1]) || at[-1] == '_')) at += 3;  // not watchOS or macOS, and no iOSMac
+  int major = 0, minor = 0;
+  if (!at || sscanf(at + 3, "%d.%d", &major, &minor) < 1) return YES;  // the star speaks for iOS
+  return major * 100 + minor <= 1800 || major * 100 + minor <= SIMVersionHere();
+}
+@end
+// Apps no longer call synchronize, and GNUstep only writes every 30 seconds. So what changed is saved here a moment later, and before the app ends.
+static NSMutableSet<NSUserDefaults *> *SIMChangedDefaults;
+static _Thread_local BOOL SIMSavesDefaults;
+/// Saves everything, and reads what other programs saved for the suites that are in use. FoundationAdditions has both names for stock Swift.
+void _saveDefaults(void) {
+  NSMutableSet *all; NSDictionary<NSString *, NSUserDefaults *> *suites;
+  @synchronized (SIMChangedDefaults) { all = [SIMChangedDefaults mutableCopy]; [SIMChangedDefaults removeAllObjects]; }
+  @synchronized (NSUserDefaults.class) { suites = [SIMSuites copy]; }
+  BOOL was = SIMSavesDefaults; SIMSavesDefaults = YES;
+  [NSUserDefaults.standardUserDefaults synchronize]; [all removeObject:NSUserDefaults.standardUserDefaults];
+  for (NSString *name in suites) { SIMReadGroup(suites[name], name); [suites[name] synchronize]; [all removeObject:suites[name]]; }
+  for (NSUserDefaults *each in all) [each synchronize];
+  SIMSavesDefaults = was;
+}
+void sim_save_defaults(void) { _saveDefaults(); }
+__attribute__((constructor)) static void SIMSaveChangedDefaults(void) {
+  SIMChangedDefaults = [NSMutableSet new];
+  dispatch_queue_t queue = dispatch_queue_create("sim.defaults", DISPATCH_QUEUE_SERIAL);
+  [NSNotificationCenter.defaultCenter addObserverForName:NSUserDefaultsDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *n) {
+    if (SIMSavesDefaults || ![n.object isKindOfClass:NSUserDefaults.class]) return;
+    BOOL first;
+    @synchronized (SIMChangedDefaults) { first = !SIMChangedDefaults.count; [SIMChangedDefaults addObject:n.object]; }
+    if (first) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 10), queue, ^{ sim_save_defaults(); });
+  }];
+  atexit(sim_save_defaults);
+}

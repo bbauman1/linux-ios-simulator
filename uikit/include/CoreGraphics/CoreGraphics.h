@@ -129,6 +129,7 @@ typedef const struct SIM_BRIDGED CGPath *CGPathRef;
 typedef struct SIM_BRIDGED CGPath *CGMutablePathRef;
 typedef struct SIM_BRIDGED CGContext *CGContextRef;
 typedef struct SIM_BRIDGED CGImage *CGImageRef;
+typedef uint32_t CGImageByteOrderInfo __attribute__((swift_private));  // Swift has an enum of this name
 typedef struct SIM_BRIDGED CGGradient *CGGradientRef;
 typedef NS_ENUM(int32_t, CGLineCap) { kCGLineCapButt, kCGLineCapRound, kCGLineCapSquare };
 typedef NS_ENUM(int32_t, CGLineJoin) { kCGLineJoinMiter, kCGLineJoinRound, kCGLineJoinBevel };
@@ -194,6 +195,7 @@ CG_EXTERN CGAffineTransform CGContextGetCTM(CGContextRef c);
 CG_EXTERN void CGContextSetFillColorWithColor(CGContextRef c, CGColorRef _Nullable color);
 CG_EXTERN void CGContextSetStrokeColorWithColor(CGContextRef c, CGColorRef _Nullable color);
 CG_EXTERN void CGContextSetRGBFillColor(CGContextRef c, CGFloat r, CGFloat g, CGFloat b, CGFloat a);
+CG_EXTERN void CGContextSetGrayStrokeColor(CGContextRef c, CGFloat gray, CGFloat a);
 CG_EXTERN void CGContextSetRGBStrokeColor(CGContextRef c, CGFloat r, CGFloat g, CGFloat b, CGFloat a);
 CG_EXTERN void CGContextSetLineWidth(CGContextRef c, CGFloat w);
 CG_EXTERN void CGContextSetLineCap(CGContextRef c, CGLineCap cap);

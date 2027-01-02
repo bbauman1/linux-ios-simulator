@@ -34,6 +34,18 @@ typedef NS_ENUM(NSUInteger, AVCaptureEventPhase) { AVCaptureEventPhaseBegan, AVC
 @end
 @interface AVPictureInPictureVideoCallViewController : UIViewController
 @end
+@class AVRoutePickerView;
+@protocol AVRoutePickerViewDelegate <NSObject>
+@optional
+- (void)routePickerViewWillBeginPresentingRoutes:(AVRoutePickerView *)routePickerView;
+- (void)routePickerViewDidEndPresentingRoutes:(AVRoutePickerView *)routePickerView;
+@end
+/// The AirPlay button. No other screens or speakers are ever around, so a tap does nothing.
+@interface AVRoutePickerView : UIView
+@property(nonatomic, weak, nullable) id<AVRoutePickerViewDelegate> delegate;
+@property(nonatomic, strong, null_resettable) UIColor *activeTintColor;
+@property(nonatomic) BOOL prioritizesVideoDevices;
+@end
 NS_SWIFT_NAME(AVPictureInPictureController.ContentSource)
 @interface AVPictureInPictureControllerContentSource : NSObject
 - (instancetype)initWithPlayerLayer:(AVPlayerLayer *)playerLayer;

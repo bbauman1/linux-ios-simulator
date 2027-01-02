@@ -177,12 +177,20 @@ static char kGrows;
 @implementation UIViewController (UIVerticalBar)
 - (UIVerticalBarBehavior)preferredVerticalBarBehavior { return UIVerticalBarBehaviorAutomatic; }
 - (void)setNeedsUpdateOfVerticalBarBehavior {}
+- (void)setNeedsUpdateOfVerticalBarConfiguration {}
 - (UIViewController *)childViewControllerForPreferredVerticalBarBehavior { return nil; }
 @end
-@implementation UINavigationController (UIVerticalBar)
-- (void)setNeedsUpdateOfVerticalBarConfiguration {}
+@implementation UIBarMinimization
+- (id)copyWithZone:(NSZone *)z { UIBarMinimization *m = [[self class] new]; m.minimizationBehavior = _minimizationBehavior; return m; }
+@end
+static char kMinimization, kSymbolAnimation;
+@implementation UINavigationItem (UIBarMinimization)
+- (UIBarMinimization *)navigationBarMinimization { return objc_getAssociatedObject(self, &kMinimization) ?: [UIBarMinimization new]; }
+- (void)setNavigationBarMinimization:(UIBarMinimization *)m { objc_setAssociatedObject(self, &kMinimization, m, OBJC_ASSOCIATION_COPY_NONATOMIC); }
 @end
 @implementation UIBarButtonItem (UIVerticalBar)
+- (BOOL)isSymbolAnimationEnabled { return [objc_getAssociatedObject(self, &kSymbolAnimation) boolValue]; }
+- (void)setSymbolAnimationEnabled:(BOOL)on { objc_setAssociatedObject(self, &kSymbolAnimation, @(on), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 - (UIBarButtonItemVisibilityPriority)visibilityPriority { return [objc_getAssociatedObject(self, @selector(visibilityPriority)) integerValue]; }
 - (void)setVisibilityPriority:(UIBarButtonItemVisibilityPriority)p { objc_setAssociatedObject(self, @selector(visibilityPriority), @(p), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 - (UIBarButtonItemAxisBehavior)axisBehavior { return [objc_getAssociatedObject(self, @selector(axisBehavior)) integerValue]; }
@@ -195,6 +203,21 @@ static char kGrows;
 @implementation UINavigationController (UIBarContainerBehavior)
 - (UIBarContainerBehavior)barContainerBehavior { return [objc_getAssociatedObject(self, @selector(barContainerBehavior)) integerValue]; }
 - (void)setBarContainerBehavior:(UIBarContainerBehavior)b { objc_setAssociatedObject(self, @selector(barContainerBehavior), @(b), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+@end
+
+#pragma mark Identifiers
+// The methods are NSObject's. These make the classes say at run time that they have them, for `as? UIAccessibilityIdentification`.
+@implementation UIView (UIAccessibilityIdentification)
+@end
+@implementation UIBarItem (UIAccessibilityIdentification)
+@end
+@implementation UIAlertAction (UIAccessibilityIdentification)
+@end
+@implementation UIMenuElement (UIAccessibilityIdentification)
+@end
+@implementation UIAccessibilityElement (UIAccessibilityIdentification)
+@end
+@implementation UIImage (UIAccessibilityIdentification)
 @end
 
 @implementation UITextInputContext

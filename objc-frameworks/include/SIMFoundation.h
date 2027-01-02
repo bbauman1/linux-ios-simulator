@@ -129,6 +129,12 @@ enum { NSDataReadingMappedIfSafe = 1, NSDataReadingUncached = 2, NSDataReadingMa
 @interface NSTextCheckingResult (SIMFoundation)
 + (nonnull NSTextCheckingResult *)linkCheckingResultWithRange:(NSRange)range URL:(nonnull NSURL *)url;
 + (nonnull NSTextCheckingResult *)phoneNumberCheckingResultWithRange:(NSRange)range phoneNumber:(nonnull NSString *)number;
+#ifndef __swift__  // Swift's Foundation has its own
++ (nonnull NSTextCheckingResult *)dateCheckingResultWithRange:(NSRange)range date:(nonnull NSDate *)date;
++ (nonnull NSTextCheckingResult *)dateCheckingResultWithRange:(NSRange)range date:(nonnull NSDate *)date timeZone:(nonnull NSTimeZone *)timeZone duration:(NSTimeInterval)duration;
++ (nonnull NSTextCheckingResult *)addressCheckingResultWithRange:(NSRange)range components:(nonnull NSDictionary<NSString *, NSString *> *)components;
++ (nonnull NSTextCheckingResult *)transitInformationCheckingResultWithRange:(NSRange)range components:(nonnull NSDictionary<NSString *, NSString *> *)components;
+#endif
 @end
 #ifndef __swift__  // Swift's Foundation has a detector of its own
 /// Finds web addresses and phone numbers by their form. Dates, places and flights are never found.
@@ -194,6 +200,7 @@ FOUNDATION_EXPORT NSString *_Nonnull const NSMetadataQueryAccessibleUbiquitousEx
 // BSD's socket addresses begin with their own length, which Linux's lack. What is written there goes into bytes that Linux ignores.
 #define sin_len sin_zero[0]
 #define sin6_len sin6_flowinfo
+#define sun_len sun_path[107]  // the last place of the longest path
 /// `address->sa_len` becomes `address->sa_family[lengths]`, which C reads as `lengths[address->sa_family]`.
 static const unsigned char sim_sa_lengths[256] __attribute__((unused)) = {[AF_UNIX] = 110, [AF_INET] = 16, [AF_INET6] = 28, [AF_PACKET] = 20};
 #define sa_len sa_family[sim_sa_lengths]
@@ -242,6 +249,7 @@ static inline __attribute__((overloadable)) int pthread_setname_np(const char *n
 #include <execinfo.h>
 #include <fcntl.h>
 #include <ftw.h>
+#include <getopt.h>
 #include <mqueue.h>
 #include <pwd.h>
 #include <semaphore.h>

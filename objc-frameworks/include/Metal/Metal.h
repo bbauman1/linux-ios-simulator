@@ -478,7 +478,7 @@ typedef void (^MTLCommandBufferHandler)(id<MTLCommandBuffer> buffer);
 @interface CAMetalLayer : CALayer
 @property(nonatomic, strong, nullable) id<MTLDevice> device;
 @property(nonatomic) MTLPixelFormat pixelFormat;
-@property(nonatomic) BOOL framebufferOnly, presentsWithTransaction, allowsNextDrawableTimeout, wantsExtendedDynamicRangeContent;
+@property(nonatomic) BOOL framebufferOnly, presentsWithTransaction, allowsNextDrawableTimeout;
 /// In pixels. Follows the layer's size until it is set.
 @property(nonatomic) CGSize drawableSize;
 @property(nonatomic) NSUInteger maximumDrawableCount;

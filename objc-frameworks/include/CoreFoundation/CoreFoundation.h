@@ -39,6 +39,15 @@
 #define CF_ENUM(...) NS_ENUM(__VA_ARGS__)
 #define CF_OPTIONS(...) NS_OPTIONS(__VA_ARGS__)
 #endif
+#ifndef CF_EXTERN_C_BEGIN
+#ifdef __cplusplus
+#define CF_EXTERN_C_BEGIN extern "C" {
+#define CF_EXTERN_C_END }
+#else
+#define CF_EXTERN_C_BEGIN
+#define CF_EXTERN_C_END
+#endif
+#endif
 typedef uint32_t FourCharCode;
 typedef float Float32;
 typedef double Float64;
@@ -70,6 +79,7 @@ typedef double CFTimeInterval, CFAbsoluteTime;
 enum { kCFNotFound = -1 };
 #ifdef SIM_SWIFT_CORE_FOUNDATION
 typedef struct { CFIndex location, length; } CFRange __attribute__((swift_private));  // Swift has its own
+CF_INLINE CFRange CFRangeMake(CFIndex l, CFIndex n) __attribute__((swift_private));
 #else
 typedef struct { CFIndex location, length; } CFRange;
 #endif
@@ -92,6 +102,10 @@ typedef NSUUID *CFUUIDRef;
 typedef NSLocale *CFLocaleRef;
 typedef NSRunLoop *CFRunLoopRef;
 typedef NSTimer *CFRunLoopTimerRef;
+typedef id CFRunLoopObserverRef, CFRunLoopSourceRef;
+// For functions that a header has in full. Swift code can't call these, as on Apple's systems.
+CF_EXPORT CFTypeRef CFRetain(CFTypeRef o);
+CF_EXPORT void CFRelease(CFTypeRef o);
 #else
 // Functions here follow the naming rules, so ARC converts what goes in and out without bridging casts.
 #pragma clang arc_cf_code_audited begin
@@ -198,6 +212,8 @@ CF_EXPORT void CFDataSetLength(CFMutableDataRef d, CFIndex length);
 CF_EXPORT void CFDataAppendBytes(CFMutableDataRef d, const UInt8 *bytes, CFIndex n);
 
 typedef const void *(*CFAllocatorRetainCallBack)(const void *);
+typedef void (*CFAllocatorReleaseCallBack)(const void *);
+typedef CFStringRef (*CFAllocatorCopyDescriptionCallBack)(const void *);
 typedef struct {
   CFIndex version; void *info; const void *(*retain)(const void *); void (*release)(const void *); CFStringRef (*copyDescription)(const void *);
   void *(*allocate)(CFIndex, CFOptionFlags, void *); void *(*reallocate)(void *, CFIndex, CFOptionFlags, void *);
@@ -332,6 +348,14 @@ CF_EXPORT void CFRunLoopSourceInvalidate(CFRunLoopSourceRef s);
 CF_EXPORT Boolean CFRunLoopSourceIsValid(CFRunLoopSourceRef s);
 /// iOS 18.0's.
 CF_EXPORT const double kCFCoreFoundationVersionNumber;
+#define kCFCoreFoundationVersionNumber_iOS_7_0 847.20
+#define kCFCoreFoundationVersionNumber_iOS_7_1 847.24
+#define kCFCoreFoundationVersionNumber_iOS_8_0 1140.1
+#define kCFCoreFoundationVersionNumber_iOS_8_1 1141.14
+#define kCFCoreFoundationVersionNumber_iOS_8_2 1142.16
+#define kCFCoreFoundationVersionNumber_iOS_8_3 1144.17
+#define kCFCoreFoundationVersionNumber_iOS_8_4 1145.15
+#define kCFCoreFoundationVersionNumber_iOS_9_0 1240.1
 #define kCFCoreFoundationVersionNumber_iOS_10_0 1348
 #define kCFCoreFoundationVersionNumber_iOS_11_0 1443.00
 

@@ -979,6 +979,36 @@ static void glass_over_small_changes() {
         sr_release(kept);
     }
 }
+// An app can make a picture of a view while a frame with the same view is drawn. Both come out right.
+static void glass_drawn_twice_at_once() {
+    SrGlassCache *kept = sr_glass_cache_create();
+    const auto draw = [](int size, SrGlassCache *cache) {
+        const SrGlassShape shape = {sr_rect(20, 30, 200 + size * 10, 120), 40};
+        const SrGlassStyle style = {SR_GLASS_REGULAR, 0, {0, 0, 0, 0}, 0};
+        SrContext *c = sr_context_create_bitmap(600, 400, 2);
+        sr_context_set_fill_color(c, {.3, .5, .9, 1});
+        sr_context_fill_rect(c, sr_rect(0, 0, 300, 200));
+        sr_context_fill_glass(c, &shape, 1, &style, 1, cache);
+        SrImage *i = sr_context_copy_image(c);
+        auto seen = read(i).v;
+        sr_release(i); sr_release(c);
+        return seen;
+    };
+    const decltype(draw(0, nullptr)) right[] = {draw(0, nullptr), draw(1, nullptr), draw(2, nullptr)};
+    std::atomic<int> wrong = 0;
+    const auto many = [&](int first) {
+        for (int i = 0; i < 100; i++) {
+            const int size = (first + i) % 3;
+            const auto seen = draw(size, kept);
+            for (size_t k = 0; k < seen.size(); k++) if (std::abs((int)seen[k] - (int)right[size][k]) > 2) { wrong++; break; }
+        }
+    };
+    std::thread other(many, 1);
+    many(0);
+    other.join();
+    CHECK(wrong == 0);
+    sr_release(kept);
+}
 static void glass_layers() {
     const SrColor white = {1, 1, 1, 1}, black = {0, 0, 0, 1};
     // White above, black below: glass across the edge.
@@ -5128,10 +5158,11 @@ static void blended_rows() {
                 want = k == 3 ? sa + da * (1 - sa) : s * (1 - da) + d * (1 - sa) + (up <= 0 ? d * (sa + up * (1 - m)) : d * sa + da * up * light);
             }
             if (mode >= SR_BLEND_GLASS_TINT_LIGHT) {
-                static const double sums[22][4] = {{0, -0.194, 0.191, -0.074}, {0, -0.196, 0.068, -0.328}, {0, 0, 0.4, 0}, {0.33, 0, 0, 0}, {0, 0, 0.67, 0}, {0.55, 0, 0, 0},
+                static const double sums[26][4] = {{0, -0.194, 0.191, -0.074}, {0, -0.196, 0.068, -0.328}, {0, 0, 0.4, 0}, {0.33, 0, 0, 0}, {0, 0, 0.67, 0}, {0.55, 0, 0, 0},
                     {0, -0.961, -0.033, -1.559}, {0, -0.713, -0.497, -1.206}, {0, -0.385, 0.011, -0.524}, {0, -0.381, -0.177, -0.556}, {0, -0.244, 0.088, -0.232}, {0, -0.096, -0.119, -0.126},
                     {0, -0.144, -0.061, -0.865}, {0, 0.024, -0.881, -0.907}, {0, -1.605, 0.033, -2.323}, {0, -0.761, -0.917, -1.721}, {0, 0.017, -0.046, -0.823},
-                    {0, -0.628, -1.029, -1.690}, {0, -2.235, 0.080, -3.009}, {0, -2.200, -0.975, -3.199}, {0, -2.140, 0.059, -2.911}, {0, -2.393, -1.103, -3.476}};
+                    {0, -0.628, -1.029, -1.690}, {0, -2.235, 0.080, -3.009}, {0, -2.200, -0.975, -3.199}, {0, -2.140, 0.059, -2.911}, {0, -2.393, -1.103, -3.476},
+                    {0, -0.142, -0.040, -0.839}, {0, 0.027, -0.875, -0.876}, {0, 0.026, -0.033, -0.800}, {0, -0.603, -1.022, -1.631}};
                 static const double alone[6] = {0.45, 0.497, 0.145, 0.177, 0.08, 0.119};
                 const double a = sa * (mode < SR_BLEND_MATERIAL_FIRST_LIGHT || mode >= SR_BLEND_MATERIAL_TEXT_LIGHT ? 1 : std::lerp(alone[mode - SR_BLEND_MATERIAL_FIRST_LIGHT], 1, da)) + da * (1 - sa);
                 auto one = [&](const std::vector<uint8_t> &from, int k) { return from[i * 4 + k] / 255.; };
@@ -5873,6 +5904,7 @@ int main() {
     layers();
     glass_layers();
     glass_over_small_changes();
+    glass_drawn_twice_at_once();
     glass_text();
     glass_shade();
     glass_rim();

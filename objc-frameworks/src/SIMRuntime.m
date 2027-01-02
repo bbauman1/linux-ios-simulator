@@ -12,8 +12,15 @@ static const char *KnownTypes(Class cls, SEL name, const char *types) {
 IMP SIMClassReplaceMethod(Class cls, SEL name, IMP imp, const char *types) {
     return class_replaceMethod(cls, name, imp, KnownTypes(cls, name, types));
 }
+static void NotYetMade(void) {}
 BOOL SIMClassAddMethod(Class cls, SEL name, IMP imp, const char *types) {
-    return class_addMethod(cls, name, imp, KnownTypes(cls, name, types));
+    types = KnownTypes(cls, name, types);
+    // libobjc2 doesn't note a method whose function the class inherits already. Code that swaps methods adds such a copy first, so that
+    // the swap stays within the class, and would then change the superclass. So the function is filled in afterwards.
+    if (!cls || class_getMethodImplementation(cls, name) != imp) return class_addMethod(cls, name, imp, types);
+    if (!class_addMethod(cls, name, (IMP)NotYetMade, types)) return NO;
+    class_replaceMethod(cls, name, imp, types);
+    return YES;
 }
 
 // Apple's objects begin where their memory begins, so a class that counts its own references may free() them. libobjc2 keeps the

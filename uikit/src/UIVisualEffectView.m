@@ -247,6 +247,10 @@ void SIMReactToTouch(UIView *v, BOOL down, CGFloat radius, CGFloat tint) {
 - (void)reset { [super reset]; [self simGone:_fingers]; }
 @end
 
+@interface UIVisualEffectView ()
+/// A key that libraries set through key-value coding. Views with the same one blur together on iOS, and each for itself here.
+@property(nonatomic, copy) NSString *groupName;
+@end
 @implementation UIVisualEffectView { UIView *_back; BOOL _capsule; SIMGlassPress *_press; }
 - (instancetype)initWithFrame:(CGRect)f { if ((self = [super initWithFrame:f])) [self simSetUp:nil]; return self; }
 - (instancetype)initWithEffect:(UIVisualEffect *)e { if ((self = [super initWithFrame:CGRectZero])) [self simSetUp:e]; return self; }

@@ -152,7 +152,7 @@
 
 @interface UISearchBar () <UITextFieldDelegate>
 @property(nonatomic, copy) void (^simEvent)(int);  // 0 began, 1 text changed, 2 cancel
-@property(nonatomic) BOOL simInBar;
+@property(nonatomic) BOOL simInBar, simOfController;
 @end
 @implementation UISearchBar { NSMutableDictionary<NSNumber *, NSDictionary *> *_scopeLooks; NSMutableDictionary<NSNumber *, UIImage *> *_scopeBacks, *_scopeLines; NSMutableDictionary<NSNumber *, NSValue *> *_iconMoves; UIButton *_cancel; SIMGlassView *_glass, *_round; UIButton *_close, *_book; UISegmentedControl *_scope; UILabel *_line; UIImageView *_behind; UIView *_gray, *_inside, *_wall, *_top, *_bottom; SIMGlassView *_scopeGlass; NSMutableDictionary *_icons; }
 @synthesize inputAccessoryView = _inputAccessoryView;
@@ -175,6 +175,12 @@
 // By itself in a page: a taller bar with glass in it, measured with page search-bars of test app 14.
 - (BOOL)simIsAlone { return !_simFloats && !_simInBar && SIMSystemVersion() >= 26; }
 - (void)setSimInBar:(BOOL)b { _simInBar = b; [self simUpdateGlass]; }
+// A search controller's bar that an app puts above a table's rows has room on all sides, as one made by the app.
+- (void)didMoveToSuperview {
+  [super didMoveToSuperview];
+  BOOL in = ![self.superview isKindOfClass:[UIScrollView class]];
+  if (_simOfController && in != _simInBar) { self.simInBar = in; [self setNeedsLayout]; }
+}
 - (void)setSimFoldsAway:(BOOL)f { if (f != _simFoldsAway) { _simFoldsAway = f; [self setNeedsLayout]; } }
 - (void)setSimFloats:(BOOL)f { if (f != _simFloats) { _simFloats = f; [self simUpdateGlass]; } }
 - (void)setSimNoClose:(BOOL)n { if (n != _simNoClose) { _simNoClose = n; [self setNeedsLayout]; } }
@@ -574,7 +580,9 @@
   if ((self = [super initWithNibName:n bundle:b])) {
     _hidesNavigationBarDuringPresentation = _automaticallyShowsCancelButton = _automaticallyShowsSearchResultsController = YES;
     _searchBar = [UISearchBar new];
-    _searchBar.simInBar = YES;
+    // It has a size from the start: apps make it a table's header without sizeToFit.
+    _searchBar.frame = CGRectMake(0, 0, UIScreen.mainScreen.bounds.size.width, [_searchBar sizeThatFits:UIScreen.mainScreen.bounds.size].height);
+    _searchBar.simInBar = _searchBar.simOfController = YES;
     __weak UISearchController *me = self;
     _searchBar.simEvent = ^(int e) {
       if (e == 0) me.active = YES;

@@ -74,6 +74,7 @@ IMAGEIO_EXTERN CFTypeID CGImageDestinationGetTypeID(void);
 IMAGEIO_EXTERN const CFStringRef kCGImagePropertyFileSize, kCGImagePropertyPixelWidth, kCGImagePropertyPixelHeight, kCGImagePropertyDPIWidth,
     kCGImagePropertyDPIHeight, kCGImagePropertyDepth, kCGImagePropertyOrientation, kCGImagePropertyHasAlpha, kCGImagePropertyColorModel,
     kCGImagePropertyColorModelRGB, kCGImagePropertyColorModelGray, kCGImagePropertyProfileName;
+IMAGEIO_EXTERN const CFStringRef kCGImagePropertyJFIFVersion, kCGImagePropertyJFIFXDensity, kCGImagePropertyJFIFYDensity, kCGImagePropertyJFIFDensityUnit, kCGImagePropertyJFIFIsProgressive;
 IMAGEIO_EXTERN const CFStringRef kCGImagePropertyTIFFDictionary, kCGImagePropertyGIFDictionary, kCGImagePropertyJFIFDictionary, kCGImagePropertyExifDictionary,
     kCGImagePropertyPNGDictionary, kCGImagePropertyIPTCDictionary, kCGImagePropertyGPSDictionary, kCGImagePropertyMakerAppleDictionary,
     kCGImagePropertyHEICSDictionary, kCGImagePropertyWebPDictionary;

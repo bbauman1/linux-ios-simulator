@@ -1,6 +1,8 @@
 // Checks the values that pass between SwiftUI and UIKit. Run with scripts/test.sh.
 import SwiftUI
 import UIKit
+import CoreImage
+import ImageIO
 import FoundationNetworking
 import CoreText
 
@@ -21,8 +23,25 @@ final class Coordinator: NSObject, UINavigationControllerDelegate { init(_ c: UI
         check("borrowed closure", drawn { asked += Int($0.width); return .red }.size.width == 2 && asked == 2)
         let shrunk = CALayer(); shrunk.minificationFilter = .trilinear; shrunk.contentsFormat = .RGBA16Float
         check("layer filters", shrunk.minificationFilter == .trilinear && shrunk.magnificationFilter == .linear && shrunk.contentsFormat == .RGBA16Float)
+        let pair = UIArrangementViewController(), one = UIViewController(), two = UIViewController()
+        pair.setViewController(one, for: .primary); pair.setViewController(two, for: .secondary)
+        pair.view.frame = CGRect(x: 0, y: 0, width: 300, height: 600); pair.view.layoutIfNeeded()
+        check("a split starts in halves", two.view.frame == CGRect(x: 0, y: 300, width: 300, height: 300) && pair.placement(for: two) == .secondary && pair.viewController(for: .primary) === one)
+        var split = UISplitArrangement.split, share = split.defaultViewProperties
+        share.height.preferred = .absolute(100); split.setViewProperties(share, for: .primary)
+        pair.updateArrangement(split); pair.view.layoutIfNeeded()
+        check("a split with a wish", one.view.frame.height == 100 && pair.state(for: .primary)?.splitAxis == .vertical)
+        pair.updateArrangement(.overlay.axes(.vertical)); pair.view.layoutIfNeeded()
+        check("an overlay", one.view.frame == two.view.frame && pair.state(for: .primary)?.zIndex == 1 && pair.state(for: .secondary)?.isHidden == false)
         let centred = NSMutableParagraphStyle(); centred.alignment = .center
+        var container = AttributeContainer(); container.uiKit.foregroundColor = .red
+        check("a dictionary from attributes", Dictionary(container)[.foregroundColor] as? UIColor == .red)
         check("attributes from a dictionary", AttributeContainer([.paragraphStyle: centred, .foregroundColor: UIColor.red]).paragraphStyle?.alignment == .center)
+        func jpeg(_ quality: Double) -> Int {
+            let noise = CIFilter(name: "CIRandomGenerator")!.outputImage!.cropped(to: CGRect(x: 0, y: 0, width: 64, height: 64))
+            return CIContext().jpegRepresentation(of: noise, colorSpace: CGColorSpaceCreateDeviceRGB(), options: [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: quality])?.count ?? 0
+        }
+        check("Image I/O's quality as a key of Core Image", jpeg(0.1) > 0 && jpeg(0.1) < jpeg(0.9) / 2)
         check("plain color", rgb(Color(UIColor(red: 1, green: 0, blue: 0.2, alpha: 0.6)), .light) == [255, 0, 51, 153])
         check("clear is UIKit's", rgb(Color(.clear), .light)[3] == 0 && rgb(Color(CGColor(red: 1, green: 0, blue: 0, alpha: 1)), .light) == [255, 0, 0, 255])
         check("dynamic color, light", rgb(Color(.systemGray6), .light) == [242, 242, 247, 255])

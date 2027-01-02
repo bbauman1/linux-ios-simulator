@@ -27,6 +27,18 @@ static int gone, other;
   [super dealloc];
 }
 @end
+// Swapped within the subclass: a copy of the inherited method is added first.
+@interface Upper : NSObject
+- (int)number;
+@end
+@implementation Upper
+- (int)number { return 1; }
+@end
+@interface Lower : Upper
+@end
+@implementation Lower
+- (int)swapped { return 10 + [self swapped]; }
+@end
 int RunRuntimeTests(void) {
   int failed = 0;
   @autoreleasepool {
@@ -49,6 +61,13 @@ int RunRuntimeTests(void) {
     if (objc_loadWeak(&weak)) failed++;
   }
   if (gone != 2 || other != 1) failed++;
+  Upper *upper = [[Upper new] autorelease], *lower = [[Lower new] autorelease];
+  if (lower.number != 1) failed++;  // by now the class has its table of methods
+  Method from = class_getInstanceMethod([Lower class], @selector(number));
+  if (!class_addMethod([Lower class], @selector(number), class_getMethodImplementation([Lower class], @selector(number)), method_getTypeEncoding(from))) failed++;
+  method_exchangeImplementations(class_getInstanceMethod([Lower class], @selector(number)), class_getInstanceMethod([Lower class], @selector(swapped)));
+  if (lower.number != 11 || upper.number != 1) failed++;
+  if (class_addMethod([Lower class], @selector(number), class_getMethodImplementation([Lower class], @selector(number)), method_getTypeEncoding(from))) failed++;
   id plain = class_createInstance([Note class], 0);
   [plain release];
   if (other != 2) failed++;

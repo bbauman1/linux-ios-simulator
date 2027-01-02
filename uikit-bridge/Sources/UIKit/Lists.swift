@@ -160,6 +160,10 @@ func _dictionary(_ c: AttributeContainer) -> [NSAttributedString.Key: Any] {
     return d
 }
 extension AttributeContainer { public init(_ attributes: [NSAttributedString.Key: Any]) { self = _container(attributes) } }
+extension Dictionary where Key == NSAttributedString.Key, Value == Any {
+    /// The attributes that UIKit knows, for its older properties.
+    public init(_ container: AttributeContainer) { self = _dictionary(container) }
+}
 func _container(_ d: [NSAttributedString.Key: Any]) -> AttributeContainer {
     var c = AttributeContainer()
     func number(_ k: NSAttributedString.Key) -> CGFloat? { (d[k] as? CGFloat) ?? (d[k] as? Double).map { CGFloat($0) } ?? (d[k] as? Int).map { CGFloat($0) } }

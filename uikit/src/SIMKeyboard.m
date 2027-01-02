@@ -857,7 +857,8 @@ static CGFloat HeightOfBar(UIView *v) {
     if (v.constraints.count) h = MAX(h, FittingHeight(v));
     if (h > 0) return h;
   }
-  return HeightOf(v, 44);
+  // Apps follow the keyboard with an empty bar, which takes no room.
+  return HeightOf(v, v.autoresizingMask & UIViewAutoresizingFlexibleHeight ? 44 : 0);
 }
 static void Swap(UIView *__strong *slot, UIView *v) {
   if (*slot == v && (!v || v.superview == gHost)) return;

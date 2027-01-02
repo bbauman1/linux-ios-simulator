@@ -8,7 +8,7 @@ open class UndoManager: NSObject {
   private final class Group {
     enum Step { case action(target: () -> AnyObject?, run: () -> Void); case group(Group) }
     var steps: [Step] = []
-    var name = ""
+    var name = "", discardable = false
     func perform() { for step in steps.reversed() { switch step { case .action(_, let run): run(); case .group(let group): group.perform() } } }
     /// Drops the actions whose target is `target`, or is gone.
     func drop(_ target: AnyObject) {
@@ -141,7 +141,7 @@ open class UndoManager: NSObject {
   private func replay(_ group: Group) {
     let outer = open
     let opposite = Group()
-    opposite.name = group.name
+    opposite.name = group.name; opposite.discardable = group.discardable
     open = [opposite]
     group.perform()
     while open.count > 1 { endUndoGrouping() }
@@ -157,9 +157,10 @@ open class UndoManager: NSObject {
   open var redoMenuItemTitle: String { redoMenuTitle(forUndoActionName: redoActionName) }
   open func undoMenuTitle(forUndoActionName name: String) -> String { name.isEmpty ? "Undo" : "Undo \(name)" }
   open func redoMenuTitle(forUndoActionName name: String) -> String { name.isEmpty ? "Redo" : "Redo \(name)" }
-  open func setActionIsDiscardable(_ discardable: Bool) {}
-  open var undoActionIsDiscardable: Bool { false }
-  open var redoActionIsDiscardable: Bool { false }
+  /// Changes that may be lost when a document closes, such as scrolling.
+  open func setActionIsDiscardable(_ discardable: Bool) { (open.last ?? undoStack.last)?.discardable = discardable }
+  open var undoActionIsDiscardable: Bool { (open.last ?? undoStack.last)?.discardable ?? false }
+  open var redoActionIsDiscardable: Bool { redoStack.last?.discardable ?? false }
 
   private func post(_ name: Notification.Name) { NotificationCenter.default.post(name: name, object: self) }
 }

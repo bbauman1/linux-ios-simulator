@@ -1,5 +1,5 @@
 #pragma once
-// Darwin's notifications by name, within the app: nothing else posts any here.
+// Darwin's notifications by name, in the app and between it and its widgets. Foundation takes them to other programs.
 #include <dispatch/dispatch.h>
 #include <pthread.h>
 #include <stdint.h>
@@ -19,6 +19,8 @@ typedef struct SIMNotifyEntry { struct SIMNotifyEntry *next; char *name; int tok
 __attribute__((weak)) SIMNotifyEntry *simNotifyEntries;
 __attribute__((weak)) int simNotifyLast;
 __attribute__((weak)) pthread_mutex_t simNotifyLock = PTHREAD_MUTEX_INITIALIZER;
+void sim_notify_send(const char *name) __attribute__((weak));
+void sim_notify_listen(void (*heard)(const char *name)) __attribute__((weak));
 void *_Block_copy(const void *);
 void _Block_release(const void *);
 
@@ -27,6 +29,7 @@ static inline SIMNotifyEntry *simNotifyFind(int token) {
   while (e && e->token != token) e = e->next;
   return e;
 }
+static inline void simNotifyTell(const char *name);
 static inline uint32_t simNotifyAdd(const char *name, int *token, void *queue, void *block) {
   if (!name) return NOTIFY_STATUS_INVALID_NAME;
   SIMNotifyEntry *e = (SIMNotifyEntry *)calloc(1, sizeof *e);
@@ -35,6 +38,7 @@ static inline uint32_t simNotifyAdd(const char *name, int *token, void *queue, v
   pthread_mutex_lock(&simNotifyLock);
   *token = e->token = ++simNotifyLast; e->next = simNotifyEntries; simNotifyEntries = e;
   pthread_mutex_unlock(&simNotifyLock);
+  if (sim_notify_listen) sim_notify_listen(simNotifyTell);
   return NOTIFY_STATUS_OK;
 }
 static inline uint32_t notify_register_check(const char *name, int *out_token) { return simNotifyAdd(name, out_token, NULL, NULL); }
@@ -58,8 +62,7 @@ static inline void *simNotifyKeep(dispatch_queue_t queue) { dispatch_retain(queu
 static inline uint32_t notify_register_dispatch(const char *name, int *out_token, dispatch_queue_t queue, notify_handler_t handler) {
   return simNotifyAdd(name, out_token, SIM_NOTIFY_KEEP(queue), _Block_copy(SIM_NOTIFY_POINTER(handler)));
 }
-static inline uint32_t notify_post(const char *name) {
-  if (!name) return NOTIFY_STATUS_INVALID_NAME;
+static inline void simNotifyTell(const char *name) {
   pthread_mutex_lock(&simNotifyLock);
   for (SIMNotifyEntry *e = simNotifyEntries; e; e = e->next) {
     if (strcmp(e->name, name)) continue;
@@ -69,6 +72,11 @@ static inline uint32_t notify_post(const char *name) {
     dispatch_async(SIM_NOTIFY_QUEUE(e->queue), ^{ call(token); });
   }
   pthread_mutex_unlock(&simNotifyLock);
+}
+static inline uint32_t notify_post(const char *name) {
+  if (!name) return NOTIFY_STATUS_INVALID_NAME;
+  simNotifyTell(name);
+  if (sim_notify_send) sim_notify_send(name);
   return NOTIFY_STATUS_OK;
 }
 static inline uint32_t notify_check(int token, int *check) {

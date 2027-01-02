@@ -59,7 +59,13 @@ typedef NS_ENUM(NSInteger, UISemanticContentAttribute) {
   UISemanticContentAttributeForceLeftToRight, UISemanticContentAttributeForceRightToLeft,
 };
 /// What a popover can point at: views, bar button items and tabs.
+@class UIView;
 @protocol UIPopoverPresentationControllerSourceItem <NSObject>
+#ifndef __swift__  // frame(in:) there
+@optional
+/// Null if it isn't on the screen.
+- (CGRect)frameInView:(UIView *)referenceView;
+#endif
 @end
 @interface UIView : UIResponder <UIPopoverPresentationControllerSourceItem, NSCoding, CALayerDelegate, UITraitEnvironment, UIFocusEnvironment>
 /// Where it is on the screen, for Swift's frame(in:). Null if it isn't there.
@@ -257,12 +263,20 @@ UIKIT_EXTERN CGContextRef _Nullable UIGraphicsGetCurrentContext(void) __attribut
 UIKIT_EXTERN void UIGraphicsPushContext(CGContextRef context);
 UIKIT_EXTERN void UIGraphicsPopContext(void);
 /// Parts of a view that a fold or a camera takes; there are none here.
-typedef NS_ENUM(NSInteger, UIViewReservedRegionKind) { UIViewReservedRegionKindOcclusion, UIViewReservedRegionKindDivision };
+#ifndef __swift__  // Swift's are structs: ReservedRegions.swift
+@interface UIViewReservedRegionKind : NSObject
+@property(class, nonatomic, readonly) UIViewReservedRegionKind *occlusionRegionKind, *divisionRegionKind;
+@end
+typedef NS_OPTIONS(NSUInteger, UIViewReservedRegionQueryOptions) { UIViewReservedRegionQueryOptionsIncludeInactive = 1 << 0 };
 @interface UIViewReservedRegion : NSObject
+@property(nonatomic, readonly) UIViewReservedRegionKind *kind;
 @property(nonatomic, readonly) CGRect frame;
+@property(nonatomic, readonly) UIEdgeInsets margins;
 @property(nonatomic, readonly, getter=isActive) BOOL active;
 @end
 @interface UIView (UIReservedRegions)
-- (NSArray<UIViewReservedRegion *> *)reservedRegionsWithKind:(UIViewReservedRegionKind)kind NS_SWIFT_NAME(reservedRegions(kind:));
+- (NSArray<UIViewReservedRegion *> *)reservedRegionsOfKind:(UIViewReservedRegionKind *)kind;
+- (NSArray<UIViewReservedRegion *> *)reservedRegionsOfKind:(UIViewReservedRegionKind *)kind options:(UIViewReservedRegionQueryOptions)options;
 @end
+#endif
 NS_ASSUME_NONNULL_END

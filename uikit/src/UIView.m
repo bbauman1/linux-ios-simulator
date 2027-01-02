@@ -22,6 +22,7 @@ static CGPoint Flipped(UIView *v, CGFloat sum) {
   CGFloat _mirrorSum;
   NSMutableArray<UIView *> *_subviews;
   __weak UIView *_superview;
+  BOOL _isMask;  // the mask of its superview, not one of its subviews
   __weak UIWindow *_window;
   NSMutableArray<UIGestureRecognizer *> *_recognizers;
   NSMutableArray<id<UIInteraction>> *_interactions;
@@ -242,11 +243,14 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
 
 #pragma mark Hierarchy
 - (UIView *)superview { return _superview; }
+- (UIView *)simLayoutSuperview { return _isMask ? nil : _superview; }
 - (NSArray *)subviews { return [_subviews copy]; }
 - (UIWindow *)window { return _window; }
 - (void)simInsert:(UIView *)v at:(NSUInteger)i {
   if (!v) return;  // as on iOS
   if ([self isDescendantOfView:v]) [NSException raise:NSInvalidArgumentException format:@"Can't add %@ as a subview of its own descendant or itself", v];
+  if (v->_isMask) [v removeFromSuperview];
+  v->_isMask = NO;  // also when the view that it masked is gone
   UIView *old = v->_superview;
   UIWindow *w = _window, *oldWindow = v->_window;
   if (old == self) {  // reordering sends no move callbacks
@@ -333,6 +337,7 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
 - (void)removeFromSuperview {
   UIView *parent = _superview;
   if (!parent) return;
+  if (_isMask) { [parent setMaskView:nil]; return; }
   UIView *me = self;  // the parent may hold the last reference
   UIWindow *w = _window;
   [me willMoveToSuperview:nil];
@@ -353,6 +358,7 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   if (vc.simInTransition || own) {} else if (w) [vc simBeginAppear:NO]; else [vc simBeginDisappear:NO];  // a transition says so itself
   [self willMoveToWindow:w];
   for (UIView *v in [_subviews copy]) [v simWillMoveToWindow:w];
+  [_maskView simWillMoveToWindow:w];
 }
 // A view that is asked to take the keyboard before it is in a window, as many apps do in viewDidLoad, takes it once it gets there.
 static __weak UIView *gWantsFocus;
@@ -389,6 +395,7 @@ static BOOL gWindowGone;
   [self didMoveToWindow];
   [self simCheckSafeArea];
   for (UIView *v in [_subviews copy]) [v simSetWindow:w];
+  [_maskView simSetWindow:w];
   UIViewController *vc = self.simViewController;
   if (!vc || gWindowGone) return;
   SIMAfterLayout(^{
@@ -426,6 +433,7 @@ static BOOL gWindowGone;
 // nil means the window, when there is one.
 - (CGPoint)convertPoint:(CGPoint)p toView:(UIView *)v { return [_layer convertPoint:p toLayer:v ? v->_layer : _window.layer]; }
 - (CGPoint)convertPoint:(CGPoint)p fromView:(UIView *)v { return [_layer convertPoint:p fromLayer:v ? v->_layer : _window.layer]; }
+- (CGRect)frameInView:(UIView *)v { return [self simPlaceIn:v]; }
 - (CGRect)simPlaceIn:(UIView *)v { return self.window ? [self convertRect:self.bounds toView:v] : CGRectNull; }
 - (CGRect)convertRect:(CGRect)r toView:(UIView *)v { return [_layer convertRect:r toLayer:v ? v->_layer : _window.layer]; }
 - (CGRect)convertRect:(CGRect)r fromView:(UIView *)v { return [_layer convertRect:r fromLayer:v ? v->_layer : _window.layer]; }
@@ -594,7 +602,38 @@ void SIMUpdateStaleProperties(void) {
   }];
   UIGraphicsPopContext();
 }
-- (void)setMaskView:(UIView *)v { _maskView = v; _layer.mask = v.layer; }
+// A mask has the masked view as its superview and moves to its window with it, but it isn't one of the subviews.
+// Order of the calls as measured on iOS 18.0 and 27.2.
+- (void)setMaskView:(UIView *)v {
+  if (v == _maskView) { _layer.mask = v.layer; return; }
+  if (v && [self isDescendantOfView:v]) { _layer.mask = v.layer; return; }
+  UIView *gone = _maskView;
+  if (gone) {
+    BOOL moves = gone->_window != nil;
+    [gone willMoveToSuperview:nil];
+    [gone simDropOutsideConstraints];
+    if (moves) [gone simWillMoveToWindow:nil];
+    _maskView = nil;
+    gone->_superview = nil;
+    gone->_isMask = NO;
+    _layer.mask = nil;
+    if (moves) [gone simSetWindow:nil];
+    [gone didMoveToSuperview];
+  }
+  if (!v) { _layer.mask = nil; return; }
+  [v removeFromSuperview];
+  UIWindow *w = _window;
+  BOOL moves = v->_window != w;
+  if (moves) [v simWillMoveToWindow:w];
+  [v willMoveToSuperview:self];
+  _maskView = v;
+  v->_superview = self;
+  v->_isMask = YES;
+  _layer.mask = v.layer;
+  [v simUpdateTraits];
+  if (moves) [v simSetWindow:w];
+  [v didMoveToSuperview];
+}
 - (BOOL)endEditing:(BOOL)force {
   UIView *r = (UIView *)UIApplication.sharedApplication.simFirstResponder;
   if (![r isKindOfClass:[UIView class]] || ![r isDescendantOfView:self]) return YES;
@@ -743,6 +782,7 @@ void SIMUpdateStaleProperties(void) {
     [self traitCollectionDidChange:old];
     if (old) { if (self.simViewController) SIMTraitsChanged(self.simViewController, old, now); SIMTraitsChanged(self, old, now); }
     for (UIView *v in [self->_subviews copy]) [v simUpdateTraits];
+    [self->_maskView simUpdateTraits];
   }];
 }
 - (void)traitCollectionDidChange:(UITraitCollection *)old {}
@@ -876,8 +916,13 @@ ASSOCIATED(NSString *, accessibilityIdentifier, setAccessibilityIdentifier)
 
 @implementation UIViewReservedRegion
 @end
+@implementation UIViewReservedRegionKind
++ (UIViewReservedRegionKind *)occlusionRegionKind { static UIViewReservedRegionKind *k; return k ?: (k = [self new]); }
++ (UIViewReservedRegionKind *)divisionRegionKind { static UIViewReservedRegionKind *k; return k ?: (k = [self new]); }
+@end
 @implementation UIView (UIReservedRegions)
-- (NSArray *)reservedRegionsWithKind:(UIViewReservedRegionKind)k { return @[]; }
+- (NSArray *)reservedRegionsOfKind:(UIViewReservedRegionKind *)k { return @[]; }
+- (NSArray *)reservedRegionsOfKind:(UIViewReservedRegionKind *)k options:(UIViewReservedRegionQueryOptions)o { return @[]; }
 @end
 
 // iOS 27 has a colour of its own for the cursor, unless the app chose a tint. Measured on iOS 27.2.

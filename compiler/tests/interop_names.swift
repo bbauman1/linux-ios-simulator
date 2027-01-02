@@ -95,7 +95,7 @@ let copy = c.copy() as! URLSessionConfiguration
 check(copy.isDiscretionary && copy.sharedContainerIdentifier == "group" && !copy.allowsCellularAccess && copy.sessionSendsLaunchEvents && copy.identifier == "x", "settings stay in a copy")
 
 // Cookies, against a small server
-let listener = socket(AF_INET, Int32(SOCK_STREAM.rawValue), 0); var address = sockaddr_in(); address.sin_family = sa_family_t(AF_INET); address.sin_addr.s_addr = inet_addr("127.0.0.1")
+let listener = socket(AF_INET, SOCK_STREAM, 0); var address = sockaddr_in(); address.sin_family = sa_family_t(AF_INET); address.sin_addr.s_addr = inet_addr("127.0.0.1")
 var size = socklen_t(MemoryLayout<sockaddr_in>.size)
 withUnsafeMutablePointer(to: &address) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { _ = bind(listener, $0, size); listen(listener, 5); getsockname(listener, $0, &size) } }
 let port = UInt16(bigEndian: address.sin_port)
@@ -231,6 +231,8 @@ check(POSIXError(.ENOENT, userInfo: ["a": "b"]).code == .ENOENT, "an error of th
 let undo = UndoManager(), closing = NotificationCenter.default.addObserver(forName: .NSUndoManagerDidCloseUndoGroup, object: undo, queue: nil) { _ in closed += 1 }; var closed = 0
 undo.groupsByEvent = false; undo.beginUndoGrouping(); undo.registerUndo(withTarget: undo) { _ in }; undo.endUndoGrouping()
 check(closed == 1, "a closed group of changes tells so: \(closed)"); undo.undo(); check(closed == 1, "undoing it doesn't: \(closed)"); _ = closing
+undo.beginUndoGrouping(); undo.registerUndo(withTarget: undo) { _ in }; undo.setActionIsDiscardable(true); undo.endUndoGrouping(); check(undo.undoActionIsDiscardable, "a change that may be lost")
+undo.beginUndoGrouping(); undo.registerUndo(withTarget: undo) { _ in }; undo.endUndoGrouping(); check(!undo.undoActionIsDiscardable, "the next one may not")
 let words = DateFormatter(); words.locale = Locale(identifier: "en_US"); words.calendar = Calendar(identifier: .gregorian)
 check(words.monthSymbols?[0] == "January" && words.shortWeekdaySymbols.count == 7 && words.calendar.component(.year, from: Date(timeIntervalSince1970: 86400)) == 1970, "a date formatter's words may be unwrapped, and its calendar is used as it is")
 check(words.amSymbol?.isEmpty == false && words.locale.identifier.hasPrefix("en_US") && words.timeZone?.identifier != nil, "its other properties too")
