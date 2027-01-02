@@ -83,7 +83,9 @@
    "sha": "68a113cdfe43214196a42073e859dad836801b5b",
    "title": "An app's own views in bars, constraints asked once, and deeper unwinds",
    "body": "Bars place an app's own views where iOS 18 does, and three faults found by running the SwiftMessages and SwipeCellKit examples are fixed.\n\n- **Bars on iOS 18**, measured with a probe on Apple's simulator: an app's own view starts 16 points from the side, items are 8 apart, and toolbar items stand side by side without a gap. Views that are too tall are cut to 44 points. The iOS 27 look is unchanged.\n- **Constraints**: `updateConstraints` is called once on every view that overrides it, also when the view never asked for it. SwiftMessages' cards had no width without it. A class's own `layoutMargins` now count, so SwipeCellKit's rows no longer squeeze while they move.\n- **Storyboards**: an unwind segue finds its page at any depth, such as in a navigation controller inside a tab bar. If no page takes it, the log says so.\n- **Pictures in bar buttons** take the bar's tint unless they ask to keep their colors.\n\n- **Button baselines**: the first and last baseline of a one-line title are the same again. Two changes that met on main had put them a third of a point apart, which failed a check there.\n\nTested with new checks for the measured positions, the constraints and the unwind, and by opening both examples.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
-   "since": 1798856408.214807
+   "since": 1798856408.214807,
+   "ok": "68a113cdfe43214196a42073e859dad836801b5b",
+   "on": "a61cea599595a3f721ce7f52f909acc8457f5b06"
   },
   {
    "pr": 1000267,
@@ -126,8 +128,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798857362.32381,
-  "beat": 1798857362.3238103
+  "since": 1798857366.9482403,
+  "beat": 1798857366.9482403
  },
  "limit": 8,
  "runs": [
@@ -166,18 +168,6 @@
    ],
    "since": 1798856237.8616834,
    "beat": 1798857325.0675352
-  },
-  {
-   "by": "c5f17a90",
-   "kind": "check",
-   "prs": [
-    1000266
-   ],
-   "shas": [
-    "68a113cdfe43214196a42073e859dad836801b5b"
-   ],
-   "since": 1798856418.5377033,
-   "beat": 1798857287.2704725
   },
   {
    "by": "50199ebf",
