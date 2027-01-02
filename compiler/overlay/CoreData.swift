@@ -136,6 +136,7 @@ extension Results {
   @objc(controller:didChangeSection:atIndex:forChangeType:) optional func controller(_ controller: NSFetchedResultsController<any NSFetchRequestResult>, didChange sectionInfo: any NSFetchedResultsSectionInfo, atSectionIndex sectionIndex: Int, for type: NSFetchedResultsChangeType)
   @objc(controller:sectionIndexTitleForSectionName:) optional func controller(_ controller: NSFetchedResultsController<any NSFetchRequestResult>, sectionIndexTitleForSectionName sectionName: String) -> String?
   @objc(controller:didChangeContentWithSnapshot:) optional func controller(_ controller: NSFetchedResultsController<any NSFetchRequestResult>, didChangeContentWith snapshot: NSDiffableDataSourceSnapshotReference)
+  @objc(controller:didChangeContentWithDifference:) optional func controller(_ controller: NSFetchedResultsController<any NSFetchRequestResult>, didChangeContentWith diff: CollectionDifference<NSManagedObjectID>)
 }
 
 // Swift sees the convenience initializers that a class in Objective-C inherits from one in Swift, but not the designated ones. A protocol's reach it.

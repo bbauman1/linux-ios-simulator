@@ -246,6 +246,7 @@ typedef struct { NSInteger majorVersion, minorVersion, patchVersion; } NSOperati
 @property(readonly) BOOL allowsCellularAccess, allowsExpensiveNetworkAccess, allowsConstrainedNetworkAccess;
 @end
 FOUNDATION_EXPORT NSString *const NSURLSessionDownloadTaskResumeData;
+FOUNDATION_EXPORT NSString *const NSURLErrorBackgroundTaskCancelledReasonKey;
 typedef enum __attribute__((enum_extensibility(open))) tls_protocol_version_t : uint16_t {
   tls_protocol_version_TLSv10 = 0x0301, tls_protocol_version_TLSv11 = 0x0302, tls_protocol_version_TLSv12 = 0x0303, tls_protocol_version_TLSv13 = 0x0304
 } tls_protocol_version_t;
@@ -374,6 +375,14 @@ FOUNDATION_EXPORT NSStringEncodingDetectionOptionsKey const NSStringEncodingDete
   NSStringEncodingDetectionAllowLossyKey, NSStringEncodingDetectionFromWindowsKey, NSStringEncodingDetectionLossySubstitutionKey, NSStringEncodingDetectionLikelyLanguageKey;
 @interface NSString (EncodingDetection)
 + (NSStringEncoding)stringEncodingForData:(NSData *)data encodingOptions:(nullable NSDictionary<NSStringEncodingDetectionOptionsKey, id> *)options convertedString:(NSString *_Nullable *_Nullable)string usedLossyConversion:(nullable BOOL *)lossy;
+@end
+/// What a Swift CollectionDifference is for Objective-C.
+@interface NSOrderedCollectionDifference : NSObject
+@property (nonatomic, readonly) BOOL hasChanges;
+@end
+@interface NSOrderedCollectionDifference ()
+- (nonnull instancetype)initWithSimChanges:(nonnull id)changes any:(BOOL)any;
+@property (nonatomic, readonly, strong, nonnull) id simChanges; // Swift's list, which only Swift reads
 @end
 // Writes the settings of the app and of its groups to disk, for its widgets and extensions, which are programs of their own.
 FOUNDATION_EXPORT void _saveDefaults(void);

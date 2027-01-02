@@ -928,17 +928,20 @@ sk_sp<SkShader> gradient_shader(int type, const SrColor *colors, const double *l
     std::vector<float> pos;
     auto clear = [](SkColor4f x) { x.fA = 0; return x; };
     bool open = type != SR_GRADIENT_CONIC;
-    // Not extending past an end is a jump to transparent at that end.
+    // Not extending past an end is a jump to transparent at that end, which is the point given and not the first or last color's place.
     if (open && !(options & SR_GRADIENT_DRAW_BEFORE)) {
-        c.push_back(clear(sk(colors[0])));
-        pos.push_back(loc ? std::clamp((float)loc[0], 0.f, 1.f) : 0);
+        c.push_back(clear(sk(colors[0]))), pos.push_back(0);
+        if (loc && loc[0] > 0) c.push_back(sk(colors[0])), pos.push_back(0);
     }
     for (int i = 0; i < n; i++) {
         float at = loc ? (float)loc[i] : n > 1 ? (float)i / (n - 1) : 0;
         c.push_back(sk(colors[i]));
         pos.push_back(std::clamp(at, pos.empty() ? 0.f : pos.back(), 1.f));
     }
-    if (open && !(options & SR_GRADIENT_DRAW_AFTER)) { c.push_back(clear(c.back())); pos.push_back(pos.back()); }
+    if (open && !(options & SR_GRADIENT_DRAW_AFTER)) {
+        if (pos.back() < 1) c.push_back(c.back()), pos.push_back(1);
+        c.push_back(clear(c.back())), pos.push_back(1);
+    }
     if (c.size() == 1) { c.push_back(c[0]); pos.push_back(1); }
     // Colours blend without premultiplying, as CGGradient does.
     SkGradient g({c, pos, SkTileMode::kClamp, SkColorSpace::MakeSRGB()}, {});

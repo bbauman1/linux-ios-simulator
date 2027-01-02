@@ -59,8 +59,7 @@ enum FieldAccess {
     private static let systemNames = ["Swift.", "SwiftUI.", "Foundation.", "FoundationEssentials."]
     /// A type that can hold itself, in an array for instance, adds nothing where it comes again, hence `seen`.
     private static func holdsObjects(_ type: Any.Type, _ seen: inout Set<ObjectIdentifier>) -> Bool {
-        func isPlain<T>(_: T.Type) -> Bool { _isPOD(T.self) }
-        guard !_openExistential(type, do: isPlain), seen.insert(ObjectIdentifier(type)).inserted else { return false }
+        guard !isPlain(type), seen.insert(ObjectIdentifier(type)).inserted else { return false }
         if let known = cache.lock.withLock({ cache.comparing[ObjectIdentifier(type)] }) { return known.holdsObjects }
         let name = _typeName(type), kind = runtimeMetadataKind(type)
         if kind == 0x202 || kind == 0x301 || (kind == 0x200 || kind == 0x201) && name.hasPrefix("Swift.") { return Warming.parameters(of: type).contains { holdsObjects($0, &seen) } }
@@ -101,12 +100,23 @@ enum FieldAccess {
         var found = Comparing(asItself: asItself, asEquatable: asEquatable,
                               castsToItself: !Conformances.rulesOut(valueOf: type, (any ViewValueComparable).self),
                               castsToEquatable: !Conformances.rulesOut(valueOf: type, (any Equatable).self), hasOwnType: hasOwnType)
-        let name = _typeName(type)
-        found.isSystemValue = asEquatable != nil && systemNames.contains(where: name.hasPrefix) && !name.contains("<")
+        // As on iOS, the `==` of a view counts only if the view holds references or has `.equatable()`. Otherwise its parts are compared.
+        if asEquatable != nil, isPlain(type), type is any View.Type, !(type is any ComparedView.Type) {
+            found.asEquatable = nil
+            found.castsToEquatable = false
+        } else if asEquatable != nil {
+            let name = _typeName(type)
+            found.isSystemValue = systemNames.contains(where: name.hasPrefix) && !name.contains("<")
+        }
         var seen: Set<ObjectIdentifier> = []
         found.holdsObjects = holdsObjects(type, &seen)
         found.holdsBuilders = holdsBuilders(type)
         return found
+    }
+    /// Whether values of the type hold no references.
+    private static func isPlain(_ type: Any.Type) -> Bool {
+        func isPlain<T>(_: T.Type) -> Bool { _isPOD(T.self) }
+        return _openExistential(type, do: isPlain)
     }
     static func isStruct(_ type: Any.Type) -> Bool { runtimeMetadataKind(type) == 0x200 }
 
@@ -233,6 +243,10 @@ private func memoryMatches(_ type: Any.Type, _ a: UnsafeRawPointer, _ b: UnsafeR
     }
     return _openExistential(type, do: compare)
 }
+
+/// A view that is always compared with its `==`.
+protocol ComparedView {}
+extension EquatableView: ComparedView {}
 
 extension Equatable {
     fileprivate func matches(_ other: Any) -> Bool { (other as? Self) == self }
