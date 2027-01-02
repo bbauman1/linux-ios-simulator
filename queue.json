@@ -194,6 +194,14 @@
    "title": "Text fields keep their side, and separators start at the field",
    "body": "SwiftUI's text fields of one line, found by looking at pictures of open source apps while something typed into them:\n\n- A text longer than its field ended in \"\u2026\" while someone typed, and the cursor stood below the line, somewhere in the middle. The line now moves along so that the cursor stays in view, and only as far as it has to. Without the keyboard it ends in dots, as before.\n- `multilineTextAlignment(.trailing)` and `.center` were ignored in fields of one line, for the text and the placeholder. They are common in forms, for amounts.\n- The line below a list's row starts at the field's edge, wherever its text stands.\n\nTested with new tests (`FieldLineTests`), all 856 tests of SwiftUI before the last point and the tests of lists, rows and fields after it, and a form with every case as a picture.",
    "since": 1798895472.4990687
+  },
+  {
+   "pr": 1000429,
+   "branch": "viewer/package-check",
+   "sha": "ea7be173018de2a88231a51e407cfe3d2bf389d3",
+   "title": "Apple's packages are in the checks, and Core Foundation takes raw pointers",
+   "body": "Apps that use Apple's swift-http-types broke without a check noticing. Two things:\n\n- `scripts/packages-app` is a small app that uses swift-http-types, swift-collections, swift-algorithms, swift-async-algorithms and swift-log, at fixed versions, and shows whether each one works. It is in the list of apps that are built and opened before each release, and in the quick check before each merge (about 30 s). It fails with main as it was at 33f808cec and passes with the repair from rendering/engine, which is part of this branch, in case this one lands first.\n- C functions accept raw pointers where they want bytes. Swift allows that only for functions imported from C, and our Core Foundation functions are written in Swift. Version 1.3 of swift-http-types counts on it. The 26 functions concerned stand in `RawBytes.swift` once more with raw pointers, and `RawBytesTests` tries them.\n- A merge test that is started from a shell with SIMFRAMEWORKS_DIR or the like used the libraries of that other build. That hid faults, or made the test fail when that build changed. Settings whose names start with SIM no longer reach the test.",
+   "since": 1798895823.3236172
   }
  ],
  "refused": {
@@ -225,8 +233,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798895813.1404855,
-  "beat": 1798895813.140486
+  "since": 1798895825.2916408,
+  "beat": 1798895825.291641
  },
  "limit": 8,
  "runs": [
@@ -578,7 +586,7 @@
   1000407,
   1000409
  ],
- "last": 1000428,
+ "last": 1000429,
  "pulls": {
   "1000084": 569,
   "1000086": 570,
