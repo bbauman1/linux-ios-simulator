@@ -97,21 +97,32 @@ public struct NLScript: RawRepresentable, Hashable, @unchecked Sendable {
   public static let undetermined = NLScript(rawValue: "Zyyy")
   public init(_ rawValue: String) { self.rawValue = rawValue }
 }
+/// Runs the text classifiers that Create ML makes on Linux. Files of Apple's Create ML hold numbers in a form that isn't public: Core ML refuses them.
 open class NLModel: NSObject, @unchecked Sendable {
-  private var _configuration: NLModelConfiguration?; open var configuration: NLModelConfiguration { get { if let it = _configuration { return it }; let it: NLModelConfiguration = NLModelConfiguration(); _configuration = it; return it } set { _configuration = newValue } }
-  public convenience init(contentsOf: URL) throws { self.init() }
-  public convenience init(mlModel: MLModel) throws { self.init() }
-  open func predictedLabel(for a: String) -> String? { _idle(); return nil }
-  open func predictedLabels(forTokens: [String]) -> [String] { _idle(); return [] }
-  open func predictedLabelHypotheses(for a: String, maximumCount: Int) -> [String : Double] { _idle(); return [:] }
-  open func predictedLabelHypotheses(forTokens: [String], maximumCount: Int) -> [[String : Double]] { _idle(); return [] }
+  private let model: MLModel
+  public let configuration: NLModelConfiguration
+  private init(model: MLModel, _ configuration: NLModelConfiguration) { self.model = model; self.configuration = configuration }
+  public convenience init(contentsOf url: URL) throws { try self.init(mlModel: MLModel(contentsOf: url)) }
+  public convenience init(mlModel: MLModel) throws {
+    guard mlModel._labels(of: "") != nil else { throw CocoaError(.fileReadCorruptFile, userInfo: [NSLocalizedDescriptionKey: "The model doesn't classify texts"]) }
+    let about = NLModelConfiguration(); about.type = .classifier; about.revision = 1
+    if let own = mlModel.modelDescription.metadata[.creatorDefinedKey] as? [String: String], let language = own["language"] { about.language = NLLanguage(rawValue: language) }
+    self.init(model: mlModel, about)
+  }
+  open func predictedLabel(for string: String) -> String? { string.isEmpty ? nil : model._labels(of: string)?.max { $0.value < $1.value }?.key }
+  open func predictedLabels(forTokens tokens: [String]) -> [String] { tokens.map { predictedLabel(for: $0) ?? "" } }
+  open func predictedLabelHypotheses(for string: String, maximumCount: Int) -> [String: Double] {
+    guard !string.isEmpty, let all = model._labels(of: string) else { return [:] }
+    return Dictionary(uniqueKeysWithValues: all.sorted { $0.value > $1.value }.prefix(max(maximumCount, 0)).map { ($0.key, $0.value) })
+  }
+  open func predictedLabelHypotheses(forTokens tokens: [String], maximumCount: Int) -> [[String: Double]] { tokens.map { predictedLabelHypotheses(for: $0, maximumCount: maximumCount) } }
 }
 open class NLModelConfiguration: NSObject, @unchecked Sendable {
   open var language: NLLanguage? = nil
   open var revision: Int = 0
   open var type: NLModel.ModelType = .sequence
-  public static func supportedRevisions(for a: NLModel.ModelType) -> IndexSet { _idle(); return IndexSet() }
-  public static func currentRevision(for a: NLModel.ModelType) -> Int { _idle(); return 0 }
+  public static func supportedRevisions(for type: NLModel.ModelType) -> IndexSet { type == .classifier ? IndexSet(integer: 1) : IndexSet() }
+  public static func currentRevision(for type: NLModel.ModelType) -> Int { type == .classifier ? 1 : 0 }
 }
 extension NLModel { public enum ModelType: Int, Sendable {
   case sequence = 1

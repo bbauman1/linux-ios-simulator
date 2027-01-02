@@ -498,7 +498,6 @@ public struct ConfirmationConditions: OptionSet, Hashable, Sendable {
   public let rawValue: Int
   public init(rawValue: Int) { self.rawValue = rawValue }
   public static let lowConfidenceSource = Self(rawValue: 1 << 0)
-  public init() {}
 }
 public protocol ResultsCollection {
   associatedtype Result

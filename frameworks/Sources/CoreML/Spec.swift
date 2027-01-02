@@ -65,7 +65,7 @@ struct Message {
 final class Runner: @unchecked Sendable {
     typealias Values = [String: MLFeatureValue]
     let inputs: [MLFeatureDescription], outputs: [MLFeatureDescription], states: [MLFeatureDescription], predicted: String, probabilities: String, metadata: Message
-    private(set) var labels: [Any]?
+    private(set) var labels: [Any]?, text: TextModel?
     typealias Memories = [String: Thing.Memory]
     private var run: (Values) throws -> Values = { $0 }
     /// A program can read and write what the app keeps from one prediction to the next.
@@ -168,6 +168,20 @@ final class Runner: @unchecked Sendable {
             remembering = Self.program(program, inputs: inputs, outputs: outputs)
         } else if model.has(555) {
             run = try Self.own(model.message(555), MLModelDescription(self), outputs: outputs.map(\.name))
+        } else if model.has(2000), let words = try TextModel(model.message(2000)) {
+            let name = inputs.first?.name ?? "text"; labels = words.labels; text = words
+            run = { given in
+                guard let value = given[name] else { throw Self.missing(name) }
+                let all = words(value.stringValue); return [result: MLFeatureValue(string: words.labels[all.indices.max { all[$0] < all[$1] }!])]
+            }
+        } else if model.has(2002), metadata.text(3) == Self.maker {
+            let name = inputs.first?.name ?? "image"
+            run = { given in
+                guard let image = given[name]?.imageBufferValue else { throw Self.missing(name) }
+                return [result: MLFeatureValue(multiArray: try MLMultiArray(try PicturePrint.numbers(image).map(Double.init)))]
+            }
+        } else if model.has(2003), metadata.text(3) == Self.maker {
+            vector { x in [result: MLFeatureValue(multiArray: try MLMultiArray(SoundPrint.numbers(x.map(Float.init))))] }
         } else if let other = try Self.small(model, inputs: inputs, outputs: outputs, predicted: predicted, probabilities: probabilities) {
             run = other.run; labels = other.labels
         } else {

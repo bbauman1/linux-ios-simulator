@@ -134,19 +134,40 @@ public final class ASPasswordCredentialIdentity: NSObject, ASCredentialIdentity,
   public var rank = 0
   public init(serviceIdentifier: ASCredentialServiceIdentifier, user: String, recordIdentifier: String?) { self.serviceIdentifier = serviceIdentifier; self.user = user; self.recordIdentifier = recordIdentifier }
 }
-public final class ASCredentialIdentityStoreState: NSObject, @unchecked Sendable { public let isEnabled = false, supportsIncrementalUpdates = false }
-/// iOS offers these above the keyboard. No password manager is switched on here, so it refuses them.
+public final class ASCredentialIdentityStoreState: NSObject, @unchecked Sendable { public let isEnabled: Bool, supportsIncrementalUpdates: Bool; init(_ isEnabled: Bool) { self.isEnabled = isEnabled; supportsIncrementalUpdates = isEnabled } }
+/// iOS offers these above the keyboard. An app's extension for passwords is switched on in Settings there, and by SIM_AUTOFILL=1 here; until then, nothing is saved.
 public final class ASCredentialIdentityStore: NSObject, @unchecked Sendable {
-  public static let shared = ASCredentialIdentityStore()
-  public func state() async -> ASCredentialIdentityStoreState { .init() }
-  @preconcurrency public func getState(_ completion: @escaping @Sendable (ASCredentialIdentityStoreState) -> Void) { completion(.init()) }
-  public func saveCredentialIdentities(_ identities: [any ASCredentialIdentity]) async throws {}
-  public func replaceCredentialIdentities(_ identities: [any ASCredentialIdentity]) async throws {}
-  public func removeCredentialIdentities(_ identities: [any ASCredentialIdentity]) async throws {}
+  private static let only = ASCredentialIdentityStore()
+  public class var shared: ASCredentialIdentityStore { only }
+  private let lock = NSLock(), isEnabled = ProcessInfo.processInfo.environment["SIM_AUTOFILL"] == "1"; private var saved: [any ASCredentialIdentity] = []
+  private func change(_ body: (inout [any ASCredentialIdentity]) -> Void) throws { guard isEnabled else { throw ASCredentialIdentityStoreError(.storeDisabled) }; lock.withLock { body(&saved) } }
+  private func tell(_ completion: (@Sendable (Bool, (any Error)?) -> Void)?, _ body: (inout [any ASCredentialIdentity]) -> Void) { do { try change(body); completion?(true, nil) } catch { completion?(false, error) } }
+  private static func same(_ a: any ASCredentialIdentity, _ b: any ASCredentialIdentity) -> Bool { type(of: a) == type(of: b) && a.user == b.user && a.serviceIdentifier.identifier == b.serviceIdentifier.identifier && a.recordIdentifier == b.recordIdentifier }
+  private static func add(_ new: [any ASCredentialIdentity]) -> (inout [any ASCredentialIdentity]) -> Void { { all in all.removeAll { old in new.contains { same($0, old) } }; all += new } }
+  private static func remove(_ gone: [any ASCredentialIdentity]) -> (inout [any ASCredentialIdentity]) -> Void { { all in all.removeAll { old in gone.contains { same($0, old) } } } }
+
+  public func state() async -> ASCredentialIdentityStoreState { .init(isEnabled) }
+  @preconcurrency public func getState(_ completion: @escaping @Sendable (ASCredentialIdentityStoreState) -> Void) { completion(.init(isEnabled)) }
+  public func saveCredentialIdentities(_ identities: [any ASCredentialIdentity]) async throws { try change(Self.add(identities)) }
+  public func replaceCredentialIdentities(_ identities: [any ASCredentialIdentity]) async throws { try change { $0 = identities } }
+  public func removeCredentialIdentities(_ identities: [any ASCredentialIdentity]) async throws { try change(Self.remove(identities)) }
+  @preconcurrency public func saveCredentialIdentities(_ identities: [any ASCredentialIdentity], completion: (@Sendable (Bool, (any Error)?) -> Void)? = nil) { tell(completion, Self.add(identities)) }
+  @preconcurrency public func replaceCredentialIdentities(_ identities: [any ASCredentialIdentity], completion: (@Sendable (Bool, (any Error)?) -> Void)? = nil) { tell(completion) { $0 = identities } }
+  @preconcurrency public func removeCredentialIdentities(_ identities: [any ASCredentialIdentity], completion: (@Sendable (Bool, (any Error)?) -> Void)? = nil) { tell(completion, Self.remove(identities)) }
   // The same for apps that know only passwords
-  public func saveCredentialIdentities(_ identities: [ASPasswordCredentialIdentity]) async throws {}
-  public func replaceCredentialIdentities(with identities: [ASPasswordCredentialIdentity]) async throws {}
-  public func removeCredentialIdentities(_ identities: [ASPasswordCredentialIdentity]) async throws {}
-  public func removeAllCredentialIdentities() async throws {}
-  @preconcurrency public func removeAllCredentialIdentities(_ completion: (@Sendable (Bool, (any Error)?) -> Void)?) { completion?(false, nil) }
+  public func saveCredentialIdentities(_ identities: [ASPasswordCredentialIdentity]) async throws { try change(Self.add(identities)) }
+  public func replaceCredentialIdentities(with identities: [ASPasswordCredentialIdentity]) async throws { try change { $0 = identities } }
+  public func removeCredentialIdentities(_ identities: [ASPasswordCredentialIdentity]) async throws { try change(Self.remove(identities)) }
+  @preconcurrency public func saveCredentialIdentities(_ identities: [ASPasswordCredentialIdentity], completion: (@Sendable (Bool, (any Error)?) -> Void)? = nil) { tell(completion, Self.add(identities)) }
+  @preconcurrency public func replaceCredentialIdentities(with identities: [ASPasswordCredentialIdentity], completion: (@Sendable (Bool, (any Error)?) -> Void)? = nil) { tell(completion) { $0 = identities } }
+  @preconcurrency public func removeCredentialIdentities(_ identities: [ASPasswordCredentialIdentity], completion: (@Sendable (Bool, (any Error)?) -> Void)? = nil) { tell(completion, Self.remove(identities)) }
+  public func removeAllCredentialIdentities() async throws { try change { $0 = [] } }
+  @preconcurrency public func removeAllCredentialIdentities(_ completion: (@Sendable (Bool, (any Error)?) -> Void)? = nil) { tell(completion) { $0 = [] } }
+  /// Those of a service, or all, and only of the given kinds if there are any
+  public func credentialIdentities(forService service: ASCredentialServiceIdentifier? = nil, credentialIdentityTypes types: IdentityTypes = []) async -> [any ASCredentialIdentity] {
+    lock.withLock { saved }.filter { one in
+      let kind: IdentityTypes = one is ASPasswordCredentialIdentity ? .password : one is ASPasskeyCredentialIdentity ? .passkey : .oneTimeCode
+      return (service == nil || service!.identifier == one.serviceIdentifier.identifier) && (types.isEmpty || types.contains(kind))
+    }
+  }
 }
