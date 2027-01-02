@@ -106,14 +106,6 @@ public struct CGPDFDictionaryRef: RawRepresentable, Hashable, @unchecked Sendabl
   public init(rawValue: OpaquePointer) { self.rawValue = rawValue }
   public init(_ rawValue: OpaquePointer) { self.rawValue = rawValue }
 }
-public struct CGDataProviderSequentialCallbacks: @unchecked Sendable {
-  public var version: UInt32 = 0
-  public init() {  }
-}
-public struct CGDataProviderDirectCallbacks: @unchecked Sendable {
-  public var version: UInt32 = 0
-  public init() {  }
-}
 public struct CGDeviceColor: @unchecked Sendable {
   public var blue: Float = 0
   public var green: Float = 0

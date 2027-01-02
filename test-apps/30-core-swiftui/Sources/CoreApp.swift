@@ -13,6 +13,7 @@ struct CoreApp: App {
             case "identity": IdentityPage()
             case "scaled": ScaledPage()
             case "nested": NestedPage()
+            case "wrapped": WrappedPage()
             default: PlacesPage()
             }
         }
