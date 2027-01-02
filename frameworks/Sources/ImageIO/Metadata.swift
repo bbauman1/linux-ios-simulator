@@ -63,7 +63,7 @@ public final class CGImageMetadataTag: NSObject, @unchecked Sendable {
         switch content {
         case .words(let words): words as NSString
         case .list(let tags): tags as NSArray
-        case .parts(let tags): NSDictionary(dictionary: Dictionary(tags.map { ("\($0.prefix):\($0.name)", $0) }) { $1 })
+        case .parts(let tags): NSDictionary(dictionary: Dictionary(tags.map { ("\($0.prefix):\($0.name)", $0) }, uniquingKeysWith: { $1 }))
         }
     }
     /// Plain values, for the dictionaries of a picture's properties.
