@@ -111,7 +111,9 @@ OBJC |= set(SHARED)
 INSIDE = {'_Metal_UIKit': 'Metal'}
 # Modules that objc-frameworks/ has for Objective-C code. A header that Swift reads through another one gets only objc/NAME.h, because the rest are C's forms
 # of what the Swift module has.
-IN_C = {'CoreText', 'ImageIO', 'MobileCoreServices'}
+IN_C = {'CoreText', 'ImageIO', 'MobileCoreServices', 'CoreMedia'}
+# Of these, Swift reads the rest of the header too, where an app's own headers mention it.
+REST_IN_C = {'CoreMedia'}
 # Classes that Objective-C code makes subclasses of. Those lack Swift's table of methods, so each method is found by its Objective-C name
 # or can't be overridden.
 SUBCLASSED = {'WebKit': 'WKWebView', 'MetalKit': 'MTKView', '_Metal_UIKit': 'CAMetalLayer'}
@@ -143,7 +145,7 @@ def header(n, files):
     if os.path.exists(old): parts = ''.join(re.findall(r'^  module .*\n', open(old).read(), re.M))
     for h in (f'{n}.h', f'{n}-Swift.h'): os.path.exists(f'{d}/{h}') and os.remove(f'{d}/{h}')
     if n in IN_C:
-        with open(f'{d}/{n}.h', 'w') as f: f.write('#ifdef __swift__\n' + (open(own(n)).read() if has else '#import <Foundation/Foundation.h>\n') + f'#else\n#include_next <{n}/{n}.h>\n#endif\n')
+        with open(f'{d}/{n}.h', 'w') as f: f.write('#ifdef __swift__\n' + (open(own(n)).read() if has else '#import <Foundation/Foundation.h>\n') + (f'#if __has_include_next(<{n}/{n}.h>)\n#include_next <{n}/{n}.h>\n#endif\n' if n in REST_IN_C else '') + f'#else\n#include_next <{n}/{n}.h>\n#endif\n')
         module(f'{n}.h'); return ['-import-underlying-module'] if has else [], lambda: None
     if has: shutil.copy(types, f'{d}/{n}Types.h'); module(f'{n}Types.h'); flags += ['-import-underlying-module']
     head, body = constants(n, files)
