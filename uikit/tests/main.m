@@ -4902,6 +4902,14 @@ static void TestFirstBarLook(void) {
   int (^look)(int, int) = ^(int gray, int was) { memset(page, gray, sizeof page); return sim_status_bar_wants_light(page, W * 4, 1, W, H, 27, was); };
   CHECK(look(128, -1) == SIM_BAR_DARK && look(128, -2) == SIM_BAR_LIGHT && look(145, -2) == SIM_BAR_LIGHT);
   CHECK(look(77, -1) == SIM_BAR_LIGHT && look(204, -2) == SIM_BAR_DARK);
+  // The two sides have looks of their own only when they are very different.
+  int (^sides)(int, int, int) = ^(int left, int right, int was) {
+    for (int i = 0; i < W * H; i++) memset(page + i * 4, i % W < W / 2 ? left : right, 4);
+    return sim_status_bar_wants_light(page, W * 4, 1, W, H, 27, was);
+  };
+  CHECK(sides(51, 230, -1) == SIM_BAR_TIME_LIGHT && sides(51, 230, -2) == SIM_BAR_TIME_LIGHT);
+  CHECK(sides(59, 178, -1) == SIM_BAR_DARK && sides(59, 178, -2) == SIM_BAR_LIGHT);
+  CHECK(sides(51, 117, -1) == SIM_BAR_LIGHT && sides(117, 191, -2) == SIM_BAR_LIGHT);
 }
 // On an iPhone 17 with iOS 27.2 they are on glass.
 static void TestSegmentsInBar(void) {

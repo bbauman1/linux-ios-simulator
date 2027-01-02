@@ -17,7 +17,8 @@
 /// pixel in any order of red, green and blue with alpha last. Looks beside the contents, so it doesn't matter if they are
 /// already in the picture. Measured in glass apps on iOS 27.2:
 /// it turns light at gray 0.3 (and over a violet of 0.364) on the way down, is still light at 0.6 on the way up and dark at 0.8 (and over systemYellow, 0.65). There the time and the
-/// icons at the right each go by the page near them. iOS 18 isn't measured, and gets one look for both.
+/// icons at the right each go by the page near them, but only if one side is much darker than the other: 0.2 and 0.9 give two looks, 0.2 and 0.7
+/// one, by the middle of both (test app 14, pages solid, gradients, grays-on-materials and tinted). iOS 18 isn't measured, and gets one look for both.
 /// For the first frame `was` is -1, or -2 in dark mode. iOS 27.2 then starts from dark contents, or light ones in dark mode: over a green of 0.46
 /// and a gray of 0.5 they stay so, and over 0.57 in dark mode too (test apps 14, pages tinted, press and turned).
 typedef enum { SIM_BAR_DARK = 0, SIM_BAR_TIME_LIGHT = 1, SIM_BAR_ICONS_LIGHT = 2, SIM_BAR_LIGHT = 3, SIM_BAR_WINDOWS = 4 /* on an iPad, when drawing only: the app can be beside others, so it has the dots */ } SimBarLook;
@@ -32,7 +33,7 @@ static inline int sim_status_bar_wants_light(const void *pixels, int64_t bytes_p
     if (was < 0) was = was == -2 ? SIM_BAR_LIGHT : SIM_BAR_DARK;
     int look = 0;
     for (int side = 0; side < 2; side++) {
-        double tone = sum[side] / 12;
+        double tone = fabs(sum[0] - sum[1]) < 0.6 * 12 ? (sum[0] + sum[1]) / 24 : sum[side] / 12;
         look |= tone < 0.375 ? 1 << side : tone > 0.63 ? 0 : was & 1 << side;
     }
     return look;
