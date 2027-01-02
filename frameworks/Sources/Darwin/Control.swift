@@ -15,3 +15,5 @@ public let F_GETPATH = _GetPath()
   path[n] = 0
   return 0
 }
+
+extension extern_proc { public var p_starttime: timeval { get { p_un.__p_starttime } set { p_un.__p_starttime = newValue } } }

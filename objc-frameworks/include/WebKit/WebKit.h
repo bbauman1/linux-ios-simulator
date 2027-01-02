@@ -88,6 +88,7 @@ typedef NS_ENUM(NSInteger, WKMediaCaptureState) { WKMediaCaptureStateNone, WKMed
 + (instancetype)storeWithURL:(NSURL *)url;
 - (void)compileContentRuleListForIdentifier:(null_unspecified NSString *)identifier encodedContentRuleList:(null_unspecified NSString *)encodedContentRuleList completionHandler:(null_unspecified void (^)(WKContentRuleList *_Nullable, NSError *_Nullable))completionHandler;
 - (void)lookUpContentRuleListForIdentifier:(null_unspecified NSString *)identifier completionHandler:(null_unspecified void (^)(WKContentRuleList *_Nullable, NSError *_Nullable))completionHandler;
+- (void)getAvailableContentRuleListIdentifiers:(null_unspecified void (^)(NSArray<NSString *> *_Nullable))completionHandler;
 - (void)removeContentRuleListForIdentifier:(null_unspecified NSString *)identifier completionHandler:(null_unspecified void (^)(NSError *_Nullable))completionHandler;
 @end
 

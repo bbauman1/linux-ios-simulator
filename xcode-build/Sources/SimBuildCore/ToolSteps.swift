@@ -534,11 +534,6 @@ public enum ToolSteps {
     ///
     /// Apple's Foundation brings all of Darwin. Ours brings Glibc, so files with a name that only Darwin has get the import.
     static func showDarwin(_ text: String) -> String? {
-        // `import MachO.dyld`. Ours has no parts.
-        if text.contains("import MachO.") {
-            let whole = text.replacing(#/(?m)^([ \t]*(?:@\w+ )?import MachO)((?:\.\w+)+)/#) { $0.1 + String(repeating: " ", count: $0.2.count) }
-            if whole != text { return showDarwin(whole) ?? whole }
-        }
         if !text.contains("import Darwin"), ["funopen(", "pthread_main_np(", "AF_LINK", "st_mtimespec", "st_atimespec", "st_ctimespec", "st_birthtimespec", "st_flags", "UTIME_OMIT", "renamex_np(", "renameatx_np(", "F_FULLFSYNC", "F_BARRIERFSYNC", "F_NOCACHE", "F_GETPATH", "COPYFILE_", "clonefile(", "UnsafeMutablePointer<DIR>", "mach_task_self_", "mach_task_basic_info", "mach_timebase_info", "clock_gettime_nsec_np(", "backtrace_symbols(", "task_vm_info_data_t", "getxattr(", "setxattr(", "removexattr(", "listxattr("].contains(where: text.contains) {
             return text.replacing(#/(?m)^[ \t]*import /#, with: "import Darwin; import ", maxReplacements: 1)
         }
@@ -840,6 +835,11 @@ public enum ToolSteps {
     /// Swift modules, which have no parts.
     static func rewriteSubmoduleImports(_ text: String) -> String? {
         guard text.contains("import ") || text.contains("canImport(") else { return nil }
+        // Packages write what Linux's URLSession lacks, such as its AsyncBytes, for everywhere but Apple's systems. Here it's there.
+        if text.contains("canImport(FoundationNetworking)"), text.contains(#/\bextension URL(?:Session|Request|Response)\b/#) {
+            let whole = text.replacingOccurrences(of: "canImport(FoundationNetworking)", with: "false                          ")
+            return rewriteSubmoduleImports(whole) ?? whole
+        }
         // Xcode's completion writes the module that holds a part of SwiftUI on Apple's systems.
         if text.contains("import SwiftUICore") {
             let whole = text.replacing(#/(?m)^([ \t]*(?:(?:@\w+(?:\([^)\n]*\))?|public|package|internal|fileprivate|private)[ \t]+)*import )SwiftUICore\b/#) { "\($0.1)SwiftUI" }
@@ -853,7 +853,7 @@ public enum ToolSteps {
                             "CoreMIDI", "CoreML", "CoreMotion", "CoreSpotlight", "CoreTelephony", "CoreText", "CoreVideo",
                             "EventKit", "EventKitUI", "Foundation", "GameController", "GameKit", "GameplayKit", "GLKit",
                             "HealthKit", "HealthKitUI", "HomeKit", "ImageIO", "Intents", "IntentsUI", "JavaScriptCore",
-                            "LinkPresentation", "LocalAuthentication", "MapKit", "MediaPlayer", "MessageUI", "Metal",
+                            "LinkPresentation", "LocalAuthentication", "MachO", "MapKit", "MediaPlayer", "MessageUI", "Metal",
                             "MetalKit", "MetalPerformanceShaders", "MobileCoreServices", "ModelIO", "MultipeerConnectivity",
                             "NaturalLanguage", "NetworkExtension", "ObjectiveC", "PassKit", "PDFKit", "PencilKit", "Photos",
                             "PhotosUI", "PushKit", "QuartzCore", "QuickLook", "QuickLookThumbnailing", "ReplayKit",

@@ -70,6 +70,7 @@ static void later(void (^block)(void)) { if (block) dispatch_async(dispatch_get_
         if (handler) handler(list, list ? nil : [NSError errorWithDomain:WKErrorDomain code:WKErrorContentRuleListStoreLookUpFailed userInfo:nil]);
     });
 }
+- (void)getAvailableContentRuleListIdentifiers:(void (^)(NSArray<NSString *> *))handler { later(^{ if (handler) handler(self->_lists.allKeys); }); }
 - (void)removeContentRuleListForIdentifier:(NSString *)identifier completionHandler:(void (^)(NSError *))handler {
     later(^{
         BOOL found = self->_lists[identifier] != nil;

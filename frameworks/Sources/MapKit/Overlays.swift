@@ -42,15 +42,21 @@ extension MKOverlay {
 }
 #endif
 
-/*@objc(MKShape)*/ open class MKShape: NSObject, @unchecked Sendable {
+/*@objc(MKShape)*/ open class MKShape: NSObject, MKAnnotation, @unchecked Sendable {
   /*@objc*/ open var title: String?, subtitle: String?
+  /// The shapes below and apps' own say where they are.
+  /*@objc*/ open var coordinate: CLLocationCoordinate2D { .init() }
   public override init() {}
 }
-/*@objc(MKPointAnnotation)*/ open class MKPointAnnotation: MKShape, MKAnnotation, @unchecked Sendable {
-  open var coordinate: CLLocationCoordinate2D { didSet { for tell in listeners.values { tell() } } }
+/*@objc(MKPointAnnotation)*/ open class MKPointAnnotation: MKShape, @unchecked Sendable {
+  private var place = CLLocationCoordinate2D()
+  open override var coordinate: CLLocationCoordinate2D {
+    get { place }
+    set { place = newValue; for tell in listeners.values { tell() } }
+  }
   /// The maps that it is on, which move its view along.
   var listeners: [ObjectIdentifier: () -> Void] = [:]
-  public override init() { coordinate = .init() }
+  public override init() {}
   public convenience init(coordinate: CLLocationCoordinate2D) { self.init(); self.coordinate = coordinate }
   public convenience init(coordinate: CLLocationCoordinate2D, title: String?, subtitle: String?) {
     self.init(coordinate: coordinate)
@@ -86,7 +92,7 @@ extension MKOverlay {
   open func getCoordinates(_ target: UnsafeMutablePointer<CLLocationCoordinate2D>, range: NSRange) {
     for i in 0..<range.length { target[i] = places[range.location + i] }
   }
-  /*@objc*/ open var coordinate: CLLocationCoordinate2D { MKMapPoint(x: boundingMapRect.midX, y: boundingMapRect.midY).coordinate }
+  /*@objc*/ open override var coordinate: CLLocationCoordinate2D { MKMapPoint(x: boundingMapRect.midX, y: boundingMapRect.midY).coordinate }
   /*@objc*/ open var boundingMapRect: MKMapRect {
     places.map(MKMapPoint.init).reduce(.null) { $0.union(MKMapRect(origin: $1, size: .init())) }
   }
@@ -117,13 +123,13 @@ extension MKOverlay {
   public let polylines: [MKPolyline]
   public init(_ polylines: [MKPolyline]) { self.polylines = polylines }
   open var boundingMapRect: MKMapRect { polylines.reduce(.null) { $0.union($1.boundingMapRect) } }
-  open var coordinate: CLLocationCoordinate2D { MKMapPoint(x: boundingMapRect.midX, y: boundingMapRect.midY).coordinate }
+  open override var coordinate: CLLocationCoordinate2D { MKMapPoint(x: boundingMapRect.midX, y: boundingMapRect.midY).coordinate }
 }
 /*@objc(MKMultiPolygon)*/ open class MKMultiPolygon: MKShape, MKOverlay, @unchecked Sendable {
   public let polygons: [MKPolygon]
   public init(_ polygons: [MKPolygon]) { self.polygons = polygons }
   open var boundingMapRect: MKMapRect { polygons.reduce(.null) { $0.union($1.boundingMapRect) } }
-  open var coordinate: CLLocationCoordinate2D { MKMapPoint(x: boundingMapRect.midX, y: boundingMapRect.midY).coordinate }
+  open override var coordinate: CLLocationCoordinate2D { MKMapPoint(x: boundingMapRect.midX, y: boundingMapRect.midY).coordinate }
 }
 /*@objc(MKPolygon)*/ open class MKPolygon: MKMultiPoint, MKOverlay, @unchecked Sendable {
   open private(set) var interiorPolygons: [MKPolygon]?
@@ -138,8 +144,10 @@ extension MKOverlay {
   public convenience init(points: UnsafePointer<MKMapPoint>, count: Int, interiorPolygons: [MKPolygon]?) { self.init(points: Array(UnsafeBufferPointer(start: points, count: count)), interiorPolygons: interiorPolygons) }
 }
 /*@objc(MKCircle)*/ open class MKCircle: MKShape, MKOverlay, @unchecked Sendable {
-  public let coordinate: CLLocationCoordinate2D, radius: CLLocationDistance
-  public init(center: CLLocationCoordinate2D, radius: CLLocationDistance) { coordinate = center; self.radius = radius }
+  public let radius: CLLocationDistance
+  private let center: CLLocationCoordinate2D
+  open override var coordinate: CLLocationCoordinate2D { center }
+  public init(center: CLLocationCoordinate2D, radius: CLLocationDistance) { self.center = center; self.radius = radius }
   open var boundingMapRect: MKMapRect {
     let r = radius * MKMapPointsPerMeterAtLatitude(coordinate.latitude), p = MKMapPoint(coordinate)
     return MKMapRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r)
