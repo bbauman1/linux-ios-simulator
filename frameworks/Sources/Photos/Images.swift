@@ -33,7 +33,9 @@ public typealias PHAssetImageProgressHandler = @Sendable (Double, (any Error)?, 
 open class PHImageRequestOptions: NSObject, NSCopying, @unchecked Sendable {
   open var version = PHImageRequestOptionsVersion.current, deliveryMode = PHImageRequestOptionsDeliveryMode.opportunistic, resizeMode = PHImageRequestOptionsResizeMode.fast
   open var normalizedCropRect = CGRect.zero, isNetworkAccessAllowed = false, isSynchronous = false, allowSecondaryDegradedImage = false, progressHandler: PHAssetImageProgressHandler?
-  open func copy(with zone: NSZone? = nil) -> Any { let o = PHImageRequestOptions(); o.version = version; o.deliveryMode = deliveryMode; o.resizeMode = resizeMode; o.normalizedCropRect = normalizedCropRect; o.isNetworkAccessAllowed = isNetworkAccessAllowed; o.isSynchronous = isSynchronous; o.progressHandler = progressHandler; return o }
+  /// Pictures are decoded for a usual screen, so these only keep what the app set.
+  open var preferHDR = false, targetHDRHeadroom: CGFloat = 0
+  open func copy(with zone: NSZone? = nil) -> Any { let o = PHImageRequestOptions(); o.preferHDR = preferHDR; o.targetHDRHeadroom = targetHDRHeadroom; o.version = version; o.deliveryMode = deliveryMode; o.resizeMode = resizeMode; o.normalizedCropRect = normalizedCropRect; o.isNetworkAccessAllowed = isNetworkAccessAllowed; o.isSynchronous = isSynchronous; o.progressHandler = progressHandler; return o }
 }
 open class PHVideoRequestOptions: NSObject, NSCopying, @unchecked Sendable {
   open var version = PHVideoRequestOptionsVersion.current, deliveryMode = PHVideoRequestOptionsDeliveryMode.automatic, isNetworkAccessAllowed = false, progressHandler: PHAssetImageProgressHandler?
@@ -152,10 +154,11 @@ open class PHAssetResource: NSObject, @unchecked Sendable {
   init(_ file: URL, _ t: PHAssetResourceType, _ s: CGSize) {
     url = file; size = (Int(s.width), Int(s.height)); type = t; assetLocalIdentifier = ""; uniformTypeIdentifier = (UTType(filenameExtension: file.pathExtension) ?? .data).identifier
   }
+  init(film: URL, of a: PHAsset) { url = film; size = (a.pixelWidth, a.pixelHeight); type = .pairedVideo; assetLocalIdentifier = a.localIdentifier; uniformTypeIdentifier = UTType.quickTimeMovie.identifier }
   open var originalFilename: String { url.lastPathComponent }
   open var pixelWidth: Int { size.0 }
   open var pixelHeight: Int { size.1 }
-  open class func assetResources(for asset: PHAsset) -> [PHAssetResource] { [PHAssetResource(asset)] }
+  open class func assetResources(for asset: PHAsset) -> [PHAssetResource] { [PHAssetResource(asset)] + (asset.asset.film.map { [PHAssetResource(film: $0, of: asset)] } ?? []) }
   open class func assetResources(for livePhoto: PHLivePhoto) -> [PHAssetResource] {
     livePhoto.files.map { file in PHAssetResource(file, UTType(filenameExtension: file.pathExtension)?.conforms(to: .movie) == true ? .pairedVideo : .photo, livePhoto.size) }
   }

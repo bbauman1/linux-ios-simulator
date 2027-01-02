@@ -1318,6 +1318,10 @@ final class Rewriter: SyntaxVisitor {
             if let cast = e[i].as(UnresolvedAsExprSyntax.self), cast.questionOrExclamationMark == nil, e[i + 1].trimmedDescription == "URLResourceKey", e[i - 1].trimmedDescription.hasPrefix("kCFURL") {
                 edits.append((range(e[i - 1]).lowerBound..<range(e[i + 1]).upperBound, "URLResourceKey(rawValue: \"\\(\(e[i - 1].trimmedDescription)!)\")")); continue
             }
+            // Image I/O's names as keys of Core Image
+            if let cast = e[i].as(UnresolvedAsExprSyntax.self), cast.questionOrExclamationMark == nil, e[i + 1].trimmedDescription == "CIImageRepresentationOption", e[i - 1].trimmedDescription.hasPrefix("kCG") {
+                edits.append((range(e[i - 1]).lowerBound..<range(e[i + 1]).upperBound, "CIImageRepresentationOption(rawValue: \"\\(\(e[i - 1].trimmedDescription))\")")); continue
+            }
             if let made = fontCast(e, i, imports) { edits += made; continue }
             guard let cast = e[i].as(UnresolvedAsExprSyntax.self), cast.questionOrExclamationMark == nil, ["NSCopying", "any NSCopying"].contains(e[i + 1].trimmedDescription) else { continue }
             edits.append((range(e[i - 1]).upperBound..<range(e[i + 1]).upperBound, "._asNSCopying"))
