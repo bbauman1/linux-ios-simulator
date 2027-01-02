@@ -110,6 +110,14 @@
    "body": "## What changes\n- **Glass tilted in space** (SwiftUI `rotation3DEffect`, `projectionEffect`) shows the page behind it. It was flat gray before.\n- **An app's own views in navigation bars** are on glass in the iOS 27 look. They share it with the icons beside them, and stand where they stand on iOS 27.2 (measured with a probe).\n- **Mesh gradients** blend from row to row as on an iPhone. They no longer go past a color, which drew a pink band in an app.\n- **3D charts**: colors by height belong to places in the box, and the axes are always called X, Y and Z.\n- **Previews** may declare variables and return UIKit views without type annotations. `addrinfo`'s initializer has Apple's order.\n- New test pages: `tilted`, `controls-on-glass`, `hero-under`, `own-views` (app 14) and `lone-spacers` (app 18).\n\n## Checked\n- Renderer, UIKit (iOS 18 and 27), SwiftUI, Charts, Darwin and preview tests pass.\n- Seen next to Apple's pictures: the 3D chart, and the gradient (within half a percent at 12 places).\n- Two more iOS 26 style apps open unedited.\n\nNot measured yet: own views in toolbars, and the new test pages.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
    "since": 1798862035.4167464,
    "hurry": false
+  },
+  {
+   "pr": 1000293,
+   "branch": "swiftui/merge",
+   "sha": "165b6dc5f039d57ad7cc1adfa115b86137ebebf3",
+   "title": "Lists below other views, editing rows and see-through cards as on iOS",
+   "body": "Lists and see-through cards in SwiftUI, compared with new captures of iOS 18.0 and 27.2.\n\n- A list below another view, such as a picker, starts at the same distance as on iOS 18.\n- \"Edit\" turns into \"Done\" at once on iOS 18, and the marks for deleting and moving rows have Apple's size and place.\n- A list without rows is as wide as one with rows.\n- Shadows of see-through cards are right inside groups and for half-visible cards.\n- New pages in test app 18 (lists below other views, editing, pull to refresh) with their references.\n\nChecked: 767 tests with the system frameworks, 720 without; 54 pictures of four test apps are unchanged.",
+   "since": 1798862429.9321425
   }
  ],
  "refused": {
@@ -136,8 +144,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798862422.374841,
-  "beat": 1798862422.374841
+  "since": 1798862432.7937033,
+  "beat": 1798862432.7937033
  },
  "limit": 8,
  "runs": [
@@ -448,7 +456,7 @@
   1000279,
   1000282
  ],
- "last": 1000292,
+ "last": 1000293,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
