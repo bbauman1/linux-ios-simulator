@@ -289,6 +289,7 @@ public enum ToolSteps {
     /// Whether the rewriter has something to do for the compiler that knows Objective-C: `FontCasts` in uikit-bridge/Sources/simrewrite.
     static func needsRewriterWithInterop(_ text: String) -> Bool {
         ["CTFont", "mode_t", "S_IF", "st_mode", "import WatchConnectivity", "NSMapTable<"].contains { text.contains($0) } || text.matches(of: #/self\.init\(/#).count > 1
+            || text.contains(#/\b(?:let|var) (\w+)(?: *:[^=\n]*)? *=[^\n]*?\{[^;]{0,400}?[^.\w]\1\(/#)  // a function called while a constant of its name is made
     }
 
     /// Whether a source uses something that only the source rewriter can make compile. SwiftUI apps can use UIKit's names, such as
@@ -356,7 +357,7 @@ public enum ToolSteps {
             // The compiler answers most questions like one for iOS.
             let timers = holdTimers(text)
             if keepConditions {
-                let adapted = adaptForInterop(timers ?? text, hasDarwin: hasDarwin) ?? timers
+                let adapted = adaptForInterop(timers ?? text, hasDarwin: hasDarwin, hasOwnBundle: hasOwnBundle) ?? timers
                 let imports = rewriteSubmoduleImports(adapted ?? text) ?? adapted
                 let named = (hasUIKit ? importUIKit(imports ?? text, checksMembers: checksMembers) : nil) ?? imports
                 return (writeKeyPaths(named ?? text) ?? named).map(keep) ?? ()
@@ -576,12 +577,15 @@ public enum ToolSteps {
 
     /// Files that the compiler with interop would misread. There a module has both Darwin and Glibc once one of its files, or of its
     /// dependencies, needs Darwin, while code expects only one of them. Foundation brings Darwin along.
-    static func adaptForInterop(_ original: String, hasDarwin: Bool = true) -> String? {
+    static func adaptForInterop(_ original: String, hasDarwin: Bool = true, hasOwnBundle: Bool = false) -> String? {
         // `Darwin.close(file)` says it by name, also in a file that only imports Foundation.
         let text = hasDarwin && original.contains("Darwin.") && !original.contains("canImport(Darwin)") ? showDarwin(original) ?? original : original
         let linux = hasDarwin && (text.contains("canImport(Darwin)") || text.contains(#/(?m)^\s*(?:@\w+ )?(?:public )?import (?:Foundation|UIKit|SwiftUI)\b/#)) ? text.replacing(#/canImport\((?:Glibc|Musl|Bionic)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) } : text
         let combine = publishCombine(linux) ?? linux
-        let images = combine.contains("_dyld_") ? showDarwin(combine) ?? combine : combine
+        let bundles = nameBundle(combine, hasOwn: hasOwnBundle) ?? combine
+        // Foundation for Linux has an empty type of this name: see ComponentsStyle.swift in frameworks/.
+        let spans = bundles.replacing(#/\bDate\.ComponentsFormatStyle\b/#, with: "Date._ComponentsFormatStyle")
+        let images = spans.contains("_dyld_") ? showDarwin(spans) ?? spans : spans
         let versions = rewriteVersionChecks(images, keepOpaque: true) ?? images
         // Only for files with UIKit's names, so that all others stay as they are.
         let result = (text.contains(#/\bUI[A-Z]\w/#.wordBoundaryKind(.simple)) ? importUIKit(versions) : nil) ?? versions
