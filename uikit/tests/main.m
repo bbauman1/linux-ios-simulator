@@ -1617,6 +1617,24 @@ static void TestEffects(void) {
   v.effect = nil;
   CHECK(Read(back, SR_MATERIAL) == 0);
 }
+@interface StructWatcher : NSObject { @public NSMutableArray *seen; } @end
+@implementation StructWatcher
+- (void)observeValueForKeyPath:(NSString *)path ofObject:(id)o change:(NSDictionary *)change context:(void *)c { [seen addObject:path]; }
+@end
+static void TestObservedStructs(void) {
+  StructWatcher *w = [StructWatcher new]; w->seen = [NSMutableArray new];
+  UITextView *t = [UITextView new];
+  NSArray *paths = @[@"frame", @"center", @"textContainerInset", @"transform", @"selectedRange", @"layer.position"];
+  for (NSString *p in paths) [t addObserver:w forKeyPath:p options:0 context:NULL];
+  t.frame = CGRectMake(1, 2, 30, 40); CHECK(CGRectEqualToRect(t.frame, CGRectMake(1, 2, 30, 40)) && [w->seen containsObject:@"frame"]);
+  t.center = CGPointMake(50, 60); CHECK(CGRectEqualToRect(t.frame, CGRectMake(35, 40, 30, 40)) && [w->seen containsObject:@"center"]);
+  t.textContainerInset = UIEdgeInsetsMake(1, 2, 3, 4); CHECK(UIEdgeInsetsEqualToEdgeInsets(t.textContainerInset, UIEdgeInsetsMake(1, 2, 3, 4)) && [w->seen containsObject:@"textContainerInset"]);
+  t.text = @"abcdef"; t.selectedRange = NSMakeRange(2, 3); CHECK(NSEqualRanges(t.selectedRange, NSMakeRange(2, 3)) && [w->seen containsObject:@"selectedRange"]);
+  t.transform = CGAffineTransformMake(1, 2, 3, 4, 5, 6); CHECK(CGAffineTransformEqualToTransform(t.transform, CGAffineTransformMake(1, 2, 3, 4, 5, 6)));
+  t.transform = CGAffineTransformIdentity; t.layer.position = CGPointMake(7, 8); CHECK(CGPointEqualToPoint(t.center, CGPointMake(7, 8)) && [w->seen containsObject:@"layer.position"]);
+  for (NSString *p in paths) [t removeObserver:w forKeyPath:p];
+  [w->seen removeAllObjects]; t.frame = CGRectMake(3, 4, 5, 6); CHECK(CGRectEqualToRect(t.frame, CGRectMake(3, 4, 5, 6)) && !w->seen.count);
+}
 static void TestSideViewOfConstraints(void) {
   UITextField *f = [[UITextField alloc] initWithFrame:CGRectMake(0, 0, 300, 55)];
   UIView *side = [UIView new], *inner = [UIView new];
@@ -11666,6 +11684,7 @@ int main(int argc, char **argv) {
     TestFlow();
     TestExchangedDealloc();
   TestSideViewOfConstraints();
+  TestObservedStructs();
   TestButtons();
     TestEffects();
     TestDrawnUnseen(); TestBundles(dir); TestPlainColumns();
