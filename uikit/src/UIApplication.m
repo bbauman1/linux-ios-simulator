@@ -551,7 +551,7 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   if (nib.length && !SIMInfo(@"UIMainStoryboardFile") && !SIMInfo(@"UIApplicationSceneManifest") && !gLaunched) {
     [self simMakeOwnScene];
     _mainNib = [[UINib nibWithNibName:nib bundle:nil] instantiateWithOwner:self options:nil];
-    if (self.delegate) d = self.delegate;
+    if (self.delegate && d == (id)self) d = self.delegate;  // a class named in UIApplicationMain counts more
   }
   _delegateOwner = d;
   self.delegate = d;
