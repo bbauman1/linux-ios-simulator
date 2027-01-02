@@ -626,7 +626,9 @@ static CGPoint OffPixel(UIView *root) {
   n.secondAttribute = b ? ba : NSLayoutAttributeNotAnAttribute;
   n.multiplier = m;
   n->_constant = c;
-  return n;
+  // It stays until the turn ends, also when nobody keeps it: apps put a new constraint into a weak property and switch it on in the next line.
+  __autoreleasing NSLayoutConstraint *kept = n;
+  return kept;
 }
 - (instancetype)init { if ((self = [super init])) { _priority = UILayoutPriorityRequired; _multiplier = 1; } return self; }
 + (void)activateConstraints:(NSArray *)cs { for (NSLayoutConstraint *c in cs) c.active = YES; }

@@ -10625,6 +10625,45 @@ static void TestNestedAnimationGroups(void) {
   CGPathRelease(thin); CGPathRelease(wide);
   w.hidden = YES;
 }
+@interface SizedDrawer : CALayer @property int drawn; @property CGSize maskSize; @end
+@implementation SizedDrawer
+- (void)display { self.drawn++; self.maskSize = self.mask.bounds.size; }
+@end
+@interface FillingLayer : CALayer @end
+@implementation FillingLayer
+- (void)layoutSublayers { [super layoutSublayers]; if (self.superlayer) self.bounds = self.superlayer.bounds; }
+@end
+// What Lottie needs: sizes when a layer is asked to draw, also of masks, and the last picture after the end.
+static void TestLottieLayers(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 200, 200)];
+  [w makeKeyAndVisible];
+  SizedDrawer *l = [SizedDrawer layer]; FillingLayer *mask = [FillingLayer layer];
+  l.mask = mask; CHECK(mask.superlayer == l);
+  [w.layer addSublayer:l]; [l setNeedsDisplay]; SIMHostAdvance(0.05);
+  CHECK(l.drawn == 0 && l.needsDisplay, "a layer without a size draws");
+  l.frame = CGRectMake(0, 0, 60, 40); [mask setNeedsLayout]; SIMHostAdvance(0.05);
+  CHECK(l.drawn == 1 && !l.needsDisplay && l.maskSize.width == 60 && l.maskSize.height == 40, "%d %f", l.drawn, l.maskSize.width);
+  l.mask = nil; CHECK(!mask.superlayer);
+  for (int inGroup = 0; inGroup < 2; inGroup++) {
+    CALayer *shown = [CALayer layer]; [w.layer addSublayer:shown];
+    CAKeyframeAnimation *seen = [CAKeyframeAnimation animationWithKeyPath:@"hidden"];
+    seen.values = @[@YES, @NO, @YES]; seen.keyTimes = @[@0, @0, @1, @1]; seen.calculationMode = kCAAnimationDiscrete; seen.duration = 0.1 * 3;
+    CABasicAnimation *moved = [CABasicAnimation animationWithKeyPath:@"position.x"]; moved.fromValue = @0; moved.toValue = @50; moved.duration = 0.3;
+    CAAnimation *a = seen;
+    if (inGroup) { CAAnimationGroup *g = [CAAnimationGroup animation]; g.animations = @[seen, moved]; a = g; g.duration = 0.30000000000000016; }
+    a.fillMode = kCAFillModeBoth; a.removedOnCompletion = NO;
+    [shown addAnimation:a forKey:@"a"]; SIMHostAdvance(0.15);
+    CHECK(!((CALayer *)shown.presentationLayer).hidden);
+    SIMHostAdvance(0.5);
+    CHECK(!((CALayer *)shown.presentationLayer).hidden, "hidden after its end, in a group: %d", inGroup);
+    if (inGroup) NEAR(((CALayer *)shown.presentationLayer).position.x, 50, 0.01);
+  }
+  // A new constraint that only a weak variable holds
+  UIView *v = [UIView new]; [w addSubview:v]; v.translatesAutoresizingMaskIntoConstraints = NO;
+  __weak NSLayoutConstraint *weak = [v.leadingAnchor constraintEqualToAnchor:w.leadingAnchor constant:7];
+  weak.active = YES; CHECK(weak.isActive, "a constraint in a weak variable is gone");
+  w.hidden = YES;
+}
 static void TestEmptySplitColumn(void) {
   UISplitViewController *split = [[UISplitViewController alloc] initWithStyle:UISplitViewControllerStyleDoubleColumn];
   UINavigationController *nav = [UINavigationController new];
@@ -11573,7 +11612,7 @@ int main(int argc, char **argv) {
     TestButtons();
     TestEffects();
     TestDrawnUnseen(); TestBundles(dir); TestPlainColumns();
-    TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestMovingAnimatedLayers(); TestStackInBar(); TestEmptySplitColumn(); TestStoryboardHeights();
+    TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestLottieLayers(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestMovingAnimatedLayers(); TestStackInBar(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
     TestPinnedHeader(); TestNewSearch(dir); TestLoneSearchBars(dir); TestNewEditMenu(dir); TestNewToolbar(dir); TestSubtitles(dir); TestBarImageInsets(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage();
     TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal(); TestAccessoryPages(); TestLinks();
