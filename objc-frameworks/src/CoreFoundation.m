@@ -383,7 +383,7 @@ void CFRunLoopAddTimer(CFRunLoopRef r, CFRunLoopTimerRef timer, CFRunLoopMode mo
 CFRunLoopTimerRef CFRunLoopTimerCreateWithHandler(CFAllocatorRef a, CFAbsoluteTime fireDate, CFTimeInterval interval, CFOptionFlags flags, CFIndex order, void (^block)(CFRunLoopTimerRef timer)) {
   NSTimer *t = [[NSTimer alloc] initWithFireDate:[NSDate dateWithTimeIntervalSinceReferenceDate:fireDate] interval:interval repeats:interval > 0
                                            block:^(NSTimer *x) { block((__bridge CFRunLoopTimerRef)x); }];
-  return (CFRunLoopTimerRef)CFBridgingRetain(t);
+  return (CFRunLoopTimerRef)t;
 }
 void CFRunLoopTimerInvalidate(CFRunLoopTimerRef timer) { [(__bridge NSTimer *)timer invalidate]; }
 Boolean CFRunLoopTimerIsValid(CFRunLoopTimerRef timer) { return ((__bridge NSTimer *)timer).isValid; }
@@ -584,6 +584,22 @@ NSString *const NSMetadataQueryAccessibleUbiquitousExternalDocumentsScope = @"NS
 }
 @end
 
+CFStringRef CFURLCopyPath(CFURLRef url) {
+  NSString *s = ((NSURL *)url).relativeString;
+  NSRange end = [s rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"?#"]], colon = [s rangeOfString:@":"];
+  if (end.length) s = [s substringToIndex:end.location];
+  // A colon after the first slash belongs to the path.
+  if (colon.length && colon.location < s.length && [s rangeOfString:@"/"].location > colon.location) s = [s substringFromIndex:colon.location + 1];
+  if ([s hasPrefix:@"//"]) { NSRange slash = [s rangeOfString:@"/" options:0 range:NSMakeRange(2, s.length - 2)]; s = slash.length ? [s substringFromIndex:slash.location] : @""; }
+  return s.length ? (CFStringRef)[s copy] : NULL;
+}
+CFStringRef CFURLCopyQueryString(CFURLRef url, CFStringRef leave) {
+  NSString *s = ((NSURL *)url).relativeString;
+  NSRange hash = [s rangeOfString:@"#"]; if (hash.length) s = [s substringToIndex:hash.location];
+  NSRange mark = [s rangeOfString:@"?"]; if (!mark.length) return NULL;
+  s = [s substringFromIndex:mark.location + 1];
+  return CFURLCreateStringByReplacingPercentEscapes(NULL, (CFStringRef)s, leave);
+}
 // `leave` names characters that stay as they are, and `escape` legal ones to escape all the same. Only UTF-8 is written.
 CFStringRef CFURLCreateStringByAddingPercentEscapes(CFAllocatorRef a, CFStringRef string, CFStringRef leave, CFStringRef escape, CFStringEncoding encoding) {
   if (!string) return NULL;
