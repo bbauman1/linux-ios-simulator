@@ -109,7 +109,28 @@ library brings a Swift interface, simbuild writes a stand-in with the same names
 
 If such a library can't be downloaded or converted, but its source is public, build it for Linux yourself and set `SIM_LIBRARIES` to a
 folder with one item for each binary target: `<target>/` with the static library (`.a`) and, if the download has headers, `include/`
-with them and a `module.modulemap`. An `<target>.xcframework` there works too.
+with them and a `module.modulemap`. An `<target>.xcframework` there works too. For a Bazel workspace, a folder named after a rule that
+simbuild can't run may hold the source files that the rule makes.
+
+## Bazel
+
+A folder with a `MODULE.bazel` or `WORKSPACE` and no Xcode project is read as a Bazel workspace. Bazel itself isn't used:
+`scripts/read-bazel.py` runs the BUILD files, and simbuild builds the `ios_application` with its libraries, resource bundles and
+commands.
+
+```sh
+./tapsim build path/to/workspace
+simbuild build path/to/workspace --target //App:App --set //App:someFlag=True
+```
+
+- `select` gets the values of a debug build for the simulator. Flags of the workspace are set with `--set`.
+- A `genrule` runs as written, in a folder that shows the workspace the way Bazel would. `TARGET_CPU` is `k8`, Linux, if the command
+  knows it, and `ios_sim_arm64` otherwise.
+- Commands written for a Mac find stand-ins for `xcrun`, `libtool`, `lipo` and others, made by `scripts/mac-tools.sh`, which pass the work
+  to the computer's own tools. Programs that a command needs, such as CMake, Meson, NASM or gperf, have to be installed.
+- `http_file` downloads are fetched and checked against their sum. Tools for the Mac aren't: the computer's own are used.
+- Git submodules have to be there: `git submodule update --init`.
+- Left out, with a warning: app extensions, and rules that the workspace defines itself.
 
 ## CocoaPods
 
