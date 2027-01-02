@@ -72,7 +72,12 @@ public enum Workspace {
         var isMissingPackages = false
 
         switch path.pathExtension {
-        case "xcodeproj": try projects.load(path)
+        case "xcodeproj":
+            try projects.load(path)
+            // The example of a library often has a project of its own, and only the workspace around both makes Xcode build the library.
+            if !projects.missingProducts.isEmpty, let workspace = workspace(around: path) {
+                try projects.loadBuilders(from: contents(of: workspace).filter { $0.pathExtension == "xcodeproj" })
+            }
         case "xcworkspace":
             resolved.append(path.appending(path: "xcshareddata/swiftpm/Package.resolved"))
             for item in try contents(of: path) {

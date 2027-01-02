@@ -156,6 +156,20 @@ final class XcodeProjectLoader {
         return file
     }
 
+    /// Products that targets link and that no project read so far builds, such as the library of an example that has a project of its own.
+    var missingProducts: Set<String> { Set(pendingProducts.filter { $0.copyPhase == nil && products[$0.product] == nil }.map(\.product)) }
+
+    /// Reads the projects among these that build a missing product.
+    func loadBuilders(from paths: [String]) throws {
+        for path in paths where files[standardize(path)] == nil && Files.exists(path) {
+            let missing = missingProducts
+            if missing.isEmpty { return }
+            guard let file = try? XcodeProjectFile(path: standardize(path)) else { continue }
+            let built = file.project.strings("targets").compactMap { file.object(file.object($0)?.string("productReference"))?.string("path")?.lastPathComponent }
+            if !missing.isDisjoint(with: built) { try load(path) }
+        }
+    }
+
     /// Connects targets linked by product name, once every project has been read.
     func resolveProducts() {
         for pending in pendingProducts {

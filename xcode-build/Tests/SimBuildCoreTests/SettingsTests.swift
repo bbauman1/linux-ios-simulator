@@ -140,6 +140,42 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(try messages("All.xcworkspace").contains { $0.contains("Kit") } == false)
     }
 
+    /// An example with a project of its own links its library by name. The workspace around both says who builds it.
+    @Test func exampleFindsTheLibraryBesideIt() throws {
+        let folder = NSTemporaryDirectory() + "example-\(getpid())"
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        func project(_ name: String, _ targets: String, _ rest: String) throws {
+            let path = folder + "/" + name
+            try FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
+            try """
+                { objectVersion = 56; rootObject = P; objects = {
+                  P = {isa = PBXProject; mainGroup = G; buildConfigurationList = L; targets = (\(targets)); };
+                  G = {isa = PBXGroup; children = (); sourceTree = "<group>"; };
+                  L = {isa = XCConfigurationList; buildConfigurations = (C); defaultConfigurationName = Debug; };
+                  C = {isa = XCBuildConfiguration; name = Debug; buildSettings = {SDKROOT = iphoneos; PRODUCT_NAME = "$(TARGET_NAME)"; }; };
+                  \(rest)
+                }; }
+                """.write(toFile: path + "/project.pbxproj", atomically: true, encoding: .utf8)
+        }
+        try project("Examples/Demo.xcodeproj", "T", """
+            T = {isa = PBXNativeTarget; name = Demo; productType = "com.apple.product-type.application"; buildConfigurationList = L; buildPhases = (F); dependencies = (); };
+            F = {isa = PBXFrameworksBuildPhase; files = (B); }; B = {isa = PBXBuildFile; fileRef = R; };
+            R = {isa = PBXFileReference; path = Kit.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+            """)
+        let kit = """
+            T = {isa = PBXNativeTarget; name = Kit; productType = "com.apple.product-type.framework"; buildConfigurationList = L; buildPhases = (); dependencies = (); productReference = R; };
+            R = {isa = PBXFileReference; path = Kit.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+            """
+        try project("Kit.xcodeproj", "T", kit)
+        try project("Other.xcodeproj", "T", kit.replacingOccurrences(of: "Kit", with: "Other"))
+        try FileManager.default.createDirectory(atPath: folder + "/All.xcworkspace", withIntermediateDirectories: true)
+        try "<Workspace><FileRef location=\"group:Other.xcodeproj\"/><FileRef location=\"group:Kit.xcodeproj\"/><Group location=\"group:Examples\"><FileRef location=\"group:Demo.xcodeproj\"/></Group></Workspace>"
+            .write(toFile: folder + "/All.xcworkspace/contents.xcworkspacedata", atomically: true, encoding: .utf8)
+        let graph = try Workspace.load(folder + "/Examples/Demo.xcodeproj", options: LoadOptions(locations: BuildLocations(root: folder + "/out")))
+        #expect(graph.allTargets.map(\.name).sorted() == ["Demo", "Kit"])
+        #expect(try graph.target(named: "Demo").dependencies.map(\.id) == [graph.target(named: "Kit").id])
+    }
+
     @Test func malformedPropertyListSaysWhere() {
         #expect(throws: SimBuildError.self) { try OpenStepPlistParser.parse(Data("{\n a = ;\n}".utf8)) }
     }

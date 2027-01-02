@@ -416,8 +416,10 @@ CF_EXPORT CFStringRef CFURLCreateStringByReplacingPercentEscapesUsingEncoding(CF
 #define CGDataProviderCreateWithURL(u) CGDataProviderCreateWithNSData([NSData dataWithContentsOfURL:(__bridge NSURL *)(CFURLRef)(u)])
 #define CGDataProviderCreateWithFilename(name) CGDataProviderCreateWithNSData([NSData dataWithContentsOfFile:[NSFileManager.defaultManager stringWithFileSystemRepresentation:(name) length:strlen(name)]])
 #define CGDataProviderCopyData(p) ((__bridge_retained CFDataRef)CGDataProviderCopyNSData(p))
-// Core Graphics' own declaration takes the colors as an NSArray; apps also pass a CFArray.
+// Core Graphics' own declaration takes the colors as an NSArray; apps also pass a CFArray, or `(CFArrayRef)colors`, which ARC allows here.
+#pragma clang arc_cf_code_audited begin
 static inline __attribute__((overloadable)) CF_RETURNS_RETAINED CGGradientRef CGGradientCreateWithColors(CGColorSpaceRef space, CFArrayRef colors, const CGFloat *locations) {
   return CGGradientCreateWithColors(space, (__bridge NSArray *)colors, locations);
 }
+#pragma clang arc_cf_code_audited end
 #endif

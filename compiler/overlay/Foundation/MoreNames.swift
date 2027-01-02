@@ -214,6 +214,14 @@ extension Scanner {
     result?.pointee = text as NSString; return true
   }
   // GNUstep names these after C's types.
+  @available(*, deprecated, renamed: "scanInt32(representation:)") @discardableResult public func scanInt32(_ result: UnsafeMutablePointer<Int32>?) -> Bool {
+    guard let number = scanInt32(representation: .decimal) else { return false }
+    result?.pointee = number; return true
+  }
+  @available(*, deprecated, renamed: "scanInt64(representation:)") @discardableResult public func scanInt64(_ result: UnsafeMutablePointer<Int64>?) -> Bool {
+    guard let number = scanInt64(representation: .decimal) else { return false }
+    result?.pointee = number; return true
+  }
   @available(*, deprecated) @discardableResult public func scanHexInt32(_ result: UnsafeMutablePointer<UInt32>?) -> Bool { if let result { return scanHexInt(result) }; var ignored: UInt32 = 0; return scanHexInt(&ignored) }
   @available(*, deprecated, renamed: "scanUInt64(representation:)")
   @discardableResult

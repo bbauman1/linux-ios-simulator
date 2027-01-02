@@ -249,7 +249,12 @@ struct PlanningOptions: ParsableArguments {
             }
             return try (found.launchTarget.map { [$0] } ?? found.buildTargets).map { try graph.target(named: $0).id }
         }
-        let applications = graph.startingApps
+        var applications = graph.startingApps
+        // A project's own apps, not those of the projects that it takes libraries from.
+        if applications.count > 1, let path = try? Workspace.find(project.path) {
+            let own = applications.filter { $0.container == path }
+            if !own.isEmpty { applications = own }
+        }
         if applications.count == 1 { return [applications[0].id] }
         // The app named like its project, as with a second one for a car's screen beside it.
         func plain(_ s: String) -> String { String(s.lowercased().filter { $0.isLetter || $0.isNumber }) }

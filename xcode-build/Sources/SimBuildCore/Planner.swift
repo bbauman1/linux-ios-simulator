@@ -1333,7 +1333,7 @@ public final class Planner {
             if !links.libraries.contains(library) { links.libraries.append(library) }
         }
         var allObjects = objects
-        var flags: [String] = linkFlags(target)
+        var flags: [String] = linkFlags(target) + (key.host ? [] : objcRuntime(for: target.sources))
         var needsCxx = usesCxx, made: [String] = [], last: [String] = []
         for dependency in links.statics {
             guard let product = outputs[dependency] else { continue }
