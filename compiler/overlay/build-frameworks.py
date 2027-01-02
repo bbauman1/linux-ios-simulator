@@ -127,7 +127,7 @@ def header(n, files):
     if n not in OBJC | IN_C: return [], lambda: None
     d = f'{inc}/{n}'; os.makedirs(d, exist_ok=True); types = own(n); more = f'{here}/objc/{n}.more.h'
     if n in SHARED:
-        s = shared(n, files); types = f'{tmp}/{n}/{n}Types.h'
+        s = shared(n, files); s.bridged = n in refs.CLASSES; types = f'{tmp}/{n}/{n}Types.h'
         for f, t in s.write().items(): open(f, 'w').write(subclassed(n, t))
         with open(types, 'w') as f: f.write((open(own(n)).read() if os.path.exists(own(n)) else '#import <Foundation/Foundation.h>\n') + '\n'.join(s.header) + '\n')
     has = os.path.exists(types); flags = []; parts = ''

@@ -109,6 +109,7 @@ class Shared:
             if l.startswith('#') or not l.strip(): continue
             if not l.startswith(' '): table = s.names.setdefault(l.strip(), {})
             else: k, v = l.split(); table[k] = v
+        s.bridged = False   # True if refs.py gives C its functions
         s.aliases = {m[1]: m[2].strip() for d in s.all if d.kind == 'typealias' for m in [re.search(r'typealias (\w+) = (.*)', d.text)] if m and '<' not in m[1]}
         s.aliases |= {m[1]: m[2].strip() for d in s.all if d.kind == 'class' for x in d.members if x.kind == 'typealias' for m in [re.search(r'typealias (\w+) = (.*)', x.code)] if m}
         s.classes = {d.name: d for d in s.all if d.kind == 'class'}; s.protocols = {d.name: d for d in s.all if d.kind == 'protocol'}
@@ -299,7 +300,7 @@ class Shared:
                 text = d.text
                 for m in mine: text = text.replace(m.text, '', 1)
                 return text + f'\nextension _Swift{d.name} {{\n' + '\n'.join('  ' + m.code for m in mine) + '\n}'
-        if d.kind == 'func' and d.public and not d.name.startswith('_'):
+        if d.kind == 'func' and d.public and not d.name.startswith('_') and not s.bridged:
             m = Member(d.text)
             if not m.generic and not m.throws and not m.isasync and all(p[0] == '_' and s.fits(p[2]) for p in m.params) and s.fits(m.type): return d.text[:m.at] + f'@_cdecl("{m.name}") ' + d.text[m.at:]
         return d.text

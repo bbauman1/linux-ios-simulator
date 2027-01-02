@@ -1,5 +1,7 @@
 #import <Foundation/Foundation.h>
+#ifndef __swift__
 #import <CoreFoundation/CoreFoundation.h>
+#endif
 typedef int32_t CVReturn;
 typedef uint64_t CVOptionFlags;
 // Swift's classes, which Objective-C takes for Core Foundation's. All but the last three are one.
