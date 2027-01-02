@@ -77,12 +77,6 @@ extension UserDefaults {
   public class var globalDomain: String { NSGlobalDomain }
   public class var registrationDomain: String { NSRegistrationDomain }
 }
-extension Scanner {
-  @available(*, deprecated) @discardableResult public func scanHexInt32(_ result: UnsafeMutablePointer<UInt32>?) -> Bool {
-    guard let value = scanInt64(representation: .hexadecimal) else { return false }
-    result?.pointee = UInt32(clamping: value); return true
-  }
-}
 // Apple's standard library has these without a promise that they stay, but `set.flatMap(Set<Page>.init)` finds them.
 extension Set { public init(_immutableCocoaSet set: __owned AnyObject) { self = set as! Set<Element> } }
 extension Dictionary { public init(_immutableCocoaDictionary dictionary: __owned AnyObject) { self = dictionary as! [Key: Value] } }
