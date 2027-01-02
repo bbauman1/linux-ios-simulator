@@ -145,7 +145,11 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   // A transform, such as a slide during a push, doesn't count.
   CGPoint c = self.center, k = self.layer.anchorPoint;
   CGSize z = self.bounds.size;
-  return [self simSafeAreaAt:CGRectMake(c.x - k.x * z.width, c.y - k.y * z.height, z.width, z.height) in:p.bounds with:p ? p.safeAreaInsets : SIMScreenSafeArea()];
+  UIEdgeInsets s = p ? p.safeAreaInsets : SIMScreenSafeArea();
+  // A window of the app's may name a smaller safe area, as picture tests do. Its first page still stays below the status bar,
+  // read from the pictures of an open source package: 47 named, 54 taken.
+  if (s.top > 0 && s.top < SIMStatusBarHeight() && p == self.window && p.frame.origin.y == 0 && [self.window.rootViewController.view isDescendantOfView:self] && !self.window.rootViewController.prefersStatusBarHidden) s.top = SIMStatusBarHeight();
+  return [self simSafeAreaAt:CGRectMake(c.x - k.x * z.width, c.y - k.y * z.height, z.width, z.height) in:p.bounds with:s];
 }
 // What is left of the superview's safe area for a view that lies there.
 - (UIEdgeInsets)simSafeAreaAt:(CGRect)f in:(CGRect)b with:(UIEdgeInsets)s {

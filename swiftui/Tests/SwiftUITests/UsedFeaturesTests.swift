@@ -101,6 +101,20 @@ private struct SchemePage: View {
         for _ in 0..<2 { fills = []; walk(h.render()) }
         #expect(fills.contains { abs($0 - 28) < 0.5 })
     }
+    /// Apple's pictures: page list-behind of test app 30.
+    @Test(arguments: [18, 27]) func aPlainListShowsWhatIsBehindIt(ios: Int) {
+        func heights<S: ListStyle>(_ style: S) -> [CGFloat] {
+            var found: [CGFloat] = []
+            func walk(_ node: RenderNode) {
+                if case .shape(_, .color(let c), _) = node.content, node.frame.width > 300, c.opacity > 0.9, c.blue > 0.9 { found.append(node.frame.height) }
+                node.children.forEach(walk)
+            }
+            walk(phone(ZStack { Color.orange; List { Text("row") }.listStyle(style).frame(height: 300) }, ios: ios).render())
+            return found
+        }
+        #expect(heights(.plain).contains { $0 > 40 } && !heights(.plain).contains { $0 > 60 && $0 < 400 })
+        #expect(heights(.insetGrouped).contains { $0 >= 300 && $0 < 400 })
+    }
     @Test func aDarkHalfSheetStaysGlass() throws {
         struct Page: View {
             @State private var isOpen = false

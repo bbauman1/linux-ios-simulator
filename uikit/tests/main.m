@@ -619,6 +619,22 @@ static UIView *Auto(UIView *parent, UIView *v) {
 @implementation OwnEdges
 - (UIEdgeInsets)safeAreaInsets { return UIEdgeInsetsMake(5, 0, 10, 0); }
 @end
+@interface NamedEdgesWindow : UIWindow @property(nonatomic) CGFloat top; @end
+@implementation NamedEdgesWindow
+- (UIEdgeInsets)safeAreaInsets { return UIEdgeInsetsMake(_top, 0, 34, 0); }
+@end
+// As picture tests make them: a window that names its own safe area.
+static void TestNamedSafeArea(void) {
+  for (NSNumber *top in @[@47, @60, @0]) {
+    NamedEdgesWindow *w = [[NamedEdgesWindow alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
+    w.top = top.doubleValue;
+    w.rootViewController = [UIViewController new];
+    w.hidden = NO;
+    CHECK(w.rootViewController.view.safeAreaInsets.top == (w.top == 47 ? 54 : w.top), "%g", w.rootViewController.view.safeAreaInsets.top);
+    CHECK(w.rootViewController.view.safeAreaInsets.bottom == 34);
+    w.hidden = YES;
+  }
+}
 static void TestAutoLayout(NSString *dir) {
   UIView *root = FreshRoot();
   // Layout guides follow what a class says about its edges, also where the view is off the screen.
@@ -13621,7 +13637,7 @@ int main(int argc, char **argv) {
     TestSidewaysPages();
     TestScroll(dir);
     TestAnimation();
-    TestAutoLayout(dir); TestButtonBaselines(); TestSpokenButtons(); TestSolvedAlone(); TestLooseColumn(); TestReplicator();
+    TestNamedSafeArea(); TestAutoLayout(dir); TestButtonBaselines(); TestSpokenButtons(); TestSolvedAlone(); TestLooseColumn(); TestReplicator();
     TestStacksAndScroll(dir);
     TestCanvas(dir);
     TestSameText();

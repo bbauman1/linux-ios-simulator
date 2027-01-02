@@ -646,9 +646,10 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
         .modifier(SectionIndexModifier(places: starts))
         .environment(\.isOnPanel, isOnPanel)
         .environment(\.isGroupedPage, !isPlain && !isSidebar)
+        // A plain list shows what is behind it, also below its last row; only its rows are white (page list-behind of test app 30).
         // Without a size of its own, so that a popover goes by the size that the app gives it.
         .frame(idealHeight: isWide ? 10 : nil).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(isBare || look.isBare && (columnFloats || usesGlass && isSidebar) || isOnPanel ? Color.clear : isPlain || hasNoRows ? Color.systemBackground : Color.groupedBackground)
+        .background(isBare || look.isBare && (columnFloats || usesGlass && isSidebar) || isOnPanel || isPlain ? Color.clear : hasNoRows ? Color.systemBackground : Color.groupedBackground)
         .transformPreference(BarKey.self) { $0.isGrouped = !isPlain && !hasNoRows }
         .onGeometryChange(for: Int.self) { [isNever = usesGlass || isWide] in isNever || $0.size.width > 360 ? 0 : $0.size.width > 320 ? 1 : 2 } action: { narrow = $0 }
         .testDetails(.init(type: "collectionView"))
@@ -964,7 +965,7 @@ private final class RowItem: UnaryItem {
             let line = CGRect(x: isRightToLeft ? rect.width - end : start, y: rect.height - pixel, width: width, height: pixel)
             node.children.append(RenderNode(id: separatorID, frame: line, content: .shape(Path(CGRect(origin: .zero, size: line.size)), separator, ShapeDrawing())))
             if startsList {
-                let top = reachesEdges ? CGRect(x: 0, y: 0, width: rect.width, height: pixel) : line.offsetBy(dx: 0, dy: (pixel < 1 ? -pixel : 0) - line.minY)
+                let top = reachesEdges ? CGRect(x: 0, y: 0, width: rect.width, height: pixel) : line.offsetBy(dx: 0, dy: -pixel - line.minY)
                 node.children.append(RenderNode(id: separatorID - (1 << 41), frame: top, content: .shape(Path(CGRect(origin: .zero, size: top.size)), topSeparator, ShapeDrawing())))
             }
         }
