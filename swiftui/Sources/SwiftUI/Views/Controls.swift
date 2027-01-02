@@ -107,7 +107,7 @@ private struct BarToggle: View {
     private func room(_ isText: Bool) -> (side: CGFloat, height: CGFloat) {
         let isBelow = size > 44
         if usesGlass { return isText ? (isBelow ? 11 : 12, 36) : isBelow ? (8, 38) : (7, 36) }
-        return isText ? (8, 28.3) : (7.4, isBelow ? 36.7 : 43.7)
+        return isText ? (8, 28.3) : (4.9, isBelow ? 36.7 : 44)
     }
 }
 struct SwitchToggle: View {

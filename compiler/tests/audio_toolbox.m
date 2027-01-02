@@ -90,5 +90,16 @@ int main(void) { @autoreleasepool {
   SystemSoundID sound = 0; __block int done = 0; OK(AudioServicesCreateSystemSoundID(url, &sound)); AudioServicesPlaySystemSoundWithCompletion(sound, ^{ done++; });
   for (int i = 0; i < 40 && !done; i++) { [[NSRunLoop mainRunLoop] runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.05]]; usleep(20000); }
   CHECK("the system sound ended", done == 1); OK(AudioServicesDisposeSystemSoundID(sound)); AudioFileClose(source);
+  // Audio units as objects, whose classes are Swift's
+  AUParameter *cutoff = [AUParameterTree createParameterWithIdentifier:@"cutoff" name:@"Cutoff" address:7 min:10 max:20000 unit:kAudioUnitParameterUnit_Hertz unitName:nil
+    flags:kAudioUnitParameterFlag_IsReadable | kAudioUnitParameterFlag_IsWritable valueStrings:nil dependentParameters:nil];
+  AUParameter *shape = [AUParameterTree createParameterWithIdentifier:@"shape" name:@"Shape" address:8 min:0 max:1 unit:kAudioUnitParameterUnit_Indexed unitName:nil flags:0 valueStrings:@[@"Sine", @"Square"] dependentParameters:@[@7]];
+  AUParameterTree *tree = [AUParameterTree createTreeWithChildren:@[[AUParameterTree createGroupWithIdentifier:@"filter" name:@"Filter" children:@[cutoff]], shape]];
+  CHECK("a tree", tree.allParameters.count == 2 && [tree parameterWithAddress:7] == cutoff && [cutoff.keyPath isEqual:@"filter.cutoff"] && [shape isKindOfClass:AUParameterNode.class]);
+  CHECK("a parameter's fields", cutoff.unit == kAudioUnitParameterUnit_Hertz && cutoff.flags == (kAudioUnitParameterFlag_IsReadable | kAudioUnitParameterFlag_IsWritable) && cutoff.maxValue == 20000 && shape.valueStrings.count == 2);
+  __block AUValue set = 0, heard = 0; tree.implementorValueObserver = ^(AUParameter *p, AUValue v) { set = v; }; tree.implementorStringFromValueCallback = ^(AUParameter *p, const AUValue *v) { return [NSString stringWithFormat:@"%.0f!", v ? *v : p.value]; };
+  AUParameterObserverToken token = [tree tokenByAddingParameterObserver:^(AUParameterAddress a, AUValue v) { if (a == 7) heard = v; }];
+  cutoff.value = 440; AUValue some = 12; CHECK("blocks of a tree", set == 440 && heard == 440 && cutoff.value == 440 && [[cutoff stringFromValue:&some] isEqual:@"12!"]);
+  [cutoff setValue:50000 originator:token]; CHECK("inside its bounds, and the originator isn't told", set == 20000 && heard == 440); [tree removeParameterObserver:token];
   printf("audio_toolbox: %d passed, %d failed\n", passed, failed); return failed != 0;
 } }

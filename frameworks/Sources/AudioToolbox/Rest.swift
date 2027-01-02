@@ -23,14 +23,6 @@ public enum AUAudioUnitBusType: Int, Sendable {
   case input = 1
   case output = 2
 }
-public struct AUHostTransportStateFlags: OptionSet, @unchecked Sendable {
-  public let rawValue: UInt
-  public init(rawValue: UInt) { self.rawValue = rawValue }
-  public static let changed = AUHostTransportStateFlags(rawValue: 1 << 0)
-  public static let cycling = AUHostTransportStateFlags(rawValue: 8)
-  public static let moving = AUHostTransportStateFlags(rawValue: 2)
-  public static let recording = AUHostTransportStateFlags(rawValue: 4)
-}
 open class AUHeadTrackingBinauralRenderer: AUAudioUnit, @unchecked Sendable {
   open var deviceUID: String? = nil
   open var isDisabled: Bool = false

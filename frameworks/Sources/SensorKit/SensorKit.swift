@@ -102,6 +102,8 @@ public struct SRError: CustomNSError, Hashable, Sendable {
   public static var noAuthorization: SRError.Code { .noAuthorization }
 }
 extension SRError { public enum Code: Int, Sendable {
+  /// `catch SRError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? SRError)?.code == code }
   case promptDeclined
   case dataInaccessible
   case fetchRequestInvalid

@@ -200,6 +200,8 @@ public enum CNRenderingQuality: Int, Sendable {
   case thumbnail
 }
 extension CNCinematicError { public enum Code: Int, Sendable {
+  /// `catch CNCinematicError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? CNCinematicError)?.code == code }
   case cancelled
   case downloadFailed
   case incompatible

@@ -52,6 +52,8 @@ public struct ILMessageFilterError: CustomNSError, Hashable, Sendable {
   public static var system: ILMessageFilterError.Code { .system }
 }
 extension ILMessageFilterError { public enum Code: Int, Sendable {
+  /// `catch ILMessageFilterError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? ILMessageFilterError)?.code == code }
   case system
   case invalidNetworkURL
   case networkURLUnauthorized
