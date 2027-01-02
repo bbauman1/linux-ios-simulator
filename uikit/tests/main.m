@@ -4382,6 +4382,43 @@ static void TestCrowdedCenters(void) {
   CHECK(all[0].frame.size.width > 70 && all[1].frame.size.width < 51);
 }
 
+// Right after reloadData the old rows and headers are still there, until the next layout.
+@interface ReloadSource : NSObject <UITableViewDataSource, UITableViewDelegate, UICollectionViewDataSource>
+@end
+@implementation ReloadSource
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return 3; }
+- (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p { return [t dequeueReusableCellWithIdentifier:@"c" forIndexPath:p]; }
+- (UIView *)tableView:(UITableView *)t viewForHeaderInSection:(NSInteger)s { return [t dequeueReusableHeaderFooterViewWithIdentifier:@"h"]; }
+- (CGFloat)tableView:(UITableView *)t heightForHeaderInSection:(NSInteger)s { return 30; }
+- (NSInteger)collectionView:(UICollectionView *)c numberOfItemsInSection:(NSInteger)s { return 3; }
+- (UICollectionViewCell *)collectionView:(UICollectionView *)c cellForItemAtIndexPath:(NSIndexPath *)p { return [c dequeueReusableCellWithReuseIdentifier:@"c" forIndexPath:p]; }
+@end
+static NSArray<UIView *> *Kind(UIView *v, Class k) { NSMutableArray *a = [NSMutableArray new]; for (UIView *s in v.subviews) if ([s isKindOfClass:k]) [a addObject:s]; return a; }
+static void TestReloadKeepsViews(void) {
+  UIView *root = FreshRoot();
+  ReloadSource *source = [ReloadSource new];
+  UITableView *t = [[UITableView alloc] initWithFrame:CGRectMake(0, 100, 300, 300) style:UITableViewStylePlain];
+  [t registerClass:[UITableViewCell class] forCellReuseIdentifier:@"c"];
+  [t registerClass:[UITableViewHeaderFooterView class] forHeaderFooterViewReuseIdentifier:@"h"];
+  t.dataSource = source; t.delegate = source;
+  UICollectionView *c = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 420, 300, 300) collectionViewLayout:[UICollectionViewFlowLayout new]];
+  [c registerClass:[UICollectionViewCell class] forCellWithReuseIdentifier:@"c"];
+  c.dataSource = source;
+  [root addSubview:t]; [root addSubview:c]; SIMHostAdvance(0.1);
+  NSSet *rows = [NSSet setWithArray:Kind(t, [UITableViewCell class])], *items = [NSSet setWithArray:Kind(c, [UICollectionViewCell class])];
+  UIView *header = Kind(t, [UITableViewHeaderFooterView class]).firstObject;
+  CHECK(rows.count == 3 && items.count == 3 && header);
+  [t reloadData]; [c reloadData];
+  CHECK([[NSSet setWithArray:Kind(t, [UITableViewCell class])] isEqual:rows] && header.superview == t);
+  CHECK([[NSSet setWithArray:Kind(c, [UICollectionViewCell class])] isEqual:items]);
+  SIMHostAdvance(0.1);
+  CHECK([[NSSet setWithArray:Kind(t, [UITableViewCell class])] isEqual:rows] && Kind(t, [UITableViewCell class]).count == 3);
+  CHECK(Kind(t, [UITableViewHeaderFooterView class]).count == 1 && Kind(c, [UICollectionViewCell class]).count == 3);
+  t.dataSource = nil; SIMHostAdvance(0.1);
+  CHECK(Kind(t, [UITableViewCell class]).count == 0);
+  FreshRoot();
+}
+
 // A photo cropper's cover: a view of 1000 points with a hole of 4 points, scaled until the hole fits the crop (Mantis).
 static void TestScaledHole(NSString *dir) {
   for (int kind = 0; kind < 6; kind++) {  // a blur with a mask view, a plain view with one, and a shape layer
@@ -12410,7 +12447,7 @@ int main(int argc, char **argv) {
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
-    TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+    TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
     TestCollectionMembers(dir);

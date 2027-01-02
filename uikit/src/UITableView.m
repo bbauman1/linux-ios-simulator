@@ -94,6 +94,8 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   NSMutableArray<SIMSection *> *_sections;  // nil: not loaded
   NSMutableDictionary<NSIndexPath *, UITableViewCell *> *_cells;
   NSMutableDictionary<NSString *, NSMutableArray *> *_spare, *_spareHeaders;
+  NSMutableArray<UIView *> *_leaving;
+  BOOL _reloading;
   NSMutableDictionary<NSString *, Class> *_classes, *_headerClasses;
   NSMutableSet<NSIndexPath *> *_selected;
   NSIndexPath *_pressed;
@@ -192,7 +194,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 - (UITableViewCell *)simDequeue:(NSString *)i {
   if (_again && [_again.reuseIdentifier isEqual:i]) { UITableViewCell *a = _again; _again = nil; return a; }
   UITableViewCell *c = _spare[i].lastObject;
-  if (c) { [_spare[i] removeLastObject]; [c prepareForReuse]; return c; }
+  if (c) { [_spare[i] removeLastObject]; if (_leaving) [self simTakeBack:c]; [c prepareForReuse]; return c; }
   if ([_classes[i] isKindOfClass:[UINib class]]) {
     for (UITableViewCell *made in [(UINib *)_classes[i] instantiateWithOwner:nil options:nil]) if ([made isKindOfClass:[UITableViewCell class]]) { made.simReuse = i; return made; }
     [NSException raise:NSInternalInconsistencyException format:@"The nib registered for %@ must hold one table view cell", i];
@@ -206,15 +208,20 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 }
 - (UITableViewHeaderFooterView *)dequeueReusableHeaderFooterViewWithIdentifier:(NSString *)i {
   UITableViewHeaderFooterView *v = _spareHeaders[i].lastObject;
-  if (v) { [_spareHeaders[i] removeLastObject]; [v prepareForReuse]; return v; }
+  if (v) { [_spareHeaders[i] removeLastObject]; if (_leaving) [self simTakeBack:v]; [v prepareForReuse]; return v; }
   if ([_headerClasses[i] isKindOfClass:[UINib class]]) {
     for (UITableViewHeaderFooterView *made in [(UINib *)_headerClasses[i] instantiateWithOwner:nil options:nil]) if ([made isKindOfClass:[UITableViewHeaderFooterView class]]) { made.simReuse = i; return made; }
     [NSException raise:NSInternalInconsistencyException format:@"The nib registered for %@ must hold one header or footer view", i];
   }
   return _headerClasses[i] ? [[_headerClasses[i] alloc] initWithReuseIdentifier:i] : nil;
 }
+// As on iOS, what reloadData throws out stays in the view until the next layout, so that code which runs right after it still finds the old
+// rows among the subviews (SkeletonView clears its placeholders from them).
+- (void)simLeave:(UIView *)v { if (_reloading) [_leaving addObject:v]; else [v removeFromSuperview]; }
+- (void)simTakeBack:(UIView *)v { [_leaving removeObjectIdenticalTo:v]; [v removeFromSuperview]; }
+- (void)simSendAway { for (UIView *v in _leaving) [v removeFromSuperview]; _leaving = nil; }
 - (void)simRecycle:(UITableViewCell *)c at:(NSIndexPath *)p {
-  [c removeFromSuperview];
+  [self simLeave:c];
   [_swipe forget:c];
   if (c.reuseIdentifier) {
     if (!_spare[c.reuseIdentifier]) _spare[c.reuseIdentifier] = [NSMutableArray new];
@@ -223,7 +230,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   if (p && [self.simAsked respondsToSelector:@selector(tableView:didEndDisplayingCell:forRowAtIndexPath:)]) [self.simAsked tableView:self didEndDisplayingCell:c forRowAtIndexPath:p];
 }
 - (void)simRecycleHeader:(UIView *)v {
-  [v removeFromSuperview];
+  if (v) [self simLeave:v];
   NSString *i = [v isKindOfClass:[UITableViewHeaderFooterView class]] ? ((UITableViewHeaderFooterView *)v).reuseIdentifier : nil;
   if (!i) return;
   if (!_spareHeaders[i]) _spareHeaders[i] = [NSMutableArray new];
@@ -246,9 +253,12 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 - (CGFloat)simTitleSide { return SIMSystemVersion() < 26 ? 0 : self.simSide; }
 - (void)reloadData {
   _simPlaceholders = nil;
+  _reloading = self.window != nil;
+  if (!_leaving) _leaving = [NSMutableArray new];
   for (NSIndexPath *p in _cells.allKeys) [self simRecycle:_cells[p] at:p];
   [_cells removeAllObjects];
   for (SIMSection *s in _sections) { [self simRecycleHeader:s->headerView]; [self simRecycleHeader:s->footerView]; }
+  _reloading = NO;
   _sections = nil;
   [_ahead removeAllObjects];
   [_selected removeAllObjects];
@@ -433,6 +443,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 - (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUITableView]; }]; }
 - (void)simPlaceUITableView {
   [super layoutSubviews];
+  [self simSendAway];
   if (self.bounds.size.width <= 0) return;
   CGFloat width = self.simRowWidth;
   if (_width != width) {
