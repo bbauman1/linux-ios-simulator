@@ -625,7 +625,13 @@ private struct NavigationBarHost: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.hasSideBar) private var hasSideBar
     var body: some View {
-        if hasSideBar, !bar.get().staysHorizontal { SideBarItems(bar: bar.get(), title: title, back: previous == nil || bar.get().hidesBack ? nil : back, backTitle: backTitle) { row($0) } } else { row(bar.get()) }
+        let content = bar.get()
+        if hasSideBar, !content.staysHorizontal { sideBar(content) } else { AnyView(row(content)) }
+    }
+    private func sideBar(_ content: BarContent) -> SideBarItems {
+        var leave: (@MainActor () -> Void)?
+        if previous != nil, !content.hidesBack { leave = back }
+        return SideBarItems(bar: content, title: title, back: leave, backTitle: backTitle, row: { (rest: BarContent) -> AnyView in AnyView(self.row(rest)) })
     }
     private var backTitle: Text? { previous?.get().title.flatMap { $0.isBlank ? nil : $0 } }
     @ViewBuilder private func row(_ content: BarContent) -> some View {
@@ -776,6 +782,7 @@ struct NavigationBar: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.roomBesideTabs) private var roomBesideTabs
     @Environment(\.tabsAreAway) private var tabsAreAway
+    @Environment(\.deviceFold) private var folding
     @State private var newTitle: String?
     @Environment(\.columnKind) private var columnKind
     @Environment(\.isLoneColumn) private var isLoneColumn
@@ -826,8 +833,9 @@ struct NavigationBar: View {
         .tint(Color.primary)
     }
     /// In a sidebar on iOS 27.2 the title is small, at the start, and the button that closes the column is at the end.
-    private var hasToggleAtEnd: Bool { hasLeadingTitle || usesGlass && isLoneColumn && isWide && isRoot }
-    private var hasLeadingTitle: Bool { usesGlass && columnKind == .sidebar && isWide && isRoot }
+    private var hasToggleAtEnd: Bool { hasLeadingTitle || usesGlass && columnKind == .sidebar && folding != nil && isRoot || usesGlass && isLoneColumn && isWide && isRoot }
+    /// On a folding iPhone it is in the middle.
+    private var hasLeadingTitle: Bool { folding == nil && usesGlass && columnKind == .sidebar && isWide && isRoot }
     private var titleView: some View { titleView(isTitle: false) }
     /// Whether the tabs of an iPad are in the middle of this bar. What would be there goes in a row below them, but the title of a
     /// first page doesn't show at all. Measured on iOS 18.0 and 27.2.

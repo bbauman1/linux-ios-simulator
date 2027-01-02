@@ -4,7 +4,7 @@ import Foundation
 extension UIView {
     public struct ReservedRegion: Identifiable, Hashable {
         public struct Kind: Hashable, Sendable {
-            let raw: UIViewReservedRegionKind
+            let raw: UIView.ReservedRegionKind
             public static var occlusion: Kind { .init(raw: .occlusion) }
             public static var division: Kind { .init(raw: .division) }
         }

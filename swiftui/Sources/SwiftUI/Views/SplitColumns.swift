@@ -38,6 +38,7 @@ struct SplitColumns: View {
     /// Whether the button opened the first of three columns where it has no room beside the others, so that it covers them.
     @State private var covers = false
     @Environment(\.tabRow) private var tabRow
+    @Environment(\.deviceFold) private var fold
 
     @Environment(\.hasTabsInSidebar) private var hasTabsInSidebar
     /// On iOS 27.2 the bars of the columns are a row of their own below the tabs. On iOS 18 they are level with them.
@@ -114,12 +115,14 @@ struct SplitColumns: View {
     /// On iOS 27.2 the columns take their room from the last one also in an upright window. If there is too little for three, the first stays away.
     private func glassColumns(_ width: CGFloat, isSideways: Bool) -> some View {
         let wanted = shown(isSideways: isSideways), second = content == nil ? 0 : contentWidth?.ideal ?? ColumnLook.glassContentWidth
-        let first = sidebarWidth?.ideal ?? (content != nil && wanted.content ? ColumnLook.glassFirstOfThree : ColumnLook.width)
-        let hasRoom = width - first - second >= ColumnLook.leastDetail
+        // Half open, a folding iPhone has the two columns on the sides of its fold.
+        let crease = content == nil && fold?.isPartlyOpen == true && isSideways ? fold?.division : nil
+        let first = crease?.minX ?? sidebarWidth?.ideal ?? (content != nil && wanted.content ? ColumnLook.glassFirstOfThree : ColumnLook.width)
+        let hasRoom = width - first - second >= ColumnLook.leastDetail || fold != nil
         let isCovered = wanted.sidebar && (hasRoom ? !tiles(wanted, isSideways: isSideways) : covers)
         let shown = Shown(sidebar: wanted.sidebar && (hasRoom || covers), content: wanted.content)
         // A line of one point is between the second and the last column.
-        let taken = (shown.sidebar && !isCovered ? first : 0) + (content != nil && shown.content ? second + 1 : 0), detailWidth = max(width - taken, 0)
+        let taken = (shown.sidebar && !isCovered ? crease?.maxX ?? first : 0) + (content != nil && shown.content ? second + 1 : 0), detailWidth = max(width - taken, 0)
         let close = { [self] in set(content != nil ? .doubleColumn : .detailOnly) }
         let _ = toggle.isOpen = shown.sidebar
         let _ = toggle.action = { [self] in
@@ -135,7 +138,7 @@ struct SplitColumns: View {
                 Color.adaptive(0x000000, 0x545458, 0.09, 0.5).frame(width: 1).ignoresSafeArea().padding(.leading, max(place + second, 0)).opacity(shown.content ? 1 : 0).allowsHitTesting(false)
             }
             if isCovered { ColumnShade(close: close) }
-            column(AnyView(sidebar.navigator(sidebarNavigator).observeDestinations(sidebarStore)), width: first, toggle: shown.sidebar ? toggle : nil, kind: isAlone ? .none : .sidebar, panel: isOlder ? AnyShapeStyle(Color.systemBackground) : isCovered ? AnyShapeStyle(ColumnLook.coveringPanel) : AnyShapeStyle(ColumnLook.panel), isFirstOfThree: content != nil, isLone: isAlone, report: { sidebarWidth = $0 })
+            column(AnyView(sidebar.navigator(sidebarNavigator).observeDestinations(sidebarStore)), width: first, toggle: shown.sidebar ? toggle : nil, kind: isAlone ? .none : .sidebar, panel: isOlder || fold != nil ? AnyShapeStyle(Color.systemBackground) : isCovered ? AnyShapeStyle(ColumnLook.coveringPanel) : AnyShapeStyle(ColumnLook.panel), isFirstOfThree: content != nil, isLone: isAlone, report: { sidebarWidth = $0 })
                 .modifier(HiddenColumn(isHidden: !shown.sidebar)).padding(.leading, shown.sidebar ? 0 : -first - 1)
         }
         .frame(width: width, alignment: .topLeading)
@@ -243,7 +246,7 @@ private struct HiddenColumn: ViewModifier {
     let isHidden: Bool
     func body(content: Content) -> some View { content.accessibilityHidden(isHidden).allowsHitTesting(!isHidden) }
 }
-/// For what is in a column, the column is as wide as the window, and nothing reaches out of it.
+/// For what is in a column, the window is as wide as the column, and nothing reaches out of it.
 final class ColumnItem: UnaryItem {
     let edge: Paint?, pixel: CGFloat
     init(_ base: LayoutItem, id: Int, env: EnvironmentValues, hasEdge: Bool) {
@@ -255,7 +258,10 @@ final class ColumnItem: UnaryItem {
         var inner = context.moved(by: rect.origin)
         func narrowed(_ area: CGRect) -> CGRect { CGRect(x: inner.origin.x, y: area.minY, width: rect.width, height: area.height) }
         inner.safeArea = narrowed(context.safeArea)
-        inner.container = narrowed(context.container)
+        // At an edge of the window, the column goes on beyond the safe area, as far as the window does.
+        let all = context.container, safe = context.safeArea, start = inner.origin.x, end = start + rect.width
+        let left = start <= safe.minX + 0.5 ? min(all.minX, start) : start, right = end >= safe.maxX - 0.5 ? max(all.maxX, end) : end
+        inner.container = CGRect(x: left, y: all.minY, width: right - left, height: all.height)
         inner.withoutKeyboard = context.withoutKeyboard.map(narrowed)
         var node = RenderNode(id: id, frame: rect)
         let window = inner.container.offsetBy(dx: -inner.origin.x, dy: -inner.origin.y)
