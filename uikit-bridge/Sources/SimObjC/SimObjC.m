@@ -144,22 +144,63 @@ void so_fits_width(void *c, bool (*set)(void *, double), void (*size)(void *, do
   } copy]), "{CGSize=dd}@:");
 }
 // The app's own version of a method, in place of the framework's. While it runs, the same method of the same object is the framework's,
-// so that it can call `super`. Only the main thread calls these, with arguments and results that fit in general registers.
+// so that it can call `super`. Only the main thread calls these. Arguments go in registers, whole numbers and doubles each in their own
+// on both kinds of processor, so one function takes any order of them. A CGRect doesn't on Intel, and a float is not a double.
 typedef struct Running { void *object; const void *key; struct Running *outer; } Running;
 static Running *running;
+static char Shape(const char *t) {
+  while (*t && strchr("rnNoORVA", *t)) t++;
+  if (!strncmp(t, @encode(CGPoint), strlen(@encode(CGPoint))) || !strncmp(t, @encode(CGSize), strlen(@encode(CGSize)))) return 'p';
+  return *t == 'd' ? 'd' : *t == 'v' ? 'v' : *t && strchr("@#:cCsSiIlLqQB*^", *t) ? 'i' : 0;
+}
+char *so_shape(void *c, void *s) {
+  Method m = class_getInstanceMethod((Class)c, (SEL)s);
+  if (!m) return NULL;
+  unsigned n = method_getNumberOfArguments(m), whole = 0, doubles = 0;
+  char *out = calloc(n + 1, 1), *t = method_copyReturnType(m);
+  BOOL fits = (out[0] = Shape(t)) != 0;
+  free(t);
+  for (unsigned i = 2; i < n; i++) {
+    t = method_copyArgumentType(m, i);
+    char k = out[i - 1] = Shape(t);
+    free(t);
+    fits = fits && k && k != 'v';
+    whole += k == 'i'; doubles += k == 'd' ? 1 : k == 'p' ? 2 : 0;
+  }
+  if (fits && whole <= 2 && doubles <= 4) return out;
+  free(out);
+  return NULL;
+}
+typedef struct { double x, y; } Two;
 void so_extend(void *c, void *s, so_extension f, void *context) {
   Method m = class_getInstanceMethod((Class)c, (SEL)s);
   if (!m) return;
-  typedef intptr_t (*Whole)(id, SEL, intptr_t, intptr_t);
-  Whole old = (Whole)method_getImplementation(m);
-  IMP mine = imp_implementationWithBlock([^intptr_t(id o, intptr_t a, intptr_t b) {
-    for (Running *r = running; r; r = r->outer) if (r->object == (void *)o && r->key == context) return old(o, (SEL)s, a, b);
-    Running me = {(void *)o, context, running};
-    running = &me;
-    intptr_t v = f(context, (void *)o, a, b);
-    running = me.outer;
-    return v;
-  } copy]);
+  IMP was = method_getImplementation(m), mine;
+  typedef intptr_t (*Whole)(id, SEL, intptr_t, intptr_t, double, double, double, double);
+  typedef Two (*Doubles)(id, SEL, intptr_t, intptr_t, double, double, double, double);
+  char *t = method_copyReturnType(m), result = Shape(t);
+  free(t);
+  if (result == 'd' || result == 'p') {
+    mine = imp_implementationWithBlock([^Two(id o, intptr_t a, intptr_t b, double x, double y, double z, double w) {
+      for (Running *r = running; r; r = r->outer) if (r->object == (void *)o && r->key == context) return ((Doubles)was)(o, (SEL)s, a, b, x, y, z, w);
+      Running me = {(void *)o, context, running};
+      double d[4] = {x, y, z, w};
+      running = &me;
+      f(context, (void *)o, a, b, d);
+      running = me.outer;
+      return (Two){d[0], d[1]};
+    } copy]);
+  } else {
+    mine = imp_implementationWithBlock([^intptr_t(id o, intptr_t a, intptr_t b, double x, double y, double z, double w) {
+      for (Running *r = running; r; r = r->outer) if (r->object == (void *)o && r->key == context) return ((Whole)was)(o, (SEL)s, a, b, x, y, z, w);
+      Running me = {(void *)o, context, running};
+      double d[4] = {x, y, z, w};
+      running = &me;
+      intptr_t v = f(context, (void *)o, a, b, d);
+      running = me.outer;
+      return v;
+    } copy]);
+  }
   if (!class_addMethod((Class)c, method_getName(m), mine, method_getTypeEncoding(m))) method_setImplementation(m, mine);
 }
 void so_add_class_method(void *c, void *s, void *imp, const char *types) {

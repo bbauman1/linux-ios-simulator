@@ -2,12 +2,24 @@ import SimObjC
 // Overrides that an app writes in an extension of one of UIKit's own classes, as Objective-C categories allow:
 //     extension UINavigationController { open override func viewDidLoad() { super.viewDidLoad(); … } }
 // They replace the method for every object of the class. `super` in them is the framework's own version, also where the class
-// itself has one. (On iOS that would skip it.) Methods with up to two arguments work, and none with floating-point numbers or structs.
+// itself has one. (On iOS that would skip it.) Methods work with up to two arguments that are objects or whole numbers, and two points, sizes
+// or numbers with a point. None with a rectangle. In a framework's class that is written in Swift, as PKCanvasView, they answer UIKit, which asks for
+// touches and sizes, but not Swift code that calls the method of such an object directly.
 
 public struct _SIMRaw {
-    let values: [Int]
+    enum Value { case whole(Int), number(Double), pair(Double, Double) }
+    let values: [Value]
     public func callAsFunction<V>(_ i: Int) -> V {
-        let v = values[i]
+        let v: Int
+        switch values[i] {
+        case .whole(let n): v = n
+        case .number(let n):
+            if let n = n as? V ?? CGFloat(n) as? V { return n }
+            fatalError("The method expects \(V.self) and got a number")
+        case .pair(let x, let y):
+            if let p = CGPoint(x: x, y: y) as? V ?? CGSize(width: x, height: y) as? V ?? UIOffset(horizontal: x, vertical: y) as? V { return p }
+            fatalError("The method expects \(V.self) and got a point")
+        }
         if V.self == Bool.self { return (v & 0xff != 0) as! V }
         if let n = (v as? V) ?? (UInt(bitPattern: v) as? V) { return n }
         if let t = V.self as? any RawRepresentable.Type, let e = _case(t, v) as? V { return e }
@@ -28,8 +40,27 @@ private func _raw(_ v: Any?) -> Int {
     }
 }
 private final class _Extension {
-    let run: (AnyObject, _SIMRaw) -> Any?
-    init(_ run: @escaping (AnyObject, _SIMRaw) -> Any?) { self.run = run }
+    let run: (AnyObject, _SIMRaw) -> Any?, shape: [UInt8]
+    init(_ shape: [UInt8], _ run: @escaping (AnyObject, _SIMRaw) -> Any?) { self.run = run; self.shape = shape }
+    func call(_ o: AnyObject, _ whole: [Int], _ f: UnsafeMutablePointer<Double>) -> Int {
+        var i = 0, d = 0
+        let result = run(o, _SIMRaw(values: shape.dropFirst().map { kind in
+            switch kind {
+            case UInt8(ascii: "d"): d += 1; return .number(f[d - 1])
+            case UInt8(ascii: "p"): d += 2; return .pair(f[d - 2], f[d - 1])
+            default: i += 1; return .whole(whole[i - 1])
+            }
+        }))
+        guard shape[0] == UInt8(ascii: "d") || shape[0] == UInt8(ascii: "p") else { return _raw(result) }
+        switch result {
+        case let p as CGPoint: (f[0], f[1]) = (p.x, p.y)
+        case let s as CGSize: (f[0], f[1]) = (s.width, s.height)
+        case let n as CGFloat: f[0] = n
+        case let n as Double: f[0] = n
+        default: break
+        }
+        return 0
+    }
 }
 nonisolated(unsafe) private var descriptions: [ObjectIdentifier: (AnyObject) -> Any?] = [:]
 nonisolated(unsafe) private var describing: Set<ObjectIdentifier> = []
@@ -38,10 +69,13 @@ public func _simExtend<T: _SIMObject>(_ type: T.Type, _ name: String, _ f: @esca
     let f = unsafeBitCast(f, to: ((T, _SIMRaw) -> Any?).self), run: (AnyObject, _SIMRaw) -> Any? = { f($0 as! T, $1) }
     if name == "description" { descriptions[ObjectIdentifier(type)] = { run($0, _SIMRaw(values: [])) }; return }
     guard let s = _classes.selector(name, of: type) else { return print("tapsim: the override of \(name) in an extension of \(type) is not used, because that method doesn't exist here") }
-    so_extend(_classes.objc(for: type), s, { context, o, a, b in
+    let c = _classes.objc(for: type)
+    guard let shape = so_shape(c, s) else { return print("tapsim: the override of \(name) in an extension of \(type) is not used, because a method with such arguments can't be replaced from an extension here") }
+    defer { free(shape) }
+    so_extend(c, s, { context, o, a, b, f in
         guard let o = _fromAny(o) as AnyObject? else { return 0 }
-        return _raw(Unmanaged<_Extension>.fromOpaque(context).takeUnretainedValue().run(o, _SIMRaw(values: [a, b])))
-    }, Unmanaged.passRetained(_Extension(run)).toOpaque())
+        return Unmanaged<_Extension>.fromOpaque(context).takeUnretainedValue().call(o, [a, b], f)
+    }, Unmanaged.passRetained(_Extension([UInt8](UnsafeBufferPointer(start: UnsafeRawPointer(shape).assumingMemoryBound(to: UInt8.self), count: strlen(shape))), run)).toOpaque())
 }
 /// What an extension of the class, or of one above it, gives as the description.
 func _ownDescription(_ o: _SIMObject) -> String? {

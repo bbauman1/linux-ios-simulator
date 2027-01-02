@@ -421,6 +421,11 @@ final class _Classes: @unchecked Sendable {
         types[c] = t
         add(to: c, t)
         so_add_method(c, so_sel("init"), unsafeBitCast(_boxInit, to: _P.self), "@@:", nil)
+        if parent == so_class("NSObject")!, t is NSObject.Type {
+            so_add_method(c, so_sel("isEqual:"), unsafeBitCast(_boxEqual, to: _P.self), "B@:@", nil)
+            so_add_method(c, so_sel("hash"), unsafeBitCast(_boxHash, to: _P.self), "Q@:", nil)
+        }
+        if t is any NSCopying.Type { so_add_method(c, so_sel("copyWithZone:"), unsafeBitCast(_copyThunk, to: _P.self), "@24@0:8^{_NSZone=}16", nil) }
         so_peer_ready(c)
         return c
     }
@@ -457,6 +462,14 @@ private let _boxInit: @convention(c) (_P, _P) -> _P? = { p, _ in
     _classes.adopt(p, o)
     return Unmanaged.passRetained(o).toOpaque() == so_swift(p) ? p : nil
 }
+
+/// An app's NSObject class says itself which of its objects are equal.
+private let _boxEqual: @convention(c) (_P, _P, _P?) -> Bool = { p, _, other in
+    if p == other { return true }
+    guard let other, let o = _live(p) as? NSObject else { return false }
+    return o.isEqual(_fromAny(other))
+}
+private let _boxHash: @convention(c) (_P, _P) -> UInt = { p, _ in (_live(p) as? NSObject).map { UInt(bitPattern: $0.hash) } ?? UInt(bitPattern: p) }
 
 /// The Objective-C object for any Swift object.
 func _object(_ o: AnyObject) -> _P { (o as? _SIMObject)?._p ?? (o is NSNull ? so_null() : _classes.box(o)) }

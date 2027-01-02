@@ -74,6 +74,7 @@
 
 @implementation UITextSearchingFindSession { SIMFinds *_finds; NSArray<SIMFound *> *_found; NSInteger _at; BOOL _fresh; }
 - (instancetype)initWithSearchableObject:(id<UITextSearching>)o { if ((self = [super init])) { _searchableObject = o; _at = NSNotFound; } return self; }
++ (NSArray *)simRangesOf:(id<UITextSearchAggregator>)a { return a.allFoundRanges.array; }
 - (NSInteger)resultCount { return (NSInteger)_found.count; }
 - (NSInteger)highlightedResultIndex { return _at; }
 - (BOOL)supportsReplacement { return [_searchableObject respondsToSelector:@selector(supportsTextReplacement)] && _searchableObject.supportsTextReplacement; }

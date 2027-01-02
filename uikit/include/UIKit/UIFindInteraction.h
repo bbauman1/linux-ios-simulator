@@ -16,14 +16,15 @@ typedef id<NSCopying> UITextSearchDocumentIdentifier;
 @property(nonatomic, readonly) NSStringCompareOptions stringCompareOptions;
 @end
 /// Collects what a search finds. May be called from any thread.
-@protocol UITextSearchAggregator <NSObject>
+// Swift has its own forms of these two, with a type for the documents: uikit-bridge/Sources/UIKit/TextSearching.swift.
+NS_SWIFT_NAME(SIMTextSearchAggregator) @protocol UITextSearchAggregator <NSObject>
 @property(nonatomic, readonly, copy) NSOrderedSet<UITextRange *> *allFoundRanges;
 - (void)foundRange:(UITextRange *)range forSearchString:(NSString *)string inDocument:(nullable UITextSearchDocumentIdentifier)document NS_SWIFT_NAME(foundRange(_:searchString:document:));
 - (void)invalidateFoundRange:(UITextRange *)range inDocument:(nullable UITextSearchDocumentIdentifier)document NS_SWIFT_NAME(invalidateFoundRange(_:document:));
 - (void)finishedSearching;
 - (void)invalidate;
 @end
-@protocol UITextSearching <NSObject>
+NS_SWIFT_NAME(SIMTextSearching) @protocol UITextSearching <NSObject>
 @property(nullable, nonatomic, readonly) UITextRange *selectedTextRange;
 - (NSComparisonResult)compareFoundRange:(UITextRange *)foundRange toRange:(UITextRange *)toRange inDocument:(nullable UITextSearchDocumentIdentifier)document NS_SWIFT_NAME(compare(_:toRange:document:));
 - (void)performTextSearchWithQueryString:(NSString *)string usingOptions:(UITextSearchOptions *)options resultAggregator:(id<UITextSearchAggregator>)aggregator NS_SWIFT_NAME(performTextSearch(queryString:options:resultAggregator:));
@@ -36,7 +37,7 @@ typedef id<NSCopying> UITextSearchDocumentIdentifier;
 - (void)replaceAllOccurrencesOfQueryString:(NSString *)queryString usingOptions:(UITextSearchOptions *)options withText:(NSString *)replacementText NS_SWIFT_NAME(replaceAll(queryString:options:withText:));
 - (void)willHighlightFoundTextRange:(UITextRange *)range inDocument:(nullable UITextSearchDocumentIdentifier)document NS_SWIFT_NAME(willHighlight(foundTextRange:document:));
 - (void)scrollRangeToVisible:(UITextRange *)range inDocument:(nullable UITextSearchDocumentIdentifier)document;
-@property(nullable, nonatomic, readonly) UITextSearchDocumentIdentifier selectedTextSearchDocument;
+@property(nullable, nonatomic, readonly) UITextSearchDocumentIdentifier selectedTextSearchDocument NS_SWIFT_NAME(simSelectedDocument);
 - (NSComparisonResult)compareOrderFromDocument:(UITextSearchDocumentIdentifier)fromDocument toDocument:(UITextSearchDocumentIdentifier)toDocument NS_SWIFT_NAME(compare(document:toDocument:));
 @end
 
@@ -53,8 +54,11 @@ typedef NS_ENUM(NSInteger, UIFindSessionSearchResultDisplayStyle) { UIFindSessio
 - (void)invalidateFoundResults;
 @end
 @interface UITextSearchingFindSession : UIFindSession
-- (instancetype)initWithSearchableObject:(id<UITextSearching>)searchableObject;
-@property(nullable, nonatomic, readonly, weak) id<UITextSearching> searchableObject;
+- (instancetype)initWithSearchableObject:(id<UITextSearching>)searchableObject NS_SWIFT_NAME(init(simSearched:));
+@property(nullable, nonatomic, readonly, weak) id<UITextSearching> searchableObject NS_SWIFT_NAME(simSearched);
+/// Kept as long as the session: what stands between it and a Swift object that it searches in.
+@property(nullable, nonatomic, strong) id<UITextSearching> simKept;
++ (NSArray<UITextRange *> *)simRangesOf:(id<UITextSearchAggregator>)aggregator NS_SWIFT_NAME(simRanges(of:));
 @end
 
 @protocol UIFindInteractionDelegate <NSObject>

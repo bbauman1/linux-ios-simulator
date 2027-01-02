@@ -1,3 +1,4 @@
+import PencilKit
 import UIKit
 
 // Objective-C lets a class override what an extension adds with @objc, and Swift on Linux doesn't. simrewrite makes it work.
@@ -43,6 +44,17 @@ extension Notebook {
     convenience init(usingTextLayoutManager: Bool) { self.init(frame: CGRect(x: 0, y: 0, width: 5, height: 5), textContainer: nil); isOwn = true }
 }
 
+// With points and sizes: a larger area for touches, as many apps have it, and sizes that come back
+extension UISwitch {
+    override open func point(inside point: CGPoint, with event: UIEvent?) -> Bool { bounds.insetBy(dx: -20, dy: -20).contains(point) || super.point(inside: point, with: event) }
+    override open func sizeThatFits(_ size: CGSize) -> CGSize { let own = super.sizeThatFits(size); return CGSize(width: own.width + 1000, height: size.height) }
+}
+extension UIProgressView {
+    override open func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? { point.x == 7 && point.y == 9 ? self : nil }
+}
+extension PKCanvasView { override open func point(inside point: CGPoint, with event: UIEvent?) -> Bool { point.x > 5 && super.point(inside: point, with: event) } }
+
+final class Page: UIView {}
 @main struct Test {
     @MainActor static func main() {
         let base = Base(), below = Below(), other = Other(), all: [UIViewController] = [base, below, other]
@@ -58,6 +70,12 @@ extension Notebook {
         let helper = Second(), third = Third(), space = Space(), wake = Selector(("awakeFromNib"))
         for o in [helper, third, space] as [NSObject] { o.perform(wake) }
         precondition(helper.woken == 11 && third.woken == 1 && space.woken == 1, "\(helper.woken) \(third.woken) \(space.woken)")
+        let toggle: UIView = UISwitch(), bar: UIView = UIProgressView(frame: CGRect(x: 0, y: 0, width: 50, height: 50)), canvas: UIView = PKCanvasView(frame: CGRect(x: 0, y: 0, width: 50, height: 50))
+        precondition(toggle.point(inside: CGPoint(x: -19, y: -3), with: nil) && !toggle.point(inside: CGPoint(x: -21, y: 0), with: nil))
+        let fits = toggle.sizeThatFits(CGSize(width: 1, height: 77)); precondition(fits.width > 1000 && fits.width < 1100 && fits.height == 77, "\(fits)")
+        precondition(bar.hitTest(CGPoint(x: 7, y: 9), with: nil) === bar && bar.hitTest(CGPoint(x: 9, y: 7), with: nil) == nil)
+        let page = Page(frame: CGRect(x: 0, y: 0, width: 100, height: 100)); page.addSubview(canvas)  // as touches ask it: canvas is a class written in Swift
+        precondition(page.hitTest(CGPoint(x: 2, y: 2), with: nil) === page && page.hitTest(CGPoint(x: 9, y: 2), with: nil) !== page && page.hitTest(CGPoint(x: 90, y: 2), with: nil) === page)
         let someone: UITextFieldDelegate = typing
         precondition(someone.isKind(of: Typing.self) && !someone.isKind(of: Helper.self))
         precondition((Locale(identifier: "en_US") as NSLocale).localizedString(forCountryCode: "BR") == "Brazil")

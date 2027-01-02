@@ -1773,7 +1773,8 @@ for (f, text, tree, c) in try spread(files, { f in
         all[name] = m
     }
 }
-(frameworkNames, ownNames) = (Set(framework.keys), declared)
+// Besides UIKit's own, classes that our other frameworks make in Swift from UIKit's. Apps override their methods in extensions too.
+(frameworkNames, ownNames) = (Set(framework.keys).union(["PKCanvasView", "MKMapView", "MKAnnotationView", "MTKView", "SKView", "SCNView", "ARView", "ARSCNView", "WKWebView", "PDFView", "AVPlayerViewController"]), declared)
 if onlyCasts {
     for case let (f, copy)? in try spread(parsed, { (f, bytes, tree, _) -> (String, String)? in
         let v = FontCasts(tree)
