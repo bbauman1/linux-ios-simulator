@@ -2079,6 +2079,9 @@ struct TabLabel: View {
                         if let title = children.first(where: { !$0.traits.isImage }) { title.padding(.top, usesGlass ? 39 + 1 / 3 : 36) }
                     }
                 }
+            } else if !iconOnly, !isLow, children.count == 1, let title = children.first, title.traits.textLeading != nil {
+                // A title keeps its place below the picture that isn't there.
+                title.padding(.top, usesGlass ? 39 + 1 / 3 : 36)
             } else { ZStack(alignment: iconOnly ? .center : .top) { ForEach(children) { $0 } } }
         }
         .environment(\.isTabLabel, true).font(iconOnly ? .system(size: 18, weight: .medium) : isLow ? .system(size: 13) : .system(size: 10, weight: .medium))

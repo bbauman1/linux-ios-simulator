@@ -31,6 +31,50 @@ import Testing
         for _ in 0..<200 where seen.count < 4 { try await Task.sleep(for: .milliseconds(5)); host.update() }
         #expect(seen == [0, 1, 2, 0])
     }
+    private struct Falling: View {
+        let index: Int, grows: Bool
+        @State private var isDown = false
+        var body: some View {
+            Rectangle().fill(.red).frame(width: 10, height: grows && isDown ? 20 : 10).offset(x: isDown ? 100 : 0)
+                .onAppear { withAnimation(.linear(duration: 1).delay(Double(index) * 0.1)) { isDown = true } }
+        }
+    }
+    private func starts(_ count: Int, grows: Bool) -> (host: ViewHost, animator: Animator) {
+        let h = host(300, 600, VStack(spacing: 0) { ForEach(0..<count, id: \.self) { Falling(index: $0, grows: grows) } }), animator = Animator()
+        animator.update(h.render(), animation: h.animation, at: 0)
+        return (h, animator)
+    }
+    /// Views that start one after the other need one layout, and each moves with its own delay.
+    @Test func staggeredStartsShareALayout() {
+        let (h, animator) = starts(30, grows: false)
+        #expect(h.layoutCount <= 3)
+        func places(_ time: Double) -> [CGFloat] { shapes(animator.frame(at: time)).sorted { $0.minY < $1.minY }.map(\.minX) }
+        let (start, later, end) = (places(0), places(1), places(5))
+        #expect(start.count == 30 && Set(start).count == 1)
+        for index in 0..<30 { #expect(abs(later[index] - start[index] - max(0, 100 - 10 * Double(index))) < 0.01 && abs(end[index] - start[index] - 100) < 0.01) }
+    }
+    /// What moves others is still laid out for each animation.
+    @Test func growingViewsAreLaidOutOneByOne() {
+        #expect(starts(5, grows: true).host.layoutCount >= 5)
+    }
+    @Test func aSecondChangeOfAViewThatStartsApartCounts() {
+        struct Part: View {
+            let index: Int
+            @State private var x = 0.0
+            @State private var y = 0.0
+            var body: some View {
+                Rectangle().fill(.red).frame(width: 10, height: 10).offset(x: x, y: y).onAppear {
+                    withAnimation(.linear(duration: 1)) { x = 100 }
+                    withAnimation(.linear(duration: 2)) { y = 100 }
+                }
+            }
+        }
+        let h = host(300, 300, HStack(spacing: 0) { Part(index: 0); Part(index: 1) }), animator = Animator()
+        animator.update(h.render(), animation: h.animation, at: 0)
+        let (start, later) = (shapes(animator.frame(at: 0)), shapes(animator.frame(at: 1)))
+        #expect(start.count == 2)
+        for (a, b) in zip(start, later) { #expect(abs(b.minX - a.minX - 100) < 0.01 && abs(b.minY - a.minY - 50) < 0.01) }
+    }
     private struct Tabs: View {
         @State var isRight = false
         @Namespace var space
