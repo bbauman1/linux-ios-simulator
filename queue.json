@@ -95,6 +95,14 @@
    "title": "Layout in the order of iOS, and wheels and segmented controls as measured",
    "body": "Views are laid out in iOS's order, and wheels and segmented controls follow what was measured on Apple's simulator.\n\n- **Layout order.** A view comes first, then its subviews from last to first. What gets marked on the way waits for the next round. Branches with nothing to lay out are skipped. The second pass that iOS 18.0 makes over new trees is left out.\n- **Collection views.** Sizes that a flow layout sets in its own `prepareLayout` count at once.\n- **Paths and colors.** `UIBezierPath.CGPath` and `UIColor.CGColor` stay valid after the object that made them is gone.\n- **Wheels.** A thrown wheel coasts to its row like a scroll view. A slow one goes to the nearest row. Apple's recording shows 64 points a second as slow; the limit of 100 is a guess.\n- **Segmented controls.** Segments have Apple's widths, unselected titles are regular on iOS 18, and shortened titles stay 6 points from the edges.\n- **Objective-C compiler.** Old Swift 4 names of UIKit work there too.\n- **Tests.** Two tests that had stopped being called run again.\n\nFSCalendar's Swift example opens all five pages and shows the right month.\n\nChecked: all Objective-C tests. The Swift UIKit tests last ran in full before the changes to wheels and segments. The test apps with wheels or segments are as close to Apple's iOS 18 pictures as before, or closer.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
    "since": 1798850571.9025095
+  },
+  {
+   "pr": 1000250,
+   "branch": "apps/untried-swiftui-4",
+   "sha": "2f788b2074fc899f0dd32624a1a0cc10240ddb16",
+   "title": "Decimal rounding, parts of a second and other last gaps of two apps with Objective-C",
+   "body": "The last gaps of two apps with Objective-C packages, found by building them unedited.\n\n- With the Objective-C compiler, `NSDecimalRound`, `NSDecimalAdd` and the other C functions take a `Decimal`, `NSDecimalNumber.CalculationError` has Apple's name, and `raising(toThePower:)` too. They are written anew, because GNUstep's use its own structure and round 15 to 0 in tens with `.bankers`.\n- `UnitDuration.milliseconds`, `microseconds`, `nanoseconds` and `picoseconds` with that compiler\n- `CAFrameRateRange(minimum:maximum:__preferred:)`\n- The environment's `_lineHeightMultiple` moves lines apart. Below 1 it changes nothing, since lines can't move closer together yet.\n\nChecked: the SwiftUI tests, and `interop_names` with the Objective-C compiler, which has new checks for all four ways of rounding.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
+   "since": 1798850877.3511665
   }
  ],
  "refused": {
@@ -120,8 +128,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798850878.2666647,
-  "beat": 1798850878.2666647
+  "since": 1798850880.3811643,
+  "beat": 1798850880.3811646
  },
  "limit": 8,
  "runs": [
@@ -433,7 +441,7 @@
   1000239,
   1000237
  ],
- "last": 1000249,
+ "last": 1000250,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
