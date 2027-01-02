@@ -114,7 +114,9 @@
    "sha": "458ea61549d4ad70b745b57f35384deea1fec0ae",
    "title": "Grays on materials keep the color below, large titles beside buttons, prominent tabs, sharper 3D charts",
    "body": "Liquid Glass and materials, fitted to new captures of iOS 27.2 and 18.0 (test app 14: grays-on-materials, texts-on-materials, light-tints, inline-large, prominent-tab).\n\n- Gray shapes, text and symbols on materials (`.secondary`, `.tertiary`, `.primary.opacity(x)`, ...) keep the color below them. Within 5 levels of 255 over white, black, red, blue and yellow; they were up to 45 off. The same on iOS 18 and 27.\n- Prominent buttons in bars have black labels on light tints. Pastel and gray tints on glass are closer, and turned-off buttons too.\n- `.toolbarTitleDisplayMode(.inlineLarge)`: the large title stands beside the buttons and becomes small and centered when the page scrolls.\n- `Tab(role: .prominent)` has a round button of its own beside the bar.\n- The status bar also looks at the page right of its icons.\n- 3D charts stay sharp while they are turned. Gradients, gray texts on glass and texts with dates draw faster, so long lists scroll with 60 pictures a second.\n\nTests: renderer, SwiftUI, UIKit and Charts suites pass.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
-   "since": 1798891164.2195861
+   "since": 1798891164.2195861,
+   "ok": "458ea61549d4ad70b745b57f35384deea1fec0ae",
+   "on": "8065c544ce115a327b4542fd45e14edaf983e9f0"
   },
   {
    "pr": 1000410,
@@ -174,23 +176,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798892171.1019933,
-  "beat": 1798892171.1019936
+  "since": 1798892173.9319494,
+  "beat": 1798892173.9319494
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "e3105086",
-   "kind": "check",
-   "prs": [
-    1000409
-   ],
-   "shas": [
-    "458ea61549d4ad70b745b57f35384deea1fec0ae"
-   ],
-   "since": 1798891178.2706218,
-   "beat": 1798892155.4301639
-  },
   {
    "by": "b7e14176",
    "kind": "check",
