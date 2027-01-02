@@ -281,6 +281,7 @@ open class MLModel: NSObject, @unchecked Sendable {
 
     /// `url` is a compiled model. Here that is a folder with the model file as it was, or what Xcode has made of an ML Program.
     public init(contentsOf url: URL, configuration: MLModelConfiguration) throws {
+        _ = Self.filter
         self.configuration = configuration
         if let data = Self.specification(in: url), case let bytes = try applied(configuration.parameters ?? [:], to: [UInt8](data)) {
             let m = try Message(bytes[...]); source = m.has(502) ? nil : bytes; runner = try Runner(m, weights: weights(in: url), function: configuration.functionName)

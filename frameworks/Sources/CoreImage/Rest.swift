@@ -69,13 +69,7 @@ extension CIFilter {
   public convenience init!(imageData: Data!, options: [CIRAWFilterOption : Any]!) { self.init() }
   public convenience init!(imageURL: URL!, options: [CIRAWFilterOption : Any]!) { self.init() }
   public convenience init!(cvPixelBuffer: CVPixelBuffer!, properties: [AnyHashable : Any]!, options: [CIRAWFilterOption : Any]!) { self.init() }
-  public static func coreMLModel() -> any CIFilter & CICoreMLModel { _missing("coreMLModel") }
-  public static func personSegmentation() -> any CIFilter & CIPersonSegmentation { _missing("personSegmentation") }
-  public static func saliencyMap() -> any CIFilter & CISaliencyMap { _missing("saliencyMap") }
-  public static func registerName(_ a: String, constructor: any CIFilterConstructor, classAttributes: [String : Any]) { _idle() }
   public func apply(_ a: CIKernel, arguments: [Any]? = nil, options: [String : Any]? = nil) -> CIImage? { _idle(); return nil }
-  public static func localizedName(forFilterName: String) -> String? { _idle(); return nil }
-  public static func localizedName(forCategory: String) -> String { _idle(); return "" }
   public static func localizedReferenceDocumentation(forFilterName: String) -> URL? { _idle(); return nil }
   public static func serializedXMP(from: [CIFilter], inputImageExtent: CGRect) -> Data? { _idle(); return nil }
   public static func filterArray(fromSerializedXMP: Data, inputImageExtent: CGRect, error: UnsafeMutablePointer<NSError?>? = nil) -> [CIFilter] { _idle(); return [] }
@@ -86,30 +80,6 @@ extension CIFilterProtocol {
 }
 extension CIPhotoEffect {
   public var extrapolate: Bool { false }
-}
-public protocol CICoreMLModel: CIFilterProtocol {
-  var headIndex: Float { get }
-  var inputImage: CIImage? { get }
-  var softmaxNormalization: Bool { get }
-}
-extension CICoreMLModel {
-  public var headIndex: Float { 0 }
-  public var inputImage: CIImage? { nil }
-  public var softmaxNormalization: Bool { false }
-}
-public protocol CIPersonSegmentation: CIFilterProtocol {
-  var inputImage: CIImage? { get }
-  var qualityLevel: Int { get }
-}
-extension CIPersonSegmentation {
-  public var inputImage: CIImage? { nil }
-  public var qualityLevel: Int { 0 }
-}
-public protocol CISaliencyMap: CIFilterProtocol {
-  var inputImage: CIImage? { get }
-}
-extension CISaliencyMap {
-  public var inputImage: CIImage? { nil }
 }
 public struct CIDynamicRangeOption: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String

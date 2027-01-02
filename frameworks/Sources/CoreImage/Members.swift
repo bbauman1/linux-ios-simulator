@@ -61,7 +61,6 @@ extension CIImageOption {
 }
 extension CIFilter {
   public var isEnabled: Bool { get { _simKept(self, "isEnabled") ?? false } set { _simKeep(self, "isEnabled", newValue) } }
-  public static func localizedDescription(forFilterName: String) -> String? { nil }
 }
 extension CIRAWFilter {
   @discardableResult public func downloadResources(timeout: TimeInterval, completionHandler: @escaping ((any Error)?) -> Void) -> Progress { completionHandler(_unavailable()); return Progress(totalUnitCount: 0) }
