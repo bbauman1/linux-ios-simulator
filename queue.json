@@ -118,6 +118,14 @@
    "title": "The merge test also builds SwiftUI for apps with Objective-C",
    "body": "Shared SwiftUI and Charts code broke the build for apps with Objective-C twice, and the test before a merge didn't notice, because setup and the test apps use stock Swift. The check with the other compiler now also builds SwiftUI, Charts and what joins them to UIKit and Core Data. It takes 210 s, was 132, and runs beside the test apps.\n\n- Tried: passes with the current code, and with a mistake put into a SwiftUI file it names the file and the line.",
    "since": 1798855292.2496593
+  },
+  {
+   "pr": 1000261,
+   "branch": "swiftui/merge",
+   "sha": "c74d346b77ddef6c7a7141507f3878db41fda242",
+   "title": "Lists slide into editing, geometryGroup works, and apps with Objective-C tell their buttons apart",
+   "body": "Lists in editing mode, `geometryGroup()` and the start of an app as on iOS, and two faults in apps with Objective-C.\n\n- When a list starts editing, its content, the delete buttons and the handles slide in together in 0.3 seconds, as in the recording from Apple's simulator. Before, the buttons faded in place while the text ran over them.\n- `geometryGroup()` did nothing. Now the contents of a view move with it as one.\n- On iOS 18 the tasks of the first page start before the scene becomes active.\n- Apps with Objective-C: every button and text made with SwiftUI was listed as \"genericElement\" in the accessibility tree, because UIView's own answer was found instead of ours.\n- Apps with Objective-C: `MachO` is a library now and not only a list of names, so packages that walk through its structures link, such as Composable Architecture.",
+   "since": 1798855602.8249743
   }
  ],
  "refused": {
@@ -143,8 +151,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798855596.360984,
-  "beat": 1798855596.360984
+  "since": 1798855605.4465628,
+  "beat": 1798855605.446563
  },
  "limit": 8,
  "runs": [
@@ -484,7 +492,7 @@
   1000254,
   1000250
  ],
- "last": 1000260,
+ "last": 1000261,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
