@@ -9,6 +9,8 @@ struct EmbeddedPlace {
     var visible: CGRect, outline: Path?
     /// How far bars and cutouts reach over it
     var covered: EdgeInsets?
+    /// How far bars that veil what scrolls under them reach over it
+    var veiled: VeiledEdges?
     /// The masks of the SwiftUI views around it, in the coordinates of the whole tree
     var masks: [RenderNode] = []
     /// The shadows of the SwiftUI views around it, the outermost first, and where each can be seen
@@ -49,9 +51,9 @@ extension RenderNode {
     }
     func places(of ids: Set<String>) -> [EmbeddedPlace] {
         var found: [EmbeddedPlace] = []
-        func visit(_ node: RenderNode, _ origin: CGPoint, _ opacity: Double, _ visible: CGRect, _ outline: Path?, _ shadows: [(effect: ShadowEffect, within: CGRect)], _ masks: [RenderNode], _ covered: EdgeInsets?) {
+        func visit(_ node: RenderNode, _ origin: CGPoint, _ opacity: Double, _ visible: CGRect, _ outline: Path?, _ shadows: [(effect: ShadowEffect, within: CGRect)], _ masks: [RenderNode], _ covered: EdgeInsets?, _ veiled: VeiledEdges?) {
             let frame = node.frame.offsetBy(dx: origin.x, dy: origin.y), opacity = opacity * node.opacity
-            let covered = node.coveredEdges ?? covered
+            let covered = node.coveredEdges ?? covered, veiled = node.veiledEdges ?? veiled
             var visible = visible, outline = outline, shadows = shadows, masks = masks
             if let mask = node.mask { masks.append(.group(id: node.id, frame: frame, mask)) }
             if let shadow = node.shadow { shadows.append((shadow, visible)) }
@@ -60,10 +62,10 @@ extension RenderNode {
                 visible = visible.intersection(box)
                 if clip != Path(clip.boundingRect) { outline = clip.offsetBy(dx: frame.minX, dy: frame.minY) }
             }
-            if let id = node.accessibility?.identifier, ids.contains(id) { found.append(EmbeddedPlace(id: id, frame: frame, opacity: opacity, visible: visible, outline: outline, covered: covered, masks: masks, shadows: shadows)) }
-            for child in node.children { visit(child, frame.origin, opacity, visible, outline, shadows, masks, covered) }
+            if let id = node.accessibility?.identifier, ids.contains(id) { found.append(EmbeddedPlace(id: id, frame: frame, opacity: opacity, visible: visible, outline: outline, covered: covered, veiled: veiled, masks: masks, shadows: shadows)) }
+            for child in node.children { visit(child, frame.origin, opacity, visible, outline, shadows, masks, covered, veiled) }
         }
-        visit(self, .zero, 1, .infinite, nil, [], [], nil)
+        visit(self, .zero, 1, .infinite, nil, [], [], nil, nil)
         // An outline around all of a view cuts nothing off, such as the one of a whole screen.
         for i in found.indices { if let outline = found[i].outline, outline.holds(found[i].frame) { found[i].outline = nil } }
         return found
@@ -83,6 +85,7 @@ private extension Path {
     var isRaised = false { didSet { if isRaised { traitOverrides.userInterfaceLevel = .elevated } else { traitOverrides.remove(UITraitUserInterfaceLevel.self) } } }
     /// SwiftUI's bars count for the view inside, which UIKit doesn't know of.
     private var covered: UIEdgeInsets?
+    private var veiled = UIEdgeInsets.zero
     /// Without bars, a view that is still sliding in from outside of the screen has at most the screen's own edges.
     override var safeAreaInsets: UIEdgeInsets {
         if let covered { return covered }
@@ -107,6 +110,9 @@ private extension Path {
         let inside = p.frame.offsetBy(dx: -area.minX, dy: -area.minY)
         if inner.superview !== self { addSubview(inner) }
         if inner.frame != inside { _simPlace(inner, inside) }
+        // Cut off at the top or the bottom, the edges of this view aren't those of the page.
+        let veils = p.veiled.map { UIEdgeInsets(top: max(0, $0.top - (area.minY - p.frame.minY)), left: $0.ownTop, bottom: max(0, $0.bottom - (p.frame.maxY - area.maxY)), right: 0) } ?? .zero
+        if veils != veiled { veiled = veils; _simVeilBars(self, top: veils.top, bottom: veils.bottom, own: veils.left) }
         // The view may have an alpha of its own.
         if inner.alpha != fadedAlpha { ownAlpha = inner.alpha }
         fadedAlpha = ownAlpha * p.opacity

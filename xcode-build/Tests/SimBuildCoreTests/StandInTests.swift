@@ -55,6 +55,31 @@ final class StandInTests: XCTestCase {
         }
         """
 
+    func testEnumsThatHeadersAnnounce() {
+        let enums = ForwardEnums.definitions(from: """
+            @objc public enum KitLevel : Swift.UInt {
+              @objc(kKitLevelNone) case none = 0
+              @objc(kKitLevelDebug) case debug = 3
+              case warning
+              public init?(rawValue: Swift.UInt)
+              public var rawValue: Swift.UInt {
+                get
+              }
+            }
+            @objc(KITMode) public enum Mode : Swift.Int {
+              case on
+            }
+            public enum Plain : Swift.Int {
+              case one
+            }
+            """, module: "Kit")
+        XCTAssertEqual(enums.keys.sorted(), ["KITMode", "KitLevel"])
+        XCTAssertTrue(enums["KitLevel"]!.hasSuffix(" KitLevel : NSUInteger { kKitLevelNone = 0, kKitLevelDebug = 3, KitLevelWarning = 4 };"), enums["KitLevel"]!)
+        XCTAssertTrue(enums["KITMode"]!.contains("language=\"Swift\", defined_in=\"Kit\""))
+        let header = "typedef NS_ENUM(NSUInteger,\n    KitLevel); // in Swift\ntypedef NS_ENUM(NSInteger, Other);\n- (void)set:(enum KitLevel)level;"
+        XCTAssertEqual(ForwardEnums.defined(in: header, enums), header.replacingOccurrences(of: "KitLevel);", with: "KitLevel); " + enums["KitLevel"]!))
+    }
+
     func testWhatHeadersAskFor() {
         let headers = """
             #define KIT_NO_INIT \\

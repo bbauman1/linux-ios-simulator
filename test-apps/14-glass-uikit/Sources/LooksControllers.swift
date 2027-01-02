@@ -1,3 +1,4 @@
+import SwiftUI
 import UIKit
 
 private func makeGlass(_ title: String, _ frame: CGRect, style: UIGlassEffect.Style = .regular, tint: UIColor? = nil, radius: CGFloat? = nil) -> UIVisualEffectView {
@@ -408,5 +409,52 @@ final class BarTintController: UINavigationController {
     override func viewIsAppearing(_ animated: Bool) {
         super.viewIsAppearing(animated)
         if place == "window" { view.window?.tintColor = .systemOrange }
+    }
+}
+
+/// A UIKit scroll view with SwiftUI's `safeAreaBar` above and below it, which hold UIKit glass.
+final class HostedBarsController: UIViewController {
+    private struct Scrolling: UIViewRepresentable {
+        let scroll: UIScrollView
+        func makeUIView(context: Context) -> UIScrollView { scroll }
+        func updateUIView(_ view: UIScrollView, context: Context) {}
+    }
+    private struct Glass: UIViewRepresentable {
+        let title: String
+        func makeUIView(context: Context) -> UIVisualEffectView { makeGlass(title, CGRect(x: 0, y: 0, width: 300, height: 44), style: .clear) }
+        func updateUIView(_ view: UIVisualEffectView, context: Context) {}
+    }
+    private struct Page: View {
+        let scroll: UIScrollView
+        var body: some View {
+            Scrolling(scroll: scroll).ignoresSafeArea()
+                .safeAreaBar(edge: .top) { Glass(title: "Above").frame(width: 300, height: 44).padding(8) }
+                .safeAreaBar(edge: .bottom) { Glass(title: "Below").frame(width: 300, height: 44).padding(8) }
+        }
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        title = "Bars"
+        view.backgroundColor = .systemBackground
+        let scroll = UIScrollView(), stack = UIStackView()
+        stack.axis = .vertical
+        for row in 0..<40 {
+            let label = UILabel()
+            label.text = "Row \(row) scrolls under both bars"
+            label.heightAnchor.constraint(equalToConstant: 44).isActive = true
+            stack.addArrangedSubview(label)
+        }
+        stack.frame = CGRect(x: 20, y: 0, width: 340, height: 40 * 44)
+        scroll.addSubview(stack)
+        scroll.contentSize = CGSize(width: 340, height: 40 * 44)
+        scroll.alwaysBounceVertical = true
+        let host = UIHostingController(rootView: Page(scroll: scroll))
+        addChild(host)
+        host.view.frame = view.bounds
+        host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(host.view)
+        host.didMove(toParent: self)
+        setContentScrollView(scroll, for: .top)
     }
 }
