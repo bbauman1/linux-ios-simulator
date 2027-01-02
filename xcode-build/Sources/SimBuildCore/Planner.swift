@@ -70,7 +70,7 @@ public final class Planner {
     private var pluginStamps: [String: [String]] = [:]
     private var headerImportsFound: [String: [String]] = [:]
     /// The modules that the headers in a folder of a package `@import`
-    private var headerModuleImports: [String: Set<String>] = [:]
+    private var headerModuleImports: [String: Set<String>] = [:], swiftImportsFound: [String: Set<String>] = [:]
     /// Targets that others depend on, such as an app with its unit tests.
     private var usedTargets: Set<String> = []
     private let notes: SourceNotes
@@ -491,7 +491,7 @@ public final class Planner {
             struct Overlay: Encodable { var version = 0; var roots: [[String: String]] }
             ownHeaders = ["-ivfsoverlay", try write(jsonText(Overlay(roots: files)) + "\n", layout.intermediates.appending(path: "own-headers.yaml"))]
         }
-        let sourceFlags = withoutUnusedModuleMaps(clangFlags + objcFlags, clang.map(\.path))
+        let sourceFlags = withoutUnusedModuleMaps(clangFlags + objcFlags, clang.map(\.path), swift: target.package == nil ? [key] + closure(of: key) : [])
         for source in clang {
             let isObjC = ["m", "mm"].contains(source.path.pathExtension)
             output.objects.append(try planClang(source, target, layout, host: key.host, flags: ownHeaders + sourceFlags + (isObjC ? bundleHeader : []),
@@ -1103,11 +1103,13 @@ public final class Planner {
 
     /// A module is compiled without what SIMFoundation.h brings, and headers written for Apple's Foundation miss Core Foundation's types
     /// then. So Objective-C reads the headers of a package as text, and as a module only when something says `@import`.
-    private func withoutUnusedModuleMaps(_ flags: [String], _ sources: [String]) -> [String] {
+    /// The header that Swift writes for a target says it too, for modules that its files import. It isn't written yet, so the files are read.
+    private func withoutUnusedModuleMaps(_ flags: [String], _ sources: [String], swift: [Key]) -> [String] {
         let option = "-fmodule-map-file="
         guard toolchain.objcInterop, flags.contains(where: { $0.hasPrefix(option) }) else { return flags }
         var used: Set<String> = []
         for path in sources { used.formUnion(moduleImports(path)) }
+        for key in swift { used.formUnion(swiftImports(key.id)) }
         for flag in flags where flag.hasPrefix("-I") {
             let folder = String(flag.dropFirst(2))
             guard folder.contains("/checkouts/") else { continue }
@@ -1121,6 +1123,15 @@ public final class Planner {
             let names = text.matches(of: #/\bmodule\s+"?([\w.]+)/#).map { String($0.1) }
             return names.isEmpty || names.contains(where: used.contains)
         }
+    }
+    private func swiftImports(_ id: String) -> Set<String> {
+        if let known = swiftImportsFound[id] { return known }
+        var found: Set<String> = []
+        for source in graph.targets[id]?.sources ?? [] where fileRole(source.path) == .swift {
+            for line in (readText(source.path) ?? "").split(separator: "\n") where line.contains("import ") { if let name = ImportReport.swiftImport(line) { found.insert(name) } }
+        }
+        swiftImportsFound[id] = found
+        return found
     }
     private func moduleImports(_ path: String) -> [String] {
         guard let text = readText(path), text.contains("@import") else { return [] }

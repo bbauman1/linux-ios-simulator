@@ -134,6 +134,28 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         #expect(arguments.contains("Inner.framework/Inner") == imports)
     }
 
+    /// The header that Swift writes for a target names the modules its files import, so Objective-C must find those. Others are left out.
+    @Test(arguments: [false, true]) func findsModulesThatSwiftImports(imports: Bool) throws {
+        let output = FileManager.default.temporaryDirectory.appendingPathComponent("modules-\(UUID().uuidString)").path
+        defer { try? FileManager.default.removeItem(atPath: output) }
+        try FileManager.default.createDirectory(atPath: output, withIntermediateDirectories: true)
+        for (file, text) in ["Use.m": "int a;", "Use.swift": imports ? "import Foundation\npublic import Logs\n" : "import Foundation\n",
+                             "logs.modulemap": "module Logs { export * }", "other.modulemap": "module Other { export * }"] {
+            try text.write(toFile: output + "/" + file, atomically: true, encoding: .utf8)
+        }
+        var toolchain = try Toolchain.load(folder.appendingPathComponent("../../examples/uikit-objc-toolchain.json").standardized.path)
+        toolchain.objcInterop = true
+        let load = LoadOptions(context: SettingsContext(configuration: "Debug"), locations: BuildLocations(root: output), toolchain: toolchain)
+        let graph = try Workspace.load(folder.appendingPathComponent("Fixtures/HelloObjC").path, options: load)
+        let app = try #require(graph.targets["HelloObjC/HelloObjC"])
+        app.settings.set("OTHER_CFLAGS", "-fmodule-map-file=\(output)/logs.modulemap -fmodule-map-file=\(output)/other.modulemap")
+        app.sources += [SourceFile(path: output + "/Use.m"), SourceFile(path: output + "/Use.swift")]
+        let plan = try Planner(graph: graph, load: load, options: PlanOptions(tool: "simbuild")).plan(targets: [app.id])
+        let compile = try #require(plan.tasks.first { $0.command.contains { $0.hasSuffix("/Use.m") } }).command
+        #expect(compile.contains("-fmodule-map-file=\(output)/logs.modulemap") == imports)
+        #expect(!compile.contains("-fmodule-map-file=\(output)/other.modulemap"))
+    }
+
     /// Xcode finds any header of the project by its name, and knows that a framework's header is the one it was copied from.
     @Test func findsHeadersAsXcodeDoes() throws {
         let output = FileManager.default.temporaryDirectory.appendingPathComponent("headers-\(UUID().uuidString)").path
