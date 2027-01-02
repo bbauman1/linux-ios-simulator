@@ -19,8 +19,12 @@ public macro AppEnum<T: AppSchemaEnum>(schema: T) = #externalMacro(module: "AppI
 @attached(extension, conformances: AppEnum, AssistantSchemaEnum, names: named(typeDisplayRepresentation))
 public macro AssistantEnum<T: AssistantSchemas.Enum>(schema: T) = #externalMacro(module: "AppIntentsMacros", type: "EnumMacro")
 
-extension AppUnionValue { public static var typeDisplayRepresentation: TypeDisplayRepresentation { TypeDisplayRepresentation(stringLiteral: String(describing: Self.self)) } }
 @attached(extension, conformances: AppUnionValue, names: named(Cases), named(_case)) public macro UnionValue() = #externalMacro(module: "AppIntentsMacros", type: "UnionMacro")
+
+extension AppUnionValue {
+  /// Apple's examples don't name the type of such an enumeration, so it goes by its own name.
+  public static var typeDisplayRepresentation: TypeDisplayRepresentation { TypeDisplayRepresentation(stringLiteral: "\(Self.self)") }
+}
 
 @attached(peer, names: prefixed(`$`)) public macro ComputedProperty() = #externalMacro(module: "AppIntentsMacros", type: "ComputedMacro")
 @attached(peer, names: prefixed(`$`)) public macro ComputedProperty(title: LocalizedStringResource? = nil, description: LocalizedStringResource? = nil, authenticationPolicy: IntentAuthenticationPolicy? = nil, visibility: IntentVisibility? = nil) = #externalMacro(module: "AppIntentsMacros", type: "ComputedMacro")

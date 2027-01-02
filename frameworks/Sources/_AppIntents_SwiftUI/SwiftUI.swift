@@ -1,8 +1,6 @@
 @_exported import AppIntents
 @_exported import SwiftUI
 
-/// Stands for a view of any type in the type of a result, so an intent can return different views.
-public enum _SnippetView {}
 extension IntentResult {
   public static func result<S: View>(view: S) -> Self where Self == IntentResultContainer<Never, Never, _SnippetView, Never> { Self(_value: nil, view: view) }
   public static func result<S: View>(dialog: IntentDialog, view: S) -> Self where Self == IntentResultContainer<Never, Never, _SnippetView, IntentDialog> { Self(_value: nil, dialog: dialog, view: view) }
