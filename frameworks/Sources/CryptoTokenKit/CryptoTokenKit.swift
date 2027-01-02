@@ -342,6 +342,8 @@ public struct TKError: CustomNSError, Hashable, Sendable {
   public static var invalidatedDeviceKey: TKError.Code { .invalidatedDeviceKey }
 }
 extension TKError { public enum Code: Int, Sendable {
+  /// `catch TKError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? TKError)?.code == code }
   case notImplemented
   case communicationError
   case corruptedData

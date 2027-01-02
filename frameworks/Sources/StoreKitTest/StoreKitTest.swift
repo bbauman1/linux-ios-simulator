@@ -22,6 +22,8 @@ public struct SKTestError: CustomNSError, Hashable, Sendable {
   public static var serviceUnavailable: SKTestError.Code { .serviceUnavailable }
 }
 extension SKTestError { public enum Code: Int, Sendable {
+  /// `catch SKTestError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? SKTestError)?.code == code }
   case fileNotFound
   case invalidAction
   case invalidProductIdentifier
@@ -115,6 +117,8 @@ public struct SKAdTestError: CustomNSError, Hashable, Sendable {
   public static var conflictingSource: SKAdTestError.Code { .conflictingSource }
 }
 extension SKAdTestError { public enum Code: Int, Sendable {
+  /// `catch SKAdTestError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? SKAdTestError)?.code == code }
   case missingSignature
   case signatureInvalidKey
   case signatureInvalidOrder
