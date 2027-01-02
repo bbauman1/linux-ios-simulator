@@ -153,8 +153,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798887793.7198908,
-  "beat": 1798887793.7198913
+  "since": 1798887813.1820056,
+  "beat": 1798887813.1820056
  },
  "limit": 8,
  "runs": [
@@ -181,22 +181,6 @@
    ],
    "since": 1798886803.844546,
    "beat": 1798887793.7198892
-  },
-  {
-   "by": "8db017a8",
-   "kind": "train",
-   "prs": [
-    1000382,
-    1000386,
-    1000349
-   ],
-   "shas": [
-    "e7cbf773b50d172135aba6cffb98dc025d2976d6",
-    "f30bffa5ef7573935ddb9371786013e14f37a27f",
-    "bc3b1a136e631f8285b8a13cf87f2943f74d1859"
-   ],
-   "since": 1798887465.1474783,
-   "beat": 1798887787.836044
   }
  ],
  "failed": [
@@ -217,6 +201,20 @@
    ],
    "onto": "bbb903104d1251c15f2d04f5da911951ccfa1074",
    "error": "Built renderer in 20 s\nBuilt simbuild in 158 s\nBuilt frameworks in 209 s\nBuilt swiftui in 90 s\nCould not build uikit. The end of /home/claude/onefix/.sim/merge/.sim/logs/uikit.log:\n 15 |     public func isEqual(to other: NSAttributedString) -> Bool { attributedSubstring(from: NSRange(location: 0, length: length)).isEqual(to: other) }\n    |                 `- note: 'isEqual(to:)' previously declared here\n 16 |     private var whole: NSRange { NSRange(location: 0, length: length) }\n 17 |     public func attributedSubstring(from r: NSRange) -> NSAttributedString { _attributed(_o).attributedSubstring(from: r) }\n    :\n 23 |         _attributed(_o).enumerateAttribute(name, in: r, options: options, using: block)\n 24 |     }\n 25 |     public func isEqual(to other: NSAttributedString) -> Bool { _attributed(_o).isEqual(to: other) }\n    |                 `- error: invalid redeclaration of 'isEqual(to:)'\n 26 |     public func beginEditing() { so_attributed_editing(_o, 1) }\n 27 |     public func endEditing() { so_attributed_editing(_o, 0) }\n/home/claude/onefix/.sim/merge/uikit-bridge/Sources/UIKit/TextStorage.swift:25:17: error: invalid redeclaration of 'isEqual(to:)'\n 13 |     public convenience init(attributedString: NSAttributedString) { self.init(); setAttributedString(attributedString) }\n 14 |     public var length: Int { so_attributed_length(_o) }\n 15 |     public func isEqual(to other: NSAttributedString) -> Bool { attributedSubstring(from: NSRange(location: 0, length: length)).isEqual(to: other) }\n    |                 `- note: 'isEqual(to:)' previously declared here\n 16 |     private var whole: NSRange { NSRange(location: 0, length: length) }\n 17 |     public func attributedSubstring(from r: NSRange) -> NSAttributedString { _attributed(_o).attributedSubstring(from: r) }\n    :\n 23 |         _attributed(_o).enumerateAttribute(name, in: r, options: options, using: block)\n 24 |     }\n 25 |     public func isEqual(to other: NSAttributedString) -> Bool { _attributed(_o).isEqual(to: other) }\n    |                 `- error: invalid redeclaration of 'isEqual(to:)'\n 26 |     public func beginEditing() { so_attributed_editing(_o, 1) }\n 27 |     public func endEditing() { so_attributed_editing(_o, 0) }\nThe first errors in it:\nerror: emit-module command failed with exit code 1 (use -v to see invocation)\n/home/claude/onefix/.sim/merge/uikit-bridge/Sources/UIKit/TextStorage.swift:25:17: error: invalid redeclaration of 'isEqual(to:)'"
+  },
+  {
+   "prs": [
+    1000382,
+    1000386,
+    1000349
+   ],
+   "shas": [
+    "e7cbf773b50d172135aba6cffb98dc025d2976d6",
+    "f30bffa5ef7573935ddb9371786013e14f37a27f",
+    "bc3b1a136e631f8285b8a13cf87f2943f74d1859"
+   ],
+   "onto": "dff7003c37ed68857ca4393879a9519cd5996d0a",
+   "error": "Built frameworks in 184 s\nBuilt swiftui in 94 s\nCould not build uikit. The end of /home/claude/onefix/.sim/merge/.sim/logs/uikit.log:\n    |                 `- note: 'isEqual(to:)' previously declared here\n 16 |     private var whole: NSRange { NSRange(location: 0, length: length) }\n 17 |     public func attributedSubstring(from r: NSRange) -> NSAttributedString { _attributed(_o).attributedSubstring(from: r) }\n    :\n 23 |         _attributed(_o).enumerateAttribute(name, in: r, options: options, using: block)\n 24 |     }\n 25 |     public func isEqual(to other: NSAttributedString) -> Bool { _attributed(_o).isEqual(to: other) }\n    |                 `- error: invalid redeclaration of 'isEqual(to:)'\n 26 |     public func beginEditing() { so_attributed_editing(_o, 1) }\n 27 |     public func endEditing() { so_attributed_editing(_o, 0) }\nerror: emit-module command failed with exit code 1 (use -v to see invocation)\n/home/claude/onefix/.sim/merge/uikit-bridge/Sources/UIKit/TextStorage.swift:25:17: error: invalid redeclaration of 'isEqual(to:)'\n 13 |     public convenience init(attributedString: NSAttributedString) { self.init(); setAttributedString(attributedString) }\n 14 |     public var length: Int { so_attributed_length(_o) }\n 15 |     public func isEqual(to other: NSAttributedString) -> Bool { attributedSubstring(from: NSRange(location: 0, length: length)).isEqual(to: other) }\n    |                 `- note: 'isEqual(to:)' previously declared here\n 16 |     private var whole: NSRange { NSRange(location: 0, length: length) }\n 17 |     public func attributedSubstring(from r: NSRange) -> NSAttributedString { _attributed(_o).attributedSubstring(from: r) }\n    :\n 23 |         _attributed(_o).enumerateAttribute(name, in: r, options: options, using: block)\n 24 |     }\n 25 |     public func isEqual(to other: NSAttributedString) -> Bool { _attributed(_o).isEqual(to: other) }\n    |                 `- error: invalid redeclaration of 'isEqual(to:)'\n 26 |     public func beginEditing() { so_attributed_editing(_o, 1) }\n 27 |     public func endEditing() { so_attributed_editing(_o, 0) }\nThe first errors in it:\n/home/claude/onefix/.sim/merge/uikit-bridge/Sources/UIKit/TextStorage.swift:25:17: error: invalid redeclaration of 'isEqual(to:)'\nerror: emit-module command failed with exit code 1 (use -v to see invocation)"
   }
  ],
  "landed": [
