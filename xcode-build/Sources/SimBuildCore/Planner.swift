@@ -1723,7 +1723,7 @@ public final class Planner {
     private func scriptRuns(_ phase: ScriptPhase, _ settings: SettingsScope) -> Bool {
         switch options.scripts {
         case .none: false
-        case .auto: MacTools.used(in: phase.script).isEmpty && !phase.outputPaths(settings).isEmpty
+        case .auto: MacTools.used(in: phase.script).isEmpty && (!phase.outputPaths(settings).isEmpty || phase.onlyCopies)
         default: true
         }
     }
@@ -1742,7 +1742,7 @@ public final class Planner {
             case .auto where !macTools.isEmpty:
                 diagnostics.warn("\(target.id): script '\(phase.name)' was not run; it uses \(macTools.joined(separator: ", "))")
                 continue
-            case .auto where outputs.isEmpty:
+            case .auto where outputs.isEmpty && !phase.onlyCopies:
                 diagnostics.warn("\(target.id): script '\(phase.name)' was not run; it does not say what it produces")
                 continue
             default: break
@@ -1763,14 +1763,16 @@ public final class Planner {
                     environment["SCRIPT_\(name)_FILE_LIST_\(number)"] = try write(paths.map { $0 + "\n" }.joined(), "\(base)-\(name.lowercased())-\(number).xcfilelist")
                 }
             }
-            let spec = try write(jsonText(ScriptSpec(shell: phase.shell, script: script, directory: root,
-                                                     environment: environment, outputs: outputs)) + "\n", base + ".json")
+            // Nobody asked for a script that we chose to run without a list of what it makes, so it can't stop the build.
+            let isExtra = outputs.isEmpty && options.scripts == .auto
+            let spec = try write(jsonText(ScriptSpec(shell: phase.shell, script: script, directory: root, environment: environment, outputs: outputs,
+                                                     extraInto: isExtra ? layout.wrapper ?? layout.products : nil)) + "\n", base + ".json")
             let stamp = base + ".stamp"
             // A script often comes last in a project though it makes one of the resources. Then the copying waits for it.
             let makesResource = after.contains { !(copiedFiles[$0] ?? []).isDisjoint(with: outputs) }
             add("Run script '\(phase.name)' for \(target.name)", tool("run-script", ["--spec", spec, "--stamp", stamp]),
                 inputs: inputs.filter { Files.exists($0) || claimedOutputs.contains($0) } + [script, spec] + (makesResource ? [] : stamps + after),
-                outputs: [stamp] + outputs, always: phase.alwaysOutOfDate)
+                outputs: [stamp] + outputs, always: phase.alwaysOutOfDate || isExtra)
             stamps.append(stamp)
         }
         return stamps

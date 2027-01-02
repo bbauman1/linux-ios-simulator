@@ -44,7 +44,7 @@ public enum XCConfigFile {
                 }
                 let name = String(line[line.index(after: open)..<close])
                 let candidates = [path.deletingLastPathComponent, projectDirectory].compactMap { $0 }
-                    .map { absolute(name, relativeTo: $0) }
+                    .map { Files.onDisk(absolute(name, relativeTo: $0)) }  // Macs ignore the case of names
                 if let found = candidates.first(where: { FileManager.default.fileExists(atPath: $0) }) {
                     read(found, projectDirectory: projectDirectory, stack: &stack, into: &table, diagnostics: diagnostics)
                 } else if !optional {

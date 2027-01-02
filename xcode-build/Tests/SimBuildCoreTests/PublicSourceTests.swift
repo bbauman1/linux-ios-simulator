@@ -28,6 +28,29 @@ import Testing
         #expect(PublicSource.parts(of: "Motion", address: "https://example.com/Motion.zip").isEmpty)
     }
 
+    @Test func findsTheProjectThatMakesAFramework() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("made-\(UUID().uuidString)").path, repository = folder + "/notes-ios"
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try Files.writeIfChanged("int one(void) { return 1; }", to: repository + "/One.m")
+        try Files.writeIfChanged("""
+            { objectVersion = 56; rootObject = P; objects = {
+            P = { isa = PBXProject; mainGroup = G; targets = (M, T); buildConfigurationList = L; };
+            G = { isa = PBXGroup; children = (F); sourceTree = "<group>"; }; F = { isa = PBXFileReference; path = One.m; lastKnownFileType = sourcecode.c.objc; sourceTree = "<group>"; };
+            B = { isa = PBXBuildFile; fileRef = F; }; S = { isa = PBXSourcesBuildPhase; files = (B); };
+            L = { isa = XCConfigurationList; buildConfigurations = (D); }; D = { isa = XCBuildConfiguration; name = Debug; buildSettings = { PRODUCT_NAME = Notes; }; };
+            X = { isa = XCConfigurationList; buildConfigurations = (Y); }; Y = { isa = XCBuildConfiguration; name = Debug; buildSettings = { SDKROOT = macosx; PRODUCT_NAME = Notes; }; };
+            M = { isa = PBXNativeTarget; name = NotesMac; productType = "com.apple.product-type.framework"; buildPhases = (S); buildConfigurationList = X; };
+            T = { isa = PBXNativeTarget; name = NotesPhone; productType = "com.apple.product-type.framework"; buildPhases = (S); buildConfigurationList = L; };
+            }; }
+            """, to: repository + "/Notes.xcodeproj/project.pbxproj")
+        func found(_ name: String, _ place: String) -> String? {
+            PackageLoader.projectTarget(name, address: "https://github.com/\(place)/releases/download/1.0/Notes.xcframework.zip", directory: repository, options: LoadOptions(locations: BuildLocations(root: folder)))?.name
+        }
+        #expect(found("Notes", "Someone/Notes-iOS") == "NotesPhone")
+        #expect(found("Other", "Someone/Notes-iOS") == nil)
+        #expect(found("Notes", "Someone/notes-binary") == nil)
+    }
+
     @Test func buildsGRDBWithItsEncryptedDatabase() throws {
         let parts = PublicSource.parts(of: "GRDB", address: "https://github.com/duckduckgo/GRDB.swift/releases/download/2.4.2/GRDB.xcframework.zip")
         #expect(parts.map(\.target) == ["SQLCipher", "GRDB"])

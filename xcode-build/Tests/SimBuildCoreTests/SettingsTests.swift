@@ -68,7 +68,7 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         defer { try? FileManager.default.removeItem(at: folder) }
         try "BASE = one // comment\nBOTH = base;\n".write(to: folder.appendingPathComponent("Base.xcconfig"), atomically: true, encoding: .utf8)
         try """
-        #include "Base.xcconfig"
+        #include "base.xcconfig"
         #include? "Missing.xcconfig"
         BOTH = top $(inherited)
         URL = https:/$()/example.com

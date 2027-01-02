@@ -280,7 +280,7 @@ the build. These modules are compiled whole after a change, because one file's r
 These are reported as warnings when a project uses them: generated Objective-C classes for Core Data,
 custom build rules, and binary-only frameworks.
 
-Script phases run only if they name their outputs and use nothing that is specific to macOS. `--scripts all` runs every
+Script phases run only if they name their outputs, or only copy files into the app, and use nothing that is specific to macOS. `--scripts all` runs every
 script and `--scripts none` runs none.
 
 An app is built without its widgets, other extensions and watch app, because the simulator can't start those.

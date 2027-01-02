@@ -703,10 +703,10 @@ final class PackageLoader {
             var made: [(targets: [[String: Any]], folder: String, manifest: [String: Any], part: PublicSource)] = []
             for part in PublicSource.parts(of: name, address: address) {
                 let folder = try part.repository.download(), manifest = try manifest(at: folder)
-                guard let targets = part.targets(in: manifest) else { return false }
+                guard let targets = part.targets(in: manifest) else { return addProject(of: name, address: address, identity: identity, directory: directory, reason: reason) }
                 made.append((targets, folder, manifest, part))
             }
-            guard !made.isEmpty else { return false }
+            guard !made.isEmpty else { return addProject(of: name, address: address, identity: identity, directory: directory, reason: reason) }
             for (targets, folder, manifest, part) in made {
                 for target in targets where graph.targets[targetID(identity, target["name"] as? String ?? "")] == nil {
                     addTarget(target, identity: identity, packageName: manifest["name"] as? String ?? identity, directory: folder, package: manifest,
@@ -722,6 +722,28 @@ final class PackageLoader {
             graph.diagnostics.warn("the source of '\(name)' could not be used: \(error)", path: directory)
             return false
         }
+    }
+
+    /// A package that only holds the compiled form of a framework is often the framework's own repository, with the Xcode project that makes it.
+    private func addProject(of name: String, address: String, identity: String, directory: String, reason: String) -> Bool {
+        guard let made = Self.projectTarget(name, address: address, directory: directory, options: options) else { return false }
+        let target = BuildTarget(id: targetID(identity, name), name: name, kind: .framework, container: made.container, settings: made.settings)
+        (target.sources, target.headers, target.projectHeaders, target.resources) = (made.sources, made.headers, made.projectHeaders, made.resources)
+        (target.copyPhases, target.systemFrameworks) = (made.copyPhases, made.systemFrameworks)
+        graph.add(target)
+        FileHandle.standardError.write(Data("note: package target '\(name)' is only available compiled (\(reason)), so it is built from \(made.container.lastPathComponent) in its own repository\n".utf8))
+        return true
+    }
+    /// The target for a framework in the projects beside a manifest, if the compiled form comes from a release of the same repository. It must need no others.
+    static func projectTarget(_ name: String, address: String, directory: String, options: LoadOptions) -> BuildTarget? {
+        guard let m = address.firstMatch(of: #/^https://github\.com/[\w.-]+/([\w.-]+)/releases/download//#), m.1.lowercased() == directory.lastPathComponent.lowercased() else { return nil }
+        for project in ((try? FileManager.default.contentsOfDirectory(atPath: directory)) ?? []).sorted() where project.pathExtension == "xcodeproj" {
+            let graph = BuildGraph(diagnostics: Diagnostics())
+            guard (try? XcodeProjectLoader(graph: graph, options: options).load(directory.appending(path: project))) != nil else { continue }
+            if let made = graph.allTargets.first(where: { $0.kind == .framework && $0.moduleName == name }),
+               made.dependencies.isEmpty, made.packageProducts.isEmpty, !made.sources.isEmpty { return made }
+        }
+        return nil
     }
 
     /// Compiled libraries that their makers also give out as source, in a repository with the same tags: its folder of sources by name.

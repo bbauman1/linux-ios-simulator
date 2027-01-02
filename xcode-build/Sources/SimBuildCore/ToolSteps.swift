@@ -12,6 +12,8 @@ struct ScriptSpec: Codable {
     var directory: String
     var environment: [String: String]
     var outputs: [String]
+    /// The app's folder, for a script that only copies files into it. When that fails, the build goes on.
+    var extraInto: String?
 }
 
 /// The steps that a build plan runs through `simbuild tool`.
@@ -279,8 +281,13 @@ public enum ToolSteps {
         for output in spec.outputs {
             try FileManager.default.createDirectory(atPath: output.deletingLastPathComponent, withIntermediateDirectories: true)
         }
+        if let app = spec.extraInto { try FileManager.default.createDirectory(atPath: app, withIntermediateDirectories: true) }
         try process.run()
         process.waitUntilExit()
+        if spec.extraInto != nil, process.terminationStatus != 0 {
+            print("warning: a script that copies files into the app ended with exit code \(process.terminationStatus)")
+            return try touch(stamp)
+        }
         // A generator that CocoaPods can't get for Linux, such as R.swift. Projects often keep the file that it made.
         if process.terminationStatus == 127, !spec.outputs.isEmpty, spec.outputs.allSatisfy(Files.exists) {
             print("warning: a script needs a program that is not here, so what it made before stays")
