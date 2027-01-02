@@ -148,6 +148,14 @@
    "title": "iPad: fixes from seven more apps, covers with a clear background and tabs in sheets",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9SiLJAcGa4xzzxkXwn6Qq6J)_\n\nThe fourth part of running open source iPad apps unedited.\n\n- **JavaScript:** apps can hand their own objects to scripts (`JSExport`), and a value passed from a script stays alive (Zavala).\n- **JSON:** the looser kind, JSON5, is read in apps with Objective-C too (legado).\n- **Text views:** a tap recognizer that shares its touches no longer stops a text view from being edited (Nextcloud Notes). An app hears about changes in a text view's storage (Neon Vision Editor, whose text was reset).\n- **Keyboard:** a bar above it that leaves its place to constraints is as wide as the keyboard.\n- **Bars:** a color for a navigation bar that has neither a title nor buttons doesn't make one appear.\n- **iPhone bars:** the main item of an editor's bar stands at the left edge on iOS 27.2, as in Apple's picture.\n- **Names:** more audio ports, and queries for Siri in modules that are on the main actor (Blankie).\n- **Sheets on iPad:** a tab bar inside a sheet is no longer cut off at the bottom, in SwiftUI and UIKit.\n- **Covers:** a full-screen cover with a clear background shows the page below it (Manicule's menus).\n- **Text fields:** the \"Paste\" menu closes with any touch beside it.\n- **Split views:** the sidebar button works when the app gives a constant for which columns show (ShoppingList).\n- **SharePlay:** the observer, the state and the sharing sheet have Apple's types, so that apps with them build (Softcover).\n\nApple's pictures, added here, confirm the colored bars and the clear covers on iPhones with iOS 18.0 and 27.2. Two things are still guesses, and the test app has pages for both: how far the tab bar stands from a sheet's edge, and the sidebar button with a constant.\n\nTests cover each of the changes in SwiftUI, UIKit and the frameworks.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6qwi5P7MAP5JYpK34N",
    "since": 1798901509.5988421
+  },
+  {
+   "pr": 1000450,
+   "branch": "apps/seventh",
+   "sha": "feb2aafa57727a70325a99f77ced538269df4d2a",
+   "title": "Untried apps: about 30 more open, faster vector math, and 75 more icon names",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95vVtcJjeHBU3dA7Jdg8QvL)_\n\nMore gaps that open source apps showed when built and opened unedited.\n\nBuilding\n- An expression that Swift gives up on as too long is tried once more with the compiler's earlier rules for choosing overloads. When two files need different rules, each gets its own\n- Long arithmetic on vectors compiles up to 40 times faster in files that import simd or Metal\n- Keys of string catalogs get the names that Xcode gives them (`SECURITY_TEXT` is `securityText`)\n- Scripts that need a program which is missing here, and only make resources, leave an empty file and a warning instead of stopping the build\n- `import MachO.dyld`, packages that bring a URLSession of their own for Linux, and plain C folders with an umbrella header\n- Metal shader files that have functions of the same name are linked together. Shaders of one name in two namespaces stay apart. Shaders that a build plugin compiles find headers in other folders\n- Packages that offer one library twice (Sentry), compiled libraries that build on each other (Vorbis and Ogg), and files that import Foundation only on Windows (ZIPFoundation)\n- Apps that look up C functions with Core Foundation's objects, or use a `UIFont` as a `CTFont`, get the compiler that knows Objective-C\n- A constant that hides a property of the same name in closures above it means the property there, as with Apple's newest compiler\n- Custom symbols whose weights share a shape\n\nNames\n- SwiftUI: pages of several views in a UIKit host lie below each other, `LabeledContent` outside the main actor, `Color.Resolved` in animations, `RectangleMark()` for a whole chart\n- Core Graphics: `CGAffineTransformComponents`. MapKit: shapes have a `coordinate` that apps can override\n- Darwin: network interfaces, Mach-O headers, a process's start time, comparing texts kept as bytes\n- Objective-C: MessageUI, `import VideoToolbox`, the list of WebKit's content rules, `Progress.userInfo` as a property, preferences in Core Foundation, the older names of writing directions, and `_` is free as a name\n- `NSMutableString(string:)` with an `NSString` in apps with Objective-C packages\n- App Intents entities in Spotlight, `UIPasteboard.DetectionPattern`, a Vision request's devices, the Watch's corner widget as an unavailable case\n- Copies of a Core Animation layer keep their contents, which Lottie needs\n- `#Preview` with one trait, heading levels in attributed text, previews and link details of shared items\n- Memory calls of the kernel (`vm_allocate`, `vm_remap`) are the same in C, Objective-C and Swift\n- simd: a number wins over one that isn't a number in `min`, `max` and `clamp`\n\nFixes\n- A background, overlay or `onGeometryChange` on several views at once applies to each view by itself. A page that read its scroll position that way never settled\n- Shaders whose parameter is a struct that names its own textures and samplers no longer draw black\n- Two tests no longer depend on a used folder or on the old order of colors in pictures\n- Short web pages stay clear of the navigation bar\n\nIcons\n- 2,633 names, with three sliders in `slider.horizontal.3`. Names that Apple does not have are gone\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r2GvZLYRi5JvbZWe6",
+   "since": 1798901535.6029284
   }
  ],
  "refused": {
@@ -180,8 +188,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798901535.544664,
-  "beat": 1798901535.544664
+  "since": 1798901539.7086604,
+  "beat": 1798901539.7086604
  },
  "limit": 8,
  "runs": [
@@ -499,7 +507,7 @@
   1000438,
   1000440
  ],
- "last": 1000449,
+ "last": 1000450,
  "pulls": {
   "1000108": 587,
   "1000115": 588,
