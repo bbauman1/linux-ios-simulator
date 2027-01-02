@@ -128,3 +128,5 @@ public typealias _File = UnsafeMutablePointer<FILE>
 public typealias fpos_t = Int64
 /// Opens a file only to watch it. Linux has no such mode, so it opens for reading.
 public let O_EVTONLY: Int32 = O_RDONLY
+/// RUSAGE_SELF has a type of its own on Linux.
+@discardableResult public func getrusage(_ who: __rusage_who, _ usage: UnsafeMutablePointer<rusage>!) -> Int32 { Glibc.getrusage(Int32(bitPattern: UInt32(truncatingIfNeeded: who.rawValue)), usage) }

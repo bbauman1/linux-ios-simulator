@@ -17,3 +17,5 @@ public let F_GETPATH = _GetPath()
 }
 
 extension extern_proc { public var p_starttime: timeval { get { p_un.__p_starttime } set { p_un.__p_starttime = newValue } } }
+/// RUSAGE_SELF has a type of its own on Linux.
+@discardableResult public func getrusage(_ who: __rusage_who, _ usage: UnsafeMutablePointer<rusage>!) -> Int32 { Glibc.getrusage(Int32(bitPattern: UInt32(truncatingIfNeeded: who.rawValue)), usage) }

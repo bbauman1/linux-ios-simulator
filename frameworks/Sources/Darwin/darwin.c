@@ -1,11 +1,14 @@
 #define _GNU_SOURCE
 #include <sys/xattr.h>
 #include "darwin/include/Darwin.h"
+#include <dirent.h>
 #include <limits.h>
+#include <pthread.h>
 #include <malloc.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <sys/resource.h>
 #include <sys/utsname.h>
 #include <unistd.h>
@@ -55,6 +58,20 @@ int timingsafe_bcmp(const void *one, const void *other, size_t count) {
   const volatile unsigned char *a = one, *b = other; unsigned char differs = 0;
   for (size_t i = 0; i < count; i++) differs |= a[i] ^ b[i];
   return differs != 0;
+}
+static size_t whole_pages(vm_size_t size) { return (size + vm_page_size - 1) / vm_page_size * vm_page_size; }
+kern_return_t vm_allocate(task_t task, vm_address_t *address, vm_size_t size, int flags) {
+  if (task != mach_task_self_ || !address) return KERN_INVALID_ARGUMENT;
+  if (!size) { *address = 0; return KERN_SUCCESS; }
+  bool anywhere = flags & VM_FLAGS_ANYWHERE;
+  void *memory = mmap(anywhere ? NULL : (void *)*address, whole_pages(size), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | (anywhere ? 0 : MAP_FIXED_NOREPLACE), -1, 0);
+  if (memory == MAP_FAILED) return KERN_NO_SPACE;
+  *address = (vm_address_t)memory; return KERN_SUCCESS;
+}
+kern_return_t vm_deallocate(task_t task, vm_address_t address, vm_size_t size) {
+  if (task != mach_task_self_) return KERN_INVALID_ARGUMENT;
+  vm_address_t start = address / vm_page_size * vm_page_size;
+  return !size || !munmap((void *)start, whole_pages(size + (address - start))) ? KERN_SUCCESS : KERN_INVALID_ADDRESS;
 }
 struct _malloc_zone_t { char unused; };
 malloc_zone_t *malloc_default_zone(void) { static malloc_zone_t zone; return &zone; }
@@ -452,4 +469,51 @@ int getsockopt(int file, int level, int option, void *value, socklen_t *size) {
   *(int *)value = !sigaction(SIGPIPE, NULL, &now) && !(now.sa_flags & SA_SIGINFO) && now.sa_handler == SIG_IGN;
   *size = sizeof(int);
   return 0;
+}
+
+// MARK: Threads
+kern_return_t task_threads(task_t task, thread_act_array_t *threads, mach_msg_type_number_t *count) {
+  if (task != mach_task_self_ || !threads || !count) return KERN_INVALID_ARGUMENT;
+  DIR *folder = opendir("/proc/self/task");
+  if (!folder) return KERN_FAILURE;
+  thread_act_t *found = NULL; size_t n = 0, room = 0;
+  for (struct dirent *entry; (entry = readdir(folder));) {
+    if (entry->d_name[0] < '0' || entry->d_name[0] > '9') continue;
+    if (n == room) { void *more = realloc(found, (room = room ? room * 2 : 64) * sizeof *found); if (!more) break; found = more; }
+    found[n++] = (thread_act_t)strtoul(entry->d_name, NULL, 10);
+  }
+  closedir(folder);
+  vm_address_t list = 0;
+  kern_return_t result = vm_allocate(task, &list, n * sizeof *found, VM_FLAGS_ANYWHERE);
+  if (result == KERN_SUCCESS && n) memcpy((void *)list, found, n * sizeof *found);
+  free(found);
+  *threads = (thread_act_array_t)list; *count = result == KERN_SUCCESS ? (mach_msg_type_number_t)n : 0;
+  return result;
+}
+// How much of a processor a thread used since the last question about it. The first answer is 0.
+static integer_t usage_since(thread_act_t thread, uint64_t used) {
+  static struct { thread_act_t thread; uint64_t used, at; } known[256];
+  static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+  uint64_t now = mach_absolute_time(), share = 0;
+  pthread_mutex_lock(&lock);
+  __typeof__(&known[0]) slot = &known[thread % 256];
+  if (slot->thread == thread && now > slot->at && used >= slot->used) share = (used - slot->used) * TH_USAGE_SCALE / (now - slot->at);
+  slot->thread = thread; slot->used = used; slot->at = now;
+  pthread_mutex_unlock(&lock);
+  return (integer_t)(share > TH_USAGE_SCALE ? TH_USAGE_SCALE : share);
+}
+kern_return_t thread_info(thread_act_t thread, thread_flavor_t flavor, thread_info_t info, mach_msg_type_number_t *count) {
+  if (flavor != THREAD_BASIC_INFO || !info || !count || *count < THREAD_BASIC_INFO_COUNT) return KERN_INVALID_ARGUMENT;
+  char path[64], text[1024], state; unsigned long user, system;
+  snprintf(path, sizeof path, "/proc/self/task/%u/stat", thread);
+  // A thread's name can have spaces and brackets in it.
+  const char *rest = read_file(path, text, sizeof text) ? strrchr(text, ')') : NULL;
+  if (!rest || sscanf(rest, ") %c %*d %*d %*d %*d %*d %*u %*u %*u %*u %*u %lu %lu", &state, &user, &system) != 3) return KERN_INVALID_ARGUMENT;
+  unsigned long ticks = (unsigned long)sysconf(_SC_CLK_TCK);
+  struct thread_basic_info result = { .user_time = { (integer_t)(user / ticks), (integer_t)(user % ticks * 1000000 / ticks) },
+                                      .system_time = { (integer_t)(system / ticks), (integer_t)(system % ticks * 1000000 / ticks) }, .policy = 1 };
+  result.cpu_usage = usage_since(thread, (uint64_t)(user + system) * (1000000000 / ticks));
+  result.run_state = state == 'R' ? TH_STATE_RUNNING : state == 'D' ? TH_STATE_UNINTERRUPTIBLE : state == 'T' || state == 't' ? TH_STATE_STOPPED : TH_STATE_WAITING;
+  memcpy(info, &result, sizeof result); *count = THREAD_BASIC_INFO_COUNT;
+  return KERN_SUCCESS;
 }

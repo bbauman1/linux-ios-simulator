@@ -94,6 +94,11 @@ typedef struct vm_region_basic_info_64 vm_region_basic_info_data_64_t;
 #define VM_REGION_BASIC_INFO_COUNT_64 ((mach_msg_type_number_t)(sizeof(vm_region_basic_info_data_64_t) / sizeof(int)))
 // The memory at the address or the next one after it. Only this kind, and only for this process.
 kern_return_t vm_region_64(task_t task, vm_address_t *address, vm_size_t *size, vm_region_flavor_t flavor, vm_region_info_t info, mach_msg_type_number_t *count, mach_port_t *object);
+// Whole pages, as from Apple's kernel. Only for this process.
+#define VM_FLAGS_FIXED 0
+#define VM_FLAGS_ANYWHERE 1
+kern_return_t vm_allocate(task_t task, vm_address_t *address, vm_size_t size, int flags);
+kern_return_t vm_deallocate(task_t task, vm_address_t address, vm_size_t size);
 size_t malloc_size(const void *pointer);
 int memset_s(void *target, size_t target_size, int value, size_t count);
 /// 0 if both are the same. Takes as long whatever they hold.
@@ -163,6 +168,34 @@ struct vm_statistics64 {
 } __attribute__((aligned(8)));
 typedef struct vm_statistics64 vm_statistics64_data_t;
 #define HOST_VM_INFO64_COUNT ((mach_msg_type_number_t)(sizeof(vm_statistics64_data_t) / sizeof(integer_t)))
+// What the threads of this process are doing. The list is the caller's, who gives it back with vm_deallocate.
+typedef thread_act_t *thread_act_array_t;
+typedef thread_act_array_t thread_array_t;
+typedef natural_t thread_flavor_t;
+typedef integer_t *thread_info_t;
+typedef int policy_t;
+kern_return_t task_threads(task_t task, thread_act_array_t *threads, mach_msg_type_number_t *count);
+#define THREAD_BASIC_INFO 3
+struct thread_basic_info {
+  time_value_t user_time, system_time;
+  integer_t cpu_usage;  // of TH_USAGE_SCALE, since the last time that someone asked
+  policy_t policy;
+  integer_t run_state, flags, suspend_count, sleep_time;
+};
+typedef struct thread_basic_info thread_basic_info_data_t;
+typedef struct thread_basic_info *thread_basic_info_t;
+#define THREAD_BASIC_INFO_COUNT ((mach_msg_type_number_t)(sizeof(thread_basic_info_data_t) / sizeof(natural_t)))
+#define THREAD_INFO_MAX 32
+#define TH_USAGE_SCALE 1000
+#define TH_STATE_RUNNING 1
+#define TH_STATE_STOPPED 2
+#define TH_STATE_WAITING 3
+#define TH_STATE_UNINTERRUPTIBLE 4
+#define TH_STATE_HALTED 5
+#define TH_FLAGS_SWAPPED 1
+#define TH_FLAGS_IDLE 2
+kern_return_t thread_info(thread_act_t thread, thread_flavor_t flavor, thread_info_t info, mach_msg_type_number_t *count);
+
 // Only HOST_VM_INFO64, and of its fields only the page counts.
 kern_return_t host_statistics64(host_t host, host_flavor_t flavor, host_info64_t info, mach_msg_type_number_t *count);
 // The older form, with 32 bits for everything.
