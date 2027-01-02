@@ -4347,6 +4347,41 @@ static void TestDeepPage(void) {
   SIMHostAdvance(1 / 60.0);
 }
 
+// More buttons than fit with their full size: the pictures give way, as they resist less than the texts, and the last one stays inside (Mantis).
+static void TestCrowdedCenters(void) {
+  UIView *root = FreshRoot();
+  UIStackView *row = [UIStackView new];
+  row.distribution = UIStackViewDistributionEqualCentering;
+  row.layoutMarginsRelativeArrangement = YES;
+  row.layoutMargins = UIEdgeInsetsMake(0, 20, 0, 20);
+  row.translatesAutoresizingMaskIntoConstraints = NO;
+  [root addSubview:row];
+  [NSLayoutConstraint activateConstraints:@[ [row.leftAnchor constraintEqualToAnchor:root.leftAnchor], [row.rightAnchor constraintEqualToAnchor:root.rightAnchor],
+                                             [row.topAnchor constraintEqualToAnchor:root.topAnchor constant:300], [row.heightAnchor constraintEqualToConstant:44] ]];
+  NSMutableArray<UIButton *> *all = [NSMutableArray new];
+  for (int i = 0; i < 7; i++) {
+    UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
+    b.translatesAutoresizingMaskIntoConstraints = NO;
+    b.titleLabel.font = [UIFont systemFontOfSize:17];
+    BOOL text = i == 0 || i == 6;
+    if (text) [b setTitle:i ? @"Done" : @"Cancel" forState:UIControlStateNormal];
+    [b setContentCompressionResistancePriority:text ? 752 : 751 forAxis:UILayoutConstraintAxisHorizontal];
+    fprintf(stderr, "EMPTY %d %g\n", i, b.intrinsicContentSize.width);
+    [b.widthAnchor constraintGreaterThanOrEqualToConstant:b.intrinsicContentSize.width].active = YES;
+    b.contentEdgeInsets = UIEdgeInsetsMake(4, 10, 4, 10);
+    if (!text) [b setImage:[[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(31, 24)] imageWithActions:^(UIGraphicsImageRendererContext *c) { [c fillRect:CGRectMake(0, 0, 31, 24)]; }] forState:UIControlStateNormal];
+    [row addArrangedSubview:b];
+    [all addObject:b];
+    if (i == 4) b.hidden = YES;
+  }
+  SIMHostAdvance(1 / 60.0);
+  all[4].hidden = NO;
+  SIMHostAdvance(1 / 60.0);
+  for (UIButton *b in all) fprintf(stderr, "AT %s\n", NSStringFromCGRect(b.frame).UTF8String);
+  CHECK(fabs(CGRectGetMaxX(all[6].frame) - 373) < 0.5);
+  CHECK(all[0].frame.size.width > 70 && all[1].frame.size.width < 51);
+}
+
 // A photo cropper's cover: a view of 1000 points with a hole of 4 points, scaled until the hole fits the crop (Mantis).
 static void TestScaledHole(NSString *dir) {
   for (int kind = 0; kind < 6; kind++) {  // a blur with a mask view, a plain view with one, and a shape layer
@@ -6671,6 +6706,14 @@ static NSMutableString *gPages;
 - (void)pageViewController:(UIPageViewController *)c willTransitionToViewControllers:(NSArray *)p { [gPages appendFormat:@"w%d", ((NumberedPage *)p[0]).number]; }
 - (void)pageViewController:(UIPageViewController *)c didFinishAnimating:(BOOL)f previousViewControllers:(NSArray *)p transitionCompleted:(BOOL)d { [gPages appendFormat:@"%@%d", d ? @"d" : @"x", ((NumberedPage *)p[0]).number]; }
 @end
+@interface PageFollower : NSObject <UIScrollViewDelegate>
+@property(nonatomic) CGFloat most, last;
+@property(nonatomic) int ended;
+@end
+@implementation PageFollower
+- (void)scrollViewDidScroll:(UIScrollView *)s { _last = s.contentOffset.x; _most = MAX(_most, _last); }
+- (void)scrollViewDidEndDecelerating:(UIScrollView *)s { _ended++; }
+@end
 static void TestPages(NSString *root) {
   gPages = [NSMutableString new];
   PageMaker *maker = [PageMaker new];
@@ -6681,8 +6724,15 @@ static void TestPages(NSString *root) {
 #define PAGE ((NumberedPage *)c.viewControllers.firstObject)
 #define SAID(want) CHECK([gPages isEqual:want], "%@", gPages); [gPages setString:@""]
   SAID(@"+0");
+  // The current page lies in the middle of three, also the first one, and an app may become the delegate of the scroll view.
+  UIScrollView *inner = (UIScrollView *)c.view.subviews.firstObject;
+  PageFollower *follower = [PageFollower new];
+  inner.delegate = follower;
+  const CGFloat wide = inner.bounds.size.width;
+  CHECK(inner.contentOffset.x == wide && inner.contentSize.width == 3 * wide && inner.contentInset.left == -wide && inner.contentInset.right == 0);
   SIMHostSwipe(CGPointMake(300, 400), CGPointMake(60, 400), 0.2); SIMHostAdvance(2);
   CHECK(PAGE.number == 1 && c.childViewControllers.count == 1);
+  CHECK(follower.most > 1.9 * wide && follower.ended == 1 && follower.last == wide && inner.delegate == follower);
   CHECK([gPages hasPrefix:@"w1"] && [gPages containsString:@"+1"] && [gPages containsString:@"-0"] && [gPages containsString:@"d0"], "%@", gPages); [gPages setString:@""];
   // Not far enough, so it goes back.
   SIMHostTouch(UITouchPhaseBegan, 1, CGPointMake(300, 400));
@@ -12304,6 +12354,7 @@ int main(int argc, char **argv) {
         gWindow = UIApplication.sharedApplication.keyWindow ?: gWindow;
         if (!strcmp(argv[3], "title")) TestTitleMenu(dir);
         if (!strcmp(argv[3], "hole")) TestScaledHole(dir);
+        if (!strcmp(argv[3], "centers")) TestCrowdedCenters();
         if (!strcmp(argv[3], "peek")) TestPeeking(dir);
         if (!strcmp(argv[3], "controlmenus")) TestControlMenus();
         if (!strcmp(argv[3], "tables")) TestTableMembers(dir);
@@ -12359,7 +12410,7 @@ int main(int argc, char **argv) {
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
-    TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+    TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
     TestCollectionMembers(dir);
