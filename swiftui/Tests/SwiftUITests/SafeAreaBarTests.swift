@@ -171,8 +171,8 @@ import Testing
         // All between the status bar and the end of the safe area
         let all = [0.0, 62, 402, 778]
         #expect(frame(EmptyView().padding(.top, 18).frame(maxWidth: .infinity).background(back)) == all)
-        #expect(frame(EmptyView().background(back), edge: .top, spacing: 8) == all)
-        #expect(frame(Foot(content: EmptyView()).modifier(Padded()).background(back), spacing: 8) == all)
+        #expect(frame(EmptyView().background(back), edge: .top, spacing: 8) == [0, 62, 402, 770])
+        #expect(frame(Foot(content: EmptyView()).modifier(Padded()).background(back), spacing: 8) == [0, 70, 402, 770])
         #expect(frame(back) == all)
         // Anything else is as high as it is, and no view at all is no bar.
         #expect(frame(Text("Go").frame(maxWidth: .infinity, minHeight: 60).background(back)) == [0, 780, 402, 60])

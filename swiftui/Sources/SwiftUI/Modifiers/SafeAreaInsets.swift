@@ -32,13 +32,10 @@ final class SafeAreaInsetItem: UnaryItem {
         (self.bar, self.edge, self.alignment, self.spacing, self.fades) = (bar, edge, alignment, spacing, fades)
         super.init(base, id: id, env: env)
     }
-    /// The bar is offered all the room, so one that can grow covers the page.
-    private func barSize(_ p: ProposedViewSize) -> CGSize { bar?.size(p) ?? .zero }
-    /// The bar and the gap, which is left out where the bar takes everything.
-    private func inset(_ p: ProposedViewSize) -> CGFloat {
-        let height = barSize(p).height
-        return height + min(spacing, p.height.map { max(0, $0 - height) } ?? spacing)
-    }
+    /// The bar is offered all the room but the gap, so one that can grow covers the page. Measured on iOS 18.0 and 27.2.
+    private func barOffer(_ p: ProposedViewSize) -> ProposedViewSize { .init(width: p.width, height: p.height.map { max(0, $0 - spacing) }) }
+    private func barSize(_ p: ProposedViewSize) -> CGSize { bar?.size(barOffer(p)) ?? .zero }
+    private func inset(_ p: ProposedViewSize) -> CGFloat { barSize(p).height + spacing }
     override func childProposal(_ p: ProposedViewSize) -> ProposedViewSize { .init(width: p.width, height: p.height.map { max(0, $0 - inset(p)) }) }
     override func childOrigin(_ p: ProposedViewSize) -> CGPoint { CGPoint(x: max(0, barSize(p).width - base.size(childProposal(p)).width) / 2, y: edge == .top ? inset(p) : 0) }
     override func computeSize(_ p: ProposedViewSize) -> CGSize {
@@ -48,7 +45,7 @@ final class SafeAreaInsetItem: UnaryItem {
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         let room = inset(p), safe = context.safeArea, origin = context.origin
         var inner = context
-        let offer = ProposedViewSize(width: rect.width, height: p.height), size = barSize(offer)
+        let offer = barOffer(.init(width: rect.width, height: p.height)), size = bar?.size(offer) ?? .zero
         var barNodes: [RenderNode] = []
         if let bar {
             var x = ViewDimensions(width: rect.width, height: rect.height) { _ in nil }[alignment] - bar.dimensions(offer)[alignment]
@@ -80,7 +77,7 @@ final class SafeAreaInsetItem: UnaryItem {
 }
 
 /// An `EmptyView`. In a stack or a list it is nothing. But the bar of a `safeAreaInset` is always a view: an empty one takes all the
-/// room, and a background behind it covers the page, as on iOS 27.2.
+/// room, and a background behind it covers the page, as on iOS 18.0 and 27.2.
 final class EmptyNode: Node {
     override func makeItems() -> [LayoutItem] {
         var node: Node = self
