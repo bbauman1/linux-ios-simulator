@@ -100,7 +100,9 @@
    "sha": "2057e98526bc7296809040ae937d3abc9bce952f",
    "title": "Release compiler-4 of the compiler for Objective-C",
    "body": "Builds and publishes release compiler-4 (Swift 6.3.3), reusing what the run for compiler-3 compiled.\n\nNew since compiler-3: patch 0022 (a second simple Swift error could end an app), the weak pointer fix in the Objective-C runtime, and Foundation fixes found with DuckDuckGo, Wikipedia and NetNewsWire. Foundation's 558 checks pass with it. Installs stay on compiler-2 until the published package has been tested.",
-   "since": 1798874573.875028
+   "since": 1798874573.875028,
+   "ok": "2057e98526bc7296809040ae937d3abc9bce952f",
+   "on": "2313fd5f15da5f2d6e7c4030defd74eb279f6cb3"
   },
   {
    "pr": 1000348,
@@ -175,23 +177,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798875789.0592325,
-  "beat": 1798875789.0592325
+  "since": 1798875791.528899,
+  "beat": 1798875791.528899
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "15e4e2c4",
-   "kind": "check",
-   "prs": [
-    1000346
-   ],
-   "shas": [
-    "2057e98526bc7296809040ae937d3abc9bce952f"
-   ],
-   "since": 1798874579.6631417,
-   "beat": 1798875789.0592308
-  },
   {
    "by": "6b91d434",
    "kind": "train",
