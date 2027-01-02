@@ -195,16 +195,7 @@ public final class MKLocalSearchCompletion: NSObject, @unchecked Sendable {
   public override func isEqual(_ object: Any?) -> Bool { (object as? MKLocalSearchCompletion).map { $0.title == title && $0.subtitle == subtitle } ?? false }
   public override var hash: Int { title.hashValue ^ subtitle.hashValue }
 }
-#if SIM_OBJC_RUNTIME
-@objc public protocol MKLocalSearchCompleterDelegate: NSObjectProtocol {
-  @objc optional func completerDidUpdateResults(_ completer: MKLocalSearchCompleter)
-  @objc optional func completer(_ completer: MKLocalSearchCompleter, didFailWithError error: any Error)
-}
-extension MKLocalSearchCompleterDelegate {
-  func completerDidUpdateResults(_ completer: MKLocalSearchCompleter) { completerDidUpdateResults?(completer) }
-  func completer(_ completer: MKLocalSearchCompleter, didFailWithError error: any Error) { self.completer?(completer, didFailWithError: error) }
-}
-#else
+#if !SIM_OBJC_RUNTIME
 public protocol MKLocalSearchCompleterDelegate: AnyObject {
   func completerDidUpdateResults(_ completer: MKLocalSearchCompleter)
   func completer(_ completer: MKLocalSearchCompleter, didFailWithError error: any Error)

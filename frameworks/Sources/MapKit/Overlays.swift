@@ -5,23 +5,7 @@ import UIKit
 
 // What goes on a map: annotations, shapes, and the views and renderers that draw them.
 
-#if SIM_OBJC_RUNTIME
-@objc public protocol MKAnnotation: NSObjectProtocol {
-  var coordinate: CLLocationCoordinate2D { get }
-  @objc optional var title: String? { get }
-  @objc optional var subtitle: String? { get }
-}
-extension MKAnnotation {
-  var heading: String? { title ?? nil }
-  var details: String? { subtitle ?? nil }
-}
-@objc public protocol MKOverlay: MKAnnotation {
-  var boundingMapRect: MKMapRect { get }
-  @objc(intersectsMapRect:) optional func intersects(_ mapRect: MKMapRect) -> Bool
-  @objc optional func canReplaceMapContent() -> Bool
-}
-extension MKOverlay { var hidesMap: Bool { canReplaceMapContent?() ?? false } }
-#else
+#if !SIM_OBJC_RUNTIME
 /// In Apple's Objective-C protocol the titles are optional members, so reading one through `any MKAnnotation` gives `String??`,
 /// while a class of the app declares a plain `String?`. Two protocols give both.
 public protocol _MKTitled {
