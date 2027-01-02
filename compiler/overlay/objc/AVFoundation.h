@@ -1,15 +1,19 @@
-// The Objective-C header, for headers that Swift reads through another module. Its classes are the ones of the Swift module, so that
-// a camera session from an Objective-C library is the AVCaptureSession that Swift code knows.
 #import <Foundation/Foundation.h>
+#include <CoreAudioCTypes/CoreAudioCTypes.h>
+#ifdef __swift__
+@import CoreMedia;
+#define SIM_C __attribute__((swift_private))
+#else
 #import <CoreMedia/CoreMedia.h>
-#import <CoreVideo/CoreVideo.h>
+#import <AudioToolbox/AudioToolbox.h>
+#import <CoreGraphics/CoreGraphics.h>
 #import <QuartzCore/QuartzCore.h>
-// Without Swift's names, the types that belong to a class don't stand beside those of the Swift module: AVCaptureDevicePosition, not
-// AVCaptureDevice.Position.
-#pragma push_macro("NS_SWIFT_NAME")
-#undef NS_SWIFT_NAME
-#define NS_SWIFT_NAME(...)
-#pragma clang attribute push(__attribute__((external_source_symbol(language="Swift", defined_in="AVFoundation", generated_declaration))), apply_to = any(objc_interface))
-#include_next <AVFoundation/AVFoundation.h>
-#pragma clang attribute pop
-#pragma pop_macro("NS_SWIFT_NAME")
+#import <dispatch/dispatch.h>
+#import <simd/simd.h>
+#define SIM_C
+#endif
+typedef uint32_t AVAudioFrameCount SIM_C, AVAudioPacketCount SIM_C, AVAudioChannelCount SIM_C;
+typedef int64_t AVAudioFramePosition SIM_C;
+typedef NSUInteger AVAudioNodeBus SIM_C;
+typedef double AVMusicTimeStamp SIM_C;
+#undef SIM_C
