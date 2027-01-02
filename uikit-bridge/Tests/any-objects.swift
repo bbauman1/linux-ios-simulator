@@ -26,6 +26,24 @@ final class Parent: UIViewController {
     override func preferredContentSizeDidChange(forChildContentContainer container: UIContentContainer) { super.preferredContentSizeDidChange(forChildContentContainer: container); heard += 1 }
 }
 
+/// A form as in Former: classes kept in properties below their use, and a keyboard's numbers.
+final class Maker {
+    func cell() -> UITableViewCell { cellType.init(style: .value1, reuseIdentifier: "row") }
+    func header() -> UITableViewHeaderFooterView { headerType.init(reuseIdentifier: nil) }
+    private let cellType: UITableViewCell.Type, headerType: UITableViewHeaderFooterView.Type
+    init<C: UITableViewCell, H: UITableViewHeaderFooterView>(_ cell: C.Type, _ header: H.Type) { cellType = cell; headerType = header }
+}
+final class Cell: UITableViewCell { var seen = ""; override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) { super.init(style: style, reuseIdentifier: reuseIdentifier); seen = "\(style.rawValue)" }; required init?(coder: NSCoder) { fatalError() } }
+final class Header: UITableViewHeaderFooterView { var seen = 3 }
+@MainActor private func keyboard(_ info: [AnyHashable: Any]) -> (CGRect, Double, Int) {
+    let frame = (info["frame"]! as AnyObject).cgRectValue
+    let duration = (info["duration"]! as AnyObject).doubleValue!, curve = (info["curve"]! as AnyObject).integerValue!
+    return (frame!, duration, curve)
+}
+final class Sizer: NSObject, UICollectionViewDelegateFlowLayout {
+    func collectionView(_ v: UICollectionView, layout: UICollectionViewLayout, sizeForItemAt path: IndexPath) -> CGSize { CGSize(width: 7, height: path.item) }
+}
+
 @main final class App: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
     func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
@@ -49,6 +67,12 @@ final class Parent: UIViewController {
         let parent = Parent(); parent.addChild(page)
         page.preferredContentSize = CGSize(width: 1, height: 2); page.preferredContentSize = CGSize(width: 1, height: 2)
         check(parent.heard == 1, "parent \(parent.heard)")
+        let maker = Maker(Cell.self, Header.self), made = maker.cell()
+        check((made as? Cell)?.seen == "1" && made.reuseIdentifier == "row" && (maker.header() as? Header)?.seen == 3, "made by class")
+        check(keyboard(["frame": NSValue(cgRect: CGRect(x: 1, y: 2, width: 3, height: 4)), "duration": 0.25, "curve": 7]) == (CGRect(x: 1, y: 2, width: 3, height: 4), 0.25, 7), "keyboard")
+        let grid = UICollectionView(frame: .zero, collectionViewLayout: UICollectionViewFlowLayout()), sizer = Sizer(); grid.delegate = sizer
+        let delegate: UICollectionViewDelegateFlowLayout = grid.delegate as! UICollectionViewDelegateFlowLayout
+        check(delegate.collectionView!(grid, layout: grid.collectionViewLayout, sizeForItemAt: IndexPath(item: 5, section: 0)) == CGSize(width: 7, height: 5), "optional method")
         print(bad == 0 ? "all passed" : "\(bad) failed")
         exit(bad == 0 ? 0 : 1)
     }
