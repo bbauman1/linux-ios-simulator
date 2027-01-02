@@ -6034,6 +6034,14 @@ static void TestPods(void) {
   UIScrollView *s = [UIScrollView new];
   [root addSubview:t]; [s addSubview:in]; [root addSubview:s];
   CHECK(t.size == 7 && in.size == 9 && [t.backgroundColor isEqual:UIColor.redColor]);
+  // Only in dark mode, also when the mode changes later.
+  [Tag appearanceForTraitCollection:[UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleDark]].size = 8;
+  Tag *day = [Tag new], *night = [Tag new];
+  night.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+  [root addSubview:day]; [root addSubview:night];
+  CHECK(day.size == 7 && night.size == 8, "%d %d", (int)day.size, (int)night.size);
+  day.overrideUserInterfaceStyle = UIUserInterfaceStyleDark; night.overrideUserInterfaceStyle = UIUserInterfaceStyleLight;
+  CHECK(day.size == 8 && night.size == 7, "%d %d", (int)day.size, (int)night.size);
   __unused int nothing;
 }
 
@@ -7711,6 +7719,57 @@ static UITableViewController *RowsPage(NSString *title, RowsSource *rows) {
   return @[ a ];
 }
 @end
+// Rows and titles that say their own size, without constraints, and buttons whose title and color came the old way.
+@interface SaysHeight : UITableViewCell
+@end
+@implementation SaysHeight
+- (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(s.width, 61); }
+@end
+@interface SaysFitting : UITableViewCell
+@end
+@implementation SaysFitting
+- (CGSize)systemLayoutSizeFittingSize:(CGSize)s withHorizontalFittingPriority:(UILayoutPriority)x verticalFittingPriority:(UILayoutPriority)y {
+  CGSize r = [super systemLayoutSizeFittingSize:s withHorizontalFittingPriority:x verticalFittingPriority:y]; r.height += 30; return r;
+}
+@end
+@interface SaysTitle : UITableViewHeaderFooterView
+@end
+@implementation SaysTitle
+- (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(s.width, 47); }
+@end
+@interface SizedRows : NSObject <UITableViewDataSource, UITableViewDelegate>
+@end
+@implementation SizedRows
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return 3; }
+- (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p {
+  UITableViewCell *c = [@[ SaysHeight.class, SaysFitting.class, UITableViewCell.class ][p.row] new];
+  if (p.row) c.textLabel.text = @"Text"; else [c.contentView addSubview:[UIView new]];
+  return c;
+}
+- (UIView *)tableView:(UITableView *)t viewForHeaderInSection:(NSInteger)s { return [SaysTitle new]; }
+@end
+static void TestOwnSizes(void) {
+  UIView *root = FreshRoot();
+  SizedRows *d = [SizedRows new];
+  UITableView *t = [[UITableView alloc] initWithFrame:CGRectMake(0, 100, root.bounds.size.width, 600) style:UITableViewStyleGrouped];
+  t.dataSource = d; t.delegate = d;
+  [root addSubview:t]; SIMHostAdvance(0.1);
+  CGFloat plain = [t rectForRowAtIndexPath:[NSIndexPath indexPathForRow:2 inSection:0]].size.height;
+  NEAR([t rectForHeaderInSection:0].size.height, 47, 0.01);
+  NEAR([t rectForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]].size.height, 61, 0.01);
+  NEAR([t rectForRowAtIndexPath:[NSIndexPath indexPathForRow:1 inSection:0]].size.height, plain + 30, 0.34);
+
+  UIButton *b = [UIButton new];
+  b.configuration = UIButtonConfiguration.plainButtonConfiguration;
+  [b setTitle:@"Go" forState:UIControlStateNormal];
+  [b setTitleColor:UIColor.whiteColor forState:UIControlStateNormal]; [b setTitleColor:UIColor.redColor forState:UIControlStateDisabled];
+  [root addSubview:b]; SIMHostAdvance(0.1);
+  CHECK([b.titleLabel.textColor isEqual:UIColor.whiteColor], "%@", b.titleLabel.textColor);
+  b.enabled = NO; SIMHostAdvance(0.1);
+  CHECK([b.titleLabel.textColor isEqual:UIColor.redColor], "%@", b.titleLabel.textColor);
+  UIButtonConfiguration *c = [b.configuration copy]; c.title = @"Own"; b.configuration = c; b.enabled = YES; SIMHostAdvance(0.1);
+  CHECK(![b.titleLabel.textColor isEqual:UIColor.whiteColor]);
+}
 static void TestTableMembers(NSString *dir) {
   LettersPage *m = [LettersPage new];
   UITableViewController *page = [[UITableViewController alloc] initWithStyle:UITableViewStylePlain];
@@ -12829,7 +12888,7 @@ int main(int argc, char **argv) {
     TestCommonNames();
     TestGeometryText();
     TestOwnViewsBesideLabels(); TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestReleasedWindows(); TestReleasedFields(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestOwnSizes(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
