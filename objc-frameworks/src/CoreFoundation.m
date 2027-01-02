@@ -686,11 +686,3 @@ CFStringRef CFStringConvertEncodingToIANACharSetName(CFStringEncoding e) {
   return NULL;
 }
 
-CFRunLoopRunResult CFRunLoopRunInMode(CFRunLoopMode mode, CFTimeInterval seconds, Boolean once) {
-  NSDate *end = [NSDate dateWithTimeIntervalSinceNow:seconds];
-  do {
-    @autoreleasepool { if (![NSRunLoop.currentRunLoop runMode:(NSString *)mode beforeDate:end]) return kCFRunLoopRunFinished; }
-    if (once && end.timeIntervalSinceNow > 0) return kCFRunLoopRunHandledSource;
-  } while (end.timeIntervalSinceNow > 0);
-  return kCFRunLoopRunTimedOut;
-}
