@@ -98,9 +98,9 @@ import Security
   private static var asked: WKWebViewConfiguration?
   /// What the source rewriter makes of `self.init(frame:configuration:)` in an app's class members. It goes through init(frame:),
   /// which every subclass has, and from there into the subclass's own initializer.
-  public static func _made<T: WKWebView>(_ type: T.Type, frame: CGRect, configuration: WKWebViewConfiguration) -> T {
+  public static func _made<T: WKWebView>(_ type: T.Type, frame: CGRect, configuration: WKWebViewConfiguration? = nil) -> T {
     asked = configuration
-    return type.init(frame: frame)
+    return (type as UIView.Type).init(frame: frame) as! T
   }
   public required init?(coder: NSCoder) {
     configuration = WKWebViewConfiguration()

@@ -1394,7 +1394,7 @@ final class Rewriter: SyntaxVisitor {
             }
         }
         if let edit = callOfOwnName(n, in: module[path.joined(separator: ".")]?.names ?? []) { edits.append(edit) }
-        edits += webViewMade(n)
+        edits += webViewMade(n, withFrameOnly: false)
         if n.calledExpression.trimmedDescription == "ProcessInfo", n.arguments.isEmpty, n.trailingClosure == nil { edits.append((range(n), "ProcessInfo.processInfo")) }
         // The members of an unknown class, by name
         if let m = n.calledExpression.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "value", n.arguments.count == 1, let label = n.arguments.first?.label, label.text == "forKey",
@@ -1572,9 +1572,10 @@ func fontCast(_ e: [ExprSyntax], _ i: Int, _ imports: Set<String>) -> [(Range<In
     return [(from.lowerBound..<from.lowerBound, read + "("), (from.upperBound..<range(e[i + 1]).upperBound, ")" + (mark.text == "!" ? "!" : ""))]
 }
 /// `self.init(frame: f, configuration: c)` in a class member that the app adds to WKWebView, which isn't a class of Objective-C here:
-/// WebKit makes an object of the class that is asked.
-func webViewMade(_ n: FunctionCallExprSyntax) -> [(Range<Int>, String)] {
-    guard n.arguments.map({ $0.label?.text }) == ["frame", "configuration"], let open = n.leftParen, n.calledExpression.trimmedDescription == "self.init" else { return [] }
+/// WebKit makes an object of the class that is asked. `self.init(frame: f)` needs this only with the compiler that knows Objective-C.
+func webViewMade(_ n: FunctionCallExprSyntax, withFrameOnly: Bool) -> [(Range<Int>, String)] {
+    let labels = n.arguments.map { $0.label?.text }
+    guard labels == ["frame", "configuration"] || withFrameOnly && labels == ["frame"], let open = n.leftParen, n.calledExpression.trimmedDescription == "self.init" else { return [] }
     var p = n.parent, isClassMember = false
     while let q = p {
         if q.is(InitializerDeclSyntax.self) || q.is(ClassDeclSyntax.self) { return [] }
@@ -1672,7 +1673,7 @@ final class FontCasts: SyntaxVisitor {
             p = q.parent
         }
         if let edit = callOfOwnName(n, in: all[path.joined(separator: ".")]?.names ?? []) { edits.append(edit) }
-        edits += webViewMade(n)
+        edits += webViewMade(n, withFrameOnly: true)
         if imports.contains("WatchConnectivity"), let c = n.calledExpression.as(OptionalChainingExprSyntax.self), let m = c.expression.as(MemberAccessExprSyntax.self), m.base != nil,
            ["sessionWatchStateDidChange", "sessionReachabilityDidChange", "session"].contains(m.declName.baseName.text) { edits.append((c.questionMark.positionAfterSkippingLeadingTrivia.utf8Offset..<c.questionMark.endPositionBeforeTrailingTrivia.utf8Offset, "")) }
         return .visitChildren
