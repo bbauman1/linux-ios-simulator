@@ -22,6 +22,8 @@
 #include "include/core/SkTypeface.h"
 
 #include <atomic>
+#include <map>
+#include <string>
 #include <cmath>
 #include <functional>
 #include <memory>
@@ -119,6 +121,9 @@ struct SrFont : SrObject {
     double draw_scale = 1;  // glyph size relative to `size`
     double tracking = 0, digit_tracking = 0;  // points added per character to match iOS widths
     double equal_digits = 0;  // width of every digit, or 0 for the font's own widths
+    double own_digit_tracking = 0;  // digit_tracking before the digits became equal
+    std::map<std::string, int> features;  // of OpenType, without "tnum", which is equal_digits
+    mutable std::map<uint16_t, double> shaped;  // widths of letters with the features. Under text_mutex()
     SrFontMetrics metrics{};
     SkFont skfont() const;
 };

@@ -442,6 +442,9 @@ SR_API SrFont *sr_font_create_postscript(const char *name, double size);  // NUL
 // The same font with digits of equal width (monospacedDigitSystemFont,
 // Font.monospacedDigit()). Layouts and sr_font_advances follow it.
 SR_API SrFont *sr_font_copy_monospaced_digits(const SrFont *);
+// The same font with OpenType features such as "smcp", "onum" or "frac", on top of those it has. 0 turns one off, 1 on, and more chooses
+// one of several shapes. The last entry for a tag counts. Layouts follow it, and sr_font_advances for letters that stand alone.
+SR_API SrFont *sr_font_copy_with_features(const SrFont *, const char *const *tags, const int32_t *values, int32_t count);
 typedef struct {
     double size, ascent, descent, leading, cap_height, x_height, underline_position, underline_thickness;
 } SrFontMetrics;  // all positive points; UIFont.lineHeight = ascent + descent

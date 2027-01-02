@@ -371,6 +371,33 @@ static void texts() {
     l = text("first\nsecond", st);
     CHECK(sr_text_layout_line(l, 0, &a) && a.range.length == 5 && sr_text_layout_is_truncated(l));
     sr_release(l);
+    // OpenType features.
+    {
+        SrFont *plain = sr_font_create("system", 40, 400, false);
+        auto with = [](const SrFont *f, std::vector<const char *> tags, std::vector<int32_t> values) { return sr_font_copy_with_features(f, tags.data(), values.data(), (int32_t)tags.size()); };
+        auto width = [&](const SrFont *f, const char *t) {
+            SrTextAttributes at = sr_text_attributes_default();
+            at.font = f;
+            SrText *x = sr_text_create();
+            sr_text_append(x, t, strlen(t), &at);
+            SrTextLayout *l = sr_text_layout_create(x, nullptr);
+            const double w = sr_text_layout_size(l).width;
+            sr_release(l); sr_release(x);
+            return w;
+        };
+        auto advance = [&](const SrFont *f, uint16_t c) { uint16_t g; double w; sr_font_glyphs(f, &c, &g, 1); sr_font_advances(f, &g, &w, 1); return w; };
+        SrFont *fraction = with(plain, {"frac"}, {1}), *raised = with(plain, {"sups"}, {1}), *both = with(raised, {"case"}, {1}), *off = with(both, {"case", "sups", "sups"}, {0, 1, 0});
+        CHECK(width(fraction, "1/2") < width(plain, "1/2") - 3);
+        CHECK(width(raised, "2") < width(plain, "2") - 3 && std::abs(advance(raised, '2') - width(raised, "2")) < 0.01);
+        CHECK(width(both, "2") == width(raised, "2"));  // what the font had before stays
+        CHECK(width(off, "2") == width(plain, "2") && width(off, "1/2") == width(plain, "1/2"));
+        CHECK(std::abs(advance(off, 'a') - advance(plain, 'a')) < 0.01 && advance(raised, ' ') == advance(plain, ' '));
+        SrFont *even = sr_font_copy_monospaced_digits(plain), *same = with(plain, {"tnum"}, {1}), *uneven = with(even, {"tnum"}, {0}), *kept = with(even, {"zero"}, {1});
+        CHECK(width(same, "1181") == width(even, "1181") && width(uneven, "1181") == width(plain, "1181") && width(kept, "1") == width(even, "1") && width(kept, "0") == width(kept, "1") && width(even, "0") == width(even, "1"));
+        SrFont *none = with(plain, {"toolong", nullptr}, {1, 1});
+        CHECK(width(none, "1/2") == width(plain, "1/2"));
+        for (auto *f : {plain, fraction, raised, both, off, even, same, uneven, kept, none}) sr_release(f);
+    }
     // Equal-width digits.
     {
         SrFont *f1 = sr_font_create("system", 48, 700, false), *f2 = sr_font_copy_monospaced_digits(f1);
