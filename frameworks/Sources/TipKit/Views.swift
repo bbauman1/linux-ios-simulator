@@ -29,7 +29,7 @@ private struct MiniTip: View {
       if let image = configuration.image {
         Group {
           if let size = look.imageSize { image.resizable().scaledToFit().frame(width: size.width, height: size.height) } else { image.font(.system(size: 34)).frame(minWidth: 40) }
-        }.foregroundStyle(look.imageStyle ?? AnyShapeStyle(.tint))
+        }.foregroundStyle(look.imageStyle ?? AnyShapeStyle(.tint), look.imageStyles.first ?? look.imageStyle ?? AnyShapeStyle(.tint), look.imageStyles.last ?? look.imageStyle ?? AnyShapeStyle(.tint))
       }
       VStack(alignment: .leading, spacing: 4) {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -50,7 +50,8 @@ private struct MiniTip: View {
 }
 
 struct TipLook {
-  var background: AnyShapeStyle?, corner: CGFloat = 13, imageSize: CGSize?, imageStyle: AnyShapeStyle?
+  var background: AnyShapeStyle?, corner: CGFloat = 13, imageSize: CGSize?, imageStyle: AnyShapeStyle?, imageStyles: [AnyShapeStyle] = []
+  var behind = PresentationBackgroundInteraction.automatic
 }
 private struct LookKey: EnvironmentKey { static var defaultValue: TipLook { TipLook() } }
 private struct StyleKey: EnvironmentKey { static var defaultValue: (any TipViewStyle)? { nil } }
@@ -68,8 +69,13 @@ extension View {
   public func tipBackground(_ style: some ShapeStyle) -> some View { transformEnvironment(\.tipLook) { $0.background = AnyShapeStyle(style) } }
   public func tipCornerRadius(_ radius: Double, antialiased: Bool = true) -> some View { transformEnvironment(\.tipLook) { $0.corner = radius } }
   public func tipImageSize(_ size: CGSize) -> some View { transformEnvironment(\.tipLook) { $0.imageSize = size } }
-  public func tipImageStyle(_ style: some ShapeStyle) -> some View { transformEnvironment(\.tipLook) { $0.imageStyle = AnyShapeStyle(style) } }
-  public func tipImageStyle(_ first: some ShapeStyle, _ second: some ShapeStyle) -> some View { tipImageStyle(first) }
+  public func tipImageStyle(_ style: some ShapeStyle) -> some View { transformEnvironment(\.tipLook) { $0.imageStyle = AnyShapeStyle(style); $0.imageStyles = [] } }
+  public func tipImageStyle(_ first: some ShapeStyle, _ second: some ShapeStyle) -> some View { transformEnvironment(\.tipLook) { $0.imageStyle = AnyShapeStyle(first); $0.imageStyles = [AnyShapeStyle(second)] } }
+  public func tipImageStyle(_ first: some ShapeStyle, _ second: some ShapeStyle, _ third: some ShapeStyle) -> some View {
+    transformEnvironment(\.tipLook) { $0.imageStyle = AnyShapeStyle(first); $0.imageStyles = [AnyShapeStyle(second), AnyShapeStyle(third)] }
+  }
+  /// Whether taps reach what is behind a tip in a popover.
+  public func tipBackgroundInteraction(_ interaction: PresentationBackgroundInteraction) -> some View { transformEnvironment(\.tipLook) { $0.behind = interaction } }
 
   /// Points at this view with the tip, when the tip is ready.
   public func popoverTip(_ tip: (any Tip)?, arrowEdge: Edge? = nil, action: @escaping (Tips.Action) -> Void = { _ in }) -> some View {
@@ -78,6 +84,11 @@ extension View {
   public func popoverTip(_ tip: (any Tip)?, isPresented: Binding<Bool>?, attachmentAnchor: PopoverAttachmentAnchor = .rect(.bounds), arrowEdge: Edge? = nil,
                          action: @escaping (Tips.Action) -> Void = { _ in }) -> some View {
     modifier(TipPopover(tip: tip.map(AnyTip.init), wanted: isPresented ?? .constant(true), anchor: attachmentAnchor, edge: arrowEdge, action: action))
+  }
+  /// The arrow takes the first of the edges that is allowed, starting at the top.
+  public func popoverTip(_ tip: (any Tip)?, isPresented: Binding<Bool>? = nil, attachmentAnchor: PopoverAttachmentAnchor = .rect(.bounds), arrowEdges: Edge.Set, action: @escaping (Tips.Action) -> Void = { _ in }) -> some View {
+    let edge = arrowEdges == .all ? nil : [Edge.top, .bottom, .leading, .trailing].first { arrowEdges.contains(Edge.Set($0)) }
+    return modifier(TipPopover(tip: tip.map(AnyTip.init), wanted: isPresented ?? .constant(true), anchor: attachmentAnchor, edge: edge, action: action))
   }
 }
 
@@ -150,10 +161,11 @@ private struct TipPopover: ViewModifier {
   let tip: AnyTip?, wanted: Binding<Bool>, anchor: PopoverAttachmentAnchor, edge: Edge?, action: (Tips.Action) -> Void
   @State private var shown = false
   @State private var own = UUID()
+  @Environment(\.tipLook) private var look
   func body(content: Content) -> some View {
     content
       .popover(isPresented: Binding { shown && wanted.wrappedValue && tip != nil } set: { if !$0 { shown = false; wanted.wrappedValue = false; Store.shared.leavesPopover(own, forGood: false) } }, attachmentAnchor: anchor, arrowEdge: edge) {
-        if let tip { TipContent(tip: tip, action: action).frame(idealWidth: 320, maxWidth: 360).presentationCompactAdaptation(.popover) }
+        if let tip { TipContent(tip: tip, action: action).frame(idealWidth: 320, maxWidth: 360).presentationCompactAdaptation(.popover).presentationBackgroundInteraction(look.behind) }
       }
       .task(id: Turn(tip: tip?.id, wanted: wanted.wrappedValue)) {
         shown = false
@@ -190,6 +202,7 @@ private struct TipPopover: ViewModifier {
   open var viewStyle: any TipViewStyle { get { host.style ?? MiniTipViewStyle() } set { host.style = newValue; changed() } }
   open var imageSize: CGSize? { get { host.look.imageSize } set { host.look.imageSize = newValue; changed() } }
   open var cornerRadius: CGFloat { get { host.look.corner } set { host.look.corner = newValue; changed() } }
+  open var imageStyle: (any ShapeStyle)? { get { host.look.imageStyle } set { host.look.imageStyle = newValue.map { AnyShapeStyle($0) }; changed() } }
   open override var backgroundColor: UIColor? { get { nil } set { host.look.background = newValue.map { AnyShapeStyle(Color(uiColor: $0)) }; changed() } }
   private func changed() { host.refresh(); invalidateIntrinsicContentSize() }
   open override func didMoveToWindow() { super.didMoveToWindow(); host.moved(on: window != nil) }

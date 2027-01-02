@@ -33,7 +33,8 @@ extension IntentModes { public struct Current: @unchecked Sendable {
   init() {}
 } }
 public protocol DeprecatedAppIntent: AppIntent {
-  associatedtype ReplacementIntent
+  associatedtype ReplacementIntent: AppIntent = Self
+  static var deprecation: IntentDeprecation<ReplacementIntent> { get }
 }
 public protocol SearchCriteria: Hashable, Sendable {
   associatedtype SearchScopes
@@ -103,28 +104,6 @@ public protocol UndoableIntent: SystemIntent {
 }
 extension UndoableIntent {
   public var undoManager: UndoManager? { nil }
-}
-public protocol CancellableIntent: AppIntent {
-  @discardableResult func withIntentCancellationHandler<T>(operation: @escaping () async throws -> T, onCancel: @escaping (IntentCancellationReason) -> Void, isolation: isolated (any Actor)?) async rethrows -> T
-}
-public struct IntentCancellationReason: @unchecked Sendable {
-  private var _which = ""
-  public static var timeout: IntentCancellationReason { var it = IntentCancellationReason(); it._which = "timeout"; return it }
-  public static var userCancelled: IntentCancellationReason { var it = IntentCancellationReason(); it._which = "userCancelled"; return it }
-  init() {}
-}
-public protocol LongRunningIntent: ProgressReportingIntent {
-  @discardableResult func performBackgroundTask<T>(options: LongRunningTaskOptions, operation: @escaping () async throws -> T) async throws -> T
-  @discardableResult func performBackgroundTask<T>(options: LongRunningTaskOptions, operation: @escaping () async throws -> T, onCancel: @escaping (IntentCancellationReason) -> Void) async throws -> T
-}
-extension LongRunningIntent {
-  @discardableResult public func performBackgroundTask<T>(options: LongRunningTaskOptions, operation: @escaping () async throws -> T) async throws -> T { throw _unavailable() }
-  @discardableResult public func performBackgroundTask<T>(options: LongRunningTaskOptions, operation: @escaping () async throws -> T, onCancel: @escaping (IntentCancellationReason) -> Void) async throws -> T { throw _unavailable() }
-}
-public struct LongRunningTaskOptions: @unchecked Sendable {
-  private var _which = ""
-  public static var requiresGPU: LongRunningTaskOptions { var it = LongRunningTaskOptions(); it._which = "requiresGPU"; return it }
-  init() {}
 }
 extension IntentParameter {
   public convenience init<OptionsProvider>(title: LocalizedStringResource, description: LocalizedStringResource? = nil, requestValueDialog: IntentDialog? = nil, inputConnectionBehavior: InputConnectionBehavior, optionsProvider: OptionsProvider) { self.init() }
@@ -555,10 +534,11 @@ public struct IntentSystemContext: @unchecked Sendable {
   public var preciseTimestamp: Date? = nil
   init() {}
 }
-public struct IntentDeprecation: @unchecked Sendable {
-  private var _message: LocalizedStringResource?; public var message: LocalizedStringResource { get { _message ?? "" } set { _message = newValue } }
-  public init(message: LocalizedStringResource) { self.message = message }
-  init() {}
+/// Why an intent should not be used any more, and which one takes its place.
+public struct IntentDeprecation<ReplacementIntent: AppIntent>: Sendable {
+  public let message: LocalizedStringResource?, replacedBy: ReplacementIntent.Type?
+  public init(message: LocalizedStringResource) { self.message = message; replacedBy = nil }
+  public init(message: LocalizedStringResource? = nil, replacedBy: ReplacementIntent.Type) { self.message = message; self.replacedBy = replacedBy }
 }
 public protocol IntentValueConvertible: IntentValueExpressing {
   func makeContainer(context: IntentValueContainer.ConversionContext) -> IntentValueContainer

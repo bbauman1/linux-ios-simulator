@@ -14,7 +14,7 @@ from optional_methods import optional_methods
 
 MODULES = ["QuartzCore", "UIKit"]
 # Written by hand in Sources/UIKit, or replaced by a Swift type there.
-SKIP = set("""UITraitVerticalBarEdge UIConfigurationState UITextPasteItem UITextPasteDelegate UITextPasteConfigurationSupporting UIPasteConfigurationSupporting UIMutableTraits UICGFloatTraitDefinition UINSIntegerTraitDefinition UIObjectTraitDefinition UITrait UITraitDefinition UITraitChangeObservable UITraitUserInterfaceStyle UITraitUserInterfaceLevel UITraitPreferredContentSizeCategory UITraitHorizontalSizeClass UITraitVerticalSizeClass UITraitUserInterfaceIdiom UITraitDisplayGamut UIActivityItemProvider UITraitLayoutDirection UITraitDisplayScale UITraitLegibilityWeight UITraitAccessibilityContrast UITraitForceTouchCapability UITraitActiveAppearance UITraitSceneCaptureState
+SKIP = set("""UITraitVerticalBarEdge UITraitTabAccessoryEnvironment UIConfigurationState UITextPasteItem UITextPasteDelegate UITextPasteConfigurationSupporting UIPasteConfigurationSupporting UIMutableTraits UICGFloatTraitDefinition UINSIntegerTraitDefinition UIObjectTraitDefinition UITrait UITraitDefinition UITraitChangeObservable UITraitUserInterfaceStyle UITraitUserInterfaceLevel UITraitPreferredContentSizeCategory UITraitHorizontalSizeClass UITraitVerticalSizeClass UITraitUserInterfaceIdiom UITraitDisplayGamut UIActivityItemProvider UITraitLayoutDirection UITraitDisplayScale UITraitLegibilityWeight UITraitAccessibilityContrast UITraitForceTouchCapability UITraitActiveAppearance UITraitSceneCaptureState
 UIEdgeInsets NSDirectionalEdgeInsets UIOffset UIFloatRange UIPointerAccessoryPosition NSObject NSValue NSIndexPath NSBundle NSString NSAttributedString CATransform3D
 UICollectionViewCellRegistration UICollectionViewSupplementaryRegistration UIDocument UIApplicationMain NSNotificationCenter NSCoder""".split())
 # Classes that are Swift structs for apps. The generated class gets an underscore and the struct wraps it.
@@ -48,6 +48,15 @@ for name in ("UIFont", "UIColor"):  # Coding.swift has the values
            ("Color", "let (l, d) = v; if l == d { self.init(red: l[0], green: l[1], blue: l[2], alpha: l[3]) } else { self.init(dynamicProvider: _dynamic(l, d)) }"))]
 SWIFT_MEMBERS["UIFontDescriptor"] = ["open class var supportsSecureCoding: Bool { true }", "open func encode(with coder: NSCoder) { _encode(UIFont(descriptor: self, size: 0), coder) }",
     "public required convenience init?(coder: NSCoder) { guard let v = _decodeFont(coder) else { return nil }; self.init(fontAttributes: v.0.fontAttributes) }"]
+SWIFT_PROTOCOLS["NSTextAttachment"] = ["NSSecureCoding"]
+# Apps subclass this one, so its initializer is a designated one. SEL_INIT is the number of the selector init.
+SWIFT_MEMBERS["NSTextAttachment"] = ["open class var supportsSecureCoding: Bool { true }", "open func encode(with coder: NSCoder) { _encode(self, coder) }",
+    "public required init?(coder: NSCoder) { _begin(); super.init(); if _end() { _construct(self, SEL_INIT, { o, f in unsafeBitCast(f, to: (@convention(c) (_P, _P) -> _P?).self)(o, _S[SEL_INIT]!) }) }; _decode(self, coder) }"]
+for name, start in (("NSParagraphStyle", "self.init(); _decode(self, coder)"), ("NSShadow", "self.init(); _decode(self, coder)"),
+                    ("NSTextTab", "self.init(textAlignment: NSTextAlignment(rawValue: coder.decodeInteger(forKey: \"alignment\")) ?? .left, location: CGFloat(coder.decodeDouble(forKey: \"location\")))"),
+                    ("NSTextList", "guard let v = _decodeList(coder) else { return nil }; self.init(markerFormat: v.0, options: v.1, startingItemNumber: v.2)")):
+    SWIFT_PROTOCOLS[name] = ["NSSecureCoding"]
+    SWIFT_MEMBERS[name] = ["open class var supportsSecureCoding: Bool { true }", "open func encode(with coder: NSCoder) { _encode(self, coder) }", "public required convenience init?(coder: NSCoder) { " + start + " }"]
 for name in ("UIView", "UIViewController"):
     SWIFT_MEMBERS[name] = ["/// For apps that override it. Views and view controllers themselves write nothing.", "open func encode(with coder: NSCoder) {}"]
 HAND_ALIASES = {"UIConfigurationTextAttributesTransformer", "UIConfigurationColorTransformer"}
@@ -91,16 +100,17 @@ def mangled(name, module="UIKit"):
         text += letter; at, substituted = b, True
     if not substituted: return f"{len(name)}{name}"
     return "0" + text + (f"{len(name) - at}{name[at:]}" if at < len(name) else "0")
-NEVER_NIL = {"UIStackView", "UIActivityIndicatorView"}  # the ones whose init(coder:) can't fail for Swift
+NEVER_NIL = {"UIStackView", "UIActivityIndicatorView", "UIReferenceLibraryViewController"}  # the ones whose init(coder:) can't fail for Swift
 # Initializers inherited from the superclass that only forward to the class's own one.
 FORWARD_INHERITED = {"UIView", "UIViewController", "UITableView", "UICollectionView", "UITableViewCell", "UITableViewHeaderFooterView", "UITextView"}
 CONVENIENCE = {("UIStackView", "initWithArrangedSubviews:")}
 # Methods that take a narrower type than the superclass's: for Swift another method of the same name, not an override.
 OVERLOADS = {("UITargetedDragPreview", "retargetedPreviewWithTarget:")}
 NARROWED = {"UIScrollView": "delegate", "UINavigationController": "delegate", "UIPresentationController": "delegate", "UIPageControlProgress": "delegate", "NSTextContentManager": "delegate"}
-# #colorLiteral and #imageLiteral. The initializers are `required`, so an extension can't have them.
+# #colorLiteral, #imageLiteral, and numbers for the radius of a corner. The initializers are `required`, so an extension can't have them.
 LITERALS = {"UIColor": "init(_colorLiteralRed red: Float, green: Float, blue: Float, alpha: Float) { self.init(red: CGFloat(red), green: CGFloat(green), blue: CGFloat(blue), alpha: CGFloat(alpha)) }",
-            "UIImage": "init(imageLiteralResourceName name: String) { self.init(named: name)! }"}
+            "UIImage": "init(imageLiteralResourceName name: String) { self.init(named: name)! }",
+            "UICornerRadius": "init(floatLiteral value: Double) { self.init(fixedRadius: value) }\n  public required convenience init(integerLiteral value: Int) { self.init(fixedRadius: CGFloat(value)) }"}
 # Members written in Swift that apps override, so they must be in the class itself
 MEMBERS = {"UIResponder": "open var undoManager: UndoManager? { UIResponder._undoManager(of: self) }"}
 # Initializers that extensions of apps use to conform to a protocol of theirs. Apple's are Objective-C, where every initializer can do that.
@@ -118,6 +128,9 @@ VALUES = {"NSString": ("String", "_string"), "NSIndexPath": ("IndexPath", "_inde
           "CGContext": ("CGContext", "_cgContext"), "NSCoder": ("NSCoder", "_coder"), "NSDateComponents": ("DateComponents", "_components"), "NSDateInterval": ("DateInterval", "_interval"), "NSRunLoop": ("RunLoop", "_runLoop"), "NSNumber": ("NSNumber", "_number"), "NSValue": ("NSValue", "_value")}
 FOUNDATION_NAMES = {"NSAttributedStringKey": "NSAttributedString.Key", "NSNotificationName": "NSNotification.Name", "NSTimeInterval": "TimeInterval", "NSRunLoopMode": "RunLoop.Mode"}
 CG_ENUMS = {"CGBlendMode", "CGLineCap", "CGLineJoin"}
+
+# Names from Swift 4 that are written by hand
+OLD_NAMES = (pathlib.Path(__file__).resolve().parent.parent / "Sources/UIKit/OldNames.swift").read_text()
 
 class Unsupported(Exception): pass
 
@@ -457,6 +470,10 @@ class Generator:
             if full.split(".")[0] in SKIP and full.split(".")[0] not in self.w.classes: continue
             if full in FOUNDATION_NAMES: self.foundation_constants(full, e, src); continue
             outer, _, name = full.rpartition(".")
+            # Swift 4 had these types under their Objective-C names.
+            old = e.get("key.usr", "").split("@")[-1]
+            if outer and re.fullmatch(r"(UI|NS)\w+", old) and not re.search(rf"\b(typealias|class|struct|enum) {old}\b", OLD_NAMES):
+                self.line(f'@available(swift, obsoleted: 4.2, renamed: "{full}") public typealias {old} = {full}')
             if outer: self.line(f"extension {outer} {{")
             if full in self.w.enums:
                 raw, isset = self.w.enums[full]; raw = "Int" if raw == "NSInteger" else raw
@@ -517,6 +534,7 @@ class Generator:
         d.cls = "(cm)" in d.usr or "(cpy)" in d.usr
         m = re.search(r"\b(func|var|let|init|subscript)\b", text)
         d.kind = m[1]
+        d.weak = bool(re.search(r"\bweak\b", text[:m.start()]))
         if d.kind == "subscript": raise Unsupported("subscript")
         d.convenience = "convenience" in text[:m.start()]
         rest = text[m.end():]
@@ -567,7 +585,9 @@ class Generator:
             if d.settable:
                 put = self.send(d.setter, [(d.type, "newValue")], void, tgt, imp(d.setter))
                 if mirrored and d.optional: put = f"if so_responds(_o, _S[{self.sel(d.setter)}]!) {{ {put} }}"
-                self.line(f"{lead}var {d.name}: {d.type.swift} {{ get {{ {get} }} set {{ {put} }} }}")
+                # Apps may override a weak property with or without the word, but a strong one only without it
+                weak = "weak " if d.weak and not override else ""
+                self.line(f"  {weak}{lead.strip()} var {d.name}: {d.type.swift} {{ get {{ {get} }} set {{ {put} }} }}")
             else: self.line(f"{lead}var {d.name}: {d.type.swift} {{ {get} }}")
         else:
             call = self.send(d.selector, [(p.type, p.name) for p in d.params], d.ret, tgt, imp(d.selector))
@@ -580,6 +600,8 @@ class Generator:
             result = "" if d.ret.swift == "Void" else f" -> {d.ret.swift}"
             # The layer that a layer's copy is made of has the same class
             if d.selector == "presentationLayer": result, call = " -> Self?", f"({call}).map {{ unsafeDowncast($0, to: Self.self) }}"
+            # Each kind of size makes its own class's, which extensions of apps give back as Self.
+            if d.cls and d.ret.swift == "NSCollectionLayoutDimension": result, call = " -> Self", f"unsafeDowncast({call}, to: Self.self)"
             if d.selector == "modelLayer": result, call = " -> Self", f"unsafeDowncast({call}, to: Self.self)"
             discard = ("@MainActor " if d.name in MAIN_METHODS else "") + "" if d.ret.swift == "Void" else "@discardableResult "
             self.line(f"  {discard}{lead.strip()} func {d.shown}({ps}){result} {{ {guard}return {call} }}")
@@ -588,7 +610,7 @@ class Generator:
         """In the empty version of an optional method: a class whose parent conforms may have the method, which Swift's conformance doesn't see."""
         if d.cls or not d.params or any("->" in p.type.swift for p in d.params): return ""
         call = f"f(self, [{', '.join(p.name for p in d.params)}])"
-        found = f"if let f = _added(self, {self.sel(d.selector)}, \"{d.name}\")"
+        found = f"if let f = _added(self, {self.sel(d.selector)}, \"{self.told_apart.get(id(d), d.name)}\")"
         if d.ret.swift == "Void": return f"{found} {{ _ = {call}; return }}; "
         if d.ret.optional: return f"{found} {{ return {call} as? {d.ret.swift.rstrip('?!')} }}; "
         return f"{found}, let r = {call} as? {d.ret.swift} {{ return r }}; "
@@ -658,6 +680,13 @@ class Generator:
 
     def emit_protocol(self, name):
         decls = [d for d in self.decls(name) if d.kind != "init" and not d.cls]
+        # Methods that differ only in a type, such as shouldReceive for a touch, a press or an event: the app may have just one of them.
+        for d in decls:
+            same = [x for x in decls if x.kind == "func" and x.name == d.name] if d.kind == "func" else []
+            if len(same) < 2: continue
+            at = next(i for i in range(len(d.params)) if len({x.params[i].type.swift for x in same}) == len(same))
+            self.overloads[d.name] = str(at)
+            self.told_apart[id(d)] = f"{d.name}|{d.params[at].type.swift.split('.')[-1]}"
         above = [c for c in self.conforms[name] if c in self.w.protocols]
         iso = "" if name in NONISOLATED_PROTOCOLS else "@preconcurrency @MainActor "
         self.line(f"{iso}public protocol {name}: {', '.join(above) or 'NSObjectProtocol'} {{")
@@ -674,13 +703,6 @@ class Generator:
             else: self.line(f"  public func {d.shown}({', '.join(p.declare(False) for p in d.params)}) -> {d.ret.swift} {{ {self.late(d)}{'SIMIgnoreLink(); ' if any(p.name == 'URLContexts' for p in d.params) else ''}{self.zero(d.ret)} }}")
         self.line("}")
         self.protocol_decls.append((name, decls))
-        # Methods that differ only in a type, such as shouldReceive for a touch, a press or an event: the app may have just one of them.
-        for d in decls:
-            same = [x for x in decls if x.kind == "func" and x.name == d.name] if d.kind == "func" else []
-            if len(same) < 2: continue
-            at = next(i for i in range(len(d.params)) if len({x.params[i].type.swift for x in same}) == len(same))
-            self.overloads[d.name] = str(at)
-            self.told_apart[id(d)] = f"{d.name}|{d.params[at].type.swift.split('.')[-1]}"
         entries = [x for d in decls for x in self.forwarder(name, d, True)]
         self.protocol_tables.append((name, entries))
         # A stand-in for private objects of the framework
@@ -712,7 +734,7 @@ class Generator:
         copies = "NSCopying" in self.conforms[name] and not name.startswith("_") and not any("NSCopying" in self.conforms[a] for a in chain)
         mutable = copies and "NSMutableCopying" in self.conforms[name]
         self.line(f"{iso}open class {short}{gen}: {', '.join([base] + [p for p in protocols if p not in ANY_THREAD.get(name, ())] + SWIFT_PROTOCOLS.get(name, []) + (['NSCopying'] if copies else []) + (['NSMutableCopying'] if mutable else []))}, @unchecked Sendable {{")
-        for member in SWIFT_MEMBERS.get(name, []): self.line("  " + member)
+        for member in SWIFT_MEMBERS.get(name, []): self.line("  " + (member.replace("SEL_INIT", str(self.sel("init"))) if "SEL_INIT" in member else member))
         if copies: self.line("  nonisolated open func copy(with zone: NSZone? = nil) -> Any { _frameworkCopy() }")
         if mutable: self.line("  nonisolated open func mutableCopy(with zone: NSZone? = nil) -> Any { _frameworkCopy(mutable: true) }")
         own = [d for d in self.class_decls[name]]
@@ -976,9 +998,14 @@ class Generator:
             + "const char *const so_selector_names[] = {" + ", ".join(f'"{n}"' for n in names) + "};\n" + f"const int so_selector_count = {len(names)};\n"
             + "static const void *const kGlobals[] = {" + ", ".join(f"&{n}" for n in self.exports) + "};\nconst void *so_global(long i) { return kGlobals[i]; }\n"
             + "static void *const kFunctions[] = {" + ", ".join(f"(void *){n}" for n in self.functions) + "};\nvoid *so_function(long i) { return kFunctions[i]; }\n")
+        # A protocol that no class adopts isn't in the library unless something names it. The runtime is asked for them by name.
+        found = sorted({n for h in (pathlib.Path(__file__).resolve().parents[2] / "uikit/include/UIKit").glob("*.h") for n in re.findall(r"^@protocol (\w+) *(?:<.*)?$", h.read_text(), re.M)})
+        with open(self.outdir / "Exports.m", "a") as f: f.write("void so_keep_protocols(void) { Protocol *all[] = {" + ", ".join(f"@protocol({n})" for n in found) + "}; (void)all[0]; }\n")
         table = {n: {d.name: d.selector for d in ds if d.kind == "func"} for n, ds in self.class_decls.items()}
         # The optional methods of delegates, for calls such as delegate.done?(self)
         table["?"] = optional_methods(pathlib.Path(__file__).resolve().parents[2] / "frameworks/Sources") | {d.name: "Void" if d.ret.swift == "Void" else "value" for n, ds in self.protocol_decls for d in ds if d.kind == "func" and d.optional}
+        # For #selector(UIScrollViewDelegate.scrollViewDidScroll(_:))
+        table.update({"@" + n: {d.name: d.selector for d in ds if d.kind == "func"} for n, ds in self.protocol_decls})
         table["?overloads"] = self.overloads
         (self.outdir / "selectors.json").write_text(json.dumps({k: v for k, v in table.items() if v or k in self.class_decls}, indent=1, sort_keys=True))
         (self.outdir / "skipped.txt").write_text("\n".join(sorted(set(self.skipped))) + "\n")

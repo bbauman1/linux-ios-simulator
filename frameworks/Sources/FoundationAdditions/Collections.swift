@@ -137,5 +137,18 @@ extension NSDictionary {
 extension NSMutableDictionary {
   @_disfavoredOverload public func setObject(_ object: Any, forKey key: any NSCopying) { setObject(object, forKey: AnyHashable(key as! NSObject)) }
 }
+// Property lists in files, with the error that says what is wrong. Foundation for Linux has these for arrays only.
+extension NSDictionary {
+  public convenience init(contentsOf url: URL, error: ()) throws {
+    guard let list = try PropertyListSerialization.propertyList(from: Data(contentsOf: url), format: nil) as? [String: Any] else { throw CocoaError(.propertyListReadCorrupt) }
+    self.init(dictionary: list)
+  }
+  public func write(to url: URL) throws { try PropertyListSerialization.data(fromPropertyList: self, format: .xml, options: 0).write(to: url, options: .atomic) }
+}
 private func asObject(_ key: Any) -> NSObject { key as? NSObject ?? (key as! AnyHashable as NSObject) }
+#endif
+
+#if !SIM_OBJC_RUNTIME
+// Lists of values that aren't objects, which Apple's compilers wrap by themselves
+extension NSArray { @_disfavoredOverload public convenience init(objects elements: Any...) { self.init(array: elements) } }
 #endif

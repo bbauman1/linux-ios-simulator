@@ -14,9 +14,7 @@ extension Toolchain {
             process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
             process.arguments = fetchObjcToolchain
             process.standardOutput = FileHandle.standardError
-            try process.run()
-            process.waitUntilExit()
-            guard process.terminationStatus == 0, Files.exists(objcToolchain) else {
+            guard try process.runStoppably() == 0, Files.exists(objcToolchain) else {
                 throw SimBuildError("\(reason), and the compiler for it could not be set up. If the app can do without that code, try --keep-toolchain")
             }
         }
@@ -48,6 +46,7 @@ extension Toolchain {
         guard ["m", "mm"].contains(path.pathExtension), let text = readText(path) else { return false }
         return text.contains(#/@(implementation|interface|protocol|autoreleasepool|class|selector|import)\b/#)
             || text.contains(#/#import\s*<(Foundation|UIKit)\//#)  // functions that send messages
-            || text.contains(#/\bNS[A-Z]\w+ *\*/#)
+            || text.contains(#/\bNS(?!Exception\b)[A-Z]\w+ *\*/#)
+            || text.contains(#/\bNSException *\*/#) && text.contains("[")  // Only catching one, as AudioKitEX does, needs no more than the runtime.
     }
 }

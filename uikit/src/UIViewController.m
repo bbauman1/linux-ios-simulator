@@ -124,7 +124,7 @@ BOOL SIMAppearsQuietly;  // while a page only moves from a card into a sheet or 
 }
 - (NSDirectionalEdgeInsets)systemMinimumLayoutMargins { CGFloat side = SIMIsPad() && self.traitCollection.horizontalSizeClass != UIUserInterfaceSizeClassCompact ? 20 : 16; return NSDirectionalEdgeInsetsMake(0, side, 0, side); }
 - (BOOL)viewRespectsSystemMinimumLayoutMargins { return !_ownMargins; }
-- (void)setViewRespectsSystemMinimumLayoutMargins:(BOOL)r { _ownMargins = !r; if (r && _view) _view.layoutMargins = _view.layoutMargins; }
+- (void)setViewRespectsSystemMinimumLayoutMargins:(BOOL)r { _ownMargins = !r; if (r && _view) _view.layoutMargins = _view.simOwnMargins; }
 - (void)viewLayoutMarginsDidChange {}
 - (void)showDetailViewController:(UIViewController *)vc sender:(id)sender {
   UISplitViewController *s = self.splitViewController;
@@ -133,7 +133,7 @@ BOOL SIMAppearsQuietly;  // while a page only moves from a card into a sheet or 
 }
 - (UIView *)view { [self loadViewIfNeeded]; return _view; }
 - (void)setView:(UIView *)v {
-  UIView *old = _view, *parent = v && v != old && ![v isDescendantOfView:old] && ![old isDescendantOfView:v] ? old.superview : nil;
+  UIView *old = _view, *parent = v && old && v != old && ![v isDescendantOfView:old] && ![old isDescendantOfView:v] ? old.superview : nil;
   old.simViewController = nil;
   _view = v;
   v.layoutMargins = UIEdgeInsetsMake(0, 16, 0, 16);  // the system minimum on iPhone; the safe area is added to it

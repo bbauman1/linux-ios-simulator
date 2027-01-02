@@ -110,7 +110,23 @@ public struct Logger: Sendable {
 private func formatted(_ format: StaticString, _ arguments: [CVarArg]) -> String {
     let text = format.description
     if arguments.isEmpty { return text.replacingOccurrences(of: "%%", with: "%") }
-    return String(format: text.replacingOccurrences(of: #"%\{[^}]*\}"#, with: "%", options: .regularExpression), arguments: arguments)
+    return String(format: texts(text.replacingOccurrences(of: #"%\{[^}]*\}"#, with: "%", options: .regularExpression), arguments), arguments: arguments)
+}
+/// `%s` with a string of Swift instead of a C string works on iOS, so it becomes `%@`.
+private func texts(_ format: String, _ arguments: [CVarArg]) -> String {
+    guard format.contains("s"), arguments.contains(where: { $0 is String || $0 is NSObject }) else { return format }
+    var out = "", next = 0, inside = false
+    for c in format {
+        if !inside { inside = c == "%"; out.append(c); continue }
+        if c == "*" { next += 1 }
+        if c == "%" { inside = false } else if c == "@" || c.isLetter && !"hlqLzjt".contains(c) {
+            let isText = arguments.indices.contains(next) && (arguments[next] is String || arguments[next] is NSObject)
+            next += 1; inside = false
+            if c == "s", isText { out.append("@"); continue }
+        }
+        out.append(c)
+    }
+    return out
 }
 
 public func os_log(_ message: OSLogMessage) { OSLog.default.write(.default, message.text) }

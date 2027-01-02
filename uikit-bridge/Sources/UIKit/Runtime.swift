@@ -34,6 +34,8 @@ open class _SIMObject: NSObject, @unchecked Sendable {
         if _super != nil { so_set_swift(p, nil) } else if _isShared { so_unshare(p) } else { _wrappers.remove(p) }
         so_release(p)
     }
+    /// The class's name, as in `CAShapeLayer.description()`.
+    open class func description() -> String { NSStringFromClass(self) }
     /// See Observing.swift.
     open func observeValue(forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey: Any]?, context: UnsafeMutableRawPointer?) {}
     open override func isEqual(_ object: Any?) -> Bool {
@@ -255,6 +257,16 @@ public func _new(_ type: AnyClass) -> AnyObject {
 }
 /// The same for a view, as `[[cls alloc] initWithFrame:frame]`.
 @MainActor public func _new(_ type: UIView.Type, frame: CGRect) -> UIView { let v = _new(type) as! UIView; v.frame = frame; return v }
+/// `[[cls alloc] initWithFrame:frame collectionViewLayout:layout]`, and the same for tables, whose class is only known when the app runs.
+@MainActor public func _new(_ type: UICollectionView.Type, frame: CGRect, collectionViewLayout layout: UICollectionViewLayout) -> UICollectionView {
+    let p = so_alloc(_classes.objc(for: type)), s = so_sel("initWithFrame:collectionViewLayout:")
+    return _made(unsafeBitCast(so_lookup(p, nil, s), to: (@convention(c) (_P, _P, SO4, _P?) -> _P?).self)(p, s, _c4(frame), layout._o))
+}
+@MainActor public func _new(_ type: UITableView.Type, frame: CGRect, style: UITableView.Style) -> UITableView {
+    let p = so_alloc(_classes.objc(for: type)), s = so_sel("initWithFrame:style:")
+    return _made(unsafeBitCast(so_lookup(p, nil, s), to: (@convention(c) (_P, _P, SO4, Int) -> _P?).self)(p, s, _c4(frame), style.rawValue))
+}
+private func _made<T>(_ new: _P?) -> T { let o = _wrap(new!) as! T; so_release(new!); return o }
 func _symbol(_ name: String) -> _P? { dlsym(nil, name) }
 
 // MARK: Classes
@@ -263,7 +275,6 @@ struct _Known { var type: AnyClass; var make: () -> AnyObject }
 /// A method that Objective-C calls and an app's class may implement.
 struct _Entry {
     var name: String      // the Swift name of the method, property or initializer. With `|` and a type for one of several delegate methods of that name
-    var plainName: String { name.firstIndex(of: "|").map { String(name[..<$0]) } ?? name }
     var selector: Int
     var types: String
     var imp: _P
@@ -375,7 +386,7 @@ final class _Classes: @unchecked Sendable {
             if !(s.map(p.matches) ?? false) { names.formUnion(m.names) }
         }
         if let s, p.matches(s) { return p.entries }  // one of UIKit's own classes conforms, whose methods Objective-C calls
-        return p.entries.filter { !$0.isOptional || !mine.names.contains($0.name) || names.contains($0.name) || mine.actions["?" + $0.plainName] != nil || mine.actions[String(cString: so_sel_name(_S[$0.selector]!))] != nil }
+        return p.entries.filter { !$0.isOptional || !mine.names.contains($0.name) || names.contains($0.name) || mine.actions["?" + $0.name] != nil || mine.actions[String(cString: so_sel_name(_S[$0.selector]!))] != nil }
     }
     private func addActions(_ names: [String], to c: _P) {
         for name in names { so_add_method(c, so_sel(name), _actionImp, "@@:" + String(repeating: "@", count: name.filter { $0 == ":" }.count), nil) }  // storyboards count an outlet's arguments
@@ -468,3 +479,7 @@ let _copyThunk: @convention(c) (_P, _P, _P?) -> _P? = { o, s, zone in
 }
 func _framework(_ p: _P, _ s: _P) -> _P { so_lookup(p, so_framework_class(p), s) }
 
+extension UNNotificationResponse {
+  /// The window that the tap belongs to. An app has one here.
+  @MainActor @preconcurrency public var targetScene: UIScene? { UIApplication.shared.connectedScenes.first }
+}

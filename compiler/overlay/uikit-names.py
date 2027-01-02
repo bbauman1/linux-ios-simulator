@@ -42,11 +42,13 @@ UICellAccessory UICellAccessory
 # Written again in Swift, on top of the original.
 HIDDEN = """UICellAccessoryDisclosureIndicator UICellAccessoryCheckmark UICellAccessoryLabel UICellAccessoryCustomView
 UIListContentTextProperties UIListContentImageProperties NSDiffableDataSourceSnapshot NSDiffableDataSourceSectionSnapshot UICellAccessoryOutlineDisclosure
+UICellAccessoryDelete UICellAccessoryInsert UICellAccessoryReorder UICellAccessoryMultiselect UICellAccessoryDetail
+NSDiffableDataSourceTransaction NSDiffableDataSourceSectionTransaction UICollectionViewDiffableDataSourceReorderingHandlers
 UICollectionViewDiffableDataSourceSectionSnapshotHandlers UICollectionViewDiffableDataSource UITableViewDiffableDataSource UIPointerEffect UIPointerHighlightEffect UIPointerLiftEffect UIPointerHoverEffect UIPointerShape
 UIContentConfiguration UIContentView UIConfigurationState
 UITraitDefinition UICGFloatTraitDefinition UINSIntegerTraitDefinition UIObjectTraitDefinition UIMutableTraits UITraitChangeObservable
 """.split() + ["UITrait" + t for t in """UserInterfaceStyle UserInterfaceLevel PreferredContentSizeCategory HorizontalSizeClass VerticalSizeClass LayoutDirection DisplayScale
-LegibilityWeight UserInterfaceIdiom DisplayGamut AccessibilityContrast ForceTouchCapability ActiveAppearance SceneCaptureState VerticalBarEdge""".split()]
+LegibilityWeight UserInterfaceIdiom DisplayGamut AccessibilityContrast ForceTouchCapability ActiveAppearance SceneCaptureState VerticalBarEdge TabAccessoryEnvironment""".split()]
 # A class that lists its own designated initializers doesn't inherit NSObject's init(), so subclasses can declare one.
 # The others that it inherits have to be listed too: Swift gives a subclass without initializers only the designated ones, and a
 # page from a storyboard would start with its stored properties empty.
@@ -138,7 +140,6 @@ for path in (inc / "UIKit").glob("*.h"):
         text, k = re.subn(r"(^[-+] \([^()]*\)" + start + r"[^;]*);", rf'\1 __attribute__((swift_name("{swift}")));', text, flags=re.M)
         named.update([start] * k)
     text = re.sub(r"^- \((\w+)\)((?:CG|UI|directional)\w+Value);", r"@property(nonatomic, readonly) \1 \2;", text, flags=re.M)
-    text = text.replace("@interface UIScrollView : UIView <UIGestureRecognizerDelegate>", "@interface UIScrollView : UIView")
     text = re.sub(r"^(typedef Class<UITraitDefinition> UITrait);", r'\1 __attribute__((swift_name("_UITrait")));', text, flags=re.M)
     path.write_text(text)
     text = TRAITS.sub(r"\1 __attribute__((swift_private));", text)
@@ -146,6 +147,9 @@ for path in (inc / "UIKit").glob("*.h"):
     for start in REFINED:
         text, k = re.subn(r"(^\+ [^;\n]*\b" + start + r"[^;]*);", r"\1 __attribute__((swift_private));", text, flags=re.M)
         refined.update([start] * k)
+    # What an element tells VoiceOver belongs to the main actor, as in Apple's headers.
+    text = re.sub(r"^@interface NSObject \(UIAccessibility\w*\)$.*?^@end$",
+        lambda m: re.sub(r"^((?:@property|[-+] *\()[^;]*);", r'\1 __attribute__((swift_attr("@MainActor")));', m[0], flags=re.M), text, flags=re.M | re.S)
     path.write_text(text)
 assert not left, left
 assert refined == set(REFINED), refined

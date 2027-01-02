@@ -455,6 +455,14 @@ void tapsim_shortcuts_run(const char *request, void *context, void (*done)(void 
     else done(context, "{\"error\":\"AddItem needs a value for \\\"title\\\" (String)\"}");
 }
 
+char *tapsim_now_playing(const char *request) {
+    static int playing = 1;
+    if (strstr(request, "\"next\"")) return strdup("{\"error\":\"the app doesn't listen to next. It listens to toggle\"}");
+    if (strstr(request, "\"toggle\"")) playing = !playing;
+    return strdup(playing ? "{\"title\":\"Song\",\"artist\":\"Singer\",\"elapsed\":65,\"duration\":190,\"playing\":true,\"artwork\":false,\"commands\":[\"toggle\"]}"
+                          : "{\"title\":\"Song\",\"artist\":\"Singer\",\"elapsed\":65,\"duration\":190,\"playing\":false,\"artwork\":false,\"commands\":[\"toggle\"]}");
+}
+
 /* What UserNotifications has in real apps. */
 char *tapsim_notifications(const char *request) {
     static int shown;
@@ -529,15 +537,21 @@ int main(void) {
             case SIMLINK_APPEARANCE: dark = e.dark; simlink_reply_ok(sim, e.request_id); break;
             case SIMLINK_ACCESSIBILITY: printf("accessibility: %s\n", e.text); fflush(stdout); simlink_reply_ok(sim, e.request_id); break;
             case SIMLINK_LOCATION:
-                snprintf(location, sizeof location, "%.4f, %.4f", e.latitude, e.longitude);
+                if (e.latitude == e.latitude) snprintf(location, sizeof location, "%.4f, %.4f", e.latitude, e.longitude);
+                else snprintf(location, sizeof location, "facing %.0f", e.heading);
                 simlink_reply_ok(sim, e.request_id);
                 break;
+            case SIMLINK_ROUTE:
+                snprintf(location, sizeof location, "%.40s at %.1f", e.text, e.speed);
+                simlink_reply_ok(sim, e.request_id);
+                break;
+            case SIMLINK_BUSY: simlink_serve(sim, &e); break;
             case SIMLINK_PUSH: show_push(e.text); simlink_reply_ok(sim, e.request_id); break;
             case SIMLINK_OPEN_URL:
                 snprintf(last_url, sizeof last_url, "%s", e.text);
                 simlink_reply_ok(sim, e.request_id);
                 break;
-            case SIMLINK_SHORTCUTS: case SIMLINK_SHORTCUT: case SIMLINK_NOTIFICATIONS: simlink_serve(sim, &e); break;
+            case SIMLINK_SHORTCUTS: case SIMLINK_SHORTCUT: case SIMLINK_NOTIFICATIONS: case SIMLINK_NOW_PLAYING: simlink_serve(sim, &e); break;
             default: simlink_reply_error(sim, e.request_id, "not supported by this app");
             }
         }

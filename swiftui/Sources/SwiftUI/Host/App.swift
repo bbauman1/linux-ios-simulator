@@ -11,6 +11,20 @@ public struct SceneBuilder {
     public static func buildPartialBlock<Content: Scene>(first: Content) -> Content { first }
     public static func buildPartialBlock<First: Scene, Next: Scene>(accumulated: First, next: Next) -> _SceneList<First, Next> { _SceneList(first: accumulated, next: next) }
     public static func buildExpression<Content: Scene>(_ content: Content) -> Content { content }
+    public static func buildOptional<Content: Scene>(_ content: Content?) -> _OptionalScene<Content> { _OptionalScene(scene: content) }
+    public static func buildLimitedAvailability<Content: Scene>(_ content: Content) -> _OptionalScene<Content> { _OptionalScene(scene: content) }
+}
+/// A scene that is only there under a condition.
+public struct _OptionalScene<Base: Scene>: Scene, WindowScene, DocumentScene {
+    let scene: Base?
+    public var body: Never { fatalError() }
+    var rootView: AnyView { scene.map { windowView(of: $0) } ?? AnyView(EmptyView()) }
+    var parts: [DocumentPart] { scene.map { documentParts(of: $0) } ?? [] }
+}
+/// The interface for Assistive Access, a setting that no device here has switched on. So it never opens.
+public struct AssistiveAccess<Content: View>: Scene {
+    nonisolated public init(@ViewBuilder content: () -> Content) {}
+    public var body: Never { fatalError() }
 }
 /// An app opens the window of its first scene. The others are for apps with several windows.
 public struct _SceneList<First: Scene, Next: Scene>: Scene, WindowScene {
@@ -19,7 +33,7 @@ public struct _SceneList<First: Scene, Next: Scene>: Scene, WindowScene {
     var rootView: AnyView {
         // The scenes of an app for documents share one start screen.
         if let documents = self as? any DocumentScene, documentParts(of: first).isEmpty == false { return documentStart(documents.parts) }
-        return windowView(of: first)
+        return SwiftUI.isEmpty(first) ? windowView(of: next) : windowView(of: first)
     }
 }
 extension _SceneList: DocumentScene { var parts: [DocumentPart] { documentParts(of: first) + documentParts(of: next) } }
@@ -49,12 +63,28 @@ public struct WindowGroup<Content: View>: Scene, WindowScene {
     public init<D: Codable & Hashable, Shown: View>(_ title: Text, for type: D.Type, @ViewBuilder content: @escaping (Binding<D?>) -> Shown) where Content == PresentedWindowContent<D, Shown> { self.content = PresentedWindowContent(make: content) }
     public init<D: Codable & Hashable, Shown: View>(_ title: Text, id: String, for type: D.Type, @ViewBuilder content: @escaping (Binding<D?>) -> Shown) where Content == PresentedWindowContent<D, Shown> { self.content = PresentedWindowContent(make: content) }
     public init<D: Codable & Hashable, Shown: View>(id: String, for type: D.Type, @ViewBuilder content: @escaping (Binding<D?>) -> Shown) where Content == PresentedWindowContent<D, Shown> { self.content = PresentedWindowContent(make: content) }
+    /// Windows for values that start with one of their own.
+    public init<D: Codable & Hashable, Shown: View>(for type: D.Type = D.self, @ViewBuilder content: @escaping (Binding<D>) -> Shown, defaultValue: @escaping () -> D) where Content == PresentedWindowContent<D, Shown> { self.content = .init(content, defaultValue) }
+    public init<D: Codable & Hashable, Shown: View>(id: String, for type: D.Type = D.self, @ViewBuilder content: @escaping (Binding<D>) -> Shown, defaultValue: @escaping () -> D) where Content == PresentedWindowContent<D, Shown> { self.content = .init(content, defaultValue) }
+    public init<D: Codable & Hashable, Shown: View>(_ title: LocalizedStringKey, for type: D.Type = D.self, @ViewBuilder content: @escaping (Binding<D>) -> Shown, defaultValue: @escaping () -> D) where Content == PresentedWindowContent<D, Shown> { self.content = .init(content, defaultValue) }
+    public init<D: Codable & Hashable, Shown: View>(_ title: LocalizedStringKey, id: String, for type: D.Type = D.self, @ViewBuilder content: @escaping (Binding<D>) -> Shown, defaultValue: @escaping () -> D) where Content == PresentedWindowContent<D, Shown> { self.content = .init(content, defaultValue) }
+    public init<D: Codable & Hashable, Shown: View>(_ title: Text, for type: D.Type = D.self, @ViewBuilder content: @escaping (Binding<D>) -> Shown, defaultValue: @escaping () -> D) where Content == PresentedWindowContent<D, Shown> { self.content = .init(content, defaultValue) }
+    public init<D: Codable & Hashable, Shown: View>(_ title: Text, id: String, for type: D.Type = D.self, @ViewBuilder content: @escaping (Binding<D>) -> Shown, defaultValue: @escaping () -> D) where Content == PresentedWindowContent<D, Shown> { self.content = .init(content, defaultValue) }
+    @_disfavoredOverload public init(@ViewBuilder makeContent: @escaping () -> Content) { content = makeContent() }
+    @_disfavoredOverload public init(id: String, @ViewBuilder makeContent: @escaping () -> Content) { content = makeContent() }
+    @_disfavoredOverload public init(_ title: Text, @ViewBuilder makeContent: @escaping () -> Content) { content = makeContent() }
+    @_disfavoredOverload public init(_ title: Text, id: String, @ViewBuilder makeContent: @escaping () -> Content) { content = makeContent() }
     public var body: Never { fatalError() }
     var rootView: AnyView { AnyView(content) }
 }
 public struct PresentedWindowContent<Data: Codable & Hashable, Content: View>: View {
     let make: (Binding<Data?>) -> Content
     @State private var value: Data?
+    init(make: @escaping (Binding<Data?>) -> Content) { self.make = make }
+    init(_ content: @escaping (Binding<Data>) -> Content, _ initial: @escaping () -> Data) {
+        lazy var first = initial()  // made once, when the window opens
+        make = { value in content(Binding(get: { value.wrappedValue ?? first }, set: { value.wrappedValue = $0 })) }
+    }
     public var body: some View { make($value) }
 }
 struct EnvironmentScene<Base: Scene>: Scene, WindowScene {
@@ -69,11 +99,25 @@ extension EnvironmentScene: DocumentScene {
 }
 extension Scene {
     public func environment<V>(_ keyPath: WritableKeyPath<EnvironmentValues, V>, _ value: V) -> some Scene { EnvironmentScene(base: self) { AnyView($0.environment(keyPath, value)) } }
+    /// Changes what is in the scene's windows. For other modules of ours, such as SwiftData's.
+    public func _windowModifier(_ modifier: some ViewModifier) -> some Scene { EnvironmentScene(base: self) { AnyView($0.modifier(modifier)) } }
     public func environment<T: AnyObject & Observable>(_ object: T?) -> some Scene { EnvironmentScene(base: self) { AnyView($0.environment(object)) } }
     public func environmentObject<T: ObservableObject>(_ object: T) -> some Scene { EnvironmentScene(base: self) { AnyView($0.environmentObject(object)) } }
     public func onChange<V: Equatable>(of value: V, initial: Bool = false, _ action: @escaping (V, V) -> Void) -> some Scene { EnvironmentScene(base: self) { AnyView($0.onChange(of: value, initial: initial, action)) } }
     public func onChange<V: Equatable>(of value: V, initial: Bool = false, _ action: @escaping () -> Void) -> some Scene { onChange(of: value, initial: initial) { _, _ in action() } }
     public func onChange<V: Equatable>(of value: V, perform action: @escaping (_ newValue: V) -> Void) -> some Scene { onChange(of: value) { _, new in action(new) } }
+}
+/// Whether a scene is only for something that isn't there, so that the next one opens.
+@MainActor private func isEmpty<S: Scene>(_ scene: S) -> Bool { (scene as? any MaybeEmptyScene)?.isEmpty == true }
+@MainActor private protocol MaybeEmptyScene { var isEmpty: Bool { get } }
+extension _OptionalScene: MaybeEmptyScene { fileprivate var isEmpty: Bool { scene.map { SwiftUI.isEmpty($0) } ?? true } }
+extension AssistiveAccess: MaybeEmptyScene { fileprivate var isEmpty: Bool { true } }
+extension _SceneList: MaybeEmptyScene { fileprivate var isEmpty: Bool { SwiftUI.isEmpty(first) && SwiftUI.isEmpty(next) } }
+extension EnvironmentScene: MaybeEmptyScene { fileprivate var isEmpty: Bool { SwiftUI.isEmpty(base) } }
+extension Scene {
+    public func defaultAppStorage(_ store: UserDefaults) -> some Scene { EnvironmentScene(base: self) { AnyView($0.defaultAppStorage(store)) } }
+    public func persistentSystemOverlays(_ preferredVisibility: Visibility) -> some Scene { EnvironmentScene(base: self) { AnyView($0.persistentSystemOverlays(preferredVisibility)) } }
+    public func transformEnvironment<V>(_ keyPath: WritableKeyPath<EnvironmentValues, V>, transform: @escaping (inout V) -> Void) -> some Scene { EnvironmentScene(base: self) { AnyView($0.transformEnvironment(keyPath, transform: transform)) } }
 }
 @MainActor func windowView<S: Scene>(of scene: S) -> AnyView {
     (scene as? any WindowScene)?.rootView ?? windowView(of: scene.body)

@@ -69,6 +69,8 @@ struct KeyboardTraits: Hashable {
     /// What the share sheet shows. It belongs to the window, because the button that opened it may be in a menu that closes.
     let shared = StateLocation<SharedItems?>(nil)
     enum Shift { case off, on, locked }
+    /// Whether the menu had no room above the selection when it was last drawn.
+    var menuIsBelow = false
     let shift = StateLocation(Shift.off), showsMenu = StateLocation(false)
     /// A selectable text that a finger rested on, and its place in the window. The menu then offers to copy it.
     let copied = StateLocation<Copied?>(nil)
@@ -86,6 +88,8 @@ struct KeyboardTraits: Hashable {
     let hasText = StateLocation(false)
     /// How much of the window a keyboard outside this host covers.
     let outsideHeight = StateLocation(CGFloat(0))
+    /// Whether the field that shows this keyboard has a bar of its own above the keys. Then the app's keyboard toolbar isn't there.
+    let outsideHasBar = StateLocation(false)
     /// The buttons above the keyboard, and whether they show anything.
     let bar = StateLocation<[ToolbarEntry]>([]), hasBar = StateLocation(false)
     var showsKeyboard = false { didSet { update() } }
@@ -285,7 +289,7 @@ struct KeyboardTraits: Hashable {
     var coveredHeight: CGFloat {
         guard let traits = keyboard.get() else {
             let outside = outsideHeight.get()
-            return outside > 0 ? outside + (hasBar.get() ? KeyboardMetrics.barHeight(outsideTraits) : 0) : 0
+            return outside > 0 ? outside + (hasBar.get() && !outsideHasBar.get() ? KeyboardMetrics.barHeight(outsideTraits) : 0) : 0
         }
         return KeyboardMetrics.height(traits, bottomInset: host.safeAreaInsets.bottom) + (hasBar.get() ? KeyboardMetrics.barHeight(traits) : 0)
     }
@@ -299,7 +303,7 @@ final class FieldPlaceItem: UnaryItem {
         return super.render(in: rect, p, context)
     }
 }
-extension Animation { static var keyboard: Animation { .spring(response: 0.4, dampingFraction: 1) } }
+extension Animation { static var keyboard: Animation { .present } }
 private struct EditingKey: EnvironmentKey { static var defaultValue: TextEditing? { nil } }
 extension EnvironmentValues { var editing: TextEditing? { get { self[EditingKey.self] } set { self[EditingKey.self] = newValue } } }
 

@@ -217,6 +217,12 @@ struct PlanningOptions: ParsableArguments {
         }
         let applications = graph.startingApps
         if applications.count == 1 { return [applications[0].id] }
+        // The app named like its project, as with a second one for a car's screen beside it.
+        func plain(_ s: String) -> String { String(s.lowercased().filter { $0.isLetter || $0.isNumber }) }
+        if let path = try? Workspace.find(project.path) {
+            let named = applications.filter { plain($0.name) == plain((path as NSString).lastPathComponent.components(separatedBy: ".")[0]) }
+            if named.count == 1 { return [named[0].id] }
+        }
         if applications.isEmpty {
             // For a package, everything in it except its dependencies.
             let path = try Workspace.find(project.path)
@@ -285,9 +291,8 @@ struct BuildingOptions: ParsableArguments {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
         process.arguments = arguments
-        try process.run()
-        process.waitUntilExit()
-        guard process.terminationStatus == 0 else { throw ExitCode(process.terminationStatus) }
+        let status = try process.runStoppably()
+        guard status == 0 else { throw ExitCode(status) }
         return (plan, folder, toolchain)
     }
 }
@@ -365,6 +370,7 @@ struct Test: ParsableCommand {
             try jsonText(apps).write(toFile: list, atomically: true, encoding: .utf8)
             var extra = ["SIMBUILD_TEST_APPS": list, "SIM_TEST_ATTACHMENTS": pictures]
             extra["SIMBUILD_TEST_FILTER"] = filter
+            extra.merge(TestLauncher.environment(for: product)) { $1 }
             print("UI tests of \(product.target)")
             fflush(stdout)
             let code = try program.wait(arguments: ["--simbuild-xctest"], extra: extra)
@@ -384,11 +390,13 @@ struct Test: ParsableCommand {
             let nothingToRun: Int32 = 69
             // Tests of an app run inside it if there is a simulator. TestScan.runner looks at this.
             let inApp = Self.driver == nil ? [] : ["--simbuild-in-app"]
-            let first = try app.wait(arguments: ["--simbuild-xctest"] + inApp, extra: filter.map { ["SIMBUILD_TEST_FILTER": $0] } ?? [:])
+            var extra = TestLauncher.environment(for: product)
+            extra["SIMBUILD_TEST_FILTER"] = filter
+            let first = try app.wait(arguments: ["--simbuild-xctest"] + inApp, extra: extra)
             let report = "\(folder)/TestRuns/\(product.moduleName).xml"
             try? FileManager.default.removeItem(atPath: report)
             var second = try app.wait(arguments: inApp + ["--xunit-output", report]
-                + (filter.map { ["--filter", NSRegularExpression.escapedPattern(for: $0)] } ?? []))
+                + (filter.map { ["--filter", NSRegularExpression.escapedPattern(for: $0)] } ?? []), extra: extra)
             // It also succeeds when the filter matches nothing.
             if second == 0, let text = try? String(contentsOfFile: report, encoding: .utf8), text.contains("tests=\"0\"") { second = nothingToRun }
             if first != nothingToRun || second != nothingToRun { ran = true }
@@ -565,11 +573,12 @@ struct Tool: ParsableCommand {
         @Flag(name: .customLong("has-uikit")) var hasUIKit = false
         @Flag var checksMembers = false
         @Flag var isLenient = false
+        @Flag var namesBindable = false
         @Option var module = ""
         @Argument(parsing: .postTerminator) var rewriter: [String] = []
         func run() throws {
             try ToolSteps.prepareSources(list: sources, folder: folder, overlay: overlay, outputMap: outputMap, keepConditions: keepConditions, hasDarwin: hasDarwin, hasCamera: hasCamera, separateNetworking: separateNetworking, hasUIKit: hasUIKit, checksMembers: checksMembers, isLenient: isLenient, hideDarwin: hideDarwin,
-                                         module: module, rewriter: rewriter)
+                                         namesBindable: namesBindable, module: module, rewriter: rewriter)
         }
     }
 

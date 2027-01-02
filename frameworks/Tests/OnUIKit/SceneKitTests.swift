@@ -10,10 +10,25 @@ final class Watcher: NSObject, SCNSceneRendererDelegate {
   func renderer(_ renderer: any SCNSceneRenderer, willRenderScene scene: SCNScene, atTime time: TimeInterval) { if steps.count < 999 { steps.append("draw") } }
 }
 
+/// Only init() is its own, so it gets the ones with sizes, as with Apple's shapes.
+final class Letter: SCNPlane {
+  override init() { super.init(); name = "letter" }
+  required init?(coder: NSCoder) { nil }
+}
+final class Block: SCNGeometry {
+  override init() { super.init(); name = "block" }
+  required init?(coder: NSCoder) { nil }
+}
+final class Page: UIViewController { override func loadView() { view = SCNView() } }
+
 @main struct SceneKitTests {
   @MainActor static func main() {
     func near(_ a: Float, _ b: Float, _ what: String, _ by: Float = 0.001) { check(abs(a - b) <= by, "\(what): \(a), not \(b)") }
     func near(_ a: SCNVector3, _ b: SCNVector3, _ what: String, _ by: Float = 0.001) { check(simd_length(SIMD3<Float>(a) - SIMD3<Float>(b)) <= by, "\(what): \(a), not \(b)") }
+    let letter = Letter(width: 2, height: 3), block = Block(sources: [SCNGeometrySource(vertices: [SCNVector3(1, 2, 3)])], elements: [])
+    check(letter.name == "letter" && letter.width == 2 && letter.boundingBox.max.y == 1.5 && block.name == "block" && block.sources.count == 1, "a shape's subclass gets the other initializers")
+    check(SCNCone().height == 1 && SCNCapsule().height == 2 && SCNTorus().pipeRadius == 0.25, "sizes of new shapes")
+    check(Page().view is SCNView, "a page that is a scene view itself")
     func wait(_ seconds: Double) { for _ in 0..<Int((seconds * 60).rounded()) { clock(1.0 / 60) } }
     func pixels(_ image: UIImage) -> (Int, Int) -> [Int] {
       let c = image.cgImage!, w = c.width, h = c.height; var bytes = [UInt8](repeating: 0, count: w * h * 4)
@@ -87,6 +102,12 @@ final class Watcher: NSObject, SCNSceneRendererDelegate {
     sun.eulerAngles = SCNVector3(0, Float.pi / 4, 0); p = shoot(); close(p(50, 50), [0, 0, 0, 255], "in the shadow"); check(p(50, 25)[0] > 150, "beside it \(p(50, 25))")
 
     // In a view: a frame's order, actions, animations and transactions
+    do { // A scene at rest isn't drawn again and again, also when its light and camera are made only to draw with
+      let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 60, height: 60)), view = SCNView(frame: window.bounds), watcher = Watcher(), still = SCNScene(), box = SCNNode(geometry: SCNBox(width: 1, height: 1, length: 1, chamferRadius: 0))
+      still.rootNode.addChildNode(box); view.scene = still; view.autoenablesDefaultLighting = true; view.delegate = watcher; window.addSubview(view); window.isHidden = false
+      func draws() -> Int { watcher.steps = []; for _ in 0..<30 { clock(1.0 / 60); view.layer.displayIfNeeded() }; return watcher.steps.filter { $0 == "draw" }.count }
+      check(draws() > 0, "first drawn"); same(draws(), 0, "a scene at rest"); box.position.x = 1; check(draws() > 0, "a change is drawn"); same(draws(), 0, "and then it rests again"); window.isHidden = true
+    }
     let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 200, height: 200)), view = SCNView(frame: window.bounds), watcher = Watcher(); window.addSubview(view); window.isHidden = false; wait(0.1)
     let stage = SCNScene(), runner = SCNNode(), spinner = SCNNode(), slow = SCNNode(); [runner, spinner, slow].forEach(stage.rootNode.addChildNode); var order: [Int] = []
     view.delegate = watcher; view.scene = stage

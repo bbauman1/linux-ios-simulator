@@ -52,7 +52,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 @interface UIImageReaderConfiguration : NSObject <NSCopying>
 @property(nonatomic) BOOL prefersHighDynamicRange, preparesImagesForDisplay;
-@property(nonatomic) CGSize preparedThumbnailSize;
+@property(nonatomic) CGSize preferredThumbnailSize;
 @property(nonatomic) CGFloat pixelsPerInch;
 @end
 @interface UIImageReader : NSObject
@@ -144,6 +144,7 @@ NS_ASSUME_NONNULL_BEGIN
 @interface UIReferenceLibraryViewController : UIViewController
 + (BOOL)dictionaryHasDefinitionForTerm:(NSString *)term;
 - (instancetype)initWithTerm:(NSString *)term;
+- (instancetype)initWithCoder:(NSCoder *)coder;
 @end
 
 /// There is no word list, so no word is misspelled and nothing is suggested. Learned words are kept while the app runs.

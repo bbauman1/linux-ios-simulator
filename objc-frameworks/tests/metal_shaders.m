@@ -179,6 +179,8 @@ fragment float4 single(V in [[stage_in]], constant U &u [[buffer(0)]], constant 
 kernel void move(device Dot *dots [[buffer(0)]], const device Rules &rules [[buffer(1)]], uint i [[thread_position_in_grid]]) { device Dot &d = dots[i]; d.at += float3(d.speed).xy * rules.time; if (d.at.x > 1) { d.speed.x = -d.speed.x; d.kind++; d.on = !d.on; } d.life[1] -= 0.1; d.color.rgb *= 0.5h; }\n\
 kernel void copy(device Dot *dots [[buffer(0)]], device Rules &rules [[buffer(1)]], uint i [[thread_position_in_grid]]) { if (i >= rules.count) return; Dot d = dots[i]; if (d.kind > 2) { d.at = 0; d.life[0] = rules.time; } else d.speed *= 2; dots[i] = d; }\n\
 kernel void scatter(device Dot *dots [[buffer(0)]], constant Rules &rules [[buffer(1)]], device uint *seen [[buffer(2)]], uint count [[thread_position_in_grid]]) { uint to = (count * 7 + 3) % 40; if (count % 3) { dots[to].kind = int(count); dots[to].life[count % 2] = 5; seen[count] = to; seen[count] += 2; } }\n\
+static int note(device Dot *dots, uint i, int kind) { dots[i].kind = kind; return kind * 2; }\n\
+kernel void mark(device Dot *dots [[buffer(0)]], device uint *seen [[buffer(2)]], uint i [[thread_position_in_grid]]) { seen[i] = uint(i % 2 ? note(dots, i, 10) : note(dots, i, 20)); }\n\
 kernel void whole(texture2d<uint, access::read> in [[texture(0)]], texture2d<uint, access::write> out [[texture(1)]], uint2 at [[thread_position_in_grid]]) { uint4 v = in.read(at); if (v.r > 90) out.write(v / 2 + 1, at); }\n\
 kernel void small(texture2d<uint, access::read> in [[texture(0)]], texture2d<uint, access::write> out [[texture(1)]], constant short2 &off [[buffer(3)]], constant ushort &top [[buffer(4)]], ushort2 at [[thread_position_in_grid]]) { uint4 s = 0; for (short i = -2; i <= 2; i++) { short2 p = short2(at) + off + short2(i, 0); s += in.read(ushort2(clamp(p, short2(0), short2(in.get_width() - 1, in.get_height() - 1)))); }\n\
   ushort k = ushort(at.x * 3000) % top; uchar b = uchar(s.x); short n = short(at.x * 2000 - 100); if (k > 2) s /= 5; s.y = b; s.z = n < 0 ? 7 : 9; out.write(s & 255, at); }\n";
@@ -223,6 +225,9 @@ vertex S many(uint id [[vertex_id]], uint i [[instance_id]]) { S v; v.position =
 fragment float4 tinted(S in [[stage_in]]) { return float4(in.uv, 0.3, 0.5) * 0.5; }\n\
 vertex S whole(uint id [[vertex_id]], constant float &tilt [[buffer(0)]]) { float2 c = float2(id & 1, id >> 1) * 2 - 1; c.x += c.y * tilt; S v; v.position = float4(c, 0, 1); v.uv = c; return v; }\n\
 fragment float4 cloud(S in [[stage_in]]) { float2 p = in.uv * 3; for (int i = 1; i < 5; i++) p += 0.6 / i * sin(p.yx * i + float2(1, 2)); return float4(0.5 + 0.5 * sin(p.xyx + float3(0, 1, 2)), 1); }\n\
+fragment float4 stars(S in [[stage_in]]) { float2 at = in.position.xy, cell = floor(at / 91); int a = int(cell.x), b = int(cell.y); at -= cell * 91;\n\
+  float2 star = float2((a * 7 + b * 3 + a * b) % 80, (a * 2 + b * 11 + a * b) % 80) + 4; float glow = (a + b) % 3 ? 0 : a % 2 ? smoothstep(5.0, 0.0, distance(at, star)) : float(all(abs(at - star) < 2.5));\n\
+  return float4(sin(in.uv * 2) * 0.3 + 0.4 + glow, glow, 1); }\n\
 fragment float4 edges(S in [[stage_in]]) { float2 p = in.uv; return float4(p * 0.4 + 0.5, length(p) < 0.5 ? 1.0 : 0.0, 1); }\n\
 fragment float4 grain(S in [[stage_in]]) { return float4(fract(in.position.xy * float2(0.37, 0.61)), 0, 1); }\n\
 fragment float4 holed(S in [[stage_in]]) { if (length(in.uv - float2(0.3, 0.2)) < 0.02) discard_fragment(); return float4(in.uv * 0.5 + 0.5, 0.2, 1); }\n\
@@ -724,7 +729,7 @@ kernel void truths(device float *o [[buffer(0)]], uint i [[thread_position_in_gr
     id<MTLLibrary> memory = [device newLibraryWithSource:Memory options:nil error:&problem];
     if (!memory) printf("%s\n", problem.localizedDescription.UTF8String);
     CHECK(memory != nil);
-    typedef struct __attribute__((aligned(16))) { float at[2], speed[3]; uint16_t color[4]; int kind; float life[2]; bool on; } Dot;
+    typedef struct __attribute__((aligned(16))) { float at[2], speed[3]; __attribute__((aligned(8))) uint16_t color[4]; int kind; float life[2]; bool on; } Dot;
     enum { W = 90, H = 70, N = 40 };
     struct { float size[2], pad[2], shades[12], points[12]; int mode, rest[3]; } u = {{.9f, 1.1f}};
     float all[128], spots[8] = {.3f, .4f, -1, 1.2f, 1.5f, -.7f, -1.6f, -1.4f}, tint[4] = {.2f, .5f, .9f, 1};
@@ -755,7 +760,7 @@ kernel void truths(device float *o [[buffer(0)]], uint i [[thread_position_in_gr
       for (int i = 0; i < W * H * 4; i++) bad += !(fabsf(px[0][i] - px[1][i]) < 1e-4f), different += px[1][i] != px[1][i % 4];
       if (bad > 4 || different < W * H / 4) printf("memory %d: %d wrong, %d drawn\n", u.mode, bad, different), wrong++;
     }
-    for (NSString *name in @[@"move", @"copy", @"scatter", @"whole", @"small"]) {
+    for (NSString *name in @[@"move", @"copy", @"scatter", @"mark", @"whole", @"small"]) {
       Dot after[2][N];
       uint32_t seen[2][N];
       uint8_t px[2][N * 4], start[N * 4];
@@ -780,6 +785,7 @@ kernel void truths(device float *o [[buffer(0)]], uint i [[thread_position_in_gr
         for (int k = 0; k < 5; k++) bad += !(fabsf(x->at[k] - y->at[k]) < 1e-5f);
         for (int k = 0; k < 4; k++) bad += abs(x->color[k] - y->color[k]) > 1;
         bad += x->kind != y->kind || x->on != y->on || !(fabsf(x->life[0] - y->life[0]) < 1e-5f) || !(fabsf(x->life[1] - y->life[1]) < 1e-5f);
+        if ([name isEqual:@"mark"]) bad += y->kind != (i % 2 ? 10 : 20) || seen[1][i] != y->kind * 2;  // only the side that was chosen may write
         changed += memcmp(x, &dots[i], sizeof *x) != 0;
       }
       if (bad || !changed) printf("%s: %d wrong, %d changed\n", name.UTF8String, bad, changed), wrong++;
@@ -941,6 +947,40 @@ kernel void truths(device float *o [[buffer(0)]], uint i [[thread_position_in_gr
     [order[0] commit]; [order[1] waitUntilCompleted]; CHECK(*(uint8_t *)one.contents == 2);
   }
   @autoreleasepool {
+    // Rows that a pass draws nothing in are cleared late, or not at all. What stays has to be right all the same, for one sample and for four.
+    for (int samples = 1; samples <= 4; samples += 3) {
+      id<MTLTexture> many = Target(MTLPixelFormatRGBA8Unorm, 70, 40, samples), once = Target(MTLPixelFormatRGBA8Unorm, 70, 40, 1), deep = Target(MTLPixelFormatDepth32Float, 70, 40, samples);
+      MTLDepthStencilDescriptor *nearer = [MTLDepthStencilDescriptor new];
+      nearer.depthCompareFunction = MTLCompareFunctionLess, nearer.depthWriteEnabled = YES;
+      id<MTLDepthStencilState> state = [device newDepthStencilStateWithDescriptor:nearer];
+      MTLRenderPipelineDescriptor *d = Pipeline(@"place", @"one");
+      d.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA8Unorm, d.depthAttachmentPixelFormat = MTLPixelFormatDepth32Float, d.rasterSampleCount = samples;
+      const float green[4] = {0, 1, 0, 1}, blue[4] = {0, 0, 1, 1};
+      for (int pass = 0; pass < 3; pass++) {
+        // First a bar from row 10 to 20 at 0.3, on red at 0.5. Then a screen at 0.4, which is nearer than all but the bar. Then nothing.
+        const float *color = pass ? blue : green, top = pass ? 1 : 0.5f, bottom = pass ? -1 : 0, z = pass ? 0.4f : 0.3f;
+        const In shape[4] = {{{-1, bottom}, z, 1}, {{1, bottom}, z, 1}, {{-1, top}, z, 1}, {{1, top}, z, 1}};
+        Draw(many, d, shape, 4, ^(MTLRenderPassDescriptor *p) {
+          MTLRenderPassColorAttachmentDescriptor *c = p.colorAttachments[0];
+          c.clearColor = MTLClearColorMake(1, 0, 0, 1), c.loadAction = pass == 1 ? MTLLoadActionLoad : MTLLoadActionClear;
+          if (samples > 1) c.resolveTexture = once, c.storeAction = pass ? MTLStoreActionMultisampleResolve : MTLStoreActionStoreAndMultisampleResolve;
+          p.depthAttachment.texture = deep, p.depthAttachment.loadAction = pass ? MTLLoadActionLoad : MTLLoadActionClear, p.depthAttachment.clearDepth = 0.5, p.depthAttachment.storeAction = MTLStoreActionStore;
+        }, ^(id<MTLRenderCommandEncoder> e) {
+          [e setDepthStencilState:state]; [e setFragmentBytes:color length:16 atIndex:0];
+          if (pass < 2) [e drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4];
+        });
+        static uint8_t px[40][70][4];
+        [samples > 1 ? once : many getBytes:px bytesPerRow:280 fromRegion:MTLRegionMake2D(0, 0, 70, 40) mipmapLevel:0];
+        int wrong = 0;
+        for (int y = 0; y < 40; y++) for (int x = 0; x < 70; x++) {
+          const int want = pass == 2 ? 0 : y >= 10 && y < 20 ? 1 : pass ? 2 : 0;  // red, green or blue
+          for (int k = 0; k < 4; k++) wrong += px[y][x][k] != (k == want || k == 3 ? 255 : 0);
+        }
+        CHECK(wrong == 0);
+      }
+    }
+  }
+  @autoreleasepool {
     // Every pixel worked out, which blending asks for, against what the engine makes of pictures without sharp edges
     NSError *error = nil;
     id<MTLLibrary> soft = [device newLibraryWithSource:Soft options:nil error:&error];
@@ -949,12 +989,12 @@ kernel void truths(device float *o [[buffer(0)]], uint i [[thread_position_in_gr
     static uint8_t px[2][W * H * 4];
     id<MTLBuffer> seen = [device newBufferWithLength:W * H * 4 options:0];
     int wrong = 0;
-    for (int k = 0; k < 20; k++) {
-      const float tilt = k / 5 % 2 ? .3f : 0;
+    for (int k = 0; k < 24; k++) {
+      const float tilt = k / 6 % 2 ? .3f : 0;
       for (int each = 0; each < 2; each++) {
         MTLRenderPipelineDescriptor *d = [MTLRenderPipelineDescriptor new];
-        d.vertexFunction = [soft newFunctionWithName:@"whole"], d.fragmentFunction = [soft newFunctionWithName:@[@"cloud", @"edges", @"grain", @"holed", @"marks"][k % 5]];
-        d.colorAttachments[0].pixelFormat = k < 10 ? MTLPixelFormatBGRA8Unorm : MTLPixelFormatRGBA8Unorm;
+        d.vertexFunction = [soft newFunctionWithName:@"whole"], d.fragmentFunction = [soft newFunctionWithName:@[@"cloud", @"edges", @"grain", @"marks", @"holed", @"stars"][k % 6]];
+        d.colorAttachments[0].pixelFormat = k < 12 ? MTLPixelFormatBGRA8Unorm : MTLPixelFormatRGBA8Unorm;
         d.colorAttachments[0].blendingEnabled = each, d.colorAttachments[0].destinationRGBBlendFactor = d.colorAttachments[0].destinationAlphaBlendFactor = MTLBlendFactorZero;
         id<MTLTexture> out = Target(d.colorAttachments[0].pixelFormat, W, H, 1);
         MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor new];
@@ -969,7 +1009,7 @@ kernel void truths(device float *o [[buffer(0)]], uint i [[thread_position_in_gr
       }
       int bad = 0, off = 0, missed = 0;
       for (int i = 0; i < W * H * 4; i++) bad += abs(px[0][i] - px[1][i]) > 2, off += px[0][i] != px[1][i];
-      if (k == 4) for (int i = 0; i < W * H; i++) missed += !((uint32_t *)seen.contents)[i];
+      if (k == 3) for (int i = 0; i < W * H; i++) missed += !((uint32_t *)seen.contents)[i];
       if (getenv("SOFT")) printf("soft %d: %d of %d values differ, %d by more than two\n", k, off, W * H * 4, bad);
       if (bad || missed) printf("soft %d: %d wrong, %d missed\n", k, bad, missed), wrong++;
     }

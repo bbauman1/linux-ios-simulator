@@ -1,4 +1,4 @@
-import CoreML
+@_exported import CoreML
 @_exported import CoreMedia
 import CoreGraphics
 import CoreImage

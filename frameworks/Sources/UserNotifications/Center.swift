@@ -23,20 +23,20 @@ import FoundationAdditions
   open var providesAppNotificationSettings: Bool { options.contains(.providesAppNotificationSettings) }
 }
 
-public protocol UNUserNotificationCenterDelegate: NSObjectProtocol {
-  func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void)
-  func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void)
+@preconcurrency public protocol UNUserNotificationCenterDelegate: NSObjectProtocol {
+  func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping @Sendable (UNNotificationPresentationOptions) -> Void)
+  func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping @Sendable () -> Void)
   func userNotificationCenter(_ center: UNUserNotificationCenter, openSettingsFor notification: UNNotification?)
   // Apps write either these or the ones with a completion handler.
   func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions
   func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async
 }
 extension UNUserNotificationCenterDelegate {
-  public func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+  public func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping @Sendable (UNNotificationPresentationOptions) -> Void) {
     nonisolated(unsafe) let me = self, done = completionHandler
     Task { @MainActor in done(await me.userNotificationCenter(center, willPresent: notification)) }
   }
-  public func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
+  public func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping @Sendable () -> Void) {
     nonisolated(unsafe) let me = self, done = completionHandler
     Task { @MainActor in await me.userNotificationCenter(center, didReceive: response); done() }
   }
@@ -54,13 +54,19 @@ extension UNUserNotificationCenterDelegate {
   /*@objc(currentNotificationCenter)*/ open class func current() -> UNUserNotificationCenter { shared }
 
   private let lock = NSLock(), queue = DispatchQueue(label: "UNUserNotificationCenter")
-  private var pending: [(request: UNNotificationRequest, timer: DispatchWorkItem)] = [], delivered: [UNNotification] = [], banner: UNNotification?, categories: Set<UNNotificationCategory> = []
+  private var pending: [(request: UNNotificationRequest, timer: DispatchWorkItem, place: RegionWatch?)] = [], delivered: [UNNotification] = [], banner: UNNotification?, categories: Set<UNNotificationCategory> = []
   private var dates: [ObjectIdentifier: Date] = [:]
   private weak var watcher: (any UNUserNotificationCenterDelegate)?
   private static let key = "simulator.UNAuthorizationOptions"
 
+  /// Whether the app was left. UIKit says so.
+  private var isAway = false
+  private var leaving: [any NSObjectProtocol] = []
   private override init() {
     super.init()
+    leaving = [("UIApplicationDidEnterBackgroundNotification", true), ("UIApplicationWillEnterForegroundNotification", false)].map { name, away in
+      NotificationCenter.default.addObserver(forName: .init(name), object: nil, queue: nil) { [weak self] _ in guard let self else { return }; self.lock.withLock { self.isAway = away } }
+    }
     NotificationCenter.default.addObserver(forName: .init("SimulatorNotificationTapped"), object: nil, queue: nil) { [weak self] note in
       guard let self, let id = note.userInfo?["identifier"] as? String else { return }
       self.tap(id, note.userInfo?["action"] as? String ?? UNNotificationDefaultActionIdentifier, note.userInfo?["text"] as? String)
@@ -113,7 +119,7 @@ extension UNUserNotificationCenterDelegate {
     let status = settings.authorizationStatus
     var problem: UNError?
     if status == .denied || status == .notDetermined { problem = UNError(.notificationsNotAllowed) }
-    else if let trigger = request.trigger, !(trigger is UNPushNotificationTrigger), trigger.next(after: Date()) == nil { problem = UNError(.notificationInvalidNoDate) }
+    else if let trigger = request.trigger, !(trigger is UNPushNotificationTrigger), !(trigger is UNLocationNotificationTrigger), trigger.next(after: Date()) == nil { problem = UNError(.notificationInvalidNoDate) }
     if problem == nil { schedule(request) }
     queue.async { [problem] in completionHandler?(problem) }
   }
@@ -123,6 +129,15 @@ extension UNUserNotificationCenterDelegate {
   private func schedule(_ request: UNNotificationRequest) {
     // A request replaces the waiting one of the same name.
     removePendingNotificationRequests(withIdentifiers: [request.identifier])
+    if let trigger = request.trigger as? UNLocationNotificationTrigger {
+      let watch = RegionWatch(trigger.region) { [weak self] in
+        guard let self, self.lock.withLock({ self.pending.contains { $0.request === request } }) else { return }
+        if !trigger.repeats { self.removePendingNotificationRequests(withIdentifiers: [request.identifier]) }
+        self.queue.async { self.deliver(request) }
+      }
+      lock.withLock { pending.append((request, DispatchWorkItem {}, watch)); dates[ObjectIdentifier(request)] = .distantFuture }
+      return keep()
+    }
     guard let trigger = request.trigger, let date = trigger.next(after: Date()) else { return queue.async { self.deliver(request) } }
     let timer = DispatchWorkItem { [weak self] in
       guard let self else { return }
@@ -130,7 +145,7 @@ extension UNUserNotificationCenterDelegate {
       self.deliver(request)
       if trigger.repeats { self.schedule(request) }
     }
-    lock.withLock { pending.append((request, timer)); dates[ObjectIdentifier(request)] = date }; keep()
+    lock.withLock { pending.append((request, timer, nil)); dates[ObjectIdentifier(request)] = date }; keep()
     queue.asyncAfter(wallDeadline: .now() + max(0, date.timeIntervalSinceNow), execute: timer)
   }
   private func keep() {
@@ -147,6 +162,8 @@ extension UNUserNotificationCenterDelegate {
       if options.contains(.badge), let badge = request.content.badge { UserDefaults.standard.set(badge.intValue, forKey: "simulator.badge") }
       if !options.isDisjoint(with: [.banner, .alert]) { self.lock.withLock { self.banner = notification }; NotificationCenter.default.post(name: .init("SimulatorNotificationPresented"), object: notification); Banner.show(notification) }
     }
+    // Only an app on the screen is asked. Otherwise the system shows it.
+    if lock.withLock({ isAway }) { return show([.banner, .list, .badge, .sound]) }
     DispatchQueue.main.async { self.delegate?.userNotificationCenter(self, willPresent: notification, withCompletionHandler: show) }
   }
   /// A push from the viewer. Returns why it can't be shown.

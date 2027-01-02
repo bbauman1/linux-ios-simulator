@@ -54,6 +54,8 @@ void *so_peer_class(const char *name, void *superclass);
 void so_peer_ready(void *cls);
 /// For views whose height depends on their width: `set` takes the width that Auto Layout found and says if the height changes, `size` writes width and height.
 void so_fits_width(void *cls, bool (*set)(void *view, double width), void (*size)(void *view, double *out));
+/// The types of a method of one of UIKit's protocols, or NULL.
+const char *so_protocol_method(const char *protocol, void *sel, bool required, bool instance);
 void so_add_method(void *cls, void *sel, void *imp, const char *types, const char *_Nullable protocol);
 typedef intptr_t (*so_extension)(void *context, void *object, intptr_t a, intptr_t b);
 void so_extend(void *cls, void *sel, so_extension f, void *context);
@@ -66,6 +68,7 @@ void so_set_swift(void *object, so_ref swift);
 /// For an object of an app's class that was in use before it got its Swift half.
 void so_move_counts(void *object, void *swift);
 void so_safe_area_changed(void *view);
+void so_touches_above(void *view, void *_Nullable above);
 void so_dismiss_outside(void *controller, bool (*f)(void *), void *context, void (*release)(void *));
 // The view takes typed text, but does without UIKit's keyboard on the screen.
 void so_keep_keyboard_away(void *view);
@@ -146,6 +149,10 @@ void so_attributed_editing(void *attributed, int begins);
 /// Opens a PDF context that hands the file to `done` when it ends.
 void so_begin_pdf(void *data, void (*done)(void *data, const void *_Nullable bytes, long length), SO4 bounds, void *_Nullable info);
 long so_attributed_length(void *attributed);
+/// How often a text storage was edited, and how many of these edits its own processing made.
+SORange so_storage_edits(void *storage);
+/// Gives a paragraph style, also one that can't be changed, the values of another.
+void so_style_take(void *style, void *from);
 void *so_attributed_string(void *attributed);
 void *so_attributed_at(void *attributed, long i, SORange *range);
 void *so_box(void *context, void (*release)(void *context));

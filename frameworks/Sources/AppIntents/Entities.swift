@@ -123,7 +123,11 @@ extension EntityQuery {
   public func defaultResult() async -> Entity? { nil }
 }
 extension EntityQuery where Suggestions == [Entity] { public func suggestedEntities() async throws -> [Entity] { [] } }
-public protocol EntityStringQuery: EntityQuery { func entities(matching string: String) async throws -> [Entity] }
+public protocol EntityStringQuery: EntityQuery {
+  /// Like the suggestions, these can come as a list or in sections.
+  associatedtype Matches = [Entity]
+  func entities(matching string: String) async throws -> Matches
+}
 public protocol EnumerableEntityQuery: EntityQuery { func allEntities() async throws -> [Entity] }
 extension EnumerableEntityQuery {
   public func entities(for identifiers: [Entity.ID]) async throws -> [Entity] { try await allEntities().filter { identifiers.contains($0.id) } }
@@ -210,6 +214,7 @@ public struct AppShortcut: Sendable {
   let _pieces: [[_PhrasePiece]]
   public let _intent: any AppIntent, _phrases: [String], _shortTitle: LocalizedStringResource?, _systemImageName: String?
   public init<Intent: AppIntent>(intent: Intent, phrases: [AppShortcutPhrase<Intent>]) { _intent = intent; _phrases = phrases.map(\.text); _pieces = phrases.map(\.pieces); _shortTitle = nil; _systemImageName = nil }
+  public init<Intent: AppIntent>(intent: Intent, phrases: [AppShortcutPhrase<Intent>], systemImageName: String) { _intent = intent; _phrases = phrases.map(\.text); _pieces = phrases.map(\.pieces); _shortTitle = nil; _systemImageName = systemImageName }
   public init<Intent: AppIntent>(intent: Intent, phrases: [AppShortcutPhrase<Intent>], shortTitle: LocalizedStringResource, systemImageName: String) { _intent = intent; _phrases = phrases.map(\.text); _pieces = phrases.map(\.pieces); _shortTitle = shortTitle; _systemImageName = systemImageName }
 }
 @resultBuilder public enum AppShortcutsBuilder {

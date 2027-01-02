@@ -197,19 +197,23 @@ extension ViewHost {
         #expect(box.date == Self.date(2026, 1, 20))
     }
 
-    @Test func timeWheels() {
+    @Test func timeWheels() async throws {
         let box = Box(Self.date(2026, 1, 31)), host = phone(Content(box))
         let label = host.labels.first { $0.contains("AM") }!
         host.tap(host.element(label: label))
         func turn(_ name: String, _ rows: CGFloat) {
             let f = host.frame(label: name)!
-            #expect(host.scroll(at: CGPoint(x: f[0] + f[2] / 2, y: f[1] + f[3] / 2), by: CGSize(width: 0, height: -32 * rows)))
+            #expect(host.scroll(at: CGPoint(x: f[0] + f[2] / 2, y: f[1] + f[3] / 2), by: CGSize(width: 0, height: -32 * rows / 1.79), isFlick: true))
         }
         turn("Hour", 1)
+        // The date changes once the wheel rests.
+        #expect(box.date == Self.date(2026, 1, 31))
+        func wait(_ date: Date) async throws { for _ in 0..<60 where box.date != date { try await Task.sleep(nanoseconds: 50_000_000); host.render() }; #expect(box.date == date) }
+        try await wait(Self.date(2026, 1, 31, 10, 41))
         turn("Minute", 20)
-        #expect(box.date == Self.date(2026, 1, 31, 10, 1))
+        try await wait(Self.date(2026, 1, 31, 10, 1))
         turn("AM/PM", 5)
-        #expect(box.date == Self.date(2026, 1, 31, 22, 1))
+        try await wait(Self.date(2026, 1, 31, 22, 1))
     }
 
     @Test func shorterMonthsKeepTheDayValid() {
@@ -220,6 +224,18 @@ extension ViewHost {
     }
 }
 @MainActor @Suite struct MenuGroupTests {
+    /// Measured on iOS 27.2 with a button at 20 points.
+    @Test func aMenuAtTheLeftSideKeepsItsMargin() {
+        let host = window(HStack { Menu { Button("Row") {} } label: { Text("M").frame(width: 44, height: 44) }; Spacer() }.padding(.leading, 20))
+        open(host, "M")
+        #expect(abs((host.element(label: "Row")?.frame[0] ?? 0) - 16) < 0.5)
+    }
+    /// Measured on iOS 27.2 (page glass-menus, the card).
+    @Test func aMenuFurtherInStartsWithItsButton() {
+        let host = window(HStack { Menu { Button("Row") {} } label: { Text("M").frame(width: 37, height: 20) }; Spacer() }.padding(.leading, 36))
+        open(host, "M")
+        #expect(abs((host.element(label: "Row")?.frame[0] ?? 0) - 36) < 0.5)
+    }
     private func window(_ view: some View) -> ViewHost { let host = phone(view, ios: 27); _ = host.render(); return host }
     private func open(_ host: ViewHost, _ label: String) { host.tap(host.element(label: label)); for t in 1...40 { host.advance(to: Double(t) / 10); _ = host.render() } }
     @Test func linesSetPickersApart() {

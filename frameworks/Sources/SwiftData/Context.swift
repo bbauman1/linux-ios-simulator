@@ -103,14 +103,14 @@ public final class ModelContext: Equatable, CustomDebugStringConvertible {
     } else if inserted.removeValue(forKey: id) != nil { backing.context = nil; registered[id] = nil } else { backing.isDeleted = true; changed[id] = nil; deleted[id] = model }
     touched()
   }
-  public func delete<T: PersistentModel>(model: T.Type, where predicate: Predicate<T>? = nil, includeSubclasses: Bool = true) throws { for item in try fetch(FetchDescriptor(predicate: predicate)) { delete(item) } }
+  public func delete<T: PersistentModel>(model: T.Type, where predicate: Predicate<T>? = nil, includeSubclasses: Bool = true) throws { for item in try fetch(FetchDescriptor(predicate: predicate)) where includeSubclasses || type(of: item) == T.self { delete(item) } }
 
   public func rollback() {
     forgetUndo()
     for model in inserted.values { model.persistentBackingData.context = nil; registered[model.persistentModelID] = nil }
     let others = Array(changed.values) + Array(deleted.values); inserted = [:]; changed = [:]; deleted = [:]
     for model in others {
-      let backing = model.persistentBackingData; backing.isDeleted = false
+      let backing = model.persistentBackingData; backing.isDeleted = false; backing.changedNames = []
       if let row = try? container.store(backing.entity.name).rows(backing.entity, key: backing.id.key).first?.row { backing.refresh(row, model) }
     }
     _changes.increase()
@@ -148,6 +148,7 @@ public final class ModelContext: Equatable, CustomDebugStringConvertible {
         }
         try store.write(backing.entity, backing.id.key, backing.row)
       }
+      var again = Set(adopted.map(\.model.persistentModelID))
       // Again, because rows can refer to a model that got its final identifier later.
       for backing in mine(adopted.isEmpty ? updated : new + updated) {
         for names in backing.entity.unique {
@@ -157,6 +158,9 @@ public final class ModelContext: Equatable, CustomDebugStringConvertible {
         }
         try store.write(backing.entity, backing.id.key, backing.row)
       }
+      let fresh = mine(new).map { again.contains($0.id) ? HistoryEntry(id: $0.id, kind: 1, names: Set($0.values.keys)) : .inserted($0.id) }
+      again.formUnion(new.map(\.persistentModelID)); let old = mine(gone).filter { !again.contains($0.id) }.map(HistoryEntry.deleted), lost = replaced.filter { $0.storeIdentifier == store.identifier }.map { HistoryEntry(id: $0, kind: 2) }
+      try store.record(fresh + mine(updated).map(HistoryEntry.updated) + old + lost, author: author)
     }
     do { for store in container.allStores { try store.transaction { try write(store) } } } catch { for item in adopted.reversed() { item.model.persistentBackingData.id = item.old }; throw error }
 
@@ -170,6 +174,8 @@ public final class ModelContext: Equatable, CustomDebugStringConvertible {
     for store in container.allStores { store.announce(Set(ids).union(replaced), from: self) }
     let info: [String: Any] = [NotificationKey.insertedIdentifiers.rawValue: new.map(\.persistentModelID), NotificationKey.updatedIdentifiers.rawValue: updated.map(\.persistentModelID), NotificationKey.deletedIdentifiers.rawValue: gone.map(\.persistentModelID)]
     NotificationCenter.default.post(name: Self.didSave, object: self, userInfo: info)
+    // Apps that share a store with a widget listen for Core Data's name.
+    for store in container.allStores where !store.isInMemory { NotificationCenter.default.post(name: Notification.Name("NSPersistentStoreRemoteChangeNotification"), object: nil, userInfo: ["NSStoreUUID": store.identifier, "storeURL": URL(fileURLWithPath: store.path)]) }
     if !adopted.isEmpty || !replaced.isEmpty { _changes.increase() }
   }
 
@@ -185,7 +191,7 @@ public final class ModelContext: Equatable, CustomDebugStringConvertible {
     for (id, item) in registered {
       guard let model = item.model, !isPending(id) else { continue }
       let backing = model.persistentBackingData
-      let lists = backing.entity.properties.contains { $0.isDerived && entities.contains(EntityInfo.name($0.target!)) }
+      let lists = backing.entity.properties.contains { $0.isDerived && !container.family($0.target!).allSatisfy { !entities.contains($0.name) } }
       guard ids.contains(id) || lists else { continue }
       if let row = try? container.store(id.entityName).rows(backing.entity, key: id.key).first?.row { backing.refresh(row, model) } else { backing.isDeleted = true; registered[id] = nil }
     }
@@ -199,24 +205,29 @@ public final class ModelContext: Equatable, CustomDebugStringConvertible {
   func existing(_ id: PersistentIdentifier, _ type: any PersistentModel.Type) -> (any PersistentModel)? {
     if let model = registered[id]?.model { return model.isDeleted ? nil : model }
     if deleted[id] != nil { return nil }
-    let entity = EntityInfo.of(type)
-    return (try? container.store(id.entityName).rows(entity, key: id.key).first).map { object(entity, id, $0.row) }
+    for entity in container.family(type) {
+      let store = container.store(entity.name); guard let row = try? store.rows(entity, key: id.key).first?.row else { continue }
+      return object(entity, PersistentIdentifier(storeIdentifier: store.identifier, entityName: entity.name, key: id.key), row)
+    }
+    return nil
   }
   func children(of id: PersistentIdentifier, _ type: any PersistentModel.Type, _ name: String) -> [PersistentIdentifier] {
-    let entity = EntityInfo.name(type), store = container.store(entity)
-    return ((try? store.keys(entity, where: [(name, .int(id.key))])) ?? []).map { PersistentIdentifier(storeIdentifier: store.identifier, entityName: entity, key: $0) }
+    let found = container.family(type).flatMap { entity in
+      let store = container.store(entity.name)
+      return ((try? store.keys(entity.name, where: [(name, .int(id.key))])) ?? []).map { PersistentIdentifier(storeIdentifier: store.identifier, entityName: entity.name, key: $0) }
+    }
+    return found.sorted()
   }
 
   public func fetch<T: PersistentModel>(_ descriptor: FetchDescriptor<T>) throws -> [T] {
     takeIn()
-    let entity = EntityInfo.of(T.self), store = container.store(entity.name)
     var models: [T] = []
-    for (key, row) in try store.rows(entity) {
+    for entity in container.family(T.self) { let store = container.store(entity.name); for (key, row) in try store.rows(entity) {
       let id = PersistentIdentifier(storeIdentifier: store.identifier, entityName: entity.name, key: key)
       if deleted[id] != nil { continue }
       let model = object(entity, id, row) as! T
       if try descriptor.predicate?.evaluate(model) ?? true { models.append(model) }
-    }
+    } }
     if descriptor.includePendingChanges { for model in insertedModelsArray { if let model = model as? T, try descriptor.predicate?.evaluate(model) ?? true { models.append(model) } } }
     if !descriptor.sortBy.isEmpty {
       let order = descriptor.sortBy

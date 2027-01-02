@@ -33,6 +33,9 @@ extension FileManager {
   public func url(forUbiquityContainerIdentifier identifier: String?) -> URL? { nil }
   public func isUbiquitousItem(at url: URL) -> Bool { false }
   public func startDownloadingUbiquitousItem(at url: URL) throws { throw CocoaError(.fileNoSuchFile) }
+  public func evictUbiquitousItem(at url: URL) throws { throw CocoaError(.fileNoSuchFile) }
+  public func setUbiquitous(_ flag: Bool, itemAt url: URL, destinationURL: URL) throws { throw CocoaError(CocoaError.Code(rawValue: 4353)) }
+  public func url(forPublishingUbiquitousItemAt url: URL, expiration: AutoreleasingUnsafeMutablePointer<NSDate?>?) throws -> URL { throw CocoaError(CocoaError.Code(rawValue: 4353)) }
 }
 
 public protocol NSFilePresenter: NSObjectProtocol {
@@ -162,6 +165,10 @@ open class NSUbiquitousKeyValueStore: NSObject, @unchecked Sendable {
   open func longLong(forKey key: String) -> Int64 { Int64(defaults.integer(forKey: key)) }
   open func double(forKey key: String) -> Double { defaults.double(forKey: key) }
   open func bool(forKey key: String) -> Bool { defaults.bool(forKey: key) }
+  open func set(_ value: String?, forKey key: String) { defaults.set(value, forKey: key) }
+  open func set(_ value: Data?, forKey key: String) { defaults.set(value, forKey: key) }
+  open func set(_ value: [Any]?, forKey key: String) { defaults.set(value, forKey: key) }
+  open func set(_ value: [String: Any]?, forKey key: String) { defaults.set(value, forKey: key) }
   open func set(_ value: Int64, forKey key: String) { defaults.set(Int(value), forKey: key) }
   open func set(_ value: Double, forKey key: String) { defaults.set(value, forKey: key) }
   open func set(_ value: Bool, forKey key: String) { defaults.set(value, forKey: key) }
@@ -205,5 +212,25 @@ extension NSCalendar {
         interval?.pointee = found.duration
         return true
     }
+}
+#endif
+
+#if !SIM_OBJC_RUNTIME
+extension FileManager {
+  /// Apple gives the new place through a pointer. Swift's own Foundation returns it.
+  public func replaceItem(at old: URL, withItemAt new: URL, backupItemName: String?, options: FileManager.ItemReplacementOptions = [], resultingItemURL: UnsafeMutablePointer<NSURL?>?) throws {
+    try simulatorReplaceItem(self, old, new, backupItemName, options); resultingItemURL?.pointee = old as NSURL
+  }
+}
+/// Puts one file or folder in the place of another. Swift's own on Linux throws and leaves neither at that place when there is no name for a backup.
+public func simulatorReplaceItem(_ manager: FileManager, _ old: URL, _ new: URL, _ backupItemName: String?, _ options: FileManager.ItemReplacementOptions) throws {
+  let kept = try manager.attributesOfItem(atPath: old.path)
+  _ = try manager.attributesOfItem(atPath: new.path)
+  let backup = old.deletingLastPathComponent().appendingPathComponent(backupItemName ?? ".\(old.lastPathComponent).\(UUID().uuidString)")
+  if backupItemName != nil, manager.fileExists(atPath: backup.path) { try manager.removeItem(at: backup) }
+  try manager.moveItem(at: old, to: backup)
+  do { try manager.moveItem(at: new, to: old) } catch { try? manager.moveItem(at: backup, to: old); throw error }
+  if !options.contains(.usingNewMetadataOnly), let mode = kept[.posixPermissions] { try? manager.setAttributes([.posixPermissions: mode], ofItemAtPath: old.path) }
+  if backupItemName == nil || !options.contains(.withoutDeletingBackupItem) { try? manager.removeItem(at: backup) }
 }
 #endif

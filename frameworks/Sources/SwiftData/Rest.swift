@@ -1,6 +1,7 @@
 // Names of SwiftData that the other files here lack, from Apple's public documentation. They let apps build. Functions do nothing yet,
 // and say so once.
 @_exported import Foundation
+import CoreData
 
 func _missing<T>(_ what: String = #function) -> T { fatalError("SwiftData: \(what) does not work on Linux yet") }
 private nonisolated(unsafe) var _idleNames: Set<String> = []
@@ -85,10 +86,6 @@ extension Schema { open class Unique: NSObject, @unchecked Sendable {
 extension Schema.Unique { public enum CodingKeys: Sendable {
   case constraints
 } }
-public struct HistoryDescriptor: @unchecked Sendable {
-  public var fetchLimit: UInt64 = 0
-  init() {}
-}
 open class DefaultStore: NSObject, @unchecked Sendable {
   open var name: String = ""
 }
@@ -155,99 +152,10 @@ public struct DataStoreBatchDeleteRequest: @unchecked Sendable {
   public var includeSubclasses: Bool = false
   init() {}
 }
-public protocol HistoryProviding {
-  associatedtype HistoryType
-  static var historyType: Self.HistoryType.Type { get }
-}
 public struct ModelDocument: @unchecked Sendable {
   init() {}
 }
-public enum HistoryChange: Sendable {
-  case delete(any HistoryDelete)
-  case insert(any HistoryInsert)
-  case update(any HistoryUpdate)
-  public var changedPersistentIdentifier: PersistentIdentifier { _missing() }
-}
-public protocol HistoryDelete {
-  var changeIdentifier: Self.ChangeIdentifier { get }
-  var changedPersistentIdentifier: PersistentIdentifier { get }
-  var transactionIdentifier: Self.TransactionIdentifier { get }
-  associatedtype ChangeIdentifier
-  associatedtype Model
-  associatedtype TransactionIdentifier
-}
-public protocol HistoryInsert {
-  associatedtype ChangeIdentifier
-  associatedtype Model
-  associatedtype TransactionIdentifier
-  var changeIdentifier: Self.ChangeIdentifier { get }
-  var changedPersistentIdentifier: PersistentIdentifier { get }
-  var transactionIdentifier: Self.TransactionIdentifier { get }
-}
-public protocol HistoryToken: Comparable, Decodable, Encodable, Hashable, Identifiable, Sendable {
-  associatedtype TokenType
-  var storeIdentifier: String { get }
-  var tokenValue: Self.TokenType? { get }
-}
-extension HistoryToken {
-  public var storeIdentifier: String { "" }
-  public var tokenValue: Self.TokenType? { nil }
-}
-public protocol HistoryTransaction: Hashable, Identifiable, Sendable {
-  associatedtype TokenType
-  associatedtype TransactionIdentifier
-  var author: String? { get }
-  var changes: [HistoryChange] { get }
-  var storeIdentifier: String { get }
-  var timestamp: Date { get }
-  var token: Self.TokenType { get }
-  var transactionIdentifier: Self.TransactionIdentifier { get }
-}
-extension HistoryTransaction {
-  public var author: String? { nil }
-  public var changes: [HistoryChange] { [] }
-  public var storeIdentifier: String { "" }
-  public var timestamp: Date { Date(timeIntervalSince1970: 0) }
-}
-public protocol HistoryUpdate {
-  associatedtype ChangeIdentifier
-  associatedtype Model
-  associatedtype TransactionIdentifier
-  var changeIdentifier: Self.ChangeIdentifier { get }
-  var changedPersistentIdentifier: PersistentIdentifier { get }
-  var transactionIdentifier: Self.TransactionIdentifier { get }
-  var updatedAttributes: [any PartialKeyPath<Self.Model> & Sendable] { get }
-}
-extension HistoryUpdate {
-  public var updatedAttributes: [any PartialKeyPath<Self.Model> & Sendable] { [] }
-}
-public struct HistoryTombstone: @unchecked Sendable {
-  init() {}
-}
-public struct DefaultHistoryInsert: Hashable, @unchecked Sendable {
-  init() {}
-}
-public struct DefaultHistoryUpdate: Hashable, @unchecked Sendable {
-  init() {}
-}
-public struct DefaultHistoryDelete: Hashable, @unchecked Sendable {
-  init() {}
-}
-public struct DefaultHistoryToken: @unchecked Sendable {
-  public var storeIdentifier: String = ""
-  init() {}
-}
-public struct DefaultHistoryTransaction: @unchecked Sendable {
-  public var bundleIdentifier: String = ""
-  public var processIdentifier: String = ""
-  init() {}
-}
 open class ResultsObserver: NSObject, @unchecked Sendable {
-}
-open class HistoryObserver: NSObject, @unchecked Sendable {
-  open var eventCounter: Int = 0
-  open var observedModels: [any PersistentModel.Type] = []
-  open var authors: Set<String> = []
 }
 public enum DataStoreSnapshotCodingKey: Sendable {
   case persistentIdentifier
@@ -273,4 +181,10 @@ public struct ResultsSection: Equatable, @unchecked Sendable {
 }
 public struct SectionedResults: Equatable, @unchecked Sendable {
   init() {}
+}
+extension NSManagedObjectModel {
+  /// Core Data's view of the models. Nil, because the two keep their data in different ways here.
+  public static func makeManagedObjectModel(for types: [any PersistentModel.Type], mergedWith models: [NSManagedObjectModel] = []) -> NSManagedObjectModel? {
+    makeManagedObjectModel(for: types, mergedWith: models.isEmpty ? nil : NSManagedObjectModel(byMerging: models))
+  }
 }

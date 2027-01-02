@@ -20,6 +20,8 @@ public struct _MapMark {
   /// `words` are the title's, to find out how much room it takes.
   /// The place that a card tells more about, and how.
   var item: MKMapItem?, accessory: MapItemDetailSelectionAccessoryStyle?
+  /// What the marker is called where it is read out, also while the title doesn't show.
+  var spoken: Text? { if case .user = kind { Text(verbatim: "My Location") } else { title } }
   var title: Text?, words = "", level = MKOverlayLevel.aboveRoads
   var bounds: MKMapRect {
     switch kind {
@@ -70,13 +72,13 @@ extension ForEach: MapContent where Content: MapContent {
   }
 }
 extension ForEach where Content: MapContent {
-  public init(_ data: Data, id: KeyPath<Data.Element, ID>, @MapContentBuilder content: @escaping (Data.Element) -> Content) {
+  @_disfavoredOverload public init(_ data: Data, id: KeyPath<Data.Element, ID>, @MapContentBuilder content: @escaping (Data.Element) -> Content) {
     self.init(_data: data, id: { $0[keyPath: id] }, content: content)
   }
-  public init(_ data: Data, @MapContentBuilder content: @escaping (Data.Element) -> Content) where Data.Element: Identifiable, ID == Data.Element.ID {
+  @_disfavoredOverload public init(_ data: Data, @MapContentBuilder content: @escaping (Data.Element) -> Content) where Data.Element: Identifiable, ID == Data.Element.ID {
     self.init(_data: data, id: { $0.id }, content: content)
   }
-  public init(_ data: Range<Int>, @MapContentBuilder content: @escaping (Int) -> Content) where Data == Range<Int>, ID == Int {
+  @_disfavoredOverload public init(_ data: Range<Int>, @MapContentBuilder content: @escaping (Int) -> Content) where Data == Range<Int>, ID == Int {
     self.init(_data: data, id: { $0 }, content: content)
   }
 }
@@ -86,7 +88,7 @@ extension Group: MapContent where Content: MapContent {
   public var _marks: [_MapMark] { _content._marks }
 }
 extension Group where Content: MapContent {
-  public init(@MapContentBuilder content: () -> Content) { self.init(_content: content()) }
+  @_disfavoredOverload public init(@MapContentBuilder content: () -> Content) { self.init(_content: content()) }
 }
 
 extension MapContent {

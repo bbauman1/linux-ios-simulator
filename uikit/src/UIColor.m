@@ -65,7 +65,11 @@ UIColor *SIMAccentColor(void) {
   if (![*slot isEqual:c]) *slot = c;
   return *slot;
 }
-- (CGColorRef)CGColor { return _provider ? [self resolvedColorWithTraitCollection:UITraitCollection.currentTraitCollection]->_c : _c; }
+- (CGColorRef)CGColor {
+  CGColorRef c = _provider ? [self resolvedColorWithTraitCollection:UITraitCollection.currentTraitCollection]->_c : _c;
+  __autoreleasing id kept = (__bridge id)(void *)c;  // outlives this color, as in `[UIColor colorWithWhite:1 alpha:1].CGColor` kept in a variable
+  return (CGColorRef)(__bridge void *)kept;
+}
 - (BOOL)isEqual:(id)o {
   if (o == self) return YES;
   if (![o isKindOfClass:[UIColor class]]) return NO;
@@ -218,7 +222,7 @@ SYSTEM(secondaryLabel, {60, 60, 67, .6}, {235, 235, 245, .6}, {60, 60, 67, .6}, 
 SYSTEM(tertiaryLabel, {60, 60, 67, .3}, {235, 235, 245, .3}, {60, 60, 67, .3}, {235, 235, 245, .3})
 SYSTEM(quaternaryLabel, {60, 60, 67, .18}, {235, 235, 245, .16}, {60, 60, 67, .18}, {235, 235, 245, .16})
 SYSTEM(placeholderText, {60, 60, 67, .3}, {235, 235, 245, .3}, {60, 60, 67, .3}, {235, 235, 245, .3})
-SYSTEM(separator, {60, 60, 67, .29}, {84, 84, 88, .6}, {60, 60, 67, .29}, {84, 84, 88, .6})
+SYSTEM(separator, {60, 60, 67, .29}, {84, 84, 88, .6}, {60, 60, 67, .12}, {84, 84, 88, .5})  // iOS 27.2: page sheet-colors of test app 14
 SYSTEM(opaqueSeparator, {198, 198, 200, 1}, {56, 56, 58, 1}, {198, 198, 200, 1}, {56, 56, 58, 1})
 SYSTEM(link, {0, 122, 255, 1}, {9, 132, 255, 1}, {0, 122, 255, 1}, {9, 132, 255, 1})
 SYSTEM(systemFill, {120, 120, 128, .2}, {120, 120, 128, .36}, {120, 120, 128, .2}, {120, 120, 128, .36})

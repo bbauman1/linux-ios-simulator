@@ -33,12 +33,13 @@ check(wrong.isEmpty, "300 requests at once, a third of them cancelled \(wrong.so
 /// Writes down what a session tells its delegate.
 final class Log: NSObject, URLSessionDataDelegate, @unchecked Sendable {
   let lock = NSLock(), done = DispatchSemaphore(value: 0), invalid = DispatchSemaphore(value: 0), first = DispatchSemaphore(value: 0)
-  var bytes = 0, ends = 0, error: (any Error)?, follow = true, disposition = URLSession.ResponseDisposition.allow
+  var metrics: URLSessionTaskMetrics?, bytes = 0, ends = 0, error: (any Error)?, follow = true, disposition = URLSession.ResponseDisposition.allow
   var received: Int { lock.withLock { bytes } }
   func urlSession(_ s: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) { lock.withLock { bytes += data.count }; first.signal() }
   func urlSession(_ s: URLSession, dataTask: URLSessionDataTask, didReceive r: URLResponse, completionHandler h: @escaping (URLSession.ResponseDisposition) -> Void) { h(disposition) }
   func urlSession(_ s: URLSession, task: URLSessionTask, willPerformHTTPRedirection r: HTTPURLResponse, newRequest q: URLRequest, completionHandler h: @escaping (URLRequest?) -> Void) { h(follow ? q : nil) }
   func urlSession(_ s: URLSession, task: URLSessionTask, didCompleteWithError e: (any Error)?) { lock.withLock { ends += 1; error = e }; done.signal() }
+  func urlSession(_ s: URLSession, task: URLSessionTask, didFinishCollecting m: URLSessionTaskMetrics) { lock.withLock { if ends == 0 { metrics = m } } }
   func urlSession(_ s: URLSession, didBecomeInvalidWithError e: (any Error)?) { invalid.signal() }
 }
 func session() -> (Log, URLSession) { let l = Log(); return (l, URLSession(configuration: .ephemeral, delegate: l, delegateQueue: nil)) }
@@ -49,7 +50,9 @@ func parts() {
     t.resume(); check(t.state == .running && soon(l.first), "a task runs"); t.suspend(); check(t.state == .suspended, "a task is suspended")
     usleep(100_000); let before = l.received; usleep(300_000); let after = l.received
     check(before == after && after < 400_000 && l.ends == 0, "a suspended task gets nothing")
-    t.resume(); check(soon(l.done) && l.error == nil && l.received == 400_000, "it goes on where it was"); check(t.state == .completed, "it is completed")
+    t.resume(); check(soon(l.done) && l.error == nil && l.received == 400_000, "it goes on where it was")
+    check(l.metrics.map { $0.taskInterval.duration > 0.4 && $0.transactionMetrics.first?.request.url == t.currentRequest?.url && $0.transactionMetrics.first?.response != nil } == true, "its metrics come before its end")
+    check(t.state == .completed, "it is completed")
     t.cancel(); usleep(50_000); check(l.ends == 1 && t.state == .completed, "cancelling it then does nothing"); s.finishTasksAndInvalidate(); check(soon(l.invalid), "a session without tasks becomes invalid")
   }
   do { let (l, s) = session(), t = s.dataTask(with: at("small")); t.cancel(); check(soon(l.done) && l.error.map(wasCancelled) == true, "cancelling a task that never ran") ; _ = s }

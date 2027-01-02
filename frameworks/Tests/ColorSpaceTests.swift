@@ -11,6 +11,8 @@ import Foundation
 
   static func main() {
     let srgb = space(CGColorSpace.sRGB), red = color(srgb, [1, 0, 0, 1]), p3 = space(CGColorSpace.displayP3)
+    let literals: [CGColor] = [#colorLiteral(red: 1, green: 0, blue: 0, alpha: 1)]
+    check(literals[0].components ?? [] == [1, 0, 0, 1], "a color literal")
     // Known values, from the standards and from published tables
     near(to(red, p3), [0.9175, 0.2003, 0.1386, 1], "sRGB's red in P3")
     near(to(red, space(CGColorSpace.adobeRGB1998)), [0.8586, 0, 0, 1], "in Adobe RGB")

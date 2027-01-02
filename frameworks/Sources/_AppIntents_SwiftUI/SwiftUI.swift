@@ -2,10 +2,14 @@
 @_exported import SwiftUI
 
 extension IntentResult {
-  public static func result<S: View>(view: S) -> Self where Self == IntentResultContainer<Never, Never, S, Never> { Self(_value: nil, view: view) }
-  public static func result<S: View>(dialog: IntentDialog, view: S) -> Self where Self == IntentResultContainer<Never, Never, S, IntentDialog> { Self(_value: nil, dialog: dialog, view: view) }
-  public static func result<V, S: View>(value: V, view: S) -> Self where Self == IntentResultContainer<V, Never, S, Never> { Self(_value: value, view: view) }
-  public static func result<V, S: View>(value: V, dialog: IntentDialog, view: S) -> Self where Self == IntentResultContainer<V, Never, S, IntentDialog> { Self(_value: value, dialog: dialog, view: view) }
+  public static func result<S: View>(view: S) -> Self where Self == IntentResultContainer<Never, Never, _SnippetView, Never> { Self(_value: nil, view: view) }
+  public static func result<S: View>(dialog: IntentDialog, view: S) -> Self where Self == IntentResultContainer<Never, Never, _SnippetView, IntentDialog> { Self(_value: nil, dialog: dialog, view: view) }
+  public static func result<V, S: View>(value: V, view: S) -> Self where Self == IntentResultContainer<V, Never, _SnippetView, Never> { Self(_value: value, view: view) }
+  public static func result<V, S: View>(value: V, dialog: IntentDialog, view: S) -> Self where Self == IntentResultContainer<V, Never, _SnippetView, IntentDialog> { Self(_value: value, dialog: dialog, view: view) }
+  public static func result<S: View>(@ViewBuilder content: () -> S) -> Self where Self == IntentResultContainer<Never, Never, _SnippetView, Never> { Self(_value: nil, view: content()) }
+  public static func result<S: View>(dialog: IntentDialog, @ViewBuilder content: () -> S) -> Self where Self == IntentResultContainer<Never, Never, _SnippetView, IntentDialog> { Self(_value: nil, dialog: dialog, view: content()) }
+  public static func result<V, S: View>(value: V, @ViewBuilder content: () -> S) -> Self where Self == IntentResultContainer<V, Never, _SnippetView, Never> { Self(_value: value, view: content()) }
+  public static func result<V, S: View>(value: V, dialog: IntentDialog, @ViewBuilder content: () -> S) -> Self where Self == IntentResultContainer<V, Never, _SnippetView, IntentDialog> { Self(_value: value, dialog: dialog, view: content()) }
 }
 @MainActor private func run(_ intent: some AppIntent) {
   OpenURLIntent._open = { EnvironmentValues().openURL($0) }
@@ -13,9 +17,22 @@ extension IntentResult {
     do {
       // What the result opens runs next, as when Apple's system runs the intent.
       var next: (any AppIntent)? = intent
-      while let one = next { next = (try await one.perform() as? any _ResultThatOpens)?.opensIntent }
+      while let one = next { _IntentWatchers.willRun(one); next = try await _IntentProgress.$running.withValue(Progress(totalUnitCount: 0)) { (try await one.perform() as? any _ResultThatOpens)?.opensIntent } }
     } catch { FileHandle.standardError.write(Data("\(type(of: intent)) failed: \(error)\n".utf8)) }
   }
+}
+private struct IntentWatch<I: AppIntent>: ViewModifier {
+  final class Owner { deinit { let id = ObjectIdentifier(self); Task { @MainActor in _IntentWatchers.remove(id) } } }
+  let action: (I) -> Void
+  @State private var owner = Owner()
+  func body(content: Content) -> some View {
+    content.onAppear { _IntentWatchers.remove(ObjectIdentifier(owner)); _IntentWatchers.add(owner) { if let intent = $0 as? I { action(intent) } } }
+      .onDisappear { _IntentWatchers.remove(ObjectIdentifier(owner)) }
+  }
+}
+extension View {
+  /// Runs `action` when the app gets such an intent while this view is on the screen.
+  nonisolated public func onAppIntentExecution<I: AppIntent>(_ intent: I.Type, perform action: @escaping (I) -> Void) -> some View { modifier(IntentWatch(action: action)) }
 }
 extension Button {
   @preconcurrency @MainActor public init(role: ButtonRole? = nil, intent: some AppIntent, @ViewBuilder label: () -> Label) { self.init(role: role, action: { run(intent) }, label: label) }
@@ -30,6 +47,10 @@ extension Button where Label == SwiftUI.Label<Text, Image> {
 }
 extension Toggle {
   @preconcurrency @MainActor public init(isOn: Bool, intent: some AppIntent, @ViewBuilder label: () -> Label) { self.init(isOn: Binding(get: { isOn }, set: { _ in run(intent) }), label: label) }
+}
+extension Toggle where Label == Text {
+  @preconcurrency @MainActor public init(_ titleKey: LocalizedStringKey, isOn: Bool, intent: some AppIntent) { self.init(isOn: isOn, intent: intent) { Text(titleKey) } }
+  @_disfavoredOverload @preconcurrency @MainActor public init(_ title: some StringProtocol, isOn: Bool, intent: some AppIntent) { self.init(isOn: isOn, intent: intent) { Text(title) } }
 }
 
 /// How to ask Siri for an intent. There is no Siri here, so the tip is only a picture of one.
@@ -73,3 +94,14 @@ public struct ShortcutsLinkStyle: Hashable, Sendable {
 private struct ShortcutsLinkStyleKey: EnvironmentKey { static let defaultValue = ShortcutsLinkStyle.automatic }
 extension EnvironmentValues { fileprivate var shortcutsLinkStyle: ShortcutsLinkStyle { get { self[ShortcutsLinkStyleKey.self] } set { self[ShortcutsLinkStyleKey.self] = newValue } } }
 extension View { public func shortcutsLinkStyle(_ style: ShortcutsLinkStyle) -> some View { environment(\.shortcutsLinkStyle, style) } }
+
+extension View {
+  nonisolated public func accessibilityAction(_ actionKind: AccessibilityActionKind = .default, intent: some AppIntent) -> some View { accessibilityAction(actionKind) { MainActor.assumeIsolated { run(intent) } } }
+  nonisolated public func accessibilityAction(named name: Text, intent: some AppIntent) -> some View { accessibilityAction(named: name) { MainActor.assumeIsolated { run(intent) } } }
+  nonisolated public func accessibilityAction(intent: some AppIntent, @ViewBuilder label: () -> some View) -> some View { accessibilityAction(action: { MainActor.assumeIsolated { run(intent) } }, label: label) }
+}
+extension View {
+  /// Says which of the app's entities a view shows, for the system's assistant. There is none here.
+  nonisolated public func appEntityIdentifier(_ identifier: EntityIdentifier?) -> some View { self }
+  nonisolated public func appEntityIdentifier<ID: Hashable>(forSelectionType type: ID.Type = ID.self, identifier: @escaping (ID) -> EntityIdentifier?) -> some View { self }
+}

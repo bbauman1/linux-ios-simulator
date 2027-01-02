@@ -12,6 +12,15 @@ import SceneKit
     m.setValue(NSNumber(value: 0.25), forKeyPath: "emission.intensity"); same(m.emission.intensity, 0.25, "a number at a path")
     let c = m.copy() as! SCNMaterial; same((c.value(forKey: "waveHeight") as? NSNumber)?.floatValue, 0.01, "copied"); same(c.shaderModifiers?.count, 1, "with its modifiers")
     m.setValue(nil, forKey: "speed"); check(m.value(forKey: "speed") == nil, "taken away")
+
+    // GLKit's math comes along with SceneKit
+    let moved = SCNMatrix4ToGLKMatrix4(SCNMatrix4MakeTranslation(1, 2, 3)), there = GLKMatrix4MultiplyVector3WithTranslation(moved, GLKVector3Make(10, 20, 30))
+    check(there.x == 11 && there.y == 22 && there.z == 33, "moved as in SceneKit")
+    let turned = SCNMatrix4FromGLKMatrix4(GLKMatrix4MakeRotation(0.7, 1, 2, 3)), own = SCNMatrix4MakeRotation(0.7, 1, 2, 3)
+    check(abs(turned.m12 - own.m12) < 1e-6 && abs(turned.m21 - own.m21) < 1e-6 && abs(turned.m31 - own.m31) < 1e-6 && turned.m44 == 1, "turned the same way")
+    check(SCNMatrix4EqualToMatrix4(SCNMatrix4FromGLKMatrix4(SCNMatrix4ToGLKMatrix4(own)), own), "there and back")
+    let v = SCNVector4FromGLKVector4(SCNVector4ToGLKVector4(SCNVector4(1, 2, 3, 4))), w = SCNVector3FromGLKVector3(SCNVector3ToGLKVector3(SCNVector3(5, 6, 7)))
+    check(v.x == 1 && v.w == 4 && w.y == 6 && w.z == 7, "vectors")
     finish("SceneKit's names")
   }
 }

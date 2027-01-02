@@ -58,7 +58,7 @@ public struct UnitPoint: Hashable, Sendable {
     public static let bottomLeading = UnitPoint(x: 0, y: 1), bottomTrailing = UnitPoint(x: 1, y: 1)
 }
 
-public struct Angle: Hashable, Comparable, Sendable {
+public struct Angle: Hashable, Comparable, Codable, Sendable {
     public var radians: Double
     public var degrees: Double { get { radians * 180 / .pi } set { radians = newValue * .pi / 180 } }
     public init() { radians = 0 }
@@ -121,6 +121,11 @@ struct AlignmentKey: Hashable {
     let axis: Axis
     static func == (a: Self, b: Self) -> Bool { a.id == b.id && a.axis == b.axis }
     func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(id)); hasher.combine(axis) }
+    /// The mean of the values that are set.
+    func combine<S: Sequence>(_ values: S) -> CGFloat? where S.Element == CGFloat? {
+        let set = values.compactMap { $0 }
+        return set.isEmpty ? nil : set.reduce(0, +) / CGFloat(set.count)
+    }
     var isEdgeOrCenter: Bool { [Guides.Leading.self, Guides.HCenter.self, Guides.Trailing.self, Guides.Top.self, Guides.VCenter.self, Guides.Bottom.self].contains { $0 == id } }
 }
 
@@ -153,11 +158,14 @@ public struct HorizontalAlignment: Equatable, @unchecked Sendable {
     public init(_ id: any AlignmentID.Type) { key = AlignmentKey(id: id, axis: .horizontal) }
     public static let leading = Self(Guides.Leading.self), center = Self(Guides.HCenter.self), trailing = Self(Guides.Trailing.self)
     /// Where a row's separator starts and ends, when the row sets them.
+    /// The mean of the guides that are set, for the places of the system. A custom one decides by itself.
+    public func combineExplicit<S: Sequence>(_ values: S) -> CGFloat? where S.Element == CGFloat? { key.combine(values) }
     public static let listRowSeparatorLeading = Self(Guides.SeparatorLeading.self), listRowSeparatorTrailing = Self(Guides.SeparatorTrailing.self)
 }
 public struct VerticalAlignment: Equatable, @unchecked Sendable {
     let key: AlignmentKey
     public init(_ id: any AlignmentID.Type) { key = AlignmentKey(id: id, axis: .vertical) }
+    public func combineExplicit<S: Sequence>(_ values: S) -> CGFloat? where S.Element == CGFloat? { key.combine(values) }
     public static let top = Self(Guides.Top.self), center = Self(Guides.VCenter.self), bottom = Self(Guides.Bottom.self)
     public static let firstTextBaseline = Self(Guides.FirstBaseline.self), lastTextBaseline = Self(Guides.LastBaseline.self)
 }

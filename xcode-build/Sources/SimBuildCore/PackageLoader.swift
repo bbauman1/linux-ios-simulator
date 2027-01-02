@@ -50,12 +50,17 @@ final class PackageLoader {
     private var identityByName: [String: String] = [:]
     private var pluginProducts: [String: [Product]] = [:]
     private var pluginTools: [(plugin: String, package: String, dependency: [String: Any])] = []
+    /// Targets whose shaders simbuild compiles in place of a plugin.
+    private var shaderTargets: Set<String> = []
     private var pluginUses: [(target: BuildTarget, package: String, use: [String: Any])] = []
 
     init(graph: BuildGraph, options: LoadOptions) {
         self.graph = graph
         self.options = options
     }
+
+    /// By the target that has the app's code
+    private var apps: [String: PlaygroundApp] = [:]
 
     /// The folders that SwiftPM reads instead of the packages themselves, by package folder.
     private var standIns: [String: String] = [:]
@@ -87,7 +92,7 @@ final class PackageLoader {
         if needsResolution {
             let originals = Dictionary(standIns.map { ($0.value, $0.key) }, uniquingKeysWith: { first, _ in first })
             let resolved = try resolve(local: directories.map { standIns[$0.path] ?? $0.path }, remote: remote, resolvedFiles: resolvedFiles)
-                .map { (identity: $0.identity, path: originals[$0.path] ?? $0.path) }
+                .map { (identity: $0.identity, path: try originals[$0.path] ?? sources(of: $0.identity, at: $0.path) ?? $0.path) }
             let known = Set(directories.map(\.path))
             manifests += try readManifests(resolved.filter { !known.contains($0.path) })
         }
@@ -108,6 +113,27 @@ final class PackageLoader {
     }
 
     // MARK: Reading
+
+    /// Packages that only bring a finished library for Apple's machines, and where its sources are, with the same version numbers.
+    private static let sourceOf = ["lottie-spm": "https://github.com/airbnb/lottie-ios"]
+
+    /// The folder with the sources of a package that only has a finished library. Nil for all others, and when they can't be fetched:
+    /// then the library gets a stand-in.
+    private func sources(of identity: String, at path: String) throws -> String? {
+        guard let address = Self.sourceOf[identity] else { return nil }
+        let version = try runProcess(["git", "-C", path, "describe", "--tags", "--exact-match"]).output.trimmed
+        guard !version.isEmpty else { return nil }
+        let folder = options.locations.packages.appending(path: "from-source/\(identity)-\(version)"), unfinished = folder + ".new"
+        if Files.exists(folder.appending(path: "Package.swift")) { return folder }
+        try? FileManager.default.removeItem(atPath: unfinished)
+        try FileManager.default.createDirectory(atPath: folder.deletingLastPathComponent, withIntermediateDirectories: true)
+        let result = try runProcess(["git", "clone", "-q", "--depth", "1", "--branch", version, address, unfinished])
+        guard result.status == 0, rename(unfinished, folder) == 0 else {
+            graph.diagnostics.warn("the sources of \(identity) \(version) could not be fetched from \(address): \(result.errors.trimmed)")
+            return nil
+        }
+        return folder
+    }
 
     /// A folder that stands in for a package written for newer Swift tools than the installed ones: links to everything in it and
     /// beside it, and a manifest that asks for the installed version. Nil when the package can be read as it is.
@@ -150,9 +176,10 @@ final class PackageLoader {
 
     static func withToolsVersion(_ version: ToolsVersion, _ manifest: String) -> String {
         guard let range = manifest.range(of: toolsVersionLine, options: .regularExpression) else { return manifest }
-        // The installed tools don't know the names of systems newer than themselves, such as `.iOS(.v27)`.
+        // The installed tools know versions of systems up to 26 by name, and later ones as a text.
         return manifest.replacingCharacters(in: range, with: "// swift-tools-version:\(version.major).\(version.minor)")
-            .replacing(#/\.v(?:2[7-9]|[3-9][0-9])(?:_[0-9]+)?\b/#, with: ".v26")
+            .replacingOccurrences(of: #"\(\s*\.v(2[7-9]|[3-9][0-9])_([0-9]+)\s*\)"#, with: "(\"$1.$2\")", options: .regularExpression)
+            .replacingOccurrences(of: #"\(\s*\.v(2[7-9]|[3-9][0-9])\s*\)"#, with: "(\"$1.0\")", options: .regularExpression)
     }
 
     /// Asked for only once, and only when there are packages to read.
@@ -210,7 +237,7 @@ final class PackageLoader {
             .map { try Files.writeIfChanged($0 + Data("\n// FIREBASE_SOURCE_FIRESTORE".utf8), to: manifest) } ?? true
         let incomplete = scratch.appending(path: "simbuild-incomplete")
         if changed || manifestChanged || options.updatePackages { try? FileManager.default.removeItem(atPath: incomplete) }
-        if Files.exists(incomplete) { return checkouts(in: scratch) }
+        if Files.exists(incomplete) { return Self.checkouts(in: scratch) }
         if changed || manifestChanged || !Files.exists(state) || options.updatePackages {
             var result: ProcessResult
             // Revisions of our copies must not end up in a package of the user's.
@@ -229,7 +256,7 @@ final class PackageLoader {
                 if !failures.isEmpty, failures.allSatisfy({ $0.contains("binary target") }) {
                     graph.diagnostics.warn("some binary-only packages could not be downloaded; they need stand-ins anyway")
                     try Files.writeIfChanged("", to: incomplete)
-                    return checkouts(in: scratch)
+                    return Self.checkouts(in: scratch)
                 }
                 try? FileManager.default.removeItem(atPath: manifest)
                 let reason = (result.errors + result.output).split(separator: "\n").filter { $0.contains("error:") }
@@ -238,18 +265,23 @@ final class PackageLoader {
                 return []
             }
         }
-        guard let data = FileManager.default.contents(atPath: state),
-              let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let dependencies = (json["object"] as? [String: Any])?["dependencies"] as? [[String: Any]]
-        else { throw SimBuildError("cannot read \(state)") }
+        guard let result = Self.recorded(in: scratch) else { throw SimBuildError("cannot read \(state)") }
+        return result.map { ($0.identity, $0.path) }
+    }
+
+    /// The packages that SwiftPM wrote down: its checkouts, and folders that another package names by path.
+    static func recorded(in scratch: String) -> [(identity: String, path: String, isFolder: Bool)]? {
+        guard let data = FileManager.default.contents(atPath: scratch.appending(path: "workspace-state.json")),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let dependencies = (json["object"] as? [String: Any])?["dependencies"] as? [[String: Any]] else { return nil }
         return dependencies.compactMap { entry in
             guard let reference = entry["packageRef"] as? [String: Any],
                   let identity = reference["identity"] as? String else { return nil }
             if reference["kind"] as? String == "fileSystem", let location = reference["location"] as? String {
-                return (identity, location)
+                return (identity, location, true)
             }
             guard let subpath = entry["subpath"] as? String else { return nil }
-            return (identity, scratch.appending(path: "checkouts/" + subpath))
+            return (identity, scratch.appending(path: "checkouts/" + subpath), false)
         }
     }
 
@@ -268,10 +300,10 @@ final class PackageLoader {
     }
 
     /// The packages that were fetched before SwiftPM gave up.
-    private func checkouts(in scratch: String) -> [(identity: String, path: String)] {
+    static func checkouts(in scratch: String) -> [(identity: String, path: String)] {
         let folder = scratch.appending(path: "checkouts")
-        return ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).sorted()
-            .map { (packageIdentity($0), folder.appending(path: $0)) }
+        let fetched = ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).sorted().map { (packageIdentity($0), folder.appending(path: $0)) }
+        return (fetched + (recorded(in: scratch) ?? []).filter(\.isFolder).map { ($0.identity, $0.path) })
             .filter { Files.exists($0.1.appending(path: "Package.swift")) }
     }
 
@@ -340,7 +372,12 @@ final class PackageLoader {
         identityByName[packageName.lowercased()] = identity
         let traits = enabledTraits(json)
         for product in json["products"] as? [[String: Any]] ?? [] {
-            guard let name = product["name"] as? String else { continue }
+            guard var name = product["name"] as? String else { continue }
+            if let app = PlaygroundApp(productName: name) {
+                name = app.name
+                // As in Xcode, demo apps of the packages it depends on are not among its own. Tests are left out for the same ones.
+                if includeTests, let target = (product["targets"] as? [String])?.first { apps[targetID(identity, target)] = app }
+            }
             let kind = (product["type"] as? [String: Any])?.keys.first ?? "library"
             let targets = (product["targets"] as? [String] ?? []).map { targetID(identity, $0) }
             let entry = Product(package: identity, kind: kind, targets: targets)
@@ -385,10 +422,11 @@ final class PackageLoader {
     private func addTarget(_ json: [String: Any], identity: String, packageName: String, directory: String,
                            package: [String: Any], traits: Set<String>) {
         guard let name = json["name"] as? String, let type = json["type"] as? String else { return }
+        let app = apps[targetID(identity, name)]
         var kind: ProductKind
         switch type {
         case "regular": kind = .packageModule
-        case "executable": kind = .commandLineTool
+        case "executable": kind = app == nil ? .commandLineTool : .application
         case "macro": kind = .macro
         case "system": kind = .systemLibrary
         case "binary": kind = .binary
@@ -451,8 +489,11 @@ final class PackageLoader {
         if let library = standIn?.library {
             values["PRODUCT_MODULE_NAME"] = [library.module]
             if library.hasSwift, library.headers != nil { values["OTHER_SWIFT_FLAGS"] = ["-import-underlying-module"] }
+            values["OTHER_LDFLAGS", default: []] += library.systemLibraries.map { "-l:" + $0 }
         }
         var layer = values.mapValues { $0.map(settingQuote).joined(separator: " ") }
+        let platforms = package["platforms"] as? [[String: Any]] ?? []
+        layer["IPHONEOS_DEPLOYMENT_TARGET"] = platforms.first { $0["platformName"] as? String == "ios" }?["version"] as? String ?? "12.0"  // Xcode's default
         layer["SWIFT_VERSION"] = standIn == nil ? languageOverride ?? language : "5"
         layer["GCC_C_LANGUAGE_STANDARD"] = package["cLanguageStandard"] as? String ?? ""
         layer["CLANG_CXX_LANGUAGE_STANDARD"] = package["cxxLanguageStandard"] as? String ?? ""
@@ -464,6 +505,11 @@ final class PackageLoader {
             layer["SWIFT_OPTIMIZATION_LEVEL"] = "-Onone"
             layer["GCC_OPTIMIZATION_LEVEL"] = "0"
             layer["ENABLE_TESTABILITY"] = "YES"
+        }
+        if let app {
+            layer["PRODUCT_MODULE_NAME"] = c99Identifier(name)
+            if toolsVersion.compare("5.9", options: .numeric) != .orderedAscending { layer["SWIFT_PACKAGE_NAME"] = c99Identifier(identity) }
+            layer.merge(app.settings) { $1 }
         }
         let settings = SettingsScope(
             context: options.context,
@@ -479,8 +525,18 @@ final class PackageLoader {
         target.package = PackageTargetInfo(identity: identity, name: packageName, directory: root,
                                            defaultLocalization: package["defaultLocalization"] as? String,
                                            namesItself: toolsVersion.compare("5.9", options: .numeric) != .orderedAscending)
+        if let app {
+            // It is built like an app of a project. All its files are in the app itself, where Bundle.main finds them.
+            target.package = nil
+            target.namesResources = true
+            do {
+                if let catalog = try app.writeCatalog(in: options.locations.packages.appending(path: "playgrounds/\(stableHash(Data(directory.utf8)))")) {
+                    target.resources.append(ResourceFile(path: catalog))
+                }
+            } catch { graph.diagnostics.error("\(error)", path: directory) }
+        }
         if let standIn {
-            graph.diagnostics.warn("package target '\(name)' is only available compiled, so it gets a stand-in with its names that does nothing: \(standIn.reason)", path: directory)
+            if standIn.library.systemLibraries.isEmpty { graph.diagnostics.warn("package target '\(name)' is only available compiled, so it gets a stand-in with its names that does nothing: \(standIn.reason)", path: directory) }
             addFiles([:], root: root, toolsVersion: toolsVersion, to: target)
         } else if kind == .binary {
             // Some have a stand-in among the toolchain's modules.
@@ -497,9 +553,9 @@ final class PackageLoader {
         // It needs Apple's tools, and simbuild does that by itself.
         let shaders = uses.isEmpty || kind == .binary || target.sources.contains { fileRole($0.path) == .metal } ? []
             : Files.walk(root, skip: { _ in false }).filter { fileRole($0) == .metal }
-        if shaders.isEmpty {
-            for use in uses { pluginUses.append((target, identity, use)) }
-        } else {
+        for use in uses { pluginUses.append((target, identity, use)) }
+        if !shaders.isEmpty {
+            shaderTargets.insert(target.id)
             target.sources += shaders.map { SourceFile(path: root.appending(path: $0)) }
             let known = Set(target.headers.map(\.path))
             for path in Files.walk(root, skip: { _ in false }) where fileRole(path) == .header && !known.contains(root.appending(path: path)) {
@@ -516,9 +572,17 @@ final class PackageLoader {
     private func compiledLibrary(_ name: String, _ json: [String: Any], directory: String) -> String? {
         if let own = OwnLibrary.path(for: name) { return own }
         if let path = json["path"] as? String { return absolute(path, relativeTo: directory) }
-        // SwiftPM puts what it downloads beside the folder with the packages.
-        let folder = directory.deletingLastPathComponent.deletingLastPathComponent.appending(path: "artifacts/\(directory.lastPathComponent)/\(name)")
-        return ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).sorted().first { ["xcframework", "artifactbundle"].contains($0.pathExtension) }.map { folder.appending(path: $0) }
+        return Self.downloaded(name, package: directory, project: options.locations.packages)
+    }
+    /// SwiftPM puts what it downloads beside the folder with the packages, under the package's name in small letters.
+    /// For a package in a folder of the project, that is in the project's folder for packages.
+    static func downloaded(_ name: String, package: String, project: String? = nil) -> String? {
+        let places = [package.deletingLastPathComponent.deletingLastPathComponent] + (project.map { [$0.appending(path: ".build"), $0.appending(path: "root-build")] } ?? [])
+        for place in places {
+            let folder = Files.onDisk(place.appending(path: "artifacts/\(package.lastPathComponent)/\(name)"))
+            if let found = ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).sorted().first(where: { ["xcframework", "artifactbundle"].contains($0.pathExtension) }) { return folder.appending(path: found) }
+        }
+        return nil
     }
 
     /// Sources for a compiled library that can't be converted, with the reason. See `StandIn`.
@@ -681,8 +745,11 @@ final class PackageLoader {
         func skipped(_ reason: String) {
             graph.diagnostics.warn("\(target.package == nil ? "" : "package ")target '\(target.name)' uses a build tool plugin, which is not run: \(reason)", path: target.container)
         }
-        guard !ids.isEmpty else { return skipped("\(name) was not found") }
+        let compilesShaders = shaderTargets.contains(target.id)
+        guard !ids.isEmpty else { return compilesShaders ? () : skipped("\(name) was not found") }
         for id in ids {
+            // Other plugins of such a target still run, as SwiftTerm's, which writes its version.
+            if compilesShaders, graph.plugins[id]?.sources.contains(where: { readText($0)?.contains(#/(?i)metal/#) != false }) != false { continue }
             guard let plugin = graph.plugins[id] else { skipped("\(name) was not found"); continue }
             if let checker = plugin.tools.first(where: { graph.targets[$0.target]?.kind == .binary && BuildToolProgram.isChecker($0.name) }) {
                 skipped("\(name) only checks the code, with \(checker.name)")

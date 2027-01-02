@@ -152,6 +152,8 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
 - (void)setTypingAttributes:(NSDictionary *)a { _typing = [a mutableCopy]; if (!_typing[NSFontAttributeName]) _typing[NSFontAttributeName] = [UIFont systemFontOfSize:12]; if (!_storage.length) [self simTextChanged]; }
 - (NSDictionary *)linkTextAttributes { return _linkTextAttributes ?: @{NSForegroundColorAttributeName : self.tintColor}; }
 - (void)simLooksChanged { [_layoutManager simStorageChanged]; }
+- (CGFloat)simFirstBaseline { return _textContainerInset.top + self.font.ascender; }
+- (CGFloat)simLastBaseline { return _textContainerInset.bottom - self.font.descender; }
 - (void)setTextContainerInset:(UIEdgeInsets)i { _textContainerInset = i; [self simTextChanged]; }
 - (void)setSecureTextEntry:(BOOL)s { _secureTextEntry = s; [self simLooksChanged]; }
 - (void)tintColorDidChange { [super tintColorDidChange]; _caret.backgroundColor = SIMCaretColor(self); if (_layoutManager) [self simLooksChanged]; }
@@ -228,6 +230,7 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
   if (self.scrollEnabled || _layoutWidth <= 0 || _layoutWidth >= s.width) return s;
   return CGSizeMake(s.width, [self simSizeFor:_layoutWidth].height);
 }
+- (CGFloat)simGivenWidth { return _layoutWidth; }
 - (BOOL)simSetLayoutWidth:(CGFloat)w {
   if (self.scrollEnabled || fabs(w - _layoutWidth) < 0.01) return NO;
   CGFloat before = self.simLayoutIntrinsicSize.height;
@@ -499,6 +502,11 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
 - (NSComparisonResult)comparePosition:(UITextPosition *)a toPosition:(UITextPosition *)b { return a->_at < b->_at ? NSOrderedAscending : a->_at > b->_at ? NSOrderedDescending : NSOrderedSame; }
 #include "SIMTextPositions.inc"
 - (NSString *)textInRange:(UITextRange *)r { return NSMaxRange(r.simRange) <= _storage.length ? [_storage.string substringWithRange:r.simRange] : nil; }
+- (id)insertDictationResultPlaceholder {
+  if (_selection.length) [self simReplace:_selection with:@""];
+  return [NSObject new];
+}
+- (void)removeDictationResultPlaceholder:(id)placeholder willInsertResult:(BOOL)will {}
 - (void)replaceRange:(UITextRange *)r withText:(NSString *)t { [self simReplace:r.simRange with:t]; }
 - (CGRect)caretRectForPosition:(UITextPosition *)p {
   CGFloat pad = _container.lineFragmentPadding, k = UIScreen.mainScreen.scale, h = [_typing[NSFontAttributeName] lineHeight] + [(UIFont *)_typing[NSFontAttributeName] simLineGap];

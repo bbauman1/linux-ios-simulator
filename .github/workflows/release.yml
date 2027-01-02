@@ -1,7 +1,8 @@
 # Builds the ready-made package from main, tries it on a clean Ubuntu, and publishes it for install.sh.
 name: Release
 on:
-  schedule: [{ cron: '17 */6 * * *' }]  # skipped when main has not changed
+  # Off for now, so that only a release that somebody started is published. It was:
+  # schedule: [{ cron: '17 */6 * * *' }]  # skipped when main has not changed
   workflow_dispatch:
 concurrency: { group: release }
 permissions: { contents: write }
@@ -93,6 +94,8 @@ jobs:
         run: |
           set -o pipefail; exec > >(tee objc.log) 2>&1
           scripts/get-objc-compiler.sh "$PWD/.sim"
+          # The checks before a merge don't compile most of the frameworks with this compiler, so this is where a break shows.
+          if missing=$(grep "could not be compiled" objc.log); then echo "::warning::For apps with Objective-C: ${missing//$'\n'/%0A}"; fi
           scripts/package.sh --objc dist "$(tar --zstd -xOf dist/tapsim-linux-x86_64.tar.zst tapsim/VERSION)"
       - name: Try that on the clean Ubuntu
         id: tried

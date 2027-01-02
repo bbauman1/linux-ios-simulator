@@ -40,6 +40,7 @@ public struct SymbolVariants: Hashable, Sendable {
     var suffixes: [String] = []
     public static let none = Self(), fill = Self(suffixes: ["fill"]), circle = Self(suffixes: ["circle"]), square = Self(suffixes: ["square"]), rectangle = Self(suffixes: ["rectangle"]), slash = Self(suffixes: ["slash"])
     private func adding(_ suffix: String) -> Self { suffixes.contains(suffix) ? self : Self(suffixes: suffixes + [suffix]) }
+    public func contains(_ other: Self) -> Bool { Set(other.suffixes).isSubset(of: suffixes) }
     public var fill: Self { adding("fill") }
     public var circle: Self { adding("circle") }
     public var square: Self { adding("square") }
@@ -107,11 +108,11 @@ extension Image: View, PrimitiveView {
             case .system(let plain):
                 // The variants that the environment asks for, where the symbol has them.
                 let name = env.symbolVariants.suffixes.reduce(plain) { let next = $0 + "." + $1; return !$0.hasSuffix("." + $1) && node.host.hasSymbol(next) ? next : $0 }
-                var font = env.isTabLabel ? .system(size: 18, weight: .medium) : env.font ?? .body
+                var font = env.isTabLabel ? .system(size: 18, weight: .medium) : env.segmentFont.map { $0 == env.font ? .body : env.font ?? .body } ?? env.font ?? .body
                 if let weight = env.fontWeight { font.weight = weight }
                 let resolved = font.resolve(in: env)
                 // Tab bars prefer the filled form of a symbol.
-                let filled = name + ".fill", usesFilled = env.isTabLabel && !name.hasSuffix(".fill") && node.host.hasSymbol(filled)
+                let filled = name + ".fill", usesFilled = (env.isTabLabel || env.fillsSymbols) && !name.hasSuffix(".fill") && node.host.hasSymbol(filled)
                 let request = SymbolRequest(name: env.directed(usesFilled ? filled : name), font: resolved, scale: env.isTabLabel ? 3 : env.imageScale == .small ? 1 : env.imageScale == .large ? 3 : 2, value: image.variableValue)
                 if let metrics = node.host.symbolMetrics(request) {
                     let ink = image.isResizable ? metrics.outline : nil
@@ -158,13 +159,15 @@ public struct Label<Title: View, Icon: View>: View {
     @Environment(\.isInMenu) private var isInMenu
     @Environment(\.isWideWindow) private var isWide
     @Environment(\.usesGlass) private var usesGlass
+    @Environment(\.barIconStyle) private var barIconStyle
     public init(@ViewBuilder title: () -> Title, @ViewBuilder icon: () -> Icon) { (self.title, self.icon) = (title(), icon()) }
     public var body: some View {
         if let make = style.make { make(LabelStyleConfiguration(title: StyleContent(view: AnyView(title)), icon: StyleContent(view: AnyView(icon)))) } else { builtIn }
     }
     @ViewBuilder private var builtIn: some View {
         switch style.kind {
-        case .iconOnly: if let title = title as? Text { icon.accessibilityLabel(title) } else { icon }
+        case .iconOnly: let icon = icon.transformEnvironment(\.foregroundStyle) { [barIconStyle] in if let barIconStyle { $0 = barIconStyle } }
+            if let title = title as? Text { icon.accessibilityLabel(title) } else { icon }
         case .titleOnly: title
         case .both where isTabLabel && isLow:
             HStack(spacing: 6) { icon.font(.system(size: 13, weight: .medium)).imageScale(.large).padding(.vertical, -6).accessibilityHidden(true); title }

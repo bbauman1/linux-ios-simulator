@@ -69,19 +69,21 @@ extension View { nonisolated public func labelsHidden() -> some View { environme
 public struct Toggle<Label: View>: View {
     @Binding var isOn: Bool
     let label: Label
+    /// It stands for several values that differ.
+    var isMixed = false
     @Environment(\.isInMenu) private var isInMenu
     @Environment(\.toggleStyle) private var style
     @Environment(\.isInBar) private var isInBar
     public init(isOn: Binding<Bool>, @ViewBuilder label: () -> Label) { (_isOn, self.label) = (isOn, label()) }
     public var body: some View {
-        let isOn = isOn, binding = $isOn
+        let isOn = isOn && !isMixed, binding = $isOn
         if isInMenu { Button { binding.wrappedValue.toggle() } label: { label }.trait { $0.menu.isChecked = isOn } } else {
-            let configuration = ToggleStyleConfiguration(label: StyleContent(view: AnyView(label)), isOn: binding)
+            let configuration = ToggleStyleConfiguration(label: StyleContent(view: AnyView(label)), isOn: binding, isMixed: isMixed)
             if let style { style.make(configuration) } else if isInBar { BarToggle(configuration: configuration) } else { SwitchToggle(configuration: configuration) }
         }
     }
 }
-extension Toggle where Label == ToggleStyleConfiguration.Label { public init(_ configuration: ToggleStyleConfiguration) { self.init(isOn: configuration.$isOn) { configuration.label } } }
+extension Toggle where Label == ToggleStyleConfiguration.Label { public init(_ configuration: ToggleStyleConfiguration) { self.init(isOn: configuration.$isOn) { configuration.label }; isMixed = configuration.isMixed } }
 /// In a bar a switch is a button, filled with the tint while it is on. The sizes are measured on iOS 18.0 and 27.2.
 private struct BarToggle: View {
     let configuration: ToggleStyleConfiguration
@@ -92,7 +94,7 @@ private struct BarToggle: View {
     var body: some View {
         let isOn = configuration.isOn
         Button { configuration.isOn.toggle() } label: {
-            ChildrenReader(Group { if isOn { configuration.label.foregroundStyle(.white) } else { configuration.label } }) { children in
+            ChildrenReader(Group { if isOn { configuration.label.foregroundStyle(.white).environment(\.barIconStyle, nil) } else { configuration.label } }) { children in
                 let isText = children.first?.traits.textLeading != nil, room = room(isText)
                 ForEach(children) { $0 }
                     .background {
@@ -104,7 +106,7 @@ private struct BarToggle: View {
     }
     private func room(_ isText: Bool) -> (side: CGFloat, height: CGFloat) {
         let isBelow = size > 44
-        if usesGlass { return isText ? (12, 36) : isBelow ? (11.5, 38) : (9.7, 35.4) }
+        if usesGlass { return isText ? (isBelow ? 11 : 12, 36) : isBelow ? (8, 38) : (7, 36) }
         return isText ? (8, 28.3) : (7.4, isBelow ? 36.7 : 43.7)
     }
 }
@@ -160,9 +162,9 @@ extension Toggle where Label == SwiftUI.Label<Text, Image> {
     @_disfavoredOverload public init<S: StringProtocol>(_ title: S, systemImage: String, isOn: Binding<Bool>) { self.init(isOn: isOn) { SwiftUI.Label(title, systemImage: systemImage) } }
 }
 
-public struct Slider<Label: View>: View {
+public struct Slider<Label: View, ValueLabel: View>: View {
     let fraction: Binding<Double>, label: Label
-    private var ends: (low: AnyView, high: AnyView)?
+    private let ends: (low: ValueLabel, high: ValueLabel)?
     let editing: (Bool) -> Void
     /// Where the ticks are and where the filled part starts, as fractions.
     var ticks: [Double] = [], neutral = 0.0
@@ -176,24 +178,23 @@ public struct Slider<Label: View>: View {
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.sliderThumbVisibility) private var thumb
     @State private var isPressed = false
-    public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V.Stride? = nil, @ViewBuilder label: () -> Label, onEditingChanged: @escaping (Bool) -> Void = { _ in }) where V.Stride: BinaryFloatingPoint {
-        self.label = label()
+    init<V: BinaryFloatingPoint>(_ value: Binding<V>, _ bounds: ClosedRange<V>, step: Double?, label: Label, ends: (low: ValueLabel, high: ValueLabel)?, _ onEditingChanged: @escaping (Bool) -> Void) {
+        (self.label, self.ends) = (label, ends)
         let low = Double(bounds.lowerBound), span = max(Double(bounds.upperBound) - low, .leastNonzeroMagnitude)
         fraction = Binding(get: { (Double(value.wrappedValue) - low) / span }, set: { new in
             var raw = min(max(new, 0), 1) * span
             if let step { raw = (raw / Double(step)).rounded() * Double(step) }
-            value.wrappedValue = V(low + min(raw, span))
+            withTransaction(\.isContinuous, true) { value.wrappedValue = V(low + min(raw, span)) }
         })
         editing = onEditingChanged
     }
-    public init<V: BinaryFloatingPoint, ValueLabel: View>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V.Stride? = nil, @ViewBuilder label: () -> Label, @ViewBuilder minimumValueLabel: () -> ValueLabel,
-                                                          @ViewBuilder maximumValueLabel: () -> ValueLabel, onEditingChanged: @escaping (Bool) -> Void = { _ in }) where V.Stride: BinaryFloatingPoint {
-        self.init(value: value, in: bounds, step: step, label: label, onEditingChanged: onEditingChanged)
-        ends = (AnyView(minimumValueLabel()), AnyView(maximumValueLabel()))
+    public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V.Stride? = nil, @ViewBuilder label: () -> Label, @ViewBuilder minimumValueLabel: () -> ValueLabel,
+                                        @ViewBuilder maximumValueLabel: () -> ValueLabel, onEditingChanged: @escaping (Bool) -> Void = { _ in }) where V.Stride: BinaryFloatingPoint {
+        self.init(value, bounds, step: step.map { Double($0) }, label: label(), ends: (minimumValueLabel(), maximumValueLabel()), onEditingChanged)
     }
-    @available(*, deprecated) public init<V: BinaryFloatingPoint, ValueLabel: View>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V.Stride? = nil, onEditingChanged: @escaping (Bool) -> Void = { _ in },
-                                                          minimumValueLabel: ValueLabel, maximumValueLabel: ValueLabel, @ViewBuilder label: () -> Label) where V.Stride: BinaryFloatingPoint {
-        self.init(value: value, in: bounds, step: step, label: label, minimumValueLabel: { minimumValueLabel }, maximumValueLabel: { maximumValueLabel }, onEditingChanged: onEditingChanged)
+    @available(*, deprecated) public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V.Stride? = nil, onEditingChanged: @escaping (Bool) -> Void = { _ in },
+                                                                  minimumValueLabel: ValueLabel, maximumValueLabel: ValueLabel, @ViewBuilder label: () -> Label) where V.Stride: BinaryFloatingPoint {
+        self.init(value, bounds, step: step.map { Double($0) }, label: label(), ends: (minimumValueLabel, maximumValueLabel), onEditingChanged)
     }
     public var body: some View {
         if let ends { HStack(spacing: 8) { ends.low; track; ends.high } } else { track }
@@ -259,7 +260,12 @@ extension Slider {
 }
 /// Whether a finger holds the slider.
 private final class SliderEdit { var isOn = false }
-extension Slider where Label == EmptyView {
+extension Slider where ValueLabel == EmptyView {
+    public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V.Stride? = nil, @ViewBuilder label: () -> Label, onEditingChanged: @escaping (Bool) -> Void = { _ in }) where V.Stride: BinaryFloatingPoint {
+        self.init(value, bounds, step: step.map { Double($0) }, label: label(), ends: nil, onEditingChanged)
+    }
+}
+extension Slider where Label == EmptyView, ValueLabel == EmptyView {
     public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V.Stride? = nil, onEditingChanged: @escaping (Bool) -> Void = { _ in }) where V.Stride: BinaryFloatingPoint {
         self.init(value: value, in: bounds, step: step, label: { EmptyView() }, onEditingChanged: onEditingChanged)
     }
@@ -329,7 +335,7 @@ extension Stepper where Label == Text {
 
 public struct ProgressView<Label: View, CurrentValueLabel: View>: View {
     let value: Double?, label: Label, currentValueLabel: CurrentValueLabel
-    var progress: Progress?, timer: (range: ClosedRange<Date>, countsDown: Bool)?
+    var progress: Progress?, timer: (range: ClosedRange<Date>, countsDown: Bool)?, given: ProgressViewStyleConfiguration?
     @Environment(\.progressViewStyle) private var style
     init(value: Double?, total: Double, label: Label, currentValueLabel: CurrentValueLabel) { (self.value, self.label, self.currentValueLabel) = (value.map { min(max($0 / total, 0), 1) }, label, currentValueLabel) }
     public init<V: BinaryFloatingPoint>(value: V?, total: V = 1, @ViewBuilder label: () -> Label, @ViewBuilder currentValueLabel: () -> CurrentValueLabel) { self.init(value: value.map { Double($0) }, total: Double(total), label: label(), currentValueLabel: currentValueLabel()) }
@@ -337,9 +343,17 @@ public struct ProgressView<Label: View, CurrentValueLabel: View>: View {
         if let timer { TimedProgress(range: timer.range, countsDown: timer.countsDown) { shown($0) } } else { shown(value) }
     }
     @ViewBuilder private func shown(_ value: Double?) -> some View {
-        let configuration = ProgressViewStyleConfiguration(fractionCompleted: value, label: Label.self == EmptyView.self ? nil : StyleContent(view: AnyView(label)),
+        let configuration = given ?? ProgressViewStyleConfiguration(fractionCompleted: value, label: Label.self == EmptyView.self ? nil : StyleContent(view: AnyView(label)),
                                                            currentValueLabel: CurrentValueLabel.self == EmptyView.self ? nil : StyleContent(view: AnyView(currentValueLabel)))
         if let progress { FollowedProgress(progress: progress) } else if let style { style.make(configuration) } else { ProgressBody(configuration: configuration, isCircular: value == nil) }
+    }
+}
+/// What a style was asked to draw, for a style that adds to the standard look.
+extension ProgressView where Label == ProgressViewStyleConfiguration.Label, CurrentValueLabel == ProgressViewStyleConfiguration.CurrentValueLabel {
+    public init(_ configuration: ProgressViewStyleConfiguration) {
+        let none = StyleContent(view: AnyView(EmptyView()))
+        self.init(value: configuration.fractionCompleted, total: 1, label: configuration.label ?? none, currentValueLabel: configuration.currentValueLabel ?? none)
+        given = configuration
     }
 }
 struct ProgressBody: View {
@@ -382,7 +396,7 @@ struct Spinner: View {
             Color.clear
             ForEach(0..<8, id: \.self) { spoke in
                 Capsule().fill(tint ?? AnyShapeStyle(Color.adaptive(0x3C3C43, 0xEBEBF5, 0.6, 0.6))).frame(width: radius * 0.25, height: radius * 0.67)
-                    .offset(y: radius * -0.665).rotationEffect(.degrees(Double(spoke) * 45)).offset(x: shift, y: shift)
+                    .offset(y: radius * -0.665).turned(.degrees(Double(spoke) * 45)).offset(x: shift, y: shift)
                     .effect { $0.spoke = spoke; $0.opacity = Self.opacity(of: spoke) }
             }
         }
@@ -392,6 +406,8 @@ struct Spinner: View {
     /// for tests, it stands still.
     nonisolated static func opacity(of spoke: Int, at time: Double? = nil) -> Double {
         let turn = time.map { Int($0 * 32) & 31 } ?? 24
+        // From 8 on they are those of a scroll view that refreshes, which fade further.
+        if spoke >= 8 { return max(0.01, 0.66 - 0.0778 * (Double((turn / 4 - spoke + 16) % 8) + Double(turn % 4) / 4)) }
         return max(0.283, 0.876 - 0.1475 * (Double((turn / 4 - spoke + 8) % 8) + Double(turn % 4) / 4))
     }
 }
@@ -473,7 +489,7 @@ extension View {
         }))
     }
 }
-public enum _TextFieldStyleKind: Sendable { case automatic, plain, roundedBorder }
+public enum _TextFieldStyleKind: Sendable { case automatic, plain, roundedBorder, bordered }
 
 struct TextInputField: View, PrimitiveView {
     typealias Body = Never
@@ -513,11 +529,12 @@ struct TextFieldBody: View {
             padded.padding(EdgeInsets(top: 6 + 1 / 6, leading: 7, bottom: 6 + 1 / 6, trailing: 7)).background(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.separator, lineWidth: 1 / 3))
                 .background(Color.adaptive(0xFFFFFF, 0x1C1C1E), in: RoundedRectangle(cornerRadius: 6)).trait { $0.isTextInput = true }
                 .environment(\.fieldMargins, EdgeInsets(top: 7, leading: 7, bottom: 7, trailing: 7))
-        } else if style.kind == .roundedBorder {
-            padded.padding(EdgeInsets(top: 6, leading: 7, bottom: 6, trailing: 7)).frame(minHeight: 34)
-                .background(RoundedRectangle(cornerRadius: 5).strokeBorder(Color.adaptive(0xCCCCCC, 0x333333), lineWidth: 1 / 3))
-                .background(isEnabled ? Color.adaptive(0xFFFFFF, 0x000000) : Color.adaptive(0xFAFAFA, 0x050505), in: RoundedRectangle(cornerRadius: 5))
-                .environment(\.fieldMargins, EdgeInsets(top: 6 + 5 / 6, leading: 7, bottom: 6 + 5 / 6, trailing: 7))
+        } else if style.kind == .roundedBorder || style.kind == .bordered {
+            let side: CGFloat = 7, radius: CGFloat = 5
+            padded.padding(EdgeInsets(top: 6, leading: side, bottom: 6, trailing: side)).frame(minHeight: 34)
+                .background(RoundedRectangle(cornerRadius: radius).strokeBorder(Color.adaptive(0xCCCCCC, 0x333333), lineWidth: 1 / 3))
+                .background(isEnabled ? Color.adaptive(0xFFFFFF, 0x000000) : Color.adaptive(0xFAFAFA, 0x050505), in: RoundedRectangle(cornerRadius: radius))
+                .environment(\.fieldMargins, EdgeInsets(top: 6 + 5 / 6, leading: side, bottom: 6 + 5 / 6, trailing: side))
         } else { padded }
     }
 }
@@ -723,6 +740,10 @@ extension EnvironmentValues { var pickerStyle: _PickerStyleKind { get { self[Pic
 public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View {
     @Binding var selection: SelectionValue
     let label: Label, content: Content
+    /// Shown instead of the choice where the choices are in a menu or on a screen of their own.
+    var currentLabel: AnyView?
+    /// It stands for several values that differ, so nothing is chosen.
+    var isMixed = false
     @Environment(\.labelsAreHidden) private var labelsAreHidden
     @Environment(\.pickerStyle) private var style
     @Environment(\.colorScheme) private var scheme
@@ -738,9 +759,16 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
     @State private var anchor = FloatingAnchor()
     public init(selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) { (_selection, self.content, self.label) = (selection, content(), label()) }
     public init(selection: Binding<SelectionValue>, label: Label, @ViewBuilder content: () -> Content) { (_selection, self.content, self.label) = (selection, content(), label) }
-    private func matches(_ child: ChildView) -> Bool { child.traits.isTagged(selection) }
+    private func matches(_ child: ChildView) -> Bool { !isMixed && child.traits.isTagged(selection) }
+    @ViewBuilder private func current(_ children: [ChildView]) -> some View { if let currentLabel { currentLabel } else { ForEach(children.filter(matches)) { $0 } } }
     private func choose(_ child: ChildView) {
         if let value = child.traits.choice(as: SelectionValue.self) { selection = value }
+    }
+    private var segmentFont: Font { isOnBarGlass ? .system(size: 15) : usesGlass ? .system(size: 13, weight: .medium) : .system(size: 13) }
+    /// The choices as they look in the chosen segment.
+    private func boldForms<V: View>(@ViewBuilder _ segments: @escaping ([ChildView]) -> V) -> some View {
+        let font = isOnBarGlass ? segmentFont : Font.system(size: 13, weight: .semibold)
+        return ChildrenReader(content.environment(\.font, font).environment(\.segmentFont, font).lineLimit(1)) { segments(Array($0)) }
     }
     public var body: some View {
         if isInMenu, style == .palette { MenuColumns(content: options) } else if isInMenu, style == .menu { Menu { options } label: { label } } else if isInMenu { options } else { control }
@@ -749,33 +777,43 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
     fileprivate var options: some View {
         let selection = selection
         return ChildrenReader(content.foregroundStyle(Color.primary)) { children in
-            ForEach(children) { child in Button { choose(child) } label: { child }.trait { [anchor] in $0.menu.isChecked = child.traits.isTagged(selection); $0.menu.picker = anchor } }
+            ForEach(children) { child in Button { choose(child) } label: { child }.trait { [anchor] in $0.menu.isChecked = !isMixed && child.traits.isTagged(selection); $0.menu.picker = anchor } }
         }
     }
     /// Outside of lists and bars it has the margins of a bordered button also without a border.
+    private var isOnBarGlass: Bool { isInBar && isWideWindow && usesGlass }
+    @Environment(\.isWideWindow) private var isWideWindow
     private var standsBare: Bool { !isInList && !isInBar && buttonStyle?.isBordered != true }
     /// Next to glass, a grey button with the choice has black text.
     private var menuColor: AnyShapeStyle { isInList ? AnyShapeStyle(usesGlass && areControlsDimmed ? Color.tertiary : Color.secondary) : usesGlass && buttonStyle?.isBordered == true ? AnyShapeStyle(Color.primary) : AnyShapeStyle(TintShapeStyle()) }
     @ViewBuilder private var control: some View {
         let selection = selection
         // Segments keep one text size at every Dynamic Type setting.
-        ChildrenReader(content.transformEnvironment(\.font) { if style == .segmented || style == .palette { $0 = usesGlass ? .system(size: 13, weight: .medium) : .system(size: 13) } }
+        ChildrenReader(content.transformEnvironment(\.font) { if style == .segmented || style == .palette { $0 = segmentFont } }
+            .transformEnvironment(\.segmentFont) { if style == .segmented || style == .palette { $0 = segmentFont } }
+            .transformEnvironment(\.lineLimit) { if style == .segmented || style == .palette { $0 = 1 } }
             .foregroundStyle(style == .automatic || style == .menu ? menuColor : AnyShapeStyle(Color.primary))) { children in
             switch style {
             case .segmented where usesGlass, .palette where usesGlass:
-                GlassSegments(children: Array(children), current: children.firstIndex(where: matches)) { choose(children[$0]) }
-                    .accessible { $0.element = .containChildren; $0.role = "tabGroup" }
-                    .padding(.vertical, isInList ? -0.5 : 0)
+                boldForms { selectedForms in
+                    GlassSegments(children: Array(children), selectedForms: Array(selectedForms), current: children.firstIndex(where: matches), isGlass: isOnBarGlass) { choose(children[$0]) }
+                }
+                .accessible { $0.element = .containChildren; $0.role = "tabGroup" }
+                .padding(.vertical, isInList ? -0.5 : 0)
             case .segmented, .palette:
-                ChildrenReader(content.environment(\.font, .system(size: 13, weight: .semibold))) { selectedForms in
-                let current = children.firstIndex { $0.traits.isTagged(selection) }
-                SegmentRow() {
+                boldForms { selectedForms in
+                let current = children.firstIndex(where: matches)
+                SegmentRow(margins: 17.33 - 2 * SegmentRow.inset) {
                     ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
                         let isSelected = index == current
                         Button { choose(child) } label: {
-                            (isSelected && index < selectedForms.count ? selectedForms[index] : child).frame(maxWidth: .infinity, maxHeight: .infinity)
+                            // Every segment has the room for its bold title, so choosing one moves nothing.
+                            ZStack {
+                                if index < selectedForms.count { selectedForms[index].opacity(isSelected ? 1 : 0).accessibilityHidden(!isSelected) }
+                                if !isSelected || index >= selectedForms.count { child }
+                            }
+                            .padding(.horizontal, SegmentRow.inset).frame(maxWidth: .infinity, maxHeight: .infinity)
                                 .background { if isSelected { RoundedRectangle(cornerRadius: 7).fill(isDark ? Color(red: 0.85, green: 0.85, blue: 0.89, opacity: 1 / 3) : .white).shadow(color: .black.opacity(0.12), radius: 4, y: 3).padding(2) } }
-                                .overlay(alignment: .leading) { if index > 0, !isSelected, index - 1 != current { Capsule().fill(Color.controlDivider).frame(width: 1, height: 15).offset(x: -1) } }
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -783,10 +821,16 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
                     }
                 }
                 .frame(height: 32)
+                .background { GeometryReader { space in
+                    let step = (space.size.width + 1) / CGFloat(max(children.count, 1))
+                    ForEach(Array(children.indices.dropFirst()), id: \.self) { index in
+                        if index != current, index - 1 != current { Capsule().fill(Color.controlDivider).frame(width: 1, height: 15).position(x: step * CGFloat(index) - 0.5, y: 16) }
+                    }
+                } }
                 .background(Color.tertiaryFill, in: RoundedRectangle(cornerRadius: 9))
-                .accessible { $0.element = .containChildren; $0.role = "tabGroup" }
                 // It is drawn a point higher than the room it takes, as on iOS 18.
                 .padding(.bottom, -1)
+                .accessible { $0.element = .containChildren; $0.role = "tabGroup" }
                 .compactInList()
                 }
             case .inline:
@@ -801,13 +845,13 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
                     .frame(maxWidth: .infinity).wheelBand().wheelPicker()
             case .navigationLink:
                 NavigationLink { PickerScreen(selection: $selection, title: label, content: content) } label: {
-                    LabeledRow(title: label, control: ForEach(children.filter(matches)) { $0 }.foregroundStyle(Color.secondary))
+                    LabeledRow(title: label, control: current(children).foregroundStyle(Color.secondary))
                 }
             case .automatic, .menu:
                     // Outside lists the button stands alone.
                     LabeledRow(title: label, hidesTitle: !isInList, control: Button { isOpen = true } label: {
                         HStack(spacing: 4) {
-                            ForEach(children.filter(matches)) { $0 }.modifyItems { [anchor] in FloatingTitleItem($0, id: $1, env: $2, anchor: anchor) }.foregroundStyle(menuColor)
+                            current(children).modifyItems { [anchor] in FloatingTitleItem($0, id: $1, env: $2, anchor: anchor) }.foregroundStyle(menuColor)
                             Image(systemName: "chevron.up.chevron.down").fontWeight(usesGlass ? .medium : nil).imageScale(.small).foregroundStyle(menuColor).accessibilityHidden(true)
                         }
                         // With very large text the control sets the height of its row.
@@ -854,15 +898,26 @@ extension Picker where Label == Text {
 }
 /// Puts segments of one width next to each other, a point apart. As wide as it likes, all have the room that the widest one needs.
 struct SegmentRow: Layout {
+    var spacing: CGFloat = 1
+    /// The least width of a segment.
+    var least: CGFloat = 0
+    /// The room beside the widest title. Bold titles take up part of it.
+    var margins = 18 - 2 * inset
+    /// How close a shortened title comes to the edges of its segment.
+    static let inset: CGFloat = 6
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
         let sizes = subviews.map { $0.sizeThatFits(.unspecified) }, count = CGFloat(subviews.count)
-        let own = ((sizes.map(\.width).max() ?? 0) + 20).rounded(.up) * count + max(count - 1, 0)
+        // Measured in test-apps/18-details-swiftui, page "segments".
+        let own = max(((sizes.map(\.width).max() ?? 0) + margins).rounded(.up), least) * count + spacing * max(count - 1, 0)
         return CGSize(width: proposal.width ?? own, height: proposal.height ?? sizes.map(\.height).max() ?? 0)
     }
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {
-        let count = CGFloat(max(subviews.count, 1)), width = max((bounds.width - count + 1) / count, 0)
+        let count = CGFloat(max(subviews.count, 1)), width = max((bounds.width - spacing * (count - 1)) / count, 0)
         for (i, view) in subviews.enumerated() {
-            view.place(at: CGPoint(x: bounds.minX + CGFloat(i) * (width + 1), y: bounds.minY), proposal: ProposedViewSize(width: width, height: bounds.height))
+            view.place(at: CGPoint(x: bounds.minX + CGFloat(i) * (width + spacing), y: bounds.minY), proposal: ProposedViewSize(width: width, height: bounds.height))
         }
     }
 }
+private struct SegmentFontKey: EnvironmentKey { static let defaultValue: Font? = nil }
+/// The font that a segmented picker gives its titles. Symbols keep the size of body text.
+extension EnvironmentValues { var segmentFont: Font? { get { self[SegmentFontKey.self] } set { self[SegmentFontKey.self] = newValue } } }

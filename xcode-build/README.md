@@ -40,6 +40,9 @@ for libraries that the simulator's own libraries load, and `environment`. Variab
 A scheme gives the app its arguments, environment variables and `.storekit` file, as in Xcode. It is the one that `--scheme` names,
 or else the target's own, which has the same name. Variables that are already set win, and arguments after `--` come last.
 
+The entitlements file of a target goes into the app as `archived-expanded-entitlements.xcent`, with its settings filled in. Nothing is
+checked against it: CloudKit and SwiftData look up the app's iCloud containers and app groups there.
+
 Fonts that `UIAppFonts` in Info.plist lists are loaded before the app starts. Other fonts in the app are not, as on iOS.
 
 This is not a sandbox. The app can still read and write anything that you can.
@@ -51,6 +54,8 @@ This is not a sandbox. The app can still read and write anything that you can.
 
 `simbuild test` builds the unit test targets and runs them, both XCTest and Swift Testing. `-t` chooses a target and `--filter`
 takes part of a name, such as `CartTests/testTotal`. It fails if a test fails or if nothing matches.
+The program has the variables that Xcode sets, such as `XCTestConfigurationFilePath`, and its Swift names can be looked up with `dlsym`, as
+in Apple's test bundles.
 
 The app's code and the tests go into one program, so `@testable import` works. `Bundle.main` shows the app's files, plus the tests'
 own. Each run starts with an empty home folder.
@@ -74,6 +79,10 @@ in the folder that the last line names, beside the attachments that the tests ad
 
 SwiftPM fetches packages and reads their manifests. Manifests are compiled as if on macOS, where Xcode runs them, because some
 refuse to work on Linux or describe other targets there. One that only compiles as Linux is read that way.
+
+An app made in Swift Playgrounds, a folder `Name.swiftpm` whose manifest has an `.iOSApplication`, is built like the app of a project:
+the manifest gives its Info.plist, icon, accent color, orientations and permissions, and its resources are in the app itself, so both
+`Bundle.main` and `Bundle.module` find them. An icon chosen from those that Playgrounds draws is left out.
 
 Build tool plugins of package targets run as they do with SwiftPM: the plugin is compiled for this machine and asked for its
 commands while the build is planned, and the programs that it uses are built first. Like macros, they are the package's own
@@ -135,6 +144,8 @@ and relative paths are relative to the file. `Sources/SimBuildCore/Toolchain.swi
 
 - `objcInterop`: the compiler accepts `@objc` and can write `App-Swift.h`. Turns on generated headers and mixed
   Swift and Objective-C modules.
+- `simulatesIOSVersion`: the compiler has the option `-simulate-ios-version` and gets each target's lowest iOS version, so that names
+  which are obsolete there are gone, as in Xcode. `scripts/get-objc-compiler.sh` sets it if the compiler has the option.
 - `nativePlatformConditions`: the compiler itself treats `#if os(iOS)` as true. The stock Linux compiler does not, so by
   default it reads copies of those files with the conditions already answered. Line and column numbers are unchanged.
   In the same copies, `import UIKit.UIImage` becomes `import UIKit`, because only C modules can be imported in parts.
@@ -179,6 +190,9 @@ simbuild run ../test-apps/03-contacts-uikit --toolchain out/toolchain.json -o bu
 
 In the SwiftUI example, `headerSearchPaths` holds stand-ins for the Foundation and UIKit headers, in `runtime/umbrella-headers`. Xcode's template
 for a framework includes one of them, and there is no Objective-C Foundation with this compiler.
+
+`action == @selector(copy:)` in `.m` and `.mm` files is compiled as `sel_isEqual(action, @selector(copy:))`, because Linux's runtime can
+hold several records for one name (`SelectorComparison.swift`). Comparisons of two variables, and those in headers, are left as they are.
 
 Stock Swift knows no Objective-C. When something that goes into the app has `.m` files with Objective-C in them, simbuild takes the
 toolchain that `objcToolchain` names instead, and says which file made it do so. `fetchObjcToolchain` is a command that makes that

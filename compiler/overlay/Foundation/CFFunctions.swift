@@ -11,6 +11,7 @@ private func order(_ r: ComparisonResult) -> CFComparisonResult { CFComparisonRe
 private typealias Values = UnsafeMutablePointer<UnsafeRawPointer?>
 
 public typealias CFUUID = NSUUID
+public func CFHash(_ value: CFTypeRef!) -> CFHashCode { CFHashCode(bitPattern: (value as? NSObject)?.hash ?? 0) }
 public func CFSetGetTypeID() -> CFTypeID { 17 }
 public func CFCharacterSetGetTypeID() -> CFTypeID { 33 }
 public func CFLocaleGetTypeID() -> CFTypeID { 35 }

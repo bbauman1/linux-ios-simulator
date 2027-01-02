@@ -485,7 +485,7 @@ static void Copy(SIMMTLTexture *a, NSUInteger as, NSUInteger al, MTLOrigin ao, M
 // Runs buffers in the order they were enqueued, which is when they are committed unless the app asks earlier.
 @interface SIMMTLCommandQueue : NSObject <MTLCommandQueue> { @public NSMutableArray<SIMMTLCommandBuffer *> *_order; BOOL _running; }
 - (void)enqueue:(SIMMTLCommandBuffer *)b;
-- (void)run;
+- (void)runUntil:(nullable SIMMTLCommandBuffer *)mine;
 @end
 @interface SIMMTLCommandBuffer : NSObject <MTLCommandBuffer> { @public SIMMTLCommandQueue *_queue; NSMutableArray<dispatch_block_t> *_work; NSMutableArray *_scheduled, *_completed; MTLCommandBufferStatus _status; dispatch_group_t _group; CFTimeInterval _start, _end; }
 @end
@@ -522,6 +522,7 @@ static void Copy(SIMMTLTexture *a, NSUInteger as, NSUInteger al, MTLOrigin ao, M
   SIMMTLArguments *_first, *_second;  // vertex and fragment. A compute encoder uses the first.
   SIMMTLState *_state, *_depth;
   TMDraw _draw;
+  TMRows *_rows;  // while the work runs
 }
 @end
 static void Drew(void) {
@@ -555,6 +556,7 @@ RESOURCE
 }
 // The memory of the attachments, which is known when the work runs
 - (void)attach:(TMDraw *)d {
+  d->rows = _rows;
   for (NSNumber *k in [_pass.colorAttachments used]) {
     MTLRenderPassColorAttachmentDescriptor *a = _pass.colorAttachments[k.unsignedIntegerValue];
     if (!a.texture || k.unsignedIntegerValue >= TMTargets) continue;
@@ -569,11 +571,13 @@ RESOURCE
 - (void)load {
   TMDraw d = _draw;
   [self attach:&d];
+  tm_rows_begin(&d);
+  _rows = d.rows;
   for (NSNumber *k in [_pass.colorAttachments used]) {
     MTLRenderPassColorAttachmentDescriptor *a = _pass.colorAttachments[k.unsignedIntegerValue];
     if (!a.texture || a.loadAction != MTLLoadActionClear) continue;
     const double c[4] = {a.clearColor.red, a.clearColor.green, a.clearColor.blue, a.clearColor.alpha};
-    for (uint32_t s = 0; s < d.samples; s++) { TMTexture t = [(SIMMTLTexture *)a.texture shared:a.slice * d.samples + s level:a.level one:YES]; tm_clear(&t, 0, c); }
+    if (k.unsignedIntegerValue < TMTargets) tm_clear_target(&d, k.unsignedIntValue, c);
   }
   const BOOL clearsDepth = _pass.depthAttachment.loadAction == MTLLoadActionClear, clearsStencil = _pass.stencilAttachment.loadAction == MTLLoadActionClear;
   const double deep = _pass.depthAttachment.clearDepth;
@@ -581,13 +585,20 @@ RESOURCE
   if (clearsDepth || clearsStencil) tm_clear_depth(&d, clearsDepth ? &deep : NULL, clearsStencil ? &stencil : NULL);
 }
 - (void)store {
+  TMDraw d = _draw;
+  [self attach:&d];
+  uint32_t stays = 0;
   for (NSNumber *k in [_pass.colorAttachments used]) {
     MTLRenderPassColorAttachmentDescriptor *a = _pass.colorAttachments[k.unsignedIntegerValue];
+    const uint32_t i = k.unsignedIntValue;
+    if (i < TMTargets && (d.samples == 1 || (a.storeAction != MTLStoreActionDontCare && a.storeAction != MTLStoreActionMultisampleResolve))) stays |= 1u << i;
     if (!a.texture || !a.resolveTexture || (a.storeAction != MTLStoreActionMultisampleResolve && a.storeAction != MTLStoreActionStoreAndMultisampleResolve)) continue;
     TMTexture planes[TMSamples], out = [(SIMMTLTexture *)a.resolveTexture shared:a.resolveSlice level:a.resolveLevel one:YES];
     for (uint32_t s = 0; s < _draw.samples; s++) planes[s] = [(SIMMTLTexture *)a.texture shared:a.slice * _draw.samples + s level:a.level one:YES];
-    if (out.levels) tm_resolve(planes, _draw.samples, &out, 0);
+    if (out.levels && i < TMTargets) tm_resolve_target(&d, i, planes, &out);
   }
+  tm_rows_end(&d, stays, d.samples == 1 || _pass.depthAttachment.storeAction != MTLStoreActionDontCare || _pass.stencilAttachment.storeAction != MTLStoreActionDontCare);
+  _rows = NULL;
 }
 - (void)endEncoding {
   if (!_pass || !_buffer) return;
@@ -773,7 +784,7 @@ RESOURCE
     dispatch_group_enter(_group);  // until the work is done, which may be on another thread
     _status = MTLCommandBufferStatusCommitted;
   }
-  [_queue run];
+  [_queue runUntil:self];
 }
 - (void)run {
   _start = CACurrentMediaTime();
@@ -819,7 +830,8 @@ RESOURCE
 RESOURCE
 - (void)enqueue:(SIMMTLCommandBuffer *)b { @synchronized(self) { if (!_order) _order = [NSMutableArray array]; [_order addObject:b]; } }
 // Buffers behind one that isn't committed yet wait for it.
-- (void)run {
+// A thread that commits stops after its own buffer: others may go on committing for as long as the app runs.
+- (void)runUntil:(SIMMTLCommandBuffer *)mine {
   for (;;) {
     SIMMTLCommandBuffer *b;
     @synchronized(self) {
@@ -830,6 +842,12 @@ RESOURCE
     }
     @autoreleasepool { [b run]; }
     @synchronized(self) { _running = NO; }
+    if (mine && b == mine) {
+      BOOL more;
+      @synchronized(self) { more = _order.firstObject.status == MTLCommandBufferStatusCommitted; }
+      if (more) dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_HIGH, 0), ^{ [self runUntil:nil]; });
+      return;
+    }
   }
 }
 - (id<MTLCommandBuffer>)commandBuffer { SIMMTLCommandBuffer *b = [SIMMTLCommandBuffer new]; b->_queue = self; return b; }

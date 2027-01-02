@@ -86,7 +86,14 @@ enum KeyValue {
 protocol OptionalValue { var content: Any? { get } }
 extension Optional: OptionalValue { var content: Any? { self } }
 extension Array where Element == Any { init(anything collection: some Collection) { self = collection.map { $0 as Any } } }
+/// For questions to something that is only known as AnyObject, which the rewriter sends here.
+public func _simItem(_ object: AnyObject, _ key: String) -> Any? { (object as? NSDictionary)?.object(forKey: key) }
+public func _simItem<Value>(_ dictionary: [String: Value], _ key: String) -> Value? { dictionary[key] }
+public func _simItem<Value>(_ dictionary: [AnyHashable: Value], _ key: String) -> Value? { dictionary[key] }
+public func _simEqual(_ a: Any, _ b: Any?) -> Bool { (a as? NSObject)?.isEqual(b.map { $0 as AnyObject }) ?? false }
 extension NSObject {
+  /// Objective-C's classes answer what their objects do.
+  @_disfavoredOverload public class func classForCoder() -> AnyClass { self }
   /// Properties by name, for the classes that have them that way: managed objects, dictionaries, and stored properties of Swift classes.
   @_disfavoredOverload public func value(forKeyPath path: String) -> Any? { KeyValue.value(self, path: path.split(separator: ".").map(String.init)) }
 }
@@ -563,13 +570,17 @@ extension NSSortDescriptor {
   /// The name of the property. Only for descriptors that were made with one.
   public var key: String? { objc_getAssociatedObject(self, Self.nameKey) as? String }
   public convenience init(key: String?, ascending: Bool, comparator: Comparator? = nil) {
+    self.init(keyPath: whole(Any.self), ascending: ascending, comparator: Self._comparator(key: key, comparator)); _name(key)
+  }
+  /// For subclasses in other modules, which can't call the initializer above.
+  public static func _comparator(key: String?, _ comparator: Comparator? = nil) -> Comparator {
     let path = key?.split(separator: ".").map(String.init) ?? []
-    self.init(keyPath: whole(Any.self), ascending: ascending, comparator: { a, b in
+    return { a, b in
       let a = KeyValue.value(a, path: path), b = KeyValue.value(b, path: path)
       return comparator?(a ?? NSNull(), b ?? NSNull()) ?? Operand.sortOrder(a, b)
-    })
-    objc_setAssociatedObject(self, Self.nameKey, key, .OBJC_ASSOCIATION_RETAIN)
+    }
   }
+  public func _name(_ key: String?) { objc_setAssociatedObject(self, Self.nameKey, key, .OBJC_ASSOCIATION_RETAIN) }
   public func _order(_ a: Any, _ b: Any) -> ComparisonResult { compare(a, to: b) }
 }
 /// A key path to the object itself. The one for `Any` takes every object.

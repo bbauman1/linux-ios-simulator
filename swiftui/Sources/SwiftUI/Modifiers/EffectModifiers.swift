@@ -32,7 +32,12 @@ extension View {
     nonisolated public func opacity(_ opacity: Double) -> some View { effect { $0.opacity = opacity.isNaN ? 0 : opacity; $0.spreadsEffects = true } }
     /// Keeps the space but draws nothing and takes no input.
     nonisolated public func hidden() -> some View { effect { $0.opacity = 0; $0.accessibility = AccessibilityProperties(isHidden: true) } }
-    nonisolated public func clipShape<S: Shape>(_ shape: S, style: FillStyle = FillStyle()) -> some View { effect { $0.clip = shape.path(in: $0.bounds); $0.clipsEvenOdd = style.isEOFilled } }
+    nonisolated public func clipShape<S: Shape>(_ shape: S, style: FillStyle = FillStyle()) -> some View {
+        modifyItems { base, id, env in
+            let direction = env.layoutDirection
+            return EffectItem(base, id: id, env: env) { $0.clip = shape.path(in: $0.bounds, direction); $0.clipsEvenOdd = style.isEOFilled }
+        }
+    }
     nonisolated public func clipped(antialiased: Bool = false) -> some View { clipShape(Rectangle()) }
     nonisolated public func cornerRadius(_ radius: CGFloat, antialiased: Bool = true) -> some View { clipShape(RoundedRectangle(cornerRadius: radius, style: .circular)) }
     nonisolated public func blur(radius: CGFloat, opaque: Bool = false) -> some View { effect { $0.blurRadius = radius } }
@@ -45,7 +50,15 @@ extension View {
     nonisolated public func scaleEffect(x: CGFloat = 1, y: CGFloat = 1, anchor: UnitPoint = .center) -> some View { effect { $0.transforms.append(.scale(x: x, y: y, anchor: anchor)) } }
     nonisolated public func scaleEffect(_ s: CGFloat, anchor: UnitPoint = .center) -> some View { scaleEffect(x: s, y: s, anchor: anchor) }
     nonisolated public func scaleEffect(_ s: CGSize, anchor: UnitPoint = .center) -> some View { scaleEffect(x: s.width, y: s.height, anchor: anchor) }
-    nonisolated public func rotationEffect(_ angle: Angle, anchor: UnitPoint = .center) -> some View { effect { $0.transforms.append(.rotation(radians: angle.radians, anchor: anchor)) } }
+    /// Turns the other way where text runs from right to left. Measured on iOS 18.0 and 27.2.
+    nonisolated public func rotationEffect(_ angle: Angle, anchor: UnitPoint = .center) -> some View {
+        modifyItems { base, id, env in
+            let radians = env.layoutDirection == .rightToLeft ? -angle.radians : angle.radians
+            return EffectItem(base, id: id, env: env) { $0.transforms.append(.rotation(radians: radians, anchor: anchor)) }
+        }
+    }
+    /// The same way in every language, for our own controls.
+    nonisolated func turned(_ angle: Angle) -> some View { effect { $0.transforms.append(.rotation(radians: angle.radians, anchor: .center)) } }
 
     nonisolated public func rotation3DEffect(_ angle: Angle, axis: (x: CGFloat, y: CGFloat, z: CGFloat), anchor: UnitPoint = .center, anchorZ: CGFloat = 0, perspective: CGFloat = 1) -> some View {
         effect { $0.transforms.append(.rotation3D(radians: angle.radians, axis: [axis.x, axis.y, axis.z].map { Double($0) }, anchor: anchor, anchorZ: anchorZ, perspective: perspective)) }
@@ -58,7 +71,12 @@ extension View {
     }
     nonisolated public func mask<Mask: View>(_ mask: Mask) -> some View { self.mask { mask } }
 
-    nonisolated public func contentShape<S: Shape>(_ shape: S, eoFill: Bool = false) -> some View { effect { $0.contentShape = shape.path(in: $0.bounds) } }
+    nonisolated public func contentShape<S: Shape>(_ shape: S, eoFill: Bool = false) -> some View {
+        modifyItems { base, id, env in
+            let direction = env.layoutDirection
+            return EffectItem(base, id: id, env: env) { $0.contentShape = shape.path(in: $0.bounds, direction) }
+        }
+    }
     nonisolated public func allowsHitTesting(_ enabled: Bool) -> some View { effect { $0.allowsHitTesting = enabled } }
     func interactive(_ configure: @escaping @MainActor (Interaction) -> Void) -> some View {
         modifyItems { base, id, env in
@@ -123,7 +141,6 @@ extension View {
     } }
     nonisolated public func accessibilityValue(_ key: LocalizedStringKey) -> some View { accessibilityValue(Text(key)) }
     @_disfavoredOverload nonisolated public func accessibilityValue<S: StringProtocol>(_ value: S) -> some View { accessibilityValue(Text(value)) }
-    nonisolated public func accessibilityHint(_ key: LocalizedStringKey) -> some View { self }
     nonisolated public func accessibilityIdentifier(_ identifier: String) -> some View { accessible { $0.identifier = identifier } }
     nonisolated public func accessibilityHidden(_ hidden: Bool) -> some View { accessible { $0.isHidden = hidden } }
     nonisolated public func accessibilityAddTraits(_ traits: AccessibilityTraits) -> some View { accessible {
@@ -154,10 +171,11 @@ extension View {
     nonisolated private func scoped<V: View>(_ change: @escaping (Animation?) -> Animation?, _ body: (PlaceholderContentView<Self>) -> V) -> some View {
         let outer = OuterAnimation()
         let inside = ScopedAnimationView(content: self, scope: .transform { _ in outer.value })
-        return ScopedAnimationView(content: body(PlaceholderContentView(view: AnyView(inside))), scope: .transform { outer.value = $0; return change($0) })
+        // The place of it all moves with everything else, so it has a node of its own.
+        return ScopedAnimationView(content: body(PlaceholderContentView(view: AnyView(inside))), scope: .transform { outer.value = $0; return change($0) }).effect { _ in }
     }
 }
-private final class OuterAnimation { var value: Animation? }
+final class OuterAnimation { var value: Animation? }
 public struct AccessibilityChildBehavior: Hashable, Sendable {
     let element: AccessibilityProperties.Element
     public static let ignore = Self(element: .ignoreChildren), combine = Self(element: .combineChildren), contain = Self(element: .containChildren)
@@ -235,8 +253,8 @@ final class AnimatedNode<Content: View, V: Equatable>: Node {
 // MARK: - Geometry
 
 public struct NamedCoordinateSpace: Hashable { let name: AnyHashable }
-public struct LocalCoordinateSpace: Hashable { }
-public struct GlobalCoordinateSpace: Hashable { }
+public struct LocalCoordinateSpace: Hashable { public init() {} }
+public struct GlobalCoordinateSpace: Hashable { public init() {} }
 public enum CoordinateSpace: Hashable {
     case global, local, named(AnyHashable)
     public var isGlobal: Bool { self == .global }
@@ -256,6 +274,11 @@ extension CoordinateSpaceProtocol where Self == NamedCoordinateSpace {
 }
 enum ScrollSpace { case any, vertical, horizontal }
 
+/// Compared only by its place, because shapes can't be compared.
+struct AreaAround: Equatable {
+    var area: ContainerArea?
+    static func == (a: Self, b: Self) -> Bool { a.area?.frame == b.area?.frame && (a.area == nil) == (b.area == nil) }
+}
 public struct GeometryProxy: Equatable {
     public let size: CGSize
     public let safeAreaInsets: EdgeInsets
@@ -264,6 +287,7 @@ public struct GeometryProxy: Equatable {
     var spaceSizes: [AnyHashable: CGSize] = [:]
     /// The window's own bottom inset where the view reaches it, even inside `ignoresSafeArea`.
     var windowBottomInset: CGFloat = 0
+    var around = AreaAround()
     @_disfavoredOverload
     public func frame(in space: CoordinateSpace) -> CGRect {
         switch space {
@@ -271,6 +295,13 @@ public struct GeometryProxy: Equatable {
         case .global: return CGRect(origin: origin, size: size)
         case .named(let name): return CGRect(origin: origin - (spaces[name] ?? .zero), size: size)
         }
+    }
+    /// How round the view's corners are when they follow those of the container's shape. Nil without such a shape, or one that doesn't tell its corners.
+    public var concentricCornerRadii: RectangleCornerRadii? { concentricCornerRadii(in: CGRect(origin: .zero, size: size)) }
+    public func concentricCornerRadii(in rect: CGRect) -> RectangleCornerRadii? {
+        guard var area = around.area, let shape = area.shape as? any RoundedRectangularShape, shape.corners(in: area.frame.size) != nil else { return nil }
+        area.origin = origin
+        return RectangleCornerRadii(topLeading: area.radius(.topLeading, for: rect), bottomLeading: area.radius(.bottomLeading, for: rect), bottomTrailing: area.radius(.bottomTrailing, for: rect), topTrailing: area.radius(.topTrailing, for: rect))
     }
     public func frame(in space: some CoordinateSpaceProtocol) -> CGRect { frame(in: space.coordinateSpace) }
     /// Where the named view or the scroll view around this one is, in the coordinates of this view. Without such a view it is nil.
@@ -321,7 +352,7 @@ extension RenderContext {
         let insets = EdgeInsets(top: origin.y <= safe.minY + near ? safe.minY - container.minY : 0, leading: origin.x <= safe.minX + near ? safe.minX - container.minX : 0,
                                 bottom: origin.y + rect.height >= safe.maxY - near ? container.maxY - safe.maxY : 0,
                                 trailing: origin.x + rect.width >= safe.maxX - near ? container.maxX - safe.maxX : 0)
-        return GeometryProxy(size: rect.size, safeAreaInsets: insets, origin: origin, spaces: spaces, spaceSizes: spaceSizes, windowBottomInset: max(0, origin.y + rect.height - (container.maxY - host.safeAreaInsets.bottom)))
+        return GeometryProxy(size: rect.size, safeAreaInsets: insets, origin: origin, spaces: spaces, spaceSizes: spaceSizes, windowBottomInset: max(0, origin.y + rect.height - (container.maxY - host.safeAreaInsets.bottom)), around: AreaAround(area: containerShape))
     }
 }
 final class GeometryItem: LayoutItem {
@@ -342,11 +373,12 @@ final class GeometryItem: LayoutItem {
     }
 }
 extension View {
+    // What measures the view takes no touches, so a large overlay that watches its frame leaves the page below usable.
     nonisolated public func onGeometryChange<T: Equatable>(for type: T.Type, of transform: @escaping (GeometryProxy) -> T, action: @escaping (T) -> Void) -> some View {
-        background(alignment: .center) { GeometryReader { proxy in Color.clear.onChange(of: transform(proxy), initial: true) { _, new in action(new) } } }
+        background(alignment: .center) { GeometryReader { proxy in Color.clear.onChange(of: transform(proxy), initial: true) { _, new in action(new) } }.allowsHitTesting(false) }
     }
     /// The first call has the same value twice.
     nonisolated public func onGeometryChange<T: Equatable>(for type: T.Type, of transform: @escaping (GeometryProxy) -> T, action: @escaping (_ oldValue: T, _ newValue: T) -> Void) -> some View {
-        background(alignment: .center) { GeometryReader { proxy in Color.clear.onChange(of: transform(proxy), initial: true) { old, new in action(old, new) } } }
+        background(alignment: .center) { GeometryReader { proxy in Color.clear.onChange(of: transform(proxy), initial: true) { old, new in action(old, new) } }.allowsHitTesting(false) }
     }
 }

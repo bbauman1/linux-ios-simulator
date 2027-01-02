@@ -9,7 +9,7 @@ set -euo pipefail
 only=; [ "${1:-}" != --only-compiler ] || { only=1; shift; }
 root=$(cd "$(dirname "$0")/.." && pwd); sim=$(realpath "${1:-$root/.sim}"); to=$sim/objc; logs=$sim/logs
 # Each tapsim uses the compiler that it was tested with, so the version is fixed here.
-version='compiler-1' sha256='e7bee05f997f0ce9838d73d746f7384a40b7b21b685b6768e2ccde3b495a3c76'
+version='compiler-2' sha256='e348dedb5bd06db4a6068bd54d60a8a21931b23d5f2dee4f68811d0bed67c4db'
 file=sim-swift-x86_64.tar.xz
 say() { echo "$*" >&2; }
 
@@ -52,8 +52,8 @@ if [ ! -e "$root/compiler/overlay/build-uikit.sh" ]; then
         (error) => { if (error) { console.error(error.message); process.exit(1); } });' "$package" | tar -xf - -C "$work"
     [ "$(cat "$work/objc/VERSION")" = "$release" ] || { say "This package is for tapsim $(cat "$work/objc/VERSION"), and this is $release"; exit 1; }
     # VERSION goes last, so that nothing half done counts when this is stopped.
-    rm -rf "$to/VERSION" "$to/sim-swift" "$to"/{frameworks,licenses,changes,THIRD_PARTY.md,toolchain.json}
-    mv "$work"/objc/{sim-swift,frameworks,licenses,changes,THIRD_PARTY.md} "$to/"; mv "$work/objc/VERSION" "$to/VERSION"
+    rm -rf "$to/VERSION" "$to/sim-swift" "$to"/{frameworks,licenses,changes,THIRD_PARTY.md,toolchain.json,ProtocolReferences.o}
+    mv "$work/objc/VERSION" "$work/version"; mv "$work"/objc/* "$to/"; mv "$work/version" "$to/VERSION"
   fi
 else
   want=$sha256; [ -z "$local" ] || want=$(sha256sum < "$local" | cut -d' ' -f1)
@@ -79,6 +79,10 @@ if ! "$S/setup.sh" > "$logs/objc-setup.log" 2>&1; then
 fi
 
 [ -z "$only" ] || exit 0
+
+# What writes the report when an app crashes. The compiler has none, and stock Swift's works without its libraries.
+report=$sim/swift/usr/libexec/swift/linux/swift-backtrace-static
+[ ! -e "$report" ] || { mkdir -p "$S/usr/libexec/swift/linux"; ln -sfnr "$report" "$S/usr/libexec/swift/linux/swift-backtrace"; }
 
 # The folder with UIKit also holds stock Swift's libraries, some under names that are used here too. So it isn't searched itself.
 [ -d "$sim/build/uikit/lib" ] && uikit=$sim/build/uikit/lib || uikit=$sim/modules/uikit
@@ -129,20 +133,24 @@ fi
   clang -O2 -fPIC -c -I "$S/gnustep/include" "$root/compiler/overlay/ProtocolReferences.c" -o "$to/ProtocolReferences.o"
 
 python3 -I - "$sim" "$S" "$to/uikit" "$root/objc-frameworks/include" > "$to/toolchain.new" <<'P'
-import json, os, sys
+import json, os, subprocess, sys
 sim, s, uikit, headers = sys.argv[1:]
 more = sim + '/objc/frameworks'
 extra = os.path.isdir(headers) and os.path.isdir(more)
 stand_ins = [l for l in ('FirebaseAnalytics', 'FirebaseCrashlytics') if os.path.exists(s + f'/overlay/lib/lib{l}.so')]
 stock = json.load(open(sim + '/toolchain.json'))
 defines = ['-DGNUSTEP', '-DGNUSTEP_BASE_LIBRARY=1', '-DGNUSTEP_RUNTIME=1', '-D_NONFRAGILE_ABI=1', '-D_NATIVE_OBJC_EXCEPTIONS', '-fobjc-runtime=gnustep-2.0', '-fblocks']
+# SIMFoundation.h has these as well, but modules made from an app's headers are read without it.
+defines += [f'-DNS_{n}_IOS(...)=' for n in ('AVAILABLE', 'CLASS_AVAILABLE', 'ENUM_AVAILABLE', 'DEPRECATED', 'EXTENSION_UNAVAILABLE')]
 libraries = [s + '/overlay/lib', uikit, sim + '/render/lib', sim + '/symbols/lib', s + '/gnustep/lib', *([more] if extra else [])]
+frontend = s + '/usr/bin/swift-frontend'
+versions = subprocess.run(['grep', '-qF', 'simulate-ios-version', frontend]).returncode == 0  # compiler-1 and compiler-2 lack the option
 out = {k: stock[k] for k in ('hostSwift', 'hostSwiftc', 'metalCompiler') if k in stock} | {
     'linuxPackages': ['swift-atomics', 'swift-log', 'swift-nio', 'swift-numerics', 'swift-system'],
-    'swiftc': s + '/bin/swiftc', 'sourceRewriter': [sim + '/modules/uikit/simrewrite', '--only-casts'], 'objcInterop': True, 'implicitImports': ['_CombineNames', 'Security'], 'nativePlatformConditions': True,
+    'swiftc': s + '/bin/swiftc', 'sourceRewriter': [sim + '/modules/uikit/simrewrite', '--only-casts'], 'objcInterop': True, 'implicitImports': ['_CombineNames', 'Security'], 'nativePlatformConditions': True, 'simulatesIOSVersion': versions,
     'swiftFlags': ['-D', 'TAPSIM', '-D', 'SIM_OBJC_RUNTIME', '-Xfrontend', '-enable-objc-interop', '-Xfrontend', '-disable-ast-verifier', '-Xfrontend', '-simulate-ios',
                    '-Xfrontend', '-enable-cross-import-overlays', *(w for d in [*defines, '-Wno-nullability-completeness', '-Wno-ambiguous-macro', '-D__nonnull(x)=__attribute_nonnull__(x)'] for w in ('-Xcc', d))],
-    'clangFlags': ['-DF_FULLFSYNC=51'],  # For plain C and C++. fcntl refuses it, and callers fall back to fsync.
+    'clangFlags': ['-DF_FULLFSYNC=51', '-fblocks'],  # For plain C and C++. fcntl refuses it, and callers fall back to fsync.
     'objcFlags': [*defines, '-fexceptions', '-fobjc-exceptions', '-fconstant-string-class=NSConstantString',
                   *(['-include', headers + '/SIMFoundation.h'] if extra else [])],
     'moduleSearchPaths': [s + '/overlay/include', s + '/overlay/essentials'], 'headerSearchPaths': [s + '/overlay/include', s + '/overlay/essentials', s + '/overlay/stand-ins/include', *([headers] if extra else [])],

@@ -118,7 +118,7 @@ private func entity<E: AppEntity>(_ type: E.Type, _ text: String) async throws -
   let query = type.defaultQuery
   func find<Q: EntityQuery>(_ query: Q) async throws -> Any? {
     if let id = (Q.Entity.ID.self as? any EntityIdentifierConvertible.Type)?.entityIdentifier(for: text) as? Q.Entity.ID, let found = try? await query.entities(for: [id]).first { return found }
-    if let search = query as? any EntityStringQuery { func matching<S: EntityStringQuery>(_ search: S) async throws -> Any? { try await search.entities(matching: text).first }; if let found = try await matching(search) { return found } }
+    if let search = query as? any EntityStringQuery { func matching<S: EntityStringQuery>(_ search: S) async throws -> Any? { items(in: try await search.entities(matching: text)).first }; if let found = try await matching(search) { return found } }
     return items(in: try await query.suggestedEntities()).first { names(of: $0).contains { same($0, text) } }
   }
   return try await find(query)
@@ -207,9 +207,17 @@ public func _runShortcut(_ name: String, values: [String: String] = [:]) async t
   return try await finish(intent)
 }
 private func value<R: IntentResult>(of result: R) -> Any? { result.value }
+/// What the views on the screen do for an intent before it runs: SwiftUI's onAppIntentExecution.
+@MainActor public enum _IntentWatchers {
+  private static var all: [(id: ObjectIdentifier, action: (any AppIntent) -> Void)] = []
+  public static func add(_ owner: AnyObject, _ action: @escaping (any AppIntent) -> Void) { all.append((ObjectIdentifier(owner), action)) }
+  public static func remove(_ owner: ObjectIdentifier) { all.removeAll { $0.id == owner } }
+  public static func willRun(_ intent: any AppIntent) { for one in all { one.action(intent) } }
+}
 private func finish(_ intent: some AppIntent) async throws -> (dialog: String?, value: String?) {
+  await _IntentWatchers.willRun(intent)
   let result: any IntentResult
-  do { result = try await intent.perform() } catch let error as AppIntentError {
+  do { result = try await _IntentProgress.$running.withValue(Progress(totalUnitCount: 0)) { try await intent.perform() } } catch let error as AppIntentError {
     guard let next = error.next else { if let said = error.dialog { throw _ShortcutProblem(String(localized: said.full)) }; throw error }
     try await next(); return (error.dialog.map { String(localized: $0.full) }, nil)
   }

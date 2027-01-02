@@ -157,6 +157,8 @@ enum Translations {
   static func pluralTable(_ table: String?, _ bundle: Bundle) -> [String: Any]? { read(table, bundle, ["plurals", "stringsdict"]) }
   /// The texts of a table in the language that the app runs in, or nil if the bundle isn't divided into languages.
   private static func strings(_ table: String?, _ bundle: Bundle) -> [String: Any]? { bundle.localizations.isEmpty ? nil : read(table, bundle, ["strings"]) }
+  /// What InfoPlist.strings says in the language that the app runs in. Foundation reads the file of the app's own language.
+  static func info(_ bundle: Bundle) -> [String: Any]? { strings("InfoPlist", bundle) }
   static func lookUp(_ key: String, _ value: String, _ table: String?, _ bundle: Bundle) -> String {
     guard let strings = strings(table, bundle) else { return bundle.localizedString(forKey: key, value: value, table: table) }
     return strings[key] as? String ?? (value.isEmpty ? key : value)
@@ -238,6 +240,14 @@ public func simulatorLanguages(of bundle: Bundle) -> [String] { Languages.chosen
 public func simulatorLanguages(from available: [String], for wanted: [String]?) -> [String] {
   [Languages.match(available, wanted ?? Languages.wanted) ?? available.first].compactMap { $0 }
 }
+
+#if SIM_OBJC_RUNTIME
+/// compiler/overlay/Foundation/AppleNames.m asks these for NSBundle's methods.
+@_cdecl("SIMBundleLanguages") public func _simBundleLanguages(_ bundle: Bundle) -> NSArray { Languages.chosen(bundle) as NSArray }
+@_cdecl("SIMMatchingLanguages") public func _simMatchingLanguages(_ available: NSArray, _ wanted: NSArray?) -> NSArray {
+  simulatorLanguages(from: available.compactMap { $0 as? String }, for: wanted?.compactMap { $0 as? String }) as NSArray
+}
+#endif
 
 /// One entry of a .stringsdict: a format with variables such as `%#@items@`, each with a text for every plural category.
 struct PluralFormat {

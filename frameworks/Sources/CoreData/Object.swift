@@ -77,7 +77,7 @@ open class NSManagedObject: NSObject, _KeyValueReadable, _PredicateComparable, N
   }
   public required convenience init(context: NSManagedObjectContext) { self.init(entity: type(of: self).entity(for: context), insertInto: context) }
   public convenience override init() { self.init(entity: type(of: self).entity(), insertInto: nil) }
-  open class func description() -> String { NSStringFromClass(self) }
+  /*override*/ open class func description() -> String { NSStringFromClass(self) }
   private class func entity(for context: NSManagedObjectContext) -> NSEntityDescription {
     guard let entity = context.persistentStoreCoordinator?.managedObjectModel.find(self) ?? NSManagedObjectModel.anyEntity(self) else { fatalError("An NSManagedObject of class '\(self)' must have a valid NSEntityDescription.") }
     return entity
@@ -217,7 +217,7 @@ open class NSManagedObject: NSObject, _KeyValueReadable, _PredicateComparable, N
   }
   func store(_ new: Any?, _ key: String, quietly: Bool = false) {
     if !quietly { announce() }
-    values[key] = new
+    managedObjectContext?.note(self, key, quietly: quietly); values[key] = new
     defer { tellWatchers() }
     guard managedObjectContext != nil, !isDeleted || quietly else { return }
     changedKeys.insert(key); eventKeys.insert(key)
@@ -243,6 +243,14 @@ open class NSManagedObject: NSObject, _KeyValueReadable, _PredicateComparable, N
   }
   open /*override*/ func mutableSetValue(forKey key: String) -> NSMutableSet { ManagedSet(self, key) }
   open func mutableOrderedSetValue(forKey key: String) -> NSMutableOrderedSet { ManagedOrderedSet(self, key) }
+  /// The last name of a path belongs to the object that the others lead to.
+  private final func last(of path: String) -> (NSManagedObject, String) {
+    var object = self, names = path.split(separator: ".").map(String.init)
+    while names.count > 1, let next = object.value(forKey: names[0]) as? NSManagedObject { object = next; names.removeFirst() }
+    return (object, names.joined(separator: "."))
+  }
+  open /*override*/ func mutableSetValue(forKeyPath path: String) -> NSMutableSet { let (object, key) = last(of: path); return object.mutableSetValue(forKey: key) }
+  open func mutableOrderedSetValue(forKeyPath path: String) -> NSMutableOrderedSet { let (object, key) = last(of: path); return object.mutableOrderedSetValue(forKey: key) }
 
   // MARK: @NSManaged
   public func _managedValue<Value>(_ key: String) -> Value {

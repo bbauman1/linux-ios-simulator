@@ -19,6 +19,8 @@ extension CocoaError: _ObjectiveCBridgeableError {
   }
 }
 extension POSIXError: _ObjectiveCBridgeableError {
+  /// As with stock Swift, the error keeps only its code.
+  public init(_ code: Code, userInfo: [String: Any]) { self.init(code) }
   public init?(_bridgedNSError error: __shared NSError) {
     guard error.domain == NSPOSIXErrorDomain, let code = Code(rawValue: Int32(error.code)) else { return nil }
     self.init(code)
@@ -147,4 +149,10 @@ extension URLError {
   public static var cannotMoveFile: Code { .cannotMoveFile }
   public static var downloadDecodingFailedMidStream: Code { .downloadDecodingFailedMidStream }
   public static var downloadDecodingFailedToComplete: Code { .downloadDecodingFailedToComplete }
+}
+
+extension URLError {
+  public enum NetworkUnavailableReason: Int, Sendable { case cellular, expensive, constrained }
+  /// The simulator's network has no limits, so no request fails for this reason.
+  public var networkUnavailableReason: NetworkUnavailableReason? { nil }
 }

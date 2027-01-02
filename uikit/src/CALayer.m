@@ -176,9 +176,10 @@ static NSHashTable<CALayer *> *gLive;  // layers with SIMLiveContents
   CGColorRef _background, _border, _shadow;
   CGPathRef _shadowPath;
   CALayerContentsGravity _gravity;
-  BOOL _needsLayout, _isLayingOut, _needsDisplay, _shown, _trilinear, _ordered;
+  BOOL _needsLayout, _marksBelow, _isLayingOut, _needsDisplay, _shown, _trilinear, _ordered;
   NSMutableDictionary *_extra;
   CALayer *_model;  // of a presentation copy
+  NSMutableDictionary<NSNumber *, NSNumber *> *_later;  // how many delayed animations wait behind a running one, by property
   __weak CALayer *_masked;  // the layer that this one is the mask of
 }
 @synthesize simIsScreenRoot = _simIsScreenRoot, simFollowsViews = _simFollowsViews, simRecords = _simRecords, simRedraw = _simRedraw;
@@ -259,12 +260,28 @@ static NSHashTable<CALayer *> *gLive;  // layers with SIMLiveContents
     sr_layer_set(_sr, prop, v, n);
     return;
   }
-  char key[16];
+  char key[24];
   snprintf(key, sizeof key, "p%d", (int)prop);
   double now = SIMNow();
+  int later = _later[@(prop)].intValue;
   bool live = sr_layer_has_animation(_sr, key);
+  for (int i = 0; i < later && !live; i++) { char k[24]; snprintf(k, sizeof k, "p%d+%d", (int)prop, i); live = sr_layer_has_animation(_sr, k); }
+  // A change that comes later leaves alone what moves now: a message slides in, stays and slides out again.
+  SrAnimation *until = live && state.delay > 0 ? [self simUntil:state.delay property:prop from:old now:now to:shown count:n] : NULL;
   // Start from what is on screen, so an interrupted animation doesn't jump.
-  if (!live || sr_layer_get_presentation(_sr, prop, now, shown, kMax) != n) memcpy(shown, old, sizeof shown);
+  if (!until && (!live || sr_layer_get_presentation(_sr, prop, now, shown, kMax) != n)) memcpy(shown, old, sizeof shown);
+  if (until) {
+    snprintf(key, sizeof key, "p%d+%d", (int)prop, later);
+    if (!_later) _later = [NSMutableDictionary new];
+    _later[@(prop)] = @(later + 1);
+  } else if (later) {
+    for (int i = 0; i < later; i++) {
+      char k[24];
+      snprintf(k, sizeof k, "p%d+%d", (int)prop, i); sr_layer_remove_animation(_sr, k);
+      snprintf(k, sizeof k, "p%d-%d", (int)prop, i); sr_layer_remove_animation(_sr, k);
+    }
+    [_later removeObjectForKey:@(prop)];
+  }
   sr_layer_set(_sr, prop, v, n);
   SrAnimation *a = sr_animation_create(prop, state.duration);
   sr_animation_add_keyframe(a, 0, shown, n);
@@ -277,6 +294,25 @@ static NSHashTable<CALayer *> *gLive;  // layers with SIMLiveContents
   NSArray *states = [@[ state ] arrayByAddingObjectsFromArray:SIMTransactionStates() ?: @[]];
   [self simRun:a key:key begin:sr_layer_convert_time(_sr, now) + state.delay finite:!state.repeats states:states done:nil];
   sr_release(a);
+  if (until) {  // added last, so it covers the start value that the new one holds until then
+    snprintf(key, sizeof key, "p%d-%d", (int)prop, later);
+    [self simRun:until key:key begin:sr_layer_convert_time(_sr, now) finite:YES states:@[] done:nil];
+    sr_release(until);
+  }
+}
+// What a property does in the next `d` seconds, as an animation of its own, and the value that it has then. NULL when that never comes to rest.
+- (SrAnimation *)simUntil:(double)d property:(SrLayerProperty)prop from:(const double *)model now:(double)now to:(double *)end count:(int32_t)n {
+  const double step = 1 / 60.0;
+  SrAnimation *a = sr_animation_create(prop, d);
+  for (int i = 0; ; i++) {
+    double t = i * step;
+    if (i > 600) { sr_release(a); return NULL; }
+    if (t > d) t = d;
+    if (sr_layer_get_presentation(_sr, prop, now + t, end, 64) != n) { sr_release(a); return NULL; }
+    sr_animation_add_keyframe(a, t / d, end, n);
+    if (t >= d) return a;
+    if (i && memcmp(end, model, sizeof(double) * (size_t)n) == 0) { sr_animation_add_keyframe(a, 1, end, n); return a; }
+  }
 }
 // An animation starts with the frame that shows it first, as in Core Animation. What the app does between adding it and that frame can
 // take longer than the whole animation.
@@ -400,7 +436,12 @@ void SIMStartFreshAnimations(void) {
 #define NUMBER(type, get, set, prop) \
   - (type)get { return (type)[self simNumber:prop]; } \
   - (void)set:(type)v { [self simSet:prop number:v]; }
-NUMBER(CGFloat, zPosition, setZPosition, SR_Z_POSITION)
+- (CGFloat)zPosition { return [self simNumber:SR_Z_POSITION]; }
+- (void)setZPosition:(CGFloat)z {
+  [self simSet:SR_Z_POSITION number:z];
+  // The tiles of a view with a pattern as its colour stay below this layer.
+  if (z < 0 && !self.simInternal) for (CALayer *l in _superlayer.simSublayers) if ([l valueForKey:@"simPattern"]) [_superlayer setNeedsLayout];
+}
 NUMBER(float, opacity, setOpacity, SR_OPACITY)
 NUMBER(CGFloat, cornerRadius, setCornerRadius, SR_CORNER_RADIUS)
 NUMBER(CGFloat, borderWidth, setBorderWidth, SR_BORDER_WIDTH)
@@ -503,9 +544,12 @@ static NSArray<NSString *> *Gravities(void) {  // in SrGravity's order
 - (void)setDoubleSided:(BOOL)d { sr_layer_set_number(_sr, SR_DOUBLE_SIDED, d); }
 - (CGSize)shadowOffset { double v[2] = {0}; sr_layer_get(_sr, SR_SHADOW_OFFSET, v, 2); return CGSizeMake(v[0], v[1]); }
 - (void)setShadowOffset:(CGSize)s { double v[2] = {s.width, s.height}; [self simSet:SR_SHADOW_OFFSET values:v count:2]; }
+// Tells the layers above that something here waits for layout.
+static void MarkAbove(CALayer *l) { for (CALayer *p = l->_superlayer ?: l->_masked; p && !p->_marksBelow; p = p->_superlayer ?: p->_masked) p->_marksBelow = YES; }
 - (void)setMask:(CALayer *)m {
   if (m != _mask && _mask && _mask->_masked == self) { [_mask simCancelTree]; _mask->_masked = nil; }
-  if (m) m->_masked = self;
+  if (m != _mask) [m removeFromSuperlayer];  // a layer is in one place: as a mask it no longer draws itself
+  if (m) { m->_masked = self; if (m->_needsLayout || m->_marksBelow) { _marksBelow = YES; MarkAbove(self); } }
   _mask = m; SIMLayoutStamp++; sr_layer_set_mask(_sr, m ? m->_sr : NULL);
 }
 - (void)setName:(NSString *)n { _name = [n copy]; sr_layer_set_name(_sr, n.UTF8String); }
@@ -534,6 +578,7 @@ static NSArray<NSString *> *Gravities(void) {  // in SrGravity's order
   i = MIN(i, _subs.count);
   [_subs insertObject:keep atIndex:i];
   keep->_superlayer = self;
+  if (keep->_needsLayout || keep->_marksBelow) { _marksBelow = YES; MarkAbove(self); }
   sr_layer_insert(_sr, keep->_sr, (int32_t)i);
   [_simFilterSources hideIn:self];
   if (keep->_ordered != self.simOnScreen) [keep simTellOrder:!keep->_ordered];
@@ -629,6 +674,8 @@ static id OwnInit(CALayer *l) {
   typedef id (*Init)(id __attribute__((ns_consumed)), SEL) __attribute__((ns_returns_retained));
   return ((Init)init)(l, @selector(init));
 }
+// Not in the header, as in Apple's: Swift only takes `required init?(coder:)` in subclasses if the protocol alone asks for it.
+// Gives a new layer, because the ones in archives aren't read.
 - (instancetype)initWithCoder:(NSCoder *)coder { return OwnInit(self); }
 - (void)encodeWithCoder:(NSCoder *)coder {}
 + (BOOL)supportsSecureCoding { return YES; }
@@ -698,7 +745,7 @@ static SEL GraphicsAccessor(Class c, NSString *k, BOOL sets) {
 #pragma mark Layout and display
 - (CGSize)preferredFrameSize { return self.bounds.size; }
 NSUInteger SIMLayoutStamp;
-- (void)setNeedsLayout { if (!_needsLayout) SIMLayoutStamp++; _needsLayout = YES; }
+- (void)setNeedsLayout { if (!_needsLayout) { SIMLayoutStamp++; _needsLayout = YES; } MarkAbove(self); }
 - (BOOL)needsLayout { return _needsLayout; }
 - (BOOL)simIsLayingOut { return _isLayingOut; }
 - (void)layoutSublayers {
@@ -712,13 +759,33 @@ NSUInteger SIMLayoutStamp;
   for (CALayer *p = _superlayer; p && p->_needsLayout; p = p->_superlayer) top = p;
   [top simLayoutTree];
 }
+// The layers of this subtree that need layout, as iOS orders them (measured): each before its sublayers, and the last sublayer's branch first.
+// Branches where nothing is marked are left out. NO if there are none.
+- (BOOL)simCollect:(NSMutableArray<CALayer *> *)list {
+  if (_needsLayout) [list addObject:self];
+  if (_marksBelow) {
+    BOOL any = NO;
+    for (NSUInteger k = _subs.count; k-- > 0;) any |= [_subs[k] simCollect:list];
+    any |= [_mask simCollect:list];  // outside the tree, but laid out and drawn with it
+    _marksBelow = any;
+  }
+  return _needsLayout || _marksBelow;
+}
 - (void)simLayoutTree {
-  // A layout pass may dirty its own layer again; bound that so a bug can't hang.
-  int i = 0;
-  for (; _needsLayout && i < 100; i++) { _needsLayout = NO; _isLayingOut = YES; [self layoutSublayers]; _isLayingOut = NO; }
-  if (i == 100 && getenv("SIM_FRAME_TIMES")) fprintf(stderr, "slow: the layout of %s asks for another one each time\n", object_getClassName(self.delegate ?: self));
-  for (CALayer *l in [_subs copy]) [l simLayoutTree];
-  [_mask simLayoutTree];  // outside the tree, but laid out and drawn with it
+  // What is marked while others are laid out waits for the next round, unless its turn is still to come. A layer may mark itself again
+  // each time; the limit keeps that from hanging.
+  NSMutableArray<CALayer *> *list = [NSMutableArray new];
+  int round = 0;
+  for (; round < 100 && [self simCollect:list]; round++) {
+    for (CALayer *l in list) {
+      if (!l->_needsLayout || (l != self && !l->_superlayer && !l->_masked)) continue;  // laid out or taken away meanwhile
+      l->_needsLayout = NO; l->_isLayingOut = YES; [l layoutSublayers]; l->_isLayingOut = NO;
+    }
+    if (round < 99) [list removeAllObjects];
+  }
+  if (round == 100) {
+    for (CALayer *l in list) if (l->_needsLayout && getenv("SIM_FRAME_TIMES")) fprintf(stderr, "slow: the layout of %s asks for another one each time\n", object_getClassName(l.delegate ?: l));
+  }
 }
 - (void)setNeedsDisplay { _needsDisplay = YES; }
 - (BOOL)needsDisplay { return _needsDisplay; }

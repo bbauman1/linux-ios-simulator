@@ -20,6 +20,7 @@ public struct GraphicsContext {
         public static func color(_ space: Color.RGBColorSpace = .sRGB, white: Double, opacity: Double = 1) -> Shading { .color(Color(space, white: white, opacity: opacity)) }
         /// Unit points of a gradient count within the shape that is drawn.
         public static func style<S: ShapeStyle>(_ style: S) -> Shading { .init(kind: .style(AnyShapeStyle(style))) }
+        public static func meshGradient(_ mesh: MeshGradient) -> Shading { .style(mesh) }
         public static func linearGradient(_ gradient: Gradient, startPoint: CGPoint, endPoint: CGPoint, options: GradientOptions = .init()) -> Shading { .init(kind: .linear(gradient, startPoint, endPoint, options)) }
         public static func radialGradient(_ gradient: Gradient, center: CGPoint, startRadius: CGFloat, endRadius: CGFloat, options: GradientOptions = .init()) -> Shading { .init(kind: .radial(gradient, center, startRadius, endRadius, options)) }
         public static func conicGradient(_ gradient: Gradient, center: CGPoint, angle: Angle = Angle(), options: GradientOptions = .init()) -> Shading { .init(kind: .conic(gradient, center, angle)) }
@@ -74,7 +75,17 @@ public struct GraphicsContext {
         /// Set if the filter is only a blur.
         var blur: CGFloat?
         let apply: @Sendable (inout RenderNode, EnvironmentValues) -> Void
+        /// In the coordinates that the context has when it gets the filter
+        var projection: ProjectionTransform?
+        public static func projectionTransform(_ matrix: ProjectionTransform) -> Filter { Filter(apply: { _, _ in }, projection: matrix) }
         public static func colorMatrix(_ matrix: ColorMatrix) -> Filter { colors(matrix) }
+        /// The renderer works on plain colors. There, what depends on the opacity is a constant, exact for all that is opaque.
+        public static func colorMatrix(_ matrix: ColorMatrix, isPremultiplied: Bool) -> Filter {
+            guard isPremultiplied else { return colors(matrix) }
+            var plain = matrix
+            for row in 0..<3 { (plain.values[row * 5 + 3], plain.values[row * 5 + 4]) = (0, matrix.values[row * 5 + 3] + matrix.values[row * 5 + 4]) }
+            return colors(plain)
+        }
         private static func colors(_ matrix: ColorMatrix) -> Filter { .init { node, _ in node.colors = matrix } }
         public static func blur(radius: CGFloat, options: BlurOptions = .init()) -> Filter { .init(blur: radius) { node, _ in node.blurRadius = radius } }
         /// The shadow is below the drawing, whatever the options say.
@@ -82,6 +93,13 @@ public struct GraphicsContext {
             .init { $0.shadow = ShadowEffect(color: color.resolve(in: $1), radius: radius, offset: CGSize(width: x, height: y)) }
         }
         public static func colorMultiply(_ color: Color) -> Filter { .init { $0.colors = .multiply(color.resolve(in: $1)) } }
+        /// Paints the color wherever the drawing is, as strongly as the drawing is opaque. Apple says no more than that it multiplies the opacity by the color.
+        public static func alphaMultiply(_ color: Color) -> Filter {
+            .init { node, env in
+                let c = color.resolve(in: env)
+                node.colors = ColorMatrix([0, 0, 0, 0, Double(c.red), 0, 0, 0, 0, Double(c.green), 0, 0, 0, 0, Double(c.blue), 0, 0, 0, Double(c.opacity), 0])
+            }
+        }
         public static func hueRotation(_ angle: Angle) -> Filter { colors(.hueRotation(angle.radians)) }
         public static func saturation(_ amount: Double) -> Filter { colors(.saturation(amount)) }
         public static func brightness(_ amount: Double) -> Filter { colors(.brightness(amount)) }
@@ -111,8 +129,10 @@ public struct GraphicsContext {
     private enum Clip { case path(Path, evenOdd: Bool), mask([RenderNode]) }
 
     /// The transform as a, b, c, d, tx, ty, in Core Graphics' order.
-    var matrix: (a: CGFloat, b: CGFloat, c: CGFloat, d: CGFloat, tx: CGFloat, ty: CGFloat) = (1, 0, 0, 1, 0, 0)
-    private var clips: [Clip] = [], filters: [Filter] = []
+    typealias Matrix = (a: CGFloat, b: CGFloat, c: CGFloat, d: CGFloat, tx: CGFloat, ty: CGFloat)
+    var matrix: Matrix = (1, 0, 0, 1, 0, 0)
+    /// Blurs and shadows are as large, and point to where, the transform says that was in effect when they were added.
+    private var clips: [Clip] = [], filters: [(filter: Filter, matrix: Matrix)] = []
     /// The box around all clips, in the context's own coordinates. Before any clip it is the canvas.
     public var clipBoundingRect: CGRect { unmap(clipped) }
     private var clipped: CGRect
@@ -156,12 +176,15 @@ public struct GraphicsContext {
         var nodes = drawing
         // The filter that was added last gets the drawing first.
         // Blurs in a row are one wider blur. Apps that add another one for each shape would otherwise get thousands.
-        var blur: CGFloat = 0
-        func addBlur() { if blur > 0 { nodes = [wrap(nodes) { $0.blurRadius = blur.squareRoot() }] }; blur = 0 }
-        for filter in filters.reversed() {
-            if let radius = filter.blur { blur += radius * radius; continue }
-            addBlur()
-            nodes = [wrap(nodes) { filter.apply(&$0, environment) }]
+        var blur: CGFloat = 0, place: Matrix = (1, 0, 0, 1, 0, 0)
+        func addBlur() { if blur > 0 { nodes = [filtered(nodes, .blur(radius: blur.squareRoot()), place)] }; blur = 0 }
+        for (filter, m) in filters.reversed() {
+            guard let radius = filter.blur else { addBlur(); nodes = [filtered(nodes, filter, m)]; continue }
+            // An even one counts in the canvas's points.
+            let even = Self.keepsShape(m, turning: false), scale = even ? abs(m.a * m.d - m.b * m.c).squareRoot() : 1
+            let at: Matrix = even ? (1, 0, 0, 1, 0, 0) : m
+            if (at.a, at.b, at.c, at.d) != (place.a, place.b, place.c, place.d) { addBlur() }
+            blur += radius * scale * radius * scale; place = at
         }
         addBlur()
         if opacity < 1 { nodes = [wrap(nodes) { $0.opacity = max(opacity, 0) }] }
@@ -172,6 +195,23 @@ public struct GraphicsContext {
         }
         for case .path(let path, let evenOdd) in clips.reversed() { nodes = [wrap(nodes) { $0.clip = path; $0.clipsEvenOdd = evenOdd }] }
         recording.nodes += nodes
+    }
+    private func filtered(_ nodes: [RenderNode], _ filter: Filter, _ m: Matrix) -> RenderNode {
+        var node = wrap(nodes) { filter.apply(&$0, environment) }
+        let size = m.a * m.d - m.b * m.c
+        guard node.blurRadius > 0 || node.shadow != nil, (m.a, m.b, m.c, m.d) != (1, 0, 0, 1), size != 0 else { return node }
+        if Self.keepsShape(m, turning: false) {
+            let scale = abs(size).squareRoot()
+            node.blurRadius *= scale
+            if let shadow = node.shadow {
+                let x = shadow.offset.width, y = shadow.offset.height
+                node.shadow = ShadowEffect(color: shadow.color, radius: shadow.radius * scale, offset: CGSize(width: m.a * x + m.c * y, height: m.b * x + m.d * y))
+            }
+            return node
+        }
+        // Stretched: the filter works in the coordinates of that time, and the drawing is brought there and back.
+        node.children = [wrap(nodes) { $0.transforms = [.matrix([m.d, -m.b, 0, -m.c, m.a, 0, 0, 0, size].map { Double($0 / size) })] }]
+        return wrap([node]) { $0.transforms = [.matrix([m.a, m.b, 0, m.c, m.d, 0, 0, 0, 1].map { Double($0) })] }
     }
     /// Adds a drawing in the context's own coordinates.
     func addMapped(_ nodes: [RenderNode]) {
@@ -187,7 +227,13 @@ public struct GraphicsContext {
         matrix = (m.a * c + m.c * s, m.b * c + m.d * s, m.c * c - m.a * s, m.d * c - m.b * s, m.tx, m.ty)
     }
     /// Filters see each drawing, or each layer, on its own.
-    public mutating func addFilter(_ filter: Filter, options: FilterOptions = .init()) { filters.append(filter) }
+    public mutating func addFilter(_ filter: Filter, options: FilterOptions = .init()) {
+        guard let projection = filter.projection else { filters.append((filter, matrix)); return }
+        var place = ProjectionTransform()
+        (place.m11, place.m12, place.m21, place.m22, place.m31, place.m32) = matrix
+        let values = place.inverted().concatenating(projection).concatenating(place).values
+        filters.append((Filter { node, _ in node.transforms.append(.matrix(values)) }, (1, 0, 0, 1, 0, 0)))
+    }
 
     // MARK: Clips and layers
 
@@ -225,8 +271,9 @@ public struct GraphicsContext {
     // MARK: Shapes
 
     /// Whether the transform keeps circles round. One that also mirrors turns angles around.
-    private func keepsShape(turning: Bool) -> Bool {
-        let m = matrix, small = 1e-4 * (abs(m.a) + abs(m.b) + abs(m.c) + abs(m.d))
+    private func keepsShape(turning: Bool) -> Bool { Self.keepsShape(matrix, turning: turning) }
+    private static func keepsShape(_ m: Matrix, turning: Bool) -> Bool {
+        let small = 1e-4 * (abs(m.a) + abs(m.b) + abs(m.c) + abs(m.d))
         return abs(m.a - m.d) <= small && abs(m.b + m.c) <= small || !turning && abs(m.a + m.d) <= small && abs(m.b - m.c) <= small
     }
     /// The paint for a gradient that the transform stretches or slants, in the context's own coordinates.
@@ -268,6 +315,8 @@ public struct GraphicsContext {
     private func draw(_ own: Path, _ shading: Shading, _ drawing: ShapeDrawing) {
         let path = mapped(own)
         if let color = shading.color(in: environment) { add(.shape(path, .color(color), drawing), frame: bounds); return }
+        var drawing = drawing
+        drawing.blendsNumbers = true
         let pen = drawing.stroke.map { $0.lineWidth / max(scale, 1e-6) / 2 } ?? 0, shape = own.boundingRect.insetBy(dx: -pen, dy: -pen)
         if shape.width > 0, shape.height > 0, shape.width.isFinite, shape.height.isFinite, let paint = stretched(shading, for: shape) {
             if drawing.stroke == nil {
@@ -277,7 +326,7 @@ public struct GraphicsContext {
                 let room = drawing.stroke!.lineWidth * max(drawing.stroke!.miterLimit, 1.5), reach = unmap(path.boundingRect.insetBy(dx: -room, dy: -room).intersection(bounds.insetBy(dx: -1, dy: -1)))
                 var colors = self
                 colors.clips.append(.mask([RenderNode(id: 0, frame: bounds, content: .shape(path, Self.solid, drawing))]))
-                colors.addMapped([RenderNode(id: 0, frame: reach, content: .shape(Path(CGRect(origin: .zero, size: reach.size)), paint.moved(from: shape, to: reach), .init()))])
+                colors.addMapped([RenderNode(id: 0, frame: reach, content: .shape(Path(CGRect(origin: .zero, size: reach.size)), paint.moved(from: shape, to: reach), ShapeDrawing(blendsNumbers: true)))])
             }
             return
         }

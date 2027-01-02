@@ -1009,6 +1009,9 @@ static void glass_layers() {
     CHECK(near4(on_color({0, 165 / 255.0, 38 / 255.0, 1}, SR_BLEND_GLASS_TINT_DARK, accent), 50, 195, 255));
     CHECK(near4(on_grey(253 / 255.0, black, SR_BLEND_GLASS_LABEL_LIGHT), 151, 151, 151));
     CHECK(near4(on_grey(43 / 255.0, {1, 1, 1, 1}, SR_BLEND_GLASS_LABEL_DARK), 127, 127, 127));
+    // Secondary text, 60% opaque. Measured on page sheet-colors of test app 14 on iOS 27.2.
+    CHECK(near4(on_grey(199 / 255.0, {60 / 255.0, 60 / 255.0, 67 / 255.0, 0.6}, SR_BLEND_GLASS_SECOND_LIGHT), 97, 97, 97));
+    CHECK(near4(on_grey(100 / 255.0, {235 / 255.0, 235 / 255.0, 235 / 255.0, 0.6}, SR_BLEND_GLASS_SECOND_DARK), 178, 178, 178));
 
     // The ends of a capsule with continuous corners start to curve earlier. Everything else stays where it was.
     sr_layer_set_number(g, SR_GLASS_DARK, 1);
@@ -2103,11 +2106,12 @@ static void shaders() {
 
 // Of large soft effects, some rows are made from their neighbours. Narrow pieces are always worked out in full.
 static void soft_effects() {
-    for (const char *name : {"clouds", "ruled", "stars"}) for (const bool edge : {false, true}) {
+    for (const char *name : {"clouds", "ruled", "stars", "sky"}) for (const bool edge : {false, true}) {
+        const double scale = name == std::string("sky") ? 3 : 1;
         SrShader *s = sr_shader_create(EFFECTS, name, nullptr, 0);
         Pixels got[2];
         for (int pieces = 0; pieces < 2; pieces++) {
-            SrContext *c = sr_context_create_bitmap(600, 700, 1);
+            SrContext *c = sr_context_create_bitmap(600, 700, scale);
             for (int x = 0; x < 600; x += pieces ? 200 : 600) {
                 sr_context_save(c);
                 sr_context_clip_rect(c, {{(double)x, 0}, {pieces ? 200. : 600., 700}});
@@ -3312,6 +3316,20 @@ static void soft_edges() {
         std::printf("the same over an uneven page: off by %d, with the page kept %d\n", mirrored, kept);
         CHECK(kept <= 6); CHECK(kept < mirrored);
     }
+    // A bar that is pushed out of the picture on one side: the page goes on there, so it has no dark strip.
+    for (const double x : {-70., 0., 70.}) for (const double y : {-20., 0., 210.}) for (const bool frame : {false, true}) {
+        const Pixels aside = shot(frame, 2, [&](SrContext *c) {
+            sr_context_set_fill_color(c, {.8, .8, .8, 1}); sr_context_fill_rect(c, {{0, 0}, {200, 300}});
+            SrPath *bar = sr_path_create();
+            sr_path_add_rect(bar, {{x, y}, {200, 100}});
+            const SrMaterial edge = sr_material_system(SR_MATERIAL_SCROLL_EDGE, false);
+            sr_context_fill_material(c, bar, false, &edge, 1);
+            sr_release(bar);
+        });
+        const int left = std::max(0, (int)x * 2), right = std::min(399, 399 + (int)x * 2), top = std::max(0, (int)y * 2), bottom = std::min(599, 199 + (int)y * 2);
+        const uint8_t *inside = aside.at((left + right) / 2, (top + bottom) / 2);
+        for (int px : {left, right}) for (int py : {top, bottom}) CHECK(is(aside.at(px, py), inside[0], inside[1], inside[2], 255, 1));
+    }
     // A glow of the upper half: half as strong at its end, and nothing far away
     const Pixels far = shot(true, 2, [&](SrContext *c) {
         const double none_of_it[] = {0};
@@ -3319,6 +3337,31 @@ static void soft_edges() {
         sr_context_set_fill_color(c, blue); sr_context_fill_rect(c, {{0, 0}, {200, 150}}); sr_context_end_layer(c);
     });
     CHECK(is(far.at(200, 100), 128, 128, 255)); CHECK(is(far.at(200, 300), 191, 191, 255, 255, 4)); CHECK(is(far.at(200, 500), 255, 255, 255));
+}
+// A faint layer with one shape and one text: both fade.
+static void faint_text() {
+    for (const bool with_line : {false, true}) {
+        SrFont *f = sr_font_create("system", 80, 700, false);
+        SrTextAttributes a = sr_text_attributes_default();
+        a.font = f; a.color = {0, 0, 0, 1};
+        SrText *t = sr_text_create();
+        sr_text_append(t, "II", 2, &a);
+        SrParagraphStyle style = sr_paragraph_style_default();
+        SrTextLayout *l = sr_text_layout_create(t, &style);
+        SrContext *c = sr_context_create_bitmap(120, 120, 1);
+        sr_context_set_fill_color(c, {1, 1, 1, 1}); sr_context_fill_rect(c, {{0, 0}, {120, 120}});
+        sr_context_set_alpha(c, .25);
+        sr_context_begin_layer(c);
+        if (with_line) sr_context_set_fill_color(c, {.2, .2, .2, .12}), sr_context_fill_rect(c, {{110, 0}, {2, 120}});
+        sr_context_draw_text(c, l, {5, 5});
+        sr_context_end_layer(c);
+        SrImage *i = sr_context_copy_image(c);
+        const Pixels p = read(i);
+        int darkest = 255;
+        for (int y = 0; y < 120; y++) for (int x = 0; x < 105; x++) darkest = std::min<int>(darkest, p.at(x, y)[0]);
+        NEAR(darkest, 191, 2);
+        sr_release(i), sr_release(c), sr_release(l), sr_release(t), sr_release(f);
+    }
 }
 static void outlined_text() {
     auto shot = [](double width, SrSize *size) {
@@ -3510,6 +3553,7 @@ static void ios_font_names() {
     check("AvenirNext-Regular", 400, false); check("HelveticaNeue", 400, false); check("HelveticaNeue-CondensedBold", 700, false);
     check("HelveticaNeue-UltraLightItalic", 100, true); check("AvenirNext-DemiBoldItalic", 600, true); check("Arial-BoldItalicMT", 700, true);
     check("TimesNewRomanPSMT", 400, false); check("ArialRoundedMTBold", 700, false); check("Menlo-Regular", 400, false);
+    check("Damascus", 400, false); check("DamascusBold", 700, false); check("HiraMinProN-W6", 600, false); check("KohinoorBangla-Semibold", 600, false);
     // Weights inside one variable font go by the names that the file gives them.
     if (SrFont *thin = sr_font_create_postscript("NotoSansCJKjp-Thin", 12)) {
         SrFont *bold = sr_font_create_postscript("NotoSansCJKjp-Bold", 12);
@@ -3919,6 +3963,64 @@ static void only_what_changed() {
     shot(1, 30, false);
     CHECK(first(1, 0) == 255);
     for (void *o : {(void *)photo, (void *)line, (void *)text, (void *)font}) sr_release(o);
+}
+// Large soft shadows count as unchanged too, or a page with one card would be drawn again as long as anything moves.
+static void shadows_that_stay() {
+    const int w = 600, h = 1400;
+    SrLayer *root = box({{0, 0}, {300, 700}}, {1, 1, 1, 1}), *cards[3];
+    for (int i = 0; i < 3; i++) {
+        cards[i] = box({{40, 30. + i * 230}, {220, 150}}, {.3 * i, .5, .8, 1}, root);
+        sr_layer_set_number(cards[i], SR_CORNER_RADIUS, 20);
+        sr_layer_set_number(cards[i], SR_SHADOW_OPACITY, .5);
+        sr_layer_set_number(cards[i], SR_SHADOW_RADIUS, 12);
+        sr_layer_set_point(cards[i], SR_SHADOW_OFFSET, 0, 8);
+    }
+    SrSurface *s = sr_surface_create(300, 700, 2), *fresh = sr_surface_create(300, 700, 2);
+    std::vector<uint8_t> memory(w * h * 4);
+    int worst = 0;
+    auto draw = [&](int number) {
+        sr_pixels_stay(memory.data(), 7);
+        CHECK(sr_surface_set_pixels(s, memory.data(), w * 4));
+        sr_surface_render_start(s, root, number, sr_rgba(1, 1, 1, 1), nullptr, nullptr);
+        sr_drawing_wait();
+    };
+    // Each change of the last card's shadow shows, and the first card isn't drawn again.
+    for (int i = 0; i < 12; i++) {
+        if (i % 4 == 1) sr_layer_set_number(cards[2], SR_SHADOW_OPACITY, .2 + i * .05);
+        if (i % 4 == 2) sr_layer_set_point(cards[2], SR_SHADOW_OFFSET, i, 8);
+        if (i % 4 == 3) sr_layer_set_number(cards[2], SR_SHADOW_RADIUS, 10 + i);
+        if (i % 4 == 0) sr_layer_set_color(cards[2], SR_SHADOW_COLOR, sr_rgba(i / 12., 0, 0, 1));
+        draw(i);
+        sr_surface_set_pixels(fresh, nullptr, 0);
+        sr_surface_render(fresh, root, i, sr_rgba(1, 1, 1, 1));
+        int64_t row = 0;
+        auto *exact = (const uint8_t *)sr_surface_pixels(fresh, &row);
+        for (int y = 0; y < h; y++) for (int x = 0; x < w * 4; x++) worst = std::max(worst, std::abs(exact[y * row + x] - memory[(size_t)(y * w * 4 + x)]));
+    }
+    CHECK(worst <= 3);
+    memory[50 * w * 4] = 9;
+    sr_layer_set_number(cards[2], SR_SHADOW_OPACITY, .9);
+    draw(20);
+    CHECK(memory[50 * w * 4] == 9);
+    // What moves in a hidden layer needs no new pictures.
+    SrLayer *inside = box({{0, 0}, {10, 10}}, {1, 0, 0, 1}, cards[1]);
+    const double from = 0, to = 1;
+    SrAnimation *blink = sr_animation_create(SR_OPACITY, 1);
+    sr_animation_add_keyframe(blink, 0, &from, 1), sr_animation_add_keyframe(blink, 1, &to, 1);
+    sr_animation_set_repeat(blink, INFINITY, false);
+    sr_layer_add_animation(inside, blink, "blink", 0);
+    auto drew = [&](double t) { sr_surface_set_pixels(fresh, nullptr, 0); return sr_surface_render(fresh, root, t, sr_rgba(1, 1, 1, 1)); };
+    drew(30);
+    CHECK(drew(30.1)); CHECK(drew(30.2));
+    sr_layer_set_number(cards[1], SR_HIDDEN, 1);
+    CHECK(drew(30.3));
+    for (double t : {30.4, 30.5, 30.6}) drew(t);
+    CHECK(!drew(30.7));
+    sr_layer_set_number(cards[1], SR_HIDDEN, 0);
+    CHECK(drew(30.8)); CHECK(drew(30.9));
+    sr_release(blink);
+    sr_pixels_stay(memory.data(), 0);
+    sr_release(s), sr_release(fresh), sr_release(root);
 }
 // Strips leave out the lines of a shape that are far from them, and begin long lines late. That may not move an edge.
 static void long_shapes() {
@@ -4870,6 +4972,49 @@ static void tilted_cards() {
     }
 }
 
+// The same card for several frames, in which it turns, shrinks and at last changes color. Its flat picture is kept, and must fit each time.
+static void tilted_cards_go_on() {
+    const int w = 900, h = 900;
+    long worst = 0;
+    for (int frame = 0; frame < 14; frame++) {
+        const double a = (-40 + frame * 6) * M_PI / 180, c = std::cos(a), s = std::sin(a), d = 1500, size = 1 - frame * 0.012;
+        const double turn[16] = {c, 0, -s, s / d, 0, 1, 0, 0, s, 0, c, -c / d, 0, 0, 0, 1};
+        SrContext *r = sr_context_create_recording_rect(sr_rect(-100, -100, 500, 500));
+        sr_context_translate(r, 150 + frame * 2, 150), sr_context_scale(r, size, size), sr_context_translate(r, -150, -150);
+        sr_context_save(r);
+        sr_context_set_view_shadow(r, {0, 6}, 12, sr_rgba(0, 0, 0, 0.5));
+        sr_context_begin_layer(r);
+        SrPath *card = sr_path_create();
+        sr_path_add_rounded_rect(card, sr_rect(20, 20, 260, 260), 30, 30);
+        sr_context_clip_path(r, card, false);
+        for (int i = 0; i < 40; i++) sr_context_set_fill_color(r, sr_rgba(frame < 11 ? i % 3 / 2.0 : 0.5, i % 4 / 3.0, i % 5 / 4.0, 1)), sr_context_fill_rect(r, sr_rect(i * 37 % 300, i * 61 % 300, 80, 60));
+        sr_context_end_layer(r);
+        sr_context_restore(r);
+        SrPicture *p = sr_context_finish_recording(r);
+        SrLayer *layer = sr_layer_create(SR_LAYER_PLAIN), *box = sr_layer_create(SR_LAYER_PLAIN);
+        const double bounds[4] = {0, 0, 300, 300}, inside[4] = {-100, -100, 500, 500}, middle[2] = {150, 150};
+        sr_layer_set(box, SR_BOUNDS, bounds, 4), sr_layer_set(layer, SR_BOUNDS, inside, 4);
+        sr_layer_set(layer, SR_POSITION, middle, 2), sr_layer_set(layer, SR_TRANSFORM, turn, 16);
+        sr_layer_set_picture(layer, p), sr_layer_insert(box, layer, -1);
+        std::vector<uint8_t> pixels[2];
+        for (int way = 0; way < 2; way++) {
+            pixels[way].resize(w * h * 4);
+            SrContext *f = way ? sr_context_create_frame_on(pixels[1].data(), w, h, w * 4, 3) : sr_context_create_bitmap_on(pixels[0].data(), w, h, w * 4, SR_PIXELS_RGBA, 3);
+            sr_context_set_fill_color(f, sr_rgba(1, 1, 0.9, 1));
+            sr_context_fill_rect(f, sr_rect(0, 0, w, h));
+            sr_layer_render(box, f, 0);
+            sr_context_flush(f);
+            sr_release(f);
+        }
+        long sum = 0, many = 0;
+        for (size_t i = 0; i < pixels[0].size(); i++) { const int e = std::abs(pixels[0][i] - pixels[1][i]); sum += e, many += e > 40; }
+        if (std::getenv("SHOW")) std::printf("card in frame %d: %.3f of 255 on average, %ld far off\n", frame, (double)sum / pixels[0].size(), many);
+        worst = std::max(worst, sum);
+        CHECK(sum < (long)pixels[0].size() && many < 12000);
+        for (void *o : {(void *)r, (void *)p, (void *)card, (void *)layer, (void *)box}) sr_release(o);
+    }
+}
+
 // The large soft shadow of a solid card, turned and straight, next to the one that is worked out from all that the card draws.
 static void coarse_shadows() {
     const int w = 1000, h = 1000;
@@ -4984,6 +5129,7 @@ int main() {
     faded_blur();
     shadow_around_solid();
     soft_edges();
+    faint_text();
     outlined_text();
     long_texts();
     far_corners();
@@ -4995,6 +5141,7 @@ int main() {
     backdrop_in_a_mask();
     drawn_later();
     only_what_changed();
+    shadows_that_stay();
     cards_that_shrink();
     reading_together();
     reading_in_round_clips();
@@ -5009,6 +5156,7 @@ int main() {
     empty_masked_layers();
     tilted_layers();
     tilted_cards();
+    tilted_cards_go_on();
     coarse_shadows();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);

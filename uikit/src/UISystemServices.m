@@ -85,7 +85,7 @@
 - (id)copyWithZone:(NSZone *)z {
   UIImageReaderConfiguration *c = [UIImageReaderConfiguration new];
   c.prefersHighDynamicRange = _prefersHighDynamicRange; c.preparesImagesForDisplay = _preparesImagesForDisplay;
-  c.preparedThumbnailSize = _preparedThumbnailSize; c.pixelsPerInch = _pixelsPerInch;
+  c.preferredThumbnailSize = _preferredThumbnailSize; c.pixelsPerInch = _pixelsPerInch;
   return c;
 }
 @end
@@ -95,7 +95,7 @@
 - (UIImage *)imageWithContentsOfFileURL:(NSURL *)u { NSData *d = [NSData dataWithContentsOfURL:u]; return d ? [self imageWithData:d] : nil; }
 - (UIImage *)imageWithData:(NSData *)d {
   UIImage *i = [UIImage imageWithData:d];
-  CGSize s = _configuration.preparedThumbnailSize;
+  CGSize s = _configuration.preferredThumbnailSize;
   return s.width > 0 && s.height > 0 ? [i imageByPreparingThumbnailOfSize:s] : i;
 }
 - (void)imageWithContentsOfFileURL:(NSURL *)u completion:(void (^)(UIImage *))done {
@@ -187,6 +187,7 @@ static id<UIKeyInput> Keys(void) { id r = UIApplication.sharedApplication.simFir
 #pragma mark Words
 @implementation UIReferenceLibraryViewController
 + (BOOL)dictionaryHasDefinitionForTerm:(NSString *)t { return NO; }
+- (instancetype)initWithCoder:(NSCoder *)c { return [super initWithCoder:c]; }
 - (instancetype)initWithTerm:(NSString *)t { if ((self = [super initWithNibName:nil bundle:nil])) self.title = t; return self; }
 - (void)viewDidLoad {
   [super viewDidLoad];

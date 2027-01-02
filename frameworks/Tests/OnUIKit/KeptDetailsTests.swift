@@ -38,6 +38,7 @@ import UIKit
 
   static func tables() throws {
     let frame: DataFrame = ["a": ["x, y", "x", "x"], "b": ["z", "y, z", "z"], "n": [1, 2, 3]]
+    same(frame.sorted(on: ColumnID("a", String.self), ColumnID("b", String.self), ColumnID("n", Int.self)).rows.map { $0["n"] as! Int }, [2, 3, 1], "sorted by three columns")
     same(frame.grouped(by: "a", "b").count, 3, "names with commas stay apart")
     let changed = frame.grouped(by: "a").mapGroups { DataFrame($0.prefix(1)) }; same(changed.ungrouped().shape.rows, 2, "changed groups come together"); same(changed.ungrouped()["n", Int.self][1], 2, "the second group")
     same(changed.counts()["a"][1] as? String, "x", "their names")

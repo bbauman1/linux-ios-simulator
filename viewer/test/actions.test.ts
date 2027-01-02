@@ -82,6 +82,13 @@ test("simulated services reach the app", async () => {
   await go("tap", { label: "Settings" });
   await go("set_location", { latitude: 51.5, longitude: -0.12 });
   assert.match(await go("open_url", { url: "groceries://item/1" }), /value="51\.5000, -0\.1200"[^]*groceries:\/\/item\/1/);
+  assert.match(await go("set_location", { heading: 90 }), /facing 90/);
+  assert.match(await go("follow_route", { points: "1,2 1.5, -2" }), /1,2,nan 1\.5,-2,nan at 1\.4/);
+  assert.match(await go("follow_route", { points: "1,2,30 1.5, -2, 40", speed: 3 }), /1,2,30 1\.5,-2,40 at 3/);
+  await assert.rejects(go("set_location", { latitude: 1 }), /together/);
+  await assert.rejects(go("follow_route", { points: "1,2" }), /two or more places/);
+  await assert.rejects(go("follow_route", {}), /either points or gpx/);
+  assert.equal((await sim.request("busy")).result, "");
   await go("set_appearance", { style: "dark" });
   assert.equal(sim.state.dark, true);
   await go("set_appearance", { style: "light" });
@@ -102,6 +109,13 @@ test("shortcuts are listed and run", async () => {
   assert.match(await go("shortcuts"), /AddItem {2}"Add Item"\n {2}say: Add to Groceries\n {2}title: String, needed/);
   assert.match(await go("shortcut", { name: "Add Item", values: { title: 2 } }), /^It says: Added "2"\nIt returns: 2\n.*application/);
   await assert.rejects(go("shortcut", { name: "Add Item" }), /needs a value for "title"/);
+});
+
+test("the lock screen's buttons reach the app", async () => {
+  assert.equal(await go("now_playing"), "Playing: Song, Singer, 1:05 of 3:10\nButtons: toggle");
+  assert.match(await go("now_playing", { command: "toggle" }), /^Paused: Song/);
+  await assert.rejects(go("now_playing", { command: "next" }), /doesn't listen to next. It listens to toggle/);
+  await assert.rejects(go("now_playing", { command: "position" }), /needs value/);
 });
 
 test("a screen that is drawn again without a change is still there for a screenshot", async () => {

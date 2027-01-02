@@ -95,6 +95,11 @@ import Foundation
     public var showsTypingBar: Bool { get { editing.showsTypingBar } set { editing.showsTypingBar = newValue } }
     /// Whether a text field has focus.
     public var isEditingText: Bool { editing.input != nil }
+    /// Whether the field that shows this keyboard has a bar of its own there, which takes the place of the app's.
+    public var outsideKeyboardHasBar: Bool {
+        get { editing.outsideHasBar.current }
+        set { if newValue != outsideKeyboardHasBar { editing.outsideHasBar.set(newValue, transaction: .current); editing.update() } }
+    }
     /// How much of the window a keyboard outside this host covers, from the bottom. The content makes room, and what
     /// the app puts above the keyboard shows there.
     public var outsideKeyboardHeight: CGFloat {
@@ -120,7 +125,7 @@ import Foundation
     /// The taps so far on gestures that need several and work next to others.
     var sideTaps: [Int: (time: Double, count: Int)] = [:]
     /// What the finger carries. See Dragging.swift.
-    var dragSession: DragSession?
+    var dragSession: Carrying?
     /// Views that are never on the screen but keep their state, such as an app's commands.
     var keptNodes: [Int: Node] = [:]
     /// The list row that has moved aside to show its buttons.
@@ -507,7 +512,7 @@ import Foundation
             return node.children.reversed().lazy.compactMap { findInMenus($0, values) }.first
         }
         let tree = update()
-        guard let found = find(in: tree) ?? findInMenus(tree, focusedValues(in: tree)), found.isEnabled else { return editsText(press) }
+        guard let found = find(in: tree) ?? findInMenus(tree, focusedValues(in: tree)), found.isEnabled else { return editsText(press) || editsItems(press, in: tree) }
         found.onTap?()
         update()
         return true
@@ -535,7 +540,7 @@ import Foundation
     }
 
     public func accessibilityElements() -> [AccessibilityElement] {
-        let all = update().accessibilityElements()
+        let all = AccessibilityElement.sorted(update().accessibilityElements())
         return AccessibilityElement.isTested ? AccessibilityElement.forTests(all) : all
     }
     /// The whole screen as the project's shared accessibility JSON describes it.
@@ -567,6 +572,13 @@ import Foundation
     @discardableResult public func longPress(_ element: AccessibilityElement?) -> Bool {
         guard let frame = element?.frame else { return false }
         return longPress(at: CGPoint(x: frame[0] + frame[2] / 2, y: frame[1] + frame[3] / 2))
+    }
+    /// Does one of the element's `actions`, as an assistive app would.
+    @discardableResult public func perform(_ action: String, on element: AccessibilityElement?) -> Bool {
+        guard let action = element?.actions.first(where: { $0.name == action }) else { return false }
+        action.perform()
+        update()
+        return true
     }
     @discardableResult public func tap(_ element: AccessibilityElement?) -> Bool {
         guard let element else { return false }

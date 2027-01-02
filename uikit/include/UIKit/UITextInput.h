@@ -163,6 +163,10 @@ UIKIT_EXTERN UITextContentType const
 @property(nonatomic) UITextStorageDirection selectionAffinity;
 /// The view that the positions' rectangles are in.
 @property(nonatomic, readonly) UIView *textInputView;
+/// The caret goes along with a finger that moves over the keyboard. Here an app calls these itself.
+- (void)beginFloatingCursorAtPoint:(CGPoint)point;
+- (void)updateFloatingCursorAtPoint:(CGPoint)point;
+- (void)endFloatingCursor;
 /// Only text views have these.
 - (UITextPlaceholder *)insertTextPlaceholderWithSize:(CGSize)size;
 - (void)removeTextPlaceholder:(UITextPlaceholder *)textPlaceholder;

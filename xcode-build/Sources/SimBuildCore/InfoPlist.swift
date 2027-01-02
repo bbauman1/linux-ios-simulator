@@ -82,10 +82,22 @@ public struct InfoPlistSpec: Codable {
                                           : scope.list("ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES"))) { $1 }
         }
 
-        settings = [:]
-        if let source, let text = readText(source) {
-            for name in Self.references(in: text) { settings[name] = scope.expand("$(\(name))") }
-        }
+        settings = Self.settings(for: source, scope)
+    }
+
+    /// An app's entitlements, if it has any. Nothing checks them here, but frameworks look up the iCloud containers and app groups in them.
+    init?(entitlementsOf target: BuildTarget) {
+        let scope = target.settings, file = scope.string("CODE_SIGN_ENTITLEMENTS")
+        guard !file.isEmpty else { return nil }
+        let path = Files.onDisk(absolute(file, relativeTo: scope.string("SRCROOT")))
+        guard Files.exists(path) else { return nil }
+        source = path; generated = [:]; build = [:]; settings = Self.settings(for: path, scope)
+    }
+
+    /// The settings that a file refers to.
+    private static func settings(for file: String?, _ scope: SettingsScope) -> [String: String] {
+        guard let file, let text = readText(file) else { return [:] }
+        return Dictionary(uniqueKeysWithValues: references(in: text).map { ($0, scope.expand("$(\($0))")) })
     }
 
     /// What Xcode's asset compiler adds to Info.plist. `others` names the icons an app can change to, or is nil for all.

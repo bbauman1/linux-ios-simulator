@@ -122,6 +122,26 @@ import Testing
             }
         }
     }
+    @Test func intervalsReadLikeRanges() {
+        let start = Date(timeIntervalSince1970: 0), end = Date(timeIntervalSince1970: 3600)
+        #expect(Text(DateInterval(start: start, end: end)) == Text(start...end))
+    }
+    /// Packages wrap both like this, which needs Apple's exact declarations.
+    private struct Wrapped: View {
+        @State var isOpen = false
+        @State var tab: Int?
+        func pushing<V: View>(_ content: some View, @ViewBuilder destination: () -> V) -> some View { content.navigationDestination(isPresented: $isOpen, destination: destination) }
+        func tabs(_ selection: Binding<Int>?) -> some View { TabView(selection: selection) { Text("First page").tabItem { Text("A") }.tag(1) } }
+        var body: some View {
+            NavigationStack { pushing(VStack { Button("Open") { isOpen = true }; tabs(nil) }) { Text("Pushed \(isOpen ? "now" : "later")") } }
+        }
+    }
+    @Test func wrappedDestinationsAndTabs() {
+        let host = phone(Wrapped())
+        #expect(host.element(label: "First page") != nil)
+        host.tap(host.control(label: "Open"))
+        #expect(host.element(label: "Pushed now") != nil)
+    }
     @Test func screensFollowState() {
         let host = phone(Pushes())
         host.tap(host.control(label: "Open"))

@@ -3,21 +3,26 @@ import SwiftUI
 
 /// What the modifiers around a chart ask for. It travels in the environment, so they also work around a group of charts.
 struct ChartOptions {
-  struct Style { var names: [_ChartValue] = [], styles: [_ChartValue: AnyShapeStyle] = [:], range: [AnyShapeStyle] = [], gradient: [Color]?, make: ((_ChartValue) -> AnyShapeStyle?)?, showsAll = false }
-  struct Symbols { var shapes: [_ChartValue: AnyShape] = [:], range: [AnyShape] = [] }
+  struct Style { var names: [_ChartValue] = [], styles: [_ChartValue: AnyShapeStyle] = [:], range: [AnyShapeStyle] = [], gradient: [Color]?, make: ((_ChartValue) -> AnyShapeStyle?)?, showsAll = false, bounds: ClosedRange<Double>?, type: ScaleType? }
+  struct Symbols { var shapes: [_ChartValue: AnyShape] = [:], range: [AnyShape] = [], names: [_ChartValue] = [], make: ((_ChartValue) -> AnyShape?)? }
+  struct Strokes { var styles: [_ChartValue: StrokeStyle] = [:], range: [StrokeStyle] = [], names: [_ChartValue] = [], make: ((_ChartValue) -> StrokeStyle?)? }
+  struct Sizes { var range: [CGFloat] = [20, 400], names: [_ChartValue] = [], make: ((_ChartValue) -> CGFloat?)?, bounds: ClosedRange<Double>?, type: ScaleType? }
   struct Title { let view: AnyView, position: AnnotationPosition, alignment: Alignment?, spacing: CGFloat? }
   enum AxisChoice { case automatic, hidden, sets([_AxisMarkSet]) }
   struct Legend { var visibility = Visibility.automatic, position = AnnotationPosition.automatic, alignment: Alignment?, spacing: CGFloat?, content: AnyView? }
-  struct Selection { let set: @MainActor (CGPoint?, ChartProxy) -> Void }
-  var x = ScaleOptions(), y = ScaleOptions(), xSets: [_AxisMarkSet]?, ySets: [_AxisMarkSet]?, hidesX = false, hidesY = false
+  /// Gets the two ends of what was chosen, which are the same for a single value.
+  struct Selection { enum Kind { case x, y, angle, xRange, yRange }; let kind: Kind, set: @MainActor ((CGPoint, CGPoint)?, ChartProxy) -> Void; var isRange: Bool { kind == .xRange || kind == .yRange } }
+  var x = ScaleOptions(), y = ScaleOptions(), z = ScaleOptions(), zSets: [_AxisMarkSet]?, hidesZ = false, zTitle: Title?, pose: Binding<Chart3DPose>?, firstPose: Chart3DPose?, projection = Chart3DCameraProjection.automatic, xSets: [_AxisMarkSet]?, ySets: [_AxisMarkSet]?, hidesX = false, hidesY = false
   /// `chartXAxis(.hidden)` hides the axis also when marks for it are given, inside or outside.
   var xAxis: AxisChoice { hidesX ? .hidden : xSets.map { .sets($0) } ?? .automatic }
+  var zAxis: AxisChoice { hidesZ ? .hidden : zSets.map { .sets($0) } ?? .automatic }
   var yAxis: AxisChoice { hidesY ? .hidden : ySets.map { .sets($0) } ?? .automatic }
   var xTitle: Title?, yTitle: Title?, legend = Legend()
-  var style = Style(), symbols = Symbols(), strokes: [_ChartValue: StrokeStyle] = [:], sizeRange: ClosedRange<CGFloat> = 20...400
+  var style = Style(), symbols = Symbols(), strokes = Strokes(), sizes = Sizes()
   var overlays: [(Alignment, (ChartProxy) -> AnyView)] = [], backgrounds: [(Alignment, (ChartProxy) -> AnyView)] = [], plotStyle: ((ChartPlotContent) -> AnyView)?
   var selections: [Selection] = [], gestures: [(ChartProxy) -> AnyGesture<Void>] = []
-  var scrolls: Axis.Set = [], visibleX: Double?, visibleY: Double?, scrollX: Binding<_ChartValue?>?
+  var scrolls: Axis.Set = [], visibleX: Double?, visibleY: Double?, scrollX: Binding<_ChartValue?>?, scrollY: Binding<_ChartValue?>?, scrollTarget: (any ChartScrollTargetBehavior)?
+  var xAxisStyle: ((ChartAxisContent) -> AnyView)?, yAxisStyle: ((ChartAxisContent) -> AnyView)?
 }
 private struct ChartOptionsKey: EnvironmentKey { static var defaultValue: ChartOptions { ChartOptions() } }
 extension EnvironmentValues { var chartOptions: ChartOptions { get { self[ChartOptionsKey.self] } set { self[ChartOptionsKey.self] = newValue } } }
@@ -95,8 +100,7 @@ extension View {
     return chartOption { $0.symbols.shapes = shapes }
   }
   public func chartSymbolScale<S: ChartSymbolShape>(range: [S]) -> some View { let range = range.map { AnyShape($0) }; return chartOption { $0.symbols.range = range } }
-  public func chartLineStyleScale<D: Plottable>(_ mapping: KeyValuePairs<D, StrokeStyle>) -> some View { let styles = Dictionary(mapping.map { ($0.key.chartValue, $0.value) }) { a, _ in a }; return chartOption { $0.strokes = styles } }
-  public func chartSymbolSizeScale(range: ClosedRange<CGFloat>) -> some View { chartOption { $0.sizeRange = range } }
+  public func chartLineStyleScale<D: Plottable>(_ mapping: KeyValuePairs<D, StrokeStyle>) -> some View { let styles = Dictionary(mapping.map { ($0.key.chartValue, $0.value) }) { a, _ in a }; return chartOption { $0.strokes.styles = styles } }
 
   // MARK: Axes, titles and the legend
 
@@ -130,13 +134,13 @@ extension View {
   public func chartBackground<V: View>(alignment: Alignment = .center, @ViewBuilder content: @escaping (ChartProxy) -> V) -> some View { chartOption { $0.backgrounds.append((alignment, { AnyView(content($0)) })) } }
   public func chartGesture<G: Gesture>(_ gesture: @escaping (ChartProxy) -> G) -> some View { chartOption { $0.gestures.append { proxy in AnyGesture(gesture(proxy).map { _ in () }) } } }
   public func chartXSelection<P: Plottable>(value: Binding<P?>) -> some View {
-    chartOption { $0.selections.append(.init { point, proxy in value.wrappedValue = point.flatMap { proxy.value(atX: min(max($0.x, 0), proxy.plotSize.width - 0.01), as: P.self) } }) }
+    chartOption { $0.selections.append(.init(kind: .x) { ends, proxy in value.wrappedValue = ends.flatMap { proxy.value(atX: proxy.inside(x: $0.0.x), as: P.self) } }) }
   }
   public func chartYSelection<P: Plottable>(value: Binding<P?>) -> some View {
-    chartOption { $0.selections.append(.init { point, proxy in value.wrappedValue = point.flatMap { proxy.value(atY: min(max($0.y, 0), proxy.plotSize.height - 0.01), as: P.self) } }) }
+    chartOption { $0.selections.append(.init(kind: .y) { ends, proxy in value.wrappedValue = ends.flatMap { proxy.value(atY: proxy.inside(y: $0.0.y), as: P.self) } }) }
   }
   public func chartAngleSelection<P: Plottable>(value: Binding<P?>) -> some View {
-    chartOption { $0.selections.append(.init { point, proxy in value.wrappedValue = point.flatMap { proxy.value(atAngle: proxy.angle(at: $0), as: P.self) } }) }
+    chartOption { $0.selections.append(.init(kind: .angle) { ends, proxy in value.wrappedValue = ends.flatMap { proxy.value(atAngle: proxy.angle(at: $0.0), as: P.self) } }) }
   }
   public func chartScrollableAxes(_ axes: Axis.Set) -> some View { chartOption { $0.scrolls = axes } }
   public func chartXVisibleDomain<P: Plottable>(length: P) -> some View where P.PrimitivePlottable: BinaryFloatingPoint { let n = length.chartValue.number; return chartOption { $0.visibleX = n } }

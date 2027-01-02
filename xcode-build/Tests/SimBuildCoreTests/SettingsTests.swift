@@ -98,8 +98,56 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(value?["path"]?.string == "../a-b/c.swift")
     }
 
+    @Test func projectsCanBeWrittenAsXML() throws {
+        let text = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <plist version="1.0"><dict><key>objectVersion</key><string>77</string><key>one</key><integer>1</integer>
+        <key>files</key><array><string>A.swift</string></array></dict></plist>
+        """
+        let value = try OpenStepPlistParser.parse(Data(text.utf8)).dictionary
+        #expect(value == ["objectVersion": .string("77"), "one": .string("1"), "files": .array([.string("A.swift")])])
+    }
+
+    @Test func namesTheWorkspaceWithMissingPackages() throws {
+        let folder = NSTemporaryDirectory() + "workspace-" + UUID().uuidString
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        func write(_ text: String, _ name: String) throws {
+            try FileManager.default.createDirectory(atPath: (folder + "/" + name).deletingLastPathComponent, withIntermediateDirectories: true)
+            try text.write(toFile: folder + "/" + name, atomically: true, encoding: .utf8)
+        }
+        try write("""
+            { objectVersion = 77; rootObject = P; objects = {
+              P = {isa = PBXProject; mainGroup = G; buildConfigurationList = L; targets = (T); };
+              G = {isa = PBXGroup; children = (); sourceTree = "<group>"; };
+              L = {isa = XCConfigurationList; buildConfigurations = (C); defaultConfigurationName = Debug; };
+              C = {isa = XCBuildConfiguration; name = Debug; buildSettings = {SDKROOT = iphoneos; PRODUCT_NAME = App; }; };
+              T = {isa = PBXNativeTarget; name = App; productType = "com.apple.product-type.application"; buildConfigurationList = L;
+                   buildPhases = (); dependencies = (); packageProductDependencies = (K); };
+              K = {isa = XCSwiftPackageProductDependency; productName = Kit; };
+            }; }
+            """, "Phone/App.xcodeproj/project.pbxproj")
+        try write("// swift-tools-version: 5.9\nimport PackageDescription\nlet package = Package(name: \"Kit\", products: [.library(name: \"Kit\", targets: [\"Kit\"])], targets: [.target(name: \"Kit\")])", "Kit/Package.swift")
+        try write("public let kit = 1", "Kit/Sources/Kit/Kit.swift")
+        try write("<Workspace><FileRef location=\"group:Kit\"/><FileRef location=\"group:Phone/App.xcodeproj\"/></Workspace>", "All.xcworkspace/contents.xcworkspacedata")
+        func messages(_ path: String) throws -> [String] {
+            try Workspace.load(folder + "/" + path, options: LoadOptions(locations: BuildLocations(root: folder + "/out"))).diagnostics.all.map(\.message)
+        }
+        let alone = try messages("Phone/App.xcodeproj")
+        #expect(alone.contains { $0.contains("needs package product 'Kit'") } && alone.contains { $0.hasSuffix("Build that instead: \(folder)/All.xcworkspace") })
+        #expect(try messages("All.xcworkspace").contains { $0.contains("Kit") } == false)
+    }
+
     @Test func malformedPropertyListSaysWhere() {
         #expect(throws: SimBuildError.self) { try OpenStepPlistParser.parse(Data("{\n a = ;\n}".utf8)) }
+    }
+
+    @Test func filesOnlyForSystemsWithObjectiveCAreKept() {
+        #expect(ToolSteps.showObjectiveC("// Name\n#if canImport(ObjectiveC)\nimport Foundation\n#if DEBUG\n#endif\nclass A {}\n#endif\n")
+            == "// Name\n#if true                 \nimport Foundation\n#if DEBUG\n#endif\nclass A {}\n#endif\n")
+        for other in ["#if canImport(ObjectiveC)\nlet a = 1\n#else\nlet a = 2\n#endif", "#if canImport(ObjectiveC)\nimport ObjectiveC\n#endif",
+                      "#if canImport(ObjectiveC)\nlet a = 1\n#endif\nlet b = 1\n#if DEBUG\n#endif", "import Foundation\n#if canImport(ObjectiveC)\n#endif"] {
+            #expect(ToolSteps.showObjectiveC(other) == nil)
+        }
     }
 
     @Test func filesWithAnUnfairLockSeeDarwin() {
@@ -109,6 +157,8 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(ToolSteps.showDarwin("import Foundation\nlet n = _dyld_image_count()") == "import MachO; import Foundation\nlet n = _dyld_image_count()")
         #expect(ToolSteps.showDarwin("import StoreKit\nlet s: UIWindowScene") == "import StoreKit; import UIKit\nlet s: UIWindowScene")
         #expect(ToolSteps.showDarwin("import StoreKit\nimport SwiftUI\nlet s: UIWindowScene") == nil)
+        // A whole file for Darwin, whose names the rest of the package uses without asking
+        #expect(ToolSteps.showDarwin("#if canImport(Darwin)\nimport Darwin\nextension timespec {}\n#endif")?.contains("canImport") == false)
         #expect(ToolSteps.showDarwin("import OSLog\nvar info = mach_task_basic_info()") == "import Darwin; import OSLog\nvar info = mach_task_basic_info()")
         let source = "import Foundation\n#if canImport(Darwin)\nlet lock = os_unfair_lock()\n#endif"
         #expect(ToolSteps.showDarwin(source) == "import Darwin; import Foundation\n#if true             \nlet lock = os_unfair_lock()\n#endif")
@@ -120,6 +170,9 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(ToolSteps.showDarwin(choice)?.contains("#if false           \nlet other") == true)
         #expect(ToolSteps.adaptForInterop("#if canImport(Darwin)\n#endif\n#if canImport(Glibc) || canImport(Musl)\n#endif") == "#if canImport(Darwin)\n#endif\n#if false            || false          \n#endif")
         #expect(ToolSteps.adaptForInterop("#if canImport(Glibc)\n#endif") == nil)
+        // Foundation brings Darwin's C library along.
+        #expect(ToolSteps.adaptForInterop("import Foundation\n#if canImport(Glibc)\n#endif") == "import Foundation\n#if false           \n#endif")
+        #expect(ToolSteps.needsRewriterWithInterop("self.init()\nself.init(size: a)") && !ToolSteps.needsRewriterWithInterop("self.init()"))
         #expect(ToolSteps.adaptForInterop("if #available(iOS 26, *) { glass() }") == "if #available(iOS 26, *), _SimIOS.runs(26, 0) { glass() }")
         #expect(ToolSteps.adaptForInterop("func a() -> some View { if #available(iOS 26, *) { return b { c } } else { return d } }") == nil)
         #expect(ToolSteps.adaptForInterop("var a: some View { if #available(iOS 26, *) { b } else { d } }")?.contains("_SimIOS.runs(26, 0) { b }") == true)
@@ -151,6 +204,19 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(ToolSteps.nameBundle("let a = text(bundle: #bundle)", hasOwn: true) == "let a = text(bundle: Foundation.Bundle.module)")
         #expect(ToolSteps.nameBundle("let a = text(bundle: #bundle)", hasOwn: false) == "let a = text(bundle: Foundation.Bundle._simOwn(#dsohandle))")
         #expect(ToolSteps.nameBundle("let bundles = 1", hasOwn: true) == nil)
+        #expect(ToolSteps.nameBindable("import SwiftUI\n@Bindable var a: A\nlet b = Bindable(a).name, c: Bindable<A>") == "import SwiftUI\n@SwiftUI.Bindable var a: A\nlet b = SwiftUI.Bindable(a).name, c: SwiftUI.Bindable<A>")
+        #expect(ToolSteps.nameBindable("import SwiftUI\n@Perception.Bindable var a: A\nlet b = Perception.Bindable(a)") == nil)
+        #expect(ToolSteps.nameBindable("@Bindable var a: A") == nil)
+        #expect(ToolSteps.nameBindable("import SwiftUI\nstruct Bindable<A> {}") == nil)
+    }
+
+    @Test func filesOfOtherSystemsAreLeftOut() {
+        let target = BuildTarget(id: "A", name: "A", kind: .application, container: "/p", settings: scope([
+            [("EXCLUDED_SOURCE_FILE_NAMES[sdk=iphonesimulator*]", "*+macOS.swift /p/Mac/*"), ("EXCLUDED_SOURCE_FILE_NAMES[sdk=macosx*]", "*+iOS.swift"),
+             ("INCLUDED_SOURCE_FILE_NAMES", "Shared.swift")]]))
+        target.sources = ["/p/Bar+macOS.swift", "/p/Bar+iOS.swift", "/p/Mac/Menu.swift", "/p/Mac/Shared.swift"].map { SourceFile(path: $0) }
+        XcodeProjectLoader.leaveOutFiles(of: target)
+        #expect(target.sources.map(\.path) == ["/p/Bar+iOS.swift", "/p/Mac/Shared.swift"])
     }
 
     @Test func platformConditionsKeepTheirLength() {
