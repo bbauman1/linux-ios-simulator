@@ -15,7 +15,7 @@ for w in "$@"; do
   if [ "$skip" ]; then skip=; continue; fi
   case $w in
     -arch|-isysroot|-target|-framework|-weak_framework|-install_name|-current_version|-compatibility_version|-syslibroot) skip=1;;
-    --target=*apple*|-m*os*-version-min=*|-mios-simulator-version-min=*|-fembed-bitcode*|-stdlib=libc++|-F*|-Wl,-search_paths_first|-Wl,-headerpad*|-Wl,-dead_strip*|-Wl,-syslibroot*|-headerpad*|-single_module|-fapplication-extension) ;;
+    --target=*apple*|-m*-version-min=*|-fembed-bitcode*|-stdlib=libc++|-F*|-Wl,-search_paths_first|-Wl,-headerpad*|-Wl,-dead_strip*|-Wl,-syslibroot*|-headerpad*|-single_module|-fapplication-extension) ;;
     -dynamiclib|-bundle) words+=(-shared);;
     *) words+=("$w");;
   esac
@@ -24,6 +24,19 @@ PATH=${PATH//$here:/}; PATH=${PATH//$(dirname "$0"):/}
 case $name in *++|*++-*) exec clang++ "${words[@]}";; *) exec clang "${words[@]}";; esac
 T
 for n in clang++ cc c++ gcc g++; do ln -sfn clang "$to/bin/$n"; ln -sfn "$to/bin/clang" "$tools/$n"; done
+
+# Files that tell CMake about Apple's compiler are left out, so that it builds for this computer.
+tool cmake <<'T'
+#!/usr/bin/env bash
+words=() here=$(dirname "$(readlink -f "$0")")
+for w in "$@"; do
+  case $w in -DCMAKE_TOOLCHAIN_FILE=*|-DCMAKE_OSX_*|-DCMAKE_SYSTEM_NAME=*|-DCMAKE_SYSTEM_PROCESSOR=*|-DCMAKE_C_COMPILER=*|-DCMAKE_CXX_COMPILER=*) ;; *) words+=("$w");; esac
+done
+own=$PATH; while p=$(PATH=$own command -v cmake) && [ "$(readlink -f "$p")" = "$(readlink -f "$0")" ]; do own=${own//$(dirname "$p"):/}; done
+# SVT-AV1's copies in apps for iOS often have the ARM parts only.
+case " ${words[*]} " in *" --build "*) ;; *) grep -qs COMPILE_C_ONLY "${words[-1]}/CMakeLists.txt" && words=(-DCOMPILE_C_ONLY=ON "${words[@]}");; esac
+CC=$here/clang CXX=$here/clang++ exec "$p" "${words[@]}"
+T
 
 tool xcode-select <<T
 #!/bin/sh

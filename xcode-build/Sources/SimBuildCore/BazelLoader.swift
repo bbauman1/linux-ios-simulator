@@ -20,7 +20,9 @@ final class BazelLoader {
 
     private let graph: BuildGraph, options: LoadOptions
     private var items: [String: Item] = [:], root = "", leftOut: [String: [String]] = [:]
-    private var output: String { options.locations.intermediates.appending(path: "bazel-out") }
+    /// Commands run in `view`, which shows the workspace, and what they make is in a folder in it.
+    private var view: String { options.locations.intermediates.appending(path: "bazel-workspace") }
+    private var output: String { view.appending(path: "bazel-out") }
 
     init(graph: BuildGraph, options: LoadOptions) { (self.graph, self.options) = (graph, options) }
 
@@ -59,12 +61,16 @@ final class BazelLoader {
         case "file": return item.path.map { [$0] } ?? []
         case "filegroup", "apple_resource_group": return ["srcs", "resources", "structured_resources"].flatMap { texts(label, $0) }.flatMap(files)
         case "output": return [made(label)]
+        case "archive": return text(label, "of").map(files) ?? []
         case "http_file": return [output.appending(path: "external/\(text(label, "name") ?? "")/\((text(label, "url") ?? "").lastPathComponent)")]
         case "swift_binary": return [output.appending(path: package(label) + "/" + (text(label, "name") ?? "tool"))]
+        case "cc_library": return archived(label).isEmpty ? [] : [output.appending(path: package(label) + "/lib\(text(label, "name") ?? "").a")]
         case "genrule": return texts(label, "outs").map { output.appending(path: package(label) + "/" + $0.drop { $0 == ":" }) }
         default: return []
         }
     }
+    /// What a library in C consists of, for a command that asks for its archive.
+    private func archived(_ label: String) -> [String] { texts(label, "srcs").filter { items[$0]?.kind == "file" }.flatMap(files).filter { [.clang, .assembly].contains(fileRole($0)) } }
     private func package(_ label: String) -> String { String(label.drop { $0 == "@" }.replacingOccurrences(of: "//", with: "/").split(separator: ":")[0].drop { $0 == "/" }) }
     private func made(_ label: String) -> String { output.appending(path: package(label) + "/" + (text(label, "file") ?? "").drop { $0 == ":" }) }
 
@@ -75,6 +81,7 @@ final class BazelLoader {
             switch items[label]?.kind {
             case "output": if let rule = text(label, "of") { found.insert(rule) }
             case "genrule", "swift_binary", "http_file": found.insert(label)
+            case "cc_library": if !archived(label).isEmpty { found.insert(archive(label)) }
             case "filegroup", "apple_resource_group": found.formUnion(makers(["srcs", "resources", "structured_resources"].flatMap { texts(label, $0) }))
             default: break
             }
@@ -178,17 +185,41 @@ final class BazelLoader {
         return [label]
     }
 
+    /// A library can be in the app and given to a command. The command's is a target of its own.
+    private func archive(_ label: String) -> String {
+        let name = label + ".a"
+        if items[name] == nil { items[name] = Item(kind: "archive", folder: items[label]?.folder ?? root, path: nil, attributes: ["name": (text(label, "name") ?? "") + ".a", "of": label]) }
+        return name
+    }
+    private func archiver(_ name: String) -> String? {
+        guard items[name]?.kind == "archive", let label = text(name, "of"), let path = files(label).first else { return nil }
+        var words: [String] = [], open = [label], seen: Set<String> = []
+        while let next = open.popLast() {
+            guard seen.insert(next).inserted, let folder = items[next]?.folder else { continue }
+            words += texts(next, "includes").flatMap { ["-I" + absolute($0, relativeTo: folder), "-I" + absolute($0, relativeTo: output.appending(path: package(next)))] } + texts(next, "defines").map { "-D" + $0 }
+            open += ["deps", "implementation_deps"].flatMap { texts(next, $0) }
+        }
+        let all = (["-O2", "-fPIC", "-w", "-I" + root] + flags(texts(label, "copts")) + words).map(shellQuote).joined(separator: " "), parts = shellQuote(path + "-parts")
+        return """
+        rm -rf \(parts) && mkdir -p \(parts) || exit 1
+        compile() { o=$(printf %s "$1" | tr / _).o; clang \(all) -c "$1" -o \(parts)/"$o"; }; export -f compile
+        printf '%s\\0' \(archived(label).map(shellQuote).joined(separator: " ")) | xargs -0 -P "$(nproc)" -I {} bash -c 'compile "$1"' _ {} || exit 1
+        rm -f \(shellQuote(path)); ar rcs \(shellQuote(path)) \(parts)/*.o
+        """
+    }
+
     /// A command that makes files. It runs where Bazel would run it, in a folder that shows the workspace.
     private func addMaker(_ label: String) -> String? {
         if graph.targets[label] != nil { return label }
-        if let script = hostTool(label) ?? download(label) { return addScript(label, script, inputs: texts(label, "srcs").flatMap(files)) }
+        if let script = hostTool(label) ?? download(label) ?? archiver(label) { return addScript(label, script, inputs: texts(label, "srcs").flatMap(files)) }
         guard items[label]?.kind == "genrule", let command = text(label, "cmd_bash") ?? text(label, "cmd") else {
             leftOut["rules that simbuild doesn't know (\(items[label]?.kind ?? "?"))", default: []].append(label); return nil
         }
         let sources = texts(label, "srcs"), outputs = files(label), inputs = (sources + texts(label, "tools")).flatMap(files), place = shown(output.appending(path: package(label)))
         func location(_ name: String) -> [String] {
             let full = name.hasPrefix("//") || name.hasPrefix("@") ? (name.contains(":") ? name : name + ":" + name.lastPathComponent) : "\(label.split(separator: ":")[0]):\(name.drop { $0 == ":" })"
-            return files(full).map(shown)
+            // Nothing else may mention one of the outputs
+            return (items[full] == nil && texts(label, "outs").contains { $0.drop { $0 == ":" } == name.drop { $0 == ":" } } ? [output.appending(path: package(label) + "/" + name.drop { $0 == ":" })] : files(full)).map(shown)
         }
         var text = "", rest = command[...]
         while let dollar = rest.firstIndex(of: "$") {
@@ -205,16 +236,21 @@ final class BazelLoader {
             case "@D": text += outputs.count == 1 ? shown(outputs[0]).deletingLastPathComponent : place
             case "RULEDIR": text += place
             case "GENDIR", "BINDIR": text += "bazel-out"
-            case "TARGET_CPU": text += command.contains("\"k8\"") ? "k8" : "ios_x86_64"  // a command that can build for Linux does, like a library of Linux
+            case "TARGET_CPU": text += command.contains("\"k8\"") ? "k8" : "ios_sim_arm64"  // A command that can build for Linux does that. Few still know the simulator of an Intel Mac.
             case "COMPILATION_MODE": text += "dbg"
             default: text += words.count == 2 ? location(words[1]).joined(separator: " ") : ""
             }
         }
         text += rest
-        // Most commands were written for a Mac. scripts/mac-tools.sh stands next to the reader.
-        let tools = output.appending(path: ".mac-tools"), maker = options.toolchain.bazelReader.last.map { $0.deletingLastPathComponent.appending(path: "mac-tools.sh") } ?? ""
-        return addScript(label, "[ -e \(shellQuote(tools))/bin/sysctl ] || bash \(shellQuote(maker)) \(shellQuote(tools)) || exit 1\nunset SDKROOT; export PATH=\(shellQuote(tools))/bin:$PATH\n" + text, inputs: inputs)
+        return addScript(label, "export PATH=\(shellQuote(macTools))/bin:$PATH\n" + text, inputs: inputs)
     }
+    /// Most commands were written for a Mac. scripts/mac-tools.sh stands next to the reader.
+    private lazy var macTools: String = {
+        let tools = view.appending(path: ".mac-tools"), maker = options.toolchain.bazelReader.last.map { $0.deletingLastPathComponent.appending(path: "mac-tools.sh") } ?? ""
+        let result = try? runProcess(["bash", maker, tools])
+        if result?.status != 0 { graph.diagnostics.warn("\(maker) could not make stand-ins for a Mac's tools: \(result?.errors.trimmed ?? "")", path: root) }
+        return tools
+    }()
     /// A file the way a command in Bazel sees it: relative to the folder that it runs in, which some commands put in front themselves.
     private func shown(_ path: String) -> String {
         if path.hasPrefix(output + "/") { return "bazel-out/" + path.dropFirst(output.count + 1) }
@@ -233,7 +269,7 @@ final class BazelLoader {
         guard items[label]?.kind == "swift_binary", let program = files(label).first else { return nil }
         let folder = program + "-parts", compiler = shellQuote(options.toolchain.hostSwiftc)
         // Macs have a module for zlib.
-        var script = "unset SDKROOT; mkdir -p \(shellQuote(folder))\n[ ! -e /usr/include/zlib.h ] || echo 'module zlib [system] { header \"/usr/include/zlib.h\" link \"z\" export * }' > \(shellQuote(folder))/module.modulemap\n", done: Set<String> = [], objects: [String] = []
+        var script = "mkdir -p \(shellQuote(folder))\n[ ! -e /usr/include/zlib.h ] || echo 'module zlib [system] { header \"/usr/include/zlib.h\" link \"z\" export * }' > \(shellQuote(folder))/module.modulemap\n", done: Set<String> = [], objects: [String] = []
         func compile(_ label: String, isProgram: Bool) {
             guard done.insert(label).inserted, isProgram || items[label]?.kind == "swift_library" else { return }
             for needed in texts(label, "deps") { compile(needed, isProgram: false) }
@@ -250,8 +286,9 @@ final class BazelLoader {
 
     private func addScript(_ label: String, _ text: String, inputs: [String]) -> String {
         let target = BuildTarget(id: label, name: self.text(label, "name") ?? label, kind: .aggregate, container: root, settings: settings(label, .aggregate, [:])), outputs = files(label)
-        let folders = Set(outputs.map(\.deletingLastPathComponent)).sorted().map(shellQuote).joined(separator: " "), view = output.appending(path: ".workspace")
-        let start = "mkdir -p \(folders) \(shellQuote(view)) && ln -sfn \(shellQuote(root))/* \(shellQuote(view))/ && ln -sfn \(shellQuote(output)) \(shellQuote(view))/bazel-out && cd \(shellQuote(view)) || exit 1\n"
+        let folders = Set(outputs.map(\.deletingLastPathComponent)).sorted().map(shellQuote).joined(separator: " ")
+        // Bazel gives a command none of the build settings that Xcode's scripts get, and makefiles react to some of their names.
+        let start = "[ \"${SIM_CLEAN:-}\" ] || { mapfile -t own < <(env | grep -iE '^[a-z_]*(proxy|ca_bundle|cert_file)='); exec env -i SIM_CLEAN=1 PATH=\"$PATH\" HOME=\"${HOME:-/tmp}\" LANG=C.UTF-8 \"${own[@]}\" /bin/bash \"$0\"; }\nmkdir -p \(folders) \(shellQuote(view)) && ln -sfn \(shellQuote(root))/* \(shellQuote(view))/ && cd \(shellQuote(view)) || exit 1\n"
         target.scripts = [ScriptPhase(name: target.name, shell: "/bin/bash", script: start + text + "\n", inputs: inputs, outputs: outputs, inputFileLists: [], outputFileLists: [], alwaysOutOfDate: false, beforeSources: true, bringsTools: true)]
         graph.add(target)
         for maker in makers(texts(label, "srcs") + texts(label, "tools")).sorted() where maker != label { if let id = addMaker(maker) { target.addDependency(id, link: false) } }

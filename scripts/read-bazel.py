@@ -89,8 +89,10 @@ class Reader:
         known.update({"__build_class__": None, "select": select, "fail": fail, "rule": rule, "native": native, "depset": lambda items=(), **_: list(items),
                       "struct": lambda **fields: type("struct", (), fields)(), "print": lambda *_, **__: None,
                       "Label": lambda text: self.label(text, package), "type": lambda value: type(value).__name__.replace("str", "string").replace("NoneType", "None")})
-        folder = self.folder((package if package.startswith("@") else "//" + package) + ":")
-        known.update({"glob": lambda *a, **k: self.glob(folder, *a, **k), "package_name": lambda: package, "repository_name": lambda: "@",
+        # A macro sees the files of the package that calls it.
+        def here(): return package if self.package is None else self.package
+        def folder(): return self.folder((here() if here().startswith("@") else "//" + here()) + ":")
+        known.update({"glob": lambda *a, **k: self.glob(folder(), *a, **k), "package_name": here, "repository_name": lambda: "@",
                       "load": None, "exports_files": lambda *_, **__: None, "package": lambda **_: None, "workspace": lambda **_: None, "licenses": lambda *_: None,
                       "existing_rule": lambda name: None, "existing_rules": dict})
         for name in ("glob", "package_name", "existing_rule", "existing_rules"): setattr(native, name, known[name])
