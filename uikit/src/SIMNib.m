@@ -262,6 +262,19 @@ static NSAttributedString *Styled(SIMNibContext *nib, NSArray *fragments) {
   return nil;
 }
 
+/// Old apps declare their outlets as instance variables, without a property.
+static BOOL SetVariable(id object, NSString *key, id value) {
+  NSString *big = [[key substringToIndex:1].uppercaseString stringByAppendingString:[key substringFromIndex:1]];
+  Ivar found = NULL;
+  for (NSString *name in @[[@"_" stringByAppendingString:key], [@"_is" stringByAppendingString:big], key, [@"is" stringByAppendingString:big]])
+    if ((found = class_getInstanceVariable(object_getClass(object), name.UTF8String))) break;
+  if (!found || (!value && *ivar_getTypeEncoding(found) != '@')) return NO;
+  // GNUstep's key-value coding knows nothing of weak variables, and the runtime only tells by its own flags (objc_ivar in libobjc2).
+  struct { const char *name, *type; int *offset; uint32_t size, flags; } *v = (void *)found;
+  if (*v->type == '@' && (v->flags & 3) == 2) object_setIvar(object, found, value);
+  else [object setValue:value forKey:key];
+  return YES;
+}
 - (void)set:(NSString *)path of:(id)object to:(id)value {
   NSRange dot = [path rangeOfString:@"."];
   if (dot.length) {
@@ -278,7 +291,7 @@ static NSAttributedString *Styled(SIMNibContext *nib, NSArray *fragments) {
     if (class_getMethodImplementation([object class], @selector(setValue:forUndefinedKey:)) !=
         class_getMethodImplementation([NSObject class], @selector(setValue:forUndefinedKey:))) {
       [object setValue:value forKey:path];
-    } else {
+    } else if (!SetVariable(object, path, value)) {
       Missing(@"%@ has no property %@", [object class], path);
     }
     return;

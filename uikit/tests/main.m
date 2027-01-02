@@ -4032,6 +4032,20 @@ static void TestParts(void) {
 }
 @end
 // What Interface Builder calls attributed text
+@interface OldOutlets : NSObject { @public UILabel *name; __weak UILabel *_other; NSInteger count; } @end
+@implementation OldOutlets @end
+static void TestOutletsInVariables(void) {
+  NSDictionary *owner = @{@"class" : @"OldOutlets", @"customClass" : @"OldOutlets", @"id" : @"o", @"outlets" : @[ @{@"property" : @"name", @"destination" : @"a"}, @{@"property" : @"other", @"destination" : @"b"} ]};
+  NSData *data = [NSJSONSerialization dataWithJSONObject:@{@"objects" : @[ owner, @{@"class" : @"UILabel", @"id" : @"a"}, @{@"class" : @"UILabel", @"id" : @"b"} ]} options:0 error:NULL];
+  OldOutlets *o; __weak UILabel *first;
+  @autoreleasepool {
+    NSArray *made = [[UINib nibWithData:data bundle:nil] instantiateWithOwner:nil options:nil];
+    CHECK(made.count == 3);
+    o = made.firstObject; first = made[1];
+    CHECK([o isKindOfClass:OldOutlets.class] && o->name == made[1] && o->_other == made[2]);
+  }
+  CHECK(first && o->name == first && !o->_other);  // one is kept, and the weak one isn't
+}
 static void TestStyledTextInNibs(void) {
   NSDictionary *text = @{@"attributedString" : @[
     @{@"string" : @"Big ", @"NSFont" : @{@"font" : @{@"type" : @"boldSystem", @"size" : @20}}, @"NSParagraphStyle" : @{@"paragraphStyle" : @{@"alignment" : @2, @"lineSpacing" : @3}}},
@@ -4242,7 +4256,7 @@ static void TestLinks(void) {
     TestFirstLayout(); TestTabDuringPop(); TestLinksAndShaking();
   TestParts();
     TestBarThatChangesInLayout();
-  TestStyledTextInNibs();
+  TestOutletsInVariables(); TestStyledTextInNibs();
   TestChatFeedback(); TestLooseWindows(); TestEarlyBarLook();
     TestRefilling();
     TestBackTitles();
