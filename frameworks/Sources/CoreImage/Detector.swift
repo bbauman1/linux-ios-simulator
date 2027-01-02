@@ -25,7 +25,7 @@ public final class CIFaceFeature: CIFeature, @unchecked Sendable {
   /// Degrees, counterclockwise
   public let faceAngle: Float
   /// Smiles and closed eyes are not recognized here.
-  public var hasSmile: Bool { false }; public var leftEyeClosed: Bool { false }
+  public var hasSmile: Bool { false }; public var leftEyeClosed: Bool { false }; public var rightEyeClosed: Bool { false }
   init(_ f: _Face, _ place: CGAffineTransform) {
     hasLeftEyePosition = true; hasRightEyePosition = true; hasMouthPosition = true; hasFaceAngle = true
     leftEyePosition = f.leftEye.applying(place); rightEyePosition = f.rightEye.applying(place)

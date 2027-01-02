@@ -7,6 +7,14 @@ CIBlendKernel
  init(source:) kernelWithString:
 CIColor
  black blackColor
+ white whiteColor
+ clear clearColor
+ gray grayColor
+ green greenColor
+ blue blueColor
+ yellow yellowColor
+ cyan cyanColor
+ magenta magentaColor
  init(cgColor:) initWithCGColor:
  init(red:green:blue:alpha:) initWithRed:green:blue:alpha:
  red redColor
@@ -47,6 +55,7 @@ CIContext
  pngRepresentation(of:format:colorSpace:options:) PNGRepresentationOfImage:format:colorSpace:options:
  prepareRender(_:from:to:at:) prepareRender:fromRect:toDestination:atPoint:error:
  render(_:to:) render:toCVPixelBuffer:
+ render(_:to:bounds:colorSpace:) render:toCVPixelBuffer:bounds:colorSpace:
  render(_:to:bounds:colorSpace:) render:toIOSurface:bounds:colorSpace:
  render(_:to:commandBuffer:bounds:colorSpace:) render:toMTLTexture:commandBuffer:bounds:colorSpace:
  render(_:toBitmap:rowBytes:bounds:format:colorSpace:) render:toBitmap:rowBytes:bounds:format:colorSpace:
@@ -375,6 +384,15 @@ CIImage
  applyingGaussianBlur(sigma:) imageByApplyingGaussianBlurWithSigma:
  autoAdjustmentFilters(options:) autoAdjustmentFiltersWithOptions:
  black blackImage
+ white whiteImage
+ clear clearImage
+ gray grayImage
+ red redImage
+ green greenImage
+ blue blueImage
+ cyan cyanImage
+ magenta magentaImage
+ yellow yellowImage
  cgImage CGImage
  clamped(to:) imageByClampingToRect:
  clampedToExtent() imageByClampingToExtent
@@ -554,6 +572,8 @@ CIRenderDestination
  init(pixelBuffer:) initWithPixelBuffer:
  init(width:height:pixelFormat:commandBuffer:mtlTextureProvider:) initWithWidth:height:pixelFormat:commandBuffer:mtlTextureProvider:
  isClamped clamped
+ isDithered dithered
+ isFlipped flipped
 CIRenderTask
  waitUntilCompleted() waitUntilCompletedAndReturnError:
 CISampler

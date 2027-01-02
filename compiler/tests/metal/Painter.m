@@ -64,8 +64,24 @@
   CFRelease(texture); CFRelease(cache); CFRelease(pixels);
   return byte[1];
 }
+- (CVPixelBufferRef)invert:(CVPixelBufferRef)pixels {
+  CIFilter *filter = [CIFilter filterWithName:@"CIColorInvert"]; [filter setValue:[CIImage imageWithCVPixelBuffer:pixels] forKey:kCIInputImageKey];
+  NSDictionary *like = @{(id)kCVPixelBufferWidthKey: @(CVPixelBufferGetWidth(pixels)), (id)kCVPixelBufferHeightKey: @(CVPixelBufferGetHeight(pixels)),
+    (id)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_32BGRA), (id)kCVPixelBufferIOSurfacePropertiesKey: @{}};
+  CVPixelBufferPoolRef pool = NULL; CVPixelBufferRef out = NULL;
+  if (CVPixelBufferPoolCreate(kCFAllocatorDefault, NULL, (__bridge CFDictionaryRef)like, &pool) || CVPixelBufferPoolCreatePixelBuffer(NULL, pool, &out)) return NULL;
+  CVPixelBufferPoolFlush(pool, kCVPixelBufferPoolFlushExcessBuffers); CVPixelBufferPoolRelease(pool);
+  CIContext *context = [CIContext contextWithMTLDevice:_device options:@{kCIContextWorkingColorSpace: NSNull.null}];
+  [context render:filter.outputImage toCVPixelBuffer:out];
+  CVBufferSetAttachment(out, CFSTR("by"), CFSTR("Objective-C"), kCVAttachmentMode_ShouldPropagate);
+  return CVPixelBufferGetIOSurface(out) ? out : NULL;
+}
+- (size_t)widthOf:(CVPixelBufferRef)pixels { return pixels ? CVPixelBufferGetWidth(pixels) : 0; }
 - (void)drawInMTKView:(MTKView *)view { _drawn++; }
 - (void)mtkView:(MTKView *)view drawableSizeWillChange:(CGSize)size {}
+@end
+@implementation PaintFilter
+- (CIImage *)outputImage { return [self.inputImage imageByApplyingFilter:@"CIColorControls" withInputParameters:@{kCIInputSaturationKey: self.inputAmount ?: @1}]; }
 @end
 @implementation PaintView
 - (void)drawRect:(CGRect)rect { _painted++; [super drawRect:rect]; }

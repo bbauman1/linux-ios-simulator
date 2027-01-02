@@ -20,6 +20,12 @@ typedef NS_ENUM(NSUInteger, MTLCommandBufferError) {
   MTLCommandBufferErrorNotPermitted = 7, MTLCommandBufferErrorOutOfMemory = 8, MTLCommandBufferErrorInvalidResource = 9, MTLCommandBufferErrorMemoryless = 10,
   MTLCommandBufferErrorDeviceRemoved = 11, MTLCommandBufferErrorStackOverflow = 12,
 };
+// Option sets' names for nothing, which Swift writes as []
+#define MTLColorWriteMaskNone ((MTLColorWriteMask)0)
+#define MTLPipelineOptionNone ((MTLPipelineOption)0)
+#define MTLResourceCPUCacheModeDefaultCache ((MTLResourceOptions)0)
+#define MTL_EXTERN FOUNDATION_EXPORT
+#define MTL_INLINE static inline __attribute__((always_inline))
 #define MTLBufferLayoutStrideDynamic NSUIntegerMax
 #define MTLAttributeStrideStatic NSUIntegerMax
 NS_ASSUME_NONNULL_END

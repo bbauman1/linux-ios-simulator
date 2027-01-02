@@ -24,6 +24,10 @@ def prepare(n, text):
         text = re.sub(rf'^(public (?:final )?class {c}: )(?!NSObject)(?:Hashable, )?', r'\1NSObject, ', text, flags=re.M)
     if n == 'CoreVideo':
         text = re.sub(r'^  public static func == \(a: CVBuffer.*\n  public func hash\(into.*\n', '', text, flags=re.M)
+    if n == 'CoreImage':   # An app's own filter keeps its inputs in properties.
+        own = 'recipe == nil && key.first.map { responds(to: Selector(%s)) } == true'
+        text = text.replace('forKey key: String) { values[key] = value }', 'forKey key: String) { if ' + own % '"set" + $0.uppercased() + key.dropFirst() + ":"' + ' { super.setValue(value, forKey: key) } else { values[key] = value } }')
+        text = text.replace('key == kCIOutputImageKey ? outputImage : values[key] }', 'key == kCIOutputImageKey ? outputImage : ' + own % '"\\($0)" + key.dropFirst()' + ' ? super.value(forKey: key) : values[key] }')
     return text
 
 def functions(n, files, plain):

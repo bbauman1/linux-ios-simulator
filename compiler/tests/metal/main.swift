@@ -1,6 +1,8 @@
 // Swift and an Objective-C library work with the same Metal objects, in both directions.
 import MetalKit
 import Painter
+import CoreImage
+import CoreVideo
 MainActor.assumeIsolated {
   let device = MTLCreateSystemDefaultDevice()!, painter = Painter(device: device)
   precondition(painter.device === device)
@@ -39,4 +41,19 @@ MainActor.assumeIsolated {
   precondition(loaded?.width == 4 && [.rgba8Unorm, .bgra8Unorm].contains(loaded!.pixelFormat))
   precondition(painter.byteThroughTextureCache() == 77)
   print("ok Textures from pictures and pixel buffers")
+
+  var pixels: CVPixelBuffer?; precondition(CVPixelBufferCreate(nil, 6, 4, kCVPixelFormatType_32BGRA, nil, &pixels) == 0)
+  weak var held: CVPixelBuffer?
+  do {
+    let whole = CIContext(options: [.workingColorSpace: NSNull()]); whole.render(CIImage(color: CIColor(red: 1, green: 0, blue: 0)).cropped(to: CGRect(x: 0, y: 0, width: 6, height: 4)), to: pixels!)
+    let turned = painter.invert(pixels!)!; held = turned
+    CVPixelBufferLockBaseAddress(turned, .readOnly); let p = CVPixelBufferGetBaseAddress(turned)!.assumingMemoryBound(to: UInt8.self)
+    precondition(p[0] == 255 && p[1] == 255 && p[2] == 0 && p[3] == 255, "\(p[0]) \(p[1]) \(p[2]) \(p[3])"); CVPixelBufferUnlockBaseAddress(turned, .readOnly)
+    precondition(painter.width(of: turned) == 6 && painter.width(of: nil) == 0 && "\(CVBufferCopyAttachment(turned, "by" as CFString, nil)!)" == "Objective-C")
+    let gray = PaintFilter(); gray.setValue(CIImage(cvPixelBuffer: pixels!), forKey: kCIInputImageKey); gray.inputAmount = 0
+    whole.render(gray.outputImage!, to: pixels!); CVPixelBufferLockBaseAddress(pixels!, .readOnly); let g = CVPixelBufferGetBaseAddress(pixels!)!.assumingMemoryBound(to: UInt8.self)
+    precondition(g[0] == g[1] && g[1] == g[2] && g[0] > 10 && g[0] < 200, "\(g[0]) \(g[1]) \(g[2])")
+  }
+  precondition(held == nil)
+  print("ok Pixel buffers and Core Image's filters")
 }

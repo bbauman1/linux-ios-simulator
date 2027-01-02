@@ -227,7 +227,10 @@ class Shared:
 
     # MARK: What Objective-C can express
     inside = ''
-    def object(s, t): t = re.sub(r'^any ', '', t.strip().strip('()') if not t.strip().startswith('(any') else t.strip()[1:-1]); t = s.aliases.get(t, t); return t in OBJECTS or t in s.words or f'{s.inside}{t}' in s.words or t in s.protocols and s.protocols[t].public or t in s.classes and s.classes[t].public
+    def object(s, t):
+        if ' & ' in t and (m := re.fullmatch(r'\(?any (.*?)\)?', t.strip())): return all(s.object('any ' + p) for p in m[1].split(' & '))
+        t = re.sub(r'^any ', '', t.strip().strip('()') if not t.strip().startswith('(any') else t.strip()[1:-1]); t = s.aliases.get(t, t)
+        return t in OBJECTS or t in s.words or f'{s.inside}{t}' in s.words or t in s.protocols and s.protocols[t].public or t in s.classes and s.classes[t].public
     def fits(s, t):
         t = re.sub(r'@(escaping|Sendable|autoclosure)\s+|\binout |\bSwift\.', '', t.strip()).strip(); t = s.aliases.get(t, t); t = re.sub(r'^@Sendable |\bSwift\.', '', t)
         if t in ('', 'Void', '()') or t in NUMBERS or t in VALUES or t in POINTERS or t in s.plain: return True
@@ -291,7 +294,7 @@ class Shared:
         for p in s.protocols[name].parents if out else []: out += s.above(p)
         return out
     def write(s):
-        s.extras, s.hidden, s.more = {}, {}, {}   # for each protocol: shims, what stays Swift's, and defaults that Objective-C sees too
+        s.extras, s.hidden, s.more, s.used = {}, {}, {}, {}   # for each protocol: shims, what stays Swift's, and defaults that Objective-C sees too
         for d in s.all:
             if d.kind == 'protocol' and d.public or d.kind == 'extension' and d.name in s.protocols and s.protocols[d.name].public and not d.where:
                 for m in d.members:
@@ -311,6 +314,8 @@ class Shared:
             return d.lead + (f'extension {d.name}{": " + ", ".join(conform) if conform else ""} {{\n' + '\n'.join(m.text.strip('\n') for m in rest) + '\n}' if rest or conform else '')
         if d.kind == 'protocol' and d.public: return s.protocol(d)
         if d.kind == 'class': return s.kind(d)
+        if d.kind == 'extension' and d.name in s.classes and s.classes[d.name].public and not d.where:
+            shims = []; text = s.renamed(d, d.text, shims); return text + (f'\nextension {d.name} {{\n' + '\n'.join(shims) + '\n}' if shims else '')
         if d.kind == 'extension' and d.name in s.hidden:   # What a protocol gives to all, for what stays Swift's
             mine = [m for m in d.members if any(m.key == h.key and [p[2] for p in m.params] == [p[2] for p in h.params] and m.isasync == h.isasync for h in s.hidden[d.name])]
             if mine:
@@ -342,6 +347,36 @@ class Shared:
     def line(s, d):
         """The names of the classes above this one."""
         p = next((p for p in d.parents if p in s.classes), None); return [p] + s.line(s.classes[p]) if p else []
+    def renamed(s, d, text, shims):
+        """text, in which the members of a class or of an extension have their Objective-C names. What those need beside them goes to shims."""
+        s.inside = d.name; used = s.used.setdefault(d.name, set()); vars = {m.name for m in d.members if m.kind == 'var'}
+        for m in d.members:
+            n = re.match(r'(\w+)', m.code.split('struct ', 1)[-1]) if m.kind == 'struct' else None
+            if n and d.name + n[1] in s.words: text = text.replace(m.text, f'\n  public typealias {n[1]} = {d.name}{n[1]}', 1); continue
+            # Setters that only the Objective-C runtime looks for. The properties have them here.
+            if m.kind == 'func' and '@objc' in m.attributes and m.name[:3] == 'set' and m.name[3:4].lower() + m.name[4:] in vars | {'paused'}: text = text.replace(m.text, '', 1); continue
+            # The property's own setter does the same. What only the module sees can have a name like another method's.
+            if m.kind == 'func' and '@objc' not in m.text and 'override' not in m.modifiers and (m.shown and m.name[:3] == 'set' and m.name[3:4].lower() + m.name[4:] in vars and [p[0] for p in m.params] == ['_'] or not m.shown and 'private' not in m.modifiers):
+                text = text.replace(m.text, m.text[:m.at] + '@nonobjc ' + m.text[m.at:], 1); continue
+            if m.kind == 'init' and not m.shown and not {'override', 'required'} & set(m.modifiers): text = text.replace(m.text, m.text[:m.at] + '@nonobjc ' + m.text[m.at:], 1)
+            if not m.shown or m.kind not in ('func', 'var', 'let', 'init') or 'override' in m.modifiers or '@_implements' in m.text: continue
+            n = s.selector(d.name, m)
+            if m.kind == 'init' and m.params and not n: n = 'initWith' + m.params[0][0].upper() + ':' * len(m.params)
+            if n and m.kind in ('func', 'init') and s.keeps(d.name, m):
+                if n.lower() in used: text = text.replace(m.text, m.text[:m.at] + '@nonobjc ' + m.text[m.at:], 1); continue
+                used.add(n.lower())
+            n = s.selector(d.name, m)
+            if s.keeps(d.name, m) or m.kind in ('var', 'let') and not m.type:
+                if n and n != m.name and not (m.kind in ('var', 'let') and m.several):
+                    text = text.replace(m.text, m.text[:m.at] + f'@objc({n}) ' + m.text[m.at:], 1)
+                    if m.kind in ('var', 'let') and re.match(r'(is|are)[A-Z]', m.name): shims.append(f'  @objc({m.name}) public {"class " if {"class", "static"} & set(m.modifiers) else ""}var _objc_{m.name}: Bool {{ {m.name} }}')
+                elif n and n != m.name: s.left.append(f'{d.name}.{m.key}')
+            else:
+                x = s.shim(d.name, m, ('Self.' if {'class', 'static'} & set(m.modifiers) else 'self.') + m.name)
+                if x and not {'class', 'static'} & set(m.modifiers): shims.append('  ' + x[0].replace(') ', ') public ', 1) + f' {{ {x[1][0]} }}')
+                else: s.left.append(f'{d.name}.{m.key}')
+                if m.kind != 'init' and (n or m.isasync or m.key == 'zone' or m.name.startswith('_')): text = text.replace(m.text, m.text[:m.at] + '@nonobjc ' + m.text[m.at:], 1)
+        return text
     def kind(s, d):
         mine = [p for q in d.parents for p in s.above(q)]; parent = next((p for p in d.parents if p in s.classes), None); before = set(); text = d.text
         while parent: before |= {p for q in s.classes[parent].parents for p in s.above(q)}; parent = next((p for p in s.classes[parent].parents if p in s.classes), None)
@@ -362,32 +397,6 @@ class Shared:
             p = next((p for p in dict.fromkeys(below) if any(m.key == x.key and x not in s.hidden.get(p, []) for x in s.protocols[p].members if x.kind)), None) if m.kind in ('func', 'var', 'let') and '@objc' not in m.text else None
             if p: text = text.replace(m.text, m.text[:m.at] + s.attribute(p, m) + ' ' + m.text[m.at:], 1)
         if d.public:
-            s.inside = d.name; used = set(); vars = {m.name for m in d.members if m.kind == 'var'}
-            for m in d.members:
-                n = re.match(r'(\w+)', m.code.split('struct ', 1)[-1]) if m.kind == 'struct' else None
-                if n and d.name + n[1] in s.words: text = text.replace(m.text, f'\n  public typealias {n[1]} = {d.name}{n[1]}', 1); continue
-                # Setters that only the Objective-C runtime looks for. The properties have them here.
-                if m.kind == 'func' and '@objc' in m.attributes and m.name[:3] == 'set' and m.name[3:4].lower() + m.name[4:] in vars | {'paused'}: text = text.replace(m.text, '', 1); continue
-                # The property's own setter does the same. What only the module sees can have a name like another method's.
-                if m.kind == 'func' and '@objc' not in m.text and 'override' not in m.modifiers and (m.shown and m.name[:3] == 'set' and m.name[3:4].lower() + m.name[4:] in vars and [p[0] for p in m.params] == ['_'] or not m.shown and 'private' not in m.modifiers):
-                    text = text.replace(m.text, m.text[:m.at] + '@nonobjc ' + m.text[m.at:], 1); continue
-                if m.kind == 'init' and not m.shown and not {'override', 'required'} & set(m.modifiers): text = text.replace(m.text, m.text[:m.at] + '@nonobjc ' + m.text[m.at:], 1)
-                if not m.shown or m.kind not in ('func', 'var', 'let', 'init') or 'override' in m.modifiers: continue
-                n = s.selector(d.name, m)
-                if m.kind == 'init' and m.params and not n: n = 'initWith' + m.params[0][0].upper() + ':' * len(m.params)
-                if n and m.kind in ('func', 'init') and s.keeps(d.name, m):
-                    if n.lower() in used: text = text.replace(m.text, m.text[:m.at] + '@nonobjc ' + m.text[m.at:], 1); continue
-                    used.add(n.lower())
-                n = s.selector(d.name, m)
-                if s.keeps(d.name, m) or m.kind in ('var', 'let') and not m.type:
-                    if n and n != m.name and not (m.kind in ('var', 'let') and m.several):
-                        text = text.replace(m.text, m.text[:m.at] + f'@objc({n}) ' + m.text[m.at:], 1)
-                        if m.kind in ('var', 'let') and re.match(r'(is|are)[A-Z]', m.name): shims.append(f'  @objc({m.name}) public {"class " if {"class", "static"} & set(m.modifiers) else ""}var _objc_{m.name}: Bool {{ {m.name} }}')
-                    elif n and n != m.name: s.left.append(f'{d.name}.{m.key}')
-                else:
-                    x = s.shim(d.name, m, ('Self.' if {'class', 'static'} & set(m.modifiers) else 'self.') + m.name)
-                    if x and not {'class', 'static'} & set(m.modifiers): shims.append('  ' + x[0].replace(') ', ') public ', 1) + f' {{ {x[1][0]} }}')
-                    else: s.left.append(f'{d.name}.{m.key}')
-                    if m.kind != 'init' and (n or m.isasync or m.key == 'zone' or m.name.startswith('_')): text = text.replace(m.text, m.text[:m.at] + '@nonobjc ' + m.text[m.at:], 1)
+            text = s.renamed(d, text, shims)
             text = text.replace(d.head.strip()[:20], f'@objc({d.name}) @objcMembers ' + d.head.strip()[:20], 1)
         return text + (f'\nextension {d.name} {{\n' + '\n'.join(shims) + '\n}' if shims else '')
