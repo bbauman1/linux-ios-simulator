@@ -114,38 +114,6 @@ static BOOL WriteList(id list, NSURL *url, NSError **error) {
 }
 @end
 
-@interface SIMConditionalExpression : NSExpression { @public NSPredicate *_test; NSExpression *_yes, *_no; } @end
-@interface NSPredicate (GNUstep) - (NSPredicate *)predicateWithSubstitutionVariables:(NSDictionary *)variables; @end
-@interface NSExpression (GNUstep) - (NSExpression *)_expressionWithSubstitutionVariables:(NSDictionary *)variables; @end
-@implementation SIMConditionalExpression
-- (NSPredicate *)predicate { return _test; }
-- (NSExpression *)trueExpression { return _yes; }
-- (NSExpression *)falseExpression { return _no; }
-- (id)expressionValueWithObject:(id)object context:(NSMutableDictionary *)context {
-  return [[_test evaluateWithObject:object substitutionVariables:context] ? _yes : _no expressionValueWithObject:object context:context];
-}
-- (NSExpression *)_expressionWithSubstitutionVariables:(NSDictionary *)v {
-  return [NSExpression expressionForConditional:[_test predicateWithSubstitutionVariables:v] trueExpression:[_yes _expressionWithSubstitutionVariables:v]
-                                falseExpression:[_no _expressionWithSubstitutionVariables:v]];
-}
-- (NSString *)description { return [NSString stringWithFormat:@"TERNARY(%@, %@, %@)", _test, _yes, _no]; }
-- (id)copyWithZone:(NSZone *)zone { return self; }
-- (BOOL)isEqual:(id)other {
-  SIMConditionalExpression *o = other;
-  return o == self || ([o isKindOfClass:SIMConditionalExpression.class] && [o->_test isEqual:_test] && [o->_yes isEqual:_yes] && [o->_no isEqual:_no]);
-}
-- (NSUInteger)hash { return _test.hash ^ _yes.hash; }
-@end
-@implementation NSExpression (AppleConditional)
-+ (NSExpression *)expressionForConditional:(NSPredicate *)test trueExpression:(NSExpression *)yes falseExpression:(NSExpression *)no {
-  SIMConditionalExpression *e = [[SIMConditionalExpression alloc] initWithExpressionType:NSConditionalExpressionType];
-  e->_test = test; e->_yes = yes; e->_no = no;
-  return e;
-}
-- (NSExpression *)trueExpression { [NSException raise:NSInvalidArgumentException format:@"%@ isn't a conditional expression", self]; return nil; }
-- (NSExpression *)falseExpression { return self.trueExpression; }
-@end
-
 static char patternKey, optionsKey;
 @implementation NSRegularExpression (AppleIvars)
 - (NSString *)sim_pattern { return objc_getAssociatedObject(self, &patternKey) ?: self.pattern; }

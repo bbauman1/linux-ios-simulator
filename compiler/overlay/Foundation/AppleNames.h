@@ -354,11 +354,6 @@ NS_ASSUME_NONNULL_BEGIN
 - (BOOL)getBytes:(nullable void *)buffer maxLength:(NSUInteger)most usedLength:(nullable NSUInteger *)used encoding:(NSStringEncoding)encoding options:(NSStringEncodingConversionOptions)options
            range:(NSRange)range remainingRange:(nullable NSRangePointer)leftover;
 @end
-/// `TERNARY(predicate, one, other)`
-@interface NSExpression (AppleConditional)
-+ (NSExpression *)expressionForConditional:(NSPredicate *)predicate trueExpression:(NSExpression *)trueExpression falseExpression:(NSExpression *)falseExpression;
-@property(readonly, copy) NSExpression *trueExpression, *falseExpression;
-@end
 NS_ASSUME_NONNULL_END
 #ifdef SIM_REGULAR_EXPRESSION_IVARS
 // Apple's class has two instance variables that subclasses and categories may use. These make the expression again when they are set.
