@@ -192,7 +192,9 @@
    "title": "Apple's packages are in the checks, and Core Foundation takes raw pointers",
    "body": "Apps that use Apple's swift-http-types broke without a check noticing. Two things:\n\n- `scripts/packages-app` is a small app that uses swift-http-types, swift-collections, swift-algorithms, swift-async-algorithms and swift-log, at fixed versions, and shows whether each one works. It is in the list of apps that are built and opened before each release, and in the quick check before each merge (about 30 s). It fails with main as it was at 33f808cec and passes with the repair from rendering/engine, which is part of this branch, in case this one lands first.\n- C functions accept raw pointers where they want bytes. Swift allows that only for functions imported from C, and our Core Foundation functions are written in Swift. Version 1.3 of swift-http-types counts on it. The 26 functions concerned stand in `RawBytes.swift` once more with raw pointers, and `RawBytesTests` tries them.\n- A merge test that is started from a shell with SIMFRAMEWORKS_DIR or the like used the libraries of that other build. That hid faults, or made the test fail when that build changed. Settings whose names start with SIM no longer reach the test.",
    "since": 1798895823.3236172,
-   "hurry": false
+   "hurry": false,
+   "ok": "ea7be173018de2a88231a51e407cfe3d2bf389d3",
+   "on": "642ca6adfc9419234a0f8b0dfd3084ca1c0bc867"
   },
   {
    "pr": 1000430,
@@ -251,8 +253,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798897125.6411695,
-  "beat": 1798897125.64117
+  "since": 1798897128.3304482,
+  "beat": 1798897128.3304482
  },
  "limit": 8,
  "runs": [
@@ -273,18 +275,6 @@
    ],
    "since": 1798895797.5670958,
    "beat": 1798897117.435241
-  },
-  {
-   "by": "ab85d9dd",
-   "kind": "check",
-   "prs": [
-    1000429
-   ],
-   "shas": [
-    "ea7be173018de2a88231a51e407cfe3d2bf389d3"
-   ],
-   "since": 1798895828.1096199,
-   "beat": 1798897030.962063
   },
   {
    "by": "2590b89e",
