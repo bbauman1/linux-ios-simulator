@@ -574,7 +574,7 @@ open class AVAssetExportSession: _AVObject, @unchecked Sendable {
         let w = CVPixelBufferGetWidth(b), h = CVPixelBufferGetHeight(b)
         if encoder == nil {
           var ends: [Int32] = [0, 0]
-          guard socketpair(AF_UNIX, Int32(SOCK_STREAM.rawValue | SOCK_CLOEXEC.rawValue), 0, &ends) == 0 else { throw AVError(.exportFailed) }
+          guard socketpair(AF_UNIX, Int32(SOCK_STREAM.rawValue) | Int32(SOCK_CLOEXEC.rawValue), 0, &ends) == 0 else { throw AVError(.exportFailed) }
           pipe = ends[0]
           var size = CGSize(width: w, height: h)
           if let s = Self.sizes.first(where: { $0.0 == presetName }) { let tall = h > w; size = CGSize(width: tall ? s.2 : s.1, height: tall ? s.1 : s.2) }
