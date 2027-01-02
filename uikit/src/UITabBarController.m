@@ -1143,9 +1143,10 @@ UIView *SIMViewOfTab(id tab) {
     _padGlass = [[SIMGlassView alloc] initWithKind:SR_GLASS_REGULAR];
     _padRoom = [UIView new];
     [SIMOverridesOf(_padRoom, YES) simSetValue:@(UITabAccessoryEnvironmentRegular) forTrait:@"tabAccessoryEnvironment"];
-    [self.view insertSubview:_padGlass aboveSubview:_container];
-    [self.view insertSubview:_padRoom aboveSubview:_padGlass];
   }
+  // The shade beside a sidebar doesn't dim it.
+  [self.view insertSubview:_padGlass aboveSubview:_shade ?: _container];
+  [self.view insertSubview:_padRoom aboveSubview:_padGlass];
   if (v.superview != _padRoom) { for (UIView *s in _padRoom.subviews) [s removeFromSuperview]; [_padRoom addSubview:v]; }
   [self simPlaceAccessory];
 }
