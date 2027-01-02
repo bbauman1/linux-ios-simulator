@@ -114,14 +114,6 @@
    "since": 1798874573.875028
   },
   {
-   "pr": 1000347,
-   "branch": "frameworks/system-modules",
-   "sha": "2d618f5d1a1f0c13749646f191cfa464308bc723",
-   "title": "Core ML runs real models, an app's own Core Image kernels, and more of Apple's system frameworks",
-   "body": "Core ML runs real models, and more of Apple's system frameworks, found by building open source projects that use them.\n\n- **Core ML**: neural networks and ML Programs (about 170 operations, compressed weights, states, several functions) run on the processor, next to the trees, regressions and pipelines that ran before. YOLO26n takes about 0.08 seconds for a picture. Models learn on the device with `MLUpdateTask`. An app's own layers (`MLCustomLayer`, also those that work only with Metal) and models (`MLCustomModel`) run, and `MLModelStructure` and `MLComputePlan` tell what a model is made of.\n- **Core Image**: an app's own kernels run, written in Metal (`[[stitchable]]` or `extern \"C\"`, from a `.ci.metallib` or the app's library) or in the older kernel language: color, warp, general and blend kernels, samplers, accumulators and processors that work in tiles. They are compiled to code that handles eight pixels at a time. Categories, names, defaults and slider ranges of the filters are those of Apple's simulator.\n- **Vision**: requests with an app's own models. Turned photos of 20 megapixels take 0.06 to 0.2 seconds instead of up to 30.\n- **simbuild**: classes generated for models that learn (`\u2026TrainingInput`); Vapor and its packages build inside an app; imports inside `#if` get the modules they need; older versions of The Composable Architecture build.\n- **UIKit**: pictures that UIKit draws have blue first, as at Apple, so apps that read their bytes get the right colors. An app whose scene manifest lists no configurations gets its window from its storyboard.\n- **Core Media with the Objective-C compiler**: `CMTime` and `CMTimeRange` are C structures, so `@objc` methods can take them.\n- **Darwin**: statistics of the processors together and one by one, of the app's threads, and `vm_allocate`/`vm_deallocate`. The network's first connection goes by a phone's name for Wi-Fi, `en0`.\n- **App Intents**: the tools for Siri of iOS 27 (`@AppIntent(.tool)`, `@AppEntity(.generable)`), both also with a schema.\n- **CloudKit**: one-time links for shares, participant identifiers.\n- **Foundation**: `Progress` says what it does in Apple's words, also for files (\"1.0 MB of 3.0 MB (250 KB/s) \u2014 About 1 minute, 15 seconds remaining\"), and has the names for files. The parts of a `Decimal` were read from the wrong bits.\n- `AXNameFromColor`, the types that `AVURLAsset` plays and the operations that `MLModelStructure` lists are named as on Apple's simulator. `internal import CoreImage.CIFilterBuiltins` next to a plain `import CoreImage` builds.\n- **Foundation Models**: `ImageReference` in tools and answers finds its picture in the session's history. **MetricKit**: `mxSignpost` and `makeLogHandle`.\n- Errors of Contacts, Event Kit, Core ML and Multipeer Connectivity keep their words as an `NSError`; `NSUserActivity` can be dragged and dropped; camera limits of maps by their Swift names; 11 types that are option sets at Apple are now.\n\nTried with unedited apps: an object detector, a background changer, a symbol reader, one that follows a person's joints, one that takes things out of photos, one that learns from its user's pictures, a mirror effect for the camera, three samples with their own Core Image kernels, the photo editor Brightroom and the contacts app StevePinyin.",
-   "since": 1798874596.5447125
-  },
-  {
    "pr": 1000348,
    "branch": "uikit/core",
    "sha": "faa66225bf749081d7f76327258a57720aea1d0e",
@@ -165,13 +157,14 @@
   "1000222": "it conflicts with main in compiler/overlay/UIKit/UIKit.swift, swiftui/Sources/SwiftUI/Style/Color.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift, uikit/tests/main.m, xcode-build/Sources/SimBuildCore/Planner.swift, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again",
   "1000223": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Controls.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again",
   "1000224": "it conflicts with main in compiler/overlay/Foundation/AppleNames.h, compiler/overlay/build-frameworks.py, compiler/overlay/make-foundation-headers.py, compiler/overlay/objc/DeviceCheck.h, compiler/tests/objc_frameworks.m, compiler/tests/swift.sh, frameworks/Sources/DeviceCheck/DeviceCheck.swift, objc-frameworks/include/Security/Security.h. Merge origin/main into your branch, commit, and run this again",
-  "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again"
+  "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again",
+  "1000347": "setup or the test apps fail on your branch together with main at 2313fd5. If main alone fails too, tell the thread that owns the part. The end of the output:\n0      0x00007f0abfc98b41 __futex_abstimed_wait_cancelable64 + 225 in libc.so.6\n  1 [ra] 0x00007f0abfc9b5bd pthread_cond_wait@@GLIBC_2.3.2 + 524 in libc.so.6\n  2 [ra] 0x00007f0abf756e1d std::thread::_State_impl<std::thread::_Invoker<std::tuple<(anonymous namespace)::Pool::Pool()::{lambda()#1}> > >::_M_run() + 172 in libsimrender.so\n  3 [ra] 0x00007f0abfc9c874 start_thread + 899 in libc.so.6\n...\n\nThread 2:\n\n  0      0x00007f0abfc98b41 __futex_abstimed_wait_cancelable64 + 225 in libc.so.6\n  1 [ra] 0x00007f0abfc9b5bd pthread_cond_wait@@GLIBC_2.3.2 + 524 in libc.so.6\n  2 [ra] 0x00007f0abf756e1d std::thread::_State_impl<std::thread::_Invoker<std::tuple<(anonymous namespace)::Pool::Pool()::{lambda()#1}> > >::_M_run() + 172 in libsimrender.so\n  3 [ra] 0x00007f0abfc9c874 start_thread + 899 in libc.so.6\n...\n\nThread 3:\n\n  0      0x00007f0abfc98b41 __futex_abstimed_wait_cancelable64 + 225 in libc.so.6\n  1 [ra] 0x00007f0abfc9b5bd pthread_cond_wait@@GLIBC_2.3.2 + 524 in libc.so.6\n  2 [ra] 0x00007f0abf756e1d std::thread::_State_impl<std::thread::_Invoker<std::tuple<(anonymous namespace)::Pool::Pool()::{lambda()#1}> > >::_M_run() + 172 in libsimrender.so\n  3 [ra] 0x00007f0ac66dbbec _dl_fixup + 267 in ld-linux-x86-64.so.2\n  4 [ra] 0x00007f0ac66de35e _dl_runtime_resolve_xsavec + 125 in ld-linux-x86-64.so.2\n...\n\n\nRegisters:\n\nrax 0x0000000200000003  8589934595\nrdx 0x0000000000000002  2\nrcx 0xfffffffe00000000  18446744065119617024\nrbx 0x0000000000000003  3\nrsi 0x00005568647ee138  03 00 00 00 00 00 00 00 20 00 00 00 00 00 00 00  \u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7 \u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\nrdi 0x00005568647480f0  00 00 00 00 00 00 00 00 41 00 00 00 00 00 00 00  \u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7A\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\nrbp 0x00007ffdc935e620  90 e9 35 c9 fd 7f 00 00 84 5f f2 37 68 55 00 00  \u00b7\u00e95\u00c9\u00fd\u00b7\u00b7\u00b7\u00b7_\u00f27hU\u00b7\u00b7\nrsp 0x00007ffdc935e5b0  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  \u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\n r8 0x0000556864102010  07 00 07 00 06 00 05 00 03 00 04 00 06 00 06 00  \u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\n r9 0x0000000000000007  7\nr10 0x0000556864748100  88 35 ff 32 6d 55 00 00 66 87 9c bb 9b ba 16 aa  \u00b75\u00ff2mU\u00b7\u00b7f\u00b7\u00b7\u00bb\u00b7\u00ba\u00b7\u00aa\nr11 0xaa16ba9bbb9c8766  12256188613965678438\nr12 0x0000000000000000  0\nr13 0x00007ffdc935e878  1e 00 00 00 00 00 00 f0 30 e1 7e 64 68 55 00 00  \u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00f00\u00e1~dhU\u00b7\u00b7\nr14 0x0000556837f28968  10 11 44 c3 0a 7f 00 00 e4 90 43 c3 0a 7f 00 00  \u00b7\u00b7D\u00c3\u00b7\u00b7\u00b7\u00b7\u00e4\u00b7C\u00c3\u00b7\u00b7\u00b7\u00b7\nr15 0x00007f0ac6701000  e0 22 70 c6 0a 7f 00 00 6a 00 00 00 00 00 00 00  \u00e0\"p\u00c6\u00b7\u00b7\u00b7\u00b7j\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\nrip 0x00007f0ac14f8d71  0f 0b 48 83 ec 08 48 8d 05 c2 be 30 00 48 8d 3d  \u00b7\u00b7H\u00b7\u00ec\u00b7H\u00b7\u00b7\u00c2\u00be0\u00b7H\u00b7=\n\nrflags 0x0000000000010202  \n\ncs 0x0033  fs 0x0000  gs 0x0000\n\n\nImages (100 omitted):\n\n0x0000556837f1f000\u20130x0000556837f27048 eb26277da4f53f0d52a53f4e6933d93dd2732289 test                 /tmp/tmp.oIyhm8e4nR/test\n0x00007f0abf600000\u20130x00007f0abfa7f84d 85253d966d94f0238d1c6db75a8f0bd6ab13cf0f libsimrender.so      /home/claude/linux-ios-simulator/.sim/merge/.sim/render/lib/libsimrender.so\n0x00007f0abfc00000\u20130x00007f0abfdafcb9 36332baa6d9a6dea0fc8a69c4fabb902da2741ed libc.so.6            /usr/lib/x86_64-linux-gnu/libc.so.6\n0x00007f0ac1200000\u20130x00007f0ac17d34b0 7d4a799e2c94987855d527e2de660d4455172149 libswiftCore.so      /home/claude/linux-ios-simulator/.sim/merge/.sim/swift/usr/lib/swift/linux/libswiftCore.so\n0x00007f0ac66c9000\u20130x00007f0ac66f4175 884fd6f65060dd803c8c4746f5e022dfc0e278ad ld-linux-x86-64.so.2 /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2\n\nBacktrace took 0.02s\n\nuikit-bridge/scripts/test.sh: line 8: 14890 Illegal instruction     HOME=$work CFFIXED_USER_HOME=$work timeout 60 \"$work/test\"\nFAILED blends.swift, exit 132"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798875329.3734899,
-  "beat": 1798875329.3734899
+  "since": 1798875332.6569622,
+  "beat": 1798875332.6569622
  },
  "limit": 8,
  "runs": [
@@ -202,18 +195,6 @@
    ],
    "since": 1798874579.6631417,
    "beat": 1798875235.4315398
-  },
-  {
-   "by": "f68d434a",
-   "kind": "check",
-   "prs": [
-    1000347
-   ],
-   "shas": [
-    "2d618f5d1a1f0c13749646f191cfa464308bc723"
-   ],
-   "since": 1798874619.2712994,
-   "beat": 1798875256.6054637
   },
   {
    "by": "6b91d434",
