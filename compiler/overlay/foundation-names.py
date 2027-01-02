@@ -154,6 +154,8 @@ with open(os.path.join(out, 'Foundation.apinotes'), 'w') as f:
     # Foundation/Decimals.swift and Foundation/Archiving.swift have the ones that apps see.
     hidden = "    MethodKind: {}\n    SwiftPrivate: true\n"
     decimal = '  Properties:\n  - Name: decimalValue\n    PropertyKind: Instance\n    SwiftPrivate: true\n'
+    # Every object has it in GNUstep. In Swift it would be `handle(_:)`, and an app's own `#selector(handle)` ambiguous.
+    f.write("- Name: NSObject\n  Methods:\n  - Selector: 'handlePortMessage:'\n" + hidden.format('Instance'))
     f.write('- Name: NSNumber\n' + decimal)
     f.write("- Name: NSDecimalNumber\n  Methods:\n  - Selector: 'initWithDecimal:'\n" + hidden.format('Instance')
             + "  - Selector: 'decimalNumberByRaisingToPower:'\n    MethodKind: Instance\n    SwiftName: 'raising(toThePower:)'\n"

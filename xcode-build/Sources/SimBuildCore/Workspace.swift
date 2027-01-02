@@ -9,6 +9,8 @@ public struct LoadOptions {
     /// Reading a package runs its manifest, and may download other packages.
     public var readPackages: Bool
     public var updatePackages = false
+    /// Whether tests will be built. Packages that only they use are left out otherwise: many need a Mac, and would stop the app.
+    public var includesTests = true
     /// The simbuild program. With it, manifests are read as they are on a Mac.
     public var tool: String?
 
@@ -23,6 +25,18 @@ public struct LoadOptions {
 }
 
 public enum Workspace {
+    /// Without the packages that only tests use. One that nothing names stays, because the project may count on it being there.
+    static func packagesOfApps(_ packages: [RemotePackage], _ graph: BuildGraph) -> [RemotePackage] {
+        func used(byTests tests: Bool) -> [PackageProductReference] {
+            graph.allTargets.filter { $0.kind.isTest == tests }.flatMap { $0.packageProducts + $0.pluginProducts }
+        }
+        let apps = used(byTests: false), products = Set(apps.map(\.product))
+        guard !apps.contains(where: { $0.package == nil }) else { return packages }
+        let needed = Set(apps.compactMap(\.package))
+        let extra = Set(used(byTests: true).filter { !products.contains($0.product) }.compactMap(\.package)).subtracting(needed)
+        return packages.filter { !extra.contains(packageIdentity($0.url)) }
+    }
+
     /// Finds what to open in a folder, the way a person would: workspace, then project, then package.
     public static func find(_ path: String) throws -> String {
         let path = absolute(path, relativeTo: FileManager.default.currentDirectoryPath)
@@ -75,10 +89,10 @@ public enum Workspace {
         }
         projects.resolveProducts()
 
-        try packages.load(local: local + projects.localPackages, remote: projects.remotePackages,
+        try packages.load(local: local + projects.localPackages, remote: options.includesTests ? projects.remotePackages : packagesOfApps(projects.remotePackages, graph),
                           resolvedFiles: resolved + projects.resolvedFiles)
         if options.readPackages {
-            for target in graph.allTargets {
+            for target in graph.allTargets where options.includesTests || !target.kind.isTest || target.package != nil {
                 for reference in target.packageProducts {
                     guard let ids = packages.targets(for: reference) else {
                         graph.diagnostics.error("\(target.id) needs package product '\(reference.product)', which was not found")
