@@ -29,6 +29,12 @@ private final class Name: NSObject, MPSHandle { func label() -> String? { "x" };
     // Memory
     let h = MTLHeapDescriptor(); h.size = 1 << 20; let heap = device.makeHeap(descriptor: h)!, t = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: 400, height: 400, mipmapped: false); t.storageMode = heap.storageMode
     for i in 0..<5 { check(heap.makeTexture(descriptor: t) != nil, "a heap takes texture \(i) after the one before is gone") }; same(heap.usedSize, 0, "an empty heap")
+    do {
+      let first = heap.makeTexture(descriptor: t)!; check(heap.makeTexture(descriptor: t) == nil, "a full heap"); check(!first.isAliasable(), "not aliasable at first")
+      first.makeAliasable(); first.makeAliasable(); let second = heap.makeTexture(descriptor: t); check(second != nil && first.isAliasable(), "memory of an aliasable texture is given out again")
+      let b = heap.makeBuffer(length: 1024, options: .init(rawValue: heap.resourceOptions.rawValue))!; b.makeAliasable(); check(b.isAliasable(), "an aliasable buffer")
+    }
+    same(heap.usedSize, 0, "a heap counts aliasable memory once")
     let none = MTLTensorDescriptor(); none.dataType = .none; none.dimensions = MTLTensorExtents([4, 4])!; check((try? device.makeTensor(descriptor: none)) == nil, "a tensor without a type")
     func planes(_ size: Int?) -> IOSurface? {
       var one: [IOSurfacePropertyKey: Any] = [.planeWidth: 64, .planeHeight: 64, .planeBytesPerElement: 1, .planeBytesPerRow: 64]; if let size { one[.planeSize] = size }

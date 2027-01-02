@@ -3,6 +3,19 @@
 #import <CoreFoundation/CoreFoundation.h>
 #import <CoreGraphics/CoreGraphics.h>
 #import <IOSurface/IOSurface.h>
+#ifndef __swift__
+#define COREVIDEO_SUPPORTS_COLORSPACE 1
+#define COREVIDEO_SUPPORTS_DIRECT3D 0
+#define COREVIDEO_SUPPORTS_DISPLAYLINK 0
+#define COREVIDEO_SUPPORTS_GLES_TEX_IMAGE_IOSURFACE 0
+#define COREVIDEO_SUPPORTS_IOSURFACE 1
+#define COREVIDEO_SUPPORTS_IOSURFACE_PREFETCH 0
+#define COREVIDEO_SUPPORTS_METAL 1
+#define COREVIDEO_SUPPORTS_OPENGL 0
+#define COREVIDEO_SUPPORTS_OPENGLES 0
+#define COREVIDEO_SUPPORTS_PERMANENT_ALLOCATOR 0
+#define COREVIDEO_SUPPORTS_PREFETCH 0
+#endif
 typedef struct SIM_CF(id) __CVBuffer *CVBufferRef;
 typedef CVBufferRef CVImageBufferRef, CVPixelBufferRef, CVOpenGLESTextureRef;
 typedef struct SIM_CF(id) __CVPixelBufferPool *CVPixelBufferPoolRef;
