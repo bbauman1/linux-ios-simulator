@@ -690,6 +690,15 @@ constexpr SkIRect kNoScreen = {-(1 << 28), -(1 << 28), 1 << 28, 1 << 28};  // it
 const Reading *reading(const SkCanvas *c) { return g_reading && g_reading->canvas == c && g_reading->saves == c->getSaveCount() ? g_reading : nullptr; }
 }  // namespace
 SkIRect screen_on(const SkCanvas *c) { return g_screen.canvas == c ? g_screen.area : SkIRect::MakeSize(c->getBaseLayerSize()); }
+SkRect part_on_screen(const SkCanvas *c, const SkRect &area) {
+    const SkMatrix m = c->getTotalMatrix();
+    SkMatrix back;
+    SkRect exact = m.mapRect(area);
+    if (!m.isScaleTranslate() || (exact.width() < 8192 && exact.height() < 8192) || !m.invert(&back)) return area;
+    // Edges that lie within the room stay where they are. The others are too far away to be seen in any blur.
+    SkRect part = back.mapRect(SkRect::Make(screen_on(c)).makeOutset(1000, 1000));
+    return part.intersect(area) ? part : area;
+}
 bool clip_leaves(SkCanvas *canvas, const SkIRect &r) {
     const Reading *now = reading(canvas);
     if (!now || !canvas->getDeviceClipBounds().contains(r)) return false;

@@ -1776,7 +1776,7 @@ void sr_context_fill_material(SrContext *c, const SrPath *p, bool even_odd, cons
     c->canvas->save();
     c->canvas->clipPath(path, c->s().aa);
     const float alpha = (float)(std::clamp(opacity, 0.0, 1.0) * c->s().alpha);
-    auto draw = [m = *m, area = path.getBounds(), alpha](SkCanvas *canvas) { draw_material(canvas, m, area, alpha); };
+    auto draw = [m = *m, area = path.getBounds(), alpha](SkCanvas *canvas) { draw_material(canvas, m, part_on_screen(canvas, area), alpha); };
     static_assert(sizeof *m % sizeof(double) == 0);
     uint64_t key = live_key({alpha});
     for (size_t i = 0; i < sizeof *m / sizeof(double); i++) key = live_key({((const double *)m)[i]}, key);

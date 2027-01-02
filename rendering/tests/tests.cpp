@@ -2287,6 +2287,37 @@ static void recorded_materials() {
     sr_release(panel);
 }
 
+// Photo croppers scale a dark cover with a hole until only the hole and a part of the cover are on the screen.
+static void huge_materials() {
+    const SrMaterial dark = sr_material_system(SR_MATERIAL_THIN, true);
+    for (int kind = 0; kind < 3; kind++) for (bool later : {true, false}) {
+        auto draw = [&](double scale) {
+            std::vector<uint8_t> pixels(600 * 700 * 4);
+            SrContext *c = later ? sr_context_create_later_on(pixels.data(), 600, 700, 600 * 4, 1) : sr_context_create_bitmap_on(pixels.data(), 600, 700, 600 * 4, SR_PIXELS_RGBA, 1);
+            for (int y = 0; y < 700; y += 50) { sr_context_set_fill_color(c, sr_rgba(y / 700., y % 100 / 50., 1 - y / 700., 1)); sr_context_fill_rect(c, {{0, (double)y}, {600, 50}}); }
+            SrLayer *l = sr_layer_create(SR_LAYER_PLAIN);
+            sr_layer_set_frame(l, {{300 - 500 * scale, 350 - 500 * scale}, {1000 * scale, 1000 * scale}});
+            if (kind == 0) sr_layer_set(l, SR_MATERIAL, (const double *)&dark, sizeof dark / sizeof(double));
+            else sr_layer_set_number(l, SR_BACKDROP_BLUR_RADIUS, 20);
+            if (kind == 2) sr_layer_set_number(l, SR_BACKDROP_SATURATION, 0.2);
+            sr_layer_render(l, c, 0);
+            if (later) sr_context_draw_start(c, nullptr, nullptr); else sr_context_flush(c);
+            sr_release(c);
+            if (later) sr_drawing_wait();
+            sr_release(l);
+            return pixels;
+        };
+        const auto right = draw(1.5);
+        for (double scale : {10., 30., 75., 400.}) {
+            const auto now = draw(scale);
+            int off = 0;
+            for (size_t k = 0; k < now.size(); k++) off += std::abs(now[k] - right[k]) > 3;
+            CHECK(off == 0);
+            if (off) std::printf("huge material, kind %d, later %d, scale %g: %d values are off\n", kind, later, scale, off);
+        }
+    }
+}
+
 // A shader changes from frame to frame while what it works on stays, moves or changes. That is drawn once and used again.
 static void kept_effects() {
     std::vector<uint8_t> now(600 * 700 * 4), exact(600 * 700 * 4);
@@ -5328,6 +5359,7 @@ int main() {
     shaders();
     turned_effects();
     kept_effects();
+    huge_materials();
     recorded_materials();
     turned_gradient();
     soft_effects();

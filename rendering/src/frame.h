@@ -101,4 +101,6 @@ bool clip_leaves(SkCanvas *, const SkIRect &r);
 // Draws a finished picture at a place in pixels, through the clip, on several cores where it can.
 // Where the screen lies in the canvas's own pixels.
 SkIRect screen_on(const SkCanvas *);
+// Of an area that is far larger than the screen, the part on the screen with some room around it. Blurs have a limit for their size.
+SkRect part_on_screen(const SkCanvas *, const SkRect &area);
 void draw_clipped(SkCanvas *, const SkImage *, SkIPoint, const SkPaint * = nullptr);

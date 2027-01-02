@@ -385,8 +385,8 @@ struct Renderer {
             std::copy(v.begin(), v.end(), (double *)&m);
             canvas->save();
             clip_to_shape(p);
-            if (waits) draw_reading(canvas, p.bounds().makeOutset(1, 1), [m, area = p.bounds(), alpha](SkCanvas *c) { draw_material(c, m, area, alpha); }, material_key(v, alpha), nullptr, p.bounds());
-            else draw_material(canvas, m, p.bounds(), alpha);
+            if (waits) draw_reading(canvas, p.bounds().makeOutset(1, 1), [m, area = p.bounds(), alpha](SkCanvas *c) { draw_material(c, m, part_on_screen(c, area), alpha); }, material_key(v, alpha), nullptr, p.bounds());
+            else draw_material(canvas, m, part_on_screen(canvas, p.bounds()), alpha);
             canvas->restore();
         }
         double blur = p.num(SR_BACKDROP_BLUR_RADIUS), sat = p.num(SR_BACKDROP_SATURATION);

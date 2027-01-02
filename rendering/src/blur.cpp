@@ -1477,7 +1477,7 @@ bool draw_blurred_backdrop(SkCanvas *canvas, const SkImageFilter *blur, const st
     void *pixels = canvas->accessTopLayerPixels(&info, &stride, &origin);
     if (!pixels || info.colorType() != kRGBA_8888_SkColorType) return false;
     const SkRect exact = matrix.mapRect(area);
-    if (!(exact.width() < 16384 && exact.height() < 16384 && std::fabs(exact.fLeft) < 1e6f && std::fabs(exact.fTop) < 1e6f)) return false;
+    if (!(std::fabs(exact.fLeft) < 1e6f && std::fabs(exact.fTop) < 1e6f && std::fabs(exact.fRight) < 1e6f && std::fabs(exact.fBottom) < 1e6f)) return false;
     SkIRect r = exact.roundOut();
     if (!r.intersect(canvas->getDeviceClipBounds()) || !r.intersect(SkIRect::MakeXYWH(origin.x(), origin.y(), info.width(), info.height()))) return true;
     SkBitmap in, out;
