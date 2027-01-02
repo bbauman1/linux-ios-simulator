@@ -134,6 +134,14 @@
    "body": "Libraries that only exist as finished frameworks for Apple's machines get a stand-in, made from their headers and Swift interface. Its Swift functions that return an object of one of the library's Objective-C classes (`SentrySDK.capture(message:)` returns a `SentryId`, for example) stopped the app with \"is not available\". They now return an empty object of that class, and a plain `NSError` where one is asked for.\n\nWith this, an open source expense tracker opens and works through its first screens. It reports a missing file to Sentry at its first start.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
    "since": 1798864696.6684625,
    "hurry": false
+  },
+  {
+   "pr": 1000309,
+   "branch": "viewer/widgets",
+   "sha": "be41c47f8e2b4ef32afad32ac2ca9cfeb1d9d28f",
+   "title": "tapsim widgets: an app's widgets and Live Activities beside the running app",
+   "body": "`tapsim widgets <app folder>` shows an app's widgets, controls and Live Activities in a session of its own, beside the running app. It finds the widget extension by itself and gives it the app's data.\n\nUntil now they could be opened with `--target <name>`, but in a data folder of their own, so they never saw what the app had saved. They also didn't hear from it: notifications of the Darwin center stayed inside one program.\n\n- Darwin notifications now reach other programs with the same home folder, through a socket in it. So `WidgetCenter.reloadAllTimelines()` and changes to a Live Activity show up in the widgets at once.\n- The app's defaults are on disk before its widgets look, and the widgets read them again.\n- Text in the Dynamic Island is white by default, as on iOS. It was black on black.\n- `frameworks/README.md` and `tapsim help` describe the command.\n\nTested with a small step counter: its widget and Live Activity follow each tap in the app, and the activity goes away when the app ends it. New tests cover the notifications between programs and how the extension is found.\n- `scripts/merge.sh --remove <branch>` takes a branch out of the merge queue.",
+   "since": 1798865189.9010217
   }
  ],
  "refused": {
@@ -160,8 +168,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798865172.8328187,
-  "beat": 1798865172.8328187
+  "since": 1798865192.0652242,
+  "beat": 1798865192.0652244
  },
  "limit": 8,
  "runs": [
@@ -441,7 +449,7 @@
   1000296,
   1000298
  ],
- "last": 1000308,
+ "last": 1000309,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
