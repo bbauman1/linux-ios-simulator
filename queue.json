@@ -117,6 +117,14 @@
    "title": "Dates, numbers, progress, undo and sockets for the Objective-C compiler, without its self-check",
    "body": "For apps that contain Objective-C:\n\n- The compiler no longer checks its own intermediate code, as Apple's doesn't either. The check stopped at the Composable Architecture's macro for optional fields and at async functions with typed errors.\n- A date formatter keeps an app's own words for months, days, am and pm, also after its format changes and in copies. `veryShortWeekdaySymbols` are single letters.\n- A number formatter reads the number at the start of a text and tells its range, also as a decimal.\n- `Progress` describes how far it is, until the app sets a text.\n- Undo takes up changes that an observer still held back, as Core Data's undo needs.\n- Sockets have Apple's constants, `SO_NOSIGPIPE` and `SO_NREAD` included. Text with unknown bytes can be read with a stand-in.\n- `#keyPath(AVPlayerItem.status)` and its neighbors, and `@objc` methods that answer a play or pause button, compile.\n- CloudKit's sorting by distance keeps its place, and network services are the ones that stock Swift already uses.\n\nTwo lines in AVFoundation and MapKit now name their types, because Swift 6.4 reads them differently.\n\nThe repairs in GNUstep's Foundation reach apps with the next compiler release. The others work with the published compiler too.\n\nTested with the newest compiler build: 653 language checks, 44 test apps, all framework modules.",
    "since": 1798862528.026024
+  },
+  {
+   "pr": 1000295,
+   "branch": "telegram/signal-build",
+   "sha": "9f72e1ee7c0b1ccef0844580a9d0b40412086e3c",
+   "title": "Run a large messaging app in Swift and Objective-C unedited",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_[Project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95STegUK63A1L2vCjuEvWKA)_\n\nWhat a large open source messaging app, written in Swift and Objective-C, needed to build unedited and open on Linux. It was run with the network cut off, up to the page that asks for a phone number.\n\nIn UIKit, for every app:\n\n- Points, sizes and rectangles arrive whole when an app observes a view's `bounds`, `center`, `contentOffset` or `transform`. GNUstep's observing garbled them.\n- Delegates that an app hides by overriding the `delegate` getter are still asked.\n- Sheets know their width while their heights are worked out, and settle on the right height after opening.\n- A scroll offset that is no longer possible is put right when the size changes.\n- Pictures in a catalog with one language direction are found, and mirrored for the other.\n- The app's language is found by its parts, so `en-US` finds `en`.\n- Windows made for a scene don't go through `init(frame:)`. A text field's first subview has Apple's name. Style fonts at the standard size can be scaled.\n\nIn the compiler's overlay and the build tool:\n\n- C headers of packages see `TARGET_OS_IOS` and the others before any header is read, as with Apple's Clang.\n- C functions with `__nonnull` in Apple's style take optional pointers in Swift, as they do there.\n- `CoreFoundation.h` and `Foundation.h` can be read as Clang modules in either order. The missing `NS_AVAILABLE_IOS` names are there.\n- Foundation: `NSURL`'s parts are optional, `NSData(bytes:length:)` takes an optional pointer, `NSUUID` takes and gives bytes as `UInt8`, `Scanner.scanHexInt64`, `NSDecimalNumber(value:)` for every integer, `NSData` is `DataProtocol`, `fseeko` and `ftello` with Apple's `off_t`.\n- `CGFloat` no longer has an `abs` that hides the free function.\n- `CNContactsUserDefaults` for Objective-C, and more font traits.\n- simbuild: Objective-C package targets with resources get `SWIFTPM_MODULE_BUNDLE`. A script phase that calls Mac-only tools through one of the project's own script files is recognized. Objective-C libraries that only have headers get a stand-in that does nothing, and projects can bring their own libraries with `SIM_LIBRARIES`.\n- Linking keeps each library once, which large apps need.\n\nCalls and payments of that app can't work, because their libraries are only given out compiled for Apple's systems.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sXAkq4uJ9ZD1UMv7d",
+   "since": 1798862573.2617168
   }
  ],
  "refused": {
@@ -143,8 +151,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798862550.9268935,
-  "beat": 1798862550.9268937
+  "since": 1798862575.5491757,
+  "beat": 1798862575.5491757
  },
  "limit": 8,
  "runs": [
@@ -455,7 +463,7 @@
   1000279,
   1000282
  ],
- "last": 1000294,
+ "last": 1000295,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
