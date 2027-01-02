@@ -3,19 +3,27 @@ import Foundation
 // Filters that move pixels: distortions, tiles, and the corners of a picture.
 
 typealias Spot = SIMD2<Float>
+extension Spot {
+  /// For `warped`: z is 1 where there is such a place
+  var place: SIMD4<Float> { x.isFinite && y.isFinite ? .init(min(max(x, -1e6), 1e6), min(max(y, -1e6), 1e6), 1, 0) : .zero }
+}
 extension Spot { var length: Float { (x * x + y * y).squareRoot() }; func turned(_ angle: Float) -> Spot { let c = cos(angle), s = sin(angle); return .init(x * c - y * s, x * s + y * c) } }
 extension CIFilter {
   func spot(_ key: String) -> Spot { let p = point(key); return .init(Float(p.x), Float(p.y)) }
   func rect(_ key: String) -> CGRect { value(forKey: key) as? CGRect ?? vector(key).cgRectValue }
+  /// The part of a picture that `inputExtent` asks for, all of it while that is empty
+  func part(of image: CIImage) -> CGRect { let r = rect(kCIInputExtentKey); let all = image.extent, part = r.isEmpty ? all : r.intersection(all); return part.isNull || part.isInfinite ? .zero : part }
 }
 private let middle = CIVector(x: 150, y: 150)
 
 extension CIImage {
   /// A picture whose every point takes its color from the place that `from` gives. It draws only the part that these places need.
-  func warped(_ extent: CGRect? = nil, _ from: @escaping (Spot) -> Spot) -> CIImage {
+  func warped(_ extent: CGRect? = nil, _ from: @escaping (Spot) -> Spot) -> CIImage { warped(extent) { Pixels($0) { x, y in from(Spot(Float(x) + 0.5, Float(y) + 0.5)).place } } }
+  /// The same with the places for a whole area at once, each as Spot.place
+  func warped(_ extent: CGRect? = nil, places: @escaping (Area) -> Pixels) -> CIImage {
     let render = render, own = self.extent
     return CIImage(extent ?? own) { area in
-      let places = Pixels(area) { x, y in let p = from(Spot(Float(x) + 0.5, Float(y) + 0.5)); return p.x.isFinite && p.y.isFinite ? .init(min(max(p.x, -1e6), 1e6), min(max(p.y, -1e6), 1e6), 1, 0) : .zero }
+      let places = places(area)
       var low = Spot(repeating: .infinity), high = Spot(repeating: -.infinity)
       for p in places.data where p.z == 1 { let s = Spot(p.x, p.y); low = pointwiseMin(low, s); high = pointwiseMax(high, s) }
       guard low.x <= high.x else { return Pixels(area) }
@@ -70,7 +78,7 @@ func addDistortions(_ all: inout [String: Recipe]) {
     let r = max(f.number(kCIInputRadiusKey), 0.01); return { d, l in l < r ? .init(repeating: .nan) : d * ((l - r * r / l) / l) }
   }
   all["CICircleSplashDistortion"] = around([kCIInputRadiusKey: 150]) { f, _ in let r = f.number(kCIInputRadiusKey); return { d, l in l <= r ? d : d * (r / l) } }
-  all["CITwirlDistortion"] = around([kCIInputRadiusKey: 300, kCIInputAngleKey: 3.14]) { f, _ in
+  all["CITwirlDistortion"] = around([kCIInputRadiusKey: 300, kCIInputAngleKey: Double.pi]) { f, _ in
     let r = max(f.number(kCIInputRadiusKey), 0.01), a = f.number(kCIInputAngleKey); return { d, l in l >= r ? d : d.turned(-a * { let n = 1 - l / r; return n * n * (3 - 2 * n) }()) }
   }
   all["CIVortexDistortion"] = around([kCIInputRadiusKey: 300, kCIInputAngleKey: 56.55]) { f, _ in let r = max(f.number(kCIInputRadiusKey), 0.01), a = f.number(kCIInputAngleKey); return { d, l in l >= r ? d : d.turned(-a * pow(1 - l / r, 2) * l / r) } }
@@ -188,10 +196,10 @@ func addTiles(_ all: inout [String: Recipe]) {
     func near(_ o: Spot) -> Spot { let q = p - o; return Spot(q.x - (q.x / w).rounded() * w, q.y - (q.y / h).rounded() * h) }
     let a = near(.zero), b = near(Spot(w / 2, h / 2)); return a.length <= b.length ? a : b
   }
-  all["CIFourfoldReflectedTile"] = tile(["inputAcuteAngle": 1.57]) { f in { p, w in Spot(fold(p.x, w), fold(p.y, w)) } }
+  all["CIFourfoldReflectedTile"] = tile(["inputAcuteAngle": Double.pi / 2]) { f in { p, w in Spot(fold(p.x, w), fold(p.y, w)) } }
   all["CIEightfoldReflectedTile"] = tile { _ in { p, w in let q = Spot(fold(p.x, w), fold(p.y, w)); return q.x >= q.y ? q : Spot(q.y, q.x) } }
   func slanted(_ f: CIFilter) -> (Spot, Float) -> Spot { let t = f.number("inputAcuteAngle"), s = max(abs(sin(t)), 0.05), c = cos(t); return { p, w in let v = p.y / s, u = p.x - v * c, a = wrap(u, w), b = wrap(v, w); return Spot(a + b * c, b * s) } }
-  all["CIFourfoldTranslatedTile"] = tile(["inputAcuteAngle": 1.57], slanted); all["CIParallelogramTile"] = tile(["inputAcuteAngle": 1.57], slanted)
+  all["CIFourfoldTranslatedTile"] = tile(["inputAcuteAngle": Double.pi / 2], slanted); all["CIParallelogramTile"] = tile(["inputAcuteAngle": Double.pi / 2], slanted)
   all["CIFourfoldRotatedTile"] = tile { _ in { p, w in
     var q = Spot(wrap(p.x, 2 * w), wrap(p.y, 2 * w)) - Spot(w, w); if q.x < 0, q.y >= 0 { q = Spot(q.y, -q.x) } else if q.x < 0 { q = -q } else if q.y < 0 { q = Spot(-q.y, q.x) }; return q
   } }

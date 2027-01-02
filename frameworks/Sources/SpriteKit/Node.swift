@@ -325,7 +325,7 @@ extension UITouch {
   /// Nobody tells a node that its scene was paused or has gone, so it looks while it can be heard.
   func watch() {
     guard timer == nil else { return }
-    let new = Timer(timeInterval: 0.1, repeats: true) { [weak self] timer in
+    let new = Timer(fire: Date(timeIntervalSinceNow: 0.1), interval: 0.1, repeats: true) { [weak self] timer in
       guard let self, let sound = self.sound, sound.isPlaying else { timer.invalidate(); self?.timer = nil; return }
       if !self.runs { self.held = true; sound.pause(); timer.invalidate(); self.timer = nil }
     }

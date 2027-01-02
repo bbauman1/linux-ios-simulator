@@ -236,7 +236,7 @@ static NSHashTable<CALayer *> *gLive;  // layers with SIMLiveContents
   [[self actionForKey:key] runActionForKey:key object:self arguments:nil];
 }
 - (void)simCancelTree {
-  [self removeAllAnimations];
+  [self simRemovePassingAnimations];
   for (CALayer *l in [_subs copy]) [l simCancelTree];
   [_mask simCancelTree];
 }

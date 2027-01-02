@@ -402,6 +402,7 @@ static BOOL IsAdaptor(UIView *v) { return [v isKindOfClass:[_UITAMICAdaptorView 
 UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
   if (item.customView.window) return item.customView;
   if ([root isKindOfClass:[_UIButtonBarButton class]] && ((_UIButtonBarButton *)root).item == item) return root;
+  if ([root.layer.name hasPrefix:@"SIMBarItem "] && [root.layer.name substringFromIndex:12].longLongValue == (long long)item.hash) return root;  // PencilKit's tools
   for (UIView *v in root.subviews) { UIView *f = SIMViewOfBarItem(v, item); if (f) return f; }
   return nil;
 }
@@ -509,7 +510,7 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
 - (void)simStateChanged {
   [super simStateChanged];
   BOOL done = _item.style == UIBarButtonItemStyleDone;
-  UIColor *c = !self.enabled ? UIColor.tertiaryLabelColor : !Glass() ? self.tintColor : done ? UIColor.whiteColor : _item.tintColor ?: UIColor.labelColor;
+  UIColor *c = !self.enabled ? UIColor.tertiaryLabelColor : !Glass() ? self.tintColor : done ? SIMLabelOnTintInBar(self.tintColor, self.traitCollection) : _item.tintColor ?: UIColor.labelColor;
   if (_glass && done) _glass.glassTint = self.enabled ? self.tintColor : SIMOffOnGlass(self.tintColor, self.traitCollection);
   _label.textColor = c;
   _image.tintColor = _plate && self.enabled ? UIColor.secondaryLabelColor : c;
@@ -793,6 +794,7 @@ static UIMenuElement *MenuElement(UIBarButtonItem *b);
   if (_titleRow > 0) place.origin.y = _row - _titleRow + (_titleView ? floor((Glass() ? 22 : 13.5) * k - t.height * k / 2) / k : Glass() ? floor((44 - t.height - u.height) / 2 * k) / k : 3.5);
   _sub.frame = CGRectMake(PxRound(x + (blocked ? 0 : (t.width - u.width) / 2)), CGRectGetMaxY(place), MIN(u.width, t.width), u.height);
   if (_rename) { CGFloat fw = MIN(MAX(0, w - 2 * MAX(l, r)), 280); _rename.frame = CGRectMake(PxRound((w - fw) / 2), PxRound(((Glass() ? 44 : h) - 30) / 2), fw, 30); }
+  if (!_titleView && [self.superview isKindOfClass:[UINavigationBar class]]) place.origin.y += [(UINavigationBar *)self.superview titleVerticalPositionAdjustmentForBarMetrics:UIBarMetricsDefault];
   (_titleView ?: _title).frame = CGRectMake(place.origin.x, place.origin.y, MAX(0, own - arrow), t.height);
   _titleGlass.frame = _titleView.frame;
   if (_titleView) objc_setAssociatedObject(_titleView, &kFitted, @[ [NSValue valueWithCGSize:unsized ? CGSizeZero : given], [NSValue valueWithCGSize:_titleView.bounds.size] ], OBJC_ASSOCIATION_RETAIN);
@@ -884,7 +886,7 @@ static void FitCustomView(UIView *v) {
 }
 @end
 
-@implementation UINavigationBar { UIImage *_backgroundImage; UINavigationItem *_simLast; _UIBarBackground *_back; UIView *_line; SIMStatusFade *_fade; _UINavigationBarContentView *_content; UILabel *_prompt; UISearchBar *_search; BOOL _searching; _UINavigationBarContentView *_leaving; UISearchBar *_searchLeaving; BOOL _searchCame; int _way; }
+@implementation UINavigationBar { CGFloat _titleDrop; UIImage *_backgroundImage; UINavigationItem *_simLast; _UIBarBackground *_back; UIView *_line; SIMStatusFade *_fade; _UINavigationBarContentView *_content; UILabel *_prompt; UISearchBar *_search; BOOL _searching; _UINavigationBarContentView *_leaving; UISearchBar *_searchLeaving; BOOL _searchCame; int _way; }
 - (void)setTranslucent:(BOOL)t { if (t != _translucent) { _translucent = t; [self.superview setNeedsLayout]; if (self.window) [self.superview layoutIfNeeded]; } }  // pages move at once
 - (void)setHidden:(BOOL)h { if (h == self.hidden) return; [super setHidden:h]; [_simOwner.viewIfLoaded setNeedsLayout]; }
 - (UIView *)_backgroundView { return _back; }  // libraries such as KMNavigationBarTransition ask for it by this name
@@ -1012,6 +1014,8 @@ static void FitCustomView(UIView *v) {
 - (void)setBarStyle:(UIBarStyle)s { _barStyle = s; [self simBackground]; [self simStyleTitles]; }
 - (void)setBackgroundImage:(UIImage *)i forBarMetrics:(UIBarMetrics)m { if (m == UIBarMetricsDefault) { _backgroundImage = i; [self simBackground]; } }
 - (void)setBackgroundImage:(UIImage *)i forBarPosition:(UIBarPosition)p barMetrics:(UIBarMetrics)m { [self setBackgroundImage:i forBarMetrics:m]; }
+- (void)setTitleVerticalPositionAdjustment:(CGFloat)y forBarMetrics:(UIBarMetrics)m { if (m == UIBarMetricsDefault && y != _titleDrop) { _titleDrop = y; [_content setNeedsLayout]; } }
+- (CGFloat)titleVerticalPositionAdjustmentForBarMetrics:(UIBarMetrics)m { return m == UIBarMetricsDefault ? _titleDrop : 0; }
 - (UIImage *)backgroundImageForBarMetrics:(UIBarMetrics)m { return _backgroundImage; }
 - (void)setShadowImage:(UIImage *)i { _shadowImage = i; [self simBackground]; }
 - (void)setBackIndicatorImage:(UIImage *)i { _backIndicatorImage = i; [self simReload]; }

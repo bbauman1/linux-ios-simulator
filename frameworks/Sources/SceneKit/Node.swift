@@ -29,6 +29,8 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   /// Where physics has put it, in its parent.
   var simulated: (position: SIMD3<Float>, turn: simd_quatf)?
   private var tweens = Tweens(), place = SIMD3<Float>.zero, facing = turn(0, .zero), size = SIMD3<Float>.one, clear: Float = 1, given: SIMD3<Float>?, pivoted: simd_float4x4?
+  /// An axis and an angle as they were set, and the turn they meant. An app may set the axis first and the angle after it.
+  private var spun: (SIMD4<Float>, simd_quatf)?
 
   public override init() { super.init() }
   public required init?(coder: NSCoder) { nil }
@@ -50,7 +52,7 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   }
   /// Angles that were set are given back as they were, although others mean the same turn.
   open var simdEulerAngles: SIMD3<Float> { get { given ?? euler(facing) } set { simdOrientation = turn(euler: newValue); given = newValue } }
-  open var simdRotation: SIMD4<Float> { get { SIMD4(facing.spin) } set { simdOrientation = turn(newValue.w, newValue.xyz) } }
+  open var simdRotation: SIMD4<Float> { get { if let spun, spun.1 == facing { return spun.0 }; return SIMD4(facing.spin) } set { simdOrientation = turn(newValue.w, newValue.xyz); spun = (newValue, facing) } }
   open var simdTransform: simd_float4x4 {
     get { pose.matrix }
     set { let p = newValue.parts; simdPosition = p.position; simdOrientation = p.turn; simdScale = p.scale }
@@ -59,7 +61,7 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   open var position: SCNVector3 { get { SCNVector3(place) } set { simdPosition = SIMD3(newValue) } }
   open var scale: SCNVector3 { get { SCNVector3(size) } set { simdScale = SIMD3(newValue) } }
   open var eulerAngles: SCNVector3 { get { SCNVector3(simdEulerAngles) } set { simdEulerAngles = SIMD3(newValue) } }
-  open var rotation: SCNVector4 { get { facing.spin } set { simdRotation = SIMD4(newValue) } }
+  open var rotation: SCNVector4 { get { SCNVector4(simdRotation) } set { simdRotation = SIMD4(newValue) } }
   open var orientation: SCNQuaternion { get { SCNVector4(facing.vector) } set { let q = SIMD4<Float>(newValue); simdOrientation = simd_length_squared(q) > 0 ? simd_quatf(vector: simd_normalize(q)) : turn(0, .zero) } }
   open var transform: SCNMatrix4 { get { SCNMatrix4(simdTransform) } set { simdTransform = simd_float4x4(newValue) } }
   open var pivot: SCNMatrix4 { get { SCNMatrix4(simdPivot) } set { simdPivot = simd_float4x4(newValue) } }
@@ -187,7 +189,7 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
     (c.name, c.geometry, c.light, c.camera, c.isHidden, c.castsShadow, c.renderingOrder, c.categoryBitMask, c.constraints) = (name, geometry, light, camera, isHidden, castsShadow, renderingOrder, categoryBitMask, constraints)
     c.morpher = morpher?.copy() as? SCNMorpher; c.skinner = skinner
     c.physicsBody = physicsBody?.copy() as? SCNPhysicsBody; c.physicsField = physicsField
-    (c.place, c.facing, c.size, c.clear, c.given, c.pivoted, c.actions, c.playing) = (place, facing, size, clear, given, pivoted, [], playing)
+    (c.place, c.facing, c.size, c.clear, c.given, c.spun, c.pivoted, c.actions, c.playing) = (place, facing, size, clear, given, spun, pivoted, [], playing)
   }
   /// Skins follow the copies of their bones, as far as the bones are below this node.
   open func clone() -> SCNNode {
