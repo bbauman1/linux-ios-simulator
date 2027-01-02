@@ -112,6 +112,14 @@
    "title": "Libraries that exist only compiled, PDF contents and older names for apps with Objective-C packages",
    "body": "Gaps found by building open source apps that use Objective-C packages, unedited.\n\n- Libraries that exist only compiled: with the Objective-C compiler they were skipped, because its toolchain file didn't name the support code. Stand-ins find the other stand-ins they need, have both halves (headers and Swift) in one module, and accept an empty header. PLCrashReporter gets a stand-in like KSCrash.\n- Core Graphics: PDF dictionaries, arrays, strings, streams and outlines.\n- Foundation: collection differences, `cancelByProducingResumeData()`, error codes of numbered errors, CFURL parts, NSDecimalNumberBehaviors as Apple has it, lists of a class's methods and properties without optionals, HTTP messages through `import Foundation`.\n- UIKit: how strongly controls hug their content, as measured on iOS 18.0 and 27.2, so page controls and the like keep their height in SwiftUI; `CIImage(image:)`; remote notification types from before iOS 8.\n- Older names: `os/base.h`, `SecTrustEvaluate`, GameKit's player in Objective-C; `strdup` and others for packages in strict C; Core Bluetooth's states in `@objc` properties; `supportsOnDeviceRecognition` can be set.\n- Storyboards with pictures of more than 10 MB inside.\n\nTests: StandInTests, NibTests, interop_foundation, interop_subclasses, objc_frameworks_tests.",
    "since": 1798873510.8692307
+  },
+  {
+   "pr": 1000345,
+   "branch": "viewer/check-widgets",
+   "sha": "7a65979924087696f10afe9bc58cd529d426578c",
+   "title": "The check before a merge also builds widgets and photos for apps with Objective-C",
+   "body": "On 2 January WidgetKit stopped compiling for apps with Objective-C (PR 724), and no check before the merge noticed.\n\nAfter AVFoundation, `scripts/check-objc-compiler.sh` now also builds AVKit, Photos, WidgetKit, ActivityKit and what they need, 15 modules in all.\n\nTried with that fault on main: the check fails and names `WidgetKit/Providers.swift:69`. With its repair it passes.",
+   "since": 1798874238.679167
   }
  ],
  "refused": {
@@ -138,8 +146,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798874216.3846586,
-  "beat": 1798874216.3846586
+  "since": 1798874240.7454922,
+  "beat": 1798874240.7454922
  },
  "limit": 8,
  "runs": [
@@ -476,7 +484,7 @@
   1000332,
   1000331
  ],
- "last": 1000344,
+ "last": 1000345,
  "pulls": {
   "1000015": 521,
   "1000018": 522,
