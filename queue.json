@@ -122,9 +122,9 @@
   {
    "pr": 1000348,
    "branch": "uikit/core",
-   "sha": "083ebea64367af804c3ea509a54aa437a268a9a8",
+   "sha": "faa66225bf749081d7f76327258a57720aea1d0e",
    "title": "Forms and action sheets: touches on pictures, the keyboard's curve, and early grid updates",
-   "body": "The example apps of Former (forms) and XLActionController (action sheets) now build and run unedited.\n\n- **Storyboards**: pictures and labels take touches unless the file says no, so a gesture on a picture works.\n- **Grids**: a layout isn't asked about new bounds before the first layout. A layout that looks at the number of sections when asked fixed it too early, and the next update crashed.\n- **Keyboard**: `UIView.AnimationCurve(rawValue: 7)`, the keyboard's own number, makes a curve instead of nil.\n- **Bars**: the arrow items that apps ask for by number (101 to 106) exist.\n- **Swift source rules**: optional delegate methods called with `!`, cells and headers made from a class that is kept in a property, `(x as AnyObject).doubleValue!` and `.integerValue!`, and `let frame = (x as AnyObject).cgRectValue` that is unwrapped later.\n\nTested: all Objective-C tests and all 97 Swift UIKit tests, with new checks for each item, and every page of both example apps.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
+   "body": "The example apps of Former (forms) and XLActionController (action sheets) now build and run unedited.\n\n- **Storyboards**: pictures and labels take touches unless the file says no, so a gesture on a picture works.\n- **Grids**: a layout isn't asked about new bounds before the first layout. A layout that looks at the number of sections when asked fixed it too early, and the next update crashed.\n- **Keyboard**: `UIView.AnimationCurve(rawValue: 7)`, the keyboard's own number, makes a curve instead of nil.\n- **Bars**: the arrow items that apps ask for by number (101 to 106) exist.\n- **Swift source rules**: optional delegate methods called with `!`, cells and headers made from a class that is kept in a property, `(x as AnyObject).doubleValue!` and `.integerValue!`, and `let frame = (x as AnyObject).cgRectValue` that is unwrapped later.\n- **Bars**: two branches had each added the 16 point margin of an app's own views, so they stood 8 points too far in. One is gone.\n\nTested: all Objective-C tests and all 97 Swift UIKit tests, with new checks for each item, and every page of both example apps.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
    "since": 1798874849.7279348
   },
   {
@@ -160,8 +160,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798874984.9584572,
-  "beat": 1798874984.9584572
+  "since": 1798874994.7052953,
+  "beat": 1798874994.7052956
  },
  "limit": 8,
  "runs": [
