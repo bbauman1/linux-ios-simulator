@@ -164,6 +164,11 @@ static const unsigned char sim_sa_lengths[256] __attribute__((unused)) = {[AF_UN
 #include <sys/SIMXattr.h>
 enum { kCGImageByteOrder32Little = kCGBitmapByteOrder32Little, kCGImageByteOrder32Big = kCGBitmapByteOrder32Big };  // newer names
 #include <CoreText/SFNTLayoutTypes.h>
+#include <dlfcn.h>
+#ifndef __USE_GNU  // glibc shows it only to those who ask
+typedef struct { const char *dli_fname; void *dli_fbase; const char *dli_sname; void *dli_saddr; } Dl_info;
+extern int dladdr(const void *address, Dl_info *info);
+#endif
 #include <pthread.h>
 #include <sys/syscall.h>
 #include <unistd.h>
