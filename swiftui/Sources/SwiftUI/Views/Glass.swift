@@ -341,7 +341,7 @@ private struct GlassButtonBody: View {
         let own = isEnabled && !(isProminent && isInBar) ? environment.appForeground : nil
         let hasTintedLabel = isEnabled && !isProminent && !isInBar && environment.tint != nil && own == nil
         configuration.label.fontWeight(isInBar && isProminent ? .semibold : nil).glassBlend(isLabel: !isEnabled, isEnabled: hasTintedLabel || !isEnabled)
-            .foregroundStyle(!isEnabled ? AnyShapeStyle(Color.primary.opacity(environment.colorScheme == .dark ? 0.6 : 0.745)) : own != nil ? own! : isProminent ? AnyShapeStyle(Color.white) : hasTintedLabel ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
+            .foregroundStyle(!isEnabled ? AnyShapeStyle(Color.primary.opacity(environment.colorScheme == .dark ? 0.6 : 0.745)) : own != nil ? own! : isProminent ? AnyShapeStyle(isInBar && full.takesBlackInBars ? Color.black : .white) : hasTintedLabel ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
             .frame(minHeight: 18).modifyItems { [side = isInBar ? 16 : padding.h, isInBar] in
                 // A symbol alone gets a circle in a bar.
                 let side = isInBar && $0.traits.textLeading == nil ? min(side, 10) : side
@@ -359,6 +359,9 @@ private struct ButtonGlass: ViewModifier {
     }
 }
 extension Color.Resolved {
+    /// Prominent buttons in bars have black labels on light tints: on white and yellow, not on orange (page light-tints of test app 14, iOS 27.2).
+    /// Where between them it changes is a guess. Buttons in the page keep white ones, even on white.
+    var takesBlackInBars: Bool { 0.2126 * red + 0.7152 * green + 0.0722 * blue > 0.7 }
     /// The tint of a disabled prominent button is gray, and lighter for lighter colors. Fitted to glass-off in test app 18 on iOS 27.2.
     func disabledOnGlass(isDark: Bool) -> Color {
         let r = Double(red), g = Double(green), b = Double(blue)
@@ -709,14 +712,15 @@ struct GlassTabBar: View {
     @State private var drag: (from: Int, distance: CGFloat)?
     var body: some View {
         // Measured on iOS 27.2 with test app 14: a search tab that starts a search has its own round button, which turns into the field.
-        let isMinimized = minimizeBehavior.isEnabled && edge.isMinimized.get(), parts = searchButton != nil
+        // So has a prominent tab, always, as an app's own picture of iOS 27 shows.
+        let isMinimized = minimizeBehavior.isEnabled && edge.isMinimized.get(), parts = button != nil, gap: CGFloat = searchButton == nil ? 8 : 14
         let field = searchButton == current ? edge.field.get() : nil, search = field?.bar.get().search, isField = search != nil
-        let isSmall = isMinimized || isField, shown = Array(labels.enumerated()).filter { $0.offset != searchButton }
+        let isSmall = isMinimized || isField, shown = Array(labels.enumerated()).filter { $0.offset != button }
         let tabs = shown.filter { !$0.element.isSearch && !$0.element.isMore } + shown.filter(\.element.isSearch) + shown.filter(\.element.isMore)  // the search tab is always last
         let kept = isField ? previous : current, slot = tabs.firstIndex { $0.offset == (isField ? previous : current) }
         GeometryReader { space in
             let count = CGFloat(max(tabs.count, 1)), extra = 2 * Self.inset + overlap
-            let pitch = min(isWide ? .infinity : hasWindowButtons ? 78 : 86 + 2 / 3, (space.size.width - 42 - (parts ? Self.height + 14 : 0) - extra) / count), width = pitch * count + extra
+            let pitch = min(isWide ? .infinity : hasWindowButtons ? 78 : button != nil && searchButton == nil ? 92 : 86 + 2 / 3, (space.size.width - 42 - (parts ? Self.height + gap : 0) - extra) / count), width = pitch * count + extra
             let last = pitch * (count - 1), x = drag.map { min(max(pitch * CGFloat($0.from) + $0.distance, 0), last) } ?? pitch * CGFloat(pressed ?? slot ?? 0)
             let selection = Selection(x: x, isLifted: drag != nil || pressed != nil), isLifted = selection.isLifted
             let pill = CGRect(x: Self.inset + x, y: Self.inset, width: pitch + overlap, height: Self.height - 2 * Self.inset)
@@ -739,7 +743,7 @@ struct GlassTabBar: View {
                     }
                 }
                 .padding(.horizontal, extra / 2)
-                .clipShape(PillShape(pill: pill, isHole: true), style: FillStyle(eoFill: true))
+                .clipShape(PillShape(pill: slot == nil && !isLifted ? CGRect(x: pill.midX, y: pill.midY, width: 0, height: 0) : pill, isHole: true), style: FillStyle(eoFill: true))
                 HStack(spacing: 0) {
                     ForEach(tabs, id: \.offset) { _, item in
                         tab(item, pitch, isSmall: isSmall, isSelected: true).scaleEffect(isLifted ? Self.magnification : 1)
@@ -777,7 +781,7 @@ struct GlassTabBar: View {
                 }
             }
             .modifier(MergedGlass(isEnabled: minimizeBehavior.isEnabled))
-                if let button = searchButton {
+                if let button {
                     // The keyboard covers the bar, and the field moves above it.
                     let covered = editing?.coveredHeight ?? 0, isUp = isField && covered > 0, isSearching = isField && field?.title.isSearching.get() == true
                     let size = isSmall ? Self.small : Self.height, margin: CGFloat = isUp ? 8 : isSmall ? Self.smallMargin : 21
@@ -821,9 +825,10 @@ struct GlassTabBar: View {
     }
     /// The search tab, if it has its own button.
     private var searchButton: Int? { edge.activatesSearch ? labels.firstIndex(where: \.isSearch) : nil }
+    private var button: Int? { searchButton ?? labels.firstIndex(where: \.isProminent) }
     private func searchIcon(_ index: Int) -> some View {
         TabLabel(content: labels[index].label, iconOnly: true).environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly))
-            .foregroundStyle(Color.primary)
+            .foregroundStyle(index == current && labels[index].isProminent ? chosen : AnyShapeStyle(Color.primary))
     }
     private func lens(_ part: Glass, _ pill: CGRect, _ isLifted: Bool) -> some View {
         Color.clear.frame(width: pill.width, height: pill.height).glassEffect(part).opacity(isLifted ? 1 : 0)

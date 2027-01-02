@@ -598,7 +598,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
         let edge: CGFloat = usesGlass && isSidebar ? 16 : usesGlass || !isWide ? (isInset && narrow > 0 ? 16 : 20) : isSidebar ? 8 : 16, look = RowLook(margin: edge, isBare: isSidebar || isMiddle, isMiddle: isMiddle, floats: columnFloats)
         // On iOS 18.0 a list that is below another view starts as it does without a bar.
         let isAway = isBelowOther && !usesGlass
-        let top: CGFloat = isPlain || hasSmallTitles || !isAway && title?.isLarge.get() == true && !(usesGlass && title?.isSearching.get() == true) ? 0 : 20
+        let top: CGFloat = isPlain || hasSmallTitles || title?.hasNoListMargin.get() == true || !isAway && title?.isLarge.get() == true && !(usesGlass && title?.isSearching.get() == true) ? 0 : 20
         let hasBar = !isAway && (title.map { !$0.hasNoBar.get() } ?? (isWide && !usesGlass)), hasCards = isInset && (rowSpacing ?? 0) > 0, radius: CGFloat = usesGlass ? 26 : 10
         // Above and below, the app's margins come on top of the list's own. At the sides they take their place (from memory).
         let around = EdgeInsets(top: margins.top, leading: isPlain ? margins.leading : 0, bottom: margins.bottom, trailing: isPlain ? margins.trailing : 0)

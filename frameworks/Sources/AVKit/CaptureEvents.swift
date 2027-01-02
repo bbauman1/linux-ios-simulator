@@ -24,8 +24,8 @@ open class AVCaptureEvent: NSObject {
   private let primary: (AVCaptureEvent) -> Void, secondary: (AVCaptureEvent) -> Void
   public init(primary: @escaping (AVCaptureEvent) -> Void, secondary: @escaping (AVCaptureEvent) -> Void) { self.primary = primary; self.secondary = secondary; super.init() }
   public convenience init(handler: @escaping (AVCaptureEvent) -> Void) { self.init(primary: handler, secondary: handler) }
-  public convenience init(eventHandler: @escaping (AVCaptureEvent) -> Void) { self.init(primary: eventHandler, secondary: eventHandler) }
-  public convenience init(primaryEventHandler: @escaping (AVCaptureEvent) -> Void, secondaryEventHandler: @escaping (AVCaptureEvent) -> Void) { self.init(primary: primaryEventHandler, secondary: secondaryEventHandler) }
+  @_disfavoredOverload public convenience init(eventHandler: @escaping (AVCaptureEvent) -> Void) { self.init(primary: eventHandler, secondary: eventHandler) }
+  @_disfavoredOverload public convenience init(primaryEventHandler: @escaping (AVCaptureEvent) -> Void, secondaryEventHandler: @escaping (AVCaptureEvent) -> Void) { self.init(primary: primaryEventHandler, secondary: secondaryEventHandler) }
   public func willMove(to view: UIView?) {}
   public func didMove(to view: UIView?) { self.view = view }
 }

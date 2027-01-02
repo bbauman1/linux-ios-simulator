@@ -4,7 +4,7 @@ import Metal
 // Arrays whose numbers are stored small, and layers with weights of one bit. The documentation names all of this without
 // saying how it works. The order of the sources is a guess, taken from the names and from what MPSGraph does.
 
-public struct MPSNDArrayQuantizationScheme: RawRepresentable, Hashable, Sendable { public let rawValue: UInt; public init(rawValue: UInt) { self.rawValue = rawValue }; public static let none = Self(rawValue: 0), typeAffine = Self(rawValue: 1), typeLUT = Self(rawValue: 2) }
+public struct MPSNDArrayQuantizationScheme: OptionSet, Hashable, Sendable { public let rawValue: UInt; public init(rawValue: UInt) { self.rawValue = rawValue }; public static let none = Self(rawValue: 0), typeAffine = Self(rawValue: 1), typeLUT = Self(rawValue: 2) }
 open class MPSNDArrayQuantizationDescriptor: NSObject, NSCopying {
   public internal(set) var quantizationDataType: MPSDataType, quantizationScheme: MPSNDArrayQuantizationScheme
   init(_ t: MPSDataType, _ s: MPSNDArrayQuantizationScheme) { quantizationDataType = t; quantizationScheme = s }

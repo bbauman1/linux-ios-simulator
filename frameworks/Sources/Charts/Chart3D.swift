@@ -334,6 +334,7 @@ private struct Chart3DPlot: View {
   @Environment(\.self) private var environment
   @State private var own: Chart3DPose?
   @State private var start: Chart3DPose?
+  @State private var pace = Pace()
   private var pose: Binding<Chart3DPose> { space.pose ?? Binding { own ?? space.firstPose } set: { own = $0 } }
 
   var body: some View {
@@ -345,7 +346,7 @@ private struct Chart3DPlot: View {
       ZStack(alignment: .topLeading) {
         if !isBelow { ForEach(labels) { label in label.view.fixedSize().position(label.place) } }
         Canvas { context, _ in lines(&context, eye, ticks, isNear: false) }
-        if let image = picture(mesh, eye, isMoving: start != nil) { image.resizable().frame(width: room.size.width, height: room.size.height).accessibilityHidden(true) }
+        if let image = picture(mesh, eye) { image.resizable().frame(width: room.size.width, height: room.size.height).accessibilityHidden(true) }
         Canvas { context, _ in lines(&context, eye, ticks, isNear: true) }
         if isBelow { ForEach(labels) { label in label.view.fixedSize().position(label.place) } }
       }
@@ -362,14 +363,19 @@ private struct Chart3DPlot: View {
     DragGesture(minimumDistance: 4)
       .onChanged { drag in
         let from = start ?? pose.wrappedValue
-        if start == nil { start = from }
+        if start == nil { (start, pace.slow) = (from, 0) }
         pose.wrappedValue = .init(azimuth: .degrees(from.azimuth.degrees + drag.translation.width), inclination: .degrees(min(max(from.inclination.degrees + drag.translation.height, -89.9), 89.9)))
       }
       .onEnded { _ in start = nil }
   }
 
-  private func picture(_ mesh: Mesh, _ eye: Eye, isMoving: Bool) -> Image? {
-    let scale = isMoving ? 1.5 : environment.displayScale, width = Int(eye.size.width * scale), height = Int(eye.size.height * scale)
+  /// Counts pictures that took longer than half a frame. After three, a chart gets half as many pixels each way until the finger lifts.
+  private final class Pace { var slow = 0 }
+
+  private func picture(_ mesh: Mesh, _ eye: Eye) -> Image? {
+    let began = DispatchTime.now().uptimeNanoseconds, isMoving = start != nil
+    defer { if isMoving, DispatchTime.now().uptimeNanoseconds - began > 8_000_000 { pace.slow += 1 } }
+    let scale = isMoving && pace.slow >= 3 ? 1.5 : environment.displayScale, width = Int(eye.size.width * scale), height = Int(eye.size.height * scale)
     guard width > 0, height > 0, width < 5000, height < 5000, !mesh.corners.isEmpty || !mesh.lines.isEmpty else { return nil }
     let full = scale * 2, count = mesh.corners.count, part = 1024
     var corners = [Raster3D.Vertex](unsafeUninitializedCapacity: count) { target, made in

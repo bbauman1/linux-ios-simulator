@@ -57,6 +57,17 @@ import Foundation
     for name in [CGColorSpace.genericGrayGamma2_2, CGColorSpace.linearGray] { same(CGColorSpace(iccData: space(name).copyICCData()!)?.model, .monochrome, "gray profile") }
     check(lab.copyICCData() == nil && CGColorSpace(iccData: Data([1, 2, 3]) as NSData) == nil && CGColorSpace(iccData: Data(count: 300) as NSData) == nil && CGColorSpace(iccData: data.prefix(200) as NSData) == nil, "no profile, or a broken one")
     same(CGColorSpace(propertyListPlist: p3.copyPropertyList()!), p3, "by name"); same(CGColorSpace(iccData: data as NSData), CGColorSpace(iccData: data as NSData), "equal profiles")
+    // Relatives of a space, and data that comes in pieces
+    same([CGColorSpaceCreateLinearized(p3), CGColorSpaceCreateExtended(p3), CGColorSpaceCreateExtendedLinearized(space(CGColorSpace.sRGB))].map { $0?.name as String? }, ["kCGColorSpaceLinearDisplayP3", "kCGColorSpaceExtendedDisplayP3", "kCGColorSpaceExtendedLinearSRGB"], "relatives")
+    same(CGColorSpaceCreateCopyWithStandardRange(space(CGColorSpace.extendedLinearSRGB)).name as String?, "kCGColorSpaceLinearSRGB", "the usual range")
+    final class Source { var at = 0, released = 0 }
+    let source = Source(), info = Unmanaged.passUnretained(source).toOpaque()
+    var pieces = CGDataProviderSequentialCallbacks(version: 0, getBytes: { info, to, n in
+      let s = Unmanaged<Source>.fromOpaque(info!).takeUnretainedValue(), n = min(n, 3, 7 - s.at); for i in 0..<n { to.storeBytes(of: UInt8(s.at + i), toByteOffset: i, as: UInt8.self) }; s.at += n; return n
+    }, skipForward: nil, rewind: nil, releaseInfo: { Unmanaged<Source>.fromOpaque($0!).takeUnretainedValue().released += 1 })
+    same(CGDataProvider(sequentialInfo: info, callbacks: &pieces)?.data as Data?, Data([0, 1, 2, 3, 4, 5, 6]), "data in pieces"); same(source.released, 1, "let go")
+    var places = CGDataProviderDirectCallbacks(version: 0, getBytePointer: nil, releaseBytePointer: nil, getBytesAtPosition: { _, to, at, n in to.storeBytes(of: UInt8(at * 2), as: UInt8.self); return 1 }, releaseInfo: nil)
+    same(CGDataProvider(directInfo: nil, size: 4, callbacks: &places)?.data as Data?, Data([0, 2, 4, 6]), "data by its place")
     finish("Color spaces")
   }
 }
