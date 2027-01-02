@@ -81,6 +81,19 @@ if ! "$S/setup.sh" > "$logs/objc-setup.log" 2>&1; then
   "$S/setup.sh" > "$logs/objc-setup.log" 2>&1 || { cat "$logs/objc-setup.log" >&2; exit 1; }
 fi
 
+# Every Swift object names the libraries it needs, and this compiler's driver hands all those names to the linker, which opens a library once
+# for each name. An app with thousands of files hits Linux's limit of 65,530 mapped files that way ("Cannot allocate memory"). So each name
+# stays once. simbuild does the same for stock Swift, whose driver can be told to use another tool.
+rm -f "$S/usr/bin/swift-autolink-extract"
+cat > "$S/usr/bin/swift-autolink-extract" <<'X'
+#!/usr/bin/env bash
+(exec -a swift-autolink-extract "$(dirname "$(readlink -f "$0")")/swift-frontend" "$@") || exit
+words=("$@"); [[ $# != 1 || $1 != @* ]] || mapfile -t words < <(xargs printf '%s\n' < "${1#@}")  # A very long list comes in a file.
+for ((i = 0; i + 1 < ${#words[@]}; i++)); do [ "${words[i]}" != -o ] || out=${words[i + 1]}; done
+[ -z "${out:-}" ] || { awk '!/^-l/ || !seen[$0]++' "$out" > "$out.once" && mv "$out.once" "$out"; }
+X
+chmod +x "$S/usr/bin/swift-autolink-extract"
+
 [ -z "$only" ] || exit 0
 
 # What writes the report when an app crashes. The compiler has none, and stock Swift's works without its libraries.
@@ -145,6 +158,8 @@ stand_ins = [l for l in ('FirebaseAnalytics', 'FirebaseCrashlytics', 'GoogleCast
 shared = [l for l in ('swiftMetal', 'swiftMetalPerformanceShaders', 'swift_Metal_UIKit', 'swiftMetalKit', 'swiftModelIO', 'swiftAudioToolbox', 'swiftAccelerate', 'swiftSimDarwin') if os.path.exists(s + f'/overlay/lib/lib{l}.so')]
 stock = json.load(open(sim + '/toolchain.json'))
 defines = ['-DGNUSTEP', '-DGNUSTEP_BASE_LIBRARY=1', '-DGNUSTEP_RUNTIME=1', '-D_NONFRAGILE_ABI=1', '-D_NATIVE_OBJC_EXCEPTIONS', '-fobjc-runtime=gnustep-2.0', '-fblocks']
+# As Apple's clang, which knows them before any header is read. Swift reads C headers of packages that only ask for them.
+platform = [f'-DTARGET_OS_{n}={v}' for v, names in ((1, 'IPHONE IOS SIMULATOR'), (0, 'OSX TV WATCH VISION MACCATALYST')) for n in names.split()]
 # SIMFoundation.h has these as well, but modules made from an app's headers are read without it.
 defines += [f'-DNS_{n}_IOS(...)=' for n in ('AVAILABLE', 'CLASS_AVAILABLE', 'ENUM_AVAILABLE', 'DEPRECATED', 'EXTENSION_UNAVAILABLE')]
 libraries = [s + '/overlay/lib', uikit, sim + '/render/lib', sim + '/symbols/lib', s + '/gnustep/lib', *([more] if extra else [])]
@@ -153,9 +168,9 @@ versions = subprocess.run(['grep', '-qF', 'simulate-ios-version', frontend]).ret
 out = {k: stock[k] for k in ('hostSwift', 'hostSwiftc', 'metalCompiler', 'compiledLibrarySupport') if k in stock} | {
     'linuxPackages': ['swift-atomics', 'swift-log', 'swift-nio', 'swift-numerics', 'swift-system'],
     'swiftc': s + '/bin/swiftc', 'sourceRewriter': [sim + '/modules/uikit/simrewrite', '--only-casts'], 'objcInterop': True, 'implicitImports': ['_CombineNames', 'Security'], 'nativePlatformConditions': True, 'simulatesIOSVersion': versions,
-    'swiftFlags': ['-D', 'TAPSIM', '-D', 'SIM_OBJC_RUNTIME', '-Xfrontend', '-enable-objc-interop', '-Xfrontend', '-disable-ast-verifier', '-Xfrontend', '-simulate-ios',
+    'swiftFlags': ['-D', 'TAPSIM', '-D', 'SIM_OBJC_RUNTIME', '-Xfrontend', '-enable-objc-interop', '-Xfrontend', '-disable-ast-verifier', '-Xfrontend', '-sil-verify-none', '-Xfrontend', '-disable-round-trip-debug-types', '-Xfrontend', '-simulate-ios',
                    '-Xfrontend', '-enable-cross-import-overlays', '-plugin-path', sim + '/modules/uikit/plugins',  # macros that are newer than the compiler's package
-                   *(w for d in [*defines, '-Wno-nullability-completeness', '-Wno-ambiguous-macro', '-D__nonnull(x)=__attribute_nonnull__(x)'] for w in ('-Xcc', d))],
+                   *(w for d in [*defines, '-Wno-nullability-completeness', '-Wno-ambiguous-macro', *platform, '-D__nonnull(x)='] for w in ('-Xcc', d))],
     'clangFlags': ['-DF_FULLFSYNC=51', '-fblocks'],  # For plain C and C++. fcntl refuses it, and callers fall back to fsync.
     # What an Objective-C exception's type starts with, by its name on Apple's systems. Crash reporters compare with it.
     'objcFlags': [*defines, '-Dobjc_ehtype_vtable=_ZTVN7gnustep7libobjc22__objc_class_type_infoE', '-fexceptions', '-fobjc-exceptions', '-fconstant-string-class=NSConstantString',

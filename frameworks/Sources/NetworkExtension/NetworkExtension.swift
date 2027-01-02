@@ -313,6 +313,8 @@ open class NEHotspotEvaluationProviderConfiguration: NSObject, @unchecked Sendab
 open class NEHotspotAuthenticationProviderConfiguration: NSObject, @unchecked Sendable {
 }
 extension NEVPNError { public enum Code: Int, Sendable {
+  /// `catch NEVPNError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? NEVPNError)?.code == code }
   case configurationInvalid = 1, configurationDisabled, connectionFailed, configurationStale, configurationReadWriteFailed, configurationUnknown
 } }
 open class NEVPNProtocolIKEv2: NEVPNProtocolIPSec, @unchecked Sendable {
@@ -519,6 +521,8 @@ public enum NEVPNConnectionError: Int, Swift.Error, Sendable {
   open func handleAppMessage(_ a: Data) async -> Data? { await withCheckedContinuation { (done: CheckedContinuation<Data?, Never>) in handleAppMessage(a, completionHandler: { x in done.resume(returning: x) }) } }
 }
 extension NETunnelProviderError { public enum Code: Int, Sendable {
+  /// `catch NETunnelProviderError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? NETunnelProviderError)?.code == code }
   case networkSettingsInvalid
   case networkSettingsCanceled
   case networkSettingsFailed
@@ -714,6 +718,8 @@ public struct NEAppProxyFlowError: CustomNSError, Hashable, Sendable {
   public static var readAlreadyPending: NEAppProxyFlowError.Code { .readAlreadyPending }
 }
 extension NEAppProxyFlowError { public enum Code: Int, Sendable {
+  /// `catch NEAppProxyFlowError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? NEAppProxyFlowError)?.code == code }
   case notConnected
   case peerReset
   case hostUnreachable
@@ -1197,6 +1203,8 @@ public struct NEAppPushManagerError: CustomNSError, Hashable, Sendable {
   public static var internalError: NEAppPushManagerError.Code { .internalError }
 }
 extension NEAppPushManagerError { public enum Code: Int, Sendable {
+  /// `catch NEAppPushManagerError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? NEAppPushManagerError)?.code == code }
   case configurationInvalid
   case configurationNotLoaded
   case inactiveSession

@@ -111,7 +111,7 @@ def audiotoolbox():   # C's functions, and a header for them under each of the n
 # Modules that Objective-C code imports too. The compiler writes a header with their classes, whose Swift side says what
 # is in it: /*@objc(name:)*/ becomes the attribute here, which stock Swift on Linux doesn't take.
 # compiler/overlay/objc/NAME.h has what such a header can't: structures, sets of choices and delegates, for Swift too. NAME.swift is compiled along.
-OBJC = {'AuthenticationServices', 'DeviceCheck', 'LocalAuthentication', 'MapKit', 'SafariServices', 'StoreKit', 'CoreLocation', 'CoreSpotlight', 'UserNotifications', 'WebKit'}
+OBJC = {'AuthenticationServices', 'Contacts', 'DeviceCheck', 'LocalAuthentication', 'MapKit', 'SafariServices', 'StoreKit', 'CoreLocation', 'CoreSpotlight', 'UserNotifications', 'WebKit'}
 # Of these, Objective-C gets everything that it can express, under the names in objc/NAME.names. share.py says how. objc/NAME.more.h has what comes after the classes.
 SHARED = {'Metal': [], 'ModelIO': [], 'MetalPerformanceShaders': ['Metal'], '_Metal_UIKit': ['Metal'], 'MetalKit': ['_Metal_UIKit', 'Metal', 'ModelIO']}   # with the ones that each builds on
 def shared(n, files=None):
@@ -122,7 +122,7 @@ OBJC |= set(SHARED)
 INSIDE = {'_Metal_UIKit': 'Metal'}
 # Modules that objc-frameworks/ has for Objective-C code. A header that Swift reads through another one gets only objc/NAME.h, because the rest are C's forms
 # of what the Swift module has.
-IN_C = {'CoreText', 'ImageIO', 'MobileCoreServices'}
+IN_C = {'CoreText', 'ImageIO', 'MobileCoreServices', 'AVFoundation'}
 # Classes that Objective-C code makes subclasses of. Those lack Swift's table of methods, so each method is found by its Objective-C name
 # or can't be overridden.
 SUBCLASSED = {'WebKit': 'WKWebView', 'MetalKit': 'MTKView', '_Metal_UIKit': 'CAMetalLayer'}
@@ -156,7 +156,7 @@ def header(n, files):
     for h in (f'{n}.h', f'{n}-Swift.h'): os.path.exists(f'{d}/{h}') and os.remove(f'{d}/{h}')
     if n in IN_C:
         with open(f'{d}/{n}.h', 'w') as f: f.write('#ifdef __swift__\n' + (open(own(n)).read() if has else '#import <Foundation/Foundation.h>\n') + f'#else\n#include_next <{n}/{n}.h>\n#endif\n')
-        module(f'{n}.h'); return ['-import-underlying-module'] if has else [], lambda: None
+        module(f'{n}.h'); return ['-import-underlying-module'] if has and n != 'AVFoundation' else [], lambda: None
     if has: shutil.copy(types, f'{d}/{n}Types.h'); module(f'{n}Types.h'); flags += ['-import-underlying-module']
     head, body = constants(n, files)
     if body:

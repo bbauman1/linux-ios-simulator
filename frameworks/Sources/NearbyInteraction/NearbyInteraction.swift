@@ -177,6 +177,8 @@ public struct NIError: CustomNSError, Hashable, Sendable {
   public static var accessoryPeerDeviceUnavailable: NIError.Code { .accessoryPeerDeviceUnavailable }
 }
 extension NIError { public enum Code: Int, Sendable {
+  /// `catch NIError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? NIError)?.code == code }
   case activeSessionsLimitExceeded
   case invalidConfiguration
   case resourceUsageTimeout

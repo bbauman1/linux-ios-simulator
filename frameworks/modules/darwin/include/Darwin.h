@@ -96,6 +96,14 @@ typedef struct vm_region_basic_info_64 vm_region_basic_info_data_64_t;
 kern_return_t vm_region_64(task_t task, vm_address_t *address, vm_size_t *size, vm_region_flavor_t flavor, vm_region_info_t info, mach_msg_type_number_t *count, mach_port_t *object);
 size_t malloc_size(const void *pointer);
 int memset_s(void *target, size_t target_size, int value, size_t count);
+/// 0 if both are the same. Takes as long whatever they hold.
+int timingsafe_bcmp(const void *one, const void *other, size_t count);
+/// There is one zone, which is all of malloc's memory.
+typedef struct _malloc_zone_t malloc_zone_t;
+typedef struct malloc_statistics_t { unsigned blocks_in_use; size_t size_in_use, max_size_in_use, size_allocated; } malloc_statistics_t;
+malloc_zone_t *malloc_default_zone(void);
+/// The number of blocks isn't known and stays 0.
+void malloc_zone_statistics(malloc_zone_t *zone, malloc_statistics_t *statistics);
 
 #define TASK_THREAD_TIMES_INFO 3   // here with the time of threads that have ended
 #define TASK_BASIC_INFO_64 5

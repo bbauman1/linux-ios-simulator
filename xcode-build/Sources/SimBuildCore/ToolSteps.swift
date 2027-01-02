@@ -518,8 +518,7 @@ public enum ToolSteps {
         if !text.contains("import Darwin"), ["funopen(", "st_mtimespec", "st_atimespec", "st_ctimespec", "st_birthtimespec", "st_flags", "UTIME_OMIT", "renamex_np(", "renameatx_np(", "F_FULLFSYNC", "F_BARRIERFSYNC", "F_NOCACHE", "F_GETPATH", "COPYFILE_", "clonefile(", "UnsafeMutablePointer<DIR>", "mach_task_self_", "mach_task_basic_info", "mach_timebase_info", "clock_gettime_nsec_np(", "backtrace_symbols(", "task_vm_info_data_t", "getxattr(", "setxattr(", "removexattr(", "listxattr("].contains(where: text.contains) {
             return text.replacing(#/(?m)^[ \t]*import /#, with: "import Darwin; import ", maxReplacements: 1)
         }
-        // `Darwin.close(file)` says it by name. Code that also runs on Linux asks for Darwin first.
-        if namesDarwin(text), !text.contains("canImport(Darwin)") { return text.replacing(#/(?m)^import /#, with: "import Darwin; import ", maxReplacements: 1) }
+        if let named = importNamedDarwin(text) { return named }
         if text.contains("_dyld_"), !text.contains(#/import (?:MachO|Darwin)\b/#) {
             return text.replacing(#/(?m)^[ \t]*import /#, with: "import MachO; import ", maxReplacements: 1)
         }
@@ -537,6 +536,13 @@ public enum ToolSteps {
         let shown = text.replacingOccurrences(of: "canImport(Darwin)", with: "true             ")
             .replacing(#/canImport\((?:Glibc|Musl|Bionic)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) }  // later questions in the same file
         return shown.contains("import Darwin") ? shown : shown.replacing(#/(?m)^import /#, with: "import Darwin; import ", maxReplacements: 1)
+    }
+
+    /// `Darwin.ceil(x)`, in a file that only imports Foundation
+    static func importNamedDarwin(_ text: String) -> String? {
+        guard text.contains("Darwin."), !text.contains("import Darwin"), !text.contains("canImport(Darwin)"), text.contains(#/(?m)^(?:[^\/"\n]*[^\w.\/"\n])?Darwin\.[a-z_]/#) else { return nil }
+        let isPublic = text.contains("@inlinable")  // Such functions can only call what other modules see too.
+        return text.replacing(#/(?m)^((?:public |internal |private |fileprivate )?import )/#, maxReplacements: 1) { (isPublic ? "public import Darwin; " : "import Darwin; ") + $0.1 }
     }
 
     /// ObjectiveC is hidden from `canImport` too. A package may leave a whole file out on Linux with that question, though all that
@@ -574,28 +580,29 @@ public enum ToolSteps {
 
     /// Files that the compiler with interop would misread. There a module has both Darwin and Glibc once one of its files, or of its
     /// dependencies, needs Darwin, while code expects only one of them. Foundation brings Darwin along.
-    static func adaptForInterop(_ text: String, hasDarwin: Bool = true, hasOwnBundle: Bool = false) -> String? {
+    static func adaptForInterop(_ original: String, hasDarwin: Bool = true, hasOwnBundle: Bool = false) -> String? {
+        // `Darwin.close(file)` says it by name, also in a file that only imports Foundation.
+        let text = hasDarwin && original.contains("Darwin.") && !original.contains("canImport(Darwin)") ? showDarwin(original) ?? original : original
         let linux = hasDarwin && (text.contains("canImport(Darwin)") || text.contains(#/(?m)^\s*(?:@\w+ )?(?:public )?import (?:Foundation|UIKit|SwiftUI)\b/#)) ? text.replacing(#/canImport\((?:Glibc|Musl|Bionic)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) } : text
+        var named = linux
+        // UIKit brings the File Provider along on Apple's systems.
+        if named.contains("NSFileProviderError"), !named.contains("import FileProvider") {
+            named = named.replacing(#/(?m)^((?:public |internal |private |fileprivate )?import )/#, maxReplacements: 1) { "import FileProvider; " + $0.1 }
+        }
         // Swift Crypto hands everything to CryptoKit on iOS. Its files must not wait for a Darwin module that nothing else brought.
-        let crypto = !hasDarwin && linux.contains("CCryptoBoringSSL") ? linux.replacingOccurrences(of: "canImport(Darwin)", with: "true             ") : linux
+        let crypto = !hasDarwin && named.contains("CCryptoBoringSSL") ? named.replacingOccurrences(of: "canImport(Darwin)", with: "true             ") : named
         // Core Graphics and UIKit bring Linux's versions of these types too, and only Foundation's name for them is clear.
-        let files = (crypto.contains("mode_t") || crypto.contains("off_t")) && !crypto.contains("typealias mode_t"), found = files && crypto.contains(#/(?m)^\s*(?:\w+ )?import Foundation\b/#)
+        let files = (crypto.contains("mode_t") || crypto.contains("off_t")) && !crypto.contains("typealias mode_t"), found = files && crypto.contains(#/(?m)^\s*(?:import \w+; )*(?:\w+ )?import Foundation\b/#)
         let types = found ? crypto.replacing(#/(^|[^\w.])(mode_t|off_t)\b/#) { "\($0.1)Foundation.\($0.2)" } : crypto
         let combine = publishCombine(types) ?? types
         let bundles = nameBundle(combine, hasOwn: hasOwnBundle) ?? combine
-        // Apple's Foundation and Network bring Darwin, also by its name. Longer files would move, so the line stays one line.
-        let named = hasDarwin && namesDarwin(bundles) ? bundles.replacing(#/(?m)^import (?=Foundation|Network|UIKit)/#, with: "import Darwin; import ", maxReplacements: 1) : bundles
         // Foundation for Linux has an empty type of this name: see ComponentsStyle.swift in frameworks/.
-        let spans = named.replacing(#/\bDate\.ComponentsFormatStyle\b/#, with: "Date._ComponentsFormatStyle")
+        let spans = bundles.replacing(#/\bDate\.ComponentsFormatStyle\b/#, with: "Date._ComponentsFormatStyle")
         let versions = rewriteVersionChecks(spans, keepOpaque: true) ?? spans
         let properties = nameHiddenProperties(versions) ?? versions
         // Only for files with UIKit's names, so that all others stay as they are.
         let result = (text.contains(#/\bUI[A-Z]\w/#.wordBoundaryKind(.simple)) ? importUIKit(properties) : nil) ?? properties
-        return result == text ? nil : result
-    }
-
-    static func namesDarwin(_ text: String) -> Bool {
-        text.contains("Darwin.") && !text.contains(#/import (?:\w+ )?Darwin\b/#) && text.contains(#/(?m)^[^\/\n]*[ :(<]Darwin\.(?!\w+_t\b)[a-z]/#)
+        return result == original ? nil : result
     }
 
     /// `guard lock.withLock({ value == nil }) else { return }` before a `let value` means the property. Apple's newest compiler knows

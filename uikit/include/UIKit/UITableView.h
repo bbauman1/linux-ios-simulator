@@ -8,8 +8,8 @@
 NS_ASSUME_NONNULL_BEGIN
 @class UINib, UITableViewRowAction, UIVisualEffect, UIBackgroundConfiguration, UICellConfigurationState, UIViewConfigurationState;
 @interface NSIndexPath (UIKitAdditions)
-+ (instancetype)indexPathForRow:(NSInteger)row inSection:(NSInteger)section;
-+ (instancetype)indexPathForItem:(NSInteger)item inSection:(NSInteger)section;
++ (instancetype)indexPathForRow:(NSInteger)row inSection:(NSInteger)section NS_SWIFT_NAME(init(row:section:));
++ (instancetype)indexPathForItem:(NSInteger)item inSection:(NSInteger)section NS_SWIFT_NAME(init(item:section:));
 @property(nonatomic, readonly) NSInteger section, row, item;
 @end
 

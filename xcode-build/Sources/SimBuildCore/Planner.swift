@@ -479,10 +479,20 @@ public final class Planner {
                 output.objcFlags = ["-fmodule-map-file=" + map]
             }
         }
+        var ownHeaders: [String] = []
+        if !clang.isEmpty, headers.hasModule, let wrapper = layout.wrapper {
+            // "A.h" next to a source file and <Name/A.h> in the framework are one header, as with Xcode, or both would be read.
+            let files = target.headers.filter { $0.visibility != .project }.map { header in
+                ["type": "file", "name": wrapper.appending(path: (header.visibility == .public ? "Headers/" : "PrivateHeaders/") + header.path.lastPathComponent),
+                 "external-contents": header.path]
+            }
+            struct Overlay: Encodable { var version = 0; var roots: [[String: String]] }
+            ownHeaders = ["-ivfsoverlay", try write(jsonText(Overlay(roots: files)) + "\n", layout.intermediates.appending(path: "own-headers.yaml"))]
+        }
         let sourceFlags = withoutUnusedModuleMaps(clangFlags + objcFlags, clang.map(\.path))
         for source in clang {
             let isObjC = ["m", "mm"].contains(source.path.pathExtension)
-            output.objects.append(try planClang(source, target, layout, host: key.host, flags: sourceFlags + (isObjC ? bundleHeader : []),
+            output.objects.append(try planClang(source, target, layout, host: key.host, flags: ownHeaders + sourceFlags + (isObjC ? bundleHeader : []),
                                             inputs: interface + (swiftHeader.map { [$0] } ?? [])))
         }
         output.usesCxx = clang.contains { ["mm", "cc", "cpp", "cxx", "c++"].contains($0.path.pathExtension) }
@@ -1329,6 +1339,8 @@ public final class Planner {
             arguments += toolchain.linkFlags
             for path in toolchain.librarySearchPaths { arguments += ["-L", path, "-Xlinker", "-rpath", "-Xlinker", path] }
         }
+        // A module can name a library that a framework here already holds. Apple's linker shrugs when it can't find one; ours has to find it.
+        flags += allLibraries.flatMap { linkClosure(of: $0).statics }.flatMap { outputs[$0]?.linkFlags.filter { $0.hasPrefix("-L") } ?? [] }
         var seen: Set<String> = []
         arguments += flags.filter { seen.insert($0).inserted }
         if needsCxx { arguments.append("-lstdc++") }
@@ -1348,7 +1360,7 @@ public final class Planner {
         if !host, let own = OwnLibrary(at: path) {
             output.clangFlags = own.clangFlags
             output.interface = own.moduleMap.map { [$0] } ?? []
-            output.linkFlags = own.archives
+            output.linkFlags = ["-L" + path] + own.archives  // Its module map may name the library too
             output.linkInputs = own.archives
             return output
         }
@@ -1621,7 +1633,7 @@ public final class Planner {
         for (index, phase) in target.scripts.enumerated() where phase.beforeSources == beforeSources {
             let root = settings.string("SRCROOT")
             let inputs = phase.inputPaths(settings), outputs = phase.outputPaths(settings)
-            let macTools = MacTools.used(in: phase.script)
+            let macTools = MacTools.used(in: phase.script, settings: settings)
             switch options.scripts {
             case .none:
                 diagnostics.warn("\(target.id): script '\(phase.name)' was not run")
@@ -1676,6 +1688,19 @@ enum MacTools {
     private static let names = ["xcrun", "xcodebuild", "xcode-select", "osascript", "plutil", "PlistBuddy", "codesign",
                                 "dsymutil", "lipo", "agvtool", "sips", "ditto", "defaults", "security", "genstrings",
                                 "otool", "install_name_tool", "actool", "ibtool", "momc", "open", "brew"]
+
+    /// Looks into the project's own shell scripts that the script starts, too. Names that are also everyday words don't count there.
+    static func used(in script: String, settings: SettingsScope) -> [String] {
+        var found = used(in: script)
+        let root = settings.string("SRCROOT")
+        for word in script.replacingOccurrences(of: "\"", with: "").split(whereSeparator: { $0.isWhitespace || $0 == ";" }) {
+            let path = settings.expand(String(word)), file = standardize(path.hasPrefix("/") ? path : root.appending(path: path))
+            guard file.hasPrefix(root + "/"), !Files.isDirectory(file), let text = try? String(contentsOfFile: file, encoding: .utf8),
+                  file.pathExtension == "sh" || (text.hasPrefix("#!") && text.prefix { $0 != "\n" }.contains("sh")) else { continue }
+            found += used(in: text).filter { !["open", "defaults", "security", "brew", "ditto"].contains($0) && !found.contains($0) }
+        }
+        return found
+    }
 
     static func used(in script: String) -> [String] {
         // Comments and messages often mention a tool without running it.
