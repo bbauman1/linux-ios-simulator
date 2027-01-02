@@ -95,6 +95,14 @@
    "title": "Fixes found with Mastodon's own app and RichText",
    "body": "Fixes found with Mastodon's own app, which builds from its unedited project and signs in, browses and posts on a made-up server. Most of them matter to other apps too.\n\nFor every app:\n- Watching a view's `frame`, `bounds`, `center`, insets or `transform` with key-value observing filled them with garbage when they were set.\n- An `ObservableObject` without `@Published` properties had a new `objectWillChange` on each access, so nobody heard its `send()`. SDWebImageSwiftUI's pictures stayed grey because of that.\n- UIKit labels and text views inside SwiftUI get the height that their wrapped text needs.\n- Each view class has a `dealloc` of its own, for libraries that exchange it.\n- A text field's left or right view gets the size that its constraints ask for.\n- `UIButton.Configuration` has `activityIndicatorColorTransformer` and `indicatorColorTransformer`, size categories convert between UIKit and SwiftUI, and `searchCompletion` takes a token.\n- A UIKit view inside SwiftUI that grows by itself, such as an editor while one types, gets its new size.\n- An object may go away while its key paths are still watched.\n- From the RichText package: an app's own attribute scopes convert between `AttributedString` and `NSAttributedString`, `UIFont` and `CTFont` work in place of each other in more places, a text storage counts as an attributed string, and an extension may have a convenience initializer like one of UIKit's.\n\nFor apps with Objective-C:\n- Date formatters, number formatters and calendars can be shared between threads, and ISO 8601 dates have a formatter of their own, which writes them as Apple's does.\n- Core Data finds entities by name in merged models.\n- A rebuild of the modules could load WebKit's classes twice, and every such app then crashed at its start. Fresh installs weren't affected.\n- swift-nio compiles, `NSURLComponents.path` is optional, and members of configurations work without `self`.\n\nTested, in a build that also had Swift 6.4.4 and main of about 03:00 UTC: 645 SwiftUI tests, the bridge tests for wrapped text, text storages, fonts, overrides in extensions, conversions and hosted cells, and the tests of Foundation's additions, Core Data and web sockets. uikit's own tests passed except TestButtonBaselines, which failed on main as well.\nNot tested: the Objective-C modules rebuilt from scratch with these changes, and Mastodon once more with the last of them.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
    "since": 1798861636.0262012
+  },
+  {
+   "pr": 1000288,
+   "branch": "uikit/core",
+   "sha": "3042f4ae34ed4b8f3d422e8b4a91ae0b2e7ab804",
+   "title": "Released windows, reloaded rows and number casts as on iOS",
+   "body": "Fixes found by running the examples of SwiftEntryKit and SkeletonView page by page.\n\n- **Numbers from UIKit** reach Swift as `NSNumber`, as on iOS, so they can be cast to any number type. Apps that read the keyboard's animation curve with `as! UInt` crashed before.\n- **Windows that are released** tell their page that it disappears. Banner libraries give the status bar back there. Measured on iOS 18.0 and 27.2: hiding a window, or taking its scene, says nothing.\n- **Closed windows leave memory.** UIKit kept the last key window alive by mistake (`__weak A *a, *b` makes only the first one weak).\n- **reloadData** leaves the old rows, headers and items in the view until the next layout, and they hear `prepareForReuse` while still inside. A table's `visibleCells` are the new rows at once. All measured on both versions.\n\nTests: 2875 checks in Objective-C and 89 Swift programs pass, with new ones for each point.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
+   "since": 1798861827.5414493
   }
  ],
  "refused": {
@@ -121,8 +129,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798861816.2538135,
-  "beat": 1798861816.2538135
+  "since": 1798861829.7420948,
+  "beat": 1798861829.742095
  },
  "limit": 8,
  "runs": [
@@ -426,7 +434,7 @@
   1000276,
   1000279
  ],
- "last": 1000287,
+ "last": 1000288,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
