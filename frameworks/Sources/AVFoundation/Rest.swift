@@ -1267,7 +1267,7 @@ public struct AVAssetPlaybackConfigurationOption: RawRepresentable, Hashable, @u
   public static let nonRectilinearProjection = AVAssetPlaybackConfigurationOption(rawValue: "AVAssetPlaybackConfigurationOptionNonRectilinearProjection")
 }
 open class AVAssetDownloadURLSession: URLSession, @unchecked Sendable {
-  public convenience init(configuration: URLSessionConfiguration, assetDownloadDelegate: (any AVAssetDownloadDelegate)? = nil, delegateQueue: OperationQueue? = nil) { self.init() }
+  public convenience init(configuration: URLSessionConfiguration, assetDownloadDelegate: (any AVAssetDownloadDelegate)? = nil, delegateQueue: OperationQueue? = nil) { self.init(configuration: configuration, delegate: nil, delegateQueue: delegateQueue) }
   open func makeAssetDownloadTask(downloadConfiguration: AVAssetDownloadConfiguration) -> AVAssetDownloadTask { _idle(); return AVAssetDownloadTask() }
   open func makeAssetDownloadTask(asset: AVURLAsset, assetTitle: String, assetArtworkData: Data? = nil, options: [String : Any]? = nil) -> AVAssetDownloadTask? { _idle(); return nil }
   open func aggregateAssetDownloadTask(with: AVURLAsset, mediaSelections: [AVMediaSelection], assetTitle: String, assetArtworkData: Data? = nil, options: [String : Any]? = nil) -> AVAggregateAssetDownloadTask? { _idle(); return nil }
