@@ -463,6 +463,9 @@ def main(src, dst):
     t, k = re.subn(r'\benum\s*(\{[^{}]*OBJC_ASSOCIATION_ASSIGN[^{}]*\});', lambda m: 'enum __attribute__((enum_extensibility(open))) objc_AssociationPolicy : uintptr_t ' + m[1] + ';', t)
     t, k2 = re.subn(r'^typedef\s+uintptr_t\s+objc_AssociationPolicy;', 'typedef enum objc_AssociationPolicy objc_AssociationPolicy;', t, flags=re.M)
     if (k, k2) != (1, 1): sys.exit('objc_AssociationPolicy not found')
+    # Lists of things that are there: `UnsafeMutablePointer<Method>?` in Swift
+    t, k = re.subn(r'^(Ivar|Method|objc_property_t) ?\* ?(class_copy(?:Ivar|Method|Property)List\()', r'\1 _Nonnull * _Nullable \2', t, flags=re.M)
+    if k != 3: sys.exit(f'{k} lists of a class, not 3')
     open(p, 'w').write(t)
     p = os.path.join(dst, 'Foundation', 'Foundation.h'); t = open(p).read()
     if '<Foundation/NSMassFormatter.h>' not in t: t = t.replace('#import <Foundation/NSLengthFormatter.h>', '#import <Foundation/NSLengthFormatter.h>\n#import <Foundation/NSMassFormatter.h>')

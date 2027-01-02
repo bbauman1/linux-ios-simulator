@@ -150,7 +150,7 @@ defines += [f'-DNS_{n}_IOS(...)=' for n in ('AVAILABLE', 'CLASS_AVAILABLE', 'ENU
 libraries = [s + '/overlay/lib', uikit, sim + '/render/lib', sim + '/symbols/lib', s + '/gnustep/lib', *([more] if extra else [])]
 frontend = s + '/usr/bin/swift-frontend'
 versions = subprocess.run(['grep', '-qF', 'simulate-ios-version', frontend]).returncode == 0  # compiler-1 and compiler-2 lack the option
-out = {k: stock[k] for k in ('hostSwift', 'hostSwiftc', 'metalCompiler') if k in stock} | {
+out = {k: stock[k] for k in ('hostSwift', 'hostSwiftc', 'metalCompiler', 'compiledLibrarySupport') if k in stock} | {
     'linuxPackages': ['swift-atomics', 'swift-log', 'swift-nio', 'swift-numerics', 'swift-system'],
     'swiftc': s + '/bin/swiftc', 'sourceRewriter': [sim + '/modules/uikit/simrewrite', '--only-casts'], 'objcInterop': True, 'implicitImports': ['_CombineNames', 'Security'], 'nativePlatformConditions': True, 'simulatesIOSVersion': versions,
     'swiftFlags': ['-D', 'TAPSIM', '-D', 'SIM_OBJC_RUNTIME', '-Xfrontend', '-enable-objc-interop', '-Xfrontend', '-disable-ast-verifier', '-Xfrontend', '-simulate-ios',
