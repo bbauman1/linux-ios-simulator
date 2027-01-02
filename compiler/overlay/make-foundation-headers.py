@@ -510,6 +510,9 @@ def main(src, dst):
     # They return an object and never return. The compiler can't import that.
     p = os.path.join(dst, 'GNUstepBase', 'NSObject+GNUstepBase.h'); t, k = re.subn(r'^(- \(id\) \w+: \(SEL\)aSel) GS_NORETURN_METHOD;', r'\1;', open(p).read(), flags=re.M)
     if k != 3: sys.exit(f'NSObject+GNUstepBase.h: {k} methods that never return, not 3')
+    # Not Apple's either: for Swift it would hide contentSize in extensions of scroll views.
+    t, k = re.subn(r'^(\+ \(NSUInteger\) contentSizeOf: [^;]*);', r'\1 __attribute__((swift_private));', t, flags=re.M)
+    if k != 1: sys.exit(f'NSObject+GNUstepBase.h: contentSizeOf: found {k} times')
     t = t.replace('- (NSComparisonResult) compare: (id)anObject;\n', '')  # Not Apple's, and an app may have a compare(_:) of its own
     open(p, 'w').write(t)
     f = os.path.join(dst, 'Foundation')

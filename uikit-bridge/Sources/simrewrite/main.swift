@@ -1394,6 +1394,7 @@ final class Rewriter: SyntaxVisitor {
             }
         }
         if let edit = callOfOwnName(n, in: module[path.joined(separator: ".")]?.names ?? []) { edits.append(edit) }
+        edits += webViewMade(n)
         if n.calledExpression.trimmedDescription == "ProcessInfo", n.arguments.isEmpty, n.trailingClosure == nil { edits.append((range(n), "ProcessInfo.processInfo")) }
         // The members of an unknown class, by name
         if let m = n.calledExpression.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "value", n.arguments.count == 1, let label = n.arguments.first?.label, label.text == "forKey",
@@ -1570,6 +1571,21 @@ func fontCast(_ e: [ExprSyntax], _ i: Int, _ imports: Set<String>) -> [(Range<In
     let from = range(e[i - 1])
     return [(from.lowerBound..<from.lowerBound, read + "("), (from.upperBound..<range(e[i + 1]).upperBound, ")" + (mark.text == "!" ? "!" : ""))]
 }
+/// `self.init(frame: f, configuration: c)` in a class member that the app adds to WKWebView, which isn't a class of Objective-C here:
+/// WebKit makes an object of the class that is asked.
+func webViewMade(_ n: FunctionCallExprSyntax) -> [(Range<Int>, String)] {
+    guard n.arguments.map({ $0.label?.text }) == ["frame", "configuration"], let open = n.leftParen, n.calledExpression.trimmedDescription == "self.init" else { return [] }
+    var p = n.parent, isClassMember = false
+    while let q = p {
+        if q.is(InitializerDeclSyntax.self) || q.is(ClassDeclSyntax.self) { return [] }
+        if let m = q.as(FunctionDeclSyntax.self)?.modifiers ?? q.as(VariableDeclSyntax.self)?.modifiers, m.contains(where: { ["class", "static"].contains($0.name.text) }) { isClassMember = true }
+        if let e = q.as(ExtensionDeclSyntax.self) {
+            return isClassMember && ["WKWebView", "WebKit.WKWebView"].contains(e.extendedType.trimmedDescription) ? [(range(n.calledExpression).lowerBound..<range(open).upperBound, "WKWebView._made(self, ")] : []
+        }
+        p = q.parent
+    }
+    return []
+}
 /// `let read = await Task.detached { read() }.value`: up to Swift 6.3 the call in the closure means the constant, not the function.
 /// `members` are those of the type around it.
 func callOfOwnName(_ n: FunctionCallExprSyntax, in members: Set<String>) -> (Range<Int>, String)? {
@@ -1656,6 +1672,7 @@ final class FontCasts: SyntaxVisitor {
             p = q.parent
         }
         if let edit = callOfOwnName(n, in: all[path.joined(separator: ".")]?.names ?? []) { edits.append(edit) }
+        edits += webViewMade(n)
         if imports.contains("WatchConnectivity"), let c = n.calledExpression.as(OptionalChainingExprSyntax.self), let m = c.expression.as(MemberAccessExprSyntax.self), m.base != nil,
            ["sessionWatchStateDidChange", "sessionReachabilityDidChange", "session"].contains(m.declName.baseName.text) { edits.append((c.questionMark.positionAfterSkippingLeadingTrivia.utf8Offset..<c.questionMark.endPositionBeforeTrailingTrivia.utf8Offset, "")) }
         return .visitChildren

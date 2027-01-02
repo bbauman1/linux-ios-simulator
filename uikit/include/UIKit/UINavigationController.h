@@ -217,6 +217,9 @@ typedef NS_ENUM(NSInteger, UIBarPosition) { UIBarPositionAny, UIBarPositionBotto
 - (void)setBackgroundImage:(nullable UIImage *)image forBarMetrics:(UIBarMetrics)metrics;
 - (void)setBackgroundImage:(nullable UIImage *)image forBarPosition:(UIBarPosition)position barMetrics:(UIBarMetrics)metrics;
 - (nullable UIImage *)backgroundImageForBarMetrics:(UIBarMetrics)metrics;
+/// Moves the small title down by so many points. Only the default metrics count.
+- (void)setTitleVerticalPositionAdjustment:(CGFloat)adjustment forBarMetrics:(UIBarMetrics)barMetrics NS_SWIFT_NAME(setTitleVerticalPositionAdjustment(_:for:));
+- (CGFloat)titleVerticalPositionAdjustmentForBarMetrics:(UIBarMetrics)barMetrics NS_SWIFT_NAME(titleVerticalPositionAdjustment(for:));
 @property(nullable, nonatomic, strong) UIImage *shadowImage, *backIndicatorImage, *backIndicatorTransitionMaskImage;
 @end
 
