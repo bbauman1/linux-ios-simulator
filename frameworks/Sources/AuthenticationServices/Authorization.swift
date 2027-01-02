@@ -86,21 +86,10 @@ public struct ASAuthorizationPublicKeyCredentialAttestationKind: RawRepresentabl
 
 // MARK: The controller
 
-#if SIM_OBJC_RUNTIME
 @objc(ASAuthorizationControllerDelegate) @MainActor @preconcurrency public protocol ASAuthorizationControllerDelegate: NSObjectProtocol {
   @objc(authorizationController:didCompleteWithAuthorization:) optional func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization)
   @objc(authorizationController:didCompleteWithError:) optional func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: any Error)
 }
-#else
-@MainActor @preconcurrency public protocol ASAuthorizationControllerDelegate: AnyObject {
-  func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization)
-  func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: any Error)
-}
-extension ASAuthorizationControllerDelegate {
-  public func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization) {}
-  public func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: any Error) {}
-}
-#endif
 /*@objc(ASAuthorizationControllerPresentationContextProviding)*/ @MainActor @preconcurrency public protocol ASAuthorizationControllerPresentationContextProviding: AnyObject { /*@objc(presentationAnchorForAuthorizationController:)*/ func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor }
 
 /*@objc(ASAuthorizationController)*/ @MainActor @preconcurrency open class ASAuthorizationController: NSObject {
@@ -124,13 +113,8 @@ extension ASAuthorizationControllerDelegate {
     guard let index = Self.running.firstIndex(where: { $0 === self }) else { return }
     Self.running.remove(at: index)
     switch result {
-    #if SIM_OBJC_RUNTIME
     case .success(let authorization): delegate?.authorizationController?(controller: self, didCompleteWithAuthorization: authorization)
     case .failure(let error): delegate?.authorizationController?(controller: self, didCompleteWithError: error)
-    #else
-    case .success(let authorization): delegate?.authorizationController(controller: self, didCompleteWithAuthorization: authorization)
-    case .failure(let error): delegate?.authorizationController(controller: self, didCompleteWithError: error)
-    #endif
     }
   }
   public static func answer(_ requests: [ASAuthorizationRequest]) -> Result<ASAuthorization, any Error> {
