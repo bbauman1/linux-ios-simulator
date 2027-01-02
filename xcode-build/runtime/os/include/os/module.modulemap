@@ -8,6 +8,7 @@ module os_lock [system] {
 module os [system] {
   module lock { header "lock-module.h" export os_lock }
   module log { header "log.h" export * }
+  module proc { header "proc.h" export * }
   module signpost { header "signpost.h" export * }
   link "os"
   export *

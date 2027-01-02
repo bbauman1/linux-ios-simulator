@@ -41,6 +41,7 @@ func _perform(_ o: AnyObject, _ s: Selector, _ arguments: [Any?]) -> Any? {
     }
     guard so_responds(p, s.p) else { fatalError("\(type(of: o)) has no method \(s) that can be called by name. Is it marked @objc?") }
     let a = arguments.map(_any) + [nil, nil]
+    if so_returns_object(p, s.p) { return _fromAny(unsafeBitCast(so_lookup(p, nil, s.p), to: (@convention(c) (_P, _P, _P?, _P?) -> _P?).self)(p, s.p, a[0], a[1])) }
     let r = unsafeBitCast(so_lookup(p, nil, s.p), to: (@convention(c) (_P, _P, _P?, _P?) -> Void).self)
     r(p, s.p, a[0], a[1])
     return nil

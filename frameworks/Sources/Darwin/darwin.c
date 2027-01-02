@@ -493,3 +493,58 @@ FILE *funopen(const void *cookie, int (*read)(void *, char *, int), int (*write)
   if (!file) free(f);
   return file;
 }
+
+kern_return_t vm_region_64(task_t task, vm_address_t *address, vm_size_t *size, vm_region_flavor_t flavor, vm_region_info_t info, mach_msg_type_number_t *count, mach_port_t *object) {
+  if (task != mach_task_self_ || flavor != VM_REGION_BASIC_INFO_64 || *count < VM_REGION_BASIC_INFO_COUNT_64) return KERN_INVALID_ARGUMENT;
+  FILE *maps = fopen("/proc/self/maps", "re");
+  if (!maps) return KERN_FAILURE;
+  char line[4400], rights[5];
+  unsigned long start, end, offset;
+  kern_return_t result = KERN_INVALID_ADDRESS;
+  while (fgets(line, sizeof line, maps)) {
+    if (sscanf(line, "%lx-%lx %4s %lx", &start, &end, rights, &offset) != 4 || end <= *address) continue;
+    struct vm_region_basic_info_64 found = {0};
+    found.protection = (rights[0] == 'r' ? 1 : 0) | (rights[1] == 'w' ? 2 : 0) | (rights[2] == 'x' ? 4 : 0);
+    found.max_protection = 7;
+    found.shared = rights[3] == 's';
+    found.offset = offset;
+    memcpy(info, &found, sizeof found);
+    *address = start; *size = end - start; *count = VM_REGION_BASIC_INFO_COUNT_64;
+    if (object) *object = MACH_PORT_NULL;
+    result = KERN_SUCCESS;
+    break;
+  }
+  fclose(maps);
+  return result;
+}
+
+// Linux has no SO_NREAD, and no SO_NOSIGPIPE for a socket. Turning it on makes the app ignore SIGPIPE, unless it handles that itself. These two stand before
+// the C library's, because Swift would find two functions of the same name unclear in generic code.
+#include <errno.h>
+#include <signal.h>
+#include <sys/ioctl.h>
+#include <sys/socket.h>
+#include <sys/syscall.h>
+#define SIM_SO_NOSIGPIPE 0x1022
+#define SIM_SO_NREAD 0x1020  // how many bytes wait to be read
+int setsockopt(int file, int level, int option, const void *value, socklen_t size) {
+  if (level != SOL_SOCKET || option != SIM_SO_NOSIGPIPE) return (int)syscall(SYS_setsockopt, file, level, option, value, size);
+  if (!value || size < sizeof(int)) { errno = EINVAL; return -1; }
+  struct sigaction now;
+  if (*(const int *)value && !sigaction(SIGPIPE, NULL, &now) && !(now.sa_flags & SA_SIGINFO) && now.sa_handler == SIG_DFL) signal(SIGPIPE, SIG_IGN);
+  return 0;
+}
+int getsockopt(int file, int level, int option, void *value, socklen_t *size) {
+  if (level != SOL_SOCKET || (option != SIM_SO_NOSIGPIPE && option != SIM_SO_NREAD)) return (int)syscall(SYS_getsockopt, file, level, option, value, size);
+  if (!value || !size || *size < sizeof(int)) { errno = EINVAL; return -1; }
+  if (option == SIM_SO_NREAD) {
+    int waiting = 0;
+    if (ioctl(file, FIONREAD, &waiting)) return -1;
+    *(int *)value = waiting; *size = sizeof(int);
+    return 0;
+  }
+  struct sigaction now;
+  *(int *)value = !sigaction(SIGPIPE, NULL, &now) && !(now.sa_flags & SA_SIGINFO) && now.sa_handler == SIG_IGN;
+  *size = sizeof(int);
+  return 0;
+}

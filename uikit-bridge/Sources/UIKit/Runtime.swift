@@ -272,6 +272,10 @@ public func _new(_ type: AnyClass) -> AnyObject {
     let p = so_alloc(_classes.objc(for: type)), s = so_sel("initWithFrame:style:")
     return _made(unsafeBitCast(so_lookup(p, nil, s), to: (@convention(c) (_P, _P, SO4, Int) -> _P?).self)(p, s, _c4(frame), style.rawValue))
 }
+@MainActor public func _new(_ type: UIStoryboardSegue.Type, identifier: String?, source: UIViewController, destination: UIViewController) -> UIStoryboardSegue {
+    let p = so_alloc(_classes.objc(for: type)), s = so_sel("initWithIdentifier:source:destination:")
+    return _made(unsafeBitCast(so_lookup(p, nil, s), to: (@convention(c) (_P, _P, _P?, _P?, _P?) -> _P?).self)(p, s, _any(identifier), source._o, destination._o))
+}
 private func _made<T>(_ new: _P?) -> T { let o = _wrap(new!) as! T; so_release(new!); return o }
 func _symbol(_ name: String) -> _P? { dlsym(nil, name) }
 

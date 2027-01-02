@@ -37,6 +37,12 @@ bool so_takes_bool(void *o, void *s) {
   method_getArgumentType(m, 2, t, sizeof t);
   return t[0] == 'B' || t[0] == 'c' || t[0] == 'C';
 }
+bool so_returns_object(void *o, void *s) {
+  Method m = class_getInstanceMethod(object_getClass((id)o), (SEL)s);
+  char t[8] = "";
+  if (m) method_getReturnType(m, t, sizeof t);
+  return t[0] == '@';
+}
 void *so_class_lookup(void *c, void *s) {
   [(Class)c class];  // a class that was never sent a message has no method table yet
   return (void *)class_getMethodImplementation(object_getClass((id)c), (SEL)s);
