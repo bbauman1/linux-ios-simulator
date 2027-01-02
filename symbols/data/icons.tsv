@@ -962,7 +962,6 @@ externaldrive.badge.exclamationmark	match	drive, badge, exclamation-mark	this pr
 externaldrive.badge.icloud	match	drive, cloud	this project; Phosphor Icons 2.1.1 (MIT)
 externaldrive.badge.plus	match	drive, badge, plus	this project; Phosphor Icons 2.1.1 (MIT)
 externaldrive.badge.timemachine	match	drive, clock-counter-clockwise	this project; Phosphor Icons 2.1.1 (MIT)
-externaldrive.badge.timemachine.fill	match	drive, clock-counter-clockwise	this project; Phosphor Icons 2.1.1 (MIT)
 externaldrive.badge.xmark	match	drive, badge, x	this project; Phosphor Icons 2.1.1 (MIT)
 externaldrive.connected.to.line.below	match	drive, line_below	this project
 externaldrive.connected.to.line.below.fill	match	drive, line_below	this project
@@ -2166,7 +2165,6 @@ slash.circle	match	circle, slash	Phosphor Icons 2.1.1 (MIT); this project
 slash.circle.fill	match	circle, slash	Phosphor Icons 2.1.1 (MIT); this project
 sleep	match	moon_power	this project
 slider.horizontal.2.square	match	square, two_sliders	this project
-slider.horizontal.2.square.fill	match	square, two_sliders	this project
 slider.horizontal.2.square.on.square	match	two_squares, two_sliders	this project
 slider.horizontal.3	match	sliders-horizontal	Phosphor Icons 2.1.1 (MIT)
 slider.horizontal.below.rectangle	match	slider_below	this project
@@ -2272,7 +2270,6 @@ square.grid.3x2.fill	match	cells_3x2	this project
 square.grid.3x3	match	grid-nine	Phosphor Icons 2.1.1 (MIT)
 square.grid.3x3.fill	match	grid-nine	Phosphor Icons 2.1.1 (MIT)
 square.grid.3x3.square	match	square, grid-nine	this project; Phosphor Icons 2.1.1 (MIT)
-square.grid.3x3.square.fill	match	square, grid-nine	this project; Phosphor Icons 2.1.1 (MIT)
 square.grid.4x3.fill	match	cells_4x3	this project
 square.lefthalf.fill	match	square	this project
 square.lefthalf.filled	match	square	this project
@@ -2596,7 +2593,6 @@ widget.medium.badge.plus	match	wide_widget, badge, plus	this project; Phosphor I
 widget.small	match	small_widget	this project
 widget.small.badge.plus	match	small_widget, badge, plus	this project; Phosphor Icons 2.1.1 (MIT)
 wifi	match	wifi-high	Phosphor Icons 2.1.1 (MIT)
-wifi.badge.checkmark	match	wifi-high, check	Phosphor Icons 2.1.1 (MIT)
 wifi.exclamationmark	match	wifi_warning	this project
 wifi.router	match	router	this project
 wifi.router.fill	match	router	this project
@@ -2604,11 +2600,8 @@ wifi.slash	match	wifi-high, slash	Phosphor Icons 2.1.1 (MIT); this project
 wind	match	wind	Phosphor Icons 2.1.1 (MIT)
 wind.snow	match	wind_flakes	this project
 windshield.front.and.heat.waves	match	front_heat	this project
-windshield.front.and.heat.waves.fill	match	front_heat	this project
 windshield.front.and.wiper	match	front_wiper	this project
-windshield.front.and.wiper.fill	match	front_wiper	this project
 windshield.rear.and.heat.waves	match	rear_heat	this project
-windshield.rear.and.heat.waves.fill	match	rear_heat	this project
 windshield.rear.and.wiper	match	rear_wiper	this project
 wineglass	match	wine	Phosphor Icons 2.1.1 (MIT)
 wineglass.fill	match	wine	Phosphor Icons 2.1.1 (MIT)
@@ -2619,8 +2612,6 @@ wrench.adjustable.fill	match	wrench	Phosphor Icons 2.1.1 (MIT)
 wrench.and.screwdriver	match	screwdriver, wrench	Phosphor Icons 2.1.1 (MIT)
 wrench.and.screwdriver.fill	match	screwdriver, wrench	Phosphor Icons 2.1.1 (MIT)
 wrench.fill	match	wrench	Phosphor Icons 2.1.1 (MIT)
-wrench.trianglebadge.exclamationmark	match	wrench, warning_badge	Phosphor Icons 2.1.1 (MIT); this project
-wrench.trianglebadge.exclamationmark.fill	match	wrench, warning_badge	Phosphor Icons 2.1.1 (MIT); this project
 wrongwaysign	match	wrong_way	this project
 wrongwaysign.fill	match	wrong_way	this project
 x.squareroot	match	radical, x	Phosphor Icons 2.1.1 (MIT)

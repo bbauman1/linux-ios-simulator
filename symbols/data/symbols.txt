@@ -1643,7 +1643,7 @@ cloud.moon.bolt moon|at=88,72,124|front=cloud@148,140,176|over=lightning!@148,22
 cloud.moon.rain moon|at=84,68,128|over=cloud@144,124,180|with=soft:rain@148,220,112 f=moon!|at=84,68,128|over=cloud@144,124,180|over=-soft:rain@148,220,112
 delete.forward backspace|round=26|flipx f
 envelope.badge.minus soft:envelope|badge=minus f
-externaldrive.badge.timemachine soft:drive|front=-clock-counter-clockwise@200,184,92 f
+externaldrive.badge.timemachine soft:drive|front=-clock-counter-clockwise@200,184,92
 figure.indoor.soccer own:figure_kick|with=own:kicked_ball
 figure.volleyball own:sport_throw|at=124,140,224|over=-volleyball!@216,40,60
 figure.walk.treadmill person-simple-walk|at=112,104,200|with=own:treadmill
@@ -1659,16 +1659,14 @@ person.crop.square.badge.camera soft:person_square|front=-soft:camera!@196,192,1
 rectangle.lefthalf.inset.filled.arrow.left soft:part_left|front=-arrow-left@196,188,96
 rectangle.righthalf.inset.filled.arrow.right soft:part_right|front=-arrow-right@60,188,96
 signpost.right.and.left own:two_signs f
-slider.horizontal.2.square soft:square|with=own:two_sliders@128,128,112 f
+slider.horizontal.2.square soft:square|with=own:two_sliders@128,128,112
 square.fill.on.circle.fill circle!|at=96,96,152|over=-soft:square!@164,164,144
-square.grid.3x3.square soft:square|with=grid-nine!@128,128,124 f
+square.grid.3x3.square soft:square|with=grid-nine!@128,128,124
 steeringwheel.and.heat.waves steering-wheel|at=128,100,184|over=soft:heat_lines@128,226,72
 text.rectangle.page soft:page|with=soft:rectangle@128,96,84|with=text-align-left@128,176,76 f
-wifi.badge.checkmark wifi-high|badge=checkmark
-windshield.front.and.heat.waves soft:front_heat f
-windshield.rear.and.heat.waves soft:rear_heat f
-windshield.front.and.wiper soft:front_wiper f
-wrench.trianglebadge.exclamationmark wrench|front=-own:warning_badge!@196,192,104 f
+windshield.front.and.heat.waves soft:front_heat
+windshield.rear.and.heat.waves soft:rear_heat
+windshield.front.and.wiper soft:front_wiper
 xmark.rectangle soft:rectangle|with=x@128,128,100 f
 xmark.rectangle.portrait soft:portrait|with=x@128,128,100 f
 heat.waves soft:heat_lines
