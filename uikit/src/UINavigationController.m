@@ -1517,7 +1517,7 @@ UIScrollView *SIMScrollOf(UIViewController *c) {
 @end
 // Measured on iOS 27.2: 44 high, 10 from the sides and 20 above the bottom. Pages end 10 above it.
 static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 49; }  // measured on iOS 18.0, on phones with a home indicator
-@implementation UINavigationController { BOOL _starting; NSMutableArray<dispatch_block_t> *_later; UIPanGestureRecognizer *_swipe; UITapGestureRecognizer *_hideTap; BOOL _hidTools;  UIControl *_results; UIViewController *_shownResults;  // of a search, over the page
+@implementation UINavigationController { NSMutableArray<UIViewController *> *_goneUnseen; BOOL _unseen, _starting; NSMutableArray<dispatch_block_t> *_later; UIPanGestureRecognizer *_swipe; UITapGestureRecognizer *_hideTap; BOOL _hidTools;  UIControl *_results; UIViewController *_shownResults;  // of a search, over the page
 
   NSMutableArray<UIViewController *> *_stack;
   UINavigationTransitionView *_container;
@@ -1679,6 +1679,18 @@ static const char kAsksForTools;
 // A page can push another one while it is told that it appears. That waits until this transition has started, and ends it.
 - (void)simShowTabs:(int)d animated:(BOOL)a gone:(NSArray<UIViewController *> *)gone {
   __weak UINavigationController *me = self;
+  // Off the screen, a page's view is loaded when this one is laid out or appears, and not inside of the call that changed the stack.
+  if (_container && !_starting && !self.view.window) {
+    _unseen = YES;
+    if (!_goneUnseen) _goneUnseen = [NSMutableArray new];
+    for (UIViewController *g in gone) {
+      if ([_stack containsObject:g]) continue;
+      if (g == _shown) [_goneUnseen addObject:g]; else [g removeFromParentViewController];
+    }
+    [self.view setNeedsLayout];
+    return;
+  }
+  if (_unseen) [self simShowUnseen];
   if (_starting) {
     if (!_later) _later = [NSMutableArray new];
     [_later addObject:^{ UINavigationController *n = me; if (n->_finish) n->_finish(); [n simStartTop:d animated:a gone:gone]; }];
@@ -1689,6 +1701,17 @@ static const char kAsksForTools;
   while (_later.count) { dispatch_block_t next = _later[0]; [_later removeObjectAtIndex:0]; next(); }
   _starting = NO;
 }
+- (void)simShowUnseen {
+  if (!_unseen || _starting) return;
+  NSArray *gone = _goneUnseen;
+  _unseen = NO; _goneUnseen = nil;
+  _starting = YES;
+  [self simStartTop:1 animated:NO gone:gone];
+  while (_later.count) { dispatch_block_t next = _later[0]; [_later removeObjectAtIndex:0]; next(); }
+  _starting = NO;
+}
+- (void)simBeginAppear:(BOOL)a { [self simShowUnseen]; [super simBeginAppear:a]; }
+- (void)viewWillLayoutSubviews { [self simShowUnseen]; [super viewWillLayoutSubviews]; }
 - (void)simStartTop:(int)d animated:(BOOL)a gone:(NSArray<UIViewController *> *)gone {
   UIViewController *to = _stack.lastObject, *from = _shown;
   NSMutableArray *items = [NSMutableArray new];

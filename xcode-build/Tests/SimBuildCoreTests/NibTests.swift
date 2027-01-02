@@ -94,6 +94,7 @@ private let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent
         <subviews><view id="o"><rect key="frame" x="0" y="0" width="300" height="200"/><subviews>
           <view id="a" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO"><frame key="frameInset" minX="20" minY="10" width="30" height="40"/></view>
           <view id="b"><frame key="frameInset" minX="20" maxX="30" maxY="5" height="40"/></view>
+          <view id="c" translatesAutoresizingMaskIntoConstraints="NO"><rect key="frame" x="0" y="0" width="30" height="20"/><autoresizingMask key="autoresizingMask"/></view>
         </subviews></view></subviews>
         """)
         #expect(warnings.isEmpty)
@@ -101,6 +102,8 @@ private let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent
         #expect(inner?["subviews"]?[0]?["properties"]?["frame"]?["rect"] == .array([.number(20), .number(10), .number(30), .number(40)]))
         #expect(inner?["subviews"]?[0]?["properties"]?["translatesAutoresizingMaskIntoConstraints"] == nil)
         #expect(inner?["subviews"]?[1]?["properties"]?["frame"]?["rect"] == .array([.number(20), .number(155), .number(250), .number(40)]))
+        // Newer Xcode versions leave out fixedFrame, and then the mask tells.
+        #expect(inner?["subviews"]?[2]?["properties"]?["translatesAutoresizingMaskIntoConstraints"] == nil)
     }
 
     @Test func readsDates() throws {

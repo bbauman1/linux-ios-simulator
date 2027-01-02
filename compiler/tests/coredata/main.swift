@@ -50,6 +50,14 @@ precondition(results.fetchedObjects?.map(\.title) == ["a", "child", "from Swift"
 context.delete(new); try context.save()
 precondition(results.fetchedObjects?.count == 2)
 precondition(watcher.seen == ["3", "true [0, 2]", "2", "end true"], "\(watcher.seen)")
+final class Counter: NSObject, NSFetchedResultsControllerDelegate {
+  var changes: [Int] = []
+  func controller(_ controller: NSFetchedResultsController<NSFetchRequestResult>, didChangeContentWith diff: CollectionDifference<NSManagedObjectID>) { changes.append(diff.count) }
+}
+let counter = Counter(); results.delegate = counter
+let more = Note(context: context); more.title = "z"; context.processPendingChanges()
+precondition(counter.changes == [1], "\(counter.changes)")
+context.delete(more); try context.save()
 print("ok Objective-C's stored classes in Swift")
 // An observer the way Objective-C adds it, which RxSwift uses too
 final class Seen: NSObject {
