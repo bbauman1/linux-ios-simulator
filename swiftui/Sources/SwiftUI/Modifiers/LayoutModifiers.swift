@@ -10,6 +10,7 @@ final class FrameItem: UnaryItem {
         (self.width, self.height, self.alignment) = (length(width), length(height), alignment)
         super.init(base, id: id, env: env)
         traits.isSpacer = false
+        traits.holdsOnlySpacer = false
         if height != nil { (traits.top, traits.bottom) = (nil, nil) }
     }
     override func childProposal(_ p: ProposedViewSize) -> ProposedViewSize { .init(width: width ?? p.width, height: height ?? p.height) }
@@ -48,6 +49,7 @@ final class FlexibleFrameItem: UnaryItem {
         (self.width, self.height, self.alignment) = (width, height, alignment)
         super.init(base, id: id, env: env)
         traits.isSpacer = false
+        traits.holdsOnlySpacer = false
         // Measured on iOS 18.0 and 27.2: what is inside the frame doesn't decide when a stack asks the frame.
         traits.layoutPriority = 0
         if height.minimum != nil || height.ideal != nil || height.maximum != nil { (traits.top, traits.bottom) = (nil, nil) }
@@ -87,6 +89,7 @@ final class PaddingItem: UnaryItem {
         self.insets = insets
         super.init(base, id: id, env: env)
         traits.isSpacer = false
+        traits.holdsOnlySpacer = false
         traits.spacerEdges = []
         if insets.top != 0 { traits.top = nil }
         if insets.bottom != 0 { traits.bottom = nil }
@@ -215,12 +218,18 @@ struct DecorationView<Content: View, Decoration: View>: View, PrimitiveView {
 }
 final class DecorationNode<Content: View, Decoration: View>: Node {
     private var content: Node?, decoration: Node?
+    private var onMaterial: (parent: Int, env: EnvironmentValues)?
     override var children: [Node] { [content, decoration].compactMap { $0 } }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        let views: (any View, any View) = apart { look(view, as: DecorationView<Content, Decoration>.self) { ($0.pointee.content, $0.pointee.decoration) } }
-        content = reconcile(content, views.0, env)
-        if decoration == nil, let content { look(view, as: DecorationView<Content, Decoration>.self) { $0.pointee.prepare }?(content) }
+        let (views, isBehind, prepare): ((any View, any View), Bool, ((Node) -> Void)?) = apart { look(view, as: DecorationView<Content, Decoration>.self) { (($0.pointee.content, $0.pointee.decoration), $0.pointee.isBehind, $0.pointee.prepare) } }
+        var inner = env
+        // The content of `.background(.thinMaterial)` lies on it. Reuses the environment made before, to keep its identity.
+        if isBehind, env.usesGlass, env.surface != .material, (views.1 as? any MaterialHolder)?.isMaterial == true {
+            if let onMaterial, onMaterial.parent == env.id { inner = onMaterial.env } else { inner.surface = .material; onMaterial = (env.id, inner) }
+        }
+        content = reconcile(content, views.0, inner)
+        if decoration == nil, let content { prepare?(content) }
         decoration = reconcile(decoration, views.1, env)
     }
     /// Joined in the order of drawing, so a background comes before the content. Measured on iOS 18.0 and 27.2.
@@ -274,8 +283,10 @@ extension RenderContext {
     }
 }
 /// Fills a shape with a style, for the shape-taking forms of background and overlay.
-struct StyledShape<S: Shape, Style: ShapeStyle>: View {
+protocol MaterialHolder { var isMaterial: Bool { get } }
+struct StyledShape<S: Shape, Style: ShapeStyle>: View, MaterialHolder {
     let shape: S, style: Style, fill: FillStyle
+    nonisolated var isMaterial: Bool { style is Material || (style as? AnyShapeStyle)?.style is Material }
     var body: some View { shape.fill(style, style: fill) }
 }
 extension View {
@@ -339,12 +350,16 @@ final class TouchAreaItem: BarRoomItem {
 }
 /// Leaves in its node how far bars and cutouts reach over the view, for one that takes care of that itself, such as a UIKit view.
 final class CoveredEdgesItem: UnaryItem {
+    private let hidden: Edge.Set
+    override init(_ base: LayoutItem, id: Int, env: EnvironmentValues) { hidden = env.hiddenEdgeEffects; super.init(base, id: id, env: env) }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         let place = rect.offsetBy(dx: context.origin.x, dy: context.origin.y), free = context.barArea
         // A keyboard is no part of UIKit's safe area.
         let bottom = max(free.maxY, context.withoutKeyboard?.maxY ?? free.maxY)
         var node = RenderNode(id: id, frame: rect)
         node.coveredEdges = EdgeInsets(top: max(0, free.minY - place.minY), leading: max(0, free.minX - place.minX), bottom: max(0, place.maxY - bottom), trailing: max(0, place.maxX - free.maxX))
+        let top = hidden.contains(.top) ? nil : context.fadeTop, end = hidden.contains(.bottom) ? nil : context.fadeBottom
+        if top != nil || end != nil { node.veiledEdges = VeiledEdges(top: max(0, (top ?? 0) - place.minY), bottom: max(0, place.maxY - (end ?? place.maxY)), ownTop: max(0, (top ?? 0) - context.container.minY - context.host.safeAreaInsets.top)) }
         node.children = base.render(in: node.bounds, p, context.moved(by: rect.origin))
         return [node]
     }

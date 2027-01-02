@@ -150,7 +150,7 @@ struct DrawingStep {
         var shortcut: KeyboardShortcut?
         var keyExtras: KeyExtras?
         var accessibility: AccessibilityProperties?
-        var coveredEdges: EdgeInsets?
+        var coveredEdges: EdgeInsets?, veiledEdges: VeiledEdges?
         var resetsAnimation = false
         var transition: NodeTransition?
         var childRemoval: [TransitionPart]?
@@ -305,6 +305,11 @@ struct DrawingStep {
         get { rare.coveredEdges }
         set { if newValue == nil && rare.coveredEdges == nil { return }; rare.coveredEdges = newValue }
     }
+    /// How far bars that veil what scrolls under them reach over the view. Only from `_tellingCoveredEdges`.
+    public var veiledEdges: VeiledEdges? {
+        get { rare.veiledEdges }
+        set { if newValue == nil && rare.veiledEdges == nil { return }; rare.veiledEdges = newValue }
+    }
     public var accessibility: AccessibilityProperties? {
         get { rare.accessibility }
         set { if newValue == nil && rare.accessibility == nil { return }; rare.accessibility = newValue }
@@ -351,6 +356,9 @@ struct DrawingStep {
         set { if newValue == nil && rare.morph == nil { return }; rare.morph = newValue }
     }
 }
+
+/// How far bars reach over a view from its edges, and the height of the one at the top without what is above it.
+@_spi(Host) public struct VeiledEdges: Hashable, Sendable { public var top: CGFloat, bottom: CGFloat, ownTop: CGFloat }
 
 /// Makes content blurrier and fainter from one side of an area to the other. The values are evenly spaced over the fade, and the
 /// last ones go on after it. The glows say how much of a second, wider blur is added.
