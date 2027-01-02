@@ -166,8 +166,7 @@
   "1000434": "it conflicts with main in compiler/overlay/Foundation/AppleNames.h. Merge origin/main into your branch, commit, and run this again",
   "1000400": "it conflicts with main in compiler/overlay/build.sh, uikit/src/UISystemServices.m, uikit/tests/main.m, xcode-build/Sources/SimBuildCore/ObjCToolchain.swift. Merge origin/main into your branch, commit, and run this again",
   "1000462": "it conflicts with main in uikit-bridge/Sources/simrewrite/main.swift, uikit/tests/main.m. Merge origin/main into your branch, commit, and run this again",
-  "1000463": "it conflicts with main in xcode-build/Sources/SimBuildCore/PackageLoader.swift, xcode-build/Sources/SimBuildCore/StandIns.swift, xcode-build/Tests/SimBuildCoreTests/ObjCToolchainTests.swift. Merge origin/main into your branch, commit, and run this again",
-  "1000469": "setup or the test apps fail on your branch together with main at 1ebd36a. If main alone fails too, tell the thread that owns the part. The end of the output:\nFoundation no longer builds with the compiler for Objective-C, which apps with Objective-C code need.\n  frameworks/Sources/FoundationAdditions/AppleFoundation.swift:34:80: error: 'mode_t' is ambiguous for type lookup in this context\nCode that only stock Swift needs goes between #if !SIM_OBJC_RUNTIME and #endif. The whole output is in /home/claude/lib-wt/.sim/merge/.sim/objc/check/log"
+  "1000463": "it conflicts with main in xcode-build/Sources/SimBuildCore/PackageLoader.swift, xcode-build/Sources/SimBuildCore/StandIns.swift, xcode-build/Tests/SimBuildCoreTests/ObjCToolchainTests.swift. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
   "by": "a newer version",
