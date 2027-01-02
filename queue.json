@@ -14,7 +14,9 @@
    "sha": "c8203cb4f157d20838937809187f7ce1f3c7181f",
    "title": "Open Hermex, Nuke's demo, The Blue Alliance, an Animal Crossing app and the Composable Architecture's examples",
    "body": "What the next group of open source apps needed: The Blue Alliance, Conjugar, an Animal Crossing app, a synthesizer, the Composable Architecture's examples and Nuke's demo.\n\nBuilding:\n- Headers of a compiled library that announce an enum its Swift half declares now get its C definition, so that methods which take one aren't left out.\n- Packages that import FoundationNetworking get Foundation with the Objective-C compiler, where it has both.\n- A target for the Mac that one of the app's scripts runs is built and run, as Conjugar needs.\n- Custom symbols that place one drawing in every weight are read, here and in SwiftUI.\n- OSLog brings Foundation along, as Apple's does.\n- The Objective-C frameworks no longer forget their settings when the compiler's folder changes. Apps with Firebase crashed at the start because of it.\n\nFoundation with the Objective-C compiler:\n- `Calendar.autoupdatingCurrent` no longer crashes at the next change of user defaults.\n- Resume data and reasons of cancelled downloads, uncaught exception handlers with a nonoptional exception.\n\nElsewhere:\n- SwiftData's `getValue(forKey:)` and `setValue(forKey:to:)` read and write, options of `initializeCloudKitSchema`.\n- TextKit: nested names, delegates that need no main actor, attachments with file wrappers.\n- SwiftUI: `fileDialogConfirmationLabel`, and actions of the environment on the main actor.\n\n**UIKit**\n- A navigation controller that isn't on screen loads the views of its pages when they are laid out or appear, as on iOS. Before, a page loaded inside whatever code pushed it, and an app that observes its state built its screen again at each key.\n- Password fields no longer start with a capital letter.\n- `#Preview` for view controllers takes `traits:`, and no longer clashes with SwiftUI's.\n- `EdgeInsets` and `NSDirectionalEdgeInsets` convert into each other.\n\n**SpriteKit**\n- A scene in a `SpriteView` is told that it is on screen once it has a size. Scenes that divide by their size crashed.\n- `SKTransformNode`, which turns in space.\n\n**For apps with Objective-C**\n- Key paths and Swift objects work as keys of an `NSDictionary`.\n- A fetched results controller tells its delegate the changes as a `CollectionDifference`.\n- `URLSessionTaskMetrics.DomainResolutionProtocol`; `URLProtocol`'s initializers take nil as on Apple's systems.\n\n**Building**\n- Classes made for Core ML models have the names that Xcode gives them.\n- `__DispatchData` is no longer ambiguous in files that import Network or Metal.\n\n**Hermex, QuickCover and Nuke's demo**\n- A SwiftData model may have a property called `rowID` or `oid`, names that SQLite reserves. The app ended at the start.\n- `NSItemProvider.loadItem` gives items with Apple's type too, `NSDataDetector` goes through matches one by one, `When(widgetFamily:)` in App Intents, and attribute names for Markdown.\n- Nested structs with private starting values find their own constants, and `isOn ? model.open(path:) : nil` compiles in a view.\n- One `SSLProtocol` for Security and URLSession, DNS errors are `Int`, and the parts of a `Decimal` are read from the right bits.\n- Objective-C's string encodings are plain numbers in Swift, and `CGColorSpace` and `URLSessionTaskMetrics` may cross tasks.\n- Views of a storyboard without constraints keep the frame and the stretching they were drawn with.\n\nTested: simbuild 159, SwiftUI 720, Core Data 151 checks, UIKit's four test programs, SpriteKit 49. Five of the compiler's language tests failed on my machine with and without this change, because its compiler package was older than they are.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
-   "since": 1798879465.4651186
+   "since": 1798879465.4651186,
+   "ok": "c8203cb4f157d20838937809187f7ce1f3c7181f",
+   "on": "737f4a834dfa29f480fe759e85b8422d0d98e755"
   },
   {
    "pr": 1000343,
@@ -143,23 +145,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798880899.7914033,
-  "beat": 1798880899.7914033
+  "since": 1798880907.3163319,
+  "beat": 1798880907.316332
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "042ba4f5",
-   "kind": "check",
-   "prs": [
-    1000364
-   ],
-   "shas": [
-    "c8203cb4f157d20838937809187f7ce1f3c7181f"
-   ],
-   "since": 1798879471.8850255,
-   "beat": 1798880884.7902384
-  },
   {
    "by": "29455b7a",
    "kind": "train",
