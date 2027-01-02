@@ -5,7 +5,13 @@
 // There is no OpenGL ES here. The view and its controller keep time and call their delegates, but nothing that is drawn shows.
 
 @preconcurrency @MainActor public protocol GLKViewDelegate: AnyObject { func glkView(_ view: GLKView, drawIn rect: CGRect) }
+public enum GLKViewDrawableColorFormat: Int32, Sendable { case RGBA8888, RGB565, SRGBA8888 }
+public enum GLKViewDrawableDepthFormat: Int32, Sendable { case formatNone, format16, format24 }
+public enum GLKViewDrawableStencilFormat: Int32, Sendable { case formatNone, format8 }
+public enum GLKViewDrawableMultisample: Int32, Sendable { case multisampleNone, multisample4X }
 @preconcurrency @MainActor open class GLKView: UIView {
+  open var drawableColorFormat = GLKViewDrawableColorFormat.RGBA8888, drawableDepthFormat = GLKViewDrawableDepthFormat.formatNone
+  open var drawableStencilFormat = GLKViewDrawableStencilFormat.formatNone, drawableMultisample = GLKViewDrawableMultisample.multisampleNone
   open weak var delegate: (any GLKViewDelegate)?
   open var enableSetNeedsDisplay = true
   open var drawableWidth: Int { Int(bounds.width * contentScaleFactor) }
@@ -60,7 +66,13 @@ open class GLKBaseEffect: NSObject, GLKNamedEffect {
 open class GLKReflectionMapEffect: GLKBaseEffect { public let textureCubeMap = GLKEffectPropertyTexture(); open var matrix = GLKMatrix3Identity }
 open class GLKSkyboxEffect: NSObject, GLKNamedEffect { open var label: String?, center = GLKVector3(), xSize: Float = 1, ySize: Float = 1, zSize: Float = 1; public let textureCubeMap = GLKEffectPropertyTexture(), transform = GLKEffectPropertyTransform(); open func prepareToDraw() {}; open func draw() {} }
 public let GLKTextureLoaderApplyPremultiplication = "GLKTextureLoaderApplyPremultiplication", GLKTextureLoaderGenerateMipmaps = "GLKTextureLoaderGenerateMipmaps", GLKTextureLoaderOriginBottomLeft = "GLKTextureLoaderOriginBottomLeft", GLKTextureLoaderGrayscaleAsAlpha = "GLKTextureLoaderGrayscaleAsAlpha", GLKTextureLoaderSRGB = "GLKTextureLoaderSRGB", GLKTextureLoaderErrorDomain = "GLKTextureLoaderErrorDomain"
-open class GLKTextureInfo: NSObject { public let name: UInt32 = 0, target: UInt32 = 0x0DE1, width: UInt32 = 0, height: UInt32 = 0, containsMipmaps = false }
+public enum GLKTextureInfoAlphaState: Int32, Sendable { case none, nonPremultiplied, premultiplied }
+public enum GLKTextureInfoOrigin: Int32, Sendable { case unknown, topLeft, bottomLeft }
+public typealias GLKTextureLoaderCallback = (GLKTextureInfo?, (any Error)?) -> Void
+open class GLKTextureInfo: NSObject {
+  public let alphaState = GLKTextureInfoAlphaState.none, textureOrigin = GLKTextureInfoOrigin.unknown, arrayLength: UInt32 = 0, depth: UInt32 = 0, mimapLevelCount: UInt32 = 0
+  public let name: UInt32 = 0, target: UInt32 = 0x0DE1, width: UInt32 = 0, height: UInt32 = 0, containsMipmaps = false
+}
 /// Every request fails: a texture needs OpenGL ES
 open class GLKTextureLoader: NSObject {
   static var none: any Error { CocoaError(.featureUnsupported, userInfo: [NSLocalizedDescriptionKey: "There is no OpenGL ES here."]) }
