@@ -27,7 +27,18 @@ camera = add({"$class": kind("SCNCamera"), "xFov": 0.0, "yFov": 40.0, "zNear": 0
 spin = add({"$class": kind("SCNActionRepeat"), "_forever": True, "_repeatedAction": add({"$class": kind("SCNActionRotate"), "_rotX": 0.0, "_rotY": 1.0, "_rotZ": 0.0, "_isRelative": True, "_duration": 1.0})})
 actions = add({"$class": kind("NSMutableDictionary"), "NS.keys": [add("spin")], "NS.objects": [spin]})
 def place(name, at, *children, **more): return add({"$class": node, "name": add(name), "position": floats(*at), "scale": floats(1, 1, 1), "rotation": floats(0, 0, 1, 0), "opacity": 1.0, "hidden": False, "childNodes": many(*children), **more})
+# An animation that moves a node below the one that has it: one matrix for each time, in seconds, with the high byte first
+def words(v):
+    if isinstance(v, dict): return add({"$class": words_kind, "NS.keys": [add(k) for k in v], "NS.objects": [words(x) for x in v.values()]})
+    if isinstance(v, list): return many(*[words(x) for x in v])
+    return add({"$class": data, "NS.data": v}) if isinstance(v, bytes) else add(v)
+words_kind = kind("NSMutableDictionary")
+def moved(x): return (1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1)
+timing = {"speed": 1.0, "autoreverses": False, "removeOnCompletion": True, "duration": 2.0, "beginTime": 0.0, "timeOffset": 0.0, "fadeInDuration": 0.0, "fadeOutDuration": 0.0, "sceneTimeBased": False}
+steps = {"keytimes-data": struct.pack(">3d", 0, 1, 2), "values-data": struct.pack(">48f", *moved(0), *moved(8), *moved(10)), "values": {"accessor": {"componentsType": 11, "componentsPerValue": 1, "stride": 64, "offset": 0, "valuesCount": 3}}}
+walk = {"class": "group", "animation": {**timing, "repeatCount": float("inf"), "fillModeMask": 3, "channels": [{"animation": {**timing, "type": "keyframedAnimation", "repeatCount": 0.0, "keyframeController": steps}, "targetPath": ["/heel", "transform"]}]}}
+player = add({"$class": kind("SCNAnimationPlayer"), "speed": 1.0, "weight": 1.0, "paused": False})
 child = place("triangle", (0, 3, 0), geometry=free)
-root = place("root", (0, 0, 0), place("box", (1, 0, 0), child, geometry=box, actions=actions, **{"action-keys": many(add("spin"))}), place("lamp", (0, 9, 0), light=light), place("eye", (0, 0, 10), camera=camera))
+root = place("root", (0, 0, 0), place("box", (1, 0, 0), child, geometry=box, actions=actions, **{"action-keys": many(add("spin"))}), place("lamp", (0, 9, 0), light=light), place("walker", (0, -50, 0), place("heel", (0, 0, 0)), animations=words({"walk": walk}), **{"animation-keys": many(add("walk")), "animation-players": many(player)}), place("eye", (0, 0, 10), camera=camera))
 with open(sys.argv[1], "wb") as f:
     f.write(done(add({"$class": kind("SCNScene"), "rootNode": root, "background": paint("0 1 0"), "fogStartDistance": 0.0, "fogEndDistance": 0.0})))

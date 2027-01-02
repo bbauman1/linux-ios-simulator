@@ -439,10 +439,8 @@ final class Collada {
     func keys(_ path: String, _ at: [Float], _ values: [Any]) -> CAKeyframeAnimation {
       let k = CAKeyframeAnimation(keyPath: path); k.keyTimes = at.map { NSNumber(value: $0 / end) }; k.values = values; k.duration = Double(end); return k
     }
-    func start(_ node: SCNNode, _ a: CAAnimation, _ name: String) {
-      a.duration = Double(end); a.repeatCount = policy == .play ? 1 : .infinity; a.isRemovedOnCompletion = policy == .play
-      if policy != .doNotPlay { node.addAnimation(a, forKey: name) }
-    }
+    var pieces: [(node: SCNNode, animation: CAAnimation, key: String, whole: String?)] = []
+    func start(_ node: SCNNode, _ a: CAAnimation, _ name: String, _ whole: String?) { a.duration = Double(end); pieces.append((node, a, name, whole)) }
     // An animation of the file as one that an app takes out and adds to a character. Its paths name the nodes.
     var wholes: [String: (parts: [CAAnimation], end: Float)] = [:]
     func also(_ node: SCNNode, _ all: [CAKeyframeAnimation], _ outer: [String], _ last: Float) {
@@ -461,13 +459,23 @@ final class Collada {
         places.append(SCNVector3(parts.position)); turns.append(SCNVector4(q.vector)); sizes.append(SCNVector3(parts.scale))
       }
       let group = CAAnimationGroup(), all = [keys("position", at, places), keys("orientation", at, turns), keys("scale", at, sizes)]; group.animations = all; also(node, all, outer, changes.map { $0.track.times.last! }.max()!)
-      start(node, group, name ?? id)
+      start(node, group, name ?? id, outer.first)
     }
     for (node, i, track, name, outer) in weights {
       let at = times([track]), all = keys("morpher.weights[\(i)]", at, at.map { NSNumber(value: track.value($0).first ?? 0) }); also(node, [all], outer, track.times.last!)
-      start(node, all, "\(name ?? "weights")-\(i)")
+      start(node, all, "\(name ?? "weights")-\(i)", outer.first)
     }
-    for (name, (parts, last)) in wholes { let g = CAAnimationGroup(); g.animations = parts; g.duration = Double(last); g.repeatCount = policy == .play ? 1 : .infinity; if entries[name] == nil || entries[name] is CAAnimation { entries[name] = g } else { entries[name + "-animation"] = g } }
+    func whole(_ name: String) -> CAAnimation { let (parts, last) = wholes[name]!, g = CAAnimationGroup(); g.animations = parts; g.duration = Double(last); g.repeatCount = policy == .play ? 1 : .infinity; return g }
+    func play(_ node: SCNNode, _ a: CAAnimation, _ key: String) { a.repeatCount = policy == .play ? 1 : .infinity; a.isRemovedOnCompletion = policy == .play; if policy != .doNotPlay { node.addAnimation(a, forKey: key) } }
+    // One that moves several nodes runs in the node above all of them, where apps look for it. Its paths need names that only one node has.
+    var names: [String: Int] = [:]; scene.rootNode.enumerateHierarchy { n, _ in if let name = n.name { names[name, default: 0] += 1 } }
+    for (name, all) in Dictionary(grouping: pieces, by: { $0.whole ?? "" }) {
+      guard all.count > 1, wholes[name] != nil, all.allSatisfy({ $0.node.name.map { names[$0] == 1 } ?? false }) else { for p in all { play(p.node, p.animation, p.key) }; continue }
+      func up(_ n: SCNNode) -> [SCNNode] { Array(sequence(first: n) { $0.parent }) }
+      var above = up(all[0].node); for p in all.dropFirst() { let own = Set(up(p.node).map(ObjectIdentifier.init)); above = Array(above.drop { !own.contains(ObjectIdentifier($0)) }) }
+      play(above.first ?? scene.rootNode, whole(name), name)
+    }
+    for name in wholes.keys { let g = whole(name); if entries[name] == nil || entries[name] is CAAnimation { entries[name] = g } else { entries[name + "-animation"] = g } }
     for (key, value) in [(SCNScene.Attribute.startTime, 0), (.endTime, Double(end))] { scene.setAttribute(value, forKey: key.rawValue) }
   }
 }

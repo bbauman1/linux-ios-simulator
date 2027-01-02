@@ -91,6 +91,16 @@ final class SceneFile {
     if let one = file.object("camera") { node.camera = camera(one) }
     for one in file.objects("particleSystem") { let system = SCNParticleSystem(); fill(system, one); node.addParticleSystem(system) }
     for one in file.objects("childNodes") { node.addChildNode(self.node(one)) }
+    // The paths of an animation name nodes below this one.
+    if let all = file.object("animations") {
+      let keys = (file.object("animation-keys")?.plain as? [String]) ?? [], players = file.objects("animation-players")
+      for (key, value) in zip(all.list("NS.keys"), all.list("NS.objects")) {
+        guard case .string(let k) = key, let plan = archive.object(value), let a = animation(plan) else { continue }
+        let player = keys.firstIndex(of: k).flatMap { players.indices.contains($0) ? players[$0] : nil }, speed = player?.number("speed") ?? 1, weight = player?.number("weight") ?? 1
+        if speed == 1, weight == 1, player?.flag("paused") != true { node.addAnimation(a, forKey: k); continue }
+        let p = SCNAnimationPlayer(animation: SCNAnimation(caAnimation: a)); (p.speed, p.blendFactor, p.paused) = (speed, weight, player?.flag("paused") ?? false); node.addAnimationPlayer(p, forKey: k)
+      }
+    }
     if let keys = file.object("action-keys")?.plain as? [String], let all = file.object("actions") {
       for (key, value) in zip(all.list("NS.keys"), all.list("NS.objects")) { if case .string(let k) = key, keys.contains(k), let one = archive.object(value), let action = action(one) { node.runAction(action, forKey: k) } }
     }
@@ -232,11 +242,28 @@ final class SceneFile {
   }
   /// The keys of an animation: times as wide numbers and values as plain ones, both with the high byte first.
   private func curve(_ file: SceneArchive.Object) -> CAAnimation? {
-    guard let plan = file.object("animation")?.inner("animation"), let keys = plan.inner("keyframeController"), let times = keys.inner("keytimes-data")?.content, let values = keys.inner("values-data")?.content,
+    file.object("animation")?.inner("animation").flatMap(keyframes)
+  }
+  /// An animation with the way to what it moves, which a group has as "channels"
+  private func animation(_ file: SceneArchive.Object) -> CAAnimation? {
+    guard let plan = file.inner("animation") else { return nil }; let a: CAAnimation
+    if let all = plan.inner("channels")?.array {
+      let g = CAAnimationGroup(); g.animations = all.compactMap(animation); if g.animations?.isEmpty != false { return nil }; a = g
+    } else if let k = keyframes(plan) { a = k } else { Missing.tell("a kind of animation in a .scn file that tapsim's SceneKit can't read yet is left out."); return nil }
+    if let p = a as? CAPropertyAnimation { p.keyPath = (file.inner("targetPath")?.plain as? [String])?.joined(separator: ".") }
+    let v = plan.dictionary; func number(_ key: String) -> Double? { (v[key] as? NSNumber)?.doubleValue ?? v[key] as? Double ?? (v[key] as? Int).map(Double.init) }
+    a.duration = number("duration") ?? 0; a.speed = Float(number("speed") ?? 1); a.repeatCount = Float(number("repeatCount") ?? 0); (a.beginTime, a.timeOffset) = (number("beginTime") ?? 0, number("timeOffset") ?? 0)
+    (a.autoreverses, a.isRemovedOnCompletion, a.usesSceneTimeBase) = (number("autoreverses") == 1, number("removeOnCompletion") != 0, number("sceneTimeBased") == 1)
+    (a.fadeInDuration, a.fadeOutDuration) = (number("fadeInDuration") ?? 0, number("fadeOutDuration") ?? 0); let fill = Int(number("fillModeMask") ?? 0); a.fillMode = fill == 3 ? .both : fill == 1 ? .forwards : fill == 2 ? .backwards : .removed
+    return a
+  }
+  private func keyframes(_ plan: SceneArchive.Object) -> CAKeyframeAnimation? {
+    guard let keys = plan.inner("keyframeController"), let times = keys.inner("keytimes-data")?.content, let values = keys.inner("values-data")?.content,
       let layout = keys.inner("values")?.inner("accessor")?.dictionary, let count = layout["valuesCount"] as? Int, let stride = layout["stride"] as? Int, count > 0, stride >= 4, count <= times.count / 8, count <= values.count / stride else { return nil }
-    let a = CAKeyframeAnimation(); a.duration = plan.dictionary["duration"] as? Double ?? 1
-    a.keyTimes = times.withUnsafeBytes { raw in (0..<count).map { NSNumber(value: Double(bitPattern: UInt64(bigEndian: raw.loadUnaligned(fromByteOffset: $0 * 8, as: UInt64.self)))) } }
-    let all = values.withUnsafeBytes { raw in (0..<count).map { i in (0..<min(stride / 4, 4)).map { Float(bitPattern: UInt32(bigEndian: raw.loadUnaligned(fromByteOffset: i * stride + $0 * 4, as: UInt32.self))) } } }
+    let a = CAKeyframeAnimation(); a.duration = plan.dictionary["duration"] as? Double ?? 1; let long = a.duration > 0 ? a.duration : 1
+    a.keyTimes = times.withUnsafeBytes { raw in (0..<count).map { NSNumber(value: Double(bitPattern: UInt64(bigEndian: raw.loadUnaligned(fromByteOffset: $0 * 8, as: UInt64.self))) / long) } }
+    let all = values.withUnsafeBytes { raw in (0..<count).map { i in (0..<min(stride / 4, 16)).map { Float(bitPattern: UInt32(bigEndian: raw.loadUnaligned(fromByteOffset: i * stride + $0 * 4, as: UInt32.self))) } } }
+    if stride == 64 { a.values = all.map { v in NSValue(scnMatrix4: SCNMatrix4(simd_float4x4(SIMD4(v[0], v[1], v[2], v[3]), SIMD4(v[4], v[5], v[6], v[7]), SIMD4(v[8], v[9], v[10], v[11]), SIMD4(v[12], v[13], v[14], v[15])))) }; return a }
     a.values = all.map { v in v.count == 1 ? NSNumber(value: v[0]) as Any : SCNVector4(v[0], v[1], v[2], v.count > 3 ? v[3] : 1) as Any }
     return a
   }
