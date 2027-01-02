@@ -151,7 +151,11 @@ extension NSArray {
 extension NSOrderedSet {
   public func sortedArray(using descriptors: [NSSortDescriptor]) -> [Any] { sortedArray(usingDescriptors: descriptors) }
 }
-extension NSURL { public var hasDirectoryPath: Bool { (self as URL).hasDirectoryPath } }
+extension NSURL {
+  public var hasDirectoryPath: Bool { (self as URL).hasDirectoryPath }
+  /// The pointer lives as long as an autoreleased object, as on iOS.
+  public var fileSystemRepresentation: UnsafePointer<CChar> { ((path ?? "") as NSString).fileSystemRepresentation }
+}
 
 extension NSRegularExpression {
   /// A text that a template takes as it is: $1 and \ mean something there.

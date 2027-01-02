@@ -351,7 +351,7 @@ open class VNRequest: NSObject, NSCopying, @unchecked Sendable {
   private var devices: [VNComputeStage: MLComputeDevice] = [:]
   open func setComputeDevice(_ device: MLComputeDevice?, for stage: VNComputeStage) { devices[stage] = device }
   open func computeDevice(for stage: VNComputeStage) -> MLComputeDevice? { devices[stage] }
-  open func supportedComputeStageDevices() throws -> [VNComputeStage: [MLComputeDevice]] { [.main: []] }
+  open var supportedComputeStageDevices: [VNComputeStage: [MLComputeDevice]] { get throws { [.main: []] } }
   /// What it finds. nil if nothing here can tell, because Apple uses a trained model for it.
   func work(_ picture: _Picture, _ region: CGRect, _ moment: _Moment) throws -> [VNObservation]? { nil }
 }

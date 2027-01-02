@@ -51,7 +51,7 @@ final class PackageLoader {
     private var pluginProducts: [String: [Product]] = [:]
     private var pluginTools: [(plugin: String, package: String, dependency: [String: Any])] = []
     /// Targets whose shaders simbuild compiles in place of a plugin.
-    private var shaderTargets: Set<String> = []
+    private var shaderTargets: Set<String> = [], standInTargets: Set<String> = []
     private var pluginUses: [(target: BuildTarget, package: String, use: [String: Any])] = []
 
     init(graph: BuildGraph, options: LoadOptions) {
@@ -543,6 +543,9 @@ final class PackageLoader {
             default: break
             }
         }
+        if kind != .binary, json["pluginUsages"] as? [Any] != nil {
+            values["MTL_HEADER_SEARCH_PATHS"] = Self.shaderHeaderFolders(target: root, package: directory)
+        }
         if let library = standIn?.library {
             values["PRODUCT_MODULE_NAME"] = [library.module]
             if library.hasSwift, library.headers != nil { values["OTHER_SWIFT_FLAGS"] = ["-import-underlying-module"] }
@@ -593,6 +596,7 @@ final class PackageLoader {
             } catch { graph.diagnostics.error("\(error)", path: directory) }
         }
         if let standIn {
+            standInTargets.insert(target.id)
             if standIn.library.systemLibraries.isEmpty { graph.diagnostics.warn(isCrashReporter ? "package target '\(name)' \(standIn.reason), so it gets a stand-in with its names that does nothing" : "package target '\(name)' is only available compiled, so it gets a stand-in with its names that does nothing: \(standIn.reason)", path: directory) }
             addFiles([:], root: root, toolsVersion: toolsVersion, to: target)
             // A package says nothing about which of its compiled libraries need each other. Their headers and interfaces do.
@@ -625,6 +629,27 @@ final class PackageLoader {
             guard let list = dependency.values.first as? [Any], applies(list.last, to: identity, traits: traits) else { continue }
             pending.append((target, identity, dependency))
         }
+    }
+
+    /// A plugin that compiles shaders tells Apple's compiler where the headers are. That is in a script, so this looks for the headers that
+    /// the shaders ask for and don't have beside them: in the target first, then in the whole package.
+    static func shaderHeaderFolders(target: String, package: String) -> [String] {
+        var missing: Set<String> = []
+        for path in Files.walk(target, skip: { _ in false }) where path.pathExtension == "metal" || path.pathExtension == "h" {
+            let file = target.appending(path: path)
+            for name in (readText(file) ?? "").matches(of: #/(?m)^\s*#\s*(?:include|import)\s*"([^"]+)"/#).map({ String($0.1) })
+                where !Files.exists(standardize(file.deletingLastPathComponent.appending(path: name))) { missing.insert(name) }
+        }
+        var folders: [String] = []
+        for place in [target, package] where !missing.isEmpty {
+            for path in Files.walk(place, skip: { $0.hasPrefix(".build") }).sorted() where (path as String).pathExtension == "h" {
+                guard let name = missing.sorted().first(where: { path == $0 || path.hasSuffix("/" + $0) }) else { continue }
+                missing.remove(name)
+                let folder = standardize(String(place.appending(path: path).dropLast(name.count)))
+                if !folders.contains(folder) { folders.append(folder) }
+            }
+        }
+        return folders
     }
 
     /// Where a binary target's xcframework or artifact bundle is.
@@ -833,6 +858,8 @@ final class PackageLoader {
         let ownTarget = targetID(package, name)
         if key == "target" || (key == "byName" && graph.targets[ownTarget] != nil) {
             if graph.targets[ownTarget] != nil { target.addDependency(ownTarget, link: true) }
+            // Vorbis is built on Ogg, and each is a package of its own with only the finished library.
+            else if let other = graph.targets.values.filter({ $0.name == name && standInTargets.contains($0.id) }).map(\.id).min(), standInTargets.contains(target.id) { target.addDependency(other, link: true) }
             return
         }
         guard let product = find(name, in: products, package: key == "product" && list.count > 1 ? list[1] as? String : nil) else {

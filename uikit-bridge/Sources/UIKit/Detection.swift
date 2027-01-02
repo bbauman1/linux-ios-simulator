@@ -43,4 +43,27 @@ extension UIPasteboard {
     public func detectPatterns(for keyPaths: Set<PartialKeyPath<DetectedValues>>, completionHandler: @escaping (Result<Set<PartialKeyPath<DetectedValues>>, any Error>) -> ()) {
         completionHandler(.success(DetectedValues(items.first.flatMap(text), for: keyPaths).patterns))
     }
+
+    /// The older names of the same kinds, from iOS 14.
+    public struct DetectionPattern: RawRepresentable, Hashable, Sendable {
+        public let rawValue: String
+        public init(rawValue: String) { self.rawValue = rawValue }
+        public static let probableWebURL = Self(rawValue: "com.apple.uikit.pasteboard-detection-pattern.probable-web-url")
+        public static let probableWebSearch = Self(rawValue: "com.apple.uikit.pasteboard-detection-pattern.probable-web-search")
+        public static let number = Self(rawValue: "com.apple.uikit.pasteboard-detection-pattern.number")
+    }
+    private func values(of item: [String: Any]?, for patterns: Set<DetectionPattern>) -> [DetectionPattern: Any] {
+        let found = DetectedValues(item.flatMap(text), for: [\.probableWebURL, \.probableWebSearch, \.number])
+        var all: [DetectionPattern: Any] = [:]
+        if found.patterns.contains(\.probableWebURL) { all[.probableWebURL] = found.probableWebURL }
+        if found.patterns.contains(\.probableWebSearch) { all[.probableWebSearch] = found.probableWebSearch }
+        if let number = found.number { all[.number] = number }
+        return all.filter { patterns.contains($0.key) }
+    }
+    public func detectPatterns(for patterns: Set<DetectionPattern>, completionHandler: @escaping (Result<Set<DetectionPattern>, any Error>) -> ()) {
+        completionHandler(.success(Set(values(of: items.first, for: patterns).keys)))
+    }
+    public func detectValues(for patterns: Set<DetectionPattern>, completionHandler: @escaping (Result<[DetectionPattern: Any], any Error>) -> ()) {
+        completionHandler(.success(values(of: items.first, for: patterns)))
+    }
 }

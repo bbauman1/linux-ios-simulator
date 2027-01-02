@@ -55,8 +55,8 @@ import Security
   private var finder: WebFinder?
   /// Nil until it is turned on.
   open var findInteraction: UIFindInteraction? { finder?.interaction }
-  open var isFindInteractionEnabled: Bool {
-    get { finder != nil }
+  /*@objc(findInteractionEnabled)*/ open var isFindInteractionEnabled: Bool {
+    /*@objc(isFindInteractionEnabled)*/ get { finder != nil }
     set {
       guard newValue != (finder != nil) else { return }
       if newValue { let new = WebFinder(self); finder = new; addInteraction(new.interaction) } else if let old = finder { old.interaction.dismissFindNavigator(); removeInteraction(old.interaction); finder = nil }

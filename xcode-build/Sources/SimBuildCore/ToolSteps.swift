@@ -89,6 +89,19 @@ public enum ToolSteps {
         try Data(files.keys.sorted().joined(separator: "\n").utf8).write(to: URL(fileURLWithPath: stamp))
     }
 
+    /// Foundation's name can go in front of a type then. ZIPFoundation only imports it on Windows in one file.
+    static func alwaysImportsFoundation(_ text: String) -> Bool {
+        var elsewhere: [Bool] = []
+        for line in text.split(separator: "\n") {
+            let line = line.drop { $0.isWhitespace }
+            if line.hasPrefix("#if ") || line.hasPrefix("#elseif ") {
+                if line.hasPrefix("#elseif ") { _ = elsewhere.popLast() }
+                elsewhere.append(line.contains(#/^#\w+ os\((?:Windows|Linux|Android|FreeBSD|WASI)\)/#))
+            } else if line.hasPrefix("#else") { _ = elsewhere.popLast(); elsewhere.append(false) } else if line.hasPrefix("#endif") { _ = elsewhere.popLast() } else if !elsewhere.contains(true), line.contains(#/^(?:import \w+; )*(?:\w+ )?import Foundation\b/#) { return true }
+        }
+        return false
+    }
+
     /// Runs swiftc, which remembers only the second in which a file was changed. It would miss a change in the same second as the
     /// one before it, so the objects of files that changed since the last time are taken away: then it compiles them.
     public static func compileSwift(outputMap: String?, command: [String]) throws -> Int32 {
@@ -102,15 +115,34 @@ public enum ToolSteps {
             }
         }
         try touch(stamp)
-        return try compileAgainIfSlow(command)
+        return try compileAgainIfSlow(command, outputMap: outputMap)
+    }
+
+    /// What the driver runs for each file when a module needs the older rules for some and the newer ones for others.
+    public static func compileFile(_ command: [String]) throws -> Int32 {
+        var result = try runProcess(command)
+        if result.status != 0, (result.output + result.errors).contains("unable to type-check this expression in reasonable time") {
+            result = try runProcess(command + ["-enable-constraint-solver-performance-hacks"])
+        }
+        FileHandle.standardOutput.write(Data(result.output.utf8))
+        FileHandle.standardError.write(Data(result.errors.utf8))
+        return result.status
     }
 
     /// The compiler gives up on some long expressions that Xcode's takes. With the rules for choosing overloads that it had before, it finds
     /// those in no time. They are only used then, because they can choose differently.
-    private static func compileAgainIfSlow(_ command: [String]) throws -> Int32 {
+    private static func compileAgainIfSlow(_ command: [String], outputMap: String? = nil) throws -> Int32 {
         var result = try runProcess(command)
         if result.status != 0, (result.output + result.errors).contains("unable to type-check this expression in reasonable time") {
             result = try runProcess(command + ["-Xfrontend", "-enable-constraint-solver-performance-hacks"])
+            // Another file may only work without them. Each gets what it needs now, which takes longer.
+            if let outputMap, result.status != 0, (result.output + result.errors).contains("unable to type-check this expression in reasonable time"),
+               let program = try? FileManager.default.destinationOfSymbolicLink(atPath: "/proc/self/exe"), let compiler = command.first, compiler.hasPrefix("/") {
+                let frontend = outputMap + ".frontend", real = compiler.deletingLastPathComponent.appending(path: "swift-frontend")
+                try Files.writeIfChanged("#!/bin/sh\nexec '\(program)' tool compile-file -- '\(real)' \"$@\"\n", to: frontend)
+                chmod(frontend, 0o755)
+                result = try runProcess(command + ["-disable-batch-mode", "-driver-use-frontend-path", frontend])
+            }
         }
         FileHandle.standardOutput.write(Data(result.output.utf8))
         FileHandle.standardError.write(Data(result.errors.utf8))
@@ -617,7 +649,7 @@ public enum ToolSteps {
         // Swift Crypto hands everything to CryptoKit on iOS. Its files must not wait for a Darwin module that nothing else brought.
         let crypto = !hasDarwin && named.contains("CCryptoBoringSSL") ? named.replacingOccurrences(of: "canImport(Darwin)", with: "true             ") : named
         // Core Graphics and UIKit bring Linux's versions of these types too, and only Foundation's name for them is clear.
-        let files = (crypto.contains("mode_t") || crypto.contains("off_t")) && !crypto.contains("typealias mode_t"), found = files && crypto.contains(#/(?m)^\s*(?:import \w+; )*(?:\w+ )?import Foundation\b/#)
+        let files = (crypto.contains("mode_t") || crypto.contains("off_t")) && !crypto.contains("typealias mode_t"), found = files && alwaysImportsFoundation(crypto)
         let types = found ? crypto.replacing(#/(^|[^\w.])(mode_t|off_t)\b/#) { "\($0.1)Foundation.\($0.2)" } : crypto
         let bindable = (namesBindable ? nameBindable(types) : nil) ?? types
         // Most of Core Foundation's names are in Foundation here. A file may import only a few types of that by name.

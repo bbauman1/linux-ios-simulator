@@ -189,6 +189,8 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(ToolSteps.adaptForInterop(crypto) == nil)
         #expect(ToolSteps.adaptForInterop("import Foundation\nfunc open(_ mode: mode_t, _ a: Darwin.mode_t)") == "import Darwin; import Foundation\nfunc open(_ mode: Foundation.mode_t, _ a: Darwin.mode_t)")
         #expect(ToolSteps.adaptForInterop("func open(_ mode: mode_t)") == nil)
+        #expect(!ToolSteps.alwaysImportsFoundation("#if os(Windows)\nimport Foundation\n#else\nimport Glibc\n#endif"))
+        #expect(ToolSteps.alwaysImportsFoundation("#if canImport(Darwin)\nimport Darwin\n#endif\npublic import Foundation"))
         #expect(ToolSteps.adaptForInterop("import SwiftUI\n@Bindable var a: B", namesBindable: true) == "import SwiftUI\n@SwiftUI.Bindable var a: B")
         #expect(ToolSteps.adaptForInterop("import class Foundation.NSNumber\nimport CoreFoundation\nlet a = kCFBooleanTrue")
             == "import class Foundation.NSNumber\nimport CoreFoundation; import Foundation\nlet a = kCFBooleanTrue")

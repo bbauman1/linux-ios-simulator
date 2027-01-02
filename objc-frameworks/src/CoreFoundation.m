@@ -435,6 +435,32 @@ const CFStringRef kCFBundleVersionKey = (CFStringRef) @"CFBundleVersion", kCFBun
     kCFBundleExecutableKey = (CFStringRef) @"CFBundleExecutable";
 CFBundleRef CFBundleGetMainBundle(void) { return (CFBundleRef)[NSBundle mainBundle]; }
 CFBundleRef CFBundleGetBundleWithIdentifier(CFStringRef i) { return i ? (CFBundleRef)[NSBundle bundleWithIdentifier:(NSString *)i] : NULL; }
+// Preferences. An app reaches its own, those of a group by the group's name, and what counts for every app.
+#define PREFERENCE(name) const CFStringRef name = (CFStringRef) @#name;
+PREFERENCE(kCFPreferencesAnyApplication) PREFERENCE(kCFPreferencesCurrentApplication) PREFERENCE(kCFPreferencesAnyHost)
+PREFERENCE(kCFPreferencesCurrentHost) PREFERENCE(kCFPreferencesAnyUser) PREFERENCE(kCFPreferencesCurrentUser)
+static NSUserDefaults *preferences(CFStringRef app) {
+  NSString *name = (NSString *)app;
+  if (!name || [name isEqual:(NSString *)kCFPreferencesCurrentApplication] || [name isEqual:[[NSBundle mainBundle] bundleIdentifier]]) return [NSUserDefaults standardUserDefaults];
+  return [[[NSUserDefaults alloc] initWithSuiteName:[name isEqual:(NSString *)kCFPreferencesAnyApplication] ? @"NSGlobalDomain" : name] autorelease];
+}
+CFPropertyListRef CFPreferencesCopyAppValue(CFStringRef key, CFStringRef app) { return (CFPropertyListRef)[[preferences(app) objectForKey:(NSString *)key] retain]; }
+void CFPreferencesSetAppValue(CFStringRef key, CFPropertyListRef value, CFStringRef app) {
+  if (value) [preferences(app) setObject:(id)value forKey:(NSString *)key]; else [preferences(app) removeObjectForKey:(NSString *)key];
+}
+Boolean CFPreferencesAppSynchronize(CFStringRef app) { return [preferences(app) synchronize]; }
+Boolean CFPreferencesGetAppBooleanValue(CFStringRef key, CFStringRef app, Boolean *isValid) {
+  id value = [preferences(app) objectForKey:(NSString *)key];
+  BOOL isText = [value isKindOfClass:[NSString class]], known = [value isKindOfClass:[NSNumber class]] || (isText && [@[@"yes", @"true", @"1", @"no", @"false", @"0"] containsObject:[value lowercaseString]]);
+  if (isValid) *isValid = known;
+  return known && [value boolValue];
+}
+CFIndex CFPreferencesGetAppIntegerValue(CFStringRef key, CFStringRef app, Boolean *isValid) {
+  id value = [preferences(app) objectForKey:(NSString *)key];
+  BOOL known = [value isKindOfClass:[NSNumber class]] || ([value isKindOfClass:[NSString class]] && [[NSScanner scannerWithString:value] scanInteger:NULL]);
+  if (isValid) *isValid = known;
+  return known ? [value integerValue] : 0;
+}
 CFStringRef CFBundleGetIdentifier(CFBundleRef b) { return (CFStringRef)[(NSBundle *)b bundleIdentifier]; }
 CFTypeRef CFBundleGetValueForInfoDictionaryKey(CFBundleRef b, CFStringRef key) { return (CFTypeRef)[(NSBundle *)b objectForInfoDictionaryKey:(NSString *)key]; }
 CFDictionaryRef CFBundleGetInfoDictionary(CFBundleRef b) { return (CFDictionaryRef)[(NSBundle *)b infoDictionary]; }

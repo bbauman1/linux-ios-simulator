@@ -190,7 +190,8 @@ open class MPRemoteCommand: NSObject, @unchecked Sendable {
     default: return MPRemoteCommandEvent(self)
     }
   }
-  open func removeTarget(_ target: Any?, action: Selector? = nil) { if let target { targets.removeAll { $0.token === target as AnyObject } } else { targets = [] } }
+  open func removeTarget(_ target: Any?) { removeTarget(target, action: nil) }
+  open func removeTarget(_ target: Any?, action: Selector?) { if let target { targets.removeAll { $0.token === target as AnyObject } } else { targets = [] } }
 }
 public final class MPSkipIntervalCommand: MPRemoteCommand, @unchecked Sendable { public var preferredIntervals: [NSNumber] = [] }
 public final class MPFeedbackCommand: MPRemoteCommand, @unchecked Sendable { public var isActive = false, localizedTitle = "", localizedShortTitle = "" }

@@ -156,7 +156,7 @@ public protocol AVPictureInPictureSampleBufferPlaybackDelegate: NSObjectProtocol
   func pictureInPictureControllerTimeRangeForPlayback(_ controller: AVPictureInPictureController) -> CMTimeRange
   func pictureInPictureControllerIsPlaybackPaused(_ controller: AVPictureInPictureController) -> Bool
   func pictureInPictureController(_ controller: AVPictureInPictureController, didTransitionToRenderSize newRenderSize: CMVideoDimensions)
-  func pictureInPictureController(_ controller: AVPictureInPictureController, skipByInterval interval: CMTime, completion: @escaping () -> Void)
+  func pictureInPictureController(_ controller: AVPictureInPictureController, skipByInterval interval: CMTime, completion: @escaping @Sendable () -> Void)
   func pictureInPictureControllerShouldProhibitBackgroundAudioPlayback(_ controller: AVPictureInPictureController) -> Bool
 }
 extension AVPictureInPictureSampleBufferPlaybackDelegate {

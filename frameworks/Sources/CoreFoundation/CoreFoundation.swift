@@ -30,7 +30,8 @@ public typealias CFTypeID = UInt
 public typealias CFTimeInterval = Double
 public typealias CFAbsoluteTime = Double
 
-public final class CFAllocator: Sendable {}
+/// An Objective-C class, so that a C function can take one.
+public final class CFAllocator: NSObject, @unchecked Sendable {}
 // Swift code only ever passes these on, so nil (the default allocator) is enough.
 public let kCFAllocatorDefault: CFAllocator? = nil
 /// The one that means "leave this memory alone"; the others all allocate as usual.

@@ -226,6 +226,9 @@ final class Ticks: NSObject { @objc func tick(_ link: CADisplayLink) {} }
         asked.detectPatterns(for: [\.probableWebURL, \.number, \.probableWebSearch]) { found in
             let found = (try? found.get()) ?? []; check(found.contains(\.probableWebURL) == isAddress && found.contains(\.number) == isNumber && found.contains(\.probableWebSearch) != isAddress, "kind of \(text)")
         }
+        asked.detectValues(for: [UIPasteboard.DetectionPattern.probableWebURL, .number]) { found in
+            let found = (try? found.get()) ?? [:]; check((found[.probableWebURL] as? String == text) == isAddress && (found[.number] as? Double != nil) == isNumber && found[.probableWebSearch] == nil, "value of \(text)")
+        }
     }
     UIPasteboard.remove(withName: asked.name)
     let ticks = Ticks(), ticking = UIScreen.main.displayLink(withTarget: ticks, selector: #selector(Ticks.tick(_:)))
