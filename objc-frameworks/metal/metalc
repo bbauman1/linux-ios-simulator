@@ -752,7 +752,13 @@ def opened(text):
         return text, {}
     for b in blocks:
         if "::".join(path(b)) in names:
-            scoped.update({n: "::".join(path(b) + [n]) for n in b["own"]})
+            for n in b["own"]:
+                new = n
+                while new in scoped and scoped[new] != "::".join(path(b) + [n]):  # Two namespaces can have a shader of the same name.
+                    new += "_" + re.sub(r"\W", "_", b["name"])
+                if new != n:
+                    ts[b["open"]:b["close"]] = [new if w == n else w for w in ts[b["open"]:b["close"]]]
+                scoped[new] = "::".join(path(b) + [n])
             gone |= set(range(b["from"], b["open"] + 1)) | {b["close"]}
     words = {w for n in names for w in n.split("::") if w}
     i = 0
@@ -1032,7 +1038,12 @@ class Library:
         if not re.fullmatch(r"[A-Za-z_]\w*", ts[name]) or after >= len(ts) or ts[after] != "(":
             return False
         end = closing(ts, after)
-        return solid(ts, after + 1) != end and ts[solid(ts, end + 1)] in ";,"
+        first = solid(ts, after + 1)
+        # half3 tint(half3 c); in a namespace is a function without its body.
+        words = ("thread", "const", "constant", "device", "threadgroup")
+        if ts[first] in words or (ts[first] in VECTORS or ts[first] in SCALARS) and ts[solid(ts, first + 1)] not in "({":
+            return False
+        return first != end and ts[solid(ts, end + 1)] in ";,"
 
     def alike(self, kind):
         """The type of a function constant. Where numbers hold eight pixels, it stays a single one: it is alike for all."""
