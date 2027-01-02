@@ -144,6 +144,14 @@
    "title": "Merge queue: test the others while one change is under suspicion",
    "body": "While the queue looks for the change that made a group fail, it tested only that change's groups. With one suspect left, all other machines waited: at 11:08Z today one test ran and eleven tested branches stood still.\n\nNow machines that aren't needed for the search test a group of the others at the same time. If the suspect is refused, that group lands. If the suspect passes and lands first, the group is tested again with it, as before, so nothing lands that wasn't tested with the main it lands on.\n\nTested with `scripts/test-merge.py`, which has a new check for this.",
    "since": 1798888373.810847
+  },
+  {
+   "pr": 1000396,
+   "branch": "xcode-build/next",
+   "sha": "87d4cdd28976af93bb1547c050d79637bd977595",
+   "title": "Open more examples of Objective-C libraries, and older names they use",
+   "body": "Most examples of well-known Objective-C libraries open from their unedited source now: 41 of the 61 that were tried, up from 18. Among them are MJRefresh, FlatUIKit, SVProgressHUD, MBProgressHUD, TOCropViewController, Masonry, MWPhotoBrowser and FDTemplateLayoutCell. They were looked at by eye, not compared with Apple's simulator.\n\nsimbuild\n- A framework written only in Swift gets a module map for Objective-C code that imports it (BEMCheckBox)\n- R.swift and other generators read project targets as they expect; package manifests that import Apple modules they don't use are read\n- Pods that turn off queue objects build\n- Cells from older XIB files no longer show their content twice\n\nUIKit and Core Graphics for Objective-C\n- Names from before iOS 9: `appearanceWhenContainedIn:`, `UIBarMetricsLandscapePhone`, `UIToolbarPosition`, three background colors, `UIActivityViewController.completionHandler`\n- `CATextLayer.font` takes a `CFTypeRef`, and `CGContextSetGrayFillColor` and its stroke counterpart exist\n- Swift subclasses of `UICollectionViewController` can declare `init()` without `override`\n\nFrameworks for Objective-C\n- AssetsLibrary shows the same pictures as Photos\n- The movie player from before `AVPlayerViewController` compiles. It doesn't play, and reports an error\n- More Core Foundation names, and Common Crypto's key derivation header brings the others along\n\nChecked: UIKit's 7 test programs, simbuild's 172 tests, the tests of the Objective-C frameworks.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
+   "since": 1798888474.512525
   }
  ],
  "refused": {
@@ -170,8 +178,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798888474.0998738,
-  "beat": 1798888474.0998738
+  "since": 1798888477.0811732,
+  "beat": 1798888477.0811734
  },
  "limit": 8,
  "runs": [
@@ -478,7 +486,7 @@
   1000382,
   1000386
  ],
- "last": 1000395,
+ "last": 1000396,
  "pulls": {
   "1000065": 554,
   "1000063": 555,
