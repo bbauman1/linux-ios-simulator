@@ -75,4 +75,56 @@ import Testing
         h.tap(try #require(h.element(label: "Styled"))); h.update()
         #expect(taps == [])
     }
+    @Test func buttonsInLabelsAreElements() throws {
+        var last = ""
+        let h = phone(List {
+            Button { last = "outer" } label: { HStack { Text("Outer"); Spacer(); Button { last = "inner" } label: { Image(systemName: "star").accessibilityLabel("Inner") }.buttonStyle(.borderless) } }
+            Toggle(isOn: .constant(true)) { HStack { Text("Switch"); Button("Seventh") { last = "seventh" }.buttonStyle(.borderless) } }
+        })
+        #expect((h.element(label: "Outer")?.frame[3] ?? 0) >= 44)
+        #expect(h.element(label: "Switch")?.role == "switch")
+        h.tap(h.element(label: "Inner"))
+        #expect(last == "inner")
+        h.tap(h.element(label: "Seventh"))
+        #expect(last == "seventh")
+        h.tap(h.element(label: "Outer"))
+        #expect(last == "outer")
+    }
+    /// Libraries read sizes of fonts this way.
+    @Test func fontsShowWhatTheyAreMadeOf() {
+        func type(_ value: Any?) -> String { value.map { String(describing: Mirror(reflecting: $0).subjectType) } ?? "" }
+        let bold = Mirror(reflecting: Font.system(size: 20, weight: .bold).italic()).descendant("provider", "base")
+        #expect(type(bold) == "StaticModifierProvider<ItalicModifier>")
+        let system = bold.flatMap { Mirror(reflecting: $0).descendant("base", "provider", "base") }.map(Mirror.init(reflecting:))
+        #expect(system?.descendant("size") as? CGFloat == 20 && system?.descendant("weight") as? Font.Weight == .bold)
+        let style = Mirror(reflecting: Font.title).descendant("provider", "base")
+        #expect(type(style) == "TextStyleProvider" && style.flatMap { Mirror(reflecting: $0).descendant("style") } as? Font.TextStyle == .title)
+        #expect(style.flatMap { Mirror(reflecting: $0).descendant("weight") } as? Font.Weight == nil)
+        #expect(type(Mirror(reflecting: Font.body.scaled(by: 2)).descendant("provider", "base")) == "ModifierProvider<ScalePointSizeModifier>")
+    }
+    /// A view that only holds plain values is compared by them, whatever its `==` says, unless it has `.equatable()`.
+    @Test func equatableViewsAreComparedByTheirParts() {
+        struct Tens: View, Equatable {
+            let value: Int
+            nonisolated static func == (a: Self, b: Self) -> Bool { a.value / 10 == b.value / 10 }
+            var body: some View { Text("plain \(value)") }
+        }
+        struct Named: View, Equatable {
+            let value: Int, name: String
+            nonisolated static func == (a: Self, b: Self) -> Bool { a.value / 10 == b.value / 10 }
+            var body: some View { Text("\(name) \(value)") }
+        }
+        struct Page: View {
+            @State private var value = 1
+            var body: some View {
+                Button("More") { value += 1 }
+                Tens(value: value)
+                Group { Tens(value: value).equatable() }.accessibilityHint("kept")
+                Named(value: value, name: "named")
+            }
+        }
+        let h = phone(VStack { Page() })
+        h.tap(h.element(label: "More"))
+        #expect(h.labels.sorted() == ["More", "named 1", "plain 1", "plain 2"])
+    }
 }
