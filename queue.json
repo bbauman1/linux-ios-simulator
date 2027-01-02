@@ -12,30 +12,6 @@
    "on": "97e1921290c8ae4eaea4debf60ae02202c95a88d"
   },
   {
-   "pr": 1000436,
-   "branch": "apps/objc-sound",
-   "sha": "5a68ca52c72600bb533f926d74e762817aa252e2",
-   "title": "Core Media's names no longer come twice, and the Objective-C check compiles a small app",
-   "body": "Apps with Objective-C code: names of Core Media, Core Video and Core Audio that Swift has itself no longer come a second time from the C header.\n\n- Since Swift reads the rest of CoreMedia.h, `kCVPixelFormatType_32BGRA`, `kAudioFormatLinearPCM`, `CMClockGetHostTimeClock()` and others were \"ambiguous\". build-frameworks.py now writes API notes that hide the C forms from Swift.\n- scripts/check-objc-compiler.sh compiles a small app with an Objective-C header last. It catches missing headers (mach, sysctl, dyld) and names that are there twice.",
-   "since": 1798897780.0725067,
-   "hurry": false,
-   "ok": "5a68ca52c72600bb533f926d74e762817aa252e2",
-   "on": "97e1921290c8ae4eaea4debf60ae02202c95a88d",
-   "pull": 815
-  },
-  {
-   "pr": 1000417,
-   "branch": "apps/more-gaps",
-   "sha": "6900479d81b0d7b70ef9b3113eeef1d8283dc28e",
-   "title": "More names for apps with Objective-C packages, and ONNX Runtime's Linux library",
-   "body": "Names and behavior that more open source apps with Objective-C packages need:\n\n- NSFileHandle: readabilityHandler and writeabilityHandler with the Objective-C compiler\n- Mach-O: segment_command, uuid_command and their constants; the 32-bit magic numbers\n- Files: O_SYMLINK, and F_PUNCHHOLE with fpunchhole_t, which really frees the space\n- Core Data: `self.init(context:)` in extensions of NSManagedObject makes an object of the right class\n- CGBitmapInfo.byteOrderDefault with the Objective-C compiler, which hid an option that is zero\n- AVAudioSession's ports for line in, line out, DisplayPort and others; animated artwork closures as Apple declares them\n- Packages with a compiled ONNX Runtime use its official Linux release, fetched on the user's machine when the app is built\n- Compiled frameworks that have C headers and no module can be imported\n- timingsafe_bcmp was ambiguous where Foundation and Darwin are both imported (DarwinTests didn't compile)\n\nTests: DarwinTests, interop_files, interop_coredata_threads, interop_structs, macho, StandInTests, ManifestTests.\n\nAlso:\n- UIControl.enumerateEventHandlers with a target and its selector as a pair, UIButton.ConfigurationUpdateHandler, NSLocale.regionCode and languageIdentifier\n- CMAudioFormatDescriptionGetFormatList, GetRichestDecodableFormat and GetMostCompatibleFormat; OutputStream.toMemory() with its type\n- sysconf and pathconf take the names of their values as they are\n- A function that an app marks `obsoleted:` yields to Apple's own\n- Enums that a compiled library's Swift half declares are defined once (Sentry)\n- A main storyboard opens in the window that the app's delegate has ready, also when Info.plist has a scene manifest without any scene in it\n- A view that masks another has it as its superview and next responder, moves to its window and hears of both, in the order measured on iOS 18.0 and 27.2",
-   "since": 1798893177.2514756,
-   "hurry": false,
-   "ok": "6900479d81b0d7b70ef9b3113eeef1d8283dc28e",
-   "on": "cc033f8b0bccf37d51a5f82776f90491020a0205",
-   "pull": 816
-  },
-  {
    "pr": 1000415,
    "branch": "xcode-build/more-apps-3",
    "sha": "737c483f71a9dbc7ddb627d72df7a2fbd0939c5f",
@@ -334,10 +310,6 @@
  ],
  "failed": [],
  "landed": [
-  1000242,
-  1000245,
-  1000247,
-  1000245,
   1000247,
   1000248,
   1000249,
@@ -533,7 +505,11 @@
   1000422,
   1000430,
   1000429,
-  1000408
+  1000408,
+  1000429,
+  1000408,
+  1000436,
+  1000417
  ],
  "last": 1000442,
  "pulls": {
