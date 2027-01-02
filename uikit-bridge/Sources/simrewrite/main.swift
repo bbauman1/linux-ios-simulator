@@ -449,6 +449,9 @@ final class Rewriter: SyntaxVisitor {
     /// that initializer private. So such a variable loses the word, or becomes fileprivate when its type is private to the file.
     /// Gives what to write in its place.
     private func insteadOfPrivate(_ v: VariableDeclSyntax) -> String? {
+        #if compiler(>=6.4)
+        return nil
+        #else
         guard v.bindingSpecifier.text == "var", v.attributes.isEmpty, v.modifiers.count == 1, let members = v.parent?.parent?.as(MemberBlockItemListSyntax.self) ?? v.parent?.as(MemberBlockItemSyntax.self)?.parent?.as(MemberBlockItemListSyntax.self),
               members.parent?.parent?.is(StructDeclSyntax.self) == true, !members.contains(where: { $0.decl.is(InitializerDeclSyntax.self) }),
               v.bindings.allSatisfy({ $0.initializer != nil && $0.accessorBlock == nil }) else { return nil }
@@ -463,6 +466,7 @@ final class Rewriter: SyntaxVisitor {
         let hidden = words.intersection(privateTypes(v))
         if calls { return nil }
         return hidden.isEmpty ? "" : hidden.isDisjoint(with: nestedTypes) ? "fileprivate" : nil
+        #endif
     }
     private var hiddenTypes: Set<String>?, nestedTypes: Set<String> = []
     private func privateTypes(_ n: some SyntaxProtocol) -> Set<String> {
@@ -650,6 +654,10 @@ final class Rewriter: SyntaxVisitor {
         guard isOverride(modifiers), extensionAround(n) != nil, module[path.joined(separator: ".")]?.isClass == true || isFramework(path.joined(separator: "."))
                 || ["description", "debugDescription"].contains(name.text) else { return }  // of a class of another framework, which keeps its own
         for m in modifiers where m.name.text == "override" { blank(m) }
+        // The class's override calls it, which Swift 6.4 refuses if apps may not
+        for a in n.asProtocol(WithAttributesSyntax.self)?.attributes ?? [] where a.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "available" && a.trimmedDescription.contains("unavailable") {
+            edits.append((range(a), String(a.trimmedDescription.filter { $0 == "\n" })))
+        }
         // NSObject's own belong to no actor, and an override in a class of the main actor doesn't either.
         if ["description", "debugDescription", "isEqual", "hash"].contains(name.text), !modifiers.contains(where: { $0.name.text == "nonisolated" }), let first = modifiers.first {
             edits.append((range(first).lowerBound..<range(first).lowerBound, "nonisolated "))
@@ -1184,6 +1192,9 @@ final class Rewriter: SyntaxVisitor {
             }
         }
         let key = path.joined(separator: ".")
+        #if compiler(>=6.4)
+        isHidden = false  // The rewriter is built with the compiler that apps get
+        #endif
         guard isHidden || hasFont, !names.isEmpty, module[key]?.names.contains(swiftName("init", names)) != true else { return }
         let shown = condition(n), text = "\(attributes)extension \(key) { @_disfavoredOverload init(\(given.joined(separator: ", "))) { \(set.joined(separator: "; ")) } }\n"
         defaults += shown.isEmpty ? text : "#if \(shown)\n\(text)#endif\n"

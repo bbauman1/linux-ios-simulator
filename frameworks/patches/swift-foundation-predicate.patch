@@ -1,0 +1,67 @@
+diff --git a/Sources/FoundationMacros/PredicateMacro.swift b/Sources/FoundationMacros/PredicateMacro.swift
+index fdcc3ec..b9b4441 100644
+--- a/Sources/FoundationMacros/PredicateMacro.swift
++++ b/Sources/FoundationMacros/PredicateMacro.swift
+@@ -32,16 +32,14 @@ private let _knownSupportedFunctions: Set<FunctionStructure> = [
+ ]
+ 
+ private var knownSupportedFunctions: Set<FunctionStructure> {
+-    #if FOUNDATION_FRAMEWORK
+     var result = _knownSupportedFunctions
++    #if FOUNDATION_FRAMEWORK
+     result.insert(FunctionStructure("evaluate", arguments: [.pack(labeled: nil)]))
++    #endif
+     result.insert(FunctionStructure("localizedStandardContains", arguments: [.unlabeled]))
+     result.insert(FunctionStructure("localizedCompare", arguments: [.unlabeled]))
+     result.insert(FunctionStructure("caseInsensitiveCompare", arguments: [.unlabeled]))
+     return result
+-    #else
+-    _knownSupportedFunctions
+-    #endif
+ }
+ 
+ private let _supportedFunctionSuggestions: [FunctionStructure : FunctionStructure] = [
+@@ -49,15 +47,11 @@ private let _supportedFunctionSuggestions: [FunctionStructure : FunctionStructur
+ ]
+ 
+ private var supportedFunctionSuggestions: [FunctionStructure : FunctionStructure] {
+-    #if FOUNDATION_FRAMEWORK
+     var result = _supportedFunctionSuggestions
+     result[FunctionStructure("localizedCaseInsensitiveContains", arguments: [.unlabeled])] = FunctionStructure("localizedStandardContains", arguments: [.unlabeled])
+     result[FunctionStructure("localizedCaseInsensitiveCompare", arguments: [.unlabeled])] = FunctionStructure("localizedCompare", arguments: [.unlabeled])
+     result[FunctionStructure("localizedStandardCompare", arguments: [.unlabeled])] = FunctionStructure("localizedCompare", arguments: [.unlabeled])
+     return result
+-    #else
+-    _supportedFunctionSuggestions
+-    #endif
+ }
+ 
+ extension Array where Element == FunctionStructure.Argument {
+@@ -798,13 +792,13 @@ private class PredicateQueryRewriter: SyntaxRewriter, PredicateSyntaxRewriter {
+             // Don't indent, because closures already get indented
+             let closureArg = makeArgument(label: nil, ExprSyntax(closure), shouldIndent: false)
+             return """
+-             \(raw: indent)PredicateExpressions.\(raw: moduleName())::build_\(name.with(\.leadingTrivia, []).with(\.trailingTrivia, []))(
++             \(raw: indent)PredicateExpressions.\(raw: selector(for: name))build_\(name.with(\.leadingTrivia, []).with(\.trailingTrivia, []))(
+              \(LabeledExprListSyntax(arguments))
+              \(raw: indent))\(raw: Trivia.space)\(closureArg.with(\.leadingTrivia, []).with(\.trailingTrivia, []))
+              """
+         } else {
+             return """
+-             \(raw: indent)PredicateExpressions.\(raw: moduleName())::build_\(name.with(\.leadingTrivia, []).with(\.trailingTrivia, []))(
++             \(raw: indent)PredicateExpressions.\(raw: selector(for: name))build_\(name.with(\.leadingTrivia, []).with(\.trailingTrivia, []))(
+              \(LabeledExprListSyntax(arguments))
+              \(raw: indent))
+              """
+@@ -1153,6 +1147,11 @@ private struct PredicateExpansionDiagnostic: DiagnosticMessage, FixItMessage, Ex
+     }
+ }
+ 
++/// Those that compare texts as people do come from FoundationAdditions, not from Foundation.
++private func selector(for name: TokenSyntax) -> String {
++    ["localizedStandardContains", "localizedCompare", "caseInsensitiveCompare"].contains(name.text) ? "" : moduleName() + "::"
++}
++
+ private func moduleName(internationalization: Bool = false) -> String {
+     #if FOUNDATION_FRAMEWORK
+     "Foundation"
