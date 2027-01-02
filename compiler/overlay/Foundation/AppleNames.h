@@ -94,7 +94,7 @@ typedef unsigned int CFStringEncoding;
 @end
 @interface NSValue (AppleNames)
 /// Copies the value if it has this size.
-- (void)getValue:(void *)value size:(NSUInteger)size;
+- (void)getValue:(void *)value size:(NSUInteger)size __attribute__((swift_private));  // UIKit/Defaults.swift has it for Swift
 @end
 @interface NSOutputStream (AppleNames)
 - (nullable instancetype)initWithURL:(NSURL *)url append:(BOOL)shouldAppend;

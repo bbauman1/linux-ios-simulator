@@ -1314,6 +1314,8 @@ public final class Planner {
         if !host, !isObjC, toolchain.objcInterop, let names = posixNames, notes.isTrue("uses names of Apple's C library", about: source.path, { text in
             ["mach/", "mach-o/", "dispatch/dispatch.h", "sys/sysctl.h", "TCP_KEEPALIVE", "SO_NOSIGPIPE", "pthread_mach_thread_np", "pthread_setname_np", "sa_len", "CLOCK_UPTIME_RAW", "clock_gettime_nsec_np"].contains(where: { text.contains($0) })
         }), !isLinuxPackage(target) { arguments += ["-I" + names.deletingLastPathComponent.appending(path: "SimDarwin")] + (notes.isTrue("has its own ifreq", about: source.path) { $0.contains("char ifr_name[") } ? ["-DSIM_OWN_IFREQ=1"] : []) + ["-include", names] }
+        // The names come before the file's own first line, and glibc looks at this macro only once.
+        if !host, !isObjC, toolchain.objcInterop, posixNames != nil, notes.isTrue("asks for GNU's names itself", about: source.path, { $0.contains(#/#\s*define\s+_GNU_SOURCE/#) }) { arguments.append("-D_GNU_SOURCE=") }
         if !host, isCxx, let names = pairNames, notes.isTrue("looks up pairs", about: source.path, { $0.contains("std::pair") && $0.contains(#/\b(find|contains|count|lower_bound|erase)\(\s*std::pair/#) }) { arguments += ["-include", names] }
         // With Apple's C++ library, <cmath> has these outside of std too.
         if !host, isCxx, !isObjC, notes.isTrue("asks for finite numbers without std", about: source.path, { ($0.contains("isfinite") || $0.contains("isnan") || $0.contains("isinf")) && $0.contains(#/(?m)(^|[^:\w.>])(isfinite|isnan|isinf)\(/#) }) { arguments += ["-include", "math.h"] }
