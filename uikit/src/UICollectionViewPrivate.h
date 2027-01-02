@@ -34,6 +34,7 @@ typedef struct { BOOL on, first, last, separator, topSeparator, header, footer, 
 @interface UICollectionViewLayout ()
 - (void)simAttach:(UICollectionView *)view;
 - (void)simPrepare;
+- (void)simInvalidateCounts:(BOOL)everything;  // the data source has other items, or after a reload perhaps all others
 @property(nonatomic, readonly) BOOL simPreparing;
 @property(nonatomic, readonly) NSDictionary<NSNumber *, SIMSideways *> *simSideways;
 @property(nonatomic, readonly) NSMutableDictionary<NSString *, id> *simDecorations;  // a class or an UINib

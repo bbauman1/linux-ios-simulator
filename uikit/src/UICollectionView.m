@@ -276,7 +276,7 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
   _indexLoaded = NO;
   _pressed = nil; _counts = nil; _dragFrom = _dragTo = nil; [_ahead removeAllObjects];
   [_collectionViewLayout simMoveItems:^NSIndexPath *(NSIndexPath *p) { return nil; } sections:^NSInteger(NSInteger s) { return -1; }];
-  [_collectionViewLayout invalidateLayout];
+  [_collectionViewLayout simInvalidateCounts:YES];
   [self setNeedsLayout];
 }
 
@@ -860,7 +860,10 @@ static NSIndexPath *Shift(NSIndexPath *p, NSIndexPath *from, NSIndexPath *to) {
 - (void)deleteItemsAtIndexPaths:(NSArray *)p { UPDATE([_del addObjectsFromArray:p]); }
 - (void)reloadItemsAtIndexPaths:(NSArray *)p { UPDATE([_reload addObjectsFromArray:p]); }
 - (void)moveItemAtIndexPath:(NSIndexPath *)f toIndexPath:(NSIndexPath *)t { UPDATE([_moves addObject:@[ f, t ]]); }
-- (void)performBatchUpdates:(void (NS_NOESCAPE ^)(void))u completion:(void (^)(BOOL))done { [self simBeginUpdates]; if (u) u(); [self simEndUpdates:done]; }
+- (void)performBatchUpdates:(void (NS_NOESCAPE ^)(void))u completion:(void (^)(BOOL))done {
+  // A layout that hears of the changes needs to know what was there before.
+  if (!_nesting && _placedSize.width > 0 && [_collectionViewLayout methodForSelector:@selector(prepareForCollectionViewUpdates:)] != [UICollectionViewLayout instanceMethodForSelector:@selector(prepareForCollectionViewUpdates:)]) { [self simCount]; [_collectionViewLayout simPrepare]; }
+  [self simBeginUpdates]; if (u) u(); [self simEndUpdates:done]; }
 - (void)simEndUpdates:(void (^)(BOOL))done {
   if (--_nesting) return;
   if (_simPlaceholders) {
@@ -947,7 +950,7 @@ static NSIndexPath *Shift(NSIndexPath *p, NSIndexPath *from, NSIndexPath *to) {
   _cells = cells; _others = others; _selected = selected; _scrollers = scrollers;
   if (_pressed) _pressed = items(_pressed);
   [_collectionViewLayout simMoveItems:items sections:sections];
-  [_collectionViewLayout invalidateLayout];
+  [_collectionViewLayout simInvalidateCounts:NO];
   for (UIView *v in leaving) { [_swipe forget:v]; [v.superview sendSubviewToBack:v]; }
   if (_backgroundView) [self sendSubviewToBack:_backgroundView];
   BOOL animate = a && self.window && UIView.areAnimationsEnabled && self.bounds.size.width > 0;

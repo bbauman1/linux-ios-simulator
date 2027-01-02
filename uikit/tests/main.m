@@ -4049,6 +4049,37 @@ static void TestLayoutThatMovesContent(void) {
   v.contentOffset = CGPointMake(0, 40);
   CHECK(v.contentOffset.y == 100 && l->times < 5);
 }
+/// Keeps its own number of items, as ChatLayout does.
+@interface OwnListLayout : UICollectionViewFlowLayout { @public NSInteger items; BOOL counted; } @end
+@implementation OwnListLayout { BOOL _again; }
+- (void)invalidateLayoutWithContext:(UICollectionViewLayoutInvalidationContext *)c { _again = _again || c.invalidateEverything; counted = c.invalidateDataSourceCounts; [super invalidateLayoutWithContext:c]; }
+- (void)prepareLayout { if (_again) items = [self.collectionView numberOfItemsInSection:0]; _again = NO; [super prepareLayout]; }
+- (void)prepareForCollectionViewUpdates:(NSArray<UICollectionViewUpdateItem *> *)u { for (UICollectionViewUpdateItem *i in u) items += i.updateAction == UICollectionUpdateActionInsert ? 1 : i.updateAction == UICollectionUpdateActionDelete ? -1 : 0; [super prepareForCollectionViewUpdates:u]; }
+@end
+@interface ChangingItems : NSObject <UICollectionViewDataSource> { @public NSInteger n; } @end
+@implementation ChangingItems
+- (NSInteger)collectionView:(UICollectionView *)v numberOfItemsInSection:(NSInteger)s { return n; }
+- (UICollectionViewCell *)collectionView:(UICollectionView *)v cellForItemAtIndexPath:(NSIndexPath *)p { return [v dequeueReusableCellWithReuseIdentifier:@"c" forIndexPath:p]; }
+@end
+static void TestLayoutThatCounts(void) {
+  OwnListLayout *l = [OwnListLayout new];
+  ChangingItems *d = [ChangingItems new]; d->n = 3;
+  UICollectionView *v = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 0, 300, 400) collectionViewLayout:l];
+  [v registerClass:[UICollectionViewCell class] forCellWithReuseIdentifier:@"c"];
+  v.dataSource = d;
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
+  [w addSubview:v]; w.hidden = NO;
+  [v reloadData]; CHECK(l->counted); [v layoutIfNeeded];
+  CHECK(l->items == 3);
+  [v performBatchUpdates:^{ d->n = 5; [v deleteItemsAtIndexPaths:@[ [NSIndexPath indexPathForItem:0 inSection:0] ]]; [v insertItemsAtIndexPaths:@[ [NSIndexPath indexPathForItem:0 inSection:0], [NSIndexPath indexPathForItem:3 inSection:0], [NSIndexPath indexPathForItem:4 inSection:0] ]]; } completion:nil];
+  [v layoutIfNeeded];
+  CHECK(l->items == 5);
+  [v reloadData];  // and changes right after a reload
+  [v performBatchUpdates:^{ d->n = 6; [v insertItemsAtIndexPaths:@[ [NSIndexPath indexPathForItem:0 inSection:0] ]]; } completion:nil];
+  [v layoutIfNeeded];
+  CHECK(l->items == 6);
+  w.hidden = YES;
+}
 @interface LateRows : NSObject <UIPickerViewDataSource, UIPickerViewDelegate> { @public NSInteger rows; } @end
 @implementation LateRows
 - (NSInteger)numberOfComponentsInPickerView:(UIPickerView *)p { return 1; }
@@ -4292,7 +4323,7 @@ static void TestLinks(void) {
     TestFirstLayout(); TestTabDuringPop(); TestLinksAndShaking();
   TestParts();
     TestBarThatChangesInLayout();
-  TestPickerRowsBeforeShown(); TestLayoutThatMovesContent(); TestOutletsInVariables(); TestStyledTextInNibs();
+  TestPickerRowsBeforeShown(); TestLayoutThatMovesContent(); TestLayoutThatCounts(); TestOutletsInVariables(); TestStyledTextInNibs();
   TestChatFeedback(); TestLooseWindows(); TestEarlyBarLook();
     TestRefilling();
     TestBackTitles();
