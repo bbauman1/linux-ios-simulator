@@ -98,7 +98,7 @@ def coreaudiotypes(): modules('CoreAudioCTypes', 'CoreMIDITypes'); return []
 # compiler/overlay/objc/NAME.h has what such a header can't: structures, sets of choices and delegates, for Swift too. NAME.swift is compiled along.
 OBJC = {'DeviceCheck', 'MapKit', 'SafariServices', 'StoreKit', 'CoreLocation', 'CoreSpotlight', 'UserNotifications', 'WebKit'}
 # Of these, Objective-C gets everything that it can express, under the names in objc/NAME.names. share.py says how. objc/NAME.more.h has what comes after the classes.
-SHARED = {'IOSurface': [], 'Metal': ['IOSurface'], 'CoreVideo': ['Metal', 'IOSurface'], 'CoreImage': ['CoreVideo', 'Metal', 'IOSurface'], 'ModelIO': [], 'MetalPerformanceShaders': ['Metal'], '_Metal_UIKit': ['Metal'], 'MetalKit': ['_Metal_UIKit', 'Metal', 'ModelIO']}   # with the ones that each builds on
+SHARED = {'SpriteKit': ['Metal', 'IOSurface'], 'IOSurface': [], 'Metal': ['IOSurface'], 'CoreVideo': ['Metal', 'IOSurface'], 'CoreImage': ['CoreVideo', 'Metal', 'IOSurface'], 'ModelIO': [], 'MetalPerformanceShaders': ['Metal'], '_Metal_UIKit': ['Metal'], 'MetalKit': ['_Metal_UIKit', 'Metal', 'ModelIO']}   # with the ones that each builds on
 def shared(n, files=None):
     read = lambda p: open(p).read() if os.path.exists(p) else ''
     return share.Shared({f: refs.prepare(n, re.sub(r'^#if !canImport\(\w+\)\n(?:(?!#(?:else|if|endif)).*\n)*#endif\n', '', open(f).read(), flags=re.M)) for f in files or swift_files(folder(n))}, read(f'{here}/objc/{n}.names'), read(own(n)), [shared(o) for o in SHARED[n]], n == 'Metal')
@@ -175,7 +175,7 @@ def header(n, files):
         t = open(f'{d}/{n}-Swift.h').read(); c = SUBCLASSED.get(n)
         if c: t = re.sub(r'__attribute__\(\(objc_subclassing_restricted\)\) ?', '', t); t = re.sub(rf'^SWIFT_CLASS_NAMED\("{c}"\)(?=\n@interface {c} )', f'SWIFT_COMPILE_NAME("{c}")', t, flags=re.M)   # Another module's header can have set the macro.
         if has:  # C functions that the types' header declares with their real types
-            real = set(re.findall(r'\b(\w+)\(', open(f'{d}/{n}Types.h').read()))
+            real = set(re.findall(r'\b(\w+)\(', '\n'.join([open(f'{d}/{n}Types.h').read(), *head])))
             t = re.sub(r'^SWIFT_EXTERN [^;\n]*?\b(\w+)\([^;\n]*;\n', lambda m: '' if m[1] in real else m[0], t, flags=re.M)
         if n in SHARED: t = re.sub(r'(?<!baseVertex:\()\bNSInteger\b', 'NSUInteger', t)   # Swift has one kind of whole number for both.
         for m in (*SHARED.get(n, []), n):   # Objective-C code has these objects as Core Foundation's.

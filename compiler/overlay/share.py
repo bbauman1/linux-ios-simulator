@@ -111,7 +111,7 @@ def apart(text):
 NUMBERS = {'Int': 'NSInteger', 'UInt': 'NSUInteger', 'Bool': 'BOOL', 'Float': 'float', 'Double': 'double', 'Int8': 'int8_t', 'UInt8': 'uint8_t', 'Int16': 'int16_t', 'UInt16': 'uint16_t',
            'Int32': 'int32_t', 'UInt32': 'uint32_t', 'Int64': 'int64_t', 'UInt64': 'uint64_t', 'CGFloat': 'CGFloat'}
 VALUES = {'NSRange', 'CGAffineTransform', 'CGImagePropertyOrientation', 'CGVector', 'CGSize', 'CGPoint', 'CGRect', 'TimeInterval', 'CFTimeInterval', 'Void'}
-OBJECTS = {'String', 'Data', 'URL', 'Error', 'Any', 'AnyObject', 'NSObject', 'NSNumber', 'NSError', 'Date', 'Bundle', 'NSObjectProtocol', 'DispatchQueue', 'IOSurfaceRef', 'NSZone', 'CGImage', 'CGColorSpace', 'UIView', 'UIImage', 'CALayer', 'RunLoop', 'RunLoop.Mode', 'NSCoder', 'AnyHashable', 'AnyClass', 'CGContext', 'CGColor', 'NSValue'}
+OBJECTS = {'String', 'Data', 'URL', 'Error', 'Any', 'AnyObject', 'NSObject', 'NSNumber', 'NSError', 'Date', 'Bundle', 'NSObjectProtocol', 'DispatchQueue', 'IOSurfaceRef', 'NSZone', 'CGImage', 'CGColorSpace', 'UIView', 'UIImage', 'CALayer', 'RunLoop', 'RunLoop.Mode', 'NSCoder', 'AnyHashable', 'AnyClass', 'CGContext', 'CGColor', 'NSValue', 'CGPath', 'UIColor', 'NSAttributedString', 'NSMutableDictionary', 'NSMutableData', 'UITouch', 'UIEvent', 'Selector', 'ObjCBool', 'Self', 'URLRequest', 'UIBezierPath'}
 POINTERS = {'UnsafeRawPointer', 'UnsafeMutableRawPointer', 'OpaquePointer'}
 
 class Shared:
@@ -132,11 +132,15 @@ class Shared:
                 for k, v in theirs.items(): mine.setdefault(k, v)
         values = {p for d in s.all if d.kind in ('struct', 'enum') for p in d.parents}
         for _ in s.protocols: values |= {q for p in values if p in s.protocols for q in s.protocols[p].parents}
+        s.choices = {}
         for d in s.protocols.values():   # One that builds on something of Swift's alone, or that structures have, stays Swift's.
             if d.name in values: d.public = False
             if d.name.startswith('_') or set(d.parents) - set(s.protocols) - {'NSObjectProtocol', 'NSCopying', 'Sendable', 'AnyObject'}: d.public = False
             # An app's class doesn't have to have all of it, and defaults that Swift gives can't stand in for what Objective-C asks for.
-            if d.name.endswith(('DataSource', 'Delegate')) and any(e.kind == 'extension' and e.name == d.name and {m.key for m in e.members} & {m.key for m in d.members if m.kind} for e in s.all): d.public = False
+            if d.name.endswith(('DataSource', 'Delegate')):
+                mine = {m.key: m for m in d.members if m.kind}; defaults = [m for e in s.all if e.kind == 'extension' and e.name == d.name for m in e.members if m.key in mine]
+                if defaults and all(m.kind == 'func' and m.type in ('', 'Void') and re.search(r'\{\s*\}$', m.code) for m in defaults): s.choices[d.name] = {m.key for m in defaults}   # Methods that do nothing are optional ones.
+                elif defaults: d.public = False
         for d in s.classes.values():
             if d.name.startswith('_') or all(p.split()[-1] in ('Sendable', 'Hashable', 'Equatable', 'Identifiable') or p in s.protocols for p in d.parents): d.public = False   # Without NSObject above it
         s.plain = {k: v for o in others for k, v in o.plain.items()}; s.header = []; s.numbers(); s.words = {k: k for o in others for k in o.words} | {m: m for m in re.findall(r'typedef NSString \*(\w+) NS_TYPED', given)}; s.constants = []; s.keys = set(); s.typed()
@@ -239,7 +243,8 @@ class Shared:
         m = re.fullmatch(r'\((.*)\)\s*->\s*(.*)', t, re.S)
         if m: return all(s.fits(p.split(':')[-1]) for p in split(m[1], ',')) and s.fits(m[2])
         if t.startswith('['): return all(s.object(p) for p in split(t[1:-1], ':'))
-        m = re.fullmatch(r'Unsafe(?:Mutable)?Pointer<(.*)>', t)
+        if re.fullmatch(r'SIMD[234]<(Float|Double|Int32|UInt32|Int16|UInt16|Int8|UInt8)>', t): return True
+        m = re.fullmatch(r'(?:Unsafe(?:Mutable)?Pointer|Set)<(.*)>', t)
         if m: return s.fits(m[1])
         return s.object(t)
     def selector(s, type, m):
@@ -307,13 +312,19 @@ class Shared:
                         x = s.shim(d.name, m, 'self.' + m.name)
                         if x and x[0] not in [y[0] for y in s.extras.get(d.name, [])]: s.extras.setdefault(d.name, []).append(x)
                         elif not x and s.selector(d.name, m): s.left.append(f'{d.name}.{m.key}')
-        return {f: '\n'.join(s.changed(d) for d in l) + '\n' for f, l in s.files.items()}
+        calls = {k.split('(')[0] for c in s.choices.values() for k in c}
+        ask = re.compile(rf'(\b\w*[dD]elegate\??\.(?:{"|".join(calls)}))(?=\()') if calls else None
+        return {f: (ask.sub(r'\1?', t) if ask else t) for f, l in s.files.items() for t in ['\n'.join(s.changed(d) for d in l) + '\n']}
     def changed(s, d):
         if d.kind in ('enum', 'struct') and d.name in s.plain:
             conform = [p for p in d.parents[d.kind == 'enum':] if p not in ('Sendable', 'OptionSet') and not (d.name in s.keys and p in ('RawRepresentable', 'Hashable', 'Equatable'))]; rest = s.plain[d.name]
             return d.lead + (f'extension {d.name}{": " + ", ".join(conform) if conform else ""} {{\n' + '\n'.join(m.text.strip('\n') for m in rest) + '\n}' if rest or conform else '')
         if d.kind == 'protocol' and d.public: return s.protocol(d)
         if d.kind == 'class': return s.kind(d)
+        if d.kind == 'extension' and d.name in s.choices:
+            text = d.text
+            for m in d.members: text = text.replace(m.text, '', 1) if m.key in s.choices[d.name] else text
+            return text
         if d.kind == 'extension' and d.name in s.classes and s.classes[d.name].public and not d.where:
             shims = []; text = s.renamed(d, d.text, shims); return text + (f'\nextension {d.name} {{\n' + '\n'.join(shims) + '\n}' if shims else '')
         if d.kind == 'extension' and d.name in s.hidden:   # What a protocol gives to all, for what stays Swift's
@@ -331,11 +342,12 @@ class Shared:
         for m in d.members:
             if m in hidden or not m.kind: continue
             code, a = m.code, s.attribute(n, m)
+            if m.key in s.choices.get(n, ()): code = 'optional ' + code
             if m.kind == 'var' and re.match(r'(is|are)[A-Z]', m.name) and a != f'@objc({m.name})': code = re.sub(r'\{\s*get', f'{{ @objc({m.name}) get', code)
             lines.append(f'  {a} {code}')
         for x, (_, sets) in s.extras.get(n, []):
             lines.append('  ' + x.replace(')', ') optional', 1) + (' { get set }' if sets is True else ' { get }' if sets is False else f' {{ @objc({sets}) get }}' if sets else ''))
-        out = f'{d.lead}@objc({n}) public protocol {n}{": " * bool(d.parents)}{", ".join(d.parents)} {{\n' + '\n'.join(lines) + '\n}'
+        out = f'{d.lead}{d.attributes}@objc({n}) public protocol {n}{": " * bool(d.parents)}{", ".join(d.parents)} {{\n' + '\n'.join(lines) + '\n}'
         if hidden:
             out += f'\npublic protocol _Swift{n}: {n} {{\n' + '\n'.join('  ' + m.code for m in hidden) + f'\n}}\nextension {n} {{\n'
             for m in hidden:
