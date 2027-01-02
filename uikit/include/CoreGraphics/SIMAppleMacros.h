@@ -19,6 +19,9 @@
 #ifndef NS_SWIFT_NONISOLATED
 #define NS_SWIFT_NONISOLATED
 #endif
+#ifndef NS_NOESCAPE
+#define NS_NOESCAPE __attribute__((noescape))
+#endif
 #ifndef NS_SWIFT_SENDABLE
 #define NS_SWIFT_SENDABLE
 #endif
