@@ -211,6 +211,8 @@ open class EKCalendarItem: EKObject, @unchecked Sendable {
 }
 open class EKEvent: EKCalendarItem, @unchecked Sendable {
   public convenience init(eventStore: EKEventStore) { self.init(eventStore) }
+  /// Apps make these for previews. It belongs to no store that anybody else has.
+  public convenience init() { self.init(EKEventStore()) }
   /// Which one of a repeating event this is.
   var occurrence: Date?
   open var eventIdentifier: String! { kept == nil ? nil : saved.id }

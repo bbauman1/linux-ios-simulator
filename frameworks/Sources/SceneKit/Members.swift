@@ -28,10 +28,6 @@ extension SCNNode {
   public var filters: [CIFilter]? { get { _simKept(self, "filters") ?? nil } set { _simKeep(self, "filters", newValue) } }
   public var rendererDelegate: (any SCNNodeRendererDelegate)? { get { _simKept(self, "rendererDelegate") ?? nil } set { _simKeep(self, "rendererDelegate", newValue) } }
 }
-extension SCNDebugOptions {
-  public static let showFeaturePoints = SCNDebugOptions(rawValue: 1 << 11)
-  public static let showWorldOrigin = SCNDebugOptions(rawValue: 1 << 12)
-}
 extension SCNRenderer {
   public var nextFrameTime: CFTimeInterval { get { _simKept(self, "nextFrameTime") ?? 0 } set { _simKeep(self, "nextFrameTime", newValue) } }
 }
