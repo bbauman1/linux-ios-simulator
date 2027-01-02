@@ -136,6 +136,6 @@ class Page: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessag
         let part = CGRect(x: 100, y: web.scrollView.adjustedContentInset.top + 50, width: 10, height: 10)
         let image = UIGraphicsImageRenderer(bounds: part).image { _ in web.drawHierarchy(in: web.bounds, afterScreenUpdates: true) }
         let g = image.cgImage!, data = [UInt8](g.dataProvider!.data! as Data), at = 5 * g.bytesPerRow + 20
-        return data[at] > 240 && data[at + 1] < 20
+        return data[at + 2] > 240 && data[at] < 20  // blue comes first, as at Apple
     }
 }
