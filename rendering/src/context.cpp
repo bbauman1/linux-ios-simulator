@@ -1355,7 +1355,9 @@ struct SrContext : SrObject {
         // Glass in a soft edge shows the page behind it, so there the layer begins as a copy of that. Blurred and laid over itself,
         // partly see-through, the copy hardly changes the page.
         const SkRect *edge = g.live ? soft_edge_area(g.paint.getImageFilter()) : nullptr;
-        canvas->saveLayer(SkCanvas::SaveLayerRec(&local, &g.paint, edge ? (SkCanvas::SaveLayerFlags)SkCanvas::kInitWithPrevious_SaveLayerFlag : 0));
+        // With a mask too. It cuts the copy, which goes back over what it was copied from.
+        const bool behind = g.live && g.masked && !g.paint.getImageFilter() && !g.paint.getColorFilter() && g.paint.getBlendMode_or(SkBlendMode::kClear) == SkBlendMode::kSrcOver;
+        canvas->saveLayer(SkCanvas::SaveLayerRec(&local, &g.paint, edge || behind ? (SkCanvas::SaveLayerFlags)SkCanvas::kInitWithPrevious_SaveLayerFlag : 0));
         if (edge) mirror_page(*edge, std::move(g.page));
         canvas->setMatrix(SkM44());
         if (drawable) canvas->drawDrawable(drawable.get());
