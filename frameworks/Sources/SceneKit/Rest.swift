@@ -44,20 +44,6 @@ extension SCNCameraControlConfiguration {
   public var rotationSensitivity: CGFloat { 0 }
   public var truckSensitivity: CGFloat { 0 }
 }
-extension SCNCameraController {
-  public func beginInteraction(_ a: CGPoint, withViewport: CGSize) { _idle() }
-  public func clearRoll() { _idle() }
-  public func continueInteraction(_ a: CGPoint, withViewport: CGSize, sensitivity: CGFloat) { _idle() }
-  public func dolly(by: Float, onScreenPoint: CGPoint, viewport: CGSize) { _idle() }
-  public func dolly(toTarget: Float) { _idle() }
-  public func endInteraction(_ a: CGPoint, withViewport: CGSize, velocity: CGPoint) { _idle() }
-  public func frameNodes(_ a: [SCNNode]) { _idle() }
-  public func roll(by: Float, aroundScreenPoint: CGPoint, viewport: CGSize) { _idle() }
-  public func rollAroundTarget(_ a: Float) { _idle() }
-  public func rotateBy(x: Float, y: Float) { _idle() }
-  public func stopInertia() { _idle() }
-  public func translateInCameraSpaceBy(x: Float, y: Float, z: Float) { _idle() }
-}
 public protocol SCNCameraControllerDelegate: NSObjectProtocol {
   func cameraInertiaDidEnd(for a: SCNCameraController)
   func cameraInertiaWillStart(for a: SCNCameraController)
@@ -175,20 +161,6 @@ extension SCNShadable {
   public var program: SCNProgram? { nil }
   public var shaderModifiers: [SCNShaderModifierEntryPoint : String]? { nil }
   public var minimumLanguageVersion: NSNumber? { nil }
-}
-open class SCNProgram: NSObject, @unchecked Sendable {
-  open var vertexShader: String? = nil
-  open var fragmentShader: String? = nil
-  open var geometryShader: String? = nil
-  open var tessellationControlShader: String? = nil
-  open var tessellationEvaluationShader: String? = nil
-  open weak var delegate: (any SCNProgramDelegate)? = nil
-  open var isOpaque: Bool = false
-  open var vertexFunctionName: String? = nil
-  open var fragmentFunctionName: String? = nil
-  open var library: (any MTLLibrary)? = nil
-  open func setSemantic(_ a: String?, forSymbol: String, options: [String : Any]? = nil) { _idle() }
-  open func semantic(forSymbol: String) -> String? { _idle(); return nil }
 }
 public protocol SCNProgramDelegate: NSObjectProtocol {
   func program(_ a: SCNProgram, handleError: any Error)

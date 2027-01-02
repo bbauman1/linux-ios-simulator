@@ -77,11 +77,14 @@ public final class _SCNCore: NSObject {
   func shot(_ size: CGSize, _ scale: CGFloat, _ samples: Int, _ background: SIMD4<Float>) -> Shot {
     Shot(width: Int((size.width * scale).rounded()), height: Int((size.height * scale).rounded()), samples: samples, background: background, defaultLight: defaultLight, pointOfView: pointOfView, time: CACurrentMediaTime(), sceneTime: time, scale: Float(scale))
   }
+  /// What an app's blocks get, which want a renderer: the app's own, or one that stands for the view
+  var renderer: SCNRenderer { if let own = owner as? SCNRenderer { return own }; let r = stand ?? SCNRenderer(device: Drawing.device, options: nil); stand = r; r.scene = scene; r.pointOfView = pointOfView; r.sceneTime = time; r._core.size = size; return r }
+  private var stand: SCNRenderer?
   func picture(_ size: CGSize, _ scale: CGFloat, _ samples: Int, _ background: SIMD4<Float>) -> CGImage? {
     guard let scene, size.width > 0, size.height > 0 else { return nil }
     owner.map { $0.delegate?.renderer($0, willRenderScene: scene, atTime: time) }
     if shared, let last = Drawing.queue.makeCommandBuffer() { last.commit(); last.waitUntilCompleted() }
-    let image = Changes.apart { Painter(scene, shot(size, scale, samples, background), canvas).picture() }
+    let image = Changes.apart { let p = Painter(scene, shot(size, scale, samples, background), canvas); p.renderer = renderer; return p.picture() }
     owner.map { $0.delegate?.renderer($0, didRenderScene: scene, atTime: time) }
     return image
   }
@@ -307,7 +310,11 @@ open class SCNRenderer: NSObject, SCNSceneRenderer, _SCNRendering {
       recognizers = [one, two, twice, UIPinchGestureRecognizer(target: self, action: #selector(zoom(_:)))]; recognizers.forEach(addGestureRecognizer)
     }
   }
-  public private(set) lazy var defaultCameraController = SCNCameraController()
+  public private(set) lazy var defaultCameraController: SCNCameraController = {
+    let c = SCNCameraController(); c.usual = { [weak self] in guard let self else { return nil }; return allowsCameraControl ? grip() : pointOfView }; return c
+  }()
+  /// What the fingers turn the camera around: the app's target, or the middle of everything
+  private var middle: SIMD3<Float> { let c = defaultCameraController; return c.aimed ? SIMD3(c.target) : target }
   private var original: SCNNode?
   private func grip() -> SCNNode? {
     if let handle, _core.eye === handle { return handle }
@@ -318,23 +325,17 @@ open class SCNRenderer: NSObject, SCNSceneRenderer, _SCNRendering {
   }
   private func by(_ g: UIPanGestureRecognizer) -> SIMD2<Float> { let t = g.translation(in: self); g.setTranslation(.zero, in: self); return SIMD2(Float(t.x), Float(t.y)) }
   @objc private func orbit(_ g: UIPanGestureRecognizer) {
-    guard let node = grip() else { return }; let d = by(g) / Float(max(min(bounds.width, bounds.height), 1)) * .pi
-    let right = node.simdWorldRight, q = turn(-d.x, SIMD3(0, 1, 0)) * turn(-d.y, right)
-    node.simdPosition = target + q.act(node.simdPosition - target); node.simdOrientation = q * node.simdOrientation
+    let c = defaultCameraController; if g.state == .began { c.stopInertia() }
+    guard let node = grip() else { return }; c.drag(node, by(g), bounds.size, 1, around: middle)
+    if g.state == .ended { let v = g.velocity(in: self); c.glide(node, SIMD2(Float(v.x), Float(v.y)), bounds.size, around: middle) }
   }
   @objc private func slide(_ g: UIPanGestureRecognizer) {
-    guard let node = grip() else { return }; let d = by(g) * simd_length(node.simdPosition - target) / Float(max(bounds.height, 1))
-    let move = node.simdWorldRight * -d.x + node.simdWorldUp * d.y; node.simdPosition += move; target += move
+    guard let node = grip() else { return }; let d = by(g) * simd_length(node.simdPosition - middle) / Float(max(bounds.height, 1))
+    let move = node.simdWorldRight * -d.x + node.simdWorldUp * d.y; node.simdPosition += move; if defaultCameraController.aimed { defaultCameraController.target = SCNVector3(middle + move) } else { target += move }
   }
   @objc private func zoom(_ g: UIPinchGestureRecognizer) {
-    guard let node = grip(), g.scale > 0 else { return }; node.simdPosition = target + (node.simdPosition - target) / Float(g.scale); g.scale = 1
+    guard let node = grip(), g.scale > 0 else { return }; node.simdPosition = middle + (node.simdPosition - middle) / Float(g.scale); g.scale = 1
   }
   @objc private func home(_ g: UITapGestureRecognizer) { guard handle != nil else { return }; _core.eye = original; handle = nil; Changes.note() }
 }
 public enum SCNInteractionMode: Int, Sendable { case fly, orbitTurntable, orbitAngleMapping, orbitCenteredArcball, orbitArcball, pan, truck }
-/// Holds settings only.
-open class SCNCameraController: NSObject {
-  open weak var pointOfView: SCNNode?
-  open var interactionMode = SCNInteractionMode.orbitTurntable, target = SCNVector3Zero, automaticTarget = false, worldUp = SCNNode.localUp, inertiaEnabled = false, inertiaFriction: Float = 0.05
-  open var minimumVerticalAngle: Float = 0, maximumVerticalAngle: Float = 0, minimumHorizontalAngle: Float = 0, maximumHorizontalAngle: Float = 0
-}

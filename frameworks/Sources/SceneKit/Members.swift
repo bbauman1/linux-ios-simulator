@@ -20,10 +20,6 @@ extension SCNView {
   public var cameraControlConfiguration: any SCNCameraControlConfiguration { get { _simKept(self, "cameraControlConfiguration") ?? CameraControls() } set { _simKeep(self, "cameraControlConfiguration", newValue) } }
   public var drawableResizesAsynchronously: Bool { get { _simKept(self, "drawableResizesAsynchronously") ?? false } set { _simKeep(self, "drawableResizesAsynchronously", newValue) } }
 }
-extension SCNCameraController {
-  public var delegate: (any SCNCameraControllerDelegate)? { get { _simKept(self, "delegate") ?? nil } set { _simKeep(self, "delegate", newValue, weak: true) } }
-  public var isInertiaRunning: Bool { get { _simKept(self, "isInertiaRunning") ?? false } set { _simKeep(self, "isInertiaRunning", newValue) } }
-}
 extension SCNNode {
   public var filters: [CIFilter]? { get { _simKept(self, "filters") ?? nil } set { _simKeep(self, "filters", newValue) } }
   public var rendererDelegate: (any SCNNodeRendererDelegate)? { get { _simKept(self, "rendererDelegate") ?? nil } set { _simKeep(self, "rendererDelegate", newValue) } }

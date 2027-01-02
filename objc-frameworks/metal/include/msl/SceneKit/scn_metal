@@ -1,0 +1,13 @@
+// What SceneKit gives to an app's own shaders (SCNProgram), by the names in Apple's documentation of SCNProgram.
+#pragma once
+enum {
+  SCNVertexSemanticPosition, SCNVertexSemanticNormal, SCNVertexSemanticTangent, SCNVertexSemanticColor, SCNVertexSemanticBoneIndices, SCNVertexSemanticBoneWeights,
+  SCNVertexSemanticTexcoord0, SCNVertexSemanticTexcoord1, SCNVertexSemanticTexcoord2, SCNVertexSemanticTexcoord3
+};
+// The layout is FrameValues' in frameworks/Sources/SceneKit/Drawing.swift.
+struct SCNSceneBuffer {
+  float4x4 viewTransform, inverseViewTransform, projectionTransform, viewProjectionTransform, viewToCubeTransform;
+  float4 ambientLightingColor, fogColor;
+  float3 fogParameters;
+  float time, sinTime, cosTime, random01;
+};

@@ -28,7 +28,7 @@ struct Shot {
 
 /// A material as the shaders want it.
 private final class Finish {
-  var look = Look(), values = MaterialValues(), textures: [(Int, any MTLTexture, (any MTLSamplerState)?)] = [], modifiers: Modifiers?
+  var look = Look(), values = MaterialValues(), textures: [(Int, any MTLTexture, (any MTLSamplerState)?)] = [], modifiers: Modifiers?, program: SCNProgram?
   var bothSides: Bool, frontCulled: Bool, blend: SCNBlendMode, reads: Bool, writes: Bool, clear = false, mask: Int, thin: Bool
   init(_ m: SCNMaterial, _ g: SCNGeometry?, opacity o: Float) {
     thin = m.fillMode == .lines; bothSides = m.isDoubleSided; frontCulled = m.cullMode == .front; blend = m.blendMode; reads = m.readsFromDepthBuffer; writes = m.writesToDepthBuffer; mask = m.colorBufferWriteMask.rawValue
@@ -59,6 +59,7 @@ private final class Finish {
       modifiers = Modifiers(g?.shaderModifiers ?? [:], m.shaderModifiers ?? [:])
       if let said = modifiers?.parsed.transparent { clear = said || blend != .alpha }
     }
+    program = m.program ?? g?.program; if program?.vertexFunctionName == nil { program = nil }; if let program { clear = !program.isOpaque || blend != .alpha; modifiers = nil }
     if m._toned { look.flags |= Look.Flag.toned }
     if !clear { look.flags |= Look.Flag.solid }
   }
@@ -73,6 +74,8 @@ final class Painter {
   private var lens = simd_float4x4.same
   static var drawnFaces = 0, drawnNodes = 0
 
+  /// For the blocks of programs, which want one
+  var renderer: SCNRenderer?
   private let canvas: Canvas, buffer: any MTLCommandBuffer
   init(_ scene: SCNScene, _ shot: Shot, _ canvas: Canvas = Canvas()) { (self.scene, self.shot, self.canvas) = (scene, shot, canvas); buffer = Drawing.queue.makeCommandBuffer()!; prepare() }
 
@@ -97,7 +100,7 @@ final class Painter {
     items.reserveCapacity(canvas.count)
     var finishes: [Same: Finish] = [:], last: (Same, Finish)?
     func finish(_ m: SCNMaterial, _ g: SCNGeometry, _ opacity: Float) -> Finish {
-      let key = Same(material: ObjectIdentifier(m), geometry: g.shaderModifiers?.isEmpty == false ? ObjectIdentifier(g) : nil, opacity: opacity)
+      let key = Same(material: ObjectIdentifier(m), geometry: g.program != nil || g.shaderModifiers?.isEmpty == false ? ObjectIdentifier(g) : nil, opacity: opacity)
       if let last, last.0 == key { return last.1 }
       let one = finishes[key] ?? Finish(m, g, opacity: opacity); finishes[key] = one; last = (key, one); return one
     }
@@ -240,19 +243,24 @@ final class Painter {
     let start = Float(scene.fogStartDistance), stop = Float(scene.fogEndDistance), k = 1 / max(stop - start, 1e-6), fogged = stop > 0
     frame.fog = SIMD3(-k, 1 + start * k, Float(max(scene.fogDensityExponent, 0.001))); frame.fogColor = (scene.fogColor as? UIColor).map { linear($0.cgColor) } ?? .one
     let time = Float(shot.sceneTime); frame.time = time; frame.sinTime = sin(time); frame.cosTime = cos(time); frame.random = Float.random(in: 0..<1); frame.size = SIMD4(Float(width), Float(height), 1 / Float(width), 1 / Float(height))
-    e.setVertexBytes(&frame, length: MemoryLayout<FrameValues>.stride, index: 0); e.setFragmentBytes(&frame, length: MemoryLayout<FrameValues>.stride, index: 0)
+
 
     let around = scene.lightingEnvironment.color == nil ? Around(scene.lightingEnvironment, ball: false) : nil, sides = items.contains { $0.finish.look.model == Look.Model.physical.rawValue } ? around?.reflected() : nil, steady = scene.lightingEnvironment.contents == nil ? scene._usualLight.map { l in [l.x, l.y, l.z, l.w, 0, 0, 0, 0, 0].map { SIMD4($0, $0, $0, 0) } } : nil, usual = around == nil && (plainLight || steady != nil)
     var stage = StageValues(count: SIMD4(Int32(lamps.count), 0, 0, 0), around: SIMD4(scene.lightingEnvironment.seenIntensity, Float(Around.levels - 1), 0, 0)), soft = (usual ? steady ?? Around.usual : sides == nil ? nil : around?.soft().map { $0 * stage.around.x }) ?? Array(repeating: .zero, count: 9)
+    let lampBuffer = lamps.isEmpty ? nil : Drawing.device.makeBuffer(bytes: lamps, length: MemoryLayout<LampValues>.stride * lamps.count, options: [])
+    func common() {
+    e.setVertexBytes(&frame, length: MemoryLayout<FrameValues>.stride, index: 0); e.setFragmentBytes(&frame, length: MemoryLayout<FrameValues>.stride, index: 0)
     e.setFragmentBytes(&stage, length: MemoryLayout<StageValues>.stride, index: 3); e.setFragmentBytes(&soft, length: 144, index: 5)
     if lamps.isEmpty { e.setFragmentBytes([LampValues(light: .zero, place: .zero, way: .zero, reach: .zero, cone: .zero)], length: MemoryLayout<LampValues>.stride, index: 4) }
-    else { e.setFragmentBuffer(Drawing.device.makeBuffer(bytes: lamps, length: MemoryLayout<LampValues>.stride * lamps.count, options: []), offset: 0, index: 4) }
+    else { e.setFragmentBuffer(lampBuffer, offset: 0, index: 4) }
     if let sides { e.setFragmentTexture(sides, index: 12) }
     if let any = shadows.values.first { for i in 0..<4 { e.setFragmentTexture(shadows[i] ?? any, index: 14 + i) } }
+    }
+    common()
 
     let way = { (item: Item) in self.way(item, fogged: fogged, around: sides != nil ? 1 : usual ? 4 : 0, samples: samples, format: format, opaque: ground.w >= 0.999) }
     Drawing.ready(Set(items.lazy.filter { $0.finish.modifiers != nil }.map(way)))
-    var faces = 0, nodes = Set<ObjectIdentifier>()
+    var faces = 0, nodes = Set<ObjectIdentifier>(); let written = SCNProgram.Written()
     // The background comes after what covers it, unless that leaves no trace in the depths.
     let late = seen.allSatisfy { let item = items[$0]; return item.finish.clear || item.finish.writes && item.order == 0 }
     func drawSky() { self.sky(e, format); sky = false; if let sides { e.setFragmentTexture(sides, index: 12) }; e.setFragmentBytes(&frame, length: MemoryLayout<FrameValues>.stride, index: 0) }
@@ -263,14 +271,19 @@ final class Painter {
       let item = items[seen[at]]; if sky, item.finish.clear || item.order > 0 { drawSky() }
       let mesh = item.mesh, part = mesh.parts[item.part], quads = drawsQuads(item); if part.faces.isEmpty { at += 1; continue }
       // Those that follow and differ only in their places are drawn along.
-      let own = item.finish.modifiers != nil; var count = 1
+      let own = item.finish.modifiers != nil || item.finish.program != nil; var count = 1
       if !quads, !own { while at + count < seen.count, alike(item, items[seen[at + count]]) { count += 1 } }
       defer { at += count }
       for i in at..<at + count { nodes.insert(ObjectIdentifier(items[seen[i]].node)) }
+      if let program = item.finish.program, let s = program.shaders(Way(vertex: "", fragment: program.fragmentFunctionName, blend: item.finish.clear ? item.finish.blend : nil, mask: way(item).mask, samples: samples, color: format, modifiers: nil)) {
+        draw(item, program, s, e, frame, written); faces += part.faces.count / 3
+        // Its arguments took the places of SceneKit's.
+        common(); if let places { e.setVertexBuffer(places, offset: 0, index: 1) }; continue
+      }
       var values = item.finish.values
       for (i, mask) in masks.enumerated() where mask & item.mask != 0 && !(usual && steady == nil && item.finish.look.model == Look.Model.physical.rawValue) { values.lights.x |= 1 << Int32(i) }
       var way = way(item), look = way.look, made = Drawing.pipeline(way), modified = item.finish.modifiers; look.flags &= Look.Flag.corners | Look.Flag.colors
-      if made == nil, modified != nil {   // As Apple's, what can't be built is drawn in magenta.
+      if made == nil && modified != nil || item.finish.program != nil {   // As Apple's, what can't be built is drawn in magenta.
         modified = nil; way.modifiers = nil; way.look = Look(model: 0, flags: Look.Flag.solid | look.flags); values.diffuse.color = SIMD4(1, 0, 1, 1); values.emission.color = .zero; values.numbers.y = 1; made = Drawing.pipeline(way)
       }
       guard let made else { continue }
@@ -279,8 +292,7 @@ final class Painter {
       e.setFragmentBytes(&values, length: MemoryLayout<MaterialValues>.stride, index: 2)
       for (slot, picture, sampler) in item.finish.textures { e.setFragmentTexture(picture, index: slot); if let sampler { e.setFragmentSamplerState(sampler, index: slot) } }
       if let modified {
-        let modelView = view * item.world, inverse = item.world.inverse, box = mesh.box
-        var node = NodeValues(model: item.world, inverseModel: inverse, modelView: modelView, inverseModelView: inverse * eye, normal: (inverse * eye).transpose, all: projection * modelView, inverseAll: (projection * modelView).inverse, box: box, worldBox: covering(box, item.world))
+        var node = nodeValues(item, projection)
         e.setVertexBytes(&node, length: MemoryLayout<NodeValues>.stride, index: 1); e.setFragmentBytes(&node, length: MemoryLayout<NodeValues>.stride, index: 1)
         modified.bind(e, item.node, item.geometry, item.geometry.material(for: item.part))
       } else if let places { e.setVertexBuffer(places, offset: at * MemoryLayout<PlaceValues>.stride, index: 1) }
@@ -300,6 +312,24 @@ final class Painter {
     return end
   }
 
+  private func nodeValues(_ item: Item, _ projection: simd_float4x4) -> NodeValues {
+    let modelView = view * item.world, inverse = item.world.inverse, box = item.mesh.box
+    return NodeValues(model: item.world, inverseModel: inverse, modelView: modelView, inverseModelView: inverse * eye, normal: (inverse * eye).transpose, all: projection * modelView, inverseAll: (projection * modelView).inverse, box: box, worldBox: covering(box, item.world))
+  }
+  /// Draws an item with shaders of the app's own.
+  private func draw(_ item: Item, _ program: SCNProgram, _ s: SCNProgram.Shaders, _ e: any MTLRenderCommandEncoder, _ frame: FrameValues, _ written: SCNProgram.Written) {
+    let mesh = item.mesh, part = mesh.parts[item.part], b = mesh.buffers, material = item.geometry.material(for: item.part); guard let indices = b.faces[item.part] else { return }
+    e.setRenderPipelineState(s.state); e.setDepthStencilState(Drawing.depth(reads: item.finish.reads, writes: item.finish.writes, equal: item.finish.clear)); e.setFrontFacing(.counterClockwise)
+    e.setCullMode(item.finish.bothSides ? .none : item.finish.frontCulled ? .front : .back); e.setTriangleFillMode(item.finish.thin ? .lines : .fill)
+    let renderer = self.renderer ?? SCNRenderer(device: Drawing.device, options: nil)
+    program.bind(e, s, .init(frame: frame, node: nodeValues(item, frame.projection), of: item.node, geometry: item.geometry, material: material, renderer: renderer, onMaterial: material?.program === program), written)
+    for a in s.attributes {
+      let from: (any MTLBuffer)? = switch a { case 0: b.points; case 1: b.normals; case 2: mesh.tangents; case 3: b.colors ?? mesh.plain(1); case 4, 5: mesh.plain(0); default: b.places }
+      e.setVertexBuffer(from, offset: 0, index: SCNProgram.slot(a))
+    }
+    let (type, count): (MTLPrimitiveType, Int) = switch part.type { case .line: (.line, part.faces.count / 2 * 2); case .point: (.point, part.faces.count); default: (.triangle, part.faces.count / 3 * 3) }
+    e.drawIndexedPrimitives(type: type, indexCount: count, indexType: .uint32, indexBuffer: indices, indexBufferOffset: 0); e.setTriangleFillMode(.fill)
+  }
   /// Where each item that is seen stands before the camera
   private func placed() -> (any MTLBuffer)? {
     guard !seen.isEmpty, let made = Drawing.device.makeBuffer(length: seen.count * MemoryLayout<PlaceValues>.stride, options: []) else { return nil }

@@ -127,10 +127,16 @@ struct Modifiers: Hashable {
     e.setVertexBytes(&numbers, length: numbers.count * 16, index: 8); e.setFragmentBytes(&numbers, length: numbers.count * 16, index: 8)
     for (i, one) in p.pictures.enumerated() {
       let given = material?.named(one.name) ?? geometry.value(forKey: one.name), property = given as? SCNMaterialProperty ?? given.map { SCNMaterialProperty(contents: $0) }
-      let picture = one.type.contains("cube") ? property?.texture?.cube : property?.texture?.picture
-      guard let picture = picture ?? Modifiers.white(cube: one.type.contains("cube")) else { continue }
+      guard let picture = Modifiers.picture(property, cube: one.type.contains("cube")) else { continue }
       e.setVertexTexture(picture, index: 20 + i); e.setFragmentTexture(picture, index: 20 + i)
     }
+  }
+  /// A property as a texture, also if it is one color only. Without anything it is white.
+  static func picture(_ p: SCNMaterialProperty?, cube: Bool) -> (any MTLTexture)? {
+    if let p, let t = cube ? p.texture?.cube : p.texture?.picture { return t }
+    guard !cube, let c = p?.seen, c != .one else { return white(cube: cube) }
+    let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba32Float, width: 1, height: 1, mipmapped: false), t = Drawing.device.makeTexture(descriptor: d); var color = c
+    t?.replace(region: MTLRegionMake2D(0, 0, 1, 1), mipmapLevel: 0, withBytes: &color, bytesPerRow: 16); return t
   }
   private static func white(cube: Bool) -> (any MTLTexture)? {
     let p = SCNMaterialProperty(contents: UIGraphicsImageRenderer(size: CGSize(width: cube ? 6 : 1, height: 1)).image { UIColor.white.setFill(); $0.fill(CGRect(x: 0, y: 0, width: 6, height: 1)) }); return cube ? p.texture?.cube : p.texture?.picture
@@ -144,6 +150,8 @@ struct Modifiers: Hashable {
   }
   /// Any value that an argument can have, as columns
   static func columns(_ any: Any?) -> [SIMD4<Float>]? {
+    // Before the casts below: one to CGPoint would read whatever the value holds as a point, and end the app.
+    if let any, type(of: any) is NSValue.Type, !(any is NSNumber) { return columns(any as! NSValue) }
     switch any {
     case nil: return nil
     case let b as Bool: return [SIMD4(repeating: b ? 1 : 0)]
@@ -172,7 +180,8 @@ struct Modifiers: Hashable {
   }
   private static func columns(_ v: NSValue) -> [SIMD4<Float>]? {
     let type = String(cString: v.objCType); if type == "[16f]" { let m = simd_float4x4(v.scnMatrix4Value).columns; return [m.0, m.1, m.2, m.3] }
-    if type.contains("Point") || type.contains("Size") || type == "{CGVector=dd}" { let p = v.cgPointValue; return type.contains("Rect") ? [SIMD4<Float>(v.scnVector4Value)] : [SIMD4(Float(p.x), Float(p.y), 0, 0)] }
+    if type.contains("Rect") { return [SIMD4<Float>(v.scnVector4Value)] }   // first, as its name has those of points and sizes in it
+    if type.contains("Point") || type.contains("Size") || type == "{CGVector=dd}" { let p = v.cgPointValue; return [SIMD4(Float(p.x), Float(p.y), 0, 0)] }
     return [SIMD4<Float>(v.scnVector4Value)]
   }
 }

@@ -71,6 +71,11 @@ enum Drawing {
     do {
       d.vertexFunction = try from.makeFunction(name: way.vertex, constantValues: values); d.fragmentFunction = try way.fragment.map { try from.makeFunction(name: $0, constantValues: values) }
     } catch { NSLog("%@", "tapsim: SceneKit: a shader is missing: \(error)"); return nil }
+    describe(d, way)
+    do { let made = try device.makeRenderPipelineState(descriptor: d); lock.withLock { ways[way] = made }; return made } catch { NSLog("%@", "tapsim: SceneKit: \(error)"); return nil }
+  }
+  /// What a pipeline draws into, and how it mixes with what is there
+  static func describe(_ d: MTLRenderPipelineDescriptor, _ way: Way) {
     d.rasterSampleCount = way.samples; d.depthAttachmentPixelFormat = .depth32Float
     if way.fragment != nil {
       let c = d.colorAttachments[0]!; c.pixelFormat = way.color
@@ -87,7 +92,6 @@ enum Drawing {
         }
       }
     }
-    do { let made = try device.makeRenderPipelineState(descriptor: d); lock.withLock { ways[way] = made }; return made } catch { NSLog("%@", "tapsim: SceneKit: \(error)"); return nil }
   }
   /// Builds shaders that apps changed side by side, since each can take seconds the first time.
   static func ready(_ all: Set<Way>) {

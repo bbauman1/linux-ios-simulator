@@ -23,9 +23,10 @@ open class SCNGeometrySource: NSObject {
   }
   /// Numbers that a compute shader can change before each picture.
   public init(buffer: any MTLBuffer, vertexFormat: MTLVertexFormat, semantic: Semantic, vertexCount: Int, dataOffset offset: Int, dataStride stride: Int) {
-    let n = Numbers(vertexFormat), size = (n?.count ?? 0) * (n?.bytes ?? 0); if n == nil { Missing.tell("a geometry source with the vertex format \(vertexFormat.rawValue) has no points.") }
-    (kept, self.semantic, vectorCount, usesFloatComponents, self.buffer, numbers) = (Data(), semantic, n == nil ? 0 : vertexCount, n?.kind == .float, buffer, n)
-    (componentsPerVector, bytesPerComponent, dataOffset, dataStride) = (n?.count ?? 0, n?.bytes ?? 0, offset, stride == 0 ? size : stride)
+    let n = Numbers(vertexFormat), parts = n.map { $0.count == 3 && $0.bytes < 4 ? 4 : $0.count } ?? 0, size = parts * (n?.bytes ?? 0);   // three small ones count as four, as measured
+    if n == nil { Missing.tell("a geometry source with the vertex format \(vertexFormat.rawValue) has no points.") }
+    (kept, self.semantic, vectorCount, usesFloatComponents, self.buffer, numbers) = (Data(), semantic, n == nil ? 0 : vertexCount, n?.kind == .float || n?.whole == true, buffer, n)
+    (componentsPerVector, bytesPerComponent, dataOffset, dataStride) = (parts, n?.bytes ?? 0, offset, stride == 0 ? size : stride)
     super.init()
   }
   /// How a Metal vertex format writes its numbers
@@ -71,7 +72,7 @@ open class SCNGeometrySource: NSObject {
     return read { raw in
       (0..<vectorCount).map { i in
         var v = SIMD4<Float>(0, 0, 0, rest)
-        for c in 0..<min(componentsPerVector, 4) {
+        for c in 0..<min(numbers?.count ?? componentsPerVector, 4) {
           let at = dataOffset + i * stride + c * bytesPerComponent
           guard at + bytesPerComponent <= raw.count else { continue }
           if let numbers { v[c] = numbers.read(raw, at); continue }
@@ -214,6 +215,12 @@ final class Mesh {
     return all.withUnsafeBytes { $0.count == 0 ? nil : Drawing.device.makeBuffer(bytes: $0.baseAddress!, length: $0.count, options: []) }
   }()
 
+  /// The same four numbers for every point, where a program asks for something that the shape doesn't have
+  func plain(_ n: Float) -> (any MTLBuffer)? {
+    if let b = plains[n] { return b }; let b = [SIMD4<Float>](repeating: SIMD4(repeating: n), count: max(points.count, 1)).withUnsafeBytes { Drawing.device.makeBuffer(bytes: $0.baseAddress!, length: $0.count, options: []) }; plains[n] = b; return b
+  }
+  private var plains: [Float: any MTLBuffer] = [:]
+
   init() {}
   /// `known` are the faces of an earlier mesh, if only the points may have changed.
   init(_ sources: [SCNGeometrySource], _ elements: [SCNGeometryElement], _ channels: [Int]? = nil, known: [Part]? = nil) {
@@ -290,7 +297,7 @@ open class SCNGeometry: NSObject, NSCopying {
   open func material(named name: String) -> SCNMaterial? { materials.first { $0.name == name } }
   open var subdivisionLevel = 0, wantsAdaptiveSubdivision = true, levelsOfDetail: [SCNLevelOfDetail]?, edgeCreasesElement: SCNGeometryElement?, edgeCreasesSource: SCNGeometrySource?, tessellator: Any?
   open var shaderModifiers: [SCNShaderModifierEntryPoint: String]? { didSet { Changes.note() } }
-  open var program: Any?
+  open var program: SCNProgram? { didSet { Changes.note() } }
   private var given: (sources: [SCNGeometrySource], elements: [SCNGeometryElement])?
   /// What was in the Metal buffers of sources and elements when the mesh was made
   private var held: (sources: [Data], elements: [Data]) = ([], [])
@@ -367,7 +374,13 @@ open class SCNGeometry: NSObject, NSCopying {
   open func element(at index: Int) -> SCNGeometryElement { elements[index] }
   /// The box an app gives instead of the shape's own.
   var ownBox: (min: SIMD3<Float>, max: SIMD3<Float>)?
-  var box: (min: SIMD3<Float>, max: SIMD3<Float>)? { ownBox ?? (mesh.points.isEmpty ? nil : mesh.box) }
+  var box: (min: SIMD3<Float>, max: SIMD3<Float>)? {
+    if let ownBox { return ownBox }; let m = mesh; if m.points.isEmpty { return nil }
+    // The box of points in a Metal buffer stays as it was first.
+    guard given?.sources.contains(where: { $0.buffer != nil && $0.semantic == .vertex }) == true else { return m.box }
+    if firstBox == nil { firstBox = m.box }; return firstBox
+  }
+  private var firstBox: (min: SIMD3<Float>, max: SIMD3<Float>)?
   open var boundingBox: (min: SCNVector3, max: SCNVector3) {
     get { let b = box ?? (.zero, .zero); return (SCNVector3(b.min), SCNVector3(b.max)) }
     set { ownBox = (SIMD3(newValue.min), SIMD3(newValue.max)); Changes.note() }

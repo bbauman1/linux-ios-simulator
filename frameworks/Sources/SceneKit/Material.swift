@@ -202,7 +202,7 @@ open class SCNMaterial: NSObject, NSCopying {
   open var readsFromDepthBuffer = true { didSet { Changes.note() } }
   open var colorBufferWriteMask = SCNColorMask.all { didSet { Changes.note() } }
   open var shaderModifiers: [SCNShaderModifierEntryPoint: String]? { didSet { Changes.note() } }
-  open var program: Any?
+  open var program: SCNProgram? { didSet { Changes.note() } }
   /// What the shader modifiers' own arguments are.
   var arguments: [String: Any] = [:]
   /*override*/ open func setValue(_ value: Any?, forKey key: String) { set(value, key) }
@@ -211,7 +211,7 @@ open class SCNMaterial: NSObject, NSCopying {
   public override init() { super.init(); normal.plain = true; metalness.plain = true; roughness.plain = true; ambientOcclusion.plain = true }
   public required init?(coder: NSCoder) { nil }
   var all: [SCNMaterialProperty] { [diffuse, ambient, specular, emission, transparent, reflective, multiply, normal, displacement, ambientOcclusion, selfIllumination, metalness, roughness, clearCoat, clearCoatRoughness, clearCoatNormal] }
-  var moving: Bool { let now = CACurrentMediaTime(); var any = tweens.active(at: now); if _moves.active(at: now) { any = true }; for p in all where p.moving { any = true }; return any }
+  var moving: Bool { let now = CACurrentMediaTime(); var any = tweens.active(at: now); if _moves.active(at: now) { any = true }; for p in all where p.moving { any = true }; return any || program?.moving == true }
   /// Many nodes can share a material, which is asked once in each frame.
   func moves(at time: Double) -> Bool { if asked.time != time { asked = (time, moving) }; return asked.moves }
   private var asked = (time: -1.0, moves: false)
