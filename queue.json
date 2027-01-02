@@ -97,7 +97,8 @@
    "since": 1798880678.721156,
    "hurry": false,
    "ok": "9be76fe7a2fe35fb428d9af0c22e3468577cca0c",
-   "on": "cfe2ba79aab664ab47950823689c6fa1133f5bf3"
+   "on": "cfe2ba79aab664ab47950823689c6fa1133f5bf3",
+   "pull": 765
   },
   {
    "pr": 1000371,
@@ -115,7 +116,8 @@
    "body": "More example apps of open source UIKit libraries run, and text follows new measurements from Apple's simulator.\n\n- **Storyboards:** a page can perform the segue of a list row before any row exists (SwiftCharts). Keys of Info.plist that end in `~iphone` or `~ipad` go before the plain ones, also for the main storyboard.\n- **Fonts:** font features chosen in a descriptor (old style numbers, small capitals and so on) are drawn.\n- **Text, as measured on iOS 18.0 and 27.2:** text taller than its label is centered and cut at the label's edges. `UIFontMetrics` scales by the space between lines and gives whole sizes.\n- **Gradients** reach their end points also when the first or last color lies further in.\n- **Outlets** accept a class of the same name from another module of the app, as LTMorphingLabel's example needs.\n- **Names:** `CGRectDivide`, older underline names, older Foundation version numbers, `MobileCoreServices/UTCoreTypes.h`, `AvailabilityInternal.h`, and `_backgroundView` of navigation bars, which KMNavigationBarTransition reads.\n\nChecked: all Objective-C tests of UIKit, the renderer's tests and all 99 Swift tests pass. Four test apps were compared with Apple's pictures after the text change; none got worse.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
    "since": 1798881060.7089078,
    "ok": "7e95ea99fdfebe543f9e24a41392dcdf388885b3",
-   "on": "cfe2ba79aab664ab47950823689c6fa1133f5bf3"
+   "on": "cfe2ba79aab664ab47950823689c6fa1133f5bf3",
+   "pull": 766
   },
   {
    "pr": 1000373,
@@ -553,8 +555,6 @@
  ],
  "last": 1000379,
  "pulls": {
-  "1000038": 538,
-  "1000039": 539,
   "1000040": 540,
   "1000045": 541,
   "1000043": 543,
@@ -752,7 +752,9 @@
   "1000360": 760,
   "1000362": 762,
   "1000363": 763,
-  "1000364": 764
+  "1000364": 764,
+  "1000368": 765,
+  "1000372": 766
  },
  "clashed": [
   "mapkit/shared-names",
