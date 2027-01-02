@@ -20,6 +20,9 @@ static BOOL SIMSizesItself(UILabel *l) {
   return self;
 }
 - (void)setAdjustsFontSizeToFitWidth:(BOOL)a { _adjustsFontSizeToFitWidth = a; [self setNeedsDisplay]; }
+// From before iOS 6, and still asked for by key: MarqueeLabel copies it from one label to another.
+- (CGFloat)minimumFontSize { return _minimumScaleFactor * self.font.pointSize; }
+- (void)setMinimumFontSize:(CGFloat)f { self.minimumScaleFactor = f <= 0 || self.font.pointSize <= 0 ? 0 : MIN(1, f / self.font.pointSize); }
 - (void)setMinimumScaleFactor:(CGFloat)f { _minimumScaleFactor = f; [self setNeedsDisplay]; }
 - (void)setBaselineAdjustment:(UIBaselineAdjustment)b { _baselineAdjustment = b; [self setNeedsDisplay]; }
 - (void)simChanged { [self invalidateIntrinsicContentSize]; [self setNeedsDisplay]; }
