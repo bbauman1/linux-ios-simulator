@@ -383,7 +383,7 @@ extension Transaction { public struct AdditionalTransactionReason: @unchecked Se
   public static var seatAddition: Transaction.AdditionalTransactionReason { var it = AdditionalTransactionReason(); it._which = "seatAddition"; return it }
   init() {}
 } }
-extension Transaction { public struct RevocationType: @unchecked Sendable {
+extension Transaction { public struct RevocationType: Hashable, @unchecked Sendable {
   private var _which = ""
   public static var fullRefund: Transaction.RevocationType { var it = RevocationType(); it._which = "fullRefund"; return it }
   public static var proratedRefund: Transaction.RevocationType { var it = RevocationType(); it._which = "proratedRefund"; return it }

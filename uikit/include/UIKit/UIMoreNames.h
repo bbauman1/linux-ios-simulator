@@ -122,6 +122,8 @@ typedef NS_ENUM(NSInteger, UISceneCaptureState) { UISceneCaptureStateUnspecified
 @end
 @interface UIBarItem (UIAccessibilityIdentification) <UIAccessibilityIdentification>
 @end
+@interface UITab (UIAccessibilityIdentification) <UIAccessibilityIdentification>
+@end
 @interface UIAlertAction (UIAccessibilityIdentification) <UIAccessibilityIdentification>
 @end
 @interface UIMenuElement (UIAccessibilityIdentification) <UIAccessibilityIdentification>
