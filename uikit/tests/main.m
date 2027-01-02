@@ -1692,7 +1692,21 @@ static void TestEffects(void) {
 - (void)setSelectedViewController:(UIViewController *)c { _pages++; [super setSelectedViewController:c]; }
 - (void)setSelectedIndex:(NSUInteger)i { _indexes++; [super setSelectedIndex:i]; }
 @end
+@interface SIMReloadSeen : UITableView @property NSUInteger reloads; @end
+@implementation SIMReloadSeen
+- (void)reloadData { _reloads++; [super reloadData]; }
+@end
+@interface SIMGridReloadSeen : UICollectionView @property NSUInteger reloads; @end
+@implementation SIMGridReloadSeen
+- (void)reloadData { _reloads++; [super reloadData]; }
+@end
 static void TestTallText(void) {
+  // A new data source doesn't go through an app's own reloadData.
+  SIMReloadSeen *list = [[SIMReloadSeen alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+  SIMGridReloadSeen *grid = [[SIMGridReloadSeen alloc] initWithFrame:CGRectMake(0, 0, 100, 100) collectionViewLayout:[UICollectionViewFlowLayout new]];
+  id anyone = [NSObject new]; list.dataSource = anyone; grid.dataSource = anyone; list.dataSource = nil; grid.dataSource = nil;
+  CHECK(list.reloads == 0 && grid.reloads == 0);
+  [list reloadData]; [grid reloadData]; CHECK(list.reloads == 1 && grid.reloads == 1);
   // A tap on a tab selects the page, not the index. New titles leave the buttons below an app's own views.
   SIMTabsSeen *tabs = [SIMTabsSeen new];
   UIViewController *one = [UIViewController new], *two = [UIViewController new]; one.title = @"One"; two.title = @"Two";

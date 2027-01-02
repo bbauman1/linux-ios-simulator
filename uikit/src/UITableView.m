@@ -134,8 +134,8 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 // In a column over the page the list has no background of its own.
 - (void)simColumnChanged {
   UIColor *own = _style == UITableViewStylePlain ? UIColor.systemBackgroundColor : UIColor.systemGroupedBackgroundColor;
-  if (SIMInFloatingColumn(self)) { if ([self.backgroundColor isEqual:own]) { self.backgroundColor = nil; _simCleared = YES; [self reloadData]; } }
-  else if (_simCleared) { _simCleared = NO; if (!self.backgroundColor) self.backgroundColor = own; [self reloadData]; }
+  if (SIMInFloatingColumn(self)) { if ([self.backgroundColor isEqual:own]) { self.backgroundColor = nil; _simCleared = YES; [self simReloadData]; } }
+  else if (_simCleared) { _simCleared = NO; if (!self.backgroundColor) self.backgroundColor = own; [self simReloadData]; }
 }
 - (instancetype)initWithCoder:(NSCoder *)coder {
   SEL s = @selector(initWithFrame:style:);
@@ -146,11 +146,11 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 - (void)setSeparatorInset:(UIEdgeInsets)i { _separatorInset = i; _hasInset = YES; for (UITableViewCell *c in _cells.allValues) [c setNeedsLayout]; }
 - (NSValue *)simSeparatorInset { return _hasInset ? [NSValue valueWithUIEdgeInsets:_separatorInset] : nil; }
 - (UIColor *)separatorColor { return _separatorColor ?: UIColor.separatorColor; }
-- (void)setDataSource:(id<UITableViewDataSource>)d { _dataSource = d; [self reloadData]; }
+- (void)setDataSource:(id<UITableViewDataSource>)d { _dataSource = d; [self simReloadData]; }
 - (void)setDelegate:(id<UITableViewDelegate>)d {
   [super setDelegate:d];
   if (!_held && [d respondsToSelector:@selector(tableView:contextMenuConfigurationForRowAtIndexPath:point:)]) [self addInteraction:_held = [[UIContextMenuInteraction alloc] initWithDelegate:(id)self]];
-  [self reloadData];
+  [self simReloadData];
 }
 - (UIContextMenuInteraction *)contextMenuInteraction { return _held; }
 - (UIContextMenuConfiguration *)contextMenuInteraction:(UIContextMenuInteraction *)i configurationForMenuAtLocation:(CGPoint)p {
@@ -176,7 +176,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   id<UITableViewDelegate> d = self.simAsked;
   if ([d respondsToSelector:@selector(tableView:willPerformPreviewActionForMenuWithConfiguration:animator:)]) [d tableView:self willPerformPreviewActionForMenuWithConfiguration:c animator:a];
 }
-- (void)setRowHeight:(CGFloat)h { _rowHeight = h; [self reloadData]; }
+- (void)setRowHeight:(CGFloat)h { _rowHeight = h; [self simReloadData]; }
 - (void)setTableHeaderView:(UIView *)v { [_tableHeaderView removeFromSuperview]; _tableHeaderView = v; if (v) [self addSubview:v]; [self simPosition]; [self setNeedsLayout]; }
 - (void)setTableFooterView:(UIView *)v { [_tableFooterView removeFromSuperview]; _tableFooterView = v; if (v) [self addSubview:v]; [self simPosition]; [self setNeedsLayout]; }
 - (void)setBackgroundView:(UIView *)v { [_backgroundView removeFromSuperview]; _backgroundView = v; if (v) [self insertSubview:v atIndex:0]; [self setNeedsLayout]; }
@@ -253,7 +253,9 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 - (CGFloat)simSide { return _style != UITableViewStyleInsetGrouped ? 0 : SIMSystemVersion() < 26 ? 20 : SIMSideMargin(self.bounds.size.width); }
 // On iOS 18 headers and footers of inset groups run the whole width.
 - (CGFloat)simTitleSide { return SIMSystemVersion() < 26 ? 0 : self.simSide; }
-- (void)reloadData {
+- (void)reloadData { [self simReloadData]; }
+// What UIKit calls by itself: subclasses of apps that override reloadData and set a data source there would loop.
+- (void)simReloadData {
   _simPlaceholders = nil;
   _reloading = self.window != nil;
   if (!_leaving) _leaving = [NSMutableArray new];
@@ -267,7 +269,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   _pressed = nil;
   [self setNeedsLayout];
 }
-- (void)simTextSizeChanged { [super simTextSizeChanged]; [self reloadData]; }
+- (void)simTextSizeChanged { [super simTextSizeChanged]; [self simReloadData]; }
 - (NSInteger)simAskSections {
   id<UITableViewDataSource> d = self.simSource;
   return !d ? 0 : [d respondsToSelector:@selector(numberOfSectionsInTableView:)] ? [d numberOfSectionsInTableView:self] : 1;
