@@ -50,7 +50,8 @@
    "since": 1798858873.8974946,
    "hurry": false,
    "ok": "a93f579c1e9ae9048be25d7830477ad2781654ba",
-   "on": "75eafa9bf48ba0aaa25bb1f9a29b20a065a9765f"
+   "on": "75eafa9bf48ba0aaa25bb1f9a29b20a065a9765f",
+   "pull": 709
   },
   {
    "pr": 1000278,
@@ -71,7 +72,8 @@
    "body": "Releases are built every six hours again when main has changed. They were off for the launch.\n\nA release is now held back when the package for apps with Objective-C fails. Before, it went out without that package, and such apps would have stopped working after an update.",
    "since": 1798858982.4736094,
    "ok": "d79c58bee66812dbcd1122696c0413509fbef8d5",
-   "on": "b38d7bcec5befec1f7682084f8482654425168d6"
+   "on": "b38d7bcec5befec1f7682084f8482654425168d6",
+   "pull": 710
   },
   {
    "pr": 1000281,
@@ -595,7 +597,9 @@
   "1000277": 705,
   "1000260": 706,
   "1000271": 707,
-  "1000274": 708
+  "1000274": 708,
+  "1000276": 709,
+  "1000279": 710
  },
  "clashed": [
   "mapkit/shared-names",
