@@ -62,6 +62,8 @@ public func CMClockMakeHostTimeFromSystemUnits(_ t: UInt64) -> CMTime { CMTime(v
 @discardableResult public func CMTimebaseCreateWithSourceClock(allocator: CFAllocator?, sourceClock: CMClock, timebaseOut out: UnsafeMutablePointer<CMTimebase?>) -> OSStatus { out.pointee = try? CMTimebase(sourceClock: sourceClock); return 0 }
 @discardableResult public func CMTimebaseCreateWithMasterClock(allocator: CFAllocator?, masterClock: CMClock, timebaseOut out: UnsafeMutablePointer<CMTimebase?>) -> OSStatus { CMTimebaseCreateWithSourceClock(allocator: allocator, sourceClock: masterClock, timebaseOut: out) }
 @discardableResult public func CMTimebaseCreateWithSourceTimebase(allocator: CFAllocator?, sourceTimebase: CMTimebase, timebaseOut out: UnsafeMutablePointer<CMTimebase?>) -> OSStatus { out.pointee = try? CMTimebase(sourceTimebase: sourceTimebase); return 0 }
+/// The clock or the timebase that it follows
+public func CMTimebaseCopySource(_ t: CMTimebase) -> CMClockOrTimebase { t.sourceTimebase.map { $0 as CMClockOrTimebase } ?? t.ultimateSourceClock }
 public func CMTimebaseCopySourceClock(_ t: CMTimebase) -> CMClock? { t.sourceClock }
 public func CMTimebaseCopySourceTimebase(_ t: CMTimebase) -> CMTimebase? { t.sourceTimebase }
 public func CMTimebaseCopyUltimateSourceClock(_ t: CMTimebase) -> CMClock { t.ultimateSourceClock }

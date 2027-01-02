@@ -18,6 +18,9 @@ CIColor
  init(cgColor:) initWithCGColor:
  init(red:green:blue:alpha:) initWithRed:green:blue:alpha:
  red redColor
+ .blue blue
+ .green green
+ .red red
 CIColorKernel
  apply(extent:arguments:) applyWithExtent:arguments:
  init(source:) kernelWithString:

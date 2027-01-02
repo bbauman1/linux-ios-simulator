@@ -269,7 +269,8 @@ class Shared:
             n = todo.pop()
             if n in seen: continue
             seen.add(n)
-            for k in [m.key + '#' + p[2].replace('any ', '') for p in m.params] + [m.key]:   # Two methods can differ only in a type.
+            # Two methods can differ only in a type. ".red" is the property of an object, where the class has one of the same name.
+            for k in [m.key + '#' + p[2].replace('any ', '') for p in m.params] + ([] if {'class', 'static'} & set(m.modifiers) else ['.' + m.key]) + [m.key]:
                 if k in s.names.get(n, {}): return s.names[n][k]
             d = s.protocols.get(n) or s.classes.get(n)
             if d: todo += d.parents
