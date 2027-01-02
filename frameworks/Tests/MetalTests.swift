@@ -218,6 +218,18 @@ struct Corner { var x, y: Float; var color: (UInt8, UInt8, UInt8, UInt8) }
 
     // Errors tell the line.
     do { _ = try device.makeLibrary(source: "kernel void bad() { nothing(); }", options: nil); check(false, "compiled nonsense") } catch { check("\(error)".contains("nothing"), "\(error)") }
+    // What stages pass on can be in a namespace of its own, as in the headers of shader libraries.
+    let spaced = """
+    #include <metal_stdlib>
+    using namespace metal;
+    struct Corner { float2 at; };
+    namespace kit { typedef ::Corner In; typedef struct { float4 p [[position]]; float2 t; } Out; static float half_of(float x) { return x / 2; } }
+    namespace other { struct Plain { float x; }; }
+    using namespace kit;
+    vertex Out v(uint i [[vertex_id]]) { return { float4(i & 1 ? 3 : -1, i & 2 ? 3 : -1, 0, 1), float2(1, other::Plain{2}.x) }; }
+    fragment float4 f(Out in [[stage_in]]) { return float4(half_of(in.t.x), kit::half_of(in.t.y), 0, 1); }
+    """
+    do { same(Set(try device.makeLibrary(source: spaced, options: nil).functionNames), ["v", "f"], "stages with a struct in a namespace") } catch { check(false, "\(error)") }
 
     // How long a frame's overhead is: 10,000 small draws with a changed offset each
     let big = target(64, 64), t0 = Date()
