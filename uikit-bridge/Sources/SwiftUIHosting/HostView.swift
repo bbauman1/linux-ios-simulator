@@ -357,12 +357,12 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         if isEditing, isNew { reloadInputViews() }
     }
     private var keyboard: WantedKeyboard?
-    var _keyboardWanted: (type: UIKeyboardType, returnKey: UIReturnKeyType, isSecure: Bool, capitalization: UITextAutocapitalizationType, suggests: Bool, isDark: Bool) {
-        guard let k = keyboard ?? host.wantedKeyboard else { return (.default, .default, false, .sentences, true, isDark) }
+    var _keyboardWanted: (type: UIKeyboardType, returnKey: UIReturnKeyType, isSecure: Bool, capitalization: UITextAutocapitalizationType, suggests: Bool, isDark: Bool, needsText: Bool) {
+        guard let k = keyboard ?? host.wantedKeyboard else { return (.default, .default, false, .sentences, true, isDark, false) }
         let type: UIKeyboardType = switch k.kind { case .text: .default; case .email: .emailAddress; case .url: .URL; case .number: .numberPad; case .decimal: .decimalPad; case .phone: .phonePad; case .punctuation: .numbersAndPunctuation; case .twitter: .twitter; case .web: .webSearch }
         let keys: [String: UIReturnKeyType] = ["done": .done, "go": .go, "send": .send, "join": .join, "route": .route, "search": .search, "next": .next, "continue": .continue]
         let capitals: UITextAutocapitalizationType = k.capitalization == .never || k.isUnderMenu ? .none : k.capitalization == .words ? .words : k.capitalization == .characters ? .allCharacters : .sentences
-        return (type, keys[k.returnKey.lowercased()] ?? .default, k.isSecure, capitals, !k.isUnderMenu && k.corrects, k.isDark)
+        return (type, keys[k.returnKey.lowercased()] ?? .default, k.isSecure, capitals, !k.isUnderMenu && k.corrects, k.isDark, k.needsText)
     }
     private var keyboardTop: CGFloat?
     func keyboardMoves(_ note: Notification) {
@@ -376,7 +376,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     }
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { lift(touches) { host.fingerCancelled($0.id, time: now()) } }
     override var canBecomeFirstResponder: Bool { true }
-    var hasText: Bool { true }
+    var hasText: Bool { keyboard?.needsText != true || host.focusedFieldHasText }
     var _textBeforeCaret: String { host.textBeforeCaret }
     var _wantsKeyboard: Bool { host.isEditingText }
     func insertText(_ text: String) { _ = host.type(text) }
