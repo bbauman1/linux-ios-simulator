@@ -85,8 +85,13 @@ public struct StandIn {
         }
     }
     /// A header's text as it is copied
+    /// Facebook's headers ask for a mark, such as `extern char FBLinkable_ ## NAME;`, that keeps Apple's linker from leaving a category out.
+    /// The mark is in the finished library, which isn't here.
+    static func withWeakMarks(_ header: String) -> String {
+        header.replacing(#/\bextern\s+char\s+(\w+\s*##\s*\w+)\s*;/#) { "extern char __attribute__((weak)) \($0.1);" }
+    }
     private func adapted(_ original: String) -> String {
-        let text = MetalNames.removed(from: original)
+        let text = Self.withWeakMarks(MetalNames.removed(from: original))
         guard needsKernel else { return text }
         // Threads are numbers on Linux, and can't be nil.
         return text.replacing(#/\bpthread_t\s+(?:_Nonnull|_Nullable)\b/#, with: "pthread_t")

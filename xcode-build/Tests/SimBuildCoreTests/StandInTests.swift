@@ -278,6 +278,11 @@ final class StandInTests: XCTestCase {
             "KitLimit": "NSInteger const KitLimit = {0};", "KitLog": "void KitLog(NSString *text) {}"])
     }
 
+    func testMarksForTheLinkerMayBeMissing() {
+        XCTAssertEqual(StandIn.withWeakMarks("#define KEEP(NAME) \\\n  extern char Kept_ ## NAME; \\\n  extern char Other;"),
+                       "#define KEEP(NAME) \\\n  extern char __attribute__((weak)) Kept_ ## NAME; \\\n  extern char Other;")
+    }
+
     func testMethodsOfClassesNamedThroughMacros() {
         var methods = HeaderMethods()
         methods.read(StandIn.withoutNameMacros("""
