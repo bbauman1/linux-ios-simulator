@@ -1240,6 +1240,10 @@ static void TestTextSizes(NSString *root) {
   follows.font = stays.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
   follows.adjustsFontForContentSizeCategory = YES;
   UIFont *own = [[UIFontMetrics metricsForTextStyle:UIFontTextStyleBody] scaledFontForFont:[UIFont boldSystemFontOfSize:17] maximumPointSize:30];
+  CHECK([[UIFontMetrics defaultMetrics] scaledFontForFont:[UIFont preferredFontForTextStyle:UIFontTextStyleBody] maximumPointSize:21].pointSize <= 21);
+  BOOL refused = NO;
+  @try { [[UIFontMetrics defaultMetrics] scaledFontForFont:own]; } @catch (NSException *e) { refused = YES; }
+  CHECK(refused);
   UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:[SettingsList new]];
   gWindow.rootViewController = nav;
   [nav.view addSubview:follows]; [nav.view addSubview:stays];
