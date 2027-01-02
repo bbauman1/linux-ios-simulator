@@ -5,6 +5,8 @@ extension UIView {
     @IBInspectable var shade: CGSize { get { layer.shadowOffset } set { layer.shadowOffset = newValue } }
     @IBInspectable var middle: CGPoint { get { center } set { center = newValue } }
 }
+extension UITableViewCell { func ownName() -> String { Self.description() } }
+final class NamedCell: UITableViewCell { override class func description() -> String { "NamedCell" } }
 private let keys: [String: [String]] = [
     CAShapeLayer.self.description(): ["path"],
     CATextLayer.description(): ["fontSize"],
@@ -31,6 +33,7 @@ private let keys: [String: [String]] = [
         precondition(view.layer.value(forKey: "mine") as? Bool == true && view.layer.value(forKey: "three") as? UInt == 3)
         let layer: CALayer = CAShapeLayer()
         precondition(keys[layer.classForCoder.description()] == ["path"] && keys[CALayer().classForCoder.description()] == nil)
+        precondition(NamedCell().ownName() == "NamedCell")
         // Rectangles that touch don't overlap. As printed on macOS.
         let box = CGRect(x: 0, y: 0, width: 10, height: 10)
         let others = [CGRect(x: 10, y: 0, width: 10, height: 10), CGRect(x: 10, y: 10, width: 5, height: 5), CGRect(x: 5, y: 5, width: 0, height: 0),

@@ -66,5 +66,12 @@ public protocol AppIntentControlValueProvider<Value> {
 extension WidgetCenter {
   public static let _simulatorReload = "tapsim.widgets.reload"
   /// What the app has just put into its defaults has to be on disk before the widgets look.
-  func reload() { _saveDefaults(); _ = notify_post(Self._simulatorReload) }
+  func reload() {
+    #if SIM_OBJC_RUNTIME
+    UserDefaults.standard.synchronize()
+    #else
+    _saveDefaults()
+    #endif
+    _ = notify_post(Self._simulatorReload)
+  }
 }

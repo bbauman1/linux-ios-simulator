@@ -78,6 +78,9 @@ struct Travel: ViewModifier, Animatable {
 }
 
 final class Trace {
+    private let name: String, seconds: Double
+    init(name: String = "curves.trace.json", seconds: Double = 2.5) { (self.name, self.seconds) = (name, seconds) }
+
     private var began: CFTimeInterval?
     private var samples: [String: [[Double]]] = [:]
 
@@ -85,7 +88,7 @@ final class Trace {
         guard UserDefaults.standard.bool(forKey: "trace") else { return }
         samples = [:]
         began = CACurrentMediaTime()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { self.write() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { self.write() }
     }
 
     func add(_ value: Double, lane: String) {
@@ -99,7 +102,7 @@ final class Trace {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         do {
-            try encoder.encode(samples).write(to: folder.appendingPathComponent("curves.trace.json"))
+            try encoder.encode(samples).write(to: folder.appendingPathComponent(name))
         } catch {
             assertionFailure("Could not write the trace: \(error)")
         }

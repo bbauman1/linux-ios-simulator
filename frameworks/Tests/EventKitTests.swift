@@ -16,6 +16,7 @@ final class Found: @unchecked Sendable { var reminders: [EKReminder] = [] }
     same(try await store.requestWriteOnlyAccessToEvents(), true, "writing"); same(EKEventStore.authorizationStatus(for: .event), .writeOnly, "only"); check(list(date(1, 1), date(12, 31)).isEmpty, "can't read")
     same(try await store.requestFullAccessToEvents(), true, "all"); same(store.calendars(for: .event).map(\.title), ["Calendar"], "one calendar")
 
+    check(EKEvent().eventIdentifier == nil, "an event for a preview")
     let lunch = EKEvent(eventStore: store); lunch.title = "Lunch"
     fails(.noCalendar, "no calendar") { try store.save(lunch, span: .thisEvent) }; lunch.calendar = store.defaultCalendarForNewEvents
     let place = EKStructuredLocation(title: "Cafe"); place.geoLocation = CLLocation(latitude: 1.5, longitude: 2.5); place.radius = 30; lunch.structuredLocation = place

@@ -162,7 +162,7 @@ public protocol AVPictureInPictureSampleBufferPlaybackDelegate: NSObjectProtocol
 extension AVPictureInPictureSampleBufferPlaybackDelegate {
   public func pictureInPictureControllerShouldProhibitBackgroundAudioPlayback(_ controller: AVPictureInPictureController) -> Bool { false }
 }
-open class AVPictureInPictureVideoCallViewController: UIViewController {}
+@preconcurrency @MainActor open class AVPictureInPictureVideoCallViewController: UIViewController {}
 @MainActor @preconcurrency open class AVPictureInPictureController: NSObject {
   nonisolated open class func isPictureInPictureSupported() -> Bool { false }
   /// What the small window shows.

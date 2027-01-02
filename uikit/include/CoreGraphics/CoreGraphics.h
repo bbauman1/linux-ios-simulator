@@ -41,9 +41,6 @@ typedef struct CGAffineTransform { CGFloat a, b, c, d, tx, ty; } CGAffineTransfo
 #ifndef NS_DESIGNATED_INITIALIZER
 #define NS_DESIGNATED_INITIALIZER __attribute__((objc_designated_initializer))
 #endif
-#ifndef NS_NOESCAPE
-#define NS_NOESCAPE __attribute__((noescape))
-#endif
 typedef double CFTimeInterval;
 // These types are Objective-C objects underneath, so they can go in arrays.
 #define SIM_BRIDGED __attribute__((objc_bridge(id)))
