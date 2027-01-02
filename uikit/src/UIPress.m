@@ -15,6 +15,8 @@
                         @"right" : @[ @0x4F, UIKeyInputRightArrow ], @"left" : @[ @0x50, UIKeyInputLeftArrow ], @"down" : @[ @0x51, UIKeyInputDownArrow ], @"up" : @[ @0x52, UIKeyInputUpArrow ]};
   NSArray *n = named[k];
   if (n) { _keyCode = [n[0] integerValue]; _characters = _charactersIgnoringModifiers = n[1]; _modifierFlags = flags; return self; }
+  NSInteger number = k.length > 1 && [k hasPrefix:@"f"] ? [k substringFromIndex:1].integerValue : 0;
+  if (number > 0 && number < 13) { _keyCode = 0x39 + number; _characters = _charactersIgnoringModifiers = [@"UIKeyInput" stringByAppendingString:k.uppercaseString]; _modifierFlags = flags; return self; }
   static NSString *const plain = @"abcdefghijklmnopqrstuvwxyz1234567890\r\e\b\t -=[]\\#;'`,./", *const shifted = @"ABCDEFGHIJKLMNOPQRSTUVWXYZ!@#$%^&*()\r\e\b\t _+{}|~:\"~<>?";
   NSUInteger at = k.length == 1 ? [plain rangeOfString:k].location : NSNotFound;
   if (at == NSNotFound && k.length == 1 && (at = [shifted rangeOfString:k].location) != NSNotFound) flags |= UIKeyModifierShift;
