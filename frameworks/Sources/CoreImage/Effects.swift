@@ -12,6 +12,22 @@ extension CIImage {
   func around(_ reach: Int, grow: Bool = false, _ make: @escaping (Pixels, Int, Int) -> SIMD4<Float>) -> CIImage {
     let render = render; return CIImage(grow ? extent.insetBy(dx: -CGFloat(reach), dy: -CGFloat(reach)) : extent) { area in let all = render(area.grown(reach)); return Pixels(area) { make(all, $0, $1) } }
   }
+  /// Each pixel is the sum of others at the same places around it, each with its weight. A row at a time, which is many times faster than asking for each.
+  func summed(_ spots: [(x: Int, y: Int, weight: Float)], grow: CGSize) -> CIImage {
+    let render = render, wide = spots.map { abs($0.x) }.max() ?? 0, high = spots.map { abs($0.y) }.max() ?? 0
+    return CIImage(extent.insetBy(dx: -grow.width, dy: -grow.height)) { area in
+      let all = render(Area(x: area.x - wide, y: area.y - high, width: area.width + 2 * wide, height: area.height + 2 * high)), count = area.width
+      return Pixels(area) { y, out in
+        out.initialize(repeating: .zero, count: count)
+        all.data.withUnsafeBufferPointer { data in
+          for spot in spots {
+            let from = data.baseAddress! + (y + spot.y - all.area.y) * all.area.width + area.x + spot.x - all.area.x, weight = spot.weight
+            for x in 0..<count { out[x] += from[x] * weight }
+          }
+        }
+      }
+    }
+  }
   /// The same where the edge pixels go on outside the picture
   func inside(_ reach: Int, _ make: @escaping (Pixels, Int, Int) -> SIMD4<Float>) -> CIImage { clampedToExtent().around(reach, make).cropped(to: extent) }
 }
@@ -27,7 +43,7 @@ func addEffects(_ all: inout [String: Recipe]) {
     let r = min(max(radius, 0), 100), reach = Int(r.rounded(.up)); if reach == 0 { return image }
     var spots: [(Int, Int, Float)] = []; let step = max(reach / 12, 1)
     for y in stride(from: -reach, through: reach, by: step) { for x in stride(from: -reach, through: reach, by: step) { let l = Spot(Float(x), Float(y)).length; if l <= r { spots.append((x, y, l > r * (1 - width) ? 1 + ring * 4 : 1)) } } }
-    let sum = spots.reduce(0) { $0 + $1.2 }; return image.around(reach, grow: true) { all, x, y in var out = SIMD4<Float>.zero; for (i, j, k) in spots { out += all.at(x + i, y + j) * k }; return out / sum }
+    let sum = spots.reduce(0) { $0 + $1.2 }; return image.summed(spots.map { ($0.0, $0.1, $0.2 / sum) }, grow: CGSize(width: reach, height: reach))
   }
   all["CIDiscBlur"] = Recipe([kCIInputRadiusKey: 8]) { f in f.image().map { disc($0, f.number(kCIInputRadiusKey)) } }
   all["CIBokehBlur"] = Recipe([kCIInputRadiusKey: 20, "inputRingAmount": 0, "inputRingSize": 0.1, "inputSoftness": 1]) { f in f.image().map { disc($0, f.number(kCIInputRadiusKey), ring: f.number("inputRingAmount"), width: f.number("inputRingSize")) } }
@@ -35,14 +51,14 @@ func addEffects(_ all: inout [String: Recipe]) {
   all["CIMotionBlur"] = Recipe([kCIInputRadiusKey: 20, kCIInputAngleKey: 0]) { f in
     guard let image = f.image() else { return nil }
     let r = min(max(f.number(kCIInputRadiusKey), 0), 200), a = f.number(kCIInputAngleKey), way = Spot(cos(a), sin(a)), n = Int((3 * r).rounded(.up)); if n == 0 { return image }
-    let weights = (-n...n).map { exp(-Float($0 * $0) / (2 * r * r)) }, sum = weights.reduce(0, +), render = image.render, wide = CGFloat((abs(way.x) * 3 * r).rounded(.up)), high = CGFloat((abs(way.y) * 3 * r).rounded(.up))
-    return CIImage(image.extent.insetBy(dx: -wide, dy: -high)) { area in
-      let all = render(area.grown(n + 1))
-      return Pixels(area) { x, y in
-        var out = SIMD4<Float>.zero; for i in -n...n { out += all.near(Float(x) + 0.5 + way.x * Float(i), Float(y) + 0.5 + way.y * Float(i)) * weights[i + n] }
-        return out / sum
-      }
+    let weights = (-n...n).map { exp(-Float($0 * $0) / (2 * r * r)) }, sum = weights.reduce(0, +), wide = CGFloat((abs(way.x) * 3 * r).rounded(.up)), high = CGFloat((abs(way.y) * 3 * r).rounded(.up))
+    // A place on the line lies between four pixels, and it's the same four for each pixel of the picture.
+    var spots: [SIMD2<Int32>: Float] = [:]
+    for i in -n...n {
+      let p = way * Float(i), low = p.rounded(.down), t = p - low, w = weights[i + n] / sum, at = SIMD2<Int32>(low)
+      for (x, y, k) in [(0, 0, (1 - t.x) * (1 - t.y)), (1, 0, t.x * (1 - t.y)), (0, 1, (1 - t.x) * t.y), (1, 1, t.x * t.y)] as [(Int32, Int32, Float)] where k > 1e-5 { spots[at &+ SIMD2(x, y), default: 0] += w * k }
     }
+    return image.summed(spots.sorted { ($0.key.y, $0.key.x) < ($1.key.y, $1.key.x) }.map { (Int($0.key.x), Int($0.key.y), $0.value) }, grow: CGSize(width: wide, height: high))
   }
   // Mixed from pictures between the size it has and a larger one. The numbers fit a measurement of Apple's.
   all["CIZoomBlur"] = Recipe([kCIInputCenterKey: middle, "inputAmount": 20]) { f in

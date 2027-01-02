@@ -26,10 +26,12 @@ class Item: NSObject { var id = 3; override var hash: Int { id }; override func 
 
 @main class Delegate: UIResponder, UIApplicationDelegate {
     func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        CIFilter.registerName("Halved", constructor: FilterMaker(), classAttributes: [:])
         let ring = Named(title: "one"); ring.bounds.size.width = 20; ring.draw(in: UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1)).contextForTest)
         let work = Work(); work.start()
         let copy = Named(layer: ring)
-        let passed = Model.shared.count == 111 && copy.description == "ring one 7.0" && Ring.needsDisplay(forKey: "width") && !Ring.needsDisplay(forKey: "x")
+        let halved = CIFilter(name: "Halved", parameters: ["inputImage": CIImage(color: .red).cropped(to: CGRect(x: 0, y: 0, width: 8, height: 8)), "inputPart": 0.5])
+        let passed = halved?.outputImage?.extent.width == 4 && Model.shared.count == 111 && copy.description == "ring one 7.0" && Ring.needsDisplay(forKey: "width") && !Ring.needsDisplay(forKey: "x")
             && work.isAsynchronous && Ring().width == 2 && Item().isEqual(Item()) && Set([Item(), Item()]).count == 1
         print(passed ? "free-overrides: passed" : "FAILED \(Model.shared.count) \(copy)")
         exit(passed ? 0 : 1)

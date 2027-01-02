@@ -1872,13 +1872,14 @@ func tables(_ name: String, _ all: [String: TypeInfo]) -> Tables {
     }
     return .first
 }
-func inheritsLayer(_ name: String, _ all: [String: TypeInfo]) -> Bool {
+func inheritsLayer(_ name: String, _ all: [String: TypeInfo]) -> Bool { inherits(name, all) { $0.hasPrefix("CA") } }
+func inherits(_ name: String, _ all: [String: TypeInfo], from wanted: (String) -> Bool) -> Bool {
     var parent = all[name]?.parent ?? "", seen: Set<String> = [name]
-    while !parent.isEmpty, !parent.hasPrefix("CA") {
+    while !parent.isEmpty, !wanted(parent) {
         guard let key = all.keys.sorted().first(where: { ($0 == parent || $0.hasSuffix("." + parent)) && all[$0]!.isClass }), seen.insert(key).inserted else { return false }
         parent = all[key]!.parent
     }
-    return parent.hasPrefix("CA")
+    return !parent.isEmpty && wanted(parent)
 }
 func identifier(_ file: String) -> String { file.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) && $0.isASCII ? String($0) : "_" }.joined() }
 func tableName(_ type: String, _ id: String) -> String { "_simTable_\(identifier(type))_\(id)" }
@@ -2085,7 +2086,7 @@ let written = try spread(parsed) { (f, bytes, tree, types) -> (String, String)? 
     let bringUIKit: Set = ["AuthenticationServices", "AVFoundation", "AVKit", "MediaPlayer", "MessageUI", "MetalKit", "Photos", "PhotosUI", "QuartzCore", "QuickLook", "SafariServices", "WebKit"]
     // Swift also finds UIKit's delegate protocols when only another file of the module imports UIKit
     let takesCalls = moduleHasUIKit && original.contains(#/(?m)^[^\/\n]*\b(?:class|extension)\b[^{\n]*:[^{]*?\bUI[A-Z]\w*(?:Delegate\w*|DataSource\w*|Updating|Responder)\b/#.wordBoundaryKind(.simple))
-    let usesUIKit = original.contains("import UIKit") || takesCalls || wantsUIKit || !r.imports.isDisjoint(with: bringUIKit) || types.contains { !$0.value.actions.isEmpty || !$0.value.extended.isEmpty && isFramework($0.key) || $0.value.isClass && isFromUIKit($0.key) }
+    let usesUIKit = original.contains("import UIKit") || takesCalls || wantsUIKit || !r.imports.isDisjoint(with: bringUIKit) || types.contains { !$0.value.actions.isEmpty || !$0.value.extended.isEmpty && isFramework($0.key) || $0.value.isClass && (isFromUIKit($0.key) || inherits($0.key, all) { ["CIFilter", "CoreImage.CIFilter"].contains($0) }) }  // Core Image asks for a filter's values by name
     if usesUIKit {
         for (name, t) in types.sorted(by: { $0.key < $1.key }) where t.isClass {
             // See _SIMResponder. A subclass of it could not call its `super.init()`
