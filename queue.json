@@ -23,7 +23,9 @@
    "sha": "7732ef3d6996548337ccd96b695aa93d864d4527",
    "title": "The check before a merge also builds AVFoundation for apps with Objective-C",
    "body": "On 2 January AVFoundation, and the 35 frameworks that need it, stopped compiling with the compiler for Objective-C. Setup only warned, and no check before a merge looked at them.\n\n`scripts/check-objc-compiler.sh` now builds AVFoundation and everything it needs, after SwiftUI and Charts. This adds less than a minute, because it is built without optimization. Building all 255 modules would take several minutes, so the others are still only checked before a release.\n\n`build-frameworks.py` takes `+AVFoundation` for a module with everything it needs.\n\nTried on main 958877fb7: the check passes, and with a type error put into AVFoundation it fails and names the file and line.",
-   "since": 1798872216.7946343
+   "since": 1798872216.7946343,
+   "ok": "7732ef3d6996548337ccd96b695aa93d864d4527",
+   "on": "7ac42b1b09784dd8a47cee071e62c553670100f3"
   },
   {
    "pr": 1000329,
@@ -132,23 +134,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798873134.7911146,
-  "beat": 1798873134.7911146
+  "since": 1798873138.9330285,
+  "beat": 1798873138.9330285
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "554cb682",
-   "kind": "check",
-   "prs": [
-    1000328
-   ],
-   "shas": [
-    "7732ef3d6996548337ccd96b695aa93d864d4527"
-   ],
-   "since": 1798872221.004772,
-   "beat": 1798873091.995836
-  },
   {
    "by": "c7893b0f",
    "kind": "check",
