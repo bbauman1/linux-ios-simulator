@@ -12201,12 +12201,12 @@ static void TestBundles(NSString *dir) {
   [[NSPropertyListSerialization dataWithPropertyList:@{@"hello": @"Good day"} format:NSPropertyListXMLFormat_v1_0 options:0 error:NULL]
       writeToFile:[language stringByAppendingPathComponent:@"Table.strings"] atomically:YES];
   [@"\"bye\" = \"Farewell\";" writeToFile:[language stringByAppendingPathComponent:@"Plain.strings"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+  [NSFileManager.defaultManager createDirectoryAtPath:[folder stringByAppendingPathComponent:@"art/deep"] withIntermediateDirectories:YES attributes:nil error:NULL];
+  [@"ship" writeToFile:[folder stringByAppendingPathComponent:@"art/deep/ship.scn"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
   NSBundle *b = [NSBundle bundleWithPath:folder];
   CHECK([b pathForResource:@"page" ofType:@".html"].length > 0);
   CHECK([[b URLForResource:@"page" withExtension:@".html"] isEqual:[b URLForResource:@"page" withExtension:@"html"]]);
   CHECK([b pathsForResourcesOfType:@".html" inDirectory:nil].count == 1);
-  [NSFileManager.defaultManager createDirectoryAtPath:[folder stringByAppendingPathComponent:@"art/deep"] withIntermediateDirectories:YES attributes:nil error:NULL];
-  [@"ship" writeToFile:[folder stringByAppendingPathComponent:@"art/deep/ship.scn"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
   CHECK([[b pathForResource:@"art/deep/ship.scn" ofType:nil] hasSuffix:@"/art/deep/ship.scn"] && [b pathForResource:@"art/deep/ship" ofType:@"scn"].length > 0);
   CHECK([b pathForResource:@"deep/ship" ofType:@"scn" inDirectory:@"art"].length > 0 && [b URLForResource:@"art/deep/ship" withExtension:@"scn"] && ![b pathForResource:@"art/ship" ofType:@"scn"]);
   CHECK([[b localizedStringForKey:@"hello" value:nil table:@"Table"] isEqual:@"Good day"]);
