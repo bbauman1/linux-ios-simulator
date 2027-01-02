@@ -94,7 +94,11 @@ jobs:
           set -o pipefail; exec > >(tee objc.log) 2>&1
           scripts/get-objc-compiler.sh "$PWD/.sim"
           # The checks before a merge don't compile most of the frameworks with this compiler, so this is where a break shows.
-          if missing=$(grep "could not be compiled" objc.log); then echo "::warning::For apps with Objective-C: ${missing//$'\n'/%0A}"; fi
+          # get-objc-compiler.sh goes on without them, but an app that uses one would stop working with an update.
+          if grep "could not be compiled" objc.log > missing.txt; then
+            { cat missing.txt; grep -hE '(^|: )error: ' .sim/logs/objc-{frameworks,stand-ins}.log | sort -u | head -n 15; } > end.txt
+            cat end.txt; exit 1
+          fi
           scripts/package.sh --objc dist "$(tar --zstd -xOf dist/tapsim-linux-x86_64.tar.zst tapsim/VERSION)"
       - name: Try that on the clean Ubuntu
         id: tried
