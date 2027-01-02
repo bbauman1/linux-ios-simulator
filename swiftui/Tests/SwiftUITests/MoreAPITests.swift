@@ -63,6 +63,17 @@ import Testing
         host.tap(host.control(label: "More"))
         #expect(host.labels.contains("at 60 80x30"))
     }
+    /// Such as a comment in a list, whose answers are rows of their own.
+    private struct Several: View { var body: some View { Color.red.frame(width: 50, height: 20); Color.blue.frame(width: 80, height: 30) } }
+    @Test func eachOfSeveralViewsHasAnAnchor() {
+        struct Page: View {
+            var body: some View {
+                VStack(spacing: 10) { Several().anchorPreference(key: BoundsKey.self, value: .bounds) { [$0] } }
+                    .overlayPreferenceValue(BoundsKey.self) { anchors in GeometryReader { proxy in Text(anchors.map { let r = proxy[$0]; return "\(Int(r.minY)) \(Int(r.width))x\(Int(r.height))" }.joined(separator: ", ")) } }
+            }
+        }
+        #expect(phone(Page()).labels.contains("0 50x20, 30 80x30"))
+    }
     @Test func linesKeepTheirRoom() {
         let host = phone(VStack { Text("a").lineLimit(3, reservesSpace: true).accessibilityIdentifier("a"); Text("b").lineLimit(2...4).accessibilityIdentifier("b"); Text("x\nx\nx").accessibilityIdentifier("three"); Text("x\nx").accessibilityIdentifier("two") })
         func height(_ id: String) -> Double { host.element(identifier: id)!.frame[3] }
