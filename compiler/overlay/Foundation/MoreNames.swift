@@ -62,6 +62,7 @@ public struct URLUbiquitousItemDownloadingStatus: RawRepresentable, Hashable, Se
 }
 extension URLResourceValues {
   public var ubiquitousItemDownloadingStatus: URLUbiquitousItemDownloadingStatus? { nil }
+  public var ubiquitousItemIsShared: Bool? { nil }
   public var ubiquitousItemIsDownloading: Bool? { nil }
   public var ubiquitousItemIsUploaded: Bool? { nil }
   public var ubiquitousItemIsUploading: Bool? { nil }
@@ -193,3 +194,8 @@ extension Scanner {
 /// Stands for System's FilePath in `URL(filePath: "…")`, which can fail.
 public struct _FilePathText: ExpressibleByStringLiteral { let text: String; public init(stringLiteral text: String) { self.text = text } }
 extension URL { @_disfavoredOverload public init?(filePath path: _FilePathText, directoryHint: DirectoryHint = .inferFromPath) { self.init(filePath: path.text, directoryHint: directoryHint) } }
+
+extension Notification.Name {
+  /// Posted by AppleNames.m.
+  public static let NSUndoManagerDidCloseUndoGroup = Self("NSUndoManagerDidCloseUndoGroupNotification")
+}
