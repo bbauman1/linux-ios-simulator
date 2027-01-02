@@ -184,3 +184,7 @@ static char kGrows;
 - (UIBarContainerBehavior)barContainerBehavior { return [objc_getAssociatedObject(self, @selector(barContainerBehavior)) integerValue]; }
 - (void)setBarContainerBehavior:(UIBarContainerBehavior)b { objc_setAssociatedObject(self, @selector(barContainerBehavior), @(b), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 @end
+
+@implementation UITextInputContext
++ (instancetype)currentInputContext { return [UIApplication.sharedApplication.simFirstResponder conformsToProtocol:@protocol(UIKeyInput)] ? [self new] : nil; }
+@end

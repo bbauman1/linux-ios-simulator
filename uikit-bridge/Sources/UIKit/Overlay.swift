@@ -210,7 +210,6 @@ extension RunLoop.Mode { public static var tracking: RunLoop.Mode { UITrackingRu
 public let MAXFLOAT: Float = .greatestFiniteMagnitude
 extension UIPointerStyle { public convenience init(effect: UIPointerEffect) { self.init(effect: effect, shape: nil) } }
 extension UIPointerStyle { public convenience init(shape: UIPointerShape) { self.init(shape: shape, constrainedAxes: []) } }
-extension UIPointerRegion { public convenience init(rect: CGRect) { self.init(rect: rect, identifier: nil) } }
 // An enum at Apple. Made the same way, but `switch` can't take it apart.
 extension UIPointerShape {
     public static let defaultCornerRadius: CGFloat = 8

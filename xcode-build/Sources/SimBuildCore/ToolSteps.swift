@@ -601,9 +601,33 @@ public enum ToolSteps {
         // Foundation for Linux has an empty type of this name: see ComponentsStyle.swift in frameworks/.
         let spans = bundles.replacing(#/\bDate\.ComponentsFormatStyle\b/#, with: "Date._ComponentsFormatStyle")
         let versions = rewriteVersionChecks(spans, keepOpaque: true) ?? spans
+        let properties = nameHiddenProperties(versions) ?? versions
         // Only for files with UIKit's names, so that all others stay as they are.
-        let result = (text.contains(#/\bUI[A-Z]\w/#.wordBoundaryKind(.simple)) ? importUIKit(versions) : nil) ?? versions
+        let result = (text.contains(#/\bUI[A-Z]\w/#.wordBoundaryKind(.simple)) ? importUIKit(properties) : nil) ?? properties
         return result == original ? nil : result
+    }
+
+    /// `guard lock.withLock({ value == nil }) else { return }` before a `let value` means the property. Apple's newest compiler knows
+    /// that, and Swift 6.3 takes the constant below and complains.
+    static func nameHiddenProperties(_ text: String) -> String? {
+        guard text.contains("guard "), text.contains("({ ") else { return nil }
+        var lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init), changed = false
+        for index in lines.indices {
+            guard let match = lines[index].wholeMatch(of: #/(\s+)(guard .*\(\{ )(.*)( \}\).*)/#) else { continue }
+            var inside = String(match.3)
+            for next in lines[(index + 1)...].prefix(40) {
+                let text = next.drop { $0 == " " || $0 == "\t" }
+                if text.isEmpty { continue }
+                let indent = next.count - text.count
+                if indent < match.1.count { break }
+                guard indent == match.1.count, let name = text.prefixMatch(of: #/(?:let|var) (\w+)\b/#)?.1 else { continue }
+                inside = inside.replacing(try! Regex("(^|[^.\\w])\(name)\\b(?!:)", as: (Substring, Substring).self)) { "\($0.output.1)self.\(name)" }
+            }
+            guard inside != match.3 else { continue }
+            lines[index] = "\(match.1)\(match.2)\(inside)\(match.4)"
+            changed = true
+        }
+        return changed ? lines.joined(separator: "\n") : nil
     }
 
     /// The bodies of functions and properties of a type like `some View` that use `return`. There a view for each version of iOS is only

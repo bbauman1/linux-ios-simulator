@@ -225,6 +225,16 @@ typedef NS_ENUM(NSInteger, UIViewLayoutRegionAdaptivityAxis) { UIViewLayoutRegio
 - (NSDirectionalEdgeInsets)directionalEdgeInsetsForLayoutRegion:(UIViewLayoutRegion *)layoutRegion;
 @end
 
+#pragma mark What text comes from
+@interface UITextInputContext : NSObject
+/// nil while nothing takes text.
++ (nullable instancetype)currentInputContext NS_SWIFT_NAME(current());
+/// A Mac's keyboard types here, but as on a phone without one, the keys on the screen are shown.
+@property(nonatomic, getter=isPencilInputExpected) BOOL pencilInputExpected;
+@property(nonatomic, getter=isDictationInputExpected) BOOL dictationInputExpected;
+@property(nonatomic, getter=isHardwareKeyboardInputExpected) BOOL hardwareKeyboardInputExpected;
+@end
+
 #pragma mark Notification settings before UserNotifications
 typedef NS_OPTIONS(NSUInteger, UIUserNotificationType) { UIUserNotificationTypeNone = 0, UIUserNotificationTypeBadge = 1 << 0, UIUserNotificationTypeSound = 1 << 1, UIUserNotificationTypeAlert = 1 << 2 };
 typedef NS_ENUM(NSUInteger, UIUserNotificationActivationMode) { UIUserNotificationActivationModeForeground, UIUserNotificationActivationModeBackground };

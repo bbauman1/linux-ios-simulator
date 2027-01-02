@@ -69,6 +69,7 @@ public final class CGContext {
             if data == nil { pixels.deallocate() }
             return nil
         }
+        if data != nil, direct != nil { sr_context_shares_pixels(ref) }
         self.pixels = pixels; isDirect = direct != nil
         self.ref = ref; self.format = format; self.width = width; self.height = height
         self.bytesPerRow = row; colorSpace = format.alpha == .alphaOnly ? nil : space
@@ -180,7 +181,7 @@ public final class CGContext {
         if isShared && layers == 0 { writePixels() }
     }
     public var data: UnsafeMutableRawPointer? {
-        if isDirect { return pixels }
+        if isDirect { sr_context_shares_pixels(ref); return pixels }
         if !isShared || _simDrawnElsewhere { isShared = true; _simDrawnElsewhere = false; writePixels() }
         return pixels
     }
@@ -190,7 +191,7 @@ public final class CGContext {
         }
         readSharedPixels()
         guard let copy = sr_context_copy_image(ref) else { return nil }
-        guard format.isOpaque else { return CGImage(taking: copy, format: format, space: colorSpace, bytesPerRow: bytesPerRow) }
+        guard format.isOpaque, !isDirect else { return CGImage(taking: copy, format: format, space: colorSpace, bytesPerRow: bytesPerRow) }
         defer { release(copy) }
         var rgba = readRGBA(copy)
         for i in stride(from: 3, to: rgba.count, by: 4) { rgba[i] = 255 }

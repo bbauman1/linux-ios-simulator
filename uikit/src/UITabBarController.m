@@ -879,13 +879,27 @@ UIView *SIMViewOfTab(id tab) {
 - (instancetype)initWithNibName:(NSString *)n bundle:(NSBundle *)b {
   if ((self = [super initWithNibName:n bundle:b])) {
     _index = NSNotFound;
-    _tabBar = [UITabBar new];
-    __weak UITabBarController *me = self;
-    _tabBar.simTapped = ^(UITabBarItem *i) { [me simEndCarrying]; [me simTap:i]; };
-    _tabBar.simExpand = ^{ [me simShrink:NO]; };
+    self.tabBar = [UITabBar new];
     _tabs = @[];
   }
   return self;
+}
+// Read-only for apps, but storyboards name a class for it, and apps set it with setValue(bar, forKey: "tabBar").
+- (void)setTabBar:(UITabBar *)b {
+  UITabBar *old = _tabBar;
+  if (b == old || !b) return;
+  _tabBar = b;
+  __weak UITabBarController *me = self;
+  b.simTapped = ^(UITabBarItem *i) { [me simEndCarrying]; [me simTap:i]; };
+  b.simExpand = ^{ [me simShrink:NO]; };
+  if (!old) return;
+  b.simReloaded = old.simReloaded;
+  if (old.items) { b.items = old.items; b.selectedItem = old.selectedItem; }
+  if (!old.superview) return;
+  b.frame = old.frame; b.hidden = old.hidden;
+  [old.superview insertSubview:b aboveSubview:old];
+  [old removeFromSuperview];
+  [self.view setNeedsLayout];
 }
 - (instancetype)initWithTabs:(NSArray<UITab *> *)t { if ((self = [self initWithNibName:nil bundle:nil])) self.tabs = t; return self; }
 - (UILayoutGuide *)contentLayoutGuide { (void)self.view; return _container.safeAreaLayoutGuide; }
