@@ -99,6 +99,14 @@
    "title": "Page views scroll as on iOS, and new pages hear of their size",
    "body": "Faults found with two more library examples, the photo cropper Mantis and the tab library Tabman.\n\n- **Page views** keep the current page in the middle of three, as on iOS, and go on working when an app makes itself the delegate of their scroll view. Tabman showed an empty page after a swipe.\n- **New pages** are laid out a second time, so `viewDidLayoutSubviews` comes once more when views deep inside stacks have their sizes. Mantis never set up its crop page without it.\n- **Fonts** for a text style can be scaled with `UIFontMetrics`. That crashed before.\n- Views that have no place yet leave the safe area out of their margins. It led to warnings about constraints that fit.\n\nTested with all Objective-C and Swift tests, and six UIKit test apps next to Apple's pictures.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
    "since": 1798858873.8974946
+  },
+  {
+   "pr": 1000277,
+   "branch": "xcode-build/keep-data",
+   "sha": "04430bae14caf47a8ebba483e0c9232977f635d8",
+   "title": "Keep an app's data when schemes start to share a folder",
+   "body": "Since #698, schemes with the same target and configuration share one build folder and one app's data. An app that was run with `--scheme` before would have started without what it had saved, because its folder has a new name.\n\n- `tapsim run` now moves that data from the scheme's old folder to the shared one.\n- If both folders have data, the one used last counts. The other stays beside it as `Data.other-scheme`, so nothing is deleted.\n- A test runs the real `tapsim` command with the old folder names and then the new one.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
+   "since": 1798858920.5115044
   }
  ],
  "refused": {
@@ -125,8 +133,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798858914.5208385,
-  "beat": 1798858914.5208387
+  "since": 1798858922.7895882,
+  "beat": 1798858922.7895885
  },
  "limit": 8,
  "runs": [
@@ -455,7 +463,7 @@
   1000266,
   1000263
  ],
- "last": 1000276,
+ "last": 1000277,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
