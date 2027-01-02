@@ -189,6 +189,9 @@ int main(void) {
     vImage_Buffer from = {in, 4, 4, 16}, to = {out, 4, 4, 16}, small = {out, 1, 2, 8};
     CHECK(!vImageScale_ARGB8888(&from, &small, NULL, 0) && is(out, 0, 100, 65, 255) && is(out + 4, 200, 100, 85, 255));
     CHECK(!vImageBoxConvolve_ARGB8888(&from, &to, NULL, 0, 0, 1, 3, NULL, kvImageEdgeExtend) && is(out, 0, 100, 3, 255) && is(out + 4, 67, 100, 10, 255));
+    CHECK(!vImageTentConvolve_ARGB8888(&from, &to, NULL, 0, 0, 1, 3, NULL, kvImageEdgeExtend) && is(out + 4, 50, 100, 10, 255) && is(out + 8, 150, 100, 20, 255));
+    CHECK(!vImageTentConvolve_ARGB8888(&from, &to, NULL, 0, 0, 5, 5, NULL, kvImageEdgeExtend) && out[4] == 67 && out[8] == 133 && out[5] == 100);
+    CHECK(!vImageTentConvolve_ARGB8888(&from, &to, NULL, 0, 0, 1, 1, NULL, kvImageEdgeExtend) && !memcmp(in, out, sizeof in));
     CHECK(vImageBoxConvolve_ARGB8888(&from, &to, NULL, 0, 0, 2, 2, NULL, kvImageEdgeExtend) == kvImageInvalidKernelSize);
     int16_t swap[16] = {0, 256, 0, 0, 256, 0, 0, 0, 0, 0, 128, 0, 0, 0, 0, 256};
     CHECK(!vImageMatrixMultiply_ARGB8888(&from, &to, swap, 256, NULL, NULL, 0) && is(out + 8, 100, 200, 10, 255));

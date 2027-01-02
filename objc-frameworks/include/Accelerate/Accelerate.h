@@ -21,6 +21,7 @@ typedef struct vImage_CGImageFormat { uint32_t bitsPerComponent, bitsPerPixel; C
 CF_EXPORT vImage_Error vImageScale_ARGB8888(const vImage_Buffer *src, const vImage_Buffer *dst, void *temp, vImage_Flags flags);
 /// Kernels must be odd. Edges are always extended.
 CF_EXPORT vImage_Error vImageBoxConvolve_ARGB8888(const vImage_Buffer *src, const vImage_Buffer *dst, void *temp, vImagePixelCount x, vImagePixelCount y, uint32_t kernelHeight, uint32_t kernelWidth, const Pixel_8888 background, vImage_Flags flags);
+CF_EXPORT vImage_Error vImageTentConvolve_ARGB8888(const vImage_Buffer *src, const vImage_Buffer *dst, void *temp, vImagePixelCount x, vImagePixelCount y, uint32_t kernelHeight, uint32_t kernelWidth, const Pixel_8888 background, vImage_Flags flags);
 CF_EXPORT vImage_Error vImageMatrixMultiply_ARGB8888(const vImage_Buffer *src, const vImage_Buffer *dst, const int16_t matrix[16], int32_t divisor, const int16_t *preBias, const int32_t *postBias, vImage_Flags flags);
 CF_EXPORT vImage_Error vImagePermuteChannels_ARGB8888(const vImage_Buffer *src, const vImage_Buffer *dst, const uint8_t map[4], vImage_Flags flags);
 /// 8 bits per component and 32 per pixel only.

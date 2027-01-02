@@ -51,6 +51,8 @@ public enum UIAccessibility {
     public static var buttonShapesEnabledStatusDidChangeNotification: NSNotification.Name { .init("UIAccessibilityButtonShapesEnabledStatusDidChangeNotification") }
     public static var announcementDidFinishNotification: NSNotification.Name { .init("UIAccessibilityAnnouncementDidFinishNotification") }
     public static var elementFocusedNotification: NSNotification.Name { .init("UIAccessibilityElementFocusedNotification") }
+    public static var announcementStringValueUserInfoKey: String { "UIAccessibilityAnnouncementKeyStringValue" }
+    public static var announcementWasSuccessfulUserInfoKey: String { "UIAccessibilityAnnouncementKeyWasSuccessful" }
 }
 
 /// Every object can have a label and the like. Views, bar items and accessibility elements have their own members, which win over these.

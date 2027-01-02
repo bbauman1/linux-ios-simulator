@@ -62,6 +62,8 @@ UIKIT_EXTERN NSNotificationName const UIAccessibilityVoiceOverStatusDidChangeNot
 UIKIT_EXTERN NSString *const UIAccessibilityFocusedElementKey;
 UIKIT_EXTERN NSString *const UIAccessibilityUnfocusedElementKey;
 UIKIT_EXTERN NSString *const UIAccessibilityAssistiveTechnologyKey;
+UIKIT_EXTERN NSString *const UIAccessibilityAnnouncementKeyStringValue;
+UIKIT_EXTERN NSString *const UIAccessibilityAnnouncementKeyWasSuccessful;
 
 
 typedef NS_ENUM(NSInteger, UIAccessibilityNavigationStyle) { UIAccessibilityNavigationStyleAutomatic, UIAccessibilityNavigationStyleSeparate, UIAccessibilityNavigationStyleCombined };

@@ -71,6 +71,44 @@ vImage_Error vImageBoxConvolve_ARGB8888(const vImage_Buffer *src, const vImage_B
   free(sum);
   return kvImageNoError;
 }
+// A tent of 2n - 1 is a box of n twice. `line` has w + 2n - 2 numbers, and the first w of them become the sums.
+static void tentLine(uint64_t *line, long w, long n) {
+  for (long count = w + n - 1; count >= w; count -= n - 1) {
+    uint64_t sum = 0;
+    for (long j = 0; j < n; j++) sum += line[j];
+    for (long i = 0; i < count; i++) {
+      uint64_t first = line[i];
+      line[i] = sum;
+      if (i + 1 < count) sum += line[i + n] - first;
+    }
+    if (n == 1) break;
+  }
+}
+vImage_Error vImageTentConvolve_ARGB8888(const vImage_Buffer *src, const vImage_Buffer *dst, void *temp, vImagePixelCount x0, vImagePixelCount y0, uint32_t kh, uint32_t kw, const Pixel_8888 background, vImage_Flags flags) {
+  if (flags & kvImageGetTempBufferSize) return 0;
+  if (!src || !dst || !src->data || !dst->data) return kvImageNullPointerArgument;
+  if (!(kh & 1) || !(kw & 1)) return kvImageInvalidKernelSize;
+  if (x0 + dst->width > src->width || y0 + dst->height > src->height) return kvImageRoiLargerThanInputBuffer;
+  long w = dst->width, h = dst->height, a = (kw + 1) / 2, b = (kh + 1) / 2, tall = h + 2 * b - 2;
+  uint64_t *rows = malloc(tall * w * 4 * sizeof *rows), *line = malloc((MAX(w + 2 * a, tall) + 1) * sizeof *line), area = (uint64_t)a * a * b * b;
+  if (!rows || !line) { free(rows); free(line); return kvImageMemoryAllocationError; }
+  for (long y = 0; y < tall; y++) {
+    const uint8_t *in = ROW(src, clamp((long)y0 + y - b + 1, 0, (long)src->height - 1));
+    for (int k = 0; k < 4; k++) {
+      for (long x = 0; x < w + 2 * a - 2; x++) line[x] = in[clamp((long)x0 + x - a + 1, 0, (long)src->width - 1) * 4 + k];
+      tentLine(line, w, a);
+      for (long x = 0; x < w; x++) rows[(y * w + x) * 4 + k] = line[x];
+    }
+  }
+  for (long i = 0; i < w * 4; i++) {
+    for (long y = 0; y < tall; y++) line[y] = rows[y * w * 4 + i];
+    tentLine(line, h, b);
+    for (long y = 0; y < h; y++) ((uint8_t *)ROW(dst, y))[i] = (uint8_t)((line[y] + area / 2) / area);
+  }
+  free(rows);
+  free(line);
+  return kvImageNoError;
+}
 vImage_Error vImageMatrixMultiply_ARGB8888(const vImage_Buffer *src, const vImage_Buffer *dst, const int16_t m[16], int32_t divisor, const int16_t *pre, const int32_t *post, vImage_Flags flags) {
   if (!src || !dst || !src->data || !dst->data || !m) return kvImageNullPointerArgument;
   if (!divisor) return kvImageInvalidParameter;

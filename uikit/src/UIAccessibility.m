@@ -69,7 +69,8 @@ NOTE(ButtonShapesEnabledStatusDidChange)
 NOTE(AnnouncementDidFinish)
 NOTE(ElementFocused)
 NSString *const UIAccessibilityFocusedElementKey = @"UIAccessibilityFocusedElementKey", *const UIAccessibilityUnfocusedElementKey = @"UIAccessibilityUnfocusedElementKey",
-    *const UIAccessibilityAssistiveTechnologyKey = @"UIAccessibilityAssistiveTechnologyKey";
+    *const UIAccessibilityAssistiveTechnologyKey = @"UIAccessibilityAssistiveTechnologyKey",
+    *const UIAccessibilityAnnouncementKeyStringValue = @"UIAccessibilityAnnouncementKeyStringValue", *const UIAccessibilityAnnouncementKeyWasSuccessful = @"UIAccessibilityAnnouncementKeyWasSuccessful";
 
 void SIMHostSetAccessibility(NSString *names) {
   (void)IsOn(0);  // reads the environment first, so that it can't come later and win
