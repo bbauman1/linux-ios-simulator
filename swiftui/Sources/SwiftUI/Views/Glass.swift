@@ -658,7 +658,9 @@ struct GlassSegments: View {
             choose(end)
         })
         .frame(height: isGlass ? 48 : 32)
-        .background { if isGlass { Color.clear.glassEffect(.regular, in: Capsule()) } }
+        .trait { $0.holdsBarButtons = isGlass }  // the bar leaves 4 points beside it, too
+        // In a container of its own, or the glass of a bar at the bottom takes it in. Apple draws one on the other.
+        .background { if isGlass { GlassEffectContainer { Color.clear.glassEffect(.regular, in: Capsule()) } } }
         // It is drawn a point higher than the room it takes.
         .padding(.bottom, isGlass ? 0 : -1)
     }
@@ -674,6 +676,11 @@ struct GlassSegments: View {
 /// Measured on tab-drag-light.mp4 of test-apps/06-store-uikit; UITabBarController.m in uikit does the same.
 struct GlassTabBar: View {
     let labels: [TabItemKey.Item], current: Int, edge: TabBarEdge, select: @MainActor (Int) -> Void
+    /// The app chose light or dark for the bar with `toolbarColorScheme`. Then the selected tab is white or black too, measured on iOS 27.2
+    /// without a tint. With one of the app's own it keeps that, which is a guess.
+    var hasScheme = false
+    @Environment(\.tint) private var tint
+    private var chosen: AnyShapeStyle { hasScheme && tint == nil ? AnyShapeStyle(Color.primary) : AnyShapeStyle(TintShapeStyle()) }
     @Environment(\.tabBarMinimizeBehavior) private var minimizeBehavior
     @Environment(\.tabAccessory) private var accessory
     @Environment(\.editing) private var editing
@@ -823,7 +830,7 @@ struct GlassTabBar: View {
         if labels.indices.contains(index) {
             TabLabel(content: labels[index].label, iconOnly: true).environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly)).fontWeight(isSelected ? .semibold : nil)
                 .blur(radius: isSmall ? 0 : 8).opacity(isSmall ? 1 : 0)
-                .glassBlend(isEnabled: isSelected).foregroundStyle(isSelected ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
+                .glassBlend(isEnabled: isSelected).foregroundStyle(isSelected ? chosen : AnyShapeStyle(Color.primary))
                 .frame(width: Self.small, height: Self.small).contentShape(Circle())
                 .buttonBehavior(action)
                 .modifier(OptionalGlass(isEnabled: hasGlass))
@@ -833,7 +840,7 @@ struct GlassTabBar: View {
     private func nearest(_ x: CGFloat, _ pitch: CGFloat, _ count: Int) -> Int { min(max(Int((x / pitch).rounded()), 0), max(count - 1, 0)) }
     private func tab(_ item: TabItemKey.Item, _ pitch: CGFloat, isSmall: Bool, isSelected: Bool = false) -> some View {
         TabLabel(content: item.label).fontWeight(isSelected ? .semibold : nil).blur(radius: isSmall ? 8 : 0).glassBlend(isEnabled: isSelected)
-            .foregroundStyle(isSelected ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
+            .foregroundStyle(isSelected ? chosen : AnyShapeStyle(Color.primary))
             .frame(width: pitch, height: Self.height, alignment: .top)
             .overlay(alignment: .top) { if let badge = item.badge { TabBadge(label: badge).offset(x: 20, y: 6 + 1 / 3) } }
     }
