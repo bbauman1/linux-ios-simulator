@@ -459,6 +459,21 @@ public final class Planner {
                 output.interface.append(copy)
                 swiftHeader = copy
             }
+            // The headers of a finished library's stand-in may name what its Swift half declares, so for others its module has both, as
+            // Apple's frameworks do. The Swift half itself is compiled against the headers alone.
+            if let header = result.header, target.package != nil, !key.host, !headers.exported.isEmpty,
+               let at = output.clangFlags.firstIndex(where: { $0.hasPrefix("-fmodule-map-file=") }) {
+                let plain = String(output.clangFlags[at].dropFirst("-fmodule-map-file=".count)), folder = plain.deletingLastPathComponent
+                // In a folder of its own: the compiler also reads the map that lies beside the headers, and the two would clash.
+                let whole = layout.intermediates.appending(path: "Whole")
+                let map = try write((readText(plain) ?? "") + "\nmodule \(target.moduleName).Swift {\n  header \"\(header)\"\n  requires objc\n  export *\n}\n",
+                                    whole.appending(path: "module.modulemap"))
+                for name in try FileManager.default.contentsOfDirectory(atPath: folder) where name != "module.modulemap" && !Files.exists(whole.appending(path: name)) {
+                    try FileManager.default.createSymbolicLink(atPath: whole.appending(path: name), withDestinationPath: folder.appending(path: name))
+                }
+                output.clangFlags = ["-I" + whole, "-fmodule-map-file=" + map]
+                output.interface.append(header)
+            }
             if let header = result.header, target.package != nil, !key.host, clang.isEmpty {
                 let map = try write("module \(target.moduleName) {\n  header \"\(header)\"\n  requires objc\n  export *\n}\n",
                                     layout.intermediates.appending(path: "swift.modulemap"))

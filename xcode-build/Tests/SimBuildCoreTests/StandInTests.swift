@@ -216,6 +216,21 @@ final class StandInTests: XCTestCase {
         XCTAssertFalse(library.hasSwift)
     }
 
+    /// A framework whose own header says nothing: with a file of Objective-C, other targets still find its module and its Swift classes.
+    func testFrameworkOfSwiftWithAnEmptyHeader() throws {
+        let folder = NSTemporaryDirectory().appending(path: "stand-in-swift-\(getpid())"), root = folder.appending(path: "Kit.xcframework/ios-arm64_x86_64-simulator/Kit.framework")
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try Files.writeIfChanged("framework module Kit { umbrella header \"Kit.h\" }", to: root.appending(path: "Modules/module.modulemap"))
+        try Files.writeIfChanged("// Nothing\n", to: root.appending(path: "Headers/Kit.h"))
+        try Files.writeIfChanged("import Swift\npublic func one() -> Swift.Int\n", to: root.appending(path: "Modules/Kit.swiftmodule/x86_64-apple-ios-simulator.swiftinterface"))
+        let library = try XCTUnwrap(StandIn(xcframework: folder.appending(path: "Kit.xcframework")))
+        try library.write(to: folder.appending(path: "out"))
+        XCTAssertTrue(library.hasSwift && library.headers != nil)
+        let files = try FileManager.default.contentsOfDirectory(atPath: folder.appending(path: "out"))
+        XCTAssertEqual(files.filter { $0.hasSuffix(".m") }.count, 1, "\(files)")
+        XCTAssertTrue(files.contains("Kit.swift") && files.contains("include"), "\(files)")
+    }
+
     /// Ogg's headers ask for a file that Apple's copies don't have, and Linux has the library itself.
     func testOpenLibraryAsFramework() throws {
         let folder = NSTemporaryDirectory().appending(path: "stand-in-ogg-\(getpid())"), root = folder.appending(path: "ogg.xcframework/ios-arm64_x86_64-simulator/ogg.framework")

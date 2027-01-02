@@ -62,6 +62,8 @@ public struct StandIn {
         if let interface, let text = readText(interfaces.appending(path: interface)) {
             files[module + ".swift"] = SwiftInterface.sources(from: text, module: module, hasHeaders: headers != nil, superclasses: superclasses, demands: demands, extra: metal)
             hasSwift = true
+            // A package target with only Swift in it has no module of C headers, but the library's Swift half shows them.
+            if headers != nil, !files.keys.contains(where: { $0.hasSuffix(".m") }) { files["\(module)-empty.m"] = "" }
         }
         if files.isEmpty { return nil }
     }
