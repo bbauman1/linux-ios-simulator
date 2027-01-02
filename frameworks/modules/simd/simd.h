@@ -162,7 +162,7 @@ typedef struct { simd_double4 columns[4]; } simd_double4x4;
 typedef simd_double4x4 matrix_double4x4;
 typedef struct { simd_double4 vector; } simd_quatd;
 
-#ifndef __swift__
+#if !defined(__swift__) || defined(GNUSTEP)  // Swift needs them only next to Objective-C.
 #include "functions.h"
 #endif
 #endif

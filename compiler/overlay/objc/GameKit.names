@@ -1,0 +1,348 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+GKAccessPoint
+ isActive active
+ isVisible visible
+ trigger(achievementID:handler:) triggerAccessPointWithAchievementID:handler:
+ trigger(handler:) triggerAccessPointWithHandler:
+ trigger(leaderboardID:playerScope:timeScope:handler:) triggerAccessPointWithLeaderboardID:playerScope:timeScope:handler:
+ trigger(leaderboardSetID:handler:) triggerAccessPointWithLeaderboardSetID:handler:
+ trigger(player:handler:) triggerAccessPointWithPlayer:handler:
+ trigger(state:handler:) triggerAccessPointWithState:handler:
+GKAchievement
+ init(identifier:) initWithIdentifier:
+ init(identifier:player:) initWithIdentifier:player:
+ isCompleted completed
+ loadAchievements(completionHandler:) loadAchievementsWithCompletionHandler:
+ report(_:withCompletionHandler:) reportAchievements:withCompletionHandler:
+ resetAchievements(completionHandler:) resetAchievementsWithCompletionHandler:
+GKAchievementDescription
+ isHidden hidden
+ isReplayable replayable
+ loadAchievementDescriptions(completionHandler:) loadAchievementDescriptionsWithCompletionHandler:
+ loadImage(completionHandler:) loadImageWithCompletionHandler:
+GKAchievementViewControllerDelegate
+ achievementViewControllerDidFinish(_:) achievementViewControllerDidFinish:
+GKChallenge
+ loadReceivedChallenges(completionHandler:) loadReceivedChallengesWithCompletionHandler:
+GKChallengeDefinition
+ hasActiveChallenges(completionHandler:) hasActiveChallengesWithCompletionHandler:
+ loadChallengeDefinitions(completionHandler:) loadChallengeDefinitionsWithCompletionHandler:
+ loadImage(completionHandler:) loadImageWithCompletionHandler:
+GKChallengeEventHandlerDelegate
+ localPlayerDidComplete(_:) localPlayerDidCompleteChallenge:
+ localPlayerDidReceive(_:) localPlayerDidReceiveChallenge:
+ localPlayerDidSelect(_:) localPlayerDidSelectChallenge:
+ remotePlayerDidComplete(_:) remotePlayerDidCompleteChallenge:
+ shouldShowBanner(forLocallyCompletedChallenge:) shouldShowBannerForLocallyCompletedChallenge:
+ shouldShowBanner(forLocallyReceivedChallenge:) shouldShowBannerForLocallyReceivedChallenge:
+ shouldShowBanner(forRemotelyCompletedChallenge:) shouldShowBannerForRemotelyCompletedChallenge:
+GKChallengeListener
+ player(_:didComplete:issuedByFriend:) player:didCompleteChallenge:issuedByFriend:
+ player(_:didReceive:) player:didReceiveChallenge:
+ player(_:issuedChallengeWasCompleted:byFriend:) player:issuedChallengeWasCompleted:byFriend:
+ player(_:wantsToPlay:) player:wantsToPlayChallenge:
+GKChallengesViewControllerDelegate
+ challengesViewControllerDidFinish(_:) challengesViewControllerDidFinish:
+GKCloudPlayer
+ getCurrentSignedInPlayer(forContainer:completionHandler:) getCurrentSignedInPlayerForContainer:completionHandler:
+GKDialogController
+ dismiss(_:) dismiss:
+ shared() sharedDialogController
+GKFriendRequestComposeViewController
+ addRecipientPlayers(_:) addRecipientPlayers:
+ addRecipients(withEmailAddresses:) addRecipientsWithEmailAddresses:
+ addRecipients(withPlayerIDs:) addRecipientsWithPlayerIDs:
+ setMessage(_:) setMessage:
+GKFriendRequestComposeViewControllerDelegate
+ friendRequestComposeViewControllerDidFinish(_:) friendRequestComposeViewControllerDidFinish:
+GKGameActivity
+ checkPendingGameActivityExistence(completionHandler:) checkPendingGameActivityExistenceWithCompletionHandler:
+ findMatch(completionHandler:) findMatchWithCompletionHandler:
+ findPlayersForHostedMatch(completionHandler:) findPlayersForHostedMatchWithCompletionHandler:
+ init(definition:) initWithDefinition:
+ isValidPartyCode(_:) isValidPartyCode:
+ progress(on:) getProgressOnAchievement:
+ removeAchievements(_:) removeAchievements:
+ removeScores(from:) removeScoresFromLeaderboards:
+ score(on:) getScoreOnLeaderboard:
+ setAchievementCompleted(_:) setAchievementCompleted:
+ setProgress(on:to:) setProgressOnAchievement:toPercentComplete:
+ setScore(on:to:) setScoreOnLeaderboard:toScore:
+ setScore(on:to:context:) setScoreOnLeaderboard:toScore:context:
+ start(definition:) startWithDefinition:error:
+ start(definition:partyCode:) startWithDefinition:partyCode:error:
+GKGameActivityDefinition
+ loadAchievementDescriptions(completionHandler:) loadAchievementDescriptionsWithCompletionHandler:
+ loadGameActivityDefinitions(IDs:completionHandler:) loadGameActivityDefinitionsWithIDs:completionHandler:
+ loadGameActivityDefinitions(completionHandler:) loadGameActivityDefinitionsWithCompletionHandler:
+ loadImage(completionHandler:) loadImageWithCompletionHandler:
+ loadLeaderboards(completionHandler:) loadLeaderboardsWithCompletionHandler:
+GKGameActivityListener
+ player(_:wantsToPlay:completionHandler:) player:wantsToPlayGameActivity:completionHandler:
+GKGameCenterControllerDelegate
+ gameCenterViewControllerDidFinish(_:) gameCenterViewControllerDidFinish:
+GKGameCenterViewController
+ init(achievementID:) initWithAchievementID:
+ init(leaderboard:playerScope:) initWithLeaderboard:playerScope:
+ init(leaderboardID:playerScope:timeScope:) initWithLeaderboardID:playerScope:timeScope:
+ init(leaderboardSetID:) initWithLeaderboardSetID:
+ init(player:) initWithPlayer:
+ init(state:) initWithState:
+GKGameSession
+ add(listener:) addEventListener:
+ clearBadge(for:completionHandler:) clearBadgeForPlayers:completionHandler:
+ createSession(inContainer:withTitle:maxConnectedPlayers:completionHandler:) createSessionInContainer:withTitle:maxConnectedPlayers:completionHandler:
+ getShareURL(completionHandler:) getShareURLWithCompletionHandler:
+ load(withIdentifier:completionHandler:) loadSessionWithIdentifier:completionHandler:
+ loadData(completionHandler:) loadDataWithCompletionHandler:
+ loadSessions(inContainer:completionHandler:) loadSessionsInContainer:completionHandler:
+ players(with:) playersWithConnectionState:
+ remove(listener:) removeEventListener:
+ remove(withIdentifier:completionHandler:) removeSessionWithIdentifier:completionHandler:
+ save(_:completionHandler:) saveData:completionHandler:
+ send(_:with:completionHandler:) sendData:withTransportType:completionHandler:
+ sendMessage(withLocalizedFormatKey:arguments:data:to:badgePlayers:completionHandler:) sendMessageWithLocalizedFormatKey:arguments:data:toPlayers:badgePlayers:completionHandler:
+ setConnectionState(_:completionHandler:) setConnectionState:completionHandler:
+GKGameSessionEventListener
+ session(_:didAdd:) session:didAddPlayer:
+ session(_:didReceive:from:) session:didReceiveData:fromPlayer:
+ session(_:didReceiveMessage:with:from:) session:didReceiveMessage:withData:fromPlayer:
+ session(_:didRemove:) session:didRemovePlayer:
+ session(_:player:didChange:) session:player:didChangeConnectionState:
+ session(_:player:didSave:) session:player:didSaveData:
+GKGameSessionSharingViewController
+ init(session:) initWithSession:
+GKGameSessionSharingViewControllerDelegate
+ sharingViewController(_:didFinishWithError:) sharingViewController:didFinishWithError:
+GKInvite
+ isHosted hosted
+GKInviteEventListener
+ player(_:didAccept:) player:didAcceptInvite:
+ player(_:didRequestMatchWithRecipients:) player:didRequestMatchWithRecipients:
+GKLeaderboard
+ init(players:) initWithPlayers:
+ isLoading loading
+ loadEntries(for:timeScope:completionHandler:) loadEntriesForPlayers:timeScope:completionHandler:
+ loadEntries(for:timeScope:range:completionHandler:) loadEntriesForPlayerScope:timeScope:range:completionHandler:
+ loadImage(completionHandler:) loadImageWithCompletionHandler:
+ loadLeaderboards(IDs:completionHandler:) loadLeaderboardsWithIDs:completionHandler:
+ loadLeaderboards(completionHandler:) loadLeaderboardsWithCompletionHandler:
+ loadPreviousOccurrence(completionHandler:) loadPreviousOccurrenceWithCompletionHandler:
+ loadScores(completionHandler:) loadScoresWithCompletionHandler:
+ submitScore(_:context:player:completionHandler:) submitScore:context:player:completionHandler:
+ submitScore(_:context:player:leaderboardIDs:completionHandler:) submitScore:context:player:leaderboardIDs:completionHandler:
+GKLeaderboardSet
+ loadImage(completionHandler:) loadImageWithCompletionHandler:
+ loadLeaderboardSets(completionHandler:) loadLeaderboardSetsWithCompletionHandler:
+ loadLeaderboards(handler:) loadLeaderboardsWithHandler:
+GKLeaderboardViewControllerDelegate
+ leaderboardViewControllerDidFinish(_:) leaderboardViewControllerDidFinish:
+GKLocalPlayer
+ authenticate(completionHandler:) authenticateWithCompletionHandler:
+ deleteSavedGames(withName:completionHandler:) deleteSavedGamesWithName:completionHandler:
+ fetchItems(forIdentityVerificationSignature:) fetchItemsForIdentityVerificationSignature:
+ fetchSavedGames(completionHandler:) fetchSavedGamesWithCompletionHandler:
+ generateIdentityVerificationSignature(completionHandler:) generateIdentityVerificationSignatureWithCompletionHandler:
+ isAuthenticated authenticated
+ isMultiplayerGamingRestricted multiplayerGamingRestricted
+ isPersonalizedCommunicationRestricted personalizedCommunicationRestricted
+ isUnderage underage
+ loadChallengableFriends(completionHandler:) loadChallengableFriendsWithCompletionHandler:
+ loadDefaultLeaderboardIdentifier(completionHandler:) loadDefaultLeaderboardIdentifierWithCompletionHandler:
+ loadFriendPlayers(completionHandler:) loadFriendPlayersWithCompletionHandler:
+ loadFriends(_:) loadFriends:
+ loadFriends(identifiedBy:completionHandler:) loadFriendsWithIdentifiers:completionHandler:
+ loadFriendsAuthorizationStatus(_:) loadFriendsAuthorizationStatus:
+ loadRecentPlayers(completionHandler:) loadRecentPlayersWithCompletionHandler:
+ local localPlayer
+ presentFriendRequestCreator(from:) presentFriendRequestCreatorFromViewController:error:
+ register(_:) registerListener:
+ resolveConflictingSavedGames(_:with:completionHandler:) resolveConflictingSavedGames:withData:completionHandler:
+ saveGameData(_:withName:completionHandler:) saveGameData:withName:completionHandler:
+ setDefaultLeaderboardIdentifier(_:completionHandler:) setDefaultLeaderboardIdentifier:completionHandler:
+ unregisterListener(_:) unregisterListener:
+GKMatch
+ chooseBestHostPlayer(completionHandler:) chooseBestHostPlayerWithCompletionHandler:
+ chooseBestHostingPlayer(completionHandler:) chooseBestHostingPlayerWithCompletionHandler:
+ rematch(completionHandler:) rematchWithCompletionHandler:
+ send(_:to:dataMode:) sendData:toPlayers:dataMode:error:
+ send(_:toPlayers:with:) sendData:toPlayers:withDataMode:error:
+ sendData(toAllPlayers:with:) sendDataToAllPlayers:withDataMode:error:
+ voiceChat(withName:) voiceChatWithName:
+GKMatchDelegate
+ match(_:didFailWithError:) match:didFailWithError:
+ match(_:didReceive:forRecipient:fromRemotePlayer:) match:didReceiveData:forRecipient:fromRemotePlayer:
+ match(_:didReceive:fromPlayer:) match:didReceiveData:fromPlayer:
+ match(_:didReceive:fromRemotePlayer:) match:didReceiveData:fromRemotePlayer:
+ match(_:player:didChange:) match:player:didChangeConnectionState:
+ match(_:player:didChange:)#String match:player:didChangeState:
+ match(_:shouldReinviteDisconnectedPlayer:) match:shouldReinviteDisconnectedPlayer:
+ match(_:shouldReinvitePlayer:) match:shouldReinvitePlayer:
+GKMatchRequest
+ maxPlayersAllowedForMatch(of:) maxPlayersAllowedForMatchOfType:
+GKMatchmaker
+ addPlayers(to:matchRequest:completionHandler:) addPlayersToMatch:matchRequest:completionHandler:
+ cancelInvite(toPlayer:) cancelInviteToPlayer:
+ cancelPendingInvite(to:) cancelPendingInviteToPlayer:
+ findMatch(for:withCompletionHandler:) findMatchForRequest:withCompletionHandler:
+ findMatchedPlayers(_:withCompletionHandler:) findMatchedPlayers:withCompletionHandler:
+ findPlayers(forHostedMatchRequest:withCompletionHandler:) findPlayersForHostedMatchRequest:withCompletionHandler:
+ findPlayers(forHostedRequest:withCompletionHandler:) findPlayersForHostedRequest:withCompletionHandler:
+ finishMatchmaking(for:) finishMatchmakingForMatch:
+ match(for:completionHandler:) matchForInvite:completionHandler:
+ queryActivity(completionHandler:) queryActivityWithCompletionHandler:
+ queryPlayerGroupActivity(_:withCompletionHandler:) queryPlayerGroupActivity:withCompletionHandler:
+ queryQueueActivity(_:withCompletionHandler:) queryQueueActivity:withCompletionHandler:
+ shared() sharedMatchmaker
+ startBrowsingForNearbyPlayers(handler:) startBrowsingForNearbyPlayersWithHandler:
+ startBrowsingForNearbyPlayers(reachableHandler:) startBrowsingForNearbyPlayersWithReachableHandler:
+ startGroupActivity(playerHandler:) startGroupActivityWithPlayerHandler:
+GKMatchmakerViewController
+ addPlayers(to:) addPlayersToMatch:
+ init(invite:) initWithInvite:
+ init(matchRequest:) initWithMatchRequest:
+ isHosted hosted
+ setHostedPlayer(_:connected:) setHostedPlayer:connected:
+ setHostedPlayer(_:didConnect:) setHostedPlayer:didConnect:
+ setHostedPlayerReady(_:) setHostedPlayerReady:
+GKMatchmakerViewControllerDelegate
+ matchmakerViewController(_:didFailWithError:) matchmakerViewController:didFailWithError:
+ matchmakerViewController(_:didFind:) matchmakerViewController:didFindMatch:
+ matchmakerViewController(_:didFindHostedPlayers:) matchmakerViewController:didFindHostedPlayers:
+ matchmakerViewController(_:didFindPlayers:) matchmakerViewController:didFindPlayers:
+ matchmakerViewController(_:didReceiveAcceptFromHostedPlayer:) matchmakerViewController:didReceiveAcceptFromHostedPlayer:
+ matchmakerViewController(_:getMatchPropertiesForRecipient:withCompletionHandler:) matchmakerViewController:getMatchPropertiesForRecipient:withCompletionHandler:
+ matchmakerViewController(_:hostedPlayerDidAccept:) matchmakerViewController:hostedPlayerDidAccept:
+ matchmakerViewControllerWasCancelled(_:) matchmakerViewControllerWasCancelled:
+GKNotificationBanner
+ show(withTitle:message:completionHandler:) showBannerWithTitle:message:completionHandler:
+ show(withTitle:message:duration:completionHandler:) showBannerWithTitle:message:duration:completionHandler:
+GKPeerPickerController
+ isVisible visible
+GKPeerPickerControllerDelegate
+ peerPickerController(_:didConnectPeer:to:) peerPickerController:didConnectPeer:toSession:
+ peerPickerController(_:didSelect:) peerPickerController:didSelectConnectionType:
+ peerPickerController(_:sessionFor:) peerPickerController:sessionForConnectionType:
+ peerPickerControllerDidCancel(_:) peerPickerControllerDidCancel:
+GKPlayer
+ anonymousGuestPlayer(withIdentifier:) anonymousGuestPlayerWithIdentifier:
+ loadPhoto(for:withCompletionHandler:) loadPhotoForSize:withCompletionHandler:
+ loadPlayers(forIdentifiers:withCompletionHandler:) loadPlayersForIdentifiers:withCompletionHandler:
+GKSavedGame
+ loadData(completionHandler:) loadDataWithCompletionHandler:
+GKSavedGameListener
+ player(_:didModifySavedGame:) player:didModifySavedGame:
+ player(_:hasConflictingSavedGames:) player:hasConflictingSavedGames:
+GKScore
+ init(leaderboardIdentifier:) initWithLeaderboardIdentifier:
+ init(leaderboardIdentifier:player:) initWithLeaderboardIdentifier:player:
+ report(_:withCompletionHandler:) reportScores:withCompletionHandler:
+ report(completionHandler:) reportScoreWithCompletionHandler:
+GKSession
+ acceptConnection(fromPeer:) acceptConnectionFromPeer:error:
+ cancelConnect(toPeer:) cancelConnectToPeer:
+ connect(toPeer:withTimeout:) connectToPeer:withTimeout:
+ denyConnection(fromPeer:) denyConnectionFromPeer:
+ disconnectPeer(fromAllPeers:) disconnectPeerFromAllPeers:
+ displayName(forPeer:) displayNameForPeer:
+ init(sessionID:displayName:sessionMode:) initWithSessionID:displayName:sessionMode:
+ isAvailable available
+ peers(with:) peersWithConnectionState:
+ send(_:toPeers:with:) sendData:toPeers:withDataMode:error:
+ sendData(toAllPeers:with:) sendDataToAllPeers:withDataMode:error:
+ setDataReceiveHandler(_:withContext:) setDataReceiveHandler:withContext:
+GKSessionDelegate
+ session(_:connectionWithPeerFailed:withError:) session:connectionWithPeerFailed:withError:
+ session(_:didFailWithError:) session:didFailWithError:
+ session(_:didReceiveConnectionRequestFromPeer:) session:didReceiveConnectionRequestFromPeer:
+ session(_:peer:didChange:) session:peer:didChangeState:
+GKTurnBasedEventHandler
+ shared() sharedTurnBasedEventHandler
+GKTurnBasedEventHandlerDelegate
+ handleInvite(fromGameCenter:) handleInviteFromGameCenter:
+ handleMatchEnded(_:) handleMatchEnded:
+ handleTurnEvent(for:) handleTurnEventForMatch:
+ handleTurnEvent(for:didBecomeActive:) handleTurnEventForMatch:didBecomeActive:
+GKTurnBasedEventListener
+ player(_:didRequestMatchWithOtherPlayers:) player:didRequestMatchWithOtherPlayers:
+ player(_:matchEnded:) player:matchEnded:
+ player(_:receivedExchangeCancellation:for:) player:receivedExchangeCancellation:forMatch:
+ player(_:receivedExchangeReplies:forCompletedExchange:for:) player:receivedExchangeReplies:forCompletedExchange:forMatch:
+ player(_:receivedExchangeRequest:for:) player:receivedExchangeRequest:forMatch:
+ player(_:receivedTurnEventFor:didBecomeActive:) player:receivedTurnEventForMatch:didBecomeActive:
+ player(_:wantsToQuitMatch:) player:wantsToQuitMatch:
+GKTurnBasedExchange
+ cancel(withLocalizableMessageKey:arguments:completionHandler:) cancelWithLocalizableMessageKey:arguments:completionHandler:
+ reply(withLocalizableMessageKey:arguments:data:completionHandler:) replyWithLocalizableMessageKey:arguments:data:completionHandler:
+GKTurnBasedMatch
+ acceptInvite(completionHandler:) acceptInviteWithCompletionHandler:
+ declineInvite(completionHandler:) declineInviteWithCompletionHandler:
+ endMatchInTurn(withMatch:completionHandler:) endMatchInTurnWithMatchData:completionHandler:
+ endMatchInTurn(withMatch:leaderboardScores:achievements:completionHandler:) endMatchInTurnWithMatchData:leaderboardScores:achievements:completionHandler:
+ endMatchInTurn(withMatch:scores:achievements:completionHandler:) endMatchInTurnWithMatchData:scores:achievements:completionHandler:
+ endTurn(withNextParticipant:match:completionHandler:) endTurnWithNextParticipant:matchData:completionHandler:
+ endTurn(withNextParticipants:turnTimeout:match:completionHandler:) endTurnWithNextParticipants:turnTimeout:matchData:completionHandler:
+ find(for:withCompletionHandler:) findMatchForRequest:withCompletionHandler:
+ load(withID:withCompletionHandler:) loadMatchWithID:withCompletionHandler:
+ loadMatchData(completionHandler:) loadMatchDataWithCompletionHandler:
+ loadMatches(completionHandler:) loadMatchesWithCompletionHandler:
+ participantQuitInTurn(with:nextParticipant:match:completionHandler:) participantQuitInTurnWithOutcome:nextParticipant:matchData:completionHandler:
+ participantQuitInTurn(with:nextParticipants:turnTimeout:match:completionHandler:) participantQuitInTurnWithOutcome:nextParticipants:turnTimeout:matchData:completionHandler:
+ participantQuitOutOfTurn(with:withCompletionHandler:) participantQuitOutOfTurnWithOutcome:withCompletionHandler:
+ rematch(completionHandler:) rematchWithCompletionHandler:
+ remove(completionHandler:) removeWithCompletionHandler:
+ saveCurrentTurn(withMatch:completionHandler:) saveCurrentTurnWithMatchData:completionHandler:
+ saveMergedMatch(_:withResolvedExchanges:completionHandler:) saveMergedMatchData:withResolvedExchanges:completionHandler:
+ sendExchange(to:data:localizableMessageKey:arguments:timeout:completionHandler:) sendExchangeToParticipants:data:localizableMessageKey:arguments:timeout:completionHandler:
+ sendReminder(to:localizableMessageKey:arguments:completionHandler:) sendReminderToParticipants:localizableMessageKey:arguments:completionHandler:
+ setLocalizableMessageWithKey(_:arguments:) setLocalizableMessageWithKey:arguments:
+GKTurnBasedMatchmakerViewController
+ init(matchRequest:) initWithMatchRequest:
+GKTurnBasedMatchmakerViewControllerDelegate
+ turnBasedMatchmakerViewController(_:didFailWithError:) turnBasedMatchmakerViewController:didFailWithError:
+ turnBasedMatchmakerViewController(_:didFind:) turnBasedMatchmakerViewController:didFindMatch:
+ turnBasedMatchmakerViewController(_:playerQuitFor:) turnBasedMatchmakerViewController:playerQuitForMatch:
+ turnBasedMatchmakerViewControllerWasCancelled(_:) turnBasedMatchmakerViewControllerWasCancelled:
+GKVoiceChat
+ isActive active
+ setMute(_:forPlayer:) setMute:forPlayer:
+ setPlayer(_:muted:) setPlayer:muted:
+GKVoiceChatClient
+ voiceChatService(_:didNotStartWithParticipantID:error:) voiceChatService:didNotStartWithParticipantID:error:
+ voiceChatService(_:didReceiveInvitationFromParticipantID:callID:) voiceChatService:didReceiveInvitationFromParticipantID:callID:
+ voiceChatService(_:didStartWithParticipantID:) voiceChatService:didStartWithParticipantID:
+ voiceChatService(_:didStopWithParticipantID:error:) voiceChatService:didStopWithParticipantID:error:
+ voiceChatService(_:send:toParticipantID:) voiceChatService:sendData:toParticipantID:
+ voiceChatService(_:sendRealTime:toParticipantID:) voiceChatService:sendRealTimeData:toParticipantID:
+GKVoiceChatService
+ default() defaultVoiceChatService
+ acceptCallID(_:) acceptCallID:error:
+ denyCallID(_:) denyCallID:
+ isInputMeteringEnabled inputMeteringEnabled
+ isMicrophoneMuted microphoneMuted
+ isOutputMeteringEnabled outputMeteringEnabled
+ receivedData(_:fromParticipantID:) receivedData:fromParticipantID:
+ receivedRealTime(_:fromParticipantID:) receivedRealTimeData:fromParticipantID:
+ startVoiceChat(withParticipantID:) startVoiceChatWithParticipantID:error:
+ stopVoiceChat(withParticipantID:) stopVoiceChatWithParticipantID:
+GKMatchSendDataMode = GKMatch.SendDataMode
+ reliable GKMatchSendDataReliable
+ unreliable GKMatchSendDataUnreliable
+GKTurnBasedMatchStatus = GKTurnBasedMatch.Status
+GKTurnBasedMatchOutcome = GKTurnBasedMatch.Outcome
+GKTurnBasedParticipantStatus = GKTurnBasedParticipant.Status
+GKVoiceChatPlayerState = GKVoiceChat.PlayerState
+ connected GKVoiceChatPlayerConnected
+ connecting GKVoiceChatPlayerConnecting
+ disconnected GKVoiceChatPlayerDisconnected
+ silent GKVoiceChatPlayerSilent
+ speaking GKVoiceChatPlayerSpeaking
+GKPhotoSize = GKPlayer.PhotoSize
+GKLeaderboardPlayerScope = GKLeaderboard.PlayerScope
+GKLeaderboardTimeScope = GKLeaderboard.TimeScope
+GKLeaderboardType = GKLeaderboard.LeaderboardType
+GKAccessPointLocation = GKAccessPoint.Location
+GKGameActivityState = GKGameActivity.State
+_GKMatchRequestListener
+ player(_:didRequestMatchWithPlayers:) player:didRequestMatchWithPlayers:
+GKLeaderboardEntry = GKLeaderboard.Entry
