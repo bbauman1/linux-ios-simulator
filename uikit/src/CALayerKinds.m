@@ -4,7 +4,7 @@ CATextLayerTruncationMode const kCATruncationNone = @"none", kCATruncationStart 
 CATextLayerAlignmentMode const kCAAlignmentNatural = @"natural", kCAAlignmentLeft = @"left", kCAAlignmentRight = @"right", kCAAlignmentCenter = @"center", kCAAlignmentJustified = @"justified";
 CAScrollLayerScrollMode const kCAScrollNone = @"none", kCAScrollVertically = @"vertically", kCAScrollHorizontally = @"horizontally", kCAScrollBoth = @"both";
 
-@implementation CATextLayer
+@implementation CATextLayer { id _font; }
 @synthesize foregroundColor = _foregroundColor;
 - (instancetype)init {
   if ((self = [super init])) {
@@ -17,7 +17,8 @@ CAScrollLayerScrollMode const kCAScrollNone = @"none", kCAScrollVertically = @"v
 - (void)dealloc { CGColorRelease(_foregroundColor); }
 #define REDRAWS(type, name, set, kept) - (void)set:(type)v { name = kept; [self setNeedsDisplay]; }
 REDRAWS(id, _string, setString, [v copy])
-REDRAWS(id, _font, setFont, v)
+REDRAWS(const void *, _font, setFont, (__bridge id)v)
+- (const void *)font { return (__bridge const void *)_font; }
 REDRAWS(CGFloat, _fontSize, setFontSize, v)
 REDRAWS(BOOL, _wrapped, setWrapped, v)
 REDRAWS(NSString *, _truncationMode, setTruncationMode, [v copy])

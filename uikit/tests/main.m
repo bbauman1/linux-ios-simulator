@@ -10578,7 +10578,8 @@ static void TestLayerKinds(NSString *dir) {
   }
   CATextLayer *wrap = [CATextLayer layer];
   wrap.frame = CGRectMake(240, 60, 130, 110);
-  wrap.string = @"Several centred lines in bold"; wrap.font = [UIFont boldSystemFontOfSize:1]; wrap.fontSize = 20; wrap.wrapped = YES;
+  wrap.string = @"Several centred lines in bold"; wrap.font = (__bridge const void *)[UIFont boldSystemFontOfSize:1]; wrap.fontSize = 20; wrap.wrapped = YES;
+  CHECK([(__bridge UIFont *)wrap.font isKindOfClass:UIFont.class]);
   wrap.alignmentMode = kCAAlignmentCenter; wrap.foregroundColor = UIColor.redColor.CGColor;
   [root.layer addSublayer:wrap];
   CATextLayer *middle = [CATextLayer layer];

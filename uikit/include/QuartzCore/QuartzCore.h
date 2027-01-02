@@ -165,6 +165,7 @@ CG_EXTERN CAToneMapMode const CAToneMapModeIfSupported NS_SWIFT_NAME(CAToneMapMo
 - (void)layoutIfNeeded;
 - (void)layoutSublayers;
 - (void)setNeedsDisplay;
+- (void)setNeedsDisplayInRect:(CGRect)rect;
 - (BOOL)needsDisplay;
 - (void)displayIfNeeded;
 - (void)display;
@@ -223,7 +224,11 @@ CG_EXTERN CATextLayerAlignmentMode const kCAAlignmentJustified NS_SWIFT_NAME(CAT
 @interface CATextLayer : CALayer
 @property(nullable, nonatomic, copy) id string;
 /// A UIFont, a CGFont or the name of a font. Its size comes from `fontSize`.
+#ifdef __swift__
 @property(nullable, nonatomic, strong) id font;
+#else
+@property(nullable, nonatomic) const void *font;  // A CFTypeRef, which the layer keeps. Apps write (__bridge CFTypeRef).
+#endif
 @property(nonatomic) CGFloat fontSize;
 @property(nullable, nonatomic) CGColorRef foregroundColor;
 @property(nonatomic, getter=isWrapped) BOOL wrapped;

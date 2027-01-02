@@ -814,6 +814,7 @@ static BOOL gRestless;  // the last layout ended at its limit
   }
 }
 - (void)setNeedsDisplay { _needsDisplay = YES; }
+- (void)setNeedsDisplayInRect:(CGRect)r { [self setNeedsDisplay]; }
 - (BOOL)needsDisplay { return _needsDisplay; }
 - (void)displayIfNeeded {
   if (!_needsDisplay) return;
