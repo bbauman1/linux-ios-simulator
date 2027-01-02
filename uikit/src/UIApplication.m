@@ -187,7 +187,7 @@ NSNotificationName const UIWindowDidResignKeyNotification = @"UIWindowDidResignK
         case UITouchPhaseMoved: [t.view touchesMoved:set withEvent:e]; break;
         case UITouchPhaseEnded: [t.view touchesEnded:set withEvent:e]; break;
         case UITouchPhaseCancelled: [t.view touchesCancelled:set withEvent:e]; break;
-        case UITouchPhaseStationary: break;
+        default: break;
       }
     }
   }
