@@ -1,18 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 1000392,
-   "branch": "mixed-apps/languages",
-   "sha": "783e13d95b9e1407fb2cd067f58e10239da60815",
-   "title": "Language and time zones in a download, and Wikipedia builds again",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9NCt5DokaFiqXyzAAnyAAur)_\n\n\nTwo repairs for apps with Objective-C, found while opening Wikipedia, NetNewsWire and DuckDuckGo with the newest compiler package.\n\n- **Language and time zones in a download.** GNUstep Base looks for its tables in the folder that it was built for, which doesn't exist on other machines. The phone's language was then \"English\" instead of \"en\", and short names of time zones were missing. Wikipedia showed an empty home page and ended when search opened. UIKit now tells GNUstep where its library is as it loads.\n- **Wikipedia builds again.** tapsim leaves out module maps of packages that an app doesn't use. It now keeps those that the project's own headers or Swift code import (\"module 'CocoaLumberjack' not found\").\n\nChecked: uikit's tests (1254 checks, with a new one that runs the program with a GNUstep folder that doesn't exist), a new test for the module maps, and Wikipedia built from scratch with the published package: home page, search and an article work.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pqeRnmJr5ZHsVZWYP",
-   "since": 1798886952.6680136,
-   "hurry": false,
-   "ok": "783e13d95b9e1407fb2cd067f58e10239da60815",
-   "on": "37f709273633164337957b2df7c41108c976b7de",
-   "pull": 784
-  },
-  {
    "pr": 1000354,
    "branch": "compiler/interop",
    "sha": "41fee7ac72964468a879abd63fc0c52d5d34d64f",
@@ -372,7 +360,6 @@
  ],
  "failed": [],
  "landed": [
-  1000172,
   1000189,
   1000194,
   1000190,
@@ -571,7 +558,8 @@
   1000382,
   1000373,
   1000382,
-  1000386
+  1000386,
+  1000392
  ],
  "last": 1000400,
  "pulls": {
