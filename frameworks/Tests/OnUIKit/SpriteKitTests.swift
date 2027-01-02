@@ -90,6 +90,12 @@ final class Game: SKScene, SKPhysicsContactDelegate {
     same(loaded.size, CGSize(width: 320, height: 480), "size"); same(loaded.anchorPoint, CGPoint(x: 0.5, y: 0.5), "anchor"); same(loaded.scaleMode, .aspectFill, "scale mode")
     same(ship.position, CGPoint(x: 10, y: 20), "position"); same(ship.size, CGSize(width: 30, height: 40), "sprite size"); same(ship.zPosition, 3, "z")
     check(SKScene(fileNamed: "Missing") == nil && Game(fileNamed: "Small") != nil, "missing, and as a class of the app")
+    // As Xcode's first templates read a scene
+    let reader = NSKeyedUnarchiver(forReadingWith: try! Data(contentsOf: Bundle.main.url(forResource: "Small", withExtension: "sks")!))
+    reader.setClass(Game.self, forClassName: "SKScene")
+    let old = reader.decodeObject(forKey: "root") as? Game; reader.finishDecoding()
+    same(old?.childNode(withName: "ship")?.position, ship.position, "a scene from an unarchiver"); same(old?.size, loaded.size, "its size")
+    check(NSKeyedUnarchiver.unarchiveObject(withFile: Bundle.main.path(forResource: "Small", ofType: "sks")!) is SKScene, "under the name in the file")
 
     // Particles
     let sparks = SKEmitterNode(); sparks.particleBirthRate = 100; sparks.particleLifetime = 1; sparks.particleSpeed = 50; sparks.numParticlesToEmit = 10

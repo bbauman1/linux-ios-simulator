@@ -86,3 +86,12 @@ BOOL SIMGameCenterKinds(void) {
   GKLeaderboardViewController *board = [GKLeaderboardViewController new]; board.timeScope = GKLeaderboardTimeScopeAllTime;
   return board.timeScope == GKLeaderboardTimeScopeAllTime;
 }
+
+/// As Xcode's first template for games reads its scene
+BOOL SIMOldScene(NSString *path) {
+  NSData *data = [NSData dataWithContentsOfFile:path];
+  NSKeyedUnarchiver *reader = [[NSKeyedUnarchiver alloc] initForReadingWithData:data];
+  [reader setClass:GameScene.class forClassName:@"SKScene"];
+  SKScene *scene = [reader decodeObjectForKey:NSKeyedArchiveRootObjectKey]; [reader finishDecoding];
+  return [scene isKindOfClass:GameScene.class] && [scene childNodeWithName:@"ship"] && [[NSKeyedUnarchiver unarchiveObjectWithFile:path] isKindOfClass:SKScene.class];
+}

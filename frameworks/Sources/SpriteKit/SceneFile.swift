@@ -59,6 +59,31 @@ extension SceneArchive {
     return SKTexture(SKTexture.picture(bytes, 64, 64), points: CGSize(width: 64, height: 64))
   }()
 }
+// Older games read their files with an NSKeyedUnarchiver, as Xcode's first templates did. Foundation can't decode what is in such a file, so the first
+// node takes the file's data out of the unarchiver and reads all of it here.
+extension SceneArchive {
+  @MainActor static func root(of coder: NSCoder) -> Object? {
+    guard coder is NSKeyedUnarchiver, let data = data(of: coder), let archive = SceneArchive(data) else { return nil }
+    return (archive.top["root"] ?? archive.top["_root"]).flatMap { archive.object($0) }.flatMap { $0.className.hasPrefix("SK") || $0.string("_name") != nil || $0.object("_children") != nil ? $0 : nil }
+  }
+  private static func data(of coder: NSCoder) -> Data? {
+#if SIM_OBJC_RUNTIME
+    return coder.value(forKey: "_archive").flatMap { try? PropertyListSerialization.data(fromPropertyList: $0, format: .binary, options: 0) }
+#else
+    var mirror: Mirror? = Mirror(reflecting: coder)
+    while let m = mirror {
+      if let stream = m.children.first(where: { $0.label == "_stream" }) { return Mirror(reflecting: stream.value).children.first?.value as? Data }
+      mirror = m.superclassMirror
+    }
+    return nil
+#endif
+  }
+}
+/// Files name the classes without their module.
+@used @section(".init_array") private let names: @convention(c) () -> Void = {
+  let all: [SKNode.Type] = [SKNode.self, SKScene.self, SKSpriteNode.self, SKLabelNode.self, SKShapeNode.self, SKEmitterNode.self, SKCameraNode.self, SKEffectNode.self, SKCropNode.self, SKLightNode.self, SKAudioNode.self, SKReferenceNode.self]
+  for type in all { NSKeyedUnarchiver.setClass(type, forClassName: "\(type)") }
+}
 /// Handed to `init(coder:)` of the app's scenes. It holds nothing: the properties are set afterwards.
 private final class NoCoder: NSCoder {
   override var allowsKeyedCoding: Bool { true }

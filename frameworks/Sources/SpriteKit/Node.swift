@@ -2,7 +2,7 @@
 @_exported import UIKit
 
 /// The point of everything in SpriteKit: a place in the scene with children, actions and maybe a physics body.
-@preconcurrency @MainActor open class SKNode: UIResponder, NSCopying, _SKFileLoading {
+@preconcurrency @MainActor open class SKNode: UIResponder, NSCopying, _SKFileLoading, NSSecureCoding {
   open var position = CGPoint.zero { didSet { if position != oldValue { moved = true } } }
   open var zPosition: CGFloat = 0
   open var zRotation: CGFloat = 0 { didSet { if zRotation != oldValue { moved = true } } }
@@ -30,7 +30,10 @@
   var running: [(key: String?, runner: ActionRunner)] = []
 
   @preconcurrency @MainActor public override init() { super.init() }
-  public required init?(coder: NSCoder) { super.init() }
+  public required init?(coder: NSCoder) { super.init(); if let file = SceneArchive.root(of: coder) { read(file) } }
+  public class var supportsSecureCoding: Bool { true }
+  /// Nodes can be read from files, but not written.
+  open func encode(with coder: NSCoder) { print("tapsim: SpriteKit's nodes can't be archived here, so \(type(of: self)) saved nothing.") }
   /// Reads the properties that every kind of node has in a scene file.
   func read(_ file: SceneArchive.Object) {
     position = file.point("_position") ?? .zero

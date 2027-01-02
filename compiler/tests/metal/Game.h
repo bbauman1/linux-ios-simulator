@@ -25,4 +25,5 @@ NS_ASSUME_NONNULL_BEGIN
 BOOL SIMSpaceKinds(void);
 BOOL SIMGameKinds(void);
 BOOL SIMGameCenterKinds(void);
+BOOL SIMOldScene(NSString *path);
 NS_ASSUME_NONNULL_END
