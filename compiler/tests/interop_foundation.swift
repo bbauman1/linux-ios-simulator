@@ -111,4 +111,11 @@ do { // A query or fragment straight after the host, as in the address that a si
   check(back?.host == "callback" && back?.query == "code=1" && back?.path == "" && back?.absoluteString == "myapp://callback?code=1", "a query after the host")
   check((URL(string: "http://a.b#f")! as NSURL).fragment == "f" && ((URL(string: "http://a.b?u=http://c/d@e")! as NSURL) as URL).query == "u=http://c/d@e", "a fragment, and back from NSURL")
 }
+do { // Swift objects as keys
+  final class Box: NSObject { var size = 1 }
+  final class Name: Hashable { let text: String; init(_ text: String) { self.text = text }; static func == (a: Name, b: Name) -> Bool { a.text == b.text }; func hash(into h: inout Hasher) { h.combine(text) } }
+  let paths = [\Box.size: "size"] as [AnyKeyPath: String] as NSDictionary, names = [Name("a"): 1] as NSDictionary
+  check((paths as? [AnyKeyPath: String])?[\Box.size] == "size", "a key path as a key")
+  check(names[Name("a")] as? Int == 1 && names[Name("b")] == nil, "a Swift object as a key")
+}
 print(failures, "failures")

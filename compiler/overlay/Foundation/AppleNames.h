@@ -129,6 +129,9 @@ typedef NS_OPTIONS(NSUInteger, NSAttributedStringEnumerationOptions) {
 + (NSExpression *)expressionForConditional:(NSPredicate *)predicate trueExpression:(NSExpression *)trueExpression falseExpression:(NSExpression *)falseExpression;
 @end
 
+// Errors that GNUstep doesn't know
+enum { NSURLErrorBackgroundSessionRequiresSharedContainer = -995, NSURLErrorBackgroundSessionInUseByAnotherProcess = -996, NSURLErrorBackgroundSessionWasDisconnected = -997,
+  NSURLErrorAppTransportSecurityRequiresSecureConnection = -1022, NSURLErrorFileOutsideSafeArea = -1104 };
 /// The times of one request. Only its start and end are measured.
 __attribute__((swift_name("URLSessionTaskTransactionMetrics"))) GS_EXPORT_CLASS
 @interface NSURLSessionTaskTransactionMetrics : NSObject

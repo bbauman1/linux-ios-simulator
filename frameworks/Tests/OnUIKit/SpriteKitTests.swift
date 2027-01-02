@@ -1,4 +1,6 @@
 import SpriteKit
+import SwiftUI
+import UIKit
 
 /// Moves the simulator's clock.
 let clock = unsafeBitCast(dlsym(nil, "SIMHostAdvance"), to: (@convention(c) (Double) -> Void).self)
@@ -94,6 +96,11 @@ final class Game: SKScene, SKPhysicsContactDelegate {
     // Particles
     let sparks = SKEmitterNode(); sparks.particleBirthRate = 100; sparks.particleLifetime = 1; sparks.particleSpeed = 50; sparks.numParticlesToEmit = 10
     scene.addChild(sparks); sparks.advanceSimulationTime(0.5); view.presentScene(nil); check(scene.view == nil, "gone")
+    // In SwiftUI, a scene comes on the screen once its view has a size.
+    final class Measured: SKScene { var size0 = CGSize.zero, times = 0; override func didMove(to view: SKView) { size0 = view.frame.size; times += 1 } }
+    let measured = Measured(), stage = UIWindow(frame: CGRect(x: 0, y: 0, width: 300, height: 400)), host = UIHostingController(rootView: SpriteView(scene: measured).frame(width: 200, height: 100))
+    stage.rootViewController = host; stage.isHidden = false; stage.layoutIfNeeded()
+    same(measured.size0, CGSize(width: 200, height: 100), "the view's size"); same(measured.times, 1, "shown once")
     finish("SpriteKit")
   }
 }

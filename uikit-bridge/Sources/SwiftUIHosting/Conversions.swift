@@ -181,6 +181,12 @@ extension TextInputAutocapitalization {
         }
     }
 }
+extension EdgeInsets {
+    public init(_ insets: NSDirectionalEdgeInsets) { self.init(top: insets.top, leading: insets.leading, bottom: insets.bottom, trailing: insets.trailing) }
+}
+extension NSDirectionalEdgeInsets {
+    public init(_ insets: EdgeInsets) { self.init(top: insets.top, leading: insets.leading, bottom: insets.bottom, trailing: insets.trailing) }
+}
 extension ProjectionTransform {
     /// Leaves out the third row and column, since views are flat.
     public init(_ m: CATransform3D) {

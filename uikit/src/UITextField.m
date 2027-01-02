@@ -471,7 +471,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   if ([t isEqualToString:@"\n"]) { [self simReturn]; return; }
   [self simReplace:_selection with:[t stringByReplacingOccurrencesOfString:@"\n" withString:@" "]];
 }
-- (void)simType:(NSString *)t { [self insertText:SIMCapitalizeTyped(t, [_shown.string substringToIndex:_selection.location], _autocapitalizationType)]; }
+- (void)simType:(NSString *)t { [self insertText:SIMCapitalizeTyped(t, [_shown.string substringToIndex:_selection.location], _secureTextEntry ? UITextAutocapitalizationTypeNone : _autocapitalizationType)]; }
 - (void)deleteBackward {
   NSRange r = _selection;
   if (!r.length) { if (!r.location) return; r = [_shown.string rangeOfComposedCharacterSequenceAtIndex:r.location - 1]; }

@@ -63,10 +63,22 @@ private final class RunningTask: @unchecked Sendable {
 }
 
 extension URLSessionTaskMetrics {
+  /// Where an answer came from
+  public enum ResourceFetchType: Int, Sendable { case unknown, networkLoad, serverPush, localCache }
+  /// How a server's address was looked up
+  public enum DomainResolutionProtocol: Int, Sendable { case unknown, udp, tcp, tls, https }
   /// From the start of the first transaction to the end of the last
   public var taskInterval: DateInterval {
     let starts = transactionMetrics.compactMap(\.fetchStartDate), ends = transactionMetrics.compactMap(\.responseEndDate)
     let start = starts.min() ?? Date()
     return DateInterval(start: start, end: max(start, ends.max() ?? start))
   }
+}
+
+extension URLSessionTaskTransactionMetrics {
+  /// GNUstep doesn't say which answers its cache gave.
+  public var resourceFetchType: URLSessionTaskMetrics.ResourceFetchType { .networkLoad }
+  public var domainResolutionProtocol: URLSessionTaskMetrics.DomainResolutionProtocol { .unknown }
+  public var negotiatedTLSProtocolVersion: tls_protocol_version_t? { nil }
+  public var negotiatedTLSCipherSuite: tls_ciphersuite_t? { nil }
 }
