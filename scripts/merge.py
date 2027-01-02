@@ -6,6 +6,8 @@ usage: scripts/merge.sh "<title>" <file with the description>    waits until the
        scripts/merge.sh --work                                   tests for others until nothing waits
        scripts/merge.sh --first <branch or number>               moves a branch to the front
        scripts/merge.sh --remove <branch or number>              takes your own branch out of the queue
+       scripts/merge.sh --hold <minutes up to 90> "<why>"        nothing lands for that long, tests go on. 0 minutes ends it.
+                                                                 For a release that should start from the commit that was tested
 
 Several people merge at the same time, and a test takes minutes. So branches wait in a queue, and every
 machine that waits also tests, in a checkout of its own (.sim/merge), so you can go on working in yours:
@@ -429,11 +431,18 @@ def conflict(entry):
 def fault(onto, error):
     return f"setup or the test apps fail on your branch together with main at {onto[:7]}. If main alone fails too, tell the thread that owns the part. The end of the output:\n{error}"
 
+def wait_for_hold(said=False):
+    """While somebody holds main still, what passed waits here. Main doesn't move, so its test stays good."""
+    while (hold := read()[0].get("hold")) and hold["until"] > time.time():
+        if not said: say(f"It passed. Main is held still until {time.strftime('%H:%M', time.localtime(hold['until']))} at most: {hold['why']}"); said = True
+        time.sleep(POLL)
+
 def land(entries, tested):
     """Puts entries that passed on main, by pushing their merges, which GitHub shows as merged pull requests. The push only works
     if main hasn't moved. If main now has something that wasn't in the test, it may only be documents and the like.
     Returns whether it worked."""
     for attempt in range(6):
+        wait_for_hold()
         base, joined, clashing = build(entries)
         landing = git("rev-parse", "HEAD", cwd=TREE)
         new = parts(changed(tested, landing))
@@ -664,12 +673,16 @@ def main():
         for e in queue["waiting"]: print(f"{label(e)}: {e['title']}{'  (passed its check)' if e.get('ok') == e['sha'] else ''}")
         for run in live(queue): print(f"In test for {(time.time() - run['since']) / 60:.0f} minutes, {run['kind']}: {names_of(queue, run['prs'])}")
         if not queue["waiting"]: print("Nothing is waiting")
+        if queue.get("hold", {}).get("until", 0) > time.time(): print(f"Nothing lands for {(queue['hold']['until'] - time.time()) / 60:.0f} minutes: {queue['hold']['why']}")
         return
     if sys.argv[1:] == ["--work"]: return wait_for()
     if len(sys.argv) == 3 and sys.argv[1] in ("--wait", "--first", "--remove"):
         if sys.argv[1] == "--first": return change(lambda queue: hurry(queue, sys.argv[2].lstrip("#"))) and None
         if sys.argv[1] == "--remove": return change(lambda queue: remove(queue, sys.argv[2].lstrip("#"))) and None
         return done(wait_for(int(sys.argv[2])))
+    if len(sys.argv) == 4 and sys.argv[1] == "--hold" and sys.argv[2].isdigit() and int(sys.argv[2]) <= 90:
+        change(lambda queue: queue.update(hold={"until": time.time() + 60 * int(sys.argv[2]), "why": sys.argv[3]}))
+        return
     if len(sys.argv) != 3 or sys.argv[1].startswith("-"): sys.exit(__doc__)
     title, body = sys.argv[1], pathlib.Path(sys.argv[2]).read_text().strip()
     branch = git("branch", "--show-current")
