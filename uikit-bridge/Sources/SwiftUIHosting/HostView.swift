@@ -242,22 +242,22 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         values.navigationTitleLook = look
 
         func color(_ c: UIColor?) -> SwiftUI.Color? { c.map { SwiftUI.Color(uiColor: $0) } }
-        func look(_ a: UIBarAppearance, tint: UIColor?, behind: UIColor?) -> UIKitLooks.Bar {
+        func barLook(_ a: UIBarAppearance, tint: UIColor?, behind: UIColor?) -> UIKitLooks.Bar {
             // Without a blur the bar shows its color, or nothing.
             let fill = a.backgroundColor ?? tint ?? behind ?? (a.backgroundEffect == nil ? .clear : nil)
             return .init(fill: color(fill), hidesLine: a.shadowColor == nil || a.shadowColor == .clear)
         }
         func atEdge(_ a: UIBarAppearance?, behind: UIColor?) -> UIKitLooks.Bar? {
-            a.map { look($0, tint: nil, behind: behind) } ?? behind.map { .init(fill: color($0), hidesLine: true) }
+            a.map { barLook($0, tint: nil, behind: behind) } ?? behind.map { .init(fill: color($0), hidesLine: true) }
         }
         func item(_ state: UITabBarItemStateAppearance, _ other: UIColor?) -> UIKitLooks.Item {
             .init(icon: color(state.iconColor ?? other), title: color(state.titleTextAttributes[.foregroundColor] as? UIColor ?? other))
         }
         var all = UIKitLooks()
-        all.navigationBar = look(over, tint: bar.barTintColor, behind: bar.backgroundColor)
+        all.navigationBar = barLook(over, tint: bar.barTintColor, behind: bar.backgroundColor)
         all.navigationBarAtEdge = atEdge(edge, behind: bar.backgroundColor)
         let tabs = UITabBar.appearance(), tabLook = tabs.standardAppearance
-        all.tabBar = look(tabLook, tint: tabs.barTintColor, behind: tabs.backgroundColor)
+        all.tabBar = barLook(tabLook, tint: tabs.barTintColor, behind: tabs.backgroundColor)
         all.tabBarAtEdge = atEdge(tabs.scrollEdgeAppearance, behind: tabs.backgroundColor)
         all.tab = item(tabLook.stackedLayoutAppearance.normal, tabs.unselectedItemTintColor)
         all.selectedTab = item(tabLook.stackedLayoutAppearance.selected, tabs.tintColor)
