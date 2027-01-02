@@ -1183,7 +1183,10 @@ final class Rewriter: SyntaxVisitor {
         // Apps look for UIKit's inner views by the name of their class, which Swift doesn't know here
         if called == "type", imports.contains("UIKit"), n.arguments.count == 1, let label = n.arguments.first?.label, label.text == "of", let part = n.parent?.as(LabeledExprSyntax.self) {
             let taker = part.parent?.parent?.as(FunctionCallExprSyntax.self)?.calledExpression.trimmedDescription
-            if part.parent?.parent?.is(ExpressionSegmentSyntax.self) == true || taker == "NSStringFromClass" || taker == "String" && ["describing", "reflecting"].contains(part.label?.text) {
+            if part.parent?.parent?.is(ExpressionSegmentSyntax.self) == true || part.parent?.is(ExpressionSegmentSyntax.self) == true {
+                // As a text, because a Logger takes only some types
+                edits.append((range(n.calledExpression), "String(describing: _simType")); let end = n.endPositionBeforeTrailingTrivia.utf8Offset; edits.append((end..<end, ")"))
+            } else if taker == "NSStringFromClass" || taker == "String" && ["describing", "reflecting"].contains(part.label?.text) {
                 edits.append((range(n.calledExpression), "_simType"))
             }
         }
