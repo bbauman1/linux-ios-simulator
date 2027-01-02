@@ -28,3 +28,8 @@ public let F_PUNCHHOLE = _PunchHole()
 @discardableResult public func fcntl(_ fd: Int32, _ command: _PunchHole, _ hole: UnsafeMutablePointer<fpunchhole_t>) -> Int32 {
   _fallocate(fd, 3 /* FALLOC_FL_KEEP_SIZE | FALLOC_FL_PUNCH_HOLE */, hole.pointee.fp_offset, hole.pointee.fp_length)
 }
+
+// The names of these values are numbers of 32 bits on Apple's systems, and Int here.
+@_alwaysEmitIntoClient public func sysconf(_ name: Int) -> Int { sysconf(Int32(truncatingIfNeeded: name)) }
+@_alwaysEmitIntoClient public func pathconf(_ path: UnsafePointer<CChar>!, _ name: Int) -> Int { pathconf(path, Int32(truncatingIfNeeded: name)) }
+@_alwaysEmitIntoClient public func fpathconf(_ file: Int32, _ name: Int) -> Int { fpathconf(file, Int32(truncatingIfNeeded: name)) }

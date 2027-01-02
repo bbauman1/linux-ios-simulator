@@ -141,3 +141,8 @@ public typealias _File = UnsafeMutablePointer<FILE>
 public typealias fpos_t = Int64
 /// Opens a file only to watch it. Linux has no such mode, so it opens for reading.
 public let O_EVTONLY: Int32 = O_RDONLY
+
+// The names of these values are numbers of 32 bits on Apple's systems, and Int here.
+@_alwaysEmitIntoClient public func sysconf(_ name: Int) -> Int { sysconf(Int32(truncatingIfNeeded: name)) }
+@_alwaysEmitIntoClient public func pathconf(_ path: UnsafePointer<CChar>!, _ name: Int) -> Int { pathconf(path, Int32(truncatingIfNeeded: name)) }
+@_alwaysEmitIntoClient public func fpathconf(_ file: Int32, _ name: Int) -> Int { fpathconf(file, Int32(truncatingIfNeeded: name)) }

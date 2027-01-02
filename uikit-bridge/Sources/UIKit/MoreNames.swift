@@ -388,3 +388,12 @@ extension UIButton {
 }
 @MainActor private var pointerStyles: [ObjectIdentifier: PointerStyle] = [:]
 private struct PointerStyle { weak var button: UIButton?; var style: UIButton.PointerStyleProvider }
+
+extension UIControl {
+  /// With a target and its selector as a pair, as Apple's Swift interface has it.
+  public func enumerateEventHandlers(_ iterator: (UIAction?, (Any?, Selector)?, UIControl.Event, inout Bool) -> Void) {
+    enumerateEventHandlers { (action: UIAction?, target: Any?, selector: Selector?, event: UIControl.Event, stop: UnsafeMutablePointer<ObjCBool>) in
+      var ends = false; iterator(action, selector.map { (target, $0) }, event, &ends); if ends { stop.pointee = true }
+    }
+  }
+}
