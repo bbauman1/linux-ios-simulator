@@ -120,9 +120,9 @@ final class Network: @unchecked Sendable {
     }
 
     // MARK: Layers
-    private typealias Run = @Sendable ([Tensor]) throws -> [Tensor]
+    typealias Run = @Sendable ([Tensor]) throws -> [Tensor]
 
-    private static func layer(_ kind: Int, _ p: Message, _ outputs: Int, _ isLegacy: Bool) throws -> Run? {
+    static func layer(_ kind: Int, _ p: Message, _ outputs: Int, _ isLegacy: Bool) throws -> Run? {
         func one(_ f: @escaping Function) -> Run { { [try f($0[0])] } }
         func simple(_ f: Unary, _ a: Float = 0, _ b: Float = 0) -> Run { { [$0[0].unary(f, a, b)] } }
         func all(_ f: Binary) -> Run { { x in [try x.dropFirst().reduce(x[0]) { try $0.binary(f, $1) }] } }

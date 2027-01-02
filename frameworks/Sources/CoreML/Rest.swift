@@ -15,7 +15,6 @@ func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
 extension MLModel {
   public static var availableComputeDevices: [MLComputeDevice] { [.cpu(MLCPUComputeDevice())] }
-  public func parameterValue(for a: MLParameterKey) throws -> Any { throw _unavailable() }
 }
 open class MLImageConstraint: NSObject, @unchecked Sendable {
   open var pixelsWide: Int = 0
@@ -61,30 +60,13 @@ open class MLSequenceConstraint: NSObject, @unchecked Sendable {
 }
 open class MLParameterDescription: NSObject, @unchecked Sendable {
   open var defaultValue: Any = ()
-  private var _key: MLParameterKey?; open var key: MLParameterKey { get { if let it = _key { return it }; let it: MLParameterKey = MLParameterKey(); _key = it; return it } set { _key = newValue } }
+  open var key = MLParameterKey("")
   open var numericConstraint: MLNumericConstraint? = nil
 }
 open class MLNumericConstraint: NSObject, @unchecked Sendable {
   open var minNumber: NSNumber = 0
   open var maxNumber: NSNumber = 0
   open var enumeratedNumbers: Set<NSNumber>? = nil
-}
-open class MLParameterKey: MLKey, @unchecked Sendable {
-  public static let numberOfNeighbors: MLParameterKey = MLParameterKey()
-  public static let linkedModelFileName: MLParameterKey = MLParameterKey()
-  public static let linkedModelSearchPath: MLParameterKey = MLParameterKey()
-  public static let weights: MLParameterKey = MLParameterKey()
-  public static let biases: MLParameterKey = MLParameterKey()
-  public static let learningRate: MLParameterKey = MLParameterKey()
-  public static let momentum: MLParameterKey = MLParameterKey()
-  public static let miniBatchSize: MLParameterKey = MLParameterKey()
-  public static let beta1: MLParameterKey = MLParameterKey()
-  public static let beta2: MLParameterKey = MLParameterKey()
-  public static let eps: MLParameterKey = MLParameterKey()
-  public static let epochs: MLParameterKey = MLParameterKey()
-  public static let shuffle: MLParameterKey = MLParameterKey()
-  public static let seed: MLParameterKey = MLParameterKey()
-  open func scoped(to: String) -> MLParameterKey { _idle(); return MLParameterKey() }
 }
 public struct MLOptimizationHints: @unchecked Sendable {
   public var reshapeFrequency: MLOptimizationHints.ReshapeFrequency = .frequent
@@ -99,10 +81,6 @@ extension MLOptimizationHints { public enum SpecializationStrategy: Sendable {
   case `default`
   case fastPrediction
 } }
-open class MLKey: NSObject, @unchecked Sendable {
-  open var name: String = ""
-  open var scope: String? = nil
-}
 public protocol MLCustomLayer {
   func setWeightData(_ a: [Data]) throws
   func outputShapes(forInputShapes: [[NSNumber]]) throws -> [[NSNumber]]
@@ -120,59 +98,6 @@ public protocol MLCustomModel {
 extension MLCustomModel {
   public func prediction(from: any MLFeatureProvider, options: MLPredictionOptions) throws -> any MLFeatureProvider { throw _unavailable() }
   public func predictions(from: any MLBatchProvider, options: MLPredictionOptions) throws -> any MLBatchProvider { throw _unavailable() }
-}
-open class MLTask: NSObject, @unchecked Sendable {
-  open var taskIdentifier: String = ""
-  open var state: MLTaskState = .running
-  open var error: (any Error)? = nil
-  open func resume() { _idle() }
-  open func cancel() { _idle() }
-}
-public enum MLTaskState: Int, Sendable {
-  case running = 2
-  case suspended = 1
-  case cancelling = 3
-  case completed = 4
-  case failed = 5
-}
-open class MLUpdateTask: MLTask, @unchecked Sendable {
-  public convenience init(forModelAt: URL, trainingData: any MLBatchProvider, completionHandler: @escaping (MLUpdateContext) -> Void) throws { self.init() }
-  public convenience init(forModelAt: URL, trainingData: any MLBatchProvider, progressHandlers: MLUpdateProgressHandlers) throws { self.init() }
-  public convenience init(forModelAt: URL, trainingData: any MLBatchProvider, configuration: MLModelConfiguration? = nil, completionHandler: @escaping (MLUpdateContext) -> Void) throws { self.init() }
-  public convenience init(forModelAt: URL, trainingData: any MLBatchProvider, configuration: MLModelConfiguration? = nil, progressHandlers: MLUpdateProgressHandlers) throws { self.init() }
-  public convenience init(forModelAtURL: URL, trainingData: any MLBatchProvider, completionHandler: @escaping (MLUpdateContext) -> Void) throws { self.init() }
-  public convenience init(forModelAtURL: URL, trainingData: any MLBatchProvider, progressHandlers: MLUpdateProgressHandlers) throws { self.init() }
-  public convenience init(forModelAtURL: URL, trainingData: any MLBatchProvider, configuration: MLModelConfiguration? = nil, completionHandler: @escaping (MLUpdateContext) -> Void) throws { self.init() }
-  public convenience init(forModelAtURL: URL, trainingData: any MLBatchProvider, configuration: MLModelConfiguration? = nil, progressHandlers: MLUpdateProgressHandlers) throws { self.init() }
-  open func resume(withParameters: [MLParameterKey : Any]) { _idle() }
-}
-open class MLUpdateContext: NSObject, @unchecked Sendable {
-  open var event: MLUpdateProgressEvent = []
-  private var _task: MLUpdateTask?; open var task: MLUpdateTask { get { if let it = _task { return it }; let it: MLUpdateTask = MLUpdateTask(); _task = it; return it } set { _task = newValue } }
-  open var parameters: [MLParameterKey : Any] = [:]
-  open var metrics: [MLMetricKey : Any] = [:]
-  private var _model: (any MLModel & MLWritable)?; open var model: any MLModel & MLWritable { get { _model ?? _missing() } set { _model = newValue } }
-}
-public struct MLUpdateProgressEvent: OptionSet, @unchecked Sendable {
-  public let rawValue: Int
-  public init(rawValue: Int) { self.rawValue = rawValue }
-  public static let trainingBegin = MLUpdateProgressEvent(rawValue: 1 << 0)
-  public static let miniBatchEnd = MLUpdateProgressEvent(rawValue: 4)
-  public static let epochEnd = MLUpdateProgressEvent(rawValue: 2)
-}
-open class MLMetricKey: MLKey, @unchecked Sendable {
-  public static let lossValue: MLMetricKey = MLMetricKey()
-  public static let epochIndex: MLMetricKey = MLMetricKey()
-  public static let miniBatchIndex: MLMetricKey = MLMetricKey()
-}
-public protocol MLWritable: NSObjectProtocol {
-  func write(to: URL) throws
-}
-extension MLWritable {
-  public func write(to: URL) throws { throw _unavailable() }
-}
-open class MLUpdateProgressHandlers: NSObject, @unchecked Sendable {
-  public convenience init(forEvents: MLUpdateProgressEvent, progressHandler: ((MLUpdateContext) -> Void)? = nil, completionHandler: @escaping (MLUpdateContext) -> Void) { self.init() }
 }
 extension MLFeatureValue.ImageOption {
   public init(_ rawValue: String) { self.rawValue = rawValue }

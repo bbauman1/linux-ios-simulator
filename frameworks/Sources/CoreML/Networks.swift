@@ -148,19 +148,24 @@ extension Runner {
         }
     }
 
+    /// What the first layers get
+    static func blobs(_ given: Values, _ inputs: [MLFeatureDescription], _ network: Network) throws -> Network.Blobs {
+        var blobs: Network.Blobs = [:]
+        for about in inputs {
+            guard let (t, picture) = try input(given[about.name], about) else { continue }
+            if let picture { blobs[about.name] = try network.prepare(t.reshaped([1] + (network.picturesAreFlat ? [] : [1]) + t.shape), name: about.name, isBGR: picture.isBGR); continue }
+            var x = t; x.kind = .float
+            if network.isLegacy { x = try t.rank <= 1 ? t.reshaped([1, 1, t.count, 1, 1]) : t.rank == 3 ? t.reshaped([1, 1] + t.shape) : t.rank == 2 ? t.reshaped([t.shape[0], 1, t.shape[1], 1, 1]) : t }
+            blobs[about.name] = try network.prepare(x, name: about.name, isBGR: false)
+        }
+        return blobs
+    }
     /// Networks of layers. `m` is the part of the file with the layers, and with the classes if the model has any.
     static func network(_ m: Message, inputs: [MLFeatureDescription], outputs: [MLFeatureDescription], predicted: String, probabilities: String, isClassifier: Bool) throws -> (Values) throws -> Values {
         let chosen = isClassifier ? m.text(200) : "", network = try Network(m, keeping: Set(outputs.map(\.name) + [chosen])), classes = isClassifier ? try Classes(m) : nil
         let scores = chosen.isEmpty ? network.lastOutputs.first ?? "" : chosen, legacy = network.isLegacy
         return { given in
-            var blobs: Network.Blobs = [:]
-            for about in inputs {
-                guard let (t, picture) = try input(given[about.name], about) else { continue }
-                if let picture { blobs[about.name] = try network.prepare(t.reshaped([1] + (network.picturesAreFlat ? [] : [1]) + t.shape), name: about.name, isBGR: picture.isBGR); continue }
-                var x = t; x.kind = .float
-                if legacy { x = try t.rank <= 1 ? t.reshaped([1, 1, t.count, 1, 1]) : t.rank == 3 ? t.reshaped([1, 1] + t.shape) : t.rank == 2 ? t.reshaped([t.shape[0], 1, t.shape[1], 1, 1]) : t }
-                blobs[about.name] = try network.prepare(x, name: about.name, isBGR: false)
-            }
+            var blobs = try blobs(given, inputs, network)
             try network.run(&blobs)
             var out: Values = [:]
             if let classes { guard let t = blobs[scores] else { throw broken("The network makes no \(scores)") }; out = try classes.results(t.values.map(Double.init), named: predicted, probabilities) }

@@ -20,7 +20,7 @@ struct Message {
             }
         }
     }
-    private static func varint(_ rest: inout ArraySlice<UInt8>) throws -> UInt64 {
+    static func varint(_ rest: inout ArraySlice<UInt8>) throws -> UInt64 {
         var value: UInt64 = 0, shift: UInt64 = 0
         while let byte = rest.popFirst(), shift < 64 {
             value |= UInt64(byte & 127) << shift; shift += 7
@@ -28,7 +28,7 @@ struct Message {
         }
         throw MLModelError(.io, "The model file is broken")
     }
-    private static func fixed(_ rest: inout ArraySlice<UInt8>, _ count: Int) throws -> UInt64 {
+    static func fixed(_ rest: inout ArraySlice<UInt8>, _ count: Int) throws -> UInt64 {
         guard rest.count >= count else { throw MLModelError(.io, "The model file is broken") }
         defer { rest = rest.dropFirst(count) }
         return rest.prefix(count).reversed().reduce(0) { $0 << 8 | UInt64($1) }

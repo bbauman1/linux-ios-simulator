@@ -22,10 +22,10 @@ public struct MLModelError: CustomNSError, LocalizedError, Hashable, Sendable {
 
 public enum MLComputeUnits: Int, Sendable { case cpuOnly, cpuAndGPU, all, cpuAndNeuralEngine }
 open class MLModelConfiguration: NSObject, NSCopying, @unchecked Sendable {
-    open var computeUnits = MLComputeUnits.all, allowLowPrecisionAccumulationOnGPU = false, modelDisplayName: String?, functionName: String?
+    open var computeUnits = MLComputeUnits.all, allowLowPrecisionAccumulationOnGPU = false, modelDisplayName: String?, functionName: String?, parameters: [MLParameterKey: Any]?
     open func copy(with zone: NSZone? = nil) -> Any {
         let new = MLModelConfiguration()
-        new.computeUnits = computeUnits; new.allowLowPrecisionAccumulationOnGPU = allowLowPrecisionAccumulationOnGPU; new.modelDisplayName = modelDisplayName; new.functionName = functionName
+        new.computeUnits = computeUnits; new.allowLowPrecisionAccumulationOnGPU = allowLowPrecisionAccumulationOnGPU; new.modelDisplayName = modelDisplayName; new.functionName = functionName; new.parameters = parameters
         return new
     }
 }
@@ -250,8 +250,8 @@ open class MLFeatureDescription: NSObject, @unchecked Sendable {
     init(name: String, type: MLFeatureType, isOptional: Bool) { self.name = name; self.type = type; self.isOptional = isOptional }
 }
 open class MLModelDescription: NSObject, @unchecked Sendable {
-    let runner: Runner?
-    init(_ runner: Runner?) { self.runner = runner }
+    let runner: Runner?, source: [UInt8]?
+    init(_ runner: Runner?, _ source: [UInt8]? = nil) { self.runner = runner; self.source = source }
     private func named(_ all: [MLFeatureDescription]?) -> [String: MLFeatureDescription] { Dictionary((all ?? []).map { ($0.name, $0) }) { $1 } }
     open var inputDescriptionsByName: [String: MLFeatureDescription] { named(runner?.inputs) }
     open var outputDescriptionsByName: [String: MLFeatureDescription] { named(runner?.outputs) }
@@ -274,12 +274,16 @@ public struct MLModelMetadataKey: RawRepresentable, Hashable, Sendable {
 open class MLModel: NSObject, @unchecked Sendable {
     public let configuration: MLModelConfiguration
     let runner: Runner
-    open var modelDescription: MLModelDescription { MLModelDescription(runner) }
+    /// The file, if it is one that says more than how to run the model
+    let source: [UInt8]?
+    open var modelDescription: MLModelDescription { MLModelDescription(runner, source) }
 
     /// `url` is a compiled model. Here that is a folder with the model file as it was, or what Xcode has made of an ML Program.
     public init(contentsOf url: URL, configuration: MLModelConfiguration) throws {
         self.configuration = configuration
-        runner = try Self.runner(url, configuration.functionName)
+        if let data = Self.specification(in: url), case let bytes = try applied(configuration.parameters ?? [:], to: [UInt8](data)) {
+            let m = try Message(bytes[...]); source = m.has(502) ? nil : bytes; runner = try Runner(m, weights: weights(in: url), function: configuration.functionName)
+        } else { source = nil; runner = try Self.runner(url, configuration.functionName) }
     }
     static func runner(_ url: URL, _ function: String?) throws -> Runner {
         if let data = specification(in: url) { return try Runner(Message([UInt8](data)[...]), weights: weights(in: url), function: function) }
@@ -288,14 +292,14 @@ open class MLModel: NSObject, @unchecked Sendable {
         guard let text = try? Data(contentsOf: url.appendingPathComponent("model.mil")) else { throw MLModelError(.generic, "\(url.lastPathComponent) was compiled on a Mac. On Linux, such models run if they are ML Programs; for others, use the .mlmodel file") }
         return try Runner(model.about, weights: weights(in: url), function: function, code: model.code(text, weights(in: url)))
     }
-    init(_ runner: Runner, _ configuration: MLModelConfiguration) { self.runner = runner; self.configuration = configuration }
+    init(_ runner: Runner, _ configuration: MLModelConfiguration, _ source: [UInt8]? = nil) { self.runner = runner; self.configuration = configuration; self.source = source }
     public convenience init(contentsOf url: URL) throws { try self.init(contentsOf: url, configuration: MLModelConfiguration()) }
     open class func load(contentsOf url: URL, configuration: MLModelConfiguration = MLModelConfiguration()) async throws -> MLModel { try MLModel(contentsOf: url, configuration: configuration) }
     open class func load(contentsOf url: URL, configuration: MLModelConfiguration = MLModelConfiguration(), completionHandler handler: @escaping @Sendable (Result<MLModel, any Error>) -> Void) {
         DispatchQueue.global().async { handler(Result { try MLModel(contentsOf: url, configuration: configuration) }) }
     }
 
-    private static let file = "model.mlmodel"
+    static let file = "model.mlmodel"
     static func specification(in url: URL) -> Data? { try? Data(contentsOf: url.appendingPathComponent(file)) }
     private static func compile(_ url: URL) throws -> URL {
         let files = FileManager.default, isPackage = url.pathExtension == "mlpackage", inside = isPackage ? try root(of: url) : url

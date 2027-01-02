@@ -6,6 +6,8 @@ struct MachineLearningModel {
     /// `numbers` is the Swift type in an array. `picture` has the width, the height and the pixel format of pictures.
     struct Feature { var name: String, kind: Kind, isOptional: Bool, textKeys: Bool, numbers = "Float", picture = (wide: 0, high: 0, format: "") }
     var inputs: [Feature] = [], outputs: [Feature] = [], hasState = false
+    /// What a model that can learn on the device is given for it
+    var training: [Feature] = []
 
     /// Other forms in which an app can give pictures and arrays
     fileprivate enum Kindred: CaseIterable { case drawn, file, shaped; var feature: Kind { self == .shaped ? .multiArray : .image } }
@@ -44,6 +46,7 @@ struct MachineLearningModel {
         let functions = try about.all(20).map(Fields.init), usual = about.all(21).last
         let main = functions.first { $0.all(1).last == usual } ?? functions.first
         inputs = try features(1, main); outputs = try features(10, main); hasState = !about.all(13).isEmpty || main?.all(6).isEmpty == false
+        if try (Fields([UInt8](data)[...]).numbers[10] ?? 0) != 0 { training = try features(50, nil) }
     }
 
     /// The numbered fields of a protocol buffer.
@@ -122,35 +125,53 @@ struct MachineLearningModel {
         }
     }
 
-    func swiftSource(name: String, isPackage: Bool) -> String {
-        let model = Self.identifier(name), names = inputs.map { "`\(Self.identifier($0.name))`" }
+    /// The ways to give pictures as files or as what Core Graphics draws, and arrays as MLShapedArray
+    private func other(_ kind: Kindred) -> (parameters: String, given: String)? {
+        guard inputs.contains(where: { $0.kind == kind.feature }), !inputs.contains(where: { $0.kind == kind.feature && $0.isOptional }) else { return nil }
+        let all = inputs.map { f -> (String, String) in
+            let plain = Self.identifier(f.name), n = "`\(plain)`"
+            guard f.kind == kind.feature else { return ("\(n): \(type(f))" + (f.isOptional ? " = nil" : ""), "\(n): \(n)") }
+            let size = "pixelsWide: \(f.picture.wide), pixelsHigh: \(f.picture.high), pixelFormatType: \(f.picture.format), options: nil).imageBufferValue!"
+            return switch kind {
+            case .drawn: ("\(plain)With \(n): CGImage", "\(n): try MLFeatureValue(cgImage: \(n), \(size)")
+            case .file: ("\(plain)At \(n): URL", "\(n): try MLFeatureValue(imageAt: \(n), \(size)")
+            case .shaped: ("\(n): MLShapedArray<\(f.numbers)>", "\(n): MLMultiArray(\(n))")
+            }
+        }
+        return (all.map(\.0).joined(separator: ", "), all.map(\.1).joined(separator: ", "))
+    }
+    /// The class that holds what the model takes
+    private func inputClass(_ title: String) -> String {
+        let names = inputs.map { "`\(Self.identifier($0.name))`" }
         let parameters = zip(inputs, names).map { "\($1): \(type($0))" + ($0.isOptional ? " = nil" : "") }.joined(separator: ", ")
-        let given = names.map { "\($0): \($0)" }.joined(separator: ", ")
-        let bundle = isPackage ? "Bundle.module" : "Bundle(for: self)"
         let values = zip(inputs, names).map { f, n in
             "        if featureName == \(swiftLiteral(f.name)) { " + (f.isOptional ? "return \(n).map { \(pack(f, "$0")) }" : "return \(pack(f, n))") + " }\n"
         }.joined()
-        // The ways to give pictures as files or as what Core Graphics draws, and arrays as MLShapedArray
-        func other(_ kind: Kindred) -> (parameters: String, given: String)? {
-            guard inputs.contains(where: { $0.kind == kind.feature }), !inputs.contains(where: { $0.kind == kind.feature && $0.isOptional }) else { return nil }
-            let all = inputs.map { f -> (String, String) in
-                let plain = Self.identifier(f.name), n = "`\(plain)`"
-                guard f.kind == kind.feature else { return ("\(n): \(type(f))" + (f.isOptional ? " = nil" : ""), "\(n): \(n)") }
-                let size = "pixelsWide: \(f.picture.wide), pixelsHigh: \(f.picture.high), pixelFormatType: \(f.picture.format), options: nil).imageBufferValue!"
-                return switch kind {
-                case .drawn: ("\(plain)With \(n): CGImage", "\(n): try MLFeatureValue(cgImage: \(n), \(size)")
-                case .file: ("\(plain)At \(n): URL", "\(n): try MLFeatureValue(imageAt: \(n), \(size)")
-                case .shaped: ("\(n): MLShapedArray<\(f.numbers)>", "\(n): MLMultiArray(\(n))")
-                }
-            }
-            return (all.map(\.0).joined(separator: ", "), all.map(\.1).joined(separator: ", "))
-        }
         let more = Kindred.allCases.compactMap { kind in other(kind).map { "    convenience init(\($0.parameters))\(kind == .shaped ? "" : " throws") { \(kind == .shaped ? "" : "try ")self.init(\($0.given)) }\n" } }.joined()
         let setters = zip(inputs, names).filter { $0.0.kind == .image }.map { f, n in
             let plain = Self.identifier(f.name), size = "pixelsWide: \(f.picture.wide), pixelsHigh: \(f.picture.high), pixelFormatType: \(f.picture.format), options: nil).imageBufferValue!"
             return "    func set\(plain.prefix(1).uppercased() + plain.dropFirst())(with \(n): CGImage) throws { self.\(n) = try MLFeatureValue(cgImage: \(n), \(size) }\n"
                 + "    func set\(plain.prefix(1).uppercased() + plain.dropFirst())(with \(n): URL) throws { self.\(n) = try MLFeatureValue(imageAt: \(n), \(size) }\n"
         }.joined()
+        return """
+        class \(title): MLFeatureProvider {
+        \(zip(inputs, names).map { "    var \($1): \(type($0))\n" }.joined())
+            var featureNames: Set<String> { [\(inputs.map { swiftLiteral($0.name) }.joined(separator: ", "))] }
+            func featureValue(for featureName: String) -> MLFeatureValue? {
+        \(values)        return nil
+            }
+            init(\(parameters)) {
+        \(names.map { "        self.\($0) = \($0)\n" }.joined())    }
+        \(more)\(setters)}
+
+        """
+    }
+    func swiftSource(name: String, isPackage: Bool) -> String {
+        let model = Self.identifier(name), names = inputs.map { "`\(Self.identifier($0.name))`" }
+        let parameters = zip(inputs, names).map { "\($1): \(type($0))" + ($0.isOptional ? " = nil" : "") }.joined(separator: ", ")
+        let given = names.map { "\($0): \($0)" }.joined(separator: ", ")
+        var asked = self; asked.inputs = training
+        let bundle = isPackage ? "Bundle.module" : "Bundle(for: self)"
         let shaped = other(.shaped).map { "    func prediction(\($0.parameters)) throws -> \(model)Output { try prediction(input: \(model)Input(\($0.given))) }\n" } ?? ""
         let state = !hasState ? "" : """
             func makeState() -> MLState { model.makeState() }
@@ -168,16 +189,7 @@ struct MachineLearningModel {
         import CoreVideo
         import Foundation
 
-        class \(model)Input: MLFeatureProvider {
-        \(zip(inputs, names).map { "    var \($1): \(type($0))\n" }.joined())
-            var featureNames: Set<String> { [\(inputs.map { swiftLiteral($0.name) }.joined(separator: ", "))] }
-            func featureValue(for featureName: String) -> MLFeatureValue? {
-        \(values)        return nil
-            }
-            init(\(parameters)) {
-        \(names.map { "        self.\($0) = \($0)\n" }.joined())    }
-        \(more)\(setters)}
-
+        \(inputClass(model + "Input"))\(training.isEmpty ? "" : "\n" + asked.inputClass(model + "TrainingInput"))
         class \(model)Output: MLFeatureProvider {
             private let provider: any MLFeatureProvider
         \(outputs.map { "    var `\(Self.identifier($0.name))`: \(type($0)) { \(unpack($0)) }\n" + ($0.kind == .multiArray ? "    var `\(Self.identifier($0.name))ShapedArray`: MLShapedArray<\($0.numbers)> { MLShapedArray<\($0.numbers)>(`\(Self.identifier($0.name))`) }\n" : "") }.joined())

@@ -34,6 +34,15 @@ import Testing
         #expect(MachineLearningModel.destination("/a/Sleep.mlpackage") == "Sleep.mlmodelc/model.mlmodel")
     }
 
+    @Test func writesWhatAModelLearnsFrom() throws {
+        let about = field(1, feature("drawing", field(5, []))) + field(10, feature("label", field(3, []))) + field(50, feature("drawing", field(5, []))) + field(50, feature("label", field(3, [])))
+        let path = try write(about, "Drawings.mlmodel")
+        #expect(try !MachineLearningModel(path).swiftSource(name: "Drawings", isPackage: false).contains("DrawingsTrainingInput"))
+        try Files.writeIfChanged(Data([8, 1] + field(2, about) + [10 << 3, 1]), to: path)
+        let source = try MachineLearningModel(path).swiftSource(name: "Drawings", isPackage: false)
+        #expect(source.contains("class DrawingsTrainingInput: MLFeatureProvider")); #expect(source.contains("init(`drawing`: MLMultiArray, `label`: String)"))
+    }
+
     @Test func bringsTheWeightsOfAPackage() throws {
         let path = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString)/Cats.mlpackage").path
         try Files.writeIfChanged(#"{"itemInfoEntries": {"A": {"path": "maker/weights"}, "B": {"path": "maker/cats.mlmodel"}}, "rootModelIdentifier": "B"}"#, to: path + "/Manifest.json")
