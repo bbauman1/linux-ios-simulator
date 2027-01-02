@@ -792,6 +792,11 @@ public enum ToolSteps {
     /// Swift modules, which have no parts.
     static func rewriteSubmoduleImports(_ text: String) -> String? {
         guard text.contains("import ") || text.contains("canImport(") else { return nil }
+        // Apple's RTLD_DEFAULT, RTLD_SELF and RTLD_MAIN_ONLY as numbers. Here nil stands for all three, and dlsym stops the program for others.
+        if text.contains("dlsym("), text.contains(#/bitPattern: ?-[235]\b/#) {
+            let found = text.replacing(#/(bitPattern: ?)-[235]\b/#) { "\($0.1) 0" }
+            return rewriteSubmoduleImports(found) ?? found
+        }
         // Xcode's completion writes the module that holds a part of SwiftUI on Apple's systems.
         if text.contains("import SwiftUICore") {
             let whole = text.replacing(#/(?m)^([ \t]*(?:(?:@\w+(?:\([^)\n]*\))?|public|package|internal|fileprivate|private)[ \t]+)*import )SwiftUICore\b/#) { "\($0.1)SwiftUI" }

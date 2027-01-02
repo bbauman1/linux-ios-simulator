@@ -147,7 +147,30 @@ kern_return_t host_statistics64(host_t host, host_flavor_t flavor, host_info64_t
   memcpy(info, &result, *count * sizeof(integer_t));
   return KERN_SUCCESS;
 }
+static kern_return_t cpu_load(host_info_t info, mach_msg_type_number_t *count) {
+  unsigned long long user, nice, system, idle;
+  FILE *f = fopen("/proc/stat", "re");
+  if (!f) return KERN_FAILURE;
+  int found = fscanf(f, "cpu %llu %llu %llu %llu", &user, &nice, &system, &idle);
+  fclose(f);
+  if (found != 4) return KERN_FAILURE;
+  host_cpu_load_info_data_t result = { { (natural_t)user, (natural_t)system, (natural_t)idle, (natural_t)nice } };
+  if (*count > HOST_CPU_LOAD_INFO_COUNT) *count = HOST_CPU_LOAD_INFO_COUNT;
+  memcpy(info, &result, *count * sizeof(integer_t));
+  return KERN_SUCCESS;
+}
+
+kern_return_t task_policy_get(task_name_t task, task_policy_flavor_t flavor, task_policy_t info, mach_msg_type_number_t *count, boolean_t *is_default) {
+  (void)task;
+  if (flavor != TASK_CATEGORY_POLICY || !info || !count || *count < TASK_CATEGORY_POLICY_COUNT) return KERN_INVALID_ARGUMENT;
+  ((task_category_policy_t)info)->role = TASK_FOREGROUND_APPLICATION;
+  *count = TASK_CATEGORY_POLICY_COUNT;
+  if (is_default) *is_default = 0;
+  return KERN_SUCCESS;
+}
+
 kern_return_t host_statistics(host_t host, host_flavor_t flavor, host_info_t info, mach_msg_type_number_t *count) {
+  if (flavor == HOST_CPU_LOAD_INFO && info && count) return cpu_load(info, count);
   if (flavor != HOST_VM_INFO || !info || !count) return KERN_INVALID_ARGUMENT;
   struct vm_statistics64 now;
   mach_msg_type_number_t all = HOST_VM_INFO64_COUNT;

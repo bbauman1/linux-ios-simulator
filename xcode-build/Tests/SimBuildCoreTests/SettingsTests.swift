@@ -183,6 +183,8 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(ToolSteps.adaptForInterop(crypto) == nil)
         #expect(ToolSteps.adaptForInterop("import Foundation\nfunc open(_ mode: mode_t, _ a: Darwin.mode_t)") == "import Darwin; import Foundation\nfunc open(_ mode: Foundation.mode_t, _ a: Darwin.mode_t)")
         #expect(ToolSteps.adaptForInterop("func open(_ mode: mode_t)") == nil)
+        #expect(ToolSteps.rewriteSubmoduleImports("import os\nlet a = dlsym(UnsafeMutableRawPointer(bitPattern: -2), \"a\")")
+            == "import os\nlet a = dlsym(UnsafeMutableRawPointer(bitPattern:  0), \"a\")")
         #expect(ToolSteps.adaptForInterop("import SwiftUI\n@Bindable var a: B", namesBindable: true) == "import SwiftUI\n@SwiftUI.Bindable var a: B")
         #expect(ToolSteps.adaptForInterop("import class Foundation.NSNumber\nimport CoreFoundation\nlet a = kCFBooleanTrue")
             == "import class Foundation.NSNumber\nimport CoreFoundation; import Foundation\nlet a = kCFBooleanTrue")
