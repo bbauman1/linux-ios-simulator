@@ -111,18 +111,6 @@
    "on": "24bf48b33bcaaac6f4ce01fd2768a6594b548e65"
   },
   {
-   "pr": 1000308,
-   "branch": "apps/untried-swiftui-7",
-   "sha": "ee85376110bb8c63492c50d506046c8c9d68f81d",
-   "title": "Stand-ins for finished libraries hand out empty objects",
-   "body": "Libraries that only exist as finished frameworks for Apple's machines get a stand-in, made from their headers and Swift interface. Its Swift functions that return an object of one of the library's Objective-C classes (`SentrySDK.capture(message:)` returns a `SentryId`, for example) stopped the app with \"is not available\". They now return an empty object of that class, and a plain `NSError` where one is asked for.\n\nWith this, an open source expense tracker opens and works through its first screens. It reports a missing file to Sentry at its first start.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
-   "since": 1798864696.6684625,
-   "hurry": false,
-   "ok": "ee85376110bb8c63492c50d506046c8c9d68f81d",
-   "on": "1e2141871b2f3605ae3eed009262304e1c869c0a",
-   "pull": 720
-  },
-  {
    "pr": 1000310,
    "branch": "swiftui/working-names",
    "sha": "91faa59400d1d07d0f21c881c6375e50a12e641e",
@@ -403,9 +391,6 @@
  ],
  "failed": [],
  "landed": [
-  1000123,
-  1000123,
-  1000123,
   1000124,
   1000124,
   1000120,
@@ -602,7 +587,10 @@
   1000298,
   1000304,
   1000304,
-  1000300
+  1000300,
+  1000304,
+  1000300,
+  1000308
  ],
  "last": 1000321,
  "pulls": {
