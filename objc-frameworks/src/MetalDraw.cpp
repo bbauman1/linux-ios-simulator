@@ -276,7 +276,7 @@ struct Raster {
   }
 
   // Colours, tests and shading of `n` pixels from x on. Bit s of mask[i] says that sample s of the pixel is inside.
-  void shade(const Triangle &t, int32_t x, int32_t y, int32_t n, const uint8_t *mask) const {
+  void shade(const Triangle &t, int32_t x, int32_t y, int32_t n, const uint8_t *mask, TMPair *pair) const {
     const TMReflection *more = d.fragment ? d.fragment->more : nullptr;
     if (more && more->perSample && d.samples > 1) {  // the function runs once for each sample
       uint8_t only[128];
@@ -285,7 +285,7 @@ struct Raster {
         for (int i = 0; i < n; i++) any |= only[i] = mask[i] & 1 << s;
         if (any) color(t, x, y, n, only, s);
       }
-    } else color(t, x, y, n, mask, 0);
+    } else color(t, x, y, n, mask, 0, more && !more->readsTargets ? pair : nullptr);
   }
   // Any factors but the saturated alpha: each is a sum of shares of 1, the colors and their alphas. So nothing is asked for each pixel.
   struct Shares { float4 one, color, alpha, under, underAlpha; };
@@ -372,13 +372,13 @@ struct Raster {
     span.w = t.w.at + t.w.x * dx + t.w.y * dy, span.wX = t.w.x, span.wY = t.w.y;
     span.x = x, span.y = y, span.count = n, span.front = t.front, span.primitive = t.primitive;
     span.pointX = t.pointX, span.pointY = t.pointY, span.pointSize = t.pointSize;
-    span.sample = 0, span.layer = t.layer, span.before = nullptr;
+    span.sample = 0, span.layer = t.layer, span.before = nullptr, span.pair = nullptr;
     return span;
   }
 
   // ---- Large pictures without sharp edges, such as clouds of color. There, some of the rows are enough, as in SwiftUI's shader
   // effects (rendering/src/shader.cpp). Not for functions that look at a texture: a hairline in it could fall between two rows.
-  enum { Band = 32, Large = 256, Tried = 16 };
+  enum { Band = 32, Large = 256, Sharp = 700, Tried = 16 };
   static bool Outside(const TMField &f, int deep = 0) {  // writes, or has a texture
     if (f.access || f.type == 58) return true;
     for (uint32_t i = 0; i < f.fieldCount; i++) if (deep > 4 || Outside(f.fields[i], deep + 1)) return true;
@@ -434,6 +434,44 @@ struct Raster {
     }
     return true;
   }
+  // For a soft picture with a few sharp things in it, such as a sky with stars: every second row is there. Of the rows between, only
+  // the parts beside something sharp are worked out. As `mend` in rendering/src/shader.cpp.
+  bool mend(const Triangle &t, int32_t x, int32_t y, int32_t w, int32_t h, float *all) const {
+    enum { Cell = 32, Most = 512 };
+    const int32_t cells = (w + Cell - 1) / Cell;
+    auto row = [&](int32_t i) { return all + (size_t)w * 4 * i; };
+    uint8_t rough[Most + 2];
+    alignas(32) float tried[Tried * 4];
+    bool trusted = cells <= Most;
+    for (int32_t i = 1; i + 1 < h; i += 2) {
+      const bool above = i >= 3, below = i + 3 < h;
+      int32_t many = 0;
+      if (trusted) {
+        memset(rough, 0, cells + 2);
+        for (int32_t c = 0; c < cells; c++) {
+          const int32_t from = c * Cell * 4, n = Min((int32_t)Cell * 4, w * 4 - from);
+          if ((above && !InLine(row(i - 3) + from, row(i - 1) + from, row(i + 1) + from, n)) || (below && !InLine(row(i - 1) + from, row(i + 1) + from, row(i + 3) + from, n))) rough[c] = rough[c + 1] = rough[c + 2] = 1;
+        }
+        for (int32_t c = 0; c < cells; c++) many += rough[c + 1];
+      }
+      if (trusted && many * 4 < cells * 3) {
+        Between(row(i), row(i - 1), row(i + 1), .5f, w * 4);
+        const int32_t at = (int32_t)((uint32_t)(y + i) * 2654435761u % (uint32_t)(w - Tried)) & ~7;
+        if (!colors(t, x + at, y + i, Tried, tried)) return false;
+        for (int k = 0; k < Tried * 4; k++) if (!rough[(at + k / 4) / Cell + 1] && !(__builtin_fabsf(tried[k] - row(i)[at * 4 + k]) < 1.f / 255)) trusted = false;
+        if (trusted) {
+          for (int32_t c = 0; c < cells; c++) if (rough[c + 1]) {
+            const int32_t first = c * Cell;
+            while (c < cells && rough[c + 1]) c++;
+            if (!colors(t, x + first, y + i, Min(c * (int32_t)Cell, w) - first, row(i) + first * 4)) return false;
+          }
+          continue;
+        }
+      }
+      if (!colors(t, x, y + i, w, row(i))) return false;
+    }
+    return true;
+  }
   // The part of these rows that is all inside. False if nothing is drawn, because it is small or a pixel was discarded.
   bool block(const Triangle &t, int32_t y0, int32_t y1, int32_t &from, int32_t &to) const {
     int32_t a[2] = {t.x0, t.x0}, b[2] = {t.x1, t.x1};
@@ -449,6 +487,8 @@ struct Raster {
     for (int32_t step = 4, before = 0; step && good; before = step, step /= 2) {
       for (int32_t y = 0; y < h && good; y++) if (!left(y, step) && (!before || left(y, before))) good = colors(t, from, y0 + y, w, all + (size_t)w * 4 * y);
       if (good && step > 1 && between(t, from, y0, w, h, step, all)) break;
+      // On a small picture a star could fall between two rows.
+      if (good && step == 2 && d.width >= Sharp) { good = mend(t, from, y0, w, h, all); break; }
     }
     const TMTexture &p = d.targets[0].planes[0];
     if (good) for (int32_t y = 0; y < h; y++) StoreRow(p.bytes[0] + (size_t)(y0 + y) * p.stride[0] + t.layer * p.slice + (size_t)from * 4, p.format, w, all + (size_t)w * 4 * y);
@@ -456,7 +496,7 @@ struct Raster {
     return good;
   }
 
-  void color(const Triangle &t, int32_t x, int32_t y, int32_t n, const uint8_t *mask, uint32_t sample) const {
+  void color(const Triangle &t, int32_t x, int32_t y, int32_t n, const uint8_t *mask, uint32_t sample, TMPair *pair = nullptr) const {
     enum { Most = 128 };
     uint8_t live[Most], pass[Most];
     alignas(16) float colors[Most * 4 * TMTargets], depths[Most];
@@ -561,6 +601,7 @@ struct Raster {
     if (f) {
       TMSpan span = part(t, x, y, n);
       span.sample = sample;
+      span.pair = pair;
       alignas(16) float before[Most * 4 * TMTargets];
       if (f->more && f->more->readsTargets) {
         for (uint32_t k = 0; k < TMTargets; k++) {
@@ -731,7 +772,7 @@ struct Raster {
     from = (int32_t)Min(lo, (int64_t)to), to = (int32_t)Max(hi, (int64_t)from);
   }
   // `skip` to `end`: drawn already
-  void row(const Triangle &t, int32_t y, int32_t skip = 0, int32_t end = 0) const {
+  void row(const Triangle &t, int32_t y, int32_t skip, int32_t end, TMPair *pair) const {
     uint8_t mask[128];
     int32_t from[TMSamples], to[TMSamples], lo = t.x1, hi = t.x0;
     const bool done = Wide && d.samples == 4 && four(t, y, Places[2], from, to);
@@ -751,7 +792,7 @@ struct Raster {
         __builtin_memset(mask, 0, n);
         for (uint32_t s = 0; s < d.samples; s++) { const uint8_t bit = (uint8_t)(1 << s); for (int i = Max(from[s] - x, 0), e = Min(to[s] - x, n); i < e; i++) mask[i] |= bit; }
       }
-      shade(t, x, y, n, mask);
+      shade(t, x, y, n, mask, pair);
       x += n;
     }
   }
@@ -765,12 +806,16 @@ struct Raster {
     const bool smooth = n <= 8 && area >= Large * Large && plain();
     int32_t tall = smooth ? Band : area < 4096 ? y1 - y0 + 2 : 16, first = y0 & ~1;
     Parallel((uint32_t)((y1 - first + tall - 1) / tall), [&](uint32_t band) {
+      static thread_local TMPair pair;
       int32_t a = first + (int32_t)band * tall, b = a + tall;
       for (uint32_t i = 0; i < n; i++) {
         const int32_t from = Max(a, list[i].y0), to = Min(b, list[i].y1);
         int32_t skip = 0, end = 0;
         if (smooth && from < to && !block(list[i], from, to, skip, end)) skip = end = 0;
-        for (int32_t y = from; y < to; y++) row(list[i], y, skip, end);
+        for (int32_t y = from; y < to; y++) {
+          if (y == from || !(y & 1)) pair.now++;
+          row(list[i], y, skip, end, &pair);
+        }
       }
     });
   }
