@@ -35,6 +35,7 @@ struct GlassStyle {
 struct GlassCache {
     struct Data;
     std::unique_ptr<Data> data;
+    std::atomic<bool> busy = false;  // a frame is drawing with it
     std::atomic<float> luminance = -1;  // average brightness behind the glass, 0...1; -1 before the first frame
     GlassCache();
     ~GlassCache();
