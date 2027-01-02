@@ -56,6 +56,23 @@ class Sorted<T>: Shelf {
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell { let c = super.tableView(tableView, cellForRowAt: indexPath); c.tag = 7; return c }
 }
 
+// The same for class members and for methods that throw
+struct Refused: Error {}
+extension UIView {
+    @objc open class var kinds: [String: Int] { ["view": 1] }
+    @objc open class func make(_ title: String) throws -> UIView { if title.isEmpty { throw Refused() }; return self.init() }
+    @objc open class func sized(_ r: CGRect) -> UIView { self.init(frame: r) }
+    @objc open func fill(_ n: Int) throws -> Int { if n < 0 { throw Refused() }; return n }
+}
+class Panel: UIView {
+    override class var kinds: [String: Int] { var k = super.kinds; k["panel"] = 2; return k }
+    override func fill(_ n: Int) throws -> Int { try super.fill(n) + 1 }
+}
+final class SmallPanel: Panel { override class func make(_ title: String) throws -> UIView { let v = try super.make(title); v.tag = 9; return v } }
+extension UILabel {
+    override open class var kinds: [String: Int] { var k = super.kinds; k["label"] = 3; return k }
+}
+
 @main struct Test {
     @MainActor static func main() {
         let base = Base(), below = Below(), other = Other(), all: [UIViewController] = [base, below, other]
@@ -66,6 +83,12 @@ class Sorted<T>: Shelf {
         let split = Split(), any: UIViewController = split
         precondition(any.label == "split, base, controller" && any.greet("x") == "hello x?" && any.preferredStatusBarStyle == .lightContent)
         precondition(!any.shouldPerformSegue(withIdentifier: "a", sender: nil) && other.shouldPerformSegue(withIdentifier: "a", sender: nil))
+        let kinds: [UIView.Type] = [UIView.self, Panel.self, SmallPanel.self, UILabel.self, UIButton.self]
+        precondition(kinds.map { $0.kinds.count } == [1, 2, 2, 2, 1], "\(kinds.map { $0.kinds })")
+        precondition((try? kinds[2].make("a"))?.tag == 9 && (try? kinds[2].make("")) == nil && type(of: try! kinds[3].make("a")) == UILabel.self)
+        precondition((try? (Panel() as UIView).fill(1)) == 2 && (try? (Panel() as UIView).fill(-1)) == nil)
+        let sized = kinds[1].sized(CGRect(x: 1, y: 2, width: 3, height: 4))
+        precondition(type(of: sized) == Panel.self && sized.frame.width == 3)
         let field = Field(), typing = Typing(); field.delegate = typing
         precondition(field.given == 1 && field.delegate === typing && field.preferredFocusedView === field)
         let helper = Second(), third = Third(), space = Space(), wake = Selector(("awakeFromNib"))
