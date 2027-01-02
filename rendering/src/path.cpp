@@ -279,7 +279,8 @@ SrPath *sr_path_copy_trimmed(const SrPath *p, double a, double b) {
     if (a == 0 && b == 1) return sr_path_copy(p);
     return with_effect(p, SkTrimPathEffect::Make((float)a, (float)b));
 }
-SrPath *sr_path_copy_op(const SrPath *a, const SrPath *b, SrPathOp op, bool even_odd) {
+SrPath *sr_path_copy_op(const SrPath *a, const SrPath *b, SrPathOp op) { return sr_path_copy_op_rule(a, b, op, false); }
+SrPath *sr_path_copy_op_rule(const SrPath *a, const SrPath *b, SrPathOp op, bool even_odd) {
     static const SkPathOp ops[] = {kUnion_SkPathOp, kIntersect_SkPathOp, kDifference_SkPathOp, kXOR_SkPathOp};
     if ((unsigned)op > SR_OP_XOR) return new SrPath;
     SkPath p = a ? a->path(even_odd) : SkPath(), q = b ? b->path(even_odd) : SkPath();

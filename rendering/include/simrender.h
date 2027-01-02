@@ -108,7 +108,8 @@ SR_API SrPath *sr_path_copy_stroked(const SrPath *, double width, SrLineCap, SrL
 SR_API SrPath *sr_path_copy_dashed(const SrPath *, double phase, const double *lengths, int32_t count);
 SR_API SrPath *sr_path_copy_trimmed(const SrPath *, double start, double end);  // 0...1 by length
 // The fill rule says what is inside the two. The result fills the same by either rule.
-SR_API SrPath *sr_path_copy_op(const SrPath *, const SrPath *, SrPathOp, bool even_odd);
+SR_API SrPath *sr_path_copy_op_rule(const SrPath *, const SrPath *, SrPathOp, bool even_odd);
+SR_API SrPath *sr_path_copy_op(const SrPath *, const SrPath *, SrPathOp);  // by the winding rule
 typedef void (*SrPathVisitor)(void *user, SrPathElement, const SrPoint *points);
 SR_API void sr_path_visit(const SrPath *, SrPathVisitor, void *user);
 

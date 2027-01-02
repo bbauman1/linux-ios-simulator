@@ -463,7 +463,7 @@ CGPathRef CGPathCreateCopyByDashingPath(CGPathRef p, const CGAffineTransform *m,
 }
 static CGPathRef Combined(CGPathRef p, CGPathRef other, SrPathOp op, bool evenOdd) {
   if (!p || !other) return p ? CGPathCreateCopy(p) : NULL;
-  return REF(CGPathRef, [[SIMCGPath alloc] initTaking:sr_path_copy_op(SIMPath(p), SIMPath(other), op, evenOdd) ?: sr_path_create()]);
+  return REF(CGPathRef, [[SIMCGPath alloc] initTaking:sr_path_copy_op_rule(SIMPath(p), SIMPath(other), op, evenOdd) ?: sr_path_create()]);
 }
 CGPathRef CGPathCreateCopyByUnioningPath(CGPathRef p, CGPathRef q, bool evenOdd) { return Combined(p, q, SR_OP_UNION, evenOdd); }
 CGPathRef CGPathCreateCopyByIntersectingPath(CGPathRef p, CGPathRef q, bool evenOdd) { return Combined(p, q, SR_OP_INTERSECT, evenOdd); }

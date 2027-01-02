@@ -242,4 +242,3 @@ public struct _NoQuery<Entity: AppEntity>: EntityQuery {
   public func entities(for identifiers: [Entity.ID]) async throws -> [Entity] { [] }
 }
 /// An enum with `@UnionValue` needs no name of its own.
-extension AppUnionValue { public static var typeDisplayRepresentation: TypeDisplayRepresentation { TypeDisplayRepresentation(stringLiteral: "\(Self.self)") } }

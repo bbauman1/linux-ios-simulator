@@ -74,7 +74,7 @@ static void paths() {
     NEAR(sr_path_bounds(stroke).size.width, 104, 0.01); NEAR(sr_path_bounds(stroke).size.height, 4, 0.01);
     SrPath *a = sr_path_create(), *c = sr_path_create();
     sr_path_add_rect(a, sr_rect(0, 0, 10, 10)); sr_path_add_rect(c, sr_rect(5, 0, 10, 10));
-    SrPath *cut = sr_path_copy_op(a, c, SR_OP_SUBTRACT, false);
+    SrPath *cut = sr_path_copy_op(a, c, SR_OP_SUBTRACT);
     NEAR(sr_path_bounds(cut).size.width, 5, 0.01);
     int counts[5] = {};
     sr_path_visit(a, [](void *u, SrPathElement e, const SrPoint *) { ((int *)u)[e]++; }, counts);
@@ -4107,7 +4107,7 @@ static void holes_by_rule() {
             const double a = i * std::acos(-1) / 200, x = r * std::cos(a) * size, y = r * std::sin(a) * size;
             if (i == 400) sr_path_close(both); else if (i) sr_path_line(both, x, y); else sr_path_move(both, x, y);
         }
-        SrPath *ring = sr_path_copy_op(both, none, SR_OP_UNION, true), *disc = sr_path_copy_op(both, none, SR_OP_UNION, false);
+        SrPath *ring = sr_path_copy_op_rule(both, none, SR_OP_UNION, true), *disc = sr_path_copy_op(both, none, SR_OP_UNION);
         for (const bool rule : {false, true}) {
             CHECK(!sr_path_contains(ring, {0, 0}, rule) && sr_path_contains(ring, {0.35 * size, 0}, rule));
             CHECK(sr_path_contains(disc, {0, 0}, rule) && !sr_path_contains(disc, {0.55 * size, 0}, rule));
