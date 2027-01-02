@@ -76,6 +76,15 @@ SR_CLONES static void tint(uint32_t *p, int count, uint32_t r, uint32_t g, uint3
         p[i] = of_255(on * r) | of_255(on * g) << 8 | of_255(on * b) << 16 | of_255(on * a) << 24;
     }
 }
+// With exact sums, so that a picture that was kept looks like what it was made from
+SR_CLONES static void put_over(uint32_t *__restrict to, const uint32_t *__restrict top, int n) {
+    for (int x = 0; x < n; x++) {
+        const uint32_t s = top[x], d = to[x], keep = 255 - (s >> 24);
+        uint32_t even = (d & 0xff00ff) * keep + 0x800080, odd = (d >> 8 & 0xff00ff) * keep + 0x800080;
+        even = (even + (even >> 8 & 0xff00ff)) >> 8 & 0xff00ff, odd = (odd + (odd >> 8 & 0xff00ff)) & 0xff00ff00;
+        to[x] = s + (even | odd);
+    }
+}
 static float near(float v) { return std::round(v * 256) / 256; }  // the same in every strip and layer
 
 bool draw_rows(SkCanvas *canvas, const SkImage *image, const SkRect &from, const SkRect &to, const SkSamplingOptions &how, const SkPaint &paint) {
@@ -102,7 +111,23 @@ bool draw_rows(SkCanvas *canvas, const SkImage *image, const SkRect &from, const
     if (how.filter != SkFilterMode::kLinear && !whole) return false;
     if (how.mipmap != SkMipmapMode::kNone && (right - left < w || bottom - top < h)) return false;
     const bool smooth = paint.isAntiAlias(), wide_as_is = right - left == w, same = wide_as_is && left == std::floor(left);
-    if (whole && !swapped && !tinted) return false;  // plain pixels already
+    if (whole && !swapped && !tinted) {  // plain pixels already
+        if (part == SkIRect::MakeSize(all.dimensions())) return false;
+        // Skia puts a whole image over the canvas, but asks for each pixel of a part.
+        if (!canvas->isClipRect() || paint.getAlpha() != 255) return false;
+        SkImageInfo info;
+        size_t stride = 0;
+        SkIPoint corner{};
+        auto *pixels = (uint8_t *)canvas->accessTopLayerPixels(&info, &stride, &corner);
+        if (!pixels || info.colorType() != kRGBA_8888_SkColorType || info.alphaType() == kUnpremul_SkAlphaType) return false;
+        SkIRect seen = canvas->getDeviceClipBounds();
+        if (!seen.intersect(SkIRect::MakeXYWH(corner.x(), corner.y(), info.width(), info.height())) || !seen.intersect(SkIRect::MakeXYWH((int)left, (int)top, w, h))) return true;
+        for (int y = seen.top(); y < seen.bottom(); y++) {
+            auto *to = (uint32_t *)(void *)(pixels + (size_t)(y - corner.y()) * stride) + (seen.left() - corner.x());
+            put_over(to, b.addr32(seen.left() - (int)left, y - (int)top), seen.width());
+        }
+        return true;
+    }
     auto edge = [](float v) { return (int)std::floor(v + 0.5f); };
     SkIRect at = smooth ? SkRect::MakeLTRB(left, top, right, bottom).roundOut() : SkIRect::MakeLTRB(edge(place.left()), edge(place.top()), edge(place.right()), edge(place.bottom()));  // as Skia does, so that parts meet
     const int x0 = at.left();
