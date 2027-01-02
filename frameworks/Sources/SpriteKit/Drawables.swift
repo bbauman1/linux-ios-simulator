@@ -162,7 +162,7 @@ import UIKit
   @preconcurrency @MainActor public override init() { super.init() }
   public required init?(coder: NSCoder) { super.init(coder: coder) }
   public convenience init(text: String?) { self.init(); self.text = text }
-  public convenience init(fontNamed name: String?) { self.init(); fontName = name }
+  public init(fontNamed name: String?) { super.init(); fontName = name }
   public convenience init(attributedText: NSAttributedString?) { self.init(); self.attributedText = attributedText }
   override func read(_ file: SceneArchive.Object) {
     super.read(file)

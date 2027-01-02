@@ -133,6 +133,17 @@ static Class ClassNamed(NSString *name) {
   return found;
 }
 
+// The one that takes an unwind in `c` or anywhere below it, such as a page of a navigation controller inside a tab bar.
+static UIViewController *UnwindTarget(UIViewController *c, SEL action, UIViewController *source, id sender) {
+  if (c == source) return nil;
+  if ([c canPerformUnwindSegueAction:action fromViewController:source sender:sender]) return c;
+  for (UIViewController *child in c.childViewControllers.reverseObjectEnumerator) {
+    UIViewController *found = UnwindTarget(child, action, source, sender);
+    if (found) return found;
+  }
+  return nil;
+}
+
 /// Text that is set to Attributed in Interface Builder. Its attributes have the names that NSAttributedString uses.
 static NSAttributedString *Styled(SIMNibContext *nib, NSArray *fragments) {
   NSMutableAttributedString *out = [NSMutableAttributedString new];
@@ -607,9 +618,7 @@ static NSAttributedString *Styled(SIMNibContext *nib, NSArray *fragments) {
     // Outwards from the source: its parents, whoever presented it, and what those hold.
     for (UIViewController *c = source; c;) {
       c = c.parentViewController ?: c.presentingViewController;
-      UIViewController *found = [c canPerformUnwindSegueAction:action fromViewController:source sender:sender] ? c : nil;
-      for (UIViewController *child in c.childViewControllers.reverseObjectEnumerator)
-        if (!found && child != source && [child canPerformUnwindSegueAction:action fromViewController:source sender:sender]) found = child;
+      UIViewController *found = UnwindTarget(c, action, source, sender);
       if (!found) continue;
       UIStoryboardSegue *segue = [[UIStoryboardSegue alloc] initWithIdentifier:identifier source:source destination:found];
       [source prepareForSegue:segue sender:sender];
@@ -622,6 +631,7 @@ static NSAttributedString *Styled(SIMNibContext *nib, NSArray *fragments) {
       for (UIViewController *p = found.parentViewController, *to = found; p; to = p, p = p.parentViewController) [p unwindForSegue:segue towardsViewController:to];
       return;
     }
+    Missing(@"no open view controller has %@, so an unwind segue did nothing", s[@"unwindAction"]);
     return;
   }
   UIViewController *destination = [self destination:s sender:sender];
