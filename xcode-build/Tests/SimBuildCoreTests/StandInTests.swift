@@ -376,6 +376,7 @@ final class StandInTests: XCTestCase {
         try Files.writeIfChanged("#include <ogg/config_types.h>\n", to: root.appending(path: "Headers/ogg.h"))
         let library = try XCTUnwrap(StandIn(xcframework: folder.appending(path: "ogg.xcframework")))
         XCTAssertEqual(StandIn.module(ofXcframework: folder.appending(path: "ogg.xcframework")), "ogg")
+        XCTAssert(StandIn.headers(ofXcframework: folder.appending(path: "ogg.xcframework"), name: "ogg") && !StandIn.headers(ofXcframework: folder.appending(path: "ogg.xcframework"), name: "vorbis"))
         try library.write(to: folder.appending(path: "out"))
         XCTAssert(try XCTUnwrap(readText(folder.appending(path: "out/include/ogg/config_types.h"))).contains("ogg_int64_t"))
         XCTAssert([[], ["libogg.so.0"]].contains(library.systemLibraries))

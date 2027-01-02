@@ -583,11 +583,13 @@ final class PackageLoader {
             if library.hasSwift, library.headers != nil { values["OTHER_SWIFT_FLAGS"] = ["-import-underlying-module"] }
             values["OTHER_LDFLAGS", default: []] += library.systemLibraries.map { "-l:" + $0 }
             // In Xcode the headers of a package's frameworks find each other, as vorbis' do with ogg's.
-            // Some packages have one framework in several forms, as Sentry's does. Only one of each may be found.
+            // Some packages have one framework in several forms, as Sentry's does. Only one of each may be found, and none whose headers
+            // ask for this one's in turn: those look which of the forms is there.
             var modules: Set = [library.module]
             let others = (package["targets"] as? [[String: Any]] ?? []).filter { $0["type"] as? String == "binary" }.compactMap { other -> String? in
                 guard let title = other["name"] as? String, title != name else { return nil }
-                let module = compiledLibrary(title, other, directory: directory).flatMap(StandIn.module(ofXcframework:)) ?? title
+                let path = compiledLibrary(title, other, directory: directory), module = path.flatMap(StandIn.module(ofXcframework:)) ?? title
+                if let path, module != library.module, StandIn.headers(ofXcframework: path, name: library.module) { return nil }
                 return modules.insert(module).inserted ? title : nil
             }
             values["HEADER_SEARCH_PATHS", default: []] += others.map { options.locations.packages.appending(path: "stand-ins/\(identity)/\($0)/include") }

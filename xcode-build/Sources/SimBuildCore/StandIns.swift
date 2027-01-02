@@ -39,6 +39,13 @@ public struct StandIn {
         return framework?.deletingPathExtension ?? readText(slice.appending(path: "Headers/module.modulemap")).flatMap { moduleName(inMap: $0) }
     }
 
+    /// Whether its headers import those of a module
+    static func headers(ofXcframework path: String, name module: String) -> Bool {
+        guard let slice = slice(of: path) else { return false }
+        let framework = (try? FileManager.default.contentsOfDirectory(atPath: slice))?.first { $0.hasSuffix(".framework") }
+        return Files.allFiles(slice.appending(path: (framework.map { $0 + "/" } ?? "") + "Headers")).contains { $0.hasSuffix(".h") && readText($0)?.contains("<\(module)/") == true }
+    }
+
     /// Nil when the framework has nothing that says what is in it.
     public init?(xcframework: String) {
         guard let slice = Self.slice(of: xcframework) else { return nil }
