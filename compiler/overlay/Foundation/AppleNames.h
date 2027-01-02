@@ -62,7 +62,7 @@ typedef NSURL *CFURLRef;
 typedef NSError *CFErrorRef;
 typedef NSNumber *CFNumberRef, *CFBooleanRef;
 typedef NSDate *CFDateRef;
-typedef id CFTypeRef;
+typedef const void __attribute__((objc_bridge(id))) *CFTypeRef;  // Swift makes it AnyObject, and functions in headers can cast to it
 typedef long CFIndex;
 typedef double CFTimeInterval, CFAbsoluteTime;
 typedef unsigned long CFTypeID, CFOptionFlags;

@@ -173,7 +173,8 @@ out = {k: stock[k] for k in ('hostSwift', 'hostSwiftc', 'metalCompiler', 'compil
                    *(w for d in [*defines, '-Wno-nullability-completeness', '-Wno-ambiguous-macro', *platform, '-D__nonnull(x)='] for w in ('-Xcc', d))],
     'clangFlags': ['-DF_FULLFSYNC=51', '-fblocks'],  # For plain C and C++. fcntl refuses it, and callers fall back to fsync.
     # What an Objective-C exception's type starts with, by its name on Apple's systems. Crash reporters compare with it.
-    'objcFlags': [*defines, '-Dobjc_ehtype_vtable=_ZTVN7gnustep7libobjc22__objc_class_type_infoE', '-fexceptions', '-fobjc-exceptions', '-fconstant-string-class=NSConstantString',
+    'objcFlags': [*defines, '-Dobjc_ehtype_vtable=_ZTVN7gnustep7libobjc22__objc_class_type_infoE', '-fexceptions', '-fobjc-exceptions', '-Wno-c++11-narrowing',  # pthread_t is a pointer on Apple's systems and a number here, so a 0 for it can be narrowed
+                  '-fconstant-string-class=NSConstantString',
                   *(['-include', headers + '/SIMFoundation.h'] if extra else [])],
     'moduleSearchPaths': [s + '/overlay/include', s + '/overlay/essentials'], 'headerSearchPaths': [s + '/overlay/include', s + '/overlay/essentials', s + '/overlay/stand-ins/include', *([headers] if extra else [])],
     'librarySearchPaths': libraries, 'runtimeLibraryPaths': [s + '/usr/lib/swift/linux', *libraries],
