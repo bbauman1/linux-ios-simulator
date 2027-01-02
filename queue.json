@@ -11,14 +11,6 @@
    "on": "a61cea599595a3f721ce7f52f909acc8457f5b06"
   },
   {
-   "pr": 1000264,
-   "branch": "uikit-bridge/blear",
-   "sha": "95299fd78adc299a9751263c547458a9205e239f",
-   "title": "Apps with Objective-C: CloudKit, vImage and optional selectors",
-   "body": "Fixes for apps with Objective-C, found with Blear, an open source photo app, and with CloudKit.\n\n- CloudKit compiles again with the compiler that knows Objective-C. Its sort by place used an initializer that only stock Swift's Foundation has, so apps with Objective-C and CloudKit didn't build.\n- `@import Accelerate;` in Objective-C gives vImage's functions. The module was empty for Objective-C.\n- `perform(_:)` takes an optional selector, and `NSError` has `underlyingErrors`.\n- The recovery method of `NSObject` has Apple's label `didRecoverSelector`.\n\nTested together with the coming Swift 6.4.4 branch: all framework modules build with the compiler that knows Objective-C, CloudKit included. Blear builds from its unedited project and opens, and its blur follows the slider. Not tested: saving a picture, choosing one from the library, and a CloudKit app with Objective-C.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
-   "since": 1798856200.9849956
-  },
-  {
    "pr": 1000263,
    "branch": "xcode-build/schemes",
    "sha": "75b9c17a9dba45148893fe11ae5a3ab23fc7a129",
@@ -113,13 +105,14 @@
   "1000222": "it conflicts with main in compiler/overlay/UIKit/UIKit.swift, swiftui/Sources/SwiftUI/Style/Color.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift, uikit/tests/main.m, xcode-build/Sources/SimBuildCore/Planner.swift, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again",
   "1000223": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Controls.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again",
   "1000224": "it conflicts with main in compiler/overlay/Foundation/AppleNames.h, compiler/overlay/build-frameworks.py, compiler/overlay/make-foundation-headers.py, compiler/overlay/objc/DeviceCheck.h, compiler/tests/objc_frameworks.m, compiler/tests/swift.sh, frameworks/Sources/DeviceCheck/DeviceCheck.swift, objc-frameworks/include/Security/Security.h. Merge origin/main into your branch, commit, and run this again",
-  "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again"
+  "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again",
+  "1000264": "setup or the test apps fail on your branch together with main at a61cea5. If main alone fails too, tell the thread that owns the part. The end of the output:\nFoundation no longer builds with the compiler for Objective-C, which apps with Objective-C code need.\n  compiler/overlay/Foundation/Errors.swift:74:12: error: invalid redeclaration of 'NSMultipleUnderlyingErrorsKey'\n  compiler/overlay/Foundation/Errors.swift:77:14: error: invalid redeclaration of 'underlyingErrors'\nCode that only stock Swift needs goes between #if !SIM_OBJC_RUNTIME and #endif. The whole output is in /root/work/next/.sim/merge/.sim/objc/check/log"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798857680.2458527,
-  "beat": 1798857680.2458527
+  "since": 1798857700.386724,
+  "beat": 1798857700.3867242
  },
  "limit": 8,
  "runs": [
@@ -134,18 +127,6 @@
    ],
    "since": 1798856097.4528773,
    "beat": 1798857618.0545874
-  },
-  {
-   "by": "e97a18a4",
-   "kind": "check",
-   "prs": [
-    1000264
-   ],
-   "shas": [
-    "95299fd78adc299a9751263c547458a9205e239f"
-   ],
-   "since": 1798856211.7951565,
-   "beat": 1798857622.8659344
   },
   {
    "by": "1ed0b3fc",
