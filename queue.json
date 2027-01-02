@@ -139,6 +139,14 @@
    "title": "39 more icons that open source SwiftUI apps use",
    "body": "39 more icons that open source SwiftUI apps use, such as moon phases, arrows around a line, iPad and MacBook, a treadmill and a kickboxer. 2,377 names in all. They are Phosphor Icons (MIT) or our own drawings in our general style; only their sizes and color layers were measured on Apple's simulator.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
    "since": 1798869215.0047581
+  },
+  {
+   "pr": 1000325,
+   "branch": "swiftui/merge",
+   "sha": "758e992270bcc746db3bdb5f5d9b1854ded0b353",
+   "title": "Apps with their own type called UIKit, and symbol toggles in bars",
+   "body": "Two small fixes found with the sample apps of open source SwiftUI packages and Apple's pictures.\n\n- An app may have its own type called `UIKit`, as the sample app of the package Popovers does. The code that the rewriter adds now names the module with Swift 6.3's module selector (`UIKit::`), which an app's type can't hide. With a test.\n- A toggle that shows only a symbol in a bar on iOS 18 has a background as wide as Apple's. It was 5 points too wide.",
+   "since": 1798869565.9008365
   }
  ],
  "refused": {
@@ -165,8 +173,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798869548.4980538,
-  "beat": 1798869548.498054
+  "since": 1798869568.680003,
+  "beat": 1798869568.6800032
  },
  "limit": 8,
  "runs": [
@@ -430,7 +438,7 @@
   1000321,
   1000323
  ],
- "last": 1000324,
+ "last": 1000325,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
