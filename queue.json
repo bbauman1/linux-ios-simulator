@@ -149,6 +149,14 @@
    "title": "Animations that are meant to stay come back with their layer",
    "body": "Core Animation keeps animations with `removedOnCompletion = NO` when their layer leaves the screen, so they are still there when it comes back. Ours ended all of them. In Lottie's example app, paused previews in a list turned into black shapes once their rows had scrolled away and back.\n\nAnimations that stay now: paused ones, ones that have ended and hold their last value, and ones without an end. One that a delegate or a transaction's completion block waits for still ends when its layer leaves, because nothing moves it off the screen.\n\nTested with UIKit's own tests (1,307 checks), including a new one for a view that leaves and comes back twice.",
    "since": 1798885888.4072356
+  },
+  {
+   "pr": 1000391,
+   "branch": "swiftui/merge",
+   "sha": "eed833adbcea732186f7609a0c35dac83f18ce44",
+   "title": "SwiftUI: grids and lists with Apple's widths, Markdown for more text types",
+   "body": "SwiftUI layout as measured on iOS 18.0 and 27.2, and Foundation texts that open source packages use.\n\n- Grid: cells choose their widths one after the other, the ones that can stretch least first, and each is offered an equal share of what is left. Tables of text get the same column widths as on iOS.\n- Label: beside a title of several lines the icon stays at the first line. In a list it is in the middle.\n- List on iOS 18: narrow lists have margins of 16 points instead of 20.\n- Markdown for `NSAttributedString`, HTML blocks in Markdown, and `AttributedString` can be written and read (`Codable`).\n- `Group(subviews:)` and `ForEach(subviews:)` pass on preferences, texts that end in pictures are not cut off, glyph names of CFF fonts, and font weights show their value to `Mirror`.\n- `DateComponentsFormatter` keeps seven days as \"7 days\".",
+   "since": 1798886552.3714054
   }
  ],
  "refused": {
@@ -175,8 +183,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798886557.9722373,
-  "beat": 1798886557.9722373
+  "since": 1798886563.4788132,
+  "beat": 1798886563.4788134
  },
  "limit": 8,
  "runs": [
@@ -536,7 +544,7 @@
   1000374,
   1000385
  ],
- "last": 1000390,
+ "last": 1000391,
  "pulls": {
   "1000055": 551,
   "1000044": 552,
