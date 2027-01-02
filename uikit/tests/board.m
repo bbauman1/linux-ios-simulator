@@ -107,6 +107,12 @@ int main(int argc, char **argv) {
 
     Tap(@"Open list");
     CHECK([gLog.lastObject isEqual:@"open"] && n.viewControllers.count == 2);
+    // A new page knows the segue of its row template, though it has no row yet.
+    UIViewController *fresh = [[UIStoryboard storyboardWithName:@"Main" bundle:nil] instantiateViewControllerWithIdentifier:@"List"];
+    [fresh loadViewIfNeeded]; [n pushViewController:fresh animated:NO];
+    [fresh performSegueWithIdentifier:@"again" sender:nil]; SIMHostAdvance(1);
+    CHECK(n.viewControllers.count == 4);
+    [n popToViewController:n.viewControllers[1] animated:NO]; SIMHostAdvance(0.5);
     UITableView *t = ((UITableViewController *)n.topViewController).tableView;
     CHECK([t.visibleCells.firstObject isKindOfClass:[RowCell class]] && SIMHostFindElement(@"Row 3"));
     CHECK(fabs([t rectForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]].size.height - 60.5) < 1.5);  // decided by its constraints

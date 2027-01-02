@@ -29,6 +29,15 @@ extension NSTextCheckingResult {
   public class func phoneNumberCheckingResult(range: NSRange, phoneNumber: String) -> NSTextCheckingResult { Found(range, .phoneNumber, phone: phoneNumber) }
 }
 
+#if !SIM_OBJC_RUNTIME
+/// What addresses and flights consist of. Linux's Foundation has these, for itself only.
+extension NSTextCheckingKey {
+  public static let name = Self(rawValue: "Name"), jobTitle = Self(rawValue: "JobTitle"), organization = Self(rawValue: "Organization")
+  public static let street = Self(rawValue: "Street"), city = Self(rawValue: "City"), state = Self(rawValue: "State"), zip = Self(rawValue: "ZIP")
+  public static let country = Self(rawValue: "Country"), phone = Self(rawValue: "Phone"), airline = Self(rawValue: "Airline"), flight = Self(rawValue: "Flight")
+}
+#endif
+
 /// Finds links, email addresses and phone numbers. Dates, addresses and flights are accepted as types but never found.
 /// Unlike Apple's it is not a subclass of NSRegularExpression, which can't be subclassed outside Foundation on Linux.
 open class NSDataDetector: NSObject, @unchecked Sendable {

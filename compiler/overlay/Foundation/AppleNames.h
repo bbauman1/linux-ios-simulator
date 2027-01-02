@@ -2,6 +2,9 @@
 // Written from Apple's public documentation. AppleNames.m has the implementations.
 #pragma once
 #include <strings.h>  // bzero
+#if __has_include(<os/base.h>)
+#include <os/base.h>  // OS_USED and the like
+#endif
 #import <Foundation/NSArray.h>
 #import <Foundation/NSCalendar.h>
 #import <Foundation/NSData.h>
@@ -63,6 +66,7 @@ typedef NSError *CFErrorRef;
 typedef NSNumber *CFNumberRef, *CFBooleanRef;
 typedef NSDate *CFDateRef;
 typedef const void __attribute__((objc_bridge(id))) *CFTypeRef;  // Swift makes it AnyObject, and functions in headers can cast to it
+typedef NSUUID *CFUUIDRef;
 typedef long CFIndex;
 typedef double CFTimeInterval, CFAbsoluteTime;
 typedef unsigned long CFTypeID, CFOptionFlags;
@@ -135,7 +139,7 @@ typedef NS_OPTIONS(NSUInteger, NSAttributedStringEnumerationOptions) {
 @end
 @interface NSURLSessionDownloadTask (AppleNames)
 /// There is never anything to resume from.
-- (void)cancelByProducingResumeData:(void (^)(NSData *_Nullable resumeData))completionHandler __attribute__((swift_name("cancel(byProducingResumeData:)")));
+- (void)cancelByProducingResumeData:(void (^)(NSData *_Nullable resumeData))completionHandler __attribute__((swift_name("cancel(byProducingResumeData:)"), swift_async_name("cancelByProducingResumeData()")));
 @end
 
 @interface NSURLSession (AppleNames)
