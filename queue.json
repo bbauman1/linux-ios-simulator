@@ -25,7 +25,9 @@
    "title": "Sampled instruments as loud as Apple's, long music without stalls, and iOS 27's audio tap",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc91BxMwV22xHcQV7cGBuLyd3)_\n\nSynthInC, an open source app that plays \"In C\" with eight sampled instruments, now builds unedited and is heard.\n\n- `import GameKit` brings GameplayKit along, as on iOS.\n- `Unmanaged.passUnretained(url as CFURL)` pointed to an object that was already gone, so the app crashed when it loaded its first instrument. The last 64 objects passed on this way are now kept alive. This covers URLs, strings, numbers, arrays and dictionaries.\n- Sampled instruments are as loud as on Apple's sampler, measured with a test tone on macOS 27.2.1: 4.29 dB quieter than before, a tenth of the attenuation written in a SoundFont, one pan with equal power from all its sources, and the square of the velocity for plain sound files too. A key that is struck again while it is down replaces its first note. All 35 measured lines agree within 0.01 dB.\n- The music player looked at every note of every track 250 times a second, and eight tracks with thousands of notes could stall an app on a busy machine. It now looks only at the notes that are due.\n- iOS 27's `AVReadOnlyAudioPCMBuffer` and `installAudioTap`, which hundreds of public apps already use.\n- C callbacks of Audio Toolbox, Core MIDI, Core Media, Core Video and VideoToolbox, such as `AudioConverterComplexInputDataProc`, are sendable, as C functions are. Apps in Swift 6 mode can keep one in a constant.\n\nChecked: the tests of sound banks (46), the engine (1511), audio units (965) and music sequences (32109) pass, and the changed modules build with both compilers. CoreFoundation's tests pass too (128 of 128, one of them new), and SynthInC was opened without a network and recorded while it played.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rjhoAcgCgt1VJWYyw",
    "since": 1798872232.5426574,
-   "hurry": false
+   "hurry": false,
+   "ok": "96852d784b98003b6c5f40bc3ecb3a2f54cafed8",
+   "on": "f91ecc54eeb60bc7270c703653ca0c15d23bb431"
   },
   {
    "pr": 1000334,
@@ -148,8 +150,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798874864.5286427,
-  "beat": 1798874864.5286427
+  "since": 1798874868.1543863,
+  "beat": 1798874868.1543863
  },
  "limit": 8,
  "runs": [
@@ -176,18 +178,6 @@
    ],
    "since": 1798873825.9479847,
    "beat": 1798874816.338829
-  },
-  {
-   "by": "8f51733e",
-   "kind": "check",
-   "prs": [
-    1000329
-   ],
-   "shas": [
-    "96852d784b98003b6c5f40bc3ecb3a2f54cafed8"
-   ],
-   "since": 1798873851.737289,
-   "beat": 1798874840.6038144
   },
   {
    "by": "33b8926b",
