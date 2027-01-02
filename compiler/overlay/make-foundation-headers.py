@@ -258,7 +258,10 @@ def elements(text):
 NOT_SWIFT = r'#ifndef __swift__\n\g<0>\n#endif'  # Objective-C code keeps these.
 # GNUstep's are empty. Foundation takes the ones in frameworks/Sources/FoundationAdditions/Sharing.swift.
 SWIFT_HAS_ITS_OWN = {'NSExtensionContext.h', 'NSExtensionItem.h', 'NSExtensionRequestHandling.h', 'NSItemProvider.h', 'NSItemProviderReadingWriting.h'}
+# Formatters that go back to the user's own when they are given none, so nobody has to unwrap these.
+RESETS = (r'nullable\) (?=NS(?:Calendar|Locale|TimeZone) \* (?:calendar|locale|timeZone);)', 'null_resettable) ')
 FIXES = {
+    'NSISO8601DateFormatter.h': [RESETS], 'NSMeasurementFormatter.h': [RESETS],
     # A delegate that takes [String: String] as the attributes is only called with exactly this type.
     # GNUstep's search is abstract: starting it stops the app. Swift gets the one of FoundationAdditions.
     'NSMetadata.h': [(r'\A', '#ifndef __swift__\n'), (r'\Z', '\n#endif\n')],
@@ -275,10 +278,10 @@ FIXES = {
     'NSValue.h': [(r'nonnull\) void\* pointerValue;', 'nullable) void *pointerValue;')],
     # Apple's are [String]!, String! and so on: apps write `formatter.monthSymbols?[0]` and `formatter.calendar.component(...)`.
     'NSDateFormatter.h': [(r'(?:nonnull|nullable)\) (?=(?:NSArray<NSString \*> \*\w+Symbols|NSString \* (?:dateFormat|AMSymbol|PMSymbol)|NSCalendar \* calendar|NSLocale \* locale|NSTimeZone \* timeZone);)', 'null_resettable) ')],
-    'NSNumberFormatter.h': [(r'\(NSString \*\)(?= stringFromNumber:)', '(nullable NSString *)'),
+    'NSNumberFormatter.h': [RESETS, (r'\(NSString \*\)(?= stringFromNumber:)', '(nullable NSString *)'),
                             (r'nullable\) NSString \* (?=currency(Symbol|Code);)', 'null_resettable) NSString * ')],
-    'NSDateComponentsFormatter.h': [(r'\(NSString \*\)(?= stringFrom)', '(nullable NSString *)')],
-    'NSDateIntervalFormatter.h': [(r'\(NSString \*\)(?=stringFromDateInterval)', '(nullable NSString *)')],
+    'NSDateComponentsFormatter.h': [(r'readonly, nonatomic, nullable\) NSCalendar \* calendar;', 'readwrite, nonatomic, strong, nullable, setter=setCalender:) NSCalendar * calendar;'), (r'^- \(void\) setCalender: .*$', ''), (r'\(NSString \*\)(?= stringFrom)', '(nullable NSString *)')],
+    'NSDateIntervalFormatter.h': [RESETS, (r'\(NSString \*\)(?=stringFromDateInterval)', '(nullable NSString *)')],
     'NSPointerFunctions.h': [(r'^enum \{', 'typedef NS_OPTIONS(NSUInteger, NSPointerFunctionsOptions) {'), (r'^typedef\s+NSUInteger NSPointerFunctionsOptions;', '')],
     'NSUbiquitousKeyValueStore.h': [(r'^- \(void\) synchronize;', '- (void) synchronize __attribute__((swift_private));'), (r'(?<=setObject: \()id(?=\))', 'nullable id'),
                                     (r'(?<=: \()(?=NS(?:Array|Data|Dictionary|String) \*\)(?!key))', 'nullable ')],
@@ -312,7 +315,7 @@ FIXES = {
                            (r'(?<=setValuesForKeysWithDictionary: \()NSDictionary\*\)\s*aDictionary;', 'NSDictionary<NSString *, id> *)aDictionary __attribute__((swift_name("setValuesForKeys(_:)")));')],
     'NSComparisonPredicate.h': [(r'NSUInteger(?=\s+options;)', 'NSComparisonPredicateOptions'), (r'(?<=options: \()NSUInteger(?=\))', 'NSComparisonPredicateOptions')],
     'NSMapTable.h': [(r'(?<=setObject: \()(?=GS_GENERIC_TYPE\(ValT\)\))', 'nullable '), (r'^@property \([^)]*\) NSDictionary\s*\*\s*dictionaryRepresentation;', '- (NSDictionary<KeyT, ValT> *) dictionaryRepresentation;')],
-    'NSUUID.h': [(r'(?<=initWithUUIDBytes: \()(?=gsuuid_t)', 'const '), (r'^(-\s*)\((id|instancetype)\)(?=\s*initWithUUIDString:)', r'\1(nullable \2)')],
+    'NSUUID.h': [(r'(?<=initWithUUIDBytes: \()gsuuid_t(?=\))', 'const gsuuid_t _Nullable'), (r'^(-\s*)\((id|instancetype)\)(?=\s*initWithUUIDString:)', r'\1(nullable \2)')],
     'NSCalendar.h': [(r'options: \(NSUInteger\) ?(?=opts;)', 'options: (NSCalendarOptions)'), (r'components: \(NSUInteger\) ?(?=unitFlags)', 'components: (NSCalendarUnit)'), (r'^([-+]\s*)\((id|instancetype)\)(?=\s*(initWithCalendarIdentifier|calendarWithIdentifier):)', r'\1(nullable \2)'), (r'(NSTimeZone associated with the receiver\.\n \*/\n@property \([^)]*)nullable', r'\1nonnull'),
         (r'(\* calendarIdentifier);', r'\1 __attribute__((swift_private));'), (r'(minimumRangeofUnit: \(NSCalendarUnit\) unit);', r'\1 __attribute__((unavailable));'),
         (r'(isDateIn(?:Today|Yesterday|Tomorrow|Weekend)): (\(NSDate \*\) ?date);', r'\1: \2 __attribute__((swift_name("\1(_:)")));'),

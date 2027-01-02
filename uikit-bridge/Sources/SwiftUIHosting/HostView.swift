@@ -260,7 +260,8 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
 
     /// What the views want of the status bar and the bar for swiping home
     private(set) var statusBar = StatusBarWish()
-    var onStatusBar: (() -> Void)?
+    var onStatusBar: (() -> Void)?, onBar: ((HostedBar) -> Void)?
+    private var barChanges = 0
     /// When the animations of the last change end that isn't one of a loop, and whether a loop has changed something since
     private var end = 0.0, loops = false
     var _isBusy: Bool { isMade && window != nil && (host.isAdvancing || host.needsUpdate && !loops || now() < end) }
@@ -280,6 +281,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
             if host.isOnlyLooping { loops = true } else { (loops, end) = (false, animator.end) }
             elementsAreOld = true
             if statusBar != host.statusBar { statusBar = host.statusBar; onStatusBar?() }
+            if barChanges != host.barChanges { barChanges = host.barChanges; onBar?(host.hostedBar) }
             if sizesContent, before != intrinsicContentSize { invalidateIntrinsicContentSize(); superview?.setNeedsLayout() }
             onIdealSize?(probe.ideal)
         }
@@ -329,7 +331,11 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         settle()
         return size.width > 0 && ideal.width > size.width ? fits : ideal
     }
-    private func settle() { _ = host.accessibilityElements() }
+    private func settle() {
+        ViewHost.measured = bounds.width > 0 ? nil : host
+        defer { ViewHost.measured = nil }
+        _ = host.accessibilityElements()
+    }
 
     // MARK: Input
 
