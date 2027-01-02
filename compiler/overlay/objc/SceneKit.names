@@ -1,0 +1,391 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+SCNAction
+ customAction(duration:action:) customActionWithDuration:actionBlock:
+ fadeIn(duration:) fadeInWithDuration:
+ fadeOpacity(by:duration:) fadeOpacityBy:duration:
+ fadeOpacity(to:duration:) fadeOpacityTo:duration:
+ fadeOut(duration:) fadeOutWithDuration:
+ group(_:) group:
+ javaScriptAction(withScript:duration:) javaScriptActionWithScript:duration:
+ move(by:duration:) moveBy:duration:
+ move(to:duration:) moveTo:duration:
+ moveBy(x:y:z:duration:) moveByX:y:z:duration:
+ playAudio(_:waitForCompletion:) playAudioSource:waitForCompletion:
+ repeatForever(_:) repeatActionForever:
+ reversed() reversedAction
+ rotate(by:around:duration:) rotateByAngle:aroundAxis:duration:
+ rotate(toAxisAngle:duration:) rotateToAxisAngle:duration:
+ rotateBy(x:y:z:duration:) rotateByX:y:z:duration:
+ rotateTo(x:y:z:duration:) rotateToX:y:z:duration:
+ rotateTo(x:y:z:duration:usesShortestUnitArc:) rotateToX:y:z:duration:shortestUnitArc:
+ run(_:) runBlock:
+ run(_:queue:) runBlock:queue:
+ scale(by:duration:) scaleBy:duration:
+ scale(to:duration:) scaleTo:duration:
+ sequence(_:) sequence:
+ wait(duration:) waitForDuration:
+ wait(duration:withRange:) waitForDuration:withRange:
+SCNActionable
+ action(forKey:) actionForKey:
+ removeAction(forKey:) removeActionForKey:
+ runAction(_:) runAction:
+ runAction(_:completionHandler:) runAction:completionHandler:
+ runAction(_:forKey:) runAction:forKey:
+ runAction(_:forKey:completionHandler:) runAction:forKey:completionHandler:
+SCNAnimatable
+ addAnimation(_:forKey:) addAnimation:forKey:
+ animation(forKey:) animationForKey:
+ isAnimationPaused(forKey:) isAnimationForKeyPaused:
+ pauseAnimation(forKey:) pauseAnimationForKey:
+ removeAllAnimations(withBlendOutDuration:) removeAllAnimationsWithBlendOutDuration:
+ removeAnimation(forKey:) removeAnimationForKey:
+ removeAnimation(forKey:blendOutDuration:) removeAnimationForKey:blendOutDuration:
+ removeAnimation(forKey:fadeOutDuration:) removeAnimationForKey:fadeOutDuration:
+ resumeAnimation(forKey:) resumeAnimationForKey:
+ setAnimationSpeed(_:forKey:) setSpeed:forAnimationKey:
+SCNAnimationPlayer
+ init(animation:) animationPlayerWithAnimation:
+ stop(withBlendOutDuration:) stopWithBlendOutDuration:
+SCNAudioPlayer
+ init(source:) initWithSource:
+SCNAudioSource
+ init(fileNamed:) initWithFileNamed:
+ init(url:) initWithURL:
+ isPositional positional
+SCNAvoidOccluderConstraint
+ init(target:) avoidOccluderConstraintWithTarget:
+SCNAvoidOccluderConstraintDelegate
+ avoidOccluderConstraint(_:didAvoidOccluder:for:) avoidOccluderConstraint:didAvoidOccluder:forNode:
+ avoidOccluderConstraint(_:shouldAvoidOccluder:for:) avoidOccluderConstraint:shouldAvoidOccluder:forNode:
+SCNBox
+ init(width:height:length:chamferRadius:) boxWithWidth:height:length:chamferRadius:
+SCNBufferStream
+ writeBytes(_:count:) writeBytes:length:
+SCNCamera
+ projectionTransform(withViewportSize:) projectionTransformWithViewportSize:
+SCNCameraController
+ beginInteraction(_:withViewport:) beginInteraction:withViewport:
+ continueInteraction(_:withViewport:sensitivity:) continueInteraction:withViewport:sensitivity:
+ dolly(by:onScreenPoint:viewport:) dollyBy:onScreenPoint:viewport:
+ dolly(toTarget:) dollyToTarget:
+ endInteraction(_:withViewport:velocity:) endInteraction:withViewport:velocity:
+ frameNodes(_:) frameNodes:
+ isInertiaRunning inertiaRunning
+ roll(by:aroundScreenPoint:viewport:) rollBy:aroundScreenPoint:viewport:
+ rollAroundTarget(_:) rollAroundTarget:
+ rotateBy(x:y:) rotateByX:Y:
+ translateInCameraSpaceBy(x:y:z:) translateInCameraSpaceByX:Y:Z:
+SCNCameraControllerDelegate
+ cameraInertiaDidEnd(for:) cameraInertiaDidEndForController:
+ cameraInertiaWillStart(for:) cameraInertiaWillStartForController:
+SCNCapsule
+ init(capRadius:height:) capsuleWithCapRadius:height:
+SCNCone
+ init(topRadius:bottomRadius:height:) coneWithTopRadius:bottomRadius:height:
+SCNConstraint
+ isEnabled enabled
+ isIncremental incremental
+SCNCylinder
+ init(radius:height:) cylinderWithRadius:height:
+SCNDistanceConstraint
+ init(target:) distanceConstraintWithTarget:
+SCNGeometry
+ element(at:) geometryElementAtIndex:
+ elementCount geometryElementCount
+ elements geometryElements
+ init(sources:elements:) geometryWithSources:elements:
+ insertMaterial(_:at:) insertMaterial:atIndex:
+ material(named:) materialWithName:
+ removeMaterial(at:) removeMaterialAtIndex:
+ replaceMaterial(at:with:) replaceMaterialAtIndex:withMaterial:
+ sources geometrySources
+ sources(for:) geometrySourcesForSemantic:
+SCNGeometryElement
+ hasInterleavedIndicesChannels interleavedIndicesChannels
+ init(data:primitiveType:primitiveCount:bytesPerIndex:) geometryElementWithData:primitiveType:primitiveCount:bytesPerIndex:
+SCNGeometrySource
+ init(data:semantic:vectorCount:usesFloatComponents:componentsPerVector:bytesPerComponent:dataOffset:dataStride:) geometrySourceWithData:semantic:vectorCount:floatComponents:componentsPerVector:bytesPerComponent:dataOffset:dataStride:
+ usesFloatComponents floatComponents
+SCNGeometryTessellator
+ isAdaptive adaptive
+ isScreenSpace screenSpace
+SCNHitTestResult
+ textureCoordinates(withMappingChannel:) textureCoordinatesWithMappingChannel:
+SCNIKConstraint
+ init(chainRootNode:) initWithChainRootNode:
+ inverseKinematicsConstraint(chainRootNode:) inverseKinematicsConstraintWithChainRootNode:
+ maxAllowedRotationAngle(forJoint:) maxAllowedRotationAngleForJoint:
+ setMaxAllowedRotationAngle(_:forJoint:) setMaxAllowedRotationAngle:forJoint:
+SCNLevelOfDetail
+ init(geometry:screenSpaceRadius:) levelOfDetailWithGeometry:screenSpaceRadius:
+ init(geometry:worldSpaceDistance:) levelOfDetailWithGeometry:worldSpaceDistance:
+SCNLight
+ attribute(forKey:) attributeForKey:
+ iesProfileURL IESProfileURL
+ setAttribute(_:forKey:) setAttribute:forKey:
+SCNLookAtConstraint
+ init(target:) lookAtConstraintWithTarget:
+ isGimbalLockEnabled gimbalLockEnabled
+SCNMaterial
+ isDoubleSided doubleSided
+ isLitPerPixel litPerPixel
+ lightingModel lightingModelName
+SCNMaterialProperty
+ init(contents:) materialPropertyWithContents:
+ precomputedLightingEnvironmentContents(with:) precomputedLightingEnvironmentContentsWithURL:error:
+ precomputedLightingEnvironmentData(forContents:device:) precomputedLightingEnvironmentDataForContents:device:error:
+SCNMorpher
+ setWeight(_:forTargetAt:) setWeight:forTargetAtIndex:
+ setWeight(_:forTargetNamed:) setWeight:forTargetNamed:
+ weight(forTargetAt:) weightForTargetAtIndex:
+ weight(forTargetNamed:) weightForTargetNamed:
+SCNNode
+ addAudioPlayer(_:) addAudioPlayer:
+ addChildNode(_:) addChildNode:
+ addParticleSystem(_:) addParticleSystem:
+ childNode(withName:recursively:) childNodeWithName:recursively:
+ childNodes(passingTest:) childNodesPassingTest:
+ convertPosition(_:from:) convertPosition:fromNode:
+ convertPosition(_:to:) convertPosition:toNode:
+ convertTransform(_:from:) convertTransform:fromNode:
+ convertTransform(_:to:) convertTransform:toNode:
+ convertVector(_:from:) convertVector:fromNode:
+ convertVector(_:to:) convertVector:toNode:
+ enumerateChildNodes(_:) enumerateChildNodesUsingBlock:
+ enumerateHierarchy(_:) enumerateHierarchyUsingBlock:
+ hitTestWithSegment(from:to:options:) hitTestWithSegmentFromPoint:toPoint:options:
+ init(geometry:) nodeWithGeometry:
+ insertChildNode(_:at:) insertChildNode:atIndex:
+ isHidden hidden
+ isPaused paused
+ localRotate(by:) localRotateBy:
+ localTranslate(by:) localTranslateBy:
+ look(at:) lookAt:
+ look(at:up:localFront:) lookAt:up:localFront:
+ parent parentNode
+ presentation presentationNode
+ removeAudioPlayer(_:) removeAudioPlayer:
+ removeParticleSystem(_:) removeParticleSystem:
+ replaceChildNode(_:with:) replaceChildNode:with:
+ rotate(by:aroundTarget:) rotateBy:aroundTarget:
+ setWorldTransform(_:) setWorldTransform:
+ simdConvertPosition(_:from:) simdConvertPosition:fromNode:
+ simdConvertPosition(_:to:) simdConvertPosition:toNode:
+ simdConvertTransform(_:from:) simdConvertTransform:fromNode:
+ simdConvertTransform(_:to:) simdConvertTransform:toNode:
+ simdConvertVector(_:from:) simdConvertVector:fromNode:
+ simdConvertVector(_:to:) simdConvertVector:toNode:
+ simdLocalRotate(by:) simdLocalRotateBy:
+ simdLocalTranslate(by:) simdLocalTranslateBy:
+ simdLook(at:) simdLookAt:
+ simdLook(at:up:localFront:) simdLookAt:up:localFront:
+ simdRotate(by:aroundTarget:) simdRotateBy:aroundTarget:
+SCNNodeRendererDelegate
+ renderNode(_:renderer:arguments:) renderNode:renderer:arguments:
+SCNParticlePropertyController
+ init(animation:) controllerWithAnimation:
+SCNParticleSystem
+ addModifier(forProperties:at:modifier:) addModifierForProperties:atStage:withBlock:
+ handle(_:forProperties:handler:) handleEvent:forProperties:withBlock:
+ init(named:inDirectory:) particleSystemNamed:inDirectory:
+ isAffectedByGravity affectedByGravity
+ isAffectedByPhysicsFields affectedByPhysicsFields
+ isBlackPassEnabled blackPassEnabled
+ isLightingEnabled lightingEnabled
+ isLocal local
+ removeModifiers(at:) removeModifiersOfStage:
+SCNPhysicsBallSocketJoint
+ init(body:anchor:) jointWithBody:anchor:
+ init(bodyA:anchorA:bodyB:anchorB:) jointWithBodyA:anchorA:bodyB:anchorB:
+SCNPhysicsBody
+ applyForce(_:asImpulse:) applyForce:impulse:
+ applyForce(_:at:asImpulse:) applyForce:atPosition:impulse:
+ applyTorque(_:asImpulse:) applyTorque:impulse:
+ dynamic() dynamicBody
+ init(type:shape:) bodyWithType:shape:
+ isAffectedByGravity affectedByGravity
+ kinematic() kinematicBody
+ setResting(_:) setResting:
+SCNPhysicsConeTwistJoint
+ init(body:frame:) jointWithBody:frame:
+ init(bodyA:frameA:bodyB:frameB:) jointWithBodyA:frameA:bodyB:frameB:
+SCNPhysicsContactDelegate
+ physicsWorld(_:didBegin:) physicsWorld:didBeginContact:
+ physicsWorld(_:didEnd:) physicsWorld:didEndContact:
+ physicsWorld(_:didUpdate:) physicsWorld:didUpdateContact:
+SCNPhysicsField
+ customField(evaluationBlock:) customFieldWithEvaluationBlock:
+ drag() dragField
+ electric() electricField
+ isActive active
+ isExclusive exclusive
+ linearGravity() linearGravityField
+ magnetic() magneticField
+ noiseField(smoothness:animationSpeed:) noiseFieldWithSmoothness:animationSpeed:
+ radialGravity() radialGravityField
+ spring() springField
+ turbulenceField(smoothness:animationSpeed:) turbulenceFieldWithSmoothness:animationSpeed:
+ vortex() vortexField
+SCNPhysicsHingeJoint
+ init(body:axis:anchor:) jointWithBody:axis:anchor:
+ init(bodyA:axisA:anchorA:bodyB:axisB:anchorB:) jointWithBodyA:axisA:anchorA:bodyB:axisB:anchorB:
+SCNPhysicsShape
+ init(geometry:options:) shapeWithGeometry:options:
+ init(node:options:) shapeWithNode:options:
+ init(shapes:transforms:) shapeWithShapes:transforms:
+SCNPhysicsSliderJoint
+ init(body:axis:anchor:) jointWithBody:axis:anchor:
+ init(bodyA:axisA:anchorA:bodyB:axisB:anchorB:) jointWithBodyA:axisA:anchorA:bodyB:axisB:anchorB:
+SCNPhysicsVehicle
+ applyBrakingForce(_:forWheelAt:) applyBrakingForce:forWheelAtIndex:
+ applyEngineForce(_:forWheelAt:) applyEngineForce:forWheelAtIndex:
+ init(chassisBody:wheels:) vehicleWithChassisBody:wheels:
+ setSteeringAngle(_:forWheelAt:) setSteeringAngle:forWheelAtIndex:
+SCNPhysicsVehicleWheel
+ init(node:) wheelWithNode:
+SCNPhysicsWorld
+ addBehavior(_:) addBehavior:
+ contactTest(with:options:) contactTestWithBody:options:
+ contactTestBetween(_:_:options:) contactTestBetweenBody:andBody:options:
+ convexSweepTest(with:from:to:options:) convexSweepTestWithShape:fromTransform:toTransform:options:
+ rayTestWithSegment(from:to:options:) rayTestWithSegmentFromPoint:toPoint:options:
+ removeBehavior(_:) removeBehavior:
+SCNPlane
+ init(width:height:) planeWithWidth:height:
+SCNProgram
+ isOpaque opaque
+ semantic(forSymbol:) semanticForSymbol:
+ setSemantic(_:forSymbol:options:) setSemantic:forSymbol:options:
+SCNProgramDelegate
+ program(_:bindValueForSymbol:atLocation:programID:renderer:) program:bindValueForSymbol:atLocation:programID:renderer:
+ program(_:handleError:) program:handleError:
+ program(_:unbindValueForSymbol:atLocation:programID:renderer:) program:unbindValueForSymbol:atLocation:programID:renderer:
+ programIsOpaque(_:) programIsOpaque:
+SCNPyramid
+ init(width:height:length:) pyramidWithWidth:height:length:
+SCNReferenceNode
+ init(coder:) initWithCoder:
+ init(url:) initWithURL:
+ isLoaded loaded
+SCNRenderer
+ isPlaying playing
+ isJitteringEnabled jitteringEnabled
+ init(device:options:) rendererWithDevice:options:
+ render(atTime:) renderAtTime:
+ render(atTime:viewport:commandBuffer:passDescriptor:) renderAtTime:viewport:commandBuffer:passDescriptor:
+ render(withViewport:commandBuffer:passDescriptor:) renderWithViewport:commandBuffer:passDescriptor:
+ snapshot(atTime:with:antialiasingMode:) snapshotAtTime:withSize:antialiasingMode:
+ update(atTime:) updateAtTime:
+ updateProbes(_:atTime:) updateProbes:atTime:
+SCNReplicatorConstraint
+ init(target:) replicatorConstraintWithTarget:
+SCNScene
+ addParticleSystem(_:transform:) addParticleSystem:withTransform:
+ attribute(forKey:) attributeForKey:
+ init(named:) sceneNamed:
+ init(named:inDirectory:options:) sceneNamed:inDirectory:options:
+ init(url:options:) sceneWithURL:options:error:
+ isPaused paused
+ removeParticleSystem(_:) removeParticleSystem:
+ setAttribute(_:forKey:) setAttribute:forKey:
+ write(to:options:delegate:progressHandler:) writeToURL:options:delegate:progressHandler:
+SCNSceneExportDelegate
+ write(_:withSceneDocumentURL:originalImageURL:) writeImage:withSceneDocumentURL:originalImageURL:
+SCNSceneRenderer
+ isPlaying playing
+ isJitteringEnabled jitteringEnabled
+ isTemporalAntialiasingEnabled temporalAntialiasingEnabled
+ hitTest(_:options:) hitTest:options:
+ isNode(_:insideFrustumOf:) isNodeInsideFrustum:withPointOfView:
+ nodesInsideFrustum(of:) nodesInsideFrustumWithPointOfView:
+ prepare(_:completionHandler:) prepareObjects:withCompletionHandler:
+ prepare(_:shouldAbortBlock:) prepareObject:shouldAbortBlock:
+ present(_:with:incomingPointOfView:completionHandler:) presentScene:withTransition:incomingPointOfView:completionHandler:
+ projectPoint(_:) projectPoint:
+ unprojectPoint(_:) unprojectPoint:
+SCNSceneRendererDelegate
+ renderer(_:didApplyAnimationsAtTime:) renderer:didApplyAnimationsAtTime:
+ renderer(_:didApplyConstraintsAtTime:) renderer:didApplyConstraintsAtTime:
+ renderer(_:didRenderScene:atTime:) renderer:didRenderScene:atTime:
+ renderer(_:didSimulatePhysicsAtTime:) renderer:didSimulatePhysicsAtTime:
+ renderer(_:updateAtTime:) renderer:updateAtTime:
+ renderer(_:willRenderScene:atTime:) renderer:willRenderScene:atTime:
+SCNSceneSource
+ entries(passingTest:) entriesPassingTest:
+ identifiersOfEntries(withClass:) identifiersOfEntriesWithClass:
+ init(data:options:) initWithData:options:
+ init(url:options:) initWithURL:options:
+ property(forKey:) propertyForKey:
+ scene(options:) sceneWithOptions:error:
+ scene(options:statusHandler:) sceneWithOptions:statusHandler:
+SCNShape
+ init(path:extrusionDepth:) shapeWithPath:extrusionDepth:
+SCNSkinner
+ init(baseGeometry:bones:boneInverseBindTransforms:boneWeights:boneIndices:) skinnerWithBaseGeometry:bones:boneInverseBindTransforms:boneWeights:boneIndices:
+SCNSphere
+ init(radius:) sphereWithRadius:
+ isGeodesic geodesic
+SCNTechnique
+ init(bySequencingTechniques:) techniqueBySequencingTechniques:
+ init(dictionary:) techniqueWithDictionary:
+ setObject(_:forKeyedSubscript:) setObject:forKeyedSubscript:
+SCNText
+ init(string:extrusionDepth:) textWithString:extrusionDepth:
+ isWrapped wrapped
+SCNTimingFunction
+ init(caMediaTimingFunction:) functionWithCAMediaTimingFunction:
+ init(timingMode:) functionWithTimingMode:
+SCNTorus
+ init(ringRadius:pipeRadius:) torusWithRingRadius:pipeRadius:
+SCNTransaction
+ setValue(_:forKey:) setValue:forKey:
+ value(forKey:) valueForKey:
+SCNTransformConstraint
+ init(inWorldSpace:with:) transformConstraintInWorldSpace:withBlock:
+ orientationConstraint(inWorldSpace:with:) orientationConstraintInWorldSpace:withBlock:
+ positionConstraint(inWorldSpace:with:) positionConstraintInWorldSpace:withBlock:
+SCNTube
+ init(innerRadius:outerRadius:height:) tubeWithInnerRadius:outerRadius:height:
+SCNView
+ isPlaying playing
+ isJitteringEnabled jitteringEnabled
+ isTemporalAntialiasingEnabled temporalAntialiasingEnabled
+ init(frame:options:) initWithFrame:options:
+ pause(_:) pause:
+ play(_:) play:
+ stop(_:) stop:
+-SCNAnimatable
+SCNPhysicsShapeOption
+ type SCNPhysicsShapeTypeKey
+ keepAsCompound SCNPhysicsShapeKeepAsCompoundKey
+ scale SCNPhysicsShapeScaleKey
+SCNPhysicsTestOption
+ backfaceCulling SCNPhysicsTestBackfaceCullingKey
+ searchMode SCNPhysicsTestSearchModeKey
+ collisionBitMask SCNPhysicsTestCollisionBitMaskKey
+SCNSceneSourceLoadingOption
+ createNormalsIfAbsent SCNSceneSourceCreateNormalsIfAbsentKey
+ checkConsistency SCNSceneSourceCheckConsistencyKey
+ flattenScene SCNSceneSourceFlattenSceneKey
+ convertToYUp SCNSceneSourceConvertToYUpKey
+ convertUnitsToMeters SCNSceneSourceConvertUnitsToMetersKey
+ animationImportPolicy SCNSceneSourceAnimationImportPolicyKey
+ assetDirectoryURLs SCNSceneSourceAssetDirectoryURLsKey
+SCNSceneAttribute
+ startTime SCNSceneStartTimeAttributeKey
+ endTime SCNSceneEndTimeAttributeKey
+ frameRate SCNSceneFrameRateAttributeKey
+ upAxis SCNSceneUpAxisAttributeKey
+SCNViewOption
+ preferredRenderingAPI SCNPreferredRenderingAPIKey
+ preferredDevice SCNPreferredDeviceKey
+ preferLowPowerDevice SCNPreferLowPowerDeviceKey
+SCNHitTestOption
+ firstFoundOnly SCNHitTestFirstFoundOnlyKey
+ sortResults SCNHitTestSortResultsKey
+ clipToZRange SCNHitTestClipToZRangeKey
+ backFaceCulling SCNHitTestBackFaceCullingKey
+ boundingBoxOnly SCNHitTestBoundingBoxOnlyKey
+ ignoreChildNodes SCNHitTestIgnoreChildNodesKey
+ rootNode SCNHitTestRootNodeKey
+ ignoreHiddenNodes SCNHitTestIgnoreHiddenNodesKey

@@ -1,3 +1,4 @@
+import Metal
 import SpriteKit
 
 /// Moves the simulator's clock.
@@ -87,6 +88,24 @@ final class Game: SKScene, SKPhysicsContactDelegate {
     // Particles
     let sparks = SKEmitterNode(); sparks.particleBirthRate = 100; sparks.particleLifetime = 1; sparks.particleSpeed = 50; sparks.numParticlesToEmit = 10
     scene.addChild(sparks); sparks.advanceSimulationTime(0.5); view.presentScene(nil); check(scene.view == nil, "gone")
+
+    // In an app's own pass: nodes over what the pass clears to
+    let device = MTLCreateSystemDefaultDevice()!, renderer = SKRenderer(device: device), small = SKScene(size: CGSize(width: 100, height: 100))
+    let red = SKSpriteNode(color: .red, size: CGSize(width: 40, height: 40)); red.position = CGPoint(x: 30, y: 70); small.addChild(red); red.run(.moveBy(x: 40, y: 0, duration: 1))
+    let t = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: 200, height: 200, mipmapped: false); t.usage = [.renderTarget, .shaderRead]
+    let target = device.makeTexture(descriptor: t)!, pass = MTLRenderPassDescriptor(), queue = device.makeCommandQueue()!
+    pass.colorAttachments[0].texture = target; pass.colorAttachments[0].loadAction = .clear; pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 1, blue: 0, alpha: 1)
+    func pixel(_ x: Int, _ y: Int) -> [UInt8] {
+      var out = [UInt8](repeating: 0, count: 4); target.getBytes(&out, bytesPerRow: 800, from: MTLRegionMake2D(x, y, 1, 1), mipmapLevel: 0); return out
+    }
+    func draw() {
+      let buffer = queue.makeCommandBuffer()!
+      renderer.render(withViewport: CGRect(x: 0, y: 0, width: 200, height: 200), commandBuffer: buffer, renderPassDescriptor: pass); buffer.commit(); buffer.waitUntilCompleted()
+    }
+    renderer.scene = small; renderer.update(atTime: 10); draw()
+    same(pixel(60, 60), [0, 0, 255, 255], "a sprite in a pass"); same(pixel(160, 160), [0, 255, 0, 255], "what the pass clears to")
+    renderer.update(atTime: 10.5); renderer.update(atTime: 11); draw()
+    near(red.position.x, 70, 1, "an action by the renderer's clock"); same(pixel(140, 60), [0, 0, 255, 255], "moved"); same(pixel(60, 60), [0, 255, 0, 255], "gone from there")
     finish("SpriteKit")
   }
 }

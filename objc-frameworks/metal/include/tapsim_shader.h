@@ -25,7 +25,7 @@ typedef struct {
   void *buffers[TMBuffers];
   const TMTexture *textures[TMTextures];
   const TMSampler *samplers[TMSamplers];
-  const void *constants[TMConstants];     // function constants that are set, by index
+  const void *constants[TMConstants];     // function constants that are set, see tm_constant_slot
   void *vertices[TMBuffers];              // for [[stage_in]] of a vertex function: attributes as four floats each, or four 32-bit integers
   size_t threadgroup[TMBuffers];          // bytes of threadgroup memory
   uint32_t vertexBase, instanceBase;
@@ -91,6 +91,11 @@ typedef struct {
   uint32_t mostThreads;                     // [[max_total_threads_per_threadgroup(n)]], or 0
   uint32_t patch, points;                   // 1 for a triangle, 2 for a quad, and its control points
 } TMReflection;
+// Where the function constant at `i` of the list is in TMArguments.constants: at its index, or at `i` where the library has an index that is too large for that.
+static inline uint32_t tm_constant_slot(const TMReflection *r, uint32_t i) {
+  for (uint32_t k = 0; k < r->constantCount; k++) if (r->constants[k].index >= TMConstants) return i;
+  return r->constants[i].index;
+}
 
 enum { TMVertex = 1, TMFragment = 2, TMKernel = 3, TMEffect = 4 };
 typedef struct {

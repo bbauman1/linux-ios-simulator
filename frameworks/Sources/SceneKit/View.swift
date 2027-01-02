@@ -38,19 +38,25 @@ public protocol SCNSceneRenderer: NSObjectProtocol {
   var debugOptions: SCNDebugOptions { get set }
   var isJitteringEnabled: Bool { get set }
   var overlaySKScene: SKScene? { get set }
-  var _core: _SCNCore { get }
+  var device: (any MTLDevice)? { get }
+  var usesReverseZ: Bool { get set }
+  var isTemporalAntialiasingEnabled: Bool { get }
+  func present(_ scene: SCNScene, with transition: SKTransition, incomingPointOfView: SCNNode?, completionHandler: (() -> Void)?)
 }
+/// What ours have: views and renderers of an app's own classes come from them.
+public protocol _SCNRendering: SCNSceneRenderer { var _core: _SCNCore { get } }
 extension SCNSceneRenderer {
-  public func hitTest(_ point: CGPoint, options: [SCNHitTestOption: Any]? = nil) -> [SCNHitTestResult] { _core.hitTest(point, options ?? [:]) }
+  private var core: _SCNCore { (self as! any _SCNRendering)._core }
+  public func hitTest(_ point: CGPoint, options: [SCNHitTestOption: Any]? = nil) -> [SCNHitTestResult] { core.hitTest(point, options ?? [:]) }
   /// z is 0 at the near plane and 1 at the far one.
-  public func projectPoint(_ p: SCNVector3) -> SCNVector3 { _core.project(p) }
-  public func unprojectPoint(_ p: SCNVector3) -> SCNVector3 { _core.unproject(p) }
-  public func nodesInsideFrustum(of node: SCNNode) -> [SCNNode] { var out: [SCNNode] = []; scene?.rootNode.walk { if $0.geometry != nil, _core.sees($0, from: node) { out.append($0) }; return false }; return out }
-  public func isNode(_ node: SCNNode, insideFrustumOf eye: SCNNode) -> Bool { _core.sees(node, from: eye) }
-  public func prepare(_ object: Any, shouldAbortBlock block: (() -> Bool)? = nil) -> Bool { _core.ready(object); return true }
-  public func prepare(_ objects: [Any], completionHandler: ((Bool) -> Void)? = nil) { objects.forEach(_core.ready); completionHandler?(true) }
+  public func projectPoint(_ p: SCNVector3) -> SCNVector3 { core.project(p) }
+  public func unprojectPoint(_ p: SCNVector3) -> SCNVector3 { core.unproject(p) }
+  public func nodesInsideFrustum(of node: SCNNode) -> [SCNNode] { var out: [SCNNode] = []; scene?.rootNode.walk { if $0.geometry != nil, core.sees($0, from: node) { out.append($0) }; return false }; return out }
+  public func isNode(_ node: SCNNode, insideFrustumOf eye: SCNNode) -> Bool { core.sees(node, from: eye) }
+  public func prepare(_ object: Any, shouldAbortBlock block: (() -> Bool)? = nil) -> Bool { core.ready(object); return true }
+  public func prepare(_ objects: [Any], completionHandler: ((Bool) -> Void)? = nil) { objects.forEach(core.ready); completionHandler?(true) }
   public var renderingAPI: SCNRenderingAPI { .metal }
-  public var currentViewport: CGRect { CGRect(origin: .zero, size: _core.size) }
+  public var currentViewport: CGRect { CGRect(origin: .zero, size: core.size) }
 }
 
 /// What a view and a renderer share.
@@ -100,7 +106,7 @@ public final class _SCNCore: NSObject {
     guard let scene, let owner, !scene.isPaused else { return false }
     time += seconds; owner.delegate?.renderer(owner, updateAtTime: time)
     let moving = scene.rootNode.step(seconds, at: CACurrentMediaTime()), more = scene.background.moving; owner.delegate?.renderer(owner, didApplyAnimationsAtTime: time); let falls = scene.physicsWorld.step(seconds)
-    if let d = owner.delegate { d.renderer(owner, didSimulatePhysicsAtTime: time); d.renderer(owner, didApplyConstraintsAtTime: time) }
+    owner.delegate?.renderer(owner, didSimulatePhysicsAtTime: time); owner.delegate?.renderer(owner, didApplyConstraintsAtTime: time)
     return moving || more || falls
   }
   private func matrix() -> simd_float4x4 {
@@ -143,9 +149,9 @@ final class OverlayLayer: CALayer {
 }
 
 /// Draws into pictures, without a view.
-open class SCNRenderer: NSObject, SCNSceneRenderer {
-  public let _core = _SCNCore(), device: Any?
-  public init(device: Any?, options: [AnyHashable: Any]? = nil) { self.device = device; super.init(); _core.owner = self; _core.size = CGSize(width: 1, height: 1) }
+open class SCNRenderer: NSObject, SCNSceneRenderer, _SCNRendering {
+  public let _core = _SCNCore(), device: (any MTLDevice)?
+  public init(device: (any MTLDevice)?, options: [AnyHashable: Any]? = nil) { self.device = device; super.init(); _core.owner = self; _core.size = CGSize(width: 1, height: 1) }
   open var scene: SCNScene! { get { _core.scene } set { _core.scene = newValue } }
   open var pointOfView: SCNNode? { get { _core.pointOfView } set { _core.eye = newValue } }
   open var sceneTime: TimeInterval { get { _core.time } set { _core.time = newValue } }
@@ -185,7 +191,7 @@ open class SCNRenderer: NSObject, SCNSceneRenderer {
   }
 }
 
-open class SCNView: UIView, SCNSceneRenderer {
+open class SCNView: UIView, SCNSceneRenderer, _SCNRendering {
   public struct Option: RawRepresentable, Hashable, Sendable {
     public let rawValue: String
     public init(rawValue: String) { self.rawValue = rawValue }
@@ -199,7 +205,7 @@ open class SCNView: UIView, SCNSceneRenderer {
 
   /// ARSCNView always has a scene, and apps use it there without asking. An override in Swift can't say that, so the type here allows it.
   open var scene: SCNScene! { get { _core.scene } set { _core.scene = newValue; handle = nil; run(); Changes.note(); setNeedsDisplay() } }
-  open func present(_ scene: SCNScene, with transition: Any?, incomingPointOfView eye: SCNNode?, completionHandler: (() -> Void)? = nil) { self.scene = scene; pointOfView = eye; completionHandler?() }
+  open func present(_ scene: SCNScene, with transition: SKTransition, incomingPointOfView eye: SCNNode?, completionHandler: (() -> Void)? = nil) { self.scene = scene; pointOfView = eye; completionHandler?() }
   open var pointOfView: SCNNode? { get { _core.pointOfView } set { _core.eye = newValue; Changes.note() } }
   open var sceneTime: TimeInterval { get { _core.time } set { _core.time = newValue } }
   open weak var delegate: (any SCNSceneRendererDelegate)?

@@ -1051,7 +1051,6 @@ open class ARObjectScanningConfiguration: ARConfiguration, @unchecked Sendable {
   open var isAutoFocusEnabled: Bool = false
 }
 open class ARSCNView: SCNView {
-  open var device: (any MTLDevice)? { MTLCreateSystemDefaultDevice() }
   public override init(frame: CGRect, options: [String: Any]? = nil) { super.init(frame: frame, options: options); scene = SCNScene() }
   public override init(frame: CGRect) { super.init(frame: frame); scene = SCNScene() }
   public required init?(coder: NSCoder) { super.init(coder: coder); if scene == nil { scene = SCNScene() } }

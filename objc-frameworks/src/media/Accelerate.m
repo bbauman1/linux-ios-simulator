@@ -509,3 +509,45 @@ static vImage_Error dropFirst(const vImage_Buffer *src, const vImage_Buffer *dst
 vImage_Error vImageConvert_ARGB8888toRGB888(const vImage_Buffer *s, const vImage_Buffer *d, vImage_Flags f) { return dropFirst(s, d, 1); }
 vImage_Error vImageConvert_ARGB16UtoRGB16U(const vImage_Buffer *s, const vImage_Buffer *d, vImage_Flags f) { return dropFirst(s, d, 2); }
 vImage_Error vImageConvert_ARGBFFFFtoRGBFFF(const vImage_Buffer *s, const vImage_Buffer *d, vImage_Flags f) { return dropFirst(s, d, 4); }
+
+// Simple vector functions, as in Swift's Vectors.swift.
+void vDSP_vadd(const float *a, vDSP_Stride ia, const float *b, vDSP_Stride ib, float *c, vDSP_Stride ic, vDSP_Length n) { for (vDSP_Length i = 0; i < n; i++) c[i * ic] = a[i * ia] + b[i * ib]; }
+void vDSP_vsub(const float *b, vDSP_Stride ib, const float *a, vDSP_Stride ia, float *c, vDSP_Stride ic, vDSP_Length n) { for (vDSP_Length i = 0; i < n; i++) c[i * ic] = a[i * ia] - b[i * ib]; }
+void vDSP_vmul(const float *a, vDSP_Stride ia, const float *b, vDSP_Stride ib, float *c, vDSP_Stride ic, vDSP_Length n) { for (vDSP_Length i = 0; i < n; i++) c[i * ic] = a[i * ia] * b[i * ib]; }
+void vDSP_vdiv(const float *b, vDSP_Stride ib, const float *a, vDSP_Stride ia, float *c, vDSP_Stride ic, vDSP_Length n) { for (vDSP_Length i = 0; i < n; i++) c[i * ic] = a[i * ia] / b[i * ib]; }
+void vDSP_vsmul(const float *a, vDSP_Stride ia, const float *b, float *c, vDSP_Stride ic, vDSP_Length n) { const float k = *b; for (vDSP_Length i = 0; i < n; i++) c[i * ic] = a[i * ia] * k; }
+void vDSP_vsadd(const float *a, vDSP_Stride ia, const float *b, float *c, vDSP_Stride ic, vDSP_Length n) { const float k = *b; for (vDSP_Length i = 0; i < n; i++) c[i * ic] = a[i * ia] + k; }
+void vDSP_vsdiv(const float *a, vDSP_Stride ia, const float *b, float *c, vDSP_Stride ic, vDSP_Length n) { const float k = *b; for (vDSP_Length i = 0; i < n; i++) c[i * ic] = a[i * ia] / k; }
+void vDSP_vsma(const float *a, vDSP_Stride ia, const float *b, const float *c, vDSP_Stride ic, float *d, vDSP_Stride id, vDSP_Length n) { const float k = *b; for (vDSP_Length i = 0; i < n; i++) d[i * id] = a[i * ia] * k + c[i * ic]; }
+void vDSP_vma(const float *a, vDSP_Stride ia, const float *b, vDSP_Stride ib, const float *c, vDSP_Stride ic, float *d, vDSP_Stride id, vDSP_Length n) { for (vDSP_Length i = 0; i < n; i++) d[i * id] = a[i * ia] * b[i * ib] + c[i * ic]; }
+void vDSP_sve(const float *a, vDSP_Stride ia, float *c, vDSP_Length n) { float t = 0; for (vDSP_Length i = 0; i < n; i++) t += a[i * ia]; *c = t; }
+void vDSP_svesq(const float *a, vDSP_Stride ia, float *c, vDSP_Length n) { float t = 0; for (vDSP_Length i = 0; i < n; i++) t += a[i * ia] * a[i * ia]; *c = t; }
+void vDSP_svemg(const float *a, vDSP_Stride ia, float *c, vDSP_Length n) { float t = 0; for (vDSP_Length i = 0; i < n; i++) t += fabsf(a[i * ia]); *c = t; }
+void vDSP_meanv(const float *a, vDSP_Stride ia, float *c, vDSP_Length n) { float t = 0; for (vDSP_Length i = 0; i < n; i++) t += a[i * ia]; *c = t / n; }
+void vDSP_measqv(const float *a, vDSP_Stride ia, float *c, vDSP_Length n) { float t = 0; for (vDSP_Length i = 0; i < n; i++) t += a[i * ia] * a[i * ia]; *c = t / n; }
+void vDSP_rmsqv(const float *a, vDSP_Stride ia, float *c, vDSP_Length n) { float t = 0; for (vDSP_Length i = 0; i < n; i++) t += a[i * ia] * a[i * ia]; *c = sqrtf(t / n); }
+void vDSP_maxv(const float *a, vDSP_Stride ia, float *c, vDSP_Length n) { float t = -INFINITY; for (vDSP_Length i = 0; i < n; i++) t = fmaxf(t, a[i * ia]); *c = t; }
+void vDSP_minv(const float *a, vDSP_Stride ia, float *c, vDSP_Length n) { float t = INFINITY; for (vDSP_Length i = 0; i < n; i++) t = fminf(t, a[i * ia]); *c = t; }
+void vDSP_maxmgv(const float *a, vDSP_Stride ia, float *c, vDSP_Length n) { float t = 0; for (vDSP_Length i = 0; i < n; i++) t = fmaxf(t, fabsf(a[i * ia])); *c = t; }
+void vDSP_minmgv(const float *a, vDSP_Stride ia, float *c, vDSP_Length n) { float t = INFINITY; for (vDSP_Length i = 0; i < n; i++) t = fminf(t, fabsf(a[i * ia])); *c = t; }
+void vDSP_dotpr(const float *a, vDSP_Stride ia, const float *b, vDSP_Stride ib, float *c, vDSP_Length n) { float t = 0; for (vDSP_Length i = 0; i < n; i++) t += a[i * ia] * b[i * ib]; *c = t; }
+void vDSP_vclr(float *c, vDSP_Stride ic, vDSP_Length n) { for (vDSP_Length i = 0; i < n; i++) c[i * ic] = 0; }
+void vDSP_vfill(const float *a, float *c, vDSP_Stride ic, vDSP_Length n) { const float k = *a; for (vDSP_Length i = 0; i < n; i++) c[i * ic] = k; }
+void vDSP_vclip(const float *a, vDSP_Stride ia, const float *b, const float *c, float *d, vDSP_Stride id, vDSP_Length n) { const float low = *b, high = *c; for (vDSP_Length i = 0; i < n; i++) d[i * id] = fminf(fmaxf(a[i * ia], low), high); }
+void vDSP_vabs(const float *a, vDSP_Stride ia, float *c, vDSP_Stride ic, vDSP_Length n) { for (vDSP_Length i = 0; i < n; i++) c[i * ic] = fabsf(a[i * ia]); }
+void vDSP_vneg(const float *a, vDSP_Stride ia, float *c, vDSP_Stride ic, vDSP_Length n) { for (vDSP_Length i = 0; i < n; i++) c[i * ic] = -a[i * ia]; }
+void vDSP_vsq(const float *a, vDSP_Stride ia, float *c, vDSP_Stride ic, vDSP_Length n) { for (vDSP_Length i = 0; i < n; i++) c[i * ic] = a[i * ia] * a[i * ia]; }
+void vDSP_vramp(const float *a, const float *b, float *c, vDSP_Stride ic, vDSP_Length n) { const float from = *a, step = *b; for (vDSP_Length i = 0; i < n; i++) c[i * ic] = from + i * step; }
+void vDSP_vdbcon(const float *a, vDSP_Stride ia, const float *b, float *c, vDSP_Stride ic, vDSP_Length n, unsigned int f) { const float zero = *b; for (vDSP_Length i = 0; i < n; i++) c[i * ic] = log10f(a[i * ia] / zero) * (f ? 20 : 10); }
+void vDSP_vflt16(const short *a, vDSP_Stride ia, float *c, vDSP_Stride ic, vDSP_Length n) { for (vDSP_Length i = 0; i < n; i++) c[i * ic] = a[i * ia]; }
+void vDSP_vfltu8(const unsigned char *a, vDSP_Stride ia, float *c, vDSP_Stride ic, vDSP_Length n) { for (vDSP_Length i = 0; i < n; i++) c[i * ic] = a[i * ia]; }
+void vDSP_vfix16(const float *a, vDSP_Stride ia, short *c, vDSP_Stride ic, vDSP_Length n) { for (vDSP_Length i = 0; i < n; i++) c[i * ic] = fmaxf(-32768, fminf(32767, a[i * ia])); }
+void vDSP_vfixu8(const float *a, vDSP_Stride ia, unsigned char *c, vDSP_Stride ic, vDSP_Length n) { for (vDSP_Length i = 0; i < n; i++) c[i * ic] = fmaxf(0, fminf(255, a[i * ia])); }
+void vDSP_vswap(float *a, vDSP_Stride ia, float *b, vDSP_Stride ib, vDSP_Length n) { for (vDSP_Length i = 0; i < n; i++) { const float x = a[i * ia]; a[i * ia] = b[i * ib], b[i * ib] = x; } }
+void vDSP_mmul(const float *a, vDSP_Stride ia, const float *b, vDSP_Stride ib, float *c, vDSP_Stride ic, vDSP_Length m, vDSP_Length n, vDSP_Length p) {
+  for (vDSP_Length y = 0; y < m; y++) for (vDSP_Length x = 0; x < n; x++) {
+    float t = 0;
+    for (vDSP_Length k = 0; k < p; k++) t += a[(y * p + k) * ia] * b[(k * n + x) * ib];
+    c[(y * n + x) * ic] = t;
+  }
+}
