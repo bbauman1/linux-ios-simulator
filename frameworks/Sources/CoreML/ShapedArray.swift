@@ -161,15 +161,16 @@ extension MLFeatureValue {
 
 // MARK: Models with tensors
 extension MLModel {
-  public func prediction(from inputs: [String: MLTensor]) async throws -> [String: MLTensor] {
+  public func prediction(from inputs: [String: MLTensor]) async throws -> [String: MLTensor] { try await tensors(inputs, [:]) }
+  private func tensors(_ inputs: [String: MLTensor], _ memories: Runner.Memories) async throws -> [String: MLTensor] {
     var given: [String: Any] = [:]
     for (name, tensor) in inputs { given[name] = MLFeatureValue(multiArray: await tensor._multiArray()) }
-    let once: (any MLFeatureProvider) throws -> any MLFeatureProvider = prediction(from:), out = try once(MLDictionaryFeatureProvider(dictionary: given))
+    let out = try run(MLDictionaryFeatureProvider(dictionary: given), memories)
     var result: [String: MLTensor] = [:]
     for name in out.featureNames { if let array = out.featureValue(for: name)?.multiArrayValue { result[name] = array.dataType == .int32 ? MLTensor(MLShapedArray<Int32>(array)) : MLTensor(MLShapedArray<Float>(converting: array)) } }
     return result
   }
-  public func prediction(from inputs: [String: MLTensor], using state: MLState) async throws -> [String: MLTensor] { try await prediction(from: inputs) }
+  public func prediction(from inputs: [String: MLTensor], using state: MLState) async throws -> [String: MLTensor] { try await tensors(inputs, state.memories) }
 }
 extension MLTensor {
   func _multiArray() async -> MLMultiArray {

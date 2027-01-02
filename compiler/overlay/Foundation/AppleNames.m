@@ -515,10 +515,6 @@ static void SIMReadGroup(NSUserDefaults *suite, NSString *name) {
   return self;
 }
 @end
-void _saveDefaults(void) {
-  NSDictionary<NSString *, NSUserDefaults *> *suites; @synchronized (NSUserDefaults.class) { suites = [SIMSuites copy]; }
-  [NSUserDefaults.standardUserDefaults synchronize]; for (NSString *name in suites) { SIMReadGroup(suites[name], name); [suites[name] synchronize]; }
-}
 __attribute__((constructor)) static void SIMSuiteDefaults(void) {
   Class c = NSUserDefaults.class; SEL get = @selector(persistentDomainForName:), set = @selector(setPersistentDomain:forName:), clear = @selector(removePersistentDomainForName:);
   method_exchangeImplementations(class_getInstanceMethod(c, @selector(initWithSuiteName:)), class_getInstanceMethod(c, @selector(initSIMSuite:)));
@@ -543,14 +539,18 @@ __attribute__((constructor)) static void SIMSuiteDefaults(void) {
 // Apps no longer call synchronize, and GNUstep only writes every 30 seconds. So what changed is saved here a moment later, and before the app ends.
 static NSMutableSet<NSUserDefaults *> *SIMChangedDefaults;
 static _Thread_local BOOL SIMSavesDefaults;
-/// FoundationAdditions has a function of this name for stock Swift.
-void sim_save_defaults(void) {
-  NSSet *all;
-  @synchronized (SIMChangedDefaults) { all = [SIMChangedDefaults copy]; [SIMChangedDefaults removeAllObjects]; }
+/// Saves everything, and reads what other programs saved for the suites that are in use. FoundationAdditions has both names for stock Swift.
+void _saveDefaults(void) {
+  NSMutableSet *all; NSDictionary<NSString *, NSUserDefaults *> *suites;
+  @synchronized (SIMChangedDefaults) { all = [SIMChangedDefaults mutableCopy]; [SIMChangedDefaults removeAllObjects]; }
+  @synchronized (NSUserDefaults.class) { suites = [SIMSuites copy]; }
   BOOL was = SIMSavesDefaults; SIMSavesDefaults = YES;
+  [NSUserDefaults.standardUserDefaults synchronize]; [all removeObject:NSUserDefaults.standardUserDefaults];
+  for (NSString *name in suites) { SIMReadGroup(suites[name], name); [suites[name] synchronize]; [all removeObject:suites[name]]; }
   for (NSUserDefaults *each in all) [each synchronize];
   SIMSavesDefaults = was;
 }
+void sim_save_defaults(void) { _saveDefaults(); }
 __attribute__((constructor)) static void SIMSaveChangedDefaults(void) {
   SIMChangedDefaults = [NSMutableSet new];
   dispatch_queue_t queue = dispatch_queue_create("sim.defaults", DISPATCH_QUEUE_SERIAL);

@@ -32,5 +32,7 @@ public func OSSpinLockUnlock(_ lock: UnsafeMutablePointer<OSSpinLock>!) { _ = si
 extension NSObjectProtocol {
   /// Reads a property by its name. nil if there is none, where Apple's raises an exception.
   @_disfavoredOverload public func value(forKey key: String) -> Any? { KeyValue.value(self, path: [key]) }
+  /// Classes have no properties to read here.
+  @_disfavoredOverload public static func value(forKey key: String) -> Any? { nil }
 }
 #endif
