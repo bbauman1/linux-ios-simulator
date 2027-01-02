@@ -28,6 +28,8 @@ import Foundation
     /// Top, leading, bottom and trailing parts that keep their size, in points.
     public var capInsets: [CGFloat]?
     public var isTiled = false
+    /// Enlarged pixels keep their edges.
+    public var isSharp = false
     /// The part of the picture that accessibility reports, as fractions of its size.
     var outline: CGRect?
     /// A symbol's drawn part reaches the edges, without the room that symbols otherwise have around them.

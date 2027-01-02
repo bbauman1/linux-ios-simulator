@@ -85,7 +85,7 @@ private struct Resizing: View {
 
 @MainActor @Suite struct GlassTests {
     @Test func aMenuGrowsOverItsButton() {
-        let host = glassPhone(Actions()), animator = Animator()
+        let host = glassPhone(Actions().padding(.bottom, 40)), animator = Animator()
         let button = host.frame(label: "Options")!
         animator.update(host.render(), animation: nil, at: 0)
         host.tap(host.element(label: "Options"))
@@ -101,7 +101,7 @@ private struct Resizing: View {
     }
     /// Compared by hand with the recordings of test-apps/09-menus-swiftui.
     @Test func aMenuFallsOutOfItsButton() throws {
-        let host = glassPhone(Actions()), animator = Animator()
+        let host = glassPhone(Actions().padding(.bottom, 40)), animator = Animator()
         func drop(_ time: Double) -> CGRect? { panes(animator.frame(at: time)).first?.shapes.first?.rect }
         animator.update(host.render(), animation: nil, at: 0)
         host.tap(host.element(label: "Options"))
@@ -637,7 +637,7 @@ private struct Resizing: View {
         let host = glassPhone(Menu("Edit") {
             ControlGroup { Button("Cut", systemImage: "scissors") {}; Button("Copy", systemImage: "doc.on.doc") {} }
             Button("Select all") {}
-        })
+        }.padding(.bottom, 40))
         host.tap(host.element(label: "Edit"))
         // The row takes the place of the margin at the top. The menu is in the middle, like its button.
         let menu = panes(host.render()).first?.shapes.first?.rect ?? .zero

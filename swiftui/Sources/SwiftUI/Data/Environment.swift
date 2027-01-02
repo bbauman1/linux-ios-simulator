@@ -162,12 +162,14 @@ struct SteadyAction<Action, Value>: ViewModifier {
     let keyPath: WritableKeyPath<EnvironmentValues, Value?>, action: Action
     /// Makes the value for the environment, which asks for the newest action whenever it is used.
     let make: @MainActor (_ newest: @escaping @MainActor () -> Action) -> Value
+    /// How the value joins the one from further out. Without it, it takes its place.
+    var add: (@MainActor (inout Value?, Value) -> Void)?
     @State private var latest = Latest()
     @State private var newest = Latest()
     func body(content: Content) -> some View {
         newest.action = action
         if latest.value == nil { latest.value = make { [newest] in newest.action! } }
-        return content.changeEnvironment(keyPath, by: ObjectIdentifier(latest)) { [value = latest.value] in $0 = value }
+        return content.changeEnvironment(keyPath, by: ObjectIdentifier(latest)) { [value = latest.value, add] in if let add, let value { add(&$0, value) } else { $0 = value } }
     }
 }
 extension DismissAction: ViewValueComparable {

@@ -891,7 +891,7 @@ final class KeptGlass {
             return onGlass(drawing.tint, rect.insetBy(dx: -rect.width / 4 - 4, dy: -rect.height / 4 - 4), context) { draw(source, drawing, rect, context) }
         }
         func show(_ image: OpaquePointer) {
-            sr_context_set_image_filter(context, SR_FILTER_BILINEAR)
+            sr_context_set_image_filter(context, drawing.isSharp ? SR_FILTER_NONE : SR_FILTER_BILINEAR)
             if let tint = drawing.tint {
                 sr_context_draw_image_tinted(context, image, SrRect(rect), tint.averageColor)
             } else if drawing.capInsets != nil || drawing.isTiled {

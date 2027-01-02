@@ -124,6 +124,33 @@ import Testing
         h.type("x\n"); _ = h.render(); #expect(h.labels.contains("f b"), "\(h.labels)"); h.type("y\n"); _ = h.render()
         #expect(h.labels.contains("f none") && log.lines == ["submit", "submit"] && h.element(identifier: "b")?.value == "Y")
     }
+    @Test func submitsReachTheirActions() {
+        struct Page: View { let log: Log; @State var a = ""; @State var b = ""; @State var q = ""; var body: some View {
+            NavigationStack { VStack {
+                TextField("a", text: $a).accessibilityIdentifier("a").onSubmit { log.lines.append("field") }
+                TextField("b", text: $b).accessibilityIdentifier("b").submitScope()
+            }.onSubmit { log.lines.append("form") }.searchable(text: $q, placement: .navigationBarDrawer(displayMode: .always)).onSubmit(of: .search) { log.lines.append("search") }.onSubmit(of: [.search, .text]) { log.lines.append("any") } } } }
+        let log = Log(), h = phone(Page(log: log)); _ = h.render()
+        func submit(_ e: AccessibilityElement?) -> [String] { log.lines = []; h.tap(e); h.type("x\n"); _ = h.render(); return log.lines }
+        #expect(submit(h.element(identifier: "a")) == ["field", "form", "any"], "\(log.lines)")
+        #expect(submit(h.element(identifier: "b")) == [], "\(log.lines)")
+        func field(_ e: AccessibilityElement) -> AccessibilityElement? { e.role.lowercased().contains("search") ? e : e.children.lazy.compactMap(field).first }
+        #expect(submit(h.accessibilityElements().lazy.compactMap(field).first) == ["search", "any"], "\(log.lines)")
+    }
+    /// As on Apple's simulator, 18.0 and 27.2 (2027-01-02).
+    @Test(arguments: [18, 27]) func menusInTheMiddleOpenUpwards(ios: Int) {
+        let h = phone(Menu("Open") { ForEach(0..<4) { n in Button("row \(n)") {} } }, ios: ios); _ = h.render()
+        let button = h.element(label: "Open")!.frame; tap(h, "Open")
+        #expect(h.element(label: "row 0")!.frame[1] > h.element(label: "row 3")!.frame[1] && h.element(label: "row 3")!.frame[1] < button[1])
+    }
+    /// The bar that holds the field is outside of the view that says how to type.
+    @Test(arguments: [18, 27]) func searchFieldsTypeAsAsked(ios: Int) {
+        struct Page: View { @State var q = ""; var body: some View { NavigationStack { List { Text("q \(q)") }.navigationTitle("T").searchable(text: $q, placement: .navigationBarDrawer(displayMode: .always)).textInputAutocapitalization(.never).autocorrectionDisabled() } } }
+        let h = phone(Page(), ios: ios); _ = h.render()
+        func field(_ e: AccessibilityElement) -> AccessibilityElement? { e.role == "searchField" ? e : e.children.lazy.compactMap(field).first }
+        h.tap(h.accessibilityElements().lazy.compactMap(field).first); h.type("abc"); _ = h.render()
+        #expect(h.labels.contains("q abc"), "\(h.labels)")
+    }
     @Test func storedValuesAgreeEverywhere() {
         struct Part: View { @AppStorage(DocumentedBehaviorTests.run + "s") var n = 0; let name: String; var body: some View { Button("\(name) \(n)") { n += 1 } } }
         let h = phone(VStack { Part(name: "a"); Part(name: "b") }); _ = h.render(); tap(h, "a 0"); #expect(h.labels == ["a 1", "b 1"])

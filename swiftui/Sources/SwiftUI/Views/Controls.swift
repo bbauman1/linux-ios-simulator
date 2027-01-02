@@ -486,6 +486,7 @@ public struct SubmitTriggers: OptionSet, Sendable {
     public init(rawValue: Int) { self.rawValue = rawValue }
     public static let text = Self(rawValue: 1), search = Self(rawValue: 2)
 }
+struct SubmitAction { var triggers: SubmitTriggers; let run: () -> Void }
 /// Without a color the placeholder blends with the glass below it.
 private struct PlaceholderKey: EnvironmentKey { static var defaultValue: Color? { .placeholder } }
 private struct IsPlaceholderKey: EnvironmentKey { static var defaultValue: Bool { false } }
@@ -501,17 +502,20 @@ extension EnvironmentValues {
     var isPlaceholder: Bool { get { self[IsPlaceholderKey.self] } set { self[IsPlaceholderKey.self] = newValue } }
     var autocapitalization: TextInputAutocapitalization { get { self[AutocapitalizationKey.self] } set { self[AutocapitalizationKey.self] = newValue } }
 }
-private struct SubmitKey: EnvironmentKey { static var defaultValue: (() -> Void)? { nil } }
+private struct SubmitKey: EnvironmentKey { static var defaultValue: [SubmitAction]? { nil } }
 private struct FocusKey: EnvironmentKey { static var defaultValue: Binding<Bool>? { nil } }
 extension EnvironmentValues {
-    var submit: (() -> Void)? { get { self[SubmitKey.self] } set { self[SubmitKey.self] = newValue } }
+    var submit: [SubmitAction]? { get { self[SubmitKey.self] } set { self[SubmitKey.self] = newValue } }
     /// Whether the view that `focused` stands on, or the nearest one around this, takes the keyboard's keys
     public var isFocused: Bool { focusBinding?.wrappedValue ?? false }
     /// What `focused` says of the view inside
     @_spi(Host) public var focusBinding: Binding<Bool>? { get { self[FocusKey.self] } set { self[FocusKey.self] = newValue } }
 }
 extension View {
-    nonisolated public func onSubmit(of triggers: SubmitTriggers = .text, _ action: @escaping () -> Void) -> some View { modifier(SteadyAction(keyPath: \.submit, action: action) { newest in { MainActor.assumeIsolated { newest() }() } }) }
+    /// Actions of `onSubmit` further out run too, after this one. `submitScope` keeps them away.
+    nonisolated public func onSubmit(of triggers: SubmitTriggers = .text, _ action: @escaping () -> Void) -> some View {
+        modifier(SteadyAction(keyPath: \.submit, action: action, make: { newest in [SubmitAction(triggers: triggers) { MainActor.assumeIsolated { newest() }() }] }, add: { $0 = $1 + ($0 ?? []) }))
+    }
     nonisolated public func focused(_ condition: FocusState<Bool>.Binding) -> some View { environment(\.focusBinding, condition.binding) }
     nonisolated public func focused<V: Hashable>(_ binding: FocusState<V>.Binding, equals value: V) -> some View {
         environment(\.focusBinding, Binding(get: { binding.wrappedValue == value }, set: { isFocused in
@@ -582,7 +586,7 @@ final class TextInputNode: EvaluatingNode {
         super.update(view, env)
         if input == nil {
             input = .init(id: id, get: { [unowned self] in field.text.wrappedValue }, set: { [unowned self] in field.text.wrappedValue = $0 },
-                          submit: { [unowned self] in self.env.fieldEvents.commit?(); self.env.submit?() },
+                          submit: { [unowned self] in self.env.fieldEvents.commit?(); self.env.submit?.forEach { if $0.triggers.contains(.text) { $0.run() } } },
                           focusChanged: { [unowned self] in self.env.focusBinding?.wrappedValue = $0; self.env.fieldEvents.editingChanged?($0) },
                           traits: { [unowned self] in KeyboardTraits(kind: self.env.keyboardKind, returnKey: self.env.submitLabel, capitalization: self.env.autocapitalization, isSecure: field.isSecure, isMultiline: field.isMultiline, needsText: self.env.submitNeedsText, usesGlass: self.env.usesGlass, isDark: self.env.colorScheme == .dark) }, geometry: TextGeometry())
             input.isInAlert = env.isInAlert
