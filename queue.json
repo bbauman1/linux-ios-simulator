@@ -201,7 +201,9 @@
    "title": "Bars as measured on iOS 27.2: glass around wide symbols, chosen tabs, black labels; three more apps build",
    "body": "Measured on new pictures from iOS 27.2 (in the test apps' reference folders):\n\n- The glass around a single symbol in a bar is 12 points wider than the symbol, and a circle if that is less than 44 (48 in the bottom bar). Ours was 20 points wider.\n- With `toolbarColorScheme`, the chosen tab is black or white even if the app has a tint.\n- Labels on tinted buttons in bars turn black only from a brightness of about 0.77.\n- The status bar turns light a little earlier on dark pages.\n- Gray text on thin material has its own numbers.\n\nMore apps build unedited:\n\n- Image I/O's names work as keys of Core Image's options (`kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption`).\n- ContactsUI and Contacts no longer both declare `CNContactProperty`.\n- `Slider` takes `neutralValue` or `enabledBounds` without a `currentValueLabel`.\n- The delegate of VisionKit's document camera runs on the main actor.\n\nTest apps 14 have new pages: wide symbols, tall buttons, bars with a scheme and a tint, tints between white and black labels, and gray text on three more materials.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
    "since": 1798896017.5536706,
-   "hurry": false
+   "hurry": false,
+   "ok": "9c684193f7d79bcaf398d848a74d04e719d04787",
+   "on": "925765b6ad29f9a6b5bb17b0d15fe9ffc9cfeed4"
   },
   {
    "pr": 1000433,
@@ -249,8 +251,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798897122.721568,
-  "beat": 1798897122.7215683
+  "since": 1798897125.6411695,
+  "beat": 1798897125.64117
  },
  "limit": 8,
  "runs": [
@@ -283,18 +285,6 @@
    ],
    "since": 1798895828.1096199,
    "beat": 1798897030.962063
-  },
-  {
-   "by": "5b0ebd99",
-   "kind": "check",
-   "prs": [
-    1000430
-   ],
-   "shas": [
-    "9c684193f7d79bcaf398d848a74d04e719d04787"
-   ],
-   "since": 1798896027.2983565,
-   "beat": 1798897026.6002448
   },
   {
    "by": "2590b89e",
