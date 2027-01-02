@@ -163,12 +163,12 @@ private struct Steps: AnimationDefinition {
   func _begin(_ entity: Entity) -> (TimeInterval, Int) -> Void { let f = make(entity), d = duration; return { t, _ in f(d > 0 ? t / d : 1) } }
 }
 
-public final class AnimationResource: Hashable, @unchecked Sendable {
+@preconcurrency @MainActor public final class AnimationResource: Hashable, @unchecked Sendable {
   public let definition: any AnimationDefinition
   public var name: String? { definition.name.isEmpty ? nil : definition.name }
   init(_ d: any AnimationDefinition) { definition = d }
-  public static func == (a: AnimationResource, b: AnimationResource) -> Bool { a === b }
-  public func hash(into h: inout Hasher) { h.combine(ObjectIdentifier(self)) }
+  nonisolated public static func == (a: AnimationResource, b: AnimationResource) -> Bool { a === b }
+  nonisolated public func hash(into h: inout Hasher) { h.combine(ObjectIdentifier(self)) }
   public static func generate(with d: any AnimationDefinition) throws -> AnimationResource { .init(d) }
   public static func sequence(with all: [AnimationResource]) throws -> AnimationResource { .init(Sequence_(all: all.map(\.definition))) }
   public static func group(with all: [AnimationResource]) throws -> AnimationResource { .init(AnimationGroup(group: all.map(\.definition))) }
@@ -179,7 +179,7 @@ public final class AnimationResource: Hashable, @unchecked Sendable {
 }
 public struct AnimationLibraryComponent: Component { public var animations: [String: AnimationResource]; public var defaultKey: String?; public init(animations: [String: AnimationResource] = [:]) { self.animations = animations }; public subscript(name: String) -> AnimationResource? { get { animations[name] } set { animations[name] = newValue } } }
 
-public final class AnimationPlaybackController: Equatable, @unchecked Sendable {
+@preconcurrency @MainActor public final class AnimationPlaybackController: Equatable, @unchecked Sendable {
   public private(set) weak var entity: Entity?
   private let play: (Double) -> Void, loop: Double
   public let duration: TimeInterval
@@ -190,7 +190,7 @@ public final class AnimationPlaybackController: Equatable, @unchecked Sendable {
   private var begun = false
   fileprivate var isMove = false
   init(_ entity: Entity, _ d: any AnimationDefinition, paused: Bool) { self.entity = entity; play = d.player(entity); duration = d.length; loop = d.rounds > 1 ? d.round / Double(Swift.max(d.speed, 1e-6)) : 0; isPaused = paused }
-  public static func == (a: AnimationPlaybackController, b: AnimationPlaybackController) -> Bool { a === b }
+  nonisolated public static func == (a: AnimationPlaybackController, b: AnimationPlaybackController) -> Bool { a === b }
   public func pause() { isPaused = true }
   public func resume() { isPaused = false; entity?.scene?.wake() }
   public func stop() { stop(blendOutDuration: 0) }

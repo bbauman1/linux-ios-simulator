@@ -13,7 +13,7 @@ out = os.path.realpath(sys.argv[1]); only = set(sys.argv[2:]); inc = out + '/inc
 flags = open(out + '/flags').read().split('\n')[:-1]
 # In other modules of the overlay: Foundation, UIKit and SwiftUI bring these, or a script of their own builds them.
 ELSEWHERE = {'MachO', 'CoreFoundation', 'Darwin', 'ObjectiveC', 'FoundationAdditions', 'UniformTypeIdentifiers', 'CoreGraphics', 'QuartzCore',
-             'CoreTransferable', 'Symbols', 'Charts', 'CoreData', '_CoreData_Combine', '_CoreData_SwiftUI'}
+             'CoreTransferable', 'Symbols', 'Charts', 'Spatial', 'CoreData', '_CoreData_Combine', '_CoreData_SwiftUI'}
 CLANG = ['clang', '-O2', '-fPIC', '-Wall', '-Wextra', '-Werror']
 def script(name): return subprocess.run([f'{fw}/scripts/{name}.sh'], check=True, capture_output=True, text=True).stdout.strip()
 def cobject(name, source, *more):
