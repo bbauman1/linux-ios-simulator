@@ -53,3 +53,24 @@ extension SearchMotionTests {
         #expect(abs(later.origin.x - end.origin.x) < 1 && abs(later.opacity - 0.5) < 0.02 && end.opacity == 1)
     }
 }
+private struct EditedSongs: View {
+    var body: some View {
+        NavigationStack {
+            List { ForEach(0..<3, id: \.self) { Text("Song \($0)") }.onDelete { _ in } }.navigationTitle("Music").toolbar { EditButton() }
+        }
+    }
+}
+extension SearchMotionTests {
+    /// Measured on iOS 18.0: the button changes at once, and the rows take their time.
+    @Test func editTurnsIntoDoneAtOnce() throws {
+        let h = phone(EditedSongs(), ios: 18), player = Player(h)
+        player.commit(at: 0)
+        #expect(h.tap(h.element(label: "Edit")))
+        player.commit(at: 0)
+        let start = player.animator.frame(at: 0.02), end = player.animator.frame(at: 1)
+        let done = try [start, end].map { try #require(place($0, "Done")) }, rows = try [start, end].map { try #require(place($0, "Song 1")) }
+        #expect(abs(done[0].origin.x - done[1].origin.x) < 0.1 && done[0].opacity > 0.99)
+        #expect(place(start, "Edit") == nil)
+        #expect(rows[1].origin.x - rows[0].origin.x > 20)
+    }
+}
