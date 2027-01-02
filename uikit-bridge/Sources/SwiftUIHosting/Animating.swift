@@ -25,7 +25,7 @@ extension UIView {
             switch curve {
             case .bezier(0, 0, 1, 1, let d): duration = d; options.insert(.curveLinear)
             case .bezier(_, _, _, _, let d): duration = d
-            case .spring(let response, _): duration = response
+            case .spring(let response, _), .thrown(let response, _, _): duration = response
             default: break
             }
             lend {
@@ -43,6 +43,9 @@ extension UIView {
             let turns = 2 * Double.pi * speed / max(response, 0.001)
             // With a mass, stiffness and damping, the animator finds out itself how long the spring needs.
             (duration, timing) = (0, UISpringTimingParameters(mass: 1, stiffness: turns * turns, damping: 2 * fraction * turns, initialVelocity: .zero))
+        case .thrown(let response, let fraction, let velocity):
+            let turns = 2 * Double.pi * speed / max(response, 0.001)
+            (duration, timing) = (0, UISpringTimingParameters(mass: 1, stiffness: turns * turns, damping: 2 * fraction * turns, initialVelocity: CGVector(dx: velocity * speed, dy: velocity * speed)))
         default:
             (duration, timing) = ((animation.duration.isFinite ? animation.duration : 0.35) / speed, UICubicTimingParameters(animationCurve: .easeInOut))
         }

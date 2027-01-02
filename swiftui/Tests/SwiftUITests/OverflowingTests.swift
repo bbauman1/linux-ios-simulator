@@ -49,3 +49,16 @@ import Testing
         #expect(!Image("a").interpolation(.none).interpolation(.low).isPixelated)
     }
 }
+
+@MainActor @Suite struct ThrownSpringTests {
+    @Test(arguments: [0.3, 1, 1.4]) func startsWithItsSpeedAndEndsInPlace(damping: Double) {
+        let spring = Spring(response: 0.5, dampingRatio: damping)
+        let thrown = Animation.interpolatingSpring(spring, initialVelocity: 8), still = Animation.interpolatingSpring(spring)
+        #expect(abs(thrown.progress(at: 0.001) / 0.001 - 8) < 0.3)
+        for time in [0.1, 0.25, 0.6] {
+            #expect(abs(thrown.progress(at: time) - spring.value(target: 1.0, initialVelocity: 8.0, time: time)) < 0.002)
+            #expect(thrown.progress(at: time) != still.progress(at: time))
+        }
+        #expect(abs(thrown.progress(at: thrown.duration * 0.999) - 1) < 0.003)
+    }
+}

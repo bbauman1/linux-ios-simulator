@@ -5,6 +5,8 @@ public struct Animation: Hashable, Sendable {
     @_spi(Host) public indirect enum Curve: Hashable, Sendable {
         case bezier(Double, Double, Double, Double, duration: Double)
         case spring(response: Double, dampingFraction: Double)
+        /// A spring that begins with a speed, in whole ways per second.
+        case thrown(response: Double, dampingFraction: Double, velocity: Double)
         case delay(Double, Curve)
         case speed(Double, Curve)
         case repeating(count: Int?, autoreverses: Bool, Curve)

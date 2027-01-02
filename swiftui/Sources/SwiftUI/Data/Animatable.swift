@@ -124,6 +124,11 @@ extension Animation.Curve {
             if z < 1.05 { return 9.24 / w }
             let slow = w * (z - (z * z - 1).squareRoot())
             return -log(Self.rest) / slow
+        case .thrown(let response, let damping, let velocity):
+            guard response > 0 else { return 0 }
+            // The speed's part fades as fast as the rest, but starts out larger.
+            let w = 2 * Double.pi / response, z = max(damping, 0.01), slow = z > 1 ? w * (z - (z * z - 1).squareRoot()) : w * z
+            return Self.spring(response: response, dampingFraction: damping).duration + log(1 + abs(velocity) / w) / slow
         case .custom(let steps): return steps.duration
         case .delay(let delay, let base): return delay + base.duration
         case .speed(let speed, let base): return speed > 0 ? base.duration / speed : .infinity
@@ -149,6 +154,15 @@ extension Animation.Curve {
             if z < 1 + 1e-6 { return 1 - exp(-w * t) * (1 + w * t) }
             let root = (z * z - 1).squareRoot(), a = -w * (z - root), b = -w * (z + root)
             return 1 - (b * exp(a * t) - a * exp(b * t)) / (b - a)
+        case .thrown(let response, let damping, let velocity):
+            let w = 2 * Double.pi / response, z = max(damping, 0.01), way = Self.spring(response: response, dampingFraction: damping).progress(t)
+            if z < 1 - 1e-6 {
+                let d = w * (1 - z * z).squareRoot()
+                return way + velocity * exp(-z * w * t) * sin(d * t) / d
+            }
+            if z < 1 + 1e-6 { return way + velocity * t * exp(-w * t) }
+            let root = (z * z - 1).squareRoot(), a = -w * (z - root), b = -w * (z + root)
+            return way + velocity * (exp(a * t) - exp(b * t)) / (a - b)
         case .custom(let steps): return steps.progress(t)
         case .delay(let delay, let base): return base.progress(t - delay)
         case .speed(let speed, let base): return base.progress(t * speed)
