@@ -16,6 +16,12 @@ public struct PKPaymentNetwork: RawRepresentable, Hashable, Sendable {
                               maestro, masterCard, mir, nanaco, pagoBancomat, postFinance, privateLabel, quicPay, suica, tmoney, visa, vPay, waon]
 }
 
+#if _runtime(_ObjC)
+// So that `@objc` members of an app can have them, as in Stripe.
+extension PKPaymentNetwork: _SwiftNewtypeWrapper, _ObjectiveCBridgeable {}
+extension PKContactField: _SwiftNewtypeWrapper, _ObjectiveCBridgeable {}
+#endif
+
 public struct PKMerchantCapability: OptionSet, Sendable {
     public let rawValue: UInt
     public init(rawValue: UInt) { self.rawValue = rawValue }

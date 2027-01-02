@@ -37,6 +37,13 @@ import Testing
         #expect(names.map { $0.path.joined(separator: ".") + " " + $0.asset } == ["accent Accent", "brand BrandColor", "Icons.star Icons/star"])
     }
 
+    @Test func colorsWithoutAValueGetNoName() {
+        var assets = CompiledAssets()
+        assets.colors = ["AccentColor": [], "BrandColor": [CompiledAssets.ColorVariant(space: nil, traits: .init())]]
+        let source = AssetSymbols.swiftSource(assets, extensions: true, isPackage: false)
+        #expect(source.contains("static let brand ") && !source.contains("accent"))
+    }
+
     /// The generated names have to compile against frameworks shaped like Apple's.
     @Test func generatedAssetNamesCompile() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("symbols-\(UUID().uuidString)").path
@@ -60,7 +67,8 @@ import Testing
         var assets = CompiledAssets()
         let image = CompiledAssets.Image(preservesVector: false, renditions: [])
         assets.images = ["logo": image, "Icons/star": image, "Icons/Small/moon": image]
-        assets.colors = ["AccentColor": [], "default": [], "Skin/Dark/text": []]
+        let red = [CompiledAssets.ColorVariant(space: nil, traits: .init())]
+        assets.colors = ["AccentColor": red, "default": red, "Skin/Dark/text": red]
         try Files.writeIfChanged(AssetSymbols.swiftSource(assets, extensions: true, isPackage: false), to: folder + "/Symbols.swift")
         try Files.writeIfChanged("""
         import DeveloperToolsSupport
