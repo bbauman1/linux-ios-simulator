@@ -181,6 +181,13 @@ struct Outline {
     float thick = 0;          // pixels across where it is widest
     std::vector<float> d, nx, ny;
 };
+// Outlines are measured at sizes in steps of about 1.4, the largest 1024 pixels, and the distances enlarged from there. So glass
+// that grows is measured once in a while and not in every frame. Returns how many times larger than that an outline is.
+float grain_of(const SkPath &path) {
+    const SkRect b = path.getBounds();
+    const float size = std::max(b.width(), b.height());
+    return size > 1 ? size / std::min(std::exp2(std::round(2 * std::log2(size)) / 2), 1024.f) : 1;
+}
 // A piece of the outline, with the directions out of it at its ends. Where the outline turns sharply, those are its own.
 struct Edge { SkPoint a, b; SkVector from, to; int before, after; float lo = 2, hi = -1; };  // the pieces next to it, and which part of it, 0...1, has glass on one side only
 // The outline in short straight pieces, `scale` smaller and moved by `at`.
@@ -381,12 +388,14 @@ struct Prepared {
     float cx, cy, hx, hy, r, size, bend, zone;
     bool turned;
     const Outline *outline = nullptr;  // from the corner (cx - hx, cy - hy)
+    float grain = 1;  // how many times larger than `outline` it is
     float r2, ease2;  // for the lower half
     float ease;  // 0 for circular corners; more for corners that ease into the sides
     float reach = 0;  // how far a capsule's ends ease into the long sides, in radii; 0 for plain round ends
 };
 Prepared prepare(const GlassShape &s, const Outline *outline, float scale, bool clear) {
     Prepared q;
+    if (outline) q.grain = grain_of(s.outline);
     q.cx = s.rect.centerX(); q.cy = s.rect.centerY();
     q.hx = s.rect.width() / 2; q.hy = s.rect.height() / 2;
     q.turned = s.turned;
@@ -402,7 +411,7 @@ Prepared prepare(const GlassShape &s, const Outline *outline, float scale, bool 
     corner(s.radius, q.r, q.ease);
     corner(s.low, q.r2, q.ease2);
     if (s.eased && !s.turned && q.hx > q.hy && std::min(q.r, q.r2) > 0.995f * q.hy) q.reach = std::min(q.hx / q.hy, 1.5287f);
-    q.size = (outline ? outline->thick : 2 * half) / scale;
+    q.size = (outline ? outline->thick * q.grain : 2 * half) / scale;
     q.outline = outline;
     // Small regular glass bends less than clear glass, large glass the same.
     float big = clear ? 1 : largeness(q.size);
@@ -461,8 +470,8 @@ SR_CLONES void distances_eased(const Prepared &s, float x, float y, float step, 
 }
 SR_CLONES void distances_drawn(const Prepared &s, float x, float y, float step, Field &f) {
     const Outline &o = *s.outline;
-    constexpr float inv = 1.f / kFine;
-    const float right = (float)(o.w - 1), x0 = (x - (s.cx - s.hx) - o.left) * inv, by = step * inv, v0 = (y - (s.cy - s.hy) - o.top) * inv;
+    const float grain = s.grain, cell = kFine * grain, inv = 1 / cell;
+    const float right = (float)(o.w - 1), x0 = (x - (s.cx - s.hx) - o.left * grain) * inv, by = step * inv, v0 = (y - (s.cy - s.hy) - o.top * grain) * inv;
     const float v = std::clamp(v0, 0.f, (float)(o.h - 1)), dy = v0 - v;
     const int j = std::min((int)v, o.h - 2);
     const float t = v - (float)j, bend = s.bend, zone = s.zone;
@@ -472,7 +481,7 @@ SR_CLONES void distances_drawn(const Prepared &s, float x, float y, float step, 
         const float u0 = x0 + (float)i * by, u = std::min(std::max(u0, 0.f), right), dx = u0 - u;
         const int k = std::min((int)u, w - 2);
         const float r = u - (float)k, a = (1 - r) * (1 - t), b = r * (1 - t), c = (1 - r) * t, e = r * t;
-        f.d[i] = d[k] * a + d[k + 1] * b + d[k + w] * c + d[k + w + 1] * e - std::sqrt(dx * dx + dy * dy) * kFine;
+        f.d[i] = (d[k] * a + d[k + 1] * b + d[k + w] * c + d[k + w + 1] * e) * grain - std::sqrt(dx * dx + dy * dy) * cell;
         // Where two sides meet in the middle these are shorter, which softens the crease.
         f.nx[i] = nx[k] * a + nx[k + 1] * b + nx[k + w] * c + nx[k + w + 1] * e;
         f.ny[i] = ny[k] * a + ny[k + 1] * b + ny[k + w] * c + ny[k + w + 1] * e;
@@ -626,13 +635,16 @@ std::pair<int, int> longest(int from, int to, const uint8_t *v, uint8_t want) {
     return {a, b};
 }
 
-void build_map(Map &m, const std::vector<GlassShape> &shapes, const GlassStyle &st) {
+// Only for the part inside `sight`, the whole screen if the glass isn't much larger than that.
+void build_map(Map &m, const std::vector<GlassShape> &shapes, const GlassStyle &st, SkIRect sight) {
     std::vector<std::shared_ptr<const Outline>> outlines;
     for (auto &s : shapes) {
         if (s.outline.isEmpty()) { outlines.push_back(nullptr); continue; }
         // Most often only other pieces of the group have changed, or the place.
-        const auto old = std::find_if(m.outlines.begin(), m.outlines.end(), [&](auto &o) { return o && alike(o->path, s.outline); });
-        outlines.push_back(old == m.outlines.end() ? measure(s.outline) : *old);
+        const float grain = grain_of(s.outline);
+        const SkPath path = s.outline.makeTransform(SkMatrix::Scale(1 / grain, 1 / grain));
+        const auto old = std::find_if(m.outlines.begin(), m.outlines.end(), [&](auto &o) { return o && alike(o->path, path); });
+        outlines.push_back(old == m.outlines.end() ? measure(path) : *old);
     }
     m.outlines = std::move(outlines);
     static const Curve cdf([](float u) { return u < 0.02f ? 0.f : 0.5f * std::erfc(-(u * 6 - 3) * 0.70710678f); });  // -3...3 sigma
@@ -668,6 +680,7 @@ void build_map(Map &m, const std::vector<GlassShape> &shapes, const GlassStyle &
     };
     // Rows are built in whole runs, so round the width up; the extra columns are empty.
     m.box = all.makeOutset(px, px).roundOut();
+    if (!m.box.intersect(sight)) m.box.setXYWH(sight.fLeft, sight.fTop, kRun, 1);
     m.box.fRight = m.box.fLeft + (m.box.width() + kRun - 1) / kRun * kRun;
     const int w = m.box.width(), h = m.box.height();
     // Smaller lenses have a smaller bevel.
@@ -744,6 +757,7 @@ void build_map(Map &m, const std::vector<GlassShape> &shapes, const GlassStyle &
     const Shadow sh = lens ? Shadow{0.054f, 2.5f * px, 8.4f * px} : Shadow{mix(0.016f, st.dark ? 0.165f : 0.12f, big), mix(4, 18.5f, big) * px, mix(4, 8, big) * px};
     const float spread = 2.1f * sh.sigma;
     m.shadow_box = all.makeOffset(0, sh.dy).makeOutset(spread, spread).roundOut();
+    if (!m.shadow_box.intersect(sight)) m.shadow_box.setXYWH(sight.fLeft, sight.fTop, 1, 1);
     const int sw = m.shadow_box.width(), shh = m.shadow_box.height();
     // Smooth enough to compute at every fourth pixel.
     constexpr int kStep = 4;
@@ -1275,6 +1289,8 @@ struct GlassCache::Data {
     float alpha = -1;
     SkPoint asked = {NAN, NAN};  // where the first shape should have been the last time
     SkIRect source{}, drawn{};
+    SkIRect sight{};      // which part of the screen the map is for, when
+    bool partly = false;  // it is not for the whole glass
     Map map;
     Print print;
     bool kept = false;  // `out` holds the whole glass; otherwise one row
@@ -1567,7 +1583,7 @@ bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &given, const Gl
     SkIRect layer = SkIRect::MakeXYWH(origin.x(), origin.y(), info.width(), info.height()), clip = canvas->getDeviceClipBounds();
     if (!clip.intersect(layer)) return true;
     // What is out of focus comes into sight from further away.
-    const int soft = style.blur > 0 && style.light != SR_GLASS_ONLY_LIGHT ? (int)std::ceil(3 * style.blur) : 0;
+    const int soft = style.blur > 0.2f && style.light != SR_GLASS_ONLY_LIGHT ? (int)std::ceil(3 * style.blur) : 0;
     if (soft) clip = clip.makeOutset(soft, soft);
     const float reach = kGlassReach * style.scale;
     if (!SkRect::Make(clip).intersects(tight.makeOutset(reach, reach))) return true;  // off screen
@@ -1594,11 +1610,16 @@ bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &given, const Gl
     // Keep the map when the glass only moved by whole pixels.
     GlassStyle plain = style;
     plain.tint = d.style.tint, plain.blur = d.style.blur;  // the map has neither in it
-    bool same = d.style == plain && d.shapes.size() == shapes.size();
+    // Glass far larger than what is to be seen of it, as when a symbol grows past the screen, gets a map for that part only.
+    const SkIRect whole = tight.makeOutset(reach, reach).roundOut();
+    const SkIRect sight = (int64_t)whole.width() * whole.height() > 2 * (int64_t)clip.width() * clip.height() ? clip : whole;
+    const bool partly = sight != whole;
+    bool same = d.style == plain && d.shapes.size() == shapes.size() && partly == d.partly && (!partly || sight == d.sight);
     float mx = 0, my = 0;
     if (same) {
         mx = std::round(shapes[0].rect.fLeft - d.shapes[0].rect.fLeft);
         my = std::round(shapes[0].rect.fTop - d.shapes[0].rect.fTop);
+        if (partly && (mx || my)) same = false;
         for (size_t i = 0; same && i < shapes.size(); i++) {
             SkRect a = d.shapes[i].rect.makeOffset(mx, my), b = shapes[i].rect;
             same = alike(d.shapes[i].outline, shapes[i].outline) && std::fabs(d.shapes[i].radius - shapes[i].radius) < 0.02f && std::fabs(d.shapes[i].low - shapes[i].low) < 0.02f && d.shapes[i].turned == shapes[i].turned && d.shapes[i].eased == shapes[i].eased && std::fabs(a.fLeft - b.fLeft) < 0.02f && std::fabs(a.fTop - b.fTop) < 0.02f &&
@@ -1614,7 +1635,8 @@ bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &given, const Gl
     } else {
         d.shapes = shapes;
         d.style = style;
-        build_map(d.map, shapes, style);
+        d.sight = sight, d.partly = partly;
+        build_map(d.map, shapes, style, sight);
     }
     d.alpha = alpha;
     const Map &m = d.map;
@@ -1753,7 +1775,7 @@ bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &given, const Gl
             SkIRect made;
             SkIPoint at{};
             const SkIRect all = SkIRect::MakeWH(area.width(), area.height());
-            const auto blurred = SkImages::MakeWithFilter(aside.asImage(), SkImageFilters::Blur(style.blur, style.blur, nullptr).get(), all, all.makeOutset(soft, soft), &made, &at);
+            const auto blurred = SkImages::MakeWithFilter(aside.asImage(), soft_blur(style.blur, false).get(), all, all.makeOutset(soft, soft), &made, &at);
             if (blurred) draw_clipped(canvas, blurred->makeSubset(nullptr, made, {}).get(), area.topLeft() + at);
         } else draw_clipped(canvas, aside.asImage().get(), area.topLeft());
     }

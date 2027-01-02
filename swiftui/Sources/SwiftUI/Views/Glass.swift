@@ -37,6 +37,8 @@ import Foundation
 }
 
 extension Path {
+    /// From 0 to 1 across the box.
+    fileprivate func inUnits(of box: CGRect) -> Path { mapPoints { CGPoint(x: ($0.x - box.minX) / box.width, y: ($0.y - box.minY) / box.height) } }
     /// If this is a rounded rectangle, as many shapes that apps write themselves are.
     fileprivate func cornerRadius(in box: CGRect) -> CGFloat? {
         guard elements.count <= 20 else { return nil }
@@ -71,7 +73,7 @@ extension Path {
 struct GlassUnion: Hashable, @unchecked Sendable { let id: AnyHashable, namespace: Namespace.ID }
 extension GlassDrawing.Shape {
     /// The outline where `rect` is.
-    @_spi(Host) public var placedOutline: Path? { outline?.applying(CGAffineTransform(translationX: rect.minX, y: rect.minY).scaledBy(x: rect.width, y: rect.height)) }
+    @_spi(Host) public var placedOutline: Path? { outline?.mapPoints { CGPoint(x: rect.minX + $0.x * rect.width, y: rect.minY + $0.y * rect.height) } }
     /// The glass of an effect in a shape.
     fileprivate init(_ shape: any Shape, in bounds: CGRect, isEased: Bool) {
         let path = shape.path(in: bounds), box = path.boundingRect, half = min(box.width, box.height) / 2
@@ -93,7 +95,7 @@ extension GlassDrawing.Shape {
         default:
             guard half > 0 else { break }
             if let radius = path.cornerRadius(in: box) { cornerRadius = radius } else {
-                outline = path.applying(CGAffineTransform(scaleX: 1 / box.width, y: 1 / box.height).translatedBy(x: -box.minX, y: -box.minY))
+                outline = path.inUnits(of: box)
             }
         }
     }
@@ -101,7 +103,7 @@ extension GlassDrawing.Shape {
         if outline != nil || other.outline != nil {
             func placed(_ shape: Self) -> Path { shape.placedOutline ?? Path(roundedRect: shape.rect, cornerRadius: shape.cornerRadius) }
             let both = Path { $0.addPath(placed(self)); $0.addPath(placed(other)) }, box = rect.union(other.rect)
-            (rect, outline) = (box, both.applying(CGAffineTransform(scaleX: 1 / box.width, y: 1 / box.height).translatedBy(x: -box.minX, y: -box.minY)))
+            (rect, outline) = (box, both.inUnits(of: box))
             return
         }
         let isRound = cornerRadius >= min(rect.width, rect.height) / 2 - 0.01

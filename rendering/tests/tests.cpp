@@ -4196,6 +4196,32 @@ static void scattered_glass() {
     CHECK(most <= 2 && changed > 100);
 }
 
+// Glass far larger than the screen looks as it does where all of it can be seen.
+static void glass_past_the_screen() {
+    std::vector<uint8_t> pixels[2];
+    const int sizes[] = {1600, 400};
+    for (int i = 0; i < 2; i++) {
+        const int n = sizes[i];
+        pixels[i].resize((size_t)n * n * 4);
+        SrContext *c = sr_context_create_bitmap_on(pixels[i].data(), n, n, n * 4, SR_PIXELS_RGBA, 1);
+        sr_context_translate(c, (400 - n) / -2.0 - 600, (400 - n) / -2.0 - 600);
+        for (int y = 0; y < 40; y++) sr_context_set_fill_color(c, sr_rgba(y % 2, y % 3 / 2.0, y % 5 / 4.0, 1)), sr_context_fill_rect(c, sr_rect(0, y * 40, 1600, 40));
+        SrPath *p = sr_path_create();
+        sr_path_add_ellipse(p, sr_rect(20, 700, 1500, 700));
+        SrGlassShape shape = {};
+        shape.rect = sr_rect(20, 700, 1500, 700), shape.outline = p;
+        const SrGlassStyle style = {SR_GLASS_CLEAR, false, {0, 0, 0, 0}, 0, SR_GLASS_WITH_LIGHT, 0};
+        sr_context_fill_glass(c, &shape, 1, &style, 1, nullptr);
+        sr_release(p);
+        sr_release(c);
+    }
+    int most = 0;
+    for (int y = 20; y < 380; y++) for (int x = 20 * 4; x < 380 * 4; x++)
+        most = std::max(most, std::abs(pixels[1][(size_t)(y * 1600 + x)] - pixels[0][(size_t)((y + 600) * 6400 + 2400 + x)]));
+    if (most > 3) printf("glass past the screen: %d levels off\n", most);
+    CHECK(most <= 3);
+}
+
 static void reading_together() {
     const int w = 600, h = 900;
     int differ = 0;
@@ -5245,6 +5271,7 @@ int main() {
     holes_by_rule();
     glass_outline();
     scattered_glass();
+    glass_past_the_screen();
     carried_on();
     long_shapes();
     gradient_rows();
