@@ -1,25 +1,27 @@
 import ObjectiveC
 
 // A CollectionDifference travels through Objective-C as an object, as on Apple's systems. GNUstep has no class for it.
+// AppleFiles.h tells Objective-C about these.
 
-@objc public enum NSCollectionChangeType: Int, Sendable { case insert, remove }
+@objc(NSCollectionChangeType) public enum NSCollectionChangeType: Int, Sendable { case insert, remove }
 
 /// One step of a difference between two ordered collections
-public class NSOrderedCollectionChange: NSObject {
+@objc(NSOrderedCollectionChange) public class NSOrderedCollectionChange: NSObject {
   @objc public let object: Any?
   @objc public let changeType: NSCollectionChangeType
   @objc public let index: Int
   /// Where the same object is in the other collection, or NSNotFound
   @objc public let associatedIndex: Int
-  @objc public init(object: Any?, type: NSCollectionChangeType, index: Int, associatedIndex: Int) {
+  @objc(initWithObject:type:index:associatedIndex:) public init(object: Any?, type: NSCollectionChangeType, index: Int, associatedIndex: Int) {
     self.object = object; changeType = type; self.index = index; self.associatedIndex = associatedIndex
   }
 }
 
-public class NSOrderedCollectionDifference: NSObject {
-  @objc public let insertions: [NSOrderedCollectionChange], removals: [NSOrderedCollectionChange]
+@objc(NSOrderedCollectionDifference) public class NSOrderedCollectionDifference: NSObject {
+  @objc public let insertions: [NSOrderedCollectionChange]
+  @objc public let removals: [NSOrderedCollectionChange]
   @objc public var hasChanges: Bool { !insertions.isEmpty || !removals.isEmpty }
-  @objc public init(changes: [NSOrderedCollectionChange]) {
+  @objc(initWithChanges:) public init(changes: [NSOrderedCollectionChange]) {
     insertions = changes.filter { $0.changeType == .insert }.sorted { $0.index < $1.index }
     removals = changes.filter { $0.changeType == .remove }.sorted { $0.index < $1.index }
   }
