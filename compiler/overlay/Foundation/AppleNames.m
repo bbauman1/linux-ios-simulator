@@ -381,6 +381,7 @@ NSString *const NSStringEncodingDetectionLikelyLanguageKey = @"NSStringEncodingD
   return 0;
 }
 @end
+
 // A missing behavior means the default one, which keeps every digit. GNUstep would ask nil, and round to whole numbers.
 __attribute__((constructor)) static void SIMDefaultBehavior(void) {
   Class c = NSDecimalNumber.class;
