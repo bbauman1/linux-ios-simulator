@@ -21,7 +21,11 @@ public enum NWError: Error, Hashable, Sendable, CustomDebugStringConvertible, Lo
 
 open class NWProtocolOptions: @unchecked Sendable { init() {} }
 open class NWProtocolMetadata: @unchecked Sendable { var definition: NWProtocolDefinition?; init() {} }
-open class NWProtocolDefinition: @unchecked Sendable { public let name: String; init(_ name: String) { self.name = name } }
+open class NWProtocolDefinition: Equatable, CustomDebugStringConvertible, @unchecked Sendable {
+    public let name: String; init(_ name: String) { self.name = name }
+    public static func == (a: NWProtocolDefinition, b: NWProtocolDefinition) -> Bool { a === b }
+    public var debugDescription: String { name }
+}
 open class NWProtocol: @unchecked Sendable {}
 
 public final class NWProtocolTCP: NWProtocol, @unchecked Sendable {

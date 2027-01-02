@@ -95,12 +95,13 @@ open class NINearbyPeerConfiguration: NIConfiguration, @unchecked Sendable {
   private var _peerDiscoveryToken: NIDiscoveryToken?; open var peerDiscoveryToken: NIDiscoveryToken { get { if let it = _peerDiscoveryToken { return it }; let it: NIDiscoveryToken = NIDiscoveryToken(); _peerDiscoveryToken = it; return it } set { _peerDiscoveryToken = newValue } }
   open var isCameraAssistanceEnabled: Bool = false
   open var isExtendedDistanceMeasurementEnabled: Bool = false
-  public convenience init(peerToken: NIDiscoveryToken) { self.init() }
+  public convenience init(peerToken: NIDiscoveryToken) { self.init(); peerDiscoveryToken = peerToken }
 }
 open class NIConfiguration: NSObject, @unchecked Sendable {
 }
 open class NISession: NSObject, @unchecked Sendable {
-  public static var deviceCapabilities: any NIDeviceCapability { _missing() }
+  /// As on an iPhone without the chip, and as in Apple's simulator without a second one beside it.
+  public static var deviceCapabilities: any NIDeviceCapability { NoChip() }
   open var discoveryToken: NIDiscoveryToken? = nil
   open var configuration: NIConfiguration? = nil
   open var delegateQueue: DispatchQueue? = nil
@@ -131,8 +132,14 @@ extension NIDeviceCapability {
   public var supportsDLTDOAMeasurement: Bool { false }
   public var supportsBluetoothChannelSounding: Bool { false }
 }
-open class NIDiscoveryToken: NSObject, @unchecked Sendable {
-  private var _deviceCapabilities: (any NIDeviceCapability)?; open var deviceCapabilities: any NIDeviceCapability { get { _deviceCapabilities ?? _missing() } set { _deviceCapabilities = newValue } }
+struct NoChip: NIDeviceCapability {}
+open class NIDiscoveryToken: NSObject, NSSecureCoding, @unchecked Sendable {
+  public override init() {}
+  open class var supportsSecureCoding: Bool { true }
+  // Without a radio a token says nothing.
+  public required init?(coder: NSCoder) {}
+  open func encode(with coder: NSCoder) {}
+  open var deviceCapabilities: any NIDeviceCapability = NoChip()
 }
 public enum NIMotionActivityState: Int, Sendable {
   case stationary = 1

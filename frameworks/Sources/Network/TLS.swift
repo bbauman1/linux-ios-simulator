@@ -80,10 +80,13 @@ public let TLS_PSK_WITH_AES_128_GCM_SHA256: Int = 0x00A8
 public func sec_protocol_options_add_pre_shared_key(_ options: sec_protocol_options_t, _ psk: __DispatchData, _ psk_identity: __DispatchData) {}
 /// OpenSSL chooses among all it has.
 public func sec_protocol_options_append_tls_ciphersuite(_ options: sec_protocol_options_t, _ ciphersuite: tls_ciphersuite_t) {}
-public func sec_protocol_options_add_tls_application_protocol(_ options: sec_protocol_options_t, _ name: String) { options.protocols.append(name) }
-public func sec_protocol_options_set_tls_server_name(_ options: sec_protocol_options_t, _ name: String) { options.serverName = name }
+public func sec_protocol_options_add_tls_application_protocol(_ options: sec_protocol_options_t, _ name: UnsafePointer<CChar>) { options.protocols.append(String(cString: name)) }
+public func sec_protocol_options_set_tls_server_name(_ options: sec_protocol_options_t, _ name: UnsafePointer<CChar>) { options.serverName = String(cString: name) }
 public func sec_protocol_options_set_min_tls_protocol_version(_ options: sec_protocol_options_t, _ version: tls_protocol_version_t) { options.least = version }
 public func sec_protocol_options_set_max_tls_protocol_version(_ options: sec_protocol_options_t, _ version: tls_protocol_version_t) { options.most = version }
+/// The older names, with Secure Transport's versions
+public func sec_protocol_options_set_tls_min_version(_ options: sec_protocol_options_t, _ version: SSLProtocol) { options.least = version._version }
+public func sec_protocol_options_set_tls_max_version(_ options: sec_protocol_options_t, _ version: SSLProtocol) { options.most = version._version }
 public func sec_protocol_options_set_peer_authentication_required(_ options: sec_protocol_options_t, _ required: Bool) { options.verifies = required }
 public func sec_protocol_metadata_get_negotiated_tls_protocol_version(_ metadata: sec_protocol_metadata_t) -> tls_protocol_version_t { metadata.version ?? .TLSv12 }
 /// The string lives as long as the metadata.
