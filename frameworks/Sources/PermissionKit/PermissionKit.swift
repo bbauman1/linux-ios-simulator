@@ -111,7 +111,10 @@ public struct CommunicationLimitsButton: View, @unchecked Sendable {
 }
 public struct AskPermissionAction: @unchecked Sendable {
   init() {}
+  /// There is no parent or guardian to ask.
+  public func callAsFunction(_ question: PermissionQuestion) async throws { throw _unavailable() }
 }
+extension EnvironmentValues { public var askPermission: AskPermissionAction { .init() } }
 public enum PermissionFlow: Sendable {
   case acknowledgmentAlert
   case approveInPerson

@@ -28,7 +28,8 @@ final class Host: @unchecked Sendable {
     let links = (0..<count(kAudioUnitScope_Input)).map { node.link($0, round) }, wanted = [rate, Double(bus), Double(channels)] + links.map { Double($0.map { $0.from.width($0.bus) } ?? 0) }
     guard wanted != set else { return }; set = wanted
     if let own {
-      own.deallocateRenderResources(); own.maximumFramesToRender = max(own.maximumFramesToRender, 4800)
+      // Only what is allocated is freed: units such as AudioKit's don't expect more.
+      if own.renderResourcesAllocated { own.deallocateRenderResources() }; own.maximumFramesToRender = max(own.maximumFramesToRender, 4800)
       if bus < own.outputBusses.count { own.outputBusses[bus]._format = Self.floats(rate, channels) }
       for (i, link) in links.enumerated() where i < own.inputBusses.count { if let link { own.inputBusses[i]._format = Self.floats(rate, link.from.width(link.bus)) } }
       do { try own.allocateRenderResources(); block = own.renderBlock } catch { block = nil }; return
@@ -61,7 +62,7 @@ final class Host: @unchecked Sendable {
     var flags = AudioUnitRenderActionFlags(), at = AudioTimeStamp(); at.mSampleTime = frame; at.mHostTime = round.host; at.mFlags = [.sampleTimeValid, .hostTimeValid]; frame += Double(block.frames)
     now = (node, rate, round); pulls = [:]; defer { now = nil }
     if let own {
-      if block.frames > own.maximumFramesToRender { own.deallocateRenderResources(); own.maximumFramesToRender = UInt32(block.frames); try? own.allocateRenderResources() }
+      if block.frames > own.maximumFramesToRender { if own.renderResourcesAllocated { own.deallocateRenderResources() }; own.maximumFramesToRender = UInt32(block.frames); try? own.allocateRenderResources() }
       guard let call = self.block else { return }
       if call(&flags, &at, UInt32(block.frames), bus, list.unsafeMutablePointer, { _, _, frames, bus, list in self.give(UInt32(bus), Int(frames), list) }) == noErr {
         // It may answer with memory of its own.

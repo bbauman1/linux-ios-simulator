@@ -247,6 +247,7 @@ CF_EXPORT Boolean CFBooleanGetValue(CFBooleanRef b);
 CF_EXPORT CFAttributedStringRef CFAttributedStringCreate(CFAllocatorRef a, CFStringRef s, CFDictionaryRef attributes) CF_RETURNS_RETAINED;
 CF_EXPORT CFIndex CFAttributedStringGetLength(CFAttributedStringRef s);
 
+CF_EXPORT CFTypeID CFUUIDGetTypeID(void);
 CF_EXPORT CFUUIDRef CFUUIDCreate(CFAllocatorRef a) CF_RETURNS_RETAINED;
 CF_EXPORT CFStringRef CFUUIDCreateString(CFAllocatorRef a, CFUUIDRef u) CF_RETURNS_RETAINED;
 

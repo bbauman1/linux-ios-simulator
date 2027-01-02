@@ -3,7 +3,7 @@
 
 public struct ContainerBackgroundPlacement: Hashable, Sendable {
     let name: String
-    public static let widget = Self(name: "widget"), navigation = Self(name: "navigation"), tabView = Self(name: "tabView")
+    public static let widget = Self(name: "widget"), navigation = Self(name: "navigation"), tabView = Self(name: "tabView"), cardSnippet = Self(name: "cardSnippet")
     /// Behind the columns of a split view, whose columns are opaque here.
     public static let navigationSplitView = Self(name: "navigationSplitView")
     public static let subscriptionStore = Self(name: "subscriptionStore"), subscriptionStoreHeader = Self(name: "subscriptionStoreHeader")

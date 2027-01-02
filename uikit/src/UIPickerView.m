@@ -91,6 +91,7 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
   double row = MAX(0, MIN(_rows - 1, round((to->y + self.simGap) / _rowHeight)));
   to->y = row * _rowHeight - self.simGap;
 }
+- (CGFloat)simStiffWithin { return _rowHeight; }
 - (void)simStopped {
   _chosen = MAX(0, MIN(_rows - 1, (NSInteger)round((self.contentOffset.y + self.simGap) / _rowHeight)));
   if (_chosen == _told) return;

@@ -20,6 +20,15 @@ public struct _TabList<TabValue: Hashable, Content: View>: TabContent {
     nonisolated init(_ content: Content) { self.content = content }
     public var body: some View { content }
 }
+/// Several tabs in the body of an app's own type. `body` belongs to `View`, so the builder for views puts them together.
+extension ViewBuilder {
+    public static func buildBlock<C0: TabContent, C1: TabContent>(_ c0: C0, _ c1: C1) -> _TabList<C0.TabValue, TupleView<(C0, C1)>> where C0.TabValue == C1.TabValue { _TabList(TupleView((c0, c1))) }
+    public static func buildBlock<C0: TabContent, C1: TabContent, C2: TabContent>(_ c0: C0, _ c1: C1, _ c2: C2) -> _TabList<C0.TabValue, TupleView<(C0, C1, C2)>> where C0.TabValue == C1.TabValue, C0.TabValue == C2.TabValue { _TabList(TupleView((c0, c1, c2))) }
+    public static func buildBlock<C0: TabContent, C1: TabContent, C2: TabContent, C3: TabContent>(_ c0: C0, _ c1: C1, _ c2: C2, _ c3: C3) -> _TabList<C0.TabValue, TupleView<(C0, C1, C2, C3)>> where C0.TabValue == C1.TabValue, C0.TabValue == C2.TabValue, C0.TabValue == C3.TabValue { _TabList(TupleView((c0, c1, c2, c3))) }
+    public static func buildBlock<C0: TabContent, C1: TabContent, C2: TabContent, C3: TabContent, C4: TabContent>(_ c0: C0, _ c1: C1, _ c2: C2, _ c3: C3, _ c4: C4) -> _TabList<C0.TabValue, TupleView<(C0, C1, C2, C3, C4)>> where C0.TabValue == C1.TabValue, C0.TabValue == C2.TabValue, C0.TabValue == C3.TabValue, C0.TabValue == C4.TabValue { _TabList(TupleView((c0, c1, c2, c3, c4))) }
+    public static func buildBlock<C0: TabContent, C1: TabContent, C2: TabContent, C3: TabContent, C4: TabContent, C5: TabContent>(_ c0: C0, _ c1: C1, _ c2: C2, _ c3: C3, _ c4: C4, _ c5: C5) -> _TabList<C0.TabValue, TupleView<(C0, C1, C2, C3, C4, C5)>> where C0.TabValue == C1.TabValue, C0.TabValue == C2.TabValue, C0.TabValue == C3.TabValue, C0.TabValue == C4.TabValue, C0.TabValue == C5.TabValue { _TabList(TupleView((c0, c1, c2, c3, c4, c5))) }
+    public static func buildBlock<C0: TabContent, C1: TabContent, C2: TabContent, C3: TabContent, C4: TabContent, C5: TabContent, C6: TabContent>(_ c0: C0, _ c1: C1, _ c2: C2, _ c3: C3, _ c4: C4, _ c5: C5, _ c6: C6) -> _TabList<C0.TabValue, TupleView<(C0, C1, C2, C3, C4, C5, C6)>> where C0.TabValue == C1.TabValue, C0.TabValue == C2.TabValue, C0.TabValue == C3.TabValue, C0.TabValue == C4.TabValue, C0.TabValue == C5.TabValue, C0.TabValue == C6.TabValue { _TabList(TupleView((c0, c1, c2, c3, c4, c5, c6))) }
+}
 public struct AnyTabContent<TabValue: Hashable>: TabContent {
     let content: AnyView
     nonisolated public init<C: TabContent>(_ content: C) where C.TabValue == TabValue { self.content = AnyView(content) }

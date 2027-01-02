@@ -257,6 +257,11 @@ public enum ToolSteps {
 
     // MARK: Platform conditions
 
+    /// Whether the rewriter has something to do for the compiler that knows Objective-C: `FontCasts` in uikit-bridge/Sources/simrewrite.
+    static func needsRewriterWithInterop(_ text: String) -> Bool {
+        ["CTFont", "mode_t", "S_IF", "st_mode", "import WatchConnectivity", "NSMapTable<"].contains { text.contains($0) } || text.matches(of: #/self\.init\(/#).count > 1
+    }
+
     /// Whether a source uses something that only the source rewriter can make compile. SwiftUI apps can use UIKit's names, such as
     /// `UIDevice`, without importing it.
     ///
@@ -315,7 +320,7 @@ public enum ToolSteps {
             }
             // The compiler answers most questions like one for iOS.
             if keepConditions {
-                let adapted = adaptForInterop(text, hasDarwin: hasDarwin)
+                let timers = holdTimers(text), adapted = adaptForInterop(timers ?? text, hasDarwin: hasDarwin) ?? timers
                 return ((hasUIKit ? importUIKit(adapted ?? text, checksMembers: checksMembers) : nil) ?? adapted).map(keep) ?? ()
             }
             let streams = showNetworking(text)
@@ -326,7 +331,8 @@ public enum ToolSteps {
             let imports = rewriteSubmoduleImports(conditions ?? text) ?? conditions
             let combine = publishCombine(imports ?? text) ?? imports
             let networking = (separateNetworking ? qualifyNetworking(combine ?? text) : nil) ?? combine
-            let numbered = (separateNetworking ? nameErrorCodes(networking ?? text) : nil) ?? networking
+            let held = holdTimers(networking ?? text) ?? networking
+            let numbered = (separateNetworking ? nameErrorCodes(held ?? text) : nil) ?? held
             let versions = rewriteVersionChecks(numbered ?? text, keepOpaque: rewriter.isEmpty) ?? numbered
             let actors = (isLenient ? relaxActors(versions ?? text) : nil) ?? versions
             let matches = enumerateAtOnce(actors ?? text) ?? actors
@@ -512,9 +518,9 @@ public enum ToolSteps {
     }
 
     /// Files that the compiler with interop would misread. There a module has both Darwin and Glibc once one of its files, or of its
-    /// dependencies, needs Darwin, while code expects only one of them.
+    /// dependencies, needs Darwin, while code expects only one of them. Foundation brings Darwin along.
     static func adaptForInterop(_ text: String, hasDarwin: Bool = true) -> String? {
-        let linux = hasDarwin && text.contains("canImport(Darwin)") ? text.replacing(#/canImport\((?:Glibc|Musl|Bionic)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) } : text
+        let linux = hasDarwin && (text.contains("canImport(Darwin)") || text.contains(#/(?m)^\s*(?:@\w+ )?(?:public )?import (?:Foundation|UIKit|SwiftUI)\b/#)) ? text.replacing(#/canImport\((?:Glibc|Musl|Bionic)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) } : text
         let combine = publishCombine(linux) ?? linux
         let versions = rewriteVersionChecks(combine, keepOpaque: true) ?? combine
         // Only for files with UIKit's names, so that all others stay as they are.
@@ -617,6 +623,17 @@ public enum ToolSteps {
     static func nameErrorCodes(_ text: String) -> String? {
         guard text.contains("URLError.Code(rawValue:") else { return nil }
         return text.replacingOccurrences(of: "URLError.Code(rawValue:", with: "URLError.Code(_number:")
+    }
+    /// Apple's timers of Dispatch are objects of Objective-C, so a closure can hold one weakly. On Linux the protocol also allows
+    /// structures, and the compiler refuses `weak`. The closure then holds the timer itself, which lets go of it when it is cancelled.
+    static func holdTimers(_ text: String) -> String? {
+        guard text.contains("weak "), text.contains("DispatchSource") else { return nil }
+        var result = text.replacing(#/\bweak (var \w+\s*:\s*(?:\(any )?DispatchSource\w*\)?\?)/#) { String($0.1) }
+        for name in Set(text.matches(of: #/\b(?:let|var) (\w+)\s*(?::[^=\n]+)?=\s*DispatchSource\.make/#).map { String($0.1) }) {
+            guard let regex = try? NSRegularExpression(pattern: #"(\[(?:[^\[\]\n]*,)?\s*)weak "# + name + #"(?=\s*[,\]])"#) else { continue }
+            result = regex.stringByReplacingMatches(in: result, range: NSRange(result.startIndex..., in: result), withTemplate: "$1\(name) = Optional(\(name))")
+        }
+        return result == text ? nil : result
     }
     /// Marks what is on the main actor as `@preconcurrency`, for projects in Swift 5 mode. There Xcode only warns when the block of a
     /// timer, a notification or a web request changes a main actor class, as Apple's Foundation is written in Objective-C. With

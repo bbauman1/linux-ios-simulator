@@ -1,5 +1,6 @@
 #import <CoreGraphics/CoreGraphics.h>
 #import "SIMBridge.h"
+#include <dlfcn.h>
 
 #define REF(type, o) ((type)(__bridge_retained void *)(o))
 static id Retain(const void *p) { return (__bridge id)p; }
@@ -34,6 +35,17 @@ CGColorSpaceRef CGColorSpaceCreateWithName(NSString *n) {
   if (s) ((SIMCGColorSpace *)Retain(s))->_name = [n copy];
   return s;
 }
+/// The Swift half reads the profile's curves (compiler/overlay/CoreGraphics/Spaces.swift). Without it a space is only told by its kind.
+CGColorSpaceRef CGColorSpaceCreateWithICCData(const void *d) {
+  NSData *data = Retain(d);
+  if (data && ![data isKindOfClass:[NSData class]]) data = CGDataProviderCopyNSData((CGDataProviderRef)d);
+  if (data.length < 132 || memcmp((const char *)data.bytes + 36, "acsp", 4)) return NULL;
+  void *(*made)(const void *, long) = (void *(*)(const void *, long))dlsym(RTLD_DEFAULT, "SIMColorSpaceFromProfile");
+  if (made) return (CGColorSpaceRef)made(data.bytes, (long)data.length);
+  const char *kind = (const char *)data.bytes + 16;
+  return !memcmp(kind, "RGB ", 4) ? Space(kCGColorSpaceModelRGB) : !memcmp(kind, "GRAY", 4) ? Space(kCGColorSpaceModelMonochrome) : NULL;
+}
+CGColorSpaceRef CGColorSpaceCreateWithICCProfile(const void *d) { return CGColorSpaceCreateWithICCData(d); }
 CGColorSpaceRef CGColorSpaceCreatePattern(CGColorSpaceRef base) {
   CGColorSpaceRef s = Space(kCGColorSpaceModelPattern);
   if (base) ((SIMCGColorSpace *)Retain(s))->_base = Retain(base);
