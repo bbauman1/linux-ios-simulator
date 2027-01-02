@@ -4499,6 +4499,7 @@ static void TestSizesForOwnLayouts(void) {
   AskingFlow *asking = [AskingFlow new]; PlacedSource *some = [PlacedSource new];
   UICollectionView *asked = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 0, 320, 200) collectionViewLayout:asking];
   asked.dataSource = some; asked.delegate = asking;
+  CHECK(asking.collectionViewContentSize.height > 50);  // works the layout out
   CHECK([asking layoutAttributesForItemAtIndexPath:[NSIndexPath indexPathForItem:3 inSection:0]].size.height == 50);
   UICollectionView *rows = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 0, 320, 200) collectionViewLayout:[UICollectionViewFlowLayout new]];
   PlacedSource *sizes = [PlacedSource new];
@@ -10777,6 +10778,13 @@ static uint32_t PixelOf(CGImageRef i, size_t x, size_t y) {
   memcpy(&v, (const char *)d.bytes + (y * CGImageGetWidth(i) + x) * 4, 4);
   return v;
 }
+/// What a picture shows, whatever its own pixels look like.
+static uint32_t ShownPixel(CGImageRef i, size_t x, size_t y) {
+  uint32_t v[16] = {0}; CGColorSpaceRef rgb = CGColorSpaceCreateDeviceRGB(); const size_t w = CGImageGetWidth(i), h = CGImageGetHeight(i);
+  CGContextRef c = CGBitmapContextCreate(v, w, h, 8, w * 4, rgb, kCGImageAlphaPremultipliedLast);
+  CGContextDrawImage(c, CGRectMake(0, 0, w, h), i); CGContextRelease(c); CGColorSpaceRelease(rgb);
+  return v[y * w + x];
+}
 static void TestCorners(void) {
   UIView *root = gWindow.rootViewController.view;
   UIView *card = Block(root, 100, 200, 100), *in = Block(card, 25, 25, 30);
@@ -10845,10 +10853,10 @@ static void TestDrawingExtras(void) {
   CGImageRef li = CGImageCreate(2, 1, 32, 128, 32, rgb, kCGBitmapFloatComponents | kCGBitmapByteOrder32Little | kCGImageAlphaPremultipliedLast, lp, NULL, false, kCGRenderingIntentDefault);
   CGImageRef hi = CGImageCreate(1, 1, 16, 64, 8, rgb, kCGBitmapFloatComponents | kCGBitmapByteOrder16Little | kCGImageAlphaNoneSkipLast, hp, NULL, false, kCGRenderingIntentDefault);
   CGImageRef wi = CGImageCreate(1, 1, 16, 16, 2, gray, kCGImageAlphaNone, wp, NULL, false, kCGRenderingIntentDefault);
-  CHECK(PixelOf(li, 0, 0) == 0xFF0080FF, "%08x", PixelOf(li, 0, 0));
-  CHECK(PixelOf(li, 1, 0) >> 24 == 0x80, "%08x", PixelOf(li, 1, 0));
-  CHECK(PixelOf(hi, 0, 0) == 0xFF0080FF, "%08x", PixelOf(hi, 0, 0));
-  CHECK(PixelOf(wi, 0, 0) == 0xFF808080, "%08x", PixelOf(wi, 0, 0));
+  CHECK(ShownPixel(li, 0, 0) == 0xFF0080FF, "%08x", ShownPixel(li, 0, 0));
+  CHECK(ShownPixel(li, 1, 0) >> 24 == 0x80, "%08x", ShownPixel(li, 1, 0));
+  CHECK(ShownPixel(hi, 0, 0) == 0xFF0080FF, "%08x", ShownPixel(hi, 0, 0));
+  CHECK(ShownPixel(wi, 0, 0) == 0xFF808080, "%08x", ShownPixel(wi, 0, 0));
   CHECK(CGImageCreate(2, 1, 32, 128, 16, rgb, kCGBitmapFloatComponents | kCGImageAlphaPremultipliedLast, lp, NULL, false, kCGRenderingIntentDefault) == NULL);
   CGImageRelease(li); CGImageRelease(hi); CGImageRelease(wi); CGDataProviderRelease(lp); CGDataProviderRelease(hp); CGDataProviderRelease(wp);
   CGImageRef mask = CGImageMaskCreate(2, 2, 8, 8, 2, q, NULL, false);

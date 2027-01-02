@@ -6,6 +6,7 @@
 #import <CFNetwork/CFNetwork.h>
 #import <CommonCrypto/CommonCrypto.h>
 #import <CommonCrypto/CommonHMac.h>
+#import <Network/Network.h>
 #import <Security/Security.h>
 #import <SystemConfiguration/SystemConfiguration.h>
 #import <libkern/OSByteOrder.h>
@@ -409,7 +410,6 @@ static void Crypto(void) {
   CHECK([seen isEqual:@"one"]);
 }
 
-/// The two sides that web servers in apps open, also on a machine without IPv6.
 static NSString *FileName(NSString *url, NSString *type, NSString *disposition) {
   NSMutableDictionary *h = [NSMutableDictionary dictionaryWithObject:type forKey:@"Content-Type"];
   if (disposition) [h setObject:disposition forKey:@"Content-Disposition"];
@@ -421,6 +421,7 @@ static void FileNames(void) {
   CHECK([FileName(@"https://a.example/get", @"text/plain", @"attachment; filename=../list.md") isEqual:@"list.md"]);
   CHECK([FileName(@"https://a.example/page", @"text/html; charset=utf-8", nil) isEqual:@"page.html"]);
 }
+/// The two sides that web servers in apps open, also on a machine without IPv6.
 static void WebServerSockets(void) {
   struct sockaddr_in four = {.sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
   const int a = socket(PF_INET, SOCK_STREAM, IPPROTO_TCP);
@@ -431,9 +432,51 @@ static void WebServerSockets(void) {
   CHECK(b > 0 && bind(b, (const void *)&six, sizeof(six)) == 0 && listen(b, 4) == 0);
   close(a); close(b);
 }
+static CFComparisonResult ByLength(const void *a, const void *b, void *context) { return CFStringGetLength(a) < CFStringGetLength(b) ? kCFCompareLessThan : kCFCompareGreaterThan; }
+static void Count(const void *value, void *sum) { *(CFIndex *)sum += CFStringGetLength(value); }
+/// What text libraries in C use, as Google's diff-match-patch does.
+static void Texts(void) {
+  CFMutableStringRef s = CFStringCreateMutable(NULL, 0);
+  CFStringAppend(s, CFSTR("one two two")); CFStringAppendCharacters(s, (const UniChar[]){'!', 0x20AC}, 2); CFStringAppendFormat(s, NULL, CFSTR(" %d"), 7);
+  CHECK(CFEqual(s, CFSTR("one two two!\u20AC 7")));
+  CFRange found = {0, 0};
+  CHECK(CFStringFindWithOptions(s, CFSTR("two"), CFRangeMake(0, CFStringGetLength(s)), kCFCompareBackwards, &found) && found.location == 8 && found.length == 3);
+  CHECK(!CFStringFindWithOptions(s, CFSTR("two"), CFRangeMake(0, 6), 0, &found));
+  CHECK(CFStringFindAndReplace(s, CFSTR("two"), CFSTR("2"), CFRangeMake(0, CFStringGetLength(s)), 0) == 2 && CFStringHasPrefix(s, CFSTR("one 2 2!")));
+  CFStringDelete(s, CFRangeMake(0, 4)); CFStringInsert(s, 1, CFSTR(" ")); CFStringReplace(s, CFRangeMake(0, 1), CFSTR("  "));
+  CFStringTrimWhitespace(s); CHECK(CFEqual(s, CFSTR("2!\u20AC 7")));
+  // Longer than the buffer, read forwards and back
+  CFStringRef line = CFSTR("0123456789012345678901234567890123456789012345678901234567890123456789abc"); CFStringInlineBuffer b; BOOL same = YES;
+  CFStringInitInlineBuffer(line, &b, CFRangeMake(3, 70));
+  for (int i = 0; i < 70; i++) same &= CFStringGetCharacterFromInlineBuffer(&b, i) == CFStringGetCharacterAtIndex(line, i + 3);
+  for (int i = 69; i >= 0; i--) same &= CFStringGetCharacterFromInlineBuffer(&b, i) == CFStringGetCharacterAtIndex(line, i + 3);
+  CHECK(same && CFStringGetCharacterFromInlineBuffer(&b, 70) == 0);
+  CFCharacterSetRef digits = CFCharacterSetGetPredefined(kCFCharacterSetDecimalDigit);
+  CHECK(CFCharacterSetIsCharacterMember(digits, '5') && !CFCharacterSetIsCharacterMember(digits, 'x'));
+  CFArrayRef parts = CFStringCreateArrayBySeparatingStrings(NULL, CFSTR("ccc,a,bb"), CFSTR(","));
+  CFMutableArrayRef list = CFArrayCreateMutableCopy(NULL, 0, parts);
+  CFArraySortValues(list, CFRangeMake(0, 3), ByLength, NULL);
+  CFStringRef joined = CFStringCreateByCombiningStrings(NULL, list, CFSTR("-"));
+  CHECK(CFEqual(joined, CFSTR("a-bb-ccc")));
+  CFIndex sum = 0; CFArrayApplyFunction(list, CFRangeMake(0, 3), Count, &sum); CHECK(sum == 6);
+  CHECK(CFArrayGetFirstIndexOfValue(list, CFRangeMake(0, 3), CFSTR("bb")) == 1 && CFArrayGetFirstIndexOfValue(list, CFRangeMake(0, 1), CFSTR("bb")) == kCFNotFound);
+}
+static void NetworkPaths(void) {
+  setenv("SIM_NETWORK", "cellular", 1);
+  nw_path_monitor_t monitor = nw_path_monitor_create();
+  __block int told = 0, ended = 0;
+  nw_path_monitor_set_queue(monitor, dispatch_queue_create("paths", NULL));
+  nw_path_monitor_set_update_handler(monitor, ^(nw_path_t path) {
+    told += nw_path_get_status(path) == nw_path_status_satisfied && nw_path_uses_interface_type(path, nw_interface_type_cellular) && nw_path_is_expensive(path) && !nw_path_uses_interface_type(path, nw_interface_type_wifi);
+  });
+  nw_path_monitor_set_cancel_handler(monitor, ^{ ended++; });
+  nw_path_monitor_start(monitor); usleep(300000); nw_path_monitor_cancel(monitor); nw_path_monitor_cancel(monitor); usleep(100000);
+  CHECK(told == 1 && ended == 1);
+  unsetenv("SIM_NETWORK");
+}
 int main(void) {
   @autoreleasepool { Bitmaps(); Core(); OpenGL(); RunLoop(); Gestures(); RuntimeMethods(); DynamicLayerProperties(); WeakTables(); AttributeRuns(); HTTPMessages(); Network(); FileNames();
-  WebServerSockets(); Timers(); Crypto(); }
+  WebServerSockets(); Timers(); Crypto(); Texts(); NetworkPaths(); }
   printf("%d passed, %d failed\n", passed, failed);
   return failed != 0;
 }

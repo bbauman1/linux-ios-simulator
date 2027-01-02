@@ -56,6 +56,22 @@ NSString *TryNotes(NSManagedObjectContext *context) {
   [context deleteObject:b];
   CHECK([context save:nil] && ran == 1 && [context countForFetchRequest:[Note fetchRequest] error:nil] == 1);
   CHECK([listener->changes isEqual:@[@"2 b 1 -1"]] && results.fetchedObjects.count == 1);
+  // A model made by hand, and a store of it, as libraries that sync do
+  NSEntityDescription *page = [NSEntityDescription new], *book = [NSEntityDescription new]; page.name = @"Page"; book.name = @"Book";
+  NSAttributeDescription *text = [NSAttributeDescription new]; text.name = @"text"; text.attributeType = NSStringAttributeType; text.optional = NO; text.defaultValue = @"-";
+  NSRelationshipDescription *pages = [NSRelationshipDescription new], *of = [NSRelationshipDescription new];
+  pages.name = @"pages"; pages.destinationEntity = page; pages.inverseRelationship = of; pages.deleteRule = NSCascadeDeleteRule; pages.minCount = 0; pages.maxCount = 0; pages.optional = YES;
+  of.name = @"book"; of.destinationEntity = book; of.inverseRelationship = pages; of.maxCount = 1; of.optional = YES;
+  page.properties = @[text, of]; book.properties = @[pages];
+  CHECK(!text.isOptional && !text.isTransient && pages.isToMany && !of.isToMany && !page.isAbstract && page.attributesByName.count == 1 && page.relationshipsByName[@"book"] == of);
+  NSManagedObjectModel *model = [NSManagedObjectModel new]; model.entities = @[page, book];
+  NSPersistentStoreCoordinator *coordinator = [[NSPersistentStoreCoordinator alloc] initWithManagedObjectModel:model];
+  NSPersistentStore *store = [coordinator addPersistentStoreWithType:NSInMemoryStoreType configuration:nil URL:nil options:nil error:&error];
+  CHECK(store && !store.isReadOnly && [store.type isEqual:NSInMemoryStoreType] && coordinator.persistentStores.count == 1);
+  NSManagedObjectContext *own = [[NSManagedObjectContext alloc] initWithConcurrencyType:NSMainQueueConcurrencyType]; own.persistentStoreCoordinator = coordinator;
+  NSManagedObject *first = [NSEntityDescription insertNewObjectForEntityForName:@"Page" inManagedObjectContext:own], *cover = [NSEntityDescription insertNewObjectForEntityForName:@"Book" inManagedObjectContext:own];
+  [first setValue:cover forKey:@"book"];
+  CHECK([own save:&error] && [[first valueForKey:@"text"] isEqual:@"-"] && [[cover valueForKey:@"pages"] count] == 1);
   results.delegate = nil;
   [[NSNotificationCenter defaultCenter] removeObserver:listener];
   return @"ok Core Data from Objective-C";

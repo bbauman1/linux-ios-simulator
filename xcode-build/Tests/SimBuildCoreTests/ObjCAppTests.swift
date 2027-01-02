@@ -44,7 +44,9 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         framework.sources = [SourceFile(path: try file("Kit.swift", "import Foundation\npublic import Pictures\n"))]
         graph.add(framework); app.addDependency(framework.id, link: true)
         // A package whose Swift classes are built on its Objective-C ones
-        let package = BuildTarget(id: "Pictures/Pictures", name: "Pictures", kind: .packageModule, container: app.container, settings: app.settings)
+        let settings = try #require(try Workspace.load(folder.appendingPathComponent("Fixtures/HelloObjC").path, options: load).targets[app.id]).settings
+        settings.set("PRODUCT_MODULE_NAME", "Pictures")
+        let package = BuildTarget(id: "Pictures/Pictures", name: "Pictures", kind: .packageModule, container: app.container, settings: settings)
         package.package = PackageTargetInfo(identity: "pictures", name: "Pictures", directory: output)
         package.sources = [SourceFile(path: try file("Pictures.swift", "@_exported import PicturesObjC\n"))]
         graph.add(package); framework.addDependency(package.id, link: true)

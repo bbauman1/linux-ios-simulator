@@ -66,9 +66,9 @@ void CFStringTrim(CFMutableStringRef s, CFStringRef what) {
 }
 #define CHANGE(s, how) { @autoreleasepool { [M(s) setString:how]; } }
 void CFStringTrimWhitespace(CFMutableStringRef s) CHANGE(s, [S(s) stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]])
-void CFStringLowercase(CFMutableStringRef s, CFLocaleRef l) CHANGE(s, [S(s) lowercaseStringWithLocale:(NSLocale *)l])
-void CFStringUppercase(CFMutableStringRef s, CFLocaleRef l) CHANGE(s, [S(s) uppercaseStringWithLocale:(NSLocale *)l])
-void CFStringCapitalize(CFMutableStringRef s, CFLocaleRef l) CHANGE(s, [S(s) capitalizedStringWithLocale:(NSLocale *)l])
+void CFStringLowercase(CFMutableStringRef s, CFLocaleRef l) CHANGE(s, [S(s) lowercaseString])
+void CFStringUppercase(CFMutableStringRef s, CFLocaleRef l) CHANGE(s, [S(s) uppercaseString])
+void CFStringCapitalize(CFMutableStringRef s, CFLocaleRef l) CHANGE(s, [S(s) capitalizedString])
 void CFStringNormalize(CFMutableStringRef s, CFStringNormalizationForm f) CHANGE(s, f == kCFStringNormalizationFormD ? [S(s) decomposedStringWithCanonicalMapping] : f == kCFStringNormalizationFormKD
     ? [S(s) decomposedStringWithCompatibilityMapping] : f == kCFStringNormalizationFormC ? [S(s) precomposedStringWithCanonicalMapping] : [S(s) precomposedStringWithCompatibilityMapping])
 static Boolean found(NSRange r, CFRange *result) { if (r.location == NSNotFound) return false; if (result) *result = CFRangeMake(r.location, r.length); return true; }
