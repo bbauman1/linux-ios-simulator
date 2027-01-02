@@ -79,9 +79,9 @@
   {
    "pr": 1000250,
    "branch": "apps/untried-swiftui-4",
-   "sha": "557cd7685dec4142e54440809e9fefb65980f6af",
-   "title": "Decimal rounding, parts of a second and other last gaps of two apps with Objective-C",
-   "body": "The last gaps of two apps with Objective-C packages, found by building them unedited.\n\n- With the Objective-C compiler, `NSDecimalRound`, `NSDecimalAdd` and the other C functions take a `Decimal`, `NSDecimalNumber.CalculationError` has Apple's name, and `raising(toThePower:)` too. The functions are the same as on `apps/objc-gaps`, with checks for all ways of rounding.\n- `UnitDuration.milliseconds`, `microseconds`, `nanoseconds` and `picoseconds` with that compiler\n- `CAFrameRateRange(minimum:maximum:__preferred:)`\n- The environment's `_lineHeightMultiple` moves lines apart. Below 1 it changes nothing, since lines can't move closer together yet.\n\nChecked: the SwiftUI tests, and `interop_names` with the Objective-C compiler, which has new checks for all four ways of rounding.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
+   "sha": "77e6a3bf8bf81c9fe4590dca3674d1cd57e3cb13",
+   "title": "Apps with Objective-C build again, and the last gaps of two of them",
+   "body": "The last gaps of two apps with Objective-C packages, found by building them unedited.\n\n- **Apps with Objective-C build again.** Since 3D charts landed (#674), `Charts` imports `Spatial`, which the Objective-C side built only later. So the modules for that compiler stopped halfway, for every such app. The merge check doesn't build SwiftUI and Charts with that compiler, so it couldn't see it.\n- With the Objective-C compiler, `NSDecimalRound`, `NSDecimalAdd` and the other C functions take a `Decimal`, `NSDecimalNumber.CalculationError` has Apple's name, and `raising(toThePower:)` too. The functions are the same as on `apps/objc-gaps`, with checks for all ways of rounding.\n- `UnitDuration.milliseconds`, `microseconds`, `nanoseconds` and `picoseconds` with that compiler\n- `CAFrameRateRange(minimum:maximum:__preferred:)`\n- The environment's `_lineHeightMultiple` moves lines apart. Below 1 it changes nothing, since lines can't move closer together yet.\n\nChecked: the SwiftUI tests, and `interop_names` with the Objective-C compiler, which has new checks for all four ways of rounding.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
    "since": 1798850877.3511665
   },
   {
@@ -124,8 +124,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798852177.937866,
-  "beat": 1798852177.9378662
+  "since": 1798852195.1370811,
+  "beat": 1798852195.1370811
  },
  "limit": 8,
  "runs": [
