@@ -138,7 +138,7 @@ import Testing
         struct Wheel: View { var body: some View { Picker("n", selection: .constant(5)) { ForEach(0..<20) { Text("\($0)") } }.pickerStyle(.wheel).labelsHidden(); Text("below") } }
         // A scroll view offers no height, and a page more than the wheel takes.
         for host in [host(300, 600, ScrollView { VStack(spacing: 0) { Wheel() } }), host(300, 600, VStack(alignment: .leading, spacing: 0) { Wheel(); Spacer(minLength: 0) })] {
-            #expect(host.element(label: "below").map { abs($0.frame.minY - 216) < 1 } == true)
+            #expect(host.element(label: "below").map { abs($0.frame[1] - 216) < 1 } == true)
         }
     }
 }
