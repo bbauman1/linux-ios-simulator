@@ -261,8 +261,12 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   [v willMoveToSuperview:self];
   if (oldWindow != w) [v simWillMoveToWindow:w];
   UIColor *tint = v->_tint ? nil : v.simOwnTint;
+  // Constraints stay when the view that holds them is still around both ends, as when a view goes into a neighbor of its.
+  NSArray<NSLayoutConstraint *> *dropped = nil;
   if (old) {
-    [v simDropOutsideConstraints];
+    NSMutableArray<UIView *> *around = [NSMutableArray new];
+    for (UIView *p = self; p; p = p->_superview) [around addObject:p];
+    dropped = [v simDropConstraintsOutside:around];
     [old willRemoveSubview:v];
     [old->_subviews removeObjectIdenticalTo:v];
     [old simSubviewsChanged];
@@ -270,6 +274,7 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   i = MIN(i, _subviews.count);
   [_subviews insertObject:v atIndex:i];
   v->_superview = self;
+  if (dropped.count) [NSLayoutConstraint activateConstraints:dropped];
   [self simPlaceLayer:v at:i];
   if (!v->_tint) {
     UIColor *now = v.simOwnTint;

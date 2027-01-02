@@ -11,7 +11,7 @@ static BOOL SIMSizesItself(UILabel *l) {
 @property(nonatomic) CGFloat minimumFontSize;
 @end
 
-@implementation UILabel { NSAttributedString *_attributed; NSString *_text; UIFont *_font; UIColor *_textColor; CGFloat _layoutWidth; BOOL _drawsShadow, _onGlass; }
+@implementation UILabel { NSAttributedString *_attributed; NSString *_text; UIFont *_font; UIColor *_textColor; CGFloat _layoutWidth; BOOL _drawsShadow, _onGlass, _wasLaidOut; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
     self.userInteractionEnabled = NO;
@@ -30,7 +30,7 @@ static BOOL SIMSizesItself(UILabel *l) {
 - (void)setMinimumFontSize:(CGFloat)f { self.minimumScaleFactor = f <= 0 || self.font.pointSize <= 0 ? 0 : MIN(1, f / self.font.pointSize); }
 - (void)setMinimumScaleFactor:(CGFloat)f { _minimumScaleFactor = f; [self setNeedsDisplay]; }
 - (void)setBaselineAdjustment:(UIBaselineAdjustment)b { _baselineAdjustment = b; [self setNeedsDisplay]; }
-- (void)simChanged { [self invalidateIntrinsicContentSize]; [self setNeedsDisplay]; }
+- (void)simChanged { _wasLaidOut = NO; [self invalidateIntrinsicContentSize]; [self setNeedsDisplay]; }
 - (NSString *)text { return _attributed ? _attributed.string : _text; }
 // The same again changes nothing, or a label that gets its text in layoutSubviews would ask for another layout each time.
 - (void)setText:(NSString *)t { if (!_attributed && (t == _text || [t isEqualToString:_text])) return; _text = [t copy]; _attributed = nil; [self simPaintColors]; [self simChanged]; }
@@ -118,11 +118,12 @@ static BOOL SIMSizesItself(UILabel *l) {
   if (_numberOfLines == 1 || _preferredMaxLayoutWidth > 0 || _layoutWidth <= 0) return self.intrinsicContentSize;
   CGSize free = self.intrinsicContentSize;
   if (_layoutWidth >= free.width) return free;
-  return CGSizeMake(free.width, [self simSize:CGSizeMake(_layoutWidth, 0) lines:_numberOfLines].height);
+  return CGSizeMake(SIMFitting == 2 && _wasLaidOut ? _layoutWidth : free.width, [self simSize:CGSizeMake(_layoutWidth, 0) lines:_numberOfLines].height);
 }
 - (BOOL)simWrapsText { return _numberOfLines != 1 && _preferredMaxLayoutWidth <= 0; }
 - (CGFloat)simGivenWidth { return _layoutWidth; }
 - (BOOL)simSetLayoutWidth:(CGFloat)w {
+  if (!SIMFitting) _wasLaidOut = YES;
   if (_numberOfLines == 1 || _preferredMaxLayoutWidth > 0 || fabs(w - _layoutWidth) < 0.01) return NO;
   CGFloat before = self.simLayoutIntrinsicSize.height;
   _layoutWidth = w;

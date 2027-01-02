@@ -333,6 +333,9 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
     if (own > 0 && t <= 0 && d <= 0 && !_image) { h = own; least = 0; }
     else h = MAX(h, own);
   } else if (_contentView.subviews.count) { h = SIMFitHeight(_contentView, cw); if (h > 0) least = 0; }  // an app's own views decide alone
+  else if (self.constraints.count) {  // some apps add their views to the cell itself
+    for (UIView *v in self.subviews) if (!v.translatesAutoresizingMaskIntoConstraints) { h = SIMFitHeight(self, w); if (h > 0) least = 0; break; }
+  }
   // Cells laid out the old way have room for the separator inside their 44 points.
   if (!_content && (_text || _detail || _image)) least -= SeparatorRoom();
   return SIMCeilToPixel(MAX(least, h) + (self.simTable.separatorStyle == UITableViewCellSeparatorStyleNone ? 0 : SeparatorRoom()));
@@ -372,6 +375,8 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
   CGFloat left = _simTextMargin, m = left;
   if ([_content isKindOfClass:[UIListContentView class]]) left = ((UIListContentView *)_content).simTextLeading;
   if (!_content && (_text || _detail || _image)) {
+    // Apps empty the content view before they use a cell again. Its labels come back.
+    for (UIView *v in @[ _image ?: self, _text ?: self, _detail ?: self ]) if (v != self && !v.superview) [_contentView addSubview:v];
     CGSize i = _image ? _image.intrinsicContentSize : CGSizeZero, t = _text ? _text.intrinsicContentSize : CGSizeZero, d = _detail ? _detail.intrinsicContentSize : CGSizeZero;
     left += level;
     if (i.height > h && h > 0) i = CGSizeMake(PX(i.width * h / i.height), h);  // a larger picture shrinks to the row

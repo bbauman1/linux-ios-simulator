@@ -43,6 +43,7 @@ extern UICommand *SIMValidated(UICommand *command);
 extern UIResponder *SIMKeyResponder(void);  // who gets keys first
 extern BOOL SIMPressKey(NSString *key, UIKeyModifierFlags flags);
 extern BOOL SIMPressSwiftUIKey(NSString *key, UIKeyModifierFlags flags);
+extern int SIMFitting;  // 1 while a size is tried out, 2 if texts keep the width they were laid out at
 @interface UIView (SIMSwiftUIKeys)
 - (BOOL)simPressKeyNamed:(NSString *)name;  // only views that show SwiftUI have it
 @end
@@ -372,6 +373,7 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 - (void)simLookAtPlace;  // before a layout
 - (void)simApplySolvedFrames;
 - (void)simDropOutsideConstraints;
+- (NSArray<NSLayoutConstraint *> *)simDropConstraintsOutside:(NSArray<UIView *> *)around;  // returns those that one of these holds
 @property(nonatomic, readonly) UIEdgeInsets simEffectiveMargins;
 @property(nonatomic, readonly) NSDirectionalEdgeInsets simPlateMargins;
 @property(nonatomic, readonly) CGSize simLayoutIntrinsicSize;

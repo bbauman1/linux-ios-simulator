@@ -69,3 +69,6 @@ let seen = Seen(); last.addObserver(seen, forKeyPath: "title", options: .new, co
 last.removeObserver(seen, forKeyPath: "title"); last.title = "unseen"
 precondition(seen.titles == ["renamed"], "\(seen.titles)")
 print("ok observing a stored object")
+// <sqlite3.h> in a header is the module SQLite3, so its library comes along.
+precondition(sqlite3_threadsafe() > 0)
+print("ok SQLite through a header")

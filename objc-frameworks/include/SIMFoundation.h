@@ -197,6 +197,26 @@ FOUNDATION_EXPORT NSString *_Nonnull const NSMetadataQueryAccessibleUbiquitousEx
 /// `address->sa_len` becomes `address->sa_family[lengths]`, which C reads as `lengths[address->sa_family]`.
 static const unsigned char sim_sa_lengths[256] __attribute__((unused)) = {[AF_UNIX] = 110, [AF_INET] = 16, [AF_INET6] = 28, [AF_PACKET] = 20};
 #define sa_len sa_family[sim_sa_lengths]
+#ifndef __cplusplus
+/// Containers often have no IPv6, which iPhones always have. There an app's own web server still starts: its IPv6 side is a socket
+/// that nobody finds, next to the IPv4 side that works.
+#include <errno.h>
+#include <sys/socket.h>
+static inline int SIMSocket(int domain, int type, int protocol) {
+  const int s = socket(domain, type, protocol);
+  return s < 0 && errno == EAFNOSUPPORT && domain == AF_INET6 && (type & 15) == SOCK_STREAM ? socket(AF_UNIX, type, 0) : s;
+}
+static inline int SIMBind(int s, const struct sockaddr *a, socklen_t n) {
+  int domain = 0; socklen_t size = sizeof(domain);
+  if (a && n >= sizeof(struct sockaddr_in6) && a->sa_family == AF_INET6 && !getsockopt(s, SOL_SOCKET, SO_DOMAIN, &domain, &size) && domain == AF_UNIX) {
+    const struct sockaddr any = {.sa_family = AF_UNIX};
+    return bind(s, &any, sizeof(any.sa_family));  // Linux picks a name
+  }
+  return bind(s, a, n);
+}
+#define socket(domain, type, protocol) SIMSocket(domain, type, protocol)
+#define bind(s, address, length) SIMBind(s, (const struct sockaddr *)(address), length)
+#endif
 #include <sys/stat.h>
 #define st_atimespec st_atim
 #define st_mtimespec st_mtim

@@ -153,6 +153,29 @@ final class StandInTests: XCTestCase {
         for gone in ["rawValue", "deinit", "== (a:", "import Kit"] { XCTAssertFalse(text.contains(gone), gone) }
     }
 
+    /// Apps hold on to such objects in constants, so making one must work.
+    func testObjectsThatAppsKeep() {
+        let text = SwiftInterface.sources(from: """
+            @_hasMissingDesignatedInitializers final public class Counts {
+              public static let shared: Kit.Counts
+              final public func start()
+            }
+            open class Word {
+              required public init(handle: Swift.UInt64)
+              convenience public init(_ name: Swift.String)
+            }
+            final public class Labeled<T> : Swift.Sendable where T : Swift.Sendable {
+              public init(_ name: Swift.String, subMetric: T) throws
+              final public subscript(label: Swift.String) -> T {
+                get
+              }
+              final public func count() throws -> Swift.Int
+            }
+            """, module: "Kit", hasHeaders: false)
+        for part in ["static let shared: Kit.Counts = Kit.Counts()", "init(_ name: Swift.String) { self.init(handle: 0) }", "private let _kept: T", "subMetric: T) throws { self._kept = subMetric }",
+                     "get { _kept }", "throws -> Swift.Int { throw _StandInError() }"] { XCTAssertTrue(text.contains(part), "\(part) is not in\n\(text)") }
+    }
+
     /// Properties with wrappers, setters that name their value, and initializers that UIKit asks for
     func testViewsAndWrappedProperties() {
         let text = SwiftInterface.sources(from: """

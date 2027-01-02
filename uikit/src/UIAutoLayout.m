@@ -656,14 +656,20 @@ static CGPoint OffPixel(UIView *root) {
   }
 }
 // Constraints that reach outside a view being removed go with it.
-- (void)simDropOutsideConstraints {
+- (void)simDropOutsideConstraints { [self simDropConstraintsOutside:nil]; }
+- (NSArray<NSLayoutConstraint *> *)simDropConstraintsOutside:(NSArray<UIView *> *)around {
+  NSMutableArray<NSLayoutConstraint *> *held = [NSMutableArray new];
   for (UIView *p = self.superview; p; p = p.superview) {
     SIMLayoutState *s = p.simLayoutIfLoaded;
     for (NSLayoutConstraint *c in s ? [s->_constraints copy] : @[]) {
       UIView *a = ViewOf(c.firstItem), *b = ViewOf(c.secondItem);
-      if ((a && [a isDescendantOfView:self]) || (b && [b isDescendantOfView:self])) c.active = NO;
+      if ((a && [a isDescendantOfView:self]) || (b && [b isDescendantOfView:self])) {
+        if ([around containsObject:p]) [held addObject:c];
+        c.active = NO;
+      }
     }
   }
+  return held;
 }
 @end
 
@@ -920,8 +926,13 @@ Y(lastBaselineAnchor, NSLayoutAttributeLastBaseline)
 - (CGSize)systemLayoutSizeFittingSize:(CGSize)t {
   return [self systemLayoutSizeFittingSize:t withHorizontalFittingPriority:UILayoutPriorityFittingSizeLevel verticalFittingPriority:UILayoutPriorityFittingSizeLevel];
 }
+// A wish for a width that is weaker than what texts want leaves texts that were laid out before at the width
+// they had. So apps lay a header out, then ask for its compressed size, and get the height of all lines.
+int SIMFitting;
 - (CGSize)systemLayoutSizeFittingSize:(CGSize)t withHorizontalFittingPriority:(UILayoutPriority)hp verticalFittingPriority:(UILayoutPriority)vp {
   UpdateConstraints(self);
+  const int outer = SIMFitting;
+  SIMFitting = hp < UILayoutPriorityDefaultHigh ? 2 : 1;
   CGSize out = CGSizeZero;
   NSMapTable<UIView *, NSNumber *> *before = [NSMapTable strongToStrongObjectsMapTable];
   for (int round = 0; round < 3; round++) {
@@ -951,6 +962,7 @@ Y(lastBaselineAnchor, NSLayoutAttributeLastBaseline)
   // This was a trial, so texts get their real widths back. Nothing asks for a layout: a view may measure
   // another one in its intrinsicContentSize, in the middle of a layout, which would then never end.
   for (UIView *v in before) [v simSetLayoutWidth:[before objectForKey:v].doubleValue];
+  SIMFitting = outer;
   return out;
 }
 @end

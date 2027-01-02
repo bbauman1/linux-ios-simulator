@@ -5,7 +5,7 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); out=$1; S=$here/../../frameworks; tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 mapfile -t F < "$out/flags"
-rm -rf "$out/include/SQLite3"; cp -r "$S/modules/SQLite3" "$out/include/"
+rm -rf "$out/include/SQLite3"; cp -r "$S/modules/SQLite3" "$out/include/"; cp "$here/sqlite3.h" "$out/include/"
 for f in "$S"/Sources/{CoreData,SQLiteFile}/*.swift; do
   n=$(basename "$f"); [ "$n" != Macros.swift ] || continue
   sed -E -e 's/^(@_exported )?import FoundationAdditions$/\1import Foundation/' -e 's#/\*override\*/#override#' -e 's/^open class NSPersistentHistory(Transaction|Change)\b/@objcMembers &/' -e 's/^(open class NS\w+<ResultType)>/\1: NSFetchRequestResult>/' -e 's/public required (init\(entity|convenience init\(context)/public \1/' -e 's/objectClass\.init\(/objectClass._make(/' -e 's/(func (fetch|start)<T)>/\1: NSFetchRequestResult>/' "$f" > "$tmp/$n"

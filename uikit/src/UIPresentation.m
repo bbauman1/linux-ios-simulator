@@ -299,6 +299,7 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 @property(nonatomic) UIView *upper, *lower;    // what cuts its contents to the upper and the lower corners
 @property(nonatomic) _UIGrabber *grabber;
 @property(nonatomic) dispatch_block_t finish;
+@property(nonatomic) dispatch_block_t next;  // a page that the app presents while this one leaves
 @property(nonatomic) CGRect firstFrame, lastFrame;
 @end
 @interface UIPresentationController ()
@@ -319,7 +320,10 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 @end
 
 @implementation SIMPresentation { NSMutableArray *_homes; CGFloat _lift; UIVisualEffectView *_back; }
-- (void)simKeyboardChanged { if (self.sheet && !_busy) [self settle]; }
+- (void)simKeyboardChanged {
+  if (self.popover) { if (_busy) _changed = YES; else [self placeBubble]; }
+  else if (self.sheet && !_busy) [self settle];
+}
 // An animator may move the screen behind into its container. After a presentation that covers it, it goes back.
 // Otherwise it stays there until the dismissal, as side menus that push the screen away need.
 - (BOOL)keepsHomes { return _homes != nil; }
@@ -597,6 +601,7 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
   CGRect from = source ? [source convertRect:item || CGRectIsNull(c.sourceRect) ? source.bounds : c.sourceRect toView:_stage] : CGRectMake(CGRectGetMidX(_stage.bounds), CGRectGetMidY(_stage.bounds), 0, 0);
   if (!Glass() && SIMIsPad() && [item isKindOfClass:[UIBarButtonItem class]] && [source respondsToSelector:@selector(simInk)]) from = [source convertRect:[(id<SIMInk>)source simInk] toView:_stage];
   UIEdgeInsets m = c.popoverLayoutMargins, s = w.safeAreaInsets;
+  s.bottom = MAX(s.bottom, SIMKeyboardHeight());
   CGRect room = UIEdgeInsetsInsetRect(_stage.bounds, UIEdgeInsetsMake(MAX(m.top, s.top), MAX(m.left, s.left), MAX(m.bottom, s.bottom), MAX(m.right, s.right)));
   CGSize z = _shown.preferredContentSize;
   if (z.height > 0 && SIMIsPad()) z.height += SIMBarsAround(_shown);
@@ -891,18 +896,20 @@ static __weak UIViewController *SIMWaited;
 - (void)presentViewController:(UIViewController *)vc animated:(BOOL)a completion:(void (^)(void))done {
   UIViewController *root = self.simRoot;
   UIWindow *w = root.viewIfLoaded.window;
-  if (!w || root.simPresentation) {
+  SIMPresentation *old = root.simPresentation;
+  if (w && old.leaving && !old.next) { old.next = ^{ [self presentViewController:vc animated:a completion:done]; }; return; }
+  if (!w || old) {
     NSLog(@"Attempt to present %@ on %@ %@", vc, self, w ? @"which is already presenting something" : @"whose view is not in the window hierarchy");
     return;
   }
   if (vc.parentViewController || vc.simPresenter) [NSException raise:NSInvalidArgumentException format:@"Application tried to present modally a view controller that is already being presented or has a parent (%@)", vc];
-  [w endEditingForPresentation];
   id<UIViewControllerTransitioningDelegate> t = vc.transitioningDelegate;
   UIPresentationController *c = nil;
   if (vc.modalPresentationStyle == UIModalPresentationCustom && [t respondsToSelector:@selector(presentationControllerForPresentedViewController:presentingViewController:sourceViewController:)] && !vc.simController)
     vc.simController = [t presentationControllerForPresentedViewController:vc presentingViewController:root sourceViewController:self];
   c = vc.presentationController;
   c.presentingViewController = root;
+  if (Resolve(vc, c, w.traitCollection) != UIModalPresentationPopover) [w endEditingForPresentation];  // beside a popover the keyboard stays
   BOOL choices = Is(vc, [UIAlertController class]) && ((UIAlertController *)vc).preferredStyle == UIAlertControllerStyleActionSheet, asked = NO;
   if (SIMIsPad() && (choices || Resolve(vc, c, w.traitCollection) == UIModalPresentationPopover) && !SIMHasSource(vc.popoverPresentationController)) {
     if (SIMWaited != vc) {
@@ -922,6 +929,7 @@ static __weak UIViewController *SIMWaited;
   if (!alert && vc.modalPresentationStyle != UIModalPresentationCustom && p.style != UIModalPresentationPopover && [c.delegate respondsToSelector:@selector(presentationController:viewControllerForAdaptivePresentationStyle:)])
     vc = [c.delegate presentationController:c viewControllerForAdaptivePresentationStyle:p.style] ?: vc;
   p.shown = vc;
+  if (p.popover) SIMFollowKeyboard(p);
   if (p.popover && !asked && [c.delegate respondsToSelector:@selector(prepareForPopoverPresentation:)]) [(id)c.delegate prepareForPopoverPresentation:(id)c];
   c.simPresentation = p;
   if (p.sheet != c) { p.sheet.simPresentation = p; p.sheet.presentingViewController = root; }
@@ -1046,6 +1054,7 @@ static __weak UIViewController *SIMWaited;
     [c presentationTransitionDidEnd:YES];
     [k end];
     if (p.changed && p.sheet && fabs(p.rest - (p.height - p.lift)) > 0.01) [p spring:^{ [p settle]; }];
+    if (p.changed && p.popover) [p placeBubble];
     p.changed = NO;
     if (done) done();
     SIMTurnIfNeeded();
@@ -1087,7 +1096,8 @@ static __weak UIViewController *SIMWaited;
   p.animated = a;
   p.stage.userInteractionEnabled = NO;
   vc.simInTransition = YES;
-  [vc.view.window endEditingForPresentation];
+  UIResponder *typing = UIApplication.sharedApplication.simFirstResponder;
+  if (!p.popover || ([typing isKindOfClass:UIView.class] && [(UIView *)typing isDescendantOfView:vc.view])) [vc.view.window endEditingForPresentation];
   if (covers) { p.behind.hidden = NO; root.simInTransition = YES; }
   id<UIViewControllerTransitioningDelegate> t = vc.transitioningDelegate;
   id<UIViewControllerAnimatedTransitioning> animator = nil;
@@ -1139,6 +1149,8 @@ static __weak UIViewController *SIMWaited;
     if ([animator respondsToSelector:@selector(animationEnded:)]) [animator animationEnded:f];
     [k end];
     if (done) done();
+    if (p.next) p.next();
+    p.next = nil;
     SIMTurnIfNeeded();
   };
   if (animator) {

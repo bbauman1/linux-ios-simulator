@@ -1,4 +1,5 @@
 #import <CoreData/CoreData.h>
+#import <sqlite3.h>
 NS_ASSUME_NONNULL_BEGIN
 @interface Note : NSManagedObject
 @property (nonatomic, readonly) NSInteger awakened;

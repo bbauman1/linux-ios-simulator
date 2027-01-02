@@ -403,8 +403,19 @@ static void Crypto(void) {
   CHECK([seen isEqual:@"one"]);
 }
 
+/// The two sides that web servers in apps open, also on a machine without IPv6.
+static void WebServerSockets(void) {
+  struct sockaddr_in four = {.sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
+  const int a = socket(PF_INET, SOCK_STREAM, IPPROTO_TCP);
+  socklen_t n = sizeof(four);
+  CHECK(a > 0 && bind(a, (struct sockaddr *)&four, n) == 0 && listen(a, 4) == 0 && getsockname(a, (struct sockaddr *)&four, &n) == 0 && four.sin_port);
+  struct sockaddr_in6 six = {.sin6_family = AF_INET6, .sin6_port = four.sin_port, .sin6_addr = in6addr_loopback};
+  const int b = socket(PF_INET6, SOCK_STREAM, IPPROTO_TCP);
+  CHECK(b > 0 && bind(b, (const void *)&six, sizeof(six)) == 0 && listen(b, 4) == 0);
+  close(a); close(b);
+}
 int main(void) {
-  @autoreleasepool { Bitmaps(); Core(); OpenGL(); RunLoop(); Gestures(); RuntimeMethods(); DynamicLayerProperties(); WeakTables(); AttributeRuns(); HTTPMessages(); Network(); Timers(); Crypto(); }
+  @autoreleasepool { Bitmaps(); Core(); OpenGL(); RunLoop(); Gestures(); RuntimeMethods(); DynamicLayerProperties(); WeakTables(); AttributeRuns(); HTTPMessages(); Network(); WebServerSockets(); Timers(); Crypto(); }
   printf("%d passed, %d failed\n", passed, failed);
   return failed != 0;
 }

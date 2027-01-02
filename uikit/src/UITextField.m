@@ -138,9 +138,9 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 
 @interface _UITextFieldClearButton : UIButton
 @end
-@implementation _UITextFieldClearButton
+@implementation _UITextFieldClearButton { @public UIImageView *_cross; }
 - (NSArray *)simAccessibilityChildren { return @[]; }
-- (void)layoutSubviews { [super layoutSubviews]; self.subviews.firstObject.frame = self.bounds; }
+- (void)layoutSubviews { [super layoutSubviews]; _cross.frame = self.bounds; _cross.hidden = [self imageForState:UIControlStateNormal] != nil; }
 @end
 @implementation UITextField {
   UIView *_shade;
@@ -151,7 +151,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   SIMTextUndo *_undo;
   _UITextLayoutCanvasView *_editor;
   UIView *_caret;
-  UIButton *_clear;
+  _UITextFieldClearButton *_clear;
   CGFloat _scroll;  // how far the text has moved left to keep the caret in view
   BOOL _editing;
   UIImageView *_behind;
@@ -342,21 +342,25 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   [self simPlaceCaret];
   [_marks update];
 }
-- (void)simPlaceUITextField {
-  [super layoutSubviews];
-  CGRect b = self.bounds;
-  [self simPlace:_leftView on:[self simShows:_leftViewMode] at:[self leftViewRectForBounds:b]];
-  BOOL clear = [self simShowsClear];
-  if (clear && !_clear) {
+// Apps ask for it by this name to give it a color or a picture of their own.
+- (UIButton *)_clearButton {
+  if (!_clear) {
     _clear = [_UITextFieldClearButton buttonWithType:UIButtonTypeCustom];
-    UIImageView *i = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"xmark.circle.fill"]];
+    UIImageView *i = _clear->_cross = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"xmark.circle.fill"]];
     i.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:17];
     i.contentMode = UIViewContentModeCenter;
     [_clear addSubview:i];
     _clear.accessibilityLabel = @"Clear text";
     [_clear addTarget:self action:@selector(simClear) forControlEvents:UIControlEventTouchUpInside];
   }
-  _clear.subviews.firstObject.tintColor = self.simClearColor;
+  return _clear;
+}
+- (void)simPlaceUITextField {
+  [super layoutSubviews];
+  CGRect b = self.bounds;
+  [self simPlace:_leftView on:[self simShows:_leftViewMode] at:[self leftViewRectForBounds:b]];
+  BOOL clear = [self simShowsClear];
+  if (clear) ((_UITextFieldClearButton *)self._clearButton)->_cross.tintColor = self.simClearColor;
   [self simPlace:_clear on:clear at:[self clearButtonRectForBounds:b]];
   [self simPlace:_rightView on:!clear && [self simShows:_rightViewMode] at:[self rightViewRectForBounds:b]];
   CGRect r = _editing ? [self editingRectForBounds:b] : _shown.length ? [self textRectForBounds:b] : [self placeholderRectForBounds:b];

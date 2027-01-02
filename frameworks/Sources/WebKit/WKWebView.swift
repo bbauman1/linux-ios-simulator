@@ -335,7 +335,8 @@ import Security
     d.webView(self, decidePolicyFor: action, preferences: configuration.defaultWebpagePreferences) { policy, _ in
       precondition(!asked, "Completion handler passed to -[WKNavigationDelegate webView:decidePolicyForNavigationAction:preferences:decisionHandler:] was called more than once"); asked = true
       if policy == .download { let file = WKDownload(action.request, from: self); d.webView(self, navigationAction: action, didBecome: file); file.start() }
-      then(policy == .allow)
+      // Browsers add 2 to `allow`, which keeps links out of other apps.
+      then(policy != .cancel && policy != .download)
     }
   }
   private func start(_ n: WKNavigation) {
@@ -394,8 +395,9 @@ import Security
       hidesPicture = false; isAllowed = false; isCommitted = true; isLeaving = false
       if current == nil { start(WKNavigation()); isCommitted = true }
       loader = f["loaderId"] as? String
+      title = ""  // first: whoever hears of the new address must not read the old page's title
       url = outside((f["url"] as? String ?? "") + (f["urlFragment"] as? String ?? ""))
-      title = ""; estimatedProgress = max(estimatedProgress, 0.5)
+      estimatedProgress = max(estimatedProgress, 0.5)
       history()
       if let n = current { navigationDelegate?.webView(self, didCommit: n) }
       // A page that Chromium has kept as it was is there at once, and doesn't load

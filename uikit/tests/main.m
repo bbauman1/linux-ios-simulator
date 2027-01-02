@@ -1165,6 +1165,9 @@ static void TestContacts(NSString *dir) {
   WriteOutput(dir, @"contacts-search");
   CHECK([list.navigationItem.searchController.searchBar.text isEqual:@"An"]);  // sentences start with a capital
   CHECK(t.numberOfSections == 4 && t.contentOffset.y == -t.adjustedContentInset.top);
+  // Apps reach for the button by this name.
+  UIButton *clear = [list.navigationItem.searchController.searchBar.searchTextField valueForKey:@"_clearButton"];
+  CHECK([clear.accessibilityLabel isEqual:@"Clear text"] && clear.window);
   SIMHostTap(Center(@"Clear text"));
   CHECK(t.numberOfSections == 14);
   SIMHostTap(Center(stop));
@@ -2081,8 +2084,14 @@ static void TestPresenting(NSString *dir) {
   CHECK([a.log isEqual:(@[ @"willDisappear", @"didDisappear", @"willAppear", @"didAppear" ])], "%@", a.log);
   [a presentViewController:b animated:NO completion:^{ done++; }];
   CHECK(done == 3 && b.view.window);
+  // A page that is presented while another one leaves comes after it.
+  UIViewController *after = [UIViewController new];
+  [a dismissViewControllerAnimated:YES completion:nil];
+  [a presentViewController:after animated:YES completion:^{ done++; }];
+  SIMHostAdvance(1.5);
+  CHECK(!b.view.window && a.presentedViewController == after && after.view.window && done == 4);
   [a dismissViewControllerAnimated:NO completion:nil];
-  CHECK(!b.view.window);
+  CHECK(!after.view.window);
 
   __block NSString *typed = nil;
   UIAlertController *q = [UIAlertController alertControllerWithTitle:@"Rename" message:nil preferredStyle:UIAlertControllerStyleAlert];
@@ -5002,6 +5011,29 @@ static void TestOwnViewsBesideLabels(void) {
   plain.textLabel.text = @"Year";
   [plain.contentView addSubview:[UIView new]];
   CHECK([plain simHeightForWidth:393] < 45, "%f", [plain simHeightForWidth:393]);
+  // Apps empty the content view before they use a cell again.
+  plain.textLabel.text = @"Again";
+  for (UIView *v in [plain.contentView.subviews copy]) [v removeFromSuperview];
+  [plain layoutSubviews];
+  CHECK(plain.textLabel.superview == plain.contentView);
+  // A view that goes into a neighbor of its keeps the constraints that tie what it holds to that neighbor.
+  UIView *around = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 300, 200)], *card = [UIView new], *page = [UIView new], *words = [UIView new];
+  for (UIView *v in @[ card, page, words ]) v.translatesAutoresizingMaskIntoConstraints = NO;
+  [around addSubview:card]; [around addSubview:page]; [page addSubview:words];
+  [NSLayoutConstraint activateConstraints:@[
+    [card.topAnchor constraintEqualToAnchor:around.topAnchor constant:20], [card.leadingAnchor constraintEqualToAnchor:around.leadingAnchor], [card.trailingAnchor constraintEqualToAnchor:around.trailingAnchor], [card.heightAnchor constraintEqualToConstant:100],
+    [words.topAnchor constraintEqualToAnchor:card.topAnchor constant:16], [words.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:16], [words.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-16], [words.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-16] ]];
+  [card addSubview:page];
+  [NSLayoutConstraint activateConstraints:@[ [page.topAnchor constraintEqualToAnchor:card.topAnchor], [page.leadingAnchor constraintEqualToAnchor:card.leadingAnchor], [page.trailingAnchor constraintEqualToAnchor:card.trailingAnchor], [page.bottomAnchor constraintEqualToAnchor:card.bottomAnchor] ]];
+  [around layoutIfNeeded];
+  CHECK(CGRectEqualToRect([words convertRect:words.bounds toView:around], CGRectMake(16, 36, 268, 68)), "%@", words);
+  // Some apps add their views to the cell itself.
+  UITableViewCell *direct = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
+  UIView *tall = [UIView new];
+  tall.translatesAutoresizingMaskIntoConstraints = NO;
+  [direct addSubview:tall];
+  [NSLayoutConstraint activateConstraints:@[ [tall.heightAnchor constraintEqualToConstant:80], [tall.topAnchor constraintEqualToAnchor:direct.topAnchor constant:10], [tall.bottomAnchor constraintEqualToAnchor:direct.bottomAnchor constant:-10], [tall.leadingAnchor constraintEqualToAnchor:direct.leadingAnchor] ]];
+  CHECK(fabs([direct simHeightForWidth:393] - 100) <= 1, "%f", [direct simHeightForWidth:393]);
 }
 // Eureka's selector adds its buttons when its view has loaded.
 @interface LateAlert : UIAlertController
@@ -10010,6 +10042,21 @@ static void TestPromptAndBubble(NSString *dir) {
   SIMHostWritePNG([dir stringByAppendingPathComponent:@"own-bubble.png"]);
   [page dismissViewControllerAnimated:NO completion:nil];
   SIMHostAdvance(0.3);
+  // The keyboard stays beside a popover, which keeps above it.
+  UITextField *field = [[UITextField alloc] initWithFrame:CGRectMake(40, 100, 200, 30)];
+  [page.view addSubview:field]; [field becomeFirstResponder]; SIMHostAdvance(0.6);
+  CGFloat top = page.view.bounds.size.height - SIMKeyboardHeight();
+  p = inside.popoverPresentationController;
+  p.delegate = page; p.sourceView = page.view; p.sourceRect = CGRectMake(40, top - 60, 40, 40);
+  p.permittedArrowDirections = UIPopoverArrowDirectionAny;
+  p.popoverBackgroundViewClass = nil;
+  [page presentViewController:inside animated:YES completion:nil];
+  SIMHostAdvance(0.6);
+  CHECK(field.isFirstResponder && SIMKeyboardHeight() > 0 && p.arrowDirection == UIPopoverArrowDirectionDown);
+  CHECK(CGRectGetMaxY([inside.view convertRect:inside.view.bounds toView:nil]) < top - 60);
+  [page dismissViewControllerAnimated:YES completion:nil]; SIMHostAdvance(0.6);
+  CHECK(field.isFirstResponder && !inside.view.window);
+  [field resignFirstResponder]; [field removeFromSuperview]; SIMHostAdvance(0.6);
   w.rootViewController = was;
   SIMHostAdvance(0.1);
 }
@@ -12074,6 +12121,31 @@ static void TestOwnSymbols(void) {
   [NSFileManager.defaultManager removeItemAtPath:d error:NULL];
 }
 // The first column of a split view can start as an empty navigation controller that gets its page later.
+static void TestFittingAfterLayout(void) {
+  // A hint laid out first, then asked for its compressed size, keeps its text in lines
+  UIView *root = FreshRoot(), *hint = [UIView new];
+  UILabel *l = [UILabel new];
+  l.numberOfLines = 0;
+  l.text = @"Tap and hold the arrows to jump between pages in the history of this tab, back and forward.";
+  hint.translatesAutoresizingMaskIntoConstraints = l.translatesAutoresizingMaskIntoConstraints = NO;
+  [root addSubview:hint]; [hint addSubview:l];
+  [NSLayoutConstraint activateConstraints:@[[hint.topAnchor constraintEqualToAnchor:root.topAnchor], [hint.leadingAnchor constraintEqualToAnchor:root.leadingAnchor],
+    [l.topAnchor constraintEqualToAnchor:hint.topAnchor], [l.bottomAnchor constraintEqualToAnchor:hint.bottomAnchor],
+    [l.leadingAnchor constraintEqualToAnchor:hint.leadingAnchor constant:16], [l.trailingAnchor constraintEqualToAnchor:hint.trailingAnchor constant:-38]]];
+  NSLayoutConstraint *w = [hint.widthAnchor constraintEqualToConstant:350];
+  w.active = YES;
+  [root layoutIfNeeded];
+  const CGFloat laid = l.frame.size.height;
+  w.active = NO;
+  CGSize fit = [hint systemLayoutSizeFittingSize:CGSizeMake(350, 0)];
+  CHECK(laid > 50);
+  NEAR(fit.height, laid, 0.5);
+  NEAR(fit.width, 350, 0.5);
+  // Another text hasn't been laid out yet, so it wants one line
+  l.text = @"Tap and hold the arrows to jump between pages in the history of this tab.";
+  fit = [hint systemLayoutSizeFittingSize:CGSizeMake(350, 0)];
+  CHECK(fit.height < 30 && fit.width > 400);
+}
 static void TestStackInBar(void) {
   UILabel *l = [UILabel new]; l.text = @"Large"; l.font = [UIFont systemFontOfSize:14];
   UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[ l, [UISwitch new] ]]; stack.spacing = 4;
@@ -13585,7 +13657,7 @@ int main(int argc, char **argv) {
     TestFontFeatures(); TestTallText(); TestButtons();
     TestEffects();
     TestDrawnUnseen(); TestBundles(dir); TestPlainColumns();
-    TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestLottieLayers(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestMovingAnimatedLayers(); TestStackInBar(); TestEmptySplitColumn(); TestStoryboardHeights();
+    TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestLottieLayers(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestMovingAnimatedLayers(); TestFittingAfterLayout(); TestStackInBar(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
     if (SIMSystemVersion() > 26) { TestOwnViewsOnGlass(); TestSegmentsInBar(); TestVeilsOfSwiftUIBars(); TestFirstBarLook(); }
     TestPinnedHeader(); TestNewSearch(dir); TestLoneSearchBars(dir); TestNewEditMenu(dir); TestMenuDrop(); TestNewToolbar(dir); TestSubtitles(dir); TestBarImageInsets(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage();
