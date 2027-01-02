@@ -1,0 +1,61 @@
+import Dispatch
+import Foundation
+import Glibc
+
+/// Takes the Darwin center's notifications to other programs with the same home folder, as an app and its widgets have.
+/// Each program that listens has a socket in a folder there, named after its process.
+final class DarwinSignals: @unchecked Sendable {
+  static let shared = DarwinSignals()
+  private let folder: Int32  // -1 outside of tapsim, where the home folder is the user's own
+  private let own = String(getpid())
+  private let lock = NSLock()
+  private var source: (any DispatchSourceRead)?
+
+  private init() {
+    let home = NSHomeDirectory()
+    guard access(home + "/.simbuild-container", F_OK) == 0 else { folder = -1; return }
+    mkdir(home + "/.simbuild-signals", 0o700)
+    folder = open(home + "/.simbuild-signals", O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+  }
+  /// A socket's address holds 107 characters, and home folders can be longer. This way leads there with a few.
+  private func address(_ name: String) -> sockaddr_un {
+    var it = sockaddr_un(); it.sun_family = sa_family_t(AF_UNIX)
+    withUnsafeMutableBytes(of: &it.sun_path) { $0.copyBytes(from: "/proc/self/fd/\(folder)/\(name)".utf8.prefix($0.count - 1)) }
+    return it
+  }
+  private func with<R>(_ name: String, _ body: (UnsafePointer<sockaddr>, socklen_t) -> R) -> R {
+    withUnsafePointer(to: address(name)) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { body($0, socklen_t(MemoryLayout<sockaddr_un>.size)) } }
+  }
+  func listen(_ heard: @escaping @Sendable (String) -> Void) {
+    lock.lock(); defer { lock.unlock() }
+    guard folder >= 0, source == nil else { return }
+    let it = socket(AF_UNIX, Int32(SOCK_DGRAM.rawValue | SOCK_CLOEXEC.rawValue | SOCK_NONBLOCK.rawValue), 0)
+    guard it >= 0 else { return }
+    unlinkat(folder, own, 0)
+    guard with(own, { bind(it, $0, $1) }) == 0 else { close(it); return }
+    let new = DispatchSource.makeReadSource(fileDescriptor: it, queue: DispatchQueue(label: "sim.signals"))
+    new.setEventHandler {
+      var bytes = [UInt8](repeating: 0, count: 4096)
+      while case let n = recv(it, &bytes, bytes.count, 0), n > 0 { heard(String(decoding: bytes[..<n], as: UTF8.self)) }
+    }
+    new.resume(); source = new
+    atexit { DarwinSignals.shared.leave() }
+  }
+  private func leave() { unlinkat(folder, own, 0) }
+  func send(_ name: String) {
+    guard folder >= 0, let list = fdopendir(openat(folder, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC)) else { return }
+    var others: [String] = []
+    while let entry = readdir(list) {
+      let file = withUnsafePointer(to: &entry.pointee.d_name) { $0.withMemoryRebound(to: CChar.self, capacity: 256) { String(cString: $0) } }
+      if !file.hasPrefix("."), file != own { others.append(file) }
+    }
+    closedir(list)
+    guard !others.isEmpty else { return }
+    let it = socket(AF_UNIX, Int32(SOCK_DGRAM.rawValue | SOCK_CLOEXEC.rawValue | SOCK_NONBLOCK.rawValue), 0)
+    guard it >= 0 else { return }
+    defer { close(it) }
+    let bytes = Array(name.utf8)
+    // A program that was killed leaves its socket behind.
+    for other in others where with(other, { sendto(it, bytes, bytes.count, Int32(MSG_NOSIGNAL), $0, $1) }) < 0 && errno == ECONNREFUSED { unlinkat(folder, other, 0) }
+  }
+}
