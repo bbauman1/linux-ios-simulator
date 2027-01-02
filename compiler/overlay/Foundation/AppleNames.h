@@ -72,8 +72,8 @@ typedef NSNumber *CFNumberRef, *CFBooleanRef;
 typedef NSDate *CFDateRef;
 typedef NSInputStream *CFReadStreamRef;
 typedef NSOutputStream *CFWriteStreamRef;
+typedef const void __attribute__((objc_bridge(id))) *CFTypeRef;  // Swift makes it AnyObject, and functions in headers can cast to it
 typedef NSUUID *CFUUIDRef;
-typedef id CFTypeRef;
 typedef long CFIndex;
 typedef double CFTimeInterval, CFAbsoluteTime;
 typedef unsigned long CFTypeID, CFOptionFlags;

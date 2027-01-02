@@ -780,11 +780,6 @@ final class PackageLoader {
         for dependency in json["dependencies"] as? [[String: Any]] ?? [] { pluginTools.append((id, identity, dependency)) }
     }
 
-    private func settingQuote(_ word: String) -> String {
-        guard word.contains(where: { $0.isWhitespace || $0 == "\"" || $0 == "'" || $0 == "\\" }) else { return word }
-        return "\"" + word.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
-    }
-
     private func targetDirectory(_ name: String, type: String, _ json: [String: Any], _ package: String) -> String? {
         if type == "binary" { return package }
         if let path = json["path"] as? String {
@@ -938,4 +933,9 @@ func stableHash(_ data: Data) -> String {
     var hash: UInt64 = 0xcbf2_9ce4_8422_2325
     for byte in data { hash = (hash ^ UInt64(byte)) &* 0x100_0000_01b3 }
     return String(hash, radix: 16)
+}
+
+func settingQuote(_ word: String) -> String {
+    guard word.contains(where: { $0.isWhitespace || $0 == "\"" || $0 == "'" || $0 == "\\" }) else { return word }
+    return "\"" + word.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
 }
