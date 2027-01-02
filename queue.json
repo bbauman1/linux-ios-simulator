@@ -23,18 +23,6 @@
    "on": "33f808cec7d58e9aab2f13c8f818387f893a051f"
   },
   {
-   "pr": 1000401,
-   "branch": "compiler/interop",
-   "sha": "d12c936849a646d48b38dfa5d0f3d74ce2475886",
-   "title": "Objective-C route: settings that are saved, downloads that go on, and signals to widgets",
-   "body": "Repairs for apps that the compiler for Objective-C builds.\n\n- Settings are saved by themselves shortly after a change and when the app ends. Before, an app that ended right after a change lost it.\n- Signals (`notify_post`, Darwin notifications) reach other programs, so an app and its widgets hear each other.\n- Parts of `Decimal` numbers, color literals for `CGColor`, and `AI_DEFAULT`.\n- A `NetworkListener` ends only when its port is free. The next listener on that port failed now and then, and its client waited forever.\n- OpenSSL stays until the end of the app. A connection that closed while the app ended could crash it (1 in about 100 runs of the test).\n- Views, bar items, menu elements and images say at run time that they have an accessibility identifier.\n- iPad: a tab bar controller used a list that it had just let go, which could crash the app.\n- Module maps appear as a whole while other modules are built.\n\n- **Downloads go on where they ended.** `cancel(byProducingResumeData:)` gives data, `downloadTask(withResumeData:)` asks the server for the rest and tells the delegate where it goes on. It starts over if the file has changed or the part is gone. A lost connection ends with `networkConnectionLost` and the data to resume. A download that failed or was cancelled no longer tells its delegate that it finished.\n- **Core Foundation's types in C functions** reach Swift as objects (`CFString`), not as `String`. This is compiler patch 0023, so it takes effect with the next compiler release.\n- **Pictures give back the pixels they were made from**: data provider, bytes per row, bits, bitmap info and color space. MetalKit's texture loader draws them instead of reading them raw.\n- `Unmanaged.passUnretained(x as CFString)` and the like live long enough for the C call, as on the normal route.\n- Two things come with the next compiler release: a class method in an extension of an Objective-C class can call `super` (patch 0024), and GNUstep finds its language and time zone tables beside its library, wherever the package was unpacked.\n- `getVaList` works there too.\n\n- Names that UIKit gained for what kind of text is on the pasteboard (`detectPatterns` and the like) work with this compiler too.\n- Saving settings and reading what widgets saved are one function now.\n- Includes frameworks/system-modules, whose changes touched the same lines.\n\nTests: new checks for downloads against a server that sends parts, changes its file and breaks off, and for C functions with Core Foundation's types. One Core Graphics check accepts either value in an alpha byte that is skipped, and a test in DarwinTests was declared twice.",
-   "since": 1798889483.4360466,
-   "ok": "d12c936849a646d48b38dfa5d0f3d74ce2475886",
-   "on": "3b4df3767763d7aabbc906034b419b5e3e7963b8",
-   "hurry": false,
-   "pull": 817
-  },
-  {
    "pr": 1000393,
    "branch": "mapkit/realm",
    "sha": "5a1b326331020c11514c5708832633ee1fbe9506",
@@ -293,11 +281,6 @@
  ],
  "failed": [],
  "landed": [
-  1000247,
-  1000248,
-  1000249,
-  1000251,
-  1000251,
   1000255,
   1000255,
   1000254,
@@ -492,7 +475,12 @@
   1000429,
   1000408,
   1000436,
-  1000417
+  1000417,
+  1000429,
+  1000408,
+  1000436,
+  1000417,
+  1000401
  ],
  "last": 1000442,
  "pulls": {
