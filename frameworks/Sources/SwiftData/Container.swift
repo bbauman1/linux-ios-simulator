@@ -18,16 +18,20 @@ public struct ModelConfiguration: Identifiable, Hashable, Sendable {
   public internal(set) var schema: Schema?
   public var id: String { url.path }
   public init(_ name: String? = nil, schema: Schema? = nil, isStoredInMemoryOnly: Bool = false, allowsSave: Bool = true, groupContainer: GroupContainer = .automatic, cloudKitDatabase: CloudKitDatabase = .automatic) {
-    let group = groupContainer.id.flatMap { $0.isEmpty ? nil : $0 }
+    let group = groupContainer.id.flatMap { $0.isEmpty ? Self.entitled("com.apple.security.application-groups") : $0 }
     let folder = group.flatMap { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0)?.appendingPathComponent("Library/Application Support", isDirectory: true) } ?? .applicationSupportDirectory
     self.name = name ?? "default"; self.schema = schema; self.isStoredInMemoryOnly = isStoredInMemoryOnly; self.allowsSave = allowsSave
-    url = isStoredInMemoryOnly ? URL(fileURLWithPath: "/dev/null") : folder.appendingPathComponent(self.name + ".store"); groupAppContainerIdentifier = group; cloudKitContainerIdentifier = cloudKitDatabase.id.flatMap { $0.isEmpty ? nil : $0 }
+    url = isStoredInMemoryOnly ? URL(fileURLWithPath: "/dev/null") : folder.appendingPathComponent(self.name + ".store"); groupAppContainerIdentifier = group; cloudKitContainerIdentifier = cloudKitDatabase.id.flatMap { $0.isEmpty ? Self.entitled("com.apple.developer.icloud-container-identifiers") : $0 }
+  }
+  /// The first of the containers or groups in the app's entitlements, which simbuild puts into the app.
+  static func entitled(_ key: String, app: Bundle = .main) -> String? {
+    (NSDictionary(contentsOf: app.bundleURL.appendingPathComponent("archived-expanded-entitlements.xcent"))?[key] as? [String])?.first
   }
   public init(isStoredInMemoryOnly: Bool) { self.init(String?.none, schema: nil, isStoredInMemoryOnly: isStoredInMemoryOnly, allowsSave: true) }
   public init(for type: any PersistentModel.Type, _ more: any PersistentModel.Type..., isStoredInMemoryOnly: Bool = false) { self.init(String?.none, schema: Schema([type] + more), isStoredInMemoryOnly: isStoredInMemoryOnly, allowsSave: true) }
   public init(_ name: String? = nil, schema: Schema? = nil, url: URL, allowsSave: Bool = true, cloudKitDatabase: CloudKitDatabase = .automatic) {
     self.name = name ?? url.deletingPathExtension().lastPathComponent; self.schema = schema; self.url = url; self.allowsSave = allowsSave
-    isStoredInMemoryOnly = url.path == "/dev/null"; groupAppContainerIdentifier = nil; cloudKitContainerIdentifier = cloudKitDatabase.id.flatMap { $0.isEmpty ? nil : $0 }
+    isStoredInMemoryOnly = url.path == "/dev/null"; groupAppContainerIdentifier = nil; cloudKitContainerIdentifier = cloudKitDatabase.id.flatMap { $0.isEmpty ? Self.entitled("com.apple.developer.icloud-container-identifiers") : $0 }
   }
 }
 

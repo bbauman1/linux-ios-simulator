@@ -1340,6 +1340,12 @@ public final class Planner {
             add("Process Info.plist for \(target.name)", tool("info-plist", ["--spec", specPath, "--output", destination]),
                 inputs: [specPath] + (spec.source.map { Files.exists($0) ? [$0] : [] } ?? []), outputs: [destination])
             stamps.append(destination)
+            if let spec = InfoPlistSpec(entitlementsOf: target), let source = spec.source {
+                let specPath = try write(jsonText(spec) + "\n", layout.intermediates.appending(path: "entitlements.json"))
+                let destination = folder.appending(path: "archived-expanded-entitlements.xcent")
+                add("Process entitlements for \(target.name)", tool("info-plist", ["--spec", specPath, "--output", destination]), inputs: [specPath, source], outputs: [destination])
+                stamps.append(destination)
+            }
         }
         return stamps
     }

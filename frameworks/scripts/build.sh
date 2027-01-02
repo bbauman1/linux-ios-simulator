@@ -101,7 +101,7 @@ swift_module CoreMotion Sources/CoreMotion -swift-version 6 &
 swift_module CoreAudioTypes Sources/CoreAudioTypes -swift-version 5
 swift_module CoreAudio Sources/CoreAudio -swift-version 5 &
 (swift_module CoreMIDI Sources/CoreMIDI -swift-version 5; swift_module AudioToolbox Sources/AudioToolbox -swift-version 6; swift_module AudioUnit Sources/AudioUnit -swift-version 6) &
-for name in Symbols _Testing_UIKit _Testing_CoreImage CoreHaptics; do swift_module "$name" Sources/"$name" -swift-version 5 & done
+for name in Symbols CoreHaptics; do swift_module "$name" Sources/"$name" -swift-version 5 & done
 # The world map, the cities and the reader of map servers, for CoreLocation and MapKit
 clang -c Sources/_MapData/data.S -ISources/_MapData -o "$objects/mapdata.o"
 (swift_module _MapData Sources/_MapData -swift-version 6 -suppress-warnings -Xcc -fmodule-map-file=Sources/_MapData/module.modulemap "$objects/mapdata.o" -lz
@@ -128,7 +128,6 @@ if [ "${SIMRENDER_DIR:-}" ]; then
      -L "$SIMRENDER_DIR/lib" -Xlinker -rpath -Xlinker "$SIMRENDER_DIR/lib"
    swift_module CoreText Sources/CoreText -swift-version 5 -Xcc -fmodule-map-file="$SIMRENDER_DIR/include/module.modulemap" \
      -L "$SIMRENDER_DIR/lib" -Xlinker -rpath -Xlinker "$SIMRENDER_DIR/lib" -lsimrender
-   swift_module _Testing_CoreGraphics Sources/_Testing_CoreGraphics -swift-version 6
    swift_module ImageIO Sources/ImageIO -swift-version 6 -import-underlying-module -Xcc -fmodule-map-file="$SIMRENDER_DIR/include/module.modulemap" \
      -L "$SIMRENDER_DIR/lib" -Xlinker -rpath -Xlinker "$SIMRENDER_DIR/lib" -lsimrender
    swift_module CoreVideo Sources/CoreVideo -swift-version 6 -import-underlying-module
@@ -140,6 +139,8 @@ if [ "${SIMRENDER_DIR:-}" ]; then
    after FoundationAdditions; after CoreLocation; swift_module EventKit Sources/EventKit -swift-version 5
    clang++ -std=c++17 -O3 -ffp-contract=fast -fPIC -shared -fvisibility=hidden -w -I Sources/CoreImage/faces Sources/CoreImage/faces/*.cpp Sources/CoreImage/faces/libfacedetection/*.cpp -o "$out/libTapsimFaces.so"
    swift_module CoreImage Sources/CoreImage -swift-version 5 -import-underlying-module
+   swift_module _Testing_CoreGraphics Sources/_Testing_CoreGraphics -swift-version 6 -enable-upcoming-feature InternalImportsByDefault
+   swift_module _Testing_CoreImage Sources/_Testing_CoreImage -swift-version 6
    swift_module CoreML Sources/CoreML -swift-version 6
    swift_module Vision Sources/Vision -swift-version 6; wait) &
 else

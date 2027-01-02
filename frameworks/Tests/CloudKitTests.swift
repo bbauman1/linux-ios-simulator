@@ -3,6 +3,10 @@ import Foundation
 import FoundationAdditions
 
 /// Runs itself again, once as an app that finds what the first run saved, and once without an account.
+extension __CKRecordObjCValue {
+    var words: String { self is NSNumber ? "number" : "text" }
+}
+
 @main struct Tests {
     static let folder = ProcessInfo.processInfo.environment["SIM_ICLOUD"].map { URL(fileURLWithPath: $0) } ?? FileManager.default.temporaryDirectory.appendingPathComponent("cloud-\(UUID().uuidString)")
     static func again(_ part: String, account: String?) throws -> Int32 {
@@ -69,6 +73,16 @@ import FoundationAdditions
         let wide: Double? = ada["age"], narrow: Int32? = ada["age"], wrong: Int? = ada["name"]
         check(wide == 36 && narrow == 36 && wrong == nil, "numbers in the type asked for")
         check(ada["letter"] as? String == "Z" && ada["number"] as? Int == 5 && ada["on"] as? Bool == true, "from Foundation's classes")
+        check(ada["age"] as? Int64 == 36 && ada["age"] as? Double == 36 && ada["on"] as? Int == 1 && ada["height"] as? Int == nil && ada["tags"] as? [String] == ["x", "y"], "read as any type that fits")
+        check(ada["name"] is NSString && ada["age"] is NSNumber && ada.object(forKey: "born") is NSDate && ada["age"]?.words == "number" && ada["name"]?.words == "text", "fields are objects")
+        func put(_ value: some CKRecordValueProtocol & Equatable) -> Bool { if ada.encryptedValues["put"] == value { return false }; ada.encryptedValues["put"] = value; return true }
+        check(put(Int64(4)) && !put(Int64(4)) && put("4") && ada["put"] as? String == "4", "compared and set as a generic value")
+        let some: any CKRecordValueProtocol = Int32(9); ada["put"] = some; same(ada["put"] as? [Int] ?? [ada["put"] as? Int ?? 0], [9], "any value")
+        ada["put"] = [Int64(1), 2]; same(ada["put"] as? [Int] ?? [], [1, 2], "a list of numbers"); ada["put"] = nil
+        check(ada["put"] == nil && type(of: container).init(identifier: "iCloud.other") !== container, "taken out")
+        let link = CKRecord.Reference(record: ada, action: .deleteSelf), archive = try NSKeyedArchiver.archivedData(withRootObject: link, requiringSecureCoding: true)
+        let again = try NSKeyedUnarchiver.unarchivedObject(ofClass: CKRecord.Reference.self, from: archive)
+        check(again?.recordID == ada.recordID && again?.recordID.zoneID == zone.zoneID && again?.action == .deleteSelf, "references and the two kinds of IDs in an archive")
         check(ada.recordChangeTag == nil && ada.creationDate == nil, "not saved yet")
         let saved = try await database.save(ada)
         check(saved.recordChangeTag != nil && saved.creationDate != nil && saved.creatorUserRecordID != nil && ada.changedKeys().isEmpty, "system fields")

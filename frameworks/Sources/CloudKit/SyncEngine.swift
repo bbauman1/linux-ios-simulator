@@ -333,7 +333,7 @@ extension CKSyncEngine {
     // MARK: Options
     public enum SyncReason: Hashable, Sendable, CustomStringConvertible { case scheduled, manual; public var description: String { self == .manual ? "manual" : "scheduled" } }
     public struct FetchChangesOptions: Sendable, CustomStringConvertible {
-        public enum Scope: Sendable {
+        public enum Scope: Equatable, Sendable {
             case all, allExcluding([CKRecordZone.ID]), zoneIDs([CKRecordZone.ID])
             public func contains(_ zoneID: CKRecordZone.ID) -> Bool {
                 switch self { case .all: true; case .allExcluding(let ids): !ids.contains(zoneID); case .zoneIDs(let ids): ids.contains(zoneID) }
@@ -344,7 +344,7 @@ extension CKSyncEngine {
         public var description: String { "scope: \(scope)" }
     }
     public struct SendChangesOptions: Sendable, CustomStringConvertible {
-        public enum Scope: Sendable {
+        public enum Scope: Equatable, Sendable {
             case all, allExcluding([CKRecordZone.ID]), zoneIDs([CKRecordZone.ID]), recordIDs([CKRecord.ID])
             public func contains(_ recordID: CKRecord.ID) -> Bool {
                 switch self {
