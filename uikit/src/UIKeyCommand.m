@@ -79,6 +79,30 @@ BOOL SIMSendCommand(UICommand *c, UIResponder *from) {
   if (target) SIMPerform(target, c.action, c, nil);
   return target != nil;
 }
+// SwiftUI inside UIKit: its view answers a key with the app's keyboardShortcut, onKeyPress or a focused text.
+static BOOL PressIn(UIView *v, NSString *name, NSHashTable *asked) {
+  if (v.hidden) return NO;
+  for (UIView *s in v.subviews.reverseObjectEnumerator) if (PressIn(s, name, asked)) return YES;
+  if (![v respondsToSelector:@selector(simPressKeyNamed:)] || [asked containsObject:v]) return NO;
+  [asked addObject:v];
+  return [v simPressKeyNamed:name];
+}
+BOOL SIMPressSwiftUIKey(NSString *k, UIKeyModifierFlags flags) {
+  NSMutableString *name = [NSMutableString string];
+  if (flags & UIKeyModifierCommand) [name appendString:@"command+"];
+  if (flags & UIKeyModifierShift) [name appendString:@"shift+"];
+  if (flags & UIKeyModifierAlternate) [name appendString:@"option+"];
+  if (flags & UIKeyModifierControl) [name appendString:@"control+"];
+  [name appendString:[k isEqualToString:@" "] ? @"space" : k];
+  UIApplication *app = UIApplication.sharedApplication;
+  NSHashTable *asked = [NSHashTable hashTableWithOptions:NSPointerFunctionsObjectPointerPersonality];
+  for (UIResponder *r = app.simFirstResponder; r; r = r.nextResponder)
+    if ([r respondsToSelector:@selector(simPressKeyNamed:)]) { [asked addObject:r]; if ([(UIView *)r simPressKeyNamed:name]) return YES; }
+  // Then everything on the screen, from the front, but nothing under a page that lies on top.
+  UIViewController *c = app.keyWindow.rootViewController;
+  while (c.presentedViewController) c = c.presentedViewController;
+  return PressIn(c.viewIfLoaded, name, asked);
+}
 BOOL SIMPressKey(NSString *k, UIKeyModifierFlags flags) {
   static NSDictionary *names;
   if (!names) names = @{@"up" : UIKeyInputUpArrow, @"down" : UIKeyInputDownArrow, @"left" : UIKeyInputLeftArrow, @"right" : UIKeyInputRightArrow, @"escape" : UIKeyInputEscape,
