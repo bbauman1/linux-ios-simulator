@@ -330,6 +330,7 @@ same(Named().value(forKey: "title") as? String, "T", "by name")
       let gone = autoreleasepool { use() }; check(gone(), "let go of")
     }
     var anchor = AttributedString("a link"); anchor.link = URL(string: "https://example.com")
+    same(try NSMutableAttributedString(markdown: "*a* b", options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)).string, "a b", "Markdown for a UIKit text")
     same(try AttributedString(markdown: "*a*", including: \.foundation), try AttributedString(markdown: "*a*"), "Markdown with a scope")
     let empty = NSMutableAttributedString()
     empty.append(NSAttributedString(string: "a"))

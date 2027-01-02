@@ -13035,6 +13035,12 @@ int main(int argc, char **argv) {
     // Started once more by itself, to check the launch argument.
     if (argc > 2 && !strcmp(argv[2], "-AppleLanguages")) return ![NSLocale.preferredLanguages.firstObject isEqual:@"fr"];
     CHECK(system([NSString stringWithFormat:@"'%s' /tmp -AppleLanguages '(fr)'", argv[0]].UTF8String) == 0);
+    // And as in a download, where the folder that GNUstep was built for doesn't exist.
+    if (argc > 2 && !strcmp(argv[2], "moved"))
+      return ![NSLocale.preferredLanguages.firstObject isEqual:@"en"] || ![NSBundle bundleForLibrary:@"gnustep-base"];
+    [@"GNUSTEP_SYSTEM_LIBRARY=/tmp/not-there\nGNUSTEP_LOCAL_LIBRARY=/tmp/not-there\nGNUSTEP_NETWORK_LIBRARY=/tmp/not-there\n"
+        writeToFile:[dir stringByAppendingPathComponent:@"moved.conf"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+    CHECK(system([NSString stringWithFormat:@"GNUSTEP_CONFIG_FILE='%@/moved.conf' '%s' /tmp moved", dir, argv[0]].UTF8String) == 0);
     if (argc > 2 && !strcmp(argv[2], "windows")) {
       SIMHostSetDevice(gPad);
       SIMHostLaunch(nil);

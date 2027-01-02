@@ -330,6 +330,7 @@ extension UIApplication {
         public static let retryAvailableDateErrorKey = "UIApplicationCategoryDefaultRetryAvailabilityDateErrorKey"
         public let code: Code
         public var errorCode: Int { code.rawValue }
+        public var userInfo: [String: Any] { errorUserInfo }
     }
     public func isDefault(_ category: Category) throws -> Bool { false }
 }
