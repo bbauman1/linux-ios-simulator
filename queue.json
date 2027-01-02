@@ -1,6 +1,15 @@
 {
  "waiting": [
   {
+   "pr": 1000392,
+   "branch": "mixed-apps/languages",
+   "sha": "783e13d95b9e1407fb2cd067f58e10239da60815",
+   "title": "Language and time zones in a download, and Wikipedia builds again",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9NCt5DokaFiqXyzAAnyAAur)_\n\n\nTwo repairs for apps with Objective-C, found while opening Wikipedia, NetNewsWire and DuckDuckGo with the newest compiler package.\n\n- **Language and time zones in a download.** GNUstep Base looks for its tables in the folder that it was built for, which doesn't exist on other machines. The phone's language was then \"English\" instead of \"en\", and short names of time zones were missing. Wikipedia showed an empty home page and ended when search opened. UIKit now tells GNUstep where its library is as it loads.\n- **Wikipedia builds again.** tapsim leaves out module maps of packages that an app doesn't use. It now keeps those that the project's own headers or Swift code import (\"module 'CocoaLumberjack' not found\").\n\nChecked: uikit's tests (1254 checks, with a new one that runs the program with a GNUstep folder that doesn't exist), a new test for the module maps, and Wikipedia built from scratch with the published package: home page, search and an article work.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pqeRnmJr5ZHsVZWYP",
+   "since": 1798886952.6680136,
+   "hurry": true
+  },
+  {
    "pr": 1000373,
    "branch": "rendering/engine",
    "sha": "5f5cdc9f74bf079a2698052cbb1ddffc088b8afb",
@@ -9,7 +18,7 @@
    "since": 1798881360.1135008,
    "ok": "5f5cdc9f74bf079a2698052cbb1ddffc088b8afb",
    "on": "1ae2318ae53dc76feb0b7586565f548a2b925a3f",
-   "hurry": true
+   "hurry": false
   },
   {
    "pr": 1000349,
@@ -107,7 +116,8 @@
    "body": "A storyboard sets a table page's `refreshControl` before the page has its view. tapsim then asked the page for its table, which loaded an empty one in place of the storyboard's, so its prototype cells were missing. Alamofire's example app ended when a download finished. The control now waits until the table is there.\n\nFound by tapping through the apps of the README with the public release.",
    "since": 1798884974.9293723,
    "ok": "f30bffa5ef7573935ddb9371786013e14f37a27f",
-   "on": "1ae2318ae53dc76feb0b7586565f548a2b925a3f"
+   "on": "1ae2318ae53dc76feb0b7586565f548a2b925a3f",
+   "hurry": false
   },
   {
    "pr": 1000387,
@@ -115,7 +125,8 @@
    "sha": "d2de34acf1222d28f5fd991179bc557931daebd6",
    "title": "Toolbar buttons can be aimed straight at a web view",
    "body": "`UIBarButtonItem(barButtonSystemItem: .refresh, target: webView, action: #selector(webView.reload))` is a common way to make a browser's toolbar. tapsim ended the app when the button was tapped. The actions reload, reloadFromOrigin, goBack, goForward and stopLoading can now be called by name.\n\nFound by tapping through the apps of the README with the public release (Hacking with Swift, project 4).",
-   "since": 1798885054.8565745
+   "since": 1798885054.8565745,
+   "hurry": false
   },
   {
    "pr": 1000388,
@@ -123,7 +134,8 @@
    "sha": "b7ec98876a890ae8bd747571229c3b66b4a70da0",
    "title": "MP3s read piece by piece are heard, and what a player for home music servers needs",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc91BxMwV22xHcQV7cGBuLyd3)_\n\nFound with OnePlay, an open source player for home music servers. It now builds unedited, loads its demo library, plays a song that can be heard, and answers the lock screen's buttons.\n\n- **MP3 and AAC files read with `ExtAudioFileRead` were silent.** Their packets now go through the decoder, for files opened by address or through callbacks. A jump gives the same samples as reading from the start.\n- **Pages that an app serves itself** (`WKURLSchemeHandler`) can use `crypto.randomUUID` and the like, see their own scheme in `location.protocol`, and have no service workers, as in WebKit.\n- **Scenes in Info.plist without a name** use their delegate and storyboard.\n- **With the compiler for Objective-C:** `$1` in the new text of a regular expression is filled in, and `FileHandle` fails with the same errors as on iOS.\n- **Audio sessions** keep more wishes (echo cancellation, microphone direction, spatial sound and others) instead of failing.\n- **Core Media's times:** the checks such as `CMTIME_IS_VALID`, moving times between ranges, and dictionaries work. They only had their names before.\n\nTests: AudioToolbox (MP3 and M4A, read and jumped through), TimeFunctionsTests, WebSchemeTests, EngineTests, the storyboard test, and the Objective-C route's text and file tests.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rjhoAcgCgt1VJWYyw",
-   "since": 1798885608.6412768
+   "since": 1798885608.6412768,
+   "hurry": false
   },
   {
    "pr": 1000389,
@@ -133,7 +145,8 @@
    "body": "Swift code that extends UIKit's classes behaves as on iOS in more cases, found by running example apps of UIKit libraries.\n\n- **Class members in extensions**: a class method or property that an app adds to a UIKit class and a subclass overrides is found, and `self.init` in one makes an object of the subclass.\n- **Delegates in files that don't import UIKit**: a class with UIKit's delegate or data source methods is called also when its file sees UIKit only through another file of the module. HGPlaceholders' pages were empty before.\n- **Web views made from their class**, as `static func make() -> Self` in an extension of `WKWebView`, with both Swift compilers.\n- **Data sources**: setting one doesn't call an app's own `reloadData`.\n- **Objective-C compiler**: `UIOffset`, `NSDirectionalEdgeInsets` and `CATransform3D` turn into `NSValue` and back, classes answer `hash()` and `superclass()`, and `OBJC_BOOL_IS_BOOL` is there.\n- **Compact date picker**: in a picker that is taller than it needs, the fields stay 36 high in the middle, and the pop-up opens beside them (measured on iOS 18).\n- Smaller names: more data detector types, the page curl bar button, `indexDisplayMode`, title adjustments of navigation bars.\n- Tests of `uikit-bridge` can have more than one file, in a folder of the test's name.\n\nChecked: all Objective-C tests of `uikit/` (4,482 checks), all 100 Swift tests of `uikit-bridge/`, and the Objective-C compiler's struct tests.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
    "since": 1798885807.88351,
    "ok": "3de6da87e14c98e04d13602ad7aa20bc7ceaf583",
-   "on": "30f63496a1451436cb10369cca21275bb03ceaa4"
+   "on": "30f63496a1451436cb10369cca21275bb03ceaa4",
+   "hurry": false
   },
   {
    "pr": 1000390,
@@ -141,7 +154,8 @@
    "sha": "2612ba16b96a886fcd62138cc0303eb660e40a04",
    "title": "Animations that are meant to stay come back with their layer",
    "body": "Core Animation keeps animations with `removedOnCompletion = NO` when their layer leaves the screen, so they are still there when it comes back. Ours ended all of them. In Lottie's example app, paused previews in a list turned into black shapes once their rows had scrolled away and back.\n\nAnimations that stay now: paused ones, ones that have ended and hold their last value, and ones without an end. One that a delegate or a transaction's completion block waits for still ends when its layer leaves, because nothing moves it off the screen.\n\nTested with UIKit's own tests (1,307 checks), including a new one for a view that leaves and comes back twice.",
-   "since": 1798885888.4072356
+   "since": 1798885888.4072356,
+   "hurry": false
   },
   {
    "pr": 1000391,
@@ -149,15 +163,8 @@
    "sha": "eed833adbcea732186f7609a0c35dac83f18ce44",
    "title": "SwiftUI: grids and lists with Apple's widths, Markdown for more text types",
    "body": "SwiftUI layout as measured on iOS 18.0 and 27.2, and Foundation texts that open source packages use.\n\n- Grid: cells choose their widths one after the other, the ones that can stretch least first, and each is offered an equal share of what is left. Tables of text get the same column widths as on iOS.\n- Label: beside a title of several lines the icon stays at the first line. In a list it is in the middle.\n- List on iOS 18: narrow lists have margins of 16 points instead of 20.\n- Markdown for `NSAttributedString`, HTML blocks in Markdown, and `AttributedString` can be written and read (`Codable`).\n- `Group(subviews:)` and `ForEach(subviews:)` pass on preferences, texts that end in pictures are not cut off, glyph names of CFF fonts, and font weights show their value to `Mirror`.\n- `DateComponentsFormatter` keeps seven days as \"7 days\".",
-   "since": 1798886552.3714054
-  },
-  {
-   "pr": 1000392,
-   "branch": "mixed-apps/languages",
-   "sha": "783e13d95b9e1407fb2cd067f58e10239da60815",
-   "title": "Language and time zones in a download, and Wikipedia builds again",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9NCt5DokaFiqXyzAAnyAAur)_\n\n\nTwo repairs for apps with Objective-C, found while opening Wikipedia, NetNewsWire and DuckDuckGo with the newest compiler package.\n\n- **Language and time zones in a download.** GNUstep Base looks for its tables in the folder that it was built for, which doesn't exist on other machines. The phone's language was then \"English\" instead of \"en\", and short names of time zones were missing. Wikipedia showed an empty home page and ended when search opened. UIKit now tells GNUstep where its library is as it loads.\n- **Wikipedia builds again.** tapsim leaves out module maps of packages that an app doesn't use. It now keeps those that the project's own headers or Swift code import (\"module 'CocoaLumberjack' not found\").\n\nChecked: uikit's tests (1254 checks, with a new one that runs the program with a GNUstep folder that doesn't exist), a new test for the module maps, and Wikipedia built from scratch with the published package: home page, search and an article work.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pqeRnmJr5ZHsVZWYP",
-   "since": 1798886952.6680136
+   "since": 1798886552.3714054,
+   "hurry": false
   }
  ],
  "refused": {
