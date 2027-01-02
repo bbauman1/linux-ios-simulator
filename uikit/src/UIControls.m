@@ -845,6 +845,7 @@ static const CGFloat kNewest = 0.876, kOldest = 0.283, kFade = 0.1475;
   if ((self = [super initWithFrame:f])) { _activityIndicatorViewStyle = UIActivityIndicatorViewStyleMedium; _hidesWhenStopped = YES; self.opaque = NO; self.hidden = YES; }
   return self;
 }
+- (instancetype)initWithCoder:(NSCoder *)c { return [super initWithCoder:c]; }
 - (instancetype)initWithActivityIndicatorStyle:(UIActivityIndicatorViewStyle)s {
   if ((self = [self initWithFrame:CGRectZero])) { _activityIndicatorViewStyle = s; [self sizeToFit]; }
   return self;

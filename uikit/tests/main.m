@@ -1768,6 +1768,17 @@ static void TestBarBeforeLayout(void) {
   };
   CHECK(shade(UIBarStyleDefault) > 150 && shade(UIBarStyleBlack) < 100, "%g %g", shade(UIBarStyleDefault), shade(UIBarStyleBlack));
 }
+// A path that can't change is its own copy, which some libraries count on when they don't keep theirs.
+static void TestFixedPaths(void) {
+  CGPathRef p = CGPathCreateWithRect(CGRectMake(0, 0, 9, 9), NULL), c = CGPathCreateCopy(p);
+  CGAffineTransform twice = CGAffineTransformMakeScale(2, 2); CGPathRef big = CGPathCreateCopyByTransformingPath(p, &twice);
+  CAShapeLayer *l = [CAShapeLayer layer]; l.path = big;
+  CHECK(c == p && l.path == big);
+  CGMutablePathRef m = CGPathCreateMutable(); CGPathAddRect(m, NULL, CGRectMake(0, 0, 1, 1)); l.path = m;
+  CGPathAddRect(m, NULL, CGRectMake(0, 0, 50, 50));
+  CHECK(l.path != m && CGPathGetBoundingBox(l.path).size.width == 1);
+  CGPathRelease(p); CGPathRelease(c); CGPathRelease(big); CGPathRelease(m);
+}
 static void TestScrollViewInMovedCard(void) {
   // A text view in a card that slides in from above the screen had room for the safe area at first, and loses it on the way.
   UIViewController *c = [UIViewController new];
@@ -13618,7 +13629,7 @@ int main(int argc, char **argv) {
       if (argc > 3) {  // one test alone, while working on it
         gWindow = UIApplication.sharedApplication.keyWindow ?: gWindow;
         if (!strcmp(argv[3], "title")) TestTitleMenu(dir);
-        if (!strcmp(argv[3], "narrow")) { TestNarrowTables(); TestWrappedButtons(); TestScrollViewInMovedCard(); TestContentUnderBars(); TestBarBeforeLayout(); }
+        if (!strcmp(argv[3], "narrow")) { TestNarrowTables(); TestWrappedButtons(); TestFixedPaths(); TestScrollViewInMovedCard(); TestContentUnderBars(); TestBarBeforeLayout(); }
         if (!strcmp(argv[3], "hole")) TestScaledHole(dir);
         if (!strcmp(argv[3], "centers")) TestCrowdedCenters();
         if (!strcmp(argv[3], "reload")) TestReloadKeepsViews();
@@ -13676,7 +13687,7 @@ int main(int argc, char **argv) {
       TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal(); TestAccessoryPages(); TestLinks();
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestConstraintInWeakOutlet(); TestLabelSettingsByName(); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarImageInsets(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
-    TestNarrowTables(); TestWrappedButtons(); TestScrollViewInMovedCard(); TestContentUnderBars(); TestBarBeforeLayout();
+    TestNarrowTables(); TestWrappedButtons(); TestFixedPaths(); TestScrollViewInMovedCard(); TestContentUnderBars(); TestBarBeforeLayout();
     TestCommonNames();
     TestGeometryText();
     TestOwnViewsBesideLabels(); TestAnchorsInReusedRows(); TestLateAlertActions(); TestOwnBars(); TestBarButtonWithoutTarget(); TestBarHiddenByApp(); TestInsetBeforeFirstLayout(); TestTurnedCells(); TestOwnDealloc(); TestBarRegions(); TestDynamicRangeNames(); TestRestlessLayout(); TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestReleasedWindows(); TestReleasedFields(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
