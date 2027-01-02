@@ -365,6 +365,7 @@ extension ViewHost {
     }
     private func showPress(of released: TouchTracker? = nil) {
         guard let touch = released ?? touch, touch.pressed == nil, let target = touch.targets.first(where: { $0.interaction.onTap != nil || $0.interaction.onLongPress != nil || $0.interaction.onSlide != nil })?.interaction, target.isEnabled else { return }
+        if touch.hasStrayed, target.onLongPress != nil, target.onTap == nil { return }
         touch.pressed = target
         target.onPress?(true)
         settleTree()
@@ -413,7 +414,12 @@ extension ViewHost {
             }
             if let swipe = interaction.swipe, isHorizontal, swipe.canMove(moved.width < 0 ? -1 : 1) { return choose(.dragging(swipe.handler, origin: .zero)) }
         }
-        if distance > Self.slop, touch.held == nil { touch.hasStrayed = true; touch.endRest() }
+        let press = touch.targets.first { $0.interaction.isEnabled && $0.interaction.onLongPress != nil }?.interaction
+        if distance > press?.longPressDistance ?? Self.slop, touch.held == nil, !touch.hasStrayed {
+            touch.hasStrayed = true
+            touch.endRest()
+            if let press, touch.pressed === press { touch.pressed = nil; press.onPress?(false) }
+        }
     }
     private func slide(_ id: Int, _ point: CGPoint) {
         guard let (node, origin) = node(where: { $0.id == id }), node.frame.width > 0 else { return }

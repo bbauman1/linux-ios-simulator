@@ -163,7 +163,7 @@ public struct LongPressGesture: Gesture {
     var hearsFingers = true
     public func _install(_ target: _GestureTarget, _ actions: _GestureActions<Bool>) {
         guard hearsFingers else { return }
-        target.interaction.longPressDuration = minimumDuration
+        (target.interaction.longPressDuration, target.interaction.longPressDistance) = (minimumDuration, maximumDistance)
         target.interaction.onPress = { if $0 { actions.changed(true) } else { actions.finished() } }
         target.interaction.onLongPress = { actions.ended(true) }
     }

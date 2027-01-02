@@ -16,6 +16,35 @@ import Testing
         h.touchBegan(at: p, time: 2); h.advance(to: 2.6); h.touchEnded(at: p, time: 2.7); h.advance(to: 4)
         #expect(log.lines == ["tap", "long"])
     }
+    @Test(arguments: [(nil, 30.0, ["true", "false"]), (CGFloat.infinity, 30, ["true", "held", "false"]), (40, 30, ["true", "held", "false"]), (40, 60, ["true", "false"]), (5, 8, ["true", "false"])] as [(CGFloat?, Double, [String])])
+    func pressesMayMove(_ limit: CGFloat?, _ moved: Double, _ expected: [String]) {
+        for isSide in [false, true] {
+            let log = Log(), g = LongPressGesture(minimumDuration: 0.5, maximumDistance: limit ?? 10)
+            let h = phone(VStack {
+                if isSide { Color.red.simultaneousGesture(g.onEnded { _ in log.lines.append("held") }) } else {
+                    Color.red.onLongPressGesture(minimumDuration: 0.5, maximumDistance: limit ?? 10) { log.lines.append("held") } onPressingChanged: { log.lines.append("\($0)") } } })
+            _ = h.render()
+            h.touchBegan(at: CGPoint(x: 200, y: 400), time: 0); h.advance(to: 0.2); h.touchMoved(at: CGPoint(x: 200 + moved, y: 400), time: 0.3); h.advance(to: 0.7)
+            h.touchEnded(at: CGPoint(x: 200 + moved, y: 400), time: 0.8); h.advance(to: 1.5)
+            #expect(log.lines == (isSide ? expected.filter { $0 == "held" } : expected), "\(isSide)")
+        }
+    }
+    @Test func tapsInsideAndOutside() {
+        let log = Log()
+        let h = phone(VStack { Button("b") { log.lines.append("b") }; Toggle("t", isOn: Binding(get: { false }, set: { _ in log.lines.append("t") })); Text("side").onTapGesture { log.lines.append("inner") } }
+            .contentShape(Rectangle()).onTapGesture { log.lines.append("outer") })
+        _ = h.render(); tap(h, "b"); let f = h.element(label: "t")!.frame; h.tap(at: CGPoint(x: f[0] + f[2] - 20, y: f[1] + f[3] / 2)); tap(h, "side")
+        #expect(log.lines == ["b", "t", "inner"])
+        h.tap(at: CGPoint(x: 100, y: middle(h, "side").y)); #expect(log.lines.last == "outer")
+    }
+    @Test func pinchesAndDragsTogether() {
+        let log = Log()
+        let g = MagnifyGesture().onEnded { log.lines.append("x" + String(format: "%.1f", $0.magnification)) }.simultaneously(with: DragGesture().onEnded { log.lines.append("d\(Int($0.translation.width))") })
+        let h = phone(Color.red.gesture(g)); _ = h.render()
+        h.touchBegan(at: CGPoint(x: 100, y: 300), time: 0); h.touchMoved(at: CGPoint(x: 150, y: 300), time: 0.1); h.touchEnded(at: CGPoint(x: 150, y: 300), time: 0.2)
+        h.fingerBegan(1, at: CGPoint(x: 150, y: 400), time: 1); h.fingerBegan(2, at: CGPoint(x: 250, y: 400), time: 1); h.fingerMoved(2, to: CGPoint(x: 350, y: 400), time: 1.2); h.fingerEnded(2, at: CGPoint(x: 350, y: 400), time: 1.3); h.fingerEnded(1, at: CGPoint(x: 150, y: 400), time: 1.4)
+        #expect(log.lines.first == "d50" && log.lines.contains("x2.0"), "\(log.lines)")
+    }
     @Test func buttonsWithALongPress() {
         let log = Log(), h = phone(Button("b") { log.lines.append("tap") }.simultaneousGesture(LongPressGesture().onEnded { _ in log.lines.append("long") })); _ = h.render()
         let p = middle(h, "b")

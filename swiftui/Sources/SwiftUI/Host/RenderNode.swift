@@ -402,6 +402,8 @@ struct DrawingStep {
     var onTouch: ((Bool) -> Void)?
     public var onLongPress: (() -> Void)?
     public var longPressDuration = 0.5
+    /// How far the finger may move before the press is over.
+    var longPressDistance: CGFloat = 10
     /// Whether a finger rests here that may become a long press. It starts a moment after the touch, and ends when it moves on, lifts or has been held long enough.
     var onRest: ((Bool) -> Void)?
     /// Set where a drag may only follow the long press. Runs when the finger lifts without one.
