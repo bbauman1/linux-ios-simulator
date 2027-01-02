@@ -7,6 +7,7 @@ typedef NS_ENUM(NSInteger, WKNavigationActionPolicy) { WKNavigationActionPolicyC
 typedef NS_ENUM(NSInteger, WKNavigationResponsePolicy) { WKNavigationResponsePolicyCancel, WKNavigationResponsePolicyAllow, WKNavigationResponsePolicyDownload } NS_SWIFT_SENDABLE;
 typedef NS_ENUM(NSInteger, WKPermissionDecision) { WKPermissionDecisionPrompt, WKPermissionDecisionGrant, WKPermissionDecisionDeny } NS_SWIFT_SENDABLE;
 typedef NS_ENUM(NSInteger, WKMediaCaptureType) { WKMediaCaptureTypeCamera, WKMediaCaptureTypeMicrophone, WKMediaCaptureTypeCameraAndMicrophone } NS_SWIFT_SENDABLE;
+typedef NS_ENUM(NSInteger, WKMediaPlaybackState) { WKMediaPlaybackStateNone, WKMediaPlaybackStatePlaying, WKMediaPlaybackStatePaused, WKMediaPlaybackStateSuspended } NS_SWIFT_SENDABLE;
 typedef NS_OPTIONS(NSUInteger, WKAudiovisualMediaTypes) {
   WKAudiovisualMediaTypeNone = 0, WKAudiovisualMediaTypeAudio = 1 << 0, WKAudiovisualMediaTypeVideo = 1 << 1, WKAudiovisualMediaTypeAll = NSUIntegerMax
 } NS_SWIFT_SENDABLE;
