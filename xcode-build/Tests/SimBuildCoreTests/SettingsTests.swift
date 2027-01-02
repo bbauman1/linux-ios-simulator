@@ -181,7 +181,7 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         let crypto = "#if !canImport(Darwin)\n@_implementationOnly import CCryptoBoringSSL\n#endif"
         #expect(ToolSteps.adaptForInterop(crypto, hasDarwin: false) == crypto.replacingOccurrences(of: "canImport(Darwin)", with: "true             "))
         #expect(ToolSteps.adaptForInterop(crypto) == nil)
-        #expect(ToolSteps.adaptForInterop("import Foundation\nfunc open(_ mode: mode_t, _ a: Darwin.mode_t)") == "import Foundation\nfunc open(_ mode: Foundation.mode_t, _ a: Darwin.mode_t)")
+        #expect(ToolSteps.adaptForInterop("import Foundation\nfunc open(_ mode: mode_t, _ a: Darwin.mode_t)") == "import Darwin; import Foundation\nfunc open(_ mode: Foundation.mode_t, _ a: Darwin.mode_t)")
         #expect(ToolSteps.adaptForInterop("func open(_ mode: mode_t)") == nil)
         #expect(ToolSteps.adaptForInterop("import Foundation\nlet t = Darwin.close(3)") == "import Darwin; import Foundation\nlet t = Darwin.close(3)")
         #expect(ToolSteps.adaptForInterop("import StoreKit\nfunc a(_ b: UIScene) {}") == "import StoreKit; import UIKit\nfunc a(_ b: UIScene) {}")
