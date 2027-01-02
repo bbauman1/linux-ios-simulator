@@ -68,6 +68,7 @@ libobjc2, GNUstep and libdispatch come from the copies kept by [OpenSwiftProject
 | What | Used for | License |
 | --- | --- | --- |
 | [XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.49.1 and the packages it uses | Makes the Xcode project of apps that only have a `project.yml` | MIT; its `Package.resolved` lists the packages |
+| Parts for Linux of [libuv](https://github.com/libuv/libuv), in the version that an app has a copy of | Apps that build libuv from a copy with only the parts for Apple's systems | MIT |
 
 ## Installed from Ubuntu
 

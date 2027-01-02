@@ -214,6 +214,10 @@ open class NSExpression: NSObject, @unchecked Sendable {
       if Operand.integer(values[0]) != nil, Operand.integer(values[1]) != nil, let whole = Int(exactly: result.rounded(.towardZero)), values.allSatisfy({ !($0 is Double) && !($0 is Float) }) { return whole }
       return result
     }
+    func bits(_ work: (Int, Int) -> Int) -> Any? {
+      guard values.count == 2, let a = Operand.integer(values[0]), let b = Operand.integer(values[1]) else { return nil }
+      return work(Int(a), Int(b))
+    }
     switch name {
     case "count": return list?.count ?? (values.first.flatMap { $0 } == nil ? 0 : 1)
     case "sum": return numbers.reduce(0, +)
@@ -224,6 +228,9 @@ open class NSExpression: NSObject, @unchecked Sendable {
     case "from:subtract", "subtract": return two(-)
     case "multiply:by", "multiply": return two(*)
     case "divide:by", "divide": return two(/)
+    case "bitwiseAnd:with": return bits(&); case "bitwiseOr:with": return bits(|); case "bitwiseXor:with": return bits(^)
+    case "leftshift:by": return bits { $0 << $1 }; case "rightshift:by": return bits { $0 >> $1 }
+    case "onesComplement": return Operand.integer(values.first ?? nil).map { ~Int($0) }
     case "modulus:by", "modulus": return two { fmod($0, $1) }
     case "raise:toPower", "raise": return two { pow($0, $1) }
     case "sqrt": return numbers.first.map(sqrt); case "ln": return numbers.first.map { log($0) }; case "log": return numbers.first.map(log10); case "exp": return numbers.first.map { exp($0) }
@@ -259,7 +266,7 @@ open class NSExpression: NSObject, @unchecked Sendable {
     case .subquery(let list, let name, let predicate): return "SUBQUERY(\(list), $\(name), \(predicate._format))"
     case .block: return "BLOCK"
     case .function(let name, let arguments):
-      let signs = ["add:to:": "+", "from:subtract:": "-", "multiply:by:": "*", "divide:by:": "/", "raise:toPower:": "**"]
+      let signs = ["add:to:": "+", "from:subtract:": "-", "multiply:by:": "*", "divide:by:": "/", "raise:toPower:": "**", "bitwiseAnd:with:": "&", "bitwiseOr:with:": "|", "bitwiseXor:with:": "^", "leftshift:by:": "<<", "rightshift:by:": ">>"]
       if let sign = signs[name] { return "\(arguments[0]) \(sign) \(arguments[1])" }
       return "\(name.hasSuffix(":") ? String(name.dropLast()) : name)(\(arguments.map(\.description).joined(separator: ", ")))"
     }
@@ -406,7 +413,7 @@ struct PredicateParser {
         tokens.append(.word(name)); continue
       }
       let pair = i + 1 < text.count ? String([c, text[i + 1]]) : ""
-      if ["==", "!=", "<>", "<=", ">=", "=<", "=>", "&&", "||", "**", ":="].contains(pair) { tokens.append(.sign(pair)); i += 2; continue }
+      if ["==", "!=", "<>", "<=", ">=", "=<", "=>", "&&", "||", "**", ":=", "<<", ">>"].contains(pair) { tokens.append(.sign(pair)); i += 2; continue }
       tokens.append(.sign(String(c))); i += 1
     }
     tokens.append(.end)
@@ -476,7 +483,16 @@ struct PredicateParser {
     return isNone ? NSCompoundPredicate(notPredicateWithSubpredicate: result) : result
   }
 
-  mutating func expression() -> NSExpression {
+  /// Signs for single bits bind less than sums, and | the least, as in C. Sets of options are tested with them: (mediaSubtypes & 8) != 0
+  mutating func expression() -> NSExpression { binary(0) }
+  private static let bitSigns: [[(String, String)]] = [[("|", "bitwiseOr:with:")], [("^", "bitwiseXor:with:")], [("&", "bitwiseAnd:with:")], [("<<", "leftshift:by:"), (">>", "rightshift:by:")]]
+  private mutating func binary(_ level: Int) -> NSExpression {
+    guard level < Self.bitSigns.count else { return sum() }
+    var left = binary(level + 1)
+    while let (_, name) = Self.bitSigns[level].first(where: { here == .sign($0.0) }) { position += 1; left = NSExpression(.function(name, [left, binary(level + 1)])) }
+    return left
+  }
+  private mutating func sum() -> NSExpression {
     var left = product()
     while true {
       if take(sign: "+") { left = NSExpression(.function("add:to:", [left, product()])) } else if take(sign: "-") { left = NSExpression(.function("from:subtract:", [left, product()])) } else { return left }
@@ -533,6 +549,7 @@ struct PredicateParser {
       let value = primary()
       if case .constant(let number) = value.node { if let whole = number as? Int { return NSExpression(forConstantValue: -whole) }; if let real = number as? Double { return NSExpression(forConstantValue: -real) } }
       return NSExpression(.function("from:subtract:", [NSExpression(forConstantValue: 0), value]))
+    case .sign("~"): return NSExpression(.function("onesComplement:", [primary()]))
     case .sign("("): let inner = expression(); need(")"); return inner
     case .sign("{"):
       var items: [NSExpression] = []

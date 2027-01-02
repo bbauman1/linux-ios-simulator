@@ -62,4 +62,12 @@ for _ in 0..<50 { autoreleasepool { let f = DateFormatter(); f.timeZone = TimeZo
 t("time zones of copied formatters", NSTimeZone(name: "Asia/Kolkata")?.secondsFromGMT == 19800)
 t("parts of a date", NSCalendar(identifier: .gregorian)!.components([.year, .month], from: moment).year == 2023)
 try? FileManager.default.removeItem(atPath: folder)
+// Emoji in sets of characters and in searches
+let smile = CharacterSet(charactersIn: "😀")
+for s in ["a😀b😀c" as NSString, NSMutableString(string: "a😀b😀c")] {
+  t("first emoji", s.rangeOfCharacter(from: smile) == NSRange(location: 1, length: 2)); t("last emoji", s.rangeOfCharacter(from: smile, options: .backwards) == NSRange(location: 4, length: 2))
+  t("another emoji", s.rangeOfCharacter(from: CharacterSet(charactersIn: "😃")).location == NSNotFound); t("no letter", s.rangeOfCharacter(from: CharacterSet.letters.inverted) == NSRange(location: 1, length: 2))
+}
+t("trimmed emoji", "😀 hi 😀".trimmingCharacters(in: smile.union(.whitespaces)) == "hi" && "😃hi".trimmingCharacters(in: smile) == "😃hi")
+var fewer = smile.union(.letters); fewer.remove("😀"); t("sets with emoji", !fewer.contains("😀") && fewer.contains("a") && fewer == CharacterSet.letters && fewer.inverted.contains("😀") && !smile.inverted.contains("😀"))
 exit(failed ? 1 : 0)

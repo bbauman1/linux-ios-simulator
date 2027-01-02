@@ -29,6 +29,7 @@ import Testing
                     Toggle("Loud", isOn: $isOn)
                     Menu("More") { Button("Deep") { log = "deep" } }
                 }
+                .menuOrder(.fixed)  // it opens upwards from the lower half of the screen
             }
         }
         let host = phone(Content())

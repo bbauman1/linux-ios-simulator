@@ -1,11 +1,10 @@
 // Apple's FamilyControls. The user can allow an app to use Screen Time, and take that back. There are no other apps
-// whose use could be limited, so choosing them comes to nothing, and there is no family with a child's device.
+// whose use could be limited: the picker (Picker.swift) offers the names of some that come with a phone, and there is no
+// family with a child's device.
 @_exported import Foundation
 import FoundationAdditions
 @_exported import SwiftUI
-import ManagedSettings
-
-func _missing<T>(_ what: String = #function) -> T { fatalError("FamilyControls: \(what) is not available on Linux") }
+@_exported import ManagedSettings
 
 open class AuthorizationCenter: NSObject, @unchecked Sendable {
   public static let shared: AuthorizationCenter = AuthorizationCenter()
@@ -39,65 +38,42 @@ open class AuthorizationCenter: NSObject, @unchecked Sendable {
   open func requestAuthorization(completionHandler: @escaping (Result<Void, any Error>) -> Void) { completionHandler(.failure(FamilyControlsError.invalidAccountType)) }
 }
 extension AuthorizationCenter: ObservableObject {}
-public enum AuthorizationStatus: Sendable {
-  case notDetermined
-  case denied
-  case approved
-  case approvedWithDataAccess
+public enum AuthorizationStatus: Int, Codable, CustomStringConvertible, Sendable {
+  case notDetermined, denied, approved, approvedWithDataAccess
+  public var description: String {
+    switch self {
+    case .notDetermined: "Not Determined"
+    case .denied: "Denied"
+    case .approved: "Approved"
+    case .approvedWithDataAccess: "Approved with Data Access"
+    }
+  }
 }
 public enum FamilyControlsMember: Sendable {
   case child
   case individual
-}
-public struct FamilyActivityPicker: View, @unchecked Sendable {
-  @MainActor public var body: some View { EmptyView() }
-  public init(selection: Binding<FamilyActivitySelection>) {  }
-  public init(headerText: String? = nil, footerText: String? = nil, selection: Binding<FamilyActivitySelection>) {  }
-  init() {}
-}
-public struct FamilyActivitySelection: Codable, Equatable, @unchecked Sendable {
-  public var categories: Set<ActivityCategory> = []
-  public var categoryTokens: Set<ActivityCategoryToken> = []
-  public var applications: Set<Application> = []
-  public var applicationTokens: Set<ApplicationToken> = []
-  public var webDomains: Set<WebDomain> = []
-  public var webDomainTokens: Set<WebDomainToken> = []
-  public var includeEntireCategory: Bool = false
-  public init(includeEntireCategory: Bool) { self.includeEntireCategory = includeEntireCategory }
-  public init() {  }
-}
-// The names and icons of apps come from Screen Time, which gives nobody a token here. So these are never on screen.
-public struct FamilyActivityTitleView: View {
-  public var body: some View { EmptyView() }
-}
-extension Label where Title == FamilyActivityTitleView, Icon == FamilyActivityIconView {
-  public init(_ token: ApplicationToken) { self.init { FamilyActivityTitleView() } icon: { FamilyActivityIconView() } }
-  public init(_ token: ActivityCategoryToken) { self.init { FamilyActivityTitleView() } icon: { FamilyActivityIconView() } }
-  public init(_ token: WebDomainToken) { self.init { FamilyActivityTitleView() } icon: { FamilyActivityIconView() } }
-}
-public struct FamilyActivityIconView: View {
-  public var body: some View { EmptyView() }
 }
 open class FamilyActivityData: NSObject, @unchecked Sendable {
   public static let shared: FamilyActivityData = FamilyActivityData()
   open var installedApplications: [Application] = []
   open var visitedWebDomains: [WebDomain] = []
 }
-public enum FamilyControlsError: Swift.Error, Sendable {
-  case invalidAccountType
-  case authorizationConflict
-  case authorizationCanceled
-  case invalidArgument
-  case unavailable
-  case restricted
-  case networkError
-  case authenticationMethodUnavailable
-  case unauthorized
-  public var errorDescription: String? { nil }
-}
-extension View {
-  /// There are no other apps whose use could be limited, so the picker closes at once and the selection stays.
-  public func familyActivityPicker(isPresented: Binding<Bool>, selection: Binding<FamilyActivitySelection>) -> some View { _closesAtOnce(isPresented, "choosing apps for Screen Time") }
-  public func familyActivityPicker(headerText: String? = nil, footerText: String? = nil, isPresented: Binding<Bool>, selection: Binding<FamilyActivitySelection>) -> some View { _closesAtOnce(isPresented, "choosing apps for Screen Time") }
-  public func familyActivityPicker(title: String?, headerText: String? = nil, footerText: String? = nil, isPresented: Binding<Bool>, selection: Binding<FamilyActivitySelection>) -> some View { _closesAtOnce(isPresented, "choosing apps for Screen Time") }
+public enum FamilyControlsError: Int, LocalizedError, CustomNSError, Hashable, Sendable {
+  case restricted = 0, unavailable, invalidAccountType, invalidArgument, authorizationConflict, authorizationCanceled
+  case networkError, authenticationMethodUnavailable, unauthorized
+  public static var errorDomain: String { "FamilyControls.FamilyControlsError" }
+  public var errorCode: Int { rawValue }
+  public var errorDescription: String? {
+    switch self {
+    case .restricted: "A restriction prevents the use of Screen Time."
+    case .unavailable: "Screen Time isn't available."
+    case .invalidAccountType: "The device isn't signed in to the kind of account this needs."
+    case .invalidArgument: "An argument isn't valid."
+    case .authorizationConflict: "Another app already has this authorization."
+    case .authorizationCanceled: "The request for authorization was canceled."
+    case .networkError: "The device has no network connection."
+    case .authenticationMethodUnavailable: "The device has no passcode or other way to authenticate."
+    case .unauthorized: "The app isn't authorized."
+    }
+  }
 }

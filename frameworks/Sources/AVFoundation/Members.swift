@@ -638,9 +638,6 @@ extension AVVideoCodecType {
 extension AVAssetReaderSampleReferenceOutput {
   public var track: AVAssetTrack { get { _simKept(self, "track") ?? _missing() } set { _simKeep(self, "track", newValue) } }
 }
-extension AVAssetReaderOutputMetadataAdaptor {
-  public var assetReaderTrackOutput: AVAssetReaderTrackOutput { get { _simKept(self, "assetReaderTrackOutput") ?? _missing() } set { _simKeep(self, "assetReaderTrackOutput", newValue) } }
-}
 extension AVAssetWriter {
   public var inputGroups: [AVAssetWriterInputGroup] { get { _simKept(self, "inputGroups") ?? [] } set { _simKeep(self, "inputGroups", newValue) } }
   public var initialMovieFragmentSequenceNumber: Int { get { _simKept(self, "initialMovieFragmentSequenceNumber") ?? 0 } set { _simKeep(self, "initialMovieFragmentSequenceNumber", newValue) } }
@@ -657,9 +654,6 @@ extension AVAssetWriterInput {
   public var currentPassDescription: AVAssetWriterInputPassDescription? { get { _simKept(self, "currentPassDescription") ?? nil } set { _simKeep(self, "currentPassDescription", newValue) } }
 }
 extension AVAssetWriterInputTaggedPixelBufferGroupAdaptor {
-  public var assetWriterInput: AVAssetWriterInput { get { _simKept(self, "assetWriterInput") ?? _missing() } set { _simKeep(self, "assetWriterInput", newValue) } }
-}
-extension AVAssetWriterInputMetadataAdaptor {
   public var assetWriterInput: AVAssetWriterInput { get { _simKept(self, "assetWriterInput") ?? _missing() } set { _simKeep(self, "assetWriterInput", newValue) } }
 }
 extension AVAssetReaderOutputCaptionAdaptor {

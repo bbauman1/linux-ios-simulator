@@ -47,6 +47,21 @@ static void SIMSwap(Class c, SEL a, SEL b) { method_exchangeImplementations(clas
 /// NSDictionary and NSSet copy their keys. iOS never copies those of a Swift dictionary that is passed on, so there any Swift object can be a key, such as a key path. Here it is its own copy.
 static id SIMSameObject(id self, SEL _cmd, NSZone *z) __attribute__((ns_returns_retained)) { return self; }
 __attribute__((constructor)) static void SIMLetSwiftObjectsBeKeys(void) { class_addMethod(objc_getClass("_TtCs12_SwiftObject"), @selector(copyWithZone:), (IMP)SIMSameObject, "@@:^v"); }
+/// What a progress says as long as the app gives it no words of its own (frameworks/Sources/FoundationAdditions/ProgressText.swift)
+extern NSString *SIMProgressText(NSProgress *progress, BOOL more);
+static const char kOwnText, kOwnMore;
+@implementation NSProgress (AppleTexts)
++ (void)load {
+  SIMSwap(self, @selector(localizedDescription), @selector(sim_localizedDescription));
+  SIMSwap(self, @selector(setLocalizedDescription:), @selector(sim_setLocalizedDescription:));
+  SIMSwap(self, @selector(localizedAdditionalDescription), @selector(sim_localizedAdditionalDescription));
+  SIMSwap(self, @selector(setLocalizedAdditionalDescription:), @selector(sim_setLocalizedAdditionalDescription:));
+}
+- (NSString *)sim_localizedDescription { return objc_getAssociatedObject(self, &kOwnText) ? [self sim_localizedDescription] : SIMProgressText(self, NO); }
+- (void)sim_setLocalizedDescription:(NSString *)text { objc_setAssociatedObject(self, &kOwnText, text ? @YES : nil, OBJC_ASSOCIATION_RETAIN); [self sim_setLocalizedDescription:text]; }
+- (NSString *)sim_localizedAdditionalDescription { return objc_getAssociatedObject(self, &kOwnMore) ? [self sim_localizedAdditionalDescription] : SIMProgressText(self, YES); }
+- (void)sim_setLocalizedAdditionalDescription:(NSString *)text { objc_setAssociatedObject(self, &kOwnMore, text ? @YES : nil, OBJC_ASSOCIATION_RETAIN); [self sim_setLocalizedAdditionalDescription:text]; }
+@end
 @implementation NSURLProtocol (AppleNames)
 + (void)load {
   Class meta = object_getClass([NSURLProtocol class]);

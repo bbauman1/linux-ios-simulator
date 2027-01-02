@@ -1328,6 +1328,10 @@ final class Rewriter: SyntaxVisitor {
             if let cast = e[i].as(UnresolvedAsExprSyntax.self), cast.questionOrExclamationMark == nil, e[i + 1].trimmedDescription == "URLResourceKey", e[i - 1].trimmedDescription.hasPrefix("kCFURL") {
                 edits.append((range(e[i - 1]).lowerBound..<range(e[i + 1]).upperBound, "URLResourceKey(rawValue: \"\\(\(e[i - 1].trimmedDescription)!)\")")); continue
             }
+            // Image I/O's names as keys of Core Image
+            if let cast = e[i].as(UnresolvedAsExprSyntax.self), cast.questionOrExclamationMark == nil, e[i + 1].trimmedDescription == "CIImageRepresentationOption", e[i - 1].trimmedDescription.hasPrefix("kCG") {
+                edits.append((range(e[i - 1]).lowerBound..<range(e[i + 1]).upperBound, "CIImageRepresentationOption(rawValue: \"\\(\(e[i - 1].trimmedDescription))\")")); continue
+            }
             if let made = fontCast(e, i, imports) { edits += made; continue }
             guard let cast = e[i].as(UnresolvedAsExprSyntax.self), cast.questionOrExclamationMark == nil, ["NSCopying", "any NSCopying"].contains(e[i + 1].trimmedDescription) else { continue }
             edits.append((range(e[i - 1]).upperBound..<range(e[i + 1]).upperBound, "._asNSCopying"))
@@ -1680,6 +1684,36 @@ final class FontCasts: SyntaxVisitor {
     override func visit(_ n: SequenceExprSyntax) -> SyntaxVisitorContinueKind {
         let e = Array(n.elements)
         for i in e.indices.dropFirst().dropLast() { edits += fontCast(e, i, imports) ?? [] }
+        if e.count > 2, e[1].is(AssignmentExprSyntax.self), holdsCTFont(e[0]) { convert(range(e[2]).lowerBound..<range(e.last!).upperBound, e[2]) }
+        return .visitChildren
+    }
+    /// Swift also takes a UIFont for a variable of the type CTFont.
+    private func convert(_ value: Range<Int>, _ first: ExprSyntax) {
+        if first.is(IfExprSyntax.self) || first.is(SwitchExprSyntax.self) || first.as(MemberAccessExprSyntax.self)?.base == nil && first.is(MemberAccessExprSyntax.self) || first.trimmedDescription.hasPrefix(".") { return }
+        // A cast at the same place comes first, so that its own edits stay inside
+        edits.insert((value.lowerBound..<value.lowerBound, "("), at: 0); edits.append((value.upperBound..<value.upperBound, ")._ctFont"))
+    }
+    /// Whether the nearest variable of that name says that it is a CTFont
+    private func holdsCTFont(_ target: ExprSyntax) -> Bool {
+        let member = target.as(MemberAccessExprSyntax.self), ofSelf = member?.base?.trimmedDescription == "self"
+        guard let name = ofSelf ? member?.declName.baseName.text : target.as(DeclReferenceExprSyntax.self)?.baseName.text else { return false }
+        func type(_ d: VariableDeclSyntax?) -> String? {
+            d?.bindings.first { $0.pattern.trimmedDescription == name }.map { $0.typeAnnotation?.type.trimmedDescription ?? "" }
+        }
+        var p = target.parent
+        while let q = p {
+            if !ofSelf {
+                if let t = q.as(CodeBlockItemListSyntax.self)?.lazy.compactMap({ type($0.item.as(VariableDeclSyntax.self)) }).first { return t == "CTFont" }
+                let parameters = q.as(FunctionDeclSyntax.self)?.signature.parameterClause ?? q.as(InitializerDeclSyntax.self)?.signature.parameterClause
+                if parameters?.parameters.contains(where: { ($0.secondName ?? $0.firstName).text == name }) == true { return false }
+            }
+            if let m = q.as(MemberBlockSyntax.self) { return m.members.lazy.compactMap { type($0.decl.as(VariableDeclSyntax.self)) }.first == "CTFont" }
+            p = q.parent
+        }
+        return false
+    }
+    override func visit(_ n: PatternBindingSyntax) -> SyntaxVisitorContinueKind {
+        if n.typeAnnotation?.type.trimmedDescription == "CTFont", let value = n.initializer?.value { convert(range(value), value) }
         return .visitChildren
     }
     override func visit(_ n: ReturnStmtSyntax) -> SyntaxVisitorContinueKind { edits += optionalPair(n); return .visitChildren }
