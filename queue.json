@@ -121,6 +121,14 @@
    "title": "Stopping a crashing app ends its crash reporter too",
    "body": "An app that crashes starts Swift's crash reporter (`swift-backtrace`). When `tapsim stop` ended such an app, the reporter lived on and held the app's output and connections open, so stopping could wait for it. It is now ended with the app. A crash that nobody interrupts is reported as before.\n\nTested with a new test, which waits forever without the change, and the other tests of the agent actions (42).",
    "since": 1798892958.352788
+  },
+  {
+   "pr": 1000418,
+   "branch": "glass/scroll",
+   "sha": "ae038eb573007e4268c5c13d6ee9d03ad0891df5",
+   "title": "SwiftUI pages scroll by whole pixels, and keep their gradients; glass rims cost half",
+   "body": "Scrolling pages with many cards and a lot of glass is smoother.\n\n- SwiftUI content now moves by whole pixels under a finger, while it slows down, at a stretched end and in animations, as UIKit's scroll views already did here. Before, a page on its way back from a stretched end was at a new fraction of a pixel in each picture, so nothing that had been drawn could be used again.\n- Gradients on cards are kept as pixels from 15,000 pixels on (before: 400,000), all of them at once instead of again for each part that scrolls into sight, and put in place with exact sums.\n- The light that large glass picks up along its rim is worked out for every second pixel. At most 2 of 255 levels differ.\n\nMeasured while two open source apps were dragged up and down: one with many gradients shows 60 pictures a second with 4.5 ms on the main thread; one with many glass cards takes 11 ms to draw a picture instead of 14, and 3 ms instead of 9 on the main thread.\n\nTests: a new one follows a finger, its momentum and a stretched end and checks that the content is always on whole pixels. All 856 SwiftUI tests and 11,232 renderer checks passed.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
+   "since": 1798893899.7373648
   }
  ],
  "refused": {
@@ -152,8 +160,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798893897.3567529,
-  "beat": 1798893897.356753
+  "since": 1798893902.595553,
+  "beat": 1798893902.5955534
  },
  "limit": 8,
  "runs": [
@@ -445,7 +453,7 @@
   1000407,
   1000409
  ],
- "last": 1000417,
+ "last": 1000418,
  "pulls": {
   "1000084": 569,
   "1000086": 570,
