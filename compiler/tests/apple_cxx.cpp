@@ -1,4 +1,4 @@
-// Plain C++ written for Apple's systems, as the database Realm is: compiled with `-include SIMAppleCxx.h` and linked with Core Foundation.
+// Plain C++ written for Apple's systems, as the database Realm is: compiled with `-include SIMAppleCxx.h -include SIMFoundation.h` and linked with Core Foundation.
 #include <sys/event.h>
 #include <cstdio>
 #include <string>
@@ -75,6 +75,9 @@ static void strings() {
 }
 
 int main() {
+  char path[] = "/tmp/synced-XXXXXX"; int file = mkstemp(path);
+  check(write(file, "x", 1) == 1 && fcntl(file, F_FULLFSYNC) == 0 && fcntl(file, F_BARRIERFSYNC) == 0, "a file is written in full");
+  close(file); unlink(path);
   check(which(int64_t(1)) == 1 && which(uint64_t(1)) == 2 && which(int_fast64_t(1)) == 1, "64 bits");
   char text[100]; check(strerror_r(ENOENT, text, sizeof text) == 0 && std::string(text) == "No such file or directory", "strerror_r");
   check(pthread_main_np() == 1, "main thread");

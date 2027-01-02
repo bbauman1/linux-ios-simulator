@@ -8,8 +8,13 @@
 #include <Availability.h>
 #include <strings.h>  // Apple's <string.h> brings bzero
 #include <fcntl.h>
+// Linux has no command for these. F_GETOWN changes nothing and answers 0, as they do; the database Realm takes any other answer for a failed write.
+// What was written survives an app that crashes without them too.
 #ifndef F_FULLFSYNC
-#define F_FULLFSYNC 51  // fcntl refuses it, and callers fall back to fsync
+#define F_FULLFSYNC F_GETOWN
+#endif
+#ifndef F_BARRIERFSYNC
+#define F_BARRIERFSYNC F_GETOWN
 #endif
 #include <spawn.h>  // has a field named __used
 #include <sys/stat.h>  // has fields named __unused on some systems, so it goes first
