@@ -24,7 +24,7 @@ static inline mach_port_t mach_task_self(void) { return 1; }
 static inline kern_return_t vm_allocate(vm_map_t t, vm_address_t *at, vm_size_t size, int flags) {
   void *p = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
   if (p == MAP_FAILED) return KERN_NO_SPACE;
-  *at = (vm_address_t)p;
+  *at = (vm_address_t)p;  // shared memory, because only that can be mapped twice
   return KERN_SUCCESS;
 }
 static inline kern_return_t vm_deallocate(vm_map_t t, vm_address_t at, vm_size_t size) { return munmap((void *)at, size) ? KERN_FAILURE : KERN_SUCCESS; }

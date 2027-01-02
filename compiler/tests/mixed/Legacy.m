@@ -1,3 +1,4 @@
+#define LEGACY_IN_C
 #import "Legacy.h"
 #import "Mixed-Swift.h"
 #include <objc/runtime.h>

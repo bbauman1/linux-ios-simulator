@@ -77,7 +77,8 @@ final class StandInTests: XCTestCase {
         XCTAssertTrue(enums["KitLevel"]!.hasSuffix(" KitLevel : NSUInteger { kKitLevelNone = 0, kKitLevelDebug = 3, KitLevelWarning = 4 };"), enums["KitLevel"]!)
         XCTAssertTrue(enums["KITMode"]!.contains("language=\"Swift\", defined_in=\"Kit\""))
         let header = "typedef NS_ENUM(NSUInteger,\n    KitLevel); // in Swift\ntypedef NS_ENUM(NSInteger, Other);\n- (void)set:(enum KitLevel)level;"
-        XCTAssertEqual(ForwardEnums.defined(in: header, enums), header.replacingOccurrences(of: "KitLevel);", with: "KitLevel); " + enums["KitLevel"]!))
+        XCTAssertEqual(ForwardEnums.defined(in: header, enums, module: "Kit"),
+                       header.replacingOccurrences(of: "KitLevel);", with: "KitLevel);\n#ifndef SIM_SWIFT_DEFINES_ENUMS_OF_Kit\n\(enums["KitLevel"]!)\n#endif\n"))
     }
 
     func testWhatHeadersAskFor() {
@@ -273,6 +274,22 @@ final class StandInTests: XCTestCase {
         XCTAssertTrue(Files.exists(folder.appending(path: "out/include/Kit/Thing.h")))
         XCTAssertFalse(Files.exists(folder.appending(path: "out/include/Kit/Kit-Swift.h")))
         XCTAssertFalse(library.hasSwift)
+    }
+
+    /// A library in C whose framework has headers, but no module
+    func testFrameworkOfCWithoutModule() throws {
+        let folder = NSTemporaryDirectory().appending(path: "stand-in-c-\(getpid())"), root = folder.appending(path: "kit.xcframework/ios-arm64_x86_64-simulator/kit.framework")
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try Files.writeIfChanged("typedef struct Kit Kit;\nextern Kit *kit_make(int size);\n", to: root.appending(path: "Headers/kit.h"))
+        try Files.writeIfChanged("#include <string>\nnamespace kit { std::string name(); }\n", to: root.appending(path: "Headers/kit_cxx.h"))
+        var library = try XCTUnwrap(StandIn(xcframework: folder.appending(path: "kit.xcframework")))
+        try library.write(to: folder.appending(path: "out"))
+        let code = try XCTUnwrap(readText(folder.appending(path: "out/kit-ObjC.m")))
+        XCTAssertTrue(code.contains("#import <kit/kit.h>") && !code.contains("kit_cxx.h") && code.contains("kit_make(int size) {"), code)
+        XCTAssertTrue(Files.exists(folder.appending(path: "out/include/kit/kit_cxx.h")))
+        // Its makers have the same library for Linux.
+        library.use(linuxLibrary: "/libkit.so", missing: "int kit_extra;")
+        XCTAssertEqual(library.files.keys.sorted(), ["include/module.modulemap", "kit-Linux.c"])
     }
 
     /// A framework whose own header says nothing: with a file of Objective-C, other targets still find its module and its Swift classes.

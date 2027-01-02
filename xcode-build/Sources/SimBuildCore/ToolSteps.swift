@@ -659,11 +659,26 @@ public enum ToolSteps {
         // Foundation for Linux has an empty type of this name: see ComponentsStyle.swift in frameworks/.
         let spans = bundles.replacing(#/\bDate\.ComponentsFormatStyle\b/#, with: "Date._ComponentsFormatStyle")
         let images = spans.contains("_dyld_") ? showDarwin(spans) ?? spans : spans
-        let versions = rewriteVersionChecks(images, keepOpaque: true) ?? images
+        let managed = makeManagedObjects(images) ?? images
+        let versions = rewriteVersionChecks(yieldObsolete(managed), keepOpaque: true) ?? yieldObsolete(managed)
         let properties = nameHiddenProperties(versions) ?? versions
         // Only for files with UIKit's names, so that all others stay as they are.
         let result = (text.contains(#/\bUI[A-Z]\w/#.wordBoundaryKind(.simple)) ? importUIKit(properties) : nil) ?? properties
         return result == original ? nil : result
+    }
+
+    /// `@available(iOS, obsoleted: 15) func overlay(...)` fills in for older systems. This compiler doesn't know the iOS version, so Apple's own wins.
+    static func yieldObsolete(_ text: String) -> String {
+        guard text.contains("obsoleted:") else { return text }
+        return text.replacing(#/(@available\(iOS,[^()\n]*\bobsoleted:\s*\d+(?:\.\d+)*[^()\n]*\))(?=\s+(?:@\w+\s+|\w+\s+)*func\b)/#) { "@_disfavoredOverload \($0.1)" }
+    }
+
+    /// `let new = self.init(context: context)` in a static function for every kind of managed object. Apple's class comes from Objective-C,
+    /// where Swift allows that, and this one is written in Swift. An initializer that calls another one stays as it is.
+    static func makeManagedObjects(_ text: String) -> String? {
+        guard text.contains("self.init(context:"), text.contains(#/\bextension\s+(?:NSManagedObject\b|\w+\s+where\s[^{]*\bSelf\s*:\s*NSManagedObject\b)/#) else { return nil }
+        let result = text.replacing(#/((?:[=(,?:]|\breturn|->\s*Self\s*\{)\s*)self\.init\(context:/#) { "\($0.1)self._made(context:" }
+        return result == text ? nil : result
     }
 
     /// `guard lock.withLock({ value == nil }) else { return }` before a `let value` means the property. Apple's newest compiler knows
