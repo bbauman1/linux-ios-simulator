@@ -377,7 +377,10 @@ bool is_glass_blend(int m) { return m >= SR_BLEND_GLASS_TINT_LIGHT && m <= SR_BL
 // out = color + behind * (1 - scale) + luma * (behind's brightness) - drop, by the coverage of what is drawn.
 // The selection capsule makes the colours behind stronger and darker: fitted to the tab bars of test-apps/14-glass-uikit on
 // iOS 27.2, within 1.2 (light) and 1.7 (dark) levels of 255 on average.
-static sk_sp<SkBlender> glass_blender(int m) {
+// blend_rows.cpp has the same sums for whole layers.
+const float kGlassBlends[8][4] = {{0, 0, 0, 0}, {1, 0, 0, 0}, {0, -0.194f, 0.191f, -0.074f}, {0, -0.196f, 0.068f, -0.328f},
+                                  {0, 0, 0.4f, 0}, {0.33f, 0, 0, 0}, {0, 0, 0.67f, 0}, {0.55f, 0, 0, 0}};
+static const std::array<sk_sp<SkBlender>, 8> &glass_blenders() {
     static const auto all = [] {
         auto [effect, error] = SkRuntimeEffect::MakeForBlender(SkString(
             "uniform half color, scale, drop, luma;"
@@ -405,13 +408,15 @@ static sk_sp<SkBlender> glass_blender(int m) {
             "  return half4(clamp(clamp(t, 0, 1) * s.a + d.rgb * (1 - s.a), 0, a), a);"
             "}"));
         std::array<sk_sp<SkBlender>, 8> out;
-        static const float k[8][4] = {{0, 0, 0, 0}, {1, 0, 0, 0}, {0, -0.194f, 0.191f, -0.074f}, {0, -0.196f, 0.068f, -0.328f},
-                                      {0, 0, 0.4f, 0}, {0.33f, 0, 0, 0}, {0, 0, 0.67f, 0}, {0.55f, 0, 0, 0}};
-        for (int i = 0; tint && i < 2; i++) out[i] = tint->makeBlender(SkData::MakeWithCopy(k[i], sizeof(float)));
-        for (int i = 2; effect && i < 8; i++) out[i] = effect->makeBlender(SkData::MakeWithCopy(k[i], sizeof k[i]));
+        for (int i = 0; tint && i < 2; i++) out[i] = tint->makeBlender(SkData::MakeWithCopy(kGlassBlends[i], sizeof(float)));
+        for (int i = 2; effect && i < 8; i++) out[i] = effect->makeBlender(SkData::MakeWithCopy(kGlassBlends[i], sizeof kGlassBlends[i]));
         return out;
     }();
-    return all[m - SR_BLEND_GLASS_TINT_LIGHT];
+    return all;
+}
+int which_glass_blend(const SkBlender *b) {
+    if (b) for (int i = 0; i < 8; i++) if (glass_blenders()[(size_t)i].get() == b) return i;
+    return -1;
 }
 // The shadow of iOS menus deepens colours more than black would, and a little differently for each: white loses the shadow's
 // alpha, mid grey 1.4 times that, pure red 2.7 times, while blue also gains some red and green. Fitted to
@@ -469,7 +474,7 @@ static SkBlendMode blend_mode(int m) {
     return (unsigned)m < std::size(t) ? t[m] : B::kSrcOver;
 }
 void set_blend(SkPaint &p, int m) {
-    if (is_glass_blend(m)) p.setBlender(glass_blender(m));
+    if (is_glass_blend(m)) p.setBlender(glass_blenders()[(size_t)(m - SR_BLEND_GLASS_TINT_LIGHT)]);
     else if (m == SR_BLEND_MENU_SHADOW) p.setBlender(menu_shadow_blender());
     else if (m == SR_BLEND_PLUS_DARKER) p.setBlender(plus_darker_blender());
     else p.setBlendMode(m == SR_BLEND_CUT_SIBLINGS ? SkBlendMode::kDstOut : blend_mode(m));
