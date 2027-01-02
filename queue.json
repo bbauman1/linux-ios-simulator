@@ -1,18 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 1000370,
-   "branch": "uikit-bridge/swift-updates",
-   "sha": "8541ade6e1395d8b2d059fe7877bd89b79b9acd0",
-   "title": "The merge check can go back to another version of Swift",
-   "body": "Each machine keeps its test checkout, with the Swift toolchain in it. A test of a branch with a newer Swift leaves that version behind, and the next test without that branch then stops with \"This needs Swift 6.3.3\". The merge script now takes a toolchain away when the version to test needs another one, and setup fetches the right one.\n\nThis comes before the move to Swift 6.4.4. It changes only the merge script, so nobody has to build anything again.\n\nTested: scripts/test-merge.py passes, and a small program with three cases (the same version, a newer one and back). Not tested: a whole check that changes the version, which the Swift 6.4.4 branch does next.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
-   "since": 1798880810.852322,
-   "hurry": true,
-   "ok": "8541ade6e1395d8b2d059fe7877bd89b79b9acd0",
-   "on": "cfe2ba79aab664ab47950823689c6fa1133f5bf3",
-   "pull": 769
-  },
-  {
    "pr": 1000343,
    "branch": "apps/objc-gaps-4",
    "sha": "f0091a107e8fb2a4538842a699ca0a0fd18dcb53",
@@ -117,17 +105,6 @@
    "since": 1798882113.1801572,
    "ok": "0188cb244ce21c5c03f88d3788bf32f5662078e8",
    "on": "2502cb996c9a0f5e95962b77b37a1b7fb6131f56"
-  },
-  {
-   "pr": 1000377,
-   "branch": "glass/nested",
-   "sha": "c888fa37f5620d40bc0c7d83d8f074c7bed99c8e",
-   "title": "Own views, pickers and tabs in glass bars look as on iOS 27.2, and Metal layers need no device",
-   "body": "## What changes\nAll compared with Apple's pictures of the test apps on iOS 27.2.\n\n**Bars**\n- UIKit toolbars and navigation bars: an app's own views have Apple's sizes and distances, share glass with symbols next to them, and system colors in them change as on other glass. A long view at the left may take the title's place.\n- A tab bar with `toolbarColorScheme` shows its selected tab in white or black unless the app has a tint of its own.\n- A segmented picker in a bar at the bottom has its own glass on the bar's glass.\n- A UIKit scroll view under SwiftUI's bars is no longer veiled at the bottom.\n\n**Colors**\n- Borderless buttons with their own tint on glass change with what is below, as at Apple.\n\n**Metal**\n- A `CAMetalLayer` without a device uses the default one, and its picture keeps the layer's scale. Before, a layer that never set `device` drew nothing.\n\n**Test pages**\n- New page `grays-on-materials` in app 14: the system's grays on three materials over six colors.\n- Apple's pictures of `hosted-bars`.\n\n## Checks\nSwiftUI 821 tests, UIKit 1,272 (iOS 27) and 2,988 (iOS 18), Metal layer 9, all passing.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
-   "since": 1798882203.1767092,
-   "ok": "c888fa37f5620d40bc0c7d83d8f074c7bed99c8e",
-   "on": "2502cb996c9a0f5e95962b77b37a1b7fb6131f56",
-   "pull": 770
   },
   {
    "pr": 1000379,
@@ -336,9 +313,6 @@
  ],
  "failed": [],
  "landed": [
-  1000170,
-  1000173,
-  1000166,
   1000171,
   1000170,
   1000173,
@@ -535,7 +509,10 @@
   1000372,
   1000368,
   1000372,
-  1000367
+  1000367,
+  1000367,
+  1000370,
+  1000377
  ],
  "last": 1000384,
  "pulls": {
