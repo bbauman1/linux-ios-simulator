@@ -305,6 +305,7 @@ public enum AppStore {
   /// These take a UIWindowScene. StoreKit does not depend on UIKit here, so any object will do. Nothing is shown.
   @MainActor public static func requestReview<Scene: AnyObject>(in scene: Scene) { ReviewLog.note() }
   @MainActor public static func showManageSubscriptions<Scene: AnyObject>(in scene: Scene) async throws {}
+  @MainActor public static func showManageSubscriptions<Scene: AnyObject>(in scene: Scene, subscriptionGroupID: String) async throws {}
 }
 enum ReviewLog { static func note() { NotificationCenter.default.post(name: .init("SimulatorReviewRequested"), object: nil) } }
 
