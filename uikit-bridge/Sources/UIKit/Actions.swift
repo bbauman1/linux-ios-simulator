@@ -194,7 +194,7 @@ func _ownValue(_ object: NSObject, _ path: String) -> Any? {
     }
     return value
 }
-private func _setOwn(_ object: NSObject, _ path: String, _ value: Any?) {
+func _setOwn(_ object: NSObject, _ path: String, _ value: Any?) {
     var o = object, parts = path.split(separator: ".").map(String.init)
     let last = parts.removeLast()
     if !parts.isEmpty {
