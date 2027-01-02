@@ -24,7 +24,7 @@ extension View {
     @_disfavoredOverload nonisolated public func searchable<S: StringProtocol>(text: Binding<String>, isPresented: Binding<Bool>, placement: SearchFieldPlacement = .automatic, prompt: S) -> some View { searchable(text: text, isPresented: isPresented, placement: placement, prompt: Text(prompt)) }
 }
 /// What someone chose to search for, in front of the text in the field.
-struct SearchTokens { let chips: AnyView, isEmpty: () -> Bool, clear: () -> Void }
+struct SearchTokens { let chips: AnyView, isEmpty: () -> Bool, clear: () -> Void; /** Ignores values that are no tokens of this field. */ let add: (Any) -> Void }
 extension View {
     nonisolated public func searchable<C: RandomAccessCollection & RangeReplaceableCollection, T: View>(text: Binding<String>, tokens: Binding<C>, isPresented: Binding<Bool>, placement: SearchFieldPlacement = .automatic, prompt: Text? = nil, @ViewBuilder token: @escaping (C.Element) -> T) -> some View where C.Element: Identifiable {
         tokenSearch(text, tokens, isPresented, placement, prompt, token)
@@ -47,12 +47,12 @@ extension View {
         editableSearch(text, editableTokens, nil, placement, prompt, token)
     }
     nonisolated private func editableSearch<C: RandomAccessCollection & RangeReplaceableCollection>(_ text: Binding<String>, _ tokens: Binding<C>, _ isPresented: Binding<Bool>?, _ placement: SearchFieldPlacement, _ prompt: Text?, _ token: @escaping (Binding<C.Element>) -> some View) -> some View where C.Element: Identifiable {
-        let chosen = SearchTokens(chips: AnyView(EditableChips(tokens: tokens, token: token)), isEmpty: { tokens.wrappedValue.isEmpty }, clear: { tokens.wrappedValue = C() })
+        let chosen = SearchTokens(chips: AnyView(EditableChips(tokens: tokens, token: token)), isEmpty: { tokens.wrappedValue.isEmpty }, clear: { tokens.wrappedValue = C() }, add: { if let one = $0 as? C.Element, !tokens.wrappedValue.contains(where: { $0.id == one.id }) { tokens.wrappedValue.append(one) } })
         return modifier(Searching(search: SearchContent(text: text, prompt: prompt ?? Text(verbatim: "Search"), isPresented: isPresented, placement: placement, tokens: chosen)))
     }
     nonisolated private func tokenSearch<C: RandomAccessCollection & RangeReplaceableCollection, T: View>(_ text: Binding<String>, _ tokens: Binding<C>, _ isPresented: Binding<Bool>?, _ placement: SearchFieldPlacement, _ prompt: Text?, _ token: @escaping (C.Element) -> T) -> some View where C.Element: Identifiable {
         let chips = AnyView(TokenChips(tokens: tokens, token: token))
-        let chosen = SearchTokens(chips: chips, isEmpty: { tokens.wrappedValue.isEmpty }, clear: { tokens.wrappedValue = C() })
+        let chosen = SearchTokens(chips: chips, isEmpty: { tokens.wrappedValue.isEmpty }, clear: { tokens.wrappedValue = C() }, add: { if let one = $0 as? C.Element, !tokens.wrappedValue.contains(where: { $0.id == one.id }) { tokens.wrappedValue.append(one) } })
         return modifier(Searching(search: SearchContent(text: text, prompt: prompt ?? Text(verbatim: "Search"), isPresented: isPresented, placement: placement, tokens: chosen)))
     }
 }
@@ -158,7 +158,9 @@ extension View {
         searchable(text: text, placement: placement, prompt: prompt).searchSuggestions(suggestions)
     }
     /// The text that a suggestion puts into the search field.
-    nonisolated public func searchCompletion(_ completion: String) -> some View { modifier(SearchCompletion(text: completion)) }
+    nonisolated public func searchCompletion(_ completion: String) -> some View { modifier(SearchCompletion(text: completion, token: nil)) }
+    /// The token that a suggestion puts into the search field, in place of the text.
+    nonisolated public func searchCompletion<T: Identifiable>(_ token: T) -> some View { modifier(SearchCompletion(text: "", token: token)) }
     nonisolated public func searchFocused(_ binding: FocusState<Bool>.Binding) -> some View { modifier(SearchFocus(isFocused: { binding.wrappedValue }, set: { binding.wrappedValue = $0 })) }
     nonisolated public func searchFocused<V: Hashable>(_ binding: FocusState<V>.Binding, equals value: V) -> some View {
         modifier(SearchFocus(isFocused: { binding.wrappedValue == value }, set: { if $0 { binding.wrappedValue = value } else if binding.wrappedValue == value { binding.wrappedValue = binding.reset } }))
@@ -195,14 +197,17 @@ struct ScopeBar: View {
 }
 private struct SearchTextKey: EnvironmentKey { static var defaultValue: Binding<String>? { nil } }
 extension EnvironmentValues { fileprivate var searchText: Binding<String>? { get { self[SearchTextKey.self] } set { self[SearchTextKey.self] = newValue } } }
+private struct AddTokenKey: EnvironmentKey { static var defaultValue: ((Any) -> Void)? { nil } }
+extension EnvironmentValues { fileprivate var addSearchToken: ((Any) -> Void)? { get { self[AddTokenKey.self] } set { self[AddTokenKey.self] = newValue } } }
 private struct TakenKey: EnvironmentKey { static var defaultValue: StateLocation<String?>? { nil } }
 extension EnvironmentValues { fileprivate var takenSuggestion: StateLocation<String?>? { get { self[TakenKey.self] } set { self[TakenKey.self] = newValue } } }
 private struct SearchCompletion: ViewModifier {
-    let text: String
+    let text: String, token: Any?
     @Environment(\.searchText) private var search
+    @Environment(\.addSearchToken) private var add
     @Environment(\.takenSuggestion) private var taken
     func body(content: Content) -> some View {
-        if let search { Button { search.wrappedValue = text; taken?.set(text, transaction: .current) } label: { content.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) } } else { content }
+        if let search { Button { if let token { add?(token) } else { taken?.set(text, transaction: .current) }; search.wrappedValue = text } label: { content.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) } } else { content }
     }
 }
 /// Ties the focus state to the search.
@@ -224,7 +229,7 @@ struct SuggestionList: View {
             ChildrenReader(suggestions) { children in
                 if !children.isEmpty { List { ForEach(children) { $0 } }.listStyle(.plain).background(Color.systemBackground, ignoresSafeAreaEdges: .all) }
             }
-            .environment(\.searchText, search.text).environment(\.takenSuggestion, title.takenSuggestion)
+            .environment(\.searchText, search.text).environment(\.addSearchToken, search.tokens?.add).environment(\.takenSuggestion, title.takenSuggestion)
         }
     }
 }
