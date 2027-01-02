@@ -82,7 +82,7 @@ import Testing
     @Test(arguments: [18, 27]) func largeTitlesInTheBar(ios: Int) throws {
         let h = phone(NavigationStack { Color.red.navigationTitle("Home").toolbarTitleDisplayMode(.inlineLarge).toolbar { Button("Add") {} } }, ios: ios)
         let title = try #require(h.element(label: "Home")?.frame), button = try #require(h.element(label: "Add")?.frame)
-        #expect(title[0] < 20 && title[3] > 36 && abs(title[1] + title[3] / 2 - button[1] - button[3] / 2) < 2)
+        #expect(title[0] < 20 && title[3] > 36 && abs(title[1] + title[3] / 2 - button[1] - button[3] / 2 - (ios == 18 ? 12 : 0)) < 2)
     }
     @Test func prominentTabs() throws {
         let h = phone(TabView {

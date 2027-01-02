@@ -394,7 +394,9 @@ public struct NavigationStack<Data, Root: View>: View {
                     title.foldsSearch.set(usesGlass && content.search.map { !$0.placement.isAlwaysShown && !$0.placement.isPrincipal && !floats($0) && (!isWide || sizeClass != .regular || $0.placement.isDrawer) } == true, transaction: .current)
                     title.hasNoBar.set(previous == nil && leave == nil && (!isWide || column == nil && !hasToggle) && $0.hasNothing && content.search == nil, transaction: .current)
                     title.hasSubtitle.set(usesGlass && $0.hasLargeSubtitle, transaction: .current)
-                    title.asksForLarge = $0.isLarge(after: before)
+                    title.asksForLarge = $0.isLarge(after: before) || $0.hasInlineLargeTitle && !usesGlass
+                    title.isInline = $0.hasInlineLargeTitle && !usesGlass && before == nil
+                    title.hasNoListMargin.set($0.hasInlineLargeTitle && usesGlass && before != nil, transaction: .current)
                     title.isLarge.set(title.asksForLarge && $0.asShown.title?.isBlank == false && !hasSmallTitles, transaction: .current)
                 }
                 // Outside of what is observed, since the list has settings for the bar of its own.
@@ -539,7 +541,11 @@ struct SearchRow: View {
     let hasSubtitle = StateLocation(false)
     /// The height of that text, or of the app's own view there. A line of the usual text before it is laid out.
     let subtitleHeight = StateLocation(CGFloat(13 + 1 / 3.0))
-    var height: CGFloat { hasSubtitle.current ? 58 + subtitleHeight.current : Self.titleHeight }
+    /// iOS 18: a large title beside the buttons makes the bar only a little higher.
+    var isInline = false
+    /// iOS 27: lists on later pages that ask for such a title start right below the bar.
+    let hasNoListMargin = StateLocation(false)
+    var height: CGFloat { isInline ? 18 : hasSubtitle.current ? 58 + subtitleHeight.current : Self.titleHeight }
     /// Whether there is more content under a bar at the bottom.
     let bottom = TabBarEdge()
     /// The suggestion that is in the search field. The list of them stays away until the text changes.
@@ -618,7 +624,7 @@ private struct NavigationBarHost: View {
             // On an iPad a page shows sharp beside the row of tabs, and its scroll view fades only behind the status bar.
             let isUnderTabs = usesGlass && topTabsHeight > 0 && !hasTabsInSidebar && content.background == nil
             let isOverContent = content.backgroundVisibility == .visible || content.backgroundVisibility == .automatic && (offset > (isSearching ? 0 : max((title.stops.last ?? 0) - 1, 0)) || usesGlass && !isLarge && title.isCovered.get())
-            NavigationBar(bar: content.asShown, search: title, isSearching: isSearching, isFieldOpen: title.isSearching.get(), isRoot: previous == nil, isLarge: isLarge, collapsed: isLarge ? min(max(offset - fold, 0), title.hasSubtitle.get() && title.subtitleHeight.get() > 0 ? title.height : TitleCollapse.titleHeight) : 0, titleHeight: title.height, fold: fold, floats: floats, backTitle: previous?.get().title.flatMap { $0.isBlank ? nil : $0 }, back: back)
+            NavigationBar(bar: content.asShown, search: title, isSearching: isSearching, isFieldOpen: title.isSearching.get(), isRoot: previous == nil, isLarge: isLarge, collapsed: isLarge ? min(max(offset - fold, 0), title.isInline || title.hasSubtitle.get() && title.subtitleHeight.get() > 0 ? title.height : TitleCollapse.titleHeight) : 0, titleHeight: title.height, fold: fold, floats: floats, backTitle: previous?.get().title.flatMap { $0.isBlank ? nil : $0 }, back: back)
                 .testContainer("navigationBar", identifier: content.title)
                 .background(isOverContent ? content.background ?? (usesGlass ? content.hasPinnedHeaders || isSoft || isUnderTabs ? AnyShapeStyle(Color.clear) : AnyShapeStyle(ScrollEdgeStyle(isGrouped: content.isGrouped)) : AnyShapeStyle(Material.bar)) : AnyShapeStyle(Color.clear))
                 .overlay(alignment: .bottom) { if isOverContent { if usesGlass { if !content.hasPinnedHeaders, !isSoft, !isUnderTabs { Color.primary.opacity(0.1).frame(height: 1 / 3).ignoresSafeArea(edges: .horizontal) } } else { Divider().ignoresSafeArea(edges: .horizontal) } } }
@@ -842,10 +848,10 @@ struct NavigationBar: View {
             let buttons = ForEach(Array(bar.items.filter(\.placement.isSecondary).enumerated()), id: \.offset) { $0.element.content.environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly)) }
             if usesGlass { ChildrenReader(buttons.environment(\.fontWeight, .medium)) { if !$0.isEmpty { SharedBarGlass(children: Array($0)) } } } else { HStack(spacing: 29) { buttons }.imageScale(.large) } }
         } else if let own = items(.title).first, usesGlass || !isLarge || collapsed >= titleHeight - 1 { withMenu(own.element.content, label: nil)
-        } else if !isUnderTabs || !isRoot || isEditor, let title = bar.title, !isLarge || collapsed >= titleHeight - 1 {
+        } else if !isUnderTabs || !isRoot || isEditor, let title = bar.title, !isLarge || isInlineLarge || collapsed >= titleHeight - 1 {
             let small = items(.subtitle).first?.element.content, hasSubtitle = usesGlass && (bar.subtitle != nil || small != nil)
-            let text = VStack(alignment: bar.hasInlineLargeTitle ? .leading : .center, spacing: 0) {
-                title.titleLook(bar.hasInlineLargeTitle ? look.largeTitle : look.title, bar.hasInlineLargeTitle ? .largeTitle.bold() : hasSubtitle ? .system(size: 15, weight: .semibold) : .headline).lineLimit(1).accessibilityAddTraits(.isHeader)
+            let text = VStack(alignment: hasInlineLarge ? .leading : .center, spacing: 0) {
+                title.titleLook(hasInlineLarge ? look.largeTitle : look.title, hasInlineLarge ? .largeTitle.bold() : hasSubtitle ? .system(size: 15, weight: .semibold) : .headline).lineLimit(1).accessibilityAddTraits(.isHeader)
                 if let small, usesGlass { small.imageScale(.large) } else if hasSubtitle { bar.subtitle.font(.caption).foregroundStyle(Color.secondary).lineLimit(1) }
             }
             withMenu(text, label: title)
@@ -867,9 +873,13 @@ struct NavigationBar: View {
             .buttonStyle(TitleMenuStyle()).environment(\.isInBar, !usesGlass).accessibilityLabel((label ?? bar.title ?? Text(verbatim: "")) + Text(verbatim: ", Actions Menu"))
         } else { text }
     }
+    /// Measured with page `inline-large` of test app 14: as soon as the page scrolls, and on later pages, the title is small and in the
+    /// middle. iOS 18 then has the usual large title on later pages.
+    private var hasInlineLarge: Bool { bar.hasInlineLargeTitle && isRoot && search.offset.get() < 8 }
+    private var isInlineLarge: Bool { bar.hasInlineLargeTitle && isRoot && !usesGlass }
     /// At the start instead of in the middle, if the app asks for that. A search field in place of the title takes the room there is.
     private var placedTitle: some View { ZStack { titleView }.layoutValue(key: TitleAtStart.self, value: titleIsAtStart) }
-    private var titleIsAtStart: Bool { bar.titleAlignment == .leading && bar.mode != .large || bar.hasInlineLargeTitle }
+    private var titleIsAtStart: Bool { bar.titleAlignment == .leading && bar.mode != .large || hasInlineLarge }
     /// The buttons between two spacers share one piece of glass. A button with a glass style of its own does not take part.
     private func glassGroups(_ side: ToolbarItemPlacement.Side) -> some View {
         let groups = ordered(side).filter { !$0.placement.isEmphasized }.split(whereSeparator: \.isSpacer).map { Array($0.enumerated()) }
@@ -918,7 +928,7 @@ struct NavigationBar: View {
                     inlineSearch.padding(.trailing, 1)
                 }
                 .modifier(BarButtonLook())
-                ZStack { if !hasTitleRow { titleView } }.barElement(.title).layoutValue(key: TitleAtStart.self, value: titleIsAtStart)
+                ZStack { if !hasTitleRow { titleView.offset(y: hasInlineLarge ? 12 : 0) } }.barElement(.title).layoutValue(key: TitleAtStart.self, value: titleIsAtStart)
             }
             } }
             // Titles and buttons stop growing here, measured on iOS 18.0 and 27.2.
@@ -935,7 +945,7 @@ struct NavigationBar: View {
                     .frame(height: usesGlass ? 44 : 27).padding(.bottom, usesGlass ? 10 : 13.5)
                     .transition(.besideSearch(onGlass: usesGlass))
             }
-            if isLarge, collapsed < titleHeight - 1, let title = bar.title {
+            if isLarge, isInlineLarge { Color.clear.frame(height: max(titleHeight - collapsed, 0)) } else if isLarge, collapsed < titleHeight - 1, let title = bar.title {
                 // Measured on iOS 27.2. The subtitle reaches into the title's line.
                 let hasSubtitle = usesGlass && bar.hasLargeSubtitle, own = items(.largeSubtitle).first
                 VStack(alignment: .leading, spacing: -2 - 1 / 3) {
