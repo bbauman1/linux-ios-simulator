@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds FoundationEssentials (Swift's own Data, Date, URL...) from swift-foundation with our compiler.
 # usage: SWIFTC=path ICU=stock-swift/usr/lib/swift MACROS=dir-with-libFoundationMacros.so overlay/build-essentials.sh SOURCES OVERLAY_DIR
-# SOURCES holds swift-foundation (release/6.3, with ../patches/swift-foundation.patch and ../../frameworks/patches/swift-foundation-locale.patch) and swift-collections (1.1.4).
+# SOURCES holds swift-foundation (release/6.4, with ../patches/swift-foundation.patch and ../../frameworks/patches/swift-foundation-locale.patch) and swift-collections (1.1.6).
 # The result doesn't depend on Foundation, so it needs building once. Run build.sh after it.
 set -euo pipefail
 src=$(realpath "$1"); mkdir -p "$2/essentials" "$2/lib" "$2/obj"; out=$(realpath "$2"); inc=$out/essentials # apart from include/, which build.sh rewrites
@@ -27,11 +27,11 @@ module InternalCollectionsUtilities "$c/InternalCollectionsUtilities" &&
 module _RopeModule "$c/RopeModule" && module OrderedCollections "$c/OrderedCollections" &&
 module DequeModule "$c/DequeModule"
 A=()
-for v in 0.1 0.2 0.3 0.4 6.0.2 6.1 6.2 6.3; do for n in FoundationPreview FoundationPredicate FoundationPredicateRegex; do
+for v in 0.1 0.2 0.3 0.4 6.0.2 6.1 6.2 6.3 6.4 6.4.2; do for n in FoundationPreview FoundationPredicate FoundationPredicateRegex; do
   A+=(-Xfrontend -enable-experimental-feature -Xfrontend "AvailabilityMacro=$n $v:macOS 15, iOS 18, tvOS 18, watchOS 11")
 done; done
 E=()
-for e in ImportMacroAliases VariadicGenerics LifetimeDependence AddressableTypes AllowUnsafeAttribute BuiltinModule AccessLevelOnImport; do
+for e in ImportMacroAliases VariadicGenerics Lifetimes LifetimeDependence AddressableTypes AllowUnsafeAttribute BuiltinModule AccessLevelOnImport; do
   E+=(-enable-experimental-feature "$e")
 done
 module FoundationEssentials "$f/FoundationEssentials" "${A[@]}" -plugin-path "$MACROS" -package-name SwiftFoundation \
