@@ -130,17 +130,24 @@ static id Proxy(Class cls, UITraitCollection *traits, NSArray *containers) {
   [gProxies addObject:p];
   return p;
 }
+static NSArray *Classes(Class first, va_list rest) {
+  NSMutableArray *all = [NSMutableArray new];
+  for (Class c = first; c; c = va_arg(rest, Class)) [all addObject:c];
+  return all;
+}
 @implementation UIView (UIAppearance)
 + (instancetype)appearance { return Proxy(self, nil, @[]); }
 + (instancetype)appearanceForTraitCollection:(UITraitCollection *)t { return Proxy(self, t, @[]); }
 + (instancetype)appearanceForTraitCollection:(UITraitCollection *)t whenContainedInInstancesOfClasses:(NSArray *)containers { return Proxy(self, t, containers); }
 + (instancetype)appearanceWhenContainedInInstancesOfClasses:(NSArray *)containers { return Proxy(self, nil, containers); }
++ (instancetype)appearanceWhenContainedIn:(Class)first, ... { va_list rest; va_start(rest, first); id p = Proxy(self, nil, Classes(first, rest)); va_end(rest); return p; }
 @end
 @implementation UIBarItem (UIAppearance)
 + (instancetype)appearance { return Proxy(self, nil, @[]); }
 + (instancetype)appearanceForTraitCollection:(UITraitCollection *)t { return Proxy(self, t, @[]); }
 + (instancetype)appearanceForTraitCollection:(UITraitCollection *)t whenContainedInInstancesOfClasses:(NSArray *)containers { return Proxy(self, t, containers); }
 + (instancetype)appearanceWhenContainedInInstancesOfClasses:(NSArray *)containers { return Proxy(self, nil, containers); }
++ (instancetype)appearanceWhenContainedIn:(Class)first, ... { va_list rest; va_start(rest, first); id p = Proxy(self, nil, Classes(first, rest)); va_end(rest); return p; }
 @end
 
 @implementation UIMotionEffect

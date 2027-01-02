@@ -7045,6 +7045,30 @@ static void TestPresentationMotion(void) {
 @end
 @implementation OwnLabel
 @end
+// Names from before iOS 9, which older Objective-C libraries still use.
+@interface OldNamesLabel : UILabel
+@end
+@implementation OldNamesLabel
+@end
+@interface OldNamesBox : UIView
+@end
+@implementation OldNamesBox
+@end
+static void TestNamesBeforeIOS9(void) {
+  [OldNamesLabel appearanceWhenContainedIn:OldNamesBox.class, nil].textColor = UIColor.redColor;
+  UIView *root = FreshRoot();
+  OldNamesBox *box = [OldNamesBox new];
+  OldNamesLabel *inside = [OldNamesLabel new], *outside = [OldNamesLabel new];
+  [box addSubview:inside]; [root addSubview:box]; [root addSubview:outside];
+  CHECK([inside.textColor isEqual:UIColor.redColor] && ![outside.textColor isEqual:UIColor.redColor]);
+  CGRect all = UIScreen.mainScreen.bounds, app = UIScreen.mainScreen.applicationFrame;
+  CHECK(CGRectGetMinY(app) == CGRectGetHeight(UIApplication.sharedApplication.statusBarFrame) && CGRectGetMaxY(app) == CGRectGetHeight(all));
+  CHECK(UIToolbarPositionAny == UIBarPositionAny && UIBarMetricsLandscapePhone == UIBarMetricsCompact);
+  __block BOOL ran = NO;
+  UIStoryboardPopoverSegue *segue = [UIStoryboardPopoverSegue segueWithIdentifier:@"old" source:[UIViewController new] destination:[UIViewController new] performHandler:^{ ran = YES; }];
+  [segue perform];
+  CHECK(ran && !segue.popoverController && UIColor.underPageBackgroundColor);
+}
 static void TestAppearanceOrder(void) {
   UIWindow *before = nil, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
   for (UIWindow *x in UIApplication.sharedApplication.windows) if (x.isKeyWindow) before = x;
@@ -13503,7 +13527,7 @@ int main(int argc, char **argv) {
     TestCommonNames();
     TestGeometryText();
     TestOwnViewsBesideLabels(); TestAnchorsInReusedRows(); TestLateAlertActions(); TestOwnBars(); TestBarButtonWithoutTarget(); TestBarHiddenByApp(); TestInsetBeforeFirstLayout(); TestTurnedCells(); TestOwnDealloc(); TestBarRegions(); TestDynamicRangeNames(); TestRestlessLayout(); TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestReleasedWindows(); TestReleasedFields(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir); TestOwnSizes(); TestOwnBarColors();
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestNamesBeforeIOS9(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir); TestOwnSizes(); TestOwnBarColors();
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
       TestNextPageWhileOneLeaves();
     TestCollectionMembers(dir);

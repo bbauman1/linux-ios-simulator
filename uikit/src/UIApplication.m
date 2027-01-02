@@ -71,6 +71,11 @@ static void (^gLaunched)(void);
   return s;
 }
 - (CGRect)bounds { return (CGRect){CGPointZero, Screen(gScreenNext ? *gScreenNext : gDevice)}; }
+- (CGRect)applicationFrame {
+  CGRect all = self.bounds;
+  CGFloat top = CGRectGetHeight(UIApplication.sharedApplication.statusBarFrame);
+  return CGRectMake(0, top, all.size.width, all.size.height - top);
+}
 - (CGFloat)scale { return gDevice.scale; }
 @end
 

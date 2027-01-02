@@ -5,6 +5,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property(class, nonatomic, readonly) UIScreen *mainScreen;
 @property(nonatomic, readonly) CGRect bounds;
 @property(nonatomic, readonly) CGFloat scale;
+/// The bounds without the status bar. From before iOS 9.
+@property(nonatomic, readonly) CGRect applicationFrame;
 @end
 typedef CGFloat UIWindowLevel NS_TYPED_EXTENSIBLE_ENUM;
 UIKIT_EXTERN const UIWindowLevel UIWindowLevelNormal, UIWindowLevelAlert, UIWindowLevelStatusBar;

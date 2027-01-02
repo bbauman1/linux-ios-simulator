@@ -183,6 +183,12 @@ typedef NS_ENUM(NSInteger, UINavigationItemTitleAlignment) { UINavigationItemTit
 @end
 
 typedef NS_ENUM(NSInteger, UIBarPosition) { UIBarPositionAny, UIBarPositionBottom, UIBarPositionTop, UIBarPositionTopAttached };
+#ifndef __swift__  // names from before iOS 7
+typedef UIBarPosition UIToolbarPosition;
+#define UIToolbarPositionAny UIBarPositionAny
+#define UIToolbarPositionBottom UIBarPositionBottom
+#define UIToolbarPositionTop UIBarPositionTop
+#endif
 @protocol UIBarPositioning <NSObject>
 @property(nonatomic, readonly) UIBarPosition barPosition;
 @end

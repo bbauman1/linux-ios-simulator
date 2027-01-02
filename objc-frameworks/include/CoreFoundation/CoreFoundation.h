@@ -55,6 +55,10 @@ typedef bool Boolean;  // Swift sees Apple's Boolean as Bool
 #else
 typedef unsigned char Boolean;
 #endif
+#if !defined(__swift__) && !defined(TRUE)  // from Apple's MacTypes.h
+#define TRUE 1
+#define FALSE 0
+#endif
 typedef uint8_t UInt8;
 typedef uint16_t UInt16, UniChar;
 typedef uint32_t UInt32;
@@ -191,6 +195,8 @@ CF_EXPORT void CFDataGetBytes(CFDataRef d, CFRange range, UInt8 *buffer);
 CF_EXPORT UInt8 *CFDataGetMutableBytePtr(CFMutableDataRef d);
 CF_EXPORT void CFDataSetLength(CFMutableDataRef d, CFIndex length);
 CF_EXPORT void CFDataAppendBytes(CFMutableDataRef d, const UInt8 *bytes, CFIndex n);
+CF_EXPORT void CFDataReplaceBytes(CFMutableDataRef d, CFRange range, const UInt8 *bytes, CFIndex n);
+CF_EXPORT void CFDataDeleteBytes(CFMutableDataRef d, CFRange range);
 
 typedef const void *(*CFAllocatorRetainCallBack)(const void *);
 typedef struct {
@@ -250,6 +256,8 @@ typedef CF_ENUM(CFIndex, CFNumberType) {
   kCFNumberCFIndexType, kCFNumberNSIntegerType, kCFNumberCGFloatType,
 };
 CF_EXPORT CFTypeID CFNumberGetTypeID(void);
+CF_EXPORT CFNumberType CFNumberGetType(CFNumberRef n);
+CF_EXPORT Boolean CFNumberIsFloatType(CFNumberRef n);
 CF_EXPORT CFTypeID CFBooleanGetTypeID(void);
 CF_EXPORT CFNumberRef CFNumberCreate(CFAllocatorRef a, CFNumberType t, const void *value) CF_RETURNS_RETAINED;
 CF_EXPORT Boolean CFNumberGetValue(CFNumberRef n, CFNumberType t, void *value);

@@ -638,7 +638,8 @@ static NSAttributedString *Styled(SIMNibContext *nib, NSArray *fragments) {
   __weak UIViewController *source = self.controller;
   NSString *kind = s[@"kind"];
   BOOL animated = s[@"animates"] ? [s[@"animates"] boolValue] : YES;
-  return [UIStoryboardSegue segueWithIdentifier:s[@"identifier"] source:source destination:destination performHandler:^{
+  Class usual = [kind isEqual:@"popover"] ? UIStoryboardPopoverSegue.class : UIStoryboardSegue.class;
+  return [usual segueWithIdentifier:s[@"identifier"] source:source destination:destination performHandler:^{
     BOOL shows = [kind isEqualToString:@"show"] || [kind isEqualToString:@"push"] || [kind isEqualToString:@"showDetail"];
     SEL show = NSSelectorFromString([kind isEqualToString:@"showDetail"] ? @"showDetailViewController:sender:" : @"showViewController:sender:");
     SEL present = NSSelectorFromString(@"presentViewController:animated:completion:");
@@ -925,6 +926,8 @@ static NSDictionary *Read(NSData *data) {
   return self;
 }
 - (void)perform { if (_handler) _handler(); }
+@end
+@implementation UIStoryboardPopoverSegue
 @end
 
 @implementation UIViewController (UIStoryboard)
