@@ -386,9 +386,14 @@ public final class NetworkListener<ApplicationProtocol: NetworkProtocolOptions>:
         more.onTermination = { [base] _ in base.cancel() }
         base.start(queue: DispatchQueue(label: "Network.listener"))
         let stack = stack
-        try await withThrowingDiscardingTaskGroup { group in
-            for try await new in accepted { group.addTask { try? await handler(NetworkConnection(new, stack)) } }
-        }
+        var failure: (any Error)?
+        do {
+            try await withThrowingDiscardingTaskGroup { group in
+                for try await new in accepted { group.addTask { try? await handler(NetworkConnection(new, stack)) } }
+            }
+        } catch { failure = error }
+        await base.end()  // whoever runs the next listener can have the same port
+        if let failure { throw failure }
         try Task.checkCancellation()
     }
 }

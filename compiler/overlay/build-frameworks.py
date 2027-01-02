@@ -152,7 +152,9 @@ def header(n, files):
         with open(types, 'w') as f: f.write((open(own(n)).read() if os.path.exists(own(n)) else '#import <Foundation/Foundation.h>\n') + '\n'.join(s.header) + '\n')
     has = os.path.exists(types); flags = []; parts = ''
     def module(*names):
-        with open(d + '/module.modulemap', 'w') as f: f.write(f'module {n} [system] {{\n' + ''.join(f'  header "{h}"\n' for h in names) + f'{parts}  export *\n  link "swift{n}"\n}}\n')
+        # Clang reads the maps of all modules to find one, also while this one is written. So it appears as a whole.
+        with open(f'{tmp}/{n}/module.modulemap', 'w') as f: f.write(f'module {n} [system] {{\n' + ''.join(f'  header "{h}"\n' for h in names) + f'{parts}  export *\n  link "swift{n}"\n}}\n')
+        os.replace(f'{tmp}/{n}/module.modulemap', d + '/module.modulemap')
     old = f'{fw}/modules/{n}/module.modulemap'
     if os.path.exists(old): parts = ''.join(re.findall(r'^  module .*\n', open(old).read(), re.M))
     for h in (f'{n}.h', f'{n}-Swift.h'): os.path.exists(f'{d}/{h}') and os.remove(f'{d}/{h}')
