@@ -4,9 +4,6 @@ import CoreFoundation
 import Foundation
 import Glibc
 
-public typealias CFAllocatorRetainCallBack = @convention(c) (UnsafeRawPointer?) -> UnsafeRawPointer?
-public typealias CFAllocatorReleaseCallBack = @convention(c) (UnsafeRawPointer?) -> Void
-public typealias CFAllocatorCopyDescriptionCallBack = @convention(c) (UnsafeRawPointer?) -> UnsafeRawPointer?
 public typealias CFHostClientCallBack = (CFHost, CFHostInfoType, UnsafePointer<CFStreamError>?, UnsafeMutableRawPointer?) -> Void
 public enum CFHostInfoType: Int32, Sendable { case addresses, names, reachability }
 public struct CFHostClientContext: @unchecked Sendable {
