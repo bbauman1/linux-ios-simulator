@@ -84,9 +84,6 @@ extension CIFilter {
 extension CIFilterProtocol {
   public static func customAttributes() -> [String : Any]? { nil }
 }
-extension CIPhotoEffect {
-  public var extrapolate: Bool { false }
-}
 public protocol CICoreMLModel: CIFilterProtocol {
   var headIndex: Float { get }
   var inputImage: CIImage? { get }

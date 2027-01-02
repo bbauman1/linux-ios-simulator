@@ -68,7 +68,11 @@ typedef double CFTimeInterval, CFAbsoluteTime;
 typedef unsigned long CFTypeID, CFOptionFlags;
 typedef unsigned int CFStringEncoding;
 #ifndef CF_RETURNS_RETAINED
+#ifdef __swift__  // Pixel buffers are objects for Swift.
+#define CF_RETURNS_RETAINED __attribute__((cf_returns_retained)) __attribute__((ns_returns_retained))
+#else
 #define CF_RETURNS_RETAINED __attribute__((cf_returns_retained))
+#endif
 #define CF_RETURNS_NOT_RETAINED __attribute__((cf_returns_not_retained))
 #endif
 @class CIImage, CIFilter, CIColor, CIContext;
@@ -135,7 +139,7 @@ typedef NS_OPTIONS(NSUInteger, NSAttributedStringEnumerationOptions) {
 @end
 @interface NSURLSessionDownloadTask (AppleNames)
 /// There is never anything to resume from.
-- (void)cancelByProducingResumeData:(void (^)(NSData *_Nullable resumeData))completionHandler __attribute__((swift_name("cancel(byProducingResumeData:)")));
+- (void)cancelByProducingResumeData:(void (^)(NSData *_Nullable resumeData))completionHandler __attribute__((swift_name("cancel(byProducingResumeData:)"), swift_async_name("cancelByProducingResumeData()")));
 @end
 
 @interface NSURLSession (AppleNames)

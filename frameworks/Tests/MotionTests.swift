@@ -16,6 +16,7 @@ import Foundation
     let flat = m.deviceMotion!
     check(m.isDeviceMotionActive && near(m.accelerometerData!.acceleration.z, -1), "flat on a table")
     check(near(flat.attitude.pitch, 0) && near(flat.attitude.roll, 0) && near(flat.attitude.yaw, 0) && near(flat.attitude.quaternion.w, 1), "attitude of a flat phone")
+    check(near(flat.attitude.rotationMatrix.m11, 1) && CMRotationMatrix().m11 == 0 && CMQuaternion().w == 0 && flat.magneticField.accuracy == .uncalibrated, "structures without values are zero")
 
     nonisolated(unsafe) var seen: [CMDeviceMotion] = []
     let lock = NSLock()

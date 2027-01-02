@@ -26,7 +26,10 @@ final class Buffer: NSObject, MTLBuffer, @unchecked Sendable {
   init(_ bytes: UnsafeMutableRawPointer, _ length: Int, _ options: MTLResourceOptions, heap: Heap? = nil, offset: Int = 0, free: ((UnsafeMutableRawPointer, Int) -> Void)?) {
     self.bytes = bytes; self.length = length; resourceOptions = options; self.free = free; owner = heap; heapOffset = offset
   }
-  deinit { free?(bytes, length) }
+  deinit { free?(bytes, length); if aliased.made { owner?.give(back: length) } }
+  private let aliased = Aliased()
+  func makeAliasable() { if let owner, aliased.made { owner.give(back: length) } }
+  func isAliasable() -> Bool { aliased.is }
   static func make(_ length: Int, _ options: MTLResourceOptions, heap: Heap? = nil) -> Buffer? {
     // More than asked for: shaders read whole vectors, and apps that start one thread too many write past the end, which a GPU forgives.
     guard length > 0, length <= Device.shared.maxBufferLength, let p = calloc(1, length + 1024) else { return nil }
@@ -46,6 +49,14 @@ final class Buffer: NSObject, MTLBuffer, @unchecked Sendable {
     guard row > 0, bytesPerRow >= row, offset >= 0, bytesPerRow * (descriptor.height - 1) + row <= length - offset else { return nil }
     return Texture(descriptor, memory: bytes + offset, stride: bytesPerRow, owner: self, offset: offset)
   }
+}
+/// Whether a heap may give out a resource's memory again. Each resource has memory of its own, so only the heap's count changes.
+final class Aliased: @unchecked Sendable {
+  private let lock = NSLock()
+  private var done = false
+  var `is`: Bool { lock.withLock { done } }
+  /// True the first time.
+  var made: Bool { lock.withLock { defer { done = true }; return !done } }
 }
 extension MTLResource {
   var cpuCacheMode: MTLCPUCacheMode { .init(rawValue: resourceOptions.rawValue & 15) ?? .defaultCache }
@@ -77,7 +88,11 @@ final class Texture: NSObject, MTLTexture, @unchecked Sendable {
       NSLog("tapsim: Metal textures of the format %@ don't work here", "\(d.pixelFormat)")
       return nil
     }
-    guard d.width > 0, d.height > 0, d.depth > 0, d.arrayLength > 0, d.mipmapLevelCount > 0, d.mipmapLevelCount <= Int(TMLevels), d.width <= (d.textureType == .typeTextureBuffer ? 1 << 28 : 16384), d.height <= 16384, d.depth <= 2048, d.arrayLength <= 2048, samples <= Int(TMSamples), memory == nil || flat else { return nil }
+    guard d.width > 0, d.height > 0, d.depth > 0, d.arrayLength > 0, d.mipmapLevelCount > 0, d.mipmapLevelCount <= Int(TMLevels), d.width <= (d.textureType == .typeTextureBuffer ? 1 << 28 : 16384), d.height <= 16384, d.depth <= 2048, d.arrayLength <= 2048, samples <= Int(TMSamples), memory == nil || flat else {
+      NSLog("tapsim: no Metal texture has %ld x %ld x %ld pixels, %ld layers, %ld levels and %ld samples", d.width, d.height, d.depth, d.arrayLength, d.mipmapLevelCount, samples)
+      return nil
+    }
+    if 160...167 ~= d.pixelFormat.rawValue, d.width & (d.width - 1) != 0 || d.height & (d.height - 1) != 0 { NSLog("tapsim: PVRTC textures need sides that are powers of two, not %ld x %ld", d.width, d.height); return nil }
     let slices = d.arrayLength * samples * faces
     var size = 0, places: [(at: Int, width: Int, height: Int, stride: Int)] = []
     for l in 0..<d.mipmapLevelCount {
@@ -114,11 +129,14 @@ final class Texture: NSObject, MTLTexture, @unchecked Sendable {
     super.init()
     swizzled(swizzle)
   }
+  private let aliased = Aliased()
+  func makeAliasable() { if let heap = owner as? Heap, aliased.made { heap.give(back: Device.shared.heapTextureSizeAndAlign(descriptor: about).size) } }
+  func isAliasable() -> Bool { aliased.is }
   private func swizzled(_ s: MTLTextureSwizzleChannels) {
     shared.pointee.swizzle = (s.red.rawValue, s.green.rawValue, s.blue.rawValue, s.alpha.rawValue); shared.pointee.swizzled = s.plain ? 0 : 1
   }
   deinit {
-    if owner == nil || owner is Heap { free(cm_bytes(shared, 0)); Device.shared.count(-allocatedSize); (owner as? Heap)?.give(back: Device.shared.heapTextureSizeAndAlign(descriptor: about).size) }
+    if owner == nil || owner is Heap { free(cm_bytes(shared, 0)); Device.shared.count(-allocatedSize); makeAliasable() }
     shared.deinitialize(count: 1); shared.deallocate()
   }
 
@@ -216,7 +234,7 @@ final class Heap: NSObject, MTLHeap, @unchecked Sendable {
   func makeBuffer(length: Int, options: MTLResourceOptions) -> (any MTLBuffer)? {
     take(length) {
       guard let p = calloc(1, length + 1024) else { return nil }
-      return Buffer(p, length, options, heap: self) { [self] p, n in free(p); lock.withLock { used -= n } }
+      return Buffer(p, length, options, heap: self) { p, _ in free(p) }
     }
   }
   func makeBuffer(length: Int, options: MTLResourceOptions, offset: Int) -> (any MTLBuffer)? { makeBuffer(length: length, options: options) }

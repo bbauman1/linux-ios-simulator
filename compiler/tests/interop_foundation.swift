@@ -118,4 +118,11 @@ do { // Swift objects as keys
   check((paths as? [AnyKeyPath: String])?[\Box.size] == "size", "a key path as a key")
   check(names[Name("a")] as? Int == 1 && names[Name("b")] == nil, "a Swift object as a key")
 }
+do { // Only the nils go, wherever they are
+  let weak = NSPointerArray(options: [.weakMemory, .objectPersonality]), objects = (0..<3).map { _ in NSObject() }
+  func add(_ o: NSObject?) { weak.addPointer(o.map { Unmanaged.passUnretained($0).toOpaque() }) }
+  add(objects[0]); add(nil); weak.compact(); check(weak.count == 1, "one object and a nil")
+  add(objects[1]); add(nil); add(objects[2]); weak.compact()
+  check(weak.allObjects.count == 3 && zip(weak.allObjects, objects).allSatisfy { $0 as AnyObject === $1 }, "three objects in their order")
+}
 print(failures, "failures")

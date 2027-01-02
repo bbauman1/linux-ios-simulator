@@ -78,7 +78,7 @@ public enum SCNNodeFocusBehavior: Int, Sendable {
   case focusable = 2
 }
 extension SCNSceneRenderer {
-  public func present(_ a: SCNScene, with: SKTransition, incomingPointOfView eye: SCNNode?, completionHandler: (() -> Void)?) { scene = a; pointOfView = eye; completionHandler?() }
+  public func present(_ a: SCNScene, with: SKTransition, incomingPointOfView eye: SCNNode?, completionHandler: (() -> Void)? = nil) { scene = a; pointOfView = eye; completionHandler?() }
   public var currentRenderCommandEncoder: (any MTLRenderCommandEncoder)? { nil }
   public var device: (any MTLDevice)? { MTLCreateSystemDefaultDevice() }
   public var currentRenderPassDescriptor: MTLRenderPassDescriptor { MTLRenderPassDescriptor() }
@@ -91,7 +91,6 @@ extension SCNSceneRenderer {
   public var audioListener: SCNNode? { nil }
   public var currentTime: TimeInterval { 0 }
   public var isTemporalAntialiasingEnabled: Bool { false }
-  public var usesReverseZ: Bool { true }
 }
 open class SCNLayer: NSObject, @unchecked Sendable {
   open var scene: SCNScene? = nil
@@ -127,7 +126,7 @@ public enum SCNTessellationSmoothingMode: Int, Sendable {
   case pnTriangles = 1
 }
 extension SCNGeometrySource.Semantic {
-  public init(_ rawValue: String) { self.rawValue = rawValue }
+  public init(_ rawValue: String) { self.init(rawValue: rawValue) }
 }
 public protocol SCNActionable: NSObjectProtocol {
   func runAction(_ a: SCNAction)
@@ -289,5 +288,10 @@ public let SCN_ENABLE_METAL: Int32 = 1
 public let SCN_ENABLE_OPENGL: Int32 = 1
 /// Apple's usual values
 final class CameraControls: NSObject, SCNCameraControlConfiguration {
-  let allowsTranslation = true, autoSwitchToFreeCamera = true, flyModeVelocity: CGFloat = 1, panSensitivity: CGFloat = 1, rotationSensitivity: CGFloat = 1, truckSensitivity: CGFloat = 1
+  let allowsTranslation = true
+  let autoSwitchToFreeCamera = true
+  let flyModeVelocity: CGFloat = 1
+  let panSensitivity: CGFloat = 1
+  let rotationSensitivity: CGFloat = 1
+  let truckSensitivity: CGFloat = 1
 }
