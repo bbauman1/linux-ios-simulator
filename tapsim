@@ -153,7 +153,7 @@ case ${1:-} in
     need_setup; shift; read_arguments "$@"
     simbuild run "$app" "${building[@]}"; beside=$sim/apps/$id
     simbuild build "$app" "${building[@]}" --widgets; "${command[@]}"
-    simbuild run "$app" "${building[@]}" --widgets --beside "$beside"
+    simbuild run "$app" "${building[@]}" --widgets; command+=(--beside "$beside")
     [[ " ${options[*]} " = *" --session"[\ =]* ]] || options+=(--session widgets)
     [[ " ${options[*]} " = *" --background "* ]] || options+=(--background)
     exec "$simview" run --id "$sim/apps/$id" "${options[@]}" -- "${command[@]}" ;;
