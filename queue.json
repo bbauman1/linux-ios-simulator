@@ -83,7 +83,9 @@
    "sha": "35e334707ddc0703c78040a4c5bef698a0fef753",
    "title": "Swift 6.4.4 for apps without Objective-C",
    "body": "The normal route, for apps without Objective-C, moves from Swift 6.3.3 to 6.4.4. Newer apps already need it: `any Type?` without parentheses is an error in 6.3.3, and some long arithmetic that 6.3.3 gives up on compiles in a second or two.\n\n- The toolchain comes from the official image swift:6.4.4-noble, pinned by its digest for both kinds of machine, as before.\n- Our small changes to Foundation apply to the source of 6.4.4. One is new: `#Predicate` of 6.4 accepts `localizedStandardContains`, `caseInsensitiveCompare` and one more only in Apple's Foundation, so we build that macro ourselves with them allowed.\n- The source rewriter leaves out what 6.4 does by itself.\n- Apps with Objective-C stay on their own compiler with Swift 6.3.3 for now. So code that both compile (swiftui/, frameworks/, parts of uikit-bridge/) must stay within 6.3. The check before each merge builds the shared parts with that compiler.\n\nThe first setup after this change builds everything again. scripts/fetch-swift.py replaces the older version, which it used to keep. The compiler for Objective-C is still built with 6.3.3.\n\nOur macros (SwiftUI's and SwiftData's) are built with 6.4.4 but also loaded by the compiler for apps with Objective-C. A protocol of swift-syntax that only the newer one has stopped that, so they throw a plain error now.\n\nTested with main of about 07:40 UTC:\n- All parts build, also those for apps with Objective-C.\n- All 102 programs of uikit-bridge/Tests and all tests of the frameworks pass.\n- Nine test apps give the usual results.\n- All apps of scripts/outside-apps.txt build and open.\n- An app with Objective-C packages (Mastodon's official one) builds and opens.\n\nNot tested: a setup on an ARM machine.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
-   "since": 1798881020.595166
+   "since": 1798881020.595166,
+   "ok": "35e334707ddc0703c78040a4c5bef698a0fef753",
+   "on": "cfe2ba79aab664ab47950823689c6fa1133f5bf3"
   },
   {
    "pr": 1000373,
@@ -192,23 +194,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798883539.7368991,
-  "beat": 1798883539.7368991
+  "since": 1798883549.62671,
+  "beat": 1798883549.6267102
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "91824b8f",
-   "kind": "check",
-   "prs": [
-    1000371
-   ],
-   "shas": [
-    "35e334707ddc0703c78040a4c5bef698a0fef753"
-   ],
-   "since": 1798881028.2473502,
-   "beat": 1798883525.4557834
-  },
   {
    "by": "200165ad",
    "kind": "train",
