@@ -1,5 +1,6 @@
 import Compression
 import Foundation
+import FoundationNetworking
 @_exported import UIKit
 
 // Browser extensions. What an extension says about itself in its manifest, its permissions and its address patterns are real. Its

@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 // SwiftUI pages on a UIKit navigation controller: the title, the buttons and the links of their views work in its bar.
-@MainActor final class Model: ObservableObject { @Published var opens = false, name = "First", hides = false; var leave: () -> Void = {} }
+@MainActor final class Model: ObservableObject { @Published var opens = false; @Published var name = "First"; @Published var hides = false; var leave: () -> Void = {} }
 @MainActor let model = Model()
 struct Detail: View {
     let name: String
