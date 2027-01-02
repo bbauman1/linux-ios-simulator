@@ -153,7 +153,9 @@ NSString *SIMSpokenSymbol(UIImage *image);  // for buttons without a name
 - (void)hide:(int)column;
 - (void)next;
 - (BOOL)shows:(int)column;
-- (CGFloat)widthOf:(int)column;
+- (CGFloat)widthOf:(int)column;  // 3 is the one on the right
+@property(nonatomic) BOOL inspects;
+- (void)setInspects:(BOOL)on animated:(BOOL)animated;
 @property(nonatomic) NSInteger chosen;  // a UISplitViewControllerDisplayMode, or 0 for the split view's own wish
 @property(nonatomic, readonly) NSInteger mode, behavior;
 - (void)setChosen:(NSInteger)mode animated:(BOOL)animated;
@@ -900,6 +902,7 @@ void SIMMovedCorners(UIView *_Nonnull v);
 /// The first words in a view.
 NSString *_Nullable SIMFirstText(UIView *_Nonnull v);
 @interface UISplitViewController (SIMPages)
+- (void)simTellColumn:(UISplitViewControllerColumn)column shows:(BOOL)shows did:(BOOL)did;
 @property(nonatomic, readonly) BOOL simCarriesPages;
 @end
 

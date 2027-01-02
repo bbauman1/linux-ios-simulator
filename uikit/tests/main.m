@@ -12133,6 +12133,58 @@ static void TestBarsBesideTabs(void) {
   CHECK(!Spoken(bar, @"flag") && Spoken(bar, @"More") && Spoken(bar, @"Home page"));
   w.hidden = YES;
 }
+@interface ColumnWatcher : NSObject <UISplitViewControllerDelegate>
+@property NSMutableArray<NSString *> *told;
+@end
+@implementation ColumnWatcher
+- (void)splitViewController:(UISplitViewController *)s willShowColumn:(UISplitViewControllerColumn)c { [self.told addObject:[NSString stringWithFormat:@"will show %ld", (long)c]]; }
+- (void)splitViewController:(UISplitViewController *)s didShowColumn:(UISplitViewControllerColumn)c { [self.told addObject:[NSString stringWithFormat:@"shown %ld", (long)c]]; }
+- (void)splitViewController:(UISplitViewController *)s willHideColumn:(UISplitViewControllerColumn)c { [self.told addObject:[NSString stringWithFormat:@"will hide %ld", (long)c]]; }
+- (void)splitViewController:(UISplitViewController *)s didHideColumn:(UISplitViewControllerColumn)c { [self.told addObject:[NSString stringWithFormat:@"hidden %ld", (long)c]]; }
+@end
+static void TestInspector(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  CGFloat W = w.bounds.size.width;
+  UISplitViewController *s = [[UISplitViewController alloc] initWithStyle:UISplitViewControllerStyleDoubleColumn];
+  ColumnWatcher *told = [ColumnWatcher new];
+  told.told = [NSMutableArray new];
+  s.delegate = told;
+  UIViewController *list = [UIViewController new], *page = [UIViewController new], *side = [UIViewController new];
+  [s setViewController:list forColumn:UISplitViewControllerColumnPrimary];
+  [s setViewController:page forColumn:UISplitViewControllerColumnSecondary];
+  [s setViewController:side forColumn:UISplitViewControllerColumnInspector];
+  w.rootViewController = s;
+  [w makeKeyAndVisible];
+  SIMHostAdvance(0.1);
+  CGRect (^at)(UIViewController *) = ^(UIViewController *c) { return [c.view convertRect:c.view.bounds toView:w]; };
+  CHECK([s isShowingColumn:UISplitViewControllerColumnPrimary] && ![s isShowingColumn:UISplitViewControllerColumnInspector] && page.view.safeAreaInsets.right == 0);
+  [s showColumn:UISplitViewControllerColumnInspector];
+  SIMHostAdvance(1);
+  CHECK([s isShowingColumn:UISplitViewControllerColumnInspector] && CGRectEqualToRect(at(side), CGRectMake(W - 280, 0, 280, w.bounds.size.height)), "%s", NSStringFromCGRect(at(side)).UTF8String);
+  CHECK(page.view.safeAreaInsets.right == 280 && side.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassCompact && side.parentViewController == s);
+  s.minimumInspectorColumnWidth = s.maximumInspectorColumnWidth = 250;
+  SIMHostAdvance(0.1);
+  CHECK(at(side).size.width == 250);
+  [s hideColumn:UISplitViewControllerColumnPrimary];
+  [s hideColumn:UISplitViewControllerColumnInspector];
+  SIMHostAdvance(1);
+  CHECK(![s isShowingColumn:UISplitViewControllerColumnPrimary] && page.view.safeAreaInsets.right == 0 && at(side).origin.x == W);
+  CHECK([told.told isEqual:(@[ @"will show 4", @"shown 4", @"will hide 0", @"will hide 4", @"hidden 4", @"hidden 0" ])], "%s", [told.told componentsJoinedByString:@", "].UTF8String);
+  // In a narrow window it closes, and comes back as a sheet when the app shows it.
+  [s showColumn:UISplitViewControllerColumnInspector];
+  SIMHostAdvance(1);
+  Window(504);
+  SIMHostAdvance(1);
+  CHECK(s.collapsed && ![s isShowingColumn:UISplitViewControllerColumnInspector] && !side.presentingViewController);
+  [s showColumn:UISplitViewControllerColumnInspector];
+  SIMHostAdvance(1);
+  CHECK(side.presentingViewController && [s isShowingColumn:UISplitViewControllerColumnInspector]);
+  [s hideColumn:UISplitViewControllerColumnInspector];
+  SIMHostAdvance(1);
+  CHECK(!side.presentingViewController);
+  Window(W);
+  w.hidden = YES;
+}
 static void TestPadWindows(void) {
   UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
   UISplitViewController *s = [[UISplitViewController alloc] initWithStyle:UISplitViewControllerStyleDoubleColumn];
@@ -12510,6 +12562,7 @@ int main(int argc, char **argv) {
       SIMHostLaunch(nil);
       TestSharingOnAPad(); TestBarsBesideTabs(); TestEditorBarsOnAPad(); TestPadWindows(); TestRowsInAnOpeningPanel(); TestAssetsForAPad();
       TestTabSidebar();
+      if (SIMSystemVersion() >= 26) TestInspector();
       printf("%d checks of an iPad's windows, %d failed\n", gChecks, gFailures);
       return gFailures ? 1 : 0;
     }
