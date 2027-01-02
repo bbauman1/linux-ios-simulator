@@ -2,7 +2,7 @@ import SwiftUI
 
 @main
 struct GlassApp: App {
-    /// The page comes from the launch argument `-page controls|merge|bars|search|find|expand|toolbar|toolbar-animated|flip|turned|faded|accent|bar-tint|bar-tint-search|bar-stack|press|filled|glass-menus|solid|tinted|sheet-colors|menu-places|flow|flow-offset|bar-scheme|shapes|extension|extension-side|hero|index|index-plain`.
+    /// The page comes from the launch argument `-page controls|merge|bars|search|find|expand|toolbar|toolbar-animated|flip|turned|faded|masked|bar-picker|accent|bar-tint|bar-tint-search|bar-stack|press|filled|glass-menus|solid|tinted|sheet-colors|menu-places|flow|flow-offset|bar-scheme|shapes|extension|extension-side|hero|index|index-plain`.
     private let page = UserDefaults.standard.string(forKey: "page") ?? "controls"
 
     var body: some Scene {
@@ -17,7 +17,11 @@ struct GlassApp: App {
             case "toolbar-animated": ToolbarPage(animation: .default)
             case "flip": FlipPage()
             case "turned": TurnedPage()
+            case "tilted": TiltedPage()
+            case "controls-on-glass": ControlsOnGlassPage()
             case "faded": FadedPage()
+            case "masked": MaskedPage()
+            case "bar-picker": BarPickerPage()
             case "accent": AccentPage()
             case "bar-tint": BarTintPage()
             case "bar-tint-search": BarTintSearchPage()
@@ -35,6 +39,7 @@ struct GlassApp: App {
             case "extension": ExtensionPage()
             case "extension-side": ExtensionPage(hasSide: true)
             case "hero": HeroPage()
+            case "hero-under": HeroPage(goesUnder: true)
             case "index": IndexPage()
             case "index-plain": IndexPage(isPlain: true)
             case "glass-menus": GlassMenusPage()
