@@ -82,6 +82,8 @@ void SIMAnimateRows(void (^changes)(void), void (^done)(BOOL)) {
   NSMutableDictionary<NSIndexPath *, UICollectionViewCell *> *_cells;
   NSMutableDictionary<NSArray *, UICollectionReusableView *> *_others;  // by kind and index path
   NSMutableDictionary<NSString *, NSMutableArray *> *_spare;
+  NSMutableArray<UIView *> *_leaving;
+  BOOL _reloading;
   NSMutableDictionary<NSString *, id> *_classes;
   NSMutableDictionary<NSNumber *, _UICollectionViewOrthogonalScrollView *> *_scrollers;
   NSMutableSet<NSIndexPath *> *_selected;
@@ -200,7 +202,7 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
   NSString *key = Key(kind, name);
   UICollectionReusableView *v = _spare[key].lastObject;
   id made = _classes[key];
-  if (v) { [_spare[key] removeLastObject]; [v prepareForReuse]; }
+  if (v) { [_spare[key] removeLastObject]; [v prepareForReuse]; if (_leaving) [self simTakeBack:v]; }
   else if ([made isKindOfClass:[UINib class]]) {
     for (id x in [(UINib *)made instantiateWithOwner:nil options:nil]) if ([x isKindOfClass:[UICollectionReusableView class]]) { v = x; break; }
   } else if (made) {
@@ -231,8 +233,14 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
   r->_handler(v, r->_kind, p);
   return v;
 }
+// As on iOS, what reloadData throws out stays in the view until the next layout, so that code which runs right after it still finds the old
+// rows among the subviews (SkeletonView clears its placeholders from them). Cells hear prepareForReuse while they are still there.
+// Measured on iOS 18.0 and 27.2.
+- (void)simLeave:(UIView *)v { if (_reloading) [_leaving addObject:v]; else [v removeFromSuperview]; }
+- (void)simTakeBack:(UIView *)v { [_leaving removeObjectIdenticalTo:v]; [v removeFromSuperview]; }
+- (void)simSendAway { for (UIView *v in _leaving) [v removeFromSuperview]; _leaving = nil; }
 - (void)simRecycle:(UICollectionReusableView *)v at:(NSIndexPath *)p {
-  [v removeFromSuperview];
+  [self simLeave:v];
   [_swipe forget:v];
   if (v.simReuse) {
     NSString *k = Key(v.simKind, v.simReuse);
@@ -256,8 +264,11 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
 - (void)simTextSizeChanged { [super simTextSizeChanged]; [self reloadData]; }
 - (void)reloadData {
   _simPlaceholders = nil;
+  _reloading = self.window != nil;
+  if (!_leaving) _leaving = [NSMutableArray new];
   for (NSIndexPath *p in _cells.allKeys) [self simRecycle:_cells[p] at:p];
   for (NSArray *k in _others) [self simRecycle:_others[k] at:nil];
+  _reloading = NO;
   [_cells removeAllObjects]; [_others removeAllObjects]; [_selected removeAllObjects];
   _indexLoaded = NO;
   _pressed = nil; _counts = nil; _dragFrom = _dragTo = nil; [_ahead removeAllObjects];
@@ -298,6 +309,10 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
 #pragma mark Layout
 - (void)layoutSubviews {
   [super layoutSubviews];
+  [self simPlaceItems];
+  if (!_placing) [self simSendAway];  // a cell that is being made ready can lay out its list again
+}
+- (void)simPlaceItems {
   if (self.bounds.size.width <= 0) return;
   [self simPlaceIndex];
   CGSize was = _placedSize, now = self.bounds.size;
