@@ -407,7 +407,7 @@ public struct NavigationStack<Data, Root: View>: View {
         }
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)  // also without any content
         .modifyItems { PageBottomItem($0, id: $1, env: $2, edge: title.bottom) }
-        .background(Color.systemBackground.opacity(columnFloats ? 0 : 1 - sheetFloat).animation(.sheetTurnsSolid, value: sheetFloat))
+        .background(Color.systemBackground.opacity(columnFloats ? 0 : 1 - sheetFloat).animation(.sheetTurnsSolid, value: sheetFloat).ignoresSafeArea())  // nothing behind a stack is seen, measured on iOS 27.2
         .interactive { if previous != nil { $0.goBack = swipe.handler(pop) } }
         .transformEnvironment(\.dismiss) { if previous != nil { $0 = dismissal } }
         .transformEnvironment(\.isPresented) { if previous != nil { $0 = true } }  // a stack in a sheet stays presented
@@ -1337,7 +1337,7 @@ struct PresentationRoot<Content: View>: View {
         let full = usesGlass && !isWide ? presented.filter { $0.kind == .sheet && !partial.contains($0.id) }.map(\.id) : []
         ZStack {
             // A cover takes the whole window, so what is under it stays alive without drawing.
-            Single(content: Page(content: content)).modifyItems { [container] in AnchorItem($0, id: $0.id, env: $2) { container.report($0.frame.size, $1) } }.environment(\.containerSize, container).avoidsKeyboard()
+            Single(content: Page(content: content)).modifyItems { [container] in AnchorItem($0, id: $0.id, env: $2) { container.report($1.frame.size, $2) } }.environment(\.containerSize, container).avoidsKeyboard()
                 .environment(\.isTintDimmed, !usesGlass && (isSharing || presented.contains { $0.kind != .floating }))
                 .environment(\.areControlsDimmed, isSharing || presented.contains { $0.kind != .floating || $0.anchor?.style == .popover })
                 .effect { [isBehindMenu = presented.contains { $0.kind == .floating }, isBlocked = (blocker != nil || isSharing) && !AccessibilityElement.isTested] in
@@ -2013,6 +2013,8 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
                     if let overflow, showsMore { MoreTabs(labels: labels, shown: overflow.more, select: select) }
                 }
                 .avoidsKeyboard()
+                // What lies behind the tabs is not seen, as each page is a screen of its own.
+                .background(Color.systemBackground)
                 if !isWide { pages.modifyItems { [edge] in ContentBottomItem($0, id: $1, env: $2, edge: edge) } }
                 if isWide { TopTabs(labels: labels, current: current, isHidden: isBarHidden, showsSidebar: showsSidebar, covers: isSideways != true, setSidebar: setSidebar, select: select, pages: pages).environment(\.roomBesideTabs, roomBesideTabs).environment(\.tabsAreAway, tabsAreAway) } else if isBarHidden {} else { let (labels, current, select) = inBar(current, select); if usesGlass { GlassTabBar(labels: labels, current: current, edge: edge, select: select, hasScheme: look.scheme != nil).testContainer("tabBar", label: Text(verbatim: "Tab Bar")).barScheme(look.scheme).zIndex(1) } else { HStack(spacing: 0) {
                     ForEach(Array(labels.enumerated()), id: \.offset) { offset, item in

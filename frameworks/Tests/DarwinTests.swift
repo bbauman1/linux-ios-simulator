@@ -74,6 +74,9 @@ final class Memory { var bytes: [CChar] = [], at = 0, closed = false }
     small = 2
     same(withUnsafeMutablePointer(to: &basic) { $0.withMemoryRebound(to: integer_t.self, capacity: 2) {
       task_info(mach_task_self_, task_flavor_t(MACH_TASK_BASIC_INFO), $0, &small) } }, KERN_INVALID_ARGUMENT, "too little room")
+    var role = task_category_policy(), isDefault: boolean_t = 1; small = 1
+    let asked = withUnsafeMutablePointer(to: &role) { $0.withMemoryRebound(to: integer_t.self, capacity: 1) { task_policy_get(mach_task_self_, task_policy_flavor_t(TASK_CATEGORY_POLICY), $0, &small, &isDefault) } }
+    check(asked == KERN_SUCCESS && role.role == TASK_FOREGROUND_APPLICATION.rawValue && isDefault == 0, "an app in front")
     var times = task_thread_times_info(); small = mach_msg_type_number_t(MemoryLayout<task_thread_times_info>.size / 4)
     let timed = withUnsafeMutablePointer(to: &times) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(small)) { task_info(mach_task_self_, task_flavor_t(TASK_THREAD_TIMES_INFO), $0, &small) } }
     check(timed == KERN_SUCCESS && times.user_time.seconds + times.user_time.microseconds + times.system_time.microseconds > 0, "thread times")

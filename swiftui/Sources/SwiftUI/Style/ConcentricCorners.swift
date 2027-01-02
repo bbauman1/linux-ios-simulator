@@ -16,7 +16,7 @@ extension Edge {
             var radius: CGFloat, isConcentric = false
             public static func fixed(_ radius: CGFloat) -> Style { Style(radius: radius) }
             public static var concentric: Style { Style(radius: 0, isConcentric: true) }
-            public static func concentric(minimum: Style?) -> Style { Style(radius: minimum?.radius ?? 0, isConcentric: true) }
+            public static func concentric(minimum: Style? = nil) -> Style { Style(radius: minimum?.radius ?? 0, isConcentric: true) }
             init(radius: CGFloat, isConcentric: Bool = false) { (self.radius, self.isConcentric) = (radius, isConcentric) }
             public init(floatLiteral value: Double) { radius = value }
             public init(integerLiteral value: Int) { radius = CGFloat(value) }
@@ -30,7 +30,7 @@ public struct RoundedRectangularShapeCorners: Equatable, Sendable {
     }
     public init(all: Edge.Corner.Style) { self.init(topLeading: all, topTrailing: all, bottomLeading: all, bottomTrailing: all) }
     public static var concentric: Self { Self(all: .concentric) }
-    public static func concentric(minimum: Edge.Corner.Style?) -> Self { Self(all: .concentric(minimum: minimum)) }
+    public static func concentric(minimum: Edge.Corner.Style? = nil) -> Self { Self(all: .concentric(minimum: minimum)) }
     public static func fixed(_ radius: CGFloat) -> Self { Self(all: .fixed(radius)) }
     public subscript(_ corner: Edge.Corner) -> Edge.Corner.Style {
         get { switch corner { case .topLeading: topLeading; case .topTrailing: topTrailing; case .bottomLeading: bottomLeading; case .bottomTrailing: bottomTrailing } }
