@@ -323,7 +323,7 @@ public struct _ShapeView<S: Shape, Style: ShapeStyle>: View, PrimitiveView {
     var fill = FillStyle()
     var stroke: StrokeStyle?
     nonisolated init(shape: S, style: Style, fill: FillStyle = FillStyle(), stroke: StrokeStyle? = nil) { (self.shape, self.style, self.fill, self.stroke) = (shape, style, fill, stroke) }
-    func makeNode(_ context: NodeContext) -> Node { LeafNode(context) { node, view in (view as! Self).item(node) } }
+    func makeNode(_ context: NodeContext) -> Node { LeafNode(context, isSame: { valuesMatch($0 as! Self, $1 as! Self) }) { node, view in (view as! Self).item(node) } }
     fileprivate func item(_ node: LeafNode) -> LayoutItem {
         // An outline is drawn as a line, which is quicker than filling it.
         if stroke == nil, let line = shape as? any StrokedShape { return line.item(node, style) }
@@ -433,8 +433,9 @@ public struct Capsule: InsettableShape {
 extension Shape where Self == Rectangle { nonisolated public static var rect: Rectangle { .init() } }
 extension Shape where Self == Circle { nonisolated public static var circle: Circle { .init() } }
 extension Shape where Self == Capsule {
+    nonisolated public static var capsule: Capsule { .init() }
     nonisolated public static func capsule(style: RoundedCornerStyle) -> Capsule { .init(style: style) }
-    nonisolated public static var capsule: Capsule { .init() } }
+}
 extension Shape where Self == Ellipse { nonisolated public static var ellipse: Ellipse { .init() } }
 extension Shape where Self == RoundedRectangle {
     nonisolated public static func rect(cornerSize: CGSize, style: RoundedCornerStyle = .continuous) -> RoundedRectangle { .init(cornerSize: cornerSize, style: style) }

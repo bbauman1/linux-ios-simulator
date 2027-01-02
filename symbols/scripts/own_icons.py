@@ -1349,6 +1349,70 @@ def needle_from_below(w, solid):
     return cut_or_add(circle_of(w, solid), union(marks, hand, disc(128, 168, w * 1.1)), solid)
 
 
+def dashes_below(w, solid):
+    return union(*(stroke(polyline((x, 228), (x + 20, 228)), w) for x in (28, 88, 148, 208)))
+
+
+def open_gauge_33(w, solid):
+    """A half open gauge with lines around it and a needle to the left of the middle."""
+    def out(degrees, near, far):
+        t = math.radians(degrees)
+        return stroke(polyline((128 + near * math.cos(t), 148 + near * math.sin(t)), (128 + far * math.cos(t), 148 + far * math.sin(t))), w)
+    return union(*(out(a, 88, 112) for a in (135, 172, 208, 288, 332, 368, 405)), out(247, 0, 104), disc(128, 148, w * 1.3))
+
+
+def dial_warning(w, solid):
+    """A half open gauge with lines around it, a needle far to the right, and an exclamation mark below."""
+    def out(degrees, near, far):
+        t = math.radians(degrees)
+        return stroke(polyline((128 + near * math.cos(t), 148 + near * math.sin(t)), (128 + far * math.cos(t), 148 + far * math.sin(t))), w)
+    marks = union(*(out(a, 88, 112) for a in (180, 212, 244, 276, 340, 368)))
+    return union(marks, out(308, 26, 104), stroke(polyline((128, 140), (128, 176)), w), disc(128, 206, w * 0.75))
+
+
+def measured_lines(w, solid):
+    """A length between two ends, over a scale."""
+    scale = [stroke(polyline((x, 224), (x, 176 if i % 2 == 0 else 196)), w) for i, x in enumerate(range(32, 225, 32))]
+    return union(stroke(polyline((32, 88), (224, 88)), w), stroke(polyline((32, 48), (32, 128)), w), stroke(polyline((224, 48), (224, 128)), w), *scale)
+
+
+def bank_euro(w, solid):
+    """A roof over two columns with a euro sign between them."""
+    roof = polyline((128, 28), (228, 88), (28, 88), closed=True)
+    sign = Path()
+    arc(sign, 136, 144, 30, 34, 50, 310)
+    parts = [stroke(polyline((x, 112), (x, 184)), w) for x in (52, 204)]
+    return union(roof, stroke(roof, w), stroke(sign, w * 0.9), stroke(polyline((92, 136), (134, 136)), w * 0.7), stroke(polyline((92, 154), (130, 154)), w * 0.7),
+                 stroke(polyline((28, 212), (228, 212)), w), *parts)
+
+
+def portrait_turned(w, solid):
+    """An upright page between two arrows that turn around it."""
+    page = outlined(box(76, 60, 104, 136, 18), w, solid)
+    top, bottom = Path(), Path()
+    arc(top, 128, 128, 112, 112, 280, 335)
+    arc(bottom, 128, 128, 112, 112, 100, 155)
+    return union(page, stroke(top, w), stroke(bottom, w), stroke(polyline((192, 72), (230, 82), (240, 44)), w), stroke(polyline((64, 184), (26, 174), (16, 212)), w))
+
+
+def shapes_dashed(w, solid):
+    """A rounded square in front of a dashed one."""
+    front = outlined(box(28, 28, 136, 136, 44), w, solid)
+    back = Path()
+    for x, y, a, b in ((184, 136, 280, 355), (184, 184, 5, 85), (136, 184, 95, 170)):
+        arc(back, x, y, 44, 44, a, b)
+    for a, b in (((228, 148), (228, 172)), ((148, 228), (172, 228))):
+        back.moveTo(*a)
+        back.lineTo(*b)
+    return union(front, stroke(back, w))
+
+
+def figure_mixed(w, solid):
+    """Somebody in the middle of a jump, one knee up and both arms raised."""
+    return person_figure(w, (132, 36), [(128, 76), (124, 144)], [(124, 144), (176, 156), (172, 204)], [(124, 144), (96, 184), (52, 204)],
+                         [(128, 84), (172, 104), (212, 72)], [(128, 84), (84, 100), (52, 64)], r=22)
+
+
 def variable_mark(w, solid):
     """A plus over a minus, for a value that goes up and down."""
     return union(stroke(polyline((24, 88), (88, 88)), w), stroke(polyline((56, 56), (56, 120)), w), stroke(polyline((24, 176), (88, 176)), w))
@@ -1419,3 +1483,41 @@ def burst(w, solid):
         return polyline(*((128 + r * math.cos(math.radians(20 * k - 90)), 128 + r * math.sin(math.radians(20 * k - 90)))
                           for k in range(18) for r in [(108 - 2.6 * i) if k % 2 == 0 else (62 - 1.05 * i)]), closed=True)
     return outlined(star, w, solid)
+
+
+# People doing sports and exercises: the head, the arms, legs and back as lines, and what they use as (kind, places).
+SPORTS = {
+    "functional": ((92, 40), [[(100, 76), (124, 140)], [(124, 140), (92, 180), (100, 232)], [(124, 140), (164, 172), (156, 232)], [(102, 80), (140, 100), (180, 72)], [(102, 80), (72, 112), (92, 140)]], [("disc", 200, 56, 20)]),
+    "intervals": ((128, 40), [[(128, 80), (128, 148)], [(128, 148), (84, 184), (56, 232)], [(128, 148), (172, 184), (200, 232)], [(128, 88), (84, 72), (60, 24)], [(128, 88), (172, 72), (196, 24)]], []),
+    "flexibility": ((60, 116), [[(84, 140), (108, 196)], [(108, 200), (228, 200)], [(88, 146), (140, 152), (204, 172)]], [("line", (32, 228), (228, 228))]),
+    "core": ((56, 128), [[(84, 148), (140, 200)], [(140, 200), (184, 148), (212, 200)], [(88, 150), (124, 132), (152, 148)]], [("line", (32, 228), (228, 228))]),
+    "rower": ((92, 56), [[(92, 96), (76, 164)], [(76, 164), (140, 136), (180, 172)], [(92, 100), (132, 120), (180, 104)]], [("line", (28, 188), (228, 188)), ("line", (180, 104), (220, 104))]),
+    "elliptical": ((116, 36), [[(116, 72), (112, 140)], [(112, 140), (144, 168), (136, 212)], [(112, 140), (84, 172), (60, 200)], [(116, 78), (148, 104), (184, 88)]], [("line", (184, 48), (184, 216)), ("line", (48, 224), (208, 224))]),
+    "stationary": ((104, 40), [[(112, 76), (88, 136)], [(88, 136), (140, 148), (124, 196)], [(112, 80), (144, 108), (180, 104)]], [("line", (184, 92), (172, 200)), ("line", (92, 156), (100, 220)), ("line", (56, 224), (208, 224))]),
+    "basketball": ((120, 48), [[(116, 84), (108, 148)], [(108, 148), (140, 184), (132, 232)], [(108, 148), (80, 188), (48, 216)], [(118, 88), (156, 72), (176, 36)], [(116, 88), (76, 104), (60, 136)]], [("disc", 196, 28, 20)]),
+    "tennis": ((108, 44), [[(108, 80), (112, 148)], [(112, 148), (84, 188), (60, 228)], [(112, 148), (152, 180), (164, 228)], [(108, 88), (152, 100), (176, 76)], [(108, 88), (72, 116), (48, 100)]], [("ring", 204, 44, 28)]),
+    "dance": ((132, 40), [[(128, 76), (116, 144)], [(116, 144), (124, 188), (116, 236)], [(116, 144), (72, 152), (84, 204)], [(128, 84), (172, 72), (196, 28)], [(128, 84), (92, 100), (52, 76)]], []),
+    "climbing": ((116, 64), [[(120, 100), (116, 160)], [(116, 160), (156, 168), (168, 208)], [(116, 160), (92, 200), (112, 240)], [(120, 104), (156, 88), (172, 44)], [(120, 104), (156, 124), (184, 112)]], [("line", (204, 16), (188, 72), (212, 128), (196, 184), (212, 240))]),
+    "step": ((108, 36), [[(108, 72), (104, 140)], [(104, 140), (148, 148), (148, 188)], [(104, 140), (92, 184), (76, 228)], [(108, 78), (140, 108), (168, 88)], [(108, 78), (76, 112)]], [("line", (124, 192), (212, 192), (212, 228))]),
+    "pilates": ((52, 148), [[(80, 164), (124, 200)], [(124, 200), (212, 116)], [(84, 164), (120, 148), (160, 136)]], [("line", (32, 228), (228, 228))]),
+    "cross": ((132, 36), [[(128, 72), (112, 136)], [(112, 136), (152, 160), (144, 212)], [(112, 136), (88, 180), (44, 192)], [(128, 78), (164, 108), (196, 84)], [(128, 78), (88, 84), (68, 120)]], [("line", (40, 232), (216, 232))]),
+    "throw": ((132, 48), [[(128, 84), (120, 148)], [(120, 148), (156, 184), (152, 232)], [(120, 148), (92, 188), (56, 224)], [(128, 90), (88, 72), (92, 32)], [(128, 90), (172, 104), (208, 84)]], [("disc", 88, 20, 14)]),
+    "hockey": ((92, 48), [[(100, 84), (88, 148)], [(88, 148), (128, 172), (116, 220)], [(88, 148), (64, 188), (32, 212)], [(100, 88), (136, 116), (160, 144)]], [("line", (132, 104), (188, 216), (228, 216))]),
+    "fall": ((172, 60), [[(148, 92), (108, 148)], [(108, 148), (60, 132), (28, 164)], [(108, 148), (100, 200), (60, 224)], [(148, 94), (184, 128), (224, 124)], [(148, 94), (120, 60), (128, 20)]], []),
+    "skating": ((156, 48), [[(140, 80), (100, 132)], [(100, 132), (144, 156), (136, 212)], [(100, 132), (68, 176), (24, 168)], [(140, 84), (172, 124), (208, 128)], [(140, 84), (100, 72), (68, 92)]], [("line", (108, 220), (168, 220))]),
+}
+
+
+def sport(name):
+    head, limbs, things = SPORTS[name]
+
+    def draw(w, solid):
+        path = union(disc(*head, 22), *(stroke(polyline(*limb), w * 1.4) for limb in limbs))
+        for kind, *at in things:
+            path = union(path, disc(*at) if kind == "disc" else ring(*at, w, False) if kind == "ring" else stroke(polyline(*at), w))
+        return path
+
+    return draw
+
+
+globals().update({f"sport_{name}": sport(name) for name in SPORTS})
