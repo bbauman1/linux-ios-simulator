@@ -295,6 +295,7 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
 }
 // The layer may hold sublayers that aren't views. An index counts those too, as on iOS, and the last place is above them all.
 - (void)simInsert:(UIView *)v atLayer:(NSUInteger)i {
+  if (!v) return;
   NSArray<CALayer *> *all = _layer.simSublayers;
   if (all.count == _subviews.count) { [self simInsert:v at:i]; return; }
   NSMutableSet *views = [NSMutableSet setWithCapacity:_subviews.count];
@@ -725,6 +726,7 @@ void SIMUpdateStaleProperties(void) {
   return more ? [t simWith:more] : t;
 }
 - (void)setOverrideUserInterfaceStyle:(UIUserInterfaceStyle)s { _overrideUserInterfaceStyle = s; [self simUpdateTraits]; }
+- (void)simContentStyleChanged {}
 - (void)setSimElevated:(BOOL)e { if (e != _simElevated) { _simElevated = e; [self simUpdateTraits]; } }
 - (void)simUpdateTraits {
   UITraitCollection *now = self.traitCollection, *old = _traits;

@@ -152,6 +152,10 @@ static char kGrows;
 - (BOOL)adjustsImageSizeForAccessibilityContentSizeCategory { return [objc_getAssociatedObject(self, &kGrows) boolValue]; }
 - (void)setAdjustsImageSizeForAccessibilityContentSizeCategory:(BOOL)a { objc_setAssociatedObject(self, &kGrows, @(a), OBJC_ASSOCIATION_RETAIN_NONATOMIC); [self invalidateIntrinsicContentSize]; }
 @end
+@implementation UIButton (UIAccessibilityContentSizeCategoryImageAdjusting)
+- (BOOL)adjustsImageSizeForAccessibilityContentSizeCategory { return self.imageView.adjustsImageSizeForAccessibilityContentSizeCategory; }
+- (void)setAdjustsImageSizeForAccessibilityContentSizeCategory:(BOOL)a { self.imageView.adjustsImageSizeForAccessibilityContentSizeCategory = a; }
+@end
 @implementation UIPreviewInteraction
 - (instancetype)initWithView:(UIView *)v { if ((self = [super init])) _view = v; return self; }
 - (CGPoint)locationInCoordinateSpace:(id<UICoordinateSpace>)s { return CGPointZero; }
@@ -167,11 +171,22 @@ static char kGrows;
 - (void)setNeedsUpdateOfVerticalBarBehavior {}
 - (UIViewController *)childViewControllerForPreferredVerticalBarBehavior { return nil; }
 @end
+@implementation UINavigationController (UIVerticalBar)
+- (void)setNeedsUpdateOfVerticalBarConfiguration {}
+@end
 @implementation UIBarButtonItem (UIVerticalBar)
 - (UIBarButtonItemVisibilityPriority)visibilityPriority { return [objc_getAssociatedObject(self, @selector(visibilityPriority)) integerValue]; }
 - (void)setVisibilityPriority:(UIBarButtonItemVisibilityPriority)p { objc_setAssociatedObject(self, @selector(visibilityPriority), @(p), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 - (UIBarButtonItemAxisBehavior)axisBehavior { return [objc_getAssociatedObject(self, @selector(axisBehavior)) integerValue]; }
 - (void)setAxisBehavior:(UIBarButtonItemAxisBehavior)b { objc_setAssociatedObject(self, @selector(axisBehavior), @(b), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+@end
+@implementation UIBarButtonItem (UISpringLoadedInteractionSupport)
+- (BOOL)isSpringLoaded { return [objc_getAssociatedObject(self, @selector(isSpringLoaded)) boolValue]; }
+- (void)setSpringLoaded:(BOOL)s { objc_setAssociatedObject(self, @selector(isSpringLoaded), @(s), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+@end
+@implementation UINavigationController (UIBarContainerBehavior)
+- (UIBarContainerBehavior)barContainerBehavior { return [objc_getAssociatedObject(self, @selector(barContainerBehavior)) integerValue]; }
+- (void)setBarContainerBehavior:(UIBarContainerBehavior)b { objc_setAssociatedObject(self, @selector(barContainerBehavior), @(b), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 @end
 
 @implementation UITextInputContext

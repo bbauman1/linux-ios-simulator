@@ -25,6 +25,7 @@ final class DeferredItem: LayoutItem {
         (new.knownSection, new.key) = (knownSection, key)
         return new
     }
+    override func findDrawnIDs(_ ids: inout [Int]) -> Bool { false }
     override var traits: ItemTraits { get { item.traits } set { item.traits = newValue } }
     override func computeSize(_ proposal: ProposedViewSize) -> CGSize { item.size(proposal) }
     override func explicitGuide(_ key: AlignmentKey, _ proposal: ProposedViewSize) -> CGFloat? { item.explicitGuide(key, proposal) }
@@ -240,7 +241,7 @@ final class LazyLinesItem: LayoutItem {
         var spacing = ViewSpacing()
         if layout.lineSpacing == nil {
             let traits = row[0].traits
-            (spacing.isFlexibleGap, spacing.spacerEdges, spacing.top, spacing.bottom) = (traits.isSpacer, traits.spacerEdges, traits.top, traits.bottom)
+            (spacing.isFlexibleGap, spacing.isBlank, spacing.spacerEdges, spacing.top, spacing.bottom) = (traits.isSpacer, traits.isBlankRow, traits.spacerEdges, traits.top, traits.bottom)
         }
         let old = plan.heights[line], assumed = (plan.spacings.first { $0 != nil } ?? nil) ?? ViewSpacing()
         let hasOtherSpace = layout.lineSpacing == nil && !spacing.isSame(as: assumed)

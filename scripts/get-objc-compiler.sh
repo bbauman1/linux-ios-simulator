@@ -158,12 +158,16 @@ stand_ins = [l for l in ('FirebaseAnalytics', 'FirebaseCrashlytics', 'GoogleCast
 shared = [l for l in ('swiftIOSurface', 'swiftMetal', 'swiftCoreVideo', 'swiftCoreImage', 'swiftSpriteKit', 'swiftSceneKit', 'swiftMetalPerformanceShaders', 'swift_Metal_UIKit', 'swiftMetalKit', 'swiftModelIO', 'swiftAudioToolbox', 'swiftAccelerate', 'swiftSimDarwin', 'swiftGameKit', 'swiftCoreMotion', 'swift_StoreKit_UIKit') if os.path.exists(s + f'/overlay/lib/lib{l}.so')]
 stock = json.load(open(sim + '/toolchain.json'))
 defines = ['-DGNUSTEP', '-DGNUSTEP_BASE_LIBRARY=1', '-DGNUSTEP_RUNTIME=1', '-D_NONFRAGILE_ABI=1', '-D_NATIVE_OBJC_EXCEPTIONS', '-fobjc-runtime=gnustep-2.0', '-fblocks']
+# M_PI and usleep are there on iOS whatever the project's C standard is. Here -std=c99 would hide them.
+defines += ['-D_DEFAULT_SOURCE']
 # As Apple's clang, which knows them before any header is read. Swift reads C headers of packages that only ask for them.
 platform = [f'-DTARGET_OS_{n}={v}' for v, names in ((1, 'IPHONE IOS SIMULATOR'), (0, 'OSX TV WATCH VISION MACCATALYST')) for n in names.split()]
 # SIMFoundation.h has these as well, but modules made from an app's headers are read without it.
 defines += [f'-DNS_{n}_IOS(...)=' for n in ('AVAILABLE', 'CLASS_AVAILABLE', 'ENUM_AVAILABLE', 'DEPRECATED', 'EXTENSION_UNAVAILABLE')]
 libraries = [s + '/overlay/lib', uikit, sim + '/render/lib', sim + '/symbols/lib', s + '/gnustep/lib', *([more] if extra else [])]
 frontend = s + '/usr/bin/swift-frontend'
+# -sil-verify-none: unlike stock Swift, our compiler checks its own work, and stops at optional properties with an init accessor, as
+# @ObservableState makes them. Stock Swift builds the same code, and the program is right.
 versions = subprocess.run(['grep', '-qF', 'simulate-ios-version', frontend]).returncode == 0  # compiler-1 and compiler-2 lack the option
 out = {k: stock[k] for k in ('hostSwift', 'hostSwiftc', 'metalCompiler', 'compiledLibrarySupport') if k in stock} | {
     'linuxPackages': ['swift-atomics', 'swift-log', 'swift-nio', 'swift-numerics', 'swift-system'],

@@ -28,21 +28,23 @@ final class Store: SQLiteFile, @unchecked Sendable {
 
   // MARK: Tables
   private var schemaColumns: [String: Set<String>] = [:]
+  /// SQLite keeps these names, in any case, for the key of a row, and doesn't let a table have columns of that name.
+  private static func column(_ name: String) -> String { ["rowid", "oid", "_rowid_"].contains(name.lowercased()) ? "." + name : name }
   /// Makes the table fit the model: new properties become columns that hold the default value, and `originalName` renames.
   /// Columns that no property uses any more stay as they are.
   func prepare(_ entity: EntityInfo) throws {
     let table = Self.quoted(entity.name)
     try run("CREATE TABLE IF NOT EXISTS \(table) (\"_key\" INTEGER PRIMARY KEY)")
     var columns = Set(try run("SELECT name FROM pragma_table_info(?)", [.text(entity.name)]).compactMap { row -> String? in if case .text(let name) = row[0] { name } else { nil } })
-    for property in entity.properties where property.isColumn && !columns.contains(property.name) {
-      let name = Self.quoted(property.name)
-      if let old = property.originalName, columns.contains(old), entity.byName[old] == nil { try run("ALTER TABLE \(table) RENAME COLUMN \(Self.quoted(old)) TO \(name)"); columns.remove(old) } else {
+    for property in entity.properties where property.isColumn && !columns.contains(Self.column(property.name)) {
+      let name = Self.quoted(Self.column(property.name))
+      if let old = property.originalName, case let old = Self.column(old), columns.contains(old), entity.byName[old] == nil { try run("ALTER TABLE \(table) RENAME COLUMN \(Self.quoted(old)) TO \(name)"); columns.remove(old) } else {
         try run("ALTER TABLE \(table) ADD COLUMN \(name)")
         if let value = property.defaultColumn, value != .null { try run("UPDATE \(table) SET \(name) = ?", [value]) }
       }
-      columns.insert(property.name)
+      columns.insert(Self.column(property.name))
     }
-    for property in entity.properties where property.target != nil && !property.isMany { try run("CREATE INDEX IF NOT EXISTS \(Self.quoted(entity.name + "." + property.name)) ON \(table) (\(Self.quoted(property.name)))") }
+    for property in entity.properties where property.target != nil && !property.isMany { try run("CREATE INDEX IF NOT EXISTS \(Self.quoted(entity.name + "." + property.name)) ON \(table) (\(Self.quoted(Self.column(property.name))))") }
   }
   func metadata(_ key: String) -> String? { if case .text(let value)? = try? run("SELECT value FROM \"_metadata\" WHERE key = ?", [.text(key)]).first?.first { value } else { nil } }
   func setMetadata(_ key: String, _ value: String) throws { try run("INSERT OR REPLACE INTO \"_metadata\" VALUES (?, ?)", [.text(key), .text(value)]) }
@@ -50,7 +52,7 @@ final class Store: SQLiteFile, @unchecked Sendable {
   // MARK: Rows
   func rows(_ entity: EntityInfo, key: Int64? = nil) throws -> [(key: Int64, row: [String: Column])] {
     let names = entity.properties.filter(\.isColumn).map(\.name)
-    let sql = "SELECT \((["_key"] + names).map(Self.quoted).joined(separator: ", ")) FROM \(Self.quoted(entity.name))" + (key == nil ? " ORDER BY \"_key\"" : " WHERE \"_key\" = ?")
+    let sql = "SELECT \((["_key"] + names.map(Self.column)).map(Self.quoted).joined(separator: ", ")) FROM \(Self.quoted(entity.name))" + (key == nil ? " ORDER BY \"_key\"" : " WHERE \"_key\" = ?")
     return try run(sql, key.map { [.int($0)] } ?? []).map { values in
       guard case .int(let key) = values[0] else { fatalError() }
       return (key, Dictionary(uniqueKeysWithValues: zip(names, values.dropFirst())))
@@ -58,11 +60,11 @@ final class Store: SQLiteFile, @unchecked Sendable {
   }
   func write(_ entity: EntityInfo, _ key: Int64, _ row: [String: Column]) throws {
     let names = entity.properties.filter(\.isColumn).map(\.name)
-    try run("INSERT OR REPLACE INTO \(Self.quoted(entity.name)) (\((["_key"] + names).map(Self.quoted).joined(separator: ", "))) VALUES (?\(String(repeating: ", ?", count: names.count)))", [.int(key)] + names.map { row[$0] ?? .null })
+    try run("INSERT OR REPLACE INTO \(Self.quoted(entity.name)) (\((["_key"] + names.map(Self.column)).map(Self.quoted).joined(separator: ", "))) VALUES (?\(String(repeating: ", ?", count: names.count)))", [.int(key)] + names.map { row[$0] ?? .null })
   }
   func remove(_ entity: String, _ key: Int64) throws { try run("DELETE FROM \(Self.quoted(entity)) WHERE \"_key\" = ?", [.int(key)]) }
   func keys(_ entity: String, where values: [(name: String, value: Column)]) throws -> [Int64] {
-    let test = values.map { Self.quoted($0.name) + " IS ?" }.joined(separator: " AND ")
+    let test = values.map { Self.quoted(Self.column($0.name)) + " IS ?" }.joined(separator: " AND ")
     return try run("SELECT \"_key\" FROM \(Self.quoted(entity)) WHERE \(test) ORDER BY \"_key\"", values.map(\.value)).compactMap { if case .int(let key) = $0[0] { key } else { nil } }
   }
 

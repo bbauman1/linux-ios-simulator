@@ -1,5 +1,7 @@
 import Metal
 import SpriteKit
+import SwiftUI
+import UIKit
 
 /// Moves the simulator's clock.
 let clock = unsafeBitCast(dlsym(nil, "SIMHostAdvance"), to: (@convention(c) (Double) -> Void).self)
@@ -28,6 +30,13 @@ final class Game: SKScene, SKPhysicsContactDelegate {
     check(root.childNode(withName: "//leaf") === leaf && root.childNode(withName: "leaf") == nil, "search")
     var found = 0; root.enumerateChildNodes(withName: "//*") { _, _ in found += 1 }; same(found, 3, "everything")
     child.removeFromParent(); check(child.parent == nil && parent.children.isEmpty, "removed")
+    // Turned in space, and shown flat
+    let card = SKTransformNode(), mark = SKNode(); card.position = CGPoint(x: 100, y: 50); mark.position = CGPoint(x: 20, y: 10); card.addChild(mark); let table = SKNode(); table.addChild(card)
+    card.yRotation = .pi / 3; var at = mark.convert(.zero, to: table); near(at.x, 110, 0.01, "turned around y, x"); near(at.y, 60, 0.01, "turned around y, y")
+    card.yRotation = 0; card.xRotation = .pi / 3; at = mark.convert(.zero, to: table); near(at.x, 120, 0.01, "turned around x, x"); near(at.y, 55, 0.01, "turned around x, y")
+    card.setEulerAngles(.init(0.3, -0.4, 0.5)); let turn = card.quaternion(), matrix = card.rotationMatrix(); card.setEulerAngles(.zero); card.setQuaternion(turn)
+    near(card.xRotation, 0.3, 0.001, "x"); near(card.yRotation, -0.4, 0.001, "y"); near(card.zRotation, 0.5, 0.001, "z")
+    card.setEulerAngles(.zero); card.setRotationMatrix(matrix); near((card.copy() as! SKTransformNode).yRotation, -0.4, 0.001, "copied")
 
     // The scene, one frame after another
     let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 200, height: 400)), view = SKView(frame: window.bounds)
@@ -112,6 +121,12 @@ final class Game: SKScene, SKPhysicsContactDelegate {
     same(pixel(60, 60), [0, 0, 255, 255], "a sprite in a pass"); same(pixel(160, 160), [0, 255, 0, 255], "what the pass clears to")
     renderer.update(atTime: 10.5); renderer.update(atTime: 11); draw()
     near(red.position.x, 70, 1, "an action by the renderer's clock"); same(pixel(140, 60), [0, 0, 255, 255], "moved"); same(pixel(60, 60), [0, 255, 0, 255], "gone from there")
+
+    // In SwiftUI, a scene comes on the screen once its view has a size.
+    final class Measured: SKScene { var size0 = CGSize.zero, times = 0; override func didMove(to view: SKView) { size0 = view.frame.size; times += 1 } }
+    let measured = Measured(), stage = UIWindow(frame: CGRect(x: 0, y: 0, width: 300, height: 400)), host = UIHostingController(rootView: SpriteView(scene: measured).frame(width: 200, height: 100))
+    stage.rootViewController = host; stage.isHidden = false; stage.layoutIfNeeded()
+    same(measured.size0, CGSize(width: 200, height: 100), "the view's size"); same(measured.times, 1, "shown once")
     finish("SpriteKit")
   }
 }

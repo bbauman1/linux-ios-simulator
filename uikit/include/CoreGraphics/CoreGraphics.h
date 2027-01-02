@@ -88,6 +88,10 @@ CG_EXTERN bool CGRectIntersectsRect(CGRect a, CGRect b);
 CG_EXTERN CGRect CGRectIntersection(CGRect a, CGRect b);
 CG_EXTERN CGRect CGRectUnion(CGRect a, CGRect b);
 CG_EXTERN CGRect CGRectInset(CGRect r, CGFloat dx, CGFloat dy);
+#ifndef __swift__  // divided(atDistance:from:) there
+typedef uint32_t CGRectEdge;  // its names come with Core Foundation
+CG_EXTERN void CGRectDivide(CGRect r, CGRect *_Nullable slice, CGRect *_Nullable remainder, CGFloat amount, CGRectEdge edge);
+#endif
 CG_EXTERN CGRect CGRectOffset(CGRect r, CGFloat dx, CGFloat dy);
 CG_EXTERN CGRect CGRectIntegral(CGRect r);
 

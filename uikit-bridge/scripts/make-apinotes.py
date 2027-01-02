@@ -8,6 +8,8 @@ import pathlib, sys
 
 # Types that live inside another type in Swift. The rest are found by prefix: see nested().
 TYPES = """
+NSGlyphProperty NSLayoutManager.GlyphProperty
+NSControlCharacterAction NSLayoutManager.ControlCharacterAction
 UINavigationItemSearchBarPlacement UINavigationItem.SearchBarPlacement
 UINavigationItemTitleAlignment UINavigationItem.TitleAlignment
 UIInterpolatingMotionEffectType UIInterpolatingMotionEffect.EffectType
@@ -102,6 +104,8 @@ UIControlContentHorizontalAlignment UIControl.ContentHorizontalAlignment
 UIControlContentVerticalAlignment UIControl.ContentVerticalAlignment
 UIUserInterfaceLayoutDirection UIUserInterfaceLayoutDirection
 UISheetPresentationControllerDetent UISheetPresentationController.Detent
+UIPencilInteractionTap UIPencilInteraction.Tap
+UIPencilInteractionSqueeze UIPencilInteraction.Squeeze
 UIViewControllerTransition UIViewController.Transition
 UITextSearchMatchMethod UITextSearchOptions.WordMatchMethod
 UIFontPickerViewControllerConfiguration UIFontPickerViewController.Configuration
@@ -146,6 +150,7 @@ UIViewAnimatingState UIViewAnimatingState
 UIViewAnimatingPosition UIViewAnimatingPosition
 UICalendarViewDecoration UICalendarView.Decoration
 UIDocumentChangeKind UIDocument.ChangeKind
+UIPencilInteractionPhase UIPencilInteraction.Phase
 UIDocumentSaveOperation UIDocument.SaveOperation
 UIDocumentState UIDocument.State
 UICalendarViewDecorationSize UICalendarView.DecorationSize
@@ -273,6 +278,13 @@ NSTextContentManager locationFromLocation:withOffset: location(_:offsetBy:)
 NSTextContentManager offsetFromLocation:toLocation: offset(from:to:)
 NSTextContentManager enumerateTextElementsFromLocation:options:usingBlock: enumerateTextElements(from:options:using:)
 NSTextContentManager performEditingTransactionUsingBlock: performEditingTransaction(_:)
+NSTextElementProvider locationFromLocation:withOffset: location(_:offsetBy:)
+NSTextElementProvider offsetFromLocation:toLocation: offset(from:to:)
+NSTextElementProvider enumerateTextElementsFromLocation:options:usingBlock: enumerateTextElements(from:options:using:)
+NSTextElementProvider replaceContentsInRange:withTextElements: replaceContents(in:with:)
+NSTextElementProvider synchronizeToBackingStore: synchronize(_:)
+NSTextContentManager replaceContentsInRange:withTextElements: replaceContents(in:with:)
+NSTextContentManager synchronizeToBackingStore: synchronize(_:)
 NSTextLayoutManager enumerateTextLayoutFragmentsFromLocation:options:usingBlock: enumerateTextLayoutFragments(from:options:using:)
 NSTextLayoutManager enumerateTextSegmentsInRange:type:options:usingBlock: enumerateTextSegments(in:type:options:using:)
 NSTextLayoutManager textLayoutFragmentForPosition: textLayoutFragment(for:)
@@ -485,6 +497,9 @@ UIPasteboardChangedNotification UIPasteboard.changedNotification
 UIPasteboardRemovedNotification UIPasteboard.removedNotification
 UIScreenBrightnessDidChangeNotification UIScreen.brightnessDidChangeNotification
 UIScreenCapturedDidChangeNotification UIScreen.capturedDidChangeNotification
+UIScreenDidConnectNotification UIScreen.didConnectNotification
+UIScreenDidDisconnectNotification UIScreen.didDisconnectNotification
+UIScreenModeDidChangeNotification UIScreen.modeDidChangeNotification
 UILargeContentViewerInteractionEnabledStatusDidChangeNotification UILargeContentViewerInteraction.enabledStatusDidChangeNotification
 UITableViewSelectionDidChangeNotification UITableView.selectionDidChangeNotification
 UIApplicationDidChangeStatusBarOrientationNotification UIApplication.didChangeStatusBarOrientationNotification

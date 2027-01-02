@@ -335,3 +335,7 @@ extension NSIndexPath {
 
 /// Stands for a place in a text where an inherited initializer has none.
 final class _NoTextLocation: NSObject, NSTextLocation { func compare(_ location: any NSTextLocation) -> ComparisonResult { .orderedSame } }
+
+/// How much slower animations run while the simulator's Slow Animations are on. Packages declare this C function themselves,
+/// and the linker looks for it in this library, not in the one behind it.
+@_cdecl("UIAnimationDragCoefficient") public func _animationDragCoefficient() -> Float { 1 }
