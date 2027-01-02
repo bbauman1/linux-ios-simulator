@@ -22,6 +22,27 @@ import Testing
             #expect(widths.contains(try #require(h.element(label: "j")).frame[2]))
         }
     }
+    /// In the bar of iOS 27 a segmented picker is a piece of glass itself, 48 points high. A weight from outside doesn't change its titles.
+    @Test func segmentsInABar() throws {
+        struct Page: View {
+            var body: some View {
+                NavigationStack {
+                    Text("Page").toolbar {
+                        ToolbarItem(placement: .topBarLeading) {
+                            Picker("Source", selection: .constant(0)) { Text("Music").tag(0); Text("Videos").tag(1) }.pickerStyle(.segmented).fixedSize()
+                        }.sharedBackgroundVisibility(.hidden)
+                    }
+                }
+            }
+        }
+        #expect(abs(try #require(phone(Page(), ios: 27).element(label: "Videos")).frame[3] - 48) < 0.5)
+        #expect(abs(try #require(phone(Page(), ios: 18).element(label: "Videos")).frame[3] - 32) < 1.5)
+        func width(_ weight: Font.Weight?) throws -> Double {
+            let picker = Picker("Source", selection: .constant(0)) { Text("Music").tag(0); Text("Videos").tag(1) }.pickerStyle(.segmented).fixedSize()
+            return Double(try #require(phone(picker.fontWeight(weight), ios: 27).element(label: "Videos")).frame[2])
+        }
+        #expect(try width(.black) == width(nil))
+    }
     /// The page below a full sheet keeps the window's color, although the window behind it turns black. Also while the sheet goes.
     @Test func pagesBelowSheetsKeepTheirColor() throws {
         struct Page: View {

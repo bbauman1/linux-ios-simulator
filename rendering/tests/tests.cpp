@@ -4251,6 +4251,25 @@ static void masked_glass() {
     }
 }
 
+// A small piece that lies on a larger one of its group, near its rim, doesn't dent the rim. The bar of iOS 27 that shrinks
+// keeps its search button there.
+static void glass_on_glass() {
+    const SrGlassShape pieces[] = {{sr_rect(20, 20, 300, 62), 31}, {sr_rect(265, 27, 48, 48), 24}};
+    std::vector<uint8_t> pixels[2];
+    for (int both = 0; both < 2; both++) {
+        pixels[both].resize(1020 * 300 * 4);
+        SrContext *c = sr_context_create_bitmap_on(pixels[both].data(), 1020, 300, 1020 * 4, SR_PIXELS_RGBA, 3);
+        sr_context_set_fill_color(c, sr_rgba(0, 0, 0, 1)), sr_context_fill_rect(c, sr_rect(0, 0, 340, 100));
+        const SrGlassStyle style = {SR_GLASS_REGULAR, true, {0, 0, 0, 0}, 8, SR_GLASS_WITH_LIGHT, 0};
+        sr_context_fill_glass(c, pieces, 1 + both, &style, 1, nullptr);
+        sr_release(c);
+    }
+    int most = 0;
+    for (size_t i = 0; i < pixels[0].size(); i++) most = std::max(most, std::abs(pixels[0][i] - pixels[1][i]));
+    if (most > 8) printf("glass on glass: up to %d levels from the larger piece alone\n", most);
+    CHECK(most <= 8);
+}
+
 // Pieces of one group at the ends of a screen look as they do alone.
 static void scattered_glass() {
     const int w = 1200, h = 900;
@@ -5370,6 +5389,7 @@ int main() {
     glass_outline();
     turned_glass_layers();
     masked_glass();
+    glass_on_glass();
     scattered_glass();
     glass_past_the_screen();
     carried_on();

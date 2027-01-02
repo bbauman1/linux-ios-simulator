@@ -3719,7 +3719,8 @@ static void TestFirstLayout(void) {
   i.titleView = s; bar.items = @[ i ];
   [bar layoutIfNeeded];
   bar.frame = CGRectMake(0, 0, 393, 44); [bar layoutIfNeeded];
-  CHECK(wide > 50 && s.bounds.size.width == wide);
+  // On iOS 27 it becomes glass in the bar, with larger titles.
+  CHECK(wide > 50 && (SIMSystemVersion() > 26 ? s.bounds.size.width > wide && s.bounds.size.width == [s sizeThatFits:CGSizeZero].width : s.bounds.size.width == wide));
   // Long content of a scroll view that leaves the insets to the app isn't inset by all that lies past the edge.
   UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
   UIScrollView *all = [[UIScrollView alloc] initWithFrame:w.bounds];
@@ -4432,6 +4433,24 @@ static void TestFirstBarLook(void) {
   CHECK(look(77, -1) == SIM_BAR_LIGHT && look(204, -2) == SIM_BAR_DARK);
 }
 // On an iPhone 17 with iOS 27.2 they are on glass.
+static void TestSegmentsInBar(void) {
+  UIViewController *vc = [UIViewController new];
+  UISegmentedControl *s = [[UISegmentedControl alloc] initWithItems:@[ @"Income", @"Spending" ]], *wide = [[UISegmentedControl alloc] initWithItems:@[ @"All", @"New" ]];
+  s.selectedSegmentIndex = 0;
+  wide.frame = CGRectMake(0, 0, 240, 32);
+  vc.navigationItem.titleView = s;
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:vc];
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 402, 874)];
+  w.rootViewController = n;
+  [w makeKeyAndVisible];
+  [w layoutIfNeeded];
+  CGRect r = [s convertRect:s.bounds toView:n.navigationBar];
+  CHECK(r.size.height == 48 && fabs(CGRectGetMidX(r) - 201) < 0.5 && fabs(CGRectGetMidY(r) - 22) < 0.5);
+  vc.navigationItem.titleView = wide;
+  [w layoutIfNeeded];
+  CHECK(wide.bounds.size.height == 48 && wide.bounds.size.width == 240);
+  w.hidden = YES;
+}
 static void TestOwnViewsOnGlass(void) {
   UIViewController *vc = [UIViewController new];
   vc.title = @"Title";
@@ -12558,7 +12577,7 @@ int main(int argc, char **argv) {
     TestDrawnUnseen(); TestBundles(dir); TestPlainColumns();
     TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestMovingAnimatedLayers(); TestStackInBar(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
-    if (SIMSystemVersion() > 26) { TestOwnViewsOnGlass(); TestFirstBarLook(); }
+    if (SIMSystemVersion() > 26) { TestOwnViewsOnGlass(); TestSegmentsInBar(); TestFirstBarLook(); }
     TestPinnedHeader(); TestNewSearch(dir); TestLoneSearchBars(dir); TestNewEditMenu(dir); TestMenuDrop(); TestNewToolbar(dir); TestSubtitles(dir); TestBarImageInsets(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage();
     TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal(); TestAccessoryPages(); TestLinks();
     TestCalendar([dir stringByAppendingPathComponent:@"new"]);

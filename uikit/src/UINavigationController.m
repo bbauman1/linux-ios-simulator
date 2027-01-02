@@ -1147,10 +1147,10 @@ static UIView *Sub(UIView *view, NSAttributedString *styled, NSString *plain) {
     c->_ownSub = top.subtitleView != nil;
     if (c->_sub) [c addSubview:c->_sub];
   } else {
-    // Measured on iOS 27.2: below an iPad's tabs a segmented control is a piece of glass itself.
+    // A segmented control is a piece of glass itself: measured on an iPad with iOS 27.2, and seen on iPhones.
     UISegmentedControl *s = [top.titleView isKindOfClass:[UISegmentedControl class]] ? (UISegmentedControl *)top.titleView : nil;
-    BOOL glass = Glass() && self.simUnderTabs;
-    if (s && glass != s.simOnGlass) { s.simOnGlass = glass; s.bounds = (CGRect){CGPointZero, [s sizeThatFits:CGSizeZero]}; }
+    BOOL glass = Glass();
+    if (s && glass != s.simOnGlass) { s.simOnGlass = glass; CGSize fits = [s sizeThatFits:CGSizeZero]; s.bounds = CGRectMake(0, 0, MAX(s.bounds.size.width, fits.width), fits.height); }
     if (s && glass) { c->_titleGlass = [[SIMGlassView alloc] initWithKind:SR_GLASS_REGULAR]; [c addSubview:c->_titleGlass]; }
     [c addSubview:top.titleView];
   }

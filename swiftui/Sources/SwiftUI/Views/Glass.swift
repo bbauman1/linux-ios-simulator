@@ -612,7 +612,7 @@ extension Animation {
 /// A segmented control. The selection follows a finger that starts on it.
 struct GlassSegments: View {
     let children: [ChildView], selectedForms: [ChildView], current: Int?
-    /// In the bar of a wide window the control is a piece of glass itself, measured on an iPad with iOS 27.2.
+    /// In a bar the control is a piece of glass itself, measured on an iPad with iOS 27.2 and seen on iPhones.
     var isGlass = false
     let choose: @MainActor (Int) -> Void
     @State private var pressed: Int?

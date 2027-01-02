@@ -579,3 +579,27 @@ struct MaskedPage: View {
         .frame(maxWidth: .infinity)
     }
 }
+
+/// Segmented pickers in the bar: at the start with and without the bar's glass, as the title, and at the bottom.
+struct BarPickerPage: View {
+    /// From the launch argument `-place own|shared|title|bottom`.
+    private let place = UserDefaults.standard.string(forKey: "place") ?? "own"
+    @State private var choice = 0
+    var body: some View {
+        NavigationStack {
+            Stripes(count: 15).navigationTitle(place == "title" ? "" : "Home").navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    switch place {
+                    case "title": ToolbarItem(placement: .principal) { picker }
+                    case "bottom": ToolbarItem(placement: .bottomBar) { picker }
+                    case "shared": ToolbarItem(placement: .topBarLeading) { picker }
+                    default: ToolbarItem(placement: .topBarLeading) { picker }.sharedBackgroundVisibility(.hidden)
+                    }
+                    ToolbarItem(placement: .topBarTrailing) { Button("Account", systemImage: "person.crop.circle") {} }
+                }
+        }
+    }
+    private var picker: some View {
+        Picker("Source", selection: $choice) { Text("Music").tag(0); Text("YouTube").tag(1) }.pickerStyle(.segmented).fixedSize()
+    }
+}

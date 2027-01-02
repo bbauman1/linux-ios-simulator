@@ -358,6 +358,11 @@ final class OwnViewsController: UINavigationController {
         case "bottom":
             page.toolbarItems = [own(30, 30, .systemOrange, radius: 15), plus, .flexibleSpace(), label("Own"), .flexibleSpace(), own(30, 30, .systemPink), own(40, 30, .systemTeal)]
             setToolbarHidden(false, animated: false)
+        case "segments":  // as the title, and as a button
+            page.navigationItem.titleView = UISegmentedControl(items: ["Income", "Spending"])
+            let switcher = UISegmentedControl(items: ["A", "B"])
+            switcher.selectedSegmentIndex = 1
+            page.navigationItem.leftBarButtonItem = UIBarButtonItem(customView: switcher)
         default:
             page.navigationItem.leftBarButtonItems = [own(36, 36, .systemOrange, radius: 18), text]
             page.navigationItem.rightBarButtonItems = [own(30, 30, .systemPink, radius: 15), plus, own(40, 30, .systemTeal)]
