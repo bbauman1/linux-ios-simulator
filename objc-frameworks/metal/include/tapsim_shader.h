@@ -34,6 +34,13 @@ typedef struct {
   void (*yield)(void);                                                                      // until all have come here
 } TMArguments;
 
+// Where a function needs its neighbors, it works on blocks of four by two pixels. The lower halves wait here for the next row of the same triangle.
+enum { TMPairs = 1024 };
+typedef struct {
+  uint32_t now, have[TMPairs];      // `now` is another number for each triangle and pair of rows
+  uint8_t gone[TMPairs * 4];        // discarded
+  float colors[TMPairs * 16];       // of block x / 4, for all targets
+} TMPair;
 // One row of a triangle, point or line. The weights are those of the three vertices at (x + 0.5, y + 0.5), divided by w.
 typedef struct {
   const void *vertices[3];
@@ -44,6 +51,7 @@ typedef struct {
   uint32_t primitive;
   uint32_t sample, layer;           // for [[sample_id]] and [[render_target_array_index]]
   const float *before;              // what the targets hold, as `colors`, for functions that read them
+  TMPair *pair;                     // or null
 } TMSpan;
 
 // SwiftUI's shader effects: one row of pixels. A parameter after the position takes the next value.
