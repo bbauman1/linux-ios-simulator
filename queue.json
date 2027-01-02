@@ -107,6 +107,14 @@
    "title": "Lists slide into editing, geometryGroup works, and apps with Objective-C tell their buttons apart",
    "body": "Lists in editing mode, `geometryGroup()` and the start of an app as on iOS, and two faults in apps with Objective-C.\n\n- When a list starts editing, its content, the delete buttons and the handles slide in together in 0.3 seconds, as in the recording from Apple's simulator. Before, the buttons faded in place while the text ran over them.\n- `geometryGroup()` did nothing. Now the contents of a view move with it as one.\n- On iOS 18 the tasks of the first page start before the scene becomes active.\n- Apps with Objective-C: every button and text made with SwiftUI was listed as \"genericElement\" in the accessibility tree, because UIView's own answer was found instead of ours.\n- Apps with Objective-C: `MachO` is a library now and not only a list of names, so packages that walk through its structures link, such as Composable Architecture.",
    "since": 1798855602.8249743
+  },
+  {
+   "pr": 1000262,
+   "branch": "mapkit/address-filter",
+   "sha": "e4b859d04223f4b36f5b72cd7a882efc3ee1916c",
+   "title": "OneBusAway runs unedited: map delegates, marker styles and Foundation for apps with Objective-C",
+   "body": "OneBusAway (a transit app with Firebase, Objective-C and two kinds of map) now builds from unmodified source and opens. This also adds names that NextSunnyDay and Tickmate need.\n\n**Maps**\n- For apps with Objective-C, `MKAnnotation`, `MKOverlay`, `MKMapViewDelegate` and `MKLocalSearchCompleterDelegate` are protocols of Objective-C with optional members, so `delegate.mapView?(\u2026)` compiles and classes in Objective-C can adopt them. `MKMapRect`, `MKMapPoint`, `MKMapSize`, `MKCoordinateSpan` and `MKCoordinateRegion` are C structures there.\n- `MKMarkerAnnotationView.appearance()` reaches the markers on a map: tint, glyph color, text and picture.\n- `MKAddressFilter`, and `addressFilter` on `MKLocalSearch.Request` and `MKLocalSearchCompleter`.\n- `import MapKit` brings UIKit along, as on iOS. A map snapshot without a size lets go of the run before it.\n\n**SwiftUI**\n- In a `UIHostingController`, `onGeometryChange` waits until the view has a size. Auto Layout asks for the content's size earlier, and the app heard of a view 0 points wide.\n- `searchPresentationToolbarBehavior(.avoidHidingContent)` keeps the title and buttons above an active search field. In a sheet, an active search field no longer touches the sheet's top edge.\n- With the Objective-C compiler, buttons and texts have their roles in the tree again.\n\n**iCloud**\n- `NSPersistentCloudKitContainer`: `recordID(for:)`, `record(for:)`, shares and their relatives. There is no iCloud here, so they answer as on a device that isn't signed in.\n\n**For apps with Objective-C**\n- Accessibility members belong to the main actor, so views can override them.\n- `UIUserActivityRestoring`, `UIResponder.userActivity` and `updateUserActivityState(_:)`, and the app delegate's methods for activities.\n- App Intents' macros and `#bundle`. An intent's result with a value and a dialog has one type, with or without an intent to open.\n- Foundation: `NSDecimalNumber` from every whole number type without losing digits, `scanHexInt32`, formatters' calendars, locales and time zones without unwrapping, newer network error codes, `debugDescription` that can be overridden, `Date.ComponentsFormatStyle`, milliseconds and smaller units, walking an `NSEnumerator`.\n- A function that is called in a closure while a constant of its name is made (`let id = x.map { id(for: $0) }`): Swift up to 6.3 takes the constant, so the source rewriter names the type.\n\n**Checked**\n- OneBusAway (region Puget Sound, cut off from its servers) built unedited and played: onboarding, the map with the own location and its scale, Recent, Bookmarks, and the search page with its title. NextSunnyDay and Tickmate were not built.\n- Map tests on stock Swift and with the Objective-C compiler: MapKitTests 131, MapKitAppsTests 27, map search 43, map cards 36.\n- On stock Swift before the last merges of main: tests for CloudKit, App Intents, Foundation's additions, map names and uikit-bridge, and a full `./tapsim setup`.\n- After the last merge of main: the builder's 143 tests, 37 SwiftUI tests in 7 suites, and Foundation's names with the Objective-C compiler. OneBusAway was last built before that merge.",
+   "since": 1798855908.4698956
   }
  ],
  "refused": {
@@ -132,8 +140,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798855906.924948,
-  "beat": 1798855906.9249482
+  "since": 1798855910.428921,
+  "beat": 1798855910.428921
  },
  "limit": 8,
  "runs": [
@@ -452,7 +460,7 @@
   1000256,
   1000241
  ],
- "last": 1000261,
+ "last": 1000262,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
