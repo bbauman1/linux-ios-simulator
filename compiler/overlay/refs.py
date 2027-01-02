@@ -36,7 +36,7 @@ def pointer(t, number):
     return inner and (f'{inner}{"" if u[1] else " const"} *{null}' if 'Pointer' in u[2] else f'{"" if u[1] else "const "}{inner} *{null}')
 def callback(t, aliases, number):
     """A function or block that C code hands over: its type for Swift, a closure that calls it with Swift's objects, and its words in C."""
-    block = '@escaping' in t or not t.split('(')[0].count('@Sendable'); m = re.fullmatch(r'(?:@\w+ )*\((.*)\) -> (.+)', re.sub(r'^(@escaping|@Sendable) ', '', aliases.get(t, t)))
+    m = re.fullmatch(r'(?:@\w+ )*\((.*)\) -> (.+)', re.sub(r'^@Sendable ', '', aliases.get(t, t)))
     if not m: return None
     takes, gives, c = [], [], []
     for i, a in enumerate(share.split(m[1], ',')):
@@ -67,6 +67,10 @@ def prepare(n, text):
     """Classes that are Swift's alone get NSObject above them, which compares and hashes by itself."""
     for c in CLASSES.get(n, {}):
         text = re.sub(rf'^(public (?:final )?class {c}: )(?!NSObject)(?:Hashable, )?', r'\1NSObject, ', text, flags=re.M)
+    if n == 'CoreMedia':
+        text = re.sub(r'^  public static func == \(a: CM(?:\w*Buffer|Clock|Timebase), .*\n  public func hash\(into.*\n', '', text, flags=re.M)
+        text = text.replace('  public static func == (a: CMFormatDescription, b: CMFormatDescription) -> Bool {', '  override public func isEqual(_ o: Any?) -> Bool { (o as? CMFormatDescription).map { Self.same(self, $0) } ?? false }\n  override public var hash: Int { Int(truncatingIfNeeded: mediaSubType.rawValue) }\n  private static func same(_ a: CMFormatDescription, _ b: CMFormatDescription) -> Bool {')
+        text = re.sub(r'^  public func hash\(into h: inout Hasher\) \{ h.combine\(mediaType\).*\n', '', text, flags=re.M)
     if n == 'CoreVideo':
         text = re.sub(r'^  public static func == \(a: CVBuffer.*\n  public func hash\(into.*\n', '', text, flags=re.M)
     text = outside(n, text)
@@ -92,7 +96,7 @@ def functions(n, files, plain, aliases={}):
         elif u := re.fullmatch(r'\(any (\w+)\)\?', r): back, body, out, fail = f'id<{u[1]}> _Nullable', 'return {}', r, 'nil'
         elif q := pointer(r, number): back, body, out, fail = q.rsplit(' ', 1)[0] + ' ' + q.rsplit(' ', 1)[1], 'return {}', r if r[-1] == '?' else r + '?', 'nil'
         for i, (label, name, t) in enumerate(m.params):
-            a = f'a{i}'; maybe = t.endswith('?'); b = t[:-1] if maybe else t; null = '_Nullable' if maybe else '_Nonnull'; l = '' if label == '_' else label + ': '; u = re.fullmatch(r'UnsafeMutablePointer<(.*?)(\?)?>', b)
+            a = f'a{i}'; maybe = t.endswith('?'); b = t[:-1] if maybe else t.removeprefix('@escaping '); null = '_Nullable' if maybe else '_Nonnull'; l = '' if label == '_' else label + ': '; u = re.fullmatch(r'UnsafeMutablePointer<(.*?)(\?)?>', b)
             if b in REFS:
                 k = 'AnyObject' if b in ANY and b[:2] == 'CM' or b == 'CFTypeRef' else b; get = f'Unmanaged<{k}>.fromOpaque({a if not maybe else "$0"}).takeUnretainedValue()'
                 mine.append(f'_ {a}: UnsafeRawPointer?'); theirs.append(f'{REFS[b]} {null} {name}'); call.append(l + (f'{a}.map {{ {get} }}' if maybe else get))

@@ -115,7 +115,7 @@ def audiotoolbox():   # C's functions, and a header for them under each of the n
 # compiler/overlay/objc/NAME.h has what such a header can't: structures, sets of choices and delegates, for Swift too. NAME.swift is compiled along.
 OBJC = {'AuthenticationServices', 'Contacts', 'DeviceCheck', 'LocalAuthentication', 'MapKit', 'SafariServices', 'StoreKit', 'CoreLocation', 'CoreSpotlight', 'UserNotifications', 'WebKit'}
 # Of these, Objective-C gets everything that it can express, under the names in objc/NAME.names. share.py says how. objc/NAME.more.h has what comes after the classes.
-SHARED = {'_StoreKit_UIKit': [], 'GameKit': [], 'CoreMotion': [], 'SceneKit': ['SpriteKit', 'CoreImage', 'CoreVideo', 'ModelIO', 'Metal', 'IOSurface'], 'SpriteKit': ['Metal', 'IOSurface'], 'IOSurface': [], 'Metal': ['IOSurface'], 'CoreVideo': ['Metal', 'IOSurface'], 'CoreImage': ['CoreVideo', 'Metal', 'IOSurface'], 'ModelIO': [], 'MetalPerformanceShaders': ['Metal'], '_Metal_UIKit': ['Metal'], 'MetalKit': ['_Metal_UIKit', 'Metal', 'ModelIO']}   # with the ones that each builds on
+SHARED = {'_StoreKit_UIKit': [], 'GameKit': [], 'CoreMotion': [], 'SceneKit': ['SpriteKit', 'CoreImage', 'CoreVideo', 'ModelIO', 'Metal', 'IOSurface'], 'SpriteKit': ['Metal', 'IOSurface'], 'IOSurface': [], 'CoreMedia': ['CoreVideo', 'Metal', 'IOSurface'], 'Metal': ['IOSurface'], 'CoreVideo': ['Metal', 'IOSurface'], 'CoreImage': ['CoreVideo', 'Metal', 'IOSurface'], 'ModelIO': [], 'MetalPerformanceShaders': ['Metal'], '_Metal_UIKit': ['Metal'], 'MetalKit': ['_Metal_UIKit', 'Metal', 'ModelIO']}   # with the ones that each builds on
 # The same for whole families: these classes with all of their children. share.py's opened() prepares them.
 FAMILIES = {'SpriteKit': ['SKNode', 'SKView'], 'SceneKit': ['SCNNode', 'SCNView', 'SCNScene']}
 def shared(n, files=None):
@@ -130,6 +130,7 @@ PARTS = {
              'MTLDevice MTLDrawable MTLEvent MTLFence MTLHeap MTLLibrary MTLPixelFormat MTLRenderCommandEncoder MTLRenderPass MTLRenderPipeline MTLResource MTLSampler MTLStageInputOutputDescriptor MTLTexture MTLTypes MTLVertexDescriptor',
     'MetalKit': 'MTKMesh MTKTextureLoader MTKView',
     'CoreVideo': 'CVBase CVBuffer CVHostTime CVImageBuffer CVMetalTexture CVMetalTextureCache CVPixelBuffer CVPixelBufferIOSurface CVPixelBufferPool CVPixelFormatDescription CVReturn',
+    'CoreMedia': 'CMAttachment CMAudioClock CMAudioDeviceClock CMBase CMBlockBuffer CMBufferQueue CMFormatDescription CMFormatDescriptionBridge CMMemoryPool CMMetadata CMSampleBuffer CMSimpleQueue CMSync CMTextMarkup CMTime CMTimeRange',
     'CoreImage': 'CIColor CIContext CIDetector CIFeature CIFilter CIFilterBuiltins CIImage CIImageProcessor CIKernel CIRenderDestination CISampler CIVector',
 }
 # Objective-C has what's in this module in the other one's header. Two modules can't import each other.
@@ -186,8 +187,9 @@ def header(n, files):
                 if name[0].isupper(): head.append(f'extern NSString *const {name};'); body.append(f'NSString *const {name} = @{text};')
     if n in refs.CLASSES:
         texts = [open(f).read() for f in files]; named = s.plain | dict.fromkeys(re.findall(r'NS_ENUM\(\w+, (\w+)\)', '\n'.join(s.header)))
-        head, numbers, body = refs.constants(texts); body += s.constants; swift, c, left = refs.functions(n, [refs.prepare(n, open(f).read()) for f in swift_files(folder(n))], named); head += ['#pragma clang arc_cf_code_audited begin', *c, '#pragma clang arc_cf_code_audited end']; s.left += left
-        with open(f'{tmp}/{n}/{n}ForC.swift', 'w') as f: f.write('import Foundation\n' + ('import Metal\n' if n == 'CoreVideo' else '') + '\n'.join(swift) + '\n')
+        named |= dict.fromkeys(re.findall(r'typedef struct (\w+) \{', '\n'.join(s.header))); aliases = dict(re.findall(r'^public typealias (\w+) = (.*?)(?: *//.*)?$', '\n'.join(texts), re.M)) if n == 'CoreMedia' else {}
+        head, numbers, body = refs.constants(texts, '\n'.join(s.header), n == 'CoreMedia'); body += s.constants; swift, c, left = refs.functions(n, [refs.prepare(n, open(f).read()) for f in swift_files(folder(n))], named, aliases); head += [*refs.typedefs(aliases, named), '#pragma clang arc_cf_code_audited begin', *c, '#pragma clang arc_cf_code_audited end']; s.left += left
+        with open(f'{tmp}/{n}/{n}ForC.swift', 'w') as f: f.write('import Foundation\n' + ({'CoreVideo': 'import Metal\n', 'CoreMedia': 'import CoreFoundation\nimport CoreVideo\n'}.get(n, '')) + '\n'.join(swift) + '\n')
         flags += [f'{tmp}/{n}/{n}ForC.swift']
     if body:
         with open(f'{tmp}/{n}/constants.m', 'w') as f: f.write('#import <Foundation/Foundation.h>\n' + '\n'.join(body).replace('const CFStringRef', 'const void *const').replace('(CFStringRef)', '(const void *)') + '\n')
