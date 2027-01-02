@@ -164,7 +164,7 @@ final class FloatingItem: UnaryItem {
         else { x = from.midX > area.midX ? from.maxX + anchor.overhang - size.width : from.minX - anchor.overhang }
         x = min(max(x, area.minX), max(area.minX, area.maxX - size.width))
         let fitsBelow = from.maxY + gap + size.height <= area.maxY, fitsAbove = from.minY - gap - size.height >= area.minY
-        let isBelow = covers ? !anchor.opensUp : (isPreview || isPad && !usesGlass && isMenu) && fitsBelow && fitsAbove ? from.midY < area.midY : fitsBelow || !fitsAbove && area.maxY - from.maxY >= from.minY - area.minY
+        let isBelow = covers ? !anchor.opensUp : (isPreview || !usesGlass && isMenu) && fitsBelow && fitsAbove ? from.midY < area.midY + 0.5 : fitsBelow || !fitsAbove && area.maxY - from.maxY >= from.minY - area.minY
         let y = min(max(covers ? (isBelow ? from.minY : from.maxY - size.height) : isBelow ? from.maxY + gap : from.minY - gap - size.height, area.minY), max(area.minY, area.maxY - size.height))
         anchor.isAbove = !isBelow
         let frame = CGRect(origin: CGPoint(x: x, y: y) - context.origin, size: size)

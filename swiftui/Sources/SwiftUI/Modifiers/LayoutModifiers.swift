@@ -369,7 +369,8 @@ final class CoveredEdgesItem: UnaryItem {
     }
 }
 @_spi(Host) extension View {
-    nonisolated public func _tellingCoveredEdges() -> some View { modifyItems { CoveredEdgesItem($0, id: $1, env: $2) } }
+    /// It stands for a view of UIKit, which takes touches in all of its frame.
+    nonisolated public func _tellingCoveredEdges() -> some View { contentShape(Rectangle()).modifyItems { CoveredEdgesItem($0, id: $1, env: $2) } }
 }
 final class IgnoresSafeAreaItem: UnaryItem {
     let edges: Edge.Set, regions: SafeAreaRegions, alignment: Alignment?

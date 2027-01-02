@@ -185,9 +185,9 @@ private struct KeyboardView: View {
             Spacer(minLength: 0)
             KeyboardBar(editing: editing, traits: traits)
             VStack(spacing: 0) {
-                if traits.padWidth != nil { PadBar(editing: editing, traits: traits).frame(height: PadKeyboard.barHeight) } else if traits.hasSuggestions { Suggestions(editing: editing, offersPasswords: traits.isSecure || traits.kind == .email, usesGlass: usesGlass).frame(height: KeyboardMetrics.topHeight(traits)) } else { Color.clear.frame(height: KeyboardMetrics.topHeight(traits)) }
+                if traits.padWidth != nil { PadBar(editing: editing, traits: traits).frame(height: PadKeyboard.barHeight) } else if traits.hasSuggestions { Suggestions(editing: editing, offersPasswords: traits.isSecure || traits.kind == .email, usesGlass: usesGlass).frame(height: KeyboardMetrics.topHeight(traits)) } else { Color.clear.contentShape(Rectangle()).frame(height: KeyboardMetrics.topHeight(traits)) }
                 ZStack(alignment: .topLeading) {
-                    Color.clear
+                    Color.clear.contentShape(Rectangle())
                     if usesGlass { KeyPlates(faces: keys.all.filter { $0.look == .light || $0.look == .dark }.map(\.face), radius: traits.padWidth != nil ? 10 : 8) }
                     ForEach(keys.all) { key in
                         KeyView(key: key, usesGlass: usesGlass) { press(key) }.offset(x: key.cell.minX, y: key.cell.minY)

@@ -1430,7 +1430,7 @@ struct PresentationView: View {
             // The choices appear next to what they are about. A tap elsewhere cancels.
             if let anchor = item.anchor {
                 ZStack {
-                    Color.clear.ignoresSafeArea().contentShape(Rectangle()).onTapGesture { item.dismiss(); anchor.cancel?() }.accessibilityElement().accessibilityLabel("dismiss popup")
+                    Color.clear.contentShape(Rectangle()).ignoresSafeArea().onTapGesture { item.dismiss(); anchor.cancel?() }.accessibilityElement().accessibilityLabel("dismiss popup")
                     item.content.modifyItems { BubbleItem($0, id: $1, env: $2, anchor: anchor, isMenu: true) }.avoidsKeyboard()
                 }
             }
@@ -1444,7 +1444,7 @@ struct PresentationView: View {
             }
         case .floating:
             ZStack {
-                Color.clear.ignoresSafeArea().contentShape(Rectangle()).onTapGesture(perform: item.dismiss).accessibilityHidden(true)
+                Color.clear.contentShape(Rectangle()).ignoresSafeArea().onTapGesture(perform: item.dismiss).accessibilityHidden(true)
                 if let anchor = item.anchor { item.content.modifyItems { FloatingItem($0, id: $1, env: $2, anchor: anchor) }.avoidsKeyboard() }
             }
         }
