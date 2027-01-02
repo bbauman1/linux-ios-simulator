@@ -375,3 +375,6 @@ __attribute__((constructor)) static void SIMLetSwiftObjectsBeKeys(void) {
   Class swift = objc_getClass("_TtCs12_SwiftObject");
   if (swift) class_addMethod(swift, @selector(copyWithZone:), (IMP)SIMSameObject, "@@:^v");
 }
+@implementation NSOrderedCollectionDifference
+- (instancetype)initWithSimChanges:(id)changes any:(BOOL)any { if ((self = [super init])) { _simChanges = changes; _hasChanges = any; } return self; }
+@end

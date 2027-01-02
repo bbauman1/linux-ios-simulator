@@ -82,19 +82,18 @@ extension NSData: @retroactive DataProtocol {
   @nonobjc public var regions: CollectionOfOne<Data> { CollectionOfOne(self as Data) }
 }
 
-/// What Apple's Foundation makes of a CollectionDifference for Objective-C. Only Swift looks inside.
-public final class NSOrderedCollectionDifference: NSObject {
-  let changes: [(offset: Int, element: Any, other: Int?, inserts: Bool)]
-  init(_ changes: [(offset: Int, element: Any, other: Int?, inserts: Bool)]) { self.changes = changes }
-  public var hasChanges: Bool { !changes.isEmpty }
-}
+/// What a NSOrderedCollectionDifference keeps for Swift.
+private final class DifferenceBox<T>: NSObject { let value: T; init(_ value: T) { self.value = value } }
+private typealias DifferenceChange = (offset: Int, element: Any, other: Int?, inserts: Bool)
 extension CollectionDifference: @retroactive _ObjectiveCBridgeable {
   public func _bridgeToObjectiveC() -> NSOrderedCollectionDifference {
-    NSOrderedCollectionDifference(map { switch $0 { case .insert(let o, let e, let a): (o, e, a, true); case .remove(let o, let e, let a): (o, e, a, false) } })
+    let changes: [DifferenceChange] = map { switch $0 { case .insert(let o, let e, let a): (o, e, a, true); case .remove(let o, let e, let a): (o, e, a, false) } }
+    return NSOrderedCollectionDifference(simChanges: DifferenceBox(changes), any: !changes.isEmpty)
   }
   public static func _conditionallyBridgeFromObjectiveC(_ source: NSOrderedCollectionDifference, result: inout Self?) -> Bool {
     var all: [Change] = []
-    for c in source.changes {
+    guard let box = source.simChanges as? DifferenceBox<[DifferenceChange]> else { return false }
+    for c in box.value {
       guard let e = c.element as? ChangeElement else { return false }
       all.append(c.inserts ? .insert(offset: c.offset, element: e, associatedWith: c.other) : .remove(offset: c.offset, element: e, associatedWith: c.other))
     }
