@@ -168,6 +168,7 @@ sk_sp<SkColorFilter> tint_filter(SkColor4f);
 sk_sp<SkColorFilter> matrix_filter(const double *matrix20);
 sk_sp<SkSurface> make_surface(int w, int h);
 sk_sp<SkSurface> surface_on(void *pixels, int w, int h, int64_t bytes_per_row);  // the same on somebody else's memory
+std::vector<uint8_t> plain_png(const void *data, size_t length);  // from Apple's own kind of PNG, else empty
 std::unique_ptr<class SkCodec> open_codec(const void *data, size_t length);  // PNG, JPEG or WebP
 SrImage *wrap_image(sk_sp<SkImage>, double scale);
 bool encode_image(SkImage *, double jpeg_quality, SrDataWriter, void *user);
@@ -215,6 +216,7 @@ SkIRect soft_beyond(const SkImageFilter *, const SkMatrix &, SkIRect clear);  //
 std::array<float, 9> soft_numbers(const SkImageFilter *);  // all there is to know about it
 bool casts_shadow(const SkImageFilter *);  // a soft_shadow, which leaves the picture itself as it is
 // The same filter for a picture at `at`, with the blur done. Draw a rect with it, without a matrix. `seen`: what may be asked for.
+uint64_t shader_key(const SkImageFilter *);  // of one of these: the same for the same function, numbers and place
 bool is_shader(const SkImageFilter *);  // one of SwiftUI's shader effects, on what is drawn itself
 sk_sp<SkImage> shader_applied(const SkImageFilter *, const SkMatrix &, const SkImage *, SkIPoint at, SkIRect seen, SkIPoint *where);
 sk_sp<SkImageFilter> soft_prepared(const SkImageFilter *, const SkMatrix &, sk_sp<SkImage>, SkIPoint at, SkIRect seen, bool once = false);  // `once`: for one frame

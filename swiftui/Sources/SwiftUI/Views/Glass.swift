@@ -206,8 +206,9 @@ extension View {
 }
 private struct GlassEffect<S: Shape>: ViewModifier {
     let glass: Glass, shape: S
+    @Environment(\.surface) private var outer
     @ViewBuilder func body(content: Content) -> some View {
-        let plain = content.modifyItems { [glass, shape] base, id, env in GlassItem(base, id: id, env: env, glass: glass, shape: shape) }
+        let plain = content.environment(\.surface, glass.kind == .identity ? outer : .glass).modifyItems { [glass, shape] base, id, env in GlassItem(base, id: id, env: env, glass: glass, shape: shape) }
         if glass.isInteractive, glass.kind != .identity { TouchedGlass(content: plain, shape: shape, tint: glass.tint) } else { plain }
     }
 }

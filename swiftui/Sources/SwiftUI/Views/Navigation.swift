@@ -1511,6 +1511,7 @@ struct PresentationSource<Content: View, Presented: View>: View {
                     $0.isTintDimmed = false
                     $0.areControlsDimmed = false
                     $0.isInList = false
+                    $0.surface = nil
                 }
             list.append(Presentation(id: id, kind: kind, anchor: anchor, content: AnyView(view), dismiss: dismiss))
         }

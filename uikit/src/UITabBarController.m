@@ -506,7 +506,11 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
     CGFloat step = _simWide && n ? (w - 42 - 18) / n : SIMOnPad() ? 78 : kGlassStep;
     _tab = _simWide ? step + 10 : kGlassTab;
     CGFloat wide = 8 + _tab + step * (n ? n - 1 : 0);
-    if (wide > w - 42 && n) { step = (w - 42 - 8 - _tab) / MAX(1, n - 1); wide = w - 42; }
+    if (wide > w - 42 && n) {  // Tabs that come closer get narrower pills, which overlap as much as before.
+      wide = w - 42;
+      step = (wide - 8 - (_tab - step)) / n;
+      _tab = wide - 8 - step * (n - 1);
+    }
     CGFloat x = _simParts ? 21 : (w - wide) / 2;
     w = self.bounds.size.width;
     _bar.bounds = CGRectMake(0, 0, wide, kGlassHeight);

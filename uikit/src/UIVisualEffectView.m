@@ -95,6 +95,9 @@ SrBlendMode SIMGlassBlend(UIView *view, UIColor *color) {
 + (instancetype)capsuleConfiguration { return [self capsuleConfigurationWithMaximumRadius:CGFLOAT_MAX]; }
 + (instancetype)capsuleConfigurationWithMaximumRadius:(CGFloat)m { UICornerConfiguration *c = [self new]; c->_capsule = YES; c->_most = m; return c; }
 + (instancetype)configurationWithUniformRadius:(UICornerRadius *)r { return [self configurationWithTopLeftRadius:r topRightRadius:r bottomLeftRadius:r bottomRightRadius:r]; }
++ (instancetype)configurationWithRadius:(UICornerRadius *)r { return [self configurationWithUniformRadius:r]; }
++ (instancetype)configurationWithUniformTopRadius:(UICornerRadius *)t uniformBottomRadius:(UICornerRadius *)b { return [self uniformEdgesWithTopRadius:t bottomRadius:b]; }
++ (instancetype)configurationWithUniformLeftRadius:(UICornerRadius *)l uniformRightRadius:(UICornerRadius *)r { return [self uniformEdgesWithLeftRadius:l rightRadius:r]; }
 + (instancetype)uniformCornersWithRadius:(UICornerRadius *)r { return [self configurationWithUniformRadius:r]; }
 + (instancetype)uniformEdgesWithTopRadius:(UICornerRadius *)t bottomRadius:(UICornerRadius *)b { return [self configurationWithTopLeftRadius:t topRightRadius:t bottomLeftRadius:b bottomRightRadius:b]; }
 + (instancetype)uniformEdgesWithLeftRadius:(UICornerRadius *)l rightRadius:(UICornerRadius *)r { return [self configurationWithTopLeftRadius:l topRightRadius:r bottomLeftRadius:l bottomRightRadius:r]; }
