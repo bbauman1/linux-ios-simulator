@@ -380,6 +380,14 @@ final class Rewriter: SyntaxVisitor {
     init(_ module: [String: TypeInfo], _ declared: Set<String>, _ framework: [String: [String: String]]) { self.module = module; self.declared = declared; self.framework = framework; super.init(viewMode: .sourceAccurate) }
 
     private func blank(_ n: some SyntaxProtocol) { edits.append((range(n), "")) }
+    /// Swift 6.3 gives up on `isOn ? model.open(path:) : nil` in a view when the function wanted is on the main actor. With `.none` it doesn't.
+    override func visit(_ n: NilLiteralExprSyntax) -> SyntaxVisitorContinueKind {
+        guard let all = n.parent?.as(ExprListSyntax.self), let i = all.index(of: ExprSyntax(n)), i != all.startIndex,
+              let choice = all[all.index(before: i)].as(UnresolvedTernaryExprSyntax.self),
+              let method = choice.thenExpression.as(MemberAccessExprSyntax.self), method.base != nil, method.declName.argumentNames != nil else { return .visitChildren }
+        edits.append((range(n), ".none"))
+        return .visitChildren
+    }
 
     override func visit(_ n: AttributeSyntax) -> SyntaxVisitorContinueKind {
         let name = n.attributeName.trimmedDescription
@@ -1070,7 +1078,11 @@ final class Rewriter: SyntaxVisitor {
                 if isLet, b.initializer != nil { continue }
                 guard let t = type?.trimmedDescription ?? b.initializer.flatMap({ Self.type(of: $0.value) }) else { if starts { continue }; return }
                 names.append(id)
-                let value = b.initializer.map { " = " + $0.value.trimmedDescription } ?? (starts ? " = nil" : "")
+                var value = b.initializer.map { " = " + $0.value.trimmedDescription } ?? (starts ? " = nil" : "")
+                // An extension of Outer.Inner doesn't see Inner by its short name
+                for (i, name) in path.enumerated().dropFirst() {
+                    value = value.replacing(try! Regex<(Substring, Substring)>("([^\\w.]|^)\(name)(?=[.(])")) { $0.output.1 + path[...i].joined(separator: ".") }
+                }
                 if let wrapper {
                     let kind = wrapper.attributeName.trimmedDescription
                     if kind == "Binding" { given.append("\(id): SwiftUI.Binding<\(t)>"); set.append("self._\(id) = \(id)") }
