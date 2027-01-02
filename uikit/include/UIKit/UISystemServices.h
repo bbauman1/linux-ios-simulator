@@ -39,6 +39,7 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 @interface UIUpdateLink : NSObject
 + (instancetype)updateLinkForWindowScene:(UIWindowScene *)windowScene NS_SWIFT_NAME(init(windowScene:));
++ (instancetype)updateLinkForWindowScene:(UIWindowScene *)windowScene actionHandler:(void (^)(UIUpdateLink *updateLink, UIUpdateInfo *updateInfo))handler NS_SWIFT_NAME(init(windowScene:actionHandler:));
 + (instancetype)updateLinkForView:(UIView *)view NS_SWIFT_NAME(init(view:));
 + (instancetype)updateLinkForView:(UIView *)view actionHandler:(void (^)(UIUpdateLink *updateLink, UIUpdateInfo *updateInfo))handler NS_SWIFT_NAME(init(view:actionHandler:));
 - (void)addActionWithHandler:(void (^)(UIUpdateLink *updateLink, UIUpdateInfo *updateInfo))handler NS_SWIFT_NAME(addAction(handler:));
@@ -47,6 +48,8 @@ NS_ASSUME_NONNULL_BEGIN
 /// Without it, actions run only on frames that something else asked for. Here they run on each frame either way.
 @property(nonatomic) BOOL requiresContinuousUpdates;
 @property(nonatomic) BOOL wantsLowLatencyEventDispatch, wantsImmediatePresentation;
+/// Kept, but frames come as often as they can.
+@property(nonatomic) CAFrameRateRange preferredFrameRateRange;
 @property(nullable, nonatomic, readonly) UIUpdateInfo *currentUpdateInfo;
 @end
 

@@ -217,6 +217,14 @@ final class Router: NSObject, Routing { var got: String?; @objc func routeHome(_
     let written = UITextView(); written.text = "one two"
     check(UITextDirection.layout(.left).rawValue == UITextLayoutDirection.left.rawValue && written.tokenizer.isPosition(written.beginningOfDocument, atBoundary: .word, inDirection: .storage(.backward)), "directions of text")
     check(UIMenu(options: .displayInline, preferredElementSize: .small, children: []).preferredElementSize == .small && UIMenu(children: []).preferredElementSize == .automatic, "sizes of menu elements")
+    let asked = UIPasteboard.withUniqueName()
+    for (text, isAddress, isNumber) in [("https://example.com/a?b=1", true, false), ("example.com/a", true, false), ("42.5", false, true), ("me@example.com", false, false), ("Two words.", false, false)] {
+        asked.string = text
+        asked.detectPatterns(for: [\.probableWebURL, \.number, \.probableWebSearch]) { found in
+            let found = (try? found.get()) ?? []; check(found.contains(\.probableWebURL) == isAddress && found.contains(\.number) == isNumber && found.contains(\.probableWebSearch) != isAddress, "kind of \(text)")
+        }
+    }
+    UIPasteboard.remove(withName: asked.name)
     print(failed == 0 ? "member names: passed" : "member names: \(failed) failed"); exit(failed == 0 ? 0 : 1)
   }
 }
