@@ -9,6 +9,8 @@ public struct _QRCode: Sendable {
   public let topLeft: CGPoint, topRight: CGPoint, bottomLeft: CGPoint, bottomRight: CGPoint
   /// What kind of code it is, as Vision names it. The reader of barcodes gives others than this.
   public var kind = "QR"
+  /// A QR code as it is made: its size, mask and corrected bytes
+  public var descriptor: CIQRCodeDescriptor?
   public init(bytes: [UInt8], text: String, topLeft: CGPoint, topRight: CGPoint, bottomLeft: CGPoint, bottomRight: CGPoint, kind: String = "QR") {
     self.bytes = bytes; self.text = text; self.topLeft = topLeft; self.topRight = topRight; self.bottomLeft = bottomLeft; self.bottomRight = bottomRight; self.kind = kind
   }
@@ -35,11 +37,13 @@ public func _qrCodes(in image: CIImage) -> [_QRCode] {
   var found: [Found] = []
   for part: Float in [0.5, 0.73, 0.62] where found.isEmpty { light.split(part); found = light.codes() }
   return found.map { code in
-    _QRCode(bytes: code.bytes, text: code.text, topLeft: out(code.corners[0]), topRight: out(code.corners[1]), bottomLeft: out(code.corners[2]), bottomRight: out(code.corners[3]))
+    var made = _QRCode(bytes: code.bytes, text: code.text, topLeft: out(code.corners[0]), topRight: out(code.corners[1]), bottomLeft: out(code.corners[2]), bottomRight: out(code.corners[3]))
+    made.descriptor = code.descriptor
+    return made
   }
 }
 
-private struct Found { var bytes: [UInt8], text: String, corners: [SIMD2<Double>] }
+private struct Found { var descriptor: CIQRCodeDescriptor?, bytes: [UInt8], text: String, corners: [SIMD2<Double>] }
 private struct Mark { var at: SIMD2<Double>, module: Double, seen = 1 }
 
 private struct LightMap {
@@ -164,9 +168,10 @@ private struct LightMap {
       let bend = far - right - down + corner
       func point(_ x: Double, _ y: Double) -> SIMD2<Double> { let s = (x - 3.5) / span, t = (y - 3.5) / span; return corner + u * s + v * t + bend * (s * t) }
       let grid = (0..<size).map { y in (0..<size).map { x in isDark(point(Double(x) + 0.5, Double(y) + 0.5)) } }
-      if let bytes = qrRead(grid), let text = qrText(bytes, version) {
+      if let read = qrRead(grid), let text = qrText(read.words, version) {
         let n = Double(size)
-        return Found(bytes: text.bytes, text: text.text, corners: [point(0, 0), point(n, 0), point(0, n), point(n, n)])
+        let descriptor = CIQRCodeDescriptor(payload: Data(read.words), symbolVersion: version, maskPattern: UInt8(read.mask), errorCorrectionLevel: [.levelL, .levelM, .levelQ, .levelH][read.level])
+        return Found(descriptor: descriptor, bytes: text.bytes, text: text.text, corners: [point(0, 0), point(n, 0), point(0, n), point(n, n)])
       }
     }
     return nil
@@ -184,7 +189,7 @@ private struct LightMap {
 
 // MARK: From the squares to bytes
 
-private func qrRead(_ grid: [[Bool]]) -> [UInt8]? {
+private func qrRead(_ grid: [[Bool]]) -> (words: [UInt8], level: Int, mask: Int)? {
   let size = grid.count, version = (size - 17) / 4
   // Its level and mask are written twice, so that one copy may be dirty
   let one = (0...5).map { (8, $0) } + [(8, 7), (8, 8), (7, 8)] + (9..<15).map { (14 - $0, 8) }
@@ -223,7 +228,7 @@ private func qrRead(_ grid: [[Bool]]) -> [UInt8]? {
   for _ in 0..<degree { for b in 0..<blocks { parts[b].append(words[at]); at += 1 } }
   var result: [UInt8] = []
   for part in parts { guard let good = corrected(part, degree) else { return nil }; result += good.dropLast(degree) }
-  return result
+  return (result, row, best.value & 7)
 }
 
 private let powers: [UInt8] = { var all: [UInt8] = [1]; while all.count < 255 { all.append(qrTimes(all.last!, 2)) }; return all }()

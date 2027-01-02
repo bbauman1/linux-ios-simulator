@@ -25,6 +25,14 @@
 #import <Foundation/NSTimer.h>
 #import <Foundation/NSUndoManager.h>
 
+// Which iOS versions have a name. Everything here is new enough.
+#ifndef NS_EXTENSION_UNAVAILABLE_IOS
+#define NS_AVAILABLE_IOS(...)
+#define NS_CLASS_AVAILABLE_IOS(...)
+#define NS_ENUM_AVAILABLE_IOS(...)
+#define NS_DEPRECATED_IOS(...)
+#define NS_EXTENSION_UNAVAILABLE_IOS(...)
+#endif
 enum {  // newer than GNUstep's
   NSURLErrorBackgroundSessionRequiresSharedContainer = -995, NSURLErrorBackgroundSessionInUseByAnotherProcess = -996, NSURLErrorBackgroundSessionWasDisconnected = -997,
   NSURLErrorAppTransportSecurityRequiresSecureConnection = -1022, NSURLErrorFileOutsideSafeArea = -1104,
@@ -199,7 +207,7 @@ enum { NSDataWritingWithoutOverwriting = 2, NSDataWritingFileProtectionNone = 0x
 @property(readonly, copy, nullable) NSError *error;
 @end
 // Older code asks these for the system's version. As in FoundationAdditions, Foundation is the one of iOS 18.
-static const double NSFoundationVersionNumber = 3208.0;
+static const double NSFoundationVersionNumber __attribute__((unused)) = 3208.0;
 #define NSFoundationVersionNumber_iOS_6_0 993.00
 #define NSFoundationVersionNumber_iOS_6_1 993.00
 #define NSFoundationVersionNumber_iOS_7_0 1047.20
@@ -259,6 +267,9 @@ typedef struct __attribute__((objc_bridge(id))) __SecTrust *SecTrustRef;
 + (NSURLCredential *)credentialForTrust:(nullable SecTrustRef)trust;
 @end
 #else
+@interface NSCoder (AppleNames)  // implemented in AppleNames.m, because Swift can't catch the exceptions
+- (nullable id)decodeTopLevelObjectForKey:(nonnull NSString *)key error:(NSError *_Nullable *_Nullable)error;
+@end
 // Swift's Data.ReadingOptions and WritingOptions are types of the Swift module, which a header can't name.
 typedef NSUInteger NSDataReadingOptions, NSDataWritingOptions;
 #endif

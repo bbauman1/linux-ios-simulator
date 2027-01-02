@@ -60,6 +60,8 @@ public struct CLLocationPushServiceError: CustomNSError, Hashable, Sendable {
   public static var unsupportedPlatform: CLLocationPushServiceError.Code { .unsupportedPlatform }
 }
 extension CLLocationPushServiceError { public enum Code: Int, Sendable {
+  /// `catch CLLocationPushServiceError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? CLLocationPushServiceError)?.code == code }
   case unknown = 0
   case missingPushExtension = 1
   case missingPushServerEnvironment = 2

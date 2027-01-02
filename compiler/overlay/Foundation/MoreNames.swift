@@ -234,3 +234,27 @@ extension NSMutableCharacterSet {
   public class func whitespace() -> NSMutableCharacterSet { changeable(CharacterSet.whitespaces) }
   public class func whitespaceAndNewline() -> NSMutableCharacterSet { changeable(CharacterSet.whitespacesAndNewlines) }
 }
+/// Objective-C headers of apps and packages say NSFileProtectionType, which is a plain string here. With these, `.complete` works for it too.
+extension String {
+  public static var complete: String { FileProtectionType.complete.rawValue }
+  public static var completeUnlessOpen: String { FileProtectionType.completeUnlessOpen.rawValue }
+  public static var completeUntilFirstUserAuthentication: String { FileProtectionType.completeUntilFirstUserAuthentication.rawValue }
+}
+public let kCFURLContentModificationDateKey: CFString = "NSURLContentModificationDateKey", kCFURLCreationDateKey: CFString = "NSURLCreationDateKey"
+public let kCFURLFileSizeKey: CFString = "NSURLFileSizeKey", kCFURLIsDirectoryKey: CFString = "NSURLIsDirectoryKey", kCFURLIsExcludedFromBackupKey: CFString = "NSURLIsExcludedFromBackupKey"
+
+extension Progress {
+  /// In seconds
+  public var estimatedTimeRemaining: TimeInterval? { get { __estimatedTimeRemaining?.doubleValue } set { __estimatedTimeRemaining = newValue.map { NSNumber(value: $0) } } }
+  /// In bytes per second
+  public var throughput: Int? { get { __throughput?.intValue } set { __throughput = newValue.map { NSNumber(value: $0) } } }
+  public func performAsCurrent<Result>(withPendingUnitCount count: Int64, using work: () throws -> Result) rethrows -> Result {
+    becomeCurrent(withPendingUnitCount: count); defer { resignCurrent() }
+    return try work()
+  }
+}
+extension NSCoder {
+  public func decodeData() -> Data? { decodeDataObject() }
+}
+extension Locale { public static var isoCurrencyCodes: [String] { NSLocale.isoCurrencyCodes } }
+public let MAXFLOAT = Float.greatestFiniteMagnitude

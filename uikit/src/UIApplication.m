@@ -89,6 +89,8 @@ NSNotificationName const UIWindowDidResignKeyNotification = @"UIWindowDidResignK
 }
 - (NSUndoManager *)undoManager { if (!_undo) _undo = [NSUndoManager new]; return _undo; }
 - (instancetype)init { return [self initWithFrame:SIMWindowBounds()]; }
+/// Not public, but apps ask for it. Nothing here keeps a window from turning.
+- (BOOL)isInterfaceAutorotationDisabled { return NO; }
 - (void)simBeginInScene:(UIWindowScene *)s {
   _screen = UIScreen.mainScreen;
   [super setHidden:YES];  // until shown
