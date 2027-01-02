@@ -182,6 +182,9 @@ open class AVMetadataItem: NSObject, AVAsynchronousKeyValueLoading, @unchecked S
   open var value: (any NSCopying & NSObjectProtocol)? { item.value }
   open var extendedLanguageTag: String? { item.language }
   open var extraAttributes: [AVMetadataExtraAttributeKey: Any]? { extra }
+  /// One of Core Media's `kCMMetadataBaseDataType` names, if the item was given one.
+  open var dataType: String? { type }
+  fileprivate var type: String?
   fileprivate var extra: [AVMetadataExtraAttributeKey: Any]?
   open var stringValue: String? { (value as? NSString).map { $0 as String } }
   open var numberValue: NSNumber? { value as? NSNumber }
@@ -203,6 +206,7 @@ open class AVMutableMetadataItem: AVMetadataItem, @unchecked Sendable {
   open override var value: (any NSCopying & NSObjectProtocol)? { get { item.value } set { item.value = newValue } }
   open override var extendedLanguageTag: String? { get { item.language } set { item.language = newValue } }
   open override var extraAttributes: [AVMetadataExtraAttributeKey: Any]? { get { extra } set { extra = newValue } }
+  open override var dataType: String? { get { type } set { type = newValue } }
 }
 
 public struct AVMediaCharacteristic: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }

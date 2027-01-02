@@ -111,6 +111,7 @@ extern void SIMSetGlass(UIView *view, SrGlass kind, UIColor *tint);
 extern void SIMBlendOnGlass(UIView *view, BOOL on, BOOL fill);
 /// How a colour mixes with the glass that the view lies on. SR_BLEND_NORMAL if it isn't one of the system's, or there is no glass.
 extern SrBlendMode SIMGlassBlend(UIView *view, UIColor *color);
+extern BOOL SIMIsOnBarGlass(UIView *v);  // whether it holds an app's own view of a bar, on glass
 /// A CAFilter, which has its type as its name.
 extern id SIMFilter(NSString *type);
 /// Grows and lights up a view with interactive glass while a finger is on it.
@@ -541,6 +542,9 @@ extern id SIMDropPlaceholder(UIScrollView *list, SIMPlaceholders *places, UIDrag
 - (void)simDrag:(UITableViewCell *)cell by:(UITouch *)touch;
 - (void)simPerform:(UIContextualAction *)action from:(UIView *)source;
 @end
+@interface UITableViewController (SIMRefresh)
+- (void)simPlaceRefreshControl;  // one that was given before the table was there
+@end
 @interface UITableViewCell ()
 @property(nonatomic, copy) NSString *simReuse;
 /// Room for the index bar.
@@ -633,6 +637,8 @@ UIView *SIMViewOfTab(id tab);  // a UITab or UITabBarItem
 @end
 @interface UIAlertController ()
 - (void)simTappedOutside;
+/// A question of the system, in the system's language and not in the app's.
+@property(nonatomic) BOOL simIsSystems;
 /// Shown as a popover beside its source (action sheets on iOS 26 and later).
 @property(nonatomic, readonly) BOOL simInPopover;
 @property(nonatomic, readonly) NSArray<UIView *> *simParts;
@@ -873,6 +879,8 @@ extern BOOL SIMAskToTurnTo(UIInterfaceOrientationMask m);
 /// Whether the app has a wide window on an iPad. In a narrow one it looks as it does on an iPhone.
 extern BOOL SIMIsPad(void);
 extern BOOL SIMOnPad(void);
+// A value of the app's Info.plist, where a key that ends in ~iphone or ~ipad goes first.
+extern id SIMInfo(NSString *key);
 extern BOOL SIMTurnsAllWays(void);  // all four orientations are in Info.plist
 /// What the app has of the screen. Its windows start in the corner of it.
 extern CGRect SIMWindowBounds(void);

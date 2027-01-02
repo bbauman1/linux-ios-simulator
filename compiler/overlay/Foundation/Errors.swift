@@ -25,6 +25,9 @@ extension CustomNSError {
   public var _domain: String { Self.errorDomain }
   public var _code: Int { errorCode }
 }
+/// An error that is a list of numbers has them as its codes. An `@objc` one has to: it doesn't say which of its cases it is in any other way.
+extension CustomNSError where Self: RawRepresentable, RawValue: SignedInteger { public var errorCode: Int { numericCast(rawValue) } }
+extension CustomNSError where Self: RawRepresentable, RawValue: UnsignedInteger { public var errorCode: Int { numericCast(rawValue) } }
 
 extension Error {
   public var localizedDescription: String { (self as NSError).localizedDescription }

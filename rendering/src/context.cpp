@@ -928,17 +928,20 @@ sk_sp<SkShader> gradient_shader(int type, const SrColor *colors, const double *l
     std::vector<float> pos;
     auto clear = [](SkColor4f x) { x.fA = 0; return x; };
     bool open = type != SR_GRADIENT_CONIC;
-    // Not extending past an end is a jump to transparent at that end.
+    // Not extending past an end is a jump to transparent at that end, which is the point given and not the first or last color's place.
     if (open && !(options & SR_GRADIENT_DRAW_BEFORE)) {
-        c.push_back(clear(sk(colors[0])));
-        pos.push_back(loc ? std::clamp((float)loc[0], 0.f, 1.f) : 0);
+        c.push_back(clear(sk(colors[0]))), pos.push_back(0);
+        if (loc && loc[0] > 0) c.push_back(sk(colors[0])), pos.push_back(0);
     }
     for (int i = 0; i < n; i++) {
         float at = loc ? (float)loc[i] : n > 1 ? (float)i / (n - 1) : 0;
         c.push_back(sk(colors[i]));
         pos.push_back(std::clamp(at, pos.empty() ? 0.f : pos.back(), 1.f));
     }
-    if (open && !(options & SR_GRADIENT_DRAW_AFTER)) { c.push_back(clear(c.back())); pos.push_back(pos.back()); }
+    if (open && !(options & SR_GRADIENT_DRAW_AFTER)) {
+        if (pos.back() < 1) c.push_back(c.back()), pos.push_back(1);
+        c.push_back(clear(c.back())), pos.push_back(1);
+    }
     if (c.size() == 1) { c.push_back(c[0]); pos.push_back(1); }
     // Colours blend without premultiplying, as CGGradient does.
     SkGradient g({c, pos, SkTileMode::kClamp, SkColorSpace::MakeSRGB()}, {});
@@ -1731,6 +1734,26 @@ void sr_context_draw_path(SrContext *c, const SrPath *p, uint32_t mode) {
     if (mode & (SR_DRAW_FILL | SR_DRAW_EVEN_ODD)) c->canvas->drawPath(p->drawn(mode & SR_DRAW_EVEN_ODD), c->paint());
     if ((mode & SR_DRAW_STROKE) && c->s().width > 0) c->canvas->drawPath(p->drawn(), c->paint(true));
 }
+// A large picture drawn pixel for pixel into a bitmap, such as a view's into a picture of it: on all cores.
+static bool draw_whole(SrContext *c, const SkImage *image, const SkRect &r, const SkPaint &paint) {
+    if (!c->surface || c->frame || c->recorder || !c->groups.empty() || (int64_t)image->width() * image->height() < 200000 || paint.getMaskFilter() || paint.getImageFilter()) return false;
+    const SkMatrix m = c->canvas->getTotalMatrix();
+    SkRect d;
+    if (!m.isScaleTranslate() || m.getScaleX() <= 0 || m.getScaleY() <= 0 || !m.mapRect(&d, r) || d != SkRect::Make(d.round()) || d.round().size() != image->dimensions() || !c->canvas->isClipRect()) return false;
+    SkIRect area = d.round();
+    SkPixmap all, from;
+    if (!area.intersect(c->canvas->getDeviceClipBounds()) || !image->peekPixels(&from)) return false;
+    if (!c->shares_pixels) c->surface->notifyContentWillChange(SkSurface::kRetain_ContentChangeMode);  // a picture taken before keeps its pixels
+    if (!c->surface->peekPixels(&all)) return false;
+    constexpr int rows = 96;
+    in_parallel((area.height() + rows - 1) / rows, [&](int i) {
+        SkPixmap band;
+        if (!all.extractSubset(&band, SkIRect::MakeXYWH(area.left(), area.top() + i * rows, area.width(), std::min(rows, area.height() - i * rows)))) return;
+        auto s = SkSurfaces::WrapPixels(band);
+        s->getCanvas()->drawImage(image, d.fLeft - (float)area.left(), d.fTop - (float)(area.top() + i * rows), SkSamplingOptions(), &paint);
+    });
+    return true;
+}
 void sr_context_draw_image(SrContext *c, const SrImage *i, SrRect r) {
     NEED_CANVAS();
     if (!i) return;
@@ -1742,7 +1765,7 @@ void sr_context_draw_image(SrContext *c, const SrImage *i, SrRect r) {
         if (on.width() * on.height() >= 1000 && (float)i->image->width() * (float)i->image->height() <= 4 * on.width() * on.height())
             if (auto made = convert(i->image.get(), true)) return draw_image(c->canvas, made.get(), sk(r), sampling(c->s().filter), p, false);
     }
-    draw_image(c->canvas, i->image.get(), sk(r), sampling(c->s().filter), p, c->knows_pixels());
+    if (!draw_whole(c, i->image.get(), sk(r), p)) draw_image(c->canvas, i->image.get(), sk(r), sampling(c->s().filter), p, c->knows_pixels());
 }
 void sr_context_draw_image_tinted(SrContext *c, const SrImage *i, SrRect r, SrColor tint) {
     NEED_CANVAS();

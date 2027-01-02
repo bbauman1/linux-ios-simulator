@@ -12,7 +12,7 @@ private func runtimeType(_ name: UnsafeRawPointer, _ length: Int, _ context: Uns
 private func typeDescription(_ type: UnsafeRawPointer) -> UnsafeRawPointer?
 
 enum Closures {
-    private enum Kind { case value(Any.Type), function, reference }
+    private enum Kind { case value(Any.Type), function(acts: Bool), reference, types }
     private struct Held { let kind: Kind, offset: Int, size: Int }
     /// The metadata of what a closure holds, and the types that its generic function was called with.
     private struct Key: Hashable { let metadata: UnsafeRawPointer; var types: (UInt, UInt, UInt, UInt) = (0, 0, 0, 0)
@@ -26,25 +26,39 @@ enum Closures {
     }
     private static let cache = Cache()
 
-    /// False for anything that isn't a closure.
-    static func match(_ type: Any.Type, _ a: UnsafeRawPointer, _ b: UnsafeRawPointer) -> Bool {
+    /// False for anything that isn't a closure. `purpose` is that of the closure which holds these, if one does.
+    static func match(_ type: Any.Type, _ a: UnsafeRawPointer, _ b: UnsafeRawPointer, in purpose: Purpose = .view) -> Bool {
         // A function of Swift, not of C or a block: its code, and the object with what it holds.
         let metadata = unsafeBitCast(type, to: UnsafePointer<Int>.self)
-        return metadata[0] == 0x302 && metadata[1] & 0xFF0000 == 0 && match(a, b)
+        guard metadata[0] == 0x302, metadata[1] & 0xFF0000 == 0 else { return false }
+        // Kept by both, not made again. In a builder that was made again it is called again.
+        if purpose != .builder, memcmp(a, b, 16) == 0 { return !builds(type) || !holdsOneObject(a) }
+        return match(a, b, for: builds(type) ? .builder : .action)
     }
-    private static func match(_ a: UnsafeRawPointer, _ b: UnsafeRawPointer) -> Bool {
+    /// Whether a closure builds something, or else only acts: that has no result, and no `inout` or the like. A canvas draws what it reads.
+    static func builds(_ type: Any.Type) -> Bool {
+        let metadata = unsafeBitCast(type, to: UnsafePointer<Int>.self)
+        return metadata[1] & 0xFF0000 == 0 && (metadata[2] != unsafeBitCast(Void.self as Any.Type, to: Int.self) || metadata[1] & 0x200_0000 != 0)
+    }
+    /// Whether what a closure holds is one object of the app itself. Otherwise it is made for the closure, with a metadata of kind 0x400.
+    static func holdsOneObject(_ a: UnsafeRawPointer) -> Bool {
+        guard let held = a.load(fromByteOffset: 8, as: UnsafeRawPointer?.self) else { return false }
+        let metadata = held.load(as: UnsafeRawPointer.self), kind = metadata.load(as: Int.self)
+        return (kind == 0 || kind > 0x7FF) && FieldAccess.comparing(unsafeBitCast(metadata, to: Any.Type.self)).holdsObjects
+    }
+    private static func match(_ a: UnsafeRawPointer, _ b: UnsafeRawPointer, for purpose: Purpose) -> Bool {
         guard a.load(as: UInt.self) == b.load(as: UInt.self) else { return false }
         let (left, right) = (a.load(fromByteOffset: 8, as: UnsafeRawPointer?.self), b.load(fromByteOffset: 8, as: UnsafeRawPointer?.self))
-        guard left != right else { return true }
+        if left == right, purpose == .action || left == nil { return true }
         guard let left, let right, left.load(as: UnsafeRawPointer.self) == right.load(as: UnsafeRawPointer.self),
               let held = held(left) else { return false }
         return held.allSatisfy {
             let left = left + $0.offset, right = right + $0.offset
-            if memcmp(left, right, $0.size) == 0 { return true }
             switch $0.kind {
-            case .value(let type): return heldMatches(type, left, right)
-            case .function: return match(left, right)
-            case .reference: return false
+            case .value(let type): return heldMatches(type, left, right, for: purpose)
+            case .function(let acts): return match(left, right, for: acts ? .action : purpose)
+            case .types: return memcmp(left, right, $0.size) == 0
+            case .reference: return purpose == .action && memcmp(left, right, $0.size) == 0
             }
         }
     }
@@ -72,15 +86,15 @@ enum Closures {
         if isGeneric, parameters == nil { return nil }
         var offset = start(metadata), held: [Held] = []
         // The types that a generic function was called with come first.
-        if generic > 0 { held.append(Held(kind: .reference, offset: offset, size: 8 * generic)) }
+        if generic > 0 { held.append(Held(kind: .types, offset: offset, size: 8 * generic)) }
         offset += 8 * generic
         for index in 0..<count {
             let place = description + 12 + 4 * index, distance = Int(place.load(as: Int32.self))
             guard distance != 0 else { return nil }
             let name = place + distance, length = length(name)
-            if isFunction(name, length) {
+            if let acts = function(name, length) {
                 offset = (offset + 7) & ~7
-                held.append(Held(kind: .function, offset: offset, size: 16))
+                held.append(Held(kind: .function(acts: acts), offset: offset, size: 16))
                 offset += 16
                 continue
             }
@@ -142,13 +156,15 @@ enum Closures {
         }
     }
     /// A closure in a closure is named by how it is called, and ends with "Ieg", a small letter for each argument and "_". The runtime doesn't
-    /// read those names. Capital letters stand for other kinds, such as functions of C.
-    private static func isFunction(_ name: UnsafeRawPointer, _ length: Int) -> Bool {
+    /// read those names. Capital letters stand for other kinds, such as functions of C. Nil if it isn't one, and otherwise whether it only acts.
+    private static func function(_ name: UnsafeRawPointer, _ length: Int) -> Bool? {
         func letter(_ index: Int) -> UInt8 { index < 0 ? 0 : name.load(fromByteOffset: index, as: UInt8.self) }
         var index = length - 1
-        guard letter(index) == UInt8(ascii: "_") else { return false }
+        guard letter(index) == UInt8(ascii: "_") else { return nil }
         repeat { index -= 1 } while (UInt8(ascii: "a")...UInt8(ascii: "z")).contains(letter(index)) || letter(index) == UInt8(ascii: "H")
-        return letter(index) == UInt8(ascii: "I") && letter(index + 1) == UInt8(ascii: "e") && letter(index + 2) == UInt8(ascii: "g")
+        guard letter(index) == UInt8(ascii: "I"), letter(index + 1) == UInt8(ascii: "e"), letter(index + 2) == UInt8(ascii: "g") else { return nil }
+        // These take nothing that they could change, and return nothing. All others count as builders.
+        return (index + 3..<length - 1).allSatisfy { [UInt8(ascii: "n"), UInt8(ascii: "g"), UInt8(ascii: "y")].contains(letter($0)) }
     }
     /// Names end with a zero, but hold references of four or eight bytes that may have some.
     private static func length(_ name: UnsafeRawPointer) -> Int {
@@ -161,14 +177,14 @@ enum Closures {
 }
 
 /// Like `memoryMatches`, but strict, as what a closure does with its values isn't known. Objects have to be the same ones, and an app's own
-/// `==` doesn't count, since it may leave something out.
-func heldMatches(_ type: Any.Type, _ a: UnsafeRawPointer, _ b: UnsafeRawPointer) -> Bool {
+/// `==` doesn't count, since it may leave something out. For a closure that builds something, no object of the app will do.
+func heldMatches(_ type: Any.Type, _ a: UnsafeRawPointer, _ b: UnsafeRawPointer, for purpose: Purpose) -> Bool {
     func compare<T>(_: T.Type) -> Bool {
-        if MemoryLayout<T>.size == 0 || memcmp(a, b, MemoryLayout<T>.size) == 0 { return true }
         let knows = FieldAccess.comparing(T.self)
+        if MemoryLayout<T>.size == 0 || memcmp(a, b, MemoryLayout<T>.size) == 0 && (purpose == .action || !knows.holdsObjects) { return true }
         if let type = knows.asItself, !type.isFilledIn {
             func compare<C: ViewValueComparable>(_: C.Type) -> Bool {
-                a.assumingMemoryBound(to: C.self).pointee.isSameHeldValue(as: b.assumingMemoryBound(to: C.self).pointee)
+                a.assumingMemoryBound(to: C.self).pointee.isSameHeldValue(as: b.assumingMemoryBound(to: C.self).pointee, for: purpose)
             }
             return compare(type)
         }
@@ -177,10 +193,11 @@ func heldMatches(_ type: Any.Type, _ a: UnsafeRawPointer, _ b: UnsafeRawPointer)
             guard unsafeBitCast(T.self as Any.Type, to: UnsafePointer<Int>.self)[0] == 0x303 else { return false }
             let (left, right) = (a.assumingMemoryBound(to: T.self).pointee as Any, b.assumingMemoryBound(to: T.self).pointee as Any)
             let own = Swift.type(of: left)
-            guard own == Swift.type(of: right), !(own is AnyClass) else { return false }
+            guard own == Swift.type(of: right) else { return false }
+            if own is AnyClass { return !FieldAccess.comparing(own).holdsObjects && left as AnyObject === right as AnyObject }
             func open<V>(_: V.Type) -> Bool {
                 guard let left = left as? V, let right = right as? V else { return false }
-                return valuesMatch(left, right, held: true)
+                return valuesMatch(left, right, for: purpose)
             }
             return _openExistential(own, do: open)
         }
@@ -189,8 +206,8 @@ func heldMatches(_ type: Any.Type, _ a: UnsafeRawPointer, _ b: UnsafeRawPointer)
             return compare(type)
         }
         let fields = FieldAccess.fields(of: T.self)
-        guard !fields.isEmpty else { return Closures.match(T.self, a, b) }
-        return fields.allSatisfy { heldMatches($0.type, a + $0.offset, b + $0.offset) }
+        guard !fields.isEmpty else { return Closures.match(T.self, a, b, in: purpose) }
+        return fields.allSatisfy { heldMatches($0.type, a + $0.offset, b + $0.offset, for: purpose) }
     }
     return _openExistential(type, do: compare)
 }

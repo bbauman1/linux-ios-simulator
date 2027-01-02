@@ -227,7 +227,9 @@ extension Text: View, PrimitiveView {
         var links: [Interaction] = [], selection: Interaction?
         let live = LiveTextClock()
         return LeafNode(context) { node, view in
-            let item = TextItem(id: node.host.itemID(node.id, 0), text: (view as! Text).resolve(in: node.env), engine: node.host.textEngine)
+            var text = (view as! Text).resolve(in: node.env)
+            if node.env.hidesContent { text.redact(node.host.textEngine) }
+            let item = TextItem(id: node.host.itemID(node.id, 0), text: text, engine: node.host.textEngine)
             item.placeholder = node.env.placeholder
             live.follow((view as! Text).nextChange(after: Date()), node)
             let env = node.env, urls = item.text.links.map(\.url)
@@ -262,6 +264,24 @@ extension Text: View, PrimitiveView {
         }
     }
 }
+extension ResolvedText {
+    /// How wide each hidden character is, for a font of one point. Measured with the page `redacted` of test-apps/29-used-swiftui: what the
+    /// characters are makes no difference.
+    static let hiddenAdvance: CGFloat = 0.4645
+    @MainActor fileprivate mutating func redact(_ engine: any TextEngine) {
+        for index in runs.indices where runs[index].image == nil && runs[index].string != "\u{200B}" {
+            var run = runs[index]
+            run.kerning = 0
+            run.string = "xxxxxxxxxx"
+            var sample = self
+            (sample.runs, sample.lineLimit) = ([run], nil)
+            let width = engine.measure(sample, in: .unspecified).size.width / 10
+            run.kerning = run.font.size * Self.hiddenAdvance - width
+            run.string = String(runs[index].string.map { $0.isNewline ? $0 : "x" })
+            runs[index] = run
+        }
+    }
+}
 final class TextItem: LayoutItem {
     let text: ResolvedText, engine: any TextEngine
     /// Draws the text in parts instead, for content transitions.
@@ -292,11 +312,15 @@ final class TextItem: LayoutItem {
         let step = count > 1 ? (measured.lastBaseline - measured.firstBaseline) / CGFloat(count - 1) : 0
         var path = Path()
         for line in 0..<count where !text.string.isEmpty {
-            // The last line of several is usually shorter.
-            let width = rect.width * (count > 1 && line == count - 1 ? 0.6 : 1), top = measured.firstBaseline + CGFloat(line) * step - size * 0.8
-            path.addRoundedRect(in: CGRect(x: text.isRightToLeft ? rect.width - width : 0, y: top, width: width, height: size), cornerSize: CGSize(width: size / 5, height: size / 5))
+            // What doesn't fit in the lines before is in the last one.
+            let advance = size * ResolvedText.hiddenAdvance, full = max((rect.width / advance).rounded(.down), 1)
+            let rest = CGFloat(text.string.count) - full * CGFloat(count - 1)
+            let width = min(count == 1 ? CGFloat(text.string.count) * advance : line < count - 1 ? full * advance : max(rest, 1) * advance, rect.width)
+            // As high as a capital letter.
+            let high = size * 0.705, top = measured.firstBaseline + CGFloat(line) * step - high
+            path.addRoundedRect(in: CGRect(x: text.isRightToLeft ? rect.width - width : 0, y: top, width: width, height: high), cornerSize: CGSize(width: 2, height: 2))
         }
-        var node = RenderNode(id: id, frame: rect, content: .shape(path, paint, ShapeDrawing()))
+        var node = RenderNode(id: id, frame: rect, content: .shape(path, text.runs.last?.paint ?? paint, ShapeDrawing()))
         node.opacity = placeholderOpacity
         return node
     }
