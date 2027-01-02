@@ -1466,7 +1466,9 @@ static CGFloat WidthOf(NSArray<UIView *> *views) {
   if (searching != _searching) { _searching = searching; _content.alpha = searching ? 0 : 1; }
   _content.userInteractionEnabled = !searching;
   // A window that gets narrower or wider moves the field.
-  if (_content && _content->_room && ![_content->_room isEqual:self.simRoomNow]) { [self simReload]; _content.frame = CGRectMake(x, _simPad + self.simPrompt, w, self.simRow + _simLarge); }
+  // Asking for the room can lay out the bar, which then gets new content. So that comes first.
+  NSArray *room = self.simRoomNow;
+  if (_content && _content->_room && ![_content->_room isEqual:room]) { [self simReload]; _content.frame = CGRectMake(x, _simPad + self.simPrompt, w, self.simRow + _simLarge); }
   const BOOL symbol = self.simSearchIsNarrow && !self.simSearch.active;
   _search.simNoClose = Glass() && self.simTabsAway;
   [_simOwner.tabBarController simShowTabs];

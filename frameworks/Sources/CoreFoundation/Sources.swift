@@ -177,7 +177,7 @@ public func CFNotificationCenterGetLocalCenter() -> CFNotificationCenter! { loca
 public func CFNotificationCenterGetDarwinNotifyCenter() -> CFNotificationCenter! { darwinCenter }
 public func CFNotificationCenterAddObserver(_ center: CFNotificationCenter!, _ observer: UnsafeRawPointer!, _ callBack: CFNotificationCallback!, _ name: CFString!, _ object: UnsafeRawPointer!, _ behavior: CFNotificationSuspensionBehavior) {
   let object = center.darwin ? nil : object, callBack = callBack!, center = center!
-  if center.darwin { let posts = center.center; DarwinSignals.shared.listen { name in DispatchQueue.main.async { posts.post(name: NSNotification.Name(name), object: nil) } } }
+  if center.darwin { let posts = center.center; DarwinSignals.shared.listen("CoreFoundation") { name in DispatchQueue.main.async { posts.post(name: NSNotification.Name(name), object: nil) } } }
   let filter: Any? = object.map { Unmanaged<AnyObject>.fromOpaque($0).takeUnretainedValue() }
   nonisolated(unsafe) let observer = observer, call = callBack
   let token = center.center.addObserver(forName: name.map { NSNotification.Name($0 as String) }, object: filter, queue: nil) { [unowned center] note in

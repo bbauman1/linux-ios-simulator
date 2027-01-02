@@ -231,8 +231,7 @@ static CGImageRef Deep(size_t w, size_t h, size_t bpc, size_t bpp, size_t stride
   if (i) ((__bridge SIMCGImage *)(void *)i)->_opaque = opaque;
   return i;
 }
-CGImageRef CGImageCreate(size_t w, size_t h, size_t bpc, size_t bpp, size_t stride, CGColorSpaceRef s, CGBitmapInfo info, CGDataProviderRef provider,
-                         const CGFloat *decode, bool interpolate, CGColorRenderingIntent intent) {
+static CGImageRef Create(size_t w, size_t h, size_t bpc, size_t bpp, size_t stride, CGColorSpaceRef s, CGBitmapInfo info, CGDataProviderRef provider) {
   SrPixelFormat f; bool straight, alphaLeads;
   if (provider && s && w && h && w <= 32767 && h <= 32767 && bpc > 8) return Deep(w, h, bpc, bpp, stride, s, info, Retain(provider));
   if (!provider || !w || !h || w > 32767 || h > 32767 || !Format(bpc, bpp, s, info, &f, &straight, &alphaLeads)) return NULL;
@@ -259,6 +258,14 @@ CGImageRef CGImageCreate(size_t w, size_t h, size_t bpc, size_t bpp, size_t stri
   if (IsP3(s) && f <= SR_PIXELS_BGRX) { SrImage *p3 = made; made = sr_image_copy_from_display_p3(p3); sr_release(p3); }
   CGImageRef i = Image(made);
   if (i) ((__bridge SIMCGImage *)(void *)i)->_opaque = f == SR_PIXELS_RGBX || f == SR_PIXELS_BGRX || f == SR_PIXELS_GRAY;
+  return i;
+}
+CGImageRef CGImageCreate(size_t w, size_t h, size_t bpc, size_t bpp, size_t stride, CGColorSpaceRef s, CGBitmapInfo info, CGDataProviderRef provider,
+                         const CGFloat *decode, bool interpolate, CGColorRenderingIntent intent) {
+  CGImageRef i = Create(w, h, bpc, bpp, stride, s, info, provider);
+  if (!i) return NULL;
+  SIMCGImage *o = (__bridge SIMCGImage *)(void *)i;
+  o->_pixels = Retain(provider); o->_space = s ? Retain(s) : nil; o->_stride = stride; o->_info = info; o->_bits = (uint8_t)bpc; o->_pixelBits = (uint8_t)bpp;
   return i;
 }
 static CGImageRef FromFile(CGDataProviderRef provider, const char *magic, size_t n) {
@@ -319,7 +326,7 @@ CGImageRef CGImageCreateWithMask(CGImageRef i, CGImageRef mask) {
 CGColorSpaceRef CGColorSpaceCreateExtended(CGColorSpaceRef s) { return CGColorSpaceRetain(s); }
 bool CGColorSpaceSupportsOutput(CGColorSpaceRef s) { CGColorSpaceModel m = CGColorSpaceGetModel(s); return m == kCGColorSpaceModelRGB || m == kCGColorSpaceModelMonochrome; }
 bool CGColorSpaceUsesITUR_2100TF(CGColorSpaceRef s) { return false; }
-CGImageRef CGImageCreateCopyWithColorSpace(CGImageRef i, CGColorSpaceRef s) { return i && s && CGColorSpaceGetModel(CGImageGetColorSpace(i)) == CGColorSpaceGetModel(s) ? IsP3(s) ? Image(sr_image_copy_from_display_p3(SIMImage(i))) : CGImageRetain(i) : NULL; }
+CGImageRef CGImageCreateCopyWithColorSpace(CGImageRef i, CGColorSpaceRef s) { return i && s && CGColorSpaceGetModel(CGImageGetColorSpace(i)) == CGColorSpaceGetModel(s) ? IsP3(s) && !IsP3(CGImageGetColorSpace(i)) ? Image(sr_image_copy_from_display_p3(SIMImage(i))) : CGImageRetain(i) : NULL; }
 CGImageRef CGImageCreateCopy(CGImageRef i) { return CGImageRetain(i); }  // images don't change
 CGImageRef CGImageCreateWithImageInRect(CGImageRef i, CGRect r) {
   if (!i) return NULL;
@@ -328,16 +335,20 @@ CGImageRef CGImageCreateWithImageInRect(CGImageRef i, CGRect r) {
   if (part) ((__bridge SIMCGImage *)(void *)part)->_opaque = ((__bridge SIMCGImage *)(void *)i)->_opaque;
   return part;
 }
-size_t CGImageGetBitsPerComponent(CGImageRef i) { return i ? 8 : 0; }
-size_t CGImageGetBitsPerPixel(CGImageRef i) { return i ? 32 : 0; }
-size_t CGImageGetBytesPerRow(CGImageRef i) { return CGImageGetWidth(i) * 4; }
-CGImageAlphaInfo CGImageGetAlphaInfo(CGImageRef i) { return !i ? kCGImageAlphaNone : ((__bridge SIMCGImage *)(void *)i)->_opaque ? kCGImageAlphaNoneSkipLast : kCGImageAlphaPremultipliedLast; }
-CGBitmapInfo CGImageGetBitmapInfo(CGImageRef i) { return (CGBitmapInfo)CGImageGetAlphaInfo(i); }
-CGColorSpaceRef CGImageGetColorSpace(CGImageRef i) { return i ? RGB() : NULL; }
+#define OWN(i) ((__bridge SIMCGImage *)(void *)(i))
+size_t CGImageGetBitsPerComponent(CGImageRef i) { return !i ? 0 : OWN(i)->_pixels ? OWN(i)->_bits : 8; }
+size_t CGImageGetBitsPerPixel(CGImageRef i) { return !i ? 0 : OWN(i)->_pixels ? OWN(i)->_pixelBits : 32; }
+size_t CGImageGetBytesPerRow(CGImageRef i) { return i && OWN(i)->_pixels ? OWN(i)->_stride : CGImageGetWidth(i) * 4; }
+CGBitmapInfo CGImageGetBitmapInfo(CGImageRef i) {
+  return !i ? kCGImageAlphaNone : OWN(i)->_pixels ? OWN(i)->_info : OWN(i)->_opaque ? kCGImageAlphaNoneSkipLast : kCGImageAlphaPremultipliedLast;
+}
+CGImageAlphaInfo CGImageGetAlphaInfo(CGImageRef i) { return (CGImageAlphaInfo)(CGImageGetBitmapInfo(i) & kCGBitmapAlphaInfoMask); }
+CGColorSpaceRef CGImageGetColorSpace(CGImageRef i) { return !i ? NULL : OWN(i)->_space ? (__bridge CGColorSpaceRef)OWN(i)->_space : RGB(); }
 static void Free(void *info, const void *data, size_t size) { free((void *)data); }
 #include <objc/runtime.h>
 CGDataProviderRef CGImageGetDataProvider(CGImageRef i) {
   if (!i) return NULL;
+  if (OWN(i)->_pixels) return (__bridge CGDataProviderRef)OWN(i)->_pixels;
   static char key;
   id image = Retain(i);
   @synchronized(image) {

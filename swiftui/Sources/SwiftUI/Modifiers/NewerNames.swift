@@ -76,6 +76,12 @@ public struct ScrollGestureAxisLock: Hashable, Sendable {
     let name: String
     public static let automatic = Self(name: "automatic"), enabled = Self(name: "enabled"), disabled = Self(name: "disabled"), directional = Self(name: "directional")
 }
+private struct AxisLockKey: EnvironmentKey { static var defaultValue: Bool { false } }
+extension EnvironmentValues { var locksScrollAxis: Bool { get { self[AxisLockKey.self] } set { self[AxisLockKey.self] = newValue } } }
+extension View {
+    /// Counts for scroll views that move in both directions. By itself, ours doesn't lock them.
+    nonisolated public func scrollGestureAxisLock(_ lock: ScrollGestureAxisLock) -> some View { environment(\.locksScrollAxis, lock == .enabled || lock == .directional) }
+}
 public enum LayoutDirectionBehavior: Hashable, Sendable {
     case fixed, mirrors(in: LayoutDirection)
     public static var mirrors: Self { .mirrors(in: .rightToLeft) }
@@ -98,7 +104,6 @@ extension View {
     }
 
     // Without an effect on an iPhone, or for hardware and windows that ours doesn't have.
-    nonisolated public func scrollGestureAxisLock(_ lock: ScrollGestureAxisLock) -> some View { self }
     nonisolated public func writingToolsAffordanceVisibility(_ visibility: Visibility) -> some View { self }
     nonisolated public func allowsWindowActivationEvents(_ value: Bool? = true) -> some View { self }
     nonisolated public func onInteractiveResizeChange(_ action: @escaping (Bool) -> Void) -> some View { self }

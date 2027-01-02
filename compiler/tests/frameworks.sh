@@ -15,6 +15,7 @@ one() {
   # As for the modules: our Foundation has what stock Swift takes from these.
   sed -E 's/^(@testable )?import (FoundationAdditions|FoundationNetworking|Glibc)$/import Foundation/; s/\b(FoundationAdditions|FoundationNetworking|Glibc)\.([A-Za-z_])/Foundation.\2/g' "$f" > "$d/$n.swift"
   # What the source rewriter does with stock Swift.
+  [ "$n" != WebPageTests ] || sed -i 's/return self\.init(frame:/return WKWebView._made(self, frame:/' "$d/$n.swift"
   [ "$n" != MapKitAppsTests ] || sed -i -E 's/\btype\.init\(annotation: /_simMake(type, annotation: /' "$d/$n.swift"
   "$SWIFTC" "${F[@]}" "${more[@]}" -D SIM_OBJC_RUNTIME -swift-version 5 -enable-bare-slash-regex -suppress-warnings -parse-as-library -module-name Tests ${MACROS:+-plugin-path "$MACROS"} -L "$UIKIT_LIB" -lUIKit \
     -Xlinker -rpath-link -Xlinker "$LIBS" "${help[@]}" "$d/$n.swift" -o "$d/test" > "$d/build.log" 2>&1 || { echo "FAIL $n doesn't build: $(grep -c 'error:' "$d/build.log") errors, see $d/build.log"; return 1; }
@@ -25,6 +26,7 @@ one() {
   [ $status = 0 ] && echo "ok $n" || { echo "FAIL $n: exit $status, see $d/log"; return 1; }
 }
 export -f one
+export SIM_MUSIC=${SIM_MUSIC:-deny}  # as in frameworks/scripts/test.sh: MusicTests has nobody to ask
 # swift.sh runs CoreDataTests, which needs a few changes for this compiler
 [ $# -gt 0 ] || set -- $(ls *.swift OnUIKit/*.swift | xargs -n1 basename | sed 's/\.swift$//; /^CoreDataTests$/d')
 printf '%s\n' "$@" | xargs -P 4 -I{} bash -c 'one {}'
