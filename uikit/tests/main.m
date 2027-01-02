@@ -3279,6 +3279,11 @@ static void TestAccessoryPages(void) {
   high.constant = 20;
   SIMHostAdvance(1);
   CHECK(growing.bounds.size.height == 90);
+  // The keyboard gives it its width, also when the bar's own code wants nothing but constraints.
+  growing.translatesAutoresizingMaskIntoConstraints = NO;
+  SIMHostAdvance(1);
+  CHECK(growing.bounds.size.width == growing.superview.bounds.size.width && row.frame.size.width == growing.bounds.size.width && growing.bounds.size.height == 90, "%@ %@", NSStringFromCGRect(growing.frame), NSStringFromCGRect(row.frame));
+  growing.translatesAutoresizingMaskIntoConstraints = YES;
   // Also through a view that only stretches along, as an effect view's content does.
   UIVisualEffectView *shell = [[UIVisualEffectView alloc] initWithEffect:nil];
   shell.translatesAutoresizingMaskIntoConstraints = NO;
@@ -3989,7 +3994,17 @@ static void TestLinks(void) {
   return x;
 }
 @end
+/// Adds to its items' heights what its own attributes say, which it asks for while the sizes are being worked out.
+@interface AskingFlow : UICollectionViewFlowLayout <UICollectionViewDelegateFlowLayout> @end
+@implementation AskingFlow
+- (UICollectionViewLayoutAttributes *)layoutAttributesForItemAtIndexPath:(NSIndexPath *)p { UICollectionViewLayoutAttributes *a = [super layoutAttributesForItemAtIndexPath:p]; a.zIndex = 20; return a; }
+- (CGSize)collectionView:(UICollectionView *)c layout:(UICollectionViewLayout *)l sizeForItemAtIndexPath:(NSIndexPath *)p { return CGSizeMake(100, 30 + [self layoutAttributesForItemAtIndexPath:p].zIndex); }
+@end
 static void TestSizesForOwnLayouts(void) {
+  AskingFlow *asking = [AskingFlow new]; PlacedSource *some = [PlacedSource new];
+  UICollectionView *asked = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 0, 320, 200) collectionViewLayout:asking];
+  asked.dataSource = some; asked.delegate = asking;
+  CHECK([asking layoutAttributesForItemAtIndexPath:[NSIndexPath indexPathForItem:3 inSection:0]].size.height == 50);
   UICollectionView *rows = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 0, 320, 200) collectionViewLayout:[UICollectionViewFlowLayout new]];
   PlacedSource *sizes = [PlacedSource new];
   rows.dataSource = sizes; rows.delegate = sizes;

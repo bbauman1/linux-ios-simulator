@@ -332,6 +332,8 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 /// The same for the view's own colours other than the background.
 - (void)simPaintColors;
 @property(nonatomic, strong) SIMLayoutState *simLayoutIfLoaded;
+/// Whether this gives its subviews their frames, whatever they say about constraints.
+@property(nonatomic, readonly) BOOL simPlacesSubviews;
 @property(nonatomic) BOOL simWaits;       // here or further inside, constraints have to be solved again
 @property(nonatomic) BOOL simReads;       // here or further inside, a solution depends on insets
 @property(nonatomic) BOOL simInsetsMoved;  // on the topmost view: those may have changed

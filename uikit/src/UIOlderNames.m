@@ -156,7 +156,7 @@ static UIUserNotificationSettings *gSettings;
 - (BOOL)isVisible { return _shown != nil; }
 - (void)showInView:(UIView *)v { [self showFromRect:CGRectNull inView:v animated:YES]; }
 - (void)showFromRect:(CGRect)r inView:(UIView *)v animated:(BOOL)animated {
-  UIViewController *top = (v.window ?: UIApplication.sharedApplication.keyWindow).rootViewController;
+  UIViewController *top = v.window.rootViewController ?: UIApplication.sharedApplication.keyWindow.rootViewController;  // the window of a bar above the keyboard has none
   while (top.presentedViewController) top = top.presentedViewController;
   if (!top || _shown) return;
   UIAlertController *a = [UIAlertController alertControllerWithTitle:_title.length ? _title : nil message:nil preferredStyle:UIAlertControllerStyleActionSheet];

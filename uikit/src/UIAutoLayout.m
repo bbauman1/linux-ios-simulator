@@ -59,10 +59,10 @@ static BOOL Grows(UIView *v) {
 // A view with a frame of its own is solved alone with all that is in it, up to the next such views, unless constraints reach into it
 // from outside. So a new cell doesn't have the whole window solved again.
 BOOL SIMSolveWhole;  // for a test: always the whole window
-/// A list gives its cells their frames, also when a cell's own code has switched its translatesAutoresizingMaskIntoConstraints off.
+/// A list gives its cells their frames, and the keyboard a bar above it, also when their own code has switched its translatesAutoresizingMaskIntoConstraints off.
 static BOOL IsPlaced(UIView *v) {
   UIView *list = v.superview;
-  return ([v isKindOfClass:[UICollectionReusableView class]] && [list isKindOfClass:[UICollectionView class]]) || ([v isKindOfClass:[UITableViewCell class]] && [list isKindOfClass:[UITableView class]]);
+  return list.simPlacesSubviews || ([v isKindOfClass:[UICollectionReusableView class]] && [list isKindOfClass:[UICollectionView class]]) || ([v isKindOfClass:[UITableViewCell class]] && [list isKindOfClass:[UITableView class]]);
 }
 static BOOL IsRoot(UIView *v) {
   if (!v.superview) return YES;
@@ -459,6 +459,7 @@ static CGFloat Pixel(CGFloat v) { CGFloat s = UIScreen.mainScreen.scale; return 
 - (void)simSolve;
 @end
 @implementation UIView (SIMLayoutEngine)
+- (BOOL)simPlacesSubviews { return NO; }
 - (SIMLayoutState *)simLayout {
   if (!self.simLayoutIfLoaded) self.simLayoutIfLoaded = [SIMLayoutState new];
   return self.simLayoutIfLoaded;

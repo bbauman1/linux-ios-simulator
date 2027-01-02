@@ -204,7 +204,7 @@ public extension MKPinAnnotationView {
 @objc(MKOverlayView) @objcMembers open class MKOverlayView: UIView {
   @nonobjc final let drawer: MKOverlayRenderer
   public var overlay: any MKOverlay { drawer.overlay }
-  @objc(initWithOverlay:) public convenience init(overlay: any MKOverlay) { self.init(drawer: MKOverlayRenderer(overlay: overlay)) }
+  @objc(initWithOverlay:) public init(overlay: any MKOverlay) { drawer = MKOverlayRenderer(overlay: overlay); super.init(frame: .zero) }
   @nonobjc init(drawer: MKOverlayRenderer) { self.drawer = drawer; super.init(frame: .zero) }
   public required init?(coder: NSCoder) { drawer = MKOverlayRenderer(); super.init(coder: coder) }
   open override var alpha: CGFloat { didSet { drawer.alpha = alpha } }
@@ -220,7 +220,9 @@ public extension MKPinAnnotationView {
 }
 @objc(MKOverlayPathView) @objcMembers open class MKOverlayPathView: MKOverlayView {
   @nonobjc final var pen: MKOverlayPathRenderer { drawer as! MKOverlayPathRenderer }
-  @objc(initWithOverlay:) public convenience init(path overlay: any MKOverlay) { self.init(drawer: MKOverlayPathRenderer(overlay: overlay)) }
+  @objc(initWithOverlay:) public override init(overlay: any MKOverlay) { super.init(drawer: MKOverlayPathRenderer(overlay: overlay)) }
+  public required init?(coder: NSCoder) { super.init(coder: coder) }
+  @nonobjc override init(drawer: MKOverlayRenderer) { super.init(drawer: drawer) }
   public var fillColor: UIColor? { get { pen.fillColor } set { pen.fillColor = newValue } }
   public var strokeColor: UIColor? { get { pen.strokeColor } set { pen.strokeColor = newValue } }
   public var lineWidth: CGFloat { get { pen.lineWidth } set { pen.lineWidth = newValue } }
@@ -239,15 +241,21 @@ public extension MKPinAnnotationView {
 }
 @objc(MKPolygonView) @objcMembers open class MKPolygonView: MKOverlayPathView {
   public var polygon: MKPolygon { overlay as! MKPolygon }
-  @objc(initWithPolygon:) public convenience init(polygon: MKPolygon) { self.init(drawer: MKPolygonRenderer(polygon: polygon)) }
+  @objc(initWithPolygon:) public init(polygon: MKPolygon) { super.init(drawer: MKPolygonRenderer(polygon: polygon)) }
+  @objc(initWithOverlay:) public override init(overlay: any MKOverlay) { super.init(drawer: MKPolygonRenderer(overlay: overlay)) }
+  public required init?(coder: NSCoder) { super.init(coder: coder) }
 }
 @objc(MKPolylineView) @objcMembers open class MKPolylineView: MKOverlayPathView {
   public var polyline: MKPolyline { overlay as! MKPolyline }
-  @objc(initWithPolyline:) public convenience init(polyline: MKPolyline) { self.init(drawer: MKPolylineRenderer(polyline: polyline)) }
+  @objc(initWithPolyline:) public init(polyline: MKPolyline) { super.init(drawer: MKPolylineRenderer(polyline: polyline)) }
+  @objc(initWithOverlay:) public override init(overlay: any MKOverlay) { super.init(drawer: MKPolylineRenderer(overlay: overlay)) }
+  public required init?(coder: NSCoder) { super.init(coder: coder) }
 }
 @objc(MKCircleView) @objcMembers open class MKCircleView: MKOverlayPathView {
   public var circle: MKCircle { overlay as! MKCircle }
-  @objc(initWithCircle:) public convenience init(circle: MKCircle) { self.init(drawer: MKCircleRenderer(circle: circle)) }
+  @objc(initWithCircle:) public init(circle: MKCircle) { super.init(drawer: MKCircleRenderer(circle: circle)) }
+  @objc(initWithOverlay:) public override init(overlay: any MKOverlay) { super.init(drawer: MKCircleRenderer(overlay: overlay)) }
+  public required init?(coder: NSCoder) { super.init(coder: coder) }
 }
 /// Lets the view draw if the app wrote its class, and else the renderer itself, which draws sharper.
 final class ViewRenderer: MKOverlayRenderer {
