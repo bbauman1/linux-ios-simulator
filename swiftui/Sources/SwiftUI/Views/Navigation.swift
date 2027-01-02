@@ -511,7 +511,8 @@ struct SearchRow: View {
     static let titleHeight: CGFloat = 52
     /// On iOS 27.2 the field that folds away is a little lower until someone has searched, also from another tab.
     var searchHeight: CGFloat { search?.wasUsed?.get() == true ? 54 : 52 }
-    let offset = StateLocation(CGFloat(0)), isLarge = StateLocation(false), isSearching = StateLocation(false), hasNoBar = StateLocation(false)
+    /// How far the page is scrolled up, and how far it is pulled down.
+    let offset = StateLocation(CGFloat(0)), pull = StateLocation(CGFloat(0)), isLarge = StateLocation(false), isSearching = StateLocation(false), hasNoBar = StateLocation(false)
     /// The search in the field of this screen, for `dismissSearch`.
     var search: SearchContent?
     /// Where the content starts in the window. Set while placing the screen.
@@ -853,11 +854,14 @@ struct NavigationBar: View {
                 }
                     .padding(largeTitleInsets(hasSubtitle: hasSubtitle, isOwn: own != nil)).frame(minHeight: titleHeight, alignment: .bottom)
                     .frame(height: collapsed > 0 ? titleHeight - collapsed : (isWide || hasWindowButtons) && !typeSize.isAccessibilitySize ? titleHeight : nil, alignment: .bottom).clipped()
+                    // It comes down with a page that is pulled down.
+                    .offset(y: search.pull.get())
             }
             if let content = bar.search, !floats, !hasInlineSearch, fold < search.searchHeight {
                 // Searching replaces the title and buttons until Cancel.
                 SearchRow(search: content, title: search, isSearching: isSearching, fold: fold)
                 .padding(usesGlass ? EdgeInsets(top: 0, leading: 16, bottom: min(10, search.searchHeight - fold), trailing: 16) : EdgeInsets(top: isSearching ? isWide ? 7 : 8 + 2 / 3 : 1, leading: isWide ? margin : 16, bottom: isSearching ? 7 + 1 / 3 : 15, trailing: isWide ? margin : 16))
+                .offset(y: isSearching ? 0 : search.pull.get())
                 .barElement(isSearching ? nil : .search)
                 if isSearching, let scopes = bar.scopes { ScopeBar(scopes: scopes, search: content) }
             }

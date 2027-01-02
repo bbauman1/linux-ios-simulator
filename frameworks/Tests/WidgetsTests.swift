@@ -13,6 +13,15 @@ struct Choice: WidgetConfigurationIntent {
   static var title: LocalizedStringResource = "Choose"
   @Parameter(title: "Name") var name: String?
 }
+/// Shows a view in the end, and can return early without one.
+struct Shows: AppIntent {
+  static let title: LocalizedStringResource = "Shows"
+  @Parameter(title: "Early") var early: Bool
+  func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
+    if early { return .result(dialog: "Nothing to show") }
+    return .result(dialog: "Here", view: Text("Picture"))
+  }
+}
 struct IntentProvider: AppIntentTimelineProvider {
   func placeholder(in context: Context) -> Entry { Entry(date: .now, n: 0) }
   func snapshot(for configuration: Choice, in context: Context) async -> Entry { Entry(date: .now, n: 0) }
