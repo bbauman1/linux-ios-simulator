@@ -36,6 +36,7 @@ struct WidthsPage: View {
                     ForEach(Self.weights, id: \.0) { weight in
                         ForEach(Self.letters, id: \.self) { letter in
                             Measure(name: key(width.0, weight.0, letter)) { Text(verbatim: String(repeating: letter, count: 40)).font(.system(size: 17, weight: weight.1).width(width.1)) }
+                                .accessibilityHidden(true)  // on iOS 18.0 so many labels leave the tree empty
                         }
                     }
                 }
