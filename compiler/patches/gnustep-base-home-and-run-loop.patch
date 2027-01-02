@@ -9136,10 +9136,33 @@ index ae25f9d..f9baf26 100644
  
  /* Enable or disable libcurl verbose output. Disabled by default. */
 diff --git a/Source/NSUndoManager.m b/Source/NSUndoManager.m
-index 213e59d..61fae34 100644
+index 213e59d..46d3e1c 100644
 --- a/Source/NSUndoManager.m
 +++ b/Source/NSUndoManager.m
-@@ -927,6 +927,11 @@
+@@ -246,9 +246,19 @@
+  */
+ - (BOOL) canRedo
+ {
+-  [[NSNotificationCenter defaultCenter]
+-      postNotificationName: NSUndoManagerCheckpointNotification
+-		    object: self];
++  static __thread void *asked = 0;
++
++  /* An observer may ask this again, to update a button. */
++  if (asked != (void*)self)
++    {
++      void *before = asked;
++
++      asked = (void*)self;
++      [[NSNotificationCenter defaultCenter]
++          postNotificationName: NSUndoManagerCheckpointNotification
++                        object: self];
++      asked = before;
++    }
+   if ([_redoStack count] > 0)
+     {
+       return YES;
+@@ -927,6 +937,11 @@
   */
  - (void) undo
  {
