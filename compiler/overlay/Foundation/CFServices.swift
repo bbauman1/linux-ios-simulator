@@ -99,8 +99,6 @@ private func stored(_ app: CFString) -> [String: Any] {
 }
 public func CFPreferencesCopyAppValue(_ key: CFString, _ app: CFString) -> CFPropertyList? { defaults(app).object(forKey: key as String).map { $0 as AnyObject } }
 public func CFPreferencesSetAppValue(_ key: CFString, _ value: CFPropertyList?, _ app: CFString) { if let value { defaults(app).set(value, forKey: key as String) } else { defaults(app).removeObject(forKey: key as String) } }
-/// Writes what changed in the app's defaults and its suites to the disk, before its widgets read them.
-@_silgen_name("sim_save_defaults") public func _saveDefaults()
 @discardableResult public func CFPreferencesAppSynchronize(_ app: CFString) -> Bool { defaults(app).synchronize() }
 public func CFPreferencesGetAppBooleanValue(_ key: CFString, _ app: CFString, _ valid: UnsafeMutablePointer<DarwinBoolean>?) -> Bool {
   let value = defaults(app).object(forKey: key as String), word = (value as? String)?.lowercased()
