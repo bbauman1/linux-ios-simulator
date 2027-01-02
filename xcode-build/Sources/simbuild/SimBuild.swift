@@ -166,7 +166,7 @@ struct PlanningOptions: ParsableArguments {
             options.context = SettingsContext(configuration: own)
             graph = try Workspace.load(project.path, options: options)
         }
-        if !keepToolchain, let other = try options.toolchain.forObjectiveC(graph: graph, roots: tests ? testTargets(graph) : roots(graph), extensions: extensions) {
+        if !keepToolchain, let other = try options.toolchain.forObjectiveC(graph: graph, roots: tests ? testTargets(graph) : roots(graph, withApp: true), extensions: extensions) {
             // The packages are read again, because some of them are different for the other compiler.
             options.toolchain = other
             graph = try Workspace.load(project.path, options: options)
@@ -215,13 +215,15 @@ struct PlanningOptions: ParsableArguments {
         return (apps + tests.map(\.id)).filter { seen.insert($0).inserted }
     }
 
-    private func roots(_ graph: BuildGraph) throws -> [String] {
+    /// `withApp` adds the app that widgets belong to. They are built with its compiler, because each of the two Foundations keeps settings
+    /// in files of its own, and widgets read what the app has saved.
+    private func roots(_ graph: BuildGraph, withApp: Bool = false) throws -> [String] {
         let chosen = try roots(graph, target: target, scheme: scheme)
         guard widgets else { return chosen }
         let own = Set(chosen.flatMap { graph.targets[$0]?.dependencies.map(\.id) ?? [] })
         let all = graph.allTargets.filter { $0.isForWidgets && (own.contains($0.id) || chosen.contains($0.id)) }
         guard !all.isEmpty else { throw ValidationError("this app has no widgets or Live Activities") }
-        return [all[0].id]
+        return [all[0].id] + (withApp ? chosen : [])
     }
 
     /// What a scheme comes down to, as --target and --configuration. Nothing stands for what is built without any options.
@@ -539,9 +541,10 @@ struct Tool: ParsableCommand {
         static let configuration = CommandConfiguration(commandName: "data-model-classes")
         @Option var output: String
         @Flag var macros = false
+        @Flag var nonisolated = false
         @Option var identifiable: [String] = []
         @Argument var path: String
-        func run() throws { try ToolSteps.dataModelClasses(path, output: output, macros: macros, identifiable: identifiable) }
+        func run() throws { try ToolSteps.dataModelClasses(path, output: output, macros: macros, nonisolated: nonisolated, identifiable: identifiable) }
     }
 
     struct ModelClass: ParsableCommand {
@@ -619,11 +622,12 @@ struct Tool: ParsableCommand {
         @Flag var checksMembers = false
         @Flag var isLenient = false
         @Flag var namesBindable = false
+        @Flag var asLinux = false
         @Option var module = ""
         @Argument(parsing: .postTerminator) var rewriter: [String] = []
         func run() throws {
             try ToolSteps.prepareSources(list: sources, folder: folder, overlay: overlay, outputMap: outputMap, keepConditions: keepConditions, hasDarwin: hasDarwin, hasCamera: hasCamera, separateNetworking: separateNetworking, hasUIKit: hasUIKit, checksMembers: checksMembers, isLenient: isLenient, hideDarwin: hideDarwin,
-                                         namesBindable: namesBindable, module: module, rewriter: rewriter)
+                                         namesBindable: namesBindable, asLinux: asLinux, module: module, rewriter: rewriter)
         }
     }
 

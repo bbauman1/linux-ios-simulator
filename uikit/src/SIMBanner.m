@@ -354,6 +354,7 @@ void SIMShowQuestion(NSString *title, NSString *message, NSString *refuse, NSStr
   OpenQuestions();
   UIApplication *app = UIApplication.sharedApplication;
   UIAlertController *a = [UIAlertController alertControllerWithTitle:title message:message preferredStyle:UIAlertControllerStyleAlert];
+  a.simIsSystems = YES;  // the app may be in Arabic, the questions are in English
   void (^done)(BOOL) = ^(BOOL yes) {
     CloseQuestion(app, ^{ answer(yes); });
   };

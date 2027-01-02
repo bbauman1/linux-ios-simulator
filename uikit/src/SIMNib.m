@@ -464,6 +464,7 @@ static BOOL HasVariable(Class c, NSString *key) {
   SEL registers = NSSelectorFromString([view isKindOfClass:NSClassFromString(@"UITableView")] ? @"registerNib:forCellReuseIdentifier:"
                                                                                               : @"registerNib:forCellWithReuseIdentifier:");
   for (NSDictionary *cell in node[@"prototypes"]) {
+    [self nameSegues:cell];
     if (!cell[@"reuseIdentifier"]) continue;
     if ([view respondsToSelector:registers])
       ((void (*)(id, SEL, id, id))objc_msgSend)(view, registers, [self nibForCell:cell], cell[@"reuseIdentifier"]);
@@ -739,6 +740,19 @@ static BOOL HasVariable(Class c, NSString *key) {
   [self.objects removeAllObjects];
   [self.collections removeAllObjects];
   return YES;
+}
+
+/// A page can perform the named segues of its row templates before there is a row.
+- (void)nameSegues:(id)node {
+  if ([node isKindOfClass:[NSArray class]]) { for (id n in node) [self nameSegues:n]; return; }
+  if (![node isKindOfClass:[NSDictionary class]]) return;
+  for (NSString *key in node) if (![key isEqual:@"segues"]) [self nameSegues:node[key]];
+  for (NSDictionary *s in node[@"segues"]) {
+    if (!s[@"identifier"] || [s[@"kind"] isEqual:@"embed"]) continue;
+    NSMutableDictionary *named = objc_getAssociatedObject(self.controller, &kSegues);
+    if (!named) objc_setAssociatedObject(self.controller, &kSegues, named = [NSMutableDictionary new], OBJC_ASSOCIATION_RETAIN);
+    if (!named[s[@"identifier"]]) named[s[@"identifier"]] = s;
+  }
 }
 
 - (UINib *)nibForCell:(NSDictionary *)cell {

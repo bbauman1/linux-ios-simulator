@@ -9,8 +9,8 @@ static BOOL Glass(void) { return SIMSystemVersion() >= 26; }
 static const CGFloat kGlassTab = 94, kGlassStep = 86 + 2.0 / 3, kGlassHeight = 62;
 // The small bar: circles of this size, this far from the edges of the screen and from the accessory. Measured with test-apps/14-glass-uikit.
 static const CGFloat kSmall = 48, kSmallMargin = 28, kSmallGap = 14, kAccessoryUp = 56;
-// The accessory where the tabs are at the top. A guess until Apple's pictures are there.
-static const CGFloat kPadAccessory = 48, kPadAccessoryUp = 0, kPadAccessoryMargin = 20, kPadAccessoryWidth = 600;
+// The accessory where the tabs are at the top. Measured with test-apps/24-pad-uikit.
+static const CGFloat kPadAccessory = 64, kPadAccessoryMargin = 20;
 
 @interface UITabBar ()
 - (void)simReload;
@@ -285,6 +285,9 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   _line.alpha = _simShowsBackground ? 1 : 0;
 }
 - (void)simReload {
+  // New buttons take the place of the old ones, below the views that an app has put over them.
+  UIView *into = _base ?: self;
+  NSUInteger at = _buttons.count ? [into.subviews indexOfObjectIdenticalTo:_buttons[0]] : NSNotFound;
   for (UIView *v in _buttons) [v removeFromSuperview];
   for (UIView *v in _overs) [v removeFromSuperview];
   NSMutableArray *o = [NSMutableArray new];
@@ -292,7 +295,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   for (UITabBarItem *i in _items) {
     _UITabBarButton *b = [[_UITabBarButton alloc] initWithItem:i];
     [b addTarget:self action:@selector(simTap:) forControlEvents:UIControlEventTouchUpInside];
-    [_base ?: self addSubview:b];
+    if (at == NSNotFound) [into addSubview:b]; else [into insertSubview:b atIndex:at++];
     [a addObject:b];
     if (!Glass()) continue;
     b = [[_UITabBarButton alloc] initWithItem:i];
@@ -612,7 +615,7 @@ UIView *SIMViewOfTab(id tab) {
   }
   return nil;
 }
-@implementation UITab { @package UITabViewControllerProvider _provider; }
+@implementation UITab { @package UITabViewControllerProvider _provider; NSString *_ident; }
 - (UITabGroup *)managingTabGroup { UITabGroup *g = _parent; while (g && !g.managingNavigationController) g = g.parent; return g; }
 - (BOOL)hasVisiblePlacement {
   if (_hidden || !_tabBarController) return NO;
@@ -635,6 +638,7 @@ UIView *SIMViewOfTab(id tab) {
   if (_selectedImage) i.selectedImage = _selectedImage;
   i.badgeValue = _badgeValue;
   i.enabled = _enabled;
+  i.accessibilityIdentifier = self.accessibilityIdentifier;
   _viewController.tabBarItem = i;
   return _viewController;
 }
@@ -644,6 +648,8 @@ UIView *SIMViewOfTab(id tab) {
 - (void)setImage:(UIImage *)i { _image = i; _viewController.tabBarItem.image = i; }
 - (void)setBadgeValue:(NSString *)b { _badgeValue = [b copy]; _viewController.tabBarItem.badgeValue = b; }
 - (void)setEnabled:(BOOL)e { _enabled = e; _viewController.tabBarItem.enabled = e; }
+- (NSString *)accessibilityIdentifier { return _ident; }
+- (void)setAccessibilityIdentifier:(NSString *)i { _ident = [i copy]; _viewController.tabBarItem.accessibilityIdentifier = i; }
 - (void)setHidden:(BOOL)h { if (h == _hidden) return; _hidden = h; [_tabBarController simTabsChanged]; }
 - (void)simSetParent:(UITabGroup *)g { _parent = g; }
 - (void)simSetOwner:(UITabBarController *)o { _tabBarController = o; }
@@ -695,6 +701,7 @@ UIView *SIMViewOfTab(id tab) {
   if (!_provider || n) {
     UITabBarItem *i = [[UITabBarItem alloc] initWithTitle:self.title image:self.image tag:0];
     i.badgeValue = self.badgeValue;
+    i.accessibilityIdentifier = self.accessibilityIdentifier;
     c.tabBarItem = i;
   }
   return c;
@@ -1062,7 +1069,7 @@ UIView *SIMViewOfTab(id tab) {
   if (!CGRectEqualToRect(side, _side.frame)) { _side.frame = side; [_side setNeedsLayout]; }
   _side.accessibilityElementsHidden = !x;
 }
-- (CGFloat)simBarHeight { return _top ? (self.simPadAccessory ? kPadAccessory + kPadAccessoryUp : 0) : _tabBarHidden ? 0 : TabHeight() + (_tabBar.simAccessory && !_tabBar.simSmall ? kAccessoryUp : 0); }
+- (CGFloat)simBarHeight { return _top ? (self.simPadAccessory ? kPadAccessory : 0) : _tabBarHidden ? 0 : TabHeight() + (_tabBar.simAccessory && !_tabBar.simSmall ? kAccessoryUp : 0); }
 - (CGFloat)simLargeHeight { return 0; }
 - (CGFloat)simSearchFold { return 0; }
 - (UINavigationController *)simNav { UIViewController *c = self.simFront; return [c isKindOfClass:[UINavigationController class]] ? (UINavigationController *)c : nil; }
@@ -1144,9 +1151,10 @@ UIView *SIMViewOfTab(id tab) {
 }
 - (void)simPlaceAccessory {
   if (!_padRoom) return;
-  CGRect b = UIEdgeInsetsInsetRect(self.view.bounds, _container.simBarInsets);
-  CGFloat w = MIN(b.size.width - 2 * kPadAccessoryMargin, kPadAccessoryWidth);
-  _padRoom.frame = _padGlass.frame = CGRectMake(round(CGRectGetMidX(b) - w / 2), b.size.height - self.view.safeAreaInsets.bottom - kPadAccessoryUp - kPadAccessory, w, kPadAccessory);
+  // Beside the sidebar, also where that one covers the page.
+  CGSize b = self.view.bounds.size;
+  CGFloat side = self.simSideShows ? SIMTabSidebar.width : 0;
+  _padRoom.frame = _padGlass.frame = CGRectMake(kPadAccessoryMargin + (self.view.simRTL ? 0 : side), b.height - self.view.safeAreaInsets.bottom - kPadAccessory, b.width - side - 2 * kPadAccessoryMargin, kPadAccessory);
   _padGlass.radius = kPadAccessory / 2;
   _padRoom.subviews.firstObject.frame = _padRoom.bounds;
 }
@@ -1387,7 +1395,8 @@ UIView *SIMViewOfTab(id tab) {
 }
 - (void)simLeaveMore { [self simReturn]; _inMore = NO; }
 - (void)navigationController:(UINavigationController *)n didShowViewController:(UIViewController *)c animated:(BOOL)a { if (c == _moreList && _lent) { [self simReturn]; _index = NSNotFound; _lastOfMore = nil; } }
-- (void)setSelectedIndex:(NSUInteger)i {
+- (void)setSelectedIndex:(NSUInteger)i { [self simSelectIndex:i]; }
+- (void)simSelectIndex:(NSUInteger)i {
   if (i >= _viewControllers.count || i == _index) return;
   if ([self simOverflows:i]) { _inMore = YES; [self simPushMore:_viewControllers[i] animated:NO]; }
   else { [self simLeaveMore]; _index = i; }
@@ -1400,7 +1409,7 @@ UIView *SIMViewOfTab(id tab) {
   if (c && c == _more && _viewControllers.count > self.simRoom) { [self simShowMore]; return; }
   NSUInteger i = [_viewControllers indexOfObjectIdenticalTo:c];
   if (i == NSNotFound) [NSException raise:NSInvalidArgumentException format:@"-[UITabBarController setSelectedViewController:] only a view controller in the tab bar controller's list of view controllers can be selected."];
-  self.selectedIndex = i;
+  [self simSelectIndex:i];
 }
 - (void)simShowMore { [self simReturn]; _inMore = YES; _index = NSNotFound; [self simShow]; }
 - (void)simRemakeSidebar { [_side simForget]; [self simShowTop]; }
@@ -1540,7 +1549,7 @@ UIView *SIMViewOfTab(id tab) {
     // Leaving for another tab ends the search, so that no keyboard stays behind.
     if (_field) self.simNav.topViewController.navigationItem.searchController.active = NO;
     _starts = [tab isKindOfClass:[UISearchTab class]] && ((UISearchTab *)tab).automaticallyActivatesSearch;
-    self.selectedIndex = n;
+    self.selectedViewController = c;  // not the index: apps that override the two count on that
     _starts = NO;
     if ([tab isKindOfClass:[UISearchTab class]] && ((UISearchTab *)tab).automaticallyActivatesSearch) top.navigationItem.searchController.active = YES;
   }

@@ -34,6 +34,10 @@ extension URLError {
   public enum NetworkUnavailableReason: Int, Sendable { case cellular, expensive, constrained }
   /// The simulator's network has no limits, so no request fails for this reason.
   public var networkUnavailableReason: NetworkUnavailableReason? { nil }
+  public enum BackgroundTaskCancelledReason: Int, Sendable { case userForceQuitApplication, backgroundUpdatesDisabled, insufficientSystemResources }
+  /// Why the system ended a download of a background session. It doesn't do that here.
+  public var backgroundTaskCancelledReason: BackgroundTaskCancelledReason? { (errorUserInfo[NSURLErrorBackgroundTaskCancelledReasonKey] as? Int).flatMap(BackgroundTaskCancelledReason.init) }
+  public var downloadTaskResumeData: Data? { errorUserInfo[NSURLSessionDownloadTaskResumeData] as? Data }
 }
 
 extension Scanner {
@@ -130,8 +134,9 @@ public func simulatorResourceValues(_ url: URL, _ keys: Set<URLResourceKey>) thr
   return try url.resourceValues(forKeys: keys)
 }
 
-extension StringProtocol {
-  @_disfavoredOverload public func applyingTransform(_ transform: StringTransform, reverse: Bool) -> String? { NSString(string: String(self)).applyingTransform(transform, reverse: reverse) }
+extension Substring {
+  // A String finds the one of NSString. A second one for it made `?? ""` after it an optional text in some places.
+  public func applyingTransform(_ transform: StringTransform, reverse: Bool) -> String? { NSString(string: String(self)).applyingTransform(transform, reverse: reverse) }
 }
 extension DispatchWorkItemFlags: @retroactive @unchecked Sendable {}
 

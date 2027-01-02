@@ -318,7 +318,7 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 @property(nonatomic) UIPresentationController *simController;
 @end
 
-@implementation SIMPresentation { NSMutableArray *_homes; CGFloat _lift; }
+@implementation SIMPresentation { NSMutableArray *_homes; CGFloat _lift; UIVisualEffectView *_back; }
 - (void)simKeyboardChanged { if (self.sheet && !_busy) [self settle]; }
 // An animator may move the screen behind into its container. After a presentation that covers it, it goes back.
 // Otherwise it stays there until the dismissal, as side menus that push the screen away need.
@@ -473,6 +473,18 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 }
 // At full height nothing of the glass shows, so it need not be drawn.
 - (void)rested { if (_plate && !_busy) _plate.hidden = !_wide && (_covered > 0 || CGAffineTransformIsIdentity(_card.transform)); }
+- (void)updateBack {
+  UIVisualEffect *effect = self.sheet.backgroundEffect;
+  [_back removeFromSuperview];
+  _back = effect ? [[UIVisualEffectView alloc] initWithEffect:effect] : nil;
+  _plate.alpha = effect ? 0 : 1;
+  // Lighter than plain glass, in light mode so much that nothing behind it shows.
+  _lower.backgroundColor = effect ? nil : Pair(UIColor.whiteColor, [UIColor colorWithWhite:1 alpha:0.135]);
+  _back.frame = _lower.bounds;
+  _back.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+  _back.userInteractionEnabled = NO;
+  if (_back) [_lower insertSubview:_back atIndex:0];
+}
 - (void)updateGrabber {
   BOOL on = self.sheet.prefersGrabberVisible;
   if (on && !_grabber) {
@@ -763,6 +775,7 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 - (void)setPrefersGrabberVisible:(BOOL)v { _prefersGrabberVisible = v; [self simChanged]; }
 - (void)setPreferredCornerRadius:(CGFloat)r { _preferredCornerRadius = r; [self simChanged]; }
 - (void)invalidateDetents { [self simChanged]; }
+- (void)setBackgroundEffect:(UIVisualEffect *)e { _backgroundEffect = [e copy]; SIMPresentation *p = self.simPresentation; if (p.plate) [p updateBack]; }
 - (void)animateChanges:(void (NS_NOESCAPE ^)(void))changes {
   _simAnimating = YES;
   changes();
@@ -958,9 +971,8 @@ static __weak UIViewController *SIMWaited;
       for (UIView *v in @[ p.upper, p.lower ]) { v.clipsToBounds = YES; v.layer.cornerCurve = kCACornerCurveContinuous; }
       p.upper.layer.maskedCorners = kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner;
       p.lower.layer.maskedCorners = kCALayerMinXMaxYCorner | kCALayerMaxXMaxYCorner;
-      // Lighter than plain glass, in light mode so much that nothing behind it shows.
-      p.lower.backgroundColor = Pair(UIColor.whiteColor, [UIColor colorWithWhite:1 alpha:0.135]);
       [p.card addSubview:p.plate]; [p.card addSubview:p.upper]; [p.upper addSubview:p.lower];
+      [p updateBack];
     }
     p.pan = [[UIPanGestureRecognizer alloc] initWithTarget:p action:@selector(drag:)];
     p.pan.delegate = p;

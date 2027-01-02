@@ -160,7 +160,7 @@ extension SKPaymentTransactionObserver {
   open func start() { DispatchQueue.main.async { if !self.cancelled { self.finish(); self.delegate?._finished(self) } } }
   func finish() {}
 }
-/*@objc(SKReceiptRefreshRequest)*/ /*@objcMembers*/ open class SKReceiptRefreshRequest: SKRequest, @unchecked Sendable { public init(receiptProperties: [String: Any]? = nil) {} }
+/*@objc(SKReceiptRefreshRequest)*/ /*@objcMembers*/ open class SKReceiptRefreshRequest: SKRequest, @unchecked Sendable { public override init() {}; public init(receiptProperties: [String: Any]? = nil) {} }
 /*@objc(SKProductsResponse)*/ /*@objcMembers*/ open class SKProductsResponse: NSObject, @unchecked Sendable {
   private let found: [SKProduct], missing: [String]
   open var products: [SKProduct] { found }
@@ -313,9 +313,9 @@ extension SKPaymentTransactionObserver {
     public static let low = Self(rawValue: "low"), medium = Self(rawValue: "medium"), high = Self(rawValue: "high") }
   open class func registerAppForAdNetworkAttribution() {}
   open class func updateConversionValue(_ value: Int) {}
-  open class func updatePostbackConversionValue(_ value: Int, completionHandler: (@Sendable ((any Error)?) -> Void)? = nil) { completionHandler?(nil) }
-  open class func updatePostbackConversionValue(_ value: Int, coarseValue: CoarseConversionValue, completionHandler: (@Sendable ((any Error)?) -> Void)? = nil) { completionHandler?(nil) }
-  open class func updatePostbackConversionValue(_ value: Int, coarseValue: CoarseConversionValue, lockWindow: Bool, completionHandler: (@Sendable ((any Error)?) -> Void)? = nil) { completionHandler?(nil) }
+  @preconcurrency open class func updatePostbackConversionValue(_ value: Int, completionHandler: (@Sendable ((any Error)?) -> Void)? = nil) { completionHandler?(nil) }
+  @preconcurrency open class func updatePostbackConversionValue(_ value: Int, coarseValue: CoarseConversionValue, completionHandler: (@Sendable ((any Error)?) -> Void)? = nil) { completionHandler?(nil) }
+  @preconcurrency open class func updatePostbackConversionValue(_ value: Int, coarseValue: CoarseConversionValue, lockWindow: Bool, completionHandler: (@Sendable ((any Error)?) -> Void)? = nil) { completionHandler?(nil) }
 }
 
 /// Apple's sheets with a product page. Loading one fails, because there is no App Store.

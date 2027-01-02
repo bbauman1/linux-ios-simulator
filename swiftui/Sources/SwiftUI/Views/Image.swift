@@ -144,7 +144,7 @@ extension Image: View, PrimitiveView {
                                                               capInsets: image.capInsets.map { [$0.top, $0.leading, $0.bottom, $0.trailing] }, isTiled: image.isTiled))
             }
             let item = ContentItem(id: node.host.itemID(node.id, 0), size: { image.isResizable ? $0.replacingUnspecifiedDimensions(by: natural) : CGSize(width: natural.width, height: natural.height - 2 * reach) },
-                                   content: { [placeholder = env.placeholder] bounds in placeholder.map { .shape(Path(roundedRect: bounds, cornerRadius: 3), $0, ShapeDrawing()) } ?? content }, baseline: baseline, reach: reach)
+                                   content: { [placeholder = env.placeholder] bounds in placeholder.map { .shape(Path(edge == nil ? bounds : bounds.insetBy(dx: bounds.width * 0.075, dy: bounds.height * 0.065)), $0, ShapeDrawing()) } ?? content }, baseline: baseline, reach: reach)
             if env.placeholder != nil { item.opacity = placeholderOpacity }
             item.traits.isImage = true
             (item.traits.top, item.traits.bottom) = (edge, edge)
@@ -152,6 +152,12 @@ extension Image: View, PrimitiveView {
         }
     }
 }
+
+/// A label's icon stays beside the first line of its title. In a list it is in the middle of all lines.
+private enum MiddleOfFirstLine: AlignmentID {
+    static func defaultValue(in d: ViewDimensions) -> CGFloat { (d.height - (d[.lastTextBaseline] - d[.firstTextBaseline])) / 2 }
+}
+extension VerticalAlignment { fileprivate static let middleOfFirstLine = VerticalAlignment(MiddleOfFirstLine.self) }
 
 public struct Label<Title: View, Icon: View>: View {
     let title: Title, icon: Icon
@@ -189,7 +195,7 @@ public struct Label<Title: View, Icon: View>: View {
             title.background(alignment: .leading) { icon.accessibilityHidden(true).frame(width: 40).offset(x: isWide ? -42 : -44) }.trait { $0.menu.hasIcon = true }
         case .both where isInMenu: HStack { title; Spacer(minLength: 0); icon.padding(.vertical, -6).accessibilityHidden(true) }
         case .both:
-            HStack(spacing: iconSpacing ?? (!isInList ? 8 : column == .sidebar && !usesGlass ? 10.5 : 16)) {
+            HStack(alignment: isInList ? .center : .middleOfFirstLine, spacing: iconSpacing ?? (!isInList ? 8 : column == .sidebar && !usesGlass ? 10.5 : 16)) {
                 Group { if isInList, usesGlass {
                     ListIconLayout { icon.imageScale(.large).foregroundStyle(own ?? itemTint ?? AnyShapeStyle(TintShapeStyle())) }
                 } else if isInList { icon.imageScale(.large).foregroundStyle(own ?? itemTint ?? AnyShapeStyle(TintShapeStyle())).frame(width: 28, height: 20) } else { icon } }.accessibilityHidden(true).frame(width: iconWidth)

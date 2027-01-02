@@ -41,6 +41,7 @@ final class Watcher<T: NSFetchRequestResult>: NSObject, NSFetchedResultsControll
   var seen: [String] = []
   func controllerDidChangeContent(_ controller: NSFetchedResultsController<NSFetchRequestResult>) { seen.append("end \(controller === results)") }
   func controller(_ controller: NSFetchedResultsController<NSFetchRequestResult>, didChange object: Any, at from: IndexPath?, for type: NSFetchedResultsChangeType, newIndexPath: IndexPath?) { seen.append("\(type == .delete) \(from!)") }
+  func controller(_ controller: NSFetchedResultsController<NSFetchRequestResult>, didChangeContentWith diff: CollectionDifference<NSManagedObjectID>) { seen.append("removed \(diff.removals.count), added \(diff.insertions.count)") }
   func controller(_ controller: NSFetchedResultsController<NSFetchRequestResult>, didChangeContentWith snapshot: NSDiffableDataSourceSnapshotReference) { seen.append("\(snapshot.numberOfItems)") }
 }
 let watcher = Watcher<Note>()
@@ -49,7 +50,15 @@ try results.performFetch()
 precondition(results.fetchedObjects?.map(\.title) == ["a", "child", "from Swift"])
 context.delete(new); try context.save()
 precondition(results.fetchedObjects?.count == 2)
-precondition(watcher.seen == ["3", "true [0, 2]", "2", "end true"], "\(watcher.seen)")
+precondition(watcher.seen == ["3", "true [0, 2]", "removed 1, added 0", "2", "end true"], "\(watcher.seen)")
+final class Counter: NSObject, NSFetchedResultsControllerDelegate {
+  var changes: [Int] = []
+  func controller(_ controller: NSFetchedResultsController<NSFetchRequestResult>, didChangeContentWith diff: CollectionDifference<NSManagedObjectID>) { changes.append(diff.count) }
+}
+let counter = Counter(); results.delegate = counter
+let more = Note(context: context); more.title = "z"; context.processPendingChanges()
+precondition(counter.changes == [1], "\(counter.changes)")
+context.delete(more); try context.save()
 print("ok Objective-C's stored classes in Swift")
 // An observer the way Objective-C adds it, which RxSwift uses too
 final class Seen: NSObject {

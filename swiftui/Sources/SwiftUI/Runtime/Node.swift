@@ -50,6 +50,7 @@ class Node {
             case .transform(let change): changes.append(change)
             case .inherited: break
             }
+            if let own = current.host.ownAnimation(of: current) { animation = own; break }
             node = current.parent
         }
         // From the outside in, as when it is drawn.
@@ -57,6 +58,12 @@ class Node {
         return animation
     }
 
+    /// Also true for the node itself.
+    final func isInside(_ other: Node) -> Bool {
+        var node: Node? = self
+        while let current = node, current.depth >= other.depth { if current === other { return true }; node = current.parent }
+        return false
+    }
     /// Whether what is inside can be exchanged as a whole. See Host/LifecycleOrder.swift.
     var isExchangeable: Bool { false }
     /// Whether it is one view to what is around it, whatever is inside.
@@ -110,6 +117,7 @@ class Node {
         itemCache = items
         return items
     }
+    final var knownItems: [LayoutItem]? { itemCache }
     /// Drops the items built from this node, here and in every ancestor. An update that starts at
     /// the parent does not need this, because `update` clears each node on its way down.
     final func invalidateLayout() {
@@ -131,13 +139,20 @@ class Node {
         return LayoutContainerItem(id: host.itemID(id, -1), layout: ZStackLayout(alignment: alignment), items: items, env: env)
     }
 
+    /// The same for a page: what shows several views without a stack of its own has them below each other.
+    final func pageItem() -> LayoutItem? {
+        let items = items
+        if items.count <= 1 { return items.first }
+        return LayoutContainerItem(id: host.itemID(id, -1), layout: VStackLayout(), items: items, env: env)
+    }
+
     // MARK: Preferences
 
     /// The keys that this node or one below it sets, as bits.
-    private var preferencesBelow: UInt64 = 0
+    private(set) final var preferencesBelow: UInt64 = 0
     /// While only one of a node's children counts, by the node. See `ShownScreens`.
     static var onlyChild: [ObjectIdentifier: Node] = [:]
-    private func counts(_ child: Node, _ bit: UInt64) -> Bool {
+    final func counts(_ child: Node, _ bit: UInt64) -> Bool {
         guard child.preferencesBelow & bit != 0 else { return false }
         return Node.onlyChild.isEmpty || Node.onlyChild[ObjectIdentifier(self)].map { $0 === child } ?? true
     }
@@ -166,17 +181,24 @@ class Node {
     /// This node sets the preference. Nodes above remember it, so that lookups go only where they can find something. That
     /// it stays noted after the node is gone does no harm.
     final func setsPreference<K: PreferenceKey>(_ key: K.Type) {
-        let bit = preferenceBit(key)
+        notePreferences(preferenceBit(key))
+    }
+    final func notePreferences(_ bits: UInt64) {
         var node: Node? = self
-        while let current = node, current.preferencesBelow & bit == 0 {
-            current.preferencesBelow |= bit
+        while let current = node, current.preferencesBelow & bits != bits {
+            current.preferencesBelow |= bits
             node = current.parent
+            node?.noted(bits, below: current)
         }
     }
+    /// One of its children holds something that sets these preferences, which it didn't before.
+    func noted(_ bits: UInt64, below child: Node) {}
+    /// The children whose items together are its own, if it passes them on.
+    var itemSources: [Node] { children }
 }
 
 /// One of 64 bits for a key. Two keys can share one, which only makes lookups visit more nodes.
-private func preferenceBit<K: PreferenceKey>(_ key: K.Type) -> UInt64 {
+func preferenceBit<K: PreferenceKey>(_ key: K.Type) -> UInt64 {
     1 << ((UInt64(UInt(bitPattern: ObjectIdentifier(key)) >> 3) &* 0x9E37_79B9_7F4A_7C15) >> 58)
 }
 
@@ -190,7 +212,10 @@ func makeNode(for view: any View, _ context: NodeContext) -> Node {
         func primitive<P: PrimitiveView>(_: P.Type) -> Node { (view as! P).makeNode(context) }
         return primitive(type)
     }
-    func composite<V: View>(_ view: V) -> Node { CompositeNode<V>(context) }
+    func composite<V: View>(_ view: V) -> Node {
+        if context.host.isNew(V.self), !context.host.isOurs(V.self) { Warming.prepare(V.self) }
+        return CompositeNode<V>(context)
+    }
     return composite(view)
 }
 

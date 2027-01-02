@@ -69,6 +69,57 @@ import Testing
         #expect(!valuesMatch(row("a", 3), row("a", 4)) && !valuesMatch(row("a", 3), row("b", 3)) && !valuesMatch(row("a", 4), row("a", 5)))
         #expect(valuesMatch(drawn(Text("a"), nil), drawn(Text("a"), nil)) && !valuesMatch(drawn(Text("a"), nil), drawn(Text("a"), AnyShapeStyle(.blue))))
     }
+    /// A closure that builds something has read its objects before, and they can say something else by now.
+    @Test func distrustsObjectsInBuilders() {
+        struct Tree { let model: Model; var inner: [Tree] = [], name = "t" }
+        struct Box { let model: Model, name = "b" }
+        struct Drawing { let draw: (inout Int, Int) -> Void }
+        func count(_ model: Model) -> Naming { Naming { _ in "\(model.count)" } }
+        func boxed(_ box: Box) -> Making<String> { Making { "\(box.model.count)" } }
+        func list(_ models: [Model]) -> Making<Int> { Making { models.reduce(0) { $0 + $1.count } } }
+        func maybe(_ model: Model?) -> Making<Int> { Making { model?.count ?? 0 } }
+        func unknown(_ value: Any) -> Making<Int> { Making { (value as? Model)?.count ?? 0 } }
+        func inner(_ other: Making<Int>) -> Making<Int> { Making { other.make() } }
+        func acting(_ action: Action) -> Making<Action> { Making { action } }
+        func tree(_ tree: Tree) -> Making<Int> { Making { tree.model.count } }
+        func drawing(_ model: Model) -> Drawing { Drawing { size, _ in size = model.count } }
+        let model = Model(), models = [model], same = Box(model: model), made = maybe(model)
+        for _ in 0..<2 {
+            #expect(!valuesMatch(count(model), count(model)) && !valuesMatch(boxed(same), boxed(same)) && !valuesMatch(list(models), list(models)))
+            #expect(!valuesMatch(maybe(model), maybe(model)) && valuesMatch(maybe(nil), maybe(nil)) && !valuesMatch(unknown(model), unknown(model)) && valuesMatch(unknown(1), unknown(1)))
+            #expect(!valuesMatch(inner(made), inner(made)) && valuesMatch(acting(play(Song(), model)), acting(play(Song(), model))))
+            #expect(!valuesMatch(drawing(model), drawing(model)) && !valuesMatch(tree(Tree(model: model)), tree(Tree(model: model))))
+        }
+    }
+    final class Songs: ObservableObject { @Published var names = ["one"] }
+    /// The page is told of the change, and the builders on it hold nothing but the object.
+    @Test(arguments: 0..<5) func updatesBuildersThatReadAnObject(_ way: Int) {
+        struct Page: View {
+            @ObservedObject var songs: Songs
+            let way: Int
+            var body: some View {
+                switch way {
+                case 0: ScrollViewReader { _ in VStack { ForEach(songs.names, id: \.self) { Text($0) } } }
+                case 1: GeometryReader { _ in VStack { ForEach(0..<1) { _ in Text("\(songs.names.count) songs") } } }
+                case 2: List(0..<1, id: \.self) { _ in Text(songs.names.last!) }
+                default: ViewThatFits { Text(songs.names.joined(separator: " ")) }.overlay { ForEach(0..<1) { _ in Text(songs.names.last!) } }
+                }
+            }
+        }
+        /// Its closures hold the object and nothing else.
+        struct Short: View {
+            @ObservedObject var songs: Songs
+            var body: some View {
+                if songs.names.isEmpty { Text("none") } else { AnyView(ScrollViewReader { _ in VStack { ForEach(songs.names, id: \.self) { Text($0) } } }) }
+            }
+        }
+        let songs = Songs(), size = CGSize(width: 300, height: 300)
+        let host = way < 4 ? ViewHost(size: size, rootView: Page(songs: songs, way: way)) : ViewHost(size: size, rootView: Short(songs: songs))
+        host.render()
+        songs.names.append("two")
+        host.render()
+        #expect(host.element(label: way == 1 ? "2 songs" : "two") != nil)
+    }
     /// What is beside a view that changes isn't worked out again.
     @Test func leavesTheRestAlone() {
         struct Label: View { let name: String; var body: some View { Text(name) } }
@@ -88,5 +139,36 @@ import Testing
         #expect(before == 1 && host.tap(host.element(label: "add 0")))
         host.render()
         #expect(host.bodyCounts[ObjectIdentifier(Page.self)] == 2 && host.bodyCounts[ObjectIdentifier(Label.self)] == before)
+    }
+    /// The button of each row holds the whole list. It stays as it is when a row is added, and does what the newest one would.
+    @Test func keepsRowsWhenOneIsAdded() {
+        final class Looks { var made = 0, counted = 0 }
+        struct Style: ButtonStyle {
+            let looks: Looks
+            func makeBody(configuration: Configuration) -> some View { looks.made += 1; return configuration.label.padding(4) }
+        }
+        struct Page: View {
+            @State var names = ["one", "two"]
+            let looks: Looks
+            var body: some View { VStack { Rows(names: names, looks: looks); Button("more") { names.append("three") } } }
+        }
+        struct Rows: View {
+            let names: [String], looks: Looks
+            var body: some View {
+                ForEach(names, id: \.self) { name in
+                    Button { looks.counted = names.count } label: {
+                        HStack { Text(name).lineLimit(1).strikethrough(false).foregroundStyle(.secondary); Text("x").disabled(true) }
+                    }
+                    .buttonStyle(Style(looks: looks)).accessibilityLabel(name)
+                }
+            }
+        }
+        let looks = Looks(), host = ViewHost(size: CGSize(width: 300, height: 300), rootView: Page(looks: looks))
+        host.render()
+        let made = looks.made
+        #expect(made == 2 && host.tap(host.element(label: "more")))
+        host.render()
+        #expect(looks.made == made + 1 && host.element(label: "three") != nil)
+        #expect(host.tap(host.element(label: "one")) && looks.counted == 3)
     }
 }

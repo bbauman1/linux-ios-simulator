@@ -242,7 +242,18 @@ final class XcodeProjectLoader {
         let target = BuildTarget(id: Self.targetID(file.path, name), name: name, kind: kind,
                                  container: file.path, settings: scope)
         if !targetPlatforms.trimmed.isEmpty, !["iphone", "auto"].contains(where: targetPlatforms.lowercased().contains) {
-            target.kind = .unsupported
+            if kind == .commandLineTool {
+                // A tool for the Mac that the app's scripts run while it is built. It goes where Xcode puts what is for the Mac.
+                scope.set("EFFECTIVE_PLATFORM_NAME", "")
+            } else {
+                target.kind = .unsupported
+            }
+        }
+        // Made of a setting that each developer is to fill in. Xcode couldn't install such an app, and it couldn't keep its settings here.
+        if target.kind == .application, scope.isDefined("PRODUCT_BUNDLE_IDENTIFIER"), scope.string("PRODUCT_BUNDLE_IDENTIFIER").isEmpty {
+            let made = "tapsim." + bundleIdentifierPart(name)
+            scope.set("PRODUCT_BUNDLE_IDENTIFIER", made)
+            graph.diagnostics.warn("\(name): the project leaves the bundle identifier empty, so it is \(made)", path: file.path)
         }
         graph.add(target)
         if !scope.string("FULL_PRODUCT_NAME").isEmpty, kind != .aggregate, target.kind != .unsupported {

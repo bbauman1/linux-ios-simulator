@@ -2,6 +2,14 @@
 // Written from Apple's public documentation. AppleNames.m has the implementations.
 #pragma once
 #include <strings.h>  // bzero
+/// BOOL is a small number here, as on Apple's Intel machines, and no C bool.
+#ifndef OBJC_BOOL_IS_BOOL
+#define OBJC_BOOL_IS_BOOL 0
+#define OBJC_BOOL_IS_CHAR 1
+#endif
+#if __has_include(<os/base.h>)
+#include <os/base.h>  // OS_USED and the like
+#endif
 #import <Foundation/NSArray.h>
 #import <Foundation/NSCalendar.h>
 #import <Foundation/NSData.h>
@@ -62,6 +70,7 @@ typedef NSURL *CFURLRef;
 typedef NSError *CFErrorRef;
 typedef NSNumber *CFNumberRef, *CFBooleanRef;
 typedef NSDate *CFDateRef;
+typedef NSUUID *CFUUIDRef;
 typedef id CFTypeRef;
 typedef long CFIndex;
 typedef double CFTimeInterval, CFAbsoluteTime;
@@ -139,7 +148,7 @@ typedef NS_OPTIONS(NSUInteger, NSAttributedStringEnumerationOptions) {
 @end
 @interface NSURLSessionDownloadTask (AppleNames)
 /// There is never anything to resume from.
-- (void)cancelByProducingResumeData:(void (^)(NSData *_Nullable resumeData))completionHandler __attribute__((swift_name("cancel(byProducingResumeData:)")));
+- (void)cancelByProducingResumeData:(void (^)(NSData *_Nullable resumeData))completionHandler __attribute__((swift_name("cancel(byProducingResumeData:)"), swift_async_name("cancelByProducingResumeData()")));
 @end
 
 @interface NSURLSession (AppleNames)
@@ -250,6 +259,7 @@ typedef struct { NSInteger majorVersion, minorVersion, patchVersion; } NSOperati
 @property(readonly) BOOL allowsCellularAccess, allowsExpensiveNetworkAccess, allowsConstrainedNetworkAccess;
 @end
 FOUNDATION_EXPORT NSString *const NSURLSessionDownloadTaskResumeData;
+FOUNDATION_EXPORT NSString *const NSURLErrorBackgroundTaskCancelledReasonKey;
 typedef enum __attribute__((enum_extensibility(open))) tls_protocol_version_t : uint16_t {
   tls_protocol_version_TLSv10 = 0x0301, tls_protocol_version_TLSv11 = 0x0302, tls_protocol_version_TLSv12 = 0x0303, tls_protocol_version_TLSv13 = 0x0304
 } tls_protocol_version_t;
@@ -378,6 +388,14 @@ FOUNDATION_EXPORT NSStringEncodingDetectionOptionsKey const NSStringEncodingDete
   NSStringEncodingDetectionAllowLossyKey, NSStringEncodingDetectionFromWindowsKey, NSStringEncodingDetectionLossySubstitutionKey, NSStringEncodingDetectionLikelyLanguageKey;
 @interface NSString (EncodingDetection)
 + (NSStringEncoding)stringEncodingForData:(NSData *)data encodingOptions:(nullable NSDictionary<NSStringEncodingDetectionOptionsKey, id> *)options convertedString:(NSString *_Nullable *_Nullable)string usedLossyConversion:(nullable BOOL *)lossy;
+@end
+/// What a Swift CollectionDifference is for Objective-C.
+@interface NSOrderedCollectionDifference : NSObject
+@property (nonatomic, readonly) BOOL hasChanges;
+@end
+@interface NSOrderedCollectionDifference ()
+- (nonnull instancetype)initWithSimChanges:(nonnull id)changes any:(BOOL)any;
+@property (nonatomic, readonly, strong, nonnull) id simChanges; // Swift's list, which only Swift reads
 @end
 // Writes the settings of the app and of its groups to disk, for its widgets and extensions, which are programs of their own.
 FOUNDATION_EXPORT void _saveDefaults(void);

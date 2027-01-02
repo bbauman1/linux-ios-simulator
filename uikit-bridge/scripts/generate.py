@@ -81,7 +81,7 @@ UIDocumentInteractionController UIDocumentProperties UIDragInteraction UIDragIte
 UIEditMenuConfiguration UIEditMenuInteraction UIEventAttribution UIFeedbackGenerator UIFindInteraction UIFindSession UIFocusAnimationCoordinator UIFocusSystem
 UIFocusUpdateContext UIFontPickerViewControllerConfiguration UIHinge UIHingeInteraction UIHingeInteractionUpdate UIHoverStyle UIKey UILargeContentViewerInteraction
 UILexicon UILexiconEntry UILocalNotification UILocalizedIndexedCollation UIMenuController UIMenuDisplayPreferences UIMenuItem UIMenuSystem UIMotionEffect UIOpenURLContext
-UIPasteConfiguration UIPasteControlConfiguration UIPencilInteraction UIPercentDrivenInteractiveTransition UIPointerAccessory UIPointerInteraction UIPointerRegion
+UIPasteConfiguration UIPasteControlConfiguration UIPencilInteraction UIPencilInteractionTap UIPencilInteractionSqueeze UIPencilHoverPose UIPercentDrivenInteractiveTransition UIPointerAccessory UIPointerInteraction UIPointerRegion
 UIPointerRegionRequest UIPointerStyle UIPopoverController UIPreviewAction UIPreviewActionGroup UIPreviewInteraction UIPreviewParameters UIPreviewTarget UIPrintInfo
 UIPrintInteractionController UIRegion UISceneActivationConditions UISceneActivationRequestOptions UISceneConnectionOptions UISceneDestructionRequestOptions
 UISceneOpenExternalURLOptions UISceneOpenURLOptions UISceneSizeRestrictions UIScreenshotService UIScribbleInteraction UIScrollEdgeEffect UIScrollEdgeEffectStyle
@@ -99,7 +99,9 @@ DEFAULTS = {"configurationWithIdentifier:previewProvider:actionProvider:": {"ide
             "animateWithSpringDuration:bounce:initialSpringVelocity:delay:options:animations:completion:":
                 {"springDuration": "0.5", "bounce": "0", "initialSpringVelocity": "0", "delay": "0", "options": "[]", "completion": "nil"}}
 MAIN_METHODS = {"makeContentView()"}
-NONISOLATED_PROTOCOLS = {"UIContentConfiguration", "NSCollectionLayoutContainer", "NSCollectionLayoutEnvironment", "UITraitEnvironment", "CALayerDelegate", "CAAnimationDelegate", "CAMediaTiming", "CAAction"}
+NONISOLATED_PROTOCOLS = {"UIContentConfiguration", "NSCollectionLayoutContainer", "NSCollectionLayoutEnvironment", "UITraitEnvironment", "CALayerDelegate", "CAAnimationDelegate", "CAMediaTiming", "CAAction",
+                          "NSTextStorageDelegate", "NSLayoutManagerDelegate", "NSTextLayoutManagerDelegate", "NSTextContentManagerDelegate",
+                          "NSTextContentStorageDelegate", "NSTextLocation", "NSTextViewportLayoutControllerDelegate"}
 # A class that names a main actor protocol in its declaration belongs to the main actor as a whole. These are for any thread,
 # as in Apple's UIKit, so they adopt the protocol in an extension.
 ANY_THREAD = {"UIImage": {"UIAccessibilityIdentification"}}
@@ -137,7 +139,7 @@ LITERALS = {"UIColor": "init(_colorLiteralRed red: Float, green: Float, blue: Fl
 MEMBERS = {"UIResponder": "open var undoManager: UndoManager? { UIResponder._undoManager(of: self) }",
            "UIWebView": "public private(set) var request: URLRequest?\n  open func loadRequest(_ request: URLRequest) { self.request = request; loadHTMLString(\"\", baseURL: nil) }"}
 # Initializers that extensions of apps use to conform to a protocol of theirs. Apple's are Objective-C, where every initializer can do that.
-REQUIRED = {("UIImage", "init(data:)")}
+REQUIRED = {("UIImage", "init(data:)"), ("UIStoryboardSegue", "init(identifier:source:destination:performHandler:)")}  # the segue for generic types, as in R.swift
 CODER = {"CALayer", "UIView", "UIViewController", "UICollectionViewLayout", "NSTextStorage", "UIBarItem"}
 ACCESSIBILITY = ["UIResponder", "UIBarItem", "UIBarButtonItem", "UINavigationItem"]
 
@@ -485,7 +487,7 @@ class Generator:
         if not hasattr(self, "enum_names"):
             text = "\n".join(h.read_text() for h in self.stage.rglob("*.h"))
             self.enum_names = set()
-            for m in re.finditer(r"NS_(?:ENUM|OPTIONS)\(\w+,\s*\w+\)\s*\{(.*?)\}", text, re.S): self.enum_names |= set(re.findall(r"\b([A-Za-z_]\w+)\b", re.sub(r"//.*|/\*.*?\*/", "", m[1])))
+            for m in re.finditer(r"NS_(?:ENUM|OPTIONS)\([\w ]+,\s*\w+\)\s*\{(.*?)\}", text, re.S): self.enum_names |= set(re.findall(r"\b([A-Za-z_]\w+)\b", re.sub(r"//.*|/\*.*?\*/", "", m[1])))
         return name in self.enum_names
 
     def emit_types(self):

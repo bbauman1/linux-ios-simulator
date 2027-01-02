@@ -115,8 +115,18 @@ func _colorFrom(_ p: _P) -> CGColor {
 }
 func _ns(_ c: CGPath) -> _P { so_cgpath(c._simCopy) }
 func _cgPath(_ p: _P) -> CGPath { CGPath._sim(copying: so_cgpath_sr(p)!) }
-func _ns(_ i: CGImage) -> _P { so_cgimage(i._simRetained) }
-func _cgImage(_ p: _P) -> CGImage { CGImage._sim(retaining: so_cgimage_sr(p)!) }
+// The picture goes along, because UIKit's own has no color space and no number of bits: a gray one stays gray.
+func _ns(_ i: CGImage) -> _P {
+    let p = so_cgimage(i._simRetained)
+    so_attach(p, so_box(Unmanaged.passRetained(i).toOpaque()) { Unmanaged<AnyObject>.fromOpaque($0).release() }); return p
+}
+func _cgImage(_ p: _P) -> CGImage {
+    if let own = so_attached(p) { return Unmanaged<CGImage>.fromOpaque(so_box_context(own)).takeUnretainedValue() }
+    // What UIGraphics draws has blue first in memory, and apps that read the bytes count on that.
+    let kind = so_cgimage_kind(p), first = kind & 2 != 0, opaque = kind & 1 != 0
+    let alpha: CGImageAlphaInfo = first ? (opaque ? .noneSkipFirst : .premultipliedFirst) : opaque ? .noneSkipLast : .premultipliedLast
+    return CGImage._sim(retaining: so_cgimage_sr(p)!, info: CGBitmapInfo(rawValue: alpha.rawValue | (first ? CGBitmapInfo.byteOrder32Little.rawValue : 0)))
+}
 func _ns(_ c: CGContext) -> _P {
     if let owner = c._simOwner { return owner }
     // A bitmap that the app made itself. UIKit's object for it keeps it alive.
@@ -335,3 +345,7 @@ extension NSIndexPath {
 
 /// Stands for a place in a text where an inherited initializer has none.
 final class _NoTextLocation: NSObject, NSTextLocation { func compare(_ location: any NSTextLocation) -> ComparisonResult { .orderedSame } }
+
+/// How much slower animations run while the simulator's Slow Animations are on. Packages declare this C function themselves,
+/// and the linker looks for it in this library, not in the one behind it.
+@_cdecl("UIAnimationDragCoefficient") public func _animationDragCoefficient() -> Float { 1 }

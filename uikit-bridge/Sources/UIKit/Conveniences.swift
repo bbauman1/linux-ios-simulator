@@ -82,12 +82,15 @@ extension UIAppearance where Self: _SIMObject {
 }
 
 
+/// Classes have no values by name here. Apps ask those of macOS, which don't exist on iOS either.
+public func _classAsObject(_ type: AnyClass?) -> NSObject? { nil }
 /// Apple's text input protocol doesn't ask for `textInputView`, so code writes `input.textInputView?.`. The rewriter makes that `_optional(input.textInputView)?.`
 public func _optional<T>(_ value: T) -> T? { value }
 public func _optional<T>(_ value: T?) -> T? { value }
 extension UndoManager {
     /// The method is found by name, so the app marks it @objc.
-    public func registerUndo(withTarget target: Any, selector: Selector, object: Any?) {
+    /// Generic, so that a subclass can have the plain method, which the rewriter takes `override` off.
+    public func registerUndo<Target>(withTarget target: Target, selector: Selector, object: Any?) {
         nonisolated(unsafe) let object = object
         registerUndo(withTarget: target as AnyObject) { _perform($0, selector, selector.description.hasSuffix(":") ? [object] : []) }
     }
@@ -209,3 +212,9 @@ extension UIDocumentBrowserViewController {
         try await withCheckedThrowingContinuation { c in renameDocument(at: url, proposedName: proposedName) { to, error in if let to { c.resume(returning: to) } else { c.resume(throwing: error ?? CocoaError(.fileWriteUnknown)) } } }
     }
 }
+extension UIGraphicsImageRenderer {
+    public func runDrawingActions(_ drawingActions: (UIGraphicsImageRendererContext) -> Void, completionActions: ((UIGraphicsImageRendererContext) -> Void)? = nil) throws {
+        image { drawingActions($0); completionActions?($0) }
+    }
+}
+extension NSAttributedString.Key { public static let languageIdentifier = Self(rawValue: "NSLanguage") }

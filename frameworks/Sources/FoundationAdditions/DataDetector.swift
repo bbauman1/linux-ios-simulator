@@ -2,11 +2,16 @@ import Foundation
 
 /// What a data detector found.
 private final class Found: NSTextCheckingResult, @unchecked Sendable {
-  let place: NSRange, kind: CheckingType, link: URL?, phone: String?
-  init(_ place: NSRange, _ kind: CheckingType, link: URL? = nil, phone: String? = nil) { self.place = place; self.kind = kind; self.link = link; self.phone = phone; super.init() }
+  let place: NSRange, kind: CheckingType, link: URL?, phone: String?, found: TextDates.Match?, facts: [NSTextCheckingKey: String]?
+  init(_ place: NSRange, _ kind: CheckingType, link: URL? = nil, phone: String? = nil, found: TextDates.Match? = nil, facts: [NSTextCheckingKey: String]? = nil) { self.place = place; self.kind = kind; self.link = link; self.phone = phone; self.found = found; self.facts = facts; super.init() }
   #if SIM_OBJC_RUNTIME
   override var url: URL? { link }
   override var phoneNumber: String? { phone }
+  override var date: Date? { found?.date }
+  override var timeZone: TimeZone? { found?.zone }
+  override var duration: TimeInterval { found?.duration ?? 0 }
+  override var addressComponents: [NSTextCheckingKey: String]? { kind == .address ? facts : nil }
+  override var components: [NSTextCheckingKey: String]? { facts }
   #else
   required init?(coder: NSCoder) { nil }
   override func range(withName name: String) -> NSRange { NSRange(location: NSNotFound, length: 0) }
@@ -21,15 +26,31 @@ extension NSTextCheckingResult {
   #if !SIM_OBJC_RUNTIME
   public var url: URL? { (self as? Found)?.link }
   public var phoneNumber: String? { (self as? Found)?.phone }
-  public var date: Date? { nil }
-  public var addressComponents: [NSTextCheckingKey: String]? { nil }
-  public var components: [NSTextCheckingKey: String]? { nil }
+  public var date: Date? { (self as? Found)?.found?.date }
+  public var timeZone: TimeZone? { (self as? Found)?.found?.zone }
+  /// In seconds, for a text such as "3 to 5 pm"
+  public var duration: TimeInterval { (self as? Found)?.found?.duration ?? 0 }
+  public var addressComponents: [NSTextCheckingKey: String]? { resultType == .address ? components : nil }
+  public var components: [NSTextCheckingKey: String]? { (self as? Found)?.facts }
   #endif
   public class func linkCheckingResult(range: NSRange, url: URL) -> NSTextCheckingResult { Found(range, .link, link: url) }
   public class func phoneNumberCheckingResult(range: NSRange, phoneNumber: String) -> NSTextCheckingResult { Found(range, .phoneNumber, phone: phoneNumber) }
+  public class func dateCheckingResult(range: NSRange, date: Date) -> NSTextCheckingResult { Found(range, .date, found: .init(range: range, date: date, zone: nil, duration: 0)) }
+  public class func dateCheckingResult(range: NSRange, date: Date, timeZone: TimeZone, duration: TimeInterval) -> NSTextCheckingResult { Found(range, .date, found: .init(range: range, date: date, zone: timeZone, duration: duration)) }
+  public class func addressCheckingResult(range: NSRange, components: [NSTextCheckingKey: String]) -> NSTextCheckingResult { Found(range, .address, facts: components) }
+  public class func transitInformationCheckingResult(range: NSRange, components: [NSTextCheckingKey: String]) -> NSTextCheckingResult { Found(range, .transitInformation, facts: components) }
 }
 
-/// Finds links, email addresses and phone numbers. Dates, addresses and flights are accepted as types but never found.
+#if !SIM_OBJC_RUNTIME
+/// What addresses and flights consist of. Linux's Foundation has these, for itself only.
+extension NSTextCheckingKey {
+  public static let name = Self(rawValue: "Name"), jobTitle = Self(rawValue: "JobTitle"), organization = Self(rawValue: "Organization")
+  public static let street = Self(rawValue: "Street"), city = Self(rawValue: "City"), state = Self(rawValue: "State"), zip = Self(rawValue: "ZIP")
+  public static let country = Self(rawValue: "Country"), phone = Self(rawValue: "Phone"), airline = Self(rawValue: "Airline"), flight = Self(rawValue: "Flight")
+}
+#endif
+
+/// Finds links, email addresses, phone numbers, dates, addresses and flights: see TextDates.swift for the last three.
 /// Unlike Apple's it is not a subclass of NSRegularExpression, which can't be subclassed outside Foundation on Linux.
 open class NSDataDetector: NSObject, @unchecked Sendable {
   public typealias MatchingOptions = NSRegularExpression.MatchingOptions
@@ -61,6 +82,10 @@ open class NSDataDetector: NSObject, @unchecked Sendable {
       guard place.length > 0, let url = URL(string: address), !address.hasSuffix("://") else { continue }
       found.append(Found(place, .link, link: url))
     }
+    func add(_ one: Found) { if !found.contains(where: { NSIntersectionRange($0.place, one.place).length > 0 }) { found.append(one) } }
+    if types.contains(.address) { for (place, facts) in TextPlaces.addresses(string, range) { add(Found(place, .address, facts: facts)) } }
+    if types.contains(.transitInformation) { for (place, facts) in TextPlaces.flights(string, range) { add(Found(place, .transitInformation, facts: facts)) } }
+    if types.contains(.date) { for one in TextDates().matches(string, range) { add(Found(one.range, .date, found: one)) } }
     if types.contains(.phoneNumber) {
       for match in Self.phones.matches(in: string, options: options, range: range) where !found.contains(where: { NSIntersectionRange($0.place, match.range).length > 0 }) {
         let text = source.substring(with: match.range), digits = text.filter(\.isNumber).count
@@ -92,5 +117,9 @@ open class NSDataDetector: NSObject, @unchecked Sendable {
                              using block: (NSTextCheckingResult?, NSRegularExpression.MatchingFlags, UnsafeMutablePointer<ObjCBool>) -> Void) {
     var stop = ObjCBool(false)
     for match in matches(in: string, options: options, range: range) { block(match, [], &stop); if stop.boolValue { return } }
+  }
+  /// What simbuild calls in place of NSRegularExpression's method of that name, without knowing which of the two it is
+  public func _simEnumerateMatches(in string: String, options: MatchingOptions = [], range: NSRange, using block: (NSTextCheckingResult?, NSRegularExpression.MatchingFlags, UnsafeMutablePointer<ObjCBool>) -> Void) {
+    enumerateMatches(in: string, options: options, range: range, using: block)
   }
 }

@@ -98,8 +98,9 @@ import Testing
         // swift-tools-version: 5.9
         import PackageDescription
         let package = Package(name: "P", targets: [
-            .target(name: "Low"), .target(name: "Middle", dependencies: ["Low"]), .target(name: "High", dependencies: ["Middle"]), .target(name: "Asks")])
+            .target(name: "Low"), .target(name: "Middle", dependencies: ["Low"]), .target(name: "High", dependencies: ["Middle"]), .target(name: "Asks"), .target(name: "Debugs")])
         """, to: folder + "/Package.swift")
+        try Files.writeIfChanged("#if DEBUG\nimport Darwin\n#endif\n", to: folder + "/Sources/Debugs/File.swift")
         try Files.writeIfChanged("#if canImport(Darwin)\nimport Darwin\n#endif\n", to: folder + "/Sources/Low/File.swift")
         try Files.writeIfChanged("import Darwin\n", to: folder + "/Sources/Middle/File.swift")
         try Files.writeIfChanged("let x = 1\n", to: folder + "/Sources/High/File.swift")
@@ -109,7 +110,7 @@ import Testing
         #expect(result.status == 0, "\(result.output)\(result.errors)")
         let users = Files.allFiles(folder + "/out/Intermediates").filter { $0.hasSuffix("arguments.rsp") && readText($0)?.contains("only-darwin") == true }
         // Asks uses the system by the C library's names, which Apple's Foundation brings along.
-        #expect(users.count == 3 && !users.contains { $0.contains("/Low") }, "\(users)")
+        #expect(users.count == 4 && !users.contains { $0.contains("/Low") }, "\(users)")
         #expect(!Files.allFiles(folder + "/out/Intermediates").contains { readText($0)?.contains("bare-slash") == true }, "packages ask for /regex/ themselves")
     }
 }
@@ -128,6 +129,7 @@ import Testing
         #expect(ToolSteps.rewriteSubmoduleImports(text)
             == "import UIKit         // image\n@preconcurrency import Foundation      \nimport struct Foundation.URL\nimport Darwin.C\nimport os.log\nlet a = UIKit.UIImage()")
         #expect(ToolSteps.rewriteSubmoduleImports("import UIKit\n") == nil)
+        #expect(ToolSteps.rewriteSubmoduleImports("internal import CoreImage.CIFilterBuiltins") == "public   import CoreImage                 ")
         #expect(ToolSteps.rewriteSubmoduleImports("import SceneKit.ModelIO") == "import SceneKit; import ModelIO")
         #expect(ToolSteps.writeKeyPaths("a(#keyPath(AVPlayerItem.status), #keyPath(AVPlayer.currentItem.duration), #keyPath(Model.name))")
                 == "a(\"status\", \"currentItem.duration\", #keyPath(Model.name))")
@@ -179,6 +181,9 @@ import Testing
             {"packageRef": {"identity": "utils", "kind": "fileSystem", "location": "\(folder)/Utils"}, "subpath": "utils"}]}}
         """, to: folder + "/scratch/workspace-state.json")
         #expect(PackageLoader.checkouts(in: folder + "/scratch").map(\.path) == [folder + "/scratch/checkouts/Net", folder + "/Utils"])
+        // Plugins that collect licenses find both where Xcode has them, also the second time.
+        for _ in 0..<2 { try PackageLoader.showPackages(of: folder + "/scratch", in: folder + "/SourcePackages") }
+        #expect(Files.exists(folder + "/SourcePackages/workspace-state.json") && Files.exists(folder + "/SourcePackages/checkouts/Net/Package.swift"))
     }
 
     @Test func packageComesBeforeProjectsMadeFromIt() throws {
@@ -230,6 +235,33 @@ import Testing
         #expect(changed?.contains("{ [weak self, timer = Optional(timer)] in") == true)
         #expect(changed?.contains("[weak view, weak self]") == true)
         #expect(ToolSteps.holdTimers("weak var a: B?") == nil)
+    }
+
+    /// Linux's takes the empty ending of a backup for the command.
+    @Test func changesFilesInPlaceAsOnAMac() throws {
+        let folder = NSTemporaryDirectory() + "sed-\(getpid())"
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try Files.writeIfChanged("one two", to: folder + "/a b.txt")
+        try Files.writeIfChanged("sed -i '' 's/one/1/' 'a b.txt'; sed -i 's/two/2/' 'a b.txt'; sed -i '' -e 's/1/3/' 'a b.txt'", to: folder + "/edit.sh")
+        let spec = ScriptSpec(shell: "/bin/sh", script: folder + "/edit.sh", directory: folder, environment: [:], outputs: [])
+        try JSONEncoder().encode(spec).write(to: URL(fileURLWithPath: folder + "/spec.json"))
+        try ToolSteps.runScript(spec: folder + "/spec.json", stamp: folder + "/stamp")
+        #expect(readText(folder + "/a b.txt") == "3 2")
+    }
+    @Test func writesOptionalsWithParentheses() {
+        let spell = ToolSteps.spellOptionals
+        #expect(spell("let a: any Store? = nil, b: [any Box<Int>?]") == "let a: (any Store)? = nil, b: [(any Box<Int>)?]")
+        #expect(spell("func f(_ a: any A.B?) -> any Error? { x as? any C? }") == "func f(_ a: (any A.B)?) -> (any Error)? { x as? (any C)? }")
+        #expect(spell("let a = \"x\"; let b: any Store?") == "let a = \"x\"; let b: (any Store)?")
+        for same in ["let a: (any Store)?", "print(\"Well: any Questions?\")", "// as: any Store?", "let t = \"\"\"\nAnd, any Questions?\n\"\"\"", "let a: any Store"] { #expect(spell(same) == nil) }
+    }
+
+    @Test func findsPackagesNamedByAPath() {
+        #expect(PackageLoader.neighbours(in: """
+            .package(path: "../Radio"), .package(name: "Old", path: "../../Kits/Old"), .package(path: "/opt/Fixed"),
+            .package(url: "https://example.com/a.git", from: "1.0.0"), .target(name: "A", path: "Sources"), .package(
+                path: "Inner")
+            """) == ["../Radio", "../../Kits/Old", "Inner"])
     }
 
     @Test func readsManifestsForNewerTools() {

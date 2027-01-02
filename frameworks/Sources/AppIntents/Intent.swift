@@ -62,6 +62,8 @@ extension ForegroundContinuableIntent {
   public func needsToContinueInForegroundError(_ dialog: IntentDialog? = nil, continuation: (@MainActor @Sendable () async throws -> Void)? = nil) -> AppIntentError { AppIntentError(name: "needsToContinueInForeground", dialog: dialog, next: continuation) }
 }
 extension AppIntent {
+  /// Where the intent runs: here always in an app that is in front.
+  public var systemContext: IntentSystemContext { var context = IntentSystemContext(); context.currentMode = .foreground; context.currentMode.canContinueInForeground = true; return context }
   public func continueInForeground(_ dialog: IntentDialog? = nil, alwaysConfirm: Bool = true) async throws {}
   public func needsToContinueInForegroundError(_ dialog: IntentDialog? = nil, alwaysConfirm: Bool = true) -> AppIntentError { AppIntentError(name: "needsToContinueInForeground", dialog: dialog) }
 }
@@ -213,7 +215,13 @@ public struct AppIntentError: Error, Sendable, CustomLocalizedStringResourceConv
   /// What the options provider offers, for tests and hosts.
   public func _offered() async throws -> Any? { try await options?() }
 
-  public convenience init(description: LocalizedStringResource? = nil, default defaultValue: Value? = nil, requestValueDialog: IntentDialog? = nil) { self.init(nil, description, defaultValue) }
+  public convenience init(description: LocalizedStringResource? = nil, default defaultValue: Value? = nil, controlStyle: ControlStyle? = nil, inclusiveRange: (Value, Value)? = nil,
+    supportedContentTypes: [UTType] = [], inputOptions: String.IntentInputOptions? = nil, kind: DateKind? = nil, size: IntentCollectionSize? = nil,
+    requestValueDialog: IntentDialog? = nil, requestDisambiguationDialog: IntentDialog? = nil, inputConnectionBehavior: InputConnectionBehavior = .default) { self.init(nil, description, defaultValue, types: supportedContentTypes) }
+  public convenience init<P: DynamicOptionsProvider>(description: LocalizedStringResource? = nil, default defaultValue: Value? = nil, supportedContentTypes: [UTType] = [], inputOptions: String.IntentInputOptions? = nil, requestValueDialog: IntentDialog? = nil,
+    requestDisambiguationDialog: IntentDialog? = nil, inputConnectionBehavior: InputConnectionBehavior = .default, optionsProvider: P) { self.init(nil, description, defaultValue, types: supportedContentTypes, options: { try await optionsProvider.results() }) }
+  public convenience init<Q: EntityQuery>(description: LocalizedStringResource? = nil, default defaultValue: Value? = nil, requestValueDialog: IntentDialog? = nil, requestDisambiguationDialog: IntentDialog? = nil,
+    inputConnectionBehavior: InputConnectionBehavior = .default, query: Q) { self.init(nil, description, defaultValue, options: { try await query.suggestedEntities() }) }
   public convenience init(title: LocalizedStringResource, description: LocalizedStringResource? = nil, default defaultValue: Value? = nil, controlStyle: ControlStyle? = nil, inclusiveRange: (Value, Value)? = nil,
     supportedContentTypes: [UTType] = [], supportedTypeIdentifiers: [String] = [], inputOptions: String.IntentInputOptions? = nil, kind: DateKind? = nil, size: IntentCollectionSize? = nil,
     requestValueDialog: IntentDialog? = nil, requestDisambiguationDialog: IntentDialog? = nil, inputConnectionBehavior: InputConnectionBehavior = .default) {

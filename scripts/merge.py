@@ -236,10 +236,21 @@ def check_room(gigabytes, output=""):
     if free < gigabytes or "No space left on device" in output:
         raise Full(f"this machine's disk is full ({free:.1f} GB free, a test needs up to 9). The branch stays in the queue. Free some space and run this again")
 
+def match_swift():
+    """Takes away the test checkout's Swift if the version to test needs another one. A test of a branch with a newer Swift leaves that behind."""
+    wanted = re.search(r"Swift (\d+(?:\.\d+)+) toolchain", (TREE / "scripts/fetch-swift.py").read_text())
+    compiler = TREE / ".sim/swift/usr/bin/swiftc"
+    if not wanted or not compiler.exists(): return
+    found = subprocess.run([compiler, "--version"], capture_output=True, text=True)
+    if f"Swift version {wanted[1]} " in found.stdout + found.stderr: return
+    shutil.rmtree(TREE / ".sim/swift", ignore_errors=True)
+    (TREE / ".sim/stamps/swift").unlink(missing_ok=True)
+
 def test(changed_parts, alone=False):
     # A first build here makes about 6 GB, later ones replace it.
     check_room(3 if (TREE / ".sim/stamps").exists() else 9)
     git("clean", "-fdq", cwd=TREE)
+    match_swift()
     error = run("./tapsim", "setup")
     if error: return error
     # Steps that don't need the others' results can go here, beside the apps: another command in this folder with a log of its own.
@@ -339,19 +350,23 @@ def next_train(queue, waiting, runs, unchecked):
     first = next((pr for pr, e in waiting.items() if e.get("ok") == e["sha"] and pr not in behind), None)
     if first and (first in clashing or waiting[first].get("hurry")) and not bad and not any(first in train for train in trains): return [first]
     if len(trains) >= TRAINS: return None
+    def lengthen(line, left_out):
+        ready = [pr for pr, e in waiting.items() if e.get("ok") == e["sha"] and pr not in line and pr not in clashing and pr not in left_out]
+        # With few machines, checking all of them first would take longer than testing them together.
+        unproven = not line + ready and len(unchecked) > 3 * (len(runs) + 1) and not left_out
+        line = (unchecked if unproven else line + ready)[:LONGEST]
+        return line, [len(line)] if unproven else [len(line), len(line) // 2, len(line) // 4]
+    options = []
     if bad:
         # Halves, quarters and so on, until it is clear which one is at fault.
-        line, steps = bad[0], (2, 4, 4 / 3)
-        sizes = [max(1, int(len(line) / step)) for step in steps]
-    else:
-        line = max(trains, key=len, default=[])
-        ready = [pr for pr, e in waiting.items() if e.get("ok") == e["sha"] and pr not in line and pr not in clashing]
-        # With few machines, checking all of them first would take longer than testing them together.
-        unproven = not line + ready and len(unchecked) > 3 * (len(runs) + 1)
-        line = (unchecked if unproven else line + ready)[:LONGEST]
-        sizes = [len(line)] if unproven else [len(line), len(line) // 2, len(line) // 4]
-    for size in sizes:
-        if size and line[:size] not in trains: return line[:size]
+        options.append((bad[0], [max(1, int(len(bad[0]) / step)) for step in (2, 4, 4 / 3)]))
+        # Machines that aren't needed for that test the others, in case the suspect is refused. If it lands first, they are tested again.
+        suspects = {pr for line in bad for pr in line}
+        options.append(lengthen(max((t for t in trains if not suspects & set(t)), key=len, default=[]), suspects))
+    else: options.append(lengthen(max(trains, key=len, default=[]), set()))
+    for line, sizes in options:
+        for size in sizes:
+            if size and line[:size] not in trains: return line[:size]
 
 
 # Testing and merging

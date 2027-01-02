@@ -2,7 +2,7 @@ import SwiftUI
 
 @main
 struct GlassApp: App {
-    /// The page comes from the launch argument `-page controls|merge|bars|search|find|expand|toolbar|toolbar-animated|flip|turned|faded|masked|bar-picker|accent|bar-tint|bar-tint-search|bar-stack|press|filled|glass-menus|solid|tinted|sheet-colors|menu-places|flow|flow-offset|bar-scheme|shapes|extension|extension-side|hero|index|index-plain`.
+    /// The page comes from the launch argument `-page grays-on-materials|controls|merge|bars|search|find|expand|toolbar|toolbar-animated|flip|turned|faded|masked|bar-picker|accent|bar-tint|bar-tint-search|bar-stack|press|filled|glass-menus|solid|tinted|sheet-colors|menu-places|flow|flow-offset|bar-scheme|shapes|extension|extension-side|hero|index|index-plain`.
     private let page = UserDefaults.standard.string(forKey: "page") ?? "controls"
 
     var body: some Scene {
@@ -19,6 +19,12 @@ struct GlassApp: App {
             case "turned": TurnedPage()
             case "tilted": TiltedPage()
             case "controls-on-glass": ControlsOnGlassPage()
+            case "grays-on-materials": GraysOnMaterialsPage()
+            case "texts-on-materials": TextsOnMaterialsPage()
+            case "inline-large": InlineLargePage()
+            case "prominent-tab": if #available(iOS 27.0, *) { ProminentTabPage() }
+            case "beyond-safe-area": BeyondSafeAreaPage()
+            case "light-tints": LightTintsPage()
             case "faded": FadedPage()
             case "masked": MaskedPage()
             case "bar-picker": BarPickerPage()

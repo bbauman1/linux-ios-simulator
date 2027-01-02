@@ -21,7 +21,6 @@ final class DrawnView: LayerView {
   @MainActor static func main() {
     func size(_ l: CAMetalLayer) -> CGSize? { l.nextDrawable().map { CGSize(width: $0.texture.width, height: $0.texture.height) } }
     let l = CAMetalLayer(), first = CGSize(width: 100, height: 60)
-    l.device = MTLCreateSystemDefaultDevice()
     check(size(l) == nil && l.drawableSize == .zero, "nothing to draw on without a size")
     l.bounds.size = first
     check(l.drawableSize == .zero, "no size before the first drawable")
@@ -30,6 +29,9 @@ final class DrawnView: LayerView {
     check(size(l) == first && l.drawableSize == first, "the size doesn't follow the layer")
     l.drawableSize = CGSize(width: 50, height: 40); l.drawableSize = .zero
     check(size(l) == CGSize(width: 50, height: 40), "a size stays, and zero is ignored")
+
+    l.nextDrawable()?.present()
+    check(l.sublayers?.first?.contentsScale == 3, "a picture has the layer's scale")
 
     let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 300, height: 300)), scale = UIScreen.main.scale
     let plain = LayerView(), shown = ShownView(), drawn = DrawnView(), kit = MTKView(frame: .zero, device: l.device)

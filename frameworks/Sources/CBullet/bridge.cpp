@@ -59,7 +59,7 @@ struct Dispatcher : btCollisionDispatcher {
   using btCollisionDispatcher::btCollisionDispatcher;
   bool needsResponse(const btCollisionObject *a, const btCollisionObject *b) override { return btCollisionDispatcher::needsResponse(a, b) && (!owner(a) || !owner(b) || pushes(owner(a), owner(b))); }
 };
-struct BulletJoint { std::unique_ptr<btTypedConstraint> joint; BulletWorld *world = nullptr; BulletBody *a, *b; };
+struct BulletJoint { std::unique_ptr<btTypedConstraint> joint; BulletWorld *world = nullptr; BulletBody *a, *b; bool apart = false; };
 struct BulletWorld {
   btDefaultCollisionConfiguration configuration; Dispatcher dispatcher{&configuration}; btDbvtBroadphase broad; btSequentialImpulseConstraintSolver solver; Filter filter;
   btDiscreteDynamicsWorld world{&dispatcher, &broad, &solver, &configuration};
@@ -210,7 +210,32 @@ void bulletSliderSet(BulletJoint *j, float low, float high, float lowAngle, floa
   s->setPoweredLinMotor(force > 0); s->setTargetLinMotorVelocity(speed); s->setMaxLinMotorForce(force); s->setPoweredAngMotor(torque > 0); s->setTargetAngMotorVelocity(turnSpeed); s->setMaxAngMotorForce(torque);
 }
 void bulletConeTwistSet(BulletJoint *j, float a, float b, float t) { static_cast<btConeTwistConstraint *>(j->joint.get())->setLimit(a, b, t); }
-void bulletJointAdd(BulletWorld *w, BulletJoint *j) { if (j->world) return; w->world.addConstraint(j->joint.get(), false); w->joints.push_back(j); j->world = w; if (j->a) j->a->body->activate(true); if (j->b) j->b->body->activate(true); }
+BulletJoint *bulletSix(BulletBody *a, const float *fa, BulletBody *b, const float *fb, const float *low, const float *high) {
+  auto j = new BulletJoint(); j->a = a; j->b = b; auto six = new btGeneric6DofSpring2Constraint(*a->body, *b->body, frame(fa), frame(fb), RO_XYZ); j->joint.reset(six);
+  // Bullet turns the other way around: what goes from low to high around an axis of a is from -high to -low there.
+  for (int i = 0; i < 6; i++) if (low[i] > high[i]) six->setLimit(i, 1, -1); else if (i < 3) six->setLimit(i, low[i], high[i]); else six->setLimit(i, -high[i], -low[i]);
+  return j;
+}
+namespace {
+/// One row that pulls or pushes along the line between the points, only while they are too far apart or too near.
+struct Distance : btTypedConstraint {
+  btVector3 pa, pb; float least, most;
+  Distance(btRigidBody &a, btRigidBody &b, btVector3 pa, btVector3 pb, float least, float most) : btTypedConstraint(D6_CONSTRAINT_TYPE, a, b), pa(pa), pb(pb), least(least), most(most) {}
+  btScalar now() const { return (m_rbB.getCenterOfMassTransform() * pb - m_rbA.getCenterOfMassTransform() * pa).length(); }
+  void getInfo1(btConstraintInfo1 *i) override { auto d = now(); i->m_numConstraintRows = d > 1e-6f && (least == most || d > most || d < least) ? 1 : 0; i->nub = 0; }
+  void getInfo2(btConstraintInfo2 *i) override {
+    auto &ta = m_rbA.getCenterOfMassTransform(), &tb = m_rbB.getCenterOfMassTransform(); btVector3 ra = ta.getBasis() * pa, rb = tb.getBasis() * pb, n = tb.getOrigin() + rb - ta.getOrigin() - ra; btScalar d = n.length(); n /= d;
+    btVector3 xa = ra.cross(n), xb = -rb.cross(n);
+    for (int k = 0; k < 3; k++) { i->m_J1linearAxis[k] = n[k]; i->m_J1angularAxis[k] = xa[k]; i->m_J2linearAxis[k] = -n[k]; i->m_J2angularAxis[k] = xb[k]; }
+    i->m_constraintError[0] = i->fps * i->erp * (d - (d > most ? most : least)); i->cfm[0] = 0; i->m_lowerLimit[0] = least == most || d < least ? -SIMD_INFINITY : 0; i->m_upperLimit[0] = least == most || d > most ? SIMD_INFINITY : 0;
+  }
+  void setParam(int, btScalar, int) override {}
+  btScalar getParam(int, int) const override { return 0; }
+};
+}
+BulletJoint *bulletDistance(BulletBody *a, const float *pa, BulletBody *b, const float *pb, float least, float most) { auto j = new BulletJoint(); j->a = a; j->b = b; j->joint.reset(new Distance(*a->body, *b->body, vec(pa), vec(pb), least, most)); return j; }
+void bulletJointApart(BulletJoint *j) { j->apart = true; }
+void bulletJointAdd(BulletWorld *w, BulletJoint *j) { if (j->world) return; w->world.addConstraint(j->joint.get(), j->apart); w->joints.push_back(j); j->world = w; if (j->a) j->a->body->activate(true); if (j->b) j->b->body->activate(true); }
 void bulletJointFree(BulletJoint *j) { if (auto w = j->world) { w->world.removeConstraint(j->joint.get()); w->joints.erase(std::find(w->joints.begin(), w->joints.end(), j)); if (j->a) j->a->body->activate(true); if (j->b) j->b->body->activate(true); } delete j; }
 
 BulletVehicle *bulletVehicle(BulletWorld *w, BulletBody *c) { auto v = new BulletVehicle(w, c); c->body->setActivationState(DISABLE_DEACTIVATION); v->vehicle.setCoordinateSystem(0, 1, 2); w->world.addAction(&v->vehicle); w->vehicles.push_back(v); return v; }
