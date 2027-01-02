@@ -7,7 +7,9 @@
    "title": "The merge check can go back to another version of Swift",
    "body": "Each machine keeps its test checkout, with the Swift toolchain in it. A test of a branch with a newer Swift leaves that version behind, and the next test without that branch then stops with \"This needs Swift 6.3.3\". The merge script now takes a toolchain away when the version to test needs another one, and setup fetches the right one.\n\nThis comes before the move to Swift 6.4.4. It changes only the merge script, so nobody has to build anything again.\n\nTested: scripts/test-merge.py passes, and a small program with three cases (the same version, a newer one and back). Not tested: a whole check that changes the version, which the Swift 6.4.4 branch does next.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
    "since": 1798880810.852322,
-   "hurry": true
+   "hurry": true,
+   "ok": "8541ade6e1395d8b2d059fe7877bd89b79b9acd0",
+   "on": "cfe2ba79aab664ab47950823689c6fa1133f5bf3"
   },
   {
    "pr": 1000367,
@@ -188,23 +190,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798882350.348421,
-  "beat": 1798882350.348421
+  "since": 1798882355.7924473,
+  "beat": 1798882355.7924476
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "200165ad",
-   "kind": "check",
-   "prs": [
-    1000370
-   ],
-   "shas": [
-    "8541ade6e1395d8b2d059fe7877bd89b79b9acd0"
-   ],
-   "since": 1798880819.052917,
-   "beat": 1798882345.4801733
-  },
   {
    "by": "91824b8f",
    "kind": "check",
