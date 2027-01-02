@@ -322,9 +322,11 @@ struct UnsafeSend<T>: @unchecked Sendable { let value: T; init(_ value: T) { sel
   init(_ action: SKAction, done: (() -> Void)? = nil) { self.action = action; self.done = done }
 
   /// Goes on for `seconds`. Gives back the seconds it didn't need once it has finished, and nil before.
+  /// An action of a node begins in the frame that first sees it, which is its time 0.
+  var isNew = false
   func step(_ node: SKNode, _ seconds: Double) -> Double? {
     guard !cancelled else { return nil }
-    let speed = Double(action.speed), seconds = seconds * speed
+    let speed = Double(action.speed), seconds = isNew ? 0 : seconds * speed; isNew = false
     guard let left = advance(node, seconds) else { return nil }
     return speed > 0 ? left / speed : 0
   }

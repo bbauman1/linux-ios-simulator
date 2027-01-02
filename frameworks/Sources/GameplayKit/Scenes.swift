@@ -93,7 +93,7 @@ extension SKTileMapNode {
         return tileSet.tileGroups.enumerated().map { n, group in
             let map = SKTileMapNode(tileSet: tileSet, columns: columns, rows: rows, tileSize: tileSize), one = group.rules.count < 2
             map.enableAutomapping = false
-            for row in 0..<rows { for column in 0..<columns where limits.prefix(tileSet.tileGroups.count - 1).filter({ noiseMap.value(at: vector_int2(Int32(column), Int32(row))) >= $0 }).count == n {
+            for row in 0..<rows { for column in 0..<columns where limits.prefix(tileSet.tileGroups.count - 1).filter({ noiseMap.value(at: vector_int2(Int32(column), Int32(row))) >= $0 }).count >= n {
                 map.setTileGroup(group, forColumn: column, row: row)
             } }
             map.enableAutomapping = true

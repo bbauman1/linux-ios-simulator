@@ -33,6 +33,8 @@ import CoreImage
   var moved = true
   /// For shaders, from the kinds of nodes that have them
   var attributes: [String: SKAttributeValue] = [:]
+  /// What a shader made of it last, and of its line
+  var shaded: [Int: (ShaderPainter.Kept, CGImage)] = [:]
   var running: [(key: String?, runner: ActionRunner)] = []
 
   @preconcurrency @MainActor public override init() { super.init() }
@@ -194,7 +196,7 @@ import CoreImage
   open func run(_ action: SKAction, completion block: @escaping () -> Void) { start(action, key: nil, done: block) }
   open func run(_ action: SKAction, withKey key: String) { removeAction(forKey: key); start(action, key: key, done: nil) }
   @_disfavoredOverload open func run(_ action: SKAction) async { await withCheckedContinuation { done in run(action) { done.resume() } } }
-  private func start(_ action: SKAction, key: String?, done: (() -> Void)?) { running.append((key, ActionRunner(action, done: done))) }
+  private func start(_ action: SKAction, key: String?, done: (() -> Void)?) { let runner = ActionRunner(action, done: done); runner.isNew = true; running.append((key, runner)) }
   open func hasActions() -> Bool { !running.isEmpty }
   open func action(forKey key: String) -> SKAction? { running.first { $0.key == key }?.runner.action }
   open func removeAction(forKey key: String) { stop { $0 == key } }

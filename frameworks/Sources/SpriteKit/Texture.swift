@@ -7,7 +7,9 @@ open class SKTexture: NSObject, NSCopying {
   private(set) var image: CGImage?
   let points: CGSize
   /// The part of another texture that this one shows, in units of it with y upwards.
-  private let part: CGRect
+  let part: CGRect
+  /// The one that it is a part of. Shaders see all of that.
+  private(set) var whole: SKTexture?
   open var filteringMode = SKTextureFilteringMode.linear, usesMipmaps = false
   /// Copies with the image's colors multiplied, by color.
   private var tints: [SIMD3<UInt8>: CGImage] = [:]
@@ -29,7 +31,7 @@ open class SKTexture: NSObject, NSCopying {
       image.cropping(to: CGRect(x: r.minX * CGFloat(image.width), y: r.minY * CGFloat(image.height), width: r.width * CGFloat(image.width), height: r.height * CGFloat(image.height)))
     }
     self.init(crop, points: CGSize(width: texture.points.width * rect.width, height: texture.points.height * rect.height), part: rect)
-    filteringMode = texture.filteringMode
+    filteringMode = texture.filteringMode; whole = texture
   }
   public convenience init(data: Data, size: CGSize) { self.init(Self.picture([UInt8](data), Int(size.width), Int(size.height)), points: size) }
   public convenience init(data: Data, size: CGSize, flipped: Bool) {
@@ -79,7 +81,7 @@ open class SKTexture: NSObject, NSCopying {
   open func preload() async {}
   open class func preload(_ textures: [SKTexture], withCompletionHandler done: @escaping () -> Void) { let done = UnsafeSend(done); DispatchQueue.main.async { done.value() } }
   open class func preload(_ textures: [SKTexture]) async {}
-  open func copy(with zone: NSZone? = nil) -> Any { let copy = SKTexture(image, points: points, part: part); copy.filteringMode = filteringMode; return copy }
+  open func copy(with zone: NSZone? = nil) -> Any { let copy = SKTexture(image, points: points, part: part); copy.filteringMode = filteringMode; copy.whole = whole; return copy }
 
   /// The image with its colors multiplied, as a sprite's `color` and `colorBlendFactor` ask for.
   func tinted(_ color: SIMD3<Float>) -> CGImage? {
@@ -175,10 +177,14 @@ open class SKTextureAtlas: NSObject {
 /// Which pixels of an image are more than half opaque, on a grid of at most 64 cells a side.
 struct AlphaMask {
   var width = 0, height = 0, solid: [Bool] = []
+  lazy var contour = traced()
+  /// How large a pixel of the image is here
+  private(set) var texel = CGPoint(x: 1, y: 1)
   init(_ image: CGImage?, threshold: Float = 0.5, longest: Int = 64) {
     guard let image, let bytes = SKTexture.bytes(image), image.width > 0, image.height > 0 else { return }
     let step = max(1, Double(max(image.width, image.height)) / Double(longest))
     width = max(1, Int(Double(image.width) / step)); height = max(1, Int(Double(image.height) / step))
+    texel = CGPoint(x: Double(width) / Double(image.width), y: Double(height) / Double(image.height))
     solid = [Bool](repeating: false, count: width * height)
     for y in 0..<height { for x in 0..<width {
       let px = min(Int((Double(x) + 0.5) * Double(image.width) / Double(width)), image.width - 1)

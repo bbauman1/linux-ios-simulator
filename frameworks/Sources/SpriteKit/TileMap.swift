@@ -70,10 +70,8 @@ open class SKTileGroup: NSObject, NSCopying {
   open class func empty() -> SKTileGroup { SKTileGroup() }
   open func copy(with zone: NSZone? = nil) -> Any { let copy = SKTileGroup(rules: rules); copy.name = name; return copy }
   /// The rule for a tile with these neighbors of its group. A group with one rule shows it everywhere.
-  func rule(_ near: SKTileAdjacencyMask) -> SKTileGroupRule? {
-    if rules.count < 2 { return rules.first }
-    return rules.filter { near.isSuperset(of: $0.adjacency) }.max { $0.adjacency.rawValue.nonzeroBitCount < $1.adjacency.rawValue.nonzeroBitCount }
-  }
+  /// The one for exactly these neighbors. A group with a single rule doesn't care.
+  func rule(_ near: SKTileAdjacencyMask) -> SKTileGroupRule? { rules.count < 2 ? rules.first : rules.first { $0.adjacency == near } }
 }
 
 open class SKTileSet: NSObject, NSCopying {
@@ -134,16 +132,17 @@ open class SKTileSet: NSObject, NSCopying {
 
 /// A field of tiles in one node
 @preconcurrency @MainActor open class SKTileMapNode: SKNode {
-  private struct Cell { var group: SKTileGroup, tile: SKTileDefinition }
+  private struct Cell { var group: SKTileGroup, tile: SKTileDefinition? }
   /// By rows, the lowest first
-  private var cells: [Cell?] = []
+  private var cells: [Cell?] = [], isLighting = false
   open var numberOfColumns = 0 { didSet { resize(oldValue, numberOfRows) } }
   open var numberOfRows = 0 { didSet { resize(numberOfColumns, oldValue) } }
   open var tileSize = CGSize.zero, tileSet = SKTileSet()
   open var color = UIColor.white, colorBlendFactor: CGFloat = 0, blendMode = SKBlendMode.alpha
   open var anchorPoint = CGPoint(x: 0.5, y: 0.5), shader: SKShader?, lightingBitMask: UInt32 = 0
   /// Chooses each tile's picture by its neighbors, and theirs again when it changes
-  open var enableAutomapping = true
+  /// Switching it on fits all tiles at once.
+  open var enableAutomapping = true { didSet { if enableAutomapping, !oldValue { _simFit() } } }
 
   @preconcurrency @MainActor public override init() { super.init() }
   public init(tileSet: SKTileSet, columns: Int, rows: Int, tileSize: CGSize) {
@@ -198,12 +197,17 @@ open class SKTileSet: NSObject, NSCopying {
   open func fill(with tileGroup: SKTileGroup?) { place { _, _ in tileGroup } }
   open func setTileGroup(_ tileGroup: SKTileGroup?, forColumn column: Int, row: Int) {
     guard let i = index(column, row) else { return }
-    cells[i] = tileGroup.flatMap(usual)
-    guard enableAutomapping else { return }
-    fit([(column, row)] + neighbors(column, row).map { ($0.column, $0.row) })
+    guard enableAutomapping else { return cells[i] = tileGroup.flatMap(usual) }
+    // A tile without a rule for its neighbors gets neighbors, so a single one becomes a field of three by three.
+    cells[i] = tileGroup.map { Cell(group: $0, tile: nil) }
+    if let tileGroup, tileGroup.rule(near(column, row, tileGroup)) == nil {
+      for n in neighbors(column, row) { if let at = index(n.column, n.row) { cells[at] = Cell(group: tileGroup, tile: nil) } }
+    }
+    fit([(column, row)] + neighbors(column, row).map { ($0.column, $0.row) }, keep: i)
   }
-  /// The picture stays as the app chose it.
+  /// The definition counts only without automapping.
   open func setTileGroup(_ tileGroup: SKTileGroup, andTileDefinition tileDefinition: SKTileDefinition, forColumn column: Int, row: Int) {
+    if enableAutomapping { return setTileGroup(tileGroup, forColumn: column, row: row) }
     if let i = index(column, row) { cells[i] = Cell(group: tileGroup, tile: tileDefinition) }
   }
   private func place(_ group: (Int, Int) -> SKTileGroup?) {
@@ -213,20 +217,37 @@ open class SKTileSet: NSObject, NSCopying {
   private func usual(_ group: SKTileGroup) -> Cell? { (group.rules.first { $0.adjacency == .adjacencyAll } ?? group.rules.first)?.pick().map { Cell(group: group, tile: $0) } }
   public func _simFit() { fit((0..<numberOfRows).flatMap { r in (0..<numberOfColumns).map { ($0, r) } }) }
   /// Gives tiles the picture that their neighbors ask for. One without a fitting rule becomes the set's default tile.
-  private func fit(_ places: [(Int, Int)]) {
-    let before = cells
-    for (c, r) in places {
-      guard let i = index(c, r), let cell = before[i], cell.group.rules.count > 1 else { continue }
-      var near: SKTileAdjacencyMask = []
-      // The map's own edge is no edge of the ground.
-      for n in neighbors(c, r) { if let at = index(n.column, n.row) { if before[at]?.group === cell.group { near.insert(n.side) } } else { near.insert(n.side) } }
-      if tileSet.type == .grid || tileSet.type == .isometric {
-        // A corner counts only between two sides.
-        for (corner, a, b) in [(SKTileAdjacencyMask.adjacencyUpperRight, SKTileAdjacencyMask.adjacencyUp, SKTileAdjacencyMask.adjacencyRight), (.adjacencyLowerRight, .adjacencyDown, .adjacencyRight),
-                               (.adjacencyLowerLeft, .adjacencyDown, .adjacencyLeft), (.adjacencyUpperLeft, .adjacencyUp, .adjacencyLeft)] where !near.contains([a, b]) { near.remove(corner) }
+  /// The sides on which the same group lies. Beyond the map's edge it goes on.
+  private func near(_ c: Int, _ r: Int, _ group: SKTileGroup) -> SKTileAdjacencyMask {
+    var near: SKTileAdjacencyMask = []
+    for n in neighbors(c, r) { if index(n.column, n.row).map({ cells[$0]?.group === group }) ?? true { near.insert(n.side) } }
+    if tileSet.type == .grid || tileSet.type == .isometric {
+      // A corner counts only between two sides.
+      for (corner, a, b) in [(SKTileAdjacencyMask.adjacencyUpperRight, SKTileAdjacencyMask.adjacencyUp, SKTileAdjacencyMask.adjacencyRight), (.adjacencyLowerRight, .adjacencyDown, .adjacencyRight),
+                             (.adjacencyLowerLeft, .adjacencyDown, .adjacencyLeft), (.adjacencyUpperLeft, .adjacencyUp, .adjacencyLeft)] where !near.contains([a, b]) { near.remove(corner) }
+    }
+    return near
+  }
+  /// Gives each tile the picture for its neighbors, and goes on to theirs where that changes something. One without a rule goes away,
+  /// except for the tile that was just set (`keep`), which stays without a picture. Measured step by step on Apple's simulator.
+  private func fit(_ places: [(Int, Int)], keep: Int? = nil) {
+    var work = places, at = 0, waiting = Set(places.compactMap { index($0.0, $0.1) }), left = 64 * max(cells.count, 64)
+    while at < work.count, left > 0 {
+      let (c, r) = work[at]; at += 1; left -= 1
+      guard let i = index(c, r) else { continue }
+      waiting.remove(i)
+      guard let cell = cells[i] else { continue }
+      if let rule = cell.group.rule(near(c, r, cell.group)) {
+        if let tile = cell.tile, rule.tileDefinitions.contains(where: { $0 === tile }) { continue }
+        cells[i] = Cell(group: cell.group, tile: rule.pick())
+      } else if i == keep {
+        if cell.tile == nil { continue }
+        cells[i] = Cell(group: cell.group, tile: nil)
+      } else {
+        cells[i] = tileSet.defaultTileGroup.flatMap(usual)
+        if cells[i]?.group === cell.group { continue }
       }
-      guard let rule = cell.group.rule(near) else { cells[i] = tileSet.defaultTileGroup.flatMap(usual); continue }
-      if !rule.tileDefinitions.contains(where: { $0 === cell.tile }) { cells[i] = rule.pick().map { Cell(group: cell.group, tile: $0) } }
+      for n in neighbors(c, r) { if let next = index(n.column, n.row), waiting.insert(next).inserted { work.append((n.column, n.row)) } }
     }
   }
   private func neighbors(_ c: Int, _ r: Int) -> [(side: SKTileAdjacencyMask, column: Int, row: Int)] {
@@ -247,24 +268,30 @@ open class SKTileSet: NSObject, NSCopying {
 
   // MARK: Places
 
+  /// Hexagons are always regular: flat ones take their size from the width, pointy ones from the height.
+  private var cellSize: CGSize {
+    let w = tileSize.width, h = tileSize.height, k = CGFloat(3).squareRoot() / 2
+    return switch tileSet.type { case .grid, .isometric: tileSize; case .hexagonalFlat: CGSize(width: w, height: w * k); case .hexagonalPointy: CGSize(width: h * k, height: h) }
+  }
   open var mapSize: CGSize {
-    let c = CGFloat(numberOfColumns), r = CGFloat(numberOfRows), w = tileSize.width, h = tileSize.height
+    let c = CGFloat(numberOfColumns), r = CGFloat(numberOfRows), w = cellSize.width, h = cellSize.height
     guard c > 0, r > 0 else { return .zero }
     return switch tileSet.type {
     case .grid: CGSize(width: c * w, height: r * h)
     case .isometric: CGSize(width: (c + r) * w / 2, height: (c + r) * h / 2)
-    case .hexagonalFlat: CGSize(width: (c * 3 + 1) * w / 4, height: (r + (c > 1 ? 0.5 : 0)) * h)
-    case .hexagonalPointy: CGSize(width: (c + (r > 1 ? 0.5 : 0)) * w, height: (r * 3 + 1) * h / 4)
+    // Measured: with an odd number of columns or rows one and a half tiles are missing, even if nothing is left.
+    case .hexagonalFlat: CGSize(width: (c * 3 + 1) * w / 4 - CGFloat(numberOfColumns % 2) * w * 1.5, height: (r + 0.5) * h)
+    case .hexagonalPointy: CGSize(width: (c + 0.5) * w, height: (r * 3 + 1) * h / 4 - CGFloat(numberOfRows % 2) * h * 1.5)
     }
   }
   open func centerOfTile(atColumn column: Int, row: Int) -> CGPoint {
-    let c = CGFloat(column), r = CGFloat(row), w = tileSize.width, h = tileSize.height, all = mapSize
+    let c = CGFloat(column), r = CGFloat(row), w = cellSize.width, h = cellSize.height, all = mapSize
     let p = switch tileSet.type {
     case .grid: CGPoint(x: (c + 0.5) * w, y: (r + 0.5) * h)
     // Columns go down to the right, rows up to the right.
     case .isometric: CGPoint(x: (c + r + 1) * w / 2, y: (r - c + CGFloat(numberOfColumns)) * h / 2)
-    case .hexagonalFlat: CGPoint(x: (c * 0.75 + 0.5) * w, y: (r + 0.5 + (column & 1 == 1 ? 0.5 : 0)) * h)
-    case .hexagonalPointy: CGPoint(x: (c + 0.5 + (row & 1 == 1 ? 0.5 : 0)) * w, y: (r * 0.75 + 0.5) * h)
+    case .hexagonalFlat: CGPoint(x: (c * 0.75 + 0.5) * w, y: (r + 0.5 + CGFloat(column % 2) / 2) * h)
+    case .hexagonalPointy: CGPoint(x: (c + 0.5 + CGFloat(row % 2) / 2) * w, y: (r * 0.75 + 0.5) * h)
     }
     return CGPoint(x: p.x - anchorPoint.x * all.width, y: p.y - anchorPoint.y * all.height)
   }
@@ -273,19 +300,19 @@ open class SKTileSet: NSObject, NSCopying {
   /// Also beyond the map's edge, where the numbers go on
   private func tile(at p: CGPoint) -> (column: Int, row: Int) {
     guard tileSize.width > 0, tileSize.height > 0 else { return (0, 0) }
-    let x = (p.x + anchorPoint.x * mapSize.width) / tileSize.width, y = (p.y + anchorPoint.y * mapSize.height) / tileSize.height
+    let cell = cellSize, x = (p.x + anchorPoint.x * mapSize.width) / cell.width, y = (p.y + anchorPoint.y * mapSize.height) / cell.height
     switch tileSet.type {
-    case .grid: return (Int(x.rounded(.down)), Int(y.rounded(.down)))
+    // Never below 0, but there is no upper limit.
+    case .grid: return (max(Int(x.rounded(.down)), 0), max(Int(y.rounded(.down)), 0))
     case .isometric:
       let n = CGFloat(numberOfColumns) / 2
-      return (Int((x - y + n).rounded(.down)), Int((x + y - n).rounded(.down)))
+      return (max(Int((x - y + n).rounded(.down)), 0), max(Int((x + y - n).rounded(.down)), 0))
     case .hexagonalFlat, .hexagonalPointy:
-      // The nearest center, with the tile's two sizes as one
+      // The nearest center
       let c = Int((tileSet.type == .hexagonalFlat ? x / 0.75 : x).rounded(.down)), r = Int((tileSet.type == .hexagonalFlat ? y : y / 0.75).rounded(.down))
       var best = (column: c, row: r), least = CGFloat.infinity
-      let flat = tileSet.type == .hexagonalFlat, tall = CGFloat(3).squareRoot() / 2
       for i in c - 1...c + 1 { for j in r - 1...r + 1 {
-        let q = centerOfTile(atColumn: i, row: j), far = hypot((p.x - q.x) / tileSize.width * (flat ? 1 : tall), (p.y - q.y) / tileSize.height * (flat ? tall : 1))
+        let q = centerOfTile(atColumn: i, row: j), far = hypot(p.x - q.x, p.y - q.y)
         if far < least { (best, least) = ((i, j), far) }
       } }
       return best
@@ -297,13 +324,20 @@ open class SKTileSet: NSObject, NSCopying {
   override var contentBounds: CGRect { let s = mapSize; return s == .zero ? .null : CGRect(x: -anchorPoint.x * s.width, y: -anchorPoint.y * s.height, width: s.width, height: s.height) }
   override func draw(_ context: CGContext, alpha: CGFloat) {
     guard !cells.isEmpty, tileSize.width > 0, tileSize.height > 0 else { return }
+    let lamps = isLighting ? [] : Lighting.lamps(lightingBitMask)
+    if !lamps.isEmpty {
+      // All tiles as one picture, which is lit
+      isLighting = true; defer { isLighting = false }
+      if Lighting.draw(self, lamps, context, alpha: alpha, blendMode) { return }
+    }
     let seen = context.boundingBoxOfClipPath, c = rgba(color), f = Float(min(max(colorBlendFactor, 0), 1)), tint = SIMD3(1, 1, 1) * (1 - f) + SIMD3(c.x, c.y, c.z) * f
     let strength = 1 - f + c.w * f, time = scene?.elapsed ?? 0, t = context.ctm, straight = abs(t.b) < 1e-4 && abs(t.c) < 1e-4, back = t.inverted()
-    context.setBlendMode(blendMode.cg); context.setAlpha(alpha * CGFloat(strength))
+    context.setBlendMode(blendMode.cg); context.setAlpha(alpha * CGFloat(strength)); let cell = cellSize
     func tile(_ column: Int, _ row: Int) {
-      guard let cell = cells[row * numberOfColumns + column], let texture = cell.tile.texture(at: time), texture.image != nil else { return }
-      let d = cell.tile, at = centerOfTile(atColumn: column, row: row), size = d.size == .zero ? tileSize : d.size
-      var box = CGRect(x: at.x - size.width / 2, y: at.y - size.height / 2, width: size.width, height: size.height)
+      guard let d = cells[row * numberOfColumns + column]?.tile, let texture = d.texture(at: time), texture.image != nil else { return }
+      let at = centerOfTile(atColumn: column, row: row), size = d.size == .zero ? tileSize : d.size
+      // A picture of another size than its tile begins at the tile's lower left corner.
+      var box = CGRect(x: at.x - cell.width / 2, y: at.y - cell.height / 2, width: size.width, height: size.height)
       guard box.intersects(seen) else { return }
       // Edges between two pixels would let the background through.
       if straight {
@@ -313,7 +347,8 @@ open class SKTileSet: NSObject, NSCopying {
       let turned = d.rotation != .rotation0 || d.flipVertically || d.flipHorizontally
       if turned {
         context.saveGState(); context.translateBy(x: box.midX, y: box.midY)
-        context.rotate(by: CGFloat(d.rotation.rawValue) * .pi / 2); context.scaleBy(x: d.flipHorizontally ? -1 : 1, y: d.flipVertically ? -1 : 1)
+        // First the turn, then the flips
+        context.scaleBy(x: d.flipHorizontally ? -1 : 1, y: d.flipVertically ? -1 : 1); context.rotate(by: CGFloat(d.rotation.rawValue) * .pi / 2)
         let across = d.rotation.rawValue & 1 == 1, w = across ? box.height : box.width, h = across ? box.width : box.height
         box = CGRect(x: -w / 2, y: -h / 2, width: w, height: h)
       }
@@ -329,8 +364,8 @@ open class SKTileSet: NSObject, NSCopying {
       let a = self.tile(at: CGPoint(x: seen.minX, y: seen.minY)), b = self.tile(at: CGPoint(x: seen.maxX, y: seen.maxY)), more = 2
       columns = columns.clamped(to: a.column - more..<max(b.column, a.column) + more + 1); rows = rows.clamped(to: a.row - more..<max(b.row, a.row) + more + 1)
     }
-    // Isometric tiles farther up lie behind the ones in front of them.
-    for r in tileSet.type == .grid ? Array(rows) : rows.reversed() { for c in columns { tile(c, r) } }
+    // Where pictures reach over their tiles, the lower left ones lie on top. In other layouts that changes from run to run at Apple.
+    for r in rows.reversed() { for c in tileSet.type == .grid ? Array(columns.reversed()) : Array(columns) { tile(c, r) } }
   }
   open var attributeValues: [String: SKAttributeValue] { get { attributes } set { attributes = newValue } }
   open func setValue(_ value: SKAttributeValue, forAttribute key: String) { attributes[key] = value }

@@ -56,7 +56,7 @@ open class SKRenderer: NSObject {
       UIGraphicsPushContext(context); defer { UIGraphicsPopContext() }
       let t = scene.toView(size)
       if scene.scaleMode == .aspectFit, scene.camera == nil { context.clip(to: scene.frame.applying(t)) }
-      Painter.paint(scene, context, t, scene.alpha, itself: false)
+      Lighting.begin(scene, t, size); Painter.paint(scene, context, t, scene.alpha, itself: false)
       context.flush(); return true
     }
     return drawn ? all : nil

@@ -130,6 +130,8 @@ open class SKShader: NSObject, NSCopying {
   private static let samplers: [(any MTLSamplerState)?] = [MTLSamplerMinMagFilter.linear, .nearest].map { filter in
     let d = MTLSamplerDescriptor(); d.minFilter = filter; d.magFilter = filter; return device?.makeSamplerState(descriptor: d)
   }
+  /// `gl_FragCoord` counts from the picture's top in a view and a renderer, but from below where a view makes a texture. Both measured.
+  static var below: CGFloat?
   private static let white = SKTexture(SKTexture.picture([255, 255, 255, 255], 1, 1), points: CGSize(width: 1, height: 1))
 
   /// The lines of a path, for shaders that ask how far along it a pixel is
@@ -142,11 +144,21 @@ open class SKShader: NSObject, NSCopying {
     }
   }
 
+  /// All that a picture depends on
+  struct Kept {
+    let state: any MTLRenderPipelineState, values: [SIMD4<Float>], pictures: [(any MTLTexture)?], sharp: [Bool], lines: [SIMD4<Float>], width: Int, height: Int
+    func same(_ b: Kept) -> Bool {
+      state === b.state && width == b.width && height == b.height && values == b.values && sharp == b.sharp && lines == b.lines && zip(pictures, b.pictures).allSatisfy { $0 === $1 }
+    }
+  }
+  private static func time(_ node: SKNode, _ text: ShaderText) -> Float { text.usesTime ? Float(node.scene?.elapsed ?? 0) : 0 }
+
   /// False if it can't be drawn this way. `mix` is the node's color with its alpha, which the shader decides about.
-  static func draw(_ shader: SKShader, _ node: SKNode, texture: SKTexture?, mix: SIMD4<Float>, in bounds: CGRect, _ context: CGContext, path: Path? = nil) -> Bool {
+  static func draw(_ shader: SKShader, _ node: SKNode, texture: SKTexture?, mix: SIMD4<Float>, in bounds: CGRect, _ context: CGContext, path: Path? = nil, width lineWidth: CGFloat = 0) -> Bool {
     let built = shader.ready()
     guard let state = built.state, let device, let queue, bounds.width > 0, bounds.height > 0 else { return false }
-    let m = context.ctm, across = hypot(m.a, m.b), up = hypot(m.c, m.d), box = CGRect(x: 0, y: 0, width: bounds.width * across, height: bounds.height * up)
+    // Contexts that only record, as a view's do, count in points. Others count in pixels, from the bottom.
+    let recording = context.width == 0, density = recording ? UIScreen.main.scale : 1, m = context.ctm.concatenating(CGAffineTransform(scaleX: density, y: density)), across = hypot(m.a, m.b), up = hypot(m.c, m.d), box = CGRect(x: 0, y: 0, width: bounds.width * across, height: bounds.height * up)
     guard box.width >= 0.01, box.height >= 0.01 else { return true }
     // Only what is seen, if the sides are straight. `part` is that, in units of the bounds.
     var part = CGRect(x: 0, y: 0, width: 1, height: 1), width = box.width, height = box.height
@@ -158,6 +170,27 @@ open class SKShader: NSObject, NSCopying {
       if all.contains(whole) { part = CGRect(x: left / all.width, y: low / all.height, width: whole.width / all.width, height: whole.height / all.height); width = whole.width; height = whole.height }
     }
     let coarse = max(shader.coarse, max(width, height) / 4096), w = max(1, Int((width / coarse).rounded())), h = max(1, Int((height / coarse).rounded()))
+    let now = time(node, built.text), picture = texture?.whole ?? texture, part0 = texture?.whole == nil ? CGRect(x: 0, y: 0, width: 1, height: 1) : texture!.part
+    let zero = CGPoint(x: bounds.minX, y: bounds.minY).applying(m), high = recording ? below.map { $0 * density } : CGFloat(context.height), flip: CGFloat = high == nil ? 1 : -1
+    var values: [SIMD4<Float>] = [
+      SIMD4(Float(m.a * bounds.width), Float(flip * m.b * bounds.width), Float(m.c * bounds.height), Float(flip * m.d * bounds.height)), SIMD4(Float(zero.x), Float(high.map { $0 - zero.y } ?? zero.y), Float(bounds.width), Float(bounds.height)),
+      mix, SIMD4(now, path?.length ?? 0, Float(built.text.usesPath ? path?.lines.count ?? 0 : 0), 0), SIMD4(Float(part.minX), Float(part.minY), Float(part.width), Float(part.height)),
+      SIMD4(Float(part0.minX), Float(part0.minY), Float(part0.width), Float(part0.height)), SIMD4(0, 0, Float(lineWidth), 0),
+    ]
+    for u in shader.uniforms {
+      let count = switch u.uniformType { case .none, .texture: 0; case .floatMatrix2: 2; case .floatMatrix3: 3; case .floatMatrix4: 4; default: 1 }
+      values += u.columns.prefix(count)
+    }
+    for a in shader.attributes { values.append(node.attributes[a.name]?.all ?? .zero) }
+    let pictures = ([picture] + shader.uniforms.filter { $0.uniformType == .texture }.map(\.textureValue)).map { ($0?.metal == nil ? white : $0!) }
+    // The same picture as in the last frame isn't worked out again.
+    let kept = Kept(state: state, values: values, pictures: pictures.map(\.metal), sharp: pictures.map { $0.filteringMode == .nearest }, lines: path?.lines ?? [], width: w, height: h)
+    func show(_ image: CGImage) {
+      context.setAlpha(1); context.interpolationQuality = coarse > 1 ? .default : .none
+      if abs(m.b) >= 1e-6 || abs(m.c) >= 1e-6 { context.interpolationQuality = .default }
+      context.draw(image, in: CGRect(x: bounds.minX + part.minX * bounds.width, y: bounds.minY + part.minY * bounds.height, width: part.width * bounds.width, height: part.height * bounds.height))
+    }
+    if let (old, image) = node.shaded[path == nil ? 0 : 1], old.same(kept) { show(image); return true }
     if target?.width != w || target?.height != h {
       let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: w, height: h, mipmapped: false); d.usage = [.renderTarget, .shaderRead]; target = device.makeTexture(descriptor: d)
     }
@@ -166,38 +199,23 @@ open class SKShader: NSObject, NSCopying {
     pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
     guard let e = buffer.makeRenderCommandEncoder(descriptor: pass) else { return false }
 
-    let zero = CGPoint(x: bounds.minX, y: bounds.minY).applying(m), time = Float(node.scene?.elapsed ?? 0)
-    var values: [SIMD4<Float>] = [
-      SIMD4(Float(m.a * bounds.width), Float(m.b * bounds.width), Float(m.c * bounds.height), Float(m.d * bounds.height)), SIMD4(Float(zero.x), Float(zero.y), Float(bounds.width), Float(bounds.height)),
-      mix, SIMD4(time, path?.length ?? 0, Float(built.text.usesPath ? path?.lines.count ?? 0 : 0), 0), SIMD4(Float(part.minX), Float(part.minY), Float(part.width), Float(part.height)),
-    ]
-    for u in shader.uniforms {
-      let count = switch u.uniformType { case .none, .texture: 0; case .floatMatrix2: 2; case .floatMatrix3: 3; case .floatMatrix4: 4; default: 1 }
-      values += u.columns.prefix(count)
-    }
-    for a in shader.attributes { values.append(node.attributes[a.name]?.all ?? .zero) }
     e.setRenderPipelineState(state)
     e.setVertexBytes(&values, length: values.count * 16, index: 0); e.setFragmentBytes(&values, length: values.count * 16, index: 0)
     var lines = [SIMD4<Float>.zero], starts: [Float] = [0]
     if let path, !path.lines.isEmpty { lines = path.lines.map { SIMD4($0.x - Float(bounds.minX), $0.y - Float(bounds.minY), $0.z - Float(bounds.minX), $0.w - Float(bounds.minY)) }; starts = path.starts }
     if let b = device.makeBuffer(bytes: lines, length: lines.count * 16), let c = device.makeBuffer(bytes: starts, length: starts.count * 4) { e.setFragmentBuffer(b, offset: 0, index: 1); e.setFragmentBuffer(c, offset: 0, index: 2) }
-    for (i, one) in ([texture] + shader.uniforms.filter { $0.uniformType == .texture }.map(\.textureValue)).enumerated() {
-      let one = one?.metal == nil ? white : one!
-      e.setFragmentTexture(one.metal, index: i); e.setFragmentSamplerState(samplers[one.filteringMode == .nearest ? 1 : 0], index: i)
-    }
+    for (i, one) in pictures.enumerated() { e.setFragmentTexture(one.metal, index: i); e.setFragmentSamplerState(samplers[one.filteringMode == .nearest ? 1 : 0], index: i) }
     e.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4); e.endEncoding()
     let start = DispatchTime.now().uptimeNanoseconds
     buffer.commit(); buffer.waitUntilCompleted()
     let took = Double(DispatchTime.now().uptimeNanoseconds - start) / 1e6, size = CGFloat(w * h)
-    if built.text.usesTime {
+    if built.text.usesTime || shader is Lighting.Shader {
       if took > 24, size > 20_000, shader.coarse < 4 { shader.coarse = min(shader.coarse * 1.5, 4) } else if took < 5, shader.coarse > 1 { shader.coarse = max(shader.coarse / 1.5, 1) }
     }
     var bytes = [UInt8](repeating: 0, count: w * h * 4)
     bytes.withUnsafeMutableBytes { target.getBytes($0.baseAddress!, bytesPerRow: w * 4, from: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0) }
     guard let image = SKTexture.picture(bytes, w, h) else { return false }
-    context.setAlpha(1); context.interpolationQuality = coarse > 1 ? .default : .none
-    if abs(m.b) >= 1e-6 || abs(m.c) >= 1e-6 { context.interpolationQuality = .default }
-    context.draw(image, in: CGRect(x: bounds.minX + part.minX * bounds.width, y: bounds.minY + part.minY * bounds.height, width: part.width * bounds.width, height: part.height * bounds.height))
+    if !built.text.usesTime { node.shaded[path == nil ? 0 : 1] = (kept, image) }; show(image)
     return true
   }
 }

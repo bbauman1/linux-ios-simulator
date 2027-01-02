@@ -8,8 +8,8 @@ struct ShaderText: Equatable {
   var source: String, values: [Value], pictures: [String]
 
   /// What SpriteKit itself hands over, in the first slots: where a pixel lies, the color, the time, the length of a path and the number of its lines, and which part is drawn.
-  static let first = 5
-  var usesPath: Bool { source.range(of: "\\bv_path_distance\\b", options: .regularExpression) != nil }
+  static let first = 7
+  var usesPath: Bool { source.range(of: "\\b(v_path_distance|v_tex_coord)\\b", options: .regularExpression) != nil }
   var usesTime: Bool { source.range(of: "\\bu_time\\b", options: .regularExpression) != nil }
 
   private static func replace(_ text: inout String, _ pattern: String, _ with: String) { text = text.replacingOccurrences(of: pattern, with: with, options: .regularExpression) }
@@ -130,7 +130,7 @@ struct ShaderText: Equatable {
     }
     return Self.before + """
     struct SKShaderProgram {
-      SKPicture u_texture; float u_time, u_path_length, v_path_distance; float2 v_tex_coord; float4 v_color_mix, gl_FragCoord, gl_FragColor;
+      SKPicture u_texture; float2 u_sprite_size; float u_time, u_path_length, v_path_distance; float2 v_tex_coord; float4 v_color_mix, gl_FragCoord, gl_FragColor;
     \(members)  float4 SKDefaultShading() { return texture2D(u_texture, v_tex_coord) * v_color_mix; }
     #line 1 "shader"
     \(translated)
@@ -139,14 +139,15 @@ struct ShaderText: Equatable {
     fragment float4 sk_pixel(SKCorner sk_in [[stage_in]], constant float4 *sk_values [[buffer(0)]], constant float4 *sk_lines [[buffer(1)]], constant float *sk_starts [[buffer(2)]],
                              texture2d<float> sk_texture0 [[texture(0)]], sampler sk_sampler0 [[sampler(0)]]\(arguments)) {
       SKShaderProgram p; float2 at = sk_values[4].xy + sk_in.place * sk_values[4].zw;
-      p.u_texture = {sk_texture0, sk_sampler0}; p.v_tex_coord = at; p.v_color_mix = sk_values[2]; p.u_time = sk_values[3].x; p.u_path_length = sk_values[3].y; p.v_path_distance = 0;
+      p.u_texture = {sk_texture0, sk_sampler0}; p.v_tex_coord = sk_values[5].xy + at * sk_values[5].zw; p.u_sprite_size = sk_values[6].xy /* Apple's is 0 too, whatever its documentation says */; p.v_color_mix = sk_values[2]; p.u_time = sk_values[3].x; p.u_path_length = sk_values[3].y; p.v_path_distance = 0;
       p.gl_FragCoord = float4(sk_values[0].xy * at.x + sk_values[0].zw * at.y + sk_values[1].xy, 0, 1); p.gl_FragColor = float4(0);
       int lines = int(sk_values[3].z);
       if (lines > 0) {
         float2 here = at * sk_values[1].zw; float best = 1e30;
         for (int i = 0; i < lines; i++) {
           float2 a = sk_lines[i].xy, d = sk_lines[i].zw - a; float l = dot(d, d), t = l > 0 ? saturate(dot(here - a, d) / l) : 0; float2 off = here - a - d * t;
-          if (dot(off, off) < best) { best = dot(off, off); p.v_path_distance = sk_starts[i] + t * sqrt(l); }
+          // Along a line the picture repeats with the line's width, and lies across it from right to left.
+          if (dot(off, off) < best) { best = dot(off, off); p.v_path_distance = sk_starts[i] + t * sqrt(l); p.v_tex_coord = float2(p.v_path_distance, (d.x * off.y - d.y * off.x) / max(sqrt(l), 1e-6)) / max(sk_values[6].z, 1e-3) + float2(0, 0.5); }
         }
       }
     \(fill)  p.sk_main();

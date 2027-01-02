@@ -294,6 +294,7 @@ open class SKTransition: NSObject, NSCopying {
       if scene.camera == nil { context.clip(to: scene.frame.applying(t)) }
       context.setFillColor(scene.backgroundColor.cgColor); context.fill(bounds)
     }
+    Lighting.begin(scene, t, bounds.size)
     if EffectPainter.wanted(scene) {
       context.saveGState(); context.concatenate(t); EffectPainter.draw(scene, context, alpha: scene.alpha, background: scene.backgroundColor); context.restoreGState()
     } else { Painter.paint(scene, context, t, scene.alpha, itself: false) }
@@ -346,7 +347,10 @@ open class SKTransition: NSObject, NSCopying {
     guard crop.width > 0, crop.height > 0 else { return nil }
     let image = UIGraphicsImageRenderer(size: crop.size).image { context in
       if let scene = node as? SKScene { context.cgContext.setFillColor(scene.backgroundColor.cgColor); context.cgContext.fill(CGRect(origin: .zero, size: crop.size)) }
-      Painter.paint(node, context.cgContext, CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: -crop.minX, ty: crop.maxY), itself: !(node is SKScene))
+      let place = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: -crop.minX, ty: crop.maxY)
+      if let scene = node as? SKScene { Lighting.begin(scene, place, crop.size) }
+      ShaderPainter.below = crop.height; defer { ShaderPainter.below = nil }
+      Painter.paint(node, context.cgContext, place, itself: !(node is SKScene))
     }
     return SKTexture(image: image)
   }

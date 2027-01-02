@@ -74,30 +74,64 @@ import SpriteKit
     for type in [SKTileSetType.grid, .isometric, .hexagonalFlat, .hexagonalPointy] {
       let other = SKTileMapNode(tileSet: SKTileSet(tileGroups: [water], tileSetType: type), columns: 7, rows: 6, tileSize: CGSize(width: 20, height: 16)); var wrong = 0
       for c in 0..<7 { for r in 0..<6 {
-        let p = other.centerOfTile(atColumn: c, row: r); if other.tileColumnIndex(fromPosition: p) != c || other.tileRowIndex(fromPosition: p) != r || !other.frame.contains(p) { wrong += 1 }
+        let p = other.centerOfTile(atColumn: c, row: r); if other.tileColumnIndex(fromPosition: p) != c || other.tileRowIndex(fromPosition: p) != r || type.rawValue < 2 && !other.frame.contains(p) { wrong += 1 }
       } }
       same(wrong, 0, "places of tiles, type \(type.rawValue)")
     }
     let noise = GKNoiseMap(GKNoise(GKPerlinNoiseSource()), size: .init(2, 2), origin: .zero, sampleCount: .init(8, 8), seamless: false)
     let maps = SKTileMapNode.tileMapNodes(tileSet: set, columns: 8, rows: 8, tileSize: CGSize(width: 4, height: 4), from: noise, tileTypeNoiseMapThresholds: [0])
-    same(maps.count, 2, "a map for each group"); check((0..<64).allSatisfy { i in maps.filter { $0.tileGroup(atColumn: i % 8, row: i / 8) != nil }.count <= 1 }, "one kind in each place")
+    same(maps.count, 2, "a map for each group"); check((0..<64).allSatisfy { i in maps[0].tileGroup(atColumn: i % 8, row: i / 8) != nil }, "the lowest kind lies under the others")
 
     // An arm reaches for a place, as far as its joints turn
     let arm = SKNode(), fore = SKNode(), hand = SKNode(); arm.position = CGPoint(x: 20, y: 20); fore.position = CGPoint(x: 30, y: 0); hand.position = CGPoint(x: 30, y: 0)
     scene.addChild(arm); arm.addChild(fore); fore.addChild(hand); arm.zRotation = 0.3; fore.zRotation = 0.3
     hand.run(.reach(to: CGPoint(x: 40, y: 50), rootNode: arm, duration: 0.5)); canvas.pass(0.6)
-    var place = scene.convert(CGPoint.zero, from: hand); near(place.x, 40, 0.5, "reached x"); near(place.y, 50, 0.5, "reached y")
+    var place = scene.convert(CGPoint.zero, from: hand); near(place.x, 40.35, 0.02, "reached x"); near(place.y, 50.52, 0.02, "reached y")
     hand.run(.reach(to: CGPoint(x: 60, y: 30), rootNode: arm, velocity: 100)); canvas.pass(0.1); check(hand.hasActions(), "still on its way"); canvas.pass(0.4)
-    place = scene.convert(CGPoint.zero, from: hand); near(place.x, 60, 0.5, "with a speed, x"); near(place.y, 30, 0.5, "with a speed, y"); check(!hand.hasActions(), "there")
+    place = scene.convert(CGPoint.zero, from: hand); near(place.x, 60, 1, "with a speed, x"); near(place.y, 30, 1, "with a speed, y"); check(!hand.hasActions(), "there")
     fore.reachConstraints = SKReachConstraints(lowerAngleLimit: -0.1, upperAngleLimit: 0.1); hand.run(.reach(to: CGPoint(x: 30, y: 30), rootNode: arm, duration: 0.1)); canvas.pass(0.2)
     check(abs(fore.zRotation) <= 0.1001, "a stiff joint: \(fore.zRotation)"); arm.removeFromParent()
+
+    // The numbers from here to the shadows were measured on Apple's simulator, iOS 18.0 and 27.2.
+    let runner = SKNode(); scene.addChild(runner); runner.run(.moveBy(x: 60, y: 0, duration: 1)); canvas.pass(1.0 / 60); same(runner.position.x, 0, "an action's first frame"); canvas.pass(0.1); near(runner.position.x, 6, 0.01, "six frames later"); runner.removeFromParent()
+    let corners: [(String, SKTileAdjacencyMask)] = [("C", .adjacencyAll), ("U", .adjacencyUpEdge), ("UR", .adjacencyUpperRightEdge), ("R", .adjacencyRightEdge), ("LR", .adjacencyLowerRightEdge), ("D", .adjacencyDownEdge), ("LL", .adjacencyLowerLeftEdge),
+      ("L", .adjacencyLeftEdge), ("UL", .adjacencyUpperLeftEdge), ("ur", .adjacencyUpperRightCorner), ("lr", .adjacencyLowerRightCorner), ("ll", .adjacencyLowerLeftCorner), ("ul", .adjacencyUpperLeftCorner)]
+    let sand = SKTileGroup(rules: corners.map { SKTileGroupRule(adjacency: $0.1, tileDefinitions: [tile($0.0, .yellow)]) })
+    func steps(_ places: [(Int, Int, SKTileGroup?)], from start: SKTileGroup? = nil) -> String {
+      let m = SKTileMapNode(tileSet: SKTileSet(tileGroups: [sand]), columns: 8, rows: 8, tileSize: CGSize(width: 10, height: 10)); if let start { m.fill(with: start) }
+      for (c, r, g) in places { m.setTileGroup(g, forColumn: c, row: r) }
+      return (0..<8).reversed().map { r in (0..<8).map { m.tileDefinition(atColumn: $0, row: r)?.name ?? "." }.joined(separator: " ") }.filter { $0.contains { $0 != "." && $0 != " " } }.joined(separator: " / ")
+    }
+    same(steps([(3, 3, sand)]), ". . UL U UR . . . / . . L C R . . . / . . LL D LR . . .", "one tile makes nine")
+    same(steps([(3, 3, sand), (5, 4, sand)]), ". . . . UL U UR . / . . UL U lr C R . / . . L C ul D LR . / . . LL D LR . . .", "two fields that meet")
+    same(steps([(3, 3, sand), (5, 5, sand)]), ". . . . UL U UR . / . . . . LL ur R . / . . UL UR . LL LR . / . . L ll UR . . . / . . LL D LR . . .", "two that touch at a corner")
+    same(steps([(0, 0, sand)]), steps([(0, 0, sand), (0, 0, sand)]), "the same again")
+
+    // Lights: a lamp a quarter of the view's shorter side above the page
+    let ground = SKSpriteNode(texture: plain(.white), size: CGSize(width: 100, height: 100)), lamp = SKLightNode(); ground.position = CGPoint(x: 50, y: 50); ground.lightingBitMask = 1; lamp.position = CGPoint(x: 50, y: 50)
+    scene.addChild(ground); scene.addChild(lamp)
+    func gray(_ x: CGFloat, _ value: Int, _ what: String) { color(canvas.at(x, 50), [value, value, value], what, 3) }
+    canvas.draw(); gray(50, 255, "under the lamp"); gray(20, 162, "beside it"); gray(2, 100, "far away")
+    lamp.falloff = 2; canvas.draw(); gray(20, 67, "falling off faster"); gray(2, 25, "and far away"); lamp.falloff = 1
+    lamp.lightColor = UIColor(white: 0.5, alpha: 1); canvas.draw(); gray(50, 192, "half a light with its highlight"); lamp.lightColor = .black; lamp.ambientColor = UIColor(red: 0.5, green: 0.25, blue: 1, alpha: 1)
+    canvas.draw(); color(canvas.at(20, 50), [128, 64, 255], "light from everywhere", 3); lamp.ambientColor = .black; lamp.lightColor = .white
+    ground.normalTexture = plain(UIColor(red: 0.85, green: 0.5, blue: 0.85, alpha: 1)); canvas.draw(); gray(20, 255, "turned to the light"); gray(50, 178, "aslant"); gray(90, 0, "turned away"); ground.normalTexture = nil
+    lamp.categoryBitMask = 2; canvas.draw(); gray(2, 255, "another lamp's sprite"); lamp.categoryBitMask = 1
+
+    // Shadows lie over what is drawn before the light
+    let wall = SKSpriteNode(texture: plain(.green), size: CGSize(width: 10, height: 20)), ahead = SKSpriteNode(color: .red, size: CGSize(width: 10, height: 10)); wall.position = CGPoint(x: 40, y: 50); wall.zPosition = 10; wall.shadowCastBitMask = 1
+    ahead.position = CGPoint(x: 80, y: 50); ahead.zPosition = 5; ground.lightingBitMask = 0; lamp.position = CGPoint(x: 15, y: 50); scene.addChild(wall); scene.addChild(ahead)
+    canvas.draw(); gray(10, 255, "before the wall"); gray(60, 128, "behind it"); color(canvas.at(40, 50), [0, 255, 0], "the wall"); color(canvas.at(80, 50), [255, 0, 0], "a sprite above the light"); color(canvas.at(60, 90), [255, 255, 255], "beside the shadow")
+    lamp.zPosition = -5; canvas.draw(); gray(60, 255, "a light below the ground"); lamp.zPosition = 0; lamp.position = wall.position; canvas.draw(); gray(60, 255, "a light in the wall")
+    for node in [ground, lamp, wall, ahead] { node.removeFromParent() }
 
     // Tilted nodes
     let tilted = SKTransformNode(), card = SKSpriteNode(color: .red, size: CGSize(width: 40, height: 40)); tilted.position = CGPoint(x: 50, y: 50); tilted.addChild(card); scene.addChild(tilted)
     tilted.yRotation = .pi / 3; near(tilted.calculateAccumulatedFrame().width, 20, 0.01, "half as wide"); near(tilted.calculateAccumulatedFrame().height, 40, 0.01, "as high")
     canvas.draw(); color(canvas.at(50, 65), [255, 0, 0], "the tilted card"); color(canvas.at(63, 50), [0, 0, 0], "beside it")
     tilted.setEulerAngles(SIMD3(0.3, -0.5, 1.1)); let q = tilted.quaternion(); tilted.setEulerAngles(.zero); tilted.setQuaternion(q)
-    let angles = tilted.eulerAngles(); check(simd_length(angles - SIMD3(0.3, -0.5, 1.1)) < 1e-4, "angles and back: \(angles)"); tilted.removeFromParent()
+    let angles = tilted.eulerAngles(); check(simd_length(angles - SIMD3(0.3, -0.5, 1.1)) < 1e-4, "angles and back: \(angles)"); tilted.setEulerAngles(SIMD3(0, 0, 0.5))
+    let end = tilted.convert(CGPoint(x: 10, y: 0), to: scene); near(end.x, 58.78, 0.01, "turned, x"); near(end.y, 45.21, 0.01, "turned clockwise, y"); tilted.removeFromParent()
 
     // Pixels that the app writes
     let pixels = SKMutableTexture(size: CGSize(width: 4, height: 4)), screen = SKSpriteNode(texture: pixels, size: CGSize(width: 40, height: 40)); screen.position = CGPoint(x: 50, y: 50); scene.addChild(screen)

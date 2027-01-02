@@ -57,6 +57,11 @@ import UIKit
       let c = rgba(color), f = texture == nil ? 1 : Float(min(max(colorBlendFactor, 0), 1)), all = SIMD4<Float>(repeating: 1 - f) + SIMD4<Float>(c) * f
       if ShaderPainter.draw(shader, self, texture: texture, mix: SIMD4(all.x * all.w, all.y * all.w, all.z * all.w, all.w) * Float(alpha), in: bounds, context) { return }
     }
+    let lamps = Lighting.lamps(lightingBitMask)
+    if !lamps.isEmpty {
+      let c = rgba(color), f = texture == nil ? 1 : Float(min(max(colorBlendFactor, 0), 1)), all = SIMD4<Float>(repeating: 1 - f) + SIMD4<Float>(c) * f
+      if Lighting.draw(self, lamps, texture: texture, normals: normalTexture, mix: SIMD4(all.x * all.w, all.y * all.w, all.z * all.w, all.w) * Float(alpha), in: bounds, context) { return }
+    }
     guard let texture else {
       context.setAlpha(alpha); context.setFillColor(color.cgColor); context.fill(bounds)
       return
@@ -147,7 +152,7 @@ import UIKit
     func shaded(_ shader: SKShader, _ texture: SKTexture?, _ color: UIColor, _ box: CGRect, _ track: ShaderPainter.Path? = nil) -> Bool {
       context.saveGState(); defer { context.restoreGState() }
       context.addPath(path); if track != nil { context.replacePathWithStrokedPath() }; context.clip()
-      return ShaderPainter.draw(shader, self, texture: texture, mix: premultiplied(color), in: box, context, path: track)
+      return ShaderPainter.draw(shader, self, texture: texture, mix: premultiplied(color), in: box, context, path: track, width: track == nil ? 0 : lineWidth)
     }
     if let fillShader, shaded(fillShader, fillTexture, fillColor, path.boundingBoxOfPath) {
     } else if let image = fillTexture?.tinted(SIMD3(rgba(fillColor).x, rgba(fillColor).y, rgba(fillColor).z)) {
@@ -238,10 +243,4 @@ import UIKit
     }
     context.draw(image, in: contentBounds)
   }
-}
-
-/// Kept, but it lights nothing.
-@preconcurrency @MainActor open class SKLightNode: SKNode {
-  open var isEnabled = true, lightColor = UIColor.white, ambientColor = UIColor.black, shadowColor = UIColor(white: 0, alpha: 0.5), falloff: CGFloat = 1, categoryBitMask: UInt32 = 1
-  override func blank() -> SKNode { SKLightNode() }
 }
