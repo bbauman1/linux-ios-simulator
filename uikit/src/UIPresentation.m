@@ -1050,6 +1050,8 @@ static __weak UIViewController *SIMWaited;
   else if (p.simTime) [UIView animateWithDuration:time delay:0 usingSpringWithDamping:1 initialSpringVelocity:0 options:0 animations:show completion:end];
   else [UIView animateWithDuration:time animations:show completion:end];
 }
+- (void)presentModalViewController:(UIViewController *)c animated:(BOOL)a { [self presentViewController:c animated:a completion:nil]; }
+- (void)dismissModalViewControllerAnimated:(BOOL)a { [self dismissViewControllerAnimated:a completion:nil]; }
 - (void)dismissViewControllerAnimated:(BOOL)a completion:(void (^)(void))done {
   // Whoever presents something dismisses that; otherwise ask to be dismissed.
   UIViewController *root = self.simRoot;
