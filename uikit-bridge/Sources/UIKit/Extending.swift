@@ -71,6 +71,8 @@ public func _simLayerValue<T>(_ layer: CALayer, _ key: String) -> T {
     }
 }
 public func _simSetLayerValue<T>(_ layer: CALayer, _ value: T, _ key: String) {
+    // A copy of what shows right now has no actions. Lottie asks for that copy in `action(forKey:)`.
+    if layer.model() != layer { layer.setValue(value, forKey: key); return }
     let action = CATransaction.disableActions() ? nil : layer.action(forKey: key)
     layer.setValue(value, forKey: key)
     action?.run(forKey: key, object: layer, arguments: nil)

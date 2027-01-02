@@ -679,13 +679,17 @@ static id OwnInit(CALayer *l) {
 - (instancetype)initWithCoder:(NSCoder *)coder { return OwnInit(self); }
 - (void)encodeWithCoder:(NSCoder *)coder {}
 + (BOOL)supportsSecureCoding { return YES; }
+static __unsafe_unretained CALayer *gShown;  // the one that -presentationLayer copies
 - (instancetype)initWithLayer:(id)other {
-  if ((self = OwnInit(self)) && [other isKindOfClass:[CALayer class]]) _extra = [((CALayer *)other)->_extra mutableCopy];
+  if ((self = OwnInit(self)) && other == gShown) { _model = other; gShown = nil; }  // what the app's own init sets is no change
+  if (self && [other isKindOfClass:[CALayer class]]) _extra = [((CALayer *)other)->_extra mutableCopy];
   return self;
 }
 - (instancetype)presentationLayer {
   if (_model) return self;
+  gShown = self;
   CALayer *copy = [[[self class] alloc] initWithLayer:self];
+  gShown = nil;
   double v[64], now = SIMNow();
   for (int p = 0; p < SR_LAYER_PROPERTY_COUNT; p++) {
     if (p == SR_SPEED || p == SR_TIME_OFFSET || p == SR_BEGIN_TIME) continue;

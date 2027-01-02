@@ -16,6 +16,19 @@ final class Counter: CALayer {
     override class func needsDisplay(forKey key: String) -> Bool { key == "frameNumber" || super.needsDisplay(forKey: key) }
     override func display() { Counter.drawn += 1 }
 }
+// As Lottie draws on the main thread: a copy takes the value over, and an action starts at what shows.
+final class Player: CALayer {
+    static var asked = 0
+    @NSManaged var currentFrame: CGFloat
+    override init() { super.init() }
+    override init(layer: Any) { super.init(layer: layer); currentFrame = (layer as! Player).currentFrame }
+    required init?(coder: NSCoder) { nil }
+    override func action(forKey event: String) -> CAAction? {
+        guard event == "currentFrame" else { return super.action(forKey: event) }
+        Player.asked += 1
+        let move = CABasicAnimation(keyPath: event); move.fromValue = presentation()?.currentFrame; return move
+    }
+}
 // As Lottie follows its animations.
 final class Follower: CALayer {
     @objc private var animationProgress: CGFloat = 0
@@ -59,6 +72,8 @@ func name<T: UIView>(_: T.Type) -> String { T.description() }
         let follower = Follower()
         follower.start()
         check(abs(follower.shown - 0.25) < 0.001, "a layer's own property in its animation: \(follower.shown)")
+        let player = Player(); player.currentFrame = 4
+        check(player.presentation()?.currentFrame == 4 && Player.asked == 1, "a copy that sets a value asks for no action: \(Player.asked)")
         let move = CABasicAnimation(keyPath: "frameNumber")
         move.fromValue = 0; move.toValue = 10; move.duration = 1; move.timeOffset = 0.3; move.speed = 0
         layer.add(move, forKey: "move")

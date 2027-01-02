@@ -230,6 +230,12 @@ final class StandInTests: XCTestCase {
         XCTAssertEqual(library.files["include/module.modulemap"], "module Codec {\n  umbrella \"Codec\"\n  exclude header \"Codec/d3d.h\"\n  export *\n  module * { export * }\n}\n")
     }
 
+    func testHeadersOfFrameworksWithoutOne() {
+        XCTAssertEqual(StandIn.withoutMissingFrameworks("#pragma once\n#include <stdint.h>\n#include <VideoToolbox/VideoToolbox.h>\nint decode(void);\n"),
+                       "#if __has_include(<VideoToolbox/VideoToolbox.h>)\n#pragma once\n#include <stdint.h>\n#include <VideoToolbox/VideoToolbox.h>\nint decode(void);\n\n#endif\n")
+        for same in ["#include <stdint.h>\n", "#include <UIKit/UIKit.h>\n@interface Kit : UIView\n@end\n"] { XCTAssertEqual(StandIn.withoutMissingFrameworks(same), same) }
+    }
+
     /// WebRTC writes its headers like this.
     func testNamesThroughMacros() {
         let found = StandIn.objectiveC(in: "@interface KIT_TYPE (Server) : KIT_TYPE(Base) <KIT_TYPE(Shared)>\n@end\n@interface KIT (More)\n@end\nKIT_EXTERN NSString* const KitName;")

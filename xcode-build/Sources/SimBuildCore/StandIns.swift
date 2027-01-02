@@ -75,11 +75,17 @@ public struct StandIn {
     }
     /// A header's text as it is copied
     private func adapted(_ original: String) -> String {
-        let text = MetalNames.removed(from: original)
+        let text = Self.withoutMissingFrameworks(MetalNames.removed(from: original))
         guard needsKernel else { return text }
         // Threads are numbers on Linux, and can't be nil.
         return text.replacing(#/\bpthread_t\s+(?:_Nonnull|_Nullable)\b/#, with: "pthread_t")
             .replacing(#/(?m)^\s*#\s*(?:include|import)\s*<(?:(?:mach|CoreFoundation)/[^>\n]+|sys/syslimits\.h)>/#, with: "#include \"\(module)-Kernel.h\"")
+    }
+    /// A C header that needs a framework counts as empty where that framework has no header. FFmpeg has two such for VideoToolbox.
+    static func withoutMissingFrameworks(_ text: String) -> String {
+        let found = Set(text.matches(of: #/(?m)^[ \t]*#[ \t]*include[ \t]*<([A-Z]\w*/\w+\.h)>/#).map { String($0.1) })
+        guard !found.isEmpty, !text.contains("@interface"), !text.contains("@protocol") else { return text }
+        return "#if " + found.sorted().map { "__has_include(<\($0)>)" }.joined(separator: " && ") + "\n" + text + "\n#endif\n"
     }
     /// The names of Mach's threads and ports, for functions that nobody calls
     private static let kernelNames = """
