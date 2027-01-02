@@ -197,6 +197,21 @@ static char kGrows;
 - (void)setBarContainerBehavior:(UIBarContainerBehavior)b { objc_setAssociatedObject(self, @selector(barContainerBehavior), @(b), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 @end
 
+#pragma mark Identifiers
+// The methods are NSObject's. These make the classes say at run time that they have them, for `as? UIAccessibilityIdentification`.
+@implementation UIView (UIAccessibilityIdentification)
+@end
+@implementation UIBarItem (UIAccessibilityIdentification)
+@end
+@implementation UIAlertAction (UIAccessibilityIdentification)
+@end
+@implementation UIMenuElement (UIAccessibilityIdentification)
+@end
+@implementation UIAccessibilityElement (UIAccessibilityIdentification)
+@end
+@implementation UIImage (UIAccessibilityIdentification)
+@end
+
 @implementation UITextInputContext
 + (instancetype)currentInputContext { return [UIApplication.sharedApplication.simFirstResponder conformsToProtocol:@protocol(UIKeyInput)] ? [self new] : nil; }
 @end

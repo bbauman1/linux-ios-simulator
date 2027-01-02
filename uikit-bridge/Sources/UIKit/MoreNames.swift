@@ -392,6 +392,17 @@ private struct PointerStyle { weak var button: UIButton?; var style: UIButton.Po
 // Reading it can wait for another app, so apps do that on threads of their own.
 extension UIPasteboard: @unchecked Sendable {}
 
+extension UIControl {
+  /// With a target and its selector as a pair, as Apple's Swift interface has it.
+  public func enumerateEventHandlers(_ iterator: (UIAction?, (Any?, Selector)?, UIControl.Event, inout Bool) -> Void) {
+    enumerateEventHandlers { (action: UIAction?, target: Any?, selector: Selector?, event: UIControl.Event, stop: UnsafeMutablePointer<ObjCBool>) in
+      var ends = false; iterator(action, selector.map { (target, $0) }, event, &ends); if ends { stop.pointee = true }
+    }
+  }
+}
+
+extension UIButton { public typealias ConfigurationUpdateHandler = (UIButton) -> Void }
+
 extension UISceneSessionActivationRequest {
     public convenience init(role: UISceneSession.Role = .windowApplication, userActivity: NSUserActivity? = nil, options: UIScene.ActivationRequestOptions?) {
         self.init(role: role); self.userActivity = userActivity; self.options = options

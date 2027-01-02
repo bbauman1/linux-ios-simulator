@@ -312,6 +312,10 @@ func glob(_ pattern: String, matches value: String) -> Bool {
 /// Splits like a shell: whitespace separates words, quotes and backslashes group them. Spaces
 /// inside `$(...)` do not split.
 public func splitWords(_ text: String) -> [String] {
+    // Most lists are plain words, and looking at every character of them as Unicode is slow.
+    if text.utf8.allSatisfy({ $0 < 0x80 && $0 != UInt8(ascii: "\\") && $0 != UInt8(ascii: "\"") && $0 != UInt8(ascii: "'") && $0 != UInt8(ascii: "$") }) {
+        return text.utf8.split { $0 == 0x20 || (0x09...0x0D).contains($0) }.map { String(Substring($0)) }
+    }
     var words: [String] = []
     var word = ""
     var inWord = false

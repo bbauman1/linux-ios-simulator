@@ -57,7 +57,9 @@ import UIKit
     guard let image = texture.tinted(SIMD3(1, 1, 1) * (1 - f) + SIMD3(c.x, c.y, c.z) * f) else { return missing(context, bounds) }
     context.setAlpha(alpha * CGFloat(1 - f + c.w * f))
     context.interpolationQuality = texture.filteringMode == .nearest ? .none : .default
-    guard centerRect != CGRect(x: 0, y: 0, width: 1, height: 1) else { return context.draw(image, in: bounds) }
+    // One that leaves the texture has no corners to keep. Apple doesn't document that case, so stretching it all is a guess, but games do it.
+    let unit = CGRect(x: 0, y: 0, width: 1, height: 1)
+    guard centerRect != unit, unit.contains(centerRect) else { return context.draw(image, in: bounds) }
     // Corners keep their size, and only what lies between them stretches.
     let w = CGFloat(image.width), h = CGFloat(image.height), points = texture.size(), r = centerRect
     let sourceX = [0, r.minX, r.maxX, 1], sourceY = [0, r.minY, r.maxY, 1]

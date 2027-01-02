@@ -234,11 +234,17 @@ open class SCNGeometry: NSObject, NSCopying {
   open var elements: [SCNGeometryElement] { given?.elements ?? mesh.parts.map { SCNGeometryElement(indices: $0.faces, primitiveType: .triangles) } }
   open var elementCount: Int { given?.elements.count ?? mesh.parts.count }
   open func element(at index: Int) -> SCNGeometryElement { elements[index] }
-  open var boundingBox: (min: SCNVector3, max: SCNVector3) { get { (SCNVector3(mesh.box.min), SCNVector3(mesh.box.max)) } set { _ = newValue } }
-  open var boundingSphere: (center: SCNVector3, radius: Float) { let b = mesh.box; return (SCNVector3((b.min + b.max) / 2), simd_length(b.max - b.min) / 2) }
+  /// The box an app gives instead of the shape's own.
+  var ownBox: (min: SIMD3<Float>, max: SIMD3<Float>)?
+  var box: (min: SIMD3<Float>, max: SIMD3<Float>)? { ownBox ?? (mesh.points.isEmpty ? nil : mesh.box) }
+  open var boundingBox: (min: SCNVector3, max: SCNVector3) {
+    get { let b = box ?? (.zero, .zero); return (SCNVector3(b.min), SCNVector3(b.max)) }
+    set { ownBox = (SIMD3(newValue.min), SIMD3(newValue.max)); Changes.note() }
+  }
+  open var boundingSphere: (center: SCNVector3, radius: Float) { let b = box ?? (.zero, .zero); return (SCNVector3((b.min + b.max) / 2), simd_length(b.max - b.min) / 2) }
   open func copy(with zone: NSZone? = nil) -> Any { duplicate() }
   func duplicate() -> SCNGeometry { SCNGeometry(sources: sources, elements: elements).taking(self) }
-  func taking(_ other: SCNGeometry) -> Self { (shaderModifiers, extra) = (other.shaderModifiers, other.extra); (name, materials, subdivisionLevel, levelsOfDetail) = (other.name, other.materials, other.subdivisionLevel, other.levelsOfDetail); return self }
+  func taking(_ other: SCNGeometry) -> Self { ownBox = other.ownBox; (shaderModifiers, extra) = (other.shaderModifiers, other.extra); (name, materials, subdivisionLevel, levelsOfDetail) = (other.name, other.materials, other.subdivisionLevel, other.levelsOfDetail); return self }
   /*override*/ open func setValue(_ value: Any?, forKey key: String) { extra[key] = value; Changes.note() }
   /*override*/ open func value(forKey key: String) -> Any? { extra[key] }
   private var extra: [String: Any] = [:]

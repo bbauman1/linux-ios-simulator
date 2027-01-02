@@ -392,7 +392,9 @@ const float kGlassBlends[kGlassBlendCount][5] = {
     // Gray text on them, for label colors that are 60, 30 and 18 (dark 16) percent opaque. Within 5 levels.
     {0, -0.144f, -0.061f, -0.865f, 1}, {0, 0.024f, -0.881f, -0.907f, 1}, {0, -1.605f, 0.033f, -2.323f, 1}, {0, -0.761f, -0.917f, -1.721f, 1},
     {0, 0.017f, -0.046f, -0.823f, 1}, {0, -0.628f, -1.029f, -1.690f, 1}, {0, -2.235f, 0.080f, -3.009f, 1}, {0, -2.200f, -0.975f, -3.199f, 1},
-    {0, -2.140f, 0.059f, -2.911f, 1}, {0, -2.393f, -1.103f, -3.476f, 1}};
+    {0, -2.140f, 0.059f, -2.911f, 1}, {0, -2.393f, -1.103f, -3.476f, 1},
+    // On thin material, page texts-on-other-materials. Within 3 levels.
+    {0, -0.142f, -0.040f, -0.839f, 1}, {0, 0.027f, -0.875f, -0.876f, 1}, {0, 0.026f, -0.033f, -0.800f, 1}, {0, -0.603f, -1.022f, -1.631f, 1}};
 static const std::array<sk_sp<SkBlender>, kGlassBlendCount> &glass_blenders() {
     static const auto all = [] {
         auto [effect, error] = SkRuntimeEffect::MakeForBlender(SkString(
@@ -706,7 +708,7 @@ SkSamplingOptions ready_to_scale(const SkImage *image, const SkRect &d, const Sk
 
 // A large gradient that stays as it is from frame to frame, such as the one behind a page, is kept as pixels.
 bool is_large_gradient(const SkPaint &paint, const SkRect &pixels) {
-    return paint.getShader() && pixels.width() * pixels.height() >= 4e5f && paint.asBlendMode() == SkBlendMode::kSrcOver && paint.getAlpha() == 255 &&
+    return paint.getShader() && pixels.width() * pixels.height() >= 15000 && paint.asBlendMode() == SkBlendMode::kSrcOver && paint.getAlpha() == 255 &&
            paint.getStyle() == SkPaint::kFill_Style && !paint.getMaskFilter() && !paint.getImageFilter() && !paint.getColorFilter() && !paint.getPathEffect() &&
            as_SB(paint.getShader())->asGradient() != SkShaderBase::GradientType::kNone;
 }
@@ -719,7 +721,7 @@ bool draw_kept_gradient(SkCanvas *canvas, const SkRect &r, const SkPaint &paint,
     if (!m.isScaleTranslate() || !is_large_gradient(paint, d)) return false;
     SkIRect want = canvas->getDeviceClipBounds(), whole;
     d.roundIn(&whole);
-    if (!want.intersect(screen) || !want.intersect(whole) || (int64_t)want.width() * want.height() < 400000) return false;
+    if (!want.intersect(screen) || !want.intersect(whole) || (int64_t)want.width() * want.height() < 15000) return false;
 
     // What it looks like, but for whole pixels that it has moved by.
     SkShaderBase::GradientInfo info;
@@ -731,9 +733,11 @@ bool draw_kept_gradient(SkCanvas *canvas, const SkRect &r, const SkPaint &paint,
     as_SB(paint.getShader())->asGradient(&info, &local);
     for (const SkColor4f &c : colors) key.insert(key.end(), {c.fR, c.fG, c.fB, c.fA});
     const SkMatrix place = SkMatrix::Concat(m, local);
-    const int x = (int)std::floor(place.getTranslateX()), y = (int)std::floor(place.getTranslateY());
+    // What is on its way comes with small errors, such as 809.00006.
+    const float left = std::round(place.getTranslateX() * 64) / 64, top = std::round(place.getTranslateY() * 64) / 64;
+    const int x = (int)std::floor(left), y = (int)std::floor(top);
     key.insert(key.end(), {(float)type, (float)info.fTileMode, (float)info.fPremulInterp, place.getScaleX(), place.getSkewX(), place.getSkewY(), place.getScaleY(),
-                           place.getTranslateX() - (float)x, place.getTranslateY() - (float)y});
+                           left - (float)x, top - (float)y});
     const bool two = type == SkShaderBase::GradientType::kConical;
     key.insert(key.end(), {info.fPoint[0].fX, info.fPoint[0].fY});
     if (type != SkShaderBase::GradientType::kRadial) key.insert(key.end(), {info.fPoint[1].fX, info.fPoint[1].fY});
@@ -742,13 +746,15 @@ bool draw_kept_gradient(SkCanvas *canvas, const SkRect &r, const SkPaint &paint,
 
     const uint64_t now = frames_begun();
     sk_sp<SkImage> pixels;
+    // All of it, unless it is much larger than the screen, as the rest may scroll into sight.
+    const SkIRect full = (int64_t)whole.width() * whole.height() <= 4000000 ? whole : want;
     SkIRect area = want.makeOffset(-x, -y);
     {
         std::lock_guard<std::mutex> hold(lock);
         auto e = std::find_if(all.begin(), all.end(), [&](const Kept &k) { return k.key == key; });
         if (e == all.end()) {
             all.push_front({std::move(key), area, nullptr, now, 0});
-            if (all.size() > 16) all.pop_back();
+            if (all.size() > 64) all.pop_back();
             return false;  // it may well be another one in the next frame
         }
         all.splice(all.begin(), all, e);
@@ -756,6 +762,7 @@ bool draw_kept_gradient(SkCanvas *canvas, const SkRect &r, const SkPaint &paint,
         e->seen = now;
         if (!e->pixels || !e->area.contains(area)) {
             if (!again || (int64_t)area.width() * area.height() > 8000000) return false;
+            area = full.makeOffset(-x, -y);
             auto surface = SkSurfaces::Raster(rgba_info(area.width(), area.height()));
             SkPixmap to;
             if (!surface || !surface->peekPixels(&to)) return false;
@@ -765,7 +772,7 @@ bool draw_kept_gradient(SkCanvas *canvas, const SkRect &r, const SkPaint &paint,
                 if (!to.extractSubset(&band, SkIRect::MakeXYWH(0, i * rows, area.width(), std::min(rows, area.height() - i * rows)))) return;
                 auto s = SkSurfaces::WrapPixels(band);
                 SkCanvas *c = s->getCanvas();
-                c->translate((float)-want.left(), (float)(-want.top() - i * rows));
+                c->translate((float)-full.left(), (float)(-full.top() - i * rows));
                 c->concat(m);
                 SkPaint p;
                 p.setShader(paint.refShader());

@@ -84,23 +84,8 @@ nonisolated(unsafe) public let kCFFTPStatusCodeKey: CFString = "kCFFTPStatusCode
 @_disfavoredOverload nonisolated(unsafe) public let kCFErrorDomainCFNetwork: CFString = "kCFErrorDomainCFNetwork"
 nonisolated(unsafe) public let kCFErrorDomainWinSock: CFString = "kCFErrorDomainWinSock"
 public func CFHostGetTypeID() -> CFTypeID { _cfTypeID(of: CFHost.self) }
-public func CFNetworkCopyProxiesForURL(_ a: CFURL, _ b: CFDictionary) -> Unmanaged<CFArray> { _idle(); return .passRetained(NSArray()) }
 public func CFNetworkCopyProxiesForAutoConfigurationScript(_ a: CFString, _ b: CFURL, _ c: UnsafeMutablePointer<Unmanaged<CFError>?>?) -> Unmanaged<CFArray>? { _idle(); return nil }
 nonisolated(unsafe) public let kCFProxyAutoConfigurationHTTPResponseKey: CFString = "kCFProxyAutoConfigurationHTTPResponseKey"
-nonisolated(unsafe) public let kCFProxyAutoConfigurationJavaScriptKey: CFString = "kCFProxyAutoConfigurationJavaScriptKey"
-nonisolated(unsafe) public let kCFProxyAutoConfigurationURLKey: CFString = "kCFProxyAutoConfigurationURLKey"
-nonisolated(unsafe) public let kCFProxyHostNameKey: CFString = "kCFProxyHostNameKey"
-nonisolated(unsafe) public let kCFProxyPasswordKey: CFString = "kCFProxyPasswordKey"
-nonisolated(unsafe) public let kCFProxyPortNumberKey: CFString = "kCFProxyPortNumberKey"
-nonisolated(unsafe) public let kCFProxyTypeKey: CFString = "kCFProxyTypeKey"
-nonisolated(unsafe) public let kCFProxyUsernameKey: CFString = "kCFProxyUsernameKey"
-nonisolated(unsafe) public let kCFProxyTypeNone: CFString = "kCFProxyTypeNone"
-nonisolated(unsafe) public let kCFProxyTypeAutoConfigurationURL: CFString = "kCFProxyTypeAutoConfigurationURL"
-nonisolated(unsafe) public let kCFProxyTypeAutoConfigurationJavaScript: CFString = "kCFProxyTypeAutoConfigurationJavaScript"
-nonisolated(unsafe) public let kCFProxyTypeFTP: CFString = "kCFProxyTypeFTP"
-nonisolated(unsafe) public let kCFProxyTypeHTTP: CFString = "kCFProxyTypeHTTP"
-nonisolated(unsafe) public let kCFProxyTypeHTTPS: CFString = "kCFProxyTypeHTTPS"
-nonisolated(unsafe) public let kCFProxyTypeSOCKS: CFString = "kCFProxyTypeSOCKS"
 nonisolated(unsafe) public let kCFNetworkProxiesExceptionsList: CFString = "kCFNetworkProxiesExceptionsList"
 nonisolated(unsafe) public let kCFNetworkProxiesExcludeSimpleHostnames: CFString = "kCFNetworkProxiesExcludeSimpleHostnames"
 nonisolated(unsafe) public let kCFNetworkProxiesFTPEnable: CFString = "kCFNetworkProxiesFTPEnable"
@@ -267,3 +252,21 @@ nonisolated(unsafe) public let kCFStreamNetworkServiceTypeResponsiveData: CFStri
 nonisolated(unsafe) public let kCFStreamPropertyAllowConstrainedNetworkAccess: CFString = "kCFStreamPropertyAllowConstrainedNetworkAccess"
 nonisolated(unsafe) public let kCFStreamPropertyAllowExpensiveNetworkAccess: CFString = "kCFStreamPropertyAllowExpensiveNetworkAccess"
 nonisolated(unsafe) public let kCFStreamPropertyConnectionIsExpensive: CFString = "kCFStreamPropertyConnectionIsExpensive"
+
+#if !SIM_OBJC_RUNTIME  // The Foundation of the compiler for Objective-C has these: CFProxies.swift in compiler/overlay/Foundation.
+public func CFNetworkCopyProxiesForURL(_ a: CFURL, _ b: CFDictionary) -> Unmanaged<CFArray> { _idle(); return .passRetained(NSArray()) }
+nonisolated(unsafe) public let kCFProxyAutoConfigurationJavaScriptKey: CFString = "kCFProxyAutoConfigurationJavaScriptKey"
+nonisolated(unsafe) public let kCFProxyAutoConfigurationURLKey: CFString = "kCFProxyAutoConfigurationURLKey"
+nonisolated(unsafe) public let kCFProxyHostNameKey: CFString = "kCFProxyHostNameKey"
+nonisolated(unsafe) public let kCFProxyPasswordKey: CFString = "kCFProxyPasswordKey"
+nonisolated(unsafe) public let kCFProxyPortNumberKey: CFString = "kCFProxyPortNumberKey"
+nonisolated(unsafe) public let kCFProxyTypeKey: CFString = "kCFProxyTypeKey"
+nonisolated(unsafe) public let kCFProxyUsernameKey: CFString = "kCFProxyUsernameKey"
+nonisolated(unsafe) public let kCFProxyTypeNone: CFString = "kCFProxyTypeNone"
+nonisolated(unsafe) public let kCFProxyTypeAutoConfigurationURL: CFString = "kCFProxyTypeAutoConfigurationURL"
+nonisolated(unsafe) public let kCFProxyTypeAutoConfigurationJavaScript: CFString = "kCFProxyTypeAutoConfigurationJavaScript"
+nonisolated(unsafe) public let kCFProxyTypeFTP: CFString = "kCFProxyTypeFTP"
+nonisolated(unsafe) public let kCFProxyTypeHTTP: CFString = "kCFProxyTypeHTTP"
+nonisolated(unsafe) public let kCFProxyTypeHTTPS: CFString = "kCFProxyTypeHTTPS"
+nonisolated(unsafe) public let kCFProxyTypeSOCKS: CFString = "kCFProxyTypeSOCKS"
+#endif

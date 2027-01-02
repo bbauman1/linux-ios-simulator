@@ -359,6 +359,12 @@ final class OwnViewsController: UINavigationController {
         case "bottom":
             page.toolbarItems = [own(30, 30, .systemOrange, radius: 15), plus, .flexibleSpace(), label("Own"), .flexibleSpace(), own(30, 30, .systemPink), own(40, 30, .systemTeal)]
             setToolbarHidden(false, animated: false)
+        case "symbols":  // wide symbols, each alone on its glass
+            func symbol(_ name: String) -> UIBarButtonItem { UIBarButtonItem(image: UIImage(systemName: name), style: .plain, target: nil, action: nil) }
+            page.navigationItem.leftBarButtonItem = symbol("eye.fill")
+            page.navigationItem.rightBarButtonItem = symbol("person.3.fill")
+            page.toolbarItems = [symbol("house"), .flexibleSpace(), symbol("rectangle.split.3x1"), .flexibleSpace(), symbol("bed.double.fill")]
+            setToolbarHidden(false, animated: false)
         case "segments":  // as the title, and as a button
             page.navigationItem.titleView = UISegmentedControl(items: ["Income", "Spending"])
             let switcher = UISegmentedControl(items: ["A", "B"])

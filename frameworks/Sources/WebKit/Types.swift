@@ -260,6 +260,12 @@ extension WKDownloadDelegate {
 /*@objc(WKContextMenuElementInfo)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKContextMenuElementInfo: NSObject { public internal(set) var linkURL: URL? }
 /// The names for previews by a firm press, from before iOS 13. They are never called.
 /*@objc(WKPreviewElementInfo)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKPreviewElementInfo: NSObject { public internal(set) var linkURL: URL? }
+/// What a page's file field accepts. Pages here don't open one yet, so the delegate isn't asked.
+/*@objc(WKOpenPanelParameters)*/ @MainActor @preconcurrency open class WKOpenPanelParameters: NSObject {
+  open var allowsMultipleSelection: Bool { false }
+  open var allowsDirectories: Bool { false }
+}
+
 #if !SIM_OBJC_RUNTIME  // compiler/overlay/objc has them.
 @MainActor @preconcurrency public protocol WKPreviewActionItem: UIPreviewActionItem { var identifier: String { get } }
 @MainActor @preconcurrency public protocol WKUIDelegate: NSObjectProtocol {
@@ -280,9 +286,11 @@ extension WKDownloadDelegate {
   func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?, initiatedByFrame frame: WKFrameInfo) async -> String?
   func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping @MainActor @Sendable (WKPermissionDecision) -> Void)
   func webView(_ webView: WKWebView, requestGeolocationPermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, decisionHandler: @escaping @MainActor @Sendable (WKPermissionDecision) -> Void)
+  func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor @Sendable ([URL]?) -> Void)
 }
 extension WKUIDelegate {
   @preconcurrency public func webView(_ webView: WKWebView, requestGeolocationPermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, decisionHandler: @escaping @MainActor @Sendable (WKPermissionDecision) -> Void) { decisionHandler(.prompt) }
+  @preconcurrency public func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor @Sendable ([URL]?) -> Void) { completionHandler(nil) }
   public func webView(_ webView: WKWebView, shouldPreviewElement elementInfo: WKPreviewElementInfo) -> Bool { false }
   public func webView(_ webView: WKWebView, previewingViewControllerForElement elementInfo: WKPreviewElementInfo, defaultActions previewActions: [any WKPreviewActionItem]) -> UIViewController? { nil }
   public func webView(_ webView: WKWebView, commitPreviewingViewController previewingViewController: UIViewController) {}
