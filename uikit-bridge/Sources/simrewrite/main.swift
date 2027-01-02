@@ -1837,6 +1837,8 @@ func table(_ types: [String: TypeInfo], _ all: [String: TypeInfo], file: String,
             out += t.condition.isEmpty ? part + "\n" : "#if \(t.condition)\n\(part)\n#endif\n"
             calls.append(t.condition.isEmpty ? "\(name).\(f)()\n" : "#if \(t.condition)\n\(name).\(f)()\n#endif\n")
         }
+        // UIKit's own generic classes can't be named without their types. Nothing calls an extension's members of theirs by selector.
+        if !t.isClass, ["NSLayoutAnchor", "UITableViewDiffableDataSource", "UICollectionViewDiffableDataSource"].contains(name) { continue }
         let generic = isGeneric(name, all), kind = tables(name, all)
         if generic, kind == .none || !t.isClass && (t.actions.isEmpty && t.outlets.isEmpty || !t.condition.isEmpty) { continue }
         guard isClass && (whole!.inherits || !t.actions.isEmpty) || (!isClass && (whole?.names == t.names || extends(name)) && !(t.actions.isEmpty && t.outlets.isEmpty) && whole?.isClass != true) else { continue }
