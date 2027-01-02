@@ -33,7 +33,7 @@ sources)
   patched "$GS/libobjc2" "$here/patches/libobjc2-swift-subclasses.patch"
   get "$GS/tools-make" $osp/tools-make 214a57eb7a6d2e0590a8aece4970a72561beb8d5
   get "$GS/libs-base" $osp/libs-base 6307e474dd39e36eb2c5f6ee15ade8b51e337970; patched "$GS/libs-base" "$here/patches/gnustep-base-home-and-run-loop.patch"
-  python3 "$root/scripts/fetch-swift.py" "$W/bootstrap"
+  python3 "$root/scripts/fetch-swift.py" "$W/bootstrap" 6.3.3
   ;;
 gnustep)
   export PATH=$GNUSTEP_PREFIX/bin:$PATH LD_LIBRARY_PATH=$GNUSTEP_PREFIX/lib PKG_CONFIG_PATH=$GNUSTEP_PREFIX/lib/pkgconfig
