@@ -256,7 +256,8 @@ private final class _Delayed {
 extension Timer {
     public convenience init(timeInterval: TimeInterval, target: Any, selector: Selector, userInfo: Any?, repeats: Bool) {
         let target = target as AnyObject
-        self.init(timeInterval: timeInterval, repeats: repeats) { t in _perform(target, selector, [t]) }
+        // Linux's Timer(timeInterval:repeats:block:) goes off at once the first time
+        self.init(fire: Date(timeIntervalSinceNow: timeInterval), interval: timeInterval, repeats: repeats) { t in _perform(target, selector, [t]) }
     }
     public convenience init(fireAt date: Date, interval: TimeInterval, target: Any, selector: Selector, userInfo: Any?, repeats: Bool) {
         let target = target as AnyObject

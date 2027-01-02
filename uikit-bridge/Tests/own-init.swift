@@ -7,6 +7,11 @@ class BaseDelegate: UIResponder, UIApplicationDelegate {
     func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         let model = UIKit._new(Model.self) as? Model
         let passed = name == "own" && a.delegate === self && model?.name == "model" && make(Line.self).tag == 7 && make(Page.self).title == "page" && make(Plain.self).tag == 0
+        // A timer with a target waits for its interval before the first time too
+        let clock = Clock(), timer = Timer.scheduledTimer(timeInterval: 0.2, target: clock, selector: #selector(Clock.tick), userInfo: nil, repeats: true)
+        precondition(timer.fireDate.timeIntervalSinceNow > 0.1)
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05)); precondition(clock.ticks == 0)
+        timer.invalidate()
         print(passed ? "own-init: passed" : "FAILED \(name) \(model?.name ?? "none")")
         exit(passed ? 0 : 1)
     }
@@ -32,3 +37,4 @@ final class Page: UIViewController {
     required init?(coder: NSCoder) { fatalError() }
 }
 final class Plain: UIView {}
+final class Clock: NSObject { var ticks = 0; @objc func tick() { ticks += 1 } }
