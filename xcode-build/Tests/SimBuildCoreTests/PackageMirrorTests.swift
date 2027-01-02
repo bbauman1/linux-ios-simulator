@@ -25,4 +25,17 @@ import Testing
         #expect(result.status == 0 && result.errors.contains("later asks for newer Swift tools"), "\(result.output)\(result.errors)")
         #expect(!FileManager.default.fileExists(atPath: folder + "/App/Package.resolved"))
     }
+
+    @Test func linksWithOtherCapitalsAreMended() throws {
+        let files = FileManager.default, root = files.temporaryDirectory.appendingPathComponent("links-\(UUID().uuidString)").path
+        defer { try? files.removeItem(atPath: root) }
+        try files.createDirectory(atPath: root + "/include/Realm", withIntermediateDirectories: true)
+        try files.createDirectory(atPath: root + "/Realm", withIntermediateDirectories: true)
+        for name in ["A.h", "B.h"] { try "// \(name)".write(toFile: root + "/Realm/" + name, atomically: true, encoding: .utf8) }
+        try files.createSymbolicLink(atPath: root + "/include/Realm/A.h", withDestinationPath: "../../Realm/A.h")
+        try files.createSymbolicLink(atPath: root + "/include/Realm/B.h", withDestinationPath: "../../realm/B.h")
+        try files.createSymbolicLink(atPath: root + "/include/Realm/C.h", withDestinationPath: "../../realm/C.h")
+        PackageLoader.mendLinks(in: root + "/include")
+        #expect(try ["A.h", "B.h", "C.h"].map { try files.destinationOfSymbolicLink(atPath: root + "/include/Realm/" + $0) } == ["../../Realm/A.h", "../../Realm/B.h", "../../realm/C.h"])
+    }
 }

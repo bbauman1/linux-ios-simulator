@@ -143,6 +143,7 @@ typedef NS_ENUM(NSInteger, NSURLSessionTaskMetricsResourceFetchType) {
 
 @interface NSExpression (AppleNames)
 + (NSExpression *)expressionForConditional:(NSPredicate *)predicate trueExpression:(NSExpression *)trueExpression falseExpression:(NSExpression *)falseExpression;
+@property(readonly, copy) NSExpression *trueExpression, *falseExpression;
 @end
 
 /// The times of one request. Only its start and end are measured.

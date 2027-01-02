@@ -48,6 +48,17 @@ static void check(BOOL ok, NSString *what) { if (!ok) { failed = 1; printf("FAIL
 @implementation SignIn
 - (ASPresentationAnchor)presentationAnchorForWebAuthenticationSession:(ASWebAuthenticationSession *)session { return [UIWindow new]; }
 @end
+/// Sign in with Apple, as Realm's package asks for it
+@interface AppleSignIn : NSObject <ASAuthorizationControllerDelegate>
+@property NSString *token, *user; @property NSError *error;
+@end
+@implementation AppleSignIn
+- (void)authorizationController:(ASAuthorizationController *)controller didCompleteWithAuthorization:(ASAuthorization *)authorization {
+  ASAuthorizationAppleIDCredential *c = (ASAuthorizationAppleIDCredential *)authorization.credential;
+  self.token = [[NSString alloc] initWithData:c.identityToken encoding:NSUTF8StringEncoding]; self.user = c.user;
+}
+- (void)authorizationController:(ASAuthorizationController *)controller didCompleteWithError:(NSError *)error { self.error = error; }
+@end
 /// Hears that the person closed Safari's page. The other methods are left out, as most apps do.
 @interface Reader : NSObject <SFSafariViewControllerDelegate>
 @property BOOL done;
@@ -64,6 +75,13 @@ static void signIn(void) {
     completionHandler:^(NSURL *_Nullable url, NSError *_Nullable error) { (void)(error.code == ASWebAuthenticationSessionErrorCodeCanceledLogin); }];
   session.presentationContextProvider = anchor; session.prefersEphemeralWebBrowserSession = YES;
   check(session.presentationContextProvider == anchor && ASWebAuthenticationSessionErrorDomain.length > 0, @"web session");
+  ASAuthorizationAppleIDRequest *request = [[ASAuthorizationAppleIDProvider new] createRequest]; request.requestedScopes = @[ASAuthorizationScopeEmail]; request.nonce = @"n";
+  ASAuthorizationController *apple = [[ASAuthorizationController alloc] initWithAuthorizationRequests:@[request]]; AppleSignIn *signIn = [AppleSignIn new];
+  apple.delegate = signIn; [apple performRequests];
+  for (int i = 0; i < 100 && !signIn.error && !signIn.token; i++) [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
+  check(getenv("SIM_APPLE_ID") ? signIn.user.length && signIn.token.length : signIn.error.code == ASAuthorizationErrorCanceled, @"sign in with Apple");
+  NSExpression *choice = [NSExpression expressionForConditional:[NSPredicate predicateWithValue:YES] trueExpression:[NSExpression expressionForConstantValue:@1] falseExpression:[NSExpression expressionForConstantValue:@2]];
+  check([choice.trueExpression.constantValue isEqual:@1] && [choice.falseExpression.constantValue isEqual:@2], @"parts of a conditional expression");
   NSError *error; LAContext *context = [LAContext new];
   BOOL can = [context canEvaluatePolicy:LAPolicyDeviceOwnerAuthenticationWithBiometrics error:&error];
   check(can ? !error : [error.domain isEqual:LAErrorDomain], @"local authentication");
