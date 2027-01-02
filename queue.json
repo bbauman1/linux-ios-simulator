@@ -89,18 +89,6 @@
    "hurry": false
   },
   {
-   "pr": 1000381,
-   "branch": "viewer/bool-actions",
-   "sha": "6b92dbe500b0031e27ea2d8e62432110e881beec",
-   "title": "Buttons whose action takes a Bool, and Screen Time's question",
-   "body": "Found by tapping through open source apps with the public release:\n\n- A control can send its action to a method whose parameter is a `Bool`, as Open GPX Tracker's Save button does. tapsim stopped the app. iOS reads the lowest bit of the control's address, so the method gets `false`, and now it does here too.\n- FamilyControls: `requestAuthorization(for: .individual)` always failed, so apps that limit screen time couldn't get past their first pages. Now the user is asked, the answer is kept, and it can be taken back.\n- CoreText: `CTFontManagerCopyAvailableFontFamilyNames` and `CTFontManagerCopyAvailablePostScriptNames` list the fonts that are there.",
-   "since": 1798883246.1717541,
-   "hurry": false,
-   "ok": "6b92dbe500b0031e27ea2d8e62432110e881beec",
-   "on": "3185b6fe5a7063e5a73d12b5a29d8a4ebd1f600e",
-   "pull": 776
-  },
-  {
    "pr": 1000382,
    "branch": "viewer/early-insert",
    "sha": "e7cbf773b50d172135aba6cffb98dc025d2976d6",
@@ -357,10 +345,6 @@
  ],
  "failed": [],
  "landed": [
-  1000178,
-  1000176,
-  1000177,
-  1000179,
   1000184,
   1000184,
   1000183,
@@ -556,7 +540,11 @@
   1000376,
   1000375,
   1000343,
-  1000380
+  1000380,
+  1000375,
+  1000343,
+  1000380,
+  1000381
  ],
  "last": 1000389,
  "pulls": {
