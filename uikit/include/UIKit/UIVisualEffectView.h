@@ -35,6 +35,7 @@ typedef NS_ENUM(NSInteger, UIGlassEffectStyle) { UIGlassEffectStyleRegular, UIGl
 @end
 
 @interface UICornerRadius : NSObject
+- (instancetype)initWithFixedRadius:(CGFloat)radius;
 + (instancetype)fixedRadius:(CGFloat)radius;
 /// The radius of the nearest rounded view around this one, or of the display, less the distance to it.
 + (instancetype)containerConcentricRadius;
