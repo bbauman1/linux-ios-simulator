@@ -81,6 +81,14 @@
    "title": "AVFoundation brings simd, one DarwinBoolean, and shader header folders as in Xcode",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nThree small faults found while trying MetalPetal, an open source video library in Objective-C and Swift.\n\n**Fixed**\n- `import AVFoundation` also brings simd, as on Apple's platforms, so `simd_clamp` works without another import. `AVCameraCalibrationData` has its two matrices.\n- With the Objective-C compiler, `DarwinBoolean` existed twice and was ambiguous in files that see both Foundation and simd. It is one type now.\n- Relative folders in `MTL_HEADER_SEARCH_PATHS` were looked up from the build folder. Now they are seen from the project's folder, as in Xcode, and `/**` works there too.\n\n**Not yet**\n- MetalPetal itself doesn't build: its Objective-C headers hand out Metal's objects, and Swift code sees Metal's types as different ones from Objective-C's.\n\n**Tests**\nThe xcode-build tests pass (137, with a new check of the shader folders). A small file that only imports AVFoundation compiles and runs, and AVFoundation and everything on it builds with both compilers. CloudKit does not build with the Objective-C compiler on main either; branch compiler/interop changes that file.\n\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
    "since": 1798848330.2408721
+  },
+  {
+   "pr": 1000238,
+   "branch": "xcode-build/schemes",
+   "sha": "530b8296c8b35f4f96cc4cad528373806dc34078",
+   "title": "Schemes share the build and the app's data, and names for newer apps",
+   "body": "More open source apps build from their unedited code, and schemes share what they can.\n\n- **Schemes, as in Xcode:** schemes that run the same target in the same configuration now use one build folder and the same app data, also together with a plain `tapsim run` when that builds the same app. Before, a second scheme compiled everything again and started with an empty app. `simbuild same-build` says what a scheme comes down to; it takes about 0.1 seconds. An app that was run with `--scheme` before starts once with fresh data.\n- **A scheme's own configuration counts:** a scheme that runs \"Release\" or \"Staging\" is built that way, unless `--configuration` names another.\n- **iPad apps:** an app that is only for iPad starts on an iPad if no device is named.\n- **Build phases:** scripts for `/bin/sh` run in bash, which is what `/bin/sh` is on a Mac.\n- **What two modules offer together** with SwiftUI is seen in a whole target, as with Apple's compiler, also when no single file imports both.\n- **Source rewriter:** blocks with Swift's own types become closures, and a date formatter's names of months and days can be unwrapped.\n- **Names:** `UITapGestureRecognizer.buttonMaskRequired`, `UIPasteboard.typeAutomatic`, keyboard extensions, `textInputMode` to override, colors of underlines in attributed strings, `requestAgeRange`, `participantID` of CloudKit shares, the keyboard types of an intent's text, encryption entries of Mach-O files, Darwin's order of `addrinfo`, and smaller ones.\n- CloudKit compiles for apps with Objective-C again.\n- **Foundation and Combine:** `collect(.byTime)` and `collect(.byTimeOrCount)`, conditional `NSExpression`s, resource values of `NSURL`, byte counts and addresses in the metrics of a request, `URLFileProtection`, and `Scanner.scanHexInt64`.\n- **Apps with Objective-C:** `@import CoreMedia` works, and `NS_UNAVAILABLE` takes a method away as it does on Apple's systems.\n- **Imports simbuild adds:** `Security` only for code that uses it, `Darwin` for code that writes `Darwin.close` with only Foundation imported.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
+   "since": 1798848497.2955406
   }
  ],
  "refused": {
@@ -106,8 +114,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798848501.7056205,
-  "beat": 1798848501.7056208
+  "since": 1798848503.7544987,
+  "beat": 1798848503.7544987
  },
  "limit": 8,
  "runs": [
@@ -435,7 +443,7 @@
   1000206,
   1000227
  ],
- "last": 1000237,
+ "last": 1000238,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
