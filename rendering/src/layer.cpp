@@ -125,6 +125,7 @@ struct Renderer {
     SkCanvas *canvas;
     double time;
     const Frame *frame = nullptr;  // set if the canvas is a frame's
+    bool waits = frame != nullptr;  // what reads the pixels behind it is noted, and drawn once they are there
     bool in_glass_container = false;
     mutable int portals = 0;  // how many we are inside of; they may lead to each other
     // Opacity of the layers around that did not get a group of their own, because glass inside a group cannot see the screen.
@@ -263,7 +264,7 @@ struct Renderer {
             canvas->clipRect(p.bounds(), true);
             if (alpha < 1 || !clear(tint) || multiplied || l->picture->erases) {
                 canvas->saveLayer(nullptr, &paint);
-                l->picture->picture->playback(canvas);
+                if (l->picture->live) l->picture->draw(canvas); else l->picture->picture->playback(canvas);
                 canvas->restore();
             }
             else l->picture->draw(canvas);
@@ -384,7 +385,7 @@ struct Renderer {
             std::copy(v.begin(), v.end(), (double *)&m);
             canvas->save();
             clip_to_shape(p);
-            if (frame) draw_reading(canvas, p.bounds().makeOutset(1, 1), [m, area = p.bounds(), alpha](SkCanvas *c) { draw_material(c, m, area, alpha); }, material_key(v, alpha), nullptr, p.bounds());
+            if (waits) draw_reading(canvas, p.bounds().makeOutset(1, 1), [m, area = p.bounds(), alpha](SkCanvas *c) { draw_material(c, m, area, alpha); }, material_key(v, alpha), nullptr, p.bounds());
             else draw_material(canvas, m, p.bounds(), alpha);
             canvas->restore();
         }
@@ -417,7 +418,7 @@ struct Renderer {
         };
         uint64_t key = live_key({alpha, blur, (double)(l->blur_mask && l->blur_mask->image ? l->blur_mask->image->uniqueID() : 0)}, 2);
         for (float x : matrices) key = live_key({x}, key);
-        if (frame) draw_reading(canvas, p.bounds().makeOutset(1, 1), draw, key, nullptr, p.bounds()); else draw(canvas);
+        if (waits) draw_reading(canvas, p.bounds().makeOutset(1, 1), draw, key, nullptr, p.bounds()); else draw(canvas);
         canvas->restore();
     }
 
@@ -990,6 +991,13 @@ static bool has_glass(const SrLayer *l, double time) {
     for (auto &c : l->children) if (has_glass(c.get(), time)) return true;
     return false;
 }
+static bool reads_behind(const SrLayer *l, double time) {
+    if (l->picture && l->picture->live) return true;
+    const Presentation p(l, time);
+    for (auto k : {SR_MATERIAL, SR_BACKDROP_BLUR_RADIUS, SR_BACKDROP_SATURATION, SR_BACKDROP_COLOR_MATRIX}) if (p.get(k) != defaults()[k].value) return true;
+    for (auto &c : l->children) if (reads_behind(c.get(), time)) return true;
+    return false;
+}
 void sr_layer_render(SrLayer *l, SrContext *c, double time) {
     SkCanvas *canvas = context_canvas(c);
     if (!l || !canvas) return;
@@ -999,8 +1007,10 @@ void sr_layer_render(SrLayer *l, SrContext *c, double time) {
             Renderer{live, time}.draw_layer(kept.get(), Presentation(kept.get(), time));
         })) return;
     }
+    const Frame *frame = context_frame(c);
+    const bool waits = frame || (reads_behind(l, time) && context_waits(c));
     canvas->save();
-    Renderer{canvas, time, context_frame(c)}.draw_layer(l, Presentation(l, time));
+    Renderer{canvas, time, frame, waits}.draw_layer(l, Presentation(l, time));
     canvas->restore();
 }
 

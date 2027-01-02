@@ -2237,6 +2237,53 @@ static void turned_gradient() {
     CHECK(at(0, 24, 255, 255, 255, false));  // the shadow
 }
 
+// A material in a view's picture, in a recorded page: it sees the page as one that is drawn there at once does.
+static void recorded_materials() {
+    const SrMaterial thin = sr_material_system(SR_MATERIAL_THIN, false);
+    SrPath *panel = sr_path_create();
+    sr_path_add_rounded_rect(panel, {{40, 60}, {400, 300}}, 30, 30);
+    auto draw = [&](int way) {
+        std::vector<uint8_t> pixels(600 * 700 * 4);
+        SrContext *c = sr_context_create_later_on(pixels.data(), 600, 700, 600 * 4, 1);
+        for (int y = 0; y < 700; y += 50) { sr_context_set_fill_color(c, sr_rgba(y / 700., y % 100 / 50., 1 - y / 700., 1)); sr_context_fill_rect(c, {{0, (double)y}, {600, 50}}); }
+        if (way == 0) sr_context_fill_material(c, panel, false, &thin, 1);
+        else {
+            SrContext *r = sr_context_create_recording({600, 700});
+            SrLayer *l = sr_layer_create(SR_LAYER_PLAIN);
+            sr_layer_set_frame(l, {{0, 0}, {600, 700}});
+            SrPicture *inner = nullptr;
+            if (way == 1) {
+                SrContext *view = sr_context_create_recording({600, 700});
+                sr_context_fill_material(view, panel, false, &thin, 1);
+                inner = sr_context_finish_recording(view);
+                sr_release(view);
+                sr_layer_set_picture(l, inner);
+            } else {
+                sr_layer_set_frame(l, {{40, 60}, {400, 300}});
+                sr_layer_set_number(l, SR_CORNER_RADIUS, 30);
+                sr_layer_set(l, SR_MATERIAL, (const double *)&thin, sizeof thin / sizeof(double));
+            }
+            sr_layer_render(l, r, 0);
+            SrPicture *page = sr_context_finish_recording(r);
+            sr_context_draw_picture(c, page);
+            sr_release(page); sr_release(inner); sr_release(l); sr_release(r);
+        }
+        sr_context_draw_start(c, nullptr, nullptr);
+        sr_release(c);
+        sr_drawing_wait();
+        return pixels;
+    };
+    const auto right = draw(0);
+    for (int way = 1; way < 3; way++) {
+        const auto now = draw(way);
+        int off = 0;
+        for (size_t k = 0; k < now.size(); k++) off += std::abs(now[k] - right[k]) > 3;
+        CHECK(off < 200);
+        if (off >= 200) std::printf("recorded material, way %d: %d values are off\n", way, off);
+    }
+    sr_release(panel);
+}
+
 // Clips that cut nothing off where a strip is, and blurs of something small in a large layer.
 static void wide_clips() {
     constexpr int w = 200, h = 1000;
@@ -5245,6 +5292,7 @@ int main() {
     repeated_images();
     shaders();
     turned_effects();
+    recorded_materials();
     turned_gradient();
     soft_effects();
     far_effects();

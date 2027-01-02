@@ -1408,6 +1408,12 @@ struct SrContext : SrObject {
         return true;
     }
 };
+// True for a recording, which then knows that something in it has to wait for the pixels behind it.
+bool context_waits(SrContext *c) {
+    if (!c || (c->groups.empty() && !c->recorder)) return false;
+    (c->groups.empty() ? c->live : c->groups.back().live) = true;
+    return true;
+}
 bool context_draw_live(SrContext *c, std::function<void(SkCanvas *)> draw) { return c && c->draw_live(std::move(draw)); }
 SkCanvas *context_canvas(SrContext *c) { return c ? c->canvas : nullptr; }
 const Frame *context_frame(SrContext *c) { return c && c->on_frame() ? c->frame.get() : nullptr; }
@@ -1660,6 +1666,12 @@ void sr_context_draw_picture(SrContext *c, const SrPicture *p) {
         p->draw(c->canvas);
         if (p->erases && c->groups.empty()) c->erases = true;
         if (p->live) (c->groups.empty() ? c->live : c->groups.back().live) = true;
+        return;
+    }
+    if (p->live) {  // what reads the pixels behind it waits for them in a layer
+        sr_context_begin_layer(c);
+        sr_context_draw_picture(c, p);
+        sr_context_end_layer(c);
         return;
     }
     SkPaint paint = c->image_paint();
