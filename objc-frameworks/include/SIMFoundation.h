@@ -183,6 +183,9 @@ static const unsigned char sim_sa_lengths[256] __attribute__((unused)) = {[AF_UN
 #define st_ctimespec st_ctim
 #define SO_NOSIGPIPE 0x1022  // setsockopt refuses it, and needn't know: SIGPIPE is ignored in every app
 #include <math.h>
+#ifndef HUGE
+#define HUGE MAXFLOAT
+#endif
 #ifndef MAXFLOAT
 #define MAXFLOAT 3.402823466e+38F
 #endif
@@ -237,6 +240,7 @@ static inline __attribute__((overloadable)) int pthread_setname_np(const char *n
 #include <wchar.h>
 #undef __nonnull
 #define __nonnull _Nonnull
+#define SIM_APPLE_NONNULL 1  // for tgmath.h, which brings glibc's back
 #endif
 #ifdef __cplusplus
 // Apple's C++ library brings these along with others; Linux's doesn't.

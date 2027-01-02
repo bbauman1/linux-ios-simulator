@@ -21,7 +21,7 @@ UIColor *SIMSidebarHeaderColor(void) {
 }
 static const CGFloat kWidth = 320, kSecond = 375;  // of a column, unless the app asks for another
 // iOS 27 measured on 27.2: the first column is a gray panel and is narrower beside a second one.
-static const CGFloat kGlassFirstOfThree = 280, kGlassSecond = 340;
+static const CGFloat kGlassFirstOfThree = 280, kGlassSecond = 340, kGlassInspector = 280;
 static const CGFloat kGlassRegular = 400;  // from what SwiftUI keeps free there
 static const CGFloat kRegular = 500;  // a last column narrower than this counts as compact
 
@@ -63,7 +63,7 @@ BOOL SIMInFloatingColumn(UIView *v) {
   return NO;
 }
 
-@implementation SIMSplitColumns { __weak UISplitViewController *_owner; NSMutableDictionary<NSNumber *, UIViewController *> *_shown; _UISplitColumnHolder *_holders[3]; UIView *_lines[2]; UIControl *_dim; UIScreenEdgePanGestureRecognizer *_edge; CGSize _laid; }
+@implementation SIMSplitColumns { __weak UISplitViewController *_owner; NSMutableDictionary<NSNumber *, UIViewController *> *_shown; _UISplitColumnHolder *_holders[4]; UIView *_lines[2]; UIControl *_dim; UIScreenEdgePanGestureRecognizer *_edge; CGSize _laid; }
 - (instancetype)initWithOwner:(UISplitViewController *)o {
   if ((self = [super initWithFrame:CGRectZero])) {
     _owner = o;
@@ -84,6 +84,9 @@ BOOL SIMInFloatingColumn(UIView *v) {
       _lines[c].userInteractionEnabled = NO;
       [self addSubview:_lines[c]];
     }
+    _holders[3] = [_UISplitColumnHolder new];
+    _holders[3].clipsToBounds = YES; _holders[3].hidden = YES;
+    [self insertSubview:_holders[3] belowSubview:_dim];
     _edge = [[UIScreenEdgePanGestureRecognizer alloc] initWithTarget:self action:@selector(simEdge:)];
     _edge.edges = UIRectEdgeLeft;
     [self addGestureRecognizer:_edge];
@@ -138,10 +141,16 @@ BOOL SIMInFloatingColumn(UIView *v) {
   _chosen = m;
   if (self.mode == was) return;
   id<UISplitViewControllerDelegate> d = _owner.delegate;
+  BOOL first, second;
+  UISplitViewControllerDisplayMode now = _chosen;
+  _chosen = was; first = [self shows:0]; second = [self shows:1];
+  _chosen = now;
+  void (^tell)(BOOL) = ^(BOOL did) { if (first != [self shows:0]) [self->_owner simTellColumn:0 shows:!first did:did]; if (second != [self shows:1]) [self->_owner simTellColumn:1 shows:!second did:did]; };
+  tell(NO);
   if ([d respondsToSelector:@selector(splitViewController:willChangeToDisplayMode:)]) [d splitViewController:_owner willChangeToDisplayMode:self.mode];
   [self simToggles];
-  if (!a || !self.window) { [self simPlace]; return; }
-  [UIView animateWithDuration:0.4 delay:0 usingSpringWithDamping:1 initialSpringVelocity:0 options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction animations:^{ [self simPlace]; } completion:nil];
+  if (!a || !self.window) { [self simPlace]; tell(YES); return; }
+  [UIView animateWithDuration:0.4 delay:0 usingSpringWithDamping:1 initialSpringVelocity:0 options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction animations:^{ [self simPlace]; } completion:^(BOOL f) { tell(YES); }];
 }
 - (void)simDismiss { [self setChosen:self.behavior == UISplitViewControllerSplitBehaviorDisplace || (Glass() && self.three) ? UISplitViewControllerDisplayModeOneBesideSecondary : UISplitViewControllerDisplayModeSecondaryOnly animated:YES]; }
 /// The button in the bar: one more column, and from the last step back.
@@ -152,6 +161,13 @@ BOOL SIMInFloatingColumn(UIView *v) {
   else if (one) m = self.three ? self.simTwo : UISplitViewControllerDisplayModeSecondaryOnly;
   else m = m == UISplitViewControllerDisplayModeTwoOverSecondary && !Glass() ? UISplitViewControllerDisplayModeSecondaryOnly : self.simOne;
   [self setChosen:m animated:YES];
+}
+- (void)setInspects:(BOOL)on animated:(BOOL)a {
+  if (on == _inspects) return;
+  if (on) { if (a) [self simPlace]; _holders[3].hidden = NO; }
+  _inspects = on;
+  if (!a || !self.window) { [self simPlace]; _holders[3].hidden = !on; return; }
+  [UIView animateWithDuration:0.4 delay:0 usingSpringWithDamping:1 initialSpringVelocity:0 options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction animations:^{ [self simPlace]; } completion:^(BOOL f) { self->_holders[3].hidden = !self->_inspects; }];
 }
 - (void)show:(int)c { if (c == 0) [self setChosen:self.simTwo animated:YES]; else if (c == 1 && ![self shows:1]) [self setChosen:self.simOne animated:YES]; }
 - (void)hide:(int)c { if (c < 2 && [self shows:c]) [self setChosen:c == 0 && self.three ? self.simOne : UISplitViewControllerDisplayModeSecondaryOnly animated:YES]; }
@@ -173,36 +189,44 @@ static CGFloat Width(CGFloat wanted, CGFloat low, CGFloat high, CGFloat plain) {
   if (low != UISplitViewControllerAutomaticDimension) w = MAX(w, low);
   return w;
 }
+static CGFloat Wanted(CGFloat width, CGFloat fraction, CGFloat all) { return width == UISplitViewControllerAutomaticDimension && fraction != UISplitViewControllerAutomaticDimension ? fraction * all : width; }
 - (CGFloat)widthOf:(int)c {
   if (!_shown[@(c)]) return 0;
   UISplitViewController *o = _owner;
   CGFloat f = o.preferredPrimaryColumnWidthFraction, all = self.bounds.size.width;
+  if (c == 3) return MIN(all, Width(Wanted(o.preferredInspectorColumnWidth, o.preferredInspectorColumnWidthFraction, all), o.minimumInspectorColumnWidth, o.maximumInspectorColumnWidth, kGlassInspector));
   if (c == 0) return MIN(all, Width(o.preferredPrimaryColumnWidth != UISplitViewControllerAutomaticDimension || f == UISplitViewControllerAutomaticDimension ? o.preferredPrimaryColumnWidth : f * all, o.minimumPrimaryColumnWidth, o.maximumPrimaryColumnWidth, Glass() && self.three ? kGlassFirstOfThree : self.classic && self.sideways && !Glass() ? kSecond : kWidth));
-  return MIN(all, Width(o.preferredSupplementaryColumnWidth, o.minimumSupplementaryColumnWidth, o.maximumSupplementaryColumnWidth, Glass() ? kGlassSecond : kSecond));
+  return MIN(all, Width(Wanted(o.preferredSupplementaryColumnWidth, o.preferredSupplementaryColumnWidthFraction, all), o.minimumSupplementaryColumnWidth, o.maximumSupplementaryColumnWidth, Glass() ? kGlassSecond : kSecond));
 }
 /// iOS 27: the page goes on behind a sidebar beside it, and keeps its content clear of it. A sidebar that covers dims what is behind.
 - (void)simPlaceGlass {
   CGFloat W = self.bounds.size.width, H = self.bounds.size.height, a = [self widthOf:0], b = [self widthOf:1];
   BOOL first = [self shows:0], second = [self shows:1], covers = first && self.simCovers;
+  CGFloat right = _inspects ? [self widthOf:3] : 0, d = [self widthOf:3];
   CGFloat beside = first && !covers ? a : 0, start = second ? beside + b + 1 : 0;
   CGRect r[3] = {CGRectMake(first ? 0 : -a, 0, a, H), CGRectMake(second ? 0 : -b, 0, beside + b, H), CGRectMake(start, 0, MAX(W - start, 0), H)};
   // Measured on iOS 27.2: under the tabs of a tab bar controller, all bars are lower while the sidebar is open.
   CGFloat lower = first && [_owner.parentViewController isKindOfClass:[UITabBarController class]] && ((UITabBarController *)_owner.parentViewController).simTopShows ? 10 : 0;
   _dim.frame = self.bounds;
   _dim.alpha = covers ? 1 : 0;
-  [self simNarrow:r[2].size.width - (second ? 0 : beside) < kGlassRegular];
+  [self simNarrow:r[2].size.width - (second ? 0 : beside) - right < kGlassRegular];
   for (int c = 0; c < 3; c++) {
     CGRect f = r[c];
     BOOL rtl = self.simRTL;
     if (rtl) f.origin.x = W - CGRectGetMaxX(f);
     CGFloat in = c == 1 || (c == 2 && !second) ? beside : 0;
     _holders[c].frame = f;
-    _holders[c].simBarInsets = UIEdgeInsetsMake(lower, rtl ? 0 : in, 0, rtl ? in : 0);
+    _holders[c].simBarInsets = UIEdgeInsetsMake(lower, rtl ? (c == 2 ? right : 0) : in, 0, rtl ? in : c == 2 ? right : 0);
     _holders[c].accessibilityElementsHidden = ![self shows:c];
     _holders[c].panel = c ? 0 : covers ? 2 : 1;
     [_holders[c] layoutIfNeeded];
     if (c < 2) { _lines[c].frame = CGRectMake(rtl ? f.origin.x - 1 : CGRectGetMaxX(f), 0, 1, H); _lines[c].alpha = c == 1 && second ? 1 : 0; }
   }
+  // Measured with SwiftUI's: the page goes on behind this one too, and keeps its content clear of it.
+  _holders[3].frame = CGRectMake(self.simRTL ? right - d : W - right, 0, d, H);
+  _holders[3].accessibilityElementsHidden = !_inspects;
+  _holders[3].panel = 1;
+  [_holders[3] layoutIfNeeded];
   // Only the sidebar is over the dimmed part.
   [self insertSubview:_dim belowSubview:_holders[0]];
 }

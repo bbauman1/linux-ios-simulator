@@ -133,6 +133,7 @@ static const CGFloat kMarkRoom = 49.0 / 3;
     _automaticallyUpdatesConfiguration = _adjustsImageWhenHighlighted = _adjustsImageWhenDisabled = YES;
     _label = [UIButtonLabel new];
     _label.lineBreakMode = NSLineBreakByTruncatingMiddle;
+    _label.shadowOffset = CGSizeZero;  // a label's own default is one point up
     _label.font = [UIFont systemFontOfSize:15];
   }
   return self;

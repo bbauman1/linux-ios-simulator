@@ -44,6 +44,7 @@ static SIMTransitionCoordinator *gCoordinator;
   return [self animateAlongsideTransition:animation completion:completion];
 }
 - (void)notifyWhenInteractionChangesUsingBlock:(void (^)(id<UIViewControllerTransitionCoordinatorContext>))h { if (!_changes) _changes = [NSMutableArray new]; [_changes addObject:[h copy]]; }
+- (void)notifyWhenInteractionEndsUsingBlock:(void (^)(id<UIViewControllerTransitionCoordinatorContext>))h { [self notifyWhenInteractionChangesUsingBlock:h]; }
 - (UIViewAnimationCurve)completionCurve { return UIViewAnimationCurveEaseInOut; }
 - (CGFloat)completionVelocity { return 1; }
 - (BOOL)isInterruptible { return NO; }
