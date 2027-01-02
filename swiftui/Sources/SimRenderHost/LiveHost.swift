@@ -260,6 +260,7 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
         scale = CGFloat(event.scale)
         isDark = appLook(isDark: event.dark != 0)
         let text = RenderTextEngine(scale: scale)
+        AssetCatalog.isOnPad = Self.isPad(event)
         loadAssets(text)
         SwiftUI.Color.lookUp = { [weak self] name, isDark in MainActor.assumeIsolated { self?.assets.color(name, isDark: isDark) } }
         var values = launchValues(isDark: isDark)
