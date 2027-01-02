@@ -91,6 +91,7 @@ static void Add(NSMutableDictionary<NSString *, NSMutableArray<NSIndexPath *> *>
   UICollectionViewLayoutInvalidationContext *c = [[[self class] invalidationContextClass] new];
   c.simEverything = YES;
   c.simCounts = _simCounting;
+  _simAskAgain = YES;
   [self invalidateLayoutWithContext:c];
 }
 - (void)simInvalidateCounts:(BOOL)everything {

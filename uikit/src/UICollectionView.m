@@ -476,6 +476,9 @@ void SIMVeil(UICollectionReusableView *v, BOOL pinned) {
   NSMutableSet *fresh = [NSMutableSet new], *keepCells = nil, *keepOthers = nil;
   SEL sized = @selector(shouldInvalidateLayoutForPreferredLayoutAttributes:withOriginalAttributes:);
   BOOL again = YES, asks = [l methodForSelector:sized] != [UICollectionViewLayout instanceMethodForSelector:sized];
+  // A layout of the app's own may have forgotten the sizes when it started over. ChatLayout does.
+  NSMutableSet *toAsk = asks && l.simAskAgain && ![l isKindOfClass:[UICollectionViewFlowLayout class]] ? [NSMutableSet setWithArray:_cells.allValues] : nil;
+  l.simAskAgain = NO;
   for (int round = 0; again && round < 40; round++) {
     again = NO;
     [self simSizeContent];
@@ -502,9 +505,11 @@ void SIMVeil(UICollectionReusableView *v, BOOL pinned) {
             for (UICollectionReusableView *o in into.subviews) if (o != v && [o isKindOfClass:[UICollectionReusableView class]] && o.simOrder > a.zIndex) { [into insertSubview:v belowSubview:o]; break; }
         }];
       }
-      if (new || a.simSelfWidth || a.simSelfHeight) {
-        if (new || v.simNeedsMeasure) {
+      const BOOL once = [toAsk containsObject:v];
+      if (new || once || a.simSelfWidth || a.simSelfHeight) {
+        if (new || once || v.simNeedsMeasure) {
           v.simNeedsMeasure = NO;
+          [toAsk removeObject:v];
           UICollectionViewLayoutAttributes *ask = [place copy];
           // A layout of the app's own that asks for sizes gets what the cell's constraints need.
           if (asks && !ask.simSelfWidth && !ask.simSelfHeight && [v isKindOfClass:[UICollectionViewCell class]] && ((UICollectionViewCell *)v).contentView.constraints.count) ask.simSelfWidth = ask.simSelfHeight = YES;

@@ -4080,6 +4080,40 @@ static void TestLayoutThatCounts(void) {
   CHECK(l->items == 6);
   w.hidden = YES;
 }
+// ChatLayout forgets its sizes in invalidateLayout, and hears them again from the cells on screen.
+@interface ForgetfulLayout : UICollectionViewLayout { @public CGFloat height; } @end
+@implementation ForgetfulLayout
+- (CGSize)collectionViewContentSize { return CGSizeMake(300, height ?: 10); }
+- (void)invalidateLayout { height = 0; [super invalidateLayout]; }
+- (UICollectionViewLayoutAttributes *)layoutAttributesForItemAtIndexPath:(NSIndexPath *)p {
+  UICollectionViewLayoutAttributes *a = [UICollectionViewLayoutAttributes layoutAttributesForCellWithIndexPath:p];
+  a.frame = CGRectMake(0, 0, 300, height ?: 10);
+  return a;
+}
+- (NSArray *)layoutAttributesForElementsInRect:(CGRect)r { return @[ [self layoutAttributesForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]] ]; }
+- (BOOL)shouldInvalidateLayoutForPreferredLayoutAttributes:(UICollectionViewLayoutAttributes *)p withOriginalAttributes:(UICollectionViewLayoutAttributes *)o {
+  if (height == p.size.height) return NO;
+  height = p.size.height;
+  return YES;
+}
+@end
+@interface TallCell : UICollectionViewCell @end
+@implementation TallCell
+- (UICollectionViewLayoutAttributes *)preferredLayoutAttributesFittingAttributes:(UICollectionViewLayoutAttributes *)a { a = [a copy]; a.size = CGSizeMake(300, 70); return a; }
+@end
+static void TestLayoutThatForgets(void) {
+  ForgetfulLayout *l = [ForgetfulLayout new];
+  ChangingItems *d = [ChangingItems new]; d->n = 1;
+  UICollectionView *v = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 0, 300, 400) collectionViewLayout:l];
+  [v registerClass:[TallCell class] forCellWithReuseIdentifier:@"c"];
+  v.dataSource = d;
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
+  [w addSubview:v]; w.hidden = NO; [v layoutIfNeeded];
+  CHECK(v.visibleCells.firstObject.frame.size.height == 70);
+  [l invalidateLayout]; [v layoutIfNeeded];
+  CHECK(v.visibleCells.firstObject.frame.size.height == 70, "%g", v.visibleCells.firstObject.frame.size.height);
+  w.hidden = YES;
+}
 @interface LateRows : NSObject <UIPickerViewDataSource, UIPickerViewDelegate> { @public NSInteger rows; } @end
 @implementation LateRows
 - (NSInteger)numberOfComponentsInPickerView:(UIPickerView *)p { return 1; }
@@ -4323,7 +4357,7 @@ static void TestLinks(void) {
     TestFirstLayout(); TestTabDuringPop(); TestLinksAndShaking();
   TestParts();
     TestBarThatChangesInLayout();
-  TestPickerRowsBeforeShown(); TestLayoutThatMovesContent(); TestLayoutThatCounts(); TestOutletsInVariables(); TestStyledTextInNibs();
+  TestPickerRowsBeforeShown(); TestLayoutThatMovesContent(); TestLayoutThatCounts(); TestLayoutThatForgets(); TestOutletsInVariables(); TestStyledTextInNibs();
   TestChatFeedback(); TestLooseWindows(); TestEarlyBarLook();
     TestRefilling();
     TestBackTitles();
