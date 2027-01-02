@@ -85,18 +85,6 @@
    "hurry": false
   },
   {
-   "pr": 1000249,
-   "branch": "uikit/core",
-   "sha": "d368732e025a014a13c4eecd59a14e980795d93c",
-   "title": "Layout in the order of iOS, and wheels and segmented controls as measured",
-   "body": "Views are laid out in iOS's order, and wheels and segmented controls follow what was measured on Apple's simulator.\n\n- **Layout order.** A view comes first, then its subviews from last to first. What gets marked on the way waits for the next round. Branches with nothing to lay out are skipped. The second pass that iOS 18.0 makes over new trees is left out.\n- **Collection views.** Sizes that a flow layout sets in its own `prepareLayout` count at once.\n- **Paths and colors.** `UIBezierPath.CGPath` and `UIColor.CGColor` stay valid after the object that made them is gone.\n- **Wheels.** A thrown wheel coasts to its row like a scroll view. A slow one goes to the nearest row. Apple's recording shows 64 points a second as slow; the limit of 100 is a guess.\n- **Segmented controls.** Segments have Apple's widths, unselected titles are regular on iOS 18, and shortened titles stay 6 points from the edges.\n- **Objective-C compiler.** Old Swift 4 names of UIKit work there too.\n- **Tests.** Two tests that had stopped being called run again.\n\nFSCalendar's Swift example opens all five pages and shows the right month.\n\nChecked: all Objective-C tests. The Swift UIKit tests last ran in full before the changes to wheels and segments. The test apps with wheels or segments are as close to Apple's iOS 18 pictures as before, or closer.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
-   "since": 1798850571.9025095,
-   "ok": "d368732e025a014a13c4eecd59a14e980795d93c",
-   "on": "95704789bafe9a130554a676850545e60d742108",
-   "hurry": false,
-   "pull": 686
-  },
-  {
    "pr": 1000250,
    "branch": "apps/untried-swiftui-4",
    "sha": "77e6a3bf8bf81c9fe4590dca3674d1cd57e3cb13",
@@ -248,10 +236,6 @@
  ],
  "failed": [],
  "landed": [
-  1000061,
-  475,
-  1000061,
-  1000065,
   1000061,
   1000065,
   1000063,
@@ -447,7 +431,11 @@
   1000248,
   1000242,
   1000245,
-  1000247
+  1000247,
+  1000245,
+  1000247,
+  1000248,
+  1000249
  ],
  "last": 1000254,
  "pulls": {
