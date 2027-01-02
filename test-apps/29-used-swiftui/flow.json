@@ -48,5 +48,13 @@
   {"args": ["-page", "menus"], "steps": [{"wait": 0.5}, {"shot": "menus"}, {"tap": "usual"}, {"wait": 1}, {"shot": "menus-usual"}]},
   {"args": ["-page", "menus"], "steps": [{"wait": 0.5}, {"tap": "action"}, {"wait": 1}, {"shot": "menus-action"}]},
   {"args": ["-page", "menus"], "steps": [{"wait": 0.5}, {"tap": "sections"}, {"wait": 1}, {"shot": "menus-sections"}]},
-  {"args": ["-page", "changes"], "steps": [{"wait": 0.5}, {"shot": "changes"}, {"tap": "count"}, {"wait": 0.6}, {"tap": "more"}, {"wait": 0.6}, {"tap": "twice"}, {"wait": 0.6}, {"shot": "changes-after"}]}
+  {"args": ["-page", "changes"], "steps": [{"wait": 0.5}, {"shot": "changes"}, {"tap": "count"}, {"wait": 0.6}, {"tap": "more"}, {"wait": 0.6}, {"tap": "twice"}, {"wait": 0.6}, {"shot": "changes-after"}]},
+  {"args": ["-page", "taps-more"], "steps": [{"wait": 0.5}, {"tapAt": [100, 120]}, {"wait": 0.8}, {"tapAt": [280, 120]}, {"wait": 0.8}, {"tapAt": [100, 220]}, {"wait": 0.8}, {"tapAt": [280, 220]}, {"wait": 0.8}, {"tapAt": [100, 320]}, {"wait": 0.8}, {"tapAt": [280, 320]}, {"wait": 0.8}, {"shot": "taps-more-once"}]},
+  {"args": ["-page", "taps-more"], "steps": [{"wait": 0.5}, {"doubleTapAt": [100, 120]}, {"wait": 0.8}, {"doubleTapAt": [280, 120]}, {"wait": 0.8}, {"doubleTapAt": [100, 220]}, {"wait": 0.8}, {"doubleTapAt": [280, 220]}, {"wait": 0.8}, {"doubleTapAt": [100, 320]}, {"wait": 0.8}, {"doubleTapAt": [280, 320]}, {"wait": 0.8}, {"shot": "taps-more-twice"}]},
+  {"args": ["-page", "presses"], "steps": [{"wait": 0.5}, {"drag": [60, 120, 90, 120, 0.3]}, {"wait": 0.5}, {"drag": [240, 120, 270, 120, 0.3]}, {"wait": 0.5}, {"drag": [60, 220, 160, 220, 0.3]}, {"wait": 0.5}, {"tapAt": [280, 220]}, {"wait": 0.6}, {"shot": "presses"}]},
+  {"args": ["-page", "masks"], "steps": [{"wait": 0.5}, {"tapAt": [110, 120]}, {"tapAt": [190, 120]}, {"tapAt": [265, 120]}, {"tapAt": [110, 220]}, {"tapAt": [190, 220]}, {"tapAt": [265, 220]}, {"tapAt": [110, 320]}, {"tapAt": [190, 320]}, {"tapAt": [265, 320]}, {"tapAt": [110, 420]}, {"tapAt": [190, 420]}, {"tapAt": [265, 420]}, {"wait": 0.6}, {"shot": "masks"}]},
+  {"args": ["-page", "row-heights"], "steps": [{"wait": 0.5}, {"shot": "row-heights"}]},
+  {"args": ["-page", "row-heights-plain"], "steps": [{"wait": 0.5}, {"shot": "row-heights-plain"}]},
+  {"args": ["-page", "weights"], "steps": [{"wait": 0.5}, {"shot": "weights"}]},
+  {"args": ["-page", "fills"], "steps": [{"wait": 0.5}, {"shot": "fills"}]}
 ] }
