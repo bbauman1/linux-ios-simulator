@@ -17,7 +17,7 @@ extension EnvironmentValues {
     }
 }
 extension View {
-    nonisolated public func redacted(reason: RedactionReasons) -> some View { transformEnvironment(\.redactionReasons) { $0.formUnion(reason) } }
+    nonisolated public func redacted(reason: RedactionReasons) -> some View { changeEnvironment(\.redactionReasons, by: reason) { $0.formUnion(reason) } }
     nonisolated public func unredacted() -> some View { environment(\.redactionReasons, []) }
     nonisolated public func privacySensitive(_ sensitive: Bool = true) -> some View { environment(\.isPrivate, sensitive) }
 }
