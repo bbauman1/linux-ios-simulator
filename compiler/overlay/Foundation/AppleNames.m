@@ -504,3 +504,26 @@ __attribute__((constructor)) static void SIMSuiteDefaults(void) {
     for (NSString *key in values) [owner setObject:values[key] forKey:key];
   }));
 }
+
+// Apps no longer call synchronize, and GNUstep only writes every 30 seconds. So what changed is saved here a moment later, and before the app ends.
+static NSMutableSet<NSUserDefaults *> *SIMChangedDefaults;
+static _Thread_local BOOL SIMSavesDefaults;
+/// FoundationAdditions has a function of this name for stock Swift.
+void sim_save_defaults(void) {
+  NSSet *all;
+  @synchronized (SIMChangedDefaults) { all = [SIMChangedDefaults copy]; [SIMChangedDefaults removeAllObjects]; }
+  BOOL was = SIMSavesDefaults; SIMSavesDefaults = YES;
+  for (NSUserDefaults *each in all) [each synchronize];
+  SIMSavesDefaults = was;
+}
+__attribute__((constructor)) static void SIMSaveChangedDefaults(void) {
+  SIMChangedDefaults = [NSMutableSet new];
+  dispatch_queue_t queue = dispatch_queue_create("sim.defaults", DISPATCH_QUEUE_SERIAL);
+  [NSNotificationCenter.defaultCenter addObserverForName:NSUserDefaultsDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *n) {
+    if (SIMSavesDefaults || ![n.object isKindOfClass:NSUserDefaults.class]) return;
+    BOOL first;
+    @synchronized (SIMChangedDefaults) { first = !SIMChangedDefaults.count; [SIMChangedDefaults addObject:n.object]; }
+    if (first) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 10), queue, ^{ sim_save_defaults(); });
+  }];
+  atexit(sim_save_defaults);
+}
