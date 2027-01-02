@@ -69,10 +69,10 @@ final class ForEachNode<Data: RandomAccessCollection, ID: Hashable, Content: Vie
         super.update(view, env)
         guard isSame, nodes.isEmpty || nodes[0].node is Row == env.appearsWhenDrawn else { return reevaluate() }
         if env.appearsWhenDrawn {
-            for entry in nodes { (entry.node as! Row).update(view, env) }
+            for entry in nodes { (entry.node as! Row).update(view, env.choosing(entry.id)) }
             if !defersRows { for entry in nodes { (entry.node as! Row).build() } }
         } else {
-            for entry in nodes { _ = reconcile(entry.node, entry.node.view!, env) }
+            for entry in nodes { _ = reconcile(entry.node, entry.node.view!, env.choosing(entry.id)) }
         }
     }
     override func reevaluate() {
