@@ -344,7 +344,11 @@ typedef NS_ENUM(NSInteger, SIMBarPlace) { SIMBarPlaceEdge, SIMBarPlaceInner, SIM
   if (!(self = [super initWithFrame:CGRectZero])) return nil;
   _toolbar = t;
   // A segmented control has no trough there. Its selected part is a little darker, as on glass of its own.
-  if ([item.customView isKindOfClass:[UISegmentedControl class]] && !item.hidesSharedBackground) ((UISegmentedControl *)item.customView).simOnGlass = YES;
+  if ([item.customView isKindOfClass:[UISegmentedControl class]] && !item.hidesSharedBackground) {
+    UISegmentedControl *s = (UISegmentedControl *)item.customView;
+    s.simOnGlass = YES;
+    s.bounds = CGRectMake(0, 0, s.bounds.size.width, MAX(s.bounds.size.height, 48));  // as high as the bar lets it be
+  }
   _own = item.customView; _shares = item.sharesBackground && !item.hidesSharedBackground;
   if (!item.hidesSharedBackground) { _glass = [[SIMGlassView alloc] initWithKind:SR_GLASS_REGULAR]; [self addSubview:_glass]; }
   [self addSubview:_own];
