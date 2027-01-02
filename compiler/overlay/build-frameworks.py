@@ -85,6 +85,9 @@ def mapdata(): return [*cmap('_MapData'), cobject('mapdata', '_MapData/data.S', 
 def sameas(n):
     def f(): modules(n); return ['-import-underlying-module', *(renderer() if n == 'ImageIO' else [])]
     return f
+def accelerate():   # Objective-C's Accelerate.h brings in the header with the functions.
+    modules('Accelerate'); subprocess.run([sys.executable, here + '/c-functions.py', 'Accelerate', root, inc + '/Accelerate/vDSP.h', tmp + '/Accelerate/ForC.swift'], check=True, stdout=subprocess.DEVNULL)
+    return ['-import-underlying-module']
 def gameplay():
     G = E.get('GNUSTEP_PREFIX', '/opt/openswift/gnustep'); d = here + '/GameplayKit'
     shutil.copytree(d + '/include', inc + '/GameplayKit', dirs_exist_ok=True); shutil.copy(d + '/StateMachine.swift', tmp + '/GameplayKit/StateMachine.swift')
@@ -93,10 +96,23 @@ def gameplay():
     return ['-import-underlying-module', tmp + '/GKState.o']
 def coremidi(): modules('CoreMIDITypes'); return []
 def coreaudiotypes(): modules('CoreAudioCTypes', 'CoreMIDITypes'); return []
+def audiotoolbox():   # C's functions, and a header for them under each of the names that C code imports
+    d = inc + '/AudioToolbox'; os.makedirs(d, exist_ok=True); swift = tmp + '/AudioToolbox/ForC.swift'
+    subprocess.run([sys.executable, here + '/c-functions.py', 'AudioToolbox', root, d + '/AudioToolboxC.h', swift], check=True, stdout=subprocess.DEVNULL)
+    with open(d + '/AudioToolbox.h', 'w') as f: f.write('#ifdef __swift__\n' + open(own('AudioToolbox')).read() + '#else\n#include <AudioToolbox/AudioToolboxC.h>\n#endif\n#ifdef __OBJC__\n#import <AudioToolbox/SIMAudioUnit.h>\n#endif\n')
+    shutil.copy(here + '/objc/AUAudioUnit.h', d + '/SIMAudioUnit.h')
+    for n in [f'AudioToolbox/{h}.h' for h in ('AudioServices', 'AudioQueue', 'AudioFile', 'AudioFileStream', 'AudioFormat', 'AudioConverter', 'ExtendedAudioFile', 'AUGraph', 'MusicPlayer', 'MusicDevice',
+              'AudioComponent', 'AudioUnit', 'AudioUnitProperties', 'AudioUnitParameters', 'AudioOutputUnit', 'AUComponent', 'AUAudioUnit', 'AUAudioUnitImplementation', 'AUParameters')] + [f'AudioUnit/{h}.h' for h in ('AudioUnit', 'AudioUnitProperties', 'AudioUnitParameters', 'AudioComponent', 'AUComponent',
+              'AudioOutputUnit', 'MusicDevice')] + ['CoreAudio/CoreAudioTypes.h', 'CoreAudioTypes/CoreAudioTypes.h', 'CoreAudioTypes/CoreAudioBaseTypes.h']:
+        os.makedirs(os.path.dirname(f'{inc}/{n}'), exist_ok=True)
+        with open(f'{inc}/{n}', 'w') as f: f.write('#pragma once\n#include <AudioToolbox/AudioToolbox.h>\n')
+    for m in ('AudioToolbox', 'AudioUnit'):   # for @import
+        with open(f'{inc}/{m}/module.modulemap', 'w') as f: f.write(f'module {m} [system] {{\n  header "{m}.h"\n  export *\n  link "swiftAudioToolbox"\n}}\n')
+    return []
 # Modules that Objective-C code imports too. The compiler writes a header with their classes, whose Swift side says what
 # is in it: /*@objc(name:)*/ becomes the attribute here, which stock Swift on Linux doesn't take.
 # compiler/overlay/objc/NAME.h has what such a header can't: structures, sets of choices and delegates, for Swift too. NAME.swift is compiled along.
-OBJC = {'AuthenticationServices', 'DeviceCheck', 'LocalAuthentication', 'MapKit', 'SafariServices', 'StoreKit', 'CoreLocation', 'CoreSpotlight', 'UserNotifications', 'WebKit'}
+OBJC = {'AuthenticationServices', 'Contacts', 'DeviceCheck', 'LocalAuthentication', 'MapKit', 'SafariServices', 'StoreKit', 'CoreLocation', 'CoreSpotlight', 'UserNotifications', 'WebKit'}
 # Of these, Objective-C gets everything that it can express, under the names in objc/NAME.names. share.py says how. objc/NAME.more.h has what comes after the classes.
 SHARED = {'Metal': [], 'ModelIO': [], 'MetalPerformanceShaders': ['Metal'], '_Metal_UIKit': ['Metal'], 'MetalKit': ['_Metal_UIKit', 'Metal', 'ModelIO']}   # with the ones that each builds on
 def shared(n, files=None):
@@ -107,11 +123,11 @@ OBJC |= set(SHARED)
 INSIDE = {'_Metal_UIKit': 'Metal'}
 # Modules that objc-frameworks/ has for Objective-C code. A header that Swift reads through another one gets only objc/NAME.h, because the rest are C's forms
 # of what the Swift module has.
-IN_C = {'CoreText', 'ImageIO', 'MobileCoreServices'}
+IN_C = {'CoreText', 'ImageIO', 'MobileCoreServices', 'AVFoundation'}
 # Classes that Objective-C code makes subclasses of. Those lack Swift's table of methods, so each method is found by its Objective-C name
 # or can't be overridden.
-SUBCLASSED = {'WebKit': 'WKWebView', 'MetalKit': 'MTKView', '_Metal_UIKit': 'CAMetalLayer'}
-NOT_IN_OBJC = re.compile(r'\basync\b|Result<|: FullscreenState|_ javaScript: String, in frame|WKFindConfiguration|completionHandler: \(@MainActor @Sendable \(Result')
+SUBCLASSED = {'WebKit': 'WKWebView', 'MetalKit': 'MTKView', '_Metal_UIKit': 'CAMetalLayer', 'AudioToolbox': 'AUAudioUnit'}
+NOT_IN_OBJC = re.compile(r'SpatialAudioExperience|AUMessageChannel|static func _|\basync\b|Result<|: FullscreenState|_ javaScript: String, in frame|WKFindConfiguration|completionHandler: \(@MainActor @Sendable \(Result')
 def own(n): return f'{here}/objc/{n}.h'
 NUMBERS = {'Int': 'NSInteger', 'UInt': 'NSUInteger', 'Int32': 'int32_t', 'OSStatus': 'int32_t', 'UInt32': 'uint32_t', 'Int64': 'int64_t', 'UInt64': 'uint64_t', 'Float': 'float'}
 def constants(n, files):
@@ -141,7 +157,7 @@ def header(n, files):
     for h in (f'{n}.h', f'{n}-Swift.h'): os.path.exists(f'{d}/{h}') and os.remove(f'{d}/{h}')
     if n in IN_C:
         with open(f'{d}/{n}.h', 'w') as f: f.write('#ifdef __swift__\n' + (open(own(n)).read() if has else '#import <Foundation/Foundation.h>\n') + f'#else\n#include_next <{n}/{n}.h>\n#endif\n')
-        module(f'{n}.h'); return ['-import-underlying-module'] if has else [], lambda: None
+        module(f'{n}.h'); return ['-import-underlying-module'] if has and n != 'AVFoundation' else [], lambda: None
     if has: shutil.copy(types, f'{d}/{n}Types.h'); module(f'{n}Types.h'); flags += ['-import-underlying-module']
     head, body = constants(n, files)
     if body:
@@ -188,12 +204,12 @@ def subclassed(n, text):
         if not m or 'override' in l.split('{')[0] or l.lstrip().startswith('//'): continue
         if re.match(r'  (@objc\S* )?public (convenience )?init', l) or 'typealias' in l or ' enum ' in l.split('{')[0]: body[i] = re.sub(r'^  (@objc\([^)]*\)) public init', r'  \1 public dynamic init', l); continue
         if NOT_IN_OBJC.search(l.split('{')[0]): body[i] = re.sub(r'\bopen ', 'final public ', re.sub(r'@objc\S* ?', '', l), count=1)
-        elif ' let ' not in l.split('=')[0]: body[i] = '  ' + ('' if '@objc' in l else '@objc ') + re.sub(r'\b(open|public)\b', r'\1 dynamic', l[2:], count=1)
+        elif ' let ' not in re.split('[={]', l)[0]: body[i] = '  ' + ('' if '@objc' in l else '@objc ') + re.sub(r'\b(open|public)\b', r'\1 dynamic', l[2:], count=1)
     return text[:start] + '\n'.join(body) + text[end:]
 def linked(flags):  # The compiler would take objects and archives for Swift files.
     return [w for f in flags for w in (('-Xlinker', f) if f.endswith(('.o', '.a')) else (f,))]
-SPECIAL = {'CryptoKit': cryptokit, 'Security': security, 'Compression': compression, 'Network': network, 'JavaScriptCore': javascript, 'PDFKit': pdf, 'CoreMIDI': coremidi, 'CoreAudioTypes': coreaudiotypes, 'GameplayKit': gameplay, 'simd': simd, 'Metal': metal,
-           'SpriteKit': box2d, 'SceneKit': bullet, '_MapData': mapdata, 'System': system, 'CoreText': renderer, 'ImageIO': sameas('ImageIO'), 'CoreImage': coreimage, 'Accelerate': sameas('Accelerate'),
+SPECIAL = {'CryptoKit': cryptokit, 'Security': security, 'Compression': compression, 'Network': network, 'JavaScriptCore': javascript, 'PDFKit': pdf, 'CoreMIDI': coremidi, 'CoreAudioTypes': coreaudiotypes, 'AudioToolbox': audiotoolbox, 'GameplayKit': gameplay, 'simd': simd, 'Metal': metal,
+           'SpriteKit': box2d, 'SceneKit': bullet, '_MapData': mapdata, 'System': system, 'CoreText': renderer, 'ImageIO': sameas('ImageIO'), 'CoreImage': coreimage, 'Accelerate': accelerate,
            'SwiftData': lambda: swift_files(f'{fw}/Sources/SQLiteFile')}
 def swift_files(d): return sorted(os.path.join(p, f) for p, _, fs in os.walk(d) for f in fs if f.endswith('.swift'))
 

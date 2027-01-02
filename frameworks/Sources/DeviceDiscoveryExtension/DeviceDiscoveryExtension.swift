@@ -104,6 +104,8 @@ public struct DDError: CustomNSError, Hashable, Sendable {
   public static var next: DDError.Code { .next }
 }
 extension DDError { public enum Code: Int, Sendable {
+  /// `catch DDError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? DDError)?.code == code }
   case success
   case unknown
   case badParameter

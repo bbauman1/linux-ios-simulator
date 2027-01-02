@@ -342,11 +342,24 @@ CGDataProviderRef CGImageGetDataProvider(CGImageRef i) {
 #pragma mark Bitmap contexts
 
 @interface SIMCGBitmapContext : SIMCGContext { @public
-  void *_data; size_t _w, _h, _stride, _bpp; CGBitmapContextReleaseDataCallback _release; void *_info; uint32_t _format; id _space; }
+  void *_data; size_t _w, _h, _stride, _bpp; bool _owned; CGBitmapContextReleaseDataCallback _release; void *_info; uint32_t _format; id _space;
+  // The alpha comes first in _data. The renderer can't draw on that, so it has pixels of its own, and _data follows when someone can look.
+  bool _alphaLeads; }
+- (void)show;
 @end
+/// Moves the alpha of each pixel to the front, or back behind the colors.
+static void Turn(const void *from, void *to, size_t w, size_t h, size_t stride, bool front) {
+  for (size_t y = 0; y < h; y++) {
+    const uint32_t *in = (const uint32_t *)(const void *)((const uint8_t *)from + y * stride); uint32_t *out = (uint32_t *)(void *)((uint8_t *)to + y * stride);
+    for (size_t x = 0; x < w; x++) out[x] = front ? in[x] << 8 | in[x] >> 24 : in[x] >> 8 | in[x] << 24;
+  }
+}
 @implementation SIMCGBitmapContext
+- (void)show { if (_alphaLeads && _data) Turn(sr_context_pixels(_c), _data, _w, _h, _stride, true); }
 - (void)dealloc {
+  if (!_owned) [self show];
   sr_release(_c); _c = NULL;  // before the pixels it draws on
+  if (_owned) free(_data);
   if (_release) _release(_info, _data);
 }
 @end
@@ -358,18 +371,20 @@ CGContextRef CGBitmapContextCreateWithData(void *data, size_t w, size_t h, size_
                                            CGBitmapContextReleaseDataCallback release, void *releaseInfo) {
   SrPixelFormat f; bool straight, alphaLeads;
   size_t bpp = (info & kCGBitmapAlphaInfoMask) == kCGImageAlphaOnly || CGColorSpaceGetNumberOfComponents(s) == 1 ? 8 : 32;
-  if (!w || !h || w > 32767 || h > 32767 || !Format(bpc, bpp, s, info, &f, &straight, &alphaLeads) || straight || alphaLeads) return NULL;
+  if (!w || !h || w > 32767 || h > 32767 || !Format(bpc, bpp, s, info, &f, &straight, &alphaLeads) || straight) return NULL;
   if (!stride && !data) stride = (w * bpp / 8 + 63) & ~(size_t)63;
   if (stride < w * bpp / 8) return NULL;
-  SrContext *sr = sr_context_create_bitmap_on(data, (int32_t)w, (int32_t)h, (int64_t)stride, IsP3(s) ? f | SR_PIXELS_DISPLAY_P3 : f, 1);
+  if (alphaLeads && stride % 4) return NULL;
+  SrContext *sr = sr_context_create_bitmap_on(alphaLeads ? NULL : data, (int32_t)w, (int32_t)h, (int64_t)stride, IsP3(s) ? f | SR_PIXELS_DISPLAY_P3 : f, 1);
   if (!sr) return NULL;
-  if (data) sr_context_shares_pixels(sr);
+  if (data && !alphaLeads) sr_context_shares_pixels(sr);
+  if (data && alphaLeads) Turn(data, sr_context_pixels(sr), w, h, stride, false);
   sr_context_translate(sr, 0, (double)h);
   sr_context_scale(sr, 1, -1);
   SIMCGBitmapContext *c = [[SIMCGBitmapContext alloc] initTaking:sr];
   c->_flipped = h;
   c->_data = data; c->_w = w; c->_h = h; c->_stride = stride; c->_bpp = bpp; c->_release = release; c->_info = releaseInfo;
-  c->_format = info; c->_space = s ? Retain(s) : nil;
+  c->_format = info; c->_space = s ? Retain(s) : nil; c->_alphaLeads = alphaLeads;
   return REF(CGContextRef, c);
 }
 /// UIKit's own image contexts: sRGB, 32 bits, top left origin, k pixels per point.
@@ -391,8 +406,12 @@ CGContextRef CGBitmapContextCreate(void *data, size_t w, size_t h, size_t bpc, s
 }
 void *CGBitmapContextGetData(CGContextRef c) {
   SIMCGBitmapContext *b = Bitmap(c);
+  if (!b) return NULL;
   // The context's own are only asked for here, so that most images of it need no copy.
-  return !b ? NULL : b->_data ?: sr_context_pixels(b->_c);
+  if (!b->_alphaLeads) return b->_data ?: sr_context_pixels(b->_c);
+  if (!b->_data) { b->_data = calloc(b->_h, b->_stride); b->_owned = true; }
+  [b show];
+  return b->_data;
 }
 size_t CGBitmapContextGetWidth(CGContextRef c) { SIMCGBitmapContext *b = Bitmap(c); return b ? b->_w : 0; }
 size_t CGBitmapContextGetHeight(CGContextRef c) { SIMCGBitmapContext *b = Bitmap(c); return b ? b->_h : 0; }

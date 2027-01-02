@@ -924,7 +924,9 @@ void SIMUpdateKeyboard(void) {
   if (!gWindow) return;
   if (gWindow.windowScene != UIApplication.sharedApplication.keyWindow.windowScene) gWindow.windowScene = UIApplication.sharedApplication.keyWindow.windowScene;
   UIKeyboardAppearance look = keys ? TRAIT(r, keyboardAppearance) : 0;
-  UIUserInterfaceStyle style = look == UIKeyboardAppearanceDark ? UIUserInterfaceStyleDark : look == UIKeyboardAppearanceLight ? UIUserInterfaceStyleLight : UIUserInterfaceStyleUnspecified;
+  UIUserInterfaceStyle style = look == UIKeyboardAppearanceDark ? UIUserInterfaceStyleDark : look == UIKeyboardAppearanceLight ? UIUserInterfaceStyleLight
+    // Without a wish, the keys look like the field, which may be in a part of the app with a look of its own.
+    : keys && [r isKindOfClass:[UIView class]] ? ((UIView *)r).traitCollection.userInterfaceStyle : UIUserInterfaceStyleUnspecified;
 
   CGFloat accessoryHeight = accessory ? HeightOfBar(accessory) : 0, inputHeight = 0;
   // Apps hide the keyboard but keep the caret with an empty view: only a view that may stretch gets the usual height.

@@ -212,8 +212,8 @@ typedef NS_ENUM(NSInteger, UISemanticContentAttribute) {
 + (void)animateWithSpringDuration:(NSTimeInterval)duration bounce:(CGFloat)bounce initialSpringVelocity:(CGFloat)velocity delay:(NSTimeInterval)delay options:(UIViewAnimationOptions)options animations:(void (NS_NOESCAPE ^)(void))animations completion:(void (^_Nullable)(BOOL finished))completion;
 + (void)transitionWithView:(UIView *)view duration:(NSTimeInterval)duration options:(UIViewAnimationOptions)options animations:(void (^_Nullable)(void))animations completion:(void (^_Nullable)(BOOL finished))completion;
 + (void)transitionFromView:(UIView *)fromView toView:(UIView *)toView duration:(NSTimeInterval)duration options:(UIViewAnimationOptions)options completion:(void (^_Nullable)(BOOL finished))completion;
-+ (void)animateKeyframesWithDuration:(NSTimeInterval)duration delay:(NSTimeInterval)delay options:(UIViewKeyframeAnimationOptions)options animations:(void (^)(void))animations completion:(void (^_Nullable)(BOOL finished))completion;
-+ (void)addKeyframeWithRelativeStartTime:(double)frameStartTime relativeDuration:(double)frameDuration animations:(void (^)(void))animations;
++ (void)animateKeyframesWithDuration:(NSTimeInterval)duration delay:(NSTimeInterval)delay options:(UIViewKeyframeAnimationOptions)options animations:(void (NS_NOESCAPE ^)(void))animations completion:(void (^_Nullable)(BOOL finished))completion;
++ (void)addKeyframeWithRelativeStartTime:(double)frameStartTime relativeDuration:(double)frameDuration animations:(void (NS_NOESCAPE ^)(void))animations;
 
 - (nullable UIView *)snapshotViewAfterScreenUpdates:(BOOL)afterUpdates;
 /// The insets are not applied when the snapshot is resized.
@@ -228,12 +228,15 @@ UIKIT_EXTERN const UIAccessibilityTraits UIAccessibilityTraitNone, UIAccessibili
     UIAccessibilityTraitStaticText, UIAccessibilityTraitSummaryElement, UIAccessibilityTraitNotEnabled, UIAccessibilityTraitUpdatesFrequently,
     UIAccessibilityTraitStartsMediaSession, UIAccessibilityTraitAdjustable, UIAccessibilityTraitAllowsDirectInteraction, UIAccessibilityTraitCausesPageTurn, UIAccessibilityTraitTabBar,
     UIAccessibilityTraitToggleButton, UIAccessibilityTraitSupportsZoom;
+/// Only what a UI test looks for has one: views, bar items, actions, menu items and images. An app's page can have its own property of this name.
+@protocol UIAccessibilityIdentification <NSObject>
+@property(nullable, nonatomic, copy) NSString *accessibilityIdentifier;
+@end
 @interface NSObject (UIAccessibility)
 @property(nonatomic) BOOL isAccessibilityElement;
 @property(nullable, nonatomic, copy) NSString *accessibilityLabel;
 @property(nullable, nonatomic, copy) NSString *accessibilityValue;
 @property(nullable, nonatomic, copy) NSString *accessibilityHint;
-@property(nullable, nonatomic, copy) NSString *accessibilityIdentifier;
 @property(nonatomic) UIAccessibilityTraits accessibilityTraits;
 @property(nonatomic) BOOL accessibilityViewIsModal;
 /// Whether something that folds is open.

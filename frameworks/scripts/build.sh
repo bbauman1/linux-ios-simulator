@@ -61,7 +61,7 @@ for name in notify dnssd; do swift_module "$name" Sources/"$name" -swift-version
  swiftc ${SWIFT_OPT:--O} -whole-module-optimization -swift-version 6 -parse-as-library -import-underlying-module -module-name Darwin -module-link-name Darwin \
    -Xfrontend -disable-autolink-library -Xfrontend Darwin -emit-library -emit-module -emit-module-path "$out/darwin/include/Darwin.swiftmodule" \
    -o "$out/libDarwin.so" -Xlinker -soname=libDarwin.so -I "$out/darwin/include" -I "$out/darwin/os" -L "$out/darwin/os" -Xlinker -rpath -Xlinker '$ORIGIN' -Xlinker -rpath -Xlinker '$ORIGIN/darwin/os' \
-   Sources/Darwin/{Darwin,FileCopies,Control}.swift "$objects/darwin.o"
+   Sources/Darwin/*.swift "$objects/darwin.o"
  swiftc ${SWIFT_OPT:--O} -whole-module-optimization -swift-version 6 -parse-as-library -module-name MachO -module-link-name MachO -emit-library -emit-module -emit-module-path "$out/darwin/include/MachO.swiftmodule" \
    -o "$out/libMachO.so" -Xlinker -soname=libMachO.so -I "$out/darwin/include" -I "$out/darwin/os" -L "$out" -L "$out/darwin/os" -Xlinker -rpath -Xlinker '$ORIGIN' Sources/MachO/MachO.swift) &
 # The headers alone, for C code that includes <mach/mach.h> and the like. Copies without a module map, so that Darwin stays hidden.
@@ -160,7 +160,7 @@ swift_module _LinkPresentationCore Sources/_LinkPresentationCore -swift-version 
 swift_module CoreSpotlight Sources/CoreSpotlight -swift-version 6 &
 swift_module CloudKit Sources/CloudKit -swift-version 5 &
 (after CloudKit; after CoreData; swift_module _CloudKit_CoreData Sources/_CloudKit_CoreData -swift-version 5) &
-(after CoreLocation; swift_module Intents Sources/Intents -swift-version 5) &
+(after CoreLocation; after UserNotifications; swift_module Intents Sources/Intents -swift-version 5) &
 swift_module AppleArchive Sources/AppleArchive -swift-version 6 -suppress-warnings -I "$out" -lCompression &
 swift_module FoundationModels Sources/FoundationModels -swift-version 5 &
 (after UserNotifications; after notify; swift_module ActivityKit Sources/ActivityKit -swift-version 5) &

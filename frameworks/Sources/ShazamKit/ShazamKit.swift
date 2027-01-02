@@ -160,6 +160,8 @@ public struct SHError: CustomNSError, Hashable, Sendable {
   public static var mediaLibrarySyncFailed: SHError.Code { .mediaLibrarySyncFailed }
 }
 extension SHError { public enum Code: Int, Sendable {
+  /// `catch SHError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? SHError)?.code == code }
   case matchAttemptFailed
   case signatureInvalid
   case signatureDurationInvalid

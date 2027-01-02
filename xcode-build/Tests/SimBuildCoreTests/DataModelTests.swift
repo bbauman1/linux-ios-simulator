@@ -125,14 +125,14 @@ import Testing
         #expect(messages.contains("shiny of <entity> is not supported yet"))
     }
 
-    /// Through a whole build, in a package whose only resource is a model.
-    @Test func goesIntoTheResourceBundle() throws {
+    /// Through a whole build, in a package whose only resource is a model. Xcode compiles it as well when it should be copied.
+    @Test(arguments: [".process(\"Resources\")", ".copy(\"Resources/Shop.xcdatamodeld\")"]) func goesIntoTheResourceBundle(rule: String) throws {
         let folder = try model(["Shop": "<entity name=\"A\" representedClassName=\"A\"/>"]) + "/.."
         let package = URL(fileURLWithPath: folder).standardizedFileURL.path + "/Package"
         try Files.writeIfChanged("""
         // swift-tools-version: 5.9
         import PackageDescription
-        let package = Package(name: "Store", targets: [.target(name: "Store", resources: [.process("Resources")]),
+        let package = Package(name: "Store", targets: [.target(name: "Store", resources: [\(rule)]),
                                                        .testTarget(name: "StoreTests", dependencies: ["Store"])])
         """, to: package + "/Package.swift")
         try Files.writeIfChanged("import Foundation\npublic let model = Bundle.module.url(forResource: \"Shop\", withExtension: \"momd\")\n",
