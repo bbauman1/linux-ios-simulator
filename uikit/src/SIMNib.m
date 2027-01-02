@@ -133,6 +133,21 @@ static Class ClassNamed(NSString *name) {
   return found;
 }
 
+// A Swift class with a generic class above it is unknown to Objective-C until its first use. Swift's runtime finds it by its mangled name.
+// Only where Swift classes are Objective-C classes; otherwise the library that runs Swift apps has registered them all.
+static Class SwiftClassNamed(NSString *module, NSString *name) {
+  static Class (*ready)(Class); static void *(*find)(const char *, size_t, const void *, const void *const *);
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{ ready = dlsym(RTLD_DEFAULT, "swift_getInitializedObjCClass"); find = dlsym(RTLD_DEFAULT, "swift_getTypeByMangledNameInContext"); });
+  if (!ready || !find || !name.length) return Nil;
+  if (!module.length) module = [NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleExecutable"];
+  if (!module.length) return Nil;
+  NSString *m = [[module componentsSeparatedByCharactersInSet:[NSCharacterSet.alphanumericCharacterSet invertedSet]] componentsJoinedByString:@"_"];
+  const char *t = [NSString stringWithFormat:@"%zu%@%zu%@C", strlen(m.UTF8String), m, strlen(name.UTF8String), name].UTF8String;
+  Class c = (__bridge Class)find(t, strlen(t), NULL, NULL);
+  return c ? ready(c) : Nil;
+}
+
 // The one that takes an unwind in `c` or anywhere below it, such as a page of a navigation controller inside a tab bar.
 static UIViewController *UnwindTarget(UIViewController *c, SEL action, UIViewController *source, id sender) {
   if (c == source) return nil;
@@ -285,6 +300,7 @@ static NSAttributedString *Styled(SIMNibContext *nib, NSArray *fragments) {
   if (custom) {
     if (node[@"customModule"]) c = NSClassFromString([NSString stringWithFormat:@"%@.%@", node[@"customModule"], custom]);
     if (!c) c = ClassNamed(custom);
+    if (!c) c = SwiftClassNamed(node[@"customModule"], custom);
     if (!c) NSLog(@"Unknown class %@ in Interface Builder file.", custom);
   }
   if (!c) c = ClassNamed(name);
