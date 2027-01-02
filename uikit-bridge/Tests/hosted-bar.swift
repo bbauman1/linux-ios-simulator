@@ -2,12 +2,13 @@
 import SwiftUI
 import UIKit
 
-final class Model: ObservableObject { @Published var title = "First"; @Published var hasButton = true; @Published var count = 0 }
+final class Model: ObservableObject { @Published var title = "First"; @Published var hasButton = true; @Published var count = 0; @Published var hasMore = false }
 struct Page: View {
     @ObservedObject var model: Model
     var body: some View {
         Text("Hello").navigationTitle(model.title).navigationBarTitleDisplayMode(.inline)
             .toolbar { if model.hasButton { ToolbarItem(placement: .navigationBarTrailing) { Button("Add \(model.count)") { model.count += 1 } } } }
+            .toolbar { ToolbarItemGroup(placement: .navigationBarTrailing) { if model.hasMore { Button("More") {} } } }
     }
 }
 struct Inner: View { var body: some View { NavigationStack { Text("Hello").navigationTitle("Inside") } } }
@@ -30,15 +31,17 @@ struct Plain: View { var body: some View { Text("Hello") } }
             self.check("small title", page.navigationItem.largeTitleDisplayMode == .never)
             let button = page.navigationItem.rightBarButtonItem?.customView
             self.check("button has a size and is in the bar", (button?.bounds.width ?? 0) > 20 && button?.isDescendant(of: bar.navigationBar) == true)
+            self.check("a group without contents has no button", page.navigationItem.rightBarButtonItems?.count == 1)
             self.check("the app's own button stays", page.navigationItem.leftBarButtonItem === own)
-            (model.title, model.count) = ("Second", 1000)
+            (model.title, model.count, model.hasMore) = ("Second", 1000, true)
             let width = button?.bounds.width ?? 0
             self.later {
                 self.check("new title", page.navigationItem.title == "Second")
-                let now = page.navigationItem.rightBarButtonItem?.customView
+                self.check("and one when it has some", page.navigationItem.rightBarButtonItems?.count == 2)
+                let now = page.navigationItem.rightBarButtonItems?.first { $0.customView === button }?.customView
                 self.check("the button keeps its view", now === button)
                 self.check("the button grows: \(width) to \(now?.bounds.width ?? 0), wants \(now?.intrinsicContentSize.width ?? 0)", (now?.bounds.width ?? 0) > width + 10)
-                model.hasButton = false
+                (model.hasButton, model.hasMore) = (false, false)
                 let inner = UIHostingController(rootView: Inner()), plain = UIHostingController(rootView: Plain())
                 (inner.title, plain.title) = ("Outside", "Own title")
                 bar.setViewControllers([page, inner, plain], animated: false)

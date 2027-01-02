@@ -223,7 +223,8 @@ enum Languages {
   /// The language that the app was made in. Foundation's developmentLocalization crashes when the bundle doesn't say.
   static func own(_ bundle: Bundle) -> String? { bundle.infoDictionary?["CFBundleDevelopmentRegion"] as? String }
   static func chosen(_ bundle: Bundle) -> [String] {
-    let available = bundle.localizations
+    var available = bundle.localizations
+    if available.contains("Base"), let own = own(bundle), !available.contains(own) { available.append(own) }   // Base.lproj has the files of this one.
     if let found = match(available, wanted) { return [found] }
     return [own(bundle).flatMap { available.contains($0) ? $0 : nil } ?? available.first].compactMap { $0 }
   }
