@@ -2789,6 +2789,14 @@ static void TestBarsAndCommands(void) {
   one.titlePositionAdjustment = UIOffsetMake(0, -3);
   tabs.items = @[ one ]; [tabs layoutIfNeeded];
   CHECK(label(tabs).frame.origin.y == y - 3, "moved title: %g %g", y, label(tabs).frame.origin.y);
+  if (SIMSystemVersion() >= 26) {
+    UITabBar *five = [[UITabBar alloc] initWithFrame:CGRectMake(0, 0, 360, 49)];
+    NSMutableArray *all = [NSMutableArray new];
+    for (int i = 0; i < 5; i++) [all addObject:[[UITabBarItem alloc] initWithTitle:@"One" image:plus tag:i]];
+    five.items = all; [five layoutIfNeeded];
+    CGFloat pill = label(five).superview.bounds.size.width;
+    CHECK(fabs(pill - 67.87) < 0.1, "five tabs in a narrow bar have narrower pills: %g", pill);
+  }
   UICommand *c = [UICommand commandWithTitle:@"C" image:nil action:@selector(copy:) propertyList:nil];
   [c simSetAlternates:@[ [UICommandAlternate alternateWithTitle:@"D" action:@selector(cut:) modifierFlags:UIKeyModifierAlternate] ]];
   CHECK([[(UICommand *)[c copy] alternates].firstObject.title isEqual:@"D"], "alternates");
@@ -4724,6 +4732,45 @@ static void TestSegmentsInBar(void) {
   vc.navigationItem.titleView = wide;
   [w layoutIfNeeded];
   CHECK(wide.bounds.size.height == 48 && wide.bounds.size.width == 240);
+  w.hidden = YES;
+}
+// SwiftUI's bars veil a scroll view inside a UIKit view, and the navigation bar leaves that to them.
+@protocol VeiledBars - (void)simVeilBars:(NSValue *)bars; @end
+static void TestVeilsOfSwiftUIBars(void) {
+  UIViewController *vc = [UIViewController new];
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:vc];
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 402, 874)];
+  w.rootViewController = n;
+  [w makeKeyAndVisible];
+  UIView *holder = [[UIView alloc] initWithFrame:vc.view.bounds], *between = [[UIView alloc] initWithFrame:vc.view.bounds];
+  UIScrollView *s = [[UIScrollView alloc] initWithFrame:vc.view.bounds];
+  s.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+  s.contentInset = UIEdgeInsetsMake(160, 0, 100, 0);
+  [vc.view addSubview:holder]; [holder addSubview:between]; [between addSubview:s];
+  [vc setContentScrollView:s];
+  [(id<VeiledBars>)holder simVeilBars:[NSValue valueWithUIEdgeInsets:UIEdgeInsetsMake(160, 44, 100, 0)]];
+  s.contentSize = CGSizeMake(402, 2000);
+  s.contentOffset = CGPointMake(0, -160);
+  [w layoutIfNeeded];
+  NSArray<UIView *> *(^veils)(void) = ^{ return [holder.subviews filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(UIView *v, NSDictionary *b) { return v != between && !v.hidden; }]]; };
+  // At the top nothing lies under the bar there, but under the one at the bottom.
+  CHECK(veils().count == 1 && CGRectEqualToRect(veils().firstObject.frame, CGRectMake(0, 774, 402, 100)));
+  s.contentOffset = CGPointMake(0, 0);
+  CHECK(veils().count == 2 && ![[n.navigationBar valueForKey:@"simShowsBackground"] boolValue]);
+  s.contentOffset = CGPointMake(0, 2000 - 774);
+  CHECK(veils().count == 1 && CGRectEqualToRect(veils().firstObject.frame, CGRectMake(0, 0, 402, 160)));
+  // A large title is whole while the bar's room is in sight, and goes with the content from there.
+  n.navigationBar.prefersLargeTitles = YES;
+  CGFloat (^height)(void) = ^{ [w layoutIfNeeded]; return n.navigationBar.bounds.size.height; };
+  CGFloat top = n.navigationBar.frame.origin.y;
+  s.contentOffset = CGPointMake(0, -(top + 54 + 52 + 44));
+  CHECK(height() == 106);
+  s.contentOffset = CGPointMake(0, -(top + 54 + 20 + 44));
+  CHECK(height() == 74);
+  n.navigationBar.prefersLargeTitles = NO;
+  [(id<VeiledBars>)holder simVeilBars:[NSValue valueWithUIEdgeInsets:UIEdgeInsetsZero]];
+  s.contentOffset = CGPointMake(0, 20);
+  CHECK(veils().count == 0 && [[n.navigationBar valueForKey:@"simShowsBackground"] boolValue]);
   w.hidden = YES;
 }
 static void TestOwnViewsOnGlass(void) {
@@ -10304,6 +10351,16 @@ static void TestLayerKinds(NSString *dir) {
   wrap.string = @"Several centred lines in bold"; wrap.font = [UIFont boldSystemFontOfSize:1]; wrap.fontSize = 20; wrap.wrapped = YES;
   wrap.alignmentMode = kCAAlignmentCenter; wrap.foregroundColor = UIColor.redColor.CGColor;
   [root.layer addSublayer:wrap];
+  CATextLayer *middle = [CATextLayer layer];
+  middle.frame = CGRectMake(20, 180, 200, 26);
+  middle.string = @"Hi"; middle.fontSize = 18; middle.alignmentMode = kCAAlignmentCenter; middle.foregroundColor = UIColor.blackColor.CGColor;
+  [root.layer addSublayer:middle];
+  UIImage *shown = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(200, 26)] imageWithActions:^(UIGraphicsImageRendererContext *c) {
+    [UIColor.whiteColor setFill]; [c fillRect:CGRectMake(0, 0, 200, 26)];
+    [middle renderInContext:c.CGContext];
+  }];
+  CGFloat k = shown.scale;
+  CHECK(Ink(shown, CGRectMake(0, 0, 80 * k, 26 * k)) == 0 && Ink(shown, CGRectMake(80 * k, 0, 40 * k, 26 * k)) > 0 && Ink(shown, CGRectMake(120 * k, 0, 80 * k, 26 * k)) == 0);
   CGSize s = [wrap preferredFrameSize];
   CHECK(s.width <= 130 && s.height > 40 && s.height < 110);
 
@@ -13372,7 +13429,7 @@ int main(int argc, char **argv) {
     TestDrawnUnseen(); TestBundles(dir); TestPlainColumns();
     TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestLottieLayers(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestMovingAnimatedLayers(); TestStackInBar(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
-    if (SIMSystemVersion() > 26) { TestOwnViewsOnGlass(); TestSegmentsInBar(); TestFirstBarLook(); }
+    if (SIMSystemVersion() > 26) { TestOwnViewsOnGlass(); TestSegmentsInBar(); TestVeilsOfSwiftUIBars(); TestFirstBarLook(); }
     TestPinnedHeader(); TestNewSearch(dir); TestLoneSearchBars(dir); TestNewEditMenu(dir); TestMenuDrop(); TestNewToolbar(dir); TestSubtitles(dir); TestBarImageInsets(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage();
     TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal(); TestAccessoryPages(); TestLinks();
     TestCalendar([dir stringByAppendingPathComponent:@"new"]);

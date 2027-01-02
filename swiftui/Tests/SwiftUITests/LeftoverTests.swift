@@ -7,6 +7,23 @@ import Testing
     final class Log { var events: [String] = [] }
     private func all(_ node: RenderNode) -> [RenderNode] { [node] + node.children.flatMap(all) }
 
+    /// Measured on iOS 27.2 with test-apps/18-details-swiftui, page lone-spacers.
+    @Test func spacersDoNotSizeZStacks() {
+        func width(_ view: some View) -> CGFloat {
+            var size = CGSize.zero
+            phone(ZStack { Color.clear.frame(width: 50, height: 10); view }.onGeometryChange(for: CGSize.self, of: \.size) { size = $0 }).render()
+            return size.width
+        }
+        #expect(width(Spacer()) == 50)
+        #expect(width(HStack { Spacer() }) == 50)
+        #expect(width(HStack { EmptyView(); Spacer(minLength: 0); EmptyView() }) == 50)
+        #expect(width(VStack { Spacer() }) == 50)
+        #expect(width(Color.red.layoutPriority(-1)) == 50)
+        #expect(width(HStack { Spacer(); Spacer() }) > 300)
+        #expect(width(HStack { if Bool.random() || true { Spacer() } }) > 300)
+        #expect(width(HStack { Spacer().padding(1) }) > 300)
+    }
+
     @Test func removedViewsAreFreed() {
         final class Token {}
         struct Page: View { let token: Token; var body: some View { Text("page").padding().onTapGesture {} } }
