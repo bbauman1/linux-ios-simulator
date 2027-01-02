@@ -106,7 +106,9 @@
    "title": "Fixes from four more open source apps: pages, passwords, SpriteKit and Core Data",
    "body": "Fixes found with open source apps: an Animal Crossing app, a synthesizer, the Composable Architecture's examples and Nuke's demo.\n\n**UIKit**\n- A navigation controller that isn't on screen loads the views of its pages when they are laid out or appear, as on iOS. Before, a page loaded inside whatever code pushed it, and an app that observes its state built its screen again at each key.\n- Password fields no longer start with a capital letter.\n- `#Preview` for view controllers takes `traits:`, and no longer clashes with SwiftUI's.\n- `EdgeInsets` and `NSDirectionalEdgeInsets` convert into each other.\n\n**SpriteKit**\n- A scene in a `SpriteView` is told that it is on screen once it has a size. Scenes that divide by their size crashed.\n- `SKTransformNode`, which turns in space.\n\n**For apps with Objective-C**\n- Key paths and Swift objects work as keys of an `NSDictionary`.\n- A fetched results controller tells its delegate the changes as a `CollectionDifference`.\n- `URLSessionTaskMetrics.DomainResolutionProtocol`; `URLProtocol`'s initializers take nil as on Apple's systems.\n\n**Building**\n- Classes made for Core ML models have the names that Xcode gives them.\n\nTested: simbuild 150, SwiftUI 717, Core Data 151 checks, UIKit's four test programs, SpriteKit 49. Five of the compiler's language tests fail on my machine with and without this change, because its compiler package is older than they are.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
    "since": 1798864068.5737348,
-   "hurry": false
+   "hurry": false,
+   "ok": "7c1662e7c3bb107fbf2c5b7d90105ba8a3a72e8b",
+   "on": "24bf48b33bcaaac6f4ce01fd2768a6594b548e65"
   },
   {
    "pr": 1000303,
@@ -205,23 +207,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798866074.662732,
-  "beat": 1798866074.662732
+  "since": 1798866077.794062,
+  "beat": 1798866077.794062
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "382f2878",
-   "kind": "check",
-   "prs": [
-    1000302
-   ],
-   "shas": [
-    "7c1662e7c3bb107fbf2c5b7d90105ba8a3a72e8b"
-   ],
-   "since": 1798864082.1926212,
-   "beat": 1798866074.6627302
-  },
   {
    "by": "5f2bc828",
    "kind": "train",
