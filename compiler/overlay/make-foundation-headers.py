@@ -512,6 +512,10 @@ def main(src, dst):
     if k != 3: sys.exit(f'NSObject+GNUstepBase.h: {k} methods that never return, not 3')
     t = t.replace('- (NSComparisonResult) compare: (id)anObject;\n', '')  # Not Apple's, and an app may have a compare(_:) of its own
     open(p, 'w').write(t)
+    # An app may have a header called block.h, and Xcode's header maps don't tell capitals apart. Beside this folder it's the right one.
+    p = os.path.join(dst, 'GNUstepBase', 'GSVersionMacros.h'); t = open(p).read(); k = t.count('<Block.h>')
+    if k != 2: sys.exit(f'GSVersionMacros.h: Block.h {k} times, not 2')
+    open(p, 'w').write(t.replace('<Block.h>', '"../Block.h"'))
     f = os.path.join(dst, 'Foundation')
     n = 0
     for name in sorted(os.listdir(f)):
