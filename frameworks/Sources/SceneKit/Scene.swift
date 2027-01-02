@@ -2,6 +2,8 @@ public enum SCNFogKind: Sendable { case linear }
 
 open class SCNScene: NSObject {
   public let rootNode = SCNNode(), background = SCNMaterialProperty(), lightingEnvironment = SCNMaterialProperty()
+  /// Light from all sides for physically based surfaces of a scene without surroundings of its own, for RealityKit: overall, and how much more from the right, above and the front
+  public var _usualLight: SIMD4<Float>? { didSet { Changes.note() } }
   open var isPaused = false { didSet { Changes.note() } }
   open var wantsScreenSpaceReflection = false
   open var fogStartDistance: CGFloat = 0 { didSet { Changes.note() } }

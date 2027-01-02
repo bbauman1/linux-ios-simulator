@@ -337,18 +337,20 @@ public struct OrthographicCameraComponent: Component, Visible, Sendable {
 extension HasPerspectiveCamera { public var camera: PerspectiveCameraComponent { get { components[PerspectiveCameraComponent.self] ?? .init() } set { components.set(newValue) } } }
 @preconcurrency @MainActor open class PerspectiveCamera: Entity, HasPerspectiveCamera { public required init() { super.init(); camera = .init() } }
 
-/// SceneKit's lights of 1,000 are as bright as RealityKit's 2,145.7 lux.
-private func lamp(_ kind: SCNLight.LightType, _ color: UIColor, _ lux: Float) -> SCNLight { let l = SCNLight(); l.type = kind; l.color = color; l.intensity = CGFloat(lux / 2145.7078 * 1000); return l }
+/// What SceneKit makes of a lamp's strength at a distance of one
+private let near: Float = 318.30989
+/// SceneKit's lights of 1,000 are as bright as RealityKit's 3,142 lux.
+private func lamp(_ kind: SCNLight.LightType, _ color: UIColor, _ lux: Float) -> SCNLight { let l = SCNLight(); l.type = kind; l.color = color; l.intensity = CGFloat(lux / .pi); return l }
 public struct DirectionalLightComponent: Component, Visible, @unchecked Sendable {
   public typealias Color = UIColor
   public var color: Color, intensity: Float, isRealWorldProxy: Bool
   public init(color: Color = .white, intensity: Float = 2145.7078, isRealWorldProxy: Bool = false) { self.color = color; self.intensity = intensity; self.isRealWorldProxy = isRealWorldProxy }
-  func show(on entity: Entity) { let shade = entity.node.light?.castsShadow ?? false; entity.node.light = lamp(.directional, color, intensity); entity.node.light!.castsShadow = shade }
+  func show(on entity: Entity) { entity.node.light = lamp(.directional, color, intensity); entity.components[Shadow.self]?.show(on: entity) }
   static func hide(on entity: Entity) { entity.node.light = nil }
   public struct Shadow: Component, Visible, Sendable {
     public var maximumDistance: Float?, depthBias: Float
     public init(maximumDistance: Float? = 5, depthBias: Float = 1) { self.maximumDistance = maximumDistance; self.depthBias = depthBias }
-    func show(on entity: Entity) { entity.node.light?.castsShadow = true }
+    func show(on entity: Entity) { guard let l = entity.node.light else { return }; l.castsShadow = true; l.shadowMapSize = CGSize(width: 2048, height: 2048); l.maximumShadowDistance = CGFloat(maximumDistance ?? 100) }
     static func hide(on entity: Entity) { entity.node.light?.castsShadow = false }
   }
 }
@@ -357,7 +359,7 @@ public struct PointLightComponent: Component, Visible, @unchecked Sendable {
   public var color: Color, intensity: Float, attenuationRadius: Float, attenuationFalloffExponent: Float = 2
   public init(color: Color = .white, intensity: Float = 26963.76, attenuationRadius: Float = 10) { self.color = color; self.intensity = intensity; self.attenuationRadius = attenuationRadius }
   public init(cgColor: CGColor, intensity: Float = 26963.76, attenuationRadius: Float = 10) { self.init(color: UIColor(cgColor: cgColor), intensity: intensity, attenuationRadius: attenuationRadius) }
-  func show(on entity: Entity) { let l = lamp(.omni, color, intensity / (4 * .pi)); fade(l, attenuationRadius, attenuationFalloffExponent); entity.node.light = l }
+  func show(on entity: Entity) { let l = lamp(.omni, color, intensity / (4 * .pi) / near); fade(l, attenuationRadius, attenuationFalloffExponent); entity.node.light = l }
   static func hide(on entity: Entity) { entity.node.light = nil }
 }
 private func fade(_ l: SCNLight, _ radius: Float, _ power: Float) { l.attenuationStartDistance = 0; l.attenuationEndDistance = CGFloat(radius); l.attenuationFalloffExponent = CGFloat(power) }
@@ -365,7 +367,7 @@ public struct SpotLightComponent: Component, Visible, @unchecked Sendable {
   public typealias Color = UIColor
   public var color: Color, intensity: Float, innerAngleInDegrees: Float, outerAngleInDegrees: Float, attenuationRadius: Float, attenuationFalloffExponent: Float = 2
   public init(color: Color = .white, intensity: Float = 6740.94, innerAngleInDegrees: Float = 45, outerAngleInDegrees: Float = 60, attenuationRadius: Float = 10) { self.color = color; self.intensity = intensity; self.innerAngleInDegrees = innerAngleInDegrees; self.outerAngleInDegrees = outerAngleInDegrees; self.attenuationRadius = attenuationRadius }
-  func show(on entity: Entity) { let shade = entity.node.light?.castsShadow ?? false, l = lamp(.spot, color, intensity / .pi); l.spotInnerAngle = CGFloat(innerAngleInDegrees) * 2; l.spotOuterAngle = CGFloat(outerAngleInDegrees) * 2; l.castsShadow = shade; fade(l, attenuationRadius, attenuationFalloffExponent); entity.node.light = l }
+  func show(on entity: Entity) { let shade = entity.node.light?.castsShadow ?? false, l = lamp(.spot, color, intensity / .pi / near); l.spotInnerAngle = CGFloat(innerAngleInDegrees) * 2; l.spotOuterAngle = CGFloat(outerAngleInDegrees) * 2; l.castsShadow = shade; fade(l, attenuationRadius, attenuationFalloffExponent); entity.node.light = l }
   static func hide(on entity: Entity) { entity.node.light = nil }
   public struct Shadow: Component, Visible, Sendable {
     public init() {}

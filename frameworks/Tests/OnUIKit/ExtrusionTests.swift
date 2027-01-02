@@ -35,11 +35,11 @@ private func near(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ room: Float = 1e-3) ->
     o = .init(); o.extrusionMethod = .tracePositions([[0, 0, 0], [0, 0, 1], [1, 0, 1]]); let bent = try MeshResource(extruding: SwiftUI.Path(CGRect(x: -0.1, y: -0.1, width: 0.2, height: 0.2)), extrusionOptions: o)
     check(near(bent.bounds.min, [-0.1, -0.1, 0], 0.05) && near(bent.bounds.max, [1, 0.1, 1.1], 0.05), "bent \(bent.bounds)"); check(volume(bent) > 0.05, "bent volume \(volume(bent))")
     o.extrusionMethod = .tracePositions([.zero]); check((try? MeshResource(extruding: square, extrusionOptions: o)) == nil, "one place is too few")
-    // Letters: 72 points are a metre.
-    var text = AttributedString("HI"); text.uiKit.font = .systemFont(ofSize: 72); o = .init(); o.extrusionMethod = .linear(depth: 0.2)
+    // Letters: a font of size 1 is a metre high.
+    var text = AttributedString("HI"); text.uiKit.font = .systemFont(ofSize: 1); o = .init(); o.extrusionMethod = .linear(depth: 0.2)
     let t = try MeshResource(extruding: text, extrusionOptions: o), flat = volume(t); check((0.6...0.8).contains(t.bounds.extents.y), "height \(t.bounds)"); check(abs(t.bounds.extents.z - 0.2) < 1e-4, "depth")
     o.chamferRadius = 0.02; let soft2 = volume(try MeshResource(extruding: text, extrusionOptions: o)); check(soft2 < flat && soft2 > flat * 0.9, "letters \(flat) \(soft2)")
-    text.uiKit.font = .systemFont(ofSize: 1); let tiny = try MeshResource(extruding: text); check(abs(tiny.bounds.extents.y * 72 - t.bounds.extents.y) < 0.02, "small letters \(tiny.bounds)")
+    text.uiKit.font = .systemFont(ofSize: 0.01); let tiny = try MeshResource(extruding: text); check(abs(tiny.bounds.extents.y * 100 - t.bounds.extents.y) < 0.02, "small letters \(tiny.bounds)")
     // SceneKit
     let shape = SCNShape(path: UIBezierPath(rect: CGRect(x: 0, y: 0, width: 10, height: 10)), extrusionDepth: 4); check(shape.elementCount == 3, "parts \(shape.elementCount)")
     shape.chamferRadius = 1; check(shape.elementCount == 5, "parts with edges \(shape.elementCount)"); let b = shape.boundingBox; check(b.min.x == 0 && b.max.x == 10 && b.max.z == 2, "shape's box")

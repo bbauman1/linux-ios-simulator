@@ -7,7 +7,7 @@ import simd
 
 extension MeshResource {
   public struct GenerateTextOptions: Sendable {
-    /// In points, 72 of them to a metre. Nil has room for any text.
+    /// In the same measure as the font. Nil has room for any text.
     public var containerFrame: CGRect?
     public init() {}
   }
@@ -57,11 +57,11 @@ extension MeshResource {
     self.init(SCNGeometry(sources: g.sources, elements: elements), materials: last + 1)
   }
   public convenience init(extruding path: SwiftUI.Path, extrusionOptions: ShapeExtrusionOptions = ShapeExtrusionOptions()) throws { try self.init(path.cgPath, evenOdd: true, extrusionOptions) }
-  /// Font sizes are in points, 72 of them to a metre.
+  /// A font of size 1 is a metre high, as measured on a picture of a RealityKit app, and as Apple's examples use it. (Its documentation speaks of 72 points to a metre.)
   public convenience init(extruding string: AttributedString, textOptions: GenerateTextOptions = GenerateTextOptions(), extrusionOptions: ShapeExtrusionOptions = ShapeExtrusionOptions()) throws {
     let text = (try? NSAttributedString(string, including: \.uiKit)) ?? NSAttributedString(string), t = SCNText(string: text, extrusionDepth: 0); t.font = .systemFont(ofSize: 12)
     if let frame = textOptions.containerFrame { t.isWrapped = true; t.containerFrame = frame }
-    let largest = string.runs.compactMap { $0.uiKit.font?.pointSize }.max() ?? 12, k = 64 / Swift.max(largest, 1e-6), small = CGMutablePath(); small.addPath(t._outline(times: k), transform: CGAffineTransform(scaleX: 1 / (72 * k), y: 1 / (72 * k)))
+    let largest = string.runs.compactMap { $0.uiKit.font?.pointSize }.max() ?? 12, k = 64 / Swift.max(largest, 1e-6), small = CGMutablePath(); small.addPath(t._outline(times: k), transform: CGAffineTransform(scaleX: 1 / k, y: 1 / k))
     try self.init(small, evenOdd: false, extrusionOptions)
   }
 }

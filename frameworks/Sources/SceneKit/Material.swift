@@ -181,6 +181,8 @@ open class SCNMaterial: NSObject, NSCopying {
   public let ambientOcclusion = SCNMaterialProperty(), selfIllumination = SCNMaterialProperty(UIColor.black), metalness = SCNMaterialProperty(0.0), roughness = SCNMaterialProperty(0.2), clearCoat = SCNMaterialProperty(), clearCoatRoughness = SCNMaterialProperty(), clearCoatNormal = SCNMaterialProperty()
   open var lightingModel = LightingModel.blinn { didSet { Changes.note() } }
   open var shininess: CGFloat = 1 { didSet { Changes.note() } }
+  /// Whether bright colors get duller, as RealityKit draws them
+  public var _toned = false
   open var locksAmbientWithDiffuse = true, fresnelExponent: CGFloat = 0, isLitPerPixel = true
   private var alpha: CGFloat = 1, tweens = Tweens()
   public let _moves = _SCNMoves(["transparency": "t"], rest: true)
@@ -220,7 +222,7 @@ open class SCNMaterial: NSObject, NSCopying {
     }
     (c.name, c.lightingModel, c.shininess, c.transparency, c.transparencyMode, c.isDoubleSided, c.fillMode, c.cullMode, c.blendMode) = (name, lightingModel, shininess, transparency, transparencyMode, isDoubleSided, fillMode, cullMode, blendMode)
     (c.shaderModifiers, c.program, c.arguments, c.fresnelExponent) = (shaderModifiers, program, arguments, fresnelExponent)
-    (c.writesToDepthBuffer, c.readsFromDepthBuffer, c.locksAmbientWithDiffuse, c.colorBufferWriteMask) = (writesToDepthBuffer, readsFromDepthBuffer, locksAmbientWithDiffuse, colorBufferWriteMask)
+    c._toned = _toned; (c.writesToDepthBuffer, c.readsFromDepthBuffer, c.locksAmbientWithDiffuse, c.colorBufferWriteMask) = (writesToDepthBuffer, readsFromDepthBuffer, locksAmbientWithDiffuse, colorBufferWriteMask)
     return c
   }
 }
