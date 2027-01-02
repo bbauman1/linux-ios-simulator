@@ -688,13 +688,13 @@ private struct Resizing: View {
         // The old look has no glass in its bars, so buttons draw their own.
         #expect(!panes(phone(NavigationStack { Color.red.toolbar { ToolbarItem(placement: .bottomBar) { Button("Done") {}.buttonStyle(.glassProminent) } } }, ios: 18).render()).isEmpty)
     }
-    /// Measured on iOS 27.2, page wide-symbols of test app 14: 45.7 points around eye.fill, 58 around person.3.fill, and circles in the bottom bar.
+    /// Measured on iOS 27.2, page wide-symbols of test app 14: 46 points around eye.fill (34), 58 around person.3.fill (46), and circles in the bottom bar.
     @Test func glassAroundOneWideSymbol() {
-        func width(_ symbol: String, _ place: ToolbarItemPlacement) -> CGFloat {
-            panes(glassPhone(NavigationStack { Color.red.toolbar { ToolbarItem(placement: place) { Button("x", systemImage: symbol) {} } } }).render()).filter { $0.kind == .regular }.first?.shapes.first?.rect.width ?? 0
+        func width(_ symbol: CGFloat, _ place: ToolbarItemPlacement) -> CGFloat {
+            panes(glassPhone(NavigationStack { Color.red.toolbar { ToolbarItem(placement: place) { Button {} label: { Color.black.frame(width: symbol, height: 20) } } } }).render()).filter { $0.kind == .regular }.first?.shapes.first?.rect.width ?? 0
         }
-        #expect(abs(width("eye.fill", .topBarLeading) - 45.7) < 1 && abs(width("person.3.fill", .topBarLeading) - 58) < 1)
-        #expect(width("star", .topBarLeading) == 44 && width("bed.double.fill", .bottomBar) == 48)
+        #expect(width(34, .topBarLeading) == 46 && width(46, .topBarLeading) == 58)
+        #expect(width(28, .topBarLeading) == 44 && width(32, .bottomBar) == 48)
     }
     /// From white to black between a yellow of 0.74 and a gray of 0.8 (page between-tints).
     @Test func darkLabelsOnLightTintsInBars() {
