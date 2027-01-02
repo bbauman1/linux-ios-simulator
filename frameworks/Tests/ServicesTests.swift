@@ -84,7 +84,7 @@ nonisolated(unsafe) var banners: [[String]] = []
     setenv("SIM_AUTHENTICATION", "cancel", 1)
     do { try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "test"); check(false, "cancelled") } catch LAError.userCancel { check(true, "") } catch { check(false, "cancelled: \(error)") }
     setenv("SIM_BIOMETRY", "none", 1); check(!context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &problem) && problem?.code == LAError.Code.biometryNotAvailable.rawValue, "no hardware")
-    check(!BGTaskScheduler.shared.register(forTaskWithIdentifier: "x", using: nil) { _ in }, "not in Info.plist"); do { try BGTaskScheduler.shared.submit(BGAppRefreshTaskRequest(identifier: "x")); check(false, "not permitted") } catch { same((error as? BGTaskScheduler.Error)?.code, .notPermitted, "not permitted") }
+    check(!BGTaskScheduler.supportedResources.contains(.gpu), "no graphics in the background"); check(!BGTaskScheduler.shared.register(forTaskWithIdentifier: "x", using: nil) { _ in }, "not in Info.plist"); do { try BGTaskScheduler.shared.submit(BGAppRefreshTaskRequest(identifier: "x")); check(false, "not permitted") } catch { same((error as? BGTaskScheduler.Error)?.code, .notPermitted, "not permitted") }
     check(BGTaskScheduler.Error(.immediateRunIneligible).errorCode == 4, "not run at once")
     same(UTTypeCreatePreferredIdentifierForTag(kUTTagClassFilenameExtension, "png" as NSString, nil)?.takeRetainedValue() as String?, "public.png", "type of png")
     same(UTTypeCopyPreferredTagWithClass(kUTTypeJPEG, kUTTagClassMIMEType)?.takeRetainedValue() as String?, "image/jpeg", "MIME type"); check(UTTypeConformsTo(kUTTypePNG, kUTTypeImage), "conforms")

@@ -47,6 +47,8 @@ open class BGContinuedProcessingTask: BGTask, ProgressReporting, @unchecked Send
 /// `SimulatorBackgroundTaskExpire` calls the expiration handler of a running one.
 open class BGTaskScheduler: NSObject, @unchecked Sendable {
   public static let shared = BGTaskScheduler()
+  /// What a task may ask for beyond the processor. There is no graphics chip here to work on in the background.
+  public class var supportedResources: BGContinuedProcessingTaskRequest.Resources { [] }
   public static let errorDomain = "BGTaskSchedulerErrorDomain"
   public struct Error: CustomNSError, Swift.Error, Sendable {
     public enum Code: Int, Sendable { case unavailable = 1, tooManyPendingTaskRequests, notPermitted, immediateRunIneligible }
