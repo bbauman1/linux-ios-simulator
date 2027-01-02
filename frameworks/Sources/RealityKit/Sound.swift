@@ -134,7 +134,7 @@ private func faded(_ change: (from: Double, start: TimeInterval, duration: Doubl
 }
 
 // MARK: Resources
-open class AudioResource: NSObject, @unchecked Sendable {
+@preconcurrency @MainActor open class AudioResource: NSObject, @unchecked Sendable {
   @available(*, deprecated) public enum InputMode: Hashable, Sendable { case nonSpatial, spatial, ambient }
   public struct Calibration: Hashable, Sendable {
     let level: Double, isAbsolute: Bool
@@ -153,7 +153,7 @@ open class AudioResource: NSObject, @unchecked Sendable {
   private(set) lazy var seconds = simsound_length(location)
   public var duration: Duration { .seconds(seconds) }
 }
-open class AudioFileResource: AudioResource, @unchecked Sendable {
+@preconcurrency @MainActor open class AudioFileResource: AudioResource, @unchecked Sendable {
   public enum LoadingStrategy: Hashable, Sendable { case preload, stream }
   public struct Configuration: Sendable {
     public var loadingStrategy: LoadingStrategy, shouldLoop: Bool, shouldRandomizeStartTime: Bool, normalization: Normalization?, calibration: Calibration?, mixGroupName: String?
@@ -203,7 +203,7 @@ open class AudioFileResource: AudioResource, @unchecked Sendable {
   override var group: String? { configuration.mixGroupName }
 }
 /// Plays another one of its files each time
-open class AudioFileGroupResource: AudioResource, @unchecked Sendable {
+@preconcurrency @MainActor open class AudioFileGroupResource: AudioResource, @unchecked Sendable {
   public let resources: [AudioFileResource]
   private var last: Int?
   public init(_ resources: [AudioFileResource]) throws { guard !resources.isEmpty else { throw CocoaError(.featureUnsupported) }; self.resources = resources }
@@ -213,7 +213,7 @@ open class AudioFileGroupResource: AudioResource, @unchecked Sendable {
     let next = resources.indices.filter { $0 != last || resources.count == 1 }.randomElement()!; last = next; return resources[next]
   }
 }
-open class AudioBufferResource: AudioResource, @unchecked Sendable {
+@preconcurrency @MainActor open class AudioBufferResource: AudioResource, @unchecked Sendable {
   public struct Configuration: Sendable {
     public var shouldLoop: Bool, shouldRandomizeStartTime: Bool, normalization: Normalization?, calibration: Calibration?, mixGroupName: String?
     public init(shouldLoop: Bool = false, shouldRandomizeStartTime: Bool = false, normalization: Normalization? = nil, calibration: Calibration? = nil, mixGroupName: String? = nil) {
@@ -291,7 +291,7 @@ extension Entity {
   }
 }
 
-open class AudioPlaybackController: NSObject, @unchecked Sendable {
+@preconcurrency @MainActor open class AudioPlaybackController: NSObject, @unchecked Sendable {
   public typealias Decibel = Double
   public let resource: AudioResource
   public private(set) weak var entity: Entity?
@@ -370,7 +370,7 @@ open class AudioPlaybackController: NSObject, @unchecked Sendable {
   }
 }
 
-open class AudioPlaybackGroupController: NSObject, @unchecked Sendable {
+@preconcurrency @MainActor open class AudioPlaybackGroupController: NSObject, @unchecked Sendable {
   public let resourcesAndEntities: [(AudioResource, Entity)]
   private let all: [AudioPlaybackController]
   private var left = 0
@@ -397,7 +397,7 @@ public struct AudioGeneratorConfiguration: Sendable {
   public init(layoutTag: AudioChannelLayoutTag = kAudioChannelLayoutTag_Mono, mixGroupName: String? = nil) { self.layoutTag = layoutTag; self.mixGroupName = mixGroupName }
 }
 /// Sound that the app computes
-open class AudioGeneratorController: NSObject, @unchecked Sendable {
+@MainActor open class AudioGeneratorController: NSObject, @unchecked Sendable {
   public let configuration: AudioGeneratorConfiguration
   public private(set) weak var entity: Entity?
   open var gain: Audio.Decibel = 0 { didSet { adjust() } }

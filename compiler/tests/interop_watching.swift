@@ -1,0 +1,37 @@
+// Watching structures: frames, points and ranges keep their values. Files are searched, and undo groups tell when they close.
+import Foundation
+
+nonisolated(unsafe) var failed = 0
+func check(_ ok: Bool, _ what: String) { print(ok ? "ok \(what)" : "FAIL \(what)"); if !ok { failed += 1 } }
+
+final class Shape: NSObject {
+  @objc dynamic var rect = CGRect.zero, point = CGPoint.zero, size = CGSize.zero, range = NSRange(), plain = 0.0
+}
+final class Watcher: NSObject {
+  var seen: [String] = []
+  override func observeValue(forKeyPath path: String?, of object: Any?, change: [NSKeyValueChangeKey: Any]?, context: UnsafeMutableRawPointer?) { seen.append(path!) }
+}
+let shape = Shape(), watcher = Watcher(), paths = ["rect", "point", "size", "range", "plain"]
+for path in paths { shape.addObserver(watcher, forKeyPath: path, options: [.new, .old], context: nil) }
+shape.rect = CGRect(x: 1, y: 2, width: 3, height: 4); shape.point = CGPoint(x: 5, y: 6); shape.size = CGSize(width: 7, height: 8); shape.range = NSRange(location: 9, length: 10); shape.plain = 11
+check(shape.rect == CGRect(x: 1, y: 2, width: 3, height: 4), "a watched rectangle")
+check(shape.point == CGPoint(x: 5, y: 6) && shape.size == CGSize(width: 7, height: 8), "a watched point and size")
+check(shape.range == NSRange(location: 9, length: 10) && shape.plain == 11, "a watched range and number")
+check(watcher.seen == paths, "told of each")
+for path in paths { shape.removeObserver(watcher, forKeyPath: path) }
+
+final class Target: NSObject { var n = 0 }
+let undo = UndoManager(), target = Target(); nonisolated(unsafe) var closed = 0
+let token = NotificationCenter.default.addObserver(forName: .NSUndoManagerDidCloseUndoGroup, object: undo, queue: nil) { _ in closed += 1 }
+undo.groupsByEvent = false; undo.beginUndoGrouping(); undo.registerUndo(withTarget: target) { $0.n = 5 }; undo.endUndoGrouping()
+check(closed == 1, "an undo group closed"); undo.undo(); check(target.n == 5 && closed == 1, "undone")
+
+let folder = FileManager.default.temporaryDirectory.appendingPathComponent("search-\(getpid())"); try! FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+try! Data("a".utf8).write(to: folder.appendingPathComponent("a.txt"))
+let query = NSMetadataQuery(); check(!query.start(), "a search needs a predicate")
+query.predicate = NSPredicate(value: true); query.searchScopes = [folder]
+nonisolated(unsafe) var found = -1
+let end = NotificationCenter.default.addObserver(forName: .NSMetadataQueryDidFinishGathering, object: query, queue: .main) { _ in found = query.resultCount }
+check(query.start(), "a search starts"); let limit = Date() + 5; while found < 0 && Date() < limit { RunLoop.main.run(mode: .default, before: Date() + 0.05) }
+check(found == 1, "a search finds a file")
+exit(failed == 0 ? 0 : 1)

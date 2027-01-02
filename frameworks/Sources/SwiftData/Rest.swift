@@ -152,19 +152,10 @@ public struct DataStoreBatchDeleteRequest: @unchecked Sendable {
   public var includeSubclasses: Bool = false
   init() {}
 }
-public protocol HistoryProviding {
-  associatedtype HistoryType
-  static var historyType: Self.HistoryType.Type { get }
-}
 public struct ModelDocument: @unchecked Sendable {
   init() {}
 }
 open class ResultsObserver: NSObject, @unchecked Sendable {
-}
-open class HistoryObserver: NSObject, @unchecked Sendable {
-  open var eventCounter: Int = 0
-  open var observedModels: [any PersistentModel.Type] = []
-  open var authors: Set<String> = []
 }
 public enum DataStoreSnapshotCodingKey: Sendable {
   case persistentIdentifier

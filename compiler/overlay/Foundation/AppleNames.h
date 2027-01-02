@@ -296,6 +296,18 @@ extern NSNotificationName const NSUndoManagerDidCloseUndoGroupNotification;
 #define __nullable _Nullable
 #define __null_unspecified _Null_unspecified
 
+// Property lists that say why they can't be read or written
+@interface NSDictionary (SIMListErrors)
++ (nullable instancetype)dictionaryWithContentsOfURL:(nonnull NSURL *)url error:(NSError *_Nullable *_Nullable)error;
+- (nullable instancetype)initWithContentsOfURL:(nonnull NSURL *)url error:(NSError *_Nullable *_Nullable)error;
+- (BOOL)writeToURL:(nonnull NSURL *)url error:(NSError *_Nullable *_Nullable)error;
+@end
+@interface NSArray (SIMListErrors)
++ (nullable instancetype)arrayWithContentsOfURL:(nonnull NSURL *)url error:(NSError *_Nullable *_Nullable)error;
+- (nullable instancetype)initWithContentsOfURL:(nonnull NSURL *)url error:(NSError *_Nullable *_Nullable)error;
+- (BOOL)writeToURL:(nonnull NSURL *)url error:(NSError *_Nullable *_Nullable)error;
+@end
+
 @interface NSOperation (AppleNames)
 @property(copy, nullable) NSString *name;
 @end

@@ -43,6 +43,9 @@ A scheme that `--scheme` names is also built in its own configuration, unless `-
 `simbuild same-build` tells which target and configuration that is. `tapsim` uses it to give schemes that build the same thing
 one folder, so that the second one compiles nothing again and finds the app's data.
 
+The entitlements file of a target goes into the app as `archived-expanded-entitlements.xcent`, with its settings filled in. Nothing is
+checked against it: CloudKit and SwiftData look up the app's iCloud containers and app groups there.
+
 Fonts that `UIAppFonts` in Info.plist lists are loaded before the app starts. Other fonts in the app are not, as on iOS.
 
 This is not a sandbox. The app can still read and write anything that you can.
@@ -54,6 +57,8 @@ This is not a sandbox. The app can still read and write anything that you can.
 
 `simbuild test` builds the unit test targets and runs them, both XCTest and Swift Testing. `-t` chooses a target and `--filter`
 takes part of a name, such as `CartTests/testTotal`. It fails if a test fails or if nothing matches.
+The program has the variables that Xcode sets, such as `XCTestConfigurationFilePath`, and its Swift names can be looked up with `dlsym`, as
+in Apple's test bundles.
 
 The app's code and the tests go into one program, so `@testable import` works. `Bundle.main` shows the app's files, plus the tests'
 own. Each run starts with an empty home folder.
