@@ -196,6 +196,36 @@ struct GraysOnMaterialsPage: View {
     }
 }
 
+/// The same grays for text and symbols, large enough to read their color.
+struct TextsOnMaterialsPage: View {
+    private let columns: [Color] = [.white, Color(white: 0.5), .black, Color(red: 0.8, green: 0.15, blue: 0.25), Color(red: 0.1, green: 0.25, blue: 0.8), Color(red: 0.95, green: 0.8, blue: 0.1)]
+
+    var body: some View {
+        ZStack {
+            HStack(spacing: 0) { ForEach(columns.indices, id: \.self) { columns[$0] } }.ignoresSafeArea()
+            VStack(spacing: 16) {
+                texts.background(.ultraThinMaterial)
+                texts.background(.regularMaterial)
+                texts.background(.thickMaterial)
+            }
+        }
+    }
+    private var texts: some View {
+        VStack(spacing: 6) {
+            row.foregroundStyle(.primary)
+            row.foregroundStyle(.secondary)
+            row.foregroundStyle(.tertiary)
+            row.foregroundStyle(.quaternary)
+            row.foregroundStyle(Color.secondary)
+            row.foregroundStyle(.blue)
+        }
+        .font(.system(size: 26, weight: .black)).padding(.vertical, 8)
+    }
+    private var row: some View {
+        HStack(spacing: 0) { ForEach(0..<6) { _ in HStack(spacing: 4) { Text("I"); Image(systemName: "square.fill") }.frame(maxWidth: .infinity) } }
+    }
+}
+
 /// What modifiers that come after `ignoresSafeArea` cover: the view's place inside the safe area, or all that it fills. Each column
 /// ends under the status bar and the home indicator, and the numbers are the size and top that a reader behind it gets.
 struct BeyondSafeAreaPage: View {

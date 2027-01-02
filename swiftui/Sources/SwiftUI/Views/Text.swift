@@ -169,15 +169,12 @@ public struct Text: Equatable, Sendable {
         return result.isEmpty ? [run] : result
     }
     private static func format(_ date: Date, _ style: DateStyle, _ env: EnvironmentValues) -> String {
-        let formatter = DateFormatter()
-        (formatter.locale, formatter.timeZone, formatter.calendar) = (env.locale, env.timeZone, env.calendar)
-        switch style {
-        case .time: formatter.timeStyle = .short
-        case .date: formatter.dateStyle = .long
-        case .relative, .offset, .timer:
-            return LiveDate.text(date, style, env, now: Date())
+        let formats = DateFormats(calendar: env.calendar, locale: env.locale, timeZone: env.timeZone)
+        return switch style {
+        case .time: formats.string(date, time: .short)
+        case .date: formats.string(date, date: .long)
+        case .relative, .offset, .timer: LiveDate.text(date, style, env, now: Date())
         }
-        return formatter.string(from: date)
     }
     /// Shadows and blend modes work for a text as a whole, not for parts of it.
     fileprivate func effects(_ env: EnvironmentValues) -> StyleEffects {

@@ -225,7 +225,7 @@ final class DecorationNode<Content: View, Decoration: View>: Node {
         let (views, isBehind, prepare): ((any View, any View), Bool, ((Node) -> Void)?) = apart { look(view, as: DecorationView<Content, Decoration>.self) { (($0.pointee.content, $0.pointee.decoration), $0.pointee.isBehind, $0.pointee.prepare) } }
         var inner = env
         // The content of `.background(.thinMaterial)` lies on it. Reuses the environment made before, to keep its identity.
-        if isBehind, env.usesGlass, env.surface != .material, (views.1 as? any MaterialHolder)?.isMaterial == true {
+        if isBehind, env.surface != .material, (views.1 as? any MaterialHolder)?.isMaterial == true {
             if let onMaterial, onMaterial.parent == env.id { inner = onMaterial.env } else { inner.surface = .material; onMaterial = (env.id, inner) }
         }
         content = reconcile(content, views.0, inner)
