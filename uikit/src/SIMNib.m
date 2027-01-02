@@ -389,6 +389,8 @@ static NSAttributedString *Styled(SIMNibContext *nib, NSArray *fragments) {
     [self.removed addObjectsFromArray:v[@"removeConstraints"] ?: @[]];
     for (NSString *key in @[ @"addSubviews", @"addConstraints" ]) for (NSString *i in v[key]) [self.removed removeObject:i];
   }
+  // The file says when a view takes no touches, also for pictures and labels, which take none when made in code.
+  if ([object isKindOfClass:[UIImageView class]] || [object isKindOfClass:[UILabel class]]) ((UIView *)object).userInteractionEnabled = YES;
   [self addSegments:node[@"segments"] to:object];  // before the properties choose one
   [self apply:node[@"properties"] to:object];
   for (NSDictionary *v in [self matching:node[@"variations"]]) [self apply:v[@"properties"] to:object];
@@ -457,6 +459,7 @@ static NSAttributedString *Styled(SIMNibContext *nib, NSArray *fragments) {
   SEL registers = NSSelectorFromString([view isKindOfClass:NSClassFromString(@"UITableView")] ? @"registerNib:forCellReuseIdentifier:"
                                                                                               : @"registerNib:forCellWithReuseIdentifier:");
   for (NSDictionary *cell in node[@"prototypes"]) {
+    [self nameSegues:cell];
     if (!cell[@"reuseIdentifier"]) continue;
     if ([view respondsToSelector:registers])
       ((void (*)(id, SEL, id, id))objc_msgSend)(view, registers, [self nibForCell:cell], cell[@"reuseIdentifier"]);
@@ -732,6 +735,19 @@ static NSAttributedString *Styled(SIMNibContext *nib, NSArray *fragments) {
   [self.objects removeAllObjects];
   [self.collections removeAllObjects];
   return YES;
+}
+
+/// A page can perform the named segues of its row templates before there is a row.
+- (void)nameSegues:(id)node {
+  if ([node isKindOfClass:[NSArray class]]) { for (id n in node) [self nameSegues:n]; return; }
+  if (![node isKindOfClass:[NSDictionary class]]) return;
+  for (NSString *key in node) if (![key isEqual:@"segues"]) [self nameSegues:node[key]];
+  for (NSDictionary *s in node[@"segues"]) {
+    if (!s[@"identifier"] || [s[@"kind"] isEqual:@"embed"]) continue;
+    NSMutableDictionary *named = objc_getAssociatedObject(self.controller, &kSegues);
+    if (!named) objc_setAssociatedObject(self.controller, &kSegues, named = [NSMutableDictionary new], OBJC_ASSOCIATION_RETAIN);
+    if (!named[s[@"identifier"]]) named[s[@"identifier"]] = s;
+  }
 }
 
 - (UINib *)nibForCell:(NSDictionary *)cell {

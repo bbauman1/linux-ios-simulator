@@ -122,6 +122,11 @@ final class Keeper {
         check("a live text of a storage of its own class", storage.string.hasSuffix("let z = 0") && own.string == storage.string && own.attribute(.foregroundColor, at: own.length - 9, effectiveRange: nil) as? UIColor == .red, own)
         let kept = NSTextStorage(string: "kept")
         check("key", CacheKey(width: 1, attributedText: kept) == CacheKey(width: 1, attributedText: NSAttributedString(string: "kept")))
+        func hide(_ r: NSRange, in text: NSMutableAttributedString) { text.addAttribute(.kern, value: 9, range: r) }
+        func restyle(_ storage: NSTextStorage) { hide(NSRange(location: 1, length: 1), in: storage) }
+        restyle(editor.textStorage); check("a parameter that is passed on", editor.textStorage.attribute(.kern, at: 1, effectiveRange: nil) as? Int == 9)
+        let file = FileWrapper(regularFileWithContents: Data("hi".utf8)); file.preferredFilename = "a.txt"
+        let attached = NSTextAttachment(fileWrapper: file); attached.contents.map { check("the file of an attachment", $0.count == 2 && attached.fileWrapper?.preferredFilename == "a.txt") }
         print(failures == 0 ? "storage: all passed" : "\(failures) failed"); exit(failures == 0 ? 0 : 1)
     }
 }

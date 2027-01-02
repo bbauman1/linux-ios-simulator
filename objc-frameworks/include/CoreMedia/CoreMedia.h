@@ -142,6 +142,9 @@ typedef struct { uint32_t version; void *_Nullable (*_Nullable AllocateBlock)(vo
 CF_SWIFT_NAME(CMBlockBufferCreateWithMemoryBlock(allocator:memoryBlock:blockLength:blockAllocator:customBlockSource:offsetToData:dataLength:flags:blockBufferOut:))
 CF_EXPORT OSStatus CMBlockBufferCreateWithMemoryBlock(CFAllocatorRef _Nullable a, void *_Nullable memory, size_t length, CFAllocatorRef _Nullable blockAllocator, const CMBlockBufferCustomBlockSource *_Nullable source,
     size_t offset, size_t dataLength, CMBlockBufferFlags flags, CF_RETURNS_RETAINED CMBlockBufferRef _Nullable *_Nonnull out);
+/// A part of another one, without a copy. A length of 0 reaches to the end.
+CF_SWIFT_NAME(CMBlockBufferCreateWithBufferReference(allocator:referenceBuffer:offsetToData:dataLength:flags:blockBufferOut:))
+CF_EXPORT OSStatus CMBlockBufferCreateWithBufferReference(CFAllocatorRef _Nullable a, CMBlockBufferRef _Nonnull from, size_t offset, size_t dataLength, CMBlockBufferFlags flags, CF_RETURNS_RETAINED CMBlockBufferRef _Nullable *_Nonnull out);
 CF_EXPORT size_t CMBlockBufferGetDataLength(CMBlockBufferRef _Nonnull b);
 CF_SWIFT_NAME(CMBlockBufferCopyDataBytes(_:atOffset:dataLength:destination:))
 CF_EXPORT OSStatus CMBlockBufferCopyDataBytes(CMBlockBufferRef _Nonnull b, size_t offset, size_t length, void *_Nonnull destination);

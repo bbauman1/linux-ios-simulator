@@ -324,6 +324,7 @@ static CGSize simSideSize(UIView *v) { CGSize s = v.bounds.size; return s.width 
   CGFloat scale = UIScreen.mainScreen.scale, h = floor((SIMCeilToPixel(self.font.lineHeight) + 5.0 / 3) * scale + 0.01) / scale;
   if (SIMSystemVersion() >= 26) h = MAX(22, ceil(self.font.lineHeight));  // on iOS 27.2: 22 and 40
   if (_borderStyle == UITextBorderStyleRoundedRect) h = MAX(34, h + 12);
+  if (_borderStyle == UITextBorderStyleRoundedRect) w += 14;  // measured with a placeholder on iOS 18.0 and 27.2
   return CGSizeMake(w + 2 * i + (_leftView && [self simShows:_leftViewMode] ? _leftView.bounds.size.width : 0), h);
 }
 - (CGSize)sizeThatFits:(CGSize)s { return self.intrinsicContentSize; }
@@ -475,7 +476,7 @@ static CGSize simSideSize(UIView *v) { CGSize s = v.bounds.size; return s.width 
   if ([t isEqualToString:@"\n"]) { [self simReturn]; return; }
   [self simReplace:_selection with:[t stringByReplacingOccurrencesOfString:@"\n" withString:@" "]];
 }
-- (void)simType:(NSString *)t { [self insertText:SIMCapitalizeTyped(t, [_shown.string substringToIndex:_selection.location], _autocapitalizationType)]; }
+- (void)simType:(NSString *)t { [self insertText:SIMCapitalizeTyped(t, [_shown.string substringToIndex:_selection.location], _secureTextEntry ? UITextAutocapitalizationTypeNone : _autocapitalizationType)]; }
 - (void)deleteBackward {
   NSRange r = _selection;
   if (!r.length) { if (!r.location) return; r = [_shown.string rangeOfComposedCharacterSequenceAtIndex:r.location - 1]; }
@@ -641,4 +642,5 @@ static CGSize simSideSize(UIView *v) { CGSize s = v.bounds.size; return s.width 
   for (UIView *v in @[ _leftView ?: self, _clear ?: self, _rightView ?: self ]) if (v != self && v.superview == self) [a addObject:v];
   return a;
 }
+- (void)dealloc {}  // its own, for apps that swap it
 @end

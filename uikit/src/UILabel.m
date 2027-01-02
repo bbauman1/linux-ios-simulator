@@ -130,11 +130,15 @@ static BOOL SIMSizesItself(UILabel *l) {
 }
 - (CGFloat)simFirstBaseline { return self.font.ascender; }
 - (CGFloat)simLastBaseline { return -self.font.descender; }
+// Half of the room that is left, or that is missing. Halves of a pixel go down.
+- (CGFloat)simInset:(CGFloat)room { CGFloat k = UIScreen.mainScreen.scale; return round(room / 2 * k + 1e-6) / k; }
 - (CGRect)textRectForBounds:(CGRect)b limitedToNumberOfLines:(NSInteger)n {
   CGSize s = [self simSize:b.size lines:n];
   CGFloat x = b.origin.x, slack = b.size.width - s.width;
   if (_textAlignment == NSTextAlignmentCenter) x += slack / 2;
   if (_textAlignment == NSTextAlignmentRight) x += slack;
+  // Text taller than the bounds is centered there too, and its rectangle ends with them (measured).
+  if (b.size.height > 0 && s.height > b.size.height) return CGRectMake(x, b.origin.y + [self simInset:b.size.height - s.height], s.width, b.size.height);
   return CGRectMake(x, b.origin.y, s.width, s.height);
 }
 - (BOOL)simRedrawsOnResize { return YES; }
@@ -148,7 +152,7 @@ static BOOL SIMSizesItself(UILabel *l) {
   if (!self.text.length || CGRectIsEmpty(r)) return;
   if (_shadowColor && !_drawsShadow) [self simDrawShadow:r];
   SrTextLayout *l = nil;
-  CGFloat scale = UIScreen.mainScreen.scale, k = 1, full = 0;
+  CGFloat k = 1, full = 0;
   if (_adjustsFontSizeToFitWidth && _numberOfLines == 1) {
     CGSize s = [self simSize:CGSizeZero lines:1];
     if (s.width > r.size.width) { k = MAX(_minimumScaleFactor > 0 ? _minimumScaleFactor : 0.05, r.size.width / s.width * 0.998); full = s.height; }
@@ -173,7 +177,7 @@ static BOOL SIMSizesItself(UILabel *l) {
     }
   } else l = [self simLayout:r.size lines:_numberOfLines];
   CGFloat h = sr_text_layout_size(l).height;
-  CGFloat y = r.origin.y + round(MAX(0, r.size.height - h) / 2 * scale + 1e-6) / scale;  // halves go down
+  CGFloat y = r.origin.y + [self simInset:r.size.height - h];
   if (k < 1 && _baselineAdjustment == UIBaselineAdjustmentAlignBaselines) y = r.origin.y + (r.size.height - full) / 2 + self.font.ascender * (1 - k);
   if (k < 1 && _baselineAdjustment == UIBaselineAdjustmentNone) y = r.origin.y + (r.size.height - full) / 2;
   CGContextRef c = UIGraphicsGetCurrentContext();
@@ -186,4 +190,5 @@ static BOOL SIMSizesItself(UILabel *l) {
 - (NSString *)simAccessibilityRole { return @"staticText"; }
 - (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (NSString *)accessibilityLabel { return super.accessibilityLabel ?: self.text; }
+- (void)dealloc {}  // its own, for apps that swap it
 @end

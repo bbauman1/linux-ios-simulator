@@ -10,6 +10,11 @@
 - (BOOL)isEqual:(id)o { return [o isKindOfClass:[UIBlurEffect class]] && ((UIBlurEffect *)o)->_style == _style; }
 - (NSUInteger)hash { return (NSUInteger)_style; }
 @end
+@implementation UIColorEffect { @package UIColor *_color; }
++ (UIColorEffect *)effectWithColor:(UIColor *)c { UIColorEffect *e = [self new]; e->_color = c; return e; }
+- (BOOL)isEqual:(id)o { return [o isKindOfClass:[UIColorEffect class]] && (((UIColorEffect *)o)->_color == _color || [((UIColorEffect *)o)->_color isEqual:_color]); }
+- (NSUInteger)hash { return _color.hash; }
+@end
 // The styles that are light or dark whatever is around them.
 static UITraitCollection *TraitsOf(UIBlurEffect *b, UITraitCollection *t) {
   UIBlurEffectStyle s = b->_style;
@@ -57,7 +62,7 @@ void SIMBlendOnGlass(UIView *v, BOOL on, BOOL fill) {
 SrBlendMode SIMGlassBlend(UIView *view, UIColor *color) {
   if (!color.simFollowsGlass) return SR_BLEND_NORMAL;
   for (UIView *v = view.superview; v; v = v.superview)
-    if ([v isKindOfClass:UIVisualEffectView.class] && [((UIVisualEffectView *)v).effect isKindOfClass:UIGlassEffect.class])
+    if (([v isKindOfClass:UIVisualEffectView.class] && [((UIVisualEffectView *)v).effect isKindOfClass:UIGlassEffect.class]) || SIMIsOnBarGlass(v))
       return view.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark ? SR_BLEND_GLASS_TINT_DARK : SR_BLEND_GLASS_TINT_LIGHT;
   return SR_BLEND_NORMAL;
 }
@@ -90,6 +95,9 @@ SrBlendMode SIMGlassBlend(UIView *view, UIColor *color) {
 + (instancetype)capsuleConfiguration { return [self capsuleConfigurationWithMaximumRadius:CGFLOAT_MAX]; }
 + (instancetype)capsuleConfigurationWithMaximumRadius:(CGFloat)m { UICornerConfiguration *c = [self new]; c->_capsule = YES; c->_most = m; return c; }
 + (instancetype)configurationWithUniformRadius:(UICornerRadius *)r { return [self configurationWithTopLeftRadius:r topRightRadius:r bottomLeftRadius:r bottomRightRadius:r]; }
++ (instancetype)configurationWithRadius:(UICornerRadius *)r { return [self configurationWithUniformRadius:r]; }
++ (instancetype)configurationWithUniformTopRadius:(UICornerRadius *)t uniformBottomRadius:(UICornerRadius *)b { return [self uniformEdgesWithTopRadius:t bottomRadius:b]; }
++ (instancetype)configurationWithUniformLeftRadius:(UICornerRadius *)l uniformRightRadius:(UICornerRadius *)r { return [self uniformEdgesWithLeftRadius:l rightRadius:r]; }
 + (instancetype)uniformCornersWithRadius:(UICornerRadius *)r { return [self configurationWithUniformRadius:r]; }
 + (instancetype)uniformEdgesWithTopRadius:(UICornerRadius *)t bottomRadius:(UICornerRadius *)b { return [self configurationWithTopLeftRadius:t topRightRadius:t bottomLeftRadius:b bottomRightRadius:b]; }
 + (instancetype)uniformEdgesWithLeftRadius:(UICornerRadius *)l rightRadius:(UICornerRadius *)r { return [self configurationWithTopLeftRadius:l topRightRadius:r bottomLeftRadius:l bottomRightRadius:r]; }
@@ -277,6 +285,8 @@ void SIMReactToTouch(UIView *v, BOOL down, CGFloat radius, CGFloat tint) {
   BOOL glass = [_effect isKindOfClass:[UIGlassEffect class]], blur = [_effect isKindOfClass:[UIBlurEffect class]];
   UIGlassEffect *g = glass ? (UIGlassEffect *)_effect : nil;
   SIMSetGlass(_back, !glass ? SR_GLASS_NONE : g->_style == UIGlassEffectStyleClear ? SR_GLASS_CLEAR : SR_GLASS_REGULAR, g.tintColor);
+  UIColor *plain = [_effect isKindOfClass:[UIColorEffect class]] ? ((UIColorEffect *)_effect)->_color : nil;
+  if (_back.backgroundColor != plain) _back.backgroundColor = plain;
   BOOL presses = g.interactive && SIMSystemVersion() >= 26;
   if (presses && !_press) { _press = [SIMGlassPress new]; _press.back = _back; [self addGestureRecognizer:_press]; }
   else if (!presses && _press) { [self removeGestureRecognizer:_press]; SIMReactToTouch(self, NO, 0, 0); _press = nil; }

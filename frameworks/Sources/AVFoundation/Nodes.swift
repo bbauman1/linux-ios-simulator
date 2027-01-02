@@ -166,9 +166,14 @@ open class AVAudioNode: NSObject, @unchecked Sendable {
   open func installTap(onBus bus: AVAudioNodeBus, bufferSize: AVAudioFrameCount, format: AVAudioFormat?, block tapBlock: @escaping AVAudioNodeTapBlock) {
     let tap = Tap(bufferSize, format ?? outputFormat(forBus: bus), tapBlock); guarded.withLock { taps.updateValue(tap, forKey: bus) }?.stop()
   }
+  /// The name behind iOS 27's `installTap` that throws. An app calls it so that its deployment target can be older.
+  public func __installTap(onBus bus: AVAudioNodeBus, bufferSize: AVAudioFrameCount, format: AVAudioFormat?, error: (), block: @escaping AVAudioNodeTapBlock) throws {
+    installTap(onBus: bus, bufferSize: bufferSize, format: format, block: block)
+  }
   open func removeTap(onBus bus: AVAudioNodeBus) { guarded.withLock { taps.removeValue(forKey: bus) }?.stop() }
 
   var isTapped: Bool { guarded.withLock { !taps.isEmpty } }
+  func isTapped(_ bus: AVAudioNodeBus) -> Bool { guarded.withLock { taps[bus] != nil } }
   func set(_ format: AVAudioFormat, _ bus: Int) { guarded.withLock { formats[bus] = format } }
   /// How loud the next mixer makes it, and where between left and right.
   fileprivate(set) var level: (volume: Float, pan: Float) { get { (1, 0) } set {} }

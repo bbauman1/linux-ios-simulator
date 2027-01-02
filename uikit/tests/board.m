@@ -16,6 +16,11 @@ static NSMutableArray *gLog;
 @implementation SceneDelegate
 - (void)scene:(UIScene *)s willConnectToSession:(UISceneSession *)x options:(UISceneConnectionOptions *)o { [gLog addObject:self.window.rootViewController ? @"window" : @"no window"]; }
 @end
+// A property of UIView declared again gets its own variable, as SVProgressHUD expects.
+@interface OwnColorView : UIView @property(nonatomic, strong) UIColor *backgroundColor; @end
+@implementation OwnColorView
+- (BOOL)keepsOwnColor { self.backgroundColor = UIColor.redColor; return _backgroundColor == UIColor.redColor && !self.layer.backgroundColor; }
+@end
 @interface MarkView : UIView
 @property(nonatomic) NSInteger mark;
 @end
@@ -87,6 +92,7 @@ int main(int argc, char **argv) {
     SIMHostAdvance(0.1);
     NSArray *want = @[ @"window", @"initWithCoder", @"awake 7", @"viewDidLoad" ];
     CHECK([gLog isEqual:want]);
+    CHECK([[OwnColorView new] keepsOwnColor]);
     if (![gLog isEqual:want]) NSLog(@"%@", gLog);
     UIWindow *w = UIApplication.sharedApplication.windows.firstObject;
     UINavigationController *n = (UINavigationController *)w.rootViewController;
@@ -101,6 +107,12 @@ int main(int argc, char **argv) {
 
     Tap(@"Open list");
     CHECK([gLog.lastObject isEqual:@"open"] && n.viewControllers.count == 2);
+    // A new page knows the segue of its row template, though it has no row yet.
+    UIViewController *fresh = [[UIStoryboard storyboardWithName:@"Main" bundle:nil] instantiateViewControllerWithIdentifier:@"List"];
+    [fresh loadViewIfNeeded]; [n pushViewController:fresh animated:NO];
+    [fresh performSegueWithIdentifier:@"again" sender:nil]; SIMHostAdvance(1);
+    CHECK(n.viewControllers.count == 4);
+    [n popToViewController:n.viewControllers[1] animated:NO]; SIMHostAdvance(0.5);
     UITableView *t = ((UITableViewController *)n.topViewController).tableView;
     CHECK([t.visibleCells.firstObject isKindOfClass:[RowCell class]] && SIMHostFindElement(@"Row 3"));
     CHECK(fabs([t rectForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]].size.height - 60.5) < 1.5);  // decided by its constraints
@@ -141,6 +153,7 @@ int main(int argc, char **argv) {
     BadgeViewController *b = [BadgeViewController new];
     [b loadViewIfNeeded];
     CHECK([b.badge.text isEqual:@"Badge"] && b.view.bounds.size.width == 120);
+    CHECK(b.badge.userInteractionEnabled);  // unless the file says no
     UIVisualEffectView *blur = (UIVisualEffectView *)b.view.subviews.lastObject;
     CHECK([blur isKindOfClass:[UIVisualEffectView class]] && [blur.effect isEqual:[UIBlurEffect effectWithStyle:UIBlurEffectStyleLight]] && blur.frame.origin.x == 60);
     // A page from a storyboard in a framework, whose own view says that constraints place it, fills the container that holds it.

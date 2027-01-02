@@ -1361,6 +1361,62 @@ def open_gauge_33(w, solid):
     return union(*(out(a, 88, 112) for a in (135, 172, 208, 288, 332, 368, 405)), out(247, 0, 104), disc(128, 148, w * 1.3))
 
 
+def spinner(w, solid):
+    """The eight lines of a progress indicator."""
+    def out(degrees):
+        t = math.radians(degrees)
+        return stroke(polyline((128 + 48 * math.cos(t), 128 + 48 * math.sin(t)), (128 + 96 * math.cos(t), 128 + 96 * math.sin(t))), w * 1.2)
+    return union(*(out(a) for a in range(0, 360, 45)))
+
+
+def square_dotted(w, solid):
+    places = [44 + 168 * i / 5 for i in range(6)]
+    return union(*(disc(x, y, w * 0.6) for x in places for y in places if x in (places[0], places[-1]) or y in (places[0], places[-1])))
+
+
+def moon_half_inverse(w, solid):
+    """A solid half to the right of a thin circle's empty half, on a solid disc."""
+    dark = subtract(disc(128, 128, 104 - 2 * w), round_rect(128, 0, 128, 256, 1))
+    return subtract(disc(128, 128, 104), dark)
+
+
+def phone_platters(w, solid):
+    """A phone with two solid cards."""
+    x, wide = 66 + 1.6 * w, 124 - 3.2 * w
+    return union(outlined(box(60, 16, 136, 224, 28), w, False), *(round_rect(x, y, wide, 82 - 1.6 * w, 12) for y in (22 + 1.6 * w, 134)))
+
+
+def tv_remote(w, solid):
+    """A slim remote with a round pad and two rows of buttons."""
+    body = outlined(box(84, 16, 88, 224, 30), w, solid)
+    marks = union(ring(128, 72, 20, w * 0.8, False), *(disc(x, y, 9) for x in (110, 146) for y in (128, 160)))
+    return cut_or_add(body, marks, solid)
+
+
+def projector(w, solid):
+    """A box on two feet with a lens to the right and a button to the left."""
+    body = outlined(box(20, 76, 216, 96, 26), w, solid)
+    marks = union(ring(176, 124, 28, w, False), disc(68, 124, 10))
+    return union(cut_or_add(body, marks, solid), *(stroke(polyline((x, 182), (x + 20, 182)), w * 1.2) for x in (54, 182)))
+
+
+def screen_filled(w, solid):
+    """A television whose picture is solid."""
+    return union(rectangle(w, False), round_rect(20 + 2 * w, 44 + 2 * w, 216 - 4 * w, 168 - 4 * w, 8), stroke(polyline((92, 236), (164, 236)), w))
+
+
+def four_marks(w, solid):
+    """A cross, a triangle, a circle and a square, two by two."""
+    def shape(path):
+        return union(path, stroke(path, w)) if solid else stroke(path, w)
+    cross = union(stroke(polyline((44, 44), (100, 100)), w), stroke(polyline((100, 44), (44, 100)), w))
+    return union(cross, shape(polyline((184, 40), (218, 100), (150, 100), closed=True)), ring(72, 184, 38, w, solid), shape(round_rect(152, 152, 64, 64, 6)))
+
+
+def two_marks_left(w, solid):
+    return union(disc(72, 128, 48), ring(184, 128, 48, w, False))
+
+
 def dial_warning(w, solid):
     """A half open gauge with lines around it, a needle far to the right, and an exclamation mark below."""
     def out(degrees, near, far):
