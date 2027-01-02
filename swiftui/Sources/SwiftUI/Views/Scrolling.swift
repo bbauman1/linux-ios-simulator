@@ -904,15 +904,21 @@ private final class RowItem: UnaryItem {
             anchor.frame = CGRect(origin: context.origin + rect.origin, size: rect.size)
             anchor.rowShape = RoundedRectangle(cornerRadius: cardRadius ?? 10).path(in: node.bounds)
         }
-        func rowAction(_ nodes: [RenderNode]) -> Interaction? {
+        var actions: [Interaction] = []
+        func findActions(_ nodes: [RenderNode]) {
             for node in nodes {
                 if let role = node.accessibility?.role, role == "tabGroup" || role == "stepper" { continue }
-                if let interaction = node.interaction, interaction.fillsRow { return interaction }
-                if let found = rowAction(node.children) { return found }
+                if let interaction = node.interaction, interaction.fillsRow { actions.append(interaction) }
+                findActions(node.children)  // A link can have a button as its label.
             }
-            return nil
         }
-        let interaction = Interaction(), action = rowAction(node.children)
+        findActions(node.children)
+        // A tap anywhere in the row, also on one of them, runs all buttons that have no style of their own. Measured on iOS 18.0 and 27.2.
+        if actions.count > 1 {
+            let all = actions.filter(\.isEnabled).compactMap { $0.onOwnTap ?? $0.onTap }
+            for action in actions { action.onOwnTap = action.onOwnTap ?? action.onTap; action.onTap = { for tap in all { tap() } } }
+        }
+        let interaction = Interaction(), action = actions.first
         interaction.isEnabled = action?.isEnabled ?? true
         // While editing, a tap picks the row instead of opening it.
         interaction.onTap = action?.onTap

@@ -835,9 +835,12 @@ static SrTextLayout *laid_out(const SrText *t, const SrParagraphStyle *style) {
         l->width = 0;
         return l;
     }
+    const double room = w;
     if (s.line_break == SR_BREAK_CLIP && max_lines == 1) w = inf;
 
     l->arrange(max_lines, w);
+    // A line that is not cut off still stands in the middle or at the right.
+    if (std::isinf(w) && std::isfinite(room) && l->width <= room) l->arrange(max_lines, w = room);
     if (std::isfinite(h) && l->height > h + 0.01) {
         int fit = 0;
         for (auto &line : l->lines) if (line.top + line.height <= h + 0.01) fit++;

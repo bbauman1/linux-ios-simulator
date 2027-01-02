@@ -43,7 +43,7 @@ private struct DisclosureRows: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plainRow)
     }
 }
 private struct DisclosureStyleBody<S: DisclosureGroupStyle>: View {

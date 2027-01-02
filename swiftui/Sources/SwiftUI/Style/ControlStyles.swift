@@ -190,7 +190,7 @@ private struct ToggleButton: View {
                 .padding(EdgeInsets(top: 7, leading: 12, bottom: 7, trailing: 12))
                 .background(isOn ? AnyShapeStyle(_OpacityShapeStyle(base: TintShapeStyle(), value: 0.15)) : AnyShapeStyle(Color.clear), in: RoundedRectangle(cornerRadius: 7))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plainRow)
         .accessibilityValue(Text(verbatim: isOn ? "1" : "0"))
     }
 }

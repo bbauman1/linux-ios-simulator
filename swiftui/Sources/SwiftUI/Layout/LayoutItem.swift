@@ -14,6 +14,10 @@ struct ItemTraits {
     var isSpacer = false
     /// The ends of a stack that a spacer takes up. Like the spacer itself, they need no gap to their neighbours.
     var spacerEdges: Edge.Set = []
+    /// A stack that always holds one spacer and nothing else. It yields to all others, as a spacer does.
+    var holdsOnlySpacer = false
+    /// A row of nothing but spacers. It keeps the usual distance to text, which other views without text come closer to.
+    var isBlankRow = false
     var isImage = false
     /// Something to press, unlike plain text, which gets tighter glass in a bar.
     var isButton = false
@@ -24,6 +28,8 @@ struct ItemTraits {
     var top: TextEdge?, bottom: TextEdge?
 
     private final class Box { var traits: RareTraits; init(_ traits: RareTraits) { self.traits = traits } }
+    var yields: Bool { isSpacer || holdsOnlySpacer }
+
     private var box: Box?
     subscript<T>(dynamicMember path: WritableKeyPath<RareTraits, T>) -> T {
         get { box?.traits[keyPath: path] ?? RareTraits.none[keyPath: path] }
@@ -99,6 +105,9 @@ struct RenderContext {
     /// The safe area as it was before the keyboard took part of it.
     var withoutKeyboard: CGRect?
     var spaces: [AnyHashable: CGPoint] = [:]
+    /// How the effects around this, such as `scaleEffect`, move what is drawn in the window. All places here leave them out.
+    var tilt: ProjectionTransform?
+    var spaceTilts: [AnyHashable: ProjectionTransform] = [:]
     var spaceSizes: [AnyHashable: CGSize] = [:]
     /// For `ContainerRelativeShape`.
     var containerShape: ContainerArea?
