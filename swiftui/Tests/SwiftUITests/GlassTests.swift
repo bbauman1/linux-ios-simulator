@@ -646,6 +646,16 @@ private struct Resizing: View {
         #expect(rows.count == 3 && rows[0][1] == rows[1][1] && rows[0][2] == 117 && rows[1][0] == rows[0][0] + 117 && rows[2][1] == rows[0][1] + 88, "\(rows)")
         #expect(abs(rows[0][0] + 117 - 201) < 1, "\(rows)")
     }
+    /// LNPopupUI makes bar items in a plain function.
+    @Test func toolbarFromAPlainFunction() {
+        nonisolated func page<Content: ToolbarContent>(@ToolbarContentBuilder _ content: () -> Content) -> AnyView {
+            let items = content()
+            return AnyView(MainActor.assumeIsolated { NavigationStack { Color.clear.toolbar { items } } })
+        }
+        let host = glassPhone(page { ToolbarItem(placement: .topBarTrailing) { Button("Plain") {} } })
+        host.render()
+        #expect(host.element(label: "Plain") != nil)
+    }
     @Test func bottomBarGroupsItsButtons() {
         struct Page: View {
             @State private var isShown = true

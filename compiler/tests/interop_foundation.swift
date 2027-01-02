@@ -126,6 +126,7 @@ do { // Only the nils go, wherever they are
   add(objects[0]); add(nil); weak.compact(); check(weak.count == 1, "one object and a nil")
   add(objects[1]); add(nil); add(objects[2]); weak.compact()
   check(weak.allObjects.count == 3 && zip(weak.allObjects, objects).allSatisfy { $0 as AnyObject === $1 }, "three objects in their order")
+  let made = NSPointerArray.weakObjects(); made.addPointer(Unmanaged.passUnretained(objects[0]).toOpaque()); check(made.allObjects.count == 1, "NSPointerArray.weakObjects()")
 }
 do { // Swift objects as keys
   final class Box: NSObject { var size = 1 }

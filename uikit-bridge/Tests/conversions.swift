@@ -119,6 +119,9 @@ final class Coordinator: NSObject, UINavigationControllerDelegate { init(_ c: UI
         var both = AttributedString("Hello"); both.backgroundColor = .yellow; both.foregroundColor = .systemRed
         check("colors of both", both.swiftUI.backgroundColor == Color.yellow && both.uiKit.foregroundColor == UIColor.systemRed)
         let marked = NSAttributedString(string: "a", attributes: [.foregroundColor: UIColor.red])
+        var spaced = AttributeContainer(); spaced.uiKit.tracking = 2; spaced.uiKit.strokeColor = .green; spaced.uiKit.ligature = 0
+        let old = NSAttributedString(AttributedString("a", attributes: spaced)).attributes(at: 0, effectiveRange: nil)
+        check("tracking and strokes", old[.tracking] as? CGFloat == 2 && old[.strokeColor] as? UIColor == .green && AttributeContainer(old).uiKit.ligature == 0)
         check("attributes of a scope", (try? AttributedString(marked, including: \.uiKit))?.uiKit.foregroundColor == .red)
         let names = [NSDictionary(dictionary: ["name": "b"]), NSDictionary(dictionary: ["name": "a10"]), NSDictionary(dictionary: ["name": "A9"])]
         let byName = NSSortDescriptor(key: "name", ascending: true, selector: #selector(NSString.localizedStandardCompare(_:)))
