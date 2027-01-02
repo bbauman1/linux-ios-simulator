@@ -946,7 +946,7 @@ const treeOption = z.enum(["full", "changes", "none"]).default("full")
 /** Those that change something and then return the new screen. */
 const TREES = new Set<string>();
 for (const [name, a] of Object.entries(actions)) {
-  if (a.readOnly || !("settle_timeout" in a.input) || name === "background" || name === "stop_recording") continue;
+  if (a.readOnly || !("settle_timeout" in a.input) || name === "background" || name === "stop_recording" || name === "now_playing") continue;
   TREES.add(name);
   a.input = { ...a.input, tree: treeOption };
 }

@@ -146,6 +146,7 @@ NSString *SIMSpokenSymbol(UIImage *image);  // for buttons without a name
 - (void)hide:(int)column;
 - (void)next;
 - (BOOL)shows:(int)column;
+- (CGFloat)widthOf:(int)column;
 @property(nonatomic) NSInteger chosen;  // a UISplitViewControllerDisplayMode, or 0 for the split view's own wish
 @property(nonatomic, readonly) NSInteger mode, behavior;
 - (void)setChosen:(NSInteger)mode animated:(BOOL)animated;

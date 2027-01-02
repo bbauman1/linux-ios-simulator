@@ -460,8 +460,12 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
     [self addSubview:_room];
   }
   _accessoryGlass.hidden = _room.hidden = !v;
+  [self simTellAccessory];
   if (v) [_room addSubview:v];
   [self setNeedsLayout];
+}
+- (void)simTellAccessory {
+  if (_room) [SIMOverridesOf(_room, YES) simSetValue:@(_simSmall ? UITabAccessoryEnvironmentInline : UITabAccessoryEnvironmentRegular) forTrait:@"tabAccessoryEnvironment"];
 }
 // The bar shrinks to a circle with the selected tab, the search tab's button splits off, and the accessory moves between them.
 - (void)simSetSmall:(BOOL)small with:(void (^)(void))also {
@@ -472,6 +476,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   _tail.hidden = _noButton || !(_simParts || self.simSplits);
   sr_layer_set_number(_bar.layer.srLayer, SR_GLASS_SPACING, 8);
   [UIView animateWithSpringDuration:0.35 bounce:0.1 initialSpringVelocity:0 delay:0 options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction animations:^{
+    [self simTellAccessory];
     [self setNeedsLayout];
     [self layoutIfNeeded];
     if (also) also();

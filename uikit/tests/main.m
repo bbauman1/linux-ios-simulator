@@ -2320,6 +2320,25 @@ static void TestDocumentFormats(void) {
 @interface UILabel (Cut)
 - (SrTextLayout *)simLayout:(CGSize)limit lines:(NSInteger)n;
 @end
+static void TestConstraintInWeakOutlet(void) {
+  UIView *page = [UIView new], *button = [UIView new]; [page addSubview:button];
+  @autoreleasepool {
+    __weak NSLayoutConstraint *outlet = [button.trailingAnchor constraintEqualToAnchor:page.trailingAnchor constant:-8];
+    CHECK(outlet != nil);
+    if (outlet) [NSLayoutConstraint activateConstraints:@[outlet]];
+    CHECK(outlet.active);
+  }
+  __weak NSLayoutConstraint *unused;
+  @autoreleasepool { unused = [button.topAnchor constraintEqualToAnchor:page.topAnchor]; }
+  CHECK(unused == nil);
+}
+static void TestLabelSettingsByName(void) {
+  UILabel *from = [UILabel new], *to = [UILabel new];
+  from.numberOfLines = 3; from.minimumScaleFactor = 0.5; from.textAlignment = NSTextAlignmentCenter;
+  for (NSString *name in @[@"baselineAdjustment", @"enabled", @"highlighted", @"highlightedTextColor", @"minimumFontSize", @"shadowOffset", @"textAlignment", @"userInteractionEnabled",
+                           @"adjustsFontSizeToFitWidth", @"minimumScaleFactor", @"lineBreakMode", @"numberOfLines", @"contentMode"]) [to setValue:[from valueForKey:name] forKey:name];
+  CHECK(to.numberOfLines == 3 && to.minimumScaleFactor == 0.5 && to.textAlignment == NSTextAlignmentCenter);
+}
 static void TestLabelsKeepTheirText(void) {
   UIWindow *was = UIApplication.sharedApplication.keyWindow, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
   w.rootViewController = [UIViewController new];
@@ -2746,6 +2765,9 @@ static void TestTextMembers(void) {
   SIMHostTouch(UITouchPhaseEnded, 1, [t convertPoint:CGPointMake(30, 18) toView:key]);
   for (int i = 0; i < 4; i++) SIMHostAdvance(0.1);
   CHECK(d.shown == 1 && d.closed == 0, "the edit menu opens: %d %d", d.shown, d.closed);
+  NSMutableArray *names = [NSMutableArray new];
+  for (UIMenu *g in [SIMEditMenu standardActionsFor:t]) for (UIMenuElement *e in g.children) [names addObject:e.title];
+  CHECK([[names componentsJoinedByString:@" "] hasSuffix:@"AutoFill Look Up Share…"], "what the system adds: %s", [names componentsJoinedByString:@" "].UTF8String);
   t.text = @"Hello world!";
   for (int i = 0; i < 5; i++) SIMHostAdvance(0.1);
   CHECK(d.closed == 1, "and closes: %d", d.closed);
@@ -3537,6 +3559,47 @@ static void TestParts(void) {
   SIMHostTap(CGPointMake(CGRectGetMidX(below), CGRectGetMidY(below))); SIMHostAdvance(0.6);
   w.hidden = YES; [before makeKeyWindow]; SIMHostAdvance(0.1);
 }
+// Changes the bar's buttons while the bar is laid out, which replaces what the bar shows.
+@interface BusyTitle : UIView @property(weak) UINavigationItem *item; @property int turns; @end
+@implementation BusyTitle
+- (void)layoutSubviews {
+  [super layoutSubviews];
+  if (_turns++ < 3) _item.rightBarButtonItems = @[ [[UIBarButtonItem alloc] initWithTitle:[NSString stringWithFormat:@"Turn %d", _turns] style:UIBarButtonItemStylePlain target:nil action:nil] ];
+}
+@end
+// What Interface Builder calls attributed text
+static void TestStyledTextInNibs(void) {
+  NSDictionary *text = @{@"attributedString" : @[
+    @{@"string" : @"Big ", @"NSFont" : @{@"font" : @{@"type" : @"boldSystem", @"size" : @20}}, @"NSParagraphStyle" : @{@"paragraphStyle" : @{@"alignment" : @2, @"lineSpacing" : @3}}},
+    @{@"string" : @"red", @"NSColor" : @{@"color" : @[ @1, @0, @0, @1 ]}, @"NSKern" : @2} ]};
+  NSArray *nodes = @[ @{@"class" : @"UIButton", @"id" : @"a", @"states" : @[ @{@"state" : @0, @"attributedTitle" : text} ]}, @{@"class" : @"UILabel", @"id" : @"b", @"properties" : @{@"attributedText" : text}} ];
+  NSData *data = [NSJSONSerialization dataWithJSONObject:@{@"objects" : nodes} options:0 error:NULL];
+  NSArray *made = [[UINib nibWithData:data bundle:nil] instantiateWithOwner:nil options:nil];
+  CHECK(made.count == 2);
+  for (id one in made) {
+    NSAttributedString *s = [one isKindOfClass:UIButton.class] ? [one attributedTitleForState:UIControlStateNormal] : [one attributedText];
+    CHECK([s.string isEqual:@"Big red"], "%s", s.string.UTF8String);
+    if (s.length != 7) continue;
+    NSDictionary *first = [s attributesAtIndex:0 effectiveRange:NULL], *last = [s attributesAtIndex:5 effectiveRange:NULL];
+    NSParagraphStyle *p = first[NSParagraphStyleAttributeName]; CGFloat r = 0, g = 1;
+    CHECK([(UIFont *)first[NSFontAttributeName] pointSize] == 20 && p.alignment == NSTextAlignmentRight && p.lineSpacing == 3);
+    CHECK([(UIColor *)last[NSForegroundColorAttributeName] getRed:&r green:&g blue:NULL alpha:NULL] && r == 1 && g == 0 && [last[NSKernAttributeName] intValue] == 2);
+  }
+}
+static void TestBarThatChangesInLayout(void) {
+  UIWindow *before = UIApplication.sharedApplication.keyWindow, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:[UIViewController new]];
+  w.rootViewController = nav; [w makeKeyAndVisible]; SIMHostAdvance(0.1);
+  @autoreleasepool {
+    UIViewController *page = [UIViewController new];
+    BusyTitle *title = [[BusyTitle alloc] initWithFrame:CGRectMake(0, 0, 80, 30)]; title.item = page.navigationItem;
+    page.navigationItem.titleView = title;
+    [nav pushViewController:page animated:YES]; SIMHostAdvance(1);
+    CHECK(title.window == w && title.turns >= 1 && FrameOf([NSString stringWithFormat:@"Turn %d", MIN(title.turns, 3)]).size.width > 20, "%d turns", title.turns);
+    [nav popViewControllerAnimated:NO]; SIMHostAdvance(0.1);
+  }
+  w.hidden = YES; [before makeKeyWindow]; SIMHostAdvance(0.1);
+}
 static void TestChatFeedback(void) {
   UIWindow *before = UIApplication.sharedApplication.keyWindow, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
   UIViewController *page = [UIViewController new];
@@ -3713,7 +3776,9 @@ static void TestLinks(void) {
     TestMovingMasks();
     TestFirstLayout(); TestTabDuringPop(); TestLinksAndShaking();
   TestParts();
-    TestChatFeedback(); TestLooseWindows(); TestEarlyBarLook();
+    TestBarThatChangesInLayout();
+  TestStyledTextInNibs();
+  TestChatFeedback(); TestLooseWindows(); TestEarlyBarLook();
     TestRefilling();
     TestBackTitles();
   TestTimedPaths();
@@ -4210,6 +4275,44 @@ static void TestFontMatrix(void) {
   CHECK([leaning.postscriptName isEqual:plain.postscriptName]);
   CHECK(CGAffineTransformEqualToTransform([[plain fontDescriptorWithMatrix:lean] fontDescriptorWithSize:9].matrix, lean));
 }
+/// Takes its sizes from the collection view after calling super, as many libraries do.
+@interface LateSizes : UICollectionViewFlowLayout
+@property(nonatomic) int prepared;
+@end
+@implementation LateSizes
+- (void)prepareLayout {
+  [super prepareLayout]; _prepared++;
+  CGSize s = self.collectionView.bounds.size;
+  self.itemSize = CGSizeMake(s.width / 2, s.height);
+}
+@end
+static void TestSizesWhilePreparing(void) {
+  UIView *root = FreshRoot();
+  LateSizes *l = [LateSizes new];
+  l.scrollDirection = UICollectionViewScrollDirectionHorizontal; l.itemSize = CGSizeMake(1, 1); l.minimumLineSpacing = l.minimumInteritemSpacing = 0;
+  GridSource *data = [GridSource new]; data.rows = [NSMutableArray arrayWithObject:[@[ @"a", @"b", @"c", @"d" ] mutableCopy]];
+  UICollectionView *c = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 100, 300, 40) collectionViewLayout:l];
+  [c registerClass:[UICollectionViewCell class] forCellWithReuseIdentifier:@"c"];
+  c.dataSource = data;
+  [root addSubview:c]; [root layoutIfNeeded];
+  CHECK(c.visibleCells.count == 2); CHECK([c layoutAttributesForItemAtIndexPath:[NSIndexPath indexPathForItem:1 inSection:0]].frame.origin.x == 150);
+  int before = l.prepared;
+  for (int k = 0; k < 5; k++) { SIMHostAdvance(1 / 60.0); [root layoutIfNeeded]; }
+  CHECK(l.prepared == before);
+}
+static void TestKeptPaths(void) {
+  @autoreleasepool {
+    CAShapeLayer *l = [CAShapeLayer layer];
+    CGPathRef p; CGColorRef c;
+    { p = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(0, 0, 30, 30) cornerRadius:15].CGPath; c = [UIColor colorWithRed:0.1 green:0.2 blue:0.3 alpha:1].CGColor; }
+    for (int k = 0; k < 20; k++) (void)[UIBezierPath bezierPathWithRect:CGRectMake(0, 0, k, k)];
+    l.path = p; l.fillColor = c;
+    CHECK(CGPathGetBoundingBox(l.path).size.width == 30); CHECK(CGColorGetComponents(l.fillColor)[2] > 0.29);
+    UIBezierPath *b = [UIBezierPath bezierPathWithRect:CGRectMake(0, 0, 10, 10)];
+    CGPathRef was = b.CGPath; [b addLineToPoint:CGPointMake(50, 50)];
+    CHECK(CGPathGetBoundingBox(was).size.width == 10);
+  }
+}
 static void TestMaskLeavesTree(void) {
   UIView *page = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)], *fade = [[UIView alloc] initWithFrame:page.bounds], *other = [UIView new];
   [page addSubview:fade]; [page addSubview:other];
@@ -4218,6 +4321,7 @@ static void TestMaskLeavesTree(void) {
   page.layer.mask = fade.layer;
   CHECK(page.layer.mask == fade.layer, "the mask stays");
 }
+static UILabel *LabelWith(UIView *in, NSString *text);
 static void TestWheelSettles(void) {
   UIViewController *c = [UIViewController new];
   gWindow.rootViewController = c;
@@ -4235,6 +4339,28 @@ static void TestWheelSettles(void) {
   while (!rows.told && t < 2) { SIMHostAdvance(1 / 60.0); t += 1 / 60.0; }
   CHECK(rows.told == 1, "%ld", (long)rows.told);
   CHECK(t > 0.1 && t < 0.4, "%g", t);
+  // Thrown, it coasts as a scroll view does: y = (way + 5) (1 - e^(-2t)).
+  [p selectRow:0 inComponent:0 animated:NO]; rows.told = 0; SIMHostAdvance(1 / 60.0);
+  for (int i = 0; i <= 5; i++) { SIMHostTouch(i ? UITouchPhaseMoved : UITouchPhaseBegan, 0, CGPointMake(170, 260 - 8 * i)); SIMHostAdvance(1 / 60.0); }
+  SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(170, 220));
+  t = 0;
+  while (!rows.told && t < 4) { SIMHostAdvance(1 / 60.0); t += 1 / 60.0; }
+  CHECK(rows.told > 2, "%ld", (long)rows.told);
+  CHECK(t > 1.2 && t < 3, "%g", t);
+}
+static void TestSegmentWidths(void) {
+  BOOL now = SIMSystemVersion() >= 26;
+  // The widths of Apple's segments.
+  NSDictionary *each = @{@"Two" : @44, @"Three" : @55, @"Only" : @47, @"i" : now ? @32 : @22, @"A much longer one" : @135};
+  for (NSString *t in each) NEAR([[UISegmentedControl alloc] initWithItems:@[ t ]].intrinsicContentSize.width, [each[t] doubleValue], 0.01);
+  UISegmentedControl *s = [[UISegmentedControl alloc] initWithItems:@[ @"One", @"A much longer one", @"3" ]];
+  CGFloat wide = 135 * 3 + (now ? 0 : 2);
+  NEAR(s.intrinsicContentSize.width, wide, 0.01);
+  s.selectedSegmentIndex = 1; [s layoutIfNeeded];
+  NEAR(s.intrinsicContentSize.width, wide, 0.01);
+  s.frame = CGRectMake(0, 0, 120, 32); [s layoutIfNeeded];
+  UILabel *l = LabelWith(s, @"A much longer one");
+  NEAR(l.frame.origin.x, 6, 0.01);
 }
 static void TestScrollDistance(void) {
   UIViewController *c = [UIViewController new];
@@ -5328,6 +5454,17 @@ static void TestKeys(void) {
   [UIMenuSystem.mainSystem setNeedsRebuild];
   SIMHostKey(@"up"); SIMHostKey(@"down"); SIMHostType(@"nr");
   CHECK(([k.heard isEqual:@[ UIKeyInputUpArrow, @"Restart" ]]), "%s", k.heard.description.UTF8String);
+  // A configuration says what is there at first, and its handler is asked instead of the app.
+  UIMainMenuSystemConfiguration *menus = [UIMainMenuSystemConfiguration new];
+  menus.printingPreference = UIMenuSystemElementGroupPreferenceRemoved; menus.findingPreference = UIMenuSystemElementGroupPreferenceIncluded;
+  menus.findingConfiguration.style = UIMenuSystemFindElementGroupConfigurationStyleSearch;
+  __block int asked = 0;
+  [UIMainMenuSystem.sharedSystem setBuildConfiguration:menus buildHandler:^(id<UIMenuBuilder> b) {
+    if (b.system == UIMenuSystem.mainSystem && ![b menuForIdentifier:UIMenuPrint] && [b menuForIdentifier:UIMenuFind]) asked++;
+  }];
+  SIMHostType(@"r"); SIMHostType(@"r");
+  CHECK(k.heard.count == 2 && asked == 1, "%d", asked);
+  [UIMainMenuSystem.sharedSystem setBuildConfiguration:[UIMainMenuSystemConfiguration new] buildHandler:nil];
   UIApplication.sharedApplication.delegate = old;
   [UIMenuSystem.mainSystem setNeedsRebuild];
 
@@ -5819,6 +5956,48 @@ static void TestMeasuringDuringLayout(void) {
   } else [super layoutSubviews];
 }
 @end
+/// Says when it is laid out.
+@interface Telling : UIView
+@property(nonatomic) NSString *name;
+@property(nonatomic, copy) void (^during)(void);
+@end
+static NSMutableArray<NSString *> *gTold;
+@implementation Telling
+- (void)layoutSubviews { [super layoutSubviews]; [gTold addObject:_name]; void (^b)(void) = _during; _during = nil; if (b) b(); }
+@end
+static Telling *Tells(NSString *name, UIView *child) {
+  Telling *t = [[Telling alloc] initWithFrame:CGRectMake(0, 0, 10, 10)]; t.name = name;
+  if (child) [t addSubview:child];
+  return t;
+}
+// Every line as measured on iOS 18.0 and 27.2; where they differ, as on 27.2.
+static void TestLayoutOrder(void) {
+  gTold = [NSMutableArray new];
+  NSString *(^told)(void) = ^{ SIMHostAdvance(1 / 60.0); NSString *s = [gTold componentsJoinedByString:@" "]; [gTold removeAllObjects]; return s; };
+  Telling *e = Tells(@"E", nil), *c = Tells(@"C", e), *d = Tells(@"D", nil), *f = Tells(@"F", d), *a = Tells(@"A", c), *b = Tells(@"B", f), *root = Tells(@"root", a);
+  [root addSubview:b];
+  NSArray<Telling *> *all = @[ root, a, b, c, d, e, f ];
+  [FreshRoot() addSubview:root];
+  CHECK([told() isEqual:@"root B F D A C E"]);
+  for (Telling *t in all) [t setNeedsLayout];
+  [root layoutIfNeeded];
+  CHECK([told() isEqual:@"root B F D A C E"]);
+  a.during = ^{ [c setNeedsLayout]; [d setNeedsLayout]; }; [a setNeedsLayout];
+  CHECK([told() isEqual:@"A D C"]);
+  e.during = ^{ b.frame = CGRectMake(0, 0, 11, 10); };
+  for (Telling *t in all) [t setNeedsLayout];
+  CHECK([told() isEqual:@"root B F D A C E B"]);
+  d.during = ^{ [a setNeedsLayout]; };
+  for (Telling *t in all) [t setNeedsLayout];
+  CHECK([told() isEqual:@"root B F D A C E"]);
+  [c setNeedsLayout]; [b setNeedsLayout]; [c layoutIfNeeded];
+  CHECK([gTold isEqual:@[ @"C" ]]); CHECK([told() isEqual:@"C B"]);
+  // A mask, and a branch that was marked before it was added
+  CALayer *mask = [CALayer layer]; c.layer.mask = mask; (void)told();
+  CHECK(!mask.needsLayout); [mask setNeedsLayout]; (void)told(); CHECK(!mask.needsLayout);
+  Telling *late = Tells(@"late", Tells(@"inner", nil)); [e addSubview:late];
+  CHECK([told() isEqual:@"E late inner"]);
+}
 static void TestConstraintsInLayout(void) {
   UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 200, 200)];
   LateConstraintsScroll *s = [[LateConstraintsScroll alloc] initWithFrame:CGRectMake(0, 0, 200, 80)];
@@ -6440,6 +6619,8 @@ static void TestFilePicker(UIViewController *top) {
   [files createDirectoryAtPath:inside withIntermediateDirectories:YES attributes:nil error:NULL];
   [@"one" writeToFile:[folder stringByAppendingPathComponent:@"Notes.txt"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
   [@"two" writeToFile:[inside stringByAppendingPathComponent:@"Wave.mp3"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+  // Copies from earlier runs would give this one another name.
+  [files removeItemAtPath:[NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"%@-Inbox", NSBundle.mainBundle.bundleIdentifier ?: @"App"]] error:NULL];
   setenv("SIM_FILES", folder.fileSystemRepresentation, 1);
   FilesPicked *d = [FilesPicked new];
   // One file is picked by a tap, here a copy of one in a folder.
@@ -6748,8 +6929,13 @@ static void TestGlass(NSString *root) {
   l.text = @"Now playing";
   l.accessibilityIdentifier = @"accessory";
   tabs.bottomAccessory = [[UITabAccessory alloc] initWithContentView:l];
+  CHECK(l.traitCollection.tabAccessoryEnvironment != UITabAccessoryEnvironmentInline);
+  __block int moved = 0;
+  [l registerForTraitChanges:@[ UITraitTabAccessoryEnvironment.class ] withHandler:^(id who, UITraitCollection *old) { moved++; }];
   gWindow.rootViewController = tabs;
   SIMHostAdvance(0.1);
+  CHECK(l.traitCollection.tabAccessoryEnvironment == UITabAccessoryEnvironmentRegular && tabs.view.traitCollection.tabAccessoryEnvironment == UITabAccessoryEnvironmentNone);
+  moved = 0;
   CHECK(tabs.selectedTab == tabs.tabs[0] && search.tabBarController == tabs);
   CHECK(Near(FrameOf(@"Home"), 25, 795, 124, 54) && Near(FrameOf(@"Library"), 139, 795, 124, 54) && Near(FrameOf(@"Search"), 253, 795, 124, 54));
   UIView *button = SIMViewOfTab(tabs.tabs[1]);  // what a popover from a tab points at
@@ -6766,6 +6952,7 @@ static void TestGlass(NSString *root) {
   SIMHostAdvance(2);
   CHECK(Near(FrameOf(@"Home"), 28, 798, 48, 48) && Near(FrameOf(@"Search"), 326, 798, 48, 48) && CGRectIsNull(FrameOf(@"Library")));
   CHECK(Near(FrameOf(@"accessory"), 90, 798, 222, 48));
+  CHECK(l.traitCollection.tabAccessoryEnvironment == UITabAccessoryEnvironmentInline && moved == 1);
   CHECK(fabs(inset - scroll.adjustedContentInset.bottom - 56) < 0.5);
   // Scrolling up a little keeps it small, a tap brings it back.
   SIMHostSwipe(CGPointMake(200, 300), CGPointMake(200, 400), 0.6);
@@ -6809,7 +6996,7 @@ static void TestGlass(NSString *root) {
   NEAR(b.frame.origin.x, 40, 1e-6); NEAR(b.frame.origin.y, 110, 1e-6);
   UIVisualEffectView *v = [[UIVisualEffectView alloc] initWithEffect:[UIGlassEffect effectWithStyle:UIGlassEffectStyleRegular]];
   v.frame = CGRectMake(0, 0, 80, 60);
-  v.cornerConfiguration = [UICornerConfiguration configurationWithUniformRadius:[UICornerRadius fixedRadius:12]];
+  v.cornerConfiguration = [UICornerConfiguration configurationWithUniformRadius:[[UICornerRadius alloc] initWithFixedRadius:12]];
   [v layoutIfNeeded];
   CHECK(v.layer.cornerRadius == 12);
   v.cornerConfiguration = [UICornerConfiguration capsuleConfiguration];
@@ -10452,6 +10639,7 @@ static void TestBarMembers(NSString *dir) {
   [g setTitleTextAttributes:@{NSForegroundColorAttributeName : UIColor.systemRedColor} forState:UIControlStateSelected];
   [r addSubview:g];
   UISegmentedControl *h = [[UISegmentedControl alloc] initWithItems:@[ @"One", @"Two" ]];
+  CHECK(!h.backgroundColor && [h.subviews[0] isKindOfClass:[UIImageView class]] && [h.subviews[1] isKindOfClass:[UIImageView class]] && h.subviews[0].backgroundColor, "the gray of segments can be hidden");
   h.frame = CGRectMake(20, 210, 300, 32);
   [h setWidth:80 forSegmentAtIndex:0]; [h setImage:[UIImage systemImageNamed:@"star"] forSegmentAtIndex:1]; h.selectedSegmentIndex = 0;
   [r addSubview:h];
@@ -10891,6 +11079,7 @@ static void TestEmptySplitColumn(void) {
   UIViewController *page = [UIViewController new];
   nav.viewControllers = @[page]; SIMHostAdvance(0.1);
   CHECK(nav.topViewController == page && [page.view isDescendantOfView:nav.view]);
+  CHECK(split.primaryColumnWidth == 0 && split.minimumInspectorColumnWidth == UISplitViewControllerAutomaticDimension);
   w.hidden = YES;
 }
 @interface ConstraintsController : UIViewController @end
@@ -11538,6 +11727,9 @@ static void TestPadWindows(void) {
   UINavigationController *own = detail.navigationController;
   CHECK(!s.collapsed && own != list.navigationController && detail.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassRegular);
   s.preferredDisplayMode = UISplitViewControllerDisplayModeOneBesideSecondary;  // the button hasn't been used yet
+  s.minimumPrimaryColumnWidth = s.maximumPrimaryColumnWidth = 300;
+  CHECK(s.primaryColumnWidth == 300 && s.supplementaryColumnWidth == 0);
+  s.minimumPrimaryColumnWidth = s.maximumPrimaryColumnWidth = UISplitViewControllerAutomaticDimension;
   CHECK(s.displayMode == UISplitViewControllerDisplayModeOneBesideSecondary && [list.view convertRect:list.view.bounds toView:nil].origin.x == 0);
   s.preferredDisplayMode = UISplitViewControllerDisplayModeSecondaryOnly;
   CHECK([list.view convertRect:list.view.bounds toView:nil].origin.x < 0);
@@ -11974,11 +12166,11 @@ int main(int argc, char **argv) {
       TestOrderActions();
       TestFreshAnimations();
       TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal(); TestAccessoryPages(); TestLinks();
-      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarImageInsets(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
+      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestConstraintInWeakOutlet(); TestLabelSettingsByName(); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarImageInsets(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
-    TestMaskLeavesTree(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+    TestSegmentWidths(); TestLayoutOrder(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
     TestCollectionMembers(dir);

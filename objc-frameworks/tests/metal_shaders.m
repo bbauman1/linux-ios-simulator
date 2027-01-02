@@ -947,6 +947,40 @@ kernel void truths(device float *o [[buffer(0)]], uint i [[thread_position_in_gr
     [order[0] commit]; [order[1] waitUntilCompleted]; CHECK(*(uint8_t *)one.contents == 2);
   }
   @autoreleasepool {
+    // Rows that a pass draws nothing in are cleared late, or not at all. What stays has to be right all the same, for one sample and for four.
+    for (int samples = 1; samples <= 4; samples += 3) {
+      id<MTLTexture> many = Target(MTLPixelFormatRGBA8Unorm, 70, 40, samples), once = Target(MTLPixelFormatRGBA8Unorm, 70, 40, 1), deep = Target(MTLPixelFormatDepth32Float, 70, 40, samples);
+      MTLDepthStencilDescriptor *nearer = [MTLDepthStencilDescriptor new];
+      nearer.depthCompareFunction = MTLCompareFunctionLess, nearer.depthWriteEnabled = YES;
+      id<MTLDepthStencilState> state = [device newDepthStencilStateWithDescriptor:nearer];
+      MTLRenderPipelineDescriptor *d = Pipeline(@"place", @"one");
+      d.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA8Unorm, d.depthAttachmentPixelFormat = MTLPixelFormatDepth32Float, d.rasterSampleCount = samples;
+      const float green[4] = {0, 1, 0, 1}, blue[4] = {0, 0, 1, 1};
+      for (int pass = 0; pass < 3; pass++) {
+        // First a bar from row 10 to 20 at 0.3, on red at 0.5. Then a screen at 0.4, which is nearer than all but the bar. Then nothing.
+        const float *color = pass ? blue : green, top = pass ? 1 : 0.5f, bottom = pass ? -1 : 0, z = pass ? 0.4f : 0.3f;
+        const In shape[4] = {{{-1, bottom}, z, 1}, {{1, bottom}, z, 1}, {{-1, top}, z, 1}, {{1, top}, z, 1}};
+        Draw(many, d, shape, 4, ^(MTLRenderPassDescriptor *p) {
+          MTLRenderPassColorAttachmentDescriptor *c = p.colorAttachments[0];
+          c.clearColor = MTLClearColorMake(1, 0, 0, 1), c.loadAction = pass == 1 ? MTLLoadActionLoad : MTLLoadActionClear;
+          if (samples > 1) c.resolveTexture = once, c.storeAction = pass ? MTLStoreActionMultisampleResolve : MTLStoreActionStoreAndMultisampleResolve;
+          p.depthAttachment.texture = deep, p.depthAttachment.loadAction = pass ? MTLLoadActionLoad : MTLLoadActionClear, p.depthAttachment.clearDepth = 0.5, p.depthAttachment.storeAction = MTLStoreActionStore;
+        }, ^(id<MTLRenderCommandEncoder> e) {
+          [e setDepthStencilState:state]; [e setFragmentBytes:color length:16 atIndex:0];
+          if (pass < 2) [e drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4];
+        });
+        static uint8_t px[40][70][4];
+        [samples > 1 ? once : many getBytes:px bytesPerRow:280 fromRegion:MTLRegionMake2D(0, 0, 70, 40) mipmapLevel:0];
+        int wrong = 0;
+        for (int y = 0; y < 40; y++) for (int x = 0; x < 70; x++) {
+          const int want = pass == 2 ? 0 : y >= 10 && y < 20 ? 1 : pass ? 2 : 0;  // red, green or blue
+          for (int k = 0; k < 4; k++) wrong += px[y][x][k] != (k == want || k == 3 ? 255 : 0);
+        }
+        CHECK(wrong == 0);
+      }
+    }
+  }
+  @autoreleasepool {
     // Every pixel worked out, which blending asks for, against what the engine makes of pictures without sharp edges
     NSError *error = nil;
     id<MTLLibrary> soft = [device newLibraryWithSource:Soft options:nil error:&error];
