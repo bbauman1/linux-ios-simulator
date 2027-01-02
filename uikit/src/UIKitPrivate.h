@@ -680,6 +680,7 @@ extern NSDictionary *SIMStyling(NSAttributedString *text, NSDictionary *typing, 
 extern void SIMListenForBanners(void);
 extern UIWindow *_Nullable SIMQuestionWindow(void);
 extern void SIMShowQuestion(NSString *title, NSString *message, NSString *refuse, NSString *allow, void (^answer)(BOOL allowed));
+extern void SIMShowReview(void (^answer)(NSInteger stars));  // 0 without a rating
 /// The status bar, see SIMStatusBar.m.
 extern void SIMStatusBarChanged(void);  // the app is asked again before the next frame
 extern void SIMUpdateStatusBar(CALayer *screen);

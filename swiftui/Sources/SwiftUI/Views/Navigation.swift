@@ -532,7 +532,7 @@ struct SearchRow: View {
     let isCovered = StateLocation(false)
     /// Whether scrolling first folds the search field away, and then the large title.
     let foldsSearch = StateLocation(false)
-    var collapsed: CGFloat { isSearching.current ? 0 : min(max(offset.current, 0), stops.last!) }
+    var collapsed: CGFloat { isSearching.current && search?.keepsBar != true ? 0 : min(max(offset.current, 0), stops.last!) }
     /// The scroll positions where the field and the title are fully open or closed.
     var stops: [CGFloat] {
         let fold = foldsSearch.current ? searchHeight : 0
@@ -577,8 +577,8 @@ private struct NavigationBarHost: View {
     @Environment(\.isWideWindow) private var isWide
     @Environment(\.horizontalSizeClass) private var sizeClass
     var body: some View {
-        let content = bar.get(), offset = title.offset.get(), isSearching = title.isSearching.get() && content.search != nil && !content.hasInlineSearch(isPad: isWide, sizeClass), isLarge = title.isLarge.get() && !hasSmallTitles && !isSearching && !(usesGlass && content.search?.placement.isAlwaysShown == true)
-        let fold = title.foldsSearch.get() && !isSearching ? min(max(offset, 0), title.searchHeight) : 0, floats = content.search.map(floats) ?? false
+        let content = bar.get(), offset = title.offset.get(), isSearching = title.isSearching.get() && content.search != nil && content.search?.keepsBar != true && !content.hasInlineSearch(isPad: isWide, sizeClass), isLarge = title.isLarge.get() && !hasSmallTitles && !isSearching && !(usesGlass && content.search?.placement.isAlwaysShown == true)
+        let fold = title.foldsSearch.get() && !title.isSearching.get() ? min(max(offset, 0), title.searchHeight) : 0, floats = content.search.map(floats) ?? false
         if previous == nil, !isWide, content.hasNothing {
             // Nothing to show.
         } else if !content.isHidden, !(floats && isSearching) {
@@ -854,9 +854,10 @@ struct NavigationBar: View {
                     .frame(height: collapsed > 0 ? titleHeight - collapsed : (isWide || hasWindowButtons) && !typeSize.isAccessibilitySize ? titleHeight : nil, alignment: .bottom).clipped()
             }
             if let content = bar.search, !floats, !hasInlineSearch, fold < search.searchHeight {
-                // Searching replaces the title and buttons until Cancel.
+                // Searching replaces the title and buttons until Cancel, unless the app keeps them.
+                let isSearching = search.isSearching.get()
                 SearchRow(search: content, title: search, isSearching: isSearching, fold: fold)
-                .padding(usesGlass ? EdgeInsets(top: 0, leading: 16, bottom: min(10, search.searchHeight - fold), trailing: 16) : EdgeInsets(top: isSearching ? isWide ? 7 : 8 + 2 / 3 : 1, leading: isWide ? margin : 16, bottom: isSearching ? 7 + 1 / 3 : 15, trailing: isWide ? margin : 16))
+                .padding(usesGlass ? EdgeInsets(top: 0, leading: 16, bottom: min(10, search.searchHeight - fold), trailing: 16) : EdgeInsets(top: self.isSearching ? isWide ? 7 : 8 + 2 / 3 : 1, leading: isWide ? margin : 16, bottom: self.isSearching ? 7 + 1 / 3 : 15, trailing: isWide ? margin : 16))
                 .barElement(isSearching ? nil : .search)
                 if isSearching, let scopes = bar.scopes { ScopeBar(scopes: scopes, search: content) }
             }

@@ -1,5 +1,5 @@
 import Foundation
-@_exported import StoreKit
+@_spi(Simulator) @_exported import StoreKit
 // Not exported, or `StoreKit.Transaction` could also mean SwiftUI's.
 import SwiftUI
 
@@ -69,22 +69,6 @@ extension EnvironmentValues {
   public var requestReview: RequestReviewAction { RequestReviewAction() }
 }
 
-// MARK: Sheets that are Apple's own. They close at once.
-
-extension View {
-  private func closes(_ isPresented: Binding<Bool>, _ done: @escaping @MainActor () -> Void = {}) -> some View {
-    onChange(of: isPresented.wrappedValue, initial: true) { _, shown in if shown { isPresented.wrappedValue = false; done() } }
-  }
-  /// There is no App Store whose app it could show.
-  public func appStoreOverlay(isPresented: Binding<Bool>, configuration: @escaping () -> SKOverlay.Configuration) -> some View { closes(isPresented) }
-  public func manageSubscriptionsSheet(isPresented: Binding<Bool>) -> some View { closes(isPresented) }
-  public func manageSubscriptionsSheet(isPresented: Binding<Bool>, subscriptionGroupID: String) -> some View { closes(isPresented) }
-  public func offerCodeRedemption(isPresented: Binding<Bool>, onCompletion: @escaping @MainActor (Result<Void, any Error>) -> Void = { _ in }) -> some View { closes(isPresented) { onCompletion(.success(())) } }
-  public func refundRequestSheet(for transactionID: UInt64, isPresented: Binding<Bool>, onDismiss: (@MainActor (Result<StoreKit.Transaction.RefundRequestStatus, StoreKit.Transaction.RefundRequestError>) -> Void)? = nil) -> some View {
-    closes(isPresented) { onDismiss?(.success(.userCancelled)) }
-  }
-}
-
 // MARK: Products that load
 
 extension Product {
@@ -112,7 +96,7 @@ extension View {
   public func currentEntitlementTask(for productID: String, priority: TaskPriority = .medium, action: @escaping @MainActor @Sendable (EntitlementTaskState<VerificationResult<StoreKit.Transaction>?>) async -> Void) -> some View {
     task(id: productID, priority: priority) {
       await action(.loading); await action(.success(await StoreKit.Transaction.currentEntitlement(for: productID)))
-      for await change in StoreKit.Transaction.updates where change.unsafePayloadValue.productID == productID { await action(.success(await StoreKit.Transaction.currentEntitlement(for: productID))) }
+      for await change in SimulatorAppStore.changes where change.productID == productID { await action(.success(await StoreKit.Transaction.currentEntitlement(for: productID))) }
     }
   }
   public func subscriptionStatusTask(for groupID: String, priority: TaskPriority = .medium, action: @escaping @MainActor @Sendable (EntitlementTaskState<[Product.SubscriptionInfo.Status]>) async -> Void) -> some View {
@@ -121,7 +105,7 @@ extension View {
       // Apps rely on `onAppear` of the views around this one having run before, also where tasks start at once.
       await Task.yield()
       await action(.loading); await tell()
-      for await change in StoreKit.Transaction.updates where change.unsafePayloadValue.subscriptionGroupID == groupID { await tell() }
+      for await change in SimulatorAppStore.changes where change.group == groupID { await tell() }
     }
   }
 }
@@ -416,7 +400,7 @@ extension View {
 
 extension View {
   public func offerCodeRedemption(options: Set<RedeemOption>, isPresented: Binding<Bool>, onCompletion: @escaping @MainActor (Result<VerificationResult<StoreKit.Transaction>, any Error>) -> Void) -> some View {
-    _closesAtOnce(isPresented, "offerCodeRedemption: there are no offer codes") { onCompletion(.failure(StoreKitError.userCancelled)) }
+    modifier(CodeModifier(isPresented: isPresented, done: onCompletion))
   }
   public func appStoreMerchandising(isPresented: Binding<Bool>, kind: AppStoreMerchandisingKind, onDismiss: ((Result<AppStoreMerchandisingKind.PresentationResult, any Error>) async -> ())? = nil) -> some View {
     _closesAtOnce(isPresented, "appStoreMerchandising: there is no App Store") { Task { await onDismiss?(.success(.dismissed)) } }

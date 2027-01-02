@@ -8,7 +8,7 @@ public struct SearchFieldPlacement: Sendable {
     public static var toolbarPrincipal: Self { Self(isPrincipal: true) }
     public static func navigationBarDrawer(displayMode: NavigationBarDrawerDisplayMode) -> Self { Self(isDrawer: true, isAlwaysShown: displayMode == .always) }
 }
-struct SearchContent { let text: Binding<String>, prompt: Text; /** Whether a field at the bottom is only a button until someone searches. */ var isMinimized = false; /** Whether someone has searched here. */ var wasUsed: StateLocation<Bool>?; /** Told when a search begins and ends. */ var isPresented: Binding<Bool>?; var placement = SearchFieldPlacement.automatic, tokens: SearchTokens?, selection: Binding<TextSelection?>? }
+struct SearchContent { let text: Binding<String>, prompt: Text; /** Whether the title and the buttons stay during a search. */ var keepsBar = false; /** Whether a field at the bottom is only a button until someone searches. */ var isMinimized = false; /** Whether someone has searched here. */ var wasUsed: StateLocation<Bool>?; /** Told when a search begins and ends. */ var isPresented: Binding<Bool>?; var placement = SearchFieldPlacement.automatic, tokens: SearchTokens?, selection: Binding<TextSelection?>? }
 extension View {
     nonisolated public func searchable(text: Binding<String>, placement: SearchFieldPlacement = .automatic, prompt: Text? = nil) -> some View {
         let search = SearchContent(text: text, prompt: prompt ?? Text(verbatim: "Search"), placement: placement)
@@ -121,9 +121,10 @@ private struct Searching: ViewModifier {
     let search: SearchContent
     @State private var outer = OuterSearch()
     @State private var wasUsed = StateLocation(false)
+    @Environment(\.searchKeepsBar) private var keepsBar
     func body(content: Content) -> some View {
         var search = search
-        let _ = search.wasUsed = wasUsed, _ = outer.content = search
+        let _ = search.wasUsed = wasUsed, _ = search.keepsBar = keepsBar, _ = outer.content = search
         content.environment(\.outerSearch, outer).transformPreference(BarKey.self) { [search] in $0.search = search }
     }
 }
@@ -138,10 +139,12 @@ final class OuterSearch { nonisolated(unsafe) var content: SearchContent?; nonis
 }
 private struct OuterSearchKey: EnvironmentKey { static var defaultValue: OuterSearch? { nil } }
 private struct ActivationKey: EnvironmentKey { static var defaultValue: TabSearchActivation { .automatic } }
+private struct SearchKeepsBarKey: EnvironmentKey { static var defaultValue: Bool { false } }
 private struct SearchTabKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues {
     var outerSearch: OuterSearch? { get { self[OuterSearchKey.self] } set { self[OuterSearchKey.self] = newValue } }
     var tabSearchActivation: TabSearchActivation { get { self[ActivationKey.self] } set { self[ActivationKey.self] = newValue } }
+    var searchKeepsBar: Bool { get { self[SearchKeepsBarKey.self] } set { self[SearchKeepsBarKey.self] = newValue } }
     /// Inside a tab with the search role.
     var isInSearchTab: Bool { get { self[SearchTabKey.self] } set { self[SearchTabKey.self] = newValue } }
 }

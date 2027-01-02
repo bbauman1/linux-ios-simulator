@@ -9004,6 +9004,44 @@ static void TestQuestions(NSString *dir) {
   [NSNotificationCenter.defaultCenter removeObserver:a];
   [NSNotificationCenter.defaultCenter removeObserver:b];
 }
+extern void SIMShowReview(void (^)(NSInteger));
+static void TestReview(NSString *dir) {
+  FreshRoot().backgroundColor = UIColor.whiteColor;
+  UIApplication *app = UIApplication.sharedApplication;
+  __block NSInteger stars = -1;
+  SIMShowReview(^(NSInteger n) { stars = n; });
+  SIMShowReview(^(NSInteger n) { stars = 9; });  // one is enough
+  SIMHostAdvance(1);
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"review.png"]);
+  CHECK(app.applicationState == UIApplicationStateInactive);
+  SIMHostTap(Center(@"Not Now"));
+  SIMHostAdvance(1);
+  CHECK(stars == 0);
+  CHECK(app.applicationState == UIApplicationStateActive);
+  SIMShowReview(^(NSInteger n) { stars = n; });
+  SIMHostAdvance(1);
+  SIMHostTap(Center(@"4 stars"));
+  SIMHostAdvance(0.5);
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"review-stars.png"]);
+  CHECK(SIMHostFindElement(@"Not Now") == nil);
+  SIMHostTap(Center(@"Submit"));
+  SIMHostAdvance(0.5);
+  CHECK(SIMHostFindElement(@"4 stars") == nil);
+  SIMHostTap(Center(@"OK"));
+  SIMHostAdvance(1);
+  CHECK(stars == 4);
+  // A question waits behind it.
+  __block BOOL allowed = NO;
+  SIMShowReview(^(NSInteger n) {});
+  SIMShowQuestion(@"May I?", @"", @"No", @"Yes", ^(BOOL yes) { allowed = yes; });
+  SIMHostAdvance(1);
+  CHECK(SIMHostFindElement(@"May I?") == nil);
+  SIMHostTap(Center(@"Not Now"));
+  SIMHostAdvance(1);
+  SIMHostTap(Center(@"Yes"));
+  SIMHostAdvance(1);
+  CHECK(allowed);
+}
 static int gLocal;
 @interface LocalDelegate : NSObject <UIApplicationDelegate>
 @end
@@ -11704,7 +11742,7 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "printing")) TestPrinting();
         if (!strcmp(argv[3], "ticks")) TestTicksAndBadges(dir);
         if (!strcmp(argv[3], "kinds")) TestLayerKinds(dir);
-        if (!strcmp(argv[3], "banners")) { TestBanners(dir); TestQuestions(dir); TestPromptAndBubble(dir); }
+        if (!strcmp(argv[3], "banners")) { TestBanners(dir); TestQuestions(dir); TestReview(dir); TestPromptAndBubble(dir); }
         if (!strcmp(argv[3], "lists")) { TestTextLists(); TestListMarkers(dir); }
         if (!strcmp(argv[3], "lists")) TestListEditing(dir);
         if (!strcmp(argv[3], "statusbar")) TestStatusBar(dir);
@@ -11770,7 +11808,7 @@ int main(int argc, char **argv) {
     TestControlMenus();
     TestLayerKinds(dir);
     TestStatusBar(dir);
-    TestTextExtras(); TestCorners(); TestVibrancy(); TestDrawingExtras(); TestBanners(dir); TestQuestions(dir); TestPromptAndBubble(dir);
+    TestTextExtras(); TestCorners(); TestVibrancy(); TestDrawingExtras(); TestBanners(dir); TestQuestions(dir); TestReview(dir); TestPromptAndBubble(dir);
     TestTextLists();
     TestListMarkers(dir);
     CHECK(system([NSString stringWithFormat:@"'%s' '%@' sideways", argv[0], dir].UTF8String) == 0);  // by itself, because the screen is set once

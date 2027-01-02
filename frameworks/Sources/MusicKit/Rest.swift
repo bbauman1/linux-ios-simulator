@@ -374,6 +374,9 @@ public protocol MusicPersonalRecommendationItem: MusicItem {
 }
 public protocol PickableMusicItem: MusicItem, Decodable, Encodable, Hashable {
 }
+extension Song: PickableMusicItem {}
+extension Track: PickableMusicItem {}
+extension MusicVideo: PickableMusicItem {}
 extension MusicCatalogResourceRequestOption {
 }
 extension MusicCatalogSearchSuggestionsRequest {

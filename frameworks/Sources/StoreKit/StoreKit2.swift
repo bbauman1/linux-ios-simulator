@@ -118,17 +118,16 @@ public struct Product: Identifiable, Hashable, Sendable {
           out.onTermination = { _ in task.cancel() }
         }
       }
-      /// Each change of a subscription: bought elsewhere or taken back.
+      /// Each change of a subscription: bought elsewhere, taken back, cancelled or moved to another plan.
       public static var updates: AsyncStream<Status> {
         AsyncStream { out in
-          let task = Task { for await change in Store.shared.listen() { if let group = change.unsafePayloadValue.subscriptionGroupID, let now = try? await SubscriptionInfo.status(for: group).first { out.yield(now) } }; out.finish() }
+          let task = Task { for await change in Store.shared.changes() { if let group = change.group, let now = try? await SubscriptionInfo.status(for: group).first { out.yield(now) } }; out.finish() }
           out.onTermination = { _ in task.cancel() }
         }
       }
     }
     public var status: [Status] { get async throws { try await Self.status(for: subscriptionGroupID) } }
     private static var groups: [String] { var seen: Set<String> = []; return Store.shared.all().compactMap { Store.shared.product($0.productID)?.subscription?.subscriptionGroupID }.filter { seen.insert($0).inserted } }
-    /// Subscriptions end after one period here: they do not renew by themselves, except in a session of StoreKitTest.
     public static func status(for groupID: String) async throws -> [Status] {
       guard let last = Store.shared.all().last(where: { Store.shared.product($0.productID)?.subscription?.subscriptionGroupID == groupID }) else { return [] }
       if let error = Store.shared.rules.errors["subscriptionStatus"] { throw error }
@@ -136,7 +135,7 @@ public struct Product: Identifiable, Hashable, Sendable {
       let state: RenewalState = last.revoked != nil ? .revoked : last.retrying == true ? (grace ? .inGracePeriod : .inBillingRetryPeriod) : (last.expires ?? .distantFuture) > Date() ? .subscribed : .expired
       let renews = last.renews == true && last.retrying != true && last.revoked == nil
       return [Status(state: state, transaction: seen(Transaction(last)), renewalInfo: .verified(.init(originalTransactionID: last.originalID, currentProductID: last.productID, willAutoRenew: renews,
-        autoRenewPreference: renews ? last.productID : nil, renewalDate: renews ? last.expires : nil, consent: last.consent, retrying: last.retrying == true, grace: grace ? last.expires?.addingTimeInterval(16 * 86400) : nil)))]
+        autoRenewPreference: renews ? last.next ?? last.productID : nil, renewalDate: renews ? last.expires : nil, consent: last.consent, retrying: last.retrying == true, grace: grace ? last.expires?.addingTimeInterval(16 * 86400) : nil)))]
     }
   }
   public struct PurchaseOption: Hashable, Sendable {
@@ -253,10 +252,11 @@ public struct Transaction: Identifiable, Hashable, Sendable {
     purchasedQuantity = purchase.quantity; appAccountToken = purchase.token; revocationDate = purchase.revoked
     let product = Store.shared.product(purchase.productID)
     productType = product?.type ?? .nonConsumable; subscriptionGroupID = product?.subscription?.subscriptionGroupID
-    let introduction = purchase.id == purchase.originalID ? product?.subscription?.introductoryOffer : nil
+    let code = purchase.code.flatMap { name in Store.shared.codes.first { $0.name == name } }
+    let introduction = code != nil ? code!.offer : purchase.id == purchase.originalID ? product?.subscription?.introductoryOffer : nil
     offer = introduction.map { offer in
       let mode: Offer.PaymentMode = switch offer.paymentMode { case .freeTrial: .freeTrial; case .payAsYouGo: .payAsYouGo; default: .payUpFront }
-      return Offer(id: offer.id, type: .introductory, paymentMode: mode, period: offer.period)
+      return Offer(id: code?.name ?? offer.id, type: code == nil ? .introductory : .code, paymentMode: mode, period: offer.period)
     }
     price = product.map { (introduction?.price ?? $0.price) * Decimal(purchase.quantity) }; currency = product == nil ? nil : Store.shared.currency.currency
   }
@@ -289,11 +289,16 @@ public struct Transaction: Identifiable, Hashable, Sendable {
   }
   public static func latest(for id: String) async -> VerificationResult<Transaction>? { Store.shared.all().last { $0.productID == id }.map { seen(Transaction($0)) } }
   public static func currentEntitlement(for id: String) async -> VerificationResult<Transaction>? { entitled().first { $0.productID == id }.map { seen($0) } }
-  /// Takes a purchase back at once, as if the refund was granted.
+  /// Asks, and takes the purchase back at once, as if the refund was granted.
   public enum RefundRequestStatus: Sendable { case success, userCancelled }
   public enum RefundRequestError: Error, Sendable { case duplicateRequest, failed }
-  @MainActor public static func beginRefundRequest<Scene: AnyObject>(for transactionID: UInt64, in scene: Scene) async throws -> RefundRequestStatus { if let error = Store.shared.rules.errors["refundRequest"] { throw error }; Store.shared.refund(transactionID); return .success }
-  @MainActor public func beginRefundRequest<Scene: AnyObject>(in scene: Scene) async throws -> RefundRequestStatus { if let error = Store.shared.rules.errors["refundRequest"] { throw error }; Store.shared.refund(id); return .success }
+  @MainActor public static func beginRefundRequest<Scene: AnyObject>(for transactionID: UInt64, in scene: Scene) async throws -> RefundRequestStatus {
+    guard SimulatorAppStore.canAsk, let product = SimulatorAppStore.product(of: transactionID) else { try SimulatorAppStore.refund(transactionID); return .success }
+    let wanted = await ask("refund \(transactionID)", "Request a Refund", "\(product.displayName), \(product.displayPrice)", "Cancel", "Request Refund")
+    guard wanted else { return .userCancelled }
+    try SimulatorAppStore.refund(transactionID); return .success
+  }
+  @MainActor public func beginRefundRequest<Scene: AnyObject>(in scene: Scene) async throws -> RefundRequestStatus { try await Self.beginRefundRequest(for: id, in: scene) }
 }
 
 public enum AppStore {
@@ -302,11 +307,18 @@ public enum AppStore {
   public static var canMakePayments: Bool { true }
   public static var deviceVerificationID: UUID? { nil }
   public static func sync() async throws { if let error = Store.shared.rules.errors["appStoreSync"] { throw error } }
-  /// These take a UIWindowScene. StoreKit does not depend on UIKit here, so any object will do. Nothing is shown.
+  /// These take a UIWindowScene. StoreKit does not depend on UIKit here, so any object will do.
   @MainActor public static func requestReview<Scene: AnyObject>(in scene: Scene) { ReviewLog.note() }
-  @MainActor public static func showManageSubscriptions<Scene: AnyObject>(in scene: Scene) async throws {}
+  @MainActor public static func showManageSubscriptions<Scene: AnyObject>(in scene: Scene) async throws {
+    guard SimulatorAppStore.canAsk else { return }
+    let all = SimulatorAppStore.subscriptions()
+    if all.isEmpty { _ = await ask("subscriptions", "Subscriptions", "You have no subscriptions.", "OK", ""); return }
+    for item in all {
+      let change = await ask("subscription \(item.id)", item.product.displayName, item.summary, "Done", item.renews ? "Cancel Subscription" : "Resubscribe")
+      if change { item.set(renews: !item.renews) }
+    }
+  }
 }
-enum ReviewLog { static func note() { NotificationCenter.default.post(name: .init("SimulatorReviewRequested"), object: nil) } }
 
 public struct Storefront: Identifiable, Hashable, Sendable {
   public let countryCode: String, id: String
