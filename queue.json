@@ -160,7 +160,6 @@
   "1000224": "it conflicts with main in compiler/overlay/Foundation/AppleNames.h, compiler/overlay/build-frameworks.py, compiler/overlay/make-foundation-headers.py, compiler/overlay/objc/DeviceCheck.h, compiler/tests/objc_frameworks.m, compiler/tests/swift.sh, frameworks/Sources/DeviceCheck/DeviceCheck.swift, objc-frameworks/include/Security/Security.h. Merge origin/main into your branch, commit, and run this again",
   "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again",
   "1000396": "it conflicts with main in xcode-build/Sources/SimBuildCore/Planner.swift. Merge origin/main into your branch, commit, and run this again",
-  "1000406": "it conflicts with main in frameworks/Sources/CFNetwork/Rest.swift, frameworks/Sources/FoundationAdditions/AppleFoundation.swift. Merge origin/main into your branch, commit, and run this again",
   "1000402": "it conflicts with main in frameworks/Sources/CoreImage/Rest.swift. Merge origin/main into your branch, commit, and run this again",
   "1000411": "it conflicts with main in uikit-bridge/Sources/UIKit/MoreNames.swift. Merge origin/main into your branch, commit, and run this again",
   "1000413": "it conflicts with main in frameworks/Sources/Darwin/Control.swift, frameworks/Sources/FoundationAdditions/AppleFoundation.swift, uikit-bridge/Sources/UIKit/MoreNames.swift, uikit/src/UIApplication.m. Merge origin/main into your branch, commit, and run this again"
