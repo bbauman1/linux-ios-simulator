@@ -255,6 +255,7 @@ final class DecorationItem: UnaryItem {
         (self.decoration, self.alignment, self.isBehind, self.ignoredEdges, self.layouts) = (decoration, alignment, isBehind, ignoredEdges, layouts)
         super.init(base, id: id, env: env)
     }
+    override func findDrawnIDs(_ ids: inout [Int]) -> Bool { super.findDrawnIDs(&ids) && decoration?.findDrawnIDs(&ids) != false }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         layouts?.collect(context.host)
         let content = super.render(in: rect, p, context)

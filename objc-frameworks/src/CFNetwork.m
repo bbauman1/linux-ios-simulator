@@ -278,6 +278,10 @@ KEYCHAIN(SecItemCopyMatching, (CFDictionaryRef q, CFTypeRef *r), q, r)
 KEYCHAIN(SecItemUpdate, (CFDictionaryRef q, CFDictionaryRef c), q, c)
 KEYCHAIN(SecItemDelete, (CFDictionaryRef q), q)
 size_t SecKeyGetBlockSize(SecKeyRef k) { return 0; }
+OSStatus SecTrustEvaluate(SecTrustRef trust, SecTrustResultType *result) {
+  if (result) *result = kSecTrustResultRecoverableTrustFailure;
+  return errSecSuccess;
+}
 bool SecTrustEvaluateWithError(SecTrustRef trust, CFErrorRef *error) {
   if (error) *error = (__bridge_retained CFErrorRef)[NSError errorWithDomain:NSOSStatusErrorDomain code:errSecUnimplemented userInfo:nil];
   return false;

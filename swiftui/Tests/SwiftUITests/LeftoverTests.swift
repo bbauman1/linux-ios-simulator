@@ -7,6 +7,19 @@ import Testing
     final class Log { var events: [String] = [] }
     private func all(_ node: RenderNode) -> [RenderNode] { [node] + node.children.flatMap(all) }
 
+    /// Measured on iOS 27.2 with test-apps/14-glass-swiftui, page controls-on-glass.
+    @Test func graysOnGlassChangeTheLightBelow() {
+        var env = EnvironmentValues()
+        func levels(_ style: some ShapeStyle) -> Float { (AnyShapeStyle(style).paint(in: env).vibrancy * 255).rounded() }
+        env.systemVersion = 27
+        #expect(levels(HierarchicalShapeStyle.tertiary) == 0)
+        env.surface = .glass
+        #expect([levels(HierarchicalShapeStyle.primary.opacity(0.3)), levels(HierarchicalShapeStyle.secondary), levels(HierarchicalShapeStyle.tertiary), levels(HierarchicalShapeStyle.quaternary)] == [15, 40, 31, 20])
+        #expect(levels(HierarchicalShapeStyle.primary) == 0)
+        #expect(levels(Color.primary.opacity(0.3)) == 0)
+        env.colorScheme = .dark
+        #expect([levels(HierarchicalShapeStyle.primary.opacity(0.3)), levels(HierarchicalShapeStyle.secondary.opacity(0.3))] == [13, 12])
+    }
     /// Measured on iOS 27.2 with test-apps/18-details-swiftui, page lone-spacers.
     @Test func spacersDoNotSizeZStacks() {
         func width(_ view: some View) -> CGFloat {

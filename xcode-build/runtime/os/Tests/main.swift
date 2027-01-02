@@ -101,6 +101,7 @@ os_activity_scope_enter(inner, &innerState)
 check(os_activity_get_identifier(nil, &around) == os_activity_get_identifier(inner, nil), true); check(around == os_activity_get_identifier(outer, nil), true)
 os_activity_scope_leave(&innerState); check(os_activity_get_identifier(nil, nil) == os_activity_get_identifier(outer, nil), true)
 os_activity_scope_leave(&outerState); check(os_activity_get_identifier(nil, nil), 0)
+check(os_proc_available_memory() > 0, true)
 
 if CommandLine.arguments.contains("--misuse") {
     empty.lock()

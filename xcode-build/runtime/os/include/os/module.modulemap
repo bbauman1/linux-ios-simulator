@@ -1,6 +1,7 @@
 // The locks are a module of their own, because Apple's Foundation shows them to files that do not import os.
 module os_lock [system] {
   header "lock.h"
+  textual header "base.h"
   link "os"
   export *
 }
