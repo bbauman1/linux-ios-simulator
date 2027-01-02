@@ -213,7 +213,7 @@ open class GKMatchedPlayers: NSObject, @unchecked Sendable {
   private var _matchRequest: GKMatchRequest?; open var matchRequest: GKMatchRequest { get { if let it = _matchRequest { return it }; let it: GKMatchRequest = GKMatchRequest(); _matchRequest = it; return it } set { _matchRequest = newValue } }
   open var canStartWithMinimumPlayers: Bool = false
   open var matchmakingMode: GKMatchmakingMode = .`default`
-  open var matchmakerDelegate: (any GKMatchmakerViewControllerDelegate)? = nil
+  open weak var matchmakerDelegate: (any GKMatchmakerViewControllerDelegate)? = nil
   open var isHosted: Bool = false
   open var defaultInvitationMessage: String? = nil
   public convenience init?(matchRequest: GKMatchRequest) { self.init(); self.matchRequest = matchRequest }

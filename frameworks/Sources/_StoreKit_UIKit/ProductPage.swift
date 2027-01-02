@@ -5,7 +5,7 @@
 
 
 @MainActor @preconcurrency public protocol SKStoreProductViewControllerDelegate: NSObjectProtocol {
-  func productViewControllerDidFinish(_ viewController: SKStoreProductViewController)
+  func productViewControllerDidFinish(_ viewController: SKStoreProductViewController)  // optional at Apple
 }
 extension SKStoreProductViewControllerDelegate { public func productViewControllerDidFinish(_ viewController: SKStoreProductViewController) {} }
 

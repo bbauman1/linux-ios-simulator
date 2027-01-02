@@ -218,16 +218,18 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   // MARK: How large it is
 
   /// Of this node's own geometry and everything below it, in its coordinates.
+  var ownBox: (min: SIMD3<Float>, max: SIMD3<Float>)?
   var box: (min: SIMD3<Float>, max: SIMD3<Float>)? {
+    if let ownBox { return ownBox }
     var out: (min: SIMD3<Float>, max: SIMD3<Float>)?
     func add(_ b: (min: SIMD3<Float>, max: SIMD3<Float>), _ m: simd_float4x4) {
       for corner in corners(b) { let p = m.point(corner); out = out.map { (simd_min($0.min, p), simd_max($0.max, p)) } ?? (p, p) }
     }
-    if let g = geometry, !(g is SCNFloor), !g.mesh.points.isEmpty { add(g.mesh.box, .same) }
+    if let g = geometry, !(g is SCNFloor), let b = g.box { add(b, .same) }
     for c in children { if let b = c.box { add(b, c.local(c.pose)) } }
     return out
   }
-  open var boundingBox: (min: SCNVector3, max: SCNVector3) { get { let b = box ?? (.zero, .zero); return (SCNVector3(b.min), SCNVector3(b.max)) } set { _ = newValue } }
+  open var boundingBox: (min: SCNVector3, max: SCNVector3) { get { let b = box ?? (.zero, .zero); return (SCNVector3(b.min), SCNVector3(b.max)) } set { ownBox = (SIMD3(newValue.min), SIMD3(newValue.max)); Changes.note() } }
   open var boundingSphere: (center: SCNVector3, radius: Float) { let b = box ?? (.zero, .zero); return (SCNVector3((b.min + b.max) / 2), simd_length(b.max - b.min) / 2) }
 
   // MARK: Actions and animations

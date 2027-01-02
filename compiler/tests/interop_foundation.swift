@@ -120,6 +120,13 @@ do { // A query or fragment straight after the host, as in the address that a si
   check(back?.host == "callback" && back?.query == "code=1" && back?.path == "" && back?.absoluteString == "myapp://callback?code=1", "a query after the host")
   check((URL(string: "http://a.b#f")! as NSURL).fragment == "f" && ((URL(string: "http://a.b?u=http://c/d@e")! as NSURL) as URL).query == "u=http://c/d@e", "a fragment, and back from NSURL")
 }
+do { // Only the nils go, wherever they are
+  let weak = NSPointerArray(options: [.weakMemory, .objectPersonality]), objects = (0..<3).map { _ in NSObject() }
+  func add(_ o: NSObject?) { weak.addPointer(o.map { Unmanaged.passUnretained($0).toOpaque() }) }
+  add(objects[0]); add(nil); weak.compact(); check(weak.count == 1, "one object and a nil")
+  add(objects[1]); add(nil); add(objects[2]); weak.compact()
+  check(weak.allObjects.count == 3 && zip(weak.allObjects, objects).allSatisfy { $0 as AnyObject === $1 }, "three objects in their order")
+}
 do { // Swift objects as keys
   final class Box: NSObject { var size = 1 }
   final class Name: Hashable { let text: String; init(_ text: String) { self.text = text }; static func == (a: Name, b: Name) -> Bool { a.text == b.text }; func hash(into h: inout Hasher) { h.combine(text) } }
