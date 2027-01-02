@@ -341,7 +341,7 @@ open class AVURLAsset: AVAsset, @unchecked Sendable {
     return copy
   }
   open var assetCache: AVAssetCache? { nil }
-  open class func audiovisualTypes() -> [AVFileType] { [.mp4, .mov, .m4v, .m4a, .mp3, .wav, .aiff, .caf, .mobile3GPP] }
+  open class func audiovisualTypes() -> [AVFileType] { AVURLAsset.playable.map { AVFileType(rawValue: $0) } }
   open class func isPlayableExtendedMIMEType(_ type: String) -> Bool { type.hasPrefix("video/") || type.hasPrefix("audio/") }
 }
 open class AVAssetCache: NSObject, @unchecked Sendable { open var isPlayableOffline: Bool { false } }

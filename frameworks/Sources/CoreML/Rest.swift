@@ -94,6 +94,9 @@ public enum MLComputeDevice: Sendable {
   case neuralEngine(MLNeuralEngineComputeDevice)
   public static let allComputeDevices: [MLComputeDevice] = [.cpu(MLCPUComputeDevice())]
 }
+extension MLComputeDevice: CustomStringConvertible {
+  public var description: String { switch self { case .cpu(let d): d.description; case .gpu(let d): d.description; case .neuralEngine(let d): d.description } }
+}
 open class MLCPUComputeDevice: NSObject, @unchecked Sendable {
 }
 open class MLGPUComputeDevice: NSObject, @unchecked Sendable {

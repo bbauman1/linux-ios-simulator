@@ -72,6 +72,16 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     same(Decimal(_exponent: 1, _length: 1, _isNegative: 1, _isCompact: 1, _reserved: 0, _mantissa: (7, 0, 0, 0, 0, 0, 0, 0)), -70, "a decimal number made of parts")
     same(NSExceptionName.decimalNumberExactnessException.rawValue, "NSDecimalNumberExactnessException", "name of an exception"); same(NSString.EnumerationOptions.localized.rawValue, 1 << 10, "an option")
   }
+  static func progress() {
+    let p = Progress(totalUnitCount: 10); p.completedUnitCount = 3
+    func words() -> [String] { [p.localizedDescription ?? "", p.localizedAdditionalDescription ?? ""] }
+    same(words(), ["30% completed", "3 of 10"], "how far it is")
+    p.kind = .file; p.fileOperationKind = .downloading; p.totalUnitCount = 3_000_000; p.completedUnitCount = 1_000_000
+    same(words(), ["Downloading files…", "1.0 MB of 3.0 MB"], "a download")
+    p.estimatedTimeRemaining = 75; p.throughput = 250_000; same(words()[1], "1.0 MB of 3.0 MB (250 KB/s) — About 1 minute, 15 seconds remaining", "its speed and time")
+    p.fileURL = URL(fileURLWithPath: "/a/Notes.txt"); same(words()[0], "Downloading “Notes.txt”…", "one file"); p.fileTotalCount = 12; same(words()[0], "Downloading 12 files…", "many files")
+    same([p.throughput, p.fileTotalCount, p.fileCompletedCount], [250_000, 12, nil], "numbers of files"); simulatorSetProgressText(p, "Almost", more: false); same(words()[0], "Almost", "an app's own words")
+  }
   static func localization() throws {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("l10n-\(getpid()).bundle"), en = folder.appendingPathComponent("en.lproj")
     try FileManager.default.createDirectory(at: en, withIntermediateDirectories: true); defer { try? FileManager.default.removeItem(at: folder) }
@@ -254,7 +264,7 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
   }
 
   @MainActor static func main() async throws {
-    formatters(); names(); try localization(); try markdown(); try detector(); undo(); collections(); threads(); try files(); try await sharing(); await process(); await serialQueues()
+    formatters(); names(); progress(); try localization(); try markdown(); try detector(); undo(); collections(); threads(); try files(); try await sharing(); await process(); await serialQueues()
     var size = 0; check(sysctlbyname("hw.machine", nil, &size, nil, 0) == 0 && size > 1, "sysctlbyname without Darwin")
     let plain = Data(String(repeating: "compress me ", count: 5000).utf8) as NSData
     check((try plain.compressed(using: .zlib)).length < 1000, "compressed"); check(try plain.compressed(using: .zlib).decompressed(using: .zlib) == plain, "decompressed"); check((try? plain.decompressed(using: .zlib)) == nil, "not compressed data")

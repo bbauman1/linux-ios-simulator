@@ -26,6 +26,8 @@ struct Code {
     struct Operation { var type: String, inputs: [String: [Argument]], outputs: [(name: String, kind: Tensor.Kind?)], blocks: [Block] }
     struct Block { var inputs: [String], outputs: [String], operations: [Operation] }
     var functions: [String: Block] = [:]
+    /// The set of operations that each function was written with, such as "CoreML6"
+    var sets: [String: String] = [:]
 
     init() {}
     init(_ m: Message, weights: Weights) throws {
@@ -66,7 +68,7 @@ struct Code {
         }
         for entry in try m.messages(2) {
             let f = try entry.message(2), all = try f.messages(3), chosen = all.first { $0.text(1) == f.text(2) } ?? all.first
-            guard let chosen else { continue }; var b = try block(chosen.message(2)); b.inputs = try f.messages(1).map { $0.text(1) }; functions[entry.text(1)] = b
+            guard let chosen else { continue }; var b = try block(chosen.message(2)); b.inputs = try f.messages(1).map { $0.text(1) }; functions[entry.text(1)] = b; sets[entry.text(1)] = chosen.text(1)
         }
     }
 

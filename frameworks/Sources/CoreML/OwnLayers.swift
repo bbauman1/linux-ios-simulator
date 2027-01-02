@@ -119,20 +119,26 @@ public enum MLModelStructure: Sendable {
         public enum Binding: Sendable { case name(String), value(Value) }
         public struct Argument: Sendable { public let bindings: [Binding] }
 
+        /// Operations that Apple names without the version of their set. The others are "ios16.conv" and the like.
+        private static let plain: Set = ["const", "concat", "split", "expand_dims", "upsample_nearest_neighbor", "tile", "transpose", "stack", "cond", "while_loop"]
         init(_ code: Code) {
             func named(_ name: String) -> NamedValueType { NamedValueType(name: name, type: ValueType()) }
-            func block(_ b: Code.Block) -> Block {
+            func block(_ b: Code.Block, _ version: String) -> Block {
                 Block(inputs: b.inputs.map(named), outputNames: b.outputs, operations: b.operations.filter { $0.type != "classify" }.map { o in
-                    Operation(operatorName: o.type, inputs: o.inputs.mapValues { Argument(bindings: $0.map { if case .name(let n) = $0 { return .name(n) }; return .value(Value()) }) }, outputs: o.outputs.map { named($0.name) }, blocks: o.blocks.map(block))
+                    Operation(operatorName: version.isEmpty || Self.plain.contains(o.type) ? o.type : version + "." + o.type, inputs: (o.type == "const" || o.type.contains("constexpr_") ? [:] : o.inputs).mapValues { Argument(bindings: $0.map { if case .name(let n) = $0 { return .name(n) }; return .value(Value()) }) }, outputs: o.outputs.map { named($0.name) }, blocks: o.blocks.map { block($0, version) })
                 })
             }
-            functions = code.functions.mapValues { Function(inputs: $0.inputs.map(named), block: block($0)) }
+            functions = Dictionary(uniqueKeysWithValues: code.functions.map { name, b in
+                // Set 5 came with iOS 15, 8 with iOS 18 and 9 with iOS 26.
+                let set = code.sets[name].flatMap { $0.hasPrefix("CoreML") ? Int($0.dropFirst(6)) : nil }
+                return (name, Function(inputs: b.inputs.map(named), block: block(b, set.map { "ios\($0 < 9 ? $0 + 10 : $0 + 17)" } ?? "")))
+            })
         }
     }
-    /// The names that the format of model files has for the kinds of layers
+    /// The names that the format of model files has for the kinds of layers, and a few that Apple calls otherwise
     private static let kinds: [Int: String] = Dictionary("""
-        100:convolution 120:pooling 130:activation 140:innerProduct 150:embedding 160:batchnorm 165:mvn 170:l2normalize 175:softmax 180:lrn 190:crop 200:padding 210:upsample 211:resizeBilinear 212:cropResize 220:unary 230:add
-        231:multiply 240:average 245:scale 250:bias 260:max 261:min 270:dot 280:reduce 290:loadConstant 300:reshape 301:flatten 310:permute 320:concat 330:split 340:sequenceRepeat 345:reorganizeData 350:slice 400:simpleRecurrent
+        100:convolution 120:pool 130:activation 140:innerProduct 150:embedding 160:batchnorm 165:mvn 170:l2normalize 175:softmax 180:lrn 190:crop 200:padding 210:upsample 211:resizeBilinear 212:cropResize 220:elementwise 230:elementwise
+        231:elementwise 240:elementwise 245:scale 250:bias 260:elementwise 261:elementwise 270:elementwise 280:reduce 290:loadConstant 300:reshape 301:flatten 310:permute 320:concat 330:split 340:sequenceRepeat 345:reorganizeData 350:slice 400:simpleRecurrent
         410:gru 420:uniDirectionalLSTM 430:biDirectionalLSTM 500:custom 600:copy 605:branch 615:loop 620:loopBreak 625:loopContinue 635:rangeStatic 640:rangeDynamic 660:clip 665:ceil 670:floor 680:sign 685:round 700:exp2 710:sin
         715:cos 720:tan 730:asin 735:acos 740:atan 750:sinh 755:cosh 760:tanh 770:asinh 775:acosh 780:atanh 790:erf 795:gelu 815:equal 820:notEqual 825:lessThan 827:lessEqual 830:greaterThan 832:greaterEqual 840:logicalOr
         845:logicalXor 850:logicalNot 855:logicalAnd 865:modBroadcastable 870:minBroadcastable 875:maxBroadcastable 880:addBroadcastable 885:powBroadcastable 890:divideBroadcastable 895:floorDivBroadcastable 900:multiplyBroadcastable
@@ -168,7 +174,7 @@ open class MLComputePlan: NSObject, @unchecked Sendable {
     private static let processor = MLComputeDevice.allComputeDevices[0]
     open func deviceUsage(for layer: MLModelStructure.NeuralNetwork.Layer) -> DeviceUsage? { DeviceUsage(supported: [Self.processor], preferred: Self.processor) }
     /// Constants run nowhere.
-    open func deviceUsage(for operation: MLModelStructure.Program.Operation) -> DeviceUsage? { operation.operatorName == "const" || operation.operatorName.hasPrefix("constexpr_") ? nil : DeviceUsage(supported: [Self.processor], preferred: Self.processor) }
+    open func deviceUsage(for operation: MLModelStructure.Program.Operation) -> DeviceUsage? { operation.operatorName == "const" || operation.operatorName.contains("constexpr_") ? nil : DeviceUsage(supported: [Self.processor], preferred: Self.processor) }
     /// Apple's numbers come from measuring its chips, so there are none here.
     open func estimatedCost(of operation: MLModelStructure.Program.Operation) -> Cost? { nil }
 }
