@@ -1634,6 +1634,9 @@ static void TestObservedStructs(void) {
   t.transform = CGAffineTransformIdentity; t.layer.position = CGPointMake(7, 8); CHECK(CGPointEqualToPoint(t.center, CGPointMake(7, 8)) && [w->seen containsObject:@"layer.position"]);
   for (NSString *p in paths) [t removeObserver:w forKeyPath:p];
   [w->seen removeAllObjects]; t.frame = CGRectMake(3, 4, 5, 6); CHECK(CGRectEqualToRect(t.frame, CGRectMake(3, 4, 5, 6)) && !w->seen.count);
+  // A view may go while it's still observed.
+  __weak UIView *gone; @autoreleasepool { UIView *v = [UIView new]; gone = v; for (NSString *p in @[@"frame", @"alpha", @"layer.position"]) [v addObserver:w forKeyPath:p options:0 context:NULL]; v.alpha = 0.5; CHECK([w->seen containsObject:@"alpha"]); }
+  CHECK(!gone);
 }
 static void TestSideViewOfConstraints(void) {
   UITextField *f = [[UITextField alloc] initWithFrame:CGRectMake(0, 0, 300, 55)];
