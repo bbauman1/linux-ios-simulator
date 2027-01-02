@@ -67,12 +67,14 @@ extension NSDictionary: @retroactive ExpressibleByDictionaryLiteral {
     self.init(objects: elements.map(\.1), forKeys: elements.map(\.0))
   }
 }
-extension NSSet: @retroactive ExpressibleByArrayLiteral {
-  public required convenience init(arrayLiteral elements: Any...) { self.init(array: elements) }
-}
-extension NSOrderedSet: @retroactive ExpressibleByArrayLiteral {
-  public required convenience init(arrayLiteral elements: Any...) { self.init(array: elements) }
-}
+/// Through a protocol, because an initializer of the class would be required in subclasses, and these couldn't override it.
+public protocol _SetFromLiteral: ExpressibleByArrayLiteral where ArrayLiteralElement == Any {}
+extension NSSet: _SetFromLiteral {}
+extension NSOrderedSet: _SetFromLiteral {}
+extension _SetFromLiteral where Self: NSSet { public init(arrayLiteral elements: Any...) { self = unsafeDowncast(aSet(elements), to: Self.self) } }
+extension _SetFromLiteral where Self: NSOrderedSet { public init(arrayLiteral elements: Any...) { self = unsafeDowncast(anOrderedSet(elements), to: Self.self) } }
+private func aSet(_ elements: [Any]) -> NSMutableSet { NSMutableSet(array: elements) }
+private func anOrderedSet(_ elements: [Any]) -> NSMutableOrderedSet { NSMutableOrderedSet(array: elements) }
 
 // The bytes of an NSData, as in Apple's Foundation
 extension NSData: @retroactive DataProtocol {

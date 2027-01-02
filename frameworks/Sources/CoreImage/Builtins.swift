@@ -46,7 +46,7 @@ public class CITypedFilter: CIFilter, @unchecked Sendable {
   public var correctionLevel: String { get { value(forKey: "inputCorrectionLevel") as? String ?? "" } set { set(newValue, "inputCorrectionLevel") } }
   public override func copy(with zone: NSZone? = nil) -> Any { let other = typed(name); for key in inputKeys { other.setValue(value(forKey: key), forKey: key) }; return other }
 }
-func typed(_ name: String) -> CITypedFilter { kind(of: name).init(name: name, recipe: recipes[name]!) }
+func typed(_ name: String) -> CITypedFilter { made(name, recipes[name]!) }
 
 public protocol CIGaussianBlur: CIFilterProtocol { var inputImage: CIImage? { get set }; var radius: Float { get set } }
 public protocol CIBoxBlur: CIFilterProtocol { var inputImage: CIImage? { get set }; var radius: Float { get set } }

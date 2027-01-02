@@ -373,15 +373,15 @@ private let ready: Void = {
   add(LevelFilter.self, "correctionLevel", { ($0 as! CITypedFilter)._aztecLevel } as @convention(block) (AnyObject) -> Float, "f16@0:8")
   add(LevelFilter.self, "setCorrectionLevel:", { ($0 as! CITypedFilter)._aztecLevel = $1 } as @convention(block) (AnyObject, Float) -> Void, "v20@0:8f16")
 }()
-func kind(of name: String) -> CITypedFilter.Type {
+func made(_ name: String, _ recipe: Recipe) -> CITypedFilter {
   _ = ready
   switch name {
-  case "CITextImageGenerator", "CIAttributedTextImageGenerator": return TextFilter.self
-  case "CIStretchCrop": return CropFilter.self
-  case "CIAztecCodeGenerator", "CIPDF417BarcodeGenerator": return LevelFilter.self
-  default: return CITypedFilter.self
+  case "CITextImageGenerator", "CIAttributedTextImageGenerator": return TextFilter(name: name, recipe: recipe)
+  case "CIStretchCrop": return CropFilter(name: name, recipe: recipe)
+  case "CIAztecCodeGenerator", "CIPDF417BarcodeGenerator": return LevelFilter(name: name, recipe: recipe)
+  default: return CITypedFilter(name: name, recipe: recipe)
   }
 }
 #else
-func kind(of name: String) -> CITypedFilter.Type { CITypedFilter.self }
+func made(_ name: String, _ recipe: Recipe) -> CITypedFilter { CITypedFilter(name: name, recipe: recipe) }
 #endif
