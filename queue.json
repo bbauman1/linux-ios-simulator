@@ -182,7 +182,9 @@
    "sha": "68f119b5ecb1d21743ea016f98e36eb20c61e624",
    "title": "Less work for pages with glass and round corners, and glass on two threads",
    "body": "Pages that slide or fade with glass and round corners need less work, and glass can be drawn by two threads at once.\n\n- A layer that begins with what is behind it, such as a bar of glass or material that fades out at its edge, was drawn on one core while the others waited. It is now drawn on all cores over a copy of the page, as layers with an image filter already were.\n- A clip with round corners is only worked out as a shape in the strips that hold its corners. Between them it is a rectangle.\n- An app can make a picture of a view while a frame with the same view is drawn, as snapshot tests do. With glass in it both changed the same kept map, and the app crashed. The second drawing now keeps nothing.\n\nChecked with the renderer's tests (a new one draws the same glass on two threads, and fails without the fix) and with the test apps that use glass, sheets and effects.\n\nAlso: a test that fails when a module under Foundation brings RegexBuilder along, which stopped swift-http-types from building (the check in the pull request with that fix didn't catch it), and 10 minutes for each app in `./tapsim test`, since the SwiftUI glass app needs over 5.",
-   "since": 1798898470.5696144
+   "since": 1798898470.5696144,
+   "ok": "68f119b5ecb1d21743ea016f98e36eb20c61e624",
+   "on": "272b7f05d9cd7e3b76707e409cb82d9c2d26bf33"
   },
   {
    "pr": 1000441,
@@ -231,8 +233,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798899559.1669261,
-  "beat": 1798899559.1669264
+  "since": 1798899562.5332084,
+  "beat": 1798899562.5332084
  },
  "limit": 8,
  "runs": [
@@ -271,18 +273,6 @@
     1000414,
     1000433
    ]
-  },
-  {
-   "by": "cec13646",
-   "kind": "check",
-   "prs": [
-    1000440
-   ],
-   "shas": [
-    "68f119b5ecb1d21743ea016f98e36eb20c61e624"
-   ],
-   "since": 1798898476.8637762,
-   "beat": 1798899466.2956388
   },
   {
    "by": "c3f3488a",
