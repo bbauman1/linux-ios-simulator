@@ -4404,6 +4404,104 @@ static void TestCrowdedCenters(void) {
   CHECK(all[0].frame.size.width > 70 && all[1].frame.size.width < 51);
 }
 
+// Right after reloadData the old rows and headers are still there, until the next layout.
+static NSMutableString *gSaid;
+@interface ToldCell : UITableViewCell
+@end
+@implementation ToldCell
+- (void)prepareForReuse { [super prepareForReuse]; [gSaid appendString:self.superview ? @"in " : @"out "]; }
+@end
+@interface ToldPage : UIViewController
+@end
+@implementation ToldPage
+- (void)viewWillDisappear:(BOOL)a { [super viewWillDisappear:a]; [gSaid appendString:self.view.window ? @"will " : @"will-alone "]; }
+- (void)viewDidDisappear:(BOOL)a { [super viewDidDisappear:a]; [gSaid appendString:@"did "]; }
+@end
+// Hiding a window or taking its scene says nothing to its page. Letting go of it does.
+static void TestReleasedWindows(void) {
+  for (int way = 0; way < 4; way++) {
+    gSaid = [NSMutableString new];
+    __weak UIViewController *page;
+    @autoreleasepool {
+      UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+      ToldPage *p = [ToldPage new]; page = p;
+      w.rootViewController = p; w.hidden = NO;
+      SIMHostAdvance(0.1);
+      if (way == 1) w.hidden = YES;
+      if (way == 2) w.windowScene = nil;
+      if (way == 3) w.rootViewController = nil;
+      CHECK([gSaid isEqual:way == 3 ? @"will " : @""]);
+    }
+    if (way == 3) SIMHostAdvance(0.1);
+    CHECK([gSaid isEqual:way == 3 ? @"will did " : @"will-alone did "]);
+    CHECK(!page);
+  }
+  gSaid = nil;
+  SIMHostAdvance(0.1);
+}
+// A window whose field has the keyboard goes away when its app lets go of it.
+static void TestReleasedFields(void) {
+  for (int way = 0; way < 4; way++) {
+    __weak UIWindow *gone; __weak UITextField *field;
+    gSaid = [NSMutableString new];
+    @autoreleasepool {
+      UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds]; gone = w;
+      w.rootViewController = [ToldPage new]; w.hidden = NO;
+      UITextField *f = [[UITextField alloc] initWithFrame:CGRectMake(20, 200, 300, 40)]; field = f;
+      [w.rootViewController.view addSubview:f];
+      if (way == 1) { SIMHostTouch(UITouchPhaseBegan, 0, CGPointMake(60, 220)); SIMHostAdvance(0.05); SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(60, 220)); }
+      else [f becomeFirstResponder];
+      SIMHostAdvance(0.6);
+      CHECK(f.isFirstResponder);
+      if (way == 2) { [w endEditing:YES]; SIMHostAdvance(0.6); }
+      // Another window becomes the key one while the field has the keyboard, as when a form over the app closes.
+      if (way == 3) { UIWindow *before = UIApplication.sharedApplication.keyWindow; [w makeKeyWindow]; SIMHostAdvance(0.1); [before makeKeyWindow]; }
+      w.windowScene = nil;
+    }
+    SIMHostAdvance(0.6);
+    if (gone || field) fprintf(stderr, "way %d: window %d field %d\n", way, gone != nil, field != nil);
+    CHECK(!gone && !field && [gSaid isEqual:@"will-alone did "]);
+  }
+  gSaid = nil;
+}
+@interface ReloadSource : NSObject <UITableViewDataSource, UITableViewDelegate, UICollectionViewDataSource>
+@end
+@implementation ReloadSource
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return 3; }
+- (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p { return [t dequeueReusableCellWithIdentifier:@"c" forIndexPath:p]; }
+- (UIView *)tableView:(UITableView *)t viewForHeaderInSection:(NSInteger)s { return [t dequeueReusableHeaderFooterViewWithIdentifier:@"h"]; }
+- (CGFloat)tableView:(UITableView *)t heightForHeaderInSection:(NSInteger)s { return 30; }
+- (NSInteger)collectionView:(UICollectionView *)c numberOfItemsInSection:(NSInteger)s { return 3; }
+- (UICollectionViewCell *)collectionView:(UICollectionView *)c cellForItemAtIndexPath:(NSIndexPath *)p { return [c dequeueReusableCellWithReuseIdentifier:@"c" forIndexPath:p]; }
+@end
+static NSArray<UIView *> *Kind(UIView *v, Class k) { NSMutableArray *a = [NSMutableArray new]; for (UIView *s in v.subviews) if ([s isKindOfClass:k]) [a addObject:s]; return a; }
+static void TestReloadKeepsViews(void) {
+  UIView *root = FreshRoot();
+  ReloadSource *source = [ReloadSource new];
+  UITableView *t = [[UITableView alloc] initWithFrame:CGRectMake(0, 100, 300, 300) style:UITableViewStylePlain];
+  [t registerClass:[ToldCell class] forCellReuseIdentifier:@"c"];
+  [t registerClass:[UITableViewHeaderFooterView class] forHeaderFooterViewReuseIdentifier:@"h"];
+  t.dataSource = source; t.delegate = source;
+  UICollectionView *c = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 420, 300, 300) collectionViewLayout:[UICollectionViewFlowLayout new]];
+  [c registerClass:[UICollectionViewCell class] forCellWithReuseIdentifier:@"c"];
+  c.dataSource = source;
+  [root addSubview:t]; [root addSubview:c]; SIMHostAdvance(0.1);
+  NSSet *rows = [NSSet setWithArray:Kind(t, [UITableViewCell class])], *items = [NSSet setWithArray:Kind(c, [UICollectionViewCell class])];
+  UIView *header = Kind(t, [UITableViewHeaderFooterView class]).firstObject;
+  CHECK(rows.count == 3 && items.count == 3 && header);
+  gSaid = [NSMutableString new];
+  [t reloadData]; [c reloadData];
+  CHECK([[NSSet setWithArray:Kind(t, [UITableViewCell class])] isEqual:rows] && header.superview == t);
+  CHECK([[NSSet setWithArray:Kind(c, [UICollectionViewCell class])] isEqual:items]);
+  CHECK(!gSaid.length && t.visibleCells.count == 3 && [gSaid isEqual:@"in in in "] && c.visibleCells.count == 0);
+  SIMHostAdvance(0.1);
+  CHECK([[NSSet setWithArray:Kind(t, [UITableViewCell class])] isEqual:rows] && Kind(t, [UITableViewCell class]).count == 3);
+  CHECK(Kind(t, [UITableViewHeaderFooterView class]).count == 1 && Kind(c, [UICollectionViewCell class]).count == 3);
+  t.dataSource = nil; SIMHostAdvance(0.1);
+  CHECK(Kind(t, [UITableViewCell class]).count == 0);
+  FreshRoot();
+}
+
 // A photo cropper's cover: a view of 1000 points with a hole of 4 points, scaled until the hole fits the crop (Mantis).
 static void TestScaledHole(NSString *dir) {
   for (int kind = 0; kind < 6; kind++) {  // a blur with a mask view, a plain view with one, and a shape layer
@@ -12418,6 +12516,8 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "title")) TestTitleMenu(dir);
         if (!strcmp(argv[3], "hole")) TestScaledHole(dir);
         if (!strcmp(argv[3], "centers")) TestCrowdedCenters();
+        if (!strcmp(argv[3], "reload")) TestReloadKeepsViews();
+        if (!strcmp(argv[3], "fields")) TestReleasedFields();
         if (!strcmp(argv[3], "peek")) TestPeeking(dir);
         if (!strcmp(argv[3], "controlmenus")) TestControlMenus();
         if (!strcmp(argv[3], "tables")) TestTableMembers(dir);
@@ -12473,9 +12573,10 @@ int main(int argc, char **argv) {
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
-    TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestNextPageWhileOneLeaves(); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
+    TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestReleasedWindows(); TestReleasedFields(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
+      TestNextPageWhileOneLeaves();
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
     TestRightToLeft(dir);
