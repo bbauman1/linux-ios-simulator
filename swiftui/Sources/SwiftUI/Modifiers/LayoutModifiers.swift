@@ -404,6 +404,8 @@ struct Page<Content: View>: View, PrimitiveView {
     let content: Content
     func makeNode(_ context: NodeContext) -> Node { PageNode<Content>(context) }
 }
+/// For a host that puts a layout of its own around the page
+@_spi(Host) @MainActor public func page(_ content: some View) -> some View { Page(content: content) }
 final class PageNode<Content: View>: Node {
     private var child: Node?
     override var children: [Node] { child.map { [$0] } ?? [] }

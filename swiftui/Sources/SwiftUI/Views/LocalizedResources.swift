@@ -71,8 +71,8 @@ extension NavigationLink where Label == Text, Destination == Never {
     @_disfavoredOverload public init<P: Hashable>(_ title: LocalizedStringResource, value: P?) { self.init(value: value) { Text(title) } }
 }
 extension GroupBox where Label == Text { @_disfavoredOverload public init(_ title: LocalizedStringResource, @ViewBuilder content: () -> Content) { self.init(content: content) { Text(title) } } }
-extension LabeledContent where Label == Text, Content: View { @_disfavoredOverload public init(_ title: LocalizedStringResource, @ViewBuilder content: () -> Content) { self.init(content: content) { Text(title) } } }
-extension LabeledContent where Label == Text, Content == Text { @_disfavoredOverload public init<S: StringProtocol>(_ title: LocalizedStringResource, value: S) { self.init(content: { Text(value) }) { Text(title) } } }
+extension LabeledContent where Label == Text, Content: View { @_disfavoredOverload nonisolated public init(_ title: LocalizedStringResource, @ViewBuilder content: () -> Content) { self.init(content: content) { Text(title) } } }
+extension LabeledContent where Label == Text, Content == Text { @_disfavoredOverload nonisolated public init<S: StringProtocol>(_ title: LocalizedStringResource, value: S) { self.init(content: { Text(value) }) { Text(title) } } }
 extension ContentUnavailableView where Label == SwiftUI.Label<Text, Image>, Description == Text?, Actions == EmptyView {
     @_disfavoredOverload nonisolated public init(_ title: LocalizedStringResource, systemImage name: String, description: Text? = nil) { self.init(Text(title), Image(systemName: name), description) }
     @_disfavoredOverload nonisolated public init(_ title: LocalizedStringResource, image name: String, description: Text? = nil) { self.init(Text(title), Image(name), description) }

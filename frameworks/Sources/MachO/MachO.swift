@@ -20,7 +20,17 @@ public var LC_ENCRYPTION_INFO_64: UInt32 { 0x2c }
 public struct encryption_info_command { public var cmd: UInt32 = 0, cmdsize: UInt32 = 0, cryptoff: UInt32 = 0, cryptsize: UInt32 = 0, cryptid: UInt32 = 0; public init() {} }
 public struct encryption_info_command_64 { public var cmd: UInt32 = 0, cmdsize: UInt32 = 0, cryptoff: UInt32 = 0, cryptsize: UInt32 = 0, cryptid: UInt32 = 0, pad: UInt32 = 0; public init() {} }
 public var MH_MAGIC_64: UInt32 { 0xfeed_facf }
-public func _dyld_get_image_header(_ index: UInt32) -> UnsafePointer<mach_header>? { nil }
+public var MH_MAGIC: UInt32 { 0xfeed_face }
+public var MH_EXECUTE: Int32 { 2 }
+public var MH_DYLIB: Int32 { 6 }
+public var MH_BUNDLE: Int32 { 8 }
+nonisolated(unsafe) private let noHeader: UnsafePointer<mach_header> = {
+  let empty = UnsafeMutablePointer<mach_header_64>.allocate(capacity: 1)
+  empty.initialize(to: mach_header_64())
+  return UnsafeRawPointer(empty).assumingMemoryBound(to: mach_header.self)
+}()
+/// An empty header without commands, because apps read it without asking whether there is one.
+public func _dyld_get_image_header(_ index: UInt32) -> UnsafePointer<mach_header>! { index < _dyld_image_count() ? noHeader : nil }
 public var SEG_TEXT: String { "__TEXT" }
 public var SEG_DATA: String { "__DATA" }
 /// No image here has such a header, so there is no section to find.

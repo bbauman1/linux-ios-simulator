@@ -20,3 +20,8 @@ import Testing
         try check(Text("root").fullScreenCover(isPresented: .constant(true)) { Lines() }, "cover")
     }
 }
+
+/// Labeled content as a stored value of a class outside the main actor
+final class SettingsOutsideTheMainActor {
+    let version = LabeledContent("Version", value: "1.0")
+}

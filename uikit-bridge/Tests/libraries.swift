@@ -73,7 +73,7 @@ func name<T: UIView>(_: T.Type) -> String { T.description() }
         follower.start()
         check(abs(follower.shown - 0.25) < 0.001, "a layer's own property in its animation: \(follower.shown)")
         let player = Player(); player.currentFrame = 4
-        check(player.presentation()?.currentFrame == 4 && Player.asked == 1, "a copy that sets a value asks for no action: \(Player.asked)")
+        check((player.presentation()?.currentFrame ?? 4) < 4 && player.currentFrame == 4 && Player.asked == 1, "a copy that sets a value asks for no action: \(Player.asked), \(player.presentation()?.currentFrame ?? -1)")  // the action is under way
         let move = CABasicAnimation(keyPath: "frameNumber")
         move.fromValue = 0; move.toValue = 10; move.duration = 1; move.timeOffset = 0.3; move.speed = 0
         layer.add(move, forKey: "move")

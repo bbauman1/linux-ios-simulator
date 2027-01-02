@@ -569,7 +569,7 @@ location.north.line navigation-arrow|rot=45|at=128,100,168|with=minus@128,220,12
 scope crosshair
 dot.scope crosshair-simple|with=own:dot@128,128,32
 target target
-map map-trifold f s
+map map-trifold f
 safari compass f
 globe globe
 globe.americas globe-hemisphere-west f
@@ -745,7 +745,7 @@ paintbrush.pointed.fill paint-brush!
 level own:level f
 ladybug bug-beetle f
 ant own:ant f
-terminal soft:rectangle|with=terminal@116,128,116 f s
+terminal soft:rectangle|with=terminal@116,128,116 f
 apple.terminal terminal-window|round=38 f
 command command
 option option
@@ -1531,7 +1531,6 @@ circle.grid.2x1.left.filled own:two_marks_left
 circlebadge.2 own:small_circle|at=100,128,124|over=own:small_circle@160,128,124 f
 clock.badge clock|badge=. f
 creditcard.trianglebadge.exclamationmark soft:credit_card|front=-own:warning_badge!@196,192,104 f
-doc.badge.questionmark soft:doc|badge=questionmark f
 dot.circle circle|with=circle!@128,128,104
 ear.and.waveform ear|at=100,128,196|over=waveform@192,128,104
 ellipsis.curlybraces brackets-curly|with=soft:ellipsis@128,128,80
@@ -1544,33 +1543,26 @@ iphone.badge.play device-mobile-camera|round=38|over=-own:play!@184,184,92
 key.radiowaves.forward key|at=100,128,184|over=-wifi-high^rot=90@208,128,96 f
 key.viewfinder own:corners|with=key@128,128,128
 lasso.badge.sparkles lasso|over=-sparkle!@192,184,112
-line.horizontal.2.decrease own:two_lines
 link.badge.minus link|badge=minus
 minus.rectangle soft:rectangle|with=minus@128,128,108 f
 plus.rectangle soft:rectangle|with=plus@128,128,108 f
 plus.rectangle.portrait soft:portrait|with=plus@128,128,108 f
 plus.diamond diamond|with=plus@128,128,108 f
 minus.diamond diamond|with=minus@128,128,108 f
-pause.diamond diamond|with=own:pause!@128,128,92 f
 play.diamond diamond|with=own:play!@132,128,92 f
 music.microphone microphone-stage
 rectangle.2.swap soft:rectangle|at=100,100,176|over=soft:rectangle@160,164,176
 rectangle.dashed.badge.record rectangle-dashed|front=-circle!@200,188,84
 rectangle.grid.3x1 own:split_3x1 f
 rectangle.portrait.badge.plus soft:portrait|badge=plus f
-rectangle.portrait.badge.minus soft:portrait|badge=minus f
-rectangle.portrait.badge.checkmark soft:portrait|badge=checkmark f
 rectangle.portrait.bottomhalf.filled soft:portrait|half=bottom
 rectangle.portrait.tophalf.filled soft:portrait|half=top
 rectangle.fill.on.rectangle.fill cards!|round=32
-person.badge.hourglass soft:person|badge=hourglass f
 person.crop.circle.badge.magnifyingglass soft:person_circle|badge=magnifyingglass f
-person.crop.circle.badge.sparkles soft:person_circle|badge=sparkles f
 phone.and.waveform phone|at=104,136,200|over=-waveform@192,84,104 f
 phone.bubble soft:bubble|with=phone!@128,112,104 f
 pianokeys.inverse piano-keys!
 platter.2.filled.iphone own:phone_platters
-shield.badge.plus shield|badge=plus f
 shippingbox.and.arrow.backward package|front=-arrow-u-up-left@196,188,104 f
 slash.circle circle|with=own:slash f
 square.2.layers.3d.top.filled soft:two_sheets_top
@@ -1582,7 +1574,6 @@ square.3.layers.3d.down.left stack|rot=90
 square.3.layers.3d.down.backward stack|rot=90
 square.3.layers.3d.down.forward stack|rot=-90
 square.stack.3d.down.forward stack|rot=-90 f
-square.stack.3d.down.backward stack|rot=90 f
 square.and.arrow.down.badge.clock soft:box_arrow_down|badge=clock f
 square.dashed.inset.filled selection|with=soft:square!@128,128,120
 square.dotted own:square_dotted
@@ -1590,8 +1581,7 @@ square.on.square.dashed soft:square!|at=158,158,160|over=-selection@98,98,150
 star.hexagon hexagon|with=star!@128,128,112 f
 tent.2 tent|at=92,140,176|over=tent@176,140,144 f
 text.pad.header.badge.plus soft:writing_pad|badge=plus
-tv.and.hifispeaker soft:television|at=108,120,208|over=speaker-hifi^round=34@208,152,112 f
-video.badge.sparkles soft:video|badge=sparkles f
+tv.and.hifispeaker.fill soft:television!|at=108,120,208|over=-speaker-hifi!^round=34@208,152,112
 videoprojector own:projector f
 wand.and.sparkles.inverse magic-wand!
 waveform.badge.minus waveform|badge=minus
@@ -1603,7 +1593,7 @@ figure.open.water.swim person-simple-swim
 figure.table.tennis person-simple-throw|at=128,136,232|over=-ping-pong!@216,56,72
 moonphase.last.quarter.inverse own:moon_half_inverse
 progress.indicator own:spinner
-train.side.rear.car own:train_side|flipx f
+train.side.rear.car own:train_side|flipx
 box.truck.badge.clock truck|round=22|badge=clock f
 tv.inset.filled own:screen_filled
 

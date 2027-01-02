@@ -114,7 +114,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         host.showsKeyboard = getenv("SIM_KEYBOARD").map { String(cString: $0) } == "1"  // SwiftUI draws its own. The flow player sets it late.
         return host
     }
-    private func wrapped(_ root: AnyView) -> some View { ProbeLayout(probe: probe) { root } }
+    private func wrapped(_ root: AnyView) -> some View { ProbeLayout(probe: probe) { page(root) } }
     func setRoot(_ root: AnyView) {
         self.root = root
         fitted = nil
