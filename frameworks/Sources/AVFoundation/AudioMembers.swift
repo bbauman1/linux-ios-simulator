@@ -18,8 +18,6 @@ extension AVAudioSession {
   public static var resumptionRecommendationNotification: NSNotification.Name { Notification.Name("AVAudioSessionResumptionRecommendationNotification") }
   public static var deactivationContextKey: String { "" }
   public static var resumptionContextKey: String { "" }
-  public var renderingMode: AVAudioSession.RenderingMode { get { _simKept(self, "renderingMode") ?? .monoStereo } set { _simKeep(self, "renderingMode", newValue) } }
-  public static var renderingModeChangeNotification: NSNotification.Name { Notification.Name("AVAudioSessionRenderingModeChangeNotification") }
   public var supportedOutputChannelLayouts: [AVAudioChannelLayout] { get { _simKept(self, "supportedOutputChannelLayouts") ?? [] } set { _simKeep(self, "supportedOutputChannelLayouts", newValue) } }
   public static var renderingCapabilitiesChangeNotification: NSNotification.Name { Notification.Name("AVAudioSessionRenderingCapabilitiesChangeNotification") }
   public static var spatialPlaybackCapabilitiesChangedNotification: NSNotification.Name { Notification.Name("AVAudioSessionSpatialPlaybackCapabilitiesChangedNotification") }
@@ -36,8 +34,6 @@ extension AVAudioSession {
   public var isEchoCancelledInputAvailable: Bool { get { _simKept(self, "isEchoCancelledInputAvailable") ?? false } set { _simKeep(self, "isEchoCancelledInputAvailable", newValue) } }
   public var isEchoCancelledInputEnabled: Bool { get { _simKept(self, "isEchoCancelledInputEnabled") ?? false } set { _simKeep(self, "isEchoCancelledInputEnabled", newValue) } }
   public var prefersEchoCancelledInput: Bool { get { _simKept(self, "prefersEchoCancelledInput") ?? false } set { _simKeep(self, "prefersEchoCancelledInput", newValue) } }
-  public var isOutputMuted: Bool { get { _simKept(self, "isOutputMuted") ?? false } set { _simKeep(self, "isOutputMuted", newValue) } }
-  public static var outputMuteStateChangeNotification: NSNotification.Name { Notification.Name("AVAudioSessionOutputMuteStateChangeNotification") }
   public static var muteStateKey: String { "" }
   public static var userIntentToUnmuteOutputNotification: NSNotification.Name { Notification.Name("AVAudioSessionUserIntentToUnmuteOutputNotification") }
   public var inputGain: Float { get { _simKept(self, "inputGain") ?? 0 } set { _simKeep(self, "inputGain", newValue) } }
@@ -88,11 +84,7 @@ extension AVAudioSession.Location {
 }
 extension AVAudioApplication {
   public var microphoneInjectionPermission: AVAudioApplication.MicrophoneInjectionPermission { get { _simKept(self, "microphoneInjectionPermission") ?? .serviceDisabled } set { _simKeep(self, "microphoneInjectionPermission", newValue) } }
-  public var isInputMuted: Bool { get { _simKept(self, "isInputMuted") ?? false } set { _simKeep(self, "isInputMuted", newValue) } }
-  public static var inputMuteStateChangeNotification: NSNotification.Name { Notification.Name("AVAudioApplicationInputMuteStateChangeNotification") }
-  public static var muteStateKey: String { "" }
   public static func requestMicrophoneInjectionPermission(completionHandler: @escaping (AVAudioApplication.MicrophoneInjectionPermission) -> Void) { completionHandler(.serviceDisabled) }
-  public func setInputMuted(_ a: Bool) throws { throw _unavailable() }
   public func setInputMuteStateChangeHandler(_ a: ((Bool) -> Bool)?) throws { throw _unavailable() }
   public static func requestMicrophoneInjectionPermission() async -> AVAudioApplication.MicrophoneInjectionPermission { await withCheckedContinuation { (done: CheckedContinuation<AVAudioApplication.MicrophoneInjectionPermission, Never>) in requestMicrophoneInjectionPermission(completionHandler: { x in done.resume(returning: x) }) } }
 }

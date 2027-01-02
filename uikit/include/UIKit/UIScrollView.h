@@ -50,6 +50,7 @@ typedef NS_ENUM(NSInteger, UIScrollViewKeyboardDismissMode) {
 @property(nonatomic) CGSize contentSize;
 @property(nonatomic) UIEdgeInsets contentInset;
 @property(nonatomic, readonly) UIEdgeInsets adjustedContentInset;
+@property(nonatomic, readonly) CGSize visibleSize;
 @property(nonatomic) UIScrollViewContentInsetAdjustmentBehavior contentInsetAdjustmentBehavior;
 @property(nullable, nonatomic, weak) id<UIScrollViewDelegate> delegate;
 @property(nonatomic, getter=isScrollEnabled) BOOL scrollEnabled;

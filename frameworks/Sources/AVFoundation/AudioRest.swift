@@ -93,14 +93,6 @@ extension AVAudioSession.CategoryOptions {
 }
 extension AVAudioSession.Mode {
 }
-extension AVAudioSession { public enum RenderingMode: Int, Sendable {
-  case monoStereo
-  case surround
-  case spatialAudio
-  case dolbyAudio
-  case dolbyAtmos
-  case notApplicable
-} }
 extension AVAudioSessionPortDescription {
 }
 extension AVAudioSession.Port {
@@ -128,13 +120,6 @@ extension AVAudioSession { public enum RouteSelection: Int, Sendable {
 } }
 extension AVAudioSession.InterruptionOptions {
 }
-extension AVAudioSession { public enum InterruptionReason: UInt, Sendable {
-  case `default`
-  case builtInMicMuted
-  case routeDisconnected
-  case sceneWasBackgrounded
-  case appWasSuspended
-} }
 extension AVAudioSession { public enum PromptStyle: UInt, Sendable {
   case none
   case short
