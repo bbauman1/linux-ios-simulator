@@ -3,7 +3,6 @@
 import Glibc
 import SimDarwin
 
-public typealias OSStatus = Int32  // MacTypes.h, which packages name through Darwin
 public typealias off_t = Int64
 /// The C library's numbers are a `long`, which Swift keeps apart from Int64. These read and write the same 8 bytes.
 extension flock {
