@@ -92,6 +92,23 @@ private struct Framed: LabeledContentStyle { func makeBody(configuration: Config
         for t in 0..<6 { _ = h.render(); h.advance(to: Double(t)); if t == 3 { hide?() } }
         #expect(seen.contains(1) && seen.last == 0)
     }
+    @Test func preferencesHandedOverUnread() {
+        struct Height: PreferenceKey { static let defaultValue = 0; static func reduce(value: inout Int, nextValue: () -> Int) { value += nextValue() } }
+        var seen: [Int] = [], made = 0
+        let view = VStack {
+            Height._delay { height in
+                let _ = made += 1
+                Color.red.preference(key: Height.self, value: 5).overlay { height._force { Text("height \($0)") } }
+            }
+            Text.LayoutKey._delay { layouts in
+                Text("one").background { GeometryReader { _ in layouts._force { all in let _ = seen.append(all.count); Color.clear } } }
+            }
+        }
+        let h = host(300, 200, view)
+        for t in 0..<4 { _ = h.render(); h.advance(to: Double(t)) }
+        #expect(texts([h.render()]).contains("height 5"))
+        #expect(seen.last == 1 && seen.count < 5 && made == 1)
+    }
     @Test func secondaryActionsShareAMenu() {
         let page = NavigationStack { Text("page").toolbar { ToolbarItem(placement: .secondaryAction) { Button("First") {} }; ToolbarItem(placement: .secondaryAction) { Button("Second") {} } } }
         let labels = phone(page).labels

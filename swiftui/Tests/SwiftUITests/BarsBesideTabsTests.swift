@@ -39,6 +39,30 @@ import Foundation
         let wide = pad(ios, width: 1210, Many())
         #expect(wide.labels.contains("do tag") && wide.labels.contains("do heart") && !wide.labels.contains("More"))
     }
+    private final class Counter { var opened = 0 }
+    private struct Opening: View {
+        let counter: Counter
+        @State private var isOpen = false
+        var body: some View {
+            Text("page").toolbar {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button("Info", systemImage: "info") { isOpen = true }.popover(isPresented: $isOpen) { Text("Tip").onAppear { counter.opened += 1 } }
+                    ForEach(["trash", "pencil", "flag", "star", "heart"], id: \.self) { Button($0, systemImage: $0) {} }
+                }
+            }
+        }
+    }
+    /// To find out how many buttons fit, the bar builds them several times.
+    @Test(arguments: [18, 27]) func aPopoverOfACrowdedBarOpensOnce(ios: Int) {
+        let counter = Counter(), h = pad(ios, Opening(counter: counter))
+        h.tap(h.element(label: "Info")); h.advance(to: 3)
+        #expect(h.labels.contains("Tip") && counter.opened == 1, "\(counter.opened)")
+    }
+    /// In a bar for an editor the title is at the start, and so is what an app puts in its place.
+    @Test(arguments: [18, 27]) func anEditorsMainItemIsThereOnce(ios: Int) {
+        let h = pad(ios, Text("page").toolbar { ToolbarItem(placement: .principal) { Text("middle") } }.toolbarRole(.editor).navigationBarTitleDisplayMode(.inline))
+        #expect(h.labels.filter { $0 == "middle" }.count == 1, "\(h.labels)")
+    }
     @Test(arguments: [18, 27]) func aMiddleItemIsBelowTheTabs(ios: Int) {
         let h = pad(ios, Text("page").navigationTitle("Small").navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItem(placement: .principal) { Text("middle") } })
         let tab = h.element(label: "Radio")!.frame, middle = h.element(label: "middle")!.frame

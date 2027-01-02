@@ -106,4 +106,22 @@ import Testing
         try "void say(NSException *e) { log([e reason]); }".write(toFile: folder + "/f.m", atomically: true, encoding: .utf8)
         #expect(Toolchain.objectiveC(in: loaded, roots: roots)?.file == folder + "/f.m")
     }
+
+    /// Zavala's only Objective-C is the protocol of its Mac part, in the header that its bridging header imports.
+    @Test func aProtocolInABridgingHeaderNeedsIt() throws {
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        func write(_ text: String, _ name: String) throws { try text.write(toFile: folder + "/" + name, atomically: true, encoding: .utf8) }
+        try write("let a = 1", "a.swift")
+        try write("// @protocol in words\n#include \"Part.h\"\n", "Bridge.h")
+        try write("int part(void);\n", "Part.h")
+        let (loaded, roots) = try self.graph("HelloObjC"), old = try #require(loaded.targets[roots[0]])
+        let table = SettingsTable(["SRCROOT": folder, "SWIFT_OBJC_BRIDGING_HEADER": "Bridge.h"])
+        let target = BuildTarget(id: old.id, name: old.name, kind: old.kind, container: old.container, settings: SettingsScope(context: old.settings.context, layers: [table]))
+        target.sources = [SourceFile(path: folder + "/a.swift")]
+        loaded.targets[old.id] = target
+        #expect(Toolchain.objectiveC(in: loaded, roots: roots) == nil)
+        try write("#import <Foundation/Foundation.h>\n@protocol Part <NSObject>\n- (void)start;\n@end\n", "Part.h")
+        #expect(Toolchain.objectiveC(in: loaded, roots: roots)?.file == folder + "/Part.h")
+    }
 }

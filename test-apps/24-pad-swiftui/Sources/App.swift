@@ -17,6 +17,14 @@ import SwiftUI
             case "tabs-split": SplitInTabs()
             case "tabs-accessory": AccessoryTabs(isAdaptable: false)
             case "tabs-accessory-sidebar": AccessoryTabs(isAdaptable: true)
+            case "accessory-edges": if #available(iOS 26, *) { AccessoryEdges() }
+            case "bar-empty-item": BarWithAnEmptyItem()
+            case "editor-principal": EditorWithAPrincipal()
+            case "bar-color-only": ColoredBar(isShown: false)
+            case "bar-color-visible": ColoredBar(isShown: true)
+            case "covers": Covers()
+            case "sheet-tabs": TabsInASheet()
+            case "split-constant": ConstantSplit()
             case "split-links": LinksInSidebar()
             case "tabs-bars": BarsInTabs()
             case "sheets": Sheets()
@@ -729,4 +737,108 @@ struct BarPopover: View {
         }
     }
     private var content: some View { Text("In the popover").padding(40) }
+}
+
+/// Does the accessory cut off what reaches past its rounded ends?
+@available(iOS 26, *)
+struct AccessoryEdges: View {
+    var body: some View {
+        TabView {
+            Tab("One", systemImage: "1.circle") { List(1..<30) { Text("Row \($0)") } }
+            Tab("Two", systemImage: "2.circle") { Text("Two") }
+        }
+        .tabViewBottomAccessory {
+            HStack { Text("Edges"); Spacer() }
+                .padding(.horizontal)
+                .frame(maxHeight: .infinity)
+                .background(.orange.opacity(0.3))
+                .overlay(alignment: .bottomLeading) { Rectangle().fill(.red).frame(height: 3) }
+        }
+    }
+}
+
+/// A bar item whose view decides to draw nothing, next to one that does.
+struct BarWithAnEmptyItem: View {
+    var body: some View {
+        NavigationStack {
+            List(1..<30) { Text("Row \($0)") }
+                .navigationTitle("Empty item")
+                .toolbar {
+                    ToolbarItem(placement: .automatic) { Nothing() }
+                    ToolbarItem(placement: .automatic) { Button("More", systemImage: "ellipsis") {} }
+                }
+        }
+    }
+}
+private struct Nothing: View {
+    @State private var isShown = false
+    var body: some View { if isShown { Button("Folder", systemImage: "folder") {} } }
+}
+
+/// A page of the editor kind with a view of its own in the middle.
+struct EditorWithAPrincipal: View {
+    var body: some View {
+        NavigationStack {
+            List(1..<30) { Text("Row \($0)") }
+                .navigationTitle("Editor")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbarRole(.editor)
+                .toolbar { ToolbarItem(placement: .principal) { Text("Middle").padding(6).background(.yellow) } }
+        }
+    }
+}
+
+/// A page without a title or items, whose bar only has a color. Is there a bar?
+struct ColoredBar: View {
+    let isShown: Bool
+    var body: some View {
+        NavigationStack {
+            VStack { Text("Top"); Spacer(); Text("Bottom") }
+                .frame(maxWidth: .infinity).background(.yellow)
+                .toolbarBackground(.orange, for: .navigationBar)
+                .toolbarBackground(isShown ? .visible : .automatic, for: .navigationBar)
+        }
+    }
+}
+
+/// Covers that leave the page below them to be seen, or not.
+struct Covers: View {
+    @State private var isPlainOpen = false
+    @State private var isClearOpen = false
+    var body: some View {
+        VStack(spacing: 40) {
+            Text("Page below").font(.largeTitle)
+            Button("Open plain") { isPlainOpen = true }
+            Button("Open clear") { isClearOpen = true }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity).background(.yellow)
+        .fullScreenCover(isPresented: $isPlainOpen) { card { isPlainOpen = false } }
+        .fullScreenCover(isPresented: $isClearOpen) { card { isClearOpen = false }.presentationBackground(.clear) }
+    }
+    private func card(close: @escaping () -> Void) -> some View {
+        Button("Close", action: close).padding(30).background(.green, in: .rect(cornerRadius: 20))
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom).background(Color.clear)
+    }
+}
+
+struct TabsInASheet: View {
+    @State private var isOpen = false
+    var body: some View {
+        Button("Open tabs") { isOpen = true }.sheet(isPresented: $isOpen) {
+            TabView {
+                List(1..<40) { Text("Row \($0)") }.tabItem { Label("First", systemImage: "star") }
+                Text("Second page").tabItem { Label("Second", systemImage: "heart") }
+                Text("Third page").tabItem { Label("Third", systemImage: "flag") }
+            }
+        }
+    }
+}
+
+/// Does the button work, when nothing keeps what it asks for?
+struct ConstantSplit: View {
+    var body: some View {
+        NavigationSplitView(columnVisibility: .constant(.automatic)) {
+            List(1..<6) { Text("Folder \($0)") }.navigationTitle("Folders")
+        } detail: { Text("Detail").navigationTitle("Page") }
+    }
 }

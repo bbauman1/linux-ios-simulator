@@ -22,7 +22,9 @@ extension String {
   public nonisolated init(format: __shared String, locale: __shared Foundation.Locale?, arguments: __shared [any CVarArg]) { self = simulatorFormat(format, locale, arguments) }
 }
 extension Foundation.Bundle {
+#if !OVERRIDES_LOCALIZED_STRING  // set by simbuild, as for queues below
   public nonisolated func localizedString(forKey key: String, value: String?, table: String?) -> String { simulatorLocalizedString(key, table, self, value ?? "") }
+#endif
   public nonisolated var preferredLocalizations: [String] { simulatorLanguages(of: self) }
   public nonisolated static func preferredLocalizations(from available: [String]) -> [String] { simulatorLanguages(from: available, for: nil) }
   public nonisolated static func preferredLocalizations(from available: [String], forPreferences wanted: [String]?) -> [String] { simulatorLanguages(from: available, for: wanted) }

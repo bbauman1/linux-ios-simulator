@@ -111,6 +111,7 @@ public class CKQueryNotification: CKNotification, @unchecked Sendable {
 }
 public class CKRecordZoneNotification: CKNotification, @unchecked Sendable {
     public var recordZoneID: CKRecordZone.ID? { zone }
+    public var databaseScope: CKDatabase.Scope { (details["dbs"] as? Int).flatMap(CKDatabase.Scope.init) ?? .private }
     public override init?(fromRemoteNotificationDictionary payload: [AnyHashable: Any]) { super.init(fromRemoteNotificationDictionary: payload); if notificationType != .recordZone { return nil } }
 }
 public class CKDatabaseNotification: CKNotification, @unchecked Sendable {

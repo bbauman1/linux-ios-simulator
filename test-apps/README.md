@@ -199,6 +199,7 @@ limits an app to those simulators. A scenario with `"keyboard": true` needs the 
 | --- | --- |
 | `tap`, `tapLabel` | Accessibility identifier or label. If several match, prefer the control over plain text. A label also matches after a comma, as in `Copies: 1, Increment` |
 | `tapAt` | [x, y] in points. Beside it, `tapAt27` has another place for iOS 27, or `[]` for no tap there |
+| `doubleTapAt` | [x, y] in points, two quick taps |
 | `swipe` | [x0, y0, x1, y1] in points |
 | `swipeLeft` | Identifier of a list row; a full swipe that triggers its delete action |
 | `type` | Text for the focused field; `\n` presses Return |

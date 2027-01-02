@@ -1,15 +1,15 @@
 import SwiftUI
 
 /// A box at a fixed place on the screen, so that scripts can drag from it on every phone.
-private struct Box: View {
+struct Box: View {
     let name: String, color: Color, x: CGFloat, y: CGFloat
     init(_ name: String, _ color: Color, x: CGFloat, y: CGFloat) { self.name = name; self.color = color; self.x = x; self.y = y }
     var body: some View { Text(name).font(.caption).frame(width: 160, height: 80).background(color.opacity(0.4)) }
 }
-private extension View {
+extension View {
     func placed(x: CGFloat, y: CGFloat) -> some View { offset(x: x, y: y).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading) }
 }
-private struct Board<Content: View>: View {
+struct Board<Content: View>: View {
     let log: EventLog
     @ViewBuilder let content: Content
     var body: some View {
