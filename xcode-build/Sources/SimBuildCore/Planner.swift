@@ -838,6 +838,11 @@ public final class Planner {
                 let seesOnlyImports = settings.bool("SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY")
                 // Apple's Foundation brings sysctl and its names along.
                 if extraModules.contains("Darwin"), sources.contains(where: asksTheSystem) { arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "Darwin"] }
+                // The import in shared_modules.swift shows members, but no types. Apps use `@FetchRequest` in files that import only SwiftUI.
+                if imported.isSuperset(of: ["CoreData", "SwiftUI"]), simulatorModules.contains(where: { $0.contains("/_CoreData_SwiftUI.swiftmodule") }),
+                   sources.contains(where: { notes.isTrue("fetches without Core Data", about: $0) { $0.contains(#/\b(Sectioned)?Fetch(Request|edResults)\b/#.wordBoundaryKind(.simple)) && !$0.contains(#/import\s+CoreData\b/#) } }) {
+                    arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "_CoreData_SwiftUI"]
+                }
                 // A framework's own header is seen in all its Swift files, and so is what it imports. CocoaPods writes one with UIKit for every pod.
                 if sources.contains(where: { notes.isTrue("names UIKit", about: $0) { $0.contains("UI") && $0.contains(#/\bUI[A-Z]/#.wordBoundaryKind(.simple)) } }), simulatorModules.contains(where: { $0.contains("/UIKit.swiftmodule") }),
                    // SwiftUI brings it along too, which a file that sees only what it imports has to be told.
