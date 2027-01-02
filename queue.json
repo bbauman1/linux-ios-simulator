@@ -140,6 +140,14 @@
    "hurry": false,
    "ok": "ff476bbb6a085b0109aeaf6e74f2e8d4fbe55d13",
    "on": "b2e08fa8b6c309317d2e2c433a10e7c0f9d211d4"
+  },
+  {
+   "pr": 1000460,
+   "branch": "glass/duo",
+   "sha": "1508f6da5e84936a98c30a78e636f4d893d3295e",
+   "title": "Apple's folding iPhone as a device, and gradients of colors by Apple's rule",
+   "body": "Apps can run on Apple's folding iPhone (iOS 27.1): `tapsim run --device iphone-duo`, and `tapsim fold angle=120` to open or close it while the app runs.\n\n- **Device:** two displays (466 x 678 and 951 x 669 points), a hinge, the status bar in its place at the side. Flows have a `hinge` step, and the browser viewer a slider.\n- **SwiftUI:** `onHingeChange`, `reservedRegions`, `ArrangementView` with its styles, `toolbarVerticalBehavior`, `visibilityPriority`, `ToolbarOverflowMenu`, container margins. Split views go around the fold.\n- **UIKit:** `UIHinge`, `UIHingeInteraction`, `UIView.ReservedRegion`, `verticalBarEdge`. Split view controllers go around the fold.\n- **Bar at the side:** buttons with symbols and tabs stand in a column at the trailing edge, in both frameworks. What doesn't fit goes behind three dots.\n- **Test apps:** `32-fold-swiftui` and `32-fold-uikit`, one page for each thing worth comparing.\n\nNothing of this is measured on Apple's simulator yet. The sizes come from Apple's public documentation and from the pictures of an open source catalog app, and some places are guesses, which the code says.\n\nAlso for all iPhones and iPads:\n\n- `Color.gradient` follows Apple's rule, measured on iOS 18.0 and 27.2: light colors get darker towards the bottom, the others start lighter at the top. It was a guess before.\n- A chosen row in a list with a selection shows its gray on iPhones too.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
+   "since": 1798905351.32294
   }
  ],
  "refused": {
@@ -173,8 +181,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798905338.119873,
-  "beat": 1798905338.1198733
+  "since": 1798905354.478418,
+  "beat": 1798905354.4784184
  },
  "limit": 8,
  "runs": [
@@ -475,7 +483,7 @@
   1000448,
   1000451
  ],
- "last": 1000459,
+ "last": 1000460,
  "pulls": {
   "1000119": 592,
   "1000116": 593,
