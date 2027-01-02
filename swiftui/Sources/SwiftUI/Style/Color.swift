@@ -429,7 +429,7 @@ extension AnyShapeStyle {
     func level(_ level: Int) -> AnyShapeStyle? {
         if style is HierarchicalShapeStyle || (style as? Color) == .primary || style is DisabledLabelStyle && level > 0 { return nil }
         if let leveled = style as? LeveledStyles, level < leveled.styles.count { return leveled.styles[level] }
-        return level == 0 ? self : AnyShapeStyle(_LevelShapeStyle(base: self, level: level))
+        return level == 0 ? self : AnyShapeStyle(HierarchicalShapeStyleModifier(base: self, level: level))
     }
 }
 extension EnvironmentValues {
@@ -470,7 +470,7 @@ public struct FillShapeStyle: PaintableStyle {
 }
 extension ShapeStyle where Self == FillShapeStyle { public static var fill: FillShapeStyle { .init() } }
 /// A weaker form of another style, such as `.fill.tertiary`.
-public struct _LevelShapeStyle<Base: ShapeStyle>: PaintableStyle {
+public struct HierarchicalShapeStyleModifier<Base: ShapeStyle>: PaintableStyle {
     let base: Base, level: Int
     func paint(in env: EnvironmentValues) -> Paint {
         func color(_ list: [Color]) -> Paint { .color(list[min(level, list.count) - 1].resolve(in: env)) }
@@ -481,10 +481,10 @@ public struct _LevelShapeStyle<Base: ShapeStyle>: PaintableStyle {
     func effects(in env: EnvironmentValues) -> StyleEffects { AnyShapeStyle(base).effects(in: env) }
 }
 extension ShapeStyle {
-    public var secondary: some ShapeStyle { _LevelShapeStyle(base: self, level: 1) }
-    public var tertiary: some ShapeStyle { _LevelShapeStyle(base: self, level: 2) }
-    public var quaternary: some ShapeStyle { _LevelShapeStyle(base: self, level: 3) }
-    public var quinary: some ShapeStyle { _LevelShapeStyle(base: self, level: 4) }
+    public var secondary: some ShapeStyle { HierarchicalShapeStyleModifier(base: self, level: 1) }
+    public var tertiary: some ShapeStyle { HierarchicalShapeStyleModifier(base: self, level: 2) }
+    public var quaternary: some ShapeStyle { HierarchicalShapeStyleModifier(base: self, level: 3) }
+    public var quinary: some ShapeStyle { HierarchicalShapeStyleModifier(base: self, level: 4) }
 }
 public struct _OpacityShapeStyle<S: ShapeStyle>: PaintableStyle {
     let base: S, value: Double
@@ -497,6 +497,8 @@ public struct Material: PaintableStyle {
     public static let bar = Self(level: 5)
     /// Sidebars over a page on an iPad, iOS 26 and later.
     static let sidebar = Self(level: 7)
+    /// On an iPhone the window is always active, so a material looks the same either way.
+    public func materialActiveAppearance(_ appearance: MaterialActiveAppearance) -> Material { self }
     /// The veil over what scrolls under a bar on iOS 27. It is made of the screen's own background, which its color carries.
     static func scrollEdge(in env: EnvironmentValues, isGrouped: Bool = false) -> Paint {
         .material(6, (isGrouped ? Color.groupedBackground : Color.systemBackground).resolve(in: env))
@@ -651,6 +653,10 @@ extension ShapeStyle where Self == AngularGradient {
     public static func conicGradient(colors: [Color], center: UnitPoint, angle: Angle = .zero) -> AngularGradient { .init(colors: colors, center: center, angle: angle) }
 }
 extension ShapeStyle {
-    @_disfavoredOverload
     public func opacity(_ opacity: Double) -> some ShapeStyle { _OpacityShapeStyle(base: self, value: opacity) }
 }
+extension ShapeStyle {
+    public func materialActiveAppearance(_ appearance: MaterialActiveAppearance) -> some ShapeStyle { self }
+}
+/// An app's own style that is also a view fills the room it gets.
+extension ShapeStyle where Self: View, Body == _ShapeView<Rectangle, Self> { public var body: _ShapeView<Rectangle, Self> { Rectangle().fill(self) } }

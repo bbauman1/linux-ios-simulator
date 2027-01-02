@@ -339,6 +339,7 @@ struct WheelColumn<Row: View>: View {
     @ViewBuilder let row: (Int) -> Row
     /// How far the wheel is turned past the selected row, in rows.
     @State private var turn: CGFloat = 0
+    @State private var turns = 0
     /// How far text outside the band moves to the leading side. The hours shrink that way on iOS.
     var shift: CGFloat = 0
     @Environment(\.usesGlass) private var usesGlass
@@ -353,32 +354,63 @@ struct WheelColumn<Row: View>: View {
         let offset = (position - range.lowerBound) % range.count
         return range.lowerBound + (offset < 0 ? offset + range.count : offset)
     }
-    private func move(_ rows: CGFloat, isEnd: Bool) {
+    /// A turning wheel keeps its picker's value. It changes once the wheel rests, as on iOS.
+    private func move(_ rows: CGFloat, isEnd: Bool, isFlick: Bool = false) {
         guard !range.isEmpty else { return }
-        var place = CGFloat(selection) + turn + rows
+        turns += 1
+        let from = CGFloat(selection) + turn
+        // A thrown wheel stops once it turns slower than 10 points per second, so 5 points early.
+        var place = from + (isFlick ? (rows < 0 ? min(rows + 5 / Self.step, 0) : max(rows - 5 / Self.step, 0)) : rows)
         if !isLooping { place = min(max(place, CGFloat(range.lowerBound)), CGFloat(range.upperBound - 1)) }
-        let nearest = place.rounded()
-        withAnimation(isEnd ? .control : nil) {
-            turn = isEnd ? 0 : place - nearest
-            if let new = value(Int(nearest)), new != selection { selection = new }
+        guard isEnd else { turn = place - CGFloat(selection); return }
+        let target = Int(place.rounded()), own = turns, distance = CGFloat(target) - from
+        // Measured in test-apps/10-calendar-swiftui, after a slow drag and after a flick.
+        let animation = isFlick && distance * rows > 0 ? Animation(WheelCoast(distance: abs(distance) * Self.step)) : .spring(response: 0.217, dampingFraction: 1)
+        withAnimation(animation) { turn = CGFloat(target - selection) }
+        guard target != selection else { return }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: UInt64((isFlick ? animation.duration : 0.24) * 1e9))
+            // A finger that turns it again in the meantime sets the value when it lets go.
+            guard turns == own else { return }
+            let new = value(target)
+            // From a value outside the picker's limits the wheel turns back to the nearest one inside.
+            withAnimation(new.map(isAllowed) == false ? .control : nil) {
+                turn = 0
+                if let new, new != selection { selection = new }
+            }
         }
     }
     var body: some View {
-        let center = selection, turn = turn
-        ZStack {
+        WheelRows(place: CGFloat(selection) + turn) { place in
+            let center = Int(place.rounded())
             ForEach(Array(center - 5...center + 5), id: \.self) { position in
-                let offset = position - center, distance = CGFloat(offset) - turn, isChosen = abs(distance) < 0.5
+                let distance = CGFloat(position) - place, isChosen = abs(distance) < 0.5
                 if let value = value(position) {
                     row(value).font(.system(size: isChosen ? 23.5 : 21.15)).lineLimit(1).fixedSize().padding(.trailing, isChosen ? 0 : shift)
                         .frame(maxWidth: .infinity, minHeight: Self.step, alignment: alignment).contentShape(Rectangle())
-                        .onTapGesture { move(CGFloat(offset), isEnd: true) }.testDetails(.init(selected: isChosen))
+                        .onTapGesture { move(CGFloat(position) - CGFloat(selection) - turn, isEnd: true) }.testDetails(.init(selected: isChosen))
                         .modifyItems { WheelRowItem($0, id: $1, env: $2, rows: distance, rowHeight: Self.step, opacity: isChosen ? (usesGlass ? 1 : 0.79) : isAllowed(value) ? 0.36 : 0.12) }
                 }
             }
         }
         .frame(maxHeight: .infinity).clipped().contentShape(Rectangle())
-        .interactive { $0.settlesOnTargets = true; $0.onScroll = { move(-$0.height / Self.step, isEnd: $1) } }
+        .interactive { $0.settlesOnTargets = true; $0.onScroll = { move(-$0.height / Self.step, isEnd: $1, isFlick: $1 && $0.height != 0) } }
         .testContainer("pickerWheel")
+    }
+}
+/// Works the rows out anew for every place that the wheel passes.
+private struct WheelRows<Rows: View>: View, Animatable {
+    var place: CGFloat
+    @ViewBuilder let rows: (CGFloat) -> Rows
+    nonisolated var animatableData: CGFloat { get { place } set { place = newValue } }
+    var body: some View { ZStack { rows(place) } }
+}
+/// How a scroll view slows down that was thrown to end exactly `distance` points further on.
+private struct WheelCoast: CustomAnimation {
+    let distance: Double
+    func animate<V: VectorArithmetic>(value: V, time: TimeInterval, context: inout AnimationContext<V>) -> V? {
+        let part = (1 + 5 / distance) * (1 - exp(time * log(0.998) * 1000))
+        return part < 1 ? value.scaled(by: part) : nil
     }
 }
 /// The gray bar behind the selected rows. On iOS 27 it is a capsule in front of them.

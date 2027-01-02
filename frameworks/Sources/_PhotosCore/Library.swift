@@ -54,6 +54,15 @@ public final class _PhotoLibrary: @unchecked Sendable {
       return folder
     }
   }
+  /// Whether a picture belongs to an album, by the identifiers and the notes of our Photos framework. Nil for an album that it doesn't know.
+  public func test(album id: String) -> ((_PhotoAsset) -> Bool)? {
+    struct Notes: Decodable { struct Album: Decodable { let assets: [String] }; let favorites: Set<String>, albums: [String: Album] }
+    if id == "recents" { return { _ in true } }
+    if id == "videos" { return { $0.isVideo } }
+    if id.hasPrefix("folder:") { let folder = id.dropFirst(7) + "/"; return { $0.id.hasPrefix(folder) && !$0.id.dropFirst(folder.count).contains("/") } }
+    guard let data = try? Data(contentsOf: folder.appendingPathComponent(".tapsim-photos.json")), let notes = try? JSONDecoder().decode(Notes.self, from: data) else { return nil }
+    return (id == "favorites" ? notes.favorites : notes.albums[id].map { Set($0.assets) }).map { ids in { ids.contains($0.id) } }
+  }
   /// The newest first.
   public func assets() -> [_PhotoAsset] {
     let root = folder.resolvingSymlinksInPath()

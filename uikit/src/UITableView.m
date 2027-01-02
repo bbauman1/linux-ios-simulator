@@ -1071,7 +1071,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
     }
     if (done) done(f);
   };
-  if (animate) [UIView animateWithDuration:0.3 animations:change completion:after];
+  if (animate) SIMAnimateRows(change, after);
   else [UIView performWithoutAnimation:^{ change(); after(YES); }];
   _updating = NO;
   [self setNeedsLayout];

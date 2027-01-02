@@ -126,11 +126,12 @@ import Testing
         }
         #expect(WheelPlace(rows: 0, rowHeight: 32, pickerHeight: 216, x: 50).project(.zero) == .zero)
     }
-    @Test func tapsFindTheRowsWhereTheyAreDrawn() {
+    @Test func tapsFindTheRowsWhereTheyAreDrawn() async throws {
         struct Page: View { @State var n = 5; var body: some View { VStack(spacing: 0) { Picker("n", selection: $n) { ForEach(0..<20) { Text("\($0)") } }.pickerStyle(.wheel).labelsHidden().frame(height: 216); Text("n\(n)") } } }
         let host = host(300, 300, Page())
         // The third row below the band is drawn 81 points down, not 96.
         host.tap(at: CGPoint(x: 150, y: 32 + 108 + 76))
+        for _ in 0..<60 where !host.labels.contains("n8") { try await Task.sleep(nanoseconds: 50_000_000) }
         #expect(host.labels.contains("n8"))
     }
 }

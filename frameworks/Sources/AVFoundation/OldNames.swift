@@ -20,3 +20,4 @@ extension NSNotification.Name {
     @available(swift, obsoleted: 4.2, renamed: "AVAudioSession.routeChangeNotification") public static var AVAudioSessionRouteChange: NSNotification.Name { AVAudioSession.routeChangeNotification }
     @available(swift, obsoleted: 4.2, renamed: "AVAudioSession.mediaServicesWereResetNotification") public static var AVAudioSessionMediaServicesWereReset: NSNotification.Name { AVAudioSession.mediaServicesWereResetNotification }
 }
+@available(swift, obsoleted: 4.2, renamed: "AVAudioSession.Mode.gameChat") public var AVAudioSessionModeGameChat: AVAudioSession.Mode { .gameChat }
