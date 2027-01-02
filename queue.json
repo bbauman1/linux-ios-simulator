@@ -104,7 +104,9 @@
    "sha": "d0bb5b91fd128eb07a63b3b172848ab557b6bf30",
    "title": "Dates, numbers, progress, undo and sockets for the Objective-C compiler, without its self-check",
    "body": "For apps that contain Objective-C:\n\n- The compiler no longer checks its own intermediate code, as Apple's doesn't either. The check stopped at the Composable Architecture's macro for optional fields and at async functions with typed errors.\n- A date formatter keeps an app's own words for months, days, am and pm, also after its format changes and in copies. `veryShortWeekdaySymbols` are single letters.\n- A number formatter reads the number at the start of a text and tells its range, also as a decimal.\n- `Progress` describes how far it is, until the app sets a text.\n- Undo takes up changes that an observer still held back, as Core Data's undo needs.\n- Sockets have Apple's constants, `SO_NOSIGPIPE` and `SO_NREAD` included. Text with unknown bytes can be read with a stand-in.\n- `#keyPath(AVPlayerItem.status)` and its neighbors, and `@objc` methods that answer a play or pause button, compile.\n- CloudKit's sorting by distance keeps its place, and network services are the ones that stock Swift already uses.\n\nTwo lines in AVFoundation and MapKit now name their types, because Swift 6.4 reads them differently.\n\nThe repairs in GNUstep's Foundation reach apps with the next compiler release. The others work with the published compiler too.\n\nTested with the newest compiler build: 653 language checks, 44 test apps, all framework modules.",
-   "since": 1798862528.026024
+   "since": 1798862528.026024,
+   "ok": "d0bb5b91fd128eb07a63b3b172848ab557b6bf30",
+   "on": "575dfba52efc76ab2c75de0c018401f9b2d5a293"
   },
   {
    "pr": 1000295,
@@ -164,8 +166,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798863380.2970047,
-  "beat": 1798863380.2970047
+  "since": 1798863382.8299756,
+  "beat": 1798863382.8299756
  },
  "limit": 8,
  "runs": [
@@ -185,18 +187,6 @@
    "clashing": [
     1000262
    ]
-  },
-  {
-   "by": "a3b4426c",
-   "kind": "check",
-   "prs": [
-    1000294
-   ],
-   "shas": [
-    "d0bb5b91fd128eb07a63b3b172848ab557b6bf30"
-   ],
-   "since": 1798862537.4196925,
-   "beat": 1798863291.214929
   },
   {
    "by": "f116e419",
