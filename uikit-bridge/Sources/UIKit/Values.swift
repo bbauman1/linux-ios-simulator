@@ -114,8 +114,12 @@ func _colorFrom(_ p: _P) -> CGColor {
 }
 func _ns(_ c: CGPath) -> _P { so_cgpath(c._simCopy) }
 func _cgPath(_ p: _P) -> CGPath { CGPath._sim(copying: so_cgpath_sr(p)!) }
-func _ns(_ i: CGImage) -> _P { so_cgimage(i._simRetained) }
-func _cgImage(_ p: _P) -> CGImage { CGImage._sim(retaining: so_cgimage_sr(p)!) }
+// The picture goes along, because UIKit's own has no color space and no number of bits: a gray one stays gray.
+func _ns(_ i: CGImage) -> _P {
+    let p = so_cgimage(i._simRetained)
+    so_attach(p, so_box(Unmanaged.passRetained(i).toOpaque()) { Unmanaged<AnyObject>.fromOpaque($0).release() }); return p
+}
+func _cgImage(_ p: _P) -> CGImage { so_attached(p).map { Unmanaged<CGImage>.fromOpaque(so_box_context($0)).takeUnretainedValue() } ?? CGImage._sim(retaining: so_cgimage_sr(p)!) }
 func _ns(_ c: CGContext) -> _P {
     if let owner = c._simOwner { return owner }
     // A bitmap that the app made itself. UIKit's object for it keeps it alive.

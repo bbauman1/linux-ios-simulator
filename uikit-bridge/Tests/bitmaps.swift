@@ -46,6 +46,13 @@ import UIKit
         view.layer.render(in: odd)
         check(pixel(odd, 5, 5) == [255, 0, 255, 0], "alpha first: \(pixel(odd, 5, 5))")
 
+        // A gray picture is still gray after UIKit had it
+        let gray = CGContext(data: nil, width: 13, height: 7, bitsPerComponent: 8, bytesPerRow: 13, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0)!.makeImage()!, kept = UIImage(cgImage: gray).cgImage!
+        check(kept.colorSpace?.model == .monochrome && kept.bitsPerPixel == 8 && kept.bytesPerRow == gray.bytesPerRow, "gray: \(kept.bitsPerPixel) bits")
+        weak var freed: CGImage?
+        autoreleasepool { let c = context(.premultipliedLast).makeImage()!; freed = c; _ = UIImage(cgImage: c).cgImage }
+        check(freed == nil, "a picture is released")
+
         // The context goes away with its last user
         weak var gone: CGContext?
         autoreleasepool { let c = context(.premultipliedLast); gone = c; view.layer.render(in: c) }

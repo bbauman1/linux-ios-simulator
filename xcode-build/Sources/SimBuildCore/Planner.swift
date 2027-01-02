@@ -1355,8 +1355,10 @@ public final class Planner {
         for path in models + target.resources.filter({ !$0.verbatim }).map({ settings.expand($0.path) }) where ["mlmodel", "mlpackage"].contains(path.pathExtension) {
             let file = MachineLearningModel.file(path)
             guard Files.exists(file) else { diagnostics.warn("\(target.id): the Core ML model is missing", path: file); continue }
-            copies.append(ResourceCopy(source: file, destination: folder.appending(path: MachineLearningModel.destination(path))))
-            inputs.append(file)
+            for copy in MachineLearningModel.copies(path) {
+                copies.append(ResourceCopy(source: copy.source, destination: folder.appending(path: copy.destination)))
+                inputs.append(copy.source)
+            }
         }
         for path in models where path.pathExtension.hasPrefix("xcdatamodel") {
             let name = DataModel.resourceName(path)

@@ -34,6 +34,16 @@ import Testing
         #expect(MachineLearningModel.destination("/a/Sleep.mlpackage") == "Sleep.mlmodelc/model.mlmodel")
     }
 
+    @Test func bringsTheWeightsOfAPackage() throws {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString)/Cats.mlpackage").path
+        try Files.writeIfChanged(#"{"itemInfoEntries": {"A": {"path": "maker/weights"}, "B": {"path": "maker/cats.mlmodel"}}, "rootModelIdentifier": "B"}"#, to: path + "/Manifest.json")
+        for file in ["cats.mlmodel", "weights/weight.bin", "weights/more/a.bin"] { try Files.writeIfChanged("x", to: path + "/Data/maker/" + file) }
+        let copies = MachineLearningModel.copies(path)
+        #expect(copies.map { String($0.source.dropFirst(path.count)) } == ["/Data/maker/cats.mlmodel", "/Data/maker/weights/more/a.bin", "/Data/maker/weights/weight.bin"])
+        #expect(copies.map(\.destination) == ["Cats.mlmodelc/model.mlmodel", "Cats.mlmodelc/weights/more/a.bin", "Cats.mlmodelc/weights/weight.bin"])
+        #expect(MachineLearningModel.copies("/a/Sleep.mlmodel").map(\.source) == ["/a/Sleep.mlmodel"])
+    }
+
     @Test func refusesOtherFiles() throws {
         let path = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString)/a.mlmodel").path
         try Files.writeIfChanged("version https://git-lfs", to: path)

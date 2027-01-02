@@ -141,6 +141,8 @@ if [ "${SIMRENDER_DIR:-}" ]; then
    swift_module CoreImage Sources/CoreImage -swift-version 5 -import-underlying-module
    swift_module _Testing_CoreGraphics Sources/_Testing_CoreGraphics -swift-version 6 -enable-upcoming-feature InternalImportsByDefault
    swift_module _Testing_CoreImage Sources/_Testing_CoreImage -swift-version 6
+   clang++ -std=c++17 -O3 -ffp-contract=fast -fno-math-errno -fno-trapping-math -fPIC -shared -fvisibility=hidden -Wall Sources/CoreML/kernels/kernels.cpp -o "$out/libTapsimNeural.so" \
+     -I "$(dirname "$(command -v swiftc)")/../lib/swift" -L "$(dirname "$(command -v swiftc)")/../lib/swift/linux" -ldispatch
    swift_module CoreML Sources/CoreML -swift-version 6
    swift_module Vision Sources/Vision -swift-version 6; wait) &
 else

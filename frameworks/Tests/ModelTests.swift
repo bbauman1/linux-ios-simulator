@@ -77,7 +77,7 @@ private func models() throws {
     let grown = try load(model(in: [("x", 2), ("y", 2)], out: [("z", 2)], field(11, "z"), 302, field(1, tree)))
     same(try [(1.0, 0.0), (2, 4), (2, 3)].map { try ask(grown, ["x": $0.0, "y": $0.1]).featureValue(for: "z")?.doubleValue }, [105, 107, 109], "a tree")
 
-    do { _ = try load(model(in: [("x", 2)], out: [("z", 2)], [], 500, [])); check(false, "a network ran") } catch { same((error as? MLModelError)?.code, .generic, "no networks") }
+    do { _ = try load(model(in: [("x", 2)], out: [("z", 2)], [], 2002, [])); check(false, "a gazetteer ran") } catch { same((error as? MLModelError)?.code, .generic, "no gazetteers") }
     check((try? load([0x0a, 0xff, 1])) == nil, "a broken file")
 }
 

@@ -14,11 +14,8 @@ func _idle(_ what: String = #function) {
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
 extension MLModel {
-  public static var availableComputeDevices: [MLComputeDevice] { [] }
-  public static func load(_ a: MLModelAsset, configuration: MLModelConfiguration, completionHandler: @escaping (MLModel?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
-  public static func compileModel(at: URL, completionHandler: @escaping (Result<URL, any Error>) -> Void) { _idle(); return completionHandler(.failure(_unavailable())) }
+  public static var availableComputeDevices: [MLComputeDevice] { [.cpu(MLCPUComputeDevice())] }
   public func parameterValue(for a: MLParameterKey) throws -> Any { throw _unavailable() }
-  public static func load(_ a: MLModelAsset, configuration: MLModelConfiguration) async throws -> MLModel { try await withCheckedThrowingContinuation { (done: CheckedContinuation<MLModel, any Error>) in load(a, configuration: configuration, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
 }
 open class MLImageConstraint: NSObject, @unchecked Sendable {
   open var pixelsWide: Int = 0
@@ -181,45 +178,8 @@ extension MLFeatureValue.ImageOption {
   public init(_ rawValue: String) { self.rawValue = rawValue }
 }
 extension MLMultiArray {
-  public func transfer(to: MLMultiArray) { _idle() }
-}
-open class MLSequence: NSObject, @unchecked Sendable {
-  open var type: MLFeatureType = .int64
-  open var stringValues: [String] = []
-  open var int64Values: [NSNumber] = []
-  public convenience init(strings: [String]) { self.init() }
-  public convenience init(int64s: [NSNumber]) { self.init() }
-  public convenience init(empty: MLFeatureType) { self.init() }
-  public convenience init(int64Array: [NSNumber]) { self.init() }
-  public convenience init(stringArray: [String]) { self.init() }
-}
-public struct MLSendableFeatureValue: @unchecked Sendable {
-  public var doubleValue: Double? = nil
-  public var float16Value: Float16? = nil
-  public var floatValue: Float? = nil
-  public var integerDictionaryValue: [Int : Double]? = nil
-  public var integerValue: Int? = nil
-  public var isScalar: Bool = false
-  public var isShapedArray: Bool = false
-  public var isUndefined: Bool = false
-  public var stringArrayValue: [String]? = nil
-  public var stringDictionaryValue: [String : Double]? = nil
-  public var stringValue: String? = nil
-  public var type: MLFeatureType = .int64
-  public init(undefined: MLFeatureType) {  }
-  init() {}
-}
-open class MLModelAsset: NSObject, @unchecked Sendable {
-  public convenience init(specification: Data) throws { self.init() }
-  public convenience init(specification: Data, blobMapping: [URL : Data]) throws { self.init() }
-  public convenience init(url: URL) throws { self.init() }
-  public convenience init(URL: URL) throws { self.init() }
-  open func functionNames(completionHandler: @escaping ([String]?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
-  open func modelDescription(completionHandler: @escaping (MLModelDescription?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
-  open func modelDescription(ofFunctionNamed: String, completionHandler: @escaping (MLModelDescription?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
-  open var functionNames: [String] { get async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[String], any Error>) in functionNames(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } } }
-  open var modelDescription: MLModelDescription { get async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<MLModelDescription, any Error>) in modelDescription(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } } }
-  open func modelDescription(ofFunctionNamed: String) async throws -> MLModelDescription { try await withCheckedThrowingContinuation { (done: CheckedContinuation<MLModelDescription, any Error>) in modelDescription(ofFunctionNamed: ofFunctionNamed, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
+  /// Copies all numbers into an array of the same shape, whose numbers may be of another type.
+  public func transfer(to other: MLMultiArray) { precondition(other.shape == shape, "MLMultiArray: the shapes differ"); for i in 0..<count { other[i] = self[i] } }
 }
 public enum MLComputeDevice: Sendable {
   case cpu(MLCPUComputeDevice)
