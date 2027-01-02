@@ -412,7 +412,7 @@ final class Rewriter: SyntaxVisitor {
     private func insteadOfPrivate(_ v: VariableDeclSyntax) -> String? {
         #if compiler(>=6.4)
         return nil
-        #endif
+        #else
         guard v.bindingSpecifier.text == "var", v.attributes.isEmpty, v.modifiers.count == 1, let members = v.parent?.parent?.as(MemberBlockItemListSyntax.self) ?? v.parent?.as(MemberBlockItemSyntax.self)?.parent?.as(MemberBlockItemListSyntax.self),
               members.parent?.parent?.is(StructDeclSyntax.self) == true, !members.contains(where: { $0.decl.is(InitializerDeclSyntax.self) }),
               v.bindings.allSatisfy({ $0.initializer != nil && $0.accessorBlock == nil }) else { return nil }
@@ -427,6 +427,7 @@ final class Rewriter: SyntaxVisitor {
         let hidden = words.intersection(privateTypes(v))
         if calls { return nil }
         return hidden.isEmpty ? "" : hidden.isDisjoint(with: nestedTypes) ? "fileprivate" : nil
+        #endif
     }
     private var hiddenTypes: Set<String>?, nestedTypes: Set<String> = []
     private func privateTypes(_ n: some SyntaxProtocol) -> Set<String> {
