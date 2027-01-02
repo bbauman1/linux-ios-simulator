@@ -76,7 +76,10 @@ import Security
   @preconcurrency open func startDownload(using request: URLRequest, completionHandler: @escaping @MainActor @Sendable (WKDownload) -> Void) { let file = WKDownload(request, from: self); completionHandler(file); file.start() }
   @nonobjc open func startDownload(using request: URLRequest) async -> WKDownload { let file = WKDownload(request, from: self); file.start(); return file }
   open var underPageBackgroundColor: UIColor! = .systemBackground
-  open var interactionState: Any? { get { url } set { if let u = newValue as? URL { load(URLRequest(url: u)) } } }
+  open var interactionState: Any? {
+    get { backForwardList.state }
+    set { if let d = newValue as? Data, let page = backForwardList.restore(d) { _watchers.tell(); go(to: page) } }
+  }
   open class func handlesURLScheme(_ scheme: String) -> Bool { ["http", "https", "file", "about", "data", "blob"].contains(scheme.lowercased()) }
 
   private let scroller = Scroller(), picture = PageView(), note = UILabel()
@@ -273,7 +276,12 @@ import Security
   @objc @discardableResult open func reloadFromOrigin() -> WKNavigation? { url == nil ? nil : begin(URLRequest(url: url!), .reload) { self.send("Page.reload", ["ignoreCache": true]) } }
   @objc @discardableResult open func goBack() -> WKNavigation? { backForwardList.backItem.flatMap { go(to: $0) } }
   @objc @discardableResult open func goForward() -> WKNavigation? { backForwardList.forwardItem.flatMap { go(to: $0) } }
-  /*@objc(goToBackForwardListItem:)*/ @discardableResult open func go(to item: WKBackForwardListItem) -> WKNavigation? { begin(URLRequest(url: item.url), .backForward) { self.send("Page.navigateToHistoryEntry", ["entryId": item.id]) } }
+  /*@objc(goToBackForwardListItem:)*/ @discardableResult open func go(to item: WKBackForwardListItem) -> WKNavigation? {
+    begin(URLRequest(url: item.url), .backForward) { [self] in
+      if item.id >= 0 { send("Page.navigateToHistoryEntry", ["entryId": item.id]) }
+      else { backForwardList.aim = backForwardList.items.firstIndex { $0 === item }; navigate(item.url) }
+    }
+  }
   @objc open func stopLoading() {
     stops += 1
     send("Page.stopLoading")
@@ -336,7 +344,7 @@ import Security
       self.ask(WKNavigationAction(source: frame, target: frame, type: type, request: request)) { allowed in
         guard allowed else { self.isLoading = false; self._refused?(n, NSError(domain: "WebKitErrorDomain", code: 102, userInfo: [NSLocalizedDescriptionKey: "Frame load interrupted", NSURLErrorFailingURLErrorKey: request.url as Any])); return }
         self.isAllowed = true; self.pending = request
-        self.start(n); work()
+        self.backForwardList.aim = nil; self.start(n); work()
       }
     } }
     return n
@@ -458,12 +466,12 @@ import Security
       // The empty page that every web view starts with doesn't count
       let real = entries.enumerated().filter { !($0.offset == 0 && $0.element["url"] as? String == "about:blank") }
       let old = Dictionary(backForwardList.items.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-      backForwardList.items = real.compactMap { e in
+      let items = real.map { e in
         let id = Int(Self.number(e.element["id"])), u = self.outside(e.element["url"] as? String ?? "") ?? URL(string: "about:blank")!, t = e.element["title"] as? String
         if let o = old[id], o.url == u, o.title == t { return o }
         return WKBackForwardListItem(url: u, initialURL: self.outside(e.element["userTypedURL"] as? String ?? "") ?? u, title: t, id: id)
       }
-      backForwardList.at = Int(Self.number(r["currentIndex"])) - (entries.count - real.count)
+      backForwardList.take(items, current: Int(Self.number(r["currentIndex"])) - (entries.count - real.count))
       _watchers.tell()
     }
   }

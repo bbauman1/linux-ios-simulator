@@ -71,11 +71,42 @@ public enum WKMediaPlaybackState: Int, Sendable { case none = 0, playing, paused
 }
 /*@objc(WKBackForwardListItem)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKBackForwardListItem: NSObject {
   public let url: URL, initialURL: URL, title: String?
-  let id: Int
+  var id: Int  // the browser's number, or -1 for a page of an earlier run that wasn't opened again
   init(url: URL, initialURL: URL, title: String?, id: Int) { self.url = url; self.initialURL = initialURL; self.title = title; self.id = id }
 }
 /*@objc(WKBackForwardList)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKBackForwardList: NSObject {
   var items: [WKBackForwardListItem] = [], at = -1
+  /// Set when the list came from an earlier run. The browser doesn't know those pages, so this list leads, and going to one of them
+  /// loads it: `aim` is its place until it is there.
+  var isRestored = false, aim: Int?
+
+  /// Takes over what the browser says about its own list.
+  func take(_ entries: [WKBackForwardListItem], current: Int) {
+    guard isRestored else { items = entries; at = current; return }
+    let known = Dictionary(entries.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+    let isReplaced = items.indices.contains(at) && items[at].id >= 0 && known[items[at].id] == nil  // by location.replace
+    for (i, item) in items.enumerated() where item.id >= 0 {
+      if let new = known[item.id] { items[i] = new } else { item.id = -1 }  // the browser forgot it when another page took its place
+    }
+    guard entries.indices.contains(current) else { return }
+    let now = entries[current]
+    if let i = items.firstIndex(where: { $0.id == now.id }) { at = i }
+    else if let aim { items[aim] = now; at = aim; self.aim = nil }
+    else if isReplaced { items[at] = now }
+    else { items.replaceSubrange((at + 1)..., with: [now]); at += 1 }
+  }
+  /// What an app keeps of a tab: the addresses and titles of its pages.
+  var state: Data? {
+    guard items.indices.contains(at) else { return nil }
+    return try? JSONSerialization.data(withJSONObject: ["at": at, "pages": items.map { ["url": $0.url.absoluteString, "title": $0.title ?? ""] }] as [String: Any])
+  }
+  func restore(_ state: Data) -> WKBackForwardListItem? {
+    guard let all = (try? JSONSerialization.jsonObject(with: state)) as? [String: Any], let pages = all["pages"] as? [[String: String]], let at = all["at"] as? Int else { return nil }
+    let items = pages.compactMap { p in p["url"].flatMap { URL(string: $0) }.map { WKBackForwardListItem(url: $0, initialURL: $0, title: p["title"], id: -1) } }
+    guard items.count == pages.count, items.indices.contains(at) else { return nil }
+    self.items = items; self.at = at; isRestored = true
+    return items[at]
+  }
   public var currentItem: WKBackForwardListItem? { item(at: 0) }
   public var backItem: WKBackForwardListItem? { item(at: -1) }
   public var forwardItem: WKBackForwardListItem? { item(at: 1) }

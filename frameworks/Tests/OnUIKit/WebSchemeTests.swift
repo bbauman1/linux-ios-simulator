@@ -38,6 +38,31 @@ private final class Retiring: NSObject, WKNavigationDelegate {
     let expected = "true false app true true function false shelf:x true rgb(1, 2, 3)"
     same(found, expected, "what the page sees")
 
+    // A tab that comes back in a later run: its pages are there again, and going to them loads them
+    func open(_ name: String, _ web: WKWebView, _ go: () -> Void) async throws {
+      go()
+      for _ in 0..<200 where web.isLoading || web.url?.lastPathComponent != name { try await Task.sleep(for: .milliseconds(50)) }
+    }
+    func list(_ web: WKWebView) -> String {
+      let all = web.backForwardList, pages = all.backList + [all.currentItem].compactMap { $0 } + all.forwardList
+      return pages.map { $0.url.lastPathComponent }.joined(separator: " ") + ", \(all.currentItem?.url.lastPathComponent ?? "none")"
+    }
+    let to = { (name: String, web: WKWebView) in _ = web.load(URLRequest(url: URL(string: "shelf://home/" + name)!)) }
+    for name in ["one", "two", "three"] { try await open(name, web) { to(name, web) } }
+    try await open("two", web) { web.goBack() }
+    same(list(web), "index.html one two three, two", "pages of a tab")
+    let later = WKWebView(frame: web.frame, configuration: settings)
+    try await open("two", later) { later.interactionState = web.interactionState as? Data }
+    same(list(later), "index.html one two three, two", "pages that came back")
+    try await open("one", later) { later.goBack() }
+    same(list(later), "index.html one two three, one", "back to a page of before")
+    try await open("two", later) { later.goForward() }
+    try await open("three", later) { later.goForward() }
+    same("\(list(later)) \(later.canGoForward)", "index.html one two three, three false", "forward again")
+    try await open("one", later) { later.go(to: later.backForwardList.item(at: -2)!) }
+    try await open("new", later) { to("new", later) }
+    same(list(later), "index.html one new, new", "a new page ends the list")
+
     // An app that ends a page: out of the window, stopped, and then an empty page that counts once it is there
     let retiring = Retiring(); web.stopLoading(); web.removeFromSuperview(); web.navigationDelegate = retiring
     let end = web.load(URLRequest(url: URL(string: "about:blank")!))
