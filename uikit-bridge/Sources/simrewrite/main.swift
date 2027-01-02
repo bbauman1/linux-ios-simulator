@@ -899,6 +899,10 @@ final class Rewriter: SyntaxVisitor {
                 edits.append((range(base).upperBound..<range(call.arguments.first!.expression).lowerBound, ", frame: "))
                 edits.append((range(base).lowerBound..<range(base).lowerBound, "_new("))
                 edits.append((range(call).upperBound..<range(call).upperBound, " as! \(type)"))
+            } else if [["frame", "collectionViewLayout"], ["frame", "style"]].contains(call.arguments.map { $0.label?.text ?? "" }) {
+                edits.append((range(base).upperBound..<range(call.arguments.first!).lowerBound, ", "))
+                edits.append((range(base).lowerBound..<range(base).lowerBound, "(_new("))
+                edits.append((range(call).upperBound..<range(call).upperBound, " as! \(type))"))
             }
         }
         if ["doubleValue", "floatValue", "intValue", "boolValue", "uintValue", "integerValue"].contains(name) {
