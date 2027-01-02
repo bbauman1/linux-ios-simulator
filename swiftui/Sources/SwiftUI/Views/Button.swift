@@ -122,9 +122,13 @@ private struct PlainLook: ButtonStyle {
 }
 public struct BorderlessButtonStyle: PrimitiveButtonStyle {
     public init() {}
-    public func makeBody(configuration: Configuration) -> some View { PressableButton(style: BorderlessLook(), configuration: configuration) }
+    init(isRow: Bool) { self.isRow = isRow }
+    /// A button in a list that names no style: its lines start at the leading edge.
+    var isRow = false
+    public func makeBody(configuration: Configuration) -> some View { PressableButton(style: BorderlessLook(isRow: isRow), configuration: configuration) }
 }
 private struct BorderlessLook: ButtonStyle {
+    let isRow: Bool
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.appForeground) private var own
     @Environment(\.usesGlass) private var usesGlass
@@ -134,6 +138,7 @@ private struct BorderlessLook: ButtonStyle {
     /// A color that the app sets around the button wins over the tint, but not for the icon of a label in a glass bar.
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .centersLines(!isRow)
             .environment(\.barIconStyle, own != nil && isEnabled && usesGlass && isInBar ? AnyShapeStyle(TintShapeStyle()) : nil)
             // Unlike a plain button's, its label also takes touches between its parts, unless the app gave it a shape.
             .effect { if !$0.hasOwnShape { $0.contentShape = Path($0.bounds) } }
@@ -153,6 +158,11 @@ private extension View {
         let style: AnyShapeStyle = own ?? { var style = standard; style.isButtons = true; return style }()
         return environment(\.foregroundStyle, style)
     }
+}
+extension View {
+    /// The lines of a button's label are centered, whatever is set around the button, except in plain buttons, an app's own styles
+    /// and rows of lists. Measured on iOS 18.0 and 27.2 (page button-lines of test app 18).
+    func centersLines(_ isCentered: Bool = true) -> some View { changeEnvironment(\.multilineTextAlignment, by: isCentered) { if isCentered { $0 = .center } } }
 }
 private extension RenderNode {
     /// Whether the view, inside the nodes that its modifiers add, was given a shape for touches.
@@ -211,6 +221,7 @@ struct FilledButtonBody: View {
         let label = own ?? (isEnabled ? (isProminent ? AnyShapeStyle(Color.white) : tint) : AnyShapeStyle(DisabledLabelStyle()))
         let fill = !isEnabled ? AnyShapeStyle(Color.secondaryFill) : isProminent ? (configuration.role == .destructive ? tint : AnyShapeStyle(ProminentTintShapeStyle())) : ownTint.map { !$0.isAccent } == true || configuration.role == .destructive ? AnyShapeStyle(_OpacityShapeStyle(base: tint, value: 0.15)) : AnyShapeStyle(usesGlass && surface != nil ? Color.adaptive(0xFFFFFF, 0x000000, 0.6, 0.5) : Color.secondaryFill)
         configuration.label
+            .centersLines()
             .frame(maxWidth: isFlexible ? .infinity : nil)
             .buttonForeground(own, label)
             .opacity(!isEnabled ? 0.75 : !configuration.isPressed ? 1 : isProminent ? 0.72 : scheme == .dark ? 0.8 : 0.55)
@@ -273,9 +284,10 @@ public struct Button<Label: View>: View {
     @Environment(\.buttonStyle) private var style
     @Environment(\.isInAlert) private var isInAlert
     @Environment(\.usesGlass) private var usesGlass
+    @Environment(\.isInList) private var isInList
     @preconcurrency public init(role: ButtonRole? = nil, action: @escaping @MainActor () -> Void, @ViewBuilder label: () -> Label) { (self.role, self.action, self.label) = (role, action, label()) }
     public var body: some View {
-        StyledButton(style: style ?? AnyButtonStyle(BorderlessButtonStyle()), configuration: .init(role: role, label: StyleContent(view: isInAlert && !usesGlass && role == .cancel ? AnyView(InARow(content: label.fontWeight(.semibold))) : AnyView(InARow(content: label))), action: action))
+        StyledButton(style: style ?? AnyButtonStyle(BorderlessButtonStyle(isRow: isInList)), configuration: .init(role: role, label: StyleContent(view: isInAlert && !usesGlass && role == .cancel ? AnyView(InARow(content: label.fontWeight(.semibold))) : AnyView(InARow(content: label))), action: action))
             .environment(\.buttonFillsRow, style?.fillsRow ?? true)
             .trait { $0.isButton = true; if let role { $0.buttonRole = role } }
     }

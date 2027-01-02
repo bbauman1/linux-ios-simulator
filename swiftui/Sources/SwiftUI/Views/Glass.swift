@@ -340,7 +340,7 @@ private struct GlassButtonBody: View {
         // A color that the app gives wins over it.
         let own = isEnabled && !(isProminent && isInBar) ? environment.appForeground : nil
         let hasTintedLabel = isEnabled && !isProminent && !isInBar && environment.tint != nil && own == nil
-        configuration.label.fontWeight(isInBar && isProminent ? .semibold : nil).glassBlend(isLabel: !isEnabled, isEnabled: hasTintedLabel || !isEnabled)
+        configuration.label.centersLines().fontWeight(isInBar && isProminent ? .semibold : nil).glassBlend(isLabel: !isEnabled, isEnabled: hasTintedLabel || !isEnabled)
             .foregroundStyle(!isEnabled ? AnyShapeStyle(Color.primary.opacity(environment.colorScheme == .dark ? 0.6 : 0.745)) : own != nil ? own! : isProminent ? AnyShapeStyle(Color.white) : hasTintedLabel ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
             .frame(minHeight: 18).modifyItems { [side = isInBar ? 16 : padding.h, isInBar] in
                 // A symbol alone gets a circle in a bar.

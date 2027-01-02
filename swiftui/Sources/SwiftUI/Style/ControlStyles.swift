@@ -186,7 +186,7 @@ private struct ToggleButton: View {
     var body: some View {
         let isOn = configuration.isOn
         Button { configuration.isOn.toggle() } label: {
-            configuration.label.foregroundStyle(.tint)
+            configuration.label.centersLines().foregroundStyle(.tint)
                 .padding(EdgeInsets(top: 7, leading: 12, bottom: 7, trailing: 12))
                 .background(isOn ? AnyShapeStyle(_OpacityShapeStyle(base: TintShapeStyle(), value: 0.15)) : AnyShapeStyle(Color.clear), in: RoundedRectangle(cornerRadius: 7))
         }

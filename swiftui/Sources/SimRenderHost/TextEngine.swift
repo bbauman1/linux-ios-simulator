@@ -52,9 +52,12 @@ final class RenderTextEngine: TextEngine {
         sr_release(UnsafeMutableRawPointer(layout))
         return new
     }
+    /// The longest word that doesn't stay alone on a last line. 10 itself wasn't measured.
+    private static let longestLoneWord = 10
     /// Only in texts of two lines: one of three kept its lone word on iOS 18.0 and 27.2 (page text-renderer of test app 18).
     /// A single word on the last line of a paragraph takes the word before it along, unless the line above gets much shorter
     /// than the last one. The limit lies between 57% and 59% of its width on iOS.
+    /// Words of 3 to 9 characters do that and those of 11 and 13 don't, whatever the font, the size and the width (pages wrap-*).
     private func pushingWordsDown(_ text: ResolvedText, _ layout: OpaquePointer) -> ResolvedText? {
         let string = text.runs.map(\.string).joined() as NSString, count = sr_text_layout_line_count(layout), space = 0x20 as unichar, newline = 0x0A as unichar
         var breaks: [Int] = [], above = SrTextLine(), line = SrTextLine()
@@ -65,7 +68,8 @@ final class RenderTextEngine: TextEngine {
             _ = sr_text_layout_line(layout, index, &line)
             let start = Int(line.range.location), end = min(start + Int(line.range.length), string.length), first = Int(above.range.location)
             guard start > first, start < end, string.character(at: start - 1) == space, end == string.length || string.character(at: end - 1) == newline else { continue }
-            guard !string.substring(with: NSRange(location: start, length: end - start)).trimmingCharacters(in: .whitespacesAndNewlines).contains(" ") else { continue }
+            let word = string.substring(with: NSRange(location: start, length: end - start)).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard word.count <= Self.longestLoneWord, !word.contains(" ") else { continue }
             // The space before the last word above.
             var place = start - 1
             while place > first, string.character(at: place) == space { place -= 1 }

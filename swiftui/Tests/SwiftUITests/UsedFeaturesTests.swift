@@ -101,6 +101,16 @@ private struct SchemePage: View {
         for _ in 0..<2 { fills = []; walk(h.render()) }
         #expect(fills.contains { abs($0 - 28) < 0.5 })
     }
+    @Test(arguments: [18, 27]) func aPageOfAStackCoversTheWholeScreen(ios: Int) {
+        var fills: [CGRect] = []
+        func walk(_ node: RenderNode, _ y: CGFloat) {
+            let y = y + node.frame.minY
+            if case .shape(_, .color(let c), _) = node.content, node.opacity > 0.9, c.opacity > 0.9, c.red > 0.9, c.blue > 0.9 { fills.append(CGRect(x: 0, y: y, width: node.frame.width, height: node.frame.height)) }
+            node.children.forEach { walk($0, y) }
+        }
+        walk(phone(ZStack { Color.red.ignoresSafeArea(); NavigationStack { Text("page") } }, ios: ios).render(), 0)
+        #expect(fills.contains { $0.minY == 0 && $0.height > 850 })
+    }
     /// Apple's pictures: page list-behind of test app 30.
     @Test(arguments: [18, 27]) func aPlainListShowsWhatIsBehindIt(ios: Int) {
         func heights<S: ListStyle>(_ style: S) -> [CGFloat] {
@@ -148,5 +158,28 @@ private struct SchemePage: View {
             guard let a = h.element(label: "a"), let b = h.element(label: "b") else { Issue.record("no rows"); return }
             #expect(abs(b.frame[1] - a.frame[1] - (ios == 27 ? 52 : 44) - gap) < 0.5)
         }
+    }
+    @Test func linesOfButtonLabelsAreCentered() throws {
+        struct Own: ButtonStyle { func makeBody(configuration: Configuration) -> some View { configuration.label } }
+        final class Seen { var sides: [String: TextAlignment] = [:] }
+        struct Probe: View {
+            let name: String, seen: Seen
+            @Environment(\.multilineTextAlignment) private var side
+            var body: some View { let _ = seen.sides[name] = side; Text(name) }
+        }
+        let seen = Seen()
+        let h = phone(VStack {
+            Button {} label: { Probe(name: "automatic", seen: seen) }.multilineTextAlignment(.trailing)
+            Button {} label: { Probe(name: "plain", seen: seen) }.buttonStyle(.plain)
+            Button {} label: { Probe(name: "bordered", seen: seen) }.buttonStyle(.bordered)
+            Button {} label: { Probe(name: "own", seen: seen) }.buttonStyle(Own())
+            Menu { Text("one") } label: { Probe(name: "menu", seen: seen) }
+            List {
+                Button {} label: { Probe(name: "row", seen: seen) }
+                Button {} label: { Probe(name: "bordered row", seen: seen) }.buttonStyle(.bordered)
+            }
+        }, ios: 18)
+        h.update()
+        #expect(seen.sides == ["automatic": .center, "plain": .leading, "bordered": .center, "own": .leading, "menu": .center, "row": .leading, "bordered row": .center])
     }
 }
