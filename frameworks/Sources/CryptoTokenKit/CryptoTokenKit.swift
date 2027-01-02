@@ -166,26 +166,6 @@ open class TKSmartCardToken: NSObject, @unchecked Sendable {
   public convenience init(smartCard: TKSmartCard, aid: Data? = nil, instanceID: String, tokenDriver: TKSmartCardTokenDriver) { self.init(); self.aid = aid }
   public convenience init(smartCard: TKSmartCard, AID: Data? = nil, instanceID: String, tokenDriver: TKSmartCardTokenDriver) { self.init() }
 }
-open class TKTLVRecord: NSObject, @unchecked Sendable {
-  open var tag: TKTLVTag = 0
-  open var value: Data = Data()
-  open var data: Data = Data()
-  public convenience init?(from: Data) { self.init() }
-  public convenience init?(fromData: Data) { self.init() }
-  public static func sequenceOfRecords(from: Data) -> [TKTLVRecord]? { nil }
-}
-public typealias TKTLVTag = UInt64
-open class TKBERTLVRecord: NSObject, @unchecked Sendable {
-  public convenience init(tag: TKTLVTag, value: Data) { self.init() }
-  public convenience init(tag: TKTLVTag, records: [TKTLVRecord]) { self.init() }
-  public static func data(forTag: TKTLVTag) -> Data { Data() }
-}
-open class TKCompactTLVRecord: NSObject, @unchecked Sendable {
-  public convenience init(tag: UInt8, value: Data) { self.init() }
-}
-open class TKSimpleTLVRecord: NSObject, @unchecked Sendable {
-  public convenience init(tag: UInt8, value: Data) { self.init() }
-}
 open class TKSmartCardTokenSession: NSObject, @unchecked Sendable {
   private var _smartCard: TKSmartCard?; open var smartCard: TKSmartCard { get { if let it = _smartCard { return it }; let it: TKSmartCard = TKSmartCard(); _smartCard = it; return it } set { _smartCard = newValue } }
   open func getSmartCard() throws -> TKSmartCard { throw _unavailable() }

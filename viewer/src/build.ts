@@ -30,6 +30,10 @@ function knownSteps(output: string, base: string): string[] {
     `The project lists ${absent.length === 1 ? "a file that is" : "files that are"} not there: ${absent.join(", ")}.`,
     "Such files are often left out of git because they hold keys, or a script writes them. The app's README may say how to make them.",
     "Otherwise write one with made-up values for the names that the app uses.");
+  const tools = [...new Set([...output.matchAll(/^[^\s:]+: (?:line )?\d+: ([\w.+-]+): (?:command )?not found$/gm)].map((m) => m[1]!))];
+  if (tools.length) steps.push(
+    `A build script of the app uses ${tools.slice(0, 5).join(", ")}, which ${tools.length === 1 ? "is" : "are"} not installed here. What it should have written may be missing below.`,
+    `Install ${tools.length === 1 ? "it" : "them"} and build again${tools.includes("xsltproc") ? " (Ubuntu: `apt-get install xsltproc`)" : ""}. A Mac has some such tools from the start.`);
   const written = [...new Set([...output.matchAll(/(?:package target '([^']+)'|(\S+)) uses (?:a build tool plugin|the build tool plugin \S+), which is not run/g)].map((m) => m[1] ?? m[2]!))];
   if (written.length && / error: (?:cannot find |no such module )/.test(output)) steps.push(
     `Build tool plugins are not run here yet, and ${written.slice(0, 5).join(", ")} ${written.length === 1 ? "uses one" : "use them"}. If a plugin writes code, the names in that code are missing below.`,

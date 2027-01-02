@@ -43,6 +43,11 @@ open class PHContentEditingOutput: NSObject, @unchecked Sendable {
   public let renderedContentURL: URL
   open var defaultRenderedContentType: UTType? { UTType(filenameExtension: renderedContentURL.pathExtension) }
   open var supportedRenderedContentTypes: [UTType] { defaultRenderedContentType.map { [$0] } ?? [] }
+  /// Another place for the result, for apps that write a kind of picture other than the first
+  open func renderedContentURL(for type: UTType) throws -> URL {
+    guard supportedRenderedContentTypes.contains(type) else { throw PHPhotosError(.changeNotSupported) }
+    return renderedContentURL
+  }
   /// The changed film of a Live Photo, next to the picture
   var film: URL { renderedContentURL.deletingPathExtension().appendingPathExtension("mov") }
   private init(_ ending: String) { renderedContentURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "." + ending) }

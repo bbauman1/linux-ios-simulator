@@ -74,7 +74,7 @@ import UIKit
     context.audioVolume = 0.5
     let small: PHLivePhoto? = await withCheckedContinuation { c in context.prepareLivePhotoForPlayback(withTargetSize: CGSize(width: 100, height: 100), options: nil) { p, _ in c.resume(returning: p) } }
     same(small?.size, CGSize(width: 100, height: 75), "a small one to look at"); check(seen.photos == 1 && seen.frames >= 18, "each frame once: \(seen.photos), \(seen.frames)")
-    let output = PHContentEditingOutput(contentEditingInput: input!)
+    let output = PHContentEditingOutput(contentEditingInput: input!); check((try? output.renderedContentURL(for: output.defaultRenderedContentType!)) == output.renderedContentURL && (try? output.renderedContentURL(for: .pdf)) == nil, "a place for each kind")
     let saved: Bool = await withCheckedContinuation { c in context.saveLivePhoto(to: output, options: nil) { ok, _ in c.resume(returning: ok) } }; check(saved, "saved")
     output.adjustmentData = PHAdjustmentData(formatIdentifier: "test", formatVersion: "1", data: Data())
     try library.performChangesAndWait { PHAssetChangeRequest(for: asset).contentEditingOutput = output }

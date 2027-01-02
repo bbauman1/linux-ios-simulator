@@ -97,7 +97,7 @@ public protocol NFCISO7816Tag: NFCNDEFTag {
   var proprietaryApplicationDataCoding: Bool { get }
   func sendCommand(apdu: NFCISO7816APDU, resultHandler: @escaping (Result<NFCISO7816ResponseAPDU, any Error>) -> Void)
   func sendCommand(apdu: NFCISO7816APDU, completionHandler: @escaping (Data, UInt8, UInt8, (any Error)?) -> Void)
-  func sendCommand(apdu: NFCISO7816APDU) async throws -> NFCISO7816ResponseAPDU
+  func sendCommand(apdu: NFCISO7816APDU) async throws -> (Data, UInt8, UInt8)
   var supportsPACE: Bool { get }
 }
 extension NFCISO7816Tag {
@@ -108,7 +108,8 @@ extension NFCISO7816Tag {
   public var proprietaryApplicationDataCoding: Bool { false }
   public func sendCommand(apdu: NFCISO7816APDU, resultHandler: @escaping (Result<NFCISO7816ResponseAPDU, any Error>) -> Void) { resultHandler(.failure(_unavailable())) }
   public func sendCommand(apdu: NFCISO7816APDU, completionHandler: @escaping (Data, UInt8, UInt8, (any Error)?) -> Void) { completionHandler(Data(), 0, 0, _unavailable()) }
-  public func sendCommand(apdu: NFCISO7816APDU) async throws -> NFCISO7816ResponseAPDU { throw _unavailable() }
+  public func sendCommand(apdu: NFCISO7816APDU) async throws -> (Data, UInt8, UInt8) { throw _unavailable() }
+  @_disfavoredOverload public func sendCommand(apdu: NFCISO7816APDU) async throws -> NFCISO7816ResponseAPDU { throw _unavailable() }
   public var supportsPACE: Bool { false }
 }
 open class NFCISO7816APDU: NSObject, @unchecked Sendable {

@@ -82,6 +82,15 @@ KEPT_BOOL(requiresExclusiveTouchType, setRequiresExclusiveTouchType)
 @end
 @implementation UIWindowSceneActivationRequestOptions
 @end
+@implementation UIWindowScenePlacement
+- (id)copyWithZone:(NSZone *)z { return self; }  // nothing in it changes
+@end
+@implementation UIWindowSceneStandardPlacement
++ (instancetype)standardPlacement { return [self new]; }
+@end
+@implementation UIWindowSceneProminentPlacement
++ (instancetype)prominentPlacement { return [self new]; }
+@end
 
 #pragma mark Input views
 @implementation UIInputView

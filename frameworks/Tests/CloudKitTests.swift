@@ -146,6 +146,8 @@ extension __CKRecordObjCValue {
         let query = CKQuery(recordType: "Person", predicate: NSPredicate(format: "age > %d AND name BEGINSWITH 'P'", 1)); query.sortDescriptors = [NSSortDescriptor(key: "age", ascending: false)]
         let first = try await database.records(matching: query, inZoneWith: zone.zoneID, desiredKeys: ["name"], resultsLimit: 2)
         same(first.matchResults.map(\.0.recordName), ["p4", "p3"], "sorted, first page"); same(try first.matchResults[0].1.get().allKeys(), ["name"], "desired keys")
+        let kept = try NSKeyedUnarchiver.unarchivedObject(ofClass: CKQueryOperation.Cursor.self, from: NSKeyedArchiver.archivedData(withRootObject: first.queryCursor!, requiringSecureCoding: true))
+        same(try await database.records(continuingMatchFrom: kept!).matchResults.map(\.0.recordName), ["p2"], "the second page after the app was closed")
         let second = try await database.records(continuingMatchFrom: first.queryCursor!); same(second.matchResults.map(\.0.recordName), ["p2"], "second page"); check(second.queryCursor == nil, "the end")
         let operation = CKQueryOperation(query: query); operation.resultsLimit = 1; var names: [String] = [], cursor: CKQueryOperation.Cursor?
         operation.recordMatchedBlock = { id, _ in names.append(id.recordName) }; operation.queryResultBlock = { cursor = $0.value ?? nil }; run(operation, on: database)
@@ -199,7 +201,7 @@ extension __CKRecordObjCValue {
             else { same(each, ["people": true, "q": true], "all subscriptions"); check(end.error == nil, "without an error") }
         }
         let push: [AnyHashable: Any] = ["ck": ["cid": "iCloud.x", "fet": ["zid": "People", "zoid": "_me", "sid": "people"]], "aps": ["alert": "Hi"]]
-        same(CKRecordZoneNotification(fromRemoteNotificationDictionary: push)?.recordZoneID?.zoneName, "People", "zone notification"); same(CKNotification(fromRemoteNotificationDictionary: push)?.alertBody, "Hi", "its alert")
+        same(CKRecordZoneNotification(fromRemoteNotificationDictionary: push)?.recordZoneID?.zoneName, "People", "zone notification"); same(CKRecordZoneNotification(fromRemoteNotificationDictionary: push)?.databaseScope, .private, "its database"); same(CKNotification(fromRemoteNotificationDictionary: push)?.alertBody, "Hi", "its alert")
         let worded = CKNotification(fromRemoteNotificationDictionary: ["ck": ["fet": [:]], "aps": ["alert": ["title-loc-key": "NEWS", "title-loc-args": ["Ann"], "loc-key": "TEXT"], "badge": 3, "sound": "ping"]])
         check(worded?.titleLocalizationKey == "NEWS" && worded?.titleLocalizationArgs == ["Ann"] && worded?.alertLocalizationKey == "TEXT" && worded?.badge == 3 && worded?.soundName == "ping" && worded?.alertBody == nil, "what a push says by its keys")
         check(CKQueryNotification(fromRemoteNotificationDictionary: push) == nil && CKNotification(fromRemoteNotificationDictionary: [:]) == nil, "other notifications")

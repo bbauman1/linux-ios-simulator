@@ -86,11 +86,19 @@ open class CKModifyRecordsOperation: CKDatabaseOperation, @unchecked Sendable {
     }
 }
 
-open class CKQueryOperation: CKDatabaseOperation, @unchecked Sendable {
-    public class Cursor: NSObject, @unchecked Sendable {
-        let query: CKQuery, zone: CKRecordZone.ID?, start: Int
-        init(_ query: CKQuery, _ zone: CKRecordZone.ID?, _ start: Int) { self.query = query; self.zone = zone; self.start = start }
+public class CKQueryCursor: NSObject, NSCopying, NSSecureCoding, @unchecked Sendable {
+    let query: CKQuery, zone: CKRecordZone.ID?, start: Int
+    init(_ query: CKQuery, _ zone: CKRecordZone.ID?, _ start: Int) { self.query = query; self.zone = zone; self.start = start }
+    public func copy(with zone: NSZone? = nil) -> Any { self }
+    public static var supportsSecureCoding: Bool { true }
+    public func encode(with coder: NSCoder) { coder.encode(query, forKey: "query"); coder.encode(zone, forKey: "zone"); coder.encode(start, forKey: "start") }
+    public required init?(coder: NSCoder) {
+        guard let query = coder.decodeObject(of: CKQuery.self, forKey: "query") else { return nil }
+        self.query = query; zone = coder.decodeObject(of: CKRecordZone.ID.self, forKey: "zone"); start = coder.decodeInteger(forKey: "start")
     }
+}
+open class CKQueryOperation: CKDatabaseOperation, @unchecked Sendable {
+    public typealias Cursor = CKQueryCursor
     public static let maximumResults = 0
     public var query: CKQuery?, cursor: Cursor?, zoneID: CKRecordZone.ID?, resultsLimit = CKQueryOperation.maximumResults, desiredKeys: [CKRecord.FieldKey]?
     public var recordMatchedBlock: ((CKRecord.ID, Result<CKRecord, any Error>) -> Void)?, queryResultBlock: ((Result<Cursor?, any Error>) -> Void)?

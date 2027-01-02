@@ -16,11 +16,30 @@ public class CKServerChangeToken: NSObject, NSCopying, NSSecureCoding, @unchecke
     public override var hash: Int { change }
 }
 
-public class CKQuery: NSObject, NSCopying, @unchecked Sendable {
+public class CKQuery: NSObject, NSCopying, NSSecureCoding, @unchecked Sendable {
     public let recordType: CKRecord.RecordType, predicate: NSPredicate
     public var sortDescriptors: [NSSortDescriptor]?
     public init(recordType: CKRecord.RecordType, predicate: NSPredicate) { self.recordType = recordType; self.predicate = predicate }
     public func copy(with zone: NSZone? = nil) -> Any { let new = CKQuery(recordType: recordType, predicate: predicate); new.sortDescriptors = sortDescriptors; return new }
+    public static var supportsSecureCoding: Bool { true }
+    /// The predicate is kept as its text. One with values that a text can't hold, such as a record, is not found again.
+    public func encode(with coder: NSCoder) {
+        coder.encode(recordType as NSString, forKey: "recordType"); coder.encode(predicate._format as NSString, forKey: "predicate")
+        coder.encode((sortDescriptors ?? []).map { order in
+            let at = (order as? CKLocationSortDescriptor)?.relativeLocation.coordinate
+            return (order.ascending ? "+" : "-") + (order.key ?? "") + (at.map { "\t\($0.latitude)\t\($0.longitude)" } ?? "")
+        }.joined(separator: "\n") as NSString, forKey: "order")
+    }
+    public required init?(coder: NSCoder) {
+        guard let type = coder.decodeObject(of: NSString.self, forKey: "recordType"), let text = coder.decodeObject(of: NSString.self, forKey: "predicate") else { return nil }
+        recordType = type as String; predicate = NSPredicate(format: text as String, argumentArray: nil)
+        let order = (coder.decodeObject(of: NSString.self, forKey: "order") as String? ?? "").split(separator: "\n")
+        if !order.isEmpty { sortDescriptors = order.map { one in
+            let parts = one.dropFirst().split(separator: "\t").map(String.init)
+            if parts.count == 3, let x = Double(parts[1]), let y = Double(parts[2]) { return CKLocationSortDescriptor(key: parts[0], relativeLocation: CLLocation(latitude: x, longitude: y)) }
+            return NSSortDescriptor(key: parts.first ?? "", ascending: one.first == "+")
+        } }
+    }
 }
 
 public class CKContainer: NSObject, @unchecked Sendable {

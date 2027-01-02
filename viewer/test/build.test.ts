@@ -84,6 +84,14 @@ test("a build tool plugin is named only when names are missing", () => {
   assert.deepEqual(report(`${warning}/w/P/A.swift:1:1: error: missing return`, "/w").steps, []);
 });
 
+test("a tool that a build script didn't find is named", () => {
+  const found = report("./make.sh: 18: xsltproc: not found\n./make.sh: 33: xsltproc: not found\n/w/make.sh: line 4: gyb: command not found\n/w/A.swift:5:3: error: cannot find 'Strings' in scope\n", "/w");
+  assert.equal(found.steps.length, 2);
+  assert.match(found.steps[0]!, /uses xsltproc, gyb, which are not installed/);
+  assert.match(found.steps[1]!, /apt-get install xsltproc/);
+  assert.equal(found.names.length + found.other.length, 1);
+});
+
 test("many missing files are cut in the short form only", () => {
   const found = report(Array.from({ length: 60 }, (_, i) => `/w/Generated/Api/File${i}.swift: error: App/App: source file is missing`).join("\n"), "/w");
   const short = text(found, "/log", "/problems.txt");

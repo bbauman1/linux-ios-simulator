@@ -1,4 +1,5 @@
 import CoreNFC
+import CryptoTokenKit
 import Foundation
 
 @MainActor final class Hearer: NSObject, @preconcurrency NFCNDEFReaderSessionDelegate {
@@ -43,6 +44,13 @@ import Foundation
     let page = try await tag.sendMiFareCommand(commandPacket: Data([0x3a, 40, 40])); same([UInt8](page), [1, 2, 3, 4], "and read"); do { _ = try await tag.sendMiFareCommand(commandPacket: Data([0x99])); check(false, "unknown") } catch { check(true, "unknown") }
     try await tag.writeLock(); let (locked, _) = try await tag.queryNDEFStatus(); same(locked, .readOnly, "locked"); do { try await tag.writeNDEF(read); check(false, "read only") } catch { same((error as? NFCReaderError)?.code, .ndefReaderSessionErrorTagNotWritable, "read only") }
     hand.log = []; tags.restartPolling(); await wait { !hand.log.isEmpty }; same(hand.log, ["found"], "again"); hand.log = []; tags.invalidate(); await wait { !hand.log.isEmpty }; same(hand.log, ["over 200"], "ended by the app"); check(!tag.isAvailable, "gone")
+    // What a passport sends are records, which need no reader
+    let inner = TKBERTLVRecord(tag: 0x86, value: Data(repeating: 7, count: 200)), outer = TKBERTLVRecord(tag: 0x7f49, records: [TKBERTLVRecord(tag: 6, value: Data([1, 2])), inner])
+    same([UInt8](outer.data.prefix(10)), [0x7f, 0x49, 0x81, 207, 6, 2, 1, 2, 0x86, 0x81], "a tag of two bytes, a long length")
+    let found = TKBERTLVRecord(from: outer.data + [9]); same(found?.tag, 0x7f49, "tag"); same(found?.data, outer.data, "ends where its length says")
+    same(TKBERTLVRecord.sequenceOfRecords(from: found?.value ?? Data())?.map(\.tag), [6, 0x86], "what is inside"); same(TKBERTLVRecord.sequenceOfRecords(from: found?.value.dropFirst(4) ?? Data())?.first?.value, inner.value, "from a part of other data")
+    check(TKBERTLVRecord(from: Data([4, 3, 1, 2])) == nil && TKBERTLVRecord(from: Data([0x1f, 0x81])) == nil && TKBERTLVRecord.sequenceOfRecords(from: Data([4, 1, 1, 4])) == nil, "cut off")
+    same(TKSimpleTLVRecord(from: TKSimpleTLVRecord(tag: 5, value: Data(count: 300)).data)?.value.count, 300, "the simple kind"); same(TKCompactTLVRecord(from: Data([0x31, 0x80]))?.tag, 3, "the compact kind")
     finish("NFC")
   }
 }

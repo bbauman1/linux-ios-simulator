@@ -136,7 +136,17 @@ typedef NS_ENUM(NSInteger, UISceneErrorCode) { UISceneErrorCodeMultipleScenesNot
 @end
 @interface UISceneDestructionRequestOptions : NSObject
 @end
+/// Where another window would go
+@interface UIWindowScenePlacement : NSObject <NSCopying>
+@end
+@interface UIWindowSceneStandardPlacement : UIWindowScenePlacement
++ (instancetype)standardPlacement;
+@end
+@interface UIWindowSceneProminentPlacement : UIWindowScenePlacement
++ (instancetype)prominentPlacement;
+@end
 @interface UIWindowSceneActivationRequestOptions : UISceneActivationRequestOptions
+@property(nullable, nonatomic, copy) UIWindowScenePlacement *placement;
 @end
 typedef NS_ENUM(NSInteger, UIWindowSceneDismissalAnimation) { UIWindowSceneDismissalAnimationStandard = 1, UIWindowSceneDismissalAnimationCommit, UIWindowSceneDismissalAnimationDecline };
 @interface UIWindowSceneDestructionRequestOptions : UISceneDestructionRequestOptions

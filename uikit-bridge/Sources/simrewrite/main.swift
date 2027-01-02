@@ -1229,12 +1229,19 @@ final class Rewriter: SyntaxVisitor {
     }
     override func visitPost(_ n: ExtensionDeclSyntax) { path.removeLast() }
 
+    /// Modules with an overlay for files that import SwiftUI, Combine and the like too
+    private static let overlaid: Set = ["AVKit", "AppIntents", "AuthenticationServices", "CloudKit", "ContactsUI", "CoreData", "CoreLocationUI", "MapKit", "Metal", "MusicKit", "PassKit", "PhotosUI", "QuickLook",
+                                        "SceneKit", "SpriteKit", "StoreKit", "SwiftData", "Translation", "UserNotifications", "WebKit", "WidgetKit"]
     // UIKit is one module here, without Apple's parts such as UIKit.UIApplication
     override func visit(_ n: ImportDeclSyntax) -> SyntaxVisitorContinueKind {
         let names = n.path.map(\.name.text)
         imports.insert(names[0])
         if names[0] == "SwiftUI" { access = (n.attributes.map(\.trimmedDescription).filter { $0 == "@_exported" } + n.modifiers.map(\.trimmedDescription)).map { $0 + " " }.joined() }
         if names[0] == "UIKit", names.count > 1, n.importKindSpecifier == nil { edits.append((range(n.path), "UIKit")) }
+        // Swift finds the one name twice in a module that has an overlay, once in the overlay, and calls it ambiguous.
+        if let kind = n.importKindSpecifier, names.count == 2, Self.overlaid.contains(names[0]) {
+            edits.append((range(kind), "")); edits.append((range(n.path), names[0]))
+        }
         return .visitChildren
     }
     /// Swift 6.3 gives up on conditions such as `{ abs(a - $0) < 4 && abs(b - $1) < 4 && abs(c - $2) < 4 }`, because it checks the closure

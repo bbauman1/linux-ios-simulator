@@ -20,8 +20,11 @@ public struct PHPhotosError: CustomNSError, Hashable, Sendable {
   public init(_ code: Code) { self.code = code }
   public static var errorDomain: String { PHPhotosErrorDomain }
   public var errorCode: Int { code.rawValue }
-  public static let persistentChangeTokenExpired = Code.persistentChangeTokenExpired, persistentChangeDetailsUnavailable = Code.persistentChangeDetailsUnavailable
-  public static let userCancelled = Code.userCancelled, accessUserDenied = Code.accessUserDenied, changeNotSupported = Code.changeNotSupported, invalidResource = Code.invalidResource, identifierNotFound = Code.identifierNotFound
+  public static let internalError = Code.internalError, userCancelled = Code.userCancelled, libraryVolumeOffline = Code.libraryVolumeOffline, relinquishingLibraryBundleToWriter = Code.relinquishingLibraryBundleToWriter
+  public static let switchingSystemPhotoLibrary = Code.switchingSystemPhotoLibrary, networkAccessRequired = Code.networkAccessRequired, networkError = Code.networkError, identifierNotFound = Code.identifierNotFound
+  public static let multipleIdentifiersFound = Code.multipleIdentifiersFound, changeNotSupported = Code.changeNotSupported, operationInterrupted = Code.operationInterrupted, invalidResource = Code.invalidResource
+  public static let missingResource = Code.missingResource, notEnoughSpace = Code.notEnoughSpace, requestNotSupportedForAsset = Code.requestNotSupportedForAsset, persistentChangeTokenExpired = Code.persistentChangeTokenExpired
+  public static let persistentChangeDetailsUnavailable = Code.persistentChangeDetailsUnavailable, accessRestricted = Code.accessRestricted, accessUserDenied = Code.accessUserDenied
 }
 
 public protocol PHPhotoLibraryChangeObserver: AnyObject { func photoLibraryDidChange(_ changeInstance: PHChange) }
