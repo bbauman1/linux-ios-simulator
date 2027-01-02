@@ -4032,6 +4032,25 @@ static void TestParts(void) {
 }
 @end
 // What Interface Builder calls attributed text
+@interface LateRows : NSObject <UIPickerViewDataSource, UIPickerViewDelegate> { @public NSInteger rows; } @end
+@implementation LateRows
+- (NSInteger)numberOfComponentsInPickerView:(UIPickerView *)p { return 1; }
+- (NSInteger)pickerView:(UIPickerView *)p numberOfRowsInComponent:(NSInteger)c { return rows; }
+- (NSString *)pickerView:(UIPickerView *)p titleForRow:(NSInteger)r forComponent:(NSInteger)c { return [NSString stringWithFormat:@"%ld", (long)r]; }
+@end
+static void TestPickerRowsBeforeShown(void) {
+  LateRows *from = [LateRows new];
+  UIPickerView *p = [UIPickerView new];
+  from->rows = 1; p.dataSource = from; p.delegate = from;
+  [p selectRow:2 inComponent:0 animated:NO];
+  from->rows = 5;
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
+  [w addSubview:p];
+  CHECK([p numberOfRowsInComponent:0] == 5 && [p selectedRowInComponent:0] == 2);
+  [p selectRow:3 inComponent:0 animated:NO];
+  [p removeFromSuperview]; [w addSubview:p]; [w layoutIfNeeded];
+  CHECK([p selectedRowInComponent:0] == 3);  // the choice stays
+}
 @interface OldOutlets : NSObject { @public UILabel *name; __weak UILabel *_other; NSInteger count; } @end
 @implementation OldOutlets @end
 static void TestOutletsInVariables(void) {
@@ -4256,7 +4275,7 @@ static void TestLinks(void) {
     TestFirstLayout(); TestTabDuringPop(); TestLinksAndShaking();
   TestParts();
     TestBarThatChangesInLayout();
-  TestOutletsInVariables(); TestStyledTextInNibs();
+  TestPickerRowsBeforeShown(); TestOutletsInVariables(); TestStyledTextInNibs();
   TestChatFeedback(); TestLooseWindows(); TestEarlyBarLook();
     TestRefilling();
     TestBackTitles();
