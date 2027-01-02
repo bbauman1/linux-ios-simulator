@@ -111,4 +111,6 @@ do { // A query or fragment straight after the host, as in the address that a si
   check(back?.host == "callback" && back?.query == "code=1" && back?.path == "" && back?.absoluteString == "myapp://callback?code=1", "a query after the host")
   check((URL(string: "http://a.b#f")! as NSURL).fragment == "f" && ((URL(string: "http://a.b?u=http://c/d@e")! as NSURL) as URL).query == "u=http://c/d@e", "a fragment, and back from NSURL")
 }
+// GNUstep's tables are beside its library, wherever the package was unpacked
+check(NSLocale.preferredLanguages.first?.hasPrefix("en") == true && NSTimeZone(abbreviation: "CET")?.name == "Europe/Paris", "languages and time zones have their names: \(NSLocale.preferredLanguages)")
 print(failures, "failures")
