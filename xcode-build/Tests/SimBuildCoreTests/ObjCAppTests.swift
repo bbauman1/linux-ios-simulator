@@ -217,6 +217,9 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         #expect(try runProcess(["clang++", "-fblocks", "-fPIC", "-c", folder + "/\(name).mm", "-o", folder + "/\(name).mm.o"]).status == 0)
     }
     func link() throws -> Int32 { try runProcess(["clang++", "-fuse-ld=lld", "-shared", folder + "/one.mm.o", folder + "/two.mm.o", "-o", folder + "/both.so"]).status }
+    func changed() throws -> [Date?] { try ["one", "two"].map { try FileManager.default.attributesOfItem(atPath: folder + "/\($0).mm.o")[.modificationDate] as? Date } }
+    let times = try changed()
     for name in ["one", "two"] { ToolSteps.keepPrivateGroups(in: folder + "/\(name).mm.o") }
+    #expect(try changed() == times, "so that the next build doesn't compile them again")
     #expect(try link() == 0)
 }

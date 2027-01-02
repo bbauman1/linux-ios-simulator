@@ -179,7 +179,11 @@ public enum ToolSteps {
         }
         guard !marks.isEmpty, let handle = FileHandle(forWritingAtPath: object) else { return }
         defer { try? handle.close() }
+        var before = stat()
+        let isKnown = fstat(handle.fileDescriptor, &before) == 0
         for mark in marks { try? handle.seek(toOffset: UInt64(mark)); try? handle.write(contentsOf: Data(count: 4)) }
+        // Ninja compiles a file again if its object is newer than it remembers.
+        if isKnown { _ = futimens(handle.fileDescriptor, [before.st_atim, before.st_mtim]) }
     }
 
     /// The older Swift driver in the compiler for Objective-C always starts its own tool. But it tells which two programs it would run, the
