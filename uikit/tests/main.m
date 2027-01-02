@@ -6070,7 +6070,7 @@ typedef NS_ERROR_ENUM(NSCocoaErrorDomain, SampleError) { SampleErrorOne = 1 };
 @property(nonatomic) NSMutableArray *heard;
 @end
 @implementation Keys
-- (NSArray *)keyCommands { return @[ [UIKeyCommand keyCommandWithInput:UIKeyInputUpArrow modifierFlags:0 action:@selector(up:)], [UIKeyCommand keyCommandWithInput:@"n" modifierFlags:UIKeyModifierCommand action:@selector(up:)] ]; }
+- (NSArray *)keyCommands { return @[ [UIKeyCommand keyCommandWithInput:UIKeyInputF5 modifierFlags:UIKeyModifierControl action:@selector(up:)], [UIKeyCommand keyCommandWithInput:UIKeyInputUpArrow modifierFlags:0 action:@selector(up:)], [UIKeyCommand keyCommandWithInput:@"n" modifierFlags:UIKeyModifierCommand action:@selector(up:)] ]; }
 - (void)up:(UIKeyCommand *)c { [self.heard addObject:c.input]; }
 - (void)fromMenu:(UIKeyCommand *)c { [self.heard addObject:c.title]; }
 @end
@@ -6114,8 +6114,8 @@ static void TestKeys(void) {
   MenuApp *app = [MenuApp new];
   UIApplication.sharedApplication.delegate = app;
   [UIMenuSystem.mainSystem setNeedsRebuild];
-  SIMHostKey(@"up"); SIMHostKey(@"down"); SIMHostType(@"nr");
-  CHECK(([k.heard isEqual:@[ UIKeyInputUpArrow, @"Restart" ]]), "%s", k.heard.description.UTF8String);
+  SIMHostKey(@"up"); SIMHostKey(@"down"); SIMHostType(@"nr"); SIMHostKey(@"f5"); SIMHostKey(@"control+f5");
+  CHECK(([k.heard isEqual:@[ UIKeyInputUpArrow, @"Restart", UIKeyInputF5 ]]), "%s", k.heard.description.UTF8String);
   // A configuration says what is there at first, and its handler is asked instead of the app.
   UIMainMenuSystemConfiguration *menus = [UIMainMenuSystemConfiguration new];
   menus.printingPreference = UIMenuSystemElementGroupPreferenceRemoved; menus.findingPreference = UIMenuSystemElementGroupPreferenceIncluded;
@@ -6125,7 +6125,7 @@ static void TestKeys(void) {
     if (b.system == UIMenuSystem.mainSystem && ![b menuForIdentifier:UIMenuPrint] && [b menuForIdentifier:UIMenuFind]) asked++;
   }];
   SIMHostType(@"r"); SIMHostType(@"r");
-  CHECK(k.heard.count == 2 && asked == 1, "%d", asked);
+  CHECK(k.heard.count == 3 && asked == 1, "%d", asked);
   [UIMainMenuSystem.sharedSystem setBuildConfiguration:[UIMainMenuSystemConfiguration new] buildHandler:nil];
   UIApplication.sharedApplication.delegate = old;
   [UIMenuSystem.mainSystem setNeedsRebuild];

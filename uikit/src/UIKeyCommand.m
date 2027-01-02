@@ -3,6 +3,7 @@
 NSString *const UIKeyInputUpArrow = @"UIKeyInputUpArrow", *const UIKeyInputDownArrow = @"UIKeyInputDownArrow";
 NSString *const UIKeyInputLeftArrow = @"UIKeyInputLeftArrow", *const UIKeyInputRightArrow = @"UIKeyInputRightArrow";
 NSString *const UIKeyInputEscape = @"UIKeyInputEscape", *const UIKeyInputPageUp = @"UIKeyInputPageUp", *const UIKeyInputPageDown = @"UIKeyInputPageDown";
+NSString *const UIKeyInputF1 = @"UIKeyInputF1", *const UIKeyInputF2 = @"UIKeyInputF2", *const UIKeyInputF3 = @"UIKeyInputF3", *const UIKeyInputF4 = @"UIKeyInputF4", *const UIKeyInputF5 = @"UIKeyInputF5", *const UIKeyInputF6 = @"UIKeyInputF6", *const UIKeyInputF7 = @"UIKeyInputF7", *const UIKeyInputF8 = @"UIKeyInputF8", *const UIKeyInputF9 = @"UIKeyInputF9", *const UIKeyInputF10 = @"UIKeyInputF10", *const UIKeyInputF11 = @"UIKeyInputF11", *const UIKeyInputF12 = @"UIKeyInputF12";
 NSString *const UIKeyInputHome = @"UIKeyInputHome", *const UIKeyInputEnd = @"UIKeyInputEnd", *const UIKeyInputDelete = @"\b";
 
 UIResponder *SIMKeyResponder(void);
@@ -107,7 +108,7 @@ BOOL SIMPressKey(NSString *k, UIKeyModifierFlags flags) {
   static NSDictionary *names;
   if (!names) names = @{@"up" : UIKeyInputUpArrow, @"down" : UIKeyInputDownArrow, @"left" : UIKeyInputLeftArrow, @"right" : UIKeyInputRightArrow, @"escape" : UIKeyInputEscape,
                         @"pageup" : UIKeyInputPageUp, @"pagedown" : UIKeyInputPageDown, @"home" : UIKeyInputHome, @"end" : UIKeyInputEnd, @"delete" : UIKeyInputDelete, @"return" : @"\r", @"tab" : @"\t"};
-  NSString *input = names[k] ?: k;
+  NSString *input = names[k] ?: k.length > 1 && [k hasPrefix:@"f"] && k.length < 4 ? [@"UIKeyInput" stringByAppendingString:k.uppercaseString] : k;  // "f5"
   UIResponder *start = SIMKeyResponder();
   UIKeyCommand *hit = nil;
   BOOL (^match)(UIMenuElement *) = ^BOOL(UIMenuElement *e) {

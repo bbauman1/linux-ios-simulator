@@ -574,6 +574,7 @@ for menu in """Application File Edit View Window Help Format About Preferences S
 Find Replace Share TextStyle Spelling Substitutions Transformations Speech Lookup Learn Font TextSize TextColor Alignment Toolbar Sidebar Fullscreen MinimizeAndZoom
 BringAllToFront Root""".split(): GLOBALS += f"UIMenu{menu} UIMenu.Identifier.{menu[0].lower()}{menu[1:]}\n"
 for key in "UpArrow DownArrow LeftArrow RightArrow Escape PageUp PageDown Home End Delete".split(): GLOBALS += f"UIKeyInput{key} UIKeyCommand.input{key}\n"
+for n in range(1, 13): GLOBALS += f"UIKeyInputF{n} UIKeyCommand.f{n}\n"
 ENUMERATORS = """
 UIFontDescriptorTraitItalic traitItalic
 UIFontDescriptorTraitBold traitBold
