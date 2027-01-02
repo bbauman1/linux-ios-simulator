@@ -171,6 +171,9 @@ extension MKTileOverlayPath: Hashable {
   /*@nonobjc*/ open var canReplaceMapContent: Bool { get { replaces } set { replaces = newValue } }
   final var replaces = false
   /*@objc(initWithURLTemplate:)*/ public init(urlTemplate: String? = nil) { self.urlTemplate = urlTemplate }
+#if SIM_OBJC_RUNTIME
+  public override init() { urlTemplate = nil }   // for [super init] in a subclass
+#endif
   open var coordinate: CLLocationCoordinate2D { .init() }
   open var boundingMapRect: MKMapRect { .world }
   /*@objc(URLForTilePath:)*/ open func url(forTilePath path: MKTileOverlayPath) -> URL {
@@ -726,6 +729,11 @@ extension UILabel {
 /*@objc(MKPinAnnotationView)*/ /*@objcMembers*/ @preconcurrency @MainActor open class MKPinAnnotationView: MKAnnotationView {
   open var pinTintColor: UIColor? { didSet { setNeedsDisplay() } }
   open var animatesDrop = false
+  /// A pin always has a picture. Apps draw it on snapshots of maps.
+  open override var image: UIImage? {
+    get { super.image ?? UIGraphicsImageRenderer(size: CGSize(width: 16, height: 35)).image { _ in paint() } }
+    set { super.image = newValue }
+  }
   nonisolated public static func redPinColor() -> UIColor { .systemRed }
   nonisolated public static func greenPinColor() -> UIColor { .systemGreen }
   nonisolated public static func purplePinColor() -> UIColor { .systemPurple }
@@ -736,7 +744,8 @@ extension UILabel {
     backgroundColor = .clear; isOpaque = false
   }
   public required init?(coder: NSCoder) { super.init(coder: coder) }
-  open override func draw(_ rect: CGRect) {
+  open override func draw(_ rect: CGRect) { paint() }
+  private func paint() {
     UIColor.systemGray.setFill(); UIBezierPath(rect: CGRect(x: 7.25, y: 12, width: 1.5, height: 23)).fill()
     (pinTintColor ?? .systemRed).setFill(); UIBezierPath(ovalIn: CGRect(x: 1, y: 0, width: 14, height: 14)).fill()
   }

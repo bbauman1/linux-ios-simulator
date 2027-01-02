@@ -26,7 +26,7 @@ import Foundation
   open var administrativeArea: String? { text(place.region) }
   open var subAdministrativeArea: String? { nil }
   open var postalCode: String? { text(place.postcode) }
-  open var isoCountryCode: String? { text(place.country) }
+  /*@objc(ISOcountryCode)*/ open var isoCountryCode: String? { text(place.country) }
   open var country: String? { text(place.countryName) }
   open var inlandWater: String? { nil }
   open var ocean: String? { text(place.ocean) }
@@ -65,8 +65,8 @@ public typealias CLGeocodeCompletionHandler = ([CLPlacemark]?, (any Error)?) -> 
     try await wait { self.reverseGeocodeLocation(location, preferredLocale: preferredLocale, completionHandler: $0) }
   }
   open func geocodeAddressString(_ addressString: String, completionHandler: @escaping CompletionHandler) { geocodeAddressString(addressString, in: nil, completionHandler: completionHandler) }
-  open func geocodeAddressString(_ addressString: String, in region: CLRegion?, completionHandler: @escaping CompletionHandler) { geocodeAddressString(addressString, in: region, preferredLocale: nil, completionHandler: completionHandler) }
-  open func geocodeAddressString(_ addressString: String, in region: CLRegion?, preferredLocale: Locale?, completionHandler: @escaping CompletionHandler) {
+  /*@objc(geocodeAddressString:inRegion:completionHandler:)*/ open func geocodeAddressString(_ addressString: String, in region: CLRegion?, completionHandler: @escaping CompletionHandler) { geocodeAddressString(addressString, in: region, preferredLocale: nil, completionHandler: completionHandler) }
+  /*@objc(geocodeAddressString:inRegion:preferredLocale:completionHandler:)*/ open func geocodeAddressString(_ addressString: String, in region: CLRegion?, preferredLocale: Locale?, completionHandler: @escaping CompletionHandler) {
     let area = region as? CLCircularRegion, center = area?.center ?? CLLocationManager().location?.coordinate
     answer(completionHandler) {
       guard !addressString.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }

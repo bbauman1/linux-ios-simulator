@@ -94,6 +94,7 @@ enum Device {
 /// Turns the device's top to a direction. NaN lets it point where the device goes again.
 @_cdecl("tapsim_set_heading") public func setDeviceHeading(_ degrees: Double) { Device.turn(to: Device.direction(degrees)) }
 
+#if !SIM_OBJC_RUNTIME   // else in compiler/overlay/objc/CoreLocation.swift
 /// Every method has a default that does nothing, as they are optional on iOS.
 public protocol CLLocationManagerDelegate: NSObjectProtocol {
   func locationManagerDidChangeAuthorization(_ manager: CLLocationManager)
@@ -129,6 +130,7 @@ extension CLLocationManagerDelegate {
   public func locationManagerDidPauseLocationUpdates(_ manager: CLLocationManager) {}
   public func locationManagerDidResumeLocationUpdates(_ manager: CLLocationManager) {}
 }
+#endif
 
 /// The delegate hears everything on the main thread. A manager reports a location when it starts and whenever the device moves.
 /*@objc(CLLocationManager)*/ /*@objcMembers*/ open class CLLocationManager: NSObject, @unchecked Sendable {
@@ -152,7 +154,7 @@ extension CLLocationManagerDelegate {
   open class func locationServicesEnabled() -> Bool { true }
   open class func headingAvailable() -> Bool { Device.hasCompass }
   open class func significantLocationChangeMonitoringAvailable() -> Bool { true }
-  open class func isMonitoringAvailable(for regionClass: AnyClass) -> Bool { regionClass is CLCircularRegion.Type }
+  /*@objc(isMonitoringAvailableForClass:)*/ open class func isMonitoringAvailable(for regionClass: AnyClass) -> Bool { regionClass is CLCircularRegion.Type }
   open class func isRangingAvailable() -> Bool { false }
   open func requestWhenInUseAuthorization() { Device.ask(.authorizedWhenInUse) }
   open func requestAlwaysAuthorization() { Device.ask(.authorizedAlways) }
@@ -211,16 +213,16 @@ extension CLLocationManagerDelegate {
   open func stopMonitoringSignificantLocationChanges() { (isUpdatingRoughly, roughPlace) = (false, nil) }
   open func startMonitoringVisits() {}
   open func stopMonitoringVisits() {}
-  open func startMonitoring(for region: CLRegion) { monitoredRegions.insert(region); tell { $0.locationManager($1, didStartMonitoringFor: region) } }
-  open func stopMonitoring(for region: CLRegion) { monitoredRegions.remove(region) }
-  open func requestState(for region: CLRegion) {
+  /*@objc(startMonitoringForRegion:)*/ open func startMonitoring(for region: CLRegion) { monitoredRegions.insert(region); tell { $0.locationManager($1, didStartMonitoringFor: region) } }
+  /*@objc(stopMonitoringForRegion:)*/ open func stopMonitoring(for region: CLRegion) { monitoredRegions.remove(region) }
+  /*@objc(requestStateForRegion:)*/ open func requestState(for region: CLRegion) {
     let state: CLRegionState = Device.coordinate.flatMap { here in (region as? CLCircularRegion).map { $0.contains(here) ? .inside : .outside } } ?? .unknown
     tell { $0.locationManager($1, didDetermineState: state, for: region) }
   }
-  open func startRangingBeacons(in region: CLBeaconRegion) {}
-  open func stopRangingBeacons(in region: CLBeaconRegion) {}
-  open func startRangingBeacons(satisfying constraint: CLBeaconIdentityConstraint) {}
-  open func stopRangingBeacons(satisfying constraint: CLBeaconIdentityConstraint) {}
+  /*@objc(startRangingBeaconsInRegion:)*/ open func startRangingBeacons(in region: CLBeaconRegion) {}
+  /*@objc(stopRangingBeaconsInRegion:)*/ open func stopRangingBeacons(in region: CLBeaconRegion) {}
+  /*@objc(startRangingBeaconsSatisfyingConstraint:)*/ open func startRangingBeacons(satisfying constraint: CLBeaconIdentityConstraint) {}
+  /*@objc(stopRangingBeaconsSatisfyingConstraint:)*/ open func stopRangingBeacons(satisfying constraint: CLBeaconIdentityConstraint) {}
 }
 
 public struct CLLocationUpdate: Sendable {

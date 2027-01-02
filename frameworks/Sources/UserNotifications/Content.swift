@@ -37,8 +37,8 @@ public struct UNNotificationSoundName: RawRepresentable, Hashable, Sendable { pu
   let name: String?
   init(_ name: String?) { self.name = name }
   public convenience init(named name: UNNotificationSoundName) { self.init(name.rawValue) }
-  open class var `default`: UNNotificationSound { UNNotificationSound(nil) }
-  open class var defaultCritical: UNNotificationSound { UNNotificationSound(nil) }
+  /*@objc(defaultSound)*/ open class var `default`: UNNotificationSound { UNNotificationSound(nil) }
+  /*@objc(defaultCriticalSound)*/ open class var defaultCritical: UNNotificationSound { UNNotificationSound(nil) }
   open class func criticalSoundNamed(_ name: UNNotificationSoundName, withAudioVolume volume: Float = 1) -> UNNotificationSound { UNNotificationSound(name.rawValue) }
   open override func isEqual(_ object: Any?) -> Bool { (object as? UNNotificationSound)?.name == name }
   open override var hash: Int { name.hashValue }

@@ -1,4 +1,5 @@
 // Objective-C code makes these objects with class methods, which Swift has as initializers.
+import CoreLocation
 import Foundation
 
 extension UNNotificationRequest {
@@ -50,5 +51,37 @@ extension UNNotificationCategory {
   @objc(categoryWithIdentifier:actions:intentIdentifiers:hiddenPreviewsBodyPlaceholder:options:)
   public class func _category(_ identifier: String, actions: [UNNotificationAction], intents: [String], hidden: String, options: UNNotificationCategoryOptions) -> UNNotificationCategory {
     UNNotificationCategory(identifier: identifier, actions: actions, intentIdentifiers: intents, hiddenPreviewsBodyPlaceholder: hidden, options: options)
+  }
+}
+extension UNLocationNotificationTrigger {
+  @objc(triggerWithRegion:repeats:) public class func _trigger(_ region: CLRegion, repeats: Bool) -> UNLocationNotificationTrigger { UNLocationNotificationTrigger(region: region, repeats: repeats) }
+}
+
+// Swift's delegate has async methods too, which a protocol of Objective-C can't have next to those with a completion handler. So code in Objective-C gets
+// a protocol of its own, in UserNotifications.more.h, and a stand-in passes the calls on.
+@objc private protocol DelegateCalls {
+  @objc(userNotificationCenter:willPresentNotification:withCompletionHandler:) optional func present(_ center: UNUserNotificationCenter, _ notification: UNNotification, _ done: @escaping (UNNotificationPresentationOptions) -> Void)
+  @objc(userNotificationCenter:didReceiveNotificationResponse:withCompletionHandler:) optional func receive(_ center: UNUserNotificationCenter, _ response: UNNotificationResponse, _ done: @escaping () -> Void)
+  @objc(userNotificationCenter:openSettingsForNotification:) optional func settings(_ center: UNUserNotificationCenter, _ notification: UNNotification?)
+}
+private final class StandIn: NSObject, UNUserNotificationCenterDelegate {
+  weak var object: AnyObject?
+  private var calls: (any DelegateCalls)? { object.map { unsafeBitCast($0, to: (any DelegateCalls).self) } }
+  init(_ object: AnyObject) { self.object = object }
+  func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler done: @escaping @Sendable (UNNotificationPresentationOptions) -> Void) {
+    if calls?.present?(center, notification, done) == nil { done([]) }
+  }
+  func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler done: @escaping @Sendable () -> Void) {
+    if calls?.receive?(center, response, done) == nil { done() }
+  }
+  func userNotificationCenter(_ center: UNUserNotificationCenter, openSettingsFor notification: UNNotification?) { calls?.settings?(center, notification) }
+}
+private nonisolated(unsafe) var standIn: StandIn?
+public extension UNUserNotificationCenter {
+  @objc(delegate) var _delegate: AnyObject? {
+    get { (delegate as? StandIn)?.object ?? delegate }
+    set {
+      if let swift = newValue as? any UNUserNotificationCenterDelegate { standIn = nil; delegate = swift } else { standIn = newValue.map(StandIn.init); delegate = standIn }
+    }
   }
 }

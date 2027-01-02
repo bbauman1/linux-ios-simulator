@@ -1,5 +1,6 @@
 // MapKit from Objective-C, as older map apps use it: regions, markers, shapes, pictures, and classes that build on MapKit's own.
 #import <MapKit/MapKit.h>
+#import <UserNotifications/UserNotifications.h>
 
 static int failed;
 static void check(BOOL ok, NSString *what) { if (!ok) { failed = 1; printf("FAIL %s\n", what.UTF8String); } }
@@ -50,6 +51,31 @@ static BOOL near(double a, double b) { return fabs(a - b) < 1e-6 * MAX(1, fabs(b
 @implementation Ring
 - (void)applyStrokePropertiesToContext:(CGContextRef)context atZoomScale:(MKZoomScale)scale { [super applyStrokePropertiesToContext:context atZoomScale:scale]; CGContextSetLineWidth(context, 4 / scale); }
 @end
+
+@interface Tracker : NSObject <CLLocationManagerDelegate, UNUserNotificationCenterDelegate>
+@property(nonatomic) NSMutableString *heard;
+@end
+@implementation Tracker
+- (void)locationManager:(CLLocationManager *)manager didChangeAuthorizationStatus:(CLAuthorizationStatus)status { if (status == kCLAuthorizationStatusAuthorizedWhenInUse || status == kCLAuthorizationStatusAuthorizedAlways) [self.heard appendString:@"allowed "]; }
+- (void)locationManager:(CLLocationManager *)manager didUpdateLocations:(NSArray<CLLocation *> *)locations { [self.heard appendFormat:@"at %.0f ", locations.lastObject.coordinate.latitude]; }
+- (void)locationManager:(CLLocationManager *)manager didEnterRegion:(CLRegion *)region { [self.heard appendFormat:@"in %@ ", region.identifier]; }
+- (void)locationManager:(CLLocationManager *)manager didExitRegion:(CLRegion *)region { [self.heard appendFormat:@"left %@ ", region.identifier]; }
+- (void)locationManager:(CLLocationManager *)manager didDetermineState:(CLRegionState)state forRegion:(CLRegion *)region { [self.heard appendFormat:@"state %d ", (int)state]; }
+- (void)userNotificationCenter:(UNUserNotificationCenter *)center willPresentNotification:(UNNotification *)notification withCompletionHandler:(void (^)(UNNotificationPresentationOptions))done { [self.heard appendFormat:@"note %@ ", notification.request.content.title]; done(UNNotificationPresentationOptionBanner); }
+@end
+@interface Before : NSObject <CLLocationManagerDelegate>   // the way of iOS 5
+@property(nonatomic) double latitude;
+@end
+@implementation Before
+- (void)locationManager:(CLLocationManager *)manager didUpdateToLocation:(CLLocation *)new fromLocation:(CLLocation *)old { self.latitude = new.coordinate.latitude; }
+@end
+@interface Server : MKTileOverlay
+@property(nonatomic, copy) NSString *address;
+@end
+@implementation Server
+- (instancetype)initWithAddress:(NSString *)address { if ((self = [self init])) { self.address = address; self.maximumZ = 12; } return self; }
+@end
+void tapsim_set_location(double latitude, double longitude);
 
 @interface TownMap : MKMapView
 @property(nonatomic) int moves;
@@ -160,6 +186,22 @@ int main(void) {
     spin(^BOOL { return answered; }); check(answered && !look.searching, @"search");
     MKDistanceFormatter *format = [MKDistanceFormatter new]; format.units = MKDistanceFormatterUnitsMetric; format.unitStyle = MKDistanceFormatterUnitStyleAbbreviated; check([[format stringFromDistance:5000] isEqual:@"5 km"], @"distances as text");
     MKPointOfInterestFilter *filter = [[MKPointOfInterestFilter alloc] initIncludingCategories:@[MKPointOfInterestCategoryCafe]]; check([filter includesCategory:MKPointOfInterestCategoryCafe] && [filter excludesCategory:MKPointOfInterestCategoryATM], @"filter");
+    check([[Server alloc] initWithAddress:@"a"].maximumZ == 12, @"a tile overlay without a template");
+    check([[MKPinAnnotationView alloc] initWithAnnotation:nil reuseIdentifier:nil].image.size.height > 20, @"a pin has a picture");
+
+    Tracker *tracker = [Tracker new]; tracker.heard = [NSMutableString string]; Before *before = [Before new]; CLLocationManager *manager = [CLLocationManager new], *older = [CLLocationManager new];
+    manager.delegate = tracker; older.delegate = before; [manager requestAlwaysAuthorization]; [manager startUpdatingLocation]; [older startUpdatingLocation];
+    CLCircularRegion *town = [[CLCircularRegion alloc] initWithCenter:lyon radius:500 identifier:@"town"]; check([CLLocationManager isMonitoringAvailableForClass:[CLCircularRegion class]], @"places to watch");
+    [manager startMonitoringForRegion:town]; tapsim_set_location(lyon.latitude, lyon.longitude); [manager requestStateForRegion:town]; tapsim_set_location(paris.latitude, paris.longitude);
+    spin(^BOOL { return [tracker.heard hasSuffix:@"left town "]; });
+    for (NSString *word in @[@"allowed ", @"at 46 ", @"in town ", @"state 1 ", @"at 49 ", @"left town "]) check([tracker.heard containsString:word], [NSString stringWithFormat:@"%@in: %@", word, tracker.heard]);
+    check(near(before.latitude, paris.latitude), @"a delegate of old"); [manager stopMonitoringForRegion:town]; check(manager.monitoredRegions.count == 0, @"stopped");
+    check([kCLErrorDomain isEqual:@"kCLErrorDomain"] && kCLErrorDenied == 1 && kCLErrorGeocodeCanceled == 10, @"errors of places");
+
+    UNUserNotificationCenter *center = UNUserNotificationCenter.currentNotificationCenter; center.delegate = tracker; check(center.delegate == tracker, @"the delegate for notifications");
+    UNMutableNotificationContent *content = [UNMutableNotificationContent new]; content.title = @"Hello"; content.sound = UNNotificationSound.defaultSound;
+    [center requestAuthorizationWithOptions:UNAuthorizationOptionAlert completionHandler:^(BOOL granted, NSError *error) { [center addNotificationRequest:[UNNotificationRequest requestWithIdentifier:@"a" content:content trigger:nil] withCompletionHandler:nil]; }];
+    spin(^BOOL { return [tracker.heard containsString:@"note Hello"]; }); check([tracker.heard containsString:@"note Hello"], @"a notification while the app is open");
     if (!failed) puts("ok MapKit from Objective-C");
   }
   return failed;
