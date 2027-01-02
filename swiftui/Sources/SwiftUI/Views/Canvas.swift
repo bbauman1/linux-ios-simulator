@@ -308,6 +308,8 @@ public struct GraphicsContext {
     private func draw(_ own: Path, _ shading: Shading, _ drawing: ShapeDrawing) {
         let path = mapped(own)
         if let color = shading.color(in: environment) { add(.shape(path, .color(color), drawing), frame: bounds); return }
+        var drawing = drawing
+        drawing.blendsNumbers = true
         let pen = drawing.stroke.map { $0.lineWidth / max(scale, 1e-6) / 2 } ?? 0, shape = own.boundingRect.insetBy(dx: -pen, dy: -pen)
         if shape.width > 0, shape.height > 0, shape.width.isFinite, shape.height.isFinite, let paint = stretched(shading, for: shape) {
             if drawing.stroke == nil {
@@ -317,7 +319,7 @@ public struct GraphicsContext {
                 let room = drawing.stroke!.lineWidth * max(drawing.stroke!.miterLimit, 1.5), reach = unmap(path.boundingRect.insetBy(dx: -room, dy: -room).intersection(bounds.insetBy(dx: -1, dy: -1)))
                 var colors = self
                 colors.clips.append(.mask([RenderNode(id: 0, frame: bounds, content: .shape(path, Self.solid, drawing))]))
-                colors.addMapped([RenderNode(id: 0, frame: reach, content: .shape(Path(CGRect(origin: .zero, size: reach.size)), paint.moved(from: shape, to: reach), .init()))])
+                colors.addMapped([RenderNode(id: 0, frame: reach, content: .shape(Path(CGRect(origin: .zero, size: reach.size)), paint.moved(from: shape, to: reach), ShapeDrawing(blendsNumbers: true)))])
             }
             return
         }
