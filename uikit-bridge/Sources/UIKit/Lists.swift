@@ -126,6 +126,8 @@ extension AttributeScopes {
         public let backgroundColor: BackgroundColorAttribute
         public let kern: KernAttribute
         public let underlineStyle: UnderlineStyleAttribute
+        public let underlineColor: UnderlineColorAttribute
+        public let strikethroughColor: StrikethroughColorAttribute
         public let strikethroughStyle: StrikethroughStyleAttribute
         public let baselineOffset: BaselineOffsetAttribute
         public let paragraphStyle: ParagraphStyleAttribute
@@ -135,6 +137,8 @@ extension AttributeScopes {
         public enum BackgroundColorAttribute: AttributedStringKey { public typealias Value = UIColor; public static let name = NSAttributedString.Key.backgroundColor.rawValue }
         public enum KernAttribute: AttributedStringKey { public typealias Value = CGFloat; public static let name = NSAttributedString.Key.kern.rawValue }
         public enum UnderlineStyleAttribute: AttributedStringKey { public typealias Value = NSUnderlineStyle; public static let name = NSAttributedString.Key.underlineStyle.rawValue }
+        public enum UnderlineColorAttribute: AttributedStringKey { public typealias Value = UIColor; public static let name = NSAttributedString.Key.underlineColor.rawValue }
+        public enum StrikethroughColorAttribute: AttributedStringKey { public typealias Value = UIColor; public static let name = NSAttributedString.Key.strikethroughColor.rawValue }
         public enum StrikethroughStyleAttribute: AttributedStringKey { public typealias Value = NSUnderlineStyle; public static let name = NSAttributedString.Key.strikethroughStyle.rawValue }
         public enum BaselineOffsetAttribute: AttributedStringKey { public typealias Value = CGFloat; public static let name = NSAttributedString.Key.baselineOffset.rawValue }
         public enum ParagraphStyleAttribute: AttributedStringKey { public typealias Value = NSParagraphStyle; public static let name = NSAttributedString.Key.paragraphStyle.rawValue }
@@ -153,6 +157,8 @@ func _dictionary(_ c: AttributeContainer) -> [NSAttributedString.Key: Any] {
     d[.backgroundColor] = c[_U.BackgroundColorAttribute.self]
     d[.kern] = c[_U.KernAttribute.self]
     d[.underlineStyle] = c[_U.UnderlineStyleAttribute.self]?.rawValue
+    d[.underlineColor] = c[_U.UnderlineColorAttribute.self]
+    d[.strikethroughColor] = c[_U.StrikethroughColorAttribute.self]
     d[.strikethroughStyle] = c[_U.StrikethroughStyleAttribute.self]?.rawValue
     d[.baselineOffset] = c[_U.BaselineOffsetAttribute.self]
     d[.paragraphStyle] = c[_U.ParagraphStyleAttribute.self]
@@ -169,6 +175,8 @@ func _container(_ d: [NSAttributedString.Key: Any]) -> AttributeContainer {
     c[_U.BackgroundColorAttribute.self] = d[.backgroundColor] as? UIColor
     c[_U.KernAttribute.self] = number(.kern)
     c[_U.UnderlineStyleAttribute.self] = style(.underlineStyle)
+    c[_U.UnderlineColorAttribute.self] = d[.underlineColor] as? UIColor
+    c[_U.StrikethroughColorAttribute.self] = d[.strikethroughColor] as? UIColor
     c[_U.StrikethroughStyleAttribute.self] = style(.strikethroughStyle)
     c[_U.BaselineOffsetAttribute.self] = number(.baselineOffset)
     c[_U.ParagraphStyleAttribute.self] = d[.paragraphStyle] as? NSParagraphStyle
