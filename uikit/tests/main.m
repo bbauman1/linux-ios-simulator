@@ -3728,6 +3728,27 @@ static void TestParts(void) {
   if (_turns++ < 3) _item.rightBarButtonItems = @[ [[UIBarButtonItem alloc] initWithTitle:[NSString stringWithFormat:@"Turn %d", _turns] style:UIBarButtonItemStylePlain target:nil action:nil] ];
 }
 @end
+// The main window of an app from before storyboards, and a helper object
+@interface PlainHelper : NSObject
+@property(nonatomic) BOOL decoded;
+@property(nonatomic, strong) UIWindow *window;
+@end
+@implementation PlainHelper
+// As with libraries that give every class this
+- (instancetype)initWithCoder:(NSCoder *)c { if ((self = [super init])) _decoded = YES; return self; }
+@end
+static void TestWindowsInNibs(void) {
+  NSDictionary *frame = @{@"frame" : @{@"rect" : @[ @0, @0, @320, @480 ]}};
+  NSArray *nodes = @[ @{@"class" : @"NSObject", @"customClass" : @"PlainHelper", @"id" : @"a", @"outlets" : @[ @{@"property" : @"window", @"destination" : @"b"} ]},
+                      @{@"class" : @"UIWindow", @"id" : @"b", @"create" : @{@"resizesToFullScreen" : @1}, @"properties" : frame}, @{@"class" : @"UIWindow", @"id" : @"c", @"properties" : frame} ];
+  NSArray *made = [[UINib nibWithData:[NSJSONSerialization dataWithJSONObject:@{@"objects" : nodes} options:0 error:NULL] bundle:nil] instantiateWithOwner:nil options:nil];
+  CHECK(made.count == 3);
+  if (made.count != 3) return;
+  PlainHelper *helper = made[0];
+  CHECK(!helper.decoded && helper.window == made[1]);
+  CHECK(CGRectEqualToRect([made[1] frame], UIScreen.mainScreen.bounds), "%g", [made[1] frame].size.height);
+  CHECK([made[2] frame].size.height == 480);
+}
 // What Interface Builder calls attributed text
 static void TestStyledTextInNibs(void) {
   NSDictionary *text = @{@"attributedString" : @[
@@ -3940,6 +3961,7 @@ static void TestLinks(void) {
   TestParts();
     TestBarThatChangesInLayout();
   TestStyledTextInNibs();
+  TestWindowsInNibs();
   TestChatFeedback(); TestLooseWindows(); TestEarlyBarLook();
     TestRefilling();
     TestBackTitles();

@@ -1,3 +1,4 @@
+#import <objc/runtime.h>
 #import "UIKitPrivate.h"
 NSString *const UIApplicationStateRestorationBundleVersionKey = @"UIApplicationStateRestorationBundleVersion", *const UIApplicationStateRestorationUserInterfaceIdiomKey = @"UIApplicationStateRestorationUserInterfaceIdiom",
   *const UIApplicationStateRestorationTimestampKey = @"UIApplicationStateRestorationTimestamp", *const UIApplicationStateRestorationSystemVersionKey = @"UIApplicationStateRestorationSystemVersion",
@@ -7,6 +8,8 @@ NSString *const UIApplicationStateRestorationBundleVersionKey = @"UIApplicationS
 - (void)decodeRestorableStateWithCoder:(NSCoder *)c {}
 @end
 @implementation UIViewController (UIStateRestoration)
+- (Class<UIViewControllerRestoration>)restorationClass { return objc_getAssociatedObject(self, @selector(restorationClass)); }
+- (void)setRestorationClass:(Class<UIViewControllerRestoration>)c { objc_setAssociatedObject(self, @selector(restorationClass), c, OBJC_ASSOCIATION_ASSIGN); }
 - (void)encodeRestorableStateWithCoder:(NSCoder *)c {}
 - (void)decodeRestorableStateWithCoder:(NSCoder *)c {}
 - (void)applicationFinishedRestoringState {}

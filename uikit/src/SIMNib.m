@@ -331,7 +331,8 @@ static NSAttributedString *Styled(SIMNibContext *nib, NSArray *fragments) {
   coder.node = node;
   id object = creator ? creator(coder) : nil;
   if (!object) {
-    if ([c instancesRespondToSelector:@selector(initWithCoder:)]) {
+    // A plain object gets init, also when a category gives every class an initWithCoder:.
+    if (![name isEqual:@"NSObject"] && [c instancesRespondToSelector:@selector(initWithCoder:)]) {
       object = [(id<NSCoding>)[c alloc] initWithCoder:coder];
     } else {
       object = [c new];

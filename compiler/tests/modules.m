@@ -2,6 +2,7 @@
 #include <sys/mount.h>
 @import Foundation;
 #import <Foundation/Foundation.h>
+#import <objc/runtime.h>
 
 #if !TARGET_OS_IPHONE || !TARGET_OS_SIMULATOR
 #error This should look like the iOS simulator
@@ -35,6 +36,8 @@ static const char *Files(void) {
 }
 /// Names that older apps and libraries use. Returns what is wrong.
 static const char *Names(void) {
+  static char key; id nothing = nil;
+  if (objc_getAssociatedObject(nothing, &key)) return "something associated with nil";
   if (NSFoundationVersionNumber <= NSFoundationVersionNumber_iOS_7_1) return "Foundation's version";
   NSOperationQueue *queue = [NSOperationQueue new]; queue.qualityOfService = NSOperationQualityOfServiceUtility;
   if (queue.qualityOfService != NSQualityOfServiceUtility) return "quality of service";

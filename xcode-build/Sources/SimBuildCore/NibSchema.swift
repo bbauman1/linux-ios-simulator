@@ -132,6 +132,8 @@ enum NibSchema {
             "horizontalHuggingPriority": .handled, "verticalHuggingPriority": .handled,
             "horizontalCompressionResistancePriority": .handled, "verticalCompressionResistancePriority": .handled,
         ]) { $1 }),
+        // In the files of apps from before storyboards
+        "window": Element(className: "UIWindow", parent: "view", rules: ["resizesToFullScreen": .create("resizesToFullScreen", ["NO": 0, "YES": 1]), "visibleAtLaunch": .ignore]),
         "containerView": Element(className: "UIView", parent: "view"),
         "tableViewCellContentView": Element(className: "UIView", parent: "view", rules: ["tableViewCell": .ignore]),
         "collectionViewCellContentView": Element(className: "UIView", parent: "view"),
@@ -298,7 +300,7 @@ enum NibSchema {
             "definesPresentationContext", "providesPresentationContextTransitionStyle", "hidesBottomBarWhenPushed",
             "extendedLayoutIncludesOpaqueBars", "automaticallyAdjustsScrollViewInsets"
         ).merging([
-            "title": .localized("title"), "storyboardIdentifier": .handled,
+            "title": .localized("title"), "storyboardIdentifier": .handled, "nibName": .handled,
             "modalPresentationStyle": .choice("modalPresentationStyle", presentationStyles),
             "modalTransitionStyle": .choice("modalTransitionStyle", transitionStyles),
         ]) { $1 }),

@@ -28,7 +28,10 @@ public final class NibCompiler {
 
     /// The compiled document, or nil if it is not for iOS.
     public static func compile(_ path: String, moduleName: String) throws -> (output: NibValue?, warnings: [Diagnostic]) {
-        guard let document = XMLTree.read(path), document.name == "document" else {
+        var found = XMLTree.read(path)
+        let old = found.flatMap(OldXib.read)
+        if let old { found = old.document }
+        guard let document = found, document.name == "document" else {
             throw SimBuildError("\(path): error: not a storyboard or XIB that this can read")
         }
         replaceInsets(in: document, width: 0, height: 0)
@@ -37,6 +40,7 @@ public final class NibCompiler {
             compiler.warn("skipped, because it is not for iOS")
             return (nil, compiler.warnings)
         }
+        old?.warnings.forEach(compiler.warn)
         let isStoryboard = document.child("scenes") != nil || document.attributes["type"]?.contains("Storyboard") == true
         return (isStoryboard ? compiler.storyboard(document) : compiler.nib(document), compiler.warnings)
     }
@@ -166,7 +170,7 @@ public final class NibCompiler {
             case "state":
                 let state = NibSchema.states[key ?? "normal"] ?? 0
                 result["states", default: .array([])].append(buttonState(child, state: state, id: id))
-            case "items", "toolbarItems", "leftBarButtonItems", "rightBarButtonItems":
+            case "items", "viewControllers", "toolbarItems", "leftBarButtonItems", "rightBarButtonItems":
                 properties[child.name] = .array(child.children.map { .object(["object": object($0)]) })
             case "gestureRecognizers", "keyCommands", "animations", "designables", "inferredMetricsTieBreakers": break
             case "textInputTraits":
@@ -216,6 +220,8 @@ public final class NibCompiler {
             properties["estimatedItemSize"] = .string("automatic")
         }
         if kind == "activityIndicatorView", properties["hidesWhenStopped"] == nil { properties["hidesWhenStopped"] = .bool(false) }
+        // A controller in a XIB whose view is in another one
+        if let name = element.attributes["nibName"], NibSchema.isKind(kind, of: "viewController") { create["nibName"] = .string(name) }
         if let spacing = element.attributes["pageSpacing"].flatMap(Double.init) { create["pageSpacing"] = .number(spacing) }
         if let name = element.attributes["reuseIdentifier"] { result["reuseIdentifier"] = .string(name) }
         if kind == "tableViewCell", let height = element.attributes["rowHeight"].flatMap(Double.init), height > 0 {

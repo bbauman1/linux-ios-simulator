@@ -1168,6 +1168,8 @@ public final class Planner {
         arguments.append("-O" + (level.isEmpty ? "s" : level))
         let standard = settings.string(isCxx ? "CLANG_CXX_LANGUAGE_STANDARD" : "GCC_C_LANGUAGE_STANDARD")
         if !standard.isEmpty, standard != "compiler-default" { arguments.append("-std=" + standard) }
+        // In strict C, Linux's headers leave out what isn't in that standard, such as strndup. Apple's don't.
+        if standard.hasPrefix("c") && standard != "compiler-default" { arguments.append("-D_DEFAULT_SOURCE") }
         if isObjC {
             if !host { arguments += Self.platformMacros }
             arguments += toolchain.objcFlags

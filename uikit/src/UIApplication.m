@@ -1,4 +1,5 @@
 #import "UIKitPrivate.h"
+#import "SIMNib.h"
 #import "SIMHostPrivate.h"
 #include <dlfcn.h>
 #include <pthread.h>
@@ -99,6 +100,11 @@ NSNotificationName const UIWindowDidResignKeyNotification = @"UIWindowDidResignK
 }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) [self simBeginInScene:UIApplication.sharedApplication.simOwnScene];
+  return self;
+}
+// Apps from before storyboards drew their window for the first iPhone's screen, and asked for all of the screen.
+- (instancetype)initWithCoder:(NSCoder *)c {
+  if ((self = [super initWithCoder:c]) && [SIMNibCreationValue(c, @"resizesToFullScreen") integerValue]) self.frame = SIMWindowBounds();
   return self;
 }
 // Doesn't go through initWithFrame:, which a subclass written in Swift with an initializer of its own doesn't have.
