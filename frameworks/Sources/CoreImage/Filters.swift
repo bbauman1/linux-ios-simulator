@@ -1,3 +1,4 @@
+import FoundationAdditions
 import Foundation
 import Synchronization
 
@@ -88,7 +89,7 @@ open class CIFilter: NSObject, NSCopying, @unchecked Sendable {
 }
 
 #if !SIM_OBJC_RUNTIME
-extension CIFilter {
+extension CIFilter: _KeyValueReadable {
   /// `value(forKeyPath:)` is NSObject's, and for apps UIKit's.
   public func setValue(_ value: Any?, forKeyPath path: String) { setValue(value, forKey: path) }
 }
