@@ -90,19 +90,19 @@ NSNotificationName const UIWindowDidResignKeyNotification = @"UIWindowDidResignK
 - (instancetype)init { return [self initWithFrame:SIMWindowBounds()]; }
 /// Not public, but apps ask for it. Nothing here keeps a window from turning.
 - (BOOL)isInterfaceAutorotationDisabled { return NO; }
-- (void)simStartIn:(UIWindowScene *)scene {
+- (void)simBeginInScene:(UIWindowScene *)s {
   _screen = UIScreen.mainScreen;
   [super setHidden:YES];  // until shown
   [self simSetWindow:self];
-  if (scene) self.windowScene = scene;
+  if (s) self.windowScene = s;
 }
 - (instancetype)initWithFrame:(CGRect)f {
-  if ((self = [super initWithFrame:f])) [self simStartIn:UIApplication.sharedApplication.simOwnScene];
+  if ((self = [super initWithFrame:f])) [self simBeginInScene:UIApplication.sharedApplication.simOwnScene];
   return self;
 }
+// Doesn't go through initWithFrame:, which a subclass written in Swift with an initializer of its own doesn't have.
 - (instancetype)initWithWindowScene:(UIWindowScene *)s {
-  // Not through initWithFrame:, which a subclass may forbid
-  if ((self = [super initWithFrame:SIMWindowBounds()])) [self simStartIn:s];
+  if ((self = [super initWithFrame:SIMWindowBounds()])) [self simBeginInScene:s];
   return self;
 }
 - (void)simSetWindow:(UIWindow *)w { if (w) [super simSetWindow:w]; }

@@ -12,6 +12,7 @@ public struct StandIn {
     public var headers: String?
     private var headerPlace = "include"
     public var hasSwift = false
+    private var needsKernel = false
     /// The Objective-C classes in the headers, each with the class it builds on
     private var superclasses: [String: String] = [:]
     private var demands = HeaderDemands()
@@ -54,6 +55,59 @@ public struct StandIn {
         if files.isEmpty { return nil }
     }
 
+    /// For a package whose source is there, but works only with Apple's kernel: the same from the headers that it shows.
+    init?(module: String, publicHeaders folder: String) {
+        self.module = module; headers = folder; needsKernel = true
+        files["include/\(module)-Kernel.h"] = Self.kernelNames
+        addObjectiveC(from: folder, importing: Files.walk(folder, skip: { _ in false }).filter { $0.hasSuffix(".h") && readable(folder.appending(path: $0)) }.map { "\"\($0)\"" })
+        if files.count == 1 { files["\(module)-empty.m"] = "" }
+    }
+    /// Whether a header, and those beside it that it includes, can be read without what only Apple's kernel and linker have.
+    private func readable(_ header: String, seen: Set<String> = []) -> Bool {
+        guard needsKernel, let text = readText(header) else { return true }
+        return !text.contains("Dl_info") && text.matches(of: #/(?m)^\s*#\s*(?:include|import)\s*[<"]([^>"\n]+)[>"]/#).allSatisfy { found in
+            let name = String(found.1), beside = header.deletingLastPathComponent.appending(path: name)
+            if name.hasPrefix("mach-o/") || name.hasPrefix("SystemConfiguration/") || name == "sys/sysctl.h" { return false }
+            return seen.contains(name) || !Files.exists(beside) || readable(beside, seen: seen.union([name]))
+        }
+    }
+    /// A header's text as it is copied
+    private func adapted(_ original: String) -> String {
+        let text = MetalNames.removed(from: original)
+        guard needsKernel else { return text }
+        // Threads are numbers on Linux, and can't be nil.
+        return text.replacing(#/\bpthread_t\s+(?:_Nonnull|_Nullable)\b/#, with: "pthread_t")
+            .replacing(#/(?m)^\s*#\s*(?:include|import)\s*<(?:(?:mach|CoreFoundation)/[^>\n]+|sys/syslimits\.h)>/#, with: "#include \"\(module)-Kernel.h\"")
+    }
+    /// The names of Mach's threads and ports, for functions that nobody calls
+    private static let kernelNames = """
+        #pragma once
+        #include <limits.h>
+        #include <stdbool.h>
+        #include <stdint.h>
+        #include <sys/types.h>
+        #include <sys/ucontext.h>
+        #ifdef __OBJC__
+        #import <Foundation/Foundation.h>
+        #endif
+        typedef int kern_return_t;
+        typedef unsigned int mach_port_t, task_t, thread_t, thread_act_t, natural_t, mach_msg_type_number_t;
+        typedef natural_t *thread_state_t;
+        typedef thread_act_t *thread_act_array_t;
+        typedef int thread_state_flavor_t, exception_type_t, cpu_type_t, cpu_subtype_t;
+        #ifndef CF_ENUM
+        #define CF_ENUM(...) NS_ENUM(__VA_ARGS__)
+        #endif
+        #ifndef CF_OPTIONS
+        #define CF_OPTIONS(...) NS_OPTIONS(__VA_ARGS__)
+        #endif
+        #ifndef _STRUCT_MCONTEXT
+        #define _STRUCT_MCONTEXT mcontext_t
+        #define _STRUCT_MCONTEXT64 mcontext_t
+        #endif
+
+        """
+
     static func slice(of xcframework: String) -> String? {
         let slices = ((try? FileManager.default.contentsOfDirectory(atPath: xcframework)) ?? []).filter { $0.hasPrefix("ios-") && !$0.contains("maccatalyst") }.sorted()
         return (slices.first { $0.hasSuffix("simulator") } ?? slices.first).map { xcframework.appending(path: $0) }
@@ -63,14 +117,13 @@ public struct StandIn {
         return words.firstIndex(of: "module").flatMap { $0 + 1 < words.count ? String(words[$0 + 1]) : nil }
     }
 
-    /// Classes, constants, and functions, which all do nothing
+    /// Classes whose methods do nothing (see `HeaderMethods`), constants, and functions that do nothing
     private mutating func addObjectiveC(from folder: String, importing: [String]) {
-        var classes: [String] = [], constants: [String] = [], others: [String: String] = [:], methods: [String: [String: String]] = [:], all = ""
+        var classes: [String] = [], constants: [String] = [], others: [String: String] = [:], all = "", methods = HeaderMethods()
         for file in Files.walk(folder, skip: { _ in false }) where ["h", "hh", "hpp"].contains(file.pathExtension) && !file.hasSuffix("-Swift.h") {
-            let text = readText(folder.appending(path: file)) ?? "", found = Self.objectiveC(in: MetalNames.removed(from: text))
-            metal += MetalNames.functions(in: text); all += text + "\n"
+            let text = readText(folder.appending(path: file)) ?? "", plain = adapted(text), found = Self.objectiveC(in: plain)
+            metal += MetalNames.functions(in: text); all += text + "\n"; methods.read(Self.withoutNameMacros(plain))
             classes += found.classes; constants += found.constants
-            for (name, list) in Self.methods(in: MetalNames.removed(from: text)) { methods[name, default: [:]].merge(list) { a, _ in a } }
             others.merge(Self.definitions(in: MetalNames.removed(from: text))) { a, _ in a }
             superclasses.merge(found.superclasses) { a, _ in a }
         }
@@ -80,7 +133,9 @@ public struct StandIn {
         files["\(module)-ObjC.m"] = "#import <Foundation/Foundation.h>\n" + importing.map { "#import \($0)\n" }.joined()
             + "#pragma clang diagnostic ignored \"-Weverything\"\n"
             + Set(constants).sorted().map { "NSString *const \($0) = @\"\($0)\";\n" }.joined()
-            + Set(classes).sorted().map { name in "@implementation \(name)\n" + (methods[name] ?? [:]).sorted { $0.key < $1.key }.map { $0.value + "\n" }.joined() + "@end\n" }.joined()
+            // Some classes say that init can't be called.
+            + "@interface NSObject (StandIn\(module))\n- (id)_standInInit;\n@end\n@implementation NSObject (StandIn\(module))\n- (id)_standInInit { return [self init]; }\n@end\n"
+            + Set(classes).sorted().map { "@implementation \($0)\n\(methods.body(of: $0))@end\n" }.joined() + methods.categories(of: Set(classes))
             + others.sorted { $0.key < $1.key }.map { $0.value + "\n" }.joined()
     }
     static func objectiveC(in header: String) -> (classes: [String], constants: [String], superclasses: [String: String]) {
@@ -117,47 +172,10 @@ public struct StandIn {
         return text
     }
 
-    /// Methods for the classes in a header, by class and selector. An initializer makes the object, the others give back nothing.
-    static func methods(in header: String) -> [String: [String: String]] {
-        var found: [String: [String: String]] = [:]
-        for block in plain(header).matches(of: #/(?m)^[ \t]*(?:[A-Z_]+\s+)*@interface\s+(?:[A-Z][A-Z0-9_]*\s*\(\s*(\w+)\s*\)\s*(?=[:(])|(\w+))((?s:.*?))@end/#) {
-            let name = String(block.1 ?? block.2 ?? "")
-            for statement in block.3.split(separator: ";") {
-                guard let start = statement.firstMatch(of: #/(?m)^[ \t]*([-+])\s*\(/#), !statement.contains(#/UNAVAILABLE|unavailable/#) else { continue }
-                var rest = statement[statement.index(before: start.range.upperBound)...].drop { $0 != "(" }
-                func skipSpace() { rest = rest.drop { $0.isWhitespace } }
-                func word() -> String { skipSpace(); let name = rest.prefix { $0.isLetter || $0.isNumber || $0 == "_" }; rest = rest.dropFirst(name.count); return String(name) }
-                func type() -> String? {
-                    skipSpace(); guard rest.first == "(" else { return nil }
-                    var depth = 0
-                    for index in rest.indices {
-                        if rest[index] == "(" { depth += 1 } else if rest[index] == ")" { depth -= 1 }
-                        if depth == 0 { defer { rest = rest[rest.index(after: index)...] }; return String(rest[rest.startIndex...index]) }
-                    }
-                    return nil
-                }
-                guard let result = type() else { continue }
-                var selector = word(), signature = selector, isWhole = !selector.isEmpty
-                skipSpace()
-                while rest.first == ":" {
-                    rest = rest.dropFirst()
-                    guard let kind = type() else { isWhole = false; break }
-                    signature += ":\(kind)" + word(); selector += ":"
-                    skipSpace()
-                    let before = rest, next = word(); skipSpace()
-                    if rest.first == ":" { signature += " " + next; selector += next } else { rest = before }
-                }
-                // UIKit's own do for these.
-                guard isWhole, !["init", "initWithFrame:", "initWithCoder:", "dealloc"].contains(selector) else { continue }
-                if rest.first == "," { signature += ", ..." }
-                let isInstance = start.1 == "-", plain = result.dropFirst().dropLast().split { $0.isWhitespace }.joined(separator: " ")
-                let isItself = plain.contains("instancetype")
-                let body = isInstance && selector.hasPrefix("init") ? "return [self performSelector:NSSelectorFromString(@\"init\")];" : isItself && !isInstance ? "return [self performSelector:NSSelectorFromString(@\"new\")];"
-                    : isItself ? "return self;" : ["void", "oneway void"].contains(plain) ? "" : "return (\(plain.replacing(#/\b(nonnull|nullable|null_unspecified)\b ?/#, with: ""))){0};"
-                found[name, default: [:]][start.1 + selector] = "\(start.1) \(result)\(signature) { \(body) }"
-            }
-        }
-        return found
+    /// `@interface KIT_TYPE (Server) : KIT_TYPE(Base)` names classes through a macro. This writes the names themselves, everywhere.
+    static func withoutNameMacros(_ header: String) -> String {
+        let macros = Set(header.matches(of: #/@interface\s+([A-Z][A-Z0-9_]*)\s*\(\s*\w+\s*\)\s*:/#).map { String($0.1) })
+        return macros.isEmpty ? header : header.replacing(#/\b([A-Z][A-Z0-9_]*)\s*\(\s*(\w+)\s*\)/#) { macros.contains(String($0.1)) ? String($0.2) : String($0.0) }
     }
 
     /// C functions that give back zero, and constants that are zero, by name
@@ -193,8 +211,8 @@ public struct StandIn {
     func write(to folder: String) throws {
         if let headers {
             let copy = folder.appending(path: headerPlace)
-            for file in Files.walk(headers, skip: { _ in false }) where !file.hasSuffix("-Swift.h") && !file.hasSuffix(".modulemap") {
-                try Files.writeIfChanged(MetalNames.removed(from: readText(headers.appending(path: file)) ?? ""), to: copy.appending(path: file))
+            for file in Files.walk(headers, skip: { _ in false }) where !file.hasSuffix("-Swift.h") && !file.hasSuffix(".modulemap") && readable(headers.appending(path: file)) {
+                try Files.writeIfChanged(adapted(readText(headers.appending(path: file)) ?? ""), to: copy.appending(path: file))
             }
         }
         for (name, text) in files { try Files.writeIfChanged(text, to: folder.appending(path: name)) }
@@ -243,6 +261,11 @@ enum SwiftInterface {
             \((writer.output + extra).joined(separator: "\n"))
             struct _StandInError: Foundation.LocalizedError {
               var errorDescription: Swift.String? { "\(module) only exists as a finished library for Apple's machines, so it does nothing here." }
+            }
+            /// Objects that only an Objective-C protocol describes, and the types of such objects, are plain pointers. Nil is one that answers every message with nothing.
+            func _nothing<Value>(_ name: Swift.String = #function) -> Value {
+              guard Swift.MemoryLayout<Value>.size == Swift.MemoryLayout<Swift.Int>.size else { _standIn(name) }
+              return Swift.unsafeBitCast(0, to: Value.self)
             }
             @inline(never) func _standIn(_ name: Swift.String) -> Swift.Never {
               Swift.fatalError("\\(name) is not available: \(module) only exists as a finished library for Apple's machines.")
@@ -441,6 +464,8 @@ enum SwiftInterface {
             case "Foundation.Data", "Foundation.Date", "Foundation.UUID", "UIKit.UIView", "UIKit.UIImage", "UIKit.UIViewController": return type + "()"
             default: break
             }
+            // Protocols of Objective-C: see `_nothing`.
+            if hasHeaders, type.hasPrefix("any "), type.dropFirst(4).allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" || $0 == "." }) { return "_nothing()" }
             guard let kind = kinds[own(type)] else { return nil }
             if kind.keyword == "enum" { return kind.firstCase.map { "." + $0 } }
             if kind.takesRawValue, kind.parents.contains("Swift.OptionSet") { return type + "(rawValue: 0)" }

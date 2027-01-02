@@ -17,7 +17,7 @@ public func CFHostStartInfoResolution(_ host: CFHost, _ info: CFHostInfoType, _ 
   case .addresses:
     if let given = host.given { host.addresses = [given]; return true }
     var hints = addrinfo(), list: UnsafeMutablePointer<addrinfo>?
-    hints.ai_socktype = Int32(SOCK_STREAM.rawValue)
+    hints.ai_socktype = SOCK_STREAM
     let result = getaddrinfo(host.name ?? "", nil, &hints, &list)
     guard result == 0 else { return fail(result) }
     defer { freeaddrinfo(list) }

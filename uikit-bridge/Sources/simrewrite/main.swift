@@ -1484,6 +1484,33 @@ final class FontCasts: SyntaxVisitor {
         for i in e.indices.dropFirst().dropLast() { edits += fontCast(e, i, imports) ?? [] }
         return .visitChildren
     }
+    /// A struct that Swift gives an initializer, with a CTFont in it: a second initializer takes a UIFont too.
+    override func visit(_ n: StructDeclSyntax) -> SyntaxVisitorContinueKind {
+        var given: [String] = [], set: [String] = [], hasFont = false
+        for m in n.memberBlock.members {
+            if m.decl.is(InitializerDeclSyntax.self) || m.decl.is(IfConfigDeclSyntax.self) { return .visitChildren }
+            guard let v = m.decl.as(VariableDeclSyntax.self), !v.modifiers.contains(where: { ["static", "lazy"].contains($0.name.text) }) else { continue }
+            for b in v.bindings where b.accessorBlock == nil {
+                if v.bindingSpecifier.text == "let", b.initializer != nil { continue }
+                guard v.attributes.isEmpty, !v.modifiers.contains(where: { ["private", "fileprivate"].contains($0.name.text) && $0.detail == nil }), v.bindings.count == 1,
+                      let id = b.pattern.as(IdentifierPatternSyntax.self)?.identifier.text, let type = b.typeAnnotation?.type, !"\(type)".contains("->") else { return .visitChildren }
+                let t = type.trimmedDescription, isFont = t == "CTFont" && b.initializer == nil
+                hasFont = hasFont || isFont
+                given.append("\(id): \(isFont ? "any _CTFontConvertible" : t)\(b.initializer.map { " = " + $0.value.trimmedDescription } ?? (v.bindingSpecifier.text == "var" && t.hasSuffix("?") ? " = nil" : ""))")
+                set.append("self.\(id) = \(id)\(isFont ? "._ctFont" : "")")
+            }
+        }
+        var path = [n.name.text], at = n.parent
+        while let up = at {
+            if up.is(FunctionDeclSyntax.self) || up.is(IfConfigDeclSyntax.self) || up.is(AccessorDeclSyntax.self) { return .visitChildren }
+            if let outer = up.as(ExtensionDeclSyntax.self)?.extendedType.trimmedDescription ?? (up.asProtocol(DeclGroupSyntax.self) as? any NamedDeclSyntax)?.name.text { path.insert(outer, at: 0) }
+            at = up.parent
+        }
+        if hasFont { added += "extension \(path.joined(separator: ".")) { @_disfavoredOverload init(\(given.joined(separator: ", "))) { \(set.joined(separator: "; ")) } }\n" }
+        return .visitChildren
+    }
+    /// What goes after the end of the file
+    var added = ""
     override func visit(_ n: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
         if !isOverride(n.modifiers), argument(of: n.attributes, "objc") == nil { edits += bothFonts(n.name.text, n.signature, n.body) }
         return .visitChildren
@@ -1726,8 +1753,8 @@ if onlyCasts {
     for case let (f, copy)? in try spread(parsed, { (f, bytes, tree, _) -> (String, String)? in
         let v = FontCasts(tree)
         v.walk(tree)
-        if v.edits.isEmpty && !map.isEmpty { return nil }
-        try save(String(decoding: applying(v.edits, to: bytes), as: UTF8.self), copyName(f))
+        if v.edits.isEmpty && v.added.isEmpty && !map.isEmpty { return nil }
+        try save(String(decoding: applying(v.edits, to: bytes), as: UTF8.self) + (v.added.isEmpty ? "" : "\n" + v.added), copyName(f))
         return (f, output + "/" + copyName(f))
     }) { copies[f] = copy }
     if !map.isEmpty { try JSONEncoder().encode(copies).write(to: URL(fileURLWithPath: map)) }
