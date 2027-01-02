@@ -20,6 +20,13 @@ import Testing
         let beside = page.safeAreaInset(edge: .leading, spacing: 0) { Color.clear.frame(width: 60) }
         #expect(strips(host(beside).render()).map(\.width) == [60])
     }
+    /// As on a page above an app's own tab bar: the page ends before the safe area does.
+    @Test func aPageAboveSomethingElseDoesNotGoOnBelowIt() {
+        let page = NavigationStack { Color.red.backgroundExtensionEffect() }
+        #expect(strips(host(page).render()).contains { $0.maxY == 400 })
+        let above = VStack(spacing: 0) { page; Color.blue.frame(height: 40).padding(.bottom, 5) }, drawn = strips(host(above).render())
+        #expect(!drawn.contains { $0.maxY > 326 }, "\(drawn)")
+    }
     @Test func aBarAtTheSideTakesRoomFromTheContentAndIsPartOfItsSafeArea() {
         var content = CGRect.zero, bar = CGRect.zero
         let page = Color.red.backgroundExtensionEffect().onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { content = $0 }
