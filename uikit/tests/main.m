@@ -9913,6 +9913,16 @@ static void TestLayerKinds(NSString *dir) {
   wrap.string = @"Several centred lines in bold"; wrap.font = [UIFont boldSystemFontOfSize:1]; wrap.fontSize = 20; wrap.wrapped = YES;
   wrap.alignmentMode = kCAAlignmentCenter; wrap.foregroundColor = UIColor.redColor.CGColor;
   [root.layer addSublayer:wrap];
+  CATextLayer *middle = [CATextLayer layer];
+  middle.frame = CGRectMake(20, 180, 200, 26);
+  middle.string = @"Hi"; middle.fontSize = 18; middle.alignmentMode = kCAAlignmentCenter; middle.foregroundColor = UIColor.blackColor.CGColor;
+  [root.layer addSublayer:middle];
+  UIImage *shown = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(200, 26)] imageWithActions:^(UIGraphicsImageRendererContext *c) {
+    [UIColor.whiteColor setFill]; [c fillRect:CGRectMake(0, 0, 200, 26)];
+    [middle renderInContext:c.CGContext];
+  }];
+  CGFloat k = shown.scale;
+  CHECK(Ink(shown, CGRectMake(0, 0, 80 * k, 26 * k)) == 0 && Ink(shown, CGRectMake(80 * k, 0, 40 * k, 26 * k)) > 0 && Ink(shown, CGRectMake(120 * k, 0, 80 * k, 26 * k)) == 0);
   CGSize s = [wrap preferredFrameSize];
   CHECK(s.width <= 130 && s.height > 40 && s.height < 110);
 
