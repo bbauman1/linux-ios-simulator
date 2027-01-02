@@ -137,7 +137,7 @@ import json, os, subprocess, sys
 sim, s, uikit, headers = sys.argv[1:]
 more = sim + '/objc/frameworks'
 extra = os.path.isdir(headers) and os.path.isdir(more)
-stand_ins = [l for l in ('FirebaseAnalytics', 'FirebaseCrashlytics') if os.path.exists(s + f'/overlay/lib/lib{l}.so')]
+stand_ins = [l for l in ('FirebaseAnalytics', 'FirebaseCrashlytics', 'GoogleCast') if os.path.exists(s + f'/overlay/lib/lib{l}.so')]
 # Written in Swift, for code in Objective-C too. Swift code links them by importing them.
 shared = [l for l in ('swiftMetal', 'swiftMetalPerformanceShaders', 'swift_Metal_UIKit', 'swiftMetalKit', 'swiftModelIO') if os.path.exists(s + f'/overlay/lib/lib{l}.so')]
 stock = json.load(open(sim + '/toolchain.json'))

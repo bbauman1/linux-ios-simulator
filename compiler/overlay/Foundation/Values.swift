@@ -80,6 +80,10 @@ extension Locale: _FoundationValue, @retroactive _ObjectiveCBridgeable {
   public func _bridgeToObjectiveC() -> NSLocale { NSLocale(localeIdentifier: identifier) }
   public init?(_bridging source: NSLocale) { self.init(identifier: source.localeIdentifier) }
 }
+extension Locale {
+  public static func characterDirection(forLanguage code: String) -> LanguageDirection { Language(identifier: code).characterDirection }
+  public static func lineDirection(forLanguage code: String) -> LanguageDirection { Language(identifier: code).lineLayoutDirection }
+}
 
 extension TimeZone: _FoundationValue, @retroactive _ObjectiveCBridgeable {
   public typealias _ObjectiveCType = NSTimeZone

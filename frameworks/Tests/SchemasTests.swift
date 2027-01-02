@@ -22,6 +22,12 @@ struct AlbumQuery: EntityQuery {
   @MainActor static var opened = ""
   @MainActor func perform() async throws -> some IntentResult { Self.opened = target.name; return .result() }
 }
+struct ShelfIntent: AppIntent {
+  struct Names: DynamicOptionsProvider { func results() async throws -> [String] { ["A", "B"] } }
+  static let title: LocalizedStringResource = "Shelf"
+  @Parameter(optionsProvider: Names()) var name: String
+  func perform() async throws -> some IntentResult { .result() }
+}
 @AssistantIntent(schema: .photos.setFilter) struct SetFilterIntent {
   static let title: LocalizedStringResource = "Filter it"
   var filter: FilterType
@@ -65,6 +71,7 @@ struct Recipes: EntityQuery { func entities(for ids: [Int]) async throws -> [Rec
     same(AlbumEntity.typeDisplayRepresentation.name.key, "Album", "an entity's name"); same(FilterType.typeDisplayRepresentation.name.key, "Filter type", "an enum's name")
     _ = try await _runShortcut("OpenAlbumIntent", values: ["target": "winter"]); same(await OpenAlbumIntent.opened, "Winter", "the plain variable is a parameter")
     same(try await _runShortcut("filter it", values: ["filter": "Noir"]).value, "noir", "an older schema")
+    same(try await ShelfIntent().$name._offered() as? [String], ["A", "B"], "options without a title")
     same(Found.text("a")._case, .text, "a union"); same(Found.Cases.allCases.count, 2, "its cases")
 
     let soup = Recipe(1, "Leek soup", "Ada", ["warm", "green"])

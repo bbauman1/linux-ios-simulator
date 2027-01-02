@@ -114,3 +114,76 @@ __attribute__((constructor)) static void SetUpBasicClasses(void) {
     for (size_t i = 0; i < sizeof names / sizeof *names; i++) [objc_getClass(names[i]) class];
   }
 }
+
+// Files that can't be listed, moved or deleted. iOS gives Cocoa's errors with the system's underneath, GNUstep gives the system's own, or texts of its own.
+static NSError *SIMFileError(NSError *was, NSString *path, BOOL writes) {
+  long code = [was.domain isEqual:NSPOSIXErrorDomain] ? was.code : 0, cocoa = [was.domain isEqual:NSCocoaErrorDomain] ? was.code : 0;
+  if (!cocoa) switch (code) {
+    case ENOENT: cocoa = writes ? 4 : 260; break;
+    case EACCES: case EPERM: cocoa = writes ? 513 : 257; break;
+    case EEXIST: case ENOTEMPTY: cocoa = 516; break;
+    case ENAMETOOLONG: cocoa = writes ? 514 : 258; break;
+    case ENOSPC: case EDQUOT: cocoa = 640; break;
+    case EROFS: cocoa = 642; break;
+    default: cocoa = writes ? 512 : 256;
+  }
+  if (!code) code = cocoa == 4 || cocoa == 260 ? ENOENT : cocoa == 516 ? EEXIST : cocoa == 513 || cocoa == 257 ? EACCES : 0;
+  NSMutableDictionary *info = [NSMutableDictionary dictionary];
+  if (path) { info[NSFilePathErrorKey] = path; info[NSURLErrorKey] = [NSURL fileURLWithPath:path]; }
+  if (code) info[NSUnderlyingErrorKey] = [NSError errorWithDomain:NSPOSIXErrorDomain code:code userInfo:nil];
+  return [NSError errorWithDomain:NSCocoaErrorDomain code:cocoa userInfo:info];
+}
+static NSError *SIMSystemError(int code) { return [NSError errorWithDomain:NSPOSIXErrorDomain code:code userInfo:nil]; }
+@implementation NSFileManager (SIMFileErrors)
+- (NSArray *)sim_contentsOfDirectoryAtPath:(NSString *)path error:(NSError **)error {
+  NSError *problem = nil; BOOL folder = NO; NSArray *all = [self sim_contentsOfDirectoryAtPath:path error:&problem];
+  if (!all && error) *error = SIMFileError([self fileExistsAtPath:path isDirectory:&folder] && !folder ? SIMSystemError(ENOTDIR) : problem, path, NO);
+  return all;
+}
+// GNUstep's fails for an empty folder.
+- (NSArray *)sim_contentsOfDirectoryAtURL:(NSURL *)url includingPropertiesForKeys:(NSArray *)keys options:(NSDirectoryEnumerationOptions)options error:(NSError **)error {
+  NSArray *names = [self contentsOfDirectoryAtPath:url.path error:error]; if (!names) return nil;
+  NSMutableArray *all = [NSMutableArray arrayWithCapacity:names.count];
+  for (NSString *name in names) {
+    if ((options & NSDirectoryEnumerationSkipsHiddenFiles) && [name hasPrefix:@"."]) continue;
+    BOOL folder = NO; [self fileExistsAtPath:[url.path stringByAppendingPathComponent:name] isDirectory:&folder];
+    [all addObject:[url URLByAppendingPathComponent:name isDirectory:folder]];
+  }
+  return all;
+}
+- (NSDictionary *)sim_attributesOfItemAtPath:(NSString *)path error:(NSError **)error {
+  NSError *problem = nil; NSDictionary *all = [self sim_attributesOfItemAtPath:path error:&problem];
+  if (!all && error) *error = SIMFileError(problem, path, NO);
+  return all;
+}
+- (BOOL)sim_removeItemAtPath:(NSString *)path error:(NSError **)error {
+  NSError *problem = nil; BOOL done = [self sim_removeItemAtPath:path error:&problem];
+  if (!done && error) *error = SIMFileError(problem, path, YES);
+  return done;
+}
+- (BOOL)sim_createDirectoryAtPath:(NSString *)path withIntermediateDirectories:(BOOL)parents attributes:(NSDictionary *)attributes error:(NSError **)error {
+  NSError *problem = nil; BOOL done = [self sim_createDirectoryAtPath:path withIntermediateDirectories:parents attributes:attributes error:&problem], folder = NO;
+  if (!done && error) *error = SIMFileError([self fileExistsAtPath:path isDirectory:&folder] && !(folder && parents) ? SIMSystemError(EEXIST) : problem, path, YES);
+  return done;
+}
+static NSError *Between(NSFileManager *files, NSError *problem, NSString *from, NSString *to, BOOL copies) {
+  struct stat s; BOOL isThere = !lstat(from.fileSystemRepresentation, &s), isTaken = !lstat(to.fileSystemRepresentation, &s);
+  return isTaken && ![from isEqual:to] ? SIMFileError(SIMSystemError(EEXIST), to, YES) : isThere ? SIMFileError(problem, from, YES) : SIMFileError(SIMSystemError(ENOENT), from, !copies);
+}
+- (BOOL)sim_moveItemAtPath:(NSString *)from toPath:(NSString *)to error:(NSError **)error {
+  NSError *problem = nil; BOOL done = [self sim_moveItemAtPath:from toPath:to error:&problem];
+  if (!done && error) *error = Between(self, problem, from, to, NO);
+  return done;
+}
+- (BOOL)sim_copyItemAtPath:(NSString *)from toPath:(NSString *)to error:(NSError **)error {
+  NSError *problem = nil; BOOL done = [self sim_copyItemAtPath:from toPath:to error:&problem];
+  if (!done && error) *error = Between(self, problem, from, to, YES);
+  return done;
+}
+@end
+__attribute__((constructor)) static void SIMTakeFileErrors(void) {
+  Class c = NSFileManager.class;
+  for (NSString *name in @[@"contentsOfDirectoryAtPath:error:", @"contentsOfDirectoryAtURL:includingPropertiesForKeys:options:error:", @"attributesOfItemAtPath:error:", @"removeItemAtPath:error:",
+                           @"createDirectoryAtPath:withIntermediateDirectories:attributes:error:", @"moveItemAtPath:toPath:error:", @"copyItemAtPath:toPath:error:"])
+    method_exchangeImplementations(class_getInstanceMethod(c, NSSelectorFromString(name)), class_getInstanceMethod(c, NSSelectorFromString([@"sim_" stringByAppendingString:name])));
+}

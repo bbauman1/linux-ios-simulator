@@ -175,6 +175,16 @@ for named in [false, true] {
   late.ready(); usleep(100_000); check(order == ["late"], "starts then, named \(named): \(order)")
   late.finish(); usleep(100_000); check(order == ["late", "after"] && seen, "the next one follows, named \(named): \(order) \(seen)"); watch.invalidate()
 }
+// A locale's parts are texts, and an observer's name may be missing: then it hears everything.
+let parts = NSLocale.components(fromLocaleIdentifier: "pt_BR")
+check(parts[NSLocale.Key.countryCode.rawValue]?.lowercased() == "br" && parts[NSLocale.Key.languageCode.rawValue]?.uppercased() == "PT", "parts of a locale: \(parts)")
+check(NSLocale.localeIdentifier(fromComponents: parts) == "pt_BR", "a locale from its parts")
+final class Ear: NSObject { var heard = 0; @objc func hear(_ n: Notification) { heard += 1 } }
+let ear = Ear(), center = NotificationCenter(), any: Notification.Name? = nil
+center.addObserver(ear, selector: #selector(Ear.hear(_:)), name: any, object: nil)
+center.post(name: Notification.Name("one"), object: nil); center.post(name: Notification.Name("two"), object: nil)
+center.removeObserver(ear, name: any, object: nil); center.post(name: Notification.Name("three"), object: nil)
+check(ear.heard == 2, "an observer of every name: \(ear.heard)")
 // Marks of a request, for protocols that load addresses
 let marked = NSMutableURLRequest(url: URL(string: "https://example.com")!)
 URLProtocol.setProperty(true, forKey: "seen", in: marked); URLProtocol.setProperty(2, forKey: "times", in: marked)

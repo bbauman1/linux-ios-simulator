@@ -125,6 +125,17 @@ typedef NS_OPTIONS(NSUInteger, NSAttributedStringEnumerationOptions) {
 - (void)cancelByProducingResumeData:(void (^)(NSData *_Nullable resumeData))completionHandler __attribute__((swift_name("cancel(byProducingResumeData:)")));
 @end
 
+@interface NSURLSession (AppleNames)
+/// Made for code that passes the call on. Nothing here talks over a bare connection, so the task ends with "unsupported URL".
+- (NSURLSessionStreamTask *)streamTaskWithHostName:(NSString *)hostname port:(NSInteger)port __attribute__((swift_name("streamTask(withHostName:port:)")));
+@end
+
+/// Where an answer came from
+typedef NS_ENUM(NSInteger, NSURLSessionTaskMetricsResourceFetchType) {
+  NSURLSessionTaskMetricsResourceFetchTypeUnknown, NSURLSessionTaskMetricsResourceFetchTypeNetworkLoad,
+  NSURLSessionTaskMetricsResourceFetchTypeServerPush, NSURLSessionTaskMetricsResourceFetchTypeLocalCache
+} __attribute__((swift_name("NSURLSessionTaskMetrics.ResourceFetchType")));
+
 @interface NSExpression (AppleNames)
 + (NSExpression *)expressionForConditional:(NSPredicate *)predicate trueExpression:(NSExpression *)trueExpression falseExpression:(NSExpression *)falseExpression;
 @end
@@ -143,6 +154,8 @@ __attribute__((swift_name("URLSessionTaskTransactionMetrics"))) GS_EXPORT_CLASS
 @property(readonly, getter=isExpensive) BOOL expensive;
 @property(readonly, getter=isConstrained) BOOL constrained;
 @property(readonly, getter=isMultipath) BOOL multipath;
+@property(readonly) NSURLSessionTaskMetricsResourceFetchType resourceFetchType;
+/// Only the bodies are counted.
 @property(readonly) int64_t countOfRequestHeaderBytesSent, countOfRequestBodyBytesSent, countOfRequestBodyBytesBeforeEncoding,
     countOfResponseHeaderBytesReceived, countOfResponseBodyBytesReceived, countOfResponseBodyBytesAfterDecoding;
 @property(copy, readonly, nullable) NSString *localAddress, *remoteAddress;

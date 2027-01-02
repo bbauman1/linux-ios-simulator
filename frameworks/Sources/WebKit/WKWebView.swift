@@ -648,6 +648,13 @@ import FoundationNetworking
     evaluate(suspended ? "document.querySelectorAll('video,audio').forEach(e => { if (!e.paused) { e.pause(); e.simSuspended = true } })"
       : "document.querySelectorAll('video,audio').forEach(e => { if (e.simSuspended) { e.simSuspended = false; e.play() } })", waits: false) { _, _ in completionHandler?() }
   }
+  /// What the videos and sounds on the page do now.
+  @preconcurrency open func requestMediaPlaybackState(completionHandler: @escaping @MainActor @Sendable (WKMediaPlaybackState) -> Void) {
+    evaluate("(() => { const all = [...document.querySelectorAll('video,audio')]; return all.some(e => e.simSuspended) ? 3 : all.some(e => !e.paused && !e.ended) ? 1 : all.some(e => e.currentTime > 0) ? 2 : 0 })()", waits: false) { v, _ in
+      completionHandler(WKMediaPlaybackState(rawValue: (v as? NSNumber)?.intValue ?? 0) ?? .none)
+    }
+  }
+  open func requestMediaPlaybackState() async -> WKMediaPlaybackState { await withCheckedContinuation { c in requestMediaPlaybackState { c.resume(returning: $0) } } }
   /// Parts of the page under the app's own bars. Kept for the app to read: the page isn't told.
   open var obscuredContentInsets: UIEdgeInsets { get { obscured } set { obscured = newValue } }
   @preconcurrency open func pauseAllMediaPlayback(completionHandler: (@MainActor @Sendable () -> Void)? = nil) { evaluate("document.querySelectorAll('video,audio').forEach(e => e.pause())", waits: false) { _, _ in completionHandler?() } }

@@ -9460,7 +9460,7 @@ index fe1daca..44b46ca 100644
 +static NSMutableDictionary	*suites = nil;
 +
 +/* A suite and an app's own defaults keep their values in the domain of the
-+ * process, each in files of its own. This finds the defaults that a domain's
++ * bundle identifier, each in files of its own. This finds the defaults that a domain's
 + * name stands for, and the name it has there.
 + */
 +static NSUserDefaults *

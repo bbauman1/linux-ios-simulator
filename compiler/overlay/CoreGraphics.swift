@@ -339,6 +339,7 @@ extension _CGDataProviderMaking where Self: CGDataProvider {
     guard let data = try? Data(contentsOf: url as URL) else { return nil }
     self.init(data: data as CFData)
   }
+  public init?(filename: UnsafePointer<CChar>) { self.init(url: NSURL(fileURLWithPath: String(cString: filename))) }
 }
 extension CGImage { public static var typeID: UInt { CGImageGetTypeID() } }
 extension CGColor { public static var typeID: UInt { CGColorGetTypeID() } }

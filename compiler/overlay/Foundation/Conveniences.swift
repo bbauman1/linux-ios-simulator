@@ -79,6 +79,13 @@ extension NSSortDescriptor {
     self.init(key: name(of: keyPath), ascending: ascending, comparator: comparator)
     objc_setAssociatedObject(self, sortKeyPath, keyPath, .OBJC_ASSOCIATION_RETAIN)
   }
+  /// The values are compared as the typed descriptor does, direction included.
+  public convenience init<Compared>(_ sortDescriptor: SortDescriptor<Compared>) {
+    self.init(key: "self", ascending: true) { a, b in
+      guard let a = a as? Compared, let b = b as? Compared else { return .orderedSame }
+      return sortDescriptor.compare(a, b)
+    }
+  }
   public var keyPath: AnyKeyPath? { objc_getAssociatedObject(self, sortKeyPath) as? AnyKeyPath }
 }
 extension NSExpression {
@@ -131,3 +138,8 @@ extension NSOrderedSet {
   public func sortedArray(using descriptors: [NSSortDescriptor]) -> [Any] { sortedArray(usingDescriptors: descriptors) }
 }
 extension NSURL { public var hasDirectoryPath: Bool { (self as URL).hasDirectoryPath } }
+
+extension NSRegularExpression {
+  /// A text that a template takes as it is: $1 and \ mean something there.
+  public class func escapedTemplate(for string: String) -> String { string.replacing("\\", with: "\\\\").replacing("$", with: "\\$") }
+}

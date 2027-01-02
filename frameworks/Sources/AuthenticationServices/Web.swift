@@ -16,29 +16,30 @@ public struct ASWebAuthenticationSessionError: CustomNSError, Hashable, Sendable
   public var errorCode: Int { code.rawValue }
   public static let canceledLogin = Code.canceledLogin, presentationContextNotProvided = Code.presentationContextNotProvided, presentationContextInvalid = Code.presentationContextInvalid
 }
-@MainActor @preconcurrency public protocol ASWebAuthenticationPresentationContextProviding: AnyObject { func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor }
-@preconcurrency open class ASWebAuthenticationSession: NSObject, @unchecked Sendable {
+/*@objc*/ @MainActor @preconcurrency public protocol ASWebAuthenticationPresentationContextProviding: AnyObject { /*@objc(presentationAnchorForWebAuthenticationSession:)*/ func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor }
+/*@objc(ASWebAuthenticationSession)*/ @preconcurrency open class ASWebAuthenticationSession: NSObject, @unchecked Sendable {
   public typealias CompletionHandler = (URL?, (any Error)?) -> Void
-  public final class Callback: NSObject, @unchecked Sendable {
+  /*@objc(ASWebAuthenticationSessionCallback)*/ public final class Callback: NSObject, @unchecked Sendable {
     let matches: (URL) -> Bool
     init(_ matches: @escaping (URL) -> Bool) { self.matches = matches }
-    public static func customScheme(_ customScheme: String) -> Callback { .init { $0.scheme?.lowercased() == customScheme.lowercased() } }
-    public static func https(host: String, path: String) -> Callback { .init { $0.scheme == "https" && $0.host == host && $0.path == path } }
-    public func matchesURL(_ url: URL) -> Bool { matches(url) }
+    /*@objc(callbackWithCustomScheme:)*/ public static func customScheme(_ customScheme: String) -> Callback { .init { $0.scheme?.lowercased() == customScheme.lowercased() } }
+    /*@objc(callbackWithHTTPSHost:path:)*/ public static func https(host: String, path: String) -> Callback { .init { $0.scheme == "https" && $0.host == host && $0.path == path } }
+    /*@objc(matchesURL:)*/ public func matchesURL(_ url: URL) -> Bool { matches(url) }
   }
   private var done: CompletionHandler?
   private var hasStarted = false
   private let url: URL, callback: Callback
   /// What iOS shows for it, as long as it does
   private var shown: UIViewController?
-  open weak var presentationContextProvider: (any ASWebAuthenticationPresentationContextProviding)?
-  open var prefersEphemeralWebBrowserSession = false, additionalHeaderFields: [String: String]?
-  open var canStart: Bool { !hasStarted && done != nil }
-  public init(url: URL, callbackURLScheme: String?, completionHandler: @escaping CompletionHandler) {
+  /*@objc*/ open weak var presentationContextProvider: (any ASWebAuthenticationPresentationContextProviding)?
+  /*@objc*/ open var prefersEphemeralWebBrowserSession = false
+  /*@objc*/ open var additionalHeaderFields: [String: String]?
+  /*@objc*/ open var canStart: Bool { !hasStarted && done != nil }
+  /*@objc(initWithURL:callbackURLScheme:completionHandler:)*/ public init(url: URL, callbackURLScheme: String?, completionHandler: @escaping CompletionHandler) {
     (self.url, callback, done) = (url, callbackURLScheme.map { .customScheme($0) } ?? .init { !["http", "https", "about", "data", "blob"].contains($0.scheme?.lowercased() ?? "about") }, completionHandler)
   }
-  public init(url: URL, callback: Callback, completionHandler: @escaping CompletionHandler) { (self.url, self.callback, done) = (url, callback, completionHandler) }
-  @discardableResult open func start() -> Bool {
+  /*@objc(initWithURL:callback:completionHandler:)*/ public init(url: URL, callback: Callback, completionHandler: @escaping CompletionHandler) { (self.url, self.callback, done) = (url, callback, completionHandler) }
+  /*@objc*/ @discardableResult open func start() -> Bool {
     guard canStart else { return false }
     // Apple's stops the app here too
     precondition(["http", "https"].contains(url.scheme?.lowercased()), "The provided scheme is not valid. A scheme should not include special characters such as \":\" or \"/\".")
@@ -46,7 +47,7 @@ public struct ASWebAuthenticationSessionError: CustomNSError, Hashable, Sendable
     DispatchQueue.main.async { MainActor.assumeIsolated { self.show() } }
     return true
   }
-  open func cancel() { if hasStarted { DispatchQueue.main.async { MainActor.assumeIsolated { self.end(nil, .canceledLogin) } } } else { done = nil } }
+  /*@objc*/ open func cancel() { if hasStarted { DispatchQueue.main.async { MainActor.assumeIsolated { self.end(nil, .canceledLogin) } } } else { done = nil } }
 
   @MainActor private func show() {
     guard done != nil else { return }
