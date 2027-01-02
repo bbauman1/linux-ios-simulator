@@ -74,10 +74,10 @@ final class StandInTests: XCTestCase {
             }
             """, module: "Kit")
         XCTAssertEqual(enums.keys.sorted(), ["KITMode", "KitLevel"])
-        XCTAssertTrue(enums["KitLevel"]!.hasSuffix(" KitLevel : NSUInteger { kKitLevelNone = 0, kKitLevelDebug = 3, KitLevelWarning = 4 };"), enums["KitLevel"]!)
+        XCTAssertTrue(enums["KitLevel"]!.hasSuffix(" KitLevel : NSUInteger { kKitLevelNone = 0, kKitLevelDebug = 3, KitLevelWarning = 4 };\n#endif\n"), enums["KitLevel"]!)
         XCTAssertTrue(enums["KITMode"]!.contains("language=\"Swift\", defined_in=\"Kit\""))
         let header = "typedef NS_ENUM(NSUInteger,\n    KitLevel); // in Swift\ntypedef NS_ENUM(NSInteger, Other);\n- (void)set:(enum KitLevel)level;"
-        XCTAssertEqual(ForwardEnums.defined(in: header, enums), header.replacingOccurrences(of: "KitLevel);", with: "KitLevel); " + enums["KitLevel"]!))
+        XCTAssertEqual(ForwardEnums.defined(in: header, enums), header.replacingOccurrences(of: "KitLevel);", with: "KitLevel);" + enums["KitLevel"]!))
     }
 
     func testWhatHeadersAskFor() {
@@ -170,6 +170,10 @@ final class StandInTests: XCTestCase {
               required public init(handle: Swift.UInt64)
               convenience public init(_ name: Swift.String)
             }
+            open class Form {
+              convenience public init()
+              @available(*, unavailable, message: "Use init() instead.") required public init(page: Swift.Int)
+            }
             final public class Labeled<T> : Swift.Sendable where T : Swift.Sendable {
               public init(_ name: Swift.String, subMetric: T) throws
               final public subscript(label: Swift.String) -> T {
@@ -178,7 +182,7 @@ final class StandInTests: XCTestCase {
               final public func count() throws -> Swift.Int
             }
             """, module: "Kit", hasHeaders: false)
-        for part in ["static let shared: Kit.Counts = Kit.Counts()", "init(_ name: Swift.String) { self.init(handle: 0) }", "private let _kept: T", "subMetric: T) throws { self._kept = subMetric }",
+        for part in ["static let shared: Kit.Counts = Kit.Counts()", "init(_ name: Swift.String) { self.init(handle: 0) }", "init() { self.init(page: 0) }", "\n  required public init(page: Swift.Int)", "private let _kept: T", "subMetric: T) throws { self._kept = subMetric }",
                      "get { _kept }", "throws -> Swift.Int { throw _StandInError() }"] { XCTAssertTrue(text.contains(part), "\(part) is not in\n\(text)") }
     }
 

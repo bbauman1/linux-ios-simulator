@@ -365,6 +365,8 @@ enum SwiftInterface {
             own.removeAll { a in dropped.contains { a == $0 || a.hasPrefix($0 + "(") } }
             if declaration.isEmpty { attributes += own; continue }
             node.attributes = attributes + own; attributes = []
+            // The other initializers build on those that the app may not use.
+            if declaration.contains(#/(?:^|\s)init[?!]?[(<]/#) { node.attributes.removeAll { $0.hasPrefix("@available(*, unavailable") } }
             if declaration.hasSuffix("{}") {
                 node.hasBlock = true
                 declaration = String(declaration.dropLast(2)).trimmingCharacters(in: .whitespaces)
@@ -847,6 +849,8 @@ enum MetalNames {
 /// Headers announce enums that the library's Swift half declares: `typedef NS_ENUM(NSUInteger, Level);`. Swift leaves out every method that
 /// takes one, unless it finds a C definition marked as coming from Swift. Xcode's is in the header that Swift writes, which comes with the library.
 enum ForwardEnums {
+    /// Set where the module has the header that Swift writes, which defines them.
+    static func swiftHalf(of module: String) -> String { "SIM_SWIFT_HALF_" + module }
     static func definitions(from interface: String, module: String) -> [String: String] {
         var found: [String: String] = [:]
         let heads = #/@objc(?:\((\w+)\))?\s+(?:@frozen\s+)?public enum (\w+)\s*:\s*(?:Swift\.)?(U?Int\d*)\b[^{]*\{([^}]*)\}/#
@@ -862,13 +866,14 @@ enum ForwardEnums {
             }
             let type = switch head.3 { case "Int": "NSInteger"; case "UInt": "NSUInteger"; default: head.3.lowercased() + "_t" }
             guard !cases.isEmpty else { continue }
-            found[name] = "enum __attribute__((external_source_symbol(language=\"Swift\", defined_in=\"\(module)\", generated_declaration), enum_extensibility(closed))) \(name) : \(type) { \(cases.joined(separator: ", ")) };"
+            let text = "enum __attribute__((external_source_symbol(language=\"Swift\", defined_in=\"\(module)\", generated_declaration), enum_extensibility(closed))) \(name) : \(type) { \(cases.joined(separator: ", ")) };"
+            found[name] = "\n#ifndef \(swiftHalf(of: module))\n\(text)\n#endif\n"
         }
         return found
     }
     static func defined(in header: String, _ enums: [String: String]) -> String {
         enums.isEmpty ? header : header.replacing(#/typedef\s+NS_(?:CLOSED_)?ENUM\(\s*\w+\s*,\s*(\w+)\s*\)\s*;/#) { match in
-            String(match.0) + (enums[String(match.1)].map { " " + $0 } ?? "")
+            String(match.0) + (enums[String(match.1)] ?? "")
         }
     }
 }

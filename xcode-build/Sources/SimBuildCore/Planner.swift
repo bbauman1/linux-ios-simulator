@@ -500,7 +500,7 @@ public final class Planner {
                 for name in try FileManager.default.contentsOfDirectory(atPath: folder) where name != "module.modulemap" && !Files.exists(whole.appending(path: name)) {
                     try FileManager.default.createSymbolicLink(atPath: whole.appending(path: name), withDestinationPath: folder.appending(path: name))
                 }
-                output.clangFlags = ["-I" + whole, "-fmodule-map-file=" + map]
+                output.clangFlags = ["-I" + whole, "-fmodule-map-file=" + map, "-D\(ForwardEnums.swiftHalf(of: target.moduleName))=1"]
                 output.interface.append(header)
             }
             if let header = result.header, target.package != nil, !key.host, clang.isEmpty {

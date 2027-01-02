@@ -636,7 +636,7 @@ final class PackageLoader {
             addFiles([:], root: root, toolsVersion: toolsVersion, to: target)
             target.package?.mixesHeaders = standIn.library.headers != nil
             // A package says nothing about which of its compiled libraries need each other. Their headers and interfaces do.
-            for module in StandIn.imports(in: root) where module != name { pending.append((target, identity, ["target": [module]])) }
+            for module in StandIn.imports(in: root) where module != name && module != standIn.library.module { pending.append((target, identity, ["target": [module]])) }
         } else if kind == .binary {
             // Some have a stand-in among the toolchain's modules.
             if options.toolchain.modulePathsWhenImported[name] == nil {
