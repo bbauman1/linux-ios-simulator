@@ -122,6 +122,7 @@ void *so_peer_class(const char *name, void *superclass) {
   }
   return (void *)c;
 }
+void so_class_also(void *c, const char *name) { if (!objc_lookUpClass(name)) class_registerAlias_np((__bridge Class)c, name); }
 void so_peer_ready(void *c) { objc_registerClassPair((Class)c); }
 // This runtime can tell methods apart by their types, so a method gets exactly the types that its callers were compiled with.
 static const char *Types(Class super, SEL s, const char *protocol, BOOL instance, const char *fallback) {

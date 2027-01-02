@@ -1602,6 +1602,8 @@ static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 49; }  // measured
   _container.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
   _container.clipsToBounds = YES;
   [v addSubview:_container];
+  // Pages measure the bar while they load, which is before its first layout.
+  if (_navigationBar.frame.size.width <= 0) _navigationBar.frame = CGRectMake(0, SIMScreenSafeArea().top, v.bounds.size.width, 44);
   [v addSubview:_navigationBar];
   _toolbar.hidden = _toolbarHidden;
   [v addSubview:_toolbar];
@@ -2140,6 +2142,7 @@ static const char kAsksForTools;
 - (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, 44); }
 - (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(s.width, 44); }
 - (void)setBarTintColor:(UIColor *)c { _barTintColor = c; [self simBackground]; }
+- (void)setBarStyle:(UIBarStyle)s { _barStyle = s; [self simBackground]; }
 - (void)setBackgroundImage:(UIImage *)i forToolbarPosition:(UIBarPosition)p barMetrics:(UIBarMetrics)m { if (m == UIBarMetricsDefault) { _backImage = i; [self simBackground]; } }
 - (UIImage *)backgroundImageForToolbarPosition:(UIBarPosition)p barMetrics:(UIBarMetrics)m { return m == UIBarMetricsDefault ? _backImage : nil; }
 - (void)setShadowImage:(UIImage *)i forToolbarPosition:(UIBarPosition)p { _shadowImage = i; [self simBackground]; }
@@ -2158,10 +2161,11 @@ static const char kAsksForTools;
     if (_shadowImage) { look.shadowColor = nil; look.shadowImage = _shadowImage.size.width > 0 ? _shadowImage : nil; }
     look.backgroundColor = _barTintColor;
   }
-  SIMApplyBarLook(_back, _line, look, SR_MATERIAL_BAR, self.traitCollection);
+  UITraitCollection *traits = _barStyle != UIBarStyleDefault ? [UITraitCollection simStyle:UIUserInterfaceStyleDark elevated:NO] : self.traitCollection;
+  SIMApplyBarLook(_back, _line, look, SR_MATERIAL_BAR, traits);
   if (look) return;
   _back.backgroundColor = _barTintColor;
-  SIMSetMaterial(_back.layer, SR_MATERIAL_BAR, self.traitCollection, !Glass() && !_barTintColor && !_simClear);
+  SIMSetMaterial(_back.layer, SR_MATERIAL_BAR, traits, !Glass() && !_barTintColor && !_simClear);
   _line.alpha = _simClear ? 0 : 1;
 }
 - (BOOL)simClear { return _simClear; }

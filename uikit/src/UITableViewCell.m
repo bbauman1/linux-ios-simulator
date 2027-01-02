@@ -550,6 +550,16 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
   }
   return self;
 }
+- (void)setSimTextMargin:(CGFloat)m {
+  CGFloat was = _simTextMargin;
+  _simTextMargin = m;
+  UIListContentConfiguration *c = (id)_content.configuration;
+  if (m == was || was <= 0 || ![c isKindOfClass:[UIListContentConfiguration class]]) return;
+  NSDirectionalEdgeInsets e = c.directionalLayoutMargins;
+  e.leading = e.trailing = m;
+  c.directionalLayoutMargins = e;
+  self.contentConfiguration = c;
+}
 - (void)prepareForReuse { _stale = YES; }
 - (void)setSimReuse:(NSString *)i { _reuseIdentifier = [i copy]; }
 - (NSString *)simReuse { return _reuseIdentifier; }

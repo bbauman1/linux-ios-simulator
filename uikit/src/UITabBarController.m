@@ -262,6 +262,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
 - (void)setShadowImage:(UIImage *)i { _shadowImage = i; [self simBackground]; }
 - (UITabBarAppearance *)simLookFor:(UITabBarItem *)i { return (UITabBarAppearance *)SIMBarLook(self, i, _simShowsBackground || Glass()); }
 - (void)simAppearanceChanged { [self simBackground]; [self simColors]; }
+- (void)setBarStyle:(UIBarStyle)s { _barStyle = s; [self simBackground]; }
 - (void)simBackground {
   UIBarAppearance *look = [self simLookFor:_selectedItem];
   if (Glass()) {
@@ -277,11 +278,12 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
     if (_shadowImage) { look.shadowColor = nil; look.shadowImage = _shadowImage.size.width > 0 ? _shadowImage : nil; }
     look.backgroundColor = _barTintColor;
   }
-  SIMApplyBarLook(_back, _line, look, SR_MATERIAL_BAR, self.traitCollection);
+  UITraitCollection *traits = _barStyle != UIBarStyleDefault ? [UITraitCollection simStyle:UIUserInterfaceStyleDark elevated:NO] : self.traitCollection;
+  SIMApplyBarLook(_back, _line, look, SR_MATERIAL_BAR, traits);
   if (look) return;
   _back.backgroundColor = _barTintColor;
   _line.backgroundColor = UIColor.separatorColor;
-  SIMSetMaterial(_back.layer, SR_MATERIAL_BAR, self.traitCollection, _simShowsBackground && !_barTintColor);
+  SIMSetMaterial(_back.layer, SR_MATERIAL_BAR, traits, _simShowsBackground && !_barTintColor);
   _line.alpha = _simShowsBackground ? 1 : 0;
 }
 - (void)simReload {

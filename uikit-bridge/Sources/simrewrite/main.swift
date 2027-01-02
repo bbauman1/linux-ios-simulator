@@ -29,6 +29,8 @@ struct TypeInfo { var isClass = false, isGeneric = false, isPrivate = false; var
     var parent = "", body = 0, parentRange = 0..<0, hasInit = false
     /// It has an `@objc init()` that overrides nothing in Swift. Objective-C's `init` still means this one.
     var hasOwnInit = false
+    /// The name in Objective-C, from `@objc(Name)`.
+    var given = ""
     /// In a generic type, a private class with no actions stays private and gets no table: its members may need other private types.
     var staysPrivate: Bool { isPrivate && actions.isEmpty && outlets.isEmpty }
     var needsTable: Bool { isClass && (inherits || !actions.isEmpty) } }
@@ -178,6 +180,7 @@ final class Collector: SyntaxVisitor {
         if inherits && isClass { types[key, default: TypeInfo()].inherits = true }
         if let c = n.as(ClassDeclSyntax.self) {
             types[key, default: TypeInfo()].isPrivate = path.count > 1 && c.modifiers.contains { $0.name.text == "private" }
+            types[key]!.given = argument(of: attributes, "objc") ?? ""
             types[key, default: TypeInfo()].body = c.memberBlock.leftBrace.endPositionBeforeTrailingTrivia.utf8Offset
             // Of two declarations, one for iOS and one for the Mac, the one for iOS counts
             if let p = c.inheritanceClause?.inheritedTypes.first?.type, !types[key]!.parent.hasPrefix("UI") {
@@ -1849,6 +1852,10 @@ func table(_ types: [String: TypeInfo], _ all: [String: TypeInfo], file: String,
         let names = t.names.subtracting(t.late.filter { optionals[swiftName($0.name, $0.labels)] != nil && !mayAnswer($0) }.map { swiftName($0.name, $0.labels) })
         let members = actions.isEmpty ? "[:]" : "m", make = actions.isEmpty ? "" : "\nvar m: [String: @MainActor @Sendable (\(type), UIKit::_SIMArguments) -> Any?] = [:]\n\(actions.joined())"
         out += when(t.condition, "extension \(name) { nonisolated \(generic ? "" : "fileprivate ")static func \(f)() { \(make)UIKit::_simMembers(\(type).self, [\(names.sorted().map { "\"\($0)\"" }.joined(separator: ", "))], \(members)) } }")
+        if !t.given.isEmpty, !generic, isClass {
+            out += when(t.condition, "extension \(name) { nonisolated fileprivate static func \(f)_named() { UIKit::_simNamed(\(name).self, \"\(t.given)\") } }")
+            calls.append(when(t.condition, "\(name).\(f)_named()"))
+        }
         if t.hasOwnInit, !generic, isClass {
             out += when(t.condition, "extension \(name) { nonisolated fileprivate static func \(f)_new() { UIKit::_simInit(\(name).self) { \(name)() } } }")
             calls.append(when(t.condition, "\(name).\(f)_new()"))

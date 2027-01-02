@@ -318,7 +318,8 @@ static BOOL Narrow(CGFloat w) { return SIMSystemVersion() < 26 && !SIMIsPad() &&
     if (t) {
       UITableViewHeaderFooterView *h = [[UITableViewHeaderFooterView alloc] initWithReuseIdentifier:nil];
       h.simGrouped = self.simGrouped;
-      if (self.simSmallMargins) h.simTextMargin = self.simCellMargin + self.simSide - self.simTitleSide;
+      // On iOS 18 titles start where the text of the rows does.
+      if (self.simSmallMargins || (self.simGrouped && SIMSystemVersion() < 26)) h.simTextMargin = self.simCellMargin + self.simSide - self.simTitleSide;
       // On iOS 27.2 a title beside a sidebar has no margin at all, unlike the rows below it.
       if (SIMIsPad() && SIMSystemVersion() >= 26 && _style == UITableViewStylePlain && self.simEdges.left + self.simEdges.right > 0) h.simTextMargin = 0;
       UIListContentConfiguration *c = foot && self.simGrouped ? [UIListContentConfiguration groupedFooterConfiguration] : h.defaultContentConfiguration;
@@ -459,7 +460,15 @@ static BOOL Narrow(CGFloat w) { return SIMSystemVersion() < 26 && !SIMIsPad() &&
   if (_width != width) {
     BOOL first = _width == 0;
     _width = width;
-    if (!first) [self simRemeasure];
+    if (!first) {
+      // A storyboard's table is often 320 wide before it gets its place.
+      if (!SIMIsPad() && SIMSystemVersion() < 26) {
+        for (UITableViewCell *c in _cells.allValues) c.simTextMargin = self.simCellMargin;
+        for (SIMSection *s in _sections) for (id h in s->footerView ? @[ s->headerView ?: NSNull.null, s->footerView ] : s->headerView ? @[ s->headerView ] : @[])
+          if ([h isKindOfClass:[UITableViewHeaderFooterView class]] && ((UITableViewHeaderFooterView *)h).simTextMargin > 0) ((UITableViewHeaderFooterView *)h).simTextMargin = self.simCellMargin + self.simSide - self.simTitleSide;
+      }
+      [self simRemeasure];
+    }
   }
   [self simLoad];
   if (_updating) { [self simPlace]; return; }

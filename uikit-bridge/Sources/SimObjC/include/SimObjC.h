@@ -53,6 +53,7 @@ void so_pool_pop(void *pool);
 // that object, so the two live and die together.
 void *so_peer_class(const char *name, void *superclass);
 void so_peer_ready(void *cls);
+void so_class_also(void *cls, const char *name);  // a second name
 /// For views whose height depends on their width: `set` takes the width that Auto Layout found and says if the height changes, `size` writes width and height.
 void so_fits_width(void *cls, bool (*set)(void *view, double width), void (*size)(void *view, double *out));
 /// The types of a method of one of UIKit's protocols, or NULL.

@@ -44,6 +44,16 @@ public class CGPath: Hashable, @unchecked Sendable {
         self.init(taking: Self.build(transform) { sr_path_add_rounded_rect($0, sr(rect), Double(cornerWidth), Double(cornerHeight)) })
     }
 
+    /// The C functions' names, from before `copy(strokingWithWidth:…)` and `copy(dashingWithPhase:…)`. Old code still calls them.
+    public convenience init?(__byStroking path: CGPath, transform: UnsafePointer<CGAffineTransform>?, lineWidth: CGFloat, lineCap: CGLineCap, lineJoin: CGLineJoin, miterLimit: CGFloat) {
+        let made = path.copy(strokingWithWidth: lineWidth, lineCap: lineCap, lineJoin: lineJoin, miterLimit: miterLimit, transform: transform?.pointee ?? .identity)
+        self.init(taking: withExtendedLifetime(made) { sr_path_copy(made.ref) })
+    }
+    public convenience init?(__byDashing path: CGPath, transform: UnsafePointer<CGAffineTransform>?, phase: CGFloat, lengths: UnsafePointer<CGFloat>?, count: Int) {
+        let made = path.copy(dashingWithPhase: phase, lengths: lengths.map { Array(UnsafeBufferPointer(start: $0, count: count)) } ?? [], transform: transform?.pointee ?? .identity)
+        self.init(taking: withExtendedLifetime(made) { sr_path_copy(made.ref) })
+    }
+
     public func copy() -> CGPath? { CGPath(taking: sr_path_copy(ref)) }
     public func copy(using transform: UnsafePointer<CGAffineTransform>?) -> CGPath? { CGPath(taking: sr_path_copy_transformed(ref, sr(transform?.pointee ?? .identity))) }
     public func mutableCopy() -> CGMutablePath? { CGMutablePath(taking: sr_path_copy(ref)) }
