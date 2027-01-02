@@ -145,7 +145,9 @@
    "sha": "007f711af853937b17b4e0c39102e74e842e75aa",
    "title": "SwiftUI titles in UIKit bars, one window per scene, and objects in storyboards",
    "body": "Found by running the examples of MessageKit, Pageboy, SwipeCellKit, TextFieldEffects and FlowingMenu.\n\n- **SwiftUI pages inside UIKit navigation:** `navigationTitle`, its display mode, `toolbar` items, `navigationBarHidden` and `navigationBarBackButtonHidden` in a `UIHostingController` now reach the `UINavigationController` around it. Nothing passed them on before, so such pages had no title and no buttons. A `NavigationStack` inside keeps its titles to itself, and the app's own bar buttons stay on sides that the views don't use.\n- **Two windows:** an app that makes a window in its app delegate as well as in its scene delegate showed both, one over the other. As on iOS, a window without a scene now stays off the screen in such an app, and becomes visible once it gets the scene.\n\n- **Storyboards:** an object made beside a page, such as a transition below `UIPercentDrivenInteractiveTransition`, had no Swift half, so its outlet was nil and the app stopped. Fixed rows without a height of their own now have the table's `rowHeight`.\n- **Outlets of another class** stay nil with a line in the log. iOS accepts them unchecked until they are used; here the app stopped at launch.\n- Title views higher than the bar are cut to it on iOS 18, as measured. `UIWebView` has `loadRequest` and `request` in Swift.\n\nTests: all Objective-C checks and all 92 Swift programs pass on this state of main, with new ones for the bar, the windows, title views, storyboard objects and row heights (`hosted-bar`, `twowindows`, `nib-objects`).\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
-   "since": 1798865672.1626685
+   "since": 1798865672.1626685,
+   "ok": "007f711af853937b17b4e0c39102e74e842e75aa",
+   "on": "217271d78bc32f8c855d857bea399de78e967dfe"
   },
   {
    "pr": 1000314,
@@ -220,8 +222,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798866591.4769444,
-  "beat": 1798866591.4769447
+  "since": 1798866606.1864672,
+  "beat": 1798866606.1864672
  },
  "limit": 8,
  "runs": [
@@ -236,18 +238,6 @@
    ],
    "since": 1798865377.2485604,
    "beat": 1798866334.9687557
-  },
-  {
-   "by": "c59287bc",
-   "kind": "check",
-   "prs": [
-    1000313
-   ],
-   "shas": [
-    "007f711af853937b17b4e0c39102e74e842e75aa"
-   ],
-   "since": 1798865677.6522799,
-   "beat": 1798866556.5710588
   },
   {
    "by": "bde564af",
