@@ -83,4 +83,41 @@ import Testing
         let free = moved(.disabled), locked = moved(.directional)
         #expect(free.x - locked.x > 30 && locked.y > 100, "\(free) \(locked)")
     }
+    @Test func menusOpenAwayFromTheNearerHalf() throws {
+        struct Page: View { let y: CGFloat; var body: some View { Menu("Options") { Button("One") {}; Button("Two") {} }.position(x: 200, y: y) } }
+        for (y, isBelow) in [(300.0, true), (600.0, false)] {
+            let h = phone(Page(y: y), ios: 18)
+            _ = h.render()
+            h.tap(h.element(label: "Options"))
+            _ = h.render()
+            #expect((try #require(h.frame(label: "One"))[1] > y) == isBelow)
+        }
+    }
+    @Test func timedProgressSaysWhatIsLeft() {
+        let now = Date(), h = phone(ProgressView(timerInterval: now.addingTimeInterval(-10)...now.addingTimeInterval(3600)))
+        #expect(h.labels.contains { $0.contains("59:") || $0.contains("1:00:00") }, "\(h.labels)")
+    }
+    @Test func outlinesInTables() {
+        struct Node: Identifiable { let id: Int; var inner: [Node]? }
+        let rows = OutlineGroup([Node(id: 1, inner: [Node(id: 2), Node(id: 3)]), Node(id: 4)], children: \.inner)._rows
+        #expect(rows.map(\.value.id) == [1, 4] && rows[0].children?.map(\.value.id) == [2, 3])
+    }
+    @Test func palettesChoose() {
+        struct Page: View {
+            @State var shape = "square"
+            var body: some View {
+                Menu("Shape") {
+                    Picker("Shape", selection: $shape) { ForEach(["circle", "square"], id: \.self) { Image(systemName: $0).accessibilityLabel($0).tag($0) } }.pickerStyle(.palette).paletteSelectionEffect(.symbolVariant(.fill))
+                }
+                Text("now \(shape)")
+            }
+        }
+        let h = phone(Page())
+        _ = h.render()
+        h.tap(h.element(label: "Shape"))
+        _ = h.render()
+        h.tap(h.element(label: "circle"))
+        _ = h.render()
+        #expect(h.labels.contains("now circle"))
+    }
 }

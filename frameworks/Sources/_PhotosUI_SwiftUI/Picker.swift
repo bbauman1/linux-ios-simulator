@@ -258,12 +258,6 @@ extension View {
   public func photosSharedAlbumCustomizationSheet(isPresented: Binding<Bool>, albumIdentifier: String?, photoLibrary: PHPhotoLibrary, onCompletion: (((any Error)?) -> Void)? = nil) -> some View {
     _closesAtOnce(isPresented, "photosSharedAlbumCustomizationSheet: there are no shared albums") { onCompletion?(CocoaError(.featureUnsupported)) }
   }
-  public func photosReferenceImageViewer(asset: Binding<PHAsset?>, adjustedImage: CGImage? = nil, onProcessingCompletion: ((Result<PHAsset, any Error>) -> Void)?) -> some View {
-    _closesAtOnce(Binding { asset.wrappedValue != nil } set: { if !$0 { asset.wrappedValue = nil } }, "photosReferenceImageViewer") { onProcessingCompletion?(.failure(CocoaError(.featureUnsupported))) }
-  }
-  public func photosReferenceImageViewer(pickerItem: Binding<PhotosPickerItem?>, adjustedImage: CGImage? = nil, onProcessingCompletion: ((Result<PHAsset, any Error>) -> Void)?) -> some View {
-    _closesAtOnce(Binding { pickerItem.wrappedValue != nil } set: { if !$0 { pickerItem.wrappedValue = nil } }, "photosReferenceImageViewer") { onProcessingCompletion?(.failure(CocoaError(.featureUnsupported))) }
-  }
   public func photosReferenceImageViewer(fileURL: Binding<URL?>, adjustedImage: CGImage? = nil, onProcessingCompletion: ((Result<URL, any Error>) -> Void)?) -> some View {
     _closesAtOnce(Binding { fileURL.wrappedValue != nil } set: { if !$0 { fileURL.wrappedValue = nil } }, "photosReferenceImageViewer") { onProcessingCompletion?(.failure(CocoaError(.featureUnsupported))) }
   }

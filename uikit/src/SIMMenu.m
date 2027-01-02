@@ -625,8 +625,8 @@ static void Spring(void (^changes)(void), void (^done)(void)) {
   else if ([control isKindOfClass:[UIButton class]]) r = CGRectInset(r, 0, MIN(0, (r.size.height - 44) / 2));  // it can be touched 44 points high
   _UIContextMenuView *v = [self make:_menu submenu:NO];
   CGFloat below = CGRectGetMaxY(a) - CGRectGetMaxY(r) - gap, above = CGRectGetMinY(r) - gap - CGRectGetMinY(a);
-  // Above a button in the lower half, on an iPad also where there is room below.
-  BOOL down = SIMIsPad() && v.wanted <= below && v.wanted <= above ? CGRectGetMidY(r) < CGRectGetMidY(a) : v.wanted <= below || below >= above;
+  // Above a button in the lower half, also where there is room below. Measured on iOS 18.0, phones and iPads.
+  BOOL down = v.wanted <= below && v.wanted <= above ? CGRectGetMidY(r) < CGRectGetMidY(a) + 0.5 : v.wanted <= below || below >= above;
   if (!down && reversible) { _reversed = YES; v = [self make:_menu submenu:NO]; }
   v.shaded = YES;
   CGFloat h = MIN(v.wanted, down ? below : above), x = CGRectGetMidX(r) - v.width / 2;

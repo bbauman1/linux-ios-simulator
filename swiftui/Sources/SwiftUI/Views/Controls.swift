@@ -826,6 +826,8 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
     private func matches(_ child: ChildView) -> Bool { !isMixed && child.traits.isTagged(selection) }
     @ViewBuilder private func current(_ children: [ChildView]) -> some View { if let currentLabel { currentLabel } else { ForEach(children.filter(matches)) { $0 } } }
     @Environment(\.paletteEffect) private var paletteEffect
+    @Environment(\.symbolVariants) private var symbolVariants
+    @Environment(\.foregroundStyle) private var ownForeground
     private func choose(_ child: ChildView) {
         if let value = child.traits.choice(as: SelectionValue.self) { selection = value }
     }
@@ -841,17 +843,16 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
     /// The choices side by side in a menu. The symbol of the chosen one has the tint, or another form.
     private var paletteOptions: some View {
         let selection = selection, effect = paletteEffect.kind
-        return ChildrenReader(content) { children in
-            ForEach(children) { child in
-                let isChosen = !isMixed && child.traits.isTagged(selection)
-                Button { choose(child) } label: {
-                    switch effect {
-                    case .automatic where isChosen: child.foregroundStyle(.tint)
-                    case .variant(let variant) where isChosen: child.symbolVariant(variant).foregroundStyle(.tint)
-                    default: child
-                    }
+        var variant = symbolVariants, isTinted = true
+        switch effect { case .automatic: break; case .custom: isTinted = false; case .variant(let chosen): variant = chosen }
+        // The children are ready when they arrive here, so the chosen one comes from a second set in its own style.
+        return ChildrenReader(content) { plain in
+            ChildrenReader(content.environment(\.symbolVariants, variant).environment(\.foregroundStyle, isTinted ? AnyShapeStyle(.tint) : ownForeground)) { marked in
+                ForEach(plain.indices, id: \.self) { index in
+                    let child = plain[index], isChosen = !isMixed && child.traits.isTagged(selection)
+                    Button { choose(child) } label: { (isChosen && index < marked.count ? marked[index] : child).frame(height: usesGlass ? 77 : 64) }
+                        .accessibilityAddTraits(isChosen ? .isSelected : [])
                 }
-                .accessibilityAddTraits(isChosen ? .isSelected : [])
             }
         }
     }

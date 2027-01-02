@@ -58,6 +58,7 @@ struct FindBar: View {
     @State private var replacement = ""
     @State private var replaces = false
     @FocusState private var isTyping: Bool
+    @Environment(\.usesGlass) private var usesGlass
     init(text: Binding<String>, words: Binding<String>, current: Binding<Int>, count: Int, allowsReplacing: Bool, done: @escaping @MainActor () -> Void) {
         (_text, _words, _current) = (text, words, current)
         (self.count, self.allowsReplacing, self.done) = (count, allowsReplacing, done)
@@ -88,7 +89,7 @@ struct FindBar: View {
                 }
             }
         }
-        .font(.body).multilineTextAlignment(.leading).foregroundStyle(Color.primary).lineSpacing(0)
+        .font(.body).multilineTextAlignment(.leading).environment(\.foregroundStyle, usesGlass ? AnyShapeStyle(Color.primary) : nil).lineSpacing(0)
         .padding(.horizontal, 12).padding(.vertical, 8).background(.bar).overlay(alignment: .top) { Divider() }
         .onAppear { isTyping = true }
     }
