@@ -133,7 +133,6 @@ public enum ToolSteps {
     /// same library once for each object. An app with thousands of files runs into Linux's limit of 65,530 mapped files that way, and the linker
     /// says "Cannot allocate memory". So simbuild takes the place of the tool that collects the names, and keeps each one once.
     public static func link(_ command: [String]) throws -> Never {
-        var command = command
         let compiler = command.first ?? "swiftc"
         let folders = compiler.contains("/") ? [compiler.deletingLastPathComponent] : (ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator: ":").map(String.init)
         var places: [String] = []
