@@ -91,13 +91,13 @@ public let MKMapCameraZoomDefault: CLLocationDistance = -1
 }
 // What the map does where its delegate has no method.
 extension MKMapViewDelegate {
-  func mapView(_ mapView: MKMapView, viewFor annotation: any MKAnnotation) -> MKAnnotationView? { mapView?(mapView, viewFor: annotation) ?? nil }
-  func mapView(_ mapView: MKMapView, selectionAccessoryFor annotation: any MKAnnotation) -> MKSelectionAccessory? { mapView?(mapView, selectionAccessoryFor: annotation) ?? nil }
-  func mapView(_ mapView: MKMapView, rendererFor overlay: any MKOverlay) -> MKOverlayRenderer { mapView?(mapView, rendererFor: overlay) ?? MKOverlayRenderer(overlay: overlay) }
-  func mapView(_ mapView: MKMapView, didAdd views: [MKAnnotationView]) { mapView?(mapView, didAdd: views) }
-  func mapView(_ mapView: MKMapView, didAdd renderers: [MKOverlayRenderer]) { mapView?(mapView, didAdd: renderers) }
-  func mapView(_ mapView: MKMapView, regionWillChangeAnimated animated: Bool) { mapView?(mapView, regionWillChangeAnimated: animated) }
-  func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) { mapView?(mapView, regionDidChangeAnimated: animated) }
+  func mapView(_ mapView: MKMapView, viewFor annotation: any MKAnnotation) -> MKAnnotationView? { self.mapView?(mapView, viewFor: annotation) ?? nil }
+  func mapView(_ mapView: MKMapView, selectionAccessoryFor annotation: any MKAnnotation) -> MKSelectionAccessory? { self.mapView?(mapView, selectionAccessoryFor: annotation) ?? nil }
+  func mapView(_ mapView: MKMapView, rendererFor overlay: any MKOverlay) -> MKOverlayRenderer { self.mapView?(mapView, rendererFor: overlay) ?? MKOverlayRenderer(overlay: overlay) }
+  func mapView(_ mapView: MKMapView, didAdd views: [MKAnnotationView]) { self.mapView?(mapView, didAdd: views) }
+  func mapView(_ mapView: MKMapView, didAdd renderers: [MKOverlayRenderer]) { self.mapView?(mapView, didAdd: renderers) }
+  func mapView(_ mapView: MKMapView, regionWillChangeAnimated animated: Bool) { self.mapView?(mapView, regionWillChangeAnimated: animated) }
+  func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) { self.mapView?(mapView, regionDidChangeAnimated: animated) }
   func mapViewDidChangeVisibleRegion(_ mapView: MKMapView) { mapViewDidChangeVisibleRegion?(mapView) }
   func mapViewWillStartLoadingMap(_ mapView: MKMapView) { mapViewWillStartLoadingMap?(mapView) }
   func mapViewWillStartRenderingMap(_ mapView: MKMapView) { mapViewWillStartRenderingMap?(mapView) }
@@ -106,16 +106,16 @@ extension MKMapViewDelegate {
   func mapViewDidFinishLoadingMap(_ mapView: MKMapView) { mapViewDidFinishLoadingMap?(mapView) }
   func mapViewDidFailLoadingMap(_ mapView: MKMapView, withError error: any Error) { mapViewDidFailLoadingMap?(mapView, withError: error) }
   func mapViewDidFinishRenderingMap(_ mapView: MKMapView, fullyRendered: Bool) { mapViewDidFinishRenderingMap?(mapView, fullyRendered: fullyRendered) }
-  func mapView(_ mapView: MKMapView, didSelect view: MKAnnotationView) { mapView?(mapView, didSelect: view) }
-  func mapView(_ mapView: MKMapView, didDeselect view: MKAnnotationView) { mapView?(mapView, didDeselect: view) }
-  func mapView(_ mapView: MKMapView, didSelect annotation: any MKAnnotation) { mapView?(mapView, didSelect: annotation) }
-  func mapView(_ mapView: MKMapView, didDeselect annotation: any MKAnnotation) { mapView?(mapView, didDeselect: annotation) }
-  func mapView(_ mapView: MKMapView, annotationView view: MKAnnotationView, calloutAccessoryControlTapped control: UIControl) { mapView?(mapView, annotationView: view, calloutAccessoryControlTapped: control) }
-  func mapView(_ mapView: MKMapView, annotationView view: MKAnnotationView, didChange newState: MKAnnotationView.DragState, fromOldState oldState: MKAnnotationView.DragState) { mapView?(mapView, annotationView: view, didChange: newState, fromOldState: oldState) }
-  func mapView(_ mapView: MKMapView, didUpdate userLocation: MKUserLocation) { mapView?(mapView, didUpdate: userLocation) }
-  func mapView(_ mapView: MKMapView, didFailToLocateUserWithError error: any Error) { mapView?(mapView, didFailToLocateUserWithError: error) }
-  func mapView(_ mapView: MKMapView, didChange mode: MKUserTrackingMode, animated: Bool) { mapView?(mapView, didChange: mode, animated: animated) }
-  func mapView(_ mapView: MKMapView, clusterAnnotationForMemberAnnotations memberAnnotations: [any MKAnnotation]) -> MKClusterAnnotation { mapView?(mapView, clusterAnnotationForMemberAnnotations: memberAnnotations) ?? MKClusterAnnotation(memberAnnotations: memberAnnotations) }
+  func mapView(_ mapView: MKMapView, didSelect view: MKAnnotationView) { self.mapView?(mapView, didSelect: view) }
+  func mapView(_ mapView: MKMapView, didDeselect view: MKAnnotationView) { self.mapView?(mapView, didDeselect: view) }
+  func mapView(_ mapView: MKMapView, didSelect annotation: any MKAnnotation) { self.mapView?(mapView, didSelect: annotation) }
+  func mapView(_ mapView: MKMapView, didDeselect annotation: any MKAnnotation) { self.mapView?(mapView, didDeselect: annotation) }
+  func mapView(_ mapView: MKMapView, annotationView view: MKAnnotationView, calloutAccessoryControlTapped control: UIControl) { self.mapView?(mapView, annotationView: view, calloutAccessoryControlTapped: control) }
+  func mapView(_ mapView: MKMapView, annotationView view: MKAnnotationView, didChange newState: MKAnnotationView.DragState, fromOldState oldState: MKAnnotationView.DragState) { self.mapView?(mapView, annotationView: view, didChange: newState, fromOldState: oldState) }
+  func mapView(_ mapView: MKMapView, didUpdate userLocation: MKUserLocation) { self.mapView?(mapView, didUpdate: userLocation) }
+  func mapView(_ mapView: MKMapView, didFailToLocateUserWithError error: any Error) { self.mapView?(mapView, didFailToLocateUserWithError: error) }
+  func mapView(_ mapView: MKMapView, didChange mode: MKUserTrackingMode, animated: Bool) { self.mapView?(mapView, didChange: mode, animated: animated) }
+  func mapView(_ mapView: MKMapView, clusterAnnotationForMemberAnnotations memberAnnotations: [any MKAnnotation]) -> MKClusterAnnotation { self.mapView?(mapView, clusterAnnotationForMemberAnnotations: memberAnnotations) ?? MKClusterAnnotation(memberAnnotations: memberAnnotations) }
 }
 #else
 @preconcurrency @MainActor public protocol MKMapViewDelegate: AnyObject {
