@@ -60,7 +60,7 @@ import Foundation
             isHomeLight = new
         }
         guard fits, !wish.isHidden, wish.scheme == nil else { return changes }
-        let new = sim_status_bar_wants_light(pixels, Int64(bytesPerRow), Double(scale), Double(width), Double(safeTop), Int32(version), hasLooked ? look : -1)
+        let new = sim_status_bar_wants_light(pixels, Int64(bytesPerRow), Double(scale), Double(width), Double(safeTop), Int32(version), hasLooked ? look : isDark ? -2 : -1)
         defer { (look, hasLooked) = (new, true) }
         return changes || new != look
     }
