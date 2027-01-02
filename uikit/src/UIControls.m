@@ -597,12 +597,13 @@ NSString *SIMFirstText(UIView *v) {
   [self setNeedsLayout];
 }
 // Whole points per segment, with a 1 point line between them on iOS 18.
-// Measured: on iOS 18.0 a segment has 17.33 points of room beside its title in bold, on 27.2 it has 18 beside the plain one. So choosing one changes no width.
+// Fitted to the frames in test-apps/18-details-swiftui, page "segments", on iOS 18.0 and 27.2: the title in medium weight and 18 1/3 points,
+// rounded up. Choosing a segment changes no width.
 - (CGFloat)simContent:(UISegment *)s {
-  if (!s.label) return MAX(ceil(s.image.intrinsicContentSize.width - 1e-6) + 18, Now() ? 32 : 0);
-  UIFont *f = [self titleTextAttributesForState:UIControlStateNormal][NSFontAttributeName] ?: [s simFont:!Now()];
-  CGFloat w = [s.label.text ?: @"" sizeWithAttributes:@{NSFontAttributeName : f}].width;
-  return MAX(ceil(w + (Now() ? 18 : 52 / 3.0) - 1e-6), Now() ? 32 : 0);
+  CGFloat least = Now() ? 32 : 0;
+  if (!s.label) return MAX(ceil(s.image.intrinsicContentSize.width - 1e-6) + 18, least);
+  UIFont *f = [self titleTextAttributesForState:UIControlStateNormal][NSFontAttributeName] ?: [UIFont systemFontOfSize:[s simFont:NO].pointSize weight:UIFontWeightMedium];
+  return MAX(ceil([s.label.text ?: @"" sizeWithAttributes:@{NSFontAttributeName : f}].width + 55 / 3.0 - 1e-6), least);
 }
 - (CGRect)simRect:(NSInteger)i {
   NSInteger n = (NSInteger)_segments.count;

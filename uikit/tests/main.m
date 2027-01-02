@@ -4281,14 +4281,16 @@ static void TestWheelSettles(void) {
 }
 static void TestSegmentWidths(void) {
   BOOL now = SIMSystemVersion() >= 26;
-  UISegmentedControl *s = [[UISegmentedControl alloc] initWithItems:@[ @"All", @"Much longer", @"3" ]];
-  CGFloat longest = [@"Much longer" sizeWithAttributes:@{NSFontAttributeName : [UIFont systemFontOfSize:13 weight:now ? UIFontWeightMedium : UIFontWeightSemibold]}].width;
-  CGFloat wide = ceil(longest + (now ? 18 : 52 / 3.0)) * 3 + (now ? 0 : 2);
+  // The widths of Apple's segments.
+  NSDictionary *each = @{@"Two" : @44, @"Three" : @55, @"Only" : @47, @"i" : now ? @32 : @22, @"A much longer one" : @135};
+  for (NSString *t in each) NEAR([[UISegmentedControl alloc] initWithItems:@[ t ]].intrinsicContentSize.width, [each[t] doubleValue], 0.01);
+  UISegmentedControl *s = [[UISegmentedControl alloc] initWithItems:@[ @"One", @"A much longer one", @"3" ]];
+  CGFloat wide = 135 * 3 + (now ? 0 : 2);
   NEAR(s.intrinsicContentSize.width, wide, 0.01);
   s.selectedSegmentIndex = 1; [s layoutIfNeeded];
   NEAR(s.intrinsicContentSize.width, wide, 0.01);
   s.frame = CGRectMake(0, 0, 120, 32); [s layoutIfNeeded];
-  UILabel *l = LabelWith(s, @"Much longer");
+  UILabel *l = LabelWith(s, @"A much longer one");
   NEAR(l.frame.origin.x, 6, 0.01);
 }
 static void TestScrollDistance(void) {
