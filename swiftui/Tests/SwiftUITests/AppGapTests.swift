@@ -11,7 +11,7 @@ import Testing
     @Test func scaledMetricFollowsTextSize() {
         let normal = phone(Metric()), large = phone(Metric().dynamicTypeSize(.accessibility5)), limited = phone(Metric().dynamicTypeSize(...DynamicTypeSize.large).dynamicTypeSize(.accessibility5))
         #expect(normal.frame("a")![2] == 20)
-        #expect(abs(large.frame("a")![2] - 20 * 53 / 17) < 0.4 && abs(large.frame("b")![2] - 60) < 0.4)
+        #expect(abs(large.frame("a")![2] - 20 * 62 / 22) < 0.4 && abs(large.frame("b")![2] - 34 * 70 / 41) < 0.4)
         #expect(limited.frame("a")![2] == 20)
     }
 
