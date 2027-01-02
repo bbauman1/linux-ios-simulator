@@ -5,6 +5,7 @@
 #include <CoreAudio/SIMSoundTypes.h>
 #include <CoreMIDITypes/CoreMIDITypes.h>
 #include <dispatch/dispatch.h>
+#include <math.h>
 #include <stdio.h>
 #ifndef TRUE  // from Apple's MacTypes.h
 #define TRUE 1

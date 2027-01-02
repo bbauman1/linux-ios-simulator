@@ -1,6 +1,9 @@
 // The part of Core Foundation that Objective-C apps use beside Foundation. Clean room, from public documentation.
 // Every CF object is the Foundation object of the same kind, so bridging casts cost nothing. Allocators are ignored.
 #pragma once
+#ifndef __deprecated_msg
+#define __deprecated_msg(msg) __attribute__((__deprecated__(msg)))
+#endif
 #ifdef __OBJC__
 #import <Foundation/Foundation.h>
 #else
@@ -173,6 +176,7 @@ CF_EXPORT unsigned long CFStringConvertEncodingToNSStringEncoding(CFStringEncodi
 
 CF_EXPORT CFTypeID CFDataGetTypeID(void);
 CF_EXPORT CFDataRef CFDataCreate(CFAllocatorRef a, const UInt8 *bytes, CFIndex n) CF_RETURNS_RETAINED;
+CF_EXPORT CFDataRef CFDataCreateWithBytesNoCopy(CFAllocatorRef a, const UInt8 *bytes, CFIndex n, CFAllocatorRef release) CF_RETURNS_RETAINED;
 CF_EXPORT CFMutableDataRef CFDataCreateMutable(CFAllocatorRef a, CFIndex capacity) CF_RETURNS_RETAINED;
 CF_EXPORT CFIndex CFDataGetLength(CFDataRef d);
 CF_EXPORT const UInt8 *CFDataGetBytePtr(CFDataRef d);
@@ -267,6 +271,10 @@ typedef CF_OPTIONS(CFOptionFlags, CFRunLoopActivity) {
   kCFRunLoopExit = 128, kCFRunLoopAllActivities = 0x0FFFFFFFU,
 };
 CF_EXPORT const CFRunLoopMode kCFRunLoopDefaultMode __attribute__((swift_name("CFRunLoopMode.defaultMode"))), kCFRunLoopCommonModes __attribute__((swift_name("CFRunLoopMode.commonModes")));
+typedef CF_ENUM(SInt32, CFRunLoopRunResult) { kCFRunLoopRunFinished = 1, kCFRunLoopRunStopped = 2, kCFRunLoopRunTimedOut = 3, kCFRunLoopRunHandledSource = 4 };
+CF_EXPORT void CFRunLoopRun(void);
+CF_EXPORT CFRunLoopRunResult CFRunLoopRunInMode(CFRunLoopMode mode, double seconds, Boolean returnAfterSourceHandled);
+CF_EXPORT void CFRunLoopStop(CFRunLoopRef loop);
 CF_EXPORT CFRunLoopRef CFRunLoopGetMain(void);
 CF_EXPORT CFRunLoopRef CFRunLoopGetCurrent(void);
 CF_EXPORT void CFRunLoopWakeUp(CFRunLoopRef r);

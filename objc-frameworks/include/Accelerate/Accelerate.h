@@ -86,6 +86,7 @@ CF_EXPORT vImage_Error vImageHistogramCalculation_ARGB8888(const vImage_Buffer *
 CF_EXPORT vImage_Error vImageConvert_BGRA8888toRGB565(const vImage_Buffer *src, const vImage_Buffer *dst, vImage_Flags flags);
 CF_EXPORT vImage_Error vImageConvert_RGB565toBGRA8888(Pixel_8 alpha, const vImage_Buffer *src, const vImage_Buffer *dst, vImage_Flags flags);
 
+#if defined(__swift__) || !__has_include(<Accelerate/vDSP.h>)
 // vDSP: Fourier transforms. Swift's Accelerate module has the simple vector functions and the names for lengths and strides.
 #ifndef __swift__
 typedef unsigned long vDSP_Length;
@@ -108,4 +109,5 @@ CF_EXPORT void vDSP_ztoc(const DSPSplitComplex *z, long iz, DSPComplex *c, long 
 CF_EXPORT void vDSP_zvabs(const DSPSplitComplex *a, long ia, float *c, long ic, unsigned long n);
 CF_EXPORT void vDSP_zvmags(const DSPSplitComplex *a, long ia, float *c, long ic, unsigned long n);
 CF_EXPORT void vDSP_hann_window(float *c, unsigned long n, int flags);
+#endif
 #endif

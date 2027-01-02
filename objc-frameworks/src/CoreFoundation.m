@@ -6,7 +6,9 @@
 #import <objc/runtime.h>
 #include <stdatomic.h>
 
-const CFAllocatorRef kCFAllocatorDefault = NULL, kCFAllocatorSystemDefault = NULL, kCFAllocatorMalloc = NULL, kCFAllocatorNull = NULL;
+const CFAllocatorRef kCFAllocatorDefault = NULL, kCFAllocatorSystemDefault = NULL, kCFAllocatorMalloc = NULL;
+static struct { Class isa; CFAllocatorContext context; } nullAllocator;  // laid out like SIMAllocator; only told apart from the others, never sent a message
+const CFAllocatorRef kCFAllocatorNull = (CFAllocatorRef)&nullAllocator;
 // Constants to apps, but filled in at load. As `const` they would be in read-only memory.
 id simCFNull __asm__("kCFNull"), simCFTrue __asm__("kCFBooleanTrue"), simCFFalse __asm__("kCFBooleanFalse");
 const CFTimeInterval kCFAbsoluteTimeIntervalSince1970 = 978307200.0, kCFAbsoluteTimeIntervalSince1904 = 3061152000.0;
@@ -133,6 +135,12 @@ CFIndex CFStringGetBytes(CFStringRef s, CFRange range, CFStringEncoding e, UInt8
 CFComparisonResult CFStringCompare(CFStringRef a, CFStringRef b, CFStringCompareFlags f) { return (CFComparisonResult)[(NSString *)a compare:(NSString *)b options:(NSStringCompareOptions)f]; }
 
 CFDataRef CFDataCreate(CFAllocatorRef a, const UInt8 *b, CFIndex n) { return (CFDataRef)[[NSData alloc] initWithBytes:b length:n]; }
+CFDataRef CFDataCreateWithBytesNoCopy(CFAllocatorRef a, const UInt8 *b, CFIndex n, CFAllocatorRef release) {
+  if (release == kCFAllocatorNull) return (CFDataRef)[[NSData alloc] initWithBytesNoCopy:(void *)b length:n freeWhenDone:NO];
+  CFAllocatorContext c; CFAllocatorGetContext(release, &c);
+  if (!c.deallocate) return (CFDataRef)[[NSData alloc] initWithBytesNoCopy:(void *)b length:n freeWhenDone:YES];
+  CFDataRef d = CFDataCreate(a, b, n); c.deallocate((void *)b, c.info); return d;
+}
 CFMutableDataRef CFDataCreateMutable(CFAllocatorRef a, CFIndex n) { return (CFMutableDataRef)[[NSMutableData alloc] init]; }
 CFIndex CFDataGetLength(CFDataRef d) { return [(NSData *)d length]; }
 const UInt8 *CFDataGetBytePtr(CFDataRef d) { return [(NSData *)d bytes]; }
@@ -363,6 +371,18 @@ void CFRunLoopWakeUp(CFRunLoopRef r) {
   NSThread *t = r == CFRunLoopGetMain() ? NSThread.mainThread : objc_getAssociatedObject((id)r, &LoopThread);
   if (t && !t.isFinished) [(id)NSNull.null performSelector:@selector(simNothing) onThread:t withObject:nil waitUntilDone:NO];
 }
+static char Stopped;  // on a run loop that was told to stop
+CFRunLoopRunResult CFRunLoopRunInMode(CFRunLoopMode mode, double seconds, Boolean once) {
+  NSRunLoop *r = NSRunLoop.currentRunLoop; NoteThread(r); NSDate *end = [NSDate dateWithTimeIntervalSinceNow:seconds]; NSString *m = CFEqual(mode, kCFRunLoopDefaultMode) ? NSDefaultRunLoopMode : (NSString *)mode;
+  do {
+    @autoreleasepool { handledSource = false; if (![r runMode:m beforeDate:end]) return kCFRunLoopRunFinished; }
+    if (objc_getAssociatedObject(r, &Stopped)) { objc_setAssociatedObject(r, &Stopped, nil, OBJC_ASSOCIATION_RETAIN); return kCFRunLoopRunStopped; }
+    if (once && handledSource) return kCFRunLoopRunHandledSource;
+  } while (end.timeIntervalSinceNow > 0);
+  return kCFRunLoopRunTimedOut;
+}
+void CFRunLoopRun(void) { while (CFRunLoopRunInMode(kCFRunLoopDefaultMode, 1e9, false) == kCFRunLoopRunTimedOut) {} }
+void CFRunLoopStop(CFRunLoopRef r) { objc_setAssociatedObject((id)r, &Stopped, @YES, OBJC_ASSOCIATION_RETAIN); CFRunLoopWakeUp(r); }
 void CFRunLoopPerformBlock(CFRunLoopRef r, CFTypeRef mode, void (^block)(void)) {
   // Runs on the next turn, whatever the mode.
   CFRunLoopObserverRef o = CFRunLoopObserverCreateWithHandler(NULL, kCFRunLoopBeforeSources, false, 0, ^(CFRunLoopObserverRef x, CFRunLoopActivity a) { block(); });

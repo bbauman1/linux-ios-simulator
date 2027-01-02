@@ -39,7 +39,19 @@
 #import <Foundation/Foundation.h>
 #import <CoreFoundation/CoreFoundation.h>
 #include <Security/Security.h>
+#import <CFNetwork/CFNetwork.h>  // Apple's Foundation brings it along on iOS.
 #include <os/lock.h>
+@interface NSRunLoop (SIMCoreFoundation)
+- (nonnull CFRunLoopRef)getCFRunLoop;
+@end
+#ifdef __cplusplus
+extern "C" {
+#endif
+extern NSString *_Nonnull const NSStreamNetworkServiceTypeVoIP, *_Nonnull const NSStreamNetworkServiceTypeVideo, *_Nonnull const NSStreamNetworkServiceTypeBackground, *_Nonnull const NSStreamNetworkServiceTypeVoice,
+    *_Nonnull const NSStreamNetworkServiceTypeCallSignaling;
+#ifdef __cplusplus
+}
+#endif
 // Apple's runtime finds methods by name alone. libobjc2 also compares the type encoding, so a method
 // added at run time with a loosely written encoding ("v:@") would never be called. These use the
 // encoding of the method the class already has or inherits.

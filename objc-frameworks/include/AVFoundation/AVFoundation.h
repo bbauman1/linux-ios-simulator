@@ -24,7 +24,8 @@ FOUNDATION_EXPORT AVMetadataFormat const AVMetadataFormatID3Metadata NS_SWIFT_NA
 typedef NSString *AVMetadataObjectType NS_TYPED_ENUM NS_SWIFT_NAME(AVMetadataObject.ObjectType);
 typedef NSString *AVAudioTimePitchAlgorithm NS_TYPED_ENUM;
 FOUNDATION_EXPORT AVMediaType const AVMediaTypeVideo, AVMediaTypeAudio, AVMediaTypeText, AVMediaTypeMetadata;
-FOUNDATION_EXPORT AVFileType const AVFileTypeMPEG4 NS_SWIFT_NAME(mp4), AVFileTypeQuickTimeMovie NS_SWIFT_NAME(mov), AVFileTypeAppleM4A NS_SWIFT_NAME(m4a), AVFileTypeAppleM4V NS_SWIFT_NAME(m4v), AVFileTypeWAVE NS_SWIFT_NAME(wav), AVFileTypeMPEGLayer3 NS_SWIFT_NAME(mp3);
+FOUNDATION_EXPORT AVFileType const AVFileTypeMPEG4 NS_SWIFT_NAME(mp4), AVFileTypeQuickTimeMovie NS_SWIFT_NAME(mov), AVFileTypeAppleM4A NS_SWIFT_NAME(m4a), AVFileTypeAppleM4V NS_SWIFT_NAME(m4v), AVFileTypeWAVE NS_SWIFT_NAME(wav), AVFileTypeMPEGLayer3 NS_SWIFT_NAME(mp3),
+    AVFileTypeCoreAudioFormat NS_SWIFT_NAME(caf), AVFileTypeAIFF NS_SWIFT_NAME(aiff), AVFileTypeAIFC NS_SWIFT_NAME(aifc);
 FOUNDATION_EXPORT AVFileType const AVFileTypeJPEG NS_SWIFT_NAME(jpg), AVFileTypeHEIC NS_SWIFT_NAME(heic);
 FOUNDATION_EXPORT AVLayerVideoGravity const AVLayerVideoGravityResize, AVLayerVideoGravityResizeAspect, AVLayerVideoGravityResizeAspectFill;
 FOUNDATION_EXPORT AVVideoCodecType const AVVideoCodecTypeH264 NS_SWIFT_NAME(h264), AVVideoCodecTypeHEVC NS_SWIFT_NAME(hevc), AVVideoCodecTypeJPEG NS_SWIFT_NAME(jpeg), AVVideoCodecTypeHEVCWithAlpha NS_SWIFT_NAME(hevcWithAlpha);
@@ -573,6 +574,12 @@ typedef NS_ENUM(NSUInteger, AVAudioSessionRouteChangeReason) { AVAudioSessionRou
 - (BOOL)overrideOutputAudioPort:(AVAudioSessionPortOverride)portOverride error:(NSError *_Nullable *_Nullable)outError;
 - (BOOL)setPreferredInput:(nullable AVAudioSessionPortDescription *)inPort error:(NSError *_Nullable *_Nullable)outError;
 - (BOOL)setInputDataSource:(nullable AVAudioSessionDataSourceDescription *)dataSource error:(NSError *_Nullable *_Nullable)outError;
+@property(readonly, nullable) NSArray<AVAudioSessionDataSourceDescription *> *inputDataSources, *outputDataSources;
+@property(readonly, nullable) AVAudioSessionDataSourceDescription *inputDataSource, *outputDataSource;
+- (BOOL)setOutputDataSource:(nullable AVAudioSessionDataSourceDescription *)dataSource error:(NSError *_Nullable *_Nullable)outError;
+@property(readonly) float inputGain;
+@property(readonly, getter=isInputGainSettable) BOOL inputGainSettable;
+- (BOOL)setInputGain:(float)gain error:(NSError *_Nullable *_Nullable)outError;
 - (BOOL)setPreferredSampleRate:(double)sampleRate error:(NSError *_Nullable *_Nullable)outError;
 - (BOOL)setPreferredIOBufferDuration:(NSTimeInterval)duration error:(NSError *_Nullable *_Nullable)outError;
 @end

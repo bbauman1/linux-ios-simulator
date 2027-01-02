@@ -107,10 +107,10 @@ def main(module, root, header, swift):
     F = root + '/frameworks/Sources/'; read = lambda *ds: '\n'.join(open(f).read() for d in ds for f in sorted(glob.glob(F + d + '/*.swift')))
     types = open(f'{here}/objc/{module}ForC.h').read(); own = f'{here}/objc/{module}ForC.swift'; own = open(own).read() if os.path.exists(own) else f'import Foundation\n'
     body, code, out = [], [], []; sound = module == 'AudioToolbox'
-    if sound: constant(body, types + open(root + '/objc-frameworks/include/CoreAudio/SIMSoundTypes.h').read(), read('CoreAudioTypes', 'CoreAudio', module))
+    if sound: constant(body, types + '\n'.join(re.findall(r'^// C: .*', own, re.M)) + open(root + '/objc-frameworks/include/CoreAudio/SIMSoundTypes.h').read(), read('CoreAudioTypes', 'CoreAudio', module))
     else: IN_C.clear(); IN_C.update(PLAIN)
     for n, c, s in functions(read(module), set(re.findall(r'@_cdecl\("(\w+)"\)', own)), r'\w' if sound else r'vDSP_|vv|cblas_|catlas_'):
-        if c: body.append(f'CF_EXPORT {c};' if sound else f'extern {c};'.replace('SInt32', 'int')); code.append(s)
+        if c: body.append(f'CF_EXPORT {c};' if sound else re.sub(r'(?<=[ *])\w+(?=[,)])', '', f'extern {c};'.replace('SInt32', 'int'))); code.append(s)
         else: out.append(n)
     body += re.findall(r'^// C: (.*)', own, re.M)
     with open(header, 'w') as f: f.write(types + '\n' + '\n'.join(body) + '\n#ifdef __cplusplus\n}\n#endif\n' + ('#pragma clang diagnostic pop\n' if sound else ''))

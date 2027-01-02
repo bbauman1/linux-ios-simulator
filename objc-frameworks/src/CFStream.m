@@ -11,6 +11,12 @@ NAME(kCFStreamPropertyHTTPAttemptPersistentConnection) NAME(kCFStreamPropertyHTT
 const CFStringRef kCFNetworkProxiesHTTPEnable = (__bridge const CFStringRef)@"HTTPEnable", kCFNetworkProxiesHTTPProxy = (__bridge const CFStringRef)@"HTTPProxy", kCFNetworkProxiesHTTPPort = (__bridge const CFStringRef)@"HTTPPort",
     kCFHTTPVersion1_0 = (__bridge const CFStringRef)@"HTTP/1.0", kCFHTTPVersion1_1 = (__bridge const CFStringRef)@"HTTP/1.1", kCFHTTPVersion2_0 = (__bridge const CFStringRef)@"HTTP/2.0";
 
+NSString *const NSStreamNetworkServiceTypeVoIP = @"kCFStreamNetworkServiceTypeVoIP", *const NSStreamNetworkServiceTypeVideo = @"kCFStreamNetworkServiceTypeVideo", *const NSStreamNetworkServiceTypeBackground = @"kCFStreamNetworkServiceTypeBackground",
+    *const NSStreamNetworkServiceTypeVoice = @"kCFStreamNetworkServiceTypeVoice", *const NSStreamNetworkServiceTypeCallSignaling = @"kCFStreamNetworkServiceTypeCallSignaling";
+@implementation NSRunLoop (SIMCoreFoundation)
+- (CFRunLoopRef)getCFRunLoop { return self == NSRunLoop.currentRunLoop ? CFRunLoopGetCurrent() : (__bridge CFRunLoopRef)self; }
+@end
+
 #pragma mark Messages
 @interface SIMHTTPMessage : NSObject <NSCopying> {
  @public BOOL _isRequest, _complete; NSString *_method, *_version, *_line; NSURL *_url; NSInteger _status; NSMutableArray<NSString *> *_names; NSMutableDictionary<NSString *, NSString *> *_values; NSMutableData *_body, *_raw;
