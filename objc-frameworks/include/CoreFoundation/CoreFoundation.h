@@ -67,6 +67,7 @@ typedef double CFTimeInterval, CFAbsoluteTime;
 enum { kCFNotFound = -1 };
 #ifdef SIM_SWIFT_CORE_FOUNDATION
 typedef struct { CFIndex location, length; } CFRange __attribute__((swift_private));  // Swift has its own
+CF_INLINE CFRange CFRangeMake(CFIndex l, CFIndex n) __attribute__((swift_private));
 #else
 typedef struct { CFIndex location, length; } CFRange;
 #endif

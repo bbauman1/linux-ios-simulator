@@ -59,6 +59,8 @@ final class BazelLoader {
         case "file": return item.path.map { [$0] } ?? []
         case "filegroup", "apple_resource_group": return ["srcs", "resources", "structured_resources"].flatMap { texts(label, $0) }.flatMap(files)
         case "output": return [made(label)]
+        case "http_file": return [output.appending(path: "external/\(text(label, "name") ?? "")/\((text(label, "url") ?? "").lastPathComponent)")]
+        case "swift_binary": return [output.appending(path: package(label) + "/" + (text(label, "name") ?? "tool"))]
         case "genrule": return texts(label, "outs").map { output.appending(path: package(label) + "/" + $0.drop { $0 == ":" }) }
         default: return []
         }
@@ -72,7 +74,7 @@ final class BazelLoader {
         for label in labels {
             switch items[label]?.kind {
             case "output": if let rule = text(label, "of") { found.insert(rule) }
-            case "genrule": found.insert(label)
+            case "genrule", "swift_binary", "http_file": found.insert(label)
             case "filegroup", "apple_resource_group": found.formUnion(makers(["srcs", "resources", "structured_resources"].flatMap { texts(label, $0) }))
             default: break
             }
@@ -179,41 +181,80 @@ final class BazelLoader {
     /// A command that makes files. It runs where Bazel would run it, in a folder that shows the workspace.
     private func addMaker(_ label: String) -> String? {
         if graph.targets[label] != nil { return label }
+        if let script = hostTool(label) ?? download(label) { return addScript(label, script, inputs: texts(label, "srcs").flatMap(files)) }
         guard items[label]?.kind == "genrule", let command = text(label, "cmd_bash") ?? text(label, "cmd") else {
             leftOut["rules that simbuild doesn't know (\(items[label]?.kind ?? "?"))", default: []].append(label); return nil
         }
-        let target = BuildTarget(id: label, name: text(label, "name") ?? label, kind: .aggregate, container: root, settings: settings(label, .aggregate, [:]))
-        let sources = texts(label, "srcs"), outputs = files(label), inputs = (sources + texts(label, "tools")).flatMap(files), place = output.appending(path: package(label))
+        let sources = texts(label, "srcs"), outputs = files(label), inputs = (sources + texts(label, "tools")).flatMap(files), place = shown(output.appending(path: package(label)))
         func location(_ name: String) -> [String] {
             let full = name.hasPrefix("//") || name.hasPrefix("@") ? (name.contains(":") ? name : name + ":" + name.lastPathComponent) : "\(label.split(separator: ":")[0]):\(name.drop { $0 == ":" })"
-            return files(full)
+            return files(full).map(shown)
         }
         var text = "", rest = command[...]
         while let dollar = rest.firstIndex(of: "$") {
             text += rest[..<dollar]; rest = rest[rest.index(after: dollar)...]
             if rest.hasPrefix("$") { text += "$"; rest = rest.dropFirst(); continue }
-            if rest.hasPrefix("@") { text += outputs.first ?? ""; rest = rest.dropFirst(); continue }
-            if rest.hasPrefix("<") { text += inputs.first ?? ""; rest = rest.dropFirst(); continue }
+            if rest.hasPrefix("@") { text += outputs.first.map(shown) ?? ""; rest = rest.dropFirst(); continue }
+            if rest.hasPrefix("<") { text += inputs.first.map(shown) ?? ""; rest = rest.dropFirst(); continue }
             guard rest.hasPrefix("("), let end = rest.firstIndex(of: ")") else { text += "$"; continue }
             let words = rest[rest.index(after: rest.startIndex)..<end].split(separator: " ", maxSplits: 1).map(String.init)
             rest = rest[rest.index(after: end)...]
             switch words.first {
-            case "SRCS": text += sources.flatMap(files).map(shellQuote).joined(separator: " ")
-            case "OUTS": text += outputs.map(shellQuote).joined(separator: " ")
-            case "@D": text += outputs.count == 1 ? outputs[0].deletingLastPathComponent : place
+            case "SRCS": text += sources.flatMap(files).map(shown).map(shellQuote).joined(separator: " ")
+            case "OUTS": text += outputs.map(shown).map(shellQuote).joined(separator: " ")
+            case "@D": text += outputs.count == 1 ? shown(outputs[0]).deletingLastPathComponent : place
             case "RULEDIR": text += place
-            case "GENDIR", "BINDIR": text += output
-            case "TARGET_CPU": text += "ios_x86_64"
+            case "GENDIR", "BINDIR": text += "bazel-out"
+            case "TARGET_CPU": text += command.contains("\"k8\"") ? "k8" : "ios_x86_64"  // a command that can build for Linux does, like a library of Linux
             case "COMPILATION_MODE": text += "dbg"
             default: text += words.count == 2 ? location(words[1]).joined(separator: " ") : ""
             }
         }
         text += rest
+        // Most commands were written for a Mac. scripts/mac-tools.sh stands next to the reader.
+        let tools = output.appending(path: ".mac-tools"), maker = options.toolchain.bazelReader.last.map { $0.deletingLastPathComponent.appending(path: "mac-tools.sh") } ?? ""
+        return addScript(label, "[ -e \(shellQuote(tools))/bin/sysctl ] || bash \(shellQuote(maker)) \(shellQuote(tools)) || exit 1\nunset SDKROOT; export PATH=\(shellQuote(tools))/bin:$PATH\n" + text, inputs: inputs)
+    }
+    /// A file the way a command in Bazel sees it: relative to the folder that it runs in, which some commands put in front themselves.
+    private func shown(_ path: String) -> String {
+        if path.hasPrefix(output + "/") { return "bazel-out/" + path.dropFirst(output.count + 1) }
+        return path.hasPrefix(root + "/") ? String(path.dropFirst(root.count + 1)) : path
+    }
+    /// A file that the workspace downloads. Programs for the Mac can't run here, and the computer has its own in their place.
+    private func download(_ label: String) -> String? {
+        guard items[label]?.kind == "http_file", let link = text(label, "url"), let path = files(label).first.map({ shellQuote($0) }) else { return nil }
+        if link.lowercased().contains(#/macos|darwin|-mac[.-]/#) { return "command tar -czf \(path) -T /dev/null" }
+        let sum = text(label, "sha256") ?? ""
+        return "curl -fsSL --retry 3 -o \(path).part \(shellQuote(link)) || exit 1\n" + (sum.isEmpty ? "" : "echo \(shellQuote(sum + "  " + (files(label).first ?? "") + ".part")) | sha256sum -c - > /dev/null || exit 1\n") + "mv \(path).part \(path)"
+    }
+
+    /// A program that commands of the build run, for the computer that builds.
+    private func hostTool(_ label: String) -> String? {
+        guard items[label]?.kind == "swift_binary", let program = files(label).first else { return nil }
+        let folder = program + "-parts", compiler = shellQuote(options.toolchain.hostSwiftc)
+        // Macs have a module for zlib.
+        var script = "unset SDKROOT; mkdir -p \(shellQuote(folder))\n[ ! -e /usr/include/zlib.h ] || echo 'module zlib [system] { header \"/usr/include/zlib.h\" link \"z\" export * }' > \(shellQuote(folder))/module.modulemap\n", done: Set<String> = [], objects: [String] = []
+        func compile(_ label: String, isProgram: Bool) {
+            guard done.insert(label).inserted, isProgram || items[label]?.kind == "swift_library" else { return }
+            for needed in texts(label, "deps") { compile(needed, isProgram: false) }
+            let module = text(label, "module_name") ?? c99Identifier(text(label, "name") ?? "tool"), object = folder.appending(path: module + ".o")
+            let words = flags(texts(label, "copts")) + texts(label, "defines").map { "-D" + $0 }
+            let files = texts(label, "srcs").flatMap(files).filter { fileRole($0) == .swift }
+            script += "\(compiler) -O -wmo -module-name \(module) -I \(shellQuote(folder)) " + (words + files).map(shellQuote).joined(separator: " ")
+            if isProgram { script += " " + objects.map(shellQuote).joined(separator: " ") + " " + texts(label, "linkopts").map(shellQuote).joined(separator: " ") + " -o \(shellQuote(program)) || exit 1\n" }
+            else { script += " -parse-as-library -emit-object -emit-module -emit-module-path \(shellQuote(folder.appending(path: module + ".swiftmodule"))) -o \(shellQuote(object)) || exit 1\n"; objects.append(object) }
+        }
+        compile(label, isProgram: true)
+        return script
+    }
+
+    private func addScript(_ label: String, _ text: String, inputs: [String]) -> String {
+        let target = BuildTarget(id: label, name: self.text(label, "name") ?? label, kind: .aggregate, container: root, settings: settings(label, .aggregate, [:])), outputs = files(label)
         let folders = Set(outputs.map(\.deletingLastPathComponent)).sorted().map(shellQuote).joined(separator: " "), view = output.appending(path: ".workspace")
-        target.scripts = [ScriptPhase(name: target.name, shell: "/bin/bash", script: "mkdir -p \(folders) \(shellQuote(view)) && ln -sfn \(shellQuote(root))/* \(shellQuote(view))/ && cd \(shellQuote(view)) || exit 1\n\(text)\n",
-                                      inputs: inputs, outputs: outputs, inputFileLists: [], outputFileLists: [], alwaysOutOfDate: false, beforeSources: true)]
+        let start = "mkdir -p \(folders) \(shellQuote(view)) && ln -sfn \(shellQuote(root))/* \(shellQuote(view))/ && ln -sfn \(shellQuote(output)) \(shellQuote(view))/bazel-out && cd \(shellQuote(view)) || exit 1\n"
+        target.scripts = [ScriptPhase(name: target.name, shell: "/bin/bash", script: start + text + "\n", inputs: inputs, outputs: outputs, inputFileLists: [], outputFileLists: [], alwaysOutOfDate: false, beforeSources: true, bringsTools: true)]
         graph.add(target)
-        for maker in makers(sources + texts(label, "tools")).sorted() where maker != label { if let id = addMaker(maker) { target.addDependency(id, link: false) } }
+        for maker in makers(texts(label, "srcs") + texts(label, "tools")).sorted() where maker != label { if let id = addMaker(maker) { target.addDependency(id, link: false) } }
         return label
     }
 
@@ -253,7 +294,8 @@ final class BazelLoader {
                     let bundle = BuildTarget(id: label, name: text(label, "name") ?? label, kind: .bundle, container: root, settings: settings(label, .bundle, [
                         "PRODUCT_NAME": name, "PRODUCT_BUNDLE_IDENTIFIER": text(label, "bundle_id") ?? "bundle." + name, "INFOPLIST_FILE": try writeInfo(label)]))
                     graph.add(bundle)
-                    try addResources(texts(label, "resources") + texts(label, "structured_resources"), to: bundle)
+                    try addResources(texts(label, "resources"), to: bundle)
+                    addFolders(of: label, to: bundle)
                 }
                 target.addDependency(label, link: false); bundles.append(.product(label))
             case "filegroup", "apple_resource_group": for part in ["srcs", "resources", "structured_resources"].flatMap({ texts(label, $0) }) { try add(part) }
@@ -280,6 +322,20 @@ final class BazelLoader {
         }
         for label in labels { try add(label) }
         if !bundles.isEmpty { target.copyPhases.append(CopyPhase(name: "Bundles", destination: "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)", items: bundles)) }
+    }
+
+    /// Files that keep their folders in the bundle, as they lie below the package or below a prefix that the rule names.
+    private func addFolders(of label: String, to target: BuildTarget) {
+        let folder = items[label]?.folder ?? root, prefixes = texts(label, "strip_structured_resources_prefixes")
+        var places: [String: [CopyPhase.Item]] = [:]
+        for path in texts(label, "structured_resources").flatMap(files) where path.hasPrefix(folder + "/") {
+            var name = String(path.dropFirst(folder.count + 1))
+            if let prefix = prefixes.first(where: { name.hasPrefix($0 + "/") }) { name = String(name.dropFirst(prefix.count + 1)) }
+            places[name.contains("/") ? "/" + name.deletingLastPathComponent : "", default: []].append(.file(path))
+        }
+        for (place, items) in places.sorted(by: { $0.key < $1.key }) {
+            target.copyPhases.append(CopyPhase(name: "Folders", destination: "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)" + place, items: items))
+        }
     }
 
     /// One Info.plist of all the pieces that a target names. A piece is a file, or text that the workspace's own rule puts between the

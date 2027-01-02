@@ -1673,7 +1673,7 @@ public final class Planner {
         for (index, phase) in target.scripts.enumerated() where phase.beforeSources == beforeSources {
             let root = settings.string("SRCROOT")
             let inputs = phase.inputPaths(settings), outputs = phase.outputPaths(settings)
-            let macTools = MacTools.used(in: phase.script, settings: settings)
+            let macTools = phase.bringsTools ? [] : MacTools.used(in: phase.script, settings: settings)
             switch options.scripts {
             case .none:
                 diagnostics.warn("\(target.id): script '\(phase.name)' was not run")

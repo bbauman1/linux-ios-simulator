@@ -37,10 +37,11 @@ class Reader:
     def __init__(self, root, defines):
         self.root, self.defines, self.targets, self.packages, self.modules = root, defines, {}, {}, {}
         self.package, self.notes = None, []
+        self.downloads = {}
         self.repositories = self.local_repositories()
 
     def local_repositories(self):
-        """Repositories that MODULE.bazel names by a path in the workspace."""
+        """Repositories that MODULE.bazel names by a path in the workspace. Single files that it downloads go into `downloads`."""
         found, path = {}, os.path.join(self.root, "MODULE.bazel")
         if os.path.exists(path):
             for statement in ast.parse(open(path, encoding="utf-8").read()).body:
@@ -48,6 +49,11 @@ class Reader:
                 if isinstance(call, ast.Call) and getattr(call.func, "id", "") in ("local_path_override", "local_repository"):
                     words = {k.arg: k.value.value for k in call.keywords if isinstance(k.value, ast.Constant)}
                     if "path" in words: found[words.get("module_name") or words.get("name")] = os.path.join(self.root, words["path"])
+                if isinstance(call, ast.Call) and getattr(call.func, "id", "") == "http_file":
+                    try: words = {k.arg: ast.literal_eval(k.value) for k in call.keywords}
+                    except ValueError: continue
+                    links = words.get("urls") or [words.get("url")]
+                    if words.get("name") and links[0]: self.downloads[f"@{words['name']}//file:file"] = {"name": words["name"], "url": links[0], "sha256": words.get("sha256", "")}
         return found
 
     # MARK: Labels and folders
@@ -237,6 +243,7 @@ class Reader:
             if label in result: continue
             self.read(label)
             target = self.targets.get(label)
+            if label in self.downloads: result[label] = {"kind": "http_file", "attributes": self.downloads[label]}; continue
             if not target:
                 folder, name = self.folder(label), label.rpartition(":")[2]
                 path = folder and os.path.join(folder, name)
