@@ -910,6 +910,24 @@ index 5215a99..d203c9e 100644
  	}
      }
        
+diff --git a/Source/GSPrivate.h b/Source/GSPrivate.h
+index 846382b..ccc0694 100644
+--- a/Source/GSPrivate.h
++++ b/Source/GSPrivate.h
+@@ -646,5 +646,13 @@ void GSWeakInit() GS_ATTRIB_PRIVATE;
+ BOOL objc_delete_weak_refs(id obj);
+ #endif
+ 
++/* The character that UTF-16 writes as two halves.
++ */
++static inline UTF32Char
++GSJoinHalves(unichar high, unichar low)
++{
++  return (((UTF32Char)high - 0xd800) << 10) + (low - 0xdc00) + 0x10000;
++}
++
+ #endif /* _GSPrivate_h_ */
+ 
 diff --git a/Source/GSSecureCoding.m b/Source/GSSecureCoding.m
 new file mode 100644
 index 0000000..9330d5a
@@ -955,7 +973,7 @@ index 0000000..9330d5a
 +SECURE(NSURLResponse)
 +SECURE(NSPredicate)
 diff --git a/Source/GSString.m b/Source/GSString.m
-index c7c185e..7317882 100644
+index c7c185e..3ba921f 100644
 --- a/Source/GSString.m
 +++ b/Source/GSString.m
 @@ -1275,6 +1275,10 @@ createTinyString(const char *str, int length)
@@ -1018,7 +1036,46 @@ index c7c185e..7317882 100644
  }
  
  static inline NSRange
-@@ -3656,6 +3653,10 @@ transmute(GSStr self, NSString *aString)
+@@ -3326,13 +3323,35 @@ rangeOfCharacter_u(GSStr self, NSCharacterSet *aSet, unsigned mask,
+   mImp = (BOOL(*)(id,SEL,unichar))
+     [aSet methodForSelector: cMemberSel];
+ 
+-  /* FIXME ... what about UTF-16 sequences of more than one 16bit value
+-   * corresponding to a single UCS-32 codepoint?
+-   */
+   for (i = start; i != stop; i += step)
+     {
+       unichar letter = self->_contents.u[i];
+ 
++      /* Two halves are one character, whichever comes first here.
++       */
++      if (letter >= 0xd800 && letter <= 0xdfff)
++	{
++	  BOOL		high = letter < 0xdc00;
++	  int		other = high ? i + 1 : i - 1;
++
++	  if (high == (step > 0) && other != stop)
++	    {
++	      unichar	half = self->_contents.u[other];
++
++	      if (high ? (half >= 0xdc00 && half <= 0xdfff)
++		: (half >= 0xd800 && half < 0xdc00))
++		{
++		  if ([aSet longCharacterIsMember: GSJoinHalves(
++		    high ? letter : half, high ? half : letter)])
++		    {
++		      range = NSMakeRange(high ? i : other, 2);
++		      break;
++		    }
++		  i = other;
++		  continue;
++		}
++	    }
++	}
+       if ((*mImp)(aSet, cMemberSel, letter))
+ 	{
+ 	  range = NSMakeRange(i, 1);
+@@ -3656,6 +3675,10 @@ transmute(GSStr self, NSString *aString)
  		       options: (NSUInteger)mask
  			 range: (NSRange)aRange
  {
@@ -1029,7 +1086,7 @@ index c7c185e..7317882 100644
    if (mask & NSNumericSearch)
      {
        return [super compare: aString options: mask range: aRange];
-@@ -4035,6 +4036,10 @@ agree, create a new GSCInlineString otherwise.
+@@ -4035,6 +4058,10 @@ agree, create a new GSCInlineString otherwise.
  		       options: (NSUInteger)mask
  			 range: (NSRange)aRange
  {
@@ -1040,7 +1097,7 @@ index c7c185e..7317882 100644
    if (mask & NSNumericSearch)
      {
        return [super compare: aString options: mask range: aRange];
-@@ -4491,6 +4496,10 @@ agree, create a new GSUInlineString otherwise.
+@@ -4491,6 +4518,10 @@ agree, create a new GSUInlineString otherwise.
  		       options: (NSUInteger)mask
  			 range: (NSRange)aRange
  {
@@ -1051,7 +1108,7 @@ index c7c185e..7317882 100644
    if (mask & NSNumericSearch)
      {
        return [super compare: aString options: mask range: aRange];
-@@ -4883,10 +4892,20 @@ NSAssert(_flags.owned == 1 && _zone != 0, NSInternalInconsistencyException);
+@@ -4883,10 +4914,20 @@ NSAssert(_flags.owned == 1 && _zone != 0, NSInternalInconsistencyException);
  			 length: (NSUInteger)length
  		   freeWhenDone: (BOOL)flag
  {
@@ -1073,7 +1130,7 @@ index c7c185e..7317882 100644
  }
  
  - (id) initWithCStringNoCopy: (char*)chars
-@@ -6055,49 +6074,6 @@ literalIsEqual(NXConstantString *self, id anObject)
+@@ -6055,49 +6096,6 @@ literalIsEqual(NXConstantString *self, id anObject)
    return range;
  }
  
@@ -1668,10 +1725,62 @@ index 867b155..14bc545 100644
    return (BOOL)ucal_equivalentTo(my->cal, [obj _UCalendar]);
  #else
 diff --git a/Source/NSCharacterSet.m b/Source/NSCharacterSet.m
-index 7cf2350..ba22f55 100644
+index 7cf2350..dd295c1 100644
 --- a/Source/NSCharacterSet.m
 +++ b/Source/NSCharacterSet.m
-@@ -1085,6 +1085,12 @@ static gs_mutex_t cache_lock = GS_MUTEX_INIT_STATIC;
+@@ -131,7 +131,11 @@
+     }
+   if (i < _length)
+     {
+-      return [NSData dataWithBytes: _data length: i];
++      if (i > _length)
++    {
++      i = _length;
++    }
++  return [NSData dataWithBytes: _data length: i];
+     }
+   return _obj;
+ }
+@@ -188,6 +192,11 @@
+       unsigned	i = GSBITMAP_SIZE * aPlane;
+       unsigned	e = GSBITMAP_SIZE * (aPlane + 1);
+ 
++      if (e > _length)
++	{
++	  e = _length;	// The last plane can be stored in part
++	}
++
+       while (i < e)
+ 	{
+ 	  if (_data[i] != 0)
+@@ -363,7 +372,7 @@
+        */
+       for (i = 0; i < length; i++)
+ 	{
+-	  unichar	letter;
++	  UTF32Char	letter;
+ 	  unichar	second;
+ 	  unsigned	byte;
+ 
+@@ -406,7 +415,7 @@
+ 
+       for (i = 0; i < length; i++)
+ 	{
+-	  unichar	letter;
++	  UTF32Char	letter;
+ 	  unichar	second;
+ 	  unsigned	byte;
+ 
+@@ -582,7 +591,7 @@
+ 
+       for (i = 0; i < length; i++)
+ 	{
+-	  unichar	letter;
++	  UTF32Char	letter;
+ 	  unichar	second;
+ 	  unsigned	byte;
+ 
+@@ -1085,6 +1094,12 @@ static gs_mutex_t cache_lock = GS_MUTEX_INIT_STATIC;
    return AUTORELEASE(c);
  }
  
@@ -1684,6 +1793,83 @@ index 7cf2350..ba22f55 100644
  - (BOOL) isEqual: (id)anObject
  {
    if (anObject == self)
+@@ -1093,42 +1108,24 @@ static gs_mutex_t cache_lock = GS_MUTEX_INIT_STATIC;
+     }
+   if ([anObject isKindOfClass: abstractClass])
+     {
+-      unsigned	i;
+-      unsigned	p;
+-      BOOL	(*rImp)(id, SEL, unichar);
+-      BOOL	(*oImp)(id, SEL, unichar);
+-      
+-      rImp = (BOOL (*)(id,SEL,unichar))
+-	[self methodForSelector: @selector(characterIsMember:)];
+-      oImp = (BOOL (*)(id,SEL,unichar))
+-	[anObject methodForSelector: @selector(characterIsMember:)];
+-
+-      for (p = 0; p <= 16; p++)
++      NSData		*mine = [self bitmapRepresentation];
++      NSData		*other = [anObject bitmapRepresentation];
++      NSData		*more = [mine length] > [other length] ? mine : other;
++      NSUInteger	both = MIN([mine length], [other length]);
++      NSUInteger	length = [more length];
++      const uint8_t	*bytes = [more bytes];
++
++      if (both > 0 && memcmp([mine bytes], [other bytes], both) != 0)
+ 	{
+-	  if ([self hasMemberInPlane: p] == YES)
+-	    {
+-	      if ([anObject hasMemberInPlane: p] == YES)
+-		{
+-		  for (i = 0; i <= 0xffff; i++)
+-		    {
+-		      if (rImp(self,  @selector(characterIsMember:), i)
+-			!= oImp(anObject, @selector(characterIsMember:), i))
+-			{
+-			  return NO;
+-			}
+-		    }
+-		}
+-	      else
+-		{
+-		  return NO;
+-		}
+-	    }
+-	  else
++	  return NO;
++	}
++      /* One can end in zeros that the other doesn't store.
++       */
++      while (both < length)
++	{
++	  if (bytes[both++] != 0)
+ 	    {
+-	      if ([anObject hasMemberInPlane: p] == YES)
+-		{
+-		  return NO;
+-		}
++	      return NO;
+ 	    }
+ 	}
+       return YES;
+@@ -1603,7 +1600,7 @@ static gs_mutex_t cache_lock = GS_MUTEX_INIT_STATIC;
+ 	[aString methodForSelector: @selector(characterAtIndex:)];
+       for (i = 0; i < length; i++)
+ 	{
+-	  unichar	letter;
++	  UTF32Char	letter;
+ 	  unichar	second;
+ 
+ 	  letter = (*get)(aString, @selector(characterAtIndex:), i);
+@@ -1801,7 +1798,7 @@ static gs_mutex_t cache_lock = GS_MUTEX_INIT_STATIC;
+ 
+       for (i = 0; i < length; i++)
+ 	{
+-	  unichar	letter;
++	  UTF32Char	letter;
+ 	  unichar	second;
+ 
+ 	  letter = (*get)(aString, @selector(characterAtIndex:), i);
 diff --git a/Source/NSData.m b/Source/NSData.m
 index 08c891c..6fb0d9d 100644
 --- a/Source/NSData.m
@@ -7937,7 +8123,7 @@ index a4251f4..a71f559 100644
        if (key == nil)
          {
 diff --git a/Source/NSString.m b/Source/NSString.m
-index 5d06cc0..14ac7bb 100644
+index 5d06cc0..0294ff3 100644
 --- a/Source/NSString.m
 +++ b/Source/NSString.m
 @@ -545,6 +545,71 @@ static unsigned rootOf(NSString *s, unsigned l)
@@ -8073,7 +8259,39 @@ index 5d06cc0..14ac7bb 100644
  }
  
  /**
-@@ -3037,31 +3124,23 @@ register_printf_atsign ()
+@@ -2478,6 +2565,31 @@ register_printf_atsign ()
+     {
+       unichar letter = (unichar)(*cImp)(self, caiSel, i);
+ 
++      /* Two halves are one character, whichever comes first here.
++       */
++      if (letter >= 0xd800 && letter <= 0xdfff)
++	{
++	  BOOL		high = letter < 0xdc00;
++	  unsigned int	other = high ? i + 1 : i - 1;
++
++	  if (high == (step > 0) && other != stop)
++	    {
++	      unichar	half = (unichar)(*cImp)(self, caiSel, other);
++
++	      if (high ? (half >= 0xdc00 && half <= 0xdfff)
++		: (half >= 0xd800 && half < 0xdc00))
++		{
++		  if ([aSet longCharacterIsMember: GSJoinHalves(
++		    high ? letter : half, high ? half : letter)])
++		    {
++		      range = NSMakeRange(high ? i : other, 2);
++		      break;
++		    }
++		  i = other;
++		  continue;
++		}
++	    }
++	}
+       if ((*mImp)(aSet, cMemberSel, letter))
+ 	{
+ 	  range = NSMakeRange(i, 1);
+@@ -3037,31 +3149,23 @@ register_printf_atsign ()
   */
  - (NSRange) rangeOfComposedCharacterSequenceAtIndex: (NSUInteger)anIndex
  {
@@ -8094,18 +8312,18 @@ index 5d06cc0..14ac7bb 100644
 -    [self methodForSelector: caiSel];
 -
 -  for (start = anIndex; start > 0; start--)
--    {
--      ch = (*caiImp)(self, caiSel, start);
--      if (uni_isnonsp(ch) == NO)
--        break;
--    }
--  for (end = start+1; end < length; end++)
      {
--      ch = (*caiImp)(self, caiSel, end);
+-      ch = (*caiImp)(self, caiSel, start);
 -      if (uni_isnonsp(ch) == NO)
 -        break;
 +      return GSComposedRange(NULL, length, anIndex);
      }
+-  for (end = start+1; end < length; end++)
+-    {
+-      ch = (*caiImp)(self, caiSel, end);
+-      if (uni_isnonsp(ch) == NO)
+-        break;
+-    }
 -
 -  return NSMakeRange(start, end-start);
 +  /* A part around the place is enough. */
@@ -8118,7 +8336,49 @@ index 5d06cc0..14ac7bb 100644
  }
  
  - (NSRange) rangeOfComposedCharacterSequencesForRange: (NSRange)range
-@@ -5879,6 +5958,31 @@ static NSFileManager *fm = nil;
+@@ -5640,6 +5744,20 @@ static NSFileManager *fm = nil;
+       while (end > 0)
+ 	{
+ 	  letter = (*caiImp)(self, caiSel, end-1);
++	  if (letter >= 0xdc00 && letter <= 0xdfff && end > 1)
++	    {
++	      unichar	high = (*caiImp)(self, caiSel, end-2);
++
++	      if (high >= 0xd800 && high < 0xdc00)
++		{
++		  if (![aSet longCharacterIsMember: GSJoinHalves(high, letter)])
++		    {
++		      break;
++		    }
++		  end -= 2;
++		  continue;
++		}
++	    }
+ 	  if ((*mImp)(aSet, cMemberSel, letter) == NO)
+ 	    {
+ 	      break;
+@@ -5649,6 +5767,20 @@ static NSFileManager *fm = nil;
+       while (start < end)
+ 	{
+ 	  letter = (*caiImp)(self, caiSel, start);
++	  if (letter >= 0xd800 && letter < 0xdc00 && start + 1 < end)
++	    {
++	      unichar	low = (*caiImp)(self, caiSel, start+1);
++
++	      if (low >= 0xdc00 && low <= 0xdfff)
++		{
++		  if (![aSet longCharacterIsMember: GSJoinHalves(letter, low)])
++		    {
++		      break;
++		    }
++		  start += 2;
++		  continue;
++		}
++	    }
+ 	  if ((*mImp)(aSet, cMemberSel, letter) == NO)
+ 	    {
+ 	      break;
+@@ -5879,6 +6011,31 @@ static NSFileManager *fm = nil;
  		 range: ((NSRange){0, [self length]})];
  }
  
@@ -8150,7 +8410,7 @@ index 5d06cc0..14ac7bb 100644
  /**
   * <p>Compares this instance with string. If locale is an NSLocale
   * instance and ICU is available, performs a comparison using the 
-@@ -5925,6 +6029,15 @@ static NSFileManager *fm = nil;
+@@ -5925,6 +6082,15 @@ static NSFileManager *fm = nil;
     * comparison.) - so return NULL to indicate that the GNUstep
     * comparison code should be used.
     */
@@ -8166,7 +8426,7 @@ index 5d06cc0..14ac7bb 100644
    if (locale == nil && (mask & NSNumericSearch) == 0)
      {
        return strCompNsNs(self, string, mask, compareRange);
-@@ -6431,94 +6544,71 @@ static NSFileManager *fm = nil;
+@@ -6431,94 +6597,71 @@ static NSFileManager *fm = nil;
    uint8_t	substringType;
    BOOL		isReverse;
    BOOL 		substringNotRequired;
@@ -8180,13 +8440,13 @@ index 5d06cc0..14ac7bb 100644
 +  substringNotRequired = (opts & NSStringEnumerationSubstringNotRequired) != 0;
  
 -  if (isReverse)
-+  if (range.location > [self length]
-+    || range.length > [self length] - range.location)
-     {
+-    {
 -      currentLocation = range.location + range.length;
 -    } 
 -  else 
--    {
++  if (range.location > [self length]
++    || range.length > [self length] - range.location)
+     {
 -      currentLocation = range.location;
 +      [NSException raise: NSRangeException
 +		  format: @"Range %@ is outside of a string of %lu",
@@ -8314,7 +8574,7 @@ index 5d06cc0..14ac7bb 100644
    else if (substringType == NSStringEnumerationByWords
      || substringType == NSStringEnumerationBySentences)
      {
-@@ -6536,7 +6626,7 @@ static NSFileManager *fm = nil;
+@@ -6536,7 +6679,7 @@ static NSFileManager *fm = nil;
  
        BOOL		byWords = substringType == NSStringEnumerationByWords;
        NSUInteger	length = range.length;
@@ -8323,7 +8583,7 @@ index 5d06cc0..14ac7bb 100644
        UErrorCode 	errorCode = U_ZERO_ERROR;
        const char	*locale;
        UBreakIterator	*breakIterator;
-@@ -6559,38 +6649,46 @@ static NSFileManager *fm = nil;
+@@ -6559,38 +6702,46 @@ static NSFileManager *fm = nil;
  	&errorCode);
        GS_U_HANDLE_ERROR(errorCode, @"opening ICU break iterator");
  
@@ -8402,7 +8662,7 @@ index 5d06cc0..14ac7bb 100644
        ubrk_close(breakIterator);
  #else
        NSWarnLog(@"NSStringEnumerationByWords and NSStringEnumerationBySentences"
-@@ -6720,7 +6818,7 @@ static NSFileManager *fm = nil;
+@@ -6720,7 +6871,7 @@ static NSFileManager *fm = nil;
   */
  - (id) initWithCapacity: (NSUInteger)capacity
  {
@@ -8411,7 +8671,7 @@ index 5d06cc0..14ac7bb 100644
    return self;
  }
  
-@@ -6905,3 +7003,12 @@ static NSFileManager *fm = nil;
+@@ -6905,3 +7056,12 @@ static NSFileManager *fm = nil;
  
  @end
  
