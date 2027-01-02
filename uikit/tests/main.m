@@ -5853,6 +5853,48 @@ static void TestMeasuringDuringLayout(void) {
   } else [super layoutSubviews];
 }
 @end
+/// Says when it is laid out.
+@interface Telling : UIView
+@property(nonatomic) NSString *name;
+@property(nonatomic, copy) void (^during)(void);
+@end
+static NSMutableArray<NSString *> *gTold;
+@implementation Telling
+- (void)layoutSubviews { [super layoutSubviews]; [gTold addObject:_name]; void (^b)(void) = _during; _during = nil; if (b) b(); }
+@end
+static Telling *Tells(NSString *name, UIView *child) {
+  Telling *t = [[Telling alloc] initWithFrame:CGRectMake(0, 0, 10, 10)]; t.name = name;
+  if (child) [t addSubview:child];
+  return t;
+}
+// Every line as measured on iOS 18.0 and 27.2; where they differ, as on 27.2.
+static void TestLayoutOrder(void) {
+  gTold = [NSMutableArray new];
+  NSString *(^told)(void) = ^{ SIMHostAdvance(1 / 60.0); NSString *s = [gTold componentsJoinedByString:@" "]; [gTold removeAllObjects]; return s; };
+  Telling *e = Tells(@"E", nil), *c = Tells(@"C", e), *d = Tells(@"D", nil), *f = Tells(@"F", d), *a = Tells(@"A", c), *b = Tells(@"B", f), *root = Tells(@"root", a);
+  [root addSubview:b];
+  NSArray<Telling *> *all = @[ root, a, b, c, d, e, f ];
+  [FreshRoot() addSubview:root];
+  CHECK([told() isEqual:@"root B F D A C E"]);
+  for (Telling *t in all) [t setNeedsLayout];
+  [root layoutIfNeeded];
+  CHECK([told() isEqual:@"root B F D A C E"]);
+  a.during = ^{ [c setNeedsLayout]; [d setNeedsLayout]; }; [a setNeedsLayout];
+  CHECK([told() isEqual:@"A D C"]);
+  e.during = ^{ b.frame = CGRectMake(0, 0, 11, 10); };
+  for (Telling *t in all) [t setNeedsLayout];
+  CHECK([told() isEqual:@"root B F D A C E B"]);
+  d.during = ^{ [a setNeedsLayout]; };
+  for (Telling *t in all) [t setNeedsLayout];
+  CHECK([told() isEqual:@"root B F D A C E"]);
+  [c setNeedsLayout]; [b setNeedsLayout]; [c layoutIfNeeded];
+  CHECK([gTold isEqual:@[ @"C" ]]); CHECK([told() isEqual:@"C B"]);
+  // A mask, and a branch that was marked before it was added
+  CALayer *mask = [CALayer layer]; c.layer.mask = mask; (void)told();
+  CHECK(!mask.needsLayout); [mask setNeedsLayout]; (void)told(); CHECK(!mask.needsLayout);
+  Telling *late = Tells(@"late", Tells(@"inner", nil)); [e addSubview:late];
+  CHECK([told() isEqual:@"E late inner"]);
+}
 static void TestConstraintsInLayout(void) {
   UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 200, 200)];
   LateConstraintsScroll *s = [[LateConstraintsScroll alloc] initWithFrame:CGRectMake(0, 0, 200, 80)];
@@ -11710,7 +11752,7 @@ int main(int argc, char **argv) {
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
-    TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+    TestLayoutOrder(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
     TestCollectionMembers(dir);

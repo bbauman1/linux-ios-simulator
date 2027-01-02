@@ -176,7 +176,7 @@ static NSHashTable<CALayer *> *gLive;  // layers with SIMLiveContents
   CGColorRef _background, _border, _shadow;
   CGPathRef _shadowPath;
   CALayerContentsGravity _gravity;
-  BOOL _needsLayout, _isLayingOut, _needsDisplay, _shown, _trilinear, _ordered;
+  BOOL _needsLayout, _marksBelow, _isLayingOut, _needsDisplay, _shown, _trilinear, _ordered;
   NSMutableDictionary *_extra;
   CALayer *_model;  // of a presentation copy
   NSMutableDictionary<NSNumber *, NSNumber *> *_later;  // how many delayed animations wait behind a running one, by property
@@ -544,10 +544,12 @@ static NSArray<NSString *> *Gravities(void) {  // in SrGravity's order
 - (void)setDoubleSided:(BOOL)d { sr_layer_set_number(_sr, SR_DOUBLE_SIDED, d); }
 - (CGSize)shadowOffset { double v[2] = {0}; sr_layer_get(_sr, SR_SHADOW_OFFSET, v, 2); return CGSizeMake(v[0], v[1]); }
 - (void)setShadowOffset:(CGSize)s { double v[2] = {s.width, s.height}; [self simSet:SR_SHADOW_OFFSET values:v count:2]; }
+// Tells the layers above that something here waits for layout.
+static void MarkAbove(CALayer *l) { for (CALayer *p = l->_superlayer ?: l->_masked; p && !p->_marksBelow; p = p->_superlayer ?: p->_masked) p->_marksBelow = YES; }
 - (void)setMask:(CALayer *)m {
   if (m != _mask && _mask && _mask->_masked == self) { [_mask simCancelTree]; _mask->_masked = nil; }
   if (m != _mask) [m removeFromSuperlayer];  // a layer is in one place: as a mask it no longer draws itself
-  if (m) m->_masked = self;
+  if (m) { m->_masked = self; if (m->_needsLayout || m->_marksBelow) { _marksBelow = YES; MarkAbove(self); } }
   _mask = m; SIMLayoutStamp++; sr_layer_set_mask(_sr, m ? m->_sr : NULL);
 }
 - (void)setName:(NSString *)n { _name = [n copy]; sr_layer_set_name(_sr, n.UTF8String); }
@@ -576,6 +578,7 @@ static NSArray<NSString *> *Gravities(void) {  // in SrGravity's order
   i = MIN(i, _subs.count);
   [_subs insertObject:keep atIndex:i];
   keep->_superlayer = self;
+  if (keep->_needsLayout || keep->_marksBelow) { _marksBelow = YES; MarkAbove(self); }
   sr_layer_insert(_sr, keep->_sr, (int32_t)i);
   [_simFilterSources hideIn:self];
   if (keep->_ordered != self.simOnScreen) [keep simTellOrder:!keep->_ordered];
@@ -740,7 +743,7 @@ static SEL GraphicsAccessor(Class c, NSString *k, BOOL sets) {
 #pragma mark Layout and display
 - (CGSize)preferredFrameSize { return self.bounds.size; }
 NSUInteger SIMLayoutStamp;
-- (void)setNeedsLayout { if (!_needsLayout) SIMLayoutStamp++; _needsLayout = YES; }
+- (void)setNeedsLayout { if (!_needsLayout) { SIMLayoutStamp++; _needsLayout = YES; } MarkAbove(self); }
 - (BOOL)needsLayout { return _needsLayout; }
 - (BOOL)simIsLayingOut { return _isLayingOut; }
 - (void)layoutSublayers {
@@ -754,13 +757,33 @@ NSUInteger SIMLayoutStamp;
   for (CALayer *p = _superlayer; p && p->_needsLayout; p = p->_superlayer) top = p;
   [top simLayoutTree];
 }
+// The layers of this subtree that need layout, as iOS orders them (measured): each before its sublayers, and the last sublayer's branch first.
+// Branches where nothing is marked are left out. NO if there are none.
+- (BOOL)simCollect:(NSMutableArray<CALayer *> *)list {
+  if (_needsLayout) [list addObject:self];
+  if (_marksBelow) {
+    BOOL any = NO;
+    for (NSUInteger k = _subs.count; k-- > 0;) any |= [_subs[k] simCollect:list];
+    any |= [_mask simCollect:list];  // outside the tree, but laid out and drawn with it
+    _marksBelow = any;
+  }
+  return _needsLayout || _marksBelow;
+}
 - (void)simLayoutTree {
-  // A layout pass may dirty its own layer again; bound that so a bug can't hang.
-  int i = 0;
-  for (; _needsLayout && i < 100; i++) { _needsLayout = NO; _isLayingOut = YES; [self layoutSublayers]; _isLayingOut = NO; }
-  if (i == 100 && getenv("SIM_FRAME_TIMES")) fprintf(stderr, "slow: the layout of %s asks for another one each time\n", object_getClassName(self.delegate ?: self));
-  for (CALayer *l in [_subs copy]) [l simLayoutTree];
-  [_mask simLayoutTree];  // outside the tree, but laid out and drawn with it
+  // What is marked while others are laid out waits for the next round, unless its turn is still to come. A layer may mark itself again
+  // each time; the limit keeps that from hanging.
+  NSMutableArray<CALayer *> *list = [NSMutableArray new];
+  int round = 0;
+  for (; round < 100 && [self simCollect:list]; round++) {
+    for (CALayer *l in list) {
+      if (!l->_needsLayout || (l != self && !l->_superlayer && !l->_masked)) continue;  // laid out or taken away meanwhile
+      l->_needsLayout = NO; l->_isLayingOut = YES; [l layoutSublayers]; l->_isLayingOut = NO;
+    }
+    if (round < 99) [list removeAllObjects];
+  }
+  if (round == 100) {
+    for (CALayer *l in list) if (l->_needsLayout && getenv("SIM_FRAME_TIMES")) fprintf(stderr, "slow: the layout of %s asks for another one each time\n", object_getClassName(l.delegate ?: l));
+  }
 }
 - (void)setNeedsDisplay { _needsDisplay = YES; }
 - (BOOL)needsDisplay { return _needsDisplay; }
