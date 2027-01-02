@@ -886,7 +886,8 @@ private final class RowItem: UnaryItem {
         func findActions(_ nodes: [RenderNode]) {
             for node in nodes {
                 if let role = node.accessibility?.role, role == "tabGroup" || role == "stepper" { continue }
-                if let interaction = node.interaction, interaction.fillsRow { actions.append(interaction) } else { findActions(node.children) }
+                if let interaction = node.interaction, interaction.fillsRow { actions.append(interaction) }
+                findActions(node.children)  // A link can have a button as its label.
             }
         }
         findActions(node.children)

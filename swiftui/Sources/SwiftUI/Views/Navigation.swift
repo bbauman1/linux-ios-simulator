@@ -1199,7 +1199,7 @@ public struct NavigationLink<Label: View, Destination: View>: View {
     @ViewBuilder private var button: some View {
         // In another button, as in a style that borrows the look of a row with an arrow, only that button takes the tap.
         if isInButton { row } else {
-            let button = Button(action: open) { row.environment(\.linkOfRow, isInList && !isDisabled ? open : nil).transformEnvironment(\.self) { if isShown || isChosen, !(usesGlass && isFirstOfThree) { $0 = $0.chosenInSidebar } } }
+            let button = Button(action: open) { row.transformEnvironment(\.self) { if isShown || isChosen, !(usesGlass && isFirstOfThree) { $0 = $0.chosenInSidebar } } }
                 .disabled(isDisabled)
             if isInList { button.buttonStyle(.plainRow).trait { $0.list.showsBadge = true; $0.list.isOpen = isShown; if case .value(let value)? = target { $0.list.link = value } } } else { button }
         }
