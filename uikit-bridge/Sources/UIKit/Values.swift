@@ -221,7 +221,7 @@ func _fromAny(_ p: _P?) -> Any? {
     // apps write `userInfo[UIResponder.keyboardAnimationCurveUserInfoKey] as! UInt`.
     case SO_NUMBER:
         switch UInt8(bitPattern: so_number_type(p)) {
-        case UInt8(ascii: "B"): return NSNumber(value: so_number_int_value(p) != 0)
+        case UInt8(ascii: "B"): return so_number_int_value(p) != 0  // On Linux an NSNumber of true doesn't equal true. Swift casts a Bool to NSNumber.
         case UInt8(ascii: "d"): return NSNumber(value: so_number_double_value(p))
         default: return NSNumber(value: Int(so_number_int_value(p)))
         }

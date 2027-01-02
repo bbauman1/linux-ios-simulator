@@ -371,7 +371,8 @@ static void Layout(void);
   NSMutableIndexSet *_tasks;  // begun and not ended
   NSTimeInterval _leftAt;
   NSMutableArray<_SIMShownWindow *> *_visible;
-  __weak UIWindow *_key, *_keyBefore;
+  __weak UIWindow *_key;  // one name for each __weak: clang leaves out the second of two pointers
+  __weak UIWindow *_keyBefore;
   BOOL _hadKey;
   id _delegateOwner;
   UISceneSession *_session;

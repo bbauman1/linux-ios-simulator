@@ -4417,6 +4417,31 @@ static void TestReleasedWindows(void) {
   gSaid = nil;
   SIMHostAdvance(0.1);
 }
+// A window whose field has the keyboard goes away when its app lets go of it.
+static void TestReleasedFields(void) {
+  for (int way = 0; way < 4; way++) {
+    __weak UIWindow *gone; __weak UITextField *field;
+    gSaid = [NSMutableString new];
+    @autoreleasepool {
+      UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds]; gone = w;
+      w.rootViewController = [ToldPage new]; w.hidden = NO;
+      UITextField *f = [[UITextField alloc] initWithFrame:CGRectMake(20, 200, 300, 40)]; field = f;
+      [w.rootViewController.view addSubview:f];
+      if (way == 1) { SIMHostTouch(UITouchPhaseBegan, 0, CGPointMake(60, 220)); SIMHostAdvance(0.05); SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(60, 220)); }
+      else [f becomeFirstResponder];
+      SIMHostAdvance(0.6);
+      CHECK(f.isFirstResponder);
+      if (way == 2) { [w endEditing:YES]; SIMHostAdvance(0.6); }
+      // Another window becomes the key one while the field has the keyboard, as when a form over the app closes.
+      if (way == 3) { UIWindow *before = UIApplication.sharedApplication.keyWindow; [w makeKeyWindow]; SIMHostAdvance(0.1); [before makeKeyWindow]; }
+      w.windowScene = nil;
+    }
+    SIMHostAdvance(0.6);
+    if (gone || field) fprintf(stderr, "way %d: window %d field %d\n", way, gone != nil, field != nil);
+    CHECK(!gone && !field && [gSaid isEqual:@"will-alone did "]);
+  }
+  gSaid = nil;
+}
 @interface ReloadSource : NSObject <UITableViewDataSource, UITableViewDelegate, UICollectionViewDataSource>
 @end
 @implementation ReloadSource
@@ -12429,6 +12454,7 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "hole")) TestScaledHole(dir);
         if (!strcmp(argv[3], "centers")) TestCrowdedCenters();
         if (!strcmp(argv[3], "reload")) TestReloadKeepsViews();
+        if (!strcmp(argv[3], "fields")) TestReleasedFields();
         if (!strcmp(argv[3], "peek")) TestPeeking(dir);
         if (!strcmp(argv[3], "controlmenus")) TestControlMenus();
         if (!strcmp(argv[3], "tables")) TestTableMembers(dir);
@@ -12484,7 +12510,7 @@ int main(int argc, char **argv) {
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
-    TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestReleasedWindows(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+    TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestReleasedWindows(); TestReleasedFields(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
     TestCollectionMembers(dir);
