@@ -24,7 +24,8 @@ struct Place: Codable, Equatable { var x: Double, name: String? }
   func touch() { withMutation(keyPath: \.watched) { touches += 1 } }
   var upper: String { name.uppercased() }
 }
-@Model final class Profile { var text: String; init(_ text: String) { self.text = text } }
+@Model final class Profile { var text: String; var rowID: Int? = 3  // a name that SQLite reserves
+  init(_ text: String) { self.text = text } }
 @Model final class Book {
   var title: String
   var author: Author?
@@ -115,7 +116,7 @@ enum Plan: SchemaMigrationPlan {
       let container = try ModelContainer(for: Schema(everything), configurations: ModelConfiguration(url: file)), context = ModelContext(container)
       let one = try context.fetch(FetchDescriptor<Book>(predicate: #Predicate { $0.author?.name == "Ann" && $0.title == "One" })).first!
       check(one.place == Place(x: 1.5, name: nil) && one.mood == .bad && one.url?.query == "c" && one.ratio == 0.5 && one.data == nil, "values read back"); same(one.genres.first?.note, "again", "many to many read back"); same(one.genres.first?.books.count, 1, "and its other end")
-      let ann = one.author!; same(ann.books.count, 5, "list read back"); check(!ann.isOpen && ann.clicks == 0 && ann.profile?.text == "hi", "ephemeral")
+      let ann = one.author!; same(ann.books.count, 5, "list read back"); check(!ann.isOpen && ann.clicks == 0 && ann.profile?.text == "hi" && ann.profile?.rowID == 3, "ephemeral")
       same(try context.fetchCount(FetchDescriptor<Author>(predicate: #Predicate { $0.books.contains { $0.title == "Two" } })), 1, "through a relationship")
       context.delete(ann); check(ann.isDeleted, "deleted"); try context.save(); same(try context.fetchCount(FetchDescriptor<Book>()), 0, "cascade"); same(try context.fetchCount(FetchDescriptor<Profile>()), 0, "cascade to one"); same(try context.fetch(FetchDescriptor<Author>()).map(\.name), ["Rob"], "saved by itself")
       let id = try context.fetchIdentifiers(FetchDescriptor<Author>())[0]; let copy = try JSONDecoder().decode(PersistentIdentifier.self, from: JSONEncoder().encode(id)); same((context.model(for: copy) as? Author)?.name, "Rob", "by identifier")
