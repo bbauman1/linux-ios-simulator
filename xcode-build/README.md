@@ -130,7 +130,15 @@ simbuild build path/to/workspace --target //App:App --set //App:someFlag=True
   to the computer's own tools. Programs that a command needs, such as CMake, Meson, NASM or gperf, have to be installed.
 - `http_file` downloads are fetched and checked against their sum. Tools for the Mac aren't: the computer's own are used.
 - Git submodules have to be there: `git submodule update --init`.
-- Left out, with a warning: app extensions, and rules that the workspace defines itself.
+- Rules that the workspace writes itself run too. The reader works out the commands that they ask for, and simbuild runs those, several
+  at a time and only the ones with something new.
+- `http_archive` and the workspace's repository rules are made in `~/.cache/tapsim/bazel` when something needs them. An archive with a
+  tool for the Mac is replaced by the one for Linux if it has the same address apart from that word; its sum can't be checked then.
+- `rust_static_library` and programs in Rust are built by `cargo`, which has to be installed (https://rustup.rs). Crates get the versions
+  that MODULE.bazel names.
+- On Intel and AMD, a library whose rule only describes ARM loses the flags and files for that, and gets the Intel files next to them.
+- A copy of libuv with only Apple's parts gets the ones for Linux from libuv's repository, in the same version.
+- Left out, with a warning: app extensions, and rules that it doesn't know.
 
 ## CocoaPods
 
