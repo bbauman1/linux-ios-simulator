@@ -95,7 +95,9 @@
    "title": "MP3s read piece by piece are heard, and what a player for home music servers needs",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc91BxMwV22xHcQV7cGBuLyd3)_\n\nFound with OnePlay, an open source player for home music servers. It now builds unedited, loads its demo library, plays a song that can be heard, and answers the lock screen's buttons.\n\n- **MP3 and AAC files read with `ExtAudioFileRead` were silent.** Their packets now go through the decoder, for files opened by address or through callbacks. A jump gives the same samples as reading from the start.\n- **Pages that an app serves itself** (`WKURLSchemeHandler`) can use `crypto.randomUUID` and the like, see their own scheme in `location.protocol`, and have no service workers, as in WebKit.\n- **Scenes in Info.plist without a name** use their delegate and storyboard.\n- **With the compiler for Objective-C:** `$1` in the new text of a regular expression is filled in, and `FileHandle` fails with the same errors as on iOS.\n- **Audio sessions** keep more wishes (echo cancellation, microphone direction, spatial sound and others) instead of failing.\n- **Core Media's times:** the checks such as `CMTIME_IS_VALID`, moving times between ranges, and dictionaries work. They only had their names before.\n\nTests: AudioToolbox (MP3 and M4A, read and jumped through), TimeFunctionsTests, WebSchemeTests, EngineTests, the storyboard test, and the Objective-C route's text and file tests.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rjhoAcgCgt1VJWYyw",
    "since": 1798885608.6412768,
-   "hurry": false
+   "hurry": false,
+   "ok": "b7ec98876a890ae8bd747571229c3b66b4a70da0",
+   "on": "37f709273633164337957b2df7c41108c976b7de"
   },
   {
    "pr": 1000389,
@@ -161,8 +163,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798887902.7804546,
-  "beat": 1798887902.7804549
+  "since": 1798887910.682582,
+  "beat": 1798887910.682582
  },
  "limit": 8,
  "runs": [
@@ -177,18 +179,6 @@
    ],
    "since": 1798886569.8341877,
    "beat": 1798887891.977997
-  },
-  {
-   "by": "c325ec8a",
-   "kind": "check",
-   "prs": [
-    1000388
-   ],
-   "shas": [
-    "b7ec98876a890ae8bd747571229c3b66b4a70da0"
-   ],
-   "since": 1798886803.844546,
-   "beat": 1798887902.780453
   },
   {
    "by": "90b1ca19",
