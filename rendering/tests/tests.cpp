@@ -2160,6 +2160,45 @@ static void far_effects() {
     }
 }
 
+// A turned layer with a shader is worked out upright in a frame. It looks like the same layer without a frame.
+static void turned_effects() {
+    const int w = 600, h = 700;
+    const float size[2] = {300, 200};
+    const SrShaderArgument a = {SR_SHADER_FLOATS, size, 2};
+    for (const bool layer : {true, false}) for (int way = 0; way < 4; way++) {
+        SrShader *s = sr_shader_create(EFFECTS, layer ? "opposite" : "opposite_place", &a, 1);
+        auto draw = [&](SrContext *c) {
+            sr_context_set_fill_color(c, sr_rgba(1, 1, 1, 1));
+            sr_context_fill_rect(c, {{0, 0}, {w, h}});
+            sr_context_translate(c, w / 2., h / 2.);
+            sr_context_rotate(c, way == 1 ? -2.2 : .09);
+            if (way == 2) sr_context_scale(c, 1.5, .75);
+            if (way == 3) sr_context_clip_rect(c, {{-100, -60}, {160, 200}});
+            sr_context_translate(c, -150, -100);
+            if (way == 1) { sr_context_set_alpha(c, .5); sr_context_begin_layer(c); }
+            sr_context_begin_shader_layer(c, s, layer ? SR_SHADER_LAYER : SR_SHADER_DISTORTION, {{0, 0}, {300, 200}}, {0, 0});
+            for (int y = 0; y < 200; y += 20) { sr_context_set_fill_color(c, sr_rgba(y / 200., 1 - y / 200., y % 40 / 20., 1)); sr_context_fill_rect(c, {{(double)y, (double)y}, {100, 20}}); }
+            sr_context_end_layer(c);
+            if (way == 1) sr_context_end_layer(c);
+        };
+        std::vector<uint8_t> now(w * h * 4), exact(w * h * 4);
+        SrContext *c = sr_context_create_later_on(now.data(), w, h, w * 4, 1);
+        draw(c);
+        sr_context_draw_start(c, nullptr, nullptr);
+        sr_release(c);
+        sr_drawing_wait();
+        c = sr_context_create_bitmap_on(exact.data(), w, h, w * 4, SR_PIXELS_RGBA, 1);
+        draw(c);
+        sr_context_flush(c);
+        sr_release(c);
+        sr_release(s);
+        int off = 0, painted = 0;
+        for (size_t k = 0; k < now.size(); k++) off += std::abs(now[k] - exact[k]) > 24, painted += exact[k] < 250;
+        CHECK(painted > 10000 && off < 400);
+        if (off >= 400 || painted <= 10000) std::printf("turned effect, layer %d, way %d: %d values are off, %d painted\n", layer, way, off, painted);
+    }
+}
+
 // Clips that cut nothing off where a strip is, and blurs of something small in a large layer.
 static void wide_clips() {
     constexpr int w = 200, h = 1000;
@@ -5167,6 +5206,7 @@ int main() {
     clocks();
     repeated_images();
     shaders();
+    turned_effects();
     soft_effects();
     far_effects();
     strips();
