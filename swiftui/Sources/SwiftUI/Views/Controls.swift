@@ -616,10 +616,8 @@ final class TextInputNode: EvaluatingNode {
             content.hidden()
             Text(verbatim: shown.prefix(caret) + "\u{200B}").lineLimit(nil).hidden()
         }.clipped()) : content
-        // While someone types, a single line that is too long moves so that the cursor stays in view.
-        let line = isFocused && !field.isMultiline && !string.isEmpty ? AnyView(FieldLine { content.lineLimit(1); Text(verbatim: String(shown.prefix(caret))).lineLimit(1).hidden() }.clipped()) : AnyView(content.lineLimit(1))
         let side: Alignment = switch env.multilineTextAlignment { case .leading: .topLeading; case .center: .top; case .trailing: .topTrailing }
-        child = reconcile(child, field.isMultiline ? AnyView(lines.frame(maxWidth: .infinity, minHeight: field.minHeight, alignment: side)) : AnyView(line.frame(maxWidth: .infinity, alignment: .leading)), env)
+        child = reconcile(child, field.isMultiline ? AnyView(lines.frame(maxWidth: .infinity, minHeight: field.minHeight, alignment: side)) : AnyView(content.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)), env)
         if let wantsFocus {
             host.scheduleAfterLayout { [weak self] in
                 guard let self, isMounted, env.focusBinding?.wrappedValue == wantsFocus else { return }
@@ -699,15 +697,6 @@ private struct FieldWindow: Layout {
         let room = ProposedViewSize(width: bounds.width, height: nil), whole = subviews[0].sizeThatFits(room).height
         let up = min(max(subviews[2].sizeThatFits(room).height - bounds.height, 0), max(whole - bounds.height, 0))
         for view in subviews { view.place(at: CGPoint(x: bounds.minX, y: bounds.minY - up), proposal: room) }
-    }
-}
-private struct FieldLine: Layout {
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { subviews[0].sizeThatFits(proposal) }
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let whole = subviews[0].sizeThatFits(.unspecified).width, isLong = whole > bounds.width + 0.5
-        // Two points more for the cursor.
-        let left = isLong ? max(subviews[1].sizeThatFits(.unspecified).width + 2 - bounds.width, 0) : 0
-        for view in subviews { view.place(at: CGPoint(x: bounds.minX - left, y: bounds.minY), proposal: isLong ? .unspecified : ProposedViewSize(bounds.size)) }
     }
 }
 /// A scrolling field for longer text.

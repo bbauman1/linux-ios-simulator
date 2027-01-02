@@ -11,6 +11,10 @@ extension CIImage {
   public convenience init(cvImageBuffer b: CVImageBuffer, options: [CIImageOption: Any]? = nil) { self.init(cvPixelBuffer: b, options: options) }
 }
 extension CIContext {
+  public func render(_ image: CIImage, to surface: IOSurfaceRef, bounds: CGRect, colorSpace: CGColorSpace?) {
+    var buffer: Unmanaged<CVPixelBuffer>?
+    if CVPixelBufferCreateWithIOSurface(nil, surface, nil, &buffer) == kCVReturnSuccess, let buffer = buffer?.takeRetainedValue() { render(image, to: buffer, bounds: bounds, colorSpace: colorSpace) }
+  }
   public func render(_ image: CIImage, to buffer: CVPixelBuffer) { render(image, to: buffer, bounds: CGRect(x: 0, y: 0, width: CVPixelBufferGetWidth(buffer), height: CVPixelBufferGetHeight(buffer)), colorSpace: CGColorSpace(name: CGColorSpace.sRGB)) }
   /// The picture's (0, 0) is the lower left corner of the buffer. Only what lies in `bounds` changes.
   public func render(_ image: CIImage, to buffer: CVPixelBuffer, bounds: CGRect, colorSpace: CGColorSpace?) {
