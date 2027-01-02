@@ -32,7 +32,7 @@ extension addrinfo {
 }
 /// Linux can't change a link's own permissions, and the C library says so. Apple's systems can, and code that unpacks archives
 /// gives up on an error. Nothing reads a link's permissions, so it counts as done. The linker finds this before the C library's.
-@_cdecl("lchmod") public func _simLchmod(_ path: UnsafePointer<CChar>, _ mode: mode_t) -> Int32 {
+@_cdecl("lchmod") public func _simLchmod(_ path: UnsafePointer<CChar>, _ mode: UInt32) -> Int32 {
   let result = fchmodat(AT_FDCWD, path, mode, AT_SYMLINK_NOFOLLOW); return result != 0 && errno == EOPNOTSUPP ? 0 : result
 }
 /// What an app may still use. Zero in Apple's simulator. The module os has it too.
