@@ -837,7 +837,7 @@ struct NavigationBar: View {
         if bar.hasPrincipalSearch, let content = bar.search {
             // A little less than a phone's width without buttons beside it, and what there is with some.
             SearchRow(search: content, title: search, isSearching: search.isSearching.get()).frame(minWidth: 120, idealWidth: 280, maxWidth: .infinity).environment(\.isInBar, false).imageScale(.medium)
-        } else if let entry = items(.center).first { entry.element.content } else if isEditor, !isTitle { if !sharesRow {
+        } else if isTitle || !isEditor, let entry = items(.center).first { entry.element.content } else if isEditor, !isTitle { if !sharesRow {
             let buttons = ForEach(Array(bar.items.filter(\.placement.isSecondary).enumerated()), id: \.offset) { $0.element.content.environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly)) }
             if usesGlass { ChildrenReader(buttons.environment(\.fontWeight, .medium)) { if !$0.isEmpty { SharedBarGlass(children: Array($0)) } } } else { HStack(spacing: 29) { buttons }.imageScale(.large) } }
         } else if let own = items(.title).first, usesGlass || !isLarge || collapsed >= titleHeight - 1 { withMenu(own.element.content, label: nil)

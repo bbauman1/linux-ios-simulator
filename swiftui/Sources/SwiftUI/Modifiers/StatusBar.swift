@@ -72,20 +72,28 @@ extension TabBarHiddenKey: ShownScreenKey {}
 struct ShownScreens<Content: View>: View, PrimitiveView {
     typealias Body = Never
     let content: Content
-    /// Which of the content's views shows. Nil for none.
-    let shown: @MainActor () -> Int?
+    /// Opened sheets and the like count by this too, instead of the keys for bars.
+    var isForPresentations = false
+    /// Which of the content's views shows. Nil for none. The views are made from these items.
+    let shown: @MainActor ([LayoutItem]) -> Int?
+    init(content: Content, shown: @escaping @MainActor () -> Int?) { (self.content, self.shown) = (content, { _ in shown() }) }
+    /// The choices of `ViewThatFits`, only one of which is on the screen.
+    init(choices: Content, shown: @escaping @MainActor ([LayoutItem]) -> Int?) { (content, self.shown, isForPresentations) = (choices, shown, true) }
     func makeNode(_ context: NodeContext) -> Node { ShownScreensNode<Content>(context) }
 }
 final class ShownScreensNode<Content: View>: Node {
-    private var child: Node?
+    private var child: Node?, isForPresentations = false
+    private func chooses<K: PreferenceKey>(_ key: K.Type) -> Bool { isForPresentations ? key == PresentationKey.self : key is any ShownScreenKey.Type }
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
+        isForPresentations = look(view, as: ShownScreens<Content>.self) { $0.pointee.isForPresentations }
+        if isForPresentations { host.preferenceChanged(PresentationKey.self) }
         child = reconcile(child, apart { look(view, as: ShownScreens<Content>.self) { $0.pointee.content as any View } }, env)
     }
     /// Asks the content with only the view that shows in it. What is set on several views together, as on a `Group` of tabs, counts too.
     private func asking<R>(_ ask: (Node) -> R) -> R? {
-        guard var index = (view as! ShownScreens<Content>).shown(), let child else { return nil }
+        guard let child, var index = (view as! ShownScreens<Content>).shown(child.items) else { return nil }
         let before = Node.onlyChild
         defer { Node.onlyChild = before }
         var node = child
@@ -97,9 +105,9 @@ final class ShownScreensNode<Content: View>: Node {
         return index == 0 ? ask(child) : nil
     }
     override func preference<K: PreferenceKey>(_ key: K.Type) -> K.Value? {
-        key is any ShownScreenKey.Type ? asking { $0.preference(key) } ?? nil : super.preference(key)
+        chooses(key) ? asking { $0.preference(key) } ?? nil : super.preference(key)
     }
     override func preferenceRevisions<K: PreferenceKey>(_ key: K.Type) -> [Int] {
-        key is any ShownScreenKey.Type ? asking { $0.preferenceRevisions(key) } ?? [] : super.preferenceRevisions(key)
+        chooses(key) ? asking { $0.preferenceRevisions(key) } ?? [] : super.preferenceRevisions(key)
     }
 }
