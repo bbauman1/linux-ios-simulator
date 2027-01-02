@@ -1,7 +1,8 @@
-#pragma once
+#ifndef SIM_SOUND_TYPES_H  // a name instead of #pragma once, because Clang's modules pass on macros
+#define SIM_SOUND_TYPES_H
 // The plain structures of sound, for Core Media and Audio Toolbox. Code in C and C++ reads them too.
 #include <CoreFoundation/CoreFoundation.h>
-#ifdef __swift__  // Swift has one form of these for all its modules.
+#if __has_include(<CoreAudioCTypes/CoreAudioCTypes.h>)  // The same structures as in Swift's CoreAudioTypes, or the two modules would contradict each other.
 #include <CoreAudioCTypes/CoreAudioCTypes.h>
 #else
 typedef struct AudioBuffer { UInt32 mNumberChannels, mDataByteSize; void *mData; } AudioBuffer;
@@ -20,3 +21,4 @@ typedef UInt32 AudioFormatID, AudioFormatFlags;
 static const AudioFormatID kAudioFormatLinearPCM = 'lpcm', kAudioFormatMPEG4AAC = 'aac ', kAudioFormatOpus = 'opus', kAudioFormatMPEGLayer3 = '.mp3', kAudioFormatAppleLossless = 'alac';
 static const AudioFormatFlags kAudioFormatFlagIsFloat = 1, kAudioFormatFlagIsBigEndian = 2, kAudioFormatFlagIsSignedInteger = 4, kAudioFormatFlagIsPacked = 8, kAudioFormatFlagIsAlignedHigh = 16,
     kAudioFormatFlagIsNonInterleaved = 32, kAudioFormatFlagsNativeEndian = 0, kAudioFormatFlagsNativeFloatPacked = 9;
+#endif

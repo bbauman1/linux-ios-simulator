@@ -65,6 +65,8 @@ public final class Planner {
     private var closures: [Key: [Key]] = [:]
     private var plan: BuildPlan
     private var claimedOutputs: Set<String> = []
+    /// What the step with this stamp copies into a product
+    private var copiedFiles: [String: Set<String>] = [:]
     private var pluginStamps: [String: [String]] = [:]
     private var headerImportsFound: [String: [String]] = [:]
     /// The modules that the headers in a folder of a package `@import`
@@ -481,10 +483,20 @@ public final class Planner {
                 output.objcFlags = ["-fmodule-map-file=" + map]
             }
         }
+        var ownHeaders: [String] = []
+        if !clang.isEmpty, headers.hasModule, let wrapper = layout.wrapper {
+            // "A.h" next to a source file and <Name/A.h> in the framework are one header, as with Xcode, or both would be read.
+            let files = target.headers.filter { $0.visibility != .project }.map { header in
+                ["type": "file", "name": wrapper.appending(path: (header.visibility == .public ? "Headers/" : "PrivateHeaders/") + header.path.lastPathComponent),
+                 "external-contents": header.path]
+            }
+            struct Overlay: Encodable { var version = 0; var roots: [[String: String]] }
+            ownHeaders = ["-ivfsoverlay", try write(jsonText(Overlay(roots: files)) + "\n", layout.intermediates.appending(path: "own-headers.yaml"))]
+        }
         let sourceFlags = withoutUnusedModuleMaps(clangFlags + objcFlags, clang.map(\.path))
         for source in clang {
             let isObjC = ["m", "mm"].contains(source.path.pathExtension)
-            output.objects.append(try planClang(source, target, layout, host: key.host, flags: sourceFlags + (isObjC ? bundleHeader : []),
+            output.objects.append(try planClang(source, target, layout, host: key.host, flags: ownHeaders + sourceFlags + (isObjC ? bundleHeader : []),
                                             inputs: interface + (swiftHeader.map { [$0] } ?? [])))
         }
         output.usesCxx = clang.contains { ["mm", "cc", "cpp", "cxx", "c++"].contains($0.path.pathExtension) }
@@ -1329,6 +1341,8 @@ public final class Planner {
             arguments += toolchain.linkFlags
             for path in toolchain.librarySearchPaths { arguments += ["-L", path, "-Xlinker", "-rpath", "-Xlinker", path] }
         }
+        // A module can name a library that a framework here already holds. Apple's linker shrugs when it can't find one; ours has to find it.
+        flags += allLibraries.flatMap { linkClosure(of: $0).statics }.flatMap { outputs[$0]?.linkFlags.filter { $0.hasPrefix("-L") } ?? [] }
         var seen: Set<String> = []
         arguments += flags.filter { seen.insert($0).inserted }
         if needsCxx { arguments.append("-lstdc++") }
@@ -1348,7 +1362,7 @@ public final class Planner {
         if !host, let own = OwnLibrary(at: path) {
             output.clangFlags = own.clangFlags
             output.interface = own.moduleMap.map { [$0] } ?? []
-            output.linkFlags = own.archives
+            output.linkFlags = ["-L" + path] + own.archives  // Its module map may name the library too
             output.linkInputs = own.archives
             return output
         }
@@ -1451,9 +1465,10 @@ public final class Planner {
             add("Compile \(path.lastPathComponent)", tool("mapping-model", ["--module", target.moduleName, "--output", output, path]), inputs: Files.allFiles(path), outputs: [output])
             stamps.append(output)
         }
+        let made = Set(target.scripts.filter { scriptRuns($0, settings) }.flatMap { $0.outputPaths(settings) })
         for resource in target.resources {
             let path = settings.expand(resource.path)
-            guard Files.exists(path) || claimedOutputs.contains(path) else {
+            guard Files.exists(path) || claimedOutputs.contains(path) || made.contains(path) else {
                 diagnostics.warn("\(target.id): resource is missing", path: path)
                 continue
             }
@@ -1516,6 +1531,7 @@ public final class Planner {
             let stamp = layout.intermediates.appending(path: "resources.stamp")
             add("Copy \(copies.count) resources for \(target.name)",
                 tool("copy-resources", ["--list", list, "--stamp", stamp]), inputs: inputs + [list], outputs: [stamp])
+            copiedFiles[stamp] = Set(inputs)
             stamps.append(stamp)
         }
         if infoPlist {
@@ -1618,13 +1634,21 @@ public final class Planner {
         }
     }
 
+    private func scriptRuns(_ phase: ScriptPhase, _ settings: SettingsScope) -> Bool {
+        switch options.scripts {
+        case .none: false
+        case .auto: MacTools.used(in: phase.script).isEmpty && !phase.outputPaths(settings).isEmpty
+        default: true
+        }
+    }
+
     private func planScripts(_ target: BuildTarget, _ layout: Layout, beforeSources: Bool, after: [String]) throws -> [String] {
         var stamps: [String] = []
         let settings = target.settings
         for (index, phase) in target.scripts.enumerated() where phase.beforeSources == beforeSources {
             let root = settings.string("SRCROOT")
             let inputs = phase.inputPaths(settings), outputs = phase.outputPaths(settings)
-            let macTools = MacTools.used(in: phase.script)
+            let macTools = MacTools.used(in: phase.script, settings: settings)
             switch options.scripts {
             case .none:
                 diagnostics.warn("\(target.id): script '\(phase.name)' was not run")
@@ -1648,8 +1672,10 @@ public final class Planner {
             let spec = try write(jsonText(ScriptSpec(shell: phase.shell, script: script, directory: root,
                                                      environment: environment, outputs: outputs)) + "\n", base + ".json")
             let stamp = base + ".stamp"
+            // A script often comes last in a project though it makes one of the resources. Then the copying waits for it.
+            let makesResource = after.contains { !(copiedFiles[$0] ?? []).isDisjoint(with: outputs) }
             add("Run script '\(phase.name)' for \(target.name)", tool("run-script", ["--spec", spec, "--stamp", stamp]),
-                inputs: inputs.filter { Files.exists($0) || claimedOutputs.contains($0) } + [script, spec] + stamps + after,
+                inputs: inputs.filter { Files.exists($0) || claimedOutputs.contains($0) } + [script, spec] + (makesResource ? [] : stamps + after),
                 outputs: [stamp] + outputs, always: phase.alwaysOutOfDate)
             stamps.append(stamp)
         }
@@ -1679,6 +1705,19 @@ enum MacTools {
     private static let names = ["xcrun", "xcodebuild", "xcode-select", "osascript", "plutil", "PlistBuddy", "codesign",
                                 "dsymutil", "lipo", "agvtool", "sips", "ditto", "defaults", "security", "genstrings",
                                 "otool", "install_name_tool", "actool", "ibtool", "momc", "open", "brew"]
+
+    /// Looks into the project's own shell scripts that the script starts, too. Names that are also everyday words don't count there.
+    static func used(in script: String, settings: SettingsScope) -> [String] {
+        var found = used(in: script)
+        let root = settings.string("SRCROOT")
+        for word in script.replacingOccurrences(of: "\"", with: "").split(whereSeparator: { $0.isWhitespace || $0 == ";" }) {
+            let path = settings.expand(String(word)), file = standardize(path.hasPrefix("/") ? path : root.appending(path: path))
+            guard file.hasPrefix(root + "/"), !Files.isDirectory(file), let text = try? String(contentsOfFile: file, encoding: .utf8),
+                  file.pathExtension == "sh" || (text.hasPrefix("#!") && text.prefix { $0 != "\n" }.contains("sh")) else { continue }
+            found += used(in: text).filter { !["open", "defaults", "security", "brew", "ditto"].contains($0) && !found.contains($0) }
+        }
+        return found
+    }
 
     static func used(in script: String) -> [String] {
         // Comments and messages often mention a tool without running it.

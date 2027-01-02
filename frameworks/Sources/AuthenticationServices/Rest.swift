@@ -92,7 +92,8 @@ public protocol ASAuthorizationWebBrowserSecurityKeyPublicKeyCredentialProvider 
 extension ASAuthorizationPublicKeyCredentialRegistration {
   public var rawAttestationObject: Data? { nil }
 }
-open class ASAuthorizationSecurityKeyPublicKeyCredentialRegistration: NSObject, @unchecked Sendable {
+open class ASAuthorizationSecurityKeyPublicKeyCredentialRegistration: NSObject, ASAuthorizationPublicKeyCredentialRegistration, @unchecked Sendable {
+  public let rawClientDataJSON = Data(), credentialID = Data()  // No key can be plugged in, so there is never one.
   open var transports: [ASAuthorizationSecurityKeyPublicKeyCredentialDescriptor.Transport] = []
   open var prf: ASAuthorizationPublicKeyCredentialPRFRegistrationOutput? = nil
 }
@@ -327,6 +328,8 @@ public struct ASCredentialIdentityStoreError: CustomNSError, Hashable, Sendable 
   public static var storeDisabled: ASCredentialIdentityStoreError.Code { .storeDisabled }
 }
 extension ASCredentialIdentityStoreError { public enum Code: Int, Sendable {
+  /// `catch ASCredentialIdentityStoreError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? ASCredentialIdentityStoreError)?.code == code }
   case internalError = 0
   case storeBusy = 2
   case storeDisabled = 1
@@ -989,6 +992,8 @@ open class ASCredentialDataManager: NSObject, @unchecked Sendable {
   open func reportPublicKeyCredentialUpdate(relyingPartyIdentifier: String, userHandle: Data, newName: String) async throws { throw _unavailable() }
   open func reportUnknownPublicKeyCredential(relyingPartyIdentifier: String, credentialID: Data) async throws { throw _unavailable() }
   open func reportUnusedPasswordCredential(domain: String, userName: String) async throws { throw _unavailable() }
+  /// There is no password manager here to save to.
+  open func save(password: ASPasswordCredential, for scope: ASAutoFillURLScope, title: String? = nil, anchor: ASPresentationAnchor?) async throws { throw _unavailable() }
 }
 open class ASDeliveredVerificationCodesManager: NSObject, @unchecked Sendable {
   open func consumeOneTimeCode(_ a: ASVerificationCode) async throws { throw _unavailable() }
@@ -1084,9 +1089,9 @@ public struct ASAutoFillURLScope: @unchecked Sendable {
   public var host: String = ""
   public var path: String = ""
   public var port: Int? = nil
-  public var scheme: ASAutoFillURLScope.Scheme = .http
+  public var scheme: ASAutoFillURLScope.Scheme = .https
   public var url: URL? = nil
-  public init(scheme: ASAutoFillURLScope.Scheme, host: String, port: Int? = nil, path: String) { self.scheme = scheme; self.host = host; self.port = port; self.path = path }
+  public init(scheme: ASAutoFillURLScope.Scheme = .https, host: String, port: Int? = nil, path: String = "/") { self.scheme = scheme; self.host = host; self.port = port; self.path = path }
   public init?(url: URL) { self.url = url }
   init() {}
 }

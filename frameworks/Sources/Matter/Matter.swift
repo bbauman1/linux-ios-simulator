@@ -480,6 +480,8 @@ public struct MTRError: CustomNSError, Hashable, Sendable {
   public static var notFound: MTRError.Code { .notFound }
 }
 extension MTRError { public enum Code: Int, Sendable {
+  /// `catch MTRError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? MTRError)?.code == code }
   case bufferTooSmall
   case cancelled
   case dnssdUnauthorized
@@ -1219,6 +1221,8 @@ public struct MTRInteractionError: CustomNSError, Hashable, Sendable {
   public static var accessRestricted: MTRInteractionError.Code { .accessRestricted }
 }
 extension MTRInteractionError { public enum Code: Int, Sendable {
+  /// `catch MTRInteractionError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? MTRInteractionError)?.code == code }
   case busy
   case constraintError
   case dataVersionMismatch
