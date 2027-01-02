@@ -36,10 +36,10 @@ extension URLSessionTaskDelegate {
   public func urlSession(_ session: URLSession, taskIsWaitingForConnectivity task: URLSessionTask) {}
 }
 
-/// Linux only has the forms with a delegate, which don't fulfil a protocol that asks for these.
+/// Linux only has the forms with a delegate, which don't fulfil a protocol that asks for these. An app's own methods of these names win.
 extension URLSession {
-  public func data(from url: URL) async throws -> (Data, URLResponse) { try await data(from: url, delegate: nil) }
-  public func data(for request: URLRequest) async throws -> (Data, URLResponse) { try await data(for: request, delegate: nil) }
+  @_disfavoredOverload public func data(from url: URL) async throws -> (Data, URLResponse) { try await data(from: url, delegate: nil) }
+  @_disfavoredOverload public func data(for request: URLRequest) async throws -> (Data, URLResponse) { try await data(for: request, delegate: nil) }
 }
 
 /// Nothing that was cut off can go on: Linux has no data to resume from. These end like a download with data that iOS can't use, with "unsupported URL".

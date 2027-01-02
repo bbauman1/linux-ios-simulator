@@ -1688,6 +1688,14 @@ public final class Planner {
             environment["SCRIPT_OUTPUT_FILE_COUNT"] = String(phase.outputs.count)
             for (number, path) in ScriptPhase.paths(phase.inputs, [], settings).enumerated() { environment["SCRIPT_INPUT_FILE_\(number)"] = path }
             for (number, path) in ScriptPhase.paths(phase.outputs, [], settings).enumerated() { environment["SCRIPT_OUTPUT_FILE_\(number)"] = path }
+            // Xcode hands over copies of the lists with the settings filled in.
+            for (name, lists) in [("INPUT", phase.inputFileLists), ("OUTPUT", phase.outputFileLists)] {
+                environment["SCRIPT_\(name)_FILE_LIST_COUNT"] = String(lists.count)
+                for (number, list) in lists.enumerated() {
+                    let paths = ScriptPhase.paths([], [list], settings)
+                    environment["SCRIPT_\(name)_FILE_LIST_\(number)"] = try write(paths.map { $0 + "\n" }.joined(), "\(base)-\(name.lowercased())-\(number).xcfilelist")
+                }
+            }
             let spec = try write(jsonText(ScriptSpec(shell: phase.shell, script: script, directory: root,
                                                      environment: environment, outputs: outputs)) + "\n", base + ".json")
             let stamp = base + ".stamp"

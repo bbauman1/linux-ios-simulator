@@ -386,6 +386,8 @@ static void Crypto(void) {
   CHECK(sysctlbyname("hw.machine", NULL, &size, NULL, 0) == 0 && size > 4);
   size = 4;
   CHECK(sysctlbyname("hw.machine", model, &size, NULL, 0) == -1 && sysctlbyname("no.such", NULL, &size, NULL, 0) == -1);
+  char path[1024]; int opened = open("/etc/hostname", O_RDONLY);
+  CHECK(fcntl(opened, F_GETPATH, path) == 0 && !strcmp(path, "/etc/hostname") && fcntl(opened, F_GETFD) >= 0); close(opened);
   NSDictionary<NSObject *, NSString *> *plain = @{@1 : @"one"};  // the key type isn't NSCopying
   __block NSString *seen;
   [plain enumerateKeysAndObjectsUsingBlock:^(NSObject *k, NSString *v, BOOL *stop) { seen = v; }];

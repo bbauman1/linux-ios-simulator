@@ -1,5 +1,6 @@
 import Dispatch
 @_exported import Foundation
+import FoundationAdditions
 
 /*@objc*/ public enum LAPolicy: Int, Sendable { case deviceOwnerAuthenticationWithBiometrics = 1, deviceOwnerAuthentication = 2 }
 /*@objc*/ public enum LABiometryType: Int, Sendable { case none, touchID, faceID, opticID
@@ -37,7 +38,7 @@ public struct LAError: CustomNSError, Error, Sendable {
     guard policy == .deviceOwnerAuthenticationWithBiometrics else { return nil }
     return switch setting("SIM_BIOMETRY") { case "none": LAError(.biometryNotAvailable); case "unenrolled": LAError(.biometryNotEnrolled); default: nil }
   }
-  open func canEvaluatePolicy(_ policy: LAPolicy, error: UnsafeMutablePointer<NSError?>?) -> Bool {
+  open func canEvaluatePolicy(_ policy: LAPolicy, error: NSErrorPointer) -> Bool {
     let problem = problem(policy)
     if let problem { error?.pointee = problem as NSError }
     return problem == nil

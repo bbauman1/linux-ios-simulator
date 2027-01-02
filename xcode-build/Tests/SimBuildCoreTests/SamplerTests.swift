@@ -112,6 +112,29 @@ private let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent(
         #expect(Set(script.inputs).isDisjoint(with: copying.outputs))
     }
 
+    /// Firefox makes its list of statistics from files that only such a list names.
+    @Test func scriptsGetTheirFileLists() throws {
+        let folder = temporaryFolder(), output = temporaryFolder()
+        defer { for one in [folder, output] { try? FileManager.default.removeItem(atPath: one) } }
+        try FileManager.default.copyItem(atPath: fixture, toPath: folder)
+        let file = folder + "/Sampler.xcodeproj/project.pbxproj"
+        let text = try String(contentsOfFile: file, encoding: .utf8)
+            .replacing("A00000000000000000000027, );", with: "A00000000000000000000027, B00000000000000000000001, );", maxReplacements: 1)
+            .replacing("A00000000000000000000025 = {isa", with: """
+                B00000000000000000000001 = {isa = PBXShellScriptBuildPhase; files = (); inputFileListPaths = ("$(SRCROOT)/in.xcfilelist", ); inputPaths = (); outputPaths = ("$(DERIVED_FILE_DIR)/made.txt", ); shellPath = /bin/sh; shellScript = "true"; };
+                A00000000000000000000025 = {isa
+                """, maxReplacements: 1)
+        try text.write(toFile: file, atomically: true, encoding: .utf8)
+        try "# what it reads\n$(SRCROOT)/one.yaml\n\n$(PROJECT_DIR)/two.yaml\n".write(toFile: folder + "/in.xcfilelist", atomically: true, encoding: .utf8)
+        let load = options(output), graph = try Workspace.load(folder, options: load)
+        let plan = try Planner(graph: graph, load: load, options: PlanOptions(tool: "simbuild")).plan(targets: ["Sampler/Sampler"])
+        let script = try #require(plan.tasks.first { $0.outputs.contains { $0.hasSuffix("/made.txt") } })
+        let spec = try String(contentsOfFile: try #require(script.inputs.first { $0.hasSuffix(".json") }), encoding: .utf8)
+        #expect(spec.contains("\"SCRIPT_INPUT_FILE_LIST_COUNT\" : \"1\"") && spec.contains("\"SCRIPT_OUTPUT_FILE_LIST_COUNT\" : \"0\""))
+        let list = try #require(script.inputs.first { $0.hasSuffix(".json") }).dropLast(5) + "-input-0.xcfilelist"
+        #expect(try String(contentsOfFile: String(list), encoding: .utf8) == "\(folder)/one.yaml\n\(folder)/two.yaml\n")
+    }
+
     @Test(arguments: ["Debug", "Release"]) func buildsAndRuns(configuration: String) throws {
         let output = temporaryFolder()
         defer { try? FileManager.default.removeItem(atPath: output) }

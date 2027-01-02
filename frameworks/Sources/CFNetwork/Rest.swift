@@ -2,6 +2,7 @@
 // and say so once.
 @_exported import Foundation
 import CoreFoundation
+@_exported import enum FoundationAdditions.CFNetworkErrors
 
 func _missing<T>(_ what: String = #function) -> T { fatalError("CFNetwork: \(what) does not work on Linux yet") }
 private nonisolated(unsafe) var _idleNames: Set<String> = []
@@ -11,93 +12,6 @@ func _idle(_ what: String = #function) {
   if _idleNames.insert(what).inserted { FileHandle.standardError.write(Data("CFNetwork: \(what) does nothing on Linux yet\n".utf8)) }
 }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
-
-public enum CFNetworkErrors: Int32, Sendable {
-  case cfHostErrorHostNotFound = 1
-  case cfHostErrorUnknown = 2
-  case cfsocksErrorUnknownClientVersion = 100
-  case cfsocksErrorUnsupportedServerVersion = 101
-  case cfsocks4ErrorRequestFailed = 110
-  case cfsocks4ErrorIdentdFailed = 111
-  case cfsocks4ErrorIdConflict = 112
-  case cfsocks4ErrorUnknownStatusCode = 113
-  case cfsocks5ErrorBadState = 120
-  case cfsocks5ErrorBadResponseAddr = 121
-  case cfsocks5ErrorBadCredentials = 122
-  case cfsocks5ErrorUnsupportedNegotiationMethod = 123
-  case cfsocks5ErrorNoAcceptableMethod = 124
-  case cfftpErrorUnexpectedStatusCode = 200
-  case cfErrorHTTPAuthenticationTypeUnsupported = 300
-  case cfErrorHTTPBadCredentials = 301
-  case cfErrorHTTPConnectionLost = 302
-  case cfErrorHTTPParseFailure = 303
-  case cfErrorHTTPRedirectionLoopDetected = 304
-  case cfErrorHTTPBadURL = 305
-  case cfErrorHTTPProxyConnectionFailure = 306
-  case cfErrorHTTPBadProxyCredentials = 307
-  case cfErrorPACFileError = 308
-  case cfErrorPACFileAuth = 309
-  case cfErrorHTTPSProxyConnectionFailure = 310
-  case cfStreamErrorHTTPSProxyFailureUnexpectedResponseToCONNECTMethod = 311
-  case cfurlErrorUnknown = -998
-  case cfurlErrorCancelled = -999
-  case cfurlErrorBadURL = -1000
-  case cfurlErrorTimedOut = -1001
-  case cfurlErrorUnsupportedURL = -1002
-  case cfurlErrorCannotFindHost = -1003
-  case cfurlErrorCannotConnectToHost = -1004
-  case cfurlErrorNetworkConnectionLost = -1005
-  case cfurlErrorDNSLookupFailed = -1006
-  case cfurlErrorHTTPTooManyRedirects = -1007
-  case cfurlErrorResourceUnavailable = -1008
-  case cfurlErrorNotConnectedToInternet = -1009
-  case cfurlErrorRedirectToNonExistentLocation = -1010
-  case cfurlErrorBadServerResponse = -1011
-  case cfurlErrorUserCancelledAuthentication = -1012
-  case cfurlErrorUserAuthenticationRequired = -1013
-  case cfurlErrorZeroByteResource = -1014
-  case cfurlErrorCannotDecodeRawData = -1015
-  case cfurlErrorCannotDecodeContentData = -1016
-  case cfurlErrorCannotParseResponse = -1017
-  case cfurlErrorInternationalRoamingOff = -1018
-  case cfurlErrorCallIsActive = -1019
-  case cfurlErrorDataNotAllowed = -1020
-  case cfurlErrorRequestBodyStreamExhausted = -1021
-  case cfurlErrorFileDoesNotExist = -1100
-  case cfurlErrorFileIsDirectory = -1101
-  case cfurlErrorNoPermissionsToReadFile = -1102
-  case cfurlErrorDataLengthExceedsMaximum = -1103
-  case cfurlErrorSecureConnectionFailed = -1200
-  case cfurlErrorServerCertificateHasBadDate = -1201
-  case cfurlErrorServerCertificateUntrusted = -1202
-  case cfurlErrorServerCertificateHasUnknownRoot = -1203
-  case cfurlErrorServerCertificateNotYetValid = -1204
-  case cfurlErrorClientCertificateRejected = -1205
-  case cfurlErrorClientCertificateRequired = -1206
-  case cfurlErrorCannotLoadFromNetwork = -2000
-  case cfurlErrorCannotCreateFile = -3000
-  case cfurlErrorCannotOpenFile = -3001
-  case cfurlErrorCannotCloseFile = -3002
-  case cfurlErrorCannotWriteToFile = -3003
-  case cfurlErrorCannotRemoveFile = -3004
-  case cfurlErrorCannotMoveFile = -3005
-  case cfurlErrorDownloadDecodingFailedMidStream = -3006
-  case cfurlErrorDownloadDecodingFailedToComplete = -3007
-  case cfhttpCookieCannotParseCookieFile = -4000
-  case cfNetServiceErrorUnknown = -72000
-  case cfNetServiceErrorCollision = -72001
-  case cfNetServiceErrorNotFound = -72002
-  case cfNetServiceErrorInProgress = -72003
-  case cfNetServiceErrorBadArgument = -72004
-  case cfNetServiceErrorCancel = -72005
-  case cfNetServiceErrorInvalid = -72006
-  case cfNetServiceErrorTimeout = -72007
-  case cfNetServiceErrorDNSServiceFailure = -73000
-  case cfurlErrorAppTransportSecurityRequiresSecureConnection = -1022
-  case cfurlErrorBackgroundSessionInUseByAnotherProcess = -996
-  case cfurlErrorBackgroundSessionWasDisconnected = -997
-  case cfurlErrorFileOutsideSafeArea = -1104
-}
 open class CFHost: NSObject, @unchecked Sendable {
 }
 public enum CFHostInfoType: Int32, Sendable {
