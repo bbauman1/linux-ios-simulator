@@ -89,7 +89,7 @@ open class SCNProgram: NSObject, NSCopying, @unchecked Sendable {
   /// What was written for this frame already
   final class Written { var frame: [String: Data] = [:], node: [String: Data] = [:], of: ObjectIdentifier? }
 
-  struct Scene { var frame: FrameValues, node: NodeValues, of: SCNNode, geometry: SCNGeometry, material: SCNMaterial?, renderer: SCNRenderer, onMaterial: Bool }
+  struct Scene { var frame: FrameValues, node: NodeValues, of: SCNNode, geometry: SCNGeometry, material: SCNMaterial?, renderer: SCNRenderer, onMaterial: Bool, bound: SCNTechnique.Bound? = nil }
 
   func bind(_ e: any MTLRenderCommandEncoder, _ s: Shaders, _ scene: Scene, _ written: Written) {
     var bytes: [String: Data] = [:]
@@ -106,7 +106,7 @@ open class SCNProgram: NSObject, NSCopying, @unchecked Sendable {
           guard let t = texture(b, scene) else { continue }; if isVertex { e.setVertexTexture(t, index: b.index) } else { e.setFragmentTexture(t, index: b.index) }
         case let b where b.type == .sampler:
           // A sampler follows the picture with the same number.
-          let p = list.first { $0.type == .texture && $0.index == b.index }.flatMap { value($0.name, scene) as? SCNMaterialProperty } ?? SCNMaterialProperty(contents: UIColor.white), made = Drawing.sampler(p)
+          let p = list.first { $0.type == .texture && $0.index == b.index }.flatMap { scene.bound?.sampler($0.name) ?? value($0.name, scene) as? SCNMaterialProperty } ?? SCNMaterialProperty(contents: UIColor.white), made = Drawing.sampler(p)
           if isVertex { e.setVertexSamplerState(made, index: b.index) } else { e.setFragmentSamplerState(made, index: b.index) }
         default: break
         }
@@ -116,6 +116,7 @@ open class SCNProgram: NSObject, NSCopying, @unchecked Sendable {
   private func value(_ name: String, _ s: Scene) -> Any? { s.material?.named(name) ?? s.geometry.value(forKey: name) }
 
   private func texture(_ b: any MTLTextureBinding, _ s: Scene) -> (any MTLTexture)? {
+    if let t = s.bound?.picture(b.name, cube: b.textureType == .typeCube) { return t }
     let given = value(b.name, s), property = given as? SCNMaterialProperty ?? given.map { SCNMaterialProperty(contents: $0) }, isCube = b.textureType == .typeCube
     if let t = property?.contents as? any MTLTexture, t.textureType == b.textureType { return t }
     return b.textureType == .type2D || isCube ? Modifiers.picture(property, cube: isCube) : nil
@@ -124,6 +125,7 @@ open class SCNProgram: NSObject, NSCopying, @unchecked Sendable {
     let size = max(b.bufferDataSize, 16)
     func whole(_ d: Data) -> Data { d.count >= size ? d : d + Data(count: size - d.count) }   // shaders never read beyond the end
     if b.name == "scn_frame" { return whole(withUnsafeBytes(of: s.frame) { Data($0) }) }
+    if let d = s.bound?.data(b.name, b.bufferDataType, s) { return whole(d) }
     if let handler = handlers[b.name] {
       let of = ObjectIdentifier(s.of); if written.of != of { written.of = of; written.node = [:] }
       if handler.often == .perFrame, let d = written.frame[b.name] { return d }; if handler.often == .perNode, let d = written.node[b.name] { return d }
@@ -136,6 +138,7 @@ open class SCNProgram: NSObject, NSCopying, @unchecked Sendable {
       var out = Data(count: size); let isNode = b.name == "scn_node"
       for m in t.members {
         if isNode, let d = Self.node(m.name, s.node) { put(d, &out, m.offset) }
+        else if let d = s.bound?.data(m.name, m.dataType, s) { put(d, &out, m.offset) }
         else if let list = columns(b.name + "." + m.name, s) { put(Self.bytes(list, m.dataType), &out, m.offset) }
       }
       return out
@@ -145,7 +148,7 @@ open class SCNProgram: NSObject, NSCopying, @unchecked Sendable {
   private func put(_ d: Data, _ to: inout Data, _ at: Int) { let n = min(d.count, to.count - at); if n > 0 { to.replaceSubrange(at..<at + n, with: d.prefix(n)) } }
   private func columns(_ name: String, _ s: Scene) -> [SIMD4<Float>]? { s.material?.argument(name) ?? Modifiers.columns(s.geometry.value(forKey: name)) }
 
-  private static func node(_ name: String, _ n: NodeValues) -> Data? {
+  static func node(_ name: String, _ n: NodeValues) -> Data? {
     func data<T>(_ v: T) -> Data { withUnsafeBytes(of: v) { Data($0) } }
     return switch name {
     case "modelTransform": data(n.model)
@@ -161,7 +164,7 @@ open class SCNProgram: NSObject, NSCopying, @unchecked Sendable {
     }
   }
   /// A value as the shader's type has it in memory
-  private static func bytes(_ c: [SIMD4<Float>], _ type: MTLDataType) -> Data {
+  static func bytes(_ c: [SIMD4<Float>], _ type: MTLDataType) -> Data {
     func floats(_ n: Int) -> Data { (0..<n).map { c[0][$0] }.withUnsafeBytes { Data($0) } }
     func list<T: FixedWidthInteger>(_ n: Int, _: T.Type) -> Data { (0..<n).map { T(clamping: Int(c[0][$0].isFinite ? c[0][$0] : 0)) }.withUnsafeBytes { Data($0) } }
     return switch type {

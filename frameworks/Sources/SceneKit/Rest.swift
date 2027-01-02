@@ -185,19 +185,6 @@ public protocol SCNBufferStream: NSObjectProtocol {
 extension SCNBufferStream {
   public func writeBytes(_ a: UnsafeRawPointer, count: Int) {  }
 }
-open class SCNTechnique: NSObject, @unchecked Sendable {
-  open var dictionaryRepresentation: [String : Any] = [:]
-  open var library: (any MTLLibrary)? = nil
-  public convenience init?(dictionary: [String : Any]) { self.init() }
-  public convenience init?(bySequencingTechniques: [SCNTechnique]) { self.init() }
-  open func setObject(_ a: Any?, forKeyedSubscript: any NSCopying) { _idle() }
-}
-public protocol SCNTechniqueSupport: NSObjectProtocol {
-  var technique: SCNTechnique? { get }
-}
-extension SCNTechniqueSupport {
-  public var technique: SCNTechnique? { nil }
-}
 public protocol SCNNodeRendererDelegate: NSObjectProtocol {
   func renderNode(_ a: SCNNode, renderer: SCNRenderer, arguments: [String : Any])
 }

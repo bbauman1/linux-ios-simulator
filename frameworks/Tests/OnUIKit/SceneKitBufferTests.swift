@@ -61,6 +61,7 @@ final class Mover: NSObject, SCNSceneRendererDelegate {
     let faces: [UInt8] = [4, 0, 1, 2, 3], whole = SCNGeometry(sources: [points], elements: [SCNGeometryElement(data: Data(faces), primitiveType: .polygon, primitiveCount: 1, bytesPerIndex: 1)]); at = look(whole)
     check(at(48, 16)[3] == 255 && at(16, 48)[3] == 255, "a polygon with four corners")
     programs(device); cameras()
+    techniques(device)
     finish("SceneKitBufferTests")
   }
 }
@@ -146,4 +147,80 @@ final class Mover: NSObject, SCNSceneRendererDelegate {
   near("level again", [0, 3, 10], up: [0, 0.9578, -0.2873]) { $0.rollAroundTarget(10); $0.clearRoll() }
   near("away", [0, 8.7470, 29.1565]) { $0.dolly(toTarget: 20) }
   near("away from another target", [-0.3578, 3.2683, 10.8944]) { $0.target = SCNVector3(4, 0, 0); $0.dolly(toTarget: 1) }
+}
+
+/// Passes of an app's own. The scene: a red square on the left (category 2) and a green one on the right, over blue.
+@MainActor func techniques(_ device: any MTLDevice) {
+  let code = """
+  #include <metal_stdlib>
+  using namespace metal;
+  #include <SceneKit/scn_metal>
+  struct In { float4 position [[attribute(SCNVertexSemanticPosition)]]; };
+  struct Node { float4x4 modelViewProjectionTransform; };
+  struct Out { float4 position [[position]]; float2 uv; };
+  struct Inputs { float3 tint; float amount; };
+  vertex Out whole(In in [[stage_in]]) { Out o; o.position = in.position; o.uv = float2((in.position.x + 1) * 0.5, 1 - (in.position.y + 1) * 0.5); return o; }
+  vertex Out placed(In in [[stage_in]], constant Node& scn_node [[buffer(0)]]) { Out o; o.position = scn_node.modelViewProjectionTransform * float4(in.position.xyz, 1); o.uv = 0; return o; }
+  constexpr sampler s(filter::nearest);
+  fragment half4 turned(Out in [[stage_in]], texture2d<float> photo [[texture(0)]]) { return half4(photo.sample(s, in.uv).gbra); }
+  fragment half4 white(Out in [[stage_in]]) { return half4(1); }
+  fragment half4 less(Out in [[stage_in]], texture2d<float> photo [[texture(0)]]) { return half4(photo.sample(s, in.uv) * float4(0, 1, 1, 1)); }
+  fragment half4 tinted(Out in [[stage_in]], texture2d<float> photo [[texture(0)]], texture2d<float> mask [[texture(1)]], constant Inputs& inputs [[buffer(0)]]) {
+    float m = mask.sample(s, in.uv).g; return half4(half3(mix(photo.sample(s, in.uv).rgb, inputs.tint * inputs.amount, m)), 1); }
+  fragment half4 deep(Out in [[stage_in]], depth2d<float> depths [[texture(0)]]) { float d = depths.sample(s, in.uv); return half4(d < 1 ? 1 : 0, 0, 0, 1); }
+  """
+  let library = try! device.makeLibrary(source: code, options: nil)
+  func draw(_ t: SCNTechnique?, onCamera: Bool = false, samples: SCNAntialiasingMode = .none, _ size: Int = 64) -> (Int, Int) -> [Int] {
+    t?.library = library
+    let scene = SCNScene(), eye = SCNNode(), lens = SCNCamera(); lens.usesOrthographicProjection = true; lens.orthographicScale = 1; eye.camera = lens; eye.position = SCNVector3(0, 0, 5); scene.rootNode.addChildNode(eye); scene.background.contents = UIColor.blue
+    for (x, color, mask, name) in [(-0.5, UIColor.red, 2, "left"), (0.5, .green, 4, "right")] {
+      let plane = SCNPlane(width: 0.6, height: 0.6); plane.firstMaterial!.lightingModel = .constant; plane.firstMaterial!.diffuse.contents = color
+      let n = SCNNode(geometry: plane); n.position.x = Float(x); n.categoryBitMask = mask; n.name = name; scene.rootNode.addChildNode(n)
+    }
+    let r = SCNRenderer(device: device, options: nil); r.scene = scene; r.pointOfView = eye; if onCamera { lens.technique = t } else { r.technique = t }
+    let image = r.snapshot(atTime: 0, with: CGSize(width: size, height: size), antialiasingMode: samples).cgImage!; var bytes = [UInt8](repeating: 0, count: size * size * 4)
+    CGContext(data: &bytes, width: size, height: size, bitsPerComponent: 8, bytesPerRow: size * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.draw(image, in: CGRect(x: 0, y: 0, width: size, height: size))
+    return { x, y in (0..<3).map { Int(bytes[(y * size + x) * 4 + $0]) } }
+  }
+  func quad(_ f: String, _ inputs: [String: Any], _ to: String = "COLOR", _ more: [String: Any] = [:]) -> [String: Any] {
+    ["draw": "DRAW_QUAD", "program": "none", "metalVertexShader": "whole", "metalFragmentShader": f, "inputs": inputs, "outputs": ["color": to]].merging(more) { $1 }
+  }
+  func masked(_ more: [String: Any]) -> [String: Any] { ["draw": "DRAW_SCENE", "metalVertexShader": "placed", "metalFragmentShader": "white", "outputs": ["color": "MASK"]].merging(more) { $1 } }
+  let red = [255, 0, 0], green = [0, 255, 0], blue = [0, 0, 255], black = [0, 0, 0], white = [255, 255, 255]
+  func three(_ at: (Int, Int) -> [Int]) -> [[Int]] { [at(16, 32), at(48, 32), at(32, 4)] }
+
+  let turn = SCNTechnique(dictionary: ["passes": ["turn": quad("turned", ["photo": "COLOR"])], "sequence": ["turn"]])!
+  for (samples, onCamera) in [(SCNAntialiasingMode.none, false), (.multisampling4X, false), (.none, true)] { let at = draw(turn, onCamera: onCamera, samples: samples); check(three(at) == [blue, red, green], "a pass over the picture \(three(at)) \(onCamera)") }
+  var at = draw(SCNTechnique(bySequencingTechniques: [turn, turn])); check(three(at) == [green, blue, red], "two in a row \(three(at))")
+  at = draw(turn.copy() as? SCNTechnique); check(three(at) == [blue, red, green], "a copy \(three(at))")
+
+  let target: [String: Any] = ["MASK": ["type": "color", "size": "32x32"]], symbols: [String: Any] = ["tintSymbol": ["type": "vec3"], "amountSymbol": ["type": "float"]]
+  let tint = SCNTechnique(dictionary: ["passes": ["mask": masked(["includeCategoryMask": 2]), "mix": quad("tinted", ["photo": "COLOR", "mask": "MASK", "tint": "tintSymbol", "amount": "amountSymbol"])], "sequence": ["mask", "mix"], "targets": target, "symbols": symbols])!
+  tint.setValue(NSValue(scnVector3: SCNVector3(1, 0, 1)), forKeyPath: "tintSymbol"); tint.setObject(NSNumber(value: 1), forKeyedSubscript: "amountSymbol")
+  at = draw(tint); check(three(at) == [[255, 0, 255], green, blue], "a mask of some nodes, and values for symbols \(three(at))")
+  let other = SCNTechnique(dictionary: ["passes": ["mask": masked(["draw": "DRAW_NODE", "node": "right"]), "mix": quad("tinted", ["photo": "COLOR", "mask": ["target": "MASK"], "tint": "tintSymbol", "amount": "amountSymbol"])], "sequence": ["mask", "mix"], "targets": target, "symbols": symbols])!
+  other["tintSymbol"] = SCNVector3(1, 1, 1); other["amountSymbol"] = 1.0; at = draw(other); check(three(at) == [red, white, blue], "one node \(three(at))")
+
+  // SceneKit's materials into a picture of the app's, which the last pass enlarges
+  func scene(_ states: [String: Any], _ more: [String: Any] = [:]) -> SCNTechnique? {
+    SCNTechnique(dictionary: ["passes": ["scene": ["draw": "DRAW_SCENE", "outputs": ["color": "small"], "colorStates": states].merging(more) { $1 }, "show": quad("turned", ["photo": "small"])], "sequence": ["scene", "show"], "targets": ["small": ["type": "color", "size": "8x8"]]])
+  }
+  at = draw(scene(["clear": true, "clearColor": "sceneBackground"])); check(three(at) == [blue, red, green], "the scene, small \(three(at))")
+  at = draw(scene(["clear": true, "clearColor": "1.0 1.0 0.0 1.0"], ["excludeCategoryMask": 4])); check(three(at) == [blue, [255, 0, 255], [255, 0, 255]], "another background, without one node \(three(at))")
+  // Reading and writing the same picture
+  let same = SCNTechnique(dictionary: ["passes": ["mask": masked([:]), "less": quad("less", ["photo": "MASK"], "MASK"), "show": quad("turned", ["photo": "MASK"])], "sequence": ["mask", "less", "show"], "targets": target])
+  at = draw(same); check(three(at) == [[255, 255, 0], [255, 255, 0], black], "a pass reads what it replaces \(three(at))")
+  // Adding, in a part of the picture
+  let part = SCNTechnique(dictionary: ["passes": ["add": quad("white", [:], "COLOR", ["viewport": "0 0 32 64", "blendStates": ["enable": true, "colorSrc": "dstColor", "colorDst": "one"]])], "sequence": ["add"]])
+  at = draw(part); check(three(at) == [red, green, blue], "mixing \(three(at))")
+  at = draw(SCNTechnique(dictionary: ["passes": ["a": quad("white", [:], "COLOR", ["viewport": "0 0 32 64"])], "sequence": ["a"]])); check(three(at) == [white, green, blue], "a part of the picture \(three(at))")
+  // A stencil: where the left one is, the sheet isn't drawn.
+  let stencil = SCNTechnique(dictionary: ["passes": [
+    "write": masked(["includeCategoryMask": 2, "outputs": ["color": "MASK", "stencil": "S"], "stencilStates": ["clear": true, "enable": true, "behavior": ["pass": "replace", "referenceValue": 1, "function": "always"]]]),
+    "read": quad("white", [:], "COLOR", ["outputs": ["color": "COLOR", "stencil": "S"], "colorStates": ["clear": false], "stencilStates": ["enable": true, "behavior": ["function": "notEqual", "referenceValue": 1]]])],
+    "sequence": ["write", "read"], "targets": ["MASK": ["type": "color"], "S": ["type": "stencil"]]])
+  at = draw(stencil); check(three(at) == [red, white, white], "a stencil \(three(at))")
+  for samples in [SCNAntialiasingMode.none, .multisampling4X] { at = draw(SCNTechnique(dictionary: ["passes": ["deep": quad("deep", ["depths": "DEPTH"])], "sequence": ["deep"]]), samples: samples); check(three(at) == [red, red, black], "the depths \(three(at))") }
+  check(SCNTechnique(dictionary: ["passes": [:] as [String: Any], "sequence": ["missing"]]) == nil, "a technique without its pass")
+  at = draw(nil); check(three(at) == [red, green, blue], "without one \(three(at))")
 }

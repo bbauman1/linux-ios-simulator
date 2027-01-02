@@ -22,7 +22,7 @@ func covering(_ box: (min: SIMD3<Float>, max: SIMD3<Float>), _ m: simd_float4x4)
 // Draws a scene on the CPU. Every row band of the picture is drawn by itself, so all cores can work.
 
 struct Shot {
-  var width: Int, height: Int, samples: Int, background: SIMD4<Float>, defaultLight: Bool, pointOfView: SCNNode?, time: Double, sceneTime: Double, scale: Float
+  var width: Int, height: Int, samples: Int, background: SIMD4<Float>, defaultLight: Bool, pointOfView: SCNNode?, time: Double, sceneTime: Double, scale: Float, technique: SCNTechnique? = nil
 }
 
 
@@ -30,6 +30,7 @@ struct Shot {
 private final class Finish {
   var look = Look(), values = MaterialValues(), textures: [(Int, any MTLTexture, (any MTLSamplerState)?)] = [], modifiers: Modifiers?, program: SCNProgram?
   var bothSides: Bool, frontCulled: Bool, blend: SCNBlendMode, reads: Bool, writes: Bool, clear = false, mask: Int, thin: Bool
+  var cull: MTLCullMode { bothSides ? .none : frontCulled ? .front : .back }
   init(_ m: SCNMaterial, _ g: SCNGeometry?, opacity o: Float) {
     thin = m.fillMode == .lines; bothSides = m.isDoubleSided; frontCulled = m.cullMode == .front; blend = m.blendMode; reads = m.readsFromDepthBuffer; writes = m.writesToDepthBuffer; mask = m.colorBufferWriteMask.rawValue
     let model: Look.Model = switch m.lightingModel { case .constant: .constant; case .lambert: .lambert; case .phong: .phong; case .physicallyBased: .physical; case .shadowOnly: .shadow; default: .blinn }
@@ -77,7 +78,7 @@ final class Painter {
   /// For the blocks of programs, which want one
   var renderer: SCNRenderer?
   private let canvas: Canvas, buffer: any MTLCommandBuffer
-  init(_ scene: SCNScene, _ shot: Shot, _ canvas: Canvas = Canvas()) { (self.scene, self.shot, self.canvas) = (scene, shot, canvas); buffer = Drawing.queue.makeCommandBuffer()!; prepare() }
+  init(_ scene: SCNScene, _ shot: Shot, _ canvas: Canvas = Canvas(), _ buffer: (any MTLCommandBuffer)? = nil) { (self.scene, self.shot, self.canvas) = (scene, shot, canvas); self.buffer = buffer ?? Drawing.queue.makeCommandBuffer()!; prepare() }
 
   /// The camera's place and lens, also when the scene has none.
   static func eye(_ scene: SCNScene, _ pointOfView: SCNNode?, _ time: Double) -> (simd_float4x4, SCNCamera) {
@@ -223,26 +224,113 @@ final class Painter {
   /// Draws everything, and returns what it drew into.
   private func draw() -> (any MTLTexture)? {
     let width = shot.width, height = shot.height; guard width > 0, height > 0 else { return nil }
-    let projection = Painter.halves * lens, effects = shot.pointOfView?.camera.flatMap { Effects($0, width, height, projection: projection, canvas) }
-    let format = effects == nil ? MTLPixelFormat.rgba8Unorm_srgb : .rgba16Float, samples = shot.samples
-    let pass = MTLRenderPassDescriptor(), first = pass.colorAttachments[0]!, end = canvas.texture("end", .rgba8Unorm_srgb, width, height), whole = effects == nil ? end : canvas.texture("whole", format, width, height)
-    if samples > 1 { first.texture = canvas.texture("samples", format, width, height, samples: samples, .renderTarget); first.resolveTexture = whole; first.storeAction = .multisampleResolve } else { first.texture = whole; first.storeAction = .store }
-    var ground = shot.background; let plain = scene.background.contents == nil || scene.background.contents is NSNull ? nil : scene.background.color
-    if plain != nil { let c = scene.background.seen; ground = SIMD4(c.xyz * c.w, c.w) }
-    first.loadAction = .clear; first.clearColor = MTLClearColor(red: Double(ground.x), green: Double(ground.y), blue: Double(ground.z), alpha: Double(ground.w))
-    pass.depthAttachment.texture = canvas.texture("depth", .depth32Float, width, height, samples: samples); pass.depthAttachment.loadAction = .clear; pass.depthAttachment.storeAction = .dontCare; pass.depthAttachment.clearDepth = 1
-    var sky = plain == nil && scene.background.contents != nil && !(scene.background.contents is NSNull)
-    if sky, let target = first.texture, fillSky(target) { sky = false; first.loadAction = .load }
-    var depths: (any MTLTexture)?   // for what is out of focus
-    if effects?.focused == true { depths = samples > 1 ? canvas.texture("depths", .depth32Float, width, height) : pass.depthAttachment.texture; if samples > 1 { pass.depthAttachment.resolveTexture = depths; pass.depthAttachment.storeAction = .multisampleResolve } else { pass.depthAttachment.storeAction = .store } }
-    guard let e = buffer.makeRenderCommandEncoder(descriptor: pass) else { return nil }
+    let effects = shot.pointOfView?.camera.flatMap { Effects($0, width, height, projection: Painter.halves * lens, canvas) }, techniques = [camera?.technique, shot.technique].compactMap { $0 }
+    guard let end = canvas.texture("end", .rgba8Unorm_srgb, width, height), let whole = effects == nil ? end : canvas.texture("whole", .rgba16Float, width, height) else { return nil }
+    let depths = effects?.focused == true || techniques.contains(where: \.readsDepth) ? canvas.texture("depths", .depth32Float, width, height) : nil   // for what is out of focus, and for passes that ask
+    Painter.drawnFaces = 0; Painter.drawnNodes = 0
+    if techniques.first?.needsScene ?? true {
+      var into = Into(color: whole, depth: depths); into.samples = shot.samples; render(into); effects?.run(buffer, canvas, whole, depths, to: end)
+    }
+    let last = techniques.reduce(end) { run($1, $0, depths) }
+    buffer.commit(); buffer.waitUntilCompleted(); effects?.adapt(canvas)
+    return last
+  }
 
+  /// Where a pass draws the scene, and what it keeps of what is there
+  private struct Into {
+    var color: any MTLTexture, depth: (any MTLTexture)? = nil, stencil: (any MTLTexture)? = nil, name = ""
+    var samples = 1, clears = true, clearsDepth = true, clearsStencil = true
+    /// The color to begin with, or nil for the scene's background
+    var ground: SIMD4<Float>? = nil, bound: SCNTechnique.Bound? = nil
+    var pass: SCNTechnique.Pass? { bound?.pass }
+  }
+  private func attachments(_ into: Into, _ ground: SIMD4<Float>) -> MTLRenderPassDescriptor {
+    let pass = MTLRenderPassDescriptor(), first = pass.colorAttachments[0]!, width = into.color.width, height = into.color.height
+    if into.samples > 1 { first.texture = canvas.texture("samples" + into.name, into.color.pixelFormat, width, height, samples: into.samples, .renderTarget); first.resolveTexture = into.color; first.storeAction = .multisampleResolve } else { first.texture = into.color; first.storeAction = .store }
+    first.loadAction = into.clears ? .clear : .load; first.clearColor = MTLClearColor(red: Double(ground.x), green: Double(ground.y), blue: Double(ground.z), alpha: Double(ground.w))
+    let d = pass.depthAttachment!; d.loadAction = into.clearsDepth ? .clear : .load; d.clearDepth = 1; d.storeAction = .dontCare
+    if let depth = into.depth, into.samples == 1 { d.texture = depth; d.storeAction = .store } else {
+      d.texture = canvas.texture("depth" + into.name, .depth32Float, width, height, samples: into.samples); if let depth = into.depth { d.resolveTexture = depth; d.storeAction = .multisampleResolve }
+    }
+    if into.pass?.usesStencil == true {
+      let s = pass.stencilAttachment!; s.texture = into.samples == 1 ? into.stencil ?? canvas.texture("stencil" + into.name, .stencil8, width, height) : canvas.texture("stencil" + into.name, .stencil8, width, height, samples: into.samples); s.loadAction = into.clearsStencil ? .clear : .load; s.storeAction = .store
+    }
+    return pass
+  }
+
+  /// The passes of a technique. Returns what its color went into in the end.
+  private func run(_ technique: SCNTechnique, _ color: any MTLTexture, _ depth: (any MTLTexture)?) -> any MTLTexture {
+    var now: [String: any MTLTexture] = ["COLOR": color]; now["DEPTH"] = depth; let scale = Double(shot.scale)
+    var fresh = Set(technique.passes.compactMap(\.depth)); fresh.remove("DEPTH")   // nothing is in these yet
+    for (number, pass) in technique.passes.enumerated() {
+      let owner = pass.owner
+      func key(_ name: String) -> String { name == "COLOR" || name == "DEPTH" ? name : owner.label + name }
+      func size(_ name: String?) -> (Int, Int)? { name.flatMap { $0 == "COLOR" || $0 == "DEPTH" ? (shot.width, shot.height) : owner.targets[$0]?.pixels(shot.width, shot.height) } }
+      guard let (width, height) = size(pass.color) ?? size(pass.depth) ?? size(pass.stencil) else { Missing.tell("the technique's pass \(pass.name) draws into nothing."); continue }
+      var pictures: [String: any MTLTexture] = [:]
+      for (name, input) in pass.inputs { if let t = now[key(input.from)] ?? canvas.front[key(input.from)] { pictures[name] = t } }
+      // What a pass reads it can't draw into, so there are two of it, in turns.
+      let to = pass.color.map(key) ?? "nothing", format = pass.color == nil ? .r8Unorm : pass.color.flatMap { owner.targets[$0]?.format } ?? .rgba8Unorm_srgb, before = now[to] ?? canvas.front[to], names = ["\(to) 0", "\(to) 1"]
+      let isRead = before.map { b in pictures.values.contains { $0 === b } } ?? false
+      guard let target = before.flatMap({ !isRead && $0.width == width && $0.height == height && $0.pixelFormat == format ? $0 : nil }) ?? names.lazy.compactMap({ self.canvas.texture($0, format, width, height) }).first(where: { $0 !== before }) else { continue }
+      var into = Into(color: target, name: " \(number) \(owner.label)"); into.bound = .init(pass: pass, pictures: pictures); into.samples = pass.samples
+      // Only what covers everything needs nothing of before.
+      into.clears = pass.clears && pass.mix == nil && pass.viewport == nil || before == nil || pass.what != .quad && pass.clears; into.ground = pass.backdrop ? nil : pass.ground ?? .zero
+      if !into.clears, let before, before !== target, before.width == width, before.height == height, before.pixelFormat == format, let e = buffer.makeBlitCommandEncoder() { e.copy(from: before, to: target); e.endEncoding() }
+      if !into.clears { into.samples = 1 }
+      if let name = pass.depth, let d = key(name) == "DEPTH" ? depth : canvas.texture(key(name), .depth32Float, width, height), d.width == width, d.height == height { into.depth = d; into.clearsDepth = pass.clearsDepth || fresh.remove(name) != nil; now[key(name)] = d }
+      if let name = pass.stencil { let first = now[key(name) + " stencil"] == nil; into.stencil = canvas.texture(key(name) + " stencil", .stencil8, width, height); now[key(name) + " stencil"] = into.stencil; into.clearsStencil = pass.clearsStencil || first }
+      if pass.what == .quad { sheet(into, scale) } else if let name = pass.eye, let eye = scene.rootNode.childNode(withName: name, recursively: true), eye !== shot.pointOfView {
+        var other = shot; other.pointOfView = eye; let room = canvas.others[into.name] ?? Canvas(); canvas.others[into.name] = room
+        let p = Painter(scene, other, room, buffer); p.renderer = renderer; p.render(into); SCNBillboardConstraint.camera = self.eye
+      } else { render(into) }
+      if pass.color != nil { now[to] = target; if to != "COLOR" { canvas.front[to] = target } }
+    }
+    return now["COLOR"] ?? color
+  }
+  /// A pass that draws one rectangle over everything
+  private func sheet(_ into: Into, _ scale: Double) {
+    guard let bound = into.bound, let program = bound.pass.program, let s = program.shaders(way(of: bound.pass, into)), let e = buffer.makeRenderCommandEncoder(descriptor: attachments(into, into.ground ?? shot.background)) else { return }
+    view(e, bound.pass, scale); e.setRenderPipelineState(s.state); e.setDepthStencilState(bound.pass.compare == nil && bound.pass.front == nil ? Drawing.depth(reads: false, writes: bound.pass.depth != nil && bound.pass.writesDepth != false, equal: false) : bound.pass.state(reads: false, writes: bound.pass.depth != nil, equal: false)); e.setCullMode(.none)
+    let one = simd_float4x4.same, node = NodeValues(model: one, inverseModel: one, modelView: one, inverseModelView: one, normal: one, all: one, inverseAll: one, box: (SIMD3(-1, -1, 0), SIMD3(1, 1, 0)), worldBox: (SIMD3(-1, -1, 0), SIMD3(1, 1, 0)))
+    program.bind(e, s, .init(frame: frame(Painter.halves * lens, into.color.width, into.color.height), node: node, of: scene.rootNode, geometry: Painter.nothing, material: nil, renderer: renderer ?? SCNRenderer(device: Drawing.device, options: nil), onMaterial: false, bound: bound), SCNProgram.Written())
+    for a in s.attributes {
+      let slot = SCNProgram.slot(a)
+      switch a {
+      case 0: e.setVertexBytes([SIMD3<Float>(-1, -1, 0), SIMD3(1, -1, 0), SIMD3(-1, 1, 0), SIMD3(1, 1, 0)], length: 64, index: slot)
+      case 6...: e.setVertexBytes([SIMD2<Float>(0, 1), SIMD2(1, 1), SIMD2(0, 0), SIMD2(1, 0)], length: 32, index: slot)
+      default: e.setVertexBytes([SIMD4<Float>](repeating: a == 1 ? SIMD4(0, 0, 1, 0) : a == 3 ? .one : .zero, count: 4), length: 64, index: slot)
+      }
+    }
+    e.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4); e.endEncoding()
+  }
+  nonisolated(unsafe) private static let nothing = SCNGeometry()
+  private func view(_ e: any MTLRenderCommandEncoder, _ pass: SCNTechnique.Pass, _ scale: Double) {
+    if let v = pass.viewport { e.setViewport(MTLViewport(originX: v[0] * scale, originY: v[1] * scale, width: v[2] * scale, height: v[3] * scale, znear: 0, zfar: 1)) }
+    if pass.front != nil { e.setStencilReferenceValues(front: pass.reference.0, back: pass.reference.1) }
+  }
+  private func way(of pass: SCNTechnique.Pass, _ into: Into) -> Way { Way(vertex: "", fragment: pass.program?.fragmentFunctionName, blend: nil, samples: into.samples, color: into.color.pixelFormat, modifiers: nil, mix: pass.mix, stencil: pass.usesStencil) }
+
+  private func frame(_ projection: simd_float4x4, _ width: Int, _ height: Int) -> FrameValues {
     var frame = FrameValues()
     frame.view = view; frame.inverseView = eye; frame.projection = projection; frame.viewProjection = projection * view; frame.ambient = SIMD4(ambient, 1)
     frame.viewToCube = simd_float4x4(columns: (SIMD4(1, 0, 0, 0), SIMD4(0, 1, 0, 0), SIMD4(0, 0, -1, 0), SIMD4(0, 0, 0, 1))) * simd_float4x4(columns: (eye.columns.0, eye.columns.1, eye.columns.2, SIMD4(0, 0, 0, 1)))
-    let start = Float(scene.fogStartDistance), stop = Float(scene.fogEndDistance), k = 1 / max(stop - start, 1e-6), fogged = stop > 0
+    let start = Float(scene.fogStartDistance), stop = Float(scene.fogEndDistance), k = 1 / max(stop - start, 1e-6)
     frame.fog = SIMD3(-k, 1 + start * k, Float(max(scene.fogDensityExponent, 0.001))); frame.fogColor = (scene.fogColor as? UIColor).map { linear($0.cgColor) } ?? .one
     let time = Float(shot.sceneTime); frame.time = time; frame.sinTime = sin(time); frame.cosTime = cos(time); frame.random = Float.random(in: 0..<1); frame.size = SIMD4(Float(width), Float(height), 1 / Float(width), 1 / Float(height))
+    return frame
+  }
+  /// Draws the scene, or what a technique's pass wants of it.
+  private func render(_ into: Into) {
+    let projection = Painter.halves * lens, samples = into.samples, format = into.color.pixelFormat, pass = into.pass, seen = pass.map { p in self.seen.filter { takes(items[$0], p) } } ?? self.seen
+    var ground = into.ground ?? shot.background; let plain = scene.background.contents == nil || scene.background.contents is NSNull ? nil : scene.background.color
+    if into.ground == nil, plain != nil { let c = scene.background.seen; ground = SIMD4(c.xyz * c.w, c.w) }
+    let all = attachments(into, ground), fogged = scene.fogEndDistance > 0
+    var sky = into.ground == nil && into.clears && plain == nil && scene.background.contents != nil && !(scene.background.contents is NSNull)
+    if sky, let target = all.colorAttachments[0]!.texture, fillSky(target) { sky = false; all.colorAttachments[0]!.loadAction = .load }
+    guard let e = buffer.makeRenderCommandEncoder(descriptor: all) else { return }
+    if let pass { view(e, pass, Double(shot.scale)) }
+    var frame = frame(projection, into.color.width, into.color.height)
 
 
     let around = scene.lightingEnvironment.color == nil ? Around(scene.lightingEnvironment, ball: false) : nil, sides = items.contains { $0.finish.look.model == Look.Model.physical.rawValue } ? around?.reflected() : nil, steady = scene.lightingEnvironment.contents == nil ? scene._usualLight.map { l in [l.x, l.y, l.z, l.w, 0, 0, 0, 0, 0].map { SIMD4($0, $0, $0, 0) } } : nil, usual = around == nil && (plainLight || steady != nil)
@@ -258,25 +346,28 @@ final class Painter {
     }
     common()
 
-    let way = { (item: Item) in self.way(item, fogged: fogged, around: sides != nil ? 1 : usual ? 4 : 0, samples: samples, format: format, opaque: ground.w >= 0.999) }
+    let way = { (item: Item) in self.way(item, fogged: fogged, around: sides != nil ? 1 : usual ? 4 : 0, samples: samples, format: format, opaque: ground.w >= 0.999, pass: pass) }
     Drawing.ready(Set(items.lazy.filter { $0.finish.modifiers != nil }.map(way)))
     var faces = 0, nodes = Set<ObjectIdentifier>(); let written = SCNProgram.Written()
     // The background comes after what covers it, unless that leaves no trace in the depths.
     let late = seen.allSatisfy { let item = items[$0]; return item.finish.clear || item.finish.writes && item.order == 0 }
-    func drawSky() { self.sky(e, format); sky = false; if let sides { e.setFragmentTexture(sides, index: 12) }; e.setFragmentBytes(&frame, length: MemoryLayout<FrameValues>.stride, index: 0) }
+    func drawSky() { self.sky(e, into); sky = false; if let sides { e.setFragmentTexture(sides, index: 12) }; e.setFragmentBytes(&frame, length: MemoryLayout<FrameValues>.stride, index: 0) }
     if sky, !late { drawSky() }
-    let places = placed(); if let places { e.setVertexBuffer(places, offset: 0, index: 1) }
+    let places = placed(seen); if let places { e.setVertexBuffer(places, offset: 0, index: 1) }
     var at = 0
     while at < seen.count {
       let item = items[seen[at]]; if sky, item.finish.clear || item.order > 0 { drawSky() }
       let mesh = item.mesh, part = mesh.parts[item.part], quads = drawsQuads(item); if part.faces.isEmpty { at += 1; continue }
       // Those that follow and differ only in their places are drawn along.
-      let own = item.finish.modifiers != nil || item.finish.program != nil; var count = 1
+      let own = item.finish.modifiers != nil || item.finish.program != nil || pass?.program != nil; var count = 1
       if !quads, !own { while at + count < seen.count, alike(item, items[seen[at + count]]) { count += 1 } }
       defer { at += count }
       for i in at..<at + count { nodes.insert(ObjectIdentifier(items[seen[i]].node)) }
-      if let program = item.finish.program, let s = program.shaders(Way(vertex: "", fragment: program.fragmentFunctionName, blend: item.finish.clear ? item.finish.blend : nil, mask: way(item).mask, samples: samples, color: format, modifiers: nil)) {
-        draw(item, program, s, e, frame, written); faces += part.faces.count / 3
+      if let program = pass?.program {   // A pass's shaders draw everything in it.
+        if let pass, let s = program.shaders(self.way(of: pass, into)) { draw(item, program, s, e, frame, written, into.bound); faces += part.faces.count / 3 }; continue
+      }
+      if let program = item.finish.program, let s = program.shaders(Way(vertex: "", fragment: program.fragmentFunctionName, blend: item.finish.clear ? item.finish.blend : nil, mask: way(item).mask, samples: samples, color: format, modifiers: nil, mix: pass?.mix, stencil: pass?.usesStencil == true)) {
+        draw(item, program, s, e, frame, written, into.bound); faces += part.faces.count / 3
         // Its arguments took the places of SceneKit's.
         common(); if let places { e.setVertexBuffer(places, offset: 0, index: 1) }; continue
       }
@@ -287,8 +378,8 @@ final class Painter {
         modified = nil; way.modifiers = nil; way.look = Look(model: 0, flags: Look.Flag.solid | look.flags); values.diffuse.color = SIMD4(1, 0, 1, 1); values.emission.color = .zero; values.numbers.y = 1; made = Drawing.pipeline(way)
       }
       guard let made else { continue }
-      e.setRenderPipelineState(made); e.setDepthStencilState(Drawing.depth(reads: item.finish.reads, writes: item.finish.writes, equal: item.finish.clear))
-      e.setCullMode(quads || item.finish.bothSides ? .none : item.finish.frontCulled ? .front : .back); e.setFrontFacing(.counterClockwise)
+      e.setRenderPipelineState(made); e.setDepthStencilState(state(item, pass))
+      e.setCullMode(quads ? .none : pass?.cull ?? item.finish.cull); e.setFrontFacing(.counterClockwise)
       e.setFragmentBytes(&values, length: MemoryLayout<MaterialValues>.stride, index: 2)
       for (slot, picture, sampler) in item.finish.textures { e.setFragmentTexture(picture, index: slot); if let sampler { e.setFragmentSamplerState(sampler, index: slot) } }
       if let modified {
@@ -306,10 +397,14 @@ final class Painter {
       e.drawIndexedPrimitives(type: .triangle, indexCount: part.faces.count / 3 * 3, indexType: .uint32, indexBuffer: indices, indexBufferOffset: 0, instanceCount: count); faces += part.faces.count / 3 * count
     }
     if sky { drawSky() }
-    e.endEncoding(); if let effects, let whole, let end { effects.run(buffer, canvas, whole, depths, to: end) }
-    buffer.commit(); buffer.waitUntilCompleted(); effects?.adapt(canvas)
-    Painter.drawnFaces = faces; Painter.drawnNodes = nodes.count
-    return end
+    e.endEncoding(); Painter.drawnFaces += faces; Painter.drawnNodes = max(Painter.drawnNodes, nodes.count)
+  }
+  private func state(_ item: Item, _ pass: SCNTechnique.Pass?) -> any MTLDepthStencilState {
+    let f = item.finish; return pass?.state(reads: f.reads, writes: f.writes, equal: f.clear) ?? Drawing.depth(reads: f.reads, writes: f.writes, equal: f.clear)
+  }
+  private func takes(_ item: Item, _ pass: SCNTechnique.Pass) -> Bool {
+    guard pass.draws(item.mask) else { return false }; guard case .node(let name) = pass.what else { return true }
+    var at: SCNNode? = item.node; while let n = at { if name == "self" ? n === shot.pointOfView : n.name == name { return true }; at = n.parent }; return false
   }
 
   private func nodeValues(_ item: Item, _ projection: simd_float4x4) -> NodeValues {
@@ -317,12 +412,12 @@ final class Painter {
     return NodeValues(model: item.world, inverseModel: inverse, modelView: modelView, inverseModelView: inverse * eye, normal: (inverse * eye).transpose, all: projection * modelView, inverseAll: (projection * modelView).inverse, box: box, worldBox: covering(box, item.world))
   }
   /// Draws an item with shaders of the app's own.
-  private func draw(_ item: Item, _ program: SCNProgram, _ s: SCNProgram.Shaders, _ e: any MTLRenderCommandEncoder, _ frame: FrameValues, _ written: SCNProgram.Written) {
+  private func draw(_ item: Item, _ program: SCNProgram, _ s: SCNProgram.Shaders, _ e: any MTLRenderCommandEncoder, _ frame: FrameValues, _ written: SCNProgram.Written, _ bound: SCNTechnique.Bound?) {
     let mesh = item.mesh, part = mesh.parts[item.part], b = mesh.buffers, material = item.geometry.material(for: item.part); guard let indices = b.faces[item.part] else { return }
-    e.setRenderPipelineState(s.state); e.setDepthStencilState(Drawing.depth(reads: item.finish.reads, writes: item.finish.writes, equal: item.finish.clear)); e.setFrontFacing(.counterClockwise)
-    e.setCullMode(item.finish.bothSides ? .none : item.finish.frontCulled ? .front : .back); e.setTriangleFillMode(item.finish.thin ? .lines : .fill)
+    e.setRenderPipelineState(s.state); e.setDepthStencilState(state(item, bound?.pass)); e.setFrontFacing(.counterClockwise)
+    e.setCullMode(bound?.pass.cull ?? item.finish.cull); e.setTriangleFillMode(item.finish.thin ? .lines : .fill)
     let renderer = self.renderer ?? SCNRenderer(device: Drawing.device, options: nil)
-    program.bind(e, s, .init(frame: frame, node: nodeValues(item, frame.projection), of: item.node, geometry: item.geometry, material: material, renderer: renderer, onMaterial: material?.program === program), written)
+    program.bind(e, s, .init(frame: frame, node: nodeValues(item, frame.projection), of: item.node, geometry: item.geometry, material: material, renderer: renderer, onMaterial: material?.program === program, bound: bound), written)
     for a in s.attributes {
       let from: (any MTLBuffer)? = switch a { case 0: b.points; case 1: b.normals; case 2: mesh.tangents; case 3: b.colors ?? mesh.plain(1); case 4, 5: mesh.plain(0); default: b.places }
       e.setVertexBuffer(from, offset: 0, index: SCNProgram.slot(a))
@@ -331,7 +426,7 @@ final class Painter {
     e.drawIndexedPrimitives(type: type, indexCount: count, indexType: .uint32, indexBuffer: indices, indexBufferOffset: 0); e.setTriangleFillMode(.fill)
   }
   /// Where each item that is seen stands before the camera
-  private func placed() -> (any MTLBuffer)? {
+  private func placed(_ seen: [Int]) -> (any MTLBuffer)? {
     guard !seen.isEmpty, let made = Drawing.device.makeBuffer(length: seen.count * MemoryLayout<PlaceValues>.stride, options: []) else { return nil }
     let to = made.contents().assumingMemoryBound(to: PlaceValues.self)
     for (i, index) in seen.enumerated() {
@@ -341,11 +436,11 @@ final class Painter {
     return made
   }
   private func drawsQuads(_ item: Item) -> Bool { let type = item.mesh.parts[item.part].type; return item.finish.thin || type == .line || type == .point }
-  private func way(_ item: Item, fogged: Bool, around: Int32, samples: Int, format: MTLPixelFormat, opaque: Bool) -> Way {
+  private func way(_ item: Item, fogged: Bool, around: Int32, samples: Int, format: MTLPixelFormat, opaque: Bool, pass: SCNTechnique.Pass?) -> Way {
     var look = item.finish.look; let quads = drawsQuads(item)
     if fogged { look.flags |= Look.Flag.fog }; if !shadows.isEmpty { look.flags |= Look.Flag.shadows }; if !item.mesh.colors.isEmpty { look.flags |= Look.Flag.colors }
     if look.model == Look.Model.physical.rawValue { look.around = around }; if quads { look.flags |= Look.Flag.corners }
-    return Way(vertex: quads ? "scn_corners" : "scn_vertex", fragment: "scn_fragment", look: look, blend: item.finish.clear ? item.finish.blend : nil, mask: opaque ? item.finish.mask & 14 : item.finish.mask, samples: samples, color: format, modifiers: item.finish.modifiers)
+    return Way(vertex: quads ? "scn_corners" : "scn_vertex", fragment: "scn_fragment", look: look, blend: item.finish.clear ? item.finish.blend : nil, mask: opaque ? item.finish.mask & 14 : item.finish.mask, samples: samples, color: format, modifiers: item.finish.modifiers, mix: pass?.mix, stencil: pass?.usesStencil == true)
   }
 
   /// A cube around everything, straight into the memory that the rest is drawn over. It needs no shader, and no question for each pixel.
@@ -360,14 +455,14 @@ final class Painter {
     return true
   }
   /// The scene's background: a picture stretched over the view, or what is around the camera
-  private func sky(_ e: any MTLRenderCommandEncoder, _ format: MTLPixelFormat) {
+  private func sky(_ e: any MTLRenderCommandEncoder, _ into: Into) {
     let p = scene.background; guard let texture = p.texture else { return }
     var look = Look(), numbers = SIMD4<Float>(p.seenIntensity, 0, 0, 0), back = (Painter.halves * project).inverse, moved = PropertyValues()
     if let around = Around(p, ball: false), let picture = around.picture { look.around = around.kind; e.setFragmentTexture(picture, index: 12) } else {
       look.pictures = 1; e.setFragmentTexture(texture.picture, index: 0); e.setFragmentSamplerState(Drawing.sampler(p), index: 0)
       let c = simd_float4x4(p.contentsTransform); moved.x = SIMD4(c.columns.0.x, c.columns.1.x, c.columns.3.x, 1); moved.y = SIMD4(c.columns.0.y, c.columns.1.y, c.columns.3.y, 0)
     }
-    guard let way = Drawing.pipeline(Way(vertex: "scn_sky_vertex", fragment: "scn_sky", look: look, blend: nil, samples: shot.samples, color: format, modifiers: nil)) else { return }
+    guard let way = Drawing.pipeline(Way(vertex: "scn_sky_vertex", fragment: "scn_sky", look: look, blend: nil, samples: into.samples, color: into.color.pixelFormat, modifiers: nil, stencil: into.pass?.usesStencil == true)) else { return }
     e.setRenderPipelineState(way); e.setDepthStencilState(Drawing.depth(reads: true, writes: false, equal: true)); e.setCullMode(.none)
     e.setFragmentBytes(&back, length: 64, index: 0); e.setFragmentBytes(&numbers, length: 16, index: 1); e.setFragmentBytes(&moved, length: MemoryLayout<PropertyValues>.stride, index: 2)
     e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)

@@ -39,7 +39,7 @@ struct Look: Hashable {
   /// The function constants, in their order
   var model: Int32 = 0, pictures: Int32 = 0, flags: Int32 = 0, around: Int32 = 0, mirror: Int32 = 0
 }
-struct Way: Hashable { var vertex: String, fragment: String?, look = Look(), blend: SCNBlendMode?, mask = 15, samples = 1, color = MTLPixelFormat.rgba8Unorm_srgb, modifiers: Modifiers? }
+struct Way: Hashable { var vertex: String, fragment: String?, look = Look(), blend: SCNBlendMode?, mask = 15, samples = 1, color = MTLPixelFormat.rgba8Unorm_srgb, modifiers: Modifiers?, mix: SCNTechnique.Mix? = nil, stencil = false }
 
 enum Drawing {
   static let device: any MTLDevice = MTLCreateSystemDefaultDevice()!
@@ -76,11 +76,13 @@ enum Drawing {
   }
   /// What a pipeline draws into, and how it mixes with what is there
   static func describe(_ d: MTLRenderPipelineDescriptor, _ way: Way) {
-    d.rasterSampleCount = way.samples; d.depthAttachmentPixelFormat = .depth32Float
+    d.rasterSampleCount = way.samples; d.depthAttachmentPixelFormat = .depth32Float; if way.stencil { d.stencilAttachmentPixelFormat = .stencil8 }
     if way.fragment != nil {
       let c = d.colorAttachments[0]!; c.pixelFormat = way.color
       var mask: MTLColorWriteMask = []; for (bit, one) in [(8, MTLColorWriteMask.red), (4, .green), (2, .blue), (1, .alpha)] where way.mask & bit != 0 { mask.insert(one) }; c.writeMask = mask
-      if let blend = way.blend, blend != .replace {
+      if let mix = way.mix {
+        c.isBlendingEnabled = true; (c.sourceRGBBlendFactor, c.destinationRGBBlendFactor, c.sourceAlphaBlendFactor, c.destinationAlphaBlendFactor, c.rgbBlendOperation, c.alphaBlendOperation) = (mix.colorFrom, mix.colorTo, mix.alphaFrom, mix.alphaTo, mix.color, mix.alpha)
+      } else if let blend = way.blend, blend != .replace {
         c.isBlendingEnabled = true; c.sourceRGBBlendFactor = .one; c.sourceAlphaBlendFactor = .one; c.destinationAlphaBlendFactor = .one
         switch blend {
         case .alpha, .replace: c.destinationRGBBlendFactor = .oneMinusSourceAlpha; c.destinationAlphaBlendFactor = .oneMinusSourceAlpha
@@ -129,6 +131,8 @@ final class Canvas {
   var keepsBelow = false, below: Below?   // the last picture, if the 2D scene over it needs it
   var count = 0   // of items in the last picture
   private var kept: [String: any MTLTexture] = [:]
+  /// Which of two pictures a technique drew last, and room for its passes with other cameras
+  var front: [String: any MTLTexture] = [:], others: [String: Canvas] = [:]
   var light: Float = 0.18, adapted = 0.0   // how bright a picture the eye is used to, and since when
   private var room: UnsafeMutablePointer<Float>?, size = 0
   /// Memory for what lies between two steps of a picture

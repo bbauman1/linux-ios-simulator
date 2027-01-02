@@ -283,7 +283,8 @@ open class SCNLight: NSObject, NSCopying {
 }
 
 public enum SCNCameraProjectionDirection: Int, Sendable { case vertical, horizontal }
-open class SCNCamera: NSObject, NSCopying {
+open class SCNCamera: NSObject, NSCopying, SCNTechniqueSupport {
+  open var technique: SCNTechnique? { didSet { Changes.note() } }
   private var tweens = Tweens(), view: CGFloat = 60, scale = 1.0, fixed: simd_float4x4?
   public let _moves = _SCNMoves(["fieldOfView": "fov", "yFov": "fov", "xFov": "fov", "orthographicScale": "scale"], rest: true)
   open var name: String?
@@ -351,7 +352,7 @@ open class SCNCamera: NSObject, NSCopying {
   open func copy(with zone: NSZone? = nil) -> Any {
     let c = SCNCamera()
     (c.name, c.view, c.scale, c.fixed, c.projectionDirection, c.zNear, c.zFar, c.automaticallyAdjustsZRange, c.usesOrthographicProjection) = (name, view, scale, fixed, projectionDirection, zNear, zFar, automaticallyAdjustsZRange, usesOrthographicProjection)
-    c.fixed = fixed; c.categoryBitMask = categoryBitMask; c.sensorHeight = sensorHeight; c.effects = effects
+    c.technique = technique; c.fixed = fixed; c.categoryBitMask = categoryBitMask; c.sensorHeight = sensorHeight; c.effects = effects
     (c.wantsHDR, c.wantsDepthOfField, c.wantsExposureAdaptation, c.focalBlurSampleCount, c.bloomIterationCount, c.apertureBladeCount) = (wantsHDR, wantsDepthOfField, wantsExposureAdaptation, focalBlurSampleCount, bloomIterationCount, apertureBladeCount)
     (c.exposureAdaptationBrighteningSpeedFactor, c.exposureAdaptationDarkeningSpeedFactor) = (exposureAdaptationBrighteningSpeedFactor, exposureAdaptationDarkeningSpeedFactor); c.colorGrading.contents = colorGrading.contents
     return c

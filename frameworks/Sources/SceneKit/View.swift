@@ -68,6 +68,7 @@ public final class _SCNCore: NSObject {
   let canvas = Canvas()
   /// Whether the app asked for the queue, so that it may work on buffers that geometries use
   var shared = false
+  var technique: SCNTechnique? { didSet { Changes.note() } }
   var scene: SCNScene?, eye: SCNNode?, size = CGSize.zero, defaultLight = false, samples = 1, time = 0.0
   var pointOfView: SCNNode? {
     if let eye { return eye }
@@ -75,7 +76,7 @@ public final class _SCNCore: NSObject {
     var out: SCNNode?; scene?.rootNode.walk { if $0.camera != nil { out = $0 }; return out != nil }; return out
   }
   func shot(_ size: CGSize, _ scale: CGFloat, _ samples: Int, _ background: SIMD4<Float>) -> Shot {
-    Shot(width: Int((size.width * scale).rounded()), height: Int((size.height * scale).rounded()), samples: samples, background: background, defaultLight: defaultLight, pointOfView: pointOfView, time: CACurrentMediaTime(), sceneTime: time, scale: Float(scale))
+    Shot(width: Int((size.width * scale).rounded()), height: Int((size.height * scale).rounded()), samples: samples, background: background, defaultLight: defaultLight, pointOfView: pointOfView, time: CACurrentMediaTime(), sceneTime: time, scale: Float(scale), technique: technique)
   }
   /// What an app's blocks get, which want a renderer: the app's own, or one that stands for the view
   var renderer: SCNRenderer { if let own = owner as? SCNRenderer { return own }; let r = stand ?? SCNRenderer(device: Drawing.device, options: nil); stand = r; r.scene = scene; r.pointOfView = pointOfView; r.sceneTime = time; r._core.size = size; return r }
@@ -115,7 +116,7 @@ public final class _SCNCore: NSObject {
     time += seconds; owner.delegate?.renderer(owner, updateAtTime: time)
     let moving = scene.rootNode.step(seconds, at: CACurrentMediaTime()), more = scene.background.moving; owner.delegate?.renderer(owner, didApplyAnimationsAtTime: time); let falls = scene.physicsWorld.step(seconds)
     owner.delegate?.renderer(owner, didSimulatePhysicsAtTime: time); owner.delegate?.renderer(owner, didApplyConstraintsAtTime: time)
-    return moving || more || falls
+    return moving || more || falls || technique?.moving == true || pointOfView?.camera?.technique?.moving == true
   }
   private func matrix() -> simd_float4x4 {
     guard let scene else { return .same }
@@ -157,7 +158,8 @@ final class OverlayLayer: CALayer {
 }
 
 /// Draws into pictures, without a view.
-open class SCNRenderer: NSObject, SCNSceneRenderer, _SCNRendering {
+open class SCNRenderer: NSObject, SCNSceneRenderer, SCNTechniqueSupport, _SCNRendering {
+  open var technique: SCNTechnique? { get { _core.technique } set { _core.technique = newValue } }
   public let _core = _SCNCore(), device: (any MTLDevice)?
   public init(device: (any MTLDevice)?, options: [AnyHashable: Any]? = nil) { self.device = device; super.init(); _core.owner = self; _core.size = CGSize(width: 1, height: 1) }
   open var scene: SCNScene! { get { _core.scene } set { _core.scene = newValue } }
@@ -199,7 +201,8 @@ open class SCNRenderer: NSObject, SCNSceneRenderer, _SCNRendering {
   }
 }
 
-@preconcurrency @MainActor open class SCNView: UIView, SCNSceneRenderer, _SCNRendering {
+@preconcurrency @MainActor open class SCNView: UIView, SCNSceneRenderer, SCNTechniqueSupport, _SCNRendering {
+  open var technique: SCNTechnique? { get { _core.technique } set { _core.technique = newValue; run(); setNeedsDisplay() } }
   public struct Option: RawRepresentable, Hashable, Sendable {
     public let rawValue: String
     public init(rawValue: String) { self.rawValue = rawValue }
