@@ -67,9 +67,10 @@ static NSString *Match(NSArray<NSString *> *all, NSString *wanted) {
 }
 - (NSArray<NSString *> *)preferredLocalizations {
   NSMutableArray<NSString *> *all = [self.localizations mutableCopy], *wanted = [NSLocale.preferredLanguages mutableCopy] ?: [NSMutableArray new];
-  [all removeObject:@"Base"];
-  // Without any of the phone's languages an app runs in the one it was written in.
+  // Without any of the phone's languages an app runs in the one it was written in, whose files can be those in Base.lproj.
   NSString *own = self.infoDictionary[@"CFBundleDevelopmentRegion"];
+  if ([all containsObject:@"Base"] && [own isKindOfClass:NSString.class] && own.length && ![all containsObject:own]) [all addObject:own];
+  [all removeObject:@"Base"];
   if ([own isKindOfClass:NSString.class] && own.length) [wanted addObject:own];
   if (all.count) return [NSBundle preferredLocalizationsFromArray:all forPreferences:wanted];
   return [own isKindOfClass:NSString.class] && own.length ? @[ own ] : @[];

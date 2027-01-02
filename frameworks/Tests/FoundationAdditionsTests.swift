@@ -1,6 +1,7 @@
 import Dispatch
 import Foundation
 @_spi(Simulator) import FoundationAdditions
+import _SubBundles
 import FoundationNetworking
 import UniformTypeIdentifiers
 
@@ -109,6 +110,11 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     func chosen(_ wanted: String...) -> String? { simulatorLanguages(from: ["Base", "ja", "de", "zh-Hant", "pt-BR", "en"], for: wanted).first }
     same(chosen("en-US"), "en", "the phone's language, not the first one"); same(chosen("fr-CA", "de-AT"), "de", "the second language that is wanted")
     same(chosen("zh-TW"), "zh-Hant", "Chinese by region"); same(chosen("pt-PT"), "pt-BR", "another region"); same(chosen("zh-Hans-CN", "en"), "en", "not the other script")
+    // An app with Base.lproj and one translation: what it was written in is in Base.lproj.
+    let small = folder.appendingPathComponent("small")
+    for name in ["Base", "he"] { try FileManager.default.createDirectory(at: small.appendingPathComponent("\(name).lproj"), withIntermediateDirectories: true) }
+    try PropertyListSerialization.data(fromPropertyList: ["CFBundleDevelopmentRegion": "en", "CFBundleIdentifier": "org.example.small"], format: .xml, options: 0).write(to: small.appendingPathComponent("Info.plist"))
+    same(simulatorLanguages(of: Bundle(path: small.path)!), ["en"], "Base.lproj counts as the language that the app was written in")
     // The folder of one language as a bundle: its own rules for plurals, whatever the phone speaks
     let ar = folder.appendingPathComponent("ar.lproj"); try FileManager.default.createDirectory(at: ar, withIntermediateDirectories: true)
     try PropertyListSerialization.data(fromPropertyList: ["in %lld years": ["NSStringLocalizedFormatKey": "%#@n@", "n": ["zero": "z", "one": "o", "two": "t", "few": "f", "many": "m", "other": "x"]]], format: .xml, options: 0).write(to: ar.appendingPathComponent("Localizable.plurals"))
@@ -128,12 +134,39 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     #endif
     var before: NSString?
     check(Scanner(string: "ab<c").scanUpTo("<", into: &before), "scan up to"); same(before, "ab", "text before")
+    let loose = Data("\u{FEFF}// a\n{name: 'it\\'s \"so\"', /* b */ $n: [+.5, 5., 0x1F, -2e3, true, null,], \"url\": 'https://a/b',}".utf8)
+    #if SIM_OBJC_RUNTIME
+    let read = try! JSONSerialization.jsonObject(with: loose, options: .json5Allowed) as! NSDictionary
+    same(read, ["name": "it's \"so\"", "$n": [0.5, 5, 31, -2000, true, NSNull()] as [Any], "url": "https://a/b"] as NSDictionary, "loose JSON")
+    same(try! JSONSerialization.jsonObject(with: Data("a: 1".utf8), options: [.json5Allowed, .topLevelDictionaryAssumed]) as! NSDictionary, ["a": 1], "without braces")
+    check((try? JSONSerialization.jsonObject(with: Data("[oops]".utf8), options: .json5Allowed)) == nil, "what isn't JSON in any way")
+    #else
+    check((try? JSONSerialization.jsonObject(with: loose, options: .json5Allowed)) == nil, "loose JSON needs the Objective-C route")
+    #endif
+    check((try? JSONSerialization.jsonObject(with: loose)) == nil, "loose JSON only if asked")
+    let long = Scanner(string: " 18446744073709551615 x"); var number: UInt64 = 0; check(long.scanUnsignedLongLong(&number) && number == .max, "a long number"); check(!long.scanUnsignedLongLong(&number), "no number")
+    check(NSBundleResourceRequest(tags: ["level"]).tags == ["level"], "on-demand resources")
     let scanned = Scanner(string: "12ab"); var digits: NSString?; check(scanned.scanCharacters(from: .decimalDigits, into: &digits), "scan characters"); same(digits, "12", "the digits"); check(!scanned.scanUpToCharacters(from: .letters, into: &digits), "nothing before the letters")
     let object: NSObject = NSString(string: "text"); same(String(format: "%@ %@", object, NSNumber(value: 3)), "text 3", "objects in a format")
     let bold = AttributedString(localized: "bold", bundle: bundle)
     same(String(bold.characters), "Bold move", "Markdown in a translation"); same(bold.runs.first?.inlinePresentationIntent, .stronglyEmphasized, "bold")
   }
 
+  /// Apps that let people choose a language change the class of the main bundle.
+  static func ownBundles() throws {
+    let bundle = Bundle.main, place = bundle.bundlePath
+    same(object_setClass(bundle, AnswersItself.self) == Bundle.self, true, "the class that a bundle had")
+    same(bundle is AnswersItself && bundle.bundlePath == place, true, "a bundle with a class of the app's own")
+    same(NSLocalizedString("hello", comment: ""), "own hello", "its texts")
+    _ = object_setClass(bundle, Bundle.self)
+    same(NSLocalizedString("hello", comment: ""), "hello", "the usual texts again")
+    let source = "One\n**two** three", read = try AttributedString(markdown: source, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace, appliesSourcePositionAttributes: true))
+    let position = read.runs.first { $0.inlinePresentationIntent?.contains(.stronglyEmphasized) == true }?.markdownSourcePosition
+    same(position, .init(startLine: 2, startColumn: 3, endLine: 2, endColumn: 5), "where Markdown comes from")
+    same(position.flatMap { Range($0, in: source) }.map { String(source[$0]) }, "two", "and the text there")
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent("plain.txt"); try Data("a".utf8).write(to: file)
+    same(try URL(resolvingAliasFileAt: file).lastPathComponent, "plain.txt", "a file that is no alias")
+  }
   static func markdown() throws {
     func runs(_ text: String, _ syntax: AttributedString.MarkdownParsingOptions.InterpretedSyntax = .inlineOnly) throws -> String {
       let result = try AttributedString(markdown: text, options: .init(interpretedSyntax: syntax))
@@ -321,7 +354,7 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
   }
 
   @MainActor static func main() async throws {
-    formatters(); names(); progress(); try localization(); try markdown(); try markdownInOtherForms(); try detector(); systemVersion(); undo(); collections(); threads(); try files(); try await sharing(); await process(); await serialQueues()
+    formatters(); names(); progress(); try ownBundles(); try localization(); try markdown(); try markdownInOtherForms(); try detector(); systemVersion(); undo(); collections(); threads(); try files(); try await sharing(); await process(); await serialQueues()
     var size = 0; check(sysctlbyname("hw.machine", nil, &size, nil, 0) == 0 && size > 1, "sysctlbyname without Darwin")
     let plain = Data(String(repeating: "compress me ", count: 5000).utf8) as NSData
     check((try plain.compressed(using: .zlib)).length < 1000, "compressed"); check(try plain.compressed(using: .zlib).decompressed(using: .zlib) == plain, "decompressed"); check((try? plain.decompressed(using: .zlib)) == nil, "not compressed data")
@@ -498,6 +531,7 @@ final class Slow: @unchecked Sendable {
   }
 }
 
+private final class AnswersItself: _SubBundle, @unchecked Sendable { override func localizedString(forKey key: String, value: String?, table tableName: String?) -> String { "own " + super.localizedString(forKey: key, value: value, table: tableName) } }
 private final class Changes: @unchecked Sendable { var count = 0 }
 private final class ServiceWatcher: NSObject, NetServiceDelegate, NetServiceBrowserDelegate, @unchecked Sendable {
   var log: [String] = []

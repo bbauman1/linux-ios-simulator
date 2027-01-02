@@ -198,11 +198,12 @@ private struct ToolbarEntries: ViewModifier {
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.tint) private var tint
     @Environment(\.tintColor) private var tintColor
+    @Environment(\.handedOn) private var handed
     func body(content: Content) -> some View {
         // On glass, buttons have the tint of the page that they come with, and none without one. Measured on iOS 27.2.
         let own = usesGlass && tint?.isAccent == false ? tint.map { ($0, tintColor) } : nil
         // With an app's own content among them, all go through the background, which keeps their order.
-        let hasCustom = entries.contains(where: \.isCustom), direct: [ToolbarEntry] = hasCustom ? [] : entries.map { (entry: ToolbarEntry) -> ToolbarEntry in var entry = entry; entry.tint = own; return entry }
+        let hasCustom = entries.contains(where: \.isCustom), direct: [ToolbarEntry] = hasCustom ? [] : entries.map { (entry: ToolbarEntry) -> ToolbarEntry in var entry = entry; (entry.tint, entry.content) = (own, AnyView(entry.content.taking(handed))); return entry }
         let bar = direct.filter { $0.placement.side != .keyboard }, keyboard = direct.filter { $0.placement.side == .keyboard }
         return content.transformPreference(BarKey.self) { value in
                 // Which views they came with, from the innermost out.

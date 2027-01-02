@@ -52,7 +52,7 @@ struct CardSheet: View {
         return ZStack {
             Color.black.opacity(isOpenBehind ? 0 : scheme == .dark ? 0.48 : 0.2).contentShape(Rectangle()).ignoresSafeArea().onTapGesture { _ = settings.leaves(item.dismiss) }
                 .accessibilityElement().accessibilityLabel("dismiss popup").accessibilityHidden(isOpenBehind).allowsHitTesting(!isOpenBehind)
-            item.content.padding(.vertical, usesGlass && size == nil ? 10 : 0).environment(\.isWideWindow, true).environment(\.hasWindowButtons, false).environment(\.horizontalSizeClass, settings.sizing == .page ? .regular : .compact).environment(\.cardRadius, radius).environment(\.cardFoot, foot).environment(\.sheetFloat, isClear && settings.background == nil ? 1 : 0)
+            item.content.padding(.vertical, usesGlass && size == nil ? 10 : 0).environment(\.isWideWindow, true).environment(\.hasWindowButtons, false).environment(\.horizontalSizeClass, settings.sizing == .page ? .regular : .compact).environment(\.cardRadius, radius).environment(\.cardFoot, foot).environment(\.isInFreeCard, foot == nil).environment(\.sheetFloat, isClear && settings.background == nil ? 1 : 0)
                 .frame(maxWidth: size == nil ? nil : .infinity, maxHeight: size == nil ? nil : .infinity)
                 .background { if let background = settings.background { LatestBackgroundView(latest: background).clipShape(shape) } else if isClear, size == nil { shape.fill(Color.adaptive(0xF4F4F2, 0x1C1C1E)) } else if isClear { Color.clear.glassEffect(.frosted, in: shape) } else if usesGlass { shape.fill(Color.systemBackground) } else { RoundedRectangle(cornerRadius: radius).fill(Color.systemBackground) } }
                 .frame(width: size?.width, height: size?.height)
@@ -121,8 +121,11 @@ final class WindowItem: UnaryItem {
     }
 }
 private struct CardRadiusKey: EnvironmentKey { static var defaultValue: CGFloat? { nil } }
+private struct FreeCardKey: EnvironmentKey { static var defaultValue: Bool { false } }
 private struct CardFootKey: EnvironmentKey { static var defaultValue: CGFloat? { nil } }
 extension EnvironmentValues {
+    /// In a card that touches no edge of the screen, and so has no safe area.
+    var isInFreeCard: Bool { get { self[FreeCardKey.self] } set { self[FreeCardKey.self] = newValue } }
     /// The radius of its lower corners where that is another one.
     var cardFoot: CGFloat? { get { self[CardFootKey.self] } set { self[CardFootKey.self] = newValue } }
     /// Of the card that the presented view fills.

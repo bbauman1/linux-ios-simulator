@@ -35,4 +35,15 @@ import Testing
         #expect(h.labels.contains("One line") && !h.labels.contains(text))
         #expect(host(120, 200, ViewThatFits(in: .vertical) { Text(text); Text("One line") }).labels.contains(text))
     }
+    /// The views that weren't chosen are there as well, but only one popover opens.
+    @Test func viewThatFitsPresentsOnce() {
+        struct Choices: View {
+            @State var isOpen = false
+            func row(_ width: CGFloat) -> some View { Button("Open \(Int(width))") { isOpen = true }.frame(width: width, height: 20).sheet(isPresented: $isOpen) { Text("Tip \(Int(width))") } }
+            var body: some View { ViewThatFits(in: .horizontal) { row(500); ForEach([450, 400, 200, 100], id: \.self) { row($0) } } }
+        }
+        let h = host(390, 700, Choices())
+        h.tap(h.control(label: "Open 200"))
+        #expect(h.labels.filter { $0.hasPrefix("Tip") } == ["Tip 200"])
+    }
 }

@@ -113,6 +113,32 @@ private struct PreferenceDecoration<Content: View, K: PreferenceKey, V: View>: V
             prepare: { [value] in if let first = $0.preference(K.self) { value.now = first } }) }
     }
 }
+/// A preference of a view that stands in the view itself, such as in an overlay. Only what reads it with `_force` follows it.
+public struct _PreferenceValue<Key: PreferenceKey> {
+    fileprivate let value: PreferenceValue<Key.Value>
+    public func _force<T: View>(@ViewBuilder _ transform: @escaping (Key.Value) -> T) -> _PreferenceReadingView<Key, T> { .init(value: self, transform: transform) }
+}
+public struct _PreferenceReadingView<Key: PreferenceKey, Content: View>: View {
+    let value: _PreferenceValue<Key>, transform: (Key.Value) -> Content
+    public init(value: _PreferenceValue<Key>, @ViewBuilder transform: @escaping (Key.Value) -> Content) { (self.value, self.transform) = (value, transform) }
+    public var body: some View { PreferenceReader(value: value.value, make: transform) }
+}
+extension PreferenceKey {
+    /// Hands over a preference unread to the view that sets it.
+    nonisolated public static func _delay<T: View>(@ViewBuilder _ transform: @escaping (_PreferenceValue<Self>) -> T) -> some View { DelayedPreference<Self, T>(make: transform) }
+}
+private struct DelayedPreference<K: PreferenceKey, V: View>: View {
+    let make: (_PreferenceValue<K>) -> V
+    @State private var value = PreferenceValue(K.defaultValue)
+    @State private var layouts = TextLayouts()
+    @ViewBuilder var body: some View {
+        let content = make(_PreferenceValue(value: value))
+        if K.self == Text.LayoutKey.self {
+            let _ = layouts.onChange = { [value, unowned layouts] in value.now = layouts.value as! K.Value }
+            DecorationView(content: content.transformEnvironment(\.textLayouts) { [layouts] in $0.append(layouts) }, decoration: EmptyView(), alignment: .center, isBehind: false, layouts: layouts)
+        } else { content.observePreference(K.self) { [value] in value.now = $0 } }
+    }
+}
 private final class PreferenceValue<Value>: ObservableObject { @Published var now: Value; init(_ value: Value) { now = value } }
 private struct PreferenceReader<Value, V: View>: View {
     @ObservedObject var value: PreferenceValue<Value>

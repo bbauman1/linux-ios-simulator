@@ -60,10 +60,10 @@ KEPT(NSString *, restorationIdentifier, setRestorationIdentifier, OBJC_ASSOCIATI
 KEPT_BOOL(showsExpansionTextWhenTruncated, setShowsExpansionTextWhenTruncated)
 @end
 @implementation UIGestureRecognizer (UIGestureRecognizerMore)
-- (NSArray *)allowedPressTypes { return objc_getAssociatedObject(self, _cmd) ?: @[]; }
+- (NSArray *)allowedPressTypes { return objc_getAssociatedObject(self, @selector(allowedPressTypes)) ?: @[]; }
 - (void)setAllowedPressTypes:(NSArray *)a { objc_setAssociatedObject(self, @selector(allowedPressTypes), a, OBJC_ASSOCIATION_COPY_NONATOMIC); }
 KEPT_BOOL(requiresExclusiveTouchType, setRequiresExclusiveTouchType)
-- (NSArray *)allowedTouchTypes { return objc_getAssociatedObject(self, _cmd) ?: @[ @(UITouchTypeDirect), @(UITouchTypeIndirect), @(UITouchTypePencil), @(UITouchTypeIndirectPointer) ]; }
+- (NSArray *)allowedTouchTypes { return objc_getAssociatedObject(self, @selector(allowedTouchTypes)) ?: @[ @(UITouchTypeDirect), @(UITouchTypeIndirect), @(UITouchTypePencil), @(UITouchTypeIndirectPointer) ]; }
 - (void)setAllowedTouchTypes:(NSArray *)a { objc_setAssociatedObject(self, @selector(allowedTouchTypes), a, OBJC_ASSOCIATION_COPY_NONATOMIC); }
 @end
 

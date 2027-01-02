@@ -69,6 +69,12 @@ extension URL {
     let (path, stale) = try Bookmark.read(data).found(); bookmarkDataIsStale = stale; self.init(fileURLWithPath: path)
   }
   public static func bookmarkData(withContentsOf url: URL) throws -> Data { try Data(contentsOf: url) }
+  /// An alias file holds a bookmark. Any other file is its own destination, once links are followed.
+  public init(resolvingAliasFileAt url: URL, options: BookmarkResolutionOptions = []) throws {
+    if let data = try? Data(contentsOf: url), let (path, _) = try? Bookmark.read(data).found() { self.init(fileURLWithPath: path); return }
+    guard try url.checkResourceIsReachable() else { throw CocoaError(.fileNoSuchFile) }
+    self = url.resolvingSymlinksInPath()
+  }
   public static func writeBookmarkData(_ data: Data, to url: URL) throws { try data.write(to: url) }
   public static func resourceValues(forKeys keys: Set<URLResourceKey>, fromBookmarkData data: Data) -> URLResourceValues? { (try? Bookmark.read(data).found()).flatMap { try? URL(fileURLWithPath: $0.0).resourceValues(forKeys: keys) } }
 }

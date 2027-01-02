@@ -334,6 +334,8 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 /// The same for the view's own colours other than the background.
 - (void)simPaintColors;
 @property(nonatomic, strong) SIMLayoutState *simLayoutIfLoaded;
+/// Whether this gives its subviews their frames, whatever they say about constraints.
+@property(nonatomic, readonly) BOOL simPlacesSubviews;
 - (UIView *)simLayoutSuperview;  // nil for a mask, whose layout has nothing to do with the view that it masks
 @property(nonatomic) BOOL simWaits;       // here or further inside, constraints have to be solved again
 @property(nonatomic) BOOL simReads;       // here or further inside, a solution depends on insets
@@ -425,6 +427,8 @@ UIScrollView *SIMScrollOf(UIViewController *c);
 @property(nonatomic, readonly) id simDelegate;  // the stored one: apps override `delegate` to hide a delegate of their own, which is still asked
 /// Something inside is tied to what stays in place, such as the safe area, and is placed again on each move.
 @property(nonatomic) BOOL simHasPinned;
+/// Zooms what it draws itself, as PencilKit's canvas does, and never asks its delegate for a view.
+@property(nonatomic) BOOL simZoomsItself;
 /// Moves back at once when the content has become too short for the offset.
 - (CGFloat)simStiffWithin;
 - (void)simStayInside;
@@ -522,6 +526,8 @@ _UIContextMenuContainerView *SIMShowMenu(UIMenu *menu, UIControl *from, CGRect t
 @end
 extern id SIMDropPlaceholder(UIScrollView *list, SIMPlaceholders *places, UIDragItem *item, id placeholder, id<UIDragAnimating> (^land)(NSIndexPath *shown, UIDragPreviewParameters *(^look)(id)));
 @interface UITextView ()
+/// Whether the app lets its tap happen together with the one that places the cursor.
+- (BOOL)simTapsAlongWith:(UIGestureRecognizer *)g;
 - (BOOL)simHoldsItemAt:(CGPoint)point;
 @end
 @interface UITableView ()

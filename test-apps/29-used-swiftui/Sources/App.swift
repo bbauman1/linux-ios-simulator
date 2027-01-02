@@ -40,6 +40,15 @@ import SwiftUI
             case "questions": QuestionsPage()
             case "menus": MenusPage()
             case "changes": ChangesPage()
+            case "taps-more": MoreTapsPage()
+            case "presses": PressesPage()
+            case "masks": MasksPage()
+            case "row-heights": RowHeightsPage()
+            case "row-heights-plain": RowHeightsPage().listStyle(.plain)
+            case "weights": WeightsPage()
+            case "fills": FillsPage()
+            case "handed": HandedPage()
+            case "handed-off": HandedOffPage()
             default: Text("No such page")
             }
         }

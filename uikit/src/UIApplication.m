@@ -211,7 +211,8 @@ NSNotificationName const UIWindowDidResignKeyNotification = @"UIWindowDidResignK
     BOOL taken = NO;
     for (UIGestureRecognizer *g in t.gestureRecognizers)
       taken |= g.cancelsTouchesInView && [g.simTouches containsObject:t] && g.state != UIGestureRecognizerStatePossible &&
-               g.state != UIGestureRecognizerStateFailed && g.state != UIGestureRecognizerStateCancelled;
+               g.state != UIGestureRecognizerStateFailed && g.state != UIGestureRecognizerStateCancelled &&
+               !([t.view isKindOfClass:[UITextView class]] && [(UITextView *)t.view simTapsAlongWith:g]);
     if (taken && t.phase != UITouchPhaseBegan) {
       t.simViewCancelled = YES;
       UITouchPhase p = t.phase;

@@ -23,7 +23,7 @@ extension View {
     /// Matters in wide windows, where an editor has its title at the leading end and its secondary actions in the middle.
     nonisolated public func toolbarRole(_ role: ToolbarRole) -> some View { transformPreference(BarKey.self) { $0.isEditor = role == .editor } }
     /// A menu that opens from the small title of a screen.
-    nonisolated public func toolbarTitleMenu<C: View>(@ViewBuilder content: () -> C) -> some View { let menu = AnyView(content()); return transformPreference(BarKey.self) { $0.titleMenu = menu } }
+    nonisolated public func toolbarTitleMenu<C: View>(@ViewBuilder content: () -> C) -> some View { modifier(HandingOn(part: AnyView(content())) { $0.titleMenu = $1 }) }
     nonisolated public func defersSystemGestures(on edges: Edge.Set) -> some View { self }
     nonisolated public func springLoadingBehavior(_ behavior: SpringLoadingBehavior) -> some View { environment(\.springLoadingBehavior, behavior) }
     nonisolated public func writingToolsBehavior(_ behavior: WritingToolsBehavior) -> some View { environment(\.writingToolsBehavior, behavior) }

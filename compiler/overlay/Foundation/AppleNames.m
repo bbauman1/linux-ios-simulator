@@ -29,6 +29,9 @@
 @implementation NSBundle (AppleNames)
 - (NSURL *)appStoreReceiptURL { return [[self.bundleURL URLByAppendingPathComponent:@"_MASReceipt"] URLByAppendingPathComponent:@"receipt"]; }
 @end
+@implementation NSFileManager (SIMTemporary)
+- (NSURL *)temporaryDirectory { return [NSURL fileURLWithPath:NSTemporaryDirectory() isDirectory:YES]; }
+@end
 @implementation NSOperation (AppleNames)
 - (NSString *)name { return objc_getAssociatedObject(self, @selector(name)); }
 - (void)setName:(NSString *)name { objc_setAssociatedObject(self, @selector(name), name, OBJC_ASSOCIATION_COPY); }
@@ -330,6 +333,8 @@ static NSString *WrittenOut(NSString *text) {
 @end
 @implementation NSExpression (AppleNames)
 + (NSExpression *)expressionForConditional:(NSPredicate *)p trueExpression:(NSExpression *)a falseExpression:(NSExpression *)b { return [[SIMConditionalExpression alloc] initWithPredicate:p yes:a no:b]; }
+- (NSExpression *)trueExpression { [NSException raise:NSInvalidArgumentException format:@"%@ isn't a conditional expression", self]; return nil; }
+- (NSExpression *)falseExpression { return self.trueExpression; }
 @end
 
 // Apple's formatters for units take a plain number too: metres, joules and kilograms. GNUstep's NSMassFormatter isn't an NSFormatter

@@ -35,17 +35,17 @@ struct TopTabs<Pages: View>: View {
         ZStack(alignment: .topLeading) {
             // The page reaches under the sidebar, and keeps the room of the row with the tabs.
             pages.environment(\.tabSidebar, .init()).safeAreaPadding(EdgeInsets(top: isHidden ? 0 : look.rowHeight, leading: showsSidebar && !covers ? look.sidebarWidth : 0, bottom: accessory == nil ? 0 : Self.accessoryHeight, trailing: 0))
-            // Beside the sidebar, also where that one covers the page.
-            if let accessory {
-                accessory.environment(\.tabViewBottomAccessoryPlacement, .expanded).frame(maxWidth: .infinity).frame(height: Self.accessoryHeight).glassEffect(.bar)
-                    .padding(.horizontal, 20).padding(.leading, showsSidebar ? look.sidebarWidth : 0).frame(maxHeight: .infinity, alignment: .bottom)
-            }
             if !isHidden, !showsSidebar {
                 // On an 11-inch iPad held upright, 513 points still fit and 565 don't.
                 bar.onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: { roomBesideTabs?.set($0, transaction: .current) }
                     .padding(.horizontal, 146).frame(maxWidth: .infinity).padding(.top, usesGlass ? 0 : 5).frame(height: look.rowHeight, alignment: .top).opacity(tabsAreAway?.get() == true ? 0 : 1).transition(.opacity)
             }
             if showsSidebar, covers { ColumnShade { setSidebar?(false) } }
+            // Beside the sidebar, also where that one covers the page. The shade doesn't dim it.
+            if let accessory {
+                accessory.environment(\.tabViewBottomAccessoryPlacement, .expanded).frame(maxWidth: .infinity).frame(height: Self.accessoryHeight).clipShape(Capsule()).glassEffect(.bar)
+                    .padding(.horizontal, 20).padding(.leading, showsSidebar ? look.sidebarWidth : 0).frame(maxHeight: .infinity, alignment: .bottom)
+            }
             if showsSidebar {
                 sidebar.frame(width: look.sidebarWidth).frame(maxHeight: .infinity)
                     .background { if usesGlass { Rectangle().fill(covers ? AnyShapeStyle(ColumnLook.coveringPanel) : AnyShapeStyle(ColumnLook.panel)).ignoresSafeArea() } else { Rectangle().fill(Material.thick).ignoresSafeArea() } }

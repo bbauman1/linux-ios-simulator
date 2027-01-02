@@ -516,6 +516,12 @@ final class Rewriter: SyntaxVisitor {
     }
     override func visit(_ n: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
         path.append(n.name.text)
+        if let parent = n.inheritanceClause?.inheritedTypes.first?.type, ["Bundle", "Foundation.Bundle"].contains(parent.trimmedDescription), !declared.contains("Bundle") {
+            // Swift can't make subclasses of Linux's Bundle itself, see frameworks/Sources/_SubBundles. No bundle belongs to an actor.
+            edits.append((range(parent), "_SubBundles._SubBundle"))
+            if !defaults.contains("import _SubBundles\n") { defaults += "import _SubBundles\n" }
+            if !n.modifiers.contains(where: { $0.name.text == "nonisolated" }), !n.attributes.trimmedDescription.contains("Actor") { let at = n.classKeyword.positionAfterSkippingLeadingTrivia.utf8Offset; edits.append((at..<at, "nonisolated ")) }
+        }
         if var o = module[path.joined(separator: ".")]?.overrides, !o.isEmpty {
             // The two that UIKit asks for through a protocol, from an extension this time.
             let asked = Set(o.map(\.name)).intersection(["responds(to:)", "forwardingTarget(for:)"])

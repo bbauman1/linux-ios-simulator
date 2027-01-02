@@ -14,6 +14,8 @@ const step = z.strictObject({
   tapLabel: z.string(),
   longPress: z.string(),
   tapAt: z.tuple([z.number(), z.number()]),
+  /** two quick taps */
+  doubleTapAt: z.tuple([z.number(), z.number()]),
   /** instead of `tapAt` with the look of iOS 27; [] for no tap */
   tapAt27: z.array(z.number()).max(2),
   swipe: z.tuple([z.number(), z.number(), z.number(), z.number()]),
@@ -147,6 +149,11 @@ async function perform(sim: Simulator, s: z.infer<typeof step>, base: string, rt
   }
   const [x, y] = (is27 && s.tapAt27) || s.tapAt || [];
   if (x !== undefined && y !== undefined) await press(sim, at(x, y), 50);
+  if (s.doubleTapAt) {
+    await press(sim, at(...s.doubleTapAt), 50);
+    await sleep(60);
+    await press(sim, at(...s.doubleTapAt), 50);
+  }
   if (s.swipe) {
     await drag(sim, capturedSwipe(at(s.swipe[0], s.swipe[1]), at(s.swipe[2], s.swipe[3])));
     await sleep(600);  // the capture tool returns about this long after the finger lifts, and lists keep moving meanwhile

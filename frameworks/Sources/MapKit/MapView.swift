@@ -3,32 +3,32 @@ import CoreLocation
 import FoundationAdditions
 @_exported import UIKit
 
-public enum MKMapType: UInt, Sendable { case standard, satellite, hybrid, satelliteFlyover, hybridFlyover, mutedStandard }
+/*@objc*/ public enum MKMapType: UInt, Sendable { case standard, satellite, hybrid, satelliteFlyover, hybridFlyover, mutedStandard }
 /*@objc*/ public enum MKUserTrackingMode: Int, Sendable { case none, follow, followWithHeading }
-public enum MKOverlayLevel: Int, Sendable { case aboveRoads, aboveLabels }
+/*@objc*/ public enum MKOverlayLevel: Int, Sendable { case aboveRoads, aboveLabels }
 
-/*@objc(MKMapConfiguration)*/ open class MKMapConfiguration: NSObject, @unchecked Sendable {
+/*@objc(MKMapConfiguration)*/ /*@objcMembers*/ open class MKMapConfiguration: NSObject, @unchecked Sendable {
   override init() {}
-  public enum ElevationStyle: Int, Sendable { case flat, realistic }
+  /*@objc(MKMapElevationStyle)*/ public enum ElevationStyle: Int, Sendable { case flat, realistic }
   open var elevationStyle = ElevationStyle.flat
 }
-/*@objc(MKStandardMapConfiguration)*/ open class MKStandardMapConfiguration: MKMapConfiguration, @unchecked Sendable {
-  public enum EmphasisStyle: Int, Sendable { case `default`, muted }
+/*@objc(MKStandardMapConfiguration)*/ /*@objcMembers*/ open class MKStandardMapConfiguration: MKMapConfiguration, @unchecked Sendable {
+  /*@objc(MKStandardMapEmphasisStyle)*/ public enum EmphasisStyle: Int, Sendable { case `default`, muted }
   open var emphasisStyle = EmphasisStyle.default, pointOfInterestFilter: MKPointOfInterestFilter?, showsTraffic = false
   public override init() {}
   public init(elevationStyle: ElevationStyle, emphasisStyle: EmphasisStyle = .default) { super.init(); self.elevationStyle = elevationStyle; self.emphasisStyle = emphasisStyle }
   public convenience init(emphasisStyle: EmphasisStyle) { self.init(elevationStyle: .flat, emphasisStyle: emphasisStyle) }
 }
-/*@objc(MKImageryMapConfiguration)*/ open class MKImageryMapConfiguration: MKMapConfiguration, @unchecked Sendable {
+/*@objc(MKImageryMapConfiguration)*/ /*@objcMembers*/ open class MKImageryMapConfiguration: MKMapConfiguration, @unchecked Sendable {
   public override init() {}
   public init(elevationStyle: ElevationStyle) { super.init(); self.elevationStyle = elevationStyle }
 }
-/*@objc(MKHybridMapConfiguration)*/ open class MKHybridMapConfiguration: MKMapConfiguration, @unchecked Sendable { open var pointOfInterestFilter: MKPointOfInterestFilter?, showsTraffic = false
+/*@objc(MKHybridMapConfiguration)*/ /*@objcMembers*/ open class MKHybridMapConfiguration: MKMapConfiguration, @unchecked Sendable { open var pointOfInterestFilter: MKPointOfInterestFilter?, showsTraffic = false
   public override init() {}
   public init(elevationStyle: ElevationStyle) { super.init(); self.elevationStyle = elevationStyle }
 }
 
-/*@objc(MKMapCamera)*/ open class MKMapCamera: NSObject, NSCopying, @unchecked Sendable {
+/*@objc(MKMapCamera)*/ /*@objcMembers*/ open class MKMapCamera: NSObject, NSCopying, @unchecked Sendable {
   open var centerCoordinate = CLLocationCoordinate2D(), centerCoordinateDistance: CLLocationDistance = 0, pitch: CGFloat = 0, heading: CLLocationDirection = 0
   open var altitude: CLLocationDistance { get { centerCoordinateDistance } set { centerCoordinateDistance = newValue } }
   public override init() {}
@@ -45,7 +45,7 @@ public enum MKOverlayLevel: Int, Sendable { case aboveRoads, aboveLabels }
 }
 
 /// How near and far the camera goes.
-/*@objc(MKMapCameraZoomRange)*/ open class MKMapCameraZoomRange: NSObject, @unchecked Sendable {
+/*@objc(MKMapCameraZoomRange)*/ /*@objcMembers*/ open class MKMapCameraZoomRange: NSObject, @unchecked Sendable {
   public let minCenterCoordinateDistance: CLLocationDistance, maxCenterCoordinateDistance: CLLocationDistance
   public init?(minCenterCoordinateDistance: CLLocationDistance = MKMapCameraZoomDefault, maxCenterCoordinateDistance: CLLocationDistance = MKMapCameraZoomDefault) {
     guard minCenterCoordinateDistance < 0 || maxCenterCoordinateDistance < 0 || minCenterCoordinateDistance <= maxCenterCoordinateDistance else { return nil }
@@ -54,7 +54,7 @@ public enum MKOverlayLevel: Int, Sendable { case aboveRoads, aboveLabels }
 }
 public let MKMapCameraZoomDefault: CLLocationDistance = -1
 /// Where the middle of the map may be.
-/*@objc(MKMapCameraBoundary)*/ open class MKMapCameraBoundary: NSObject, @unchecked Sendable {
+/*@objc(MKMapCameraBoundary)*/ /*@objcMembers*/ open class MKMapCameraBoundary: NSObject, @unchecked Sendable {
   public let mapRect: MKMapRect
   open var region: MKCoordinateRegion { .init(mapRect) }
   public init?(mapRect: MKMapRect) { guard !mapRect.isNull else { return nil }; self.mapRect = mapRect }
@@ -118,7 +118,7 @@ extension MKMapViewDelegate {
 }
 #endif
 
-/*@objc(MKMapView)*/ @preconcurrency @MainActor open class MKMapView: UIView {
+/*@objc(MKMapView)*/ /*@objcMembers*/ @preconcurrency @MainActor open class MKMapView: UIView {
   /*@objc*/ @IBOutlet open weak var delegate: (any MKMapViewDelegate)?
   open var mapType = MKMapType.standard { didSet { refresh() } }
   open var preferredConfiguration: MKMapConfiguration = MKStandardMapConfiguration() {
@@ -143,11 +143,20 @@ extension MKMapViewDelegate {
   public let userLocation = MKUserLocation()
   open var isUserLocationVisible: Bool { userLocation.location.map { bounds.contains(projection.point($0.coordinate)) } ?? false }
   open var showsUserLocation = false { didSet { if showsUserLocation != oldValue { locate() } } }
-  open private(set) var annotations: [any MKAnnotation] = [], selectedAnnotations: [any MKAnnotation] = []
+  open private(set) var annotations: [any MKAnnotation] = []
+  private var selection: [any MKAnnotation] = []
+  open var selectedAnnotations: [any MKAnnotation] {
+    get { selection }
+    set {
+      for old in selection where !newValue.contains(where: { $0 === old }) { deselectAnnotation(old, animated: false) }
+      if let first = newValue.first { selectAnnotation(first, animated: false) }   // The map shows one at a time.
+    }
+  }
   open var overlays: [any MKOverlay] { shapes.map(\.overlay) }
   open var annotationVisibleRect: CGRect { bounds }
 
-  // What a storyboard sets, under the names that it uses
+  // What a storyboard sets, under the names that it uses. With an Objective-C runtime the properties have them.
+#if !SIM_OBJC_RUNTIME
   @objc func setMapType(_ kind: Int) { mapType = MKMapType(rawValue: UInt(kind)) ?? .standard }
   @objc func setZoomEnabled(_ on: Bool) { isZoomEnabled = on }
   @objc func setScrollEnabled(_ on: Bool) { isScrollEnabled = on }
@@ -159,6 +168,7 @@ extension MKMapViewDelegate {
   @objc func setShowsTraffic(_ on: Bool) { showsTraffic = on }
   @objc func setShowsBuildings(_ on: Bool) { showsBuildings = on }
   @objc func setShowsPointsOfInterest(_ on: Bool) { showsPointsOfInterest = on }
+#endif
 
   /// What the app asked to see, until a finger moves the map. It is fitted again when the size changes.
   private enum Aim { case rect(MKMapRect, UIEdgeInsets), camera(MKMapCamera) }
@@ -255,7 +265,7 @@ extension MKMapViewDelegate {
        abs(old.span.longitudeDelta - region.span.longitudeDelta) < width, abs(old.span.latitudeDelta - region.span.latitudeDelta) < height { return }
     setVisibleMapRect(Projection.rect(around: region), animated: animated)
   }
-  open func setCenter(_ coordinate: CLLocationCoordinate2D, animated: Bool) {
+  /*@objc(setCenterCoordinate:animated:)*/ open func setCenter(_ coordinate: CLLocationCoordinate2D, animated: Bool) {
     if bounds.isEmpty, case .rect(let rect, let padding)? = aim {
       let p = MKMapPoint(coordinate)
       return go(.rect(.init(x: p.x - rect.width / 2, y: p.y - rect.height / 2, width: rect.width, height: rect.height), padding), animated: false)
@@ -322,14 +332,16 @@ extension MKMapViewDelegate {
     if places.count > 1 { setVisibleMapRect(.around(places, room: 0), edgePadding: .init(top: 85, left: 40, bottom: 35, right: 40), animated: animated) }
   }
 
-  open func convert(_ coordinate: CLLocationCoordinate2D, toPointTo view: UIView?) -> CGPoint { convert(now.point(coordinate), to: view) }
-  open func convert(_ point: CGPoint, toCoordinateFrom view: UIView?) -> CLLocationCoordinate2D { now.coordinate(convert(point, from: view)) }
-  open func convert(_ region: MKCoordinateRegion, toRectTo view: UIView?) -> CGRect {
+  /*@objc(convertCoordinate:toPointToView:)*/ open func convert(_ coordinate: CLLocationCoordinate2D, toPointTo view: UIView?) -> CGPoint { convert(now.point(coordinate), to: view) }
+  /*@objc(convertPoint:toCoordinateFromView:)*/ open func convert(_ point: CGPoint, toCoordinateFrom view: UIView?) -> CLLocationCoordinate2D {
+    bounds.isEmpty ? centerCoordinate : now.coordinate(convert(point, from: view))   // A map without a size has no scale yet.
+  }
+  /*@objc(convertRegion:toRectToView:)*/ open func convert(_ region: MKCoordinateRegion, toRectTo view: UIView?) -> CGRect {
     let rect = region.mapRect, now = now
     let corners = [(rect.minX, rect.minY), (rect.maxX, rect.minY), (rect.minX, rect.maxY), (rect.maxX, rect.maxY)].map { now.point(MKMapPoint(x: $0.0, y: $0.1)) }
     return convert(corners.reduce(CGRect.null) { $0.union(CGRect(origin: $1, size: .zero)) }, to: view)
   }
-  open func convert(_ rect: CGRect, toRegionFrom view: UIView?) -> MKCoordinateRegion {
+  /*@objc(convertRect:toRegionFromView:)*/ open func convert(_ rect: CGRect, toRegionFrom view: UIView?) -> MKCoordinateRegion {
     let r = convert(rect, from: view), now = now
     let corners = [r.origin, CGPoint(x: r.maxX, y: r.minY), CGPoint(x: r.minX, y: r.maxY), CGPoint(x: r.maxX, y: r.maxY)].map(now.mapPoint)
     return .init(corners.reduce(MKMapRect.null) { $0.union(.init(origin: $1, size: .init())) })
@@ -361,23 +373,23 @@ extension MKMapViewDelegate {
   }
   private func drop(_ annotation: any MKAnnotation) {
     (annotation as? MKPointAnnotation)?.listeners[ObjectIdentifier(self)] = nil
-    if selectedAnnotations.contains(where: { $0 === annotation }) { selectedAnnotations.removeAll { $0 === annotation }; callout.isHidden = true }
+    if selectedAnnotations.contains(where: { $0 === annotation }) { selection.removeAll { $0 === annotation }; callout.isHidden = true }
     guard let view = views.removeValue(forKey: ObjectIdentifier(annotation)) else { return }
     view.removeFromSuperview(); view.cluster = nil; view.isHidden = false
     if let id = view.reuseIdentifier { spare[id, default: []].append(view) }
   }
   open func removeAnnotations(_ old: [any MKAnnotation]) { old.forEach(removeAnnotation) }
-  open func annotations(in rect: MKMapRect) -> Set<AnyHashable> {
+  /*@objc(annotationsInMapRect:)*/ open func annotations(in rect: MKMapRect) -> Set<AnyHashable> {
     Set((annotations + clusters).filter { rect.contains(MKMapPoint($0.coordinate)) }.compactMap { ($0 as? NSObject).map(AnyHashable.init) })
   }
-  open func view(for annotation: any MKAnnotation) -> MKAnnotationView? { views[ObjectIdentifier(annotation)] }
-  open func register(_ viewClass: AnyClass?, forAnnotationViewWithReuseIdentifier identifier: String) { classes[identifier] = viewClass as? MKAnnotationView.Type }
+  /*@objc(viewForAnnotation:)*/ open func view(for annotation: any MKAnnotation) -> MKAnnotationView? { views[ObjectIdentifier(annotation)] }
+  /*@objc(registerClass:forAnnotationViewWithReuseIdentifier:)*/ open func register(_ viewClass: AnyClass?, forAnnotationViewWithReuseIdentifier identifier: String) { classes[identifier] = viewClass as? MKAnnotationView.Type }
   open func dequeueReusableAnnotationView(withIdentifier identifier: String) -> MKAnnotationView? {
     guard let view = spare[identifier]?.popLast() else { return classes[identifier].map { _simMake($0, annotation: nil, reuseIdentifier: identifier) } }
     view.prepareForReuse()
     return view
   }
-  open func dequeueReusableAnnotationView(withIdentifier identifier: String, for annotation: any MKAnnotation) -> MKAnnotationView {
+  /*@objc(dequeueReusableAnnotationViewWithIdentifier:forAnnotation:)*/ open func dequeueReusableAnnotationView(withIdentifier identifier: String, for annotation: any MKAnnotation) -> MKAnnotationView {
     let view = dequeueReusableAnnotationView(withIdentifier: identifier) ?? MKMarkerAnnotationView(annotation: annotation, reuseIdentifier: identifier)
     if let feature = annotation as? MKMapFeatureAnnotation, let marker = view as? MKMarkerAnnotationView { marker.markerTintColor = feature.iconStyle?.backgroundColor; marker.glyphImage = feature.iconStyle?.image }
     view.annotation = annotation
@@ -403,7 +415,7 @@ extension MKMapViewDelegate {
   open func selectAnnotation(_ annotation: any MKAnnotation, animated: Bool) {
     guard !selectedAnnotations.contains(where: { $0 === annotation }) else { return }
     for old in selectedAnnotations { deselectAnnotation(old, animated: false) }
-    selectedAnnotations = [annotation]
+    selection = [annotation]
     if started { show([annotation].filter { new in annotations.contains { $0 === new } }) }
     if let view = view(for: annotation) {
       view.setSelected(true, animated: animated)
@@ -417,7 +429,7 @@ extension MKMapViewDelegate {
   func showCallout(_ title: String, _ subtitle: String, _ detail: UIView?) { callout.fill(title, subtitle, detail: detail); callout.isHidden = false; setNeedsLayout() }
   open func deselectAnnotation(_ annotation: (any MKAnnotation)?, animated: Bool) {
     guard let annotation, let index = selectedAnnotations.firstIndex(where: { $0 === annotation }) else { return }
-    selectedAnnotations.remove(at: index)
+    selection.remove(at: index)
     callout.isHidden = true
     if let card = shownCard { shownCard = nil; card.finished = nil; card.dismiss(animated: animated) }
     if let view = view(for: annotation) { view.setSelected(false, animated: animated); delegate?.mapView(self, didDeselect: view) }
@@ -433,7 +445,7 @@ extension MKMapViewDelegate {
   weak var shownCard: MKMapItemDetailViewController?
   /// The place of the map that is selected. It is an annotation only as long.
   private var chosen: MKMapFeatureAnnotation?
-  open var selectableMapFeatures: MKMapFeatureOptions = []
+  /*@nonobjc*/ public final var selectableMapFeatures: MKMapFeatureOptions = []
   @_spi(SwiftUI) public func tapped(at p: CGPoint) {
     if let annotation = annotation(at: p)?.annotation { return selectAnnotation(annotation, animated: true) }
     let spot = feed.spot(at: p, in: projection).flatMap { selectableMapFeatures.contains(.init(rawValue: 1 << $0.kind.rawValue)) ? $0 : nil }
@@ -543,32 +555,36 @@ extension MKMapViewDelegate {
   open func addOverlay(_ overlay: any MKOverlay, level: MKOverlayLevel) { shapes.append((overlay, level)); changedShapes() }
   open func addOverlays(_ new: [any MKOverlay]) { new.forEach { addOverlay($0) } }
   open func addOverlays(_ new: [any MKOverlay], level: MKOverlayLevel) { new.forEach { addOverlay($0, level: level) } }
-  open func insertOverlay(_ overlay: any MKOverlay, at index: Int) { shapes.insert((overlay, .aboveLabels), at: min(max(index, 0), shapes.count)); changedShapes() }
-  open func insertOverlay(_ overlay: any MKOverlay, at index: Int, level: MKOverlayLevel) {
+  /*@objc(insertOverlay:atIndex:)*/ open func insertOverlay(_ overlay: any MKOverlay, at index: Int) { shapes.insert((overlay, .aboveLabels), at: min(max(index, 0), shapes.count)); changedShapes() }
+  /*@objc(insertOverlay:atIndex:level:)*/ open func insertOverlay(_ overlay: any MKOverlay, at index: Int, level: MKOverlayLevel) {
     let same = shapes.indices.filter { shapes[$0].level == level }
     shapes.insert((overlay, level), at: index < same.count ? same[max(index, 0)] : shapes.count); changedShapes()
   }
-  open func insertOverlay(_ overlay: any MKOverlay, above sibling: any MKOverlay) { insert(overlay, beside: sibling, 1) }
-  open func insertOverlay(_ overlay: any MKOverlay, below sibling: any MKOverlay) { insert(overlay, beside: sibling, 0) }
+  /*@objc(insertOverlay:aboveOverlay:)*/ open func insertOverlay(_ overlay: any MKOverlay, above sibling: any MKOverlay) { insert(overlay, beside: sibling, 1) }
+  /*@objc(insertOverlay:belowOverlay:)*/ open func insertOverlay(_ overlay: any MKOverlay, below sibling: any MKOverlay) { insert(overlay, beside: sibling, 0) }
   private func insert(_ overlay: any MKOverlay, beside sibling: any MKOverlay, _ offset: Int) {
     guard let i = shapes.firstIndex(where: { $0.overlay === sibling }) else { return addOverlay(overlay) }
     shapes.insert((overlay, shapes[i].level), at: i + offset); changedShapes()
   }
-  open func exchangeOverlay(_ a: any MKOverlay, with b: any MKOverlay) {
+  /*@objc(exchangeOverlay:withOverlay:)*/ open func exchangeOverlay(_ a: any MKOverlay, with b: any MKOverlay) {
     guard let i = shapes.firstIndex(where: { $0.overlay === a }), let j = shapes.firstIndex(where: { $0.overlay === b }) else { return }
     let first = shapes[i].overlay; shapes[i].overlay = shapes[j].overlay; shapes[j].overlay = first; changedShapes()
   }
+  /*@objc(exchangeOverlayAtIndex:withOverlayAtIndex:)*/ open func exchangeOverlay(at i: Int, withOverlayAt j: Int) {
+    guard shapes.indices.contains(i), shapes.indices.contains(j) else { return }
+    exchangeOverlay(shapes[i].overlay, with: shapes[j].overlay)
+  }
   open func removeOverlay(_ overlay: any MKOverlay) { shapes.removeAll { $0.overlay === overlay }; renderers[ObjectIdentifier(overlay)] = nil; changedShapes() }
   open func removeOverlays(_ old: [any MKOverlay]) { old.forEach(removeOverlay) }
-  open func overlays(in level: MKOverlayLevel) -> [any MKOverlay] { shapes.filter { $0.level == level }.map(\.overlay) }
-  open func renderer(for overlay: any MKOverlay) -> MKOverlayRenderer? { renderers[ObjectIdentifier(overlay)] }
+  /*@objc(overlaysInLevel:)*/ open func overlays(in level: MKOverlayLevel) -> [any MKOverlay] { shapes.filter { $0.level == level }.map(\.overlay) }
+  /*@objc(rendererForOverlay:)*/ open func renderer(for overlay: any MKOverlay) -> MKOverlayRenderer? { renderers[ObjectIdentifier(overlay)] }
   /// Empty layers cost time too.
   private func layOutShapes() {
     low.isHidden = !shapes.contains { $0.level == .aboveRoads }; high.isHidden = !shapes.contains { $0.level == .aboveLabels }
     let was = feed.isJoined; feed.isJoined = low.isHidden
     if was, !low.isHidden, feed.picture?.whole != nil { show() }  // the names go above the shapes
   }
-  private func changedShapes() { layOutShapes(); redrawShapes(); setNeedsLayout(); if shapes.contains(where: { $0.overlay.hidesMap || ($0.overlay as? MKTileOverlay)?.canReplaceMapContent == true }) != isReplaced { refresh() } }
+  private func changedShapes() { layOutShapes(); redrawShapes(); setNeedsLayout(); if shapes.contains(where: { $0.overlay.hidesMap }) != isReplaced { refresh() } }
   private var isReplaced = false
   func redrawShapes() { low.setNeedsDisplay(); high.setNeedsDisplay() }
   private func paint(_ context: CGContext, _ level: MKOverlayLevel) {
@@ -579,7 +595,7 @@ extension MKMapViewDelegate {
   // MARK: Drawing
 
   /// The scene on the view, for a picture.
-  @_spi(SwiftUI) public static func scene(_ projection: Projection, pixels: CGFloat, dark: Bool, type: MKMapType, buildings: Bool, places: Bool, filter: MKPointOfInterestFilter?) -> Scene {
+  /*@nonobjc*/ @_spi(SwiftUI) public static func scene(_ projection: Projection, pixels: CGFloat, dark: Bool, type: MKMapType, buildings: Bool, places: Bool, filter: MKPointOfInterestFilter?) -> Scene {
     var scene = Scene(projection: projection, pixels: pixels)
     scene.dark = dark; scene.muted = type == .mutedStandard; scene.showsBuildings = buildings; scene.showsPlaces = places
     scene.look = [.satellite, .satelliteFlyover].contains(type) ? .imagery : [.hybrid, .hybridFlyover].contains(type) ? .hybrid : .standard
@@ -591,7 +607,7 @@ extension MKMapViewDelegate {
     if !shapes.isEmpty { redrawShapes() }
     guard started, projection.size == bounds.size else { return }
     var scene = Self.scene(projection, pixels: window?.screen.scale ?? UIScreen.main.scale, dark: traitCollection.userInterfaceStyle == .dark, type: mapType, buildings: showsBuildings, places: showsPointsOfInterest, filter: pointOfInterestFilter)
-    isReplaced = shapes.contains { $0.overlay.hidesMap || ($0.overlay as? MKTileOverlay)?.canReplaceMapContent == true }
+    isReplaced = shapes.contains { $0.overlay.hidesMap }
     scene.showsNames = !isReplaced; scene.markers = markers
     ground.isHidden = isReplaced; names.isHidden = isReplaced
     layOutShapes()
@@ -676,15 +692,15 @@ extension MKMapViewDelegate {
     }
     // Lower ones stand in front, and the selected one before all.
     let order = visible.sorted { a, b in
-      let x = a.isSelected ? a.selectedZPriority.rawValue + 1 : a.zPriority.rawValue, y = b.isSelected ? b.selectedZPriority.rawValue + 1 : b.zPriority.rawValue
+      let x = a.isSelected ? a.priorities.selectedZ + 1 : a.priorities.z, y = b.isSelected ? b.priorities.selectedZ + 1 : b.priorities.z
       return x != y ? x < y : a.center.y < b.center.y
     }
     let there = subviews.compactMap { $0 as? MKAnnotationView }.filter { $0.cluster == nil }
     if !zip(there, order).allSatisfy({ $0 === $1 }) || there.count != order.count { for view in order { insertSubview(view, belowSubview: credit) } }
     // Less important ones make room, and so do titles.
     var taken: [CGRect] = []
-    for view in order.reversed().sorted(by: { $0.displayPriority.rawValue > $1.displayPriority.rawValue }) where view.collisionMode != .none {
-      view.isHidden = view.displayPriority.rawValue < 1000 && !view.isSelected && taken.contains { $0.intersects(view.frame) }
+    for view in order.reversed().sorted(by: { $0.priorities.display > $1.priorities.display }) where view.collisionMode != .none {
+      view.isHidden = view.priorities.display < 1000 && !view.isSelected && taken.contains { $0.intersects(view.frame) }
       if !view.isHidden { taken.append(view.frame.insetBy(dx: 0, dy: view is MKMarkerAnnotationView ? 2 : 0)) }  // titles begin right at the tip
     }
     for case let view as MKMarkerAnnotationView in order.reversed() where !view.isHidden {

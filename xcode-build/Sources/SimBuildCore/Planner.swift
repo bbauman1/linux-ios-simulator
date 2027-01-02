@@ -476,7 +476,7 @@ public final class Planner {
             clangFlags += product.clangFlags
             objcFlags += product.objcFlags
         }
-        clangFlags += try commonClangFlags(target, layout, host: key.host)
+        clangFlags = Self.withoutTwinModuleMaps(clangFlags) + (try commonClangFlags(target, layout, host: key.host))
 
         var swiftHeader: String?
         if !swift.isEmpty {
@@ -861,6 +861,7 @@ public final class Planner {
         if sources.contains(where: { $0.hasSuffix("/resource_bundle_accessor.swift") }) { arguments += ["-D", "SWIFT_MODULE_RESOURCE_BUNDLE_AVAILABLE"] }
         // A method in an extension of the module can't be overridden, so then FoundationShadow.swift leaves it out.
         if simulated, sources.contains(where: { notes.isTrue("overrides addOperation", about: $0, ToolSteps.overridesAddOperation) }) { arguments += ["-D", "OVERRIDES_ADD_OPERATION"] }
+        if simulated, sources.contains(where: { notes.isTrue("overrides localizedString", about: $0, ToolSteps.overridesLocalizedString) }) { arguments += ["-D", "OVERRIDES_LOCALIZED_STRING"] }
         arguments += SwiftFeatures.flags(settings)
         // Our modules add overloads that Apple's don't have, so long expressions can take more steps here than the compiler allows by default (1,000,000).
         if !host { arguments += ["-Xfrontend", "-solver-scope-threshold=20000000"] }
@@ -886,6 +887,10 @@ public final class Planner {
             // With interop, Linux's code gets its Dispatch and Foundation from there too.
             if simulated || toolchain.objcInterop || seesSimulator { arguments += toolchain.moduleSearchPaths.flatMap { ["-I", $0] } }
             if !simulated, !toolchain.objcInterop { arguments += linuxModulePaths(target).flatMap { ["-I", $0] } }
+            // Newer versions of Glibc say that a file can't be missing, and ZIPFoundation passes one that can.
+            if !simulated, !toolchain.objcInterop, toolchain.implicitImports.contains("FoundationAdditions"), sources.contains(where: { notes.isTrue("seeks in files", about: $0) { $0.contains("fopencookie(") && $0.contains("fseeko(") } }) {
+                arguments += toolchain.moduleSearchPaths.flatMap { ["-I", $0] } + ["-Xfrontend", "-import-module", "-Xfrontend", "FoundationAdditions"]
+            }
             for name in extraModules.sorted() { arguments += (toolchain.modulePathsWhenImported[name] ?? []).flatMap { ["-I", $0] } }
             arguments += toolchain.frameworkSearchPaths.flatMap { ["-F", $0] }
             if target.package == nil { arguments += ["-F", layout.products] }
@@ -976,7 +981,7 @@ public final class Planner {
             if simulated, !toolchain.nativePlatformConditions || rewrites || hasCamera || sources.contains(where: {
                 let text = readText($0) ?? ""
                 return ToolSteps.adaptForInterop(text, hasDarwin: extraModules.contains("Darwin"), namesBindable: namesBindable) != nil
-                    || ToolSteps.rewriteSubmoduleImports(text) != nil || ToolSteps.holdTimers(text) != nil || ToolSteps.spellOptionals(text) != nil || ToolSteps.writeKeyPaths(text) != nil
+                    || ToolSteps.rewriteSubmoduleImports(text) != nil || ToolSteps.holdTimers(text) != nil || ToolSteps.spellOptionals(text) != nil || ToolSteps.freeTokens(text) != nil || ToolSteps.writeKeyPaths(text) != nil
                     || hasUIKit && ToolSteps.importUIKit(text, checksMembers: checksMembers) != nil
             }) {
                 let overlay = folder.appending(path: "platform-overlay.yaml")
@@ -1177,6 +1182,20 @@ public final class Planner {
         // Older spellings that it also defines. `__nonnull` means something else in glibc.
         + ["-D__nullable=_Nullable", "-D__null_unspecified=_Null_unspecified"]
 
+    /// Two copies of a package, such as an app's own of ZIPFoundation next to another, can each bring the same small module. Clang takes
+    /// a module's name only once.
+    static func withoutTwinModuleMaps(_ flags: [String]) -> [String] {
+        let option = "-fmodule-map-file="
+        var seen: Set<String> = [], kept: [String: Bool] = [:]
+        return flags.filter { flag in
+            guard flag.hasPrefix(option) else { return true }
+            if let known = kept[flag] { return known }
+            let isFirst = readText(String(flag.dropFirst(option.count))).map { seen.insert($0).inserted } ?? true
+            kept[flag] = isFirst
+            return isFirst
+        }
+    }
+
     /// A module is compiled without what SIMFoundation.h brings, and headers written for Apple's Foundation miss Core Foundation's types
     /// then. So Objective-C reads the headers of a package as text, and as a module only when something says `@import`.
     func withoutUnusedModuleMaps(_ flags: [String], _ sources: [String], _ target: BuildTarget) -> [String] {
@@ -1269,6 +1288,10 @@ public final class Planner {
             arguments += ["-fmodules", "-fmodule-name=" + target.moduleName,
                           "-fmodules-cache-path=" + locations.intermediates.appending(path: "ModuleCache")]
         }
+        // Realm's database asks for Apple's systems everywhere, also in the part that is plain C++. This header makes it one.
+        let realm = !host && isCxx && toolchain.objcInterop
+            && ["realm-core", "realm-cocoa", "realm-swift"].contains(target.package?.identity.lowercased() ?? "")
+        if realm { arguments.insert(contentsOf: ["-include", "SIMAppleCxx.h"], at: 1) }
         let prefix = settings.string("GCC_PREFIX_HEADER")
         if !prefix.isEmpty { arguments += ["-include", absolute(prefix, relativeTo: settings.string("SRCROOT"))] }
         // Without -fmodules a module map only gets in the way: Clang refuses headers that abseil includes inside a namespace.
@@ -1276,7 +1299,11 @@ public final class Planner {
         if !host { arguments += toolchain.clangFlags }
         // C++ next to Objective-C++ is written for Apple's systems, and has to agree with it on what it calls. SIMFoundation.h defines
         // __APPLE__ for Objective-C++. The version lets such code use all of the C++ library.
-        if !host, isCxx, toolchain.objcInterop, target.sources.contains(where: { $0.path.pathExtension == "mm" }) {
+        if realm {
+            arguments += ["-fblocks", "-D__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__=180000"]
+            // It reads two variables inside of NSRegularExpression.
+            if source.path.hasSuffix("/RLMBSON.mm") { arguments.append("-DSIM_REGULAR_EXPRESSION_IVARS=1") }
+        } else if !host, isCxx, toolchain.objcInterop, target.sources.contains(where: { $0.path.pathExtension == "mm" }) {
             arguments += [type == "mm" ? "-DSIM_APPLE_CXX=1" : "-D__APPLE__=1", "-fblocks", "-D__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__=180000",
                           "-DGPR_ABSEIL_SYNC=1"] // gRPC is built for Linux, and its locks have another size there than on Apple's systems.
         }

@@ -4,7 +4,7 @@
 usage: SWIFTC=path UIKIT_LIB=dir RENDERING=dir overlay/build-frameworks.py OVERLAY_DIR [module...]
 Works out the order from the imports, builds four modules at a time (JOBS=n), and goes on past failures: a module that
 fails takes only the ones that import it along. Logs are in OVERLAY_DIR/tmp/frameworks. With module names, it builds those again,
-and with +AVFoundation that module and everything it needs.
+and with +AVFoundation that module and everything it needs. ^AVFoundation adds the modules that import it, and what they need.
 build-uikit.sh calls it with the word uikit, for the modules that `import UIKit` brings along; they are left out afterwards.
 MACROS=dir says where the plugins with the macros of SwiftData, TipKit, FoundationModels and AppIntents are, if the compiler doesn't have them.
 """
@@ -156,7 +156,9 @@ def hide_names(d, n):
             f.write(f'{kind}:\n' + ''.join(f'- Name: {x}\n  SwiftPrivate: true\n' for x in names))
 # Classes that Objective-C code makes subclasses of. Those lack Swift's table of methods, so each method is found by its Objective-C name
 # or can't be overridden.
-SUBCLASSED = {'CoreImage': 'CIFilter', 'WebKit': 'WKWebView', 'MetalKit': 'MTKView', '_Metal_UIKit': 'CAMetalLayer', 'AudioToolbox': 'AUAudioUnit'}
+SUBCLASSED = {'CoreImage': 'CIFilter', 'WebKit': 'WKWebView', 'MetalKit': 'MTKView', '_Metal_UIKit': 'CAMetalLayer', 'AudioToolbox': 'AUAudioUnit',
+              'MapKit': 'MKMapView MKShape MKPointAnnotation MKMultiPoint MKPolyline MKGeodesicPolyline MKPolygon MKCircle MKUserLocation MKAnnotationView MKMarkerAnnotationView MKPinAnnotationView MKUserLocationView '
+                        'MKTileOverlay MKOverlayRenderer MKOverlayPathRenderer MKPolylineRenderer MKPolygonRenderer MKCircleRenderer MKTileOverlayRenderer MKOverlayView MKOverlayPathView MKPolygonView MKPolylineView MKCircleView'}
 NOT_IN_OBJC = re.compile(r'SpatialAudioExperience|AUMessageChannel|static func _|\basync\b|Result<|: FullscreenState|_ javaScript: String, in frame|WKFindConfiguration|completionHandler: \(@MainActor @Sendable \(Result')
 def own(n): return f'{here}/objc/{n}.h'
 NUMBERS = {'Int': 'NSInteger', 'UInt': 'NSUInteger', 'Int32': 'int32_t', 'OSStatus': 'int32_t', 'UInt32': 'uint32_t', 'Int64': 'int64_t', 'UInt64': 'uint64_t', 'Float': 'float'}
@@ -212,7 +214,7 @@ def header(n, files):
         subprocess.run(['clang', *objc_flags(), '-c', f'{tmp}/{n}/constants.m', '-o', f'{tmp}/{n}/constants.o'], check=True); flags += [f'{tmp}/{n}/constants.o']
     if os.path.exists(f'{here}/objc/{n}.m'):
         subprocess.run(['clang', *objc_flags(), '-c', f'{here}/objc/{n}.m', '-o', f'{tmp}/{n}/{n}ForObjC.o'], check=True); flags += [f'{tmp}/{n}/{n}ForObjC.o']
-    parents = [SUBCLASSED[n]] if n in SUBCLASSED else sorted(s.family(s.roots)) if n in FAMILIES else []
+    parents = SUBCLASSED[n].split() if n in SUBCLASSED else sorted(s.family(s.roots)) if n in FAMILIES else []
     if parents:
         subprocess.run([*CLANG, '-c', here + '/objc/allocate.c', '-o', f'{tmp}/{n}/allocate.o'], check=True)
         # Clang looks for a parent class under the first name, which our compiler doesn't give to classes written in Swift.
@@ -248,13 +250,16 @@ def header(n, files):
         module(f'{n}.h', *([f'{n}Types.h'] if has else []), f'{n}-Swift.h')
     return [*flags, '-emit-objc-header-path', f'{d}/{n}-Swift.h'], finish
 def subclassed(n, text):
-    """The class's open members, each with its Objective-C name or closed."""
-    c = SUBCLASSED.get(n); start = c and text.find(f' class {c}:')
-    if not c or start < 0: return text
+    """The classes' open members, each with its Objective-C name or closed."""
+    for c in SUBCLASSED.get(n, '').split(): text = opened(c, text)
+    return text
+def opened(c, text):
+    start = text.find(f' class {c}:')
+    if start < 0 or text.find('\n', start) == text.find('{}\n', start) + 2: return text
     end = text.find('\n}\n', start); body = text[start:end].split('\n')
     for i, l in enumerate(body):
         m = re.match(r'  (?! )(.*?)\b(?:open|public)\b(?! typealias| enum| struct| override| required| class func| init\?)', l)
-        if not m or 'override' in l.split('{')[0] or '@nonobjc' in l or l.lstrip().startswith('//'): continue
+        if not m or 'override' in l.split('{')[0] or '@nonobjc' in l or '  dynamic ' in l or l.lstrip().startswith('//'): continue
         if re.match(r'  (@objc\S* )?public (convenience )?init', l) or 'typealias' in l or ' enum ' in l.split('{')[0]: body[i] = re.sub(r'^  (@objc\([^)]*\)) public init', r'  \1 public dynamic init', l); continue
         if NOT_IN_OBJC.search(l.split('{')[0]): body[i] = re.sub(r'\bopen ', 'final public ', re.sub(r'@objc\S* ?', '', l), count=1)
         elif ' let ' not in re.split('[={]', l)[0]: body[i] = '  ' + ('' if '@objc' in l else '@objc ') + re.sub(r'\b(open|public)\b', r'\1 dynamic', l[2:], count=1)
@@ -275,6 +280,9 @@ def imports(n):
 needs = {n: imports(n) for n in names}
 with_uikit = {'Accessibility', 'CoreImage', 'CoreText', 'UserNotifications'}
 while more := set().union(*(needs[n] for n in with_uikit)) - with_uikit: with_uikit |= more
+above = {n[1:] for n in only if n.startswith('^')} & names
+while more := {n for n in names if needs[n] & above} - above: above |= more
+only = {n for n in only if n[0] != '^'} | {'+' + n for n in above}
 fresh = not only or any(n.startswith('+') for n in only)
 if only == {'uikit'}: only = with_uikit
 elif only and fresh:   # with all that they need
@@ -298,7 +306,7 @@ def build(n):
     files = swift_files(d); classes = {c for f in files if n in OBJC for c in re.findall(r'\bclass (\w+)', open(f).read())}
     for f in files:   # Our Foundation has all that stock Swift takes from these.
         s = open(f).read(); t = re.sub(r'^(\s*)(@_exported )?import (FoundationAdditions|FoundationNetworking)$', r'\1', s, flags=re.M)
-        t = re.sub(r'canImport\((FoundationAdditions|FoundationNetworking)\)', 'true', t).replace('/*override*/', 'override')
+        t = re.sub(r'canImport\((FoundationAdditions|FoundationNetworking)\)', 'true', t).replace('/*override*/', 'override').replace('/*dynamic*/', 'dynamic')
         t = re.sub(r'/\*(@(?:non)?objc\w*(?:\([\w:]*\))?)\*/', r'\1', t)
         t = t.replace('@IBOutlet ', '')   # Marks properties for the rewriter. Their types are Swift's own.
         t = re.sub(r'^(  (?:open|public)) (?:static|class) func new\(\) -> Self \{', lambda m: '  override ' + m[1][2:] + ' class func new() -> Self {', t, flags=re.M)

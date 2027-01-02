@@ -28,6 +28,7 @@ extension Toolchain {
         while let id = waiting.popLast() {
             guard let target = graph.targets[id], target.kind != .macro, extensions || roots.contains(id) || target.kind != .appExtension else { continue }
             if let file = target.sources.first(where: { isObjectiveC($0.path) || needsObjectiveC($0.path) }) { return (target.name, file.path) }
+            if let file = plainBytes(in: target) ?? bridgedObjectiveC(in: target) { return (target.name, file) }
             for dependency in target.dependencies where seen.insert(dependency.id).inserted { waiting.append(dependency.id) }
         }
         return nil
@@ -39,6 +40,36 @@ extension Toolchain {
         return (["mutableArrayValue(forKey", "mutableSetValue(forKey", "mutableOrderedSetValue(forKey"] as [String]).contains { word in
             data.withUnsafeBytes { memmem($0.baseAddress ?? UnsafeRawPointer(bitPattern: 1)!, $0.count, word, strlen(word)) != nil }
         }
+    }
+
+    /// A header that hands the target's Swift code classes or protocols of Objective-C, or the bridging header that imports it. One may have
+    /// no code here at all: a part of the app for the Mac, which Swift only knows by its protocol.
+    private static func bridgedObjectiveC(in target: BuildTarget) -> String? {
+        let bridging = target.settings.string("SWIFT_OBJC_BRIDGING_HEADER")
+        guard !bridging.isEmpty else { return nil }
+        var waiting = [absolute(bridging, relativeTo: target.settings.string("SRCROOT"))], seen = Set(waiting)
+        while let path = waiting.popLast() {
+            guard let text = readText(path)?.replacing(#/(?s)/\*.*?\*/|//[^\n]*/#, with: "") else { continue }
+            if text.contains(#/(?m)^\s*@(interface|protocol)\b/#) { return path }
+            for name in text.matches(of: #/(?m)^\s*#\s*(?:import|include)\s*"([^"]+)"/#).map({ String($0.1) }) {
+                let beside = path.deletingLastPathComponent.appending(path: name)
+                let file = Files.exists(beside) ? beside : target.headers.map(\.path).first { $0.lastPathComponent == name.lastPathComponent }
+                if let file, seen.insert(file).inserted { waiting.append(file) }
+            }
+        }
+        return nil
+    }
+
+    /// Generic code for `BitwiseCopyable` values that is given points and sizes. They come from a header on Apple's systems, which makes
+    /// them such values. Linux's Foundation declares them in Swift and doesn't say so, and nobody else may.
+    private static func plainBytes(in target: BuildTarget) -> String? {
+        let swift = target.sources.map(\.path).filter { $0.hasSuffix(".swift") }
+        func has(_ path: String, _ words: [String]) -> Bool {
+            guard let data = FileManager.default.contents(atPath: path) else { return false }
+            return words.contains { word in data.withUnsafeBytes { memmem($0.baseAddress ?? UnsafeRawPointer(bitPattern: 1)!, $0.count, word, strlen(word)) != nil } }
+        }
+        guard let file = swift.first(where: { has($0, [": BitwiseCopyable", "& BitwiseCopyable"]) }) else { return nil }
+        return swift.contains { has($0, ["<CGPoint>", "<CGSize>", "<CGRect>", "<CGFloat>", "CGPoint.self", "CGSize.self", "CGRect.self"]) } ? file : nil
     }
 
     /// Some packages have a `.m` file that is empty or only has C in it. Those build with any compiler.

@@ -60,6 +60,10 @@ final class Choosy: NSObject, UIGestureRecognizerDelegate {
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool { log.append("receive"); return touch.location(in: nil).y < 60 }
     @objc func tapped() { log.append("tapped") }
 }
+final class Both: NSObject, UIGestureRecognizerDelegate {
+    @objc func around() { log.append("around") }
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+}
 @main final class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
     func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
@@ -99,6 +103,17 @@ final class Choosy: NSObject, UIGestureRecognizerDelegate {
         for d in stride(from: 10.0, through: 60, by: 10) { touch(1, 1, x + 20 + d, y + 150); advance(0.02) }
         touch(3, 1, x + 80, y + 150); advance(0.1)
         check("a pan, moved \(moved)", log == ["asked", "began", "ended"] && moved.x > 40 && moved.x <= 60 && moved.y == 0)
+        // As with a tap that ends editing, on the scroll view or window around SwiftUI
+        let both = Both(), around = UITapGestureRecognizer(target: both, action: #selector(Both.around))
+        window!.addGestureRecognizer(around)
+        tap(x + 100, y + 250)
+        check("a button in a view of UIKit's with a tap", log == ["button"])
+        tap(x + 100, y + 150)
+        check("beside that button", log == ["around"])
+        around.delegate = both; around.cancelsTouchesInView = false
+        tap(x + 100, y + 250)
+        check("a tap around that is fine with others", log.sorted() == ["around", "button"])
+        window!.removeGestureRecognizer(around)
         let choosy = Choosy(), tapped = UITapGestureRecognizer(target: choosy, action: #selector(Choosy.tapped)), view = UIView(frame: CGRect(x: 0, y: 0, width: 200, height: 100))
         tapped.delegate = choosy
         view.addGestureRecognizer(tapped)

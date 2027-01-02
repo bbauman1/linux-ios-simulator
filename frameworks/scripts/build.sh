@@ -51,6 +51,8 @@ swift_module Compression Sources/Compression -swift-version 6 -import-underlying
 compression=$!
 clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$(dirname "$(command -v swiftc)")/../lib/swift" -c Sources/CoreFoundation/breaks.c -o "$objects/breaks.o"
 swift_module CoreFoundation Sources/CoreFoundation -swift-version 5 "$objects/breaks.o" -l_FoundationICU
+# This one needs the toolchain's own CoreFoundation instead, so it doesn't look for ours.
+if [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" _SubBundles "* ]]; then swiftc ${SWIFT_OPT:--O} -swift-version 6 -parse-as-library -enable-library-evolution -emit-library -emit-module -module-name _SubBundles -module-link-name _SubBundles -emit-module-path "$out/_SubBundles.swiftmodule" -o "$out/lib_SubBundles.so" Sources/_SubBundles/SubBundle.swift; fi
 swift_module IOSurface Sources/IOSurface -swift-version 5
 for name in notify dnssd; do swift_module "$name" Sources/"$name" -swift-version 5 & done
 # Darwin has a folder of its own, because packages that also support Linux ask whether Darwin exists. It is two levels down,
@@ -99,7 +101,7 @@ swift_module DeviceCheck Sources/DeviceCheck -swift-version 6 &
 swift_module Playgrounds Sources/Playgrounds -swift-version 6 &
 (after FoundationAdditions; swift_module AppTrackingTransparency Sources/AppTrackingTransparency -swift-version 5) &
 for name in AdSupport CoreTelephony WatchConnectivity CoreBluetooth AdServices PushKit Accounts CFNetwork; do swift_module "$name" Sources/"$name" -swift-version 5 & done
-swift_module CoreMotion Sources/CoreMotion -swift-version 6 &
+(after FoundationAdditions; swift_module CoreMotion Sources/CoreMotion -swift-version 6) &
 (after Darwin; swift_module MetricKit Sources/MetricKit -swift-version 5 -I "$out/darwin/os" -L "$out/darwin/os" -Xlinker -rpath -Xlinker '$ORIGIN/darwin/os') &
 swift_module CoreAudioTypes Sources/CoreAudioTypes -swift-version 5
 swift_module CoreAudio Sources/CoreAudio -swift-version 5 &
