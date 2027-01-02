@@ -527,6 +527,7 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   UIWindow *w = main.length ? [self simOpen:[UIStoryboard storyboardWithName:main bundle:nil] scene:nil for:d] : nil;
   if ([d respondsToSelector:@selector(application:willFinishLaunchingWithOptions:)]) [d application:self willFinishLaunchingWithOptions:nil];
   if ([d respondsToSelector:@selector(application:didFinishLaunchingWithOptions:)]) [d application:self didFinishLaunchingWithOptions:nil];
+  else if ([d respondsToSelector:@selector(applicationDidFinishLaunching:)]) [d applicationDidFinishLaunching:self];
   [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationDidFinishLaunchingNotification object:self];
   [w makeKeyAndVisible];
   // An app that starts with SwiftUI's App always has a scene, also without the key in its Info.plist.
