@@ -457,7 +457,8 @@ void so_begin_pdf(void *data, void (*done)(void *data, const void *bytes, long l
 @end
 void so_each_frame(void (*f)(void), bool (*busy)(void)) { SOFrameClient *c = [SOFrameClient new]; c->frame = f; c->busy = busy; SIMAddFrameClient(c); }
 void so_host_device(double w, double h, double s, double top, double bottom) { SIMHostSetDevice((SIMDevice){w, h, s, {top, 0, bottom, 0}}); }
-@protocol SOSafeArea - (void)simSafeAreaChanged; @end
+@protocol SOSafeArea - (void)simSafeAreaChanged; - (void)simVeilBars:(NSValue *)bars; @end
+void so_veil_bars(void *view, double top, double bottom) { [(id<SOSafeArea>)view simVeilBars:[NSValue valueWithUIEdgeInsets:UIEdgeInsetsMake(top, 0, bottom, 0)]]; }
 void so_safe_area_changed(void *view) { [(id<SOSafeArea>)view simSafeAreaChanged]; }
 // What UIKit asks when a view controller inside SwiftUI wants to be dismissed. `f` says whether SwiftUI had something to close.
 void so_dismiss_outside(void *controller, bool (*f)(void *), void *context, void (*release)(void *)) {

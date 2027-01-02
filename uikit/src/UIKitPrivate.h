@@ -396,6 +396,9 @@ UIScrollView *SIMScrollOf(UIViewController *c);
 @property(nonatomic, weak) UIViewController<SIMBarOwner> *simBarOwner;
 /// How much further the bar above can grow when the content is pulled down.
 @property(nonatomic) CGFloat simTopSlack;
+// A bar of SwiftUI's veils what scrolls under it, up to the top of the page, so the navigation bar doesn't.
+@property(nonatomic, readonly) BOOL simVeiledTop;
+- (void)simVeil;
 /// What the keyboard covers, in a table controller's table.
 @property(nonatomic) CGFloat simKeyboardInset;
 @property(nonatomic, strong) UIRefreshControl *simRefresh;

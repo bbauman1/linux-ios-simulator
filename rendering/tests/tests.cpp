@@ -4208,6 +4208,29 @@ static void turned_glass_layers() {
     sr_release(root);
 }
 
+// The same with layers.
+static void masked_glass_layers() {
+    Pixels shown[2];
+    for (const bool masked : {false, true}) {
+        SrLayer *root = box(sr_rect(0, 0, 240, 100), {1, 1, 1, 1});
+        for (int i = 0; i < 12; i++) box(sr_rect(i * 20, 0, 20, 100), {i % 2 * 1.0, i % 3 / 2.0, i % 5 / 4.0, 1}, root);
+        SrLayer *group = box(sr_rect(0, 0, 240, 100), {0, 0, 0, 0}, root);
+        glass(sr_rect(20, 20, 200, 60), 30, SR_GLASS_CLEAR, group);
+        if (masked) {
+            SrLayer *mask = box(sr_rect(0, 0, 240, 100), {0, 0, 0, 0});
+            box(sr_rect(0, 0, 160, 100), {0, 0, 0, 1}, mask);
+            sr_layer_set_mask(group, mask);
+            sr_release(mask);
+        }
+        shown[masked] = render(root, 240, 100, 3);
+        sr_release(root);
+    }
+    int off = 0;
+    for (int y = 0; y < 300; y++) for (int x = 0; x < 480; x++) off += std::abs(shown[0].at(x, y)[1] - shown[1].at(x, y)[1]) > 2;
+    if (off) printf("masked layer of glass: %d values differ\n", off);
+    CHECK(off == 0);
+}
+
 // Glass and materials in a masked layer see the page below it, and fade with the mask.
 static void masked_glass() {
     enum { PAGE, PLAIN, MASKED };
@@ -5389,6 +5412,7 @@ int main() {
     glass_outline();
     turned_glass_layers();
     masked_glass();
+    masked_glass_layers();
     glass_on_glass();
     scattered_glass();
     glass_past_the_screen();

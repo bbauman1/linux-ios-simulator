@@ -150,7 +150,7 @@ struct DrawingStep {
         var shortcut: KeyboardShortcut?
         var keyExtras: KeyExtras?
         var accessibility: AccessibilityProperties?
-        var coveredEdges: EdgeInsets?
+        var coveredEdges: EdgeInsets?, veiledEdges: EdgeInsets?
         var resetsAnimation = false
         var transition: NodeTransition?
         var childRemoval: [TransitionPart]?
@@ -304,6 +304,11 @@ struct DrawingStep {
     public var coveredEdges: EdgeInsets? {
         get { rare.coveredEdges }
         set { if newValue == nil && rare.coveredEdges == nil { return }; rare.coveredEdges = newValue }
+    }
+    /// How far bars that veil what scrolls under them reach over the view. Only from `_tellingCoveredEdges`.
+    public var veiledEdges: EdgeInsets? {
+        get { rare.veiledEdges }
+        set { if newValue == nil && rare.veiledEdges == nil { return }; rare.veiledEdges = newValue }
     }
     public var accessibility: AccessibilityProperties? {
         get { rare.accessibility }

@@ -1454,6 +1454,8 @@ static CGFloat WidthOf(NSArray<UIView *> *views) {
 
 UIScrollView *SIMScrollOf(UIViewController *c) {
   UIView *v = c.viewIfLoaded;
+  UIScrollView *named = v ? [c contentScrollViewForEdge:NSDirectionalRectEdgeTop] : nil;
+  if ([named isDescendantOfView:v]) return named;
   if ([v isKindOfClass:[UIScrollView class]]) return (UIScrollView *)v;
   UIView *first = v.subviews.firstObject;
   return [first isKindOfClass:[UIScrollView class]] ? (UIScrollView *)first : nil;
@@ -1841,7 +1843,7 @@ static const char kAsksForTools;
   // Pulling past the top makes room for the title, not for the field.
   _navigationBar.simSearchShown = MAX(0, MIN(self.simSearchFold, shown - title));
   _navigationBar.simLarge = shown - _navigationBar.simSearchShown;
-  _navigationBar.simShowsBackground = placed && y > -(top + h) + 0.5;
+  _navigationBar.simShowsBackground = placed && y > -(top + h) + 0.5 && !s.simVeiledTop;
   [self.tabBarController simUpdateBackground];
 }
 - (void)simSearchChanged:(UISearchController *)search {

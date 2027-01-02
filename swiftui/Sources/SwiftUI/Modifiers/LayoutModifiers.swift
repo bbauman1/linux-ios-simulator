@@ -335,6 +335,8 @@ final class CoveredEdgesItem: UnaryItem {
         let bottom = max(free.maxY, context.withoutKeyboard?.maxY ?? free.maxY)
         var node = RenderNode(id: id, frame: rect)
         node.coveredEdges = EdgeInsets(top: max(0, free.minY - place.minY), leading: max(0, free.minX - place.minX), bottom: max(0, place.maxY - bottom), trailing: max(0, place.maxX - free.maxX))
+        let top = env.hiddenEdgeEffects.contains(.top) ? nil : context.fadeTop, end = env.hiddenEdgeEffects.contains(.bottom) ? nil : context.fadeBottom
+        if top != nil || end != nil { node.veiledEdges = EdgeInsets(top: max(0, (top ?? 0) - place.minY), leading: 0, bottom: max(0, place.maxY - (end ?? place.maxY)), trailing: 0) }
         node.children = base.render(in: node.bounds, p, context.moved(by: rect.origin))
         return [node]
     }

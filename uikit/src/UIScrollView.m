@@ -37,6 +37,49 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   return all[i];
 }
 @end
+// SwiftUI's `safeAreaBar` over a UIKit scroll view: a veil from the edge of the holder to the end of the bar, where content is underneath.
+static int gVeiling;  // as long as there are none, nobody has to look for them
+@interface SIMBarVeils : NSObject
+@end
+@implementation SIMBarVeils {
+@public
+  UIView *_veils[2];
+  UIEdgeInsets _bars;
+}
+- (instancetype)init { if ((self = [super init])) gVeiling++; return self; }
+- (void)dealloc { gVeiling--; for (int i = 0; i < 2; i++) [_veils[i] removeFromSuperview]; }
+- (BOOL)simShow:(int)i in:(UIView *)holder area:(CGRect)r {
+  BOOL on = r.size.height > 0.5;
+  if (on && !_veils[i]) { _veils[i] = [[UIView alloc] initWithFrame:r]; _veils[i].userInteractionEnabled = NO; }
+  if (on && _veils[i].superview != holder) [holder addSubview:_veils[i]];
+  if (on) { _veils[i].frame = r; SIMSetMaterial(_veils[i].layer, SR_MATERIAL_SCROLL_EDGE, holder.traitCollection, YES); }
+  _veils[i].hidden = !on;
+  return on;
+}
+@end
+static const char kVeils;
+@interface UIView (SIMBarVeils)
+@end
+@implementation UIView (SIMBarVeils)
+- (UIScrollView *)simVeiledScroll {
+  CGFloat w = self.bounds.size.width;
+  for (UIView *v in self.subviews) {
+    if (v.hidden || v.bounds.size.width < w / 2) continue;
+    UIScrollView *s = [v isKindOfClass:[UIScrollView class]] ? (UIScrollView *)v : v.simVeiledScroll;
+    if (s) return s;
+  }
+  return nil;
+}
+- (void)simVeilBars:(NSValue *)bars {
+  UIEdgeInsets e = bars.UIEdgeInsetsValue;
+  SIMBarVeils *all = objc_getAssociatedObject(self, &kVeils);
+  if (e.top <= 0 && e.bottom <= 0) { if (all) objc_setAssociatedObject(self, &kVeils, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC); return; }
+  if (!all) objc_setAssociatedObject(self, &kVeils, all = [SIMBarVeils new], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  all->_bars = e;
+  [self.simVeiledScroll simVeil];
+}
+@end
+
 @interface UIScrollView () <UIGestureRecognizerDelegate>
 @end
 @implementation UIScrollView {
@@ -56,6 +99,17 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   int _zoomAnimations;
   BOOL _own;         // the next setContentOffset: comes from a finger, momentum or an animation
   UIEdgeInsets _appliedInset;  // the inset the offset was last fitted to
+}
+- (void)simVeil {
+  if (!gVeiling) return;
+  UIView *holder = self.superview;
+  SIMBarVeils *all = nil;
+  while (holder && !(all = objc_getAssociatedObject(holder, &kVeils))) holder = holder.superview;
+  if (!all || holder.simVeiledScroll != self) return;
+  CGRect b = holder.bounds;
+  CGFloat start = [self convertPoint:CGPointZero toView:holder].y, end = start + _contentSize.height, top = all->_bars.top, bottom = b.size.height - all->_bars.bottom;
+  _simVeiledTop = [all simShow:0 in:holder area:CGRectMake(0, 0, b.size.width, !self.topEdgeEffect.hidden && start < top - 0.5 ? top : 0)];
+  [all simShow:1 in:holder area:CGRectMake(0, bottom, b.size.width, !self.bottomEdgeEffect.hidden && all->_bars.bottom > 0 && end > bottom + 0.5 ? b.size.height - bottom : 0)];
 }
 - (UIScrollEdgeEffect *)topEdgeEffect { return [self simEdge:0]; }
 - (UIScrollEdgeEffect *)leftEdgeEffect { return [self simEdge:1]; }
@@ -122,6 +176,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   if (_simHasPinned) [self simMarkLayoutDirty];
   [self setNeedsLayout];
   [self simPlaceBars];
+  [self simVeil];
   [_simBarOwner simContentScrolled:self];
   [_simRefresh simFollow];
   if (_simBarOwner && (self.dragging || self.decelerating)) [self.simTabs simScrolled:self by:by];
@@ -132,6 +187,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   _contentSize = s;
   [self simInsetsMayHaveChanged];
   [self simPlaceBars];
+  [self simVeil];
   if (_simBarOwner && self.window) [self.simTabs simUpdateBackground];
 }
 - (UITabBarController *)simTabs { return [_simBarOwner isKindOfClass:[UITabBarController class]] ? (UITabBarController *)_simBarOwner : _simBarOwner.tabBarController; }
