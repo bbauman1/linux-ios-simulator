@@ -131,6 +131,14 @@
    "title": "Named colors in UIKit pages, and what Kingfisher's and SDWebImage's newest versions need",
    "body": "Fixes found with Off Day, a calendar app, and EhPanda, a large app built on the newest Kingfisher and the Composable Architecture. Off Day builds from its unedited source and opens; its first screen was looked at, not compared with Apple's simulator. EhPanda needs Swift 6.4 and doesn't build yet.\n\nSwiftUI and UIKit\n- `UIColor(Color(\"Name\"))` finds the app's named color also when a UIKit page asks before there is any SwiftUI view. It was gray before\n\nUIKit in Swift, for apps with Objective-C\n- `setOverrideTraitCollection(_:forChild:)` by its Swift name, and resolved colors of list configurations\n- `CGContext(... bitmapInfo: CGBitmapInfo)`, which iOS 26 has\n- `AttributedString` can be written and read with `Codable`, as it already could on the other route\n\nObjective-C\n- `CGColorSpaceCopyICCData`, which SDWebImage's WebP encoder calls\n- VoiceOver's members are marked for the main actor once instead of twice, which filled build logs with warnings\n\nsimbuild\n- A package that ships one compiled library in several variants (Sentry) no longer gives Objective-C the same module several times\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
    "since": 1798891885.180901
+  },
+  {
+   "pr": 1000412,
+   "branch": "viewer/field-lines",
+   "sha": "5d2c770d6ec11afe90606ef63ac60a0e7cd88626",
+   "title": "Long lines in text fields follow the cursor, and fields align their text",
+   "body": "SwiftUI's text fields of one line, found by looking at pictures of open source apps while something typed into them:\n\n- A text longer than its field ended in \"\u2026\" while someone typed, and the cursor stood below the line, somewhere in the middle. The line now moves along so that the cursor stays in view, and only as far as it has to. Without the keyboard it ends in dots, as before.\n- `multilineTextAlignment(.trailing)` and `.center` were ignored in fields of one line, for the text and the placeholder. They are common in forms, for amounts.\n- The line below a list's row starts at the field's edge, wherever its text stands.\n\nTested with new tests (`FieldLineTests`), all 856 tests of SwiftUI before the last point and the tests of lists, rows and fields after it, and a form with every case as a picture.",
+   "since": 1798892076.8561351
   }
  ],
  "refused": {
@@ -158,8 +166,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798892070.825147,
-  "beat": 1798892070.825147
+  "since": 1798892079.3586097,
+  "beat": 1798892079.3586097
  },
  "limit": 8,
  "runs": [
@@ -447,7 +455,7 @@
   1000399,
   1000403
  ],
- "last": 1000411,
+ "last": 1000412,
  "pulls": {
   "1000088": 567,
   "1000087": 568,
