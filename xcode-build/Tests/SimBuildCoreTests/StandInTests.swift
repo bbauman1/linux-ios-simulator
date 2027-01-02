@@ -280,9 +280,13 @@ final class StandInTests: XCTestCase {
         func libraries(_ major: Int) throws -> [String] {
             let path = folder.appending(path: "\(major)/libavutil.xcframework"), root = path.appending(path: "ios-arm64_x86_64-simulator/libavutil.framework")
             try Files.writeIfChanged("framework module libavutil {\n  umbrella header \"avutil.h\"\n}\n", to: root.appending(path: "Modules/module.modulemap"))
-            try Files.writeIfChanged("int avutil_version(void);\n", to: root.appending(path: "Headers/avutil.h"))
+            try Files.writeIfChanged("extern int avutil_version(void);\n", to: root.appending(path: "Headers/avutil.h"))
             try Files.writeIfChanged("#define LIBAVUTIL_VERSION_MAJOR  \(major)\n", to: root.appending(path: "Headers/version.h"))
-            return try XCTUnwrap(StandIn(xcframework: path)).systemLibraries
+            let library = try XCTUnwrap(StandIn(xcframework: path)), out = folder.appending(path: "out-\(major)")
+            try library.write(to: out)
+            // A function of its own would hide the library's.
+            XCTAssertEqual(try XCTUnwrap(readText(out.appending(path: "libavutil-ObjC.m"))).contains("avutil_version"), library.systemLibraries.isEmpty)
+            return library.systemLibraries
         }
         let installed = (56...70).filter { major in ["x86_64", "aarch64"].contains { Files.exists("/usr/lib/\($0)-linux-gnu/libavutil.so.\(major)") } }
         for major in installed { XCTAssertEqual(try libraries(major), ["libavutil.so.\(major)"]) }

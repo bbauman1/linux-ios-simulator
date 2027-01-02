@@ -220,7 +220,8 @@ public struct StandIn {
                 try Files.writeIfChanged(adapted(readText(headers.appending(path: file)) ?? ""), to: copy.appending(path: file))
             }
         }
-        for (name, text) in files { try Files.writeIfChanged(text, to: folder.appending(path: name)) }
+        let works = !systemLibraries.isEmpty
+        for (name, text) in files { try Files.writeIfChanged(works && name.hasSuffix(".m") ? "// Linux's own library has it all.\n" : text, to: folder.appending(path: name)) }
         // Its headers ask for this one everywhere but on Apple's systems, which is why it isn't among them.
         if module == "ogg", headers != nil {
             try Files.writeIfChanged("""
