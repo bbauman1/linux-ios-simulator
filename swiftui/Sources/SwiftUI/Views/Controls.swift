@@ -809,7 +809,9 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
     private var isOnBarGlass: Bool { isInBar && usesGlass }
     private var standsBare: Bool { !isInList && !isInBar && buttonStyle?.isBordered != true }
     /// Next to glass, a grey button with the choice has black text.
-    private var menuColor: AnyShapeStyle { isInList ? AnyShapeStyle(usesGlass && areControlsDimmed ? Color.tertiary : Color.secondary) : usesGlass && buttonStyle?.isBordered == true ? AnyShapeStyle(Color.primary) : AnyShapeStyle(TintShapeStyle()) }
+    @Environment(\.surface) private var surface
+    private var isOnGlass: Bool { !isInList && usesGlass && surface == .glass && buttonStyle?.isBordered != true }
+    private var menuColor: AnyShapeStyle { isInList ? AnyShapeStyle(usesGlass && areControlsDimmed ? Color.tertiary : Color.secondary) : usesGlass && (buttonStyle?.isBordered == true || surface == .glass) ? AnyShapeStyle(Color.primary) : AnyShapeStyle(TintShapeStyle()) }
     @ViewBuilder private var control: some View {
         let selection = selection
         // Segments keep one text size at every Dynamic Type setting.
@@ -877,7 +879,7 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
                     LabeledRow(title: label, hidesTitle: !isInList, control: Button { isOpen = true } label: {
                         HStack(spacing: 4) {
                             current(children).modifyItems { [anchor] in FloatingTitleItem($0, id: $1, env: $2, anchor: anchor) }.foregroundStyle(menuColor)
-                            Image(systemName: "chevron.up.chevron.down").fontWeight(usesGlass ? .medium : nil).imageScale(.small).foregroundStyle(menuColor).accessibilityHidden(true)
+                            Image(systemName: "chevron.up.chevron.down").fontWeight(usesGlass ? .medium : nil).imageScale(.small).foregroundStyle(isOnGlass ? AnyShapeStyle(TintShapeStyle()) : menuColor).glassBlend(isEnabled: isOnGlass).accessibilityHidden(true)
                         }
                         // With very large text the control sets the height of its row.
                         .padding(.vertical, isInList ? (typeSize.isAccessibilitySize ? usesGlass ? 7 : 14 : 0) : standsBare ? 7 : 0).padding(.horizontal, standsBare ? 12 : 0)

@@ -12,7 +12,7 @@ open class AVSpeechSynthesizer: NSObject, @unchecked Sendable {
   open private(set) var isPaused = false
   deinit { quiet() }
   open func speak(_ u: AVSpeechUtterance) { queue.append(u); if !isSpeaking { isSpeaking = true; begin() } }
-  public typealias BufferCallback = @Sendable (AVAudioBuffer) -> Void
+  public typealias BufferCallback = (AVAudioBuffer) -> Void
   /// An empty buffer comes last.
   open func write(_ u: AVSpeechUtterance, toBufferCallback callback: @escaping BufferCallback) {
     DispatchQueue.global().async {

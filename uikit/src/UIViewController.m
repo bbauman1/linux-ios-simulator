@@ -250,6 +250,9 @@ BOOL SIMAppearsQuietly;  // while a page only moves from a card into a sheet or 
   NSMutableDictionary *all = [objc_getAssociatedObject(self, @selector(contentScrollViewForEdge:)) mutableCopy] ?: [NSMutableDictionary new];
   for (NSUInteger bit = 1; bit < 16; bit <<= 1) if (e & bit) all[@(bit)] = s;
   objc_setAssociatedObject(self, @selector(contentScrollViewForEdge:), all, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  // The bars follow it from now on.
+  [self.navigationController.viewIfLoaded setNeedsLayout];
+  [self.tabBarController.viewIfLoaded setNeedsLayout];
 }
 - (UIScrollView *)contentScrollViewForEdge:(NSDirectionalRectEdge)e {
   NSDictionary *all = objc_getAssociatedObject(self, @selector(contentScrollViewForEdge:));

@@ -4101,7 +4101,7 @@ static void only_what_changed() {
     SrTextLayout *line = sr_text_layout_create(text, nullptr);
     uint32_t seed = 11;
     auto any = [&](double from, double to) { seed = seed * 1664525 + 1013904223; return from + (to - from) * (seed >> 8) / 16777216.; };
-    constexpr int kinds = 13;
+    constexpr int kinds = 14;
     auto draw = [&](SrContext *c, const std::vector<Thing> &things, int which) {
         sr_context_set_fill_color(c, white);
         sr_context_fill_rect(c, sr_rect(0, 0, w / 2., h / 2.));
@@ -4142,6 +4142,14 @@ static void only_what_changed() {
                 const SrColor colors[] = {sr_rgba(1, t.tone, 0, 1), sr_rgba(0, 0, 1, .2)};
                 sr_context_translate(c, t.x, t.y); sr_context_rotate(c, t.tone); sr_context_clip_rect(c, sr_rect(0, 0, t.w, t.h));
                 sr_context_draw_gradient(c, SR_GRADIENT_LINEAR, colors, nullptr, 2, {0, 0}, 0, {t.w, t.h}, 0, 3);
+                break;
+            }
+            case 13: {  // a shader effect with the same numbers, or others
+                const float amount = (float)t.tone;
+                const SrShaderArgument a = {SR_SHADER_FLOATS, &amount, 1};
+                SrShader *s = sr_shader_create(EFFECTS, "swapped", &a, 1);
+                sr_context_begin_shader_layer(c, s, SR_SHADER_COLOR, r, {0, 0}); two(); sr_context_end_layer(c);
+                sr_release(s);
                 break;
             }
             }
@@ -4456,6 +4464,84 @@ static void turned_glass_layers() {
     CHECK(std::abs(p.at(330, 300)[2] - p.at(390, 300)[2]) > 40);
     CHECK(std::abs(p.at(135, 300)[1] - p.at(135, 10)[1]) < 30);
     sr_release(root);
+}
+
+// The same with layers.
+static void masked_glass_layers() {
+    Pixels shown[2];
+    for (const bool masked : {false, true}) {
+        SrLayer *root = box(sr_rect(0, 0, 240, 100), {1, 1, 1, 1});
+        for (int i = 0; i < 12; i++) box(sr_rect(i * 20, 0, 20, 100), {i % 2 * 1.0, i % 3 / 2.0, i % 5 / 4.0, 1}, root);
+        SrLayer *group = box(sr_rect(0, 0, 240, 100), {0, 0, 0, 0}, root);
+        glass(sr_rect(20, 20, 200, 60), 30, SR_GLASS_CLEAR, group);
+        if (masked) {
+            SrLayer *mask = box(sr_rect(0, 0, 240, 100), {0, 0, 0, 0});
+            box(sr_rect(0, 0, 160, 100), {0, 0, 0, 1}, mask);
+            sr_layer_set_mask(group, mask);
+            sr_release(mask);
+        }
+        shown[masked] = render(root, 240, 100, 3);
+        sr_release(root);
+    }
+    int off = 0;
+    for (int y = 0; y < 300; y++) for (int x = 0; x < 480; x++) off += std::abs(shown[0].at(x, y)[1] - shown[1].at(x, y)[1]) > 2;
+    if (off) printf("masked layer of glass: %d values differ\n", off);
+    CHECK(off == 0);
+}
+
+// Blurred things in layers in layers, as of a live wallpaper: drawn in strips at once, and the same as one after the other.
+static void blurs_in_layers() {
+    constexpr int W = 600, H = 900;
+    std::vector<uint8_t> pixels[2];
+    const double warm[20] = {1.05, 0, 0, 0, 0, 0, .9, 0, 0, 0, 0, 0, .8, 0, .05, 0, 0, 0, 1, 0};
+    for (int at_once = 0; at_once < 2; at_once++) {
+        pixels[at_once].assign(W * H * 4, 0);
+        SrContext *c = at_once ? sr_context_create_frame_on(pixels[1].data(), W, H, W * 4, 3) : sr_context_create_bitmap_on(pixels[0].data(), W, H, W * 4, SR_PIXELS_RGBA, 3);
+        const auto stripes = [&](double shift) { for (int i = 0; i < 10; i++) sr_context_set_fill_color(c, sr_rgba(i % 2, i % 3 / 2.0, i % 5 / 4.0, 1)), sr_context_fill_rect(c, sr_rect(0, i * 30 + shift, 200, 30)); };
+        sr_context_begin_filter_layer(c, 0, warm);
+        stripes(0);
+        sr_context_begin_layer(c);  // with a mask
+        sr_context_begin_filter_layer(c, 20, nullptr);
+        stripes(15);
+        sr_context_end_layer(c);
+        sr_context_save(c);
+        sr_context_set_blend_mode(c, SR_BLEND_DESTINATION_IN);
+        sr_context_begin_layer(c);
+        sr_context_set_fill_color(c, sr_rgba(0, 0, 0, .7));
+        sr_context_fill_rect(c, sr_rect(0, 100, 200, 120));
+        sr_context_end_layer(c);
+        sr_context_restore(c);
+        sr_context_end_layer(c);
+        sr_context_begin_filter_layer(c, 4, nullptr);
+        sr_context_set_fill_color(c, sr_rgba(1, 1, 1, .8));
+        sr_context_fill_rect(c, sr_rect(60, 200, 50, 50));
+        sr_context_end_layer(c);
+        sr_context_end_layer(c);
+        sr_context_flush(c);
+        sr_release(c);
+    }
+    int off = 0, most = 0;
+    for (size_t i = 0; i < pixels[0].size(); i++) { const int by = std::abs(pixels[0][i] - pixels[1][i]); off += by > 4, most = std::max(most, by); }
+    if (off) printf("blurs in layers: %d values differ, by up to %d\n", off, most);
+    CHECK(off == 0);
+}
+
+// The same file again and again, as when a view loads its photo whenever it is worked out.
+static void same_file() {
+    std::vector<uint8_t> noise(200 * 100 * 4);
+    uint32_t seed = 1;
+    for (size_t i = 0; i < noise.size(); i++) noise[i] = i % 4 == 3 ? 255 : (uint8_t)((seed = seed * 1664525 + 1013904223) >> 24);
+    SrImage *image = sr_image_create_rgba(noise.data(), 200, 100, 800, false, 1);
+    std::string png;
+    CHECK(sr_image_encode(image, -1, [](void *u, const void *d, size_t n) { ((std::string *)u)->assign((const char *)d, n); }, &png));
+    for (int i = 0; i < 4; i++) {
+        SrImage *back = sr_image_create_encoded(png.data(), png.size(), 1 + i);
+        CHECK(back && read(back).v == noise);
+        NEAR(sr_image_size(back).width, 200.0 / (1 + i), 1e-9);
+        sr_release(back);
+        if (i == 2) noise[400] ^= 255, sr_release(image), image = sr_image_create_rgba(noise.data(), 200, 100, 800, false, 1), sr_image_encode(image, -1, [](void *u, const void *d, size_t n) { ((std::string *)u)->assign((const char *)d, n); }, &png);
+    }
+    sr_release(image);
 }
 
 // Glass and materials in a masked layer see the page below it, and fade with the mask.
@@ -5745,6 +5831,9 @@ int main() {
     glass_outline();
     turned_glass_layers();
     masked_glass();
+    masked_glass_layers();
+    blurs_in_layers();
+    same_file();
     glass_on_glass();
     scattered_glass();
     glass_past_the_screen();
