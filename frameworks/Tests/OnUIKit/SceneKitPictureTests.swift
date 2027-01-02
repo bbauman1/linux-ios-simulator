@@ -45,6 +45,15 @@ import UIKit
     let omni = lit(.physicallyBased, 0.5, .omni).draw(); for (x, v) in [(0, 186), (10, 196), (20, 205), (30, 215)] { close(omni(x, 50), [v, v, v], "a physical light nearby, at \(x)") }
     let far = lit(.physicallyBased, 0.5, .directional).draw(); for (x, v) in [(0, 129), (10, 131), (20, 137), (30, 160)] { close(far(x, 50), [v, v, v], "a physical light from afar, at \(x)") }
     do { let s = Stage(); s.add(plane()) { $0.lightingModel = .lambert }; s.light(.directional).temperature = 3000; close(middle(s), [255, 187, 109], "warm light") }
+    // A scene without lights shows plain colors; ambient light comes on top, once. Any other light, even a dark one, ends that.
+    for model in [SCNMaterial.LightingModel.blinn, .phong, .lambert] {
+      let make = { (m: SCNMaterial) in m.lightingModel = model; m.diffuse.contents = UIColor(red: 0.8, green: 0.4, blue: 0.2, alpha: 1) }
+      do { let s = Stage(); s.add(plane(), 0, 0, make); close(middle(s), [204, 102, 51], "no lights, \(model.rawValue)") }
+      do { let s = Stage(); s.add(plane(), 0, 0, make); _ = s.light(.ambient, 300); close(middle(s), [229, 115, 58], "only ambient light, \(model.rawValue)") }
+      do { let s = Stage(); s.add(plane(), 0, 0, make); _ = s.light(.directional, 0); close(middle(s), [0, 0, 0], "a light of 0, \(model.rawValue)") }
+      do { let s = Stage(); s.add(plane()) { make($0); $0.emission.contents = gray(0.2); $0.multiply.contents = gray(0.5) }; close(middle(s), [103, 53, 32], "with emission and multiply, \(model.rawValue)") }
+    }
+    do { let s = Stage(); s.add(plane()) { $0.lightingModel = .physicallyBased }; close(middle(s), [0, 0, 0], "a physical surface without lights stays dark") }
     do { let s = Stage(); s.add(plane()) { $0.lightingModel = .physicallyBased }; s.scene.lightingEnvironment.contents = gray(0.5); close(middle(s), [0, 0, 0], "one color around gives no light") }
     do {
       let s = Stage(); s.renderer.autoenablesDefaultLighting = true; s.add(SCNSphere(radius: 4)) { $0.lightingModel = .physicallyBased }; let p = s.draw()
