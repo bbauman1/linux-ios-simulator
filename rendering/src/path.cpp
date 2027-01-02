@@ -67,6 +67,7 @@ Corner circular_corner() {
 SkPath for_filling(const SkPath &p) {
     if (!(p.getSegmentMasks() & (SkPath::kConic_SegmentMask | SkPath::kCubic_SegmentMask))) return p;
     SkPathBuilder b(p.getFillType());
+    b.incReserve(p.countPoints() * 4, p.countVerbs() * 4, 0);
     auto cubic = [&](SkPoint p0, SkPoint p1, SkPoint p2, SkPoint p3) {
         for (int left = 4; left > 1; left--) {  // cut off the first 1/left of what remains
             const float t = 1.0f / left;

@@ -224,11 +224,11 @@ final class KeptGlass {
     /// How much shows of what is drawn on glass while it fades. It has no layer for that, because the glass has to stay in sight.
     private var strength = 1.0
     /// Draws something in a system color so that the glass below changes it.
-    private func onGlass(_ paint: Paint?, _ area: CGRect, _ context: OpaquePointer, _ content: () -> Void) {
+    private func onGlass(_ paint: Paint?, _ area: @autoclosure () -> CGRect, _ context: OpaquePointer, _ content: () -> Void) {
         guard let dark = ground, paint?.followsGlass == true else { return content() }
         sr_context_save(context)
         // The blend takes a layer as large as the clip.
-        sr_context_clip_rect(context, SrRect(area))
+        sr_context_clip_rect(context, SrRect(area()))
         let isLabel = paint?.isGlassLabel == true
         sr_context_set_blend_mode(context, isLabel ? (dark ? SR_BLEND_GLASS_SECOND_DARK : SR_BLEND_GLASS_SECOND_LIGHT) : dark ? SR_BLEND_GLASS_TINT_DARK : SR_BLEND_GLASS_TINT_LIGHT)
         sr_context_begin_layer(context)
