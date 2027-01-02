@@ -191,6 +191,8 @@ final class Memory { var bytes: [CChar] = [], at = 0, closed = false }
     free(text)
     check(access(folder, F_OK) == 0, "access")
     try? FileManager.default.removeItem(atPath: folder)
+    let hints = addrinfo(ai_flags: 0, ai_family: AF_INET, ai_socktype: 1, ai_protocol: 0, ai_addrlen: 0, ai_canonname: nil, ai_addr: nil, ai_next: nil)
+    check(hints.ai_family == AF_INET && hints.ai_socktype == 1 && hints.ai_addr == nil, "addrinfo in Apple's order")
 #endif
     // What a process used, and when it started
     var used_ = rusage(); same(getrusage(RUSAGE_SELF, &used_), 0, "getrusage"); check(used_.ru_maxrss > 0, "memory"); same(getrusage(RUSAGE_CHILDREN, &used_), 0, "its children")

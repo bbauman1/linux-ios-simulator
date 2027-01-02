@@ -4174,6 +4174,102 @@ static void glass_outline() {
     sr_release(cache), sr_release(capsule);
 }
 
+// A layer of glass that is turned by a quarter looks like one that was made so, and a tilted one bends the page as well.
+static void turned_glass_layers() {
+    const auto page = [] {
+        SrLayer *root = box(sr_rect(0, 0, 240, 200), {1, 1, 1, 1});
+        for (int i = 0; i < 12; i++) box(sr_rect(i * 20, 0, 20, 200), {i % 2 * 1.0, i % 3 / 2.0, i % 5 / 4.0, 1}, root);
+        return root;
+    };
+    for (const bool group : {false, true}) {
+        SrLayer *roots[] = {page(), page()};
+        for (int turned = 0; turned < 2; turned++) {
+            SrLayer *parent = roots[turned];
+            if (group) parent = box(sr_rect(0, 0, 240, 200), none, parent), sr_layer_set_number(parent, SR_GLASS_SPACING, 10);
+            SrLayer *g = glass(turned ? sr_rect(50, 80, 140, 40) : sr_rect(100, 30, 40, 140), 20, SR_GLASS_CLEAR, parent);
+            const double quarter[16] = {0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+            if (turned) sr_layer_set(g, SR_TRANSFORM, quarter, 16);
+        }
+        Pixels a = render(roots[0], 240, 200, 3), b = render(roots[1], 240, 200, 3);
+        int far = 0, bent = 0;
+        for (int y = 0; y < 600; y += 2) for (int x = 0; x < 720; x += 2) far += std::abs(a.at(x, y)[1] - b.at(x, y)[1]) > 32;
+        for (int x = 300; x < 420; x++) bent += std::abs(b.at(x, 300)[1] - b.at(x, 10)[1]) > 60;
+        if (far >= 100 || bent <= 5) printf("turned layer of glass: %d values far off, %d bent\n", far, bent);
+        CHECK(far < 100 && bent > 5);
+        sr_release(roots[0]), sr_release(roots[1]);
+    }
+    SrLayer *root = page(), *g = glass(sr_rect(40, 40, 160, 120), 20, SR_GLASS_CLEAR, root);
+    const double c = std::cos(0.8), s = std::sin(0.8), tilt[16] = {c, 0, -s, s / 500, 0, 1, 0, 0, s, 0, c, -c / 500, 0, 0, 0, 1};
+    sr_layer_set(g, SR_TRANSFORM, tilt, 16);
+    Pixels p = render(root, 240, 200, 3);
+    // The stripes can be told apart in its middle, and nothing is left where it was before it was tilted.
+    CHECK(std::abs(p.at(330, 300)[2] - p.at(390, 300)[2]) > 40);
+    CHECK(std::abs(p.at(135, 300)[1] - p.at(135, 10)[1]) < 30);
+    sr_release(root);
+}
+
+// Glass and materials in a masked layer see the page below it, and fade with the mask.
+static void masked_glass() {
+    enum { PAGE, PLAIN, MASKED };
+    for (const bool material : {false, true}) {
+        std::vector<uint8_t> pixels[3];
+        for (int what = PAGE; what <= MASKED; what++) {
+            pixels[what].resize(720 * 300 * 4);
+            SrContext *c = sr_context_create_bitmap_on(pixels[what].data(), 720, 300, 720 * 4, SR_PIXELS_RGBA, 3);
+            for (int i = 0; i < 12; i++) sr_context_set_fill_color(c, sr_rgba(i % 2, i % 3 / 2.0, i % 5 / 4.0, 1)), sr_context_fill_rect(c, sr_rect(i * 20, 0, 20, 100));
+            if (what == MASKED) sr_context_begin_layer(c);
+            const SrGlassShape shape = {sr_rect(20, 20, 200, 60), 30};
+            const SrGlassStyle style = {SR_GLASS_CLEAR, false, {0, 0, 0, 0}, 0, SR_GLASS_WITH_LIGHT, 0};
+            if (what != PAGE && material) {
+                const SrMaterial thin = sr_material_system(SR_MATERIAL_ULTRA_THIN, false);
+                SrPath *path = sr_path_create();
+                sr_path_add_rect(path, shape.rect);
+                sr_context_fill_material(c, path, false, &thin, 1);
+                sr_release(path);
+            } else if (what != PAGE) {
+                sr_context_fill_glass(c, &shape, 1, &style, 1, nullptr);
+            }
+            if (what == MASKED) {
+                sr_context_set_blend_mode(c, SR_BLEND_DESTINATION_IN);
+                sr_context_begin_layer(c);
+                sr_context_set_fill_color(c, sr_rgba(0, 0, 0, 1)), sr_context_fill_rect(c, sr_rect(0, 0, 100, 100));
+                sr_context_set_fill_color(c, sr_rgba(0, 0, 0, 0.5)), sr_context_fill_rect(c, sr_rect(100, 0, 60, 100));
+                sr_context_end_layer(c);
+                sr_context_end_layer(c);
+            }
+            sr_release(c);
+        }
+        int off = 0, changed = 0;
+        for (int y = 0; y < 300; y++) for (int x = 0; x < 720; x++) for (int k = 0; k < 3; k++) {
+            const size_t i = (size_t)(y * 720 + x) * 4 + k;
+            const double part = x < 300 ? 1 : x < 480 ? 0.5 : 0;
+            off += std::abs(pixels[MASKED][i] - (pixels[PLAIN][i] * part + pixels[PAGE][i] * (1 - part))) > 2;
+            changed += std::abs(pixels[PLAIN][i] - pixels[PAGE][i]) > 20;
+        }
+        if (off) printf("masked %s: %d values differ\n", material ? "material" : "glass", off);
+        CHECK(off == 0 && changed > 1000);
+    }
+}
+
+// A small piece that lies on a larger one of its group, near its rim, doesn't dent the rim. The bar of iOS 27 that shrinks
+// keeps its search button there.
+static void glass_on_glass() {
+    const SrGlassShape pieces[] = {{sr_rect(20, 20, 300, 62), 31}, {sr_rect(265, 27, 48, 48), 24}};
+    std::vector<uint8_t> pixels[2];
+    for (int both = 0; both < 2; both++) {
+        pixels[both].resize(1020 * 300 * 4);
+        SrContext *c = sr_context_create_bitmap_on(pixels[both].data(), 1020, 300, 1020 * 4, SR_PIXELS_RGBA, 3);
+        sr_context_set_fill_color(c, sr_rgba(0, 0, 0, 1)), sr_context_fill_rect(c, sr_rect(0, 0, 340, 100));
+        const SrGlassStyle style = {SR_GLASS_REGULAR, true, {0, 0, 0, 0}, 8, SR_GLASS_WITH_LIGHT, 0};
+        sr_context_fill_glass(c, pieces, 1 + both, &style, 1, nullptr);
+        sr_release(c);
+    }
+    int most = 0;
+    for (size_t i = 0; i < pixels[0].size(); i++) most = std::max(most, std::abs(pixels[0][i] - pixels[1][i]));
+    if (most > 8) printf("glass on glass: up to %d levels from the larger piece alone\n", most);
+    CHECK(most <= 8);
+}
+
 // Pieces of one group at the ends of a screen look as they do alone.
 static void scattered_glass() {
     const int w = 1200, h = 900;
@@ -4894,8 +4990,29 @@ static void mesh() {
     const std::vector<float> across = {0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1}, half(16, .5f), oklab = {0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 1};
     auto a = draw(2, 0, 1, 0, across, clear, false);
     bool right = true;
-    for (int y = 0; y < 101; y++) for (int x = 0; x < 101; x++) for (int c = 0; c < 4; c++) right &= std::abs(a[(size_t)(y * 101 + x) * 4 + (size_t)c] - (c == 3 ? 255 : (x + .5) / 101 * 255)) < 1.1;
+    for (int y = 0; y < 101; y++) for (int x = 0; x < 101; x++) for (int c = 0; c < 4; c++) right &= std::abs(a[(size_t)(y * 101 + x) * 4 + (size_t)c] - (c == 3 ? 255 : (3 - (x + .5) / 50.5) * std::pow((x + .5) / 101, 2) * 255)) < 1.6;
     CHECK(right);
+    {
+        // Two columns of a blue that gets thinner and then turns to white. These are how much of the blue is left on white, measured on an iPhone.
+        const float rows[7][4] = {{.0667f, .1882f, .6078f, 1}, {.0333f, .0941f, .3039f, .5f}, {.01674f, .04723f, .15254f, .25096f}, {1, 1, 1, 1}, {1, 1, 1, 1}, {1, 1, 1, 1}, {1, 1, 1, 1}};
+        std::vector<float> points, colors;
+        for (int i = 0; i < 14; i++) {
+            const float px = (float)(i % 2), py = (float)(i / 2) / 6;
+            for (float v : {px, py, px - 1 / 3.f, py, px, py - 1 / 18.f, px + 1 / 3.f, py, px, py + 1 / 18.f}) points.push_back(v);
+            colors.insert(colors.end(), rows[i / 2], rows[i / 2] + 4);
+        }
+        std::vector<uint8_t> pixels(2 * 600 * 4);
+        SrImage *image = sr_image_create_mesh(2, 7, points.data(), colors.data(), clear, true, false, 2, 600);
+        CHECK(image && sr_image_read_rgba(image, pixels.data(), 8, true));
+        sr_release(image);
+        const struct { double at, left; } seen[] = {{.126, .987}, {.377, .876}, {.628, .71}, {.879, .556}, {1.13, .453}, {1.381, .368}, {1.632, .295}, {1.883, .258}, {2.134, .239}, {2.385, .166}, {2.636, .077}, {2.887, .007}};
+        for (auto s : seen) {
+            const uint8_t *p = &pixels[(size_t)(s.at * 100) * 8];
+            const double left = (p[3] - p[0]) / 255. / (1 - .0667);
+            if (std::fabs(left - s.left) > .015) printf("mesh at %.3f: %.3f, not %.3f\n", s.at, left, s.left);
+            CHECK(std::fabs(left - s.left) <= .015);
+        }
+    }
     a = draw(2, .3, .7, 0, half, clear, false);
     CHECK(a[(10 * 101 + 10) * 4 + 3] == 0 && a[(50 * 101 + 50) * 4] == 128 && a[(50 * 101 + 50) * 4 + 3] == 128);
     a = draw(2, .3, .7, 0, half, blue, false);
@@ -5270,6 +5387,9 @@ int main() {
     reading_in_round_clips();
     holes_by_rule();
     glass_outline();
+    turned_glass_layers();
+    masked_glass();
+    glass_on_glass();
     scattered_glass();
     glass_past_the_screen();
     carried_on();
