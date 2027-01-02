@@ -127,6 +127,14 @@
    "title": "Run a large messaging app in Swift and Objective-C unedited",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_[Project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95STegUK63A1L2vCjuEvWKA)_\n\nWhat a large open source messaging app, written in Swift and Objective-C, needed to build unedited and open on Linux. It was run with the network cut off, up to the page that asks for a phone number.\n\nIn UIKit, for every app:\n\n- Points, sizes and rectangles arrive whole when an app observes a view's `bounds`, `center`, `contentOffset` or `transform`. GNUstep's observing garbled them.\n- Delegates that an app hides by overriding the `delegate` getter are still asked.\n- Sheets know their width while their heights are worked out, and settle on the right height after opening.\n- A scroll offset that is no longer possible is put right when the size changes.\n- Pictures in a catalog with one language direction are found, and mirrored for the other.\n- The app's language is found by its parts, so `en-US` finds `en`.\n- Windows made for a scene don't go through `init(frame:)`. A text field's first subview has Apple's name. Style fonts at the standard size can be scaled.\n\nIn the compiler's overlay and the build tool:\n\n- C headers of packages see `TARGET_OS_IOS` and the others before any header is read, as with Apple's Clang.\n- C functions with `__nonnull` in Apple's style take optional pointers in Swift, as they do there.\n- `CoreFoundation.h` and `Foundation.h` can be read as Clang modules in either order. The missing `NS_AVAILABLE_IOS` names are there.\n- Foundation: `NSURL`'s parts are optional, `NSData(bytes:length:)` takes an optional pointer, `NSUUID` takes and gives bytes as `UInt8`, `Scanner.scanHexInt64`, `NSDecimalNumber(value:)` for every integer, `NSData` is `DataProtocol`, `fseeko` and `ftello` with Apple's `off_t`.\n- `CGFloat` no longer has an `abs` that hides the free function.\n- `CNContactsUserDefaults` for Objective-C, and more font traits.\n- simbuild: Objective-C package targets with resources get `SWIFTPM_MODULE_BUNDLE`. A script phase that calls Mac-only tools through one of the project's own script files is recognized. Objective-C libraries that only have headers get a stand-in that does nothing, and projects can bring their own libraries with `SIM_LIBRARIES`.\n- Linking keeps each library once, which large apps need.\n- Spatial is built before SwiftUI, because 3D charts need it. Without that, a fresh machine couldn't build the part for Objective-C apps.\n\nCalls and payments of that app can't work, because their libraries are only given out compiled for Apple's systems.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sXAkq4uJ9ZD1UMv7d",
    "since": 1798859493.725924
+  },
+  {
+   "pr": 1000281,
+   "branch": "frameworks/system-modules",
+   "sha": "ab9453ea531f53223e02c186db03760d149cd679",
+   "title": "Mach statistics, tools for Siri, one-time share links, Vapor inside apps",
+   "body": "More of Apple's system frameworks, found by building open source projects that use them.\n\n- **Darwin**: statistics of the processors together and one by one, of the app's threads, and `vm_allocate`/`vm_deallocate`. The network's first connection goes by a phone's name for Wi-Fi, `en0`, in `getifaddrs`, `if_nametoindex` and `NWPath`, so apps that show their own address find it.\n- **App Intents**: tools for Siri in iOS 27 (`@AppIntent(.tool)`, `@AppEntity(.generable)`, both also with a schema), and parameters that are called `title`.\n- **CloudKit**: one-time links for shares, participant identifiers.\n- **Core ML and Vision**: pictures as feature values by their constraint, `NLModel(mlModel:)`. Requests on turned photos of 20 megapixels take 0.06 to 0.2 seconds instead of up to 30.\n- **Foundation Models**: pictures from Core Image and pixel buffers in prompts.\n- `NSUserActivity` can be dragged and dropped; camera limits of maps by their Swift names; 11 types that are option sets at Apple are now.\n- **simbuild**: Vapor and its packages build inside an app; imports inside `#if` get the modules they need; older versions of The Composable Architecture build.",
+   "since": 1798860040.4446266
   }
  ],
  "refused": {
@@ -153,8 +161,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798860032.9502342,
-  "beat": 1798860032.9502342
+  "since": 1798860042.142199,
+  "beat": 1798860042.1421993
  },
  "limit": 8,
  "runs": [
@@ -444,7 +452,7 @@
   1000268,
   1000258
  ],
- "last": 1000280,
+ "last": 1000281,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
