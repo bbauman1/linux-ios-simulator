@@ -75,14 +75,6 @@
    "on": "54d93cd518038b251c1715696b287d4799dda61d"
   },
   {
-   "pr": 1000357,
-   "branch": "telegram/signal-after",
-   "sha": "774595a0ee24db128c45f2650583de6d95d42f51",
-   "title": "Proxies and connections for apps with Objective-C",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_[Project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95STegUK63A1L2vCjuEvWKA)_\n\nFaults that appeared when the work for large messaging apps (PR 738) met other changes on main. All of them concern apps that mix Swift and Objective-C.\n\n- Names that our Foundation or Darwin already has are no longer declared twice there: the proxy and host functions of CFNetwork, and `timingsafe_bcmp`.\n- Handlers of `NetworkListener.run` and `certificateValidator` may belong to an actor, as on iOS.\n- The build tool: Objective-C files find modules that only the Swift files of their target or of its dependencies import. The header that Swift writes names those. With a test.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sXAkq4uJ9ZD1UMv7d",
-   "since": 1798877052.0996134
-  },
-  {
    "pr": 1000358,
    "branch": "uikit/core",
    "sha": "9d7f132fe1cc6e8f6414123f50d088381849d1ac",
@@ -128,28 +120,17 @@
   "1000222": "it conflicts with main in compiler/overlay/UIKit/UIKit.swift, swiftui/Sources/SwiftUI/Style/Color.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift, uikit/tests/main.m, xcode-build/Sources/SimBuildCore/Planner.swift, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again",
   "1000223": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Controls.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again",
   "1000224": "it conflicts with main in compiler/overlay/Foundation/AppleNames.h, compiler/overlay/build-frameworks.py, compiler/overlay/make-foundation-headers.py, compiler/overlay/objc/DeviceCheck.h, compiler/tests/objc_frameworks.m, compiler/tests/swift.sh, frameworks/Sources/DeviceCheck/DeviceCheck.swift, objc-frameworks/include/Security/Security.h. Merge origin/main into your branch, commit, and run this again",
-  "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again"
+  "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again",
+  "1000357": "setup or the test apps fail on your branch together with main at 966fc55. If main alone fails too, tell the thread that owns the part. The end of the output:\njects: ok\nobjc-calls: all passed\nobjc: passed\nold-launch: passed\nown-init: passed\n2027-01-02 08:45:50.415 test[4527:4527] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'test.Page' for executable '/tmp/tmp.34DP1x2wHd/test'\nown-properties: all checks passed\nold style: all passed\npdf: all passed\npages: all passed\nphysics: all passed\n2027-01-02 08:46:01.057 test[4944:4944] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'test.Page' for executable '/tmp/tmp.MpPiMBZ4Ay/test'\n2027-01-02 08:46:01.664 test[4966:4966] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'test.Table' for executable '/tmp/tmp.fanILjoAVI/test'\n2027-01-02 08:46:02.093 test[4944:4944] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'PhotosUI.PHPickerViewController' for executable '/tmp/tmp.MpPiMBZ4Ay/test'\nplaceholders: all passed\nphotos: all passed\npreviews compile\npage-in-bar: all passed\nprivates: ok\nrecognizers: all passed\n2027-01-02 08:46:10.167 test[5248:5248] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'VisionKit.DataScannerViewController' for executable '/tmp/tmp.HIA4I1nh6i/test'\n2027-01-02 08:46:11.223 test[5445:5445] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'test.ListPage' for executable '/tmp/tmp.uW3pAKn4iU/test'\nsceneless: all passed\n\nscenedelegate: passed\nsetters: passed\nservices: all passed\nshared-names: all passed\nFAILED: a code\nFAILED: found once: 0\nstatus-bar: all passed\nshortcuts: all passed\nstorage: all passed\n2027-01-02 08:46:28.881 test[5954:5954] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'test.Screen' for executable '/tmp/tmp.4naY3vpIdL/test'\nswift6: passed\nswift4 ok\ntabsfind: all passed\ntext-names: all passed\n2027-01-02 08:46:36.541 test[6191:6191] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'test.Page' for executable '/tmp/tmp.VFizhuA6eE/test'\ntextitems: all passed\ntextdrag: all passed\ntextkit2: all passed\ntimers: passed\n2027-01-02 08:46:41.600 test[6312:6312] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'test.Page' for executable '/tmp/tmp.HGGlIV0CQ4/test'\ntitles: all passed\nFAILED: found again\nscanner: 3 FAILED\nFAILED scanner.swift, exit 1\n2027-01-02 08:46:43.155 test[6371:6371] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'test.Page' for executable '/tmp/tmp.CqpiYmZX6d/test'\ntraits: all passed\ntype-named-uikit: OK\ntwowindows: all passed\nversions: all passed\npassed\ntapsim: changes of NSObject.nothing can't be watched with addObserver on Linux. The observer won't be called.\n2027-01-02 08:46:50.019 test[6561:6561] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'test.Page' for executable '/tmp/tmp.5BFPLgugzb/test'\nwatching: all passed\nweak: all passed\nweak overrides: all passed\nAgain: camera\nFAILED: the older delegate method\ncamera: 1 FAILED\nFAILED camera.swift, exit 1\nAgain: scanner\n2027-01-02 08:47:20.496 test[8003:8003] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'VisionKit.DataScannerViewController' for executable '/tmp/tmp.ZQADFvIvNZ/test'\nscanner: all passed"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798879648.8817816,
-  "beat": 1798879648.8817818
+  "since": 1798879653.6978695,
+  "beat": 1798879653.6978698
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "f2878d47",
-   "kind": "check",
-   "prs": [
-    1000357
-   ],
-   "shas": [
-    "774595a0ee24db128c45f2650583de6d95d42f51"
-   ],
-   "since": 1798877764.590539,
-   "beat": 1798879635.6341538
-  },
   {
    "by": "b54ea9eb",
    "kind": "check",
