@@ -154,6 +154,14 @@
    "title": "Own views, pickers and tabs in glass bars look as on iOS 27.2, and Metal layers need no device",
    "body": "## What changes\nAll compared with Apple's pictures of the test apps on iOS 27.2.\n\n**Bars**\n- UIKit toolbars and navigation bars: an app's own views have Apple's sizes and distances, share glass with symbols next to them, and system colors in them change as on other glass. A long view at the left may take the title's place.\n- A tab bar with `toolbarColorScheme` shows its selected tab in white or black unless the app has a tint of its own.\n- A segmented picker in a bar at the bottom has its own glass on the bar's glass.\n- A UIKit scroll view under SwiftUI's bars is no longer veiled at the bottom.\n\n**Colors**\n- Borderless buttons with their own tint on glass change with what is below, as at Apple.\n\n**Metal**\n- A `CAMetalLayer` without a device uses the default one, and its picture keeps the layer's scale. Before, a layer that never set `device` drew nothing.\n\n**Test pages**\n- New page `grays-on-materials` in app 14: the system's grays on three materials over six colors.\n- Apple's pictures of `hosted-bars`.\n\n## Checks\nSwiftUI 821 tests, UIKit 1,272 (iOS 27) and 2,988 (iOS 18), Metal layer 9, all passing.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
    "since": 1798882203.1767092
+  },
+  {
+   "pr": 1000378,
+   "branch": "xcode-build/old-xibs",
+   "sha": "6267d1fb23d0c4a2844576f693502628fae7f4cb",
+   "title": "Open Microsoft's Fluent UI demo, and apps with XIB files from before Xcode 5",
+   "body": "Microsoft's Fluent UI demo now builds from its unedited source and opens. Its pages, drawers, sheets, menus, tooltips, alerts and date pickers were looked at on the screen, without a comparison with Apple's simulator.\n\n- Colors and appearances that an app gives a bar itself count more than what it gives all bars with `appearance()`. Before, a blue bar had a black strip above it and dark buttons.\n- `appearance(for:)` with traits, and again when the traits change\n- Rows and headers of tables that say their own size through `sizeThatFits` or `systemLayoutSizeFitting`\n- Buttons color a title from `setTitle` with `setTitleColor`, also with a configuration, as measured on iOS 18.0 and 27.2\n- Transitions inside transitions: the page behind a sheet with a navigation controller is dimmed again\n- Toolbars redraw when they move, and a table without a data source has no rows\n- Pointer regions with an identifier, frame rates of update links, large images of bar items, `setContentScrollView(_:)`\n- Views, images and menu items say at run time that they follow `UIAccessibilityIdentification`\n- Apps in Objective-C alone link the math and Dispatch libraries when they use them\n- `-Wint-conversion` is a warning for Objective-C, as in Xcode\n\nXIB files in the format from before Xcode 5 are read now, too. With that, the iPhone examples of iCarousel, SwipeView and SWRevealViewController build unedited and open, apart from one in Swift 2. Their first screens were looked at, not compared with Apple's simulator.\n\n- `OldXib.swift` turns such an archive into today's format first, which then goes the usual way.\n- Windows in XIBs, also with \"Full Screen at Launch\", and the controllers inside navigation and tab bar controllers. Apps that take their delegate from `NSMainNibFile` need a change that the UIKit track has under way.\n- Plain objects in a XIB get `init`, also when a library gives every class an `initWithCoder:`\n- `objc_getAssociatedObject` answers nil for nil\n- `strndup` and the like in targets with strict C, and `UIBarButtonItemStyleBordered`\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
+   "since": 1798882276.2354147
   }
  ],
  "refused": {
@@ -180,8 +188,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798882262.8758802,
-  "beat": 1798882262.8758802
+  "since": 1798882278.525132,
+  "beat": 1798882278.525132
  },
  "limit": 8,
  "runs": [
@@ -517,7 +525,7 @@
   1000363,
   1000364
  ],
- "last": 1000377,
+ "last": 1000378,
  "pulls": {
   "1000038": 538,
   "1000039": 539,
