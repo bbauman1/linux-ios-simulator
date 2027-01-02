@@ -1,17 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 1000355,
-   "branch": "frameworks/system-modules",
-   "sha": "7e92078192af6f02ce575001c0296b7f8f41b1b4",
-   "title": "Core ML runs real models, an app's own Core Image kernels, and more of Apple's system frameworks",
-   "body": "Core ML runs real models, and more of Apple's system frameworks, found by building open source projects that use them.\n\n- **Core ML**: neural networks and ML Programs (about 170 operations, compressed weights, states, several functions) run on the processor, next to the trees, regressions and pipelines that ran before. YOLO26n takes about 0.08 seconds for a picture. Models learn on the device with `MLUpdateTask`. An app's own layers (`MLCustomLayer`, also those that work only with Metal) and models (`MLCustomModel`) run, and `MLModelStructure` and `MLComputePlan` tell what a model is made of.\n- **Core Image**: an app's own kernels run, written in Metal (`[[stitchable]]` or `extern \"C\"`, from a `.ci.metallib` or the app's library) or in the older kernel language: color, warp, general and blend kernels, samplers, accumulators and processors that work in tiles. They are compiled to code that handles eight pixels at a time. Categories, names, defaults and slider ranges of the filters are those of Apple's simulator.\n- **Vision**: requests with an app's own models. Turned photos of 20 megapixels take 0.06 to 0.2 seconds instead of up to 30.\n- **simbuild**: classes generated for models that learn (`\u2026TrainingInput`); Vapor and its packages build inside an app; imports inside `#if` get the modules they need; older versions of The Composable Architecture build.\n- **UIKit**: pictures that UIKit draws have blue first, as at Apple, so apps that read their bytes get the right colors. An app whose scene manifest lists no configurations gets its window from its storyboard.\n- **Core Media with the Objective-C compiler**: `CMTime` and `CMTimeRange` are C structures, so `@objc` methods can take them.\n- **Darwin**: statistics of the processors together and one by one, of the app's threads, and `vm_allocate`/`vm_deallocate`. The network's first connection goes by a phone's name for Wi-Fi, `en0`.\n- **App Intents**: the tools for Siri of iOS 27 (`@AppIntent(.tool)`, `@AppEntity(.generable)`), both also with a schema.\n- **CloudKit**: one-time links for shares, participant identifiers.\n- **Foundation**: `Progress` says what it does in Apple's words, also for files (\"1.0 MB of 3.0 MB (250 KB/s) \u2014 About 1 minute, 15 seconds remaining\"), and has the names for files. The parts of a `Decimal` were read from the wrong bits.\n- `AXNameFromColor`, the types that `AVURLAsset` plays and the operations that `MLModelStructure` lists are named as on Apple's simulator. `internal import CoreImage.CIFilterBuiltins` next to a plain `import CoreImage` builds.\n- **Foundation Models**: `ImageReference` in tools and answers finds its picture in the session's history. **MetricKit**: `mxSignpost` and `makeLogHandle`.\n- Errors of Contacts, Event Kit, Core ML and Multipeer Connectivity keep their words as an `NSError`; `NSUserActivity` can be dragged and dropped; camera limits of maps by their Swift names; 11 types that are option sets at Apple are now.\n- **RealityKit and SceneKit**: shapes and letters with depth (`MeshResource(extruding:)`, along a line or a list of places, with rounded edges and a material for each side), rounded edges of `SCNShape` and `SCNText`, and RealityKit's light, tones and shadows corrected after a picture of a RealityKit app.\n- Handlers of Apple's Objective-C classes give warnings instead of errors in Swift 6 mode, as at Apple.\n\nTried with unedited apps: an object detector, a background changer, a symbol reader, one that follows a person's joints, one that takes things out of photos, one that learns from its user's pictures, a mirror effect for the camera, three samples with their own Core Image kernels, the photo editor Brightroom the contacts app StevePinyin, the claw machine game ClawKit and the 3D puzzle Push N' Move.",
-   "since": 1798876788.8403785,
-   "ok": "7e92078192af6f02ce575001c0296b7f8f41b1b4",
-   "on": "54d93cd518038b251c1715696b287d4799dda61d",
-   "hurry": false
-  },
-  {
    "pr": 1000356,
    "branch": "metal/games",
    "sha": "7bf27919eca50887d314633811006f9e9e8b30e7",
@@ -178,13 +167,14 @@
   "1000223": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Controls.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again",
   "1000224": "it conflicts with main in compiler/overlay/Foundation/AppleNames.h, compiler/overlay/build-frameworks.py, compiler/overlay/make-foundation-headers.py, compiler/overlay/objc/DeviceCheck.h, compiler/tests/objc_frameworks.m, compiler/tests/swift.sh, frameworks/Sources/DeviceCheck/DeviceCheck.swift, objc-frameworks/include/Security/Security.h. Merge origin/main into your branch, commit, and run this again",
   "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again",
-  "1000354": "it conflicts with main in frameworks/Sources/FoundationAdditions/Decimals.swift, uikit/src/UINavigationController.m. Merge origin/main into your branch, commit, and run this again"
+  "1000354": "it conflicts with main in frameworks/Sources/FoundationAdditions/Decimals.swift, uikit/src/UINavigationController.m. Merge origin/main into your branch, commit, and run this again",
+  "1000355": "it conflicts with main in frameworks/Sources/AppIntents/Entities.swift, frameworks/Sources/AppIntentsMacros/Macros.swift, frameworks/Sources/CoreMotion/Rest.swift, frameworks/Sources/FoundationAdditions/Decimals.swift, frameworks/Sources/NaturalLanguage/Rest.swift, frameworks/Tests/FoundationAdditionsTests.swift, uikit/src/UIApplication.m, xcode-build/Sources/SimBuildCore/MachineLearningModel.swift. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798889420.963483,
-  "beat": 1798889420.963483
+  "since": 1798889422.9415834,
+  "beat": 1798889422.9415834
  },
  "limit": 8,
  "runs": [
@@ -328,18 +318,6 @@
    ],
    "since": 1798889221.6045945,
    "beat": 1798889329.8986096
-  },
-  {
-   "by": "c325ec8a",
-   "kind": "train",
-   "prs": [
-    1000355
-   ],
-   "shas": [
-    "7e92078192af6f02ce575001c0296b7f8f41b1b4"
-   ],
-   "since": 1798889416.9274256,
-   "beat": 1798889416.9274259
   }
  ],
  "failed": [],
@@ -761,7 +739,8 @@
   "xcode-build/achn",
   "xcode-build/more-apps",
   "apps/objc-gaps-3",
-  "compiler/interop"
+  "compiler/interop",
+  "frameworks/system-modules"
  ],
  "behind": [
   [
