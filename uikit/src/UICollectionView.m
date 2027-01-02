@@ -515,6 +515,11 @@ void SIMVeil(UICollectionReusableView *v, BOOL pinned) {
 }
 #pragma mark Prefetching
 - (void)setPrefetchDataSource:(id<UICollectionViewDataSourcePrefetching>)p { _prefetchDataSource = p; [_ahead removeAllObjects]; [self setNeedsLayout]; }
+// A layout that makes its sections one by one only now says that it is a sidebar.
+- (void)simFoundSidebar {
+  if ([self.backgroundColor isEqual:UIColor.systemBackgroundColor]) self.backgroundColor = self.collectionViewLayout.simBackground;
+  [self simColumnChanged];
+}
 // In a column over the page a list has no background of its own.
 - (void)simColumnChanged {
   UIColor *own = self.collectionViewLayout.simBackground ?: UIColor.systemBackgroundColor;
