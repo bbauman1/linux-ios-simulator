@@ -115,7 +115,7 @@ def audiotoolbox():   # C's functions, and a header for them under each of the n
 # compiler/overlay/objc/NAME.h has what such a header can't: structures, sets of choices and delegates, for Swift too. NAME.swift is compiled along.
 OBJC = {'AuthenticationServices', 'Contacts', 'DeviceCheck', 'LocalAuthentication', 'MapKit', 'SafariServices', 'StoreKit', 'CoreLocation', 'CoreSpotlight', 'UserNotifications', 'WebKit'}
 # Of these, Objective-C gets everything that it can express, under the names in objc/NAME.names. share.py says how. objc/NAME.more.h has what comes after the classes.
-SHARED = {'_StoreKit_UIKit': [], 'GameKit': [], 'CoreMotion': [], 'SceneKit': ['SpriteKit', 'CoreImage', 'CoreVideo', 'ModelIO', 'Metal', 'IOSurface'], 'SpriteKit': ['Metal', 'IOSurface'], 'IOSurface': [], 'CoreMedia': ['CoreVideo', 'Metal', 'IOSurface'], 'Metal': ['IOSurface'], 'CoreVideo': ['Metal', 'IOSurface'], 'CoreImage': ['CoreVideo', 'Metal', 'IOSurface'], 'ModelIO': [], 'MetalPerformanceShaders': ['Metal'], '_Metal_UIKit': ['Metal'], 'MetalKit': ['_Metal_UIKit', 'Metal', 'ModelIO']}   # with the ones that each builds on
+SHARED = {'_StoreKit_UIKit': [], 'GameKit': [], 'CoreMotion': [], 'SceneKit': ['SpriteKit', 'CoreImage', 'CoreVideo', 'ModelIO', 'Metal', 'IOSurface'], 'SpriteKit': ['Metal', 'IOSurface'], 'IOSurface': [], 'AVFoundation': ['CoreMedia', 'CoreVideo', 'Metal', 'IOSurface'], 'CoreMedia': ['CoreVideo', 'Metal', 'IOSurface'], 'Metal': ['IOSurface'], 'CoreVideo': ['Metal', 'IOSurface'], 'CoreImage': ['CoreVideo', 'Metal', 'IOSurface'], 'ModelIO': [], 'MetalPerformanceShaders': ['Metal'], '_Metal_UIKit': ['Metal'], 'MetalKit': ['_Metal_UIKit', 'Metal', 'ModelIO']}   # with the ones that each builds on
 # The same for whole families: these classes with all of their children. share.py's opened() prepares them.
 FAMILIES = {'SpriteKit': ['SKNode', 'SKView'], 'SceneKit': ['SCNNode', 'SCNView', 'SCNScene']}
 def shared(n, files=None):
@@ -137,7 +137,7 @@ PARTS = {
 INSIDE = {'_Metal_UIKit': 'Metal', '_StoreKit_UIKit': 'StoreKit'}
 # Modules that objc-frameworks/ has for Objective-C code. A header that Swift reads through another one gets only objc/NAME.h, because the rest are C's forms
 # of what the Swift module has.
-IN_C = {'CoreText', 'ImageIO', 'MobileCoreServices', 'AVFoundation'}
+IN_C = {'CoreText', 'ImageIO', 'MobileCoreServices'}
 # Classes that Objective-C code makes subclasses of. Those lack Swift's table of methods, so each method is found by its Objective-C name
 # or can't be overridden.
 SUBCLASSED = {'CoreImage': 'CIFilter', 'WebKit': 'WKWebView', 'MetalKit': 'MTKView', '_Metal_UIKit': 'CAMetalLayer', 'AudioToolbox': 'AUAudioUnit'}

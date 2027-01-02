@@ -528,7 +528,7 @@ AVAudioPlayerDelegate
  audioPlayerDecodeErrorDidOccur(_:error:) audioPlayerDecodeErrorDidOccur:error:
  audioPlayerDidFinishPlaying(_:successfully:) audioPlayerDidFinishPlaying:successfully:
  audioPlayerEndInterruption(_:) audioPlayerEndInterruption:
- audioPlayerEndInterruption(_:withFlags:) audioPlayerEndInterruption:withFlags:
+ audioPlayerEndInterruption(_:withFlags:) -
  audioPlayerEndInterruption(_:withOptions:) audioPlayerEndInterruption:withOptions:
 AVAudioPlayerNode
  init() init
@@ -585,7 +585,7 @@ AVAudioRecorderDelegate
  audioRecorderDidFinishRecording(_:successfully:) audioRecorderDidFinishRecording:successfully:
  audioRecorderEncodeErrorDidOccur(_:error:) audioRecorderEncodeErrorDidOccur:error:
  audioRecorderEndInterruption(_:) audioRecorderEndInterruption:
- audioRecorderEndInterruption(_:withFlags:) audioRecorderEndInterruption:withFlags:
+ audioRecorderEndInterruption(_:withFlags:) -
  audioRecorderEndInterruption(_:withOptions:) audioRecorderEndInterruption:withOptions:
 AVAudioRoutingArbiter
  begin(category:completionHandler:) beginArbitrationWithCategory:completionHandler:
@@ -985,6 +985,7 @@ AVAuthorizationStatus
  notDetermined AVAuthorizationStatusNotDetermined
  restricted AVAuthorizationStatusRestricted
 AVCaption
+ init(text:timeRange:) -
  init(_:timeRange:) initWithText:timeRange:
 AVCaptionAnimation = AVCaption.Animation
  characterReveal AVCaptionAnimationCharacterReveal
@@ -1204,8 +1205,8 @@ AVCaptureDevice
  currentWhiteBalanceGains AVCaptureWhiteBalanceGainsCurrent
  defaultRectForExposurePoint(ofInterest:) defaultRectForExposurePointOfInterest:
  defaultRectForFocusPoint(ofInterest:) defaultRectForFocusPointOfInterest:
- deviceWhiteBalanceGains(for:)#AVCaptureDevice.WhiteBalanceChromaticityValues deviceWhiteBalanceGainsForChromaticityValues:
- deviceWhiteBalanceGains(for:)#AVCaptureDevice.WhiteBalanceTemperatureAndTintValues deviceWhiteBalanceGainsForTemperatureAndTintValues:
+ deviceWhiteBalanceGains(for:)#WhiteBalanceChromaticityValues deviceWhiteBalanceGainsForChromaticityValues:
+ deviceWhiteBalanceGains(for:)#WhiteBalanceTemperatureAndTintValues deviceWhiteBalanceGainsForTemperatureAndTintValues:
  devices() devices
  devices(for:) devicesWithMediaType:
  extrinsicMatrix(from:to:) extrinsicMatrixFromDevice:toDevice:
@@ -1910,6 +1911,7 @@ AVCoordinatedPlaybackSuspensionReason = AVCoordinatedPlaybackSuspension.Reason
 AVCustomMediaSelectionScheme
  mediaPresentationSettings(for:complementaryToLanguage:settings:) mediaPresentationSettingsForSelector:complementaryToLanguage:settings:
 AVDateRangeMetadataGroup
+ init(items:startDate:endDate:) -
  init(items:start:end:) initWithItems:startDate:endDate:
 AVDelegatingPlaybackCoordinator
  coordinateRateChange(to:options:) coordinateRateChangeToRate:options:
@@ -2106,6 +2108,7 @@ AVFoundation
 AVFragmentMinding
  isAssociatedWithFragmentMinder associatedWithFragmentMinder
 AVFragmentedAsset
+ init(URL:options:) -
  loadTrack(withTrackID:completionHandler:) loadTrackWithTrackID:completionHandler:
  loadTracks(withMediaCharacteristic:completionHandler:) loadTracksWithMediaCharacteristic:completionHandler:
  loadTracks(withMediaType:completionHandler:) loadTracksWithMediaType:completionHandler:
@@ -2117,6 +2120,7 @@ AVFragmentedAssetMinder
  init(asset:mindingInterval:) initWithAsset:mindingInterval:
  removeFragmentedAsset(_:) removeFragmentedAsset:
 AVFragmentedMovie
+ init(URL:options:) -
  loadTrack(withTrackID:completionHandler:) loadTrackWithTrackID:completionHandler:
  loadTracks(withMediaCharacteristic:completionHandler:) loadTracksWithMediaCharacteristic:completionHandler:
  loadTracks(withMediaType:completionHandler:) loadTracksWithMediaType:completionHandler:
@@ -2212,6 +2216,7 @@ AVMIDIPolyPressureEvent
 AVMIDIProgramChangeEvent
  init(channel:programNumber:) initWithChannel:programNumber:
 AVMIDISysexEvent
+ sizeInBytes simSizeInBytes
  init(data:) initWithData:
 AVMediaCharacteristic
  audible AVMediaCharacteristicAudible
@@ -2241,6 +2246,7 @@ AVMediaCharacteristic
  visual AVMediaCharacteristicVisual
  voiceOverTranslation AVMediaCharacteristicVoiceOverTranslation
 AVMediaDataStorage
+ init(URL:options:) -
  init(url:options:) initWithURL:options:
  url() URL
 AVMediaPresentationSelector
@@ -2935,6 +2941,7 @@ AVMetricPlaybackMode
  airPlayVideo AVMetricPlaybackModeAirPlayVideo
  local AVMetricPlaybackModeLocal
 AVMovie
+ init(URL:options:) -
  `is`(compatibleWithFileType:) isCompatibleWithFileType:
  init(data:options:) initWithData:options:
  init(url:options:) initWithURL:options:
@@ -2967,6 +2974,7 @@ AVMusicTrack
 AVMusicTrackLoopCount
  forever AVMusicTrackLoopCountForever
 AVMusicUserEvent
+ sizeInBytes simSizeInBytes
  init(data:) initWithData:
 AVMutableAudioMixInputParameters
  init(track:) audioMixInputParametersWithTrack:
@@ -3005,6 +3013,9 @@ AVMutableCompositionTrack
 AVMutableMediaSelection
  select(_:in:) selectMediaOption:inMediaSelectionGroup:
 AVMutableMovie
+ init(URL:options:) -
+ init(URL:options:error:) -
+ init(settingsFromMovie:options:) -
  addMutableTrack(withMediaType:copySettingsFrom:options:) addMutableTrackWithMediaType:copySettingsFromTrack:options:
  addMutableTracksCopyingSettings(from:options:) addMutableTracksCopyingSettingsFromTracks:options:
  chapterMetadataGroups(bestMatchingPreferredLanguages:) chapterMetadataGroupsBestMatchingPreferredLanguages:
@@ -3432,6 +3443,7 @@ AVSampleBufferGeneratorBatch
  cancel() cancel
  makeDataReady(completionHandler:) makeDataReadyWithCompletionHandler:
 AVSampleBufferRenderSynchronizer
+ sampleBufferReceiver(adding:) -
  addBoundaryTimeObserver(forTimes:queue:using:) addBoundaryTimeObserverForTimes:queue:usingBlock:
  addPeriodicTimeObserver(forInterval:queue:using:) addPeriodicTimeObserverForInterval:queue:usingBlock:
  addRenderer(_:) addRenderer:
@@ -3510,6 +3522,7 @@ AVSpeechSynthesisProviderAudioUnit
  cancelSpeechRequest() cancelSpeechRequest
  synthesizeSpeechRequest(_:) synthesizeSpeechRequest:
 AVSpeechSynthesisProviderRequest
+ init(SSMLRepresentation:voice:) -
  init(ssmlRepresentation:voice:) initWithSSMLRepresentation:voice:
 AVSpeechSynthesisProviderVoice
  init(name:identifier:primaryLanguages:supportedLanguages:) initWithName:identifier:primaryLanguages:supportedLanguages:

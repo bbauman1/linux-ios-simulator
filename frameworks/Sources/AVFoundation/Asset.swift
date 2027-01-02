@@ -364,10 +364,9 @@ open class AVAssetResourceLoader: NSObject, @unchecked Sendable {
   func fetch(_ url: URL) -> URL? {
     guard let delegate else { return nil }
     let request = AVAssetResourceLoadingRequest(URLRequest(url: url)), file = FileManager.default.temporaryDirectory.appendingPathComponent("media-" + UUID().uuidString)
-    var wait = false
+    let wait: Bool, ask = { () -> Bool? in delegate.resourceLoader(self, shouldWaitForLoadingOfRequestedResource: request) }
     // The queue may be the one that asks, such as the main queue
-    if let q = delegateQueue, q !== DispatchQueue.main || !Thread.isMainThread { q.sync { wait = delegate.resourceLoader(self, shouldWaitForLoadingOfRequestedResource: request) } }
-    else { wait = delegate.resourceLoader(self, shouldWaitForLoadingOfRequestedResource: request) }
+    if let q = delegateQueue, q !== DispatchQueue.main || !Thread.isMainThread { wait = q.sync(execute: ask) ?? false } else { wait = ask() ?? false }
     guard wait, request.done.wait(timeout: .now() + 60) == .success, request.failure == nil, let data = request.dataRequest?.data, !data.isEmpty, (try? data.write(to: file)) != nil else { return nil }
     return file
   }

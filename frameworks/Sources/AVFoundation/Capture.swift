@@ -26,7 +26,7 @@ open class AVCaptureDevice: _AVObject, @unchecked Sendable {
   public enum WhiteBalanceMode: Int, Sendable { case locked, autoWhiteBalance, continuousAutoWhiteBalance }
   public final class DiscoverySession: NSObject, @unchecked Sendable {
     public let devices: [AVCaptureDevice]
-    public init(deviceTypes: [DeviceType], mediaType: AVMediaType?, position: Position) {
+    public init(deviceTypes: [AVCaptureDevice.DeviceType], mediaType: AVMediaType?, position: AVCaptureDevice.Position) {
       devices = AVCaptureDevice.all.filter { d in deviceTypes.contains(d.deviceType) && (mediaType.map(d.hasMediaType) ?? true) && (position == .unspecified || d.position == position) }
     }
     public var supportedMultiCamDeviceSets: [Set<AVCaptureDevice>] { [] }

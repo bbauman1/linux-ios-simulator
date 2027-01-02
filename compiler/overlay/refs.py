@@ -73,7 +73,7 @@ def prepare(n, text):
         text = re.sub(r'^  public func hash\(into h: inout Hasher\) \{ h.combine\(mediaType\).*\n', '', text, flags=re.M)
     if n == 'CoreVideo':
         text = re.sub(r'^  public static func == \(a: CVBuffer.*\n  public func hash\(into.*\n', '', text, flags=re.M)
-    if n == 'AVFoundation': text = re.sub(r'(?:/\*)?@(?:non)?objc\w*(?:\([\w:]*\))?(?:\*/)? ?', '', text)   # Marks from when Objective-C had classes of its own
+    if n == 'AVFoundation': text = re.sub(r'(?!@objc (?:private )?func tick\()(?:/\*)?@(?:non)?objc\w*(?:\([\w:]*\))?(?:\*/)? ?', '', text)   # Marks from when Objective-C had classes of its own
     text = outside(n, text)
     if n == 'CoreImage':   # An app's own filter keeps its inputs in properties.
         own = 'recipe == nil && key.first.map { responds(to: Selector(%s)) } == true'
