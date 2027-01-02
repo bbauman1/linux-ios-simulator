@@ -45,6 +45,8 @@ public protocol _SIMTypedText: UIView {
     var _textBeforeCaret: String { get }
     /// No for a view that only follows the keys of a keyboard that is plugged in.
     var _wantsKeyboard: Bool { get }
+    /// A key of a hardware keyboard, such as "command+r". Yes if something used it.
+    func _pressKey(_ name: String) -> Bool
     var _keyboardWanted: (type: UIKeyboardType, returnKey: UIReturnKeyType, isSecure: Bool, capitalization: UITextAutocapitalizationType, suggests: Bool, isDark: Bool) { get }
 }
 @MainActor public func _simUseTypedText(_ v: any _SIMTypedText) {
@@ -58,6 +60,12 @@ public protocol _SIMTypedText: UIView {
     add("autocorrectionType") { o, _ in (wanted(o)?.suggests == false ? UITextAutocorrectionType.no : .default).rawValue }
     let wants: @convention(c) (_P, _P) -> UInt8 = { o, _ in (_live(o) as? any _SIMTypedText).map { v in MainActor.assumeIsolated { v._wantsKeyboard } } == false ? 0 : 1 }
     so_add_method(_classes.objc(for: type(of: v)), so_sel("simWantsKeyboard"), unsafeBitCast(wants, to: _P.self), "C@:", nil)
+    let press: @convention(c) (_P, _P, _P) -> UInt8 = { o, _, name in
+        guard let v = _live(o) as? any _SIMTypedText else { return 0 }
+        let name = _string(name)
+        return MainActor.assumeIsolated { v._pressKey(name) } ? 1 : 0
+    }
+    so_add_method(_classes.objc(for: type(of: v)), so_sel("simPressKeyNamed:"), unsafeBitCast(press, to: _P.self), "C@:@", nil)
     let secure: @convention(c) (_P, _P) -> UInt8 = { o, _ in wanted(o)?.isSecure == true ? 1 : 0 }
     so_add_method(_classes.objc(for: type(of: v)), so_sel("isSecureTextEntry"), unsafeBitCast(secure, to: _P.self), "C@:", nil)
 }
