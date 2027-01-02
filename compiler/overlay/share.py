@@ -152,15 +152,22 @@ class Shared:
                 s.plain[d.name] = rest; s.header.append(f'typedef NS_OPTIONS({NUMBERS[s.aliases.get(raw, raw)]}, {d.name}) {{\n' + '\n'.join(lines) + '\n};')
     def typed(s):
         """Keys and kinds that are texts or numbers of their own type, with a name for each one. s.constants: where they are defined."""
+        def read(m, type):
+            values = [re.fullmatch(rf'\s*`?(\w+)`?(?:: (?:Self|{type}))? = (?:Self|\.init|{type})\(rawValue: ("[^"\\]*"|-?\d+)\)\s*', v) for v in split(m.code.split(' let ', 1)[1], ',')] if 'static' in m.modifiers and m.kind == 'let' else [None]
+            return [(s.named(type, v[1]), v[1], v[2]) for v in values] if all(values) else None
         for d in s.all:
             raw = next((m.type for m in d.members if m.name == 'rawValue'), None) if d.kind == 'struct' and d.public and 'RawRepresentable' in d.parents else None
             if raw not in ('String', 'Int32'): continue
             rest, out = [], []; c = 'NSString *' if raw == 'String' else 'int32_t '
             for m in d.members:
                 if m.name == 'rawValue' or m.kind == 'init' and m.key == 'init(rawValue:)': continue
-                values = [re.fullmatch(rf'\s*`?(\w+)`?(?:: Self)? = (?:Self|\.init|{d.name})\(rawValue: ("[^"\\]*"|-?\d+)\)\s*', v) for v in split(m.code.split(' let ', 1)[1], ',')] if 'static' in m.modifiers and m.kind == 'let' else [None]
-                if all(values): out += [(s.named(d.name, v[1]), v[1], v[2]) for v in values]
+                found = read(m, d.name)
+                if found: out += found
                 elif m.kind: rest.append(m)
+            for e in s.all:
+                for m in e.members if e.kind == 'extension' and e.name == d.name else []:
+                    found = read(m, d.name)
+                    if found: out += found; e.text = e.text.replace(m.text, '', 1)
             s.keys.add(d.name); s.plain[d.name] = rest; s.header += [f'typedef {c}{d.name} NS_TYPED_EXTENSIBLE_ENUM;'] + [f'extern {d.name} {"_Nonnull " if raw == "String" else ""}const {n} NS_SWIFT_NAME({d.name}.{k});' for n, k, _ in out]
             s.constants += [f'{c}const {n} = {"@" if raw == "String" else ""}{v};' for n, _, v in out]
             if raw == 'String': s.words[d.name] = d.name
