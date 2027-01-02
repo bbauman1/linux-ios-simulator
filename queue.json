@@ -91,6 +91,14 @@
    "title": "SwiftUI: buttons in labels, Markdown blocks, readable fonts, and Equatable views as on iOS",
    "body": "SwiftUI and Foundation, from demo apps of open source packages and captures of iOS 18.0 and 27.2.\n\n- A button or link in the label of a button, link or switch is an accessibility element of its own, so it can be found and tapped.\n- Markdown in `AttributedString`: pictures, lists in lists, quotes, tables, indented and fenced code, and headings that are underlined.\n- `Mirror` of a `Font` shows the style, size and modifiers it is made of, which text libraries read to scale their headings.\n- A view that is `Equatable`, holds no references and has no `.equatable()` is compared by its parts and not by its `==`.",
    "since": 1798879025.4791558
+  },
+  {
+   "pr": 1000363,
+   "branch": "viewer/widgets-objc",
+   "sha": "26df929fec8f5f5dce369a655bbe528a00ab55c4",
+   "title": "Widgets follow what an app with Objective-C saves",
+   "body": "`tapsim widgets` showed the widgets of an app with Objective-C, but they didn't follow what the app saved.\n\n- The widgets were built with stock Swift when only the app contains Objective-C. The two Foundations keep settings in different files. Widgets are now built with the compiler of their app.\n- GNUstep gives each program its own file of a group's settings. An app and its widgets now take over the newest file of the group when they read the settings or save them.\n\nTried with a small app that has both: the widget follows each tap, the Live Activity too, and the count is still there after a restart. An app with only Swift works as before. `interop_suites.swift` tests both directions with two programs.\n\nNot covered: widgets that contain Objective-C in an app that has none.",
+   "since": 1798879341.811407
   }
  ],
  "refused": {
@@ -117,8 +125,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798879323.431869,
-  "beat": 1798879323.431869
+  "since": 1798879343.714377,
+  "beat": 1798879343.7143772
  },
  "limit": 8,
  "runs": [
@@ -398,7 +406,7 @@
   1000352,
   1000352
  ],
- "last": 1000362,
+ "last": 1000363,
  "pulls": {
   "1000024": 533,
   "1000031": 534,
