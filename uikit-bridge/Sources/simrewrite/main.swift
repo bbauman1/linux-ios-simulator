@@ -1231,9 +1231,10 @@ final class Rewriter: SyntaxVisitor {
         // Any class has these in Objective-C, also one that is only known as AnyClass.
         if let m = n.calledExpression.as(MemberAccessExprSyntax.self), let base = m.base, base.trimmedDescription != "super", n.trailingClosure == nil {
             let labels = n.arguments.map { $0.label?.text ?? "" }
-            if m.declName.baseName.text == "isSubclass", labels == ["of"] { edits.append((range(base).lowerBound..<range(base).lowerBound, "simulatorIsSubclass(")); edits.append((range(base).upperBound..<n.arguments.position.utf8Offset, ", ")) }
+            let type = base.as(DeclReferenceExprSyntax.self)?.baseName.text.first?.isUppercase == true ? ".self" : ""
+            if m.declName.baseName.text == "isSubclass", labels == ["of"], !module.values.contains(where: { $0.names.contains("isSubclass(of:)") }) { edits.append((range(base).lowerBound..<range(base).lowerBound, "simulatorIsSubclass(")); edits.append((range(base).upperBound..<n.arguments.position.utf8Offset, type + ", ")) }
             if m.declName.baseName.text == "superclass", labels.isEmpty, !base.is(OptionalChainingExprSyntax.self) {
-                edits.append((range(base).lowerBound..<range(base).lowerBound, "simulatorSuperclass(")); edits.append((range(base).upperBound..<range(n).upperBound, ")"))
+                edits.append((range(base).lowerBound..<range(base).lowerBound, "simulatorSuperclass(")); edits.append((range(base).upperBound..<range(n).upperBound, type + ")"))
             }
         }
         // The same for Foundation's classes that apps extend by a constant of type Self
@@ -1290,14 +1291,6 @@ final class Rewriter: SyntaxVisitor {
                       name != "Self" || !module.values.contains(where: { $0.names.contains("description()") }) {  // `Self` may be one that names itself.
                 edits.append((range(n), "String(reflecting: \(name).self)"))
             }
-        }
-        // Every class of Objective-C knows its superclasses. A class that is only known as AnyClass has no members in stock Swift.
-        if let m = n.calledExpression.as(MemberAccessExprSyntax.self), let base = m.base, m.declName.baseName.text == "isSubclass", n.arguments.count == 1,
-           n.arguments.first?.label?.text == "of", !base.is(OptionalChainingExprSyntax.self), !base.is(SuperExprSyntax.self),
-           !module.values.contains(where: { $0.names.contains("isSubclass(of:)") }) {
-            let start = range(base), other = range(n.arguments.first!.expression)
-            let isType = base.as(DeclReferenceExprSyntax.self)?.baseName.text.first?.isUppercase == true
-            edits.append((start.lowerBound..<start.lowerBound, "_simIsSubclass(")); edits.append((start.upperBound..<other.lowerBound, (isType ? ".self" : "") + ", "))
         }
         // `let read = await Task.detached { read() }.value`: up to Swift 6.3 the call in the closure means the constant, not the function
         if let name = n.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text, !path.isEmpty, module[path.joined(separator: ".")]?.names.contains(where: { $0.hasPrefix(name + "(") }) == true {
