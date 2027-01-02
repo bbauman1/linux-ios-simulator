@@ -38,7 +38,7 @@ typedef NS_ENUM(NSInteger, UIButtonConfigurationIndicator) { UIButtonConfigurati
 @property(nonatomic) UIButtonConfigurationSize buttonSize;
 @property(nullable, nonatomic, strong) UIColor *baseForegroundColor, *baseBackgroundColor;
 @property(nullable, nonatomic, strong) UIImage *image;
-@property(nullable, nonatomic, copy) UIConfigurationColorTransformer imageColorTransformer;
+@property(nullable, nonatomic, copy) UIConfigurationColorTransformer imageColorTransformer, activityIndicatorColorTransformer, indicatorColorTransformer;
 @property(nullable, nonatomic, copy) UIImageSymbolConfiguration *preferredSymbolConfigurationForImage;
 /// Shows a spinner in place of the image.
 @property(nonatomic) BOOL showsActivityIndicator;
