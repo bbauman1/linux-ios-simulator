@@ -128,7 +128,9 @@
    "title": "SwiftUI: grids and lists with Apple's widths, Markdown for more text types",
    "body": "SwiftUI layout as measured on iOS 18.0 and 27.2, and Foundation texts that open source packages use.\n\n- Grid: cells choose their widths one after the other, the ones that can stretch least first, and each is offered an equal share of what is left. Tables of text get the same column widths as on iOS.\n- Label: beside a title of several lines the icon stays at the first line. In a list it is in the middle.\n- List on iOS 18: narrow lists have margins of 16 points instead of 20.\n- Markdown for `NSAttributedString`, HTML blocks in Markdown, and `AttributedString` can be written and read (`Codable`).\n- `Group(subviews:)` and `ForEach(subviews:)` pass on preferences, texts that end in pictures are not cut off, glyph names of CFF fonts, and font weights show their value to `Mirror`.\n- `DateComponentsFormatter` keeps seven days as \"7 days\".",
    "since": 1798886552.3714054,
-   "hurry": false
+   "hurry": false,
+   "ok": "eed833adbcea732186f7609a0c35dac83f18ce44",
+   "on": "37f709273633164337957b2df7c41108c976b7de"
   },
   {
    "pr": 1000393,
@@ -163,23 +165,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798887910.682582,
-  "beat": 1798887910.682582
+  "since": 1798887920.6158638,
+  "beat": 1798887920.615864
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "f87c6a92",
-   "kind": "check",
-   "prs": [
-    1000391
-   ],
-   "shas": [
-    "eed833adbcea732186f7609a0c35dac83f18ce44"
-   ],
-   "since": 1798886569.8341877,
-   "beat": 1798887891.977997
-  },
   {
    "by": "90b1ca19",
    "kind": "train",
