@@ -1670,3 +1670,42 @@ windshield.front.and.wiper soft:front_wiper
 xmark.rectangle soft:rectangle|with=x@128,128,100 f
 xmark.rectangle.portrait soft:portrait|with=x@128,128,100 f
 heat.waves soft:heat_lines
+
+# --- found in open source SwiftUI apps, 2027-01-02, third round
+aqi.low own:air_low
+aqi.medium own:air_medium
+aqi.high own:air_high
+arrow.up.and.person.rectangle.portrait soft:portrait|with=soft:person!@128,160,112|with=arrow-up@128,72,64
+arrowshape.backward arrow-fat-left f
+arrowshape.forward arrow-fat-right f
+av.remote own:tv_remote f
+button.angledbottom.horizontal.right own:angled_button f
+carbon.dioxide.cloud cloud|with=own:co2@140,144,136 f
+chevron.compact.backward own:compact|rot=180
+chevron.compact.forward own:compact
+circle.badge.questionmark circle|badge=questionmark f
+document.badge.ellipsis soft:doc|badge=ellipsis f
+exclamationmark.questionmark exclamation-mark|at=84,128,208|with=question-mark@168,128,208
+exclamationmark.seal seal|with=exclamation-mark@128,128,140 f
+figure.fencing own:fencer
+gearshape.arrow.triangle.2.circlepath arrows-clockwise|with=gear!@128,128,92
+hand.pinch hand-grabbing|at=112,148,208|over=-arrows-in-simple@208,52,92 f
+lightbulb.led lightbulb|with=own:short_rays@128,96,60 f
+lines.measurement.vertical own:measured_height
+macwindow.badge.minus app-window|round=38|badge=minus
+mic.fill.badge.xmark microphone!|badge=xmark
+person.crop.square.badge.video soft:person_square|front=-soft:video!@196,196,104 f
+person.fill.and.arrow.left.and.arrow.right soft:person!|at=128,92,168|over=-arrows-horizontal@128,212,176
+pip.remove picture-in-picture|round=34|with=x@84,104,52
+pip.swap picture-in-picture|round=34|with=arrows-left-right@84,104,60
+point.topleft.filled.down.to.point.bottomright.curvepath path|with=circle!@56,56,48
+questionmark.key.filled key!|at=148,148,200|over=-question-mark@60,64,104
+rectangle.portrait.topthird.inset.filled soft:portrait|with=soft:rectangle!@128,84,128
+restart.circle circle|with=arrow-counter-clockwise@128,128,112 f
+road.lanes.curved.right own:curved_road
+square.and.arrow.down.badge.checkmark soft:box_arrow_down|badge=checkmark f
+square.and.line.vertical.and.square.filled own:line_and_two_squares
+text.bubble.badge.clock soft:bubble|with=own:two_lines@128,109,120|badge=clock f
+theatermask.and.paintbrush mask-happy|at=112,120,204|over=paint-brush@188,176,120 f
+wave.3.forward own:waves3
+wave.3.backward own:waves3|flipx

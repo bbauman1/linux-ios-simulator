@@ -1614,3 +1614,65 @@ def moon_half(w, solid):
 
 def moon_new(w, solid):
     return ring(128, 128, 104, w, False)
+
+
+def air_dots(level):
+    """Particles in the air, more and larger ones the worse it is."""
+    places = [(128, 128), (76, 92), (184, 100), (88, 176), (172, 180), (128, 52), (36, 136), (224, 148), (128, 224), (44, 44), (212, 44), (36, 212), (220, 216)]
+
+    def draw(w, solid):
+        return union(*(disc(x, y, w * size) for (x, y), size in zip(places, [1.3, 1, 1, 1, 1] + [0.8] * 4 + [0.65] * 4) if level > 0 or (x, y) not in places[9:]))
+
+    def spread(w, solid):
+        inner, outer = (5, 9) if level == 1 else (9, 13)
+        return union(*(disc(x, y, w * (1.3 if i < inner else 0.9 if i < outer else 0.6)) for i, (x, y) in enumerate(places)))
+
+    return spread if level else draw
+
+
+air_low, air_medium, air_high = air_dots(0), air_dots(1), air_dots(2)
+
+
+def curved_road(w, solid):
+    """Three lanes that bend to the right."""
+    def lane(x, dx):
+        path = Path()
+        path.moveTo(x, 224)
+        path.cubicTo(x, 140, x + dx * 0.3, 84, x + dx, 32)
+        return path
+
+    return union(stroke(lane(32, 76), w), stroke(lane(200, 32), w), *(stroke(polyline(*p), w) for p in [((118, 224), (119, 196)), ((124, 152), (131, 124)), ((144, 84), (158, 56))]))
+
+
+def measured_height(w, solid):
+    """Lines of different lengths between two ends, standing up."""
+    return union(*(stroke(polyline((40, y), (40 + length, y)), w) for y, length in [(32, 176), (80, 80), (128, 120), (176, 80), (224, 176)]))
+
+
+def angled_button(w, solid):
+    """A wide button whose lower right corner is cut off."""
+    shape = polyline((52, 80), (204, 80), (224, 100), (224, 136), (184, 176), (52, 176), (32, 156), (32, 100), closed=True)
+    return union(shape, stroke(shape, w)) if solid else stroke(shape, w)
+
+
+def line_and_two_squares(w, solid):
+    """A line down the middle with an empty square on the left and a solid one on the right."""
+    left = polyline((28, 92), (92, 92), (92, 164), (28, 164), closed=True)
+    right = polyline((164, 92), (228, 92), (228, 164), (164, 164), closed=True)
+    return union(stroke(polyline((128, 40), (128, 216)), w), stroke(left, w), right, stroke(right, w))
+
+
+def fencer(w, solid):
+    """A lunge with a long thin blade."""
+    limbs = [polyline((96, 92), (88, 152)), polyline((88, 152), (140, 168), (144, 224)), polyline((88, 152), (56, 196), (20, 220)), polyline((98, 96), (136, 108), (168, 96)), polyline((96, 94), (56, 92), (44, 56))]
+    return union(disc(108, 48, 22), *(stroke(limb, w * 1.4) for limb in limbs), stroke(polyline((168, 96), (240, 72)), w * 0.8), stroke(polyline((164, 80), (174, 112)), w * 0.8))
+
+
+def co2(w, solid):
+    """The letters C and O with a small 2."""
+    c = Path()
+    c.moveTo(92, 96)
+    c.cubicTo(60, 64, 20, 84, 20, 128)
+    c.cubicTo(20, 172, 60, 192, 92, 160)
+    two = polyline((212, 176), (240, 172), (244, 188), (212, 220), (246, 220))
+    return union(stroke(c, w), ring(152, 128, 44, w, False), stroke(two, w))
