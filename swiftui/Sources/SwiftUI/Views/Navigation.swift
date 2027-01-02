@@ -360,6 +360,7 @@ public struct NavigationStack<Data, Root: View>: View {
         .animation(.push(onGlass: usesGlass), value: screens.map(\.id))
         .modifyItems { TouchAreaItem($0, id: $1, env: $2) }
         .safeAreaPadding(.top, -tabRow).environment(\.tabRow, 0)
+        .modifyItems { StackTopItem($0, id: $1, env: $2) }
         .modifier(TabFieldReport(edge: fillsTabBar ? tabBarEdge : nil, screen: screens.last?.id ?? 0, store: store))
         .environment(\.navigator, store.navigator)
         .transformEnvironment(\.splitColumn) { $0 = $0?.inside }
@@ -561,6 +562,17 @@ extension EnvironmentValues {
     var isFloating: Bool { get { self[FloatingKey.self] } set { self[FloatingKey.self] = newValue } }
     var titleCollapse: TitleCollapse? { get { self[TitleCollapseKey.self] } set { self[TitleCollapseKey.self] = newValue } }
     @_spi(Host) public var isInSheet: Bool { get { self[SheetKey.self] } set { self[SheetKey.self] = newValue } }
+}
+/// A stack below other views keeps the backgrounds of its screens to itself. One at the top of the window lets them go under the status bar.
+private final class StackTopItem: UnaryItem {
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        var context = context
+        let top = context.origin.y + rect.minY
+        if top > context.safeArea.minY + 0.5, top > context.container.minY {
+            context.container = CGRect(x: context.container.minX, y: top, width: context.container.width, height: max(context.container.maxY - top, 0))
+        }
+        return super.render(in: rect, p, context)
+    }
 }
 private final class ContentTopItem: UnaryItem {
     let title: TitleCollapse
@@ -1216,6 +1228,14 @@ extension NavigationLink where Label == Text {
     public init(_ title: LocalizedStringKey, destination: Destination) { self.init(destination: destination) { Text(title) } }
     @_disfavoredOverload public init<S: StringProtocol>(_ title: S, destination: Destination) { self.init(destination: destination) { Text(title) } }
     @_disfavoredOverload public init<S: StringProtocol>(_ title: S, @ViewBuilder destination: () -> Destination) { self.init(destination: destination) { Text(title) } }
+    public init(_ title: LocalizedStringKey, destination: Destination, isActive: Binding<Bool>) { self.init(destination: destination, isActive: isActive) { Text(title) } }
+    public init(_ title: LocalizedStringKey, isActive: Binding<Bool>, @ViewBuilder destination: () -> Destination) { self.init(destination: destination(), isActive: isActive) { Text(title) } }
+    public init<V: Hashable>(_ title: LocalizedStringKey, destination: Destination, tag: V, selection: Binding<V?>) { self.init(destination: destination, tag: tag, selection: selection) { Text(title) } }
+    public init<V: Hashable>(_ title: LocalizedStringKey, tag: V, selection: Binding<V?>, @ViewBuilder destination: () -> Destination) { self.init(destination: destination(), tag: tag, selection: selection) { Text(title) } }
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, destination: Destination, isActive: Binding<Bool>) { self.init(destination: destination, isActive: isActive) { Text(title) } }
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, isActive: Binding<Bool>, @ViewBuilder destination: () -> Destination) { self.init(destination: destination(), isActive: isActive) { Text(title) } }
+    @_disfavoredOverload public init<S: StringProtocol, V: Hashable>(_ title: S, destination: Destination, tag: V, selection: Binding<V?>) { self.init(destination: destination, tag: tag, selection: selection) { Text(title) } }
+    @_disfavoredOverload public init<S: StringProtocol, V: Hashable>(_ title: S, tag: V, selection: Binding<V?>, @ViewBuilder destination: () -> Destination) { self.init(destination: destination(), tag: tag, selection: selection) { Text(title) } }
 }
 extension NavigationLink where Destination == Never {
     public init<P: Hashable>(value: P?, @ViewBuilder label: () -> Label) { (self.label, target) = (label(), value.map { .value(AnyHashable($0)) }) }

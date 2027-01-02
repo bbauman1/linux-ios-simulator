@@ -14,6 +14,21 @@
       { "tap": "toggle" }, { "wait": 1 }, { "tap": "expand" }, { "wait": 1 }, { "tap": "count" }, { "wait": 1 },
       { "stopRecord": true }, { "shot": "transitions-end" },
       { "tap": "toggle" }, { "tap": "expand" }, { "wait": 1 }, { "shot": "transitions-back" }
-    ] }
+    ] },
+    { "args": ["-page", "steps", "-trace", "YES"], "steps": [
+      { "shot": "steps-start" },
+      { "record": "steps" }, { "tap": "play" }, { "wait": 4.5 }, { "stopRecord": true },
+      { "shot": "steps-end" }, { "copyFile": "steps.trace.json" }
+    ] },
+    { "args": ["-page", "matched"], "steps": [
+      { "shot": "matched-start" },
+      { "record": "matched" },
+      { "tap": "card" }, { "wait": 1.2 }, { "tap": "marker" }, { "wait": 1 }, { "tap": "tiles" }, { "wait": 1.2 }, { "tap": "tiles" }, { "wait": 1.2 }, { "tap": "card" }, { "wait": 1.2 },
+      { "stopRecord": true }, { "shot": "matched-end" }
+    ] },
+    { "args": ["-page", "scrolled", "-row", "0"], "steps": [{ "shot": "scrolled-0" }] },
+    { "args": ["-page", "scrolled", "-row", "2.25"], "steps": [{ "shot": "scrolled-2.25" }] },
+    { "args": ["-page", "scrolled", "-row", "3.5"], "steps": [{ "shot": "scrolled-3.5" }] },
+    { "args": ["-page", "scrolled", "-row", "4.9"], "steps": [{ "shot": "scrolled-4.9" }] }
   ]
 }

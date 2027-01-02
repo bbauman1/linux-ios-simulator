@@ -29,6 +29,9 @@ final class Second: Helper { override func awakeFromNib() { super.awakeFromNib()
 final class Third: Typed { var woken = 0; override func awakeFromNib() { woken += 1 } }
 class Typed: NSObject {}
 final class Space: NSLayoutConstraint { var woken = 0; override func awakeFromNib() { super.awakeFromNib(); woken += 1 } }
+// Belongs to the main actor, but its description to none
+@MainActor final class Driver: NSObject {}
+extension Driver { override public var debugDescription: String { "driver" } }
 // These stand in an extension themselves
 extension Split {
     override var label: String { "split, " + super.label }
@@ -79,6 +82,7 @@ class Sorted<T>: Shelf {
         precondition(table.numberOfRows(inSection: 0) == 12 && table.cellForRow(at: IndexPath(row: 0, section: 0))?.tag == 7)
         let values: [String: Any] = ["done": NSNumber(value: true)]
         precondition(((values["done"] as AnyObject).boolValue)! && (values["done"] as AnyObject).boolValue)
+        precondition(Driver().debugDescription == "driver" && (Driver() as NSObject).debugDescription == "driver")
         print("extension-overrides: all passed")
     }
 }

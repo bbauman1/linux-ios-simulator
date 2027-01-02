@@ -9,7 +9,7 @@ nonisolated(unsafe) private var fired = 0, released = 0, seen: [String] = [], to
 
 @main struct CoreFoundationTests {
   static func main() throws {
-    text(); collections(); values(); times(); runLoops(); streams(); notifications(); tokens(); smaller()
+    text(); collections(); values(); times(); runLoops(); streams(); signals(); notifications(); tokens(); smaller()
     finish("CoreFoundation")
   }
 
@@ -199,6 +199,28 @@ nonisolated(unsafe) private var fired = 0, released = 0, seen: [String] = [], to
     address.sin_port = port; let client = socket(AF_INET, Int32(SOCK_STREAM.rawValue), 0)
     _ = withUnsafePointer(to: &address) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(client, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) } }
     CFRunLoopRunInMode(CFRunLoopMode.defaultMode, 5, false); same(seen, ["accept"], "connection"); CFSocketInvalidate(server); same(CFSocketIsValid(server), false, "socket closed"); close(client)
+  }
+
+  /// Two programs with one home folder, as an app and its widgets: here the other one is a socket in the folder.
+  static func signals() {
+    let home = NSTemporaryDirectory() + "signals-\(getpid())", folder = home + "/.simbuild-signals"
+    try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true); defer { try? FileManager.default.removeItem(atPath: home) }
+    FileManager.default.createFile(atPath: home + "/.simbuild-container", contents: nil)
+    let old = getenv("CFFIXED_USER_HOME").map { String(cString: $0) }; setenv("CFFIXED_USER_HOME", home, 1); defer { if let old { setenv("CFFIXED_USER_HOME", old, 1) } else { unsetenv("CFFIXED_USER_HOME") } }
+    func with<R>(_ name: String, _ body: (UnsafePointer<sockaddr>, socklen_t) -> R) -> R {
+      var it = sockaddr_un(); it.sun_family = sa_family_t(AF_UNIX); withUnsafeMutableBytes(of: &it.sun_path) { $0.copyBytes(from: "\(folder)/\(name)".utf8.prefix($0.count - 1)) }
+      return withUnsafePointer(to: it) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { body($0, socklen_t(MemoryLayout<sockaddr_un>.size)) } }
+    }
+    let other = socket(AF_UNIX, Int32(SOCK_DGRAM.rawValue | SOCK_NONBLOCK.rawValue), 0); defer { close(other) }
+    same(with("other") { bind(other, $0, $1) }, 0, "the other program listens")
+    seen = []; let me = UnsafeRawPointer(bitPattern: 2), center = CFNotificationCenterGetDarwinNotifyCenter()!
+    CFNotificationCenterAddObserver(center, me, { _, _, name, _, _ in seen.append("\(name!.rawValue)") }, "com.example.from" as NSString, nil, .deliverImmediately)
+    let word = Array("com.example.from".utf8); same(with("\(getpid())") { sendto(other, word, word.count, 0, $0, $1) }, word.count, "sent to this program")
+    for _ in 0..<50 where seen.isEmpty { CFRunLoopRunInMode(CFRunLoopMode.defaultMode, 0.02, false) }
+    same(seen, ["com.example.from"], "heard from the other program")
+    CFNotificationCenterPostNotification(center, .init("com.example.to" as NSString), nil, nil, true)
+    var bytes = [UInt8](repeating: 0, count: 100); let count = recv(other, &bytes, 100, 0)
+    same(String(decoding: bytes.prefix(max(0, count)), as: UTF8.self), "com.example.to", "told the other program"); CFNotificationCenterRemoveEveryObserver(center, me)
   }
 
   static func notifications() {

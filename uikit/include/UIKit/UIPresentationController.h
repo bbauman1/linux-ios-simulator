@@ -108,16 +108,11 @@ extern UITransitionContextViewKey const UITransitionContextToViewKey;
 @property(nullable, nonatomic, readonly, strong) UIView *containerView;
 /// Those of the presented controller.
 @property(nonatomic, readonly) UITraitOverrides *traitOverrides;
+/// The same for apps before iOS 17.
+@property(nullable, nonatomic, copy) UITraitCollection *overrideTraitCollection;
 @property(nullable, nonatomic, weak) id<UIAdaptivePresentationControllerDelegate> delegate;
 @property(nonatomic, readonly) UIModalPresentationStyle adaptivePresentationStyle;
 - (UIModalPresentationStyle)adaptivePresentationStyleForTraitCollection:(UITraitCollection *)traitCollection;
-- (void)viewWillTransitionToSize:(CGSize)size withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)coordinator;
-- (void)willTransitionToTraitCollection:(UITraitCollection *)newCollection withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)coordinator;
-/// For controllers that size their page by what it asks for. This one only lays out again when the page's preferred size changes.
-@property(nonatomic, readonly) CGSize preferredContentSize;
-- (void)preferredContentSizeDidChangeForChildContentContainer:(id<UIContentContainer>)container;
-- (CGSize)sizeForChildContentContainer:(id<UIContentContainer>)container withParentContainerSize:(CGSize)parentSize NS_SWIFT_NAME(size(forChildContentContainer:withParentContainerSize:));
-- (void)systemLayoutFittingSizeDidChangeForChildContentContainer:(id<UIContentContainer>)container NS_SWIFT_NAME(systemLayoutFittingSizeDidChange(forChildContentContainer:));
 - (void)containerViewWillLayoutSubviews;
 - (void)containerViewDidLayoutSubviews;
 @property(nullable, nonatomic, readonly) UIView *presentedView;

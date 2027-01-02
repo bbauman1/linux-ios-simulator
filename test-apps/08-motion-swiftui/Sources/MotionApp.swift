@@ -7,7 +7,13 @@ struct MotionApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                if page == "transitions" { TransitionsPage() } else { CurvesPage() }
+                switch page {
+                case "transitions": TransitionsPage()
+                case "steps": StepsPage()
+                case "matched": MatchedPage()
+                case "scrolled": ScrolledPage()
+                default: CurvesPage()
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .ignoresSafeArea()

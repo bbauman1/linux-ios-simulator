@@ -157,26 +157,6 @@ CFRunLoopSourceRef CFSocketCreateRunLoopSource(CFAllocatorRef a, CFSocketRef ref
   return (CFRunLoopSourceRef)CFRetain(s->_source);
 }
 
-#pragma mark Streams, which can't be made yet
-void CFStreamCreatePairWithSocket(CFAllocatorRef a, CFSocketNativeHandle fd, CFReadStreamRef *read, CFWriteStreamRef *write) {
-  if (read) *read = NULL;
-  if (write) *write = NULL;
-}
-#define STREAM(kind) \
-  CFStreamStatus CF##kind##StreamGetStatus(CF##kind##StreamRef s) { return kCFStreamStatusError; } \
-  CFErrorRef CF##kind##StreamCopyError(CF##kind##StreamRef s) { return (__bridge_retained CFErrorRef)[NSError errorWithDomain:NSPOSIXErrorDomain code:ENOTSUP userInfo:nil]; } \
-  Boolean CF##kind##StreamOpen(CF##kind##StreamRef s) { return false; } \
-  void CF##kind##StreamClose(CF##kind##StreamRef s) {} \
-  Boolean CF##kind##StreamSetProperty(CF##kind##StreamRef s, CFStringRef name, CFTypeRef value) { return false; } \
-  Boolean CF##kind##StreamSetClient(CF##kind##StreamRef s, CFOptionFlags e, CF##kind##StreamClientCallBack c, CFStreamClientContext *x) { return false; } \
-  void CF##kind##StreamScheduleWithRunLoop(CF##kind##StreamRef s, CFRunLoopRef l, CFRunLoopMode m) {} \
-  void CF##kind##StreamUnscheduleFromRunLoop(CF##kind##StreamRef s, CFRunLoopRef l, CFRunLoopMode m) {}
-STREAM(Read)
-STREAM(Write)
-Boolean CFReadStreamHasBytesAvailable(CFReadStreamRef s) { return false; }
-CFIndex CFReadStreamRead(CFReadStreamRef s, UInt8 *buffer, CFIndex n) { return -1; }
-Boolean CFWriteStreamCanAcceptBytes(CFWriteStreamRef s) { return false; }
-CFIndex CFWriteStreamWrite(CFWriteStreamRef s, const UInt8 *buffer, CFIndex n) { return -1; }
 NAME(kCFErrorDomainCFNetwork) NAME(kCFGetAddrInfoFailureKey)
 NAME(kCFStreamPropertyShouldCloseNativeSocket) NAME(kCFStreamPropertySSLSettings) NAME(kCFStreamNetworkServiceType) NAME(kCFStreamNetworkServiceTypeVoIP)
 NAME(kCFStreamSSLLevel) NAME(kCFStreamSSLPeerName) NAME(kCFStreamSSLCertificates) NAME(kCFStreamSSLIsServer) NAME(kCFStreamSSLValidatesCertificateChain)
@@ -302,6 +282,9 @@ bool SecTrustEvaluateWithError(SecTrustRef trust, CFErrorRef *error) {
   if (error) *error = (__bridge_retained CFErrorRef)[NSError errorWithDomain:NSOSStatusErrorDomain code:errSecUnimplemented userInfo:nil];
   return false;
 }
+const CFStringRef kSecPolicyAppleX509Basic = CFSTR("kSecPolicyAppleX509Basic"), kSecPolicyAppleSSL = CFSTR("kSecPolicyAppleSSL");
+SecPolicyRef SecPolicyCreateBasicX509(void) { return (__bridge_retained SecPolicyRef)[@"kSecPolicyAppleX509Basic" mutableCopy]; }
+SecPolicyRef SecPolicyCreateSSL(Boolean server, CFStringRef hostname) { return (__bridge_retained SecPolicyRef)[@"kSecPolicyAppleSSL" mutableCopy]; }
 OSStatus SecKeyEncrypt(SecKeyRef k, SecPadding p, const uint8_t *in, size_t n, uint8_t *out, size_t *m) { return errSecUnimplemented; }
 OSStatus SecKeyDecrypt(SecKeyRef k, SecPadding p, const uint8_t *in, size_t n, uint8_t *out, size_t *m) { return errSecUnimplemented; }
 

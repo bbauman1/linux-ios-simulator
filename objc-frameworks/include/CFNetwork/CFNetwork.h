@@ -1,4 +1,4 @@
-// Host names. Sockets on run loops and the names of CFStream are in Core Foundation. Clean room, from public documentation.
+// Host names and HTTP. Sockets on run loops and the names of CFStream are in Core Foundation. Clean room, from public documentation.
 #pragma once
 #include <CoreFoundation/CoreFoundation.h>
 #include <Security/SecBase.h>
@@ -65,3 +65,12 @@ CF_EXPORT void CFNetServiceCancel(CFNetServiceRef service);
 CF_EXPORT void CFNetServiceScheduleWithRunLoop(CFNetServiceRef service, CFRunLoopRef loop, CFStringRef mode);
 CF_EXPORT void CFNetServiceUnscheduleFromRunLoop(CFNetServiceRef service, CFRunLoopRef loop, CFStringRef mode);
 #pragma clang arc_cf_code_audited end
+
+// A stream that loads an HTTP message
+CF_EXPORT const CFStringRef kCFStreamErrorHTTPDomain, kCFStreamPropertyHTTPResponseHeader, kCFStreamPropertyHTTPFinalURL, kCFStreamPropertyHTTPFinalRequest,
+    kCFStreamPropertyHTTPShouldAutoredirect, kCFStreamPropertyHTTPAttemptPersistentConnection, kCFStreamPropertyHTTPProxy, kCFStreamPropertyHTTPProxyHost, kCFStreamPropertyHTTPProxyPort,
+    kCFStreamPropertyHTTPRequestBytesWrittenCount, kCFNetworkProxiesHTTPEnable, kCFNetworkProxiesHTTPProxy, kCFNetworkProxiesHTTPPort;
+CF_EXPORT CFReadStreamRef CFReadStreamCreateForHTTPRequest(CFAllocatorRef a, CFHTTPMessageRef request) CF_RETURNS_RETAINED;
+CF_EXPORT CFReadStreamRef CFReadStreamCreateForStreamedHTTPRequest(CFAllocatorRef a, CFHTTPMessageRef request, CFReadStreamRef body) CF_RETURNS_RETAINED;
+/// No proxies.
+CF_EXPORT CFDictionaryRef CFNetworkCopySystemProxySettings(void) CF_RETURNS_RETAINED;
