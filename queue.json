@@ -113,7 +113,9 @@
    "title": "Live wallpapers, photos and shader effects draw far less, and UIKit content under SwiftUI's bars",
    "body": "## What changes\n**Speed**, found with two apps made for iOS 26, opened unedited:\n- A photo that an app loads from its file again whenever a view is worked out keeps its pixels for a few seconds. Decoding them took up to 0.7 seconds a frame.\n- Blurs inside of layers are worked out first, and all the layers around them are then drawn in strips at once. Before, each layer got a picture as large as the screen, one inside of the other, as for a live wallpaper with a mask and a color filter.\n- Color filters that change nothing (`brightness(0)`, `hueRotation(.zero)`) and cards that face the page (`rotation3DEffect` at 0 or 180 degrees) need no layer.\n- A shader effect says how far it reaches and whether its numbers changed. Before, a small one made the whole screen draw again in every frame.\n\nWith these, a home screen with wiggling icons over a live wallpaper draws about four times as many frames, and a page with a shader effect at rest takes 5 ms instead of 41.\n\n**Glass and bars**\n- UIKit scroll views under SwiftUI's bars (`safeAreaBar`, navigation bars): glass in masked layers sees the page (it was black), the bars' veils lie over the content, and large titles stand below the bars.\n- `setContentScrollView(_:for:)` counts for bars and large titles.\n- A `CATextLayer`'s single line is centered or right-aligned when it fits.\n- Weather symbols have their own colors with `.symbolRenderingMode(.multicolor)`.\n- New test page `hosted-bars` in app 14.\n\n## Checked\n- Renderer (10,730 checks), UIKit (iOS 18 and 27, sideways, iPad) and SwiftUI (788 tests) pass. New tests compare blurs in layers, repeated files and shader effects that change or rest with drawing everything.\n- All eight pages of an app with a UIKit scroll view under SwiftUI's bars, and the new test page in light and dark mode, looked at.\n\nThe colors of the weather symbols are from memory, not measured.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
    "since": 1798872919.2802718,
-   "hurry": false
+   "hurry": false,
+   "ok": "889947e9da945505b871e0484b6f5a3d0d30cf19",
+   "on": "f91ecc54eeb60bc7270c703653ca0c15d23bb431"
   },
   {
    "pr": 1000339,
@@ -174,8 +176,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798873734.3179195,
-  "beat": 1798873734.3179195
+  "since": 1798873741.2294672,
+  "beat": 1798873741.2294674
  },
  "limit": 8,
  "runs": [
@@ -214,18 +216,6 @@
    ],
    "since": 1798872686.2957456,
    "beat": 1798873695.515717
-  },
-  {
-   "by": "0d5a7a33",
-   "kind": "check",
-   "prs": [
-    1000338
-   ],
-   "shas": [
-    "889947e9da945505b871e0484b6f5a3d0d30cf19"
-   ],
-   "since": 1798872926.448037,
-   "beat": 1798873688.90342
   },
   {
    "by": "928059be",
