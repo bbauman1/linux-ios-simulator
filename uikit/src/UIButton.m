@@ -212,6 +212,7 @@ static const CGFloat kMarkRoom = 49.0 / 3;
   [self simHoldNeeded];
 }
 - (void)setShowsMenuAsPrimaryAction:(BOOL)s { [super setShowsMenuAsPrimaryAction:s]; if (_configuration) [self simUpdate]; [self simHoldNeeded]; }
+- (BOOL)simMenuOpen { return _shownMenu != nil; }
 - (void)simHoldNeeded { _hold.enabled = _menu != nil && !self.showsMenuAsPrimaryAction && !_menuOff; }
 // A button opens its menu itself; the interaction stands for it, and closes it.
 - (UIContextMenuInteraction *)contextMenuInteraction {

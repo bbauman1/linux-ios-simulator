@@ -1894,8 +1894,12 @@ static void TestCovered(void) {
   [page dismissViewControllerAnimated:NO completion:nil];
   menu.menu = [UIMenu menuWithTitle:@"" children:@[ [UIAction actionWithTitle:@"Copy" image:nil identifier:nil handler:^(UIAction *x) {}] ]];
   menu.showsMenuAsPrimaryAction = YES;
+  __block int ups = 0, cancels = 0;
+  [menu addAction:[UIAction actionWithHandler:^(UIAction *x) { ups++; }] forControlEvents:UIControlEventTouchUpInside];
+  [menu addAction:[UIAction actionWithHandler:^(UIAction *x) { cancels++; }] forControlEvents:UIControlEventTouchCancel];
   CHECK([Buttons(NO) isEqual:@"Save"]);
   SIMHostTap(CGPointMake(120, 222));
+  CHECK(ups == 0 && cancels == 1, "the menu takes the touch: %d %d", ups, cancels);
   CHECK([Buttons(NO) isEqual:@"Copy"] && [Buttons(YES) isEqual:@"Save"], "%@ / %@", Buttons(NO), Buttons(YES));
   SIMHostTap(CGPointMake(120, 700));
   CHECK([Buttons(NO) isEqual:@"Save"] && ![Buttons(YES) length]);

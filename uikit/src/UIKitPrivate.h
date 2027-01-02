@@ -801,6 +801,8 @@ extern CGFloat SIMSideMargin(CGFloat width);
 @interface UIControl ()
 - (void)simStateChanged;
 @property(nonatomic, readonly) BOOL simPrimaryOnTap;
+/// Whether the control shows a menu right now.
+@property(nonatomic, readonly) BOOL simMenuOpen;
 - (void)simPrimary:(UIAction *)action;
 - (void)simValueChanged;  // by the person, not by the app
 @end
