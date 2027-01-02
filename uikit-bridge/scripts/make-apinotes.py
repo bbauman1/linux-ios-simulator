@@ -8,6 +8,8 @@ import pathlib, sys
 
 # Types that live inside another type in Swift. The rest are found by prefix: see nested().
 TYPES = """
+NSGlyphProperty NSLayoutManager.GlyphProperty
+NSControlCharacterAction NSLayoutManager.ControlCharacterAction
 UINavigationItemSearchBarPlacement UINavigationItem.SearchBarPlacement
 UINavigationItemTitleAlignment UINavigationItem.TitleAlignment
 UIInterpolatingMotionEffectType UIInterpolatingMotionEffect.EffectType
@@ -278,6 +280,13 @@ NSTextContentManager locationFromLocation:withOffset: location(_:offsetBy:)
 NSTextContentManager offsetFromLocation:toLocation: offset(from:to:)
 NSTextContentManager enumerateTextElementsFromLocation:options:usingBlock: enumerateTextElements(from:options:using:)
 NSTextContentManager performEditingTransactionUsingBlock: performEditingTransaction(_:)
+NSTextElementProvider locationFromLocation:withOffset: location(_:offsetBy:)
+NSTextElementProvider offsetFromLocation:toLocation: offset(from:to:)
+NSTextElementProvider enumerateTextElementsFromLocation:options:usingBlock: enumerateTextElements(from:options:using:)
+NSTextElementProvider replaceContentsInRange:withTextElements: replaceContents(in:with:)
+NSTextElementProvider synchronizeToBackingStore: synchronize(_:)
+NSTextContentManager replaceContentsInRange:withTextElements: replaceContents(in:with:)
+NSTextContentManager synchronizeToBackingStore: synchronize(_:)
 NSTextLayoutManager enumerateTextLayoutFragmentsFromLocation:options:usingBlock: enumerateTextLayoutFragments(from:options:using:)
 NSTextLayoutManager enumerateTextSegmentsInRange:type:options:usingBlock: enumerateTextSegments(in:type:options:using:)
 NSTextLayoutManager textLayoutFragmentForPosition: textLayoutFragment(for:)

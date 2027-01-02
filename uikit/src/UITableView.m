@@ -102,7 +102,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   CGFloat _width;
   int _nesting;
   NSMutableSet *_del, *_ins, *_reload; NSMutableIndexSet *_delS, *_insS, *_reloadS; NSMutableArray<NSArray<NSIndexPath *> *> *_moves;
-  BOOL _updating, _instant, _placing;
+  BOOL _updating, _instant, _placing, _late;
   SIMSwipeController *_swipe;
   UITableViewIndex *_index;
   NSMutableSet<NSIndexPath *> *_ahead; CGFloat _lastTop; BOOL _upward;  // rows told to the prefetcher
@@ -992,6 +992,7 @@ static BOOL Narrow(CGFloat w) { return SIMSystemVersion() < 26 && !SIMIsPad() &&
 #pragma mark Updates
 - (void)beginUpdates {
   if (_nesting++) return;
+  _late = !_sections;
   [self simLoad];
   _del = [NSMutableSet new]; _ins = [NSMutableSet new]; _reload = [NSMutableSet new]; _moves = [NSMutableArray new];
   _delS = [NSMutableIndexSet new]; _insS = [NSMutableIndexSet new]; _reloadS = [NSMutableIndexSet new]; _movesS = [NSMutableDictionary new];
@@ -1026,6 +1027,14 @@ static BOOL Narrow(CGFloat w) { return SIMSystemVersion() < 26 && !SIMIsPad() &&
   [self simEndUpdates:done];
 }
 - (void)endUpdates { [self simEndUpdates:nil]; }
+/// The table asked for its rows only when these updates began, and the app may have added the new ones before that. iOS doesn't mind then.
+/// (A chat app puts its first message in this way, in viewDidLoad.)
+- (BOOL)simLateUpdates:(void (^)(BOOL))done {
+  if (!_late) return NO;
+  [self reloadData];
+  if (done) done(YES);
+  return YES;
+}
 - (void)simEndUpdates:(void (^)(BOOL))done {
   if (_nesting == 0 || --_nesting) return;
   if (_simPlaceholders) {
@@ -1034,8 +1043,10 @@ static BOOL Narrow(CGFloat w) { return SIMSystemVersion() < 26 && !SIMIsPad() &&
   }
   NSArray<SIMSection *> *old = _sections;
   NSInteger n = [self simAskSections], was = (NSInteger)old.count;
-  if (n != was + (NSInteger)_insS.count - (NSInteger)_delS.count)
+  if (n != was + (NSInteger)_insS.count - (NSInteger)_delS.count) {
+    if ([self simLateUpdates:done]) return;
     [NSException raise:NSInternalInconsistencyException format:@"Invalid update: invalid number of sections. The number of sections contained in the table view after the update (%d) must be equal to the number of sections contained in the table view before the update (%d), plus or minus the number of sections inserted or deleted (%d inserted, %d deleted).", (int)n, (int)was, (int)_insS.count, (int)_delS.count];
+  }
   NSMutableDictionary<NSIndexPath *, NSIndexPath *> *map = [NSMutableDictionary new];  // old to new, for rows that stay
   NSMutableDictionary<NSIndexPath *, NSIndexPath *> *moved = [NSMutableDictionary new];
   NSMutableSet *arrivals = [NSMutableSet new];
@@ -1060,8 +1071,10 @@ static BOOL Narrow(CGFloat w) { return SIMSystemVersion() < 26 && !SIMIsPad() &&
           while (to < s->count && ([_ins containsObject:IP(to, i)] || [arrivals containsObject:IP(to, i)])) to++;
           if (to < s->count) { map[p] = IP(to, i); to++; }
         }
-        if (s->count != b->count - gone + came)
+        if (s->count != b->count - gone + came) {
+          if ([self simLateUpdates:done]) return;
           [NSException raise:NSInternalInconsistencyException format:@"Invalid update: invalid number of rows in section %d. The number of rows contained in an existing section after the update (%d) must be equal to the number of rows contained in that section before the update (%d), plus or minus the number of rows inserted or deleted from that section (%d inserted, %d deleted) and plus or minus the number of rows moved into or out of that section.", (int)i, (int)s->count, (int)b->count, (int)came, (int)gone];
+        }
         s->headerView = b->headerView; s->footerView = b->footerView; s->header = b->header; s->footer = b->footer; s->pad = b->pad;
         s->titlesLoaded = YES;
         b->headerView = b->footerView = nil;
@@ -1126,13 +1139,14 @@ static BOOL Narrow(CGFloat w) { return SIMSystemVersion() < 26 && !SIMIsPad() &&
   if (SIMNibLoadView(self, self.nibName, self.nibBundle)) {
     UITableView *t = self.tableView;
     if ([t isKindOfClass:[UITableView class]]) { if (!t.dataSource) t.dataSource = self; if (!t.delegate) t.delegate = self; }
+    [self simPlaceRefreshControl];
     return;
   }
   self.tableView = [[UITableView alloc] initWithFrame:SIMWindowBounds() style:_style];
 }
 - (void)setEditing:(BOOL)e animated:(BOOL)a { [super setEditing:e animated:a]; [self.tableView setEditing:e animated:a]; }
 - (UITableView *)tableView { return (UITableView *)self.view; }
-- (void)setTableView:(UITableView *)t { self.view = t; if (!t.dataSource) t.dataSource = self; if (!t.delegate) t.delegate = self; }
+- (void)setTableView:(UITableView *)t { self.view = t; if (!t.dataSource) t.dataSource = self; if (!t.delegate) t.delegate = self; [self simPlaceRefreshControl]; }
 // Static cells from a storyboard.
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return t.simStaticSections ? (NSInteger)t.simStaticSections.count : 1; }
 - (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return (NSInteger)[t.simStaticSections[s][@"cells"] count]; }

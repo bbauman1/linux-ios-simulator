@@ -267,6 +267,8 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     var onContentUnder: ((_ top: Bool, _ bottom: Bool) -> Void)?
     /// When the animations of the last change end that isn't one of a loop, and whether a loop has changed something since
     private var end = 0.0, loops = false
+    /// The size that the last frame passed on. Asking for the size works out changes too, so comparing before and after a frame isn't enough.
+    private var toldSize: CGSize?
     var _isBusy: Bool { isMade && window != nil && (host.isAdvancing || host.needsUpdate && !loops || now() < end) }
 
     func _frame(at time: Double) {
@@ -278,7 +280,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         guard needsRender || host.needsUpdate || animator.isAnimating else { return }
         if needsRender || host.needsUpdate {
             needsRender = false
-            let before = intrinsicContentSize, tree = host.render(at: time)
+            let tree = host.render(at: time)
             fitted = (bounds.width, probe.fitted.height)
             animator.update(tree, animation: host.animation, at: time)
             if host.isOnlyLooping { loops = true } else { (loops, end) = (false, animator.end) }
@@ -286,7 +288,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
             if statusBar != host.statusBar { statusBar = host.statusBar; onStatusBar?() }
             if contentUnder != host.contentUnder { contentUnder = host.contentUnder; onContentUnder?(contentUnder.top, contentUnder.bottom) }
             if barChanges != host.barChanges { barChanges = host.barChanges; onBar?(host.hostedBar) }
-            if sizesContent, before != intrinsicContentSize { invalidateIntrinsicContentSize(); superview?.setNeedsLayout() }
+            if sizesContent, toldSize != intrinsicContentSize { toldSize = intrinsicContentSize; invalidateIntrinsicContentSize(); superview?.setNeedsLayout() }
             onIdealSize?(probe.ideal)
         }
         let tree = animator.frame(at: time)

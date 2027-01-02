@@ -75,6 +75,8 @@ public struct _SIMArguments {
         if let n = v as? NSNumber, let t = CGFloat(truncating: n) as? T ?? n.doubleValue as? T ?? n.floatValue as? T { return t }  // A whole number for a fraction
         if let v = v as? NSValue, v._numbers != nil, let t = _geometry(v) as? T { return t }  // what a storyboard holds for a size or a point
         if let v, let twin = _twin(v, T.self) { return twin }
+        // A control's action with a Bool as its parameter gets the control. iOS reads the lowest bit of its address, which is never set.
+        if v == nil || type(of: v!) is AnyClass, let no = false as? T, T.self == Bool.self { return no }
         // iOS hands over an outlet of another class unchecked, and stops only where it is used. Where nil is possible, that is nearest.
         if let v, let none = Optional<Any>.none as? T { NSLog("An outlet or argument expects %@ and got %@, so it stays nil: %@", "\(T.self)", "\(type(of: v))", "\(v)"); return none }
         if let v { fatalError("The method expects \(T.self) and got \(type(of: v)): \(v)") }

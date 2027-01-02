@@ -1276,6 +1276,15 @@ static void TestTable(void) {
   @try { [t deleteRowsAtIndexPaths:@[ [NSIndexPath indexPathForRow:0 inSection:0] ] withRowAnimation:UITableViewRowAnimationNone]; }
   @catch (NSException *e) { threw = [e.name isEqual:NSInternalInconsistencyException]; }
   CHECK(threw);
+
+  // A table that hasn't asked for its rows yet: the app adds one, and inserts it.
+  BigTable *early = [[BigTable alloc] initWithStyle:UITableViewStylePlain];
+  early.rows = [NSMutableArray arrayWithObject:@"First"];
+  [early.tableView insertRowsAtIndexPaths:@[ [NSIndexPath indexPathForRow:0 inSection:0] ] withRowAnimation:UITableViewRowAnimationAutomatic];
+  CHECK([early.tableView numberOfRowsInSection:0] == 1);
+  gWindow.rootViewController = early;
+  SIMHostAdvance(0);
+  CHECK([[early.tableView cellForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]].textLabel.text isEqual:@"First"]);
 }
 
 static void Both(NSString *dir, NSString *name) {
@@ -7567,6 +7576,15 @@ static void TestRefresh(NSString *root) {
     NEAR(t.contentOffset.y, rest, 0.5);
     CHECK(c.superview == nil);
   }
+  {  // A storyboard sets it before the table is there, which must not load the table.
+    UITableViewController *page = [UITableViewController new];
+    UIRefreshControl *c = [UIRefreshControl new];
+    page.refreshControl = c;
+    CHECK(!page.viewIfLoaded && page.refreshControl == c);
+    UITableView *own = [[UITableView alloc] initWithFrame:CGRectMake(0, 0, 300, 500) style:UITableViewStylePlain];
+    page.tableView = own;
+    CHECK(own.refreshControl == c && page.refreshControl == c);
+  }
   FreshRoot();
 }
 @interface NumberedPage : UIViewController
@@ -12249,6 +12267,20 @@ static void TestMovingAnimatedLayers(void) {
   [c removeFromSuperlayer];
   SIMHostAdvance(0.02);
   CHECK(![c animationForKey:@"fade"]);
+  // Animations that are meant to stay come back with their layer: a paused one, as Lottie's pictures, one that has ended, and one without an end.
+  UIView *row = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 50, 50)]; [w addSubview:row];
+  CALayer *paused = [CALayer layer], *ended = [CALayer layer], *turning = [CALayer layer];
+  for (CALayer *l in @[ paused, ended, turning ]) [row.layer addSublayer:l];
+  fade.removedOnCompletion = NO; fade.fillMode = kCAFillModeBoth;
+  paused.speed = 0; [paused addAnimation:fade forKey:@"stay"]; paused.timeOffset = 2.5;
+  fade.duration = 0.05; [ended addAnimation:fade forKey:@"stay"]; ended.opacity = 0;
+  fade.repeatCount = INFINITY; [turning addAnimation:fade forKey:@"stay"];
+  fade.removedOnCompletion = YES; [turning addAnimation:fade forKey:@"passes"];
+  SIMHostAdvance(0.1);
+  NEAR(paused.presentationLayer.opacity, 0.5, 0.01);
+  for (int i = 0; i < 2; i++) { [row removeFromSuperview]; SIMHostAdvance(0.1); [w addSubview:row]; SIMHostAdvance(0.05); }
+  NEAR(paused.presentationLayer.opacity, 0.5, 0.01); NEAR(ended.presentationLayer.opacity, 1, 0.01);
+  CHECK([paused animationForKey:@"stay"] && [ended animationForKey:@"stay"] && [turning.animationKeys isEqual:@[ @"stay" ]], "%@", turning.animationKeys);
   w.hidden = YES;
 }
 static void TestGraphicsValuesByName(void) {
@@ -13100,6 +13132,27 @@ static void TestInspector(void) {
   Window(W);
   w.hidden = YES;
 }
+// The app's own view at the bottom, under tabs that are at the top. Measured on an 11-inch iPad with iOS 27.2.
+static void TestAccessoryOnAPad(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  CGSize z = w.bounds.size;
+  UITabBarController *t = [UITabBarController new];
+  t.tabs = @[ [[UITab alloc] initWithTitle:@"One" image:nil identifier:@"one" viewControllerProvider:^(UITab *_) { return [UIViewController new]; }] ];
+  t.mode = UITabBarControllerModeTabSidebar;
+  UIView *player = [UIView new];
+  t.bottomAccessory = [[UITabAccessory alloc] initWithContentView:player];
+  w.rootViewController = t;
+  [w makeKeyAndVisible];
+  t.sidebar.hidden = YES;
+  SIMHostAdvance(1);
+  CGFloat up = w.safeAreaInsets.bottom + 64;
+  CHECK(Near([player convertRect:player.bounds toView:nil], 20, z.height - up, z.width - 40, 64));
+  CHECK(t.viewControllers[0].view.safeAreaInsets.bottom == up && player.traitCollection.tabAccessoryEnvironment == UITabAccessoryEnvironmentRegular);
+  t.sidebar.hidden = NO;
+  SIMHostAdvance(1);
+  CHECK(Near([player convertRect:player.bounds toView:nil], 300, z.height - up, z.width - 320, 64));
+  w.hidden = YES;
+}
 static void TestPadWindows(void) {
   UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
   UISplitViewController *s = [[UISplitViewController alloc] initWithStyle:UISplitViewControllerStyleDoubleColumn];
@@ -13508,12 +13561,18 @@ int main(int argc, char **argv) {
     // Started once more by itself, to check the launch argument.
     if (argc > 2 && !strcmp(argv[2], "-AppleLanguages")) return ![NSLocale.preferredLanguages.firstObject isEqual:@"fr"];
     CHECK(system([NSString stringWithFormat:@"'%s' /tmp -AppleLanguages '(fr)'", argv[0]].UTF8String) == 0);
+    // And as in a download, where the folder that GNUstep was built for doesn't exist.
+    if (argc > 2 && !strcmp(argv[2], "moved"))
+      return ![NSLocale.preferredLanguages.firstObject isEqual:@"en"] || ![NSBundle bundleForLibrary:@"gnustep-base"];
+    [@"GNUSTEP_SYSTEM_LIBRARY=/tmp/not-there\nGNUSTEP_LOCAL_LIBRARY=/tmp/not-there\nGNUSTEP_NETWORK_LIBRARY=/tmp/not-there\n"
+        writeToFile:[dir stringByAppendingPathComponent:@"moved.conf"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+    CHECK(system([NSString stringWithFormat:@"GNUSTEP_CONFIG_FILE='%@/moved.conf' '%s' /tmp moved", dir, argv[0]].UTF8String) == 0);
     if (argc > 2 && !strcmp(argv[2], "windows")) {
       SIMHostSetDevice(gPad);
       SIMHostLaunch(nil);
       TestSharingOnAPad(); TestBarsBesideTabs(); TestEditorBarsOnAPad(); TestPadWindows(); TestRowsInAnOpeningPanel(); TestAssetsForAPad();
       TestTabSidebar();
-      if (SIMSystemVersion() >= 26) TestInspector();
+      if (SIMSystemVersion() >= 26) { TestInspector(); TestAccessoryOnAPad(); }
       printf("%d checks of an iPad's windows, %d failed\n", gChecks, gFailures);
       return gFailures ? 1 : 0;
     }
