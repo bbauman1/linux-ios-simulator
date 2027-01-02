@@ -4252,6 +4252,7 @@ static void TestMaskLeavesTree(void) {
   page.layer.mask = fade.layer;
   CHECK(page.layer.mask == fade.layer, "the mask stays");
 }
+static UILabel *LabelWith(UIView *in, NSString *text);
 static void TestWheelSettles(void) {
   UIViewController *c = [UIViewController new];
   gWindow.rootViewController = c;
@@ -4269,6 +4270,26 @@ static void TestWheelSettles(void) {
   while (!rows.told && t < 2) { SIMHostAdvance(1 / 60.0); t += 1 / 60.0; }
   CHECK(rows.told == 1, "%ld", (long)rows.told);
   CHECK(t > 0.1 && t < 0.4, "%g", t);
+  // Thrown, it coasts as a scroll view does: y = (way + 5) (1 - e^(-2t)).
+  [p selectRow:0 inComponent:0 animated:NO]; rows.told = 0; SIMHostAdvance(1 / 60.0);
+  for (int i = 0; i <= 5; i++) { SIMHostTouch(i ? UITouchPhaseMoved : UITouchPhaseBegan, 0, CGPointMake(170, 260 - 8 * i)); SIMHostAdvance(1 / 60.0); }
+  SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(170, 220));
+  t = 0;
+  while (!rows.told && t < 4) { SIMHostAdvance(1 / 60.0); t += 1 / 60.0; }
+  CHECK(rows.told > 2, "%ld", (long)rows.told);
+  CHECK(t > 1.2 && t < 3, "%g", t);
+}
+static void TestSegmentWidths(void) {
+  BOOL now = SIMSystemVersion() >= 26;
+  UISegmentedControl *s = [[UISegmentedControl alloc] initWithItems:@[ @"All", @"Much longer", @"3" ]];
+  CGFloat longest = [@"Much longer" sizeWithAttributes:@{NSFontAttributeName : [UIFont systemFontOfSize:13 weight:now ? UIFontWeightMedium : UIFontWeightRegular]}].width;
+  CGFloat wide = (ceil(longest) + 18) * 3 + (now ? 0 : 2);
+  NEAR(s.intrinsicContentSize.width, wide, 0.01);
+  s.selectedSegmentIndex = 1; [s layoutIfNeeded];
+  NEAR(s.intrinsicContentSize.width, wide, 0.01);
+  s.frame = CGRectMake(0, 0, 120, 32); [s layoutIfNeeded];
+  UILabel *l = LabelWith(s, @"Much longer");
+  NEAR(l.frame.origin.x, 6, 0.01);
 }
 static void TestScrollDistance(void) {
   UIViewController *c = [UIViewController new];
@@ -11752,7 +11773,7 @@ int main(int argc, char **argv) {
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
-    TestLayoutOrder(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+    TestSegmentWidths(); TestLayoutOrder(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
     TestCollectionMembers(dir);

@@ -423,14 +423,15 @@ NSString *SIMFirstText(UIView *v) {
 - (void)layoutSubviews {
   [super layoutSubviews];
   CGSize s = _label.intrinsicContentSize, b = self.bounds.size;
-  CGFloat k = UIScreen.mainScreen.scale, w = MIN(s.width, b.width);
+  CGFloat k = UIScreen.mainScreen.scale, w = MIN(s.width, MAX(0, b.width - 12));  // a shortened title stays 6 points from the edges
   _label.frame = CGRectMake(round((b.width - w) / 2 * k) / k, round((b.height - s.height) / 2 * k) / k, w, s.height);
   _image.frame = self.bounds;
   if (_move.horizontal || _move.vertical) { _label.frame = CGRectOffset(_label.frame, _move.horizontal, _move.vertical); _image.frame = CGRectOffset(_image.frame, _move.horizontal, _move.vertical); }
   if (_shift.width || _shift.height) { _label.frame = CGRectOffset(_label.frame, _shift.width, _shift.height); _image.frame = CGRectOffset(_image.frame, _shift.width, _shift.height); }
 }
+- (UIFont *)simFont:(BOOL)on { return [UIFont systemFontOfSize:_owner.simOnGlass ? 15 : 13 weight:on ? UIFontWeightSemibold : Now() ? UIFontWeightMedium : UIFontWeightRegular]; }
 - (void)simUpdate {
-  _label.font = [UIFont systemFontOfSize:_owner.simOnGlass ? 15 : 13 weight:_on && !Now() ? UIFontWeightSemibold : UIFontWeightMedium];
+  _label.font = [self simFont:_on];
   _label.textColor = _image.tintColor = _off ? UIColor.tertiaryLabelColor : UIColor.labelColor;
   NSMutableDictionary *a = [NSMutableDictionary dictionaryWithDictionary:[_owner titleTextAttributesForState:UIControlStateNormal] ?: @{}];
   if (_on || _off) [a addEntriesFromDictionary:[_owner titleTextAttributesForState:_off ? UIControlStateDisabled : UIControlStateSelected] ?: @{}];
@@ -596,7 +597,15 @@ NSString *SIMFirstText(UIView *v) {
   [self setNeedsLayout];
 }
 // Whole points per segment, with a 1 point line between them on iOS 18.
-- (CGFloat)simContent:(UISegment *)s { return ceil(s.label ? s.label.intrinsicContentSize.width : s.image.intrinsicContentSize.width) + 20; }
+// Measured on iOS 18.0 and 27.2: 18 points of room beside the title as it looks when it isn't chosen, so choosing one changes no width.
+- (CGFloat)simContent:(UISegment *)s {
+  CGFloat w = s.image.intrinsicContentSize.width;
+  if (s.label) {
+    UIFont *f = [self titleTextAttributesForState:UIControlStateNormal][NSFontAttributeName] ?: [s simFont:NO];
+    w = [s.label.text ?: @"" sizeWithAttributes:@{NSFontAttributeName : f}].width;
+  }
+  return MAX(ceil(w - 1e-6) + 18, Now() ? 32 : 0);
+}
 - (CGRect)simRect:(NSInteger)i {
   NSInteger n = (NSInteger)_segments.count;
   BOOL set = _apportionsSegmentWidthsByContent;
@@ -651,11 +660,13 @@ NSString *SIMFirstText(UIView *v) {
 }
 - (CGSize)intrinsicContentSize {
   CGFloat widest = 0, set = 0;
-  NSUInteger equal = 0;
-  for (UISegment *s in _segments) if (s.width > 0) set += s.width; else if (_apportionsSegmentWidthsByContent) set += [self simContent:s]; else equal++;
-  if (set > 0) { for (UISegment *s in _segments) if (!(s.width > 0)) widest = MAX(widest, [self simContent:s]); return CGSizeMake(set + widest * equal, 31); }
-  for (UISegment *s in _segments) widest = MAX(widest, s.label ? s.label.intrinsicContentSize.width : s.image.intrinsicContentSize.width);
-  return CGSizeMake((ceil(widest) + 20) * _segments.count, 31);
+  NSUInteger equal = 0, n = _segments.count;
+  for (UISegment *s in _segments) {
+    if (s.width > 0) set += s.width;
+    else if (_apportionsSegmentWidthsByContent) set += [self simContent:s];
+    else { equal++; widest = MAX(widest, [self simContent:s]); }
+  }
+  return CGSizeMake(set + widest * equal + (Now() || !n ? 0 : n - 1), 31);
 }
 - (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(self.intrinsicContentSize.width, 32); }
 - (UIEdgeInsets)alignmentRectInsets { return UIEdgeInsetsMake(0, 0, 1, 0); }
