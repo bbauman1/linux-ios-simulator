@@ -5494,6 +5494,33 @@ static void old_png_gamma() {
     sr_release(i);
 }
 
+// Contexts with pixels of their own in the app's format: an image keeps what it shows, whatever is drawn or written afterwards.
+static void own_pixels() {
+    for (auto format : {SR_PIXELS_BGRA, SR_PIXELS_BGRX, SR_PIXELS_RGBA, (SrPixelFormat)(SR_PIXELS_BGRA | SR_PIXELS_DISPLAY_P3)}) {
+        SrContext *c = sr_context_create_bitmap_on(nullptr, 40, 30, 192, format, 1);
+        auto fill = [&](double r, double b) { sr_context_set_fill_color(c, sr_rgba(r, 0, b, 1)); sr_context_fill_rect(c, sr_rect(0, 0, 40, 30)); };
+        auto shows = [](SrImage *i, int r, int b) {
+            std::vector<uint8_t> px(40 * 30 * 4);
+            return sr_image_read_rgba(i, px.data(), 160, true) && std::abs(px[4000] - r) < 3 && std::abs(px[4002] - b) < 3 && px[4003] == 255;
+        };
+        fill(1, 0);
+        SrImage *first = sr_context_copy_image(c);
+        fill(0, 1);
+        SrImage *second = sr_context_copy_image(c);
+        CHECK(shows(first, 255, 0) && shows(second, 0, 255));
+        auto *px = (uint8_t *)sr_context_pixels(c);
+        CHECK(px && (px[192 * 20 + 8] > 230) == (format != SR_PIXELS_RGBA));
+        for (int y = 0; y < 30; y++) for (int x = 0; x < 40; x++) for (int k = 0; k < 3; k++) px[y * 192 + x * 4 + k] = 0;  // the app's own writing
+        SrImage *third = sr_context_copy_image(c);
+        fill(1, 0);
+        CHECK(px == sr_context_pixels(c) && px[192 * 20 + 8 + (format == SR_PIXELS_RGBA ? 0 : 2)] > 220);  // the pixels stay in place
+        SrImage *fourth = sr_context_copy_image(c);
+        sr_release(c);
+        CHECK(shows(first, 255, 0) && shows(second, 0, 255) && shows(third, 0, 0) && shows(fourth, 255, 0));
+        for (auto *i : {first, second, third, fourth}) sr_release(i);
+    }
+}
+
 int main() {
     sr_fonts_prepare();  // the first tests with text wait for it
     old_png_gamma();
@@ -5535,6 +5562,7 @@ int main() {
     turned_effects();
     kept_effects();
     images_for_later();
+    own_pixels();
     huge_materials();
     recorded_materials();
     turned_gradient();

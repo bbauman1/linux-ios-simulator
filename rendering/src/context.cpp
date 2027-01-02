@@ -1500,7 +1500,7 @@ static SrContext *context_on(sk_sp<SkSurface> s, double scale, bool own) {
 }
 SrContext *sr_context_create_bitmap(int32_t w, int32_t h, double scale) { return context_on(make_surface(w, h), scale, true); }
 SrContext *sr_context_create_bitmap_on(void *pixels, int32_t w, int32_t h, int64_t stride, SrPixelFormat format, double scale) {
-    if (!pixels || w <= 0 || h <= 0 || w > 32767 || h > 32767) return nullptr;
+    if (w <= 0 || h <= 0 || w > 32767 || h > 32767) return nullptr;
     SkColorType type; SkAlphaType alpha = kPremul_SkAlphaType;
     const bool p3 = format & SR_PIXELS_DISPLAY_P3;
     switch ((int)format & ~SR_PIXELS_DISPLAY_P3) {
@@ -1516,7 +1516,7 @@ SrContext *sr_context_create_bitmap_on(void *pixels, int32_t w, int32_t h, int64
     auto info = SkImageInfo::Make(w, h, type, alpha, p3 ? display_p3() : SkColorSpace::MakeSRGB());
     if (stride < (int64_t)info.minRowBytes()) return nullptr;
     SkSurfaceProps props(0, kUnknown_SkPixelGeometry, 0.0f, 1.0f);
-    return context_on(SkSurfaces::WrapPixels(info, pixels, (size_t)stride, &props), scale, false);
+    return context_on(pixels ? SkSurfaces::WrapPixels(info, pixels, (size_t)stride, &props) : SkSurfaces::Raster(info, (size_t)stride, &props), scale, false);
 }
 SrContext *sr_context_create_frame_on(void *pixels, int32_t w, int32_t h, int64_t stride, double scale) {
     auto *c = context_on(surface_on(pixels, w, h, stride), scale, true);
@@ -1551,6 +1551,15 @@ void sr_context_flush(SrContext *c) {
     sr_drawing_wait();
 }
 void sr_context_shares_pixels(SrContext *c) { if (c) c->shares_pixels = true; }
+void *sr_context_pixels(SrContext *c) {
+    sr_context_flush(c);
+    SkPixmap now;
+    if (!c || !c->surface) return nullptr;
+    // An image that was made before keeps what it shows.
+    if (!c->shares_pixels) c->surface->notifyContentWillChange(SkSurface::kRetain_ContentChangeMode);
+    c->shares_pixels = true;
+    return c->surface->peekPixels(&now) ? now.writable_addr() : nullptr;
+}
 SrImage *sr_context_copy_image(SrContext *c) {
     sr_context_flush(c);
     // Skia hands out the same picture until something is drawn, and doesn't see what the app writes into the pixels itself. Also, nobody fills in the
@@ -1562,7 +1571,7 @@ SrImage *sr_context_copy_image(SrContext *c) {
         const SrPixelFormat format = type == kAlpha_8_SkColorType ? SR_PIXELS_ALPHA : type == kGray_8_SkColorType ? SR_PIXELS_GRAY : now.isOpaque() ? (blue ? SR_PIXELS_BGRX : SR_PIXELS_RGBX) : blue ? SR_PIXELS_BGRA : SR_PIXELS_RGBA;
         if (four || format == SR_PIXELS_ALPHA || format == SR_PIXELS_GRAY) return sr_image_create_pixels(now.addr(), now.width(), now.height(), (int64_t)now.rowBytes(), format, c->scale);
     }
-    if (c && c->surface && c->shares_pixels) c->surface->notifyContentWillChange(SkSurface::kRetain_ContentChangeMode);
+    if (c && c->surface && c->shares_pixels && c->surface->peekPixels(&now)) return wrap_image(in_srgb(SkImages::RasterFromPixmapCopy(now)), c->scale);
     return c && c->surface ? wrap_image(in_srgb(c->surface->makeImageSnapshot()), c->scale) : nullptr;
 }
 

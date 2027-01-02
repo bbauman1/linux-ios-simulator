@@ -236,6 +236,8 @@ SR_API bool sr_pdf_finish(SrPdf *, void (*write)(void *user, const void *bytes, 
 SR_API SrContext *sr_context_create_bitmap(int32_t pixel_width, int32_t pixel_height, double scale);
 // For a context over the caller's pixels: the caller also writes them itself, so that an image of them has to look at them anew.
 SR_API void sr_context_shares_pixels(SrContext *);
+// The context's own pixels for a caller that reads or writes them, which then counts as above. They stay in place from then on.
+SR_API void *sr_context_pixels(SrContext *);
 SR_API SrImage *sr_context_copy_image(SrContext *);  // bitmap contexts only
 // For a whole frame on the caller's memory, such as memory shared with another process: 8 bits each for red, green, blue and
 // alpha, premultiplied. Starts transparent, whatever is in the memory. Unlike sr_context_create_bitmap_on, it draws on several
@@ -250,7 +252,8 @@ typedef void (*SrDone)(void *user);
 SR_API SrContext *sr_context_create_later_on(void *pixels, int32_t pixel_width, int32_t pixel_height, int64_t bytes_per_row, double scale);
 SR_API void sr_context_draw_start(SrContext *, SrDone done, void *user);
 SR_API void sr_context_flush(SrContext *);  // bitmap contexts only; does nothing for the others
-// The same over the caller's pixels, which it draws on at once and which must outlive it: CGBitmapContextCreate.
+// The same over the caller's pixels, which it draws on at once and which must outlive it: CGBitmapContextCreate. With NULL they are the
+// context's own, transparent at first, and an image of them takes no copy until something else is drawn.
 SR_API SrContext *sr_context_create_bitmap_on(void *pixels, int32_t pixel_width, int32_t pixel_height, int64_t bytes_per_row, SrPixelFormat, double scale);
 
 SR_API void sr_context_save(SrContext *);

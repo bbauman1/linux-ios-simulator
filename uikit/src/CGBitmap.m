@@ -342,12 +342,11 @@ CGDataProviderRef CGImageGetDataProvider(CGImageRef i) {
 #pragma mark Bitmap contexts
 
 @interface SIMCGBitmapContext : SIMCGContext { @public
-  void *_data; size_t _w, _h, _stride, _bpp; bool _owned; CGBitmapContextReleaseDataCallback _release; void *_info; uint32_t _format; id _space; }
+  void *_data; size_t _w, _h, _stride, _bpp; CGBitmapContextReleaseDataCallback _release; void *_info; uint32_t _format; id _space; }
 @end
 @implementation SIMCGBitmapContext
 - (void)dealloc {
   sr_release(_c); _c = NULL;  // before the pixels it draws on
-  if (_owned) free(_data);
   if (_release) _release(_info, _data);
 }
 @end
@@ -362,15 +361,14 @@ CGContextRef CGBitmapContextCreateWithData(void *data, size_t w, size_t h, size_
   if (!w || !h || w > 32767 || h > 32767 || !Format(bpc, bpp, s, info, &f, &straight, &alphaLeads) || straight || alphaLeads) return NULL;
   if (!stride && !data) stride = (w * bpp / 8 + 63) & ~(size_t)63;
   if (stride < w * bpp / 8) return NULL;
-  void *pixels = data ?: calloc(h, stride);
-  SrContext *sr = pixels ? sr_context_create_bitmap_on(pixels, (int32_t)w, (int32_t)h, (int64_t)stride, IsP3(s) ? f | SR_PIXELS_DISPLAY_P3 : f, 1) : NULL;
-  if (!sr) { if (!data) free(pixels); return NULL; }
+  SrContext *sr = sr_context_create_bitmap_on(data, (int32_t)w, (int32_t)h, (int64_t)stride, IsP3(s) ? f | SR_PIXELS_DISPLAY_P3 : f, 1);
+  if (!sr) return NULL;
   if (data) sr_context_shares_pixels(sr);
   sr_context_translate(sr, 0, (double)h);
   sr_context_scale(sr, 1, -1);
   SIMCGBitmapContext *c = [[SIMCGBitmapContext alloc] initTaking:sr];
   c->_flipped = h;
-  c->_data = pixels; c->_w = w; c->_h = h; c->_stride = stride; c->_bpp = bpp; c->_owned = !data; c->_release = release; c->_info = releaseInfo;
+  c->_data = data; c->_w = w; c->_h = h; c->_stride = stride; c->_bpp = bpp; c->_release = release; c->_info = releaseInfo;
   c->_format = info; c->_space = s ? Retain(s) : nil;
   return REF(CGContextRef, c);
 }
@@ -382,17 +380,20 @@ SIMCGContext *SIMImageContext(size_t w, size_t h, double k, BOOL opaque) {
   SrPixelFormat f; bool straight, alphaLeads;
   if (w > 32767 || h > 32767 || !Format(8, 32, srgb, info, &f, &straight, &alphaLeads)) return [[SIMCGContext alloc] initTaking:sr_context_create_bitmap((int32_t)w, (int32_t)h, k)];
   size_t stride = (w * 4 + 63) & ~(size_t)63;
-  void *pixels = calloc(h, stride);
-  SrContext *sr = pixels ? sr_context_create_bitmap_on(pixels, (int32_t)w, (int32_t)h, (int64_t)stride, f, k) : NULL;
-  if (!sr) { free(pixels); return [[SIMCGContext alloc] initTaking:sr_context_create_bitmap((int32_t)w, (int32_t)h, k)]; }
+  SrContext *sr = sr_context_create_bitmap_on(NULL, (int32_t)w, (int32_t)h, (int64_t)stride, f, k);
+  if (!sr) return [[SIMCGContext alloc] initTaking:sr_context_create_bitmap((int32_t)w, (int32_t)h, k)];
   SIMCGBitmapContext *c = [[SIMCGBitmapContext alloc] initTaking:sr];
-  c->_data = pixels; c->_w = w; c->_h = h; c->_stride = stride; c->_bpp = 32; c->_owned = YES; c->_format = info; c->_space = Retain(srgb);
+  c->_w = w; c->_h = h; c->_stride = stride; c->_bpp = 32; c->_format = info; c->_space = Retain(srgb);
   return c;
 }
 CGContextRef CGBitmapContextCreate(void *data, size_t w, size_t h, size_t bpc, size_t stride, CGColorSpaceRef s, uint32_t info) {
   return CGBitmapContextCreateWithData(data, w, h, bpc, stride, s, info, NULL, NULL);
 }
-void *CGBitmapContextGetData(CGContextRef c) { SIMCGBitmapContext *b = Bitmap(c); if (b) sr_context_shares_pixels(b->_c); return b ? b->_data : NULL; }
+void *CGBitmapContextGetData(CGContextRef c) {
+  SIMCGBitmapContext *b = Bitmap(c);
+  // The context's own are only asked for here, so that most images of it need no copy.
+  return !b ? NULL : b->_data ?: sr_context_pixels(b->_c);
+}
 size_t CGBitmapContextGetWidth(CGContextRef c) { SIMCGBitmapContext *b = Bitmap(c); return b ? b->_w : 0; }
 size_t CGBitmapContextGetHeight(CGContextRef c) { SIMCGBitmapContext *b = Bitmap(c); return b ? b->_h : 0; }
 size_t CGBitmapContextGetBytesPerRow(CGContextRef c) { SIMCGBitmapContext *b = Bitmap(c); return b ? b->_stride : 0; }
