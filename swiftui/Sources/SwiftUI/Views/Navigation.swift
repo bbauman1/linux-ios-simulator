@@ -942,7 +942,7 @@ struct NavigationBar: View {
                 // Searching replaces the title and buttons until Cancel.
                 SearchRow(search: content, title: search, isSearching: isSearching, fold: fold)
                 .geometryGroup()  // The button that comes in stays level with the field.
-                .padding(usesGlass ? EdgeInsets(top: 0, leading: 16, bottom: min(10, search.searchHeight - fold), trailing: 16) : EdgeInsets(top: isSearching ? isWide ? 7 : 8 + 2 / 3 : 1, leading: isWide ? margin : 16, bottom: isSearching ? 7 + 1 / 3 : 15, trailing: isWide ? margin : 16))
+                .padding(usesGlass ? EdgeInsets(top: isSearching && isInSheet && !isWide ? 16 : 0, leading: 16, bottom: min(10, search.searchHeight - fold), trailing: 16) : EdgeInsets(top: isSearching ? isWide ? 7 : 8 + 2 / 3 : 1, leading: isWide ? margin : 16, bottom: isSearching ? 7 + 1 / 3 : 15, trailing: isWide ? margin : 16))
                 .offset(y: isSearching ? 0 : search.pull.get())
                 .barElement(isSearching ? nil : .search)
                 if isSearching, let scopes = bar.scopes { ScopeBar(scopes: scopes, search: content) }
@@ -992,7 +992,13 @@ private struct SearchSymbolLook: ViewModifier {
     func body(content: Content) -> some View { if usesGlass { content.barButtonGlass() } else { content } }
 }
 private struct BarButtonLook: ViewModifier {
-    func body(content: Content) -> some View { content.environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly)).environment(\.isInBar, true).imageScale(.large) }
+    @Environment(\.editMode) private var mode
+    @Environment(\.usesGlass) private var usesGlass
+    func body(content: Content) -> some View {
+        content.environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly)).environment(\.isInBar, true).imageScale(.large)
+            // On iOS 18.0 "Edit" turns into "Done" at once, while the list still moves.
+            .transaction(value: !usesGlass && mode?.wrappedValue.isEditing == true) { $0.animation = nil }
+    }
 }
 /// Bar buttons next to each other without glass. Each has room on both sides, measured on iOS 18.0, except at the ends of the bar.
 /// Buttons without glass take touches in the bar's whole height and a little beside them, however small their symbol is.
