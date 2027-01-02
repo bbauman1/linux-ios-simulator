@@ -99,7 +99,7 @@ typedef NS_OPTIONS(NSUInteger, NSTextListOptions) { NSTextListPrependEnclosingMa
 @property(nonatomic, readonly) CGFloat lineSpacing, paragraphSpacing, lineHeightMultiple, minimumLineHeight, maximumLineHeight;
 @property(nonatomic, readonly) CGFloat paragraphSpacingBefore, firstLineHeadIndent, headIndent, tailIndent, defaultTabInterval;
 @property(nonatomic, readonly) NSWritingDirection baseWritingDirection;
-@property(nonatomic, readonly, copy) NSArray<NSTextTab *> *tabStops;
+@property(null_unspecified, nonatomic, readonly, copy) NSArray<NSTextTab *> *tabStops;  // like the mutable one's, or Swift can't override it
 @property(nonatomic, readonly, copy) NSArray<NSTextList *> *textLists;
 /// Kept, but words are not hyphenated.
 @property(nonatomic, readonly) float hyphenationFactor;

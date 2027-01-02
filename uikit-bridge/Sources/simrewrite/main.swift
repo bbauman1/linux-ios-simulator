@@ -925,7 +925,7 @@ final class Rewriter: SyntaxVisitor {
     private static let textTraits: Set = ["autocapitalizationType", "autocorrectionType", "spellCheckingType", "smartQuotesType", "smartDashesType", "smartInsertDeleteType", "keyboardType", "keyboardAppearance", "returnKeyType", "textContentType"]
     override func visit(_ n: OptionalChainingExprSyntax) -> SyntaxVisitorContinueKind {
         if let inner = n.expression.as(OptionalChainingExprSyntax.self), isDelegatesWindow(inner.expression) || isWindow(inner.expression) { edits.append((range(n.questionMark), "")) }
-        if let member = n.expression.as(MemberAccessExprSyntax.self), member.base != nil, ["textInputView", "tabStops"].contains(member.declName.baseName.text) {
+        if let member = n.expression.as(MemberAccessExprSyntax.self), member.base != nil, member.declName.baseName.text == "textInputView" {
             let start = range(n.expression).lowerBound; edits.append((start..<start, "_optional(")); edits.append((range(n.questionMark), ")?"))
         }
         return .visitChildren

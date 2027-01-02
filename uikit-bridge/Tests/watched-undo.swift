@@ -40,7 +40,7 @@ final class Formula { let size: CGFloat; init?(_ source: String, textFont: CTFon
         precondition(style.tabStops.first?.location == 56)
         let features: [[UIFontDescriptor.FeatureKey: Int]] = [[.type: kUpperCaseType, .selector: kUpperCaseSmallCapsSelector]]
         precondition(features.count == 1)
-        let storage = NSTextStorage(string: "one"), same = NSAttributedString(attributedString: storage)
+        let storage = NSTextStorage(string: "one"), same = NSAttributedString(string: "one")
         precondition(storage.isEqual(to: same) && !storage.isEqual(to: NSAttributedString(string: "two")))
         let drag = NSItemProvider(); drag.teamData = Data([1])
         precondition((drag.copy() as! NSItemProvider).teamData == Data([1]))
