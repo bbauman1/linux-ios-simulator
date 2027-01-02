@@ -127,8 +127,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798854971.4600408,
-  "beat": 1798854971.4600408
+  "since": 1798854973.6959665,
+  "beat": 1798854973.6959665
  },
  "limit": 8,
  "runs": [
@@ -215,13 +215,11 @@
    "kind": "train",
    "prs": [
     1000256,
-    1000241,
-    1000244
+    1000241
    ],
    "shas": [
     "386e7158e2207762314caaf6d4115dbdc4177462",
-    "e4a31bce8c0c7917fa3e7caf8908ad6f95fe3bf3",
-    "31a411ebbfb297d561f6f3b59abcaa17ec2e4ced"
+    "e4a31bce8c0c7917fa3e7caf8908ad6f95fe3bf3"
    ],
    "since": 1798854955.0359025,
    "beat": 1798854955.0359027
@@ -653,6 +651,12 @@
    "c3256cb36923b5e1a2bc27e546f495e9cb301767",
    1000253,
    "e8c7ebd66210b9eb1b577b82fce8fb29894ce35b"
+  ],
+  [
+   1000244,
+   "31a411ebbfb297d561f6f3b59abcaa17ec2e4ced",
+   1000238,
+   "c147ff2aa457a13ff2d6bf463f4b0108f90bbc54"
   ]
  ]
 }
