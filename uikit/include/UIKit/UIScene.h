@@ -6,6 +6,7 @@ NS_ASSUME_NONNULL_BEGIN
 @class NSUserActivity, UIApplicationShortcutItem, UITraitCollection, UIWindowScene, UIWindowSceneGeometry, UIWindowSceneWindowingControlStyle, UIStoryboard, UIWindow, UIScreen, UIScene, UISceneConfiguration;
 typedef NSString *UISceneSessionRole NS_TYPED_ENUM;
 UIKIT_EXTERN UISceneSessionRole const UIWindowSceneSessionRoleApplication;
+UIKIT_EXTERN UISceneSessionRole const UIWindowSceneSessionRoleExternalDisplayNonInteractive, UIWindowSceneSessionRoleExternalDisplay;  // no second screen here, so no scene has them
 typedef NS_ENUM(NSInteger, UISceneActivationState) {
   UISceneActivationStateUnattached = -1, UISceneActivationStateForegroundActive,
   UISceneActivationStateForegroundInactive, UISceneActivationStateBackground,

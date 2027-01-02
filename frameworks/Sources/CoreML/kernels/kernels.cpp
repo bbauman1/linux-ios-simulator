@@ -12,7 +12,7 @@
 #define API extern "C" __attribute__((visibility("default")))
 #define INLINE inline __attribute__((always_inline))
 #if defined(__x86_64__)
-#define WIDE __attribute__((target_clones("arch=haswell", "default")))
+#define WIDE __attribute__((target_clones("arch=x86-64-v3", "default")))
 #else
 #define WIDE
 #endif
@@ -47,7 +47,34 @@ template <long M> static INLINE void tile(long k, const float *a, const float *b
   }
   for (long i = 0; i < M; i++) { *(Row *)(c + i * step) += s[i][0]; *(Row *)(c + i * step + 8) += s[i][1]; }
 }
-WIDE static void tiles(long m, long n, long k, const float *a, const float *b, float *c, long step) {
+#if defined(__x86_64__)
+typedef float Row16 __attribute__((vector_size(64), aligned(4)));
+/// The same for two groups of 6 rows at once, where the processor has registers for 16 numbers
+template <long G> __attribute__((target("avx512f"))) static inline void tile16(long k, const float *a, const float *b, float *c, long step) {
+  Row16 s[G * MR] = {}; const float *a2 = a + (G - 1) * MR * k;
+  for (long p = 0; p < k; p++, a += MR, a2 += MR, b += NR) {
+    const Row16 v = *(const Row16 *)b;
+#pragma unroll
+    for (long i = 0; i < MR; i++) { s[i] += (a[i] - (Row16){}) * v; if (G == 2) s[MR + i] += (a2[i] - (Row16){}) * v; }
+  }
+  for (long i = 0; i < G * MR; i++) *(Row16 *)(c + i * step) += s[i];
+}
+__attribute__((target("avx512f"))) static void tiles16(long m, long n, long k, const float *a, const float *b, float *c, long step) {
+  for (long j = 0; j < n; j += NR) {
+    const long w = std::min(NR, n - j); const float *pb = b + j * k;
+    for (long i = 0; i < m;) {
+      const long h = std::min(2 * MR, m - i), groups = h > MR ? 2 : 1; const float *pa = a + i * k;
+      float part[2 * MR * NR]; const bool whole = w == NR && h == groups * MR; float *to = whole ? c + i * step + j : part; const long by = whole ? step : NR;
+      if (!whole) memset(part, 0, sizeof part);
+      if (groups == 2) tile16<2>(k, pa, pb, to, by); else tile16<1>(k, pa, pb, to, by);
+      if (!whole) for (long y = 0; y < h; y++) for (long x = 0; x < w; x++) c[(i + y) * step + j + x] += part[y * NR + x];
+      i += groups * MR;
+    }
+  }
+}
+static const bool has16 = (__builtin_cpu_init(), __builtin_cpu_supports("avx512f"));
+#endif
+WIDE static void tiles8(long m, long n, long k, const float *a, const float *b, float *c, long step) {
   for (long j = 0; j < n; j += NR) {
     const long w = std::min(NR, n - j); const float *pb = b + j * k;
     for (long i = 0; i < m; i += MR) {
@@ -58,6 +85,12 @@ WIDE static void tiles(long m, long n, long k, const float *a, const float *b, f
       for (long y = 0; y < h; y++) for (long x = 0; x < w; x++) c[(i + y) * step + j + x] += part[y * NR + x];
     }
   }
+}
+static void tiles(long m, long n, long k, const float *a, const float *b, float *c, long step) {
+#if defined(__x86_64__)
+  if (has16) return tiles16(m, n, k, a, b, c, step);
+#endif
+  tiles8(m, n, k, a, b, c, step);
 }
 /// Rows of a in groups of 6, and columns of b in groups of 16. `across` and `down` are the steps to the next number.
 static void packRows(const float *a, long m, long k, long down, long across, float *to) {

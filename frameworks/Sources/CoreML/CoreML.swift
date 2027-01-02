@@ -261,7 +261,8 @@ open class MLModelDescription: NSObject, @unchecked Sendable {
     open var classLabels: [Any]? { runner?.labels }
     open var metadata: [MLModelMetadataKey: Any] {
         guard let m = runner?.metadata else { return [:] }
-        return [.description: m.text(1), .versionString: m.text(2), .author: m.text(3), .license: m.text(4)]
+        let own = Dictionary((try? m.messages(100).map { ($0.text(1), $0.text(2)) }) ?? []) { $1 }
+        return [.description: m.text(1), .versionString: m.text(2), .author: m.text(3), .license: m.text(4), .creatorDefinedKey: own]
     }
 }
 public struct MLModelMetadataKey: RawRepresentable, Hashable, Sendable {

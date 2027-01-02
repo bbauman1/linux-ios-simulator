@@ -201,6 +201,7 @@ NSNotificationName const UIWindowDidResignKeyNotification = @"UIWindowDidResignK
 #pragma mark Scenes
 
 UISceneSessionRole const UIWindowSceneSessionRoleApplication = @"UIWindowSceneSessionRoleApplication";
+UISceneSessionRole const UIWindowSceneSessionRoleExternalDisplayNonInteractive = @"UIWindowSceneSessionRoleExternalDisplayNonInteractive", UIWindowSceneSessionRoleExternalDisplay = @"UIWindowSceneSessionRoleExternalDisplay";
 
 @interface UISceneSession ()
 @property(nonatomic) UISceneSessionRole role;

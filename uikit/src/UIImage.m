@@ -77,6 +77,7 @@ UIImage *SIMAppIcon(void) {
 - (id)copyWithZone:(NSZone *)z { return self; }
 @end
 @implementation UIImageSymbolConfiguration { @package CGFloat _size; UIImageSymbolWeight _weight; UIImageSymbolScale _scale; NSArray<UIColor *> *_colors; }  // colours: front layer first
++ (UIImageSymbolConfiguration *)unspecifiedConfiguration { return [UIImageSymbolConfiguration new]; }
 + (instancetype)configurationWithPointSize:(CGFloat)p { return [self configurationWithPointSize:p weight:0]; }
 + (instancetype)configurationWithPointSize:(CGFloat)p weight:(UIImageSymbolWeight)w { return [self configurationWithPointSize:p weight:w scale:0]; }
 + (instancetype)configurationWithPointSize:(CGFloat)p weight:(UIImageSymbolWeight)w scale:(UIImageSymbolScale)s {
@@ -390,6 +391,7 @@ static SimSymbolMatch Find(NSString *n, double size, NSInteger weight, NSInteger
 + (UIImage *)checkmarkImage { return [self systemImageNamed:@"checkmark"]; }
 + (UIImage *)strokedCheckmarkImage { return [self systemImageNamed:@"checkmark.circle"]; }
 - (UIImageConfiguration *)configuration { return _config; }
+- (UIImageSymbolConfiguration *)symbolConfiguration { return _config ?: _symbol ? UIImageSymbolConfiguration.unspecifiedConfiguration : nil; }
 - (UIImage *)imageByApplyingSymbolConfiguration:(UIImageSymbolConfiguration *)c {
   if (!_symbol) return self;
   UIImage *i = [self simSymbolWithConfiguration:_config ? [_config configurationByApplyingConfiguration:c] : c];

@@ -38,7 +38,22 @@ enum Reduction: Int32 { case sum, mean, prod, logSum, sumSquare, l1, l2, max, mi
 /// Numbers in a shape. All are floats in memory; `kind` says what they stand for. What is in it never changes once it is made.
 struct Tensor: @unchecked Sendable {
     enum Kind { case float, int, bool }
-    final class Memory { let p: UnsafeMutablePointer<Float>; init(_ n: Int) { p = .allocate(capacity: Swift.max(n, 1)) }; deinit { p.deallocate() } }
+    final class Memory { let p: UnsafeMutablePointer<Float>, size: Int; init(_ n: Int) { (p, size) = Kept.take(n) }; deinit { Kept.give(p, size) } }
+    /// Large pieces of memory are kept for the next layer. Getting fresh ones from the system for each takes longer than many layers need.
+    private enum Kept {
+        private static let lock = NSLock(), most = 32 << 20
+        nonisolated(unsafe) private static var pieces: [Int: [UnsafeMutablePointer<Float>]] = [:], total = 0
+        static func take(_ n: Int) -> (UnsafeMutablePointer<Float>, Int) {
+            guard n >= 16384 else { return (.allocate(capacity: Swift.max(n, 1)), 0) }
+            let step = 1 << (Int.bitWidth - n.leadingZeroBitCount - 3), size = (n + step - 1) / step * step
+            if let p = lock.withLock({ () -> UnsafeMutablePointer<Float>? in guard let p = pieces[size]?.popLast() else { return nil }; total -= size; return p }) { return (p, size) }
+            return (.allocate(capacity: size), size)
+        }
+        static func give(_ p: UnsafeMutablePointer<Float>, _ size: Int) {
+            if size > 0, lock.withLock({ guard total + size <= most else { return false }; total += size; pieces[size, default: []].append(p); return true }) { return }
+            p.deallocate()
+        }
+    }
     var shape: [Int], kind: Kind, memory: Memory
     var count: Int { shape.reduce(1, *) }
     var rank: Int { shape.count }

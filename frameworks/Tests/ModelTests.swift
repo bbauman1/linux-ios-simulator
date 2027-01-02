@@ -46,10 +46,11 @@ private func models() throws {
     // As Create ML writes a regression: a step that puts the columns side by side, and a linear one
     let columns = model(in: [("wake", 2), ("coffee", 2)], out: [("all", 5)], [], 602, field(1, field(1, "wake") + field(2, 1)) + field(1, field(1, "coffee") + field(2, 1)))
     let line = model(in: [("all", 5)], out: [("sleep", 2)], field(11, "sleep"), 300, field(1, pack(1, [2, -3])) + pack(2, [10.0]))
-    let sleep = try load(model(in: [("wake", 2), ("coffee", 2)], out: [("sleep", 2)], field(11, "sleep") + field(100, field(3, "Someone")), 201, field(1, field(1, columns) + field(1, line))))
+    let sleep = try load(model(in: [("wake", 2), ("coffee", 2)], out: [("sleep", 2)], field(11, "sleep") + field(100, field(3, "Someone") + field(100, field(1, "names") + field(2, "a, b")) + field(100, field(1, "task") + field(2, "detect"))), 201, field(1, field(1, columns) + field(1, line))))
     same(try ask(sleep, ["wake": 4.5, "coffee": 1]).featureValue(for: "sleep")?.doubleValue, 16, "a line")
     same(sleep.modelDescription.predictedFeatureName, "sleep", "its result"); same(sleep.modelDescription.inputDescriptionsByName["coffee"]?.type, .double, "its input")
     same(sleep.modelDescription.metadata[.author] as? String, "Someone", "its author")
+    same(sleep.modelDescription.metadata[.creatorDefinedKey] as? [String: String], ["names": "a, b", "task": "detect"], "what its author noted")
     check((try? ask(sleep, ["wake": 1.0])) == nil, "an input is missing")
     let batch = try sleep.predictions(fromBatch: MLArrayBatchProvider(array: [MLDictionaryFeatureProvider(dictionary: ["wake": 0.0, "coffee": 0.0]), MLDictionaryFeatureProvider(dictionary: ["wake": 1.0, "coffee": 0.0])]))
     same((0..<batch.count).map { batch.features(at: $0).featureValue(for: "sleep")?.doubleValue }, [10, 12], "a batch")
