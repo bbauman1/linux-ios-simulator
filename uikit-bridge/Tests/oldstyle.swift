@@ -70,6 +70,7 @@ final class OldTouches: UIView {
         let windows = UIApplication.shared.delegate?.window??.bounds == window!.bounds && UIApplication.shared.delegate!.window!!.isKeyWindow && !a.openURL(URL(string: "nothing-opens-this:x")!)
         let kept = UIApplication.shared.delegate?.window
         guard let twice = UIApplication.shared.delegate?.window, twice?.bounds == kept??.bounds else { fatalError("The delegate's window is optional twice") }
+        if let sceneDelegate = UIApplication.shared.connectedScenes.first?.delegate as? UIWindowSceneDelegate, let own = sceneDelegate.window, own?.isHidden == true { fatalError("A scene's window is optional twice too") }
         // Text that shrinks to fit has all its letters: three dots would leave the top right empty.
         let whole = ["245", "196", "30", "12:34"].allSatisfy { text in
             let label = UILabel(); (label.text, label.font, label.adjustsFontSizeToFitWidth, label.minimumScaleFactor) = (text, .boldSystemFont(ofSize: 13), true, 0.5)

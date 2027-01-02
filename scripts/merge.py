@@ -22,7 +22,7 @@ import contextlib, fcntl, json, os, pathlib, re, shutil, signal, subprocess, sys
 ROOT = pathlib.Path(os.environ.get("MERGE_ROOT") or pathlib.Path(__file__).resolve().parent.parent)
 TREE = ROOT / ".sim/merge"
 QUEUE = "merge-queue"
-QUICK_APPS = ("swift-2048", "clean-architecture", "ai-chat", "swiftui-kit")  # of outside-apps.txt
+QUICK_APPS = ("swift-2048", "clean-architecture", "ai-chat", "swiftui-kit", "packages")  # of outside-apps.txt
 # Only built in a branch's own check, because they take 30 to 100 seconds each. The many packages of Ice Cubes have types with the names of
 # Apple's. In the other two, classes of Foundation and Combine fulfil protocols of a package.
 LARGE_APPS = ("icecubes", "GRDB.swift", "kingfisher")
@@ -198,7 +198,8 @@ running = set()
 def run(*command, fine=(0,), log=".sim/merge.log"):
     """Runs a step of the test. Returns the end of its output if it fails."""
     # Made for a test and thrown away, so the modules need no optimizing, which takes most of the time.
-    environment = {**os.environ, "SIM_QUICK_BUILD": "1"}
+    # Settings such as SIMFRAMEWORKS_DIR, left over in the shell, would lead the test to libraries of another build.
+    environment = {**{k: v for k, v in os.environ.items() if not k.startswith("SIM")}, "SIM_QUICK_BUILD": "1"}
     with open(ROOT / log, "a+") as log:
         start = log.seek(0, os.SEEK_END)
         step = subprocess.Popen(command, cwd=TREE, stdout=log, stderr=subprocess.STDOUT, env=environment, start_new_session=True)

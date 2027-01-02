@@ -245,14 +245,6 @@ MDLTransformOp
  float4x4(atTime:) float4x4AtTime:
  isInverseOp() IsInverseOp
 MDLTransformStack
- addMatrixOp(_:inverse:) addMatrixOp:inverse:
- addOrientOp(_:inverse:) addOrientOp:inverse:
- addRotateOp(_:order:inverse:) addRotateOp:order:inverse:
- addRotateXOp(_:inverse:) addRotateXOp:inverse:
- addRotateYOp(_:inverse:) addRotateYOp:inverse:
- addRotateZOp(_:inverse:) addRotateZOp:inverse:
- addScaleOp(_:inverse:) addScaleOp:inverse:
- addTranslateOp(_:inverse:) addTranslateOp:inverse:
  animatedValue(withName:) animatedValueWithName:
  double4x4(atTime:) double4x4AtTime:
  float4x4(atTime:) float4x4AtTime:

@@ -109,7 +109,9 @@ public struct AnyTransition: Sendable {
 extension View {
     /// How the view comes and goes when that happens in an animation. The default is a fade.
     @ViewBuilder nonisolated public func transition(_ transition: AnyTransition) -> some View {
-        if transition.value.hasCustom { CustomTransitionView(content: self, transition: transition.value) } else { builtInTransition(transition) }
+        if transition.value.hasCustom, Self.self is any MaybeSeveralViews.Type {
+            ChildrenReader(self) { children in ForEach(children) { CustomTransitionView(content: $0, transition: transition.value) } }
+        } else if transition.value.hasCustom { CustomTransitionView(content: self, transition: transition.value) } else { builtInTransition(transition) }
     }
     private func builtInTransition(_ transition: AnyTransition) -> some View {
         modifyItems { base, id, env in
