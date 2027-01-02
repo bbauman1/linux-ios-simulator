@@ -32,6 +32,13 @@ public struct StandIn {
     /// C definitions of the enums that Swift declares for Objective-C, by name
     private var swiftEnums: [String: String] = [:]
 
+    /// The module's name alone
+    static func module(ofXcframework path: String) -> String? {
+        guard let slice = slice(of: path) else { return nil }
+        let framework = (try? FileManager.default.contentsOfDirectory(atPath: slice))?.first { $0.hasSuffix(".framework") }
+        return framework?.deletingPathExtension ?? readText(slice.appending(path: "Headers/module.modulemap")).flatMap { moduleName(inMap: $0) }
+    }
+
     /// Nil when the framework has nothing that says what is in it.
     public init?(xcframework: String) {
         guard let slice = Self.slice(of: xcframework) else { return nil }

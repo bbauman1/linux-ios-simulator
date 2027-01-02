@@ -423,6 +423,8 @@ UIScrollView *SIMScrollOf(UIViewController *c);
 @property(nonatomic, readonly) id simDelegate;  // the stored one: apps override `delegate` to hide a delegate of their own, which is still asked
 /// Something inside is tied to what stays in place, such as the safe area, and is placed again on each move.
 @property(nonatomic) BOOL simHasPinned;
+/// Zooms what it draws itself, as PencilKit's canvas does, and never asks its delegate for a view.
+@property(nonatomic) BOOL simZoomsItself;
 /// Moves back at once when the content has become too short for the offset.
 - (CGFloat)simStiffWithin;
 - (void)simStayInside;

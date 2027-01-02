@@ -35,13 +35,14 @@ public enum PKCanvasViewDrawingPolicy: UInt, Sendable { case `default`, anyInput
   open var drawing = PKDrawing() { didSet { selection.formIntersection(drawing.strokes.map(\.id)); redraw(); listener?.canvasViewDrawingDidChange(self); DispatchQueue.main.async { [weak self] in guard let self else { return }; listener?.canvasViewDidFinishRendering(self) } } }
 
   private let paper = Paper(), live = Live()
+  private var drawnScale: CGFloat = 1
   private lazy var pen: Pen = { let pen = Pen(target: nil, action: nil); pen.canvas = self; return pen }()
   public override init(frame: CGRect) { super.init(frame: frame); prepare() }
   public required init?(coder: NSCoder) { super.init(coder: coder); prepare() }
-  private func prepare() { if backgroundColor == nil { backgroundColor = .systemBackground }; for view in [paper, live] { view.isOpaque = false; view.backgroundColor = .clear; view.isUserInteractionEnabled = false; view.contentMode = .redraw; view.canvas = self; addSubview(view) }; addGestureRecognizer(pen); adjust() }
+  private func prepare() { setValue(true, forKey: "simZoomsItself"); if backgroundColor == nil { backgroundColor = .systemBackground }; for view in [paper, live] { view.isOpaque = false; view.backgroundColor = .clear; view.isUserInteractionEnabled = false; view.contentMode = .redraw; view.canvas = self; addSubview(view) }; addGestureRecognizer(pen); adjust() }
   private func adjust() { let draws = isDrawingEnabled && drawingPolicy != .pencilOnly; pen.isEnabled = draws; panGestureRecognizer.minimumNumberOfTouches = draws ? 2 : 1 }
   /// The two views cover what shows
-  open override func layoutSubviews() { super.layoutSubviews(); if paper.frame != bounds { paper.frame = bounds; live.frame = bounds; redraw() }; if subviews.last !== live { bringSubviewToFront(paper); bringSubviewToFront(live) } }
+  open override func layoutSubviews() { super.layoutSubviews(); if paper.frame != bounds || drawnScale != scale { drawnScale = scale; paper.frame = bounds; live.frame = bounds; redraw() }; if subviews.last !== live { bringSubviewToFront(paper); bringSubviewToFront(live) } }
   open override func traitCollectionDidChange(_ previous: UITraitCollection?) { super.traitCollectionDidChange(previous); redraw() }
   private func redraw() { paper.setNeedsDisplay(); live.setNeedsDisplay() }
   open override var canBecomeFirstResponder: Bool { true }
