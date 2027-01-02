@@ -816,6 +816,36 @@ import Testing
         #expect(later < open - 20)
         #expect(top(of: "Inner", 8) == nil)
     }
+    /// On glass, an open submenu goes along in the drop of its menu: it shrinks as a whole, without glass of its own.
+    @Test func submenusCloseInTheDropOfTheirMenu() throws {
+        struct Page: View {
+            var body: some View { Menu("Open") { Button("One") {}; Button("Two") {}; Menu("More") { Button("Inner") {}; Button("Last") {} } }.frame(maxHeight: .infinity, alignment: .top) }
+        }
+        let h = phone(Page(), ios: 27), player = Player(h)
+        func tap(_ label: String, at time: Double) throws { h.tap(try #require(h.element(label: label))); player.commit(at: time) }
+        /// How large and how visible the glass and the text of the submenu are.
+        func look(_ time: Double) -> (glass: Double, text: Double, scale: CGFloat)? {
+            func has(_ node: RenderNode, _ label: String) -> Bool { if case .text(let text) = node.content, text.string == label { return true }; return node.children.contains { has($0, label) } }
+            func find(_ node: RenderNode, _ opacity: Double, _ scale: CGFloat) -> (glass: Double, text: Double, scale: CGFloat)? {
+                var scale = scale
+                for case .scale(let x, _, _) in node.transforms { scale *= x }
+                let opacity = opacity * node.opacity
+                if let first = node.children.first, case .glass = first.content, has(node, "Last"), !has(node, "One") { return (opacity * first.opacity, opacity, scale) }
+                for child in node.children.reversed() { if let found = find(child, opacity, scale) { return found } }
+                return nil
+            }
+            return find(player.animator.frame(at: time), 1, 1)
+        }
+        try tap("Open", at: 1)
+        try tap("More", at: 3)
+        let open = try #require(look(5))
+        #expect(open.glass == 1 && open.scale > 0.99)
+        try tap("Inner", at: 6)
+        let early = try #require(look(6.05)), later = try #require(look(6.1))
+        #expect(early.scale < 0.95 && early.glass > 0.3 && early.text == 1, "\(early)")
+        #expect(later.scale < early.scale - 0.1 && later.glass < 0.1 && later.text > 0.9, "\(later)")
+        #expect(look(8) == nil)
+    }
     @Test func lastRowsOfMenusComeLater() throws {
         struct Page: View { var body: some View { Menu("Open") { Button("One") {}; Button("Two") {}; Button("Three") {} }.frame(maxHeight: .infinity, alignment: .top) } }
         let h = phone(Page()), player = Player(h)
