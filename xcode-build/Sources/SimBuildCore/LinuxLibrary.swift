@@ -32,6 +32,9 @@ struct LinuxLibrary: Equatable {
 
         """
 
+    /// Whether a word for the linker says where such a library is
+    static func isPlace(_ word: String) -> Bool { word.hasPrefix("-L/") && word.contains("/tapsim/libraries/") }
+
     /// The library's path. It is downloaded the first time and stays in the cache.
     func download() throws -> String {
         let environment = ProcessInfo.processInfo.environment

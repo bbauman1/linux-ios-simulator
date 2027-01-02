@@ -582,7 +582,7 @@ final class PackageLoader {
             values["PRODUCT_MODULE_NAME"] = [library.module]
             if library.hasSwift, library.headers != nil { values["OTHER_SWIFT_FLAGS"] = ["-import-underlying-module"] }
             values["OTHER_LDFLAGS", default: []] += library.systemLibraries.map { "-l:" + $0 }
-            if let path = library.linuxLibrary { values["OTHER_LDFLAGS", default: []] += [path, "-Wl,-rpath," + path.deletingLastPathComponent] }
+            if let path = library.linuxLibrary { values["OTHER_LDFLAGS", default: []] += ["-L" + path.deletingLastPathComponent, "-l:" + path.lastPathComponent] }
             // In Xcode the headers of a package's frameworks find each other, as vorbis' do with ogg's.
             let others = (package["targets"] as? [[String: Any]] ?? []).filter { $0["type"] as? String == "binary" }.compactMap { $0["name"] as? String }.filter { $0 != name }
             values["HEADER_SEARCH_PATHS", default: []] += others.map { options.locations.packages.appending(path: "stand-ins/\(identity)/\($0)/include") }

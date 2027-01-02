@@ -60,6 +60,9 @@ extension NSCoder {
 
 #endif
 extension NSLocale {
+  public var regionCode: String? { countryCode }
+  /// The language with its script, if the locale names one: zh-Hant for zh-Hant_HK
+  public var languageIdentifier: String { [languageCode as String?, scriptCode].compactMap { $0 }.joined(separator: "-") }
   public func localizedString(forLocaleIdentifier identifier: String) -> String { (self as Locale).localizedString(forIdentifier: identifier) ?? identifier }
   public func localizedString(forLanguageCode code: String) -> String? { (self as Locale).localizedString(forLanguageCode: code) }
   public func localizedString(forCountryCode code: String) -> String? { (self as Locale).localizedString(forRegionCode: code) }

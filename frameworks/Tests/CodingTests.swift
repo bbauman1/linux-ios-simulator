@@ -18,7 +18,7 @@ struct Note: Codable, Equatable { var title: String, tags: [Int] }
     same(try NSKeyedUnarchiver.unarchivedArrayOfObjects(ofClass: NSNumber.self, from: list), [1, 2, 3], "whole array"); same(try NSKeyedUnarchiver.unarchivedArrayOfObjects(ofClasses: [NSNumber.self], from: list)?.count, 3, "whole array of classes")
     same(try NSKeyedUnarchiver.unarchivedDictionary(ofKeyClass: NSString.self, objectClass: NSString.self, from: map), ["k": "v"], "whole dictionary")
     same(try NSKeyedUnarchiver.unarchivedDictionary(keysOfClasses: [NSString.self], objectsOfClasses: [NSString.self], from: map)?.count, 1, "whole dictionary of classes")
-    let place = NSLocale(localeIdentifier: "en_US"); same(place.localizedString(forCountryCode: "NO"), "Norway", "country"); same(place.localizedString(forLanguageCode: "de"), "German", "language")
+    let place = NSLocale(localeIdentifier: "en_US"); same(place.regionCode, "US", "region"); same(NSLocale(localeIdentifier: "zh-Hant_HK").languageIdentifier, "zh-Hant", "language with script"); same(place.localizedString(forCountryCode: "NO"), "Norway", "country"); same(place.localizedString(forLanguageCode: "de"), "German", "language")
     finish("Coding")
   }
 }

@@ -1252,7 +1252,7 @@ public final class Planner {
             switch word {
             // Which framework to link is recorded in the module that was imported.
             case "-framework", "-weak_framework", "-force_load", "-weak-lx", "-Xlinker": _ = words.popFirst()
-            default: if word.hasPrefix("-l") { result.append(word) }
+            default: if word.hasPrefix("-l") || LinuxLibrary.isPlace(word) { result.append(word) }
             }
         }
         for name in target.systemFrameworks where name.hasPrefix("lib") { result.append("-l" + name.dropFirst(3)) }
@@ -1379,6 +1379,7 @@ public final class Planner {
             arguments += toolchain.linkFlags
             for path in toolchain.librarySearchPaths { arguments += ["-L", path, "-Xlinker", "-rpath", "-Xlinker", path] }
         }
+        for place in Set(flags.filter(LinuxLibrary.isPlace)).sorted() { arguments += ["-Xlinker", "-rpath", "-Xlinker", String(place.dropFirst(2))] }
         // A module can name a library that a framework here already holds. Apple's linker shrugs when it can't find one; ours has to find it.
         flags += allLibraries.flatMap { linkClosure(of: $0).statics }.flatMap { outputs[$0]?.linkFlags.filter { $0.hasPrefix("-L") } ?? [] }
         var seen: Set<String> = []
