@@ -656,8 +656,10 @@ public enum ToolSteps {
             ? bindable.replacing("import CoreFoundation", with: "import CoreFoundation; import Foundation", maxReplacements: 1) : bindable
         let combine = publishCombine(single) ?? single
         let bundles = nameBundle(combine, hasOwn: hasOwnBundle) ?? combine
+        // Foundation here brings RegexBuilder along, which has the better fitting way to split at a text. What other modules can inline has to import it.
+        let split = bundles.contains("@inlinable") && !bundles.contains("import RegexBuilder") && bundles.contains(#/\.split\(separator: "[^"\\]{2,}"/#) ? bundles + "\npublic import RegexBuilder\n" : bundles
         // Foundation for Linux has an empty type of this name: see ComponentsStyle.swift in frameworks/.
-        let spans = bundles.replacing(#/\bDate\.ComponentsFormatStyle\b/#, with: "Date._ComponentsFormatStyle")
+        let spans = split.replacing(#/\bDate\.ComponentsFormatStyle\b/#, with: "Date._ComponentsFormatStyle")
         let images = spans.contains("_dyld_") ? showDarwin(spans) ?? spans : spans
         let managed = makeManagedObjects(images) ?? images
         let versions = rewriteVersionChecks(yieldObsolete(managed), keepOpaque: true) ?? yieldObsolete(managed)

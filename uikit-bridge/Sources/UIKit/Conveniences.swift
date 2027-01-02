@@ -212,6 +212,9 @@ extension UIDocumentBrowserViewController {
         try await withCheckedThrowingContinuation { c in renameDocument(at: url, proposedName: proposedName) { to, error in if let to { c.resume(returning: to) } else { c.resume(throwing: error ?? CocoaError(.fileWriteUnknown)) } } }
     }
 }
+extension UIGraphicsImageRendererFormat {
+    public var prefersExtendedRange: Bool { get { preferredRange == .extended } set { preferredRange = newValue ? .extended : .standard } }
+}
 extension UIGraphicsImageRenderer {
     public func runDrawingActions(_ drawingActions: (UIGraphicsImageRendererContext) -> Void, completionActions: ((UIGraphicsImageRendererContext) -> Void)? = nil) throws {
         image { drawingActions($0); completionActions?($0) }

@@ -1111,6 +1111,12 @@ final class Rewriter: SyntaxVisitor {
         edits.append((r.upperBound..<r.upperBound, ")"))
     }
     /// The name of an optional method that a call such as delegate.done?(self) means.
+    /// So are those of a fetched results controller's delegate.
+    private func isFetched(_ name: String, _ n: FunctionCallExprSyntax) -> Bool {
+        guard imports.contains("CoreData") else { return false }
+        return ["controllerWillChangeContent", "controllerDidChangeContent"].contains(name)
+            || name == "controller" && ["didChangeContentWith", "didChange", "sectionIndexTitleForSectionName"].contains(n.arguments.dropFirst().first?.label?.text)
+    }
     private func optional(_ name: String, _ n: FunctionCallExprSyntax) -> String? {
         let given = n.arguments.map { $0.label?.text ?? "_" }, full = swiftName(name, given)
         if n.trailingClosure == nil { return optionals[full] == nil ? nil : full }
@@ -1441,7 +1447,7 @@ final class Rewriter: SyntaxVisitor {
         // An error without anything, common in previews and examples. Linux's has no such initializer.
         if n.calledExpression.trimmedDescription == "NSError", n.arguments.isEmpty, n.trailingClosure == nil { edits.append((range(n), "NSError(domain: \"\", code: 0)")) }
         // The methods of URLSession's delegates are optional on Apple's platforms. On Linux they all exist.
-        if let c = n.calledExpression.as(OptionalChainingExprSyntax.self), let m = c.expression.as(MemberAccessExprSyntax.self), ["urlSession", "urlSessionDidFinishEvents"].contains(m.declName.baseName.text), m.base != nil {
+        if let c = n.calledExpression.as(OptionalChainingExprSyntax.self), let m = c.expression.as(MemberAccessExprSyntax.self), ["urlSession", "urlSessionDidFinishEvents"].contains(m.declName.baseName.text) || isFetched(m.declName.baseName.text, n), m.base != nil {
             edits.append((range(c.questionMark), ""))
         } else if let c = n.calledExpression.as(OptionalChainingExprSyntax.self), let m = c.expression.as(MemberAccessExprSyntax.self), m.base != nil, let name = optional(m.declName.baseName.text, n) {
             blank(c.questionMark)
@@ -1481,7 +1487,7 @@ final class Rewriter: SyntaxVisitor {
         if case .identifier("Selector") = t.tokenKind, !declared.contains("Selector"), t.parent?.is(IdentifierTypeSyntax.self) == true || t.parent?.is(DeclReferenceExprSyntax.self) == true { usesSelector = true }
         if case .identifier("ComponentsFormatStyle") = t.tokenKind, !declared.contains(where: { $0.hasSuffix("ComponentsFormatStyle") }) { edits.append((range(t), "_ComponentsFormatStyle")) }
         if case .identifier("NSSelectorFromString") = t.tokenKind { usesSelector = true }
-        if t.text == "textStorage" || storages.contains(t.text), !imports.isDisjoint(with: ["UIKit", "SwiftUI"]), let e = handedOver(t) { let r = range(e); edits.append((r.lowerBound..<r.lowerBound, e.trimmedDescription.contains("?") ? "_simTextIfAny(" : "_simText(")); edits.append((r.upperBound..<r.upperBound, ")")) }
+        if t.text == "textStorage" || storages.contains(t.text), !imports.isDisjoint(with: ["UIKit", "SwiftUI"]), let e = handedOver(t) { let r = range(e); edits.append((r.lowerBound..<r.lowerBound, e.trimmedDescription.contains("?") ? "_simTextIfAny(" : "_simText(")); edits.append((r.upperBound..<r.upperBound, ")")); usesUIKitNames = true }
         if case .identifier(let s) = t.tokenKind, !usesUIKitNames, !declared.contains(s) {
             usesUIKitNames = uikitNames.contains(s) || s.hasPrefix("NS") && s.contains(#/^NS(Text(?!CheckingResult)|Layout|WritingDirection|(Mutable)?ParagraphStyle|Directional|Collection|DiffableDataSource|Shadow|StringDrawing|DataAsset)/#) || ["UI", "CA", "CI", "UN"].contains(s.prefix(2)) && s.count > 3 && s.dropFirst(2).first!.isUppercase && s.dropFirst(3).first!.isLowercase
         }
@@ -2044,6 +2050,7 @@ let written = try spread(parsed) { (f, bytes, tree, types) -> (String, String)? 
     let r = Rewriter(all, declared, framework)
     r.usesErrorKeys = String(decoding: bytes, as: UTF8.self).contains("NSError.UserInfoKey")
     r.storages = Set(String(decoding: bytes, as: UTF8.self).matches(of: #/\b(\w+)\s*:\s*NSTextStorage\b/#).map { String($0.1) })
+    r.storages.formUnion(String(decoding: bytes, as: UTF8.self).matches(of: #/\b(?:let|var)\s+(\w+)\s*=\s*(?:\w+\.)*textStorage\s*\n/#).map { String($0.1) })
     r.walk(tree)
     let original = String(decoding: bytes, as: UTF8.self)
     // Selector is in Foundation at Apple

@@ -157,6 +157,10 @@ typedef NS_ENUM(NSInteger, UITableViewRowActionStyle) { UITableViewRowActionStyl
 - (BOOL)tableView:(UITableView *)tableView selectionFollowsFocusForRowAtIndexPath:(NSIndexPath *)indexPath NS_SWIFT_NAME(tableView(_:selectionFollowsFocusForRowAt:));
 - (BOOL)tableView:(UITableView *)tableView shouldUpdateFocusInContext:(UITableViewFocusUpdateContext *)context NS_SWIFT_NAME(tableView(_:shouldUpdateFocusIn:));
 - (void)tableView:(UITableView *)tableView didUpdateFocusInContext:(UITableViewFocusUpdateContext *)context withAnimationCoordinator:(UIFocusAnimationCoordinator *)coordinator NS_SWIFT_NAME(tableView(_:didUpdateFocusIn:with:));
+/// The menus of before iOS 13. Nothing opens one, as on iOS for apps that have the newer menus.
+- (BOOL)tableView:(UITableView *)tableView shouldShowMenuForRowAtIndexPath:(NSIndexPath *)indexPath NS_SWIFT_NAME(tableView(_:shouldShowMenuForRowAt:));
+- (BOOL)tableView:(UITableView *)tableView canPerformAction:(SEL)action forRowAtIndexPath:(NSIndexPath *)indexPath withSender:(nullable id)sender NS_SWIFT_NAME(tableView(_:canPerformAction:forRowAt:withSender:));
+- (void)tableView:(UITableView *)tableView performAction:(SEL)action forRowAtIndexPath:(NSIndexPath *)indexPath withSender:(nullable id)sender NS_SWIFT_NAME(tableView(_:performAction:forRowAt:withSender:));
 - (nullable NSIndexPath *)indexPathForPreferredFocusedViewInTableView:(UITableView *)tableView NS_SWIFT_NAME(indexPathForPreferredFocusedView(in:));
 - (void)tableView:(UITableView *)tableView willDisplayCell:(UITableViewCell *)cell forRowAtIndexPath:(NSIndexPath *)indexPath;
 - (void)tableView:(UITableView *)tableView didEndDisplayingCell:(UITableViewCell *)cell forRowAtIndexPath:(NSIndexPath *)indexPath;

@@ -1,8 +1,39 @@
 @_exported import CoreGraphics
+import CoreImage
 @_exported import Foundation
 @_exported import UIKit
 
-// There is no OpenGL ES here. The view and its controller keep time and call their delegates, but nothing that is drawn shows.
+// There is no OpenGL ES here. The view and its controller keep time and call their delegates, but nothing that OpenGL draws shows.
+// What Core Image draws in such a view does.
+public enum EAGLRenderingAPI: UInt, Sendable { case openGLES1 = 1, openGLES2, openGLES3 }
+open class EAGLSharegroup: NSObject, @unchecked Sendable {}
+open class EAGLContext: NSObject, @unchecked Sendable {
+  nonisolated(unsafe) private static var chosen: EAGLContext?
+  public let api: EAGLRenderingAPI, sharegroup: EAGLSharegroup
+  open var isMultiThreaded = false
+  public init?(api: EAGLRenderingAPI) { self.api = api; sharegroup = EAGLSharegroup() }
+  public init?(api: EAGLRenderingAPI, sharegroup: EAGLSharegroup) { self.api = api; self.sharegroup = sharegroup }
+  @discardableResult open class func setCurrent(_ context: EAGLContext?) -> Bool { chosen = context; return true }
+  open class func current() -> EAGLContext? { chosen }
+}
+public typealias GLbitfield = UInt32, GLenum = UInt32, GLclampf = Float, GLfloat = Float, GLint = Int32, GLuint = UInt32, GLsizei = Int32
+public let GL_DEPTH_BUFFER_BIT: Int32 = 0x100, GL_STENCIL_BUFFER_BIT: Int32 = 0x400, GL_COLOR_BUFFER_BIT: Int32 = 0x4000
+public func glClearColor(_ red: GLclampf, _ green: GLclampf, _ blue: GLclampf, _ alpha: GLclampf) {}
+/// A view's pixels are clear already when it draws.
+public func glClear(_ mask: GLbitfield) {}
+extension CIContext {
+  /// Draws in the GLKView that is drawing. Its coordinates are pixels from the lower left corner.
+  public convenience init(eaglContext: EAGLContext, options: [CIContextOption: Any]? = nil) {
+    self.init(options: options)
+    place = { image, rect in
+      guard let c = UIGraphicsGetCurrentContext() else { return }
+      let scale = abs(c.ctm.a), height = CGFloat(c.height) / scale
+      c.saveGState(); defer { c.restoreGState() }
+      c.translateBy(x: 0, y: height); c.scaleBy(x: 1 / scale, y: -1 / scale)
+      c.draw(image, in: rect)
+    }
+  }
+}
 
 @preconcurrency @MainActor public protocol GLKViewDelegate: AnyObject { func glkView(_ view: GLKView, drawIn rect: CGRect) }
 public enum GLKViewDrawableColorFormat: Int32, Sendable { case RGBA8888, RGB565, SRGBA8888 }
@@ -10,6 +41,11 @@ public enum GLKViewDrawableDepthFormat: Int32, Sendable { case formatNone, forma
 public enum GLKViewDrawableStencilFormat: Int32, Sendable { case formatNone, format8 }
 public enum GLKViewDrawableMultisample: Int32, Sendable { case multisampleNone, multisample4X }
 @preconcurrency @MainActor open class GLKView: UIView {
+  open var context: EAGLContext?
+  public override init(frame: CGRect) { super.init(frame: frame) }
+  public init(frame: CGRect, context: EAGLContext) { self.context = context; super.init(frame: frame) }
+  public required init?(coder: NSCoder) { super.init(coder: coder) }
+  open override func draw(_ rect: CGRect) { delegate?.glkView(self, drawIn: rect) }
   open var drawableColorFormat = GLKViewDrawableColorFormat.RGBA8888, drawableDepthFormat = GLKViewDrawableDepthFormat.formatNone
   open var drawableStencilFormat = GLKViewDrawableStencilFormat.formatNone, drawableMultisample = GLKViewDrawableMultisample.multisampleNone
   open weak var delegate: (any GLKViewDelegate)?

@@ -1,7 +1,19 @@
+import CoreImage
 import GLKit
+import UIKit
 
 func near(_ a: GLKVector3, _ x: Float, _ y: Float, _ z: Float, _ what: String, line: Int = #line) { check(abs(a.x - x) < 1e-4 && abs(a.y - y) < 1e-4 && abs(a.z - z) < 1e-4, "\(what): \(NSStringFromGLKVector3(a))", line: line) }
 func near(_ a: GLKMatrix4, _ b: GLKMatrix4, _ what: String, line: Int = #line) { let d = GLKMatrix4Subtract(a, b); check((0..<4).allSatisfy { GLKVector4Length(GLKMatrix4GetColumn(d, $0)) < 1e-4 }, "\(what): \(NSStringFromGLKMatrix4(a))", line: line) }
+
+/// As photo editors before Metal showed their pictures
+private final class Painter: NSObject, GLKViewDelegate {
+  let context = CIContext(eaglContext: EAGLContext(api: .openGLES2)!)
+  func glkView(_ view: GLKView, drawIn rect: CGRect) {
+    glClearColor(0, 0, 0, 0); glClear(GLbitfield(GL_COLOR_BUFFER_BIT))
+    // The lower left quarter, in pixels
+    context.draw(CIImage(color: .red).cropped(to: CGRect(x: 0, y: 0, width: 4, height: 4)), in: CGRect(x: 0, y: 0, width: 20, height: 20), from: CGRect(x: 0, y: 0, width: 4, height: 4))
+  }
+}
 
 @main struct GLKitTests {
   @MainActor static func main() {
@@ -14,6 +26,14 @@ func near(_ a: GLKMatrix4, _ b: GLKMatrix4, _ what: String, line: Int = #line) {
     near(GLKVector3CrossProduct(GLKVector3Make(1, 0, 0), GLKVector3Make(0, 1, 0)), 0, 0, 1, "cross"); same(GLKVector2Length(GLKVector2Make(3, 4)), 5, "length"); same(NSStringFromGLKVector3(GLKVector3Make(1, 2.5, 3)), "{1, 2.5, 3}", "text"); same(MemoryLayout<GLKMatrix4>.size, 64, "size"); check(GLKVector3AllEqualToScalar(GLKVector3Make(2, 2, 2), 2), "all equal")
     let stack = GLKMatrixStackCreate(nil)!.takeRetainedValue(); GLKMatrixStackTranslate(stack, 1, 0, 0); GLKMatrixStackPush(stack); GLKMatrixStackScale(stack, 2, 2, 2); same(GLKMatrixStackSize(stack), 2, "two"); GLKMatrixStackPop(stack); near(GLKMatrixStackGetMatrix4(stack), GLKMatrix4MakeTranslation(1, 0, 0), "the first is back")
     let effect = GLKBaseEffect(); effect.transform.modelviewMatrix = GLKMatrix4MakeScale(2, 1, 1); same(effect.transform.normalMatrix.m00, 0.5, "normals"); do { _ = try GLKTextureLoader.texture(withContentsOfFile: "x.png"); check(false, "no texture") } catch { check(true, "no texture") }
+    let gl = EAGLContext(api: .openGLES3)!; EAGLContext.setCurrent(gl); check(EAGLContext.current() === gl, "the current context")
+    let painter = Painter(), view = GLKView(frame: CGRect(x: 0, y: 0, width: 20, height: 20), context: gl); view.delegate = painter
+    let format = UIGraphicsImageRendererFormat(); format.scale = 2
+    let shot = UIGraphicsImageRenderer(size: view.bounds.size, format: format).image { _ in view.draw(view.bounds) }.cgImage!
+    var pixels = [UInt8](repeating: 0, count: 40 * 40 * 4)
+    CGContext(data: &pixels, width: 40, height: 40, bitsPerComponent: 8, bytesPerRow: 160, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.draw(shot, in: CGRect(x: 0, y: 0, width: 40, height: 40))
+    func red(_ x: Int, _ y: Int) -> Bool { pixels[(y * 40 + x) * 4] > 200 }
+    check(red(5, 35) && !red(5, 5) && !red(35, 35), "Core Image draws in the view, from the lower left corner")
     finish("GLKit")
   }
 }

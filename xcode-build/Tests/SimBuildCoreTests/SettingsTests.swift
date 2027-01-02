@@ -188,6 +188,9 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(ToolSteps.showDarwin(choice)?.contains("#if false           \nlet other") == true)
         #expect(ToolSteps.adaptForInterop("#if canImport(Darwin)\n#endif\n#if canImport(Glibc) || canImport(Musl)\n#endif") == "#if canImport(Darwin)\n#endif\n#if false            || false          \n#endif")
         #expect(ToolSteps.adaptForInterop("#if canImport(Glibc)\n#endif") == nil)
+        let split = #"@inlinable func f() { text.split(separator: "; ") }"#
+        #expect(ToolSteps.adaptForInterop(split) == split + "\npublic import RegexBuilder\n")
+        #expect(ToolSteps.adaptForInterop(#"@inlinable func f() { text.split(separator: ";") }"#) == nil)
         #expect(ToolSteps.adaptForInterop("text(bundle: #bundle)", hasOwnBundle: true) == "text(bundle: Foundation.Bundle.module)")
         #expect(ToolSteps.adaptForInterop("-> Date.ComponentsFormatStyle {") == "-> Date._ComponentsFormatStyle {")
         let crypto = "#if !canImport(Darwin)\n@_implementationOnly import CCryptoBoringSSL\n#endif"

@@ -263,6 +263,9 @@ public final class CIImage: NSObject, NSCopying, @unchecked Sendable {
     let lines = lines
     return CIImage(extent, lines: { area in let line = lines(area); return { y, to in line(y, to); for x in 0..<area.width { to[x] = change(area.x + x, y, to[x]) } } })
   }
+  /// The results aren't kept, so the image stays as it is.
+  public func insertingIntermediate() -> CIImage { self }
+  public func insertingIntermediate(cache: Bool) -> CIImage { self }
   public func settingAlphaOne(in extent: CGRect) -> CIImage { mapped { .init($0.x, $0.y, $0.z, 1) }.cropped(to: extent) }
   public func premultiplyingAlpha() -> CIImage { self }
   public func unpremultiplyingAlpha() -> CIImage { self }
@@ -423,7 +426,12 @@ public final class CIContext: NSObject, @unchecked Sendable {
     return CGImage(width: area.width, height: area.height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: area.width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
   }
   public func createCGImage(_ image: CIImage, from rect: CGRect, format: CIFormat, colorSpace: CGColorSpace?) -> CGImage? { createCGImage(image, from: rect) }
-  public func draw(_ image: CIImage, in rect: CGRect, from source: CGRect) { if let target, let made = createCGImage(image, from: source) { target.draw(made, in: rect) } }
+  public func draw(_ image: CIImage, in rect: CGRect, from source: CGRect) {
+    guard target != nil || place != nil, let made = createCGImage(image, from: source) else { return }
+    if let place { place(made, rect) } else { target?.draw(made, in: rect) }
+  }
+  /// Draws somewhere else than in a context that is known from the start. GLKit sets it.
+  public var place: ((CGImage, CGRect) -> Void)?
   public func render(_ image: CIImage, toBitmap data: UnsafeMutableRawPointer, rowBytes: Int, bounds: CGRect, format: CIFormat, colorSpace: CGColorSpace?) {
     let plain = plain || plainOutput && colorSpace == nil, name = (colorSpace?.name as String?)?.lowercased() ?? "", linear = name.contains("linear"), wide = name.contains("extended")
     let area = Area(bounds); CoreImage.write(Pixels(area, lines(image, area)), to: data, rowBytes: rowBytes, format: format) { one in

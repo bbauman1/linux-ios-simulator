@@ -7,6 +7,7 @@
 #import <UIKit/NSLayoutConstraint.h>
 NS_ASSUME_NONNULL_BEGIN
 @class UIFocusUpdateContext, UIFocusAnimationCoordinator, UIFocusSystem, UIFocusMovementHint;
+@protocol UIFocusItem;
 typedef NS_OPTIONS(NSUInteger, UIFocusHeading) {
   UIFocusHeadingNone = 0, UIFocusHeadingUp = 1 << 0, UIFocusHeadingDown = 1 << 1, UIFocusHeadingLeft = 1 << 2, UIFocusHeadingRight = 1 << 3,
   UIFocusHeadingNext = 1 << 4, UIFocusHeadingPrevious = 1 << 5, UIFocusHeadingFirst = 1 << 8, UIFocusHeadingLast = 1 << 9,
@@ -14,6 +15,7 @@ typedef NS_OPTIONS(NSUInteger, UIFocusHeading) {
 @interface UIFocusUpdateContext : NSObject
 @property(nonatomic, readonly) UIFocusHeading focusHeading;
 @property(nonatomic, readonly, weak, nullable) UIView *previouslyFocusedView, *nextFocusedView;
+@property(nonatomic, readonly, weak, nullable) id<UIFocusItem> previouslyFocusedItem, nextFocusedItem;
 @end
 @interface UIFocusAnimationCoordinator : NSObject
 - (void)addCoordinatedAnimations:(void (^_Nullable)(void))animations completion:(void (^_Nullable)(void))completion;

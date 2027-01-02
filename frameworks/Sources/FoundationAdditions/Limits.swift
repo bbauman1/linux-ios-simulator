@@ -15,9 +15,15 @@ public func __cospi(_ x: Double) -> Double {
 public func __tanpi(_ x: Double) -> Double { __sinpi(x) / __cospi(x) }
 
 #if !SIM_OBJC_RUNTIME
+public let NSURLErrorFileOutsideSafeArea = -1104
 /// `NSMutableString()`. Linux hides the initializer without arguments, and an extension can't override it.
 extension NSMutableString {
   public convenience init(_empty: Void = ()) { self.init(capacity: 0) }
+  /// Linux has it only for NSString, and without the last argument this would count as an override.
+  public convenience init?(data: Data, encoding: UInt, _own: Void = ()) {
+    guard let text = String(data: data, encoding: String.Encoding(rawValue: encoding)) else { return nil }
+    self.init(string: text)
+  }
   /// Apple's takes an NSString too.
   @_disfavoredOverload public convenience init(string: NSString) { self.init(string: string._simString) }
   public func appendFormat(_ format: String, _ arguments: CVarArg...) { append(String(format: format, arguments: arguments)) }
