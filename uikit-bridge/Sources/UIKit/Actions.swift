@@ -64,6 +64,16 @@ public func _simMembers<T>(_ type: T.Type, _ names: [String], _ actions: [String
 }
 /// The class's `@objc init()`, which isn't an override in Swift when the parent has other initializers. Objective-C's `init` reaches it all the same.
 public func _simInit(_ type: AnyClass, _ make: @escaping @MainActor @Sendable () -> AnyObject) { _classes.inits[ObjectIdentifier(type)] = unsafeBitCast(make, to: (() -> AnyObject).self) }
+/// Takes over what an app set on a class's appearance: properties of the app's own classes, marked `@objc dynamic`.
+public func _simLooks<T: AnyObject>(_ type: T.Type, _ copy: @escaping @MainActor @Sendable (_ from: T, _ new: T, _ to: T) -> Void) {
+    let copy = unsafeBitCast(copy, to: ((T, T, T) -> Void).self)
+    _classes.looks[ObjectIdentifier(type), default: []].append { if let a = $0 as? T, let b = $1 as? T, let c = $2 as? T { copy(a, b, c) } }
+}
+/// Whether two values of a property aren't the same.
+public func _differ<T>(_ a: T, _ b: T) -> Bool {
+    if let a = a as? AnyHashable, let b = b as? AnyHashable { return a != b }
+    return "\(a)" != "\(b)"
+}
 /// The name that a class has in Objective-C. Storyboards and NSClassFromString find it by that one too.
 public func _simObjCName(_ type: AnyClass, _ name: String) { _classes.given[ObjectIdentifier(type)] = name; FoundationAdditions._simGivenNames[name] = type }
 public struct _SIMArguments {

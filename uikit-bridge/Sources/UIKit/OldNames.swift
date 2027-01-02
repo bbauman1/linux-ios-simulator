@@ -33,6 +33,40 @@
 @available(swift, obsoleted: 4.2, renamed: "NSLayoutConstraint.Relation") public typealias NSLayoutRelation = NSLayoutConstraint.Relation
 @available(swift, obsoleted: 4.2, renamed: "UITableView.automaticDimension") @MainActor public var UITableViewAutomaticDimension: CGFloat { UITableView.automaticDimension }
 
+@available(swift, obsoleted: 4.2, renamed: "UIScrollView.DecelerationRate.fast") public var UIScrollViewDecelerationRateFast: UIScrollView.DecelerationRate { UIScrollView.DecelerationRate.fast }
+@available(swift, obsoleted: 4.2, renamed: "UIScrollView.DecelerationRate.normal") public var UIScrollViewDecelerationRateNormal: UIScrollView.DecelerationRate { UIScrollView.DecelerationRate.normal }
+@available(swift, obsoleted: 4.2, renamed: "UIView.layoutFittingCompressedSize") @MainActor public var UILayoutFittingCompressedSize: CGSize { UIView.layoutFittingCompressedSize }
+@available(swift, obsoleted: 4.2, renamed: "UIView.layoutFittingExpandedSize") @MainActor public var UILayoutFittingExpandedSize: CGSize { UIView.layoutFittingExpandedSize }
+@available(swift, obsoleted: 4.2, renamed: "UIBackgroundTaskIdentifier.invalid") public var UIBackgroundTaskInvalid: UIBackgroundTaskIdentifier { UIBackgroundTaskIdentifier.invalid }
+@available(swift, obsoleted: 4.2, renamed: "UITableView.indexSearch") @MainActor public var UITableViewIndexSearch: String { UITableView.indexSearch }
+@available(swift, obsoleted: 4.2, renamed: "UIAccessibility.Notification.announcement") public var UIAccessibilityAnnouncementNotification: UIAccessibility.Notification { UIAccessibility.Notification.announcement }
+@available(swift, obsoleted: 4.2, renamed: "UIAccessibility.Notification.layoutChanged") public var UIAccessibilityLayoutChangedNotification: UIAccessibility.Notification { UIAccessibility.Notification.layoutChanged }
+@available(swift, obsoleted: 4.2, renamed: "UIAccessibility.Notification.screenChanged") public var UIAccessibilityScreenChangedNotification: UIAccessibility.Notification { UIAccessibility.Notification.screenChanged }
+@available(swift, obsoleted: 4.2, renamed: "UIAccessibility.Notification.pageScrolled") public var UIAccessibilityPageScrolledNotification: UIAccessibility.Notification { UIAccessibility.Notification.pageScrolled }
+@available(swift, obsoleted: 4.2, renamed: "UIAccessibilityTraits.none") public var UIAccessibilityTraitNone: UIAccessibilityTraits { UIAccessibilityTraits.none }
+@available(swift, obsoleted: 4.2, renamed: "UIAccessibilityTraits.button") public var UIAccessibilityTraitButton: UIAccessibilityTraits { UIAccessibilityTraits.button }
+@available(swift, obsoleted: 4.2, renamed: "UIAccessibilityTraits.link") public var UIAccessibilityTraitLink: UIAccessibilityTraits { UIAccessibilityTraits.link }
+@available(swift, obsoleted: 4.2, renamed: "UIAccessibilityTraits.header") public var UIAccessibilityTraitHeader: UIAccessibilityTraits { UIAccessibilityTraits.header }
+@available(swift, obsoleted: 4.2, renamed: "UIAccessibilityTraits.searchField") public var UIAccessibilityTraitSearchField: UIAccessibilityTraits { UIAccessibilityTraits.searchField }
+@available(swift, obsoleted: 4.2, renamed: "UIAccessibilityTraits.image") public var UIAccessibilityTraitImage: UIAccessibilityTraits { UIAccessibilityTraits.image }
+@available(swift, obsoleted: 4.2, renamed: "UIAccessibilityTraits.selected") public var UIAccessibilityTraitSelected: UIAccessibilityTraits { UIAccessibilityTraits.selected }
+@available(swift, obsoleted: 4.2, renamed: "UIAccessibilityTraits.playsSound") public var UIAccessibilityTraitPlaysSound: UIAccessibilityTraits { UIAccessibilityTraits.playsSound }
+@available(swift, obsoleted: 4.2, renamed: "UIAccessibilityTraits.keyboardKey") public var UIAccessibilityTraitKeyboardKey: UIAccessibilityTraits { UIAccessibilityTraits.keyboardKey }
+@available(swift, obsoleted: 4.2, renamed: "UIAccessibilityTraits.staticText") public var UIAccessibilityTraitStaticText: UIAccessibilityTraits { UIAccessibilityTraits.staticText }
+@available(swift, obsoleted: 4.2, renamed: "UIAccessibilityTraits.summaryElement") public var UIAccessibilityTraitSummaryElement: UIAccessibilityTraits { UIAccessibilityTraits.summaryElement }
+@available(swift, obsoleted: 4.2, renamed: "UIAccessibilityTraits.notEnabled") public var UIAccessibilityTraitNotEnabled: UIAccessibilityTraits { UIAccessibilityTraits.notEnabled }
+@available(swift, obsoleted: 4.2, renamed: "UIAccessibilityTraits.updatesFrequently") public var UIAccessibilityTraitUpdatesFrequently: UIAccessibilityTraits { UIAccessibilityTraits.updatesFrequently }
+@available(swift, obsoleted: 4.2, renamed: "UIAccessibilityTraits.startsMediaSession") public var UIAccessibilityTraitStartsMediaSession: UIAccessibilityTraits { UIAccessibilityTraits.startsMediaSession }
+@available(swift, obsoleted: 4.2, renamed: "UIAccessibilityTraits.adjustable") public var UIAccessibilityTraitAdjustable: UIAccessibilityTraits { UIAccessibilityTraits.adjustable }
+@available(swift, obsoleted: 4.2, renamed: "UIAccessibilityTraits.allowsDirectInteraction") public var UIAccessibilityTraitAllowsDirectInteraction: UIAccessibilityTraits { UIAccessibilityTraits.allowsDirectInteraction }
+@available(swift, obsoleted: 4.2, renamed: "UIAccessibilityTraits.causesPageTurn") public var UIAccessibilityTraitCausesPageTurn: UIAccessibilityTraits { UIAccessibilityTraits.causesPageTurn }
+@available(swift, obsoleted: 4.2, renamed: "UIAccessibilityTraits.tabBar") public var UIAccessibilityTraitTabBar: UIAccessibilityTraits { UIAccessibilityTraits.tabBar }
+extension NSUnderlineStyle {
+    @available(swift, obsoleted: 4.2) public static var styleNone: NSUnderlineStyle { [] }
+    @available(swift, obsoleted: 4.2) public static var styleSingle: NSUnderlineStyle { .single }
+    @available(swift, obsoleted: 4.2) public static var styleThick: NSUnderlineStyle { .thick }
+    @available(swift, obsoleted: 4.2) public static var styleDouble: NSUnderlineStyle { .double }
+}
 extension UIView {
     @available(swift, obsoleted: 4.2, renamed: "bringSubviewToFront(_:)") public func bringSubview(toFront view: UIView) { bringSubviewToFront(view) }
     @available(swift, obsoleted: 4.2, renamed: "sendSubviewToBack(_:)") public func sendSubview(toBack view: UIView) { sendSubviewToBack(view) }

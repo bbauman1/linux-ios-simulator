@@ -315,6 +315,7 @@ final class _Classes: @unchecked Sendable {
     private var entries: [ObjectIdentifier: [_Entry]] = [:]
     var members: [ObjectIdentifier: _SIMMembers] = [:], registered: [AnyClass] = []
     var inits: [ObjectIdentifier: () -> AnyObject] = [:]  // see _simInit
+    var looks: [ObjectIdentifier: [(AnyObject, AnyObject, AnyObject) -> Void]] = [:]  // see _simLooks
     /// The names that classes have in Objective-C, from `@objc(Name)`.
     var given: [ObjectIdentifier: String] = [:]
     private var boxes: [ObjectIdentifier: _P] = [:]  // classes of Swift objects that aren't UIKit's

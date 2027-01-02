@@ -75,12 +75,39 @@ extension UIAppearance where Self: _SIMObject {
         let c = _classes.objc(for: Self.self), s = so_sel("appearanceWhenContainedInInstancesOfClasses:")
         let list = _list(containers.compactMap { $0 as? AnyClass }) { _classes.objc(for: $0) }
         let proxy = unsafeBitCast(so_class_lookup(c, s), to: (@convention(c) (_P, _P, _P) -> _P?).self)(c, s, list)!
-        // Only UIKit's own classes can wrap an existing object, so an app's subclass gets a view that nobody sees
-        guard let known = _classes.byClass[c], let view = _adopting(_Pending(type: known.type, object: proxy, isInitialized: true), { so_retain(proxy); return known.make() }) as? Self else { return _new(Self.self) as! Self }
+        guard let known = _classes.byClass[c], let view = _adopting(_Pending(type: known.type, object: proxy, isInitialized: true), { so_retain(proxy); return known.make() }) as? Self else { return _StandIn.find(proxy, Self.self) as! Self }
         return view
     }
 }
 
+/// The stand-in for an app's own class. It is an object of that class, whose Objective-C half is exchanged for the recorder once it is made.
+/// So UIKit's properties are recorded, and the class's own ones stay with the object until a view takes them over.
+final class _StandIn {
+    nonisolated(unsafe) static var all: [_P: _StandIn] = [:]
+    let object: _SIMObject, new: AnyObject, copies: [(AnyObject, AnyObject, AnyObject) -> Void]
+    static func find(_ proxy: _P, _ type: AnyClass) -> AnyObject {
+        if let known = all[proxy] { return known.object }
+        if all.isEmpty {
+            let took: @convention(c) (_P, _P) -> Void = { view, proxy in
+                guard let s = _StandIn.all[proxy], let view = _wrap(view) else { return }
+                for copy in s.copies { copy(s.object, s.new, view) }
+            }
+            unsafeBitCast(_symbol("SIMSetAppearanceLooks")!, to: (@convention(c) (@convention(c) (_P, _P) -> Void) -> Void).self)(took)
+        }
+        let s = _StandIn(_new(type) as! _SIMObject, _new(type), proxy)
+        all[proxy] = s
+        return s.object
+    }
+    init(_ object: _SIMObject, _ new: AnyObject, _ proxy: _P) {
+        var chain: [AnyClass] = [], next: AnyClass? = type(of: object)
+        while let c = next { chain.insert(c, at: 0); next = _getSuperclass(c) }
+        copies = chain.flatMap { _classes.looks[ObjectIdentifier($0)] ?? [] }
+        self.object = object; self.new = new
+        // The first half stays, as layers and subviews may point to it. Stand-ins are never let go.
+        so_retain(proxy)
+        object._p = proxy; object._super = nil
+    }
+}
 
 /// Classes have no values by name here. Apps ask those of macOS, which don't exist on iOS either.
 public func _classAsObject(_ type: AnyClass?) -> NSObject? { nil }

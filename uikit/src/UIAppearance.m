@@ -84,6 +84,9 @@ static BOOL SetByApp(UIView *v, NSInvocation *i, Class c) {
   }
   return ![Value(v, get) isEqual:Value(new, get)];
 }
+// Swift keeps what an app sets on properties of its own classes.
+static void (*gLooks)(void *view, void *proxy);
+void SIMSetAppearanceLooks(void (*f)(void *view, void *proxy)) { gLooks = f; }
 void SIMApplyAppearance(id v, UIResponder *container) {
   if (!gProxies.count || objc_getAssociatedObject(v, @selector(appearance))) return;
   objc_setAssociatedObject(v, @selector(appearance), @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -93,11 +96,14 @@ void SIMApplyAppearance(id v, UIResponder *container) {
     return a->_containers.count < b->_containers.count ? NSOrderedAscending : a->_containers.count > b->_containers.count ? NSOrderedDescending : NSOrderedSame;
   }];
   NSMutableSet *given = [NSMutableSet new];
-  for (SIMAppearanceProxy *p in sorted) if ([p simApplies:v in:container]) for (NSInvocation *i in p->_calls) {
-    NSString *name = NSStringFromSelector(i.selector);
-    if (![given containsObject:name] && SetByApp(v, i, p->_class)) continue;
-    [given addObject:name];  // a more particular proxy may change it again
-    [i invokeWithTarget:v];
+  for (SIMAppearanceProxy *p in sorted) if ([p simApplies:v in:container]) {
+    for (NSInvocation *i in p->_calls) {
+      NSString *name = NSStringFromSelector(i.selector);
+      if (![given containsObject:name] && SetByApp(v, i, p->_class)) continue;
+      [given addObject:name];  // a more particular proxy may change it again
+      [i invokeWithTarget:v];
+    }
+    if (gLooks) gLooks((__bridge void *)v, (__bridge void *)p);
   }
 }
 static id Proxy(Class cls, NSArray *containers) {

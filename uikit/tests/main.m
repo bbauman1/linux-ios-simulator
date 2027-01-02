@@ -4961,6 +4961,9 @@ static void TestMaskMoves(void) {
   [m removeFromSuperview];
   CHECK(!v.maskView && !v.layer.mask && !m.window);
 }
+@interface UIImage (Sliced)
+- (UIImage *)simSliced:(NSDictionary *)c scale:(double)s;
+@end
 static void TestSmallNames(void) {
   CGFloat h, s, b, a;
   [[UIColor colorWithHue:0.7 saturation:0.4 brightness:0.8 alpha:0.5] getHue:&h saturation:&s brightness:&b alpha:&a];
@@ -4969,6 +4972,15 @@ static void TestSmallNames(void) {
   UIImage *dot = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(9, 9)] imageWithActions:^(UIGraphicsImageRendererContext *x) { [UIColor.whiteColor setFill]; [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(0, 0, 9, 9)] fill]; }];
   UIImage *wide = [dot stretchableImageWithLeftCapWidth:4 topCapHeight:4];
   CHECK(UIEdgeInsetsEqualToEdgeInsets(wide.capInsets, UIEdgeInsetsMake(4, 4, 4, 4)) && wide.leftCapWidth == 4 && wide.resizingMode == UIImageResizingModeStretch);
+  // A sliced picture of a catalog: edges of 2 and 3 pixels of the file, and one pixel of what is stretched.
+  UIGraphicsImageRendererFormat *f = [UIGraphicsImageRendererFormat preferredFormat]; f.scale = 2;
+  UIImage *sliced = [[[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(10, 6) format:f] imageWithActions:^(UIGraphicsImageRendererContext *x) {
+    [UIColor.redColor setFill]; [x fillRect:CGRectMake(0, 0, 1, 6)]; [UIColor.greenColor setFill]; [x fillRect:CGRectMake(1, 0, 7.5, 6)]; [UIColor.blueColor setFill]; [x fillRect:CGRectMake(8.5, 0, 1.5, 6)];
+  }] simSliced:@{ @"left" : @2, @"right" : @3 } scale:2];
+  CHECK(CGSizeEqualToSize(sliced.size, CGSizeMake(3, 6)) && CGImageGetWidth(sliced.CGImage) == 6 && sliced.scale == 2);
+  NSData *row = CGDataProviderCopyNSData(CGImageGetDataProvider(sliced.CGImage));
+  const uint32_t *q = row.bytes;  // two red pixels, one green, three blue
+  CHECK(q[0] == q[1] && ((const uint8_t *)(q + 2))[1] == 255 && ((const uint8_t *)(q + 2))[0] == 0 && q[3] == q[5] && q[1] != q[3]);
   UIViewController *c = [UIViewController new];
   gWindow.rootViewController = c;
   UIView *v = [[UIView alloc] initWithFrame:CGRectMake(10, 300, 100, 100)], *m = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 50, 100)];

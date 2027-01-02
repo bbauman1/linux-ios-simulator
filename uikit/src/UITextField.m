@@ -389,7 +389,8 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   CGFloat h = round(self.font.lineHeight) + 1;
   [UIView performWithoutAnimation:^{ self->_caret.frame = CGRectMake(r.origin.x + o.x + x, r.origin.y + (r.size.height - h) / 2, 2, h); }];
 }
-- (void)simDraw:(CGRect)r { if (_shown.length) [self simDrawText:r]; else [self drawPlaceholderInRect:r]; }
+- (void)drawTextInRect:(CGRect)r { [self simDrawText:r]; }
+- (void)simDraw:(CGRect)r { if (_shown.length) [self drawTextInRect:r]; else [self drawPlaceholderInRect:r]; }
 - (void)drawPlaceholderInRect:(CGRect)r { [self simDrawText:r]; }
 - (void)simDrawText:(CGRect)r {
   SrTextLayout *l = [self simLayoutText];

@@ -243,3 +243,9 @@ extension MKLocalSearchCompleterDelegate {
     }
   }
 }
+
+// Names from before Swift 4.2, for targets that still build as Swift 4
+@available(swift, obsoleted: 4.2, renamed: "MKLocalSearch.Request") public typealias MKLocalSearchRequest = MKLocalSearch.Request
+@available(swift, obsoleted: 4.2, renamed: "MKLocalSearch.Response") public typealias MKLocalSearchResponse = MKLocalSearch.Response
+@available(swift, obsoleted: 4.2, renamed: "MKDirections.Request") public typealias MKDirectionsRequest = MKDirections.Request
+@available(swift, obsoleted: 4.2, renamed: "MKDirections.Response") public typealias MKDirectionsResponse = MKDirections.Response

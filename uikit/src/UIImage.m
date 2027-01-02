@@ -270,6 +270,7 @@ static const int32_t kExif[] = {1, 3, 8, 6, 2, 4, 5, 7};  // for each UIImageOri
     }
     NSDictionary *c = r[@"capInsets"];
     if (c) {
+      if (![r[@"centerMode"] isEqual:@"tile"]) i = [i simSliced:c scale:s];
       i->_capInsets = UIEdgeInsetsMake([c[@"top"] doubleValue] / s, [c[@"left"] doubleValue] / s, [c[@"bottom"] doubleValue] / s, [c[@"right"] doubleValue] / s);
       i->_resizingMode = [r[@"centerMode"] isEqual:@"tile"] ? UIImageResizingModeTile : UIImageResizingModeStretch;
     }
@@ -291,6 +292,41 @@ static const int32_t kExif[] = {1, 3, 8, 6, 2, 4, 5, 7};  // for each UIImageOri
     }
   // Old code asks for "flower.jpg" after the picture has moved into a catalog, where it is only "flower".
   return n.pathExtension.length && assets[@"images"][base] ? [self imageNamed:base inBundle:b compatibleWithTraitCollection:t] : nil;
+}
+/// Xcode leaves the part that is stretched out of a sliced picture, except for one pixel. So the picture is as large as its edges and that
+/// pixel, and an app that tiles it again with the same edges sees no seams.
+- (UIImage *)simSliced:(NSDictionary *)c scale:(double)s {
+  CGImageRef whole = self.CGImage;
+  if (!whole || self.size.width <= 0) return self;
+  // The edges count in pixels of the file. A PDF is drawn finer than that.
+  CGFloat fine = CGImageGetWidth(whole) / self.size.width, k = fine / s, pixel = MAX(1, round(k));
+  CGFloat size[2] = {CGImageGetWidth(whole), CGImageGetHeight(whole)}, to[2][4], from[2][4];
+  int parts[2];
+  BOOL cut = NO;
+  NSArray *names = @[ @"left", @"right", @"top", @"bottom" ];
+  for (int a = 0; a < 2; a++) {
+    CGFloat first = round([c[names[a * 2]] doubleValue] * k), last = round([c[names[a * 2 + 1]] doubleValue] * k);
+    BOOL here = first + last > 0 && first + last + pixel < size[a];
+    cut |= here; parts[a] = here ? 2 : 1;
+    // Everything up to the pixel in the middle, and what comes after the stretched part.
+    from[a][0] = 0; from[a][1] = here ? first + pixel : size[a]; from[a][2] = size[a] - last; from[a][3] = last;
+    to[a][0] = 0; to[a][1] = first + pixel;
+  }
+  if (!cut) return self;
+  CGSize new = CGSizeMake(parts[0] == 2 ? from[0][1] + from[0][3] : size[0], parts[1] == 2 ? from[1][1] + from[1][3] : size[1]);
+  UIGraphicsBeginImageContextWithOptions(new, NO, 1);
+  for (int x = 0; x < parts[0]; x++) for (int y = 0; y < parts[1]; y++) {
+    CGRect r = CGRectMake(from[0][x * 2], from[1][y * 2], from[0][x * 2 + 1], from[1][y * 2 + 1]);
+    if (r.size.width <= 0 || r.size.height <= 0) continue;
+    CGImageRef piece = CGImageCreateWithImageInRect(whole, r);
+    [[UIImage imageWithCGImage:piece] drawAtPoint:CGPointMake(to[0][x], to[1][y])];
+    CGImageRelease(piece);
+  }
+  CGImageRef done = UIGraphicsGetImageFromCurrentImageContext().CGImage;
+  UIImage *v = done ? [[UIImage alloc] initWithCGImage:done scale:fine orientation:UIImageOrientationUp] : self;
+  UIGraphicsEndImageContext();
+  if (v != self) { v->_renderingMode = _renderingMode; v->_bundle = _bundle; v->_name = _name; v->_flipsForRightToLeftLayoutDirection = _flipsForRightToLeftLayoutDirection; }
+  return v;
 }
 + (UIImage *)simOwnSymbolNamed:(NSString *)n inBundle:(NSBundle *)b withConfiguration:(UIImageSymbolConfiguration *)k {
   CGFloat times = 1, size = k && k->_size > 0 ? k->_size : 17;

@@ -176,6 +176,12 @@ open class AVAudioPlayer: NSObject, @unchecked Sendable {
   /// The mixer keeps this instead of the player, which may go at any time.
   private final class End: @unchecked Sendable { weak var player: AVAudioPlayer?; var run = 0 }
 
+  /// A player without a sound, which apps keep until they have one.
+  public convenience override init() {
+    func number(_ v: UInt32, _ bytes: Int = 4) -> Data { withUnsafeBytes(of: v.littleEndian) { Data($0.prefix(bytes)) } }
+    let form = number(16) + number(1, 2) + number(1, 2) + number(8000) + number(16000) + number(2, 2) + number(16, 2)
+    try! self.init(data: Data("RIFF".utf8) + number(40) + Data("WAVEfmt ".utf8) + form + Data("data".utf8) + number(4) + number(0))
+  }
   public convenience init(contentsOf url: URL) throws { try self.init(contentsOf: url, fileTypeHint: nil) }
   public convenience init(contentsOf url: URL, fileTypeHint: String?) throws {
     guard url.isFileURL else { throw NSError(domain: NSOSStatusErrorDomain, code: -43) }

@@ -29,6 +29,10 @@ struct TypeInfo { var isClass = false, isGeneric = false, isPrivate = false; var
     var parent = "", body = 0, parentRange = 0..<0, hasInit = false
     /// It has an `@objc init()` that overrides nothing in Swift. Objective-C's `init` still means this one.
     var hasOwnInit = false
+    /// The same without @objc. Below a class of UIKit, whose `init()` Swift lets a class have again without `override`, Objective-C finds it too.
+    var hasPlainInit = false
+    /// Its properties that an app can set through `appearance()`: `@objc dynamic var` with a setter.
+    var looks: [(name: String, condition: String)] = []
     /// The name in Objective-C, from `@objc(Name)`.
     var given = ""
     /// In a generic type, a private class with no actions stays private and gets no table: its members may need other private types.
@@ -334,6 +338,9 @@ final class Collector: SyntaxVisitor {
             let stored = b.accessorBlock == nil || observers(b) != nil, limited = n.modifiers.contains { ["static", "class", "override"].contains($0.name.text) || $0.detail?.detail.text == "set" }
             let named = n.bindingSpecifier.text == "var" && argument(of: n.attributes, "objc") != nil && argument(of: n.attributes, "NSManaged") == nil && stored && !limited
             if named { types[key]!.values.append(id) }  // read by animations of layers
+            var writable = n.bindingSpecifier.text == "var" && !limited
+            if case .accessors(let list)? = b.accessorBlock?.accessors { writable = writable && list.contains { ["set", "willSet", "didSet"].contains($0.accessorSpecifier.text) } } else if b.accessorBlock != nil { writable = false }
+            if writable, n.modifiers.contains(where: { $0.name.text == "dynamic" }), !isUnavailable(n) { types[key]!.looks.append((id, condition(n))) }
             if named || argument(of: n.attributes, "IBOutlet") != nil || argument(of: n.attributes, "IBInspectable") != nil { types[key]!.outlets.append(id) }
         }
         return .skipChildren
@@ -342,6 +349,7 @@ final class Collector: SyntaxVisitor {
         if !path.isEmpty { types[path.joined(separator: "."), default: TypeInfo()].hasInit = true; types[path.joined(separator: ".")]!.names.insert(swiftName("init", labels(n.signature.parameterClause)))
             let isPlain = n.signature.parameterClause.parameters.isEmpty && n.signature.effectSpecifiers == nil && n.optionalMark == nil && n.genericParameterClause == nil
             if isPlain, argument(of: n.attributes, "objc") != nil, !n.modifiers.contains(where: { $0.name.text == "override" }) { types[path.joined(separator: ".")]!.hasOwnInit = true }
+            if isPlain, argument(of: n.attributes, "available") == nil, argument(of: n.attributes, "nonobjc") == nil, !n.modifiers.contains(where: { $0.name.text == "override" }) { types[path.joined(separator: ".")]!.hasPlainInit = true }
         }
         return .skipChildren
     }
@@ -1848,13 +1856,15 @@ func tables(_ name: String, _ all: [String: TypeInfo]) -> Tables {
     }
     return .first
 }
-func inheritsLayer(_ name: String, _ all: [String: TypeInfo]) -> Bool {
+func inheritsLayer(_ name: String, _ all: [String: TypeInfo]) -> Bool { inherits(name, "CA", all) }
+/// Whether the first class above it that isn't the app's begins with these letters.
+func inherits(_ name: String, _ prefix: String, _ all: [String: TypeInfo]) -> Bool {
     var parent = all[name]?.parent ?? "", seen: Set<String> = [name]
-    while !parent.isEmpty, !parent.hasPrefix("CA") {
+    while !parent.isEmpty, !parent.hasPrefix(prefix) {
         guard let key = all.keys.sorted().first(where: { ($0 == parent || $0.hasSuffix("." + parent)) && all[$0]!.isClass }), seen.insert(key).inserted else { return false }
         parent = all[key]!.parent
     }
-    return parent.hasPrefix("CA")
+    return parent.hasPrefix(prefix)
 }
 func identifier(_ file: String) -> String { file.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) && $0.isASCII ? String($0) : "_" }.joined() }
 func tableName(_ type: String, _ id: String) -> String { "_simTable_\(identifier(type))_\(id)" }
@@ -1907,9 +1917,14 @@ func table(_ types: [String: TypeInfo], _ all: [String: TypeInfo], file: String,
             out += when(t.condition, "extension \(name) { nonisolated fileprivate static func \(f)_named() { UIKit::_simObjCName(\(name).self, \"\(t.given)\") } }")
             calls.append(when(t.condition, "\(name).\(f)_named()"))
         }
-        if t.hasOwnInit, !generic, isClass {
+        if t.hasOwnInit || t.hasPlainInit && inherits(name, "UI", all), !generic, isClass {
             out += when(t.condition, "extension \(name) { nonisolated fileprivate static func \(f)_new() { UIKit::_simInit(\(name).self) { \(name)() } } }")
             calls.append(when(t.condition, "\(name).\(f)_new()"))
+        }
+        if !t.looks.isEmpty, !generic, isClass, inherits(name, "UI", all) {
+            let lines = t.looks.map { when($0.condition == t.condition ? "" : $0.condition, "if UIKit::_differ(from.`\($0.name)`, new.`\($0.name)`), !UIKit::_differ(to.`\($0.name)`, new.`\($0.name)`) { to.`\($0.name)` = from.`\($0.name)` }") }
+            out += when(t.condition, "extension \(name) { nonisolated fileprivate static func \(f)_looks() { UIKit::_simLooks(\(name).self) { from, new, to in\n\(lines.joined())} } }")
+            calls.append(when(t.condition, "\(name).\(f)_looks()"))
         }
         if !generic { calls.append(when(t.condition, "\(name).\(f)()")) } else if t.isClass, kind == .first { out += when(t.condition, "extension \(name): UIKit::_SIMGeneric {}") }
     }
@@ -1993,7 +2008,7 @@ for (f, text, tree, c) in try spread(files, { f in
         m.opened += t.opened.map { ($0.name, $0.line, $0.condition, imports) }
         m.isClass = m.isClass || t.isClass; m.isGeneric = m.isGeneric || t.isGeneric; m.isPrivate = m.isPrivate || t.isPrivate; m.inherits = m.inherits || t.inherits
         m.overloaded.formUnion(t.overloaded); m.overloaded.formUnion(m.names.intersection(t.names).filter { $0.hasSuffix(":)") })
-        m.names.formUnion(t.names); m.hasInit = m.hasInit || t.hasInit; m.actions += t.actions; m.late += t.late; m.outlets += t.outlets; m.values += t.values; m.overrides += t.overrides; m.added.formUnion(t.added); m.replaced.formUnion(t.replaced); m.replacedInExtension.formUnion(t.replacedInExtension); if t.isClass { m.parent = t.parent }; m.extended += t.extended; m.replaced.formUnion(t.replaced)
+        m.names.formUnion(t.names); m.hasInit = m.hasInit || t.hasInit; m.actions += t.actions; m.late += t.late; m.outlets += t.outlets; m.values += t.values; m.looks += t.looks; m.overrides += t.overrides; m.added.formUnion(t.added); m.replaced.formUnion(t.replaced); m.replacedInExtension.formUnion(t.replacedInExtension); if t.isClass { m.parent = t.parent }; m.extended += t.extended; m.replaced.formUnion(t.replaced)
         all[name] = m
     }
 }

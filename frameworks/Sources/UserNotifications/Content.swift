@@ -202,9 +202,9 @@ public struct UNNotificationCategoryOptions: OptionSet, Sendable { public let ra
 #endif
 /*@objc(UNNotificationCategory)*/ /*@objcMembers*/ open class UNNotificationCategory: NSObject, @unchecked Sendable {
   public let identifier: String, actions: [UNNotificationAction], intentIdentifiers: [String], options: UNNotificationCategoryOptions, hiddenPreviewsBodyPlaceholder: String, categorySummaryFormat: String
-  public init(identifier: String, actions: [UNNotificationAction], intentIdentifiers: [String], hiddenPreviewsBodyPlaceholder: String = "", categorySummaryFormat: String = "", options: UNNotificationCategoryOptions = []) {
+  public init(identifier: String, actions: [UNNotificationAction], intentIdentifiers: [String], hiddenPreviewsBodyPlaceholder: String? = nil, categorySummaryFormat: String? = nil, options: UNNotificationCategoryOptions = []) {
     self.identifier = identifier; self.actions = actions; self.intentIdentifiers = intentIdentifiers; self.options = options
-    self.hiddenPreviewsBodyPlaceholder = hiddenPreviewsBodyPlaceholder; self.categorySummaryFormat = categorySummaryFormat
+    self.hiddenPreviewsBodyPlaceholder = hiddenPreviewsBodyPlaceholder ?? ""; self.categorySummaryFormat = categorySummaryFormat ?? ""
   }
   open override func isEqual(_ object: Any?) -> Bool { (object as? UNNotificationCategory)?.identifier == identifier }
   open override var hash: Int { identifier.hashValue }
