@@ -65,7 +65,7 @@ else
     tar -C "$work" -xf "$package"
     echo "$want" > "$work/sim-swift/.archive"
     # Moved into place whole, so that nothing half done stays when this is stopped.
-    rm -rf "$to/sim-swift" "$to/modules.stamp"; mv "$work/sim-swift" "$to/sim-swift"
+    rm -rf "$to/sim-swift" "$to/modules.stamp" "$to/modules.parts"; mv "$work/sim-swift" "$to/sim-swift"
   fi
 fi
 S=$to/sim-swift
@@ -94,7 +94,13 @@ if [ -e "$root/compiler/overlay/build-uikit.sh" ]; then
   now=$( (cd "$root" && find uikit/include uikit/src uikit-bridge swiftui/Sources frameworks compiler/overlay objc-frameworks xcode-build/runtime/os \( -name .build -o -name Tests \) -prune -o -type f -printf '%p %s %T@\n' | sort
     cat "$S/.archive") | sha256sum)
   if [ "$(cat "$to/modules.stamp" 2> /dev/null)" != "$now" ]; then
-    say "Compiling Foundation, UIKit, SwiftUI and the other frameworks for it, 10 to 15 minutes on four cores. This happens again only when they change"
+    # modules.parts holds the sources' stamp and the parts that are done, so a run that was stopped goes on from there
+    if [ "$(head -1 "$to/modules.parts" 2> /dev/null)" = "$now" ]; then
+      say "Going on with compiling the frameworks for it. Done already: $(tail -n +2 "$to/modules.parts" | paste -sd " " -)"
+    else
+      say "Compiling Foundation, UIKit, SwiftUI and the other frameworks for it, 10 to 15 minutes on four cores. This happens again only when they change"
+      echo "$now" > "$to/modules.parts"
+    fi
     rm -f "$to/toolchain.json" "$to/modules.stamp"
     export SWIFTC=$S/bin/swiftc GNUSTEP_PREFIX=$S/gnustep UIKIT_LIB=$to/uikit RENDERING=$sim/render SYMBOLS=$sim/symbols
     export ICU_INCLUDE=$sim/swift/usr/lib/swift
@@ -118,15 +124,16 @@ if [ -e "$root/compiler/overlay/build-uikit.sh" ]; then
     # frameworks/ is last and long. The Objective-C part needs nothing from the others.
     build objective-c & other=$!
     for part in foundation uikit coredata swiftui frameworks stand-ins objective-c; do
+      if [ $part != objective-c ] && grep -qx $part "$to/modules.parts"; then continue; fi
       start=$SECONDS
       if ! { [ $part = objective-c ] && wait $other || { [ $part != objective-c ] && build $part; }; }; then
         # Most apps can do without one of the many frameworks.
         [[ $part = frameworks || $part = stand-ins ]] && say "Some $part could not be compiled: $(sed -n "s/^FAILED \([^ ]*\).*/\1/p" "$logs/objc-$part.log" | paste -sd " " -). See $logs/objc-$part.log" ||
           { say "Could not compile them. The end of $logs/objc-$part.log:"; tail -25 "$logs/objc-$part.log" >&2; kill $other 2> /dev/null || true; exit 1; }
       fi
-      say "Built $part in $((SECONDS - start)) s"
+      say "Built $part in $((SECONDS - start)) s"; echo $part >> "$to/modules.parts"
     done
-    echo "$now" > "$to/modules.stamp"
+    echo "$now" > "$to/modules.stamp"; rm "$to/modules.parts"
   fi
 fi
 
