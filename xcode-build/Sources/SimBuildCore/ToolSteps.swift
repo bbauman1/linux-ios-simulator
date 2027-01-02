@@ -251,6 +251,26 @@ public enum ToolSteps {
         try JSONDecoder().decode(InfoPlistSpec.self, from: read(spec)).write(to: output)
     }
 
+    /// On a Mac, `sed -i` wants the ending of a backup as a word of its own, and scripts pass an empty one: `sed -i '' "s/a/b/" file`.
+    /// This is a folder with a `sed` that takes both.
+    static func macSed(beside path: String) throws -> String? {
+        guard let sed = ["/usr/bin/sed", "/bin/sed"].first(where: Files.exists) else { return nil }
+        let folder = path + ".tools", file = folder.appending(path: "sed")
+        try Files.writeIfChanged("""
+            #!/bin/bash
+            words=()
+            last=
+            for word in "$@"; do
+                [ "$last" = -i ] && [ -z "$word" ] || words+=("$word")
+                last=$word
+            done
+            exec \(sed) "${words[@]}"
+
+            """, to: file)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file)
+        return folder
+    }
+
     public static func runScript(spec path: String, stamp: String) throws {
         let spec = try JSONDecoder().decode(ScriptSpec.self, from: read(path))
         let process = Process()
@@ -262,6 +282,7 @@ public enum ToolSteps {
         process.currentDirectoryURL = URL(fileURLWithPath: spec.directory)
         var environment = ProcessInfo.processInfo.environment
         for (name, value) in spec.environment where name != "PATH" && name != "HOME" { environment[name] = value }
+        if let folder = try macSed(beside: path) { environment["PATH"] = folder + ":" + (environment["PATH"] ?? "/usr/local/bin:/usr/bin:/bin") }
         process.environment = environment
         for output in spec.outputs {
             try FileManager.default.createDirectory(atPath: output.deletingLastPathComponent, withIntermediateDirectories: true)
@@ -348,7 +369,8 @@ public enum ToolSteps {
         let made = Mutex<[Result<(String, String), Error>]>([])
         DispatchQueue.concurrentPerform(iterations: paths.count) { index in
             let path = paths[index]
-            guard let text = readText(path) else { return }
+            guard let original = readText(path) else { return }
+            let spelled = spellOptionals(original), text = spelled ?? original
             let copy = folder.appending(path: "\(stableHash(Data(path.utf8)))-\(path.lastPathComponent)")
             func keep(_ rewritten: String) {
                 let result = Result { try Files.writeIfChanged(rewritten, to: copy); return (path, copy) }
@@ -357,12 +379,12 @@ public enum ToolSteps {
             // The compiler answers most questions like one for iOS.
             let timers = holdTimers(text)
             if keepConditions {
-                let adapted = adaptForInterop(timers ?? text, hasDarwin: hasDarwin, hasOwnBundle: hasOwnBundle, namesBindable: namesBindable) ?? timers
+                let adapted = adaptForInterop(timers ?? text, hasDarwin: hasDarwin, hasOwnBundle: hasOwnBundle, namesBindable: namesBindable) ?? timers ?? spelled
                 let imports = rewriteSubmoduleImports(adapted ?? text) ?? adapted
                 let named = (hasUIKit ? importUIKit(imports ?? text, checksMembers: checksMembers) : nil) ?? imports
                 return (writeKeyPaths(named ?? text) ?? named).map(keep) ?? ()
             }
-            let streams = showNetworking(text)
+            let streams = showNetworking(text) ?? spelled
             let shown = showDarwin(streams ?? text) ?? (hideDarwin ? Self.hideDarwin(streams ?? text) : nil) ?? showObjectiveC(streams ?? text) ?? streams
             // The compiler can't answer this one by itself: see below.
             let asDevice = hasCamera && isAboutCamera(text)
@@ -515,7 +537,7 @@ public enum ToolSteps {
     ///
     /// Apple's Foundation brings all of Darwin. Ours brings Glibc, so files with a name that only Darwin has get the import.
     static func showDarwin(_ text: String) -> String? {
-        if !text.contains("import Darwin"), ["funopen(", "st_mtimespec", "st_atimespec", "st_ctimespec", "st_birthtimespec", "st_flags", "UTIME_OMIT", "renamex_np(", "renameatx_np(", "F_FULLFSYNC", "F_BARRIERFSYNC", "F_NOCACHE", "F_GETPATH", "COPYFILE_", "clonefile(", "UnsafeMutablePointer<DIR>", "mach_task_self_", "mach_task_basic_info", "mach_timebase_info", "clock_gettime_nsec_np(", "backtrace_symbols(", "task_vm_info_data_t", "getxattr(", "setxattr(", "removexattr(", "listxattr("].contains(where: text.contains) {
+        if !text.contains("import Darwin"), ["funopen(", "pthread_main_np(", "st_mtimespec", "st_atimespec", "st_ctimespec", "st_birthtimespec", "st_flags", "UTIME_OMIT", "renamex_np(", "renameatx_np(", "F_FULLFSYNC", "F_BARRIERFSYNC", "F_NOCACHE", "F_GETPATH", "COPYFILE_", "clonefile(", "UnsafeMutablePointer<DIR>", "mach_task_self_", "mach_task_basic_info", "mach_timebase_info", "clock_gettime_nsec_np(", "backtrace_symbols(", "task_vm_info_data_t", "getxattr(", "setxattr(", "removexattr(", "listxattr("].contains(where: text.contains) {
             return text.replacing(#/(?m)^[ \t]*import /#, with: "import Darwin; import ", maxReplacements: 1)
         }
         if let named = importNamedDarwin(text) { return named }
@@ -732,6 +754,21 @@ public enum ToolSteps {
     static func nameErrorCodes(_ text: String) -> String? {
         guard text.contains("URLError.Code(rawValue:") else { return nil }
         return text.replacingOccurrences(of: "URLError.Code(rawValue:", with: "URLError.Code(_number:")
+    }
+    /// Swift 6.4 reads `any Station?` as `(any Station)?`. Older compilers want the parentheses.
+    static func spellOptionals(_ text: String) -> String? {
+        guard text.contains("any ") else { return nil }
+        var result = "", rest = text.startIndex
+        for match in text.matches(of: #/(?:[:<\[(,=&]|->|\bas[?!]?|\binout|\bis)[ \t]*(any [A-Z][\w.]*(?:<[^<>\n"]*>)?)\?/#) {
+            // Not in a text: an odd number of quotes before it on its line, or an open `"""`
+            let line = text[..<match.range.lowerBound].lastIndex(of: "\n").map(text.index(after:)) ?? text.startIndex
+            let before = text[line..<match.range.lowerBound].replacing("\\\"", with: "")
+            guard before.count(where: { $0 == "\"" }) % 2 == 0, !before.contains("//"),
+                  !text.contains("\"\"\"") || text[..<match.range.lowerBound].ranges(of: "\"\"\"").count % 2 == 0 else { continue }
+            result += text[rest..<match.1.startIndex] + "(" + match.1 + ")"
+            rest = match.1.endIndex
+        }
+        return rest == text.startIndex ? nil : result + text[rest...]
     }
     /// Apple's timers of Dispatch are objects of Objective-C, so a closure can hold one weakly. On Linux the protocol also allows
     /// structures, and the compiler refuses `weak`. The closure then holds the timer itself, which lets go of it when it is cancelled.

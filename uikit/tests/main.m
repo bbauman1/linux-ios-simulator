@@ -1681,6 +1681,44 @@ static void TestEffects(void) {
   v.effect = nil;
   CHECK(Read(back, SR_MATERIAL) == 0);
 }
+// Font features by Apple's numbers: fractions are narrower than three signs, and turning a feature off brings the plain look back.
+// Measured on iOS 18.0 and 27.2 (label-probe).
+static void TestTallText(void) {
+  CHECK([[[UINavigationBar new] valueForKey:@"_backgroundView"] isKindOfClass:UIView.class] && NSUnderlinePatternDot == NSUnderlineStylePatternDot);
+  UILabel *l = [[UILabel alloc] initWithFrame:CGRectMake(0, 0, 200, 16)];
+  l.font = [UIFont systemFontOfSize:17]; l.text = @"Hxpg";
+  CGRect r = [l textRectForBounds:l.bounds limitedToNumberOfLines:1];
+  CHECK(r.origin.y == -2 && r.size.height == 16);
+  r = [l textRectForBounds:CGRectMake(0, 0, 200, 30) limitedToNumberOfLines:1];
+  CHECK(r.origin.y == 0 && fabs(r.size.height - 20.33) < 0.01);
+  CGFloat (^scaled)(UIFontTextStyle, UIContentSizeCategory) = ^CGFloat(UIFontTextStyle s, UIContentSizeCategory c) {
+    return [[UIFontMetrics metricsForTextStyle:s] scaledValueForValue:100 compatibleWithTraitCollection:[UITraitCollection traitCollectionWithPreferredContentSizeCategory:c]];
+  };
+  CHECK(fabs(scaled(UIFontTextStyleBody, UIContentSizeCategoryExtraLarge) - 109) < 0.01);
+  CHECK(fabs(scaled(UIFontTextStyleTitle1, UIContentSizeCategoryExtraLarge) - 106) < 0.01);
+  CHECK(fabs(scaled(UIFontTextStyleCaption2, UIContentSizeCategoryAccessibilityExtraExtraExtraLarge) - 369.33) < 0.01);
+  UITraitCollection *xs = [UITraitCollection traitCollectionWithPreferredContentSizeCategory:UIContentSizeCategoryExtraSmall];
+  CHECK([[UIFontMetrics defaultMetrics] scaledFontForFont:[UIFont systemFontOfSize:20] compatibleWithTraitCollection:xs].pointSize == 17);
+}
+static void TestFontFeatures(void) {
+  CGRect slice, rest;
+  CGRectDivide(CGRectMake(10, 20, 100, 50), &slice, &rest, 30, CGRectMaxXEdge);
+  CHECK(CGRectEqualToRect(slice, CGRectMake(80, 20, 30, 50)) && CGRectEqualToRect(rest, CGRectMake(10, 20, 70, 50)));
+  CGRectDivide(CGRectMake(10, 20, 100, 50), &slice, &rest, 80, CGRectMinYEdge);
+  CHECK(CGRectEqualToRect(slice, CGRectMake(10, 20, 100, 50)) && CGRectEqualToRect(rest, CGRectMake(10, 70, 100, 0)));
+  CGFloat (^wide)(NSString *, NSArray *) = ^CGFloat(NSString *t, NSArray *f) {
+    UIFontDescriptor *d = [[UIFont systemFontOfSize:40].fontDescriptor fontDescriptorByAddingAttributes:@{UIFontDescriptorFeatureSettingsAttribute : f}];
+    return [t sizeWithAttributes:@{NSFontAttributeName : [UIFont fontWithDescriptor:d size:0]}].width;
+  };
+  NSDictionary *(^of)(int, int) = ^NSDictionary *(int type, int selector) { return @{UIFontFeatureTypeIdentifierKey : @(type), UIFontFeatureSelectorIdentifierKey : @(selector)}; };
+  NSArray *none = @[], *fraction = @[ of(11, 2) ], *tag = @[ @{@"CTFeatureOpenTypeTag" : @"frac", @"CTFeatureOpenTypeValue" : @1} ];
+  CHECK(wide(@"1/2", fraction) < wide(@"1/2", none) - 4);
+  CHECK(wide(@"1/2", tag) == wide(@"1/2", fraction));
+  CHECK(wide(@"111", @[ of(6, 0) ]) == wide(@"888", @[ of(6, 0) ]));
+  UIFontDescriptor *plain = [UIFont systemFontOfSize:40].fontDescriptor;
+  CHECK(![[UIFont fontWithDescriptor:[plain fontDescriptorByAddingAttributes:@{UIFontDescriptorFeatureSettingsAttribute : fraction}] size:0] isEqual:[UIFont systemFontOfSize:40]]);
+  CHECK([[UIFont fontWithDescriptor:plain size:0] isEqual:[UIFont systemFontOfSize:40]]);
+}
 static void TestButtons(void) {
   UIButton *lines = [UIButton new];
   [lines setTitle:@"add\nphoto" forState:UIControlStateNormal];
@@ -4742,6 +4780,13 @@ static void TestVeilsOfSwiftUIBars(void) {
   CHECK(veils().count == 2 && ![[n.navigationBar valueForKey:@"simShowsBackground"] boolValue]);
   s.contentOffset = CGPointMake(0, 2000 - 774);
   CHECK(veils().count == 1 && CGRectEqualToRect(veils().firstObject.frame, CGRectMake(0, 0, 402, 160)));
+  // Measured on iOS 27.2: one that only counts for the top has no veil at the bottom, unless its style is hard.
+  [vc setContentScrollView:nil forEdge:NSDirectionalRectEdgeBottom];
+  s.contentOffset = CGPointMake(0, 0);
+  CHECK(veils().count == 1);
+  s.bottomEdgeEffect.style = UIScrollEdgeEffectStyle.hardStyle;
+  s.contentOffset = CGPointMake(0, 1);
+  CHECK(veils().count == 2);
   // A large title is whole while the bar's room is in sight, and goes with the content from there.
   n.navigationBar.prefersLargeTitles = YES;
   CGFloat (^height)(void) = ^{ [w layoutIfNeeded]; return n.navigationBar.bounds.size.height; };
@@ -5276,6 +5321,15 @@ static void TestSheets(NSString *root) {
   SIMHostAdvance(1);
   SIMHostSwipe(CGPointMake(200, 445), CGPointMake(200, 660), 0.6); SIMHostAdvance(1);
   Both(dir, @"detent-small");
+  if (glass) {  // a colour of the app's in place of the glass, and back
+    CGFloat px = UIScreen.mainScreen.scale;
+    UIImage *(^shot)(void) = ^{ return [[[UIGraphicsImageRenderer alloc] initWithSize:gWindow.bounds.size] imageWithActions:^(UIGraphicsImageRendererContext *c) { [gWindow drawViewHierarchyInRect:gWindow.bounds afterScreenUpdates:YES]; }]; };
+    s.backgroundEffect = [UIColorEffect effectWithColor:UIColor.redColor];
+    UIImage *red = shot();
+    CHECK(PixelAt(red, 200 * px, 830 * px, 0) > 0.9 && PixelAt(red, 200 * px, 830 * px, 1) < 0.4, "%f %f", PixelAt(red, 200 * px, 830 * px, 0), PixelAt(red, 200 * px, 830 * px, 1));
+    s.backgroundEffect = nil;
+    CHECK(PixelAt(shot(), 200 * px, 830 * px, 1) > 0.8);
+  }
   // Up to its largest undimmed height, the screen behind keeps working.
   s.largestUndimmedDetentIdentifier = s.selectedDetentIdentifier;
   SIMHostAdvance(0.1);
@@ -9641,13 +9695,19 @@ static void TestControlMenus(void) {
   CHECK(dark == 1, "%d", dark);
   CHECK([scene conformsToProtocol:@protocol(UITraitEnvironment)] && [UIScreen.mainScreen conformsToProtocol:@protocol(UITraitEnvironment)]);
   // One look for the whole app, from its Info.plist
-  __block NSString *look = @"Dark";
+  __block NSString *look = @"Dark", *phone = nil, *pad = nil;
   Method info = class_getInstanceMethod(NSBundle.class, @selector(objectForInfoDictionaryKey:));
-  IMP before = method_setImplementation(info, imp_implementationWithBlock(^id(NSBundle *b, NSString *key) { return [key isEqual:@"UIUserInterfaceStyle"] ? look : nil; }));
+  IMP before = method_setImplementation(info, imp_implementationWithBlock(^id(NSBundle *b, NSString *key) { return [key isEqual:@"UIUserInterfaceStyle"] ? look : [key isEqual:@"UIUserInterfaceStyle~iphone"] ? phone : [key isEqual:@"UIUserInterfaceStyle~ipad"] ? pad : nil; }));
   SIMHostSetDarkMode(NO);
   CHECK(gWindow.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark && UIScreen.mainScreen.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark);
   look = @"Light"; SIMHostSetDarkMode(YES);
   CHECK(gWindow.traitCollection.userInterfaceStyle == UIUserInterfaceStyleLight);
+  // A key for iPhones goes before the plain one, and one for iPads says nothing here.
+  phone = @"Dark"; SIMHostSetDarkMode(NO);
+  CHECK(gWindow.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark);
+  phone = nil; pad = @"Dark"; SIMHostSetDarkMode(YES);
+  CHECK(gWindow.traitCollection.userInterfaceStyle == UIUserInterfaceStyleLight);
+  pad = nil;
   look = @"Automatic"; SIMHostSetDarkMode(YES);
   CHECK(gWindow.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark);
   method_setImplementation(info, before);
@@ -11707,6 +11767,24 @@ static void TestNewToolbar(NSString *dir) {
   SIMHostAdvance(1);
   CHECK(fabs(CGRectGetMidX(place(@"Select")) - 201) < 0.5, "%@", NSStringFromCGRect(place(@"Select")));
   FreshRoot();
+  // An app's own views share glass with symbols and with each other. Numbers from Apple's pictures of test app 14-glass-uikit, page own-views.
+  UIBarButtonItem *(^own)(CGFloat, UIColor *) = ^(CGFloat wide, UIColor *c) { UIView *v = [[UIView alloc] initWithFrame:CGRectMake(0, 0, wide, 30)]; v.backgroundColor = c; return [[UIBarButtonItem alloc] initWithCustomView:v]; };
+  UIViewController *views = [UIViewController new];
+  views.toolbarItems = @[ own(30, UIColor.systemOrangeColor), symbol(@"plus", @"Plus"), UIBarButtonItem.flexibleSpaceItem, own(30, UIColor.systemPinkColor), own(40, UIColor.redColor) ];
+  UILabel *wide = [UILabel new];
+  wide.text = @"A long text at the leading side"; wide.font = [UIFont systemFontOfSize:17 weight:UIFontWeightBold];
+  views.navigationItem.title = @"Own";
+  views.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:wide];
+  views.navigationItem.rightBarButtonItem = own(60, UIColor.systemOrangeColor);
+  UINavigationController *holder = [[UINavigationController alloc] initWithRootViewController:views];
+  holder.toolbarHidden = NO;
+  gWindow.rootViewController = holder; SIMHostAdvance(0.5);
+  CGRect (^at)(UIBarButtonItem *) = ^(UIBarButtonItem *i) { return [i.customView convertRect:i.customView.bounds toView:nil]; };
+  CHECK(at(views.toolbarItems[0]).origin.x == 37 && at(views.toolbarItems[3]).origin.x == 281 && at(views.toolbarItems[4]).origin.x == 329, "%@ %@", NSStringFromCGRect(at(views.toolbarItems[0])), NSStringFromCGRect(at(views.toolbarItems[3])));
+  CHECK(fabs(CGRectGetMaxX(place(@"Plus")) - 129.33) < 0.5, "%@", NSStringFromCGRect(place(@"Plus")));
+  CHECK(wide.bounds.size.width >= 240 && CGRectGetMinX([wide convertRect:wide.bounds toView:nil]) == 20, "%@", NSStringFromCGRect(wide.bounds));
+  CHECK(SIMGlassBlend(views.toolbarItems[0].customView, UIColor.systemOrangeColor) != SR_BLEND_NORMAL);
+  WriteOutput(dir, @"toolbar-glass-own");
   // A button can ask for glass of its own.
   UIBarButtonItem *one = symbol(@"heart", @"One"), *two = symbol(@"square.and.arrow.up", @"Two");
   UIViewController *last = [UIViewController new];
@@ -13404,7 +13482,7 @@ int main(int argc, char **argv) {
     TestPresenting(dir); TestNextPageWhileOneLeaves();
     TestControls();
     TestFlow();
-    TestButtons();
+    TestFontFeatures(); TestTallText(); TestButtons();
     TestEffects();
     TestDrawnUnseen(); TestBundles(dir); TestPlainColumns();
     TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestLottieLayers(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestMovingAnimatedLayers(); TestStackInBar(); TestEmptySplitColumn(); TestStoryboardHeights();

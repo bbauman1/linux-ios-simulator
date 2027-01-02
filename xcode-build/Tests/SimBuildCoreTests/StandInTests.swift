@@ -273,6 +273,16 @@ final class StandInTests: XCTestCase {
         XCTAssertFalse(library.hasSwift)
     }
 
+    /// FFmpeg's folders of headers also have some for Windows, which its module leaves out.
+    func testHeadersThatAModuleLeavesOut() throws {
+        let folder = NSTemporaryDirectory().appending(path: "stand-in-out-\(getpid())"), root = folder.appending(path: "Codec.xcframework/ios-arm64_x86_64-simulator/Codec.framework")
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try Files.writeIfChanged("framework module Codec [system] {\n    umbrella \".\"\n    exclude header \"d3d.h\"\n    export *\n}\n", to: root.appending(path: "Modules/module.modulemap"))
+        for name in ["codec.h", "d3d.h"] { try Files.writeIfChanged("int \(name.dropLast(2))(void);\n", to: root.appending(path: "Headers/\(name)")) }
+        let library = try XCTUnwrap(StandIn(xcframework: folder.appending(path: "Codec.xcframework")))
+        XCTAssertEqual(library.files["include/module.modulemap"], "module Codec {\n  umbrella \"Codec\"\n  exclude header \"Codec/d3d.h\"\n  export *\n  module * { export * }\n}\n")
+    }
+
     /// WebRTC writes its headers like this.
     func testNamesThroughMacros() {
         let found = StandIn.objectiveC(in: "@interface KIT_TYPE (Server) : KIT_TYPE(Base) <KIT_TYPE(Shared)>\n@end\n@interface KIT (More)\n@end\nKIT_EXTERN NSString* const KitName;")
@@ -325,6 +335,25 @@ final class StandInTests: XCTestCase {
         try library.write(to: folder.appending(path: "out"))
         XCTAssert(try XCTUnwrap(readText(folder.appending(path: "out/include/ogg/config_types.h"))).contains("ogg_int64_t"))
         XCTAssert([[], ["libogg.so.0"]].contains(library.systemLibraries))
+    }
+    /// Linux's ffmpeg takes the place of one with the same first number, and of no other.
+    func testFFmpegAsFramework() throws {
+        let folder = NSTemporaryDirectory().appending(path: "stand-in-ffmpeg-\(getpid())")
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        func libraries(_ major: Int) throws -> [String] {
+            let path = folder.appending(path: "\(major)/libavutil.xcframework"), root = path.appending(path: "ios-arm64_x86_64-simulator/libavutil.framework")
+            try Files.writeIfChanged("framework module libavutil {\n  umbrella header \"avutil.h\"\n}\n", to: root.appending(path: "Modules/module.modulemap"))
+            try Files.writeIfChanged("extern int avutil_version(void);\n", to: root.appending(path: "Headers/avutil.h"))
+            try Files.writeIfChanged("#define LIBAVUTIL_VERSION_MAJOR  \(major)\n", to: root.appending(path: "Headers/version.h"))
+            let library = try XCTUnwrap(StandIn(xcframework: path)), out = folder.appending(path: "out-\(major)")
+            try library.write(to: out)
+            // A function of its own would hide the library's.
+            XCTAssertEqual(try XCTUnwrap(readText(out.appending(path: "libavutil-ObjC.m"))).contains("avutil_version"), library.systemLibraries.isEmpty)
+            return library.systemLibraries
+        }
+        let installed = (56...70).filter { major in ["x86_64", "aarch64"].contains { Files.exists("/usr/lib/\($0)-linux-gnu/libavutil.so.\(major)") } }
+        for major in installed { XCTAssertEqual(try libraries(major), ["libavutil.so.\(major)"]) }
+        XCTAssertEqual(try libraries(3), [])
     }
     func testMetalInHeaders() {
         let header = """

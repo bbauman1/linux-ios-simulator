@@ -45,10 +45,12 @@ public struct StandIn {
         let own = ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).filter { $0.hasSuffix(".h") && $0 != "\(module)-Swift.h" }.sorted()
         if !own.isEmpty, own != ["\(module)-umbrella.h"], let map {
             headers = folder; headerPlace = "include/\(module)"
-            let umbrella = own.first { map.contains("\"\($0)\"") } ?? own.first { $0 == module + ".h" }
+            // Headers for other systems, which the framework leaves out. FFmpeg has some for Windows.
+            let without = own.filter { map.contains("exclude header \"\($0)\"") }
+            let umbrella = own.first { map.contains("\"\($0)\"") && !without.contains($0) } ?? own.first { $0 == module + ".h" }
             files["include/module.modulemap"] = "module \(module) {\n" + (umbrella.map { "  umbrella header \"\(module)/\($0)\"" } ?? "  umbrella \"\(module)\"")
-                + "\n  export *\n  module * { export * }\n}\n"
-            addObjectiveC(from: folder, importing: (umbrella.map { [$0] } ?? own).map { "<\(module)/\($0)>" })
+                + without.map { "\n  exclude header \"\(module)/\($0)\"" }.joined() + "\n  export *\n  module * { export * }\n}\n"
+            addObjectiveC(from: folder, importing: (umbrella.map { [$0] } ?? own.filter { !without.contains($0) }).map { "<\(module)/\($0)>" })
         }
         if let interface, let text = readText(interfaces.appending(path: interface)) {
             files[module + ".swift"] = SwiftInterface.sources(from: text, module: module, hasHeaders: headers != nil, superclasses: superclasses, demands: demands, extra: metal)
@@ -205,7 +207,12 @@ public struct StandIn {
     /// Open libraries that apps carry as finished frameworks. Linux has the same ones, and they come with ffmpeg, so these stand-ins work.
     var systemLibraries: [String] {
         guard !hasSwift, headers != nil else { return [] }
-        let files = ["ogg": ["libogg.so.0"], "vorbis": ["libvorbis.so.0", "libvorbisfile.so.3"], "opus": ["libopus.so.0"]][module] ?? []
+        var files = ["ogg": ["libogg.so.0"], "vorbis": ["libvorbis.so.0", "libvorbisfile.so.3"], "opus": ["libopus.so.0"]][module] ?? []
+        // ffmpeg's own libraries stay the same for programs as long as this number does.
+        if module.wholeMatch(of: #/lib(av|sw)[a-z]+/#) != nil, let headers,
+           let major = ["version_major.h", "version.h"].lazy.compactMap({ name in readText(headers.appending(path: name))?.firstMatch(of: #/_VERSION_MAJOR +(\d+)/#)?.1 }).first {
+            files = ["\(module).so.\(major)"]
+        }
         let folders = ["/usr/lib/x86_64-linux-gnu", "/usr/lib/aarch64-linux-gnu", "/usr/lib64", "/usr/lib"]
         return files.allSatisfy { file in folders.contains { Files.exists($0.appending(path: file)) } } ? files : []
     }
@@ -218,7 +225,8 @@ public struct StandIn {
                 try Files.writeIfChanged(ForwardEnums.defined(in: adapted(readText(headers.appending(path: file)) ?? ""), swiftEnums), to: copy.appending(path: file))
             }
         }
-        for (name, text) in files { try Files.writeIfChanged(text, to: folder.appending(path: name)) }
+        let works = !systemLibraries.isEmpty
+        for (name, text) in files { try Files.writeIfChanged(works && name.hasSuffix(".m") ? "// Linux's own library has it all.\n" : text, to: folder.appending(path: name)) }
         // Its headers ask for this one everywhere but on Apple's systems, which is why it isn't among them.
         if module == "ogg", headers != nil {
             try Files.writeIfChanged("""
