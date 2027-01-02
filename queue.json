@@ -1,6 +1,17 @@
 {
  "waiting": [
   {
+   "pr": 1000326,
+   "branch": "telegram/signal-build",
+   "sha": "51f1f3f0858f310cbf019d9f1b51dd5f64c86f65",
+   "title": "Run a large messaging app in Swift and Objective-C unedited",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_[Project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95STegUK63A1L2vCjuEvWKA)_\n\nWhat a large open source messaging app, written in Swift and Objective-C, needed to build unedited and open on Linux. It was run with the network cut off, up to the page that asks for a phone number.\n\nIn UIKit, for every app:\n\n- Points, sizes and rectangles arrive whole when an app observes a view's `bounds`, `center`, `contentOffset` or `transform`. GNUstep's observing garbled them.\n- Delegates that an app hides by overriding the `delegate` getter are still asked.\n- Sheets know their width while their heights are worked out, and settle on the right height after opening.\n- A scroll offset that is no longer possible is put right when the size changes.\n- Pictures in a catalog with one language direction are found, and mirrored for the other.\n- The app's language is found by its parts, so `en-US` finds `en`.\n- Windows made for a scene don't go through `init(frame:)`. A text field's first subview has Apple's name. Style fonts at the standard size can be scaled.\n\nIn the compiler's overlay and the build tool:\n\n- C headers of packages see `TARGET_OS_IOS` and the others before any header is read, as with Apple's Clang.\n- C functions with `__nonnull` in Apple's style take optional pointers in Swift, as they do there.\n- `CoreFoundation.h` and `Foundation.h` can be read as Clang modules in either order. The missing `NS_AVAILABLE_IOS` names are there.\n- Foundation: `NSURL`'s parts are optional, `NSData(bytes:length:)` takes an optional pointer, `NSUUID` takes and gives bytes as `UInt8`, `Scanner.scanHexInt64`, `NSDecimalNumber(value:)` for every integer, `NSData` is `DataProtocol`, `fseeko` and `ftello` with Apple's `off_t`.\n- `CGFloat` no longer has an `abs` that hides the free function.\n- `CNContactsUserDefaults` for Objective-C, and more font traits.\n- simbuild: Objective-C package targets with resources get `SWIFTPM_MODULE_BUNDLE`. A script phase that calls Mac-only tools through one of the project's own script files is recognized. Objective-C libraries that only have headers get a stand-in that does nothing, and projects can bring their own libraries with `SIM_LIBRARIES`.\n- Linking keeps each library once, which large apps need.\n\nCalls and payments of that app can't work, because their libraries are only given out compiled for Apple's systems.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sXAkq4uJ9ZD1UMv7d",
+   "since": 1798870570.5748534,
+   "ok": "51f1f3f0858f310cbf019d9f1b51dd5f64c86f65",
+   "on": "3c0b2291519628471f461ac08c1635fc34c45d2c",
+   "hurry": true
+  },
+  {
    "pr": 1000318,
    "branch": "sound/units",
    "sha": "34dddd8f298d0084c1a24d88486119175cb41c05",
@@ -30,7 +41,8 @@
    "body": "39 more icons that open source SwiftUI apps use, such as moon phases, arrows around a line, iPad and MacBook, a treadmill and a kickboxer. 2,377 names in all. They are Phosphor Icons (MIT) or our own drawings in our general style; only their sizes and color layers were measured on Apple's simulator.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
    "since": 1798869215.0047581,
    "ok": "12761ecb71c03f009b276999ffc9960d6a4ea128",
-   "on": "e10fdcc2e3892ade530974d0f3e693e1c3dd4e00"
+   "on": "e10fdcc2e3892ade530974d0f3e693e1c3dd4e00",
+   "hurry": false
   },
   {
    "pr": 1000325,
@@ -40,17 +52,8 @@
    "body": "Two small fixes found with the sample apps of open source SwiftUI packages and Apple's pictures.\n\n- An app may have its own type called `UIKit`, as the sample app of the package Popovers does. The code that the rewriter adds now names the module with Swift 6.3's module selector (`UIKit::`), which an app's type can't hide. With a test.\n- A toggle that shows only a symbol in a bar on iOS 18 has a background as wide as Apple's. It was 5 points too wide.",
    "since": 1798869565.9008365,
    "ok": "758e992270bcc746db3bdb5f5d9b1854ded0b353",
-   "on": "e10fdcc2e3892ade530974d0f3e693e1c3dd4e00"
-  },
-  {
-   "pr": 1000326,
-   "branch": "telegram/signal-build",
-   "sha": "51f1f3f0858f310cbf019d9f1b51dd5f64c86f65",
-   "title": "Run a large messaging app in Swift and Objective-C unedited",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_[Project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95STegUK63A1L2vCjuEvWKA)_\n\nWhat a large open source messaging app, written in Swift and Objective-C, needed to build unedited and open on Linux. It was run with the network cut off, up to the page that asks for a phone number.\n\nIn UIKit, for every app:\n\n- Points, sizes and rectangles arrive whole when an app observes a view's `bounds`, `center`, `contentOffset` or `transform`. GNUstep's observing garbled them.\n- Delegates that an app hides by overriding the `delegate` getter are still asked.\n- Sheets know their width while their heights are worked out, and settle on the right height after opening.\n- A scroll offset that is no longer possible is put right when the size changes.\n- Pictures in a catalog with one language direction are found, and mirrored for the other.\n- The app's language is found by its parts, so `en-US` finds `en`.\n- Windows made for a scene don't go through `init(frame:)`. A text field's first subview has Apple's name. Style fonts at the standard size can be scaled.\n\nIn the compiler's overlay and the build tool:\n\n- C headers of packages see `TARGET_OS_IOS` and the others before any header is read, as with Apple's Clang.\n- C functions with `__nonnull` in Apple's style take optional pointers in Swift, as they do there.\n- `CoreFoundation.h` and `Foundation.h` can be read as Clang modules in either order. The missing `NS_AVAILABLE_IOS` names are there.\n- Foundation: `NSURL`'s parts are optional, `NSData(bytes:length:)` takes an optional pointer, `NSUUID` takes and gives bytes as `UInt8`, `Scanner.scanHexInt64`, `NSDecimalNumber(value:)` for every integer, `NSData` is `DataProtocol`, `fseeko` and `ftello` with Apple's `off_t`.\n- `CGFloat` no longer has an `abs` that hides the free function.\n- `CNContactsUserDefaults` for Objective-C, and more font traits.\n- simbuild: Objective-C package targets with resources get `SWIFTPM_MODULE_BUNDLE`. A script phase that calls Mac-only tools through one of the project's own script files is recognized. Objective-C libraries that only have headers get a stand-in that does nothing, and projects can bring their own libraries with `SIM_LIBRARIES`.\n- Linking keeps each library once, which large apps need.\n\nCalls and payments of that app can't work, because their libraries are only given out compiled for Apple's systems.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sXAkq4uJ9ZD1UMv7d",
-   "since": 1798870570.5748534,
-   "ok": "51f1f3f0858f310cbf019d9f1b51dd5f64c86f65",
-   "on": "3c0b2291519628471f461ac08c1635fc34c45d2c"
+   "on": "e10fdcc2e3892ade530974d0f3e693e1c3dd4e00",
+   "hurry": false
   },
   {
    "pr": 1000327,
@@ -58,7 +61,8 @@
    "sha": "0b0d079a978250ff252adb1754c3a8a2013c5774",
    "title": "Sheets appear under an app's own edit mode",
    "body": "Some apps put their own binding, made with `Binding(get:set:)`, into the environment's `editMode`. A sheet opened above such a view never appeared: every copy of that binding looked like a new value, so the view tree never settled.\n\nA binding made from two functions, or with `.constant`, now has an identity of its own that its copies share. Found with the open source app Milestones, whose Add sheet stayed invisible.\n\nTests: two new ones in `AppGapTests` (a sheet under an app's own edit mode, copies of a binding match), and all 737 SwiftUI tests pass.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
-   "since": 1798871389.5287101
+   "since": 1798871389.5287101,
+   "hurry": false
   }
  ],
  "refused": {
