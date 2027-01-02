@@ -14,9 +14,8 @@ def split(text, seps, keep=False):
     while i < len(text):
         c = text[i]
         if text.startswith('//', i): i = text.find('\n', i); i = len(text) if i < 0 else i; continue
-        if text.startswith('/*', i): i = text.index('*/', i) + 2; continue
+        if (j := skip(text, i)) > i: i = j; continue
         if c == '"':
-            if text.startswith('"""', i): i = text.index('"""', i + 3) + 3; continue
             i += 1
             while text[i] != '"':
                 if text.startswith('\\(', i):
@@ -33,11 +32,17 @@ def split(text, seps, keep=False):
         elif depth == 0 and c in seps: out.append(text[start:i]); start = i + 1
         i += 1
     return out + [text[start:]]
+def skip(text, i):
+    """Where a comment, a long string or a regular expression that begins at i ends, or i."""
+    for start, end in (('/*', '*/'), ('"""', '"""'), ('#"', '"#'), ('#/', '/#')):
+        if text.startswith(start, i): return text.index(end, i + len(start)) + len(end)
+    return i
 def close(text, i):
     """Where the bracket that opens at i closes."""
     depth = 0
     while True:
         if text.startswith('//', i): i = text.index('\n', i); continue
+        if (j := skip(text, i)) > i: i = j; continue
         c = text[i]
         if c == '"':
             i += 1
@@ -148,7 +153,7 @@ class Shared:
                 if defaults and all(m.kind == 'func' and re.search(r'\{\s*(false|true|nil|\w+\((\[:\]|false)?\))?\s*\}$', m.code) for m in defaults): s.choices[d.name] = {m.key for m in defaults}   # Methods that do nothing or have a fixed answer are optional ones.
                 elif defaults: d.public = False
         for d in s.classes.values():
-            if d.name.startswith('_') or all(p.split()[-1] in ('Sendable', 'Hashable', 'Equatable', 'Identifiable') or p in s.protocols for p in d.parents): d.public = False   # Without NSObject above it
+            if d.name.startswith('_') or all(p.split()[-1] in ('Sendable', 'Hashable', 'Equatable', 'Identifiable') or p in s.protocols for p in d.parents) or any('<' in p for p in d.parents[:1]): d.public = False   # Without NSObject above it, or with a generic class, which Objective-C can't have
         s.plain = {k: v for o in others for k, v in o.plain.items()}; s.header = []; s.numbers(); s.words = {k: k for o in others for k in o.words} | {m: m for m in re.findall(r'typedef NSString \*(\w+) NS_TYPED', given)}; s.constants = []; s.keys = set(); s.typed()
         while True:   # A structure can hold others.
             new = [d for d in s.all if d.kind == 'struct' and d.public and d.name not in s.plain and s.structure(d)]
