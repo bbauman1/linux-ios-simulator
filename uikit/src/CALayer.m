@@ -176,7 +176,7 @@ static NSHashTable<CALayer *> *gLive;  // layers with SIMLiveContents
   CGColorRef _background, _border, _shadow;
   CGPathRef _shadowPath;
   CALayerContentsGravity _gravity;
-  BOOL _needsLayout, _isLayingOut, _needsDisplay, _shown, _trilinear, _ordered;
+  BOOL _needsLayout, _isLayingOut, _needsDisplay, _hasPicture, _shown, _trilinear, _ordered;
   NSMutableDictionary *_extra;
   CALayer *_model;  // of a presentation copy
   NSMutableDictionary<NSNumber *, NSNumber *> *_later;  // how many delayed animations wait behind a running one, by property
@@ -758,7 +758,12 @@ NSUInteger SIMLayoutStamp;
 }
 - (void)setNeedsDisplay { _needsDisplay = YES; }
 - (BOOL)needsDisplay { return _needsDisplay; }
-- (void)displayIfNeeded { if (_needsDisplay) { _needsDisplay = NO; [self display]; } }
+- (void)displayIfNeeded {
+  if (!_needsDisplay) return;
+  // A layer without a size waits until it has one. Lottie starts its animations in -display and needs the sizes there.
+  if (CGRectIsEmpty(self.bounds)) { if (_hasPicture) { _hasPicture = NO; sr_layer_set_picture(_sr, NULL); } return; }
+  _needsDisplay = NO; [self display];
+}
 - (void)simDisplayTree {
   _shown = YES;
   [self displayIfNeeded];
@@ -775,7 +780,7 @@ NSUInteger SIMLayoutStamp;
   // As it looks now, if it draws from properties that are moving.
   [_simRedraw && self.simOwnMoves ? self.presentationLayer : self drawInContext:c.ref];
   SrPicture *p = sr_context_finish_recording(c->_c);
-  sr_layer_set_picture(_sr, p);
+  sr_layer_set_picture(_sr, p); _hasPicture = YES;
   sr_release(p);
 }
 - (void)drawInContext:(CGContextRef)c {
