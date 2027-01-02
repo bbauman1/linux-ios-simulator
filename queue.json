@@ -1,17 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 1000339,
-   "branch": "apps/sixth",
-   "sha": "b804a347902111fd3475179702d24764e1bf89ff",
-   "title": "Untried apps: gaps of about 30 more that now open",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95vVtcJjeHBU3dA7Jdg8QvL)_\n\nMore gaps that open source apps showed when built and opened unedited.\n\nSwiftUI and Combine\n- Objects without `@Published` are heard when they call `objectWillChange.send()`. Each call reached a new publisher before, so apps with such models opened and then ignored every tap\n- A page of several views without a stack (a window, a screen in a stack, a tab, a sheet) has them below each other. They lay on top of each other, or spread over the whole screen\n- Loops in toolbars, shape styles without a `resolve`, text renderers outside the main actor\n- All of UIKit's system colors, without importing UIKit\n- `NavigationTransition._outputs(for:)`, the types of ended and changed gestures, `MapPitchButton`\n- The words of the back button give way when a bar has many buttons (EchoRead)\n\nUIKit and the bridge\n- Pencil taps and squeezes, documents as file presenters, `#Preview` with traits for UIKit views\n- Kinds of text on the pasteboard (`detectPatterns`, `detectValues`), scanning text with the camera as an action\n- A sheet's own `backgroundEffect`, and `UIColorEffect`\n- `UIUpdateLink(windowScene:actionHandler:)`, `UIScreen.screens`, a screen's own display link, `UIScrollView.visibleSize`, `NSParagraphStyle.defaultWritingDirection(forLanguage:)`, `UIAnimationDragCoefficient`, identifiers of tabs for tests\n\nOther frameworks\n- A map no longer calls its delegate without end when the app sets the region in answer to each change (BTC Map)\n- Assigned purchases in StoreKit, text models in Natural Language, `MKRoute()`, `AppIntent.systemContext` and comparing its modes, `AVMetadataItem.dataType`, and sound taps in Objective-C's form\n\nBuilding\n- A project whose Info.plist is missing, because its maker keeps it out of Git, gets one made from the build settings\n- Classes of a data model are not bound to the main actor in targets where that is the default\n- An import behind an app's own condition, such as `#if !LAB_PAD`, counts when that condition holds\n- Headers that a finished framework's module leaves out stay out of its stand-in\n- Python's own cache files no longer make the modules for Objective-C compile again for 15 minutes\n- Plugins that collect the licenses of packages find them in `SourcePackages`, as in Xcode (LicenseList)\n\nIcons: 100 more names, with estimated sizes until they are measured.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r2GvZLYRi5JvbZWe6",
-   "since": 1798873077.850197,
-   "hurry": false,
-   "ok": "b804a347902111fd3475179702d24764e1bf89ff",
-   "on": "f91ecc54eeb60bc7270c703653ca0c15d23bb431"
-  },
-  {
    "pr": 1000342,
    "branch": "xcode-build/nuke",
    "sha": "ed138f7db943412dc952ea24db1e3f2b064c9c25",
@@ -106,13 +95,14 @@
   "1000223": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Controls.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again",
   "1000224": "it conflicts with main in compiler/overlay/Foundation/AppleNames.h, compiler/overlay/build-frameworks.py, compiler/overlay/make-foundation-headers.py, compiler/overlay/objc/DeviceCheck.h, compiler/tests/objc_frameworks.m, compiler/tests/swift.sh, frameworks/Sources/DeviceCheck/DeviceCheck.swift, objc-frameworks/include/Security/Security.h. Merge origin/main into your branch, commit, and run this again",
   "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again",
-  "1000338": "it conflicts with main in rendering/src/context.cpp, rendering/src/frame.cpp. Merge origin/main into your branch, commit, and run this again"
+  "1000338": "it conflicts with main in rendering/src/context.cpp, rendering/src/frame.cpp. Merge origin/main into your branch, commit, and run this again",
+  "1000339": "it conflicts with main in swiftui/Sources/SwiftUI/Modifiers/Gestures.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift, uikit-bridge/Sources/UIKit/Previews.swift, uikit-bridge/scripts/make-apinotes.py. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798878188.2228153,
-  "beat": 1798878188.2228153
+  "since": 1798878193.1226885,
+  "beat": 1798878193.1226888
  },
  "limit": 8,
  "runs": [
@@ -163,20 +153,6 @@
    ],
    "since": 1798877848.9472673,
    "beat": 1798878063.687611
-  },
-  {
-   "by": "6b91d434",
-   "kind": "train",
-   "prs": [
-    1000339,
-    1000342
-   ],
-   "shas": [
-    "b804a347902111fd3475179702d24764e1bf89ff",
-    "ed138f7db943412dc952ea24db1e3f2b064c9c25"
-   ],
-   "since": 1798878183.2014036,
-   "beat": 1798878183.2014036
   },
   {
    "by": "f5dbf509",
@@ -610,7 +586,8 @@
   "xcode-build/achn",
   "xcode-build/more-apps",
   "apps/objc-gaps-3",
-  "glass/bars"
+  "glass/bars",
+  "apps/sixth"
  ],
  "behind": [
   [
