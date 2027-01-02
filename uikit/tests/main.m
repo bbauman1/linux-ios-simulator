@@ -3786,6 +3786,11 @@ static void TestLinksAndShaking(void) {
   CHECK(u && [u.absoluteString isEqual:@"trip://paris?day=2"] && [u.host isEqual:@"paris"] && [u.query isEqual:@"day=2"] && u.path.length == 0, "a link without a path");
   u = [NSURL URLWithString:@"https://a.com:80?x=1#top"];
   CHECK([u.absoluteString isEqual:@"https://a.com:80?x=1#top"] && u.port.intValue == 80 && [u.query isEqual:@"x=1"] && [u.fragment isEqual:@"top"], "its port and fragment");
+  u = [NSURL URLWithString:@"ssh://git@b.com:folder/file"];
+  CHECK([u.host isEqual:@"b.com"] && !u.port && [u.user isEqual:@"git"] && [u.path isEqual:@"/file"] && [u.absoluteString isEqual:@"ssh://git@b.com:folder/file"], "letters for a port: %s", u.description.UTF8String);
+  u = [NSURL URLWithString:@"select://Blue&tapped:&0"];
+  CHECK([u.host isEqual:@"Blue&tapped"] && [u.absoluteString isEqual:@"select://Blue&tapped:&0"], "%s", u.description.UTF8String);
+  CHECK([[NSURL URLWithString:@"http://a.com:8080/b"].port isEqual:@8080]);
   CHECK([[NSURL URLWithString:@"https://a.com#x/y"].fragment isEqual:@"x/y"], "a slash after the fragment's start");
   CHECK([[NSURL URLWithString:@"https://a.com?x=1"] isEqual:[NSURL URLWithString:@"https://a.com?x=1"]], "equal links");
   CHECK([[NSURL URLWithString:@"next" relativeToURL:[NSURL URLWithString:@"https://a.com?x=1"]].absoluteString isEqual:@"https://a.com/next"], "a link relative to one");

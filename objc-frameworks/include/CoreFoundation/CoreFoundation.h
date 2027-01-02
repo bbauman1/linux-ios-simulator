@@ -77,7 +77,7 @@ typedef CF_ENUM(CFIndex, CFComparisonResult) { kCFCompareLessThan = -1L, kCFComp
 #ifdef SIM_SWIFT_CORE_FOUNDATION
 // Swift reads an app's header. The compiler's Foundation has declared the common types as the Foundation classes that they are
 // (compiler/overlay/Foundation/AppleNames.h), and its functions and constants come from Swift. Only the other types are missing.
-typedef const struct __CFAllocator *CFAllocatorRef;
+typedef id CFAllocatorRef;  // Swift has a class of its own for it. A second one from here would make the name ambiguous.
 typedef NSMutableData *CFMutableDataRef;
 typedef NSMutableArray *CFMutableArrayRef;
 typedef NSMutableDictionary *CFMutableDictionaryRef;
