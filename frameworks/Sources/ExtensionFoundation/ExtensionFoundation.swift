@@ -25,7 +25,7 @@ public struct AppExtensionProcess: @unchecked Sendable {
   public func invalidate() {  }
 }
 extension AppExtensionProcess { public struct Configuration: @unchecked Sendable {
-  private var _onInterruption: (() -> Void)?; public var onInterruption: () -> Void { get { _onInterruption ?? _missing() } set { _onInterruption = newValue } }
+  private var _onInterruption: (() -> Void)?; public var onInterruption: () -> Void { get { _onInterruption ?? {} } set { _onInterruption = newValue } }
   private var _appExtensionIdentity: AppExtensionIdentity?; public var appExtensionIdentity: AppExtensionIdentity { get { _appExtensionIdentity ?? AppExtensionIdentity() } set { _appExtensionIdentity = newValue } }
   public init(appExtensionIdentity: AppExtensionIdentity, onInterruption: @escaping () -> Void) { self.appExtensionIdentity = appExtensionIdentity; self.onInterruption = onInterruption }
   init() {}
@@ -34,7 +34,7 @@ public struct AppExtensionIdentity: Hashable, @unchecked Sendable {
   public var bundleIdentifier: String = ""
   public var extensionPointIdentifier: String = ""
   public var localizedName: String = ""
-  public static var availabilityUpdates: AsyncStream<AppExtensionIdentity.Availability> { _missing() }
+  public static var availabilityUpdates: AsyncStream<AppExtensionIdentity.Availability> { AsyncStream { $0.yield(Availability()) } }
   init() {}
   public static func matching(appExtensionPointIDs: String...) throws -> AppExtensionIdentity.Identities { throw _unavailable() }
 }

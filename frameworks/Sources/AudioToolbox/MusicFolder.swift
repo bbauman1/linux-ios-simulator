@@ -20,7 +20,7 @@ internal import SimSound
   public static var access: Access { lock.withLock { answer ?? (setting.isEmpty ? Access(rawValue: UserDefaults.standard.integer(forKey: key)) : nil) ?? .notAsked } }
   public static var isAllowed: Bool { access == .allowed }
   /// Asks with `question` if nobody has answered yet. `then` comes on any thread.
-  public static func ask(_ question: (@escaping @Sendable (Bool) -> Void) -> Void, then: @escaping @Sendable (Access) -> Void) {
+  @preconcurrency public static func ask(_ question: (@escaping @Sendable (Bool) -> Void) -> Void, then: @escaping @Sendable (Access) -> Void) {
     guard access == .notAsked else { return then(access) }
     let finish: @Sendable (Bool) -> Void = { yes in
       let new = yes ? Access.allowed : .refused; lock.withLock { answer = new }; if setting.isEmpty { UserDefaults.standard.set(new.rawValue, forKey: key) }; then(new)

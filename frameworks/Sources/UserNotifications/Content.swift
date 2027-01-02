@@ -58,7 +58,10 @@ public protocol UNNotificationContentProviding: NSObjectProtocol {}
   struct Values {
     var title = "", subtitle = "", body = "", badge: NSNumber?, sound: UNNotificationSound?, category = "", thread = "", userInfo: [AnyHashable: Any] = [:], attachments: [UNNotificationAttachment] = []
     var launchImage = "", target: String?, level = UNNotificationInterruptionLevel.active, relevance = 0.0, filter: String?, summary = "", summaryCount = 0
+    var entities: [any Sendable] = []
   }
+  /// The identifiers of App Intents, which this module doesn't know. _UserNotifications_AppIntents gives them their type.
+  public var _entities: [any Sendable] { get { values.entities } set { values.entities = newValue } }
   var values = Values()
   public override init() { super.init() }
   init(_ values: Values) { self.values = values }

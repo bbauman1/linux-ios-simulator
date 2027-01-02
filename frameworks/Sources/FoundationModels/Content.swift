@@ -172,7 +172,7 @@ protocol Missable {}
 extension Optional: Missable {}
 extension Optional: PromptRepresentable, InstructionsRepresentable, ConvertibleToGeneratedContent where Wrapped: ConvertibleToGeneratedContent { public var generatedContent: GeneratedContent { self?.generatedContent ?? GeneratedContent(kind: .null) } }
 extension Optional: ConvertibleFromGeneratedContent where Wrapped: ConvertibleFromGeneratedContent { public init(_ content: GeneratedContent) throws { if case .null = content.kind { self = nil } else { self = try Wrapped(content) } } }
-extension Optional: Generable where Wrapped: Generable { public typealias PartiallyGenerated = Wrapped.PartiallyGenerated?; public static var generationSchema: GenerationSchema { Wrapped.generationSchema } }
+extension Optional: Generable where Wrapped: Generable { public typealias PartiallyGenerated = Wrapped.PartiallyGenerated; public static var generationSchema: GenerationSchema { Wrapped.generationSchema } }
 extension String: Generable {
   public static var generationSchema: GenerationSchema { GenerationSchema(name: "String", .value("string", [])) }
   public var generatedContent: GeneratedContent { GeneratedContent(kind: .string(self)) }

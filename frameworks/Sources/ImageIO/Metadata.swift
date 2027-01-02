@@ -492,3 +492,8 @@ enum XMP {
             + tags.map { text($0, "         ") }.joined() + "      </rdf:Description>\n   </rdf:RDF>\n</x:xmpmeta>\n<?xpacket end=\"w\"?>").utf8)
     }
 }
+
+extension CGImageMetadata: _CFTyped { public static var _cfTypeID: CFTypeID { 311 } }
+extension CGImageMetadataTag: _CFTyped { public static var _cfTypeID: CFTypeID { 312 } }
+public func CGImageMetadataGetTypeID() -> CFTypeID { 311 }
+public func CGImageMetadataTagGetTypeID() -> CFTypeID { 312 }

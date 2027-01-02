@@ -9,6 +9,7 @@ public struct MCError: CustomNSError, LocalizedError, Hashable, Sendable {
     public init(_ code: Code) { self.code = code }
     public static var errorDomain: String { MCErrorDomain }
     public var errorCode: Int { code.rawValue }
+    public var errorUserInfo: [String: Any] { errorDescription.map { [NSLocalizedDescriptionKey: $0] } ?? [:] }
     public var errorDescription: String? {
         switch code {
         case .unknown: "Unknown error"

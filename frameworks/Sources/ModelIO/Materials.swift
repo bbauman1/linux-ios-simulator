@@ -51,6 +51,8 @@ open class MDLPhysicallyPlausibleScatteringFunction: MDLScatteringFunction, @unc
 }
 open class MDLMaterial: NSObject, MDLNamed, @unchecked Sendable {
   open var name: String, base: MDLMaterial?, materialFace = MDLMaterialFace.front
+  /// Its colors count light, as USD's do, and aren't as a screen shows them.
+  public var _isLinear = false
   public let scatteringFunction: MDLScatteringFunction
   private var list: [MDLMaterialProperty]
   public init(name: String, scatteringFunction: MDLScatteringFunction) { self.name = name; self.scatteringFunction = scatteringFunction; list = scatteringFunction.all }
@@ -131,7 +133,7 @@ open class MDLTexture: NSObject, MDLNamed, @unchecked Sendable {
     self.init(data: faces.reduce(Data()) { $0 + $1.bytes! }, topLeftOrigin: true, name: names[0], dimensions: [f.size.x, f.size.y * Int32(faces.count)], rowStride: f.stride, channelCount: 4, channelEncoding: .uInt8, isCube: true)
   }
   public convenience init?(cubeWithImagesNamed names: [String]) { self.init(cubeWithImagesNamed: names, bundle: nil) }
-  static func image(_ url: URL?) -> CGImage? { url.flatMap { try? Data(contentsOf: $0) }.flatMap { CGImageSourceCreateWithData($0 as CFData, nil) }.flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) } }
+  static func image(_ url: URL?) -> CGImage? { url.flatMap { USDPlace.data(at: $0) }.flatMap { CGImageSourceCreateWithData($0 as CFData, nil) }.flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) } }
   func take(_ i: CGImage) {
     size = [Int32(i.width), Int32(i.height)]; stride = i.width * 4; channels = 4; encoding = .uInt8; hasAlphaValues = ![.none, .noneSkipLast, .noneSkipFirst].contains(i.alphaInfo)
     var d = Data(count: stride * i.height); d.withUnsafeMutableBytes { _ = i._simRead(into: $0.baseAddress!, bytesPerRow: stride) }; bytes = d
@@ -221,3 +223,5 @@ open class MDLTextureFilter: NSObject, @unchecked Sendable {
   open var minFilter = MDLMaterialTextureFilterMode.linear, magFilter = MDLMaterialTextureFilterMode.linear, mipFilter = MDLMaterialMipMapFilterMode.linear
 }
 open class MDLTextureSampler: NSObject, @unchecked Sendable { open var texture: MDLTexture?, hardwareFilter: MDLTextureFilter?, transform: MDLTransform? }
+/// A color that counts light, as a screen's numbers
+public func _display(_ c: SIMD3<Float>) -> SIMD3<Float> { func f(_ x: Float) -> Float { x <= 0.0031308 ? max(x, 0) * 12.92 : 1.055 * pow(x, 1 / 2.4) - 0.055 }; return SIMD3(f(c.x), f(c.y), f(c.z)) }

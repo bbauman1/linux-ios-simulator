@@ -16,7 +16,7 @@ target = json.loads(subprocess.run(["swiftc", "-print-target-info"], capture_out
 def names(module, folder):
     """{(path, declaration): is it marked as disfavored} of everything a module declares"""
     out = os.path.join(folder, module); os.makedirs(out)
-    r = subprocess.run(["swift", "symbolgraph-extract", "-module-name", module, "-target", target, "-I", lib, "-output-dir", out], capture_output=True, text=True)
+    r = subprocess.run(["swift", "symbolgraph-extract", "-module-name", module, "-target", target, "-I", lib, "-I", lib + "/darwin/os", "-output-dir", out], capture_output=True, text=True)
     files = glob.glob(out + "/*.symbols.json")
     if r.returncode or not files: sys.exit(f"{module} can't be read: {r.stderr[-400:]}")
     found = {}

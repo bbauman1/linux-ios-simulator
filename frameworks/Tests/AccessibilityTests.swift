@@ -12,7 +12,11 @@ import Foundation
     same(back?.value, "Large", "extra content after saving"); same(back?.importance, .high, "its importance")
     AccessibilityNotification.Announcement("Saved").post(); same(AccessibilityNotification._lastPosted as? String, "Saved", "an announcement")
     func name(_ r: Double, _ g: Double, _ b: Double) -> String { AXNameFromColor(CGColor(srgbRed: r, green: g, blue: b, alpha: 1)) }
-    same([name(1, 0, 0), name(0, 0, 0.4), name(0.8, 0.8, 0.8), name(1, 1, 1), name(0, 0, 0), name(0.45, 0.27, 0.1), name(1, 0.75, 0.8), name(0, 0.5, 0)], ["red", "dark blue", "light gray", "white", "black", "brown", "pink", "dark green"], "names of colors")
+    // As on Apple's simulator, except for gray, brown and pink
+    var names: [String] = []; for r in [0, 0.5, 1] { for g in [0, 0.5, 1] { for b in [0, 0.5, 1] { names.append(name(r, g, b)) } } }
+    same(names, ["black", "very dark blue", "very dark blue", "green", "cyan", "azure", "vibrant green", "vibrant spring green", "vibrant cyan", "dark red", "dark magenta", "dark purple", "yellow", "gray", "blue",
+      "light vibrant green", "light green", "light cyan", "dark red", "dark magenta pink", "dark magenta", "orange", "red", "magenta", "very light vibrant yellow", "very light yellow", "white"], "names of colors")
+    same([name(0.85, 0.85, 0.85), name(0.2, 0.2, 0.2), name(0.45, 0.27, 0.1), name(1, 0.75, 0.8)], ["light gray", "dark gray", "brown", "pink"], "more names of colors")
     let translator = AXBrailleTranslator(brailleTable: AXBrailleTable.defaultTable(for: Locale(identifier: "en_US"))!)
     let hello = translator.translatePrintText("Hello, 42!"); same(hello.resultString, "⠠⠓⠑⠇⠇⠕⠂⠀⠼⠙⠃⠖", "braille")
     let text = "Hello, 42!"; same(hello.inputIndex(forResultIndex: hello.resultString.index(hello.resultString.startIndex, offsetBy: 2)), text.index(after: text.startIndex), "where a sign comes from")

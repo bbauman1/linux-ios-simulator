@@ -584,7 +584,7 @@ public func VTIsStereoMVHEVCEncodeSupported() -> Bool { _idle(); return false }
 @discardableResult public func VTCompressionSessionBeginPass(_ a: VTCompressionSession, flags: VTCompressionSessionOptionFlags, _ c: UnsafeMutablePointer<UInt32>?) -> OSStatus { _idle(); return -4 }
 public func VTCompressionSessionEndPass(_ a: VTCompressionSession, furtherPassesRequestedOut: UnsafeMutablePointer<DarwinBoolean>? = nil, _ c: UnsafeMutablePointer<UInt32>?) -> OSStatus { _idle(); return -4 }
 @discardableResult public func VTCompressionSessionGetTimeRangesForNextPass(_ a: VTCompressionSession, timeRangeCountOut: UnsafeMutablePointer<CMItemCount>, timeRangeArrayOut: UnsafeMutablePointer<UnsafePointer<CMTimeRange>?>) -> OSStatus { _idle(); return -4 }
-public func VTCompressionSessionGetTypeID() -> CFTypeID { _missing("VTCompressionSessionGetTypeID") }
+public func VTCompressionSessionGetTypeID() -> CFTypeID { _cfTypeID(of: VTCompressionSession.self) }
 @discardableResult public func VTDecompressionSessionCreate(allocator: CFAllocator? = nil, formatDescription: CMVideoFormatDescription, decoderSpecification: CFDictionary? = nil, imageBufferAttributes: CFDictionary? = nil, decompressionSessionOut: UnsafeMutablePointer<VTDecompressionSession?>) -> OSStatus {
   VTDecompressionSessionCreate(allocator: allocator, formatDescription: formatDescription, decoderSpecification: decoderSpecification, imageBufferAttributes: imageBufferAttributes, outputCallback: nil, decompressionSessionOut: decompressionSessionOut)
 }
@@ -643,17 +643,17 @@ public func VTVideoDecoderExtensionProperties(_ a: CMFormatDescription) throws -
 }
 public func VTDecompressionSessionCopyBlackPixelBuffer(_ a: VTDecompressionSession, pixelBufferOut: UnsafeMutablePointer<CVPixelBuffer?>) -> OSStatus { _idle(); return -4 }
 public func VTIsStereoMVHEVCDecodeSupported() -> Bool { _idle(); return false }
-public func VTDecompressionSessionGetTypeID() -> CFTypeID { _missing("VTDecompressionSessionGetTypeID") }
+public func VTDecompressionSessionGetTypeID() -> CFTypeID { _cfTypeID(of: VTDecompressionSession.self) }
 @discardableResult public func VTFrameSiloCreate(allocator: CFAllocator? = nil, fileURL: CFURL? = nil, timeRange: CMTimeRange, options: CFDictionary? = nil, frameSiloOut: UnsafeMutablePointer<VTFrameSilo?>) -> OSStatus { _idle(); return -4 }
 public func VTFrameSiloAddSampleBuffer(_ a: VTFrameSilo, sampleBuffer: CMSampleBuffer) -> OSStatus { _idle(); return -4 }
 @discardableResult public func VTFrameSiloSetTimeRangesForNextPass(_ a: VTFrameSilo, timeRangeCount: CMItemCount, timeRangeArray: UnsafePointer<CMTimeRange>) -> OSStatus { _idle(); return -4 }
 @discardableResult public func VTFrameSiloCallBlockForEachSampleBuffer(_ a: VTFrameSilo, in b: CMTimeRange, handler: @escaping (CMSampleBuffer) -> OSStatus) -> OSStatus { _idle(); return -4 }
 @discardableResult public func VTFrameSiloCallFunctionForEachSampleBuffer(_ a: VTFrameSilo, in b: CMTimeRange, refcon: UnsafeMutableRawPointer? = nil, callback: @escaping (UnsafeMutableRawPointer?, CMSampleBuffer) -> OSStatus) -> OSStatus { _idle(); return -4 }
 public func VTFrameSiloGetProgressOfCurrentPass(_ a: VTFrameSilo, progressOut: UnsafeMutablePointer<Float32>) -> OSStatus { _idle(); return -4 }
-public func VTFrameSiloGetTypeID() -> CFTypeID { _missing("VTFrameSiloGetTypeID") }
+public func VTFrameSiloGetTypeID() -> CFTypeID { _cfTypeID(of: VTFrameSilo.self) }
 @discardableResult public func VTMultiPassStorageCreate(allocator: CFAllocator? = nil, fileURL: CFURL? = nil, timeRange: CMTimeRange, options: CFDictionary? = nil, multiPassStorageOut: UnsafeMutablePointer<VTMultiPassStorage?>) -> OSStatus { _idle(); return -4 }
 public func VTMultiPassStorageClose(_ a: VTMultiPassStorage) -> OSStatus { _idle(); return -4 }
-public func VTMultiPassStorageGetTypeID() -> CFTypeID { _missing("VTMultiPassStorageGetTypeID") }
+public func VTMultiPassStorageGetTypeID() -> CFTypeID { _cfTypeID(of: VTMultiPassStorage.self) }
 nonisolated(unsafe) public let kVTMultiPassStorageCreationOption_DoNotDelete: CFString = "kVTMultiPassStorageCreationOption_DoNotDelete"
 nonisolated(unsafe) public let kVTPixelTransferPropertyKey_DestinationCleanAperture: CFString = "kVTPixelTransferPropertyKey_DestinationCleanAperture"
 nonisolated(unsafe) public let kVTPixelTransferPropertyKey_DestinationPixelAspectRatio: CFString = "kVTPixelTransferPropertyKey_DestinationPixelAspectRatio"
@@ -663,10 +663,10 @@ nonisolated(unsafe) public let kVTPixelTransferPropertyKey_DestinationColorPrima
 nonisolated(unsafe) public let kVTPixelTransferPropertyKey_DestinationTransferFunction: CFString = "kVTPixelTransferPropertyKey_DestinationTransferFunction"
 nonisolated(unsafe) public let kVTPixelTransferPropertyKey_DestinationICCProfile: CFString = "kVTPixelTransferPropertyKey_DestinationICCProfile"
 nonisolated(unsafe) public let kVTPixelTransferPropertyKey_DestinationYCbCrMatrix: CFString = "kVTPixelTransferPropertyKey_DestinationYCbCrMatrix"
-public func VTPixelTransferSessionGetTypeID() -> CFTypeID { _missing("VTPixelTransferSessionGetTypeID") }
+public func VTPixelTransferSessionGetTypeID() -> CFTypeID { _cfTypeID(of: VTPixelTransferSession.self) }
 nonisolated(unsafe) public let kVTPixelRotationPropertyKey_FlipVerticalOrientation: CFString = "kVTPixelRotationPropertyKey_FlipVerticalOrientation"
 nonisolated(unsafe) public let kVTPixelRotationPropertyKey_FlipHorizontalOrientation: CFString = "kVTPixelRotationPropertyKey_FlipHorizontalOrientation"
-public func VTPixelRotationSessionGetTypeID() -> CFTypeID { _missing("VTPixelRotationSessionGetTypeID") }
+public func VTPixelRotationSessionGetTypeID() -> CFTypeID { _cfTypeID(of: VTPixelRotationSession.self) }
 public func VTRegisterProfessionalVideoWorkflowVideoEncoders() { _idle() }
 public func VTRegisterProfessionalVideoWorkflowVideoDecoders() { _idle() }
 public func VTRegisterSupplementalVideoDecoderIfAvailable(_ a: CMVideoCodecType) { _idle() }

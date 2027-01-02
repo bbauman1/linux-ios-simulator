@@ -47,8 +47,17 @@ public protocol AppEntity: _IntentValue, Identifiable, Sendable, DisplayRepresen
   static var defaultQuery: DefaultQuery { get }
 }
 extension AppEntity { public typealias Property = EntityProperty }
-public protocol TransientAppEntity: _IntentValue, Sendable, DisplayRepresentable { init() }
-extension TransientAppEntity { public typealias Property = EntityProperty }
+/// What only lives as long as the intent: nothing finds it again.
+public protocol TransientAppEntity: AppEntity { init() }
+extension TransientAppEntity {
+  public var id: String { "" }
+  public static var defaultQuery: _NoEntities<Self> { .init() }
+}
+public struct _NoEntities<Entity: TransientAppEntity>: EntityQuery {
+  public init() {}
+  public func entities(for identifiers: [Entity.ID]) async throws -> [Entity] { [] }
+  public func suggestedEntities() async throws -> [Entity] { [] }
+}
 /// An entity that Spotlight finds. Its properties fill in the attributes that their `indexingKey` names.
 extension CSSearchableItem {
   /// Siri, which would look at it, isn't there.
@@ -239,13 +248,4 @@ public protocol AppShortcutsProvider {
 }
 extension AppShortcutsProvider { public static var shortcutTileColor: ShortcutTileColor { .blue }; public static func updateAppShortcutParameters() {} }
 
-// MARK: - For Siri's own model, from iOS 27
-
-extension AppSchemaIntent where Self == _AppSchemaIntent { public static var tool: _AppSchemaIntent { .init(_name: "tool") } }
-extension AppSchemaEntity where Self == _AppSchemaEntity { public static var generable: _AppSchemaEntity { .init(_name: "generable") } }
-/// The query of an entity that is never looked up
-public struct _NoQuery<Entity: AppEntity>: EntityQuery {
-  public init() {}
-  public func entities(for identifiers: [Entity.ID]) async throws -> [Entity] { [] }
-}
 /// An enum with `@UnionValue` needs no name of its own.

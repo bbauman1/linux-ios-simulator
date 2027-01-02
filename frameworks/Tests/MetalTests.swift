@@ -172,6 +172,19 @@ struct Corner { var x, y: Float; var color: (UInt8, UInt8, UInt8, UInt8) }
     let numbers = device.makeBuffer(bytes: (0..<10).map(Float.init), length: 40)!
     run { let e = $0.makeComputeCommandEncoder()!; e.setComputePipelineState(scale); e.setBuffer(numbers, offset: 8, index: 0); e.dispatchThreads(MTLSizeMake(7, 1, 1), threadsPerThreadgroup: MTLSizeMake(4, 1, 1)); e.endEncoding() }
     same((0..<10).map { numbers.contents().load(fromByteOffset: $0 * 4, as: Float.self) }, [0, 1, -6, -9, -12, -15, -18, -21, -24, 9], "times -3, only seven")
+    let far = try device.makeLibrary(source: """
+      #include <metal_stdlib>
+      using namespace metal;
+      constant int first [[function_constant(3)]];
+      constant float2 second [[function_constant(1029)]];
+      constant int third [[function_constant(65535)]];
+      kernel void far(device float *out [[buffer(0)]]) { out[0] = first; out[1] = second.y; out[2] = is_function_constant_defined(third) ? 1 : 0; }
+      """, options: nil)
+    let high = MTLFunctionConstantValues(); var pair = SIMD2<Float>(5, 7)
+    high.setConstantValue(&times, type: .int, index: 3); high.setConstantValue(&pair, type: .float2, index: 1029)
+    let distant = try device.makeComputePipelineState(function: far.makeFunction(name: "far", constantValues: high)), got = device.makeBuffer(length: 12)!
+    run { let e = $0.makeComputeCommandEncoder()!; e.setComputePipelineState(distant); e.setBuffer(got, offset: 0, index: 0); e.dispatchThreadgroups(MTLSizeMake(1, 1, 1), threadsPerThreadgroup: MTLSizeMake(1, 1, 1)); e.endEncoding() }
+    same((0..<3).map { got.contents().load(fromByteOffset: $0 * 4, as: Float.self) }, [3, 7, 0], "function constants with large indexes")
     func compute(_ name: String) throws -> any MTLComputePipelineState { try device.makeComputePipelineState(function: library.makeFunction(name: name)!) }
     let volume = MTLTextureDescriptor(); volume.textureType = .type3D; volume.pixelFormat = .rgba8Unorm; volume.width = 4; volume.height = 4; volume.depth = 4; volume.usage = [.shaderWrite, .shaderRead]
     let room = device.makeTexture(descriptor: volume)!, fill = try compute("fill")
@@ -218,6 +231,18 @@ struct Corner { var x, y: Float; var color: (UInt8, UInt8, UInt8, UInt8) }
 
     // Errors tell the line.
     do { _ = try device.makeLibrary(source: "kernel void bad() { nothing(); }", options: nil); check(false, "compiled nonsense") } catch { check("\(error)".contains("nothing"), "\(error)") }
+    // What stages pass on can be in a namespace of its own, as in the headers of shader libraries.
+    let spaced = """
+    #include <metal_stdlib>
+    using namespace metal;
+    struct Corner { float2 at; };
+    namespace kit { typedef ::Corner In; typedef struct { float4 p [[position]]; float2 t; } Out; static float half_of(float x) { return x / 2; } }
+    namespace other { struct Plain { float x; }; }
+    using namespace kit;
+    vertex Out v(uint i [[vertex_id]]) { return { float4(i & 1 ? 3 : -1, i & 2 ? 3 : -1, 0, 1), float2(1, other::Plain{2}.x) }; }
+    fragment float4 f(Out in [[stage_in]]) { return float4(half_of(in.t.x), kit::half_of(in.t.y), 0, 1); }
+    """
+    do { same(Set(try device.makeLibrary(source: spaced, options: nil).functionNames), ["v", "f"], "stages with a struct in a namespace") } catch { check(false, "\(error)") }
 
     // How long a frame's overhead is: 10,000 small draws with a changed offset each
     let big = target(64, 64), t0 = Date()

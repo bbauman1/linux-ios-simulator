@@ -29,6 +29,8 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   /// Where physics has put it, in its parent.
   var simulated: (position: SIMD3<Float>, turn: simd_quatf)?
   private var tweens = Tweens(), place = SIMD3<Float>.zero, facing = turn(0, .zero), size = SIMD3<Float>.one, clear: Float = 1, given: SIMD3<Float>?, pivoted: simd_float4x4?
+  /// An axis and an angle as they were set, and the turn they meant. An app may set the axis first and the angle after it.
+  private var spun: (SIMD4<Float>, simd_quatf)?
 
   public override init() { super.init() }
   public required init?(coder: NSCoder) { nil }
@@ -50,7 +52,7 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   }
   /// Angles that were set are given back as they were, although others mean the same turn.
   open var simdEulerAngles: SIMD3<Float> { get { given ?? euler(facing) } set { simdOrientation = turn(euler: newValue); given = newValue } }
-  open var simdRotation: SIMD4<Float> { get { SIMD4(facing.spin) } set { simdOrientation = turn(newValue.w, newValue.xyz) } }
+  open var simdRotation: SIMD4<Float> { get { if let spun, spun.1 == facing { return spun.0 }; return SIMD4(facing.spin) } set { simdOrientation = turn(newValue.w, newValue.xyz); spun = (newValue, facing) } }
   open var simdTransform: simd_float4x4 {
     get { pose.matrix }
     set { let p = newValue.parts; simdPosition = p.position; simdOrientation = p.turn; simdScale = p.scale }
@@ -59,7 +61,7 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   open var position: SCNVector3 { get { SCNVector3(place) } set { simdPosition = SIMD3(newValue) } }
   open var scale: SCNVector3 { get { SCNVector3(size) } set { simdScale = SIMD3(newValue) } }
   open var eulerAngles: SCNVector3 { get { SCNVector3(simdEulerAngles) } set { simdEulerAngles = SIMD3(newValue) } }
-  open var rotation: SCNVector4 { get { facing.spin } set { simdRotation = SIMD4(newValue) } }
+  open var rotation: SCNVector4 { get { SCNVector4(simdRotation) } set { simdRotation = SIMD4(newValue) } }
   open var orientation: SCNQuaternion { get { SCNVector4(facing.vector) } set { let q = SIMD4<Float>(newValue); simdOrientation = simd_length_squared(q) > 0 ? simd_quatf(vector: simd_normalize(q)) : turn(0, .zero) } }
   open var transform: SCNMatrix4 { get { SCNMatrix4(simdTransform) } set { simdTransform = simd_float4x4(newValue) } }
   open var pivot: SCNMatrix4 { get { SCNMatrix4(simdPivot) } set { simdPivot = simd_float4x4(newValue) } }
@@ -187,7 +189,7 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
     (c.name, c.geometry, c.light, c.camera, c.isHidden, c.castsShadow, c.renderingOrder, c.categoryBitMask, c.constraints) = (name, geometry, light, camera, isHidden, castsShadow, renderingOrder, categoryBitMask, constraints)
     c.morpher = morpher?.copy() as? SCNMorpher; c.skinner = skinner
     c.physicsBody = physicsBody?.copy() as? SCNPhysicsBody; c.physicsField = physicsField
-    (c.place, c.facing, c.size, c.clear, c.given, c.pivoted, c.actions, c.playing) = (place, facing, size, clear, given, pivoted, [], playing)
+    (c.place, c.facing, c.size, c.clear, c.given, c.spun, c.pivoted, c.actions, c.playing) = (place, facing, size, clear, given, spun, pivoted, [], playing)
   }
   /// Skins follow the copies of their bones, as far as the bones are below this node.
   open func clone() -> SCNNode {
@@ -216,16 +218,18 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   // MARK: How large it is
 
   /// Of this node's own geometry and everything below it, in its coordinates.
+  var ownBox: (min: SIMD3<Float>, max: SIMD3<Float>)?
   var box: (min: SIMD3<Float>, max: SIMD3<Float>)? {
+    if let ownBox { return ownBox }
     var out: (min: SIMD3<Float>, max: SIMD3<Float>)?
     func add(_ b: (min: SIMD3<Float>, max: SIMD3<Float>), _ m: simd_float4x4) {
       for corner in corners(b) { let p = m.point(corner); out = out.map { (simd_min($0.min, p), simd_max($0.max, p)) } ?? (p, p) }
     }
-    if let g = geometry, !(g is SCNFloor), !g.mesh.points.isEmpty { add(g.mesh.box, .same) }
+    if let g = geometry, !(g is SCNFloor), let b = g.box { add(b, .same) }
     for c in children { if let b = c.box { add(b, c.local(c.pose)) } }
     return out
   }
-  open var boundingBox: (min: SCNVector3, max: SCNVector3) { get { let b = box ?? (.zero, .zero); return (SCNVector3(b.min), SCNVector3(b.max)) } set { _ = newValue } }
+  open var boundingBox: (min: SCNVector3, max: SCNVector3) { get { let b = box ?? (.zero, .zero); return (SCNVector3(b.min), SCNVector3(b.max)) } set { ownBox = (SIMD3(newValue.min), SIMD3(newValue.max)); Changes.note() } }
   open var boundingSphere: (center: SCNVector3, radius: Float) { let b = box ?? (.zero, .zero); return (SCNVector3((b.min + b.max) / 2), simd_length(b.max - b.min) / 2) }
 
   // MARK: Actions and animations

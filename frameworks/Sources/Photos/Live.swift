@@ -9,11 +9,12 @@ open class PHLivePhoto: NSObject, @unchecked Sendable {
   /// The still picture, for PHLivePhotoView.
   public let _still: UIImage
   open var size: CGSize { CGSize(width: _still.size.width * _still.scale, height: _still.size.height * _still.scale) }
-  init(_ still: UIImage) { _still = still }
+  let files: [URL]
+  init(_ still: UIImage, _ f: [URL] = []) { _still = still; files = f }
   @discardableResult open class func request(withResourceFileURLs urls: [URL], placeholderImage: UIImage?, targetSize: CGSize, contentMode: PHImageContentMode,
                                              resultHandler: @escaping (PHLivePhoto?, [AnyHashable: Any]) -> Void) -> PHLivePhotoRequestID {
     let still = urls.lazy.compactMap { UIImage(contentsOfFile: $0.path) }.first
-    DispatchQueue.main.async { resultHandler(still.map(PHLivePhoto.init), still == nil ? [PHLivePhotoInfoErrorKey: NSError(domain: "PHPhotosErrorDomain", code: 3302)] : [:]) }
+    DispatchQueue.main.async { resultHandler(still.map { PHLivePhoto($0, urls) }, still == nil ? [PHLivePhotoInfoErrorKey: NSError(domain: "PHPhotosErrorDomain", code: 3302)] : [:]) }
     return 1
   }
   open class func cancelRequest(withRequestID id: PHLivePhotoRequestID) {}

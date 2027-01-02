@@ -14,21 +14,27 @@ public typealias CMPersistentTrackID = Int32
 public let kCMPersistentTrackID_Invalid: CMPersistentTrackID = 0
 public let kCMTimeMaxTimescale: Int32 = 0x7fff_ffff
 
+#if !SIM_OBJC_RUNTIME  // There these structures are C's, from compiler/overlay/objc/CoreMedia.h, so that @objc methods can take them.
 public struct CMTimeFlags: OptionSet, Sendable {
   public let rawValue: UInt32
   public init(rawValue: UInt32) { self.rawValue = rawValue }
   public static let valid = Self(rawValue: 1), hasBeenRounded = Self(rawValue: 2), positiveInfinity = Self(rawValue: 4), negativeInfinity = Self(rawValue: 8), indefinite = Self(rawValue: 16)
   public static let impliedValueFlagsMask = Self(rawValue: 28)
 }
+#endif
 public enum CMTimeRoundingMethod: UInt32, Sendable {
   case roundHalfAwayFromZero = 1, roundTowardZero, roundAwayFromZero, quickTime, roundTowardPositiveInfinity, roundTowardNegativeInfinity
   public static let `default` = Self.roundHalfAwayFromZero
 }
 
+#if !SIM_OBJC_RUNTIME
 public struct CMTime: Sendable {
   public var value: CMTimeValue, timescale: CMTimeScale, flags: CMTimeFlags, epoch: CMTimeEpoch
   public init(value: CMTimeValue, timescale: CMTimeScale, flags: CMTimeFlags, epoch: CMTimeEpoch) { self.value = value; self.timescale = timescale; self.flags = flags; self.epoch = epoch }
   public init() { self.init(value: 0, timescale: 0, flags: [], epoch: 0) }
+}
+#endif
+extension CMTime {
   public init(value: CMTimeValue, timescale: CMTimeScale) { self.init(value: value, timescale: timescale, flags: timescale > 0 ? .valid : [], epoch: 0) }
   public init(seconds: Double, preferredTimescale: CMTimeScale) {
     guard !seconds.isNaN, preferredTimescale > 0 else { self = .invalid; return }
@@ -144,11 +150,23 @@ public func CMTimeMultiplyByRatio(_ t: CMTime, multiplier: Int32, divisor: Int32
   return CMTime(seconds: t.seconds * Double(multiplier) / Double(divisor), preferredTimescale: max(t.timescale, 65536))
 }
 
+#if !SIM_OBJC_RUNTIME
 public struct CMTimeRange: Hashable, Codable, Sendable {
   public var start: CMTime, duration: CMTime
   public init(start: CMTime, duration: CMTime) { self.start = start; self.duration = duration }
-  public init(start: CMTime, end: CMTime) { self.init(start: start, duration: end - start) }
   public init() { self.init(start: .invalid, duration: .invalid) }
+}
+#else
+extension CMTimeRange: Hashable, Codable {
+  private enum CodingKeys: CodingKey { case start, duration }
+  public init(from decoder: any Decoder) throws { let c = try decoder.container(keyedBy: CodingKeys.self); self.init(start: try c.decode(CMTime.self, forKey: .start), duration: try c.decode(CMTime.self, forKey: .duration)) }
+  public func encode(to encoder: any Encoder) throws { var c = encoder.container(keyedBy: CodingKeys.self); try c.encode(start, forKey: .start); try c.encode(duration, forKey: .duration) }
+  public static func == (a: Self, b: Self) -> Bool { a.start == b.start && a.duration == b.duration }
+  public func hash(into h: inout Hasher) { h.combine(start); h.combine(duration) }
+}
+#endif
+extension CMTimeRange {
+  public init(start: CMTime, end: CMTime) { self.init(start: start, duration: end - start) }
   public static let zero = CMTimeRange(start: .zero, duration: .zero), invalid = CMTimeRange()
   public var end: CMTime { start + duration }
   public var isValid: Bool { start.isValid && duration.isValid && duration >= .zero }
@@ -167,7 +185,9 @@ public func CMTimeRangeFromTimeToTime(start: CMTime, end: CMTime) -> CMTimeRange
 public func CMTimeRangeGetEnd(_ r: CMTimeRange) -> CMTime { r.end }
 public func CMTimeRangeContainsTime(_ r: CMTimeRange, time: CMTime) -> Bool { r.containsTime(time) }
 public func CMTimeRangeEqual(_ a: CMTimeRange, _ b: CMTimeRange) -> Bool { a == b }
+#if !SIM_OBJC_RUNTIME
 public struct CMTimeMapping: Sendable { public var source: CMTimeRange, target: CMTimeRange; public init(source: CMTimeRange, target: CMTimeRange) { self.source = source; self.target = target } }
+#endif
 
 public struct CMVideoDimensions: Equatable, Sendable { public var width: Int32, height: Int32; public init(width: Int32, height: Int32) { self.width = width; self.height = height }; public init() { self.init(width: 0, height: 0) } }
 // Linux Foundation's NSValue holds only a few types. A rectangle has room for the bits of a time.

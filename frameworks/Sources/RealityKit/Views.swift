@@ -45,8 +45,8 @@ import _SwiftUI_UIKit
     let own = scene.imageBasedLight, next = own.map { ($0.source.resource, $0.intensityExponent) } ?? (environment.lighting.resource, environment.lighting.intensityExponent)
     if let lit, lit.0 === next.0, lit.1 == next.1 { return }
     lit = next
-    canvas.autoenablesDefaultLighting = own == nil && next.0 == nil  // surroundings are the only light there is
-    scene.stage.lightingEnvironment.contents = next.0?.image ?? (own == nil ? UIColor(white: 0.5, alpha: 1) : UIColor.black); scene.stage.lightingEnvironment.intensity = CGFloat(exp2(next.1))
+    canvas.autoenablesDefaultLighting = false
+    scene.stage.lightingEnvironment.contents = next.0?.image ?? (own == nil ? nil : UIColor.black); scene.stage._usualLight = SIMD4(0.82, 0, 0.08, 0.04) * exp2(next.1); scene.stage.lightingEnvironment.intensity = CGFloat(exp2(next.1))
   }
   /// The first camera that is on, and whether frames have to go on
   func look() {

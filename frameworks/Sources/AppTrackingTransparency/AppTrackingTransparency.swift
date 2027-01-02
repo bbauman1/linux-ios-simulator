@@ -11,7 +11,7 @@ open class ATTrackingManager: NSObject, @unchecked Sendable {
     guard UserDefaults.standard.bool(forKey: key) else { return .notDetermined }
     return fixed.map { $0 == "deny" } ?? UserDefaults.standard.bool(forKey: refusedKey) ? .denied : .authorized
   }
-  open class func requestTrackingAuthorization(completionHandler completion: @escaping @Sendable (AuthorizationStatus) -> Void) {
+  @preconcurrency open class func requestTrackingAuthorization(completionHandler completion: @escaping @Sendable (AuthorizationStatus) -> Void) {
     let finish: @Sendable () -> Void = { UserDefaults.standard.set(true, forKey: key); DispatchQueue.global().async { completion(trackingAuthorizationStatus) } }
     if fixed != nil || UserDefaults.standard.bool(forKey: key) { return finish() }
     simulatorAsk(forAccessTo: "tracking", purposes: ["NSUserTrackingUsageDescription"], title: "Allow “\(simulatorAppName)” to track your activity across other companies’ apps and websites?", refuse: "Ask App Not to Track") { allowed in

@@ -134,8 +134,9 @@ public func simulatorResourceValues(_ url: URL, _ keys: Set<URLResourceKey>) thr
   return try url.resourceValues(forKeys: keys)
 }
 
-extension StringProtocol {
-  @_disfavoredOverload public func applyingTransform(_ transform: StringTransform, reverse: Bool) -> String? { NSString(string: String(self)).applyingTransform(transform, reverse: reverse) }
+extension Substring {
+  // A String finds the one of NSString. A second one for it made `?? ""` after it an optional text in some places.
+  public func applyingTransform(_ transform: StringTransform, reverse: Bool) -> String? { NSString(string: String(self)).applyingTransform(transform, reverse: reverse) }
 }
 extension DispatchWorkItemFlags: @retroactive @unchecked Sendable {}
 

@@ -347,6 +347,12 @@ static const CGFloat kMarkRoom = 49.0 / 3;
   return s;
 }
 // The tint of a disabled prominent button is gray, and lighter for lighter colors, as in SwiftUI's disabledOnGlass.
+// Labels of prominent buttons in bars are black on light tints: measured on white and yellow, and white on orange. Where between them is a guess.
+UIColor *SIMLabelOnTintInBar(UIColor *tint, UITraitCollection *t) {
+  CGFloat r = 0, g = 0, b = 0, a = 1;
+  [[tint resolvedColorWithTraitCollection:t] getRed:&r green:&g blue:&b alpha:&a];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.7 ? UIColor.blackColor : UIColor.whiteColor;
+}
 UIColor *SIMOffOnGlass(UIColor *tint, UITraitCollection *t) {
   CGFloat r = 0, g = 0, b = 0, a = 1;
   [[tint resolvedColorWithTraitCollection:t] getRed:&r green:&g blue:&b alpha:&a];
