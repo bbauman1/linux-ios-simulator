@@ -1,3 +1,4 @@
+#include <zlib.h>
 #include "pdf.h"
 #include <dlfcn.h>
 #include <fpdf_annot.h>
@@ -94,6 +95,34 @@ bool sim_pdf_save(sim_pdf *d, void *context, void (*write)(void *, const void *,
   WORK(false);
   struct writer w = {{1, write_block}, context, write};
   return f.FPDF_SaveAsCopy(d->ref, &w.base, FPDF_NO_INCREMENTAL);
+}
+bool sim_pdf_save_plain(sim_pdf *d, void *context, void (*write)(void *, const void *, size_t)) {
+  WORK(false);
+  struct writer w = {{1, write_block}, context, write};
+  return f.FPDF_SaveAsCopy(d->ref, &w.base, 3);  // FPDF_REMOVE_SECURITY
+}
+size_t sim_pdf_inflate(const uint8_t *bytes, size_t count, uint8_t **out) {
+  *out = NULL;
+  for (int raw = 0; raw < 2; raw++) {  // some files leave out the two bytes at the front, or have them wrong
+    z_stream z = {0};
+    const size_t skip = raw && count > 2 ? 2 : 0;
+    if (inflateInit2(&z, raw ? -15 : 15) != Z_OK) return 0;
+    z.next_in = (Bytef *)bytes + skip; z.avail_in = (uInt)(count - skip);
+    size_t room = count * 4 + 256, used = 0;
+    uint8_t *all = malloc(room);
+    int state = Z_OK;
+    while (all && state == Z_OK) {
+      if (used == room) { uint8_t *more = room < ((size_t)1 << 30) ? realloc(all, room *= 2) : NULL; if (!more) break; all = more; }
+      z.next_out = all + used; z.avail_out = (uInt)(room - used);
+      state = inflate(&z, Z_NO_FLUSH);
+      used = room - z.avail_out;
+      if (state == Z_BUF_ERROR && !z.avail_out) state = Z_OK;
+    }
+    inflateEnd(&z);
+    if (used) { *out = all; return used; }
+    free(all);
+  }
+  return 0;
 }
 bool sim_pdf_import(sim_pdf *to, sim_pdf *from, int page, int at) { WORK(false); return f.FPDF_ImportPagesByIndex(to->ref, from->ref, &page, 1, at); }
 void sim_pdf_remove(sim_pdf *d, int page) { WORK(); f.FPDFPage_Delete(d->ref, page); }

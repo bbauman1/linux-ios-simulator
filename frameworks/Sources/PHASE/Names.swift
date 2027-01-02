@@ -1,6 +1,8 @@
 // The values, options and errors of PHASE.
 @_exported import Foundation
-import AVFoundation
+@_exported import AVFoundation
+@_exported import CoreAudioTypes
+@_exported import ModelIO
 
 extension PHASEEngine { public enum UpdateMode: Int, Sendable {
   case automatic

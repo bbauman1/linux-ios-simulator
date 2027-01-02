@@ -29,7 +29,7 @@ c_module SimSound -lm -lpthread  # what AudioToolbox, AVFoundation and the game 
 hidden="-Wl,-Bsymbolic -Wl,--exclude-libs,ALL"
 c_module CommonCrypto -I "$crypto/include" $hidden "$crypto/libCCryptoBoringSSL.a" -lstdc++ -lpthread &
 
-c_module CPDF -I "$pdfium/include" -I Sources/CPDF -Wl,-rpath,'$ORIGIN' -ldl -lpthread -lm
+c_module CPDF -I "$pdfium/include" -I Sources/CPDF -Wl,-rpath,'$ORIGIN' -ldl -lpthread -lm -lz
 
 swift_module() {  # name, source folders separated by colons, extra flags
   if [ "${ONLY:-}" ] && [[ " $ONLY " != *" $1 "* ]]; then touch "$objects/ended-$1"; return 0; fi
