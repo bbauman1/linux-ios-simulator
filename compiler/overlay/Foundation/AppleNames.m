@@ -323,6 +323,8 @@ static NSString *WrittenOut(NSString *text) {
 @end
 @implementation NSExpression (AppleNames)
 + (NSExpression *)expressionForConditional:(NSPredicate *)p trueExpression:(NSExpression *)a falseExpression:(NSExpression *)b { return [[SIMConditionalExpression alloc] initWithPredicate:p yes:a no:b]; }
+- (NSExpression *)trueExpression { [NSException raise:NSInvalidArgumentException format:@"%@ isn't a conditional expression", self]; return nil; }
+- (NSExpression *)falseExpression { return self.trueExpression; }
 @end
 
 // Apple's formatters for units take a plain number too: metres, joules and kilograms. GNUstep's NSMassFormatter isn't an NSFormatter

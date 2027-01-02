@@ -25,7 +25,13 @@ const CFDictionaryValueCallBacks kCFTypeDictionaryValueCallBacks = {0, RetainMem
 @interface SIMAllocator : NSObject { @public CFAllocatorContext _c; } @end
 @implementation SIMAllocator @end
 CFAllocatorRef CFAllocatorCreate(CFAllocatorRef a, CFAllocatorContext *c) { SIMAllocator *o = [SIMAllocator new]; if (c) o->_c = *c; return (CFAllocatorRef)o; }
-void CFAllocatorGetContext(CFAllocatorRef a, CFAllocatorContext *c) { *c = a ? ((SIMAllocator *)a)->_c : (CFAllocatorContext){0}; }
+void CFAllocatorGetContext(CFAllocatorRef a, CFAllocatorContext *c) { *c = a && a != kCFAllocatorNull ? ((SIMAllocator *)a)->_c : (CFAllocatorContext){0}; }
+/// For functions that take over memory. Objects here keep a copy, so it can go at once.
+static void GiveBack(const void *p, CFAllocatorRef a) {
+  if (!p || a == kCFAllocatorNull) return;
+  CFAllocatorContext c; CFAllocatorGetContext(a, &c);
+  if (c.deallocate) c.deallocate((void *)p, c.info); else if (!a) free((void *)p);
+}
 
 CFTypeRef CFRetain(CFTypeRef o) { return [(id)o retain]; }
 void CFRelease(CFTypeRef o) { [(id)o release]; }
@@ -101,10 +107,7 @@ CFStringRef CFStringCreateCopy(CFAllocatorRef a, CFStringRef s) { return (CFStri
 CFStringRef CFStringCreateWithCharacters(CFAllocatorRef a, const UniChar *c, CFIndex n) { return (CFStringRef)[[NSString alloc] initWithCharacters:c length:n]; }
 CFStringRef CFStringCreateWithCharactersNoCopy(CFAllocatorRef a, const UniChar *c, CFIndex n, CFAllocatorRef release) {
   CFStringRef s = CFStringCreateWithCharacters(a, c, n);
-  if (release != kCFAllocatorNull) {
-    CFAllocatorContext how; CFAllocatorGetContext(release, &how);
-    how.deallocate ? how.deallocate((void *)c, how.info) : free((void *)c);
-  }
+  if (s) GiveBack(c, release);
   return s;
 }
 CFStringRef CFStringCreateWithSubstring(CFAllocatorRef a, CFStringRef s, CFRange r) { return (CFStringRef)[[(NSString *)s substringWithRange:NSMakeRange(r.location, r.length)] copy]; }
@@ -113,6 +116,46 @@ void CFStringGetCharacters(CFStringRef s, CFRange r, UniChar *out) { [(NSString 
 Boolean CFStringHasPrefix(CFStringRef s, CFStringRef p) { return ![(NSString *)p length] || [(NSString *)s hasPrefix:(NSString *)p]; }
 Boolean CFStringHasSuffix(CFStringRef s, CFStringRef p) { return ![(NSString *)p length] || [(NSString *)s hasSuffix:(NSString *)p]; }
 CFTypeRef CFMakeCollectable(CFTypeRef o) { return o; }
+CFStringRef CFStringCreateWithBytesNoCopy(CFAllocatorRef a, const UInt8 *b, CFIndex n, CFStringEncoding e, Boolean bom, CFAllocatorRef by) {
+  CFStringRef s = CFStringCreateWithBytes(a, b, n, e, bom);
+  if (s) GiveBack(b, by);
+  return s;
+}
+CFStringRef CFStringCreateWithCStringNoCopy(CFAllocatorRef a, const char *s, CFStringEncoding e, CFAllocatorRef by) {
+  return s ? CFStringCreateWithBytesNoCopy(a, (const UInt8 *)s, strlen(s), e, false, by) : NULL;
+}
+CFStringRef CFStringCreateWithFormat(CFAllocatorRef a, CFDictionaryRef options, CFStringRef format, ...) {
+  va_list v; va_start(v, format);
+  CFStringRef s = (CFStringRef)[[NSString alloc] initWithFormat:(NSString *)format arguments:v];
+  va_end(v);
+  return s;
+}
+CFStringRef __CFStringMakeConstantString(const char *s) {
+  static NSMutableDictionary *all;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{ all = [NSMutableDictionary new]; });
+  @autoreleasepool {
+    NSString *text = [NSString stringWithUTF8String:s];
+    @synchronized(all) {
+      NSString *known = all[text];
+      if (!known) all[text] = known = text;
+      return (CFStringRef)known;
+    }
+  }
+}
+CFIndex CFStringGetMaximumSizeForEncoding(CFIndex n, CFStringEncoding e) {
+  switch (e) {
+    case kCFStringEncodingMacRoman: case kCFStringEncodingWindowsLatin1: case kCFStringEncodingISOLatin1: case kCFStringEncodingASCII: case kCFStringEncodingNextStepLatin: return n;
+    case kCFStringEncodingUTF16: return n * 2 + 2;  // with a mark for the byte order
+    case kCFStringEncodingUTF16BE: case kCFStringEncodingUTF16LE: return n * 2;
+    case kCFStringEncodingUTF8: return n * 3;
+    default: return n * 4 + 4;
+  }
+}
+CFRange CFStringFind(CFStringRef s, CFStringRef what, CFStringCompareFlags f) {
+  NSRange r = [(NSString *)s rangeOfString:(NSString *)what options:(NSStringCompareOptions)f];
+  return r.location == NSNotFound ? CFRangeMake(kCFNotFound, 0) : CFRangeMake(r.location, r.length);
+}
 CFIndex CFStringGetLength(CFStringRef s) { return [(NSString *)s length]; }
 UniChar CFStringGetCharacterAtIndex(CFStringRef s, CFIndex i) { return [(NSString *)s characterAtIndex:i]; }
 Boolean CFStringGetCString(CFStringRef s, char *out, CFIndex size, CFStringEncoding e) {
@@ -167,6 +210,7 @@ void CFDataAppendBytes(CFMutableDataRef d, const UInt8 *b, CFIndex n) { [(NSMuta
 
 CFAllocatorRef CFAllocatorGetDefault(void) { return kCFAllocatorDefault; }
 CFIndex CFErrorGetCode(CFErrorRef e) { return ((NSError *)e).code; }
+CFStringRef CFErrorCopyDescription(CFErrorRef e) { return (CFStringRef)[[(NSError *)e localizedDescription] copy]; }
 
 #pragma mark Collections
 
@@ -223,6 +267,7 @@ CFIndex CFDictionaryGetCount(CFDictionaryRef d) { return [(NSDictionary *)d coun
 const void *CFDictionaryGetValue(CFDictionaryRef d, const void *k) { return [(NSDictionary *)d objectForKey:(id)k]; }
 Boolean CFDictionaryContainsKey(CFDictionaryRef d, const void *k) { return CFDictionaryGetValue(d, k) != NULL; }
 void CFDictionarySetValue(CFMutableDictionaryRef d, const void *k, const void *v) { [(NSMutableDictionary *)d setObject:(id)v forKey:(id)k]; }
+void CFDictionaryAddValue(CFMutableDictionaryRef d, const void *k, const void *v) { if (!CFDictionaryContainsKey(d, k)) CFDictionarySetValue(d, k, v); }
 void CFDictionaryRemoveValue(CFMutableDictionaryRef d, const void *k) { [(NSMutableDictionary *)d removeObjectForKey:(id)k]; }
 
 #pragma mark Numbers
@@ -320,6 +365,7 @@ __attribute__((constructor)) static void Setup(void) {
 }
 CFRunLoopRef CFRunLoopGetMain(void) { return (CFRunLoopRef)NSRunLoop.mainRunLoop; }
 CFRunLoopRef CFRunLoopGetCurrent(void) { NSRunLoop *r = NSRunLoop.currentRunLoop; NoteThread(r); return (CFRunLoopRef)r; }
+CFRunLoopMode CFRunLoopCopyCurrentMode(CFRunLoopRef r) { return (CFRunLoopMode)[[(NSRunLoop *)r currentMode] copy]; }
 CFRunLoopObserverRef CFRunLoopObserverCreateWithHandler(CFAllocatorRef a, CFOptionFlags activities, Boolean repeats, CFIndex order, void (^block)(CFRunLoopObserverRef, CFRunLoopActivity)) {
   SIMRunLoopObserver *o = [SIMRunLoopObserver new];
   o->_activities = activities; o->_repeats = repeats; o->_order = order; o->_block = [block copy];
@@ -348,10 +394,10 @@ void CFRunLoopObserverInvalidate(CFRunLoopObserverRef o) { ((SIMRunLoopObserver 
 Boolean CFRunLoopObserverIsValid(CFRunLoopObserverRef o) { return !((SIMRunLoopObserver *)o)->_invalid; }
 const double kCFCoreFoundationVersionNumber = 3208;
 // A source is an observer that acts only when it has been signalled.
-@interface SIMRunLoopSource : NSObject { @public SIMRunLoopObserver *_observer; CFRunLoopSourceContext _c; _Atomic(bool) _signalled; }
+@interface SIMRunLoopSource : NSObject { @public SIMRunLoopObserver *_observer; CFRunLoopSourceContext _c; _Atomic(bool) _signalled; NSMutableArray *_loops; }
 @end
 @implementation SIMRunLoopSource
-- (void)dealloc { [_observer release]; if (_c.release) _c.release(_c.info); [super dealloc]; }
+- (void)dealloc { [_observer release]; [_loops release]; if (_c.release) _c.release(_c.info); [super dealloc]; }
 @end
 CFRunLoopSourceRef CFRunLoopSourceCreate(CFAllocatorRef a, CFIndex order, CFRunLoopSourceContext *context) {
   SIMRunLoopSource *s = [SIMRunLoopSource new];
@@ -368,16 +414,24 @@ CFRunLoopSourceRef CFRunLoopSourceCreate(CFAllocatorRef a, CFIndex order, CFRunL
 void CFRunLoopAddSource(CFRunLoopRef r, CFRunLoopSourceRef ref, CFRunLoopMode mode) {
   SIMRunLoopSource *s = (SIMRunLoopSource *)ref;
   if (s->_observer->_invalid || CFRunLoopContainsSource(r, ref, mode)) return;
+  @autoreleasepool {  // plain C has none of its own
   objc_setAssociatedObject((id)r, s, s, OBJC_ASSOCIATION_RETAIN);
+  @synchronized(s) { if (!s->_loops) s->_loops = [NSMutableArray new]; [s->_loops addObject:@[(id)r, (id)mode]]; }
   CFRunLoopAddObserver(r, (CFRunLoopObserverRef)s->_observer, mode);
   if (s->_c.schedule) s->_c.schedule(s->_c.info, r, mode);
+  }
 }
 void CFRunLoopRemoveSource(CFRunLoopRef r, CFRunLoopSourceRef ref, CFRunLoopMode mode) {
   SIMRunLoopSource *s = (SIMRunLoopSource *)ref;
   if (!CFRunLoopContainsSource(r, ref, mode)) return;
+  [s retain];
+  @autoreleasepool {
+  @synchronized(s) { for (NSUInteger i = s->_loops.count; i--;) if (s->_loops[i][0] == (id)r) [s->_loops removeObjectAtIndex:i]; }
   CFRunLoopRemoveObserver(r, (CFRunLoopObserverRef)s->_observer, mode);
   if (s->_c.cancel) s->_c.cancel(s->_c.info, r, mode);
   objc_setAssociatedObject((id)r, s, nil, OBJC_ASSOCIATION_RETAIN);
+  }
+  [s release];
 }
 Boolean CFRunLoopContainsSource(CFRunLoopRef r, CFRunLoopSourceRef s, CFRunLoopMode mode) {
   NSMutableArray *all = Observers((NSRunLoop *)r, false);
@@ -385,7 +439,15 @@ Boolean CFRunLoopContainsSource(CFRunLoopRef r, CFRunLoopSourceRef s, CFRunLoopM
   @synchronized(all) { return [all indexOfObjectIdenticalTo:((SIMRunLoopSource *)s)->_observer] != NSNotFound; }
 }
 void CFRunLoopSourceSignal(CFRunLoopSourceRef s) { atomic_store(&((SIMRunLoopSource *)s)->_signalled, true); }
-void CFRunLoopSourceInvalidate(CFRunLoopSourceRef s) { ((SIMRunLoopSource *)s)->_observer->_invalid = true; }
+/// Takes it out of its run loops too, which then let go of it.
+void CFRunLoopSourceInvalidate(CFRunLoopSourceRef ref) {
+  SIMRunLoopSource *s = [(SIMRunLoopSource *)ref retain];
+  s->_observer->_invalid = true;
+  NSArray *loops;
+  @synchronized(s) { loops = [s->_loops copy]; }
+  for (NSArray *l in loops) CFRunLoopRemoveSource((CFRunLoopRef)l[0], ref, (CFRunLoopMode)l[1]);
+  [loops release]; [s release];
+}
 Boolean CFRunLoopSourceIsValid(CFRunLoopSourceRef s) { return !((SIMRunLoopSource *)s)->_observer->_invalid; }
 @interface NSObject (SIMRunLoopWake) - (void)simNothing; @end
 @implementation NSObject (SIMRunLoopWake) - (void)simNothing {} @end

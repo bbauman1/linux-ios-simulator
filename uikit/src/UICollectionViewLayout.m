@@ -193,6 +193,7 @@ static void Add(NSMutableDictionary<NSString *, NSMutableArray<NSIndexPath *> *>
   CGSize _content;
   CGFloat _breadth;
   BOOL _stale;
+  UICollectionViewLayoutAttributes *_sizing;  // the item whose size the delegate is asked for
 }
 - (instancetype)init {
   if ((self = [super init])) { _minimumLineSpacing = _minimumInteritemSpacing = 10; _itemSize = CGSizeMake(50, 50); _asked = [NSMutableDictionary new]; }
@@ -253,7 +254,9 @@ CHANGED(UIEdgeInsets, _sectionInset, setSectionInset) CHANGED(UICollectionViewFl
       NSIndexPath *p = [NSIndexPath indexPathForItem:r inSection:s];
       UICollectionViewLayoutAttributes *e = [[self class].layoutAttributesClass layoutAttributesForCellWithIndexPath:p];
       NSIndexPath *told = [d respondsToSelector:@selector(collectionView:layout:sizeForItemAtIndexPath:)] ? [v dataSourceIndexPathForPresentationIndexPath:[v simItemAt:p]] : nil;  // nil for a placeholder too
+      _sizing = e;
       CGSize z = told ? [d collectionView:v layout:self sizeForItemAtIndexPath:told] : _itemSize;
+      _sizing = nil;
       if (own) {
         e.simSelfWidth = e.simSelfHeight = YES;
         BOOL automatic = _estimatedItemSize.width == UICollectionViewFlowLayoutAutomaticSize.width;
@@ -307,7 +310,11 @@ CHANGED(UIEdgeInsets, _sectionInset, setSectionInset) CHANGED(UICollectionViewFl
 #undef R
 #undef PX
 }
-- (CGSize)collectionViewContentSize { if (_stale) [self simArrange]; return _content; }
+- (CGSize)collectionViewContentSize {
+  if (self.collectionView && !self.simPreparing) [self simPrepare];  // apps ask for it right after new data came
+  if (_stale) [self simArrange];
+  return _content;
+}
 - (UICollectionViewLayoutAttributes *)pinned:(UICollectionViewLayoutAttributes *)e {
   BOOL head = [e.representedElementKind isEqual:UICollectionElementKindSectionHeader];
   if (!(head ? _sectionHeadersPinToVisibleBounds : _sectionFootersPinToVisibleBounds)) return e;
@@ -332,7 +339,7 @@ CHANGED(UIEdgeInsets, _sectionInset, setSectionInset) CHANGED(UICollectionViewFl
 }
 - (UICollectionViewLayoutAttributes *)layoutAttributesForItemAtIndexPath:(NSIndexPath *)p {
   if (_stale) [self simArrange];
-  return p.section < (NSInteger)_items.count && p.item < (NSInteger)_items[p.section].count ? _items[p.section][p.item] : nil;
+  return p.section < (NSInteger)_items.count && p.item < (NSInteger)_items[p.section].count ? _items[p.section][p.item] : [_sizing.indexPath isEqual:p] ? _sizing : nil;
 }
 - (UICollectionViewLayoutAttributes *)layoutAttributesForSupplementaryViewOfKind:(NSString *)k atIndexPath:(NSIndexPath *)p {
   if (_stale) [self simArrange];

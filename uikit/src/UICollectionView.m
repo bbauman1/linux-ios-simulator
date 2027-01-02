@@ -721,6 +721,11 @@ static NSIndexPath *Shift(NSIndexPath *p, NSIndexPath *from, NSIndexPath *to) {
     if (a.representedElementCategory == UICollectionElementCategoryCell && (!top || a.zIndex > top.zIndex) && CGRectContainsPoint(a.frame, CGPointMake(q.x + (a.simScroller >= 0 ? [self simSidewaysOffset:a.simScroller] : 0), q.y))) top = a;
   return top.indexPath;
 }
+// Right after new data came, the end to scroll to is that of the new content.
+- (void)scrollRectToVisible:(CGRect)r animated:(BOOL)animated {
+  [self layoutIfNeeded];
+  [super scrollRectToVisible:r animated:animated];
+}
 - (void)scrollToItemAtIndexPath:(NSIndexPath *)p atScrollPosition:(UICollectionViewScrollPosition)at animated:(BOOL)animated {
   [self layoutIfNeeded];
   // Cells on the way may still learn their size, which moves the target.

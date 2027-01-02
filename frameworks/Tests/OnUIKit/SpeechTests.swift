@@ -20,7 +20,7 @@ final class Talk: NSObject, AVSpeechSynthesizerDelegate {
     check(status == .haveData && problem == nil && out.frameLength == 1600, "a third as many"); check((0..<1600).allSatisfy { abs(Double(out.int16ChannelData![0][$0]) / 32768 - sin(Double($0 * 3) * 0.05)) < 0.001 }, "the same tone")
 
     let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("tone-\(UUID()).wav"); let file = try AVAudioFile(forWriting: url, settings: float.settings); try file.write(from: tone)
-    let back = try AVAudioFile(forReading: url), again = AVAudioPCMBuffer(pcmFormat: back.processingFormat, frameCapacity: 9000)!; try back.read(into: again); same(again.frameLength, 4800, "length"); same(again.floatChannelData![1][777], tone.floatChannelData![1][777], "samples")
+    let back = try AVAudioFile(forReading: url), again = AVAudioPCMBuffer(pcmFormat: back.processingFormat, frameCapacity: 9000)!; try back.read(into: again); same(try AVAudioFile(forReading: URL(string: url.path)!).length, 4800, "a path as a URL"); same(again.frameLength, 4800, "length"); same(again.floatChannelData![1][777], tone.floatChannelData![1][777], "samples")
     check((try? AVAudioFile(forReading: URL(fileURLWithPath: "/proc/self/exe"))) == nil, "not sound"); try FileManager.default.removeItem(at: url)
 
     let engine = AVAudioEngine(), player = AVAudioPlayerNode(), heard = Heard(); engine.attach(player); engine.connect(player, to: engine.mainMixerNode, format: float)
@@ -45,6 +45,8 @@ final class Talk: NSObject, AVSpeechSynthesizerDelegate {
     let spoken = Heard(), words = AVSpeechUtterance(string: "one two three")
     AVSpeechSynthesizer().write(words) { buffer in let count = Int((buffer as! AVAudioPCMBuffer).frameLength); spoken.change { $0.frames += count; if count == 0 { $0.ends += 1 } } }
     await until { spoken.lock.withLock { spoken.ends } > 0 }; check(spoken.ends == 1 && spoken.frames > 2205, "speech as sound, was \(spoken.frames)")
+    let writer = AVSpeechSynthesizer(), told = Talk(); writer.delegate = told; writer.write(AVSpeechUtterance(string: "four")) { _ in }
+    await until { told.said.lock.withLock { told.said.texts.last } == "end four" }; same(told.said.lock.withLock { told.said.texts }, ["start four", "end four"], "the delegate of written speech")
 
     // Paused between two sentences
     let speaker = AVSpeechSynthesizer(), talk = Talk(), first = AVSpeechUtterance(string: "one"), second = AVSpeechUtterance(string: "two"); speaker.delegate = talk; first.postUtteranceDelay = 0.5

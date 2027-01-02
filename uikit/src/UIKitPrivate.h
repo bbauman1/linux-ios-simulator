@@ -336,6 +336,8 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 - (void)simPaintColors;
 @property(nonatomic, strong) SIMLayoutState *simLayoutIfLoaded;
 - (UIView *)simLayoutSuperview;  // nil for a mask, whose layout has nothing to do with the view that it masks
+/// Whether this gives its subviews their frames, whatever they say about constraints.
+@property(nonatomic, readonly) BOOL simPlacesSubviews;
 @property(nonatomic) BOOL simWaits;       // here or further inside, constraints have to be solved again
 @property(nonatomic) BOOL simReads;       // here or further inside, a solution depends on insets
 @property(nonatomic) BOOL simInsetsMoved;  // on the topmost view: those may have changed

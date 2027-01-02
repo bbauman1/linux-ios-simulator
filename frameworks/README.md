@@ -216,7 +216,7 @@ for another compiler.
 - **Settings for FoundationAdditions.** `SIM_THERMAL_STATE=fair|serious|critical`, `SIM_LOW_POWER_MODE=1`, and
   `SIMULATOR_SHARED_CONTAINERS`, a folder for app groups that several apps share. Posting `SimulatorMemoryPressure` to the default
   notification center, with 1, 2 or 4 under "event", sets off memory pressure sources.
-- **Permission.** The first time an app asks for location, contacts, calendars, reminders, photos, the camera, the microphone, music, tracking, speech or notifications,
+- **Permission.** The first time an app asks for location, contacts, calendars, reminders, photos, the camera, the microphone, music, tracking, speech, motion and fitness, or notifications,
   the system's question appears, with the reason from the app's Info.plist. The answer stays until the app is removed. The settings here answer
   without a question; `SIM_LOCATION` with a place means yes, also for later starts without it, and `SIM_LOCATION=deny` no, and `SIM_CAMERA=allow|deny` answers for the camera.
   Apps made only of SwiftUI can't show the question yet, and there the answer is yes.

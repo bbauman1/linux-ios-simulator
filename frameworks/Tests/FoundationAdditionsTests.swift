@@ -109,6 +109,11 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     func chosen(_ wanted: String...) -> String? { simulatorLanguages(from: ["Base", "ja", "de", "zh-Hant", "pt-BR", "en"], for: wanted).first }
     same(chosen("en-US"), "en", "the phone's language, not the first one"); same(chosen("fr-CA", "de-AT"), "de", "the second language that is wanted")
     same(chosen("zh-TW"), "zh-Hant", "Chinese by region"); same(chosen("pt-PT"), "pt-BR", "another region"); same(chosen("zh-Hans-CN", "en"), "en", "not the other script")
+    // An app with Base.lproj and one translation: what it was written in is in Base.lproj.
+    let small = folder.appendingPathComponent("small")
+    for name in ["Base", "he"] { try FileManager.default.createDirectory(at: small.appendingPathComponent("\(name).lproj"), withIntermediateDirectories: true) }
+    try PropertyListSerialization.data(fromPropertyList: ["CFBundleDevelopmentRegion": "en", "CFBundleIdentifier": "org.example.small"], format: .xml, options: 0).write(to: small.appendingPathComponent("Info.plist"))
+    same(simulatorLanguages(of: Bundle(path: small.path)!), ["en"], "Base.lproj counts as the language that the app was written in")
     // The folder of one language as a bundle: its own rules for plurals, whatever the phone speaks
     let ar = folder.appendingPathComponent("ar.lproj"); try FileManager.default.createDirectory(at: ar, withIntermediateDirectories: true)
     try PropertyListSerialization.data(fromPropertyList: ["in %lld years": ["NSStringLocalizedFormatKey": "%#@n@", "n": ["zero": "z", "one": "o", "two": "t", "few": "f", "many": "m", "other": "x"]]], format: .xml, options: 0).write(to: ar.appendingPathComponent("Localizable.plurals"))

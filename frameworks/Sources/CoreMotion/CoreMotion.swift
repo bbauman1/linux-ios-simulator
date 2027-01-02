@@ -1,4 +1,5 @@
 @_exported import Foundation
+import FoundationAdditions
 
 // As in Apple's simulator, there are no motion sensors: everything says that it is not available, and nothing is ever delivered. SIM_MOTION
 // gives an app an accelerometer, a gyroscope and device motion: see Held.swift. Steps, activities, height and the compass stay missing.
@@ -105,6 +106,18 @@ open class CMMotionManager: NSObject, @unchecked Sendable {
   @preconcurrency open func startDeviceMotionUpdates(using frame: CMAttitudeReferenceFrame, to queue: OperationQueue, withHandler handler: @escaping CMDeviceMotionHandler) { startDeviceMotionUpdates(to: queue, withHandler: handler) }
 }
 
+/// Motion & Fitness: one permission for steps, activities and heights, asked for when an app first looks for one of them. There is nothing to
+/// find here, but an app that waits for the user's answer gets it. iOS keeps the answer until the app is removed.
+enum MotionAccess {
+  private static let key = "simulator.MotionAllowed"
+  static var status: CMAuthorizationStatus { (UserDefaults.standard.object(forKey: key) as? Bool).map { $0 ? .authorized : .denied } ?? .notDetermined }
+  static func ask(_ done: @escaping @Sendable () -> Void) {
+    guard status == .notDetermined else { return done() }
+    simulatorAsk(forAccessTo: "motion", purposes: ["NSMotionUsageDescription"], title: "“\(simulatorAppName)” Would Like to Access Your Motion & Fitness Activity") { UserDefaults.standard.set($0, forKey: key); done() }
+  }
+  static var problem: NSError { status == .denied ? NSError(domain: CMErrorDomain, code: Int(CMErrorMotionActivityNotAuthorized.rawValue)) : missing() }
+}
+
 open class CMPedometerData: NSObject, @unchecked Sendable {
   open var startDate: Date { .distantPast }; open var endDate: Date { .distantPast }; open var numberOfSteps: NSNumber { 0 }
   open var distance: NSNumber? { nil }; open var floorsAscended: NSNumber? { nil }; open var floorsDescended: NSNumber? { nil }; open var currentPace: NSNumber? { nil }; open var currentCadence: NSNumber? { nil }; open var averageActivePace: NSNumber? { nil }
@@ -112,9 +125,9 @@ open class CMPedometerData: NSObject, @unchecked Sendable {
 open class CMPedometer: NSObject, @unchecked Sendable {
   open class func isStepCountingAvailable() -> Bool { false }; open class func isDistanceAvailable() -> Bool { false }; open class func isFloorCountingAvailable() -> Bool { false }
   open class func isPaceAvailable() -> Bool { false }; open class func isCadenceAvailable() -> Bool { false }; open class func isPedometerEventTrackingAvailable() -> Bool { false }
-  open class func authorizationStatus() -> CMAuthorizationStatus { .notDetermined }
-  @preconcurrency open func queryPedometerData(from start: Date, to end: Date, withHandler handler: @escaping @Sendable (CMPedometerData?, (any Error)?) -> Void) { DispatchQueue.global().async { handler(nil, missing()) } }
-  @preconcurrency open func startUpdates(from start: Date, withHandler handler: @escaping @Sendable (CMPedometerData?, (any Error)?) -> Void) { DispatchQueue.global().async { handler(nil, missing()) } }
+  open class func authorizationStatus() -> CMAuthorizationStatus { MotionAccess.status }
+  @preconcurrency open func queryPedometerData(from start: Date, to end: Date, withHandler handler: @escaping @Sendable (CMPedometerData?, (any Error)?) -> Void) { MotionAccess.ask { DispatchQueue.global().async { handler(nil, MotionAccess.problem) } } }
+  @preconcurrency open func startUpdates(from start: Date, withHandler handler: @escaping @Sendable (CMPedometerData?, (any Error)?) -> Void) { MotionAccess.ask { DispatchQueue.global().async { handler(nil, MotionAccess.problem) } } }
   open func stopUpdates() {}
 }
 public enum CMMotionActivityConfidence: Int, Sendable { case low, medium, high }
@@ -123,16 +136,16 @@ open class CMMotionActivity: CMLogItem {
   open var unknown: Bool { true }; open var stationary: Bool { false }; open var walking: Bool { false }; open var running: Bool { false }; open var automotive: Bool { false }; open var cycling: Bool { false }
 }
 open class CMMotionActivityManager: NSObject {
-  open class func isActivityAvailable() -> Bool { false }; open class func authorizationStatus() -> CMAuthorizationStatus { .notDetermined }
-  @preconcurrency open func startActivityUpdates(to queue: OperationQueue, withHandler handler: @escaping (CMMotionActivity?) -> Void) {}; open func stopActivityUpdates() {}
-  @preconcurrency open func queryActivityStarting(from start: Date, to end: Date, to queue: OperationQueue, withHandler handler: @escaping ([CMMotionActivity]?, (any Error)?) -> Void) { nonisolated(unsafe) let handler = handler; queue.addOperation { handler(nil, missing()) } }
+  open class func isActivityAvailable() -> Bool { false }; open class func authorizationStatus() -> CMAuthorizationStatus { MotionAccess.status }
+  @preconcurrency open func startActivityUpdates(to queue: OperationQueue, withHandler handler: @escaping (CMMotionActivity?) -> Void) { MotionAccess.ask {} }; open func stopActivityUpdates() {}
+  @preconcurrency open func queryActivityStarting(from start: Date, to end: Date, to queue: OperationQueue, withHandler handler: @escaping ([CMMotionActivity]?, (any Error)?) -> Void) { nonisolated(unsafe) let handler = handler; MotionAccess.ask { queue.addOperation { handler(nil, MotionAccess.problem) } } }
 }
 open class CMAltitudeData: CMLogItem { open var relativeAltitude: NSNumber { 0 }; open var pressure: NSNumber { 0 } }
 /// Height above the sea
 open class CMAbsoluteAltitudeData: CMLogItem { open var altitude: Double { 0 }; open var accuracy: Double { 0 }; open var precision: Double { 0 } }
 open class CMAltimeter: NSObject {
   open func startAbsoluteAltitudeUpdates(to queue: OperationQueue, withHandler handler: @escaping (CMAbsoluteAltitudeData?, (any Error)?) -> Void) {}; open func stopAbsoluteAltitudeUpdates() {}
-  open class func isRelativeAltitudeAvailable() -> Bool { false }; open class func isAbsoluteAltitudeAvailable() -> Bool { false }; open class func authorizationStatus() -> CMAuthorizationStatus { .notDetermined }
+  open class func isRelativeAltitudeAvailable() -> Bool { false }; open class func isAbsoluteAltitudeAvailable() -> Bool { false }; open class func authorizationStatus() -> CMAuthorizationStatus { MotionAccess.status }
   @preconcurrency open func startRelativeAltitudeUpdates(to queue: OperationQueue, withHandler handler: @escaping (CMAltitudeData?, (any Error)?) -> Void) {}; open func stopRelativeAltitudeUpdates() {}
 }
 
