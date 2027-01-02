@@ -441,8 +441,11 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
 - (NSTimeInterval)backgroundTimeRemaining { return _applicationState == UIApplicationStateBackground ? MAX(0, 30 - (SIMNow() - _leftAt)) : DBL_MAX; }
 - (UIWindow *)keyWindow { return _simNextKeyWindow ?: _key; }
 - (NSSet *)connectedScenes { return _session.scene ? [NSSet setWithObject:_session.scene] : [NSSet set]; }
+// In an app whose scene has a delegate, a window that was made without a scene stays off the screen.
+- (BOOL)simLacksScene:(UIWindow *)w { return !w.windowScene && !_ownScene && _session.scene.delegate; }
 - (void)simWindow:(UIWindow *)w visible:(BOOL)v {
   if (v) {
+    if ([self simLacksScene:w]) return;
     for (_SIMShownWindow *s in _visible) if (s->window == w) return;
     _SIMShownWindow *shown = [_SIMShownWindow new];
     shown->window = w;
@@ -468,7 +471,7 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
 }
 - (void)simFindKeyWindow { if (_hadKey && !_key) [self simMakeKey:[self simNextKeyAfter:nil]]; }
 - (void)simMakeKey:(UIWindow *)w {
-  if (_key == w) return;
+  if (_key == w || (w && [self simLacksScene:w])) return;
   UIWindow *old = _key;
   UIResponder *f = self.simFirstResponder;
   self.simTouched = nil;
@@ -628,6 +631,8 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   if ([scene.delegate respondsToSelector:@selector(scene:willConnectToSession:options:)]) [scene.delegate scene:scene willConnectToSession:session options:o];
   Tell(UISceneWillConnectNotification, scene);
   if (w && w.hidden) [w makeKeyAndVisible];
+  // Templates leave a window in the app's delegate, which iOS doesn't show beside the scene's own.
+  for (UIWindow *one in self.simWindows) if ([self simLacksScene:one]) [self simWindow:one visible:NO];
   if ([scene.delegate respondsToSelector:@selector(sceneWillEnterForeground:)]) [scene.delegate sceneWillEnterForeground:scene];
   Tell(UISceneWillEnterForegroundNotification, scene);
 }

@@ -151,6 +151,7 @@ CG_EXTERN CGPathRef _Nullable CGPathRetain(CGPathRef _Nullable p);
 CG_EXTERN void CGPathRelease(CGPathRef _Nullable p);
 CG_EXTERN void CGPathMoveToPoint(CGMutablePathRef p, const CGAffineTransform *_Nullable m, CGFloat x, CGFloat y);
 CG_EXTERN void CGPathAddLineToPoint(CGMutablePathRef p, const CGAffineTransform *_Nullable m, CGFloat x, CGFloat y);
+CG_EXTERN void CGPathAddLines(CGMutablePathRef p, const CGAffineTransform *_Nullable m, const CGPoint *_Nullable points, size_t count);
 CG_EXTERN void CGPathAddQuadCurveToPoint(CGMutablePathRef p, const CGAffineTransform *_Nullable m, CGFloat cx, CGFloat cy, CGFloat x, CGFloat y);
 CG_EXTERN void CGPathAddCurveToPoint(CGMutablePathRef p, const CGAffineTransform *_Nullable m, CGFloat c1x, CGFloat c1y, CGFloat c2x, CGFloat c2y, CGFloat x, CGFloat y);
 CG_EXTERN void CGPathAddRect(CGMutablePathRef p, const CGAffineTransform *_Nullable m, CGRect r);

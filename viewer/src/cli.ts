@@ -86,6 +86,7 @@ set_accessibility changes those and the text size while the app runs. A running 
   SIM_ISLAND=1                      Draws the Dynamic Island, as Apple's simulator does in recordings
   SIM_LOW_POWER_MODE=1, SIM_THERMAL_STATE=fair, serious or critical
   SIM_STOREKIT_PURCHASE=cancel, pending or fail   How a purchase ends
+  SIM_REVIEW=off                    No rating card when the app asks for a review. iOS always shows it during development
 
 More, and the details: https://github.com/bbauman1/tapsim/blob/main/frameworks/README.md`;
 
@@ -135,7 +136,7 @@ async function main(): Promise<void> {
     const topic = command === "help" ? rest[0] : command;
     if (topic && Object.hasOwn(actions, topic)) console.log(actionHelp(topic));
     else if (topic === "settings") console.log(settings);
-    else if (!topic || ["actions", "run", "stop", "build", "test", "mcp", "play", "uitest", "setup"].includes(topic)) console.log(topic === "actions" ? actionList : usage);
+    else if (!topic || ["actions", "run", "widgets", "stop", "build", "test", "mcp", "play", "uitest", "setup"].includes(topic)) console.log(topic === "actions" ? actionList : usage);
     else throw new Error(`There is no command ${topic}. "${me} help" lists them`);
     return;
   }

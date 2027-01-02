@@ -31,7 +31,7 @@ P(BuiltInMic, @"MicrophoneBuiltIn") P(BuiltInSpeaker, @"Speaker") P(BuiltInRecei
 P(BluetoothA2DP, @"BluetoothA2DPOutput") P(BluetoothHFP, @"BluetoothHFP") P(BluetoothLE, @"BluetoothLE") P(USBAudio, @"USBAudio") P(CarAudio, @"CarAudio") P(AirPlay, @"AirPlay") P(HDMI, @"HDMIOutput")
 #undef P
 AVMediaType const AVMediaTypeVideo = @"vide", AVMediaTypeAudio = @"soun", AVMediaTypeText = @"text", AVMediaTypeMetadata = @"meta";
-AVFileType const AVFileTypeMPEG4 = @"public.mpeg-4", AVFileTypeQuickTimeMovie = @"com.apple.quicktime-movie", AVFileTypeAppleM4A = @"com.apple.m4a-audio", AVFileTypeAppleM4V = @"com.apple.m4v-video",
+AVFileType const AVFileTypeCoreAudioFormat = @"com.apple.coreaudio-format", AVFileTypeAIFF = @"public.aiff-audio", AVFileTypeAIFC = @"public.aifc-audio", AVFileTypeMPEG4 = @"public.mpeg-4", AVFileTypeQuickTimeMovie = @"com.apple.quicktime-movie", AVFileTypeAppleM4A = @"com.apple.m4a-audio", AVFileTypeAppleM4V = @"com.apple.m4v-video",
     AVFileTypeWAVE = @"com.microsoft.waveform-audio", AVFileTypeMPEGLayer3 = @"public.mp3", AVFileTypeJPEG = @"public.jpeg", AVFileTypeHEIC = @"public.heic";
 AVVideoCodecType const AVVideoCodecTypeH264 = @"avc1", AVVideoCodecTypeHEVC = @"hvc1", AVVideoCodecTypeJPEG = @"jpeg", AVVideoCodecTypeHEVCWithAlpha = @"muxa";
 
@@ -598,6 +598,18 @@ static BOOL hears(void) { const char *m = getenv("SIM_MICROPHONE"); return m && 
 - (NSInteger)outputNumberOfChannels { return 2; }
 - (BOOL)overrideOutputAudioPort:(AVAudioSessionPortOverride)o error:(NSError **)e { return _toSpeaker = o == AVAudioSessionPortOverrideSpeaker, YES; }
 - (BOOL)setPreferredInput:(AVAudioSessionPortDescription *)i error:(NSError **)e { return YES; }
+// One microphone and one speaker without a choice of sources, and a gain that can't be set
+- (NSArray *)inputDataSources { return nil; }
+- (NSArray *)outputDataSources { return nil; }
+- (AVAudioSessionDataSourceDescription *)inputDataSource { return nil; }
+- (AVAudioSessionDataSourceDescription *)outputDataSource { return nil; }
+- (BOOL)setOutputDataSource:(AVAudioSessionDataSourceDescription *)d error:(NSError **)e { return YES; }
+- (float)inputGain { return 1; }
+- (BOOL)isInputGainSettable { return NO; }
+- (BOOL)setInputGain:(float)gain error:(NSError **)e {
+  if (e) *e = [NSError errorWithDomain:NSOSStatusErrorDomain code:-50 userInfo:nil];
+  return NO;
+}
 - (BOOL)setInputDataSource:(AVAudioSessionDataSourceDescription *)d error:(NSError **)e { return YES; }
 - (BOOL)setPreferredSampleRate:(double)r error:(NSError **)e { return _preferredSampleRate = r, YES; }
 - (BOOL)setPreferredIOBufferDuration:(NSTimeInterval)d error:(NSError **)e { return _preferredIOBufferDuration = d, YES; }
