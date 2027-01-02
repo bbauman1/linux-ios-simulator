@@ -162,6 +162,14 @@
    "title": "More of Foundation, Core Foundation and UIKit for apps with Objective-C",
    "body": "More of what Objective-C packages and apps that use them ask for:\n\n- Differences of collections as objects, which Core Data's delegate gets; run loop timers with a block; the written path and query of an address; CFNetwork and the memory left together with Foundation; string encodings as whole numbers; mutable character sets by name\n- Pencil taps and squeezes, a volume view whose slider can be placed, properties of transient entities for Siri, DNS constants as whole numbers\n- `return (1, x)` for an optional pair of numbers, where `x` is a CGFloat: Swift before 6.4 refuses it, so the rewriter writes it in one step less",
    "since": 1798865360.8889015
+  },
+  {
+   "pr": 1000313,
+   "branch": "uikit/core",
+   "sha": "007f711af853937b17b4e0c39102e74e842e75aa",
+   "title": "SwiftUI titles in UIKit bars, one window per scene, and objects in storyboards",
+   "body": "Found by running the examples of MessageKit, Pageboy, SwipeCellKit, TextFieldEffects and FlowingMenu.\n\n- **SwiftUI pages inside UIKit navigation:** `navigationTitle`, its display mode, `toolbar` items, `navigationBarHidden` and `navigationBarBackButtonHidden` in a `UIHostingController` now reach the `UINavigationController` around it. Nothing passed them on before, so such pages had no title and no buttons. A `NavigationStack` inside keeps its titles to itself, and the app's own bar buttons stay on sides that the views don't use.\n- **Two windows:** an app that makes a window in its app delegate as well as in its scene delegate showed both, one over the other. As on iOS, a window without a scene now stays off the screen in such an app, and becomes visible once it gets the scene.\n\n- **Storyboards:** an object made beside a page, such as a transition below `UIPercentDrivenInteractiveTransition`, had no Swift half, so its outlet was nil and the app stopped. Fixed rows without a height of their own now have the table's `rowHeight`.\n- **Outlets of another class** stay nil with a line in the log. iOS accepts them unchecked until they are used; here the app stopped at launch.\n- Title views higher than the bar are cut to it on iOS 18, as measured. `UIWebView` has `loadRequest` and `request` in Swift.\n\nTests: all Objective-C checks and all 92 Swift programs pass on this state of main, with new ones for the bar, the windows, title views, storyboard objects and row heights (`hosted-bar`, `twowindows`, `nib-objects`).\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
+   "since": 1798865672.1626685
   }
  ],
  "refused": {
@@ -188,8 +196,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798865670.2307234,
-  "beat": 1798865670.2307236
+  "since": 1798865674.4449477,
+  "beat": 1798865674.444948
  },
  "limit": 8,
  "runs": [
@@ -495,7 +503,7 @@
   1000296,
   1000298
  ],
- "last": 1000312,
+ "last": 1000313,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
