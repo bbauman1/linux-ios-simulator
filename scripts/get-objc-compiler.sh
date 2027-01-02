@@ -9,7 +9,7 @@ set -euo pipefail
 only=; [ "${1:-}" != --only-compiler ] || { only=1; shift; }
 root=$(cd "$(dirname "$0")/.." && pwd); sim=$(realpath "${1:-$root/.sim}"); to=$sim/objc; logs=$sim/logs
 # Each tapsim uses the compiler that it was tested with, so the version is fixed here.
-version='compiler-2' sha256='e348dedb5bd06db4a6068bd54d60a8a21931b23d5f2dee4f68811d0bed67c4db'
+version='compiler-4' sha256='ed5a7af9d9ceadb15ad3cbc75f3fd5138b6ebc8c7dc306f6a6a6217b7d421c42'
 file=sim-swift-x86_64.tar.xz
 say() { echo "$*" >&2; }
 
@@ -65,7 +65,7 @@ else
     tar -C "$work" -xf "$package"
     echo "$want" > "$work/sim-swift/.archive"
     # Moved into place whole, so that nothing half done stays when this is stopped.
-    rm -rf "$to/sim-swift" "$to/modules.stamp" "$to/modules.parts"; mv "$work/sim-swift" "$to/sim-swift"
+    rm -rf "$to/sim-swift" "$to/modules.stamp" "$to/modules.parts" "$to/ProtocolReferences.o"; mv "$work/sim-swift" "$to/sim-swift"
   fi
 fi
 S=$to/sim-swift
@@ -152,9 +152,6 @@ if [ -e "$root/compiler/overlay/build-uikit.sh" ]; then
   fi
 fi
 
-[ ! -e "$root/compiler/overlay/ProtocolReferences.c" ] ||
-  clang -O2 -fPIC -c -I "$S/gnustep/include" "$root/compiler/overlay/ProtocolReferences.c" -o "$to/ProtocolReferences.o"
-
 python3 -I - "$sim" "$S" "$to/uikit" "$root/objc-frameworks/include" > "$to/toolchain.new" <<'P'
 import json, os, subprocess, sys
 sim, s, uikit, headers = sys.argv[1:]
@@ -191,7 +188,7 @@ out = {k: stock[k] for k in ('hostSwift', 'hostSwiftc', 'metalCompiler', 'compil
     'linkFlags': ['-use-ld=lld', '-lswiftFoundationEssentials', '-lswiftFoundationInternationalization', '-lswiftDispatch', '-ldispatch', '-lm', '-lUIKit',
                   # Loaded only by what calls them
                   *(['-Xlinker', '--as-needed', *('-l' + l for l in ('CoreFoundation', 'ImageIO', 'MediaFrameworks', 'CommonCrypto', 'CoreText')), *('-l' + l for l in stand_ins + shared), '-Xlinker', '--no-as-needed'] if extra else []),
-                  '-lgnustep-base', '-lobjc', *(o for o in [sim + '/objc/ProtocolReferences.o'] if os.path.exists(o))],
+                  '-lgnustep-base', '-lobjc'],
     'modulePathsWhenImported': {m: [s + '/overlay/darwin/include'] for m in ('Darwin', 'MachO')} | {l: [s + '/overlay/stand-ins/include'] for l in stand_ins},
     'environment': {k: v for k, v in stock.get('environment', {}).items() if k != 'SWIFTUI_HOST'}}
 json.dump(out, sys.stdout, indent=2)
