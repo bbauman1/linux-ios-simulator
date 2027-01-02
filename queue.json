@@ -170,6 +170,14 @@
    "title": "SwiftUI titles in UIKit bars, one window per scene, and objects in storyboards",
    "body": "Found by running the examples of MessageKit, Pageboy, SwipeCellKit, TextFieldEffects and FlowingMenu.\n\n- **SwiftUI pages inside UIKit navigation:** `navigationTitle`, its display mode, `toolbar` items, `navigationBarHidden` and `navigationBarBackButtonHidden` in a `UIHostingController` now reach the `UINavigationController` around it. Nothing passed them on before, so such pages had no title and no buttons. A `NavigationStack` inside keeps its titles to itself, and the app's own bar buttons stay on sides that the views don't use.\n- **Two windows:** an app that makes a window in its app delegate as well as in its scene delegate showed both, one over the other. As on iOS, a window without a scene now stays off the screen in such an app, and becomes visible once it gets the scene.\n\n- **Storyboards:** an object made beside a page, such as a transition below `UIPercentDrivenInteractiveTransition`, had no Swift half, so its outlet was nil and the app stopped. Fixed rows without a height of their own now have the table's `rowHeight`.\n- **Outlets of another class** stay nil with a line in the log. iOS accepts them unchecked until they are used; here the app stopped at launch.\n- Title views higher than the bar are cut to it on iOS 18, as measured. `UIWebView` has `loadRequest` and `request` in Swift.\n\nTests: all Objective-C checks and all 92 Swift programs pass on this state of main, with new ones for the bar, the windows, title views, storyboard objects and row heights (`hosted-bar`, `twowindows`, `nib-objects`).\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
    "since": 1798865672.1626685
+  },
+  {
+   "pr": 1000314,
+   "branch": "xcode-build/more-apps",
+   "sha": "c263b21669acf7124d210432f5040b15c01acda0",
+   "title": "Conjugar, The Blue Alliance and Lottie's demo: Mac tools, custom symbols and enums of compiled libraries",
+   "body": "What the next group of open source apps needed.\n\nBuilding:\n- Headers of a compiled library that announce an enum its Swift half declares now get its C definition, so that methods which take one aren't left out.\n- Packages that import FoundationNetworking get Foundation with the Objective-C compiler, where it has both.\n- A target for the Mac that one of the app's scripts runs is built and run, as Conjugar needs.\n- Custom symbols that place one drawing in every weight are read, here and in SwiftUI.\n- OSLog brings Foundation along, as Apple's does.\n- The Objective-C frameworks no longer forget their settings when the compiler's folder changes. Apps with Firebase crashed at the start because of it.\n\nFoundation with the Objective-C compiler:\n- `Calendar.autoupdatingCurrent` no longer crashes at the next change of user defaults.\n- Resume data and reasons of cancelled downloads, uncaught exception handlers with a nonoptional exception.\n\nElsewhere:\n- SwiftData's `getValue(forKey:)` and `setValue(forKey:to:)` read and write, options of `initializeCloudKitSchema`.\n- TextKit: nested names, delegates that need no main actor, attachments with file wrappers.\n- SwiftUI: `fileDialogConfirmationLabel`, and actions of the environment on the main actor.\n\nTested: simbuild 152, SwiftUI 720, UIKit's four test programs, and Foundation, UIKit, Core Data and SwiftUI built with the compiler for Objective-C. It contains xcode-build/achn, which is in the queue before it.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
+   "since": 1798865729.2359831
   }
  ],
  "refused": {
@@ -196,8 +204,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798865721.8363805,
-  "beat": 1798865721.8363807
+  "since": 1798865731.5827243,
+  "beat": 1798865731.5827246
  },
  "limit": 8,
  "runs": [
@@ -515,7 +523,7 @@
   1000296,
   1000298
  ],
- "last": 1000313,
+ "last": 1000314,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
