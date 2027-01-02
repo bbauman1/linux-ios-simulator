@@ -57,6 +57,10 @@ final class Watcher: NSObject, UITextDropDelegate, UITextDragDelegate {
             let shared = UIActivityItemsConfiguration(objects: ["Text"])
             shared.metadataProvider = { $0 == .title ? "Mine" : nil }
             precondition(UIActivityViewController(activityItemsConfiguration: shared).title == "Mine")
+            let pictured = NSItemProvider(); shared.previewProvider = { index, intent, _ in index == 0 && intent == .thumbnail ? pictured : nil }
+            precondition(shared.previewProvider?(0, .thumbnail, .zero) === pictured && shared.previewProvider?(1, .thumbnail, .zero) == nil)
+            shared.metadataProvider = { $0 == .linkPresentationMetadata ? UIViewController(nibName: nil, bundle: nil).named("Linked") : nil }
+            precondition(UIActivityViewController(activityItemsConfiguration: shared).title == "Linked")
             let button = UIButton(type: .system); button.isSpringLoaded = true
             precondition(button.isSpringLoaded && button.interactions.count == 1)
             precondition(UIEventAttribution(sourceIdentifier: 7, destinationURL: URL(string: "https://example.com")!, sourceDescription: "Ad", purchaser: "Shop").sourceIdentifier == 7)
@@ -72,3 +76,5 @@ final class Watcher: NSObject, UITextDropDelegate, UITextDragDelegate {
         }
     }
 }
+
+extension UIViewController { func named(_ title: String) -> UIViewController { self.title = title; return self } }

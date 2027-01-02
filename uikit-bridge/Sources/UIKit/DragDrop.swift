@@ -109,6 +109,11 @@ extension NSAttributedString: NSItemProviderReading, NSItemProviderWriting {
 extension UIActivityItemsConfiguration {
     public convenience init(itemProviders: [NSItemProvider]) { self.init(simItems: itemProviders) }
     public convenience init(objects: [any NSItemProviderWriting]) { self.init(simItems: objects) }
+    private final class Previews: NSObject { let make: (Int, UIActivityItemsConfigurationPreviewIntent, CGSize) -> NSItemProvider?; init(_ make: @escaping (Int, UIActivityItemsConfigurationPreviewIntent, CGSize) -> NSItemProvider?) { self.make = make } }
+    public var previewProvider: ((Int, UIActivityItemsConfigurationPreviewIntent, CGSize) -> NSItemProvider?)? {
+        get { (simPreviewProvider as? Previews)?.make }
+        set { simPreviewProvider = newValue.map(Previews.init) }
+    }
 }
 extension UIEventAttribution {
     public convenience init(sourceIdentifier: UInt8, destinationURL: URL, sourceDescription: String, purchaser: String) {

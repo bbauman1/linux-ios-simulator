@@ -45,6 +45,18 @@ import Testing
             """
         #expect(ToolSteps.nameHiddenProperties(code)?.contains("guard lock.withLock({ self.page == nil && made.page == nil }) else { return }") == true)
         #expect(ToolSteps.nameHiddenProperties(code.replacingOccurrences(of: "let page", with: "let other")) == nil)
+        let stone = """
+        struct Stone {
+          let size: Float, table: Float
+          func build(_ ks: [Float]) -> [Float] {
+            let tops = ks.map { $0 * table + other }
+            let table = [1, 2], other = 3
+            return tops
+          }
+        }
+        """
+        #expect(ToolSteps.nameHiddenProperties(stone)?.contains("ks.map { $0 * self.table + other }") == true)
+        #expect(ToolSteps.nameHiddenProperties(stone.replacingOccurrences(of: "size: Float, table", with: "size")) == nil)
         #expect(ToolSteps.nameHiddenProperties("    guard lock.withLock({ page == nil }) else { return }\n}\n    let page = 1") == nil)
     }
 }

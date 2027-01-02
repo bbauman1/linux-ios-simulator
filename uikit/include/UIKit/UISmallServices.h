@@ -46,7 +46,8 @@ typedef NS_ENUM(NSInteger, UISpringLoadedInteractionEffectState) {
 
 #pragma mark Sharing
 typedef NSString *UIActivityItemsConfigurationMetadataKey NS_TYPED_EXTENSIBLE_ENUM;
-UIKIT_EXTERN UIActivityItemsConfigurationMetadataKey const UIActivityItemsConfigurationMetadataKeyTitle, UIActivityItemsConfigurationMetadataKeyMessageBody;
+UIKIT_EXTERN UIActivityItemsConfigurationMetadataKey const UIActivityItemsConfigurationMetadataKeyTitle, UIActivityItemsConfigurationMetadataKeyMessageBody,
+    UIActivityItemsConfigurationMetadataKeyLinkPresentationMetadata;
 typedef NSString *UIActivityItemsConfigurationPreviewIntent NS_TYPED_EXTENSIBLE_ENUM;
 UIKIT_EXTERN UIActivityItemsConfigurationPreviewIntent const UIActivityItemsConfigurationPreviewIntentFullSize, UIActivityItemsConfigurationPreviewIntentThumbnail;
 typedef NSString *UIActivityItemsConfigurationInteraction NS_TYPED_EXTENSIBLE_ENUM;
@@ -59,6 +60,10 @@ UIKIT_EXTERN UIActivityItemsConfigurationInteraction const UIActivityItemsConfig
 @property(nullable, nonatomic, strong) id localObject;
 @property(nonatomic, copy) NSArray<UIActivityItemsConfigurationInteraction> *supportedInteractions;
 @property(nullable, nonatomic, copy) id _Nullable (^metadataProvider)(UIActivityItemsConfigurationMetadataKey key);
+@property(nullable, nonatomic, copy) id _Nullable (^perItemMetadataProvider)(NSInteger index, UIActivityItemsConfigurationMetadataKey key);
+/// Kept for the app's own use: the share sheet here shows a title and no picture of a single item. For Swift it is `previewProvider`, because
+/// NSItemProvider is a Swift class here.
+@property(nullable, nonatomic, strong) id simPreviewProvider;
 @property(nullable, nonatomic, copy) NSArray<UIActivity *> *(^applicationActivitiesProvider)(void);
 @end
 @interface UIResponder (UIActivityItemsConfiguration)

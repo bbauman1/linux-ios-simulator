@@ -132,16 +132,18 @@ public enum ToolSteps {
     /// The compiler gives up on some long expressions that Xcode's takes. With the rules for choosing overloads that it had before, it finds
     /// those in no time. They are only used then, because they can choose differently.
     private static func compileAgainIfSlow(_ command: [String], outputMap: String? = nil) throws -> Int32 {
+        func errors(_ result: ProcessResult) -> Set<Substring> { Set((result.output + result.errors).split(separator: "\n").filter { $0.contains("error: ") }) }
         var result = try runProcess(command)
-        if result.status != 0, (result.output + result.errors).contains("unable to type-check this expression in reasonable time") {
+        let first = result.status == 0 ? [] : errors(result)
+        if first.contains(where: { $0.contains("unable to type-check this expression in reasonable time") }) {
             result = try runProcess(command + ["-Xfrontend", "-enable-constraint-solver-performance-hacks"])
             // Another file may only work without them. Each gets what it needs now, which takes longer.
-            if let outputMap, result.status != 0, (result.output + result.errors).contains("unable to type-check this expression in reasonable time"),
+            if let outputMap, result.status != 0, errors(result).contains(where: { $0.contains("unable to type-check") || !first.contains($0) }),
                let program = try? FileManager.default.destinationOfSymbolicLink(atPath: "/proc/self/exe"), let compiler = command.first, compiler.hasPrefix("/") {
                 let frontend = outputMap + ".frontend", real = compiler.deletingLastPathComponent.appending(path: "swift-frontend")
                 try Files.writeIfChanged("#!/bin/sh\nexec '\(program)' tool compile-file -- '\(real)' \"$@\"\n", to: frontend)
                 chmod(frontend, 0o755)
-                result = try runProcess(command + ["-disable-batch-mode", "-driver-use-frontend-path", frontend])
+                result = try runProcess(command + ["-no-whole-module-optimization", "-disable-batch-mode", "-driver-use-frontend-path", frontend])
             }
         }
         FileHandle.standardOutput.write(Data(result.output.utf8))
@@ -455,7 +457,8 @@ public enum ToolSteps {
             let matches = enumerateAtOnce(actors ?? text) ?? actors
             let bindable = (namesBindable ? nameBindable(matches ?? text) : nil) ?? matches
             let bundles = nameBundle(bindable ?? text, hasOwn: hasOwnBundle) ?? bindable
-            guard let rewritten = (hasUIKit ? importUIKit(bundles ?? text, checksMembers: checksMembers) : nil) ?? bundles else { return }
+            let properties = nameHiddenProperties(bundles ?? text) ?? bundles
+            guard let rewritten = (hasUIKit ? importUIKit(properties ?? text, checksMembers: checksMembers) : nil) ?? properties else { return }
             keep(rewritten)
         }
         for result in made.withLock({ $0 }) {
@@ -694,10 +697,11 @@ public enum ToolSteps {
     /// `guard lock.withLock({ value == nil }) else { return }` before a `let value` means the property. Apple's newest compiler knows
     /// that, and Swift 6.3 takes the constant below and complains.
     static func nameHiddenProperties(_ text: String) -> String? {
-        guard text.contains("guard "), text.contains("({ ") else { return nil }
+        guard text.contains("{ ") else { return nil }
         var lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init), changed = false
         for index in lines.indices {
-            guard let match = lines[index].wholeMatch(of: #/(\s+)(guard .*\(\{ )(.*)( \}\).*)/#) else { continue }
+            if let line = nameHiddenProperty(lines, index, text) { lines[index] = line; changed = true }
+            guard lines[index].contains("guard "), let match = lines[index].wholeMatch(of: #/(\s+)(guard .*\(\{ )(.*)( \}\).*)/#) else { continue }
             var inside = String(match.3)
             for next in lines[(index + 1)...].prefix(40) {
                 let text = next.drop { $0 == " " || $0 == "\t" }
@@ -712,6 +716,30 @@ public enum ToolSteps {
             changed = true
         }
         return changed ? lines.joined(separator: "\n") : nil
+    }
+
+    /// The same for `let tops = ks.map { $0 * table }` before a `let table` in the function, where `table` is a property.
+    static func nameHiddenProperty(_ lines: [String], _ index: Int, _ text: String) -> String? {
+        let line = lines[index]
+        guard let open = line.range(of: "{ "), line.hasSuffix(" }") || line.contains(" })") || line.contains(" }."),
+              let close = line.range(of: " }", options: .backwards), open.upperBound < close.lowerBound else { return nil }
+        let indent = line.prefix { $0 == " " || $0 == "\t" }.count, start = line.dropFirst(indent)
+        guard indent > 0, ["let ", "var ", "return ", "if ", "for "].contains(where: { start.hasPrefix($0) }) else { return nil }
+        var inside = String(line[open.upperBound..<close.lowerBound]), changed = false
+        for next in lines[(index + 1)...].prefix(60) {
+            let rest = next.drop { $0 == " " || $0 == "\t" }, depth = next.count - rest.count
+            if rest.isEmpty { continue }
+            if depth < indent { break }
+            guard depth == indent, rest.hasPrefix("let ") || rest.hasPrefix("var ") else { continue }
+            let name = rest.dropFirst(4).prefix { $0.isLetter || $0.isNumber || $0 == "_" }
+            guard !name.isEmpty, inside.contains(name), !inside.contains(try! Regex("(?:let|var|func) \(name)\\b|\\b\(name)\\b[^{}]*\\bin\\b")) else { continue }
+            // Only a property of the type around it, which stands further out, has a `self`.
+            let isProperty = text.matches(of: try! Regex("(?m)^([ \\t]*)(?:\\w+(?:\\(set\\))? )*(?:let|var) (?:[^={\\n]*, )?\(name)\\s*[:=]", as: (Substring, Substring).self)).contains { $0.output.1.count < indent && !$0.output.1.isEmpty }
+            guard isProperty else { continue }
+            let named = inside.replacing(try! Regex("(^|[^.\\w])\(name)\\b(?!:)", as: (Substring, Substring).self)) { "\($0.output.1)self.\(name)" }
+            if named != inside { inside = named; changed = true }
+        }
+        return changed ? line.replacingCharacters(in: open.upperBound..<close.lowerBound, with: inside) : nil
     }
 
     /// The bodies of functions and properties of a type like `some View` that use `return`. There a view for each version of iOS is only

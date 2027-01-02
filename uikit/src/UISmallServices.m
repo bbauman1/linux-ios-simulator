@@ -65,7 +65,8 @@ static const NSTimeInterval kPossible = 0.2, kActivating = 0.8, kActivated = 1.2
 @end
 
 #pragma mark Sharing
-UIActivityItemsConfigurationMetadataKey const UIActivityItemsConfigurationMetadataKeyTitle = @"title", UIActivityItemsConfigurationMetadataKeyMessageBody = @"messageBody";
+UIActivityItemsConfigurationMetadataKey const UIActivityItemsConfigurationMetadataKeyTitle = @"title", UIActivityItemsConfigurationMetadataKeyMessageBody = @"messageBody",
+    UIActivityItemsConfigurationMetadataKeyLinkPresentationMetadata = @"linkPresentationMetadata";
 UIActivityItemsConfigurationPreviewIntent const UIActivityItemsConfigurationPreviewIntentFullSize = @"fullSize", UIActivityItemsConfigurationPreviewIntentThumbnail = @"thumbnail";
 UIActivityItemsConfigurationInteraction const UIActivityItemsConfigurationInteractionShare = @"share", UIActivityItemsConfigurationInteractionCopy = @"copy";
 @implementation UIActivityItemsConfiguration
@@ -81,7 +82,12 @@ UIActivityItemsConfigurationInteraction const UIActivityItemsConfigurationIntera
 @implementation UIActivityViewController (UIActivityItemsConfiguration)
 - (instancetype)initWithActivityItemsConfiguration:(UIActivityItemsConfiguration *)c {
   if ((self = [self initWithActivityItems:c.simItems applicationActivities:c.applicationActivitiesProvider ? c.applicationActivitiesProvider() : nil]))
+  {
     self.title = c.metadataProvider ? c.metadataProvider(UIActivityItemsConfigurationMetadataKeyTitle) : nil;
+    // Link Presentation's class isn't known to UIKit, so its title is read by name.
+    id link = self.title || !c.metadataProvider ? nil : c.metadataProvider(UIActivityItemsConfigurationMetadataKeyLinkPresentationMetadata);
+    if ([link respondsToSelector:@selector(title)]) self.title = [link title];
+  }
   return self;
 }
 @end
