@@ -118,6 +118,7 @@ extern id SIMFilter(NSString *type);
 extern void SIMReactToTouch(UIView *view, BOOL down, CGFloat radius, CGFloat tint);
 // The gray of a disabled button whose glass has this tint (UIButton.m).
 extern UIColor *SIMOffOnGlass(UIColor *tint, UITraitCollection *t);
+extern UIColor *SIMLabelOnTintInBar(UIColor *tint, UITraitCollection *t);
 /// A piece of glass for UIKit's own bars and buttons: a capsule, except for the frosted kind.
 // The tabs of a wide window: names in a row at the top, or a list in a sidebar.
 @class UITabBarItem, UITab, UITabBarController;

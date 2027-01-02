@@ -1,5 +1,6 @@
 import CoreGraphics
 import CoreImage
+import CoreVideo
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
@@ -55,15 +56,16 @@ extension String: PromptRepresentable, InstructionsRepresentable {
 }
 
 /// A picture that goes to the model with a prompt
-public struct ImageAttachmentContent: Sendable { let image: Transcript.ImageAttachment }
+public struct ImageAttachmentContent: Sendable, Equatable { let image: Transcript.ImageAttachment }
 public struct Attachment<Content>: Sendable where Content: Sendable {
   let content: Content; var label: String?
-  public init(_ content: Content) { self.content = content }
+  init(_content: Content) { content = _content }  // not public, or `Attachment(picture)` alone would hold the picture itself
   public func label(_ label: String) -> Attachment<Content> { var it = self; it.label = label; return it }
 }
 extension Attachment: PromptRepresentable where Content == ImageAttachmentContent {
-  public init(_ image: CGImage, orientation: CGImagePropertyOrientation? = nil) { self.init(ImageAttachmentContent(image: .init(image, orientation: orientation))) }
-  public init(imageURL: URL, orientation: CGImagePropertyOrientation? = nil) { self.init(ImageAttachmentContent(image: .init(imageURL: imageURL, orientation: orientation))) }
+  public init(_ image: CGImage, orientation: CGImagePropertyOrientation? = nil) { self.init(_content: ImageAttachmentContent(image: .init(image, orientation: orientation))) }
+  public init(_ pixelBuffer: CVPixelBuffer, orientation: CGImagePropertyOrientation? = nil) { self.init(CIImage(cvPixelBuffer: pixelBuffer), orientation: orientation) }
+  public init(imageURL: URL, orientation: CGImagePropertyOrientation? = nil) { self.init(_content: ImageAttachmentContent(image: .init(imageURL: imageURL, orientation: orientation))) }
   public init(_ image: CIImage, orientation: CGImagePropertyOrientation? = nil) {
     // An image without an end, or an empty one, can't be a picture.
     let size = image.extent.isInfinite || image.extent.isEmpty ? CGRect(x: 0, y: 0, width: 1, height: 1) : image.extent
@@ -101,7 +103,8 @@ public struct Transcript: Sendable, Equatable, RandomAccessCollection, Codable {
     public init(_ image: CGImage, orientation: CGImagePropertyOrientation? = nil) { self.image = image; url = nil; self.orientation = orientation ?? .up }
     public init(imageURL: URL, orientation: CGImagePropertyOrientation? = nil) { image = CGImageSourceCreateWithURL(imageURL as CFURL, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }; url = imageURL; self.orientation = orientation ?? .up }
     /// One clear pixel if the file isn't a picture
-    public var cgImage: CGImage { image ?? CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.makeImage()! }
+    public var cgImage: CGImage { image ?? Self.clear }
+    static var clear: CGImage { CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.makeImage()! }
     var png: Data? { let out = NSMutableData(); guard let to = CGImageDestinationCreateWithData(out as CFMutableData, UTType.png.identifier as CFString, 1, nil) else { return nil }; CGImageDestinationAddImage(to, cgImage, nil); return CGImageDestinationFinalize(to) ? out as Data : nil }
     public static func == (a: Self, b: Self) -> Bool { a.url == b.url && a.orientation == b.orientation && (a.url != nil || a.image === b.image) }
   }

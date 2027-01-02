@@ -120,7 +120,7 @@ public func ColorSyncTransformConvert(_ a: ColorSyncTransform!, _ b: Int, _ c: I
 public func ColorSyncTransformGetProfileSequence(_ a: ColorSyncTransform!) -> Unmanaged<CFArray>? { nil }
 public func ColorSyncTransformCopyProperty(_ a: ColorSyncTransform!, _ b: CFTypeRef!, _ c: CFDictionary?) -> Unmanaged<CFTypeRef>? { nil }
 public func ColorSyncTransformSetProperty(_ a: ColorSyncTransform!, _ b: CFTypeRef!, _ c: CFTypeRef?) {  }
-public func ColorSyncTransformGetTypeID() -> CFTypeID { _missing("ColorSyncTransformGetTypeID") }
+public func ColorSyncTransformGetTypeID() -> CFTypeID { _cfTypeID(of: ColorSyncTransform.self) }
 public let kColorSyncRenderingIntent: Unmanaged<CFString>! = nil
 public let kColorSyncRenderingIntentPerceptual: Unmanaged<CFString>! = nil
 public let kColorSyncRenderingIntentRelative: Unmanaged<CFString>! = nil
@@ -220,7 +220,7 @@ public let kColorSyncWebSafeColorsProfile: Unmanaged<CFString>! = nil
 public func ColorSyncProfileCopyDescriptionString(_ a: ColorSyncProfile!) -> Unmanaged<CFString>? { nil }
 public func ColorSyncProfileCopyHeader(_ a: ColorSyncProfile!) -> Unmanaged<CFData>! { nil }
 public func ColorSyncProfileGetURL(_ a: ColorSyncProfile!, _ b: UnsafeMutablePointer<Unmanaged<CFError>?>?) -> Unmanaged<CFURL>! { nil }
-public func ColorSyncProfileGetTypeID() -> CFTypeID { _missing("ColorSyncProfileGetTypeID") }
+public func ColorSyncProfileGetTypeID() -> CFTypeID { _cfTypeID(of: ColorSyncProfile.self) }
 public func ColorSyncProfileContainsTag(_ a: ColorSyncProfile!, _ b: CFString!) -> Bool { false }
 public func ColorSyncProfileCopyTag(_ a: ColorSyncProfile!, _ b: CFString!) -> Unmanaged<CFData>? { nil }
 public func ColorSyncProfileCopyTagSignatures(_ a: ColorSyncProfile!) -> Unmanaged<CFArray>? { nil }
@@ -321,7 +321,7 @@ public func CGDisplayCreateUUIDFromDisplayID(_ a: UInt32) -> Unmanaged<CFUUID>! 
 public func CGDisplayGetDisplayIDFromUUID(_ a: CFUUID!) -> UInt32 { 0 }
 public func ColorSyncCMMCopyCMMIdentifier(_ a: ColorSyncCMM!) -> Unmanaged<CFString>? { nil }
 public func ColorSyncCMMCopyLocalizedName(_ a: ColorSyncCMM!) -> Unmanaged<CFString>? { nil }
-public func ColorSyncCMMGetTypeID() -> CFTypeID { _missing("ColorSyncCMMGetTypeID") }
+public func ColorSyncCMMGetTypeID() -> CFTypeID { _cfTypeID(of: ColorSyncCMM.self) }
 public let kCMMApplyTransformProcName: Unmanaged<CFString>! = nil
 public let kCMMCreateTransformPropertyProcName: Unmanaged<CFString>! = nil
 public let kCMMInitializeLinkProfileProcName: Unmanaged<CFString>! = nil
