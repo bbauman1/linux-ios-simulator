@@ -27,3 +27,38 @@ import Testing
     #expect(target.headers.isEmpty && target.projectHeaders.map(\.lastPathComponent) == ["Effects.h"])
     #expect(target.projectHeaders.first?.hasSuffix("/Vendor/Effects.h") == true)
 }
+
+/// A tool for the Mac that a script of the app runs is built, and goes where Xcode puts what is for the Mac. One that no script runs isn't.
+@Test func toolsThatScriptsRunAreBuilt() throws {
+    let folder = NSTemporaryDirectory() + "tools-" + UUID().uuidString
+    defer { try? FileManager.default.removeItem(atPath: folder) }
+    try Files.writeIfChanged("print(1)\n", to: folder + "/main.swift")
+    try Files.writeIfChanged("@main struct App { static func main() {} }\n", to: folder + "/App.swift")
+    try Files.writeIfChanged("""
+    // !$*UTF8*$!
+    { archiveVersion = 1; objectVersion = 50; rootObject = P; objects = {
+      P = { isa = PBXProject; buildConfigurationList = L; mainGroup = G; targets = (T, M, N); };
+      G = { isa = PBXGroup; sourceTree = "<group>"; children = (S, MS); };
+      S = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
+      MS = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+      T = { isa = PBXNativeTarget; name = App; productType = "com.apple.product-type.application"; buildConfigurationList = L; buildPhases = (B, R); dependencies = (DM, DN); };
+      B = { isa = PBXSourcesBuildPhase; files = (F); };
+      F = { isa = PBXBuildFile; fileRef = S; };
+      R = { isa = PBXShellScriptBuildPhase; name = Make; shellPath = /bin/sh; inputPaths = ("$(BUILD_DIR)/$(CONFIGURATION)/Maker"); outputPaths = ("$(DERIVED_FILE_DIR)/made.txt"); shellScript = "$SCRIPT_INPUT_FILE_0 > $SCRIPT_OUTPUT_FILE_0"; };
+      DM = { isa = PBXTargetDependency; target = M; };
+      DN = { isa = PBXTargetDependency; target = N; };
+      M = { isa = PBXNativeTarget; name = Maker; productType = "com.apple.product-type.tool"; buildConfigurationList = ML; buildPhases = (MB); };
+      N = { isa = PBXNativeTarget; name = Checker; productType = "com.apple.product-type.tool"; buildConfigurationList = ML; buildPhases = (MB); };
+      MB = { isa = PBXSourcesBuildPhase; files = (MF); };
+      MF = { isa = PBXBuildFile; fileRef = MS; };
+      L = { isa = XCConfigurationList; buildConfigurations = (C); defaultConfigurationName = Debug; };
+      C = { isa = XCBuildConfiguration; name = Debug; buildSettings = { SDKROOT = iphoneos; PRODUCT_NAME = "$(TARGET_NAME)"; }; };
+      ML = { isa = XCConfigurationList; buildConfigurations = (MC); defaultConfigurationName = Debug; };
+      MC = { isa = XCBuildConfiguration; name = Debug; buildSettings = { SDKROOT = macosx; SUPPORTED_PLATFORMS = macosx; PRODUCT_NAME = "$(TARGET_NAME)"; }; };
+    }; }
+    """, to: folder + "/App.xcodeproj/project.pbxproj")
+    let result = try runProcess([Bundle.main.bundlePath + "/simbuild", "build", folder, "--target", "App", "-o", folder + "/out"])
+    #expect(result.status == 0, "\(result.output) \(result.errors)")
+    #expect(FileManager.default.fileExists(atPath: folder + "/out/Products/Debug/Maker") && !FileManager.default.fileExists(atPath: folder + "/out/Products/Debug/Checker"))
+    #expect(Files.allFiles(folder + "/out").first { $0.hasSuffix("/made.txt") }.flatMap(readText) == "1\n")
+}

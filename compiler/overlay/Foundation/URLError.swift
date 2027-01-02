@@ -151,6 +151,8 @@ extension URLError {
   public static var downloadDecodingFailedToComplete: Code { .downloadDecodingFailedToComplete }
 }
 
+/// The C constant of AppleNames.h, which Swift doesn't find by itself
+public let NSURLErrorBackgroundTaskCancelledReasonKey = "NSURLErrorBackgroundTaskCancelledReasonKey"
 extension URLError {
   public enum NetworkUnavailableReason: Int, Sendable { case cellular, expensive, constrained }
   /// The simulator's network has no limits, so no request fails for this reason.

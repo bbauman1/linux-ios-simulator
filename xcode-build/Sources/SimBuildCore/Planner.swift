@@ -173,6 +173,9 @@ public final class Planner {
     private func dependencies(of key: Key) -> [Key] {
         (graph.targets[key.id]?.dependencies ?? []).compactMap { dependency in
             guard let target = graph.targets[dependency.id], target.kind != .unsupported else { return nil }
+            // Only what a script runs has to be made for the Mac.
+            if target.kind == .commandLineTool, target.package == nil, target.settings.string("EFFECTIVE_PLATFORM_NAME").isEmpty,
+               !graph.targets[key.id]!.scripts.contains(where: { ([$0.script] + $0.inputs).contains { $0.contains(target.settings.string("PRODUCT_NAME")) } }) { return nil }
             return Key(id: dependency.id, host: key.host || target.kind == .macro || dependency.host)
         }
     }
