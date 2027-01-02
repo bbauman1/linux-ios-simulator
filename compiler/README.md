@@ -3,10 +3,10 @@
 Goal: Swift code can use `@objc`, `#selector`, and subclass Objective-C classes on Linux, against `libobjc2`.
 
 Base (fetched, not vendored):
-- OpenSwiftProject/swift `feature/gnu_objc_6.3` at `38cb233d6848882a1764134360cd22ae350cf0e3` (Apache-2.0 with runtime exception)
+- Swift 6.4.4 at `92e53ed5986fdf5c873876b5fb2ea6e0e4143eda` (Apache-2.0 with runtime exception). `patches/0001` holds our changes, and those of OpenSwiftProject/swift `feature/gnu_objc_6.3` carried over
 - gnustep/libobjc2 v2.3 (MIT), GNUstep Base 1.31.1 (LGPL)
 - Sources and runtime are set up with `clone-sources.sh` and `build-gnustep-baseline.sh` from OpenSwiftProject/toolchain-docker
-- Bootstrap compiler: `/usr` copied out of the `swift:6.3.3-noble` Docker image to `/opt/openswift-bootstrap/usr`
+- Bootstrap compiler: `/usr` copied out of the `swift:6.4.4-noble` Docker image (`scripts/fetch-swift.py`)
 
 `build-swift-x86_64.sh` builds the compiler, standard library and libdispatch for x86_64. Its paths are for the current cloud machine.
 
@@ -59,7 +59,7 @@ Known gaps:
   goes into the same prefix as GNUstep.
   `patches/gnustep-base-home-and-run-loop.patch`: GNUstep Base with those objects' classes, secure coding, protocols that are `NSObject`s, JSON written as Apple writes it, `Module.Class` names for Swift classes, Apple's function names in expressions, an app's home folder taken from `HOME`, and timers in the common run loop
   modes. Configure GNUstep Base with libcurl, or `URLSession` is missing.
-- `overlay/build-essentials.sh SOURCES OUT`: swift-foundation (release/6.3 at `d72ae913dc24`, with `patches/swift-foundation.patch` and `../frameworks/patches/swift-foundation-locale.patch`). Slow, needed once, runs before `build.sh`.
+- `overlay/build-essentials.sh SOURCES OUT`: swift-foundation (Swift 6.4.4's, at `3b2296d9ed86`, with `patches/swift-foundation.patch` and `../frameworks/patches/swift-foundation-locale.patch`). Slow, needed once, runs before `build.sh`.
 - `overlay/build.sh OUT`: the Swift modules ObjectiveC, Dispatch, CoreFoundation, Foundation, os and Darwin over GNUstep. `overlay/build-uikit.sh OUT` adds CoreGraphics and UIKit,
   and `overlay/build-coredata.sh OUT` adds Core Data.
   With `C_CORE_FOUNDATION=1`, both leave out the Swift names of Core Foundation's types (`CFData` and the like), for apps built with a Core Foundation in C, such as `../objc-frameworks`.

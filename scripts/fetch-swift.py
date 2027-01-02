@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Unpacks the Swift 6.4.4 toolchain for Ubuntu 24.04 into a folder. Another version there is replaced.
 
-usage: fetch-swift.py <folder> [6.3.3]   (the older one builds the compiler for Objective-C, which is based on it)
+usage: fetch-swift.py <folder> [6.3.3]   (the older one built the compiler for Objective-C up to compiler-4)
 
 It comes from the official `swift` image on Docker Hub, which holds swift.org's own build, because
 cloud machines can often reach Docker Hub but not download.swift.org. Docker itself is not needed.
