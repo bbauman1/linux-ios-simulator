@@ -323,6 +323,49 @@ typedef NS_ENUM(NSInteger, SIMBarPlace) { SIMBarPlaceEdge, SIMBarPlaceInner, SIM
 @property(nonatomic) CGFloat lead, trail;
 @property(nonatomic) BOOL grouped, hidesGlass, apart;
 @end
+// An app's own view in a navigation bar on glass: in the middle of at least 44 points, with 4 around it, and no taller than 36.
+// Next to icons and other such views it shares their glass, 8 points apart. Measured on iOS 27.2.
+@interface _UITAMICAdaptorView : UIView
+- (instancetype)initWithItem:(UIBarButtonItem *)item;
+@property(nonatomic) CGFloat lead, trail;  // as of a button
+@property(nonatomic) BOOL grouped;
+@property(nonatomic, readonly) BOOL simShares;
+- (void)simRefit;
+@end
+@implementation _UITAMICAdaptorView { UIView *_own; SIMGlassView *_glass; BOOL _shares; }
+- (instancetype)initWithItem:(UIBarButtonItem *)item {
+  if (!(self = [super initWithFrame:CGRectZero])) return nil;
+  _own = item.customView; _shares = item.sharesBackground && !item.hidesSharedBackground;
+  if (!item.hidesSharedBackground) { _glass = [[SIMGlassView alloc] initWithKind:SR_GLASS_REGULAR]; [self addSubview:_glass]; }
+  [self addSubview:_own];
+  return self;
+}
+- (BOOL)simShares { return _shares; }
+- (void)setGrouped:(BOOL)g { _grouped = g; _glass.hidden = g; }
+// A button next to another has 15 points at that side and 11 at the end of the glass; here they only say where others are.
+- (CGFloat)simBefore { return _grouped && _lead == 15 ? 4 : 0; }
+- (CGFloat)simAfter { return _grouped && _trail == 15 ? 4 : 0; }
+- (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(MAX(44, SIMCeilToPixel(_own.bounds.size.width + 8)) + self.simBefore + self.simAfter, 44); }
+// One with constraints follows what it holds, such as a label with a new text.
+- (void)simRefit {
+  if (_own.superview != self || _own.translatesAutoresizingMaskIntoConstraints) return;
+  const CGSize s = [_own systemLayoutSizeFittingSize:UILayoutFittingCompressedSize];
+  if (s.width <= 0 || s.height <= 0 || fabs(s.width - _own.bounds.size.width) + fabs(s.height - _own.bounds.size.height) < 0.01) return;
+  _own.bounds = (CGRect){CGPointZero, s};
+  [self.superview setNeedsLayout]; [self setNeedsLayout];
+}
+- (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUITAMICAdaptorView]; }]; }
+- (void)simPlaceUITAMICAdaptorView {
+  [super layoutSubviews];
+  const CGFloat w = self.bounds.size.width, h = self.bounds.size.height, before = self.simBefore, room = w - before - self.simAfter;
+  _glass.frame = self.bounds;
+  const CGSize s = CGSizeMake(MIN(_own.bounds.size.width, MAX(0, room - 8)), MIN(_own.bounds.size.height, h - 8));
+  const CGRect f = CGRectMake(before + (room - s.width) / 2, (h - s.height) / 2, s.width, s.height);
+  if (!CGRectEqualToRect(f, _own.frame) && _own.superview == self) _own.frame = f;
+}
+- (UIView *)hitTest:(CGPoint)p withEvent:(UIEvent *)e { UIView *v = [super hitTest:p withEvent:e]; return v == self || v == _glass ? nil : v; }
+@end
+static BOOL IsAdaptor(UIView *v) { return [v isKindOfClass:[_UITAMICAdaptorView class]]; }
 // A fixed or flexible space on glass: ends the capsule of the buttons before it.
 @interface _UIBarButtonSpace : UIView
 @end
@@ -551,7 +594,7 @@ static const CGFloat kTitleArrow = 24;
 @end
 @implementation _UIBarBackground
 @end
-// Buttons next to each other that share one piece of glass, from left to right.
+// Buttons next to each other that share one piece of glass, from left to right. An app's own views have the same properties.
 static BOOL PadToolbar(void) { return SIMIsPad() && Glass(); }
 static NSArray<NSArray<_UIButtonBarButton *> *> *ButtonRuns(NSArray<UIView *> *views, CGFloat side) {
   NSMutableArray *runs = [NSMutableArray new], *run = [NSMutableArray new];
@@ -567,7 +610,7 @@ static NSArray<NSArray<_UIButtonBarButton *> *> *ButtonRuns(NSArray<UIView *> *v
     [run removeAllObjects];
   };
   for (UIView *v in views) {
-    if ([v isKindOfClass:[_UIButtonBarButton class]] && [(_UIButtonBarButton *)v simShares]) [run addObject:v];
+    if (([v isKindOfClass:[_UIButtonBarButton class]] || IsAdaptor(v)) && [(_UIButtonBarButton *)v simShares]) [run addObject:v];
     else end();
   }
   end();
@@ -628,7 +671,11 @@ static UIMenuElement *MenuElement(UIBarButtonItem *b);
   }
 }
 - (UIView *)hitTest:(CGPoint)p withEvent:(UIEvent *)e { UIView *v = [super hitTest:p withEvent:e]; return v == self || v == _largeClip ? nil : v; }
-- (void)simPartChanged:(UIView *)v { if (v == _titleView && !_placing) [self setNeedsLayout]; }
+- (void)simPartChanged:(UIView *)v {
+  if (_placing) return;
+  if (v == _titleView) [self setNeedsLayout];
+  else if (IsAdaptor(v)) [(_UITAMICAdaptorView *)v simRefit];
+}
 - (void)layoutSubviews { _placing = YES; [self simMirrored:^{ [self simPlaceUINavigationBarContentView]; }]; _placing = NO; }
 - (void)simPlaceUINavigationBarContentView {
   [super layoutSubviews];
@@ -650,7 +697,7 @@ static UIMenuElement *MenuElement(UIBarButtonItem *b);
     BOOL button = [v isKindOfClass:[_UIButtonBarButton class]];
     if (spaced && v == _lefts.firstObject && !button) l += 8;
     if (button) ((_UIButtonBarButton *)v).place = !spaced || v == _lefts.firstObject ? SIMBarPlaceEdge : SIMBarPlaceInner;
-    CGSize s = button ? [v sizeThatFits:CGSizeMake(w / 2, 44)] : v.bounds.size;
+    CGSize s = button || IsAdaptor(v) ? [v sizeThatFits:CGSizeMake(w / 2, 44)] : v.bounds.size;
     s.width = MIN(s.width, w / 2);
     if (spaced) s.height = MIN(s.height, h);
     v.frame = CGRectMake(l, Glass() ? 0 : (h - s.height) / 2, s.width, s.height);
@@ -661,7 +708,7 @@ static UIMenuElement *MenuElement(UIBarButtonItem *b);
     BOOL button = [v isKindOfClass:[_UIButtonBarButton class]];
     if (spaced && v == _rights.firstObject && !button) r += 8;
     if (button) ((_UIButtonBarButton *)v).place = !spaced || v == _rights.firstObject ? SIMBarPlaceEdge : SIMBarPlaceInner;
-    CGSize s = button ? [v sizeThatFits:CGSizeZero] : v.bounds.size;
+    CGSize s = button || IsAdaptor(v) ? [v sizeThatFits:CGSizeZero] : v.bounds.size;
     if (spaced) s.height = MIN(s.height, h);
     if (apart > 0) s.width = MAX(s.width, 47);
     const BOOL symbol = _symbolEnds && !Glass() && v == _rights.firstObject;  // it is further from the edge
@@ -696,7 +743,8 @@ static UIMenuElement *MenuElement(UIBarButtonItem *b);
   if (_titleRow > 0) { l = r = m; blocked = NO; }
   // iOS 27 lets a title that can't be centred come close to the buttons: 12 at its start, measured. The 8 at its end are a guess.
   if (spaced) { l += !_lefts.count ? 8 : [_lefts.firstObject isKindOfClass:[_UIButtonBarButton class]] && [(_UIButtonBarButton *)_lefts.firstObject simBack] ? 4 : 6; r += _rights.count ? 6 : 8; }
-  else if (blocked && !_leads && _lefts.count && _rights.count) r -= 4; else { l += 4; r += 4; }
+  else if (blocked && !_leads && _lefts.count && _rights.count) r -= 4;
+  else if (!Glass() || !_titleView || SIMIsPad()) { l += 4; r += 4; }  // an app's own title view reaches the gap beside the buttons
   t.width = MIN(t.width, MAX(0, w - l - r)); own = MIN(own, t.width);
   CGFloat x = MIN(MAX((w - t.width) / 2, l), w - r - t.width), k = UIScreen.mainScreen.scale;
   // iOS 27 moves a title that can't be centred to the leading side.
@@ -1013,7 +1061,7 @@ static void FitCustomView(UIView *v) {
   if (b.hidden || (b.simSpace == 1 && !Glass())) return nil;
   if (b.simSpace && Glass()) return [[_UIBarButtonSpace alloc] initWithFrame:CGRectMake(0, 0, b.simSpace == 2 ? b.width : 0, 1)];
   if (b.simSpace == 2) return [[UIView alloc] initWithFrame:CGRectMake(0, 0, b.width, 1)];
-  if (b.customView) { FitCustomView(b.customView); return b.customView; }
+  if (b.customView) { FitCustomView(b.customView); return Glass() ? [[_UITAMICAdaptorView alloc] initWithItem:b] : b.customView; }
   _UIButtonBarButton *v = [[_UIButtonBarButton alloc] initWithItem:b title:b.title image:Low() && b.landscapeImagePhone ? b.landscapeImagePhone : b.image back:NO];
   if (b.hidesSharedBackground) v.hidesGlass = NO;  // looks at the item
   return v;
@@ -1146,12 +1194,12 @@ static CGFloat WidthOf(NSArray<UIView *> *views) {
   CGFloat w = 0;
   BOOL joined = NO;
   for (UIView *v in views) {
-    BOOL button = [v isKindOfClass:[_UIButtonBarButton class]], shares = button && [(_UIButtonBarButton *)v grouped];
+    BOOL button = [v isKindOfClass:[_UIButtonBarButton class]], own = IsAdaptor(v), shares = (button || own) && [(_UIButtonBarButton *)v grouped];
     if (Glass() && w > 0 && !(joined && shares)) w += 12;
-    w += button ? [v sizeThatFits:CGSizeZero].width : v.bounds.size.width;
+    w += button || own ? [v sizeThatFits:CGSizeZero].width : v.bounds.size.width;
     joined = shares;
   }
-  for (UIView *v in views) if ([v isKindOfClass:[_UIButtonBarButton class]]) [(_UIButtonBarButton *)v setGrouped:NO];
+  for (UIView *v in views) if ([v isKindOfClass:[_UIButtonBarButton class]] || IsAdaptor(v)) [(_UIButtonBarButton *)v setGrouped:NO];
   return w;
 }
 // Measured on iOS 18.0 and 27.2. At the start, iOS 18 moves the buttons together and hides those under the tabs, and iOS 27 shows none.

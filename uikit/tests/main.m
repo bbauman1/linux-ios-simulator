@@ -4317,6 +4317,43 @@ static UIBarButtonItem *Own(CGFloat w, CGFloat h) {
   UIView *v = [[UIView alloc] initWithFrame:CGRectMake(0, 0, w, h)];
   return [[UIBarButtonItem alloc] initWithCustomView:v];
 }
+// On an iPhone 17 with iOS 27.2 they are on glass.
+static void TestOwnViewsOnGlass(void) {
+  UIViewController *vc = [UIViewController new];
+  vc.title = @"Title";
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:vc];
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 402, 874)];
+  w.rootViewController = n;
+  [w makeKeyAndVisible];
+  CGRect (^at)(UIBarButtonItem *) = ^(UIBarButtonItem *i) { [w layoutIfNeeded]; return [i.customView convertRect:i.customView.bounds toView:n.navigationBar]; };
+  BOOL (^is)(CGRect, CGFloat, CGFloat, CGFloat, CGFloat) = ^BOOL(CGRect r, CGFloat x, CGFloat y, CGFloat wide, CGFloat high) {
+    BOOL same = fabs(r.origin.x - x) < 0.5 && fabs(r.origin.y - y) < 0.5 && fabs(r.size.width - wide) < 0.5 && fabs(r.size.height - high) < 0.5;
+    if (!same) printf("%g %g %g %g, not %g %g %g %g\n", r.origin.x, r.origin.y, r.size.width, r.size.height, x, y, wide, high);
+    return same;
+  };
+  UIBarButtonItem *a = Own(30, 30), *b = Own(40, 30), *c = Own(30, 30), *d = Own(40, 30);
+  vc.navigationItem.leftBarButtonItems = @[ a ]; vc.navigationItem.rightBarButtonItems = @[ c ];
+  CHECK(is(at(a), 23, 7, 30, 30) && is(at(c), 349, 7, 30, 30));
+  vc.navigationItem.leftBarButtonItems = @[ a, b ]; vc.navigationItem.rightBarButtonItems = @[ c, d ];
+  CHECK(is(at(a), 23, 7, 30, 30) && is(at(b), 72, 7, 40, 30) && is(at(c), 349, 7, 30, 30) && is(at(d), 290, 7, 40, 30));
+  UIBarButtonItem *tall = Own(100, 60), *text = [[UIBarButtonItem alloc] initWithTitle:@"Edit" style:UIBarButtonItemStylePlain target:nil action:nil];
+  vc.navigationItem.leftBarButtonItems = @[ tall ]; vc.navigationItem.rightBarButtonItems = nil;
+  CHECK(is(at(tall), 20, 4, 100, 36));
+  vc.navigationItem.leftBarButtonItems = @[ text, a ];
+  CHECK(is(at(a), 97.33, 7, 30, 30));
+  // One with constraints can change its size while it is there.
+  UILabel *label = [UILabel new]; label.text = @"Ten"; label.translatesAutoresizingMaskIntoConstraints = NO;
+  vc.navigationItem.leftBarButtonItems = @[ [[UIBarButtonItem alloc] initWithCustomView:label] ];
+  [w layoutIfNeeded];
+  label.text = @"Ten thousand";
+  [w layoutIfNeeded];
+  CHECK(fabs(label.bounds.size.width - label.intrinsicContentSize.width) < 0.5 && fabs(label.superview.bounds.size.width - label.bounds.size.width - 8) < 0.5, "%g", label.bounds.size.width);
+  vc.navigationItem.leftBarButtonItems = @[ a ];
+  vc.navigationItem.titleView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 400, 60)];
+  [w layoutIfNeeded];
+  CHECK(is([vc.navigationItem.titleView convertRect:vc.navigationItem.titleView.bounds toView:n.navigationBar], 72, -8, 314, 60));
+  w.hidden = YES;
+}
 static void TestOwnViewsInBars(void) {
   if (SIMSystemVersion() != 18) return;
   UIViewController *vc = [UIViewController new];
@@ -12388,6 +12425,7 @@ int main(int argc, char **argv) {
     TestDrawnUnseen(); TestBundles(dir); TestPlainColumns();
     TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestMovingAnimatedLayers(); TestStackInBar(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
+    if (SIMSystemVersion() > 26) TestOwnViewsOnGlass();
     TestPinnedHeader(); TestNewSearch(dir); TestLoneSearchBars(dir); TestNewEditMenu(dir); TestMenuDrop(); TestNewToolbar(dir); TestSubtitles(dir); TestBarImageInsets(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage();
     TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal(); TestAccessoryPages(); TestLinks();
     TestCalendar([dir stringByAppendingPathComponent:@"new"]);
