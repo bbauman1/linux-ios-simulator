@@ -22,42 +22,51 @@ extension Decimal: _FoundationValue, @retroactive _ObjectiveCBridgeable {
   public init?(_bridging source: NSDecimalNumber) { self = source.decimalValue }
 }
 
-// The C functions for Decimal. GNUstep's take its own NSDecimal, and round 15 to 0 instead of 20 in tens with .bankers.
-// Results have all digits that a Decimal keeps, and a loss of the last of them isn't reported.
-private func rounded(_ value: Decimal, _ scale: Int, _ mode: NSDecimalNumber.RoundingMode) -> Decimal {
-  guard value.isFinite, !value.isZero, scale > -200, scale < 200, -scale > value.exponent else { return value }
-  let extra = -scale - value.exponent, digits = "\(value.significand.magnitude)", padded = String(repeating: "0", count: max(0, extra + 1 - digits.count)) + digits
-  let kept = padded.dropLast(extra), cut = padded.suffix(extra), isExact = cut.allSatisfy { $0 == "0" }
-  let half = "5" + String(repeating: "0", count: extra - 1), isOdd = "13579".contains(kept.last!)
-  let goesAway = switch mode {
-  case .down: value.sign == .minus && !isExact
-  case .up: value.sign == .plus && !isExact
-  case .bankers: String(cut) == half ? isOdd : String(cut) > half
-  default: String(cut) >= half
-  }
-  let whole = Decimal(string: String(kept))! + (goesAway ? 1 : 0)
-  return whole.isZero ? 0 : Decimal(sign: value.sign, exponent: -scale, significand: whole)
+// The functions of NSDecimal for Swift's Decimal. Sums, products and quotients are always rounded as Decimal's operators do it.
+private func finish(_ result: UnsafeMutablePointer<Decimal>, _ value: Decimal) -> NSDecimalNumber.CalculationError {
+  result.pointee = value
+  return value.isNaN ? .overflow : .noError
 }
-private func store(_ result: UnsafeMutablePointer<Decimal>, _ value: Decimal) -> NSDecimalNumber.CalculationError {
-  result.pointee = value; return value.isNaN ? .overflow : .noError
+@discardableResult public func NSDecimalAdd(_ result: UnsafeMutablePointer<Decimal>, _ a: UnsafePointer<Decimal>, _ b: UnsafePointer<Decimal>, _ mode: NSDecimalNumber.RoundingMode) -> NSDecimalNumber.CalculationError { finish(result, a.pointee + b.pointee) }
+@discardableResult public func NSDecimalSubtract(_ result: UnsafeMutablePointer<Decimal>, _ a: UnsafePointer<Decimal>, _ b: UnsafePointer<Decimal>, _ mode: NSDecimalNumber.RoundingMode) -> NSDecimalNumber.CalculationError { finish(result, a.pointee - b.pointee) }
+@discardableResult public func NSDecimalMultiply(_ result: UnsafeMutablePointer<Decimal>, _ a: UnsafePointer<Decimal>, _ b: UnsafePointer<Decimal>, _ mode: NSDecimalNumber.RoundingMode) -> NSDecimalNumber.CalculationError { finish(result, a.pointee * b.pointee) }
+@discardableResult public func NSDecimalDivide(_ result: UnsafeMutablePointer<Decimal>, _ a: UnsafePointer<Decimal>, _ b: UnsafePointer<Decimal>, _ mode: NSDecimalNumber.RoundingMode) -> NSDecimalNumber.CalculationError {
+  guard !b.pointee.isZero else { result.pointee = .nan; return .divideByZero }
+  return finish(result, a.pointee / b.pointee)
 }
-public func NSDecimalRound(_ result: UnsafeMutablePointer<Decimal>, _ number: UnsafePointer<Decimal>, _ scale: Int, _ roundingMode: NSDecimalNumber.RoundingMode) { result.pointee = rounded(number.pointee, scale, roundingMode) }
-@discardableResult public func NSDecimalAdd(_ result: UnsafeMutablePointer<Decimal>, _ left: UnsafePointer<Decimal>, _ right: UnsafePointer<Decimal>, _ roundingMode: NSDecimalNumber.RoundingMode) -> NSDecimalNumber.CalculationError { store(result, left.pointee + right.pointee) }
-@discardableResult public func NSDecimalSubtract(_ result: UnsafeMutablePointer<Decimal>, _ left: UnsafePointer<Decimal>, _ right: UnsafePointer<Decimal>, _ roundingMode: NSDecimalNumber.RoundingMode) -> NSDecimalNumber.CalculationError { store(result, left.pointee - right.pointee) }
-@discardableResult public func NSDecimalMultiply(_ result: UnsafeMutablePointer<Decimal>, _ left: UnsafePointer<Decimal>, _ right: UnsafePointer<Decimal>, _ roundingMode: NSDecimalNumber.RoundingMode) -> NSDecimalNumber.CalculationError { store(result, left.pointee * right.pointee) }
-@discardableResult public func NSDecimalDivide(_ result: UnsafeMutablePointer<Decimal>, _ left: UnsafePointer<Decimal>, _ right: UnsafePointer<Decimal>, _ roundingMode: NSDecimalNumber.RoundingMode) -> NSDecimalNumber.CalculationError {
-  guard !right.pointee.isZero else { result.pointee = .nan; return .divideByZero }
-  return store(result, left.pointee / right.pointee)
+@discardableResult public func NSDecimalPower(_ result: UnsafeMutablePointer<Decimal>, _ number: UnsafePointer<Decimal>, _ power: Int, _ mode: NSDecimalNumber.RoundingMode) -> NSDecimalNumber.CalculationError {
+  var value = Decimal(1)
+  for _ in 0..<max(power, 0) where !value.isNaN { value *= number.pointee }
+  return finish(result, value)
 }
-@discardableResult public func NSDecimalPower(_ result: UnsafeMutablePointer<Decimal>, _ number: UnsafePointer<Decimal>, _ power: Int, _ roundingMode: NSDecimalNumber.RoundingMode) -> NSDecimalNumber.CalculationError { store(result, pow(number.pointee, power)) }
-@discardableResult public func NSDecimalMultiplyByPowerOf10(_ result: UnsafeMutablePointer<Decimal>, _ number: UnsafePointer<Decimal>, _ power: Int16, _ roundingMode: NSDecimalNumber.RoundingMode) -> NSDecimalNumber.CalculationError {
-  store(result, number.pointee * Decimal(sign: .plus, exponent: Int(power), significand: 1))
+@discardableResult public func NSDecimalMultiplyByPowerOf10(_ result: UnsafeMutablePointer<Decimal>, _ number: UnsafePointer<Decimal>, _ power: Int16, _ mode: NSDecimalNumber.RoundingMode) -> NSDecimalNumber.CalculationError {
+  finish(result, number.pointee * Decimal(sign: .plus, exponent: Int(power), significand: 1))
 }
-public func NSDecimalCompare(_ left: UnsafePointer<Decimal>, _ right: UnsafePointer<Decimal>) -> ComparisonResult { left.pointee < right.pointee ? .orderedAscending : left.pointee > right.pointee ? .orderedDescending : .orderedSame }
-public func NSDecimalCopy(_ destination: UnsafeMutablePointer<Decimal>, _ source: UnsafePointer<Decimal>) { destination.pointee = source.pointee }
+public func NSDecimalCompare(_ a: UnsafePointer<Decimal>, _ b: UnsafePointer<Decimal>) -> ComparisonResult {
+  a.pointee < b.pointee ? .orderedAscending : a.pointee == b.pointee ? .orderedSame : .orderedDescending
+}
+public func NSDecimalCopy(_ to: UnsafeMutablePointer<Decimal>, _ from: UnsafePointer<Decimal>) { to.pointee = from.pointee }
 public func NSDecimalCompact(_ number: UnsafeMutablePointer<Decimal>) {}
-public func NSDecimalIsNotANumber(_ number: UnsafePointer<Decimal>) -> Bool { number.pointee.isNaN }
 public func NSDecimalString(_ number: UnsafePointer<Decimal>, _ locale: Any?) -> String {
-  let point = (locale as? Locale)?.decimalSeparator ?? (locale as? NSLocale)?.object(forKey: .decimalSeparator) as? String ?? "."
-  return number.pointee.isNaN ? "NaN" : "\(number.pointee)".replacingOccurrences(of: ".", with: point)
+  let value = NSDecimalNumber(decimal: number.pointee)
+  return locale.map { value.description(withLocale: $0) } ?? value.description
+}
+/// Works on the digits: `scale` of them stay behind the point, and a negative one rounds to tens or hundreds.
+public func NSDecimalRound(_ result: UnsafeMutablePointer<Decimal>, _ number: UnsafePointer<Decimal>, _ scale: Int, _ mode: NSDecimalNumber.RoundingMode) {
+  let value = number.pointee
+  result.pointee = value
+  guard value.isFinite, -value.exponent > scale else { return }
+  let unit = Decimal(sign: .plus, exponent: scale == .max ? 0 : -scale, significand: 1), isNegative = value < 0
+  let digits = Array("\(abs(value.significand))".utf8), cut = -value.exponent - scale  // digits that go
+  let kept = cut >= digits.count ? Decimal(0) : Decimal(string: String(decoding: digits.dropLast(cut), as: UTF8.self)) ?? 0
+  let first = cut > digits.count ? 0 : Int(digits[digits.count - cut]) - 48, rest = digits.suffix(max(cut - 1, 0)).contains { $0 != 48 }
+  let isOdd = cut < digits.count && (digits[digits.count - cut - 1] - 48) % 2 == 1
+  let more: Bool = switch mode {
+  case .up: !isNegative && (first > 0 || rest)
+  case .down: isNegative && (first > 0 || rest)
+  case .bankers: first > 5 || first == 5 && (rest || isOdd)
+  default: first >= 5
+  }
+  let whole = (more ? kept + 1 : kept) * unit
+  result.pointee = isNegative ? -whole : whole
 }
