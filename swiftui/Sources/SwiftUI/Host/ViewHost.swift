@@ -27,6 +27,8 @@ import Foundation
     /// The kinds of nodes that have read an `@Observable` model.
     var readsModels: Set<ObjectIdentifier> = []
     private var knownAsOurs: [ObjectIdentifier: Bool] = [:]
+    /// Whether a type hasn't been asked about yet.
+    func isNew(_ type: any View.Type) -> Bool { knownAsOurs[ObjectIdentifier(type)] == nil }
     /// Whether a view belongs to SwiftUI itself.
     func isOurs(_ type: any View.Type) -> Bool {
         if let known = knownAsOurs[ObjectIdentifier(type)] { return known }

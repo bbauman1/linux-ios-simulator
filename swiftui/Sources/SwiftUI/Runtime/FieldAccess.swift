@@ -54,9 +54,12 @@ enum FieldAccess {
     }
     /// How values of a type are compared.
     static func comparing(_ type: Any.Type) -> Comparing {
-        cache.lock.lock()
-        defer { cache.lock.unlock() }
-        if let known = cache.comparing[ObjectIdentifier(type)] { return known }
+        if let known = cache.lock.withLock({ cache.comparing[ObjectIdentifier(type)] }) { return known }
+        let found = readComparing(type)
+        cache.lock.withLock { cache.comparing[ObjectIdentifier(type)] = found }
+        return found
+    }
+    static func readComparing(_ type: Any.Type) -> Comparing {
         let hasOwnType = ![0x200, 0x201, 0x202, 0x301, 0x302].contains(runtimeMetadataKind(type))
         let asItself = hasOwnType ? nil : Conformances.type(type, as: (any ViewValueComparable).self) { $0 as? any ViewValueComparable.Type }
         let asEquatable = hasOwnType || asItself != nil ? nil : Conformances.type(type, as: (any Equatable).self) { $0 as? any Equatable.Type }
@@ -67,16 +70,18 @@ enum FieldAccess {
             let name = _typeName(type)
             found.isSystemValue = ["Swift.", "SwiftUI.", "Foundation.", "FoundationEssentials."].contains(where: name.hasPrefix) && !name.contains("<")
         }
-        cache.comparing[ObjectIdentifier(type)] = found
         return found
     }
     static func isStruct(_ type: Any.Type) -> Bool { runtimeMetadataKind(type) == 0x200 }
 
     /// The stored properties of a struct type or the parts of a tuple. Empty for every other kind of type.
     static func fields(of type: Any.Type) -> [StoredField] {
-        cache.lock.lock()
-        defer { cache.lock.unlock() }
-        if let known = cache.fields[ObjectIdentifier(type)] { return known }
+        if let known = cache.lock.withLock({ cache.fields[ObjectIdentifier(type)] }) { return known }
+        let fields = readFields(of: type)
+        cache.lock.withLock { cache.fields[ObjectIdentifier(type)] = fields }
+        return fields
+    }
+    static func readFields(of type: Any.Type) -> [StoredField] {
         var result: [StoredField] = []
         if isStruct(type) || runtimeMetadataKind(type) == 0x301 {
             for index in 0..<runtimeFieldCount(type) {
@@ -86,7 +91,6 @@ enum FieldAccess {
                 result.append(StoredField(type: fieldType, offset: runtimeFieldOffset(type, index: index)))
             }
         }
-        cache.fields[ObjectIdentifier(type)] = result
         return result
     }
 }
