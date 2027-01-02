@@ -214,9 +214,6 @@ extension AVAssetReaderOutput { public protocol SupportedPayload {
 } }
 open class AVAssetReaderSampleReferenceOutput: AVAssetReaderOutput, @unchecked Sendable {
 }
-open class AVAssetReaderOutputMetadataAdaptor: NSObject, @unchecked Sendable {
-  open func nextTimedMetadataGroup() -> AVTimedMetadataGroup? { _idle(); return nil }
-}
 open class AVOutputSettingsAssistant: NSObject, @unchecked Sendable {
   private var _outputFileType: AVFileType?; open var outputFileType: AVFileType { get { _outputFileType ?? _missing() } set { _outputFileType = newValue } }
   open var audioSettings: [String : Any]? = nil
@@ -321,9 +318,6 @@ open class AVAssetWriterInputTaggedPixelBufferGroupAdaptor: NSObject, @unchecked
   open var sourcePixelBufferAttributes: [String : any Sendable]? = nil
   open var pixelBufferPool: CVPixelBufferPool? = nil
   open func appendTaggedBuffers(_ a: [CMTaggedBuffer], withPresentationTime: CMTime) -> Bool { _idle(); return false }
-}
-open class AVAssetWriterInputMetadataAdaptor: NSObject, @unchecked Sendable {
-  open func append(_ a: AVTimedMetadataGroup) -> Bool { _idle(); return false }
 }
 open class AVAssetWriterInputGroup: AVMediaSelectionGroup, @unchecked Sendable {
   open var inputs: [AVAssetWriterInput] = []

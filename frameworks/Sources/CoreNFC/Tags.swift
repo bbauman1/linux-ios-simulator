@@ -269,3 +269,7 @@ open class NFCTagReaderSession: NFCReaderSession, @unchecked Sendable {
   open func restartPolling() { connected = nil; connectedTag = nil; if isReady { look() } }
   open func restartPolling(configuration: Configuration) { looksForStickers = configuration.pollingOption.contains(.iso14443); restartPolling() }
 }
+extension NSUserActivity {
+  /// What the tag said that opened the app, or a message without records. Nothing here opens apps with a tag, so it is the second.
+  public var ndefMessagePayload: NFCNDEFMessage { NFCNDEFMessage(records: []) }
+}

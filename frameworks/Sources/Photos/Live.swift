@@ -84,8 +84,15 @@ open class PHLivePhotoEditingContext: NSObject, @unchecked Sendable {
   open var frameProcessor: PHLivePhotoFrameProcessingBlock?
   /// From 0 to 1
   open var audioVolume: Float = 1
-  /// The middle of the film, where cameras put the picture. The film's own mark isn't read.
-  open var photoTime: CMTime { CMTime(value: duration.value / 2, timescale: duration.timescale) }
+  /// Where the film has its mark for the picture, or else the middle of it
+  public private(set) lazy var photoTime: CMTime = {
+    if let track = film.tracks(withMediaType: .metadata).first, let reader = try? AVAssetReader(asset: film) {
+      let output = AVAssetReaderTrackOutput(track: track, outputSettings: nil), notes = AVAssetReaderOutputMetadataAdaptor(assetReaderTrackOutput: output)
+      reader.add(output)
+      if reader.startReading() { while let group = notes.nextTimedMetadataGroup() { if group.items.contains(where: { $0.identifier?.rawValue == "mdta/com.apple.quicktime.still-image-time" }) { return group.timeRange.start } } }
+    }
+    return CMTime(value: duration.value / 2, timescale: duration.timescale)
+  }()
 
   public init?(livePhotoEditingInput: PHContentEditingInput) {
     let asset = livePhotoEditingInput.asset.asset

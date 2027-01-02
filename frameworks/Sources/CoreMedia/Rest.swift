@@ -741,10 +741,6 @@ nonisolated(unsafe) public let kCMFormatDescriptionHeroEye_Left: CFString = "kCM
 nonisolated(unsafe) public let kCMFormatDescriptionHeroEye_Right: CFString = "kCMFormatDescriptionHeroEye_Right"
 // let kCMClosedCaptionFormatType_CEA608: CMClosedCaptionFormatType
 // let kCMClosedCaptionFormatType_CEA708: CMClosedCaptionFormatType
-// let kCMMetadataFormatType_ICY: CMMetadataFormatType
-// let kCMMetadataFormatType_ID3: CMMetadataFormatType
-// let kCMMetadataFormatType_Boxed: CMMetadataFormatType
-// let kCMMetadataFormatType_EMSG: CMMetadataFormatType
 // let kCMSubtitleFormatType_3GText: CMSubtitleFormatType
 // let kCMSubtitleFormatType_WebVTT: CMSubtitleFormatType
 // let kCMTimeCodeFormatType_TimeCode32: CMTimeCodeFormatType
