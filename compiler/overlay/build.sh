@@ -18,6 +18,8 @@ sed -i "/header \"Foundation\/Foundation.h\"/{n;r /dev/stdin
 "$here/flags.sh" "$out" > "$out/flags"
 rm -rf "$out/essentials"/Dispatch.swift* # where older versions of build-essentials.sh put it
 cp "$here"/Dispatch/{module.modulemap,Dispatch.apinotes} "$out/include/dispatch/"
+# A source that is only known by its protocol (`any DispatchSourceTimer`) may go to other threads too, as on Apple's systems.
+sed -i 's/^\(\t*\)@protocol OS_OBJECT_CLASS(name)/\1__attribute__((swift_attr("@Sendable"))) @protocol OS_OBJECT_CLASS(name)/' "$out/include/os/object.h"
 mapfile -t F < <(grep -v '^-lswift' "$out/flags") # the first two modules come before those libraries
 build() { # module sources...
   local m=$1; shift

@@ -65,3 +65,5 @@ final class Box: NSObject, @unchecked Sendable {
     print(failures, "failures"); exit(failures == 0 ? 0 : 1)
   }
 }
+// A source known only by its protocol may go to other threads.
+func elsewhere(_ timer: any DispatchSourceTimer) -> some Sendable { timer }
