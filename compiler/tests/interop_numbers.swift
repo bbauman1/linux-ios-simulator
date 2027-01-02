@@ -36,6 +36,12 @@ let method = class_getInstanceMethod(Lower.self, #selector(Upper.n))!
 _ = [Upper().n(), Lower().n()]; same(class_addMethod(Lower.self, #selector(Upper.n), method_getImplementation(method), method_getTypeEncoding(method)), true, "a method of its own")
 method_setImplementation(class_getInstanceMethod(Lower.self, #selector(Upper.n))!, imp_implementationWithBlock({ _ in 11 } as @convention(block) (AnyObject) -> Int))
 same([Upper().n(), Lower().n()], [1, 11], "the parent keeps its own")
+// Sets written as lists, also those that change
+let some: NSMutableSet = [1, 2], row: NSMutableOrderedSet = [1], plain: NSSet = ["a", "b", "a"], ordered: NSOrderedSet = [3, 1, 3]; some.add(3); row.add(2)
+same([some.count, row.count, plain.count, ordered.count], [3, 2, 2, 2], "sets from lists"); same([some.contains(3), some.contains(1)], [true, true], "and what is in them")
+// Predicates with ones' complement, and the script of a language
+same([NSPredicate(format: "~age == -8"), NSPredicate(format: "~(age & 3) + 1 == -3")].map { $0.evaluate(with: ["age": 7]) }, [true, true], "ones' complement")
+same(["zh-Hant_HK", "zh_Hant_HK", "de-CH", "sr-Latn_RS"].map { NSLocale(localeIdentifier: $0).languageIdentifier }, ["zh-Hant", "zh-Hant", "de", "sr-Latn"], "languages with their script")
 // Sizes of files and memory, as stock Swift writes them
 func sizes(_ style: ByteCountFormatter.CountStyle, _ all: [Int64]) -> [String] { all.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: style) } }
 same(sizes(.file, [0, 1, 999, 1500, 2500, 999_999, 2_500_000, 3_440_000, 1_234_567_890, -2_500_000]), ["Zero KB", "1 byte", "999 bytes", "2 KB", "2 KB", "1,000 KB", "2.5 MB", "3.4 MB", "1.23 GB", "-2.5 MB"], "sizes of files")
