@@ -63,6 +63,10 @@ public func _simMembers<T>(_ type: T.Type, _ names: [String], _ actions: [String
     if !sent.isEmpty { _classes.extend(c, sent) }
 }
 /// The class's `@objc init()`, which isn't an override in Swift when the parent has other initializers. Objective-C's `init` reaches it all the same.
+/// Runs the body of an override that Apple's classes allow in a class of the main actor. As there, nothing checks the thread.
+public func _simMain<T>(_ body: @MainActor () throws -> T) rethrows -> T {
+    try withoutActuallyEscaping(body) { try unsafeBitCast($0, to: (() throws -> T).self)() }
+}
 public func _simInit(_ type: AnyClass, _ make: @escaping @MainActor @Sendable () -> AnyObject) { _classes.inits[ObjectIdentifier(type)] = unsafeBitCast(make, to: (() -> AnyObject).self) }
 public struct _SIMArguments {
     var a: [Any?]

@@ -386,6 +386,17 @@ final class PrivateTypes: SyntaxVisitor {
     override func visit(_ n: ProtocolDeclSyntax) -> SyntaxVisitorContinueKind { add(n.modifiers, n.name) }
     override func visit(_ n: TypeAliasDeclSyntax) -> SyntaxVisitorContinueKind { add(n.modifiers, n.name) }
 }
+/// Classes of Apple's for any thread that apps inherit from, with the initializers that a subclass inherits
+struct Inherited { var labels: String, line: String, call: String, isRequired = false }
+let freeClasses: [String: [Inherited]] = {
+    let plain = Inherited(labels: "", line: "init()", call: "super.init()")
+    let coder = Inherited(labels: "coder", line: "init?(coder: NSCoder)", call: "super.init(coder: coder)", isRequired: true)
+    var all = ["CIFilter": [plain], "Operation": [plain], "ValueTransformer": [], "NSManagedObject": [], "URLProtocol": [], "CIImageProcessorKernel": []]
+    for name in ["", "Transform", "Text", "Scroll", "Tiled", "Gradient", "Replicator", "Shape", "Emitter"] {
+        all["CA\(name)Layer"] = [plain, Inherited(labels: "layer", line: "init(layer: Any)", call: "super.init(layer: layer)"), coder]
+    }
+    return all
+}()
 final class Rewriter: SyntaxVisitor {
     var edits: [(Range<Int>, String)] = []
     var path: [String] = []
@@ -516,6 +527,7 @@ final class Rewriter: SyntaxVisitor {
     }
     override func visit(_ n: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
         path.append(n.name.text)
+        freeOverrides(n)
         if var o = module[path.joined(separator: ".")]?.overrides, !o.isEmpty {
             // The two that UIKit asks for through a protocol, from an extension this time.
             let asked = Set(o.map(\.name)).intersection(["responds(to:)", "forwardingTarget(for:)"])
@@ -534,6 +546,61 @@ final class Rewriter: SyntaxVisitor {
         return .visitChildren
     }
     override func visitPost(_ n: ClassDeclSyntax) { path.removeLast() }
+    /// A class of the main actor may override what Apple's Objective-C classes declare for any thread, such as a filter's `outputImage`. Swift refuses
+    /// the same with a class written in Swift, as ours are. So these overrides belong to no actor, and their bodies run as the main actor's, unchecked as at Apple.
+    private func freeOverrides(_ n: ClassDeclSyntax) {
+        func has(_ m: DeclModifierListSyntax, _ name: String) -> Bool { m.contains { $0.name.text == name } }
+        func actor(_ a: AttributeListSyntax) -> Bool { a.contains { $0.trimmedDescription == "@MainActor" } }
+        let chain = [path.joined(separator: ".")] + ancestors(path.joined(separator: "."))
+        guard !has(n.modifiers, "nonisolated"), mainActor || actor(n.attributes), let root = module[chain.last!]?.parent, !root.isEmpty else { return }
+        let inits = freeClasses[String(root.split(separator: ".").last!)], own: Set = ["description", "debugDescription", "hash", "isEqual"]
+        func wrap(_ body: CodeBlockItemListSyntax, _ type: String, throwing: Bool = false) {
+            guard let first = body.first, let last = body.last else { return }
+            let start = range(first).lowerBound, end = range(last).upperBound
+            edits.append((start..<start, "\(throwing ? "try " : "")UIKit::_simMain { () \(throwing ? "throws " : "")-> \(type) in "))
+            edits.append((end..<end, " }")); uses = true
+        }
+        func free(_ m: DeclModifierListSyntax, _ keyword: TokenSyntax) { let at = m.first.map { range($0).lowerBound } ?? range(keyword).lowerBound; edits.append((at..<at, "nonisolated ")) }
+        var found: Set<String> = [], designated = false
+        func look(_ members: MemberBlockItemListSyntax) {
+            for m in members {
+                if let f = m.decl.as(FunctionDeclSyntax.self), isOverride(f.modifiers), inits != nil || own.contains(f.name.text), !has(f.modifiers, "nonisolated"), !actor(f.attributes),
+                   f.signature.effectSpecifiers?.asyncSpecifier == nil, let body = f.body {
+                    free(f.modifiers, f.funcKeyword)
+                    wrap(body.statements, f.signature.returnClause?.type.trimmedDescription ?? "Void", throwing: f.signature.effectSpecifiers?.throwsClause != nil)
+                } else if let v = m.decl.as(VariableDeclSyntax.self), isOverride(v.modifiers), !has(v.modifiers, "nonisolated"), !actor(v.attributes), let b = v.bindings.first,
+                          inits != nil || own.contains(b.pattern.trimmedDescription), let type = b.typeAnnotation?.type.trimmedDescription, let block = b.accessorBlock {
+                    free(v.modifiers, v.bindingSpecifier)
+                    switch block.accessors {
+                    case .getter(let body): wrap(body, type)
+                    case .accessors(let all): for a in all { if let body = a.body { wrap(body.statements, a.accessorSpecifier.text == "get" ? type : "Void", throwing: a.effectSpecifiers?.throwsClause != nil) } }
+                    }
+                } else if let i = m.decl.as(InitializerDeclSyntax.self), let inits {
+                    if !has(i.modifiers, "convenience") { designated = true }
+                    let name = i.signature.parameterClause.parameters.map(\.firstName.text).joined(separator: ":")
+                    guard inits.contains(where: { $0.labels == name }) else { continue }
+                    found.insert(name)
+                    guard !has(i.modifiers, "nonisolated"), let body = i.body?.statements else { continue }
+                    free(i.modifiers, i.initKeyword)
+                    // What follows the parent's initializer may use the whole object.
+                    if let at = body.firstIndex(where: { $0.trimmedDescription.contains("super.init(") || $0.trimmedDescription.contains("self.init(") }), body.index(after: at) != body.endIndex {
+                        let rest = CodeBlockItemListSyntax(body[body.index(after: at)...])
+                        if !rest.trimmedDescription.contains("return") { let start = range(body[body.index(after: at)]).lowerBound, end = range(body.last!).upperBound
+                            edits.append((start..<start, "UIKit::_simMain { () -> Void in ")); edits.append((end..<end, " }")); uses = true }
+                    }
+                } else if let block = m.decl.as(IfConfigDeclSyntax.self) {
+                    for c in block.clauses { if case .decls(let inner)? = c.elements { look(inner) } }
+                }
+            }
+        }
+        look(n.memberBlock.members)
+        // The initializers that the class inherits are the main actor's otherwise.
+        let access = has(n.modifiers, "public") || has(n.modifiers, "open") ? "public " : ""
+        let more = (inits ?? []).filter { !found.contains($0.labels) && !(designated && $0.isRequired) }.map {
+            "nonisolated \(access)\($0.isRequired ? "required" : "override") \($0.line) { \(designated ? "fatalError(\"\(path.last!) has no \($0.line)\")" : $0.call) }"
+        }
+        if !more.isEmpty { let at = range(n.memberBlock.leftBrace).upperBound; edits.append((at..<at, " " + more.joined(separator: "; ") + ";")) }
+    }
     /// The class may belong to the main actor, where UIKit asks from.
     private func answering(_ type: String, _ responds: Bool, _ forwards: Bool) -> String {
         "extension \(type): @preconcurrency UIKit::_SIMAnswering { public func _simResponds(_ s: UIKit.Selector) -> Bool { \(responds ? "responds(to: s)" : "_simOwn(s)") }; public func _simTarget(_ s: UIKit.Selector) -> Any? { \(forwards ? "forwardingTarget(for: s)" : "nil") } }\n"
@@ -1887,6 +1954,8 @@ var internalImports = false
 nonisolated(unsafe) var protocols: [String: [String: String]] = [:]
 /// For the compiler that knows Objective-C: only casts between UIFont and CTFont
 var onlyCasts = false
+/// Whether what names no actor belongs to the main one, as in new Xcode projects
+nonisolated(unsafe) var mainActor = false
 var arguments = CommandLine.arguments.dropFirst().makeIterator()
 while let a = arguments.next() {
     switch a {
@@ -1894,6 +1963,7 @@ while let a = arguments.next() {
     case "--module": moduleName = arguments.next()!
     case "--internal-imports": internalImports = true
     case "--only-casts": onlyCasts = true
+    case "--main-actor": mainActor = true
     case "--map": map = arguments.next()!
     case "--sources": files += try String(contentsOfFile: arguments.next()!, encoding: .utf8).split(separator: "\n").map(String.init)
     case "--selectors": framework = try JSONDecoder().decode([String: [String: String]].self, from: Data(contentsOf: URL(fileURLWithPath: arguments.next()!)))

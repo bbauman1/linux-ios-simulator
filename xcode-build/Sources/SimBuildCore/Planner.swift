@@ -971,7 +971,8 @@ public final class Planner {
                                             + (hasUIKit ? ["--has-uikit"] + (checksMembers ? ["--checks-members"] : []) : [])
                                             + (swiftLanguageMode(settings.string("SWIFT_VERSION")) == "6" ? [] : ["--is-lenient"])
                                             + (rewrites ? ["--module", target.moduleName, "--"] + toolchain.sourceRewriter
-                                                + (arguments.contains("InternalImportsByDefault") ? ["--internal-imports"] : []) : [])),
+                                                + (arguments.contains("InternalImportsByDefault") ? ["--internal-imports"] : [])
+                                                + (arguments.contains("-default-isolation") ? ["--main-actor"] : []) : [])),
                     inputs: sources + inputs.filter { $0.hasSuffix(".stamp") } + [list, outputMap, options.tool]
                         + (rewrites ? toolchain.sourceRewriter.filter { $0.hasPrefix("/") && Files.exists($0) } : []), outputs: [overlay])
                 arguments += ["-vfsoverlay", overlay]
