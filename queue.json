@@ -67,18 +67,6 @@
    "hurry": false
   },
   {
-   "pr": 1000382,
-   "branch": "viewer/early-insert",
-   "sha": "e7cbf773b50d172135aba6cffb98dc025d2976d6",
-   "title": "Lists take a first row that is inserted before they have loaded",
-   "body": "An app can add its first row and insert it in `viewDidLoad`, before the table ever asked for its rows. AIChatApp-iOS does this each time a chat opens. tapsim counted the new row as an old one and ended the app with \"Invalid update\". Such a table now just loads its rows. Updates that don't add up still raise the exception once a table has loaded.\n\nFound by tapping through the apps of the README with the public release. Collection views are unchanged, because iOS is known to raise the exception there.",
-   "since": 1798883373.2290049,
-   "hurry": false,
-   "ok": "e7cbf773b50d172135aba6cffb98dc025d2976d6",
-   "on": "3185b6fe5a7063e5a73d12b5a29d8a4ebd1f600e",
-   "pull": 782
-  },
-  {
    "pr": 1000384,
    "branch": "xcode-build/old-xibs",
    "sha": "5d9806636247759791fab9bb54067bde3d20ff25",
@@ -283,8 +271,6 @@
   }
  ],
  "landed": [
-  1000180,
-  1000185,
   1000186,
   1000187,
   1000172,
@@ -482,7 +468,9 @@
   1000381,
   1000374,
   1000385,
-  1000373
+  1000373,
+  1000373,
+  1000382
  ],
  "last": 1000392,
  "pulls": {
