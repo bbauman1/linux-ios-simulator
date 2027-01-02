@@ -255,6 +255,24 @@ static void Flatten(NSArray<UIMenuElement *> *from, NSMutableArray *to) {
   else SIMSendCommand((UICommand *)e, v.isFirstResponder ? v : UIApplication.sharedApplication.simFirstResponder ?: v);
 }
 
+static UIMenu *Inline(UIMenuIdentifier name, NSString *title, void (^does)(UIResponder *from)) {
+  UIAction *a = [UIAction actionWithTitle:title image:nil identifier:nil handler:^(UIAction *x) { does([x.sender isKindOfClass:[UIResponder class]] ? x.sender : UIApplication.sharedApplication.simFirstResponder); }];
+  return [UIMenu menuWithTitle:@"" image:nil identifier:name options:UIMenuOptionsDisplayInline children:@[ a ]];
+}
+static void Present(UIViewController *c, UIResponder *from) {
+  while (from && ![from isKindOfClass:[UIViewController class]]) from = from.nextResponder;
+  if ([from isKindOfClass:[UIViewController class]]) [(UIViewController *)from presentViewController:c animated:YES completion:nil];
+}
+// What the system adds for text, in its order. Translate and Search Web are left out. AutoFill has nothing to offer here.
+static void AddForText(UIView<UITextInput> *t, NSMutableArray *out) {
+  BOOL field = [t isKindOfClass:[UITextField class]], view = [t isKindOfClass:[UITextView class]];
+  if (!field && !view) return;
+  if (t.isFirstResponder && (field || ((UITextView *)t).isEditable)) [out addObject:Inline(UIMenuAutoFill, @"AutoFill", ^(UIResponder *from) {})];
+  NSString *chosen = t.isSecureTextEntry || !t.selectedTextRange || t.selectedTextRange.isEmpty ? nil : [t textInRange:t.selectedTextRange];
+  if (!chosen.length) return;
+  [out addObject:Inline(UIMenuLookup, @"Look Up", ^(UIResponder *from) { Present([[UIReferenceLibraryViewController alloc] initWithTerm:chosen], from); })];
+  [out addObject:Inline(UIMenuShare, @"Share…", ^(UIResponder *from) { Present([[UIActivityViewController alloc] initWithActivityItems:@[ chosen ] applicationActivities:nil], from); })];
+}
 + (NSArray<UIMenuElement *> *)standardActionsFor:(UIResponder *)r {
   NSArray *titles = @[ @"Cut", @"Copy", @"Paste", @"Select", @"Select All" ];
   // Written out, because a selector looked up by name lacks its types here, and == then says it is another one.
@@ -266,6 +284,7 @@ static void Flatten(NSArray<UIMenuElement *> *from, NSMutableArray *to) {
     if ([r targetForAction:s withSender:UIMenuController.sharedMenuController]) [edit addObject:[UICommand commandWithTitle:titles[i] image:nil action:s propertyList:nil]];
   }
   if (edit.count) [out addObject:[UIMenu menuWithTitle:@"" image:nil identifier:UIMenuStandardEdit options:UIMenuOptionsDisplayInline children:edit]];
+  if ([r conformsToProtocol:@protocol(UITextInput)]) AddForText((UIView<UITextInput> *)r, out);
   for (UIMenuItem *i in UIMenuController.sharedMenuController.menuItems)
     if ([r targetForAction:i.action withSender:UIMenuController.sharedMenuController]) [out addObject:[UICommand commandWithTitle:i.title image:nil action:i.action propertyList:nil]];
   return out;
