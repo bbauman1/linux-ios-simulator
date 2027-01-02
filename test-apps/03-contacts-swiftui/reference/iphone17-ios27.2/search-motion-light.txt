@@ -1,0 +1,4 @@
+# touch down, touch up (seconds), then the step as asked. Points on 402 x 874. Zero is 0.210 s after "Recording started".
+1.005 1.089 1.00 tap 200 138 # the search field
+2.506 2.590 2.50 tap 364 84 # the button that closes the search
+4.006 4.006 4.00 end
