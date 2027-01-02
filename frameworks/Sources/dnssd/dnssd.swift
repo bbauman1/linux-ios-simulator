@@ -12,12 +12,12 @@ public typealias DNSServiceProtocol = UInt32
 public typealias DNSServiceErrorType = Int32
 public typealias dnssd_sock_t = Int32
 
-public let kDNSServiceFlagsMoreComing: Int = 0x1, kDNSServiceFlagsAdd: Int = 0x2, kDNSServiceFlagsDefault: Int = 0x4, kDNSServiceFlagsNoAutoRename: Int = 0x8,
-  kDNSServiceFlagsShared: Int = 0x10, kDNSServiceFlagsUnique: Int = 0x20, kDNSServiceFlagsBrowseDomains: Int = 0x40, kDNSServiceFlagsRegistrationDomains: Int = 0x80,
-  kDNSServiceFlagsLongLivedQuery: Int = 0x100, kDNSServiceFlagsAllowRemoteQuery: Int = 0x200, kDNSServiceFlagsForceMulticast: Int = 0x400,
-  kDNSServiceFlagsReturnIntermediates: Int = 0x1000, kDNSServiceFlagsShareConnection: Int = 0x4000, kDNSServiceFlagsSuppressUnusable: Int = 0x8000,
-  kDNSServiceFlagsTimeout: Int = 0x10000, kDNSServiceFlagsIncludeP2P: Int = 0x20000, kDNSServiceFlagsWakeOnResolve: Int = 0x40000
-public let kDNSServiceProtocol_IPv4: Int = 1, kDNSServiceProtocol_IPv6: Int = 2, kDNSServiceProtocol_UDP: Int = 0x10, kDNSServiceProtocol_TCP: Int = 0x20
+public let kDNSServiceFlagsMoreComing: UInt32 = 0x1, kDNSServiceFlagsAdd: UInt32 = 0x2, kDNSServiceFlagsDefault: UInt32 = 0x4, kDNSServiceFlagsNoAutoRename: UInt32 = 0x8,
+  kDNSServiceFlagsShared: UInt32 = 0x10, kDNSServiceFlagsUnique: UInt32 = 0x20, kDNSServiceFlagsBrowseDomains: UInt32 = 0x40, kDNSServiceFlagsRegistrationDomains: UInt32 = 0x80,
+  kDNSServiceFlagsLongLivedQuery: UInt32 = 0x100, kDNSServiceFlagsAllowRemoteQuery: UInt32 = 0x200, kDNSServiceFlagsForceMulticast: UInt32 = 0x400,
+  kDNSServiceFlagsReturnIntermediates: UInt32 = 0x1000, kDNSServiceFlagsShareConnection: UInt32 = 0x4000, kDNSServiceFlagsSuppressUnusable: UInt32 = 0x8000,
+  kDNSServiceFlagsTimeout: UInt32 = 0x10000, kDNSServiceFlagsIncludeP2P: UInt32 = 0x20000, kDNSServiceFlagsWakeOnResolve: UInt32 = 0x40000
+public let kDNSServiceProtocol_IPv4: UInt32 = 1, kDNSServiceProtocol_IPv6: UInt32 = 2, kDNSServiceProtocol_UDP: UInt32 = 0x10, kDNSServiceProtocol_TCP: UInt32 = 0x20
 public let kDNSServiceInterfaceIndexAny: UInt32 = 0, kDNSServiceInterfaceIndexLocalOnly = UInt32.max, kDNSServiceInterfaceIndexUnicast = UInt32.max - 1, kDNSServiceInterfaceIndexP2P = UInt32.max - 2
 public let kDNSServiceMaxServiceName = 64, kDNSServiceMaxDomainName = 1009
 public let kDNSServiceErr_NoError: Int = 0, kDNSServiceErr_Unknown: Int = -65537, kDNSServiceErr_NoSuchName: Int = -65538, kDNSServiceErr_NoMemory: Int = -65539,
@@ -86,7 +86,7 @@ public func DNSServiceRegister(_ sdRef: UnsafeMutablePointer<DNSServiceRef?>!, _
   nonisolated(unsafe) let context = context, callBack = callBack
   return center.start(sdRef) { it, ref in
     it.own = service
-    if let callBack { center.tell(it) { callBack(ref, UInt32(kDNSServiceFlagsAdd), 0, service.name, service.type, service.domain, context) } }
+    if let callBack { center.tell(it) { callBack(ref, kDNSServiceFlagsAdd, 0, service.name, service.type, service.domain, context) } }
     for other in center.requests.values where other.wantsType == service.type { other.found?(service, true) }
   }
 }
@@ -98,7 +98,7 @@ public func DNSServiceBrowse(_ sdRef: UnsafeMutablePointer<DNSServiceRef?>!, _ f
     it.wantsType = dotted(type)
     it.found = { [weak it] service, there in
       guard let it, domain == nil || domain == service.domain else { return }
-      center.tell(it) { callBack(ref, there ? UInt32(kDNSServiceFlagsAdd) : 0, 1, 0, service.name, service.type, service.domain, context) }
+      center.tell(it) { callBack(ref, there ? kDNSServiceFlagsAdd : 0, 1, 0, service.name, service.type, service.domain, context) }
     }
     for other in center.requests.values { if let own = other.own, own.type == it.wantsType { it.found?(own, true) } }
   }
@@ -124,7 +124,7 @@ public func DNSServiceResolve(_ sdRef: UnsafeMutablePointer<DNSServiceRef?>!, _ 
 private func look(_ host: String, _ protocols: DNSServiceProtocol, _ body: @escaping @Sendable ([[UInt8]], Int32) -> Void) {
   DispatchQueue.global().async {
     var hints = addrinfo(), list: UnsafeMutablePointer<addrinfo>?; hints.ai_socktype = Int32(SOCK_STREAM.rawValue)
-    hints.ai_family = protocols & 3 == UInt32(kDNSServiceProtocol_IPv4) ? AF_INET : protocols & 3 == UInt32(kDNSServiceProtocol_IPv6) ? AF_INET6 : AF_UNSPEC
+    hints.ai_family = protocols & 3 == kDNSServiceProtocol_IPv4 ? AF_INET : protocols & 3 == kDNSServiceProtocol_IPv6 ? AF_INET6 : AF_UNSPEC
     let mine = host.lowercased() == hostName.lowercased(), code = getaddrinfo(mine ? "localhost" : host.hasSuffix(".") ? String(host.dropLast()) : host, nil, &hints, &list); defer { if let list { freeaddrinfo(list) } }
     var out: [[UInt8]] = [], next = list
     while let it = next { if let address = it.pointee.ai_addr { out.append(Array(UnsafeRawBufferPointer(start: address, count: Int(it.pointee.ai_addrlen)))) }; next = it.pointee.ai_next }
@@ -138,7 +138,7 @@ public func DNSServiceGetAddrInfo(_ sdRef: UnsafeMutablePointer<DNSServiceRef?>!
     look(host, `protocol`) { addresses, code in
       if addresses.isEmpty { Center.shared.tell(it) { callBack(ref, 0, 0, code == 0 ? DNSServiceErrorType(kDNSServiceErr_NoSuchRecord) : code, dotted(host), nil, 0, context) } }
       for (i, bytes) in addresses.enumerated() {
-        Center.shared.tell(it) { bytes.withUnsafeBytes { callBack(ref, UInt32(kDNSServiceFlagsAdd) | (i + 1 < addresses.count ? UInt32(kDNSServiceFlagsMoreComing) : 0), 0, 0, dotted(host), $0.baseAddress!.assumingMemoryBound(to: sockaddr.self), 60, context) } }
+        Center.shared.tell(it) { bytes.withUnsafeBytes { callBack(ref, kDNSServiceFlagsAdd | (i + 1 < addresses.count ? kDNSServiceFlagsMoreComing : 0), 0, 0, dotted(host), $0.baseAddress!.assumingMemoryBound(to: sockaddr.self), 60, context) } }
       }
     }
   }
@@ -151,7 +151,7 @@ public func DNSServiceQueryRecord(_ sdRef: UnsafeMutablePointer<DNSServiceRef?>!
       ask(host, Int32(rrclass), Int32(rrtype)) { records, code in
         if records.isEmpty { Center.shared.tell(it) { callBack(ref, 0, 0, code == 0 ? DNSServiceErrorType(kDNSServiceErr_NoSuchRecord) : code, dotted(host), rrtype, rrclass, 0, nil, 0, context) } }
         for (i, record) in records.enumerated() {
-          Center.shared.tell(it) { record.data.withUnsafeBytes { callBack(ref, UInt32(kDNSServiceFlagsAdd) | (i + 1 < records.count ? UInt32(kDNSServiceFlagsMoreComing) : 0), 0, 0, record.name, record.type, rrclass, UInt16($0.count), $0.baseAddress, record.life, context) } }
+          Center.shared.tell(it) { record.data.withUnsafeBytes { callBack(ref, kDNSServiceFlagsAdd | (i + 1 < records.count ? kDNSServiceFlagsMoreComing : 0), 0, 0, record.name, record.type, rrclass, UInt16($0.count), $0.baseAddress, record.life, context) } }
         }
       }
     }
@@ -162,7 +162,7 @@ public func DNSServiceQueryRecord(_ sdRef: UnsafeMutablePointer<DNSServiceRef?>!
       if addresses.isEmpty { Center.shared.tell(it) { callBack(ref, 0, 0, code == 0 ? DNSServiceErrorType(kDNSServiceErr_NoSuchRecord) : code, dotted(host), rrtype, rrclass, 0, nil, 0, context) } }
       for (i, bytes) in addresses.enumerated() {
         let data = four ? Array(bytes[4..<8]) : Array(bytes[8..<24])
-        Center.shared.tell(it) { data.withUnsafeBytes { callBack(ref, UInt32(kDNSServiceFlagsAdd) | (i + 1 < addresses.count ? UInt32(kDNSServiceFlagsMoreComing) : 0), 0, 0, dotted(host), rrtype, rrclass, UInt16($0.count), $0.baseAddress, 60, context) } }
+        Center.shared.tell(it) { data.withUnsafeBytes { callBack(ref, kDNSServiceFlagsAdd | (i + 1 < addresses.count ? kDNSServiceFlagsMoreComing : 0), 0, 0, dotted(host), rrtype, rrclass, UInt16($0.count), $0.baseAddress, 60, context) } }
       }
     }
   }

@@ -6,6 +6,12 @@
     { "args": ["-page", "identity"], "steps": [{"wait": 0.7}, {"tapLabel": "branch 0"}, {"wait": 0.5}, {"tapLabel": "inline 0"}, {"wait": 0.5}, {"tapLabel": "layout 0"}, {"wait": 0.5}, {"tapLabel": "stack 0"}, {"wait": 0.5}, {"tapLabel": "id 0"}, {"wait": 0.5}, {"tapLabel": "any 0"}, {"wait": 0.5}, {"tapLabel": "any-other 0"}, {"wait": 0.5}, {"tapLabel": "two 0"}, {"wait": 0.5}, {"tapLabel": "three 0"}, {"wait": 0.5}, {"tapLabel": "at 1 0"}, {"wait": 0.5}, {"tapLabel": "hidden 0"}, {"wait": 0.5}, {"shot": "identity-counted"}, {"tapLabel": "Other"}, {"wait": 0.5}, {"tapLabel": "Show"}, {"wait": 0.5}, {"shot": "identity-other"}, {"tapLabel": "Shuffle"}, {"wait": 0.5}, {"tapLabel": "Show"}, {"wait": 0.5}, {"shot": "identity-shuffled"}] },
     { "args": ["-page", "scaled"], "steps": [{"wait": 0.5}, {"shot": "scaled"}] },
     { "args": ["-page", "nested"], "steps": [{"wait": 0.5}, {"shot": "nested"}, {"tapLabel": "Third"}, {"wait": 0.5}, {"shot": "nested-third"}] },
-    { "args": ["-page", "wrapped"], "steps": [{"wait": 0.5}, {"shot": "wrapped"}] }
+    { "args": ["-page", "wrapped"], "steps": [{"wait": 0.5}, {"shot": "wrapped"}] },
+    { "args": ["-page", "grids"], "steps": [{"wait": 0.5}, {"tapLabel": "Show"}, {"wait": 0.5}, {"shot": "grids"}] },
+    { "args": ["-page", "grids-words"], "steps": [{"wait": 0.5}, {"tapLabel": "Show"}, {"wait": 0.5}, {"shot": "grids-words"}] },
+    { "args": ["-page", "grid-texts"], "steps": [{"wait": 0.5}, {"shot": "grid-texts"}] },
+    { "args": ["-page", "labels"], "steps": [{"wait": 0.7}, {"shot": "labels"}] },
+    { "args": ["-page", "list-widths"], "steps": [{"wait": 0.7}, {"shot": "list-widths"}] },
+    { "args": ["-page", "grid-spans"], "steps": [{"wait": 0.5}, {"shot": "grid-spans"}] }
   ]
 }

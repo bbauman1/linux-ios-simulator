@@ -8,8 +8,8 @@ import Glibc
 @_disfavoredOverload public func strdup(_ text: UnsafePointer<CChar>!) -> UnsafeMutablePointer<CChar>! { Glibc.strdup(text!) }
 @_disfavoredOverload public func atoi(_ text: UnsafePointer<CChar>!) -> Int32 { Glibc.atoi(text!) }
 @_disfavoredOverload public func strcmp(_ text: UnsafePointer<CChar>!, _ other: UnsafePointer<CChar>!) -> Int32 { Glibc.strcmp(text!, other!) }
-/// Names kept as bytes, such as the ones in a StaticString. C's own function takes them too, but the one above hides it.
-@_disfavoredOverload public func strcmp(_ text: UnsafePointer<UInt8>, _ other: UnsafePointer<UInt8>) -> Int32 { Glibc.strcmp(text, other) }
+/// Swift passes bytes for characters only to functions of C.
+@_disfavoredOverload public func strcmp(_ text: UnsafePointer<UInt8>!, _ other: UnsafePointer<UInt8>!) -> Int32 { Glibc.strcmp(text!, other!) }
 @_disfavoredOverload public func strlen(_ text: UnsafePointer<UInt8>) -> Int { Glibc.strlen(text) }
 @_disfavoredOverload public func access(_ path: UnsafePointer<CChar>!, _ mode: Int32) -> Int32 { Glibc.access(path!, mode) }
 @_disfavoredOverload @discardableResult public func unlink(_ path: UnsafePointer<CChar>!) -> Int32 { Glibc.unlink(path!) }

@@ -36,7 +36,7 @@ private let address: DNSServiceGetAddrInfoReply = { _, flags, _, code, _, addres
     same(TXTRecordGetItemAtIndex(UInt16(record.count), record, 3, 256, &key, &size, &value), DNSServiceErrorType(kDNSServiceErr_Invalid), "past the end")
     // Addresses, on a queue
     let done = DispatchSemaphore(value: 0); var lookup: DNSServiceRef?
-    same(DNSServiceGetAddrInfo(&lookup, 0, 0, UInt32(kDNSServiceProtocol_IPv4), "localhost", address, Unmanaged.passUnretained(done).toOpaque()), 0, "looking up a host")
+    same(DNSServiceGetAddrInfo(&lookup, 0, 0, kDNSServiceProtocol_IPv4, "localhost", address, Unmanaged.passUnretained(done).toOpaque()), 0, "looking up a host")
     same(DNSServiceSetDispatchQueue(lookup, .global()), 0, "with a queue"); check(done.wait(timeout: .now() + 5) == .success, "it answers"); same(log.last, "2130706433", "127.0.0.1")
     DNSServiceRefDeallocate(lookup); DNSServiceRefDeallocate(browser); DNSServiceRefDeallocate(resolver); DNSServiceRefDeallocate(second)
     // Mail servers of a domain, whose names point back into the reply

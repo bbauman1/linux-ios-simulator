@@ -2,7 +2,6 @@
 #import <Foundation/Foundation.h>
 
 #import <CoreData/CoreDataRequests.h>
-@class NSOrderedCollectionDifference;  // of Swift's Foundation
 #import <CoreData/CoreData-Swift.h>
 
 #ifndef __swift__  // Swift has these from its own module.

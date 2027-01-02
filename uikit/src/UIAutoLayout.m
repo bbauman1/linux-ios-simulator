@@ -300,6 +300,20 @@ static void Stretch(Expr *at, Expr *size, Expr whole, CGFloat now, BOOL before, 
   [self add:b.h rel:SIM_GE priority:1000];
   return [self store:b for:v in:_content];
 }
+// How far the scroll views around a view have moved it past something outside of them, which stays where it is.
+static CGPoint Floating(UIView *v, UIView *outside) {
+  CGPoint at = CGPointZero;
+  UIView *up = v.superview;
+  if (!outside || outside == v || outside == up || outside.superview == up || outside.superview == v) return at;
+  for (; up && up != outside; up = up.superview) {
+    if (![up isKindOfClass:[UIScrollView class]]) continue;
+    if ([outside isDescendantOfView:up]) break;
+    ((UIScrollView *)up).simHasPinned = YES;
+    CGPoint o = ((UIScrollView *)up).contentOffset;
+    at.x += o.x; at.y += o.y;
+  }
+  return up ? at : CGPointZero;
+}
 - (Expr)attribute:(NSLayoutAttribute)a of:(id)item other:(id)other flipped:(BOOL)flip {
   if (a == NSLayoutAttributeNotAnAttribute || !item) return Constant(0);
   BOOL size = a == NSLayoutAttributeWidth || a == NSLayoutAttributeHeight;
@@ -316,6 +330,10 @@ static void Stretch(Expr *at, Expr *size, Expr whole, CGFloat now, BOOL before, 
       CGPoint at = s.contentOffset;
       b.x.c += at.x; b.y.c += at.y;
     }
+  }
+  if (!size && o) {
+    CGPoint at = Floating(o, ViewOf(item));
+    b.x.c += at.x; b.y.c += at.y;
   }
   if (a >= NSLayoutAttributeLeftMargin && [item isKindOfClass:[UIView class]]) b = Inset(b, [self margins:item]);
   UIView *v = [item isKindOfClass:[UIView class]] ? item : nil;
