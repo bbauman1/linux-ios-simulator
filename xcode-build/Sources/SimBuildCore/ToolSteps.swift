@@ -549,13 +549,15 @@ public enum ToolSteps {
 
     /// Files that the compiler with interop would misread. There a module has both Darwin and Glibc once one of its files, or of its
     /// dependencies, needs Darwin, while code expects only one of them. Foundation brings Darwin along.
-    static func adaptForInterop(_ text: String, hasDarwin: Bool = true) -> String? {
+    static func adaptForInterop(_ original: String, hasDarwin: Bool = true) -> String? {
+        // `Darwin.close(file)` says it by name, also in a file that only imports Foundation.
+        let text = hasDarwin && original.contains("Darwin.") && !original.contains("canImport(Darwin)") ? showDarwin(original) ?? original : original
         let linux = hasDarwin && (text.contains("canImport(Darwin)") || text.contains(#/(?m)^\s*(?:@\w+ )?(?:public )?import (?:Foundation|UIKit|SwiftUI)\b/#)) ? text.replacing(#/canImport\((?:Glibc|Musl|Bionic)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) } : text
         let combine = publishCombine(linux) ?? linux
         let versions = rewriteVersionChecks(combine, keepOpaque: true) ?? combine
         // Only for files with UIKit's names, so that all others stay as they are.
         let result = (text.contains(#/\bUI[A-Z]\w/#.wordBoundaryKind(.simple)) ? importUIKit(versions) : nil) ?? versions
-        return result == text ? nil : result
+        return result == original ? nil : result
     }
 
     /// The bodies of functions and properties of a type like `some View` that use `return`. There a view for each version of iOS is only

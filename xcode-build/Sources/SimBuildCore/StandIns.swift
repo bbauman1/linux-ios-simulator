@@ -54,6 +54,18 @@ public struct StandIn {
         if files.isEmpty { return nil }
     }
 
+    /// For a package whose source is there, but works only with Apple's kernel: the same from the headers that it shows.
+    init?(module: String, publicHeaders folder: String) {
+        self.module = module; headers = folder
+        addObjectiveC(from: folder, importing: Files.walk(folder, skip: { _ in false }).filter { $0.hasSuffix(".h") && readable(folder.appending(path: $0)) }.map { "\"\($0)\"" })
+        if files.isEmpty { files["\(module)-empty.m"] = "" }
+    }
+    /// Whether a header needs nothing of Mach's that isn't here.
+    private func readable(_ header: String) -> Bool {
+        let here: Set = ["mach/mach.h", "mach/mach_init.h", "mach/mach_time.h", "mach/vm_map.h", "mach/vm_statistics.h", "mach-o/dyld.h"]
+        return !(readText(header) ?? "").matches(of: #/(?m)^\s*#\s*(?:include|import)\s*<(mach(?:-o)?/[^>]+|sys/syslimits\.h)>/#).contains { !here.contains(String($0.1)) }
+    }
+
     static func slice(of xcframework: String) -> String? {
         let slices = ((try? FileManager.default.contentsOfDirectory(atPath: xcframework)) ?? []).filter { $0.hasPrefix("ios-") && !$0.contains("maccatalyst") }.sorted()
         return (slices.first { $0.hasSuffix("simulator") } ?? slices.first).map { xcframework.appending(path: $0) }
@@ -112,7 +124,7 @@ public struct StandIn {
     func write(to folder: String) throws {
         if let headers {
             let copy = folder.appending(path: headerPlace)
-            for file in Files.walk(headers, skip: { _ in false }) where !file.hasSuffix("-Swift.h") && !file.hasSuffix(".modulemap") {
+            for file in Files.walk(headers, skip: { _ in false }) where !file.hasSuffix("-Swift.h") && !file.hasSuffix(".modulemap") && readable(headers.appending(path: file)) {
                 try Files.writeIfChanged(MetalNames.removed(from: readText(headers.appending(path: file)) ?? ""), to: copy.appending(path: file))
             }
         }

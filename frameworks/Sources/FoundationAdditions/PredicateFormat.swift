@@ -575,6 +575,13 @@ extension NSSortDescriptor {
   public convenience init(key: String?, ascending: Bool, comparator: Comparator? = nil) {
     self.init(keyPath: whole(Any.self), ascending: ascending, comparator: Self._comparator(key: key, comparator)); _name(key)
   }
+  /// The values are compared as the typed descriptor does, direction included.
+  public convenience init<Compared>(_ sortDescriptor: SortDescriptor<Compared>) {
+    self.init(keyPath: whole(Any.self), ascending: true) { a, b in
+      guard let a = a as? Compared, let b = b as? Compared else { return .orderedSame }
+      return sortDescriptor.compare(a, b)
+    }
+  }
   /// For subclasses in other modules, which can't call the initializer above.
   public static func _comparator(key: String?, _ comparator: Comparator? = nil) -> Comparator {
     let path = key?.split(separator: ".").map(String.init) ?? []

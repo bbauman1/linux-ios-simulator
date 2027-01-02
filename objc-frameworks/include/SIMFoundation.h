@@ -147,6 +147,13 @@ FOUNDATION_EXPORT NSString *_Nonnull const NSMetadataQueryAccessibleUbiquitousEx
 // BSD's socket addresses begin with their own length, which Linux's lack. What is written there goes into bytes that Linux ignores.
 #define sin_len sin_zero[0]
 #define sin6_len sin6_flowinfo
+/// `address->sa_len` becomes `address->sa_family[lengths]`, which C reads as `lengths[address->sa_family]`.
+static const unsigned char sim_sa_lengths[256] __attribute__((unused)) = {[AF_UNIX] = 110, [AF_INET] = 16, [AF_INET6] = 28, [AF_PACKET] = 20};
+#define sa_len sa_family[sim_sa_lengths]
+#include <sys/stat.h>
+#define st_atimespec st_atim
+#define st_mtimespec st_mtim
+#define st_ctimespec st_ctim
 #define SO_NOSIGPIPE 0x1022  // setsockopt refuses it, and needn't know: SIGPIPE is ignored in every app
 #include <math.h>
 #ifndef MAXFLOAT

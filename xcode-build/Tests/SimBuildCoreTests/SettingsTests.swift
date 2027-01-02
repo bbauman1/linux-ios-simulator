@@ -172,6 +172,7 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(ToolSteps.showDarwin(choice)?.contains("#if false           \nlet other") == true)
         #expect(ToolSteps.adaptForInterop("#if canImport(Darwin)\n#endif\n#if canImport(Glibc) || canImport(Musl)\n#endif") == "#if canImport(Darwin)\n#endif\n#if false            || false          \n#endif")
         #expect(ToolSteps.adaptForInterop("#if canImport(Glibc)\n#endif") == nil)
+        #expect(ToolSteps.adaptForInterop("import Foundation\nlet t = Darwin.close(3)") == "import Darwin; import Foundation\nlet t = Darwin.close(3)")
         #expect(ToolSteps.adaptForInterop("import StoreKit\nfunc a(_ b: UIScene) {}") == "import StoreKit; import UIKit\nfunc a(_ b: UIScene) {}")
         #expect(ToolSteps.adaptForInterop("import StoreKit\nlet a = Product.self") == nil)
         // Foundation brings Darwin's C library along.
