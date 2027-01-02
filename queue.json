@@ -164,6 +164,14 @@
    "title": "Storyboard tables with pull-to-refresh keep their cells",
    "body": "A storyboard sets a table page's `refreshControl` before the page has its view. tapsim then asked the page for its table, which loaded an empty one in place of the storyboard's, so its prototype cells were missing. Alamofire's example app ended when a download finished. The control now waits until the table is there.\n\nFound by tapping through the apps of the README with the public release.",
    "since": 1798884974.9293723
+  },
+  {
+   "pr": 1000387,
+   "branch": "viewer/web-actions",
+   "sha": "d2de34acf1222d28f5fd991179bc557931daebd6",
+   "title": "Toolbar buttons can be aimed straight at a web view",
+   "body": "`UIBarButtonItem(barButtonSystemItem: .refresh, target: webView, action: #selector(webView.reload))` is a common way to make a browser's toolbar. tapsim ended the app when the button was tapped. The actions reload, reloadFromOrigin, goBack, goForward and stopLoading can now be called by name.\n\nFound by tapping through the apps of the README with the public release (Hacking with Swift, project 4).",
+   "since": 1798885054.8565745
   }
  ],
  "refused": {
@@ -190,8 +198,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798885041.487639,
-  "beat": 1798885041.487639
+  "since": 1798885057.507294,
+  "beat": 1798885057.5072942
  },
  "limit": 8,
  "runs": [
@@ -548,7 +556,7 @@
   1000376,
   1000375
  ],
- "last": 1000386,
+ "last": 1000387,
  "pulls": {
   "1000051": 546,
   "1000052": 547,
