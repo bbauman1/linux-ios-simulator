@@ -101,7 +101,9 @@
    "sha": "7a65979924087696f10afe9bc58cd529d426578c",
    "title": "The check before a merge also builds widgets and photos for apps with Objective-C",
    "body": "On 2 January WidgetKit stopped compiling for apps with Objective-C (PR 724), and no check before the merge noticed.\n\nAfter AVFoundation, `scripts/check-objc-compiler.sh` now also builds AVKit, Photos, WidgetKit, ActivityKit and what they need, 15 modules in all.\n\nTried with that fault on main: the check fails and names `WidgetKit/Providers.swift:69`. With its repair it passes.",
-   "since": 1798874238.679167
+   "since": 1798874238.679167,
+   "ok": "7a65979924087696f10afe9bc58cd529d426578c",
+   "on": "2313fd5f15da5f2d6e7c4030defd74eb279f6cb3"
   },
   {
    "pr": 1000346,
@@ -168,23 +170,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798875073.8491774,
-  "beat": 1798875073.8491774
+  "since": 1798875078.7748437,
+  "beat": 1798875078.7748437
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "33b8926b",
-   "kind": "check",
-   "prs": [
-    1000345
-   ],
-   "shas": [
-    "7a65979924087696f10afe9bc58cd529d426578c"
-   ],
-   "since": 1798874244.6097136,
-   "beat": 1798874984.9584548
-  },
   {
    "by": "6d299a64",
    "kind": "train",
