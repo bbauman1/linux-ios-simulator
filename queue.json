@@ -146,6 +146,14 @@
    "title": "Fixes from four more open source apps: pages, passwords, SpriteKit and Core Data",
    "body": "Fixes found with open source apps: an Animal Crossing app, a synthesizer, the Composable Architecture's examples and Nuke's demo.\n\n**UIKit**\n- A navigation controller that isn't on screen loads the views of its pages when they are laid out or appear, as on iOS. Before, a page loaded inside whatever code pushed it, and an app that observes its state built its screen again at each key.\n- Password fields no longer start with a capital letter.\n- `#Preview` for view controllers takes `traits:`, and no longer clashes with SwiftUI's.\n- `EdgeInsets` and `NSDirectionalEdgeInsets` convert into each other.\n\n**SpriteKit**\n- A scene in a `SpriteView` is told that it is on screen once it has a size. Scenes that divide by their size crashed.\n- `SKTransformNode`, which turns in space.\n\n**For apps with Objective-C**\n- Key paths and Swift objects work as keys of an `NSDictionary`.\n- A fetched results controller tells its delegate the changes as a `CollectionDifference`.\n- `URLSessionTaskMetrics.DomainResolutionProtocol`; `URLProtocol`'s initializers take nil as on Apple's systems.\n\n**Building**\n- Classes made for Core ML models have the names that Xcode gives them.\n\nTested: simbuild 150, SwiftUI 717, Core Data 151 checks, UIKit's four test programs, SpriteKit 49. Five of the compiler's language tests fail on my machine with and without this change, because its compiler package is older than they are.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
    "since": 1798864068.5737348
+  },
+  {
+   "pr": 1000303,
+   "branch": "telegram/signal-build",
+   "sha": "75b5dc1ef94d31163139892c797912a9ac4fcab1",
+   "title": "Run a large messaging app in Swift and Objective-C unedited",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_[Project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95STegUK63A1L2vCjuEvWKA)_\n\nWhat a large open source messaging app, written in Swift and Objective-C, needed to build unedited and open on Linux. It was run with the network cut off, up to the page that asks for a phone number.\n\nIn UIKit, for every app:\n\n- Points, sizes and rectangles arrive whole when an app observes a view's `bounds`, `center`, `contentOffset` or `transform`. GNUstep's observing garbled them.\n- Delegates that an app hides by overriding the `delegate` getter are still asked.\n- Sheets know their width while their heights are worked out, and settle on the right height after opening.\n- A scroll offset that is no longer possible is put right when the size changes.\n- Pictures in a catalog with one language direction are found, and mirrored for the other.\n- The app's language is found by its parts, so `en-US` finds `en`.\n- Windows made for a scene don't go through `init(frame:)`. A text field's first subview has Apple's name. Style fonts at the standard size can be scaled.\n\nIn the compiler's overlay and the build tool:\n\n- C headers of packages see `TARGET_OS_IOS` and the others before any header is read, as with Apple's Clang.\n- C functions with `__nonnull` in Apple's style take optional pointers in Swift, as they do there.\n- `CoreFoundation.h` and `Foundation.h` can be read as Clang modules in either order. The missing `NS_AVAILABLE_IOS` names are there.\n- Foundation: `NSURL`'s parts are optional, `NSData(bytes:length:)` takes an optional pointer, `NSUUID` takes and gives bytes as `UInt8`, `Scanner.scanHexInt64`, `NSDecimalNumber(value:)` for every integer, `NSData` is `DataProtocol`, `fseeko` and `ftello` with Apple's `off_t`.\n- `CGFloat` no longer has an `abs` that hides the free function.\n- `CNContactsUserDefaults` for Objective-C, and more font traits.\n- simbuild: Objective-C package targets with resources get `SWIFTPM_MODULE_BUNDLE`. A script phase that calls Mac-only tools through one of the project's own script files is recognized. Objective-C libraries that only have headers get a stand-in that does nothing, and projects can bring their own libraries with `SIM_LIBRARIES`.\n- Linking keeps each library once, which large apps need.\n\nCalls and payments of that app can't work, because their libraries are only given out compiled for Apple's systems.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sXAkq4uJ9ZD1UMv7d",
+   "since": 1798864170.4610755
   }
  ],
  "refused": {
@@ -172,8 +180,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798864150.887053,
-  "beat": 1798864150.8870533
+  "since": 1798864172.895402,
+  "beat": 1798864172.8954022
  },
  "limit": 8,
  "runs": [
@@ -502,7 +510,7 @@
   1000283,
   1000285
  ],
- "last": 1000302,
+ "last": 1000303,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
