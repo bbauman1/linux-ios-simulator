@@ -1321,7 +1321,11 @@ class Library:
 
     def prepare(self, words=None):
         """Function constants get their values. `words`: only those that are among them."""
-        return ("".join(f"  tm_has_{n} = a->constants[{i}]; if (tm_has_{n}) {n} = *(const {k} *)a->constants[{i}];\n" for i, k, n in self.constants if words is None or n in words)
+        if len(self.constants) > 64:
+            raise Problem("more than 64 function constants in one file")
+        large = " || ".join(f"({i}) >= TMConstants" for i, _, _ in self.constants)  # tm_constant_slot in tapsim_shader.h
+        slots = [(f"({large}) ? {place} : ({i})", k, n) for place, (i, k, n) in enumerate(self.constants)]
+        return ("".join(f"  tm_has_{n} = a->constants[{i}]; if (tm_has_{n}) {n} = *(const {k} *)a->constants[{i}];\n" for i, k, n in slots if words is None or n in words)
                 + "".join(f"  {n} = {v};\n" for _, n, v in self.computed if words is None or n in words))
 
     def vertex(self, name, result, parameters, _):
