@@ -248,7 +248,8 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
 
     /// What the views want of the status bar and the bar for swiping home
     private(set) var statusBar = StatusBarWish()
-    var onStatusBar: (() -> Void)?
+    var onStatusBar: (() -> Void)?, onBar: ((HostedBar) -> Void)?
+    private var barChanges = 0
     /// When the animations of the last change end that isn't one of a loop, and whether a loop has changed something since
     private var end = 0.0, loops = false
     var _isBusy: Bool { isMade && window != nil && (host.isAdvancing || host.needsUpdate && !loops || now() < end) }
@@ -268,6 +269,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
             if host.isOnlyLooping { loops = true } else { (loops, end) = (false, animator.end) }
             elementsAreOld = true
             if statusBar != host.statusBar { statusBar = host.statusBar; onStatusBar?() }
+            if barChanges != host.barChanges { barChanges = host.barChanges; onBar?(host.hostedBar) }
             if sizesContent, before != intrinsicContentSize { invalidateIntrinsicContentSize(); superview?.setNeedsLayout() }
             onIdealSize?(probe.ideal)
         }
@@ -356,11 +358,11 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     }
     private var keyboard: WantedKeyboard?
     var _keyboardWanted: (type: UIKeyboardType, returnKey: UIReturnKeyType, isSecure: Bool, capitalization: UITextAutocapitalizationType, suggests: Bool, isDark: Bool, needsText: Bool) {
-        guard let k = keyboard ?? host.wantedKeyboard else { return (.default, .default, false, .sentences, true, false, false) }
+        guard let k = keyboard ?? host.wantedKeyboard else { return (.default, .default, false, .sentences, true, isDark, false) }
         let type: UIKeyboardType = switch k.kind { case .text: .default; case .email: .emailAddress; case .url: .URL; case .number: .numberPad; case .decimal: .decimalPad; case .phone: .phonePad; case .punctuation: .numbersAndPunctuation; case .twitter: .twitter; case .web: .webSearch }
         let keys: [String: UIReturnKeyType] = ["done": .done, "go": .go, "send": .send, "join": .join, "route": .route, "search": .search, "next": .next, "continue": .continue]
         let capitals: UITextAutocapitalizationType = k.capitalization == .never || k.isUnderMenu ? .none : k.capitalization == .words ? .words : k.capitalization == .characters ? .allCharacters : .sentences
-        return (type, keys[k.returnKey.lowercased()] ?? .default, k.isSecure, capitals, !k.isUnderMenu, k.isDark, k.needsText)
+        return (type, keys[k.returnKey.lowercased()] ?? .default, k.isSecure, capitals, !k.isUnderMenu && k.corrects, k.isDark, k.needsText)
     }
     private var keyboardTop: CGFloat?
     func keyboardMoves(_ note: Notification) {

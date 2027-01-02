@@ -1,5 +1,5 @@
 import Foundation
-import StoreKit
+@_spi(Simulator) import StoreKit
 
 final class Shop: NSObject, SKProductsRequestDelegate, SKPaymentTransactionObserver, @unchecked Sendable {
   var products: [SKProduct] = [], invalid: [String] = [], states: [SKPaymentTransactionState] = [], errors: [SKError.Code] = [], restored = false
@@ -16,7 +16,7 @@ final class Shop: NSObject, SKProductsRequestDelegate, SKPaymentTransactionObser
     try Data(#"""
     {"products":[{"displayPrice":"0.99","familyShareable":false,"localizations":[{"description":"A coin","displayName":"Coin","locale":"en_US"}],"productID":"coin","type":"Consumable"},
       {"displayPrice":"4.99","familyShareable":true,"localizations":[],"productID":"pro","referenceName":"Pro","type":"NonConsumable"}],
-     "settings":{"_locale":"en_US"},"subscriptionGroups":[{"id":"G","name":"Club","subscriptions":[{"adHocOffers":[{"displayPrice":"4.99","numberOfPeriods":2,"offerID":"half","paymentMode":"payAsYouGo","subscriptionPeriod":"P1M"}],"displayPrice":"9.99","groupNumber":1,"localizations":[],
+     "settings":{"_locale":"en_US"},"subscriptionGroups":[{"id":"G","name":"Club","subscriptions":[{"adHocOffers":[{"displayPrice":"4.99","numberOfPeriods":2,"offerID":"half","paymentMode":"payAsYouGo","subscriptionPeriod":"P1M"}],"codeOffers":[{"displayPrice":"0.00","numberOfPeriods":1,"paymentMode":"free","referenceName":"Friends","subscriptionPeriod":"P1M"}],"displayPrice":"9.99","groupNumber":1,"localizations":[],
       "introductoryOffer":{"displayPrice":"0.00","numberOfPeriods":1,"paymentMode":"free","subscriptionPeriod":"P1W"},"productID":"club","recurringSubscriptionPeriod":"P1M","referenceName":"Club","type":"RecurringSubscription"}]}],"version":{"major":4,"minor":0}}
     """#.utf8).write(to: file)
     setenv("SIMULATOR_STOREKIT_CONFIG", file.path, 1); defer { try? FileManager.default.removeItem(at: file) }
@@ -42,7 +42,10 @@ final class Shop: NSObject, SKProductsRequestDelegate, SKPaymentTransactionObser
     var groups: [String] = []; for await (group, statuses) in Product.SubscriptionInfo.Status.all { groups.append("\(group) \(statuses.count)") }; same(groups, ["G 1"], "all statuses")
     let app = try await AppTransaction.shared; same(app.unsafePayloadValue.environment, .xcode, "the app's own"); same(app.jwsRepresentation.split(separator: ".", omittingEmptySubsequences: false).count, 3, "signed form")
     var owned: [String] = []; for await item in Transaction.currentEntitlements { owned.append(item.unsafePayloadValue.productID) }; same(owned, ["club", "pro"], "entitlements")
-    let renewal = try await club.subscription!.status.first?.renewalInfo.unsafePayloadValue; check(renewal?.willAutoRenew == false && renewal?.renewalPrice == nil && renewal?.currency == nil, "no next price, because nothing renews outside a test session")
+    let renewal = try await club.subscription!.status.first?.renewalInfo.unsafePayloadValue; check(renewal?.willAutoRenew == true && renewal?.renewalPrice == club.price && renewal?.currency == .init("USD"), "renews until it is cancelled")
+    let changes = Task { () -> Bool? in for await now in Product.SubscriptionInfo.Status.updates { return now.renewalInfo.unsafePayloadValue.willAutoRenew }; return nil }
+    try await Task.sleep(for: .milliseconds(50)); let member = SimulatorAppStore.subscriptions(); same(member.count, 1, "subscriptions"); same(member.first?.plans.map(\.id), ["club"], "plans")
+    member.first?.set(renews: false); same(await changes.value, false, "cancelling is a change"); same(try await club.subscription!.status.first?.state, .subscribed, "still there after cancelling"); same(SimulatorAppStore.subscriptions().first?.renews, false, "cancelled")
     var one: [String] = []; for await item in Transaction.currentEntitlements(for: "club") { one.append(item.unsafePayloadValue.productID) }; same(one, ["club"], "one product's entitlements")
     same(club.subscription?.pricingTerms.first?[offers: .introductory].count, 1, "introductory offers of a plan")
     let mine = SKProductSubscriptionPeriod(); mine.setValue(3, forKey: "numberOfUnits"); mine.setValue(SKProduct.PeriodUnit.week.rawValue, forKey: "unit"); check(mine.numberOfUnits == 3 && mine.unit == .week && SKProduct().productIdentifier == "", "objects that an app makes itself")
@@ -58,6 +61,8 @@ final class Shop: NSObject, SKProductsRequestDelegate, SKPaymentTransactionObser
     SKPaymentQueue.default().restoreCompletedTransactions(); try await Task.sleep(for: .milliseconds(100)); check(shop.restored && shop.states == [.restored], "restored \(shop.states)")
     SKPaymentQueue.default().transactions.forEach { SKPaymentQueue.default().finishTransaction($0) }; shop.states = []
     SKPaymentQueue.default().add(SKPayment(product: shop.products[0])); try await Task.sleep(for: .milliseconds(100)); same(shop.errors, [.paymentCancelled], "cancelled")
+    same(SimulatorAppStore.codes.map(\.name), ["Friends"], "codes"); SimulatorAppStore.redeem(SimulatorAppStore.codes[0]); let redeemed = await club.latestTransaction?.unsafePayloadValue
+    same(redeemed?.offerType, .code, "a code's offer"); same(redeemed?.offerID, "Friends", "a code's name"); same(redeemed?.price, 0, "a code's price")
     AppStore.requestReview(in: NSObject()); finish("StoreKit")
   }
 }

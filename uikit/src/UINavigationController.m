@@ -388,9 +388,7 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
       [self addSubview:_glass];
     }
     if (image) {
-      // Bars tint every picture that doesn't ask to keep its colours.
-      if (image.renderingMode == UIImageRenderingModeAutomatic && !image.symbolImage) image = [image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
-      _image = [[UIImageView alloc] initWithImage:image];
+      _image = [[UIImageView alloc] initWithImage:SIMTinted(image)];
       _image.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:17 weight:back ? UIImageSymbolWeightSemibold : done ? UIImageSymbolWeightSemibold : UIImageSymbolWeightMedium scale:UIImageSymbolScaleLarge];
       _image.contentMode = UIViewContentModeCenter;
       [self addSubview:_image];
@@ -732,6 +730,8 @@ static UIMenuElement *MenuElement(UIBarButtonItem *b);
   CGSize given = _titleView ? TitleViewSize(_titleView) : _title.intrinsicContentSize, t = given;
   NSArray<NSValue *> *was = _titleView ? objc_getAssociatedObject(_titleView, &kFitted) : nil;
   const BOOL unsized = CGSizeEqualToSize(was && CGSizeEqualToSize(was[1].CGSizeValue, _titleView.bounds.size) ? was[0].CGSizeValue : _titleView.bounds.size, CGSizeZero);
+  // iOS 18 cuts it to the bar's height, measured. On 27.2 it may be higher.
+  if (!Glass() && _titleView && _titleRow <= 0) t.height = MIN(t.height, h);
   CGFloat arrow = _opener ? kTitleArrow : 0;
   t.width += arrow;
   CGSize u = _sub ? SubSize(_sub, MAX(0, w - l - r - 8)) : CGSizeZero;

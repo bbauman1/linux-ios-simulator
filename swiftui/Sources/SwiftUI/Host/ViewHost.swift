@@ -36,6 +36,10 @@ import Foundation
     }
     /// Whether the app wants to see the status bar, and how. Up to date after `render()`.
     private var wantedStatusBar = StatusBarWish()
+    private var wantedBar = BarContent()
+    /// How often the views have asked something else of the navigation bar around them, and what they ask.
+    @_spi(Host) public private(set) var barChanges = 0
+    @_spi(Host) public var hostedBar: HostedBar { HostedBar(wantedBar, in: environment) }
     /// On iOS 27.2 the keyboard covers the bar for swiping home.
     public var statusBar: StatusBarWish {
         var bar = wantedStatusBar
@@ -112,7 +116,7 @@ import Foundation
     /// What the focused text field asks of such a keyboard, or nil without a focused field.
     public var wantedKeyboard: WantedKeyboard? {
         guard let wanted = editing.input?.traits() else { return nil }
-        return WantedKeyboard(kind: wanted.kind, returnKey: wanted.returnKey.title, isSecure: wanted.isSecure, capitalization: wanted.capitalization, isUnderMenu: wanted.usesGlass && !editing.openMenus.isEmpty, isDark: wanted.isDark, needsText: wanted.needsText)
+        return WantedKeyboard(kind: wanted.kind, returnKey: wanted.returnKey.title, isSecure: wanted.isSecure, capitalization: wanted.capitalization, isUnderMenu: wanted.usesGlass && !editing.openMenus.isEmpty, corrects: wanted.corrects, isDark: wanted.isDark, needsText: wanted.needsText)
     }
     /// Whether the focused text field holds anything.
     public var focusedFieldHasText: Bool { editing.input != nil && !editing.string.isEmpty }
@@ -173,7 +177,8 @@ import Foundation
     }
 
     public func setRootView(_ view: some View) {
-        root.show(PresentationRoot(content: RootContent(view), isWindow: true).observePreference(StatusBarKey.self) { [unowned self] in wantedStatusBar = $0 }, environment)
+        let content = RootContent(view).observePreference(BarKey.self) { [unowned self] in wantedBar = $0; barChanges += 1 }
+        root.show(PresentationRoot(content: content, isWindow: true).observePreference(StatusBarKey.self) { [unowned self] in wantedStatusBar = $0 }, environment)
         needsLayout = true
         requestUpdate()
     }

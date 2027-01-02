@@ -42,6 +42,16 @@ import Testing
         h.tap(stop)
         #expect(h.labels.contains("resting"))
     }
+    @Test func theTitleCanStayDuringASearch() throws {
+        func searching(_ behavior: SearchPresentationToolbarBehavior) throws -> [String] {
+            let h = phone(SearchScreen().searchPresentationToolbarBehavior(behavior))
+            h.tap(try #require(h.element(label: "Search")))
+            return h.labels
+        }
+        let kept = try searching(.avoidHidingContent), usual = try searching(.automatic)
+        #expect(kept.contains("searching") && kept.contains("Fruit") && kept.contains("Cancel"))
+        #expect(usual.contains("searching") && !usual.contains("Fruit"))
+    }
     @Test func rowsCanBeCards() throws {
         func gap(_ spacing: CGFloat?) throws -> Double {
             let h = phone(List { Text("One"); Text("Two") }.listRowSpacing(spacing))

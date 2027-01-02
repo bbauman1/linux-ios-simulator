@@ -332,14 +332,6 @@ public struct AudioUnitOtherPluginDesc: @unchecked Sendable {
   public init() {  }
   public init(format: UInt32, plugin: AudioClassDescription) { self.format = format; self.plugin = plugin }
 }
-public struct AudioUnitParameter: @unchecked Sendable {
-  private var _mAudioUnit: AudioUnit?; public var mAudioUnit: AudioUnit { get { _mAudioUnit ?? _missing() } set { _mAudioUnit = newValue } }
-  init() {}
-}
-public struct AudioUnitParameterEvent: @unchecked Sendable {
-  public var eventType: AUParameterEventType = .parameterEvent_Immediate
-  public init() {  }
-}
 public struct AudioUnitParameterHistoryInfo: @unchecked Sendable {
   private var _historyDurationInSeconds: Float32?; public var historyDurationInSeconds: Float32 { get { _historyDurationInSeconds ?? _missing() } set { _historyDurationInSeconds = newValue } }
   private var _updatesPerSecond: Float32?; public var updatesPerSecond: Float32 { get { _updatesPerSecond ?? _missing() } set { _updatesPerSecond = newValue } }
@@ -446,24 +438,6 @@ public struct AUPreset: @unchecked Sendable {
 public struct AURecordedParameterEvent: @unchecked Sendable {
   public var hostTime: UInt64 = 0, address: AUParameterAddress = 0, value: AUValue = 0
   public init() {  }
-}
-public struct AUSamplerBankPresetData: @unchecked Sendable {
-  public var bankLSB: UInt8 = 0
-  public var bankMSB: UInt8 = 0
-  private var _bankURL: Unmanaged<CFURL>?; public var bankURL: Unmanaged<CFURL> { get { _bankURL ?? _missing() } set { _bankURL = newValue } }
-  public var presetID: UInt8 = 0
-  public var reserved: UInt8 = 0
-  public init(bankURL: Unmanaged<CFURL>, bankMSB: UInt8, bankLSB: UInt8, presetID: UInt8, reserved: UInt8) { self.bankURL = bankURL; self.bankMSB = bankMSB; self.bankLSB = bankLSB; self.presetID = presetID; self.reserved = reserved }
-  init() {}
-}
-public struct AUSamplerInstrumentData: @unchecked Sendable {
-  public var bankLSB: UInt8 = 0
-  public var bankMSB: UInt8 = 0
-  private var _fileURL: Unmanaged<CFURL>?; public var fileURL: Unmanaged<CFURL> { get { _fileURL ?? _missing() } set { _fileURL = newValue } }
-  public var instrumentType: UInt8 = 0
-  public var presetID: UInt8 = 0
-  public init(fileURL: Unmanaged<CFURL>, instrumentType: UInt8, bankMSB: UInt8, bankLSB: UInt8, presetID: UInt8) { self.fileURL = fileURL; self.instrumentType = instrumentType; self.bankMSB = bankMSB; self.bankLSB = bankLSB; self.presetID = presetID }
-  init() {}
 }
 public struct MusicDeviceStdNoteParams: @unchecked Sendable {
   public var argCount: UInt32 = 0
@@ -972,7 +946,6 @@ public let kAudioComponentValidationParameter_ForceValidation: String = "ForceVa
 public let kAudioComponentValidationParameter_TimeOut: String = "TimeOut"
 public func AudioUnitProcess(_ a: AudioUnit, _ b: UnsafeMutablePointer<AudioUnitRenderActionFlags>?, _ c: UnsafePointer<AudioTimeStamp>, _ d: UInt32, _ e: UnsafeMutablePointer<AudioBufferList>) -> OSStatus { _idle(); return -4 }
 public func AudioUnitProcessMultiple(_ a: AudioUnit, _ b: UnsafeMutablePointer<AudioUnitRenderActionFlags>?, _ c: UnsafePointer<AudioTimeStamp>, _ d: UInt32, _ e: UInt32, _ f: UnsafeMutablePointer<UnsafePointer<AudioBufferList>>, _ g: UInt32, _ h: UnsafeMutablePointer<UnsafeMutablePointer<AudioBufferList>>) -> OSStatus { _idle(); return -4 }
-public func AudioUnitScheduleParameters(_ a: AudioUnit, _ b: UnsafePointer<AudioUnitParameterEvent>, _ c: UInt32) -> OSStatus { _idle(); return -4 }
 public func AUParameterFormatValue(_ a: Float64, _ b: UnsafePointer<AudioUnitParameter>, _ c: UnsafeMutablePointer<CChar>, _ d: UInt32) -> UnsafeMutablePointer<CChar> { _missing("AUParameterFormatValue") }
 public let kAudioUnitConfigurationInfo_BusCountWritable: String = "BusCountWritable"
 public let kAudioUnitConfigurationInfo_ChannelConfigurations: String = "ChannelConfigurations"
@@ -1465,8 +1438,6 @@ public let kAUSamplerParam_Pan: AudioUnitParameterID = 903
 public let kAUSampler_DefaultBankLSB: Int = 0
 public let kAUSampler_DefaultMelodicBankMSB: Int = 121
 public let kAUSampler_DefaultPercussionBankMSB: Int = 120
-// let kAUSamplerProperty_LoadAudioFiles: AudioUnitPropertyID
-// let kAUSamplerProperty_LoadInstrument: AudioUnitPropertyID
 public let kRogerBeepParam_InGateThreshold: AudioUnitParameterID = 0
 public let kRogerBeepParam_InGateThresholdTime: AudioUnitParameterID = 1
 public let kRogerBeepParam_OutGateThreshold: AudioUnitParameterID = 2
@@ -1474,7 +1445,6 @@ public let kRogerBeepParam_OutGateThresholdTime: AudioUnitParameterID = 3
 public let kRogerBeepParam_RogerGain: AudioUnitParameterID = 6
 public let kRogerBeepParam_RogerType: AudioUnitParameterID = 5
 public let kRogerBeepParam_Sensitivity: AudioUnitParameterID = 4
-// let kAUMIDISynthProperty_EnablePreload: AudioUnitPropertyID
 // let kRoundTripAACParam_BitRate: AudioUnitParameterID
 // let kRoundTripAACParam_CompressedFormatSampleRate: AudioUnitParameterID
 // let kRoundTripAACParam_EncodingStrategy: AudioUnitParameterID
@@ -1579,13 +1549,10 @@ public let kInstrumentType_DLSPreset: Int = 1
 public let kInstrumentType_EXS24: Int = 4
 public let kInstrumentType_SF2Preset: Int = 1
 // let kMusicDeviceProperty_BankName: AudioUnitPropertyID
-// let kMusicDeviceProperty_InstrumentCount: AudioUnitPropertyID
-// let kMusicDeviceProperty_SoundBankURL: AudioUnitPropertyID
 // let kAudioUnitProperty_AddParameterMIDIMapping: AudioUnitPropertyID
 // let kAudioUnitProperty_AllParameterMIDIMappings: AudioUnitPropertyID
 // let kAudioUnitProperty_HotMapParameterMIDIMapping: AudioUnitPropertyID
 // let kAudioUnitProperty_RemoveParameterMIDIMapping: AudioUnitPropertyID
-// let kMusicDeviceProperty_SoundBankData: AudioUnitPropertyID
 // let kMusicDeviceProperty_SoundBankFSRef: AudioUnitPropertyID
 // let kMusicDeviceProperty_StreamFromDisk: AudioUnitPropertyID
 // let kMusicDeviceProperty_UsesInternalReverb: AudioUnitPropertyID
@@ -1979,8 +1946,6 @@ public let kAudioSessionIncompatibleCategory: Int = 560161140
 public let kAudioSessionUnspecifiedError: Int = 2003329396
 public func CAShow(_ a: UnsafeMutableRawPointer) { _idle() }
 public func CAShowFile(_ a: UnsafeMutableRawPointer, _ b: UnsafeMutablePointer<FILE>) { _idle() }
-public func CopyNameFromSoundBank(_ a: CFURL, _ b: UnsafeMutablePointer<Unmanaged<CFString>?>) -> OSStatus { _idle(); return -4 }
-public func CopyInstrumentInfoFromSoundBank(_ a: CFURL, _ b: UnsafeMutablePointer<Unmanaged<CFArray>?>) -> OSStatus { _idle(); return -4 }
 public let kInstrumentInfoKey_LSB: String = "LSB"
 public let kInstrumentInfoKey_MSB: String = "MSB"
 public let kInstrumentInfoKey_Name: String = "name"
@@ -2118,8 +2083,6 @@ public func AudioSessionSetActiveWithFlags(_ a: Bool, _ b: UInt32) -> OSStatus {
 // let kAudioUnitProperty_DistanceAttenuationData: AudioUnitPropertyID
 public let kAudioUnitErr_IllegalInstrument: OSStatus = -10873
 public let kAudioUnitErr_InstrumentTypeNotFound: OSStatus = -10872
-// let kAUSamplerProperty_BankAndPreset: AudioUnitPropertyID
-// let kAUSamplerProperty_LoadPresetFromBank: AudioUnitPropertyID
 // let kAUVoiceIOProperty_VoiceProcessingQuality: AudioUnitPropertyID
 // let kAUVoiceIOProperty_DuckNonVoiceAudio: AudioUnitPropertyID
 public let kAudioSessionProperty_AudioRoute: Int = 1919907188
