@@ -75,6 +75,8 @@ enum FieldAccess {
         var hasOwnType: Bool
         /// A type of the system without parameters, whose `==` leaves nothing out.
         var isSystemValue = false
+        /// Its own `==` would see what its bindings have now, in the old value as in the new one. Its node knows what they had.
+        var readsLiveValues = false
     }
     /// How values of a type are compared.
     static func comparing(_ type: Any.Type) -> Comparing {
@@ -90,6 +92,11 @@ enum FieldAccess {
         if asEquatable != nil {
             let name = _typeName(type)
             found.isSystemValue = ["Swift.", "SwiftUI.", "Foundation.", "FoundationEssentials."].contains(where: name.hasPrefix) && !name.contains("<")
+        }
+        if asEquatable != nil, type is any View.Type {
+            cache.lock.unlock()  // the fields are in the same cache
+            found.readsLiveValues = !liveFields(of: type).isEmpty
+            cache.lock.lock()
         }
         cache.comparing[ObjectIdentifier(type)] = found
         return found
@@ -169,6 +176,7 @@ private func memoryMatches(_ type: Any.Type, _ a: UnsafeRawPointer, _ b: UnsafeR
         if knows.castsToItself, let comparable = left.pointee as? any ViewValueComparable {
             return comparable.isSameViewValue(as: right.pointee)
         }
+        if knows.readsLiveValues { return false }
         if let type = knows.asEquatable {
             func compare<E: Equatable>(_: E.Type) -> Bool { a.assumingMemoryBound(to: E.self).pointee == b.assumingMemoryBound(to: E.self).pointee }
             return compare(type)
@@ -181,6 +189,8 @@ private func memoryMatches(_ type: Any.Type, _ a: UnsafeRawPointer, _ b: UnsafeR
     return _openExistential(type, do: compare)
 }
 
+/// What the view's own `==` says.
+func equatableMatch<V>(_ a: V, _ b: V) -> Bool { (a as! any Equatable).matches(b) }
 extension Equatable {
     fileprivate func matches(_ other: Any) -> Bool { (other as? Self) == self }
 }
