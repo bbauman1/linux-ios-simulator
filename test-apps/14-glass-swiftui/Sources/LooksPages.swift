@@ -395,3 +395,29 @@ struct BarStackPage: View {
 
     private func symbol(_ name: String) -> some View { Button {} label: { Image(systemName: name) } }
 }
+
+/// Bars that ask for a dark look over a dark page while the app is light, and prominent buttons with a label of their own color.
+struct BarSchemePage: View {
+    var body: some View {
+        TabView {
+            NavigationStack { page("Dark").toolbarColorScheme(.dark, for: .navigationBar, .tabBar) }.tabItem { Label("Dark", systemImage: "moon") }
+            NavigationStack { page("Plain") }.tabItem { Label("Plain", systemImage: "sun.max") }
+        }
+    }
+
+    private func page(_ title: String) -> some View {
+        VStack(spacing: 24) {
+            Button {} label: { Label("Black", systemImage: "play.fill") }.buttonStyle(.glassProminent).tint(.white).foregroundStyle(.black)
+            Button("White") {}.buttonStyle(.glassProminent).tint(.white)
+            Button("Yellow") {}.buttonStyle(.borderedProminent).tint(.yellow).foregroundStyle(.black)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(red: 0.35, green: 0.08, blue: 0.05), ignoresSafeAreaEdges: .all)
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) { Button("Star", systemImage: "star") {} }
+            ToolbarItem(placement: .confirmationAction) { Button("Done", systemImage: "checkmark") {} }
+        }
+    }
+}

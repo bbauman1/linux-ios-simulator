@@ -129,3 +129,7 @@ public struct GenerableMacro: ExtensionMacro, MemberMacro {
 public struct GuideMacro: PeerMacro {
   public static func expansion(of node: AttributeSyntax, providingPeersOf declaration: some DeclSyntaxProtocol, in context: some MacroExpansionContext) throws -> [DeclSyntax] { [] }
 }
+/// `#Playground` of the module Playgrounds: nothing in an app.
+public struct PlaygroundMacro: DeclarationMacro {
+  public static func expansion(of node: some FreestandingMacroExpansionSyntax, in context: some MacroExpansionContext) throws -> [DeclSyntax] { [] }
+}

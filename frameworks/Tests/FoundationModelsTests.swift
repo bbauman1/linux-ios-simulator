@@ -1,5 +1,9 @@
 import Foundation
 import FoundationModels
+import Playgrounds
+
+#Playground { let trip = try await LanguageModelSession().respond(to: "A trip", generating: Trip.self); print(trip.content) }
+#Playground("With a name") { _ = 1 }
 
 @Generable(description: "A trip") struct Trip: Equatable {
   @Guide(description: "A short title") var title: String
