@@ -527,7 +527,7 @@ public struct InvalidRequestError: Swift.Error, @unchecked Sendable {
   init() {}
 }
 open class SKProductStorePromotionController: NSObject, @unchecked Sendable {
-  public static func `default`() -> Self { _missing("`default`") }
+  public static func `default`() -> Self { .init() }
 }
 public enum SKProductStorePromotionVisibility: Int, Sendable {
   case `default` = 0

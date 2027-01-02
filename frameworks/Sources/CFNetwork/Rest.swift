@@ -98,18 +98,6 @@ public enum CFNetworkErrors: Int32, Sendable {
   case cfurlErrorBackgroundSessionWasDisconnected = -997
   case cfurlErrorFileOutsideSafeArea = -1104
 }
-open class CFHost: NSObject, @unchecked Sendable {
-}
-public enum CFHostInfoType: Int32, Sendable {
-  case addresses = 0
-  case names = 1
-  case reachability = 2
-}
-public struct CFHostClientContext: @unchecked Sendable {
-  public var info: UnsafeMutableRawPointer? = nil
-  private var _version: CFIndex?; public var version: CFIndex { get { _version ?? 0 } set { _version = newValue } }
-  public init() {  }
-}
 open class CFHTTPAuthentication: NSObject, @unchecked Sendable {
 }
 open class CFNetDiagnostic: NSObject, @unchecked Sendable {
@@ -180,17 +168,7 @@ nonisolated(unsafe) public let kCFDNSServiceFailureKey: CFString = "kCFDNSServic
 nonisolated(unsafe) public let kCFFTPStatusCodeKey: CFString = "kCFFTPStatusCodeKey"
 nonisolated(unsafe) public let kCFErrorDomainCFNetwork: CFString = "kCFErrorDomainCFNetwork"
 nonisolated(unsafe) public let kCFErrorDomainWinSock: CFString = "kCFErrorDomainWinSock"
-public func CFHostCancelInfoResolution(_ a: CFHost, _ b: CFHostInfoType) { _idle() }
-public func CFHostCreateCopy(_ a: CFAllocator?, _ b: CFHost) -> Unmanaged<CFHost> { _missing("CFHostCreateCopy") }
-public func CFHostCreateWithAddress(_ a: CFAllocator?, _ b: CFData) -> Unmanaged<CFHost> { _missing("CFHostCreateWithAddress") }
-public func CFHostCreateWithName(_ a: CFAllocator?, _ b: CFString) -> Unmanaged<CFHost> { _missing("CFHostCreateWithName") }
-public func CFHostGetAddressing(_ a: CFHost, _ b: UnsafeMutablePointer<DarwinBoolean>?) -> Unmanaged<CFArray>? { _idle(); return nil }
-public func CFHostGetNames(_ a: CFHost, _ b: UnsafeMutablePointer<DarwinBoolean>?) -> Unmanaged<CFArray>? { _idle(); return nil }
-public func CFHostGetReachability(_ a: CFHost, _ b: UnsafeMutablePointer<DarwinBoolean>?) -> Unmanaged<CFData>? { _idle(); return nil }
 public func CFHostGetTypeID() -> CFTypeID { _cfTypeID(of: CFHost.self) }
-public func CFHostScheduleWithRunLoop(_ a: CFHost, _ b: CFRunLoop, _ c: CFString) { _idle() }
-public func CFHostStartInfoResolution(_ a: CFHost, _ b: CFHostInfoType, _ c: UnsafeMutablePointer<CFStreamError>?) -> Bool { _idle(); return false }
-public func CFHostUnscheduleFromRunLoop(_ a: CFHost, _ b: CFRunLoop, _ c: CFString) { _idle() }
 public func CFNetworkCopyProxiesForURL(_ a: CFURL, _ b: CFDictionary) -> Unmanaged<CFArray> { _idle(); return .passRetained(NSArray()) }
 public func CFNetworkCopyProxiesForAutoConfigurationScript(_ a: CFString, _ b: CFURL, _ c: UnsafeMutablePointer<Unmanaged<CFError>?>?) -> Unmanaged<CFArray>? { _idle(); return nil }
 nonisolated(unsafe) public let kCFProxyAutoConfigurationHTTPResponseKey: CFString = "kCFProxyAutoConfigurationHTTPResponseKey"

@@ -367,6 +367,7 @@ int _NSGetExecutablePath(char *buffer, uint32_t *size) {
 }
 const char *getprogname(void) { return program_invocation_short_name; }
 int pthread_main_np(void) { return gettid() == getpid(); }
+pthread_t pthread_from_mach_thread_np(mach_port_t port) { return port == (mach_port_t)gettid() ? pthread_self() : 0; }
 mach_port_t pthread_mach_thread_np(pthread_t thread) { return pthread_equal(thread, pthread_self()) ? (mach_port_t)gettid() : 0; }
 int pthread_threadid_np(const void *thread, uint64_t *identifier) {
   if (!identifier) return EINVAL;
