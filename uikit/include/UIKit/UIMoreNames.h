@@ -122,6 +122,8 @@ typedef NS_ENUM(NSInteger, UISceneCaptureState) { UISceneCaptureStateUnspecified
 @end
 @interface UIBarItem (UIAccessibilityIdentification) <UIAccessibilityIdentification>
 @end
+@interface UITab (UIAccessibilityIdentification) <UIAccessibilityIdentification>
+@end
 @interface UIAlertAction (UIAccessibilityIdentification) <UIAccessibilityIdentification>
 @end
 @interface UIMenuElement (UIAccessibilityIdentification) <UIAccessibilityIdentification>
@@ -155,6 +157,9 @@ typedef NS_ENUM(NSInteger, UISceneCaptureState) { UISceneCaptureStateUnspecified
 @property(nonatomic) BOOL adjustsImageSizeForAccessibilityContentSizeCategory;
 @end
 @interface UIImageView (UIAccessibilityContentSizeCategoryImageAdjusting) <UIAccessibilityContentSizeCategoryImageAdjusting>
+@property(nonatomic) BOOL adjustsImageSizeForAccessibilityContentSizeCategory;
+@end
+@interface UIButton (UIAccessibilityContentSizeCategoryImageAdjusting) <UIAccessibilityContentSizeCategoryImageAdjusting>
 @property(nonatomic) BOOL adjustsImageSizeForAccessibilityContentSizeCategory;
 @end
 

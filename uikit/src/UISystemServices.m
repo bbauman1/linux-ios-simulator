@@ -52,6 +52,7 @@
 @end
 @implementation UIUpdateLink { __weak UIView *_view; __weak UIWindowScene *_scene; BOOL _forView; NSMutableArray *_actions; SIMUpdateTick *_tick; }
 + (instancetype)updateLinkForWindowScene:(UIWindowScene *)s { UIUpdateLink *l = [self new]; l->_scene = s; return l; }
++ (instancetype)updateLinkForWindowScene:(UIWindowScene *)s actionHandler:(void (^)(UIUpdateLink *, UIUpdateInfo *))h { UIUpdateLink *l = [self updateLinkForWindowScene:s]; [l addActionWithHandler:h]; return l; }
 + (instancetype)updateLinkForView:(UIView *)v { UIUpdateLink *l = [self new]; l->_view = v; l->_forView = YES; return l; }
 + (instancetype)updateLinkForView:(UIView *)v actionHandler:(void (^)(UIUpdateLink *, UIUpdateInfo *))h { UIUpdateLink *l = [self updateLinkForView:v]; [l addActionWithHandler:h]; return l; }
 - (instancetype)init { if ((self = [super init])) _actions = [NSMutableArray new]; return self; }
