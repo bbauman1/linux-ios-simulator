@@ -248,7 +248,8 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
 
     /// What the views want of the status bar and the bar for swiping home
     private(set) var statusBar = StatusBarWish()
-    var onStatusBar: (() -> Void)?
+    var onStatusBar: (() -> Void)?, onBar: ((HostedBar) -> Void)?
+    private var barChanges = 0
     /// When the animations of the last change end that isn't one of a loop, and whether a loop has changed something since
     private var end = 0.0, loops = false
     var _isBusy: Bool { isMade && window != nil && (host.isAdvancing || host.needsUpdate && !loops || now() < end) }
@@ -268,6 +269,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
             if host.isOnlyLooping { loops = true } else { (loops, end) = (false, animator.end) }
             elementsAreOld = true
             if statusBar != host.statusBar { statusBar = host.statusBar; onStatusBar?() }
+            if barChanges != host.barChanges { barChanges = host.barChanges; onBar?(host.hostedBar) }
             if sizesContent, before != intrinsicContentSize { invalidateIntrinsicContentSize(); superview?.setNeedsLayout() }
             onIdealSize?(probe.ideal)
         }
@@ -317,7 +319,11 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         settle()
         return size.width > 0 && ideal.width > size.width ? fits : ideal
     }
-    private func settle() { _ = host.accessibilityElements() }
+    private func settle() {
+        ViewHost.measured = bounds.width > 0 ? nil : host
+        defer { ViewHost.measured = nil }
+        _ = host.accessibilityElements()
+    }
 
     // MARK: Input
 
@@ -374,6 +380,11 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     var _textBeforeCaret: String { host.textBeforeCaret }
     var _wantsKeyboard: Bool { host.isEditingText }
     func insertText(_ text: String) { _ = host.type(text) }
+    func _pressKey(_ name: String) -> Bool {
+        guard isMade, host.pressKey(name) else { return false }
+        followFocus()
+        return true
+    }
     func deleteBackward() { _ = host.type("\u{8}") }
     // UIKit sends Command and a letter as these.
     override func selectAll(_ sender: Any?) { _ = host.pressKey("command+a") }
@@ -411,6 +422,9 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
             // `preferredColorScheme` and `environment(\.colorScheme, …)` count for the UIKit views inside too
             let scheme = environments[p.id]?.colorScheme, style: UIUserInterfaceStyle = scheme == nil || (scheme == .dark) == isDark ? .unspecified : scheme == .dark ? .dark : .light
             if view.overrideUserInterfaceStyle != style { view.overrideUserInterfaceStyle = style }
+            // A UIKit page in SwiftUI's sheet lies above the others too: its bar keeps away from the sheet's top.
+            let isRaised = environments[p.id]?.isInSheet == true && traitCollection.userInterfaceLevel != .elevated
+            if view.isRaised != isRaised { view.isRaised = isRaised }
             view.move(to: p); order += view.shadowViews; order.append(view)
             guard i < above.count else { continue }
             let layer = layerViews[i], area = above[i].drawnArea.intersection(bounds).integral

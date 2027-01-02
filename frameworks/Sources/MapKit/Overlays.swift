@@ -5,6 +5,7 @@ import UIKit
 
 // What goes on a map: annotations, shapes, and the views and renderers that draw them.
 
+#if !SIM_OBJC_RUNTIME
 /// In Apple's Objective-C protocol the titles are optional members, so reading one through `any MKAnnotation` gives `String??`,
 /// while a class of the app declares a plain `String?`. Two protocols give both.
 public protocol _MKTitled {
@@ -37,10 +38,12 @@ public protocol MKOverlay: MKAnnotation {
 extension MKOverlay {
   public func intersects(_ mapRect: MKMapRect) -> Bool { boundingMapRect.intersects(mapRect) }
   public func canReplaceMapContent() -> Bool { false }
+  var hidesMap: Bool { canReplaceMapContent() }
 }
+#endif
 
 /*@objc(MKShape)*/ open class MKShape: NSObject, @unchecked Sendable {
-  open var title: String?, subtitle: String?
+  /*@objc*/ open var title: String?, subtitle: String?
   public override init() {}
 }
 /*@objc(MKPointAnnotation)*/ open class MKPointAnnotation: MKShape, MKAnnotation, @unchecked Sendable {
@@ -83,8 +86,8 @@ extension MKOverlay {
   open func getCoordinates(_ target: UnsafeMutablePointer<CLLocationCoordinate2D>, range: NSRange) {
     for i in 0..<range.length { target[i] = places[range.location + i] }
   }
-  open var coordinate: CLLocationCoordinate2D { MKMapPoint(x: boundingMapRect.midX, y: boundingMapRect.midY).coordinate }
-  open var boundingMapRect: MKMapRect {
+  /*@objc*/ open var coordinate: CLLocationCoordinate2D { MKMapPoint(x: boundingMapRect.midX, y: boundingMapRect.midY).coordinate }
+  /*@objc*/ open var boundingMapRect: MKMapRect {
     places.map(MKMapPoint.init).reduce(.null) { $0.union(MKMapRect(origin: $1, size: .init())) }
   }
 }
@@ -452,7 +455,7 @@ public struct MKAnnotationViewZPriority: RawRepresentable, Hashable, Sendable {
 /// `type.init(annotation:reuseIdentifier:)` in an app. simrewrite puts this there.
 @MainActor public func _simMake<T: MKAnnotationView>(_ type: T.Type, annotation: (any MKAnnotation)?, reuseIdentifier: String?) -> T { type.init(annotation: annotation, reuseIdentifier: reuseIdentifier) }
 /*@objc(MKAnnotationView)*/ @preconcurrency @MainActor open class MKAnnotationView: UIView {
-  public enum DragState: UInt, Sendable { case none, starting, dragging, canceling, ending }
+  /*@objc(MKAnnotationViewDragState)*/ public enum DragState: UInt, Sendable { case none, starting, dragging, canceling, ending }
   public enum CollisionMode: Int, Sendable { case rectangle, circle, none }
   open var annotation: (any MKAnnotation)?
   /// The view of the cluster that this one is hidden in.
@@ -524,6 +527,26 @@ private final class Halo: UIView {
   open var glyphText: String? { didSet { setNeedsDisplay() } }
   open var glyphImage: UIImage? { didSet { setNeedsDisplay() } }
   open var selectedGlyphImage: UIImage?, animatesWhenAdded = false
+  /// What an app set on `appearance()` of a class. Markers on a map take it where they have no value of their own.
+  private static var samples: [ObjectIdentifier: MKMarkerAnnotationView] = [:]
+  private static func sample() -> MKMarkerAnnotationView {
+    if let known = samples[ObjectIdentifier(self)] { return known }
+    let new = _simMake(self, annotation: nil, reuseIdentifier: nil); samples[ObjectIdentifier(self)] = new; return new
+  }
+#if SIM_OBJC_RUNTIME
+  public override class func appearance() -> Self { sample() as! Self }
+#else
+  public static func appearance() -> Self { sample() as! Self }
+#endif
+  final func takeAppearance() {
+    // The app's own classes first, then the ones they come from.
+    let known = Self.samples.values.filter { $0 !== self && isKind(of: type(of: $0)) }.sorted { $0 !== $1 && $0.isKind(of: type(of: $1)) }
+    for s in known {
+      if markerTintColor == nil { markerTintColor = s.markerTintColor }
+      if glyphTintColor == nil { glyphTintColor = s.glyphTintColor }
+      if glyphText == nil, glyphImage == nil { glyphText = s.glyphText; glyphImage = s.glyphImage }
+    }
+  }
   open var titleVisibility = MKFeatureVisibility.adaptive, subtitleVisibility = MKFeatureVisibility.adaptive
   public required init(annotation: (any MKAnnotation)?, reuseIdentifier: String?) {
     super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)

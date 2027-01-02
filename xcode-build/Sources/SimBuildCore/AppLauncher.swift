@@ -19,7 +19,7 @@ public struct AppLauncher {
     }
 
     /// Creates the folders that iOS promises. With `reset`, removes what earlier runs saved.
-    public func prepareContainer(reset: Bool = false) throws {
+    public func prepareContainer(reset: Bool = false, shared: Bool = false) throws {
         let files = FileManager.default
         let marker = container.appending(path: Self.marker)
         if reset, files.fileExists(atPath: container) {
@@ -33,10 +33,11 @@ public struct AppLauncher {
         for folder in ["Documents", "Library/Caches", "Library/Preferences", "tmp"] {
             try files.createDirectory(atPath: container.appending(path: folder), withIntermediateDirectories: true)
         }
-        try? files.removeItem(atPath: fontFolder)
+        // The app may be running, and need its fonts.
+        if !shared { try? files.removeItem(atPath: fontFolder) }
         for name in appFonts {
             let font = executable.deletingLastPathComponent.appending(path: name), link = fontFolder.appending(path: name)
-            guard files.fileExists(atPath: font) else { continue }
+            guard files.fileExists(atPath: font), !shared || !files.fileExists(atPath: link) else { continue }
             try files.createDirectory(atPath: link.deletingLastPathComponent, withIntermediateDirectories: true)
             try files.createSymbolicLink(atPath: link, withDestinationPath: font)
         }

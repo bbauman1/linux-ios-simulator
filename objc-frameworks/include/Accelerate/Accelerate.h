@@ -1,4 +1,9 @@
 #pragma once
+// Signal, vector and matrix functions, which Objective-C apps get from the Swift module. Swift has its own.
+#if !defined(__swift__) && __has_include(<Accelerate/vDSP.h>)
+#include <Accelerate/vDSP.h>
+#endif
+#ifdef __OBJC__  // as Core Graphics' header here
 // The vImage functions for 8-bit, 4-channel images that apps use to shrink, blur and tint. Clean room, from public documentation.
 #include <CoreFoundation/CoreFoundation.h>
 #include <CoreGraphics/CoreGraphics.h>
@@ -81,6 +86,7 @@ CF_EXPORT vImage_Error vImageHistogramCalculation_ARGB8888(const vImage_Buffer *
 CF_EXPORT vImage_Error vImageConvert_BGRA8888toRGB565(const vImage_Buffer *src, const vImage_Buffer *dst, vImage_Flags flags);
 CF_EXPORT vImage_Error vImageConvert_RGB565toBGRA8888(Pixel_8 alpha, const vImage_Buffer *src, const vImage_Buffer *dst, vImage_Flags flags);
 
+#if defined(__swift__) || !__has_include(<Accelerate/vDSP.h>)
 // vDSP: Fourier transforms. Swift's Accelerate module has the simple vector functions and the names for lengths and strides.
 #ifndef __swift__
 typedef unsigned long vDSP_Length;
@@ -103,40 +109,5 @@ CF_EXPORT void vDSP_ztoc(const DSPSplitComplex *z, long iz, DSPComplex *c, long 
 CF_EXPORT void vDSP_zvabs(const DSPSplitComplex *a, long ia, float *c, long ic, unsigned long n);
 CF_EXPORT void vDSP_zvmags(const DSPSplitComplex *a, long ia, float *c, long ic, unsigned long n);
 CF_EXPORT void vDSP_hann_window(float *c, unsigned long n, int flags);
-#ifndef __swift__
-// A single number comes as a pointer. vsub and vdiv take what is subtracted, or divided by, first.
-CF_EXPORT void vDSP_vadd(const float *a, vDSP_Stride ia, const float *b, vDSP_Stride ib, float *c, vDSP_Stride ic, vDSP_Length n);
-CF_EXPORT void vDSP_vsub(const float *b, vDSP_Stride ib, const float *a, vDSP_Stride ia, float *c, vDSP_Stride ic, vDSP_Length n);
-CF_EXPORT void vDSP_vmul(const float *a, vDSP_Stride ia, const float *b, vDSP_Stride ib, float *c, vDSP_Stride ic, vDSP_Length n);
-CF_EXPORT void vDSP_vdiv(const float *b, vDSP_Stride ib, const float *a, vDSP_Stride ia, float *c, vDSP_Stride ic, vDSP_Length n);
-CF_EXPORT void vDSP_vsmul(const float *a, vDSP_Stride ia, const float *b, float *c, vDSP_Stride ic, vDSP_Length n);
-CF_EXPORT void vDSP_vsadd(const float *a, vDSP_Stride ia, const float *b, float *c, vDSP_Stride ic, vDSP_Length n);
-CF_EXPORT void vDSP_vsdiv(const float *a, vDSP_Stride ia, const float *b, float *c, vDSP_Stride ic, vDSP_Length n);
-CF_EXPORT void vDSP_vsma(const float *a, vDSP_Stride ia, const float *b, const float *c, vDSP_Stride ic, float *d, vDSP_Stride id, vDSP_Length n);
-CF_EXPORT void vDSP_vma(const float *a, vDSP_Stride ia, const float *b, vDSP_Stride ib, const float *c, vDSP_Stride ic, float *d, vDSP_Stride id, vDSP_Length n);
-CF_EXPORT void vDSP_sve(const float *a, vDSP_Stride ia, float *c, vDSP_Length n);
-CF_EXPORT void vDSP_svesq(const float *a, vDSP_Stride ia, float *c, vDSP_Length n);
-CF_EXPORT void vDSP_svemg(const float *a, vDSP_Stride ia, float *c, vDSP_Length n);
-CF_EXPORT void vDSP_meanv(const float *a, vDSP_Stride ia, float *c, vDSP_Length n);
-CF_EXPORT void vDSP_measqv(const float *a, vDSP_Stride ia, float *c, vDSP_Length n);
-CF_EXPORT void vDSP_rmsqv(const float *a, vDSP_Stride ia, float *c, vDSP_Length n);
-CF_EXPORT void vDSP_maxv(const float *a, vDSP_Stride ia, float *c, vDSP_Length n);
-CF_EXPORT void vDSP_minv(const float *a, vDSP_Stride ia, float *c, vDSP_Length n);
-CF_EXPORT void vDSP_maxmgv(const float *a, vDSP_Stride ia, float *c, vDSP_Length n);
-CF_EXPORT void vDSP_minmgv(const float *a, vDSP_Stride ia, float *c, vDSP_Length n);
-CF_EXPORT void vDSP_dotpr(const float *a, vDSP_Stride ia, const float *b, vDSP_Stride ib, float *c, vDSP_Length n);
-CF_EXPORT void vDSP_vclr(float *c, vDSP_Stride ic, vDSP_Length n);
-CF_EXPORT void vDSP_vfill(const float *a, float *c, vDSP_Stride ic, vDSP_Length n);
-CF_EXPORT void vDSP_vclip(const float *a, vDSP_Stride ia, const float *b, const float *c, float *d, vDSP_Stride id, vDSP_Length n);
-CF_EXPORT void vDSP_vabs(const float *a, vDSP_Stride ia, float *c, vDSP_Stride ic, vDSP_Length n);
-CF_EXPORT void vDSP_vneg(const float *a, vDSP_Stride ia, float *c, vDSP_Stride ic, vDSP_Length n);
-CF_EXPORT void vDSP_vsq(const float *a, vDSP_Stride ia, float *c, vDSP_Stride ic, vDSP_Length n);
-CF_EXPORT void vDSP_vramp(const float *a, const float *b, float *c, vDSP_Stride ic, vDSP_Length n);
-CF_EXPORT void vDSP_vdbcon(const float *a, vDSP_Stride ia, const float *b, float *c, vDSP_Stride ic, vDSP_Length n, unsigned int f);
-CF_EXPORT void vDSP_vflt16(const short *a, vDSP_Stride ia, float *c, vDSP_Stride ic, vDSP_Length n);
-CF_EXPORT void vDSP_vfltu8(const unsigned char *a, vDSP_Stride ia, float *c, vDSP_Stride ic, vDSP_Length n);
-CF_EXPORT void vDSP_vfix16(const float *a, vDSP_Stride ia, short *c, vDSP_Stride ic, vDSP_Length n);
-CF_EXPORT void vDSP_vfixu8(const float *a, vDSP_Stride ia, unsigned char *c, vDSP_Stride ic, vDSP_Length n);
-CF_EXPORT void vDSP_vswap(float *a, vDSP_Stride ia, float *b, vDSP_Stride ib, vDSP_Length n);
-CF_EXPORT void vDSP_mmul(const float *a, vDSP_Stride ia, const float *b, vDSP_Stride ib, float *c, vDSP_Stride ic, vDSP_Length m, vDSP_Length n, vDSP_Length p);
+#endif
 #endif

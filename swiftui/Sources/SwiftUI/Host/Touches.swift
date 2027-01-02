@@ -79,6 +79,7 @@ extension ViewHost {
 
     /// Puts a finger down. Times are in seconds on any clock, the same one for all touch calls and `advance`.
     public func touchBegan(at point: CGPoint, time: Double) {
+        finishStarting()
         guard touch == nil else { return }
         editing.isCopiedNew = false
         advance(to: time)

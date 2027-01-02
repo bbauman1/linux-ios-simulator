@@ -26,6 +26,11 @@ static int gFailures, gChecks;
 #include "../examples/MotionApp.h"
 #include "../examples/CalendarApp.h"
 
+// The tests make windows without a scene, which an app whose scene has a delegate doesn't show.
+static void LaunchForTests(void) {
+  SIMHostLaunch(@"AppDelegate");
+  for (UIScene *s in UIApplication.sharedApplication.connectedScenes) s.delegate = nil;
+}
 static UIView *FreshRoot(void) {
   UIViewController *vc = [UIViewController new];
   vc.view.backgroundColor = UIColor.whiteColor;
@@ -4400,6 +4405,104 @@ static void TestCrowdedCenters(void) {
   CHECK(all[0].frame.size.width > 70 && all[1].frame.size.width < 51);
 }
 
+// Right after reloadData the old rows and headers are still there, until the next layout.
+static NSMutableString *gSaid;
+@interface ToldCell : UITableViewCell
+@end
+@implementation ToldCell
+- (void)prepareForReuse { [super prepareForReuse]; [gSaid appendString:self.superview ? @"in " : @"out "]; }
+@end
+@interface ToldPage : UIViewController
+@end
+@implementation ToldPage
+- (void)viewWillDisappear:(BOOL)a { [super viewWillDisappear:a]; [gSaid appendString:self.view.window ? @"will " : @"will-alone "]; }
+- (void)viewDidDisappear:(BOOL)a { [super viewDidDisappear:a]; [gSaid appendString:@"did "]; }
+@end
+// Hiding a window or taking its scene says nothing to its page. Letting go of it does.
+static void TestReleasedWindows(void) {
+  for (int way = 0; way < 4; way++) {
+    gSaid = [NSMutableString new];
+    __weak UIViewController *page;
+    @autoreleasepool {
+      UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+      ToldPage *p = [ToldPage new]; page = p;
+      w.rootViewController = p; w.hidden = NO;
+      SIMHostAdvance(0.1);
+      if (way == 1) w.hidden = YES;
+      if (way == 2) w.windowScene = nil;
+      if (way == 3) w.rootViewController = nil;
+      CHECK([gSaid isEqual:way == 3 ? @"will " : @""]);
+    }
+    if (way == 3) SIMHostAdvance(0.1);
+    CHECK([gSaid isEqual:way == 3 ? @"will did " : @"will-alone did "]);
+    CHECK(!page);
+  }
+  gSaid = nil;
+  SIMHostAdvance(0.1);
+}
+// A window whose field has the keyboard goes away when its app lets go of it.
+static void TestReleasedFields(void) {
+  for (int way = 0; way < 4; way++) {
+    __weak UIWindow *gone; __weak UITextField *field;
+    gSaid = [NSMutableString new];
+    @autoreleasepool {
+      UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds]; gone = w;
+      w.rootViewController = [ToldPage new]; w.hidden = NO;
+      UITextField *f = [[UITextField alloc] initWithFrame:CGRectMake(20, 200, 300, 40)]; field = f;
+      [w.rootViewController.view addSubview:f];
+      if (way == 1) { SIMHostTouch(UITouchPhaseBegan, 0, CGPointMake(60, 220)); SIMHostAdvance(0.05); SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(60, 220)); }
+      else [f becomeFirstResponder];
+      SIMHostAdvance(0.6);
+      CHECK(f.isFirstResponder);
+      if (way == 2) { [w endEditing:YES]; SIMHostAdvance(0.6); }
+      // Another window becomes the key one while the field has the keyboard, as when a form over the app closes.
+      if (way == 3) { UIWindow *before = UIApplication.sharedApplication.keyWindow; [w makeKeyWindow]; SIMHostAdvance(0.1); [before makeKeyWindow]; }
+      w.windowScene = nil;
+    }
+    SIMHostAdvance(0.6);
+    if (gone || field) fprintf(stderr, "way %d: window %d field %d\n", way, gone != nil, field != nil);
+    CHECK(!gone && !field && [gSaid isEqual:@"will-alone did "]);
+  }
+  gSaid = nil;
+}
+@interface ReloadSource : NSObject <UITableViewDataSource, UITableViewDelegate, UICollectionViewDataSource>
+@end
+@implementation ReloadSource
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return 3; }
+- (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p { return [t dequeueReusableCellWithIdentifier:@"c" forIndexPath:p]; }
+- (UIView *)tableView:(UITableView *)t viewForHeaderInSection:(NSInteger)s { return [t dequeueReusableHeaderFooterViewWithIdentifier:@"h"]; }
+- (CGFloat)tableView:(UITableView *)t heightForHeaderInSection:(NSInteger)s { return 30; }
+- (NSInteger)collectionView:(UICollectionView *)c numberOfItemsInSection:(NSInteger)s { return 3; }
+- (UICollectionViewCell *)collectionView:(UICollectionView *)c cellForItemAtIndexPath:(NSIndexPath *)p { return [c dequeueReusableCellWithReuseIdentifier:@"c" forIndexPath:p]; }
+@end
+static NSArray<UIView *> *Kind(UIView *v, Class k) { NSMutableArray *a = [NSMutableArray new]; for (UIView *s in v.subviews) if ([s isKindOfClass:k]) [a addObject:s]; return a; }
+static void TestReloadKeepsViews(void) {
+  UIView *root = FreshRoot();
+  ReloadSource *source = [ReloadSource new];
+  UITableView *t = [[UITableView alloc] initWithFrame:CGRectMake(0, 100, 300, 300) style:UITableViewStylePlain];
+  [t registerClass:[ToldCell class] forCellReuseIdentifier:@"c"];
+  [t registerClass:[UITableViewHeaderFooterView class] forHeaderFooterViewReuseIdentifier:@"h"];
+  t.dataSource = source; t.delegate = source;
+  UICollectionView *c = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 420, 300, 300) collectionViewLayout:[UICollectionViewFlowLayout new]];
+  [c registerClass:[UICollectionViewCell class] forCellWithReuseIdentifier:@"c"];
+  c.dataSource = source;
+  [root addSubview:t]; [root addSubview:c]; SIMHostAdvance(0.1);
+  NSSet *rows = [NSSet setWithArray:Kind(t, [UITableViewCell class])], *items = [NSSet setWithArray:Kind(c, [UICollectionViewCell class])];
+  UIView *header = Kind(t, [UITableViewHeaderFooterView class]).firstObject;
+  CHECK(rows.count == 3 && items.count == 3 && header);
+  gSaid = [NSMutableString new];
+  [t reloadData]; [c reloadData];
+  CHECK([[NSSet setWithArray:Kind(t, [UITableViewCell class])] isEqual:rows] && header.superview == t);
+  CHECK([[NSSet setWithArray:Kind(c, [UICollectionViewCell class])] isEqual:items]);
+  CHECK(!gSaid.length && t.visibleCells.count == 3 && [gSaid isEqual:@"in in in "] && c.visibleCells.count == 0);
+  SIMHostAdvance(0.1);
+  CHECK([[NSSet setWithArray:Kind(t, [UITableViewCell class])] isEqual:rows] && Kind(t, [UITableViewCell class]).count == 3);
+  CHECK(Kind(t, [UITableViewHeaderFooterView class]).count == 1 && Kind(c, [UICollectionViewCell class]).count == 3);
+  t.dataSource = nil; SIMHostAdvance(0.1);
+  CHECK(Kind(t, [UITableViewCell class]).count == 0);
+  FreshRoot();
+}
+
 // A photo cropper's cover: a view of 1000 points with a hole of 4 points, scaled until the hole fits the crop (Mantis).
 static void TestScaledHole(NSString *dir) {
   for (int kind = 0; kind < 6; kind++) {  // a blur with a mask view, a plain view with one, and a shape layer
@@ -4452,6 +4555,14 @@ static void TestOwnViewsInBars(void) {
   vc.navigationItem.leftBarButtonItems = @[ tall ];
   [w layoutIfNeeded];
   CHECK(fabs(tall.customView.bounds.size.height - 44) < 0.5);
+  UIView *title = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 100, 60)];
+  vc.navigationItem.titleView = title;
+  for (int i = 0; i < 2; i++) {
+    [n.navigationBar setNeedsLayout];
+    [w layoutIfNeeded];
+    CHECK(fabs(title.bounds.size.height - 44) < 0.5 && fabs([title convertRect:title.bounds toView:n.navigationBar].origin.y) < 0.5, @"%@", NSStringFromCGRect(title.frame));
+  }
+  vc.navigationItem.titleView = nil;
   UIBarButtonItem *e = Own(30, 30), *f = Own(40, 30), *g = Own(30, 30);
   UIBarButtonItem *space = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace target:nil action:nil];
   n.toolbarHidden = NO;
@@ -9407,6 +9518,44 @@ static void TestQuestions(NSString *dir) {
   [NSNotificationCenter.defaultCenter removeObserver:a];
   [NSNotificationCenter.defaultCenter removeObserver:b];
 }
+extern void SIMShowReview(void (^)(NSInteger));
+static void TestReview(NSString *dir) {
+  FreshRoot().backgroundColor = UIColor.whiteColor;
+  UIApplication *app = UIApplication.sharedApplication;
+  __block NSInteger stars = -1;
+  SIMShowReview(^(NSInteger n) { stars = n; });
+  SIMShowReview(^(NSInteger n) { stars = 9; });  // one is enough
+  SIMHostAdvance(1);
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"review.png"]);
+  CHECK(app.applicationState == UIApplicationStateInactive);
+  SIMHostTap(Center(@"Not Now"));
+  SIMHostAdvance(1);
+  CHECK(stars == 0);
+  CHECK(app.applicationState == UIApplicationStateActive);
+  SIMShowReview(^(NSInteger n) { stars = n; });
+  SIMHostAdvance(1);
+  SIMHostTap(Center(@"4 stars"));
+  SIMHostAdvance(0.5);
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"review-stars.png"]);
+  CHECK(SIMHostFindElement(@"Not Now") == nil);
+  SIMHostTap(Center(@"Submit"));
+  SIMHostAdvance(0.5);
+  CHECK(SIMHostFindElement(@"4 stars") == nil);
+  SIMHostTap(Center(@"OK"));
+  SIMHostAdvance(1);
+  CHECK(stars == 4);
+  // A question waits behind it.
+  __block BOOL allowed = NO;
+  SIMShowReview(^(NSInteger n) {});
+  SIMShowQuestion(@"May I?", @"", @"No", @"Yes", ^(BOOL yes) { allowed = yes; });
+  SIMHostAdvance(1);
+  CHECK(SIMHostFindElement(@"May I?") == nil);
+  SIMHostTap(Center(@"Not Now"));
+  SIMHostAdvance(1);
+  SIMHostTap(Center(@"Yes"));
+  SIMHostAdvance(1);
+  CHECK(allowed);
+}
 static int gLocal;
 @interface LocalDelegate : NSObject <UIApplicationDelegate>
 @end
@@ -10044,6 +10193,21 @@ static void TestMoreTabs(NSString *dir) {
   SIMHostTap(CGPointMake(353, y));
   SIMHostAdvance(1);
   CHECK(t.selectedIndex == NSNotFound && t.moreNavigationController.viewControllers.count == 1 && six.viewControllers.count == 1);
+  // Edit opens the page for arranging the tabs. Dragged to the bar, a tab changes places with the one that is there.
+  SIMHostTap(CGPointMake(361, 75));
+  SIMHostAdvance(0.6);
+  CHECK(SIMHostFindElement(@"Configure") && !SIMHostFindElement(@"Edit"));
+  WriteOutput(dir, @"more-tab-configure");
+  CGRect seven = FrameOf(@"Seven");
+  SIMHostSwipe(CGPointMake(CGRectGetMidX(seven), CGRectGetMidY(seven)), CGPointMake(197, y), 0.4);
+  SIMHostAdvance(0.3);
+  CHECK([t.tabBar.items[2].title isEqualToString:@"Seven"] && t.viewControllers[2] == pages[2]);
+  SIMHostTap(CGPointMake(361, 75));
+  SIMHostAdvance(0.6);
+  CHECK(!SIMHostFindElement(@"Configure") && t.viewControllers[2] == pages[6] && t.viewControllers[6] == pages[2]);
+  CHECK(SIMHostFindElement(@"Three") && t.selectedViewController == t.moreNavigationController);
+  t.viewControllers = pages;
+  SIMHostAdvance(0.3);
   SIMHostTap(CGPointMake(40, y));
   SIMHostAdvance(0.5);
   // A new item for a page behind the list leaves the bar as it is.
@@ -11366,6 +11530,12 @@ static void TestStoryboardHeights(void) {
   UITableView *grouped = [[UITableView alloc] initWithFrame:CGRectMake(0, 0, 300, 400) style:UITableViewStyleGrouped];
   grouped.sectionHeaderHeight = grouped.sectionFooterHeight = 10; grouped.dataSource = source; [root addSubview:grouped]; [grouped layoutIfNeeded];
   CHECK([grouped rectForHeaderInSection:1].size.height > 25 && [grouped rectForFooterInSection:0].size.height == 10);
+  // Fixed rows: one without a height of its own has the table's.
+  NSDictionary *node = @{@"version" : @1, @"placeholders" : @{}, @"objects" : @[ @{@"class" : @"UITableView", @"id" : @"t", @"properties" : @{@"rowHeight" : @66, @"frame" : @{@"$rect" : @[ @0, @0, @300, @400 ]}},
+    @"sections" : @[ @{@"cells" : @[ @{@"class" : @"UITableViewCell", @"id" : @"a", @"rowHeight" : @50}, @{@"class" : @"UITableViewCell", @"id" : @"b"} ]} ]} ]};
+  UITableView *fixed = [[UINib nibWithData:[NSJSONSerialization dataWithJSONObject:node options:0 error:NULL] bundle:nil] instantiateWithOwner:nil options:nil].firstObject;
+  NSArray *heights = fixed.simStaticSections.firstObject[@"heights"];
+  CHECK([heights isEqual:(@[ @50, @66 ])], "%s", heights.description.UTF8String);
   ConstraintsController *c = [ConstraintsController new];
   [root addSubview:c.view]; SIMHostAdvance(0.1);
   CHECK(c->_updates == 1);
@@ -11824,11 +11994,11 @@ static void TestSharingOnAPad(void) {
   SIMHostAdvance(0.1);
   CGRect f = [share.view convertRect:share.view.bounds toView:nil];
   if (SIMSystemVersion() < 26) CHECK(fabs(f.origin.y - 64) < 1.5 || fabs(f.origin.y - 77) < 1.5);  // it points at the symbol, not at the whole button
-  CHECK(f.size.width >= 375 && f.size.width < 400 && CGRectGetMaxX(f) > 780 && f.origin.y < 120 && f.size.height < 300);
+  CHECK(f.size.width >= 375 && f.size.width < 400 && CGRectGetMaxX(f) > 780 && f.origin.y < 120 && (SIMSystemVersion() >= 26 ? f.size.height == 359 : f.size.height == 569));  // on iOS 18 with its arrow
   // Closed by a tap outside, so without a button for it. Places from Apple's pictures of page share, test app 24.
   UIControl *copy = (UIControl *)Spoken(share.view, @"Copy");
   CGRect at = [copy convertRect:copy.bounds toView:copy.superview];
-  CHECK(copy && !Spoken(share.view, @"Close") && (SIMSystemVersion() >= 26 ? fabs(CGRectGetMidX(at) - 58.5) < 0.6 && at.origin.y == 123.5 : at.origin.x == 16 && at.size.width == 343 && at.size.height == 50));
+  CHECK(copy && !Spoken(share.view, @"Close") && (SIMSystemVersion() >= 26 ? fabs(CGRectGetMidX(at) - 58.5) < 0.6 && at.origin.y == 241.5 : at.origin.x == 16 && at.origin.y == 200 && at.size.width == 343 && at.size.height == 50));
   __block UIActivityType chosen = nil;
   share.completionWithItemsHandler = ^(UIActivityType t, BOOL done, NSArray *r, NSError *x) { if (done) chosen = t; };
   [copy sendActionsForControlEvents:UIControlEventTouchUpInside];
@@ -12359,13 +12529,13 @@ int main(int argc, char **argv) {
     if (argc > 2 && !strcmp(argv[2], "first")) { SIMStartApp(nil, @"FirstDelegate"); return gFirstLayouts ? 0 : 1; }
     if (argc > 2 && !strcmp(argv[2], "sideways")) {
       SIMHostSetDevice((SIMDevice){852, 393, 3, {0, 59, 21, 59}});
-      SIMHostLaunch(@"AppDelegate");
+      LaunchForTests();
       TestSideways(dir);
       printf("%d checks sideways, %d failed\n", gChecks, gFailures);
       return gFailures > 0;
     }
     if (argc > 2 && !strcmp(argv[2], "turning")) {
-      SIMHostLaunch(@"AppDelegate");
+      LaunchForTests();
       TestTurning(dir);
       printf("%d checks while turning, %d failed\n", gChecks, gFailures);
       return gFailures > 0;
@@ -12373,12 +12543,15 @@ int main(int argc, char **argv) {
     if (argc > 2 && !strcmp(argv[2], "iphone16")) {
       SIMHostSetDevice(SIMDeviceIPhone16);
       SIMHostSetHardwareKeyboard(YES);
-      SIMHostLaunch(@"AppDelegate");
+      LaunchForTests();
       if (argc > 3) {  // one test alone, while working on it
         gWindow = UIApplication.sharedApplication.keyWindow ?: gWindow;
         if (!strcmp(argv[3], "title")) TestTitleMenu(dir);
+        if (!strcmp(argv[3], "more")) TestMoreTabs(dir);
         if (!strcmp(argv[3], "hole")) TestScaledHole(dir);
         if (!strcmp(argv[3], "centers")) TestCrowdedCenters();
+        if (!strcmp(argv[3], "reload")) TestReloadKeepsViews();
+        if (!strcmp(argv[3], "fields")) TestReleasedFields();
         if (!strcmp(argv[3], "peek")) TestPeeking(dir);
         if (!strcmp(argv[3], "controlmenus")) TestControlMenus();
         if (!strcmp(argv[3], "tables")) TestTableMembers(dir);
@@ -12410,7 +12583,7 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "printing")) TestPrinting();
         if (!strcmp(argv[3], "ticks")) TestTicksAndBadges(dir);
         if (!strcmp(argv[3], "kinds")) TestLayerKinds(dir);
-        if (!strcmp(argv[3], "banners")) { TestBanners(dir); TestQuestions(dir); TestPromptAndBubble(dir); }
+        if (!strcmp(argv[3], "banners")) { TestBanners(dir); TestQuestions(dir); TestReview(dir); TestPromptAndBubble(dir); }
         if (!strcmp(argv[3], "lists")) { TestTextLists(); TestListMarkers(dir); }
         if (!strcmp(argv[3], "lists")) TestListEditing(dir);
         if (!strcmp(argv[3], "statusbar")) TestStatusBar(dir);
@@ -12434,7 +12607,7 @@ int main(int argc, char **argv) {
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
-    TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+    TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestReleasedWindows(); TestReleasedFields(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
     TestCollectionMembers(dir);
@@ -12476,7 +12649,7 @@ int main(int argc, char **argv) {
     TestControlMenus();
     TestLayerKinds(dir);
     TestStatusBar(dir);
-    TestTextExtras(); TestCorners(); TestVibrancy(); TestDrawingExtras(); TestBanners(dir); TestQuestions(dir); TestPromptAndBubble(dir);
+    TestTextExtras(); TestCorners(); TestVibrancy(); TestDrawingExtras(); TestBanners(dir); TestQuestions(dir); TestReview(dir); TestPromptAndBubble(dir);
     TestTextLists();
     TestListMarkers(dir);
     CHECK(system([NSString stringWithFormat:@"'%s' '%@' sideways", argv[0], dir].UTF8String) == 0);  // by itself, because the screen is set once
@@ -12492,7 +12665,7 @@ int main(int argc, char **argv) {
       return gFailures != 0;
     }
     SIMHostSetHardwareKeyboard(YES);
-    SIMHostLaunch(@"AppDelegate");
+    LaunchForTests();
     TestHello(dir);
     TestGeometry();
     TestOrder();
