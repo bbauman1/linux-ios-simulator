@@ -30,8 +30,8 @@ extension addrinfo {
     self.init(ai_flags: ai_flags, ai_family: ai_family, ai_socktype: ai_socktype, ai_protocol: ai_protocol, ai_addrlen: ai_addrlen, ai_addr: ai_addr, ai_canonname: ai_canonname, ai_next: ai_next)
   }
 }
-/// Compares in a time that doesn't tell where the bytes differ: 0 if they are the same.
-public func timingsafe_bcmp(_ a: UnsafeRawPointer!, _ b: UnsafeRawPointer!, _ count: Int) -> Int32 {
+/// Compares in a time that doesn't tell where the bytes differ: 0 if they are the same. Darwin has it too, and then that one counts.
+@_disfavoredOverload public func timingsafe_bcmp(_ a: UnsafeRawPointer!, _ b: UnsafeRawPointer!, _ count: Int) -> Int32 {
   var found: UInt8 = 0
   for i in 0..<count { found |= a.load(fromByteOffset: i, as: UInt8.self) ^ b.load(fromByteOffset: i, as: UInt8.self) }
   return found == 0 ? 0 : 1
