@@ -666,10 +666,22 @@ index 36ce47a..6619729 100644
  // Allocating and Initializing 
  
 diff --git a/Source/Additions/GSObjCRuntime.m b/Source/Additions/GSObjCRuntime.m
-index 9145544..ebc761a 100644
+index 9145544..47c2505 100644
 --- a/Source/Additions/GSObjCRuntime.m
 +++ b/Source/Additions/GSObjCRuntime.m
-@@ -1979,7 +1979,8 @@ GSAutoreleasedBuffer(unsigned size)
+@@ -243,7 +243,10 @@ GSObjCFindVariable(id obj, const char *name,
+   Class		class = object_getClass(obj);
+   Ivar		ivar = class_getInstanceVariable(class, name);
+ 
+-  if (ivar == 0)
++  /* A variable of a Swift class that Objective-C can't express has no type.
++   */
++  if (ivar == 0 || ivar_getTypeEncoding(ivar) == 0
++    || *ivar_getTypeEncoding(ivar) == '\0')
+     {
+       return NO;
+     }
+@@ -1979,7 +1982,8 @@ GSAutoreleasedBuffer(unsigned size)
  #endif
  #define ALIGN __alignof__(double)
  
@@ -679,7 +691,7 @@ index 9145544..ebc761a 100644
    static Class	autorelease_class;
    static SEL	autorelease_sel;
    static id	(*autorelease_imp)(Class, SEL, id);
-@@ -1987,7 +1988,10 @@ GSAutoreleasedBuffer(unsigned size)
+@@ -1987,7 +1991,10 @@ GSAutoreleasedBuffer(unsigned size)
    static int	offset;
    NSObject	*o;
  
@@ -691,7 +703,7 @@ index 9145544..ebc761a 100644
      {
        buffer_class = [GSAutoreleasedMemory class];
        instance_size = class_getInstanceSize(buffer_class);
-@@ -1996,6 +2000,7 @@ GSAutoreleasedBuffer(unsigned size)
+@@ -1996,6 +2003,7 @@ GSAutoreleasedBuffer(unsigned size)
        autorelease_sel = @selector(addObject:);
        autorelease_imp = (id (*)(Class, SEL, id))
          [autorelease_class methodForSelector: autorelease_sel];
