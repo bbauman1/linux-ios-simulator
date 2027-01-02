@@ -4752,7 +4752,7 @@ static void TestVeilsOfSwiftUIBars(void) {
   s.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
   s.contentInset = UIEdgeInsetsMake(160, 0, 100, 0);
   [vc.view addSubview:holder]; [holder addSubview:between]; [between addSubview:s];
-  [vc setContentScrollView:s];
+  [vc setContentScrollView:s forEdge:NSDirectionalRectEdgeAll];
   [(id<VeiledBars>)holder simVeilBars:[NSValue valueWithUIEdgeInsets:UIEdgeInsetsMake(160, 44, 100, 0)]];
   s.contentSize = CGSizeMake(402, 2000);
   s.contentOffset = CGPointMake(0, -160);
