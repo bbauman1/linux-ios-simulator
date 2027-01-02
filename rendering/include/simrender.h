@@ -114,6 +114,14 @@ SR_API void sr_path_visit(const SrPath *, SrPathVisitor, void *user);
 // ----------------------------------------------------------------- images
 // RGBA, 8 bits per channel. `scale` is pixels per point.
 SR_API SrImage *sr_image_create_rgba(const void *pixels, int32_t width, int32_t height, int64_t bytes_per_row, bool premultiplied, double scale);
+typedef enum { SR_PIXELS_RGBA = 0, SR_PIXELS_RGBX, SR_PIXELS_BGRA, SR_PIXELS_BGRX, SR_PIXELS_ALPHA, SR_PIXELS_GRAY,
+               SR_PIXELS_DISPLAY_P3 = 16 } SrPixelFormat;  // in memory order; premultiplied. Add the last one for pixels in Display P3 instead of sRGB
+// The same for other formats, which are turned into RGBA on all cores. Without SR_PIXELS_DISPLAY_P3.
+SR_API SrImage *sr_image_create_pixels(const void *pixels, int32_t width, int32_t height, int64_t bytes_per_row, SrPixelFormat, double scale);
+// Triangles in space, three corners each, with four samples a pixel. `x` and `y` count samples, so they go to twice the size. A larger depth is nearer.
+// Colors are premultiplied, 0 to 1. Triangles that can be seen through are mixed from the back to the front, after the solid ones.
+typedef struct { float x, y, depth, unused, color[4]; } SrCorner;
+SR_API SrImage *sr_image_create_triangles(const SrCorner *, size_t count, int32_t width, int32_t height, double scale);
 SR_API SrImage *sr_image_create_encoded(const void *data, size_t length, double scale);  // PNG, JPEG, WebP, HEIC, AVIF, TIFF, BMP, ICO; pixels as stored
 // The Exif orientation of encoded data, 1 (upright) to 8. 0 if it is not an image.
 SR_API int32_t sr_image_encoded_orientation(const void *data, size_t length);
@@ -237,8 +245,6 @@ SR_API SrContext *sr_context_create_later_on(void *pixels, int32_t pixel_width, 
 SR_API void sr_context_draw_start(SrContext *, SrDone done, void *user);
 SR_API void sr_context_flush(SrContext *);  // bitmap contexts only; does nothing for the others
 // The same over the caller's pixels, which it draws on at once and which must outlive it: CGBitmapContextCreate.
-typedef enum { SR_PIXELS_RGBA = 0, SR_PIXELS_RGBX, SR_PIXELS_BGRA, SR_PIXELS_BGRX, SR_PIXELS_ALPHA, SR_PIXELS_GRAY,
-               SR_PIXELS_DISPLAY_P3 = 16 } SrPixelFormat;  // in memory order; premultiplied. Add the last one for pixels in Display P3 instead of sRGB
 SR_API SrContext *sr_context_create_bitmap_on(void *pixels, int32_t pixel_width, int32_t pixel_height, int64_t bytes_per_row, SrPixelFormat, double scale);
 
 SR_API void sr_context_save(SrContext *);

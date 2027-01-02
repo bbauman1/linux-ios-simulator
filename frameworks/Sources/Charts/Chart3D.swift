@@ -390,7 +390,7 @@ private struct Chart3DPlot: View {
       func corner(_ p: CGPoint, _ depth: Double, _ sign: Double) -> Raster3D.Vertex { .init(x: Float(p.x * full + side.x * sign), y: Float(p.y * full + side.y * sign), depth: Float(depth), color: color) }
       corners += [corner(a, da, -1), corner(a, da, 1), corner(b, db, 1), corner(a, da, -1), corner(b, db, 1), corner(b, db, -1)]
     }
-    guard let provider = CGDataProvider(data: Raster3D.draw(corners, width: width, height: height) as CFData), let image = CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent) else { return nil }
+    guard let image = Raster3D.draw(corners, width: width, height: height) else { return nil }
     return Image(decorative: image, scale: scale)
   }
   private struct Room: @unchecked Sendable { let start: UnsafeMutablePointer<Raster3D.Vertex> }

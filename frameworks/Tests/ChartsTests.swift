@@ -71,7 +71,7 @@ private struct Sliding: View {
     same(names(space.chartXAxisLabel("Wide").chart3DPose(.front)).joined(separator: " ").contains("Wide"), true, "a name of one's own")
     same([Chart3DPose.default, .left, .top].map { [$0.azimuth.degrees.rounded(), $0.inclination.degrees.rounded()] }, [[-30, 15], [90, 0], [0, 90]], "the angles of iOS 27.2")
 
-    func pixel(_ data: Data, _ x: Int, _ y: Int) -> [UInt8] { Array(data[(y * 8 + x) * 4..<(y * 8 + x) * 4 + 4]) }
+    func pixel(_ image: CGImage?, _ x: Int, _ y: Int) -> [UInt8] { let data = image!.dataProvider!.data! as Data; return Array(data[(y * 8 + x) * 4..<(y * 8 + x) * 4 + 4]) }
     func triangle(_ depth: Float, _ color: SIMD4<Float>) -> [Raster3D.Vertex] { [(0, 0), (32, 0), (0, 32)].map { .init(x: $0.0, y: $0.1, depth: depth, color: color) } }
     let red = triangle(1, .init(1, 0, 0, 1)), blue = triangle(0, .init(0, 0, 1, 1)), glass = triangle(2, .init(0, 0.5, 0, 0.5))
     same(pixel(Raster3D.draw(red + blue, width: 8, height: 8), 1, 1), [255, 0, 0, 255], "the nearer one is seen")

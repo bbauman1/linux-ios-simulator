@@ -4972,6 +4972,51 @@ static void tilted_cards() {
 }
 
 // The same card for several frames, in which it turns, shrinks and at last changes color. Its flat picture is kept, and must fit each time.
+// Pixels that an app made, in each order, and triangles in space.
+static void pixels_and_triangles() {
+    const int w = 37, h = 300, stride = w * 4 + 12;
+    std::vector<uint8_t> in((size_t)(stride * h)), out((size_t)(w * h * 4));
+    for (size_t i = 0; i < in.size(); i++) in[i] = (uint8_t)(i * 37 + i / 251);
+    for (SrPixelFormat f : {SR_PIXELS_RGBA, SR_PIXELS_RGBX, SR_PIXELS_BGRA, SR_PIXELS_BGRX, SR_PIXELS_ALPHA, SR_PIXELS_GRAY}) {
+        SrImage *i = sr_image_create_pixels(in.data(), w, h, stride, f, 1);
+        CHECK(i && sr_image_read_rgba(i, out.data(), w * 4, true));
+        int wrong = 0;
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+            const uint8_t *p = in.data() + y * stride + x * (f < SR_PIXELS_ALPHA ? 4 : 1), *q = out.data() + (y * w + x) * 4;
+            const bool swap = f == SR_PIXELS_BGRA || f == SR_PIXELS_BGRX, solid = f == SR_PIXELS_RGBX || f == SR_PIXELS_BGRX;
+            uint8_t want[4] = {p[swap ? 2 : 0], p[1], p[swap ? 0 : 2], solid ? (uint8_t)255 : p[3]};
+            if (f == SR_PIXELS_ALPHA) want[0] = want[1] = want[2] = 0, want[3] = p[0];
+            if (f == SR_PIXELS_GRAY) want[0] = want[1] = want[2] = p[0], want[3] = 255;
+            wrong += std::memcmp(q, want, 4) != 0;
+        }
+        CHECK(wrong == 0);
+        sr_release(i);
+    }
+    CHECK(!sr_image_create_pixels(in.data(), w, h, w * 4 - 1, SR_PIXELS_BGRA, 1));
+    // A red triangle over the upper left half, a blue one nearer over the lower left half, and a half clear green one between them over all of it
+    const auto corner = [](float x, float y, float depth, float r, float g, float b, float a) { return SrCorner{x, y, depth, 0, {r, g, b, a}}; };
+    const SrCorner all[] = {
+        corner(0, 0, 2, 0, .5f, 0, .5f), corner(400, 0, 2, 0, .5f, 0, .5f), corner(0, 400, 2, 0, .5f, 0, .5f),
+        corner(0, 0, 1, 1, 0, 0, 1), corner(200, 0, 1, 1, 0, 0, 1), corner(0, 200, 1, 1, 0, 0, 1),
+        corner(0, 0, 3, 0, 0, 1, 1), corner(0, 200, 3, 0, 0, 1, 1), corner(200, 200, 3, 0, 0, 1, 1)};
+    SrImage *i = sr_image_create_triangles(all, 9, 100, 110, 1);
+    std::vector<uint8_t> px(100 * 110 * 4);
+    CHECK(i && sr_image_read_rgba(i, px.data(), 400, true));
+    const auto is = [&](int x, int y, int r, int g, int b, int a) {
+        const uint8_t *p = px.data() + y * 400 + x * 4;
+        return std::abs(p[0] - r) < 2 && std::abs(p[1] - g) < 2 && std::abs(p[2] - b) < 2 && std::abs(p[3] - a) < 2;
+    };
+    CHECK(is(50, 10, 128, 128, 0, 255));
+    CHECK(is(10, 50, 0, 0, 255, 255));
+    CHECK(is(90, 50, 0, 128, 0, 128));
+    CHECK(is(50, 105, 0, 128, 0, 128));
+    CHECK(px[40 * 400 + 160 + 3] == 255);  // where the two solid ones meet
+    CHECK(is(99, 109, 0, 0, 0, 0));
+    sr_release(i);
+    i = sr_image_create_triangles(nullptr, 0, 5, 5, 1);
+    CHECK(i && sr_image_read_rgba(i, px.data(), 20, true) && px[0] == 0 && px[99] == 0);
+    sr_release(i);
+}
 static void tilted_cards_go_on() {
     const int w = 900, h = 900;
     long worst = 0;
@@ -5155,6 +5200,7 @@ int main() {
     empty_masked_layers();
     tilted_layers();
     tilted_cards();
+    pixels_and_triangles();
     tilted_cards_go_on();
     coarse_shadows();
     sr_release(nullptr);

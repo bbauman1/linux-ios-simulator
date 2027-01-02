@@ -172,7 +172,8 @@ CGImageRef CGImageCreate(size_t w, size_t h, size_t bpc, size_t bpp, size_t stri
   SIMCGDataProvider *p = Retain(provider);
   if (stride < w * bpp / 8 || p->_size < stride * (h - 1) + w * bpp / 8) return NULL;
   SrImage *made;
-  if (f == SR_PIXELS_RGBA && !alphaLeads) made = sr_image_create_rgba(p->_bytes, (int32_t)w, (int32_t)h, (int64_t)stride, !straight, 1);
+  if (!straight && !alphaLeads) made = sr_image_create_pixels(p->_bytes, (int32_t)w, (int32_t)h, (int64_t)stride, f, 1);
+  else if (f == SR_PIXELS_RGBA && !alphaLeads) made = sr_image_create_rgba(p->_bytes, (int32_t)w, (int32_t)h, (int64_t)stride, false, 1);
   else {
     uint8_t *rgba = malloc(w * h * 4);
     for (size_t y = 0; y < h; y++) {
@@ -180,14 +181,10 @@ CGImageRef CGImageCreate(size_t w, size_t h, size_t bpc, size_t bpp, size_t stri
       uint32_t *out = (uint32_t *)(void *)(rgba + y * w * 4), v;
       // One loop for each kind, so that the compiler can do many pixels at once.
       #define EACH(to) for (size_t x = 0; x < w; x++) { memcpy(&v, in + x * 4, 4); out[x] = (to); }
-      if (f == SR_PIXELS_ALPHA) for (size_t x = 0; x < w; x++) out[x] = (uint32_t)in[x] << 24;
-      else if (f == SR_PIXELS_GRAY) for (size_t x = 0; x < w; x++) out[x] = in[x] * 0x010101u | 0xff000000u;
-      else {
-        if (alphaLeads) EACH(v >> 8 | v << 24) else EACH(v)
-        if (f == SR_PIXELS_BGRA || f == SR_PIXELS_BGRX) for (size_t x = 0; x < w; x++) out[x] = (out[x] & 0xff00ff00) | (out[x] & 255) << 16 | (out[x] >> 16 & 255);
-        if (f == SR_PIXELS_RGBX || f == SR_PIXELS_BGRX) for (size_t x = 0; x < w; x++) out[x] |= 0xff000000u;
-      }
+      if (alphaLeads) EACH(v >> 8 | v << 24) else EACH(v)
       #undef EACH
+      if (f == SR_PIXELS_BGRA || f == SR_PIXELS_BGRX) for (size_t x = 0; x < w; x++) out[x] = (out[x] & 0xff00ff00) | (out[x] & 255) << 16 | (out[x] >> 16 & 255);
+      if (f == SR_PIXELS_RGBX || f == SR_PIXELS_BGRX) for (size_t x = 0; x < w; x++) out[x] |= 0xff000000u;
     }
     made = sr_image_create_rgba(rgba, (int32_t)w, (int32_t)h, (int64_t)w * 4, !straight, 1);
     free(rgba);

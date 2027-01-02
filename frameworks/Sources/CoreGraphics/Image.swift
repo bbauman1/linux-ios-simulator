@@ -126,20 +126,28 @@ struct PixelFormat {
 
 public typealias CGDataProviderReleaseDataCallback = @convention(c) (UnsafeMutableRawPointer?, UnsafeRawPointer, Int) -> Void
 public final class CGDataProvider: @unchecked Sendable {
-    public let data: CFData?
-    /// A copy. `data as Data` would go through NSData byte by byte.
-    public init?(data: CFData) { self.data = NSData(bytes: data.bytes, length: data.length) }
+    /// What the app keeps until it is released. An image copies it when it is made.
+    private let bytes: UnsafeRawPointer?, size: Int, release: (() -> Void)?
+    private let whole: CFData?
+    public var data: CFData? { whole ?? bytes.map { NSData(bytes: $0, length: size) } }
+    /// Data that can change is copied.
+    public init?(data: CFData) { whole = data is NSMutableData ? NSData(bytes: data.bytes, length: data.length) : data; bytes = nil; size = 0; release = nil }
     public init?(dataInfo info: UnsafeMutableRawPointer?, data: UnsafeRawPointer, size: Int, releaseData: @escaping CGDataProviderReleaseDataCallback) {
         guard size >= 0 else { return nil }
-        self.data = NSData(bytes: data, length: size); releaseData(info, data, size)
+        whole = nil; bytes = data; self.size = size; release = { releaseData(info, data, size) }
+    }
+    deinit { release?() }
+    func read<T>(_ body: (UnsafeRawBufferPointer) -> T) -> T {
+        if let whole { return withExtendedLifetime(whole) { body(UnsafeRawBufferPointer(start: whole.bytes, count: whole.length)) } }
+        return body(UnsafeRawBufferPointer(start: bytes, count: size))
     }
     public init?(url: CFURL) {
         guard let bytes = try? Data(contentsOf: url as URL) else { return nil }
-        data = bytes as NSData
+        whole = bytes as NSData; self.bytes = nil; size = 0; release = nil
     }
     public init?(filename: UnsafePointer<CChar>) {
         guard let bytes = try? Data(contentsOf: URL(fileURLWithPath: String(cString: filename))) else { return nil }
-        data = bytes as NSData
+        whole = bytes as NSData; self.bytes = nil; size = 0; release = nil
     }
 }
 
@@ -189,11 +197,19 @@ public final class CGImage: Hashable, @unchecked Sendable {
             self.init(DeepPixels(layout: layout, width: width, height: height, bytesPerRow: bytesPerRow, data: data as Data), space: space, shouldInterpolate: shouldInterpolate)
             return
         }
-        guard width > 0, height > 0, bitsPerComponent == 8, decode == nil, let data = provider.data,
-              let format = PixelFormat(space: space, info: bitmapInfo, bitsPerPixel: bitsPerPixel),
-              bytesPerRow >= width * format.bytes, data.length >= bytesPerRow * (height - 1) + width * format.bytes,
-              let ref = makeImageRef(format.toRGBA(data.bytes, width: width, height: height, bytesPerRow: bytesPerRow), width, height) else { return nil }
+        guard width > 0, height > 0, bitsPerComponent == 8, decode == nil, let format = PixelFormat(space: space, info: bitmapInfo, bitsPerPixel: bitsPerPixel), bytesPerRow >= width * format.bytes,
+              let ref = provider.read({ data -> OpaquePointer? in
+                  guard let start = data.baseAddress, data.count >= bytesPerRow * (height - 1) + width * format.bytes else { return nil }
+                  // Most kinds of pixels are copied only once, by the renderer, since some apps make a picture 60 times a second.
+                  if let direct = format.direct { return sr_image_create_pixels(start, Int32(width), Int32(height), Int64(bytesPerRow), direct, 1) }
+                  return makeImageRef(format.toRGBA(start, width: width, height: height, bytesPerRow: bytesPerRow), width, height)
+              }) else { return nil }
         self.init(taking: ref, format: format, space: space, bytesPerRow: bytesPerRow, shouldInterpolate: shouldInterpolate)
+    }
+    /// Triangles in space, for 3D charts. Each corner is laid out as an SrCorner: x, y and depth as Float, then a color of four from byte 16 on.
+    public static func _triangles(_ corners: UnsafeRawPointer, count: Int, width: Int, height: Int) -> CGImage? {
+        guard let ref = sr_image_create_triangles(corners.assumingMemoryBound(to: SrCorner.self), count, Int32(width), Int32(height), 1) else { return nil }
+        return CGImage(taking: ref, format: PixelFormat(space: nil, info: CGBitmapInfo(alpha: .premultipliedLast), bitsPerPixel: nil)!, space: CGColorSpaceCreateDeviceRGB())
     }
     public convenience init?(pngDataProviderSource source: CGDataProvider, decode: UnsafePointer<CGFloat>?, shouldInterpolate: Bool, intent: CGColorRenderingIntent) {
         guard let data = source.data else { return nil }

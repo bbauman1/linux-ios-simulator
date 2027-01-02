@@ -59,8 +59,25 @@ SrImage *wrap_image(sk_sp<SkImage> i, double scale) {
     return r;
 }
 
-SrImage *sr_image_create_rgba(const void *px, int32_t w, int32_t h, int64_t stride, bool premul, double scale) {
-    if (!px || w <= 0 || h <= 0 || stride < (int64_t)w * 4) return nullptr;
+// Copies a row as RGBA. What comes back has 255 in its highest byte if the whole row is solid.
+__attribute__((target_clones("arch=x86-64-v3", "default"))) static uint32_t copy_row(const uint8_t *in, uint32_t *out, int w, SrPixelFormat format) {
+    uint32_t v, all = ~0u;
+    // One loop for each kind, so that the compiler can do many pixels at once.
+#define SR_EACH(to) for (int x = 0; x < w; x++) { std::memcpy(&v, in + (size_t)x * 4, 4); out[x] = (to); }
+    switch ((int)format) {
+        case SR_PIXELS_RGBX: SR_EACH(v | 0xff000000u) break;
+        case SR_PIXELS_BGRA: SR_EACH((v & 0xff00ff00u) | (v & 255) << 16 | (v >> 16 & 255)) break;
+        case SR_PIXELS_BGRX: SR_EACH((v & 0xff00u) | (v & 255) << 16 | (v >> 16 & 255) | 0xff000000u) break;
+        case SR_PIXELS_GRAY: for (int x = 0; x < w; x++) out[x] = in[x] * 0x010101u | 0xff000000u; break;
+        case SR_PIXELS_ALPHA: for (int x = 0; x < w; x++) out[x] = (uint32_t)in[x] << 24; break;
+        default: std::memcpy(out, in, (size_t)w * 4);
+    }
+#undef SR_EACH
+    for (int x = 0; x < w; x++) all &= out[x];
+    return all;
+}
+static SrImage *copy_pixels(const void *px, int32_t w, int32_t h, int64_t stride, SrPixelFormat format, bool premul, double scale) {
+    if (!px || w <= 0 || h <= 0 || stride < (int64_t)w * (format == SR_PIXELS_GRAY || format == SR_PIXELS_ALPHA ? 1 : 4)) return nullptr;
     // Pictures as large as the screen can come 60 times a second, from Metal or a video. So all cores copy, into a kept buffer.
     const size_t width = (size_t)w * 4, rows = std::max<size_t>(1, (256 << 10) / width);
     auto *copy = (uint8_t *)sk_malloc_canfail(width, (size_t)h);
@@ -70,10 +87,7 @@ SrImage *sr_image_create_rgba(const void *px, int32_t w, int32_t h, int64_t stri
     in_parallel((int)(((size_t)h + rows - 1) / rows), [&](int part) {
         bool still = solid;
         for (size_t y = (size_t)part * rows; y < std::min((size_t)h, ((size_t)part + 1) * rows); y++) {
-            const auto *row = (const uint32_t *)((const uint8_t *)px + (int64_t)y * stride);
-            std::memcpy(copy + y * width, row, width);
-            uint32_t all = ~0u;
-            if (still) for (int x = 0; x < w; x++) all &= row[x];
+            const uint32_t all = copy_row((const uint8_t *)px + (int64_t)y * stride, (uint32_t *)(void *)(copy + y * width), w, format);
             still = still && all >> 24 == 255;
         }
         if (!still) solid = false;
@@ -81,6 +95,8 @@ SrImage *sr_image_create_rgba(const void *px, int32_t w, int32_t h, int64_t stri
     const SkImageInfo info = solid ? rgba_info(w, h).makeAlphaType(kOpaque_SkAlphaType) : rgba_info(w, h, premul);
     return wrap_image(SkImages::RasterFromPixmap(SkPixmap(info, copy, width), [](const void *p, void *) { sk_free(const_cast<void *>(p)); }, nullptr), scale);
 }
+SrImage *sr_image_create_rgba(const void *px, int32_t w, int32_t h, int64_t stride, bool premul, double scale) { return copy_pixels(px, w, h, stride, SR_PIXELS_RGBA, premul, scale); }
+SrImage *sr_image_create_pixels(const void *px, int32_t w, int32_t h, int64_t stride, SrPixelFormat format, double scale) { return copy_pixels(px, w, h, stride, format, true, scale); }
 static const sk_sp<SkColorSpace> &display_p3() {
     static const sk_sp<SkColorSpace> *p3 = new sk_sp<SkColorSpace>(SkColorSpace::MakeRGB(SkNamedTransferFn::kSRGB, SkNamedGamut::kDisplayP3));
     return *p3;
