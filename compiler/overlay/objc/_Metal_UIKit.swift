@@ -1,5 +1,5 @@
 // As in MetalKit.swift: layers of an Objective-C class that derives from this one
-@_silgen_name("SIMMakeMetalLayer") private func make(_ type: AnyClass) -> Unmanaged<AnyObject>
+@_silgen_name("SIMMakeObject") private func make(_ type: AnyClass) -> Unmanaged<AnyObject>
 public protocol _CAMetalLayerMaking {}
 extension CAMetalLayer: _CAMetalLayerMaking {}
 extension _CAMetalLayerMaking {

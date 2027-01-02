@@ -1,0 +1,28 @@
+#import <SpriteKit/SpriteKit.h>
+#import <SceneKit/SceneKit.h>
+#import <GameKit/GameKit.h>
+NS_ASSUME_NONNULL_BEGIN
+/// A node of a game, written in Objective-C as the games before Swift are
+@interface Ship : SKSpriteNode
+@property (nonatomic) NSInteger shots;
+@property (nonatomic, copy, nullable) void (^onGone)(void);
+@end
+@interface Flock : SKNode
+@property (nonatomic) CGFloat asked;
+@end
+@interface GameScene : SKScene <SKPhysicsContactDelegate>
+@property (nonatomic, strong, readonly) Ship *ship;
+@property (nonatomic) NSInteger updates, actions, physics, sizes;
+@property (nonatomic, strong, nullable) SKView *shownIn;
+@end
+/// The same for SceneKit's classes
+@interface Rocket : SCNNode
+@property (nonatomic) NSInteger fuel, moves;
+@end
+@interface Space : SCNScene
+@property (nonatomic, strong, nullable) Rocket *rocket;
+@end
+BOOL SIMSpaceKinds(void);
+BOOL SIMGameKinds(void);
+BOOL SIMGameCenterKinds(void);
+NS_ASSUME_NONNULL_END

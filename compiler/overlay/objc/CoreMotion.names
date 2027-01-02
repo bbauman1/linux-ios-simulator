@@ -1,0 +1,64 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+CMAltimeter
+ startAbsoluteAltitudeUpdates(to:withHandler:) startAbsoluteAltitudeUpdatesToQueue:withHandler:
+ startRelativeAltitudeUpdates(to:withHandler:) startRelativeAltitudeUpdatesToQueue:withHandler:
+CMAttitude
+ multiply(byInverseOf:) multiplyByInverseOfAttitude:
+CMBatchedSensorManager
+ isAccelerometerActive accelerometerActive
+ isAccelerometerSupported accelerometerSupported
+ isDeviceMotionActive deviceMotionActive
+ isDeviceMotionSupported deviceMotionSupported
+ startAccelerometerUpdates(handler:) startAccelerometerUpdatesWithHandler:
+ startDeviceMotionUpdates(handler:) startDeviceMotionUpdatesWithHandler:
+CMFallDetectionDelegate
+ fallDetectionManager(_:didDetect:completionHandler:) fallDetectionManager:didDetectEvent:completionHandler:
+ fallDetectionManagerDidChangeAuthorization(_:) fallDetectionManagerDidChangeAuthorization:
+CMFallDetectionManager
+ isAvailable available
+ requestAuthorization(handler:) requestAuthorizationWithHandler:
+CMHeadphoneActivityManager
+ isActivityActive activityActive
+ isActivityAvailable activityAvailable
+ isStatusActive statusActive
+ isStatusAvailable statusAvailable
+CMHeadphoneMotionManager
+ isConnectionStatusActive connectionStatusActive
+ isDeviceMotionActive deviceMotionActive
+ isDeviceMotionAvailable deviceMotionAvailable
+CMHeadphoneMotionManagerDelegate
+ headphoneMotionManagerDidConnect(_:) headphoneMotionManagerDidConnect:
+ headphoneMotionManagerDidDisconnect(_:) headphoneMotionManagerDidDisconnect:
+CMMotionActivityManager
+ queryActivityStarting(from:to:to:withHandler:) queryActivityStartingFromDate:toDate:toQueue:withHandler:
+ startActivityUpdates(to:withHandler:) startActivityUpdatesToQueue:withHandler:
+CMMotionManager
+ isAccelerometerActive accelerometerActive
+ isAccelerometerAvailable accelerometerAvailable
+ isDeviceMotionActive deviceMotionActive
+ isDeviceMotionAvailable deviceMotionAvailable
+ isGyroActive gyroActive
+ isGyroAvailable gyroAvailable
+ isMagnetometerActive magnetometerActive
+ isMagnetometerAvailable magnetometerAvailable
+ startAccelerometerUpdates(to:withHandler:) startAccelerometerUpdatesToQueue:withHandler:
+ startDeviceMotionUpdates(to:withHandler:) startDeviceMotionUpdatesToQueue:withHandler:
+ startDeviceMotionUpdates(using:) startDeviceMotionUpdatesUsingReferenceFrame:
+ startDeviceMotionUpdates(using:to:withHandler:) startDeviceMotionUpdatesUsingReferenceFrame:toQueue:withHandler:
+ startGyroUpdates(to:withHandler:) startGyroUpdatesToQueue:withHandler:
+ startMagnetometerUpdates(to:withHandler:) startMagnetometerUpdatesToQueue:withHandler:
+CMMovementDisorderManager
+ monitorKinesias(forDuration:) monitorKinesiasForDuration:
+CMPedometer
+ queryPedometerData(from:to:withHandler:) queryPedometerDataFromDate:toDate:withHandler:
+ startUpdates(from:withHandler:) startPedometerUpdatesFromDate:withHandler:
+ stopEventUpdates() stopPedometerEventUpdates
+ stopUpdates() stopPedometerUpdates
+CMSensorRecorder
+ accelerometerData(from:to:) accelerometerDataFromDate:toDate:
+ recordAccelerometer(forDuration:) recordAccelerometerForDuration:
+CMWaterSubmersionManagerDelegate
+ manager(_:didUpdate:)#CMWaterSubmersionEvent manager:didUpdateEvent:
+ manager(_:didUpdate:)#CMWaterSubmersionMeasurement manager:didUpdateMeasurement:
+ manager(_:didUpdate:)#CMWaterTemperature manager:didUpdateTemperature:
+ manager(_:errorOccurred:) manager:errorOccurred:

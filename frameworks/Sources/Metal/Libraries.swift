@@ -122,8 +122,13 @@ final class Function: NSObject, MTLFunction, @unchecked Sendable {
   private var memory: [UnsafeMutableRawPointer] = []
   init(_ f: UnsafePointer<TMFunction>, _ l: Library, _ values: MTLFunctionConstantValues?, _ name: String) {
     code = f; library = l; self.name = name
-    var set = values?.byIndex ?? [:]
-    if let more = f.pointee.more?.pointee, let v = values { for i in 0..<Int(more.constantCount) { let c = more.constants[i]; if let b = v.byName[String(cString: c.name)] { set[Int(c.index)] = b } } }
+    var set: [Int: [UInt8]] = [:]
+    if let more = f.pointee.more, let v = values {
+      for i in 0..<more.pointee.constantCount {
+        let c = more.pointee.constants[Int(i)]
+        if let b = v.byName[String(cString: c.name)] ?? v.byIndex[Int(c.index)] { set[Int(tm_constant_slot(more, i))] = b }
+      }
+    }
     if set.isEmpty { constants = nil } else {
       constants = .allocate(capacity: Int(TMConstants))
       constants!.initialize(repeating: nil, count: Int(TMConstants))

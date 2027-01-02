@@ -453,7 +453,12 @@ static void Copy(SIMMTLTexture *a, NSUInteger as, NSUInteger al, MTLOrigin ao, M
   }
   for (int i = 0; i < TMTextures; i++) if (_textures[i]) { room[i] = [_textures[i] shared:0 level:0 one:NO]; a->textures[i] = &room[i]; }
   for (int i = 0; i < TMSamplers; i++) if (_samplers[i]) a->samplers[i] = &_samplers[i]->_sampler;
-  if (f && f->_constants) [f->_constants->_values enumerateKeysAndObjectsUsingBlock:^(NSNumber *k, NSData *v, BOOL *stop) { if (k.unsignedIntegerValue < TMConstants) a->constants[k.unsignedIntegerValue] = v.bytes; }];
+  const TMReflection *more = f && f->_constants && f->_f ? f->_f->more : NULL;
+  for (uint32_t i = 0; more && i < more->constantCount; i++) {
+    NSData *d = f->_constants->_values[@(more->constants[i].index)];
+    uint32_t slot = tm_constant_slot(more, i);
+    if (d && slot < TMConstants) a->constants[slot] = d.bytes;
+  }
 }
 @end
 

@@ -95,7 +95,7 @@ let copy = c.copy() as! URLSessionConfiguration
 check(copy.isDiscretionary && copy.sharedContainerIdentifier == "group" && !copy.allowsCellularAccess && copy.sessionSendsLaunchEvents && copy.identifier == "x", "settings stay in a copy")
 
 // Cookies, against a small server
-let listener = socket(AF_INET, Int32(SOCK_STREAM.rawValue), 0); var address = sockaddr_in(); address.sin_family = sa_family_t(AF_INET); address.sin_addr.s_addr = inet_addr("127.0.0.1")
+let listener = socket(AF_INET, SOCK_STREAM, 0); var address = sockaddr_in(); address.sin_family = sa_family_t(AF_INET); address.sin_addr.s_addr = inet_addr("127.0.0.1")
 var size = socklen_t(MemoryLayout<sockaddr_in>.size)
 withUnsafeMutablePointer(to: &address) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { _ = bind(listener, $0, size); listen(listener, 5); getsockname(listener, $0, &size) } }
 let port = UInt16(bigEndian: address.sin_port)
