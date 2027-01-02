@@ -77,12 +77,49 @@ enum FieldAccess {
         var isSystemValue = false
         /// Its own `==` would see what its bindings have now, in the old value as in the new one. Its node knows what they had.
         var readsLiveValues = false
+        /// Whether a part of it can be an object of the app, which can say something else while it stays the same object.
+        var holdsObjects = true
+        /// Whether it can hold a closure that builds something.
+        var holdsBuilders = false
+    }
+    private static let systemNames = ["Swift.", "SwiftUI.", "Foundation.", "FoundationEssentials."]
+    /// A type that can hold itself, in an array for instance, adds nothing where it comes again, hence `seen`.
+    private static func holdsObjects(_ type: Any.Type, _ seen: inout Set<ObjectIdentifier>) -> Bool {
+        guard !isPlain(type), seen.insert(ObjectIdentifier(type)).inserted else { return false }
+        if let known = cache.lock.withLock({ cache.comparing[ObjectIdentifier(type)] }) { return known.holdsObjects }
+        let name = _typeName(type), kind = runtimeMetadataKind(type)
+        if kind == 0x202 || kind == 0x301 || (kind == 0x200 || kind == 0x201) && name.hasPrefix("Swift.") { return Warming.parameters(of: type).contains { holdsObjects($0, &seen) } }
+        if kind == 0x200 || kind == 0x201 {
+            if isSystemValue(type, name) { return false }
+            let fields = kind == 0x200 ? fields(of: type) : []
+            return fields.isEmpty || fields.contains { holdsObjects($0.type, &seen) }
+        }
+        guard type is AnyClass else { return true }
+        // What state says is followed by those that read it, and pictures, colors and fonts don't change.
+        if name.hasPrefix("SwiftUI.") { return type is any ObservableObject.Type }
+        return !["UIImage", "UIColor", "UIFont"].contains { name == $0 || name.hasSuffix("." + $0) } && !(type is AnyKeyPath.Type)
+    }
+    private static func isSystemValue(_ type: Any.Type, _ name: String) -> Bool {
+        systemNames.contains(where: name.hasPrefix) && !name.contains("<") && Conformances.type(type, as: (any Equatable).self) { $0 as? any Equatable.Type } != nil
+    }
+    /// Whether it can hold a closure that builds something, outside of arrays and objects.
+    private static func holdsBuilders(_ type: Any.Type) -> Bool {
+        switch runtimeMetadataKind(type) {
+        case 0x302: Closures.builds(type)
+        case 0x303: true
+        case 0x202, 0x201: !_typeName(type).hasPrefix("Swift.Dict") && Warming.parameters(of: type).contains { comparing($0).holdsBuilders }
+        case 0x200, 0x301: fields(of: type).contains { comparing($0.type).holdsBuilders }
+        default: false
+        }
     }
     /// How values of a type are compared.
     static func comparing(_ type: Any.Type) -> Comparing {
-        cache.lock.lock()
-        defer { cache.lock.unlock() }
-        if let known = cache.comparing[ObjectIdentifier(type)] { return known }
+        if let known = cache.lock.withLock({ cache.comparing[ObjectIdentifier(type)] }) { return known }
+        let found = readComparing(type)
+        cache.lock.withLock { cache.comparing[ObjectIdentifier(type)] = found }
+        return found
+    }
+    static func readComparing(_ type: Any.Type) -> Comparing {
         let hasOwnType = ![0x200, 0x201, 0x202, 0x301, 0x302].contains(runtimeMetadataKind(type))
         let asItself = hasOwnType ? nil : Conformances.type(type, as: (any ViewValueComparable).self) { $0 as? any ViewValueComparable.Type }
         let asEquatable = hasOwnType || asItself != nil ? nil : Conformances.type(type, as: (any Equatable).self) { $0 as? any Equatable.Type }
@@ -95,14 +132,12 @@ enum FieldAccess {
             found.castsToEquatable = false
         } else if asEquatable != nil {
             let name = _typeName(type)
-            found.isSystemValue = ["Swift.", "SwiftUI.", "Foundation.", "FoundationEssentials."].contains(where: name.hasPrefix) && !name.contains("<")
+            found.isSystemValue = systemNames.contains(where: name.hasPrefix) && !name.contains("<")
         }
-        if asEquatable != nil, type is any View.Type {
-            cache.lock.unlock()  // the fields are in the same cache
-            found.readsLiveValues = !liveFields(of: type).isEmpty
-            cache.lock.lock()
-        }
-        cache.comparing[ObjectIdentifier(type)] = found
+        if asEquatable != nil, type is any View.Type { found.readsLiveValues = !liveFields(of: type).isEmpty }
+        var seen: Set<ObjectIdentifier> = []
+        found.holdsObjects = holdsObjects(type, &seen)
+        found.holdsBuilders = holdsBuilders(type)
         return found
     }
     /// Whether values of the type hold no references.
@@ -114,9 +149,12 @@ enum FieldAccess {
 
     /// The stored properties of a struct type or the parts of a tuple. Empty for every other kind of type.
     static func fields(of type: Any.Type) -> [StoredField] {
-        cache.lock.lock()
-        defer { cache.lock.unlock() }
-        if let known = cache.fields[ObjectIdentifier(type)] { return known }
+        if let known = cache.lock.withLock({ cache.fields[ObjectIdentifier(type)] }) { return known }
+        let fields = readFields(of: type)
+        cache.lock.withLock { cache.fields[ObjectIdentifier(type)] = fields }
+        return fields
+    }
+    static func readFields(of type: Any.Type) -> [StoredField] {
         var result: [StoredField] = []
         if isStruct(type) || runtimeMetadataKind(type) == 0x301 {
             for index in 0..<runtimeFieldCount(type) {
@@ -126,30 +164,36 @@ enum FieldAccess {
                 result.append(StoredField(type: fieldType, offset: runtimeFieldOffset(type, index: index)))
             }
         }
-        cache.fields[ObjectIdentifier(type)] = result
         return result
     }
 }
+
+/// What two values are compared for. A closure that only acts, such as a button's, reads its objects when it runs, so they have to be the same
+/// ones and no more. One that builds something read them when it ran last, and they may say something else now.
+enum Purpose { case view, action, builder }
 
 /// Types that know how to compare themselves when deciding whether a view changed.
 protocol ViewValueComparable {
     func isSameViewValue(as other: Any) -> Bool
     /// The same for a value that a closure holds: what the closure reads has to be the same too. See Runtime/Closures.swift.
-    func isSameHeldValue(as other: Any) -> Bool
+    func isSameHeldValue(as other: Any, for purpose: Purpose) -> Bool
     /// A property that is filled in later and says yes before. In a closure its parts are compared.
     static var isFilledIn: Bool { get }
+    /// See the function of this name. For enums, whose parts can't be looked at from outside.
+    var readsObject: Bool { get }
 }
 extension ViewValueComparable {
-    func isSameHeldValue(as other: Any) -> Bool { isSameViewValue(as: other) }
+    func isSameHeldValue(as other: Any, for purpose: Purpose) -> Bool { isSameViewValue(as: other) }
     static var isFilledIn: Bool { false }
+    var readsObject: Bool { false }
 }
 
 /// Whether two values are interchangeable as view inputs. May report `false` for equal values
 /// (the cost is one extra body call), but never `true` for different ones.
-func valuesMatch<T>(_ a: T, _ b: T, held: Bool = false) -> Bool {
+func valuesMatch<T>(_ a: T, _ b: T, for purpose: Purpose = .view) -> Bool {
     withUnsafePointer(to: a) { pa in
         withUnsafePointer(to: b) { pb in
-            held ? heldMatches(T.self, UnsafeRawPointer(pa), UnsafeRawPointer(pb)) : memoryMatches(T.self, UnsafeRawPointer(pa), UnsafeRawPointer(pb))
+            purpose == .view ? memoryMatches(T.self, UnsafeRawPointer(pa), UnsafeRawPointer(pb)) : heldMatches(T.self, UnsafeRawPointer(pa), UnsafeRawPointer(pb), for: purpose)
         }
     }
 }
@@ -168,13 +212,43 @@ func look<V, R>(_ view: any View, as type: V.Type, _ work: (UnsafePointer<V>) ->
 }
 func look<V, R>(_ view: (any View)?, as type: V.Type, _ work: (UnsafePointer<V>) -> R) -> R { look(view!, as: type, work) }
 /// The same as `valuesMatch` for two views of a type.
-func viewsMatch<V>(_ a: any View, _ b: any View, as type: V.Type, held: Bool = false) -> Bool {
-    look(a, as: type) { a in look(b, as: type) { b in a == b || (held ? heldMatches : memoryMatches)(type, UnsafeRawPointer(a), UnsafeRawPointer(b)) } }
+func viewsMatch<V>(_ a: any View, _ b: any View, as type: V.Type, for purpose: Purpose = .view) -> Bool {
+    look(a, as: type) { a in look(b, as: type) { b in
+        purpose == .view ? a == b || memoryMatches(type, UnsafeRawPointer(a), UnsafeRawPointer(b)) : heldMatches(type, UnsafeRawPointer(a), UnsafeRawPointer(b), for: purpose)
+    } }
+}
+
+/// Whether there is a closure that builds something and holds one object of the app, and nothing else. Swift then keeps that object as the
+/// closure's own, so a closure that was made again looks like the one before. It has to run again, since the object can say something else.
+private func readsObject(_ type: Any.Type, _ a: UnsafeRawPointer) -> Bool {
+    guard FieldAccess.comparing(type).holdsBuilders else { return false }
+    func look<T>(_: T.Type) -> Bool {
+        let kind = unsafeBitCast(T.self as Any.Type, to: UnsafePointer<Int>.self)[0]
+        if kind == 0x302 { return Closures.holdsOneObject(a) }
+        if let type = FieldAccess.comparing(T.self).asItself {
+            func look<C: ViewValueComparable>(_: C.Type) -> Bool { a.assumingMemoryBound(to: C.self).pointee.readsObject }
+            return look(type)
+        }
+        if kind == 0x303 { return openedReadsObject(a.assumingMemoryBound(to: T.self).pointee) }
+        return FieldAccess.fields(of: T.self).contains { readsObject($0.type, a + $0.offset) }
+    }
+    return _openExistential(type, do: look)
+}
+func valueReadsObject<T>(_ value: T) -> Bool { withUnsafePointer(to: value) { readsObject(T.self, UnsafeRawPointer($0)) } }
+/// The value of a protocol. A large one lies in a box, and if that is the same, it wasn't made again.
+private func openedReadsObject(_ value: Any) -> Bool {
+    func open<V>(_ type: V.Type) -> Bool {
+        let flags = unsafeBitCast(V.self as Any.Type, to: UnsafePointer<UnsafeRawPointer>.self)[-1].load(fromByteOffset: 80, as: UInt32.self)
+        return flags & 0x20000 == 0 && (value as? V).map { valueReadsObject($0) } == true
+    }
+    let own = Swift.type(of: value)
+    return !(own is AnyClass) && FieldAccess.comparing(own).holdsBuilders && _openExistential(own, do: open)
 }
 
 private func memoryMatches(_ type: Any.Type, _ a: UnsafeRawPointer, _ b: UnsafeRawPointer) -> Bool {
     func compare<T>(_: T.Type) -> Bool {
-        if MemoryLayout<T>.size == 0 || memcmp(a, b, MemoryLayout<T>.size) == 0 { return true }
+        if MemoryLayout<T>.size == 0 { return true }
+        if memcmp(a, b, MemoryLayout<T>.size) == 0 { return !readsObject(type, a) }
         let left = a.assumingMemoryBound(to: T.self), right = b.assumingMemoryBound(to: T.self)
         var knows = FieldAccess.comparing(T.self)
         if knows.hasOwnType { knows = FieldAccess.comparing(Swift.type(of: left.pointee as Any)); (knows.asItself, knows.asEquatable) = (nil, nil) }
@@ -211,38 +285,42 @@ extension Equatable {
 
 /// Enums have no fields to compare one by one, and the unused bytes of a copy can differ.
 extension Optional: ViewValueComparable {
-    func isSameViewValue(as other: Any) -> Bool { matches(other, held: false) }
-    func isSameHeldValue(as other: Any) -> Bool { matches(other, held: true) }
-    private func matches(_ other: Any, held: Bool) -> Bool {
+    var readsObject: Bool { map { valueReadsObject($0) } ?? false }
+    func isSameViewValue(as other: Any) -> Bool { matches(other, for: .view) }
+    func isSameHeldValue(as other: Any, for purpose: Purpose) -> Bool { matches(other, for: purpose) }
+    private func matches(_ other: Any, for purpose: Purpose) -> Bool {
         switch (self, other as? Self) {
         case (.none, .some(.none)): true
-        case (.some(let a), .some(.some(let b))): valuesMatch(a, b, held: held)
+        case (.some(let a), .some(.some(let b))): valuesMatch(a, b, for: purpose)
         default: false
         }
     }
 }
 extension _ConditionalContent: ViewValueComparable {
-    func isSameViewValue(as other: Any) -> Bool { matches(other, held: false) }
-    func isSameHeldValue(as other: Any) -> Bool { matches(other, held: true) }
-    private func matches(_ other: Any, held: Bool) -> Bool {
+    var readsObject: Bool { switch storage { case .first(let a): valueReadsObject(a); case .second(let b): valueReadsObject(b) } }
+    func isSameViewValue(as other: Any) -> Bool { matches(other, for: .view) }
+    func isSameHeldValue(as other: Any, for purpose: Purpose) -> Bool { matches(other, for: purpose) }
+    private func matches(_ other: Any, for purpose: Purpose) -> Bool {
         switch (storage, (other as? Self)?.storage) {
-        case (.first(let a), .first(let b)): valuesMatch(a, b, held: held)
-        case (.second(let a), .second(let b)): valuesMatch(a, b, held: held)
+        case (.first(let a), .first(let b)): valuesMatch(a, b, for: purpose)
+        case (.second(let a), .second(let b)): valuesMatch(a, b, for: purpose)
         default: false
         }
     }
 }
 /// Its list of views repeats the value.
 extension TupleView: ViewValueComparable {
+    var readsObject: Bool { valueReadsObject(value) }
     func isSameViewValue(as other: Any) -> Bool { (other as? Self).map { valuesMatch(value, $0.value) } ?? false }
-    func isSameHeldValue(as other: Any) -> Bool { (other as? Self).map { valuesMatch(value, $0.value, held: true) } ?? false }
+    func isSameHeldValue(as other: Any, for purpose: Purpose) -> Bool { (other as? Self).map { valuesMatch(value, $0.value, for: purpose) } ?? false }
 }
 extension AnyView: ViewValueComparable {
-    func isSameViewValue(as other: Any) -> Bool { matches(other, held: false) }
-    func isSameHeldValue(as other: Any) -> Bool { matches(other, held: true) }
-    private func matches(_ other: Any, held: Bool) -> Bool {
+    var readsObject: Bool { openedReadsObject(view) }
+    func isSameViewValue(as other: Any) -> Bool { matches(other, for: .view) }
+    func isSameHeldValue(as other: Any, for purpose: Purpose) -> Bool { matches(other, for: purpose) }
+    private func matches(_ other: Any, for purpose: Purpose) -> Bool {
         guard let other = (other as? Self)?.view, type(of: other) == type(of: view) else { return false }
-        func compare<V: View>(_ mine: V) -> Bool { viewsMatch(mine, other, as: V.self, held: held) }
+        func compare<V: View>(_ mine: V) -> Bool { viewsMatch(mine, other, as: V.self, for: purpose) }
         return compare(view)
     }
 }
