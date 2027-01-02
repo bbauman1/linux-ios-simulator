@@ -196,4 +196,15 @@ var walked: [String] = []; for case let s as String in NSArray(array: ["a", "b"]
 check(walked == ["a", "b"] && Measurement(value: 1.5, unit: UnitDuration.seconds).converted(to: .milliseconds).value == 1500, "walking an enumerator, milliseconds")
 let eight = Date(timeIntervalSince1970: 0)..<Date(timeIntervalSince1970: 500), spanStyle = Date._ComponentsFormatStyle(style: .narrow, locale: Locale(identifier: "en_US"), fields: [.minute])
 check(spanStyle.format(eight) == "8m" && Date._ComponentsFormatStyle(style: .wide, locale: Locale(identifier: "en_US"), fields: [.minute, .second]).format(eight) == "8 minutes, 20 seconds", "a span: \(spanStyle.format(eight))")
+// Formatters, and the names of days that a calendar knows
+let mass = MassFormatter(); mass.numberFormatter.locale = Locale(identifier: "de_DE")
+check((mass as Formatter).string(for: 2) == "2 kg", "mass as a formatter: \((mass as Formatter).string(for: 2) ?? "nil")")
+mass.unitStyle = .long; check(mass.string(fromValue: 1, unit: .pound) == "1 pound" && mass.unitString(fromValue: 3, unit: .stone) == "stones", "long units")
+let far = LengthFormatter(); far.unitStyle = .short; check(far.string(fromValue: 5, unit: .kilometer) == "5km" && far.string(for: 2) == "2m", "length: \(far.string(fromValue: 5, unit: .kilometer))")
+check(EnergyFormatter().string(fromJoules: 100) == "100 J", "energy: \(EnergyFormatter().string(fromJoules: 100))")
+let money = NumberFormatter(); money.numberStyle = .currency; money.currencySymbol = "€"
+check("5 €".contains(money.currencySymbol), "currency symbol"); if let sign = money.currencySymbol { check(sign == "€", "and as an optional") }
+let week = NSCalendar(identifier: .gregorian)!; week.locale = Locale(identifier: "en_US"); week.firstWeekday = 2
+check(week.shortStandaloneWeekdaySymbols == ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], "days: \(week.shortStandaloneWeekdaySymbols)")
+check(week.veryShortStandaloneWeekdaySymbols.first == "S" && week.monthSymbols.last == "December" && week.amSymbol == "AM", "months")
 print(failed == 0 ? "all good" : "\(failed) failed"); exit(failed == 0 ? 0 : 1)

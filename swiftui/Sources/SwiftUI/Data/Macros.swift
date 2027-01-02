@@ -27,10 +27,15 @@ extension PreviewTrait where T == Preview.ViewTraits {
     public static var landscapeRight: Self { .init() }
     public static func modifier<M: PreviewModifier>(_ modifier: M) -> Self { .init() }
 }
+/// The preview that a modifier changes.
+public struct PreviewModifierContent: View {
+    let content: AnyView
+    public var body: some View { content }
+}
 @MainActor @preconcurrency public protocol PreviewModifier {
     associatedtype Context = Void
     associatedtype Body: View
-    typealias Content = AnyView
+    typealias Content = PreviewModifierContent
     static func makeSharedContext() async throws -> Context
     @ViewBuilder func body(content: Content, context: Context) -> Body
 }

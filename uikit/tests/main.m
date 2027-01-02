@@ -4186,6 +4186,52 @@ static void TestSmallNames(void) {
   CHECK(green(snow, CGRectMake(90, 400, 220, 180)) > 10 && !green(snow, CGRectMake(0, 0, 390, 290)) && !green(snow, CGRectMake(320, 290, 70, 300)));
   [e removeFromSuperlayer];
 }
+@interface WheelRows : NSObject <UIPickerViewDataSource, UIPickerViewDelegate>
+@property(nonatomic) NSInteger told;
+@end
+@implementation WheelRows
+- (NSInteger)numberOfComponentsInPickerView:(UIPickerView *)p { return 1; }
+- (NSInteger)pickerView:(UIPickerView *)p numberOfRowsInComponent:(NSInteger)c { return 20; }
+- (NSString *)pickerView:(UIPickerView *)p titleForRow:(NSInteger)r forComponent:(NSInteger)c { return @(r).stringValue; }
+- (void)pickerView:(UIPickerView *)p didSelectRow:(NSInteger)r inComponent:(NSInteger)c { _told = r; }
+@end
+// A wheel let go between two rows comes to rest quickly, and tells its value only then.
+// A view that becomes a mask stops drawing itself.
+static void TestFontMatrix(void) {
+  UIFontDescriptor *plain = [UIFontDescriptor fontDescriptorWithName:@"Helvetica-Bold" size:20];
+  CHECK(CGAffineTransformIsIdentity(plain.matrix));
+  CGAffineTransform lean = CGAffineTransformMake(1, 0, 0.25, 1, 0, 0);
+  UIFontDescriptor *leaning = [UIFontDescriptor fontDescriptorWithName:@"Helvetica-Bold" matrix:lean];
+  CHECK(CGAffineTransformEqualToTransform(leaning.matrix, lean));
+  CHECK([leaning.postscriptName isEqual:plain.postscriptName]);
+  CHECK(CGAffineTransformEqualToTransform([[plain fontDescriptorWithMatrix:lean] fontDescriptorWithSize:9].matrix, lean));
+}
+static void TestMaskLeavesTree(void) {
+  UIView *page = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)], *fade = [[UIView alloc] initWithFrame:page.bounds], *other = [UIView new];
+  [page addSubview:fade]; [page addSubview:other];
+  page.layer.mask = fade.layer;
+  CHECK(!fade.layer.superlayer && page.layer.sublayers.count == 1 && fade.superview == page, "%lu", (unsigned long)page.layer.sublayers.count);
+  page.layer.mask = fade.layer;
+  CHECK(page.layer.mask == fade.layer, "the mask stays");
+}
+static void TestWheelSettles(void) {
+  UIViewController *c = [UIViewController new];
+  gWindow.rootViewController = c;
+  WheelRows *rows = [WheelRows new];
+  UIPickerView *p = [[UIPickerView alloc] initWithFrame:CGRectMake(20, 100, 300, 216)];
+  p.dataSource = rows; p.delegate = rows;
+  [c.view addSubview:p];
+  SIMHostAdvance(0.1);
+  SIMHostTouch(UITouchPhaseBegan, 0, CGPointMake(170, 260));
+  for (int i = 1; i <= 25; i++) { SIMHostTouch(UITouchPhaseMoved, 0, CGPointMake(170, 260 - 2 * i)); SIMHostAdvance(1 / 60.0); }
+  for (int i = 0; i < 20; i++) SIMHostAdvance(1 / 60.0);  // the finger rests before it lifts
+  SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(170, 210));
+  CHECK(rows.told == 0, "%ld", (long)rows.told);
+  double t = 0;
+  while (!rows.told && t < 2) { SIMHostAdvance(1 / 60.0); t += 1 / 60.0; }
+  CHECK(rows.told == 1, "%ld", (long)rows.told);
+  CHECK(t > 0.1 && t < 0.4, "%g", t);
+}
 static void TestScrollDistance(void) {
   UIViewController *c = [UIViewController new];
   gWindow.rootViewController = c;
@@ -5569,6 +5615,43 @@ static void TestTableEditing(NSString *root) {
 - (id)animationControllerForDismissedController:(UIViewController *)d { _back = YES; return self; }
 - (id)interactionControllerForDismissal:(id)a { return _hand; }
 @end
+// A side menu: the page behind goes into the stage as well, and slides away without being covered.
+@interface PushedMenu : Slider
+@end
+@implementation PushedMenu
+- (void)animateTransition:(id<UIViewControllerContextTransitioning>)c {
+  BOOL back = self.back;
+  UIView *page = [c viewControllerForKey:back ? UITransitionContextToViewControllerKey : UITransitionContextFromViewControllerKey].view;
+  UIView *menu = [c viewControllerForKey:back ? UITransitionContextFromViewControllerKey : UITransitionContextToViewControllerKey].view;
+  if (!back) { [c.containerView addSubview:page]; [c.containerView addSubview:menu]; menu.frame = CGRectMake(0, 0, 250, c.containerView.bounds.size.height); menu.layer.zPosition = -1; }
+  [UIView animateWithDuration:0.4 animations:^{ page.transform = back ? CGAffineTransformIdentity : CGAffineTransformMakeTranslation(250, 0); }
+                   completion:^(BOOL f) { [c completeTransition:!c.transitionWasCancelled]; }];
+}
+@end
+static void TestSideMenuGivenUp(void) {
+  UIViewController *a = [UIViewController new], *b = [UIViewController new];
+  gWindow.rootViewController = a;
+  SIMHostAdvance(0);
+  UIView *home = a.view.superview;
+  PushedMenu *d = [PushedMenu new];
+  b.modalPresentationStyle = UIModalPresentationOverFullScreen;
+  b.transitioningDelegate = d;
+  [a presentViewController:b animated:YES completion:nil];
+  SIMHostAdvance(1);
+  CHECK(d.ended == 1 && a.view.superview == b.view.superview && a.view.superview != home);
+  NEAR(a.view.frame.origin.x, 250, 0.01);
+  // A swipe that is given up leaves both where they are.
+  d.hand = [UIPercentDrivenInteractiveTransition new];
+  [a dismissViewControllerAnimated:YES completion:nil];
+  [d.hand updateInteractiveTransition:0.3]; SIMHostAdvance(0.1);
+  [d.hand cancelInteractiveTransition]; SIMHostAdvance(1);
+  CHECK(d.ended == -1 && a.presentedViewController == b && a.view.superview == b.view.superview);
+  NEAR(a.view.frame.origin.x, 250, 0.01);
+  d.hand = nil;
+  [a dismissViewControllerAnimated:YES completion:nil]; SIMHostAdvance(1);
+  CHECK(!a.presentedViewController && a.view.superview == home && !b.view.superview);
+  NEAR(a.view.frame.origin.x, 0, 0.01);
+}
 @interface Page : UIViewController
 @property(nonatomic) NSMutableString *log;
 @end
@@ -5681,6 +5764,65 @@ static void TestLabelSecondPass(void) {
 @implementation MarginTeller
 - (void)layoutMarginsDidChange { [super layoutMarginsDidChange]; self.told++; }
 @end
+// A view that measures its content in the middle of a layout, as the panels of FloatingPanel do.
+@interface MeasuringPanel : UIView @property(nonatomic) UIView *content; @property(nonatomic) int laidOut; @end
+@implementation MeasuringPanel
+- (CGSize)intrinsicContentSize { return [_content systemLayoutSizeFittingSize:UILayoutFittingCompressedSize]; }
+- (void)layoutSubviews { [super layoutSubviews]; _laidOut++; }
+@end
+static void TestMeasuringDuringLayout(void) {
+  UIView *root = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 300, 600)];
+  MeasuringPanel *panel = [MeasuringPanel new];
+  UILabel *text = [UILabel new];
+  text.numberOfLines = 0;
+  text.text = @"A long text that needs more than one line at a width of two hundred points";
+  UIView *content = panel.content = [UIView new];
+  NSArray<UIView *> *all = @[ panel, content, text ];
+  for (UIView *v in all) v.translatesAutoresizingMaskIntoConstraints = NO;
+  [root addSubview:panel]; [panel addSubview:content]; [content addSubview:text];
+  [NSLayoutConstraint activateConstraints:@[
+    [panel.topAnchor constraintEqualToAnchor:root.topAnchor], [panel.leadingAnchor constraintEqualToAnchor:root.leadingAnchor], [panel.widthAnchor constraintEqualToConstant:200],
+    [content.topAnchor constraintEqualToAnchor:panel.topAnchor], [content.leadingAnchor constraintEqualToAnchor:panel.leadingAnchor], [content.trailingAnchor constraintEqualToAnchor:panel.trailingAnchor],
+    [text.topAnchor constraintEqualToAnchor:content.topAnchor], [text.bottomAnchor constraintEqualToAnchor:content.bottomAnchor],
+    [text.leadingAnchor constraintEqualToAnchor:content.leadingAnchor], [text.trailingAnchor constraintEqualToAnchor:content.trailingAnchor],
+  ]];
+  [root layoutIfNeeded];
+  CHECK(panel.laidOut < 5 && !root.layer.needsLayout);
+  CGFloat high = text.frame.size.height;
+  CHECK(high > 30 && text.frame.size.width == 200);
+  // Measuring changes nothing that is laid out.
+  CGSize one = [content systemLayoutSizeFittingSize:UILayoutFittingCompressedSize];
+  CHECK(one.width > 200 && one.height < high && !root.layer.needsLayout);
+  [root setNeedsLayout];
+  [root layoutIfNeeded];
+  CHECK(text.frame.size.height == high);
+}
+// A scroll view that adds its constraints in its first layout, calls super and then reads frames to choose its offset.
+@interface LateConstraintsScroll : UIScrollView { @public UIView *_page; CGRect _seen; CGSize _size; }
+@end
+@implementation LateConstraintsScroll
+- (void)layoutSubviews {
+  if (!_page) {
+    _page = [UIView new];
+    _page.translatesAutoresizingMaskIntoConstraints = NO;
+    [self addSubview:_page];
+    [NSLayoutConstraint activateConstraints:@[
+      [_page.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:30], [_page.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-20],
+      [_page.topAnchor constraintEqualToAnchor:self.topAnchor], [_page.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
+      [_page.widthAnchor constraintEqualToConstant:300], [_page.heightAnchor constraintEqualToConstant:80] ]];
+    [super layoutSubviews];
+    _seen = _page.frame; _size = self.contentSize;
+  } else [super layoutSubviews];
+}
+@end
+static void TestConstraintsInLayout(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 200, 200)];
+  LateConstraintsScroll *s = [[LateConstraintsScroll alloc] initWithFrame:CGRectMake(0, 0, 200, 80)];
+  [w addSubview:s];
+  [w layoutIfNeeded];
+  CHECK(CGRectEqualToRect(s->_seen, CGRectMake(30, 0, 300, 80)));
+  CHECK(CGSizeEqualToSize(s->_size, CGSizeMake(350, 80)));
+}
 static void TestMarginsWithSafeArea(void) {
   UIWindow *before = nil, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
   for (UIWindow *x in UIApplication.sharedApplication.windows) if (x.isKeyWindow) before = x;
@@ -6282,6 +6424,7 @@ static void TestTextInput(void) {
   CHECK(line.alpha == 0);
   CHECK([bar backgroundImageForToolbarPosition:UIBarPositionAny barMetrics:UIBarMetricsDefault] && [bar shadowImageForToolbarPosition:UIBarPositionAny]);
 }
+static CGFloat PixelAt(UIImage *i, int x, int y, int channel);
 static void TestMoreNames(NSString *root) {
   UIView *r = FreshRoot();
   UILabel *l = [[UILabel alloc] initWithFrame:CGRectMake(20, 100, 200, 40)];
@@ -6298,6 +6441,15 @@ static void TestMoreNames(NSString *root) {
   in.backgroundColor = UIColor.greenColor;
   [v addSubview:in];
   [r addSubview:v];
+  // A view that is moved behind its siblings still covers the tiles.
+  UIGraphicsImageRendererFormat *plain = [UIGraphicsImageRendererFormat new];
+  plain.scale = 1;
+  for (NSNumber *z in @[ @0, @-1, @-30 ]) {
+    in.layer.zPosition = z.doubleValue;
+    SIMHostAdvance(0.05);
+    UIImage *drawn = [[[UIGraphicsImageRenderer alloc] initWithSize:v.bounds.size format:plain] imageWithActions:^(UIGraphicsImageRendererContext *c) { [v.layer renderInContext:c.CGContext]; }];
+    CHECK(PixelAt(drawn, 50, 30, 1) > 0.9 && PixelAt(drawn, 50, 30, 0) < 0.1 && PixelAt(drawn, 25, 5, 0) > 0.9, "z %@: %g %g", z, PixelAt(drawn, 50, 30, 0), PixelAt(drawn, 25, 5, 0));
+  }
   const CGFloat *k = CGColorGetComponents(v.backgroundColor.CGColor);
   CHECK(fabs(k[0] - 0.25) < 0.05 && fabs(k[2] - 0.75) < 0.05, "%g %g", k[0], k[2]);
   UINavigationBar *bar = [[UINavigationBar alloc] initWithFrame:CGRectMake(0, 300, r.bounds.size.width, 44)];
@@ -8857,6 +9009,23 @@ static void TestTextExtras(void) {
   CHECK([s attribute:NSAttachmentAttributeName atIndex:6 effectiveRange:NULL] == nil);
   CHECK([s attribute:NSParagraphStyleAttributeName atIndex:2 effectiveRange:NULL] != nil);
   CHECK([s attribute:NSParagraphStyleAttributeName atIndex:5 effectiveRange:NULL] == nil);
+  // An attachment in an archive.
+  NSTextAttachment *full = [[NSTextAttachment alloc] initWithData:[@"abc" dataUsingEncoding:NSUTF8StringEncoding] ofType:@"public.text"];
+  full.bounds = CGRectMake(1, -2, 30, 40);
+  full = [NSKeyedUnarchiver unarchiveObjectWithData:[NSKeyedArchiver archivedDataWithRootObject:full]];
+  CHECK(full.contents.length == 3 && [full.fileType isEqual:@"public.text"] && CGRectEqualToRect(full.bounds, CGRectMake(1, -2, 30, 40)));
+  // Styles in an archive: one that can be changed and one that can't.
+  NSMutableParagraphStyle *kept = [NSMutableParagraphStyle new];
+  kept.headIndent = 12; kept.alignment = NSTextAlignmentRight; kept.usesDefaultHyphenation = YES;
+  kept.tabStops = @[ [[NSTextTab alloc] initWithTextAlignment:NSTextAlignmentCenter location:50 options:@{}] ];
+  kept.textLists = @[ [[NSTextList alloc] initWithMarkerFormat:NSTextListMarkerDisc options:0 startingItemNumber:3] ];
+  for (NSParagraphStyle *p in @[ kept, [kept copy], [NSParagraphStyle defaultParagraphStyle] ]) {
+    NSParagraphStyle *again = [NSKeyedUnarchiver unarchiveObjectWithData:[NSKeyedArchiver archivedDataWithRootObject:p]];
+    CHECK([again isEqual:p] && [again class] == [p class]);
+  }
+  NSShadow *drop = [NSShadow new]; drop.shadowOffset = CGSizeMake(2, 3); drop.shadowBlurRadius = 4; drop.shadowColor = UIColor.redColor;
+  drop = [NSKeyedUnarchiver unarchiveObjectWithData:[NSKeyedArchiver archivedDataWithRootObject:drop]];
+  CHECK(drop.shadowOffset.height == 3 && drop.shadowBlurRadius == 4 && [drop.shadowColor isEqual:UIColor.redColor]);
   // Undo with a block.
   NSUndoManager *u = [NSUndoManager new];
   NSMutableArray *list = [@[ @"one" ] mutableCopy];
@@ -10321,6 +10490,36 @@ static void TestNewToolbar(NSString *dir) {
   CHECK(alone > shared + 5, "%g %g", shared, alone);
   FreshRoot();
 }
+// A menu on glass falls out of its button as a drop, and goes back. Compared by hand with the recordings of 09-menus-uikit.
+static void TestMenuDrop(void) {
+  UIView *root = FreshRoot();
+  UIButton *b = [UIButton systemButtonWithPrimaryAction:nil];
+  [b setTitle:@"Open" forState:UIControlStateNormal];
+  b.frame = CGRectMake(16, 176, 84, 34);
+  b.menu = [UIMenu menuWithTitle:@"" children:@[ [UIAction actionWithTitle:@"One" image:nil identifier:nil handler:^(UIAction *a) {}], [UIAction actionWithTitle:@"Two" image:nil identifier:nil handler:^(UIAction *a) {}], [UIAction actionWithTitle:@"Three" image:nil identifier:nil handler:^(UIAction *a) {}] ]];
+  b.showsMenuAsPrimaryAction = YES;
+  [root addSubview:b]; SIMHostAdvance(0.1);
+  __block UIView *card;
+  __block __weak void (^again)(UIView *);
+  void (^find)(UIView *) = ^(UIView *v) { if ([NSStringFromClass(v.class) isEqual:@"_UIContextMenuView"]) card = v; for (UIView *s in v.subviews) again(s); };
+  again = find;
+  SIMHostTap(CGPointMake(58, 193)); find(root.window);
+  CHECK(card && card.frame.size.width < 125, "%g", card.frame.size.width);
+  SIMHostAdvance(0.12);
+  CGRect on = card.frame;
+  SIMHostAdvance(1);
+  CGRect open = card.frame;
+  CHECK(on.size.width < open.size.width - 5 && CGRectGetMidY(on) > CGRectGetMidY(open) - 5, "%g %g", CGRectGetMidY(on), CGRectGetMidY(open));
+  NEAR(open.size.width, 250, 1.5);
+  NEAR(open.origin.y, 176, 1);
+  CHECK(b.alpha == 0);
+  // Closing in the middle of opening goes on from there, and leaves only the button.
+  SIMHostTap(CGPointMake(200, 760)); SIMHostAdvance(1);
+  CHECK(b.alpha == 1 && !card.superview.superview);
+  SIMHostTap(CGPointMake(58, 193)); SIMHostAdvance(0.1); SIMHostTap(CGPointMake(200, 760)); SIMHostAdvance(1);
+  CHECK(b.alpha == 1 && !SIMHostFindElement(@"One"));
+  FreshRoot();
+}
 // The glass edit menu. The places are Apple's, from test app 12.
 static void TestNewEditMenu(NSString *dir) {
   UIView *root = FreshRoot();
@@ -11473,8 +11672,8 @@ int main(int argc, char **argv) {
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
-    TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
+    TestMaskLeavesTree(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
@@ -11567,7 +11766,7 @@ int main(int argc, char **argv) {
     TestDrawnUnseen(); TestBundles(dir); TestPlainColumns();
     TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestMovingAnimatedLayers(); TestStackInBar(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
-    TestPinnedHeader(); TestNewSearch(dir); TestLoneSearchBars(dir); TestNewEditMenu(dir); TestNewToolbar(dir); TestSubtitles(dir); TestBarImageInsets(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage();
+    TestPinnedHeader(); TestNewSearch(dir); TestLoneSearchBars(dir); TestNewEditMenu(dir); TestMenuDrop(); TestNewToolbar(dir); TestSubtitles(dir); TestBarImageInsets(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage();
     TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal(); TestAccessoryPages(); TestLinks();
     TestCalendar([dir stringByAppendingPathComponent:@"new"]);
     printf("%d checks, %d failed\n", gChecks, gFailures);

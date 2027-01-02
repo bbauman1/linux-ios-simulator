@@ -422,8 +422,12 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         guard let hit = super.hitTest(point, with: event) else { return nil }
         guard hit !== self else { return recognizerPlace(at: point) ?? self }
         // SwiftUI content above the UIKit view that was hit comes first
-        guard let i = subviews.filter({ $0 is PlaceView }).firstIndex(where: { hit.isDescendant(of: $0) }), i < above.count else { return hit }
-        return above[i...].contains { $0.hitTest(point) != nil } ? recognizerPlace(at: point) ?? self : hit
+        let places = subviews.filter { $0 is PlaceView }
+        guard let i = places.firstIndex(where: { hit.isDescendant(of: $0) }) else { return hit }
+        let around = recognizerPlace(at: point)
+        if i < above.count, above[i...].contains(where: { $0.hitTest(point) != nil }) { return around ?? self }
+        _simTouchesAbove(places[i], around)
+        return hit
     }
 }
 

@@ -333,7 +333,6 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
     if (item.tintColor) self.tintColor = item.tintColor;
     if (Glass()) {
       _glass = [[SIMGlassView alloc] initWithKind:SR_GLASS_REGULAR];
-      if (done) _glass.glassTint = self.tintColor;
       [self addSubview:_glass];
     }
     if (image) {
@@ -390,7 +389,7 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
   }
   [self setNeedsLayout];
 }
-- (BOOL)simShares { return !_apart && _image && !_label && !_back && _item.style != UIBarButtonItemStyleDone && !_item.tintColor && _item.sharesBackground && !_item.hidesSharedBackground; }
+- (BOOL)simShares { return !_apart && _image && !_label && !_back && _item.style != UIBarButtonItemStyleDone && _item.sharesBackground && !_item.hidesSharedBackground; }
 - (void)setGrouped:(BOOL)g { _grouped = g; _glass.hidden = g || _hidesGlass || _item.hidesSharedBackground; }
 - (void)setHidesGlass:(BOOL)h { _hidesGlass = h; _glass.hidden = h || _grouped || _item.hidesSharedBackground; }
 // The title and the image, which fade by themselves: glass can't.
@@ -420,11 +419,13 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
   else if (_item.action) [UIApplication.sharedApplication sendAction:_item.action to:_item.target from:_item forEvent:e];
 }
 - (void)didMoveToSuperview { [super didMoveToSuperview]; [self simStateChanged]; }
-- (void)tintColorDidChange { if (_glass && _item.style == UIBarButtonItemStyleDone) _glass.glassTint = self.tintColor; [self simStateChanged]; }
+- (void)tintColorDidChange { [self simStateChanged]; }
+- (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; [self simStateChanged]; }
 - (void)simStateChanged {
   [super simStateChanged];
   BOOL done = _item.style == UIBarButtonItemStyleDone;
   UIColor *c = !self.enabled ? UIColor.tertiaryLabelColor : !Glass() ? self.tintColor : done ? UIColor.whiteColor : _item.tintColor ?: UIColor.labelColor;
+  if (_glass && done) _glass.glassTint = self.enabled ? self.tintColor : SIMOffOnGlass(self.tintColor, self.traitCollection);
   _label.textColor = c;
   _image.tintColor = _plate && self.enabled ? UIColor.secondaryLabelColor : c;
   if (Glass() && SIMIsPad()) _image.tintAdjustmentMode = UIViewTintAdjustmentModeNormal;  // stays black behind a sheet
@@ -446,7 +447,7 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
   if (_grouped) return CGSizeMake(w + _lead + _trail, 44);
   if (_apart) return CGSizeMake(44, 44);
   if (_plate) return CGSizeMake(43, 44);
-  if (Glass()) return CGSizeMake(MAX(44, SIMCeilToPixel(w + (_label ? 33 : 20))), 44);
+  if (Glass()) return CGSizeMake(MAX(44, SIMCeilToPixel(w + (_label ? 32 : 20))), 44);
   if (_image && !_label && !_back) return CGSizeMake(MAX(42, w + 8), 44);  // measured on iOS 18.0
   return CGSizeMake(_back ? (_label ? 31 + _label.intrinsicContentSize.width : 31) : w + 8, 44);
 }
@@ -530,14 +531,14 @@ static const CGFloat kTitleArrow = 24;
 @implementation _UIBarBackground
 @end
 // Buttons next to each other that share one piece of glass, from left to right.
-static NSArray<NSArray<_UIButtonBarButton *> *> *ButtonRuns(NSArray<UIView *> *views) {
+static NSArray<NSArray<_UIButtonBarButton *> *> *ButtonRuns(NSArray<UIView *> *views, CGFloat side) {
   NSMutableArray *runs = [NSMutableArray new], *run = [NSMutableArray new];
   void (^end)(void) = ^{
     if (run.count > 1) {
       for (_UIButtonBarButton *b in run) {
         b.grouped = YES;
-        b.lead = b == run.firstObject ? 37 / 3.0 : 16;
-        b.trail = b == run.lastObject ? 37 / 3.0 : 16;
+        b.lead = b == run.firstObject ? side : 15;
+        b.trail = b == run.lastObject ? side : 15;
       }
       [runs addObject:[run copy]];
     }
@@ -591,7 +592,7 @@ static CGSize TitleViewSize(UIView *v) {
 }
 // Measured on iOS 27.2 with test-apps/14-glass-uikit: 32 points between two images, 12.33 at the ends.
 - (void)simGroup:(NSArray<UIView *> *)views {
-  for (NSArray *run in ButtonRuns(views)) {
+  for (NSArray *run in ButtonRuns(views, 11)) {
     if (!_groups) { _groups = [NSMutableArray new]; _groupGlass = [NSMutableArray new]; }
     SIMGlassView *g = [[SIMGlassView alloc] initWithKind:SR_GLASS_REGULAR];
     [self addSubview:g];
@@ -645,13 +646,16 @@ static CGSize TitleViewSize(UIView *v) {
   CGSize u = _sub ? SubSize(_sub, MAX(0, w - l - r - 8)) : CGSizeZero;
   CGFloat own = t.width;
   t.width = MAX(t.width, u.width);  // the two are placed as one
-  BOOL blocked = Glass() && !_titleView && ((w - t.width) / 2 < l || (w + t.width) / 2 > w - r);
+  // Less than a point too wide for the middle, it moves over by that.
+  const CGFloat left = MAX(0, l - (w - t.width) / 2), right = MAX(0, (w + t.width) / 2 - w + r);
+  BOOL blocked = Glass() && !_titleView && left + right >= 1;
   if (_titleRow > 0) { l = r = m; blocked = NO; }
   l += 4; r += 4;
   t.width = MIN(t.width, MAX(0, w - l - r)); own = MIN(own, t.width);
   CGFloat x = MIN(MAX((w - t.width) / 2, l), w - r - t.width), k = UIScreen.mainScreen.scale;
   // iOS 27 moves a title that can't be centred to the leading side.
   if (blocked) x = _lefts.count ? l : m;
+  else if (Glass() && !_titleView && left + right > 0) x = (w - t.width) / 2 + left - right;
   if (_leads) { x = _lefts.count || l > 77 ? l : _panel ? 16 : m; blocked = YES; }
   CGRect place = CGRectMake(round((x + (blocked ? 0 : (t.width - own) / 2)) * k) / k, floor(((Glass() ? 44 : h) - t.height - u.height) / 2 * k) / k, own, t.height);
   if (_titleRow > 0) place.origin.y = _row - _titleRow + (_titleView ? floor((_titleRow - t.height) / 2) : Glass() ? floor((44 - t.height - u.height) / 2 * k) / k : 3.5);
@@ -1959,7 +1963,7 @@ static const char kAsksForTools;
   }
   _views = all;
   for (SIMGlassView *g in _groupGlass) [g removeFromSuperview];
-  _groups = Glass() ? ButtonRuns(all) : nil;
+  _groups = Glass() ? ButtonRuns(all, 13) : nil;
   _groupGlass = [NSMutableArray new];
   for (NSUInteger i = 0; i < _groups.count; i++) {
     SIMGlassView *g = [[SIMGlassView alloc] initWithKind:SR_GLASS_REGULAR];
@@ -1996,7 +2000,7 @@ static const char kAsksForTools;
     UIView *v = _views[i];
     BOOL flexible = v.tag == -4711 && !v.superview;
     sizes[i] = flexible ? CGSizeZero : [v isKindOfClass:[_UIButtonBarButton class]] ? [v sizeThatFits:CGSizeZero] : v.bounds.size;
-    if (Glass() && [v isKindOfClass:[_UIButtonBarButton class]]) sizes[i] = CGSizeMake(over || ((_UIButtonBarButton *)v).grouped ? sizes[i].width : MAX(48, sizes[i].width - (sizes[i].width > 44)), 48);
+    if (Glass() && [v isKindOfClass:[_UIButtonBarButton class]]) sizes[i] = CGSizeMake(over || ((_UIButtonBarButton *)v).grouped ? sizes[i].width : MAX(48, sizes[i].width - (sizes[i].width > 44 && ((_UIButtonBarButton *)v).item.image)), 48);
     else if ([v isKindOfClass:[SIMSearchPlace class]]) { field = i; sizes[i] = CGSizeMake(0, 48); }
     else if (v.superview) sizes[i].width += 2 * own;
     loose += flexible;

@@ -328,7 +328,7 @@ struct Suggestions: View {
             if offersPasswords, word.isEmpty {
                 HStack(spacing: 0) {
                     line.frame(width: 1, height: high)
-                    HStack(spacing: 6) { Image(systemName: "key.fill").font(.system(size: usesGlass ? 21 : 17)).rotationEffect(.degrees(-45)); Text(verbatim: "Passwords") }.frame(maxWidth: .infinity)
+                    HStack(spacing: 6) { Image(systemName: "key.fill").font(.system(size: usesGlass ? 21 : 17)).turned(.degrees(-45)); Text(verbatim: "Passwords") }.frame(maxWidth: .infinity)
                     line.frame(width: 1, height: high)
                 }
                 .padding(.horizontal, 30)
@@ -351,7 +351,8 @@ private struct KeyboardBar: View {
     let editing: TextEditing, traits: KeyboardTraits
     var body: some View {
         let items = Array(editing.bar.get().enumerated())
-        let content = ForEach(items, id: \.offset) { $0.element.content }
+        // As in every other bar, a label shows its icon alone.
+        let content = ForEach(items, id: \.offset) { $0.element.content }.environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly))
         // These children are only drawn on glass.
         ChildrenReader(content.tint(Color.primary).environment(\.fontWeight, .medium)) { children in
             VStack(spacing: 0) {

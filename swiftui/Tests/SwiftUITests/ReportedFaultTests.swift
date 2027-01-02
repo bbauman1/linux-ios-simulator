@@ -18,6 +18,7 @@ import Testing
         #expect(shown("^[\(2) new song](inflect: true)") == "2 new songs")
         #expect(shown("^[\(2) \("City")](inflect: true), ^[\(3) \(Text("Song"))](inflect: true)") == "2 Cities, 3 Songs")
         #expect(shown("a ^[plain mark](other: 1) b") == "a plain mark b")
+        #expect(shown("^[a] (b) ^[\(2) song]( inflect : true ) ^[c") == "^[a] (b) 2 songs ^[c")
     }
     #endif
     @Test func invisibleElementsAreNotInTheTree() {

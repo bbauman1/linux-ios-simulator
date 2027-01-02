@@ -8,6 +8,10 @@ import UIKit
     public nonisolated(unsafe) internal(set) var transaction: Transaction
     public internal(set) var environment: EnvironmentValues
 }
+extension UIViewRepresentableContext {
+    /// Changes UIKit's views with the animation of the change in SwiftUI, or at once if it has none.
+    public func animate(changes: () -> Void, completion: (() -> Void)? = nil) { transaction._animate(changes, completion) }
+}
 @preconcurrency @MainActor public protocol UIViewRepresentable: View where Body == _RepresentedView {
     associatedtype UIViewType: UIView
     associatedtype Coordinator = Void
@@ -24,11 +28,11 @@ extension UIViewRepresentable {
     public var body: _RepresentedView {
         _RepresentedView(maker: Maker { env in
             let coordinator = makeCoordinator()
-            func context(_ e: EnvironmentValues) -> Context { Context(coordinator: coordinator, transaction: Transaction(), environment: e) }
+            @MainActor func context(_ e: EnvironmentValues) -> Context { Context(coordinator: coordinator, transaction: e._changeTransaction, environment: e) }
             let view = makeUIView(context: context(env))
             return Made(view: view, controller: nil, coordinator: coordinator, dismantle: { Self.dismantleUIView(view, coordinator: coordinator) })
         } update: { made, env in
-            let view = made.view as! UIViewType, context = Context(coordinator: made.coordinator as! Coordinator, transaction: Transaction(), environment: env)
+            let view = made.view as! UIViewType, context = Context(coordinator: made.coordinator as! Coordinator, transaction: env._changeTransaction, environment: env)
             updateUIView(view, context: context)
             made.size = { sizeThatFits($0, uiView: view, context: context) }
         })
@@ -40,6 +44,10 @@ extension UIViewRepresentable where Coordinator == Void { public func makeCoordi
     public let coordinator: Representable.Coordinator
     public nonisolated(unsafe) internal(set) var transaction: Transaction
     public internal(set) var environment: EnvironmentValues
+}
+extension UIViewControllerRepresentableContext {
+    /// Changes UIKit's views with the animation of the change in SwiftUI, or at once if it has none.
+    public func animate(changes: () -> Void, completion: (() -> Void)? = nil) { transaction._animate(changes, completion) }
 }
 @preconcurrency @MainActor public protocol UIViewControllerRepresentable: View where Body == _RepresentedView {
     associatedtype UIViewControllerType: UIViewController
@@ -57,11 +65,11 @@ extension UIViewControllerRepresentable {
     public var body: _RepresentedView {
         _RepresentedView(maker: Maker { env in
             let coordinator = makeCoordinator()
-            let controller = makeUIViewController(context: Context(coordinator: coordinator, transaction: Transaction(), environment: env))
+            let controller = makeUIViewController(context: Context(coordinator: coordinator, transaction: env._changeTransaction, environment: env))
             return Made(view: controller.view, controller: controller, coordinator: coordinator, dismantle: { Self.dismantleUIViewController(controller, coordinator: coordinator) })
         } update: { made, env in
             let controller = made.controller as! UIViewControllerType
-            let context = Context(coordinator: made.coordinator as! Coordinator, transaction: Transaction(), environment: env)
+            let context = Context(coordinator: made.coordinator as! Coordinator, transaction: env._changeTransaction, environment: env)
             updateUIViewController(controller, context: context)
             made.size = { sizeThatFits($0, uiViewController: controller, context: context) }
         })
@@ -70,6 +78,12 @@ extension UIViewControllerRepresentable {
 extension UIViewControllerRepresentable where Coordinator == Void { public func makeCoordinator() -> Void {} }
 
 // MARK: How it works
+
+extension Transaction {
+    @MainActor fileprivate func _animate(_ changes: () -> Void, _ completion: (() -> Void)?) {
+        if let animation, !disablesAnimations { UIView.animate(animation, changes: changes, completion: completion) } else { changes(); completion?() }
+    }
+}
 
 extension UIView {
     /// The first view in here that can take the keyboard, or the one that has it

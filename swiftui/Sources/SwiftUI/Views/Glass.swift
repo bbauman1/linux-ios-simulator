@@ -303,7 +303,7 @@ private final class GlassItem: UnaryItem {
             node.children.append(above)
         }
         node.children.insert(pane, at: 0)
-        if kind == .regular || kind == .clear { node.glassBelow = isDark }
+        if kind == .regular || kind == .clear || kind == .frosted { node.glassBelow = isDark }
         return [node]
     }
 }
@@ -596,7 +596,7 @@ struct GlassTabBar: View {
                     ForEach(tabs, id: \.offset) { offset, item in
                         tab(item, pitch, isSmall: isSmall).contentShape(Rectangle())
                             .buttonBehavior({ select(offset) }) { isPressed in pressed = isPressed ? tabs.firstIndex { $0.offset == offset } : nil }
-                            .accessibilityValue(item.badge ?? Text(verbatim: "")).testDetails(.init(selected: offset == slot.map { tabs[$0].offset }))
+                            .accessibilityValue(item.badge ?? Text(verbatim: "")).testDetails(.init(selected: offset == slot.map { tabs[$0].offset })).tabChanges(item)
                     }
                 }
                 .padding(.horizontal, extra / 2)

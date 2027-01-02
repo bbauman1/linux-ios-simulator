@@ -220,7 +220,7 @@ static void Fill(UILabel *l, NSString *s, NSAttributedString *a, UIListContentTe
 - (void)simPlaceUIListContentView { [super layoutSubviews]; [self simLayoutWidth:self.bounds.size.width height:self.bounds.size.height apply:YES]; }
 - (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(s.width, [self simLayoutWidth:s.width height:0 apply:NO]); }
 - (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, SIMCeilToPixel([self simLayoutWidth:self.bounds.size.width ?: 1e4 height:0 apply:NO])); }
-- (CGFloat)simImageRoom:(CGFloat)w { CGFloat r = _config.imageProperties.reservedLayoutSize.width; return r > 0 ? r : _config.image.symbolImage ? MAX(28, w) : w; }
+- (CGFloat)simImageRoom:(CGFloat)w { CGFloat r = _config.imageProperties.reservedLayoutSize.width; return r > 0 ? r : _config.image.symbolImage && w < 32 ? 24 : w; }  // measured on iOS 18.0 and 27.2
 - (void)setSimPicked:(BOOL)p { if (p == _simPicked) return; _simPicked = p; [self simColorPick]; }
 - (void)simColorPick {
   UIColor *own = _config.imageProperties.tintColor, *white = SIMSystemVersion() >= 26 && _simPicked ? UIColor.whiteColor : nil;

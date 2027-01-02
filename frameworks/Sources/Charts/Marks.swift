@@ -59,22 +59,79 @@ public struct _ChartMark {
   enum Kind { case line, area, bar, point, rule, rectangle, sector }
   struct Note { let position: AnnotationPosition, alignment: Alignment, spacing: CGFloat, overflow: AnnotationOverflowResolution, make: (AnnotationContext) -> AnyView }
   var id = AnyHashable(0), kind: Kind
-  var x: _ChartDatum?, xEnd: _ChartDatum?, y: _ChartDatum?, yEnd: _ChartDatum?
-  var series: _ChartDatum?, stacking: MarkStackingMethod?
+  var x: _ChartDatum?, y: _ChartDatum?, stacking: MarkStackingMethod?
   var width = MarkDimension.automatic, height = MarkDimension.automatic
-  var innerRadius = MarkDimension.automatic, outerRadius = MarkDimension.automatic, angularInset: CGFloat = 0
   var style: AnyShapeStyle?, styleBy: _ChartDatum?
-  var symbol: ChartSymbol?, symbolBy: _ChartDatum?, symbolSize: CGFloat?, sizeBy: _ChartDatum?
-  var stroke: StrokeStyle?, strokeBy: _ChartDatum?, interpolation = InterpolationMethod.linear
-  var place: (by: _ChartDatum, axis: Axis?, span: MarkDimension)?
-  var opacity = 1.0, blur: CGFloat = 0, corners: RectangleCornerRadii?, offset = CGSize.zero, zIndex = 0.0
-  /// How far the ends of a bar, rectangle or rule are moved, beside `offset`
-  var endOffsets = (xStart: CGFloat(0), xEnd: CGFloat(0), yStart: CGFloat(0), yEnd: CGFloat(0))
-  var shadow: (Color, CGFloat, CGFloat, CGFloat)?, clip: ((CGRect) -> Path)?
-  /// Each one hides the parts of this mark that its marks don't cover.
-  var masks: [[_ChartMark]] = []
-  var notes: [Note] = [], label: Text?, value: Text?, identifier: String?, isHidden = false
-  init(_ kind: Kind, x: _ChartDatum? = nil, xEnd: _ChartDatum? = nil, y: _ChartDatum? = nil, yEnd: _ChartDatum? = nil) { (self.kind, self.x, self.xEnd, self.y, self.yEnd) = (kind, x, xEnd, y, yEnd) }
+  var symbol: ChartSymbol?, symbolSize: CGFloat?, interpolation = InterpolationMethod.linear
+  var opacity = 1.0, offset = CGSize.zero, zIndex = 0.0
+
+  /// What few marks have. It lies outside of the mark, because a chart with hundreds of marks copies each of them many times in every picture.
+  /// `z` and `solid` are only for Chart3D. `endOffsets` moves the ends of a bar, rectangle or rule, beside `offset`. Each one of `masks` hides the parts of
+  /// this mark that its marks don't cover.
+  private struct Rare {
+    var xEnd: _ChartDatum?
+    var yEnd: _ChartDatum?
+    var z: _ChartDatum?
+    var solid: Solid = Solid()
+    var series: _ChartDatum?
+    var innerRadius: MarkDimension = .automatic
+    var outerRadius: MarkDimension = .automatic
+    var angularInset: CGFloat = 0
+    var symbolBy: _ChartDatum?
+    var sizeBy: _ChartDatum?
+    var stroke: StrokeStyle?
+    var strokeBy: _ChartDatum?
+    var place: (by: _ChartDatum, axis: Axis?, span: MarkDimension)?
+    var blur: CGFloat = 0
+    var corners: RectangleCornerRadii?
+    var endOffsets: (xStart: CGFloat, xEnd: CGFloat, yStart: CGFloat, yEnd: CGFloat) = (0, 0, 0, 0)
+    var shadow: (Color, CGFloat, CGFloat, CGFloat)?
+    var clip: ((CGRect) -> Path)?
+    var masks: [[_ChartMark]] = []
+    var notes: [Note] = []
+    var label: Text?
+    var value: Text?
+    var identifier: String?
+    var isHidden: Bool = false
+  }
+  private final class Shared: @unchecked Sendable { var rare: Rare; init(_ rare: Rare) { self.rare = rare } }
+  private var shared: Shared?
+  private var rare: Rare {
+    get { shared?.rare ?? Rare() }
+    _modify {
+      if shared == nil { shared = Shared(Rare()) } else if !isKnownUniquelyReferenced(&shared) { shared = Shared(shared!.rare) }
+      yield &shared!.rare
+    }
+  }
+  var xEnd: _ChartDatum? { get { if let shared { shared.rare.xEnd } else { nil } } _modify { yield &rare.xEnd } }
+  var yEnd: _ChartDatum? { get { if let shared { shared.rare.yEnd } else { nil } } _modify { yield &rare.yEnd } }
+  var z: _ChartDatum? { get { if let shared { shared.rare.z } else { nil } } _modify { yield &rare.z } }
+  var solid: Solid { get { if let shared { shared.rare.solid } else { Solid() } } _modify { yield &rare.solid } }
+  var series: _ChartDatum? { get { if let shared { shared.rare.series } else { nil } } _modify { yield &rare.series } }
+  var innerRadius: MarkDimension { get { if let shared { shared.rare.innerRadius } else { .automatic } } _modify { yield &rare.innerRadius } }
+  var outerRadius: MarkDimension { get { if let shared { shared.rare.outerRadius } else { .automatic } } _modify { yield &rare.outerRadius } }
+  var angularInset: CGFloat { get { if let shared { shared.rare.angularInset } else { 0 } } _modify { yield &rare.angularInset } }
+  var symbolBy: _ChartDatum? { get { if let shared { shared.rare.symbolBy } else { nil } } _modify { yield &rare.symbolBy } }
+  var sizeBy: _ChartDatum? { get { if let shared { shared.rare.sizeBy } else { nil } } _modify { yield &rare.sizeBy } }
+  var stroke: StrokeStyle? { get { if let shared { shared.rare.stroke } else { nil } } _modify { yield &rare.stroke } }
+  var strokeBy: _ChartDatum? { get { if let shared { shared.rare.strokeBy } else { nil } } _modify { yield &rare.strokeBy } }
+  var place: (by: _ChartDatum, axis: Axis?, span: MarkDimension)? { get { if let shared { shared.rare.place } else { nil } } _modify { yield &rare.place } }
+  var blur: CGFloat { get { if let shared { shared.rare.blur } else { 0 } } _modify { yield &rare.blur } }
+  var corners: RectangleCornerRadii? { get { if let shared { shared.rare.corners } else { nil } } _modify { yield &rare.corners } }
+  var endOffsets: (xStart: CGFloat, xEnd: CGFloat, yStart: CGFloat, yEnd: CGFloat) { get { if let shared { shared.rare.endOffsets } else { (0, 0, 0, 0) } } _modify { yield &rare.endOffsets } }
+  var shadow: (Color, CGFloat, CGFloat, CGFloat)? { get { if let shared { shared.rare.shadow } else { nil } } _modify { yield &rare.shadow } }
+  var clip: ((CGRect) -> Path)? { get { if let shared { shared.rare.clip } else { nil } } _modify { yield &rare.clip } }
+  var masks: [[_ChartMark]] { get { if let shared { shared.rare.masks } else { [] } } _modify { yield &rare.masks } }
+  var notes: [Note] { get { if let shared { shared.rare.notes } else { [] } } _modify { yield &rare.notes } }
+  var label: Text? { get { if let shared { shared.rare.label } else { nil } } _modify { yield &rare.label } }
+  var value: Text? { get { if let shared { shared.rare.value } else { nil } } _modify { yield &rare.value } }
+  var identifier: String? { get { if let shared { shared.rare.identifier } else { nil } } _modify { yield &rare.identifier } }
+  var isHidden: Bool { get { if let shared { shared.rare.isHidden } else { false } } _modify { yield &rare.isHidden } }
+  init(_ kind: Kind, x: _ChartDatum? = nil, xEnd: _ChartDatum? = nil, y: _ChartDatum? = nil, yEnd: _ChartDatum? = nil) {
+    (self.kind, self.x, self.y) = (kind, x, y)
+    if let xEnd { self.xEnd = xEnd }
+    if let yEnd { self.yEnd = yEnd }
+  }
 }
 
 @MainActor @preconcurrency public protocol ChartContent {

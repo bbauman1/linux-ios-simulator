@@ -213,6 +213,7 @@ public struct Bindable<Value> {
     public init(wrappedValue: Value) where Value: AnyObject & Observable { self.wrappedValue = wrappedValue }
     public init(_ wrappedValue: Value) where Value: AnyObject & Observable { self.wrappedValue = wrappedValue }
     public var projectedValue: Bindable<Value> { self }
+    public init(projectedValue: Bindable<Value>) { self = projectedValue }
     public subscript<Subject>(dynamicMember keyPath: ReferenceWritableKeyPath<Value, Subject>) -> Binding<Subject> where Value: AnyObject {
         objectBinding(wrappedValue, keyPath)
     }
@@ -293,7 +294,11 @@ public struct EnvironmentObject<ObjectType: ObservableObject>: DynamicProperty {
         }
         return object
     }
-    public var projectedValue: ObservedObject<ObjectType>.Wrapper { .init(object: wrappedValue) }
+    @MainActor @preconcurrency @dynamicMemberLookup public struct Wrapper {
+        let object: ObjectType
+        public subscript<Subject>(dynamicMember path: ReferenceWritableKeyPath<ObjectType, Subject>) -> Binding<Subject> { ObservedObject<ObjectType>.Wrapper(object: object)[dynamicMember: path] }
+    }
+    public var projectedValue: Wrapper { .init(object: wrappedValue) }
 }
 extension EnvironmentObject: StoredProperty {
     mutating func install(_ slot: PropertySlot, node: EvaluatingNode, env: EnvironmentValues) {
