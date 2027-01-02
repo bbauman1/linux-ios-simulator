@@ -88,17 +88,19 @@ import Foundation
         }
     }
     private final class Snapshot { let node: RenderNode; init(_ node: RenderNode) { self.node = node } }
-    private struct Record {
+    /// An object, because there is one for each node, and every drawing looks at all of them.
+    private final class Record {
         var numbers: [Double], shape: [Int]
         var motions: [Motion] = []
-        var presence = Presence()
+        var presence: Presence
         /// What a covered node looked like, while it is still moving away.
         var snapshot: Snapshot?
         var isLeftOut = false, isSpoke = false
         /// The last change in a container that made this piece of glass swell.
         var swells = 0
         var symbol: SymbolState?, symbolMoves = false
-        mutating func updateSymbol(_ node: RenderNode, at time: Double) {
+        init(numbers: [Double], shape: [Int], presence: Presence = Presence()) { (self.numbers, self.shape, self.presence) = (numbers, shape, presence) }
+        func updateSymbol(_ node: RenderNode, at time: Double) {
             guard case .image = node.content else { if symbol != nil { (symbol, symbolMoves) = (nil, false) }; return }
             SymbolState.update(&symbol, node, at: time)
             symbolMoves = symbol.map { $0.end > time } ?? false
@@ -142,9 +144,9 @@ import Foundation
             childAnimations[node.id] = .some(inner)
             var childrenInPlace = true
             let (numbers, shape) = NodeNumbers.read(node)
-            if var record = records[node.id] {
+            if let record = records[node.id] {
                 let wasCovered = record.presence.target == 1
-                change(&record, numbers, shape, current, time)
+                change(record, numbers, shape, current, time)
                 record.updateSymbol(node, at: time)
                 if let parts = glassRemovals[node.id], case .swell(let count) = parts.first, record.swells != count {
                     record.swells = count
@@ -168,17 +170,16 @@ import Foundation
                 // Rows that come near the screen again are not new.
                 if wasCovered || node.covered != nil || record.isLeftOut { childrenInPlace = false }
                 (record.isLeftOut, record.isSpoke) = (node.isLeftOut, node.spoke != nil)
-                records[node.id] = record
             } else if let start = node.cameFrom {
                 var before = numbers
                 (before[0], before[1]) = (Double(start.x), Double(start.y))
-                var record = Record(numbers: before, shape: shape)
+                let record = Record(numbers: before, shape: shape)
                 record.updateSymbol(node, at: time)
-                change(&record, numbers, shape, current, time)
+                change(record, numbers, shape, current, time)
                 records[node.id] = record
                 childrenInPlace = false
             } else {
-                var record = Record(numbers: numbers, shape: shape)
+                let record = Record(numbers: numbers, shape: shape)
                 record.updateSymbol(node, at: time)
                 let isAllNew = !contains(node, anyOf: known)
                 let goesInside = isInPlace && isAllNew && Self.transition(of: node)?.goesInside == true
@@ -205,8 +206,8 @@ import Foundation
                         record.presence.move(to: 0, from: 1, animation, time)
                     case .around: break
                     }
-                    records[node.id] = record
-                } else { records[node.id] = record }
+                }
+                records[node.id] = record
             }
             if node.isDrawing { return }
             for child in node.children { visit(child, inherited: inner, isInPlace: childrenInPlace) }
@@ -329,15 +330,17 @@ import Foundation
 
     private func add(_ node: RenderNode, _ time: Double) {
         let (numbers, shape) = NodeNumbers.read(node)
-        var record = Record(numbers: numbers, shape: shape, presence: Presence(target: node.covered == nil ? 0 : 1, parts: node.covered ?? []), isLeftOut: node.isLeftOut, isSpoke: node.spoke != nil)
+        let record = Record(numbers: numbers, shape: shape, presence: Presence(target: node.covered == nil ? 0 : 1, parts: node.covered ?? []))
+        (record.isLeftOut, record.isSpoke) = (node.isLeftOut, node.spoke != nil)
         record.updateSymbol(node, at: time)
         records[node.id] = record
         if node.isDrawing { return }
         node.children.forEach { add($0, time) }
         node.mask?.forEach { add($0, time) }
     }
-    private func change(_ record: inout Record, _ numbers: [Double], _ shape: [Int], _ animation: Animation?, _ time: Double) {
+    private func change(_ record: Record, _ numbers: [Double], _ shape: [Int], _ animation: Animation?, _ time: Double) {
         let isSameShape = record.shape == shape && record.numbers.count == numbers.count
+        if isSameShape, record.numbers == numbers { return }
         if !isSameShape {
             // Different content cannot blend, but its place still can.
             for index in record.motions.indices { record.motions[index].delta = Array(record.motions[index].delta.prefix(NodeNumbers.common)) }
@@ -360,18 +363,19 @@ import Foundation
         record.shape = shape
     }
     private func prune(_ time: Double) {
-        for (id, record) in records where record.symbolMoves && record.symbol!.end <= time {
-            records[id]!.symbolMoves = false
-            records[id]!.symbol!.old = nil
+        for record in records.values where record.symbolMoves && record.symbol!.end <= time {
+            record.symbolMoves = false
+            record.symbol!.old = nil
         }
-        for (id, record) in records where !record.motions.isEmpty || !record.presence.motions.isEmpty {
-            records[id]!.motions.removeAll { $0.isOver(time) || !$0.delta.contains { $0 != 0 } }
-            records[id]!.presence.motions.removeAll { $0.isOver(time) }
+        for record in records.values where !record.motions.isEmpty || !record.presence.motions.isEmpty {
+            record.motions.removeAll { $0.isOver(time) || !$0.delta.contains { $0 != 0 } }
+            let wasMoving = !record.presence.motions.isEmpty
+            record.presence.motions.removeAll { $0.isOver(time) }
             // A transition's body that runs on the way also hears that the view has arrived, through its onChange.
-            if !record.presence.motions.isEmpty, records[id]!.presence.motions.isEmpty, record.presence.target == 0 {
+            if wasMoving, record.presence.motions.isEmpty, record.presence.target == 0 {
                 for case .blend(let blend) in record.presence.parts { _ = blend.onTheWay?.node(at: 0) }
             }
-            if records[id]!.presence.motions.isEmpty { records[id]!.snapshot = nil }
+            if record.presence.motions.isEmpty { record.snapshot = nil }
         }
         for (id, list) in ghosts {
             let left = list.filter { !$0.presence.motions.allSatisfy { $0.isOver(time) } }
@@ -905,6 +909,21 @@ extension Animator {
     }
     private mutating func code(_ path: inout Path) {
         mark(path.elements.count)
+        if isReading {
+            numbers.reserveCapacity(numbers.count + path.elements.count * 6)
+            shape.reserveCapacity(shape.count + path.elements.count)
+            func add(_ p: CGPoint) { numbers.append(Double(p.x)); numbers.append(Double(p.y)) }
+            for element in path.elements {
+                switch element {
+                case .move(let p): shape.append(1); add(p)
+                case .line(let p): shape.append(2); add(p)
+                case .quadCurve(let p, let c): shape.append(3); add(p); add(c)
+                case .curve(let p, let a, let b): shape.append(4); add(p); add(a); add(b)
+                case .closeSubpath: shape.append(5)
+                }
+            }
+            return
+        }
         path = Path(elements: path.elements.map {
             switch $0 {
             case .move(var p): mark(1); code(&p); return .move(to: p)

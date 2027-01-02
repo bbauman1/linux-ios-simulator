@@ -145,7 +145,7 @@ final class LayoutNode<L: Layout, Content: View>: Node {
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        let (content, orientation): (any View, Axis?) = apart { let view = view as! LayoutView<L, Content>; return (view.content, (view.layout as? AnyLayout)?.orientation) }
+        let (content, orientation): (any View, Axis?) = apart { look(view, as: LayoutView<L, Content>.self) { ($0.pointee.content, ($0.pointee.layout as? AnyLayout)?.orientation) } }
         var childEnv = env
         childEnv.stackAxis = orientation ?? L.layoutProperties.stackOrientation
         // Reuse the previous child environment while nothing changed, to keep its identity.
@@ -161,10 +161,10 @@ final class LayoutNode<L: Layout, Content: View>: Node {
     private var childEnvironment: (parent: Int, axis: Axis?, env: EnvironmentValues)?
     override var readsAllItems: Bool { true }
     override func makeItems() -> [LayoutItem] {
-        let view = view as! LayoutView<L, Content>, items = super.makeItems(), id = host.itemID(id, 0), env = env
-        func complete() -> LayoutItem { LayoutContainerItem(id: id, layout: view.layout, items: items, env: env) }
+        let (layout, isLazy) = look(view, as: LayoutView<L, Content>.self) { ($0.pointee.layout, $0.pointee.isLazy) }, items = super.makeItems(), id = host.itemID(id, 0), env = env
+        func complete() -> LayoutItem { LayoutContainerItem(id: id, layout: layout, items: items, env: env) }
         // Sideways from right to left, everything would move when a length changes.
-        if view.isLazy, let layout = view.layout as? any LineLayout, layout.axis == .vertical || env.layoutDirection == .leftToRight, items.contains(where: { $0 is DeferredItem }) {
+        if isLazy, let layout = layout as? any LineLayout, layout.axis == .vertical || env.layoutDirection == .leftToRight, items.contains(where: { $0 is DeferredItem }) {
             return [LazyLinesItem(id: id, layout: layout, items: items, env: env, memory: memory, complete: complete)]
         }
         return [complete()]

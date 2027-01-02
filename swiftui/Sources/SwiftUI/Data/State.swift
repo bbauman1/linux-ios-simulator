@@ -89,6 +89,7 @@ extension State: StoredProperty {
     }
 }
 extension State: ViewValueComparable {
+    static var isFilledIn: Bool { true }
     // Only the first initial value counts, so a new one is not a change.
     func isSameViewValue(as other: Any) -> Bool { true }
 }
@@ -284,6 +285,7 @@ extension StateObject: StoredProperty {
     }
 }
 extension StateObject: ViewValueComparable {
+    static var isFilledIn: Bool { true }
     func isSameViewValue(as other: Any) -> Bool { true }
 }
 
@@ -312,6 +314,7 @@ extension EnvironmentObject: StoredProperty {
     }
 }
 extension EnvironmentObject: ViewValueComparable {
+    static var isFilledIn: Bool { true }
     func isSameViewValue(as other: Any) -> Bool { true }
 }
 
@@ -350,6 +353,7 @@ public struct AppStorage<Value>: DynamicProperty {
     }
 }
 extension AppStorage: ViewValueComparable {
+    static var isFilledIn: Bool { true }
     func isSameViewValue(as other: Any) -> Bool { (other as? AppStorage<Value>).map { $0.key == key && $0.given === given } ?? false }
 }
 extension AppStorage: StoredProperty {
@@ -482,5 +486,6 @@ extension FocusState: StoredProperty {
     }
 }
 extension FocusState: ViewValueComparable {
+    static var isFilledIn: Bool { true }
     func isSameViewValue(as other: Any) -> Bool { true }
 }
