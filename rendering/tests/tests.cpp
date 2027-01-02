@@ -2259,9 +2259,12 @@ static void recorded_materials() {
                 sr_release(view);
                 sr_layer_set_picture(l, inner);
             } else {
-                sr_layer_set_frame(l, {{40, 60}, {400, 300}});
-                sr_layer_set_number(l, SR_CORNER_RADIUS, 30);
-                sr_layer_set(l, SR_MATERIAL, (const double *)&thin, sizeof thin / sizeof(double));
+                SrLayer *under = sr_layer_create(SR_LAYER_PLAIN);
+                sr_layer_set_frame(under, {{40, 60}, {400, 300}});
+                sr_layer_set_number(under, SR_CORNER_RADIUS, 30);
+                sr_layer_set(under, SR_MATERIAL, (const double *)&thin, sizeof thin / sizeof(double));
+                sr_layer_insert(l, under, -1);
+                sr_release(under);
             }
             sr_layer_render(l, r, 0);
             SrPicture *page = sr_context_finish_recording(r);
