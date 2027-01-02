@@ -157,6 +157,7 @@ final class StandInTests: XCTestCase {
     func testFormsOfOneLibrary() {
         let forms = [("Sentry", "Sentry"), ("Sentry-Dynamic", "Sentry"), ("Sentry-Plain", "SentryPlain"), ("Sentry-Plain-Dynamic", "SentryPlain")]
         XCTAssertEqual(StandIn.neighbors(of: "Sentry", among: forms), ["Sentry-Plain"])
+        XCTAssertEqual(StandIn.neighbors(of: "Sentry", asking: ["Sentry", "SentryPlain"], among: forms), [])
         XCTAssertEqual(StandIn.neighbors(of: "vorbis", among: [("vorbis", "vorbis"), ("ogg", "ogg")]), ["ogg"])
     }
     func testObjectsThatAppsKeep() {

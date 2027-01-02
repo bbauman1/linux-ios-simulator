@@ -585,7 +585,7 @@ final class PackageLoader {
             // In Xcode the headers of a package's frameworks find each other, as vorbis' do with ogg's.
             let others = (package["targets"] as? [[String: Any]] ?? []).filter { $0["type"] as? String == "binary" }
                 .compactMap { json in (json["name"] as? String).map { ($0, $0 == name ? library.module : compiledLibrary($0, json, directory: directory).flatMap(StandIn.module(of:)) ?? $0) } }
-            values["HEADER_SEARCH_PATHS", default: []] += StandIn.neighbors(of: library.module, among: others).map { options.locations.packages.appending(path: "stand-ins/\(identity)/\($0)/include") }
+            values["HEADER_SEARCH_PATHS", default: []] += StandIn.neighbors(of: library.module, asking: library.modulesAskedFor, among: others).map { options.locations.packages.appending(path: "stand-ins/\(identity)/\($0)/include") }
         }
         var layer = values.mapValues { $0.map(settingQuote).joined(separator: " ") }
         let platforms = package["platforms"] as? [[String: Any]] ?? []

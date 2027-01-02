@@ -143,9 +143,20 @@ public struct StandIn {
     }
     /// The targets whose headers a stand-in may look for. Some packages offer a library in several forms, as Sentry does
     /// with one that is linked and one that is loaded: their headers declare the same module, so only one of them is taken.
-    static func neighbors(of module: String, among targets: [(name: String, module: String)]) -> [String] {
-        var seen: Set = [module]
+    /// A library that asks with `__has_include` whether another one is there can do without it, and may be another form of it.
+    static func neighbors(of module: String, asking: Set<String> = [], among targets: [(name: String, module: String)]) -> [String] {
+        var seen = asking.union([module])
         return targets.filter { seen.insert($0.module).inserted }.map(\.name)
+    }
+    var modulesAskedFor: Set<String> {
+        guard let headers else { return [] }
+        var names: Set<String> = []
+        for path in Files.walk(headers) where path.pathExtension == "h" {
+            for part in (readText(headers.appending(path: path)) ?? "").components(separatedBy: "__has_include(<").dropFirst() {
+                names.insert(String(part.prefix { $0 != "/" && $0 != ">" }))
+            }
+        }
+        return names
     }
     static func moduleName(inMap map: String) -> String? {
         let words = map.split { $0.isWhitespace || $0 == "{" }
