@@ -1408,6 +1408,7 @@ final class Rewriter: SyntaxVisitor {
     /// Apple's SwiftUI brings UIKit along, so apps use its names without importing it.
     var imports: Set<String> = [], usesUIKitNames = false, usesSelector = false
     var access = ""  // public, package and so on, of the SwiftUI import
+    override func visit(_ n: ReturnStmtSyntax) -> SyntaxVisitorContinueKind { edits += optionalPair(n); return .visitChildren }
     /// `{ defer { $0 = true }; return $0 }`: Swift before 6.4 doesn't see the arguments of a block inside `defer`, so they get names.
     func nameDeferredArguments(_ n: ClosureExprSyntax) {
         guard n.signature == nil, n.statements.contains(where: { $0.item.is(DeferStmtSyntax.self) }) else { return }
@@ -1565,6 +1566,23 @@ func callOfOwnName(_ n: FunctionCallExprSyntax, in members: Set<String>) -> (Ran
     return (at..<at, f.modifiers.contains { ["static", "class"].contains($0.name.text) } ? "Self." : "self.")
 }
 let modeBits: Set = ["S_IFMT", "S_IFIFO", "S_IFCHR", "S_IFDIR", "S_IFBLK", "S_IFREG", "S_IFLNK", "S_IFSOCK"]
+/// `return (1, x)` from a function with `-> (Int, Double)?`, where `x` is a CGFloat: Swift before 6.4 makes it a Double in a pair, but not in
+/// one that becomes an optional as well. `.some((1, x))` says the same in one step less.
+func optionalPair(_ n: ReturnStmtSyntax) -> [(Range<Int>, String)] {
+    guard let pair = n.expression?.as(TupleExprSyntax.self), pair.elements.count > 1 else { return [] }
+    var type: TypeSyntax?, at = n.parent
+    while let p = at {
+        if p.is(ClosureExprSyntax.self) { return [] }
+        if let f = p.as(FunctionDeclSyntax.self) { type = f.signature.returnClause?.type; break }
+        if let b = p.as(PatternBindingSyntax.self) { type = b.typeAnnotation?.type; break }
+        if p.is(DeclSyntax.self), !p.is(AccessorDeclSyntax.self) { return [] }
+        at = p.parent
+    }
+    guard let whole = type?.as(OptionalTypeSyntax.self)?.wrappedType.as(TupleTypeSyntax.self), whole.elements.count == pair.elements.count,
+          whole.elements.contains(where: { ["Double", "CGFloat"].contains($0.type.trimmedDescription) }) else { return [] }
+    let r = range(pair)
+    return [(r.lowerBound..<r.lowerBound, ".some("), (r.upperBound..<r.upperBound, ")")]
+}
 /// All that the compiler that knows Objective-C needs
 final class FontCasts: SyntaxVisitor {
     let imports: Set<String>
@@ -1581,6 +1599,7 @@ final class FontCasts: SyntaxVisitor {
         super.init(viewMode: .sourceAccurate)
     }
     override func visit(_ n: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
+        if ["mode_t", "off_t"].contains(n.baseName.text), imports.contains("Foundation"), n.parent?.is(MemberAccessExprSyntax.self) != true { edits.append((range(n), "Foundation.\(n.baseName.text)")) }
         // The bits of a file's mode have the type of `mode_t`, see below.
         if n.parent?.is(MemberAccessExprSyntax.self) != true, imports.contains("Foundation"), modeBits.contains(n.baseName.text) { edits.append((range(n), "Foundation." + n.baseName.text)) }
 // Reading it gives Linux's 32 bits next to modules that bring Dispatch along. An assignment stays as it is.
@@ -1596,6 +1615,7 @@ final class FontCasts: SyntaxVisitor {
         for i in e.indices.dropFirst().dropLast() { edits += fontCast(e, i, imports) ?? [] }
         return .visitChildren
     }
+    override func visit(_ n: ReturnStmtSyntax) -> SyntaxVisitorContinueKind { edits += optionalPair(n); return .visitChildren }
     /// A struct that Swift gives an initializer, with a CTFont in it: a second initializer takes a UIFont too.
     override func visit(_ n: StructDeclSyntax) -> SyntaxVisitorContinueKind {
         var given: [String] = [], set: [String] = [], hasFont = false
@@ -1648,7 +1668,7 @@ final class FontCasts: SyntaxVisitor {
     override func visit(_ n: IdentifierTypeSyntax) -> SyntaxVisitorContinueKind {
         if n.name.text == "NSMapTable", let last = n.genericArgumentClause?.arguments.last?.trimmedDescription, last.hasPrefix("MTL") || last.hasPrefix("any MTL") { edits.append((range(n.name), "_MTLMapTable")) }
         // Dispatch and others bring Linux's along, next to Darwin's from Foundation
-        if n.name.text == "mode_t", imports.contains("Foundation") { edits.append((range(n.name), "Foundation.mode_t")) }
+        if ["mode_t", "off_t"].contains(n.name.text), imports.contains("Foundation") { edits.append((range(n.name), "Foundation.\(n.name.text)")) }
         return .visitChildren
     }
     /// `self.init(); self.init(radius: size)`: the compiler for Objective-C stops at a member that the second one reads, because `self` is about to be

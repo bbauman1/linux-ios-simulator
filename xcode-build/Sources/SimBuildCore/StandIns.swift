@@ -6,6 +6,17 @@ import Foundation
 /// sources with the same names. What they do is as little as possible: functions that can fail do, others return nothing or
 /// something empty, and where that isn't possible the app stops with a message that names the library.
 public struct StandIn {
+    /// The modules that the sources in a folder ask for
+    static func imports(in folder: String) -> [String] {
+        var names: Set<String> = []
+        for path in Files.walk(folder) where ["h", "m", "swift"].contains(path.pathExtension) {
+            for line in (readText(folder.appending(path: path)) ?? "").split(separator: "\n") where line.contains("import") || line.contains("#include") {
+                if let name = ImportReport.swiftImport(line) ?? ImportReport.clangImport(line) { names.insert(name) }
+            }
+        }
+        return names.sorted()
+    }
+
     public let module: String
     /// The text of each file by its name, and the headers to copy
     public var files: [String: String] = [:]
@@ -55,6 +66,8 @@ public struct StandIn {
         if let interface, let text = readText(interfaces.appending(path: interface)) {
             files[module + ".swift"] = SwiftInterface.sources(from: text, module: module, hasHeaders: headers != nil, superclasses: superclasses, demands: demands, extra: metal)
             hasSwift = true
+            // A package target with only Swift in it has no module of C headers, but the library's Swift half shows them.
+            if headers != nil, !files.keys.contains(where: { $0.hasSuffix(".m") }) { files["\(module)-empty.m"] = "" }
         }
         if files.isEmpty { return nil }
     }
@@ -140,6 +153,7 @@ public struct StandIn {
         demands = HeaderDemands(in: all, superclasses: &superclasses)
         guard !classes.isEmpty || !constants.isEmpty || !others.isEmpty else { return }
         for name in constants { others[name] = nil }
+        others = Self.withTexts(others, in: all)
         files["\(module)-ObjC.m"] = "#import <Foundation/Foundation.h>\n" + importing.map { "#import \($0)\n" }.joined()
             + "#pragma clang diagnostic ignored \"-Weverything\"\n"
             + Set(constants).sorted().map { "NSString *const \($0) = @\"\($0)\";\n" }.joined()
@@ -196,17 +210,30 @@ public struct StandIn {
         for match in text.matches(of: start) {
             let statement = text[match.range.upperBound...].prefix { !";{}@#\"".contains($0) }
             guard text[statement.endIndex...].hasPrefix(";") else { continue }
-            let plain = String(statement).replacing(macro) { $0.1 }  // KIT_TYPE(Name)
+            // NS_SWIFT_NAME(Name) after a declaration is what Swift calls it, and not a part of it.
+            let plain = String(statement).replacing(#/\b(?:NS|CF)_SWIFT_NAME\s*\((?:[^()]|\([^()]*\))*\)/#) { _ in "" }
+                .replacing(macro) { $0.1 }  // KIT_TYPE(Name)
             if let function = plain.prefixMatch(of: #/([\w\s*<>,]*[\s*>])(\w+)\s*\(((?:[^()]|\([^()]*\))*)\)/#) {
                 let result = function.1.split { $0.isWhitespace }.joined(separator: " ")
                 guard !result.contains("typedef"), !function.3.contains("va_list") else { continue }
                 found[String(function.2)] = "\(result) \(function.2)(\(function.3)) {\(result == "void" ? "" : " return (\(result)){0}; ")}"
-            } else if !plain.contains("("), !plain.contains("["), !plain.contains("NSString"), plain.contains(#/\bconst\b/#),
+            } else if !plain.contains("("), !plain.contains("["), plain.contains(#/\bconst\b/#),
                       let name = plain.firstMatch(of: #/(\w+)\s*$/#) {
                 found[String(name.1)] = plain.split { $0.isWhitespace }.joined(separator: " ") + " = {0};"
             }
         }
         return found
+    }
+
+    /// Constants that are texts, such as the names of notifications, say their own name. Nothing would mean every notification to an observer.
+    static func withTexts(_ definitions: [String: String], in headers: String) -> [String: String] {
+        let named = headers.matches(of: #/typedef\s+NSString\s*\*\s*(?:const\s+)?(\w+)/#).map { String($0.1) }
+        let texts = Set(named + ["NSNotificationName", "NSErrorDomain", "NSErrorUserInfoKey", "NSExceptionName", "NSRunLoopMode", "NSString"])
+        return definitions.reduce(into: [:]) { result, item in
+            let words = item.value.split { !$0.isLetter && !$0.isNumber && $0 != "_" }.map(String.init)
+            let isText = item.value.hasSuffix(" = {0};") && words.first { !["const", "nonnull", "_Nonnull", "nullable", "_Nullable"].contains($0) }.map(texts.contains) == true
+            result[item.key] = isText ? item.value.dropLast("{0};".count) + "@\"\(item.key)\";" : item.value
+        }
     }
 
     /// Open libraries that apps carry as finished frameworks. Linux has the same ones, and they come with ffmpeg, so these stand-ins work.

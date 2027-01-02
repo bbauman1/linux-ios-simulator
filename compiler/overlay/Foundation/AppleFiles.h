@@ -17,6 +17,18 @@ typedef uint8_t os_log_type_t;  // os/log.h has it for Objective-C, which Apple'
 FOUNDATION_EXPORT NSString *const NSFileProtectionKey;
 FOUNDATION_EXPORT NSFileProtectionType const NSFileProtectionNone, NSFileProtectionComplete, NSFileProtectionCompleteUnlessOpen,
     NSFileProtectionCompleteUntilFirstUserAuthentication;
+typedef NS_ENUM(NSInteger, NSCollectionChangeType) { NSCollectionChangeInsert, NSCollectionChangeRemove };
+@interface NSOrderedCollectionChange : NSObject
+- (instancetype)initWithObject:(nullable id)object type:(NSCollectionChangeType)type index:(NSUInteger)index associatedIndex:(NSUInteger)associatedIndex;
+@property(nullable, readonly, strong) id object;
+@property(readonly) NSCollectionChangeType changeType;
+@property(readonly) NSUInteger index, associatedIndex;
+@end
+@interface NSOrderedCollectionDifference : NSObject
+- (instancetype)initWithChanges:(NSArray<NSOrderedCollectionChange *> *)changes;
+@property(readonly, copy) NSArray<NSOrderedCollectionChange *> *insertions, *removals;
+@property(readonly) BOOL hasChanges;
+@end
 @interface NSData (AppleFiles)
 /// Data is always in one piece here.
 - (void)enumerateByteRangesUsingBlock:(void (NS_NOESCAPE ^)(const void *bytes, NSRange byteRange, BOOL *stop))block;

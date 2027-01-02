@@ -455,7 +455,22 @@ static CGFloat Pixel(CGFloat v) { CGFloat s = UIScreen.mainScreen.scale; return 
 @end
 @implementation UIView (SIMLayoutEngine)
 - (SIMLayoutState *)simLayout {
-  if (!self.simLayoutIfLoaded) self.simLayoutIfLoaded = [SIMLayoutState new];
+  if (!self.simLayoutIfLoaded) {
+    SIMLayoutState *state = [SIMLayoutState new];
+    // Measured on iOS 18.0 and 27.2: these keep their own height, and the first five their width too. So they don't fill a SwiftUI page that wraps one.
+    static NSArray<Class> *own; static dispatch_once_t once;
+    dispatch_once(&once, ^{
+      own = @[UISwitch.class, UIStepper.class, UIActivityIndicatorView.class, UIPickerView.class, UIColorWell.class,
+              UIPageControl.class, UISlider.class, UIProgressView.class, UISegmentedControl.class, UISearchBar.class, UIToolbar.class, UINavigationBar.class, UITabBar.class];
+    });
+    for (NSUInteger i = 0; i < own.count; i++) {
+      if (![self isKindOfClass:own[i]]) continue;
+      state->_hugging[1] = UILayoutPriorityDefaultHigh;
+      if (i < 5) state->_hugging[0] = UILayoutPriorityDefaultHigh;
+      break;
+    }
+    self.simLayoutIfLoaded = state;
+  }
   return self.simLayoutIfLoaded;
 }
 - (void)simPartChanged:(UIView *)part {}
