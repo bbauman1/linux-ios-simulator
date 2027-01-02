@@ -35,4 +35,10 @@ import Testing
         #expect(h.labels.contains("One line") && !h.labels.contains(text))
         #expect(host(120, 200, ViewThatFits(in: .vertical) { Text(text); Text("One line") }).labels.contains(text))
     }
+    /// A row aligned to baselines takes the one of the view that fits, not of those left out.
+    @Test func viewThatFitsHasTheBaselineOfItsChoice() {
+        let h = host(200, 100, HStack(alignment: .firstTextBaseline) { Text("A"); ViewThatFits(in: .horizontal) { Text("B").frame(width: 500); Text("C") } })
+        let a = h.element(label: "A")?.frame, c = h.element(label: "C")?.frame
+        #expect(a != nil && a?[1] == c?[1] && abs((a?[1] ?? 0) + (a?[3] ?? 0) / 2 - 50) < 2)
+    }
 }

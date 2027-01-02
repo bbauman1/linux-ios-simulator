@@ -262,8 +262,9 @@ final class LayoutContainerItem<L: Layout>: LayoutItem {
         if let own { return own }
         // Measured on iOS: containers pass on baselines and an app's own guides, but not these.
         if key.isEdgeOrCenter { return nil }
-        let values = zip(items, frames(proposal)).compactMap { item, frame in
-            item.explicitGuide(key, frame.proposal).map { $0 + (key.axis == .horizontal ? frame.rect.minX : frame.rect.minY) }
+        let values = zip(items, frames(proposal)).compactMap { item, frame -> CGFloat? in
+            if frame.rect.minX <= -1e6 { return nil }  // Not chosen by `ViewThatFits`
+            return item.explicitGuide(key, frame.proposal).map { $0 + (key.axis == .horizontal ? frame.rect.minX : frame.rect.minY) }
         }
         guard !values.isEmpty else { return nil }
         if key == VerticalAlignment.firstTextBaseline.key { return values.min() }
