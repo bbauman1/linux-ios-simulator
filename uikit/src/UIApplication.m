@@ -9,18 +9,41 @@
 const SIMDevice SIMDeviceIPhone17 = {402, 874, 3, {62, 0, 34, 0}};
 const SIMDevice SIMDeviceIPhone16 = {393, 852, 3, {59, 0, 34, 0}};
 static SIMDevice gDevice = {402, 874, 3, {62, 0, 34, 0}};
+// iOS 18 runs a phone app without a launch screen in a window of 320 x 480, scaled to the screen's width, with black around it. iOS 27.2
+// doesn't. Measured on both. Then gDevice is that window, and gWhole always is the real device.
+static SIMDevice gWhole = {402, 874, 3, {62, 0, 34, 0}};
+static BOOL gSmall;
+BOOL SIMHostSmallWindow;
 static BOOL gDark;
 UIUserInterfaceStyle SIMSystemStyle(void) { return gDark ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight; }
 int SIMSystemVersion(void) {
   static int chosen; static dispatch_once_t once;
   dispatch_once(&once, ^{ const char *v = getenv("SIM_IOS"); chosen = v ? atoi(v) : 0; });
-  return chosen ?: MIN(gDevice.width, gDevice.height) == 393 && MAX(gDevice.width, gDevice.height) == 852 ? 18 : 27;
+  return chosen ?: MIN(gWhole.width, gWhole.height) == 393 && MAX(gWhole.width, gWhole.height) == 852 ? 18 : 27;
 }
 UIEdgeInsets SIMScreenSafeArea(void) { return gDevice.safeArea; }
 CGFloat SIMStatusBarHeight(void) { return gDevice.safeArea.top >= 59 ? 54 : gDevice.safeArea.top; }
 static CGSize Screen(SIMDevice d) { return d.screen.width > 0 ? d.screen : CGSizeMake(d.width, d.height); }
 static BOOL Sideways(SIMDevice d) { CGSize s = Screen(d); return s.width > s.height; }
 CGRect SIMWindowBounds(void) { return CGRectMake(0, 0, gDevice.width, gDevice.height); }
+CGSize SIMWholeScreen(void) { return CGSizeMake(gWhole.width, gWhole.height); }
+UIEdgeInsets SIMWholeSafeArea(void) { return gWhole.safeArea; }
+BOOL SIMInSmallWindow(void) { return gSmall; }
+static BOOL LacksLaunchScreen(void) {
+  NSDictionary *info = NSBundle.mainBundle.infoDictionary;
+  if (!info[@"CFBundleIdentifier"]) return NO;  // a program without an Info.plist, such as a test
+  return !info[@"UILaunchScreen"] && !info[@"UILaunchScreens"] && !info[@"UILaunchStoryboardName"];
+}
+/// Its size on a phone that is held like `d`. On its side is not measured.
+static SIMDevice SmallWindow(SIMDevice d) {
+  return Sideways(d) ? (SIMDevice){480, 320, d.scale, {0, 0, 0, 0}} : (SIMDevice){320, 480, d.scale, {20, 0, 0, 0}};
+}
+/// From the window to the device's screen.
+static CGAffineTransform FromSmall(void) {
+  if (!gSmall) return CGAffineTransformIdentity;
+  CGFloat k = MIN(gWhole.width / gDevice.width, gWhole.height / gDevice.height);
+  return CGAffineTransformMake(k, 0, 0, k, (gWhole.width - gDevice.width * k) / 2, (gWhole.height - gDevice.height * k) / 2);
+}
 BOOL SIMOnPad(void) { CGSize s = Screen(gDevice); return MIN(s.width, s.height) >= 700; }
 // By Apple's table of sizes in the Human Interface Guidelines, windows of up to 639 points are compact and those from 678 on regular.
 BOOL SIMIsPad(void) { return SIMOnPad() && gDevice.width >= 660; }
@@ -669,7 +692,33 @@ static BOOL gHasNewPixels;  // a started frame that the status bar hasn't looked
 static double gTime;
 static NSMutableDictionary<NSNumber *, UITouch *> *gTouches;
 
-void SIMHostSetDevice(SIMDevice d) { NSCAssert(!gApp, @"Set the device before launching"); gDevice = d; }
+void SIMHostSetDevice(SIMDevice d) { NSCAssert(!gApp, @"Set the device before launching");
+  gDevice = gWhole = d;
+  gSmall = !SIMOnPad() && SIMSystemVersion() < 26 && (SIMHostSmallWindow || LacksLaunchScreen());
+  if (gSmall) gDevice = SmallWindow(d);
+}
+/// What is drawn: the app's layer, or one around it that also has the black and the system's bars.
+static CALayer *DrawnLayer(void) {
+  static CALayer *whole;
+  CALayer *app = gApp.simScreenLayer;
+  if (!gSmall) return app;
+  if (!whole) {
+    whole = [CALayer layer];
+    whole.simFollowsViews = whole.simIsScreenRoot = YES;
+    whole.anchorPoint = CGPointZero;
+    app.masksToBounds = YES;
+    app.cornerRadius = 4;  // about 5 points on the screen
+    [whole addSublayer:app];
+  }
+  CGRect b = {CGPointZero, SIMWholeScreen()};
+  CGAffineTransform t = FromSmall();
+  if (!CGRectEqualToRect(whole.bounds, b) || !CGAffineTransformEqualToTransform(app.affineTransform, CGAffineTransformMakeScale(t.a, t.d))) {
+    whole.bounds = b;
+    app.affineTransform = CGAffineTransformMakeScale(t.a, t.d);
+    app.position = CGPointMake(t.tx, t.ty);
+  }
+  return whole;
+}
 
 void (*SIMAskToTurn)(BOOL landscape);
 static BOOL gHeldSideways, gHeldKnown;
@@ -716,6 +765,8 @@ static void CollectResting(UIView *v, NSMutableArray<UIScrollView *> *found) {
   for (UIView *sub in v.subviews) CollectResting(sub, found);
 }
 static void Turn(SIMDevice d) {
+  const SIMDevice held = d;
+  if (gSmall) d = SmallWindow(d);
   if (d.width == gDevice.width && d.height == gDevice.height && CGSizeEqualToSize(Screen(d), Screen(gDevice))) return;
   UIInterfaceOrientation before = SIMOrientation(), after = Sideways(d) ? UIInterfaceOrientationLandscapeRight : UIInterfaceOrientationPortrait;
   BOOL turns = before != after;  // or the app only gets more or less of the screen
@@ -747,7 +798,7 @@ static void Turn(SIMDevice d) {
   // What rests at its top rests there afterwards too, also under a large title that was away.
   NSMutableArray<UIScrollView *> *resting = [NSMutableArray new];
   for (UIWindow *w in gApp.simWindows) CollectResting(w, resting);
-  gDevice = d; gSceneNext = 0; gScreenNext = NULL;
+  gDevice = d; gWhole = held; gSceneNext = 0; gScreenNext = NULL;
   pthread_mutex_lock(&gSurfaceLock);
   sr_drawing_wait();
   gHasNewPixels = NO;
@@ -830,7 +881,7 @@ void SIMFrame(void) {
 void SIMFrameWithoutMainQueue(void) {
   @autoreleasepool {
     double now = SIMNow();
-    CALayer *root = gApp.simScreenLayer;
+    CALayer *root = DrawnLayer();
     SIMRunFrameClients(now);
     SIMUpdateKeyboard();
     Layout();
@@ -875,6 +926,7 @@ void SIMHostTouch(UITouchPhase phase, NSInteger ident, CGPoint p) { SIMSendTouch
 void SIMSendTouch(UITouchPhase phase, NSInteger ident, CGPoint p, NSTimeInterval now) {
   static double lastUp; static CGPoint lastPoint; static NSUInteger lastCount;
   if (!gTouches) gTouches = [NSMutableDictionary new];
+  if (gSmall) p = CGPointApplyAffineTransform(p, CGAffineTransformInvert(FromSmall()));
   @autoreleasepool {
     UITouch *t = gTouches[@(ident)];
     if (phase == UITouchPhaseBegan) {
@@ -922,12 +974,12 @@ void SIMHostSwipe(CGPoint a, CGPoint b, NSTimeInterval d) {
   SIMHostAdvance(0);
 }
 SrSurface *SIMScreenSurface(void) {
-  if (!gSurface) gSurface = sr_surface_create(gDevice.width, gDevice.height, gDevice.scale);
+  if (!gSurface) gSurface = sr_surface_create(gWhole.width, gWhole.height, gWhole.scale);
   return gSurface;
 }
 BOOL SIMRender(void) {
   SIMScreenSurface();
-  CALayer *root = gApp.simScreenLayer;
+  CALayer *root = DrawnLayer();
   BOOL drew = sr_surface_render(gSurface, root.srLayer, SIMNow(), sr_rgba(0, 0, 0, 1));
   int64_t row = 0;
   if (!drew || !SIMStatusBarFollows(sr_surface_pixels(gSurface, &row), row)) return drew;
@@ -941,7 +993,7 @@ BOOL SIMRenderStart(void *(*memory)(int32_t width, int32_t height), SrDone done,
   const BOOL fresh = !gSurface;
   SrSurface *s = SIMScreenSurface();
   if (fresh) sr_surface_carry_on(s, 0, NULL, NULL);  // from now on the surface keeps what it needs for that
-  CALayer *root = gApp.simScreenLayer;
+  CALayer *root = DrawnLayer();
   sr_drawing_wait();
   // The status bar follows the page of the frame before, because this one isn't drawn yet. It also looks at the last frame before
   // things rest, since the host asks again after each one. If the bar itself ever made it change back and forth, that ends here.
@@ -1018,7 +1070,7 @@ static BOOL StandardCommand(NSString *k, UIKeyModifierFlags flags) {
   return NO;
 }
 void SIMHostSetInBackground(BOOL away) {
-  if (away) for (NSNumber *n in gTouches.allKeys) SIMSendTouch(UITouchPhaseCancelled, n.integerValue, [gTouches[n] locationInView:nil], SIMNow());
+  if (away) for (NSNumber *n in gTouches.allKeys) SIMSendTouch(UITouchPhaseCancelled, n.integerValue, CGPointApplyAffineTransform([gTouches[n] locationInView:nil], FromSmall()), SIMNow());
   [gApp simSetInBackground:away];
 }
 void SIMHostLeave(void) {
@@ -1265,11 +1317,23 @@ NSDictionary *SIMHostTreeForViewer(void) {
   return t;
 }
 NSDictionary *SIMHostAccessibilityTree(void) { WillRead(); return Tree(); }
+// Where an element is on the device's screen.
+static NSDictionary *OnWhole(NSDictionary *d, CGAffineTransform t) {
+  NSMutableDictionary *m = [d mutableCopy];
+  NSArray<NSNumber *> *f = d[@"frame"], *p = d[@"activationPoint"];
+  CGRect r = CGRectApplyAffineTransform(CGRectMake(f[0].doubleValue, f[1].doubleValue, f[2].doubleValue, f[3].doubleValue), t);
+  m[@"frame"] = @[ Rounded(r.origin.x), Rounded(r.origin.y), Rounded(r.size.width), Rounded(r.size.height) ];
+  if (p) { CGPoint q = CGPointApplyAffineTransform(CGPointMake(p[0].doubleValue, p[1].doubleValue), t); m[@"activationPoint"] = @[ Rounded(q.x), Rounded(q.y) ]; }
+  NSMutableArray *kids = [NSMutableArray new];
+  for (NSDictionary *k in d[@"children"]) [kids addObject:OnWhole(k, t)];
+  m[@"children"] = kids;
+  return m;
+}
 static NSDictionary *Tree(void) {
   NSMutableArray *kids = [NSMutableArray new];
-  for (UIWindow *w in gApp.simWindows) [kids addObject:Element(w, w)];
+  for (UIWindow *w in gApp.simWindows) [kids addObject:gSmall ? OnWhole(Element(w, w), FromSmall()) : Element(w, w)];
   return @{@"role" : @"application", @"label" : NSProcessInfo.processInfo.processName, @"identifier" : [NSNull null], @"value" : [NSNull null],
-           @"frame" : @[ @0, @0, @(gDevice.width), @(gDevice.height) ], @"children" : kids};
+           @"frame" : @[ @0, @0, @(gWhole.width), @(gWhole.height) ], @"children" : kids};
 }
 static NSDictionary *Find(NSDictionary *d, NSString *key, NSString *want) {
   if ([d[key] isEqual:want]) return d;

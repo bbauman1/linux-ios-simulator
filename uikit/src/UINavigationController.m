@@ -1465,6 +1465,8 @@ static CGFloat WidthOf(NSArray<UIView *> *views) {
 
 UIScrollView *SIMScrollOf(UIViewController *c) {
   UIView *v = c.viewIfLoaded;
+  UIScrollView *named = v ? [c contentScrollViewForEdge:NSDirectionalRectEdgeTop] : nil;
+  if ([named isDescendantOfView:v]) return named;
   if ([v isKindOfClass:[UIScrollView class]]) return (UIScrollView *)v;
   UIView *first = v.subviews.firstObject;
   return [first isKindOfClass:[UIScrollView class]] ? (UIScrollView *)first : nil;
@@ -1877,7 +1879,9 @@ static const char kAsksForTools;
   CGFloat y = s ? s.contentOffset.y - (s.contentOffset.y != 0 ? _wrapper->_kept.top : 0) : 0;
   // A scroll view that has been placed keeps its position; a new one starts at its top.
   BOOL placed = s && y != 0;
-  if (placed) shown = MAX(0, -y - top - h);
+  // One that is at its top, and so far knows only of the status bar, has not been scrolled.
+  if (fresh && placed && s.simTopSlack == 0 && s.contentOffset.y <= -s.adjustedContentInset.top + 0.5) placed = NO;
+  if (placed) shown = MAX(0, -y - top - h - s.simOwnTop);
   if (!large) shown = 0; else if (!title) shown = MIN(shown, large);
   CGFloat extra = MIN(shown, large);
   s.simTopSlack = large - extra;
@@ -1901,7 +1905,7 @@ static const char kAsksForTools;
   // Pulling past the top makes room for the title, not for the field.
   _navigationBar.simSearchShown = MAX(0, MIN(self.simSearchFold, shown - title));
   _navigationBar.simLarge = shown - _navigationBar.simSearchShown;
-  _navigationBar.simShowsBackground = placed && y > -(top + h) + 0.5;
+  _navigationBar.simShowsBackground = placed && y > -(top + h) + 0.5 && !s.simVeiledTop;
   [self.tabBarController simUpdateBackground];
 }
 - (void)simSearchChanged:(UISearchController *)search {
@@ -2048,6 +2052,7 @@ static const char kAsksForTools;
     u.simDim = 1;
   } completion:^(BOOL f) { [self.tabBarController simSettleBar]; [u removeFromSuperview]; below.simInTransition = NO; [below simEndDisappear]; }];
 }
+- (void)dealloc {}  // its own, for apps that swap it
 @end
 
 @implementation UIViewController (UINavigationControllerItem)

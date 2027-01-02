@@ -725,6 +725,7 @@ void SIMUpdateStaleProperties(void) {
   return more ? [t simWith:more] : t;
 }
 - (void)setOverrideUserInterfaceStyle:(UIUserInterfaceStyle)s { _overrideUserInterfaceStyle = s; [self simUpdateTraits]; }
+- (void)simContentStyleChanged {}
 - (void)setSimElevated:(BOOL)e { if (e != _simElevated) { _simElevated = e; [self simUpdateTraits]; } }
 - (void)simUpdateTraits {
   UITraitCollection *now = self.traitCollection, *old = _traits;
