@@ -110,6 +110,8 @@ final class Delegate: UIResponder, UIApplicationDelegate {
         let error: any Error = CocoaError(.fileNoSuchFile)
         check(String(format: "%@ %d", error as CVarArg, 3 as CVarArg).hasSuffix(" 3"), "an error in a text")
 
+        func scan() -> UnsafeRawPointer { let data = Data(repeating: 7, count: 40_000_000); return (data as NSData).bytes }
+        check(scan().load(fromByteOffset: 39_999_999, as: UInt8.self) == 7, "the bytes of an object that nobody holds")
         let block: @convention(block) (Int) -> [NSNumber]? = { [NSNumber(value: $0)] }
         check(block(3)?.first == 3, "a block with Swift's types")
         if let months = DateFormatter().shortMonthSymbols { check(months.count == 12, "names that may be missing on Apple's") }

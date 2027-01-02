@@ -121,7 +121,9 @@ struct Modifiers: Hashable {
   func bind(_ e: any MTLRenderCommandEncoder, _ node: SCNNode, _ geometry: SCNGeometry, _ material: SCNMaterial?) {
     let p = parsed; var numbers = [SIMD4<Float>](repeating: .zero, count: max(p.slots, 1))
     for a in p.arguments {
-      let list = material?.argument(a.name) ?? Modifiers.columns(geometry.value(forKey: a.name)) ?? a.first.flatMap(Modifiers.constant) ?? []
+      var list = Modifiers.columns(geometry.value(forKey: a.name)) ?? a.first.flatMap(Modifiers.constant) ?? [.zero]
+      // An animation can move one that was never set.
+      if let set = material?.argument(a.name) { list = set } else if list.count == 1 { list[0] = geometry._moves.seen(a.name, material?.seen(argument: a.name, list[0]) ?? list[0]) }
       for (i, c) in list.enumerated() where a.slot + i < numbers.count && i < 4 { numbers[a.slot + i] = c }
     }
     e.setVertexBytes(&numbers, length: numbers.count * 16, index: 8); e.setFragmentBytes(&numbers, length: numbers.count * 16, index: 8)

@@ -14,6 +14,10 @@ extension Unmanaged {
   /// Lets go of the object once the main thread has nothing else to do. Threads have no pools of their own here.
   public func autorelease() -> Unmanaged<Instance> { nonisolated(unsafe) let kept = self; DispatchQueue.main.async { kept.release() }; return self }
 }
+extension NSData {
+  /// For a pointer to the bytes of an object that nobody holds. The rewriter asks for this.
+  public var _simKept: Self { _ = Unmanaged.passRetained(self).autorelease(); return self }
+}
 /// Through a protocol, because an initializer of the class would be required in subclasses, which can't be added here.
 public protocol _SetFromLiteral: ExpressibleByArrayLiteral where ArrayLiteralElement == Any { static func _set(of all: [Any]) -> Self }
 extension _SetFromLiteral { public init(arrayLiteral elements: Any...) { self = Self._set(of: elements) } }

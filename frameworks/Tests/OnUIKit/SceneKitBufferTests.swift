@@ -48,6 +48,17 @@ final class Mover: NSObject, SCNSceneRendererDelegate {
     same(seen(0.2, after: 0.02), 0, "by a length, before"); same(seen(0.2, after: 0.25), 5, "by a length, then")
     same(seen(0, after: 0.02) { let s = SCNAnimation(caAnimation: $0); s.startDelay = 0.2; return s }, 0, "startDelay, before")
     same(seen(CACurrentMediaTime() + 0.2, after: 0.35) { SCNAnimation(caAnimation: $0) }, 5, "SceneKit's animation from one by the clock, then")
+    // A shader modifier's argument that only an animation sets
+    for own in [true, false] {
+      let scene = SCNScene(), eye = SCNNode(), n = SCNNode(geometry: SCNPlane(width: 9, height: 9)); eye.camera = SCNCamera(); eye.position.z = 2; scene.rootNode.addChildNode(eye); scene.rootNode.addChildNode(n)
+      let m = n.geometry!.firstMaterial!, text = [SCNShaderModifierEntryPoint.fragment: "#pragma arguments\nfloat share;\n#pragma body\n_output.color = float4(share, 0.0, 0.0, 1.0);"]
+      if own { m.shaderModifiers = text } else { n.geometry!.shaderModifiers = text }
+      let a = CABasicAnimation(keyPath: "share"); (a.fromValue, a.toValue, a.duration, a.repeatCount) = (1, 1, 9, .infinity); if own { m.addAnimation(a, forKey: "a") } else { n.geometry!.addAnimation(a, forKey: "a") }
+      let r = SCNRenderer(device: MTLCreateSystemDefaultDevice(), options: nil); r.scene = scene; r.pointOfView = eye
+      var pixel = [UInt8](repeating: 0, count: 4); let image = r.snapshot(atTime: 0, with: CGSize(width: 8, height: 8), antialiasingMode: .none).cgImage!
+      CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.draw(image, in: CGRect(x: -4, y: -4, width: 8, height: 8))
+      check(pixel[0] > 250, "an animation moves an argument that was never set, on a \(own ? "material" : "geometry"): \(pixel)")
+    }
   }
 
   @MainActor static func main() {

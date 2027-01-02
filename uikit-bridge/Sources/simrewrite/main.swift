@@ -1018,6 +1018,10 @@ final class Rewriter: SyntaxVisitor {
         if ["floatValue", "doubleValue", "intValue", "boolValue"].contains(name), text.hasPrefix("unsafeBitCast("), base.as(FunctionCallExprSyntax.self)?.arguments.last?.expression.trimmedDescription == "AnyObject.self" {
             edits.append((range(base).lowerBound..<range(base).lowerBound, "(")); edits.append((range(base).upperBound..<range(base).upperBound, " as! NSNumber)"))
         }
+        // `f((data as NSData).bytes)`: at Apple the object lasts as long as its autorelease pool, as the imported header says.
+        if ["bytes", "mutableBytes"].contains(name), text.hasSuffix(" as NSData)") || text.hasPrefix("NSData(") || text.hasPrefix("NSMutableData("), text.hasSuffix(")") {
+            edits.append((range(base).upperBound..<range(base).upperBound, "._simKept"))
+        }
         if text == "super", let s = supers.last, s.1 == name { edits.append((range(n.declName.baseName), s.2)) }
         // `item.responds(to: selector)`, where the function takes an AnyObject
         if ["responds", "perform"].contains(name), let c = n.parent?.as(FunctionCallExprSyntax.self), c.calledExpression.id == n.id, !text.hasSuffix("?"), objects.contains(text) || parameter(text, of: n) == "AnyObject" {
