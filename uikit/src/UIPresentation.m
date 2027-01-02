@@ -698,6 +698,10 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 }
 - (void)viewWillTransitionToSize:(CGSize)s withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)c {}
 - (void)willTransitionToTraitCollection:(UITraitCollection *)t withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)c {}
+- (CGSize)preferredContentSize { return _presentedViewController.preferredContentSize; }
+- (void)preferredContentSizeDidChangeForChildContentContainer:(id<UIContentContainer>)c { [self.containerView setNeedsLayout]; }
+- (CGSize)sizeForChildContentContainer:(id<UIContentContainer>)c withParentContainerSize:(CGSize)s { return s; }
+- (void)systemLayoutFittingSizeDidChangeForChildContentContainer:(id<UIContentContainer>)c {}
 - (UIModalPresentationStyle)presentationStyle { return _presentedViewController.modalPresentationStyle; }
 - (UITraitOverrides *)traitOverrides { return self.presentedViewController.traitOverrides; }
 - (UIModalPresentationStyle)adaptivePresentationStyle { return [self adaptivePresentationStyleForTraitCollection:self.traitCollection]; }

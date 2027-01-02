@@ -873,6 +873,8 @@ final class Rewriter: SyntaxVisitor {
         guard let m = e.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "window", let base = m.base?.trimmedDescription else { return false }
         return base.hasSuffix("delegate?") || base.hasSuffix("delegate!")
     }
+    /// With two marks behind it, as in `container.window??.rootViewController`, the window can only be a delegate's.
+    private func isWindow(_ e: ExprSyntax) -> Bool { e.as(MemberAccessExprSyntax.self).map { $0.base != nil && $0.declName.baseName.text == "window" } ?? false }
     /// An optional member of a protocol, such as a text input's keyboardAppearance, is an optional on Apple's platforms: `case .dark?:`
     override func visit(_ n: SwitchExprSyntax) -> SyntaxVisitorContinueKind {
         if let member = n.subject.as(MemberAccessExprSyntax.self), member.base != nil, Self.textTraits.contains(member.declName.baseName.text),
@@ -883,14 +885,14 @@ final class Rewriter: SyntaxVisitor {
     }
     private static let textTraits: Set = ["autocapitalizationType", "autocorrectionType", "spellCheckingType", "smartQuotesType", "smartDashesType", "smartInsertDeleteType", "keyboardType", "keyboardAppearance", "returnKeyType", "textContentType"]
     override func visit(_ n: OptionalChainingExprSyntax) -> SyntaxVisitorContinueKind {
-        if let inner = n.expression.as(OptionalChainingExprSyntax.self), isDelegatesWindow(inner.expression) { edits.append((range(n.questionMark), "")) }
+        if let inner = n.expression.as(OptionalChainingExprSyntax.self), isDelegatesWindow(inner.expression) || isWindow(inner.expression) { edits.append((range(n.questionMark), "")) }
         if let member = n.expression.as(MemberAccessExprSyntax.self), member.base != nil, member.declName.baseName.text == "textInputView" {
             let start = range(n.expression).lowerBound; edits.append((start..<start, "_optional(")); edits.append((range(n.questionMark), ")?"))
         }
         return .visitChildren
     }
     override func visit(_ n: ForceUnwrapExprSyntax) -> SyntaxVisitorContinueKind {
-        if let inner = n.expression.as(ForceUnwrapExprSyntax.self), isDelegatesWindow(inner.expression) { edits.append((range(n.exclamationMark), "")) }
+        if let inner = n.expression.as(ForceUnwrapExprSyntax.self), isDelegatesWindow(inner.expression) || isWindow(inner.expression) { edits.append((range(n.exclamationMark), "")) }
         return .visitChildren
     }
     override func visit(_ n: MemberTypeSyntax) -> SyntaxVisitorContinueKind {
@@ -909,6 +911,10 @@ final class Rewriter: SyntaxVisitor {
             edits.append((range(base).lowerBound..<range(base).lowerBound, "(")); edits.append((range(base).upperBound..<range(base).upperBound, " as! NSNumber)"))
         }
         if text == "super", let s = supers.last, s.1 == name { edits.append((range(n.declName.baseName), s.2)) }
+        // `item.responds(to: selector)`, where the function takes an AnyObject
+        if ["responds", "perform"].contains(name), let c = n.parent?.as(FunctionCallExprSyntax.self), c.calledExpression.id == n.id, !text.hasSuffix("?"), objects.contains(text) || parameter(text, of: n) == "AnyObject" {
+            edits.append((range(base), "(\(text) as! NSObject)"))
+        }
         if ["value", "setValue"].contains(name), let c = n.parent?.as(FunctionCallExprSyntax.self), c.arguments.contains(where: { $0.label?.text == "forKey" || $0.label?.text == "forKeyPath" }) {
             let object = text.hasSuffix("?") ? String(text.dropLast()) : text
             if objects.contains(object) || parameter(object, of: n) == "AnyObject" { edits.append((range(base), "(\(object) as\(text.hasSuffix("?") ? "?" : "!") NSObject)\(text.hasSuffix("?") ? "?" : "")")) }
@@ -928,7 +934,7 @@ final class Rewriter: SyntaxVisitor {
                 edits.append((range(base).upperBound..<range(call.arguments.first!.expression).lowerBound, ", frame: "))
                 edits.append((range(base).lowerBound..<range(base).lowerBound, "_new("))
                 edits.append((range(call).upperBound..<range(call).upperBound, " as! \(type)"))
-            } else if [["frame", "collectionViewLayout"], ["frame", "style"]].contains(call.arguments.map { $0.label?.text ?? "" }) {
+            } else if [["frame", "collectionViewLayout"], ["frame", "style"], ["identifier", "source", "destination"]].contains(call.arguments.map { $0.label?.text ?? "" }) {
                 edits.append((range(base).upperBound..<range(call.arguments.first!).lowerBound, ", "))
                 edits.append((range(base).lowerBound..<range(base).lowerBound, "(_new("))
                 edits.append((range(call).upperBound..<range(call).upperBound, " as! \(type))"))
@@ -937,6 +943,12 @@ final class Rewriter: SyntaxVisitor {
         if ["doubleValue", "floatValue", "intValue", "boolValue", "uintValue", "integerValue"].contains(name) {
             let object = text.hasSuffix("?") ? String(text.dropLast()) : text
             if objects.contains(object) { edits.append((range(base), "_simNumber(\(object))?")) }
+            // `(userInfo[key] as AnyObject).doubleValue ?? 0.5`. On Apple's systems this is an optional that unwraps itself.
+            if let c = base.as(TupleExprSyntax.self), c.elements.count == 1, c.elements.first!.trimmedDescription.hasSuffix(" as AnyObject") {
+                let next = n.parent?.as(ExprListSyntax.self).flatMap { list in list.index(of: ExprSyntax(n)).flatMap { i in list.index(after: i) < list.endIndex ? list[list.index(after: i)].trimmedDescription : nil } }
+                let asked = next == "??" || n.parent?.parent?.is(OptionalBindingConditionSyntax.self) == true
+                edits.append((range(c).lowerBound..<range(c).lowerBound, "_simNumber")); edits.append((range(c).upperBound..<range(c).upperBound, asked ? "?" : "!"))
+            }
             if let item = base.as(OptionalChainingExprSyntax.self)?.expression.as(SubscriptCallExprSyntax.self), objectTables.contains(item.calledExpression.trimmedDescription) {
                 edits.append((range(base).lowerBound..<range(base).lowerBound, "_simNumber(")); edits.append((range(item).upperBound..<range(base).upperBound, ")?"))
             }
