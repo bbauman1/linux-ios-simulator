@@ -105,9 +105,9 @@ public final class CFSocket: _CFOwn, @unchecked Sendable {
 }
 public func CFSocketGetTypeID() -> CFTypeID { CFSocket._cfTypeID }
 public func CFSocketCreate(_ allocator: CFAllocator!, _ family: Int32, _ type: Int32, _ proto: Int32, _ types: CFOptionFlags, _ callout: CFSocketCallBack!, _ context: UnsafePointer<CFSocketContext>!) -> CFSocket! {
-  let family = family <= 0 ? PF_INET : family, type = type <= 0 && family == PF_INET ? Int32(SOCK_STREAM.rawValue) : type
-  let proto = proto <= 0 && family == PF_INET ? Int32(type == Int32(SOCK_DGRAM.rawValue) ? IPPROTO_UDP : IPPROTO_TCP) : max(proto, 0)
-  let fd = socket(family, type | Int32(SOCK_CLOEXEC.rawValue), proto)
+  let family = family <= 0 ? PF_INET : family, type = type <= 0 && family == PF_INET ? Int32(Glibc.SOCK_STREAM.rawValue) : type
+  let proto = proto <= 0 && family == PF_INET ? Int32(type == Int32(Glibc.SOCK_DGRAM.rawValue) ? IPPROTO_UDP : IPPROTO_TCP) : max(proto, 0)
+  let fd = socket(family, type | Int32(Glibc.SOCK_CLOEXEC.rawValue), proto)
   return fd < 0 ? nil : CFSocketCreateWithNative(allocator, fd, types, callout, context)
 }
 public func CFSocketCreateWithNative(_ allocator: CFAllocator!, _ native: CFSocketNativeHandle, _ types: CFOptionFlags, _ callout: CFSocketCallBack!, _ context: UnsafePointer<CFSocketContext>!) -> CFSocket! {
@@ -194,12 +194,12 @@ private final class Connection: @unchecked Sendable {
   }
   private func connectNow() {
     var hints = addrinfo(), list: UnsafeMutablePointer<addrinfo>?, error: Int32 = EHOSTUNREACH, made: Int32 = -1
-    hints.ai_socktype = Int32(SOCK_STREAM.rawValue)
+    hints.ai_socktype = Int32(Glibc.SOCK_STREAM.rawValue)
     if getaddrinfo(host, String(port), &hints, &list) == 0 {
       var next = list
       while let at = next?.pointee, made < 0 {
         next = at.ai_next
-        let tried = socket(at.ai_family, at.ai_socktype | Int32(SOCK_CLOEXEC.rawValue), at.ai_protocol); guard tried >= 0 else { error = errno; continue }
+        let tried = socket(at.ai_family, at.ai_socktype | Int32(Glibc.SOCK_CLOEXEC.rawValue), at.ai_protocol); guard tried >= 0 else { error = errno; continue }
         if connect(tried, at.ai_addr, at.ai_addrlen) == 0 { made = tried } else { error = errno; Glibc.close(tried) }
       }
       freeaddrinfo(list)
