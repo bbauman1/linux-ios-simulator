@@ -108,7 +108,9 @@
    "sha": "4153a3b23172775333b75f591e104737fd43ec78",
    "title": "Bars over SwiftUI pages, wrapped button titles, and storyboard classes by their Objective-C names",
    "body": "More UIKit library examples open unedited, and pages that mix UIKit and SwiftUI scroll as on iOS.\n\n- **SwiftUI inside UIKit**: bars turn solid once a SwiftUI page scrolls under them, and a swipe that starts on a UIKit view inside a SwiftUI scroll view scrolls it.\n- **Storyboards** find Swift classes by the name given in `@objc(Name)`, and so does `NSClassFromString`.\n- **Buttons** with a configuration grow taller when their title wraps. Not yet compared with Apple's simulator.\n- **Tables**: titles of grouped sections start where the rows' text does, and tables up to 320 points wide have margins of 16.\n- **Bars**: `barStyle = .black` works for toolbars and tab bars, and a navigation bar has its size while the first page loads.\n- **Smaller**: the center of a scroll view no longer moves with its content, `NSTextTab` options, and the older `CGPath(__byStroking:)` and `CGPath(__byDashing:)`.\n\nExamples that open now: GuillotineMenu, SwipeableTabBarController, QRCodeReader, Toast-Swift, reel-search, FSPagerView, DynamicButton and MKRingProgressView.\n\nTested with UIKit's Objective-C checks, all Swift tests of the bridge, and pictures of the examples.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
-   "since": 1798890230.0723574
+   "since": 1798890230.0723574,
+   "ok": "4153a3b23172775333b75f591e104737fd43ec78",
+   "on": "8065c544ce115a327b4542fd45e14edaf983e9f0"
   },
   {
    "pr": 1000408,
@@ -152,8 +154,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798891180.4734306,
-  "beat": 1798891180.4734309
+  "since": 1798891183.869357,
+  "beat": 1798891183.869357
  },
  "limit": 8,
  "runs": [
@@ -180,18 +182,6 @@
    ],
    "since": 1798890215.426434,
    "beat": 1798891084.9791687
-  },
-  {
-   "by": "20289d86",
-   "kind": "check",
-   "prs": [
-    1000405
-   ],
-   "shas": [
-    "4153a3b23172775333b75f591e104737fd43ec78"
-   ],
-   "since": 1798890236.2390099,
-   "beat": 1798891103.4995563
   },
   {
    "by": "f7d8a030",
