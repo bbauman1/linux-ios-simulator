@@ -1100,6 +1100,7 @@ static __weak UIViewController *SIMWaited;
       return;
     }
     [c dismissalTransitionDidEnd:YES];
+    root.simPresentation = nil; root.simInTransition = NO;  // what runs as the page's views leave, such as SwiftUI's onDisappear, may present the next page
     [p.stage removeFromSuperview];
     if (p.popover) {
       vc.view.layer.mask = nil; vc.view.simBarInsets = UIEdgeInsetsZero;
@@ -1111,8 +1112,7 @@ static __weak UIViewController *SIMWaited;
     vc.simPresenter = nil;
     if (vc.modalPresentationStyle == UIModalPresentationCustom) vc.simController = nil;
     c.simPresentation = nil;
-    root.simPresentation = nil;
-    vc.simInTransition = root.simInTransition = NO;
+    vc.simInTransition = NO;
     [vc simEndDisappear];
     if (covers) [root simEndAppear];
     if ([animator respondsToSelector:@selector(animationEnded:)]) [animator animationEnded:f];

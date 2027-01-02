@@ -188,3 +188,7 @@ static char kGrows;
 @end
 @implementation UIImage (UIAccessibilityIdentification)
 @end
+
+@implementation UITextInputContext
++ (instancetype)currentInputContext { return [UIApplication.sharedApplication.simFirstResponder conformsToProtocol:@protocol(UIKeyInput)] ? [self new] : nil; }
+@end

@@ -2303,10 +2303,261 @@ index 9416e4d..2048fac 100644
  }
  
 diff --git a/Source/NSException.m b/Source/NSException.m
-index 4c525e1..2004fa4 100644
+index 4c525e1..25b74f5 100644
 --- a/Source/NSException.m
 +++ b/Source/NSException.m
-@@ -1554,48 +1554,13 @@ callUncaughtHandler(id value)
+@@ -902,7 +902,10 @@ NSReturnAddress(NSUInteger offset)
+ #pragma GCC diagnostic pop
+ #endif
+ 
+-unsigned
++/* A frame of its own, so that what it read starts at the same place however
++ * the library is built.
++ */
++__attribute__((noinline)) unsigned
+ GSPrivateReturnAddresses(NSUInteger **returns)
+ {
+   unsigned      numReturns;
+@@ -1109,12 +1112,208 @@ GSPrivateReturnAddresses(NSUInteger **returns)
+ }
+ 
+ 
++#if	defined(__ELF__) && !defined(USE_BFD)
++#include <elf.h>
++#include <fcntl.h>
++#include <link.h>
++#include <pthread.h>
++#include <sys/mman.h>
++#include <sys/stat.h>
++
++/* The functions of one program or library, sorted by address. dladdr() knows
++ * exported names only, so they are read from the file's own symbol table.
++ * The file stays mapped, because the names are in it.
++ */
++typedef struct GSSymbolFile {
++  struct GSSymbolFile	*next;
++  ElfW(Addr)		base;
++  const char		*names;
++  ElfW(Sym)		*functions;
++  size_t		count;
++} GSSymbolFile;
++
++static GSSymbolFile	*symbolFiles = NULL;
++static pthread_mutex_t	symbolLock = PTHREAD_MUTEX_INITIALIZER;
++
++static int
++GSCompareSymbols(const void *a, const void *b)
++{
++  ElfW(Addr)	l = ((const ElfW(Sym)*)a)->st_value;
++  ElfW(Addr)	r = ((const ElfW(Sym)*)b)->st_value;
++
++  return l < r ? -1 : l > r;
++}
++
++static void
++GSReadSymbols(GSSymbolFile *file, const char *path)
++{
++  struct stat		info;
++  int			fd = open(path, O_RDONLY | O_CLOEXEC);
++  const char		*bytes = MAP_FAILED;
++  const ElfW(Ehdr)	*header;
++  const ElfW(Shdr)	*sections;
++  const ElfW(Shdr)	*table = NULL;
++  size_t		i;
++
++  if (fd < 0)
++    {
++      return;
++    }
++  if (fstat(fd, &info) == 0 && info.st_size > (off_t)sizeof(ElfW(Ehdr)))
++    {
++      bytes = mmap(NULL, info.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
++    }
++  close(fd);
++  if (bytes == MAP_FAILED)
++    {
++      return;
++    }
++  header = (const ElfW(Ehdr)*)bytes;
++  if (memcmp(bytes, ELFMAG, SELFMAG) == 0 && header->e_shoff != 0
++    && header->e_shoff + header->e_shnum * sizeof(ElfW(Shdr))
++    <= (size_t)info.st_size)
++    {
++      sections = (const ElfW(Shdr)*)(bytes + header->e_shoff);
++      for (i = 0; i < header->e_shnum; i++)
++	{
++	  if (sections[i].sh_type == SHT_SYMTAB
++	    || (sections[i].sh_type == SHT_DYNSYM && table == NULL))
++	    {
++	      table = &sections[i];
++	    }
++	}
++    }
++  if (table != NULL)
++    {
++      const ElfW(Sym)	*symbols = (const void*)(bytes + table->sh_offset);
++      size_t		count = table->sh_size / sizeof(ElfW(Sym));
++
++      file->names = bytes + sections[table->sh_link].sh_offset;
++      file->functions = malloc((count + 1) * sizeof(ElfW(Sym)));
++      for (i = 0; i < count; i++)
++	{
++	  if ((symbols[i].st_info & 15) == STT_FUNC && symbols[i].st_value != 0)
++	    {
++	      file->functions[file->count++] = symbols[i];
++	    }
++	}
++      qsort(file->functions, file->count, sizeof(ElfW(Sym)), GSCompareSymbols);
++    }
++  else
++    {
++      munmap((void*)bytes, info.st_size);
++    }
++}
++
++/* A line as Apple writes it: number, library, address, name and distance.
++ */
++static NSString *
++GSDescribeAddress(NSUInteger number, void *pointer)
++{
++  ElfW(Addr)		address = (ElfW(Addr))pointer;
++  /* The address is where the call returns to, which can be the function
++   * after the one that called.
++   */
++  ElfW(Addr)		call = address - 1;
++  struct link_map	*map = NULL;
++  Dl_info		info;
++  const char		*library = "???";
++  const char		*name = NULL;
++  ElfW(Addr)		start = 0;
++
++  if (dladdr1((void*)call, &info, (void**)&map, RTLD_DL_LINKMAP) && map != NULL)
++    {
++      const char	*path = map->l_name;
++      const char	*slash;
++      char		program[PATH_MAX];
++      GSSymbolFile	*file;
++
++      if (path == NULL || *path == 0)
++	{
++	  ssize_t	length;
++
++	  length = readlink("/proc/self/exe", program, sizeof(program) - 1);
++	  program[length < 0 ? 0 : length] = 0;
++	  path = program;
++	}
++      slash = strrchr(path, '/');
++      library = slash ? slash + 1 : path;
++
++      pthread_mutex_lock(&symbolLock);
++      for (file = symbolFiles; file != NULL; file = file->next)
++	{
++	  if (file->base == (ElfW(Addr))info.dli_fbase)
++	    {
++	      break;
++	    }
++	}
++      if (file == NULL)
++	{
++	  file = calloc(1, sizeof(GSSymbolFile));
++	  file->base = (ElfW(Addr))info.dli_fbase;
++	  GSReadSymbols(file, path);
++	  file->next = symbolFiles;
++	  symbolFiles = file;
++	}
++      if (file->count > 0)
++	{
++	  ElfW(Addr)	offset = call - map->l_addr;
++	  size_t	low = 0;
++	  size_t	high = file->count;
++
++	  while (low < high)
++	    {
++	      size_t	middle = (low + high) / 2;
++
++	      if (file->functions[middle].st_value <= offset)
++		{
++		  low = middle + 1;
++		}
++	      else
++		{
++		  high = middle;
++		}
++	    }
++	  if (low > 0
++	    && offset - file->functions[low - 1].st_value
++	    < file->functions[low - 1].st_size)
++	    {
++	      name = file->names + file->functions[low - 1].st_name;
++	      start = file->functions[low - 1].st_value + map->l_addr;
++	    }
++	}
++      pthread_mutex_unlock(&symbolLock);
++      if (name == NULL && info.dli_sname != NULL)
++	{
++	  name = info.dli_sname;
++	  start = (ElfW(Addr))info.dli_saddr;
++	}
++      if (name == NULL)
++	{
++	  name = library;
++	  start = (ElfW(Addr))info.dli_fbase;
++	}
++    }
++  if (name == NULL)
++    {
++      name = "0x0";
++      start = 0;
++    }
++  return [NSString stringWithFormat: @"%-4lu%-35s 0x%016lx %s + %lu",
++    (unsigned long)number, library, (unsigned long)address, name,
++    (unsigned long)(address - start)];
++}
++#endif
++
+ @implementation GSStackTrace : NSObject
+ 
+ /** Offset from the top of the stack (when we generate a trace) to the
+  * first frame likely to be of interest for debugging.
+  */
+-#define FrameOffset     4
++/* The functions of the trace itself: reading the addresses, -trace and the
++ * method that wanted it. The next one is its caller, as on Apple's systems.
++ */
++#define FrameOffset     3
+ 
+ + (void) initialize
+ {
+@@ -1284,6 +1483,15 @@ GSPrivateReturnAddresses(NSUInteger **returns)
+       free(symbol);
+ 
+       symbols = [[NSArray alloc] initWithObjects: syms count: count];
++#elif	defined(__ELF__)
++      void              **ptrs = (void**)&returns[FrameOffset];
++      NSString	        *lines[count];
++
++      for (i = 0; i < count; i++)
++        {
++          lines[i] = GSDescribeAddress(i, ptrs[i]);
++        }
++      symbols = [[NSArray alloc] initWithObjects: lines count: count];
+ #elif	defined(HAVE_BACKTRACE)
+       void              **ptrs = (void**)&returns[FrameOffset];
+       char		**strs;
+@@ -1388,11 +1596,7 @@ static void _terminate()
+ {
+   BOOL			shouldAbort;
+ 
+-#ifdef	DEBUG
+-  shouldAbort = YES;		// abort() by default.
+-#else
+-  shouldAbort = NO;		// exit() by default.
+-#endif
++  shouldAbort = YES;		// As on Apple's systems.
+   shouldAbort = GSPrivateEnvironmentFlag("CRASH_ON_ABORT", shouldAbort);
+   if (shouldAbort == YES)
+     {
+@@ -1554,48 +1758,13 @@ callUncaughtHandler(id value)
  
  - (NSString*) description
  {
@@ -2358,7 +2609,7 @@ index 4c525e1..2004fa4 100644
  
  - (void) raise
 diff --git a/Source/NSFileManager.m b/Source/NSFileManager.m
-index 8732354..57d20b8 100644
+index 8732354..14e5823 100644
 --- a/Source/NSFileManager.m
 +++ b/Source/NSFileManager.m
 @@ -202,6 +202,10 @@
@@ -2372,7 +2623,52 @@ index 8732354..57d20b8 100644
  @interface	GSURLEnumerator : NSDirectoryEnumerator
  @end
  
-@@ -3050,6 +3054,11 @@ static inline void gsedRelease(GSEnumeratedDirectory X)
+@@ -1046,11 +1050,34 @@ static gs_mutex_t       classLock = GS_MUTEX_INIT_STATIC;
+       while (YES == result && (path = (NSString *)[paths nextObject]) != nil)
+ 	{
+ 	  dir = [dir stringByAppendingPathComponent: path];
++	  BOOL	isFolder = NO;
++
+ 	  // create directory only if it doesn't exist
+-	  if (NO == [self fileExistsAtPath: dir])
++	  if ([self fileExistsAtPath: dir isDirectory: &isFolder])
++	    {
++	      if (NO == isFolder)
++		{
++		  [self _setLastError: [NSString stringWithFormat:
++		    @"path %@ exists, but is not a directory", dir]
++				 code: NSFileWriteFileExistsError];
++		  result = NO;
++		}
++	    }
++	  else
+ 	    {
+ 	      result = [self createDirectoryAtPath: dir
+ 		     			attributes: attributes];
++	      if (NO == result)
++		{
++		  BOOL	isDir = NO;
++
++		  /* Another thread or program can make it in between.  */
++		  if ([self fileExistsAtPath: dir isDirectory: &isDir] && isDir)
++		    {
++		      [self _setLastError: nil code: 0];
++		      result = YES;
++		    }
++		}
+ 	    }
+ 	}
+     }
+@@ -1133,7 +1160,7 @@ static gs_mutex_t       classLock = GS_MUTEX_INIT_STATIC;
+           e = [NSString stringWithFormat:
+             @"path %@ exists ... cannot create", path];
+         }
+-      [self _setLastError: e];
++      [self _setLastError: e code: NSFileWriteFileExistsError];
+       return NO;
+     }
+   else
+@@ -3050,6 +3077,11 @@ static inline void gsedRelease(GSEnumeratedDirectory X)
    return returnFileName;
  }
  
@@ -2384,7 +2680,7 @@ index 8732354..57d20b8 100644
  @end /* NSDirectoryEnumerator */
  
  @implementation	GSURLEnumerator
-@@ -3057,7 +3066,8 @@ static inline void gsedRelease(GSEnumeratedDirectory X)
+@@ -3057,7 +3089,8 @@ static inline void gsedRelease(GSEnumeratedDirectory X)
  {
    id	name = [super nextObject];
  
@@ -2974,6 +3270,290 @@ index 5cdff86..87753cc 100644
  
  @end
 -
+diff --git a/Source/NSISO8601DateFormatter.m b/Source/NSISO8601DateFormatter.m
+index 7f8bad4..d2ca7df 100644
+--- a/Source/NSISO8601DateFormatter.m
++++ b/Source/NSISO8601DateFormatter.m
+@@ -27,84 +27,117 @@
+ #import "Foundation/NSString.h"
+ #import "Foundation/NSTimeZone.h"
+ 
+-@implementation NSISO8601DateFormatter
+-
+-- (NSString *) _buildFormatWithOptions
++/* The parts that separators and zone letters are made from.  A separator is
++ * only written between two parts that are there.
++ */
++static NSString *
++formatForOptions(NSISO8601DateFormatOptions o)
+ {
+-  NSString *result = @"";
++  NSMutableString	*s = [NSMutableString string];
++  NSString		*dash;
++  NSString		*colon;
++  BOOL			week = (o & NSISO8601DateFormatWithWeekOfYear) != 0;
+ 
+-  // Build date...
+-  if (_formatOptions & NSISO8601DateFormatWithYear)
+-    {
+-      result = [result stringByAppendingString: @"yyyy"];
+-    }
+-  if ((_formatOptions & NSISO8601DateFormatWithDashSeparatorInDate)
+-    && (_formatOptions & NSISO8601DateFormatWithMonth))
++  dash = (o & NSISO8601DateFormatWithDashSeparatorInDate) ? @"-" : @"";
++  colon = (o & NSISO8601DateFormatWithColonSeparatorInTime) ? @":" : @"";
++  if (o & NSISO8601DateFormatWithYear)
+     {
+-      result = [result stringByAppendingString: @"-"];
++      [s appendString: week ? @"YYYY" : @"yyyy"];
+     }
+-  if (_formatOptions & NSISO8601DateFormatWithMonth)
++  if (o & NSISO8601DateFormatWithMonth)
+     {
+-      result = [result stringByAppendingString: @"MM"];
++      if ([s length]) [s appendString: dash];
++      [s appendString: @"MM"];
+     }
+-  if ((_formatOptions & NSISO8601DateFormatWithDashSeparatorInDate)
+-    && (_formatOptions & NSISO8601DateFormatWithDay))
++  if (week)
+     {
+-      result = [result stringByAppendingString: @"-"];
++      if ([s length]) [s appendString: dash];
++      [s appendString: @"'W'ww"];
+     }
+-  if (_formatOptions & NSISO8601DateFormatWithDay)
++  if (o & NSISO8601DateFormatWithDay)
+     {
+-      result = [result stringByAppendingString: @"dd"];
+-    }
+-  
+-  // Build time...
+-  if ((_formatOptions & NSISO8601DateFormatWithSpaceBetweenDateAndTime)
+-    && (_formatOptions & NSISO8601DateFormatWithTime))
+-    {
+-      result = [result stringByAppendingString: @" "];
++      if ([s length]) [s appendString: dash];
++      /* The day of the week, of the month or of the year */
++      if (week)
++	{
++	  [s appendString: @"ee"];
++	}
++      else if (o & NSISO8601DateFormatWithMonth)
++	{
++	  [s appendString: @"dd"];
++	}
++      else
++	{
++	  [s appendString: @"DDD"];
++	}
+     }
+-  else
++  if (o & NSISO8601DateFormatWithTime)
+     {
+-      // Add T in format if we have a time component...
+-      result = [result stringByAppendingString: @"'T'"];
++      if ([s length])
++	{
++	  [s appendString:
++	    (o & NSISO8601DateFormatWithSpaceBetweenDateAndTime)
++	    ? @" " : @"'T'"];
++	}
++      [s appendFormat: @"HH%@mm%@ss", colon, colon];
++      if (o & NSISO8601DateFormatWithFractionalSeconds)
++	{
++	  [s appendString: @".SSS"];
++	}
+     }
+-  if (_formatOptions & NSISO8601DateFormatWithTime)
++  if (o & NSISO8601DateFormatWithTimeZone)
+     {
+-      if (_formatOptions & NSISO8601DateFormatWithColonSeparatorInTime)
+-        {
+-          result = [result stringByAppendingString: @"HH:mm:ss"];
+-        }
+-      else
+-        {
+-          result = [result stringByAppendingString: @"HHmmss"];
+-        }
++      [s appendString: (o & NSISO8601DateFormatWithColonSeparatorInTimeZone)
++	? @"XXXXX" : @"XXXX"];
+     }
+-  if (_formatOptions & NSISO8601DateFormatWithFractionalSeconds)
+-    {
+-      result = [result stringByAppendingString: @".SSSSSS"];
+-    }
+-  if (_formatOptions & NSISO8601DateFormatWithTimeZone)
++  return s;
++}
++
++@implementation NSISO8601DateFormatter
++
+++ (BOOL) supportsSecureCoding
++{
++  return YES;
++}
++
++/* Called with the receiver locked.  Making a format takes long, so it is done
++ * only after a change.
++ */
++- (NSDateFormatter*) _ready
++{
++  if (_formatter == nil)
+     {
+-      if (_formatOptions & NSISO8601DateFormatWithColonSeparatorInTimeZone)
+-        {
+-          result = [result stringByAppendingString: @"ZZZZZ"];
+-        }
+-      else
+-        {
+-          result = [result stringByAppendingString: @"ZZZZ"];
+-        }
++      NSLocale	*l;
++
++      l = [[NSLocale alloc]
++	initWithLocaleIdentifier: @"en_US_POSIX@calendar=iso8601"];
++      _formatter = [[NSDateFormatter alloc] init];
++      [_formatter setLocale: l];
++      RELEASE(l);
++      [_formatter setTimeZone: _timeZone];
++      [_formatter setDateFormat: formatForOptions(_formatOptions)];
+     }
+-  
+-  return result;
++  return _formatter;
++}
++
++- (id) copyWithZone: (NSZone*)zone
++{
++  NSISO8601DateFormatter	*c = [[[self class] allocWithZone: zone] init];
++
++  [c setTimeZone: [self timeZone]];
++  [c setFormatOptions: [self formatOptions]];
++  return c;
+ }
+ 
+ - (NSDate *) dateFromString: (NSString *)string
+ {
+-  NSString *formatString = [self _buildFormatWithOptions];
++  NSDate	*d;
+ 
+-  [_formatter setTimeZone: _timeZone];
+-  [_formatter setDateFormat: formatString];
+-  return [_formatter dateFromString: string];
++  @synchronized(self)
++    {
++      d = [[self _ready] dateFromString: string];
++    }
++  return d;
+ }
+ 
+ - (oneway void) dealloc
+@@ -113,7 +146,7 @@
+   RELEASE(_timeZone);
+   [super dealloc];
+ }
+- 
++
+ - (void) encodeWithCoder: (NSCoder *)coder
+ {
+   if ([coder allowsKeyedCoding])
+@@ -138,8 +171,7 @@
+   self = [super init];
+   if (self != nil)
+     {
+-      _formatter = [[NSDateFormatter alloc] init];
+-      _timeZone = RETAIN([NSTimeZone localTimeZone]);
++      _timeZone = RETAIN([NSTimeZone timeZoneForSecondsFromGMT: 0]);
+       _formatOptions = NSISO8601DateFormatWithInternetDateTime;
+     }
+   return self;
+@@ -147,39 +179,60 @@
+ 
+ - (id) initWithCoder: (NSCoder *)decoder
+ {
+-  if ((self = [super init]) != nil)
++  if ((self = [self init]) != nil)
+     {
+       if ([decoder allowsKeyedCoding])
+         {
+-          ASSIGN(_timeZone, [decoder decodeObjectForKey: @"NS.timeZone"]);
++          [self setTimeZone: [decoder decodeObjectForKey: @"NS.timeZone"]];
+           _formatOptions = [decoder decodeIntegerForKey: @"NS.formatOptions"];
+         }
+       else
+         {
+-          ASSIGN(_timeZone, [decoder decodeObject]);
++          [self setTimeZone: [decoder decodeObject]];
+           [decoder decodeValueOfObjCType: @encode(NSUInteger)
+ 				      at: &_formatOptions];
+         }
+     }
+   return self;
+ }
++
+ - (void) setFormatOptions: (NSISO8601DateFormatOptions)options
+ {
+-  _formatOptions = options;
++  @synchronized(self)
++    {
++      _formatOptions = options;
++      DESTROY(_formatter);
++    }
+ }
+-  
++
+ - (void) setTimeZone: (NSTimeZone *)tz
+ {
+-  _timeZone = tz;
++  if (tz == nil)
++    {
++      tz = [NSTimeZone timeZoneForSecondsFromGMT: 0];
++    }
++  @synchronized(self)
++    {
++      ASSIGN(_timeZone, tz);
++      DESTROY(_formatter);
++    }
++}
++
++- (NSString *) stringForObjectValue: (id)object
++{
++  return [object isKindOfClass: [NSDate class]]
++    ? [self stringFromDate: object] : nil;
+ }
+ 
+ - (NSString *) stringFromDate: (NSDate *)date
+ {
+-  NSString *formatString = [self _buildFormatWithOptions];
++  NSString	*s;
+ 
+-  [_formatter setTimeZone: _timeZone];
+-  [_formatter setDateFormat: formatString];
+-  return [_formatter stringFromDate: date];
++  @synchronized(self)
++    {
++      s = [[self _ready] stringFromDate: date];
++    }
++  return s;
+ }
+ 
+ + (NSString *) stringFromDate: (NSDate *)date
+@@ -196,7 +249,13 @@
+ 
+ - (NSTimeZone *) timeZone
+ {
+-  return _timeZone;
++  NSTimeZone	*z;
++
++  @synchronized(self)
++    {
++      z = AUTORELEASE(RETAIN(_timeZone));
++    }
++  return z;
+ }
+ 
+ @end
 diff --git a/Source/NSJSONSerialization.m b/Source/NSJSONSerialization.m
 index 1507267..653ffa6 100644
 --- a/Source/NSJSONSerialization.m
@@ -4762,7 +5342,7 @@ index 522563e..df18727 100644
  }
  
 diff --git a/Source/NSPathUtilities.m b/Source/NSPathUtilities.m
-index 77f84ad..a800135 100644
+index 77f84ad..7c0fbd3 100644
 --- a/Source/NSPathUtilities.m
 +++ b/Source/NSPathUtilities.m
 @@ -535,8 +535,8 @@ static void ExtractValuesFromConfig(NSDictionary *config)
@@ -4789,6 +5369,23 @@ index 77f84ad..a800135 100644
  #if     defined(HAVE_GETPWNAM_R)
    struct passwd pw;
    struct passwd *p;
+@@ -1952,6 +1958,16 @@ NSTemporaryDirectory(void)
+ #if !defined(__ANDROID__)
+   int		uid;
+ #endif
++  /* As on Apple's systems, where each app has its own folder there.
++   */
++  const char	*own = getenv("TMPDIR");
++
++  if (own != NULL && *own == '/' && access(own, W_OK) == 0)
++    {
++      tempDirName = [NSString stringWithUTF8String: own];
++      return [tempDirName hasSuffix: @"/"] ? tempDirName
++	: [tempDirName stringByAppendingString: @"/"];
++    }
+ #endif
+ 
+ #if defined(_WIN32)
 diff --git a/Source/NSPersonNameComponents.m b/Source/NSPersonNameComponents.m
 index 0d18261..3a801ea 100644
 --- a/Source/NSPersonNameComponents.m
@@ -4895,7 +5492,7 @@ index 0d18261..3a801ea 100644
  
  
 diff --git a/Source/NSPredicate.m b/Source/NSPredicate.m
-index d07557d..4704ad6 100644
+index d07557d..e5ab055 100644
 --- a/Source/NSPredicate.m
 +++ b/Source/NSPredicate.m
 @@ -25,6 +25,7 @@
@@ -4920,7 +5517,7 @@ index d07557d..4704ad6 100644
  #import "Foundation/NSNull.h"
  #import "Foundation/NSScanner.h"
  #import "Foundation/NSValue.h"
-@@ -80,6 +84,7 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
+@@ -80,11 +84,13 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
  - (NSPredicate *) parseNot;
  - (NSPredicate *) parseOr;
  - (NSPredicate *) parseComparison;
@@ -4928,7 +5525,13 @@ index d07557d..4704ad6 100644
  - (NSExpression *) parseExpression;
  - (NSExpression *) parseFunctionalExpression;
  - (NSExpression *) parsePowerExpression;
-@@ -156,6 +161,12 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
+ - (NSExpression *) parseMultiplicationExpression;
+ - (NSExpression *) parseAdditionExpression;
++- (NSExpression *) parseBitwiseExpression;
+ - (NSExpression *) parseBinaryExpression;
+ - (NSExpression *) parseSimpleExpression;
+ 
+@@ -156,6 +162,12 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
  @end
  
  @interface GSSubqueryExpression : NSExpression
@@ -4941,7 +5544,7 @@ index d07557d..4704ad6 100644
  @end
  
  @interface GSAggregateExpression : NSExpression
-@@ -195,6 +206,10 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
+@@ -195,6 +207,10 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
  @end
  #endif
  
@@ -4952,7 +5555,7 @@ index d07557d..4704ad6 100644
  @implementation NSPredicate
  
  + (NSPredicate *) predicateWithFormat: (NSString *) format, ...
-@@ -243,8 +258,12 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
+@@ -243,8 +259,12 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
  
                case 'K':
                case '@':
@@ -4967,7 +5570,7 @@ index d07557d..4704ad6 100644
                  break;
  
                case 'c':
-@@ -288,40 +307,38 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
+@@ -288,40 +308,38 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
                    va_arg(args, double)]];
                  break;
  
@@ -5040,7 +5643,7 @@ index d07557d..4704ad6 100644
                  break;
              }
          }
-@@ -496,6 +513,15 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
+@@ -496,6 +514,15 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
  - (id) initWithType: (NSCompoundPredicateType)type
        subpredicates: (NSArray *)list
  {
@@ -5056,7 +5659,7 @@ index d07557d..4704ad6 100644
    if ((self = [super init]) != nil)
      {
        _type = type;
-@@ -684,6 +710,28 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
+@@ -684,6 +711,28 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
  
  @end
  
@@ -5085,7 +5688,7 @@ index d07557d..4704ad6 100644
  @implementation NSComparisonPredicate
  
  + (NSPredicate *) predicateWithLeftExpression: (NSExpression *)left
-@@ -790,7 +838,7 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
+@@ -790,7 +839,7 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
          modi = @"ANY "; 
          break;
        case NSAllPredicateModifier:
@@ -5094,7 +5697,7 @@ index d07557d..4704ad6 100644
          break;
        default:
          modi = @"?modifier?";
-@@ -805,13 +853,13 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
+@@ -805,13 +854,13 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
          comp = @"<=";
          break;
        case NSGreaterThanPredicateOperatorType:
@@ -5111,7 +5714,7 @@ index d07557d..4704ad6 100644
          break;
        case NSNotEqualToPredicateOperatorType:
          comp = @"!=";
-@@ -1047,13 +1095,37 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+@@ -1047,13 +1096,37 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
          }
      }
  
@@ -5151,7 +5754,7 @@ index d07557d..4704ad6 100644
        case NSMatchesPredicateOperatorType:
  #if	GS_USE_ICU == 1
  	return GSICUStringMatchesRegex(leftResult, rightResult, compareOptions);
-@@ -1111,6 +1183,33 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+@@ -1111,6 +1184,33 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
  			      options: compareOptions
  				range: range] == NSOrderedSame ? YES : NO);
  	}
@@ -5185,7 +5788,22 @@ index d07557d..4704ad6 100644
        case NSInPredicateOperatorType:
  	/* Handle special case where rightResult is a collection
  	 * and leftResult an element of it.
-@@ -1244,6 +1343,45 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+@@ -1120,6 +1220,14 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+ 	    NSEnumerator *e;
+ 	    id value;
+ 
++	    /* "ANY folders CONTAINS %@" asks this of each folder.  Core Data
++	     * takes that as the folder itself.
++	     */
++	    if (_modifier != NSDirectPredicateModifier && rightResult != nil
++	      && ![rightResult respondsToSelector: @selector(objectEnumerator)])
++	      {
++		return [rightResult isEqual: leftResult];
++	      }
+ 	    if (![rightResult respondsToSelector: @selector(objectEnumerator)])
+ 	      {
+ 		[NSException raise: NSInvalidArgumentException 
+@@ -1244,6 +1352,48 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
    return evaluatedObjectExpression;
  }
  
@@ -5204,6 +5822,9 @@ index d07557d..4704ad6 100644
 +	@"_add", @"add:to:", @"_sub", @"from:subtract:",
 +	@"_mul", @"multiply:by:", @"_div", @"divide:by:",
 +	@"_pow", @"raise:toPower:", @"_mod", @"modulus:by:",
++	@"_and", @"bitwiseAnd:with:", @"_or", @"bitwiseOr:with:",
++	@"_xor", @"bitwiseXor:with:", @"_shl", @"leftshift:by:",
++	@"_shr", @"rightshift:by:",
 +	@"avg", @"average", @"avg", @"average:", nil];
 +    }
 +  if (nil != (found = [names objectForKey: name]))
@@ -5231,7 +5852,7 @@ index d07557d..4704ad6 100644
  + (NSExpression *) expressionForFunction: (NSString *)name
                                 arguments: (NSArray *)args
  {
-@@ -1252,7 +1390,7 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+@@ -1252,7 +1402,7 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
  
    e = AUTORELEASE([[GSFunctionExpression alloc]
      initWithExpressionType: NSFunctionExpressionType]);
@@ -5240,7 +5861,7 @@ index d07557d..4704ad6 100644
    e->_selector = NSSelectorFromString(s);
    if (![e respondsToSelector: e->_selector])
      {
-@@ -1262,6 +1400,7 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+@@ -1262,11 +1412,17 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
    ASSIGN(e->_function, name);
    e->_argc = [args count];
    ASSIGN(e->_args, args);
@@ -5248,7 +5869,17 @@ index d07557d..4704ad6 100644
    if ([name isEqualToString: @"_add"]) e->_op = @"+";
    else if ([name isEqualToString: @"_sub"]) e->_op = @"-";
    else if ([name isEqualToString: @"_mul"]) e->_op = @"*";
-@@ -1297,6 +1436,20 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+   else if ([name isEqualToString: @"_div"]) e->_op = @"/";
+   else if ([name isEqualToString: @"_pow"]) e->_op = @"**";
++  else if ([name isEqualToString: @"_and"]) e->_op = @"&";
++  else if ([name isEqualToString: @"_or"]) e->_op = @"|";
++  else if ([name isEqualToString: @"_xor"]) e->_op = @"^";
++  else if ([name isEqualToString: @"_shl"]) e->_op = @"<<";
++  else if ([name isEqualToString: @"_shr"]) e->_op = @">>";
+   return e;
+ }
+ 
+@@ -1297,6 +1453,20 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
    return e;
  }
  
@@ -5269,7 +5900,7 @@ index d07557d..4704ad6 100644
  + (NSExpression *) expressionForVariable: (NSString *)string
  {
    GSVariableExpression *e;
-@@ -1327,7 +1480,7 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+@@ -1327,7 +1497,7 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
  
    e = AUTORELEASE([[GSAggregateExpression alloc]
      initWithExpressionType: NSAggregateExpressionType]);
@@ -5278,7 +5909,7 @@ index d07557d..4704ad6 100644
    
    return e;
  }
-@@ -1480,6 +1633,12 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+@@ -1480,6 +1650,12 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
    return nil;
  }
  
@@ -5291,7 +5922,7 @@ index d07557d..4704ad6 100644
  - (id) collection
  {
    [self subclassResponsibility: _cmd];
-@@ -1523,18 +1682,39 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+@@ -1523,18 +1699,39 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
  {
    if ([_obj isKindOfClass: [NSString class]])
      {
@@ -5336,7 +5967,7 @@ index d07557d..4704ad6 100644
    return [_obj description];
  }
  
-@@ -1872,6 +2052,104 @@ do { \
+@@ -1872,6 +2069,104 @@ do { \
  @end
  
  @implementation GSSubqueryExpression
@@ -5441,7 +6072,7 @@ index d07557d..4704ad6 100644
  @end
  
  @implementation GSAggregateExpression
-@@ -1893,7 +2171,8 @@ do { \
+@@ -1893,7 +2188,8 @@ do { \
  
  - (NSString *) description
  {
@@ -5451,7 +6082,7 @@ index d07557d..4704ad6 100644
  }
  
  - (id) collection
-@@ -1959,7 +2238,8 @@ do { \
+@@ -1959,7 +2255,8 @@ do { \
  
        return [NSString stringWithFormat: @"%@ %@ %@", a0, _op, a1];
      }
@@ -5461,7 +6092,7 @@ index d07557d..4704ad6 100644
  }
  
  - (NSString *) function
-@@ -1981,8 +2261,25 @@ do { \
+@@ -1981,8 +2278,25 @@ do { \
  
    for (i = 0; i < _argc; i++)
      {
@@ -5489,7 +6120,7 @@ index d07557d..4704ad6 100644
      }
    // apply method selector
    return [self performSelector: _selector
-@@ -2034,6 +2331,72 @@ do { \
+@@ -2034,6 +2348,72 @@ do { \
     return [NSExpression expressionForFunction: _function arguments: args];
  }
  
@@ -5562,7 +6193,54 @@ index d07557d..4704ad6 100644
  - (id) _eval__chs: (NSArray *)expressions
  {
    return [NSNumber numberWithInt: -[[expressions objectAtIndex: 0] intValue]];
-@@ -2132,40 +2495,105 @@ do { \
+@@ -2074,6 +2454,46 @@ do { \
+     pow([left doubleValue], [right doubleValue])];
+ }
+ 
++- (id) _eval__and: (NSArray *)expressions
++{
++  long long left = [[expressions objectAtIndex: 0] longLongValue];
++  long long right = [[expressions objectAtIndex: 1] longLongValue];
++
++  return [NSNumber numberWithLongLong: left & right];
++}
++
++- (id) _eval__or: (NSArray *)expressions
++{
++  long long left = [[expressions objectAtIndex: 0] longLongValue];
++  long long right = [[expressions objectAtIndex: 1] longLongValue];
++
++  return [NSNumber numberWithLongLong: left | right];
++}
++
++- (id) _eval__xor: (NSArray *)expressions
++{
++  long long left = [[expressions objectAtIndex: 0] longLongValue];
++  long long right = [[expressions objectAtIndex: 1] longLongValue];
++
++  return [NSNumber numberWithLongLong: left ^ right];
++}
++
++- (id) _eval__shl: (NSArray *)expressions
++{
++  long long left = [[expressions objectAtIndex: 0] longLongValue];
++  long long right = [[expressions objectAtIndex: 1] longLongValue];
++
++  return [NSNumber numberWithLongLong: left << right];
++}
++
++- (id) _eval__shr: (NSArray *)expressions
++{
++  long long left = [[expressions objectAtIndex: 0] longLongValue];
++  long long right = [[expressions objectAtIndex: 1] longLongValue];
++
++  return [NSNumber numberWithLongLong: left >> right];
++}
++
+ - (id) _eval__mul: (NSArray *)expressions
+ {
+   id left = [expressions objectAtIndex: 0];
+@@ -2132,40 +2552,105 @@ do { \
    return [NSNumber numberWithDouble: sum / count];
  }
  
@@ -5689,7 +6367,7 @@ index d07557d..4704ad6 100644
  }
  
  - (id) _eval_sum: (NSArray *)expressions
-@@ -2192,11 +2620,31 @@ do { \
+@@ -2192,11 +2677,31 @@ do { \
  	[left doubleValue]];
      }
  
@@ -5722,7 +6400,7 @@ index d07557d..4704ad6 100644
  
  @end
  
-@@ -2301,7 +2749,9 @@ do { \
+@@ -2301,7 +2806,9 @@ do { \
  
  - (id) nextArg
  {
@@ -5733,7 +6411,7 @@ index d07557d..4704ad6 100644
  }
  
  - (BOOL) scanPredicateKeyword: (NSString *)key
-@@ -2427,8 +2877,56 @@ do { \
+@@ -2427,8 +2934,56 @@ do { \
    return l;
  }
  
@@ -5790,7 +6468,7 @@ index d07557d..4704ad6 100644
    if ([self scanString: @"(" intoString: NULL])
      {
        NSPredicate *r = [self parsePredicate];
-@@ -2529,7 +3027,6 @@ do { \
+@@ -2529,7 +3084,6 @@ do { \
    NSExpression *right;
    NSPredicate *p;
    BOOL negate = NO;
@@ -5798,7 +6476,7 @@ index d07557d..4704ad6 100644
  
    if ([self scanPredicateKeyword: @"ANY"])
      {
-@@ -2601,41 +3098,11 @@ do { \
+@@ -2601,41 +3155,11 @@ do { \
      }
    else if ([self scanPredicateKeyword: @"CONTAINS"])
      {
@@ -5842,7 +6520,7 @@ index d07557d..4704ad6 100644
      }
    else
      {
-@@ -2659,14 +3126,6 @@ do { \
+@@ -2659,14 +3183,6 @@ do { \
      }
  
    right = [self parseExpression];
@@ -5857,7 +6535,7 @@ index d07557d..4704ad6 100644
    p = [NSComparisonPredicate predicateWithLeftExpression: left 
                               rightExpression: right
                               modifier: modifier 
-@@ -2704,6 +3163,38 @@ do { \
+@@ -2704,6 +3220,38 @@ do { \
    return [NSExpression expressionForKeyPath: ident];
  }
  
@@ -5896,7 +6574,7 @@ index d07557d..4704ad6 100644
  - (NSExpression *) parseSimpleExpression
  {
    unsigned      location;
-@@ -2780,6 +3271,40 @@ do { \
+@@ -2780,6 +3328,40 @@ do { \
      {
        return [NSExpression expressionForEvaluatedObject];
      }
@@ -5937,7 +6615,7 @@ index d07557d..4704ad6 100644
    if ([self scanString: @"$" intoString: NULL])
      {
        // variable
-@@ -2833,32 +3358,20 @@ do { \
+@@ -2833,32 +3415,20 @@ do { \
                  return [NSExpression expressionForConstantValue:
                    [self nextArg]];
  
@@ -5984,7 +6662,7 @@ index d07557d..4704ad6 100644
                  break;
              }
          }
-@@ -2868,44 +3381,13 @@ do { \
+@@ -2868,44 +3438,13 @@ do { \
  	
    if ([self scanString: @"\"" intoString: NULL])
      {
@@ -6033,7 +6711,7 @@ index d07557d..4704ad6 100644
      }
  
    if ([self scanString: @"@" intoString: NULL])
-@@ -2932,7 +3414,9 @@ do { \
+@@ -2932,7 +3471,9 @@ do { \
      
    while (YES)
      {
@@ -6044,7 +6722,7 @@ index d07557d..4704ad6 100644
          { 
            // function - this parser allows for (max)(a, b, c) to be properly 
            // recognized and even (%K)(a, b, c) if %K evaluates to "max"
-@@ -3007,7 +3491,8 @@ do { \
+@@ -3007,7 +3548,8 @@ do { \
            if (evaluatedObjectExpression != left)
              {
  	      // if both are simple key expressions (identifiers)
@@ -6054,6 +6732,61 @@ index d07557d..4704ad6 100644
  	        {
                    // concatenate
                    left = [NSExpression expressionForKeyPath:
+@@ -3109,9 +3651,44 @@ do { \
+     }
+ }
+ 
++/* One of the signs that work on bits. "&&" and "||" join predicates.
++ */
++- (NSString *) scanBitwiseFunction
++{
++  NSUInteger	start = [self scanLocation];
++
++  if ([self scanString: @"<<" intoString: NULL]) return @"_shl";
++  if ([self scanString: @">>" intoString: NULL]) return @"_shr";
++  if ([self scanString: @"^" intoString: NULL]) return @"_xor";
++  if ([self scanString: @"&&" intoString: NULL]
++    || [self scanString: @"||" intoString: NULL])
++    {
++      [self setScanLocation: start];
++      return nil;
++    }
++  if ([self scanString: @"&" intoString: NULL]) return @"_and";
++  if ([self scanString: @"|" intoString: NULL]) return @"_or";
++  return nil;
++}
++
++- (NSExpression *) parseBitwiseExpression
++{
++  NSExpression	*left = [self parseAdditionExpression];
++  NSString	*name;
++
++  while ((name = [self scanBitwiseFunction]) != nil)
++    {
++      NSExpression *right = [self parseAdditionExpression];
++
++      left = [NSExpression expressionForFunction: name
++        arguments: [NSArray arrayWithObjects: left, right, nil]];
++    }
++  return left;
++}
++
+ - (NSExpression *) parseBinaryExpression
+ {
+-  NSExpression *left = [self parseAdditionExpression];
++  NSExpression *left = [self parseBitwiseExpression];
+   
+   while (YES)
+     {
+@@ -3120,7 +3697,7 @@ do { \
+       if ([self scanString: @":=" intoString: NULL])	// assignment
+         {
+           // check left to be a variable?
+-          right = [self parseAdditionExpression];
++          right = [self parseBitwiseExpression];
+           // FIXME
+         }
+       else
 diff --git a/Source/NSProcessInfo.m b/Source/NSProcessInfo.m
 index ca33bdb..f3761ef 100644
 --- a/Source/NSProcessInfo.m
@@ -9929,7 +10662,7 @@ index eb8a12d..d05fee7 100644
                                                   constant: 0.0]);
  }
 diff --git a/Source/NSUserDefaults.m b/Source/NSUserDefaults.m
-index fe1daca..44b46ca 100644
+index fe1daca..c8aac48 100644
 --- a/Source/NSUserDefaults.m
 +++ b/Source/NSUserDefaults.m
 @@ -657,6 +657,37 @@ newLanguages(NSArray *oldNames)
