@@ -92,16 +92,16 @@ private final class Unit: @unchecked Sendable {
   func parameter(_ id: UInt32, _ scope: UInt32, _ element: UInt32, _ normal: Float) -> Double { Double(parameters[Key(id: id, scope: scope, element: element)] ?? normal) }
   func changed(_ property: UInt32, _ scope: UInt32, _ element: UInt32) { for (wanted, call, user) in listeners where wanted == property { call(user, id, property, scope, element) } }
 
-  /// Runs `body` with buffers for that many frames.
+  /// Runs `body` with buffers for that many frames. They have room for the longest round, as Apple's do: an app may use them for what it reads ahead.
   private func buffers<T>(_ about: AudioStreamBasicDescription, _ frames: Int, _ body: (UnsafeMutableAudioBufferListPointer) -> T) -> T {
-    let many = about.separate ? Int(about.mChannelsPerFrame) : 1, size = frames * Int(about.mBytesPerFrame), list = AudioBufferList.allocate(maximumBuffers: many), data = UnsafeMutableRawPointer.allocate(byteCount: max(many * size, 1), alignment: 16)
-    defer { free(list.unsafeMutablePointer); data.deallocate() }; memset(data, 0, many * size)
-    for i in 0..<many { list[i] = .init(mNumberChannels: about.separate ? 1 : about.mChannelsPerFrame, mDataByteSize: UInt32(size), mData: data + i * size) }
+    let many = about.separate ? Int(about.mChannelsPerFrame) : 1, size = frames * Int(about.mBytesPerFrame), room = max(frames, Int(most)) * Int(about.mBytesPerFrame), list = AudioBufferList.allocate(maximumBuffers: many), data = UnsafeMutableRawPointer.allocate(byteCount: max(many * room, 1), alignment: 16)
+    defer { free(list.unsafeMutablePointer); data.deallocate() }; memset(data, 0, many * room)
+    for i in 0..<many { list[i] = .init(mNumberChannels: about.separate ? 1 : about.mChannelsPerFrame, mDataByteSize: UInt32(size), mData: data + i * room) }
     return body(list)
   }
   private func pull(_ element: UInt32, _ frames: Int, _ at: UnsafePointer<AudioTimeStamp>) -> (Channels?, UnsafeMutableAudioBufferListPointer?, OSStatus, () -> Void) {
-    let about = format(kAudioUnitScope_Input, element), many = about.separate ? Int(about.mChannelsPerFrame) : 1, size = frames * Int(about.mBytesPerFrame), list = AudioBufferList.allocate(maximumBuffers: many), data = UnsafeMutableRawPointer.allocate(byteCount: max(many * size, 1), alignment: 16)
-    memset(data, 0, many * size); for i in 0..<many { list[i] = .init(mNumberChannels: about.separate ? 1 : about.mChannelsPerFrame, mDataByteSize: UInt32(size), mData: data + i * size) }
+    let about = format(kAudioUnitScope_Input, element), many = about.separate ? Int(about.mChannelsPerFrame) : 1, size = frames * Int(about.mBytesPerFrame), room = max(frames, Int(most)) * Int(about.mBytesPerFrame), list = AudioBufferList.allocate(maximumBuffers: many), data = UnsafeMutableRawPointer.allocate(byteCount: max(many * room, 1), alignment: 16)
+    memset(data, 0, many * room); for i in 0..<many { list[i] = .init(mNumberChannels: about.separate ? 1 : about.mChannelsPerFrame, mDataByteSize: UInt32(size), mData: data + i * room) }
     var flags = AudioUnitRenderActionFlags(), status = noErr
     switch sources[element] ?? .none {
     case .none: status = kAudioUnitErr_NoConnection

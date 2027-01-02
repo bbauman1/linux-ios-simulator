@@ -22,6 +22,7 @@ TRAIT(UITraitForceTouchCapability, forceTouchCapability)
 TRAIT(UITraitActiveAppearance, activeAppearance)
 TRAIT(UITraitSceneCaptureState, sceneCaptureState)
 TRAIT(UITraitVerticalBarEdge, verticalBarEdge)
+TRAIT(UITraitTabAccessoryEnvironment, tabAccessoryEnvironment)
 
 NSString *SIMTraitKey(Class t) { return [t respondsToSelector:@selector(simTraitKey)] ? [(id)t simTraitKey] : NSStringFromClass(t); }
 

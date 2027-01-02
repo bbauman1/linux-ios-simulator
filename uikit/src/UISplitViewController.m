@@ -23,6 +23,7 @@ const CGFloat UISplitViewControllerAutomaticDimension = -CGFLOAT_MAX;
   _columns = [NSMutableDictionary new];
   _presentsWithGesture = YES;
   _preferredPrimaryColumnWidthFraction = _preferredPrimaryColumnWidth = _minimumPrimaryColumnWidth = _maximumPrimaryColumnWidth = UISplitViewControllerAutomaticDimension;
+  _preferredInspectorColumnWidth = _minimumInspectorColumnWidth = _maximumInspectorColumnWidth = UISplitViewControllerAutomaticDimension;
   _preferredSupplementaryColumnWidth = _minimumSupplementaryColumnWidth = _maximumSupplementaryColumnWidth = UISplitViewControllerAutomaticDimension;
   return self;
 }
@@ -49,6 +50,8 @@ WIDTH(maximumPrimaryColumnWidth, MaximumPrimaryColumnWidth)
 WIDTH(preferredSupplementaryColumnWidth, PreferredSupplementaryColumnWidth)
 WIDTH(minimumSupplementaryColumnWidth, MinimumSupplementaryColumnWidth)
 WIDTH(maximumSupplementaryColumnWidth, MaximumSupplementaryColumnWidth)
+- (CGFloat)primaryColumnWidth { return [_wide widthOf:0]; }
+- (CGFloat)supplementaryColumnWidth { return [_wide widthOf:1]; }
 - (void)setPreferredSplitBehavior:(UISplitViewControllerSplitBehavior)b { _preferredSplitBehavior = b; [self simWidthsChanged]; }
 - (UISplitViewControllerSplitBehavior)splitBehavior { return _wide ? _wide.behavior : _preferredSplitBehavior ?: UISplitViewControllerSplitBehaviorTile; }
 

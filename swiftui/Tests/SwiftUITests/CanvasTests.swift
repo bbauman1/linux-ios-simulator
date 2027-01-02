@@ -91,6 +91,7 @@ import Testing
     }
     /// The colors in Apple's picture of test-apps/canvas-probe, a quarter, a half and three quarters of the way.
     @Test func gradientsOnTextBlendAsAppleDoes() {
+        #expect(Color.Resolved(colorSpace: .sRGB, red: 0.5, green: 0, blue: 1) == Color.Resolved(red: 0.5, green: 0, blue: 1))
         func color(_ r: Float, _ g: Float, _ b: Float) -> Color.Resolved { Color.Resolved(red: r / 255, green: g / 255, blue: b / 255) }
         func check(_ from: Color.Resolved, _ to: Color.Resolved, _ expected: [Color.Resolved]) {
             guard case .linear(let stops, _, _) = Paint.linear([.init(color: from, location: 0), .init(color: to, location: 1)], .leading, .trailing).perceptual else { return }

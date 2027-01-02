@@ -41,6 +41,7 @@ func didAccessValue( = didAccessValueForKey:
 func validateForInsert( = validateForInsert:
 func validateForUpdate( = validateForUpdate:
 func validateForDelete( = validateForDelete:
+func mutableOrderedSetValue(forKeyPath = mutableOrderedSetValueForKeyPath:
 func mutableOrderedSetValue( = mutableOrderedSetValueForKey:
 """,
 "NSManagedObjectID": "func uriRepresentation( = URIRepresentation",
