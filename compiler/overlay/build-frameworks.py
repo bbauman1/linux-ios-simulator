@@ -8,7 +8,7 @@ build-uikit.sh calls it with the word uikit, for the modules that `import UIKit`
 MACROS=dir says where the plugins with the macros of SwiftData, TipKit, FoundationModels and AppIntents are, if the compiler doesn't have them.
 """
 import concurrent.futures as cf, glob, os, re, shlex, shutil, subprocess, sys
-here = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, here); import share; root = os.path.dirname(os.path.dirname(here)); fw = root + '/frameworks'
+here = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, here); import refs, share; root = os.path.dirname(os.path.dirname(here)); fw = root + '/frameworks'
 out = os.path.realpath(sys.argv[1]); only = set(sys.argv[2:]); inc = out + '/include'; tmp = out + '/tmp/frameworks'; E = os.environ
 flags = open(out + '/flags').read().split('\n')[:-1]
 # In other modules of the overlay: Foundation, UIKit and SwiftUI bring these, or a script of their own builds them.
@@ -98,10 +98,10 @@ def coreaudiotypes(): modules('CoreAudioCTypes', 'CoreMIDITypes'); return []
 # compiler/overlay/objc/NAME.h has what such a header can't: structures, sets of choices and delegates, for Swift too. NAME.swift is compiled along.
 OBJC = {'DeviceCheck', 'MapKit', 'SafariServices', 'StoreKit', 'CoreLocation', 'CoreSpotlight', 'UserNotifications', 'WebKit'}
 # Of these, Objective-C gets everything that it can express, under the names in objc/NAME.names. share.py says how. objc/NAME.more.h has what comes after the classes.
-SHARED = {'Metal': [], 'ModelIO': [], 'MetalPerformanceShaders': ['Metal'], '_Metal_UIKit': ['Metal'], 'MetalKit': ['_Metal_UIKit', 'Metal', 'ModelIO']}   # with the ones that each builds on
+SHARED = {'IOSurface': [], 'Metal': ['IOSurface'], 'CoreVideo': ['Metal', 'IOSurface'], 'ModelIO': [], 'MetalPerformanceShaders': ['Metal'], '_Metal_UIKit': ['Metal'], 'MetalKit': ['_Metal_UIKit', 'Metal', 'ModelIO']}   # with the ones that each builds on
 def shared(n, files=None):
     read = lambda p: open(p).read() if os.path.exists(p) else ''
-    return share.Shared({f: re.sub(r'^#if !canImport\(\w+\)\n(?:(?!#(?:else|if|endif)).*\n)*#endif\n', '', open(f).read(), flags=re.M) for f in files or swift_files(folder(n))}, read(f'{here}/objc/{n}.names'), read(own(n)), [shared(o) for o in SHARED[n]], n == 'Metal')
+    return share.Shared({f: refs.prepare(n, re.sub(r'^#if !canImport\(\w+\)\n(?:(?!#(?:else|if|endif)).*\n)*#endif\n', '', open(f).read(), flags=re.M)) for f in files or swift_files(folder(n))}, read(f'{here}/objc/{n}.names'), read(own(n)), [shared(o) for o in SHARED[n]], n == 'Metal')
 OBJC |= set(SHARED)
 # Modules that objc-frameworks/ has for Objective-C code. A header that Swift reads through another one gets only objc/NAME.h, because the rest are C's forms
 # of what the Swift module has.
@@ -141,6 +141,11 @@ def header(n, files):
         module(f'{n}.h'); return ['-import-underlying-module'] if has else [], lambda: None
     if has: shutil.copy(types, f'{d}/{n}Types.h'); module(f'{n}Types.h'); flags += ['-import-underlying-module']
     head, body = constants(n, files)
+    if n in refs.CLASSES:
+        texts = [open(f).read() for f in files]; named = s.plain | dict.fromkeys(re.findall(r'NS_ENUM\(\w+, (\w+)\)', '\n'.join(s.header)))
+        head, body = refs.constants(texts); swift, c, left = refs.functions(n, [refs.prepare(n, open(f).read()) for f in swift_files(folder(n))], named); head += ['#pragma clang arc_cf_code_audited begin', *c, '#pragma clang arc_cf_code_audited end']; s.left += left
+        with open(f'{tmp}/{n}/{n}ForC.swift', 'w') as f: f.write('import Foundation\n' + ('import Metal\n' if n == 'CoreVideo' else '') + '\n'.join(swift) + '\n')
+        flags += [f'{tmp}/{n}/{n}ForC.swift']
     if body:
         with open(f'{tmp}/{n}/constants.m', 'w') as f: f.write('#import <Foundation/Foundation.h>\n' + '\n'.join(body).replace('const CFStringRef', 'const void *const').replace('(CFStringRef)', '(const void *)') + '\n')
         subprocess.run(['clang', *objc_flags(), '-c', f'{tmp}/{n}/constants.m', '-o', f'{tmp}/{n}/constants.o'], check=True); flags += [f'{tmp}/{n}/constants.o']
@@ -159,6 +164,8 @@ def header(n, files):
             real = set(re.findall(r'\b(\w+)\(', open(f'{d}/{n}Types.h').read()))
             t = re.sub(r'^SWIFT_EXTERN [^;\n]*?\b(\w+)\([^;\n]*;\n', lambda m: '' if m[1] in real else m[0], t, flags=re.M)
         if n in SHARED: t = re.sub(r'(?<!baseVertex:\()\bNSInteger\b', 'NSUInteger', t)   # Swift has one kind of whole number for both.
+        for m in (*SHARED.get(n, []), n):   # Objective-C code has these objects as Core Foundation's.
+            for c in refs.CLASSES.get(m, {}) if n in SHARED and n != 'IOSurface' else []: t = re.sub(rf'^@class {c};\n', '', t, flags=re.M); t = re.sub(rf'\b{c} \*', f'{refs.CLASSES[m][c]} ', t)
         words = {'Float': 'float', 'Double': 'double', 'Int32': 'int', 'UInt32': 'uint', 'Int16': 'short', 'UInt16': 'ushort', 'Int8': 'char', 'UInt8': 'uchar'}
         t = re.sub(r'/\* SIMD(\d+)<(\w+)> \*/', lambda m: f'simd_{words[m[2]]}{m[1]}' if m[2] in words else m[0], t)
         # For code that isn't compiled with modules

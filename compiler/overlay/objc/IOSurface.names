@@ -1,0 +1,10 @@
+IOSurfaceLockOptions
+ readOnly kIOSurfaceLockReadOnly
+ avoidSync kIOSurfaceLockAvoidSync
+IOSurfaceMemoryLedgerFlags
+ noFootprint kIOSurfaceMemoryLedgerFlagNoFootprint
+IOSurfacePurgeabilityState
+ purgeableNonVolatile kIOSurfacePurgeableNonVolatile
+ purgeableVolatile kIOSurfacePurgeableVolatile
+ purgeableEmpty kIOSurfacePurgeableEmpty
+ purgeableKeepCurrent kIOSurfacePurgeableKeepCurrent

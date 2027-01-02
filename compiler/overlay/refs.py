@@ -1,0 +1,79 @@
+"""The C side of a framework whose objects are classes in Swift: Core Video and IOSurface.
+
+Swift's classes become ones that Objective-C knows too, and NAMERef is a pointer to such an object. Each public function gets a second one with C's types,
+which hands over objects by Core Foundation's rules: Create and Copy give the caller one to release, and so does a place for a result.
+"""
+import re
+import share
+
+# Each module's classes, and the first name of each where it has several
+CLASSES = {
+    'IOSurface': {'IOSurface': 'IOSurfaceRef'},
+    'CoreVideo': {**{c: c + 'Ref' for c in ('CVBuffer', 'CVImageBuffer', 'CVPixelBuffer', 'CVMetalTexture', 'CVMetalBuffer', 'CVPixelBufferPool', 'CVMetalTextureCache', 'CVMetalBufferCache', 'CVOpenGLBufferPool')}},
+}
+SAME = {'IOSurfaceRef': 'IOSurface', **dict.fromkeys(('CVImageBuffer', 'CVPixelBuffer', 'CVMetalTexture', 'CVMetalBuffer'), 'CVBuffer')}
+REFS = {**{c: c + 'Ref' for c in ('CFString', 'CFDictionary', 'CFArray', 'CFAllocator', 'CGColorSpace')}, 'CFTypeRef': 'CFTypeRef', 'IOSurfaceRef': 'IOSurfaceRef', **{k: v for c in CLASSES.values() for k, v in c.items()}}
+PLAIN = {'Int': 'size_t', 'UInt': 'size_t', 'Int32': 'int32_t', 'UInt32': 'uint32_t', 'UInt64': 'uint64_t', 'Int64': 'int64_t', 'Double': 'double', 'Float': 'float', 'Bool': 'BOOL', 'CGSize': 'CGSize', 'CGRect': 'CGRect',
+         'CFTypeID': 'CFTypeID', 'OSType': 'OSType', 'CVReturn': 'CVReturn', 'CVOptionFlags': 'CVOptionFlags', 'IOSurfaceID': 'IOSurfaceID', 'MTLPixelFormat': 'MTLPixelFormat'}
+CALLBACKS = {'CVPixelBufferReleaseBytesCallback': '(UnsafeMutableRawPointer?, UnsafeRawPointer?)',
+             'CVPixelBufferReleasePlanarBytesCallback': '(UnsafeMutableRawPointer?, UnsafeRawPointer?, Int, Int, UnsafeMutablePointer<UnsafeRawPointer?>?)'}
+
+def prepare(n, text):
+    """Classes that are Swift's alone get NSObject above them, which compares and hashes by itself."""
+    for c in CLASSES.get(n, {}):
+        text = re.sub(rf'^(public (?:final )?class {c}: )(?!NSObject)(?:Hashable, )?', r'\1NSObject, ', text, flags=re.M)
+    if n == 'CoreVideo':
+        text = re.sub(r'^  public static func == \(a: CVBuffer.*\n  public func hash\(into.*\n', '', text, flags=re.M)
+    return text
+
+def functions(n, files, plain):
+    """Swift's file with the second functions, and their declarations for C. plain: names of numbers and structures in the module's header."""
+    swift, c, left = [], [], []
+    def number(t): return PLAIN.get(t) or (t if t in plain else None)
+    for d in [d for text in files for d in share.declarations(text) if d.kind == 'func' and d.public and not d.name.startswith('_')]:
+        m = share.Member(d.text[len(d.lead):]); mine, theirs, before, call, after = [], [], [], [], []; r = m.type or 'Void'; fail = None
+        made = bool(re.search('Create|Copy', m.name)); own = lambda e: f'UnsafeMutableRawPointer(Unmanaged.passRetained({e}){"" if made else ".autorelease()"}.toOpaque())'
+        if r == 'Void': back, body = 'void', '{}'; fail = ''
+        elif number(r): back, body = number(r), 'return {}'; fail = '-6661' if r == 'CVReturn' else '.zero' if r[:2] == 'CG' else 'false' if r == 'Bool' else '0'; out = r
+        elif r in REFS: back, body, out, fail = REFS[r], f'return {own("{}" + (" as AnyObject" if r == "CFTypeRef" else ""))}', 'UnsafeMutableRawPointer?', 'nil'
+        elif r[:-1] in REFS and r[-1] == '?': back, body, out, fail = REFS[r[:-1]] + ' _Nullable', f'return {{}}.map {{{{ {own("$0")} }}}}', 'UnsafeMutableRawPointer?', 'nil'
+        elif (u := re.fullmatch(r'Unmanaged<(\w+)>\?', r)) and u[1] in REFS: back, body, out, fail = REFS[u[1]] + ' _Nullable', 'return {}?.toOpaque()', 'UnsafeMutableRawPointer?', 'nil'
+        elif r in ('UnsafeMutableRawPointer?', 'UnsafeMutableRawPointer'): back, body, out, fail = 'void *_Nullable', 'return {}', 'UnsafeMutableRawPointer?', 'nil'
+        elif u := re.fullmatch(r'\(any (\w+)\)\?', r): back, body, out, fail = f'id<{u[1]}> _Nullable', 'return {}', r, 'nil'
+        for i, (label, name, t) in enumerate(m.params):
+            a = f'a{i}'; maybe = t.endswith('?'); b = t[:-1] if maybe else t; null = '_Nullable' if maybe else '_Nonnull'; l = '' if label == '_' else label + ': '; u = re.fullmatch(r'UnsafeMutablePointer<(.*?)(\?)?>', b)
+            if b in REFS:
+                k = 'AnyObject' if b == 'CFTypeRef' else b; get = f'Unmanaged<{k}>.fromOpaque({a if not maybe else "$0"}).takeUnretainedValue()'
+                mine.append(f'_ {a}: UnsafeRawPointer?'); theirs.append(f'{REFS[b]} {null} {name}'); call.append(l + (f'{a}.map {{ {get} }}' if maybe else get))
+                if not maybe: before.append(f'guard let {a} else {{ return {fail} }}')
+            elif number(b): mine.append(f'_ {a}: {b}'); theirs.append(f'{number(b)} {name}'); call.append(l + a)
+            elif b in ('UnsafeMutableRawPointer', 'UnsafeRawPointer'): mine.append(f'_ {a}: {t}'); theirs.append(f'{"const " if b == "UnsafeRawPointer" else ""}void *{null} {name}'); call.append(l + a)
+            elif b in CALLBACKS: n_ = CALLBACKS[b].count(',') + 1; mine.append(f'_ {a}: (@convention(c) {CALLBACKS[b]} -> Void)?'); theirs.append(f'{b} {null} {name}'); call.append(f'{l}{a}.map {{ f in {{ f({", ".join(f"${k}" for k in range(n_))}) }} }}')
+            elif b.startswith('any '): mine.append(f'_ {a}: {b}'); theirs.append(f'id<{b[4:]}> {name}'); call.append(l + a)
+            elif u and u[2] and u[1] in REFS:   # A result. What was in that place before means nothing.
+                mine.append(f'_ {a}: UnsafeMutableRawPointer?'); theirs.append(f'CF_RETURNS_RETAINED {REFS[u[1]]} _Nullable *{null} {name}'); before.append(f'var b{i}: {u[1]}?'); call.append(f'{l}&b{i}')
+                after.append(f'{a}?.storeBytes(of: b{i}.map {{ UnsafeMutableRawPointer(Unmanaged.passRetained($0).toOpaque()) }}, as: UnsafeMutableRawPointer?.self)')
+            elif u and (v := re.fullmatch(r'Unmanaged<(\w+)>', u[1])) and v[1] in REFS: mine.append(f'_ {a}: UnsafeMutableRawPointer'); theirs.append(f'CF_RETURNS_RETAINED {REFS[v[1]]} _Nullable *{null} {name}'); call.append(f'{l}{a}.assumingMemoryBound(to: {u[1]}?.self)')
+            elif u and not u[2] and number(u[1]): mine.append(f'_ {a}: {t}'); theirs.append(f'{number(u[1])} *{null} {name}'); call.append(l + a)
+            elif u and u[1] == 'UnsafeMutableRawPointer' and u[2]: mine.append(f'_ {a}: {t}'); theirs.append(f'void *_Nullable *{null} {name}'); call.append(l + a)
+            else: fail = None; break
+        if fail is None: left.append(d.name); continue
+        e = f'{m.name}({", ".join(call)})'
+        if after: run = [f'let r = {e}', *after, 'return r'] if r != 'Void' else [e, *after]
+        else: run = [body.format(e)]
+        swift.append(f'@_cdecl("{m.name}") public func _c_{m.name}({", ".join(mine)}){"" if r == "Void" else f" -> {out}"} {{\n  ' + '\n  '.join(before + run) + '\n}')
+        c.append(f'CF_EXPORT {back} {m.name}({", ".join(theirs) or "void"}){" CF_RETURNS_RETAINED" if made and "Ref" in back else ""};')
+    return swift, c, left
+
+def constants(files):
+    """The names for texts and numbers: declarations and definitions."""
+    head, body, numbers = [], [], {}
+    for text in files:
+        for line in re.findall(r'^(?:nonisolated\(unsafe\) )?public (?:nonisolated\(unsafe\) )?let (.*)', text, re.M):
+            for p in share.split(line, ','):
+                m = re.match(r'\s*(k\w+)(?:: (\w+))? = (.*?)(?: as CFString)?\s*(?://.*)?$', p)
+                if not m: continue
+                if re.fullmatch(r'"[^"\\]*"', m[3]): head.append(f'extern const CFStringRef {m[1]};'); body.append(f'const void *const {m[1]} = (const void *)@{m[3]};')
+                elif k := re.fullmatch(r'code\("(.{4})"\)', m[3]): numbers.setdefault('OSType', []).append(f'{m[1]} = {int.from_bytes(k[1].encode("latin-1"), "big")}u')
+                elif m[2] in ('OSType', 'CVReturn') and re.fullmatch(r'-?(0x)?[\da-fA-F]+', m[3]): numbers.setdefault(m[2], []).append(f'{m[1]} = {int(m[3], 0)}')
+    return head + [f'enum : {t} {{ {", ".join(v)} }};' for t, v in numbers.items()], body

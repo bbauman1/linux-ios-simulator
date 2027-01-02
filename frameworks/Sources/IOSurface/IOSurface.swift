@@ -136,7 +136,7 @@ open class IOSurface: NSObject, @unchecked Sendable {
   @discardableResult open func lock(options: IOSurfaceLockOptions = [], seed: UnsafeMutablePointer<UInt32>?) -> Int32 { lock.withLock { locks.append(options); if !options.contains(.readOnly) { changes &+= 1 }; seed?.pointee = changes; return kIOSurfaceSuccess } }
   @discardableResult open func unlock(options: IOSurfaceLockOptions = [], seed: UnsafeMutablePointer<UInt32>?) -> Int32 { lock.withLock { guard locks.popLast() != nil else { return Int32(bitPattern: 0xE00002C2) }; seed?.pointee = changes; return kIOSurfaceSuccess } }
   /// Nothing takes the memory away here, so it always stays.
-  @discardableResult open func setPurgeable(_ newState: IOSurfacePurgeabilityState, oldState: UnsafeMutablePointer<IOSurfacePurgeabilityState>?) -> Int32 { oldState?.pointee = .purgeableNonVolatile; return kIOSurfaceSuccess }
+  @discardableResult open func setPurgeable(_ newState: IOSurfacePurgeabilityState, oldState: UnsafeMutablePointer<IOSurfacePurgeabilityState>?) -> Int32 { oldState?.pointee = []; return kIOSurfaceSuccess }
 
   private func plane(_ i: Int) -> Plane { planes.isEmpty && i == 0 ? whole : planes.indices.contains(i) ? planes[i] : Plane(width: 0, height: 0, elementWidth: 0, elementHeight: 0, bytesPerElement: 0) }
   open func widthOfPlane(at i: Int) -> Int { plane(i).width }

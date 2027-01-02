@@ -149,7 +149,7 @@ class Shared:
                     values = [re.fullmatch(r'\s*`?(\w+)`?(?:: Self)? = (?:\[\]|Self\(\[\]\)|(?:Self|\.init)\(rawValue: ([\w <]+)\)|\[((?:\.\w+(?:, )?)+)\])\s*', v) for v in split(m.code.split(' let ', 1)[1], ',')] if 'static' in m.modifiers and m.kind == 'let' else [None]
                     if all(values): lines += [f'  {s.named(d.name, v[1])} NS_SWIFT_NAME({v[1]}) = {v[2] or (v[3] and ' | '.join(s.named(d.name, o.strip(' .')) for o in v[3].split(','))) or 0},' for v in values]
                     else: rest.append(m)
-                s.plain[d.name] = rest; s.header.append(f'typedef NS_OPTIONS({NUMBERS[raw]}, {d.name}) {{\n' + '\n'.join(lines) + '\n};')
+                s.plain[d.name] = rest; s.header.append(f'typedef NS_OPTIONS({NUMBERS[s.aliases.get(raw, raw)]}, {d.name}) {{\n' + '\n'.join(lines) + '\n};')
     def named(s, type, case): return s.names.get(type, {}).get(case) or type + case[0].upper() + case[1:]
     def structure(s, d):
         if set(d.parents) - {'Sendable', 'Hashable', 'Equatable'}: return False

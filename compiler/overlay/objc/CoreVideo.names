@@ -1,0 +1,31 @@
+CVAttachmentMode
+ shouldNotPropagate kCVAttachmentMode_ShouldNotPropagate
+ shouldPropagate kCVAttachmentMode_ShouldPropagate
+CVPixelBufferLockFlags
+ readOnly kCVPixelBufferLock_ReadOnly
+CVPixelBufferPoolFlushFlags
+ excessBuffers kCVPixelBufferPoolFlushExcessBuffers
+CVTimeFlags
+ isIndefinite kCVTimeIsIndefinite
+CVSMPTETimeFlags
+ valid kCVSMPTETimeValid
+ running kCVSMPTETimeRunning
+CVSMPTETimeType
+ type24 kCVSMPTETimeType24
+ type25 kCVSMPTETimeType25
+ type30Drop kCVSMPTETimeType30Drop
+ type30 kCVSMPTETimeType30
+ type2997 kCVSMPTETimeType2997
+ type2997Drop kCVSMPTETimeType2997Drop
+ type60 kCVSMPTETimeType60
+ type5994 kCVSMPTETimeType5994
+CVTimeStampFlags
+ videoTimeValid kCVTimeStampVideoTimeValid
+ hostTimeValid kCVTimeStampHostTimeValid
+ smpteTimeValid kCVTimeStampSMPTETimeValid
+ videoRefreshPeriodValid kCVTimeStampVideoRefreshPeriodValid
+ rateScalarValid kCVTimeStampRateScalarValid
+ topField kCVTimeStampTopField
+ bottomField kCVTimeStampBottomField
+ videoHostTimeValid kCVTimeStampVideoHostTimeValid
+ isInterlaced kCVTimeStampIsInterlaced
