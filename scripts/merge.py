@@ -247,7 +247,7 @@ def match_swift():
     shutil.rmtree(TREE / ".sim/swift", ignore_errors=True)
     (TREE / ".sim/stamps/swift").unlink(missing_ok=True)
 
-def test(changed_parts, alone=False):
+def test(changed_parts, alone=False, files=()):
     # A first build here makes about 6 GB, later ones replace it.
     check_room(3 if (TREE / ".sim/stamps").exists() else 9)
     git("clean", "-fdq", cwd=TREE)
@@ -258,7 +258,10 @@ def test(changed_parts, alone=False):
     # This one shows shared code that only stock Swift can build. Status 2 means that the compiler couldn't be fetched.
     objc = TREE / "scripts/check-objc-compiler.sh"
     needed = objc.exists() and changed_parts & {"frameworks", "compiler", "xcode-build", "setup", "uikit", "uikit-bridge", "swiftui"}
-    with beside(*([str(objc)] if needed else ["true"]), fine=(0, 2), log=".sim/merge-objc.log") as objc_result:
+    needed = needed or objc.exists() and any(f.startswith("objc-frameworks/") for f in files)
+    # Compiled there too, with what imports them
+    frameworks = sorted({f.split("/")[2] for f in files if f.startswith("frameworks/Sources/") and f.count("/") > 2})
+    with beside(*(["env", "CHECK_FRAMEWORKS=" + " ".join(frameworks), str(objc)] if needed else ["true"]), fine=(0, 2), log=".sim/merge-objc.log") as objc_result:
         return test_apps(changed_parts, alone) or objc_result()
 
 def test_apps(changed_parts, alone):
@@ -554,12 +557,12 @@ def do(kind, entries):
             change(narrow)
         tested = git("rev-parse", "HEAD", cwd=TREE)
         onto = git("rev-parse", "HEAD^1", cwd=TREE) if tested != base else base
-        mine, error = parts(changed(base, tested)), None
+        files = changed(base, tested); mine, error = parts(files), None
         # Alone with this main it has passed already.
         known = kind == "train" and len(joined) == 1 and joined[0].get("ok") == joined[0]["sha"] and joined[0].get("on") == base
         if mine and not known:
             say(f"{'Checking' if kind == 'check' else 'Testing'} {names(joined)} with main at {base[:7]} ({', '.join(sorted(mine))}). Output: .sim/merge.log")
-            error = test(mine, alone=kind == "check")
+            error = test(mine, alone=kind == "check", files=files)
         if lost.is_set(): raise Lost
         minutes = f"{(time.time() - started) / 60:.0f} minutes"
         if error:
