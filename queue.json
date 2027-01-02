@@ -12,18 +12,6 @@
    "hurry": true
   },
   {
-   "pr": 1000318,
-   "branch": "sound/units",
-   "sha": "34dddd8f298d0084c1a24d88486119175cb41c05",
-   "title": "Open apps with a C++ sound engine: shared audio unit classes, storyboards in frameworks, gliding filters",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc91BxMwV22xHcQV7cGBuLyd3)_\n\nApps whose sound engine is C++ or Objective-C inside a Swift audio unit. The app that showed these gaps is SoundFonts, a SoundFont player with its own C++ synthesizer.\n\n- **Shared classes.** `AUParameterTree`, `AUParameter`, `AUAudioUnit` and their relatives are the same objects in Swift, Objective-C and C++. `AudioToolbox/AUAudioUnit.h` and `AUParameters.h` declare them with the render blocks. Objective-C can't make subclasses of `AUAudioUnit` yet.\n- **Sound formats.** A Swift `AVAudioFormat` can be handed to Objective-C and C++, through a method in an app's own header.\n- **Overrides in extensions.** An app's audio unit can override members of `AUAudioUnit` in extensions, as Apple's compiler allows.\n- **Missing names.** `AUAudioUnit.component`, `profileState(forCable:channel:)`, `supportedViewConfigurations(_:)`, `AUInputHandler`, `UIContextualAction.Handler`, `NumberFormatter.Behavior.default`.\n- **Scripts that make a resource.** A build script at the end of a project that makes one of its resources led to a circle in the build, and in the first build the file was left out. Now the copying waits for the script.\n- **Storyboards in frameworks.** A storyboard reference with a bundle identifier opens the page in that framework. An embedded page fills its container, also if its own view says that constraints place it.\n- **Filters.** The multichannel filters of Accelerate (`vDSP_biquadm`) can glide to new values, take new values at once and switch sections off, in Swift and C.\n- **Shared folder.** The folder of an app group has no space in its name, as on iOS, because apps read its files with `url.path()`, which writes a space as `%20`. An existing folder moves along.\n- **Small ones.** `UIPickerView` ignores rows chosen before it has data, `NSLayoutConstraint.shouldBeArchived`, more iCloud file keys for apps with Objective-C, and `<termios.h>` no longer takes the name `B0` from C++ code.\n\n**Heard.** SoundFonts builds unedited and opens without a network. Its piano and harpsichord play from its own sound banks: C3 is at 130.8 Hz with its overtones, and the two instruments differ. It remembers the chosen instrument. It gets its packages' versions from the time of its last change, because its repository pins none.\n\n**Tests.** `audio_toolbox` 109 of 109, `c_streams` 13 of 13, audio units 37 of 37, engine 1,449, units as nodes 965, sound banks 42, signal 153, Foundation additions 232, and UIKit's own and storyboard tests, all passing. New checks cover each of the points above except the small names.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rjhoAcgCgt1VJWYyw",
-   "since": 1798866306.4953353,
-   "hurry": false,
-   "ok": "34dddd8f298d0084c1a24d88486119175cb41c05",
-   "on": "e10fdcc2e3892ade530974d0f3e693e1c3dd4e00",
-   "pull": 733
-  },
-  {
    "pr": 1000320,
    "branch": "glass/layers",
    "sha": "2b2497857edb698e6cdef7e12beea20c51bb4f2d",
@@ -33,18 +21,6 @@
    "hurry": false,
    "ok": "172979c3e33d33bb497b82840d45b03ca98a3c48",
    "on": "afe38cd937d7778496f6be14346a55b9314166b0"
-  },
-  {
-   "pr": 1000324,
-   "branch": "symbols/swiftui-apps",
-   "sha": "12761ecb71c03f009b276999ffc9960d6a4ea128",
-   "title": "39 more icons that open source SwiftUI apps use",
-   "body": "39 more icons that open source SwiftUI apps use, such as moon phases, arrows around a line, iPad and MacBook, a treadmill and a kickboxer. 2,377 names in all. They are Phosphor Icons (MIT) or our own drawings in our general style; only their sizes and color layers were measured on Apple's simulator.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
-   "since": 1798869215.0047581,
-   "ok": "12761ecb71c03f009b276999ffc9960d6a4ea128",
-   "on": "e10fdcc2e3892ade530974d0f3e693e1c3dd4e00",
-   "hurry": false,
-   "pull": 734
   },
   {
    "pr": 1000325,
@@ -179,8 +155,6 @@
  ],
  "failed": [],
  "landed": [
-  1000094,
-  1000121,
   1000121,
   1000121,
   1000136,
@@ -378,7 +352,9 @@
   1000272,
   1000321,
   1000323,
-  1000322
+  1000322,
+  1000318,
+  1000324
  ],
  "last": 1000327,
  "pulls": {
