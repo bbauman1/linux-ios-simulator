@@ -288,7 +288,7 @@ static BOOL IsPad(UIKeyboardType t) { return !SIMIsPad() && Digits(t); }
   NSString *before = self.simBefore;
   if (![before isEqualToString:_context]) {
     _context = [before copy];
-    UITextAutocapitalizationType cap = Trait(client, @selector(autocapitalizationType)) ? client.autocapitalizationType : UITextAutocapitalizationTypeSentences;
+    UITextAutocapitalizationType cap = Secure(client) ? UITextAutocapitalizationTypeNone : Trait(client, @selector(autocapitalizationType)) ? client.autocapitalizationType : UITextAutocapitalizationTypeSentences;
     if (_shift != 2) _byHand = NO;
     if (_shift != 2) _shift = !Secure(client) && [SIMCapitalizeTyped(@"a", before, cap) isEqualToString:@"A"];
   }

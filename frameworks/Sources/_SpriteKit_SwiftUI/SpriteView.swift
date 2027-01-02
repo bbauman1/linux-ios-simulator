@@ -28,24 +28,38 @@ private final class Asker: NSObject, SKViewDelegate {
   var ask: (TimeInterval) -> Bool = { _ in true }
   func view(_ view: SKView, shouldRenderAtTime time: TimeInterval) -> Bool { ask(time) }
 }
+/// Shows its scene once it has a size, because scenes measure the view in didMove(to:).
+private final class Stage: SKView {
+  private var waiting: (scene: SKScene, transition: SKTransition?)?
+  func show(_ scene: SKScene, _ transition: SKTransition?) {
+    waiting = (scene, transition)
+    showNext()
+  }
+  private func showNext() {
+    guard let (scene, transition) = waiting, bounds.width > 0, bounds.height > 0 else { return }
+    waiting = nil
+    guard scene !== self.scene else { return }
+    if let transition, self.scene != nil { presentScene(scene, transition: transition) } else { presentScene(scene) }
+  }
+  override func layoutSubviews() { super.layoutSubviews(); showNext() }
+  func clear() { waiting = nil; presentScene(nil) }
+}
 private struct Page: UIViewRepresentable {
   let settings: SpriteView
   func makeCoordinator() -> Asker { Asker() }
-  func makeUIView(context: Context) -> SKView {
-    let view = SKView()
+  func makeUIView(context: Context) -> Stage {
+    let view = Stage()
     view.delegate = context.coordinator
     return view
   }
-  func updateUIView(_ view: SKView, context: Context) {
+  func updateUIView(_ view: Stage, context: Context) {
     context.coordinator.ask = settings.shouldRender
     view.isPaused = settings.isPaused; view.preferredFramesPerSecond = settings.frames
     view.allowsTransparency = settings.options.contains(.allowsTransparency); view.ignoresSiblingOrder = settings.options.contains(.ignoresSiblingOrder)
     let debug = settings.debug
     view.showsFPS = debug.contains(.showsFPS); view.showsNodeCount = debug.contains(.showsNodeCount); view.showsDrawCount = debug.contains(.showsDrawCount)
     view.showsQuadCount = debug.contains(.showsQuadCount); view.showsPhysics = debug.contains(.showsPhysics); view.showsFields = debug.contains(.showsFields)
-    if view.scene !== settings.scene {
-      if let transition = settings.transition, view.scene != nil { view.presentScene(settings.scene, transition: transition) } else { view.presentScene(settings.scene) }
-    }
+    view.show(settings.scene, settings.transition)
   }
-  static func dismantleUIView(_ view: SKView, coordinator: Asker) { view.presentScene(nil) }
+  static func dismantleUIView(_ view: Stage, coordinator: Asker) { view.clear() }
 }

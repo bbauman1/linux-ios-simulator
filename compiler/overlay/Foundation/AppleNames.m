@@ -409,6 +409,17 @@ NSString *const NSStringEncodingDetectionLikelyLanguageKey = @"NSStringEncodingD
 }
 @end
 
+// Dictionaries copy their keys. A Swift object as a key is itself the copy, as in dictionaries that Apple's Swift hands over.
+static id SIMSameObject(id self, SEL _cmd, NSZone *zone) __attribute__((ns_returns_retained));
+static id SIMSameObject(id self, SEL _cmd, NSZone *zone) { return self; }
+__attribute__((constructor)) static void SIMLetSwiftObjectsBeKeys(void) {
+  Class swift = objc_getClass("_TtCs12_SwiftObject");
+  if (swift) class_addMethod(swift, @selector(copyWithZone:), (IMP)SIMSameObject, "@@:^v");
+}
+@implementation NSOrderedCollectionDifference
+- (instancetype)initWithSimChanges:(id)changes any:(BOOL)any { if ((self = [super init])) { _simChanges = changes; _hasChanges = any; } return self; }
+@end
+
 // A missing behavior means the default one, which keeps every digit. GNUstep would ask nil, and round to whole numbers.
 __attribute__((constructor)) static void SIMDefaultBehavior(void) {
   Class c = NSDecimalNumber.class;

@@ -984,7 +984,21 @@ static void TestImages(void) {
 - (void)viewDidDisappear:(BOOL)a { Log([NSString stringWithFormat:@"%@ didDisappear %d", _name, a]); }
 @end
 static LogVC *Named(NSString *n) { LogVC *v = [LogVC new]; v.name = n; v.title = n; return v; }
+// Chooses its pages when its view is loaded. Their views come later, so that code which watches what it reads doesn't watch theirs.
+@interface LateNav : UINavigationController
+@property(nonatomic, strong) UIViewController *page;
+@property(nonatomic) BOOL early;
+@end
+@implementation LateNav
+- (void)viewDidLoad { [super viewDidLoad]; self.viewControllers = @[ [UIViewController new] ]; self.viewControllers = @[ _page ]; _early = _page.isViewLoaded; }
+@end
 static void TestNavigation(void) {
+  LateNav *late = [LateNav new];
+  late.page = Named(@"Late");
+  [late loadViewIfNeeded];
+  CHECK(!late.early && late.topViewController == late.page && late.childViewControllers.count == 1);
+  [late.view layoutIfNeeded];
+  CHECK(late.page.viewIfLoaded.superview != nil && late.childViewControllers.count == 1);
   [gLog removeAllObjects];
   LogVC *a = Named(@"A"), *b = Named(@"B");
   UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:a];
@@ -1173,6 +1187,12 @@ static void TestTextField(void) {
   CHECK(!f.isFirstResponder && [gLog.lastObject isEqual:@"end"]);
   f.secureTextEntry = YES;
   CHECK([SIMHostFindElement(@"field")[@"value"] isEqual:@"••••••••"]);
+  // Passwords start with a small letter.
+  f.text = @"";
+  [f becomeFirstResponder];
+  SIMHostType(@"ab");
+  CHECK([f.text isEqual:@"ab"], "%@", f.text);
+  [f resignFirstResponder];
 }
 
 // 1,000 rows whose text wraps, changed in batches.

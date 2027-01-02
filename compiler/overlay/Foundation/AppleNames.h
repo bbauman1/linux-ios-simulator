@@ -356,3 +356,11 @@ FOUNDATION_EXPORT NSStringEncodingDetectionOptionsKey const NSStringEncodingDete
 @interface NSString (EncodingDetection)
 + (NSStringEncoding)stringEncodingForData:(NSData *)data encodingOptions:(nullable NSDictionary<NSStringEncodingDetectionOptionsKey, id> *)options convertedString:(NSString *_Nullable *_Nullable)string usedLossyConversion:(nullable BOOL *)lossy;
 @end
+/// What a Swift CollectionDifference is for Objective-C.
+@interface NSOrderedCollectionDifference : NSObject
+@property (nonatomic, readonly) BOOL hasChanges;
+@end
+@interface NSOrderedCollectionDifference ()
+- (nonnull instancetype)initWithSimChanges:(nonnull id)changes any:(BOOL)any;
+@property (nonatomic, readonly, strong, nonnull) id simChanges; // Swift's list, which only Swift reads
+@end
