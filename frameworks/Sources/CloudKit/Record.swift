@@ -63,6 +63,9 @@ public class CKRecordZone: NSObject, NSCopying, @unchecked Sendable {
         public static let fetchChanges = Capabilities(rawValue: 1), atomic = Capabilities(rawValue: 2), sharing = Capabilities(rawValue: 4), zoneWideSharing = Capabilities(rawValue: 8)
     }
     public let zoneID: ID
+    /// The share of the whole zone, in a zone that comes from the database.
+    public internal(set) var share: CKRecord.Reference?
+    public var encryptionScope = EncryptionScope.perRecord
     public var capabilities: Capabilities { zoneID.zoneName == ID.defaultZoneName ? [] : [.fetchChanges, .atomic, .sharing, .zoneWideSharing] }
     public init(zoneName: String) { zoneID = ID(zoneName: zoneName) }
     public init(zoneID: ID) { self.zoneID = zoneID }

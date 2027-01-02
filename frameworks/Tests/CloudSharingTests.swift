@@ -32,6 +32,10 @@ import Foundation
     _ = try await database.modifyRecords(saving: [], deleting: [one.recordID]); let alone = try await database.record(for: walk.recordID); check(alone.share == nil, "no longer shared")
     // Not the default zone
     do { try await database.save(CKShare(rootRecord: CKRecord(recordType: "Walk"))); check(false, "the default zone") } catch { same((error as? CKError)?.code, .invalidArguments, "the default zone") }
+    let group = CKRecordZone(zoneName: "Shared as a whole"); try await database.save(group)
+    let none = try await database.recordZone(for: group.zoneID).share; check(none == nil, "not shared yet"); _ = try await database.modifyRecords(saving: [CKShare(recordZoneID: group.zoneID)], deleting: [])
+    let zoneShare = try await database.recordZone(for: group.zoneID).share; check(zoneShare != nil, "a zone knows its share")
+    if let zoneShare { let it = try await database.record(for: zoneShare.recordID); check(it is CKShare, "which is a share") }
     finish("CloudKit sharing")
   }
   static let Store_user = CKRecord.ID(recordName: "_simulated-user")

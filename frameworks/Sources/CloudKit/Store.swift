@@ -236,7 +236,15 @@ final class Store: @unchecked Sendable {
     }
 
     // MARK: Zones
-    func zones() throws -> [CKRecordZone] { try read { $0.zones.keys.sorted().map { CKRecordZone(zoneName: $0) } } }
+    func zones() throws -> [CKRecordZone] { 
+        try read { contents in
+            contents.zones.sorted { $0.key < $1.key }.map { name, inside in
+                let zone = CKRecordZone(zoneName: name)
+                if inside.items[CKRecordNameZoneWideShare] != nil { zone.share = .init(recordID: .init(recordName: CKRecordNameZoneWideShare, zoneID: zone.zoneID), action: .none) }
+                return zone
+            }
+        }
+    }
     func modifyZones(save: [CKRecordZone], delete: [CKRecordZone.ID]) throws {
         if scope == .public { throw CKError(.invalidArguments, "The public database has only the default zone") }
         try write { contents in
