@@ -90,7 +90,7 @@ final class Coordinator: NSObject, UINavigationControllerDelegate { init(_ c: UI
             most = max(most, count)
         }
         check("UIKit's red and underline in a Text, \(most) of \(drawn?.width ?? 0)", most * 10 > (drawn?.width ?? 1) * 8)
-        check(ContentSizeCategory(UIContentSizeCategory.accessibilityLarge) == .accessibilityLarge && ContentSizeCategory(UIContentSizeCategory.unspecified) == nil && UIContentSizeCategory(ContentSizeCategory.extraSmall) == .extraSmall, "the older size categories")
+        check("the older size categories", ContentSizeCategory(UIContentSizeCategory.accessibilityLarge) == .accessibilityLarge && ContentSizeCategory(UIContentSizeCategory.unspecified) == nil && UIContentSizeCategory(ContentSizeCategory.extraSmall) == .extraSmall)
         check("text sizes", DynamicTypeSize(UIContentSizeCategory.accessibilityLarge) == .accessibility2 && UIContentSizeCategory(DynamicTypeSize.small) == .small)
         check("color scheme", ColorScheme(UIUserInterfaceStyle.dark) == .dark && ColorScheme(.unspecified) == nil && UIUserInterfaceStyle(ColorScheme.light) == .light)
         let copies = CAReplicatorLayer()
