@@ -167,8 +167,8 @@ final class RenderTextEngine: TextEngine {
     /// How many lines fit, when the height limits them.
     private func lineLimit(_ text: ResolvedText, width: CGFloat?, height: CGFloat?) -> Int? {
         var limit = text.lineLimit.map { max($0, 1) }
-        if let height, height.isFinite, text.runs.contains(where: { $0.font.family != nil || $0.font.design != .default }) {
-            // Lines of other fonts can be lower or higher than those of the system's, so they are counted.
+        if let height, height.isFinite, text.runs.contains(where: { $0.image != nil || $0.font.family != nil || $0.font.design != .default || $0.font.size != text.runs[0].font.size }) {
+            // Lines with pictures, other sizes or other fonts can be lower or higher than those of the system's font, so they are counted.
             let whole = plainLayout(text, width: width, lines: nil)
             defer { sr_release(UnsafeMutableRawPointer(whole)) }
             var line = SrTextLine(), count: Int32 = 0

@@ -49,20 +49,20 @@ extension AVAudioSession {
   public var inputIsAvailable: Bool { get { _simKept(self, "inputIsAvailable") ?? false } set { _simKeep(self, "inputIsAvailable", newValue) } }
   public var preferredHardwareSampleRate: Double { get { _simKept(self, "preferredHardwareSampleRate") ?? 0 } set { _simKeep(self, "preferredHardwareSampleRate", newValue) } }
   public var delegate: (any AVAudioSessionDelegate)? { get { _simKept(self, "delegate") ?? nil } set { _simKeep(self, "delegate", newValue, weak: true) } }
-  public func setIntendedSpatialExperience(_ a: any AVAudioSessionSpatialExperience) throws { throw _unavailable() }
-  public func setIsNowPlayingCandidate(_ a: Bool) throws { throw _unavailable() }
-  public func deactivate(options: AVAudioSessionDeactivationOptions = [], completionHandler: @escaping (Bool, (any Error)?) -> Void) { completionHandler(false, _unavailable()) }
+  public func setIntendedSpatialExperience(_ a: any AVAudioSessionSpatialExperience) throws { _simKeep(self, "intendedSpatialExperience", a) }
+  public func setIsNowPlayingCandidate(_ a: Bool) throws { _simKeep(self, "isNowPlayingCandidate", a) }
+  public func deactivate(options: AVAudioSessionDeactivationOptions = [], completionHandler: @escaping (Bool, (any Error)?) -> Void) { do { try setActive(false, options: options.rawValue & 1 != 0 ? .notifyOthersOnDeactivation : []); completionHandler(true, nil) } catch { completionHandler(false, error) } }
   public func prepareRouteSelectionForPlayback(completionHandler: @escaping (Bool, AVAudioSession.RouteSelection) -> Void) { completionHandler(false, .none) }
   public func setPrefersNoInterruptionsFromSystemAlerts(_ a: Bool) throws { _simKeep(self, "prefersNoInterruptionsFromSystemAlerts", a) }
   public func setPrefersInterruptionOnRouteDisconnect(_ a: Bool) throws { _simKeep(self, "prefersInterruptionOnRouteDisconnect", a) }
-  public func setPreferredInputOrientation(_ a: AVAudioSession.StereoOrientation) throws { throw _unavailable() }
+  public func setPreferredInputOrientation(_ a: AVAudioSession.StereoOrientation) throws { _simKeep(self, "preferredInputOrientation", a) }
   public func setPreferredMicrophoneInjectionMode(_ a: AVAudioSession.MicrophoneInjectionMode) throws { throw _unavailable() }
-  public func setPrefersEchoCancelledInput(_ a: Bool) throws { throw _unavailable() }
+  public func setPrefersEchoCancelledInput(_ a: Bool) throws { _simKeep(self, "prefersEchoCancelledInput", a) }
   public func setOutputMuted(_ a: Bool) throws { throw _unavailable() }
   public func setInputGain(_ a: Float) throws { throw _unavailable() }
-  public func setSupportsMultichannelContent(_ a: Bool) throws { throw _unavailable() }
-  public func setAggregatedIOPreference(_ a: AVAudioSession.IOType) throws { throw _unavailable() }
-  public func setPreferredHardwareSampleRate(_ a: Double) throws { throw _unavailable() }
+  public func setSupportsMultichannelContent(_ a: Bool) throws { _simKeep(self, "supportsMultichannelContent", a) }
+  public func setAggregatedIOPreference(_ a: AVAudioSession.IOType) throws { _simKeep(self, "aggregatedIOPreference", a) }
+  public func setPreferredHardwareSampleRate(_ a: Double) throws { _simKeep(self, "preferredHardwareSampleRate", a) }
   @discardableResult public func deactivate(options: AVAudioSessionDeactivationOptions = []) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in deactivate(options: options, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
   public func prepareRouteSelectionForPlayback() async -> (Bool, AVAudioSession.RouteSelection) { await withCheckedContinuation { (done: CheckedContinuation<(Bool, AVAudioSession.RouteSelection), Never>) in prepareRouteSelectionForPlayback(completionHandler: { x, y in done.resume(returning: (x, y)) }) } }
 }
@@ -85,7 +85,7 @@ extension AVAudioSession.Location {
 extension AVAudioApplication {
   public var microphoneInjectionPermission: AVAudioApplication.MicrophoneInjectionPermission { get { _simKept(self, "microphoneInjectionPermission") ?? .serviceDisabled } set { _simKeep(self, "microphoneInjectionPermission", newValue) } }
   public static func requestMicrophoneInjectionPermission(completionHandler: @escaping (AVAudioApplication.MicrophoneInjectionPermission) -> Void) { completionHandler(.serviceDisabled) }
-  public func setInputMuteStateChangeHandler(_ a: ((Bool) -> Bool)?) throws { throw _unavailable() }
+  public func setInputMuteStateChangeHandler(_ a: ((Bool) -> Bool)?) throws { _simKeep(self, "inputMuteStateChangeHandler", a) }
   public static func requestMicrophoneInjectionPermission() async -> AVAudioApplication.MicrophoneInjectionPermission { await withCheckedContinuation { (done: CheckedContinuation<AVAudioApplication.MicrophoneInjectionPermission, Never>) in requestMicrophoneInjectionPermission(completionHandler: { x in done.resume(returning: x) }) } }
 }
 extension AVAudioPlayer {
