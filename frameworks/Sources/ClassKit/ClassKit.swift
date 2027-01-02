@@ -43,7 +43,7 @@ public struct CLSPredicateKeyPath: RawRepresentable, Hashable, @unchecked Sendab
   public static let universalLinkURL = CLSPredicateKeyPath(rawValue: "universalLinkURL")
   public init(_ rawValue: String) { self.rawValue = rawValue }
 }
-open class CLSContext: NSObject, @unchecked Sendable {
+open class CLSContext: CLSObject, @unchecked Sendable {
   open var identifier: String = ""
   open var title: String = ""
   open var summary: String? = nil
@@ -112,7 +112,7 @@ public struct CLSContextTopic: RawRepresentable, Hashable, @unchecked Sendable {
   public static let socialScience = CLSContextTopic(rawValue: "SocialScience")
   public static let worldLanguage = CLSContextTopic(rawValue: "WorldLanguage")
 }
-open class CLSProgressReportingCapability: NSObject, @unchecked Sendable {
+open class CLSProgressReportingCapability: CLSObject, @unchecked Sendable {
   open var details: String? = nil
   open var kind: CLSProgressReportingCapability.Kind = .duration
   public convenience init(kind: CLSProgressReportingCapability.Kind, details: String? = nil) { self.init(); self.kind = kind; self.details = details }
@@ -130,7 +130,7 @@ public protocol CLSContextProvider: NSObjectProtocol {
 extension CLSContextProvider {
   public func updateDescendants(of: CLSContext, completion: @escaping ((any Error)?) -> Void) { completion(_unavailable()) }
 }
-open class CLSActivity: NSObject, @unchecked Sendable {
+open class CLSActivity: CLSObject, @unchecked Sendable {
   open var isStarted: Bool = false
   open var duration: TimeInterval = 0
   open var progress: Double = 0
@@ -142,12 +142,12 @@ open class CLSActivity: NSObject, @unchecked Sendable {
   open func addAdditionalActivityItem(_ a: CLSActivityItem) {  }
   open func removeAllActivityItems() {  }
 }
-open class CLSScoreItem: NSObject, @unchecked Sendable {
+open class CLSScoreItem: CLSActivityItem, @unchecked Sendable {
   open var score: Double = 0
   open var maxScore: Double = 0
   public convenience init(identifier: String, title: String, score: Double, maxScore: Double) { self.init(); self.score = score; self.maxScore = maxScore }
 }
-open class CLSBinaryItem: NSObject, @unchecked Sendable {
+open class CLSBinaryItem: CLSActivityItem, @unchecked Sendable {
   open var value: Bool = false
   open var valueType: CLSBinaryValueType = .passFail
   public convenience init(identifier: String, title: String, type: CLSBinaryValueType) { self.init() }
@@ -158,11 +158,11 @@ public enum CLSBinaryValueType: Int, Sendable {
   case yesNo = 2
   case correctIncorrect = 3
 }
-open class CLSQuantityItem: NSObject, @unchecked Sendable {
+open class CLSQuantityItem: CLSActivityItem, @unchecked Sendable {
   open var quantity: Double = 0
   public convenience init(identifier: String, title: String) { self.init() }
 }
-open class CLSActivityItem: NSObject, @unchecked Sendable {
+open class CLSActivityItem: CLSObject, @unchecked Sendable {
   open var identifier: String = ""
   open var title: String = ""
 }

@@ -165,27 +165,27 @@ extension ConversationAction { public enum State: Sendable {
   case idle
   case running
 } }
-open class EndConversationAction: NSObject, @unchecked Sendable {
+open class EndConversationAction: ConversationAction, @unchecked Sendable {
   public convenience init(conversationUUID: UUID) { self.init() }
   open func fulfill(dateEnded: Date) {  }
 }
-open class JoinConversationAction: NSObject, @unchecked Sendable {
+open class JoinConversationAction: ConversationAction, @unchecked Sendable {
   public convenience init(conversationUUID: UUID) { self.init() }
   open func fulfill(dateConnected: Date) {  }
 }
-open class MergeConversationAction: NSObject, @unchecked Sendable {
+open class MergeConversationAction: ConversationAction, @unchecked Sendable {
   open var conversationUUIDToMergeWith: UUID = UUID()
   public convenience init(conversationUUID: UUID, conversationUUIDToMergeWith: UUID) { self.init(); self.conversationUUIDToMergeWith = conversationUUIDToMergeWith }
 }
-open class MuteConversationAction: NSObject, @unchecked Sendable {
+open class MuteConversationAction: ConversationAction, @unchecked Sendable {
   open var isMuted: Bool = false
   public convenience init(conversationUUID: UUID, isMuted: Bool) { self.init(); self.isMuted = isMuted }
 }
-open class PauseConversationAction: NSObject, @unchecked Sendable {
+open class PauseConversationAction: ConversationAction, @unchecked Sendable {
   open var isPaused: Bool = false
   public convenience init(conversationUUID: UUID, isPaused: Bool) { self.init(); self.isPaused = isPaused }
 }
-open class PlayToneAction: NSObject, @unchecked Sendable {
+open class PlayToneAction: ConversationAction, @unchecked Sendable {
   open var digits: String = ""
   open var tone: PlayToneAction.Tone = .hardPause
   public convenience init(conversationUUID: UUID, digits: String, tone: PlayToneAction.Tone) { self.init(); self.digits = digits; self.tone = tone }
@@ -195,7 +195,7 @@ extension PlayToneAction { public enum Tone: Sendable {
   case single
   case softPause
 } }
-open class SetTranslatingAction: NSObject, @unchecked Sendable {
+open class SetTranslatingAction: ConversationAction, @unchecked Sendable {
   open var isTranslating: Bool = false
   private var _localLanguage: Locale.Language?; open var localLanguage: Locale.Language { get { if let it = _localLanguage { return it }; let it: Locale.Language = Locale.current.language; _localLanguage = it; return it } set { _localLanguage = newValue } }
   private var _remoteLanguage: Locale.Language?; open var remoteLanguage: Locale.Language { get { if let it = _remoteLanguage { return it }; let it: Locale.Language = Locale.current.language; _remoteLanguage = it; return it } set { _remoteLanguage = newValue } }
@@ -206,13 +206,13 @@ extension SetTranslatingAction { public enum TranslationEngine: Sendable {
   case `default`
   case custom
 } }
-open class StartConversationAction: NSObject, @unchecked Sendable {
+open class StartConversationAction: ConversationAction, @unchecked Sendable {
   open var handles: [Handle] = []
   open var isVideo: Bool = false
   public convenience init(conversationUUID: UUID, handles: [Handle], isVideo: Bool) { self.init(); self.handles = handles; self.isVideo = isVideo }
   open func fulfill(dateStarted: Date) {  }
 }
-open class UnmergeConversationAction: NSObject, @unchecked Sendable {
+open class UnmergeConversationAction: ConversationAction, @unchecked Sendable {
   public convenience init(conversationUUID: UUID) { self.init() }
 }
 public protocol LiveAssistanceExtension {

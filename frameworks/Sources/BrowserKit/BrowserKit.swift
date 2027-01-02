@@ -59,7 +59,7 @@ open class BEImportOptions: NSObject, @unchecked Sendable {
   open var importFromFiles: Bool = false
   public convenience init(importFromFiles: Bool) { self.init(); self.importFromFiles = importFromFiles }
 }
-open class BEBrowserDataHistoryVisit: NSObject, @unchecked Sendable {
+open class BEBrowserDataHistoryVisit: BEBrowserData, @unchecked Sendable {
   open var dateOfLastVisit: Date = Date(timeIntervalSince1970: 0)
   open var httpGet: Bool = false
   open var loadedSuccessfully: Bool = false
@@ -73,7 +73,7 @@ open class BEBrowserDataHistoryVisit: NSObject, @unchecked Sendable {
   public convenience init(url: URL, dateOfLastVisit: Date, title: String? = nil, loadedSuccessfully: Bool, httpGet: Bool, redirectSourceURL: URL? = nil, redirectSourceDateOfVisit: Date? = nil, redirectDestinationURL: URL? = nil, redirectDestinationDateOfVisit: Date? = nil, visitCount: Int) { self.init(); self.url = url; self.dateOfLastVisit = dateOfLastVisit; self.title = title; self.loadedSuccessfully = loadedSuccessfully; self.httpGet = httpGet; self.redirectSourceURL = redirectSourceURL; self.redirectSourceDateOfVisit = redirectSourceDateOfVisit; self.redirectDestinationURL = redirectDestinationURL; self.redirectDestinationDateOfVisit = redirectDestinationDateOfVisit; self.visitCount = visitCount }
   public convenience init(URL: URL, dateOfLastVisit: Date, title: String? = nil, loadedSuccessfully: Bool, httpGet: Bool, redirectSourceURL: URL? = nil, redirectSourceDateOfVisit: Date? = nil, redirectDestinationURL: URL? = nil, redirectDestinationDateOfVisit: Date? = nil, visitCount: Int) { self.init(); self.dateOfLastVisit = dateOfLastVisit; self.title = title; self.loadedSuccessfully = loadedSuccessfully; self.httpGet = httpGet; self.redirectSourceURL = redirectSourceURL; self.redirectSourceDateOfVisit = redirectSourceDateOfVisit; self.redirectDestinationURL = redirectDestinationURL; self.redirectDestinationDateOfVisit = redirectDestinationDateOfVisit; self.visitCount = visitCount }
 }
-open class BEBrowserDataBookmark: NSObject, @unchecked Sendable {
+open class BEBrowserDataBookmark: BEBrowserData, @unchecked Sendable {
   open var identifier: String = ""
   open var isFolder: Bool = false
   open var title: String = ""
@@ -82,13 +82,13 @@ open class BEBrowserDataBookmark: NSObject, @unchecked Sendable {
   public convenience init(isFolder: Bool, title: String, identifier: String, url: URL? = nil, parentIdentifier: String? = nil) { self.init(); self.isFolder = isFolder; self.title = title; self.identifier = identifier; self.url = url; self.parentIdentifier = parentIdentifier }
   public convenience init(asFolder: Bool, title: String, identifier: String, url: URL? = nil, parentIdentifier: String? = nil) { self.init(); self.title = title; self.identifier = identifier; self.url = url; self.parentIdentifier = parentIdentifier }
 }
-open class BEBrowserDataReadingListItem: NSObject, @unchecked Sendable {
+open class BEBrowserDataReadingListItem: BEBrowserData, @unchecked Sendable {
   open var dateOfLastVisit: Date? = nil
   open var title: String = ""
   open var url: URL = URL(fileURLWithPath: "/")
   public convenience init(title: String, url: URL, dateOfLastVisit: Date? = nil) { self.init(); self.title = title; self.url = url; self.dateOfLastVisit = dateOfLastVisit }
 }
-open class BEBrowserDataExtension: NSObject, @unchecked Sendable {
+open class BEBrowserDataExtension: BEBrowserData, @unchecked Sendable {
   open var developerName: String = ""
   open var displayName: String = ""
   open var identifier: String = ""

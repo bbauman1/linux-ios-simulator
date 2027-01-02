@@ -116,18 +116,18 @@ extension LAEnvironment { open class Mechanism: NSObject, @unchecked Sendable {
   open var isUsable: Bool = false
   open var localizedName: String = ""
 } }
-extension LAEnvironment { open class MechanismBiometry: NSObject, @unchecked Sendable {
+extension LAEnvironment { open class MechanismBiometry: LAEnvironment.Mechanism, @unchecked Sendable {
   open var biometryType: LABiometryType = .none
   open var builtInSensorInaccessible: Bool = false
   open var isEnrolled: Bool = false
   open var isLockedOut: Bool = false
   open var stateHash: Data = Data()
 } }
-extension LAEnvironment { open class MechanismCompanion: NSObject, @unchecked Sendable {
+extension LAEnvironment { open class MechanismCompanion: LAEnvironment.Mechanism, @unchecked Sendable {
   open var stateHash: Data? = nil
   open var type: LACompanionType = .mac
 } }
-extension LAEnvironment { open class MechanismUserPassword: NSObject, @unchecked Sendable {
+extension LAEnvironment { open class MechanismUserPassword: LAEnvironment.Mechanism, @unchecked Sendable {
   open var isSet: Bool = false
 } }
 extension LAEnvironment { open class State: NSObject, @unchecked Sendable {

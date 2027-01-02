@@ -6,7 +6,7 @@
 func _missing<T>(_ what: String = #function) -> T { fatalError("AddressBookUI: \(what) is not available on Linux") }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-open class ABPeoplePickerNavigationController: NSObject, @unchecked Sendable {
+@preconcurrency @MainActor open class ABPeoplePickerNavigationController: UINavigationController {
   open var peoplePickerDelegate: (any ABPeoplePickerNavigationControllerDelegate)? = nil
   open var displayedProperties: [NSNumber]? = nil
   open var predicateForEnablingPerson: NSPredicate? = nil

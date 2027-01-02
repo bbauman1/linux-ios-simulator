@@ -312,7 +312,7 @@ extension AsyncShareablePassConfiguration { public enum Result: Sendable {
   case loading
   case success(PKAddShareablePassConfiguration)
 } }
-extension PKShareablePassMetadata { open class Preview: NSObject, @unchecked Sendable {
+extension PKShareablePassMetadata { open class Preview: PKAddPassMetadataPreview, @unchecked Sendable {
   open var ownerDisplayName: String? = nil
   open var provisioningTemplateIdentifier: String? = nil
   public convenience init(templateIdentifier: String) { self.init() }

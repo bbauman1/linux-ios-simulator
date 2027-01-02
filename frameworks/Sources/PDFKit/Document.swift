@@ -50,7 +50,7 @@ func text(_ read: (UnsafeMutablePointer<UInt16>?, Int) -> Int) -> String? {
 }
 
 /// Pages keep belonging to the file that they came from, and this class only holds their order. Writing collects them.
-open class PDFDocument: NSObject, @unchecked Sendable {
+open class PDFDocument: NSObject, NSCopying, @unchecked Sendable {
   open private(set) var documentURL: URL?
   open private(set) var documentRef: CGPDFDocument?
   open weak var delegate: (any PDFDocumentDelegate)?
@@ -78,6 +78,12 @@ open class PDFDocument: NSObject, @unchecked Sendable {
       all[PDFDocumentAttribute(rawValue: key)] = key.hasSuffix("Date") ? pdfDate(value) as Any? ?? value : key == "Keywords" ? value.components(separatedBy: ", ") as Any : value
     }
     documentAttributes = all
+  }
+
+  open func copy(with zone: NSZone? = nil) -> Any {
+    guard let data = dataRepresentation(), let new = PDFDocument(data: data) else { return PDFDocument() }
+    new.documentURL = documentURL; new.documentAttributes = documentAttributes
+    return new
   }
 
   open var isEncrypted: Bool { documentRef?.isEncrypted ?? false }

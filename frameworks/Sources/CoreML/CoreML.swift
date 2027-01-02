@@ -42,7 +42,7 @@ public enum MLMultiArrayDataType: Int, Sendable {
 }
 
 /// Numbers in rows, columns and more. The last dimension is the one whose numbers stand side by side.
-open class MLMultiArray: NSObject, @unchecked Sendable {
+open class MLMultiArray: NSObject, NSSecureCoding, @unchecked Sendable {
     public let dataPointer: UnsafeMutableRawPointer, dataType: MLMultiArrayDataType, shape: [NSNumber], strides: [NSNumber]
     private let steps: [Int], free: () -> Void
     var picture: CVPixelBuffer?
@@ -89,6 +89,24 @@ open class MLMultiArray: NSObject, @unchecked Sendable {
         }
     }
     deinit { free() }
+
+    // Archives hold the numbers side by side, whatever the strides were.
+    public static var supportsSecureCoding: Bool { true }
+    public func encode(with coder: NSCoder) {
+        let plain = (try? MLMultiArray(shape: shape, dataType: dataType)) ?? MLMultiArray()
+        for i in 0..<count where !shape.contains(0) { plain.put(number(offset(i)).doubleValue, plain.offset(i)) }
+        coder.encode(shape.map(\.stringValue).joined(separator: ",") as NSString, forKey: "shape"); coder.encode(dataType.rawValue, forKey: "dataType")
+        coder.encode(NSData(bytes: plain.dataPointer, length: count * dataType.size), forKey: "data")
+    }
+    public required convenience init?(coder: NSCoder) {
+        guard let text = coder.decodeObject(of: NSString.self, forKey: "shape") as String?, let type = MLMultiArrayDataType(rawValue: coder.decodeInteger(forKey: "dataType")),
+              let data = coder.decodeObject(of: NSData.self, forKey: "data") as Data? else { return nil }
+        let shape = text.split(separator: ",").compactMap { Int($0) }
+        guard let size = shape.reduce(type.size as Int?, { n, m in n.flatMap { m < 0 || $0.multipliedReportingOverflow(by: m).overflow ? nil : $0 * m } }), data.count == size else { return nil }
+        if size == 0 { self.init(); return }
+        do { try self.init(shape: shape.map { NSNumber(value: $0) }, dataType: type) } catch { return nil }
+        data.withUnsafeBytes { dataPointer.copyMemory(from: $0.baseAddress!, byteCount: size) }
+    }
 
     private func number(_ offset: Int) -> NSNumber {
         switch dataType {

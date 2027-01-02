@@ -242,14 +242,14 @@ extension ASWebAuthenticationSessionRequestDelegate {
   open func prepareInterface(for a: ASSavePasswordRequest) {  }
   open func prepareInterface(for a: ASGeneratePasswordsRequest) {  }
 }
-open class ASCredentialProviderExtensionContext: NSObject, @unchecked Sendable {
+open class ASCredentialProviderExtensionContext: NSExtensionContext, @unchecked Sendable {
   open func completeExtensionConfigurationRequest() {  }
   open func completeRequest(withSelectedCredential: ASPasswordCredential, completionHandler: ((Bool) -> Void)? = nil) { completionHandler?(false) }
   open func completeAssertionRequest(using: ASPasskeyAssertionCredential, completionHandler: ((Bool) -> Void)? = nil) { completionHandler?(false) }
   open func completeRegistrationRequest(using: ASPasskeyRegistrationCredential, completionHandler: ((Bool) -> Void)? = nil) { completionHandler?(false) }
   open func completeOneTimeCodeRequest(using: ASOneTimeCodeCredential, completionHandler: ((Bool) -> Void)? = nil) { completionHandler?(false) }
   open func completeRequest(withTextToInsert: String, completionHandler: ((Bool) -> Void)? = nil) { completionHandler?(false) }
-  open func cancelRequest(withError: any Error) {  }
+  open override func cancelRequest(withError: any Error) {  }
   open func completeGeneratePasswordRequest(results: [ASGeneratedPassword], completionHandler: ((Bool) -> Void)? = nil) { completionHandler?(false) }
   open func completeSavePasswordRequest(completionHandler: ((Bool) -> Void)? = nil) { completionHandler?(false) }
   @discardableResult open func completeRequest(withSelectedCredential: ASPasswordCredential) async -> Bool { await withCheckedContinuation { (done: CheckedContinuation<Bool, Never>) in completeRequest(withSelectedCredential: withSelectedCredential, completionHandler: { x in done.resume(returning: x) }) } }
@@ -948,11 +948,11 @@ extension ASAccountAuthenticationModificationControllerDelegate {
 }
 public protocol ASAccountAuthenticationModificationControllerPresentationContextProviding: NSObjectProtocol {
 }
-open class ASAccountAuthenticationModificationExtensionContext: NSObject, @unchecked Sendable {
+open class ASAccountAuthenticationModificationExtensionContext: NSExtensionContext, @unchecked Sendable {
   open func completeUpgradeToSignInWithApple(userInfo: [AnyHashable : Any]? = nil) {  }
   open func completeChangePasswordRequest(updatedCredential: ASPasswordCredential, userInfo: [AnyHashable : Any]? = nil) {  }
   open func getSignInWithAppleUpgradeAuthorization(state: String? = nil, nonce: String? = nil, completionHandler: @escaping (ASAuthorizationAppleIDCredential?, (any Error)?) -> Void) { completionHandler(nil, _unavailable()) }
-  open func cancelRequest(withError: any Error) {  }
+  open override func cancelRequest(withError: any Error) {  }
   open func getSignInWithAppleUpgradeAuthorization(state: String? = nil, nonce: String? = nil) async throws -> ASAuthorizationAppleIDCredential { try await withCheckedThrowingContinuation { (done: CheckedContinuation<ASAuthorizationAppleIDCredential, any Error>) in getSignInWithAppleUpgradeAuthorization(state: state, nonce: nonce, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
 }
 open class ASCredentialUpdater: NSObject, @unchecked Sendable {

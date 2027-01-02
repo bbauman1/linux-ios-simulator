@@ -124,7 +124,7 @@ extension SFCustomLanguageModelData { public struct TemplateInsertableBuilder: @
   public static func buildEither(second: any TemplateInsertable) -> any TemplateInsertable { second }
   public static func buildOptional(_ a: (any TemplateInsertable)?) -> any TemplateInsertable { _missing("buildOptional") }
 } }
-extension SFCustomLanguageModelData { open class TemplatePhraseCountGenerator: NSObject, @unchecked Sendable {
+extension SFCustomLanguageModelData { open class TemplatePhraseCountGenerator: SFCustomLanguageModelData.PhraseCountGenerator, @unchecked Sendable {
   open func define(className: String, values: [String]) { _idle() }
   open func insert(template: String, count: Int) { _idle() }
 } }

@@ -109,9 +109,9 @@ open class AVPlayerItemVideoOutput: AVPlayerItemOutput, @unchecked Sendable {
   }
 }
 
-open class AVTimedMetadataGroup: NSObject, @unchecked Sendable {
-  open var items: [AVMetadataItem], timeRange: CMTimeRange
-  public init(items: [AVMetadataItem], timeRange: CMTimeRange) { self.items = items; self.timeRange = timeRange }
+open class AVTimedMetadataGroup: AVMetadataGroup, @unchecked Sendable {
+  open var timeRange: CMTimeRange
+  public init(items: [AVMetadataItem], timeRange: CMTimeRange) { self.timeRange = timeRange; super.init(); self.items = items }
 }
 /// Files' timed notes aren't read here, so nothing comes.
 public protocol AVPlayerItemMetadataOutputPushDelegate: AVPlayerItemOutputPushDelegate { func metadataOutput(_ output: AVPlayerItemMetadataOutput, didOutputTimedMetadataGroups groups: [AVTimedMetadataGroup], from track: AVPlayerItemTrack?) }

@@ -537,7 +537,7 @@ public enum MLCLossType: Int32, Sendable {
   case sigmoidCrossEntropy
   case softmaxCrossEntropy
 }
-open class MLCYOLOLossLayer: MLCLayer, @unchecked Sendable {
+open class MLCYOLOLossLayer: MLCLossLayer, @unchecked Sendable {
   private var _yoloLossDescriptor: MLCYOLOLossDescriptor?; open var yoloLossDescriptor: MLCYOLOLossDescriptor { get { if let it = _yoloLossDescriptor { return it }; let it: MLCYOLOLossDescriptor = MLCYOLOLossDescriptor(); _yoloLossDescriptor = it; return it } set { _yoloLossDescriptor = newValue } }
   public convenience init(descriptor: MLCYOLOLossDescriptor) { self.init() }
 }

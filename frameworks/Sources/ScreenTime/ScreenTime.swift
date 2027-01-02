@@ -1,11 +1,12 @@
 // The names of Apple's ScreenTime, as its public documentation lists them. Nothing here does anything by itself:
 // what the framework needs (a sensor, a service, another device) does not exist on Linux, so it reports that it is not available.
 @_exported import Foundation
+import UIKit
 
 func _missing<T>(_ what: String = #function) -> T { fatalError("ScreenTime: \(what) is not available on Linux") }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-open class STWebpageController: NSObject, @unchecked Sendable {
+@preconcurrency @MainActor open class STWebpageController: UIViewController {
   open var suppressUsageRecording: Bool = false
   open var url: URL? = nil
   open var urlIsBlocked: Bool = false

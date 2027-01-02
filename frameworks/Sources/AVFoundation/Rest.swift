@@ -813,7 +813,7 @@ extension AVPlayerLayer {
   public func setCaptionPreviewProfileID(_ a: String, position: CGPoint, text: String? = nil) { _idle() }
   public func stopShowingCaptionPreview() { _idle() }
 }
-open class AVSynchronizedLayer: NSObject, @unchecked Sendable {
+open class AVSynchronizedLayer: CALayer, @unchecked Sendable {
   open var playerItem: AVPlayerItem? = nil
   public convenience init(playerItem: AVPlayerItem) { self.init(); self.playerItem = playerItem }
 }
@@ -1266,7 +1266,7 @@ public struct AVAssetPlaybackConfigurationOption: RawRepresentable, Hashable, @u
   public static let appleImmersiveVideo = AVAssetPlaybackConfigurationOption(rawValue: "appleImmersiveVideo")
   public static let nonRectilinearProjection = AVAssetPlaybackConfigurationOption(rawValue: "AVAssetPlaybackConfigurationOptionNonRectilinearProjection")
 }
-open class AVAssetDownloadURLSession: NSObject, @unchecked Sendable {
+open class AVAssetDownloadURLSession: URLSession, @unchecked Sendable {
   public convenience init(configuration: URLSessionConfiguration, assetDownloadDelegate: (any AVAssetDownloadDelegate)? = nil, delegateQueue: OperationQueue? = nil) { self.init() }
   open func makeAssetDownloadTask(downloadConfiguration: AVAssetDownloadConfiguration) -> AVAssetDownloadTask { _idle(); return AVAssetDownloadTask() }
   open func makeAssetDownloadTask(asset: AVURLAsset, assetTitle: String, assetArtworkData: Data? = nil, options: [String : Any]? = nil) -> AVAssetDownloadTask? { _idle(); return nil }
@@ -1353,12 +1353,12 @@ extension AVAssetVariant.VideoAttributes { open class LayoutAttributes: NSObject
   private var _stereoViewComponents: CMStereoViewComponents?; open var stereoViewComponents: CMStereoViewComponents { get { _stereoViewComponents ?? _missing() } set { _stereoViewComponents = newValue } }
   private var _projectionType: CMProjectionType?; open var projectionType: CMProjectionType { get { _projectionType ?? _missing() } set { _projectionType = newValue } }
 } }
-open class AVAssetDownloadTask: NSObject, @unchecked Sendable {
+open class AVAssetDownloadTask: URLSessionTask, @unchecked Sendable {
   open var loadedTimeRanges: [NSValue] = []
   open var options: [String : Any]? = nil
   open var destinationURL: URL = URL(fileURLWithPath: "/")
 }
-open class AVAggregateAssetDownloadTask: NSObject, @unchecked Sendable {
+open class AVAggregateAssetDownloadTask: URLSessionTask, @unchecked Sendable {
 }
 open class AVAssetDownloadStorageManager: NSObject, @unchecked Sendable {
   private static let _shared = AVAssetDownloadStorageManager()

@@ -8,21 +8,10 @@ import FoundationNetworking
 private typealias Task = URLSessionWebSocketTask
 
 #if !SIM_OBJC_RUNTIME
-private struct FieldInfo { var name: UnsafePointer<CChar>?, release: (@convention(c) (UnsafePointer<CChar>?) -> Void)?, isStrong = false, isVar = false }
-@_silgen_name("swift_reflectionMirror_recursiveCount") private func fieldCount(_: Any.Type) -> Int
-@_silgen_name("swift_reflectionMirror_recursiveChildMetadata") private func fieldType(_: Any.Type, index: Int, fieldMetadata: UnsafeMutablePointer<FieldInfo>) -> Any.Type
-@_silgen_name("swift_reflectionMirror_recursiveChildOffset") private func fieldOffset(_: Any.Type, index: Int) -> Int
 /// Where the task keeps its properties. Foundation's setters for them are private, and left out of its library, so the values
 /// are stored in place. Mirror finds properties the same way.
 private let fields: [String: (type: Any.Type, offset: Int)] = {
-  var all: [String: (Any.Type, Int)] = [:]
-  for i in 0..<fieldCount(URLSessionWebSocketTask.self) {
-    var info = FieldInfo()
-    let type = fieldType(URLSessionWebSocketTask.self, index: i, fieldMetadata: &info)
-    if let name = info.name { all[String(cString: name)] = (type, fieldOffset(URLSessionWebSocketTask.self, index: i)) }
-    info.release?(info.name)
-  }
-  return all
+  Dictionary(_simFields(URLSessionWebSocketTask.self).map { ($0.name, ($0.type, $0.offset)) }, uniquingKeysWith: { a, _ in a })
 }()
 extension URLSessionWebSocketTask {
   private func place<T>(_ name: String, _ type: T.Type) -> UnsafeMutablePointer<T>? {

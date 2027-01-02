@@ -101,7 +101,7 @@ public enum SWHighlightPersistenceEventTrigger: Int, Sendable {
 }
 open class SWRemoveParticipantAlert: NSObject, @unchecked Sendable {
 }
-open class SWRemoveParticipantAlertController: NSObject, @unchecked Sendable {
+@preconcurrency @MainActor open class SWRemoveParticipantAlertController: UIViewController {
 }
 @preconcurrency @MainActor open class SWCollaborationView: UIView {
   open var activeParticipantCount: Int = 0
@@ -119,7 +119,7 @@ open class SWRemoveParticipantAlertController: NSObject, @unchecked Sendable {
   open func setShowManageButton(_ a: Bool) {  }
   open func dismissPopover(_ a: (() -> Void)?) { a?() }
 }
-open class SWCollaborationBarButtonItem: NSObject, @unchecked Sendable {
+@preconcurrency @MainActor open class SWCollaborationBarButtonItem: UIBarButtonItem {
   open var manageButtonTitle: String = ""
   open var showManageButton: Bool = false
   open var showsParticipantCount: Bool = false
@@ -140,7 +140,7 @@ open class SWCollaborationToolbarItem: NSObject, @unchecked Sendable {
   open func dismissPopover(animated: Bool, completion: (() -> Void)? = nil) { completion?() }
   open func dismissPopover(animated: Bool) async { await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in dismissPopover(animated: animated, completion: { done.resume(returning: ()) }) } }
 }
-open class SWCollaborationHighlight: NSObject, @unchecked Sendable {
+open class SWCollaborationHighlight: SWHighlight, @unchecked Sendable {
   open var collaborationIdentifier: String = ""
   private var _contentType: UTType?; open var contentType: UTType { get { if let it = _contentType { return it }; let it: UTType = .data; _contentType = it; return it } set { _contentType = newValue } }
   open var creationDate: Date = Date(timeIntervalSince1970: 0)

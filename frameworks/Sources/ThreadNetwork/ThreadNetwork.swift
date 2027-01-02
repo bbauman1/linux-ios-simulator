@@ -40,6 +40,6 @@ open class THCredentials: NSObject, @unchecked Sendable {
   open var creationDate: Date? = nil
   open var lastModificationDate: Date? = nil
 }
-open class THNearbyNetworkCredentials: NSObject, @unchecked Sendable {
+open class THNearbyNetworkCredentials: THCredentials, @unchecked Sendable {
   open var isForPreferredNetwork: Bool = false
 }

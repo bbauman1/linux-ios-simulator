@@ -144,7 +144,7 @@ open class BAAppExtensionInfo: NSObject, @unchecked Sendable {
 }
 public protocol BADownloaderExtensionConfiguration {
 }
-open class BAURLDownload: NSObject, @unchecked Sendable {
+open class BAURLDownload: BADownload, @unchecked Sendable {
   public convenience init(identifier: String, request: URLRequest, essential: Bool, fileSize: Int, applicationGroupIdentifier: String, priority: BADownload.Priority) { self.init() }
   public convenience init(identifier: String, request: URLRequest, fileSize: Int, applicationGroupIdentifier: String) { self.init() }
   public convenience init(identifier: String, request: URLRequest, applicationGroupIdentifier: String) { self.init() }

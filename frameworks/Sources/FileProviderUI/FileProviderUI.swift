@@ -9,9 +9,9 @@ func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 @preconcurrency @MainActor open class FPUIActionExtensionViewController: UIViewController {
   open func prepare(forError: any Error) {  }
 }
-open class FPUIActionExtensionContext: NSObject, @unchecked Sendable {
+open class FPUIActionExtensionContext: NSExtensionContext, @unchecked Sendable {
   open func completeRequest() {  }
-  open func cancelRequest(withError: any Error) {  }
+  open override func cancelRequest(withError: any Error) {  }
 }
 public enum FPUIExtensionErrorCode: UInt, Sendable {
   case failed = 1

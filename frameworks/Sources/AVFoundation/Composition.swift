@@ -193,7 +193,7 @@ open class AVMutableCompositionTrack: AVCompositionTrack, @unchecked Sendable {
   }
 }
 
-open class AVComposition: AVAsset, NSCopying, NSMutableCopying, @unchecked Sendable {
+open class AVComposition: AVAsset, NSMutableCopying, @unchecked Sendable {
   fileprivate var list: [AVCompositionTrack] = [], size: CGSize?
   private let making = NSLock()
   private var made: (key: String, file: Made)?, mixed: (key: String, file: Made)?
@@ -250,7 +250,7 @@ open class AVComposition: AVAsset, NSCopying, NSMutableCopying, @unchecked Senda
     making.lock(); defer { making.unlock() }
     c.list = list.map { $0.copied(c, mutable: mutable) }; c.size = size; c.made = made; c.mixed = mixed; return c
   }
-  open func copy(with zone: NSZone? = nil) -> Any { fill(AVComposition(), mutable: false) }
+  open override func copy(with zone: NSZone? = nil) -> Any { fill(AVComposition(), mutable: false) }
   open func mutableCopy(with zone: NSZone? = nil) -> Any { fill(AVMutableComposition(), mutable: true) }
 }
 open class AVMutableComposition: AVComposition, @unchecked Sendable {

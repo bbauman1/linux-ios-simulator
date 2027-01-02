@@ -259,8 +259,9 @@ open class AVAssetTrack: NSObject, AVAsynchronousKeyValueLoading, @unchecked Sen
   open func hasMediaCharacteristic(_ c: AVMediaCharacteristic) -> Bool { c == .visual && mediaType == .video || c == .audible && mediaType == .audio || c == .legible && mediaType == .text }
 }
 
-open class AVAsset: NSObject, AVAsynchronousKeyValueLoading, @unchecked Sendable {
+open class AVAsset: NSObject, NSCopying, AVAsynchronousKeyValueLoading, @unchecked Sendable {
   private let loading = NSLock()
+  open func copy(with zone: NSZone? = nil) -> Any { self }
   private var result: Probe??
   /// Where the media is, for ffmpeg. A resource loader's data is in a file of its own.
   func location() -> URL? { nil }

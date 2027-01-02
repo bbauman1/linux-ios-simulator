@@ -117,40 +117,40 @@ extension DataDetector { public struct Options: @unchecked Sendable {
   public var documentTimeZone: TimeZone? = nil
   public init() {  }
 } }
-open class DDMatchCalendarEvent: NSObject, @unchecked Sendable {
+open class DDMatchCalendarEvent: DDMatch, @unchecked Sendable {
   open var isAllDay: Bool = false
   open var endDate: Date? = nil
   open var endTimeZone: TimeZone? = nil
   open var startDate: Date? = nil
   open var startTimeZone: TimeZone? = nil
 }
-open class DDMatchEmailAddress: NSObject, @unchecked Sendable {
+open class DDMatchEmailAddress: DDMatch, @unchecked Sendable {
   open var emailAddress: String = ""
   open var label: String? = nil
 }
-open class DDMatchFlightNumber: NSObject, @unchecked Sendable {
+open class DDMatchFlightNumber: DDMatch, @unchecked Sendable {
   open var airline: String = ""
   open var flightNumber: String = ""
 }
-open class DDMatchLink: NSObject, @unchecked Sendable {
+open class DDMatchLink: DDMatch, @unchecked Sendable {
   open var url: URL = URL(fileURLWithPath: "/")
 }
-open class DDMatchMoneyAmount: NSObject, @unchecked Sendable {
+open class DDMatchMoneyAmount: DDMatch, @unchecked Sendable {
   open var amount: Double = 0
   open var currency: String = ""
 }
-open class DDMatchPhoneNumber: NSObject, @unchecked Sendable {
+open class DDMatchPhoneNumber: DDMatch, @unchecked Sendable {
   open var phoneNumber: String = ""
   open var label: String? = nil
 }
-open class DDMatchPostalAddress: NSObject, @unchecked Sendable {
+open class DDMatchPostalAddress: DDMatch, @unchecked Sendable {
   open var street: String? = nil
   open var city: String? = nil
   open var state: String? = nil
   open var postalCode: String? = nil
   open var country: String? = nil
 }
-open class DDMatchShipmentTrackingNumber: NSObject, @unchecked Sendable {
+open class DDMatchShipmentTrackingNumber: DDMatch, @unchecked Sendable {
   open var carrier: String = ""
   open var trackingNumber: String = ""
 }

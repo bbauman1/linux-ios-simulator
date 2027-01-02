@@ -128,7 +128,7 @@ extension TKSmartCardUserInteractionDelegate {
   public func newPINRequested(in a: TKSmartCardUserInteraction) {  }
   public func newPINConfirmationRequested(in a: TKSmartCardUserInteraction) {  }
 }
-open class TKSmartCardUserInteractionForPINOperation: NSObject, @unchecked Sendable {
+open class TKSmartCardUserInteractionForPINOperation: TKSmartCardUserInteraction, @unchecked Sendable {
   open var pinCompletion: TKSmartCardUserInteractionForPINOperation.Completion = []
   open var pinMessageIndices: [NSNumber]? = nil
   open var locale: Locale! = nil
@@ -142,7 +142,7 @@ extension TKSmartCardUserInteractionForPINOperation { public struct Completion: 
   public static let maxLength = Completion(rawValue: 1 << 1)
   public static let timeout = Completion(rawValue: 1 << 2)
 } }
-open class TKSmartCardUserInteractionForSecurePINChange: NSObject, @unchecked Sendable {
+open class TKSmartCardUserInteractionForSecurePINChange: TKSmartCardUserInteractionForPINOperation, @unchecked Sendable {
   open var pinConfirmation: TKSmartCardUserInteractionForSecurePINChange.Confirmation = []
 }
 extension TKSmartCardUserInteractionForSecurePINChange { public struct Confirmation: OptionSet, @unchecked Sendable {
@@ -151,9 +151,9 @@ extension TKSmartCardUserInteractionForSecurePINChange { public struct Confirmat
   public static let current = Confirmation(rawValue: 1 << 0)
   public static let new = Confirmation(rawValue: 1 << 1)
 } }
-open class TKSmartCardUserInteractionForSecurePINVerification: NSObject, @unchecked Sendable {
+open class TKSmartCardUserInteractionForSecurePINVerification: TKSmartCardUserInteractionForPINOperation, @unchecked Sendable {
 }
-open class TKSmartCardTokenDriver: NSObject, @unchecked Sendable {
+open class TKSmartCardTokenDriver: TKTokenDriver, @unchecked Sendable {
 }
 public protocol TKSmartCardTokenDriverDelegate: NSObjectProtocol {
   func tokenDriver(_ a: TKSmartCardTokenDriver, createTokenFor: TKSmartCard, aid: Data?) throws -> TKSmartCardToken
@@ -161,7 +161,7 @@ public protocol TKSmartCardTokenDriverDelegate: NSObjectProtocol {
 extension TKSmartCardTokenDriverDelegate {
   public func tokenDriver(_ a: TKSmartCardTokenDriver, createTokenFor: TKSmartCard, aid: Data?) throws -> TKSmartCardToken { throw _unavailable() }
 }
-open class TKSmartCardToken: NSObject, @unchecked Sendable {
+open class TKSmartCardToken: TKToken, @unchecked Sendable {
   open var aid: Data? = nil
   public convenience init(smartCard: TKSmartCard, aid: Data? = nil, instanceID: String, tokenDriver: TKSmartCardTokenDriver) { self.init(); self.aid = aid }
   public convenience init(smartCard: TKSmartCard, AID: Data? = nil, instanceID: String, tokenDriver: TKSmartCardTokenDriver) { self.init() }
@@ -175,18 +175,18 @@ open class TKTLVRecord: NSObject, @unchecked Sendable {
   public static func sequenceOfRecords(from: Data) -> [TKTLVRecord]? { nil }
 }
 public typealias TKTLVTag = UInt64
-open class TKBERTLVRecord: NSObject, @unchecked Sendable {
+open class TKBERTLVRecord: TKTLVRecord, @unchecked Sendable {
   public convenience init(tag: TKTLVTag, value: Data) { self.init() }
   public convenience init(tag: TKTLVTag, records: [TKTLVRecord]) { self.init() }
   public static func data(forTag: TKTLVTag) -> Data { Data() }
 }
-open class TKCompactTLVRecord: NSObject, @unchecked Sendable {
+open class TKCompactTLVRecord: TKTLVRecord, @unchecked Sendable {
   public convenience init(tag: UInt8, value: Data) { self.init() }
 }
-open class TKSimpleTLVRecord: NSObject, @unchecked Sendable {
+open class TKSimpleTLVRecord: TKTLVRecord, @unchecked Sendable {
   public convenience init(tag: UInt8, value: Data) { self.init() }
 }
-open class TKSmartCardTokenSession: NSObject, @unchecked Sendable {
+open class TKSmartCardTokenSession: TKTokenSession, @unchecked Sendable {
   private var _smartCard: TKSmartCard?; open var smartCard: TKSmartCard { get { if let it = _smartCard { return it }; let it: TKSmartCard = TKSmartCard(); _smartCard = it; return it } set { _smartCard = newValue } }
   open func getSmartCard() throws -> TKSmartCard { throw _unavailable() }
 }
@@ -250,11 +250,11 @@ open class TKTokenKeychainItem: NSObject, @unchecked Sendable {
   open var constraints: [NSNumber : Any]? = nil
   public convenience init(objectID: TKToken.ObjectID) { self.init(); self.objectID = objectID }
 }
-open class TKTokenKeychainCertificate: NSObject, @unchecked Sendable {
+open class TKTokenKeychainCertificate: TKTokenKeychainItem, @unchecked Sendable {
   open var data: Data = Data()
   public convenience init?(certificate: SecCertificate, objectID: TKToken.ObjectID) { self.init() }
 }
-open class TKTokenKeychainKey: NSObject, @unchecked Sendable {
+open class TKTokenKeychainKey: TKTokenKeychainItem, @unchecked Sendable {
   open var keyType: String = ""
   open var keySizeInBits: Int = 0
   open var applicationTag: Data? = nil
@@ -307,10 +307,10 @@ public typealias TKTokenOperationConstraint = Any
 open class TKTokenAuthOperation: NSObject, @unchecked Sendable {
   open func finish() throws { throw _unavailable() }
 }
-open class TKTokenPasswordAuthOperation: NSObject, @unchecked Sendable {
+open class TKTokenPasswordAuthOperation: TKTokenAuthOperation, @unchecked Sendable {
   open var password: String? = nil
 }
-open class TKTokenSmartCardPINAuthOperation: NSObject, @unchecked Sendable {
+open class TKTokenSmartCardPINAuthOperation: TKTokenAuthOperation, @unchecked Sendable {
   private var _pinFormat: TKSmartCardPINFormat?; open var pinFormat: TKSmartCardPINFormat { get { if let it = _pinFormat { return it }; let it: TKSmartCardPINFormat = TKSmartCardPINFormat(); _pinFormat = it; return it } set { _pinFormat = newValue } }
   open var apduTemplate: Data? = nil
   open var pinByteOffset: Int = 0

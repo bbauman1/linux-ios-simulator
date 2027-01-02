@@ -228,7 +228,7 @@ extension VASReadResult.ReadEntry { public enum Status: Sendable {
   case wrongCommandLength
   case wrongP1P2
 } }
-open class StoreAndForwardPaymentCardReaderSession: NSObject, @unchecked Sendable {
+open class StoreAndForwardPaymentCardReaderSession: PaymentCardReaderSession, @unchecked Sendable {
   open func decline() async throws { throw _unavailable() }
   open func status() async throws -> StoreAndForwardStatus { throw _unavailable() }
 }

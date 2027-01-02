@@ -83,15 +83,11 @@ public struct GroupActivityTransferRepresentation<Item: Transferable>: TransferR
   public var body: Never { fatalError("has no body") }
   public var _forms: [_TransferForm<Item>] { [] }
 }
-open class GroupActivitySharingController: NSObject, @unchecked Sendable {
+@preconcurrency @MainActor open class GroupActivitySharingController: UIViewController {
   open var result: GroupActivitySharingResult = .cancelled
-  private var _modalPresentationStyle: UIModalPresentationStyle?; open var modalPresentationStyle: UIModalPresentationStyle { get { _modalPresentationStyle ?? _missing() } set { _modalPresentationStyle = newValue } }
   public convenience init<ActivityType>(_ a: ActivityType) throws { self.init() }
   public convenience init<ActivityType>(preparationHandler: @escaping () async throws -> ActivityType) { self.init() }
-  open func viewDidLoad() {  }
-  open func loadView() {  }
   open func viewWillAppear() {  }
-  open func viewWillAppear(_ a: Bool) {  }
 }
 public enum GroupActivitySharingResult: Sendable {
   case cancelled

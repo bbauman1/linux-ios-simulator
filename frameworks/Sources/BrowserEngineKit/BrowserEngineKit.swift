@@ -383,7 +383,7 @@ public enum BEKeyModifierFlags: Int, Sendable {
   case shift = 1
   case none = 0
 }
-open class BEAutoFillTextSuggestion: NSObject, @unchecked Sendable {
+open class BEAutoFillTextSuggestion: BETextSuggestion, @unchecked Sendable {
   open var contents: [UITextContentType : String] = [:]
 }
 open class BETextAlternatives: NSObject, @unchecked Sendable {
@@ -445,7 +445,7 @@ open class BEWebAppManifest: NSObject, @unchecked Sendable {
   public convenience init?(JSONData: Data, manifestURL: URL) { self.init(); self.manifestURL = manifestURL }
   public convenience init?(jsonData: Data, manifestURL: URL) { self.init(); self.jsonData = jsonData; self.manifestURL = manifestURL }
 }
-@preconcurrency @MainActor open class BEScrollView: UIView {
+@preconcurrency @MainActor open class BEScrollView: UIScrollView {
   open weak var delegate: (any BEScrollViewDelegate)? = nil
 }
 open class BEScrollViewScrollUpdate: NSObject, @unchecked Sendable {
@@ -468,11 +468,10 @@ extension BEScrollViewDelegate {
   public func parentScrollView(for a: BEScrollView) -> BEScrollView? { nil }
   public func scrollView(_ a: BEScrollView, handle: BEScrollViewScrollUpdate, completion: @escaping (Bool) -> Void) { completion(false) }
 }
-open class BEDragInteraction: NSObject, @unchecked Sendable {
-  open weak var delegate: (any BEDragInteractionDelegate)? = nil
-  public convenience init(delegate: any BEDragInteractionDelegate) { self.init() }
+@preconcurrency @MainActor open class BEDragInteraction: UIDragInteraction {
+  public convenience init(delegate: any BEDragInteractionDelegate) { self.init(delegate: delegate as any UIDragInteractionDelegate) }
 }
-public protocol BEDragInteractionDelegate: NSObjectProtocol {
+public protocol BEDragInteractionDelegate: UIDragInteractionDelegate {
   func dragInteraction(_ a: BEDragInteraction, prepare: any UIDragSession, completion: @escaping () -> Bool)
   func dragInteraction(_ a: BEDragInteraction, itemsForAddingTo: any UIDragSession, forTouchAt: CGPoint, completion: @escaping ([UIDragItem]) -> Bool)
 }
@@ -480,7 +479,7 @@ extension BEDragInteractionDelegate {
   public func dragInteraction(_ a: BEDragInteraction, prepare: any UIDragSession, completion: @escaping () -> Bool) {  }
   public func dragInteraction(_ a: BEDragInteraction, itemsForAddingTo: any UIDragSession, forTouchAt: CGPoint, completion: @escaping ([UIDragItem]) -> Bool) {  }
 }
-open class BEContextMenuConfiguration: NSObject, @unchecked Sendable {
+@preconcurrency @MainActor open class BEContextMenuConfiguration: UIContextMenuConfiguration {
   open func fulfill(using: UIContextMenuConfiguration? = nil) -> Bool { false }
 }
 public protocol BEAccessibilityTextMarkerSupport {

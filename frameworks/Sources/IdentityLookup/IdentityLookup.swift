@@ -2,11 +2,12 @@
 // what the framework needs (a sensor, a service, another device) does not exist on Linux, so it reports that it is not available.
 @_exported import Foundation
 import FoundationNetworking
+import UIKit
 
 func _missing<T>(_ what: String = #function) -> T { fatalError("IdentityLookup: \(what) is not available on Linux") }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-open class ILMessageFilterExtensionContext: NSObject, @unchecked Sendable {
+open class ILMessageFilterExtensionContext: NSExtensionContext, @unchecked Sendable {
   open func deferQueryRequestToNetwork(completion: @escaping (ILNetworkResponse?, (any Error)?) -> Void) { completion(nil, _unavailable()) }
   open func deferQueryRequestToNetwork() async throws -> ILNetworkResponse { try await withCheckedThrowingContinuation { (done: CheckedContinuation<ILNetworkResponse, any Error>) in deferQueryRequestToNetwork(completion: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
 }
@@ -64,17 +65,17 @@ open class ILCommunication: NSObject, @unchecked Sendable {
   open var sender: String? = nil
   open var dateReceived: Date = Date(timeIntervalSince1970: 0)
 }
-open class ILMessageCommunication: NSObject, @unchecked Sendable {
+open class ILMessageCommunication: ILCommunication, @unchecked Sendable {
   open var messageBody: String? = nil
 }
-open class ILCallCommunication: NSObject, @unchecked Sendable {
+open class ILCallCommunication: ILCommunication, @unchecked Sendable {
 }
 open class ILClassificationRequest: NSObject, @unchecked Sendable {
 }
-open class ILMessageClassificationRequest: NSObject, @unchecked Sendable {
+open class ILMessageClassificationRequest: ILClassificationRequest, @unchecked Sendable {
   open var messageCommunications: [ILMessageCommunication] = []
 }
-open class ILCallClassificationRequest: NSObject, @unchecked Sendable {
+open class ILCallClassificationRequest: ILClassificationRequest, @unchecked Sendable {
   open var callCommunications: [ILCallCommunication] = []
 }
 open class ILClassificationResponse: NSObject, @unchecked Sendable {

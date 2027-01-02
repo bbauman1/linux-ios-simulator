@@ -20,7 +20,7 @@ public struct ColorSyncDataDepth: RawRepresentable, Hashable, @unchecked Sendabl
   public init(_ rawValue: UInt32) { self.rawValue = rawValue }
 }
 public typealias ColorSyncDataLayout = UInt32
-open class ColorSyncMutableProfile: NSObject, @unchecked Sendable {
+open class ColorSyncMutableProfile: ColorSyncProfile, @unchecked Sendable {
 }
 open class ColorSyncProfile: NSObject, @unchecked Sendable {
   open var headroomAdaptiveGainCurve: ColorSyncProfile.HeadroomAdaptiveGainCurve? = nil

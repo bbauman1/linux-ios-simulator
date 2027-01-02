@@ -48,13 +48,13 @@ extension CPSessionConfigurationDelegate {
   public func sessionConfiguration(_ a: CPSessionConfiguration, contentStyleChanged: CPContentStyle) {  }
   public func sessionConfiguration(_ a: CPSessionConfiguration, limitedUserInterfacesChanged: CPLimitableUserInterface) {  }
 }
-public struct CPContentStyle: OptionSet {
+public struct CPContentStyle: OptionSet, Sendable {
   public let rawValue: UInt
   public init(rawValue: UInt) { self.rawValue = rawValue }
   public static let dark = CPContentStyle(rawValue: 2)
   public static let light = CPContentStyle(rawValue: 1)
 }
-public struct CPLimitableUserInterface: OptionSet {
+public struct CPLimitableUserInterface: OptionSet, Sendable {
   public let rawValue: UInt
   public init(rawValue: UInt) { self.rawValue = rawValue }
   public static let keyboard = CPLimitableUserInterface(rawValue: 1 << 0)
@@ -204,7 +204,7 @@ extension CPMapTemplateDelegate {
   public func mapTemplate(_ a: CPMapTemplate, willDismiss: CPNavigationAlert, dismissalContext: CPNavigationAlert.DismissalContext) {  }
   public func mapTemplate(_ a: CPMapTemplate, didDismiss: CPNavigationAlert, dismissalContext: CPNavigationAlert.DismissalContext) {  }
 }
-public struct CPManeuverDisplayStyle: OptionSet {
+public struct CPManeuverDisplayStyle: OptionSet, Sendable {
   public let rawValue: Int
   public init(rawValue: Int) { self.rawValue = rawValue }
   public static let leadingSymbol = CPManeuverDisplayStyle(rawValue: 1 << 0)
@@ -212,7 +212,7 @@ public struct CPManeuverDisplayStyle: OptionSet {
   public static let instructionOnly = CPManeuverDisplayStyle(rawValue: 1 << 2)
   public static let symbolOnly = CPManeuverDisplayStyle(rawValue: 3)
 }
-extension CPMapTemplate { public struct PanDirection: OptionSet {
+extension CPMapTemplate { public struct PanDirection: OptionSet, Sendable {
   public let rawValue: Int
   public init(rawValue: Int) { self.rawValue = rawValue }
   public static let down = PanDirection(rawValue: 1 << 0)
@@ -538,7 +538,7 @@ extension CPListTemplateItem {
   open var isEnabled: Bool = true
   public convenience init(handler: ((CPMapButton) -> Void)? = nil) { self.init() }
 }
-@preconcurrency @MainActor open class CPMapPanel: NSObject {
+@preconcurrency @MainActor open class CPMapPanel: CPPanel {
   open weak var delegate: (any CPMapPanel.Delegate)? = nil
   open var title: String? = nil
   open var sections: [CPMapPanelSection] = []
@@ -558,7 +558,7 @@ extension CPMapPanel.Delegate {
   open var items: [CPMapPanelItem] = []
   public convenience init(title: String? = nil, items: [CPMapPanelItem]) { self.init(); self.title = title; self.items = items }
 }
-@preconcurrency @MainActor open class CPMapPanelItem: NSObject {
+@preconcurrency @MainActor open class CPMapPanelItem: CPPanelItem {
   public convenience init(trip: CPTrip, handler: ((CPMapPanelItem, () -> Void) -> Void)? = nil) { self.init() }
   public convenience init(travelEstimates: CPTravelEstimates, handler: ((CPMapPanelItem, () -> Void) -> Void)? = nil) { self.init() }
   public convenience init(routeChoice: CPRouteChoice, handler: ((CPMapPanelItem, () -> Void) -> Void)? = nil) { self.init() }
@@ -566,7 +566,7 @@ extension CPMapPanel.Delegate {
   public convenience init(chargingStationConnection: CPChargingStationConnection, handler: ((CPMapPanelItem, () -> Void) -> Void)? = nil) { self.init() }
   public convenience init(mapTemplateWaypoint: CPMapTemplateWaypoint, image: UIImage? = nil, handler: ((CPMapPanelItem, () -> Void) -> Void)? = nil) { self.init() }
 }
-@preconcurrency @MainActor open class CPMapPanelButtonConfiguration: NSObject {
+@preconcurrency @MainActor open class CPMapPanelButtonConfiguration: CPPanelButtonConfiguration {
   open var secondaryButton: CPButton? = nil
   open var travelEstimates: CPTravelEstimates? = nil
   public convenience init(primaryAction: CPTextButton, secondaryButton: CPButton? = nil, travelEstimates: CPTravelEstimates) { self.init(); self.secondaryButton = secondaryButton; self.travelEstimates = travelEstimates }

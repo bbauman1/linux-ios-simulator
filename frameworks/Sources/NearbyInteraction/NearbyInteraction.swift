@@ -23,7 +23,7 @@ extension NIAlgorithmConvergenceStatus { public struct Reason: @unchecked Sendab
   public static var insufficientSignalStrength: NIAlgorithmConvergenceStatus.Reason { var it = Reason(); it._which = "insufficientSignalStrength"; return it }
   init() {}
 } }
-open class NIDLTDOAConfiguration: NSObject, @unchecked Sendable {
+open class NIDLTDOAConfiguration: NIConfiguration, @unchecked Sendable {
   open var networkIdentifier: Int = 0
   open var discoveryMethod: NIDLTDOAConfiguration.DiscoveryMethod = .wifi
   public convenience init(networkIdentifier: Int) { self.init(); self.networkIdentifier = networkIdentifier }
@@ -64,7 +64,7 @@ public enum NIDLTDOAMeasurementType: Int, Sendable {
 open class NIAlgorithmConvergence: NSObject, @unchecked Sendable {
   open var status: NIAlgorithmConvergenceStatus = .unknown
 }
-open class NINearbyAccessoryConfiguration: NSObject, @unchecked Sendable {
+open class NINearbyAccessoryConfiguration: NIConfiguration, @unchecked Sendable {
   private var _accessoryDiscoveryToken: NIDiscoveryToken?; open var accessoryDiscoveryToken: NIDiscoveryToken { get { if let it = _accessoryDiscoveryToken { return it }; let it: NIDiscoveryToken = NIDiscoveryToken(); _accessoryDiscoveryToken = it; return it } set { _accessoryDiscoveryToken = newValue } }
   open var isCameraAssistanceEnabled: Bool = false
   public convenience init(data: Data) throws { self.init() }
@@ -89,7 +89,7 @@ extension NINearbyObject { public enum RemovalReason: Int, Sendable {
   case peerEnded
   case timeout
 } }
-open class NINearbyPeerConfiguration: NSObject, @unchecked Sendable {
+open class NINearbyPeerConfiguration: NIConfiguration, @unchecked Sendable {
   private var _peerDiscoveryToken: NIDiscoveryToken?; open var peerDiscoveryToken: NIDiscoveryToken { get { if let it = _peerDiscoveryToken { return it }; let it: NIDiscoveryToken = NIDiscoveryToken(); _peerDiscoveryToken = it; return it } set { _peerDiscoveryToken = newValue } }
   open var isCameraAssistanceEnabled: Bool = false
   open var isExtendedDistanceMeasurementEnabled: Bool = false

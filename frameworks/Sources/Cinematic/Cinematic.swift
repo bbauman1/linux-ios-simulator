@@ -79,7 +79,7 @@ open class CNAssetInfo: NSObject, @unchecked Sendable {
   public static func isCinematic(asset: AVAsset) async -> Bool { false }
   public static func resourceStatus(for a: Set<CNCinematicResourceVersion>) -> CNResourceStatus { .needsDownloading }
 }
-open class CNCompositionInfo: NSObject, @unchecked Sendable {
+open class CNCompositionInfo: CNAssetInfo, @unchecked Sendable {
   open func insertTimeRange(_ a: CMTimeRange, of: CNAssetInfo, at: CMTime) throws { throw _unavailable() }
 }
 open class CNRenderingSession: NSObject, @unchecked Sendable {
@@ -140,13 +140,13 @@ open class CNDetectionTrack: NSObject, @unchecked Sendable {
   open func detection(nearest: CMTime) -> CNDetection? { nil }
   open func detections(in a: CMTimeRange) -> [CNDetection] { [] }
 }
-open class CNFixedDetectionTrack: NSObject, @unchecked Sendable {
+open class CNFixedDetectionTrack: CNDetectionTrack, @unchecked Sendable {
   open var focusDisparity: Float = 0
   open var originalDetection: CNDetection? = nil
   public convenience init(focusDisparity: Float) { self.init(); self.focusDisparity = focusDisparity }
   public convenience init(originalDetection: CNDetection) { self.init(); self.originalDetection = originalDetection }
 }
-open class CNCustomDetectionTrack: NSObject, @unchecked Sendable {
+open class CNCustomDetectionTrack: CNDetectionTrack, @unchecked Sendable {
   open var allDetections: [CNDetection] = []
   public convenience init(detections: [CNDetection], smooth: Bool) { self.init() }
 }

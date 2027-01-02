@@ -223,7 +223,7 @@ open class NSIncrementalStoreNode: NSObject, @unchecked Sendable {
 open class NSCompositeAttributeDescription: NSAttributeDescription, @unchecked Sendable {
   open var elements: [NSAttributeDescription] = []
 }
-open class NSFetchRequestExpression: NSObject, @unchecked Sendable {
+open class NSFetchRequestExpression: NSExpression, @unchecked Sendable {
   open var isCountOnlyRequest: Bool = false
 }
 extension NSFetchedResultsController {

@@ -2,7 +2,7 @@
 import Foundation
 import UIKit
 
-open class PDFPage: NSObject {
+open class PDFPage: NSObject, NSCopying {
   open internal(set) weak var document: PDFDocument?
   private(set) var ref: CGPDFPage
   open var displaysAnnotations = true
@@ -31,6 +31,15 @@ open class PDFPage: NSObject {
   private static func alone(_ size: CGSize, _ image: CGImage?) -> CGPDFPage {
     guard let page = CGPDFDocument(_empty: ())?._addPage(size, image) else { fatalError("PDFKit needs libpdfium.so next to its own library") }
     return page
+  }
+  /// A page of no document, with the same content and its own annotations.
+  open func copy(with zone: NSZone? = nil) -> Any {
+    writeAnnotations()
+    let new = type(of: self).init()
+    if let to = CGPDFDocument(_empty: ()), let from = ref.document?._handle, let handle = to._handle, sim_pdf_import(handle, from, Int32(ref.pageNumber - 1), 0), let page = to.page(at: 1) { new.become(page) }
+    new.displaysAnnotations = displaysAnnotations
+    new.notes = notes?.map { let note = $0.copy() as! PDFAnnotation; note.page = new; return note }
+    return new
   }
   func become(_ ref: CGPDFPage) { self.ref = ref }
   open var pageRef: CGPDFPage? { ref }

@@ -35,7 +35,7 @@ extension AUCustomViewPersistentData {
 }
 open class CABTLEMIDIWindowController: NSObject, @unchecked Sendable {
 }
-@preconcurrency @MainActor open class CABTMIDICentralViewController: UIViewController {
+@preconcurrency @MainActor open class CABTMIDICentralViewController: UITableViewController {
 }
 @preconcurrency @MainActor open class CABTMIDILocalPeripheralViewController: UIViewController {
 }
@@ -62,13 +62,10 @@ open class CANetworkBrowserWindowController: NSObject, @unchecked Sendable {
   open var rewindButtonColor: UIColor = .clear
   open func setOutputAudioUnit(_ a: AudioUnit) {  }
 }
-open class AUGenericViewInternal: NSObject, @unchecked Sendable {
+@preconcurrency @MainActor open class AUGenericViewInternal: UIView {
   open var owningController: UIViewController? = nil
   open var showSingleClumpIndex: Int? = nil
-  public convenience init(frame: CGRect) { self.init() }
-  open func removeFromSuperview() {  }
   open func removeScheduledUpdatesTimer() {  }
-  open func traitCollectionDidChange(_ a: UITraitCollection?) {  }
 }
 // typealias AUGenericViewInternalBase
 open class AUAppleCustomViewLoader: NSObject, @unchecked Sendable {

@@ -55,7 +55,7 @@ extension Schema {
   public func save(to: URL) throws { throw _unavailable() }
   public static func load(from: URL) throws -> Schema { throw _unavailable() }
 }
-extension Schema { open class CompositeAttribute: NSObject, @unchecked Sendable {
+extension Schema { open class CompositeAttribute: Schema.Attribute, @unchecked Sendable {
   open var properties: [Schema.Attribute] = []
   public convenience init(name: String, originalName: String? = nil, options: [Schema.Attribute.Option], valueType: any Any.Type, defaultValue: Any? = nil, hashModifier: String? = nil) { self.init() }
 } }

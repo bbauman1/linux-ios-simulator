@@ -308,9 +308,9 @@ extension NEHotspotAuthenticationProvider {
   public func stop(reason: NEProviderStopReason) async {  }
   public func handleCommand(_ a: NEHotspotHelperCommand) async -> NEHotspotHelperResponse { NEHotspotHelperResponse() }
 }
-open class NEHotspotEvaluationProviderConfiguration: NSObject, @unchecked Sendable {
+open class NEHotspotEvaluationProviderConfiguration: NEAppExtensionConfiguration, @unchecked Sendable {
 }
-open class NEHotspotAuthenticationProviderConfiguration: NSObject, @unchecked Sendable {
+open class NEHotspotAuthenticationProviderConfiguration: NEAppExtensionConfiguration, @unchecked Sendable {
 }
 extension NEVPNError { public enum Code: Int, Sendable {
   /// `catch NEVPNError.name`
@@ -1089,7 +1089,7 @@ extension NEURLFilterPrefilter { public enum PrefilterData: Sendable {
   case smallFilter(Data)
   case temporaryFilepath(URL)
 } }
-open class NEURLFilterControlProviderConfiguration: NSObject, @unchecked Sendable {
+open class NEURLFilterControlProviderConfiguration: NEAppExtensionConfiguration, @unchecked Sendable {
 }
 open class NEURLFilter: NSObject, @unchecked Sendable {
   public static func verdict(for a: URL) async -> NEURLFilter.Verdict { .unknown }

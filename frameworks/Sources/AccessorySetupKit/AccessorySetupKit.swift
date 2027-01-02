@@ -136,7 +136,7 @@ open class ASPropertyCompareString: NSObject, @unchecked Sendable {
   private var _compareOptions: NSString.CompareOptions?; open var compareOptions: NSString.CompareOptions { get { _compareOptions ?? [] } set { _compareOptions = newValue } }
   public convenience init(string: String, compareOptions: NSString.CompareOptions) { self.init(); self.string = string; self.compareOptions = compareOptions }
 }
-open class ASDiscoveredAccessory: NSObject, @unchecked Sendable {
+open class ASDiscoveredAccessory: ASAccessory, @unchecked Sendable {
   open var bluetoothAdvertisementData: [AnyHashable : Any]? = nil
   open var bluetoothRSSI: Int? = nil
 }
