@@ -29,6 +29,13 @@ g = guess(Data([0xff, 0xff]), [.suggestedEncodingsKey: [String.Encoding.utf8.raw
 same(String(cString: class_getName(NSObject.self)), "NSObject", "ObjectiveC.runtime")
 same(NSStringFromSelector(#selector(NSObject.description)) + NSDate.description(), "descriptionNSDate", "a class describes itself")
 same(URLProtectionSpace(host: "h", port: 1, protocol: nil, realm: nil, authenticationMethod: nil).protocol == nil, true, "a space without a protocol")
+// A class that adds the method it inherits gets one of its own. Changing that leaves its parent alone. This is how most swizzling libraries work.
+class Upper: NSObject { @objc dynamic func n() -> Int { 1 } }
+class Lower: Upper {}
+let method = class_getInstanceMethod(Lower.self, #selector(Upper.n))!
+_ = [Upper().n(), Lower().n()]; same(class_addMethod(Lower.self, #selector(Upper.n), method_getImplementation(method), method_getTypeEncoding(method)), true, "a method of its own")
+method_setImplementation(class_getInstanceMethod(Lower.self, #selector(Upper.n))!, imp_implementationWithBlock({ _ in 11 } as @convention(block) (AnyObject) -> Int))
+same([Upper().n(), Lower().n()], [1, 11], "the parent keeps its own")
 // Sizes of files and memory, as stock Swift writes them
 func sizes(_ style: ByteCountFormatter.CountStyle, _ all: [Int64]) -> [String] { all.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: style) } }
 same(sizes(.file, [0, 1, 999, 1500, 2500, 999_999, 2_500_000, 3_440_000, 1_234_567_890, -2_500_000]), ["Zero KB", "1 byte", "999 bytes", "2 KB", "2 KB", "1,000 KB", "2.5 MB", "3.4 MB", "1.23 GB", "-2.5 MB"], "sizes of files")
