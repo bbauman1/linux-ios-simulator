@@ -1302,7 +1302,99 @@ struct GlassCache::Data {
     std::vector<float> far_knots;   // the same of its very wide part, for large glass
     std::vector<float> wide_knots;  // the wide blur at every eighth column of the glass: for each of its rows, `knots` reds, greens and blues
     int knots = 0;
+    // Where only a little behind the glass changes, only what reads it is worked out again, in tiles of kRun x kTile pixels of `out`.
+    struct Tiles {
+        bool valid = false;  // `out` is what these numbers say
+        bool placed = false;  // `sharp` and `blurred` are those of the map and the source
+        int top = 0, w = 0, h = 0;  // the first row, on the screen
+        std::vector<Print> cells;  // of the backdrop, kRun x kCellRows pixels each. Empty after a picture that didn't compare
+        std::vector<uint8_t> changed, moved, stale;
+        std::vector<SkIRect> sharp, blurred;  // the cells of the backdrop, and of the wide blur, that a tile reads
+        std::vector<float> used, used_far;  // the wide blur that `out` was made with
+        std::vector<std::pair<double, size_t>> light;
+    } tiles;
 };
+constexpr int kTile = 16, kCellRows = 24;  // both go into kBand, so that no two threads work on one
+static_assert(kBand % kTile == 0 && kBand % kCellRows == 0);
+// Compares the backdrop with the last one, cell by cell. Returns how many cells have changed.
+static int compare_cells(GlassCache::Data::Tiles &t, const View &back) {
+    const int w = (back.w + kRun - 1) / kRun, h = (back.h + kCellRows - 1) / kCellRows;
+    std::vector<Print> now((size_t)(w * h));
+    in_bands(back.h, back.w, [&](int first, int last) {
+        for (int y = first; y < last; y++) for (int x = 0; x < w; x++) fingerprint(back.row(y) + x * kRun, std::min(kRun, back.w - x * kRun), now[(size_t)(y / kCellRows * w + x)]);
+    });
+    int n = 0;
+    const bool known = t.cells.size() == now.size();
+    t.changed.assign(now.size(), 1);
+    for (size_t i = 0; i < now.size(); i++) n += t.changed[i] = !known || !(t.cells[i] == now[i]);
+    t.cells = std::move(now);
+    return n;
+}
+// Which cells each tile reads. `reach`: how much further the fine blur looks.
+static void place_tiles(GlassCache::Data &d, int reach, bool frosted) {
+    auto &t = d.tiles;
+    const Map &m = d.map;
+    const int runs = m.box.width() / kRun, ox = m.box.fLeft - d.source.fLeft, oy = m.box.fTop - d.source.fTop, cell = d.wide.cell;
+    struct Span { int16_t x0 = 0, x1 = 0, y0 = 0, y1 = 0; void join(const Span &o) { x0 = std::min(x0, o.x0), x1 = std::max(x1, o.x1), y0 = std::min(y0, o.y0), y1 = std::max(y1, o.y1); } };
+    std::vector<Span> spans(m.sx.size() / kRun);
+    for (size_t i = 0; i < spans.size() && !frosted; i++) {
+        Span s;
+        const int16_t *x = &m.sx[i * kRun], *y = &m.sy[i * kRun];
+        for (int j = 0; j < kRun; j++) s.x0 = std::min(s.x0, x[j]), s.x1 = std::max(s.x1, x[j]), s.y0 = std::min(s.y0, y[j]), s.y1 = std::max(s.y1, y[j]);
+        spans[i] = s;
+    }
+    const auto cells = [](float x0, float y0, float x1, float y1, int w, int h) {
+        return SkIRect::MakeLTRB(std::clamp((int)std::floor(x0), 0, w - 1), std::clamp((int)std::floor(y0), 0, h - 1), std::clamp((int)std::floor(x1), 0, w - 1) + 1, std::clamp((int)std::floor(y1), 0, h - 1) + 1);
+    };
+    const int cw = (d.source.width() + kRun - 1) / kRun, ch = (d.source.height() + kCellRows - 1) / kCellRows;
+    t.sharp.resize((size_t)(t.w * t.h)), t.blurred.resize(t.sharp.size());
+    for (int j = 0; j < t.h; j++) {
+        const int from = std::max(t.top + j * kTile, m.box.fTop) - m.box.fTop, to = std::min(t.top + (j + 1) * kTile, m.box.fBottom) - m.box.fTop;
+        for (int i = 0; i < t.w; i++) {
+            Span s;
+            for (int y = from; y < to; y++) s.join(spans[(size_t)(m.line[(size_t)y] * runs + i)]);
+            const float x0 = (float)(i * kRun + ox) + (float)s.x0 / 64, x1 = (float)((i + 1) * kRun + ox) + (float)s.x1 / 64, y0 = (float)(from + oy) + (float)s.y0 / 64, y1 = (float)(to + oy) + (float)s.y1 / 64;
+            auto &at = t.sharp[(size_t)(j * t.w + i)];
+            at = frosted ? SkIRect::MakeEmpty() : cells((x0 - (float)reach) / kRun, (y0 - (float)reach) / kCellRows, (x1 + (float)reach) / kRun, (y1 + (float)reach) / kCellRows, cw, ch);
+            const float per = 1 / (float)cell;
+            t.blurred[(size_t)(j * t.w + i)] = cells(x0 * per - 0.5f, y0 * per - 0.5f, (x1 + kKnot + 1) * per + 0.5f, (y1 + 1) * per + 0.5f, d.wide.w, d.wide.h);
+        }
+    }
+    t.placed = true;
+}
+// Finds the tiles to draw again. What the wide blur changes by less than a quarter of a step isn't seen; it adds up until it is.
+static void find_stale(GlassCache::Data &d, bool clear) {
+    auto &t = d.tiles;
+    const Wide &wide = d.wide;
+    const int cw = (d.source.width() + kRun - 1) / kRun;
+    const bool knows = t.valid && !clear && t.used.size() == wide.v.size() && t.used_far.size() == wide.far.size();
+    if (!knows && !clear) t.valid = false, t.used = wide.v, t.used_far = wide.far;
+    t.stale.assign((size_t)(t.w * t.h), !t.valid);
+    if (!t.valid) return;
+    if (!clear) {
+        t.moved.assign((size_t)(wide.w * wide.h), 0);
+        for (int y = 0; y < wide.h; y++) for (int x = 0; x < wide.w; x++) {
+            float most = 0;
+            for (int c = 0; c < 3; c++) {
+                const size_t at = (size_t)((y * 3 + c) * wide.w + x);
+                most = std::max(most, std::fabs(wide.v[at] - t.used[at]));
+                if (!wide.far.empty()) most = std::max(most, std::fabs(wide.far[at] - t.used_far[at]));
+            }
+            if (most < 0.25f / 255) continue;
+            t.moved[(size_t)(y * wide.w + x)] = 1;
+            for (int c = 0; c < 3; c++) {
+                const size_t at = (size_t)((y * 3 + c) * wide.w + x);
+                t.used[at] = wide.v[at];
+                if (!wide.far.empty()) t.used_far[at] = wide.far[at];
+            }
+        }
+    }
+    const auto any = [](const std::vector<uint8_t> &of, int w, const SkIRect &r) {
+        for (int y = r.fTop; y < r.fBottom; y++) for (int x = r.fLeft; x < r.fRight; x++) if (of[(size_t)(y * w + x)]) return true;
+        return false;
+    };
+    for (size_t i = 0; i < t.stale.size(); i++) t.stale[i] = any(t.changed, cw, t.sharp[i]) || (!clear && any(t.moved, wide.w, t.blurred[i]));
+}
 // Finds out where a lens has contents, so that the rest of its rim takes one read instead of three.
 constexpr int kCell = 32;
 static void find_contents(const Bits &with, const Bits &without, int reach, std::vector<uint8_t> &near, int &w) {
@@ -1372,7 +1464,20 @@ static Shade prepare_frame(GlassCache::Data &d, const View &back) {
         }
     } else {
         // The lens only reads inwards.
-        if (style.kind != SR_GLASS_FROSTED) soften(back, d.map.box.makeOffset(-d.source.fLeft, -d.source.fTop).makeOutset(2, 2), d.soft);
+        if (style.kind != SR_GLASS_FROSTED) {
+            const SkIRect all = d.map.box.makeOffset(-d.source.fLeft, -d.source.fTop).makeOutset(2, 2);
+            if (!d.tiles.valid) soften(back, all, d.soft);
+            else {  // the rest of it is still there
+                const int w = (back.w + kRun - 1) / kRun, h = (back.h + kCellRows - 1) / kCellRows;
+                for (int y = 0; y < h; y++) {
+                    const uint8_t *row = &d.tiles.changed[(size_t)(y * w)], *end = row + w, *from = std::find(row, end, 1);
+                    if (from == end) continue;
+                    while (!end[-1]) end--;
+                    SkIRect r = SkIRect::MakeLTRB((int)(from - row) * kRun, y * kCellRows, (int)(end - row) * kRun, (y + 1) * kCellRows).makeOutset(1, 1);
+                    if (r.intersect(all)) soften(back, r, d.soft);
+                }
+            }
+        }
         widen(back, style.scale, big, style.kind == SR_GLASS_FROSTED ? kFarFrosted : kFar, d.wide);
         // Where the knots fall between the cells.
         const int w = d.map.box.width(), n = w / kKnot + 1, next = d.wide.w > 1;
@@ -1480,14 +1585,15 @@ static bool nothing(const uint8_t *v) {
     for (uint64_t x : eight) any |= x;
     return !any;
 }
-static void render_row(const GlassCache::Data &d, Lines &l, const Shade &f, int y, int x0, int x1, uint32_t *out, double *light, size_t *lit) {
+// `again`: another part of the row that `l` was filled for.
+static void render_row(const GlassCache::Data &d, Lines &l, const Shade &f, int y, int x0, int x1, uint32_t *out, double *light, size_t *lit, bool again = false) {
     const Map &m = d.map;
     const Map::Row &r = m.rows[(size_t)y];
     const Bits &sharp = f.clear ? d.half : d.soft;
     const Wide &wide = d.wide;
     const int ox = m.box.fLeft - d.source.fLeft, oy = m.box.fTop - d.source.fTop;
     const size_t row = (size_t)m.line[(size_t)y] * (size_t)m.box.width();
-    if (!f.clear) {
+    if (!f.clear && !again) {
         const int n = d.knots;
         l.wide_knots.resize((size_t)n * 3);
         l.knots.resize((size_t)n * kPlanes);
@@ -1632,11 +1738,13 @@ bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &given, const Gl
         d.map.box.offset((int)mx, (int)my);
         d.map.shadow_box.offset((int)mx, (int)my);
         for (auto &s : d.shapes) s.rect.offset(mx, my);
+        if (mx || my) d.tiles.placed = d.tiles.valid = false;
         d.style = style;
     } else {
         d.shapes = shapes;
         d.style = style;
         d.sight = sight, d.partly = partly;
+        d.tiles.placed = false;
         build_map(d.map, shapes, style, sight);
     }
     d.alpha = alpha;
@@ -1672,9 +1780,11 @@ bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &given, const Gl
         return true;
     }
 
-    SkIRect part = m.box;
+    SkIRect part = m.box, area = m.box;  // the glass and that with its shadow, as far as they are in sight
+    if (!m.shade.empty()) area.join(m.shadow_box);
+    if (!area.intersect(clip)) area.setEmpty();
     Shade f{};
-    bool still = false, keep = false;
+    bool still = false, keep = false, tiled = false;
     if (part.intersect(clip)) {
         // What the glass can read: itself, and for regular glass the reach of the wide blur.
         const bool lens = style.kind == SR_GLASS_LENS;
@@ -1682,32 +1792,49 @@ bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &given, const Gl
         const SkIRect source = source_for(margin, cell);
         if (source.isEmpty()) return true;
         if (lens) d.below = take_below(picture, source);
-        if (d.source != source || d.drawn != part) fresh = true;
+        if (d.source != source || d.drawn != part) fresh = true, d.tiles.placed = false;
         d.source = source;
         d.drawn = part;
         const View back{(const uint32_t *)(pixels + (size_t)(source.fTop - origin.y()) * stride) + (source.fLeft - origin.x()), source.width(), source.height(), stride / 4};
-        Print print;
-        std::vector<Print> prints((size_t)bands(back.h));
         // While the glass itself changes, nothing is kept, so there is nothing to compare either.
-        if (!fresh) in_bands(back.h, back.w, [&](int first, int last) { for (int y = first; y < last; y++) fingerprint(back.row(y), back.w, prints[(size_t)(first / kBand)]); });
-        for (auto &p : prints) fingerprint(p.h, 16, print);
+        auto &t = d.tiles;
+        Print print;
+        if (fresh) t.cells.clear();
+        const bool first = t.cells.empty();
+        const int changed = fresh ? 1 : compare_cells(t, back);
         if (!fresh) fingerprint(d.below.px.data(), (int)d.below.px.size(), print);
         // Over a moving backdrop, colour each row just before it is used. Once the backdrop stands still, keep the result.
-        still = !fresh && print == d.print;
+        still = !fresh && !changed && print == d.print;
         keep = still && !d.kept;
+        // Where most of it stands still, keep the result too and draw over it where something has changed.
+        const int top = area.fTop;
+        if (t.top != top) t.placed = t.valid = false;
+        tiled = keep || (!still && !fresh && !first && !lens && !g_exact_pictures && (size_t)changed * 2 < t.cells.size());
+        if (!still && !tiled) t.valid = false;
+        if (keep) t.valid = false;  // all of it once more, exactly
         if (!still || keep) f = prepare_frame(d, back);
+        if (tiled) {
+            t.top = top;
+            t.w = m.box.width() / kRun, t.h = (area.height() + kTile - 1) / kTile;
+            d.out.size(m.box.width(), m.box.height());
+            if (lens) tiled = false;
+            else {
+                if (!t.placed) t.valid = false, place_tiles(d, f.clear ? margin + 2 : 3, f.frosted);
+                find_stale(d, f.clear);
+                if (!t.valid) t.light.assign(t.stale.size(), {});
+                for (size_t i = 0; i < t.stale.size(); i++) if (t.stale[i]) t.light[i] = {};
+                t.valid = true;
+            }
+        }
         d.kept = still;
         d.print = print;
-        if (keep) d.out.size(m.box.width(), m.box.height());
     } else {
         part.setEmpty();  // only the shadow is in sight, and intersect() has left `part` as it was
     }
 
     // Write straight to the pixels when the clip is a rectangle; otherwise let Skia clip a picture of the result.
     SkBitmap aside;
-    SkIRect area = m.box;
-    if (!m.shade.empty()) area.join(m.shadow_box);
-    if (!area.intersect(clip)) return true;
+    if (area.isEmpty()) return true;
     const bool direct = !soft && (canvas->isClipRect() || clip_leaves(canvas, area));
     if (!direct) {
         aside.allocPixels(SkImageInfo::Make(area.width(), area.height(), kRGBA_8888_SkColorType, kPremul_SkAlphaType, info.refColorSpace()));
@@ -1739,16 +1866,27 @@ bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &given, const Gl
             const int gy = y - m.box.fTop, left = m.box.fLeft;
             const Map::Row &r = m.rows[(size_t)gy];
             const int a = std::max(r.first, part.fLeft - left), b = std::min(r.last, part.fRight - left);
-            uint32_t *glass_row = still ? d.out.row(gy) : lines.out.data();
-            if (a < b && (!still || keep)) {
+            uint32_t *glass_row = still || tiled ? d.out.row(gy) : lines.out.data();
+            const auto darken_part = [&](int a, int b) {
+                if (m.inner.empty() || style.tint.fA > 0.5f) return;  // tinted glass has the same light all over
+                const Map::Row &n = m.inner_rows[(size_t)gy];
+                const uint8_t *by = &m.inner[(size_t)m.inner_line[(size_t)gy] * (size_t)m.box.width()];
+                if (const int to = std::min(b, n.solid_first); a < to) darken(glass_row + a, by + a, to - a);
+                if (const int from = std::max(a, n.solid_last); from < b) darken(glass_row + from, by + from, b - from);
+            };
+            if (a < b && tiled) {
+                const size_t tiles = (size_t)((y - area.fTop) / kTile * d.tiles.w);
+                bool again = false;
+                for (int run = a / kRun; run * kRun < b; run++) if (d.tiles.stale[tiles + (size_t)run]) {
+                    const int from = std::max(a, run * kRun), to = std::min(b, (run + 1) * kRun);
+                    auto &[light, lit] = d.tiles.light[tiles + (size_t)run];
+                    render_row(d, lines, f, gy, from, to, glass_row, &light, &lit, std::exchange(again, true));
+                    darken_part(from, to);
+                }
+            } else if (a < b && (!still || keep)) {
                 if (style.kind == SR_GLASS_LENS) render_lens_row(d, gy, a, b, glass_row);
                 else render_row(d, lines, f, gy, a, b, glass_row, &light, &lit);
-                if (!m.inner.empty() && style.tint.fA <= 0.5f) {  // tinted glass has the same light all over
-                    const Map::Row &n = m.inner_rows[(size_t)gy];
-                    const uint8_t *by = &m.inner[(size_t)m.inner_line[(size_t)gy] * (size_t)m.box.width()];
-                    if (const int to = std::min(b, n.solid_first); a < to) darken(glass_row + a, by + a, to - a);
-                    if (const int from = std::max(a, n.solid_last); from < b) darken(glass_row + from, by + from, b - from);
-                }
+                darken_part(a, b);
             }
             auto over = [&](int from, int to, bool solid) {
                 from = std::max(from, a);
@@ -1769,6 +1907,7 @@ bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &given, const Gl
     double light = 0;
     size_t lit = 0;
     for (auto &l : lights) light += l.first, lit += l.second;
+    if (tiled) for (auto &l : d.tiles.light) light += l.first, lit += l.second;
     if (lit) cache.luminance = (float)(light / (double)lit);
     if (!direct) {
         aside.setImmutable();
