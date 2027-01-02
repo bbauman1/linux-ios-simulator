@@ -18,6 +18,38 @@ final class Mover: NSObject, SCNSceneRendererDelegate {
 }
 
 @main struct SceneKitBufferTests {
+  /// Two shader files of one library that each have a struct of the same name, with other fields.
+  static func layouts(_ device: any MTLDevice) {
+    let environment = ProcessInfo.processInfo.environment, files = URL(fileURLWithPath: environment["TAPSIM_METALC"] ?? "").deletingLastPathComponent().appendingPathComponent("../tests/two_layouts").standardizedFileURL
+    let made = (environment["work"] ?? "/tmp") + "/two-layouts.metallib"
+    let run = Process(); run.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+    run.arguments = ["python3", "-I", environment["TAPSIM_METALC"] ?? "", files.appendingPathComponent("near.metal").path, files.appendingPathComponent("far.metal").path, "-o", made]
+    var tools = environment; tools["CLANGXX"] = (environment["TAPSIM_CLANG"] ?? "clang") + "++"; run.environment = tools
+    guard (try? run.run()) != nil else { return check(false, "metalc runs") }; run.waitUntilExit()
+    guard let library = try? device.makeLibrary(URL: URL(fileURLWithPath: made)) else { return check(false, "two files with a struct of the same name make a library") }
+    for (name, offset) in [("nearTint", 64), ("farTint", 0)] {
+      var told: MTLComputePipelineReflection?; let way = try! device.makeComputePipelineState(function: library.makeFunction(name: name)!, options: [.argumentInfo, .bufferTypeInfo], reflection: &told), from = device.makeBuffer(length: 512)!, to = device.makeBuffer(length: 16)!
+      from.contents().storeBytes(of: SIMD4<Float>(1, 2, 3, 4), toByteOffset: offset, as: SIMD4<Float>.self)
+      let work = device.makeCommandQueue()!.makeCommandBuffer()!, e = work.makeComputeCommandEncoder()!
+      e.setComputePipelineState(way); e.setBuffer(from, offset: 0, index: 0); e.setBuffer(to, offset: 0, index: 1)
+      e.dispatchThreads(MTLSize(width: 1, height: 1, depth: 1), threadsPerThreadgroup: MTLSize(width: 1, height: 1, depth: 1)); e.endEncoding(); work.commit(); work.waitUntilCompleted()
+      same(to.contents().load(as: SIMD4<Float>.self), SIMD4(1, 2, 3, 4), "\(name) reads its own file's struct")
+      same(told?.arguments.first { $0.name == "node" }?.bufferStructType?.memberByName("tint")?.offset, offset, "\(name)'s struct is described as in its own file")
+    }
+  }
+
+  /// Animations that begin later, by a length or by the clock's time.
+  static func delays() {
+    func seen(_ begin: Double, after wait: Double, _ change: (CABasicAnimation) -> any SCNAnimationProtocol = { $0 }) -> Float {
+      let a = CABasicAnimation(keyPath: "position.x"); (a.fromValue, a.toValue, a.duration, a.beginTime, a.fillMode, a.isRemovedOnCompletion) = (5, 5, 0.1, begin, .forwards, false)
+      let n = SCNNode(); n.addAnimation(change(a), forKey: "a"); Thread.sleep(forTimeInterval: wait); return n.presentation.position.x
+    }
+    same(seen(CACurrentMediaTime() + 0.2, after: 0.02), 0, "by the clock, before"); same(seen(CACurrentMediaTime() + 0.2, after: 0.25), 5, "by the clock, then")
+    same(seen(0.2, after: 0.02), 0, "by a length, before"); same(seen(0.2, after: 0.25), 5, "by a length, then")
+    same(seen(0, after: 0.02) { let s = SCNAnimation(caAnimation: $0); s.startDelay = 0.2; return s }, 0, "startDelay, before")
+    same(seen(CACurrentMediaTime() + 0.2, after: 0.35) { SCNAnimation(caAnimation: $0) }, 5, "SceneKit's animation from one by the clock, then")
+  }
+
   @MainActor static func main() {
     let device = MTLCreateSystemDefaultDevice()!
     func look(_ g: SCNGeometry, _ delegate: (any SCNSceneRendererDelegate)? = nil) -> (Int, Int) -> [Int] {
@@ -62,6 +94,7 @@ final class Mover: NSObject, SCNSceneRendererDelegate {
     check(at(48, 16)[3] == 255 && at(16, 48)[3] == 255, "a polygon with four corners")
     programs(device); cameras()
     techniques(device)
+    layouts(device); delays()
     finish("SceneKitBufferTests")
   }
 }

@@ -190,12 +190,29 @@ public protocol SCNAnimationProtocol: NSObjectProtocol {}
 extension CAAnimation: SCNAnimationProtocol {}
 open class SCNAnimation: NSObject, SCNAnimationProtocol {
   let source: CAAnimation
-  public init(caAnimation: CAAnimation) { source = caAnimation; super.init(); (duration, repeatCount, autoreverses, isRemovedOnCompletion, timingFunction) = (source.duration, CGFloat(source.repeatCount), source.autoreverses, source.isRemovedOnCompletion, nil) }
+  public init(caAnimation: CAAnimation) { source = caAnimation; super.init(); (duration, repeatCount, autoreverses, isRemovedOnCompletion, timingFunction) = (source.duration, CGFloat(source.repeatCount), source.autoreverses, source.isRemovedOnCompletion, nil)
+    (startDelay, timeOffset, fillsForward, fillsBackward, keyPath) = (source.delay(at: CACurrentMediaTime()), source.timeOffset, [.forwards, .both].contains(source.fillMode), [.backwards, .both].contains(source.fillMode), (source as? CAPropertyAnimation)?.keyPath)
+  }
+  /// The animation with what was set here
+  var made: CAAnimation {
+    let a = source.copy() as! CAAnimation; (a.delegate, a.duration, a.repeatCount, a.autoreverses, a.isRemovedOnCompletion) = (source.delegate, duration, Float(repeatCount), autoreverses, isRemovedOnCompletion)
+    (a.beginTime, a.timeOffset, a.fillMode) = (startDelay, timeOffset, fillsForward ? (fillsBackward ? .both : .forwards) : fillsBackward ? .backwards : .removed)
+    if let f = timingFunction as? CAMediaTimingFunction { a.timingFunction = f }
+    if let p = a as? CAPropertyAnimation { p.keyPath = keyPath }
+    return a
+  }
   open var duration = 0.25, keyPath: String?, timingFunction: Any?, blendInDuration = 0.0, blendOutDuration = 0.0, isRemovedOnCompletion = true, isAppliedOnCompletion = false
   open var repeatCount: CGFloat = 0, autoreverses = false, startDelay = 0.0, timeOffset = 0.0, fillsForward = false, fillsBackward = false, usesSceneTimeBase = false, isAdditive = false, isCumulative = false
 }
 
+extension CAAnimation {
+  /// How long it waits. Apps give a length, or a time of the clock as for a layer: whichever `beginTime` is nearer to.
+  func delay(at now: Double) -> Double { abs(beginTime - now) < beginTime ? max(0, beginTime - now) : max(0, beginTime) }
+}
+
 struct Playing {
+  /// From when its own `beginTime` counts, if it is added now
+  static func begin(_ a: CAAnimation) -> Double { let now = CACurrentMediaTime(); return now + a.delay(at: now) - max(0, a.beginTime) }
   let animation: CAAnimation, start: Double, key: String
   var over = false
   /// Where it is between its start and its end, or nil after its end.

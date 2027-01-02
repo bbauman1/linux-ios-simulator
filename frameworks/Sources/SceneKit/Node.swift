@@ -291,10 +291,10 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   }
 
   open func addAnimation(_ animation: SCNAnimationProtocol, forKey key: String?) {
-    guard let a = animation as? CAAnimation ?? (animation as? SCNAnimation)?.source else { return }
+    guard let a = animation as? CAAnimation ?? (animation as? SCNAnimation)?.made else { return }
     if let path = (a as? CAPropertyAnimation)?.keyPath, let (thing, rest) = owner(of: path) { let inner = a.copy() as! CAPropertyAnimation; inner.keyPath = rest; inner.delegate = a.delegate; return thing.addAnimation(inner, forKey: key) }
     let key = key ?? UUID().uuidString; playing.removeAll { $0.key == key }
-    playing.append(Playing(animation: a, start: CACurrentMediaTime(), key: key)); Changes.note()
+    playing.append(Playing(animation: a, start: Playing.begin(a), key: key)); Changes.note()
     a.delegate?.animationDidStart?(a)
   }
   open func removeAnimation(forKey key: String) { playing.removeAll { $0.key == key }; Changes.note() }
@@ -305,8 +305,8 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   open func animationPlayer(forKey key: String) -> SCNAnimationPlayer? { players[key] ?? playing.first { $0.key == key }.map { let p = SCNAnimationPlayer(animation: SCNAnimation(caAnimation: $0.animation)); (p.node, p.key) = (self, key); p.began(at: $0.start); players[key] = p; return p } }
   func removeRunning(_ key: String) { playing.removeAll { $0.key == key }; Changes.note() }
   func run(_ player: SCNAnimationPlayer, from: Double) {
-    let a = player.animation.source.copy() as! CAAnimation, s = player.animation; a.duration = s.duration; a.repeatCount = Float(s.repeatCount); a.autoreverses = s.autoreverses; a.isRemovedOnCompletion = s.isRemovedOnCompletion; a.speed = Float(player.speed)
-    a.timeOffset += from; playing.removeAll { $0.key == player.key }; playing.append(Playing(animation: a, start: CACurrentMediaTime(), key: player.key)); Changes.note()
+    let a = player.animation.made; a.speed = Float(player.speed)
+    a.timeOffset += from; playing.removeAll { $0.key == player.key }; playing.append(Playing(animation: a, start: Playing.begin(a), key: player.key)); Changes.note()
   }
   /// Stays where it is.
   func halt(_ key: String, at reached: Double) {

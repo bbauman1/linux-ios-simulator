@@ -2659,6 +2659,19 @@ class Kept:
                     pass
 
 
+def differing_structs(files):
+    """The names of structs that a library's files define in different ways, also where only a struct inside differs."""
+    def whole(structs, name, seen=()):
+        fields = structs[name]
+        return repr(fields) + "".join(whole(structs, w, (*seen, name)) for kind, *_ in fields for w in kind.split() if w in structs and w != name and w not in seen)
+    first, differing = {}, set()
+    for structs in files:
+        for name in structs:
+            if first.setdefault(name, text := whole(structs, name)) != text:
+                differing.add(name)
+    return differing
+
+
 def compile_file(path, args, texts, plains):
     whole, scoped = opened(texts[path])
     library = Library()
@@ -2711,8 +2724,14 @@ def main():
         objects, eights = [], []
         texts = {path: preprocess(path, args) for path in args.files}
         plains = functools.lru_cache(None)(lambda path: only_plain(opened(texts[path])[0])[0])
+        made = [compile_file(path, args, texts, plains) for path in args.files]
+        differing = differing_structs([library.structs for library, _, _ in made])
         for n, path in enumerate(args.files):
-            library, body, wide = compile_file(path, args, texts, plains)
+            library, body, wide = made[n]
+            # The linker keeps one version of a template, so two files' structs may not share a name unless they are the same.
+            # The names that apps see are written as texts, which this leaves alone.
+            head, rest = body.split("\n", 1)
+            body = head + "\n" + "".join(f"#define {name} TM_FILE({name}_own)\n" for name in sorted(differing & set(library.structs))) + rest
             # Each file keeps its own names. The last file asks all of them.
             body = body.replace("tapsim_metal_functions(uint32_t version", f"tapsim_metal_functions_{n}(uint32_t version").replace('__attribute__((visibility("default"))) const TMFunction', "const TMFunction")
             source = os.path.join(folder, f"{n}.cpp")

@@ -32,7 +32,7 @@ public final class _SCNMoves {
   }
   func add(_ a: CAAnimation, _ key: String?) {
     let key = key ?? UUID().uuidString; all.removeAll { $0.key == key }
-    all.append(Move(key: key, playing: Playing(animation: a, start: CACurrentMediaTime(), key: key), held: nil)); Changes.note(); a.delegate?.animationDidStart?(a)
+    all.append(Move(key: key, playing: Playing(animation: a, start: Playing.begin(a), key: key), held: nil)); Changes.note(); a.delegate?.animationDidStart?(a)
   }
   func remove(_ key: String?) { all.removeAll { key == nil || $0.key == key }; Changes.note() }
   var keys: [String] { all.map(\.key) }
@@ -54,7 +54,7 @@ public protocol _SCNAnimated: SCNAnimatable { var _moves: _SCNMoves { get } }
 extension _SCNAnimated {
   /// The part that a path leads to, such as "diffuse.contents" of a material
   public func addAnimation(_ animation: SCNAnimationProtocol, forKey key: String?) {
-    guard let a = animation as? CAAnimation ?? (animation as? SCNAnimation)?.source else { return }
+    guard let a = animation as? CAAnimation ?? (animation as? SCNAnimation)?.made else { return }
     if let m = self as? SCNMaterial, let path = (a as? CAPropertyAnimation)?.keyPath, let dot = path.firstIndex(of: "."), let part = m.part(path[..<dot]) {
       let inner = a.copy() as! CAPropertyAnimation; inner.keyPath = String(path[path.index(after: dot)...]); inner.delegate = a.delegate; return part._moves.add(inner, key)
     }
