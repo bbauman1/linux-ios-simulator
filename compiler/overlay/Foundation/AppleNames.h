@@ -227,6 +227,8 @@ enum { NSOperationQualityOfServiceUserInteractive = NSQualityOfServiceUserIntera
 - (nullable id)decodeTopLevelObjectForKey:(NSString *)key error:(NSError *_Nullable *_Nullable)error;
 @end
 FOUNDATION_EXPORT NSString *const NSKeyedArchiveRootObjectKey;
+/// What failed, as one sentence
+FOUNDATION_EXPORT NSString *const NSLocalizedFailureErrorKey;
 typedef struct { NSInteger majorVersion, minorVersion, patchVersion; } NSOperatingSystemVersion;
 @interface NSProcessInfo (AppleNames)
 /// The iOS version that UIKit shows apps, or 18.0 without UIKit.
@@ -382,3 +384,5 @@ FOUNDATION_EXPORT NSStringEncodingDetectionOptionsKey const NSStringEncodingDete
 - (nonnull instancetype)initWithSimChanges:(nonnull id)changes any:(BOOL)any;
 @property (nonatomic, readonly, strong, nonnull) id simChanges; // Swift's list, which only Swift reads
 @end
+// Writes the settings of the app and of its groups to disk, for its widgets and extensions, which are programs of their own.
+FOUNDATION_EXPORT void _saveDefaults(void);

@@ -516,6 +516,8 @@ class Generator:
                     if k.endswith("enumelement"): self.line(f"  case {shown} = {v}")
                     elif isset: self.line(f"  public static let {shown} = {name}(rawValue: {v & 0xffffffffffffffff if raw.startswith('U') else v})")
                     else: self.line(f"  public static var {shown}: {name} {{ {name}(rawValue: {v})! }}")
+                # Apps make a curve from the keyboard's number, 7, which Apple doesn't list. A fifth case would break every switch over the four.
+                if full == "UIView.AnimationCurve": self.line("  public init?(rawValue: Int) { switch rawValue { case 1: self = .easeIn; case 2: self = .easeOut; case 3: self = .linear; case 0, 4...7: self = .easeInOut; default: return nil } }")
                 self.line("}")
             else:
                 raw = self.w.named(self.w.wrappers[full]).swift

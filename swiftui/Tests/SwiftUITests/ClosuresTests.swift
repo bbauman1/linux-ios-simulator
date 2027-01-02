@@ -1,0 +1,92 @@
+import Foundation
+import Testing
+@testable @_spi(Host) @_spi(Builders) import SwiftUI
+
+/// Runtime/Closures.swift: two closures are the same if they run the same code and hold the same values.
+@MainActor struct ClosuresTests {
+    final class Model { var count = 0; func add() { count += 1 } }
+    struct Song: Equatable {
+        var id = 1, title = "A title that needs memory of its own", cover: Double? = 1.5
+        static func == (a: Self, b: Self) -> Bool { a.id == b.id }
+    }
+    struct Action { let run: () -> Void }
+    struct Naming { let name: (Int) -> String }
+    struct Making<T> { let make: () -> T }
+    /// A new closure each time, as a body makes them. In a struct like a view, since a closure alone is wrapped again for each call here.
+    func play(_ song: Song, _ model: Model) -> Action { Action { model.count += song.title.count } }
+    func add(_ step: Int, _ name: String) -> Naming { Naming { name + String($0 + step) } }
+    func wrap(_ inner: Action, _ isOn: Bool) -> Action { let run = inner.run; return Action { if isOn { run() } } }
+    func show<T>(_ value: T) -> Making<T> { Making { value } }
+    func drawn(_ content: any View, _ style: AnyShapeStyle?) -> Making<AnyView> { Making { AnyView(content.foregroundStyle(style ?? AnyShapeStyle(.red))) } }
+    func later(_ model: Model) -> Action { Action { [weak model] in model?.add() } }
+    func method(_ model: Model) -> Action { Action(run: model.add) }
+
+    @Test func holdsTheSame() {
+        let model = Model(), other = Model()
+        for _ in 0..<2 {
+            #expect(valuesMatch(play(Song(), model), play(Song(title: "A title that needs memory of " + "its own"), model)))
+            #expect(!valuesMatch(play(Song(), model), play(Song(), other)))
+            #expect(valuesMatch(add(1, "a"), add(1, "a")) && !valuesMatch(add(1, "a"), add(2, "a")) && !valuesMatch(add(1, "a"), add(1, "b")))
+            #expect(valuesMatch(wrap(play(Song(), model), true), wrap(play(Song(), model), true)))
+            #expect(!valuesMatch(wrap(play(Song(), model), true), wrap(play(Song(), other), true)))
+            #expect(!valuesMatch(wrap(play(Song(), model), true), wrap(later(model), true)))
+            #expect(valuesMatch(method(model), method(model)) && !valuesMatch(method(model), method(other)))
+            #expect(valuesMatch(later(model), later(model)) && !valuesMatch(later(model), later(other)))
+            #expect(valuesMatch(show(7), show(7)) && !valuesMatch(show(7), show(8)))
+        }
+    }
+    /// What a generic function makes, also one in a generic type.
+    @Test func holdsGenericValues() {
+        struct Pair<A> { let first: A
+            func with<B, C>(_ second: B, _ third: C) -> Making<String> { Making { "\(first) \(second) \(third)" } }
+            func list<B>(_ second: B?) -> Making<[Any]> { let all = (first, second); return Making { [all] } }
+        }
+        #expect(valuesMatch(show("a name that is long"), show("a name " + "that is long")) && !valuesMatch(show("a"), show("b")))
+        #expect(valuesMatch(Pair(first: 1).with("a", 2.5), Pair(first: 1).with("a", 2.5)) && !valuesMatch(Pair(first: 1).with("a", 2.5), Pair(first: 1).with("a", 3)))
+        let long = "a name that needs memory"
+        #expect(valuesMatch(Pair(first: "a").with(long, 1), Pair(first: "a").with("a name " + "that needs memory", 1)))
+        #expect(valuesMatch(Pair(first: long).list(2), Pair(first: "a name " + "that needs memory").list(2)) && !valuesMatch(Pair(first: 1).list(2), Pair(first: 1).list(nil as Int?)))
+    }
+    /// A closure may use what `==` leaves out.
+    @Test func looksPastTheEqualityOfTheApp() {
+        let model = Model()
+        #expect(Song() == Song(title: "b") && !valuesMatch(play(Song(), model), play(Song(title: "b"), model)))
+        #expect(!valuesMatch(play(Song(), model), play(Song(cover: nil), model)))
+    }
+    @Test func comparesVariablesByPlace() {
+        func counter(_ step: Int) -> Making<Int> { var n = 0; return Making { n += step; return n } }
+        func step() -> Int { Int("1")! }
+        let one = counter(step()), two = counter(step())
+        #expect(valuesMatch(one, one) && !valuesMatch(one, two))
+    }
+    @Test func comparesViews() {
+        #expect(valuesMatch(AnyView(Text("a")), AnyView(Text("a"))) && !valuesMatch(AnyView(Text("a")), AnyView(Text("b"))))
+        #expect(!valuesMatch(AnyView(Text("a")), AnyView(Color.red)))
+        func row(_ title: String, _ size: Double) -> some View {
+            HStack { Text(title).padding(size).opacity(0.5); Color.red.frame(width: size); if size > 4 { Text("large") } }.background { Color.blue }.onTapGesture {}
+        }
+        #expect(valuesMatch(row("a", 3), row("a", 3)) && valuesMatch(AnyView(row("a", 5)), AnyView(row("a", 5))))
+        #expect(!valuesMatch(row("a", 3), row("a", 4)) && !valuesMatch(row("a", 3), row("b", 3)) && !valuesMatch(row("a", 4), row("a", 5)))
+        #expect(valuesMatch(drawn(Text("a"), nil), drawn(Text("a"), nil)) && !valuesMatch(drawn(Text("a"), nil), drawn(Text("a"), AnyShapeStyle(.blue))))
+    }
+    /// What is beside a view that changes isn't worked out again.
+    @Test func leavesTheRestAlone() {
+        struct Label: View { let name: String; var body: some View { Text(name) } }
+        struct Page: View {
+            @State var count = 0
+            let model = Model()
+            var body: some View {
+                VStack {
+                    Button { count += 1 } label: { Text("add \(count)") }
+                    Button { model.add() } label: { HStack { Label(name: "fixed"); Spacer() }.padding(4) }
+                }
+            }
+        }
+        let host = ViewHost(size: CGSize(width: 200, height: 200), rootView: Page())
+        host.render()
+        let before = host.bodyCounts[ObjectIdentifier(Label.self)]
+        #expect(before == 1 && host.tap(host.element(label: "add 0")))
+        host.render()
+        #expect(host.bodyCounts[ObjectIdentifier(Page.self)] == 2 && host.bodyCounts[ObjectIdentifier(Label.self)] == before)
+    }
+}

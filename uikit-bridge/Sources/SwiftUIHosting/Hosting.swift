@@ -11,6 +11,7 @@ public struct UIHostingControllerSizingOptions: OptionSet, Sendable {
 @preconcurrency @MainActor
 open class UIHostingController<Content: View>: UIViewController {
     let content: HostView
+    private let page = PageInBar()
     public var rootView: Content { didSet { content.setRoot(AnyView(rootView)) } }
     public init(rootView: Content) {
         self.rootView = rootView
@@ -29,15 +30,20 @@ open class UIHostingController<Content: View>: UIViewController {
             self?.setNeedsStatusBarAppearanceUpdate()
             self?.setNeedsUpdateOfHomeIndicatorAutoHidden()
         }
+        page.attach(to: self, content.navigation)
         content.onBar = { [weak self] in self?.show($0) }
         view = content
     }
     private var barItems = HostedBarItems()
-    private func show(_ bar: HostedBar) { barItems.show(bar, on: self, environment: content) }
+    private func show(_ bar: HostedBar) { barItems.show(bar, on: self, environment: content); page.show(hidesBar: bar.isHidden) }
     public var sizingOptions: UIHostingControllerSizingOptions = [] {
         didSet { content.sizesContent = sizingOptions.contains(.intrinsicContentSize); content.invalidateIntrinsicContentSize() }
     }
     open func sizeThatFits(in size: CGSize) -> CGSize { content.sizeThatFits(size) }
+
+    func whenGone(_ action: (@MainActor () -> Void)?) { page.onPop = action }
+    open override func viewWillAppear(_ animated: Bool) { super.viewWillAppear(animated); page.appears(animated) }
+    open override func didMove(toParent parent: UIViewController?) { super.didMove(toParent: parent); if parent == nil { page.left() } }
 
     // `statusBarHidden`, `toolbarColorScheme` and `persistentSystemOverlays` of the views inside
     open override var prefersStatusBarHidden: Bool { content.statusBar.isHidden }

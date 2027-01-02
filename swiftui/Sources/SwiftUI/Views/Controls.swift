@@ -18,26 +18,27 @@ struct LabeledRow<Title: View, Control: View>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.isInList) private var isInList
     var body: some View {
-        if labelsAreHidden || hidesTitle { control.compactInList(isRoomy: isRoomy) }
+        if labelsAreHidden || hidesTitle { control.compactInList(isRoomy: isRoomy, isValue: stacksLargeText) }
         else if stacksLargeText && usesGlass && !isWideWindow && typeSize.isAccessibilitySize {
             VStack(alignment: .leading, spacing: 4) { LabelLines(label: title); control }.frame(maxWidth: .infinity, alignment: .leading)
         } else if stacksLargeText && usesGlass && !isWideWindow && isInList {
             // On iOS 27, a value that doesn't fit beside its label goes below it.
             ViewThatFits(in: .horizontal) {
-                HStack { LabelLines(label: title); Spacer(); control.compactInList(isRoomy: isRoomy) }
+                HStack { LabelLines(label: title); Spacer(); control.compactInList(isRoomy: isRoomy, isValue: stacksLargeText) }
                 VStack(alignment: .leading, spacing: 4) { LabelLines(label: title); control }.frame(maxWidth: .infinity, alignment: .leading)
             }
-        } else { HStack { LabelLines(label: title); Spacer(); control.compactInList(isRoomy: isRoomy) } }
+        } else { HStack { LabelLines(label: title); Spacer(); control.compactInList(isRoomy: isRoomy, isValue: stacksLargeText) } }
     }
 }
 /// The label of a control. Further views in it, usually texts that explain the first, go below it.
 struct LabelLines<Label: View>: View {
     let label: Label
     @Environment(\.usesGlass) private var usesGlass
+    @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
         ChildrenReader(label) { views in
             if views.count > 1 {
-                VStack(alignment: .leading, spacing: usesGlass ? 4 : 2 + 1 / 3) {
+                VStack(alignment: .leading, spacing: usesGlass ? 4 : typeSize.isAccessibilitySize ? 1 / 3 : 2 + 1 / 3) {
                     views[0]
                     ChildrenReader(label.font(.subheadline).foregroundStyle(.secondary)) { ForEach($0.dropFirst()) { $0 } }
                 }
@@ -47,16 +48,31 @@ struct LabelLines<Label: View>: View {
 }
 /// Lets a control reach into the margins of its list row, so that the text sets the row's height.
 private struct CompactInList: ViewModifier {
-    let isRoomy: Bool
+    let isRoomy: Bool, isValue: Bool
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.isInList) private var isInList
     @Environment(\.stacksControls) private var isStacked
-    func body(content: Content) -> some View { content.padding(.vertical, isInList && !isStacked && !(isRoomy && (usesGlass || typeSize.isAccessibilitySize)) ? -7 : 0) }
+    func body(content: Content) -> some View {
+        let reach: CGFloat = isInList && (usesGlass || !isStacked) && !(isRoomy && (usesGlass || typeSize.isAccessibilitySize)) ? 7 : 0
+        ChildrenReader(content) { views in ForEach(views) { view in ReachIntoMargins(reach: reach, isValue: isValue) { view } } }
+    }
 }
-extension View { func compactInList(isRoomy: Bool = false) -> some View { modifier(CompactInList(isRoomy: isRoomy)) } }
+/// An app's own value that is taller than a control, such as a text of several lines, doesn't fit in the margins and keeps its height.
+private struct ReachIntoMargins: Layout {
+    let reach: CGFloat, isValue: Bool
+    private func reach(_ size: CGSize) -> CGFloat { isValue && size.height > 40 ? 0 : reach }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let size = subviews.first?.sizeThatFits(proposal) else { return .zero }
+        return CGSize(width: size.width, height: max(size.height - 2 * reach(size), 0))
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center, proposal: proposal)
+    }
+}
+extension View { func compactInList(isRoomy: Bool = false, isValue: Bool = false) -> some View { modifier(CompactInList(isRoomy: isRoomy, isValue: isValue)) } }
 private struct StacksControlsKey: EnvironmentKey { static var defaultValue: Bool { false } }
-/// Whether a vertical stack in a list row holds the view. Controls keep their whole height there, or they would cover each other.
+/// Whether a vertical stack in a list row holds the view. On iOS 18 controls keep their whole height there, on iOS 27 they don't.
 extension EnvironmentValues { var stacksControls: Bool { get { self[StacksControlsKey.self] } set { self[StacksControlsKey.self] = newValue } } }
 private struct LabelsHiddenKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues {
@@ -112,6 +128,8 @@ private struct BarToggle: View {
 }
 struct SwitchToggle: View {
     let configuration: ToggleStyleConfiguration
+    @Environment(\.usesGlass) private var usesGlass
+    @Environment(\.isInList) private var isInList
     @State private var isPressed = false
     var body: some View {
         let isOn = configuration.isOn, binding = configuration.$isOn
@@ -121,8 +139,8 @@ struct SwitchToggle: View {
                 $0.role = "switch"
                 $0.value = isOn ? "1" : "0"
             }
-            // Its text doesn't set the distance to other views.
-            .trait { ($0.top, $0.bottom) = (nil, nil) }
+            // Its text doesn't set the distance to other views, except below it in the lists of iOS 27, where the text sets its height too.
+            .trait { [usesGlass, isInList] in $0.top = nil; if !(usesGlass && isInList) { $0.bottom = nil } }
     }
 }
 extension View {
@@ -136,16 +154,18 @@ private struct Switch: View {
     @Environment(\.stacksControls) private var isStacked
     @Environment(\.tint) private var tint
     @Environment(\.isEnabled) private var isEnabled
+    /// accentColor(_:) doesn't reach switches, tint(_:) does: measured on iOS 18.0 and 27.2.
+    private var fill: AnyShapeStyle { tint.flatMap { $0.isAccent ? nil : $0 } ?? AnyShapeStyle(Color.green.steady) }
     @ViewBuilder var body: some View { if usesGlass { glass } else { plain } }
     private var glass: some View {
-        Capsule().fill(isOn ? tint ?? AnyShapeStyle(Color.green.steady) : AnyShapeStyle(Color.tertiary)).frame(width: 63, height: 28)
+        Capsule().fill(isOn ? fill : AnyShapeStyle(Color.tertiary)).frame(width: 63, height: 28)
             .overlay(alignment: isOn ? .trailing : .leading) { GlassKnob(isLifted: isPressed, reach: CGSize(width: 10.5, height: 7)).frame(width: 37, height: 24).padding(2) }
             .animation(.control, value: isOn)
             .dimmedAsOne(!isEnabled)
             .padding(.trailing, isInList && !isStacked ? -2 : 0)
     }
     private var plain: some View {
-        Capsule().fill(isOn ? tint ?? AnyShapeStyle(Color.green.steady) : AnyShapeStyle(Color.secondaryFill))
+        Capsule().fill(isOn ? fill : AnyShapeStyle(Color.secondaryFill))
             .frame(width: 51, height: 31)
             .overlay(alignment: isOn ? .trailing : .leading) { Circle().fill(.white).padding(2).shadow(radius: 2, y: 1) }
             .animation(.control, value: isOn)
@@ -468,7 +488,7 @@ private struct AutocorrectionKey: EnvironmentKey { static var defaultValue: Bool
 private struct AutocapitalizationKey: EnvironmentKey { static var defaultValue: TextInputAutocapitalization { .sentences } }
 extension EnvironmentValues {
     var placeholderStyle: Color? { get { self[PlaceholderKey.self] } set { self[PlaceholderKey.self] = newValue } }
-    /// Whether text fields leave typed words as they are and show no suggestions.
+    /// Whether text fields leave typed words as they are.
     public var autocorrectionDisabled: Bool { get { self[AutocorrectionKey.self] ?? false } set { self[AutocorrectionKey.self] = newValue } }
     /// The older name, nil where nobody said anything
     public var disableAutocorrection: Bool? { get { self[AutocorrectionKey.self] } set { self[AutocorrectionKey.self] = newValue } }
@@ -556,7 +576,7 @@ final class TextInputNode: EvaluatingNode {
             input = .init(id: id, get: { [unowned self] in field.text.wrappedValue }, set: { [unowned self] in field.text.wrappedValue = $0 },
                           submit: { [unowned self] in self.env.fieldEvents.commit?(); self.env.submit?() },
                           focusChanged: { [unowned self] in self.env.focusBinding?.wrappedValue = $0; self.env.fieldEvents.editingChanged?($0) },
-                          traits: { [unowned self] in KeyboardTraits(kind: self.env.keyboardKind, returnKey: self.env.submitLabel, capitalization: self.env.autocapitalization, isSecure: field.isSecure, isMultiline: field.isMultiline, needsText: self.env.submitNeedsText, usesGlass: self.env.usesGlass, corrects: !self.env.autocorrectionDisabled, isDark: self.env.colorScheme == .dark) }, geometry: TextGeometry())
+                          traits: { [unowned self] in KeyboardTraits(kind: self.env.keyboardKind, returnKey: self.env.submitLabel, capitalization: self.env.autocapitalization, isSecure: field.isSecure, isMultiline: field.isMultiline, needsText: self.env.submitNeedsText, usesGlass: self.env.usesGlass, isDark: self.env.colorScheme == .dark) }, geometry: TextGeometry())
             input.isInAlert = env.isInAlert
             input.keyHandlers = { [unowned self] in self.env.keyHandlers }
             // The first field of an alert is ready for typing.
@@ -821,7 +841,7 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
                                 .background { if isSelected { RoundedRectangle(cornerRadius: 7).fill(isDark ? Color(red: 0.85, green: 0.85, blue: 0.89, opacity: 1 / 3) : .white).shadow(color: .black.opacity(0.12), radius: 4, y: 3).padding(2) } }
                                 .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.plainRow)
                         .accessible { $0.role = "radioButton"; $0.value = isSelected ? "1" : "0" }
                     }
                 }
@@ -843,7 +863,7 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
                     Button { choose(child) } label: {
                         HStack { child; Spacer(); if matches(child) { Image(systemName: "checkmark").foregroundStyle(.tint) } }.contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plainRow)
                 }
             case .wheel:
                 WheelColumn(range: 0..<children.count, selection: Binding(get: { children.firstIndex(where: matches) ?? 0 }, set: { if children.indices.contains($0) { choose(children[$0]) } })) { children[$0] }
@@ -884,7 +904,7 @@ private struct PickerScreen<Label: View, Selection: Hashable, Content: View>: Vi
                     Button { if let value = child.traits.choice(as: Selection.self) { selection = value }; dismiss() } label: {
                         HStack { child; Spacer(); if isChosen { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(.tint).accessibilityHidden(true) } }.contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plainRow)
                     .accessibilityAddTraits(isChosen ? .isSelected : [])
                 }
             }

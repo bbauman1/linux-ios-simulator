@@ -354,6 +354,9 @@ static SrAnimation *Build(CAPropertyAnimation *p, CALayer *layer, CFTimeInterval
       BOOL own = f.keyTimes.count >= count;
       for (NSUInteger i = 0; i < count; i++) {
         double t = own ? [f.keyTimes[i] doubleValue] : discrete ? (double)i / count : count > 1 ? (double)i / (count - 1) : 0;
+        // With one more time than values, each value has a start and an end. One that ends as it starts at the very end is never
+        // shown, also not while the animation stays on its last frame. Lottie writes when a layer hides this way.
+        if (discrete && keys && f.keyTimes.count > count && t >= 1) continue;
         double v[kMax]; int c = 0;
         if (k.key == SR_KEY_PATH) { sr_animation_add_path(a, t, SIMPath((__bridge CGPathRef)f.values[i])); keys++; }
         else if (Value(f.values[i], k, model, v, &c)) { sr_animation_add_keyframe(a, t, v, c); keys++; }
@@ -445,6 +448,11 @@ static Level LevelOf(CAAnimation *a, CFTimeInterval inherited) {
 // NO while the animation doesn't run.
 static BOOL Inside(Level l, double t, double *out) {
   double x = (t - l.begin) * l.speed + l.offset, once = l.duration * (l.back ? 2 : 1);
+  // Apps work out the lengths of a group and its members in different ways, so the last digits can differ. An end that is
+  // shared is still inside: Lottie's pictures stay on their last frame this way.
+  const double close = 1e-6;
+  if (x < 0 && x > -close) x = 0;
+  if (x > once * l.count && x < once * l.count + close) x = once * l.count;
   if (x < 0) { *out = 0; return l.before; }
   if (x > once * l.count) { *out = l.back ? 0 : l.duration; return l.after; }
   double c = x == once * l.count ? once : fmod(x, once);

@@ -202,7 +202,7 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
   NSString *key = Key(kind, name);
   UICollectionReusableView *v = _spare[key].lastObject;
   id made = _classes[key];
-  if (v) { [_spare[key] removeLastObject]; [v prepareForReuse]; if (_leaving) [self simTakeBack:v]; }
+  if (v) { [_spare[key] removeLastObject]; [v prepareForReuse]; [v setNeedsLayout]; if ([v isKindOfClass:[UICollectionViewCell class]]) [((UICollectionViewCell *)v).contentView setNeedsLayout]; if (_leaving) [self simTakeBack:v]; }
   else if ([made isKindOfClass:[UINib class]]) {
     for (id x in [(UINib *)made instantiateWithOwner:nil options:nil]) if ([x isKindOfClass:[UICollectionReusableView class]]) { v = x; break; }
   } else if (made) {
@@ -334,7 +334,8 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
   [super setFrame:f];
 }
 - (void)setBounds:(CGRect)b {
-  if (_collectionViewLayout && !CGRectEqualToRect(b, self.bounds) && [_collectionViewLayout shouldInvalidateLayoutForBoundsChange:b]) [_collectionViewLayout invalidateLayoutWithContext:[_collectionViewLayout invalidationContextForBoundsChange:b]];
+  // Before the first layout there is nothing to start over. Layouts that look at the sections when asked would fix their number too early.
+  if (_placedSize.width > 0 && _collectionViewLayout && !CGRectEqualToRect(b, self.bounds) && [_collectionViewLayout shouldInvalidateLayoutForBoundsChange:b]) [_collectionViewLayout invalidateLayoutWithContext:[_collectionViewLayout invalidationContextForBoundsChange:b]];
   [super setBounds:b];
 }
 - (void)simPlace {

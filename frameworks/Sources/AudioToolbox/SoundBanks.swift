@@ -16,15 +16,13 @@ struct Zone {
   var wave: Wave, keys = 0...127, velocities = 0...127, start = 0, end: Int, loop = Loop.none, loopStart = 0, loopEnd = 0
   /// The note that the recording has by itself, and cents to add. `perKey` is the cents from one key to the next.
   var root = 60.0, cents = 0.0, perKey = 100.0
-  /// Loudness of the left and the right side
-  var left: Float = 1, right: Float = 1
+  /// How loud, and where between left (-1) and right (1)
+  var loud: Float = 1, side: Float = 0
   var loudness = Envelope(), other = Envelope()
   /// A low-pass filter at so many cents above 8.176 Hz, with its peak in decibels. At 13500 it is open.
   var filter = 13500.0, peak = 0.0, otherToFilter = 0.0, otherToPitch = 0.0
   var vibrato = (delay: 0.0, hertz: 8.176, cents: 0.0), tremolo = (delay: 0.0, hertz: 8.176, cents: 0.0, filter: 0.0, decibels: 0.0)
   var exclusive = 0, fixedKey: Int?, fixedVelocity: Int?
-  /// Plain files get as loud as the velocity says, instruments by its square.
-  var plain = false
   init(_ wave: Wave) { self.wave = wave; end = wave.count }
 }
 struct BankError: Error { let status: OSStatus; static let notFound = BankError(status: -43), unreadable = BankError(status: kAudioFileInvalidFileError), noPreset = BankError(status: kAudioUnitErr_InvalidPropertyValue) }
@@ -147,9 +145,8 @@ final class SoundFont: SoundBank, @unchecked Sendable {
     if zone.loopEnd > zone.loopStart + 1 { zone.loop = switch get(54) & 3 { case 1: .always; case 3: .untilReleased; default: .none } }
     let key = bytes.byte(head + 40), own = get(58, -1)
     zone.root = Double(own >= 0 && own < 128 ? own : key < 128 ? key : 60); zone.cents = Double(get(51) * 100 + get(52)) + Double(Int8(truncatingIfNeeded: bytes.byte(head + 41))); zone.perKey = Double(get(56, 100))
-    // Real files are made for hardware that took this number as four tenths of a decibel's.
-    let loud = pow(10, -Double(max(0, min(1440, get(48)))) * 0.4 / 200), side = (Double(max(-500, min(500, get(17)))) / 1000 + 0.5) * .pi / 2
-    zone.left = Float(loud * cos(side)); zone.right = Float(loud * sin(side))
+    // Apple's sampler takes a tenth of what the format says, measured from 25 to 1440.
+    zone.loud = Float(pow(10, -Double(max(0, min(1440, get(48)))) / 2000)); zone.side = Float(max(-500, min(500, get(17)))) / 500
     zone.loudness = Envelope(delay: seconds(get(33, -12000)), attack: seconds(get(34, -12000)), hold: seconds(get(35, -12000)), decay: seconds(get(36, -12000)), sustain: pow(10, -Double(max(0, min(1440, get(37)))) / 200), release: seconds(get(38, -12000)), keyToHold: Double(get(39)), keyToDecay: Double(get(40)))
     zone.other = Envelope(delay: seconds(get(25, -12000)), attack: seconds(get(26, -12000)), hold: seconds(get(27, -12000)), decay: seconds(get(28, -12000)), sustain: 1 - Double(max(0, min(1000, get(29)))) / 1000, release: seconds(get(30, -12000)), keyToHold: Double(get(31)), keyToDecay: Double(get(32)))
     zone.filter = Double(max(1500, min(13500, get(8, 13500)))); zone.peak = Double(max(0, min(960, get(9)))) / 10; zone.otherToFilter = Double(get(11)); zone.otherToPitch = Double(get(7))
@@ -211,7 +208,7 @@ final class DownloadableSounds: SoundBank, @unchecked Sendable {
           }
         }
       }
-      let angle = (side / 1000 + 0.5) * .pi / 2; zone.left = Float(loud * cos(angle)); zone.right = Float(loud * sin(angle)); return zone
+      zone.loud = Float(loud); zone.side = Float(side / 500); return zone
     }
   }
 }
@@ -235,7 +232,7 @@ enum Instruments {
     return (0..<many).map { side in let new = Wave(count: all.count / many, rate: about.mSampleRate); for i in 0..<new.count { new.samples[i] = all[i * many + side] }; return new }
   }
   /// One sound on both sides, or each side of a file on its own.
-  static func zones(_ waves: [Wave]) -> [Zone] { waves.enumerated().map { side, wave in var zone = Zone(wave); zone.loudness.release = 0.44; zone.plain = true; if waves.count > 1 { zone.left = side == 0 ? 1 : 0; zone.right = side == 1 ? 1 : 0 }; return zone } }
+  static func zones(_ waves: [Wave]) -> [Zone] { waves.enumerated().map { side, wave in var zone = Zone(wave); zone.loudness.release = 0.44; if waves.count > 1 { zone.side = side == 0 ? -1 : 1 }; return zone } }
   /// A file whose name ends with a note, such as "piano-C4", is that note. Others are middle C.
   static func root(_ url: URL) -> Int {
     let name = url.deletingPathExtension().lastPathComponent; guard let found = name.range(of: "[A-Ga-g][#b]?-?[0-9]$", options: .regularExpression) else { return 60 }
@@ -277,11 +274,11 @@ enum Instruments {
         if read[id] == nil { guard let path = paths["Sample:\(id)"] else { continue }; guard let file = find(path, place) else { throw BankError.notFound }; read[id] = try waves(file) }
         let from = max(low, Int(number(one, "min key") ?? 0)), to = min(high, Int(number(one, "max key") ?? 127)), least = max(soft, Int(number(one, "min velocity") ?? 0)), most = min(hard, Int(number(one, "max velocity") ?? 127)); guard from <= to, least <= most else { continue }
         for var zone in zones(read[id]!) {
-          zone.keys = from...to; zone.velocities = least...most; zone.root = number(one, "root key") ?? 60; zone.cents = number(one, "fine tuning") ?? 0; zone.loudness = loudness; zone.plain = false
+          zone.keys = from...to; zone.velocities = least...most; zone.root = number(one, "root key") ?? 60; zone.cents = number(one, "fine tuning") ?? 0; zone.loudness = loudness
           if one["pitch tracking"] as? Bool == false { zone.perKey = 0 }
           zone.start = max(0, min(zone.wave.count, Int(number(one, "waveform start") ?? 0)))
           if one["loop enabled"] as? Bool == true { zone.loopStart = Int(number(one, "loop start") ?? 0); zone.loopEnd = min(zone.wave.count, Int(number(one, "loop end") ?? Double(zone.wave.count))); if zone.loopEnd > zone.loopStart + 1 { zone.loop = .always } }
-          let loud = Float(pow(10, (gain + (number(one, "gain") ?? 0)) / 20)), pan = Float(max(-100, min(100, number(one, "pan") ?? 0)) / 100); zone.left *= loud * min(1, 1 - pan); zone.right *= loud * min(1, 1 + pan)
+          let loud = Float(pow(10, (gain + (number(one, "gain") ?? 0)) / 20)), pan = Float(max(-100, min(100, number(one, "pan") ?? 0)) / 100); zone.loud = loud; zone.side = max(-1, min(1, zone.side + pan))
           if let filter, filter["enabled"] as? Bool == true, let cut = number(filter, "cutoff") { zone.filter = max(1500, min(13500, 1200 * log2(max(cut, 20) / 8.1758))); zone.peak = max(0, number(filter, "resonance") ?? 0) }
           made.append(zone)
         }

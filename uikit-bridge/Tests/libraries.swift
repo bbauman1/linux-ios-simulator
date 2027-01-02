@@ -50,7 +50,7 @@ func name<T: UIView>(_: T.Type) -> String { T.description() }
         var failures = 0
         func check(_ ok: Bool, _ what: String) { if !ok { failures += 1; print("FAILED: \(what)") } }
         check(CALayer().kind() == "layer" && CAGradientLayer().kind() == "gradient on layer", "an override in an extension of a UIKit class")
-        let layer = Counter()
+        let layer = Counter(); layer.bounds.size = CGSize(width: 9, height: 9)  // one without a size waits with drawing
         check(layer.frameNumber == 0 && layer.title == nil, "values that nobody set")
         layer.frameNumber = 2.5; layer.title = "a"
         check(layer.frameNumber == 2.5 && layer.title == "a", "values of a layer's own properties")
