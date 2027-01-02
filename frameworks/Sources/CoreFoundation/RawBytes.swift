@@ -1,0 +1,30 @@
+// C functions accept raw pointers, and pointers to signed or unsigned characters alike, where they want bytes. Swift allows that only for functions imported from C (SE-0324).
+// So the functions of Calls.swift that take bytes stand here once more with raw pointers.
+import Foundation
+
+@_disfavoredOverload public func CFBitVectorCreate(_ a: CFAllocator!, _ b: UnsafeRawPointer!, _ c: CFIndex) -> CFBitVector! { CFBitVectorCreate(a, b?.assumingMemoryBound(to: UInt8.self), c) }
+@_disfavoredOverload public func CFBitVectorGetBits(_ a: CFBitVector!, _ b: CFRange, _ c: UnsafeMutableRawPointer!) { CFBitVectorGetBits(a, b, c?.assumingMemoryBound(to: UInt8.self)) }
+@_disfavoredOverload public func CFDataAppendBytes(_ a: CFMutableData!, _ b: UnsafeRawPointer!, _ c: CFIndex) { CFDataAppendBytes(a, b?.assumingMemoryBound(to: UInt8.self), c) }
+@_disfavoredOverload public func CFDataCreate(_ a: CFAllocator!, _ b: UnsafeRawPointer!, _ c: CFIndex) -> CFData! { CFDataCreate(a, b?.assumingMemoryBound(to: UInt8.self), c) }
+@_disfavoredOverload public func CFDataCreateWithBytesNoCopy(_ a: CFAllocator!, _ b: UnsafeRawPointer!, _ c: CFIndex, _ d: CFAllocator!) -> CFData! { CFDataCreateWithBytesNoCopy(a, b?.assumingMemoryBound(to: UInt8.self), c, d) }
+@_disfavoredOverload public func CFDataGetBytes(_ a: CFData!, _ b: CFRange, _ c: UnsafeMutableRawPointer!) { CFDataGetBytes(a, b, c?.assumingMemoryBound(to: UInt8.self)) }
+@_disfavoredOverload public func CFDataReplaceBytes(_ a: CFMutableData!, _ b: CFRange, _ c: UnsafeRawPointer!, _ d: CFIndex) { CFDataReplaceBytes(a, b, c?.assumingMemoryBound(to: UInt8.self), d) }
+@_disfavoredOverload public func CFReadStreamCreateWithBytesNoCopy(_ a: CFAllocator!, _ b: UnsafeRawPointer!, _ c: CFIndex, _ d: CFAllocator!) -> CFReadStream! { CFReadStreamCreateWithBytesNoCopy(a, b?.assumingMemoryBound(to: UInt8.self), c, d) }
+@discardableResult @_disfavoredOverload public func CFReadStreamRead(_ a: CFReadStream!, _ b: UnsafeMutableRawPointer!, _ c: CFIndex) -> CFIndex { CFReadStreamRead(a, b?.assumingMemoryBound(to: UInt8.self), c) }
+@_disfavoredOverload public func CFStringAppendCString(_ a: CFMutableString!, _ b: UnsafeRawPointer!, _ c: CFStringEncoding) { CFStringAppendCString(a, b?.assumingMemoryBound(to: CChar.self), c) }
+@_disfavoredOverload public func CFStringCreateWithBytes(_ a: CFAllocator!, _ b: UnsafeRawPointer!, _ c: CFIndex, _ d: CFStringEncoding, _ e: Bool) -> CFString! { CFStringCreateWithBytes(a, b?.assumingMemoryBound(to: UInt8.self), c, d, e) }
+@_disfavoredOverload public func CFStringCreateWithBytesNoCopy(_ a: CFAllocator!, _ b: UnsafeRawPointer!, _ c: CFIndex, _ d: CFStringEncoding, _ e: Bool, _ f: CFAllocator!) -> CFString! { CFStringCreateWithBytesNoCopy(a, b?.assumingMemoryBound(to: UInt8.self), c, d, e, f) }
+@_disfavoredOverload public func CFStringCreateWithCString(_ a: CFAllocator!, _ b: UnsafeRawPointer!, _ c: CFStringEncoding) -> CFString! { CFStringCreateWithCString(a, b?.assumingMemoryBound(to: CChar.self), c) }
+@_disfavoredOverload public func CFStringCreateWithCStringNoCopy(_ a: CFAllocator!, _ b: UnsafeRawPointer!, _ c: CFStringEncoding, _ d: CFAllocator!) -> CFString! { CFStringCreateWithCStringNoCopy(a, b?.assumingMemoryBound(to: CChar.self), c, d) }
+@_disfavoredOverload public func CFStringCreateWithFileSystemRepresentation(_ a: CFAllocator!, _ b: UnsafeRawPointer!) -> CFString! { CFStringCreateWithFileSystemRepresentation(a, b?.assumingMemoryBound(to: CChar.self)) }
+@_disfavoredOverload public func CFStringGetBytes(_ a: CFString!, _ b: CFRange, _ c: CFStringEncoding, _ d: UInt8, _ e: Bool, _ f: UnsafeMutableRawPointer!, _ g: CFIndex, _ h: UnsafeMutablePointer<CFIndex>!) -> CFIndex { CFStringGetBytes(a, b, c, d, e, f?.assumingMemoryBound(to: UInt8.self), g, h) }
+@_disfavoredOverload public func CFStringGetCString(_ a: CFString!, _ b: UnsafeMutableRawPointer!, _ c: CFIndex, _ d: CFStringEncoding) -> Bool { CFStringGetCString(a, b?.assumingMemoryBound(to: CChar.self), c, d) }
+@_disfavoredOverload public func CFStringGetFileSystemRepresentation(_ a: CFString!, _ b: UnsafeMutableRawPointer!, _ c: CFIndex) -> Bool { CFStringGetFileSystemRepresentation(a, b?.assumingMemoryBound(to: CChar.self), c) }
+@_disfavoredOverload public func CFURLCreateAbsoluteURLWithBytes(_ a: CFAllocator!, _ b: UnsafeRawPointer!, _ c: CFIndex, _ d: CFStringEncoding, _ e: CFURL!, _ f: Bool) -> CFURL! { CFURLCreateAbsoluteURLWithBytes(a, b?.assumingMemoryBound(to: UInt8.self), c, d, e, f) }
+@_disfavoredOverload public func CFURLCreateFromFileSystemRepresentation(_ a: CFAllocator!, _ b: UnsafeRawPointer!, _ c: CFIndex, _ d: Bool) -> CFURL! { CFURLCreateFromFileSystemRepresentation(a, b?.assumingMemoryBound(to: UInt8.self), c, d) }
+@_disfavoredOverload public func CFURLCreateFromFileSystemRepresentationRelativeToBase(_ a: CFAllocator!, _ b: UnsafeRawPointer!, _ c: CFIndex, _ d: Bool, _ e: CFURL!) -> CFURL! { CFURLCreateFromFileSystemRepresentationRelativeToBase(a, b?.assumingMemoryBound(to: UInt8.self), c, d, e) }
+@_disfavoredOverload public func CFURLCreateWithBytes(_ a: CFAllocator!, _ b: UnsafeRawPointer!, _ c: CFIndex, _ d: CFStringEncoding, _ e: CFURL!) -> CFURL! { CFURLCreateWithBytes(a, b?.assumingMemoryBound(to: UInt8.self), c, d, e) }
+@_disfavoredOverload public func CFURLGetBytes(_ a: CFURL!, _ b: UnsafeMutableRawPointer!, _ c: CFIndex) -> CFIndex { CFURLGetBytes(a, b?.assumingMemoryBound(to: UInt8.self), c) }
+@_disfavoredOverload public func CFURLGetFileSystemRepresentation(_ a: CFURL!, _ b: Bool, _ c: UnsafeMutableRawPointer!, _ d: CFIndex) -> Bool { CFURLGetFileSystemRepresentation(a, b, c?.assumingMemoryBound(to: UInt8.self), d) }
+@_disfavoredOverload public func CFWriteStreamCreateWithBuffer(_ a: CFAllocator!, _ b: UnsafeMutableRawPointer!, _ c: CFIndex) -> CFWriteStream! { CFWriteStreamCreateWithBuffer(a, b?.assumingMemoryBound(to: UInt8.self), c) }
+@discardableResult @_disfavoredOverload public func CFWriteStreamWrite(_ a: CFWriteStream!, _ b: UnsafeRawPointer!, _ c: CFIndex) -> CFIndex { CFWriteStreamWrite(a, b?.assumingMemoryBound(to: UInt8.self), c) }

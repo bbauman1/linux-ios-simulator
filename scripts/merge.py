@@ -22,7 +22,7 @@ import contextlib, fcntl, json, os, pathlib, re, shutil, signal, subprocess, sys
 ROOT = pathlib.Path(os.environ.get("MERGE_ROOT") or pathlib.Path(__file__).resolve().parent.parent)
 TREE = ROOT / ".sim/merge"
 QUEUE = "merge-queue"
-QUICK_APPS = ("swift-2048", "clean-architecture", "ai-chat", "swiftui-kit")  # of outside-apps.txt
+QUICK_APPS = ("swift-2048", "clean-architecture", "ai-chat", "swiftui-kit", "packages")  # of outside-apps.txt
 # Only built in a branch's own check, because they take 30 to 100 seconds each. The many packages of Ice Cubes have types with the names of
 # Apple's. In the other two, classes of Foundation and Combine fulfil protocols of a package.
 LARGE_APPS = ("icecubes", "GRDB.swift", "kingfisher")
