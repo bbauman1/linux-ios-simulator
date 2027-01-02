@@ -122,3 +122,53 @@ struct FillsPage: View {
         .padding(.top, 20).frame(maxHeight: .infinity, alignment: .top)
     }
 }
+
+private struct MarkKey: EnvironmentKey { static let defaultValue = "none" }
+extension EnvironmentValues { fileprivate var mark: String { get { self[MarkKey.self] } set { self[MarkKey.self] = newValue } } }
+private struct Says: View {
+    let name: String
+    @Environment(\.mark) private var mark
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.lineLimit) private var lines
+    @Environment(\.font) private var font
+    var body: some View { Text("\(name) \(mark) \(isEnabled ? "on" : "off") \(lines ?? 0) \(font == nil ? "-" : "font")").accessibilityIdentifier(name) }
+}
+/// What parts of a page that are shown elsewhere see of the values set around the page, inside the navigation stack.
+struct HandedPage: View {
+    @State private var opens = false
+    @State private var opensItem: Int?
+    @State private var text = ""
+    @StateObject private var log = EventLog()
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 14) {
+                Says(name: "page")
+                Button("Open") { opens = true }.disabled(false).accessibilityIdentifier("open")
+                NavigationLink("Link") { Says(name: "link") }.accessibilityIdentifier("link-button")
+                NavigationLink("Value", value: 3).accessibilityIdentifier("value-button")
+                TextField("Field", text: $text).onSubmit { log.add("inner") }.accessibilityIdentifier("field")
+                LogText(log: log)
+            }
+            .navigationTitle("Handed on").navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(isPresented: $opens) { Says(name: "shown") }
+            .navigationDestination(for: Int.self) { _ in Says(name: "value") }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) { Says(name: "a") }
+                ToolbarItem(placement: .bottomBar) { Says(name: "bottom") }
+                ToolbarItem(placement: .bottomBar) { Button("Button") {} }
+            }
+            .onSubmit { log.add("outer") }
+            .environment(\.mark, "marked").lineLimit(3).font(.footnote).tint(.red)
+        }
+    }
+}
+/// A page that is disabled as a whole.
+struct HandedOffPage: View {
+    var body: some View {
+        NavigationStack {
+            Says(name: "page").navigationTitle("Off").navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Save") {} }; ToolbarItem(placement: .bottomBar) { Says(name: "bottom") } }
+                .disabled(true)
+        }
+    }
+}

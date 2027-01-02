@@ -56,5 +56,10 @@
   {"args": ["-page", "row-heights"], "steps": [{"wait": 0.5}, {"shot": "row-heights"}]},
   {"args": ["-page", "row-heights-plain"], "steps": [{"wait": 0.5}, {"shot": "row-heights-plain"}]},
   {"args": ["-page", "weights"], "steps": [{"wait": 0.5}, {"shot": "weights"}]},
-  {"args": ["-page", "fills"], "steps": [{"wait": 0.5}, {"shot": "fills"}]}
+  {"args": ["-page", "fills"], "steps": [{"wait": 0.5}, {"shot": "fills"}]},
+  {"args": ["-page", "handed"], "steps": [{"wait": 0.5}, {"shot": "handed"}, {"tap": "field"}, {"type": "a\n"}, {"wait": 0.6}, {"shot": "handed-submit"}]},
+  {"args": ["-page", "handed"], "steps": [{"wait": 0.5}, {"tap": "open"}, {"wait": 1}, {"shot": "handed-shown"}]},
+  {"args": ["-page", "handed"], "steps": [{"wait": 0.5}, {"tap": "link-button"}, {"wait": 1}, {"shot": "handed-link"}]},
+  {"args": ["-page", "handed"], "steps": [{"wait": 0.5}, {"tap": "value-button"}, {"wait": 1}, {"shot": "handed-value"}]},
+  {"args": ["-page", "handed-off"], "steps": [{"wait": 0.5}, {"shot": "handed-off"}]}
 ] }

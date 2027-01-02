@@ -185,6 +185,13 @@ extension EnvironmentValues { fileprivate var marked: Int { get { self[MarkKey.s
             #expect(h.labels.contains(wanted) && (part != 0 || h.labels.contains("q 7 0")), "\(part): \(h.labels)")
         }
     }
+    @Test func barButtonsChangeTheirPage() {
+        struct Close: View { @Environment(\.dismiss) var dismiss; var body: some View { Button("close") { dismiss() } } }
+        struct Page: View { @State var mode = EditMode.inactive; var body: some View {
+            NavigationStack { VStack { NavigationLink("open") { Text("second").toolbar { Close() } }; Text("editing \(mode.isEditing)") }.toolbar { EditButton() }.environment(\.editMode, $mode) } } }
+        let h = phone(Page()); _ = h.render(); tap(h, "Edit"); #expect(h.labels.contains("editing true"), "\(h.labels)")
+        tap(h, "open"); _ = h.render(); #expect(h.labels.contains("second")); tap(h, "close"); _ = h.render(); #expect(h.labels.contains("editing true") && !h.labels.contains("second"), "\(h.labels)")
+    }
     @Test func storedValuesAgreeEverywhere() {
         struct Part: View { @AppStorage(DocumentedBehaviorTests.run + "s") var n = 0; let name: String; var body: some View { Button("\(name) \(n)") { n += 1 } } }
         let h = phone(VStack { Part(name: "a"); Part(name: "b") }); _ = h.render(); tap(h, "a 0"); #expect(h.labels == ["a 1", "b 1"])

@@ -47,6 +47,8 @@ import SwiftUI
             case "row-heights-plain": RowHeightsPage().listStyle(.plain)
             case "weights": WeightsPage()
             case "fills": FillsPage()
+            case "handed": HandedPage()
+            case "handed-off": HandedOffPage()
             default: Text("No such page")
             }
         }
