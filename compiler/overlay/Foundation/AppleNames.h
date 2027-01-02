@@ -373,3 +373,5 @@ FOUNDATION_EXPORT NSStringEncodingDetectionOptionsKey const NSStringEncodingDete
 @interface NSString (EncodingDetection)
 + (NSStringEncoding)stringEncodingForData:(NSData *)data encodingOptions:(nullable NSDictionary<NSStringEncodingDetectionOptionsKey, id> *)options convertedString:(NSString *_Nullable *_Nullable)string usedLossyConversion:(nullable BOOL *)lossy;
 @end
+// Writes the settings of the app and of its groups to disk, for its widgets and extensions, which are programs of their own.
+FOUNDATION_EXPORT void _saveDefaults(void);
