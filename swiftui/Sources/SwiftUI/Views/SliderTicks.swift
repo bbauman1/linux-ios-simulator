@@ -71,6 +71,15 @@ extension Slider {
     }
 }
 extension Slider where ValueLabel == EmptyView {
+    // `currentValueLabel` can be left out too. With nothing else either, the older initializer is meant.
+    public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, neutralValue: V?, enabledBounds: ClosedRange<V>? = nil, @ViewBuilder label: () -> Label,
+        onEditingChanged: @escaping (Bool) -> Void = { _ in }) where V.Stride: BinaryFloatingPoint {
+        self.init(value, bounds, nil, neutralValue, enabledBounds, [], label, { EmptyView() }, { EmptyView() }, onEditingChanged)
+    }
+    public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, enabledBounds: ClosedRange<V>, @ViewBuilder label: () -> Label,
+        onEditingChanged: @escaping (Bool) -> Void = { _ in }) where V.Stride: BinaryFloatingPoint {
+        self.init(value, bounds, nil, nil, enabledBounds, [], label, { EmptyView() }, { EmptyView() }, onEditingChanged)
+    }
     public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, neutralValue: V? = nil, enabledBounds: ClosedRange<V>? = nil, @ViewBuilder label: () -> Label,
         @ViewBuilder currentValueLabel: () -> some View,
         onEditingChanged: @escaping (Bool) -> Void = { _ in }) where V.Stride: BinaryFloatingPoint {

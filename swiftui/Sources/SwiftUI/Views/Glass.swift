@@ -360,8 +360,8 @@ private struct ButtonGlass: ViewModifier {
 }
 extension Color.Resolved {
     /// Prominent buttons in bars have black labels on light tints: on white and yellow, not on orange (page light-tints of test app 14, iOS 27.2).
-    /// Where between them it changes is a guess. Buttons in the page keep white ones, even on white.
-    var takesBlackInBars: Bool { 0.2126 * red + 0.7152 * green + 0.0722 * blue > 0.7 }
+    /// Between them it changes from 0.74 to 0.78 (page between-tints). Buttons in the page keep white ones, even on white.
+    var takesBlackInBars: Bool { 0.2126 * red + 0.7152 * green + 0.0722 * blue > 0.765 }
     /// The tint of a disabled prominent button is gray, and lighter for lighter colors. Fitted to glass-off in test app 18 on iOS 27.2.
     func disabledOnGlass(isDark: Bool) -> Color {
         let r = Double(red), g = Double(green), b = Double(blue)
@@ -685,10 +685,10 @@ struct GlassSegments: View {
 struct GlassTabBar: View {
     let labels: [TabItemKey.Item], current: Int, edge: TabBarEdge, select: @MainActor (Int) -> Void
     /// The app chose light or dark for the bar with `toolbarColorScheme`. Then the selected tab is white or black too, measured on iOS 27.2
-    /// without a tint. With one of the app's own it keeps that, which is a guess.
+    /// (pages bar-scheme and scheme-tint), also in an app with a tint of its own.
     var hasScheme = false
     @Environment(\.tint) private var tint
-    private var chosen: AnyShapeStyle { hasScheme && tint == nil ? AnyShapeStyle(Color.primary) : AnyShapeStyle(TintShapeStyle()) }
+    private var chosen: AnyShapeStyle { hasScheme ? AnyShapeStyle(Color.primary) : AnyShapeStyle(TintShapeStyle()) }
     @Environment(\.tabBarMinimizeBehavior) private var minimizeBehavior
     @Environment(\.tabAccessory) private var accessory
     @Environment(\.editing) private var editing

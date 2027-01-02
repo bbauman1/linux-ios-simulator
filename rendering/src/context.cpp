@@ -392,7 +392,9 @@ const float kGlassBlends[kGlassBlendCount][5] = {
     // Gray text on them, for label colors that are 60, 30 and 18 (dark 16) percent opaque. Within 5 levels.
     {0, -0.144f, -0.061f, -0.865f, 1}, {0, 0.024f, -0.881f, -0.907f, 1}, {0, -1.605f, 0.033f, -2.323f, 1}, {0, -0.761f, -0.917f, -1.721f, 1},
     {0, 0.017f, -0.046f, -0.823f, 1}, {0, -0.628f, -1.029f, -1.690f, 1}, {0, -2.235f, 0.080f, -3.009f, 1}, {0, -2.200f, -0.975f, -3.199f, 1},
-    {0, -2.140f, 0.059f, -2.911f, 1}, {0, -2.393f, -1.103f, -3.476f, 1}};
+    {0, -2.140f, 0.059f, -2.911f, 1}, {0, -2.393f, -1.103f, -3.476f, 1},
+    // On thin material, page texts-on-other-materials. Within 3 levels.
+    {0, -0.142f, -0.040f, -0.839f, 1}, {0, 0.027f, -0.875f, -0.876f, 1}, {0, 0.026f, -0.033f, -0.800f, 1}, {0, -0.603f, -1.022f, -1.631f, 1}};
 static const std::array<sk_sp<SkBlender>, kGlassBlendCount> &glass_blenders() {
     static const auto all = [] {
         auto [effect, error] = SkRuntimeEffect::MakeForBlender(SkString(

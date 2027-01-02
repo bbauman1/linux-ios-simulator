@@ -198,15 +198,14 @@ struct GraysOnMaterialsPage: View {
 
 /// The same grays for text and symbols, large enough to read their color.
 struct TextsOnMaterialsPage: View {
+    var materials: [Material] = [.ultraThinMaterial, .regularMaterial, .thickMaterial]
     private let columns: [Color] = [.white, Color(white: 0.5), .black, Color(red: 0.8, green: 0.15, blue: 0.25), Color(red: 0.1, green: 0.25, blue: 0.8), Color(red: 0.95, green: 0.8, blue: 0.1)]
 
     var body: some View {
         ZStack {
             HStack(spacing: 0) { ForEach(columns.indices, id: \.self) { columns[$0] } }.ignoresSafeArea()
             VStack(spacing: 16) {
-                texts.background(.ultraThinMaterial)
-                texts.background(.regularMaterial)
-                texts.background(.thickMaterial)
+                ForEach(materials.indices, id: \.self) { texts.background(materials[$0]) }
             }
         }
     }

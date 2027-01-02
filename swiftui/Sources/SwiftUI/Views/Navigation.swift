@@ -1004,7 +1004,7 @@ struct SharedBarGlass: View {
         if size > 44, children.allSatisfy({ !$0.traits.isButton }) { return 5 }
         if children.contains(where: { $0.traits.textLeading != nil && $0.traits.isButton }) { return 16 }
         if children.contains(where: { $0.traits.textLeading != nil }) { return 5 }
-        return isOnPad ? 7 : 10
+        return isOnPad ? 7 : 6  // measured on iOS 27.2 with wide symbols (page wide-symbols of test app 14)
     }
     var body: some View {
         HStack(spacing: 30) { ForEach(children, id: \.id) { $0.frame(minWidth: isOnPad && size <= 44 && $0.traits.textLeading == nil ? 22 : nil) } }

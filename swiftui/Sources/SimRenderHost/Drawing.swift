@@ -247,7 +247,7 @@ final class KeptGlass {
         sr_context_clip_rect(context, SrRect(area()))
         let isLabel = paint?.isGlassLabel == true
         if let gray {
-            let row = gray.materialGray > 3 ? 4 : Int(gray.materialGray - 2) * 2 + (gray.isOnThinMaterial ? 0 : 1)
+            let row = gray.materialGray > 3 ? 4 : Int(gray.materialGray - 2) + (gray.materialThickness == 1 ? 5 : Int(gray.materialGray - 2) + (gray.materialThickness == 0 ? 0 : 1))
             sr_context_set_blend_mode(context, SrBlendMode(rawValue: SR_BLEND_MATERIAL_TEXT_LIGHT.rawValue + numericCast(row * 2 + (dark ? 1 : 0))))
         } else { sr_context_set_blend_mode(context, isLabel ? (dark ? SR_BLEND_GLASS_SECOND_DARK : SR_BLEND_GLASS_SECOND_LIGHT) : dark ? SR_BLEND_GLASS_TINT_DARK : SR_BLEND_GLASS_TINT_LIGHT) }
         sr_context_begin_layer(context)

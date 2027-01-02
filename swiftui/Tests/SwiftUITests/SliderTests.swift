@@ -34,6 +34,7 @@ import Testing
         #expect(value == 0.6)
         let stepped = Slider(value: binding, in: 0...1, step: 0.25) { Text("Level") } tick: { $0 == 0.5 ? nil : SliderTick($0) }
         #expect(stepped.ticks == [0, 0.25, 0.75, 1])
+        #expect(Slider(value: binding, in: 0...1, neutralValue: 0.3) { Text("Level") }.neutral == 0.3)
     }
     @Test func labelsAtTheEndsAreOfTheSlidersType() {
         let ends: Slider<Text, Image> = Slider(value: .constant(0.5)) { Text("Level") } minimumValueLabel: { Image(systemName: "minus") } maximumValueLabel: { Image(systemName: "plus") }
