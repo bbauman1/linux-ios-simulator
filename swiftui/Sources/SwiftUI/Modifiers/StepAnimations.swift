@@ -174,7 +174,10 @@ extension KeyframeTrack where Root == Value {
 public struct _KeyframeGroup<Value>: Keyframes { public typealias Body = Self; public let _motions: [_KeyframeMotion<Value>] }
 @resultBuilder public enum KeyframesBuilder<Value> {
     public static func buildExpression<K: Keyframes>(_ content: K) -> _KeyframeGroup<Value> where K.Value == Value { .init(_motions: content._motions) }
-    public static func buildBlock(_ parts: _KeyframeGroup<Value>...) -> _KeyframeGroup<Value> { buildArray(parts) }
+    public static func buildBlock() -> _KeyframeGroup<Value> { .init(_motions: []) }
+    public static func buildPartialBlock(first: _KeyframeGroup<Value>) -> _KeyframeGroup<Value> { first }
+    public static func buildPartialBlock(accumulated: _KeyframeGroup<Value>, next: _KeyframeGroup<Value>) -> _KeyframeGroup<Value> { .init(_motions: accumulated._motions + next._motions) }
+    public static func buildFinalResult(_ part: _KeyframeGroup<Value>) -> _KeyframeGroup<Value> { part }
     public static func buildArray(_ parts: [_KeyframeGroup<Value>]) -> _KeyframeGroup<Value> { .init(_motions: parts.flatMap(\._motions)) }
     public static func buildOptional(_ part: _KeyframeGroup<Value>?) -> _KeyframeGroup<Value> { part ?? .init(_motions: []) }
     public static func buildEither(first part: _KeyframeGroup<Value>) -> _KeyframeGroup<Value> { part }
@@ -183,7 +186,13 @@ public struct _KeyframeGroup<Value>: Keyframes { public typealias Body = Self; p
 extension KeyframesBuilder where Value: Animatable {
     /// Keyframes without a track move the value itself.
     public static func buildExpression<K: KeyframeTrackContent>(_ content: K) -> _KeyframeSegments<Value> where K.Value == Value { .init(_segments: content._segments) }
-    public static func buildBlock(_ parts: _KeyframeSegments<Value>...) -> _KeyframeGroup<Value> { .init(_motions: [_KeyframeMotion(\.self, parts.flatMap(\._segments))]) }
+    public static func buildPartialBlock(first: _KeyframeSegments<Value>) -> _KeyframeSegments<Value> { first }
+    public static func buildPartialBlock(accumulated: _KeyframeSegments<Value>, next: _KeyframeSegments<Value>) -> _KeyframeSegments<Value> { .init(_segments: accumulated._segments + next._segments) }
+    public static func buildArray(_ parts: [_KeyframeSegments<Value>]) -> _KeyframeSegments<Value> { .init(_segments: parts.flatMap(\._segments)) }
+    public static func buildOptional(_ part: _KeyframeSegments<Value>?) -> _KeyframeSegments<Value> { part ?? .init(_segments: []) }
+    public static func buildEither(first part: _KeyframeSegments<Value>) -> _KeyframeSegments<Value> { part }
+    public static func buildEither(second part: _KeyframeSegments<Value>) -> _KeyframeSegments<Value> { part }
+    public static func buildFinalResult(_ part: _KeyframeSegments<Value>) -> _KeyframeGroup<Value> { .init(_motions: [_KeyframeMotion(\.self, part._segments)]) }
 }
 
 public struct KeyframeTimeline<Value> {
