@@ -543,6 +543,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     public init(selection: Binding<SelectionValue?>?, @ViewBuilder content: () -> Content) { (self.content, self.selection) = (content(), selection.map { ListSelection(single: $0) }) }
     public init(selection: Binding<Set<SelectionValue>>?, @ViewBuilder content: () -> Content) { (self.content, self.selection) = (content(), selection.map { ListSelection(set: $0) }) }
     @Environment(\.listSectionSpacing) private var spacing
+    @Environment(\.defaultMinListHeaderHeight) private var minimumHeader
     @Environment(\.listRowSpacing) private var rowSpacing
     @Environment(\.columnKind) private var columnKind
     @Environment(\.columnFloats) private var columnFloats
@@ -633,7 +634,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
                     if isSidebar {
                         ForEach(group.headers) { $0.frame(maxWidth: .infinity, alignment: .leading).padding(EdgeInsets(top: isFirst ? 11.75 : usesGlass ? 21.75 : 22.25, leading: edge, bottom: 11.75, trailing: edge)) }
                     } else if isPlain { ForEach(group.headers) { PlainHeader(header: $0, extent: extent) }.zIndex(extent.level) } else {
-                        ForEach(group.headers) { $0.padding(usesGlass ? EdgeInsets(top: 10, leading: 20, bottom: 10, trailing: 20).reachingEdges(reachesEdges) : $0.traits.list.isProminent ? EdgeInsets(top: 8, leading: edge, bottom: 11, trailing: edge) : EdgeInsets(top: 17, leading: edge, bottom: 6, trailing: edge)).padding(sides) }
+                        ForEach(group.headers) { $0.padding(usesGlass ? EdgeInsets(top: 10, leading: 20, bottom: 10, trailing: 20).reachingEdges(reachesEdges) : $0.traits.list.isProminent ? EdgeInsets(top: 8, leading: edge, bottom: 11, trailing: edge) : EdgeInsets(top: 17, leading: edge, bottom: 6, trailing: edge)).frame(minHeight: minimumHeader).padding(sides) }
                     }
                     LayoutView(layout: VStackLayout(spacing: rowSpacing ?? 0), content:
                         ForEach(group.rows) { [places] row in ListRow(row: row, below: places[row.id].flatMap { $0 + 1 < group.rows.count ? group.rows[$0 + 1].traits.list : nil }, hasSeparator: !hasCards && !isSidebar && (isPlain || reachesEdges ? row.id != group.rows.last?.id || !row.traits.list.hidesSectionBottom : row.id != group.rows.last?.id), endsSection: row.id == group.rows.last?.id, cardRadius: hasCards ? radius : nil, startsList: (reachesEdges || isPlain && !isMiddle && isFirst && group.headers.isEmpty) && row.id == group.rows.first?.id, reachesEdges: reachesEdges, isInset: isInset, isPlain: isPlain, selection: selection, isEditing: isEditing, look: look, outer: outer) }.environment(\.appearsWhenDrawn, true), isLazy: true)
@@ -703,12 +704,13 @@ final class SectionExtentItem: UnaryItem {
 /// The header of a plain section, which stays at the top while its rows scroll by.
 private struct PlainHeader: View {
     let header: ChildView, extent: SectionExtent
+    @Environment(\.defaultMinListHeaderHeight) private var minimumHeight
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.isWideWindow) private var isWide
     @Environment(\.hasWindowButtons) private var hasWindowButtons
     var body: some View {
-        header.padding(usesGlass ? EdgeInsets(top: 10, leading: hasWindowButtons || isWide && sizeClass == .regular ? 20 : 16, bottom: 10, trailing: 16) : EdgeInsets(top: header.traits.list.isProminent ? 8 : 4, leading: isWide ? 16 : 20, bottom: header.traits.list.isProminent ? 11 : 4, trailing: isWide ? 16 : 20)).frame(maxWidth: .infinity, alignment: .leading)
+        header.padding(usesGlass ? EdgeInsets(top: 10, leading: hasWindowButtons || isWide && sizeClass == .regular ? 20 : 16, bottom: 10, trailing: 16) : EdgeInsets(top: header.traits.list.isProminent ? 8 : 4, leading: isWide ? 16 : 20, bottom: header.traits.list.isProminent ? 11 : 4, trailing: isWide ? 16 : 20)).frame(maxWidth: .infinity, minHeight: minimumHeight, alignment: .leading)
             .modifyItems { PinnedItem($0, id: $1, env: $2, extent: extent, hasBar: true) }
             .transformPreference(BarKey.self) { $0.hasPinnedHeaders = true }
     }

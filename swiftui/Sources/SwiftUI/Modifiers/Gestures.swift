@@ -44,11 +44,10 @@ private struct GestureView<Content: View, G: Gesture>: View {
     var box: GestureBox<G>
     let isEnabled: Bool, configure: @MainActor (Interaction) -> Void
     /// Whether the gestures of the views inside are turned off.
-    var mutesInside = false
-    init(content: Content, box: GestureBox<G>, isEnabled: Bool, mutesInside: Bool = false, configure: @escaping @MainActor (Interaction) -> Void) {
-        (self.content, self.box, self.isEnabled, self.mutesInside, self.configure) = (content, box, isEnabled, mutesInside, configure)
+    init(content: Content, box: GestureBox<G>, isEnabled: Bool, configure: @escaping @MainActor (Interaction) -> Void) {
+        (self.content, self.box, self.isEnabled, self.configure) = (content, box, isEnabled, configure)
     }
-    var body: some View { content.interactive { $0.mutesInside = mutesInside; if isEnabled { configure($0); box.gesture._install(_GestureTarget($0), .init()) } } }
+    var body: some View { content.interactive { if isEnabled { configure($0); box.gesture._install(_GestureTarget($0), .init()) } } }
 }
 public struct _GestureStep<Base: Gesture>: Gesture {
     public typealias Body = Never
@@ -133,6 +132,7 @@ public struct TapGesture: Gesture {
     public func _install(_ target: _GestureTarget, _ actions: _GestureActions<Void>) {
         guard hearsFingers else { return }
         target.interaction.tapCount = count
+        target.interaction.isTapGesture = true
         target.interaction.onTap = { actions.ended(()); actions.finished() }
     }
 }
@@ -148,6 +148,7 @@ public struct SpatialTapGesture: Gesture {
         guard hearsFingers else { return }
         let space = coordinateSpace
         target.interaction.tapCount = count
+        target.interaction.isTapGesture = true
         target.interaction.onTap = { [weak interaction = target.interaction] in
             // Without a finger, as in VoiceOver, there is no place.
             let place = interaction.flatMap { own in own.tapPlace.map { $0.window - own.start(of: space, $0.window - $0.view) } }
@@ -301,9 +302,9 @@ public struct GestureMask: OptionSet, Sendable {
 extension View {
     /// Gestures on views inside win over those outside.
     nonisolated public func gesture<G: Gesture>(_ gesture: G, isEnabled: Bool = true) -> some View { GestureView(content: self, box: .init(gesture: gesture), isEnabled: isEnabled) { _ in } }
-    nonisolated public func gesture<G: Gesture>(_ gesture: G, including mask: GestureMask) -> some View { GestureView(content: self, box: .init(gesture: gesture), isEnabled: mask.contains(.gesture), mutesInside: !mask.contains(.subviews)) { _ in } }
-    nonisolated public func simultaneousGesture<G: Gesture>(_ gesture: G, including mask: GestureMask) -> some View { GestureView(content: self, box: .init(gesture: gesture), isEnabled: mask.contains(.gesture), mutesInside: !mask.contains(.subviews)) { $0.isSimultaneous = true } }
-    nonisolated public func highPriorityGesture<G: Gesture>(_ gesture: G, including mask: GestureMask) -> some View { GestureView(content: self, box: .init(gesture: gesture), isEnabled: mask.contains(.gesture), mutesInside: !mask.contains(.subviews)) { $0.isHighPriority = true } }
+    nonisolated public func gesture<G: Gesture>(_ gesture: G, including mask: GestureMask) -> some View { GestureView(content: self, box: .init(gesture: gesture), isEnabled: mask.contains(.gesture)) { _ in } }
+    nonisolated public func simultaneousGesture<G: Gesture>(_ gesture: G, including mask: GestureMask) -> some View { GestureView(content: self, box: .init(gesture: gesture), isEnabled: mask.contains(.gesture)) { $0.isSimultaneous = true } }
+    nonisolated public func highPriorityGesture<G: Gesture>(_ gesture: G, including mask: GestureMask) -> some View { GestureView(content: self, box: .init(gesture: gesture), isEnabled: mask.contains(.gesture)) { $0.isHighPriority = true } }
     nonisolated public func simultaneousGesture<G: Gesture>(_ gesture: G, isEnabled: Bool = true) -> some View { GestureView(content: self, box: .init(gesture: gesture), isEnabled: isEnabled) { $0.isSimultaneous = true } }
     nonisolated public func highPriorityGesture<G: Gesture>(_ gesture: G, isEnabled: Bool = true) -> some View { GestureView(content: self, box: .init(gesture: gesture), isEnabled: isEnabled) { $0.isHighPriority = true } }
 }

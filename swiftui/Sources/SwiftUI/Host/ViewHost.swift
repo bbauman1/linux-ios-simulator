@@ -498,10 +498,7 @@ import Foundation
     // MARK: Input
 
     func interactions(at point: CGPoint) -> [(interaction: Interaction, unit: CGPoint)] {
-        var hits = update().hitTest(point) ?? []
-        if let outer = hits.lastIndex(where: \.interaction.mutesInside) {
-            hits = hits[..<outer].filter { $0.interaction.onScroll != nil || $0.interaction.text != nil || $0.interaction.onSlide != nil } + hits[outer...]
-        }
+        let hits = update().hitTest(point) ?? []
         return hits.contains { $0.interaction.isHighPriority } ? hits.filter(\.interaction.isHighPriority) + hits.filter { !$0.interaction.isHighPriority } : hits
     }
     /// Sends a tap. Returns false when nothing at the point responds.

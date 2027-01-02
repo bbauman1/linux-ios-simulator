@@ -135,10 +135,10 @@ extension EnvironmentValues { fileprivate var marked: Int { get { self[MarkKey.s
             }.onSubmit { log.lines.append("form") }.searchable(text: $q, placement: .navigationBarDrawer(displayMode: .always)).onSubmit(of: .search) { log.lines.append("search") }.onSubmit(of: [.search, .text]) { log.lines.append("any") } } } }
         let log = Log(), h = phone(Page(log: log)); _ = h.render()
         func submit(_ e: AccessibilityElement?) -> [String] { log.lines = []; h.tap(e); h.type("x\n"); _ = h.render(); return log.lines }
-        #expect(submit(h.element(identifier: "a")) == ["field", "form", "any"], "\(log.lines)")
+        #expect(submit(h.element(identifier: "a")) == ["any", "form", "field"], "\(log.lines)")
         #expect(submit(h.element(identifier: "b")) == [], "\(log.lines)")
         func field(_ e: AccessibilityElement) -> AccessibilityElement? { e.role.lowercased().contains("search") ? e : e.children.lazy.compactMap(field).first }
-        #expect(submit(h.accessibilityElements().lazy.compactMap(field).first) == ["search", "any"], "\(log.lines)")
+        #expect(submit(h.accessibilityElements().lazy.compactMap(field).first) == ["any", "search"], "\(log.lines)")
     }
     /// As on Apple's simulator, 18.0 and 27.2 (2027-01-02).
     @Test(arguments: [18, 27]) func menusInTheMiddleOpenUpwards(ios: Int) {
@@ -181,9 +181,20 @@ extension EnvironmentValues { fileprivate var marked: Int { get { self[MarkKey.s
         } }
         for part in 0...10 {
             let h = phone(Page(part: part), ios: ios); _ = h.render(); _ = h.render()
-            let wanted = part == 4 || part == 5 ? "p 7" : part < 2 || part == 6 || part == 9 ? "p 7 0" : "p 7 3"
-            #expect(h.labels.contains(wanted) && (part != 0 || h.labels.contains("q 7 0")), "\(part): \(h.labels)")
+            let wanted = part == 4 || part == 5 ? "p 7" : "p 7 3"
+            #expect(h.labels.contains(wanted) && (part != 0 || h.labels.contains("q 7 3")), "\(part): \(h.labels)")
         }
+    }
+    /// Apple's sizes, on iOS 18.0 and 27.2 (pages `handed` and `row-heights` of test-apps/29-used-swiftui).
+    @Test(arguments: [18, 27]) func barTextsTakeTheFontOfTheirPage(ios: Int) {
+        let h = phone(NavigationStack { Text("page").toolbar { ToolbarItem(placement: .topBarTrailing) { Text("top") }; ToolbarItem(placement: .bottomBar) { Text("first") }; ToolbarItem(placement: .bottomBar) { Button("last") {} } }.font(.footnote) }, ios: ios); _ = h.render()
+        for name in ["top", "first"] { #expect(abs(h.element(label: name)!.frame[3] - 15.7) < 0.5, "\(h.element(label: name)!.frame)") }
+        if ios == 18 { #expect(h.element(label: "first")!.frame[0] == 16 && h.element(label: "last")!.frame[0] > 330) }
+    }
+    @Test(arguments: [(18, 119.0, 406.667), (27, 122, 409.667)]) func headersHaveALeastHeight(ios: Int, first: Double, second: Double) {
+        let h = phone(List { Section("A") { Text("a"); Text("b"); Text("c") }; Section("B") { Text("d") } }.environment(\.defaultMinListRowHeight, 70).environment(\.defaultMinListHeaderHeight, 60), ios: ios); _ = h.render()
+        let top = h.element(label: "a")!.frame[1]
+        #expect(abs(h.element(label: "d")!.frame[1] - top - (second - first)) < 0.5, "\(top)")
     }
     @Test func barButtonsChangeTheirPage() {
         struct Close: View { @Environment(\.dismiss) var dismiss; var body: some View { Button("close") { dismiss() } } }

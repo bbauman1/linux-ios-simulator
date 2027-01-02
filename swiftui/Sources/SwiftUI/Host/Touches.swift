@@ -456,7 +456,7 @@ extension ViewHost {
             let run = { interaction.tapPlace = place; action(); interaction.tapPlace = nil }
             if waits { waitingTap = (time + 0.35, run) } else { run() }
         }
-        for (interaction, id) in touch.targets {
+        for (index, (interaction, id)) in touch.targets.enumerated() {
             guard interaction.onTap != nil || interaction.text != nil || interaction.onSlide != nil else { continue }
             if interaction.tapCount > 1 {
                 let count = lastTap.map { $0.node == id && time - $0.time < 0.35 ? $0.count + 1 : 1 } ?? 1
@@ -464,11 +464,18 @@ extension ViewHost {
                 // Until there are enough taps, a view further out can react to a single one.
                 if count < interaction.tapCount {
                     guard interaction.isEnabled else { continue }
-                    if let fewer = interaction.fewerTaps.first(where: { $0.count == count }) { return act(interaction, id, waits: fewer.waits, fewer.action) }
+                    if let fewer = interaction.fewerTaps.first(where: { $0.count == count }) { return act(interaction, id, waits: fewer.waits || !environment.usesGlass, fewer.action) }
                     waits = true
                     continue
                 }
+                if interaction.fewerTaps.contains(where: { !$0.waits }) { waitingTap?.action() }
                 (lastTap, waitingTap) = (nil, nil)
+            } else if interaction.isTapGesture, interaction.isEnabled, let (outer, outerID) = touch.targets[(index + 1)...].first(where: { $0.interaction.tapCount > 1 && $0.interaction.isEnabled }), let onTap = interaction.onTap {
+                // A double tap further out comes before the single one in here.
+                let count = lastTap.map { $0.node == outerID && time - $0.time < 0.35 ? $0.count + 1 : 1 } ?? 1
+                guard count >= outer.tapCount, let all = outer.onTap else { lastTap = (outerID, time, count); return act(interaction, id, waits: true, onTap) }
+                (lastTap, waitingTap) = (nil, nil)
+                return act(outer, outerID, waits: false, all)
             }
             guard interaction.isEnabled else { return }
             // Letting go well outside the view is not a tap.

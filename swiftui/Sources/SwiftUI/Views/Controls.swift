@@ -512,9 +512,9 @@ extension EnvironmentValues {
     @_spi(Host) public var focusBinding: Binding<Bool>? { get { self[FocusKey.self] } set { self[FocusKey.self] = newValue } }
 }
 extension View {
-    /// Actions of `onSubmit` further out run too, after this one. `submitScope` keeps them away.
+    /// Actions of `onSubmit` further out run too, before this one. `submitScope` keeps them away.
     nonisolated public func onSubmit(of triggers: SubmitTriggers = .text, _ action: @escaping () -> Void) -> some View {
-        modifier(SteadyAction(keyPath: \.submit, action: action, make: { newest in [SubmitAction(triggers: triggers) { MainActor.assumeIsolated { newest() }() }] }, add: { $0 = $1 + ($0 ?? []) }))
+        modifier(SteadyAction(keyPath: \.submit, action: action, make: { newest in [SubmitAction(triggers: triggers) { MainActor.assumeIsolated { newest() }() }] }, add: { $0 = ($0 ?? []) + $1 }))
     }
     nonisolated public func focused(_ condition: FocusState<Bool>.Binding) -> some View { environment(\.focusBinding, condition.binding) }
     nonisolated public func focused<V: Hashable>(_ binding: FocusState<V>.Binding, equals value: V) -> some View {

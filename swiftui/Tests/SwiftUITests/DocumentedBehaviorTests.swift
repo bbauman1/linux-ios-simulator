@@ -40,6 +40,27 @@ import CoreGraphics
         tap(4); tap(5); h.advance(to: 6); #expect(log.lines == ["two", "one", "one", "one"])
         h.tap(at: p); #expect(log.lines.count == 5 && log.lines.last == "one")
     }
+    /// As on Apple's simulator: the single tap inside waits for the double tap outside, and a button doesn't.
+    @Test func anInnerTapWaitsForAnOuterDoubleTap() {
+        let log = Log(), p = CGPoint(x: 200, y: 400)
+        let h = phone(Color.red.onTapGesture { log.lines.append("one") }.onTapGesture(count: 2) { log.lines.append("two") }); _ = h.render()
+        func tap(_ h: ViewHost, _ t: Double) { h.touchBegan(at: p, time: t); h.touchEnded(at: p, time: t + 0.05) }
+        tap(h, 0); #expect(log.lines.isEmpty); h.advance(to: 1); #expect(log.lines == ["one"])
+        tap(h, 2); tap(h, 2.2); h.advance(to: 3); #expect(log.lines == ["one", "two"])
+        let b = phone(Button { log.lines.append("button") } label: { Color.red }.onTapGesture(count: 2) { log.lines.append("two") }); _ = b.render()
+        tap(b, 0); #expect(log.lines.last == "button")
+    }
+    /// iOS 18 tells a single tap only when no second one came, or together with the double one.
+    @Test func simultaneousSingleTapsAreLateOnIOS18() {
+        let log = Log(), p = CGPoint(x: 200, y: 400)
+        for ios in [18, 27] {
+            log.lines = []
+            let h = phone(Color.red.gesture(TapGesture(count: 2).onEnded { log.lines.append("two") }.simultaneously(with: TapGesture().onEnded { log.lines.append("one") })), ios: ios); _ = h.render()
+            func tap(_ t: Double) { h.touchBegan(at: p, time: t); h.touchEnded(at: p, time: t + 0.05) }
+            tap(0); #expect(log.lines.isEmpty == (ios == 18)); h.advance(to: 1); #expect(log.lines == ["one"])
+            tap(2); tap(2.2); h.advance(to: 3); #expect(log.lines == ["one", "one", "two"])
+        }
+    }
     @Test func simultaneousTapsBothCount() {
         let log = Log()
         let h = phone(Color.red.gesture(TapGesture(count: 2).onEnded { log.lines.append("two") }.simultaneously(with: TapGesture().onEnded { log.lines.append("one") })))
@@ -47,7 +68,8 @@ import CoreGraphics
         for t in [0, 0.2] { h.touchBegan(at: CGPoint(x: 200, y: 400), time: t); h.touchEnded(at: CGPoint(x: 200, y: 400), time: t + 0.05) }
         #expect(log.lines == ["one", "two"])
     }
-    @Test(arguments: [(3, "in"), (1, "out"), (2, "in"), (0, "")]) func masksTurnGesturesOff(_ mask: UInt32, _ expected: String) {
+    /// Without `.subviews` the gestures inside go on all the same, and so do buttons. Measured on iOS 18.0 and 27.2.
+    @Test(arguments: [(3, "in"), (1, "in"), (2, "in"), (0, "in")]) func masksLeaveTheGesturesInside(_ mask: UInt32, _ expected: String) {
         let log = Log()
         let h = phone(Color.red.onTapGesture { log.lines.append("in") }.gesture(TapGesture().onEnded { log.lines.append("out") }, including: GestureMask(rawValue: mask)))
         _ = h.render()

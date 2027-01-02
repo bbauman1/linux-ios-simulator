@@ -12,8 +12,8 @@ struct BottomBar: View {
     var body: some View {
         let content = bar.get(), entries = Array(content.items.filter { $0.placement.side == .bottom }.enumerated())
         if entries.contains(where: { !$0.element.isSpacer }), !content.hidesBottomBar, (editing?.coveredHeight ?? 0) == 0 {
-            ChildrenReader(ForEach(entries, id: \.offset) { _, entry in
-                if !entry.isSpacer { entry.barContent.environment(\.font, usesGlass ? .body.weight(.medium) : nil).trait { if entry.placement.isStatus { $0.isBarStatus = true } } }
+            ChildrenReader(ForEach(entries, id: \.offset) { index, entry in
+                if !entry.isSpacer { entry.barContent.environment(\.font, usesGlass ? .body.weight(.medium) : nil).trait { $0.barEntry = index; if entry.placement.isStatus { $0.isBarStatus = true } } }
                 else if usesGlass, entry.isFlexible { Spacer(minLength: 0) }
                 else { Color.clear.frame(width: 0, height: 0).trait { $0.splitsBarGlass = true } }
             }.environment(\.stackAxis, .horizontal)) { children in
@@ -66,10 +66,12 @@ struct BottomBar: View {
         .frame(height: isWide ? 54 : tabBarEdge == nil ? 52 : 56, alignment: .top)
     }
     @ViewBuilder private func plain(_ children: [ChildView], _ content: BarContent) -> some View {
-        // Texts keep 24 points from the edges and icons 16. Without a spacer, everything is at the leading end, except for one text alone.
+        // Titles of buttons keep 24 points from the edges, icons and texts 16. Without a spacer, the first toolbar item is at the
+        // leading end and the others at the trailing one. What is in a group stays together, and one text alone is in the middle.
         let shown = children.filter { !$0.traits.splitsBarGlass }, sides = around(shown), status = sides.status
         let items = shown.filter { !$0.traits.isBarStatus }, isSplit = !status.isEmpty && !items.isEmpty
-        let first = items.first?.traits.textLeading != nil, last = items.last?.traits.textLeading != nil
+        func isTitle(_ child: ChildView?) -> Bool { child?.traits.textLeading != nil && child?.traits.isButton == true }
+        let first = isTitle(items.first), last = isTitle(items.last)
         // On an iPad everything is in the middle, unless spacers push it apart.
         let hasSpacer = items.contains(where: \.traits.isSpacer)
         // The status is in the middle of what the margins leave, and a text at an end has a margin.
@@ -79,9 +81,13 @@ struct BottomBar: View {
                 ForEach(sides.start, id: \.id) { $0.padding(.horizontal, 8) }
                 Spacer(minLength: 0)
                 ForEach(sides.end, id: \.id) { $0.padding(.horizontal, 8) }
+            } else if !hasSpacer, !isWide, let entry = items.first?.traits.barEntry, items.last?.traits.barEntry != entry {
+                ForEach(items.filter { $0.traits.barEntry == entry }, id: \.id) { $0.padding(.horizontal, 8) }
+                Spacer(minLength: 0)
+                ForEach(items.filter { $0.traits.barEntry != entry }, id: \.id) { $0.padding(.horizontal, 8) }
             } else { ForEach(items, id: \.id) { child in if child.traits.isSpacer { Spacer(minLength: 0) } else { child.padding(.horizontal, 8) } } }
         }
-            .frame(maxWidth: .infinity, alignment: isWide && !hasSpacer || items.count == 1 && first && status.isEmpty ? .center : .leading).frame(height: isWide ? 45 : 44)
+            .frame(maxWidth: .infinity, alignment: isWide && !hasSpacer || items.count == 1 && items[0].traits.textLeading != nil && status.isEmpty ? .center : .leading).frame(height: isWide ? 45 : 44)
             .padding(EdgeInsets(top: 5, leading: first ? 16 : 8, bottom: 0, trailing: last ? 16 : 8))
             .overlay { HStack(spacing: 0) { ForEach(status, id: \.id) { $0.padding(.horizontal, $0.traits.textLeading == nil ? 8 : 0) } }.padding(.top, 5).offset(x: shift) }
             .modifier(TabBarBackground(edge: title.bottom, style: content.bottomBackground, visibility: content.bottomVisibility, scheme: content.bottomScheme))

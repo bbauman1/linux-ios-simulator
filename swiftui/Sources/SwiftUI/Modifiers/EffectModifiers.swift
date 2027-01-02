@@ -98,7 +98,7 @@ extension View {
             return EffectItem(base, id: id, env: env) { $0.interaction = interaction }
         }
     }
-    nonisolated public func onTapGesture(count: Int = 1, perform action: @escaping () -> Void) -> some View { interactive { $0.onTap = action; $0.tapCount = count } }
+    nonisolated public func onTapGesture(count: Int = 1, perform action: @escaping () -> Void) -> some View { interactive { $0.onTap = action; $0.tapCount = count; $0.isTapGesture = true } }
     nonisolated public func onTapGesture(count: Int = 1, coordinateSpace: some CoordinateSpaceProtocol = .local, perform action: @escaping (CGPoint) -> Void) -> some View { gesture(SpatialTapGesture(count: count, coordinateSpace: coordinateSpace).onEnded { action($0.location) }) }
     @_disfavoredOverload nonisolated public func onTapGesture(count: Int = 1, coordinateSpace: CoordinateSpace, perform action: @escaping (CGPoint) -> Void) -> some View { gesture(SpatialTapGesture(count: count, coordinateSpace: coordinateSpace).onEnded { action($0.location) }) }
     nonisolated public func onLongPressGesture(minimumDuration: Double = 0.5, maximumDistance: CGFloat = 10, perform action: @escaping () -> Void, onPressingChanged: ((Bool) -> Void)? = nil) -> some View { interactive { $0.onLongPress = action; ($0.longPressDuration, $0.longPressDistance) = (minimumDuration, maximumDistance); $0.onPress = onPressingChanged } }

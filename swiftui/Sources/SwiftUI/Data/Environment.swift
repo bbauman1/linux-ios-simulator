@@ -48,7 +48,7 @@ public struct EnvironmentValues: CustomStringConvertible {
         }
     }
     /// What parts of a page that are shown elsewhere, such as the buttons in the bar, take from the page: the app's own objects and values,
-    /// and those of SwiftUI that don't say how something looks.
+    /// and some of SwiftUI's, as measured on iOS 18.0 and 27.2. The tint goes with each toolbar item.
     var handedOn: EnvironmentValues {
         var copy = self
         copy.values = values.filter { HandedKeys.contains($0.key) }
@@ -191,7 +191,7 @@ extension DismissAction: ViewValueComparable {
 
 /// Which values `handedOn` has. Keys are found by their type, whose name says which module it is from.
 enum HandedKeys {
-    nonisolated(unsafe) private static var known: [ObjectIdentifier: Bool] = [Keys.Enabled.self, Keys.CurrentLocale.self, Keys.CurrentCalendar.self, Keys.CurrentTimeZone.self, Keys.OpenURL.self, Keys.Dismiss.self, EditModeKey.self]
+    nonisolated(unsafe) private static var known: [ObjectIdentifier: Bool] = [Keys.Enabled.self, Keys.CurrentLocale.self, Keys.CurrentCalendar.self, Keys.CurrentTimeZone.self, Keys.OpenURL.self, Keys.Dismiss.self, EditModeKey.self, Keys.CurrentFont.self, Keys.LineLimit.self]
         .reduce(into: [:]) { $0[ObjectIdentifier($1 as Any.Type)] = true }
     private static let lock = NSLock()
     static func contains(_ key: ObjectIdentifier) -> Bool {

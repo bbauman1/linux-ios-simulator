@@ -29,7 +29,7 @@ extension EnvironmentValues {
     public var sizeCategory: ContentSizeCategory { get { ContentSizeCategory(dynamicTypeSize) } set { dynamicTypeSize = newValue.size } }
     public var _accessibilitySettings: _AccessibilitySettings { get { self[AccessibilitySettingsKey.self] } set { self[AccessibilitySettingsKey.self] = newValue } }
     public var accessibilityEnabled: Bool { get { self[AccessibilityEnabledKey.self] } set { self[AccessibilityEnabledKey.self] = newValue } }
-    /// Apps with fonts of their own read this and choose a heavier one. The system font stays as it is.
+    /// Apps with fonts of their own read this and choose a heavier one. The system font does by itself.
     public var legibilityWeight: LegibilityWeight? {
         get { self[LegibilityWeightKey.self] ?? (_accessibilitySettings.contains(.boldText) ? .bold : .regular) }
         set { self[LegibilityWeightKey.self] = newValue }

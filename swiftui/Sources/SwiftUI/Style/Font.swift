@@ -115,6 +115,8 @@ public struct Font: Hashable, Sendable {
         case .custom(let name, let size, let style): font = ResolvedFont(family: name, size: style.map { size * $0.sizes[setting] / $0.sizes[3] } ?? size)
         }
         if let weight { font.weight = weight.value }
+        // Bold text, a setting: regular becomes semibold, and semibold heavy. Measured on iOS 18.0 and 27.2.
+        if font.family == nil, env.legibilityWeight == .bold { font.weight = min(900, font.weight + 200) }
         if spacing != .standard { font.leading = max(0, font.leading + (spacing == .loose ? 2 : -2)) }
         if factor != 1 { font.size *= factor; font.leading *= factor }
         font.isItalic = isItalic
