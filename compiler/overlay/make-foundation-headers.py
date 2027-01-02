@@ -278,6 +278,9 @@ FIXES = {
                       (r'^(- \(instancetype\) initWith(?:Data|Stream): \(NS\w+ ?\*\)\w+);', r'\1 NS_DESIGNATED_INITIALIZER;')],
     # Extensions of NSCache name its types.
     'NSCache.h': [(r'\bKeyT\b', 'KeyType'), (r'\bValT\b', 'ObjectType')],
+    'NSFileWrapper.h': [(r'nonnull\) NSDictionary \* fileWrappers;', 'nullable) NSDictionary<NSString *, NSFileWrapper *> * fileWrappers;'), (r'(?<=WithFileWrappers:\()NSDictionary \*', 'NSDictionary<NSString *, NSFileWrapper *> *'),
+                        (r'nonnull\) (?=NS(?:String|Data|URL) \* (?:serializedRepresentation|filename|preferredFilename|regularFileContents|symbolicLinkDestination|symbolicLinkDestinationURL);)', 'nullable) '),
+                        (r'(?<=ilename:\()NSString \*', 'nullable NSString *'), (r'\(NSString \*\)(?=keyForFileWrapper)', '(nullable NSString *)'), (r'NSDictionary \*(?=\)(?:attributes|fileAttributes);)', 'NSDictionary<NSString *, id> *')],
     'NSPort.h': [(r'components: \(NSMutableArray ?\*\)', 'components: (nullable NSMutableArray *)')],
     'NSException.h': [(r'NSUncaughtExceptionHandler\(NSException \*exception\)', 'NSUncaughtExceptionHandler(NSException *_Nonnull exception)'), (r'^@class\s+NSDictionary;', r'\g<0>\ntypedef NSString *NSExceptionName;'), (r'^GS_EXPORT NSString ?\* ?const (?=NS\w+Exception;)', 'GS_EXPORT NSExceptionName const '),
                       (r'^\+ \(void\) raise: \(NSString\*\)', '+ (void) raise: (NSExceptionName)'), (r'nonnull\) NSString\* reason;', 'nullable) NSString *reason;'), (r'nonnull\) NSDictionary\* userInfo;', 'nullable) NSDictionary *userInfo;'),

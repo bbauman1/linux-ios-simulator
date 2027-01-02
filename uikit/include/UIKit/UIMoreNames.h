@@ -312,6 +312,9 @@ typedef NS_ENUM(NSInteger, UIActionSheetStyle) { UIActionSheetStyleAutomatic = -
 @property(nonatomic, readonly, getter=isVisible) BOOL visible;
 - (void)showInView:(UIView *)view;
 - (void)showFromRect:(CGRect)rect inView:(UIView *)view animated:(BOOL)animated;
+- (void)showFromToolbar:(UIToolbar *)toolbar NS_SWIFT_NAME(show(from:));
+- (void)showFromTabBar:(UITabBar *)tabBar NS_SWIFT_NAME(show(from:));
+- (void)showFromBarButtonItem:(UIBarButtonItem *)item animated:(BOOL)animated NS_SWIFT_NAME(show(from:animated:));
 - (void)dismissWithClickedButtonIndex:(NSInteger)buttonIndex animated:(BOOL)animated;
 @end
 NS_ASSUME_NONNULL_END

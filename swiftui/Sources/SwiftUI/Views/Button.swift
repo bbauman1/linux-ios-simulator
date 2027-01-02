@@ -137,7 +137,7 @@ private struct BorderlessLook: ButtonStyle {
             .environment(\.barIconStyle, own != nil && isEnabled && usesGlass && isInBar ? AnyShapeStyle(TintShapeStyle()) : nil)
             // Unlike a plain button's, its label also takes touches between its parts, unless the app gave it a shape.
             .effect { if !$0.hasOwnShape { $0.contentShape = Path($0.bounds) } }
-            .buttonForeground(own, isEnabled ? (configuration.role == .destructive ? AnyShapeStyle(Color.red.steady) : AnyShapeStyle(TintShapeStyle())) : AnyShapeStyle(DisabledLabelStyle()))
+            .buttonForeground(own, isEnabled ? (configuration.role == .destructive ? AnyShapeStyle(Color.red.steady) : AnyShapeStyle(LabelTintShapeStyle())) : AnyShapeStyle(DisabledLabelStyle()))
             .opacity(configuration.isPressed ? 0.2 : 1)
             // In a stack in a bar of iOS 27.2, texts keep their distance.
             .modifyItems { [inStack = barRow == .stack, atTop = barSize <= 44] in

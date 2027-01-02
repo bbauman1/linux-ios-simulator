@@ -153,6 +153,34 @@ final class StandInTests: XCTestCase {
         for gone in ["rawValue", "deinit", "== (a:", "import Kit"] { XCTAssertFalse(text.contains(gone), gone) }
     }
 
+    /// Properties with wrappers, setters that name their value, and initializers that UIKit asks for
+    func testViewsAndWrappedProperties() {
+        let text = SwiftInterface.sources(from: """
+            import UIKit
+            public class Base : UIKit.UIView {
+              @objc override dynamic public init(frame: CoreFoundation.CGRect)
+            }
+            public class Child : Kit.Base {
+              public init(level: Swift.Int)
+              @objc required dynamic public init?(coder aDecoder: Foundation.NSCoder)
+              @objc @Kit.Flag public var isOn: Swift.Bool {
+                @objc get
+                @objc set(newValue)
+              }
+            }
+            public class Plain : ObjectiveC.NSObject {
+              public init(level: Swift.Int)
+            }
+            @propertyWrapper public struct Flag {
+              public var wrappedValue: Swift.Bool
+              public init()
+            }
+            """, module: "Kit", hasHeaders: false)
+        XCTAssertEqual(text.components(separatedBy: "public required init?(coder: Foundation.NSCoder) { return nil }").count, 2, text)
+        XCTAssertFalse(text.contains("@Kit.Flag"), text)
+        XCTAssertTrue(text.contains("@objc set(newValue) {}"), text)
+    }
+
     /// Headers about Mach's threads are left out, and the classes in the others answer with nothing.
     func testSourceThatNeedsAppleKernel() throws {
         let folder = NSTemporaryDirectory().appending(path: "stand-in-\(UUID().uuidString)"); defer { try? FileManager.default.removeItem(atPath: folder) }
@@ -366,6 +394,25 @@ final class StandInTests: XCTestCase {
         try library.write(to: folder.appending(path: "out"))
         XCTAssert(try XCTUnwrap(readText(folder.appending(path: "out/include/ogg/config_types.h"))).contains("ogg_int64_t"))
         XCTAssert([[], ["libogg.so.0"]].contains(library.systemLibraries))
+    }
+    /// Linux's ffmpeg takes the place of one with the same first number, and of no other.
+    func testFFmpegAsFramework() throws {
+        let folder = NSTemporaryDirectory().appending(path: "stand-in-ffmpeg-\(getpid())")
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        func libraries(_ major: Int) throws -> [String] {
+            let path = folder.appending(path: "\(major)/libavutil.xcframework"), root = path.appending(path: "ios-arm64_x86_64-simulator/libavutil.framework")
+            try Files.writeIfChanged("framework module libavutil {\n  umbrella header \"avutil.h\"\n}\n", to: root.appending(path: "Modules/module.modulemap"))
+            try Files.writeIfChanged("extern int avutil_version(void);\n", to: root.appending(path: "Headers/avutil.h"))
+            try Files.writeIfChanged("#define LIBAVUTIL_VERSION_MAJOR  \(major)\n", to: root.appending(path: "Headers/version.h"))
+            let library = try XCTUnwrap(StandIn(xcframework: path)), out = folder.appending(path: "out-\(major)")
+            try library.write(to: out)
+            // A function of its own would hide the library's.
+            XCTAssertEqual(try XCTUnwrap(readText(out.appending(path: "libavutil-ObjC.m"))).contains("avutil_version"), library.systemLibraries.isEmpty)
+            return library.systemLibraries
+        }
+        let installed = (56...70).filter { major in ["x86_64", "aarch64"].contains { Files.exists("/usr/lib/\($0)-linux-gnu/libavutil.so.\(major)") } }
+        for major in installed { XCTAssertEqual(try libraries(major), ["libavutil.so.\(major)"]) }
+        XCTAssertEqual(try libraries(3), [])
     }
     func testMetalInHeaders() {
         let header = """

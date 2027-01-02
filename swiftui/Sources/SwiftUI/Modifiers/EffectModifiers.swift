@@ -15,6 +15,7 @@ final class EffectItem: UnaryItem {
             traits.barGlass?.opacity *= node.opacity
         }
     }
+    override func findDrawnIDs(_ ids: inout [Int]) -> Bool { ids.append(id); return true }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         var inner = context.moved(by: rect.origin)
         if let space {
@@ -387,6 +388,7 @@ final class GeometryItem: LayoutItem {
         (self.env, self.content) = (env, content)
         super.init(id: id)
     }
+    override func findDrawnIDs(_ ids: inout [Int]) -> Bool { false }
     override func computeSize(_ p: ProposedViewSize) -> CGSize { p.replacingUnspecifiedDimensions() }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         let items = content(context.proxy(for: rect))

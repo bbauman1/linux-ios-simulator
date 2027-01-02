@@ -10,6 +10,8 @@
     { "args": ["-page", "grids"], "steps": [{"wait": 0.5}, {"tapLabel": "Show"}, {"wait": 0.5}, {"shot": "grids"}] },
     { "args": ["-page", "grids-words"], "steps": [{"wait": 0.5}, {"tapLabel": "Show"}, {"wait": 0.5}, {"shot": "grids-words"}] },
     { "args": ["-page", "grid-texts"], "steps": [{"wait": 0.5}, {"shot": "grid-texts"}] },
-    { "args": ["-page", "labels"], "steps": [{"wait": 0.7}, {"shot": "labels"}] }
+    { "args": ["-page", "labels"], "steps": [{"wait": 0.7}, {"shot": "labels"}] },
+    { "args": ["-page", "list-widths"], "steps": [{"wait": 0.7}, {"shot": "list-widths"}] },
+    { "args": ["-page", "grid-spans"], "steps": [{"wait": 0.5}, {"shot": "grid-spans"}] }
   ]
 }
