@@ -633,7 +633,11 @@ SIMCGContext *SIMImageContext(size_t w, size_t h, double k, BOOL opaque);  // CG
   return self;
 }
 - (CGContextRef)CGContext { return _c.ref; }
-- (UIImage *)currentImage { return [[UIImage alloc] initTaking:sr_context_copy_image(_c->_c)]; }
+- (UIImage *)currentImage {
+  UIImage *i = [[UIImage alloc] initTaking:sr_context_copy_image(_c->_c)]; SIMCGImage *g = (__bridge SIMCGImage *)(void *)i.CGImage;
+  if (g) { g->_drawn = YES; g->_opaque = [(UIGraphicsImageRendererFormat *)self.format opaque]; }
+  return i;
+}
 @end
 
 @implementation UIGraphicsImageRenderer { CGRect _bounds; }

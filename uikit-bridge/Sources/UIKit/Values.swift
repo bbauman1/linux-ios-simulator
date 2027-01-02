@@ -119,7 +119,13 @@ func _ns(_ i: CGImage) -> _P {
     let p = so_cgimage(i._simRetained)
     so_attach(p, so_box(Unmanaged.passRetained(i).toOpaque()) { Unmanaged<AnyObject>.fromOpaque($0).release() }); return p
 }
-func _cgImage(_ p: _P) -> CGImage { so_attached(p).map { Unmanaged<CGImage>.fromOpaque(so_box_context($0)).takeUnretainedValue() } ?? CGImage._sim(retaining: so_cgimage_sr(p)!) }
+func _cgImage(_ p: _P) -> CGImage {
+    if let own = so_attached(p) { return Unmanaged<CGImage>.fromOpaque(so_box_context(own)).takeUnretainedValue() }
+    // What UIGraphics draws has blue first in memory, and apps that read the bytes count on that.
+    let kind = so_cgimage_kind(p), first = kind & 2 != 0, opaque = kind & 1 != 0
+    let alpha: CGImageAlphaInfo = first ? (opaque ? .noneSkipFirst : .premultipliedFirst) : opaque ? .noneSkipLast : .premultipliedLast
+    return CGImage._sim(retaining: so_cgimage_sr(p)!, info: CGBitmapInfo(rawValue: alpha.rawValue | (first ? CGBitmapInfo.byteOrder32Little.rawValue : 0)))
+}
 func _ns(_ c: CGContext) -> _P {
     if let owner = c._simOwner { return owner }
     // A bitmap that the app made itself. UIKit's object for it keeps it alive.
