@@ -112,3 +112,14 @@ do { // A query or fragment straight after the host, as in the address that a si
   check((URL(string: "http://a.b#f")! as NSURL).fragment == "f" && ((URL(string: "http://a.b?u=http://c/d@e")! as NSURL) as URL).query == "u=http://c/d@e", "a fragment, and back from NSURL")
 }
 print(failures, "failures")
+
+do {  // ISO 8601 dates, as Apple writes and reads them
+  let f = ISO8601DateFormatter(), date = Date(timeIntervalSince1970: 1_798_855_342.25), whole = Date(timeIntervalSince1970: 1_798_855_342)
+  func same<T: Equatable>(_ a: T, _ b: T, _ what: String) { print(a == b ? "ok  " : "FAIL", "ISO 8601:", what, a == b ? "" : "\(a), not \(b)"); if a != b { exit(1) } }
+  same(f.string(from: date), "2027-01-02T02:02:22Z", "starts in GMT"); same(f.date(from: "2027-01-02T02:02:22Z"), whole, "reads")
+  same(f.date(from: "2027-01-02T04:02:22+02:00"), whole, "offsets"); same(f.date(from: "2027-01-02T02:02:22.5Z"), nil, "no fraction unless asked"); same(f.date(from: "2026-02-29T00:00:00Z"), nil, "no such day")
+  f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; same(f.string(from: date), "2027-01-02T02:02:22.250Z", "three decimals"); same(f.date(from: "2027-01-02T02:02:22.250Z"), date, "reads them")
+  f.formatOptions = .withFullDate; same(f.string(from: date), "2027-01-02", "a date alone")
+  f.formatOptions = [.withYear, .withWeekOfYear, .withDay, .withDashSeparatorInDate]; same(f.string(from: date), "2026-W53-06", "weeks"); same(f.date(from: "2026-W53-06"), Date(timeIntervalSince1970: 1_798_848_000), "reads weeks")
+  f.formatOptions = .withInternetDateTime; f.timeZone = TimeZone(identifier: "America/New_York"); same(f.string(from: date), "2027-01-01T21:02:22-05:00", "another zone")
+}
