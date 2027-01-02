@@ -94,7 +94,9 @@
    "sha": "165b6dc5f039d57ad7cc1adfa115b86137ebebf3",
    "title": "Lists below other views, editing rows and see-through cards as on iOS",
    "body": "Lists and see-through cards in SwiftUI, compared with new captures of iOS 18.0 and 27.2.\n\n- A list below another view, such as a picker, starts at the same distance as on iOS 18.\n- \"Edit\" turns into \"Done\" at once on iOS 18, and the marks for deleting and moving rows have Apple's size and place.\n- A list without rows is as wide as one with rows.\n- Shadows of see-through cards are right inside groups and for half-visible cards.\n- New pages in test app 18 (lists below other views, editing, pull to refresh) with their references.\n\nChecked: 767 tests with the system frameworks, 720 without; 54 pictures of four test apps are unchanged.",
-   "since": 1798862429.9321425
+   "since": 1798862429.9321425,
+   "ok": "165b6dc5f039d57ad7cc1adfa115b86137ebebf3",
+   "on": "575dfba52efc76ab2c75de0c018401f9b2d5a293"
   },
   {
    "pr": 1000294,
@@ -162,8 +164,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798863357.3515463,
-  "beat": 1798863357.3515463
+  "since": 1798863373.4057992,
+  "beat": 1798863373.4057994
  },
  "limit": 8,
  "runs": [
@@ -183,18 +185,6 @@
    "clashing": [
     1000262
    ]
-  },
-  {
-   "by": "c8f72370",
-   "kind": "check",
-   "prs": [
-    1000293
-   ],
-   "shas": [
-    "165b6dc5f039d57ad7cc1adfa115b86137ebebf3"
-   ],
-   "since": 1798862436.7018871,
-   "beat": 1798863305.5951014
   },
   {
    "by": "a3b4426c",
