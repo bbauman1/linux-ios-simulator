@@ -140,6 +140,14 @@
    "title": "Swift 6.4.4 for apps without Objective-C",
    "body": "The normal route, for apps without Objective-C, moves from Swift 6.3.3 to 6.4.4. Newer apps already need it: `any Type?` without parentheses is an error in 6.3.3, and some long arithmetic that 6.3.3 gives up on compiles in a second or two.\n\n- The toolchain comes from the official image swift:6.4.4-noble, pinned by its digest for both kinds of machine, as before.\n- Our small changes to Foundation apply to the source of 6.4.4. One is new: `#Predicate` of 6.4 accepts `localizedStandardContains`, `caseInsensitiveCompare` and one more only in Apple's Foundation, so we build that macro ourselves with them allowed.\n- The source rewriter leaves out what 6.4 does by itself.\n- Apps with Objective-C stay on their own compiler with Swift 6.3.3 for now. So code that both compile (swiftui/, frameworks/, parts of uikit-bridge/) must stay within 6.3. The check before each merge builds the shared parts with that compiler.\n\nThe first setup after this change builds everything again. scripts/fetch-swift.py replaces the older version, which it used to keep. The compiler for Objective-C is still built with 6.3.3.\n\nOur macros (SwiftUI's and SwiftData's) are built with 6.4.4 but also loaded by the compiler for apps with Objective-C. A protocol of swift-syntax that only the newer one has stopped that, so they throw a plain error now.\n\nTested with main of about 07:40 UTC:\n- All parts build, also those for apps with Objective-C.\n- All 102 programs of uikit-bridge/Tests and all tests of the frameworks pass.\n- Nine test apps give the usual results.\n- All apps of scripts/outside-apps.txt build and open.\n- An app with Objective-C packages (Mastodon's official one) builds and opens.\n\nNot tested: a setup on an ARM machine.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
    "since": 1798881020.595166
+  },
+  {
+   "pr": 1000372,
+   "branch": "uikit/core",
+   "sha": "7e95ea99fdfebe543f9e24a41392dcdf388885b3",
+   "title": "Segues of list rows, font features and measured text",
+   "body": "More example apps of open source UIKit libraries run, and text follows new measurements from Apple's simulator.\n\n- **Storyboards:** a page can perform the segue of a list row before any row exists (SwiftCharts). Keys of Info.plist that end in `~iphone` or `~ipad` go before the plain ones, also for the main storyboard.\n- **Fonts:** font features chosen in a descriptor (old style numbers, small capitals and so on) are drawn.\n- **Text, as measured on iOS 18.0 and 27.2:** text taller than its label is centered and cut at the label's edges. `UIFontMetrics` scales by the space between lines and gives whole sizes.\n- **Gradients** reach their end points also when the first or last color lies further in.\n- **Outlets** accept a class of the same name from another module of the app, as LTMorphingLabel's example needs.\n- **Names:** `CGRectDivide`, older underline names, older Foundation version numbers, `MobileCoreServices/UTCoreTypes.h`, `AvailabilityInternal.h`, and `_backgroundView` of navigation bars, which KMNavigationBarTransition reads.\n\nChecked: all Objective-C tests of UIKit, the renderer's tests and all 99 Swift tests pass. Four test apps were compared with Apple's pictures after the text change; none got worse.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
+   "since": 1798881060.7089078
   }
  ],
  "refused": {
@@ -166,8 +174,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798881062.038659,
-  "beat": 1798881062.038659
+  "since": 1798881067.181762,
+  "beat": 1798881067.1817622
  },
  "limit": 8,
  "runs": [
@@ -489,7 +497,7 @@
   1000358,
   1000360
  ],
- "last": 1000371,
+ "last": 1000372,
  "pulls": {
   "1000034": 535,
   "1000023": 536,
