@@ -10,7 +10,7 @@ enum Warming {
     private static let queue = DispatchQueue(label: "tapsim.types", qos: .utility)
     nonisolated(unsafe) private static var seen: Set<ObjectIdentifier> = []  // only on the queue
     /// Whether the compiler's description of a type says that it is generic, and where its parameters are then.
-    private static func parameters(of type: Any.Type) -> [Any.Type] {
+    static func parameters(of type: Any.Type) -> [Any.Type] {
         let metadata = unsafeBitCast(type, to: UnsafeRawPointer.self), kind = metadata.load(as: Int.self)
         if kind == 0x202 { return [metadata.load(fromByteOffset: 16, as: Any.Type.self)] }
         if kind == 0x301 { return (0..<metadata.load(fromByteOffset: 8, as: Int.self)).map { metadata.load(fromByteOffset: 24 + 16 * $0, as: Any.Type.self) } }
