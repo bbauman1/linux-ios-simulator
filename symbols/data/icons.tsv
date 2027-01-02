@@ -973,8 +973,6 @@ exclamationmark.message.fill	match	message, exclamation-mark	this project; Phosp
 exclamationmark.octagon	match	warning-octagon	Phosphor Icons 2.1.1 (MIT)
 exclamationmark.octagon.fill	match	warning-octagon	Phosphor Icons 2.1.1 (MIT)
 exclamationmark.questionmark	match	exclamation-mark, question-mark	Phosphor Icons 2.1.1 (MIT)
-exclamationmark.seal	match	seal, exclamation-mark	Phosphor Icons 2.1.1 (MIT)
-exclamationmark.seal.fill	match	seal, exclamation-mark	Phosphor Icons 2.1.1 (MIT)
 exclamationmark.shield	match	shield-warning	Phosphor Icons 2.1.1 (MIT)
 exclamationmark.shield.fill	match	shield-warning	Phosphor Icons 2.1.1 (MIT)
 exclamationmark.triangle	match	warning	Phosphor Icons 2.1.1 (MIT)
@@ -1523,7 +1521,6 @@ macpro.gen3	match	tower	this project
 macpro.gen3.fill	match	tower	this project
 macwindow	match	app-window	Phosphor Icons 2.1.1 (MIT)
 macwindow.and.pointer.arrow	match	app-window, cursor	Phosphor Icons 2.1.1 (MIT)
-macwindow.badge.minus	match	app-window, minus	Phosphor Icons 2.1.1 (MIT)
 macwindow.badge.plus	match	app-window, badge, plus	Phosphor Icons 2.1.1 (MIT); this project
 macwindow.on.rectangle	match	browsers	Phosphor Icons 2.1.1 (MIT)
 magazine	match	magazine	this project

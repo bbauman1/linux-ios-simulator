@@ -1686,13 +1686,11 @@ chevron.compact.forward own:compact
 circle.badge.questionmark circle|badge=questionmark f
 document.badge.ellipsis soft:doc|badge=ellipsis f
 exclamationmark.questionmark exclamation-mark|at=84,128,208|with=question-mark@168,128,208
-exclamationmark.seal seal|with=exclamation-mark@128,128,140 f
 figure.fencing own:fencer
 gearshape.arrow.triangle.2.circlepath arrows-clockwise|with=gear!@128,128,92
 hand.pinch hand-grabbing|at=112,148,208|over=-arrows-in-simple@208,52,92 f
 lightbulb.led lightbulb|with=own:short_rays@128,96,60 f
 lines.measurement.vertical own:measured_height
-macwindow.badge.minus app-window|round=38|badge=minus
 mic.fill.badge.xmark microphone!|badge=xmark
 person.crop.square.badge.video soft:person_square|front=-soft:video!@196,196,104 f
 person.fill.and.arrow.left.and.arrow.right soft:person!|at=128,92,168|over=-arrows-horizontal@128,212,176
