@@ -1280,7 +1280,7 @@ public final class Planner {
             arguments += [type == "mm" ? "-DSIM_APPLE_CXX=1" : "-D__APPLE__=1", "-fblocks", "-D__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__=180000",
                           "-DGPR_ABSEIL_SYNC=1"] // gRPC is built for Linux, and its locks have another size there than on Apple's systems.
         }
-        if !host, !realm, type == "mm", toolchain.objcInterop, !hasPlainCxx { arguments.append("-DSIM_APPLE_INT64=1") } // see bits/stdint-uintn.h
+        if !host, type == "mm", toolchain.objcInterop, !hasPlainCxx { arguments.append("-DSIM_APPLE_INT64=1") } // see bits/stdint-uintn.h
         // The C++ library of Apple's systems brings the functions of math.h along with nearly every header.
         // Apple's C++ library brings uint32_t along with most of its headers, and libraries such as GEOS forget to ask for it.
         if !host, isCxx { arguments += ["-include", "cstdint"] }
