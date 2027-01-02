@@ -126,6 +126,7 @@ struct DrawingStep {
     /// that a lot cheaper. Setting something gives the node a place of its own first.
     private struct Rare {
         var earlier: [DrawingStep] = []
+        var ownAnimations: [Int: Animation?] = [:]
         var clipLetsTouchesIn = false
         var match: MatchKey?
         var clipsEvenOdd = false
@@ -189,6 +190,11 @@ struct DrawingStep {
     var earlier: [DrawingStep] {
         get { rare.earlier }
         set { if newValue.isEmpty && rare.earlier.isEmpty { return }; rare.earlier = newValue }
+    }
+    /// Only in the root of a drawing: nodes, by id, that change with another animation than the rest. It counts for all inside them.
+    var ownAnimations: [Int: Animation?] {
+        get { rare.ownAnimations }
+        set { if newValue.isEmpty && rare.ownAnimations.isEmpty { return }; rare.ownAnimations = newValue }
     }
     /// The clip only cuts the drawing. What it hides shows elsewhere, so touches still count there.
     var clipLetsTouchesIn: Bool {

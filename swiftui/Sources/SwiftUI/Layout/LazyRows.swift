@@ -25,6 +25,7 @@ final class DeferredItem: LayoutItem {
         (new.knownSection, new.key) = (knownSection, key)
         return new
     }
+    override func findDrawnIDs(_ ids: inout [Int]) -> Bool { false }
     override var traits: ItemTraits { get { item.traits } set { item.traits = newValue } }
     override func computeSize(_ proposal: ProposedViewSize) -> CGSize { item.size(proposal) }
     override func explicitGuide(_ key: AlignmentKey, _ proposal: ProposedViewSize) -> CGFloat? { item.explicitGuide(key, proposal) }
