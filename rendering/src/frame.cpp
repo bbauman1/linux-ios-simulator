@@ -1472,7 +1472,14 @@ private:
             if (!area.isEmpty() && flat.isScaleTranslate()) {
                 TRACE(looking, "look for its picture");
                 const auto contents = [&](SkCanvas *c) { content->draw(c); };
-                if (auto what = fingerprint(contents, from)) {
+                if (SkIRect reach; auto what = fingerprint(contents, from, nullptr, &reach)) {
+                    // A page that slides out of sight is cut to its own shape, but not the picture on it. Only the page needs room.
+                    if (!shader && !varies) for (SkIRect *r : {&area, &needed, &most}) {
+                        const SkIPoint corner = r->topLeft();
+                        if (!r->intersect(reach)) { r->setEmpty(); continue; }
+                        if (r != &needed) r->fLeft = corner.x() + (r->left() - corner.x()) / 48 * 48, r->fTop = corner.y() + (r->top() - corner.y()) / 48 * 48;
+                    }
+                    if (area.isEmpty() && !shader) return;
                     kept = &kept_layer(*what);
                     if (!kept->image && !from.isZero()) {
                         // The layer may move while what it shows stays in place, as a header does that follows the scrolling.
