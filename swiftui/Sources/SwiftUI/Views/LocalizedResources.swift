@@ -87,6 +87,10 @@ extension View {
     @_disfavoredOverload nonisolated public func confirmationDialog<A: View, T>(_ title: LocalizedStringResource, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, presenting data: T?, @ViewBuilder actions: (T) -> A) -> some View { confirmationDialog(Text(title), isPresented: isPresented, titleVisibility: titleVisibility, presenting: data, actions: actions) }
     @_disfavoredOverload nonisolated public func accessibilityHint(_ hint: LocalizedStringResource) -> some View { accessibilityHint(Text(hint)) }
     @_disfavoredOverload nonisolated public func accessibilityValue(_ value: LocalizedStringResource) -> some View { accessibilityValue(Text(value)) }
+    @_disfavoredOverload nonisolated public func accessibilityHint(_ hint: LocalizedStringResource, isEnabled: Bool) -> some View { accessibilityHint(Text(hint), isEnabled: isEnabled) }
+    @_disfavoredOverload nonisolated public func accessibilityValue(_ value: LocalizedStringResource, isEnabled: Bool) -> some View { accessibilityValue(Text(value), isEnabled: isEnabled) }
+    @_disfavoredOverload nonisolated public func accessibilityLabel(_ label: LocalizedStringResource, isEnabled: Bool) -> some View { accessibilityLabel(Text(label), isEnabled: isEnabled) }
+    @_disfavoredOverload nonisolated public func accessibilityAction(named name: LocalizedStringResource, _ handler: @escaping () -> Void) -> some View { accessibilityAction(named: Text(name), handler) }
     @_disfavoredOverload nonisolated public func help(_ text: LocalizedStringResource) -> some View { help(Text(text)) }
     @_disfavoredOverload nonisolated public func badge(_ label: LocalizedStringResource?) -> some View { badge(label.map { Text($0) }) }
     @_disfavoredOverload nonisolated public func searchable(text: Binding<String>, placement: SearchFieldPlacement = .automatic, prompt: LocalizedStringResource) -> some View { searchable(text: text, placement: placement, prompt: Text(prompt)) }

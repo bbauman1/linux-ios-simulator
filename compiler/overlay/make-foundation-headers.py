@@ -268,7 +268,8 @@ FIXES = {
                       (r'nullable\) NSString\* name;', 'nonnull) NSExceptionName name;'),
                       (r'^- \(nullable id\) initWithName: \(NSString\*\)name\s+reason: \(NSString\*\)reason\s+userInfo:', '- (instancetype) initWithName: (NSExceptionName)name reason: (nullable NSString *)reason userInfo:')],
     'NSValue.h': [(r'nonnull\) void\* pointerValue;', 'nullable) void *pointerValue;')],
-    'NSNumberFormatter.h': [(r'\(NSString \*\)(?= stringFromNumber:)', '(nullable NSString *)')],
+    'NSNumberFormatter.h': [(r'\(NSString \*\)(?= stringFromNumber:)', '(nullable NSString *)'),
+                            (r'nullable\) NSString \* (?=currency(Symbol|Code);)', 'null_resettable) NSString * ')],
     'NSDateComponentsFormatter.h': [(r'\(NSString \*\)(?= stringFrom)', '(nullable NSString *)')],
     'NSDateIntervalFormatter.h': [(r'\(NSString \*\)(?=stringFromDateInterval)', '(nullable NSString *)')],
     'NSPointerFunctions.h': [(r'^enum \{', 'typedef NS_OPTIONS(NSUInteger, NSPointerFunctionsOptions) {'), (r'^typedef\s+NSUInteger NSPointerFunctionsOptions;', '')],
@@ -324,7 +325,8 @@ FIXES = {
     'NSDictionary.h': [(r'^- \(void\) ?setObject:[^;]*forKeyedSubscript:[^;]*;', NOT_SWIFT), (r'^- \((?!void)[^;]*objectForKeyedSubscript:[^;]*;', NOT_SWIFT)],  # Foundation/Collections.swift has one that takes any key.
     # GNUstep's answers nothing. Swift gets the one of FoundationAdditions, which finds words and sentences.
     'NSLinguisticTagger.h': [(r'\A', '#ifndef __swift__\n'), (r'\Z', '\n#endif\n')],
-    **{f'NS{n}Formatter.h': [(rf'NS_OPTIONS\(NSInteger, NS{n}FormatterUnit\)', f'NS_ENUM(NSInteger, NS{n}FormatterUnit)')] for n in ['Mass', 'Length', 'Energy']},
+    **{f'NS{n}Formatter.h': [(rf'NS_OPTIONS\(NSInteger, NS{n}FormatterUnit\)', f'NS_ENUM(NSInteger, NS{n}FormatterUnit)'),
+                              (rf'^@interface NS{n}Formatter : NS(Object|Formatter)', f'@interface NS{n}Formatter : NSFormatter')] for n in ['Mass', 'Length', 'Energy']},
     'NSPredicate.h': [(r'GSBlockPredicateBlock, BOOL, id, (GS_GENERIC_CLASS\(NSDictionary,NSString\*,id\)\*)', r'GSBlockPredicateBlock, BOOL, id _Nullable, \1 _Nullable')],
     'NSObject.h': [(r'^\+ \(BOOL\) instancesRespondToSelector:', r'+ (nonnull NSString *) description;\n\g<0>'), (r'^@property[^;]*\bclassName;', ''),
                    (r'^- \(IMP\)(?=\s*methodForSelector:)', '- (nullable IMP)'), (r'^- \(BOOL\) isEqual: \(id\).*', r'NS_ASSUME_NONNULL_END\n\g<0>\nNS_ASSUME_NONNULL_BEGIN'), (r'^([-+]) \(nullable id\)(?=\s*performSelector:)', r'\1 (null_unspecified id)')],

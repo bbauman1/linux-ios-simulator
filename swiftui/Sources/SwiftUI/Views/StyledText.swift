@@ -18,6 +18,24 @@ public struct AttributedTextSelection: Equatable, Sendable {
     /// What new text gets here: what the app or `transformAttributes` chose, or the look of the text before.
     public func typingAttributes(in text: AttributedString) -> AttributeContainer { typing ?? text.attributes(before: range(in: text).lowerBound) }
     public func affinity(in text: AttributedString) -> TextSelectionAffinity { .automatic }
+    /// The attributes of all that is selected, one container for each run, or those that new text gets.
+    public struct Attributes<Text>: Sequence, Sendable {
+        let text: AttributedString, ranges: [Range<AttributedString.Index>], typing: AttributeContainer
+        public func makeIterator() -> AnyIterator<AttributeContainer> {
+            if ranges.isEmpty { return AnyIterator([typing].makeIterator()) }
+            return AnyIterator(ranges.lazy.flatMap { text[$0].runs.map(\.attributes) }.makeIterator())
+        }
+        /// Runs that differ only in other attributes count as one.
+        public subscript<K: AttributedStringKey>(type: K.Type) -> some Sequence<K.Value?> where K.Value: Sendable {
+            ranges.isEmpty ? [typing[type]] : ranges.flatMap { text[$0].runs[type].map(\.0) }
+        }
+        public subscript<K: AttributedStringKey>(keyPath: KeyPath<AttributeDynamicLookup, K>) -> some Sequence<K.Value?> where K.Value: Sendable { self[K.self] }
+    }
+    public func attributes(in text: AttributedString) -> Attributes<AttributedString> {
+        var selected: [Range<AttributedString.Index>] = []
+        if case .ranges(let set) = indices(in: text) { selected = set.ranges.map { $0.clamped(to: text.startIndex..<text.endIndex) }.filter { !$0.isEmpty } }
+        return Attributes(text: text, ranges: selected, typing: typingAttributes(in: text))
+    }
 
     /// From the first selected character to the last.
     func range(in text: AttributedString) -> Range<AttributedString.Index> {
@@ -121,14 +139,25 @@ extension AttributedString {
     }
 }
 
-public protocol TextEditorStyle { var _isPlain: Bool { get } }
-public struct AutomaticTextEditorStyle: TextEditorStyle { public init() {}; public var _isPlain: Bool { false } }
-public struct PlainTextEditorStyle: TextEditorStyle { public init() {}; public var _isPlain: Bool { true } }
-public struct RoundedBorderTextEditorStyle: TextEditorStyle { public init() {}; public var _isPlain: Bool { false } }
+@MainActor @preconcurrency public protocol TextEditorStyle {
+    associatedtype Body: View
+    typealias Configuration = TextEditorStyleConfiguration
+    @ViewBuilder func makeBody(configuration: Configuration) -> Body
+}
+/// The text editor that a style changes. As on iOS, only the styles of the system can show it.
+public struct TextEditorStyleConfiguration { let view: AnyView }
+private struct EditorStyleBody<S: TextEditorStyle>: View {
+    var box: StyleBox<S>
+    let view: AnyView
+    var body: some View { box.style.makeBody(configuration: .init(view: view)) }
+}
+public struct AutomaticTextEditorStyle: TextEditorStyle { public nonisolated init() {}; public func makeBody(configuration: Configuration) -> some View { configuration.view } }
+public struct PlainTextEditorStyle: TextEditorStyle { public nonisolated init() {}; public func makeBody(configuration: Configuration) -> some View { configuration.view } }
+public struct RoundedBorderTextEditorStyle: TextEditorStyle { public nonisolated init() {}; public func makeBody(configuration: Configuration) -> some View { configuration.view } }
 extension TextEditorStyle where Self == AutomaticTextEditorStyle { public static var automatic: Self { Self() } }
 extension TextEditorStyle where Self == PlainTextEditorStyle { public static var plain: Self { Self() } }
 extension TextEditorStyle where Self == RoundedBorderTextEditorStyle { public static var roundedBorder: Self { Self() } }
 extension View {
     /// On iOS the styles look the same: text on the background of the screen.
-    nonisolated public func textEditorStyle(_ style: some TextEditorStyle) -> some View { self }
+    nonisolated public func textEditorStyle(_ style: some TextEditorStyle) -> some View { EditorStyleBody(box: StyleBox(style: style), view: AnyView(self)) }
 }

@@ -179,3 +179,148 @@ NSString *const NSStringEncodingDetectionLikelyLanguageKey = @"NSStringEncodingD
   return 0;
 }
 @end
+
+// Apple's formatters for units take a plain number too: metres, joules and kilograms. GNUstep's NSMassFormatter isn't an NSFormatter
+// at first, and none of its three has a number formatter unless the app sets one, so they answered nil. The texts are those of Swift's
+// Foundation on Linux, in English.
+typedef struct { NSInteger unit; const char *brief, *medium, *one, *many; } SIMUnit;
+static NSString *unitName(const SIMUnit *units, NSInteger unit, NSFormattingUnitStyle style, BOOL one) {
+  for (; units->medium; units++) if (units->unit == unit)
+    return @(style == NSFormattingUnitStyleShort ? units->brief : style == NSFormattingUnitStyleLong ? one ? units->one : units->many : units->medium);
+  return @"";
+}
+static NSString *withUnit(NSNumberFormatter *numbers, const SIMUnit *units, double value, NSInteger unit, NSFormattingUnitStyle style) {
+  NSString *number = [numbers stringFromNumber:@(value)] ?: @"";
+  return [NSString stringWithFormat:style == NSFormattingUnitStyleShort ? @"%@%@" : @"%@ %@", number, unitName(units, unit, style, value == 1)];
+}
+static NSNumberFormatter *unitNumbers(void) {
+  NSNumberFormatter *numbers = [[NSNumberFormatter alloc] init];
+  numbers.numberStyle = NSNumberFormatterDecimalStyle;
+  return numbers;
+}
+static const SIMUnit lengths[] = {
+  {NSLengthFormatterUnitMillimeter, "mm", "mm", "millimeter", "millimeters"}, {NSLengthFormatterUnitCentimeter, "cm", "cm", "centimeter", "centimeters"},
+  {NSLengthFormatterUnitMeter, "m", "m", "meter", "meters"}, {NSLengthFormatterUnitKilometer, "km", "km", "kilometer", "kilometers"},
+  {NSLengthFormatterUnitInch, "\u2033", "in", "inch", "inches"}, {NSLengthFormatterUnitFoot, "\u2032", "ft", "foot", "feet"},
+  {NSLengthFormatterUnitYard, "yd", "yd", "yard", "yards"}, {NSLengthFormatterUnitMile, "mi", "mi", "mile", "miles"}, {0}};
+static const SIMUnit energies[] = {
+  {NSEnergyFormatterUnitJoule, "J", "J", "joule", "joules"}, {NSEnergyFormatterUnitKilojoule, "kJ", "kJ", "kilojoule", "kilojoules"},
+  {NSEnergyFormatterUnitCalorie, "cal", "cal", "calorie", "calories"}, {NSEnergyFormatterUnitKilocalorie, "kcal", "kcal", "kilocalorie", "kilocalories"}, {0}};
+static const SIMUnit masses[] = {
+  {NSMassFormatterUnitGram, "g", "g", "gram", "grams"}, {NSMassFormatterUnitKilogram, "kg", "kg", "kilogram", "kilograms"},
+  {NSMassFormatterUnitOunce, "oz", "oz", "ounce", "ounces"}, {NSMassFormatterUnitPound, "#", "lb", "pound", "pounds"},
+  {NSMassFormatterUnitStone, "st", "st", "stone", "stones"}, {0}};
+
+#define UNITS(Kind, units, fromBase, unitFromBase, choose) \
+- (NSNumberFormatter *)numberFormatter { \
+  if (!_numberFormatter) self.numberFormatter = unitNumbers(); \
+  return _numberFormatter; \
+} \
+- (NSString *)unitStringFromValue:(double)value unit:(Kind##Unit)unit { return unitName(units, unit, self.unitStyle, value == 1); } \
+- (NSString *)fromBase:(double)value { \
+  Kind##Unit unit; \
+  choose \
+  return [self stringFromValue:value unit:unit]; \
+} \
+- (NSString *)unitFromBase:(double)value usedUnit:(Kind##Unit *)used { \
+  Kind##Unit unit; \
+  choose \
+  if (used) *used = unit; \
+  return [self unitStringFromValue:value unit:unit]; \
+} \
+- (NSString *)stringForObjectValue:(id)value { return [value isKindOfClass:[NSNumber class]] ? [self fromBase:[value doubleValue]] : nil; }
+
+@implementation NSLengthFormatter (AppleNames)
+UNITS(NSLengthFormatter, lengths, stringFromMeters, unitStringFromMeters,
+  if (self.isForPersonHeightUse) { unit = NSLengthFormatterUnitCentimeter; value *= 100; }
+  else if (value > 1000 || value < 0) { unit = NSLengthFormatterUnitKilometer; value /= 1000; }
+  else if (value > 1) unit = NSLengthFormatterUnitMeter;
+  else if (value > 0.01) { unit = NSLengthFormatterUnitCentimeter; value *= 100; }
+  else { unit = NSLengthFormatterUnitMillimeter; value *= 1000; })
+- (NSString *)stringFromValue:(double)value unit:(NSLengthFormatterUnit)unit { return withUnit(self.numberFormatter, lengths, value, unit, self.unitStyle); }
+@end
+@implementation NSEnergyFormatter (AppleNames)
+UNITS(NSEnergyFormatter, energies, stringFromJoules, unitStringFromJoules,
+  if (value > 1000 || value <= 0) { unit = NSEnergyFormatterUnitKilojoule; value /= 1000; }
+  else unit = NSEnergyFormatterUnitJoule;)
+- (NSString *)stringFromValue:(double)value unit:(NSEnergyFormatterUnit)unit { return withUnit(self.numberFormatter, energies, value, unit, self.unitStyle); }
+@end
+@implementation NSMassFormatter (AppleNames)
++ (void)load { class_setSuperclass(self, [NSFormatter class]); }
+UNITS(NSMassFormatter, masses, stringFromKilograms, unitStringFromKilograms,
+  if (value > 1 || value <= 0) unit = NSMassFormatterUnitKilogram;
+  else { unit = NSMassFormatterUnitGram; value *= 1000; })
+// Stones come with the pounds that are left.
+- (NSString *)stringFromValue:(double)value unit:(NSMassFormatterUnit)unit {
+  double whole = trunc(value), pounds = fabs(value - whole) * 14;
+  if (unit != NSMassFormatterUnitStone || pounds == 0) return withUnit(self.numberFormatter, masses, value, unit, self.unitStyle);
+  return [NSString stringWithFormat:self.unitStyle == NSFormattingUnitStyleShort ? @"%@ %@" : @"%@, %@", withUnit(self.numberFormatter, masses, whole, unit, self.unitStyle),
+                                    withUnit(self.numberFormatter, masses, pounds, NSMassFormatterUnitPound, self.unitStyle)];
+}
+@end
+
+#pragma mark Texts of errors
+
+// What errors say on iOS, from frameworks/Sources/FoundationAdditions/ErrorTexts.swift. GNUstep says "NSCocoaErrorDomain 260".
+extern NSString *SIMErrorText(NSError *error, int kind);
+@implementation NSError (SIMTexts)
+- (NSString *)sim_localizedDescription { return SIMErrorText(self, 0); }
+- (NSString *)sim_localizedFailureReason { return SIMErrorText(self, 1); }
+- (NSString *)sim_localizedRecoverySuggestion { return SIMErrorText(self, 2); }
+- (NSString *)sim_description { return SIMErrorText(self, 3); }
+@end
+
+#pragma mark Languages of a bundle
+
+// GNUstep compares whole names, so "en-US" doesn't find en.lproj. The rule is in FoundationAdditions/Localization.swift.
+extern NSArray *SIMBundleLanguages(NSBundle *bundle);
+extern NSArray *SIMMatchingLanguages(NSArray *available, NSArray *wanted);
+@implementation NSBundle (SIMLanguages)
+- (NSArray *)sim_preferredLocalizations { return SIMBundleLanguages(self); }
++ (NSArray *)sim_preferredLocalizationsFromArray:(NSArray *)all { return all ? SIMMatchingLanguages(all, nil) : @[]; }
++ (NSArray *)sim_preferredLocalizationsFromArray:(NSArray *)all forPreferences:(NSArray *)wanted { return all ? SIMMatchingLanguages(all, wanted) : @[]; }
+@end
+
+/// UIKit uses these classes before this library is loaded. A category doesn't replace methods of a class that is in use.
+__attribute__((constructor)) static void TakeOver(void) {
+  SEL texts[] = {@selector(localizedDescription), @selector(localizedFailureReason), @selector(localizedRecoverySuggestion), @selector(description)};
+  SEL bundles[] = {@selector(preferredLocalizations)}, lists[] = {@selector(preferredLocalizationsFromArray:), @selector(preferredLocalizationsFromArray:forPreferences:)};
+  struct { Class in; SEL *names; int count; } all[] = {{NSError.class, texts, 4}, {NSBundle.class, bundles, 1}, {object_getClass(NSBundle.class), lists, 2}};
+  for (int i = 0; i < 3; i++) for (int k = 0; k < all[i].count; k++) {
+    Method ours = class_getInstanceMethod(all[i].in, sel_registerName([@"sim_" stringByAppendingString:NSStringFromSelector(all[i].names[k])].UTF8String));
+    class_replaceMethod(all[i].in, all[i].names[k], method_getImplementation(ours), method_getTypeEncoding(ours));
+  }
+}
+
+#pragma mark Property lists that say why they can't be read
+
+extern NSData *SIMReadData(NSURL *url, NSUInteger options, NSError **error);  // in Errors.swift
+static id ListAt(NSURL *url, Class kind, NSError **error) {
+  NSData *data = SIMReadData(url, 0, error);
+  id list = data ? [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListImmutable format:NULL error:error] : nil;
+  if (!list || [list isKindOfClass:kind]) return list;
+  if (error) *error = [NSError errorWithDomain:NSCocoaErrorDomain code:3840 userInfo:@{NSURLErrorKey: url}];
+  return nil;
+}
+static BOOL WriteList(id list, NSURL *url, NSError **error) {
+  NSData *data = [NSPropertyListSerialization dataWithPropertyList:list format:NSPropertyListXMLFormat_v1_0 options:0 error:error];
+  return data && [data writeToURL:url options:NSDataWritingAtomic error:error];
+}
+@implementation NSDictionary (SIMListErrors)
++ (instancetype)dictionaryWithContentsOfURL:(NSURL *)url error:(NSError **)error { return [[self alloc] initWithContentsOfURL:url error:error]; }
+- (instancetype)initWithContentsOfURL:(NSURL *)url error:(NSError **)error { NSDictionary *list = ListAt(url, NSDictionary.class, error); return list ? [self initWithDictionary:list] : nil; }
+- (BOOL)writeToURL:(NSURL *)url error:(NSError **)error { return WriteList(self, url, error); }
+@end
+@implementation NSArray (SIMListErrors)
++ (instancetype)arrayWithContentsOfURL:(NSURL *)url error:(NSError **)error { return [[self alloc] initWithContentsOfURL:url error:error]; }
+- (instancetype)initWithContentsOfURL:(NSURL *)url error:(NSError **)error { NSArray *list = ListAt(url, NSArray.class, error); return list ? [self initWithArray:list] : nil; }
+- (BOOL)writeToURL:(NSURL *)url error:(NSError **)error { return WriteList(self, url, error); }
+@end
+
+// For CFGetTypeID, as CFReadStreamGetTypeID and CFWriteStreamGetTypeID in CFSockets.swift say
+@implementation NSInputStream (SIMType)
+- (unsigned long)sim_cfTypeID { return 55; }
+@end
+@implementation NSOutputStream (SIMType)
+- (unsigned long)sim_cfTypeID { return 56; }
+@end

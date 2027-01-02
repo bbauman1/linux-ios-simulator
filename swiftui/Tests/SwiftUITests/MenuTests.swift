@@ -220,6 +220,12 @@ extension ViewHost {
     }
 }
 @MainActor @Suite struct MenuGroupTests {
+    /// Measured on iOS 27.2 with a button at 20 points.
+    @Test func aMenuAtTheLeftSideKeepsItsMargin() {
+        let host = window(HStack { Menu { Button("Row") {} } label: { Text("M").frame(width: 44, height: 44) }; Spacer() }.padding(.leading, 20))
+        open(host, "M")
+        #expect(abs((host.element(label: "Row")?.frame[0] ?? 0) - 16) < 0.5)
+    }
     private func window(_ view: some View) -> ViewHost { let host = phone(view, ios: 27); _ = host.render(); return host }
     private func open(_ host: ViewHost, _ label: String) { host.tap(host.element(label: label)); for t in 1...40 { host.advance(to: Double(t) / 10); _ = host.render() } }
     @Test func linesSetPickersApart() {
