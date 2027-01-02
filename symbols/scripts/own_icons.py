@@ -1386,6 +1386,13 @@ def phone_platters(w, solid):
     return union(outlined(box(60, 16, 136, 224, 28), w, False), *(round_rect(x, y, wide, 82 - 1.6 * w, 12) for y in (22 + 1.6 * w, 134)))
 
 
+def tv_remote(w, solid):
+    """A slim remote with a round pad and two rows of buttons."""
+    body = outlined(box(84, 16, 88, 224, 30), w, solid)
+    marks = union(ring(128, 72, 20, w * 0.8, False), *(disc(x, y, 9) for x in (110, 146) for y in (128, 160)))
+    return cut_or_add(body, marks, solid)
+
+
 def projector(w, solid):
     """A box on two feet with a lens to the right and a button to the left."""
     body = outlined(box(20, 76, 216, 96, 26), w, solid)

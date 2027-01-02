@@ -231,6 +231,8 @@ final class Ticks: NSObject { @objc func tick(_ link: CADisplayLink) {} }
     let ticks = Ticks(), ticking = UIScreen.main.displayLink(withTarget: ticks, selector: #selector(Ticks.tick(_:)))
     check(UIScreen.screens == [UIScreen.main] && UIScreen.main.mirrored == nil && ticking?.isPaused == false && UIScreen.didConnectNotification != UIScreen.didDisconnectNotification, "the only screen")
     let marked = UITab(title: "T", image: nil, identifier: "t"); marked.accessibilityIdentifier = "first"; check(marked.accessibilityIdentifier == "first", "a tab's identifier for tests")
+    let behind = UISheetPresentationController(presentedViewController: UIViewController(), presenting: nil); behind.backgroundEffect = UIColorEffect(color: .systemBackground)
+    check(behind.backgroundEffect == UIColorEffect(color: .systemBackground) && behind.backgroundEffect != UIColorEffect(color: .red), "a colour behind a sheet")
     print(failed == 0 ? "member names: passed" : "member names: \(failed) failed"); exit(failed == 0 ? 0 : 1)
   }
 }

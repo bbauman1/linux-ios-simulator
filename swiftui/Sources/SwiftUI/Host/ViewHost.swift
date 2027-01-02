@@ -308,7 +308,7 @@ import Foundation
     /// The size that the root view chooses when it is offered this much. Nil asks for its ideal size.
     public func sizeThatFits(width: CGFloat? = nil, height: CGFloat? = nil) -> CGSize {
         update()
-        return root.singleItem()?.size(ProposedViewSize(width: width, height: height)) ?? .zero
+        return root.pageItem()?.size(ProposedViewSize(width: width, height: height)) ?? .zero
     }
     /// Applies pending changes and returns the current drawing. Changes that start an animation
     /// start it at `time`, on the clock of `advance(to:)`.
@@ -387,7 +387,7 @@ import Foundation
         tree = RenderNode(id: 0, frame: window)
         drawn.begin(pendingAnimation)
         defer { for node in drawn.end() { scheduleAfterLayout { [weak node] in node?.leave() } } }
-        guard let item = root.singleItem() else { return }
+        guard let item = root.pageItem() else { return }
         let proposal = ProposedViewSize(safe.size), content = item.size(proposal)
         let rect = CGRect(x: safe.midX - content.width / 2, y: safe.midY - content.height / 2, width: content.width, height: content.height)
         var context = RenderContext(host: self, container: window, safeArea: safe)

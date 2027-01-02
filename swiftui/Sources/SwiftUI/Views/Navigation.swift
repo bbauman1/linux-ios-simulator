@@ -381,7 +381,7 @@ public struct NavigationStack<Data, Root: View>: View {
         return VStack(spacing: 0) {
             NavigationBarHost(bar: bar, title: title, previous: previous.map(store.bar(for:)) ?? leave.map { _ in previousBar ?? bar }, floats: floats, back: leave ?? pop, isBelowBar: moreTab != nil).zIndex(1)
             // Content that is too large sticks out on both sides, and the bars stay.
-            content.frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+            Page(content: content).frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
                 .modifyItems { ContentTopItem($0, id: $1, env: $2, title: title) }
                 .environment(\.titleCollapse, title).environment(\.moreTab, nil)
                 .environment(\.outerSearch, nil)
@@ -1304,7 +1304,7 @@ struct PresentationRoot<Content: View>: View {
         let full = usesGlass && !isWide ? presented.filter { $0.kind == .sheet && !partial.contains($0.id) }.map(\.id) : []
         ZStack {
             // A cover takes the whole window, so what is under it stays alive without drawing.
-            Single(content: content).modifyItems { [container] in AnchorItem($0, id: $0.id, env: $2) { container.report($0.size, $1) } }.environment(\.containerSize, container).avoidsKeyboard()
+            Single(content: Page(content: content)).modifyItems { [container] in AnchorItem($0, id: $0.id, env: $2) { container.report($0.size, $1) } }.environment(\.containerSize, container).avoidsKeyboard()
                 .environment(\.isTintDimmed, !usesGlass && (isSharing || presented.contains { $0.kind != .floating }))
                 .environment(\.areControlsDimmed, isSharing || presented.contains { $0.kind != .floating || $0.anchor?.style == .popover })
                 .effect { [isBehindMenu = presented.contains { $0.kind == .floating }, isBlocked = (blocker != nil || isSharing) && !AccessibilityElement.isTested] in
@@ -1369,7 +1369,7 @@ struct PresentationView: View {
     var body: some View {
         let item = latest?.get().first { $0.id == opened.id } ?? opened
         switch item.kind {
-        case .cover: item.content.frame(maxWidth: .infinity, maxHeight: .infinity).avoidsKeyboard().background(Color.systemBackground).transition(.parts(insertion: [.window(.bottom, 1)], removal: [.window(.bottom, 1)])).zoomsFromSource()
+        case .cover: Page(content: item.content).frame(maxWidth: .infinity, maxHeight: .infinity).avoidsKeyboard().background(Color.systemBackground).transition(.parts(insertion: [.window(.bottom, 1)], removal: [.window(.bottom, 1)])).zoomsFromSource()
         case .sheet where isWide:
             CardSheet(item: item, setFull: setFull)
         case .sheet:
@@ -1800,7 +1800,7 @@ struct TabItemKey: PreferenceKey {
 extension View {
     nonisolated public func tabItem<V: View>(@ViewBuilder _ label: () -> V) -> some View {
         let label = label(), content = (label as? any StackedContent)?.stacked ?? AnyView(label)
-        return Single(content: self).tabVisibility().preference(key: TabItemKey.self, value: [.init(label: content)])
+        return Single(content: Page(content: self)).tabVisibility().preference(key: TabItemKey.self, value: [.init(label: content)])
     }
 }
 /// Which of more than five tabs have a place in the bar. On iOS 27.2 pinned tabs and search do, and the first of the

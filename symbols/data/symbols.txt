@@ -779,7 +779,7 @@ iphone.radiowaves.left.and.right vibrate|round=34
 ipad soft:tablet
 ipad.landscape soft:tablet|rot=-90
 ipad.and.iphone devices|round=26
-laptopcomputer soft:laptop
+laptopcomputer soft:laptop s
 laptopcomputer.and.iphone devices|round=26
 macbook soft:laptop
 macbook.and.iphone devices|round=26
@@ -1643,3 +1643,5 @@ rectangle.portrait.center.inset.filled soft:portrait_center
 sparkles.square.filled.on.square soft:square|at=98,98,150|over=-soft:square!^with=sparkle!@128,128,150@158,158,160
 square.grid.4x3.fill own:cells_4x3!
 square.stack.3d.up.trianglebadge.exclamationmark stack|at=116,112,212|front=-own:warning_badge!@196,192,104 f
+tv.and.mediabox soft:television|at=108,112,200|over=-soft:set_top_box!@184,196,112 f
+appletvremote.gen4 own:tv_remote f

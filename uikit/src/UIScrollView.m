@@ -168,7 +168,6 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   if (o.x == -old.left) o.x = -now.left;
   if (!_dragging) [self simMoveTo:o];
 }
-- (CGSize)visibleSize { return self.bounds.size; }
 - (UIEdgeInsets)adjustedContentInset {
   UIEdgeInsets i = _contentInset;
   i.top += _simRefresh.simRoom;

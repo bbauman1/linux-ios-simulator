@@ -133,6 +133,8 @@ apple.terminal	match	terminal-window	Phosphor Icons 2.1.1 (MIT)
 apple.terminal.fill	match	terminal-window	Phosphor Icons 2.1.1 (MIT)
 appletv	match	set_top_box	this project
 appletv.fill	match	set_top_box	this project
+appletvremote.gen4	match	tv_remote	this project
+appletvremote.gen4.fill	match	tv_remote	this project
 applewatch	match	watch	Phosphor Icons 2.1.1 (MIT)
 applewatch.and.arrow.forward	match	watch, arrow-right	Phosphor Icons 2.1.1 (MIT)
 applewatch.radiowaves.left.and.right	match	watch, side_waves	Phosphor Icons 2.1.1 (MIT); this project
@@ -1343,6 +1345,7 @@ lamp.table.fill	match	lamp	Phosphor Icons 2.1.1 (MIT)
 laptopcomputer	match	laptop	this project
 laptopcomputer.and.arrow.down	match	laptop_download	this project
 laptopcomputer.and.iphone	match	devices	Phosphor Icons 2.1.1 (MIT)
+laptopcomputer.slash	match	laptop, slash	this project
 laptopcomputer.trianglebadge.exclamationmark	match	laptop, warning_badge	this project
 largecircle.fill.circle	match	circle_inset	this project
 lasso	match	lasso	Phosphor Icons 2.1.1 (MIT)
@@ -2496,6 +2499,8 @@ tuningfork	match	fork	this project
 tv	match	television	this project
 tv.and.hifispeaker	match	television, speaker-hifi	this project; Phosphor Icons 2.1.1 (MIT)
 tv.and.hifispeaker.fill	match	television, speaker-hifi	this project; Phosphor Icons 2.1.1 (MIT)
+tv.and.mediabox	match	television, set_top_box	this project
+tv.and.mediabox.fill	match	television, set_top_box	this project
 tv.badge.wifi	match	television, wifi-high	this project; Phosphor Icons 2.1.1 (MIT)
 tv.badge.wifi.fill	match	television, wifi-high	this project; Phosphor Icons 2.1.1 (MIT)
 tv.fill	match	television	this project

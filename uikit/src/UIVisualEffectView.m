@@ -10,6 +10,11 @@
 - (BOOL)isEqual:(id)o { return [o isKindOfClass:[UIBlurEffect class]] && ((UIBlurEffect *)o)->_style == _style; }
 - (NSUInteger)hash { return (NSUInteger)_style; }
 @end
+@implementation UIColorEffect { @package UIColor *_color; }
++ (UIColorEffect *)effectWithColor:(UIColor *)c { UIColorEffect *e = [self new]; e->_color = c; return e; }
+- (BOOL)isEqual:(id)o { return [o isKindOfClass:[UIColorEffect class]] && (((UIColorEffect *)o)->_color == _color || [((UIColorEffect *)o)->_color isEqual:_color]); }
+- (NSUInteger)hash { return _color.hash; }
+@end
 // The styles that are light or dark whatever is around them.
 static UITraitCollection *TraitsOf(UIBlurEffect *b, UITraitCollection *t) {
   UIBlurEffectStyle s = b->_style;
@@ -277,6 +282,8 @@ void SIMReactToTouch(UIView *v, BOOL down, CGFloat radius, CGFloat tint) {
   BOOL glass = [_effect isKindOfClass:[UIGlassEffect class]], blur = [_effect isKindOfClass:[UIBlurEffect class]];
   UIGlassEffect *g = glass ? (UIGlassEffect *)_effect : nil;
   SIMSetGlass(_back, !glass ? SR_GLASS_NONE : g->_style == UIGlassEffectStyleClear ? SR_GLASS_CLEAR : SR_GLASS_REGULAR, g.tintColor);
+  UIColor *plain = [_effect isKindOfClass:[UIColorEffect class]] ? ((UIColorEffect *)_effect)->_color : nil;
+  if (_back.backgroundColor != plain) _back.backgroundColor = plain;
   BOOL presses = g.interactive && SIMSystemVersion() >= 26;
   if (presses && !_press) { _press = [SIMGlassPress new]; _press.back = _back; [self addGestureRecognizer:_press]; }
   else if (!presses && _press) { [self removeGestureRecognizer:_press]; SIMReactToTouch(self, NO, 0, 0); _press = nil; }

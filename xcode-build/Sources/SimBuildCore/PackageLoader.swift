@@ -266,7 +266,19 @@ final class PackageLoader {
             }
         }
         guard let result = Self.recorded(in: scratch) else { throw SimBuildError("cannot read \(state)") }
+        try Self.showPackages(of: scratch, in: options.locations.packages)
         return result.map { ($0.identity, $0.path) }
+    }
+
+    /// Xcode keeps the packages right in `SourcePackages`, where plugins that collect licenses look for them.
+    static func showPackages(of scratch: String, in folder: String) throws {
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        for name in ["workspace-state.json", "checkouts"] {
+            let link = folder.appending(path: name), target = scratch.appending(path: name)
+            if (try? FileManager.default.destinationOfSymbolicLink(atPath: link)) == target { continue }
+            try? FileManager.default.removeItem(atPath: link)
+            try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: target)
+        }
     }
 
     /// The packages that SwiftPM wrote down: its checkouts, and folders that another package names by path.

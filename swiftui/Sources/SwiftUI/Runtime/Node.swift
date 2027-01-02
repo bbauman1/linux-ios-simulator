@@ -129,6 +129,13 @@ class Node {
         return LayoutContainerItem(id: host.itemID(id, -1), layout: ZStackLayout(alignment: alignment), items: items, env: env)
     }
 
+    /// The same for a page: what shows several views without a stack of its own has them below each other.
+    final func pageItem() -> LayoutItem? {
+        let items = items
+        if items.count <= 1 { return items.first }
+        return LayoutContainerItem(id: host.itemID(id, -1), layout: VStackLayout(), items: items, env: env)
+    }
+
     // MARK: Preferences
 
     /// The keys that this node or one below it sets, as bits.
