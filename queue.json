@@ -75,7 +75,9 @@
    "title": "Row heights of lists with long values, switches below texts, and what the Composable Architecture needs",
    "body": "Row heights and colors of controls, from comparing every measured page with iOS 18.0 and 27.2 again.\n\n- Switches and steppers below a text in one list row take only their label's height on iOS 27, as Apple's do. On iOS 18 they keep their full height in stacks.\n- A `LabeledContent` value of several lines keeps the row's full margins, and the second line of a label follows closer at the accessibility text sizes.\n- `accentColor(_:)` no longer changes the color of switches, only `tint(_:)` does.\n- `listItemTint(.monochrome)` is the secondary gray instead of black.\n\nChecked with new tests for each of these, and with the pictures of the test apps.\n\nAlso: importing only `OSLog` brings Foundation along, as on iOS. The Composable Architecture relies on that.\n- With the Objective-C compiler, a Swift dictionary whose keys are plain Swift objects, such as key paths, can be kept by Objective-C. It crashed before. UIKitNavigation does this.",
    "since": 1798872680.4152167,
-   "hurry": false
+   "hurry": false,
+   "ok": "89baebcc07830be816df0dbfe4ce996f63884e64",
+   "on": "f91ecc54eeb60bc7270c703653ca0c15d23bb431"
   },
   {
    "pr": 1000338,
@@ -147,23 +149,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798873925.3488343,
-  "beat": 1798873925.3488343
+  "since": 1798873927.652985,
+  "beat": 1798873927.652985
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "81564dd5",
-   "kind": "check",
-   "prs": [
-    1000336
-   ],
-   "shas": [
-    "89baebcc07830be816df0dbfe4ce996f63884e64"
-   ],
-   "since": 1798872686.2957456,
-   "beat": 1798873913.6371467
-  },
   {
    "by": "928059be",
    "kind": "check",
