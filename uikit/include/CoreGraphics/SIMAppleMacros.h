@@ -19,6 +19,9 @@
 #ifndef NS_SWIFT_NONISOLATED
 #define NS_SWIFT_NONISOLATED
 #endif
+#ifndef NS_NOESCAPE
+#define NS_NOESCAPE __attribute__((noescape))
+#endif
 #ifndef NS_SWIFT_SENDABLE
 #define NS_SWIFT_SENDABLE
 #endif
@@ -89,6 +92,9 @@
 #endif
 #ifndef __deprecated_msg
 #define __deprecated_msg(msg) __attribute__((__deprecated__(msg)))
+#endif
+#ifndef __deprecated_enum_msg
+#define __deprecated_enum_msg(msg) __attribute__((__deprecated__(msg)))
 #endif
 #ifndef __unavailable
 #define __unavailable __attribute__((__unavailable__))
@@ -259,6 +265,22 @@
 #define SIM_AUDIT_END_2(a, b) SIM_AUDIT_END_##b SIM_AUDIT_END_##a
 #define NS_HEADER_AUDIT_BEGIN(...) SIM_AUDIT_PICK(__VA_ARGS__, SIM_AUDIT_2, SIM_AUDIT_1, )(__VA_ARGS__)
 #define NS_HEADER_AUDIT_END(...) SIM_AUDIT_PICK(__VA_ARGS__, SIM_AUDIT_END_2, SIM_AUDIT_END_1, )(__VA_ARGS__)
+#endif
+// CFBase.h and <mach/boolean.h> have these on Apple's systems.
+#ifndef CF_EXTERN_C_BEGIN
+#ifdef __cplusplus
+#define CF_EXTERN_C_BEGIN extern "C" {
+#define CF_EXTERN_C_END }
+#else
+#define CF_EXTERN_C_BEGIN
+#define CF_EXTERN_C_END
+#endif
+#endif
+#ifndef TRUE
+#define TRUE 1
+#endif
+#ifndef FALSE
+#define FALSE 0
 #endif
 // Direct methods are only a faster way to call: this runtime sends all of them as messages.
 #ifndef NS_DIRECT

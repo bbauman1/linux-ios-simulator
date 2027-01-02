@@ -85,10 +85,15 @@ public func CMBlockBufferGetTypeID() -> CFTypeID { 0x434D42 }
 // MARK: Samples
 
 public typealias CMItemIndex = CFIndex
-public struct CMSampleTimingInfo: Equatable, Sendable {
+#if !SIM_OBJC_RUNTIME
+public struct CMSampleTimingInfo: Sendable {
   public var duration: CMTime, presentationTimeStamp: CMTime, decodeTimeStamp: CMTime
   public init(duration: CMTime, presentationTimeStamp: CMTime, decodeTimeStamp: CMTime) { (self.duration, self.presentationTimeStamp, self.decodeTimeStamp) = (duration, presentationTimeStamp, decodeTimeStamp) }
-  public init() { self.init(duration: .zero, presentationTimeStamp: .zero, decodeTimeStamp: .zero) }
+  public init() { self = .invalid }
+}
+#endif
+extension CMSampleTimingInfo: Equatable {
+  public static func == (a: Self, b: Self) -> Bool { a.duration == b.duration && a.presentationTimeStamp == b.presentationTimeStamp && a.decodeTimeStamp == b.decodeTimeStamp }
   public static let invalid = Self(duration: .invalid, presentationTimeStamp: .invalid, decodeTimeStamp: .invalid)
 }
 public let kCMTimingInfoInvalid = CMSampleTimingInfo.invalid
@@ -98,7 +103,7 @@ nonisolated(unsafe) public let kCMSampleBufferAttachmentKey_ResetDecoderBeforeDe
 nonisolated(unsafe) public let kCMSampleBufferDroppedFrameReason_FrameWasLate: CFString = "FrameWasLate", kCMSampleBufferDroppedFrameReason_OutOfBuffers: CFString = "OutOfBuffers", kCMSampleBufferDroppedFrameReason_Discontinuity: CFString = "Discontinuity"
 public let kCMSampleBufferFlag_AudioBufferList_Assure16ByteAlignment: UInt32 = 1
 
-public typealias CMSampleBufferMakeDataReadyCallback = (CMSampleBuffer, UnsafeMutableRawPointer?) -> OSStatus
+public typealias CMSampleBufferMakeDataReadyCallback = @Sendable (CMSampleBuffer, UnsafeMutableRawPointer?) -> OSStatus
 
 public final class CMSampleBuffer: Hashable, @unchecked Sendable {
   public private(set) var dataBuffer: CMBlockBuffer?

@@ -352,6 +352,8 @@ public struct SCStreamError: CustomNSError, Hashable, Sendable {
   public static var notSupported: SCStreamError.Code { .notSupported }
 }
 extension SCStreamError { public enum Code: Int, Sendable {
+  /// `catch SCStreamError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? SCStreamError)?.code == code }
   case userStopped
   case userDeclined
   case missingEntitlements

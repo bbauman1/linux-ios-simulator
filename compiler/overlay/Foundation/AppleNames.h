@@ -2,6 +2,14 @@
 // Written from Apple's public documentation. AppleNames.m has the implementations.
 #pragma once
 #include <strings.h>  // bzero
+/// BOOL is a small number here, as on Apple's Intel machines, and no C bool.
+#ifndef OBJC_BOOL_IS_BOOL
+#define OBJC_BOOL_IS_BOOL 0
+#define OBJC_BOOL_IS_CHAR 1
+#endif
+#if __has_include(<os/base.h>)
+#include <os/base.h>  // OS_USED and the like
+#endif
 #import <Foundation/NSArray.h>
 #import <Foundation/NSCalendar.h>
 #import <Foundation/NSData.h>
@@ -25,6 +33,14 @@
 #import <Foundation/NSTimer.h>
 #import <Foundation/NSUndoManager.h>
 
+// Which iOS versions have a name. Everything here is new enough.
+#ifndef NS_EXTENSION_UNAVAILABLE_IOS
+#define NS_AVAILABLE_IOS(...)
+#define NS_CLASS_AVAILABLE_IOS(...)
+#define NS_ENUM_AVAILABLE_IOS(...)
+#define NS_DEPRECATED_IOS(...)
+#define NS_EXTENSION_UNAVAILABLE_IOS(...)
+#endif
 enum {  // newer than GNUstep's
   NSURLErrorBackgroundSessionRequiresSharedContainer = -995, NSURLErrorBackgroundSessionInUseByAnotherProcess = -996, NSURLErrorBackgroundSessionWasDisconnected = -997,
   NSURLErrorAppTransportSecurityRequiresSecureConnection = -1022, NSURLErrorFileOutsideSafeArea = -1104,
@@ -54,13 +70,20 @@ typedef NSURL *CFURLRef;
 typedef NSError *CFErrorRef;
 typedef NSNumber *CFNumberRef, *CFBooleanRef;
 typedef NSDate *CFDateRef;
-typedef id CFTypeRef;
+typedef NSInputStream *CFReadStreamRef;
+typedef NSOutputStream *CFWriteStreamRef;
+typedef const void __attribute__((objc_bridge(id))) *CFTypeRef;  // Swift makes it AnyObject, and functions in headers can cast to it
+typedef NSUUID *CFUUIDRef;
 typedef long CFIndex;
 typedef double CFTimeInterval, CFAbsoluteTime;
 typedef unsigned long CFTypeID, CFOptionFlags;
 typedef unsigned int CFStringEncoding;
 #ifndef CF_RETURNS_RETAINED
+#ifdef __swift__  // Pixel buffers are objects for Swift.
+#define CF_RETURNS_RETAINED __attribute__((cf_returns_retained)) __attribute__((ns_returns_retained))
+#else
 #define CF_RETURNS_RETAINED __attribute__((cf_returns_retained))
+#endif
 #define CF_RETURNS_NOT_RETAINED __attribute__((cf_returns_not_retained))
 #endif
 @class CIImage, CIFilter, CIColor, CIContext;
@@ -127,7 +150,7 @@ typedef NS_OPTIONS(NSUInteger, NSAttributedStringEnumerationOptions) {
 @end
 @interface NSURLSessionDownloadTask (AppleNames)
 /// There is never anything to resume from.
-- (void)cancelByProducingResumeData:(void (^)(NSData *_Nullable resumeData))completionHandler __attribute__((swift_name("cancel(byProducingResumeData:)")));
+- (void)cancelByProducingResumeData:(void (^)(NSData *_Nullable resumeData))completionHandler __attribute__((swift_name("cancel(byProducingResumeData:)"), swift_async_name("cancelByProducingResumeData()")));
 @end
 
 @interface NSURLSession (AppleNames)
@@ -143,6 +166,7 @@ typedef NS_ENUM(NSInteger, NSURLSessionTaskMetricsResourceFetchType) {
 
 @interface NSExpression (AppleNames)
 + (NSExpression *)expressionForConditional:(NSPredicate *)predicate trueExpression:(NSExpression *)trueExpression falseExpression:(NSExpression *)falseExpression;
+@property(readonly, copy) NSExpression *trueExpression, *falseExpression;
 @end
 
 /// The times of one request. Only its start and end are measured.
@@ -198,7 +222,9 @@ enum { NSDataWritingWithoutOverwriting = 2, NSDataWritingFileProtectionNone = 0x
 @property(readonly, copy, nullable) NSError *error;
 @end
 // Older code asks these for the system's version. As in FoundationAdditions, Foundation is the one of iOS 18.
-static const double NSFoundationVersionNumber = 3208.0;
+static const double NSFoundationVersionNumber __attribute__((unused)) = 3208.0;
+#define NSFoundationVersionNumber_iOS_6_0 993.00
+#define NSFoundationVersionNumber_iOS_6_1 993.00
 #define NSFoundationVersionNumber_iOS_7_0 1047.20
 #define NSFoundationVersionNumber_iOS_7_1 1047.25
 #define NSFoundationVersionNumber_iOS_8_0 1140.11
@@ -217,6 +243,8 @@ enum { NSOperationQualityOfServiceUserInteractive = NSQualityOfServiceUserIntera
 - (nullable id)decodeTopLevelObjectForKey:(NSString *)key error:(NSError *_Nullable *_Nullable)error;
 @end
 FOUNDATION_EXPORT NSString *const NSKeyedArchiveRootObjectKey;
+/// What failed, as one sentence
+FOUNDATION_EXPORT NSString *const NSLocalizedFailureErrorKey;
 typedef struct { NSInteger majorVersion, minorVersion, patchVersion; } NSOperatingSystemVersion;
 @interface NSProcessInfo (AppleNames)
 /// The iOS version that UIKit shows apps, or 18.0 without UIKit.
@@ -234,6 +262,7 @@ typedef struct { NSInteger majorVersion, minorVersion, patchVersion; } NSOperati
 @property(readonly) BOOL allowsCellularAccess, allowsExpensiveNetworkAccess, allowsConstrainedNetworkAccess;
 @end
 FOUNDATION_EXPORT NSString *const NSURLSessionDownloadTaskResumeData;
+FOUNDATION_EXPORT NSString *const NSURLErrorBackgroundTaskCancelledReasonKey;
 typedef enum __attribute__((enum_extensibility(open))) tls_protocol_version_t : uint16_t {
   tls_protocol_version_TLSv10 = 0x0301, tls_protocol_version_TLSv11 = 0x0302, tls_protocol_version_TLSv12 = 0x0303, tls_protocol_version_TLSv13 = 0x0304
 } tls_protocol_version_t;
@@ -256,6 +285,9 @@ typedef struct __attribute__((objc_bridge(id))) __SecTrust *SecTrustRef;
 + (NSURLCredential *)credentialForTrust:(nullable SecTrustRef)trust;
 @end
 #else
+@interface NSCoder (AppleNames)  // implemented in AppleNames.m, because Swift can't catch the exceptions
+- (nullable id)decodeTopLevelObjectForKey:(nonnull NSString *)key error:(NSError *_Nullable *_Nullable)error;
+@end
 // Swift's Data.ReadingOptions and WritingOptions are types of the Swift module, which a header can't name.
 typedef NSUInteger NSDataReadingOptions, NSDataWritingOptions;
 #endif
@@ -292,12 +324,15 @@ extern NSNotificationName const NSUndoManagerDidCloseUndoGroupNotification;
 #include <sys/xattr.h>
 #include <syslog.h>
 #include <termios.h>
+// Objective-C code doesn't get <termios.h> from Apple's Foundation, and names things B0 (a filter's first number).
+#undef B0
 #include <time.h>
 #include <unistd.h>
 #include <utime.h>
 #include <wchar.h>
 #include <dlfcn.h>
 #include <ftw.h>
+#include <getopt.h>
 #include <nl_types.h>
 #include <aio.h>
 #include <mqueue.h>
@@ -351,8 +386,6 @@ NS_ASSUME_NONNULL_BEGIN
 @property(readonly, copy) NSString *debugDescription;
 @end
 NS_ASSUME_NONNULL_END
-#ifndef __swift__  // Swift has its own names for these
-#endif
 // Guesses the encoding of text that says nothing about it.
 typedef NSString *NSStringEncodingDetectionOptionsKey __attribute__((swift_wrapper(struct))) __attribute__((swift_name("StringEncodingDetectionOptionsKey")));
 FOUNDATION_EXPORT NSStringEncodingDetectionOptionsKey const NSStringEncodingDetectionSuggestedEncodingsKey, NSStringEncodingDetectionDisallowedEncodingsKey, NSStringEncodingDetectionUseOnlySuggestedEncodingsKey,
@@ -360,3 +393,30 @@ FOUNDATION_EXPORT NSStringEncodingDetectionOptionsKey const NSStringEncodingDete
 @interface NSString (EncodingDetection)
 + (NSStringEncoding)stringEncodingForData:(NSData *)data encodingOptions:(nullable NSDictionary<NSStringEncodingDetectionOptionsKey, id> *)options convertedString:(NSString *_Nullable *_Nullable)string usedLossyConversion:(nullable BOOL *)lossy;
 @end
+
+NS_ASSUME_NONNULL_BEGIN
+@interface NSString (AppleBytes)
+/// Whole characters only. What didn't fit is in `leftover`.
+- (BOOL)getBytes:(nullable void *)buffer maxLength:(NSUInteger)most usedLength:(nullable NSUInteger *)used encoding:(NSStringEncoding)encoding options:(NSStringEncodingConversionOptions)options
+           range:(NSRange)range remainingRange:(nullable NSRangePointer)leftover;
+@end
+NS_ASSUME_NONNULL_END
+#ifdef SIM_REGULAR_EXPRESSION_IVARS
+// Apple's class has two instance variables that subclasses and categories may use. These make the expression again when they are set.
+@interface NSRegularExpression (AppleIvars)
+@property(copy, nullable) NSString *sim_pattern;
+@property NSRegularExpressionOptions sim_options;
+@end
+#define _pattern self.sim_pattern
+#define _options self.sim_options
+#endif
+/// What a Swift CollectionDifference is for Objective-C.
+@interface NSOrderedCollectionDifference : NSObject
+@property (nonatomic, readonly) BOOL hasChanges;
+@end
+@interface NSOrderedCollectionDifference ()
+- (nonnull instancetype)initWithSimChanges:(nonnull id)changes any:(BOOL)any;
+@property (nonatomic, readonly, strong, nonnull) id simChanges; // Swift's list, which only Swift reads
+@end
+// Writes the settings of the app and of its groups to disk, for its widgets and extensions, which are programs of their own.
+FOUNDATION_EXPORT void _saveDefaults(void);

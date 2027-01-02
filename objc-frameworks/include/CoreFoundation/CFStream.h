@@ -1,7 +1,7 @@
 #pragma once
 #include <CoreFoundation/CoreFoundation.h>
 typedef struct { CFIndex domain; SInt32 error; } CFStreamError;
-// Streams aren't here yet: a pair can't be made, so apps that want TLS from CFStream close the connection with an error.
+// Streams of files, of hosts and of HTTP (CFNetwork). A pair can't be made from a socket, so apps that want TLS that way close the connection with an error.
 typedef struct SIM_CF(NSInputStream) __CFReadStream *CFReadStreamRef;
 typedef struct SIM_CF(NSOutputStream) __CFWriteStream *CFWriteStreamRef;
 typedef CF_ENUM(CFIndex, CFStreamStatus) { kCFStreamStatusNotOpen, kCFStreamStatusOpening, kCFStreamStatusOpen, kCFStreamStatusReading, kCFStreamStatusWriting, kCFStreamStatusAtEnd, kCFStreamStatusClosed, kCFStreamStatusError };
@@ -13,6 +13,10 @@ CF_EXPORT const CFStringRef kCFStreamPropertyShouldCloseNativeSocket, kCFStreamP
     kCFStreamSSLLevel, kCFStreamSSLPeerName, kCFStreamSSLCertificates, kCFStreamSSLIsServer, kCFStreamSSLValidatesCertificateChain, kCFStreamSSLAllowsAnyRoot,
     kCFStreamSSLAllowsExpiredRoots, kCFStreamSSLAllowsExpiredCertificates, kCFStreamSocketSecurityLevelNegotiatedSSL, kCFStreamSocketSecurityLevelSSLv2,
     kCFStreamSocketSecurityLevelSSLv3, kCFStreamSocketSecurityLevelTLSv1;
+CF_EXPORT const CFStringRef kCFStreamPropertyFileCurrentOffset, kCFStreamPropertyDataWritten, kCFStreamPropertySocketSecurityLevel, kCFStreamNetworkServiceTypeBackground,
+    kCFStreamNetworkServiceTypeVideo, kCFStreamNetworkServiceTypeVoice;
+CF_EXPORT void CFStreamCreatePairWithSocketToHost(CFAllocatorRef a, CFStringRef host, UInt32 port, CFReadStreamRef *read, CFWriteStreamRef *write);
+CF_EXPORT CFReadStreamRef CFReadStreamCreateWithBytesNoCopy(CFAllocatorRef a, const UInt8 *bytes, CFIndex length, CFAllocatorRef release) CF_RETURNS_RETAINED;
 CF_EXPORT void CFStreamCreatePairWithSocket(CFAllocatorRef a, CFSocketNativeHandle fd, CFReadStreamRef *read, CFWriteStreamRef *write);
 #define SIM_STREAM(kind) \
   CF_EXPORT CFStreamStatus CF##kind##StreamGetStatus(CF##kind##StreamRef s); \
@@ -20,6 +24,9 @@ CF_EXPORT void CFStreamCreatePairWithSocket(CFAllocatorRef a, CFSocketNativeHand
   CF_EXPORT Boolean CF##kind##StreamOpen(CF##kind##StreamRef s); \
   CF_EXPORT void CF##kind##StreamClose(CF##kind##StreamRef s); \
   CF_EXPORT Boolean CF##kind##StreamSetProperty(CF##kind##StreamRef s, CFStringRef name, CFTypeRef value); \
+  CF_EXPORT CFTypeRef CF##kind##StreamCopyProperty(CF##kind##StreamRef s, CFStringRef name) CF_RETURNS_RETAINED; \
+  CF_EXPORT CFStreamError CF##kind##StreamGetError(CF##kind##StreamRef s); \
+  CF_EXPORT CF##kind##StreamRef CF##kind##StreamCreateWithFile(CFAllocatorRef a, CFURLRef file) CF_RETURNS_RETAINED; \
   CF_EXPORT Boolean CF##kind##StreamSetClient(CF##kind##StreamRef s, CFOptionFlags events, CF##kind##StreamClientCallBack callback, CFStreamClientContext *context); \
   CF_EXPORT void CF##kind##StreamScheduleWithRunLoop(CF##kind##StreamRef s, CFRunLoopRef loop, CFRunLoopMode mode); \
   CF_EXPORT void CF##kind##StreamUnscheduleFromRunLoop(CF##kind##StreamRef s, CFRunLoopRef loop, CFRunLoopMode mode);

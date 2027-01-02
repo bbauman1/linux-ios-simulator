@@ -184,6 +184,7 @@
 - (CGPoint)simConvert:(CGPoint)p to:(UIView *)v { return v ? [v convertPoint:p fromView:nil] : p; }
 - (CGPoint)locationInView:(UIView *)v { return [self simConvert:[self simWindowLocation] to:v]; }
 - (CGPoint)locationOfTouch:(NSUInteger)i inView:(UIView *)v { return [_simTouches[i] locationInView:v]; }
+- (void)dealloc {}  // its own, for apps that swap it
 @end
 
 #pragma mark Tap

@@ -10,7 +10,7 @@ Apple's other frameworks. Use the app in your browser, or let a coding agent tap
 *[Telegram's open source iOS app](https://github.com/TelegramMessenger/Telegram-iOS), in Apple's simulator and in tapsim on Linux, with made-up chats.*
 
 - **It runs Telegram.** That is 772 Swift modules plus a lot of Objective-C. Across 39 screenshots next to Apple's simulator, typically about 1% of the pixels clearly differ.
-- **45 open source apps open without a single change**, among them Ice Cubes and Apple's Food Truck and Backyard Birds samples. So do all the sample projects of Hacking with Swift.
+- **47 open source apps open without a single change**, among them Ice Cubes and Apple's Food Truck and Backyard Birds samples. So do all the sample projects of Hacking with Swift.
 - **It keeps up with a Mac.** On a 4-core cloud machine, our shop app and lists of 5,000 rows scroll more smoothly than in Apple's simulator on an M1 Max. A one-line change to a small app builds in 0.5 seconds, against 1.9 on the Mac. A full-screen shader runs at 60 frames a second, without a graphics card.
 - **It goes deep.** iOS 18 and Liquid Glass, Swift Charts, SwiftData, maps, web views, Metal, SpriteKit, SceneKit and sound.
 - **It runs your tests.** `tapsim test` plays your app's own unit tests and Xcode UI tests, and keeps a screenshot of each UI test that fails.
@@ -55,21 +55,21 @@ The install downloads about 250 MB and usually takes about a minute. Run the sam
 
 ### Will my app run?
 
-If it is written in Swift with SwiftUI or UIKit, there is a good chance, and the smaller it is, the better. These are some of the 45 open source apps that open unchanged:
+If it is written in Swift with SwiftUI or UIKit, there is a good chance, and the smaller it is, the better. These are some of the 47 open source apps that open unchanged:
 Apple's [Food Truck](https://github.com/apple/sample-food-truck) and [Backyard Birds](https://github.com/apple/sample-backyard-birds) samples, [Ice Cubes](https://github.com/Dimillian/IceCubesApp), a large Mastodon app, [MovieSwiftUI](https://github.com/Dimillian/MovieSwiftUI), [SwiftUI-Kit](https://github.com/jordansinger/SwiftUI-Kit), [PetNote](https://github.com/XunMengWinter/PetNote-oss),
 [Unwrap](https://github.com/twostraws/Unwrap), [Foqos](https://github.com/foqos-community/foqos), [Open GPX Tracker](https://github.com/merlos/iOS-Open-GPX-Tracker), [Swift Charts Examples](https://github.com/jordibruin/Swift-Charts-Examples),
 [ExpenseTracker](https://github.com/alfianlosari/SwiftUICDExpenseTrackerCompleted), [clean-architecture-swiftui](https://github.com/nalexn/clean-architecture-swiftui) and
 [swift-2048](https://github.com/austinzheng/swift-2048). All the sample projects of [Hacking with Swift](https://github.com/twostraws/HackingWithSwift) open too, games included.
-So do the demo apps of thirteen libraries, such as [Alamofire](https://github.com/Alamofire/Alamofire), [Lottie](https://github.com/airbnb/lottie-ios), [SnapKit](https://github.com/SnapKit/SnapKit) and [ScrollKit](https://github.com/danielsaidi/ScrollKit).
+So do the demo apps of fourteen libraries, such as [Alamofire](https://github.com/Alamofire/Alamofire), [Kingfisher](https://github.com/onevcat/Kingfisher), [Lottie](https://github.com/airbnb/lottie-ios), [SnapKit](https://github.com/SnapKit/SnapKit) and [ScrollKit](https://github.com/danielsaidi/ScrollKit).
 We checked most of them only on their first screen, many of them offline, and Ice Cubes without signing in. The weather and sign-in in Food Truck are stand-ins.
 
 If something is missing, the build lists it, and you can leave that code out for tapsim only.
 
 **These work only in part:**
 
-- **Objective-C.** Small apps with some Objective-C, and apps that use RxSwift, build and open. Many others don't build yet. `tapsim tree` says less about such apps: a button or field may show as `genericElement`, so tap it by its text or position. The first one downloads another 160 MB
+- **Objective-C.** Small apps with some Objective-C, and apps that use RxSwift or Firebase, build and open. Some others don't build yet. The first one downloads another 160 MB, and a first build with Firebase takes several minutes
 - **Libraries that come only as prebuilt binaries.** Some can be converted, and the rest have to be left out
-- **Widgets and other extensions.** They are skipped when the app is built. `tapsim run --target <name>` opens widgets or a share extension by itself
+- **Widgets and other extensions.** `tapsim widgets` shows an app's widgets and Live Activities beside it, and `tapsim run --target <name>` opens a share extension by itself. Others are skipped
 
 **These don't work yet:**
 
@@ -107,6 +107,8 @@ The install gives you the latest release, and this page describes that one.
 | `tapsim restart language=ja date="2027-01-01 09:00"` | Starts the app again in another language, or on another day. `fresh=true` deletes what it saved |
 | `tapsim set_accessibility text_size=XXL` | Changes the text size and other accessibility settings |
 | `tapsim sounds` | Lists what the app played lately |
+| `tapsim now_playing` | What the app shows on the lock screen about its sound. `command=pause` or `next` presses its buttons there |
+| `tapsim widgets <app folder>` | Shows the app's widgets and Live Activities beside it. Add `--session widgets` to `tapsim screenshot` for a picture of them |
 | `tapsim stop` | Stops the app |
 | `tapsim help` | Lists everything else: typing, swiping, dark mode, links, logs. `tapsim help tap` explains one command |
 
@@ -138,21 +140,21 @@ Tests in Objective-C and the Home button don't work yet.
 | --- | --- |
 | SwiftUI apps | ✅ 18 test apps play their whole script: lists, forms, navigation, tabs, menus, sheets, grids, text editing, date pickers, gauges, charts, animations, saved data |
 | UIKit apps | ✅ 18 test apps play their whole script: tables, collection views, tabs, Auto Layout, navigation, controls, menus, sheets, text editing, calendars, notifications |
-| How much of SwiftUI | 🟡 About 8 in 10 of its names for iOS. Some of them are accepted but don't do anything yet |
+| How much of SwiftUI | ✅ 98% of its names for iOS. About 140 of them are accepted but don't do anything, such as haptics |
 | SwiftUI and UIKit in one app | ✅ Works in both directions |
-| Xcode projects | 🟡 Projects, workspaces, Swift packages, CocoaPods, asset catalogs and storyboards are read and built. [Unit tests and UI tests](#your-apps-tests) run |
+| Xcode projects | 🟡 Projects, workspaces, Swift Playgrounds apps, Swift packages, CocoaPods, asset catalogs and storyboards are read and built. [Unit tests and UI tests](#your-apps-tests) run |
 | Browser viewer and agent control | ✅ Live screen, taps, typing, element tree, screenshots, videos, logs, through the command line, HTTP or MCP |
-| System frameworks | 🟡 Swift Charts, SwiftData, Core Data, StoreKit, PDFKit, WebKit, MapKit, AVFoundation, CloudKit, HealthKit, EventKit and dozens more, [in part](frameworks). CloudKit, HealthKit and EventKit keep their data on your machine |
+| System frameworks | 🟡 Swift Charts (3D charts too), SwiftData, Core Data, StoreKit, PDFKit, WebKit, MapKit, AVFoundation, CloudKit, HealthKit, EventKit and dozens more, [in part](frameworks). CloudKit, HealthKit and EventKit keep their data on your machine |
 | SF Symbols | 🟡 About 1,650 names, drawn with [open icons](symbols) |
 | Liquid Glass (iOS 26 and later) | 🟡 Tab bars, toolbars, buttons, controls, alerts, menus, sheets, search, the keyboard and date pickers, in SwiftUI and UIKit. Glass reacts to a finger |
 | Networking | 🟡 HTTPS, WebSockets, and TCP, UDP and TLS connections. No Bonjour |
 | Camera | 🟡 None by default, as in Apple's simulator. `SIM_CAMERA` gives the app one, for photos, video and QR codes |
 | iPad | 🟡 Split views, sidebars, popovers and turning the device, with the iOS 18 or 27 look. Checked less than iPhone |
-| Objective-C | 🟡 Small apps and some packages. [More above](#will-my-app-run) |
+| Objective-C | 🟡 Small apps and some packages, Firebase and RxSwift among them. [More above](#will-my-app-run) |
 | Sound | 🟡 Audio and video players, `AVAudioEngine`, system sounds, games and web pages are heard in the browser and in recordings. Speech is English only. MusicKit and MediaPlayer players are silent |
 | Games | 🟡 SpriteKit and SceneKit, with physics and sound |
 | Metal | 🟡 Shaders, `MTKView`, `CAMetalLayer`, compute, Metal 4, Metal Performance Shaders (filters, matrices, trained networks) and Model I/O, in Swift and Objective-C, all on the processor. Heavy scenes are slow. No ray tracing, tessellation or mesh shaders |
-| Third-party apps | 🟡 45 open source apps open, [see above](#will-my-app-run). Most are small. Many large apps don't build yet. Telegram runs in our own setup, [see below](#telegram) |
+| Third-party apps | 🟡 47 open source apps open, [see above](#will-my-app-run). Most are small. Many large apps don't build yet. Telegram runs in our own setup, [see below](#telegram) |
 | Speed | 🟡 After a one-line change, MovieSwiftUI (about 100 Swift files) builds in 1 second on a 4-core cloud machine. Our shop app scrolls there at 43 to 52 new pictures a second, against 39 to 40 in Apple's simulator on an M1 Max. A full-screen shader runs at 60 frames a second on both |
 
 ### Telegram
@@ -197,8 +199,7 @@ Everything below was drawn by tapsim on Linux.
 ## To do
 
 - [ ] Larger open source apps
-- [ ] More apps with Objective-C, Firebase included
-- [ ] The rest of SwiftUI
+- [ ] More apps with Objective-C
 - [ ] Speed: heavy Metal scenes
 - [ ] React Native
 

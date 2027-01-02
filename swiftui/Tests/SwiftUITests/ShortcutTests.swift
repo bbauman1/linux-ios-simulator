@@ -65,6 +65,20 @@ import Testing
         #expect(h.labels.contains("Count 1") && !h.labels.contains("Add"))
     }
 
+    @Observable final class Finder { var word = "none" }
+    struct FindCommands: Commands {
+        let log: Log
+        @FocusedValue(Finder.self) private var finder
+        var body: some Commands { CommandMenu("Find") { Button("Find") { log.events.append(finder?.word ?? "nothing") }.keyboardShortcut("f") } }
+    }
+    @Test func objectsAreFoundByTheirClass() {
+        for (finder, says) in [(Finder(), "none"), (nil, "nothing")] {
+            let log = Log(), h = phone(windowView(of: WindowGroup { Text("Page").focusedSceneValue(finder) }.commands { FindCommands(log: log) }))
+            #expect(h.pressKey("command+f") && log.events == [says])
+        }
+        #expect(GridItem(.fixed(3)) == GridItem(.fixed(3)) && GridItem() != GridItem(.adaptive(minimum: 10)))
+    }
+
     final class Draft: ObservableObject { @Published var title = "Untitled" }
     struct DraftCommands: Commands {
         let log: Log

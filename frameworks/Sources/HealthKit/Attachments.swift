@@ -67,19 +67,19 @@ open class HKAttachmentStore: NSObject, @unchecked Sendable {
   private func answer<T>(_ completion: @escaping @Sendable (T?, (any Error)?) -> Void, _ body: @escaping () throws -> T) {
     nonisolated(unsafe) let completion = completion, body = body; Database.shared.queue.async { do { completion(try body(), nil) } catch { completion(nil, error) } }
   }
-  open func addAttachment(to object: HKObject, name: String, contentType: UTType, url: URL, metadata: [String: Any]? = nil, completion: @escaping @Sendable (HKAttachment?, (any Error)?) -> Void) { answer(completion) { try Attached.shared.add(object.uuid, name, contentType, url, metadata) } }
+  @preconcurrency open func addAttachment(to object: HKObject, name: String, contentType: UTType, url: URL, metadata: [String: Any]? = nil, completion: @escaping @Sendable (HKAttachment?, (any Error)?) -> Void) { answer(completion) { try Attached.shared.add(object.uuid, name, contentType, url, metadata) } }
   open func addAttachment(to object: HKObject, name: String, contentType: UTType, url: URL, metadata: [String: Any]? = nil) async throws -> HKAttachment { try Attached.shared.add(object.uuid, name, contentType, url, metadata) }
-  open func getAttachments(for object: HKObject, completion: @escaping @Sendable ([HKAttachment]?, (any Error)?) -> Void) { answer(completion) { Attached.shared.of(object.uuid) } }
+  @preconcurrency open func getAttachments(for object: HKObject, completion: @escaping @Sendable ([HKAttachment]?, (any Error)?) -> Void) { answer(completion) { Attached.shared.of(object.uuid) } }
   open func attachments(for object: HKObject) async throws -> [HKAttachment] { Attached.shared.of(object.uuid) }
   open func getAttachments(for object: HKObject) async throws -> [HKAttachment] { Attached.shared.of(object.uuid) }
-  open func removeAttachment(_ attachment: HKAttachment, from object: HKObject, completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { answer({ completion($0 ?? false, $1) }) { try Attached.shared.remove(attachment.identifier, from: object.uuid); return true } }
+  @preconcurrency open func removeAttachment(_ attachment: HKAttachment, from object: HKObject, completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { answer({ completion($0 ?? false, $1) }) { try Attached.shared.remove(attachment.identifier, from: object.uuid); return true } }
   open func removeAttachment(_ attachment: HKAttachment, from object: HKObject) async throws { try Attached.shared.remove(attachment.identifier, from: object.uuid) }
   open func dataReader(for attachment: HKAttachment) -> HKAttachmentDataReader { HKAttachmentDataReader(attachment) }
-  @discardableResult open func getData(for attachment: HKAttachment, completion: @escaping @Sendable (Data?, (any Error)?) -> Void) -> Progress {
+  @preconcurrency @discardableResult open func getData(for attachment: HKAttachment, completion: @escaping @Sendable (Data?, (any Error)?) -> Void) -> Progress {
     let progress = Progress(totalUnitCount: Int64(attachment.size)); answer(completion) { defer { progress.completedUnitCount = progress.totalUnitCount }; return try Attached.shared.read(attachment.identifier) }; return progress
   }
   /// Gives the file in pieces, and says with the last one that it is the last.
-  @discardableResult open func streamData(for attachment: HKAttachment, dataHandler: @escaping @Sendable (Data?, (any Error)?, Bool) -> Void) -> Progress {
+  @preconcurrency @discardableResult open func streamData(for attachment: HKAttachment, dataHandler: @escaping @Sendable (Data?, (any Error)?, Bool) -> Void) -> Progress {
     let progress = Progress(totalUnitCount: Int64(attachment.size)); nonisolated(unsafe) let dataHandler = dataHandler
     Database.shared.queue.async {
       do {

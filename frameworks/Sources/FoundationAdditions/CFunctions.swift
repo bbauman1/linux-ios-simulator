@@ -50,3 +50,39 @@ extension POSIXErrorCode {
 @_transparent public func _OSSwapInt16(_ value: UInt16) -> UInt16 { value.byteSwapped }
 @_transparent public func _OSSwapInt32(_ value: UInt32) -> UInt32 { value.byteSwapped }
 @_transparent public func _OSSwapInt64(_ value: UInt64) -> UInt64 { value.byteSwapped }
+
+// Swift has getVaList only on Apple's systems. C's functions read such a list as if every argument had come on the stack.
+private final class VaLists: @unchecked Sendable {
+  static let all = VaLists()
+  let lock = NSLock()
+  var known: [UnsafeMutablePointer<Int>: [any CVarArg]] = [:]
+}
+/// On iOS the list lasts until the autorelease pool ends. Here it lasts ten seconds.
+public func getVaList(_ args: [any CVarArg]) -> CVaListPointer {
+  let words = args.flatMap(\._cVarArgEncoding), list = UnsafeMutablePointer<Int>.allocate(capacity: words.count + 3)
+  for (index, word) in words.enumerated() { list[3 + index] = word }
+  VaLists.all.lock.withLock { VaLists.all.known[list] = args }
+  nonisolated(unsafe) let old = list
+  DispatchQueue.global().asyncAfter(deadline: .now() + 10) { VaLists.all.lock.withLock { VaLists.all.known[old] = nil }; old.deallocate() }
+  #if arch(arm64)
+  return CVaListPointer(__stack: list + 3, __gr_top: nil, __vr_top: nil, __gr_off: 0, __vr_off: 0)
+  #else
+  // How far the registers are used up, and where the stack and the registers are
+  list[0] = 176 << 32 | 48; list[1] = Int(bitPattern: list + 3); list[2] = 0
+  return CVaListPointer(_fromUnsafeMutablePointer: list)
+  #endif
+}
+#if !SIM_OBJC_RUNTIME
+/// What a list was made from, for functions of Foundation that take objects out of it
+func listedArguments(_ list: CVaListPointer) -> [any CVarArg] {
+  #if arch(arm64)
+  guard let first = withUnsafeBytes(of: list, { $0.load(as: UnsafeMutablePointer<Int>?.self) }) else { return [] }
+  let key = first - 3
+  #else
+  let key = unsafeBitCast(list, to: UnsafeMutablePointer<Int>.self)
+  #endif
+  return VaLists.all.lock.withLock { VaLists.all.known[key] ?? [] }
+}
+extension NSPredicate { public convenience init(format: String, arguments list: CVaListPointer) { self.init(format: format, argumentArray: listedArguments(list)) } }
+extension NSExpression { public convenience init(format: String, arguments list: CVaListPointer) { self.init(format: format, argumentArray: listedArguments(list)) } }
+#endif

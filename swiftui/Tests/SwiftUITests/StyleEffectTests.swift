@@ -18,6 +18,9 @@ import Testing
     @Test func anAccentColorLeavesBorderedButtonsGray() {
         func fills(_ view: some View) -> Set<Color.Resolved> { Set(all(view).compactMap { if case .shape(_, .color(let color), _) = $0.content { color } else { nil } }) }
         let button = Button("a") {}.buttonStyle(.bordered)
+        // Neither do switches
+        let toggle = Toggle("On", isOn: .constant(true))
+        #expect(fills(toggle.accentColor(.red)) == fills(toggle) && fills(toggle.tint(.red)) != fills(toggle))
         #expect(fills(button.accentColor(.red)) == fills(button) && fills(button.tint(.red)) != fills(button))
         // `Color.accentColor` follows `accentColor`, not `tint`, so a title in it can be read on a button with a white tint.
         let dot = Circle().fill(Color.accentColor)
@@ -35,5 +38,9 @@ import Testing
         #expect(abs(color.opacity - half.opacity / 2) < 0.01)
         #expect(paint(VStack { Text("a") }.foregroundStyle(ForegroundStyle().opacity(0.5))) != nil)
         #expect(paint(VStack { Text("a") }.foregroundStyle(HierarchicalShapeStyle.secondary.opacity(0.5))) != nil)
+    }
+    @Test func filtersAtRestChangeNothing() {
+        for resting: ColorMatrix in [.hueRotation(0), .saturation(1), .brightness(0), .contrast(1)] { #expect(resting.changesNothing) }
+        for other: ColorMatrix in [.saturation(1.01), .brightness(0.01), .hueRotation(0.01), .invert] { #expect(!other.changesNothing) }
     }
 }

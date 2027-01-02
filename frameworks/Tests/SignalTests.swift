@@ -95,6 +95,13 @@ private func slow(_ re: [Double], _ im: [Double], _ way: Double = -1) -> ([Doubl
   static func filters() {
     let c = [0.2, 0.3, 0.1, -0.5, 0.25], x = noise(50, 9); var y = [Double](repeating: 0, count: 50); for i in 0..<50 { func at(_ a: [Double], _ i: Int) -> Double { i < 0 ? 0 : a[i] }; y[i] = c[0] * x[i] + c[1] * at(x, i - 1) + c[2] * at(x, i - 2) - c[3] * at(y, i - 1) - c[4] * at(y, i - 2) }
     let setup = vDSP_biquad_CreateSetupD(c, 1)!; var delay = [0.0, 0, 0, 0], r = [Double](repeating: 0, count: 50); vDSP_biquadD(setup, &delay, x, 1, &r, 1, 20); r.withUnsafeMutableBufferPointer { r in x.withUnsafeBufferPointer { vDSP_biquadD(setup, &delay, $0.baseAddress! + 20, 1, r.baseAddress! + 20, 1, 30) } }; near(r, y, 1e-12, "filtered in two parts"); same(delay, [x[48], x[49], r[48], r[49]], "what it remembers"); vDSP_biquad_DestroySetupD(setup)
+    var half = [0.5, 0, 0, 0, 0, 0.5, 0, 0, 0, 0], ones = [Float](repeating: 1, count: 8), other = ones, made = [Float](repeating: 0, count: 8), made2 = made
+    let many = vDSP_biquadm_CreateSetup(half, 1, 2)!; half = [1, 0, 0, 0, 0]; vDSP_biquadm_SetTargetsDouble(many, half, 0.5, 0.1, 0, 1, 1, 1)
+    func round(_ n: vDSP_Length) { ones.withUnsafeMutableBufferPointer { a in other.withUnsafeMutableBufferPointer { b in made.withUnsafeMutableBufferPointer { c in made2.withUnsafeMutableBufferPointer { d in
+      var x = [UnsafePointer(a.baseAddress!), UnsafePointer(b.baseAddress!)], y = [c.baseAddress!, d.baseAddress!]; vDSP_biquadm(many, &x, 1, &y, 1, n) } } } } }
+    round(4); near(made.prefix(4).map(Double.init), [0.5, 0.5, 0.5, 0.5], 1e-6, "a channel without new targets stays"); near(made2.prefix(4).map(Double.init), [0.75, 0.875, 0.9375, 1], 1e-6, "a channel glides to its targets")
+    vDSP_biquadm_SetActiveFilters(many, [false]); round(2); near(made.prefix(2).map(Double.init), [1, 1], 1e-6, "a section that is off passes the sound on")
+    vDSP_biquadm_SetActiveFilters(many, [true]); vDSP_biquadm_SetCoefficientsSingle(many, [0.25, 0, 0, 0, 0], 0, 0, 1, 1); round(1); near([Double(made[0]), Double(made2[0])], [0.25, 1], 1e-6, "new numbers at once"); vDSP_biquadm_DestroySetup(many)
     var two = vDSP.Biquad(coefficients: c + [1, 0, 0, 0, 0], channelCount: 2, sectionCount: 1, ofType: Double.self)!; near(two.apply(input: x + x), y + x, 1e-12, "two channels"); near(vDSP.twoPoleTwoZeroFilter([0, 0] + x, coefficients: (c[0], c[1], c[2], c[3], c[4])), [0, 0] + y, 1e-12, "two poles, two zeros")
   }
 }

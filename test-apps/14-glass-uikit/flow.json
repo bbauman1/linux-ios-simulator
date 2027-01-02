@@ -78,8 +78,15 @@
     { "args": ["-page", "bar-tint", "-tint", "window"], "steps": [{ "shot": "bar-tint-window" }] },
     { "args": ["-page", "bar-tint", "-tint", "bar"], "steps": [{ "shot": "bar-tint-bar" }] },
     { "args": ["-page", "bar-tint", "-tint", "item"], "steps": [{ "shot": "bar-tint-item" }] },
+    { "args": ["-page", "own-views", "-views", "round"], "steps": [{ "shot": "own-views-round" }] },
+    { "args": ["-page", "own-views", "-views", "wide"], "steps": [{ "shot": "own-views-wide" }] },
+    { "args": ["-page", "own-views", "-views", "lone"], "steps": [{ "shot": "own-views-lone" }] },
+    { "args": ["-page", "own-views", "-views", "bottom"], "steps": [{ "shot": "own-views-bottom" }] },
+    { "args": ["-page", "hosted-bars"], "steps": [{ "shot": "hosted-bars" }, { "swipe": [201, 600, 201, 350] }, { "wait": 2 }, { "shot": "hosted-bars-scrolled" }] },
     { "args": ["-page", "filled"], "steps": [{ "shot": "filled" }] },
     { "args": ["-page", "solid"], "steps": [{ "shot": "solid" }] },
-    { "args": ["-page", "tinted"], "steps": [{ "shot": "tinted" }] }
+    { "args": ["-page", "tinted"], "steps": [{ "shot": "tinted" }] },
+    { "args": ["-page", "own-views", "-views", "symbols"], "steps": [{ "shot": "own-views-symbols" }] },
+    { "args": ["-page", "own-views", "-views", "segments"], "steps": [{ "shot": "own-views-segments" }] }
   ]
 }

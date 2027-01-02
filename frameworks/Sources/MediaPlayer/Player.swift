@@ -144,10 +144,10 @@ open class MPNowPlayingInfoCenter: NSObject, @unchecked Sendable {
   var told = Date()
 }
 
-public enum MPRemoteCommandHandlerStatus: Int, Sendable { case success = 0, noSuchContent = 100, noActionableNowPlayingItem = 110, deviceNotFound = 120, commandFailed = 200 }
-public enum MPSeekCommandEventType: UInt, Sendable { case beginSeeking, endSeeking }
-public enum MPRepeatType: Int, Sendable { case off, one, all }
-public enum MPShuffleType: Int, Sendable { case off, items, collections }
+/*@objc*/ public enum MPRemoteCommandHandlerStatus: Int, Sendable { case success = 0, noSuchContent = 100, noActionableNowPlayingItem = 110, deviceNotFound = 120, commandFailed = 200 }
+/*@objc*/ public enum MPSeekCommandEventType: UInt, Sendable { case beginSeeking, endSeeking }
+/*@objc*/ public enum MPRepeatType: Int, Sendable { case off, one, all }
+/*@objc*/ public enum MPShuffleType: Int, Sendable { case off, items, collections }
 open class MPRemoteCommandEvent: NSObject, @unchecked Sendable { public let command: MPRemoteCommand, timestamp = Date().timeIntervalSinceReferenceDate; init(_ command: MPRemoteCommand) { self.command = command } }
 public final class MPSkipIntervalCommandEvent: MPRemoteCommandEvent, @unchecked Sendable { public internal(set) var interval: TimeInterval = 15 }
 public final class MPSeekCommandEvent: MPRemoteCommandEvent, @unchecked Sendable { public var type: MPSeekCommandEventType { .beginSeeking } }

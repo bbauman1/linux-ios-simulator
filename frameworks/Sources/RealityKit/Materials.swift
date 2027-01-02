@@ -34,6 +34,7 @@ extension Material {
   public convenience init(named name: String, in bundle: Bundle? = nil, options: CreateOptions = .init(semantic: nil)) async throws { self.init(try Self.find(name, bundle), options.semantic) }
   public convenience init(contentsOf url: URL, withName name: String? = nil, options: CreateOptions = .init(semantic: nil)) async throws { self.init(try Self.read(url), options.semantic) }
   public convenience init(image: CGImage, withName name: String? = nil, options: CreateOptions) async throws { self.init(image, options.semantic) }
+  public convenience init(image: CGImage, withName name: String? = nil, options: CreateOptions) throws { self.init(image, options.semantic) }
   public func replace(withImage new: CGImage, options: CreateOptions) throws { image = new; semantic = options.semantic }
 }
 public enum MaterialParameters {
@@ -66,6 +67,11 @@ public enum MaterialScalarParameter: Hashable, @unchecked Sendable, ExpressibleB
 private func paint(_ p: SCNMaterialProperty, _ color: UIColor, _ texture: MaterialParameters.Texture?, _ uv: MaterialParameterTypes.TextureCoordinateTransform) {
   guard let texture else { p.contents = color; return }; p.contents = tinted(texture.resource.image, color); texture.sampler.set(p); p.contentsTransform = uv.matrix
 }
+/// Cloth and clay send light back in the color of their sheen too. This makes their color lighter everywhere, not just at the edges.
+private func mixed(_ a: UIColor, _ b: UIColor) -> UIColor {
+  func parts(_ c: UIColor) -> [Double] { var (r, g, b, a) = (CGFloat(0), CGFloat(0), CGFloat(0), CGFloat(0)); c.getRed(&r, green: &g, blue: &b, alpha: &a); return [r, g, b].map { pow(Double(max($0, 0)), 2.2) } }
+  let all = zip(parts(a), parts(b)).map { CGFloat(pow($0 * 0.5 + $1 * 0.5, 1 / 2.2)) }; return UIColor(red: all[0], green: all[1], blue: all[2], alpha: 1)
+}
 private func tinted(_ image: CGImage, _ color: UIColor) -> CGImage {
   var (r, g, b, a) = (CGFloat(1), CGFloat(1), CGFloat(1), CGFloat(1)); color.getRed(&r, green: &g, blue: &b, alpha: &a); if r == 1, g == 1, b == 1 { return image }
   guard let c = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return image }
@@ -93,7 +99,7 @@ public enum MaterialParameterTypes {
 }
 extension SCNMaterial {
   fileprivate func finish(_ cull: MaterialParameterTypes.FaceCulling, _ fill: MaterialParameterTypes.TriangleFillMode, _ blend: MaterialParameterTypes.Blending, _ reads: Bool, _ writes: Bool, _ threshold: Float?) -> SCNMaterial {
-    isDoubleSided = cull == .none; cullMode = cull == .front ? .front : .back; fillMode = fill == .fill ? .fill : .lines; readsFromDepthBuffer = reads; writesToDepthBuffer = writes
+    isDoubleSided = cull == .none; cullMode = cull == .front ? .front : .back; fillMode = fill == .fill ? .fill : .lines; readsFromDepthBuffer = reads; writesToDepthBuffer = writes; _toned = true
     if case .transparent(let o) = blend { transparency = CGFloat(o.scale); if let t = o.texture { transparent.contents = clear(t.resource.image) } }; return self
   }
 }
@@ -107,12 +113,13 @@ public struct UnlitMaterial: Material, @unchecked Sendable {
   public var name: String?, color: BaseColor, blending = Blending.opaque, opacityThreshold: Float?, faceCulling = FaceCulling.back, triangleFillMode = MaterialParameterTypes.TriangleFillMode.fill, readsDepth = true, writesDepth = true, textureCoordinateTransform = TextureCoordinateTransform()
   public init() { color = .init() }
   public init(color: UIColor) { self.color = .init(tint: color); if color.cgColor.alpha < 1 { blending = .transparent(opacity: .init(scale: Float(color.cgColor.alpha))) } }
-  public init(color: UIColor, applyPostProcessToneMap: Bool) { self.init(color: color) }
-  public init(applyPostProcessToneMap: Bool) { self.init() }
+  public init(color: UIColor, applyPostProcessToneMap: Bool) { self.init(color: color); toned = applyPostProcessToneMap }
+  public init(applyPostProcessToneMap: Bool) { self.init(); toned = applyPostProcessToneMap }
+  private var toned = true
   public init(texture: TextureResource) { color = .init(texture: .init(texture)) }
   @available(*, deprecated) public var baseColor: MaterialColorParameter { get { color.texture.map { .texture($0.resource) } ?? .color(color.tint) } set { switch newValue { case .color(let c): color = .init(tint: c); case .texture(let t): color.texture = .init(t) } } }
   @available(*, deprecated) public var tintColor: UIColor { get { color.tint } set { color.tint = newValue } }
-  public func _node() -> SCNMaterial { let m = SCNMaterial(); m.name = name; m.lightingModel = .constant; paint(m.diffuse, color.tint.withAlphaComponent(1), color.texture, textureCoordinateTransform); return m.finish(faceCulling, triangleFillMode, blending, readsDepth, writesDepth, opacityThreshold) }
+  public func _node() -> SCNMaterial { let m = SCNMaterial(); m.name = name; m.lightingModel = .constant; paint(m.diffuse, color.tint.withAlphaComponent(1), color.texture, textureCoordinateTransform); _ = m.finish(faceCulling, triangleFillMode, blending, readsDepth, writesDepth, opacityThreshold); m._toned = toned; return m }
 }
 public struct PhysicallyBasedMaterial: Material, @unchecked Sendable {
   public typealias Texture = MaterialParameters.Texture
@@ -139,7 +146,7 @@ public struct PhysicallyBasedMaterial: Material, @unchecked Sendable {
   public var triangleFillMode = MaterialParameterTypes.TriangleFillMode.fill, readsDepth = true, writesDepth = true, textureCoordinateTransform = TextureCoordinateTransform(), secondaryTextureCoordinateTransform = TextureCoordinateTransform()
   public init() {}
   public func _node() -> SCNMaterial {
-    let m = SCNMaterial(), uv = textureCoordinateTransform; m.name = name; m.lightingModel = .physicallyBased; paint(m.diffuse, baseColor.tint.withAlphaComponent(1), baseColor.texture, uv)
+    let m = SCNMaterial(), uv = textureCoordinateTransform; m.name = name; m.lightingModel = .physicallyBased; paint(m.diffuse, sheen.map { mixed(baseColor.tint, $0.tint) } ?? baseColor.tint.withAlphaComponent(1), baseColor.texture, uv)
     amount(m.roughness, roughness.scale, roughness.texture, uv); amount(m.metalness, metallic.scale, metallic.texture, uv); if clearcoat.scale > 0 { amount(m.clearCoat, clearcoat.scale, clearcoat.texture, uv); amount(m.clearCoatRoughness, clearcoatRoughness.scale, clearcoatRoughness.texture, uv) }
     if let t = normal.texture { m.normal.contents = t.resource.image; m.normal.wrapS = .repeat; m.normal.wrapT = .repeat; m.normal.contentsTransform = uv.matrix }; if let t = ambientOcclusion.texture { m.ambientOcclusion.contents = t.resource.image }
     if emissiveColor.texture != nil || emissiveColor.color != .black { paint(m.emission, emissiveColor.texture != nil && emissiveColor.color == .black ? .white : emissiveColor.color, emissiveColor.texture, uv); m.emission.intensity = CGFloat(emissiveIntensity) }

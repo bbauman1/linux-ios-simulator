@@ -14,6 +14,8 @@
     {"args": ["-page", "title-empty-keyboard"], "steps": [{"shot": "title-empty-keyboard"}, {"tapLabel": "Open sheet"}, {"wait": 1.5}, {"shot": "title-empty-keyboard-sheet"}]},
     {"args": ["-page", "bar-popover"], "steps": [{"tapLabel": "Start"}, {"wait": 1.5}, {"shot": "bar-popover-start"}]},
     {"args": ["-page", "bar-popover"], "steps": [{"tapLabel": "End"}, {"wait": 1.5}, {"shot": "bar-popover-end"}]},
-    {"args": ["-page", "tabs-bars"], "steps": [{"tapLabel": "Search"}, {"wait": 1.5}, {"tapAt": [793, 52]}, {"wait": 1.5}, {"shot": "bars-search-active"}, {"tapAt": [140, 1028]}, {"wait": 1}, {"shot": "bars-search-typed"}], "keyboard": true}
+    {"args": ["-page", "tabs-bars"], "steps": [{"tapLabel": "Search"}, {"wait": 1.5}, {"tapAt": [793, 52]}, {"wait": 1.5}, {"shot": "bars-search-active"}, {"tapAt": [140, 1028]}, {"wait": 1}, {"shot": "bars-search-typed"}], "keyboard": true},
+    {"args": ["-page", "tabs-accessory"], "devices": ["ipad27"], "steps": [{"shot": "accessory"}, {"drag": [400, 700, 400, 300]}, {"wait": 1.5}, {"shot": "accessory-scrolled"}]},
+    {"args": ["-page", "tabs-accessory-sidebar"], "devices": ["ipad27"], "steps": [{"shot": "accessory-side-start"}, {"tapLabel": "Toggle sidebar"}, {"wait": 1.5}, {"shot": "accessory-side-other"}]}
   ]
 }

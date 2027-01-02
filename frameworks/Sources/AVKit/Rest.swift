@@ -24,14 +24,14 @@ open class AVViewport: NSObject, @unchecked Sendable {
 open class AVPortalViewport: NSObject, @unchecked Sendable {
   open var aspectRatio: Double? = nil
 }
-public struct AVVideoFrameAnalysisType: RawRepresentable, Hashable, @unchecked Sendable {
+public struct AVVideoFrameAnalysisType: OptionSet, Hashable, @unchecked Sendable {
   public let rawValue: UInt
   public init(rawValue: UInt) { self.rawValue = rawValue }
-  public static let `default` = AVVideoFrameAnalysisType(rawValue: 0)
-  public static let text = AVVideoFrameAnalysisType(rawValue: 1)
-  public static let subject = AVVideoFrameAnalysisType(rawValue: 2)
-  public static let visualSearch = AVVideoFrameAnalysisType(rawValue: 3)
-  public static let machineReadableCode = AVVideoFrameAnalysisType(rawValue: 4)
+  public static let `default` = AVVideoFrameAnalysisType(rawValue: 1)
+  public static let text = AVVideoFrameAnalysisType(rawValue: 2)
+  public static let subject = AVVideoFrameAnalysisType(rawValue: 4)
+  public static let visualSearch = AVVideoFrameAnalysisType(rawValue: 8)
+  public static let machineReadableCode = AVVideoFrameAnalysisType(rawValue: 16)
 }
 extension AVPlaybackSpeed {
 }
@@ -69,7 +69,7 @@ public protocol AVPlayerViewControllerAnimationCoordinator: NSObjectProtocol {
 extension AVPlayerViewControllerAnimationCoordinator {
   public func addCoordinatedAnimations(_ a: (() -> Void)?, completion: ((Bool) -> Void)?) { a?(); completion?(false) }
 }
-open class AVPlayerView: UIView {
+@preconcurrency @MainActor open class AVPlayerView: UIView {
   open var controlsStyle: AVPlayerViewControlsStyle = .none
   open var showsFrameSteppingButtons: Bool = false
   open var showsSharingServiceButton: Bool = false
@@ -228,7 +228,7 @@ open class AVMultiviewManager: NSObject, @unchecked Sendable {
   open var contentSelectionViewController: AVContentSelectionViewController? = nil
   open func dismiss() { _idle() }
 }
-open class AVContentSelectionViewController: UIViewController {
+@preconcurrency @MainActor open class AVContentSelectionViewController: UIViewController {
 }
 open class AVGroupExperienceCoordinator: NSObject, @unchecked Sendable {
 }
@@ -253,7 +253,7 @@ public enum AVContentProposalAction: Int, Sendable {
   case reject
   case `defer`
 }
-open class AVContentProposalViewController: UIViewController {
+@preconcurrency @MainActor open class AVContentProposalViewController: UIViewController {
   open var contentProposal: AVContentProposal? = nil
   open var dateOfAutomaticAcceptance: Date? = nil
   private var _playerLayoutGuide: UILayoutGuide?; open var playerLayoutGuide: UILayoutGuide { get { _playerLayoutGuide ?? _missing() } set { _playerLayoutGuide = newValue } }
@@ -486,7 +486,7 @@ extension AVInputPickerInteraction.Delegate {
   public func inputPickerInteractionWillBeginDismissing(_ a: AVInputPickerInteraction) {  }
   public func inputPickerInteractionDidEndDismissing(_ a: AVInputPickerInteraction) {  }
 }
-open class AVContinuityDevicePickerViewController: UIViewController {
+@preconcurrency @MainActor open class AVContinuityDevicePickerViewController: UIViewController {
   public static var isSupported: Bool { false }
   open weak var delegate: (any AVContinuityDevicePickerViewControllerDelegate)? = nil
 }
@@ -500,7 +500,7 @@ extension AVContinuityDevicePickerViewControllerDelegate {
   public func continuityDevicePickerDidCancel(_ a: AVContinuityDevicePickerViewController) {  }
   public func continuityDevicePickerDidEndPresenting(_ a: AVContinuityDevicePickerViewController) {  }
 }
-open class AVCaptureView: UIView {
+@preconcurrency @MainActor open class AVCaptureView: UIView {
   open var session: AVCaptureSession? = nil
   open var controlsStyle: AVCaptureViewControlsStyle = .inline
   private var _videoGravity: AVLayerVideoGravity?; open var videoGravity: AVLayerVideoGravity { get { _videoGravity ?? .resizeAspect } set { _videoGravity = newValue } }

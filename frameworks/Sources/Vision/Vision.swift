@@ -330,6 +330,8 @@ open class VNBarcodeObservation: VNRectangleObservation, @unchecked Sendable {
   open var symbology: VNBarcodeSymbology { VNBarcodeSymbology(rawValue: "VNBarcodeSymbology" + code.kind) }
   open var payloadStringValue: String? { code.text }
   open var payloadData: Data? { Data(code.bytes) }
+  /// Only QR codes have one here.
+  open var barcodeDescriptor: CIBarcodeDescriptor? { code.descriptor }
 }
 
 
@@ -340,7 +342,7 @@ open class VNRequest: NSObject, NSCopying, @unchecked Sendable {
   fileprivate(set) var found: [VNObservation]?
   fileprivate var isCancelled = false
   public override convenience init() { self.init(completionHandler: nil) }
-  public required init(completionHandler: VNRequestCompletionHandler? = nil) { revision = Self.currentRevision; self.completionHandler = completionHandler }
+  public init(completionHandler: VNRequestCompletionHandler? = nil) { revision = Self.currentRevision; self.completionHandler = completionHandler }
   open func cancel() { isCancelled = true }
   open class var supportedRevisions: IndexSet { [1] }
   open class var defaultRevision: Int { supportedRevisions.last! }
@@ -367,7 +369,7 @@ open class VNStatefulRequest: VNImageBasedRequest, @unchecked Sendable {
   open var minimumLatencyFrameCount: Int { 1 }
   var state = _Sequence()
   public init(frameAnalysisSpacing: CMTime, completionHandler: VNRequestCompletionHandler? = nil) { self.frameAnalysisSpacing = frameAnalysisSpacing; super.init(completionHandler: completionHandler) }
-  public required init(completionHandler: VNRequestCompletionHandler?) { frameAnalysisSpacing = .zero; super.init(completionHandler: completionHandler) }
+  public override init(completionHandler: VNRequestCompletionHandler?) { frameAnalysisSpacing = .zero; super.init(completionHandler: completionHandler) }
 }
 public protocol VNFaceObservationAccepting { var inputFaceObservations: [VNFaceObservation]? { get set } }
 public protocol VNRequestProgressProviding { var progressHandler: VNRequestProgressHandler { get set }; var indeterminate: Bool { get } }
@@ -557,7 +559,7 @@ extension VNGenerateImageFeaturePrintRequest { public var results: [VNFeaturePri
 open class VNTargetedImageRequest: VNImageBasedRequest, @unchecked Sendable {
   let target: _Picture?
   init(_target image: CIImage?, _ orientation: CGImagePropertyOrientation? = nil, _ handler: VNRequestCompletionHandler?) { target = _Picture(orientation.flatMap { image?.oriented($0) } ?? image); super.init(completionHandler: handler) }
-  public required init(completionHandler: VNRequestCompletionHandler?) { target = nil; super.init(completionHandler: completionHandler) }
+  public override init(completionHandler: VNRequestCompletionHandler?) { target = nil; super.init(completionHandler: completionHandler) }
   public convenience init(targetedCGImage image: CGImage, options: [VNImageOption: Any] = [:], completionHandler: VNRequestCompletionHandler? = nil) { self.init(_target: CIImage(cgImage: image), nil, completionHandler) }
   public convenience init(targetedCGImage image: CGImage, orientation: CGImagePropertyOrientation, options: [VNImageOption: Any] = [:], completionHandler: VNRequestCompletionHandler? = nil) { self.init(_target: CIImage(cgImage: image), orientation, completionHandler) }
   public convenience init(targetedCIImage image: CIImage, options: [VNImageOption: Any] = [:], completionHandler: VNRequestCompletionHandler? = nil) { self.init(_target: image, nil, completionHandler) }
@@ -620,7 +622,7 @@ extension VNTrackOpticalFlowRequest { public var results: [VNPixelBufferObservat
 open class VNTrackingRequest: VNImageBasedRequest, @unchecked Sendable {
   open var inputObservation: VNDetectedObjectObservation, trackingLevel = VNRequestTrackingLevel.fast, isLastFrame = false
   init(_ observation: VNDetectedObjectObservation, _ handler: VNRequestCompletionHandler?) { inputObservation = observation; super.init(completionHandler: handler) }
-  public required init(completionHandler: VNRequestCompletionHandler?) { inputObservation = VNDetectedObjectObservation(boundingBox: .zero); super.init(completionHandler: completionHandler) }
+  public override init(completionHandler: VNRequestCompletionHandler?) { inputObservation = VNDetectedObjectObservation(boundingBox: .zero); super.init(completionHandler: completionHandler) }
   open func supportedNumberOfTrackers() throws -> Int { 16 }
   /// The first picture that a sequence sees shows what to look for, at the place of the observation
   func follow(_ picture: _Picture, _ moment: _Moment) throws -> (box: CGRect, confidence: Float)? {
@@ -634,7 +636,7 @@ open class VNTrackingRequest: VNImageBasedRequest, @unchecked Sendable {
 open class VNTrackObjectRequest: VNTrackingRequest, @unchecked Sendable {
   open override class var supportedRevisions: IndexSet { [1, 2] }
   public init(detectedObjectObservation observation: VNDetectedObjectObservation, completionHandler: VNRequestCompletionHandler? = nil) { super.init(observation, completionHandler) }
-  public required init(completionHandler: VNRequestCompletionHandler?) { super.init(completionHandler: completionHandler) }
+  public override init(completionHandler: VNRequestCompletionHandler?) { super.init(completionHandler: completionHandler) }
   override func work(_ picture: _Picture, _ region: CGRect, _ moment: _Moment) throws -> [VNObservation]? {
     let next = try follow(picture, moment), out = VNDetectedObjectObservation(_box: next?.box ?? inputObservation.boundingBox, next?.confidence ?? 1); out.uuid = inputObservation.uuid; return [out]
   }
@@ -642,7 +644,7 @@ open class VNTrackObjectRequest: VNTrackingRequest, @unchecked Sendable {
 extension VNTrackObjectRequest { public var results: [VNDetectedObjectObservation]? { found as? [VNDetectedObjectObservation] } }
 open class VNTrackRectangleRequest: VNTrackingRequest, @unchecked Sendable {
   public init(rectangleObservation observation: VNRectangleObservation, completionHandler: VNRequestCompletionHandler? = nil) { super.init(observation, completionHandler) }
-  public required init(completionHandler: VNRequestCompletionHandler?) { super.init(completionHandler: completionHandler) }
+  public override init(completionHandler: VNRequestCompletionHandler?) { super.init(completionHandler: completionHandler) }
   override func work(_ picture: _Picture, _ region: CGRect, _ moment: _Moment) throws -> [VNObservation]? {
     guard let old = inputObservation as? VNRectangleObservation else { throw _error(.invalidArgument, "The observation is not a rectangle") }
     let out: VNRectangleObservation
@@ -669,7 +671,7 @@ open class VNDetectTrajectoriesRequest: VNStatefulRequest, @unchecked Sendable {
   open override var minimumLatencyFrameCount: Int { trajectoryLength }
   private var frames: [_Plane] = [], path: [(at: _Spot, radius: Float, time: CMTime)] = [], id = UUID()
   public init(frameAnalysisSpacing: CMTime, trajectoryLength: Int, completionHandler: VNRequestCompletionHandler? = nil) { self.trajectoryLength = max(5, trajectoryLength); super.init(frameAnalysisSpacing: frameAnalysisSpacing, completionHandler: completionHandler) }
-  public required init(completionHandler: VNRequestCompletionHandler?) { trajectoryLength = 5; super.init(completionHandler: completionHandler) }
+  public override init(completionHandler: VNRequestCompletionHandler?) { trajectoryLength = 5; super.init(completionHandler: completionHandler) }
   override func work(_ picture: _Picture, _ region: CGRect, _ moment: _Moment) -> [VNObservation]? {
     let now = picture.gray(region, longest: 320); if let last = frames.last, last.width != now.width || last.height != now.height { frames = [] }
     frames.append(now); if frames.count > 3 { frames.removeFirst() }; guard frames.count == 3 else { return [] }
@@ -701,7 +703,7 @@ open class VNCoreMLRequest: VNImageBasedRequest, @unchecked Sendable {
   public let model: VNCoreMLModel
   open var imageCropAndScaleOption = VNImageCropAndScaleOption.centerCrop
   public init(model: VNCoreMLModel, completionHandler: VNRequestCompletionHandler? = nil) { self.model = model; super.init(completionHandler: completionHandler) }
-  public required init(completionHandler: VNRequestCompletionHandler?) { preconditionFailure("A VNCoreMLRequest needs a model") }
+  public override init(completionHandler: VNRequestCompletionHandler?) { preconditionFailure("A VNCoreMLRequest needs a model") }
   override func work(_ picture: _Picture, _ region: CGRect, _ moment: _Moment) throws -> [VNObservation]? {
     let about = model.model.modelDescription; guard let rule = about.inputDescriptionsByName[model.inputImageFeatureName]?.imageConstraint else { throw _error(.invalidModel, "The model has no input for a picture") }
     // The picture in the size and with the colors that the model asks for. One that has to fit gets black borders.

@@ -28,6 +28,32 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         #expect(try String(contentsOfFile: String(arguments), encoding: .utf8).contains("-lUIKit"))
     }
 
+    /// Wikipedia's sources read CocoaLumberjack only through a header of their framework, and through the one of its Swift classes.
+    @Test func keepsTheModuleMapsThatAProjectsHeadersUse() throws {
+        let output = FileManager.default.temporaryDirectory.appendingPathComponent("maps-\(UUID().uuidString)").path
+        defer { try? FileManager.default.removeItem(atPath: output) }
+        try FileManager.default.createDirectory(atPath: output, withIntermediateDirectories: true)
+        func file(_ name: String, _ text: String) throws -> String { try text.write(toFile: output + "/" + name, atomically: true, encoding: .utf8); return output + "/" + name }
+        var toolchain = try Toolchain.load(folder.appendingPathComponent("../../examples/uikit-objc-toolchain.json").standardized.path)
+        toolchain.objcInterop = true
+        let load = LoadOptions(context: SettingsContext(configuration: "Debug"), locations: BuildLocations(root: output), toolchain: toolchain)
+        let graph = try Workspace.load(folder.appendingPathComponent("Fixtures/HelloObjC").path, options: load)
+        let app = try #require(graph.targets["HelloObjC/HelloObjC"])
+        let framework = BuildTarget(id: "HelloObjC/Kit", name: "Kit", kind: .framework, container: app.container, settings: app.settings)
+        framework.headers = [HeaderFile(path: try file("Logging.h", "@import Lumber;\n"), visibility: .public)]
+        framework.sources = [SourceFile(path: try file("Kit.swift", "import Foundation\npublic import Pictures\n"))]
+        graph.add(framework); app.addDependency(framework.id, link: true)
+        let flags = try ["Lumber", "Pictures", "Unused"].map { "-fmodule-map-file=" + (try file($0 + ".modulemap", "module \($0) {\n}\n")) }
+        let planner = Planner(graph: graph, load: load, options: PlanOptions(tool: "simbuild"))
+        #expect(planner.withoutUnusedModuleMaps(flags, app.sources.map(\.path), app) == Array(flags.prefix(2)))
+    }
+
+    @Test func namesAPackagesBundleForObjectiveC() {
+        let texts = Templates.objcBundleAccessor("My-Kit_My-Kit")
+        #expect(texts.header.contains("#define SWIFTPM_MODULE_BUNDLE My_Kit_My_Kit_SWIFTPM_MODULE_BUNDLE()"))
+        #expect(texts.source.contains("@\"My-Kit_My-Kit.bundle\""))
+    }
+
     /// An App Clip is part of its app. Only when it is named does it start.
     @Test func startsTheAppAndNotItsClip() throws {
         let output = FileManager.default.temporaryDirectory.appendingPathComponent("clip-\(UUID().uuidString)").path
@@ -128,6 +154,27 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         #expect(arguments.contains("Inner.framework/Inner") == imports)
     }
 
+    /// The header that Swift writes for a target names the modules its files import, so Objective-C must find those. Others are left out.
+    @Test(arguments: [false, true]) func findsModulesThatSwiftImports(imports: Bool) throws {
+        let output = FileManager.default.temporaryDirectory.appendingPathComponent("modules-\(UUID().uuidString)").path
+        defer { try? FileManager.default.removeItem(atPath: output) }
+        try FileManager.default.createDirectory(atPath: output, withIntermediateDirectories: true)
+        for (file, text) in ["Use.m": "int a;", "Use.swift": imports ? "import Foundation\npublic import Logs\n" : "import Foundation\n",
+                             "logs.modulemap": "module Logs { export * }", "other.modulemap": "module Other { export * }"] {
+            try text.write(toFile: output + "/" + file, atomically: true, encoding: .utf8)
+        }
+        var toolchain = try Toolchain.load(folder.appendingPathComponent("../../examples/uikit-objc-toolchain.json").standardized.path)
+        toolchain.objcInterop = true
+        let load = LoadOptions(context: SettingsContext(configuration: "Debug"), locations: BuildLocations(root: output), toolchain: toolchain)
+        let graph = try Workspace.load(folder.appendingPathComponent("Fixtures/HelloObjC").path, options: load)
+        let app = try #require(graph.targets["HelloObjC/HelloObjC"])
+        app.sources = [SourceFile(path: output + "/Use.m"), SourceFile(path: output + "/Use.swift")]
+        let maps = ["logs", "other"].map { "-fmodule-map-file=\(output)/\($0).modulemap" }
+        let planner = Planner(graph: graph, load: load, options: PlanOptions(tool: "simbuild"))
+        let kept = planner.withoutUnusedModuleMaps(["-DA=1"] + maps, [output + "/Use.m"], app)
+        #expect(kept == ["-DA=1"] + (imports ? [maps[0]] : []))
+    }
+
     /// Xcode finds any header of the project by its name, and knows that a framework's header is the one it was copied from.
     @Test func findsHeadersAsXcodeDoes() throws {
         let output = FileManager.default.temporaryDirectory.appendingPathComponent("headers-\(UUID().uuidString)").path
@@ -141,7 +188,7 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         let kit = BuildTarget(id: "HelloObjC/Kit", name: "Kit", kind: .framework, container: "HelloObjC", settings: settings)
         kit.sources = [SourceFile(path: output + "/Kit/Part.m")]
         kit.headers = [HeaderFile(path: output + "/Kit/Kit.h", visibility: .public), HeaderFile(path: output + "/Kit/Hidden.h", visibility: .project), HeaderFile(path: output + "/Mapped/Mapped.h", visibility: .public)]
-        kit.projectHeaders = [output + "/Kit/Elsewhere.h", output + "/Kit/Kit.h"]
+        kit.projectHeaders = [output + "/Kit/Elsewhere.h", output + "/Kit/Util.h", output + "/Kit/Kit.h"]
         graph.add(kit)
         let plan = try Planner(graph: graph, load: load, options: PlanOptions(tool: "simbuild")).plan(targets: [kit.id])
         let compile = try #require(plan.tasks.first { $0.command.contains { $0.hasSuffix("/Part.m") } }).command
@@ -151,6 +198,9 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         }
         let map = try names("-I", "/Kit.hmap")
         #expect(map.contains("Kit/Hidden.h") && map.contains("Elsewhere.h"))
+        // The C library's <util.h> isn't the app's header, which only "Util.h" finds.
+        #expect(!map.contains("Util.h"))
+        #expect(try names("-iquote", "/Kit-quoted.hmap").contains("Util.h"))
         let overlay = try names("-ivfsoverlay", "/headers.yaml")
         #expect(overlay.contains("Kit.framework/Headers/Kit.h") && overlay.contains(output + "/Kit/Kit.h") && !overlay.contains("Mapped.h"))
     }
@@ -173,7 +223,15 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         func command(_ name: String) throws -> [String] { try #require(plan.tasks.first { $0.command.contains(output + name) }).command }
         let plain = try command("/Plain.cpp"), mixed = try command("/Mixed.mm")
         #expect(plain.contains("-std=gnu++20") && mixed.contains("-std=gnu++20"))
-        #expect(plain.contains("-D__APPLE__=1") && mixed.contains("-DSIM_APPLE_CXX=1"))
+        #expect(plain.contains("-D__APPLE__=1") && mixed.contains("-DSIM_APPLE_CXX=1") && !mixed.contains("-DSIM_APPLE_INT64=1"))
+
+        // Realm's database is written for Apple's systems throughout.
+        app.package = PackageTargetInfo(identity: "realm-core", name: "realm-core", directory: output)
+        let realm = try Planner(graph: graph, load: LoadOptions(context: load.context, locations: load.locations, toolchain: toolchain), options: PlanOptions(tool: "simbuild")).plan(targets: [app.id])
+        for name in ["/Plain.cpp", "/Mixed.mm"] {
+            let command = try #require(realm.tasks.first { $0.command.contains(output + name) }).command
+            #expect(Array(command[1...2]) == ["-include", "SIMAppleCxx.h"] && !command.contains("-D__APPLE__=1") && !command.contains("-DSIM_REGULAR_EXPRESSION_IVARS=1"))
+        }
     }
 }
 
@@ -192,4 +250,26 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
     try "\"\(folder)/plain.o\"\n\"\(folder)/use.o\"\n".write(toFile: folder + "/objects.rsp", atomically: true, encoding: .utf8)
     #expect(ToolSteps.librariesForObjectiveC(["swiftc", "@" + folder + "/objects.rsp", "-o", folder + "/app"]) == ["-lswiftGadget"])
     #expect(ToolSteps.linkedLibraries(of: folder + "/plain.o").isEmpty && ToolSteps.linkedLibraries(of: folder + "/use.m").isEmpty)
+}
+
+/// Two files with blocks that hold a C++ value of a type of their own, as Realm has.
+@Test func blocksWithPrivateValues() throws {
+    let folder = NSTemporaryDirectory() + "blocks-" + UUID().uuidString
+    try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true); defer { try? FileManager.default.removeItem(atPath: folder) }
+    for (name, step) in [("one", 1), ("two", 10)] {
+        try """
+        typedef int (^Work)();
+        int run(Work);
+        namespace { struct Count { int n; Count(int n) : n(n) {} Count(const Count &o) : n(o.n + \(step)) {} }; }
+        int \(name)() { Count count(0); return run(^{ return count.n; }); }
+
+        """.write(toFile: folder + "/\(name).mm", atomically: true, encoding: .utf8)
+        #expect(try runProcess(["clang++", "-fblocks", "-fPIC", "-c", folder + "/\(name).mm", "-o", folder + "/\(name).mm.o"]).status == 0)
+    }
+    func link() throws -> Int32 { try runProcess(["clang++", "-fuse-ld=lld", "-shared", folder + "/one.mm.o", folder + "/two.mm.o", "-o", folder + "/both.so"]).status }
+    func changed() throws -> [Date?] { try ["one", "two"].map { try FileManager.default.attributesOfItem(atPath: folder + "/\($0).mm.o")[.modificationDate] as? Date } }
+    let times = try changed()
+    for name in ["one", "two"] { ToolSteps.keepPrivateGroups(in: folder + "/\(name).mm.o") }
+    #expect(try changed() == times, "so that the next build doesn't compile them again")
+    #expect(try link() == 0)
 }

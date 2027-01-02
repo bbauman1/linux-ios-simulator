@@ -237,6 +237,15 @@ private func policyList(_ value: CFTypeRef?) -> [SecPolicy] {
     error?.pointee = failure(status, "“\(name)” \(reason)")
     return false
 }
+public typealias SecTrustCallback = @Sendable (SecTrust, SecTrustResultType) -> Void
+@discardableResult public func SecTrustEvaluateAsync(_ trust: SecTrust, _ queue: DispatchQueue?, _ result: @escaping SecTrustCallback) -> OSStatus {
+    (queue ?? .global()).async {
+        var type = SecTrustResultType.invalid
+        SecTrustEvaluate(trust, &type)
+        result(trust, type)
+    }
+    return errSecSuccess
+}
 @discardableResult
 public func SecTrustEvaluateAsyncWithError(
     _ trust: SecTrust, _ queue: DispatchQueue, _ result: @escaping @Sendable (SecTrust, Bool, CFError?) -> Void
@@ -266,10 +275,10 @@ public func SecTrustEvaluateAsyncWithError(
 @discardableResult public func SecTrustEvaluate(_ trust: SecTrust, _ result: UnsafeMutablePointer<SecTrustResultType>) -> OSStatus { SecTrustGetTrustResult(trust, result) }
 
 // MARK: Passwords shared with websites. There is no iCloud Keychain, so there are none.
-@discardableResult public func SecAddSharedWebCredential(_ domain: CFString, _ account: CFString, _ password: CFString?, _ completion: @escaping @Sendable (CFError?) -> Void) {
+@preconcurrency @discardableResult public func SecAddSharedWebCredential(_ domain: CFString, _ account: CFString, _ password: CFString?, _ completion: @escaping @Sendable (CFError?) -> Void) {
     DispatchQueue.global().async { completion(failure(errSecNotAvailable, "shared web credentials are not available")) }
 }
-@discardableResult public func SecRequestSharedWebCredential(_ domain: CFString?, _ account: CFString?, _ completion: @escaping @Sendable (CFArray?, CFError?) -> Void) {
+@preconcurrency @discardableResult public func SecRequestSharedWebCredential(_ domain: CFString?, _ account: CFString?, _ completion: @escaping @Sendable (CFArray?, CFError?) -> Void) {
     DispatchQueue.global().async { completion(nil, failure(errSecItemNotFound, "no matching items found")) }
 }
 @discardableResult public func SecCreateSharedWebCredentialPassword() -> CFString? {

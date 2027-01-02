@@ -52,6 +52,20 @@ struct Content: View {
     func keyboard(_ v: UIView) -> Bool? { v.isFirstResponder ? (v as? any _SIMTypedText)?._keyboardWanted.isDark : v.subviews.lazy.compactMap(keyboard).first }
     set(4); await turn(); check("a dark keyboard for a dark field", keyboard(text.window!) == true)
     set(5); await turn(); check("and a light one again", keyboard(text.window!) == false)
+    // The search key is off while a search field is empty.
+    final class Query: ObservableObject { @Published var text = "" }
+    struct Search: View {
+        @ObservedObject var query: Query
+        var body: some View { NavigationStack { Text("Page").searchable(text: $query.text, isPresented: .constant(true)) } }
+    }
+    let query = Query(), window = text.window!, old = window.rootViewController
+    func typed(_ v: UIView) -> UIView? { v.isFirstResponder ? v : v.subviews.lazy.compactMap(typed).first }
+    window.rootViewController = UIHostingController(rootView: Search(query: query)); await turn(); await turn()
+    let wanted = typed(window).flatMap { $0 as? any _SIMTypedText }
+    check("a search field wants text first", wanted?._keyboardWanted.needsText == true && (wanted as? any UIKeyInput)?.hasText == false)
+    (wanted as? any UIKeyInput)?.insertText("a"); await turn()
+    check("and has it then", query.text.lowercased() == "a" && (wanted as? any UIKeyInput)?.hasText == true)
+    window.rootViewController = old
     print(failures == 0 ? "focus: all passed" : "\(failures) failed"); exit(failures == 0 ? 0 : 1)
 }
 @main struct Test: App { var body: some Scene { WindowGroup { Content() } } }

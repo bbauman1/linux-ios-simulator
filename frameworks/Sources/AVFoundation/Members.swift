@@ -37,9 +37,6 @@ extension AVURLAsset {
   public static func setUpConnection(for a: URL, options: [String : Any]? = nil) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in setUpConnection(for: a, options: options, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 extension AVAssetTrack {
-  public var isDecodable: Bool { get { _simKept(self, "isDecodable") ?? false } set { _simKeep(self, "isDecodable", newValue) } }
-  public var isSelfContained: Bool { get { _simKept(self, "isSelfContained") ?? false } set { _simKeep(self, "isSelfContained", newValue) } }
-  public var totalSampleDataLength: Int64 { get { _simKept(self, "totalSampleDataLength") ?? 0 } set { _simKeep(self, "totalSampleDataLength", newValue) } }
   public var extendedLanguageTag: String? { get { _simKept(self, "extendedLanguageTag") ?? nil } set { _simKeep(self, "extendedLanguageTag", newValue) } }
   public var hasAudioSampleDependencies: Bool { get { _simKept(self, "hasAudioSampleDependencies") ?? false } set { _simKeep(self, "hasAudioSampleDependencies", newValue) } }
   public var requiresFrameReordering: Bool { get { _simKept(self, "requiresFrameReordering") ?? false } set { _simKeep(self, "requiresFrameReordering", newValue) } }
@@ -641,9 +638,6 @@ extension AVVideoCodecType {
 extension AVAssetReaderSampleReferenceOutput {
   public var track: AVAssetTrack { get { _simKept(self, "track") ?? _missing() } set { _simKeep(self, "track", newValue) } }
 }
-extension AVAssetReaderOutputMetadataAdaptor {
-  public var assetReaderTrackOutput: AVAssetReaderTrackOutput { get { _simKept(self, "assetReaderTrackOutput") ?? _missing() } set { _simKeep(self, "assetReaderTrackOutput", newValue) } }
-}
 extension AVAssetWriter {
   public var inputGroups: [AVAssetWriterInputGroup] { get { _simKept(self, "inputGroups") ?? [] } set { _simKeep(self, "inputGroups", newValue) } }
   public var initialMovieFragmentSequenceNumber: Int { get { _simKept(self, "initialMovieFragmentSequenceNumber") ?? 0 } set { _simKeep(self, "initialMovieFragmentSequenceNumber", newValue) } }
@@ -660,9 +654,6 @@ extension AVAssetWriterInput {
   public var currentPassDescription: AVAssetWriterInputPassDescription? { get { _simKept(self, "currentPassDescription") ?? nil } set { _simKeep(self, "currentPassDescription", newValue) } }
 }
 extension AVAssetWriterInputTaggedPixelBufferGroupAdaptor {
-  public var assetWriterInput: AVAssetWriterInput { get { _simKept(self, "assetWriterInput") ?? _missing() } set { _simKeep(self, "assetWriterInput", newValue) } }
-}
-extension AVAssetWriterInputMetadataAdaptor {
   public var assetWriterInput: AVAssetWriterInput { get { _simKept(self, "assetWriterInput") ?? _missing() } set { _simKeep(self, "assetWriterInput", newValue) } }
 }
 extension AVAssetReaderOutputCaptionAdaptor {
@@ -786,9 +777,6 @@ extension AVAssetResourceLoader {
 }
 extension AVAssetResourceLoadingRequest {
   public var requestor: AVAssetResourceLoadingRequestor { get { _simKept(self, "requestor") ?? _missing() } set { _simKeep(self, "requestor", newValue) } }
-}
-extension AVAssetResourceLoadingContentInformationRequest {
-  public var isEntireLengthAvailableOnDemand: Bool { get { _simKept(self, "isEntireLengthAvailableOnDemand") ?? false } set { _simKeep(self, "isEntireLengthAvailableOnDemand", newValue) } }
 }
 extension AVSampleBufferDisplayLayer {
   public var isOutputObscuredDueToInsufficientExternalProtection: Bool { get { _simKept(self, "isOutputObscuredDueToInsufficientExternalProtection") ?? false } set { _simKeep(self, "isOutputObscuredDueToInsufficientExternalProtection", newValue) } }

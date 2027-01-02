@@ -99,7 +99,7 @@ extension RenderNode {
     }
 }
 extension RenderTransform {
-    fileprivate var isAtRest: Bool {
+    var isAtRest: Bool {
         switch self {
         case .scale(let x, let y, _): x == 1 && y == 1
         case .rotation(let radians, _): radians == 0

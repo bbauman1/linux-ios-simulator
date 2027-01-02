@@ -66,6 +66,11 @@ extension URLSessionTaskTransactionMetrics {
   /// The connection's ends and its encryption aren't told.
   public var negotiatedTLSProtocolVersion: tls_protocol_version_t? { nil }
   public var negotiatedTLSCipherSuite: tls_ciphersuite_t? { nil }
+  public var domainResolutionProtocol: URLSessionTaskMetrics.DomainResolutionProtocol { .unknown }
+}
+extension URLSessionTaskMetrics {
+  /// How a server's address was looked up
+  public enum DomainResolutionProtocol: Int, Sendable { case unknown, udp, tcp, tls, https }
 }
 
 extension URLSessionTaskMetrics {

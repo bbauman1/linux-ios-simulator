@@ -32,6 +32,31 @@ import Testing
         }
         var body: some View { NavigationStack { List { Results(); Text("query \(text)") }.searchable(text: $text).toolbarTitleDisplayMode(.inline).navigationTitle("Fruit") } }
     }
+    struct EmptySearch: View {
+        @State var text = ""
+        var body: some View { NavigationStack { VStack { ContentUnavailableView.search; Button("Go") { text = "zebra" } }.searchable(text: $text) } }
+    }
+    @Test func noResultsNamesWhatWasSearchedFor() {
+        #expect(phone(ContentUnavailableView.search(text: "zebra")).labels.contains("No Results for “zebra”"))
+        #expect(phone(ContentUnavailableView.search).labels.contains("No Results"))
+        let h = phone(EmptySearch())
+        #expect(h.labels.contains("No Results"))
+        h.tap(h.element(label: "Go"))
+        #expect(h.labels.contains("No Results for “zebra”"))
+    }
+    /// On iOS 18.0 two sections with spacings of their own share them, and one next to a section without any has all of it.
+    @Test func aSectionHasItsOwnSpacing() {
+        let h = phone(List {
+            Section { Text("a") }
+            Section { Text("b") }.listSectionSpacing(6)
+            Section { Text("c") }.listSectionSpacing(20)
+            Section { Text("d") }
+            Section { Text("e") }.listSectionSpacing(80)
+        })
+        let tops = ["a", "b", "c", "d", "e"].map { h.element(label: $0)!.frame[1] }
+        let gaps = zip(tops, tops.dropFirst()).map { $1 - $0 }
+        #expect(zip(gaps, [0.0, 7, 14, 74]).allSatisfy { abs($0 - gaps[0] - $1) < 0.01 })
+    }
     @Test func aViewKnowsAboutTheSearchAndEndsIt() throws {
         let h = phone(SearchScreen())
         #expect(h.labels.contains("resting"))
@@ -108,6 +133,43 @@ import Testing
         #expect(try abs(gap(30) - gap(10) - 10) < 0.01)
         let h = phone(Button("Go") {}.buttonStyle(.bordered).buttonSizing(.flexible))
         #expect(try #require(h.element(label: "Go")).frame[2] > 390)
+    }
+    /// Measured on iOS 27.2: x, width and height of the icon. The titles start at 76 whatever the icon's size.
+    @Test func iconsInListsGetAColumnOfTheirOwn() throws {
+        final class Seen { var frames: [String: CGRect] = [:] }
+        let seen = Seen()
+        func row<I: View>(_ name: String, _ icon: I) -> some View {
+            Label { Text(name).onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { seen.frames[name + " title"] = $0 } } icon: { icon.onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { seen.frames[name] = $0 } }
+        }
+        func picture(_ ratio: CGFloat, _ mode: ContentMode) -> some View { Color.red.aspectRatio(ratio, contentMode: mode) }
+        let h = phone(List {
+            row("wide", picture(1.5, .fit)); row("tall", picture(2.0 / 3, .fit)); row("square", picture(1, .fit))
+            row("wide circle", picture(1.5, .fill).clipShape(Circle())); row("tall circle", picture(2.0 / 3, .fill).clipShape(Circle())); row("square circle", picture(1, .fill).clipShape(Circle()))
+            row("shape", Circle())
+        }, ios: 27)
+        _ = h.element(label: "wide")
+        let measured: [(String, Double, Double, Double)] = [("wide", 36, 24, 16), ("tall", 40.67, 14.67, 22), ("square", 37, 22, 22), ("wide circle", 31.5, 33, 22),
+                                                            ("tall circle", 36, 24, 36), ("square circle", 36, 24, 24), ("shape", 37, 22, 22)]
+        for (name, x, width, height) in measured {
+            let icon = try #require(seen.frames[name]), title = try #require(seen.frames[name + " title"])
+            #expect(abs(icon.minX - x) < 0.5 && abs(icon.width - width) < 0.5 && abs(icon.height - height) < 0.5, "\(name): \(icon)")
+            #expect(abs(title.minX - 76) < 0.5, "\(name): \(title)")
+        }
+    }
+    /// Measured on iOS 27.2: no red at all behind a stack or tabs, and a red screen behind pages that are swiped.
+    @Test func stacksAndTabsCoverWhatIsBehindThem() {
+        func covers<V: View>(_ view: V) -> Int {
+            func count(_ node: RenderNode) -> Int {
+                var fills = false
+                if case .shape = node.content { fills = node.frame.size == CGSize(width: 402, height: 874) }
+                return (fills && node.opacity > 0 ? 1 : 0) + node.children.reduce(0) { $0 + count($1) }
+            }
+            return count(phone(view, ios: 27).render())
+        }
+        let text = Text("One"), bare = covers(text.frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.red))
+        #expect(covers(NavigationStack { text }.background(Color.red)) == bare + 1)
+        #expect(covers(TabView { Tab { text } }.background(Color.red)) == bare + 1)
+        #expect(covers(TabView { Tab { text } }.tabViewStyle(.page).background(Color.red)) == bare)
     }
     @Test func linearColorsGoBothWays() {
         var color = Color.Resolved(red: 0.5, green: 0, blue: 1)

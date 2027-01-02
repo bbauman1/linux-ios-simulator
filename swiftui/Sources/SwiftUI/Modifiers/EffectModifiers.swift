@@ -3,9 +3,10 @@ import Foundation
 /// Puts the content in a render group of its own and configures the group.
 final class EffectItem: UnaryItem {
     private let configure: (inout RenderNode) -> Void
-    private let space: AnyHashable?
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, space: AnyHashable? = nil, configure: @escaping (inout RenderNode) -> Void) {
-        (self.configure, self.space) = (configure, space)
+    private let space: AnyHashable?, movesPlaces: Bool
+    /// `movesPlaces` is for effects that change where the view seems to be for those who ask for its frame.
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, space: AnyHashable? = nil, movesPlaces: Bool = false, configure: @escaping (inout RenderNode) -> Void) {
+        (self.configure, self.space, self.movesPlaces) = (configure, space, movesPlaces)
         super.init(base, id: id, env: env)
         // The bar draws the glass of this button, so it has to know how much of the button is seen.
         if traits.barGlass != nil {
@@ -14,9 +15,19 @@ final class EffectItem: UnaryItem {
             traits.barGlass?.opacity *= node.opacity
         }
     }
+    override func findDrawnIDs(_ ids: inout [Int]) -> Bool { ids.append(id); return true }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         var inner = context.moved(by: rect.origin)
-        if let space { (inner.spaces[space], inner.spaceSizes[space]) = (inner.origin, rect.size) }
+        if let space {
+            (inner.spaces[space], inner.spaceSizes[space]) = (inner.origin, rect.size)
+            if inner.tilt != nil || !inner.spaceTilts.isEmpty { inner.spaceTilts[space] = inner.tilt }
+        }
+        if movesPlaces {
+            var node = RenderNode(id: id, frame: CGRect(origin: inner.origin, size: rect.size))
+            configure(&node)
+            let own = node.placement
+            if !own.isIdentity { inner.tilt = inner.tilt.map(own.concatenating) ?? own }
+        }
         var node = RenderNode(id: id, frame: rect)
         node.children = base.render(in: CGRect(origin: .zero, size: rect.size), p, inner)
         ContainerArea.drawing(context.containerShape, at: inner.origin) { configure(&node) }
@@ -28,6 +39,7 @@ extension RenderNode { var bounds: CGRect { CGRect(origin: .zero, size: frame.si
 
 extension View {
     func effect(_ configure: @escaping (inout RenderNode) -> Void) -> ItemModifierView<Self> { modifyItems { EffectItem($0, id: $1, env: $2, configure: configure) } }
+    func movingEffect(_ configure: @escaping (inout RenderNode) -> Void) -> ItemModifierView<Self> { modifyItems { EffectItem($0, id: $1, env: $2, movesPlaces: true, configure: configure) } }
 
     nonisolated public func opacity(_ opacity: Double) -> some View { effect { $0.opacity = opacity.isNaN ? 0 : opacity; $0.spreadsEffects = true } }
     /// Keeps the space but draws nothing and takes no input.
@@ -47,21 +59,21 @@ extension View {
             return EffectItem(base, id: id, env: env) { $0.shadow = shadow; $0.spreadsEffects = true }
         }
     }
-    nonisolated public func scaleEffect(x: CGFloat = 1, y: CGFloat = 1, anchor: UnitPoint = .center) -> some View { effect { $0.transforms.append(.scale(x: x, y: y, anchor: anchor)) } }
+    nonisolated public func scaleEffect(x: CGFloat = 1, y: CGFloat = 1, anchor: UnitPoint = .center) -> some View { movingEffect { $0.transforms.append(.scale(x: x, y: y, anchor: anchor)) } }
     nonisolated public func scaleEffect(_ s: CGFloat, anchor: UnitPoint = .center) -> some View { scaleEffect(x: s, y: s, anchor: anchor) }
     nonisolated public func scaleEffect(_ s: CGSize, anchor: UnitPoint = .center) -> some View { scaleEffect(x: s.width, y: s.height, anchor: anchor) }
     /// Turns the other way where text runs from right to left. Measured on iOS 18.0 and 27.2.
     nonisolated public func rotationEffect(_ angle: Angle, anchor: UnitPoint = .center) -> some View {
         modifyItems { base, id, env in
             let radians = env.layoutDirection == .rightToLeft ? -angle.radians : angle.radians
-            return EffectItem(base, id: id, env: env) { $0.transforms.append(.rotation(radians: radians, anchor: anchor)) }
+            return EffectItem(base, id: id, env: env, movesPlaces: true) { $0.transforms.append(.rotation(radians: radians, anchor: anchor)) }
         }
     }
     /// The same way in every language, for our own controls.
     nonisolated func turned(_ angle: Angle) -> some View { effect { $0.transforms.append(.rotation(radians: angle.radians, anchor: .center)) } }
 
     nonisolated public func rotation3DEffect(_ angle: Angle, axis: (x: CGFloat, y: CGFloat, z: CGFloat), anchor: UnitPoint = .center, anchorZ: CGFloat = 0, perspective: CGFloat = 1) -> some View {
-        effect { $0.transforms.append(.rotation3D(radians: angle.radians, axis: [axis.x, axis.y, axis.z].map { Double($0) }, anchor: anchor, anchorZ: anchorZ, perspective: perspective)) }
+        movingEffect { $0.transforms.append(.rotation3D(radians: angle.radians, axis: [axis.x, axis.y, axis.z].map { Double($0) }, anchor: anchor, anchorZ: anchorZ, perspective: perspective)) }
     }
     /// Effects further out apply to the view as a whole, not to each part of it.
     nonisolated public func compositingGroup() -> some View { effect { $0.compositing = .group } }
@@ -195,10 +207,10 @@ struct ScopedAnimationView<Content: View>: View, PrimitiveView {
 final class ScopedAnimationNode<Content: View>: Node {
     private var child: Node?
     override var children: [Node] { child.map { [$0] } ?? [] }
-    override var scopedAnimation: AnimationScope { (view as? ScopedAnimationView<Content>)?.scope ?? .inherited }
+    override var scopedAnimation: AnimationScope { view.map { look($0, as: ScopedAnimationView<Content>.self) { $0.pointee.scope } } ?? .inherited }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        child = reconcile(child, apart { (view as! ScopedAnimationView<Content>).content as any View }, env)
+        child = reconcile(child, apart { look(view, as: ScopedAnimationView<Content>.self) { $0.pointee.content as any View } }, env)
     }
     override var readsAllItems: Bool { true }
     override func makeItems() -> [LayoutItem] {
@@ -231,20 +243,21 @@ final class AnimatedNode<Content: View, V: Equatable>: Node {
     }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         let content: any View = apart {
-            let old = self.view as! AnimatedView<Content, V>?
+            let old = self.view.map { look($0, as: AnimatedView<Content, V>.self) { $0.pointee.value } }
             super.update(view, env)
-            let view = view as! AnimatedView<Content, V>
-            if let old { if old.value != view.value { active = (view.animation, host.drawingCount) } } else { host.hasNewAnimatedViews = true }
-            return view.content
+            return look(view, as: AnimatedView<Content, V>.self) { new in
+                if let old { if old != new.pointee.value { active = (new.pointee.animation, host.drawingCount) } } else { host.hasNewAnimatedViews = true }
+                return new.pointee.content
+            }
         }
         child = reconcile(child, content, env)
     }
     override var readsAllItems: Bool { true }
     override func makeItems() -> [LayoutItem] {
         super.makeItems().map {
-            EffectItem($0, id: host.itemID(id, $0.id), env: env) { [unowned self] node in
+            EffectItem($0, id: host.itemID(id, $0.id), env: env) { [weak self] node in
                 // Layout can run again later for other reasons, which this animation must not touch.
-                node.animation = scopedAnimation
+                if let self { node.animation = self.scopedAnimation }
             }
         }
     }
@@ -285,6 +298,8 @@ public struct GeometryProxy: Equatable {
     let origin: CGPoint
     let spaces: [AnyHashable: CGPoint]
     var spaceSizes: [AnyHashable: CGSize] = [:]
+    /// See `RenderContext.tilt`.
+    var tilt: ProjectionTransform?, spaceTilts: [AnyHashable: ProjectionTransform] = [:]
     /// The window's own bottom inset where the view reaches it, even inside `ignoresSafeArea`.
     var windowBottomInset: CGFloat = 0
     var around = AreaAround()
@@ -292,8 +307,12 @@ public struct GeometryProxy: Equatable {
     public func frame(in space: CoordinateSpace) -> CGRect {
         switch space {
         case .local: return CGRect(origin: .zero, size: size)
-        case .global: return CGRect(origin: origin, size: size)
-        case .named(let name): return CGRect(origin: origin - (spaces[name] ?? .zero), size: size)
+        case .global: return tilt.map { CGRect(origin: origin, size: size).around($0) } ?? CGRect(origin: origin, size: size)
+        case .named(let name):
+            let start = spaces[name] ?? .zero, frame = CGRect(origin: origin, size: size)
+            // Effects around the space as well don't count
+            guard let change = ProjectionTransform.change(from: tilt, to: spaces[name] == nil ? nil : spaceTilts[name]) else { return CGRect(origin: origin - start, size: size) }
+            return frame.around(change).offsetBy(dx: -start.x, dy: -start.y)
         }
     }
     /// How round the view's corners are when they follow those of the container's shape. Nil without such a shape, or one that doesn't tell its corners.
@@ -307,13 +326,14 @@ public struct GeometryProxy: Equatable {
     /// Where the named view or the scroll view around this one is, in the coordinates of this view. Without such a view it is nil.
     public func bounds(of space: NamedCoordinateSpace) -> CGRect? {
         guard let start = spaces[space.name], let size = spaceSizes[space.name] else { return nil }
-        return CGRect(origin: start - origin, size: size)
+        let frame = CGRect(origin: start, size: size)
+        return (ProjectionTransform.change(from: spaceTilts[space.name], to: tilt).map(frame.around) ?? frame).offsetBy(dx: -origin.x, dy: -origin.y)
     }
 }
 public struct GeometryReader<Content: View>: View, PrimitiveView {
     public typealias Body = Never
     public var content: (GeometryProxy) -> Content
-    public init(@ViewBuilder content: @escaping (GeometryProxy) -> Content) { self.content = content }
+    nonisolated public init(@ViewBuilder content: @escaping (GeometryProxy) -> Content) { self.content = content }
     func makeNode(_ context: NodeContext) -> Node { GeometryNode<Content>(context) }
 }
 /// Builds its content during layout, once the size is known.
@@ -343,7 +363,14 @@ final class GeometryNode<Content: View>: EvaluatingNode {
         }
         return child?.items ?? []
     }
-    override func makeItems() -> [LayoutItem] { [GeometryItem(id: host.itemID(id, 0), env: env) { [unowned self] in content(for: $0) }] }
+    override func makeItems() -> [LayoutItem] {
+        // A custom transition still draws what has left the page, as it was last.
+        var last: [LayoutItem] = []
+        return [GeometryItem(id: host.itemID(id, 0), env: env) { [weak self] in
+            if let self { last = self.content(for: $0) }
+            return last
+        }]
+    }
 }
 extension RenderContext {
     func proxy(for rect: CGRect) -> GeometryProxy {
@@ -352,7 +379,7 @@ extension RenderContext {
         let insets = EdgeInsets(top: origin.y <= safe.minY + near ? safe.minY - container.minY : 0, leading: origin.x <= safe.minX + near ? safe.minX - container.minX : 0,
                                 bottom: origin.y + rect.height >= safe.maxY - near ? container.maxY - safe.maxY : 0,
                                 trailing: origin.x + rect.width >= safe.maxX - near ? container.maxX - safe.maxX : 0)
-        return GeometryProxy(size: rect.size, safeAreaInsets: insets, origin: origin, spaces: spaces, spaceSizes: spaceSizes, windowBottomInset: max(0, origin.y + rect.height - (container.maxY - host.safeAreaInsets.bottom)), around: AreaAround(area: containerShape))
+        return GeometryProxy(size: rect.size, safeAreaInsets: insets, origin: origin, spaces: spaces, spaceSizes: spaceSizes, tilt: tilt, spaceTilts: spaceTilts, windowBottomInset: max(0, origin.y + rect.height - (container.maxY - host.safeAreaInsets.bottom)), around: AreaAround(area: containerShape))
     }
 }
 final class GeometryItem: LayoutItem {
@@ -361,6 +388,7 @@ final class GeometryItem: LayoutItem {
         (self.env, self.content) = (env, content)
         super.init(id: id)
     }
+    override func findDrawnIDs(_ ids: inout [Int]) -> Bool { false }
     override func computeSize(_ p: ProposedViewSize) -> CGSize { p.replacingUnspecifiedDimensions() }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         let items = content(context.proxy(for: rect))

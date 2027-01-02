@@ -28,6 +28,7 @@ bool so_instances_respond(void *cls, void *sel);
 /// The method that `cls` runs for `sel`; the object's own class when `cls` is NULL.
 void *so_lookup(void *object, so_ref cls, void *sel);
 bool so_takes_bool(void *object, void *sel);  // a method with one argument, a BOOL
+bool so_returns_object(void *object, void *sel);
 void *so_class_lookup(void *cls, void *sel);
 void *so_alloc(void *cls);                 // +1
 void *so_retain(void *object);
@@ -68,6 +69,8 @@ void so_set_swift(void *object, so_ref swift);
 /// For an object of an app's class that was in use before it got its Swift half.
 void so_move_counts(void *object, void *swift);
 void so_safe_area_changed(void *view);
+/// How far SwiftUI's bars reach over a view that may hold a scroll view, and the height of the one at the top by itself
+void so_veil_bars(void *view, double top, double bottom, double own);
 void so_touches_above(void *view, void *_Nullable above);
 void so_dismiss_outside(void *controller, bool (*f)(void *), void *context, void (*release)(void *));
 // The view takes typed text, but does without UIKit's keyboard on the screen.
@@ -174,6 +177,7 @@ void *so_cgpath(void *srPath);                     // takes over one reference
 so_ref so_cgpath_sr(void *path);
 void *so_cgimage(void *srImage);                   // takes over one reference
 so_ref so_cgimage_sr(void *image);
+int so_cgimage_kind(void *image);                 // 1: made without an alpha channel, 2: drawn by UIGraphics
 so_ref so_cgcontext_sr(void *context);
 // For a bitmap context of Swift's: `swift` is released with it.
 void *so_cgcontext(void *srContext, double height, void *swift, void (*release)(void *_Nullable));

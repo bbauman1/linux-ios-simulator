@@ -176,7 +176,8 @@ private struct Mesh {
       if let own = style.gradient { return own.stops.map { (Double($0.location), Look.plain($0.color, environment)) } }
       return Look.heights
     } ?? []
-    let (bottom, top) = style?.range.map { (side.place(.number(Double($0.lowerBound))) ?? low.y, side.place(.number(Double($0.upperBound))) ?? high.y) } ?? (low.y, high.y)
+    // By themselves the colors belong to places, not to values: in a flat box only those of the middle show.
+    let (bottom, top) = style?.range.map { (side.place(.number(Double($0.lowerBound))) ?? low.y, side.place(.number(Double($0.upperBound))) ?? high.y) } ?? (-0.5, 0.5)
     var made: [[Corner?]] = []
     for j in 0...count {
       made.append((0...count).map { i in
@@ -240,7 +241,7 @@ private struct Look {
     let c = color.resolve(in: environment)
     return .init(c.red * c.opacity, c.green * c.opacity, c.blue * c.opacity, c.opacity)
   }
-  /// The colors of a surface by its height, from the bottom of the box to the top. The middle half is measured on iOS 27.2, the ends are a guess. Some are brighter than a screen's
+  /// The colors of a surface by its height, across the length 1 around the middle. The middle half is measured on iOS 27.2, the ends are a guess. Some are brighter than a screen's
   /// brightest, and the light makes them darker.
   static let heights: [(Double, SIMD4<Float>)] = [(0, 0, 130, 280), (0.25, 0, 195, 260), (0.3125, 0, 245, 204), (0.375, 0, 282, 148), (0.4375, 89, 301, 76), (0.5, 166, 300, 0), (0.5625, 220, 275, 0),
     (0.625, 267, 233, 13), (0.6875, 288, 178, 18), (0.75, 281, 117, 0), (1, 255, 56, 60)].map { ($0.0, SIMD4($0.1, $0.2, $0.3, 255) / 255) }
@@ -333,6 +334,7 @@ private struct Chart3DPlot: View {
   @Environment(\.self) private var environment
   @State private var own: Chart3DPose?
   @State private var start: Chart3DPose?
+  @State private var pace = Pace()
   private var pose: Binding<Chart3DPose> { space.pose ?? Binding { own ?? space.firstPose } set: { own = $0 } }
 
   var body: some View {
@@ -344,7 +346,7 @@ private struct Chart3DPlot: View {
       ZStack(alignment: .topLeading) {
         if !isBelow { ForEach(labels) { label in label.view.fixedSize().position(label.place) } }
         Canvas { context, _ in lines(&context, eye, ticks, isNear: false) }
-        if let image = picture(mesh, eye, isMoving: start != nil) { image.resizable().frame(width: room.size.width, height: room.size.height).accessibilityHidden(true) }
+        if let image = picture(mesh, eye) { image.resizable().frame(width: room.size.width, height: room.size.height).accessibilityHidden(true) }
         Canvas { context, _ in lines(&context, eye, ticks, isNear: true) }
         if isBelow { ForEach(labels) { label in label.view.fixedSize().position(label.place) } }
       }
@@ -361,14 +363,19 @@ private struct Chart3DPlot: View {
     DragGesture(minimumDistance: 4)
       .onChanged { drag in
         let from = start ?? pose.wrappedValue
-        if start == nil { start = from }
+        if start == nil { (start, pace.slow) = (from, 0) }
         pose.wrappedValue = .init(azimuth: .degrees(from.azimuth.degrees + drag.translation.width), inclination: .degrees(min(max(from.inclination.degrees + drag.translation.height, -89.9), 89.9)))
       }
       .onEnded { _ in start = nil }
   }
 
-  private func picture(_ mesh: Mesh, _ eye: Eye, isMoving: Bool) -> Image? {
-    let scale = isMoving ? 1.5 : environment.displayScale, width = Int(eye.size.width * scale), height = Int(eye.size.height * scale)
+  /// Counts pictures that took longer than half a frame. After three, a chart gets half as many pixels each way until the finger lifts.
+  private final class Pace { var slow = 0 }
+
+  private func picture(_ mesh: Mesh, _ eye: Eye) -> Image? {
+    let began = DispatchTime.now().uptimeNanoseconds, isMoving = start != nil
+    defer { if isMoving, DispatchTime.now().uptimeNanoseconds - began > 8_000_000 { pace.slow += 1 } }
+    let scale = isMoving && pace.slow >= 3 ? 1.5 : environment.displayScale, width = Int(eye.size.width * scale), height = Int(eye.size.height * scale)
     guard width > 0, height > 0, width < 5000, height < 5000, !mesh.corners.isEmpty || !mesh.lines.isEmpty else { return nil }
     let full = scale * 2, count = mesh.corners.count, part = 1024
     var corners = [Raster3D.Vertex](unsafeUninitializedCapacity: count) { target, made in
@@ -390,7 +397,7 @@ private struct Chart3DPlot: View {
       func corner(_ p: CGPoint, _ depth: Double, _ sign: Double) -> Raster3D.Vertex { .init(x: Float(p.x * full + side.x * sign), y: Float(p.y * full + side.y * sign), depth: Float(depth), color: color) }
       corners += [corner(a, da, -1), corner(a, da, 1), corner(b, db, 1), corner(a, da, -1), corner(b, db, 1), corner(b, db, -1)]
     }
-    guard let provider = CGDataProvider(data: Raster3D.draw(corners, width: width, height: height) as CFData), let image = CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent) else { return nil }
+    guard let image = Raster3D.draw(corners, width: width, height: height) else { return nil }
     return Image(decorative: image, scale: scale)
   }
   private struct Room: @unchecked Sendable { let start: UnsafeMutablePointer<Raster3D.Vertex> }
@@ -496,8 +503,8 @@ private struct Chart3DPlot: View {
           add("\(axis) \(index)", make?(mark.value, nil) ?? AnyView(AxisText.text(mark.value, nil)), element.font ?? font, element.style ?? AnyShapeStyle(.primary), place + edge.out * Self.toLabel)
         }
       }
-      // Without a name of its own, an axis is called X, Y or Z, whatever its values are called.
-      let names = space.marks.lazy.compactMap(\.solid.names).first, own = names.map { [$0.x, $0.y, $0.z][axis] } ?? Text(verbatim: ["X", "Y", "Z"][axis])
+      // Without `chartXAxisLabel` an axis is called X, Y or Z, whatever its values are called.
+      let own = Text(verbatim: ["X", "Y", "Z"][axis])
       if space.sides[axis].title != nil || !ticks[axis].isEmpty {
         add("\(axis) title", space.sides[axis].title?.view ?? AnyView(own), font, AnyShapeStyle(.primary), (edge.from + edge.to) / 2 + edge.out * (axis == 1 ? Self.toSideTitle : Self.toTitle))
       }

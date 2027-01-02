@@ -48,7 +48,11 @@ extension _CGColorMaking where Self: CGColor {
     self = unsafeDowncast(CGColor(colorSpace: CGColorSpace(name: CGColorSpace.genericCMYK)!, components: [c, magenta, yellow, black, alpha])!, to: Self.self)
   }
   public init(gray: CGFloat, alpha: CGFloat) { self = unsafeDowncast(CGColor(srgbRed: gray, green: gray, blue: gray, alpha: alpha), to: Self.self) }
+  public init(_colorLiteralRed red: Float, green: Float, blue: Float, alpha: Float) {
+    self = unsafeDowncast(CGColor(srgbRed: CGFloat(red), green: CGFloat(green), blue: CGFloat(blue), alpha: CGFloat(alpha)), to: Self.self)
+  }
 }
+extension CGColor: @retroactive _ExpressibleByColorLiteral {}
 extension CGColor {
   public var alpha: CGFloat { CGColorGetAlpha(self) }
   public var numberOfComponents: Int { SIMColorGetSpace(self).map { $0.numberOfComponents + 1 } ?? CGColorGetNumberOfComponents(self) }
@@ -88,6 +92,7 @@ extension CGColorSpace {
 
 public enum CGImageByteOrderInfo: UInt32, Sendable { case orderMask = 0x7000, orderDefault = 0, order16Little = 0x1000, order32Little = 0x2000, order16Big = 0x3000, order32Big = 0x4000 }
 extension CGBitmapInfo {
+  public init(alpha: CGImageAlphaInfo, component: CGImageComponentInfo, byteOrder: CGImageByteOrderInfo = .orderDefault) { self.init(rawValue: alpha.rawValue | component.rawValue | byteOrder.rawValue) }
   public init(alpha: CGImageAlphaInfo, byteOrder: CGImageByteOrderInfo = .orderDefault) { self.init(rawValue: alpha.rawValue | byteOrder.rawValue) }
 }
 
@@ -387,6 +392,8 @@ extension CGContext: CustomStringConvertible {
 extension CGImage {
   public var shouldInterpolate: Bool { true }
   public var decode: UnsafePointer<CGFloat>? { nil }
+  public var contentHeadroom: Float { 1 }
+  public var pixelFormatInfo: CGImagePixelFormatInfo { .packed }
 }
 
 // Lists of numbers, as Apple writes them

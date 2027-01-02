@@ -11,6 +11,23 @@ func _names(_ type: AnyClass) -> (short: String, full: String) {
   return full.hasPrefix("_Tt") ? ("\(type)", String(reflecting: type)) : (full.split(separator: ".").last.map(String.init) ?? full, full)
 }
 
+/// Apple's initializer isn't `required`, so apps override it without that word. Only Objective-C can still call it for a class that it gets.
+@objc private protocol Making { @objc(initWithEntity:insertIntoManagedObjectContext:) init(entity: NSEntityDescription, insertInto context: NSManagedObjectContext?) }
+extension NSManagedObject {
+  static func _make(entity: NSEntityDescription, insertInto context: NSManagedObjectContext?) -> NSManagedObject {
+    unsafeBitCast(self as AnyClass, to: (any Making.Type).self).init(entity: entity, insertInto: context) as! NSManagedObject
+  }
+}
+
+@objc private protocol MakingInContext { @objc(initWithContext:) init(context: NSManagedObjectContext) }
+extension NSManagedObject {
+  /// What simbuild writes for `self.init(context: context)` where `self` is some subclass. Swift allows that only for classes from
+  /// Objective-C and for initializers that are `required`.
+  public static func _made(context: NSManagedObjectContext) -> Self {
+    unsafeDowncast(unsafeBitCast(self as AnyClass, to: (any MakingInContext.Type).self).init(context: context), to: self)
+  }
+}
+
 private let lock = NSLock()
 nonisolated(unsafe) private var ready: Set<ObjectIdentifier> = []
 
@@ -127,6 +144,7 @@ extension Results {
   @objc(controller:didChangeObject:atIndexPath:forChangeType:newIndexPath:) optional func controller(_ controller: NSFetchedResultsController<any NSFetchRequestResult>, didChange anObject: Any, at indexPath: IndexPath?, for type: NSFetchedResultsChangeType, newIndexPath: IndexPath?)
   @objc(controller:didChangeSection:atIndex:forChangeType:) optional func controller(_ controller: NSFetchedResultsController<any NSFetchRequestResult>, didChange sectionInfo: any NSFetchedResultsSectionInfo, atSectionIndex sectionIndex: Int, for type: NSFetchedResultsChangeType)
   @objc(controller:sectionIndexTitleForSectionName:) optional func controller(_ controller: NSFetchedResultsController<any NSFetchRequestResult>, sectionIndexTitleForSectionName sectionName: String) -> String?
+  @objc(controller:didChangeContentWithDifference:) optional func controller(_ controller: NSFetchedResultsController<any NSFetchRequestResult>, didChangeContentWith diff: CollectionDifference<NSManagedObjectID>)
   @objc(controller:didChangeContentWithSnapshot:) optional func controller(_ controller: NSFetchedResultsController<any NSFetchRequestResult>, didChangeContentWith snapshot: NSDiffableDataSourceSnapshotReference)
 }
 

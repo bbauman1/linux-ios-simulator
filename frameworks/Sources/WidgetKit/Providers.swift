@@ -1,4 +1,5 @@
 import Foundation
+import FoundationAdditions
 import AppIntents
 import Intents
 import notify
@@ -64,5 +65,13 @@ public protocol AppIntentControlValueProvider<Value> {
 /// An app and its widgets are programs of their own. The app tells the other one with a notification of the system that it has something new.
 extension WidgetCenter {
   public static let _simulatorReload = "tapsim.widgets.reload"
-  func reload() { _ = notify_post(Self._simulatorReload) }
+  /// What the app has just put into its defaults has to be on disk before the widgets look.
+  func reload() {
+    #if SIM_OBJC_RUNTIME
+    UserDefaults.standard.synchronize()
+    #else
+    _saveDefaults()
+    #endif
+    _ = notify_post(Self._simulatorReload)
+  }
 }

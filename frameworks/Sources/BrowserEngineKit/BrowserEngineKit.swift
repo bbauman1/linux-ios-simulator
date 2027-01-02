@@ -118,7 +118,7 @@ open class LayerHierarchy: NSObject, @unchecked Sendable {
   private var _handle: LayerHierarchyHandle?; open var handle: LayerHierarchyHandle { get { if let it = _handle { return it }; let it: LayerHierarchyHandle = LayerHierarchyHandle(); _handle = it; return it } set { _handle = newValue } }
   open func invalidate() {  }
 }
-open class LayerHierarchyHostingView: UIView {
+@preconcurrency @MainActor open class LayerHierarchyHostingView: UIView {
   open var handle: LayerHierarchyHandle? = nil
 }
 open class LayerHierarchyHostingTransactionCoordinator: NSObject, @unchecked Sendable {
@@ -445,7 +445,7 @@ open class BEWebAppManifest: NSObject, @unchecked Sendable {
   public convenience init?(JSONData: Data, manifestURL: URL) { self.init(); self.manifestURL = manifestURL }
   public convenience init?(jsonData: Data, manifestURL: URL) { self.init(); self.jsonData = jsonData; self.manifestURL = manifestURL }
 }
-open class BEScrollView: UIView {
+@preconcurrency @MainActor open class BEScrollView: UIView {
   open weak var delegate: (any BEScrollViewDelegate)? = nil
 }
 open class BEScrollViewScrollUpdate: NSObject, @unchecked Sendable {
@@ -517,7 +517,7 @@ extension BEAccessibilityTextMarker { open class Range: NSObject, @unchecked Sen
   private var _startMarker: BEAccessibilityTextMarker?; open var startMarker: BEAccessibilityTextMarker { get { if let it = _startMarker { return it }; let it: BEAccessibilityTextMarker = BEAccessibilityTextMarker(); _startMarker = it; return it } set { _startMarker = newValue } }
   private var _endMarker: BEAccessibilityTextMarker?; open var endMarker: BEAccessibilityTextMarker { get { if let it = _endMarker { return it }; let it: BEAccessibilityTextMarker = BEAccessibilityTextMarker(); _endMarker = it; return it } set { _endMarker = newValue } }
 } }
-public struct BEAccessibilityContainerType: RawRepresentable, Hashable, @unchecked Sendable {
+public struct BEAccessibilityContainerType: OptionSet, Hashable, @unchecked Sendable {
   public let rawValue: UInt
   public init(rawValue: UInt) { self.rawValue = rawValue }
   public static let landmark = BEAccessibilityContainerType(rawValue: 1)

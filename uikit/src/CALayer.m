@@ -176,10 +176,12 @@ static NSHashTable<CALayer *> *gLive;  // layers with SIMLiveContents
   CGColorRef _background, _border, _shadow;
   CGPathRef _shadowPath;
   CALayerContentsGravity _gravity;
-  BOOL _needsLayout, _marksBelow, _isLayingOut, _needsDisplay, _shown, _trilinear, _ordered;
+  BOOL _geometryFlipped, _flips; CATransform3D _ownSublayerTransform;  // the second says that the renderer's sublayer transform has the flip in it
+  BOOL _needsLayout, _marksBelow, _isLayingOut, _needsDisplay, _hasPicture, _shown, _trilinear, _ordered;
   NSMutableDictionary *_extra;
   CALayer *_model;  // of a presentation copy
   NSMutableDictionary<NSNumber *, NSNumber *> *_later;  // how many delayed animations wait behind a running one, by property
+  __weak CALayer *_superlayer;
   __weak CALayer *_masked;  // the layer that this one is the mask of
 }
 @synthesize simIsScreenRoot = _simIsScreenRoot, simFollowsViews = _simFollowsViews, simRecords = _simRecords, simRedraw = _simRedraw;
@@ -234,7 +236,7 @@ static NSHashTable<CALayer *> *gLive;  // layers with SIMLiveContents
   [[self actionForKey:key] runActionForKey:key object:self arguments:nil];
 }
 - (void)simCancelTree {
-  [self removeAllAnimations];
+  [self simRemovePassingAnimations];
   for (CALayer *l in [_subs copy]) [l simCancelTree];
   [_mask simCancelTree];
 }
@@ -475,8 +477,21 @@ COLOR(shadowColor, setShadowColor, _shadow, SR_SHADOW_COLOR)
 #undef COLOR
 - (BOOL)allowsEdgeAntialiasing { return [self simNumber:SR_EDGE_ANTIALIASING] != 0; }
 - (void)setAllowsEdgeAntialiasing:(BOOL)a { sr_layer_set_number(_sr, SR_EDGE_ANTIALIASING, a); }
-- (CATransform3D)sublayerTransform { CATransform3D t; sr_layer_get(_sr, SR_SUBLAYER_TRANSFORM, &t.m11, 16); return t; }
-- (void)setSublayerTransform:(CATransform3D)t { [self simSet:SR_SUBLAYER_TRANSFORM values:&t.m11 count:16]; }
+- (CATransform3D)sublayerTransform { if (_flips) return _ownSublayerTransform; CATransform3D t; sr_layer_get(_sr, SR_SUBLAYER_TRANSFORM, &t.m11, 16); return t; }
+- (BOOL)isGeometryFlipped { return _geometryFlipped; }
+- (void)setGeometryFlipped:(BOOL)f { if (f != _geometryFlipped) { _geometryFlipped = f; [self simFlip]; } }
+// Upside down with everything in it. Pictures and texts would have to stay upright, so it is only done for layers that hold nothing but shapes.
+- (void)simFlip {
+  BOOL flips = _geometryFlipped && _subs.count && CATransform3DIsIdentity(self.sublayerTransform);
+  for (CALayer *l in _subs) if (![l isKindOfClass:[CAShapeLayer class]] || l->_subs.count || l->_contents) flips = NO;
+  if (flips == _flips) return;
+  CATransform3D own = self.sublayerTransform, t = own;
+  // It turns around the anchor, which may not be the middle.
+  if (flips) { t = CATransform3DMakeScale(1, -1, 1); t.m42 = self.bounds.size.height * (1 - 2 * self.anchorPoint.y); }
+  _flips = flips; _ownSublayerTransform = own;
+  [self simSet:SR_SUBLAYER_TRANSFORM values:&t.m11 count:16];
+}
+- (void)setSublayerTransform:(CATransform3D)t { _flips = NO; [self simSet:SR_SUBLAYER_TRANSFORM values:&t.m11 count:16]; }
 - (CGPathRef)shadowPath { return _shadowPath; }
 - (void)setShadowPath:(CGPathRef)p {
   CGPathRef copy = p ? CGPathCreateCopy(p) : NULL;
@@ -555,6 +570,8 @@ static void MarkAbove(CALayer *l) { for (CALayer *p = l->_superlayer ?: l->_mask
 - (void)setName:(NSString *)n { _name = [n copy]; sr_layer_set_name(_sr, n.UTF8String); }
 
 #pragma mark Tree
+// As on iOS, a mask's superlayer is the layer that it masks.
+- (CALayer *)superlayer { return _superlayer ?: _masked; }
 - (NSArray *)simSublayers { return [_subs copy] ?: @[]; }
 - (NSArray *)sublayers {
   NSArray *all = _subs.count ? [_subs copy] : nil;
@@ -580,6 +597,7 @@ static void MarkAbove(CALayer *l) { for (CALayer *p = l->_superlayer ?: l->_mask
   keep->_superlayer = self;
   if (keep->_needsLayout || keep->_marksBelow) { _marksBelow = YES; MarkAbove(self); }
   sr_layer_insert(_sr, keep->_sr, (int32_t)i);
+  if (_geometryFlipped) [self simFlip];
   [_simFilterSources hideIn:self];
   if (keep->_ordered != self.simOnScreen) [keep simTellOrder:!keep->_ordered];
   // A layout that adds new layers each time would otherwise go on and on.
@@ -647,7 +665,7 @@ static CGRect ConvertRect(CGRect r, CGPoint (^f)(CGPoint)) {
 - (CALayer *)hitTest:(CGPoint)p {
   if (self.hidden) return nil;
   // A presentation layer has no superlayer of its own, so its model's place says how to get here, at this moment.
-  CALayer *place = _model ?: self, *parent = place->_superlayer;
+  CALayer *place = _model ?: self, *parent = place.superlayer;
   SrPoint at = {p.x, p.y};
   sr_layer_convert_point(parent ? parent->_sr : NULL, place->_sr, SIMPoint(p), _model ? SIMNow() : NAN, &at);
   CGPoint q = CGPointMake(at.x, at.y);
@@ -756,9 +774,11 @@ NSUInteger SIMLayoutStamp;
 - (void)layoutIfNeeded {
   CALayer *top = self;
   // Up to the first one that needs no layout. What waits further up may be in the middle of its own update.
-  for (CALayer *p = _superlayer; p && p->_needsLayout; p = p->_superlayer) top = p;
+  // Nor into one that is being laid out now: a page that changes a constraint and then lays out a subview would start over each time.
+  for (CALayer *p = _superlayer; p && p->_needsLayout && !p->_isLayingOut; p = p->_superlayer) top = p;
   [top simLayoutTree];
 }
+static BOOL gRestless;  // the last layout ended at its limit
 // The layers of this subtree that need layout, as iOS orders them (measured): each before its sublayers, and the last sublayer's branch first.
 // Branches where nothing is marked are left out. NO if there are none.
 - (BOOL)simCollect:(NSMutableArray<CALayer *> *)list {
@@ -771,6 +791,7 @@ NSUInteger SIMLayoutStamp;
   }
   return _needsLayout || _marksBelow;
 }
+- (BOOL)simRestless { return gRestless; }
 - (void)simLayoutTree {
   // What is marked while others are laid out waits for the next round, unless its turn is still to come. A layer may mark itself again
   // each time; the limit keeps that from hanging.
@@ -783,13 +804,19 @@ NSUInteger SIMLayoutStamp;
     }
     if (round < 99) [list removeAllObjects];
   }
+  gRestless = round == 100;
   if (round == 100) {
     for (CALayer *l in list) if (l->_needsLayout && getenv("SIM_FRAME_TIMES")) fprintf(stderr, "slow: the layout of %s asks for another one each time\n", object_getClassName(l.delegate ?: l));
   }
 }
 - (void)setNeedsDisplay { _needsDisplay = YES; }
 - (BOOL)needsDisplay { return _needsDisplay; }
-- (void)displayIfNeeded { if (_needsDisplay) { _needsDisplay = NO; [self display]; } }
+- (void)displayIfNeeded {
+  if (!_needsDisplay) return;
+  // A layer without a size waits until it has one. Lottie starts its animations in -display and needs the sizes there.
+  if (CGRectIsEmpty(self.bounds)) { if (_hasPicture) { _hasPicture = NO; sr_layer_set_picture(_sr, NULL); } return; }
+  _needsDisplay = NO; [self display];
+}
 - (void)simDisplayTree {
   _shown = YES;
   [self displayIfNeeded];
@@ -806,7 +833,7 @@ NSUInteger SIMLayoutStamp;
   // As it looks now, if it draws from properties that are moving.
   [_simRedraw && self.simOwnMoves ? self.presentationLayer : self drawInContext:c.ref];
   SrPicture *p = sr_context_finish_recording(c->_c);
-  sr_layer_set_picture(_sr, p);
+  sr_layer_set_picture(_sr, p); _hasPicture = YES;
   sr_release(p);
 }
 - (void)drawInContext:(CGContextRef)c {

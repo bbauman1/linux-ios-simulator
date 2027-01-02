@@ -682,6 +682,10 @@ kernel void truths(device float *o [[buffer(0)]], uint i [[thread_position_in_gr
   float2 p = float2(i) + float2(5.5, 9.75), q = p - 1; bool2 b = p > q, whole = bool2(0.5, 0); bool2 on = true; int n = 3; bool one = n > 2 && p.x > 100 || !whole.y;\n\
   float2 v = smaller<float, 2>(p, q); for (int k = 0; k < 3 && v.x > 0; k++) v -= float2(v > 2);\n\
   float r[12] = {rest(p, float2(4)).y - fmod(p.y, 4) + kind(i) * (is_same_v<float2, make_vector_t<float, 2>> ? kind(p.x) - 1 : 0), float(b.x + b.y), float2(whole).x, float2(on).y, float(one), v.x, v.y, float((ushort2(p) == 5).x), float2(!(p < 3) == bool2(true)).x, float3(bool3(p > 7, true)).x, float2(p > q && p < 3 || p != q).y, dot(float2(!b), float2(1))};\n\
+  for (int k = 0; k < 12; k++) o[i * 12 + k] = r[k]; }\n\
+kernel void curves(device float *o [[buffer(0)]], constant float2 *in [[buffer(1)]], uint i [[thread_position_in_grid]]) {\n\
+  float a = in[i].x, b = in[i].y, in_one = a / 8;\n\
+  float r[12] = {tan(a), asin(in_one), acos(in_one), atan(a), sinh(a), cosh(a), tanh(a), atan2(a, b), fmod(a, b), pow(abs(a), b), log(abs(a)), exp(b)};\n\
   for (int k = 0; k < 12; k++) o[i * 12 + k] = r[k]; }\n" options:nil error:&problem];
     if (!casts) printf("%s\n", problem.localizedDescription.UTF8String);
     CHECK(casts != nil && [casts newFunctionWithName:@"seen"]);
@@ -703,6 +707,31 @@ kernel void truths(device float *o [[buffer(0)]], uint i [[thread_position_in_gr
       [e dispatchThreads:MTLSizeMake(20, 1, 1) threadsPerThreadgroup:MTLSizeMake(20, 1, 1)];
       [e endEncoding]; [b commit]; [b waitUntilCompleted];
       CHECK(((float *)out.contents)[4] == -289.5f && ((float *)out.contents)[19] == -288.5f);
+    }
+    {
+      // Curves for eight pixels at once, also where a slope, a sign or a division changes
+      const int count = 64;
+      id<MTLBuffer> out = [device newBufferWithLength:count * 12 * 4 options:0], in = [device newBufferWithLength:count * 8 options:0];
+      float *given = (float *)in.contents;
+      for (int i = 0; i < count; i++) given[i * 2] = (i - 32) / 4.f, given[i * 2 + 1] = (i * 7 % 13 - 6) * 0.75f;
+      id<MTLCommandBuffer> b = [queue commandBuffer];
+      id<MTLComputeCommandEncoder> e = [b computeCommandEncoder];
+      [e setComputePipelineState:[device newComputePipelineStateWithFunction:[casts newFunctionWithName:@"curves"] error:NULL]];
+      [e setBuffer:out offset:0 atIndex:0]; [e setBuffer:in offset:0 atIndex:1];
+      [e dispatchThreads:MTLSizeMake(count, 1, 1) threadsPerThreadgroup:MTLSizeMake(count, 1, 1)];
+      [e endEncoding]; [b commit]; [b waitUntilCompleted];
+      int off = 0;
+      for (int i = 0; i < count; i++) {
+        const double x = given[i * 2], y = given[i * 2 + 1];
+        const double right[12] = {tan(x), asin(x / 8), acos(x / 8), atan(x), sinh(x), cosh(x), tanh(x), atan2(x, y), fmod(x, y), pow(fabs(x), y), log(fabs(x)), exp(y)};
+        for (int k = 0; k < 12; k++) {
+          const float is = ((float *)out.contents)[i * 12 + k];
+          if (k == 8 && y == 0) continue;  // No rule for what is left of a division by 0
+          const bool near = isinf(right[k]) ? is == (float)right[k] : fabs(is - right[k]) <= 4e-6 * fmax(1, fabs(right[k]));
+          if (!near && !off++) printf("curve %d of %g, %g: %g instead of %g\n", k, x, y, is, right[k]);
+        }
+      }
+      CHECK(off == 0);
     }
     int wrong = 0;
     for (int part = 0; part < 2; part++) {

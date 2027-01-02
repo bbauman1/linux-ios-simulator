@@ -91,6 +91,18 @@ signposter.endInterval("Load", state)
 check(signposter.withIntervalSignpost("Work") { 3 }, 3)
 os_signpost(.begin, log: log, name: "Old", signpostID: OSSignpostID(log: log), "%d", 3)
 
+// nil is what an app finds as "_os_activity_current".
+let outer = _os_activity_create(UnsafeMutableRawPointer(mutating: #dsohandle), "outer", nil, OS_ACTIVITY_FLAG_DEFAULT)
+var outerState = os_activity_scope_state_s(), innerState = os_activity_scope_state_s(), around: os_activity_id_t = 9
+check(os_activity_get_identifier(nil, &around), 0); check(around, 0)
+os_activity_scope_enter(outer, &outerState)
+let inner = _os_activity_create(UnsafeMutableRawPointer(mutating: #dsohandle), "inner", nil, OS_ACTIVITY_FLAG_DEFAULT)
+os_activity_scope_enter(inner, &innerState)
+check(os_activity_get_identifier(nil, &around) == os_activity_get_identifier(inner, nil), true); check(around == os_activity_get_identifier(outer, nil), true)
+os_activity_scope_leave(&innerState); check(os_activity_get_identifier(nil, nil) == os_activity_get_identifier(outer, nil), true)
+os_activity_scope_leave(&outerState); check(os_activity_get_identifier(nil, nil), 0)
+check(os_proc_available_memory() > 0, true)
+
 if CommandLine.arguments.contains("--misuse") {
     empty.lock()
     empty.lock()

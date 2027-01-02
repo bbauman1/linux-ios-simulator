@@ -27,12 +27,15 @@ extension View {
     nonisolated public func defersSystemGestures(on edges: Edge.Set) -> some View { self }
     nonisolated public func springLoadingBehavior(_ behavior: SpringLoadingBehavior) -> some View { environment(\.springLoadingBehavior, behavior) }
     nonisolated public func writingToolsBehavior(_ behavior: WritingToolsBehavior) -> some View { environment(\.writingToolsBehavior, behavior) }
-    nonisolated public func allowsTightening(_ flag: Bool) -> some View { self }
+    nonisolated public func allowsTightening(_ flag: Bool) -> some View { environment(\.allowsTightening, flag) }
     nonisolated public func invalidatableContent(_ invalidatable: Bool = true) -> some View { self }
     nonisolated public func handlesExternalEvents(preferring: Set<String>, allowing: Set<String>) -> some View { self }
     #if canImport(FoundationAdditions)
-    nonisolated public func userActivity(_ activityType: String, isActive: Bool = true, _ update: @escaping (NSUserActivity) -> Void) -> some View { self }
-    nonisolated public func userActivity<P>(_ activityType: String, element: P?, _ update: @escaping (P, NSUserActivity) -> Void) -> some View { self }
+    /// The activity is the app's current one while the view is shown. Nothing here continues it on another device.
+    nonisolated public func userActivity(_ activityType: String, isActive: Bool = true, _ update: @escaping (NSUserActivity) -> Void) -> some View { modifier(UserActivityModifier(type: activityType, update: isActive ? update : nil)) }
+    nonisolated public func userActivity<P>(_ activityType: String, element: P?, _ update: @escaping (P, NSUserActivity) -> Void) -> some View {
+        modifier(UserActivityModifier(type: activityType, update: element.map { element in { update(element, $0) } }))
+    }
     #endif
     /// Under the title, from iOS 26 on.
     nonisolated public func navigationSubtitle(_ subtitle: Text) -> some View { transformPreference(BarKey.self) { $0.subtitle = subtitle } }
@@ -51,7 +54,7 @@ extension Scene {
 
 public struct ListSectionSpacing: Sendable {
     let points: CGFloat?
-    public static let `default` = Self(points: nil), compact = Self(points: 17)
+    public static let `default` = Self(points: nil), compact = Self(points: 12)
     public static func custom(_ spacing: CGFloat) -> Self { Self(points: spacing) }
 }
 public enum Prominence: Hashable, Sendable { case standard, increased }
@@ -62,8 +65,9 @@ extension EnvironmentValues {
     public var headerProminence: Prominence { get { self[ProminenceKey.self] } set { self[ProminenceKey.self] = newValue } }
 }
 extension View {
-    nonisolated public func listSectionSpacing(_ spacing: ListSectionSpacing) -> some View { environment(\.listSectionSpacing, spacing.points) }
-    nonisolated public func listSectionSpacing(_ spacing: CGFloat) -> some View { environment(\.listSectionSpacing, spacing) }
+    /// For a list, or for one section in it. Between two sections the smaller value counts.
+    nonisolated public func listSectionSpacing(_ spacing: ListSectionSpacing) -> some View { environment(\.listSectionSpacing, spacing.points).trait { $0.list.sectionSpacing = spacing.points } }
+    nonisolated public func listSectionSpacing(_ spacing: CGFloat) -> some View { listSectionSpacing(.custom(spacing)) }
     nonisolated public func headerProminence(_ prominence: Prominence) -> some View { environment(\.headerProminence, prominence) }
 }
 
@@ -243,7 +247,7 @@ public struct RenameButton<Label: View>: View {
 extension SceneStorage: StoredProperty {
     mutating func install(_ slot: PropertySlot, node: EvaluatingNode, env: EnvironmentValues) { base.install(slot, node: node, env: env) }
 }
-extension SceneStorage: ViewValueComparable { func isSameViewValue(as other: Any) -> Bool { (other as? Self).map { base.isSameViewValue(as: $0.base) } ?? false } }
+extension SceneStorage: ViewValueComparable { static var isFilledIn: Bool { true }; func isSameViewValue(as other: Any) -> Bool { (other as? Self).map { base.isSameViewValue(as: $0.base) } ?? false } }
 
 // MARK: - Pasting
 

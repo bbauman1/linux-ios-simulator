@@ -17,6 +17,17 @@ import Testing
         return (graph, graph.allTargets.filter { $0.kind == .application }.map(\.id))
     }
 
+    @Test func seesObjectiveCWithoutImports() throws {
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        func isObjectiveC(_ text: String) throws -> Bool {
+            try text.write(toFile: folder + "/a.m", atomically: true, encoding: .utf8)
+            return Toolchain.isObjectiveC(folder + "/a.m")
+        }
+        #expect(try isObjectiveC("#import \"Runtime.h\"\nUIView *make(id class) {\n  return [[class alloc] init];\n}"))
+        #expect(try !isObjectiveC("#include \"numbers.h\"\nint UI_COUNT = 1 * 2;\nint a[4];"))
+    }
+
     @Test func objectiveCNeedsTheOtherCompiler() throws {
         defer { try? FileManager.default.removeItem(atPath: folder) }
         let (graph, roots) = try graph("HelloObjC")

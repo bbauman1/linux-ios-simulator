@@ -8,8 +8,20 @@ public enum CFStringBuiltInEncodings: UInt32, Sendable {
   public static let UTF16 = CFStringBuiltInEncodings.unicode
 }
 public enum CFStringEncodings: CFIndex, Sendable {
-  case isoLatin2 = 0x0202, isoLatinCyrillic = 0x0205, isoLatinGreek = 0x0207, isoLatin5 = 0x0209, isoLatin9 = 0x020F, windowsLatin2 = 0x0501, windowsCyrillic = 0x0502, windowsGreek = 0x0503, windowsLatin5 = 0x0504
-  case GB_18030_2000 = 0x0632, GB_2312_80 = 0x0630, GBK_95 = 0x0631, ISO_2022_JP = 0x0820, EUC_JP = 0x0920, EUC_CN = 0x0930, EUC_TW = 0x0931, EUC_KR = 0x0940, shiftJIS = 0x0A01, KOI8_R = 0x0A02, big5 = 0x0A03, dosJapanese = 0x0420
+  case macJapanese = 0x0001, macChineseTrad = 0x0002, macKorean = 0x0003, macArabic = 0x0004, macHebrew = 0x0005, macGreek = 0x0006, macCyrillic = 0x0007, macDevanagari = 0x0009, macGurmukhi = 0x000A, macGujarati = 0x000B, macOriya = 0x000C, macBengali = 0x000D, macTamil = 0x000E, macTelugu = 0x000F, macKannada = 0x0010, macMalayalam = 0x0011, macSinhalese = 0x0012, macBurmese = 0x0013, macKhmer = 0x0014, macThai = 0x0015, macLaotian = 0x0016, macGeorgian = 0x0017, macArmenian = 0x0018, macChineseSimp = 0x0019, macTibetan = 0x001A, macMongolian = 0x001B, macEthiopic = 0x001C, macCentralEurRoman = 0x001D, macVietnamese = 0x001E, macExtArabic = 0x001F
+  case macSymbol = 0x0021, macDingbats = 0x0022, macTurkish = 0x0023, macCroatian = 0x0024, macIcelandic = 0x0025, macRomanian = 0x0026, macCeltic = 0x0027, macGaelic = 0x0028, macFarsi = 0x008C, macUkrainian = 0x0098, macInuit = 0x00EC, macVT100 = 0x00FC, macHFS = 0x00FF
+  case isoLatin2 = 0x0202, isoLatin3 = 0x0203, isoLatin4 = 0x0204, isoLatinCyrillic = 0x0205, isoLatinArabic = 0x0206, isoLatinGreek = 0x0207, isoLatinHebrew = 0x0208, isoLatin5 = 0x0209, isoLatin6 = 0x020A, isoLatinThai = 0x020B, isoLatin7 = 0x020D, isoLatin8 = 0x020E, isoLatin9 = 0x020F, isoLatin10 = 0x0210
+  case dosLatinUS = 0x0400, dosGreek = 0x0405, dosBalticRim = 0x0406
+  case dosLatin1 = 0x0410, dosGreek1 = 0x0411, dosLatin2 = 0x0412, dosCyrillic = 0x0413, dosTurkish = 0x0414, dosPortuguese = 0x0415, dosIcelandic = 0x0416, dosHebrew = 0x0417, dosCanadianFrench = 0x0418, dosArabic = 0x0419, dosNordic = 0x041A, dosRussian = 0x041B, dosGreek2 = 0x041C, dosThai = 0x041D
+  case dosJapanese = 0x0420, dosChineseSimplif = 0x0421, dosKorean = 0x0422, dosChineseTrad = 0x0423
+  case windowsLatin2 = 0x0501, windowsCyrillic = 0x0502, windowsGreek = 0x0503, windowsLatin5 = 0x0504, windowsHebrew = 0x0505, windowsArabic = 0x0506, windowsBalticRim = 0x0507, windowsVietnamese = 0x0508, windowsKoreanJohab = 0x0510
+  case ANSEL = 0x0601, JIS_X0201_76 = 0x0620, JIS_X0208_83 = 0x0621, JIS_X0208_90 = 0x0622, JIS_X0212_90 = 0x0623, JIS_C6226_78 = 0x0624, shiftJIS_X0213 = 0x0628, shiftJIS_X0213_MenKuTen = 0x0629
+  case GB_2312_80 = 0x0630, GBK_95 = 0x0631, GB_18030_2000 = 0x0632, KSC_5601_87 = 0x0640, ksc_5601_92_Johab = 0x0641, CNS_11643_92_P1 = 0x0651, CNS_11643_92_P2 = 0x0652, CNS_11643_92_P3 = 0x0653
+  case ISO_2022_JP = 0x0820, ISO_2022_JP_2 = 0x0821, ISO_2022_JP_1 = 0x0822, ISO_2022_JP_3 = 0x0823, ISO_2022_CN = 0x0830, ISO_2022_CN_EXT = 0x0831, ISO_2022_KR = 0x0840
+  case EUC_JP = 0x0920, EUC_CN = 0x0930, EUC_TW = 0x0931, EUC_KR = 0x0940
+  case shiftJIS = 0x0A01, KOI8_R = 0x0A02, big5 = 0x0A03, macRomanLatin1 = 0x0A04, HZ_GB_2312 = 0x0A05, big5_HKSCS_1999 = 0x0A06, VISCII = 0x0A07, KOI8_U = 0x0A08, big5_E = 0x0A09, UTF7_IMAP = 0x0A10
+  case nextStepJapanese = 0x0B02, EBCDIC_US = 0x0C01, EBCDIC_CP037 = 0x0C02, UTF7 = 0x0400_0100
+  public static var shiftJIS_X0213_00: CFStringEncodings { .shiftJIS_X0213 }
 }
 /// Core Foundation's number, Foundation's number if it has one of its own, and the names on the internet, the preferred one first.
 private let encodings: [(cf: UInt32, foundation: String.Encoding?, names: [String])] = [

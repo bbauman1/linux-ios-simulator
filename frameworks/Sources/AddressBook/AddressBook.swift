@@ -90,7 +90,7 @@ open class ABRecord: NSObject, @unchecked Sendable {
   open func value(forProperty: String!) -> Any! { nil }
   open func isReadOnly() -> Bool { false }
 }
-open class ABPeoplePickerView: UIView {
+@preconcurrency @MainActor open class ABPeoplePickerView: UIView {
   open var displayedProperty: String! = nil
   private var _valueSelectionBehavior: ABPeoplePickerSelectionBehavior?; open var valueSelectionBehavior: ABPeoplePickerSelectionBehavior { get { _valueSelectionBehavior ?? _missing() } set { _valueSelectionBehavior = newValue } }
   open var allowsGroupSelection: Bool = false
@@ -124,7 +124,7 @@ public struct ABPeoplePickerSelectionBehavior: RawRepresentable, Hashable, @unch
   public init(rawValue: UInt32) { self.rawValue = rawValue }
   public init(_ rawValue: UInt32) { self.rawValue = rawValue }
 }
-open class ABPersonView: UIView {
+@preconcurrency @MainActor open class ABPersonView: UIView {
   open var editing: Bool = false
   open var person: ABPerson! = nil
   open var shouldShowLinkedPeople: Bool = false

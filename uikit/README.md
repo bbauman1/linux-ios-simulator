@@ -170,6 +170,9 @@ Each of these has a test in `tests/main.m`:
 - Bullets and numbers of `NSTextList` in text views, with indents from memory of iOS. Return doesn't start a new item by itself.
   The names for focus and state restoration exist so that apps
   build; nothing ever has focus, and no state is restored
+- Phone apps without a launch screen (no `UILaunchScreen`, `UILaunchScreens` or `UILaunchStoryboardName` in Info.plist) get a window of
+  320 x 480 points on iOS 18, scaled to the screen's width with black around it, as measured. On iOS 27 they get the whole screen. Trees and
+  touches use the device's points in both. Their size on a phone that lies on its side is a guess.
 - Turning the running device, without an animation: the orientations in Info.plist, the app delegate and the front view controller decide,
   and `requestGeometryUpdate`, `setNeedsUpdateOfSupportedInterfaceOrientations` and full-screen pages can ask for a turn
 - Physics (`UIDynamicAnimator`): gravity, collisions, rods, ropes, springs, pins, snapping, pushes and fields, for views and layout

@@ -56,18 +56,27 @@ public struct ImportReport: Codable {
     static func imports(_ module: String, _ text: String) -> Bool {
         text.contains(module) && text.split(separator: "\n").contains { swiftImport($0) == module || clangImport($0) == module }
     }
+    /// Whether a file uses the Security framework, which Foundation brings along on Apple's systems.
+    static func usesSecurity(_ text: String) -> Bool {
+        text.hasWord(["Sec", "kSec", "errSec", "SSL", "kSSL", "errSSL", "CMS", "tls"]) { $0.map { (UInt8(ascii: "A")...UInt8(ascii: "Z")).contains($0) } ?? false }
+            || text.hasWord(["sec_", "tls_", "SEC_"]) { _ in true } || text.hasWord(["URLCredential", "serverTrust"]) { $0.map { !String.isWord($0) } ?? true }
+    }
     /// Whether a file imports a module on iOS, without first asking if it exists or if this is another system.
-    static func requires(_ module: String, _ text: String) -> Bool {
+    /// conditions: the target's own, such as DEBUG. Without them, code behind such a condition doesn't count.
+    static func requires(_ module: String, _ text: String, conditions: Set<String>? = nil) -> Bool {
         // Such a file gets the import later, and doesn't have to name the module itself.
         if ["Darwin", "MachO", "UIKit"].contains(module), ToolSteps.showDarwin(text)?.contains("import \(module)") == true { return true }
         guard text.contains(module) else { return false }
         // One entry for each `#if` around the line: whether its current branch is sure to be used.
         var branches: [(isUsed: Bool, noneBefore: Bool)] = []
+        func isPlain(_ name: Substring) -> Bool { name.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" } }
         func certain(_ line: Substring) -> Bool {
             let condition = line.drop { !$0.isWhitespace }.prefix(while: { $0 != "/" }).filter { !$0.isWhitespace }
             return condition.split(separator: "||").contains { $0.split(separator: "&&").allSatisfy { term in
                 let isNegated = term.hasPrefix("!"), name = term.drop { $0 == "!" }
                 if name.hasPrefix("os("), name.hasSuffix(")") { return (name == "os(iOS)") != isNegated }
+                if let conditions, isPlain(name) { return conditions.contains(String(name)) != isNegated }
+                if name == "DEBUG" { return true }  // Either way: an import that a release build doesn't need does no harm.
                 return !isNegated && ["UIKit", "SwiftUI", "Foundation", "Network", "CryptoKit"].contains { name == "canImport(\($0))" }
             } }
         }
@@ -77,6 +86,7 @@ public struct ImportReport: Codable {
             guard !condition.contains("((") else { return false }
             return condition.split(separator: "||").allSatisfy { $0.split(separator: "&&").contains { term in
                 let isNegated = term.hasPrefix("!"), name = term.drop { $0 == "!" }
+                if let conditions, isPlain(name) { return conditions.contains(String(name)) == isNegated }
                 return name.hasPrefix("os(") && name.hasSuffix(")") && (name == "os(iOS)") == isNegated
             } }
         }

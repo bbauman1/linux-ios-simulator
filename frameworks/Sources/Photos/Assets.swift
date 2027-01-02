@@ -46,14 +46,16 @@ open class PHAsset: PHObject, @unchecked Sendable {
     super.init(a.id)
   }
   open var mediaType: PHAssetMediaType { asset.isVideo ? .video : .image }
-  open var mediaSubtypes: PHAssetMediaSubtype { [] }
-  open var playbackStyle: PHAssetPlaybackStyle { asset.isVideo ? .video : asset.type == .gif ? .imageAnimated : .image }
+  open var mediaSubtypes: PHAssetMediaSubtype { asset.film == nil ? [] : .photoLive }
+  open var playbackStyle: PHAssetPlaybackStyle { asset.film != nil ? .livePhoto : asset.isVideo ? .video : asset.type == .gif ? .imageAnimated : .image }
   open var pixelWidth: Int { Int(size.width) }
   open var pixelHeight: Int { Int(size.height) }
   open var creationDate: Date? { asset.date }
   open var modificationDate: Date? { asset.date }
   open var addedDate: Date? { asset.date }
-  open var location: CLLocation? { nil }
+  open var location: CLLocation? { asset.place }
+  /// Read from the picture each time it is asked for
+  open var extendedMetadata: PHAssetExtendedMetadata { PHAssetExtendedMetadata(asset) }
   open var duration: TimeInterval { asset.isVideo ? Movie.facts(asset).duration : 0 }
   open var isHidden: Bool { false }
   open var hasAdjustments: Bool { false }
@@ -99,7 +101,7 @@ open class PHAsset: PHObject, @unchecked Sendable {
 
 open class PHFetchOptions: NSObject, NSCopying, @unchecked Sendable {
   open var predicate: NSPredicate?, sortDescriptors: [NSSortDescriptor]?, fetchLimit = 0
-  open var includeHiddenAssets = false, includeAllBurstAssets = false, includeAssetSourceTypes: PHAssetSourceType = [], wantsIncrementalChangeDetails = true
+  open var includeHiddenAssets = false, includeAllBurstAssets = false, includeAssetSourceTypes: PHAssetSourceType = [], wantsIncrementalChangeDetails = true, prefetchAssetExtendedMetadata = false
   open func copy(with zone: NSZone? = nil) -> Any { let o = PHFetchOptions(); o.predicate = predicate; o.sortDescriptors = sortDescriptors; o.fetchLimit = fetchLimit; return o }
   static func apply<T: PHObject>(_ o: PHFetchOptions?, to list: [T]) -> [T] {
     guard let o else { return list }
@@ -152,7 +154,7 @@ public enum PHAssetCollectionSubtype: Int, Sendable {
   case albumRegular = 2, albumSyncedEvent, albumSyncedFaces, albumSyncedAlbum, albumImported
   case albumMyPhotoStream = 100, albumCloudShared
   case smartAlbumGeneric = 200, smartAlbumPanoramas, smartAlbumVideos, smartAlbumFavorites, smartAlbumTimelapses, smartAlbumAllHidden, smartAlbumRecentlyAdded, smartAlbumBursts, smartAlbumSlomoVideos, smartAlbumUserLibrary
-  case smartAlbumSelfPortraits, smartAlbumScreenshots, smartAlbumDepthEffect, smartAlbumLivePhotos, smartAlbumAnimated, smartAlbumLongExposures, smartAlbumUnableToUpload, smartAlbumRAW, smartAlbumCinematic, smartAlbumSpatial
+  case smartAlbumSelfPortraits, smartAlbumScreenshots, smartAlbumDepthEffect, smartAlbumLivePhotos, smartAlbumAnimated, smartAlbumLongExposures, smartAlbumUnableToUpload, smartAlbumRAW, smartAlbumCinematic, smartAlbumSpatial, smartAlbumScreenRecordings
   case any = 9_223_372_036_854_775_807
 }
 public enum PHCollectionListType: Int, Sendable { case momentList = 1, folder, smartFolder }
@@ -210,6 +212,8 @@ open class PHCollectionList: PHCollection, @unchecked Sendable {
   }
 }
 open class PHAssetCollection: PHCollection, @unchecked Sendable {
+  /// One without anything in it, for apps that need a placeholder
+  public convenience init() { self.init("", "", .album, .albumRegular) { _ in false } }
   public let assetCollectionType: PHAssetCollectionType, assetCollectionSubtype: PHAssetCollectionSubtype
   private let has: (PHAsset) -> Bool
   init(_ id: String, _ title: String, _ type: PHAssetCollectionType, _ subtype: PHAssetCollectionSubtype, _ has: @escaping (PHAsset) -> Bool) { assetCollectionType = type; assetCollectionSubtype = subtype; self.has = has; super.init(id, title) }
@@ -232,7 +236,7 @@ open class PHAssetCollection: PHCollection, @unchecked Sendable {
     PHAssetCollection("screenshots", "Screenshots", .smartAlbum, .smartAlbumScreenshots) { _ in false },
     PHAssetCollection("selfies", "Selfies", .smartAlbum, .smartAlbumSelfPortraits) { _ in false },
     PHAssetCollection("panoramas", "Panoramas", .smartAlbum, .smartAlbumPanoramas) { _ in false },
-    PHAssetCollection("live", "Live Photos", .smartAlbum, .smartAlbumLivePhotos) { _ in false },
+    PHAssetCollection("live", "Live Photos", .smartAlbum, .smartAlbumLivePhotos) { $0.asset.film != nil },
   ]
   static func albums(_ options: PHFetchOptions?) -> [PHAssetCollection] {
     guard PHPhotoLibrary.isReadable else { return [] }

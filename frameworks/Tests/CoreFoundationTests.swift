@@ -9,7 +9,7 @@ nonisolated(unsafe) private var fired = 0, released = 0, seen: [String] = [], to
 
 @main struct CoreFoundationTests {
   static func main() throws {
-    text(); collections(); values(); times(); runLoops(); streams(); notifications(); tokens(); smaller()
+    text(); collections(); values(); times(); runLoops(); streams(); signals(); notifications(); tokens(); ports(); smaller()
     finish("CoreFoundation")
   }
 
@@ -91,6 +91,10 @@ nonisolated(unsafe) private var fired = 0, released = 0, seen: [String] = [], to
   }
 
   static func values() {
+  let lent = (0..<20).map { Unmanaged.passUnretained(URL(fileURLWithPath: "/tmp/bank \($0).sf2") as CFURL) }, name = Unmanaged.passUnretained("a name that is long enough" as CFString)
+  let busy = (0..<2000).map { NSString(string: "other object \($0)") }
+  check(lent.enumerated().allSatisfy { ($1.takeUnretainedValue() as URL).path == "/tmp/bank \($0).sf2" } && name.takeUnretainedValue() as String == "a name that is long enough" && busy.count == 2000, "objects from a cast, lent to C")
+
     var n: Int32 = 1234; let number = CFNumberCreate(nil, .sInt32Type, &n)!
     var back = 0.0; same(CFNumberGetValue(number, .doubleType, &back), true, "number"); same(back, 1234, "number as double")
     same(CFNumberIsFloatType(1.5 as NSNumber), true, "is a float"); same(CFNumberCompare(1 as NSNumber, 2 as NSNumber, nil), .compareLessThan, "compare numbers")
@@ -201,6 +205,28 @@ nonisolated(unsafe) private var fired = 0, released = 0, seen: [String] = [], to
     CFRunLoopRunInMode(CFRunLoopMode.defaultMode, 5, false); same(seen, ["accept"], "connection"); CFSocketInvalidate(server); same(CFSocketIsValid(server), false, "socket closed"); close(client)
   }
 
+  /// Two programs with one home folder, as an app and its widgets: here the other one is a socket in the folder.
+  static func signals() {
+    let home = NSTemporaryDirectory() + "signals-\(getpid())", folder = home + "/.simbuild-signals"
+    try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true); defer { try? FileManager.default.removeItem(atPath: home) }
+    FileManager.default.createFile(atPath: home + "/.simbuild-container", contents: nil)
+    let old = getenv("CFFIXED_USER_HOME").map { String(cString: $0) }; setenv("CFFIXED_USER_HOME", home, 1); defer { if let old { setenv("CFFIXED_USER_HOME", old, 1) } else { unsetenv("CFFIXED_USER_HOME") } }
+    func with<R>(_ name: String, _ body: (UnsafePointer<sockaddr>, socklen_t) -> R) -> R {
+      var it = sockaddr_un(); it.sun_family = sa_family_t(AF_UNIX); withUnsafeMutableBytes(of: &it.sun_path) { $0.copyBytes(from: "\(folder)/\(name)".utf8.prefix($0.count - 1)) }
+      return withUnsafePointer(to: it) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { body($0, socklen_t(MemoryLayout<sockaddr_un>.size)) } }
+    }
+    let other = socket(AF_UNIX, Int32(SOCK_DGRAM.rawValue | SOCK_NONBLOCK.rawValue), 0); defer { close(other) }
+    same(with("other") { bind(other, $0, $1) }, 0, "the other program listens")
+    seen = []; let me = UnsafeRawPointer(bitPattern: 2), center = CFNotificationCenterGetDarwinNotifyCenter()!
+    CFNotificationCenterAddObserver(center, me, { _, _, name, _, _ in seen.append("\(name!.rawValue)") }, "com.example.from" as NSString, nil, .deliverImmediately)
+    let word = Array("com.example.from".utf8); same(with("\(getpid())") { sendto(other, word, word.count, 0, $0, $1) }, word.count, "sent to this program")
+    for _ in 0..<50 where seen.isEmpty { CFRunLoopRunInMode(CFRunLoopMode.defaultMode, 0.02, false) }
+    same(seen, ["com.example.from"], "heard from the other program")
+    CFNotificationCenterPostNotification(center, .init("com.example.to" as NSString), nil, nil, true)
+    var bytes = [UInt8](repeating: 0, count: 100); let count = recv(other, &bytes, 100, 0)
+    same(String(decoding: bytes.prefix(max(0, count)), as: UTF8.self), "com.example.to", "told the other program"); CFNotificationCenterRemoveEveryObserver(center, me)
+  }
+
   static func notifications() {
     seen = []
     let me = UnsafeRawPointer(bitPattern: 1), center = CFNotificationCenterGetDarwinNotifyCenter()!
@@ -222,6 +248,25 @@ nonisolated(unsafe) private var fired = 0, released = 0, seen: [String] = [], to
     same(all("One. Two! Three", kCFStringTokenizerUnitSentence), ["One. ", "Two! ", "Three"], "sentences"); same(all("a\nb\n\nc", kCFStringTokenizerUnitParagraph), ["a\n", "b\n", "\n", "c"], "paragraphs")
     let t = CFStringTokenizerCreate(nil, "Привет мир" as NSString, CFRangeMake(0, 10), kCFStringTokenizerUnitWord, nil)
     same(CFStringTokenizerGoToTokenAtIndex(t, 8), .normal, "token at"); same(CFStringTokenizerCopyCurrentTokenAttribute(t, kCFStringTokenizerAttributeLatinTranscription) as? String, "mir", "Latin")
+  }
+
+  /// A port answers what is sent to its name, also while the sender waits on its own thread.
+  static func ports() {
+    final class Box: @unchecked Sendable { var got: [Int32] = [] }
+    let box = Box(), answer: CFMessagePortCallBack = { _, id, data, _ in box.got.append(id); return data.map { Unmanaged.passRetained($0) } }
+    same(CFMessagePortCreateRemote(nil, "nobody" as NSString) == nil, true, "a port that nobody made")
+    let local = CFMessagePortCreateLocal(nil, "echo" as NSString, answer, nil, nil)!
+    CFRunLoopAddSource(CFRunLoopGetCurrent(), CFMessagePortCreateRunLoopSource(nil, local, 0), .commonModes)
+    let remote = CFMessagePortCreateRemote(nil, "echo" as NSString)!, data = NSData(bytes: [7, 8] as [UInt8], length: 2)
+    var back: Unmanaged<CFData>?
+    same(CFMessagePortSendRequest(remote, 1, data, 1, 1, CFRunLoopMode.defaultMode.rawValue, &back), kCFMessagePortSuccess, "sent from the same thread")
+    same((back?.takeRetainedValue()).map { CFDataGetLength($0) }, 2, "its answer")
+    final class Done: @unchecked Sendable { var status: Int32 = 99 }
+    let done = Done(); nonisolated(unsafe) let other = remote
+    Thread.detachNewThread { done.status = CFMessagePortSendRequest(other, 2, nil, 1, 5, CFRunLoopMode.defaultMode.rawValue, nil) }
+    let end = Date() + 5; while done.status == 99, Date() < end { CFRunLoopRunInMode(.defaultMode, 0.05, false) }
+    same(done.status, kCFMessagePortSuccess, "sent from another thread"); same(box.got, [1, 2], "messages")
+    CFMessagePortInvalidate(local); same(CFMessagePortSendRequest(remote, 3, nil, 1, 1, nil, nil), kCFMessagePortIsInvalid, "sent to a port that is gone")
   }
 
   static func smaller() {

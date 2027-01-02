@@ -5,7 +5,8 @@
 NS_ASSUME_NONNULL_BEGIN
 @class NSUserActivity, UIApplicationShortcutItem, UITraitCollection, UIWindowScene, UIWindowSceneGeometry, UIWindowSceneWindowingControlStyle, UIStoryboard, UIWindow, UIScreen, UIScene, UISceneConfiguration;
 typedef NSString *UISceneSessionRole NS_TYPED_ENUM;
-UIKIT_EXTERN UISceneSessionRole const UIWindowSceneSessionRoleApplication;
+/// There is never a second screen, so no scene has the other roles.
+UIKIT_EXTERN UISceneSessionRole const UIWindowSceneSessionRoleApplication, UIWindowSceneSessionRoleExternalDisplayNonInteractive, UIWindowSceneSessionRoleExternalDisplay;
 typedef NS_ENUM(NSInteger, UISceneActivationState) {
   UISceneActivationStateUnattached = -1, UISceneActivationStateForegroundActive,
   UISceneActivationStateForegroundInactive, UISceneActivationStateBackground,
@@ -102,6 +103,8 @@ typedef NS_ENUM(NSInteger, UISceneErrorCode) { UISceneErrorCodeMultipleScenesNot
 @end
 @interface UIWindowSceneGeometry : NSObject <NSCopying>
 @property(nonatomic, readonly) UIInterfaceOrientation interfaceOrientation;
+/// Always NO: nobody drags a window's corner here.
+@property(nonatomic, readonly, getter=isInteractivelyResizing) BOOL interactivelyResizing;
 @end
 /// How the buttons that close and move a window look. There are none here, so it is only kept.
 @interface UIWindowSceneWindowingControlStyle : NSObject

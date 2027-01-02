@@ -8,8 +8,13 @@
 #include <Availability.h>
 #include <strings.h>  // Apple's <string.h> brings bzero
 #include <fcntl.h>
+// Linux has no command for these. F_GETOWN changes nothing and answers 0, as they do; the database Realm takes any other answer for a failed write.
+// What was written survives an app that crashes without them too.
 #ifndef F_FULLFSYNC
-#define F_FULLFSYNC 51  // fcntl refuses it, and callers fall back to fsync
+#define F_FULLFSYNC F_GETOWN
+#endif
+#ifndef F_BARRIERFSYNC
+#define F_BARRIERFSYNC F_GETOWN
 #endif
 #include <spawn.h>  // has a field named __used
 #include <sys/stat.h>  // has fields named __unused on some systems, so it goes first
@@ -18,6 +23,9 @@
 #endif
 #ifndef __deprecated_msg
 #define __deprecated_msg(msg) __attribute__((__deprecated__(msg)))
+#endif
+#ifndef __deprecated_enum_msg
+#define __deprecated_enum_msg(msg) __attribute__((__deprecated__(msg)))
 #endif
 #ifndef DEPRECATED_ATTRIBUTE
 #define DEPRECATED_ATTRIBUTE __attribute__((__deprecated__))
@@ -39,11 +47,26 @@
 #import <Foundation/Foundation.h>
 #import <CoreFoundation/CoreFoundation.h>
 #include <Security/Security.h>
+#import <CFNetwork/CFNetwork.h>  // Apple's Foundation brings it along on iOS.
 #include <os/lock.h>
+@interface NSRunLoop (SIMCoreFoundation)
+- (nonnull CFRunLoopRef)getCFRunLoop;
+@end
+#ifdef __cplusplus
+extern "C" {
+#endif
+extern NSString *_Nonnull const NSStreamNetworkServiceTypeVoIP, *_Nonnull const NSStreamNetworkServiceTypeVideo, *_Nonnull const NSStreamNetworkServiceTypeBackground, *_Nonnull const NSStreamNetworkServiceTypeVoice,
+    *_Nonnull const NSStreamNetworkServiceTypeCallSignaling;
+#ifdef __cplusplus
+}
+#endif
 // Apple's runtime finds methods by name alone. libobjc2 also compares the type encoding, so a method
 // added at run time with a loosely written encoding ("v:@") would never be called. These use the
 // encoding of the method the class already has or inherits.
 #include <objc/runtime.h>
+#if __has_include(<CoreGraphics/SIMSelectorKeys.h>)
+#include <CoreGraphics/SIMSelectorKeys.h>
+#endif
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -64,6 +87,35 @@ _Null_unspecified id SIMObjectDispose(_Null_unspecified id object);
 enum { kNilOptions = 0 };
 static const int32_t noErr __attribute__((unused)) = 0;  // not an enum: Swift would make it an Int
 #define NSMachErrorDomain NSMACHErrorDomain
+#ifndef __swift__  // Swift has its own
+#if !__has_include(<Foundation/AppleNames.h>)  // which has it, too
+static const double NSFoundationVersionNumber __attribute__((unused)) = 3208.0;  // iOS 18's
+#endif
+#endif
+#define NSFoundationVersionNumber_iOS_2_0 678.24
+#define NSFoundationVersionNumber_iOS_2_1 678.26
+#define NSFoundationVersionNumber_iOS_2_2 678.29
+#define NSFoundationVersionNumber_iOS_3_0 678.47
+#define NSFoundationVersionNumber_iOS_3_1 678.51
+#define NSFoundationVersionNumber_iOS_3_2 678.60
+#define NSFoundationVersionNumber_iOS_4_0 751.32
+#define NSFoundationVersionNumber_iOS_4_1 751.37
+#define NSFoundationVersionNumber_iOS_4_2 751.37
+#define NSFoundationVersionNumber_iOS_4_3 751.49
+#define NSFoundationVersionNumber_iOS_5_0 881.00
+#define NSFoundationVersionNumber_iOS_5_1 890.10
+#define NSFoundationVersionNumber_iOS_6_0 992.00
+#define NSFoundationVersionNumber_iOS_6_1 993.00
+#define NSFoundationVersionNumber_iOS_7_0 1047.20
+#define NSFoundationVersionNumber_iOS_7_1 1047.25
+#define NSFoundationVersionNumber_iOS_8_0 1140.11
+#define NSFoundationVersionNumber_iOS_8_1 1141.1
+#define NSFoundationVersionNumber_iOS_8_2 1142.14
+#define NSFoundationVersionNumber_iOS_8_3 1144.17
+#define NSFoundationVersionNumber_iOS_8_4 1144.17
+#define NSFoundationVersionNumber_iOS_8_x_Max 1199
+#define NSFoundationVersionNumber_iOS_9_0 1240.1
+#define NSFoundationVersionNumber_iOS_9_x_Max 1299
 @interface NSData (SIMFoundation)
 - (nullable instancetype)initWithBase64Encoding:(nonnull NSString *)string;
 - (nonnull NSString *)base64Encoding;
@@ -147,6 +199,7 @@ FOUNDATION_EXPORT NSString *_Nonnull const NSMetadataQueryAccessibleUbiquitousEx
 // BSD's socket addresses begin with their own length, which Linux's lack. What is written there goes into bytes that Linux ignores.
 #define sin_len sin_zero[0]
 #define sin6_len sin6_flowinfo
+#define sun_len sun_path[107]  // the last place of the longest path
 /// `address->sa_len` becomes `address->sa_family[lengths]`, which C reads as `lengths[address->sa_family]`.
 static const unsigned char sim_sa_lengths[256] __attribute__((unused)) = {[AF_UNIX] = 110, [AF_INET] = 16, [AF_INET6] = 28, [AF_PACKET] = 20};
 #define sa_len sa_family[sim_sa_lengths]
@@ -156,6 +209,9 @@ static const unsigned char sim_sa_lengths[256] __attribute__((unused)) = {[AF_UN
 #define st_ctimespec st_ctim
 #define SO_NOSIGPIPE 0x1022  // setsockopt refuses it, and needn't know: SIGPIPE is ignored in every app
 #include <math.h>
+#ifndef HUGE
+#define HUGE MAXFLOAT
+#endif
 #ifndef MAXFLOAT
 #define MAXFLOAT 3.402823466e+38F
 #endif
@@ -178,6 +234,15 @@ static inline int pthread_main_np(void) { return syscall(SYS_gettid) == getpid()
 #else
 #include <SimDarwin/Darwin.h>
 #endif
+/// Apple's names the current thread, and Linux's takes a thread as well.
+extern int prctl(int option, ...);
+#if defined(SIM_NAMES_THREADS)  // SIMAppleCxx.h has it already
+#elif defined(__cplusplus)
+#define SIM_NAMES_THREADS
+static inline int pthread_setname_np(const char *name) { return prctl(15 /* PR_SET_NAME */, name); }
+#else
+static inline __attribute__((overloadable)) int pthread_setname_np(const char *name) { return prctl(15 /* PR_SET_NAME */, name); }
+#endif
 // Apple's compiler knows __nonnull as an older spelling of _Nonnull. In glibc it is a macro with another meaning, so all of its headers that use it come first.
 #include <aio.h>
 #include <dirent.h>
@@ -185,6 +250,7 @@ static inline int pthread_main_np(void) { return syscall(SYS_gettid) == getpid()
 #include <execinfo.h>
 #include <fcntl.h>
 #include <ftw.h>
+#include <getopt.h>
 #include <mqueue.h>
 #include <pwd.h>
 #include <semaphore.h>
@@ -203,6 +269,7 @@ static inline int pthread_main_np(void) { return syscall(SYS_gettid) == getpid()
 #include <wchar.h>
 #undef __nonnull
 #define __nonnull _Nonnull
+#define SIM_APPLE_NONNULL 1  // for tgmath.h, which brings glibc's back
 #endif
 #ifdef __cplusplus
 // Apple's C++ library brings these along with others; Linux's doesn't.

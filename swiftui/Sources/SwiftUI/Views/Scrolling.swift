@@ -124,11 +124,13 @@ final class ScrollNode<Content: View>: EvaluatingNode {
             host.scrollBars.flash(host.itemID(id, 0))
         }
         memory.isBelowOther = view.isBelowOther
-        return [ScrollItem(content, id: host.itemID(id, 0), env: env, behavior: view.behavior, targets: view.targets, margins: view.margins, axes: view.axes, offset: { [unowned self] in shownOffset }, setOffset: { [unowned self] in move(to: $0) }, stretch: { [unowned self] in stretch }, setStretch: { [unowned self] in
-            guard stretch != $0 else { return }
+        // A custom transition still draws what has left the page, where it was last.
+        var last = shownOffset
+        return [ScrollItem(content, id: host.itemID(id, 0), env: env, behavior: view.behavior, targets: view.targets, margins: view.margins, axes: view.axes, offset: { [weak self] in if let self { last = self.shownOffset }; return last }, setOffset: { [weak self] in self?.move(to: $0) }, stretch: { [weak self] in self?.stretch ?? .zero }, setStretch: { [weak self] in
+            guard let self, stretch != $0 else { return }
             stretch = $0
             host.layoutAgain()
-        }, paging: paging, page: page.map { ($0, { view.page?.wrappedValue = $0 }) }, refresh: env.refresh == nil || view.axes != .vertical || view.page != nil ? nil : { [unowned self] in refresh() }, pull: pull, room: refreshing == nil ? 0 : RefreshPull.room, container: container, memory: memory)]
+        }, paging: paging, page: page.map { ($0, { view.page?.wrappedValue = $0 }) }, refresh: env.refresh == nil || view.axes != .vertical || view.page != nil ? nil : { [weak self] in self?.refresh() ?? false }, pull: pull, room: refreshing == nil ? 0 : RefreshPull.room, container: container, memory: memory)]
     }
 }
 final class ScrollItem: UnaryItem {
@@ -207,17 +209,24 @@ final class ScrollItem: UnaryItem {
         targets?.frames = []
         let environment = env, origin = context.origin + rect.origin, behavior = behavior, targets = targets, paging = paging, page = page, margins = margins, pageSize = rect.size, isRTL = isRightToLeft
         interaction.scrollAxes = axes
+        interaction.pixel = 1 / env.displayScale
         (interaction.scrollPosition, interaction.scrollLimit, interaction.isRightToLeft, interaction.onStretch) = (position, limit, isRightToLeft, setStretch)
         // Content that fits doesn't move at all, if the app wants that.
         let isStill = !env.isScrollEnabled || (!axes.contains(.vertical) || env.verticalScrollBounceBehavior == .basedOnSize && limit.y == 0) && (!axes.contains(.horizontal) || env.horizontalScrollBounceBehavior == .basedOnSize && limit.x == 0)
         let placement = env.scrollPlacement, observer = env.scrollObserver, memory = memory
         interaction.settlesOnTargets = behavior != nil
+        interaction.locksAxis = axes == [.horizontal, .vertical] && env.locksScrollAxis
         memory.observer = observer
         if observer != nil { interaction.onScrollPhase = { memory.enter($0) } }
         if !isStill { interaction.onRefresh = refresh }
         // The room for the spinner opens without resistance.
         if refresh != nil, room == 0 { interaction.freePull = RefreshPull.room }
-        interaction.dismissesKeyboard = env.scrollDismissesKeyboard != .never
+        interaction.keyboardGoes = switch env.scrollDismissesKeyboard {
+        case .never: .never
+        case .immediately: .atOnce
+        case .interactively: .whenReached
+        default: targets == nil ? .atOnce : .whenReached  // measured in a plain scroll view only; a list follows Apple's documentation
+        }
         interaction.onScroll = { delta, isEnd in
             var x = position.x - (isRTL ? -delta.width : delta.width), y = position.y - delta.height
             // Where the finger went down decides how far one flick can go.
@@ -264,9 +273,11 @@ final class ScrollItem: UnaryItem {
         node.accessibility = AccessibilityProperties(element: .containChildren, role: "scrollView")
         let start = CGPoint(x: isRightToLeft && axes.contains(.horizontal) ? rect.maxX - content.width + position.x : rect.minX - position.x, y: rect.minY - position.y + collapsed) + CGPoint(x: stretch.width, y: stretch.height) + aligned(content, in: rect.size)
         var inner = context.moved(by: area.origin)
-        inner.viewport = ScrollViewport(visible: CGRect(x: origin.x, y: origin.y + collapsed, width: rect.width, height: rect.height - collapsed), position: position, limit: limit, axes: axes, isRightToLeft: isRightToLeft, move: observer == nil ? setOffset : { memory.animates(from: position, to: $0); setOffset($0) })
-        let corner = CGPoint(x: context.origin.x + rect.minX, y: context.origin.y + rect.minY + collapsed)
-        let seen = CGSize(width: rect.width, height: rect.height - collapsed)
+        inner.row = nil
+        inner.viewport = ScrollViewport(visible: CGRect(x: origin.x, y: origin.y, width: rect.width, height: rect.height), titleRoom: isUnderTitle ? title!.stops.last! - collapsed : 0, position: position, limit: limit, axes: axes, isRightToLeft: isRightToLeft, move: observer == nil ? setOffset : { memory.animates(from: position, to: $0); setOffset($0) })
+        let own = env.scrollMargins
+        let corner = CGPoint(x: context.origin.x + rect.minX + own.leading, y: context.origin.y + rect.minY + own.top)
+        let seen = CGSize(width: max(rect.width - own.leading - own.trailing, 0), height: max(rect.height - own.top - own.bottom, 0))
         (inner.spaces[ScrollSpace.any], inner.spaceSizes[ScrollSpace.any]) = (corner, seen)
         if axes.contains(.horizontal) { (inner.spaces[ScrollSpace.horizontal], inner.spaceSizes[ScrollSpace.horizontal]) = (corner, seen) }
         if axes.contains(.vertical) {
@@ -281,6 +292,11 @@ final class ScrollItem: UnaryItem {
         let top = axes.contains(.vertical) && !hidden.contains(.top) ? context.fadeTop ?? (isSoftUnderTitle ? title!.contentTop : nil) : nil, bottom = axes.contains(.vertical) && !hidden.contains(.bottom) ? context.fadeBottom : nil
         (inner.fadeTop, inner.fadeBottom, inner.fadePush, inner.fadeSafeTop) = (nil, nil, (0, 0), 0)
         node.children = base.render(in: CGRect(origin: start - area.origin, size: content), childProposal(p), inner)
+        // Without a bar, what has scrolled under the status bar is blurred and mixed with a very wide blur of itself. Measured on iOS 27.2 with
+        // the pages `scroll-to-bottom` and `sections-end` of test app 29.
+        if top == nil, bottom == nil, env.usesGlass, axes.contains(.vertical), !isUnderTitle, !hidden.contains(.top), rect.minY - area.minY > 20, context.origin.y + area.minY < 0.5, start.y < rect.minY - 0.5 {
+            node.children = EdgeFade.apply(node.children, in: area, top: EdgeFade.Reach(length: rect.minY - area.minY, isMix: true), bottom: nil, id: id)
+        }
         if top != nil || bottom != nil {
             let soft = env.softEdgeEffects.union(isUnderTabs ? .top : []), safeTop = context.host.safeAreaInsets.top, ends = (top: top.map { $0 - inner.origin.y }, bottom: bottom.map { $0 - inner.origin.y })
             // On an iPad a page shows sharp beside the row of tabs, and fades only behind the status bar.
@@ -295,7 +311,7 @@ final class ScrollItem: UnaryItem {
                 node.children += EdgeFade.veils(in: area, top: veiledTop, bottom: veiledBottom, paint: Material.scrollEdge(in: env, isGrouped: env.isGroupedPage), id: id)
             }
         }
-        report(position - CGPoint(x: stretch.width, y: stretch.height), content, rect, area, inner.viewport!, context.host)
+        report(position - CGPoint(x: stretch.width, y: stretch.height + collapsed), content, rect, area, inner.viewport!, context.host)
         let shown = context.host.scrollBars.opacity(of: id)
         if shown > 0, memory.showsBars {
             let margins = env.scrollBarMargins, left = isRightToLeft ? margins.trailing : margins.leading
@@ -361,11 +377,15 @@ extension ScrollItem {
     }
     private func report(_ position: CGPoint, _ content: CGSize, _ rect: CGRect, _ area: CGRect, _ viewport: ScrollViewport, _ host: ViewHost) {
         if let observer = env.scrollObserver {
-            let insets = EdgeInsets(top: rect.minY - area.minY, leading: rect.minX - area.minX, bottom: area.maxY - rect.maxY, trailing: area.maxX - rect.maxX)
-            let new = ScrollGeometry(contentOffset: CGPoint(x: position.x - insets.leading, y: position.y - insets.top), contentSize: content, contentInsets: insets, containerSize: area.size)
+            // Measured with the page `scroll-geometry` of test-apps/29-used-swiftui: the margins count as insets, not as content.
+            let own = env.scrollMargins
+            let insets = EdgeInsets(top: rect.minY - area.minY + own.top, leading: rect.minX - area.minX + own.leading, bottom: area.maxY - rect.maxY + own.bottom, trailing: area.maxX - rect.maxX + own.trailing)
+            let content = CGSize(width: content.width - own.leading - own.trailing, height: content.height - own.top - own.bottom)
+            let new = ScrollGeometry(contentOffset: CGPoint(x: position.x - insets.leading, y: position.y - insets.top), contentSize: content, contentInsets: insets, containerSize: CGSize(width: max(area.width - insets.width, 0), height: max(area.height - insets.height, 0)))
             if new != memory.geometry {
+                let isFirst = memory.geometry == nil
                 memory.geometry = new
-                host.scheduleAfterLayout { observer.report(new) }
+                host.scheduleAfterLayout { observer.report(new); if isFirst { observer.report(.idle, .idle, new) } }
             }
         }
         if let observer = env.scrollObserver, observer.wantsTargets {
@@ -438,7 +458,7 @@ extension EnvironmentValues { var scrollBarMargins: EdgeInsets { get { self[Scro
 
 // MARK: - List
 
-struct ListTraits { /* The value of the row's link, which a list can select too. */ var link: AnyHashable?; var insets: EdgeInsets?; var insetEdges: [Edge: CGFloat] = [:]; var indexLabel: Text?; var sectionMargins: [Edge: CGFloat] = [:]; var background: AnyView?; var hidesSeparator = false, separatorTint: Color?; /** The lines around a whole section. */ var hidesSectionTop = false, hidesSectionBottom = false, sectionTint: Color?, hidesTopSeparator = false, topTint: Color?, sectionTopTint: Color?, isNotSelectable = false, isOpen = false; var badge: RowBadgeLabel?, showsBadge = false; /** How far the row is moved in, inside open groups. */ var indent: CGFloat = 0 }
+struct ListTraits { /* The value of the row's link, which a list can select too. */ var link: AnyHashable?; var insets: EdgeInsets?; var insetEdges: [Edge: CGFloat] = [:]; var indexLabel: Text?; var sectionMargins: [Edge: CGFloat] = [:]; var sectionSpacing: CGFloat?; var background: AnyView?; var hidesSeparator = false, separatorTint: Color?; /** The lines around a whole section. */ var hidesSectionTop = false, hidesSectionBottom = false, sectionTint: Color?, hidesTopSeparator = false, topTint: Color?, sectionTopTint: Color?, isNotSelectable = false, isOpen = false, /* A large header. */ isProminent = false; var badge: RowBadgeLabel?, showsBadge = false; /** How far the row is moved in, inside open groups. */ var indent: CGFloat = 0 }
 public enum _ListStyleKind: Sendable { case automatic, plain, grouped, insetGrouped, sidebar }
 private struct ListStyleKey: EnvironmentKey { static var defaultValue: _ListStyleKind { .automatic } }
 private struct ListRowSpacingKey: EnvironmentKey { static var defaultValue: CGFloat? { nil } }
@@ -460,7 +480,7 @@ extension View {
         if edges.contains(.bottom) { $0.list.hidesSeparator = visibility == .hidden }
         if edges.contains(.top) { $0.list.hidesTopSeparator = visibility == .hidden }
     } }
-    /// The color of the line below the row, and for the first row of a plain list also of the one above.
+    /// The color of the lines below and above the row.
     nonisolated public func listRowSeparatorTint(_ color: Color?, edges: VerticalEdge.Set = .all) -> some View { trait { if edges.contains(.bottom) { $0.list.separatorTint = color }; if edges.contains(.top) { $0.list.topTint = color } } }
     nonisolated public func listSectionSeparator(_ visibility: Visibility, edges: VerticalEdge.Set = .all) -> some View { trait {
         if edges.contains(.top) { $0.list.hidesSectionTop = visibility == .hidden }
@@ -489,14 +509,15 @@ struct ListSectionLabel<Content: View>: View {
             content.font(.body.weight(isHeader ? .medium : .regular)).containerForeground(Color.secondary)
         } else if column == .sidebar, !usesGlass, style == .automatic || style == .sidebar {
             content.font(.body.weight(isHeader ? .medium : .regular)).containerForeground(Color.secondary)
+        } else if isHeader, prominence == .increased {
+            content.font(.title3.weight(.semibold)).containerForeground(Color.primary).trait { $0.list.isProminent = true }
         } else if usesGlass, isHeader {
             content.font(.headline).containerForeground(Color.secondary)
         } else if style == .plain {
-            // On an iPad a plain footer looks like a row.
-            if isWide, !isHeader { content.font(.body).containerForeground(Color.primary) } else { content.font(.subheadline.weight(.semibold)).containerForeground(Color.secondary) }
+            // A plain footer looks like a row.
+            if !isHeader { content.font(.body).containerForeground(Color.primary) } else { content.font(.subheadline.weight(.semibold)).containerForeground(Color.secondary) }
         } else {
-            if isHeader, prominence == .increased { content.font(.title3.weight(.semibold)).containerForeground(Color.primary) }
-            else { content.font(isHeader ? .footnote : .footnote.leading(.tight)).containerForeground(Color.secondary).textCase(isHeader ? .uppercase : nil) }
+            content.font(isHeader ? .footnote : .footnote.leading(.tight)).containerForeground(Color.secondary).textCase(isHeader ? .uppercase : nil)
         }
     }
 }
@@ -509,6 +530,10 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     @State private var starts = ScrollPlaces()
     @State private var stuck = StuckHeaders()
     @State private var isBelowOther = false
+    /// How far a list on iOS 18 is narrower than a screen: 1 when its rows are at most 320 points wide, 2 when it is itself.
+    @State private var narrow = 0
+    /// An empty list is white, as measured with the page `unavailable` of test-apps/29-used-swiftui.
+    @State private var hasNoRows = false
     /// What the app animates with, while the rows move in their own way.
     @State private var outer = OuterAnimation()
     @Environment(\.listStyle) private var style
@@ -532,7 +557,9 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     @Environment(\.isLoneColumn) private var isLoneColumn
     private var isOnPanel: Bool { isInInspector || isLoneColumn && usesGlass || isWide && sheetFloat == 1 }
     private struct Group: Identifiable { let id: Int; var headers: [ChildView] = [], rows: [ChildView] = [], footers: [ChildView] = []
-        var indexLabel: Text? { (rows.first ?? headers.first ?? footers.first)?.traits.list.indexLabel }
+        private var traits: ListTraits? { (rows.first ?? headers.first ?? footers.first)?.traits.list }
+        var indexLabel: Text? { traits?.indexLabel }
+        var spacing: CGFloat? { traits?.sectionSpacing }
     }
     private static func groups(_ children: [ChildView]) -> [Group] {
         var result: [Group] = []
@@ -551,7 +578,17 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     private func gap(above group: Group, in groups: [Group], top: CGFloat) -> CGFloat {
         let hasHeader = !group.headers.isEmpty, margin: CGFloat = 17 + 2 / 3
         guard let index = groups.firstIndex(where: { $0.id == group.id }), index > 0 else { return top > 0 && !hasHeader ? 15 : 0 }
-        if let spacing { return hasHeader ? max(spacing - 17, 0) : spacing }
+        let above = groups[index - 1].spacing ?? spacing, below = group.spacing ?? spacing
+        if above != nil || below != nil {
+            // Measured with the page `sections` of test-apps/29-used-swiftui: each section has half of its spacing on each side. A footer
+            // leaves all of it to the section below. On iOS 18.0 a section without a spacing of its own has none to add.
+            let spacing = switch (above, below) {
+            case (_, let below?) where !groups[index - 1].footers.isEmpty: below
+            case (let above?, let below?): (above + below) / 2
+            default: usesGlass ? (above ?? 2 * margin) / 2 + (below ?? 2 * margin) / 2 : above ?? below ?? 0
+            }
+            return hasHeader ? max(spacing - 17, 0) : spacing
+        }
         return (hasHeader ? 0 : margin) + (groups[index - 1].footers.isEmpty ? margin : 0)
     }
     public var body: some View {
@@ -559,22 +596,23 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
         // In the first column of a split view on an iPad, rows have no card, and the chosen one is on a box. The second column's rows have lines too.
         let isSidebar = columnKind == .sidebar && (style == .automatic || style == .sidebar), isMiddle = columnKind == .content && style == .automatic
         let isPlain = style == .plain || isMiddle, isInset = !isPlain && style != .grouped && !isSidebar
-        let edge: CGFloat = usesGlass && isSidebar ? 16 : usesGlass || !isWide ? 20 : isSidebar ? 8 : 16, look = RowLook(margin: edge, isBare: isSidebar || isMiddle, isMiddle: isMiddle, floats: columnFloats)
+        let edge: CGFloat = usesGlass && isSidebar ? 16 : usesGlass || !isWide ? (isInset && narrow > 0 ? 16 : 20) : isSidebar ? 8 : 16, look = RowLook(margin: edge, isBare: isSidebar || isMiddle, isMiddle: isMiddle, floats: columnFloats)
         // On iOS 18.0 a list that is below another view starts as it does without a bar.
         let isAway = isBelowOther && !usesGlass
-        let top: CGFloat = isPlain || hasSmallTitles || !isAway && title?.isLarge.get() == true && !(usesGlass && title?.isSearching.get() == true) ? 0 : 20
+        let top: CGFloat = isPlain || hasSmallTitles || title?.hasNoListMargin.get() == true || !isAway && title?.isLarge.get() == true && !(usesGlass && title?.isSearching.get() == true) ? 0 : 20
         let hasBar = !isAway && (title.map { !$0.hasNoBar.get() } ?? (isWide && !usesGlass)), hasCards = isInset && (rowSpacing ?? 0) > 0, radius: CGFloat = usesGlass ? 26 : 10
         // Above and below, the app's margins come on top of the list's own. At the sides they take their place (from memory).
         let around = EdgeInsets(top: margins.top, leading: isPlain ? margins.leading : 0, bottom: margins.bottom, trailing: isPlain ? margins.trailing : 0)
         ScrollContainer(margins: around, isBelowOther: usesGlass || isPlain ? nil : $isBelowOther, axes: .vertical, content: ChildrenReader(content.environment(\.scrollMargins, EdgeInsets()).environment(\.sidebarChosen, isSidebar && !(usesGlass && isFirstOfThree) ? selection?.chosen : nil).environment(\.isInList, true).environment(\.appearsWhenDrawn, true)) { children in
-            let groups = Self.groups(children), side: CGFloat = usesGlass && isRegular ? 20 : usesGlass || isWide ? 16 : 20
+            let groups = Self.groups(children), side: CGFloat = usesGlass && isRegular ? 20 : usesGlass || isWide || narrow > 1 ? 16 : 20
             // On iOS 27.2 a footer at the end has no margin below it.
             let endsLow = usesGlass && groups.last?.footers.isEmpty == false
             let extents = SectionExtent.chain(groups.map { ($0.id, !$0.headers.isEmpty) }, stuck)
             VStack(alignment: .leading, spacing: 0) {
                 // A list without rows is as wide as any other, so that it can be found and pulled down.
-                if groups.isEmpty { Color.clear.frame(height: 0) }
+                if groups.isEmpty { Color.clear.frame(height: 0).onMount { hasNoRows = true } onRemoval: { hasNoRows = false } }
                 ForEach(groups) { group in
+                    let places = Dictionary(group.rows.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
                     let extent = extents[group.id] ?? SectionExtent(), isFirst = group.id == groups.first?.id
                     let margins = (group.rows.first ?? group.headers.first ?? group.footers.first)?.traits.list.sectionMargins ?? [:], own = isInset ? side : 0
                     // A section without margins at its sides looks like one of a plain list.
@@ -595,15 +633,15 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
                     if isSidebar {
                         ForEach(group.headers) { $0.frame(maxWidth: .infinity, alignment: .leading).padding(EdgeInsets(top: isFirst ? 11.75 : usesGlass ? 21.75 : 22.25, leading: edge, bottom: 11.75, trailing: edge)) }
                     } else if isPlain { ForEach(group.headers) { PlainHeader(header: $0, extent: extent) }.zIndex(extent.level) } else {
-                        ForEach(group.headers) { $0.padding(usesGlass ? EdgeInsets(top: 10, leading: 20, bottom: 10, trailing: 20).reachingEdges(reachesEdges) : EdgeInsets(top: 17, leading: edge, bottom: 6, trailing: edge)).padding(sides) }
+                        ForEach(group.headers) { $0.padding(usesGlass ? EdgeInsets(top: 10, leading: 20, bottom: 10, trailing: 20).reachingEdges(reachesEdges) : $0.traits.list.isProminent ? EdgeInsets(top: 8, leading: edge, bottom: 11, trailing: edge) : EdgeInsets(top: 17, leading: edge, bottom: 6, trailing: edge)).padding(sides) }
                     }
                     LayoutView(layout: VStackLayout(spacing: rowSpacing ?? 0), content:
-                        ForEach(group.rows) { row in ListRow(row: row, hasSeparator: !hasCards && !isSidebar && (isPlain || reachesEdges ? row.id != group.rows.last?.id || !row.traits.list.hidesSectionBottom : row.id != group.rows.last?.id), endsSection: row.id == group.rows.last?.id, cardRadius: hasCards ? radius : nil, startsList: (reachesEdges || isPlain && !isMiddle && isFirst && group.headers.isEmpty) && row.id == group.rows.first?.id, reachesEdges: reachesEdges, isInset: isInset, isPlain: isPlain, selection: selection, isEditing: isEditing, look: look, outer: outer) }.environment(\.appearsWhenDrawn, true), isLazy: true)
+                        ForEach(group.rows) { [places] row in ListRow(row: row, below: places[row.id].flatMap { $0 + 1 < group.rows.count ? group.rows[$0 + 1].traits.list : nil }, hasSeparator: !hasCards && !isSidebar && (isPlain || reachesEdges ? row.id != group.rows.last?.id || !row.traits.list.hidesSectionBottom : row.id != group.rows.last?.id), endsSection: row.id == group.rows.last?.id, cardRadius: hasCards ? radius : nil, startsList: (reachesEdges || isPlain && !isMiddle && isFirst && group.headers.isEmpty) && row.id == group.rows.first?.id, reachesEdges: reachesEdges, isInset: isInset, isPlain: isPlain, selection: selection, isEditing: isEditing, look: look, outer: outer) }.environment(\.appearsWhenDrawn, true), isLazy: true)
                     .clipShape(RowsShape(radius: isInset && !hasCards && !reachesEdges ? radius : nil, beyond: look.isBare ? 30 : 0))
                     .padding(sides)
                     .modifyItems { SectionExtentItem($0, id: $1, env: $2, extent: extent, startsSection: true) }
-                    ForEach(group.footers) { $0.frame(maxWidth: isPlain && isWide && usesGlass ? .infinity : nil, alignment: .leading).padding(isPlain && isWide && usesGlass ? EdgeInsets(top: 15.75, leading: isRegular ? 20 : 16, bottom: 15.75, trailing: 16) : isPlain && isWide ? EdgeInsets(top: 12, leading: edge, bottom: 12, trailing: edge) : EdgeInsets(top: usesGlass ? 8 : 6, leading: edge, bottom: usesGlass ? 6 : 12, trailing: edge).reachingEdges(reachesEdges))
-                        .overlay(alignment: .bottom) { if isPlain, isWide, usesGlass { Color.adaptive(0x000000, 0x545458, 0.09, 0.5).frame(maxWidth: .infinity).frame(height: 1).padding(.horizontal, isRegular ? 20 : 16) } }.padding(sides) }
+                    ForEach(group.footers) { $0.frame(maxWidth: isPlain ? .infinity : nil, alignment: .leading).padding(isPlain && usesGlass ? EdgeInsets(top: 15.75, leading: isRegular ? 20 : 16, bottom: 15.75, trailing: 16) : isPlain ? EdgeInsets(top: 12, leading: edge, bottom: 12, trailing: edge) : EdgeInsets(top: usesGlass ? 8 : 6, leading: edge, bottom: usesGlass ? 6 : 12, trailing: edge).reachingEdges(reachesEdges))
+                        .overlay(alignment: .bottom) { if isPlain, usesGlass { Color.adaptive(0x000000, 0x545458, 0.09, 0.5).frame(maxWidth: .infinity).frame(height: 1).padding(.horizontal, isRegular ? 20 : 16) } else if isPlain, !isWide { Color.separator.frame(maxWidth: .infinity).frame(height: 1 / 3).padding(.leading, edge) } }.padding(sides) }
                     if let bottom = margins[.bottom], bottom > 0, isPlain || group.id == groups.last?.id { Color.clear.frame(height: bottom) }
                 }
             }
@@ -617,8 +655,9 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
         .environment(\.isGroupedPage, !isPlain && !isSidebar)
         // Without a size of its own, so that a popover goes by the size that the app gives it.
         .frame(idealHeight: isWide ? 10 : nil).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(isBare || look.isBare && (columnFloats || usesGlass && isSidebar) || isOnPanel ? Color.clear : isPlain ? Color.systemBackground : Color.groupedBackground)
-        .transformPreference(BarKey.self) { $0.isGrouped = !isPlain }
+        .background(isBare || look.isBare && (columnFloats || usesGlass && isSidebar) || isOnPanel ? Color.clear : isPlain || hasNoRows ? Color.systemBackground : Color.groupedBackground)
+        .transformPreference(BarKey.self) { $0.isGrouped = !isPlain && !hasNoRows }
+        .onGeometryChange(for: Int.self) { [isNever = usesGlass || isWide] in isNever || $0.size.width > 360 ? 0 : $0.size.width > 320 ? 1 : 2 } action: { narrow = $0 }
         .testDetails(.init(type: "collectionView"))
         .modifier(SplitSelection(selection: selection, column: isEditing ? nil : column))
     }
@@ -669,7 +708,7 @@ private struct PlainHeader: View {
     @Environment(\.isWideWindow) private var isWide
     @Environment(\.hasWindowButtons) private var hasWindowButtons
     var body: some View {
-        header.padding(usesGlass ? EdgeInsets(top: 10, leading: hasWindowButtons || isWide && sizeClass == .regular ? 20 : 16, bottom: 10, trailing: 16) : EdgeInsets(top: 4, leading: isWide ? 16 : 20, bottom: 4, trailing: isWide ? 16 : 20)).frame(maxWidth: .infinity, alignment: .leading)
+        header.padding(usesGlass ? EdgeInsets(top: 10, leading: hasWindowButtons || isWide && sizeClass == .regular ? 20 : 16, bottom: 10, trailing: 16) : EdgeInsets(top: header.traits.list.isProminent ? 8 : 4, leading: isWide ? 16 : 20, bottom: header.traits.list.isProminent ? 11 : 4, trailing: isWide ? 16 : 20)).frame(maxWidth: .infinity, alignment: .leading)
             .modifyItems { PinnedItem($0, id: $1, env: $2, extent: extent, hasBar: true) }
             .transformPreference(BarKey.self) { $0.hasPinnedHeaders = true }
     }
@@ -756,7 +795,7 @@ private struct RowPace: ViewModifier {
 /// The number that a row is drawn under.
 @MainActor private final class RowPlace { var id = 0 }
 private struct ListRow: View {
-    let row: ChildView, hasSeparator: Bool, endsSection: Bool, cardRadius: CGFloat?, startsList: Bool, reachesEdges: Bool, isInset: Bool, isPlain: Bool, selection: ListSelection?, isEditing: Bool, look: RowLook, outer: OuterAnimation
+    let row: ChildView, /* The next row's wishes for the line between the two. */ below: ListTraits?, hasSeparator: Bool, endsSection: Bool, cardRadius: CGFloat?, startsList: Bool, reachesEdges: Bool, isInset: Bool, isPlain: Bool, selection: ListSelection?, isEditing: Bool, look: RowLook, outer: OuterAnimation
     @Environment(\.editing) private var editing
     @State private var swipe = RowSwipe()
     @State private var place = RowPlace()
@@ -782,13 +821,15 @@ private struct ListRow: View {
             if picks {
                 Image(systemName: isChosen ? "checkmark.circle.fill" : "circle").font(.system(size: 22)).foregroundStyle(isChosen ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.tertiary)).frame(width: 24).accessibilityHidden(true).transition(slidesIn(from: -41.3))
             } else if deletes {
-                Image(systemName: "minus.circle.fill").font(.system(size: 22)).foregroundStyle(Color.red).background { Circle().fill(Color.white).padding(4) }.padding(.vertical, -4).accessibilityLabel("Remove").onTapGesture { aside.open(place.id, editing?.host) }.frame(width: 24).transition(slidesIn(from: -41.3))
+                Image(systemName: "minus.circle.fill").font(.system(size: 22)).foregroundStyle(Color.red).background { Circle().fill(Color.white).padding(4) }.padding(.vertical, -4).accessibilityLabel("remove").accessibilityIdentifier("minus.circle.fill").onTapGesture { aside.open(place.id, editing?.host) }.frame(width: 24).transition(slidesIn(from: -41.3))
             }
             // What is too wide doesn't make the list wider, and sticks out on both sides.
             ScopedAnimationView(content: SelectionMenuRow(row: row, tag: isEditing ? nil : row.traits.tag, chosen: selection?.chosen), scope: .transform { [outer] _ in outer.value }).geometryGroup().frame(maxWidth: .infinity, alignment: .leading).frame(minWidth: 0, maxWidth: .infinity)
             if let badge = row.traits.list.badge, !row.traits.list.showsBadge { badge }
             if isEditing, row.traits.rowDrop?.move != nil {
-                Image(systemName: "line.3.horizontal").font(.system(size: 20)).foregroundStyle(Color.tertiary).frame(minHeight: 22).contentShape(Rectangle()).interactive { $0.liftsAtOnce = true }.accessibilityLabel("Reorder").transition(slidesIn(from: 55))
+                Image(systemName: "line.3.horizontal").font(.system(size: 20)).foregroundStyle(Color.tertiary)
+                    // As large for fingers and in the accessibility tree as on iOS, without taking that room from the row.
+                    .frame(width: 27, height: 44).contentShape(Rectangle()).interactive { $0.liftsAtOnce = true }.accessible { $0.element = .ignoreChildren; $0.role = "button"; $0.fieldMargins = EdgeInsets(); $0.label = "Reorder" }.padding(EdgeInsets(top: -11, leading: -3, bottom: -11, trailing: -1.5)).transition(slidesIn(from: 55))
             }
         }
     }
@@ -817,9 +858,9 @@ private struct ListRow: View {
             .movedAside(aside)
             .modifyItems { [aside, place] in
                 place.id = $1
-                let item = RowItem($0, id: $1, env: $2, choose: choose, isEditing: isEditing, delete: aside.actions(.trailing).first.flatMap { $0.allowsFullSwipe ? $0.performFirst : nil }, rowDrop: traits.rowDrop, separatorInset: hasSeparator && !traits.list.hidesSeparator ? insets.leading : nil, separatorEnd: usesGlass && !reachesEdges ? (isPlain && (!isRegular || look.isMiddle) ? 16 : 20) : look.isBare ? 8 : 0, startsList: startsList && !traits.list.hidesTopSeparator && !traits.list.hidesSectionTop)
+                let item = RowItem($0, id: $1, env: $2, choose: choose, isEditing: isEditing, delete: aside.actions(.trailing).first.flatMap { $0.allowsFullSwipe ? $0.performFirst : nil }, rowDrop: traits.rowDrop, separatorInset: hasSeparator && !traits.list.hidesSeparator && below?.hidesTopSeparator != true ? insets.leading : nil, separatorEnd: usesGlass && !reachesEdges ? (isPlain && (!isRegular || look.isMiddle) ? 16 : 20) : look.isBare ? 8 : 0, startsList: startsList && !traits.list.hidesTopSeparator && !traits.list.hidesSectionTop)
                 (item.cardRadius, item.reachesEdges) = (cardRadius, reachesEdges)
-                item.tint(traits.list, endsSection: endsSection, $2)
+                item.tint(traits.list, below: below, endsSection: endsSection, $2)
                 item.shift = aside.shift; item.isChosen = isChosen
                 if !isEditing, aside.hasActions { item.swipe = aside.moveAside; item.canMove = aside.canMove }
                 return item
@@ -838,8 +879,8 @@ private final class RowItem: UnaryItem {
     let separatorInset: CGFloat?, separatorEnd: CGFloat, separatorID: Int, pixel: CGFloat
     var separator: Paint, topSeparator: Paint
     var cardRadius: CGFloat?
-    func tint(_ traits: ListTraits, endsSection: Bool, _ env: EnvironmentValues) {
-        if let color = traits.separatorTint ?? (endsSection ? traits.sectionTint : nil) { separator = .color(color.resolve(in: env)) }
+    func tint(_ traits: ListTraits, below: ListTraits?, endsSection: Bool, _ env: EnvironmentValues) {
+        if let color = below?.topTint ?? traits.separatorTint ?? (endsSection ? traits.sectionTint : nil) { separator = .color(color.resolve(in: env)) }
         if let color = traits.topTint ?? traits.sectionTopTint { topSeparator = .color(color.resolve(in: env)) }
     }
     /// How far the content has moved aside.
@@ -862,6 +903,7 @@ private final class RowItem: UnaryItem {
         let menus = RowMenus()
         var inner = context.moved(by: rect.origin)
         inner.rowMenus = menus
+        inner.row = CGRect(origin: context.origin + rect.origin, size: rect.size)
         node.children = base.render(in: node.bounds, p, inner)
         node.contentShape = Path(node.bounds)
         for (anchor, isLifted) in menus.found {
@@ -872,15 +914,21 @@ private final class RowItem: UnaryItem {
             anchor.frame = CGRect(origin: context.origin + rect.origin, size: rect.size)
             anchor.rowShape = RoundedRectangle(cornerRadius: cardRadius ?? 10).path(in: node.bounds)
         }
-        func rowAction(_ nodes: [RenderNode]) -> Interaction? {
+        var actions: [Interaction] = []
+        func findActions(_ nodes: [RenderNode]) {
             for node in nodes {
                 if let role = node.accessibility?.role, role == "tabGroup" || role == "stepper" { continue }
-                if let interaction = node.interaction, interaction.fillsRow { return interaction }
-                if let found = rowAction(node.children) { return found }
+                if let interaction = node.interaction, interaction.fillsRow { actions.append(interaction) }
+                findActions(node.children)  // A link can have a button as its label.
             }
-            return nil
         }
-        let interaction = Interaction(), action = rowAction(node.children)
+        findActions(node.children)
+        // A tap anywhere in the row, also on one of them, runs all buttons that have no style of their own. Measured on iOS 18.0 and 27.2.
+        if actions.count > 1 {
+            let all = actions.filter(\.isEnabled).compactMap { $0.onOwnTap ?? $0.onTap }
+            for action in actions { action.onOwnTap = action.onOwnTap ?? action.onTap; action.onTap = { for tap in all { tap() } } }
+        }
+        let interaction = Interaction(), action = actions.first
         interaction.isEnabled = action?.isEnabled ?? true
         // While editing, a tap picks the row instead of opening it.
         interaction.onTap = action?.onTap
@@ -911,6 +959,8 @@ private final class RowItem: UnaryItem {
                 for node in nodes {
                     if node.accessibility?.role == "tabGroup" { continue }
                     if case .text = node.content { return node.frame.offsetBy(dx: x, dy: 0) }
+                    // A field's text may stand anywhere in it.
+                    if let role = node.accessibility?.role, role == "textField" || role == "secureTextField" { return node.frame.offsetBy(dx: x, dy: 0) }
                     if let found = firstText(node.children, x + node.frame.minX) { return found }
                 }
                 return nil
@@ -953,7 +1003,8 @@ public struct ListItemTint: Sendable {
     let style: AnyShapeStyle
     public static func fixed(_ tint: Color) -> Self { Self(style: AnyShapeStyle(tint)) }
     public static func preferred(_ tint: Color) -> Self { Self(style: AnyShapeStyle(tint)) }
-    public static let monochrome = Self(style: AnyShapeStyle(Color.primary))
+    /// Gray on iOS 18.0 and 27.2
+    public static let monochrome = Self(style: AnyShapeStyle(Color.secondary))
 }
 extension View {
     /// The color of the icons of labels in rows.

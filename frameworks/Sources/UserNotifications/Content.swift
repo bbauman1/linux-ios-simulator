@@ -37,8 +37,8 @@ public struct UNNotificationSoundName: RawRepresentable, Hashable, Sendable { pu
   let name: String?
   init(_ name: String?) { self.name = name }
   public convenience init(named name: UNNotificationSoundName) { self.init(name.rawValue) }
-  open class var `default`: UNNotificationSound { UNNotificationSound(nil) }
-  open class var defaultCritical: UNNotificationSound { UNNotificationSound(nil) }
+  /*@objc(defaultSound)*/ open class var `default`: UNNotificationSound { UNNotificationSound(nil) }
+  /*@objc(defaultCriticalSound)*/ open class var defaultCritical: UNNotificationSound { UNNotificationSound(nil) }
   open class func criticalSoundNamed(_ name: UNNotificationSoundName, withAudioVolume volume: Float = 1) -> UNNotificationSound { UNNotificationSound(name.rawValue) }
   open override func isEqual(_ object: Any?) -> Bool { (object as? UNNotificationSound)?.name == name }
   open override var hash: Int { name.hashValue }
@@ -52,11 +52,16 @@ public struct UNNotificationSoundName: RawRepresentable, Hashable, Sendable { pu
   }
 }
 
+/// What a notification can be about, such as a message that somebody sent. Only the system's intents are meant to say so.
+public protocol UNNotificationContentProviding: NSObjectProtocol {}
 /*@objc(UNNotificationContent)*/ /*@objcMembers*/ open class UNNotificationContent: NSObject, NSCopying, NSMutableCopying, @unchecked Sendable {
   struct Values {
     var title = "", subtitle = "", body = "", badge: NSNumber?, sound: UNNotificationSound?, category = "", thread = "", userInfo: [AnyHashable: Any] = [:], attachments: [UNNotificationAttachment] = []
     var launchImage = "", target: String?, level = UNNotificationInterruptionLevel.active, relevance = 0.0, filter: String?, summary = "", summaryCount = 0
+    var entities: [any Sendable] = []
   }
+  /// The identifiers of App Intents, which this module doesn't know. _UserNotifications_AppIntents gives them their type.
+  public var _entities: [any Sendable] { get { values.entities } set { values.entities = newValue } }
   var values = Values()
   public override init() { super.init() }
   init(_ values: Values) { self.values = values }
@@ -76,6 +81,8 @@ public struct UNNotificationSoundName: RawRepresentable, Hashable, Sendable { pu
   open var filterCriteria: String? { values.filter }
   open func copy(with zone: NSZone? = nil) -> Any { UNNotificationContent(values) }
   open func mutableCopy(with zone: NSZone? = nil) -> Any { let copy = UNMutableNotificationContent(); copy.values = values; return copy }
+  /// The same content. Apple's adds the sender's name and picture, which banners here don't show.
+  open func updating(from provider: any UNNotificationContentProviding) throws -> UNNotificationContent { UNNotificationContent(values) }
 }
 /*@objc(UNMutableNotificationContent)*/ /*@objcMembers*/ open class UNMutableNotificationContent: UNNotificationContent, @unchecked Sendable {
   open override var title: String { get { values.title } set { values.title = newValue } }

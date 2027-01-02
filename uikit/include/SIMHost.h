@@ -8,6 +8,8 @@ typedef struct { CGFloat width, height, scale; UIEdgeInsets safeArea; CGSize scr
 UIKIT_EXTERN const SIMDevice SIMDeviceIPhone17, SIMDeviceIPhone16;
 /// Call before launching. Defaults to iPhone 17.
 UIKIT_EXTERN void SIMHostSetDevice(SIMDevice device);
+/// For tests: as if the Info.plist had no launch screen. Set it before the device. iOS 18 then gives a phone app 320 x 480 points.
+UIKIT_EXTERN BOOL SIMHostSmallWindow;
 /// Turns the running app. Answers why not if the app doesn't turn that way. `byApp`: the app asked, so it isn't asked again.
 UIKIT_EXTERN NSString *_Nullable SIMHostTurn(SIMDevice turned, BOOL byApp);
 /// Called when the app wants to be sideways or upright. SIMHostTurn should follow, after this returns.

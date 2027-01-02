@@ -16,12 +16,6 @@ extension CMMotionManager {
 }
 public protocol CMBodyIdentifiable: NSObjectProtocol {
 }
-extension CMCalibratedMagneticField {
-  public init(field: CMMagneticField, accuracy: CMMagneticFieldCalibrationAccuracy) { self.field = field; self.accuracy = accuracy }
-}
-extension CMRotationMatrix {
-  public init(m11: Double, m12: Double, m13: Double, m21: Double, m22: Double, m23: Double, m31: Double, m32: Double, m33: Double) { self.m11 = m11; self.m12 = m12; self.m13 = m13; self.m21 = m21; self.m22 = m22; self.m23 = m23; self.m31 = m31; self.m32 = m32; self.m33 = m33 }
-}
 open class CMHeadphoneMotionManager: NSObject, @unchecked Sendable {
   open var isDeviceMotionAvailable: Bool = false
   open var isDeviceMotionActive: Bool = false
@@ -30,6 +24,9 @@ open class CMHeadphoneMotionManager: NSObject, @unchecked Sendable {
   open var deviceMotion: CMDeviceMotion? = nil
   public static func authorizationStatus() -> CMAuthorizationStatus { _idle(); return .notDetermined }
   open func startDeviceMotionUpdates() { _idle() }
+  public typealias DeviceMotionHandler = (CMDeviceMotion?, (any Error)?) -> Void
+  /// No headphones are connected, so the handler is never called.
+  @preconcurrency open func startDeviceMotionUpdates(to queue: OperationQueue, withHandler handler: @escaping DeviceMotionHandler) { _idle() }
   open func startConnectionStatusUpdates() { _idle() }
   open func stopDeviceMotionUpdates() { _idle() }
   open func stopConnectionStatusUpdates() { _idle() }
@@ -123,6 +120,10 @@ open class CMHeadphoneActivityManager: NSObject, @unchecked Sendable {
   open var isStatusAvailable: Bool = false
   open var isStatusActive: Bool = false
   public static func authorizationStatus() -> CMAuthorizationStatus { _idle(); return .notDetermined }
+  public typealias ActivityHandler = (CMMotionActivity?, (any Error)?) -> Void
+  public typealias StatusHandler = (Status, (any Error)?) -> Void
+  open func startActivityUpdates(to queue: OperationQueue, withHandler handler: @escaping ActivityHandler) { _idle() }
+  open func startStatusUpdates(to queue: OperationQueue, withHandler handler: @escaping StatusHandler) { _idle() }
   open func stopActivityUpdates() { _idle() }
   open func stopStatusUpdates() { _idle() }
 }

@@ -71,6 +71,7 @@ import Testing
                       ("func a(_ r: @escaping R) { b(Observations(r)) }", true), ("let a = Observations { m.x }", false),
                       ("@MainActor struct A {\n  static let key = \"k\"\n}", true),
                       ("struct R { init(f: @escaping F = R.go) {}\n  @concurrent static func go() async {} }", true), ("struct R { init(f: @escaping F = { }) {}\n  @concurrent static func go() async {} }", false),
+                      ("func a() -> (n: Int, part: Double)? { return (1, x) }", true), ("func a() -> (Int, CGFloat)? { return (1, x) }", true), ("func a() -> (Int, Double) { return (1, x) }", false),
                       ("import SwiftUI\nstruct V: View { let myUIName = 1 }", false)])
     func sources(text: String, expected: Bool) { #expect(ToolSteps.needsRewriter(text) == expected) }
 
@@ -80,6 +81,26 @@ import Testing
 }
 
 @Suite struct LinuxPackageTests {
+    /// C's names come from other modules with the Objective-C compiler, so packages aren't asked to import the right one.
+    @Test(arguments: [(false, true), (true, false)])
+    func memberImports(objcInterop: Bool, expected: Bool) throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("members-\(UUID().uuidString)").path
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try Files.writeIfChanged("""
+        // swift-tools-version: 5.9
+        import PackageDescription
+        let package = Package(name: "Strict", targets: [.target(name: "Strict", swiftSettings: [.enableUpcomingFeature("MemberImportVisibility"), .enableUpcomingFeature("ExistentialAny")])])
+        """, to: folder + "/Package.swift")
+        try Files.writeIfChanged("let one = 1\n", to: folder + "/Sources/Strict/One.swift")
+        var toolchain = Toolchain(); toolchain.objcInterop = objcInterop
+        let load = LoadOptions(context: SettingsContext(configuration: "Debug"), locations: BuildLocations(root: folder + "/out"), toolchain: toolchain)
+        let graph = try Workspace.load(folder, options: load), target = try #require(graph.targets.values.first { $0.name == "Strict" })
+        _ = try Planner(graph: graph, load: load, options: PlanOptions(tool: "simbuild")).plan(targets: [target.id])
+        let file = try #require(Files.walk(folder + "/out", skip: { _ in false }).first { $0.hasSuffix("/arguments.rsp") })
+        let arguments = try #require(readText(folder + "/out/" + file))
+        #expect(arguments.contains("ExistentialAny") && arguments.contains("MemberImportVisibility") == expected)
+    }
+
     /// The simulator answers `#if os(iOS)` with yes, except in packages that the toolchain file lists.
     @Test(arguments: [("", "ios with-ios"), (#""linuxPackages": ["plain"]"#, "linux with-linux"),
                       (#""linuxPackages": ["plain"], "linuxPackageModulePaths": { "plain": ["extra"] }"#, "linux with-linux extra")])

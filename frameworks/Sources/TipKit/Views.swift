@@ -77,6 +77,8 @@ extension View {
   /// Whether taps reach what is behind a tip in a popover.
   public func tipBackgroundInteraction(_ interaction: PresentationBackgroundInteraction) -> some View { transformEnvironment(\.tipLook) { $0.behind = interaction } }
 
+  /// The arrow of a `TipView` with the same id points at this view.
+  nonisolated public func tipAnchor<AnchorID: Hashable & Sendable>(_ id: AnchorID) -> some View { modifier(TipAnchor(id: id)) }
   /// Points at this view with the tip, when the tip is ready.
   public func popoverTip(_ tip: (any Tip)?, arrowEdge: Edge? = nil, action: @escaping (Tips.Action) -> Void = { _ in }) -> some View {
     modifier(TipPopover(tip: tip.map(AnyTip.init), wanted: .constant(true), anchor: .rect(.bounds), edge: arrowEdge, action: action))
@@ -112,22 +114,47 @@ struct TipContent: View {
 }
 
 /// A tip inside the app's own layout. It takes no room until the tip is ready.
+@Observable @MainActor final class TipAnchors {
+  static let shared = TipAnchors()
+  var places: [AnyHashable: CGRect] = [:]
+}
+private struct TipAnchor<ID: Hashable & Sendable>: ViewModifier {
+  let id: ID
+  nonisolated init(id: ID) { self.id = id }
+  func body(content: Content) -> some View {
+    content.onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { TipAnchors.shared.places[id] = $0 }.onDisappear { TipAnchors.shared.places[id] = nil }
+  }
+}
 public struct TipView<Content: Tip>: View {
   let tip: Content?, wanted: Binding<Bool>?, edge: Edge?, action: (Tips.Action) -> Void
+  /// The view that the arrow points at, where it was given one.
+  var anchor: AnyHashable?
+  @State private var place = CGRect.zero
+  /// The side where the anchor is, and how far along it.
+  private var pointing: (edge: Edge?, at: CGFloat?) {
+    guard let anchor, let target = TipAnchors.shared.places[anchor], place.width > 0 else { return (edge, nil) }
+    let edge = edge ?? (target.midY < place.midY ? .top : .bottom)
+    return (edge, edge == .top || edge == .bottom ? target.midX - place.minX : target.midY - place.minY)
+  }
   @State private var ready: Bool?
   @Environment(\.tipLook) private var look
   public init(_ tip: Content?, arrowEdge: Edge? = nil, action: @escaping (Tips.Action) -> Void = { _ in }) { self.tip = tip; wanted = nil; edge = arrowEdge; self.action = action }
   public init(_ tip: Content?, isPresented: Binding<Bool>?, arrowEdge: Edge? = nil, action: @escaping (Tips.Action) -> Void = { _ in }) { self.tip = tip; wanted = isPresented; edge = arrowEdge; self.action = action }
+  public init<AnchorID: Hashable & Sendable>(_ tip: Content?, anchorID: AnchorID, action: @escaping (Tips.Action) -> Void = { _ in }) {
+    self.init(tip, action: action); anchor = AnyHashable(anchorID)
+  }
   public var body: some View {
+    let (edge, at) = pointing
     // The tip can be another one now, so what was heard about the last one doesn't count.
     VStack(spacing: 0) {
       if let tip, wanted?.wrappedValue ?? true, ready == false ? false : tip.shouldDisplay {
         TipContent(tip: AnyTip(tip), action: action)
-          .background(look.background ?? AnyShapeStyle(Color(uiColor: .secondarySystemBackground)), in: TipShape(edge: edge, corner: look.corner))
+          .background(look.background ?? AnyShapeStyle(Color(uiColor: .secondarySystemBackground)), in: TipShape(edge: edge, corner: look.corner, at: at))
           .padding(edge.map { Edge.Set($0) } ?? [], edge == nil ? 0 : TipShape.arrow)
           .transition(.opacity)
       }
     }
+    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { if anchor != nil { place = $0 } }
     .task(id: tip?.id) {
       guard let tip else { return }
       for await now in tip.shouldDisplayUpdates { withAnimation { ready = now; if !now, case .invalidated = tip.status { wanted?.wrappedValue = false } } }
@@ -142,15 +169,18 @@ extension TipView where Content == AnyTip {
 private struct TipShape: Shape {
   static let arrow: CGFloat = 10
   let edge: Edge?, corner: CGFloat
+  /// Where along its side the arrow is, if it isn't in the middle.
+  var at: CGFloat?
   func path(in rect: CGRect) -> Path {
     var path = Path(roundedRect: rect, cornerRadius: corner, style: .continuous)
     guard let edge else { return path }
-    let long = Self.arrow, half: CGFloat = 11
+    let long = Self.arrow, half: CGFloat = 11, room = corner + half
+    let x = rect.minX + min(max(at ?? rect.width / 2, room), max(rect.width - room, room)), y = rect.minY + min(max(at ?? rect.height / 2, room), max(rect.height - room, room))
     switch edge {
-    case .top: path.addLines([.init(x: rect.midX - half, y: rect.minY), .init(x: rect.midX, y: rect.minY - long), .init(x: rect.midX + half, y: rect.minY)])
-    case .bottom: path.addLines([.init(x: rect.midX + half, y: rect.maxY), .init(x: rect.midX, y: rect.maxY + long), .init(x: rect.midX - half, y: rect.maxY)])
-    case .leading: path.addLines([.init(x: rect.minX, y: rect.midY + half), .init(x: rect.minX - long, y: rect.midY), .init(x: rect.minX, y: rect.midY - half)])
-    case .trailing: path.addLines([.init(x: rect.maxX, y: rect.midY - half), .init(x: rect.maxX + long, y: rect.midY), .init(x: rect.maxX, y: rect.midY + half)])
+    case .top: path.addLines([.init(x: x - half, y: rect.minY), .init(x: x, y: rect.minY - long), .init(x: x + half, y: rect.minY)])
+    case .bottom: path.addLines([.init(x: x + half, y: rect.maxY), .init(x: x, y: rect.maxY + long), .init(x: x - half, y: rect.maxY)])
+    case .leading: path.addLines([.init(x: rect.minX, y: y + half), .init(x: rect.minX - long, y: y), .init(x: rect.minX, y: y - half)])
+    case .trailing: path.addLines([.init(x: rect.maxX, y: y - half), .init(x: rect.maxX + long, y: y), .init(x: rect.maxX, y: y + half)])
     }
     path.closeSubpath(); return path
   }
@@ -222,6 +252,8 @@ private struct TipPopover: ViewModifier {
   public required init?(coder: NSCoder) { fatalError("a tip popover is made with its tip") }
   open var viewStyle: any TipViewStyle { get { host.style ?? MiniTipViewStyle() } set { host.style = newValue; changed() } }
   open var imageSize: CGSize? { get { host.look.imageSize } set { host.look.imageSize = newValue; changed() } }
+  open var imageStyle: (any ShapeStyle)? { get { host.look.imageStyle } set { host.look.imageStyle = newValue.map { AnyShapeStyle($0) }; changed() } }
+  open var sourceItem: (any UIPopoverPresentationControllerSourceItem)? { get { popoverPresentationController?.sourceItem } set { popoverPresentationController?.sourceItem = newValue } }
   private func changed() { host.refresh(); let size = host.size(320); preferredContentSize = CGSize(width: min(320, ceil(size.width)), height: ceil(size.height)) }
   open override func viewDidLoad() {
     super.viewDidLoad(); addChild(host.controller); view.addSubview(host.controller.view); host.controller.didMove(toParent: self)

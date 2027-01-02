@@ -107,7 +107,10 @@ static CGFloat GlassBubble(void) { return SIMIsPad() ? 288 : 240; }
 - (void)addAction:(UIAlertAction *)a {
   if (a.style == UIAlertActionStyleCancel) for (UIAlertAction *b in _actions) if (b.style == UIAlertActionStyleCancel) [NSException raise:NSInternalInconsistencyException format:@"UIAlertController can only have one action with a style of UIAlertActionStyleCancel"];
   [_actions addObject:a];
+  [self simChanged];
 }
+- (void)setPreferredAction:(UIAlertAction *)a { _preferredAction = a; [self simChanged]; }
+- (void)simChanged { if (_buttons) { [self simFill]; [self.view setNeedsLayout]; } }
 - (void)addTextFieldWithConfigurationHandler:(void (^)(UITextField *))h {
   if (_preferredStyle != UIAlertControllerStyleAlert) [NSException raise:NSInternalInconsistencyException format:@"Text fields can only be added to an alert controller of style UIAlertControllerStyleAlert"];
   UITextField *f = [UITextField new];
@@ -116,6 +119,7 @@ static CGFloat GlassBubble(void) { return SIMIsPad() ? 288 : 240; }
   f.borderStyle = UITextBorderStyleRoundedRect;
   [_fields addObject:f];
   if (h) h(f);
+  [self simChanged];
 }
 // On iOS 27 an action sheet is a popover beside its source. Without a source it stands in the middle, like an alert, with a plain title.
 - (BOOL)simGlass { return SIMSystemVersion() >= 26; }
@@ -128,7 +132,7 @@ static CGFloat GlassBubble(void) { return SIMIsPad() ? 288 : 240; }
 - (UILabel *)simLabel:(NSString *)t size:(CGFloat)z weight:(UIFontWeight)w {
   UILabel *l = [UILabel new];
   l.numberOfLines = 0;
-  l.textAlignment = self.simGlass ? NSTextAlignmentNatural : NSTextAlignmentCenter;
+  l.textAlignment = self.simGlass ? _simIsSystems ? NSTextAlignmentLeft : NSTextAlignmentNatural : NSTextAlignmentCenter;
   l.font = [UIFont systemFontOfSize:z weight:w];
   if (_preferredStyle == UIAlertControllerStyleActionSheet && !self.simGlass) l.textColor = UIColor.secondaryLabelColor;
   l.text = t;
@@ -155,8 +159,16 @@ static CGFloat GlassBubble(void) { return SIMIsPad() ? 288 : 240; }
     _messageLabel.accessibilityLabel = _message;
   }
   [self simSpace];
+  [self simFill];
+}
+// The fields and buttons. Apps may add them as late as in viewDidLoad.
+- (void)simFill {
   for (UITextField *f in _fields) [_panel addSubview:f];
+  for (UIView *b in _buttons) [b removeFromSuperview];
+  for (UIView *l in _lines) [l removeFromSuperview];
+  [_bottom removeFromSuperview]; _bottom = nil;
   _buttons = [NSMutableArray new]; _lines = [NSMutableArray new];
+  BOOL sheet = _preferredStyle == UIAlertControllerStyleActionSheet && !self.simGlass, bubble = self.simInPopover;
   // Cancel goes last in a list and first in a pair.
   NSMutableArray<UIAlertAction *> *order = [_actions mutableCopy];
   UIAlertAction *cancel = nil;
@@ -176,7 +188,7 @@ static CGFloat GlassBubble(void) { return SIMIsPad() ? 288 : 240; }
     b.enabled = a.enabled;
     [b simStateChanged];
     [b addTarget:self action:@selector(simChoose:) forControlEvents:UIControlEventTouchUpInside];
-    if (sheet && a == cancel) { _bottom = Panel(v, 13); _bottom.backgroundColor = UIColor.secondarySystemGroupedBackgroundColor; [_bottom addSubview:b]; }
+    if (sheet && a == cancel) { _bottom = Panel(self.view, 13); _bottom.backgroundColor = UIColor.secondarySystemGroupedBackgroundColor; [_bottom addSubview:b]; }
     else [_panel addSubview:b];
     [_buttons addObject:b];
     UIView *l = [UIView new];

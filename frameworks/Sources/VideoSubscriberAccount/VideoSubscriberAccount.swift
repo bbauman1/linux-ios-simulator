@@ -154,6 +154,8 @@ public struct VSError: CustomNSError, Hashable, Sendable {
   public static var userCancelled: VSError.Code { .userCancelled }
 }
 extension VSError { public enum Code: Int, Sendable {
+  /// `catch VSError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? VSError)?.code == code }
   case accessNotGranted
   case invalidVerificationToken
   case providerRejected

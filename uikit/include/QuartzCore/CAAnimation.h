@@ -139,10 +139,8 @@ CG_EXTERN CAFrameRateRange CAFrameRateRangeMake(float minimum, float maximum, fl
 @property(nonatomic, readonly) CFTimeInterval timestamp, duration, targetTimestamp;
 @property(nonatomic, getter=isPaused) BOOL paused;
 @property(nonatomic) NSInteger preferredFramesPerSecond;
-#ifndef __swift__
 /// The older way to say it: every so many of 60 frames.
 @property(nonatomic) NSInteger frameInterval;
-#endif
 @property(nonatomic) CAFrameRateRange preferredFrameRateRange;
 @end
 NS_ASSUME_NONNULL_END

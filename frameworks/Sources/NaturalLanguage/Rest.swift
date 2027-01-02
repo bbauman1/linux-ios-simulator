@@ -1,5 +1,6 @@
 // Names of NaturalLanguage that the other files here lack, from Apple's public documentation. They let apps build. Functions do nothing yet,
 // and say so once.
+import CoreML
 @_exported import Foundation
 
 func _missing<T>(_ what: String = #function) -> T { fatalError("NaturalLanguage: \(what) does not work on Linux yet") }
@@ -99,7 +100,7 @@ public struct NLScript: RawRepresentable, Hashable, @unchecked Sendable {
 open class NLModel: NSObject, @unchecked Sendable {
   private var _configuration: NLModelConfiguration?; open var configuration: NLModelConfiguration { get { if let it = _configuration { return it }; let it: NLModelConfiguration = NLModelConfiguration(); _configuration = it; return it } set { _configuration = newValue } }
   public convenience init(contentsOf: URL) throws { self.init() }
-  public convenience init(contentsOfURL: URL) throws { self.init() }
+  public convenience init(mlModel: MLModel) throws { self.init() }
   open func predictedLabel(for a: String) -> String? { _idle(); return nil }
   open func predictedLabels(forTokens: [String]) -> [String] { _idle(); return [] }
   open func predictedLabelHypotheses(for a: String, maximumCount: Int) -> [String : Double] { _idle(); return [:] }

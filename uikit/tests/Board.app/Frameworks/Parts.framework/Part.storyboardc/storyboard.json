@@ -1,0 +1,38 @@
+{
+ "version": 1,
+ "identifiers": {
+  "Part": "p"
+ },
+ "scenes": [
+  {
+   "controller": "p",
+   "placeholders": {},
+   "objects": [
+    {
+     "id": "p",
+     "class": "UIViewController",
+     "properties": {
+      "title": "From the framework",
+      "view": {
+       "object": {
+        "id": "pv",
+        "class": "UIView",
+        "properties": {
+         "frame": {
+          "rect": [
+           0,
+           0,
+           464,
+           90
+          ]
+         },
+         "translatesAutoresizingMaskIntoConstraints": false
+        }
+       }
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

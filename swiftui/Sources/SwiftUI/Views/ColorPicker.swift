@@ -36,7 +36,7 @@ public struct ColorPicker<Label: View>: View {
                 }
                 .frame(width: 28, height: 28).contentShape(Circle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plainRow)
         }
         .sheet(isPresented: $isShown) { ColorPanel(selection: selection, supportsOpacity: supportsOpacity) }
     }

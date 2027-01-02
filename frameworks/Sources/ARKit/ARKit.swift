@@ -1050,8 +1050,10 @@ open class ARObjectScanningConfiguration: ARConfiguration, @unchecked Sendable {
   open var planeDetection: ARWorldTrackingConfiguration.PlaneDetection = []
   open var isAutoFocusEnabled: Bool = false
 }
-open class ARSCNView: SCNView {
+@preconcurrency @MainActor open class ARSCNView: SCNView {
+  #if !SIM_OBJC_RUNTIME  // There SCNView has it itself.
   open var device: (any MTLDevice)? { MTLCreateSystemDefaultDevice() }
+  #endif
   public override init(frame: CGRect, options: [String: Any]? = nil) { super.init(frame: frame, options: options); scene = SCNScene() }
   public override init(frame: CGRect) { super.init(frame: frame); scene = SCNScene() }
   public required init?(coder: NSCoder) { super.init(coder: coder); if scene == nil { scene = SCNScene() } }
@@ -1081,7 +1083,7 @@ extension ARSCNViewDelegate {
 }
 public typealias ARSCNDebugOptions = SCNDebugOptions
 extension SCNDebugOptions { public static let showWorldOrigin = Self(rawValue: 1 << 32), showFeaturePoints = Self(rawValue: 1 << 30) }
-open class ARSKView: SKView {
+@preconcurrency @MainActor open class ARSKView: SKView {
   private var _session: ARSession?; open var session: ARSession { get { if let it = _session { return it }; let it: ARSession = ARSession(); _session = it; return it } set { _session = newValue } }
   open func hitTest(_ a: CGPoint, types: ARHitTestResult.ResultType) -> [ARHitTestResult] { [] }
   open func anchor(for a: SKNode) -> ARAnchor? { nil }
@@ -1101,7 +1103,7 @@ extension ARSKViewDelegate {
   public func view(_ a: ARSKView, didUpdate: SKNode, for c: ARAnchor) {  }
   public func view(_ a: ARSKView, didRemove: SKNode, for c: ARAnchor) {  }
 }
-open class ARCoachingOverlayView: UIView {
+@preconcurrency @MainActor open class ARCoachingOverlayView: UIView {
   open weak var delegate: (any ARCoachingOverlayViewDelegate)? = nil
   open var goal: ARCoachingOverlayView.Goal = .anyPlane
   open var activatesAutomatically: Bool = false
@@ -1381,15 +1383,15 @@ open class ARHitTestResult: NSObject, @unchecked Sendable {
   open var worldTransform: simd_float4x4 = matrix_identity_float4x4
   open var localTransform: simd_float4x4 = matrix_identity_float4x4
 }
-extension ARHitTestResult { public struct ResultType: RawRepresentable, Hashable, @unchecked Sendable {
+extension ARHitTestResult { public struct ResultType: OptionSet, Hashable, @unchecked Sendable {
   public let rawValue: UInt
   public init(rawValue: UInt) { self.rawValue = rawValue }
-  public static let featurePoint = ResultType(rawValue: 0)
-  public static let estimatedHorizontalPlane = ResultType(rawValue: 1)
-  public static let estimatedVerticalPlane = ResultType(rawValue: 2)
-  public static let existingPlane = ResultType(rawValue: 3)
-  public static let existingPlaneUsingExtent = ResultType(rawValue: 4)
-  public static let existingPlaneUsingGeometry = ResultType(rawValue: 5)
+  public static let featurePoint = ResultType(rawValue: 1)
+  public static let estimatedHorizontalPlane = ResultType(rawValue: 2)
+  public static let estimatedVerticalPlane = ResultType(rawValue: 4)
+  public static let existingPlane = ResultType(rawValue: 8)
+  public static let existingPlaneUsingExtent = ResultType(rawValue: 16)
+  public static let existingPlaneUsingGeometry = ResultType(rawValue: 32)
 } }
 open class ARCamera: NSObject, @unchecked Sendable {
   open var trackingState: ARCamera.TrackingState = .notAvailable
@@ -1519,6 +1521,8 @@ public struct ARError: CustomNSError, Hashable, Sendable {
   public static var highResolutionFrameCaptureInProgress: ARError.Code { .highResolutionFrameCaptureInProgress }
 }
 extension ARError { public enum Code: Int, Sendable {
+  /// `catch ARError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? ARError)?.code == code }
   case requestFailed
   case cameraUnauthorized
   case fileIOFailed

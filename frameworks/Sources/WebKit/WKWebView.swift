@@ -1,5 +1,6 @@
 import Foundation
 import FoundationNetworking
+import Security
 @_exported import UIKit
 
 /// A web page. Chromium loads, draws and scrolls it, and sends pictures; touches and typed text go the other way.
@@ -8,6 +9,10 @@ import FoundationNetworking
   open weak var navigationDelegate: (any WKNavigationDelegate)?
   /*@objc(UIDelegate)*/ open weak var uiDelegate: (any WKUIDelegate)?
   open var scrollView: UIScrollView { scroller }
+  /// Pages can't use a camera or microphone here.
+  /*@objc*/ open private(set) var cameraCaptureState = WKMediaCaptureState.none, microphoneCaptureState = WKMediaCaptureState.none
+  @preconcurrency open func setCameraCaptureState(_ state: WKMediaCaptureState, completionHandler: (@MainActor @Sendable () -> Void)? = nil) { completionHandler?() }
+  @preconcurrency open func setMicrophoneCaptureState(_ state: WKMediaCaptureState, completionHandler: (@MainActor @Sendable () -> Void)? = nil) { completionHandler?() }
   public let backForwardList = WKBackForwardList()
   public nonisolated(unsafe) let _watchers = _SIMWatchers()
 
@@ -47,11 +52,29 @@ import FoundationNetworking
 
   open var allowsBackForwardNavigationGestures = false { didSet { for g in edges { g.isEnabled = allowsBackForwardNavigationGestures } } }
   open var customUserAgent: String? { didSet { sendUserAgent() } }
-  /// Not there yet: words can't be looked for in a page.
-  open var findInteraction: UIFindInteraction? { nil }
-  open var pageZoom: CGFloat = 1 { didSet { run("document.documentElement.style.zoom = \(pageZoom)") } }
+  private var finder: WebFinder?
+  /// Nil until it is turned on.
+  open var findInteraction: UIFindInteraction? { finder?.interaction }
+  open var isFindInteractionEnabled: Bool {
+    get { finder != nil }
+    set {
+      guard newValue != (finder != nil) else { return }
+      if newValue { let new = WebFinder(self); finder = new; addInteraction(new.interaction) } else if let old = finder { old.interaction.dismissFindNavigator(); removeInteraction(old.interaction); finder = nil }
+    }
+  }
+  open var pageZoom: CGFloat = 1 { didSet { applyZoom() } }
+  /// What browsers set as "viewScale", for larger text
+  var viewScale: CGFloat = 1 { didSet { if viewScale != oldValue { applyZoom() } } }
+  /// The steps of showing a page that the app wants to hear of, by WebKit's numbers for them
+  var observedRendering: UInt = 0
+  private func applyZoom() { run("document.documentElement.style.zoom = \(pageZoom * viewScale)") }
   open var mediaType: String?
-  open var allowsLinkPreview = true, isInspectable = false, isFindInteractionEnabled = false
+  open var allowsLinkPreview = true, isInspectable = false
+  open private(set) var minimumViewportInset = UIEdgeInsets.zero, maximumViewportInset = UIEdgeInsets.zero
+  /// Kept: pages see one height here, whatever the bars do.
+  open func setMinimumViewportInset(_ minimum: UIEdgeInsets, maximumViewportInset maximum: UIEdgeInsets) { minimumViewportInset = minimum; maximumViewportInset = maximum }
+  @preconcurrency open func startDownload(using request: URLRequest, completionHandler: @escaping @MainActor @Sendable (WKDownload) -> Void) { let file = WKDownload(request, from: self); completionHandler(file); file.start() }
+  @nonobjc open func startDownload(using request: URLRequest) async -> WKDownload { let file = WKDownload(request, from: self); file.start(); return file }
   open var underPageBackgroundColor: UIColor! = .systemBackground
   open var interactionState: Any? { get { url } set { if let u = newValue as? URL { load(URLRequest(url: u)) } } }
   open class func handlesURLScheme(_ scheme: String) -> Bool { ["http", "https", "file", "about", "data", "blob"].contains(scheme.lowercased()) }
@@ -68,13 +91,27 @@ import FoundationNetworking
     setUp()
   }
   public convenience init() { self.init(frame: .zero, configuration: WKWebViewConfiguration()) }
-  public override convenience init(frame: CGRect) { self.init(frame: frame, configuration: WKWebViewConfiguration()) }
+  public override convenience init(frame: CGRect) {
+    let given = WKWebView.asked; WKWebView.asked = nil
+    self.init(frame: frame, configuration: given ?? WKWebViewConfiguration())
+  }
+  private static var asked: WKWebViewConfiguration?
+  /// What the source rewriter makes of `self.init(frame:configuration:)` in an app's class members. It goes through init(frame:),
+  /// which every subclass has, and from there into the subclass's own initializer.
+  public static func _made<T: WKWebView>(_ type: T.Type, frame: CGRect, configuration: WKWebViewConfiguration? = nil) -> T {
+    asked = configuration
+    return (type as UIView.Type).init(frame: frame) as! T
+  }
   public required init?(coder: NSCoder) {
     configuration = WKWebViewConfiguration()
     super.init(coder: coder)
     setUp()
   }
-  isolated deinit { if let target { Browser.shared.send("Target.closeTarget", ["targetId": target]) }; if let page { Browser.shared.detach(page) } }
+  // Not isolated, because a subclass with a deinit of its own couldn't override that.
+  deinit {
+    if let target { Browser.shared.send("Target.closeTarget", ["targetId": target]) }
+    if let page { DispatchQueue.main.async { Browser.shared.detach(page) } }
+  }
 
   private func setUp() {
     backgroundColor = .systemBackground
@@ -170,6 +207,7 @@ import FoundationNetworking
   }
   /// The browser sends pictures only while the view is in a window. Apps load pages ahead of time, and every picture costs time.
   private var isStreaming = false
+  private var snapshots = 0  // that are being taken
   private func stream() {
     guard !mainFrame.isEmpty, isStreaming != (window != nil) else { return }
     isStreaming.toggle()
@@ -193,7 +231,7 @@ import FoundationNetworking
   private func look() { send("Emulation.setEmulatedMedia", ["features": [["name": "prefers-color-scheme", "value": traitCollection.userInterfaceStyle == .dark ? "dark" : "light"]]]) }
   open override func traitCollectionDidChange(_ previous: UITraitCollection?) { super.traitCollectionDidChange(previous); look() }
   private func show(_ image: CGImage) {
-    guard !hidesPicture else { return }
+    guard !hidesPicture, snapshots == 0 else { return }
     hasFrame = true
     CATransaction.begin(); CATransaction.setDisableActions(true)
     picture.shown.contents = image; picture.shown.frame = CGRect(x: 0, y: 0, width: CGFloat(image.width) / UIScreen.main.scale, height: CGFloat(image.height) / UIScreen.main.scale)
@@ -203,7 +241,7 @@ import FoundationNetworking
 
   // MARK: Loading
 
-  private var current: WKNavigation?, isCommitted = false, isAllowed = false, pending: URLRequest?, pages: [String: (Data, String)] = [:], folders: [String: URL] = [:], count = 0
+  private var current: WKNavigation?, isCommitted = false, isAllowed = false, pending: URLRequest?, stops = 0, pages: [String: (Data, String)] = [:], folders: [String: URL] = [:], count = 0
   private var kind = WKNavigationType.other, loader: String?
 
   /*@objc(loadRequest:)*/ @discardableResult open func load(_ request: URLRequest) -> WKNavigation? {
@@ -230,12 +268,14 @@ import FoundationNetworking
   @discardableResult open func loadSimulatedRequest(_ request: URLRequest, response: URLResponse, responseData data: Data) -> WKNavigation {
     load(data, mimeType: response.mimeType ?? "text/html", characterEncodingName: response.textEncodingName ?? "utf-8", baseURL: request.url!) ?? WKNavigation()
   }
-  @discardableResult open func reload() -> WKNavigation? { url == nil ? nil : begin(URLRequest(url: url!), .reload) { self.send("Page.reload") } }
-  @discardableResult open func reloadFromOrigin() -> WKNavigation? { url == nil ? nil : begin(URLRequest(url: url!), .reload) { self.send("Page.reload", ["ignoreCache": true]) } }
-  @discardableResult open func goBack() -> WKNavigation? { backForwardList.backItem.flatMap { go(to: $0) } }
-  @discardableResult open func goForward() -> WKNavigation? { backForwardList.forwardItem.flatMap { go(to: $0) } }
+  // Toolbar buttons are often aimed straight at these.
+  @objc @discardableResult open func reload() -> WKNavigation? { url == nil ? nil : begin(URLRequest(url: url!), .reload) { self.send("Page.reload") } }
+  @objc @discardableResult open func reloadFromOrigin() -> WKNavigation? { url == nil ? nil : begin(URLRequest(url: url!), .reload) { self.send("Page.reload", ["ignoreCache": true]) } }
+  @objc @discardableResult open func goBack() -> WKNavigation? { backForwardList.backItem.flatMap { go(to: $0) } }
+  @objc @discardableResult open func goForward() -> WKNavigation? { backForwardList.forwardItem.flatMap { go(to: $0) } }
   /*@objc(goToBackForwardListItem:)*/ @discardableResult open func go(to item: WKBackForwardListItem) -> WKNavigation? { begin(URLRequest(url: item.url), .backForward) { self.send("Page.navigateToHistoryEntry", ["entryId": item.id]) } }
-  open func stopLoading() {
+  @objc open func stopLoading() {
+    stops += 1
     send("Page.stopLoading")
     if isLoading { fail(NSError(domain: NSURLErrorDomain, code: NSURLErrorCancelled, userInfo: [NSLocalizedDescriptionKey: "cancelled"])) }
   }
@@ -258,6 +298,9 @@ import FoundationNetworking
       let name = NSRegularExpression.escapedPattern(for: s), from = "(?i)(?<![a-z0-9+.-])" + name
       return text.replacingOccurrences(of: from + "://", with: "\(web)://\(s).scheme.tapsim.invalid/", options: .regularExpression)
         .replacingOccurrences(of: "(?i)(?<=[\"'(=])" + name + ":(?=[^\\s\"'/])", with: "\(web)://\(s).plain.scheme.tapsim.invalid/", options: .regularExpression)
+        // Pages ask `location.protocol === 'app:'`, and the browser can only answer http:
+        .replacingOccurrences(of: "(?i)(?<=[!=]=\\s{0,4}[\"'`])" + name + ":(?=[\"'`])", with: "\(web):", options: .regularExpression)
+        .replacingOccurrences(of: "(?i)(?<=[\"'`])" + name + ":(?=[\"'`]\\s*[!=]==?[^=])", with: "\(web):", options: .regularExpression)
     }
   }
   /// `app://host/path` becomes an address that Chromium takes, and that a WKURLSchemeHandler answers.
@@ -286,13 +329,16 @@ import FoundationNetworking
       return n
     }
     isLoading = true
-    ready {
+    let stop = stops
+    // The app hears of the page only after load returns, as its first question goes through another program in WebKit
+    ready { DispatchQueue.main.async {
+      guard stop == self.stops else { return }
       self.ask(WKNavigationAction(source: frame, target: frame, type: type, request: request)) { allowed in
         guard allowed else { self.isLoading = false; self._refused?(n, NSError(domain: "WebKitErrorDomain", code: 102, userInfo: [NSLocalizedDescriptionKey: "Frame load interrupted", NSURLErrorFailingURLErrorKey: request.url as Any])); return }
         self.isAllowed = true; self.pending = request
         self.start(n); work()
       }
-    }
+    } }
     return n
   }
   /// Navigation delegates don't hear of a page that they refused before it started. SwiftUI's WebPage has someone waiting for it.
@@ -302,7 +348,7 @@ import FoundationNetworking
     var asked = false
     d.webView(self, decidePolicyFor: action, preferences: configuration.defaultWebpagePreferences) { policy, _ in
       precondition(!asked, "Completion handler passed to -[WKNavigationDelegate webView:decidePolicyForNavigationAction:preferences:decisionHandler:] was called more than once"); asked = true
-      if policy == .download { d.webView(self, navigationAction: action, didBecome: WKDownload(action.request)) }
+      if policy == .download { let file = WKDownload(action.request, from: self); d.webView(self, navigationAction: action, didBecome: file); file.start() }
       then(policy == .allow)
     }
   }
@@ -369,7 +415,11 @@ import FoundationNetworking
       // A page that Chromium has kept as it was is there at once, and doesn't load
       if p["type"] as? String == "BackForwardCacheRestore" { loaded() }
     case "Page.navigatedWithinDocument": if isMain { url = outside(p["url"] as? String ?? ""); history() }
-    case "Page.domContentEventFired": estimatedProgress = max(estimatedProgress, 0.8)
+    case "Page.domContentEventFired":
+      estimatedProgress = max(estimatedProgress, 0.8)
+      #if SIM_OBJC_RUNTIME
+      if observedRendering != 0 { evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(1))))", waits: true) { [weak self] _, e in if e == nil { self?.tellRendered() } } }
+      #endif
     case "Page.loadEventFired": loaded()
     case "Network.loadingFailed": if p["type"] as? String == "Document" { lostBy = p["errorText"] as? String }
     case "Page.windowOpen":
@@ -446,7 +496,7 @@ import FoundationNetworking
       d.webView(self, decidePolicyFor: response) { [self] policy in
         if policy == .allow { send("Fetch.continueRequest", ["requestId": id]); return }
         send("Fetch.failRequest", ["requestId": id, "errorReason": "Aborted"])
-        if policy == .download { d.webView(self, navigationResponse: response, didBecome: WKDownload(request)) }
+        if policy == .download { let file = WKDownload(request, from: self); d.webView(self, navigationResponse: response, didBecome: file); file.start() }
         fail(NSError(domain: "WebKitErrorDomain", code: 102, userInfo: [NSLocalizedDescriptionKey: "Frame load interrupted", NSURLErrorFailingURLErrorKey: u]))
       }
       return
@@ -525,6 +575,8 @@ import FoundationNetworking
     let names = String(decoding: (try? JSONSerialization.data(withJSONObject: Array(c.handlers.keys).sorted())) ?? Data("[]".utf8), as: UTF8.self)
     let bridge = """
       (() => {
+        // WebKit has no service workers in pages that a WKURLSchemeHandler answers
+        if (location.host.endsWith('.scheme.tapsim.invalid')) delete Navigator.prototype.serviceWorker;
         const post = window._tapsimPost; if (!post) return;
         const w = window.webkit = window.webkit || {}, h = w.messageHandlers = {};
         const s = window._tapsim = window._tapsim || {n: 0, waiting: {}};
@@ -543,7 +595,7 @@ import FoundationNetworking
     let scripts = [bridge] + c.userScripts.map { s in
       let once = s.isForMainFrameOnly ? "if (window === window.top) " : ""
       // The source runs as if it stood in the page, so its names are global
-      let text = String(decoding: (try? JSONSerialization.data(withJSONObject: [s.source])) ?? Data("[\"\"]".utf8), as: UTF8.self)
+      let text = String(decoding: (try? JSONSerialization.data(withJSONObject: [inside(s.source)])) ?? Data("[\"\"]".utf8), as: UTF8.self)
       let run = "(0, eval)(\(text)[0])"
       return s.injectionTime == .atDocumentStart ? once + run : once + "(document.readyState === 'loading' ? addEventListener('DOMContentLoaded', () => { \(run) }) : \(run))"
     }
@@ -576,7 +628,7 @@ import FoundationNetworking
     guard JSONSerialization.isValidJSONObject([v]), let d = try? JSONSerialization.data(withJSONObject: [v]) else { return nil }
     return String(String(decoding: d, as: UTF8.self).dropFirst().dropLast())
   }
-  private func evaluate(_ expression: String, waits: Bool, _ done: ((Any?, (any Error)?) -> Void)?) {
+  /*@nonobjc*/ func evaluate(_ expression: String, waits: Bool, _ done: ((Any?, (any Error)?) -> Void)?) {
     guard Browser.shared.isRunning else { DispatchQueue.main.async { done?(nil, WKError(.webViewInvalidated, "There is no Chromium to run scripts in.")) }; return }
     ready {
       self.send("Runtime.evaluate", ["expression": self.inside(expression), "returnByValue": true, "awaitPromise": waits, "userGesture": true]) { r, failure in
@@ -609,6 +661,10 @@ import FoundationNetworking
   @preconcurrency open func callAsyncJavaScript(_ functionBody: String, arguments: [String: Any] = [:], in frame: WKFrameInfo? = nil, in contentWorld: WKContentWorld, completionHandler: (@MainActor @Sendable (Result<Any, any Error>) -> Void)? = nil) {
     evaluate(function(functionBody, arguments), waits: true) { v, e in completionHandler?(e.map { .failure($0) } ?? .success(v ?? NSNull())) }
   }
+  /// The name that Objective-C's own method has in Swift.
+  @preconcurrency public func __callAsyncJavaScript(_ functionBody: String, arguments: [String: Any]?, inFrame frame: WKFrameInfo?, in contentWorld: WKContentWorld, completionHandler: (@MainActor @Sendable (Any?, (any Error)?) -> Void)? = nil) {
+    evaluate(function(functionBody, arguments ?? [:]), waits: true) { v, e in completionHandler?(e == nil ? v ?? NSNull() : nil, e) }
+  }
   @discardableResult open func callAsyncJavaScript(_ functionBody: String, arguments: [String: Any] = [:], in frame: WKFrameInfo? = nil, contentWorld: WKContentWorld) async throws -> Any? {
     let text = function(functionBody, arguments)
     let r: Result<Any?, any Error> = await withCheckedContinuation { c in evaluate(text, waits: true) { v, e in nonisolated(unsafe) let r: Result<Any?, any Error> = e.map { .failure($0) } ?? .success(v); c.resume(returning: r) } }
@@ -621,7 +677,11 @@ import FoundationNetworking
     ready { [self] in
       let r = (configuration?.rect).flatMap { $0.isNull ? nil : $0 } ?? CGRect(origin: .zero, size: viewport.size), scale = (configuration?.snapshotWidth).map { $0.doubleValue / r.width } ?? 1
       let at = scroller.pageOffset
+      snapshots += 1
       send("Page.captureScreenshot", ["format": "png", "clip": ["x": r.minX + at.x, "y": r.minY + at.y, "width": r.width, "height": r.height, "scale": scale]]) { a, error in
+        self.snapshots -= 1
+        // Chromium draws the whole page for a snapshot in the snapshot's size, and sends that as the page's picture. This asks for the real one.
+        if self.snapshots == 0, self.isStreaming { self.send("Page.stopScreencast"); self.isStreaming = false; self.stream() }
         let image = (a["data"] as? String).flatMap { Data(base64Encoded: $0) }.flatMap { UIImage(data: $0, scale: UIScreen.main.scale) }
         completionHandler(image, image == nil ? WKError(.unknown, error ?? "No picture") : nil)
       }
@@ -759,4 +819,9 @@ private final class SchemeTask: NSObject, WKURLSchemeTask {
     if Browser.logs { Browser.log("the app has no answer for \(request.url?.absoluteString ?? ""): \(error)", []) }
     done?(nil, nil); done = nil
   }
+}
+
+/*@nonobjc*/ extension WKWebView {
+  /// Always without one: Chromium checks certificates itself.
+  public var serverTrust: SecTrust? { nil }
 }

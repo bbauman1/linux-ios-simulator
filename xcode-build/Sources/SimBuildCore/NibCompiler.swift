@@ -246,7 +246,7 @@ public final class NibCompiler {
         }
         for (name, value) in element.attributes {
             // A view without constraints of its own, which Xcode pins where it stands
-            if name == "translatesAutoresizingMaskIntoConstraints", element.attributes["fixedFrame"] == "YES" { continue }
+            if name == "translatesAutoresizingMaskIntoConstraints", element.attributes["fixedFrame"] == "YES" || element.children.contains(where: { $0.attributes["key"] == "autoresizingMask" }) { continue }
             set(name, value, rule: NibSchema.rule(name, of: kind), element: element, id: id, properties: &properties, create: &create)
         }
     }

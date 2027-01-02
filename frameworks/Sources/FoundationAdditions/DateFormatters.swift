@@ -77,8 +77,9 @@ open class DateComponentsFormatter: Formatter, @unchecked Sendable {
   ]
   private var usedCalendar: Calendar { calendar ?? .current }
 
-  open func string(from start: Date, to end: Date) -> String? {
-    let parts = allowedUnits.isEmpty ? Self.parts : Self.parts.filter { allowedUnits.contains($0.unit) }
+  open func string(from start: Date, to end: Date) -> String? { string(from: start, to: end, without: nil) }
+  private func string(from start: Date, to end: Date, without left: Calendar.Component?) -> String? {
+    let parts = allowedUnits.isEmpty ? Self.parts.filter { $0.component != left } : Self.parts.filter { allowedUnits.contains($0.unit) }
     guard !parts.isEmpty else { return nil }
     let calendar = usedCalendar
     func split(_ parts: [Part], _ end: Date) -> [Int] {
@@ -104,7 +105,9 @@ open class DateComponentsFormatter: Formatter, @unchecked Sendable {
   }
   open func string(from components: DateComponents) -> String? {
     let start = referenceDate ?? Date(timeIntervalSinceReferenceDate: 0)
-    return usedCalendar.date(byAdding: components, to: start).flatMap { string(from: start, to: $0) }
+    // Seven days given as days stay "7 days" on iOS, and don't become a week.
+    let left: Calendar.Component? = components.weekOfMonth == nil ? .weekOfMonth : nil
+    return usedCalendar.date(byAdding: components, to: start).flatMap { string(from: start, to: $0, without: left) }
   }
   open override func string(for object: Any?) -> String? { (object as? DateComponents).flatMap { string(from: $0) } }
   open class func localizedString(from components: DateComponents, unitsStyle: UnitsStyle) -> String? {

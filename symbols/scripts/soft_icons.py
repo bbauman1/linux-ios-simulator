@@ -943,10 +943,10 @@ def kitchen_weight(w, solid):
     return union(subtract(knob, body), shell(body, w, solid))
 
 
-def _sheets(w, tops):
+def _sheets(w, tops, heights=(-52, 0, 52)):
     """Flat sheets above each other. tops: which of them are solid, from the top."""
     path, cover = Path(), Path()
-    for y, full in zip((-52, 0, 52), tops):
+    for y, full in zip(heights, tops):
         sheet = polygon((0, y - 52, 14), (112, y, 12), (0, y + 52, 14), (-112, y, 12))
         path = union(path, subtract(shell(sheet, w, full), cover))
         cover = union(cover, grown(sheet, 10))
@@ -955,6 +955,18 @@ def _sheets(w, tops):
 
 def sheets_top(w, solid):
     return _sheets(fine(w, 22), (True, False, False))
+
+
+def sheets_bottom(w, solid):
+    return _sheets(fine(w, 22), (False, False, True))
+
+
+def two_sheets_top(w, solid):
+    return _sheets(fine(w, 22), (True, False), (-28, 28))
+
+
+def two_sheets_bottom(w, solid):
+    return _sheets(fine(w, 22), (False, True), (-28, 28))
 
 
 def sheets_dotted(w, solid):
@@ -1571,3 +1583,16 @@ def wifi_warning(w, solid):
     waves = union(*(curve(w, 0, 80, r, r, -90 - a, -90 + a) for r, a in ((68, 42), (118, 44), (168, 44))))
     room = union(own.stroke(own.polyline((128, 128 - 30), (128, 128 + 90)), w * 1.1 + 34), disc(0, 80, 26 + w * 0.5))
     return own.layered(mark, subtract(waves, room))
+
+
+def desktop_download(w, solid):
+    t = fine(w, 25)
+    base = subtract(desktop(w, solid), grown(union(line(t, (0, -140), (0, 14)), line(t, (-32, -18), (0, 14), (32, -18)))))
+    return union(base, line(t, (0, -136), (0, 12)), line(t, (-32, -20), (0, 12), (32, -20)))
+
+
+portrait_center = _part(0.2, 0.22, 0.6, 0.56, frame=portrait)
+
+
+def tablet_button(w, solid):
+    return union(shell(rect(-84, -108, 168, 216, 28), w, False), disc(0, 80 - w * 0.4, 7 + fine(w) * 0.2))

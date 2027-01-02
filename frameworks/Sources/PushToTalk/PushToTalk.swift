@@ -120,6 +120,8 @@ public struct PTChannelError: CustomNSError, Hashable, Sendable {
   public static var transmissionNotAllowed: PTChannelError.Code { .transmissionNotAllowed }
 }
 extension PTChannelError { public enum Code: Int, Sendable {
+  /// `catch PTChannelError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? PTChannelError)?.code == code }
   case unknown
   case appNotForeground
   case channelNotFound
@@ -145,6 +147,8 @@ public struct PTInstantiationError: CustomNSError, Hashable, Sendable {
   public static var instantiationAlreadyInProgress: PTInstantiationError.Code { .instantiationAlreadyInProgress }
 }
 extension PTInstantiationError { public enum Code: Int, Sendable {
+  /// `catch PTInstantiationError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? PTInstantiationError)?.code == code }
   case unknown
   case invalidPlatform
   case missingBackgroundMode

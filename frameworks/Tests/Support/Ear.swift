@@ -9,7 +9,7 @@ nonisolated final class Ear: @unchecked Sendable {
     let path = NSTemporaryDirectory() + "/ear-\(getpid())"; unlink(path); setenv("SIMLINK_SOUND", path, 1)
     var address = sockaddr_un(); address.sun_family = sa_family_t(AF_UNIX)
     withUnsafeMutableBytes(of: &address.sun_path) { $0.copyBytes(from: Array(path.utf8).prefix($0.count - 1)) }
-    let server = socket(AF_UNIX, Int32(SOCK_STREAM.rawValue), 0)
+    let server = socket(AF_UNIX, 1 /* SOCK_STREAM */, 0)
     let size = socklen_t(MemoryLayout<sockaddr_un>.size)
     _ = withUnsafePointer(to: &address) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(server, $0, size) } }; listen(server, 4)
     Thread.detachNewThread { [self] in while case let app = accept(server, nil, nil), app >= 0 { Thread.detachNewThread { self.hear(app) } } }

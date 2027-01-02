@@ -57,3 +57,47 @@ extension URL {
   }
 }
 extension FormatStyle where Self == URL.FormatStyle { public static var url: Self { .init() } }
+
+// Reading addresses: try URL(text, strategy: .url). Each part is needed, may be missing, or has a value for when it is.
+extension URL {
+  public init<S: Foundation.ParseStrategy>(_ value: S.ParseInput, strategy: S) throws where S.ParseOutput == URL { self = try strategy.parse(value) }
+
+  public struct ParseStrategy: Foundation.ParseStrategy, Hashable, Codable, Sendable {
+    public enum ComponentParseStrategy<Component: Codable & Hashable & Sendable>: Codable, Hashable, Sendable { case required, optional, defaultValue(Component) }
+    private var schemePart: ComponentParseStrategy<String>
+    private var userPart: ComponentParseStrategy<String>
+    private var passwordPart: ComponentParseStrategy<String>
+    private var hostPart: ComponentParseStrategy<String>
+    private var portPart: ComponentParseStrategy<Int>
+    private var pathPart: ComponentParseStrategy<String>
+    private var queryPart: ComponentParseStrategy<String>
+    private var fragmentPart: ComponentParseStrategy<String>
+    public init(scheme: ComponentParseStrategy<String> = .required, user: ComponentParseStrategy<String> = .optional, password: ComponentParseStrategy<String> = .optional, host: ComponentParseStrategy<String> = .required, port: ComponentParseStrategy<Int> = .optional, path: ComponentParseStrategy<String> = .optional, query: ComponentParseStrategy<String> = .optional, fragment: ComponentParseStrategy<String> = .optional) {
+      schemePart = scheme; userPart = user; passwordPart = password; hostPart = host; portPart = port; pathPart = path; queryPart = query; fragmentPart = fragment
+    }
+    public func scheme(_ strategy: ComponentParseStrategy<String> = .required) -> Self { var s = self; s.schemePart = strategy; return s }
+    public func user(_ strategy: ComponentParseStrategy<String> = .optional) -> Self { var s = self; s.userPart = strategy; return s }
+    public func password(_ strategy: ComponentParseStrategy<String> = .optional) -> Self { var s = self; s.passwordPart = strategy; return s }
+    public func host(_ strategy: ComponentParseStrategy<String> = .required) -> Self { var s = self; s.hostPart = strategy; return s }
+    public func port(_ strategy: ComponentParseStrategy<Int> = .optional) -> Self { var s = self; s.portPart = strategy; return s }
+    public func path(_ strategy: ComponentParseStrategy<String> = .optional) -> Self { var s = self; s.pathPart = strategy; return s }
+    public func query(_ strategy: ComponentParseStrategy<String> = .optional) -> Self { var s = self; s.queryPart = strategy; return s }
+    public func fragment(_ strategy: ComponentParseStrategy<String> = .optional) -> Self { var s = self; s.fragmentPart = strategy; return s }
+    public func parse(_ value: String) throws -> URL {
+      let wrong = CocoaError(.formatting, userInfo: [NSDebugDescriptionErrorKey: "Cannot parse \(value). String should adhere to the preferred format of the locale, such as https://www.example.com."])
+      guard var c = URLComponents(string: value.trimmingCharacters(in: .whitespacesAndNewlines)) else { throw wrong }
+      func fill<T>(_ path: WritableKeyPath<URLComponents, T?>, _ rule: ComponentParseStrategy<T>) throws {
+        let found = c[keyPath: path]
+        guard found == nil || (found as? String)?.isEmpty == true else { return }
+        switch rule { case .required: throw wrong; case .optional: break; case .defaultValue(let v): c[keyPath: path] = v }
+      }
+      try fill(\.scheme, schemePart); try fill(\.user, userPart); try fill(\.password, passwordPart); try fill(\.host, hostPart)
+      try fill(\.port, portPart); try fill(\.query, queryPart); try fill(\.fragment, fragmentPart)
+      if c.path.isEmpty { switch pathPart { case .required: throw wrong; case .optional: break; case .defaultValue(let v): c.path = v } }
+      guard let url = c.url else { throw wrong }
+      return url
+    }
+  }
+}
+extension Foundation.ParseStrategy where Self == URL.ParseStrategy { public static var url: Self { .init() } }
+extension URL.FormatStyle: ParseableFormatStyle { public var parseStrategy: URL.ParseStrategy { .init() } }

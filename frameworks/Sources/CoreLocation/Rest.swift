@@ -20,6 +20,7 @@ extension CLLocationManager {
   public func requestHistoricalLocations(purposeKey: String, sampleCount: Int, completionHandler: @escaping ([CLLocation], (any Error)?) -> Void) { _idle(); return completionHandler([], _unavailable()) }
   public func requestHistoricalLocations(purposeKey: String, sampleCount: Int) async throws -> [CLLocation] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[CLLocation], any Error>) in requestHistoricalLocations(purposeKey: purposeKey, sampleCount: sampleCount, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
 }
+#if !SIM_OBJC_RUNTIME
 extension CLLocationManagerDelegate {
   public func locationManager(_ a: CLLocationManager, didUpdateTo: CLLocation, from: CLLocation) {  }
   public func locationManager(_ a: CLLocationManager, didFinishDeferredUpdatesWithError: (any Error)?) {  }
@@ -27,6 +28,7 @@ extension CLLocationManagerDelegate {
   public func locationManager(_ a: CLLocationManager, didRangeBeacons: [CLBeacon], in c: CLBeaconRegion) {  }
   public func locationManager(_ a: CLLocationManager, rangingBeaconsDidFailFor: CLBeaconRegion, withError: any Error) {  }
 }
+#endif
 public protocol CLBodyIdentifiable: NSObjectProtocol {
 }
 extension CLLocationUpdate.Updates { public struct Iterator: @unchecked Sendable {
@@ -60,6 +62,8 @@ public struct CLLocationPushServiceError: CustomNSError, Hashable, Sendable {
   public static var unsupportedPlatform: CLLocationPushServiceError.Code { .unsupportedPlatform }
 }
 extension CLLocationPushServiceError { public enum Code: Int, Sendable {
+  /// `catch CLLocationPushServiceError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? CLLocationPushServiceError)?.code == code }
   case unknown = 0
   case missingPushExtension = 1
   case missingPushServerEnvironment = 2

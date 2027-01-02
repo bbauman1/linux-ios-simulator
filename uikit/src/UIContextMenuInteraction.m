@@ -115,7 +115,7 @@ static const CGFloat kPressLift = 1.055;  // measured at the end of the press on
   if (!_config) return NO;
   _preview = nil;
   if ([d respondsToSelector:@selector(contextMenuInteraction:configuration:highlightPreviewForItemWithIdentifier:)]) _preview = [d contextMenuInteraction:self configuration:_config highlightPreviewForItemWithIdentifier:_config.identifier];
-  else if ([d respondsToSelector:@selector(contextMenuInteraction:previewForHighlightingMenuWithConfiguration:)]) _preview = [d contextMenuInteraction:self previewForHighlightingMenuWithConfiguration:_config];
+  if (!_preview && [d respondsToSelector:@selector(contextMenuInteraction:previewForHighlightingMenuWithConfiguration:)]) _preview = [d contextMenuInteraction:self previewForHighlightingMenuWithConfiguration:_config];
   if (!_preview.view.window) _preview = [[UITargetedPreview alloc] initWithView:_view];
   _growing = YES;
   UIView *v = _preview.view;

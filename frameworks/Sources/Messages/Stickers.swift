@@ -36,7 +36,7 @@ open class MSSticker: NSObject, @unchecked Sendable {
   return (pictures, pictures.count > 1 ? duration : 0)
 }
 
-open class MSStickerView: UIView {
+@preconcurrency @MainActor open class MSStickerView: UIView {
   private let picture = UIImageView()
   open var sticker: MSSticker? { didSet { load() } }
   /// The length of one round of the sticker's animation, 0 for a still one.
@@ -60,7 +60,7 @@ open class MSStickerView: UIView {
 }
 
 /// A grid of stickers: four, three or two next to each other on an iPhone, by size.
-open class MSStickerBrowserView: UIView {
+@preconcurrency @MainActor open class MSStickerBrowserView: UIView {
   private let scroll = UIScrollView()
   private var cells: [MSStickerView] = []
   open weak var dataSource: (any MSStickerBrowserViewDataSource)? { didSet { reloadData() } }
@@ -93,7 +93,7 @@ open class MSStickerBrowserView: UIView {
   }
 }
 
-open class MSStickerBrowserViewController: UIViewController, MSStickerBrowserViewDataSource {
+@preconcurrency @MainActor open class MSStickerBrowserViewController: UIViewController, MSStickerBrowserViewDataSource {
   public let stickerSize: MSStickerSize
   public private(set) lazy var stickerBrowserView = MSStickerBrowserView(frame: CGRect(x: 0, y: 0, width: 320, height: 320), stickerSize: stickerSize)
   public init(stickerSize: MSStickerSize) { self.stickerSize = stickerSize; super.init(nibName: nil, bundle: nil) }

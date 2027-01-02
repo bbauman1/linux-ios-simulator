@@ -200,6 +200,8 @@ public struct ENError: CustomNSError, Hashable, Sendable {
   public static var travelStatusNotAvailable: ENError.Code { .travelStatusNotAvailable }
 }
 extension ENError { public enum Code: Int, Sendable {
+  /// `catch ENError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? ENError)?.code == code }
   case apiMisuse
   case badFormat
   case badParameter

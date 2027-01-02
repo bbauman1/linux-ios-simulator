@@ -100,6 +100,15 @@ import Testing
         #expect(letters[2].frame.minX > letters[1].frame.maxX + 1)
         for (a, b) in zip(letters.dropFirst(2), letters.dropFirst(3)) { #expect(abs(a.frame.maxX - b.frame.minX) < 0.5) }
     }
+    @Test func glassIsPlacedByAProjection() throws {
+        let glass = GlassDrawing(kind: .regular, isDark: false, shapes: [.init(rect: CGRect(x: 10, y: 20, width: 100, height: 60), cornerRadius: 10)])
+        let moved = try #require(glass.projected { CGPoint(x: $0.x * 2, y: $0.y + 5) })
+        #expect(moved.shapes[0].rect == CGRect(x: 20, y: 25, width: 200, height: 60))
+        // The right side is further away.
+        let tilted = try #require(glass.projected { CGPoint(x: $0.x / (1 + $0.x / 200), y: 50 + ($0.y - 50) / (1 + $0.x / 200)) }?.shapes[0].placedOutline)
+        #expect(tilted.contains(CGPoint(x: 15, y: 30)) && !tilted.contains(CGPoint(x: 70, y: 28)) && tilted.contains(CGPoint(x: 70, y: 40)))
+        #expect(glass.projected { $0.x > 50 ? nil : $0 } == nil)
+    }
     @Test func glassButtonsFollowTheirSizeAndShape() throws {
         func pane(_ view: some View) -> (CGRect, GlassDrawing.Shape, Path?)? {
             let host = ViewHost(size: CGSize(width: 390, height: 844), rootView: view)
@@ -155,6 +164,20 @@ import Testing
     let h = phone(Image("flavors/box", bundle: Bundle(path: folder.path)))
     #expect(h.labels == ["flavors/box"])
     #expect(phone(Image("flavors/box", bundle: Bundle(path: folder.path), label: Text("A box"))).labels == ["A box"])
+}
+
+@MainActor @Test func symbolsCanShareOneDrawing() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("shared-\(UUID().uuidString)"), assets = folder.appendingPathComponent("Assets.simassets")
+    try FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    try Data(#"{"version": 1, "symbols": {"bull": {"renditions": [{"file": "bull.svg"}]}}}"#.utf8).write(to: assets.appendingPathComponent("index.json"))
+    try Data("""
+    <svg><defs><g id="art" fill="#000"><g><path d="M0 0h10v-10H0Z"/></g></g></defs><g id="Symbols"><g id="Regular-M" transform="matrix(1 0 0 1 100 500)">
+      <use xlink:href="#art" x="5" transform="matrix(2 0 0 2 0 0)"/></g></g></svg>
+    """.utf8).write(to: assets.appendingPathComponent("bull.svg"))
+    let name = CustomSymbol.prefix + BundledName.join("bull", Bundle(path: folder.path))
+    let (symbol, _) = try #require(CustomSymbol.variant(SymbolRequest(name: name, font: ResolvedFont(size: 20), scale: 2)))
+    #expect(symbol.parts.count == 1 && symbol.ink == CGRect(x: 0, y: -20, width: 20, height: 20) && symbol.width == 20)
 }
 
 @MainActor @Test func assetCatalogsSayWhichImagesAreTemplates() throws {

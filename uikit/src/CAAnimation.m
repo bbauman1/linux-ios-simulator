@@ -354,6 +354,9 @@ static SrAnimation *Build(CAPropertyAnimation *p, CALayer *layer, CFTimeInterval
       BOOL own = f.keyTimes.count >= count;
       for (NSUInteger i = 0; i < count; i++) {
         double t = own ? [f.keyTimes[i] doubleValue] : discrete ? (double)i / count : count > 1 ? (double)i / (count - 1) : 0;
+        // With one more time than values, each value has a start and an end. One that ends as it starts at the very end is never
+        // shown, also not while the animation stays on its last frame. Lottie writes when a layer hides this way.
+        if (discrete && keys && f.keyTimes.count > count && t >= 1) continue;
         double v[kMax]; int c = 0;
         if (k.key == SR_KEY_PATH) { sr_animation_add_path(a, t, SIMPath((__bridge CGPathRef)f.values[i])); keys++; }
         else if (Value(f.values[i], k, model, v, &c)) { sr_animation_add_keyframe(a, t, v, c); keys++; }
@@ -391,7 +394,7 @@ static SrAnimation *Build(CAPropertyAnimation *p, CALayer *layer, CFTimeInterval
 #pragma mark Running
 
 // One animation added to a layer: the app's copy, and the renderer's animations that carry it out.
-@interface SIMRecord : NSObject { @public CAAnimation *_animation; NSMutableArray<NSString *> *_parts; NSInteger _left; BOOL _finished, _named, _started; NSArray *_own; double _begin; }
+@interface SIMRecord : NSObject { @public CAAnimation *_animation; NSMutableArray<NSString *> *_parts; NSInteger _left; BOOL _finished, _named, _started, _awaited; NSArray *_own; double _begin; }
 @end
 @implementation SIMRecord
 @end
@@ -445,6 +448,11 @@ static Level LevelOf(CAAnimation *a, CFTimeInterval inherited) {
 // NO while the animation doesn't run.
 static BOOL Inside(Level l, double t, double *out) {
   double x = (t - l.begin) * l.speed + l.offset, once = l.duration * (l.back ? 2 : 1);
+  // Apps work out the lengths of a group and its members in different ways, so the last digits can differ. An end that is
+  // shared is still inside: Lottie's pictures stay on their last frame this way.
+  const double close = 1e-6;
+  if (x < 0 && x > -close) x = 0;
+  if (x > once * l.count && x < once * l.count + close) x = once * l.count;
   if (x < 0) { *out = 0; return l.before; }
   if (x > once * l.count) { *out = l.back ? 0 : l.duration; return l.after; }
   double c = x == once * l.count ? once : fmod(x, once);
@@ -638,7 +646,9 @@ static int Ask(SIMLeaf *f, double t, double *out) { return Current(f->_spare, f-
   [r->_parts addObject:part];
   r->_left++;
   __weak CALayer *weak = self;
-  [self simRun:a key:part.UTF8String begin:begin finite:finite states:SIMTransactionStates() done:^(BOOL finished) {
+  NSArray *states = SIMTransactionStates();
+  if (states.count) r->_awaited = YES;
+  [self simRun:a key:part.UTF8String begin:begin finite:finite states:states done:^(BOOL finished) {
     if (!finished) r->_finished = NO;
     if (--r->_left > 0) return;
     CALayer *me = weak;
@@ -789,7 +799,7 @@ static int Ask(SIMLeaf *f, double t, double *out) { return Current(f->_spare, f-
   SIMAfterLayout(^{
     CALayer *me = weak;
     if (!me || me.simRecords[key] != r) return;
-    if (!me.simOnScreen) { [me removeAnimationForKey:key]; return; }  // nothing would move it
+    if (!me.simOnScreen && !Stays(r)) { [me removeAnimationForKey:key]; return; }  // nothing would move it
     TellStart(r);
   });
 }
@@ -824,6 +834,24 @@ static BOOL ViewKey(CALayer *l, NSString *name, char *out, SIMKey *k) {
   if (r && self.simRecords[key] == r) [self.simRecords removeObjectForKey:key];  // one that had finished and stayed
   char view[16]; SIMKey k;
   if (!r && ViewKey(self, key, view, &k)) sr_layer_remove_animation(self.srLayer, view);
+}
+// Animations that are meant to stay (removedOnCompletion = NO) are still there when a layer comes back to the screen, as in
+// the rows of a list. One that somebody waits for ends, because nothing moves it off the screen.
+static BOOL Stays(SIMRecord *r) {
+  CAAnimation *a = r->_animation;
+  if (a.removedOnCompletion) return NO;
+  return !r->_left || isinf(a.repeatCount) || a.repeatCount >= 1e6 || isinf(a.repeatDuration) || !(a.delegate || r->_awaited);
+}
+- (void)simRemovePassingAnimations {
+  NSMutableArray *gone = [NSMutableArray new];
+  __block BOOL stays = NO;
+  [self.simRecords enumerateKeysAndObjectsUsingBlock:^(id k, id r, BOOL *stop) { if (Stays(r)) stays = YES; else [gone addObject:k]; }];
+  if (!stays) { [self removeAllAnimations]; return; }
+  for (NSString *k in gone) [self removeAnimationForKey:k];
+  for (size_t i = 0; i < sizeof kKeys / sizeof *kKeys; i++) {
+    char view[16]; SIMKey k;
+    if (ViewKey(self, @(kKeys[i].name), view, &k)) sr_layer_remove_animation(self.srLayer, view);
+  }
 }
 - (void)removeAllAnimations {
   sr_layer_remove_all_animations(self.srLayer);

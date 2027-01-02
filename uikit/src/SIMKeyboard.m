@@ -288,7 +288,7 @@ static BOOL IsPad(UIKeyboardType t) { return !SIMIsPad() && Digits(t); }
   NSString *before = self.simBefore;
   if (![before isEqualToString:_context]) {
     _context = [before copy];
-    UITextAutocapitalizationType cap = Trait(client, @selector(autocapitalizationType)) ? client.autocapitalizationType : UITextAutocapitalizationTypeSentences;
+    UITextAutocapitalizationType cap = Secure(client) ? UITextAutocapitalizationTypeNone : Trait(client, @selector(autocapitalizationType)) ? client.autocapitalizationType : UITextAutocapitalizationTypeSentences;
     if (_shift != 2) _byHand = NO;
     if (_shift != 2) _shift = !Secure(client) && [SIMCapitalizeTyped(@"a", before, cap) isEqualToString:@"A"];
   }
@@ -795,6 +795,7 @@ static BOOL Predicts(void) { static int on = -1; if (on < 0) { const char *e = g
 @interface _UIKBHost : UIView { @public UIView *_accessory, *_input, *_back; _UIKBSuggestions *_bar; _UIKBKeyboard *_keyboard; _UIKBTypingBar *_typing; }
 @end
 @implementation _UIKBHost
+- (BOOL)simPlacesSubviews { return YES; }
 @end
 @implementation UITextEffectsWindow
 // One that is sliding away takes no more touches.
@@ -924,7 +925,9 @@ void SIMUpdateKeyboard(void) {
   if (!gWindow) return;
   if (gWindow.windowScene != UIApplication.sharedApplication.keyWindow.windowScene) gWindow.windowScene = UIApplication.sharedApplication.keyWindow.windowScene;
   UIKeyboardAppearance look = keys ? TRAIT(r, keyboardAppearance) : 0;
-  UIUserInterfaceStyle style = look == UIKeyboardAppearanceDark ? UIUserInterfaceStyleDark : look == UIKeyboardAppearanceLight ? UIUserInterfaceStyleLight : UIUserInterfaceStyleUnspecified;
+  UIUserInterfaceStyle style = look == UIKeyboardAppearanceDark ? UIUserInterfaceStyleDark : look == UIKeyboardAppearanceLight ? UIUserInterfaceStyleLight
+    // Without a wish, the keys look like the field, which may be in a part of the app with a look of its own.
+    : keys && [r isKindOfClass:[UIView class]] ? ((UIView *)r).traitCollection.userInterfaceStyle : UIUserInterfaceStyleUnspecified;
 
   CGFloat accessoryHeight = accessory ? HeightOfBar(accessory) : 0, inputHeight = 0;
   // Apps hide the keyboard but keep the caret with an empty view: only a view that may stretch gets the usual height.

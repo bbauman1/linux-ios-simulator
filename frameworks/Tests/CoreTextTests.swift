@@ -16,7 +16,7 @@ func near(_ a: Double, _ b: Double, _ tolerance: Double, _ name: String) { check
 
 @main struct CoreTextTests {
     static func main() throws {
-        fonts(); try manager(); attributed(); positions(); breaking(); frames(); drawing()
+        fonts(); try manager(); attributed(); positions(); breaking(); frames(); drawing(); ruby()
         finish("CoreText")
     }
 
@@ -33,6 +33,7 @@ func near(_ a: Double, _ b: Double, _ tolerance: Double, _ name: String) { check
         var twice = CGAffineTransform(scaleX: 2, y: 2)
         near(Double(CTFontCreatePathForGlyph(bold, glyphs[0], &twice)!.boundingBoxOfPath.height), Double(box.height) * 2, 0.1, "path with a matrix")
         var space: [CGGlyph] = [0]; _ = CTFontGetGlyphsForCharacters(bold, [32], &space, 1); check(CTFontCreatePathForGlyph(bold, space[0], nil) == nil, "a space has no path")
+        let known = CTFontCopyCharacterSet(bold) as CharacterSet; check(known.contains("H") && known.contains("é") && known.contains(" ") && !known.contains("\u{E123}") && !known.contains("\u{2A6DE}"), "the characters of a font")
         let bigger = CTFontCreateCopyWithAttributes(bold, 24, nil, nil)
         same(CTFontGetSize(bigger), 24, "copy"); check(CTFontGetSymbolicTraits(bigger).contains(.traitBold), "copy stays bold")
         check(CTFontGetSymbolicTraits(CTFontCreateForString(system, "\u{1F600}" as CFString, CFRange(location: 0, length: 2))).contains(.traitColorGlyphs), "font for emoji")
@@ -47,6 +48,8 @@ func near(_ a: Double, _ b: Double, _ tolerance: Double, _ name: String) { check
         check(CTFontCopyFontDescriptor(bold).isEqual(CTFontCopyFontDescriptor(bold)), "descriptors are equal")
         same(CTFontCreateWithFontDescriptor(CTFontCopyFontDescriptor(bold), 0, nil), bold, "there and back")
         let faces = CTFontDescriptorCreateMatchingFontDescriptors(CTFontDescriptorCreateWithAttributes([kCTFontFamilyNameAttribute: "DejaVu Serif"] as CFDictionary), nil) as? [CTFontDescriptor]
+        check((CTFontManagerCopyAvailableFontFamilyNames() as? [String])?.contains("DejaVu Serif") == true, "families")
+        check((CTFontManagerCopyAvailablePostScriptNames() as? [String])?.contains("DejaVuSerif-Bold") == true, "names of faces")
         if let faces { check(faces.contains { CTFontDescriptorCopyAttribute($0, kCTFontNameAttribute) as? String == "DejaVuSerif-Bold" }, "faces of a family") }
     }
 
@@ -209,5 +212,52 @@ func near(_ a: Double, _ b: Double, _ tolerance: Double, _ name: String) { check
         let full = CTFramesetterCreateFrame(sentence, CFRange(location: 0, length: 0), CGPath(rect: CGRect(origin: .zero, size: room), transform: nil), nil)
         same(CTFrameGetVisibleStringRange(full).length, 41, "all of a text fits in the size that is suggested for it")
         check(ink { $0.textPosition = CGPoint(x: 20, y: 10); CTRunDraw(runs(fromContext)[0], $0, all) } != nil, "a run on its own")
+    }
+
+    static func ruby() {
+        let big = CTFontCreateUIFontForLanguage(.system, 20, nil)!, half = CTFontCreateUIFontForLanguage(.system, 10, nil)!, name = kCTRubyAnnotationAttributeName
+        func annotation(_ text: String, _ position: CTRubyPosition = .before, _ alignment: CTRubyAlignment = .center, _ overhang: CTRubyOverhang = .none, _ more: [String: Any] = [:]) -> CTRubyAnnotation {
+            CTRubyAnnotationCreateWithAttributes(alignment, overhang, position, text as CFString, more as NSDictionary)
+        }
+        var texts: [Unmanaged<CFString>?] = [Unmanaged.passRetained("over" as CFString), nil, nil, Unmanaged.passRetained("beside" as CFString)]
+        let two = CTRubyAnnotationCreateCopy(CTRubyAnnotationCreate(.end, .start, 0.4, &texts))
+        check(CTRubyAnnotationGetAlignment(two) == .end && CTRubyAnnotationGetOverhang(two) == .start && CTRubyAnnotationGetSizeFactor(two) == 0.4, "what it was made with")
+        check(CTRubyAnnotationGetTextForPosition(two, .before) as String? == "over" && CTRubyAnnotationGetTextForPosition(two, .after) == nil && CTRubyAnnotationGetTextForPosition(two, .inline) as String? == "beside", "texts")
+        func bounds(_ line: CTLine) -> (up: Double, down: Double, wide: Double) {
+            var a: CGFloat = 0, d: CGFloat = 0
+            let w = CTLineGetTypographicBounds(line, &a, &d, nil)
+            return (Double(a), Double(d), w)
+        }
+        func with(_ ruby: CTRubyAnnotation, _ text: String = "WWWW") -> CTLine { line(text, [kCTFontAttributeName: big, name: ruby]) }
+        let bare = line("WWWW", [kCTFontAttributeName: big]), plain = bounds(bare), small = bounds(line("ii", [kCTFontAttributeName: half]))
+        let over = bounds(with(annotation("ii"))), under = bounds(with(annotation("ii", .after)))
+        near(over.up, plain.up + small.up + small.down, 0.3, "higher with text above"); near(over.down, plain.down, "not deeper"); near(over.wide, plain.wide, "as wide as its text")
+        near(under.down, plain.down + small.up + small.down, 0.3, "deeper with text below"); near(under.up, plain.up, "not higher")
+        near(bounds(with(annotation("MMMMMMMM"), "i")).wide, bounds(line("MMMMMMMM", [kCTFontAttributeName: CTFontCreateCopyWithAttributes(big, 10, nil, nil)])).wide, 0.3, "long ruby makes room for itself")
+        near(bounds(with(annotation("MMMMMMMM", .before, .center, .none, [kCTRubyAnnotationScaleToFitAttributeName as String: true]), "WW")).wide, plain.wide / 2, 0.3, "or gets smaller")
+        // Next to other text it may reach over that.
+        func sentence(_ overhang: CTRubyOverhang) -> Double {
+            let all = NSMutableAttributedString(string: "aaaiaaa", attributes: [.init(kCTFontAttributeName as String): big])
+            all.addAttribute(.init(name as String), value: annotation("MMMM", .before, .center, overhang), range: NSRange(location: 3, length: 1))
+            return bounds(CTLineCreateWithAttributedString(all)).wide
+        }
+        check(sentence(.auto) < sentence(.start) && sentence(.start) < sentence(.none), "reaches over its neighbors")
+        near(sentence(.start), sentence(.end), "on either side")
+        check(bounds(with(annotation("ii", .inline))).wide > plain.wide + 5 && bounds(with(annotation("ii", .interCharacter))).wide > plain.wide + 1, "beside the text")
+        // Where it is drawn
+        func ink(_ line: CTLine, _ rows: Range<Int>) -> (Int, Int)? {
+            let c = CGContext(data: nil, width: 120, height: 60, bitsPerComponent: 8, bytesPerRow: 480, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            c.textPosition = CGPoint(x: 10, y: 20); CTLineDraw(line, c)
+            let found = (0..<120).filter { x in rows.contains { c.data!.load(fromByteOffset: $0 * 480 + x * 4 + 3, as: UInt8.self) > 90 } }
+            return found.first.map { ($0, found.last!) }
+        }
+        let above = 0..<Int(40 - plain.up)
+        func place(_ alignment: CTRubyAlignment) -> (Int, Int) { ink(with(annotation("MM", .before, alignment)), above) ?? (-99, -99) }
+        check(ink(bare, above) == nil, "nothing above without ruby")
+        let left = place(.start), middle = place(.center), right = place(.end), spread = place(.distributeSpace)
+        check(left.0 > 0 && left.0 < middle.0 && middle.0 < right.0 && left.0 < 13, "start, center, end")
+        near(Double(middle.0 + middle.1) / 2, 10 + plain.wide / 2, 1.5, "in the middle"); near(Double(right.1), 10 + plain.wide, 2.5, "at the end")
+        check(abs(spread.0 - left.0) <= 1 && abs(spread.1 - right.1) <= 1, "spread over the text")
+        check(ink(with(annotation("MM", .after)), Int(40 + plain.down)..<60) != nil, "drawn below")
     }
 }

@@ -15,6 +15,7 @@ static const struct { CGFloat pull; unsigned char dark[8]; } kFill[] = {
 @interface UIRefreshControl () <SIMFrameClient>
 @end
 @implementation UIRefreshControl { __weak UIScrollView *_scroll; UILabel *_title; CGFloat _pulled; int _turn; BOOL _armed, _ending; NSTimeInterval _began; double _spun; }
+- (instancetype)init { return [self initWithFrame:CGRectZero]; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:CGRectMake(f.origin.x, f.origin.y, f.size.width, 60)])) { self.opaque = NO; _armed = YES; self.accessibilityLabel = @"Refresh"; }
   return self;
@@ -131,6 +132,15 @@ static const struct { CGFloat pull; unsigned char dark[8]; } kFill[] = {
 }
 @end
 @implementation UITableViewController (UIRefreshControl)
-- (UIRefreshControl *)refreshControl { return self.tableView.refreshControl; }
-- (void)setRefreshControl:(UIRefreshControl *)c { self.tableView.refreshControl = c; }
+/// A storyboard gives the control to the controller first. Asking for the table then would load an empty one in place of the storyboard's.
+static char kWaiting;
+- (UIRefreshControl *)refreshControl { return self.viewIfLoaded ? self.tableView.refreshControl : objc_getAssociatedObject(self, &kWaiting); }
+- (void)setRefreshControl:(UIRefreshControl *)c {
+  if (self.viewIfLoaded) self.tableView.refreshControl = c; else objc_setAssociatedObject(self, &kWaiting, c, OBJC_ASSOCIATION_RETAIN);
+}
+- (void)simPlaceRefreshControl {
+  UIRefreshControl *c = objc_getAssociatedObject(self, &kWaiting);
+  objc_setAssociatedObject(self, &kWaiting, nil, OBJC_ASSOCIATION_RETAIN);
+  if (c && [self.viewIfLoaded isKindOfClass:[UIScrollView class]]) ((UIScrollView *)self.view).refreshControl = c;
+}
 @end

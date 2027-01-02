@@ -29,6 +29,8 @@ import Foundation
     public var spacing: CGFloat = 0
     public var shapes: [Shape] = []
     public var opacity = 1.0
+    /// Lies on other glass, so a container around both leaves it there.
+    var isApart = false
     /// The light along the edge lies over the content. It is drawn on its own only where that makes a difference.
     public enum Light: Int, Sendable { case included, left, only }
     public var light = Light.included
@@ -68,6 +70,62 @@ extension Path {
             default: false
             }
         }
+    }
+}
+extension GlassDrawing {
+    /// The same glass where a projection puts it. Nil if that can't be said with an outline.
+    @_spi(Host) public func projected(_ place: (CGPoint) -> CGPoint?) -> GlassDrawing? {
+        guard kind != .lens, kind != .lensBelow, !shapes.contains(where: { $0.arrow != nil }) else { return nil }
+        var result = self
+        for i in shapes.indices {
+            let shape = shapes[i], r = shape.cornerRadius, b = shape.bottomRadius ?? r
+            let path = shape.placedOutline ?? (r == b ? Path(roundedRect: shape.rect, cornerRadius: r, style: .continuous)
+                : Path(roundedRect: shape.rect, cornerRadii: .init(topLeading: r, bottomLeading: b, bottomTrailing: b, topTrailing: r), style: .continuous))
+            guard let path = path.projected(place) else { return nil }
+            let box = path.boundingRect
+            guard box.width > 0.5, box.height > 0.5 else { return nil }
+            result.shapes[i] = Shape(rect: box, cornerRadius: 0, outline: path.inUnits(of: box))
+        }
+        return result
+    }
+}
+extension Path {
+    /// Straight lines stay straight. Curves are cut into four first, which is close enough to what a projection makes of them.
+    fileprivate func projected(_ place: (CGPoint) -> CGPoint?) -> Path? {
+        var result = Path(), last = CGPoint.zero, start = CGPoint.zero
+        func mix(_ a: CGPoint, _ b: CGPoint, _ t: CGFloat) -> CGPoint { CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t) }
+        func curve(_ p: CGPoint, _ a: CGPoint, _ b: CGPoint) -> Bool {
+            var from = last, a = a, b = b
+            for parts in stride(from: CGFloat(4), to: 0, by: -1) {
+                let t = 1 / parts, ab = mix(a, b, t), c = mix(from, a, t), d = mix(c, ab, t), e = mix(b, p, t), f = mix(ab, e, t), to = mix(d, f, t)
+                guard let x = place(c), let y = place(d), let z = place(to) else { return false }
+                result.addCurve(to: z, control1: x, control2: y)
+                (from, a, b) = (to, f, e)
+            }
+            return true
+        }
+        for element in elements {
+            switch element {
+            case .move(let p):
+                guard let q = place(p) else { return nil }
+                result.move(to: q)
+                (last, start) = (p, p)
+            case .line(let p):
+                guard let q = place(p) else { return nil }
+                result.addLine(to: q)
+                last = p
+            case .quadCurve(let p, let c):
+                guard curve(p, mix(last, c, 2 / 3), mix(p, c, 2 / 3)) else { return nil }
+                last = p
+            case .curve(let p, let a, let b):
+                guard curve(p, a, b) else { return nil }
+                last = p
+            case .closeSubpath:
+                result.closeSubpath()
+                last = start
+            }
+        }
+        return result
     }
 }
 struct GlassUnion: Hashable, @unchecked Sendable { let id: AnyHashable, namespace: Namespace.ID }
@@ -127,6 +185,9 @@ extension EnvironmentValues {
 public struct Glass: Equatable, Sendable {
     enum Kind { case regular, clear, frosted, lens, keyboard, lensBelow, identity }
     var kind: Kind, tint: Color? = nil, isInteractive = false, isEased = false
+    /// Lies on other glass and is no part of its container.
+    var isApart = false
+    var apart: Glass { var copy = self; copy.isApart = true; return copy }
     /// Below 1, it fades along with the button whose glass it is.
     var opacity = 1.0
     public static let regular = Self(kind: .regular), clear = Self(kind: .clear)
@@ -150,8 +211,9 @@ extension View {
 }
 private struct GlassEffect<S: Shape>: ViewModifier {
     let glass: Glass, shape: S
+    @Environment(\.surface) private var outer
     @ViewBuilder func body(content: Content) -> some View {
-        let plain = content.modifyItems { [glass, shape] base, id, env in GlassItem(base, id: id, env: env, glass: glass, shape: shape) }
+        let plain = content.environment(\.surface, glass.kind == .identity ? outer : .glass).modifyItems { [glass, shape] base, id, env in GlassItem(base, id: id, env: env, glass: glass, shape: shape) }
         if glass.isInteractive, glass.kind != .identity { TouchedGlass(content: plain, shape: shape, tint: glass.tint) } else { plain }
     }
 }
@@ -279,7 +341,7 @@ private struct GlassButtonBody: View {
         let own = isEnabled && !(isProminent && isInBar) ? environment.appForeground : nil
         let hasTintedLabel = isEnabled && !isProminent && !isInBar && environment.tint != nil && own == nil
         configuration.label.fontWeight(isInBar && isProminent ? .semibold : nil).glassBlend(isLabel: !isEnabled, isEnabled: hasTintedLabel || !isEnabled)
-            .foregroundStyle(!isEnabled ? AnyShapeStyle(Color.primary.opacity(environment.colorScheme == .dark ? 0.6 : 0.745)) : own != nil ? own! : isProminent ? AnyShapeStyle(Color.white) : hasTintedLabel ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
+            .foregroundStyle(!isEnabled ? AnyShapeStyle(Color.primary.opacity(environment.colorScheme == .dark ? 0.6 : 0.745)) : own != nil ? own! : isProminent ? AnyShapeStyle(isInBar && full.takesBlackInBars ? Color.black : .white) : hasTintedLabel ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
             .frame(minHeight: 18).modifyItems { [side = isInBar ? 16 : padding.h, isInBar] in
                 // A symbol alone gets a circle in a bar.
                 let side = isInBar && $0.traits.textLeading == nil ? min(side, 10) : side
@@ -297,6 +359,9 @@ private struct ButtonGlass: ViewModifier {
     }
 }
 extension Color.Resolved {
+    /// Prominent buttons in bars have black labels on light tints: on white and yellow, not on orange (page light-tints of test app 14, iOS 27.2).
+    /// Between them it changes from 0.74 to 0.78 (page between-tints). Buttons in the page keep white ones, even on white.
+    var takesBlackInBars: Bool { 0.2126 * red + 0.7152 * green + 0.0722 * blue > 0.765 }
     /// The tint of a disabled prominent button is gray, and lighter for lighter colors. Fitted to glass-off in test app 18 on iOS 27.2.
     func disabledOnGlass(isDark: Bool) -> Color {
         let r = Double(red), g = Double(green), b = Double(blue)
@@ -343,7 +408,7 @@ private final class GlassItem: UnaryItem {
         (form.union, form.match) = (union, match)
         // The glass is a node of its own below the content, so that a container can collect it.
         var pane = RenderNode(id: -id, frame: node.bounds)
-        pane.content = .glass(GlassDrawing(kind: kind, isDark: isDark, tint: tint, shapes: [form], opacity: glass.opacity))
+        pane.content = .glass(GlassDrawing(kind: kind, isDark: isDark, tint: tint, shapes: [form], opacity: glass.opacity, isApart: glass.isApart))
         if kind.isLitOnTop, node.children.contains(where: { $0.covers(edgeOf: form.rect) }), case .glass(var light) = pane.content {
             light.light = .left
             pane.content = .glass(light)
@@ -500,7 +565,7 @@ extension RenderNode {
                 scale *= x
             }
             // A lens lies on top of what it magnifies.
-            if case .glass(let glass) = node.content, glass.kind != .lens, glass.kind != .lensBelow {
+            if case .glass(let glass) = node.content, glass.kind != .lens, glass.kind != .lensBelow, !glass.isApart {
                 node.content = .group
                 let shapes = glass.shapes.map { GlassDrawing.Shape(rect: CGRect(x: origin.x + $0.rect.minX * scale, y: origin.y + $0.rect.minY * scale, width: $0.rect.width * scale, height: $0.rect.height * scale), cornerRadius: $0.cornerRadius * scale, bottomRadius: $0.bottomRadius.map { $0 * scale }, isEased: $0.isEased, outline: $0.outline, union: $0.union) }
                 var look = glass
@@ -556,7 +621,7 @@ extension Animation {
 /// A segmented control. The selection follows a finger that starts on it.
 struct GlassSegments: View {
     let children: [ChildView], selectedForms: [ChildView], current: Int?
-    /// In the bar of a wide window the control is a piece of glass itself, measured on an iPad with iOS 27.2.
+    /// In a bar the control is a piece of glass itself, measured on an iPad with iOS 27.2 and seen on iPhones.
     var isGlass = false
     let choose: @MainActor (Int) -> Void
     @State private var pressed: Int?
@@ -601,7 +666,9 @@ struct GlassSegments: View {
             choose(end)
         })
         .frame(height: isGlass ? 48 : 32)
-        .background { if isGlass { Color.clear.glassEffect(.regular, in: Capsule()) } }
+        .trait { $0.holdsBarButtons = isGlass }  // the bar leaves 4 points beside it, too
+        // Not part of the container of a bar at the bottom: Apple draws it on the bar's glass.
+        .background { if isGlass { Color.clear.glassEffect(.regular.apart, in: Capsule()) } }
         // It is drawn a point higher than the room it takes.
         .padding(.bottom, isGlass ? 0 : -1)
     }
@@ -617,6 +684,11 @@ struct GlassSegments: View {
 /// Measured on tab-drag-light.mp4 of test-apps/06-store-uikit; UITabBarController.m in uikit does the same.
 struct GlassTabBar: View {
     let labels: [TabItemKey.Item], current: Int, edge: TabBarEdge, select: @MainActor (Int) -> Void
+    /// The app chose light or dark for the bar with `toolbarColorScheme`. Then the selected tab is white or black too, measured on iOS 27.2
+    /// (pages bar-scheme and scheme-tint), also in an app with a tint of its own.
+    var hasScheme = false
+    @Environment(\.tint) private var tint
+    private var chosen: AnyShapeStyle { hasScheme ? AnyShapeStyle(Color.primary) : AnyShapeStyle(TintShapeStyle()) }
     @Environment(\.tabBarMinimizeBehavior) private var minimizeBehavior
     @Environment(\.tabAccessory) private var accessory
     @Environment(\.editing) private var editing
@@ -640,14 +712,15 @@ struct GlassTabBar: View {
     @State private var drag: (from: Int, distance: CGFloat)?
     var body: some View {
         // Measured on iOS 27.2 with test app 14: a search tab that starts a search has its own round button, which turns into the field.
-        let isMinimized = minimizeBehavior.isEnabled && edge.isMinimized.get(), parts = searchButton != nil
+        // So has a prominent tab, always, as an app's own picture of iOS 27 shows.
+        let isMinimized = minimizeBehavior.isEnabled && edge.isMinimized.get(), parts = button != nil, gap: CGFloat = searchButton == nil ? 8 : 14
         let field = searchButton == current ? edge.field.get() : nil, search = field?.bar.get().search, isField = search != nil
-        let isSmall = isMinimized || isField, shown = Array(labels.enumerated()).filter { $0.offset != searchButton }
+        let isSmall = isMinimized || isField, shown = Array(labels.enumerated()).filter { $0.offset != button }
         let tabs = shown.filter { !$0.element.isSearch && !$0.element.isMore } + shown.filter(\.element.isSearch) + shown.filter(\.element.isMore)  // the search tab is always last
         let kept = isField ? previous : current, slot = tabs.firstIndex { $0.offset == (isField ? previous : current) }
         GeometryReader { space in
             let count = CGFloat(max(tabs.count, 1)), extra = 2 * Self.inset + overlap
-            let pitch = min(isWide ? .infinity : hasWindowButtons ? 78 : 86 + 2 / 3, (space.size.width - 42 - (parts ? Self.height + 14 : 0) - extra) / count), width = pitch * count + extra
+            let pitch = min(isWide ? .infinity : hasWindowButtons ? 78 : button != nil && searchButton == nil ? 92 : 86 + 2 / 3, (space.size.width - 42 - (parts ? Self.height + gap : 0) - extra) / count), width = pitch * count + extra
             let last = pitch * (count - 1), x = drag.map { min(max(pitch * CGFloat($0.from) + $0.distance, 0), last) } ?? pitch * CGFloat(pressed ?? slot ?? 0)
             let selection = Selection(x: x, isLifted: drag != nil || pressed != nil), isLifted = selection.isLifted
             let pill = CGRect(x: Self.inset + x, y: Self.inset, width: pitch + overlap, height: Self.height - 2 * Self.inset)
@@ -670,7 +743,7 @@ struct GlassTabBar: View {
                     }
                 }
                 .padding(.horizontal, extra / 2)
-                .clipShape(PillShape(pill: pill, isHole: true), style: FillStyle(eoFill: true))
+                .clipShape(PillShape(pill: slot == nil && !isLifted ? CGRect(x: pill.midX, y: pill.midY, width: 0, height: 0) : pill, isHole: true), style: FillStyle(eoFill: true))
                 HStack(spacing: 0) {
                     ForEach(tabs, id: \.offset) { _, item in
                         tab(item, pitch, isSmall: isSmall, isSelected: true).scaleEffect(isLifted ? Self.magnification : 1)
@@ -708,7 +781,7 @@ struct GlassTabBar: View {
                 }
             }
             .modifier(MergedGlass(isEnabled: minimizeBehavior.isEnabled))
-                if let button = searchButton {
+                if let button {
                     // The keyboard covers the bar, and the field moves above it.
                     let covered = editing?.coveredHeight ?? 0, isUp = isField && covered > 0, isSearching = isField && field?.title.isSearching.get() == true
                     let size = isSmall ? Self.small : Self.height, margin: CGFloat = isUp ? 8 : isSmall ? Self.smallMargin : 21
@@ -752,9 +825,10 @@ struct GlassTabBar: View {
     }
     /// The search tab, if it has its own button.
     private var searchButton: Int? { edge.activatesSearch ? labels.firstIndex(where: \.isSearch) : nil }
+    private var button: Int? { searchButton ?? labels.firstIndex(where: \.isProminent) }
     private func searchIcon(_ index: Int) -> some View {
         TabLabel(content: labels[index].label, iconOnly: true).environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly))
-            .foregroundStyle(Color.primary)
+            .foregroundStyle(index == current && labels[index].isProminent ? chosen : AnyShapeStyle(Color.primary))
     }
     private func lens(_ part: Glass, _ pill: CGRect, _ isLifted: Bool) -> some View {
         Color.clear.frame(width: pill.width, height: pill.height).glassEffect(part).opacity(isLifted ? 1 : 0)
@@ -766,7 +840,7 @@ struct GlassTabBar: View {
         if labels.indices.contains(index) {
             TabLabel(content: labels[index].label, iconOnly: true).environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly)).fontWeight(isSelected ? .semibold : nil)
                 .blur(radius: isSmall ? 0 : 8).opacity(isSmall ? 1 : 0)
-                .glassBlend(isEnabled: isSelected).foregroundStyle(isSelected ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
+                .glassBlend(isEnabled: isSelected).foregroundStyle(isSelected ? chosen : AnyShapeStyle(Color.primary))
                 .frame(width: Self.small, height: Self.small).contentShape(Circle())
                 .buttonBehavior(action)
                 .modifier(OptionalGlass(isEnabled: hasGlass))
@@ -776,7 +850,7 @@ struct GlassTabBar: View {
     private func nearest(_ x: CGFloat, _ pitch: CGFloat, _ count: Int) -> Int { min(max(Int((x / pitch).rounded()), 0), max(count - 1, 0)) }
     private func tab(_ item: TabItemKey.Item, _ pitch: CGFloat, isSmall: Bool, isSelected: Bool = false) -> some View {
         TabLabel(content: item.label).fontWeight(isSelected ? .semibold : nil).blur(radius: isSmall ? 8 : 0).glassBlend(isEnabled: isSelected)
-            .foregroundStyle(isSelected ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
+            .foregroundStyle(isSelected ? chosen : AnyShapeStyle(Color.primary))
             .frame(width: pitch, height: Self.height, alignment: .top)
             .overlay(alignment: .top) { if let badge = item.badge { TabBadge(label: badge).offset(x: 20, y: 6 + 1 / 3) } }
     }

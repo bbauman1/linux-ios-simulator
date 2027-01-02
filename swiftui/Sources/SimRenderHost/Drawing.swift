@@ -108,10 +108,13 @@ final class KeptGlass {
         defer { self.ground = ground }
         if let dark = node.glassBelow { self.ground = dark }
         if node.blurRadius < 0.03 { node.blurRadius = 0 }
+        if node.colors?.changesNothing == true { node.colors = nil }  // a filter at rest, such as brightness(0), needs no layer
         // One that is animated from or to nothing would still cost a layer.
         if let shadow = node.shadow, shadow.color.opacity < 0.001 { node.shadow = nil }
         // Interactive glass has one for growing under a finger.
         node.transforms.removeAll { if case .scale(let x, let y, _) = $0 { x == 1 && y == 1 } else { false } }
+        for i in node.transforms.indices { if case .rotation3D(let radians, let axis, let center, let z, let perspective) = node.transforms[i], let flat = Self.flat(radians, axis, center, Double(z), perspective, node.frame.size) { node.transforms[i] = .matrix(flat) } }
+        node.transforms.removeAll { if case .matrix(let m) = $0 { m == [1, 0, 0, 0, 1, 0, 0, 0, 1] } else { false } }
         if node.spreadsEffects { spread.take(from: &node) }
         if node.castsNoShadow { spread.shadows = [] }
         sr_context_save(context)
@@ -232,21 +235,31 @@ final class KeptGlass {
     private var ground: Bool?
     /// How much shows of what is drawn on glass while it fades. It has no layer for that, because the glass has to stay in sight.
     private var strength = 1.0
+    /// Inside of a layer that lets what is below through.
+    private var isBlending = false
     /// Draws something in a system color so that the glass below changes it.
-    private func onGlass(_ paint: Paint?, _ area: CGRect, _ context: OpaquePointer, _ content: () -> Void) {
-        guard let dark = ground, paint?.followsGlass == true else { return content() }
+    private func onGlass(_ paint: Paint?, _ area: @autoclosure () -> CGRect, _ context: OpaquePointer, _ content: () -> Void) {
+        let gray: SwiftUI.Color.Resolved? = if case .color(let color) = paint, color.materialGray > 1 { color } else { nil }
+        guard gray != nil || ground != nil && paint?.followsGlass == true else { return content() }
+        let ground = ground, dark = gray.map { $0.red > 0.5 } ?? ground ?? false
         sr_context_save(context)
         // The blend takes a layer as large as the clip.
-        sr_context_clip_rect(context, SrRect(area))
+        sr_context_clip_rect(context, SrRect(area()))
         let isLabel = paint?.isGlassLabel == true
-        sr_context_set_blend_mode(context, isLabel ? (dark ? SR_BLEND_GLASS_SECOND_DARK : SR_BLEND_GLASS_SECOND_LIGHT) : dark ? SR_BLEND_GLASS_TINT_DARK : SR_BLEND_GLASS_TINT_LIGHT)
+        if let gray {
+            let row = gray.materialGray > 3 ? 4 : Int(gray.materialGray - 2) + (gray.materialThickness == 1 ? 5 : Int(gray.materialGray - 2) + (gray.materialThickness == 0 ? 0 : 1))
+            sr_context_set_blend_mode(context, SrBlendMode(rawValue: SR_BLEND_MATERIAL_TEXT_LIGHT.rawValue + numericCast(row * 2 + (dark ? 1 : 0))))
+        } else { sr_context_set_blend_mode(context, isLabel ? (dark ? SR_BLEND_GLASS_SECOND_DARK : SR_BLEND_GLASS_SECOND_LIGHT) : dark ? SR_BLEND_GLASS_TINT_DARK : SR_BLEND_GLASS_TINT_LIGHT) }
         sr_context_begin_layer(context)
         let strength = strength
-        (ground, self.strength) = (nil, 1)  // the layer hides it
+        (self.ground, self.strength) = (nil, 1)  // the layer hides it
         if strength < 1 { sr_context_set_alpha(context, strength); sr_context_begin_layer(context) }
+        let wasBlending = isBlending
+        isBlending = true
+        defer { isBlending = wasBlending }
         content()
         if strength < 1 { sr_context_end_layer(context) }
-        (ground, self.strength) = (dark, strength)
+        (self.ground, self.strength) = (ground, strength)
         sr_context_end_layer(context)
         sr_context_restore(context)
     }
@@ -257,9 +270,9 @@ final class KeptGlass {
             node.opacity = 1
         }
         // Text and symbols in a system color fade with what they add to the glass. Others get a layer below.
-        let before = strength, isLabel = node.isLabelOnGlass && node.children.isEmpty
+        let before = strength, isLabel = node.children.isEmpty && (ground != nil && node.isLabelOnGlass || node.isLabelOnMaterial)
         defer { strength = before }
-        if isLabel, ground != nil, node.opacity < 1, node.shadow == nil, node.mask == nil, node.blurRadius == 0, node.colors == nil, node.compositing == nil, node.glassBlend == nil, node.shaders.isEmpty, node.softEdge == nil, node.blendMode == nil || node.blendMode == .normal { (strength, node.opacity) = (strength * node.opacity, 1) }
+        if isLabel, node.opacity < 1, node.shadow == nil, node.mask == nil, node.blurRadius == 0, node.colors == nil, node.compositing == nil, node.glassBlend == nil, node.shaders.isEmpty, node.softEdge == nil, node.blendMode == nil || node.blendMode == .normal { (strength, node.opacity) = (strength * node.opacity, 1) }
         // Materials and glass see only their own layer, so they fade by themselves instead of with one.
         if node.opacity < 1, node.shadow == nil, node.mask == nil, node.isPlainLabel ? false : hasMaterial(node) {
             let opacity = node.opacity
@@ -315,15 +328,19 @@ final class KeptGlass {
             layers += 1
         }
         if let mask = node.mask {
+            var isClip = false
             // One plain shape clips the layer, which saves a second one for the mask.
             if let (shape, at) = Self.plainShape(mask) {
                 sr_context_translate(context, Double(at.x), Double(at.y))
                 if case .shape(let path, _, let drawing) = shape.content { withPath(path) { sr_context_clip_path(context, $0, drawing.evenOdd) } }
                 sr_context_translate(context, -Double(at.x), -Double(at.y))
                 node.mask = nil
+                isClip = hasMaterial(node)  // which then sees the page
             }
-            sr_context_begin_layer(context)
-            layers += 1
+            if !isClip {
+                sr_context_begin_layer(context)
+                layers += 1
+            }
         }
         if let clip = node.clip {
             if let rect = clip.plainRect { sr_context_clip_rect(context, SrRect(rect)) }
@@ -337,6 +354,15 @@ final class KeptGlass {
         case .shape(let path, let paint, let drawing):
             let line = drawing.stroke.map { $0.lineWidth * max(1, $0.miterLimit) } ?? 0
             let paint = drawing.blendsNumbers ? paint : paint.perceptual
+            if case .color(let gray) = paint, gray.vibrancy > 0 {
+                // On glass, adds or takes the same light from every color below. In a layer of its own the glass is out of reach.
+                let isDark = gray.red > 0.5, onMaterial = gray.materialGray > 0, color = Paint.color(isDark && !onMaterial ? .init(red: 1, green: 1, blue: 1, opacity: paint.vibrancy) : .init(red: 0, green: 0, blue: 0, opacity: paint.vibrancy))
+                sr_context_save(context)
+                sr_context_set_blend_mode(context, onMaterial ? materialBlends[min(Int(gray.materialGray), 3) - 1][isDark ? 1 : 0] : isDark ? SR_BLEND_PLUS_LIGHTER : SR_BLEND_PLUS_DARKER)
+                draw(path, color, drawing, size: node.frame.size, context)
+                sr_context_restore(context)
+                break
+            }
             onGlass(paint, path.boundingRect.insetBy(dx: -line - 1, dy: -line - 1), context) { draw(path, paint, drawing, size: node.frame.size, context) }
         case .glass(let glass): draw(glass, id: node.id, context)
         case .text(let string):
@@ -513,14 +539,92 @@ final class KeptGlass {
         case .matrix(let m): (matrix, anchor) = ([m[0], m[1], 0, m[2], m[3], m[4], 0, m[5], 0, 0, 1, 0, m[6], m[7], 0, m[8]], .topLeading)
         default: return
         }
+        var plain = node
+        plain.transforms = rest
+        plain.frame.origin = .zero
+        // Glass has to see the page, so it is drawn right there, between the pictures of what comes before and after it.
+        let (ax, ay) = (Double(node.frame.width * anchor.x), Double(node.frame.height * anchor.y))
+        let pieces = Self.hasGlass(plain) ? Self.pieces(of: plain) { p in
+            let x = Double(p.x) - ax, y = Double(p.y) - ay, w = x * matrix[3] + y * matrix[7] + matrix[15]
+            return w < 0.05 ? nil : CGPoint(x: (x * matrix[0] + y * matrix[4] + matrix[12]) / w + ax, y: (x * matrix[1] + y * matrix[5] + matrix[13]) / w + ay)
+        } : nil
+        for piece in pieces ?? [.content(plain)] {
+            switch piece {
+            case .glass(let glass, let id): draw(glass, id: id, context)
+            case .content(let content): drawProjected(content, matrix, anchor, context)
+            }
+        }
+    }
+    private static func hasGlass(_ node: RenderNode) -> Bool {
+        if case .glass = node.content { return true }
+        return node.children.contains(where: hasGlass)
+    }
+    private enum Piece { case content(RenderNode), glass(GlassDrawing, id: Int) }
+    /// What the node draws, in order, with its glass placed by `place`. Nil if some glass is inside of an effect that it can't be taken out of.
+    private static func pieces(of node: RenderNode, _ place: (CGPoint) -> CGPoint?) -> [Piece]? {
+        let node = node.collectingGlass()
+        var isTaken = false
+        func to(_ p: CGPoint) -> CGPoint? {
+            var p = p
+            for transform in node.transforms {
+                switch transform {
+                case .scale(let x, let y, let anchor):
+                    let at = CGPoint(x: node.frame.width * anchor.x, y: node.frame.height * anchor.y)
+                    p = CGPoint(x: at.x + (p.x - at.x) * x, y: at.y + (p.y - at.y) * y)
+                case .rotation(let radians, let anchor):
+                    let at = CGPoint(x: node.frame.width * anchor.x, y: node.frame.height * anchor.y), (dx, dy) = (p.x - at.x, p.y - at.y)
+                    p = CGPoint(x: at.x + dx * cos(radians) - dy * sin(radians), y: at.y + dx * sin(radians) + dy * cos(radians))
+                case .matrix(let m) where isAffine(m): p = CGPoint(x: p.x * m[0] + p.y * m[3] + m[6], y: p.x * m[1] + p.y * m[4] + m[7])
+                default: return nil
+                }
+            }
+            return place(CGPoint(x: p.x + node.frame.minX, y: p.y + node.frame.minY))
+        }
+        var shell = node, result: [Piece] = [], waiting: [RenderNode] = []
+        shell.content = .group
+        shell.children = []
+        func finish() {
+            guard !waiting.isEmpty || !isTaken && !isGroup(node) else { return }
+            var part = isTaken ? shell : node
+            (part.children, isTaken) = (waiting, true)
+            waiting = []
+            result.append(.content(part))
+        }
+        if case .glass(var glass) = node.content {
+            glass.opacity *= node.opacity
+            if node.blurRadius > 0 { (glass.light, glass.blur) = (.included, hypot(glass.blur, node.blurRadius)) }
+            guard let glass = glass.projected(to) else { return nil }
+            result.append(.glass(glass, id: node.id))
+            isTaken = true
+        }
+        var isInside = false
+        for child in node.children {
+            guard hasGlass(child) else { waiting.append(child); continue }
+            isInside = true
+            guard let parts = pieces(of: child, to) else { return nil }
+            for part in parts {
+                switch part {
+                case .content(let content): waiting.append(content)
+                case .glass(var glass, let id):
+                    finish()
+                    glass.opacity *= node.opacity
+                    if node.blurRadius > 0 { (glass.light, glass.blur) = (.included, hypot(glass.blur, node.blurRadius)) }
+                    result.append(.glass(glass, id: id))
+                }
+            }
+        }
+        if isInside, node.clip != nil || node.mask != nil || node.softEdge != nil || !node.shaders.isEmpty || node.colors != nil || node.compositing != nil || node.glassBlend != nil { return nil }
+        finish()
+        return result
+    }
+    private static func isGroup(_ node: RenderNode) -> Bool { if case .group = node.content { true } else { false } }
+    private func drawProjected(_ plain: RenderNode, _ matrix: [Double], _ anchor: UnitPoint, _ context: OpaquePointer) {
+        let node = plain
         // Strokes, shadows and moved parts reach over the edge of the frame.
         let around = max(node.frame.width, node.frame.height) + 100
         let area = CGRect(origin: .zero, size: node.frame.size).insetBy(dx: -around, dy: -around)
         let recorder = sr_context_create_recording_rect(SrRect(area))!
-        var plain = node
-        plain.transforms = rest
         ground = nil
-        plain.frame.origin = .zero
         draw(plain, recorder)
         let picture = sr_context_finish_recording(recorder)
         sr_release(UnsafeMutableRawPointer(recorder))
@@ -536,6 +640,15 @@ final class KeptGlass {
         sr_layer_set_picture(layer, picture)
         sr_layer_insert(container, layer, -1)
         sr_layer_render(container, context, 0)
+    }
+    /// A card that faces the page, at 0 or 180 degrees, is drawn where it is, without a picture of its own.
+    private static func flat(_ angle: Double, _ axis: [Double], _ anchor: UnitPoint, _ z: Double, _ perspective: CGFloat, _ size: CGSize) -> [Double]? {
+        let isAboutZ = axis[0] == 0 && axis[1] == 0
+        guard isAboutZ || abs(sin(angle)) < 1e-6, z == 0 else { return nil }
+        let m = rotation(angle, axis, z: 0, distance: Double(max(size.width, size.height)) / max(Double(perspective), 1e-6)).map { abs($0 - $0.rounded()) < 1e-6 ? $0.rounded() : $0 }
+        guard m[3] == 0, m[7] == 0, m[15] == 1 else { return nil }
+        let x = Double(size.width * anchor.x), y = Double(size.height * anchor.y)
+        return [m[0], m[1], 0, m[4], m[5], 0, x - x * m[0] - y * m[4], y - x * m[1] - y * m[5], 1]
     }
     /// Rotation about an axis, then a perspective divide, in CATransform3D's row order.
     private static func rotation(_ angle: Double, _ axis: [Double], z: Double, distance: Double) -> [Double] {
@@ -774,7 +887,7 @@ final class KeptGlass {
                 sr_context_restore(context)
             }
         }
-        if ground != nil, drawing.layers.isEmpty, drawing.tint?.followsGlass == true {
+        if drawing.layers.isEmpty, let tint = drawing.tint, ground != nil && tint.followsGlass || tint.isMaterialLabel, !isBlending {
             return onGlass(drawing.tint, rect.insetBy(dx: -rect.width / 4 - 4, dy: -rect.height / 4 - 4), context) { draw(source, drawing, rect, context) }
         }
         func show(_ image: OpaquePointer) {
@@ -1026,7 +1139,7 @@ extension SrRect {
             return (a >= target ? a : 1000 - a) < (b >= target ? b : 1000 - b)
         }!
         guard let data = try? Data(contentsOf: compiledFolder.appendingPathComponent(best.file)) else { return nil }
-        return data.withUnsafeBytes { sr_image_create_encoded($0.baseAddress, data.count, best.scale ?? 1) }
+        return data.withUnsafeBytes { sr_image_create_encoded_soon($0.baseAddress, data.count, best.scale ?? 1) }
     }
     private func other(_ folder: String) -> AssetCatalog {
         if let known = others[folder] { return known }
@@ -1059,7 +1172,7 @@ extension SrRect {
         for (suffix, times) in [("@\(Int(scale))x", Double(scale)), ("@3x", 3), ("@2x", 2), ("", 1)] {
             for type in type.isEmpty ? ["png", "jpg", "jpeg"] : [type] {
                 guard let data = try? Data(contentsOf: bundle.appendingPathComponent("\(stem)\(suffix).\(type)")) else { continue }
-                return data.withUnsafeBytes { sr_image_create_encoded($0.baseAddress, data.count, times) }
+                return data.withUnsafeBytes { sr_image_create_encoded_soon($0.baseAddress, data.count, times) }
             }
         }
         return nil
@@ -1075,7 +1188,7 @@ extension SrRect {
         }
         guard let best = files.min(by: { abs($0.1 - Double(scale)) < abs($1.1 - Double(scale)) }),
               let data = try? Data(contentsOf: set.appendingPathComponent(best.0)) else { return nil }
-        return data.withUnsafeBytes { sr_image_create_encoded($0.baseAddress, data.count, best.1) }
+        return data.withUnsafeBytes { sr_image_create_encoded_soon($0.baseAddress, data.count, best.1) }
     }
     func size(_ name: String) -> CGSize? {
         image(name).map { let s = sr_image_size($0); return CGSize(width: s.width, height: s.height) }
@@ -1137,6 +1250,13 @@ private final class EngineImage {
 private extension RenderNode {
     /// Text or a picture, without anything over it.
     var isPlainLabel: Bool { if !children.isEmpty { return false }; switch content { case .text, .image: return true; default: return false } }
+    var isLabelOnMaterial: Bool {
+        switch content {
+        case .text(let text): !text.runs.isEmpty && text.runs.allSatisfy { $0.shownPaint?.isMaterialLabel == true }
+        case .image(_, let drawing): drawing.layers.isEmpty && drawing.tint?.isMaterialLabel == true
+        default: false
+        }
+    }
     /// Whether all of the text or symbol takes its color from the glass below.
     var isLabelOnGlass: Bool {
         switch content {
@@ -1155,3 +1275,6 @@ private extension RenderNode {
         }
     }
 }
+
+private let materialBlends = [[SR_BLEND_MATERIAL_FIRST_LIGHT, SR_BLEND_MATERIAL_FIRST_DARK], [SR_BLEND_MATERIAL_SECOND_LIGHT, SR_BLEND_MATERIAL_SECOND_DARK],
+                              [SR_BLEND_MATERIAL_THIRD_LIGHT, SR_BLEND_MATERIAL_THIRD_DARK]]

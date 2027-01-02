@@ -1,6 +1,7 @@
 // The names of Apple's GameKit, as its public documentation lists them. Nothing here does anything by itself:
 // what the framework needs (a sensor, a service, another device) does not exist on Linux, so it reports that it is not available.
 @_exported import Foundation
+@_exported import GameplayKit  // as on Apple's systems: apps use its random numbers with only this import
 @_exported import UIKit
 
 func _missing<T>(_ what: String = #function) -> T { fatalError("GameKit: \(what) is not available on Linux") }
@@ -208,11 +209,11 @@ open class GKMatchedPlayers: NSObject, @unchecked Sendable {
   open var properties: [String : Any]? = nil
   open var playerProperties: [GKPlayer : [String : Any]]? = nil
 }
-open class GKMatchmakerViewController: UINavigationController {
+@preconcurrency @MainActor open class GKMatchmakerViewController: UINavigationController {
   private var _matchRequest: GKMatchRequest?; open var matchRequest: GKMatchRequest { get { if let it = _matchRequest { return it }; let it: GKMatchRequest = GKMatchRequest(); _matchRequest = it; return it } set { _matchRequest = newValue } }
   open var canStartWithMinimumPlayers: Bool = false
   open var matchmakingMode: GKMatchmakingMode = .`default`
-  open var matchmakerDelegate: (any GKMatchmakerViewControllerDelegate)? = nil
+  open weak var matchmakerDelegate: (any GKMatchmakerViewControllerDelegate)? = nil
   open var isHosted: Bool = false
   open var defaultInvitationMessage: String? = nil
   public convenience init?(matchRequest: GKMatchRequest) { self.init(); self.matchRequest = matchRequest }
@@ -314,7 +315,7 @@ extension GKMatch { public enum SendDataMode: Int, Sendable {
   case reliable
   case unreliable
 } }
-open class GKTurnBasedMatchmakerViewController: UINavigationController {
+@preconcurrency @MainActor open class GKTurnBasedMatchmakerViewController: UINavigationController {
   open var showExistingMatches: Bool = false
   open var matchmakingMode: GKMatchmakingMode = .`default`
   open var turnBasedMatchmakerDelegate: (any GKTurnBasedMatchmakerViewControllerDelegate)? = nil
@@ -520,6 +521,8 @@ public struct GKError: CustomNSError, Hashable, Sendable {
   public static var debugMode: GKError.Code { .debugMode }
 }
 extension GKError { public enum Code: Int, Sendable {
+  /// `catch GKError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? GKError)?.code == code }
   case gameUnrecognized = 15
   case notSupported = 16
   case appUnlisted = 37
@@ -569,7 +572,7 @@ open class GKAchievementViewController: GKGameCenterViewController {
 open class GKChallengeEventHandler: NSObject, @unchecked Sendable {
   open var delegate: (any GKChallengeEventHandlerDelegate)! = nil
 }
-open class GKChallengesViewController: UIViewController {
+@preconcurrency @MainActor open class GKChallengesViewController: UIViewController {
   open var challengeDelegate: (any GKChallengesViewControllerDelegate)! = nil
 }
 open class GKChallenge: NSObject, @unchecked Sendable {
@@ -657,7 +660,7 @@ public enum GKTransportType: Int, Sendable {
   case reliable = 1
   case unreliable = 0
 }
-open class GKGameSessionSharingViewController: UIViewController {
+@preconcurrency @MainActor open class GKGameSessionSharingViewController: UIViewController {
   open weak var delegate: (any GKGameSessionSharingViewControllerDelegate)? = nil
   private var _session: GKGameSession?; open var session: GKGameSession { get { if let it = _session { return it }; let it: GKGameSession = GKGameSession(); _session = it; return it } set { _session = newValue } }
   public convenience init(session: GKGameSession) { self.init(); self.session = session }
@@ -668,7 +671,7 @@ public protocol GKGameSessionSharingViewControllerDelegate: NSObjectProtocol {
 extension GKGameSessionSharingViewControllerDelegate {
   public func sharingViewController(_ a: GKGameSessionSharingViewController, didFinishWithError: (any Error)?) {  }
 }
-open class GKFriendRequestComposeViewController: UINavigationController {
+@preconcurrency @MainActor open class GKFriendRequestComposeViewController: UINavigationController {
   open var composeViewDelegate: (any GKFriendRequestComposeViewControllerDelegate)? = nil
   public static func maxNumberOfRecipients() -> Int { 0 }
   open func addRecipients(withEmailAddresses: [String]) {  }
@@ -1009,6 +1012,8 @@ public struct GKGameSessionError: CustomNSError, Hashable, Sendable {
   public static var unknown: GKGameSessionError.Code { .unknown }
 }
 extension GKGameSessionError { public enum Code: Int, Sendable {
+  /// `catch GKGameSessionError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? GKGameSessionError)?.code == code }
   case unknown
   case notAuthenticated
   case sessionConflict

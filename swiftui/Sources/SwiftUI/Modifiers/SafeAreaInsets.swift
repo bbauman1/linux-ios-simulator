@@ -12,20 +12,21 @@ final class SafeAreaInsetNode<Content: View, Bar: View>: Node, BarNode {
     override var children: [Node] { [content, bar].compactMap { $0 } }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        let views: (any View, any View) = apart { let view = view as! SafeAreaInsetView<Content, Bar>; return (view.content, view.bar) }
+        let views: (any View, any View) = apart { look(view, as: SafeAreaInsetView<Content, Bar>.self) { ($0.pointee.content, $0.pointee.bar) } }
         content = reconcile(content, views.0, env)
         bar = reconcile(bar, views.1, env)
     }
     func isBar(_ child: Node) -> Bool { child !== content }
     override var readsAllItems: Bool { true }
     override func makeItems() -> [LayoutItem] {
-        guard let content = content?.singleItem() else { return [] }
+        guard let content = content?.pageItem() else { return [] }
         let view = view as! SafeAreaInsetView<Content, Bar>
         return [SafeAreaInsetItem(content, id: host.itemID(id, 0), env: env, bar: bar?.singleItem(alignment: Alignment(horizontal: view.alignment, vertical: .center)), edge: view.edge, alignment: view.alignment, spacing: view.spacing,
                                   fades: view.isBar && env.usesGlass)]
     }
 }
 final class SafeAreaInsetItem: UnaryItem {
+    override func findDrawnIDs(_ ids: inout [Int]) -> Bool { false }
     let bar: LayoutItem?, edge: VerticalEdge, alignment: HorizontalAlignment, spacing: CGFloat, fades: Bool
     init(_ base: LayoutItem, id: Int, env: EnvironmentValues, bar: LayoutItem?, edge: VerticalEdge, alignment: HorizontalAlignment, spacing: CGFloat, fades: Bool) {
         (self.bar, self.edge, self.alignment, self.spacing, self.fades) = (bar, edge, alignment, spacing, fades)
@@ -117,18 +118,19 @@ final class SideInsetNode<Content: View, Bar: View>: Node {
     override var children: [Node] { [content, bar].compactMap { $0 } }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        let views: (any View, any View) = apart { let view = view as! SideInsetView<Content, Bar>; return (view.content, view.bar) }
+        let views: (any View, any View) = apart { look(view, as: SideInsetView<Content, Bar>.self) { ($0.pointee.content, $0.pointee.bar) } }
         content = reconcile(content, views.0, env)
         bar = reconcile(bar, views.1, env)
     }
     override var readsAllItems: Bool { true }
     override func makeItems() -> [LayoutItem] {
-        guard let content = content?.singleItem() else { return [] }
+        guard let content = content?.pageItem() else { return [] }
         let view = view as! SideInsetView<Content, Bar>
         return [SideInsetItem(content, id: host.itemID(id, 0), env: env, bar: bar?.singleItem(alignment: Alignment(horizontal: .center, vertical: view.alignment)), edge: view.edge, alignment: view.alignment, spacing: view.spacing)]
     }
 }
 final class SideInsetItem: UnaryItem {
+    override func findDrawnIDs(_ ids: inout [Int]) -> Bool { false }
     let bar: LayoutItem?, edge: HorizontalEdge, alignment: VerticalAlignment, spacing: CGFloat
     init(_ base: LayoutItem, id: Int, env: EnvironmentValues, bar: LayoutItem?, edge: HorizontalEdge, alignment: VerticalAlignment, spacing: CGFloat) {
         (self.bar, self.edge, self.alignment, self.spacing) = (bar, edge, alignment, spacing)

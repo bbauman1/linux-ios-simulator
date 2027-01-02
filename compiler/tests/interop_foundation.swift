@@ -78,9 +78,18 @@ check(NSStringFromClass(Model.self).hasSuffix("Model"), "class name")
 // Errors
 enum Plainish: Error { case a, b(Int), c }
 enum Custom: Error, CustomNSError { case x, y }
+final class RoundsUp: NSDecimalNumberBehaviors {
+  func scale() -> Int16 { 0 }
+  func roundingMode() -> NSDecimalNumber.RoundingMode { .up }
+  func exceptionDuringOperation(_ operation: Selector, error: NSDecimalNumber.CalculationError, leftOperand: NSDecimalNumber, rightOperand: NSDecimalNumber?) -> NSDecimalNumber? { nil }
+}
+check(NSDecimalNumber(string: "2.01").rounding(accordingToBehavior: RoundsUp()) == 3, "an app's own rounding")
+@objc(SIMNumbered) enum Numbered: Int, Error { case none, late = 17 }
+extension Numbered: CustomNSError { var errorUserInfo: [String: Any] { ["why": "late"] } }
 struct Told: LocalizedError { var errorDescription: String? { "told you" } }
 check((Plainish.c as NSError).code == (Plainish.c as NSError).code, "plain error as NSError")
 check((Custom.y as NSError).code == 1 && (Custom.y as NSError).domain.hasSuffix("Custom"), "default CustomNSError code and domain")
+check((Numbered.late as NSError).code == 17 && (Numbered.late as NSError).userInfo["why"] as? String == "late", "a numbered error for Objective-C has its number as its code")
 check(Told().localizedDescription == "told you", "LocalizedError")
 check((Custom.y as NSError) as Error is Custom, "an error survives the trip through NSError")
 // Core Foundation's names
@@ -110,5 +119,21 @@ do { // A query or fragment straight after the host, as in the address that a si
   let back = NSURL(string: "myapp://callback?code=1")
   check(back?.host == "callback" && back?.query == "code=1" && back?.path == "" && back?.absoluteString == "myapp://callback?code=1", "a query after the host")
   check((URL(string: "http://a.b#f")! as NSURL).fragment == "f" && ((URL(string: "http://a.b?u=http://c/d@e")! as NSURL) as URL).query == "u=http://c/d@e", "a fragment, and back from NSURL")
+}
+// GNUstep's tables are beside its library, wherever the package was unpacked
+check(NSLocale.preferredLanguages.first?.hasPrefix("en") == true && NSTimeZone(abbreviation: "CET")?.name == "Europe/Paris", "languages and time zones have their names: \(NSLocale.preferredLanguages)")
+do { // Only the nils go, wherever they are
+  let weak = NSPointerArray(options: [.weakMemory, .objectPersonality]), objects = (0..<3).map { _ in NSObject() }
+  func add(_ o: NSObject?) { weak.addPointer(o.map { Unmanaged.passUnretained($0).toOpaque() }) }
+  add(objects[0]); add(nil); weak.compact(); check(weak.count == 1, "one object and a nil")
+  add(objects[1]); add(nil); add(objects[2]); weak.compact()
+  check(weak.allObjects.count == 3 && zip(weak.allObjects, objects).allSatisfy { $0 as AnyObject === $1 }, "three objects in their order")
+}
+do { // Swift objects as keys
+  final class Box: NSObject { var size = 1 }
+  final class Name: Hashable { let text: String; init(_ text: String) { self.text = text }; static func == (a: Name, b: Name) -> Bool { a.text == b.text }; func hash(into h: inout Hasher) { h.combine(text) } }
+  let paths = [\Box.size: "size"] as [AnyKeyPath: String] as NSDictionary, names = [Name("a"): 1] as NSDictionary
+  check((paths as? [AnyKeyPath: String])?[\Box.size] == "size", "a key path as a key")
+  check(names[Name("a")] as? Int == 1 && names[Name("b")] == nil, "a Swift object as a key")
 }
 print(failures, "failures")

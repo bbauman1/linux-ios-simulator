@@ -88,6 +88,26 @@ extension ObjectIdentifier {
   /// Only objects are items on Apple's systems. Strings and addresses are here too.
   @_disfavoredOverload public init(_ item: any NSItemProviderWriting) { self.init(item as AnyObject) }
 }
+#if !SIM_OBJC_RUNTIME
+extension NSUserActivity: NSItemProviderReading, NSItemProviderWriting {
+  public static var readableTypeIdentifiersForItemProvider: [String] { writableTypeIdentifiersForItemProvider }
+  public static var writableTypeIdentifiersForItemProvider: [String] { ["com.apple.foundation.useractivity"] }
+  public static func object(withItemProviderData data: Data, typeIdentifier: String) throws -> Self {
+    guard let all = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any], let type = all["type"] as? String,
+      case let new = NSUserActivity(activityType: type), let result = new as? Self else { throw NSItemProvider.problem(.unexpectedValueClassError) }
+    new.title = all["title"] as? String; new.userInfo = all["info"] as? [String: Any]; new.webpageURL = (all["page"] as? String).flatMap { URL(string: $0) }
+    new.targetContentIdentifier = all["target"] as? String
+    return result
+  }
+  public func loadData(withTypeIdentifier type: String, forItemProviderCompletionHandler handler: @escaping @Sendable (Data?, Error?) -> Void) -> Progress? {
+    var all: [String: Any] = ["type": activityType]
+    all["title"] = title; all["page"] = webpageURL?.absoluteString; all["target"] = targetContentIdentifier
+    if let info = userInfo as? [String: Any], !info.isEmpty { all["info"] = info }
+    do { handler(try PropertyListSerialization.data(fromPropertyList: all, format: .binary, options: 0), nil) } catch { handler(nil, error) }
+    return nil
+  }
+}
+#endif
 public protocol NSItemProviderReading {
   static var readableTypeIdentifiersForItemProvider: [String] { get }
   static func object(withItemProviderData data: Data, typeIdentifier: String) throws -> Self
@@ -127,6 +147,8 @@ open class NSItemProvider: NSObject, NSCopying, @unchecked Sendable {
   private var forms: [Form] = []
   private let lock = NSLock()
   open var suggestedName: String?
+  /// Something small that only the app that started the drag can read before the drop
+  open var teamData: Data?
 
   public override init() { super.init() }
   public convenience init(item: Any?, typeIdentifier: String?) {
@@ -145,7 +167,7 @@ open class NSItemProvider: NSObject, NSCopying, @unchecked Sendable {
       add("public.file-url") { $0(url, nil); return nil }
     } else { add("public.url") { $0(url, nil); return nil } }
   }
-  open func copy(with zone: NSZone? = nil) -> Any { let copy = NSItemProvider(); copy.forms = lock.withLock { forms }; copy.suggestedName = suggestedName; return copy }
+  open func copy(with zone: NSZone? = nil) -> Any { let copy = NSItemProvider(); copy.forms = lock.withLock { forms }; copy.suggestedName = suggestedName; copy.teamData = teamData; return copy }
 
   private func add(_ type: String, _ load: @escaping @Sendable (@escaping @Sendable (Any?, Error?) -> Void) -> Progress?) {
     lock.withLock { forms.removeAll { $0.type == type }; forms.append(Form(type: type, load: load)) }
@@ -253,7 +275,8 @@ open class NSItemProvider: NSObject, NSCopying, @unchecked Sendable {
       do { completionHandler(try T.object(withItemProviderData: data, typeIdentifier: wanted), nil) } catch { completionHandler(nil, error) }
     }
   }
-  open func loadItem(forTypeIdentifier type: String, options: [AnyHashable: Any]? = nil, completionHandler: CompletionHandler? = nil) {
+  open func loadItem(forTypeIdentifier type: String, options: [AnyHashable: Any]? = nil, completionHandler: (@Sendable (_ item: (any NSSecureCoding)?, _ error: (any Error)?) -> Void)? = nil) {
+    let completionHandler = completionHandler.map { done in { @Sendable (value: Any?, error: (any Error)?) in done(Self.coded(value), error) } }
     _ = load(type) { result in
       // A link that came as data is given as a URL.
       if let data = result.value as? Data, type == "public.url" || type == "public.file-url", let url = URL(dataRepresentation: data, relativeTo: nil) { completionHandler?(url, nil) }
@@ -261,11 +284,14 @@ open class NSItemProvider: NSObject, NSCopying, @unchecked Sendable {
     }
   }
   open func loadItem(forTypeIdentifier type: String, options: [AnyHashable: Any]? = nil) async throws -> any NSSecureCoding {
-    let result: Result = await withCheckedContinuation { continuation in loadItem(forTypeIdentifier: type, options: options) { continuation.resume(returning: Result(value: $0, error: $1)) } }
+    let result: Result = await withCheckedContinuation { continuation in loadItem(forTypeIdentifier: type, options: options) { item, error in continuation.resume(returning: Result(value: item, error: error)) } }
     if let error = result.error { throw error }
-    let value: Any = switch result.value { case let text as String: NSString(string: text); case let url as URL: url as NSURL; case let data as Data: data as NSData; case let other: other as Any }
-    guard let coded = value as? any NSSecureCoding else { throw Self.problem(.unexpectedValueClassError) }
+    guard let coded = Self.coded(result.value) else { throw Self.problem(.unexpectedValueClassError) }
     return coded
+  }
+  private static func coded(_ value: Any?) -> (any NSSecureCoding)? {
+    let value: Any = switch value { case let text as String: NSString(string: text); case let url as URL: url as NSURL; case let data as Data: data as NSData; case let other: other as Any }
+    return value as? any NSSecureCoding
   }
 }
 extension NSItemProvider {

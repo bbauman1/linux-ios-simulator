@@ -11,6 +11,7 @@ public func dirfd(_ folder: UnsafeMutablePointer<DIR>!) -> Int32 { Glibc.dirfd(O
 @discardableResult public func closedir(_ folder: UnsafeMutablePointer<DIR>!) -> Int32 { Glibc.closedir(OpaquePointer(folder)) }
 
 // MARK: Copies
+public typealias OSStatus = Int32  // MacTypes.h, which packages name through Darwin
 public typealias copyfile_flags_t = UInt32
 public typealias copyfile_state_t = OpaquePointer
 public let COPYFILE_ACL: Int32 = 1, COPYFILE_STAT: Int32 = 2, COPYFILE_XATTR: Int32 = 4, COPYFILE_DATA: Int32 = 8

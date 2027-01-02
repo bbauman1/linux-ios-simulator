@@ -58,6 +58,7 @@ extension Timer {
   }
 }
 
+extension NumberFormatter.Behavior { public static var `default`: Self { Self(rawValue: 0)! } }
 extension DateFormatter {
   @objc(setLocalizedDateFormatFromTemplate:) public func setLocalizedDateFormatFromTemplate(_ template: String) {
     dateFormat = DateFormatter.dateFormat(fromTemplate: template, options: 0, locale: locale) ?? template
@@ -134,6 +135,19 @@ extension JSONEncoder.DateEncodingStrategy {
   }
 }
 
+// Swift adds `error: ()` to these, because the old ones without an error have the same labels.
+extension NSDictionary {
+  public convenience init(contentsOf url: URL, error: ()) throws {
+    guard let all = try PropertyListSerialization.propertyList(from: Data(contentsOf: url), format: nil) as? [AnyHashable: Any] else { throw CocoaError(.propertyListReadCorrupt) }
+    self.init(dictionary: all)
+  }
+}
+extension NSArray {
+  public convenience init(contentsOf url: URL, error: ()) throws {
+    guard let all = try PropertyListSerialization.propertyList(from: Data(contentsOf: url), format: nil) as? [Any] else { throw CocoaError(.propertyListReadCorrupt) }
+    self.init(array: all)
+  }
+}
 extension NSOrderedSet {
   public func sortedArray(using descriptors: [NSSortDescriptor]) -> [Any] { sortedArray(usingDescriptors: descriptors) }
 }
@@ -142,4 +156,24 @@ extension NSURL { public var hasDirectoryPath: Bool { (self as URL).hasDirectory
 extension NSRegularExpression {
   /// A text that a template takes as it is: $1 and \ mean something there.
   public class func escapedTemplate(for string: String) -> String { string.replacing("\\", with: "\\\\").replacing("$", with: "\\$") }
+}
+
+/// Sets to add to, which Apple's Foundation makes with functions
+extension NSMutableCharacterSet {
+  private static func copy(_ set: CharacterSet) -> NSMutableCharacterSet { let made = NSMutableCharacterSet(); made.formUnion(with: set); return made }
+  public class func control() -> NSMutableCharacterSet { copy(.controlCharacters) }
+  public class func whitespace() -> NSMutableCharacterSet { copy(.whitespaces) }
+  public class func whitespaceAndNewline() -> NSMutableCharacterSet { copy(.whitespacesAndNewlines) }
+  public class func decimalDigit() -> NSMutableCharacterSet { copy(.decimalDigits) }
+  public class func letter() -> NSMutableCharacterSet { copy(.letters) }
+  public class func lowercaseLetter() -> NSMutableCharacterSet { copy(.lowercaseLetters) }
+  public class func uppercaseLetter() -> NSMutableCharacterSet { copy(.uppercaseLetters) }
+  public class func nonBase() -> NSMutableCharacterSet { copy(.nonBaseCharacters) }
+  public class func alphanumeric() -> NSMutableCharacterSet { copy(.alphanumerics) }
+  public class func decomposable() -> NSMutableCharacterSet { copy(.decomposables) }
+  public class func illegal() -> NSMutableCharacterSet { copy(.illegalCharacters) }
+  public class func punctuation() -> NSMutableCharacterSet { copy(.punctuationCharacters) }
+  public class func capitalizedLetter() -> NSMutableCharacterSet { copy(.capitalizedLetters) }
+  public class func symbol() -> NSMutableCharacterSet { copy(.symbols) }
+  public class func newline() -> NSMutableCharacterSet { copy(.newlines) }
 }

@@ -1,4 +1,7 @@
+import Metal
 import SpriteKit
+import SwiftUI
+import UIKit
 
 /// Moves the simulator's clock.
 let clock = unsafeBitCast(dlsym(nil, "SIMHostAdvance"), to: (@convention(c) (Double) -> Void).self)
@@ -27,6 +30,13 @@ final class Game: SKScene, SKPhysicsContactDelegate {
     check(root.childNode(withName: "//leaf") === leaf && root.childNode(withName: "leaf") == nil, "search")
     var found = 0; root.enumerateChildNodes(withName: "//*") { _, _ in found += 1 }; same(found, 3, "everything")
     child.removeFromParent(); check(child.parent == nil && parent.children.isEmpty, "removed")
+    // Turned in space, and shown flat
+    let card = SKTransformNode(), mark = SKNode(); card.position = CGPoint(x: 100, y: 50); mark.position = CGPoint(x: 20, y: 10); card.addChild(mark); let table = SKNode(); table.addChild(card)
+    card.yRotation = .pi / 3; var at = mark.convert(.zero, to: table); near(at.x, 110, 0.01, "turned around y, x"); near(at.y, 60, 0.01, "turned around y, y")
+    card.yRotation = 0; card.xRotation = .pi / 3; at = mark.convert(.zero, to: table); near(at.x, 120, 0.01, "turned around x, x"); near(at.y, 55, 0.01, "turned around x, y")
+    card.setEulerAngles(.init(0.3, -0.4, 0.5)); let turn = card.quaternion(), matrix = card.rotationMatrix(); card.setEulerAngles(.zero); card.setQuaternion(turn)
+    near(card.xRotation, 0.3, 0.001, "x"); near(card.yRotation, -0.4, 0.001, "y"); near(card.zRotation, 0.5, 0.001, "z")
+    card.setEulerAngles(.zero); card.setRotationMatrix(matrix); near((card.copy() as! SKTransformNode).yRotation, -0.4, 0.001, "copied")
 
     // The scene, one frame after another
     let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 200, height: 400)), view = SKView(frame: window.bounds)
@@ -50,6 +60,12 @@ final class Game: SKScene, SKPhysicsContactDelegate {
     let top = scene.convertPoint(toView: CGPoint(x: 5, y: 195)); near(top.x, 10, 0.01, "view x"); near(top.y, 10, 0.01, "view y")
     check(scene.atPoint(CGPoint(x: 5, y: 195)) === corner && scene.nodes(at: CGPoint(x: 50, y: 150)).isEmpty, "at a point")
     let picture = view.texture(from: corner); same(picture?.size(), CGSize(width: 10, height: 10), "picture of a node")
+    do {  // a center outside the texture stretches all of it
+      let plate = SKSpriteNode(texture: picture, size: CGSize(width: 20, height: 20)); plate.centerRect = CGRect(x: 1.3, y: 1.3, width: 0.2, height: 0.2)
+      let image = view.texture(from: plate)!.cgImage(); var middle: [UInt8] = [0, 0, 0, 0]
+      let one = CGContext(data: &middle, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+      one.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1)); check(middle[3] > 200, "a center outside the texture: \(middle)")
+    }
 
     // A sprite pulled out of shape: its right half goes to the middle, so that nothing is left on the right
     let sheet = SKSpriteNode(color: .red, size: CGSize(width: 40, height: 40)); sheet.position = CGPoint(x: 50, y: 150); scene.addChild(sheet)
@@ -87,6 +103,30 @@ final class Game: SKScene, SKPhysicsContactDelegate {
     // Particles
     let sparks = SKEmitterNode(); sparks.particleBirthRate = 100; sparks.particleLifetime = 1; sparks.particleSpeed = 50; sparks.numParticlesToEmit = 10
     scene.addChild(sparks); sparks.advanceSimulationTime(0.5); view.presentScene(nil); check(scene.view == nil, "gone")
+
+    // In an app's own pass: nodes over what the pass clears to
+    let device = MTLCreateSystemDefaultDevice()!, renderer = SKRenderer(device: device), small = SKScene(size: CGSize(width: 100, height: 100))
+    let red = SKSpriteNode(color: .red, size: CGSize(width: 40, height: 40)); red.position = CGPoint(x: 30, y: 70); small.addChild(red); red.run(.moveBy(x: 40, y: 0, duration: 1))
+    let t = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: 200, height: 200, mipmapped: false); t.usage = [.renderTarget, .shaderRead]
+    let target = device.makeTexture(descriptor: t)!, pass = MTLRenderPassDescriptor(), queue = device.makeCommandQueue()!
+    pass.colorAttachments[0].texture = target; pass.colorAttachments[0].loadAction = .clear; pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 1, blue: 0, alpha: 1)
+    func pixel(_ x: Int, _ y: Int) -> [UInt8] {
+      var out = [UInt8](repeating: 0, count: 4); target.getBytes(&out, bytesPerRow: 800, from: MTLRegionMake2D(x, y, 1, 1), mipmapLevel: 0); return out
+    }
+    func draw() {
+      let buffer = queue.makeCommandBuffer()!
+      renderer.render(withViewport: CGRect(x: 0, y: 0, width: 200, height: 200), commandBuffer: buffer, renderPassDescriptor: pass); buffer.commit(); buffer.waitUntilCompleted()
+    }
+    renderer.scene = small; renderer.update(atTime: 10); draw()
+    same(pixel(60, 60), [0, 0, 255, 255], "a sprite in a pass"); same(pixel(160, 160), [0, 255, 0, 255], "what the pass clears to")
+    renderer.update(atTime: 10.5); renderer.update(atTime: 11); draw()
+    near(red.position.x, 70, 1, "an action by the renderer's clock"); same(pixel(140, 60), [0, 0, 255, 255], "moved"); same(pixel(60, 60), [0, 255, 0, 255], "gone from there")
+
+    // In SwiftUI, a scene comes on the screen once its view has a size.
+    final class Measured: SKScene { var size0 = CGSize.zero, times = 0; override func didMove(to view: SKView) { size0 = view.frame.size; times += 1 } }
+    let measured = Measured(), stage = UIWindow(frame: CGRect(x: 0, y: 0, width: 300, height: 400)), host = UIHostingController(rootView: SpriteView(scene: measured).frame(width: 200, height: 100))
+    stage.rootViewController = host; stage.isHidden = false; stage.layoutIfNeeded()
+    same(measured.size0, CGSize(width: 200, height: 100), "the view's size"); same(measured.times, 1, "shown once")
     finish("SpriteKit")
   }
 }

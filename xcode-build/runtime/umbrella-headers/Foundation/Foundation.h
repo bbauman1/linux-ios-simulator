@@ -29,12 +29,17 @@ typedef bool BOOL;
 #pragma clang diagnostic ignored "-Welaborated-enum-base"  // clang allows this form in Objective-C only
 #define NS_ENUM(_type, _name) enum __attribute__((enum_extensibility(open))) _name : _type _name; enum _name : _type
 #define NS_CLOSED_ENUM(_type, _name) enum __attribute__((enum_extensibility(closed))) _name : _type _name; enum _name : _type
+#ifdef __cplusplus
+#define NS_OPTIONS(_type, _name) _type _name; enum : _type
+#else
 #define NS_OPTIONS(_type, _name) enum __attribute__((flag_enum, enum_extensibility(open))) _name : _type _name; enum _name : _type
+#endif
 #endif
 #define NS_SWIFT_NAME(_name) __attribute__((swift_name(#_name)))
 #define NS_REFINED_FOR_SWIFT __attribute__((swift_private))
 #define NS_SWIFT_UNAVAILABLE(_text)
 #define NS_INLINE static inline
+#define NS_NOESCAPE __attribute__((noescape))
 #define NS_ASSUME_NONNULL_BEGIN _Pragma("clang assume_nonnull begin")
 #define NS_ASSUME_NONNULL_END _Pragma("clang assume_nonnull end")
 

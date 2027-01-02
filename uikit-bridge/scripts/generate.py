@@ -70,7 +70,26 @@ STRUCT_SKIP = {"attributedTitle", "attributedSubtitle", "titleTextAttributesTran
                "backgroundColorTransformer", "strokeColorTransformer", "customState(forKey:)", "setCustomState(_:forKey:)", "simUpdated(whenOn:)", "customState", "setCustomState", "simUpdated"}
 MAIN = set("""UIResponder UIGestureRecognizer UIBarItem UIBarButtonItem UIMenuElement UIEvent UITouch UINavigationItem UIScreen UILayoutGuide NSLayoutConstraint
 NSLayoutAnchor UISceneSession UISceneConfiguration UIAlertAction UIContextualAction UISwipeActionsConfiguration UICollectionViewLayout
-UISearchDisplayController UIPresentationController UISheetPresentationControllerDetent UIStoryboard UIStoryboardSegue UINib UITextPosition UITextRange _UICollectionViewDiffableDataSource _UITableViewDiffableDataSource""".split())
+UISearchDisplayController UIPresentationController UISheetPresentationControllerDetent UIStoryboard UIStoryboardSegue UINib UITextPosition UITextRange _UICollectionViewDiffableDataSource _UITableViewDiffableDataSource
+NSCollectionLayoutAnchor NSCollectionLayoutDimension NSCollectionLayoutEdgeSpacing NSCollectionLayoutGroupCustomItem NSCollectionLayoutItem NSCollectionLayoutSection
+NSCollectionLayoutSize NSCollectionLayoutSpacing UIAccessibilityCustomAction UIAccessibilityCustomRotor UIAccessibilityCustomRotorItemResult
+UIAccessibilityCustomRotorSearchPredicate UIActivityItemsConfiguration UIBandSelectionInteraction UIBarAppearance UIBarButtonItemAppearance UIBarButtonItemGroup
+UIBarButtonItemStateAppearance UICalendarSelection UICalendarViewDecoration UICollectionLayoutSectionOrthogonalScrollingProperties
+UICollectionViewCompositionalLayoutConfiguration UICollectionViewLayoutAttributes UICollectionViewLayoutInvalidationContext UICollectionViewPlaceholder
+UICollectionViewUpdateItem UICommandAlternate UIContextMenuConfiguration UIContextMenuInteraction UICubicTimingParameters UIDevice UIDictationPhrase
+UIDocumentInteractionController UIDocumentProperties UIDragInteraction UIDragItem UIDragPreview UIDropInteraction UIDropProposal UIDynamicBehavior UIDynamicItemGroup
+UIEditMenuConfiguration UIEditMenuInteraction UIEventAttribution UIFeedbackGenerator UIFindInteraction UIFindSession UIFocusAnimationCoordinator UIFocusSystem
+UIFocusUpdateContext UIFontPickerViewControllerConfiguration UIHinge UIHingeInteraction UIHingeInteractionUpdate UIHoverStyle UIKey UILargeContentViewerInteraction
+UILexicon UILexiconEntry UILocalNotification UILocalizedIndexedCollation UIMenuController UIMenuDisplayPreferences UIMenuItem UIMenuSystem UIMotionEffect UIOpenURLContext
+UIPasteConfiguration UIPasteControlConfiguration UIPencilInteraction UIPencilInteractionTap UIPencilInteractionSqueeze UIPencilHoverPose UIPercentDrivenInteractiveTransition UIPointerAccessory UIPointerInteraction UIPointerRegion
+UIPointerRegionRequest UIPointerStyle UIPopoverController UIPreviewAction UIPreviewActionGroup UIPreviewInteraction UIPreviewParameters UIPreviewTarget UIPrintInfo
+UIPrintInteractionController UIRegion UISceneActivationConditions UISceneActivationRequestOptions UISceneConnectionOptions UISceneDestructionRequestOptions
+UISceneOpenExternalURLOptions UISceneOpenURLOptions UISceneSizeRestrictions UIScreenshotService UIScribbleInteraction UIScrollEdgeEffect UIScrollEdgeEffectStyle
+UIScrollEdgeElementContainerInteraction UISearchSuggestionItem UISearchToken UISpringLoadedInteraction UISpringTimingParameters UIStatusBarManager UITab UITabAccessory
+UITabBarControllerSidebar UITabBarItemAppearance UITabBarItemStateAppearance UITabSidebarItem UITabSidebarItemRequest UITableViewPlaceholder UITableViewRowAction
+UITargetedPreview UITextChecker UITextInputAssistantItem UITextInputMode UITextInputPasswordRules UITextInputStringTokenizer UITextInteraction UITextItem
+UITextLoupeSession UITextPlaceholder UITextSearchOptions UITextSelectionDisplayInteraction UITextSelectionRect UIToolTipConfiguration UIToolTipInteraction UIUpdateInfo
+UIUpdateLink UIUserNotificationAction UIUserNotificationCategory UIUserNotificationSettings UIViewPropertyAnimator UIVisualEffect""".split())
 # Default arguments that Apple's Swift interface has and Swift's importer doesn't add
 DEFAULTS = {"configurationWithIdentifier:previewProvider:actionProvider:": {"identifier": "nil", "previewProvider": "nil", "actionProvider": "nil"},
             "menuWithTitle:subtitle:image:identifier:options:children:": {"title": '""', "image": "nil", "identifier": "nil", "options": "[]", "children": "[]"},
@@ -80,7 +99,9 @@ DEFAULTS = {"configurationWithIdentifier:previewProvider:actionProvider:": {"ide
             "animateWithSpringDuration:bounce:initialSpringVelocity:delay:options:animations:completion:":
                 {"springDuration": "0.5", "bounce": "0", "initialSpringVelocity": "0", "delay": "0", "options": "[]", "completion": "nil"}}
 MAIN_METHODS = {"makeContentView()"}
-NONISOLATED_PROTOCOLS = {"UIContentConfiguration", "NSCollectionLayoutContainer", "NSCollectionLayoutEnvironment", "UITraitEnvironment", "CALayerDelegate", "CAAnimationDelegate", "CAMediaTiming", "CAAction"}
+NONISOLATED_PROTOCOLS = {"UIContentConfiguration", "NSCollectionLayoutContainer", "NSCollectionLayoutEnvironment", "UITraitEnvironment", "CALayerDelegate", "CAAnimationDelegate", "CAMediaTiming", "CAAction",
+                          "NSTextStorageDelegate", "NSLayoutManagerDelegate", "NSTextLayoutManagerDelegate", "NSTextContentManagerDelegate",
+                          "NSTextContentStorageDelegate", "NSTextLocation", "NSTextViewportLayoutControllerDelegate"}
 # A class that names a main actor protocol in its declaration belongs to the main actor as a whole. These are for any thread,
 # as in Apple's UIKit, so they adopt the protocol in an extension.
 ANY_THREAD = {"UIImage": {"UIAccessibilityIdentification"}}
@@ -118,7 +139,7 @@ LITERALS = {"UIColor": "init(_colorLiteralRed red: Float, green: Float, blue: Fl
 MEMBERS = {"UIResponder": "open var undoManager: UndoManager? { UIResponder._undoManager(of: self) }",
            "UIWebView": "public private(set) var request: URLRequest?\n  open func loadRequest(_ request: URLRequest) { self.request = request; loadHTMLString(\"\", baseURL: nil) }"}
 # Initializers that extensions of apps use to conform to a protocol of theirs. Apple's are Objective-C, where every initializer can do that.
-REQUIRED = {("UIImage", "init(data:)")}
+REQUIRED = {("UIImage", "init(data:)"), ("UIStoryboardSegue", "init(identifier:source:destination:performHandler:)")}  # the segue for generic types, as in R.swift
 CODER = {"CALayer", "UIView", "UIViewController", "UICollectionViewLayout", "NSTextStorage", "UIBarItem"}
 ACCESSIBILITY = ["UIResponder", "UIBarItem", "UIBarButtonItem", "UINavigationItem"]
 
@@ -466,7 +487,7 @@ class Generator:
         if not hasattr(self, "enum_names"):
             text = "\n".join(h.read_text() for h in self.stage.rglob("*.h"))
             self.enum_names = set()
-            for m in re.finditer(r"NS_(?:ENUM|OPTIONS)\(\w+,\s*\w+\)\s*\{(.*?)\}", text, re.S): self.enum_names |= set(re.findall(r"\b([A-Za-z_]\w+)\b", re.sub(r"//.*|/\*.*?\*/", "", m[1])))
+            for m in re.finditer(r"NS_(?:ENUM|OPTIONS)\([\w ]+,\s*\w+\)\s*\{(.*?)\}", text, re.S): self.enum_names |= set(re.findall(r"\b([A-Za-z_]\w+)\b", re.sub(r"//.*|/\*.*?\*/", "", m[1])))
         return name in self.enum_names
 
     def emit_types(self):
@@ -495,6 +516,8 @@ class Generator:
                     if k.endswith("enumelement"): self.line(f"  case {shown} = {v}")
                     elif isset: self.line(f"  public static let {shown} = {name}(rawValue: {v & 0xffffffffffffffff if raw.startswith('U') else v})")
                     else: self.line(f"  public static var {shown}: {name} {{ {name}(rawValue: {v})! }}")
+                # Apps make a curve from the keyboard's number, 7, which Apple doesn't list. A fifth case would break every switch over the four.
+                if full == "UIView.AnimationCurve": self.line("  public init?(rawValue: Int) { switch rawValue { case 1: self = .easeIn; case 2: self = .easeOut; case 3: self = .linear; case 0, 4...7: self = .easeInOut; default: return nil } }")
                 self.line("}")
             else:
                 raw = self.w.named(self.w.wrappers[full]).swift

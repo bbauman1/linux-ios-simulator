@@ -1,3 +1,4 @@
+import SwiftUI
 import UIKit
 
 private func makeGlass(_ title: String, _ frame: CGRect, style: UIGlassEffect.Style = .regular, tint: UIColor? = nil, radius: CGFloat? = nil) -> UIVisualEffectView {
@@ -322,6 +323,61 @@ final class TintedController: UIViewController {
 }
 
 /// Which buttons in bars take a tint color. `-tint window|bar|item|none` says where it is set.
+/// An app's own views as bar items: `-views round|wide|lone|bottom`.
+final class OwnViewsController: UINavigationController {
+    private func own(_ width: CGFloat, _ height: CGFloat, _ color: UIColor, radius: CGFloat = 0) -> UIBarButtonItem {
+        let view = UIView(frame: CGRect(x: 0, y: 0, width: width, height: height))
+        view.backgroundColor = color
+        view.layer.cornerRadius = radius
+        return UIBarButtonItem(customView: view)
+    }
+
+    private func label(_ text: String) -> UIBarButtonItem {
+        let label = UILabel()
+        label.text = text
+        label.font = .systemFont(ofSize: 17, weight: .bold)
+        return UIBarButtonItem(customView: label)
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        let page = UIViewController(), stripes = StripesView(count: 20, width: 402)
+        page.view.addSubview(stripes)
+        page.title = "Own"
+        let text = UIBarButtonItem(title: "Edit", style: .plain, target: nil, action: nil)
+        let plus = UIBarButtonItem(image: UIImage(systemName: "plus"), style: .plain, target: nil, action: nil)
+        switch UserDefaults.standard.string(forKey: "views") {
+        case "wide":  // a long text, and a view that is higher than the bar
+            page.navigationItem.leftBarButtonItem = label("A long text at the leading side")
+            page.navigationItem.rightBarButtonItem = own(60, 60, .systemOrange)
+        case "lone":  // without the shared glass, and apart from the others
+            let bare = own(30, 30, .systemOrange, radius: 15), apart = own(30, 30, .systemPink, radius: 15)
+            bare.hidesSharedBackground = true
+            apart.sharesBackground = false
+            page.navigationItem.leftBarButtonItems = [bare, own(30, 30, .systemTeal, radius: 15)]
+            page.navigationItem.rightBarButtonItems = [apart, plus]
+        case "bottom":
+            page.toolbarItems = [own(30, 30, .systemOrange, radius: 15), plus, .flexibleSpace(), label("Own"), .flexibleSpace(), own(30, 30, .systemPink), own(40, 30, .systemTeal)]
+            setToolbarHidden(false, animated: false)
+        case "symbols":  // wide symbols, each alone on its glass
+            func symbol(_ name: String) -> UIBarButtonItem { UIBarButtonItem(image: UIImage(systemName: name), style: .plain, target: nil, action: nil) }
+            page.navigationItem.leftBarButtonItem = symbol("eye.fill")
+            page.navigationItem.rightBarButtonItem = symbol("person.3.fill")
+            page.toolbarItems = [symbol("house"), .flexibleSpace(), symbol("rectangle.split.3x1"), .flexibleSpace(), symbol("bed.double.fill")]
+            setToolbarHidden(false, animated: false)
+        case "segments":  // as the title, and as a button
+            page.navigationItem.titleView = UISegmentedControl(items: ["Income", "Spending"])
+            let switcher = UISegmentedControl(items: ["A", "B"])
+            switcher.selectedSegmentIndex = 1
+            page.navigationItem.leftBarButtonItem = UIBarButtonItem(customView: switcher)
+        default:
+            page.navigationItem.leftBarButtonItems = [own(36, 36, .systemOrange, radius: 18), text]
+            page.navigationItem.rightBarButtonItems = [own(30, 30, .systemPink, radius: 15), plus, own(40, 30, .systemTeal)]
+        }
+        setViewControllers([page], animated: false)
+    }
+}
+
 final class BarTintController: UINavigationController {
     private let place = UserDefaults.standard.string(forKey: "tint") ?? "none"
 
@@ -359,5 +415,52 @@ final class BarTintController: UINavigationController {
     override func viewIsAppearing(_ animated: Bool) {
         super.viewIsAppearing(animated)
         if place == "window" { view.window?.tintColor = .systemOrange }
+    }
+}
+
+/// A UIKit scroll view with SwiftUI's `safeAreaBar` above and below it, which hold UIKit glass.
+final class HostedBarsController: UIViewController {
+    private struct Scrolling: UIViewRepresentable {
+        let scroll: UIScrollView
+        func makeUIView(context: Context) -> UIScrollView { scroll }
+        func updateUIView(_ view: UIScrollView, context: Context) {}
+    }
+    private struct Glass: UIViewRepresentable {
+        let title: String
+        func makeUIView(context: Context) -> UIVisualEffectView { makeGlass(title, CGRect(x: 0, y: 0, width: 300, height: 44), style: .clear) }
+        func updateUIView(_ view: UIVisualEffectView, context: Context) {}
+    }
+    private struct Page: View {
+        let scroll: UIScrollView
+        var body: some View {
+            Scrolling(scroll: scroll).ignoresSafeArea()
+                .safeAreaBar(edge: .top) { Glass(title: "Above").frame(width: 300, height: 44).padding(8) }
+                .safeAreaBar(edge: .bottom) { Glass(title: "Below").frame(width: 300, height: 44).padding(8) }
+        }
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        title = "Bars"
+        view.backgroundColor = .systemBackground
+        let scroll = UIScrollView(), stack = UIStackView()
+        stack.axis = .vertical
+        for row in 0..<40 {
+            let label = UILabel()
+            label.text = "Row \(row) scrolls under both bars"
+            label.heightAnchor.constraint(equalToConstant: 44).isActive = true
+            stack.addArrangedSubview(label)
+        }
+        stack.frame = CGRect(x: 20, y: 0, width: 340, height: 40 * 44)
+        scroll.addSubview(stack)
+        scroll.contentSize = CGSize(width: 340, height: 40 * 44)
+        scroll.alwaysBounceVertical = true
+        let host = UIHostingController(rootView: Page(scroll: scroll))
+        addChild(host)
+        host.view.frame = view.bounds
+        host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(host.view)
+        host.didMove(toParent: self)
+        setContentScrollView(scroll, for: .top)
     }
 }

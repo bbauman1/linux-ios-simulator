@@ -2,6 +2,7 @@
 // and say so once.
 @_exported import Foundation
 import CoreFoundation
+import CoreHaptics
 
 func _missing<T>(_ what: String = #function) -> T { fatalError("GameController: \(what) does not work on Linux yet") }
 private nonisolated(unsafe) var _idleNames: Set<String> = []
@@ -409,7 +410,10 @@ public struct GCDirectionPadElementName: @unchecked Sendable {
   public static var thumbstick: GCDirectionPadElementName { var it = GCDirectionPadElementName(); it._which = "thumbstick"; return it }
   init() {}
 }
+public typealias GCMotionValueChangedHandler = (GCMotion) -> Void
 open class GCMotion: NSObject, @unchecked Sendable {
+  /// Kept and not called: no controller here moves.
+  open var valueChangedHandler: GCMotionValueChangedHandler? = nil
   open var controller: GCController? = nil
   open var hasAttitude: Bool = false
   open var hasRotationRate: Bool = false
@@ -470,6 +474,8 @@ extension GCDeviceBattery { public enum State: Int, Sendable {
 } }
 open class GCDeviceHaptics: NSObject, @unchecked Sendable {
   open var supportedLocalities: Set<GCHapticsLocality> = []
+  /// None for a place that the controller doesn't have, and a controller here has none.
+  open func createEngine(withLocality locality: GCHapticsLocality) -> CHHapticEngine? { supportedLocalities.contains(locality) ? try? CHHapticEngine() : nil }
 }
 public struct GCHapticsLocality: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String

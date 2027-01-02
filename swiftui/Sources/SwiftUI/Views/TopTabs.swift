@@ -25,12 +25,21 @@ struct TopTabs<Pages: View>: View {
     @Environment(\.tabsAreAway) private var tabsAreAway
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.tabAccessory) private var tabAccessory
     private var look: TopTabsLook { .of(usesGlass) }
+    /// The app's own view at the bottom of the window, this high.
+    private var accessory: AnyView? { usesGlass && !isHidden ? tabAccessory : nil }
+    private static var accessoryHeight: CGFloat { 64 }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             // The page reaches under the sidebar, and keeps the room of the row with the tabs.
-            pages.environment(\.tabSidebar, .init()).safeAreaPadding(EdgeInsets(top: isHidden ? 0 : look.rowHeight, leading: showsSidebar && !covers ? look.sidebarWidth : 0, bottom: 0, trailing: 0))
+            pages.environment(\.tabSidebar, .init()).safeAreaPadding(EdgeInsets(top: isHidden ? 0 : look.rowHeight, leading: showsSidebar && !covers ? look.sidebarWidth : 0, bottom: accessory == nil ? 0 : Self.accessoryHeight, trailing: 0))
+            // Beside the sidebar, also where that one covers the page.
+            if let accessory {
+                accessory.environment(\.tabViewBottomAccessoryPlacement, .expanded).frame(maxWidth: .infinity).frame(height: Self.accessoryHeight).glassEffect(.bar)
+                    .padding(.horizontal, 20).padding(.leading, showsSidebar ? look.sidebarWidth : 0).frame(maxHeight: .infinity, alignment: .bottom)
+            }
             if !isHidden, !showsSidebar {
                 // On an 11-inch iPad held upright, 513 points still fit and 565 don't.
                 bar.onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: { roomBesideTabs?.set($0, transaction: .current) }

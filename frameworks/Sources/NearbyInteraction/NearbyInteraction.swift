@@ -23,7 +23,7 @@ extension NIAlgorithmConvergenceStatus { public struct Reason: @unchecked Sendab
   public static var insufficientSignalStrength: NIAlgorithmConvergenceStatus.Reason { var it = Reason(); it._which = "insufficientSignalStrength"; return it }
   init() {}
 } }
-open class NIDLTDOAConfiguration: NSObject, @unchecked Sendable {
+open class NIDLTDOAConfiguration: NIConfiguration, @unchecked Sendable {
   open var networkIdentifier: Int = 0
   open var discoveryMethod: NIDLTDOAConfiguration.DiscoveryMethod = .wifi
   public convenience init(networkIdentifier: Int) { self.init(); self.networkIdentifier = networkIdentifier }
@@ -64,7 +64,7 @@ public enum NIDLTDOAMeasurementType: Int, Sendable {
 open class NIAlgorithmConvergence: NSObject, @unchecked Sendable {
   open var status: NIAlgorithmConvergenceStatus = .unknown
 }
-open class NINearbyAccessoryConfiguration: NSObject, @unchecked Sendable {
+open class NINearbyAccessoryConfiguration: NIConfiguration, @unchecked Sendable {
   private var _accessoryDiscoveryToken: NIDiscoveryToken?; open var accessoryDiscoveryToken: NIDiscoveryToken { get { if let it = _accessoryDiscoveryToken { return it }; let it: NIDiscoveryToken = NIDiscoveryToken(); _accessoryDiscoveryToken = it; return it } set { _accessoryDiscoveryToken = newValue } }
   open var isCameraAssistanceEnabled: Bool = false
   public convenience init(data: Data) throws { self.init() }
@@ -89,16 +89,17 @@ extension NINearbyObject { public enum RemovalReason: Int, Sendable {
   case peerEnded
   case timeout
 } }
-open class NINearbyPeerConfiguration: NSObject, @unchecked Sendable {
+open class NINearbyPeerConfiguration: NIConfiguration, @unchecked Sendable {
   private var _peerDiscoveryToken: NIDiscoveryToken?; open var peerDiscoveryToken: NIDiscoveryToken { get { if let it = _peerDiscoveryToken { return it }; let it: NIDiscoveryToken = NIDiscoveryToken(); _peerDiscoveryToken = it; return it } set { _peerDiscoveryToken = newValue } }
   open var isCameraAssistanceEnabled: Bool = false
   open var isExtendedDistanceMeasurementEnabled: Bool = false
-  public convenience init(peerToken: NIDiscoveryToken) { self.init() }
+  public convenience init(peerToken: NIDiscoveryToken) { self.init(); peerDiscoveryToken = peerToken }
 }
 open class NIConfiguration: NSObject, @unchecked Sendable {
 }
 open class NISession: NSObject, @unchecked Sendable {
-  public static var deviceCapabilities: any NIDeviceCapability { _missing() }
+  /// As on an iPhone without the chip, and as in Apple's simulator without a second one beside it.
+  public static var deviceCapabilities: any NIDeviceCapability { NoChip() }
   open var discoveryToken: NIDiscoveryToken? = nil
   open var configuration: NIConfiguration? = nil
   open var delegateQueue: DispatchQueue? = nil
@@ -129,8 +130,14 @@ extension NIDeviceCapability {
   public var supportsDLTDOAMeasurement: Bool { false }
   public var supportsBluetoothChannelSounding: Bool { false }
 }
-open class NIDiscoveryToken: NSObject, @unchecked Sendable {
-  private var _deviceCapabilities: (any NIDeviceCapability)?; open var deviceCapabilities: any NIDeviceCapability { get { _deviceCapabilities ?? _missing() } set { _deviceCapabilities = newValue } }
+struct NoChip: NIDeviceCapability {}
+open class NIDiscoveryToken: NSObject, NSSecureCoding, @unchecked Sendable {
+  public override init() {}
+  open class var supportsSecureCoding: Bool { true }
+  // Without a radio a token says nothing.
+  public required init?(coder: NSCoder) {}
+  open func encode(with coder: NSCoder) {}
+  open var deviceCapabilities: any NIDeviceCapability = NoChip()
 }
 public enum NIMotionActivityState: Int, Sendable {
   case stationary = 1
@@ -177,6 +184,8 @@ public struct NIError: CustomNSError, Hashable, Sendable {
   public static var accessoryPeerDeviceUnavailable: NIError.Code { .accessoryPeerDeviceUnavailable }
 }
 extension NIError { public enum Code: Int, Sendable {
+  /// `catch NIError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? NIError)?.code == code }
   case activeSessionsLimitExceeded
   case invalidConfiguration
   case resourceUsageTimeout

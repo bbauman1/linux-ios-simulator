@@ -104,7 +104,7 @@ struct AppleObject {
     // MARK: Conversion
 
     /// `rename` says what a name that no file of the library defines is called here.
-    func elf(rename: (String) -> String) throws -> [UInt8] {
+    func elf(rename: (String) -> String, setsItselfUp: Bool = true) throws -> [UInt8] {
         var output = ELFObject()
         var places: [Int?] = []                    // the ELF section of each Mach-O section
         for section in sections {
@@ -117,7 +117,7 @@ struct AppleObject {
             let writable = section.segment.hasPrefix("__DATA") || section.relocationCount > 0
             let kind: ELFObject.Section
             switch section.type {
-            case 0x9: kind = .init(name: ".init_array", type: 14, flags: 3)
+            case 0x9: kind = setsItselfUp ? .init(name: ".init_array", type: 14, flags: 3) : .init(name: ".data.rel.setup", type: 1, flags: 3)
             case 0xa: kind = .init(name: ".fini_array", type: 15, flags: 3)
             case _ where section.name == "__eh_frame": kind = .init(name: ".eh_frame", type: 1, flags: 2)
             case _ where section.isCode: kind = .init(name: ".text", type: 1, flags: 6)

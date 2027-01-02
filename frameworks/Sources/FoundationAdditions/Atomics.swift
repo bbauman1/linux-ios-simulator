@@ -7,6 +7,8 @@ import Glibc
 @_disfavoredOverload public var NSEC_PER_USEC: UInt64 { 1000 }
 @_disfavoredOverload public var USEC_PER_SEC: UInt64 { 1_000_000 }
 @_disfavoredOverload public var MSEC_PER_SEC: UInt64 { 1000 }
+/// The size of the names in `utsname`, 256 at Apple and 65 in Linux's structure
+@_disfavoredOverload public var _SYS_NAMELEN: Int32 { 65 }
 
 @_disfavoredOverload @discardableResult public func OSAtomicIncrement32(_ value: UnsafeMutablePointer<Int32>!) -> Int32 { sim_add32(1, value) }
 @_disfavoredOverload @discardableResult public func OSAtomicDecrement32(_ value: UnsafeMutablePointer<Int32>!) -> Int32 { sim_add32(-1, value) }

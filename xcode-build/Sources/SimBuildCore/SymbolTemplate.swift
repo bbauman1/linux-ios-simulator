@@ -61,7 +61,7 @@ struct SymbolTemplate {
             for weight in Self.weights {
                 guard let group = ids["\(weight)-\(scale)"] else { continue }
                 var elements: [Element] = []
-                Self.collect(group, .identity, &elements)
+                Self.collect(group, .identity, &elements, named: ids)
                 let baseline = guide("Baseline-\(scale)", "y1") ?? Self.transform(group.attributes["transform"]).ty
                 var variant = Variant(elements: elements).map { Point(x: $0.x, y: $0.y - baseline) }
                 let xs = variant.points.map(\.x)
@@ -219,7 +219,8 @@ struct SymbolTemplate {
         return result
     }
 
-    private static func collect(_ node: XMLTree, _ outer: Transform, _ elements: inout [Element]) {
+    /// `named` has what a `<use>` can draw: some tools write the artwork once, and place it for every weight.
+    private static func collect(_ node: XMLTree, _ outer: Transform, _ elements: inout [Element], named: [String: XMLTree], depth: Int = 0) {
         let t = outer.of(transform(node.attributes["transform"])), a = node.attributes
         func n(_ name: String) -> Double { a[name].flatMap { Double($0) } ?? 0 }
         var own: [Element] = []
@@ -235,10 +236,14 @@ struct SymbolTemplate {
             let rx = node.name == "circle" ? n("r") : n("rx"), ry = node.name == "circle" ? rx : n("ry"), x = n("cx"), y = n("cy")
             own = path("M\(x - rx) \(y)A\(rx) \(ry) 0 0 1 \(x + rx) \(y)A\(rx) \(ry) 0 0 1 \(x - rx) \(y)Z")
         case "polygon": own = path("M\(a["points"] ?? "")Z")
+        case "use":
+            if depth < 8, let name = a["xlink:href"] ?? a["href"], let drawing = named[String(name.dropFirst())] {
+                collect(drawing, t.of(Transform(tx: n("x"), ty: n("y"))), &elements, named: named, depth: depth + 1)
+            }
         default: break
         }
         elements += Variant(elements: own).map(t.apply).elements
-        for child in node.children { collect(child, t, &elements) }
+        for child in node.children { collect(child, t, &elements, named: named, depth: depth) }
     }
 
     private struct Scanner {

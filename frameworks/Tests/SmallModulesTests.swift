@@ -65,6 +65,10 @@ final class Heard { nonisolated(unsafe) var names: [String] = [] }
         same(activity.content.state.stops, 2, "changed"); same(activity.activityState, .stale, "old")
         await activity.end(ActivityContent(state: .init(stops: 0), staleDate: nil), dismissalPolicy: .immediate)
         same(Activity<Delivery>.activities.count, 0, "gone")
+        let later = try Activity.request(attributes: Delivery(order: "8"), content: start, pushType: nil, style: .standard, alertConfiguration: AlertConfiguration(title: "Soon", body: "On its way", sound: .default), start: Date(timeIntervalSinceNow: 0.3))
+        same(later.activityState, .pending, "waits for its start")
+        try await Task.sleep(for: .seconds(0.6)); same(later.activityState, .active, "started")
+        await later.end(nil, dismissalPolicy: .immediate)
         same(await states.value, [.active, .ended, .dismissed], "states"); same(await contents.value, [3, 2, 0], "contents")
         await activity.update(start); same(activity.content.state.stops, 0, "too late")
         let endless = Task { for await _ in activity.contentUpdates {} }

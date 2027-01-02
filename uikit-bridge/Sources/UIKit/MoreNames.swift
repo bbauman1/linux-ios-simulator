@@ -80,12 +80,13 @@ extension NSTextAttachment {
     public static var character: Int { 0xFFFC }
 }
 
-extension UIViewLayoutRegion {
-    public class func safeArea() -> UIViewLayoutRegion { safeArea(cornerAdaptation: .none) }
-    public class func margins() -> UIViewLayoutRegion { margins(cornerAdaptation: .none) }
-    public class func readableContent() -> UIViewLayoutRegion { readableContent(cornerAdaptation: .none) }
+extension UIView.LayoutRegion {
+    public class func safeArea() -> UIView.LayoutRegion { safeArea(cornerAdaptation: .none) }
+    public class func margins() -> UIView.LayoutRegion { margins(cornerAdaptation: .none) }
+    public class func readableContent() -> UIView.LayoutRegion { readableContent(cornerAdaptation: .none) }
     /// Where bars of the app's own go. The margins are a guess, not measured.
-    public class func bar(onEdge edge: NSDirectionalRectEdge, extent: CGFloat) -> UIViewLayoutRegion { margins() }
+    public class func bar(onEdge edge: NSDirectionalRectEdge, extent: CGFloat) -> UIView.LayoutRegion { margins() }
+    public class func bar(onEdge edge: NSDirectionalRectEdge) -> UIView.LayoutRegion { margins() }
 }
 
 /// What `@Invalidating` does to a view after a change.
@@ -139,16 +140,6 @@ extension UIContentSizeCategory {
     public static var newValueUserInfoKey: String { "UIContentSizeCategoryNewValueKey" }
 }
 
-// Numbers of font features, which apps get from Core Text through UIKit
-public let kNumberSpacingType = 6, kMonospacedNumbersSelector = 0, kProportionalNumbersSelector = 1
-public let kNumberCaseType = 21, kLowerCaseNumbersSelector = 0, kUpperCaseNumbersSelector = 1
-public let kStylisticAlternativesType = 35, kStylisticAltOneOnSelector = 2, kStylisticAltTwoOnSelector = 4, kStylisticAltThreeOnSelector = 6
-public let kStylisticAltFourOnSelector = 8, kStylisticAltFiveOnSelector = 10, kStylisticAltSixOnSelector = 12, kStylisticAltSevenOnSelector = 14
-public let kVerticalPositionType = 10, kNormalPositionSelector = 0, kSuperiorsSelector = 1, kInferiorsSelector = 2, kOrdinalsSelector = 3, kScientificInferiorsSelector = 4
-public let kFractionsType = 11, kNoFractionsSelector = 0, kVerticalFractionsSelector = 1, kDiagonalFractionsSelector = 2
-public let kLowerCaseType = 37, kDefaultLowerCaseSelector = 0, kLowerCaseSmallCapsSelector = 1, kLowerCasePetiteCapsSelector = 2
-public let kUpperCaseType = 38, kDefaultUpperCaseSelector = 0, kUpperCaseSmallCapsSelector = 1, kUpperCasePetiteCapsSelector = 2
-
 extension UIStoryboard {
     /// The page's class follows from where it is used.
     @MainActor @preconcurrency public func instantiateViewController<Page: UIViewController>(identifier: String, creator: ((NSCoder) -> Page?)? = nil) -> Page {
@@ -168,6 +159,7 @@ extension UILayoutPriority {
   nonisolated public static func -= (a: inout Self, b: Float) { a = a - b }
 }
 extension UISegmentedControl { nonisolated public static var noSegment: Int { -1 } }
+@available(swift, obsoleted: 4.2, renamed: "UISegmentedControl.noSegment") public var UISegmentedControlNoSegment: Int { -1 }
 // Objective-C may let go of its block a little after the call, which `withoutActuallyEscaping` alone takes for an error. So the block
 // only knows where the closure is, and doesn't own it.
 @MainActor private func _borrowed(_ work: () -> Void, _ body: ((() -> Void)?) -> Void) {
@@ -189,6 +181,12 @@ extension UITableView {
 extension UICollectionView {
     public func performBatchUpdates(_ updates: () -> Void, completion: ((Bool) -> Void)? = nil) {
         _borrowed(updates) { performBatchUpdates($0, completion: completion) }
+    }
+}
+extension UIAction {
+    /// The menu item that scans text with the camera. Here it asks the responder, and there is no camera to answer.
+    public static func captureTextFromCamera(responder: any UIResponder & UIKeyInput, identifier: UIAction.Identifier?) -> UIAction {
+        UIAction(title: "Scan Text", image: UIImage(systemName: "text.viewfinder"), identifier: identifier) { [weak responder] in responder?.captureTextFromCamera($0) }
     }
 }
 // The longer initializers of menu items. The shorter ones have default arguments in the two routes' own files.
@@ -244,6 +242,26 @@ extension UITextView {
     }
 }
 
+extension UICornerConfiguration {
+    // The corners that share the first radius, and the other two.
+    public static func uniformTopRadius(_ radius: UICornerRadius, bottomLeftRadius: UICornerRadius? = nil, bottomRightRadius: UICornerRadius? = nil) -> UICornerConfiguration {
+        .corners(topLeftRadius: radius, topRightRadius: radius, bottomLeftRadius: bottomLeftRadius, bottomRightRadius: bottomRightRadius)
+    }
+    public static func uniformBottomRadius(_ radius: UICornerRadius, topLeftRadius: UICornerRadius? = nil, topRightRadius: UICornerRadius? = nil) -> UICornerConfiguration {
+        .corners(topLeftRadius: topLeftRadius, topRightRadius: topRightRadius, bottomLeftRadius: radius, bottomRightRadius: radius)
+    }
+    public static func uniformLeftRadius(_ radius: UICornerRadius, topRightRadius: UICornerRadius? = nil, bottomRightRadius: UICornerRadius? = nil) -> UICornerConfiguration {
+        .corners(topLeftRadius: radius, topRightRadius: topRightRadius, bottomLeftRadius: radius, bottomRightRadius: bottomRightRadius)
+    }
+    public static func uniformRightRadius(_ radius: UICornerRadius, topLeftRadius: UICornerRadius? = nil, bottomLeftRadius: UICornerRadius? = nil) -> UICornerConfiguration {
+        .corners(topLeftRadius: topLeftRadius, topRightRadius: radius, bottomLeftRadius: bottomLeftRadius, bottomRightRadius: radius)
+    }
+    // Apple's radius takes a number too.
+    @_disfavoredOverload public static func uniformCorners(radius: CGFloat) -> UICornerConfiguration { uniformCorners(radius: .fixed(radius)) }
+    public static func uniformEdges(topRadius: CGFloat, bottomRadius: CGFloat) -> UICornerConfiguration { uniformEdges(topRadius: .fixed(topRadius), bottomRadius: .fixed(bottomRadius)) }
+    public static func uniformEdges(leftRadius: CGFloat, rightRadius: CGFloat) -> UICornerConfiguration { uniformEdges(leftRadius: .fixed(leftRadius), rightRadius: .fixed(rightRadius)) }
+}
+
 extension UITabBarController.Sidebar {
     public typealias Delegate = UITabBarControllerSidebarDelegate
     public typealias Animating = UITabBarControllerSidebarAnimating
@@ -294,4 +312,115 @@ extension UIPopoverPresentationControllerSourceItem {
         let place = (self as? UIView)?._place(in: view) ?? (self as? UITab)?._place(in: view) ?? (self as? UIBarButtonItem)?._place(in: view) ?? .null
         return place.isNull ? nil : place
     }
+}
+
+/// Makes what is shared only when it is needed. A subclass answers `item`.
+open class UIActivityItemProvider: Operation, UIActivityItemSource, @unchecked Sendable {
+    public let placeholderItem: Any?
+    public private(set) var activityType: UIActivity.ActivityType?
+    public init(placeholderItem: Any) { self.placeholderItem = placeholderItem }
+    open var item: Any { placeholderItem ?? "" }
+    open override func main() {}
+    @MainActor open func activityViewControllerPlaceholderItem(_ activityViewController: UIActivityViewController) -> Any { placeholderItem ?? "" }
+    @MainActor open func activityViewController(_ activityViewController: UIActivityViewController, itemForActivityType activityType: UIActivity.ActivityType?) -> Any? {
+        self.activityType = activityType
+        return item
+    }
+}
+
+/// Whether people chose the app for a kind of task in Settings. There is no such choice here, so the answer is always no.
+extension UIApplication {
+    public struct Category: Hashable, Sendable {
+        private let name: String
+        public static let webBrowser = Category(name: "webBrowser")
+    }
+    public struct CategoryDefaultError: CustomNSError {
+        public enum Code: Int, Sendable { case rateLimited = 1 }
+        public static let errorDomain = "UIApplicationCategoryDefaultErrorDomain"
+        public static let statusLastProvidedDateErrorKey = "UIApplicationCategoryDefaultStatusLastProvidedDateErrorKey"
+        public static let retryAvailableDateErrorKey = "UIApplicationCategoryDefaultRetryAvailabilityDateErrorKey"
+        public let code: Code
+        public var errorCode: Int { code.rawValue }
+    }
+    public func isDefault(_ category: Category) throws -> Bool { false }
+}
+
+/// The name of iOS 15.4, before it moved into UIApplication.
+public var UIApplicationOpenNotificationSettingsURLString: String { UIApplication.openNotificationSettingsURLString }
+
+// Initializers and the like that Apple adds for Swift
+extension UIInterfaceOrientation {
+    public var isPortrait: Bool { self == .portrait || self == .portraitUpsideDown }
+    public var isLandscape: Bool { self == .landscapeLeft || self == .landscapeRight }
+}
+
+extension UIDevice { public typealias BatteryState = UIDeviceBatteryState }
+
+extension UIDeviceOrientation {
+    public var isPortrait: Bool { self == .portrait || self == .portraitUpsideDown }
+    public var isLandscape: Bool { self == .landscapeLeft || self == .landscapeRight }
+    public var isFlat: Bool { self == .faceUp || self == .faceDown }
+    public var isValidInterfaceOrientation: Bool { isPortrait || isLandscape }
+}
+
+extension UISlider.TrackConfiguration {
+    public convenience init(allowsTickValuesOnly: Bool = true, neutralValue: Float = 0, enabledRange: ClosedRange<Float> = -.infinity ... .infinity, ticks: [Tick]) {
+        self.init(ticks: ticks)
+        _set(allowsTickValuesOnly, neutralValue, enabledRange)
+    }
+    public convenience init(allowsTickValuesOnly: Bool = true, neutralValue: Float = 0, enabledRange: ClosedRange<Float> = -.infinity ... .infinity, numberOfTicks: Int) {
+        self.init(numberOfTicks: numberOfTicks)
+        _set(allowsTickValuesOnly, neutralValue, enabledRange)
+    }
+    private func _set(_ only: Bool, _ neutral: Float, _ range: ClosedRange<Float>) { allowsTickValuesOnly = only; neutralValue = neutral; enabledRange = range }
+    public var enabledRange: ClosedRange<Float> {
+        get { minimumEnabledValue ... maximumEnabledValue }
+        set { minimumEnabledValue = newValue.lowerBound; maximumEnabledValue = newValue.upperBound }
+    }
+}
+
+extension UISlider.TrackConfiguration.Tick { public convenience init(position: Float) { self.init(position: position, title: nil, image: nil) } }
+
+extension UIGraphicsPDFRenderer {
+    public func writePDF(to url: URL, @_implicitSelfCapture withActions actions: (UIGraphicsPDFRendererContext) -> Void) throws {
+        try withoutActuallyEscaping(actions) { try pdfData(actions: $0).write(to: url, options: .atomic) }
+    }
+}
+
+extension UIViewController.Transition {
+    public static func zoom(sourceViewProvider: @escaping (ZoomSourceViewProviderContext) -> UIView?) -> UIViewController.Transition { zoom(options: nil, sourceViewProvider: sourceViewProvider) }
+}
+
+extension UIPointerRegion { public convenience init(rect: CGRect) { self.init(rect: rect, identifier: nil) } }
+extension UIButton {
+    public typealias PointerStyleProvider = (UIButton, UIPointerEffect, UIPointerShape) -> UIPointerStyle?
+    /// Kept, but never asked: there is no pointer.
+    public var pointerStyleProvider: PointerStyleProvider? {
+        get { pointerStyles[ObjectIdentifier(self)].flatMap { $0.button === self ? $0.style : nil } }
+        set { pointerStyles = pointerStyles.filter { $0.value.button != nil }; pointerStyles[ObjectIdentifier(self)] = newValue.map { PointerStyle(button: self, style: $0) } }
+    }
+}
+@MainActor private var pointerStyles: [ObjectIdentifier: PointerStyle] = [:]
+private struct PointerStyle { weak var button: UIButton?; var style: UIButton.PointerStyleProvider }
+
+extension UIControl {
+  /// With a target and its selector as a pair, as Apple's Swift interface has it.
+  public func enumerateEventHandlers(_ iterator: (UIAction?, (Any?, Selector)?, UIControl.Event, inout Bool) -> Void) {
+    enumerateEventHandlers { (action: UIAction?, target: Any?, selector: Selector?, event: UIControl.Event, stop: UnsafeMutablePointer<ObjCBool>) in
+      var ends = false; iterator(action, selector.map { (target, $0) }, event, &ends); if ends { stop.pointee = true }
+    }
+  }
+}
+
+extension UIButton { public typealias ConfigurationUpdateHandler = (UIButton) -> Void }
+
+extension UISceneSessionActivationRequest {
+    public convenience init(role: UISceneSession.Role = .windowApplication, userActivity: NSUserActivity? = nil, options: UIScene.ActivationRequestOptions?) {
+        self.init(role: role); self.userActivity = userActivity; self.options = options
+    }
+    public convenience init(role: UISceneSession.Role = .windowApplication, userActivity: NSUserActivity?) { self.init(role: role, userActivity: userActivity, options: nil) }
+    public convenience init(session: UISceneSession, userActivity: NSUserActivity? = nil, options: UIScene.ActivationRequestOptions?) {
+        self.init(session: session); self.userActivity = userActivity; self.options = options
+    }
+    public convenience init(session: UISceneSession, userActivity: NSUserActivity?) { self.init(session: session, userActivity: userActivity, options: nil) }
 }

@@ -93,6 +93,10 @@ extension AVAsynchronousKeyValueLoading {
   public func load<A, B>(_ a: AVAsyncProperty<Self, A>, _ b: AVAsyncProperty<Self, B>, isolation: isolated (any Actor)? = #isolation) async throws -> (A, B) { try await _ready(); return (a.get(self), b.get(self)) }
   public func load<A, B, C>(_ a: AVAsyncProperty<Self, A>, _ b: AVAsyncProperty<Self, B>, _ c: AVAsyncProperty<Self, C>, isolation: isolated (any Actor)? = #isolation) async throws -> (A, B, C) { try await _ready(); return (a.get(self), b.get(self), c.get(self)) }
   public func load<A, B, C, D>(_ a: AVAsyncProperty<Self, A>, _ b: AVAsyncProperty<Self, B>, _ c: AVAsyncProperty<Self, C>, _ d: AVAsyncProperty<Self, D>, isolation: isolated (any Actor)? = #isolation) async throws -> (A, B, C, D) { try await _ready(); return (a.get(self), b.get(self), c.get(self), d.get(self)) }
+  public func load<A, B, C, D, E>(_ a: AVAsyncProperty<Self, A>, _ b: AVAsyncProperty<Self, B>, _ c: AVAsyncProperty<Self, C>, _ d: AVAsyncProperty<Self, D>, _ e: AVAsyncProperty<Self, E>, isolation: isolated (any Actor)? = #isolation) async throws -> (A, B, C, D, E) { try await _ready(); return (a.get(self), b.get(self), c.get(self), d.get(self), e.get(self)) }
+  public func load<A, B, C, D, E, F>(_ a: AVAsyncProperty<Self, A>, _ b: AVAsyncProperty<Self, B>, _ c: AVAsyncProperty<Self, C>, _ d: AVAsyncProperty<Self, D>, _ e: AVAsyncProperty<Self, E>, _ f: AVAsyncProperty<Self, F>, isolation: isolated (any Actor)? = #isolation) async throws -> (A, B, C, D, E, F) { try await _ready(); return (a.get(self), b.get(self), c.get(self), d.get(self), e.get(self), f.get(self)) }
+  public func load<A, B, C, D, E, F, G>(_ a: AVAsyncProperty<Self, A>, _ b: AVAsyncProperty<Self, B>, _ c: AVAsyncProperty<Self, C>, _ d: AVAsyncProperty<Self, D>, _ e: AVAsyncProperty<Self, E>, _ f: AVAsyncProperty<Self, F>, _ g: AVAsyncProperty<Self, G>, isolation: isolated (any Actor)? = #isolation) async throws -> (A, B, C, D, E, F, G) { try await _ready(); return (a.get(self), b.get(self), c.get(self), d.get(self), e.get(self), f.get(self), g.get(self)) }
+  public func load<A, B, C, D, E, F, G, H>(_ a: AVAsyncProperty<Self, A>, _ b: AVAsyncProperty<Self, B>, _ c: AVAsyncProperty<Self, C>, _ d: AVAsyncProperty<Self, D>, _ e: AVAsyncProperty<Self, E>, _ f: AVAsyncProperty<Self, F>, _ g: AVAsyncProperty<Self, G>, _ h: AVAsyncProperty<Self, H>, isolation: isolated (any Actor)? = #isolation) async throws -> (A, B, C, D, E, F, G, H) { try await _ready(); return (a.get(self), b.get(self), c.get(self), d.get(self), e.get(self), f.get(self), g.get(self), h.get(self)) }
 }
 extension AVPartialAsyncProperty where Root: AVAsset {
   public static var duration: AVAsyncProperty<Root, CMTime> { .init { $0.duration } }
@@ -178,6 +182,9 @@ open class AVMetadataItem: NSObject, AVAsynchronousKeyValueLoading, @unchecked S
   open var value: (any NSCopying & NSObjectProtocol)? { item.value }
   open var extendedLanguageTag: String? { item.language }
   open var extraAttributes: [AVMetadataExtraAttributeKey: Any]? { extra }
+  /// What kind of value it holds, by Core Media's names
+  open var dataType: String? { kind ?? (value is NSString ? "com.apple.metadata.datatype.UTF-8" : value is NSData ? "com.apple.metadata.datatype.raw-data" : nil) }
+  fileprivate var kind: String?
   fileprivate var extra: [AVMetadataExtraAttributeKey: Any]?
   open var stringValue: String? { (value as? NSString).map { $0 as String } }
   open var numberValue: NSNumber? { value as? NSNumber }
@@ -197,6 +204,7 @@ open class AVMutableMetadataItem: AVMetadataItem, @unchecked Sendable {
   }
   open override var identifier: AVMetadataIdentifier? { get { item.id } set { item.id = newValue } }
   open override var value: (any NSCopying & NSObjectProtocol)? { get { item.value } set { item.value = newValue } }
+  open override var dataType: String? { get { super.dataType } set { kind = newValue } }
   open override var extendedLanguageTag: String? { get { item.language } set { item.language = newValue } }
   open override var extraAttributes: [AVMetadataExtraAttributeKey: Any]? { get { extra } set { extra = newValue } }
 }
@@ -221,6 +229,17 @@ open class AVAssetTrack: NSObject, AVAsynchronousKeyValueLoading, @unchecked Sen
   open var estimatedDataRate: Float { Float(track.bits) }
   open var isPlayable: Bool { true }
   open var isEnabled: Bool { true }
+  open var isDecodable: Bool { isPlayable }
+  open var isSelfContained: Bool { true }
+  /// From the data rate, so close rather than exact
+  open var totalSampleDataLength: Int64 { Int64(track.bits * track.duration / 8) }
+  open var mediaCharacteristics: [AVMediaCharacteristic] { [.visual, .audible, .legible].filter(hasMediaCharacteristic) }
+  /// Which tracks belong together isn't read from the file.
+  open var availableTrackAssociationTypes: [AssociationType] { [] }
+  open func loadAssociatedTracks(ofType type: AssociationType) async throws -> [AVAssetTrack] { [] }
+  open func associatedTracks(ofType type: AssociationType) -> [AVAssetTrack] { [] }
+  public struct AssociationType: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
+    public static let audioFallback = Self(rawValue: "fall"), chapterList = Self(rawValue: "chap"), forcedSubtitlesOnly = Self(rawValue: "forc"), selectionFollower = Self(rawValue: "folw"), timecode = Self(rawValue: "tmcd"), metadataReferent = Self(rawValue: "cdsc") }
   open var languageCode: String? { track.language }
   open var timeRange: CMTimeRange { CMTimeRange(start: .zero, duration: CMTime(seconds: track.duration, preferredTimescale: 600)) }
   /// Turns the stored picture upright, and moves it back to the origin.
@@ -234,6 +253,7 @@ open class AVAssetTrack: NSObject, AVAsynchronousKeyValueLoading, @unchecked Sen
   }
   open var formatDescriptions: [Any] {
     let types: [String: CMFormatDescription.MediaSubType] = ["h264": .h264, "hevc": .hevc, "mjpeg": .jpeg, "aac": .mpeg4AAC]
+    if track.kind == .metadata { return (try? CMFormatDescription(mediaType: .metadata, mediaSubType: .init(string: "mebx"))).map { [$0] } ?? [] }
     return [CMFormatDescription(_mediaType: track.kind == .video ? .video : .audio, subType: types[track.codec] ?? .init(rawValue: 0), dimensions: CMVideoDimensions(width: Int32(track.size.width), height: Int32(track.size.height)), facts: track.noted.facts)]
   }
   open func hasMediaCharacteristic(_ c: AVMediaCharacteristic) -> Bool { c == .visual && mediaType == .video || c == .audible && mediaType == .audio || c == .legible && mediaType == .text }
@@ -286,7 +306,12 @@ open class AVAsset: NSObject, AVAsynchronousKeyValueLoading, @unchecked Sendable
       let m = AVMetadataItem(); m.item = (AVMetadataIdentifier("common/" + name), v as NSString, nil); return m
     }
   }
-  open var metadata: [AVMetadataItem] { commonMetadata }
+  /// The common ones, and those that cameras write under names such as com.apple.quicktime.content.identifier
+  open var metadata: [AVMetadataItem] {
+    commonMetadata + (info?.tags ?? [:]).sorted { $0.key < $1.key }.filter { $0.key.hasPrefix("com.") }.map { k, v in
+      let m = AVMetadataItem(); m.item = (AVMetadataIdentifier("mdta/" + k), v as NSString, nil); m.named = (.quickTimeMetadata, k as NSString); return m
+    }
+  }
   open var creationDate: AVMetadataItem? { commonMetadata.first { $0.commonKey == .commonKeyCreationDate } }
   @preconcurrency open func loadValuesAsynchronously(forKeys keys: [String], completionHandler: (@Sendable () -> Void)? = nil) { DispatchQueue.global().async { _ = self.info; completionHandler?() } }
   /// What Swift makes of the method above for `await`.
@@ -326,7 +351,7 @@ open class AVURLAsset: AVAsset, @unchecked Sendable {
     return copy
   }
   open var assetCache: AVAssetCache? { nil }
-  open class func audiovisualTypes() -> [AVFileType] { [.mp4, .mov, .m4v, .m4a, .mp3, .wav, .aiff, .caf, .mobile3GPP] }
+  open class func audiovisualTypes() -> [AVFileType] { AVURLAsset.playable.map { AVFileType(rawValue: $0) } }
   open class func isPlayableExtendedMIMEType(_ type: String) -> Bool { type.hasPrefix("video/") || type.hasPrefix("audio/") }
 }
 open class AVAssetCache: NSObject, @unchecked Sendable { open var isPlayableOffline: Bool { false } }
@@ -371,7 +396,7 @@ open class AVAssetResourceLoadingRequest: NSObject, @unchecked Sendable {
   open func finishLoading(with error: (any Error)?) { failure = error ?? AVError(.unknown); finishLoading() }
 }
 open class AVAssetResourceLoadingContentInformationRequest: NSObject, @unchecked Sendable {
-  open var contentType: String?, contentLength: Int64 = 0, isByteRangeAccessSupported = false, renewalDate: Date?
+  open var contentType: String?, contentLength: Int64 = 0, isByteRangeAccessSupported = false, isEntireLengthAvailableOnDemand = false, renewalDate: Date?
   open var allowedContentTypes: [String]? { nil }
 }
 open class AVAssetResourceLoadingDataRequest: NSObject, @unchecked Sendable {
@@ -479,9 +504,9 @@ open class AVAssetExportSession: _AVObject, @unchecked Sendable {
   open class func allExportPresets() -> [String] { sizes.map(\.0) + [AVAssetExportPresetPassthrough, AVAssetExportPresetAppleM4A] }
   open class func exportPresets(compatibleWith asset: AVAsset) -> [String] { asset.isExportable ? allExportPresets() : [] }
   /// What the file may be for this preset. Apple's answer needs the asset to be read; ours goes by the preset alone.
-  open func determineCompatibleFileTypes(completionHandler handler: @escaping @Sendable ([AVFileType]) -> Void) { let types = supportedFileTypes; DispatchQueue.global().async { handler(types) } }
+  @preconcurrency open func determineCompatibleFileTypes(completionHandler handler: @escaping @Sendable ([AVFileType]) -> Void) { let types = supportedFileTypes; DispatchQueue.global().async { handler(types) } }
   open var compatibleFileTypes: [AVFileType] { get async { supportedFileTypes } }
-  open class func determineCompatibility(ofExportPreset presetName: String, with asset: AVAsset, outputFileType: AVFileType?, completionHandler handler: @escaping @Sendable (Bool) -> Void) {
+  @preconcurrency open class func determineCompatibility(ofExportPreset presetName: String, with asset: AVAsset, outputFileType: AVFileType?, completionHandler handler: @escaping @Sendable (Bool) -> Void) {
     let fits = asset.isExportable && AVAssetExportSession(asset: asset, presetName: presetName).map { session in outputFileType.map { session.supportedFileTypes.contains($0) } ?? true } ?? false; DispatchQueue.global().async { handler(fits) }
   }
   open class func compatibility(ofExportPreset presetName: String, with asset: AVAsset, outputFileType: AVFileType?) async -> Bool {

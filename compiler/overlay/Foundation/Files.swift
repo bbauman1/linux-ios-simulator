@@ -29,6 +29,10 @@ public struct URLResourceKey: Hashable, RawRepresentable, Sendable, _SwiftNewtyp
   public static let isExcludedFromBackupKey = Self(key: "IsExcludedFromBackup"), fileProtectionKey = Self(key: "FileProtection"), canonicalPathKey = Self(key: "CanonicalPath")
   public static let documentIdentifierKey = Self(key: "DocumentIdentifier"), generationIdentifierKey = Self(key: "GenerationIdentifier"), tagNamesKey = Self(key: "TagNames")
   public static let isUbiquitousItemKey = Self(key: "IsUbiquitousItem"), ubiquitousItemDownloadingStatusKey = Self(key: "UbiquitousItemDownloadingStatus")
+  public static let ubiquitousItemHasUnresolvedConflictsKey = Self(key: "UbiquitousItemHasUnresolvedConflicts"), ubiquitousItemIsDownloadingKey = Self(key: "UbiquitousItemIsDownloading"), ubiquitousItemIsUploadedKey = Self(key: "UbiquitousItemIsUploaded")
+  public static let ubiquitousItemIsUploadingKey = Self(key: "UbiquitousItemIsUploading"), ubiquitousItemDownloadingErrorKey = Self(key: "UbiquitousItemDownloadingError"), ubiquitousItemUploadingErrorKey = Self(key: "UbiquitousItemUploadingError")
+  public static let ubiquitousItemDownloadRequestedKey = Self(key: "UbiquitousItemDownloadRequested"), ubiquitousItemContainerDisplayNameKey = Self(key: "UbiquitousItemContainerDisplayName"), ubiquitousItemIsSharedKey = Self(key: "UbiquitousItemIsShared")
+  public static let ubiquitousItemIsExcludedFromSyncKey = Self(key: "UbiquitousItemIsExcludedFromSync")
   public static let volumeTotalCapacityKey = Self(key: "VolumeTotalCapacity"), volumeAvailableCapacityKey = Self(key: "VolumeAvailableCapacity"), volumeNameKey = Self(key: "VolumeName")
   public static let volumeSupportsCaseSensitiveNamesKey = Self(key: "VolumeSupportsCaseSensitiveNames"), volumeSupportsCasePreservedNamesKey = Self(key: "VolumeSupportsCasePreservedNames")
   public static let volumeIsReadOnlyKey = Self(key: "VolumeIsReadOnly"), volumeIsLocalKey = Self(key: "VolumeIsLocal"), volumeSupportsFileCloningKey = Self(key: "VolumeSupportsFileCloning")
@@ -81,6 +85,7 @@ public struct URLResourceValues {
   public var fileResourceIdentifier: (any NSCopying & NSSecureCoding & NSObjectProtocol)? { (look(.fileResourceIdentifierKey) as Data?).map { $0 as NSData } }
   public var fileResourceType: URLFileResourceType? { look(.fileResourceTypeKey) }
   public var contentType: UTType? { look(.contentTypeKey) }
+  public var typeIdentifier: String? { look(.typeIdentifierKey) }
   public var canonicalPath: String? { look(.canonicalPathKey) }
   public var volumeSupportsCaseSensitiveNames: Bool? { look(.volumeSupportsCaseSensitiveNamesKey) }
   public var volumeSupportsCasePreservedNames: Bool? { look(.volumeSupportsCasePreservedNamesKey) }
@@ -138,6 +143,7 @@ extension URL {
           UInt32(S_IFIFO): .namedPipe, UInt32(S_IFCHR): .characterSpecial, UInt32(S_IFBLK): .blockSpecial]
         value = types[kind] ?? .unknown
       case .contentTypeKey: value = UTType.ofFile(lastPathComponent, isFolder: isFolder)
+      case .typeIdentifierKey: value = UTType.ofFile(lastPathComponent, isFolder: isFolder).identifier
       case .volumeSupportsCaseSensitiveNamesKey, .volumeSupportsCasePreservedNamesKey, .volumeIsLocalKey: value = true  // as Linux's are
       case .volumeIsReadOnlyKey: value = Int32(volume.f_flags) & 1 != 0  // ST_RDONLY
       case .volumeSupportsFileCloningKey: value = false

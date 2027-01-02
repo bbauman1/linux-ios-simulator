@@ -130,19 +130,39 @@ func cosine(_ s: Setup<Float>, _ a: UnsafePointer<Float>, _ c: UnsafeMutablePoin
   }
 }
 final class Biquad<T: BinaryFloatingPoint>: @unchecked Sendable {
-  let numbers: [T], sections: Int, channels: Int; var state: [T]
-  init(_ numbers: UnsafePointer<Double>, sections: Int, channels: Int) { self.numbers = (0..<5 * sections * channels).map { T(numbers[$0]) }; self.sections = sections; self.channels = channels; state = Array(repeating: 0, count: channels * (2 * sections + 2)) }
+  let sections: Int, channels: Int; var numbers: [T], state: [T], active: [Bool]
+  /// Numbers on their way to new values: each sample goes `rate` of what is left, and the last `limit` at once.
+  var targets: [T] = [], rate: T = 1, limit: T = 0
+  init(_ numbers: UnsafePointer<Double>, sections: Int, channels: Int) { self.numbers = (0..<5 * sections * channels).map { T(numbers[$0]) }; self.sections = sections; self.channels = channels; state = Array(repeating: 0, count: channels * (2 * sections + 2)); active = Array(repeating: true, count: sections) }
   var id: OpaquePointer { OpaquePointer(Unmanaged.passRetained(self).toOpaque()) }
   static func of(_ id: OpaquePointer) -> Biquad { Unmanaged<Biquad>.fromOpaque(UnsafeRawPointer(id)).takeUnretainedValue() }
   static func end(_ id: OpaquePointer?) { if let id { Unmanaged<Biquad>.fromOpaque(UnsafeRawPointer(id)).release() } }
   func run(_ channel: Int, _ delay: UnsafeMutablePointer<T>, _ x: UnsafePointer<T>, _ ix: Int, _ y: UnsafeMutablePointer<T>, _ iy: Int, _ n: Int) {
+    let moves = !targets.isEmpty
     for i in 0..<n {
       var one = x[i * ix]
       for s in 0..<sections {
-        let k = 5 * (s * channels + channel), d = delay + 2 * s, out = numbers[k] * one + numbers[k + 1] * d[1] + numbers[k + 2] * d[0] - numbers[k + 3] * d[3] - numbers[k + 4] * d[2]
+        let k = 5 * (s * channels + channel), d = delay + 2 * s
+        if moves { for j in k..<k + 5 { let rest = targets[j] - numbers[j]; numbers[j] = abs(rest) < limit ? targets[j] : numbers[j] + rate * rest } }
+        let out = !active[s] ? one : numbers[k] * one + numbers[k + 1] * d[1] + numbers[k + 2] * d[0] - numbers[k + 3] * d[3] - numbers[k + 4] * d[2]
         d[0] = d[1]; d[1] = one; one = out
       }
       let last = delay + 2 * sections; last[0] = last[1]; last[1] = one; y[i * iy] = one
     }
+  }
+  /// Every channel, with the state that the setup keeps
+  func run(_ x: UnsafeMutablePointer<UnsafePointer<T>>, _ ix: Int, _ y: UnsafeMutablePointer<UnsafeMutablePointer<T>>, _ iy: Int, _ n: Int) {
+    let each = 2 * sections + 2
+    state.withUnsafeMutableBufferPointer { state in for i in 0..<channels { run(i, state.baseAddress! + i * each, x[i], ix, y[i], iy, n) } }
+    if !targets.isEmpty, targets == numbers { targets = [] }
+  }
+  /// New numbers for some sections and channels, in the order of the first ones
+  func set<U: BinaryFloatingPoint>(_ new: UnsafePointer<U>, _ section: Int, _ channel: Int, _ sections: Int, _ channels: Int, rate: Float? = nil, limit: Float = 0) {
+    var all = targets.isEmpty ? numbers : targets
+    for s in 0..<sections { for c in 0..<channels { for j in 0..<5 {
+      let to = 5 * ((section + s) * self.channels + channel + c) + j, value = T(new[5 * (s * channels + c) + j])
+      all[to] = value; if rate == nil { numbers[to] = value }
+    } } }
+    if let rate { self.rate = T(rate); self.limit = T(limit); targets = all } else if !targets.isEmpty { targets = all }
   }
 }

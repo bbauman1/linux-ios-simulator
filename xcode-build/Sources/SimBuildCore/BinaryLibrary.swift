@@ -53,6 +53,12 @@ struct BinaryLibrary {
         }
     }
 
+    /// Whether it was compiled for Apple's C++ library. Linux's is another one, so it links, but stops the app as soon as it uses a
+    /// string or a file. Its public source is better, if there is one.
+    func needsAppleCxx() throws -> Bool {
+        try Self.members(of: archive).contains { try AppleObject(name: $0.name, bytes: $0.bytes).neededNames.contains { $0.contains("NSt3__1") } }
+    }
+
     // MARK: Conversion
 
     /// Writes a static library for Linux. `support` is the C file with the system functions that work differently here.
@@ -73,10 +79,12 @@ struct BinaryLibrary {
         let needed = Set(objects.flatMap(\.neededNames)).subtracting(defined)
         func linuxName(_ name: String) -> String { !defined.contains(name) && adapted.contains(name) ? "apple_" + name : name }
 
+        // Objects are set up before the app starts. One that needs Apple's C++ library for that would end the app, used or not.
+        let setsItselfUp = !needed.contains { $0.contains("St3__1") }
         var files = [supportObject]
         for (index, object) in objects.enumerated() {
             let file = folder.appending(path: "\(index).o")
-            try Data(object.elf(rename: linuxName)).write(to: URL(fileURLWithPath: file))
+            try Data(object.elf(rename: linuxName, setsItselfUp: setsItselfUp)).write(to: URL(fileURLWithPath: file))
             files.append(file)
         }
 

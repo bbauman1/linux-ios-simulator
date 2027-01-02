@@ -63,6 +63,21 @@ import ExampleApps
         #expect(h.element(label: "3 guests") != nil)
         #expect(abs(h.element(identifier: "bar")!.frame[2] - (402 - 72) * 0.75) < 0.01)
     }
+    /// Apps reuse a row that is a button as the label of a link.
+    @Test func linksAroundButtonsInLists() {
+        final class Count { var taps = 0 }
+        let count = Count()
+        let h = phone(NavigationStack {
+            List {
+                NavigationLink(destination: Text("inside")) { Button { count.taps += 1 } label: { Text("row").frame(maxWidth: .infinity).contentShape(Rectangle()) } }
+                NavigationLink(destination: Text("wrong")) { Button { count.taps += 10 } label: { Text("own style").frame(maxWidth: .infinity).contentShape(Rectangle()) }.buttonStyle(.borderless) }
+            }
+        })
+        h.tap(h.element(label: "own style"))
+        #expect(count.taps == 10 && !h.labels.contains("wrong"))
+        h.tap(h.element(label: "row"))
+        #expect(count.taps == 11 && h.labels.contains("inside"))
+    }
     @Test func pushedScreensThatDeclareDestinations() {
         struct Folder: View {
             let depth: Int

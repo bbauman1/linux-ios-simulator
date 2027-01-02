@@ -92,6 +92,39 @@ import Testing
         // A type of theirs has to be seen in the file that names it.
         #expect(try plan("import SwiftUI\n@FetchRequest var all: FetchedResults<Note>\n", "import CoreData\n").arguments.contains("_CoreData_SwiftUI"))
         #expect(try !plan("import SwiftUI\nimport CoreData\n@FetchRequest var all: FetchedResults<Note>\n", "import CoreData\n").arguments.contains("_CoreData_SwiftUI"))
+        // `import FoundationEssentials` and FoundationNetworking, as packages for Linux write: where Foundation has the network too, that brings it.
+        try Files.writeIfChanged(#"{ "moduleSearchPaths": ["sdk"], "implicitImports": ["Security"] }"#, to: folder + "/toolchain.json")
+        let linux = try plan("#if canImport(FoundationNetworking)\nimport FoundationNetworking\n#endif\n", "")
+        #expect(linux.arguments.contains("\"-Xfrontend\"\n\"Foundation\"\n"), "\(linux.arguments)")
+    }
+
+    /// --widgets finds the extension with the app's widgets, also beside others.
+    @Test func findsTheWidgetsOfAnApp() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("widgets-\(UUID().uuidString)").path
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        for (name, point) in [("Share", "com.apple.share-services"), ("Faces", "com.apple.widgetkit-extension")] {
+            let info: [String: Any] = ["CFBundleIdentifier": "$(PRODUCT_BUNDLE_IDENTIFIER)", "NSExtension": ["NSExtensionPointIdentifier": point]]
+            try Files.writeIfChanged(PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0), to: "\(folder)/\(name).plist")
+            try Files.writeIfChanged("import Foundation\n", to: "\(folder)/\(name)/File.swift")
+        }
+        try Files.writeIfChanged("@main struct App { static func main() {} }\n", to: folder + "/App/App.swift")
+        func plan(_ names: [String]) throws -> (status: Int32, errors: String, products: [String]) {
+            func target(_ name: String, _ type: String, _ more: String) -> String {
+                #"{ "name": "\#(name)", "product-type": "\#(type)", "build-phases": ["compile-sources"], \#(more) }"#
+            }
+            let app = target("App", "application", #""dependencies": [\#(names.map { "\"\($0)\"" }.joined(separator: ", "))], "build-settings": { "PRODUCT_NAME": "App" }"#)
+            let inner = names.map { target($0, "app-extension", #""build-settings": { "PRODUCT_NAME": "\#($0)", "INFOPLIST_FILE": "\#($0).plist" }"#) }
+            let files = (["App"] + names).map { #"{ "kind": "folder", "path": "\#($0)", "target-membership": ["\#($0)"] }"# }
+            try Files.writeIfChanged(#"{ "configurations": ["Debug"], "files": [\#(files.joined(separator: ", "))], "targets": [\#(([app] + inner).joined(separator: ", "))], "build-settings": { "SDKROOT": "iphoneos", "SWIFT_VERSION": "5.0" } }"#,
+                                     to: folder + "/App.xcodeproj/project.xcproj")
+            let out = "\(folder)/out-\(names.count)"
+            let result = try runProcess([Bundle.main.bundlePath + "/simbuild", "plan", folder, "-o", out, "--widgets"])
+            let plan = try readText(out + "/plan.json").map { try JSONDecoder().decode(BuildPlan.self, from: Data($0.utf8)) }
+            return (result.status, result.errors, plan?.products.map(\.moduleName) ?? [])
+        }
+        let both = try plan(["Share", "Faces"]), none = try plan(["Share"])
+        #expect(both.products == ["Faces"], "\(both.errors)")
+        #expect(none.status != 0 && none.errors.contains("no widgets"), "\(none.errors)")
     }
 
     /// A compiler that knows iOS versions gets each package's own lowest one.

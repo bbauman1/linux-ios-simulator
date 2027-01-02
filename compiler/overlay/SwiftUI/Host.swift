@@ -73,6 +73,8 @@ protocol _SIMActing: UIView { func _acted() }
   v.frame = frame
   if v.safeAreaInsets != before { _ = v.perform(Selector("simSafeAreaChanged")) }
 }
+/// A scroll view inside `v` shows a veil where it scrolls under SwiftUI's bars. `own` is the height of the one at the top by itself.
+@MainActor func _simVeilBars(_ v: UIView, top: CGFloat, bottom: CGFloat, own: CGFloat) { _ = v.perform(Selector("simVeilBars:"), with: NSValue(uiEdgeInsets: UIEdgeInsets(top: top, left: own, bottom: bottom, right: 0))) }
 /// For a view that has another safe area now.
 @MainActor func _simSafeAreaChanged(_ v: UIView) { _ = v.perform(Selector("simSafeAreaChanged")) }
 /// Asked when `c`, or a view controller inside it, is to be dismissed and UIKit has not presented anything from it.

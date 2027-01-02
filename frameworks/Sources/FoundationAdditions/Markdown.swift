@@ -42,19 +42,36 @@ extension AttributeScopes.FoundationAttributes {
     public typealias Value = InlinePresentationIntent
     public static let name = "NSInlinePresentationIntent"
   }
+  /// Never set: the Markdown reader here doesn't keep where its text came from.
+  public enum MarkdownSourcePositionAttribute: CodableAttributedStringKey {
+    public typealias Value = AttributedString.MarkdownSourcePosition
+    public static let name = "NSMarkdownSourcePosition"
+  }
 }
 extension AttributeScopes {
   /// The part of Apple's Foundation attributes that Linux Foundation leaves out.
   public struct FoundationAdditionsAttributes: AttributeScope {
     public let inlinePresentationIntent: FoundationAttributes.InlinePresentationIntentAttribute
     public let presentationIntent: FoundationAttributes.PresentationIntentAttribute
+    public let markdownSourcePosition: FoundationAttributes.MarkdownSourcePositionAttribute
   }
 }
 extension AttributeDynamicLookup {
   public subscript<T: AttributedStringKey>(dynamicMember keyPath: KeyPath<AttributeScopes.FoundationAdditionsAttributes, T>) -> T { self[T.self] }
 }
 
+extension NSAttributedString.Key {
+  public static let inlinePresentationIntent = NSAttributedString.Key("NSInlinePresentationIntent")
+  public static let presentationIntentAttributeName = NSAttributedString.Key("NSPresentationIntent")
+  public static let markdownSourcePosition = NSAttributedString.Key("NSMarkdownSourcePosition")
+}
+
 extension AttributedString {
+  /// Lines and columns start at 1, and a column counts UTF-8 bytes.
+  public struct MarkdownSourcePosition: Hashable, Codable, Sendable {
+    public let startLine: Int, startColumn: Int, endLine: Int, endColumn: Int
+    public init(startLine: Int, startColumn: Int, endLine: Int, endColumn: Int) { self.startLine = startLine; self.startColumn = startColumn; self.endLine = endLine; self.endColumn = endColumn }
+  }
   public struct MarkdownParsingOptions: Sendable {
     public enum InterpretedSyntax: Sendable { case full, inlineOnly, inlineOnlyPreservingWhitespace }
     public enum FailurePolicy: Sendable { case throwError, returnPartiallyParsedIfPossible }
@@ -65,14 +82,14 @@ extension AttributedString {
       self.languageCode = languageCode; self.appliesSourcePositionAttributes = appliesSourcePositionAttributes
     }
   }
-  /// Reads emphasis, code, links and strikethrough, and in full Markdown also paragraphs, headings, lists, quotes and code blocks.
-  /// Lists inside lists and tables are not told apart.
+  /// Reads emphasis, code, links, pictures and strikethrough, and in full Markdown also paragraphs, headings, lists, quotes, tables and code blocks.
   public init(markdown: String, options: MarkdownParsingOptions = .init(), baseURL: URL? = nil) throws {
     guard case .full = options.interpretedSyntax else { self = InlineMarkdown.parse(markdown, keepsWhitespace: true, baseURL); return }
     self.init()
     for block in InlineMarkdown.blocks(markdown) {
-      var text = block.isCode ? AttributedString(block.text) : InlineMarkdown.parse(block.text, keepsWhitespace: false, baseURL)
+      var text = block.isCode || block.isHTML ? AttributedString(block.text) : InlineMarkdown.parse(block.text, keepsWhitespace: false, baseURL)
       text[AttributeScopes.FoundationAttributes.PresentationIntentAttribute.self] = block.intent
+      if block.isHTML { text[AttributeScopes.FoundationAttributes.InlinePresentationIntentAttribute.self] = .blockHTML }
       append(text)
     }
   }
@@ -96,7 +113,7 @@ extension AttributedString {
 
 /// The inline half of CommonMark, plus ~~strikethrough~~.
 enum InlineMarkdown {
-  private struct Style { var intent: InlinePresentationIntent = [], link: URL? }
+  private struct Style { var intent: InlinePresentationIntent = [], link: URL?, image: URL? }
   private final class Node {
     var text: String, style: Style
     /// For a run of * or _ or ~ that may open or close emphasis.
@@ -104,44 +121,166 @@ enum InlineMarkdown {
     init(_ text: String, _ intent: InlinePresentationIntent = []) { self.text = text; style = Style(intent: intent) }
   }
 
-  struct Block { var text: String, intent: PresentationIntent; var isCode = false }
+  struct Block { var text: String, intent: PresentationIntent?; var isCode = false, isHTML = false }
   static func blocks(_ text: String) -> [Block] {
-    var result: [Block] = [], paragraph: [String] = [], id = 0, fence: (mark: String, hint: String, lines: [String])?
-    var outer: PresentationIntent?, item = 0   // the list or quote that lines belong to
-    func made(_ kind: PresentationIntent.Kind, _ parent: PresentationIntent? = nil) -> PresentationIntent { id += 1; return PresentationIntent(kind, identity: id, parent: parent) }
-    var inside: PresentationIntent?
-    func close() { if !paragraph.isEmpty { result.append(Block(text: paragraph.joined(separator: "\n"), intent: made(.paragraph, inside))); paragraph = [] } }
-    func leave() { close(); outer = nil; inside = nil }
-    for line in text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n") {
-      let trimmed = line.drop { $0 == " " }
-      if let open = fence {
-        if trimmed.hasPrefix(open.mark) { result.append(Block(text: open.lines.map { $0 + "\n" }.joined(), intent: made(.codeBlock(languageHint: open.hint.isEmpty ? nil : open.hint), inside), isCode: true)); fence = nil }
-        else { fence!.lines.append(line) }
-        continue
-      }
-      if trimmed.isEmpty { close(); if case .blockQuote? = outer?.components.first?.kind { leave() }; continue }
-      if let start = trimmed.firstMatch(of: /^(```|~~~) *(\S*)/) { close(); fence = (String(start.1), String(start.2), []); continue }
-      if trimmed.wholeMatch(of: /(?:\* *){3,}|(?:- *){3,}|(?:_ *){3,}/) != nil { leave(); result.append(Block(text: "\u{2E3B}", intent: made(.thematicBreak), isCode: true)); continue }
-      if let heading = trimmed.firstMatch(of: /^(#{1,6})(?: +(.*?))?(?: +#+)? *$/) {
-        leave(); if let text = heading.2 { result.append(Block(text: String(text), intent: made(.header(level: heading.1.count)))) }; continue
-      }
-      if let entry = trimmed.firstMatch(of: /^(?:[-*+]|(\d{1,9})[.)]) +(.*)$/) {
-        close()
-        let kind: PresentationIntent.Kind = entry.1 == nil ? .unorderedList : .orderedList
-        if outer?.components.first?.kind != kind { outer = made(kind); item = entry.1.flatMap { Int($0) }.map { $0 - 1 } ?? 0 }
-        item += 1; inside = made(.listItem(ordinal: item), outer); paragraph = [String(entry.2)]; continue
-      }
-      if let quote = trimmed.firstMatch(of: /^> ?(.*)$/) {
-        if outer?.components.first?.kind != .blockQuote { leave(); outer = made(.blockQuote); inside = outer }
-        paragraph.append(String(quote.1)); continue
-      }
-      // A line after an empty one that is not indented ends the list.
-      if paragraph.isEmpty, !line.hasPrefix(" ") { leave() }
-      paragraph.append(String(trimmed))
+    var reader = BlockReader()
+    reader.read(text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n"), in: nil)
+    return reader.result
+  }
+
+  /// Quotes and lists take their lines without what marks them, and read those again, so that blocks nest as in CommonMark.
+  private struct BlockReader {
+    var result: [Block] = [], id = 0
+
+    private mutating func made(_ kind: PresentationIntent.Kind, _ parent: PresentationIntent?) -> PresentationIntent { id += 1; return PresentationIntent(kind, identity: id, parent: parent) }
+    private static func indent(_ line: String) -> Int { line.prefix { $0 == " " }.count }
+    private static func isEmpty(_ line: String) -> Bool { line.allSatisfy(\.isWhitespace) }
+    private static func isRule(_ line: Substring) -> Bool { line.wholeMatch(of: /(?:\* *){3,}|(?:- *){3,}|(?:_ *){3,}/) != nil }
+    /// A line that starts something else, so that it doesn't go on with the paragraph before it.
+    private static func startsBlock(_ line: String) -> Bool {
+      let line = line.drop { $0 == " " }
+      return isRule(line) || line.hasPrefix(">") || line.firstMatch(of: /^(```|~~~|#{1,6}( |$)|[-*+] +\S|1[.)] +\S)/) != nil
     }
-    if let open = fence { result.append(Block(text: open.lines.map { $0 + "\n" }.joined(), intent: made(.codeBlock(languageHint: open.hint.isEmpty ? nil : open.hint)), isCode: true)) }
-    close()
-    return result
+    /// The number of an entry, if it has one, the sign after it or the bullet, how far its text is from the margin, and its first line.
+    private static func entry(_ line: String) -> (number: Int?, sign: Character, width: Int, text: String)? {
+      guard indent(line) < 4, !isRule(line.drop { $0 == " " }), let match = line.firstMatch(of: /^( *)(?:([-*+])|(\d{1,9})([.)]))(?:( +)(.*)|$)/) else { return nil }
+      let sign = match.2?.first ?? match.4!.first!, mark = match.1.count + (match.3?.count ?? 0) + 1, gap = match.5?.count ?? 1, text = String(match.6 ?? "")
+      // More than four spaces belong to code inside the entry.
+      let used = gap > 4 || text.isEmpty ? 1 : gap
+      return (match.3.flatMap { Int($0) }, sign, mark + used, String(repeating: " ", count: gap - used) + text)
+    }
+    /// What ends the HTML that starts with `line`: a text in one of its lines, or "" for an empty line. nil when it starts none.
+    private static func endOfHTML(_ line: Substring, afterText: Bool) -> String? {
+      guard line.hasPrefix("<") else { return nil }
+      let low = line.lowercased()
+      if let tag = low.firstMatch(of: /^<(script|pre|style|textarea)(?:[\s>]|$)/) { return "</\(tag.1)>" }
+      for (start, end) in [("<!--", "-->"), ("<?", "?>"), ("<![cdata[", "]]>")] where low.hasPrefix(start) { return end }
+      if low.firstMatch(of: /^<![a-z]/) != nil { return ">" }
+      if let tag = low.firstMatch(of: /^<\/?([a-z][a-z0-9]*)(?:\s|\/?>|$)/), htmlBlocks.contains(String(tag.1)) { return "" }
+      // Any other tag has to stand alone in its line, and not go on with a paragraph.
+      // One regex, not a builder: importing RegexBuilder here would change what every app that imports Foundation sees.
+      let tag = /<[a-z][a-z0-9\-]*(?:\s+[a-z_:][\w.:\-]*(?:\s*=\s*(?:[^\s"'=<>`]+|'[^']*'|"[^"]*"))?)*\s*\/?>\s*/
+      if !afterText, low.wholeMatch(of: tag) != nil || !afterText && low.wholeMatch(of: /<\/[a-z][a-z0-9\-]*\s*>\s*/) != nil { return "" }
+      return nil
+    }
+    private static let htmlBlocks: Set<String> = Set("""
+      address article aside base basefont blockquote body caption center col colgroup dd details dialog dir div dl dt fieldset figcaption figure footer form frame \
+      frameset h1 h2 h3 h4 h5 h6 head header hr html iframe legend li link main menu menuitem nav noframes ol optgroup option p param search section summary table \
+      tbody td tfoot th thead title tr track ul
+      """.split(separator: " ").map(String.init))
+    private static func cells(_ line: String) -> [String] {
+      var cells = [""], isEscaped = false, isCode = false
+      for c in line.trimmingCharacters(in: .whitespaces) {
+        if c == "`", !isEscaped { isCode.toggle() }
+        if c == "|", !isCode || isEscaped {
+          if isEscaped { cells[cells.count - 1].removeLast(); cells[cells.count - 1].append("|") } else { cells.append("") }
+        } else { cells[cells.count - 1].append(c) }
+        isEscaped = c == "\\" && !isEscaped
+      }
+      if cells.first == "" { cells.removeFirst() }
+      if cells.last == "" { cells.removeLast() }
+      return cells.map { $0.trimmingCharacters(in: .whitespaces) }
+    }
+    /// The columns, when `line` is the row of dashes under a table's first row.
+    private static func columns(_ line: String) -> [PresentationIntent.TableColumn]? {
+      guard line.contains("-"), line.contains("|") || line.contains(":") else { return nil }
+      var columns: [PresentationIntent.TableColumn] = []
+      for cell in cells(line) {
+        guard cell.wholeMatch(of: /:?-+:?/) != nil else { return nil }
+        columns.append(.init(alignment: cell.hasSuffix(":") ? cell.hasPrefix(":") ? .center : .right : .left))
+      }
+      return columns.isEmpty ? nil : columns
+    }
+
+    mutating func read(_ lines: [String], in outer: PresentationIntent?) {
+      var i = 0, paragraph: [String] = []
+      func close(_ reader: inout Self) {
+        if !paragraph.isEmpty { reader.result.append(Block(text: paragraph.joined(separator: "\n"), intent: reader.made(.paragraph, outer))); paragraph = [] }
+      }
+      while i < lines.count {
+        let line = lines[i], trimmed = line.drop { $0 == " " }, indent = Self.indent(line)
+        if Self.isEmpty(line) { close(&self); i += 1; continue }
+        if indent >= 4, paragraph.isEmpty {
+          var code: [String] = []
+          while i < lines.count, Self.isEmpty(lines[i]) || Self.indent(lines[i]) >= 4 { code.append(String(lines[i].dropFirst(4))); i += 1 }
+          while code.last.map(Self.isEmpty) == true { code.removeLast() }
+          result.append(Block(text: code.map { $0 + "\n" }.joined(), intent: made(.codeBlock(languageHint: nil), outer), isCode: true)); continue
+        }
+        if indent < 4, let start = trimmed.firstMatch(of: /^(`{3,}|~{3,}) *([^\s`]*)[^`]*$/) {
+          close(&self); i += 1
+          var code: [String] = []
+          while i < lines.count, lines[i].trimmingCharacters(in: .whitespaces).wholeMatch(of: /`{3,}|~{3,}/).map({ !$0.0.hasPrefix(start.1) }) ?? true {
+            code.append(String(lines[i].dropFirst(min(indent, Self.indent(lines[i]))))); i += 1
+          }
+          i += 1
+          result.append(Block(text: code.map { $0 + "\n" }.joined(), intent: made(.codeBlock(languageHint: start.2.isEmpty ? nil : String(start.2)), outer), isCode: true)); continue
+        }
+        // A row of signs under a paragraph makes that a heading.
+        if indent < 4, !paragraph.isEmpty, trimmed.wholeMatch(of: /(?:=+|-+) */) != nil {
+          result.append(Block(text: paragraph.joined(separator: "\n"), intent: made(.header(level: trimmed.hasPrefix("=") ? 1 : 2), outer))); paragraph = []; i += 1; continue
+        }
+        if indent < 4, Self.isRule(trimmed) { close(&self); result.append(Block(text: "\u{2E3B}", intent: made(.thematicBreak, outer), isCode: true)); i += 1; continue }
+        if indent < 4, let heading = trimmed.firstMatch(of: /^(#{1,6})(?: +(.*?))?(?: +#+)? *$/) {
+          close(&self); i += 1
+          if let text = heading.2 { result.append(Block(text: String(text), intent: made(.header(level: heading.1.count), outer))) }
+          continue
+        }
+        if indent < 4, let end = Self.endOfHTML(trimmed, afterText: !paragraph.isEmpty) {
+          close(&self)
+          var html: [String] = []
+          while i < lines.count, !end.isEmpty || !Self.isEmpty(lines[i]) {
+            html.append(lines[i]); i += 1
+            if !end.isEmpty, html[html.count - 1].lowercased().contains(end) { break }
+          }
+          result.append(Block(text: html.map { $0 + "\n" }.joined(), intent: outer, isHTML: true)); continue
+        }
+        if indent < 4, trimmed.hasPrefix(">") {
+          close(&self)
+          var inner: [String] = []
+          while i < lines.count {
+            let rest = lines[i].drop { $0 == " " }
+            if rest.hasPrefix(">") { let text = rest.dropFirst(); inner.append(String(text.hasPrefix(" ") ? text.dropFirst() : text)) }
+            else if !Self.isEmpty(lines[i]), !Self.startsBlock(lines[i]), inner.last.map(Self.isEmpty) == false { inner.append(lines[i]) } else { break }
+            i += 1
+          }
+          let quote = made(.blockQuote, outer)
+          read(inner, in: quote); continue
+        }
+        if let first = Self.entry(line), paragraph.isEmpty || !first.text.isEmpty && (first.number ?? 1) == 1 {
+          close(&self)
+          let list = made(first.number == nil ? .unorderedList : .orderedList, outer)
+          var number = first.number ?? 1
+          while i < lines.count, let entry = Self.entry(lines[i]), entry.sign == first.sign, (entry.number == nil) == (first.number == nil) {
+            var inner = [entry.text]
+            i += 1
+            while i < lines.count {
+              if Self.isEmpty(lines[i]) { inner.append("") }
+              else if Self.indent(lines[i]) >= entry.width { inner.append(String(lines[i].dropFirst(entry.width))) }
+              else if let last = inner.last, !Self.isEmpty(last), Self.entry(lines[i]) == nil, !Self.startsBlock(lines[i]) { inner.append(String(lines[i].drop { $0 == " " })) } else { break }
+              i += 1
+            }
+            let item = made(.listItem(ordinal: number), list)
+            number += 1
+            read(inner, in: item)
+          }
+          continue
+        }
+        if paragraph.isEmpty, line.contains("|"), i + 1 < lines.count, let columns = Self.columns(lines[i + 1]), Self.cells(line).count == columns.count {
+          let table = made(.table(columns: columns), outer)
+          func row(_ reader: inout Self, _ line: String, _ kind: PresentationIntent.Kind) {
+            let row = reader.made(kind, table)
+            for (index, cell) in Self.cells(line).prefix(columns.count).enumerated() { reader.result.append(Block(text: cell, intent: reader.made(.tableCell(columnIndex: index), row))) }
+          }
+          row(&self, line, .tableHeaderRow)
+          i += 2
+          var index = 1
+          while i < lines.count, !Self.isEmpty(lines[i]), !Self.startsBlock(lines[i]) { row(&self, lines[i], .tableRow(rowIndex: index)); index += 1; i += 1 }
+          continue
+        }
+        paragraph.append(String(trimmed)); i += 1
+      }
+      close(&self)
+    }
   }
 
   static func parse(_ text: String, keepsWhitespace: Bool, _ base: URL? = nil) -> AttributedString {
@@ -151,6 +290,7 @@ enum InlineMarkdown {
       var piece = AttributedString(node.text)
       if !node.style.intent.isEmpty { piece[AttributeScopes.FoundationAttributes.InlinePresentationIntentAttribute.self] = node.style.intent }
       if let link = node.style.link { piece[AttributeScopes.FoundationAttributes.LinkAttribute.self] = link }
+      if let image = node.style.image { piece[AttributeScopes.FoundationAttributes.ImageURLAttribute.self] = image }
       result.append(piece)
     }
     return result
@@ -176,6 +316,12 @@ enum InlineMarkdown {
         var code = String(text[(i + length)..<close]).replacingOccurrences(of: "\n", with: " ")
         if code.count > 1, code.hasPrefix(" "), code.hasSuffix(" "), code.contains(where: { $0 != " " }) { code = String(code.dropFirst().dropLast()) }
         flush(); nodes.append(Node(code, .code)); i = close + length
+      case "!" where i + 1 < text.count && text[i + 1] == "[":
+        // A picture is the words that stand for it, with its address.
+        guard let (inside, target, end) = link(text, i + 1), let url = URL(string: target, relativeTo: base) else { plain.append(c); i += 1; continue }
+        flush()
+        let words = Self.nodes(inside, keepsWhitespace, base).map(\.text).joined(), node = Node(words.isEmpty ? "\u{FFFC}" : words)
+        node.style.image = url; nodes.append(node); i = end
       case "[":
         guard let (inside, target, end) = link(text, i) else { plain.append(c); i += 1; continue }
         flush()

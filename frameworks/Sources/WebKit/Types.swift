@@ -5,7 +5,7 @@ import FoundationNetworking
 // MARK: Errors
 
 public let WKErrorDomain = "WKErrorDomain"
-public struct WKError: CustomNSError, Hashable, Sendable {
+public struct WKError: CustomNSError, Hashable, @unchecked Sendable {
   public enum Code: Int, Sendable {
     case unknown = 1, webContentProcessTerminated, webViewInvalidated, javaScriptExceptionOccurred, javaScriptResultTypeIsUnsupported, contentRuleListStoreCompileFailed, contentRuleListStoreLookUpFailed,
          contentRuleListStoreRemoveFailed, contentRuleListStoreVersionMismatch, attributedStringContentFailedToLoad, attributedStringContentLoadTimedOut, javaScriptInvalidFrameTarget, navigationAppBoundDomain,
@@ -15,11 +15,17 @@ public struct WKError: CustomNSError, Hashable, Sendable {
   public let code: Code
   let message: String
   init(_ code: Code, _ message: String) { self.code = code; self.message = message }
-  public init(_ code: Code) { self.init(code, "") }
+  /// What the app gave, or an error from elsewhere that it wants to handle as this type
+  private var given: NSError?
+  public init(_ code: Code, userInfo: [String: Any] = [:]) { self.init(code, userInfo[NSLocalizedDescriptionKey] as? String ?? ""); if !userInfo.isEmpty { given = NSError(domain: WKErrorDomain, code: code.rawValue, userInfo: userInfo) } }
+  public init(_nsError error: NSError) { self.init(Code(rawValue: error.code) ?? .unknown, error.localizedDescription); given = error }
+  public var _nsError: NSError { given ?? NSError(domain: WKErrorDomain, code: code.rawValue, userInfo: errorUserInfo) }
+  public var userInfo: [String: Any] { errorUserInfo }
   public static var errorDomain: String { WKErrorDomain }
-  public var errorCode: Int { code.rawValue }
+  public var errorCode: Int { given?.code ?? code.rawValue }
   public var errorUserInfo: [String: Any] {
-    [NSLocalizedDescriptionKey: code == .javaScriptExceptionOccurred ? "A JavaScript exception occurred" : code == .javaScriptResultTypeIsUnsupported ? "JavaScript execution returned a result of an unsupported type" : message, "WKJavaScriptExceptionMessage": message]
+    if let given { return given.userInfo }
+    return [NSLocalizedDescriptionKey: code == .javaScriptExceptionOccurred ? "A JavaScript exception occurred" : code == .javaScriptResultTypeIsUnsupported ? "JavaScript execution returned a result of an unsupported type" : message, "WKJavaScriptExceptionMessage": message]
   }
   public static let javaScriptExceptionOccurred = Code.javaScriptExceptionOccurred, javaScriptResultTypeIsUnsupported = Code.javaScriptResultTypeIsUnsupported, unknown = Code.unknown
 }
@@ -35,21 +41,27 @@ public enum WKMediaCaptureType: Int, Sendable { case camera = 0, microphone, cam
 /// What the videos and sounds on a page do.
 public enum WKMediaPlaybackState: Int, Sendable { case none = 0, playing, paused, suspended }
 #endif
+/*@objc(WKMediaCaptureState)*/ public enum WKMediaCaptureState: Int, Sendable { case none = 0, active, muted }
 
-/*@objc(WKNavigation)*/ /*@objcMembers*/ @MainActor @preconcurrency public final class WKNavigation: NSObject { public var effectiveContentMode: WKWebpagePreferences.ContentMode { .mobile } }
+/*@objc(WKNavigation)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKNavigation: NSObject { public var effectiveContentMode: WKWebpagePreferences.ContentMode { .mobile } }
 /*@objc(WKFrameInfo)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKFrameInfo: NSObject {
   public let isMainFrame: Bool, request: URLRequest
   public private(set) weak var webView: WKWebView?
   init(isMainFrame: Bool, request: URLRequest, webView: WKWebView?) { self.isMainFrame = isMainFrame; self.request = request; self.webView = webView }
   public var securityOrigin: WKSecurityOrigin { WKSecurityOrigin(request.url) }
 }
-/*@objc(WKSecurityOrigin)*/ /*@objcMembers*/ @MainActor @preconcurrency public final class WKSecurityOrigin: NSObject {
-  public let `protocol`: String, host: String, port: Int
-  init(_ url: URL?) { `protocol` = url?.scheme ?? ""; host = url?.host ?? ""; port = url?.port ?? 0 }
+/*@objc(WKSecurityOrigin)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKSecurityOrigin: NSObject {
+  private var url: URL?
+  open var `protocol`: String { url?.scheme ?? "" }
+  open var host: String { url?.host ?? "" }
+  open var port: Int { url?.port ?? 0 }
+  convenience init(_ url: URL?) { self.init(); self.url = url }
 }
 /*@objc(WKNavigationAction)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKNavigationAction: NSObject {
   public let sourceFrame: WKFrameInfo, targetFrame: WKFrameInfo?, navigationType: WKNavigationType, request: URLRequest
   public let shouldPerformDownload = false, modifierFlags: UIKeyModifierFlags = []
+  /// Every link is followed by a tap.
+  public var buttonNumber: UIEvent.ButtonMask { navigationType == .linkActivated ? .primary : [] }
   init(source: WKFrameInfo, target: WKFrameInfo?, type: WKNavigationType, request: URLRequest) { sourceFrame = source; targetFrame = target; navigationType = type; self.request = request }
 }
 /*@objc(WKNavigationResponse)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKNavigationResponse: NSObject {
@@ -121,22 +133,73 @@ extension WKNavigationDelegate {
   public func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {}
 }
 #endif
-/// Downloads don't start here: a navigation that becomes one is cancelled.
+#if !SIM_OBJC_RUNTIME
+public enum WKDownloadRedirectPolicy: Int, Sendable { case cancel = 0, allow }
+#endif
+/// The file is loaded apart from the page, without the page's cookies.
 /*@objc(WKDownload)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKDownload: NSObject {
+  public typealias RedirectPolicy = WKDownloadRedirectPolicy
   public private(set) var originalRequest: URLRequest?
   open weak var delegate: (any WKDownloadDelegate)?
-  init(_ r: URLRequest?) { originalRequest = r }
-  @preconcurrency open func cancel(_ completionHandler: (@MainActor @Sendable (Data?) -> Void)? = nil) { completionHandler?(nil) }
+  /// The page that the download came from
+  open private(set) weak var webView: WKWebView?
+  init(_ r: URLRequest?, from page: WKWebView) { originalRequest = r; webView = page }
+  @preconcurrency open func cancel(_ completionHandler: (@MainActor @Sendable (Data?) -> Void)? = nil) { isOver = true; session?.invalidateAndCancel(); session = nil; completionHandler?(nil) }
+  /// Counts the bytes that have come.
+  public let progress = Progress(totalUnitCount: 0)
+  private var session: URLSession?, isOver = false
+  /// Called right after the app got the download, so that its delegate is set.
+  func start() {
+    DispatchQueue.main.async { [self] in
+      guard let request = originalRequest, !isOver else { return }
+      let session = URLSession(configuration: .default, delegate: Loader(self), delegateQueue: nil)
+      self.session = session
+      session.downloadTask(with: request).resume()
+      session.finishTasksAndInvalidate()
+    }
+  }
+  private final class Loader: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+    let download: WKDownload, progress: Progress
+    private var file: URL?
+    init(_ d: WKDownload) { download = d; progress = d.progress }
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytes: Int64, totalBytesWritten written: Int64, totalBytesExpectedToWrite expected: Int64) {
+      if progress.totalUnitCount != expected { progress.totalUnitCount = expected }
+      progress.completedUnitCount = written
+    }
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
+      // The session removes its file when this returns.
+      let kept = FileManager.default.temporaryDirectory.appendingPathComponent("WKDownload-" + UUID().uuidString)
+      if (try? FileManager.default.moveItem(at: location, to: kept)) != nil { file = kept }
+    }
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
+      let file = file, response = task.response
+      DispatchQueue.main.async { self.download.loaded(file, response, error) }
+    }
+  }
+  private func loaded(_ file: URL?, _ response: URLResponse?, _ error: (any Error)?) {
+    session = nil
+    func drop() { if let file { try? FileManager.default.removeItem(at: file) } }
+    guard !isOver, let delegate else { drop(); return }
+    guard let file, let response else { drop(); delegate.download(self, didFailWithError: error ?? URLError(.unknown), resumeData: nil); return }
+    delegate.download(self, decideDestinationUsing: response, suggestedFilename: response.suggestedFilename ?? "Unknown") { place in
+      guard let place, !self.isOver else { drop(); return }
+      do { try FileManager.default.moveItem(at: file, to: place); self.delegate?.downloadDidFinish(self) } catch { drop(); self.delegate?.download(self, didFailWithError: error, resumeData: nil) }
+    }
+  }
 }
+#if !SIM_OBJC_RUNTIME  // compiler/overlay/objc has it.
 @MainActor @preconcurrency public protocol WKDownloadDelegate: NSObjectProtocol {
   func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String, completionHandler: @escaping @MainActor @Sendable (URL?) -> Void)
+  func download(_ download: WKDownload, decidedPolicyForHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest) async -> WKDownload.RedirectPolicy
   func downloadDidFinish(_ download: WKDownload)
   func download(_ download: WKDownload, didFailWithError error: any Error, resumeData: Data?)
 }
 extension WKDownloadDelegate {
+  public func download(_ download: WKDownload, decidedPolicyForHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest) async -> WKDownload.RedirectPolicy { .allow }
   public func downloadDidFinish(_ download: WKDownload) {}
   public func download(_ download: WKDownload, didFailWithError error: any Error, resumeData: Data?) {}
 }
+#endif
 
 // MARK: What a page asks the app to show
 
@@ -144,9 +207,15 @@ extension WKDownloadDelegate {
 /// The link under a finger. Nothing here shows a page's own menus yet, so the methods about them aren't called.
 /*@objc(WKContextMenuElementInfo)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKContextMenuElementInfo: NSObject { public internal(set) var linkURL: URL? }
 /// The names for previews by a firm press, from before iOS 13. They are never called.
+/*@objc(WKPreviewElementInfo)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKPreviewElementInfo: NSObject { public internal(set) var linkURL: URL? }
+/// What a page's file field accepts. Pages here don't open one yet, so the delegate isn't asked.
+/*@objc(WKOpenPanelParameters)*/ @MainActor @preconcurrency open class WKOpenPanelParameters: NSObject {
+  open var allowsMultipleSelection: Bool { false }
+  open var allowsDirectories: Bool { false }
+}
+
+#if !SIM_OBJC_RUNTIME  // compiler/overlay/objc has them.
 @MainActor @preconcurrency public protocol WKPreviewActionItem: UIPreviewActionItem { var identifier: String { get } }
-@MainActor @preconcurrency open class WKPreviewElementInfo: NSObject { public internal(set) var linkURL: URL? }
-#if !SIM_OBJC_RUNTIME  // compiler/overlay/objc has it.
 @MainActor @preconcurrency public protocol WKUIDelegate: NSObjectProtocol {
   func webView(_ webView: WKWebView, shouldPreviewElement elementInfo: WKPreviewElementInfo) -> Bool
   func webView(_ webView: WKWebView, previewingViewControllerForElement elementInfo: WKPreviewElementInfo, defaultActions previewActions: [any WKPreviewActionItem]) -> UIViewController?
@@ -164,8 +233,12 @@ extension WKDownloadDelegate {
   func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo) async -> Bool
   func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?, initiatedByFrame frame: WKFrameInfo) async -> String?
   func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping @MainActor @Sendable (WKPermissionDecision) -> Void)
+  func webView(_ webView: WKWebView, requestGeolocationPermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, decisionHandler: @escaping @MainActor @Sendable (WKPermissionDecision) -> Void)
+  func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor @Sendable ([URL]?) -> Void)
 }
 extension WKUIDelegate {
+  @preconcurrency public func webView(_ webView: WKWebView, requestGeolocationPermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, decisionHandler: @escaping @MainActor @Sendable (WKPermissionDecision) -> Void) { decisionHandler(.prompt) }
+  @preconcurrency public func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor @Sendable ([URL]?) -> Void) { completionHandler(nil) }
   public func webView(_ webView: WKWebView, shouldPreviewElement elementInfo: WKPreviewElementInfo) -> Bool { false }
   public func webView(_ webView: WKWebView, previewingViewControllerForElement elementInfo: WKPreviewElementInfo, defaultActions previewActions: [any WKPreviewActionItem]) -> UIViewController? { nil }
   public func webView(_ webView: WKWebView, commitPreviewingViewController previewingViewController: UIViewController) {}
@@ -250,6 +323,8 @@ public struct WKDataDetectorTypes: OptionSet, Sendable {
   open var ignoresViewportScaleLimits = false, limitsNavigationsToAppBoundDomains = false, upgradeKnownHostsToHTTPS = true, supportsAdaptiveImageGlyph = false, showsSystemScreenTimeBlockingView = true
   /// There is nothing here that suggests or rewrites text.
   open var allowsInlinePredictions = false, writingToolsBehavior: UIWritingToolsBehavior = .limited
+  /// The browser extensions for the pages
+  open var webExtensionController: WKWebExtensionController?
   var schemes: [String: any WKURLSchemeHandler] = [:]
   public override nonisolated init() { super.init() }
   public nonisolated func copy(with zone: NSZone? = nil) -> Any {
@@ -262,6 +337,7 @@ public struct WKDataDetectorTypes: OptionSet, Sendable {
       c.allowsAirPlayForMediaPlayback = allowsAirPlayForMediaPlayback; c.allowsPictureInPictureMediaPlayback = allowsPictureInPictureMediaPlayback
       c.ignoresViewportScaleLimits = ignoresViewportScaleLimits; c.limitsNavigationsToAppBoundDomains = limitsNavigationsToAppBoundDomains; c.upgradeKnownHostsToHTTPS = upgradeKnownHostsToHTTPS
       c.supportsAdaptiveImageGlyph = supportsAdaptiveImageGlyph; c.showsSystemScreenTimeBlockingView = showsSystemScreenTimeBlockingView
+      c.webExtensionController = webExtensionController
       return c
     }
   }
@@ -305,6 +381,8 @@ public struct WKDataDetectorTypes: OptionSet, Sendable {
   public let body: Any, name: String, frameInfo: WKFrameInfo
   public private(set) weak var webView: WKWebView?
   public var world: WKContentWorld { .page }
+  /// An empty one, as tests make it.
+  public override init() { body = NSNull(); name = ""; frameInfo = WKFrameInfo(isMainFrame: true, request: URLRequest(url: URL(string: "about:blank")!), webView: nil); super.init() }
   init(body: Any, name: String, webView: WKWebView, frame: WKFrameInfo) { self.body = body; self.name = name; self.webView = webView; frameInfo = frame }
 }
 /*@objc(WKScriptMessageHandler)*/ @MainActor @preconcurrency public protocol WKScriptMessageHandler: NSObjectProtocol { /*@objc(userContentController:didReceiveScriptMessage:)*/ func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) }
@@ -358,6 +436,8 @@ extension WKScriptMessageHandlerWithReply {
   /*@nonobjc*/ open func contentRuleList(forIdentifier identifier: String!) async throws -> WKContentRuleList? {
     try await withCheckedThrowingContinuation { c in lookUpContentRuleList(forIdentifier: identifier) { list, error in if let error { c.resume(throwing: error) } else { c.resume(returning: list) } } }
   }
+  @preconcurrency open func getAvailableContentRuleListIdentifiers(_ completionHandler: (@MainActor @Sendable ([String]?) -> Void)!) { completionHandler(lists.keys.sorted()) }
+  /*@nonobjc*/ open func availableIdentifiers() async -> [String]? { lists.keys.sorted() }
   /*@nonobjc*/ open func removeContentRuleList(forIdentifier identifier: String!) async throws { lists[identifier] = nil }
   @preconcurrency open func lookUpContentRuleList(forIdentifier identifier: String!, completionHandler: (@MainActor @Sendable (WKContentRuleList?, (any Error)?) -> Void)!) { let l = lists[identifier]; completionHandler(l, l == nil ? WKError(.contentRuleListStoreLookUpFailed, "Not found") : nil) }
   @preconcurrency open func removeContentRuleList(forIdentifier identifier: String!, completionHandler: (@MainActor @Sendable ((any Error)?) -> Void)!) { lists[identifier] = nil; completionHandler(nil) }
@@ -368,7 +448,8 @@ extension WKScriptMessageHandlerWithReply {
 public let WKWebsiteDataTypeCookies = "WKWebsiteDataTypeCookies", WKWebsiteDataTypeDiskCache = "WKWebsiteDataTypeDiskCache", WKWebsiteDataTypeMemoryCache = "WKWebsiteDataTypeMemoryCache",
            WKWebsiteDataTypeLocalStorage = "WKWebsiteDataTypeLocalStorage", WKWebsiteDataTypeSessionStorage = "WKWebsiteDataTypeSessionStorage", WKWebsiteDataTypeIndexedDBDatabases = "WKWebsiteDataTypeIndexedDBDatabases",
            WKWebsiteDataTypeWebSQLDatabases = "WKWebsiteDataTypeWebSQLDatabases", WKWebsiteDataTypeOfflineWebApplicationCache = "WKWebsiteDataTypeOfflineWebApplicationCache",
-           WKWebsiteDataTypeFetchCache = "WKWebsiteDataTypeFetchCache", WKWebsiteDataTypeServiceWorkerRegistrations = "WKWebsiteDataTypeServiceWorkerRegistrations"
+           WKWebsiteDataTypeFetchCache = "WKWebsiteDataTypeFetchCache", WKWebsiteDataTypeServiceWorkerRegistrations = "WKWebsiteDataTypeServiceWorkerRegistrations",
+           WKWebsiteDataTypeScreenTime = "WKWebsiteDataTypeScreenTime"  // nothing is ever kept for it
 /*@objc(WKWebsiteDataRecord)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKWebsiteDataRecord: NSObject { public let displayName: String, dataTypes: Set<String>; init(_ n: String, _ t: Set<String>) { displayName = n; dataTypes = t } }
 /*@objc(WKWebsiteDataStore)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKWebsiteDataStore: NSObject {
   private static let shared = WKWebsiteDataStore(persistent: true)

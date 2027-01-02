@@ -7,7 +7,7 @@ import LocalAuthentication
 func _missing<T>(_ what: String = #function) -> T { fatalError("LocalAuthenticationEmbeddedUI: \(what) is not available on Linux") }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-open class LAAuthenticationView: UIView {
+@preconcurrency @MainActor open class LAAuthenticationView: UIView {
   private var _context: LAContext?; open var context: LAContext { get { _context ?? _missing() } set { _context = newValue } }
   public convenience init(context: LAContext) { self.init(); self.context = context }
 }

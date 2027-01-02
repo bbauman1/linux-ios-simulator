@@ -309,6 +309,15 @@ static void Resolved(CFHostRef h, CFHostInfoType type, const CFStreamError *e, v
   resolutions += done && !e->error && a.count > 0 && ((const struct sockaddr *)[a[0] bytes])->sa_family == AF_INET;
 }
 static void HTTPMessages(void) {
+  NSURL *page = [NSURL URLWithString:@"http://host:80/a%20b/c/?q=1%262#end"];
+  CHECK([CFBridgingRelease(CFURLCopyPath((CFURLRef)page)) isEqual:@"/a%20b/c/"] && [CFBridgingRelease(CFURLCopyQueryString((CFURLRef)page, NULL)) isEqual:@"q=1%262"] &&
+      [CFBridgingRelease(CFURLCopyQueryString((CFURLRef)page, CFSTR(""))) isEqual:@"q=1&2"]);  // as written
+  NSURL *bare = [NSURL URLWithString:@"http://host"], *relative = [NSURL URLWithString:@"x/y:z"];
+  CHECK(!CFURLCopyPath((CFURLRef)bare) && !CFURLCopyQueryString((CFURLRef)bare, NULL) && [CFBridgingRelease(CFURLCopyPath((CFURLRef)relative)) isEqual:@"x/y:z"]);
+  __block int fired = 0;
+  CFRunLoopTimerRef timer = CFRunLoopTimerCreateWithHandler(NULL, CFAbsoluteTimeGetCurrent() + 0.01, 0.01, 0, 0, ^(CFRunLoopTimerRef t) { if (++fired == 2) CFRunLoopTimerInvalidate(t); });
+  CFRunLoopAddTimer(CFRunLoopGetCurrent(), timer, kCFRunLoopCommonModes); CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.15, false);
+  CHECK(fired == 2 && !CFRunLoopTimerIsValid(timer)); CFRelease(timer);
   CFHTTPMessageRef m = CFHTTPMessageCreateEmpty(NULL, true);
   const char *text = "GET /a?b=1 HTTP/1.1\r\nHost: me:80\r\nAccept: x\r\naccept: y\r\n\r\nhi";
   CHECK(CFHTTPMessageAppendBytes(m, (const UInt8 *)text, 30) && !CFHTTPMessageIsHeaderComplete(m) && !CFHTTPMessageCopyRequestMethod(m));

@@ -10,6 +10,9 @@
 		3AD3C8399EC1EDA532EC2098 /* CurvesPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = D68639F78F5EB2D95F794871 /* CurvesPage.swift */; };
 		C936216767B938E42CCF5DAE /* MotionApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BC98AEEB666B3FAC0E50990 /* MotionApp.swift */; };
 		FFEA814D440C3B7388BE0809 /* TransitionsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBAF6C9E7D0E4B2E2E94F04D /* TransitionsPage.swift */; };
+		EBB27A7C9F13F7863216ADAE /* MatchedPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43A4635E718FD3F1B6697823 /* MatchedPage.swift */; };
+		B6973A28F0DB5D5B6A4E78E4 /* ScrolledPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 636039C7A474F604969931BB /* ScrolledPage.swift */; };
+		0DA42AE4DEE4E050BBD8A0EC /* StepsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4B5E61610DCC64B5093A513 /* StepsPage.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -17,6 +20,9 @@
 		D68639F78F5EB2D95F794871 /* CurvesPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurvesPage.swift; sourceTree = "<group>"; };
 		F22800F103E2DFFCE4943B11 /* MotionSwiftUI.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = MotionSwiftUI.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		FBAF6C9E7D0E4B2E2E94F04D /* TransitionsPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransitionsPage.swift; sourceTree = "<group>"; };
+		43A4635E718FD3F1B6697823 /* MatchedPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MatchedPage.swift; sourceTree = "<group>"; };
+		636039C7A474F604969931BB /* ScrolledPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScrolledPage.swift; sourceTree = "<group>"; };
+		C4B5E61610DCC64B5093A513 /* StepsPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StepsPage.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -34,6 +40,9 @@
 				D68639F78F5EB2D95F794871 /* CurvesPage.swift */,
 				4BC98AEEB666B3FAC0E50990 /* MotionApp.swift */,
 				FBAF6C9E7D0E4B2E2E94F04D /* TransitionsPage.swift */,
+				43A4635E718FD3F1B6697823 /* MatchedPage.swift */,
+				636039C7A474F604969931BB /* ScrolledPage.swift */,
+				C4B5E61610DCC64B5093A513 /* StepsPage.swift */,
 			);
 			path = Sources;
 			sourceTree = "<group>";
@@ -104,6 +113,9 @@
 				3AD3C8399EC1EDA532EC2098 /* CurvesPage.swift in Sources */,
 				C936216767B938E42CCF5DAE /* MotionApp.swift in Sources */,
 				FFEA814D440C3B7388BE0809 /* TransitionsPage.swift in Sources */,
+				EBB27A7C9F13F7863216ADAE /* MatchedPage.swift in Sources */,
+				B6973A28F0DB5D5B6A4E78E4 /* ScrolledPage.swift in Sources */,
+				0DA42AE4DEE4E050BBD8A0EC /* StepsPage.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

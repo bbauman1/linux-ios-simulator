@@ -32,6 +32,9 @@ public struct URLRequest: Equatable, Hashable, @unchecked Sendable {
   public var networkServiceType = NetworkServiceType.default
   public var allowsCellularAccess = true, allowsExpensiveNetworkAccess = true, allowsConstrainedNetworkAccess = true, assumesHTTP3Capable = false
   public var httpShouldUsePipelining = false
+  /// Whether the person or the app chose the address
+  public typealias Attribution = NSURLRequest.Attribution
+  public var attribution = Attribution.developer
 
   public static func == (a: URLRequest, b: URLRequest) -> Bool { a.storage === b.storage || a.request.isEqual(b.request) }
   public func hash(into h: inout Hasher) { h.combine(request.hash) }
@@ -49,6 +52,7 @@ extension URLRequest: _FoundationValue {
 /// Kept, but not followed.
 extension NSURLRequest {
   public enum NetworkServiceType: UInt, Sendable { case `default` = 0, voip, video, background, voice, responsiveData = 6, avStreaming = 8, responsiveAV, callSignaling = 11 }
+  public enum Attribution: UInt, Sendable { case developer = 0, user }
 }
 extension URLSessionConfiguration {
   public var networkServiceType: NSURLRequest.NetworkServiceType {

@@ -87,6 +87,8 @@ public struct ScriptPhase: Codable, Sendable {
     public var alwaysOutOfDate: Bool
     /// Ran before the first Sources phase in the project file.
     public var beforeSources: Bool
+    /// The script finds stand-ins for a Mac's tools.
+    public var bringsTools = false
 }
 
 public struct PackageProductReference: Codable, Hashable, Sendable {
@@ -127,6 +129,9 @@ public final class BuildTarget {
 
     /// Set for pods that are static libraries: a module map that has to be beside the library, with its umbrella header.
     var podModuleMap: (source: String, umbrella: String, destination: String)?
+
+    /// Set for the C and Objective-C libraries of a Bazel workspace.
+    var headerList: HeaderList?
 
     /// Set for package targets.
     public var package: PackageTargetInfo?
@@ -170,6 +175,8 @@ public struct PackageTargetInfo: Sendable {
     public var name: String
     public var directory: String
     public var publicHeaders: String?
+    /// Its headers are found as <Name/Header.h> too, as those of a framework are.
+    public var headersAsFramework = false
     public var defaultLocalization: String?
     /// SwiftPM tells the compiler which package a module belongs to only from tools version 5.9 on. Older packages may rely on that:
     /// swift-syntax 600 says `@retroactive` between its own modules.

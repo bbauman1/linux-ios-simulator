@@ -59,6 +59,7 @@ private final class Finish {
       modifiers = Modifiers(g?.shaderModifiers ?? [:], m.shaderModifiers ?? [:])
       if let said = modifiers?.parsed.transparent { clear = said || blend != .alpha }
     }
+    if m._toned { look.flags |= Look.Flag.toned }
     if !clear { look.flags |= Look.Flag.solid }
   }
 }
@@ -181,8 +182,11 @@ final class Painter {
       back = simd_float4x4(position: p.position, p.turn, scale: .one).inverse
       lens = simd_float4x4(columns: (SIMD4(1 / wideness, 0, 0, 0), SIMD4(0, 1 / wideness, 0, 0), SIMD4(0, 0, -2 / (far - near), 0), SIMD4(0, 0, -(far + near) / (far - near), 1)))
     } else if light.type == .directional {
-      back = simd_float4x4(position: middle, p.turn, scale: .one).inverse
-      lens = simd_float4x4(columns: (SIMD4(1 / r, 0, 0, 0), SIMD4(0, 1 / r, 0, 0), SIMD4(0, 0, -1 / r, 0), SIMD4(0, 0, 0, 1)))
+      // Shadows end at some distance from the camera. Where that takes in less than everything, the map covers only so much, and is finer.
+      let far = Float(light.maximumShadowDistance), ahead = -eye.columns.2.xyz, side = far / max(min(self.lens.columns.0.x, self.lens.columns.1.y), 1e-3), near = far > 0 && light.maximumShadowDistance < 100 ? (far * far / 4 + 2 * side * side).squareRoot() : .infinity
+      let center = near < r ? eye.columns.3.xyz + ahead * (far / 2) : middle, deep = near < r ? r + simd_length(center - middle) : r; wideness = min(near, r)
+      back = simd_float4x4(position: center, p.turn, scale: .one).inverse
+      lens = simd_float4x4(columns: (SIMD4(1 / wideness, 0, 0, 0), SIMD4(0, 1 / wideness, 0, 0), SIMD4(0, 0, -1 / deep, 0), SIMD4(0, 0, 0, 1)))
     } else {
       back = simd_float4x4(position: p.position, p.turn, scale: .one).inverse
       let far = simd_length(middle - p.position) + r, near = max(far / 200, min(Float(light.zNear), far / 2)), f = 1 / tan(min(outer, 1.5))
@@ -238,8 +242,8 @@ final class Painter {
     let time = Float(shot.sceneTime); frame.time = time; frame.sinTime = sin(time); frame.cosTime = cos(time); frame.random = Float.random(in: 0..<1); frame.size = SIMD4(Float(width), Float(height), 1 / Float(width), 1 / Float(height))
     e.setVertexBytes(&frame, length: MemoryLayout<FrameValues>.stride, index: 0); e.setFragmentBytes(&frame, length: MemoryLayout<FrameValues>.stride, index: 0)
 
-    let around = scene.lightingEnvironment.color == nil ? Around(scene.lightingEnvironment, ball: false) : nil, sides = items.contains { $0.finish.look.model == Look.Model.physical.rawValue } ? around?.reflected() : nil, usual = around == nil && plainLight
-    var stage = StageValues(count: SIMD4(Int32(lamps.count), 0, 0, 0), around: SIMD4(scene.lightingEnvironment.seenIntensity, Float(Around.levels - 1), 0, 0)), soft = (usual ? Around.usual : sides == nil ? nil : around?.soft().map { $0 * stage.around.x }) ?? Array(repeating: .zero, count: 9)
+    let around = scene.lightingEnvironment.color == nil ? Around(scene.lightingEnvironment, ball: false) : nil, sides = items.contains { $0.finish.look.model == Look.Model.physical.rawValue } ? around?.reflected() : nil, steady = scene.lightingEnvironment.contents == nil ? scene._usualLight.map { l in [l.x, l.y, l.z, l.w, 0, 0, 0, 0, 0].map { SIMD4($0, $0, $0, 0) } } : nil, usual = around == nil && (plainLight || steady != nil)
+    var stage = StageValues(count: SIMD4(Int32(lamps.count), 0, 0, 0), around: SIMD4(scene.lightingEnvironment.seenIntensity, Float(Around.levels - 1), 0, 0)), soft = (usual ? steady ?? Around.usual : sides == nil ? nil : around?.soft().map { $0 * stage.around.x }) ?? Array(repeating: .zero, count: 9)
     e.setFragmentBytes(&stage, length: MemoryLayout<StageValues>.stride, index: 3); e.setFragmentBytes(&soft, length: 144, index: 5)
     if lamps.isEmpty { e.setFragmentBytes([LampValues(light: .zero, place: .zero, way: .zero, reach: .zero, cone: .zero)], length: MemoryLayout<LampValues>.stride, index: 4) }
     else { e.setFragmentBuffer(Drawing.device.makeBuffer(bytes: lamps, length: MemoryLayout<LampValues>.stride * lamps.count, options: []), offset: 0, index: 4) }
@@ -264,7 +268,7 @@ final class Painter {
       defer { at += count }
       for i in at..<at + count { nodes.insert(ObjectIdentifier(items[seen[i]].node)) }
       var values = item.finish.values
-      for (i, mask) in masks.enumerated() where mask & item.mask != 0 && !(usual && item.finish.look.model == Look.Model.physical.rawValue) { values.lights.x |= 1 << Int32(i) }
+      for (i, mask) in masks.enumerated() where mask & item.mask != 0 && !(usual && steady == nil && item.finish.look.model == Look.Model.physical.rawValue) { values.lights.x |= 1 << Int32(i) }
       var way = way(item), look = way.look, made = Drawing.pipeline(way), modified = item.finish.modifiers; look.flags &= Look.Flag.corners | Look.Flag.colors
       if made == nil, modified != nil {   // As Apple's, what can't be built is drawn in magenta.
         modified = nil; way.modifiers = nil; way.look = Look(model: 0, flags: Look.Flag.solid | look.flags); values.diffuse.color = SIMD4(1, 0, 1, 1); values.emission.color = .zero; values.numbers.y = 1; made = Drawing.pipeline(way)

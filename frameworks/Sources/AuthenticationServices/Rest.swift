@@ -92,7 +92,8 @@ public protocol ASAuthorizationWebBrowserSecurityKeyPublicKeyCredentialProvider 
 extension ASAuthorizationPublicKeyCredentialRegistration {
   public var rawAttestationObject: Data? { nil }
 }
-open class ASAuthorizationSecurityKeyPublicKeyCredentialRegistration: NSObject, @unchecked Sendable {
+open class ASAuthorizationSecurityKeyPublicKeyCredentialRegistration: NSObject, ASAuthorizationPublicKeyCredentialRegistration, @unchecked Sendable {
+  public let rawClientDataJSON = Data(), credentialID = Data()  // No key can be plugged in, so there is never one.
   open var transports: [ASAuthorizationSecurityKeyPublicKeyCredentialDescriptor.Transport] = []
   open var prf: ASAuthorizationPublicKeyCredentialPRFRegistrationOutput? = nil
 }
@@ -220,7 +221,7 @@ extension ASWebAuthenticationSessionRequestDelegate {
   public func authenticationSessionRequest(_ a: ASWebAuthenticationSessionRequest, didCompleteWithCallbackURL: URL) {  }
   public func authenticationSessionRequest(_ a: ASWebAuthenticationSessionRequest, didCancelWithError: any Error) {  }
 }
-open class ASCredentialProviderViewController: UIViewController {
+@preconcurrency @MainActor open class ASCredentialProviderViewController: UIViewController {
   open func prepareInterfaceForExtensionConfiguration() {  }
   open func prepareCredentialList(for a: [ASCredentialServiceIdentifier]) {  }
   open func prepareCredentialList(for a: [ASCredentialServiceIdentifier], requestParameters: ASPasskeyCredentialRequestParameters) {  }
@@ -309,12 +310,12 @@ open class ASPasskeyCredentialIdentity: NSObject, @unchecked Sendable {
   open var recordIdentifier: String? = nil
   public convenience init(relyingPartyIdentifier: String, userName: String, credentialID: Data, userHandle: Data, recordIdentifier: String? = nil) { self.init(); self.relyingPartyIdentifier = relyingPartyIdentifier; self.userName = userName; self.credentialID = credentialID; self.userHandle = userHandle; self.recordIdentifier = recordIdentifier }
 }
-extension ASCredentialIdentityStore { public struct IdentityTypes: RawRepresentable, Hashable, @unchecked Sendable {
+extension ASCredentialIdentityStore { public struct IdentityTypes: OptionSet, Hashable, @unchecked Sendable {
   public let rawValue: UInt
   public init(rawValue: UInt) { self.rawValue = rawValue }
   public static let passkey = IdentityTypes(rawValue: 2)
   public static let password = IdentityTypes(rawValue: 1)
-  public static let oneTimeCode = IdentityTypes(rawValue: 2)
+  public static let oneTimeCode = IdentityTypes(rawValue: 4)
 } }
 public struct ASCredentialIdentityStoreError: CustomNSError, Hashable, Sendable {
   public let code: Code; public var userInfo: [String: String] = [:]
@@ -327,6 +328,8 @@ public struct ASCredentialIdentityStoreError: CustomNSError, Hashable, Sendable 
   public static var storeDisabled: ASCredentialIdentityStoreError.Code { .storeDisabled }
 }
 extension ASCredentialIdentityStoreError { public enum Code: Int, Sendable {
+  /// `catch ASCredentialIdentityStoreError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? ASCredentialIdentityStoreError)?.code == code }
   case internalError = 0
   case storeBusy = 2
   case storeDisabled = 1
@@ -928,7 +931,7 @@ open class ASAccountAuthenticationModificationUpgradePasswordToStrongPasswordReq
 }
 open class ASAccountAuthenticationModificationRequest: NSObject, @unchecked Sendable {
 }
-open class ASAccountAuthenticationModificationViewController: UIViewController {
+@preconcurrency @MainActor open class ASAccountAuthenticationModificationViewController: UIViewController {
   open func convertAccountToSignInWithAppleWithoutUserInteraction(for a: ASCredentialServiceIdentifier, existingCredential: ASPasswordCredential, userInfo: [AnyHashable : Any]? = nil) {  }
   open func prepareInterfaceToConvertAccountToSignInWithApple(for a: ASCredentialServiceIdentifier, existingCredential: ASPasswordCredential, userInfo: [AnyHashable : Any]? = nil) {  }
   open func changePasswordWithoutUserInteraction(for a: ASCredentialServiceIdentifier, existingCredential: ASPasswordCredential, newPassword: String, userInfo: [AnyHashable : Any]? = nil) {  }
@@ -989,6 +992,8 @@ open class ASCredentialDataManager: NSObject, @unchecked Sendable {
   open func reportPublicKeyCredentialUpdate(relyingPartyIdentifier: String, userHandle: Data, newName: String) async throws { throw _unavailable() }
   open func reportUnknownPublicKeyCredential(relyingPartyIdentifier: String, credentialID: Data) async throws { throw _unavailable() }
   open func reportUnusedPasswordCredential(domain: String, userName: String) async throws { throw _unavailable() }
+  /// There is no password manager here to save to.
+  open func save(password: ASPasswordCredential, for scope: ASAutoFillURLScope, title: String? = nil, anchor: ASPresentationAnchor?) async throws { throw _unavailable() }
 }
 open class ASDeliveredVerificationCodesManager: NSObject, @unchecked Sendable {
   open func consumeOneTimeCode(_ a: ASVerificationCode) async throws { throw _unavailable() }
@@ -1084,9 +1089,9 @@ public struct ASAutoFillURLScope: @unchecked Sendable {
   public var host: String = ""
   public var path: String = ""
   public var port: Int? = nil
-  public var scheme: ASAutoFillURLScope.Scheme = .http
+  public var scheme: ASAutoFillURLScope.Scheme = .https
   public var url: URL? = nil
-  public init(scheme: ASAutoFillURLScope.Scheme, host: String, port: Int? = nil, path: String) { self.scheme = scheme; self.host = host; self.port = port; self.path = path }
+  public init(scheme: ASAutoFillURLScope.Scheme = .https, host: String, port: Int? = nil, path: String = "/") { self.scheme = scheme; self.host = host; self.port = port; self.path = path }
   public init?(url: URL) { self.url = url }
   init() {}
 }

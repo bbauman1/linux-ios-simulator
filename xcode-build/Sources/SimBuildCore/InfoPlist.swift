@@ -3,6 +3,8 @@ import Foundation
 /// What the Info.plist step needs, worked out while planning.
 public struct InfoPlistSpec: Codable {
     var source: String?
+    /// The file that the project names, if it isn't there. Developers sometimes keep it out of Git. The generated keys are enough to run most apps.
+    var missing: String?
     /// Settings that the file refers to, already resolved.
     var settings: [String: String]
     /// Values from `INFOPLIST_KEY_` settings and the usual generated keys. The file wins over these.
@@ -39,7 +41,10 @@ public struct InfoPlistSpec: Codable {
     init(target: BuildTarget, catalogs: [String] = []) {
         let scope = target.settings
         let file = scope.string("INFOPLIST_FILE")
-        source = file.isEmpty ? nil : Files.onDisk(absolute(file, relativeTo: scope.string("SRCROOT")))
+        let named = file.isEmpty ? nil : Files.onDisk(absolute(file, relativeTo: scope.string("SRCROOT")))
+        let found = named.map(Files.exists) ?? false
+        source = found ? named : nil
+        missing = found ? nil : named
         generated = [:]
         if scope.bool("GENERATE_INFOPLIST_FILE") || source == nil {
             for (key, setting) in ["CFBundleName": "PRODUCT_NAME", "CFBundleExecutable": "EXECUTABLE_NAME",
@@ -179,4 +184,9 @@ public struct InfoPlistSpec: Codable {
         }
         return value
     }
+}
+
+extension BuildTarget {
+    /// Whether this brings an app's widgets, Live Activities or controls.
+    public var isForWidgets: Bool { kind == .appExtension && InfoPlistSpec(target: self).isForWidgets }
 }

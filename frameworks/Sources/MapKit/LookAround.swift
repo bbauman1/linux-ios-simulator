@@ -2,12 +2,12 @@ import CoreLocation
 import Foundation
 import UIKit
 
-public final class MKLookAroundScene: NSObject, NSCopying, @unchecked Sendable {
+/*@objc(MKLookAroundScene)*/ /*@objcMembers*/ public final class MKLookAroundScene: NSObject, NSCopying, @unchecked Sendable {
   override init() {}
   public func copy(with zone: NSZone? = nil) -> Any { self }
 }
 /// There are no street pictures, so there is never a scene.
-public final class MKLookAroundSceneRequest: NSObject, @unchecked Sendable {
+/*@objc(MKLookAroundSceneRequest)*/ /*@objcMembers*/ public final class MKLookAroundSceneRequest: NSObject, @unchecked Sendable {
   public let coordinate: CLLocationCoordinate2D?, mapItem: MKMapItem?
   private let lock = NSLock()
   private nonisolated(unsafe) var cancelled = false, loading = false
@@ -44,7 +44,7 @@ extension MKLookAroundViewControllerDelegate {
   public func lookAroundViewControllerDidDismissFullScreen(_ viewController: MKLookAroundViewController) {}
 }
 /// Says that there is nothing to see here.
-/*@objc(MKLookAroundViewController)*/ open class MKLookAroundViewController: UIViewController {
+@preconcurrency @MainActor /*@objc(MKLookAroundViewController)*/ /*@objcMembers*/ open class MKLookAroundViewController: UIViewController {
   open weak var delegate: (any MKLookAroundViewControllerDelegate)?
   open var scene: MKLookAroundScene?
   open var isNavigationEnabled = true, showsRoadLabels = true, pointOfInterestFilter: MKPointOfInterestFilter?, badgePosition = MKLookAroundBadgePosition.topLeading
@@ -64,11 +64,11 @@ extension MKLookAroundViewControllerDelegate {
     view.addSubview(label)
   }
 }
-public final class MKLookAroundSnapshotter: NSObject, @unchecked Sendable {
-  public final class Options: NSObject, @unchecked Sendable {
+/*@objc(MKLookAroundSnapshotter)*/ /*@objcMembers*/ public final class MKLookAroundSnapshotter: NSObject, @unchecked Sendable {
+  /*@objc(MKLookAroundSnapshotOptions)*/ /*@objcMembers*/ public final class Options: NSObject, @unchecked Sendable {
     public var pointOfInterestFilter: MKPointOfInterestFilter?, size = CGSize(width: 256, height: 256), traitCollection = UITraitCollection()
   }
-  public final class Snapshot: NSObject, @unchecked Sendable { public let image: UIImage; init(image: UIImage) { self.image = image } }
+  /*@objc(MKLookAroundSnapshot)*/ /*@objcMembers*/ public final class Snapshot: NSObject, @unchecked Sendable { public let image: UIImage; init(image: UIImage) { self.image = image } }
   public let isLoading = false
   public init(scene: MKLookAroundScene, options: Options) {}
   /// Nobody has a scene to take a picture of.
@@ -77,11 +77,11 @@ public final class MKLookAroundSnapshotter: NSObject, @unchecked Sendable {
   public func cancel() {}
 }
 
-/*@objc(MKDistanceFormatter)*/ open class MKDistanceFormatter: Formatter, @unchecked Sendable {
-  public enum Units: UInt, Sendable { case `default`, metric, imperial, imperialWithYards }
-  public enum DistanceUnitStyle: UInt, Sendable { case `default`, abbreviated, full }
+/*@objc(MKDistanceFormatter)*/ /*@objcMembers*/ open class MKDistanceFormatter: Formatter, @unchecked Sendable {
+  /*@objc(MKDistanceFormatterUnits)*/ public enum Units: UInt, Sendable { case `default`, metric, imperial, imperialWithYards }
+  /*@objc(MKDistanceFormatterUnitStyle)*/ public enum DistanceUnitStyle: UInt, Sendable { case `default`, abbreviated, full }
   open var units = Units.default, unitStyle = DistanceUnitStyle.default, locale: Locale! = .current
-  open func string(fromDistance distance: CLLocationDistance) -> String {
+  /*@objc(stringFromDistance:)*/ open func string(fromDistance distance: CLLocationDistance) -> String {
     let metric = units == .metric || (units == .default && locale.measurementSystem == .metric), full = unitStyle == .full
     func text(_ value: Double, _ short: String, _ long: String) -> String {
       let number = value.formatted(.number.precision(.fractionLength(0...(value < 10 ? 1 : 0))).locale(locale))
@@ -95,4 +95,4 @@ public final class MKLookAroundSnapshotter: NSObject, @unchecked Sendable {
   }
   open override func string(for object: Any?) -> String? { (object as? Double).map(string(fromDistance:)) }
 }
-public enum MKLookAroundBadgePosition: Int, Sendable { case topLeading, topTrailing, bottomTrailing }
+/*@objc*/ public enum MKLookAroundBadgePosition: Int, Sendable { case topLeading, topTrailing, bottomTrailing }

@@ -8,7 +8,7 @@
 
 // What a recording draws, as a number: the same if it draws the same at another place. `from` is the layer's own origin in
 // pixels, which counts as 0 0. Nothing if part of it can't be known. With `seen`, what is drawn outside of it doesn't count.
-std::optional<uint64_t> fingerprint(const std::function<void(SkCanvas *)> &draw, SkPoint from, const SkIRect *seen = nullptr);
+std::optional<uint64_t> fingerprint(const std::function<void(SkCanvas *)> &draw, SkPoint from, const SkIRect *seen = nullptr, SkIRect *reach = nullptr);
 // The same for a layer that is drawn `scale` times as large as its coordinates: the number is the same at another scale.
 std::optional<uint64_t> fingerprint_at_any_scale(const std::function<void(SkCanvas *)> &draw, SkPoint from, float scale);
 
@@ -40,3 +40,4 @@ struct KeptLayer {
 // The layer with this content, new or from the last frames. Good until the next call.
 KeptLayer &kept_layer(uint64_t what);
 void trim_kept_layers();
+void trim_decoded_images();  // in context.cpp

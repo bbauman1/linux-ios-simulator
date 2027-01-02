@@ -39,6 +39,8 @@ class App: UIResponder, UIApplicationDelegate {
         func change<T>(_ value: Int, _ block: (inout Int) -> T) -> (T, Int) { var value = value; return (block(&value), value) }
         let before = change(1) { defer { $0 = 5 }; return $0 }, nested = change(2) { defer { $0 += [1, 2].map { $0 * 2 }.reduce(0, +) }; return $0 * 10 }
         check("defer in a block", before == (1, 5) && nested == (20, 8))
+        func place(_ x: CGFloat) -> (page: Int, part: Double)? { guard x > 0 else { return nil }; let part = min(x / 2, 1); return (1, part) }
+        check("a pair of numbers that may be missing", place(1)?.part == 0.5 && place(0) == nil)
         print(failures == 0 ? "passed" : "\(failures) failed"); exit(failures == 0 ? 0 : 1)
     }
 }

@@ -4,10 +4,22 @@
 NSNotificationName const UIPasteboardChangedNotification = @"UIPasteboardChangedNotification", UIPasteboardRemovedNotification = @"UIPasteboardRemovedNotification";
 static NSString *const kText = @"public.utf8-plain-text", *const kURL = @"public.url", *const kImage = @"public.png", *const kColor = @"com.apple.uikit.color";
 
+UIPasteboardName const UIPasteboardNameGeneral = @"com.apple.UIKit.pboard.general";
 UIApplicationExtensionPointIdentifier const UIApplicationKeyboardExtensionPointIdentifier = @"com.apple.keyboard-service";
 NSString *const UIPasteboardTypeAutomatic = @"com.apple.uikit.type-automatic";
 UIPasteboardOption const UIPasteboardOptionExpirationDate = @"UIPasteboardOptionExpirationDate", UIPasteboardOptionLocalOnly = @"UIPasteboardOptionLocalOnly";
 UIApplicationOpenExternalURLOptionsKey const UIApplicationOpenURLOptionUniversalLinksOnly = @"UIApplicationOpenURLOptionUniversalLinksOnly";
+static NSDictionary *Typed(NSDictionary *d) {
+  id v = d[UIPasteboardTypeAutomatic];
+  if (!v) return d;
+  NSMutableDictionary *m = [d mutableCopy];
+  [m removeObjectForKey:UIPasteboardTypeAutomatic];
+  if ([v isKindOfClass:[NSString class]]) m[kText] = v;
+  else if ([v isKindOfClass:[NSURL class]]) { m[kURL] = v; m[kText] = [v absoluteString]; }
+  else if ([v isKindOfClass:[UIImage class]]) m[kImage] = v;
+  else if ([v isKindOfClass:[UIColor class]]) m[kColor] = v;
+  return m;
+}
 static NSData *Bytes(id v) {
   if ([v isKindOfClass:[NSString class]]) return [v dataUsingEncoding:NSUTF8StringEncoding];
   if ([v isKindOfClass:[NSURL class]]) return [[v absoluteString] dataUsingEncoding:NSUTF8StringEncoding];
@@ -26,15 +38,17 @@ static NSMutableDictionary<NSString *, UIPasteboard *> *Boards(void) {
   dispatch_once(&once, ^{ d = [NSMutableDictionary new]; });
   return d;
 }
-+ (UIPasteboard *)generalPasteboard { return [self pasteboardWithName:@"com.apple.UIKit.pboard.general" create:YES]; }
-+ (UIPasteboard *)pasteboardWithName:(NSString *)n create:(BOOL)c {
++ (UIPasteboard *)generalPasteboard { return [self pasteboardWithName:UIPasteboardNameGeneral create:YES]; }
++ (UIPasteboard *)pasteboardWithName:(UIPasteboardName)n create:(BOOL)c {
   UIPasteboard *p = Boards()[n];
   if (!p && c) { p = [UIPasteboard new]; p->_name = [n copy]; p->_items = @[]; Boards()[n] = p; }
   return p;
 }
 + (UIPasteboard *)pasteboardWithUniqueName { return [self pasteboardWithName:NSUUID.UUID.UUIDString create:YES]; }
 - (void)setItems:(NSArray *)i {
-  _items = [i copy] ?: @[];
+  NSMutableArray *a = [NSMutableArray new];
+  for (NSDictionary *d in i) [a addObject:Typed(d)];
+  _items = [a copy];
   _changeCount++;
   [NSNotificationCenter.defaultCenter postNotificationName:UIPasteboardChangedNotification object:self];
 }

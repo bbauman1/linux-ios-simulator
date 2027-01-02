@@ -53,14 +53,14 @@ private func hashable(_ value: Any) -> (any Hashable & Sendable)? {
 public struct ScrollGeometry: Equatable, Sendable {
     /// Minus the top inset while the content is at its top.
     public var contentOffset: CGPoint, contentSize: CGSize, contentInsets: EdgeInsets
-    /// Includes the parts under the bars.
+    /// Without the parts under the bars.
     public var containerSize: CGSize
     public init(contentOffset: CGPoint, contentSize: CGSize, contentInsets: EdgeInsets, containerSize: CGSize) {
         (self.contentOffset, self.contentSize, self.contentInsets, self.containerSize) = (contentOffset, contentSize, contentInsets, containerSize)
     }
-    public var visibleRect: CGRect { CGRect(origin: contentOffset, size: containerSize) }
+    public var visibleRect: CGRect { CGRect(x: contentOffset.x, y: contentOffset.y, width: containerSize.width + contentInsets.width, height: containerSize.height + contentInsets.height) }
     public var bounds: CGRect {
-        CGRect(x: contentOffset.x + contentInsets.leading, y: contentOffset.y + contentInsets.top, width: max(0, containerSize.width - contentInsets.width), height: max(0, containerSize.height - contentInsets.height))
+        CGRect(origin: contentOffset, size: containerSize)
     }
 }
 public enum ScrollPhase: Hashable, Sendable {

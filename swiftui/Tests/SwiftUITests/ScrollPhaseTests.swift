@@ -21,7 +21,8 @@ private struct Page: View {
         let h = phone(Page { log.append($0) })
         h.element(label: "Jump").map { _ = h.tap($0) }
         _ = h.render()
-        #expect(log.isEmpty)
+        #expect(log == ["idle idle"])
+        log = []
         h.element(label: "Down").map { _ = h.tap($0) }
         _ = h.render()
         #expect(log == ["idle animating"])

@@ -41,7 +41,7 @@ open class AVAudioChannelLayout: NSObject, @unchecked Sendable {
   }
   open override var hash: Int { Int(layoutTag) }
 }
-open class AVAudioFormat: NSObject, @unchecked Sendable {
+/*@objcMembers*/ open class AVAudioFormat: NSObject, @unchecked Sendable {
   public let commonFormat: AVAudioCommonFormat, sampleRate: Double, channelCount: AVAudioChannelCount, isInterleaved: Bool, channelLayout: AVAudioChannelLayout?
   open var magicCookie: Data?
   /// For compressed sound, what it was made from
@@ -121,11 +121,19 @@ open class AVAudioTime: NSObject, @unchecked Sendable {
   open class func hostTime(forSeconds seconds: TimeInterval) -> UInt64 { UInt64(seconds * 1e9) }
   open class func seconds(forHostTime hostTime: UInt64) -> TimeInterval { Double(hostTime) / 1e9 }
 }
+#if SIM_OBJC_RUNTIME
+extension AVAudioFormat {   // for Objective-C, which has enums of its own
+  @objc(commonFormat) var _commonFormat: UInt { UInt(commonFormat.rawValue) }
+  @objc(copyWithZone:) func _copy(_ zone: NSZone?) -> Any { self }
+}
+#endif
 
 // MARK: Buffers
 open class AVAudioBuffer: NSObject, @unchecked Sendable {
   public let format: AVAudioFormat
   let list: UnsafeMutableAudioBufferListPointer
+  /// Called instead of freeing the memory, when that belongs to somebody else
+  private var release: ((UnsafePointer<AudioBufferList>) -> Void)?
   init(_ format: AVAudioFormat, _ capacity: Int) {
     self.format = format; let buffers = format.isInterleaved ? 1 : Int(format.channelCount), size = max(1, capacity) * format.width * (format.isInterleaved ? Int(format.channelCount) : 1)
     list = AudioBufferList.allocate(maximumBuffers: buffers)
@@ -136,8 +144,14 @@ open class AVAudioBuffer: NSObject, @unchecked Sendable {
     self.format = format; list = AudioBufferList.allocate(maximumBuffers: 1); let memory = UnsafeMutableRawPointer.allocate(byteCount: max(1, bytes), alignment: 16); memory.initializeMemory(as: UInt8.self, repeating: 0, count: max(1, bytes))
     list[0] = AudioBuffer(mNumberChannels: format.channelCount, mDataByteSize: 0, mData: memory)
   }
+  /// Memory of the app. The list itself is copied, because apps pass one from their stack.
+  init(_ format: AVAudioFormat, _ given: UnsafePointer<AudioBufferList>, _ deallocator: ((UnsafePointer<AudioBufferList>) -> Void)?) {
+    let buffers = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: given)); self.format = format; list = AudioBufferList.allocate(maximumBuffers: buffers.count)
+    for index in buffers.indices { list[index] = buffers[index] }
+    release = deallocator ?? { _ in }
+  }
   public override convenience init() { self.init(AVAudioNode.standard, 0) }
-  deinit { for buffer in list { buffer.mData?.deallocate() }; UnsafeMutableRawPointer(list.unsafeMutablePointer).deallocate() }
+  deinit { if let release { release(list.unsafePointer) } else { for buffer in list { buffer.mData?.deallocate() } }; UnsafeMutableRawPointer(list.unsafeMutablePointer).deallocate() }
   open var audioBufferList: UnsafePointer<AudioBufferList> { list.unsafePointer }
   open var mutableAudioBufferList: UnsafeMutablePointer<AudioBufferList> { list.unsafeMutablePointer }
 }
@@ -148,6 +162,14 @@ open class AVAudioPCMBuffer: AVAudioBuffer, @unchecked Sendable {
     guard format.commonFormat != .otherFormat else { return nil }
     self.frameCapacity = frameCapacity; let count = Int(format.channelCount); pointers = .allocate(capacity: count); super.init(format, Int(frameCapacity))
     for channel in 0..<count { pointers[channel] = format.isInterleaved ? list[0].mData! + channel * format.width : list[channel].mData! }
+  }
+  /// Uses the app's memory as it is. It holds as many frames as fit in it, and all of them count.
+  public init?(pcmFormat format: AVAudioFormat, bufferListNoCopy bufferList: UnsafePointer<AudioBufferList>, deallocator: ((UnsafePointer<AudioBufferList>) -> Void)? = nil) {
+    let buffers = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: bufferList)), count = Int(format.channelCount), frame = format.width * (format.isInterleaved ? count : 1)
+    guard format.commonFormat != .otherFormat, frame > 0, buffers.count == (format.isInterleaved ? 1 : count), buffers.allSatisfy({ $0.mData != nil }) else { return nil }
+    frameCapacity = AVAudioFrameCount(Int(buffers.map(\.mDataByteSize).min() ?? 0) / frame); pointers = .allocate(capacity: count); super.init(format, bufferList, deallocator)
+    for channel in 0..<count { pointers[channel] = format.isInterleaved ? list[0].mData! + channel * format.width : list[channel].mData! }
+    frameLength = frameCapacity
   }
   deinit { pointers.deallocate() }
   open var frameLength: AVAudioFrameCount = 0 {
@@ -313,6 +335,8 @@ open class AVAudioFile: NSObject, @unchecked Sendable {
   private static func bad(_ code: Int = 0x7479_703F) -> NSError { NSError(domain: "com.apple.coreaudio.avfaudio", code: code) }
   public convenience init(forReading fileURL: URL) throws { try self.init(forReading: fileURL, commonFormat: .pcmFormatFloat32, interleaved: false) }
   public init(forReading fileURL: URL, commonFormat format: AVAudioCommonFormat, interleaved: Bool) throws {
+    // iOS also takes a path that was made into a URL without "file:".
+    let fileURL = fileURL.scheme == nil ? URL(fileURLWithPath: fileURL.path) : fileURL
     var all = try Data(contentsOf: fileURL); let told = Self.kept(fileURL)
     // The usual kinds of WAVE are read as they are.
     if all.prefix(4) != Data("RIFF".utf8) || told.map({ $0.mFormatID != kAudioFormatLinearPCM || ![16, 32, 64].contains($0.mBitsPerChannel) }) ?? false, let (p, out) = Media.start("ffmpeg", ["-v", "error"] + Media.source(fileURL) + ["-vn", "-f", "wav", "-c:a", "pcm_f32le", "-"]) {  // MP3, AAC, AIFF and others

@@ -10,6 +10,7 @@ final class FrameItem: UnaryItem {
         (self.width, self.height, self.alignment) = (length(width), length(height), alignment)
         super.init(base, id: id, env: env)
         traits.isSpacer = false
+        traits.holdsOnlySpacer = false
         if height != nil { (traits.top, traits.bottom) = (nil, nil) }
     }
     override func childProposal(_ p: ProposedViewSize) -> ProposedViewSize { .init(width: width ?? p.width, height: height ?? p.height) }
@@ -48,6 +49,9 @@ final class FlexibleFrameItem: UnaryItem {
         (self.width, self.height, self.alignment) = (width, height, alignment)
         super.init(base, id: id, env: env)
         traits.isSpacer = false
+        traits.holdsOnlySpacer = false
+        // Measured on iOS 18.0 and 27.2: what is inside the frame doesn't decide when a stack asks the frame.
+        traits.layoutPriority = 0
         if height.minimum != nil || height.ideal != nil || height.maximum != nil { (traits.top, traits.bottom) = (nil, nil) }
     }
     override func childProposal(_ p: ProposedViewSize) -> ProposedViewSize {
@@ -85,6 +89,7 @@ final class PaddingItem: UnaryItem {
         self.insets = insets
         super.init(base, id: id, env: env)
         traits.isSpacer = false
+        traits.holdsOnlySpacer = false
         traits.spacerEdges = []
         if insets.top != 0 { traits.top = nil }
         if insets.bottom != 0 { traits.bottom = nil }
@@ -190,7 +195,7 @@ extension View {
     nonisolated public func alignmentGuide(_ guide: VerticalAlignment, computeValue: @escaping (ViewDimensions) -> CGFloat) -> some View { modifyItems { GuideItem($0, id: $1, env: $2, key: guide.key, value: computeValue) } }
     nonisolated public func layoutPriority(_ value: Double) -> some View { trait { $0.layoutPriority = value } }
     nonisolated public func zIndex(_ value: Double) -> some View { trait { $0.zIndex = value } }
-    nonisolated public func tag<V: Hashable>(_ tag: V) -> some View { EnvironmentModifierView(content: self, key: \EnvironmentValues.sidebarChosen, value: 0, isSame: { _ in false }, apply: { $0 = $0.choosing(tag) }).trait { $0.tag = AnyHashable(tag) } }
+    nonisolated public func tag<V: Hashable>(_ tag: V) -> some View { EnvironmentModifierView(content: self, key: .path(\EnvironmentValues.sidebarChosen), value: 0, isSame: { _ in false }, apply: { $0 = $0.choosing(tag) }).trait { $0.tag = AnyHashable(tag) } }
     /// Without `includeOptional`, a selection of type `V?` doesn't find the view.
     nonisolated public func tag<V: Hashable>(_ tag: V, includeOptional: Bool) -> some View { self.tag(tag).trait { $0.exactTag = includeOptional ? nil : ObjectIdentifier(V.self) } }
     nonisolated public func layoutValue<K: LayoutValueKey>(key: K.Type, value: K.Value) -> some View { trait { $0.layoutValues[ObjectIdentifier(key)] = value } }
@@ -213,20 +218,34 @@ struct DecorationView<Content: View, Decoration: View>: View, PrimitiveView {
 }
 final class DecorationNode<Content: View, Decoration: View>: Node {
     private var content: Node?, decoration: Node?
+    private var onMaterial: (parent: Int, env: EnvironmentValues)?
     override var children: [Node] { [content, decoration].compactMap { $0 } }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        let views: (any View, any View) = apart { let view = view as! DecorationView<Content, Decoration>; return (view.content, view.decoration) }
-        content = reconcile(content, views.0, env)
-        if decoration == nil, let content { (view as! DecorationView<Content, Decoration>).prepare?(content) }
+        let (views, isBehind, prepare): ((any View, any View), Bool, ((Node) -> Void)?) = apart { look(view, as: DecorationView<Content, Decoration>.self) { (($0.pointee.content, $0.pointee.decoration), $0.pointee.isBehind, $0.pointee.prepare) } }
+        var inner = env
+        // The content of `.background(.thinMaterial)` lies on it. Reuses the environment made before, to keep its identity.
+        if isBehind, let surface = (views.1 as? any MaterialHolder)?.surface, env.surface != surface {
+            if let onMaterial, onMaterial.parent == env.id { inner = onMaterial.env } else { inner.surface = surface; onMaterial = (env.id, inner) }
+        }
+        content = reconcile(content, views.0, inner)
+        if decoration == nil, let content { prepare?(content) }
         decoration = reconcile(decoration, views.1, env)
+    }
+    /// Joined in the order of drawing, so a background comes before the content. Measured on iOS 18.0 and 27.2.
+    override func preference<K: PreferenceKey>(_ key: K.Type) -> K.Value? {
+        guard (view as? DecorationView<Content, Decoration>)?.isBehind == true, let behind = decoration?.preference(key) else { return super.preference(key) }
+        guard let content = content?.preference(key) else { return behind }
+        var value = behind
+        K.reduce(value: &value) { content }
+        return value
     }
     override var readsAllItems: Bool { true }
     override func makeItems() -> [LayoutItem] {
-        let view = view as! DecorationView<Content, Decoration>
-        let decoration = decoration?.singleItem(alignment: view.alignment)
+        let (alignment, isBehind, ignoredEdges, layouts) = look(view, as: DecorationView<Content, Decoration>.self) { ($0.pointee.alignment, $0.pointee.isBehind, $0.pointee.ignoredEdges, $0.pointee.layouts) }
+        let decoration = decoration?.singleItem(alignment: alignment)
         return (content?.items ?? []).wrapped { [host, id, env] in
-            DecorationItem($0, id: host.itemID(id, $0.id), env: env, decoration: decoration, alignment: view.alignment, isBehind: view.isBehind, ignoredEdges: view.ignoredEdges, layouts: view.layouts)
+            DecorationItem($0, id: host.itemID(id, $0.id), env: env, decoration: decoration, alignment: alignment, isBehind: isBehind, ignoredEdges: ignoredEdges, layouts: layouts)
         }
     }
 }
@@ -236,6 +255,7 @@ final class DecorationItem: UnaryItem {
         (self.decoration, self.alignment, self.isBehind, self.ignoredEdges, self.layouts) = (decoration, alignment, isBehind, ignoredEdges, layouts)
         super.init(base, id: id, env: env)
     }
+    override func findDrawnIDs(_ ids: inout [Int]) -> Bool { super.findDrawnIDs(&ids) && decoration?.findDrawnIDs(&ids) != false }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         layouts?.collect(context.host)
         let content = super.render(in: rect, p, context)
@@ -264,8 +284,10 @@ extension RenderContext {
     }
 }
 /// Fills a shape with a style, for the shape-taking forms of background and overlay.
-struct StyledShape<S: Shape, Style: ShapeStyle>: View {
+protocol MaterialHolder { var surface: Surface? { get } }
+struct StyledShape<S: Shape, Style: ShapeStyle>: View, MaterialHolder {
     let shape: S, style: Style, fill: FillStyle
+    nonisolated var surface: Surface? { (style as? Material ?? (style as? AnyShapeStyle)?.style as? Material).map { $0.level == 0 ? .ultraThinMaterial : $0.level == 1 ? .thinMaterial : .material } }
     var body: some View { shape.fill(style, style: fill) }
 }
 extension View {
@@ -329,18 +351,23 @@ final class TouchAreaItem: BarRoomItem {
 }
 /// Leaves in its node how far bars and cutouts reach over the view, for one that takes care of that itself, such as a UIKit view.
 final class CoveredEdgesItem: UnaryItem {
+    private let hidden: Edge.Set
+    override init(_ base: LayoutItem, id: Int, env: EnvironmentValues) { hidden = env.hiddenEdgeEffects; super.init(base, id: id, env: env) }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         let place = rect.offsetBy(dx: context.origin.x, dy: context.origin.y), free = context.barArea
         // A keyboard is no part of UIKit's safe area.
         let bottom = max(free.maxY, context.withoutKeyboard?.maxY ?? free.maxY)
         var node = RenderNode(id: id, frame: rect)
         node.coveredEdges = EdgeInsets(top: max(0, free.minY - place.minY), leading: max(0, free.minX - place.minX), bottom: max(0, place.maxY - bottom), trailing: max(0, place.maxX - free.maxX))
+        let top = hidden.contains(.top) ? nil : context.fadeTop, end = hidden.contains(.bottom) ? nil : context.fadeBottom
+        if top != nil || end != nil { node.veiledEdges = VeiledEdges(top: max(0, (top ?? 0) - place.minY), bottom: max(0, place.maxY - (end ?? place.maxY)), ownTop: max(0, (top ?? 0) - context.container.minY - context.host.safeAreaInsets.top)) }
         node.children = base.render(in: node.bounds, p, context.moved(by: rect.origin))
         return [node]
     }
 }
 @_spi(Host) extension View {
-    nonisolated public func _tellingCoveredEdges() -> some View { modifyItems { CoveredEdgesItem($0, id: $1, env: $2) } }
+    /// It stands for a view of UIKit, which takes touches in all of its frame.
+    nonisolated public func _tellingCoveredEdges() -> some View { contentShape(Rectangle()).modifyItems { CoveredEdgesItem($0, id: $1, env: $2) } }
 }
 final class IgnoresSafeAreaItem: UnaryItem {
     let edges: Edge.Set, regions: SafeAreaRegions, alignment: Alignment?
@@ -398,6 +425,22 @@ extension View {
 }
 /// Makes any content count as one layout child.
 struct Single<Content: View>: View { let content: Content; var body: some View { ZStack { content } } }
+/// A page: several views in it without a stack are below each other.
+struct Page<Content: View>: View, PrimitiveView {
+    typealias Body = Never
+    let content: Content
+    func makeNode(_ context: NodeContext) -> Node { PageNode<Content>(context) }
+}
+final class PageNode<Content: View>: Node {
+    private var child: Node?
+    override var children: [Node] { child.map { [$0] } ?? [] }
+    override func update(_ view: any View, _ env: EnvironmentValues) {
+        super.update(view, env)
+        child = reconcile(child, apart { (view as! Page<Content>).content as any View }, env)
+    }
+    override var readsAllItems: Bool { true }
+    override func makeItems() -> [LayoutItem] { child?.pageItem().map { [$0] } ?? [] }
+}
 /// What `aspectRatio` returns on iOS. Packages use it by its name for views that have an `aspectRatio` of their own.
 public struct _AspectRatioLayout: ViewModifier {
     public var aspectRatio: CGFloat?, contentMode: ContentMode

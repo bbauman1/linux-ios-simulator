@@ -383,7 +383,7 @@ extension Transaction { public struct AdditionalTransactionReason: @unchecked Se
   public static var seatAddition: Transaction.AdditionalTransactionReason { var it = AdditionalTransactionReason(); it._which = "seatAddition"; return it }
   init() {}
 } }
-extension Transaction { public struct RevocationType: @unchecked Sendable {
+extension Transaction { public struct RevocationType: Hashable, @unchecked Sendable {
   private var _which = ""
   public static var fullRefund: Transaction.RevocationType { var it = RevocationType(); it._which = "fullRefund"; return it }
   public static var proratedRefund: Transaction.RevocationType { var it = RevocationType(); it._which = "proratedRefund"; return it }
@@ -479,7 +479,7 @@ public typealias SubscriptionPeriod = Product.SubscriptionPeriod
 extension PurchaseIntent { public struct PurchaseIntents: @unchecked Sendable {
   init() {}
 } }
-extension AppStore { public struct Platform: @unchecked Sendable {
+extension AppStore { public struct Platform: Hashable, @unchecked Sendable {
   private var _which = ""
   public static var iOS: AppStore.Platform { var it = Platform(); it._which = "iOS"; return it }
   public static var macOS: AppStore.Platform { var it = Platform(); it._which = "macOS"; return it }
@@ -499,7 +499,7 @@ extension AppStoreMerchandisingKind { public enum PresentationResult: Sendable {
 extension AppTransaction {
   public static var all: AppTransaction.AppTransactions { AppTransaction.AppTransactions() }
 }
-extension AppTransaction { public struct StoreType: @unchecked Sendable {
+extension AppTransaction { public struct StoreType: Hashable, @unchecked Sendable {
   private var _which = ""
   public static var consumer: AppTransaction.StoreType { var it = StoreType(); it._which = "consumer"; return it }
   public static var enterprise: AppTransaction.StoreType { var it = StoreType(); it._which = "enterprise"; return it }
@@ -527,7 +527,8 @@ public struct InvalidRequestError: Swift.Error, @unchecked Sendable {
   init() {}
 }
 open class SKProductStorePromotionController: NSObject, @unchecked Sendable {
-  public static func `default`() -> Self { _missing("`default`") }
+  private static let one = SKProductStorePromotionController()
+  public class func `default`() -> Self { unsafeDowncast(one, to: Self.self) }
 }
 public enum SKProductStorePromotionVisibility: Int, Sendable {
   case `default` = 0
@@ -649,6 +650,8 @@ public struct SKANError: CustomNSError, Hashable, Sendable {
   public static var unsupported: SKANError.Code { .unsupported }
 }
 extension SKANError { public enum Code: Int, Sendable {
+  /// `catch SKANError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? SKANError)?.code == code }
   case adNetworkIdMissing = 2
   case impressionMissingRequiredValue = 0
   case impressionNotFound = 4

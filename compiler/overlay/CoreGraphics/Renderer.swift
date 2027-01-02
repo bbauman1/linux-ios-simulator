@@ -28,6 +28,12 @@ extension CGImage {
     defer { release(ref) }
     return _sim(retaining: UnsafeMutableRawPointer(ref), alpha: opaque ? .noneSkipLast : .premultipliedLast)
   }
+  /// Triangles in space, for 3D charts. Each corner is laid out as an SrCorner: x, y and depth as Float, then a color of four from byte 16 on.
+  public static func _triangles(_ corners: UnsafeRawPointer, count: Int, width: Int, height: Int) -> CGImage? {
+    guard let ref = sr_image_create_triangles(corners.assumingMemoryBound(to: SrCorner.self), count, Int32(width), Int32(height), 1) else { return nil }
+    defer { release(ref) }
+    return _sim(retaining: UnsafeMutableRawPointer(ref))
+  }
   /// Frames of a video: 8 bits, blue first, without alpha. Copies the pixels.
   public static func _sim(bgrx: UnsafeRawPointer, width: Int, height: Int, bytesPerRow: Int) -> CGImage? {
     guard width > 0, height > 0, bytesPerRow >= width * 4 else { return nil }

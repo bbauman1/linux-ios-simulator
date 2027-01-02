@@ -76,15 +76,26 @@ public final class Activity<Attributes: ActivityAttributes>: Identifiable, @unch
     }
   }
   @discardableResult
-  public static func request(attributes: Attributes, content: ActivityContent<ContentState>, pushType: PushType? = nil) throws -> Activity<Attributes> {
+  public static func request(attributes: Attributes, content: ActivityContent<ContentState>, pushType: PushType? = nil) throws -> Activity<Attributes> { try request(attributes: attributes, content: content, pushType: pushType, isPending: false) }
+  private static func request(attributes: Attributes, content: ActivityContent<ContentState>, pushType: PushType?, isPending: Bool) throws -> Activity<Attributes> {
     let size = try JSONEncoder().encode(attributes).count + JSONEncoder().encode(content.state).count
     if size > 4096 { throw ActivityAuthorizationError.attributesTooLarge }
     let new = Activity(attributes, content)
-    _ = activities; All.shared.lock.withLock { All.shared.activities.append(new) }; new.stored.write()
+    if isPending { new.state = .pending }
+    _ = activities; All.shared.lock.withLock { All.shared.activities.append(new) }; if !isPending { new.stored.write() }
     return new
   }
   @discardableResult
   public static func request(attributes: Attributes, content: ActivityContent<ContentState>, pushType: PushType? = nil, style: ActivityStyle) throws -> Activity<Attributes> { try request(attributes: attributes, content: content, pushType: pushType) }
+  /// From iOS 26 on. Until it starts, the activity is pending. It only starts while the app is open.
+  @discardableResult
+  public static func request(attributes: Attributes, content: ActivityContent<ContentState>, pushType: PushType? = nil, style: ActivityStyle = .standard, alertConfiguration: AlertConfiguration, start: Date) throws -> Activity<Attributes> {
+    let wait = start.timeIntervalSinceNow
+    guard wait > 0 else { return try request(attributes: attributes, content: content, pushType: pushType) }
+    let new = try request(attributes: attributes, content: content, pushType: pushType, isPending: true)
+    DispatchQueue.global().asyncAfter(deadline: .now() + wait) { new.start() }
+    return new
+  }
   @available(*, deprecated) @discardableResult
   public static func request(attributes: Attributes, contentState: ContentState, pushType: PushType? = nil) throws -> Activity<Attributes> {
     try request(attributes: attributes, content: ActivityContent(state: contentState, staleDate: nil), pushType: pushType)
@@ -112,15 +123,22 @@ public final class Activity<Attributes: ActivityAttributes>: Identifiable, @unch
   @available(*, deprecated) public func end(using contentState: ContentState? = nil, dismissalPolicy: ActivityUIDismissalPolicy = .default) async {
     await end(contentState.map { ActivityContent(state: $0, staleDate: nil) }, dismissalPolicy: dismissalPolicy)
   }
+  private func start() {
+    let starts = lock.withLock {
+      guard state == .pending else { return false }
+      state = .active; for stream in stateStreams { stream.yield(.active) }; return true
+    }
+    if starts { stored.write() }
+  }
   private func dismiss() {
     change(nil, .dismissed); stored.remove()
     All.shared.lock.withLock { All.shared.activities.removeAll { $0 === self } }
     lock.withLock { contentStreams.forEach { $0.finish() }; stateStreams.forEach { $0.finish() }; contentStreams = []; stateStreams = [] }
   }
   private func change(_ content: ActivityContent<ContentState>?, _ next: ActivityState?) {
-    var changed = false; defer { if changed { stored.write() } }
+    var changed = false; defer { if changed, activityState != .pending { stored.write() } }
     lock.withLock {
-      guard state == .active || next == .dismissed else { return }; changed = content != nil
+      guard state == .active || state == .pending || next == .dismissed else { return }; changed = content != nil
       if let content { now = content; for stream in contentStreams { stream.yield(content) } }
       if let next, next != state { state = next; for stream in stateStreams { stream.yield(next) } }
     }

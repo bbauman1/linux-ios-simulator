@@ -67,6 +67,9 @@ extension Menu where Label == SwiftUI.Label<Text, Image> {
 extension NavigationLink where Label == Text, Destination: View {
     @_disfavoredOverload public init(_ title: LocalizedStringResource, @ViewBuilder destination: () -> Destination) { self.init(destination: destination) { Text(title) } }
 }
+extension NavigationLink where Label == Text, Destination == Never {
+    @_disfavoredOverload public init<P: Hashable>(_ title: LocalizedStringResource, value: P?) { self.init(value: value) { Text(title) } }
+}
 extension GroupBox where Label == Text { @_disfavoredOverload public init(_ title: LocalizedStringResource, @ViewBuilder content: () -> Content) { self.init(content: content) { Text(title) } } }
 extension LabeledContent where Label == Text, Content: View { @_disfavoredOverload public init(_ title: LocalizedStringResource, @ViewBuilder content: () -> Content) { self.init(content: content) { Text(title) } } }
 extension LabeledContent where Label == Text, Content == Text { @_disfavoredOverload public init<S: StringProtocol>(_ title: LocalizedStringResource, value: S) { self.init(content: { Text(value) }) { Text(title) } } }

@@ -29,6 +29,8 @@ nonisolated(unsafe) private var _withRole: Set<_P> = []
     if v.safeAreaInsets != before { so_safe_area_changed(v._o) }
 }
 /// For a view that has another safe area now.
+/// A scroll view inside `v` shows a veil where it scrolls under SwiftUI's bars. `own` is the height of the one at the top by itself.
+@MainActor public func _simVeilBars(_ v: UIView, top: CGFloat, bottom: CGFloat, own: CGFloat) { so_veil_bars(v._o, top, bottom, own) }
 @MainActor public func _simSafeAreaChanged(_ v: UIView) { so_safe_area_changed(v._o) }
 private final class _Dismisser { let run: () -> Bool; init(_ run: @escaping () -> Bool) { self.run = run } }
 /// Asked when `c`, or a view controller inside it, is to be dismissed and UIKit has not presented anything from it.
@@ -47,7 +49,7 @@ public protocol _SIMTypedText: UIView {
     var _wantsKeyboard: Bool { get }
     /// A key of a hardware keyboard, such as "command+r". Yes if something used it.
     func _pressKey(_ name: String) -> Bool
-    var _keyboardWanted: (type: UIKeyboardType, returnKey: UIReturnKeyType, isSecure: Bool, capitalization: UITextAutocapitalizationType, suggests: Bool, isDark: Bool) { get }
+    var _keyboardWanted: (type: UIKeyboardType, returnKey: UIReturnKeyType, isSecure: Bool, capitalization: UITextAutocapitalizationType, suggests: Bool, isDark: Bool, needsText: Bool) { get }
 }
 @MainActor public func _simUseTypedText(_ v: any _SIMTypedText) {
     let text: @convention(c) (_P, _P) -> _P? = { o, _ in (_live(o) as? any _SIMTypedText).map { v in _ns(MainActor.assumeIsolated { v._textBeforeCaret }) } }
@@ -68,8 +70,10 @@ public protocol _SIMTypedText: UIView {
     so_add_method(_classes.objc(for: type(of: v)), so_sel("simPressKeyNamed:"), unsafeBitCast(press, to: _P.self), "C@:@", nil)
     let secure: @convention(c) (_P, _P) -> UInt8 = { o, _ in wanted(o)?.isSecure == true ? 1 : 0 }
     so_add_method(_classes.objc(for: type(of: v)), so_sel("isSecureTextEntry"), unsafeBitCast(secure, to: _P.self), "C@:", nil)
+    let needsText: @convention(c) (_P, _P) -> UInt8 = { o, _ in wanted(o)?.needsText == true ? 1 : 0 }
+    so_add_method(_classes.objc(for: type(of: v)), so_sel("enablesReturnKeyAutomatically"), unsafeBitCast(needsText, to: _P.self), "C@:", nil)
 }
-private func wanted(_ o: _P) -> (type: UIKeyboardType, returnKey: UIReturnKeyType, isSecure: Bool, capitalization: UITextAutocapitalizationType, suggests: Bool, isDark: Bool)? {
+private func wanted(_ o: _P) -> (type: UIKeyboardType, returnKey: UIReturnKeyType, isSecure: Bool, capitalization: UITextAutocapitalizationType, suggests: Bool, isDark: Bool, needsText: Bool)? {
     guard let v = _live(o) as? any _SIMTypedText else { return nil }
     return MainActor.assumeIsolated { v._keyboardWanted }
 }

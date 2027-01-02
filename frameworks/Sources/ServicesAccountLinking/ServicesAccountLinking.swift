@@ -21,6 +21,8 @@ public struct RegistrationError: CustomNSError, Hashable, Sendable {
   public static var rateLimited: RegistrationError.Code { .rateLimited }
 }
 extension RegistrationError { public enum Code: Int, Sendable {
+  /// `catch RegistrationError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? RegistrationError)?.code == code }
   case failed
   case notEligible
   case rateLimited

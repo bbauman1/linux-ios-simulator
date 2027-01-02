@@ -4,5 +4,7 @@
     {"args": ["-page", "tabs-sections"], "steps": [{"shot": "sections-phone"}, {"tapLabel": "More"}, {"wait": 1.2}, {"shot": "sections-more"}]},
     {"args": ["-page", "bar-symbols"], "steps": [{"shot": "bar-symbols"}]},
     {"args": ["-page", "bar-groups"], "steps": [{"shot": "bar-groups"}]},
-    {"args": ["-page", "symbol-names"], "steps": [{"shot": "symbol-names"}]}
+    {"args": ["-page", "symbol-names"], "steps": [{"shot": "symbol-names"}]},
+    {"args": ["-page", "split-inspector"], "devices": ["ios27"], "steps": [{"wait": 1}, {"shot": "inspector-column"}]},
+    {"args": ["-page", "tools"], "steps": [{"wait": 1.5}, {"shot": "tools"}, {"drag": [100, 300, 300, 400]}, {"wait": 1}, {"shot": "tools-drawn"}]}
   ]}

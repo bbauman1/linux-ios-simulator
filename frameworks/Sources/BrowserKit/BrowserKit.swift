@@ -111,6 +111,8 @@ public struct BEBrowserDataExchangeError: CustomNSError, Hashable, Sendable {
   public static var unknown: BEBrowserDataExchangeError.Code { .unknown }
 }
 extension BEBrowserDataExchangeError { public enum Code: Int, Sendable {
+  /// `catch BEBrowserDataExchangeError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? BEBrowserDataExchangeError)?.code == code }
   case export
   case `import`
   case unknown

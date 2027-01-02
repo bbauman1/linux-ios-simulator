@@ -22,6 +22,9 @@ struct Wide: Hashable { var v: SIMD4<Float>, s: String }
     let data = Data([1, 2, 3, 0, 255])
     check(trip(data, as: NSData.self), "Data"); check(trip(Data(), as: NSData.self), "empty Data")
     check((data as NSData).length == 5 && ((data as NSData) as Data) == data, "Data with as")
+    // A library keeps what it observes this way: key paths are Swift objects, which can't be copied
+    let paths: [AnyKeyPath: Int] = [\Model.when: 1, \Model.file: 2]
+    check(NSArray(array: [paths]).object(at: 0) as? [AnyKeyPath: Int] == paths, "key paths as keys")
     check("héllo".data(using: .utf8)?.count == 6, "String.data(using:)")
     check(String(data: Data("ok".utf8), encoding: .utf8) == "ok", "String(data:encoding:)")
     let date = Date(timeIntervalSince1970: 1_700_000_000.25)

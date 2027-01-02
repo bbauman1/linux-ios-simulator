@@ -8,18 +8,41 @@
 const SIMDevice SIMDeviceIPhone17 = {402, 874, 3, {62, 0, 34, 0}};
 const SIMDevice SIMDeviceIPhone16 = {393, 852, 3, {59, 0, 34, 0}};
 static SIMDevice gDevice = {402, 874, 3, {62, 0, 34, 0}};
+// iOS 18 runs a phone app without a launch screen in a window of 320 x 480, scaled to the screen's width, with black around it. iOS 27.2
+// doesn't. Measured on both. Then gDevice is that window, and gWhole always is the real device.
+static SIMDevice gWhole = {402, 874, 3, {62, 0, 34, 0}};
+static BOOL gSmall;
+BOOL SIMHostSmallWindow;
 static BOOL gDark;
 UIUserInterfaceStyle SIMSystemStyle(void) { return gDark ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight; }
 int SIMSystemVersion(void) {
   static int chosen; static dispatch_once_t once;
   dispatch_once(&once, ^{ const char *v = getenv("SIM_IOS"); chosen = v ? atoi(v) : 0; });
-  return chosen ?: MIN(gDevice.width, gDevice.height) == 393 && MAX(gDevice.width, gDevice.height) == 852 ? 18 : 27;
+  return chosen ?: MIN(gWhole.width, gWhole.height) == 393 && MAX(gWhole.width, gWhole.height) == 852 ? 18 : 27;
 }
 UIEdgeInsets SIMScreenSafeArea(void) { return gDevice.safeArea; }
 CGFloat SIMStatusBarHeight(void) { return gDevice.safeArea.top >= 59 ? 54 : gDevice.safeArea.top; }
 static CGSize Screen(SIMDevice d) { return d.screen.width > 0 ? d.screen : CGSizeMake(d.width, d.height); }
 static BOOL Sideways(SIMDevice d) { CGSize s = Screen(d); return s.width > s.height; }
 CGRect SIMWindowBounds(void) { return CGRectMake(0, 0, gDevice.width, gDevice.height); }
+CGSize SIMWholeScreen(void) { return CGSizeMake(gWhole.width, gWhole.height); }
+UIEdgeInsets SIMWholeSafeArea(void) { return gWhole.safeArea; }
+BOOL SIMInSmallWindow(void) { return gSmall; }
+static BOOL LacksLaunchScreen(void) {
+  NSDictionary *info = NSBundle.mainBundle.infoDictionary;
+  if (!info[@"CFBundleIdentifier"]) return NO;  // a program without an Info.plist, such as a test
+  return !info[@"UILaunchScreen"] && !info[@"UILaunchScreens"] && !info[@"UILaunchStoryboardName"];
+}
+/// Its size on a phone that is held like `d`. On its side is not measured.
+static SIMDevice SmallWindow(SIMDevice d) {
+  return Sideways(d) ? (SIMDevice){480, 320, d.scale, {0, 0, 0, 0}} : (SIMDevice){320, 480, d.scale, {20, 0, 0, 0}};
+}
+/// From the window to the device's screen.
+static CGAffineTransform FromSmall(void) {
+  if (!gSmall) return CGAffineTransformIdentity;
+  CGFloat k = MIN(gWhole.width / gDevice.width, gWhole.height / gDevice.height);
+  return CGAffineTransformMake(k, 0, 0, k, (gWhole.width - gDevice.width * k) / 2, (gWhole.height - gDevice.height * k) / 2);
+}
 BOOL SIMOnPad(void) { CGSize s = Screen(gDevice); return MIN(s.width, s.height) >= 700; }
 // By Apple's table of sizes in the Human Interface Guidelines, windows of up to 639 points are compact and those from 678 on regular.
 BOOL SIMIsPad(void) { return SIMOnPad() && gDevice.width >= 660; }
@@ -41,6 +64,10 @@ static id gDelegate;  // see SIMHostLaunchWith
 static void (^gLaunched)(void);
 
 @implementation UIScreen
+- (CGRect)applicationFrame {
+  CGFloat top = UIApplication.sharedApplication.statusBarFrame.size.height;
+  return UIEdgeInsetsInsetRect(self.bounds, UIEdgeInsetsMake(top, 0, 0, 0));
+}
 + (UIScreen *)mainScreen {
   static UIScreen *s; static dispatch_once_t once;
   dispatch_once(&once, ^{ s = [UIScreen new]; });
@@ -89,6 +116,8 @@ NSNotificationName const UIWindowDidResignKeyNotification = @"UIWindowDidResignK
 }
 - (NSUndoManager *)undoManager { if (!_undo) _undo = [NSUndoManager new]; return _undo; }
 - (instancetype)init { return [self initWithFrame:SIMWindowBounds()]; }
+/// Not public, but apps ask for it. Nothing here keeps a window from turning.
+- (BOOL)isInterfaceAutorotationDisabled { return NO; }
 - (void)simBeginInScene:(UIWindowScene *)s {
   _screen = UIScreen.mainScreen;
   [super setHidden:YES];  // until shown
@@ -202,7 +231,8 @@ NSNotificationName const UIWindowDidResignKeyNotification = @"UIWindowDidResignK
 
 #pragma mark Scenes
 
-UISceneSessionRole const UIWindowSceneSessionRoleApplication = @"UIWindowSceneSessionRoleApplication";
+UISceneSessionRole const UIWindowSceneSessionRoleApplication = @"UIWindowSceneSessionRoleApplication", UIWindowSceneSessionRoleExternalDisplayNonInteractive = @"UIWindowSceneSessionRoleExternalDisplayNonInteractive",
+    UIWindowSceneSessionRoleExternalDisplay = @"UIWindowSceneSessionRoleExternalDisplay";
 
 @interface UISceneSession ()
 @property(nonatomic) UISceneSessionRole role;
@@ -269,7 +299,7 @@ BOOL SIMAppIsRightToLeft(void) {
 - (NSString *)handoffUserActivityType { return nil; }
 @end
 static NSArray<NSDictionary *> *SceneEntries(UISceneSessionRole role) {
-  NSDictionary *m = [NSBundle.mainBundle objectForInfoDictionaryKey:@"UIApplicationSceneManifest"];
+  NSDictionary *m = SIMInfo(@"UIApplicationSceneManifest");
   return m[@"UISceneConfigurations"][role ?: UIWindowSceneSessionRoleApplication];
 }
 @implementation UISceneConfiguration
@@ -313,6 +343,7 @@ static void Tell(NSNotificationName n, UIScene *s) { [NSNotificationCenter.defau
 - (instancetype)initWithInterfaceOrientations:(UIInterfaceOrientationMask)o { if ((self = [super init])) _interfaceOrientations = o; return self; }
 @end
 @implementation UIWindowSceneGeometry { @package UIInterfaceOrientation _was; }
+- (BOOL)isInteractivelyResizing { return NO; }
 - (UIInterfaceOrientation)interfaceOrientation { return _was ?: gGeometryNow ?: SIMOrientation(); }
 - (id)copyWithZone:(NSZone *)z { return self; }
 @end
@@ -376,6 +407,7 @@ static void Layout(void);
   __weak UIWindow *_keyBefore;
   BOOL _hadKey;
   id _delegateOwner;
+  NSArray *_mainNib;  // what the app's main XIB holds
   UISceneSession *_session;
   BOOL _ownScene;  // the app knows nothing of scenes: it still has one, without a delegate
   NSInteger _ignoring;
@@ -514,23 +546,43 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
 
 - (void)simLaunch:(id<UIApplicationDelegate>)d {
   SIMListenForBanners();
+  // Apps from before storyboards name a XIB. Its owner is the app, and it holds the delegate and the window.
+  NSString *nib = SIMInfo(@"NSMainNibFile");
+  if (nib.length && !SIMInfo(@"UIMainStoryboardFile") && !SIMInfo(@"UIApplicationSceneManifest") && !gLaunched) {
+    [self simMakeOwnScene];
+    _mainNib = [[UINib nibWithNibName:nib bundle:nil] instantiateWithOwner:self options:nil];
+    if (self.delegate && d == (id)self) d = self.delegate;  // a class named in UIApplicationMain counts more
+  }
   _delegateOwner = d;
   self.delegate = d;
-  NSBundle *b = NSBundle.mainBundle;
   BOOL asks = [d respondsToSelector:@selector(application:configurationForConnectingSceneSession:options:)];
-  BOOL scenes = asks || [b objectForInfoDictionaryKey:@"UIApplicationSceneManifest"];
-  if (!scenes && !gLaunched) [self simMakeOwnScene];
-  NSString *main = scenes ? nil : [b objectForInfoDictionaryKey:@"UIMainStoryboardFile"];
+  // A manifest that lists no configurations doesn't make an app one with scenes (TorchCoreMLDemo ships so, and its window comes from its storyboard).
+  NSDictionary *listed = SIMInfo(@"UIApplicationSceneManifest")[@"UISceneConfigurations"];
+  BOOL scenes = asks || listed.count;
+  if (!scenes && !gLaunched && !_mainNib) [self simMakeOwnScene];
+  NSString *main = scenes ? nil : SIMInfo(@"UIMainStoryboardFile");
   UIWindow *w = main.length ? [self simOpen:[UIStoryboard storyboardWithName:main bundle:nil] scene:nil for:d] : nil;
   if ([d respondsToSelector:@selector(application:willFinishLaunchingWithOptions:)]) [d application:self willFinishLaunchingWithOptions:nil];
   if ([d respondsToSelector:@selector(application:didFinishLaunchingWithOptions:)]) [d application:self didFinishLaunchingWithOptions:nil];
+  else if ([d respondsToSelector:@selector(applicationDidFinishLaunching:)]) [d applicationDidFinishLaunching:self];
   [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationDidFinishLaunchingNotification object:self];
   [w makeKeyAndVisible];
   // An app that starts with SwiftUI's App always has a scene, also without the key in its Info.plist.
   if (scenes || gLaunched) [self simConnectScene:d];
-  if (gLaunched) { gLaunched(); gLaunched = nil; }
+  if (gLaunched) {
+    // SwiftUI's window goes behind those that the app's own scene delegate has shown by now.
+    NSArray<_SIMShownWindow *> *own = [_visible copy];
+    gLaunched(); gLaunched = nil;
+    for (_SIMShownWindow *s in own) {
+      if (![_visible containsObject:s]) continue;
+      [_visible removeObject:s]; [_visible addObject:s];
+      [_simScreenLayer addSublayer:s->window.layer];
+    }
+  }
   [self simSetActive:YES];
-  // As at Apple, the first layout comes before anything that a timer or a queue does.
+  // As at Apple, the first layout comes before anything that a timer or a queue does, and after the blocks that the run loop was given.
+  void (*blocks)(void) = dlsym(RTLD_DEFAULT, "SIMCombineBeforeFirstLayout");
+  if (blocks) blocks();
   Layout();
 }
 - (void)simSetActive:(BOOL)active {
@@ -592,9 +644,12 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
 }
 // A window with the storyboard's first screen, given to the delegate before it hears of the launch.
 - (UIWindow *)simOpen:(UIStoryboard *)board scene:(UIWindowScene *)scene for:(id)delegate {
-  UIWindow *w = scene ? [[UIWindow alloc] initWithWindowScene:scene] : [[UIWindow alloc] initWithFrame:SIMWindowBounds()];
+  // A window of the delegate's own class, which it has ready, comes first.
+  UIWindow *ready = [delegate respondsToSelector:@selector(window)] ? [(id<UIApplicationDelegate>)delegate window] : nil;
+  if (scene && ready.windowScene != scene) ready = nil;
+  UIWindow *w = ready ?: scene ? [[UIWindow alloc] initWithWindowScene:scene] : [[UIWindow alloc] initWithFrame:SIMWindowBounds()];
   w.rootViewController = [board instantiateInitialViewController];
-  if ([delegate respondsToSelector:@selector(setWindow:)]) [delegate setWindow:w];
+  if (!ready && [delegate respondsToSelector:@selector(setWindow:)]) [delegate setWindow:w];
   return w;
 }
 - (UIWindowScene *)simOwnScene { return _ownScene ? (UIWindowScene *)_session.scene : nil; }
@@ -617,7 +672,9 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   UISceneSession *session = [UISceneSession new];
   session.role = UIWindowSceneSessionRoleApplication;
   // What Info.plist says is there already while the app is asked.
-  session.configuration = [UISceneConfiguration configurationWithName:[SceneEntries(session.role).firstObject objectForKey:@"UISceneConfigurationName"] sessionRole:session.role];
+  NSDictionary *first = SceneEntries(session.role).firstObject;
+  session.configuration = [UISceneConfiguration configurationWithName:first[@"UISceneConfigurationName"] sessionRole:session.role];
+  if (first && !session.configuration.name) [session.configuration simRead:first];  // An entry needs no name.
   if ([d respondsToSelector:@selector(application:configurationForConnectingSceneSession:options:)])
     session.configuration = [d application:self configurationForConnectingSceneSession:session options:o];
   UIScene *scene = [session.configuration.sceneClass ?: [UIWindowScene class] new];
@@ -647,7 +704,33 @@ static BOOL gHasNewPixels;  // a started frame that the status bar hasn't looked
 static double gTime;
 static NSMutableDictionary<NSNumber *, UITouch *> *gTouches;
 
-void SIMHostSetDevice(SIMDevice d) { NSCAssert(!gApp, @"Set the device before launching"); gDevice = d; }
+void SIMHostSetDevice(SIMDevice d) { NSCAssert(!gApp, @"Set the device before launching");
+  gDevice = gWhole = d;
+  gSmall = !SIMOnPad() && SIMSystemVersion() < 26 && (SIMHostSmallWindow || LacksLaunchScreen());
+  if (gSmall) gDevice = SmallWindow(d);
+}
+/// What is drawn: the app's layer, or one around it that also has the black and the system's bars.
+static CALayer *DrawnLayer(void) {
+  static CALayer *whole;
+  CALayer *app = gApp.simScreenLayer;
+  if (!gSmall) return app;
+  if (!whole) {
+    whole = [CALayer layer];
+    whole.simFollowsViews = whole.simIsScreenRoot = YES;
+    whole.anchorPoint = CGPointZero;
+    app.masksToBounds = YES;
+    app.cornerRadius = 4;  // about 5 points on the screen
+    [whole addSublayer:app];
+  }
+  CGRect b = {CGPointZero, SIMWholeScreen()};
+  CGAffineTransform t = FromSmall();
+  if (!CGRectEqualToRect(whole.bounds, b) || !CGAffineTransformEqualToTransform(app.affineTransform, CGAffineTransformMakeScale(t.a, t.d))) {
+    whole.bounds = b;
+    app.affineTransform = CGAffineTransformMakeScale(t.a, t.d);
+    app.position = CGPointMake(t.tx, t.ty);
+  }
+  return whole;
+}
 
 void (*SIMAskToTurn)(BOOL landscape);
 static BOOL gHeldSideways, gHeldKnown;
@@ -655,10 +738,13 @@ BOOL SIMHeldSideways(void) { return gHeldKnown ? gHeldSideways : Sideways(gDevic
 
 static void Layout(void) { SIMUpdateStaleProperties(); for (UIWindow *w in gApp.simWindows) { [w setNeedsLayout]; [w layoutIfNeeded]; } }
 
+id SIMInfo(NSString *key) {
+  NSBundle *b = NSBundle.mainBundle;
+  return [b objectForInfoDictionaryKey:[key stringByAppendingString:SIMOnPad() ? @"~ipad" : @"~iphone"]] ?: [b objectForInfoDictionaryKey:key];
+}
+
 static UIInterfaceOrientationMask FromInfo(void) {
-  NSDictionary *info = NSBundle.mainBundle.infoDictionary;
-  NSString *key = @"UISupportedInterfaceOrientations";
-  NSArray *all = info[[key stringByAppendingString:SIMOnPad() ? @"~ipad" : @"~iphone"]] ?: info[key];
+  NSArray *all = SIMInfo(@"UISupportedInterfaceOrientations");
   UIInterfaceOrientationMask m = 0;
   if ([all isKindOfClass:[NSArray class]]) for (NSString *o in all)
     m |= [o hasSuffix:@"LandscapeLeft"] ? UIInterfaceOrientationMaskLandscapeLeft : [o hasSuffix:@"LandscapeRight"] ? UIInterfaceOrientationMaskLandscapeRight
@@ -694,6 +780,8 @@ static void CollectResting(UIView *v, NSMutableArray<UIScrollView *> *found) {
   for (UIView *sub in v.subviews) CollectResting(sub, found);
 }
 static void Turn(SIMDevice d) {
+  const SIMDevice held = d;
+  if (gSmall) d = SmallWindow(d);
   if (d.width == gDevice.width && d.height == gDevice.height && CGSizeEqualToSize(Screen(d), Screen(gDevice))) return;
   UIInterfaceOrientation before = SIMOrientation(), after = Sideways(d) ? UIInterfaceOrientationLandscapeRight : UIInterfaceOrientationPortrait;
   BOOL turns = before != after;  // or the app only gets more or less of the screen
@@ -725,7 +813,7 @@ static void Turn(SIMDevice d) {
   // What rests at its top rests there afterwards too, also under a large title that was away.
   NSMutableArray<UIScrollView *> *resting = [NSMutableArray new];
   for (UIWindow *w in gApp.simWindows) CollectResting(w, resting);
-  gDevice = d; gSceneNext = 0; gScreenNext = NULL;
+  gDevice = d; gWhole = held; gSceneNext = 0; gScreenNext = NULL;
   pthread_mutex_lock(&gSurfaceLock);
   sr_drawing_wait();
   gHasNewPixels = NO;
@@ -787,7 +875,7 @@ void SIMTurnIfNeeded(void) {
 
 void SIMHostSetDarkMode(BOOL dark) {
   // An app can ask for one look in its Info.plist, whatever the system uses.
-  id look = [NSBundle.mainBundle objectForInfoDictionaryKey:@"UIUserInterfaceStyle"];
+  id look = SIMInfo(@"UIUserInterfaceStyle");
   if ([look isEqual:@"Dark"]) dark = YES;
   else if ([look isEqual:@"Light"]) dark = NO;
   gDark = dark;
@@ -808,7 +896,7 @@ void SIMFrame(void) {
 void SIMFrameWithoutMainQueue(void) {
   @autoreleasepool {
     double now = SIMNow();
-    CALayer *root = gApp.simScreenLayer;
+    CALayer *root = DrawnLayer();
     SIMRunFrameClients(now);
     SIMUpdateKeyboard();
     Layout();
@@ -853,6 +941,7 @@ void SIMHostTouch(UITouchPhase phase, NSInteger ident, CGPoint p) { SIMSendTouch
 void SIMSendTouch(UITouchPhase phase, NSInteger ident, CGPoint p, NSTimeInterval now) {
   static double lastUp; static CGPoint lastPoint; static NSUInteger lastCount;
   if (!gTouches) gTouches = [NSMutableDictionary new];
+  if (gSmall) p = CGPointApplyAffineTransform(p, CGAffineTransformInvert(FromSmall()));
   @autoreleasepool {
     UITouch *t = gTouches[@(ident)];
     if (phase == UITouchPhaseBegan) {
@@ -900,12 +989,12 @@ void SIMHostSwipe(CGPoint a, CGPoint b, NSTimeInterval d) {
   SIMHostAdvance(0);
 }
 SrSurface *SIMScreenSurface(void) {
-  if (!gSurface) gSurface = sr_surface_create(gDevice.width, gDevice.height, gDevice.scale);
+  if (!gSurface) gSurface = sr_surface_create(gWhole.width, gWhole.height, gWhole.scale);
   return gSurface;
 }
 BOOL SIMRender(void) {
   SIMScreenSurface();
-  CALayer *root = gApp.simScreenLayer;
+  CALayer *root = DrawnLayer();
   BOOL drew = sr_surface_render(gSurface, root.srLayer, SIMNow(), sr_rgba(0, 0, 0, 1));
   int64_t row = 0;
   if (!drew || !SIMStatusBarFollows(sr_surface_pixels(gSurface, &row), row)) return drew;
@@ -919,7 +1008,7 @@ BOOL SIMRenderStart(void *(*memory)(int32_t width, int32_t height), SrDone done,
   const BOOL fresh = !gSurface;
   SrSurface *s = SIMScreenSurface();
   if (fresh) sr_surface_carry_on(s, 0, NULL, NULL);  // from now on the surface keeps what it needs for that
-  CALayer *root = gApp.simScreenLayer;
+  CALayer *root = DrawnLayer();
   sr_drawing_wait();
   // The status bar follows the page of the frame before, because this one isn't drawn yet. It also looks at the last frame before
   // things rest, since the host asks again after each one. If the bar itself ever made it change back and forth, that ends here.
@@ -996,7 +1085,7 @@ static BOOL StandardCommand(NSString *k, UIKeyModifierFlags flags) {
   return NO;
 }
 void SIMHostSetInBackground(BOOL away) {
-  if (away) for (NSNumber *n in gTouches.allKeys) SIMSendTouch(UITouchPhaseCancelled, n.integerValue, [gTouches[n] locationInView:nil], SIMNow());
+  if (away) for (NSNumber *n in gTouches.allKeys) SIMSendTouch(UITouchPhaseCancelled, n.integerValue, CGPointApplyAffineTransform([gTouches[n] locationInView:nil], FromSmall()), SIMNow());
   [gApp simSetInBackground:away];
 }
 void SIMHostLeave(void) {
@@ -1022,7 +1111,17 @@ static void Shake(void) {
   [to motionBegan:UIEventSubtypeMotionShake withEvent:e];
   [to motionEnded:UIEventSubtypeMotionShake withEvent:e];
 }
+static void BackgroundTaskDone(const char *name) { fprintf(stderr, "[tapsim] Background task %s has finished\n", name); }
+/// Starts a task that the app scheduled, as the system would at a time of its own. A SwiftUI scene or a registered handler takes it.
+static void StartBackgroundTask(const char *name) {
+  bool (*scene)(const char *, void (*)(const char *)) = dlsym(RTLD_DEFAULT, "tapsim_background_task_scene");
+  bool (*scheduler)(const char *, bool) = dlsym(RTLD_DEFAULT, "tapsim_background_task");
+  bool taken = scene && scene(name, BackgroundTaskDone);
+  if (scheduler) taken = scheduler(name, taken) || taken;
+  fprintf(stderr, taken ? "[tapsim] Background task %s starts\n" : "[tapsim] The app has no handler for the background task %s\n", name);
+}
 void SIMHostKey(NSString *k) {
+  if ([k hasPrefix:@"background-task:"]) { StartBackgroundTask([k substringFromIndex:16].UTF8String); return; }
   if ([k isEqualToString:@"background"]) { SIMHostSetInBackground(YES); return; }
   if ([k isEqualToString:@"foreground"]) { SIMHostSetInBackground(NO); return; }
   if ([k isEqualToString:@"keyboard"]) { SIMToggleKeyboard(); return; }
@@ -1243,11 +1342,23 @@ NSDictionary *SIMHostTreeForViewer(void) {
   return t;
 }
 NSDictionary *SIMHostAccessibilityTree(void) { WillRead(); return Tree(); }
+// Where an element is on the device's screen.
+static NSDictionary *OnWhole(NSDictionary *d, CGAffineTransform t) {
+  NSMutableDictionary *m = [d mutableCopy];
+  NSArray<NSNumber *> *f = d[@"frame"], *p = d[@"activationPoint"];
+  CGRect r = CGRectApplyAffineTransform(CGRectMake(f[0].doubleValue, f[1].doubleValue, f[2].doubleValue, f[3].doubleValue), t);
+  m[@"frame"] = @[ Rounded(r.origin.x), Rounded(r.origin.y), Rounded(r.size.width), Rounded(r.size.height) ];
+  if (p) { CGPoint q = CGPointApplyAffineTransform(CGPointMake(p[0].doubleValue, p[1].doubleValue), t); m[@"activationPoint"] = @[ Rounded(q.x), Rounded(q.y) ]; }
+  NSMutableArray *kids = [NSMutableArray new];
+  for (NSDictionary *k in d[@"children"]) [kids addObject:OnWhole(k, t)];
+  m[@"children"] = kids;
+  return m;
+}
 static NSDictionary *Tree(void) {
   NSMutableArray *kids = [NSMutableArray new];
-  for (UIWindow *w in gApp.simWindows) [kids addObject:Element(w, w)];
+  for (UIWindow *w in gApp.simWindows) [kids addObject:gSmall ? OnWhole(Element(w, w), FromSmall()) : Element(w, w)];
   return @{@"role" : @"application", @"label" : NSProcessInfo.processInfo.processName, @"identifier" : [NSNull null], @"value" : [NSNull null],
-           @"frame" : @[ @0, @0, @(gDevice.width), @(gDevice.height) ], @"children" : kids};
+           @"frame" : @[ @0, @0, @(gWhole.width), @(gWhole.height) ], @"children" : kids};
 }
 static NSDictionary *Find(NSDictionary *d, NSString *key, NSString *want) {
   if ([d[key] isEqual:want]) return d;
@@ -1260,7 +1371,9 @@ NSDictionary *SIMHostFindElement(NSString *s) {
 }
 
 // Schemes and tests choose the language with AppleLanguages; Foundation reads NSLanguages.
+void SIMFindGNUstep(void);
 __attribute__((constructor)) static void CopyLanguages(void) {
+  SIMFindGNUstep();
   @autoreleasepool {
     NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
     id wanted = [[d volatileDomainForName:NSArgumentDomain] objectForKey:@"AppleLanguages"];
@@ -1288,6 +1401,7 @@ int UIApplicationMain(int argc, char **argv, NSString *principal, NSString *dele
 __attribute__((constructor)) void SIMReadTimeZone(void) {
   const char *tz = getenv("TZ");
   if (!tz || !*tz) return;
+  SIMFindGNUstep();
   @autoreleasepool {
     NSTimeZone *z = [NSTimeZone timeZoneWithName:@(tz + (*tz == ':'))];
     if (!z) return;

@@ -1,6 +1,6 @@
 import Dispatch
 import Foundation
-import FoundationAdditions
+@_spi(Simulator) import FoundationAdditions
 import FoundationNetworking
 import UniformTypeIdentifiers
 
@@ -36,6 +36,8 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
       let formatter = DateComponentsFormatter(); formatter.calendar = calendar; formatter.unitsStyle = style; formatter.allowedUnits = units; change(formatter)
       return formatter.string(from: seconds)
     }
+    let inDays = DateComponentsFormatter(); inDays.calendar = calendar; inDays.unitsStyle = .full
+    same(inDays.string(from: DateComponents(day: 7)), "7 days", "days don't become weeks"); same(inDays.string(from: DateComponents(weekOfMonth: 1)), "1 week", "a week stays one")
     same(duration(3725, .positional), "1:02:05", "positional"); same(duration(65, .positional), "1:05", "positional without hours")
     same(duration(3725, .full), "1 hour, 2 minutes, 5 seconds", "full"); same(duration(3725, .abbreviated), "1h 2m 5s", "abbreviated")
     same(duration(3725, .short), "1 hr, 2 min, 5 sec", "short"); same(duration(3725, .spellOut), "one hour, two minutes, five seconds", "spelled out")
@@ -72,6 +74,16 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     same(Decimal(_exponent: 1, _length: 1, _isNegative: 1, _isCompact: 1, _reserved: 0, _mantissa: (7, 0, 0, 0, 0, 0, 0, 0)), -70, "a decimal number made of parts")
     same(NSExceptionName.decimalNumberExactnessException.rawValue, "NSDecimalNumberExactnessException", "name of an exception"); same(NSString.EnumerationOptions.localized.rawValue, 1 << 10, "an option")
   }
+  static func progress() {
+    let p = Progress(totalUnitCount: 10); p.completedUnitCount = 3
+    func words() -> [String] { [p.localizedDescription ?? "", p.localizedAdditionalDescription ?? ""] }
+    same(words(), ["30% completed", "3 of 10"], "how far it is")
+    p.kind = .file; p.fileOperationKind = .downloading; p.totalUnitCount = 3_000_000; p.completedUnitCount = 1_000_000
+    same(words(), ["Downloading files…", "1.0 MB of 3.0 MB"], "a download")
+    p.estimatedTimeRemaining = 75; p.throughput = 250_000; same(words()[1], "1.0 MB of 3.0 MB (250 KB/s) — About 1 minute, 15 seconds remaining", "its speed and time")
+    p.fileURL = URL(fileURLWithPath: "/a/Notes.txt"); same(words()[0], "Downloading “Notes.txt”…", "one file"); p.fileTotalCount = 12; same(words()[0], "Downloading 12 files…", "many files")
+    same([p.throughput, p.fileTotalCount, p.fileCompletedCount], [250_000, 12, nil], "numbers of files"); simulatorSetProgressText(p, "Almost", more: false); same(words()[0], "Almost", "an app's own words")
+  }
   static func localization() throws {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("l10n-\(getpid()).bundle"), en = folder.appendingPathComponent("en.lproj")
     try FileManager.default.createDirectory(at: en, withIntermediateDirectories: true); defer { try? FileManager.default.removeItem(at: folder) }
@@ -97,6 +109,11 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     func chosen(_ wanted: String...) -> String? { simulatorLanguages(from: ["Base", "ja", "de", "zh-Hant", "pt-BR", "en"], for: wanted).first }
     same(chosen("en-US"), "en", "the phone's language, not the first one"); same(chosen("fr-CA", "de-AT"), "de", "the second language that is wanted")
     same(chosen("zh-TW"), "zh-Hant", "Chinese by region"); same(chosen("pt-PT"), "pt-BR", "another region"); same(chosen("zh-Hans-CN", "en"), "en", "not the other script")
+    // An app with Base.lproj and one translation: what it was written in is in Base.lproj.
+    let small = folder.appendingPathComponent("small")
+    for name in ["Base", "he"] { try FileManager.default.createDirectory(at: small.appendingPathComponent("\(name).lproj"), withIntermediateDirectories: true) }
+    try PropertyListSerialization.data(fromPropertyList: ["CFBundleDevelopmentRegion": "en", "CFBundleIdentifier": "org.example.small"], format: .xml, options: 0).write(to: small.appendingPathComponent("Info.plist"))
+    same(simulatorLanguages(of: Bundle(path: small.path)!), ["en"], "Base.lproj counts as the language that the app was written in")
     // The folder of one language as a bundle: its own rules for plurals, whatever the phone speaks
     let ar = folder.appendingPathComponent("ar.lproj"); try FileManager.default.createDirectory(at: ar, withIntermediateDirectories: true)
     try PropertyListSerialization.data(fromPropertyList: ["in %lld years": ["NSStringLocalizedFormatKey": "%#@n@", "n": ["zero": "z", "one": "o", "two": "t", "few": "f", "many": "m", "other": "x"]]], format: .xml, options: 0).write(to: ar.appendingPathComponent("Localizable.plurals"))
@@ -131,6 +148,45 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     same(try runs("see [the **site**](https://a.co/x_(y) \"T\")!"), "see :0|the :0→https://a.co/x_(y)|site:2→https://a.co/x_(y)|!:0", "link"); same(try runs("1 \\* 2"), "1 * 2:0", "escape")
     same(try runs("<https://a.co> [x"), "https://a.co:0→https://a.co| [x:0", "autolink"); same(try runs("# Head\n\n- one\n- two", .full), "Head:0|one:0|two:0", "blocks")
     same(try runs("*a **b** c*"), "a :1|b:3| c:1", "nested"); same(try runs("a\n b", .full), "a:0| :64|b:0", "soft break"); same(try runs("a\n b", .inlineOnlyPreservingWhitespace), "a\n b:0", "white space kept")
+    let picture = try AttributedString(markdown: "see ![a *cat*](cat.png \"T\")", baseURL: URL(string: "https://a.co/")!)
+    same(String(picture.characters), "see a cat", "a picture's words"); same(picture.runs.last?.imageURL?.absoluteString, "https://a.co/cat.png", "its address"); same(picture.runs.last?.link, nil, "no link")
+    func blocks(_ text: String) throws -> String {
+      let result = try AttributedString(markdown: text)
+      return result.runs[AttributeScopes.FoundationAttributes.PresentationIntentAttribute.self].map { "\(String(result[$0.1].characters))<\(($0.0?.components ?? []).map { $0.kind.debugDescription }.joined(separator: " "))" }.joined(separator: "|")
+    }
+    same(try blocks("1. a\n   - b\n   - c\n2. d\n\ne"), "a<paragraph listItem 1 orderedList|b<paragraph listItem 1 unorderedList listItem 1 orderedList|c<paragraph listItem 2 unorderedList listItem 1 orderedList|d<paragraph listItem 2 orderedList|e<paragraph", "a list in a list")
+    same(try blocks("> a\nb\n>\n> - c\n\nd"), "a b<paragraph blockQuote|c<paragraph listItem 1 unorderedList blockQuote|d<paragraph", "a list in a quote")
+    same(try blocks("|a|b|\n|:-:|--:|\n|1|`x|y`|\n\nz"), "a<tableCell 0 tableHeaderRow table 2|b<tableCell 1 tableHeaderRow table 2|1<tableCell 0 tableRow 1 table 2|x|y<tableCell 1 tableRow 1 table 2|z<paragraph", "a table")
+    same(try blocks("- a\n\n  ```swift\n  x\n    y\n  ```\n- b\n\nT\n==\n\n    code"), "a<paragraph listItem 1 unorderedList|x\n  y\n<codeBlock 'swift' listItem 1 unorderedList|b<paragraph listItem 2 unorderedList|T<header 1|code\n<codeBlock ''", "code in a list and a heading by its line")
+    same(try blocks("- a\n- <p>b</p>\n- c"), "a<paragraph listItem 1 unorderedList|<p>b</p>\n<listItem 2 unorderedList|c<paragraph listItem 3 unorderedList", "HTML in a list")
+    same(try blocks("<div>\n*x*\n\ny <b>z</b>\n\n<!-- a\n\nb -->\n\n<my-tag a=\"1\">\nw"), "<div>\n*x*\n<|y <b>z</b><paragraph|<!-- a\n\nb -->\n<my-tag a=\"1\">\nw\n<", "HTML blocks")
+  }
+
+  static func markdownInOtherForms() throws {
+    let text = try AttributedString(markdown: "# A\n\nb **c** [d](https://a.co)"), old = try NSAttributedString(markdown: "# A\n\nb **c** [d](https://a.co)")
+    same(old.string, "Ab c d", "its text"); same(old.attribute(.inlinePresentationIntent, at: 3, effectiveRange: nil) as? Int, 2, "bold as a number")
+    same(AttributedString(old), text, "there and back")
+    same(try JSONDecoder().decode(AttributedString.self, from: JSONEncoder().encode(text)), text, "written and read")
+  }
+
+  /// As if it were Saturday, 2 January 2027, 10:30 in New York
+  static func textDates() throws {
+    var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(identifier: "America/New_York")!; let now = calendar.date(from: DateComponents(year: 2027, month: 1, day: 2, hour: 10, minute: 30))!
+    let show = DateFormatter(); show.locale = Locale(identifier: "en_US_POSIX"); show.timeZone = calendar.timeZone; show.dateFormat = "yyyy-MM-dd HH:mm"
+    func found(_ text: String, _ locale: String = "en_US") -> String { TextDates(now: now, calendar: calendar, locale: Locale(identifier: locale)).matches(text, NSRange(text.startIndex..., in: text)).map { "\((text as NSString).substring(with: $0.range))=\(show.string(from: $0.date))" + ($0.duration > 0 ? "+\(Int($0.duration / 60))" : "") + ($0.zone.map { " \($0.secondsFromGMT() / 3600)" } ?? "") }.joined(separator: " | ") }
+    for (text, want) in [
+      ("book the cab tomorrow at 9", "tomorrow at 9=2027-01-03 09:00"), ("Dinner tomorrow at 7:30 pm!", "tomorrow at 7:30 pm=2027-01-03 19:30"), ("call Ann today", "today=2027-01-02 12:00"), ("tomorrow at 5", "tomorrow at 5=2027-01-03 17:00"), ("at 6pm", "6pm=2027-01-02 18:00"),
+      ("Friday", "Friday=2027-01-08 12:00"), ("next Friday 8am", "next Friday 8am=2027-01-08 08:00"), ("last Monday", "last Monday=2026-12-28 12:00"), ("noon on Sunday", "noon on Sunday=2027-01-03 12:00"), ("tonight", "tonight=2027-01-02 20:00"), ("tonight at 9", "tonight at 9=2027-01-02 21:00"), ("9pm tonight", "9pm tonight=2027-01-02 21:00"), ("tomorrow morning", "tomorrow morning=2027-01-03 09:00"),
+      ("January 5th, 2028 at 3 PM", "January 5th, 2028 at 3 PM=2028-01-05 15:00"), ("Dec 30", "Dec 30=2026-12-30 12:00"), ("5 March", "5 March=2027-03-05 12:00"), ("Tue, Mar 9, 10:15", "Tue, Mar 9, 10:15=2027-03-09 10:15"), ("the 4th of July", "4th of July=2027-07-04 12:00"), ("2/3/2027", "2/3/2027=2027-02-03 12:00"), ("25/12/26", "25/12/26=2026-12-25 12:00"),
+      ("Mar 9, 3-5pm", "Mar 9, 3-5pm=2027-03-09 15:00+120"), ("10 am to 1 pm tomorrow", "10 am to 1 pm tomorrow=2027-01-03 10:00+180"), ("10:00–11:30", "10:00–11:30=2027-01-02 10:00+90"), ("11-1pm", "11-1pm=2027-01-02 11:00+120"), ("3pm PST", "3pm PST=2027-01-02 18:00 -8"), ("2027-01-05T10:00:00Z", "2027-01-05T10:00:00Z=2027-01-05 05:00 0"), ("2027-02-28", "2027-02-28=2027-02-28 12:00"),
+      ("in 2 hours", "in 2 hours=2027-01-02 12:30"), ("in three days at 8 am", "in three days at 8 am=2027-01-05 08:00"), ("today, then Monday", "today=2027-01-02 12:00 | Monday=2027-01-04 12:00"), ("Wed 4pm", "Wed 4pm=2027-01-06 16:00"),
+      ("I sat in the sun and may go at 3 or 1/2 or February 30 or v1.2.3 or 25:00 or march on", ""), ("a dozen eggs, 12 apples, 3 a day", ""),
+    ] { same(found(text), want, text) }
+    same(found("2/3/2027", "de_DE"), "2/3/2027=2027-03-02 12:00", "day first"); same(found("morgen um 9 Uhr", "de_DE"), "morgen um 9 Uhr=2027-01-03 09:00", "German"); same(found("5. März 2027 um 15:30", "de_DE"), "5. März 2027 um 15:30=2027-03-05 15:30", "German"); same(found("vendredi à 14:00", "fr_FR"), "vendredi à 14:00=2027-01-08 14:00", "French"); same(found("3 de marzo", "es_ES"), "3 de marzo=2027-03-03 12:00", "Spanish")
+    typealias Kind = NSTextCheckingResult.CheckingType
+    let all = try NSDataDetector(types: Kind.date.rawValue | Kind.address.rawValue | Kind.transitInformation.rawValue | Kind.phoneNumber.rawValue), text = "UA 123 lands tomorrow at 9, then to 1 Infinite Loop, Cupertino, CA 95014 or call (555) 123-4567 by 2027-01-05", got = all.matches(in: text, range: NSRange(text.startIndex..., in: text))
+    same(got.map(\.resultType), [.transitInformation, .date, .address, .phoneNumber, .date], "kinds"); same(got.first?.components?[.airline], "United Airlines", "airline"); same(got.first?.components?[.flight], "123", "flight"); check(got.count > 2 && got[1].date != nil && got[1].duration == 0, "a date")
+    same(got.count > 2 ? got[2].addressComponents : nil, [.street: "1 Infinite Loop", .city: "Cupertino", .state: "CA", .zip: "95014"], "address"); same(NSTextCheckingResult.dateCheckingResult(range: NSRange(location: 1, length: 2), date: now).date, now, "made by hand")
   }
 
   static func detector() throws {
@@ -142,6 +198,13 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     same(found("mail bob@example.com now"), "bob@example.com=mailto:bob@example.com", "mail"); same(found("👍 example.org"), "example.org=https://example.org", "after an emoji")
     same(found("file.txt a.b 1.2.3 x@y https://"), "", "not links"); same(found("call (555) 123-4567 on 2024-01-02"), "(555) 123-4567=(555) 123-4567", "phone")
     check((try? NSDataDetector(types: 0)) == nil, "no types")
+    try textDates()
+  }
+
+  static func systemVersion() {
+    let info = ProcessInfo.processInfo, now = info.operatingSystemVersion
+    check(now.majorVersion >= 18 && now.minorVersion <= 2 && info.operatingSystemVersionString.hasPrefix("Version \(now.majorVersion)."), "the version of iOS, not of Linux: \(now) \(info.operatingSystemVersionString)")
+    check(info.isOperatingSystemAtLeast(now) && !info.isOperatingSystemAtLeast(OperatingSystemVersion(majorVersion: now.majorVersion + 1, minorVersion: 0, patchVersion: 0)), "compared")
   }
 
   @MainActor static func undo() {
@@ -191,6 +254,7 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     try! FileManager.default.removeItem(at: place)
     check((try? URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale)) == nil, "a file that is gone")
     let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.a")!
+    check(group.path().hasSuffix(group.path) || group.path() == group.path + "/", "the shared folder has no characters that a URL writes differently")
     check(FileManager.default.fileExists(atPath: group.path) && FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "../x") == nil, "shared folder")
     let file = group.appendingPathComponent("f"), other = Presenter(file), own = Presenter(file)
     NSFileCoordinator.addFilePresenter(other); NSFileCoordinator.addFilePresenter(own)
@@ -209,8 +273,23 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     same(wait { done in picture.loadFileRepresentation(forTypeIdentifier: "public.png") { url, _ in done("\(url!.lastPathComponent) \((try? Data(contentsOf: url!))?.count ?? 0)") } }, "cat.png 2", "file")
     let link = NSItemProvider(item: URL(string: "https://a.co"), typeIdentifier: UTType.url.identifier)
     same((try await link.loadItem(forTypeIdentifier: "public.url") as? NSURL)?.absoluteString, "https://a.co", "link")
+    same(wait { done in link.loadItem(forTypeIdentifier: "public.url") { (item: NSSecureCoding?, _) in done(item as? URL) } } ?? nil, URL(string: "https://a.co"), "a link for a handler")
+    same(wait { done in NSItemProvider(item: "hello" as NSString, typeIdentifier: "public.plain-text").loadItem(forTypeIdentifier: "public.plain-text") { item, _ in done(item as? String) } } ?? nil, "hello", "a text for a handler")
+    same(wait { done in picture.loadItem(forTypeIdentifier: "public.png") { item, _ in done(item as? Data) } } ?? nil, Data([1, 2]), "data for a handler")
+    same(try? URL(fileURLWithPath: "/tmp").resourceValues(forKeys: [.isDirectoryKey, .fileProtectionKey]).fileProtection, URLFileProtection.none, "protection of a file")
+    func passedOn(_ provider: NSItemProvider) async -> (any NSSecureCoding)? { await withCheckedContinuation { next in provider.loadItem(forTypeIdentifier: "public.url") { item, _ in nonisolated(unsafe) let item = item; next.resume(returning: item) } } }
+    same((await passedOn(link) as? URL)?.absoluteString, "https://a.co", "link with Apple's type")
+    var addresses: [String] = []
+    try! NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)._simEnumerateMatches(in: "See https://a.co.", range: NSRange(location: 0, length: 17)) { match, _, _ in addresses.append(match?.url?.absoluteString ?? "") }
+    same(addresses, ["https://a.co"], "links one by one")
     check(wait { done in link.loadDataRepresentation(forTypeIdentifier: "public.png") { data, error in done(data == nil && error != nil) } } == true, "missing form")
     struct Place: Codable, Equatable { var id = "a", floor: Int? = 2 }
+    let plan = NSUserActivity(activityType: "plan"), carrier = NSItemProvider(); plan.title = "Trip"; plan.userInfo = ["days": 3]; carrier.registerObject(plan, visibility: .all)
+    let brought = try await withCheckedThrowingContinuation { (c: CheckedContinuation<[String], any Error>) in _ = carrier.loadObject(ofClass: NSUserActivity.self) { one, error in
+      let it = one as? NSUserActivity; c.resume(returning: [it?.activityType ?? "\(error as Any)", it?.title ?? "", "\(it?.userInfo?["days"] ?? 0)"]) } }
+    same(brought, ["plan", "Trip", "3"], "an activity is dragged along")
+    final class Kept {}; weak var watched: Kept?; do { let one = Kept(); watched = one; _ = Unmanaged.passRetained(one).autorelease() }; check(watched != nil, "autoreleased later")
+    try await Task.sleep(for: .milliseconds(20)); check(watched == nil, "and then freed")
     let visit = NSUserActivity(activityType: "visit"); try? visit.setTypedPayload(Place())
     check((try? visit.typedPayload(Place.self)) == Place() && visit.userInfo?["id"] as? String == "a" && (try? visit.setTypedPayload([1])) == nil, "a payload with a type")
     let address = URL(string: "https://me@www.a.co:8080/b?c=d#e")!
@@ -226,6 +305,13 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     check(pthread_mutex_lock(&mutex) == 0 && pthread_mutex_trylock(&mutex) == 0, "recursive")
   }
 
+  static func serialQueues() async {
+    let store = QueueStore()
+    await withTaskGroup(of: Void.self) { group in for _ in 0..<100 { group.addTask { await store.add() } } }
+    same(await store.count, 100, "an actor on a serial queue"); same(store.countOnQueue(), 100, "an actor from its queue")
+    let set: NSSet? = ["a", "b", "a"], growing: NSMutableSet = [1, 2]; growing.add(3)
+    same([set!.count, growing.count], [2, 3], "sets from a list")
+  }
   static func process() async {
     same(ProcessInfo.processInfo.thermalState, .nominal, "thermal state"); check(!ProcessInfo.processInfo.isLowPowerModeEnabled, "low power")
     same(wait { ProcessInfo.processInfo.performExpiringActivity(withReason: "test", using: $0) }, false, "expiring activity")
@@ -240,7 +326,7 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
   }
 
   @MainActor static func main() async throws {
-    formatters(); names(); try localization(); try markdown(); try detector(); undo(); collections(); threads(); try files(); try await sharing(); await process()
+    formatters(); names(); progress(); try localization(); try markdown(); try markdownInOtherForms(); try detector(); systemVersion(); undo(); collections(); threads(); try files(); try await sharing(); await process(); await serialQueues()
     var size = 0; check(sysctlbyname("hw.machine", nil, &size, nil, 0) == 0 && size > 1, "sysctlbyname without Darwin")
     let plain = Data(String(repeating: "compress me ", count: 5000).utf8) as NSData
     check((try plain.compressed(using: .zlib)).length < 1000, "compressed"); check(try plain.compressed(using: .zlib).decompressed(using: .zlib) == plain, "decompressed"); check((try? plain.decompressed(using: .zlib)) == nil, "not compressed data")
@@ -283,12 +369,11 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     told("text") { defaults.set("a", forKey: "k") }; told("the same text") { defaults.set("a", forKey: "k") }; told("a number") { defaults.set(1, forKey: "n") }; told("yes") { defaults.set(true, forKey: "b") }
     told("a link") { defaults.set(URL(string: "https://example.com"), forKey: "u") }; told("removing") { defaults.removeObject(forKey: "k") }; told("setting a domain") { defaults.setPersistentDomain(["x": 1, "y": 2], forName: "sim.changes") }; told("removing a domain") { defaults.removePersistentDomain(forName: "sim.changes") }
     check(defaults.object(forKey: "n") == nil && defaults.object(forKey: "k") == nil, "removed"); NotificationCenter.default.removeObserver(token)
-    #if !SIM_OBJC_RUNTIME // apps don't call synchronize(), so what they set has to reach the disk without it
+    // Apps don't call synchronize(), so what they set has to reach the disk without it.
     let kept = UserDefaults(suiteName: "sim.kept")!, home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] ?? NSHomeDirectory()
     func onDisk() -> String { (FileManager.default.enumerator(atPath: home)?.compactMap { $0 as? String } ?? []).filter { $0.contains("sim.kept") }.compactMap { FileManager.default.contents(atPath: home + "/" + $0) }.map { String(decoding: $0, as: UTF8.self) }.joined() }
     kept.set("first-value", forKey: "k"); kept.set(2, forKey: "n"); for _ in 0..<40 where !onDisk().contains("first-value") { try await Task.sleep(nanoseconds: 50_000_000) }
     check(onDisk().contains("first-value"), "defaults are saved by themselves"); kept.set("second-value", forKey: "k"); _saveDefaults(); check(onDisk().contains("second-value") && !onDisk().contains("first-value"), "and at once before the end")
-    #endif
     let search = "CAFE", equal = ComparisonResult.orderedSame
     let finds = #Predicate<String> { $0.localizedStandardContains(search) }, equals = #Predicate<String> { $0.caseInsensitiveCompare(search) == equal }
     same(["Café au lait", "cafe", "tea"].map { (try? finds.evaluate($0)) ?? false }, [true, true, false], "text search in a predicate"); same(["Café", "cafe"].map { (try? equals.evaluate($0)) ?? false }, [false, true], "comparing in a predicate")
@@ -360,6 +445,22 @@ same([Bird(name: "é"), Bird(name: "f"), Bird(name: "e")].sorted(using: SortDesc
     var moved = true; check(try URL(resolvingBookmarkData: mark, options: .withoutUI, relativeTo: nil, bookmarkDataIsStale: &moved).lastPathComponent == "a.txt" && !moved, "bookmark")
     try FileManager.default.moveItem(at: book, to: renamed); check(try URL(resolvingBookmarkData: mark, bookmarkDataIsStale: &moved).lastPathComponent == "b.txt" && moved, "bookmark of a renamed file")
     try FileManager.default.removeItem(at: shelf); check((try? URL(resolvingBookmarkData: mark, bookmarkDataIsStale: &moved)) == nil, "bookmark of nothing")
+do {
+  var opposite = CharacterSet.alphanumerics.inverted; opposite.remove("_"); opposite.insert(charactersIn: "xy")
+  check(opposite.contains("x") && opposite.contains("#") && !opposite.contains("_") && !opposite.contains("a"), "the opposite of a built-in set can be changed")
+  check(!CharacterSet.alphanumerics.inverted.contains("x"), "and the built-in one stays as it was")
+  same(try URL("https://a.b/c", strategy: .url).path, "/c", "an address by strategy"); check((try? URL("/only/a/path", strategy: .url)) == nil, "an address without a host")
+  same(try URL("http://q.r", strategy: .url.port(.defaultValue(80))).port, 80, "a part with a value for when it is missing")
+  let file = FileManager.default.temporaryDirectory.appendingPathComponent("named-\(UUID().uuidString)"); try Data("x".utf8).write(to: file)
+  same(NSURL.resourceValues(forKeys: [.nameKey], fromBookmarkData: try file.bookmarkData())?[.nameKey] as? String, file.lastPathComponent, "a bookmark's name"); try FileManager.default.removeItem(at: file)
+}
+do {
+  var text = try AttributedString(markdown: "Read **this** [page](https://a.b/c)"); let data = try JSONEncoder().encode(text)
+  same(try JSONDecoder().decode(AttributedString.self, from: data), text, "a text with attributes comes back")
+  text = AttributedString("plain"); same(String(decoding: try JSONEncoder().encode([text]), as: UTF8.self), "[\"plain\"]", "a plain text is a string")
+  let table = #"{"runs":["a",1,"b",0],"attributeTable":[{},{"NSLanguage":"de"}]}"#
+  text = try JSONDecoder().decode(AttributedString.self, from: Data(table.utf8)); check(String(text.characters) == "ab" && text.runs.first?.languageIdentifier == "de", "attributes in a table")
+}
 let reader = NumberFormatter(); reader.numberStyle = .decimal; reader.locale = Locale(identifier: "en_US")
 for (text, value, length) in [("1,234.5", 1234.5, 7), ("12abc", 12, 2), ("1.2.3", 1.2, 3)] {
   var object: AnyObject?, range = NSRange(location: 0, length: text.utf16.count)
@@ -367,6 +468,8 @@ for (text, value, length) in [("1,234.5", 1234.5, 7), ("12abc", 12, 2), ("1.2.3"
 }
 var nothing: AnyObject?, whole = NSRange(location: 0, length: 3)
 check((try? reader.getObjectValue(&nothing, for: "abc", range: &whole)) == nil, "no number in a word")
+let early = NSDate(timeIntervalSince1970: 0), old: NSDate = early.addingTimeInterval(60), either = early.addingTimeInterval(60)
+check(old.timeIntervalSince1970 == 60 && type(of: either) == Date.self, "a later date of the old kind")
 same(Notification.Name.NSCalendarDayChanged.rawValue, "NSCalendarDayChangedNotification", "one name for the next day")
 do { var room = [UInt8](repeating: 1, count: 4); room.withUnsafeMutableBytes { let start: UnsafeMutableRawPointer? = $0.baseAddress; memset(start, 7, 3) }; same(room, [7, 7, 7, 1], "memset with an optional pointer") }
 finish("FoundationAdditions")
@@ -409,3 +512,11 @@ private final class ServiceWatcher: NSObject, NetServiceDelegate, NetServiceBrow
   func netServiceBrowserDidStopSearch(_ browser: NetServiceBrowser) { log.append("stopped") }
 }
 private func waitAMoment() { RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1)) }
+
+private actor QueueStore {
+  private let queue = DispatchSerialQueue(label: "store", qos: .utility)
+  nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
+  private(set) var count = 0
+  func add() { dispatchPrecondition(condition: .onQueue(queue)); count += 1 }
+  nonisolated func countOnQueue() -> Int { queue.sync { assumeIsolated { $0.count } } }
+}

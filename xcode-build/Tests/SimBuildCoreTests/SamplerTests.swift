@@ -88,6 +88,30 @@ private let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent(
         #expect(try runProcess([folder + "/three times"]).output == "true\n")
     }
 
+    /// Such a script often stands at the end of a project.
+    @Test func aScriptThatMakesAResourceRunsBeforeTheCopying() throws {
+        let folder = temporaryFolder(), output = temporaryFolder()
+        defer { for one in [folder, output] { try? FileManager.default.removeItem(atPath: one) } }
+        try FileManager.default.copyItem(atPath: fixture, toPath: folder)
+        let file = folder + "/Sampler.xcodeproj/project.pbxproj"
+        var text = try String(contentsOfFile: file, encoding: .utf8)
+        text = text.replacing("A00000000000000000000027, );", with: "A00000000000000000000027, B00000000000000000000004, B00000000000000000000001, );", maxReplacements: 1)
+            .replacing("A0000000000000000000002B, A00000000000000000000061, );", with: "A0000000000000000000002B, B00000000000000000000003, A00000000000000000000061, );", maxReplacements: 1)
+            .replacing("A00000000000000000000025 = {isa", with: """
+                B00000000000000000000001 = {isa = PBXShellScriptBuildPhase; files = (); inputPaths = (); outputPaths = ("$(DERIVED_FILE_DIR)/made.txt", ); shellPath = /bin/sh; shellScript = "echo made > $SCRIPT_OUTPUT_FILE_0"; };
+                B00000000000000000000002 = {isa = PBXBuildFile; fileRef = B00000000000000000000003; };
+                B00000000000000000000003 = {isa = PBXFileReference; path = "$(DERIVED_FILE_DIR)/made.txt"; sourceTree = "<absolute>"; };
+                B00000000000000000000004 = {isa = PBXResourcesBuildPhase; files = (B00000000000000000000002, ); };
+                A00000000000000000000025 = {isa
+                """, maxReplacements: 1)
+        try text.write(toFile: file, atomically: true, encoding: .utf8)
+        let load = options(output), graph = try Workspace.load(folder, options: load)
+        let plan = try Planner(graph: graph, load: load, options: PlanOptions(tool: "simbuild")).plan(targets: ["Sampler/Sampler"])
+        let copying = try #require(plan.tasks.first { $0.inputs.contains { $0.hasSuffix("/made.txt") } && $0.outputs.contains { $0.hasSuffix("resources.stamp") } })
+        let script = try #require(plan.tasks.first { $0.outputs.contains { $0.hasSuffix("/made.txt") } })
+        #expect(Set(script.inputs).isDisjoint(with: copying.outputs))
+    }
+
     @Test(arguments: ["Debug", "Release"]) func buildsAndRuns(configuration: String) throws {
         let output = temporaryFolder()
         defer { try? FileManager.default.removeItem(atPath: output) }

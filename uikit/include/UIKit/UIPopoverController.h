@@ -1,6 +1,7 @@
 #pragma once
 // Names from before iOS 9, for code that still has them.
 #import <UIKit/UIPresentationController.h>
+#import <UIKit/UIStoryboard.h>
 NS_ASSUME_NONNULL_BEGIN
 @class UIPopoverController;
 @protocol UIPopoverControllerDelegate <NSObject>
@@ -26,6 +27,10 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)presentPopoverFromRect:(CGRect)rect inView:(UIView *)view permittedArrowDirections:(UIPopoverArrowDirection)arrowDirections animated:(BOOL)animated;
 - (void)presentPopoverFromBarButtonItem:(UIBarButtonItem *)item permittedArrowDirections:(UIPopoverArrowDirection)arrowDirections animated:(BOOL)animated;
 - (void)dismissPopoverAnimated:(BOOL)animated;
+@end
+/// Storyboards open popovers with a plain segue here; the class is for code that names it.
+@interface UIStoryboardPopoverSegue : UIStoryboardSegue
+@property(nonatomic, strong, readonly) UIPopoverController *popoverController;
 @end
 @interface UIViewController (UIPopoverController)
 /// The same as preferredContentSize.

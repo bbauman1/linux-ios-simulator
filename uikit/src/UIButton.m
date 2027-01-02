@@ -71,6 +71,16 @@ typedef NS_ENUM(int, Look) { Plain, Tinted, Gray, Filled, GlassLook, GlassPromin
 
 #pragma mark Button
 
+/// A button's title may take several lines as soon as its label is told to wrap.
+@interface UIButtonLabel : UILabel
+@end
+@implementation UIButtonLabel
+- (void)setLineBreakMode:(NSLineBreakMode)m {
+  [super setLineBreakMode:m];
+  if (m == NSLineBreakByWordWrapping || m == NSLineBreakByCharWrapping) self.numberOfLines = 0;
+}
+@end
+
 static const CGFloat kMarkRoom = 49.0 / 3;
 @implementation UIButton { NSMutableDictionary<NSNumber *, UIColor *> *_shadows; BOOL _menuOff; UIContextMenuInteraction *_stand; UIImageView *_mark; BOOL _marked; _UIContextMenuContainerView *_shownMenu; UILongPressGestureRecognizer *_hold;
   NSMutableDictionary<NSNumber *, NSString *> *_titles;
@@ -121,8 +131,9 @@ static const CGFloat kMarkRoom = 49.0 / 3;
     _titles = [NSMutableDictionary new]; _rich = [NSMutableDictionary new]; _colors = [NSMutableDictionary new];
     _images = [NSMutableDictionary new]; _backs = [NSMutableDictionary new]; _symbols = [NSMutableDictionary new];
     _automaticallyUpdatesConfiguration = _adjustsImageWhenHighlighted = _adjustsImageWhenDisabled = YES;
-    _label = [UILabel new];
+    _label = [UIButtonLabel new];
     _label.lineBreakMode = NSLineBreakByTruncatingMiddle;
+    _label.shadowOffset = CGSizeZero;  // a label's own default is one point up
     _label.font = [UIFont systemFontOfSize:15];
   }
   return self;
@@ -212,6 +223,7 @@ static const CGFloat kMarkRoom = 49.0 / 3;
   [self simHoldNeeded];
 }
 - (void)setShowsMenuAsPrimaryAction:(BOOL)s { [super setShowsMenuAsPrimaryAction:s]; if (_configuration) [self simUpdate]; [self simHoldNeeded]; }
+- (BOOL)simMenuOpen { return _shownMenu != nil; }
 - (void)simHoldNeeded { _hold.enabled = _menu != nil && !self.showsMenuAsPrimaryAction && !_menuOff; }
 // A button opens its menu itself; the interaction stands for it, and closes it.
 - (UIContextMenuInteraction *)contextMenuInteraction {
@@ -300,7 +312,7 @@ static const CGFloat kMarkRoom = 49.0 / 3;
     // White, or black on a bright accent such as yellow. Measured on iOS 27.2 with blue, green, orange, pink and yellow.
     CGFloat r = 0, g = 0, b = 0;
     [[c.baseBackgroundColor ?: self.simAccent resolvedColorWithTraitCollection:self.traitCollection] getRed:&r green:&g blue:&b alpha:NULL];
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.7 ? UIColor.blackColor : UIColor.whiteColor;
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.765 ? UIColor.blackColor : UIColor.whiteColor;
   }
   return c.simLook == Filled || (self.selected && c.automaticallyUpdateForSelection && c.simLook != Plain) ? UIColor.whiteColor : c.simLook == Gray && SIMSystemVersion() >= 26 ? UIColor.labelColor : self.simAccent;
 }
@@ -335,6 +347,12 @@ static const CGFloat kMarkRoom = 49.0 / 3;
   return s;
 }
 // The tint of a disabled prominent button is gray, and lighter for lighter colors, as in SwiftUI's disabledOnGlass.
+// Labels of prominent buttons in bars are black on light tints: measured on white and yellow, and white on orange. Where between them is a guess.
+UIColor *SIMLabelOnTintInBar(UIColor *tint, UITraitCollection *t) {
+  CGFloat r = 0, g = 0, b = 0, a = 1;
+  [[tint resolvedColorWithTraitCollection:t] getRed:&r green:&g blue:&b alpha:&a];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.765 ? UIColor.blackColor : UIColor.whiteColor;
+}
 UIColor *SIMOffOnGlass(UIColor *tint, UITraitCollection *t) {
   CGFloat r = 0, g = 0, b = 0, a = 1;
   [[tint resolvedColorWithTraitCollection:t] getRed:&r green:&g blue:&b alpha:&a];
@@ -588,4 +606,5 @@ UIColor *SIMOffOnGlass(UIColor *tint, UITraitCollection *t) {
   if (!t.length && !_configuration.subtitle.length) return SIMSpokenSymbol(_configuration.image ?: self.currentImage) ?: t;
   return _configuration.subtitle.length ? [NSString stringWithFormat:@"%@, %@", t ?: @"", _configuration.subtitle] : t;
 }
+- (void)dealloc {}  // its own, for apps that swap it
 @end

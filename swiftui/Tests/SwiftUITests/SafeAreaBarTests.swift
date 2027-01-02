@@ -141,6 +141,15 @@ import Testing
         h.element(label: "Open").map { _ = h.tap($0) }
         #expect(h.labels.contains("Item"))
     }
+    @Test func aUIKitViewIsToldHowFarBarsVeilIt() {
+        let plain = Color.clear._tellingCoveredEdges().ignoresSafeArea()
+        func veiled(_ v: some View) -> VeiledEdges? { all(phone(v.environment(\.systemVersion, 27)).render()).compactMap(\.veiledEdges).first }
+        let bar = Color.red.frame(height: 60)
+        #expect(veiled(plain) == nil && veiled(plain.safeAreaInset(edge: .bottom) { bar }) == nil)
+        let bottom = veiled(plain.safeAreaBar(edge: .bottom) { bar }), top = veiled(plain.safeAreaBar(edge: .top) { bar })
+        #expect(bottom?.top == 0 && bottom?.bottom == 94 && top?.bottom == 0 && (top?.top ?? 0) > 110 && top?.ownTop == 60 && bottom?.ownTop == 0)
+        #expect(veiled(plain.safeAreaBar(edge: .bottom) { bar }.scrollEdgeEffectHidden(for: .bottom)) == nil)
+    }
     @Test func barsKeepClearOfTheStatusBarInsideIgnoresSafeArea() {
         struct Page: View { var body: some View { NavigationStack { List { Text("Row") }.navigationTitle("Title") } } }
         struct Tabs: View { var body: some View { TabView { Page().tabItem { Text("One") } } } }

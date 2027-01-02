@@ -23,6 +23,14 @@ public struct GraphicsContext {
         public static func meshGradient(_ mesh: MeshGradient) -> Shading { .style(mesh) }
         public static func linearGradient(_ gradient: Gradient, startPoint: CGPoint, endPoint: CGPoint, options: GradientOptions = .init()) -> Shading { .init(kind: .linear(gradient, startPoint, endPoint, options)) }
         public static func radialGradient(_ gradient: Gradient, center: CGPoint, startRadius: CGFloat, endRadius: CGFloat, options: GradientOptions = .init()) -> Shading { .init(kind: .radial(gradient, center, startRadius, endRadius, options)) }
+        public static func linearGradient(_ gradient: AnyGradient, startPoint: CGPoint, endPoint: CGPoint, options: GradientOptions = .init()) -> Shading { .linearGradient(gradient.gradient, startPoint: startPoint, endPoint: endPoint, options: options) }
+        public static func radialGradient(_ gradient: AnyGradient, center: CGPoint, startRadius: CGFloat, endRadius: CGFloat, options: GradientOptions = .init()) -> Shading { .radialGradient(gradient.gradient, center: center, startRadius: startRadius, endRadius: endRadius, options: options) }
+        public static func conicGradient(_ gradient: AnyGradient, center: CGPoint, angle: Angle = Angle(), options: GradientOptions = .init()) -> Shading { .conicGradient(gradient.gradient, center: center, angle: angle, options: options) }
+        /// Both circles have the center of the second one.
+        public static func radialGradient(_ gradient: AnyGradient, startCenter: CGPoint, startRadius: CGFloat, endCenter: CGPoint, endRadius: CGFloat, options: GradientOptions = .init()) -> Shading {
+            if startCenter != endCenter { NotYet.note("A radial gradient between two centers is drawn around the second one.") }
+            return .radialGradient(gradient.gradient, center: endCenter, startRadius: startRadius, endRadius: endRadius, options: options)
+        }
         public static func conicGradient(_ gradient: Gradient, center: CGPoint, angle: Angle = Angle(), options: GradientOptions = .init()) -> Shading { .init(kind: .conic(gradient, center, angle)) }
         /// Tiles start at `origin`. A part of the image is not cut out.
         public static func tiledImage(_ image: Image, origin: CGPoint = .zero, sourceRect: CGRect = CGRect(x: 0, y: 0, width: 1, height: 1), scale: CGFloat = 1) -> Shading { .init(kind: .tiled(image, origin, scale)) }
@@ -464,7 +472,7 @@ private final class CanvasNode<Symbols: View>: EvaluatingNode {
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        child = reconcile(child, apart { (view as! Canvas<Symbols>).symbols as any View }, env)
+        child = reconcile(child, apart { look(view, as: Canvas<Symbols>.self) { $0.pointee.symbols as any View } }, env)
     }
     override var readsAllItems: Bool { true }
     override func makeItems() -> [LayoutItem] {

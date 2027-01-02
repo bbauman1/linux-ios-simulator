@@ -1,3 +1,5 @@
+#include <fcntl.h>
+#include <sys/stat.h>
 #import <Foundation/Foundation.h>
 #include <dlfcn.h>
 #include <objc/runtime.h>
@@ -42,6 +44,9 @@ static const char kProperties;
 static NSDictionary *SIMProperties(id request) { return objc_getAssociatedObject(request, &kProperties); }
 static void SIMSetProperties(id request, NSDictionary *all) { objc_setAssociatedObject(request, &kProperties, all, OBJC_ASSOCIATION_COPY); }
 static void SIMSwap(Class c, SEL a, SEL b) { method_exchangeImplementations(class_getInstanceMethod(c, a), class_getInstanceMethod(c, b)); }
+/// NSDictionary and NSSet copy their keys. iOS never copies those of a Swift dictionary that is passed on, so there any Swift object can be a key, such as a key path. Here it is its own copy.
+static id SIMSameObject(id self, SEL _cmd, NSZone *z) __attribute__((ns_returns_retained)) { return self; }
+__attribute__((constructor)) static void SIMLetSwiftObjectsBeKeys(void) { class_addMethod(objc_getClass("_TtCs12_SwiftObject"), @selector(copyWithZone:), (IMP)SIMSameObject, "@@:^v"); }
 @implementation NSURLProtocol (AppleNames)
 + (void)load {
   Class meta = object_getClass([NSURLProtocol class]);
@@ -80,6 +85,7 @@ NSNotificationName const NSUndoManagerDidCloseUndoGroupNotification = @"NSUndoMa
 - (BOOL)allowsConstrainedNetworkAccess { return YES; }
 @end
 NSString *const NSURLSessionDownloadTaskResumeData = @"NSURLSessionDownloadTaskResumeData";
+NSString *const NSURLErrorBackgroundTaskCancelledReasonKey = @"NSURLErrorBackgroundTaskCancelledReasonKey";
 @implementation NSURLSessionConfiguration (AppleNames)
 KEPT(tls_protocol_version_t, TLSMinimumSupportedProtocolVersion, setTLSMinimumSupportedProtocolVersion, tls_protocol_version_TLSv12)
 KEPT(tls_protocol_version_t, TLSMaximumSupportedProtocolVersion, setTLSMaximumSupportedProtocolVersion, tls_protocol_version_TLSv13)
@@ -152,20 +158,13 @@ KEPT(tls_protocol_version_t, TLSMaximumSupportedProtocolVersion, setTLSMaximumSu
   [self _didCreateTask:task];
   return task;
 }
-// GNUstep throws for these two. There is never anything to resume from, and Apple's tasks then end with "unsupported URL".
-+ (void)load {
-  NSURLRequest *(^nowhere)(void) = ^{ return [NSURLRequest requestWithURL:[NSURL URLWithString:@"resume://nothing"]]; };
-  method_setImplementation(class_getInstanceMethod(self, @selector(downloadTaskWithResumeData:)),
-      imp_implementationWithBlock(^(NSURLSession *me, NSData *data) { return [me downloadTaskWithRequest:nowhere()]; }));
-  method_setImplementation(class_getInstanceMethod(self, @selector(downloadTaskWithResumeData:completionHandler:)),
-      imp_implementationWithBlock(^(NSURLSession *me, NSData *data, GSNSURLSessionDownloadCompletionHandler done) { return [me downloadTaskWithRequest:nowhere() completionHandler:done]; }));
-}
 @end
 
 static NSError *Unreadable(NSString *why) {
   return [NSError errorWithDomain:NSCocoaErrorDomain code:4864 userInfo:@{NSLocalizedDescriptionKey: why ?: @"The data couldn’t be read because it isn’t in the correct format."}];
 }
 NSString *const NSKeyedArchiveRootObjectKey = @"root";
+NSString *const NSLocalizedFailureErrorKey = @"NSLocalizedFailure";
 @implementation NSKeyedUnarchiver (AppleNames)
 - (instancetype)initForReadingFromData:(NSData *)data error:(NSError **)error {
   @try { self = [self initForReadingWithData:data]; }
@@ -234,7 +233,15 @@ static BOOL Write(id list, NSURL *url, NSError **error) {
 - (NSDateComponents *)components:(NSCalendarUnit)units fromDateComponents:(NSDateComponents *)start toDateComponents:(NSDateComponents *)end options:(NSCalendarOptions)options {
   return [self components:units fromDate:[self dateFromComponents:start] toDate:[self dateFromComponents:end] options:options];
 }
+// Sent to the calendar of autoupdatingCurrentCalendar after every change of user defaults. GNUstep's version closes its ICU calendar twice,
+// and takes the time zone and calendar from defaults that iOS doesn't have. The region and time zone don't change while an app runs here.
+- (void)sim_defaultsDidChange:(NSNotification *)note {}
 @end
+/// A category doesn't replace methods of a class that is in use, and UIKit can have used this one before.
+__attribute__((constructor)) static void KeepCalendars(void) {
+  Method ours = class_getInstanceMethod(NSCalendar.class, @selector(sim_defaultsDidChange:));
+  class_replaceMethod(NSCalendar.class, sel_registerName("_defaultsDidChange:"), method_getImplementation(ours), method_getTypeEncoding(ours));
+}
 @implementation NSCalendar (AppleSymbols)
 static id Symbols(NSCalendar *c, SEL name) {
   NSDateFormatter *f = [NSDateFormatter new];
@@ -252,10 +259,27 @@ S(standaloneQuarterSymbols) S(shortStandaloneQuarterSymbols)
 - (NSString *)PMSymbol { return Symbols(self, _cmd); }
 @end
 @implementation NSURLCache (AppleNames)
+// GNUstep stops the app when these are set. What was kept stays within its own limit for memory; nothing is kept on disk.
+static char memoryRoom, diskRoom;
+static NSUInteger (*firstMemoryRoom)(id, SEL), (*firstDiskRoom)(id, SEL);
+static NSUInteger MemoryRoom(id self, SEL name) { NSNumber *set = objc_getAssociatedObject(self, &memoryRoom); return set ? set.unsignedIntegerValue : firstMemoryRoom(self, name); }
+static NSUInteger DiskRoom(id self, SEL name) { NSNumber *set = objc_getAssociatedObject(self, &diskRoom); return set ? set.unsignedIntegerValue : firstDiskRoom(self, name); }
++ (void)load {
+  firstMemoryRoom = (void *)method_setImplementation(class_getInstanceMethod(self, @selector(memoryCapacity)), (IMP)MemoryRoom);
+  firstDiskRoom = (void *)method_setImplementation(class_getInstanceMethod(self, @selector(diskCapacity)), (IMP)DiskRoom);
+}
+- (void)setMemoryCapacity:(NSUInteger)size {
+  objc_setAssociatedObject(self, &memoryRoom, @(size), OBJC_ASSOCIATION_RETAIN);
+  if (self.currentMemoryUsage > size) [self removeAllCachedResponses];
+}
+- (void)setDiskCapacity:(NSUInteger)size { objc_setAssociatedObject(self, &diskRoom, @(size), OBJC_ASSOCIATION_RETAIN); }
 - (void)getCachedResponseForDataTask:(NSURLSessionDataTask *)task completionHandler:(void (^)(NSCachedURLResponse *))done { done([self cachedResponseForDataTask:task]); }
 @end
-@implementation NSURLSessionDownloadTask (AppleNames)
-- (void)cancelByProducingResumeData:(void (^)(NSData *))done { [self cancel]; done(nil); }
+@interface NSURLSessionTask (AppleNames)
+@end
+@implementation NSURLSessionTask (AppleNames)
+- (void)setCountOfBytesClientExpectsToSend:(int64_t)count { _countOfBytesClientExpectsToSend = count; }
+- (void)setCountOfBytesClientExpectsToReceive:(int64_t)count { _countOfBytesClientExpectsToReceive = count; }
 @end
 
 @implementation NSObject (AppleDebugDescription)
@@ -306,6 +330,8 @@ static NSString *WrittenOut(NSString *text) {
 @end
 @implementation NSExpression (AppleNames)
 + (NSExpression *)expressionForConditional:(NSPredicate *)p trueExpression:(NSExpression *)a falseExpression:(NSExpression *)b { return [[SIMConditionalExpression alloc] initWithPredicate:p yes:a no:b]; }
+- (NSExpression *)trueExpression { [NSException raise:NSInvalidArgumentException format:@"%@ isn't a conditional expression", self]; return nil; }
+- (NSExpression *)falseExpression { return self.trueExpression; }
 @end
 
 // Apple's formatters for units take a plain number too: metres, joules and kilograms. GNUstep's NSMassFormatter isn't an NSFormatter
@@ -419,9 +445,26 @@ NSString *const NSStringEncodingDetectionLikelyLanguageKey = @"NSStringEncodingD
     if (lossy) *lossy = NO;
     return e.unsignedIntegerValue;
   }
+  // Nothing fits as a whole. The first choice with a stand-in for what it can't read, if the caller takes that.
+  NSNumber *allowed = options[NSStringEncodingDetectionAllowLossyKey]; NSUInteger first = [tries.firstObject unsignedIntegerValue];
+  if (n && first == NSUTF8StringEncoding && ![not containsObject:tries.firstObject] && (!allowed || allowed.boolValue)) {
+    NSString *instead = options[NSStringEncodingDetectionLossySubstitutionKey] ?: @"\uFFFD"; NSMutableString *made = [NSMutableString string];
+    for (NSUInteger i = 0; i < n;) {
+      NSUInteger size = b[i] < 0x80 ? 1 : b[i] >= 0xf0 ? 4 : b[i] >= 0xe0 ? 3 : 2;
+      NSString *one = i + size <= n ? [[NSString alloc] initWithBytes:b + i length:size encoding:NSUTF8StringEncoding] : nil;
+      [made appendString:one ?: instead]; i += one ? size : 1;
+    }
+    if (string) *string = made;
+    if (lossy) *lossy = YES;
+    return first;
+  }
   if (lossy) *lossy = NO;
   return 0;
 }
+@end
+
+@implementation NSOrderedCollectionDifference
+- (instancetype)initWithSimChanges:(id)changes any:(BOOL)any { if ((self = [super init])) { _simChanges = changes; _hasChanges = any; } return self; }
 @end
 
 // A missing behavior means the default one, which keeps every digit. GNUstep would ask nil, and round to whole numbers.
@@ -460,13 +503,30 @@ static NSDictionary *SIMOwnValues(NSUserDefaults *of) {
     SIMCollecting--; return values;
   }
 }
+// An app and its widgets share the settings of a group. GNUstep gives each program a file of its own in the suite's folder, so the newest
+// file is copied to this program's. It keeps its date: that way it is never newer than what the other program writes meanwhile.
+static void SIMReadGroup(NSUserDefaults *suite, NSString *name) {
+  NSString *app = NSBundle.mainBundle.bundleIdentifier; if (!app || ![name hasPrefix:@"group."]) return;
+  NSString *folder = [NSHomeDirectory() stringByAppendingFormat:@"/GNUstep/Defaults/Suites/%@", [name stringByReplacingOccurrencesOfString:@"/" withString:@"_"]];
+  NSString *own = [folder stringByAppendingFormat:@"/%@.plist", app], *newest = own;
+  struct stat at; struct timespec last = stat(own.fileSystemRepresentation, &at) ? (struct timespec){0} : at.st_mtim;
+  for (NSString *file in [NSFileManager.defaultManager contentsOfDirectoryAtPath:folder error:NULL]) {
+    NSString *path = [folder stringByAppendingPathComponent:file];
+    if (![file hasSuffix:@".plist"] || stat(path.fileSystemRepresentation, &at)) continue;
+    if (at.st_mtim.tv_sec > last.tv_sec || (at.st_mtim.tv_sec == last.tv_sec && at.st_mtim.tv_nsec > last.tv_nsec)) { last = at.st_mtim; newest = path; }
+  }
+  NSData *values = newest == own ? nil : [NSData dataWithContentsOfFile:newest];
+  if (!values || ![values writeToFile:own atomically:YES]) return;
+  utimensat(AT_FDCWD, own.fileSystemRepresentation, (struct timespec[]){last, last}, 0);
+  Ivar read = class_getInstanceVariable(NSUserDefaults.class, "_lastSync"); if (read) object_setIvar(suite, read, nil);  // or GNUstep may find the file too old to read
+}
 @implementation NSUserDefaults (SIMSuites)
 - (instancetype)initSIMSuite:(NSString *)name {
   self = [self initSIMSuite:name];  // GNUstep's, once they have changed places
   NSString *app = NSBundle.mainBundle.bundleIdentifier;
   if (!self || !name) return self;
   if (app && ![self.searchList containsObject:app]) { SIMCollecting++; self.searchList = @[NSArgumentDomain, app, NSGlobalDomain, NSRegistrationDomain]; SIMCollecting--; }
-  SIMCollecting++; [self synchronize]; SIMCollecting--;  // GNUstep's suites only read their file at the first of these
+  SIMReadGroup(self, name); SIMCollecting++; [self synchronize]; SIMCollecting--;  // GNUstep's suites only read their file at the first of these
   @synchronized (NSUserDefaults.class) { if (!SIMSuites) SIMSuites = [NSMutableDictionary new]; SIMSuites[name] = self; }
   return self;
 }
@@ -490,4 +550,31 @@ __attribute__((constructor)) static void SIMSuiteDefaults(void) {
     for (NSString *key in SIMOwnValues(owner)) if (!values[key]) [owner removeObjectForKey:key];
     for (NSString *key in values) [owner setObject:values[key] forKey:key];
   }));
+}
+
+// Apps no longer call synchronize, and GNUstep only writes every 30 seconds. So what changed is saved here a moment later, and before the app ends.
+static NSMutableSet<NSUserDefaults *> *SIMChangedDefaults;
+static _Thread_local BOOL SIMSavesDefaults;
+/// Saves everything, and reads what other programs saved for the suites that are in use. FoundationAdditions has both names for stock Swift.
+void _saveDefaults(void) {
+  NSMutableSet *all; NSDictionary<NSString *, NSUserDefaults *> *suites;
+  @synchronized (SIMChangedDefaults) { all = [SIMChangedDefaults mutableCopy]; [SIMChangedDefaults removeAllObjects]; }
+  @synchronized (NSUserDefaults.class) { suites = [SIMSuites copy]; }
+  BOOL was = SIMSavesDefaults; SIMSavesDefaults = YES;
+  [NSUserDefaults.standardUserDefaults synchronize]; [all removeObject:NSUserDefaults.standardUserDefaults];
+  for (NSString *name in suites) { SIMReadGroup(suites[name], name); [suites[name] synchronize]; [all removeObject:suites[name]]; }
+  for (NSUserDefaults *each in all) [each synchronize];
+  SIMSavesDefaults = was;
+}
+void sim_save_defaults(void) { _saveDefaults(); }
+__attribute__((constructor)) static void SIMSaveChangedDefaults(void) {
+  SIMChangedDefaults = [NSMutableSet new];
+  dispatch_queue_t queue = dispatch_queue_create("sim.defaults", DISPATCH_QUEUE_SERIAL);
+  [NSNotificationCenter.defaultCenter addObserverForName:NSUserDefaultsDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *n) {
+    if (SIMSavesDefaults || ![n.object isKindOfClass:NSUserDefaults.class]) return;
+    BOOL first;
+    @synchronized (SIMChangedDefaults) { first = !SIMChangedDefaults.count; [SIMChangedDefaults addObject:n.object]; }
+    if (first) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 10), queue, ^{ sim_save_defaults(); });
+  }];
+  atexit(sim_save_defaults);
 }

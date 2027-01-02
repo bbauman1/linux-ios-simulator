@@ -32,10 +32,19 @@ UIKIT_EXTERN NSNotificationName const UIDeviceOrientationDidChangeNotification, 
 
 UIKIT_EXTERN NSNotificationName const UIScreenCapturedDidChangeNotification;
 UIKIT_EXTERN NSNotificationName const UIScreenBrightnessDidChangeNotification;
+/// Never sent: there is only the device's own screen.
+UIKIT_EXTERN NSNotificationName const UIScreenDidConnectNotification, UIScreenDidDisconnectNotification, UIScreenModeDidChangeNotification;
+@class CADisplayLink;
 @interface UIScreen (UIScreenDetails) <UITraitEnvironment>
+@property(class, nonatomic, readonly) NSArray<UIScreen *> *screens;
+/// The screen that this one shows the picture of: none.
+@property(nullable, nonatomic, readonly, strong) UIScreen *mirroredScreen;
+- (nullable CADisplayLink *)displayLinkWithTarget:(id)target selector:(SEL)sel;
 /// A picture of everything on the screen, every window with it.
 - (UIView *)snapshotViewAfterScreenUpdates:(BOOL)afterUpdates;
 @property(nonatomic, readonly) UITraitCollection *traitCollection;
+/// The screen without the status bar. Old apps make their window with it.
+@property(nonatomic, readonly) CGRect applicationFrame;
 /// In pixels.
 @property(nonatomic, readonly) CGRect nativeBounds;
 @property(nonatomic, readonly) CGFloat nativeScale;

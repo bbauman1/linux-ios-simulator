@@ -9,6 +9,7 @@ typedef NS_ENUM(NSInteger, UIImagePickerControllerQualityType) {
   UIImagePickerControllerQualityTypeHigh, UIImagePickerControllerQualityTypeMedium, UIImagePickerControllerQualityTypeLow,
   UIImagePickerControllerQualityType640x480, UIImagePickerControllerQualityTypeIFrame1280x720, UIImagePickerControllerQualityTypeIFrame960x540,
 };
+typedef NS_ENUM(NSInteger, UIImagePickerControllerImageURLExportPreset) { UIImagePickerControllerImageURLExportPresetCompatible, UIImagePickerControllerImageURLExportPresetCurrent };
 typedef NSString *UIImagePickerControllerInfoKey NS_TYPED_ENUM;
 UIKIT_EXTERN UIImagePickerControllerInfoKey const UIImagePickerControllerMediaType, UIImagePickerControllerOriginalImage, UIImagePickerControllerEditedImage,
     UIImagePickerControllerCropRect, UIImagePickerControllerMediaURL, UIImagePickerControllerMediaMetadata, UIImagePickerControllerImageURL,
@@ -31,6 +32,9 @@ UIKIT_EXTERN UIImagePickerControllerInfoKey const UIImagePickerControllerMediaTy
 @property(nonatomic) BOOL allowsEditing, showsCameraControls;
 @property(nonatomic) NSTimeInterval videoMaximumDuration;
 @property(nonatomic) UIImagePickerControllerQualityType videoQuality;
+/// Kept, without effect: pictures and films are handed over as they are.
+@property(nonatomic) UIImagePickerControllerImageURLExportPreset imageExportPreset;
+@property(nonatomic, copy) NSString *videoExportPreset;
 @property(nonatomic) UIImagePickerControllerCameraDevice cameraDevice;
 @property(nonatomic) UIImagePickerControllerCameraCaptureMode cameraCaptureMode;
 @property(nonatomic) UIImagePickerControllerCameraFlashMode cameraFlashMode;

@@ -74,6 +74,8 @@ private final class Gain: AUAudioUnit, @unchecked Sendable {
       cutoff.value = 500; var value: Float = 0; _ = AudioUnitGetParameter(old!, kLowPassParam_CutoffFrequency, kAudioUnitScope_Global, 0, &value); same(value, 500, "sets the C unit's"); AudioUnitSetParameter(old!, kLowPassParam_CutoffFrequency, kAudioUnitScope_Global, 0, 800, 0); same(cutoff.value, 800, "and reads it")
       new.shouldBypassEffect = true; var on: UInt32 = 0, size: UInt32 = 4; _ = AudioUnitGetProperty(old!, kAudioUnitProperty_BypassEffect, 0, 0, &on, &size); same(on, 1, "bypassed"); let state = new.fullState; cutoff.value = 90; new.fullState = state; same(cutoff.value, 800, "state restored")
     }
+    let plain = try! AUAudioUnit(componentDescription: low); check(plain.component == AudioComponentFindNext(nil, &low)!, "its component"); check(plain.supportedViewConfigurations([AUAudioUnitViewConfiguration(width: 320, height: 200, hostHasController: false)]).isEmpty, "no view")
+    check(plain.profileState(forCable: 0, channel: 0).enabledProfiles.isEmpty, "no profiles"); same(AUHostTransportStateFlags([.moving, .recording]).rawValue, 6, "flags of the host")
     same(AudioComponentInstanceDispose(old!), 0, "the unit stays the caller's"); finish("Audio units")
   }
 }

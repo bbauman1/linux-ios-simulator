@@ -101,6 +101,8 @@ static NSRange Plain(NSTextRange *r) { return r ? NSMakeRange(At(r.location), At
 }
 - (NSInteger)offsetFromLocation:(id<NSTextLocation>)a toLocation:(id<NSTextLocation>)b { return (NSInteger)At(b) - (NSInteger)At(a); }
 - (id<NSTextLocation>)enumerateTextElementsFromLocation:(id<NSTextLocation>)l options:(NSTextContentManagerEnumerationOptions)o usingBlock:(BOOL (NS_NOESCAPE ^)(NSTextElement *))block { return nil; }
+- (void)replaceContentsInRange:(NSTextRange *)r withTextElements:(NSArray<NSTextElement *> *)elements {}
+- (void)synchronizeToBackingStore:(void (^)(NSError *))done { if (done) done(nil); }
 - (NSArray *)textElementsForRange:(NSTextRange *)r {
   NSMutableArray *a = [NSMutableArray new];
   [self enumerateTextElementsFromLocation:r.location options:0 usingBlock:^(NSTextElement *e) {
@@ -143,6 +145,12 @@ static NSRange Plain(NSTextRange *r) { return r ? NSMakeRange(At(r.location), At
 }
 - (NSAttributedString *)attributedString { return _text ? [[NSAttributedString alloc] initWithAttributedString:_text] : nil; }
 - (void)setAttributedString:(NSAttributedString *)s { if (!_text) self.textStorage = [NSTextStorage new]; [_text setAttributedString:s ?: [[NSAttributedString alloc] initWithString:@""]]; }
+- (void)replaceContentsInRange:(NSTextRange *)r withTextElements:(NSArray<NSTextElement *> *)elements {
+  NSMutableAttributedString *s = [NSMutableAttributedString new];
+  for (NSTextElement *e in elements) if ([e isKindOfClass:[NSTextParagraph class]]) [s appendAttributedString:[(NSTextParagraph *)e attributedString]];
+  NSUInteger from = At(r.location);
+  [_text replaceCharactersInRange:NSMakeRange(from, At(r.endLocation) - from) withAttributedString:s];
+}
 - (void)simBegin { [_text beginEditing]; }
 - (void)simEnd { [_text endEditing]; }
 - (NSTextRange *)documentRange { return Wrap(NSMakeRange(0, _text.length)); }
@@ -346,6 +354,8 @@ NSTextAttachment *SIMRoomForView(NSTextAttachmentViewProvider *p, NSDictionary *
   NSMutableDictionary<NSNumber *, NSTextAttachmentViewProvider *> *_views;
   BOOL _busy, _extra;
 }
+- (id<NSTextLocation>)locationFromLocation:(id<NSTextLocation>)l withOffset:(NSInteger)d { return [_textContentManager locationFromLocation:l withOffset:d]; }
+- (NSInteger)offsetFromLocation:(id<NSTextLocation>)a toLocation:(id<NSTextLocation>)b { return (NSInteger)At(b) - (NSInteger)At(a); }
 - (instancetype)init {
   if ((self = [super init])) {
     _layout = [SIMTextLayout new]; _layout.owner = self;

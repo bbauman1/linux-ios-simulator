@@ -87,7 +87,7 @@ int main(void) {
     // Layer
     CAMetalLayer *layer = [CAMetalLayer layer];
     layer.bounds = CGRectMake(0, 0, 6, 3); layer.contentsScale = 2;
-    CHECK(![layer nextDrawable]);
+    CHECK([layer nextDrawable] && !layer.device);  // of the default device
     layer.device = device;
     id<CAMetalDrawable> drawable = [layer nextDrawable];
     CHECK(drawable.texture.width == 12 && drawable.texture.height == 6 && drawable.layer == layer);

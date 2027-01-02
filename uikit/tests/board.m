@@ -10,11 +10,26 @@ static NSMutableArray *gLog;
 @end
 @implementation AppDelegate
 @end
+// Has a window of its own class ready and ignores the one it is given, as Vocable's does.
+@interface ReadyWindow : UIWindow @end
+@implementation ReadyWindow @end
+@interface ReadyDelegate : UIResponder <UIApplicationDelegate>
+@property(nonatomic, strong) UIWindow *window;
+@end
+@implementation ReadyDelegate { ReadyWindow *_own; }
+- (UIWindow *)window { if (!_own) _own = [[ReadyWindow alloc] initWithFrame:UIScreen.mainScreen.bounds]; return _own; }
+- (void)setWindow:(UIWindow *)w { [gLog addObject:@"ignored"]; }
+@end
 @interface SceneDelegate : UIResponder <UIWindowSceneDelegate>
 @property(nonatomic, strong) UIWindow *window;
 @end
 @implementation SceneDelegate
 - (void)scene:(UIScene *)s willConnectToSession:(UISceneSession *)x options:(UISceneConnectionOptions *)o { [gLog addObject:self.window.rootViewController ? @"window" : @"no window"]; }
+@end
+// A property of UIView declared again gets its own variable, as SVProgressHUD expects.
+@interface OwnColorView : UIView @property(nonatomic, strong) UIColor *backgroundColor; @end
+@implementation OwnColorView
+- (BOOL)keepsOwnColor { self.backgroundColor = UIColor.redColor; return _backgroundColor == UIColor.redColor && !self.layer.backgroundColor; }
 @end
 @interface MarkView : UIView
 @property(nonatomic) NSInteger mark;
@@ -34,6 +49,17 @@ static NSMutableArray *gLog;
 - (IBAction)increment:(id)s { _countLabel.text = [NSString stringWithFormat:@"Count: %d", ++_count]; }
 - (IBAction)unwindHome:(UIStoryboardSegue *)s { [gLog addObject:s.identifier]; }
 - (void)prepareForSegue:(UIStoryboardSegue *)s sender:(id)x { [gLog addObject:s.identifier]; }
+@end
+@interface OwnBar : UINavigationBar
+@end
+@implementation OwnBar
+@end
+// An action that every controller has, as IBAnimatable and many apps write it.
+@interface UIViewController (Back)
+- (IBAction)goBack:(UIStoryboardSegue *)s;
+@end
+@implementation UIViewController (Back)
+- (IBAction)goBack:(UIStoryboardSegue *)s { [gLog addObject:[NSString stringWithFormat:@"to %@", self.title]]; }
 @end
 @interface RowCell : UITableViewCell
 @property(nonatomic, weak) IBOutlet UILabel *rowLabel;
@@ -67,6 +93,9 @@ static void Tap(NSString *name) {
   SIMHostTap(CGPointMake([f[0] doubleValue] + [f[2] doubleValue] / 2, [f[1] doubleValue] + [f[3] doubleValue] / 2));
   SIMHostAdvance(1);
 }
+@interface UIApplication (Opening)
+- (UIWindow *)simOpen:(UIStoryboard *)board scene:(UIWindowScene *)scene for:(id)delegate;
+@end
 int main(int argc, char **argv) {
   @autoreleasepool {
     NSString *dir = argc > 1 ? @(argv[1]) : @"/tmp/uikit-out";
@@ -76,6 +105,7 @@ int main(int argc, char **argv) {
     SIMHostAdvance(0.1);
     NSArray *want = @[ @"window", @"initWithCoder", @"awake 7", @"viewDidLoad" ];
     CHECK([gLog isEqual:want]);
+    CHECK([[OwnColorView new] keepsOwnColor]);
     if (![gLog isEqual:want]) NSLog(@"%@", gLog);
     UIWindow *w = UIApplication.sharedApplication.windows.firstObject;
     UINavigationController *n = (UINavigationController *)w.rootViewController;
@@ -90,14 +120,28 @@ int main(int argc, char **argv) {
 
     Tap(@"Open list");
     CHECK([gLog.lastObject isEqual:@"open"] && n.viewControllers.count == 2);
+    // A new page knows the segue of its row template, though it has no row yet.
+    UIViewController *fresh = [[UIStoryboard storyboardWithName:@"Main" bundle:nil] instantiateViewControllerWithIdentifier:@"List"];
+    [fresh loadViewIfNeeded]; [n pushViewController:fresh animated:NO];
+    [fresh performSegueWithIdentifier:@"again" sender:nil]; SIMHostAdvance(1);
+    CHECK(n.viewControllers.count == 4);
+    [n popToViewController:n.viewControllers[1] animated:NO]; SIMHostAdvance(0.5);
     UITableView *t = ((UITableViewController *)n.topViewController).tableView;
     CHECK([t.visibleCells.firstObject isKindOfClass:[RowCell class]] && SIMHostFindElement(@"Row 3"));
     CHECK(fabs([t rectForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]].size.height - 60.5) < 1.5);  // decided by its constraints
     SIMHostSwipe(CGPointMake(200, 700), CGPointMake(200, 200), 0.3);
     SIMHostAdvance(2);
     CHECK(!SIMHostFindElement(@"Row 0"));
-    [n popViewControllerAnimated:NO];
-    SIMHostAdvance(0.1);
+    // Every controller has the action, the navigation controller too. The page before is the one that gets it.
+    n.viewControllers[0].title = @"Home"; n.title = @"Bars";
+    [n.topViewController performSegueWithIdentifier:@"up" sender:nil];
+    SIMHostAdvance(1);
+    CHECK([gLog.lastObject isEqual:@"to Home"] && n.viewControllers.count == 1);
+    // At the root of a presented navigation controller, it goes back to the page that presented it.
+    UINavigationController *own = [[UINavigationController alloc] initWithRootViewController:[[UIStoryboard storyboardWithName:@"Main" bundle:nil] instantiateViewControllerWithIdentifier:@"List"]];
+    own.title = @"Own"; [n presentViewController:own animated:NO completion:nil]; SIMHostAdvance(0.5);
+    [own.topViewController performSegueWithIdentifier:@"up" sender:nil]; SIMHostAdvance(1);
+    CHECK([gLog.lastObject isEqual:@"to Home"] && !n.presentedViewController);
 
     Tap(@"Add");
     CHECK([n.presentedViewController isKindOfClass:[SheetController class]]);
@@ -107,6 +151,7 @@ int main(int argc, char **argv) {
     CHECK([gLog.lastObject isEqual:@"back"] && !n.presentedViewController);
     // The same where the page that takes the unwind is two levels down, in a navigation controller inside a tab bar.
     [gLog removeAllObjects];
+    CHECK([n.navigationBar isKindOfClass:[OwnBar class]] && n.navigationBar.window && n.navigationBar.items.count == 1);
     UITabBarController *tabs = [UITabBarController new];
     w.rootViewController = tabs;
     tabs.viewControllers = @[ n ];
@@ -121,8 +166,18 @@ int main(int argc, char **argv) {
     BadgeViewController *b = [BadgeViewController new];
     [b loadViewIfNeeded];
     CHECK([b.badge.text isEqual:@"Badge"] && b.view.bounds.size.width == 120);
+    CHECK(b.badge.userInteractionEnabled);  // unless the file says no
     UIVisualEffectView *blur = (UIVisualEffectView *)b.view.subviews.lastObject;
     CHECK([blur isKindOfClass:[UIVisualEffectView class]] && [blur.effect isEqual:[UIBlurEffect effectWithStyle:UIBlurEffectStyleLight]] && blur.frame.origin.x == 60);
+    // A page from a storyboard in a framework, whose own view says that constraints place it, fills the container that holds it.
+    UIViewController *holder = [[UIStoryboard storyboardWithName:@"Holder" bundle:nil] instantiateInitialViewController];
+    w.rootViewController = holder; SIMHostAdvance(0.1);
+    UIViewController *part = holder.childViewControllers.firstObject;
+    CHECK([part.title isEqual:@"From the framework"] && CGRectEqualToRect([part.view convertRect:part.view.bounds toView:holder.view], CGRectMake(20, 300, 200, 40)));
+    // A main storyboard goes into the window that the delegate has ready.
+    ReadyDelegate *ready = [ReadyDelegate new]; UIStoryboard *board = [UIStoryboard storyboardWithName:@"Main" bundle:nil];
+    UIWindow *opened = [UIApplication.sharedApplication simOpen:board scene:nil for:ready];
+    CHECK(opened == ready.window && [opened isKindOfClass:[ReadyWindow class]] && opened.rootViewController && ![gLog.lastObject isEqual:@"ignored"]);
     printf("%d checks, %d failed\n", gChecks, gFailures);
   }
   return gFailures != 0;

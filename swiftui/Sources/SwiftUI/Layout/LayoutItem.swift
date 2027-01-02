@@ -14,6 +14,10 @@ struct ItemTraits {
     var isSpacer = false
     /// The ends of a stack that a spacer takes up. Like the spacer itself, they need no gap to their neighbours.
     var spacerEdges: Edge.Set = []
+    /// A stack that always holds one spacer and nothing else. It yields to all others, as a spacer does.
+    var holdsOnlySpacer = false
+    /// A row of nothing but spacers. It keeps the usual distance to text, which other views without text come closer to.
+    var isBlankRow = false
     var isImage = false
     /// Something to press, unlike plain text, which gets tighter glass in a bar.
     var isButton = false
@@ -24,6 +28,8 @@ struct ItemTraits {
     var top: TextEdge?, bottom: TextEdge?
 
     private final class Box { var traits: RareTraits; init(_ traits: RareTraits) { self.traits = traits } }
+    var yields: Bool { isSpacer || holdsOnlySpacer }
+
     private var box: Box?
     subscript<T>(dynamicMember path: WritableKeyPath<RareTraits, T>) -> T {
         get { box?.traits[keyPath: path] ?? RareTraits.none[keyPath: path] }
@@ -92,11 +98,16 @@ struct RenderContext {
     var areaBetweenBars: CGRect?
     /// The room that a navigation stack or a tab view takes inside `ignoresSafeArea`: its bars stay clear of the status bar.
     var barRoom: CGRect?
+    /// The row of a list around what is drawn, in the window. `scrollTo` goes to the whole row.
+    var row: CGRect?
     /// Collects the context menus of the list row around this.
     var rowMenus: RowMenus?
     /// The safe area as it was before the keyboard took part of it.
     var withoutKeyboard: CGRect?
     var spaces: [AnyHashable: CGPoint] = [:]
+    /// How the effects around this, such as `scaleEffect`, move what is drawn in the window. All places here leave them out.
+    var tilt: ProjectionTransform?
+    var spaceTilts: [AnyHashable: ProjectionTransform] = [:]
     var spaceSizes: [AnyHashable: CGSize] = [:]
     /// For `ContainerRelativeShape`.
     var containerShape: ContainerArea?
@@ -156,6 +167,14 @@ class LayoutItem {
         if first == nil || first?.proposal == proposal { first = new } else if second == nil || second?.proposal == proposal { second = new } else { others[proposal] = new }
         return size
     }
+    /// Whether it is as large as `old` was wherever that was asked for, so that nothing around it moves.
+    final func takesThePlace(of old: LayoutItem) -> Bool {
+        guard id == old.id else { return false }
+        for known in [old.first, old.second].compactMap({ $0 }) + old.others.values where known.version != nil || size(known.proposal) != known.size { return false }
+        return true
+    }
+    /// Adds the ids of the outermost nodes that it may draw, and maybe of some inside them. False if they can't be known before.
+    func findDrawnIDs(_ ids: inout [Int]) -> Bool { ids.append(id); return true }
     /// Runs `work` and tells whether it depends on rows of a lazy container.
     static func noticingRows<T>(_ work: () -> T) -> (T, Bool) {
         let outer = dependsOnRows
@@ -199,6 +218,7 @@ class UnaryItem: LayoutItem {
         let origin = childOrigin(proposal)
         return value + (key.axis == .horizontal ? origin.x : origin.y)
     }
+    override func findDrawnIDs(_ ids: inout [Int]) -> Bool { ids.append(id); return base.findDrawnIDs(&ids) }
     final func childRect(_ rect: CGRect, _ proposal: ProposedViewSize) -> CGRect {
         let size = base.size(childProposal(proposal))
         var origin = childOrigin(proposal)
@@ -223,11 +243,11 @@ final class ItemModifierNode<Content: View>: Node {
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        child = reconcile(child, apart { (view as! ItemModifierView<Content>).content as any View }, env)
+        child = reconcile(child, apart { look(view, as: ItemModifierView<Content>.self) { $0.pointee.content as any View } }, env)
     }
     override var readsAllItems: Bool { true }
     override func makeItems() -> [LayoutItem] {
-        let transform = (view as! ItemModifierView<Content>).transform
+        let transform = look(view, as: ItemModifierView<Content>.self) { $0.pointee.transform }
         return super.makeItems().wrapped { [host, id, env] in transform($0, host.itemID(id, $0.id), env) }
     }
 }

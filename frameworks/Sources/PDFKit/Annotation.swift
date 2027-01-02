@@ -24,7 +24,7 @@ open class PDFBorder: NSObject {
 
 /// Text notes, links, highlights, underlines, strike-outs, squares, circles and ink are drawn by PDFium and written to files.
 /// Free text and lines are drawn here, and other programs draw them their own way. Form fields are only read.
-open class PDFAnnotation: NSObject {
+open class PDFAnnotation: NSObject, NSSecureCoding {
   private static let kinds = [1: "Text", 2: "Link", 3: "FreeText", 4: "Line", 5: "Square", 6: "Circle", 9: "Highlight", 10: "Underline", 11: "Squiggly", 12: "StrikeOut", 13: "Stamp", 15: "Ink", 16: "Popup", 17: "FileAttachment", 20: "Widget"]
   open internal(set) weak var page: PDFPage?
   /// Which one it is in the file, and whether that one is out of date
@@ -66,7 +66,7 @@ open class PDFAnnotation: NSObject {
     get { ["Highlight": .highlight, "StrikeOut": .strikeOut, "Underline": .underline][type ?? ""] ?? .redact }
     set { type = [.highlight: "Highlight", .strikeOut: "StrikeOut", .underline: "Underline"][newValue] ?? "Redact" }
   }
-  open var fieldName: String?, widgetStringValue: String?, widgetFieldType = "", caption: String?, isReadOnly = false
+  open var fieldName: String?, widgetStringValue: String?, widgetFieldType = PDFAnnotationWidgetSubtype(rawValue: ""), caption: String?, isReadOnly = false
   private var values: [PDFAnnotationKey: Any] = [:]
 
   public init(bounds: CGRect, forType type: PDFAnnotationSubtype, withProperties properties: [AnyHashable: Any]?) {
@@ -74,7 +74,44 @@ open class PDFAnnotation: NSObject {
     super.init()
     for (key, value) in properties ?? [:] { if let key = key as? PDFAnnotationKey ?? (key as? String).map(PDFAnnotationKey.init(rawValue:)) { setValue(value, forAnnotationKey: key) } }
   }
-  public required init?(coder: NSCoder) { nil }
+  public override init() { bounds = .zero; super.init() }
+
+  // MARK: Archives, with keys of our own
+  private struct Kept: Codable {
+    var bounds = CGRect.zero, type: String?, contents: String?, userName: String?, date: Date?, url: URL?
+    var color: [CGFloat]?, interior: [CGFloat]?, fontColor: [CGFloat]?, width: CGFloat?, font: String?, size: CGFloat?, alignment = 0
+    var start = CGPoint.zero, end = CGPoint.zero, startStyle = 0, endStyle = 0, quads: [CGPoint]?, lines: [[CGPoint]]?
+  }
+  open class var supportsSecureCoding: Bool { true }
+  open func encode(with coder: NSCoder) {
+    func parts(_ c: UIColor?) -> [CGFloat]? {
+      guard let c else { return nil }
+      var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+      c.getRed(&r, green: &g, blue: &b, alpha: &a); return [r, g, b, a]
+    }
+    let kept = Kept(bounds: bounds, type: type, contents: contents, userName: userName, date: modificationDate, url: url, color: parts(color), interior: parts(interiorColor),
+                    fontColor: parts(fontColor), width: border?.lineWidth, font: font?.fontName, size: font?.pointSize, alignment: Int(alignment.rawValue), start: startPoint, end: endPoint,
+                    startStyle: startLineStyle.rawValue, endStyle: endLineStyle.rawValue, quads: quadrilateralPoints?.map(\.cgPointValue), lines: paths?.flatMap { strokes($0.cgPath) })
+    if let data = try? JSONEncoder().encode(kept) { coder.encode(data as NSData, forKey: "annotation") }
+  }
+  public required init?(coder: NSCoder) {
+    guard let data = coder.decodeObject(of: NSData.self, forKey: "annotation"), let kept = try? JSONDecoder().decode(Kept.self, from: data as Data) else { return nil }
+    func color(_ c: [CGFloat]?) -> UIColor? { c.flatMap { $0.count == 4 ? UIColor(red: $0[0], green: $0[1], blue: $0[2], alpha: $0[3]) : nil } }
+    bounds = kept.bounds; type = kept.type
+    super.init()
+    contents = kept.contents; userName = kept.userName; modificationDate = kept.date; url = kept.url
+    self.color = color(kept.color) ?? .black; interiorColor = color(kept.interior); fontColor = color(kept.fontColor)
+    if let width = kept.width { let line = PDFBorder(); line.lineWidth = width; border = line }
+    if let name = kept.font, let size = kept.size { font = UIFont(name: name, size: size) ?? .systemFont(ofSize: size) }
+    alignment = NSTextAlignment(rawValue: .init(kept.alignment)) ?? .left
+    startPoint = kept.start; endPoint = kept.end
+    startLineStyle = PDFLineStyle(rawValue: kept.startStyle) ?? .none; endLineStyle = PDFLineStyle(rawValue: kept.endStyle) ?? .none
+    quadrilateralPoints = kept.quads?.map { NSValue(cgPoint: $0) }
+    for line in kept.lines ?? [] where !line.isEmpty {
+      let path = UIBezierPath(); path.move(to: line[0]); for p in line.dropFirst() { path.addLine(to: p) }
+      add(path)
+    }
+  }
 
   @discardableResult open func setValue(_ value: Any, forAnnotationKey key: PDFAnnotationKey) -> Bool {
     switch (key, value) {
@@ -128,7 +165,7 @@ open class PDFAnnotation: NSObject {
     contents = text { sim_pdf_annot_text(handle, "Contents", $0, $1) }
     userName = text { sim_pdf_annot_text(handle, "T", $0, $1) }
     modificationDate = text { sim_pdf_annot_text(handle, "M", $0, $1) }.flatMap(pdfDate)
-    if kind == 20 { fieldName = userName; widgetStringValue = text { sim_pdf_annot_text(handle, "V", $0, $1) }; widgetFieldType = "/" + (text { sim_pdf_annot_text(handle, "FT", $0, $1) } ?? "Tx") }
+    if kind == 20 { fieldName = userName; widgetStringValue = text { sim_pdf_annot_text(handle, "V", $0, $1) }; widgetFieldType = .init(rawValue: "/" + (text { sim_pdf_annot_text(handle, "FT", $0, $1) } ?? "Tx")) }
     let line = PDFBorder(); line.lineWidth = CGFloat(sim_pdf_annot_width(handle)); border = line
     let quads = (0..<sim_pdf_annot_quads(handle)).flatMap { i -> [NSValue] in
       var q = [Double](repeating: 0, count: 8)

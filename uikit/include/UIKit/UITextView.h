@@ -9,7 +9,9 @@ typedef NS_ENUM(NSInteger, UITextItemInteraction) { UITextItemInteractionInvokeD
 /// Links in the text itself work; nothing is detected in plain text.
 typedef NS_OPTIONS(NSUInteger, UIDataDetectorTypes) {
   UIDataDetectorTypeNone = 0, UIDataDetectorTypePhoneNumber = 1 << 0, UIDataDetectorTypeLink = 1 << 1, UIDataDetectorTypeAddress = 1 << 2,
-  UIDataDetectorTypeCalendarEvent = 1 << 3, UIDataDetectorTypeAll = NSUIntegerMax,
+  UIDataDetectorTypeCalendarEvent = 1 << 3,
+  /// Kept, but not looked for.
+  UIDataDetectorTypeShipmentTrackingNumber = 1 << 4, UIDataDetectorTypeFlightNumber = 1 << 5, UIDataDetectorTypeLookupSuggestion = 1 << 6, UIDataDetectorTypeMoney = 1 << 7, UIDataDetectorTypePhysicalValue = 1 << 8, UIDataDetectorTypeAll = NSUIntegerMax,
 };
 @class UIMenu, UIMenuElement;
 @class UITextItem, UITextItemMenuConfiguration, UIAction;
@@ -80,6 +82,8 @@ typedef NS_OPTIONS(NSUInteger, UIDataDetectorTypes) {
 @property(nonatomic) BOOL supportsAdaptiveImageGlyph;
 @property(nonatomic) UITextMathExpressionCompletionType mathExpressionCompletionType;
 @property(nonatomic) UIWritingToolsBehavior writingToolsBehavior;
+/// Always NO: there are no writing tools here.
+@property(nonatomic, readonly, getter=isWritingToolsActive) BOOL writingToolsActive;
 @property(nonatomic) UIWritingToolsResultOptions allowedWritingToolsResultOptions;
 /// Dictation: what stands in the text until the words are known. There is no dictation here, so only the app itself asks for one.
 @property(nonatomic, readonly) id insertDictationResultPlaceholder;

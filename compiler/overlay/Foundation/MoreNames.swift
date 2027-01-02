@@ -35,6 +35,7 @@ extension NSProcessInfo {
   }
   public var isiOSAppOnMac: Bool { false }
   public var isMacCatalystApp: Bool { false }
+  public var isiOSAppOnVision: Bool { false }
   /// Nothing sleeps here, so an activity only has to be an object.
   public func beginActivity(options: ActivityOptions = [], reason: String) -> any NSObjectProtocol { NSObject() }
   public func performActivity(options: ActivityOptions = [], reason: String, using block: () -> Void) { block() }
@@ -63,6 +64,8 @@ public struct URLUbiquitousItemDownloadingStatus: RawRepresentable, Hashable, Se
 extension URLResourceValues {
   public var ubiquitousItemDownloadingStatus: URLUbiquitousItemDownloadingStatus? { nil }
   public var ubiquitousItemIsShared: Bool? { nil }
+  public var ubiquitousItemDownloadRequested: Bool? { nil }
+  public var ubiquitousItemContainerDisplayName: String? { nil }
   public var ubiquitousItemIsDownloading: Bool? { nil }
   public var ubiquitousItemIsUploaded: Bool? { nil }
   public var ubiquitousItemIsUploading: Bool? { nil }
@@ -70,6 +73,16 @@ extension URLResourceValues {
   public var ubiquitousItemDownloadingError: NSError? { nil }
   public var ubiquitousItemUploadingError: NSError? { nil }
 }
+public let NSHelpAnchorErrorKey = "NSHelpAnchor"
+public let NSURLErrorFailingURLPeerTrustErrorKey = "NSURLErrorFailingURLPeerTrustErrorKey"
+extension UserDefaults {
+  public class var argumentDomain: String { NSArgumentDomain }
+  public class var globalDomain: String { NSGlobalDomain }
+  public class var registrationDomain: String { NSRegistrationDomain }
+}
+// Apple's standard library has these without a promise that they stay, but `set.flatMap(Set<Page>.init)` finds them.
+extension Set { public init(_immutableCocoaSet set: __owned AnyObject) { self = set as! Set<Element> } }
+extension Dictionary { public init(_immutableCocoaDictionary dictionary: __owned AnyObject) { self = dictionary as! [Key: Value] } }
 extension NSDecimalNumber {
   public convenience init(value: Double) { self.init(string: "\(value)") }
   public convenience init(value: Float) { self.init(string: "\(value)") }
@@ -209,7 +222,38 @@ extension Scanner {
     guard let number = scanUInt64(representation: .hexadecimal) else { return false }
     result?.pointee = number; return true
   }
+  @available(*, deprecated, renamed: "scanUInt64(representation:)")
+  @discardableResult
+  public func scanUnsignedLongLong(_ result: UnsafeMutablePointer<UInt64>?) -> Bool {
+    guard let number = scanUInt64() else { return false }
+    result?.pointee = number; return true
+  }
 }
 /// Stands for System's FilePath in `URL(filePath: "…")`, which can fail.
 public struct _FilePathText: ExpressibleByStringLiteral { let text: String; public init(stringLiteral text: String) { self.text = text } }
 extension URL { @_disfavoredOverload public init?(filePath path: _FilePathText, directoryHint: DirectoryHint = .inferFromPath) { self.init(filePath: path.text, directoryHint: directoryHint) } }
+
+/// Objective-C headers of apps and packages say NSFileProtectionType, which is a plain string here. With these, `.complete` works for it too.
+extension String {
+  public static var complete: String { FileProtectionType.complete.rawValue }
+  public static var completeUnlessOpen: String { FileProtectionType.completeUnlessOpen.rawValue }
+  public static var completeUntilFirstUserAuthentication: String { FileProtectionType.completeUntilFirstUserAuthentication.rawValue }
+}
+public let kCFURLContentModificationDateKey: CFString = "NSURLContentModificationDateKey", kCFURLCreationDateKey: CFString = "NSURLCreationDateKey"
+public let kCFURLFileSizeKey: CFString = "NSURLFileSizeKey", kCFURLIsDirectoryKey: CFString = "NSURLIsDirectoryKey", kCFURLIsExcludedFromBackupKey: CFString = "NSURLIsExcludedFromBackupKey"
+
+extension Progress {
+  /// In seconds
+  public var estimatedTimeRemaining: TimeInterval? { get { __estimatedTimeRemaining?.doubleValue } set { __estimatedTimeRemaining = newValue.map { NSNumber(value: $0) } } }
+  /// In bytes per second
+  public var throughput: Int? { get { __throughput?.intValue } set { __throughput = newValue.map { NSNumber(value: $0) } } }
+  public func performAsCurrent<Result>(withPendingUnitCount count: Int64, using work: () throws -> Result) rethrows -> Result {
+    becomeCurrent(withPendingUnitCount: count); defer { resignCurrent() }
+    return try work()
+  }
+}
+extension NSCoder {
+  public func decodeData() -> Data? { decodeDataObject() }
+}
+extension Locale { public static var isoCurrencyCodes: [String] { NSLocale.isoCurrencyCodes } }
+public let MAXFLOAT = Float.greatestFiniteMagnitude

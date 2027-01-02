@@ -54,6 +54,18 @@ CGRect CGRectUnion(CGRect a, CGRect b) {
   CGFloat y0 = MIN(CGRectGetMinY(a), CGRectGetMinY(b)), y1 = MAX(CGRectGetMaxY(a), CGRectGetMaxY(b));
   return CGRectMake(x0, y0, x1 - x0, y1 - y0);
 }
+void CGRectDivide(CGRect r, CGRect *slice, CGRect *rest, CGFloat amount, CGRectEdge edge) {
+  r = CGRectStandardize(r);
+  const BOOL across = edge == CGRectMinXEdge || edge == CGRectMaxXEdge, far = edge == CGRectMaxXEdge || edge == CGRectMaxYEdge;
+  const CGFloat all = across ? r.size.width : r.size.height, cut = CGRectIsNull(r) ? 0 : MIN(MAX(amount, 0), all);
+  CGRect a = r, b = r;
+  if (!CGRectIsNull(r)) {
+    if (across) { a.size.width = cut; b.size.width = all - cut; if (far) a.origin.x += all - cut; else b.origin.x += cut; }
+    else { a.size.height = cut; b.size.height = all - cut; if (far) a.origin.y += all - cut; else b.origin.y += cut; }
+  }
+  if (slice) *slice = a;
+  if (rest) *rest = b;
+}
 CGRect CGRectInset(CGRect r, CGFloat dx, CGFloat dy) {
   if (CGRectIsNull(r)) return r;
   r = CGRectStandardize(r);
@@ -158,6 +170,9 @@ CGPathRef CGPathRetain(CGPathRef p) { return p ? (CGPathRef)(__bridge_retained v
 void CGPathRelease(CGPathRef p) { if (p) { id o = (__bridge_transfer id)(void *)p; (void)o; } }
 void CGPathMoveToPoint(CGMutablePathRef p, const CGAffineTransform *m, CGFloat x, CGFloat y) { CGPoint a = Map(m, x, y); sr_path_move(P(p), a.x, a.y); }
 void CGPathAddLineToPoint(CGMutablePathRef p, const CGAffineTransform *m, CGFloat x, CGFloat y) { CGPoint a = Map(m, x, y); sr_path_line(P(p), a.x, a.y); }
+void CGPathAddLines(CGMutablePathRef p, const CGAffineTransform *m, const CGPoint *points, size_t count) {
+  for (size_t i = 0; i < count; i++) (i ? CGPathAddLineToPoint : CGPathMoveToPoint)(p, m, points[i].x, points[i].y);
+}
 void CGPathAddQuadCurveToPoint(CGMutablePathRef p, const CGAffineTransform *m, CGFloat cx, CGFloat cy, CGFloat x, CGFloat y) {
   CGPoint c = Map(m, cx, cy), a = Map(m, x, y);
   sr_path_quad(P(p), c.x, c.y, a.x, a.y);

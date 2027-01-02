@@ -66,7 +66,8 @@ extension String {
   public init(localized key: StaticString, defaultValue: LocalizationValue, table: String? = nil, bundle: Bundle? = nil, locale: Locale = .current, comment: StaticString? = nil) {
     self = Translations.text("\(key)", defaultValue, table, bundle ?? .main, locale)
   }
-  public init(localized resource: LocalizedStringResource) {
+  /// Disfavored: a plain text in quotes takes the form above, or an app's own with a StaticString.
+  @_disfavoredOverload public init(localized resource: LocalizedStringResource) {
     self = Translations.text(resource.key, resource.defaultValue, resource.table, resource.bundle.bundle, resource.locale)
   }
 }
@@ -222,7 +223,8 @@ enum Languages {
   /// The language that the app was made in. Foundation's developmentLocalization crashes when the bundle doesn't say.
   static func own(_ bundle: Bundle) -> String? { bundle.infoDictionary?["CFBundleDevelopmentRegion"] as? String }
   static func chosen(_ bundle: Bundle) -> [String] {
-    let available = bundle.localizations
+    var available = bundle.localizations
+    if available.contains("Base"), let own = own(bundle), !available.contains(own) { available.append(own) }   // Base.lproj has the files of this one.
     if let found = match(available, wanted) { return [found] }
     return [own(bundle).flatMap { available.contains($0) ? $0 : nil } ?? available.first].compactMap { $0 }
   }

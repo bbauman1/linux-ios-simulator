@@ -33,21 +33,21 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)removeCommandForAction:(SEL)removedAction propertyList:(nullable id)removedPropertyList NS_SWIFT_NAME(remove(command:propertyList:));
 @end
 /// Whether a group of elements is there before the app changes the menu.
-typedef NS_ENUM(NSInteger, UIMenuSystemElementGroupPreference) { UIMenuSystemElementGroupPreferenceAutomatic, UIMenuSystemElementGroupPreferenceIncluded, UIMenuSystemElementGroupPreferenceRemoved };
+typedef NS_ENUM(NSInteger, UIMenuSystemElementGroupPreference) { UIMenuSystemElementGroupPreferenceAutomatic, UIMenuSystemElementGroupPreferenceIncluded, UIMenuSystemElementGroupPreferenceRemoved } NS_SWIFT_NAME(UIMenuSystem.ElementGroupPreference);
 typedef NS_ENUM(NSInteger, UIMenuSystemFindElementGroupConfigurationStyle) {
   UIMenuSystemFindElementGroupConfigurationStyleAutomatic, UIMenuSystemFindElementGroupConfigurationStyleSearch,
   UIMenuSystemFindElementGroupConfigurationStyleNonEditableText, UIMenuSystemFindElementGroupConfigurationStyleEditableText,
-};
-@interface UIMenuSystemFindElementGroupConfiguration : NSObject <NSCopying>
+} NS_SWIFT_NAME(UIMenuSystemFindElementGroupConfiguration.Style);
+NS_SWIFT_NAME(UIMenuSystem.FindElementGroupConfiguration) @interface UIMenuSystemFindElementGroupConfiguration : NSObject <NSCopying>
 @property(nonatomic) UIMenuSystemFindElementGroupConfigurationStyle style;
 @end
-@interface UIMainMenuSystemConfiguration : NSObject <NSCopying>
+NS_SWIFT_NAME(UIMainMenuSystem.Configuration) @interface UIMainMenuSystemConfiguration : NSObject <NSCopying>
 @property(nonatomic) UIMenuSystemElementGroupPreference newScenePreference, documentPreference, printingPreference, findingPreference, toolbarPreference, sidebarPreference, inspectorPreference, textFormattingPreference;
 @property(nonatomic, readonly) UIMenuSystemFindElementGroupConfiguration *findingConfiguration;
 @end
 /// The main system, with a say in what it starts with. The handler is asked instead of buildMenuWithBuilder:.
 @interface UIMainMenuSystem : UIMenuSystem
-@property(class, nonatomic, readonly) UIMainMenuSystem *sharedSystem;
-- (void)setBuildConfiguration:(UIMainMenuSystemConfiguration *)configuration buildHandler:(void (^_Nullable)(id<UIMenuBuilder> builder))buildHandler;
+@property(class, nonatomic, readonly) UIMainMenuSystem *sharedSystem NS_SWIFT_NAME(shared);
+- (void)setBuildConfiguration:(UIMainMenuSystemConfiguration *)configuration buildHandler:(void (^_Nullable)(id<UIMenuBuilder> builder))buildHandler NS_SWIFT_NAME(setBuildConfiguration(_:buildHandler:));
 @end
 NS_ASSUME_NONNULL_END

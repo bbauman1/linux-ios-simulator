@@ -16,7 +16,18 @@ final class XMLTree {
     }
 
     static func read(_ path: String) -> XMLTree? {
-        FileManager.default.contents(atPath: path).flatMap(parse)
+        FileManager.default.contents(atPath: path).map(withoutPictures).flatMap(parse)
+    }
+
+    /// Interface Builder keeps copies of pictures in its files. The reader refuses texts of more than 10 MB, and nothing here needs them.
+    static func withoutPictures(_ data: Data) -> Data {
+        guard data.count > 9_000_000 else { return data }
+        var result = Data(), rest = data[...]
+        while let start = rest.range(of: Data("<mutableData".utf8)), let end = rest[start.upperBound...].range(of: Data("</mutableData>".utf8)) {
+            result += rest[..<start.lowerBound]
+            rest = rest[end.upperBound...]
+        }
+        return result + rest
     }
 
     static func parse(_ data: Data) -> XMLTree? {

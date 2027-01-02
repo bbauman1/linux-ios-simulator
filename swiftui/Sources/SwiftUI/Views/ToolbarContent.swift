@@ -41,6 +41,14 @@ extension Group: ToolbarContent where Content: ToolbarContent {
 extension Group: CustomizableToolbarContent where Content: CustomizableToolbarContent {}
 extension _ToolbarList: CustomizableToolbarContent {}
 
+extension ForEach: ToolbarContent where Content: ToolbarContent {
+    public var _entries: _ToolbarEntries { .init(list: data.flatMap { content($0)._entries.list }) }
+    @_disfavoredOverload public init(_ data: Data, id: KeyPath<Data.Element, ID>, @ToolbarContentBuilder content: @escaping (Data.Element) -> Content) { self.init(data: data, content: content, id: { $0[keyPath: id] }) }
+    @_disfavoredOverload public init(_ data: Data, @ToolbarContentBuilder content: @escaping (Data.Element) -> Content) where Data.Element: Identifiable, ID == Data.Element.ID { self.init(data: data, content: content, id: { $0.id }) }
+    @_disfavoredOverload public init(_ data: Range<Int>, @ToolbarContentBuilder content: @escaping (Int) -> Content) where Data == Range<Int>, ID == Int { self.init(data: data, content: content, id: { $0 }) }
+}
+extension ForEach: CustomizableToolbarContent where Content: CustomizableToolbarContent {}
+
 /// A menu that opens from the small title of a screen.
 public struct ToolbarTitleMenu<Content: View>: ToolbarContent, CustomizableToolbarContent {
     public typealias Body = Never

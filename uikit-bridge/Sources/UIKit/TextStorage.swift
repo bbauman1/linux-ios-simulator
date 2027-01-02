@@ -12,6 +12,7 @@ extension NSTextStorage {
     }
     public convenience init(attributedString: NSAttributedString) { self.init(); setAttributedString(attributedString) }
     public var length: Int { so_attributed_length(_o) }
+    public func isEqual(to other: NSAttributedString) -> Bool { attributedSubstring(from: NSRange(location: 0, length: length)).isEqual(to: other) }
     private var whole: NSRange { NSRange(location: 0, length: length) }
     public func attributedSubstring(from r: NSRange) -> NSAttributedString { _attributed(_o).attributedSubstring(from: r) }
     public func attribute(_ name: NSAttributedString.Key, at location: Int, effectiveRange: UnsafeMutablePointer<NSRange>?) -> Any? { attributes(at: location, effectiveRange: effectiveRange)[name] }

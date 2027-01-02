@@ -1,5 +1,6 @@
 @_exported import CoreGraphics
 @_exported import UIKit
+import simd
 
 /// The point of everything in SpriteKit: a place in the scene with children, actions and maybe a physics body.
 @preconcurrency @MainActor open class SKNode: UIResponder, NSCopying, _SKFileLoading {
@@ -272,6 +273,29 @@ extension UITouch {
   override func blank() -> SKNode { let node = SKEffectNode(); node.shouldEnableEffects = shouldEnableEffects; node.blendMode = blendMode; return node }
 }
 
+/// Turns its children in space, around x, then y, then z, and shows them flat, without perspective.
+@preconcurrency @MainActor open class SKTransformNode: SKNode {
+  open var xRotation: CGFloat = 0 { didSet { if xRotation != oldValue { moved = true } } }
+  open var yRotation: CGFloat = 0 { didSet { if yRotation != oldValue { moved = true } } }
+  open func setEulerAngles(_ euler: vector_float3) { (xRotation, yRotation, zRotation) = (CGFloat(euler.x), CGFloat(euler.y), CGFloat(euler.z)) }
+  open func eulerAngles() -> vector_float3 { .init(Float(xRotation), Float(yRotation), Float(zRotation)) }
+  open func rotationMatrix() -> matrix_float3x3 { matrix_float3x3(quaternion()) }
+  open func setRotationMatrix(_ m: matrix_float3x3) {
+    let c = m.columns, y = asin(max(-1, min(1, -c.0.z)))
+    // Looking along y, x and z turn the same way.
+    setEulerAngles(abs(c.0.z) < 0.99999 ? .init(atan2(c.1.z, c.2.z), y, atan2(c.0.y, c.0.x)) : .init(atan2(-c.2.y, c.1.y), y, 0))
+  }
+  open func quaternion() -> simd_quatf {
+    simd_quatf(angle: Float(zRotation), axis: [0, 0, 1]) * simd_quatf(angle: Float(yRotation), axis: [0, 1, 0]) * simd_quatf(angle: Float(xRotation), axis: [1, 0, 0])
+  }
+  open func setQuaternion(_ quaternion: simd_quatf) { setRotationMatrix(matrix_float3x3(quaternion)) }
+  override var transform: CGAffineTransform {
+    let c = rotationMatrix().columns
+    return CGAffineTransform(a: CGFloat(c.0.x) * xScale, b: CGFloat(c.0.y) * xScale, c: CGFloat(c.1.x) * yScale, d: CGFloat(c.1.y) * yScale, tx: position.x, ty: position.y)
+  }
+  override func blank() -> SKNode { let node = SKTransformNode(); (node.xRotation, node.yRotation) = (xRotation, yRotation); return node }
+}
+
 /// Shows its children only where the mask is.
 @preconcurrency @MainActor open class SKCropNode: SKNode {
   open var maskNode: SKNode?
@@ -301,7 +325,7 @@ extension UITouch {
   /// Nobody tells a node that its scene was paused or has gone, so it looks while it can be heard.
   func watch() {
     guard timer == nil else { return }
-    let new = Timer(timeInterval: 0.1, repeats: true) { [weak self] timer in
+    let new = Timer(fire: Date(timeIntervalSinceNow: 0.1), interval: 0.1, repeats: true) { [weak self] timer in
       guard let self, let sound = self.sound, sound.isPlaying else { timer.invalidate(); self?.timer = nil; return }
       if !self.runs { self.held = true; sound.pause(); timer.invalidate(); self.timer = nil }
     }
@@ -310,7 +334,7 @@ extension UITouch {
 }
 
 /// Another scene file inside this one.
-open class SKReferenceNode: SKNode {
+@preconcurrency @MainActor open class SKReferenceNode: SKNode {
   @preconcurrency @MainActor public override init() { super.init() }
   public required init?(coder: NSCoder) { super.init(coder: coder) }
   public init(fileNamed name: String?) { super.init(); load(name) }

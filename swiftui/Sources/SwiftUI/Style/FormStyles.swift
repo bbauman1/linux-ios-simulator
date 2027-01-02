@@ -48,7 +48,7 @@ extension View {
 // MARK: - Ending a search
 
 /// Clears the search field of this screen and ends its search.
-@MainActor public struct DismissSearchAction {
+@MainActor @preconcurrency public struct DismissSearchAction {
     let title: TitleCollapse?
     public func callAsFunction() {
         guard let title, title.isSearching.current else { return }
@@ -88,10 +88,13 @@ extension PresentationSizing where Self == FittedPresentationSizing { public sta
 public struct MenuActionDismissBehavior: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), enabled = Self(name: "enabled"), disabled = Self(name: "disabled") }
 public struct ButtonRepeatBehavior: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), enabled = Self(name: "enabled"), disabled = Self(name: "disabled") }
 public struct PaletteSelectionEffect: Hashable, Sendable {
-    let name: String
-    public static let automatic = Self(name: "automatic"), custom = Self(name: "custom")
-    public static func symbolVariant(_ variant: SymbolVariants) -> Self { Self(name: "symbolVariant") }
+    enum Kind: Hashable, Sendable { case automatic, custom, variant(SymbolVariants) }
+    let kind: Kind
+    public static let automatic = Self(kind: .automatic), custom = Self(kind: .custom)
+    public static func symbolVariant(_ variant: SymbolVariants) -> Self { Self(kind: .variant(variant)) }
 }
+private struct PaletteEffectKey: EnvironmentKey { static var defaultValue: PaletteSelectionEffect { .automatic } }
+extension EnvironmentValues { var paletteEffect: PaletteSelectionEffect { get { self[PaletteEffectKey.self] } set { self[PaletteEffectKey.self] = newValue } } }
 public struct DialogSeverity: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), critical = Self(name: "critical"), standard = Self(name: "standard") }
 extension View {
     nonisolated public func searchPresentationToolbarBehavior(_ behavior: SearchPresentationToolbarBehavior) -> some View { environment(\.searchKeepsBar, behavior == .avoidHidingContent) }
@@ -102,11 +105,8 @@ extension View {
     nonisolated public func labelsVisibility(_ visibility: Visibility) -> some View { transformEnvironment(\.labelsAreHidden) { if visibility != .automatic { $0 = visibility == .hidden } } }
     /// With `true`, return keys inside don't reach the `onSubmit` outside.
     nonisolated public func submitScope(_ isBlocking: Bool = true) -> some View { transformEnvironment(\.submit) { if isBlocking { $0 = nil } } }
-    nonisolated public func paletteSelectionEffect(_ effect: PaletteSelectionEffect) -> some View { self }
+    nonisolated public func paletteSelectionEffect(_ effect: PaletteSelectionEffect) -> some View { environment(\.paletteEffect, effect) }
     nonisolated public func dialogSeverity(_ severity: DialogSeverity) -> some View { self }
-    nonisolated public func findNavigator(isPresented: Binding<Bool>) -> some View { self }
-    nonisolated public func findDisabled(_ isDisabled: Bool = true) -> some View { self }
-    nonisolated public func replaceDisabled(_ isDisabled: Bool = true) -> some View { self }
     nonisolated public func typeSelectEquivalent(_ text: LocalizedStringKey) -> some View { self }
     @_disfavoredOverload nonisolated public func typeSelectEquivalent<S: StringProtocol>(_ text: S) -> some View { self }
     nonisolated public func defaultHoverEffect(_ effect: HoverEffect?) -> some View { self }

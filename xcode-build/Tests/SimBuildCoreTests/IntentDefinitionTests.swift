@@ -11,7 +11,7 @@ import Testing
             "INIntentName": "WaterPlant", "INIntentType": "Custom",
             "INIntentParameters": [
                 parameter("plant", "Object", ["ObjectType": "Plant", "SupportsResolution": true, "SupportsDynamicEnumeration": true, "SupportsSearch": true]),
-                parameter("amount", "Integer", ["EnumType": "Amount", "SupportsResolution": true, "Metadata": ["INIntentParameterMetadataDefaultValue": "alot"]]),
+                parameter("amount", "Integer", ["EnumType": "Amount", "SupportsResolution": true, "Metadata": ["INIntentParameterMetadataDefaultValue": "Alot"]]),
                 parameter("cups", "Decimal", ["SupportsResolution": true, "UnsupportedReasons": [["INIntentParameterUnsupportedReasonCode": "tooMuch"]]]),
                 parameter("rooms", "String", ["SupportsMultipleValues": true, "SupportsResolution": true]),
             ],
@@ -23,7 +23,7 @@ import Testing
         let root: [String: Any] = [
             "INIntents": [water, ["INIntentName": "SendMessage", "INIntentType": "System"]],
             "INTypes": [["INTypeName": "Plant", "INTypeProperties": [["INTypePropertyName": "identifier", "INTypePropertyType": "String", "INTypePropertyDefault": true], ["INTypePropertyName": "height", "INTypePropertyType": "Length"]]]],
-            "INEnums": [["INEnumName": "Amount", "INEnumValues": [["INEnumValueName": "unknown"], ["INEnumValueName": "alot", "INEnumValueIndex": 2]]]],
+            "INEnums": [["INEnumName": "Amount", "INEnumValues": [["INEnumValueName": "unknown"], ["INEnumValueName": "Alot", "INEnumValueIndex": 2]]]],
         ]
         return try IntentDefinition(data: PropertyListSerialization.data(fromPropertyList: root, format: .xml, options: 0), name: "Test")
     }

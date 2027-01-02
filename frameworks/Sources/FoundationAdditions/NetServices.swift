@@ -1,4 +1,3 @@
-#if !SIM_OBJC_RUNTIME // GNUstep has these classes
 import Foundation
 import Glibc
 
@@ -56,7 +55,7 @@ private func problem(_ code: NetService.ErrorCode) -> [String: NSNumber] { [NetS
 private struct Teller: @unchecked Sendable {
   private let loop = RunLoop.current
   func callAsFunction(_ delay: TimeInterval = 0, _ body: @escaping @Sendable () -> Void) {
-    if delay == 0, loop === RunLoop.current { loop.perform(body) } else { loop.add(Timer(timeInterval: delay, repeats: false) { _ in body() }, forMode: .common) }
+    if delay == 0, loop === RunLoop.current { loop.perform(body) } else { loop.add(Timer(fire: Date(timeIntervalSinceNow: delay), interval: delay, repeats: false) { _ in body() }, forMode: .common) }
   }
 }
 
@@ -236,5 +235,8 @@ open class NetServiceBrowser: NSObject, @unchecked Sendable {
   }
 }
 
-extension NSDate { public class var now: Date { Date() } }
-#endif
+extension NSDate {
+    public class var now: Date { Date() }
+    /// Apple's gives the old kind of date again. Linux's own gives a `Date`, which stays the answer where either would do.
+    @_disfavoredOverload public func addingTimeInterval(_ seconds: TimeInterval) -> NSDate { NSDate(timeInterval: seconds, since: self as Date) }
+}

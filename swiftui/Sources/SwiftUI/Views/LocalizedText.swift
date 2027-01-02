@@ -219,9 +219,13 @@ public struct LocalizedStringKey: Equatable, ExpressibleByStringInterpolation, S
         guard locale.identifier != start else { return bundle }
         let key = bundle.bundlePath + "|" + locale.identifier
         if let known = bundles[key] { return known }
-        let name = simulatorLanguages(from: bundle.localizations.filter { $0 != "Base" }, for: [locale.identifier.replacingOccurrences(of: "_", with: "-")]).first
+        // Apps also write the language in capitals, such as Locale(identifier: "RU").
+        var parts = locale.identifier.split(whereSeparator: { "_-".contains($0) }).map(String.init)
+        if let language = parts.first { parts[0] = language.lowercased() }
+        let asked = parts.joined(separator: "-")
+        let name = simulatorLanguages(from: bundle.localizations.filter { $0 != "Base" }, for: [asked]).first
         var found = bundle
-        if let name, name.prefix(2) == locale.identifier.prefix(2), let path = bundle.path(forResource: name, ofType: "lproj"), let language = Bundle(path: path) { found = language }
+        if let name, name.prefix(2) == asked.prefix(2), let path = bundle.path(forResource: name, ofType: "lproj"), let language = Bundle(path: path) { found = language }
         bundles[key] = found
         return found
     }
@@ -240,7 +244,10 @@ extension AttributeScopes {
         public let kern: KerningAttribute
         public let tracking: TrackingAttribute
         public let baselineOffset: BaselineOffsetAttribute
+        public let lineHeight: LineHeightAttribute
         public let foundation: FoundationAttributes
+        /// Kept for whoever asks. Texts take their line height from `View.lineHeight(_:)` alone.
+        public enum LineHeightAttribute: AttributedStringKey { public typealias Value = AttributedString.LineHeight; public static let name = "SwiftUI.LineHeight" }
         public enum FontAttribute: AttributedStringKey { public typealias Value = Font; public static let name = "SwiftUI.Font" }
         public enum ForegroundColorAttribute: AttributedStringKey { public typealias Value = Color; public static let name = "SwiftUI.ForegroundColor" }
         public enum BackgroundColorAttribute: AttributedStringKey { public typealias Value = Color; public static let name = "SwiftUI.BackgroundColor" }

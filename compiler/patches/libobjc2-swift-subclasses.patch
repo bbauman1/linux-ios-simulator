@@ -78,7 +78,7 @@ index fbba14c..2d45094 100644
  		*addr = nil;
  		return nil;
 diff --git a/associate.m b/associate.m
-index 2b987f9..e11169b 100644
+index 2b987f9..27c0314 100644
 --- a/associate.m
 +++ b/associate.m
 @@ -63,16 +63,6 @@ struct reference_list
@@ -241,7 +241,7 @@ index 2b987f9..e11169b 100644
  	newClass->info = objc_class_flag_resolved | objc_class_flag_user_created |
 -		objc_class_flag_hidden_class | objc_class_flag_assoc_class;
 +		objc_class_flag_hidden_class | objc_class_flag_assoc_class |
-+		(superclass->info & SWIFT_CLASS_FLAG);
++		(superclass->info & (SWIFT_CLASS_FLAG | objc_class_flag_fast_arc));
  	newClass->super_class = superclass;
  	newClass->dtable = uninstalled_dtable;
  	newClass->instance_size = superclass->instance_size;

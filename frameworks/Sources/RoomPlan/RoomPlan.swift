@@ -10,7 +10,7 @@ import ARKit
 func _missing<T>(_ what: String = #function) -> T { fatalError("RoomPlan: \(what) is not available on Linux") }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-open class RoomCaptureView: UIView {
+@preconcurrency @MainActor open class RoomCaptureView: UIView {
   open var captureSession: RoomCaptureSession! = nil
   open weak var delegate: (any RoomCaptureViewDelegate)? = nil
   open var isModelEnabled: Bool = false

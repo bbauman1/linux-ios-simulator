@@ -12,23 +12,30 @@
 typedef int kern_return_t;
 typedef unsigned int mach_port_t, vm_map_t, task_t;
 typedef int vm_prot_t;
-typedef uintptr_t vm_address_t, vm_size_t, mach_vm_address_t, mach_vm_size_t;
-enum { VM_PROT_NONE = 0, VM_PROT_READ = 1, VM_PROT_WRITE = 2, VM_PROT_EXECUTE = 4, VM_FLAGS_ANYWHERE = 1 };
+typedef uintptr_t vm_address_t, vm_size_t;
+typedef uint64_t mach_vm_address_t, mach_vm_size_t;  // the same words as in frameworks/modules/darwin: Swift stops when two headers differ
+enum { VM_PROT_NONE = 0, VM_PROT_READ = 1, VM_PROT_WRITE = 2, VM_PROT_EXECUTE = 4 };
 #if !__has_include(<SimDarwin/Darwin.h>)
 typedef struct { uint32_t numer, denom; } mach_timebase_info_data_t, *mach_timebase_info_t;
+enum { VM_FLAGS_FIXED = 0, VM_FLAGS_ANYWHERE = 1 };
 enum { KERN_SUCCESS = 0, KERN_NO_SPACE = 3, KERN_FAILURE = 5 };
 static inline mach_port_t mach_task_self(void) { return 1; }
-#endif
+// Shared memory, because only that can be mapped twice. SimDarwin has the same.
 static inline kern_return_t vm_allocate(vm_map_t t, vm_address_t *at, vm_size_t size, int flags) {
   void *p = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
   if (p == MAP_FAILED) return KERN_NO_SPACE;
-  *at = (vm_address_t)p;
+  *at = (vm_address_t)p;  // shared memory, because only that can be mapped twice
   return KERN_SUCCESS;
 }
-// Shared memory, because only that can be mapped twice.
-enum { ERR_SUCCESS = 0, VM_FLAGS_FIXED = 0 };
+static inline kern_return_t vm_deallocate(vm_map_t t, vm_address_t at, vm_size_t size) { return munmap((void *)at, size) ? KERN_FAILURE : KERN_SUCCESS; }
+#endif
+enum { ERR_SUCCESS = 0 };
 typedef unsigned int vm_inherit_t;
 typedef int boolean_t;
+#ifndef TRUE
+#define TRUE 1
+#define FALSE 0
+#endif
 #define VM_INHERIT_SHARE 0u
 #define VM_INHERIT_COPY 1u
 #define VM_INHERIT_NONE 2u
@@ -47,7 +54,6 @@ static inline kern_return_t vm_remap(vm_map_t t, vm_address_t *at, vm_size_t siz
   if (most) *most = VM_PROT_READ | VM_PROT_WRITE | VM_PROT_EXECUTE;
   return KERN_SUCCESS;
 }
-static inline kern_return_t vm_deallocate(vm_map_t t, vm_address_t at, vm_size_t size) { return munmap((void *)at, size) ? KERN_FAILURE : KERN_SUCCESS; }
 /// `maximum` limits later changes on Apple's systems and changes nothing by itself, as here.
 static inline kern_return_t vm_protect(vm_map_t t, vm_address_t at, vm_size_t size, int maximum, vm_prot_t prot) {
   if (maximum) return KERN_SUCCESS;

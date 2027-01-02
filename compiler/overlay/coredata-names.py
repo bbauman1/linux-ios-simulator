@@ -164,7 +164,6 @@ def source(text):
     text = text.replace("final class Results {", "@objc(_SIMFetchedResults) final class Results: NSObject {").replace("self.path = path }\n  deinit", "self.path = path; super.init() }\n  deinit")
     text = text.replace("  weak var delegate: (any NSFetchedResultsControllerDelegate)?", "  @objc weak var delegate: (any NSFetchedResultsControllerDelegate)?")
     text = re.sub(r"(delegate\?\.controller\w*)\(", r"\1?(", text)
-    text = re.sub(r"\n[^\n]*didChangeContentWith: difference\)", "", text)  # A Swift structure, which an Objective-C protocol can't have
     out = []
     for part in re.split(r"(?=^open class )", text, flags=re.M):
         m = re.match(r"open class (\w+):", part)

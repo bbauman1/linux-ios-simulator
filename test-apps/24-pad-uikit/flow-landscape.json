@@ -34,6 +34,11 @@
     {"args": ["-page", "keys"], "steps": [{"tap": "field"}, {"wait": 1.2}, {"shot": "keys-default"}, {"tapAt": [180, 765]}, {"wait": 0.6}, {"shot": "keys-default-numbers"}, {"tapAt": [50, 696]}, {"wait": 0.6}, {"shot": "keys-default-symbols"}], "keyboard": true},
     {"args": ["-page", "keys", "-keys", "email"], "steps": [{"tap": "field"}, {"wait": 1.2}, {"shot": "keys-email"}, {"tapAt": [180, 765]}, {"wait": 0.6}, {"shot": "keys-email-numbers"}, {"tapAt": [50, 696]}, {"wait": 0.6}, {"shot": "keys-email-symbols"}], "keyboard": true},
     {"args": ["-page", "keys", "-keys", "url"], "steps": [{"tap": "field"}, {"wait": 1.2}, {"shot": "keys-url"}, {"tapAt": [180, 765]}, {"wait": 0.6}, {"shot": "keys-url-numbers"}, {"tapAt": [50, 696]}, {"wait": 0.6}, {"shot": "keys-url-symbols"}], "keyboard": true},
-    { "args": ["-page", "tabs-split"], "steps": [{ "shot": "tabs-split" }, { "tapLabel": "Hide Sidebar" }, { "wait": 1.2 }, { "shot": "tabs-split-toggled" }, { "tapLabel": "Home" }, { "wait": 1.2 }, { "shot": "tabs-split-home" }] }
+    { "args": ["-page", "tabs-split"], "steps": [{ "shot": "tabs-split" }, { "tapLabel": "Hide Sidebar" }, { "wait": 1.2 }, { "shot": "tabs-split-toggled" }, { "tapLabel": "Home" }, { "wait": 1.2 }, { "shot": "tabs-split-home" }] },
+    {"args": ["-page", "tabs-accessory"], "devices": ["ipad27"], "steps": [{"shot": "accessory"}, {"drag": [400, 700, 400, 300]}, {"wait": 1.5}, {"shot": "accessory-scrolled"}]},
+    {"args": ["-page", "tabs-accessory-sidebar"], "devices": ["ipad27"], "steps": [{"shot": "accessory-side-start"}, {"tapLabel": "Hide Sidebar"}, {"wait": 1.5}, {"shot": "accessory-side-other"}]},
+    {"args": ["-page", "split-inspector"], "devices": ["ipad27"], "steps": [{"shot": "inspector-column"}, {"tapLabel": "Toggle Info"}, {"wait": 1.5}, {"shot": "inspector-column-closed"}]},
+    {"args": ["-page", "split-inspector-three"], "devices": ["ipad27"], "steps": [{"shot": "inspector-three"}]},
+    {"args": ["-page", "tools"], "steps": [{"wait": 1.5}, {"shot": "tools"}, {"drag": [200, 300, 500, 450]}, {"wait": 1}, {"shot": "tools-drawn"}]}
   ]
 }

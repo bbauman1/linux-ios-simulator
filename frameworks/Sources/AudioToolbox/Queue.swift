@@ -9,9 +9,9 @@ internal import SimSound
 public typealias AudioQueueRef = OpaquePointer
 public typealias AudioQueueTimelineRef = OpaquePointer
 public typealias AudioQueueBufferRef = UnsafeMutablePointer<AudioQueueBuffer>
-public typealias AudioQueueOutputCallback = (UnsafeMutableRawPointer?, AudioQueueRef, AudioQueueBufferRef) -> Void
-public typealias AudioQueueInputCallback = (UnsafeMutableRawPointer?, AudioQueueRef, AudioQueueBufferRef, UnsafePointer<AudioTimeStamp>, UInt32, UnsafePointer<AudioStreamPacketDescription>?) -> Void
-public typealias AudioQueuePropertyListenerProc = (UnsafeMutableRawPointer?, AudioQueueRef, AudioQueuePropertyID) -> Void
+public typealias AudioQueueOutputCallback = @Sendable (UnsafeMutableRawPointer?, AudioQueueRef, AudioQueueBufferRef) -> Void
+public typealias AudioQueueInputCallback = @Sendable (UnsafeMutableRawPointer?, AudioQueueRef, AudioQueueBufferRef, UnsafePointer<AudioTimeStamp>, UInt32, UnsafePointer<AudioStreamPacketDescription>?) -> Void
+public typealias AudioQueuePropertyListenerProc = @Sendable (UnsafeMutableRawPointer?, AudioQueueRef, AudioQueuePropertyID) -> Void
 public typealias AudioQueueOutputCallbackBlock = (AudioQueueRef, AudioQueueBufferRef) -> Void
 public typealias AudioQueueInputCallbackBlock = (AudioQueueRef, AudioQueueBufferRef, UnsafePointer<AudioTimeStamp>, UInt32, UnsafePointer<AudioStreamPacketDescription>?) -> Void
 public struct AudioQueueBuffer {

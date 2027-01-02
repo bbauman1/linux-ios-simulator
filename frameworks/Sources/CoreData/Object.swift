@@ -37,7 +37,7 @@ struct Snapshot { var version: Int64, values: [String: Any] }
 
 private final class WatchToken: Sendable {}
 extension NSObjectProtocol where Self: NSManagedObject {
-  public func observe<Value>(_ keyPath: KeyPath<Self, Value>, options: NSKeyValueObservingOptions = [], changeHandler: @escaping @Sendable (Self, NSKeyValueObservedChange<Value>) -> Void) -> NSKeyValueObservation {
+  @preconcurrency public func observe<Value>(_ keyPath: KeyPath<Self, Value>, options: NSKeyValueObservingOptions = [], changeHandler: @escaping @Sendable (Self, NSKeyValueObservedChange<Value>) -> Void) -> NSKeyValueObservation {
     var last = self[keyPath: keyPath]
     if options.contains(.initial) { changeHandler(self, NSKeyValueObservedChange(_newValue: options.contains(.new) ? last : nil, oldValue: nil)) }
     let token = WatchToken(), id = ObjectIdentifier(token)

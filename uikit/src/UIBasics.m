@@ -74,7 +74,9 @@ static UIFontDescriptor *Descriptor(NSString *family, CGFloat size, double weigh
 }
 - (UIFontDescriptor *)fontDescriptorWithSymbolicTraits:(UIFontDescriptorSymbolicTraits)t {
   double w = t & UIFontDescriptorTraitBold ? MAX(_weight, 600) : _weight >= 600 ? 400 : _weight;
-  return [self simCopy:Descriptor(_family, _pointSize, w, (t & UIFontDescriptorTraitItalic) != 0)];
+  UIFontDescriptorSymbolicTraits kind = t & UIFontDescriptorClassMask;
+  BOOL serif = kind >= UIFontDescriptorClassOldStyleSerifs && kind <= UIFontDescriptorClassFreeformSerifs && [_family hasPrefix:@"system"];
+  return [self simCopy:Descriptor(serif ? @"system-serif" : _family, _pointSize, w, (t & UIFontDescriptorTraitItalic) != 0)];
 }
 - (UIFontDescriptor *)fontDescriptorWithDesign:(UIFontDescriptorSystemDesign)d {
   if (![_family hasPrefix:@"system"]) return nil;
@@ -133,10 +135,35 @@ static UIFontDescriptor *Descriptor(NSString *family, CGFloat size, double weigh
   return a;
 }
 - (id)objectForKey:(UIFontDescriptorAttributeName)k { return [k isEqual:UIFontDescriptorNameAttribute] ? self.postscriptName : self.fontAttributes[k]; }
-// Feature type 6 is number spacing, and its selector 0 gives all digits the same width.
+// The OpenType features that a descriptor asks for. Apple's numbers for them are from its own list of font features.
+- (NSUInteger)simFeatures:(const char **)tags values:(int32_t *)values max:(NSUInteger)max {
+  // type, selector, tag, value
+  static const struct { int type, selector; const char *tag; int value; } known[] = {
+    {1, 2, "liga", 1}, {1, 3, "liga", 0}, {1, 4, "dlig", 1}, {1, 5, "dlig", 0}, {1, 18, "clig", 1}, {1, 19, "clig", 0}, {1, 20, "hlig", 1}, {1, 21, "hlig", 0},
+    {3, 3, "smcp", 1}, {6, 0, "tnum", 1}, {6, 1, "tnum", 0}, {6, 1, "pnum", 1},
+    {10, 1, "sups", 1}, {10, 2, "subs", 1}, {10, 3, "ordn", 1}, {10, 4, "sinf", 1}, {11, 1, "afrc", 1}, {11, 2, "frac", 1}, {14, 4, "zero", 1}, {14, 5, "zero", 0},
+    {21, 0, "onum", 1}, {21, 1, "lnum", 1}, {33, 0, "case", 1}, {33, 1, "case", 0}, {33, 2, "cpsp", 1}, {33, 3, "cpsp", 0},
+    {36, 0, "calt", 1}, {36, 1, "calt", 0}, {36, 2, "swsh", 1}, {36, 3, "swsh", 0}, {36, 4, "cswh", 1}, {36, 5, "cswh", 0},
+    {37, 1, "smcp", 1}, {37, 2, "pcap", 1}, {38, 1, "c2sc", 1}, {38, 2, "c2pc", 1},
+  };
+  static const char *sets[] = {"ss01", "ss02", "ss03", "ss04", "ss05", "ss06", "ss07", "ss08", "ss09", "ss10", "ss11", "ss12", "ss13", "ss14", "ss15", "ss16", "ss17", "ss18", "ss19", "ss20"};
+  NSUInteger n = 0;
+  for (NSDictionary *f in _more[UIFontDescriptorFeatureSettingsAttribute]) {
+    if (![f isKindOfClass:[NSDictionary class]]) continue;
+    NSString *tag = f[@"CTFeatureOpenTypeTag"];
+    if ([tag isKindOfClass:[NSString class]] && tag.length == 4 && n < max) { tags[n] = tag.UTF8String; values[n++] = [f[@"CTFeatureOpenTypeValue"] ?: @1 intValue]; continue; }
+    if (!f[UIFontFeatureTypeIdentifierKey] || !f[UIFontFeatureSelectorIdentifierKey]) continue;
+    int type = [f[UIFontFeatureTypeIdentifierKey] intValue], selector = [f[UIFontFeatureSelectorIdentifierKey] intValue];
+    if (type == 35 && selector >= 2 && selector < 42 && n < max) { tags[n] = sets[selector / 2 - 1]; values[n++] = selector % 2 == 0; }
+    for (size_t i = 0; i < sizeof known / sizeof *known; i++)
+      if (known[i].type == type && known[i].selector == selector && n < max) { tags[n] = known[i].tag; values[n++] = known[i].value; }
+  }
+  return n;
+}
+// Number spacing with digits of one width, which the system's font also has where the font file doesn't.
 - (BOOL)simEvenDigits {
   for (NSDictionary *f in _more[UIFontDescriptorFeatureSettingsAttribute])
-    if ([f[UIFontFeatureTypeIdentifierKey] intValue] == 6 && [f[UIFontFeatureSelectorIdentifierKey] intValue] == 0) return YES;
+    if ([f[UIFontFeatureTypeIdentifierKey] intValue] == 6 && f[UIFontFeatureSelectorIdentifierKey] && [f[UIFontFeatureSelectorIdentifierKey] intValue] == 0) return YES;
   return NO;
 }
 @end
@@ -174,6 +201,9 @@ const UIFontWidth UIFontWidthCompressed = -0.3, UIFontWidthCondensed = -0.2, UIF
   UIFont *f = [[self alloc] initWithRenderer:named ?: sr_font_create(d->_family.UTF8String, size, d->_weight, d->_italic)];
   if (named) f->_name = d->_name;
   if (d.simEvenDigits) f = [[self alloc] initWithRenderer:sr_font_copy_monospaced_digits(f.srFont)];
+  const char *tags[32]; int32_t values[32];
+  const NSUInteger features = d->_more ? [d simFeatures:tags values:values max:32] : 0;
+  if (features) { NSString *name = f->_name; f = [[self alloc] initWithRenderer:sr_font_copy_with_features(f.srFont, tags, values, (int32_t)features)]; f->_name = name; }
   f->_family = d->_family;
   f->_more = d->_more;
   return f;
@@ -217,7 +247,9 @@ static NSString *FontString(const SrFont *f, size_t (*get)(const SrFont *, char 
   if (![o isKindOfClass:[UIFont class]]) return NO;
   UIFont *f = o;
   return f == self || (f.pointSize == self.pointSize && f.simLineGap == _simLineGap && sr_font_weight(f->_font) == sr_font_weight(_font) &&
-                       [f.fontName isEqualToString:self.fontName]);
+                       [f.fontName isEqualToString:self.fontName] &&
+                       (f->_more[UIFontDescriptorFeatureSettingsAttribute] == _more[UIFontDescriptorFeatureSettingsAttribute] ||
+                        [f->_more[UIFontDescriptorFeatureSettingsAttribute] isEqual:_more[UIFontDescriptorFeatureSettingsAttribute]]));
 }
 - (NSUInteger)hash { return self.fontName.hash ^ (NSUInteger)(self.pointSize * 100); }
 static void AddFamily(void *names, const char *family) { [(__bridge NSMutableArray *)names addObject:@(family)]; }

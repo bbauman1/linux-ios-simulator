@@ -4,12 +4,26 @@ import Foundation
 
 public enum CGPDFBox: Int32, Sendable { case mediaBox, cropBox, bleedBox, trimBox, artBox }
 
-/// Read by PDFium. Its dictionaries and streams are left out.
+/// Read by PDFium. PDFObjects.swift reads its dictionaries and streams.
 public final class CGPDFDocument: @unchecked Sendable {
     /// For PDFKit: the document in Sources/CPDF, nil while it needs a password.
     public private(set) var _handle: OpaquePointer?
     private var locked: Data?
     private let needsPassword: Bool
+    private var files: [PDFFile] = []
+    private let fileLock = NSLock()
+    /// The objects that it is made of, read again after pages came or went. The old ones stay, as an app may have their addresses.
+    var _file: PDFFile? {
+        fileLock.lock(); defer { fileLock.unlock() }
+        guard let _handle else { return nil }
+        if let last = files.last, last.pages.count == numberOfPages { return last }
+        final class Bytes { var all: [UInt8] = [] }
+        let bytes = Bytes()
+        guard sim_pdf_save_plain(_handle, Unmanaged.passUnretained(bytes).toOpaque(), { Unmanaged<Bytes>.fromOpaque($0!).takeUnretainedValue().all += UnsafeRawBufferPointer(start: $1, count: $2) }),
+              let file = PDFFile(bytes.all, _handle) else { return files.last }
+        files.append(file)
+        return file
+    }
 
     public convenience init?(_ url: CFURL) {
         guard let data = try? Data(contentsOf: url as URL) else { return nil }

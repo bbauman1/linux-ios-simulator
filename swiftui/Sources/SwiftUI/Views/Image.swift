@@ -17,6 +17,8 @@ public struct Image: Equatable, Sendable {
     var symbolMode: SymbolRenderingMode?
     var variableValue: Double?
     nonisolated public init(systemName: String) { source = .system(systemName) }
+    /// One of the names that Apple keeps for its own apps. Some apps use them all the same.
+    nonisolated public init(_internalSystemName: String) { source = .system(_internalSystemName) }
     /// Turns on only a part of the symbol, such as the bars of `wifi`.
     nonisolated public init(systemName: String, variableValue: Double?) { source = .system(systemName); self.variableValue = variableValue }
     nonisolated init(pixels: PixelImage?, scale: CGFloat, label: Text?) { source = .pixels(pixels, scale: scale, label: label) }
@@ -95,6 +97,12 @@ extension Image: View, PrimitiveView {
     fileprivate var isTemplate: Bool {
         if case .named(let name) = source, renderingMode == nil { CustomSymbol.isTemplateImage(name) } else { renderingMode == .template }
     }
+    /// Tabs draw every image in their own color that doesn't ask to keep its colors.
+    fileprivate func isTemplate(in env: EnvironmentValues) -> Bool {
+        guard env.isTabLabel, renderingMode == nil else { return isTemplate }
+        if case .named(let name) = source { return !CustomSymbol.isOriginalImage(name) }
+        return true
+    }
     fileprivate var found: Source { if case .named(let name) = source, CustomSymbol.isOwn(name) { .system(CustomSymbol.prefix + name) } else { source } }
     private var isTinted: Bool { if case .system = found { renderingMode != .original } else { isTemplate } }
     func makeNode(_ context: NodeContext) -> Node {
@@ -128,15 +136,15 @@ extension Image: View, PrimitiveView {
                 content = .image(.system(request), ImageDrawing(label: image.label?.resolve(in: env).string, spokenName: SpokenSymbols.label(name, ios: env.usesGlass ? 27 : 18), tint: ForegroundStyle().paint(in: env), outline: outline, fillsFrame: image.isResizable, layers: env.symbolLayers(image.symbolMode, usesFilled ? filled : name), hasWhiteSign: env.isMulticolor(image.symbolMode), effects: env.symbolEffectsRemoved ? [] : env.symbolPlays, swap: env.contentTransition.swap))
             case .pixels(let pixels, let scale, let label):
                 natural = pixels.map { CGSize(width: CGFloat($0.width) / scale, height: CGFloat($0.height) / scale) } ?? .zero
-                content = pixels.map { .image(.pixels($0, label: label?.resolve(in: env).string), ImageDrawing(tint: image.isTemplate ? ForegroundStyle().paint(in: env) : nil,
+                content = pixels.map { .image(.pixels($0, label: label?.resolve(in: env).string), ImageDrawing(tint: image.isTemplate(in: env) ? ForegroundStyle().paint(in: env) : nil,
                                                                         capInsets: image.capInsets.map { [$0.top, $0.leading, $0.bottom, $0.trailing] }, isTiled: image.isTiled)) } ?? .group
             case .named(let name):
                 natural = node.host.imageSize(name) ?? .zero
-                content = .image(.named(name), ImageDrawing(label: image.label?.resolve(in: env).string, tint: image.isTemplate ? ForegroundStyle().paint(in: env) : nil,
+                content = .image(.named(name), ImageDrawing(label: image.label?.resolve(in: env).string, tint: image.isTemplate(in: env) ? ForegroundStyle().paint(in: env) : nil,
                                                               capInsets: image.capInsets.map { [$0.top, $0.leading, $0.bottom, $0.trailing] }, isTiled: image.isTiled))
             }
             let item = ContentItem(id: node.host.itemID(node.id, 0), size: { image.isResizable ? $0.replacingUnspecifiedDimensions(by: natural) : CGSize(width: natural.width, height: natural.height - 2 * reach) },
-                                   content: { [placeholder = env.placeholder] bounds in placeholder.map { .shape(Path(roundedRect: bounds, cornerRadius: 3), $0, ShapeDrawing()) } ?? content }, baseline: baseline, reach: reach)
+                                   content: { [placeholder = env.placeholder] bounds in placeholder.map { .shape(Path(edge == nil ? bounds : bounds.insetBy(dx: bounds.width * 0.075, dy: bounds.height * 0.065)), $0, ShapeDrawing()) } ?? content }, baseline: baseline, reach: reach)
             if env.placeholder != nil { item.opacity = placeholderOpacity }
             item.traits.isImage = true
             (item.traits.top, item.traits.bottom) = (edge, edge)
@@ -144,6 +152,12 @@ extension Image: View, PrimitiveView {
         }
     }
 }
+
+/// A label's icon stays beside the first line of its title. In a list it is in the middle of all lines.
+private enum MiddleOfFirstLine: AlignmentID {
+    static func defaultValue(in d: ViewDimensions) -> CGFloat { (d.height - (d[.lastTextBaseline] - d[.firstTextBaseline])) / 2 }
+}
+extension VerticalAlignment { fileprivate static let middleOfFirstLine = VerticalAlignment(MiddleOfFirstLine.self) }
 
 public struct Label<Title: View, Icon: View>: View {
     let title: Title, icon: Icon
@@ -181,7 +195,7 @@ public struct Label<Title: View, Icon: View>: View {
             title.background(alignment: .leading) { icon.accessibilityHidden(true).frame(width: 40).offset(x: isWide ? -42 : -44) }.trait { $0.menu.hasIcon = true }
         case .both where isInMenu: HStack { title; Spacer(minLength: 0); icon.padding(.vertical, -6).accessibilityHidden(true) }
         case .both:
-            HStack(spacing: iconSpacing ?? (!isInList ? 8 : column == .sidebar && !usesGlass ? 10.5 : 16)) {
+            HStack(alignment: isInList ? .center : .middleOfFirstLine, spacing: iconSpacing ?? (!isInList ? 8 : column == .sidebar && !usesGlass ? 10.5 : 16)) {
                 Group { if isInList, usesGlass {
                     ListIconLayout { icon.imageScale(.large).foregroundStyle(own ?? itemTint ?? AnyShapeStyle(TintShapeStyle())) }
                 } else if isInList { icon.imageScale(.large).foregroundStyle(own ?? itemTint ?? AnyShapeStyle(TintShapeStyle())).frame(width: 28, height: 20) } else { icon } }.accessibilityHidden(true).frame(width: iconWidth)
@@ -192,12 +206,14 @@ public struct Label<Title: View, Icon: View>: View {
 }
 /// Icons in the lists of iOS 27.2 are centered in 24 points, and reach a little into the margins of a row instead of making it taller.
 private struct ListIconLayout: Layout {
+    /// Resizable pictures fit into the icon's column. Symbols keep their own size.
+    private let room = ProposedViewSize(width: 24, height: 22)
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let height = subviews.map { $0.sizeThatFits(.unspecified).height }.max() ?? 0
+        let height = subviews.map { $0.sizeThatFits(room).height }.max() ?? 0
         return CGSize(width: 24, height: max(height - 8, min(height, 20)))
     }
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        for view in subviews { view.place(at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center, proposal: .unspecified) }
+        for view in subviews { view.place(at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center, proposal: room) }
     }
 }
 extension Label where Title == Text, Icon == Image {

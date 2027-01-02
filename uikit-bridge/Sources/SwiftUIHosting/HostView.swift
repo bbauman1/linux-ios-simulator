@@ -81,7 +81,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in MainActor.assumeIsolated { self?.enter(phase) } }
         }
         for name in [UIAccessibility.reduceMotionStatusDidChangeNotification, UIAccessibility.reduceTransparencyStatusDidChangeNotification, UIAccessibility.darkerSystemColorsStatusDidChangeNotification,
-                     UIAccessibility.shouldDifferentiateWithoutColorDidChangeNotification, UIAccessibility.buttonShapesEnabledStatusDidChangeNotification,
+                     UIAccessibility.differentiateWithoutColorDidChangeNotification, UIAccessibility.buttonShapesEnabledStatusDidChangeNotification,
                      UIAccessibility.voiceOverStatusDidChangeNotification, UIAccessibility.boldTextStatusDidChangeNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in MainActor.assumeIsolated { self?.readTraits() } }
         }
@@ -110,11 +110,13 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
                             symbolMetrics: { Symbols.metrics($0, scale: UIScreen.main.scale) }, hasSymbol: Symbols.exists, rootView: wrapped(root))
         host.outerUndoManager = { [weak self] in self?.undoManager }
         host.playsAnimatedValues = true
+        host.isPartOfPage = isPartOfPage
+        host.onPresent = { [weak self] in self?.present($0) }
         host.isInWindow = window != nil  // onAppear and tasks wait for it
         host.showsKeyboard = getenv("SIM_KEYBOARD").map { String(cString: $0) } == "1"  // SwiftUI draws its own. The flow player sets it late.
         return host
     }
-    private func wrapped(_ root: AnyView) -> some View { ProbeLayout(probe: probe) { root } }
+    private func wrapped(_ root: AnyView) -> some View { ProbeLayout(probe: probe) { root._reportsNavigation(to: navigation) } }
     func setRoot(_ root: AnyView) {
         self.root = root
         fitted = nil
@@ -122,6 +124,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         needsRender = true
         setNeedsLayout()
     }
+    func _renderNow() { setNeedsLayout(); layoutIfNeeded() }
 
     // MARK: SwiftUI around UIKit around SwiftUI
 
@@ -168,10 +171,52 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         }
         return nil
     }
+    /// The bar and the links of these views, when they are on a page of UIKit's navigation controller
+    let navigation = OuterNavigation()
+    /// Whether UIKit's navigation controller is the next around these views, before any SwiftUI view
+    private var isOnPage: Bool {
+        var responder = next
+        while let r = responder, !(r is HostView) {
+            if r is UINavigationController { return true }
+            responder = r.next
+        }
+        return false
+    }
     private func leave() {
         guard let (page, isPushed) = pageToLeave else { return }
         if !isPushed { page.presentingViewController?.dismiss(animated: true) }
         else if let bar = page.navigationController, let i = bar.viewControllers.firstIndex(of: page) { bar.popToViewController(bar.viewControllers[i - 1], animated: true) }
+    }
+
+    // MARK: Sheets, covers and alerts of a part of a page
+
+    private var controller: UIViewController? {
+        var responder = next
+        while let r = responder, !(r is UIViewController) { responder = r.next }
+        return responder as? UIViewController
+    }
+    /// Whether UIKit has more on the page than these views, such as a table around them or the bar above
+    private var isPartOfPage: Bool { window != nil && controller.map { $0.parent != nil || $0.viewIfLoaded !== self } ?? true }
+    private var opened: OpenedPage?
+    /// For the views that show only what another host's views opened
+    var isOverOtherPage = false
+    private func present(_ items: OutsidePresentations) {
+        guard opened != nil || !items.isEmpty else { return }
+        // Not while the views are being made
+        DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { self?.show(items) } }
+    }
+    private func show(_ items: OutsidePresentations) {
+        if let opened, !opened.isGone { return opened.show(items) }
+        guard !items.isEmpty, var page = controller ?? window?.rootViewController else { return }
+        while let above = page.presentedViewController, !above.isBeingDismissed { page = above }
+        let new = OpenedPage(rootView: OutsidePresentations.view(of: nil))
+        new.content.isOverOtherPage = true
+        new.modalPresentationStyle = .overFullScreen
+        new.overrideUserInterfaceStyle = isDark ? .dark : .light
+        opened = new
+        page.present(new, animated: false)
+        new.view.layoutIfNeeded()  // empty first, so that what opens moves in
+        new.show(items)
     }
 
     // MARK: What the platform provides
@@ -184,6 +229,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     private func fill(_ values: inout EnvironmentValues) {
         values.scenePhase = switch UIApplication.shared.applicationState { case .active: .active; case .background: .background; default: .inactive }
         values.colorScheme = isDark ? .dark : .light
+        values.isOverOtherPage = isOverOtherPage
         // UIKit's sheets, whose backgrounds are lighter in dark mode and whose navigation bars are lower
         if surrounding == nil, environmentAround() == nil {
             values.isInSheet = traitCollection.userInterfaceLevel == .elevated
@@ -199,6 +245,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
             let own = traitCollection.preferredContentSizeCategory
             let category = (own == .unspecified ? UIApplication.shared.preferredContentSizeCategory : own).rawValue.dropFirst("UICTContentSizeCategory".count)
             if let i = names.firstIndex(of: String(category)) { values.dynamicTypeSize = DynamicTypeSize.allCases[i] }
+            values._openLinks(in: isOnPage ? navigation : nil)
             values._useDismiss(isPresented: pageToLeave != nil) { [weak self] in self?.leave() }
         }
         // SwiftUI and UIKit imitate the same version of iOS.
@@ -231,13 +278,14 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         if dark != isDark { isDark = dark; needsRender = true }
         if isMade { host.updateEnvironment(fill) }
     }
-    override func didMoveToWindow() { super.didMoveToWindow(); if isMade { host.isInWindow = window != nil }; if window != nil { readTraits(); setNeedsLayout() } }
+    override func didMoveToWindow() { super.didMoveToWindow(); if isMade { host.isPartOfPage = isPartOfPage; host.isInWindow = window != nil }; if window != nil { readTraits(); setNeedsLayout() } }
     override func safeAreaInsetsDidChange() { super.safeAreaInsetsDidChange(); setNeedsLayout() }
     var safeAreaRegions: SafeAreaRegions = .all { didSet { needsRender = true; setNeedsLayout() } }
     override func layoutSubviews() {
         super.layoutSubviews()
         guard isMade || window != nil else { return }
         let i = safeAreaInsets
+        host.isPartOfPage = isPartOfPage
         host.size = bounds.size
         host.safeAreaInsets = safeAreaRegions.contains(.container) ? EdgeInsets(top: i.top, leading: i.left, bottom: i.bottom, trailing: i.right) : EdgeInsets()
         host.outsideKeyboardHeight = !safeAreaRegions.contains(.keyboard) ? 0 : keyboardTop.map { max(convert(bounds, to: nil).maxY - $0, 0) } ?? 0
@@ -252,6 +300,8 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     private var barChanges = 0
     /// When the animations of the last change end that isn't one of a loop, and whether a loop has changed something since
     private var end = 0.0, loops = false
+    /// The size that the last frame passed on. Asking for the size works out changes too, so comparing before and after a frame isn't enough.
+    private var toldSize: CGSize?
     var _isBusy: Bool { isMade && window != nil && (host.isAdvancing || host.needsUpdate && !loops || now() < end) }
 
     func _frame(at time: Double) {
@@ -263,14 +313,14 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         guard needsRender || host.needsUpdate || animator.isAnimating else { return }
         if needsRender || host.needsUpdate {
             needsRender = false
-            let before = intrinsicContentSize, tree = host.render(at: time)
+            let tree = host.render(at: time)
             fitted = (bounds.width, probe.fitted.height)
             animator.update(tree, animation: host.animation, at: time)
             if host.isOnlyLooping { loops = true } else { (loops, end) = (false, animator.end) }
             elementsAreOld = true
             if statusBar != host.statusBar { statusBar = host.statusBar; onStatusBar?() }
             if barChanges != host.barChanges { barChanges = host.barChanges; onBar?(host.hostedBar) }
-            if sizesContent, before != intrinsicContentSize { invalidateIntrinsicContentSize(); superview?.setNeedsLayout() }
+            if sizesContent, toldSize != intrinsicContentSize { toldSize = intrinsicContentSize; invalidateIntrinsicContentSize(); superview?.setNeedsLayout() }
             onIdealSize?(probe.ideal)
         }
         let tree = animator.frame(at: time)
@@ -357,12 +407,12 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         if isEditing, isNew { reloadInputViews() }
     }
     private var keyboard: WantedKeyboard?
-    var _keyboardWanted: (type: UIKeyboardType, returnKey: UIReturnKeyType, isSecure: Bool, capitalization: UITextAutocapitalizationType, suggests: Bool, isDark: Bool) {
-        guard let k = keyboard ?? host.wantedKeyboard else { return (.default, .default, false, .sentences, true, false) }
+    var _keyboardWanted: (type: UIKeyboardType, returnKey: UIReturnKeyType, isSecure: Bool, capitalization: UITextAutocapitalizationType, suggests: Bool, isDark: Bool, needsText: Bool) {
+        guard let k = keyboard ?? host.wantedKeyboard else { return (.default, .default, false, .sentences, true, isDark, false) }
         let type: UIKeyboardType = switch k.kind { case .text: .default; case .email: .emailAddress; case .url: .URL; case .number: .numberPad; case .decimal: .decimalPad; case .phone: .phonePad; case .punctuation: .numbersAndPunctuation; case .twitter: .twitter; case .web: .webSearch }
         let keys: [String: UIReturnKeyType] = ["done": .done, "go": .go, "send": .send, "join": .join, "route": .route, "search": .search, "next": .next, "continue": .continue]
         let capitals: UITextAutocapitalizationType = k.capitalization == .never || k.isUnderMenu ? .none : k.capitalization == .words ? .words : k.capitalization == .characters ? .allCharacters : .sentences
-        return (type, keys[k.returnKey.lowercased()] ?? .default, k.isSecure, capitals, !k.isUnderMenu, k.isDark)
+        return (type, keys[k.returnKey.lowercased()] ?? .default, k.isSecure, capitals, !k.isUnderMenu, k.isDark, k.needsText)
     }
     private var keyboardTop: CGFloat?
     func keyboardMoves(_ note: Notification) {
@@ -376,7 +426,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     }
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { lift(touches) { host.fingerCancelled($0.id, time: now()) } }
     override var canBecomeFirstResponder: Bool { true }
-    var hasText: Bool { true }
+    var hasText: Bool { keyboard?.needsText != true || host.focusedFieldHasText }
     var _textBeforeCaret: String { host.textBeforeCaret }
     var _wantsKeyboard: Bool { host.isEditingText }
     func insertText(_ text: String) { _ = host.type(text) }
@@ -487,3 +537,34 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         }
     }
 }()
+
+/// Lies over the whole window while something is open that came from a part of the page below.
+private final class OpenedPage: UIHostingController<AnyView> {
+    private var items: OutsidePresentations?
+    private(set) var isGone = false
+    private var isClosing: Bool { items?.isEmpty ?? true }
+    override func loadView() { super.loadView(); view.backgroundColor = .clear }
+    func show(_ new: OutsidePresentations) {
+        items = new
+        rootView = OutsidePresentations.view(of: new)
+        if isClosing { leaveWhenStill() }
+    }
+    /// Goes once the sheet has moved out, unless something else opens until then.
+    private func leaveWhenStill() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.isClosing, !self.isGone else { return }
+                if self.content._isBusy { return self.leaveWhenStill() }
+                self.isGone = true
+                self.presentingViewController?.dismiss(animated: false)
+            }
+        }
+    }
+    /// UIKit code of the app can take it away too.
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        guard !isGone, presentingViewController == nil || isBeingDismissed else { return }
+        isGone = true
+        items?.dismiss()
+    }
+}

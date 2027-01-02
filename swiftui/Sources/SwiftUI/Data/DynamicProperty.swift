@@ -37,21 +37,16 @@ final class PropertyStore {
 
     private func install(type: Any.Type, at base: UnsafeMutableRawPointer, node: EvaluatingNode, env: EnvironmentValues, searchAll: Bool) {
         for field in FieldAccess.fields(of: type) {
-            if let property = field.type as? any DynamicProperty.Type {
+            if let property = field.dynamic {
                 let slot = slot(at: field.offset)
-                func open<P: DynamicProperty>(_: P.Type) {
-                    let pointer = (base + field.offset).assumingMemoryBound(to: P.self)
-                    if var stored = pointer.pointee as? any StoredProperty {
-                        stored.install(slot, node: node, env: env)
-                        pointer.pointee = stored as! P
-                    } else {
-                        nestedStore(slot).install(type: P.self, at: base + field.offset, node: node, env: env,
-                                                  searchAll: P.self is any DynamicPropertyBox.Type)
-                        pointer.pointee.update()
-                    }
+                let place = base + field.offset
+                func install<S: StoredProperty>(_: S.Type) { place.assumingMemoryBound(to: S.self).pointee.install(slot, node: node, env: env) }
+                func update<P: DynamicProperty>(_: P.Type) { place.assumingMemoryBound(to: P.self).pointee.update() }
+                if let stored = field.stored { install(stored) } else {
+                    nestedStore(slot).install(type: property, at: place, node: node, env: env, searchAll: field.isBox)
+                    update(property)
                 }
-                open(property)
-            } else if searchAll || field.type is any Gesture.Type, FieldAccess.isStruct(field.type) {
+            } else if searchAll || field.isGesture, FieldAccess.isStruct(field.type) {
                 nestedStore(slot(at: field.offset))
                     .install(type: field.type, at: base + field.offset, node: node, env: env, searchAll: false)
             }

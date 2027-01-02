@@ -5,6 +5,7 @@ usage: scripts/merge.sh "<title>" <file with the description>    waits until the
        scripts/merge.sh --queue                                  shows what is waiting and what is being tested
        scripts/merge.sh --work                                   tests for others until nothing waits
        scripts/merge.sh --first <branch or number>               moves a branch to the front
+       scripts/merge.sh --remove <branch or number>              takes your own branch out of the queue
 
 Several people merge at the same time, and a test takes minutes. So branches wait in a queue, and every
 machine that waits also tests, in a checkout of its own (.sim/merge), so you can go on working in yours:
@@ -21,7 +22,7 @@ import contextlib, fcntl, json, os, pathlib, re, shutil, signal, subprocess, sys
 ROOT = pathlib.Path(os.environ.get("MERGE_ROOT") or pathlib.Path(__file__).resolve().parent.parent)
 TREE = ROOT / ".sim/merge"
 QUEUE = "merge-queue"
-QUICK_APPS = ("swift-2048", "clean-architecture", "ai-chat", "swiftui-kit")  # of outside-apps.txt
+QUICK_APPS = ("swift-2048", "clean-architecture", "ai-chat", "swiftui-kit", "packages")  # of outside-apps.txt
 # Only built in a branch's own check, because they take 30 to 100 seconds each. The many packages of Ice Cubes have types with the names of
 # Apple's. In the other two, classes of Foundation and Combine fulfil protocols of a package.
 LARGE_APPS = ("icecubes", "GRDB.swift", "kingfisher")
@@ -197,7 +198,8 @@ running = set()
 def run(*command, fine=(0,), log=".sim/merge.log"):
     """Runs a step of the test. Returns the end of its output if it fails."""
     # Made for a test and thrown away, so the modules need no optimizing, which takes most of the time.
-    environment = {**os.environ, "SIM_QUICK_BUILD": "1"}
+    # Settings such as SIMFRAMEWORKS_DIR, left over in the shell, would lead the test to libraries of another build.
+    environment = {**{k: v for k, v in os.environ.items() if not k.startswith("SIM")}, "SIM_QUICK_BUILD": "1"}
     with open(ROOT / log, "a+") as log:
         start = log.seek(0, os.SEEK_END)
         step = subprocess.Popen(command, cwd=TREE, stdout=log, stderr=subprocess.STDOUT, env=environment, start_new_session=True)
@@ -235,10 +237,21 @@ def check_room(gigabytes, output=""):
     if free < gigabytes or "No space left on device" in output:
         raise Full(f"this machine's disk is full ({free:.1f} GB free, a test needs up to 9). The branch stays in the queue. Free some space and run this again")
 
+def match_swift():
+    """Takes away the test checkout's Swift if the version to test needs another one. A test of a branch with a newer Swift leaves that behind."""
+    wanted = re.search(r"Swift (\d+(?:\.\d+)+) toolchain", (TREE / "scripts/fetch-swift.py").read_text())
+    compiler = TREE / ".sim/swift/usr/bin/swiftc"
+    if not wanted or not compiler.exists(): return
+    found = subprocess.run([compiler, "--version"], capture_output=True, text=True)
+    if f"Swift version {wanted[1]} " in found.stdout + found.stderr: return
+    shutil.rmtree(TREE / ".sim/swift", ignore_errors=True)
+    (TREE / ".sim/stamps/swift").unlink(missing_ok=True)
+
 def test(changed_parts, alone=False):
     # A first build here makes about 6 GB, later ones replace it.
     check_room(3 if (TREE / ".sim/stamps").exists() else 9)
     git("clean", "-fdq", cwd=TREE)
+    match_swift()
     error = run("./tapsim", "setup")
     if error: return error
     # Steps that don't need the others' results can go here, beside the apps: another command in this folder with a log of its own.
@@ -323,6 +336,11 @@ def hurry(queue, wanted):
     for entry in queue["waiting"]: entry["hurry"] = wanted in (entry["branch"], str(number(entry)))
     queue["waiting"].sort(key=lambda e: not e["hurry"])
 
+def remove(queue, wanted):
+    left = [e for e in queue["waiting"] if wanted not in (e["branch"], str(number(e)))]
+    if len(left) == len(queue["waiting"]): raise Refused(f"{wanted} isn't in the queue")
+    queue["waiting"] = left
+
 def next_train(queue, waiting, runs, unchecked):
     trains = [left for run in runs if run["kind"] == "train" and (left := still(queue, run)) and not pointless(queue, run)]
     bad = failures(queue)
@@ -333,19 +351,23 @@ def next_train(queue, waiting, runs, unchecked):
     first = next((pr for pr, e in waiting.items() if e.get("ok") == e["sha"] and pr not in behind), None)
     if first and (first in clashing or waiting[first].get("hurry")) and not bad and not any(first in train for train in trains): return [first]
     if len(trains) >= TRAINS: return None
+    def lengthen(line, left_out):
+        ready = [pr for pr, e in waiting.items() if e.get("ok") == e["sha"] and pr not in line and pr not in clashing and pr not in left_out]
+        # With few machines, checking all of them first would take longer than testing them together.
+        unproven = not line + ready and len(unchecked) > 3 * (len(runs) + 1) and not left_out
+        line = (unchecked if unproven else line + ready)[:LONGEST]
+        return line, [len(line)] if unproven else [len(line), len(line) // 2, len(line) // 4]
+    options = []
     if bad:
         # Halves, quarters and so on, until it is clear which one is at fault.
-        line, steps = bad[0], (2, 4, 4 / 3)
-        sizes = [max(1, int(len(line) / step)) for step in steps]
-    else:
-        line = max(trains, key=len, default=[])
-        ready = [pr for pr, e in waiting.items() if e.get("ok") == e["sha"] and pr not in line and pr not in clashing]
-        # With few machines, checking all of them first would take longer than testing them together.
-        unproven = not line + ready and len(unchecked) > 3 * (len(runs) + 1)
-        line = (unchecked if unproven else line + ready)[:LONGEST]
-        sizes = [len(line)] if unproven else [len(line), len(line) // 2, len(line) // 4]
-    for size in sizes:
-        if size and line[:size] not in trains: return line[:size]
+        options.append((bad[0], [max(1, int(len(bad[0]) / step)) for step in (2, 4, 4 / 3)]))
+        # Machines that aren't needed for that test the others, in case the suspect is refused. If it lands first, they are tested again.
+        suspects = {pr for line in bad for pr in line}
+        options.append(lengthen(max((t for t in trains if not suspects & set(t)), key=len, default=[]), suspects))
+    else: options.append(lengthen(max(trains, key=len, default=[]), set()))
+    for line, sizes in options:
+        for size in sizes:
+            if size and line[:size] not in trains: return line[:size]
 
 
 # Testing and merging
@@ -641,8 +663,9 @@ def main():
         if not queue["waiting"]: print("Nothing is waiting")
         return
     if sys.argv[1:] == ["--work"]: return wait_for()
-    if len(sys.argv) == 3 and sys.argv[1] in ("--wait", "--first"):
+    if len(sys.argv) == 3 and sys.argv[1] in ("--wait", "--first", "--remove"):
         if sys.argv[1] == "--first": return change(lambda queue: hurry(queue, sys.argv[2].lstrip("#"))) and None
+        if sys.argv[1] == "--remove": return change(lambda queue: remove(queue, sys.argv[2].lstrip("#"))) and None
         return done(wait_for(int(sys.argv[2])))
     if len(sys.argv) != 3 or sys.argv[1].startswith("-"): sys.exit(__doc__)
     title, body = sys.argv[1], pathlib.Path(sys.argv[2]).read_text().strip()

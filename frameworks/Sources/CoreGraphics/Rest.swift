@@ -47,7 +47,6 @@ extension CGBitmapInfo {
 }
 extension CGPath {
   public func componentsSeparated(using: CGPathFillRule) -> [CGPath] { _idle(); return [] }
-  public func intersects(_ a: CGPath, using: CGPathFillRule) -> Bool { _idle(); return false }
 }
 extension CGColor {
   public static var conversionTRCSize: CFString { "conversionTRCSize" as NSString }
@@ -64,55 +63,6 @@ public enum CGFontPostScriptFormat: Int32, Sendable {
   case type1 = 1
   case type3 = 3
   case type42 = 42
-}
-public struct CGPDFArrayRef: RawRepresentable, Hashable, @unchecked Sendable {
-  public let rawValue: OpaquePointer
-  public init(rawValue: OpaquePointer) { self.rawValue = rawValue }
-  public init(_ rawValue: OpaquePointer) { self.rawValue = rawValue }
-}
-public struct CGPDFObjectRef: RawRepresentable, Hashable, @unchecked Sendable {
-  public let rawValue: OpaquePointer
-  public init(rawValue: OpaquePointer) { self.rawValue = rawValue }
-  public init(_ rawValue: OpaquePointer) { self.rawValue = rawValue }
-}
-public enum CGPDFObjectType: Int32, Sendable {
-  case null = 1
-  case boolean = 2
-  case integer = 3
-  case real = 4
-  case name = 5
-  case string = 6
-  case array = 7
-  case dictionary = 8
-  case stream = 9
-}
-public struct CGPDFStreamRef: RawRepresentable, Hashable, @unchecked Sendable {
-  public let rawValue: OpaquePointer
-  public init(rawValue: OpaquePointer) { self.rawValue = rawValue }
-  public init(_ rawValue: OpaquePointer) { self.rawValue = rawValue }
-}
-public enum CGPDFDataFormat: Int32, Sendable {
-  case raw
-  case jpegEncoded
-  case JPEG2000
-}
-public struct CGPDFStringRef: RawRepresentable, Hashable, @unchecked Sendable {
-  public let rawValue: OpaquePointer
-  public init(rawValue: OpaquePointer) { self.rawValue = rawValue }
-  public init(_ rawValue: OpaquePointer) { self.rawValue = rawValue }
-}
-public struct CGPDFDictionaryRef: RawRepresentable, Hashable, @unchecked Sendable {
-  public let rawValue: OpaquePointer
-  public init(rawValue: OpaquePointer) { self.rawValue = rawValue }
-  public init(_ rawValue: OpaquePointer) { self.rawValue = rawValue }
-}
-public struct CGDataProviderSequentialCallbacks: @unchecked Sendable {
-  public var version: UInt32 = 0
-  public init() {  }
-}
-public struct CGDataProviderDirectCallbacks: @unchecked Sendable {
-  public var version: UInt32 = 0
-  public init() {  }
 }
 public struct CGDeviceColor: @unchecked Sendable {
   public var blue: Float = 0
@@ -359,29 +309,6 @@ nonisolated(unsafe) public let kCGPDFXDestinationOutputProfile: CFString = "kCGP
 // let kCGFontIndexMax: CGFontIndex
 // let kCGFontIndexInvalid: CGFontIndex
 // let kCGGlyphMax: CGFontIndex
-public func CGPDFArrayGetArray(_ a: CGPDFArrayRef, _ b: Int, _ c: UnsafeMutablePointer<CGPDFArrayRef?>?) -> Bool { _idle(); return false }
-public func CGPDFArrayGetCount(_ a: CGPDFArrayRef) -> Int { _idle(); return 0 }
-public func CGPDFArrayGetDictionary(_ a: CGPDFArrayRef, _ b: Int, _ c: UnsafeMutablePointer<CGPDFDictionaryRef?>?) -> Bool { _idle(); return false }
-public func CGPDFArrayGetName(_ a: CGPDFArrayRef, _ b: Int, _ c: UnsafeMutablePointer<UnsafePointer<CChar>?>?) -> Bool { _idle(); return false }
-public func CGPDFArrayGetNull(_ a: CGPDFArrayRef, _ b: Int) -> Bool { _idle(); return false }
-public func CGPDFArrayGetObject(_ a: CGPDFArrayRef, _ b: Int, _ c: UnsafeMutablePointer<CGPDFObjectRef?>?) -> Bool { _idle(); return false }
-public func CGPDFArrayGetStream(_ a: CGPDFArrayRef, _ b: Int, _ c: UnsafeMutablePointer<CGPDFStreamRef?>?) -> Bool { _idle(); return false }
-public func CGPDFArrayGetString(_ a: CGPDFArrayRef, _ b: Int, _ c: UnsafeMutablePointer<CGPDFStringRef?>?) -> Bool { _idle(); return false }
-public func CGPDFObjectGetType(_ a: CGPDFObjectRef) -> CGPDFObjectType { _idle(); return .null }
-public func CGPDFObjectGetValue(_ a: CGPDFObjectRef, _ b: CGPDFObjectType, _ c: UnsafeMutableRawPointer?) -> Bool { _idle(); return false }
-public func CGPDFStreamCopyData(_ a: CGPDFStreamRef, _ b: UnsafeMutablePointer<CGPDFDataFormat>) -> CFData? { _idle(); return nil }
-public func CGPDFStreamGetDictionary(_ a: CGPDFStreamRef) -> CGPDFDictionaryRef? { _idle(); return nil }
-public func CGPDFStringCopyTextString(_ a: CGPDFStringRef) -> CFString? { _idle(); return nil }
-public func CGPDFStringCopyDate(_ a: CGPDFStringRef) -> CFDate? { _idle(); return nil }
-public func CGPDFStringGetBytePtr(_ a: CGPDFStringRef) -> UnsafePointer<UInt8>? { _idle(); return nil }
-public func CGPDFStringGetLength(_ a: CGPDFStringRef) -> Int { _idle(); return 0 }
-public func CGPDFDictionaryGetArray(_ a: CGPDFDictionaryRef, _ b: UnsafePointer<CChar>, _ c: UnsafeMutablePointer<CGPDFArrayRef?>?) -> Bool { _idle(); return false }
-public func CGPDFDictionaryGetCount(_ a: CGPDFDictionaryRef) -> Int { _idle(); return 0 }
-public func CGPDFDictionaryGetDictionary(_ a: CGPDFDictionaryRef, _ b: UnsafePointer<CChar>, _ c: UnsafeMutablePointer<CGPDFDictionaryRef?>?) -> Bool { _idle(); return false }
-public func CGPDFDictionaryGetName(_ a: CGPDFDictionaryRef, _ b: UnsafePointer<CChar>, _ c: UnsafeMutablePointer<UnsafePointer<CChar>?>?) -> Bool { _idle(); return false }
-public func CGPDFDictionaryGetObject(_ a: CGPDFDictionaryRef, _ b: UnsafePointer<CChar>, _ c: UnsafeMutablePointer<CGPDFObjectRef?>?) -> Bool { _idle(); return false }
-public func CGPDFDictionaryGetStream(_ a: CGPDFDictionaryRef, _ b: UnsafePointer<CChar>, _ c: UnsafeMutablePointer<CGPDFStreamRef?>?) -> Bool { _idle(); return false }
-public func CGPDFDictionaryGetString(_ a: CGPDFDictionaryRef, _ b: UnsafePointer<CChar>, _ c: UnsafeMutablePointer<CGPDFStringRef?>?) -> Bool { _idle(); return false }
 // let kCGNullDirectDisplay: CGDirectDisplayID
 // let kCGNullWindowID: CGWindowID
 nonisolated(unsafe) public let kCGWindowNumber: CFString = "kCGWindowNumber"
@@ -430,17 +357,12 @@ nonisolated(unsafe) public let kCGUseLegacyHDREcosystem: CFString = "kCGUseLegac
 // let kCGStatusWindowLevel: CGWindowLevel
 // let kCGTornOffMenuWindowLevel: CGWindowLevel
 // let kCGUtilityWindowLevel: CGWindowLevel
-public func CGColorSpaceCreateLinearized(_ a: CGColorSpace) -> CGColorSpace? { _idle(); return nil }
-public func CGColorSpaceCreateExtended(_ a: CGColorSpace) -> CGColorSpace? { _idle(); return nil }
-public func CGColorSpaceCreateExtendedLinearized(_ a: CGColorSpace) -> CGColorSpace? { _idle(); return nil }
 public func CGContextGetEDRTargetHeadroom(_ a: CGContext) -> Float { _idle(); return 0 }
 public func CGConvertColorDataWithFormat(_ a: Int, _ b: Int, _ c: UnsafeMutableRawPointer!, _ d: CGColorDataFormat, _ e: UnsafeMutableRawPointer!, _ f: CGColorDataFormat, _ g: CFDictionary!) -> Bool { _idle(); return false }
 public func CGImageCreateCopyWithContentHeadroom(_ a: Float, _ b: CGImage) -> CGImage? { _idle(); return nil }
-public func CGPDFArrayApplyBlock(_ a: CGPDFArrayRef, _ b: @escaping (Int, CGPDFObjectRef, UnsafeMutableRawPointer?) -> Bool, _ c: UnsafeMutableRawPointer?) { _idle() }
 public func CGPDFContextBeginTag(_ a: CGContext, _ b: CGPDFTagType, _ c: CFDictionary) { _idle() }
 public func CGPDFContextEndTag(_ a: CGContext) { _idle() }
 public func CGPDFContextSetIDTree(_ a: CGContext, _ b: CGPDFDictionaryRef) { _idle() }
 public func CGPDFContextSetOutline(_ a: CGContext, _ b: CFDictionary?) { _idle() }
 public func CGPDFContextSetPageTagStructureTree(_ a: CGContext, _ b: CFDictionary) { _idle() }
 public func CGPDFContextSetParentTree(_ a: CGContext, _ b: CGPDFDictionaryRef) { _idle() }
-public func CGPDFDictionaryApplyBlock(_ a: CGPDFDictionaryRef, _ b: @escaping (UnsafePointer<CChar>, CGPDFObjectRef, UnsafeMutableRawPointer?) -> Bool, _ c: UnsafeMutableRawPointer?) { _idle() }

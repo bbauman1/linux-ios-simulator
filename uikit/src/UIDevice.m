@@ -41,7 +41,25 @@ NSNotificationName const UIDeviceOrientationDidChangeNotification = @"UIDeviceOr
 @end
 
 NSNotificationName const UIScreenCapturedDidChangeNotification = @"UIScreenCapturedDidChangeNotification";
+/// The camera's place at the top of the screen. Apps that draw around it ask the screen by the names that Apple's has for this.
+@interface SIMScreenCutout : NSObject
+@property(nonatomic) CGRect rect;
+@end
+@implementation SIMScreenCutout
+@end
 @implementation UIScreen (UIScreenDetails)
+- (id)_exclusionArea {
+  CGFloat top = SIMScreenSafeArea().top;
+  if (top < 59) return nil;
+  SIMScreenCutout *island = [SIMScreenCutout new];
+  island.rect = CGRectMake((self.bounds.size.width - 125) / 2, top >= 62 ? 14 : 11, 125, 37);
+  return island;
+}
+- (CGFloat)_displayCornerRadius {
+  CGFloat top = SIMScreenSafeArea().top, width = MIN(self.bounds.size.width, self.bounds.size.height);
+  if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad) return 18;
+  return top >= 62 ? 62 : top >= 59 ? 55 : top < 44 ? 0 : width == 390 ? 47.33 : width == 428 ? 53.33 : 39;
+}
 - (UIView *)snapshotViewAfterScreenUpdates:(BOOL)after {
   UIView *all = [[UIView alloc] initWithFrame:self.bounds];
   for (UIWindow *w in UIApplication.sharedApplication.windows) {
@@ -52,11 +70,19 @@ NSNotificationName const UIScreenCapturedDidChangeNotification = @"UIScreenCaptu
   return all;
 }
 NSNotificationName const UIScreenBrightnessDidChangeNotification = @"UIScreenBrightnessDidChangeNotification";
+NSNotificationName const UIScreenDidConnectNotification = @"UIScreenDidConnectNotification", UIScreenDidDisconnectNotification = @"UIScreenDidDisconnectNotification",
+  UIScreenModeDidChangeNotification = @"UIScreenModeDidChangeNotification";
 static CGFloat gBrightness = 0.5;
 - (UITraitCollection *)traitCollection { return [UITraitCollection simStyle:SIMSystemStyle() elevated:NO]; }
+- (CGRect)applicationFrame {
+  CGRect all = self.bounds, bar = UIApplication.sharedApplication.statusBarFrame; return CGRectMake(0, bar.size.height, all.size.width, all.size.height - bar.size.height);
+}
 - (CGRect)nativeBounds { CGSize s = self.bounds.size; return CGRectMake(0, 0, s.width * self.scale, s.height * self.scale); }
 - (CGFloat)nativeScale { return self.scale; }
 - (NSInteger)maximumFramesPerSecond { return 60; }
++ (NSArray<UIScreen *> *)screens { return @[ self.mainScreen ]; }
+- (UIScreen *)mirroredScreen { return nil; }
+- (CADisplayLink *)displayLinkWithTarget:(id)target selector:(SEL)sel { return [CADisplayLink displayLinkWithTarget:target selector:sel]; }
 - (CGFloat)currentEDRHeadroom { return 1; }
 - (CGFloat)potentialEDRHeadroom { return 1; }
 - (BOOL)isCaptured { return NO; }

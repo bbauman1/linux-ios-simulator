@@ -17,8 +17,14 @@ extern "C" {
 
 // MARK: Mach types and errors
 typedef int kern_return_t;
+typedef int errno_t;
 typedef int integer_t;
 typedef unsigned int natural_t;
+typedef int boolean_t;
+#ifndef TRUE
+#define TRUE 1
+#define FALSE 0
+#endif
 typedef natural_t mach_port_t;
 typedef mach_port_t task_t;
 typedef mach_port_t task_name_t;
@@ -75,8 +81,34 @@ uint64_t clock_gettime_nsec_np(clockid_t clock);
 extern vm_size_t vm_page_size;
 extern vm_size_t vm_kernel_page_size;
 kern_return_t host_page_size(host_t host, vm_size_t *size);
+#define VM_REGION_BASIC_INFO_64 9
+typedef int vm_prot_t;
+typedef int vm_region_flavor_t;
+typedef integer_t *vm_region_info_t;
+#pragma pack(push, 4)
+struct vm_region_basic_info_64 {
+  vm_prot_t protection, max_protection;
+  natural_t inheritance;
+  unsigned int shared, reserved;
+  uint64_t offset;
+  int behavior;
+  unsigned short user_wired_count;
+};
+#pragma pack(pop)
+typedef struct vm_region_basic_info_64 vm_region_basic_info_data_64_t;
+#define VM_REGION_BASIC_INFO_COUNT_64 ((mach_msg_type_number_t)(sizeof(vm_region_basic_info_data_64_t) / sizeof(int)))
+// The memory at the address or the next one after it. Only this kind, and only for this process.
+kern_return_t vm_region_64(task_t task, vm_address_t *address, vm_size_t *size, vm_region_flavor_t flavor, vm_region_info_t info, mach_msg_type_number_t *count, mach_port_t *object);
 size_t malloc_size(const void *pointer);
 int memset_s(void *target, size_t target_size, int value, size_t count);
+/// 0 if both are the same. Takes as long whatever they hold.
+int timingsafe_bcmp(const void *one, const void *other, size_t count);
+/// There is one zone, which is all of malloc's memory.
+typedef struct _malloc_zone_t malloc_zone_t;
+typedef struct malloc_statistics_t { unsigned blocks_in_use; size_t size_in_use, max_size_in_use, size_allocated; } malloc_statistics_t;
+malloc_zone_t *malloc_default_zone(void);
+/// The number of blocks isn't known and stays 0.
+void malloc_zone_statistics(malloc_zone_t *zone, malloc_statistics_t *statistics);
 
 #define TASK_THREAD_TIMES_INFO 3   // here with the time of threads that have ended
 #define TASK_BASIC_INFO_64 5
@@ -125,6 +157,20 @@ typedef struct task_vm_info task_vm_info_data_t;
 // Only the four kinds above, and only for this process.
 kern_return_t task_info(task_name_t task, task_flavor_t flavor, task_info_t info, mach_msg_type_number_t *count);
 
+// What kind of work a process does. An app in front is always TASK_FOREGROUND_APPLICATION here.
+enum task_role {
+  TASK_RENICED = -1, TASK_UNSPECIFIED = 0, TASK_FOREGROUND_APPLICATION, TASK_BACKGROUND_APPLICATION, TASK_CONTROL_APPLICATION, TASK_GRAPHICS_SERVER,
+  TASK_THROTTLE_APPLICATION, TASK_NONUI_APPLICATION, TASK_DEFAULT_APPLICATION, TASK_DARWINBG_APPLICATION,
+};
+typedef integer_t task_role_t;
+typedef natural_t task_policy_flavor_t;
+typedef integer_t *task_policy_t;
+struct task_category_policy { task_role_t role; };
+typedef struct task_category_policy task_category_policy_data_t, *task_category_policy_t;
+#define TASK_CATEGORY_POLICY 1
+#define TASK_CATEGORY_POLICY_COUNT ((mach_msg_type_number_t)(sizeof(task_category_policy_data_t) / sizeof(integer_t)))
+kern_return_t task_policy_get(task_name_t task, task_policy_flavor_t flavor, task_policy_t info, mach_msg_type_number_t *count, boolean_t *is_default);
+
 #define HOST_VM_INFO64 4
 struct vm_statistics64 {
   natural_t free_count, active_count, inactive_count, wire_count;
@@ -147,7 +193,65 @@ struct vm_statistics {
 };
 typedef struct vm_statistics vm_statistics_data_t;
 #define HOST_VM_INFO_COUNT ((mach_msg_type_number_t)(sizeof(vm_statistics_data_t) / sizeof(integer_t)))
+#define HOST_CPU_LOAD_INFO 3
+#define CPU_STATE_USER 0
+#define CPU_STATE_SYSTEM 1
+#define CPU_STATE_IDLE 2
+#define CPU_STATE_NICE 3
+#define CPU_STATE_MAX 4
+/// Hundredths of a second since the start, as /proc/stat counts them
+struct host_cpu_load_info { natural_t cpu_ticks[CPU_STATE_MAX]; };
+typedef struct host_cpu_load_info host_cpu_load_info_data_t;
+typedef struct host_cpu_load_info *host_cpu_load_info_t;
+#define HOST_CPU_LOAD_INFO_COUNT ((mach_msg_type_number_t)(sizeof(host_cpu_load_info_data_t) / sizeof(integer_t)))
+// HOST_VM_INFO and HOST_CPU_LOAD_INFO
 kern_return_t host_statistics(host_t host, host_flavor_t flavor, host_info_t info, mach_msg_type_number_t *count);
+
+typedef int processor_flavor_t;
+typedef integer_t *processor_info_array_t;
+#define PROCESSOR_CPU_LOAD_INFO 2
+struct processor_cpu_load_info { unsigned int cpu_ticks[CPU_STATE_MAX]; };
+typedef struct processor_cpu_load_info processor_cpu_load_info_data_t;
+typedef struct processor_cpu_load_info *processor_cpu_load_info_t;
+/// Only PROCESSOR_CPU_LOAD_INFO. The caller gives the list back with vm_deallocate.
+kern_return_t host_processor_info(host_t host, processor_flavor_t flavor, natural_t *processors, processor_info_array_t *info, mach_msg_type_number_t *count);
+
+// Memory in whole pages
+typedef task_t vm_map_t;
+#define VM_FLAGS_FIXED 0
+#define VM_FLAGS_ANYWHERE 1
+kern_return_t vm_allocate(vm_map_t task, vm_address_t *address, vm_size_t size, int flags);
+kern_return_t vm_deallocate(vm_map_t task, vm_address_t address, vm_size_t size);
+
+// Threads. Their ports are Linux's numbers.
+typedef task_t task_inspect_t;
+typedef thread_act_t *thread_act_array_t;
+typedef thread_act_t *thread_array_t;
+typedef thread_act_t thread_inspect_t;
+typedef natural_t thread_flavor_t;
+typedef integer_t *thread_info_t;
+typedef integer_t policy_t;
+#define THREAD_INFO_MAX 32
+#define THREAD_BASIC_INFO 3
+#define TH_USAGE_SCALE 1000
+#define TH_STATE_RUNNING 1
+#define TH_STATE_STOPPED 2
+#define TH_STATE_WAITING 3
+#define TH_STATE_UNINTERRUPTIBLE 4
+#define TH_STATE_HALTED 5
+#define TH_FLAGS_SWAPPED 1
+#define TH_FLAGS_IDLE 2
+struct thread_basic_info {
+  time_value_t user_time, system_time;
+  integer_t cpu_usage;   // of TH_USAGE_SCALE, since the thread was last asked about
+  policy_t policy;
+  integer_t run_state, flags, suspend_count, sleep_time;
+};
+typedef struct thread_basic_info thread_basic_info_data_t;
+typedef struct thread_basic_info *thread_basic_info_t;
+#define THREAD_BASIC_INFO_COUNT ((mach_msg_type_number_t)(sizeof(thread_basic_info_data_t) / sizeof(natural_t)))
+kern_return_t task_threads(task_inspect_t task, thread_act_array_t *threads, mach_msg_type_number_t *count);
+kern_return_t thread_info(thread_inspect_t thread, thread_flavor_t flavor, thread_info_t info, mach_msg_type_number_t *count);
 
 // MARK: sysctl
 #define CTL_KERN 1
@@ -170,6 +274,7 @@ kern_return_t host_statistics(host_t host, host_flavor_t flavor, host_info_t inf
 #define HW_MEMSIZE 24
 #define HW_AVAILCPU 25
 #define P_TRACED 0x00000800
+#define p_starttime p_un.__p_starttime
 // The fields that apps read: whether a debugger is attached, and when the process started.
 struct extern_proc {
   union { struct timeval __p_starttime; } p_un;
@@ -178,6 +283,7 @@ struct extern_proc {
   pid_t p_pid;
   char p_comm[17];
 };
+#define p_starttime p_un.__p_starttime
 struct eproc { pid_t e_ppid; };
 struct kinfo_proc { struct extern_proc kp_proc; struct eproc kp_eproc; };
 int sysctl(int *name, unsigned int name_length, void *old, size_t *old_length, void *new_value, size_t new_length);
@@ -187,6 +293,7 @@ int sysctlbyname(const char *name, void *old, size_t *old_length, void *new_valu
 int _NSGetExecutablePath(char *buffer, uint32_t *size);
 const char *getprogname(void);
 int pthread_main_np(void);
+pthread_t pthread_from_mach_thread_np(mach_port_t port);   // the calling thread, or none
 mach_port_t pthread_mach_thread_np(pthread_t thread);   // 0 for any thread but the calling one
 #ifndef SIM_THREADID  // the compiler for Objective-C has it with pthread_t, for C
 #define SIM_THREADID

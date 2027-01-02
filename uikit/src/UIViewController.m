@@ -106,7 +106,7 @@ BOOL SIMAppearsQuietly;  // while a page only moves from a card into a sheet or 
 }
 - (instancetype)initWithCoder:(NSCoder *)coder {
   SEL s = @selector(initWithNibName:bundle:);
-  self = ((id(*)(id, SEL, id, id))SIMSystemMethod(self, s))(self, s, nil, nil);
+  self = ((id(*)(id, SEL, id, id))SIMSystemMethod(self, s))(self, s, SIMNibCreationValue(coder, @"nibName"), nil);
   if (self) SIMNibDecode(coder, self);
   return self;
 }
@@ -156,6 +156,8 @@ BOOL SIMAppearsQuietly;  // while a page only moves from a card into a sheet or 
   [self viewDidLoad];
 }
 - (void)setTitle:(NSString *)t { _title = [t copy]; self.navigationItem.title = t; self.simTabItem.title = t; }
+- (void)viewWillUnload {}
+- (void)viewDidUnload {}
 - (void)viewDidLoad {}
 - (void)didReceiveMemoryWarning {}
 // A container that says these itself is the one who tells: measured on iOS 27.2, UIKit then doesn't say them again when the view
@@ -169,6 +171,13 @@ BOOL SIMAppearsQuietly;  // while a page only moves from a card into a sheet or 
 - (void)viewDidLayoutSubviews {}
 - (void)updateViewConstraints { [self.view updateConstraints]; }
 - (void)preferredContentSizeDidChangeForChildContentContainer:(id<UIContentContainer>)c {}
+// A page's container hears of the change, or whoever presents the page.
+- (void)setPreferredContentSize:(CGSize)s {
+  if (CGSizeEqualToSize(s, _preferredContentSize)) return;
+  _preferredContentSize = s;
+  if (self.parentViewController) [self.parentViewController preferredContentSizeDidChangeForChildContentContainer:self];
+  else if (self.presentingViewController) [self.presentationController preferredContentSizeDidChangeForChildContentContainer:self];
+}
 - (void)viewWillTransitionToSize:(CGSize)s withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)c { for (UIViewController *v in self.childViewControllers) [v viewWillTransitionToSize:s withTransitionCoordinator:c]; }
 - (void)willTransitionToTraitCollection:(UITraitCollection *)t withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)c { for (UIViewController *v in self.childViewControllers) [v willTransitionToTraitCollection:t withTransitionCoordinator:c]; }
 - (void)viewSafeAreaInsetsDidChange {}
@@ -185,7 +194,7 @@ BOOL SIMAppearsQuietly;  // while a page only moves from a card into a sheet or 
 - (void)traitCollectionDidChange:(UITraitCollection *)old {}
 - (void)simWidthClassChanged {}
 - (void)simUpdateTraits { [_view simUpdateTraits]; }
-- (void)setOverrideUserInterfaceStyle:(UIUserInterfaceStyle)s { _overrideUserInterfaceStyle = s; [_view simUpdateTraits]; }
+- (void)setOverrideUserInterfaceStyle:(UIUserInterfaceStyle)s { _overrideUserInterfaceStyle = s; [_view simUpdateTraits]; [_view.superview simContentStyleChanged]; }
 - (NSArray *)childViewControllers { return [_children copy]; }
 - (void)addChildViewController:(UIViewController *)c {
   [c.parentViewController removeFromParentViewController];
@@ -241,6 +250,9 @@ BOOL SIMAppearsQuietly;  // while a page only moves from a card into a sheet or 
   NSMutableDictionary *all = [objc_getAssociatedObject(self, @selector(contentScrollViewForEdge:)) mutableCopy] ?: [NSMutableDictionary new];
   for (NSUInteger bit = 1; bit < 16; bit <<= 1) if (e & bit) all[@(bit)] = s;
   objc_setAssociatedObject(self, @selector(contentScrollViewForEdge:), all, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  // The bars follow it from now on.
+  [self.navigationController.viewIfLoaded setNeedsLayout];
+  [self.tabBarController.viewIfLoaded setNeedsLayout];
 }
 - (UIScrollView *)contentScrollViewForEdge:(NSDirectionalRectEdge)e {
   NSDictionary *all = objc_getAssociatedObject(self, @selector(contentScrollViewForEdge:));
@@ -249,4 +261,5 @@ BOOL SIMAppearsQuietly;  // while a page only moves from a card into a sheet or 
 }
 - (CGSize)sizeForChildContentContainer:(id<UIContentContainer>)c withParentContainerSize:(CGSize)s { return s; }
 - (void)systemLayoutFittingSizeDidChangeForChildContentContainer:(id<UIContentContainer>)c {}
+- (void)dealloc {}  // its own, for apps that swap it
 @end

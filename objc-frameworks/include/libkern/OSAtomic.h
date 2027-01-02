@@ -1,5 +1,8 @@
 // The old atomic functions. Clean room, from public documentation.
 #pragma once
+#ifndef __deprecated_msg  // from Apple's sys/cdefs.h
+#define __deprecated_msg(msg) __attribute__((__deprecated__(msg)))
+#endif
 #include <sched.h>
 #include <stdbool.h>
 #include <stdint.h>

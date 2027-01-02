@@ -1,0 +1,69 @@
+{
+ "version": 1,
+ "initial": "holder",
+ "identifiers": {},
+ "scenes": [
+  {
+   "controller": "holder",
+   "placeholders": {},
+   "objects": [
+    {
+     "id": "holder",
+     "class": "UIViewController",
+     "properties": {
+      "view": {
+       "object": {
+        "id": "v",
+        "class": "UIView",
+        "properties": {
+         "frame": {
+          "rect": [
+           0,
+           0,
+           400,
+           800
+          ]
+         }
+        },
+        "subviews": [
+         {
+          "id": "box",
+          "class": "UIView",
+          "properties": {
+           "frame": {
+            "rect": [
+             20,
+             300,
+             200,
+             40
+            ]
+           }
+          },
+          "segues": [
+           {
+            "kind": "embed",
+            "destination": "part"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "controller": "part",
+   "placeholders": {},
+   "objects": [
+    {
+     "id": "part",
+     "storyboardName": "Part",
+     "bundleIdentifier": "dev.tapsim.Parts",
+     "referencedIdentifier": "Part"
+    }
+   ]
+  }
+ ]
+}

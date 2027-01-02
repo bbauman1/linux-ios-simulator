@@ -386,7 +386,7 @@ checkmark.shield shield-check f
 xmark.shield shield|with=x@128,116,72 f
 lock.shield shield|with=soft:lock!@128,118,88 f
 shield shield f s
-shield.lefthalf.filled shield|half=left
+shield.lefthalf.filled shield|half=left s
 shield.checkered shield-checkered
 checkmark.seal seal-check f
 xmark.seal seal|with=x@128,128,76 f
@@ -424,7 +424,7 @@ sunglasses sunglasses f
 ear ear f
 nose soft:nose_side f
 mouth own:lips f
-brain brain
+brain brain f
 brain.head.profile head-circuit f
 hand.raised hand-palm f s
 hand.thumbsup thumbs-up f
@@ -534,7 +534,7 @@ dot.radiowaves.right wifi-high|rot=90
 dot.radiowaves.up.forward rss-simple
 wave.3.right own:waves3
 wave.3.left own:waves3|flipx
-waveform waveform s b=plus,mic
+waveform waveform s b=plus,mic,exclamationmark
 waveform.path own:wave_path
 waveform.path.ecg pulse
 waveform.path.ecg.rectangle soft:rectangle|with=pulse@128,128,150 f
@@ -542,13 +542,13 @@ wifi wifi-high s
 wifi.exclamationmark soft:wifi_warning
 wifi.router own:router f
 network globe-simple s
-personalhotspot link-simple-horizontal
+personalhotspot link-simple-horizontal s
 bonjour broadcast ~
 cellularbars soft:cellular
 chart.bar.xaxis chart-bar
 airplayaudio own:airplay_audio
 airplayvideo airplay
-shareplay own:share_waves|over=soft:person!@128,152,136
+shareplay own:share_waves|over=soft:person!@128,152,136 s
 icloud cloud f s
 icloud.and.arrow.up cloud-arrow-up f
 icloud.and.arrow.down cloud-arrow-down f
@@ -569,7 +569,7 @@ location.north.line navigation-arrow|rot=45|at=128,100,168|with=minus@128,220,12
 scope crosshair
 dot.scope crosshair-simple|with=own:dot@128,128,32
 target target
-map map-trifold f
+map map-trifold f s
 safari compass f
 globe globe
 globe.americas globe-hemisphere-west f
@@ -745,7 +745,7 @@ paintbrush.pointed.fill paint-brush!
 level own:level f
 ladybug bug-beetle f
 ant own:ant f
-terminal soft:rectangle|with=terminal@116,128,116 f
+terminal soft:rectangle|with=terminal@116,128,116 f s
 apple.terminal terminal-window|round=38 f
 command command
 option option
@@ -779,7 +779,7 @@ iphone.radiowaves.left.and.right vibrate|round=34
 ipad soft:tablet
 ipad.landscape soft:tablet|rot=-90
 ipad.and.iphone devices|round=26
-laptopcomputer soft:laptop
+laptopcomputer soft:laptop s
 laptopcomputer.and.iphone devices|round=26
 macbook soft:laptop
 macbook.and.iphone devices|round=26
@@ -1369,7 +1369,7 @@ arrow.right.to.line.compact arrow-line-right|at=128,128,176
 arrow.left.to.line.compact arrow-line-left|at=128,128,176
 arrow.up.trash trash-simple|with=arrow-up@128,144,88 f
 button.horizontal.top.press own:button_pressed f
-cable.connector own:wire_plugs
+cable.connector own:wire_plugs s
 cable.connector.horizontal own:wire_across
 calendar.day.timeline.leading own:day_timeline
 calendar.day.timeline.trailing own:day_timeline|flipx
@@ -1441,3 +1441,207 @@ questionmark.square.dashed own:app_dashed|with=question-mark@128,128,108
 soccerball.inverse soccer-ball!
 figure.boxing own:figure_boxing
 figure.golf own:figure_golf
+figure.strengthtraining.functional own:sport_functional
+figure.highintensity.intervaltraining own:sport_intervals
+figure.flexibility own:sport_flexibility
+figure.core.training own:sport_core
+figure.rower own:sport_rower
+figure.elliptical own:sport_elliptical
+figure.indoor.cycle own:sport_stationary
+figure.basketball own:sport_basketball
+figure.tennis own:sport_tennis
+figure.dance own:sport_dance
+figure.climbing own:sport_climbing
+figure.step.training own:sport_step
+figure.pilates own:sport_pilates
+figure.cross.training own:sport_cross
+figure.handball own:sport_throw
+figure.hockey own:sport_hockey
+figure.fall own:sport_fall
+figure.skating own:sport_skating
+door.garage.closed garage
+door.garage.closed.trianglebadge.exclamationmark garage|front=-own:warning_badge!@200,192,96
+arrow.down.circle.dotted own:circle_dotted|with=arrow-down@128,128,132
+arrow.up.circle.dotted own:circle_dotted|with=arrow-up@128,128,132
+arrow.up.left.and.down.right.magnifyingglass magnifying-glass|with=arrows-out-simple^flipx@112,112,96
+arrowshape.turn.up.backward.2 arrow-bend-double-up-left f=arrow-bend-double-up-left!
+bolt.horizontal.icloud cloud|with=lightning!^rot=90@140,140,104 f=cloud!|with=lightning!^rot=90@140,140,104
+bolt.trianglebadge.exclamationmark lightning|front=-own:warning_badge!@192,192,96 f
+button.horizontal own:capsule f
+chart.bar.horizontal.page soft:page|with=text-align-left@128,140,112 f
+externaldrive.badge.icloud soft:drive|front=-cloud!@200,192,100
+externaldrive.fill.badge.icloud soft:drive!|front=-cloud!@200,192,100
+iphone.gen3.badge.play device-mobile-camera|round=38|front=-play!@188,192,96
+list.and.film soft:film|at=160,136,176|over=-list@52,136,96
+lock.open.rotation own:skip|flipx|with=lock-simple-open!@128,136,88
+menubar.arrow.down.rectangle soft:screen_menu|with=arrow-down@128,152,84
+menubar.arrow.up.rectangle soft:screen_menu|with=arrow-up@128,152,84
+printer.inverse printer!|round=22
+rectangle.center.inset.filled.badge.plus soft:part_center|badge=plus
+richtext.page soft:page|with=soft:photo!@128,96,72|with=text-align-left@128,176,84 f
+speaker.2 soft:speaker|at=84,128,150|over=soft:speaker@184,128,150 f
+speaker.wave.2.bubble soft:bubble|with=soft:speaker_2!@128,116,116 f
+tv.badge.wifi soft:television|front=-wifi-high@200,180,100 f
+waveform.and.mic waveform|at=104,128,200|front=-microphone!@200,160,132
+waveform.path.badge.minus own:wave_path|badge=minus
+button.programmable circle|with=circle!@128,128,128
+door.right.hand.open door-open|flipx
+dot.radiowaves.forward wifi-high|rot=90
+eraser.line.dashed eraser|at=128,108,200|with=own:dashes_below
+eurosign.bank.building own:bank_euro
+externaldrive.fill.badge.timemachine soft:drive!|front=-clock-counter-clockwise@200,192,108
+figure.mixed.cardio own:figure_mixed
+gauge.open.with.lines.needle.84percent.exclamation own:dial_warning
+keyboard.badge.ellipsis soft:keyboard|badge=ellipsis
+lines.measurement.horizontal own:measured_lines
+pencil.and.ellipsis.rectangle soft:rectangle|with=own:ellipsis@104,140,104|over=pencil-simple@192,72,112
+person.crop.circle.dashed circle-dashed|with=user@128,124,128
+plus.circle.dashed circle-dashed|with=plus@128,128,108
+rectangle.connected.to.line.below soft:rectangle|at=128,92,176|with=own:line_below
+rectangle.portrait.rotate own:portrait_turned
+signpost.left signpost|flipx
+squareshape.squareshape.dashed own:shapes_dashed
+applewatch.and.arrow.forward watch|at=88,128,200|over=arrow-right@184,128,112
+align.horizontal.center align-center-horizontal
+airplay.audio own:airplay_audio
+music.note.square.stack soft:square_stack|with=music-note!@128,158,88 f
+gauge.open.with.lines.needle.33percent own:open_gauge_33
+10.arrow.trianglehead.clockwise own:skip|flipx|with=10@128,140,88
+10.arrow.trianglehead.counterclockwise own:skip|with=10@128,140,88
+
+# --- found in open source apps, 2027-01-02
+arrow.down.app.dashed own:app_dashed|with=arrow-down@128,128,96
+arrow.down.app.dashed.trianglebadge.exclamationmark own:app_dashed|with=arrow-down@128,128,96|front=own:warning_badge!@196,192,104
+arrow.down.left.and.arrow.up.right.rectangle soft:rectangle|with=arrows-in-simple@128,128,108 f
+arrow.up.left.and.arrow.down.right.rectangle soft:rectangle|with=arrows-out-simple^flipx@128,128,108 f
+arrow.forward.folder soft:folder|with=arrow-right@128,144,88 f
+arrow.forward.to.line arrow-line-right
+arrowtriangle.backward own:play|flipx f
+arrowtriangle.forward own:play f
+blinds.horizontal.closed soft:blinds
+calendar.badge.lock soft:calendar|badge=lock
+camera.badge.ellipsis soft:camera|badge=ellipsis f
+camera.on.rectangle soft:rectangle|at=108,108,200|over=soft:camera!@184,184,132 f
+checkmark.circle.badge.xmark check-circle|badge=xmark f
+checkmark.circle.dotted own:circle_dotted|with=check@128,128,112
+checkmark.gobackward own:skip|with=check@128,140,96
+checkmark.seal.text.page soft:page|with=seal-check!@128,100,92|with=text-align-left@128,182,76 f
+circle.dotted.circle own:circle_dotted|with=circle@128,128,132 f=own:circle_dotted|with=circle!@128,128,132
+circle.grid.2x1.left.filled own:two_marks_left
+circlebadge.2 own:small_circle|at=100,128,124|over=own:small_circle@160,128,124 f
+clock.badge clock|badge=. f
+creditcard.trianglebadge.exclamationmark soft:credit_card|front=-own:warning_badge!@196,192,104 f
+doc.badge.questionmark soft:doc|badge=questionmark f
+dot.circle circle|with=circle!@128,128,104
+ear.and.waveform ear|at=100,128,196|over=waveform@192,128,104
+ellipsis.curlybraces brackets-curly|with=soft:ellipsis@128,128,80
+gauge.with.dots.needle.bottom.50percent.badge.plus own:needle_from_below|badge=plus
+hands.and.sparkles hands-clapping|at=108,152,192|over=-star-four!@204,60,88 f
+hifispeaker.and.homepod speaker-hifi|round=34|at=88,120,200|over=soft:round_speaker@188,168,120 f
+inset.filled.bottomhalf.rectangle.portrait soft:portrait|half=bottom
+inset.filled.tophalf.rectangle.portrait soft:portrait|half=top
+iphone.badge.play device-mobile-camera|round=38|over=-own:play!@184,184,92
+key.radiowaves.forward key|at=100,128,184|over=-wifi-high^rot=90@208,128,96 f
+key.viewfinder own:corners|with=key@128,128,128
+lasso.badge.sparkles lasso|over=-sparkle!@192,184,112
+line.horizontal.2.decrease own:two_lines
+link.badge.minus link|badge=minus
+minus.rectangle soft:rectangle|with=minus@128,128,108 f
+plus.rectangle soft:rectangle|with=plus@128,128,108 f
+plus.rectangle.portrait soft:portrait|with=plus@128,128,108 f
+plus.diamond diamond|with=plus@128,128,108 f
+minus.diamond diamond|with=minus@128,128,108 f
+pause.diamond diamond|with=own:pause!@128,128,92 f
+play.diamond diamond|with=own:play!@132,128,92 f
+music.microphone microphone-stage
+rectangle.2.swap soft:rectangle|at=100,100,176|over=soft:rectangle@160,164,176
+rectangle.dashed.badge.record rectangle-dashed|front=-circle!@200,188,84
+rectangle.grid.3x1 own:split_3x1 f
+rectangle.portrait.badge.plus soft:portrait|badge=plus f
+rectangle.portrait.badge.minus soft:portrait|badge=minus f
+rectangle.portrait.badge.checkmark soft:portrait|badge=checkmark f
+rectangle.portrait.bottomhalf.filled soft:portrait|half=bottom
+rectangle.portrait.tophalf.filled soft:portrait|half=top
+rectangle.fill.on.rectangle.fill cards!|round=32
+person.badge.hourglass soft:person|badge=hourglass f
+person.crop.circle.badge.magnifyingglass soft:person_circle|badge=magnifyingglass f
+person.crop.circle.badge.sparkles soft:person_circle|badge=sparkles f
+phone.and.waveform phone|at=104,136,200|over=-waveform@192,84,104 f
+phone.bubble soft:bubble|with=phone!@128,112,104 f
+pianokeys.inverse piano-keys!
+platter.2.filled.iphone own:phone_platters
+shield.badge.plus shield|badge=plus f
+shippingbox.and.arrow.backward package|front=-arrow-u-up-left@196,188,104 f
+slash.circle circle|with=own:slash f
+square.2.layers.3d.top.filled soft:two_sheets_top
+square.2.layers.3d.bottom.filled soft:two_sheets_bottom
+square.3.stack.3d.top.filled soft:sheets_top
+square.3.stack.3d.bottom.filled soft:sheets_bottom
+square.3.layers.3d.bottom.filled soft:sheets_bottom
+square.3.layers.3d.down.left stack|rot=90
+square.3.layers.3d.down.backward stack|rot=90
+square.3.layers.3d.down.forward stack|rot=-90
+square.stack.3d.down.forward stack|rot=-90 f
+square.stack.3d.down.backward stack|rot=90 f
+square.and.arrow.down.badge.clock soft:box_arrow_down|badge=clock f
+square.dashed.inset.filled selection|with=soft:square!@128,128,120
+square.dotted own:square_dotted
+square.on.square.dashed soft:square!|at=158,158,160|over=-selection@98,98,150
+star.hexagon hexagon|with=star!@128,128,112 f
+tent.2 tent|at=92,140,176|over=tent@176,140,144 f
+text.pad.header.badge.plus soft:writing_pad|badge=plus
+tv.and.hifispeaker soft:television|at=108,120,208|over=speaker-hifi^round=34@208,152,112 f
+video.badge.sparkles soft:video|badge=sparkles f
+videoprojector own:projector f
+wand.and.sparkles.inverse magic-wand!
+waveform.badge.minus waveform|badge=minus
+xmark.triangle.circle.square own:four_marks f
+envelope.arrow.triangle.branch soft:envelope|front=-git-branch@200,188,100 f
+figure.child baby
+figure.2 own:family_2
+figure.open.water.swim person-simple-swim
+figure.table.tennis person-simple-throw|at=128,136,232|over=-ping-pong!@216,56,72
+moonphase.last.quarter.inverse own:moon_half_inverse
+progress.indicator own:spinner
+train.side.rear.car own:train_side|flipx f
+box.truck.badge.clock truck|round=22|badge=clock f
+tv.inset.filled own:screen_filled
+
+# --- found in open source SwiftUI apps, 2027-01-02
+arrow.down.and.line.horizontal.and.arrow.up arrows-in-line-vertical
+arrow.up.and.line.horizontal.and.arrow.down arrows-out-line-vertical
+arrow.left.and.line.vertical.and.arrow.right arrows-out-line-horizontal
+arrow.up.and.down.text.horizontal arrows-vertical|at=52,128,200|with=text-align-left@172,128,148
+arrow.down.document soft:doc|with=arrow-down@128,150,84 f
+checkmark.diamond diamond|with=check@128,128,96 f
+chevron.left.chevron.right soft:chevron|flipx|at=70,128,160|with=soft:chevron@186,128,160
+circle.dashed.inset.fill circle-dashed|with=circle!@128,128,150
+circle.dotted.and.circle own:circle_dotted|at=92,128,184|over=circle@168,128,184
+desktopcomputer.and.arrow.down soft:desktop_download
+doc.text.viewfinder own:corners|with=soft:doc_text@128,128,112
+dock.arrow.down.rectangle soft:screen_dock|with=arrow-down@128,108,84
+figure.kickboxing own:figure_kicking
+figure.run.treadmill person-simple-run|at=112,104,200|with=own:treadmill
+figure.stand.dress own:figure_dress
+gearshape.arrow.trianglehead.2.clockwise.rotate.90 arrows-clockwise|with=gear!@128,128,92
+inset.filled.leadinghalf.rectangle soft:part_left
+ipad.gen1 soft:tablet_button
+ipad.gen2 soft:tablet
+macbook.and.ipad soft:laptop|at=108,120,216|over=soft:tablet@208,148,128
+macbook.gen1 soft:laptop
+macbook.gen2 soft:laptop
+macmini.gen2 soft:small_computer f
+macmini.gen3 soft:small_computer f
+mic.badge.xmark microphone|badge=xmark
+moonphase.new.moon own:moon_new
+moonphase.first.quarter own:moon_half
+moonphase.last.quarter own:moon_half|flipx
+moonphase.waning.crescent own:moon_crescent|flipx
+moonphase.waning.gibbous own:moon_gibbous|flipx
+pause.rectangle soft:rectangle|with=own:pause!@128,128,100 f
+rectangle.portrait.center.inset.filled soft:portrait_center
+sparkles.square.filled.on.square soft:square|at=98,98,150|over=-soft:square!^with=sparkle!@128,128,150@158,158,160
+square.grid.4x3.fill own:cells_4x3!
+square.stack.3d.up.trianglebadge.exclamationmark stack|at=116,112,212|front=-own:warning_badge!@196,192,104 f
+tv.and.mediabox soft:television|at=108,112,200|over=-soft:set_top_box!@184,196,112 f
+appletvremote.gen4 own:tv_remote f

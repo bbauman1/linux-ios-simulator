@@ -20,6 +20,7 @@ extension ProcessInfo {
   public var isLowPowerModeEnabled: Bool { environment["SIM_LOW_POWER_MODE"] == "1" }
   public var isiOSAppOnMac: Bool { false }
   public var isMacCatalystApp: Bool { false }
+  public var isiOSAppOnVision: Bool { false }
 
   public func beginActivity(options: ActivityOptions = [], reason: String) -> any NSObjectProtocol { NSObject() }
   public func endActivity(_ activity: any NSObjectProtocol) {}
@@ -35,7 +36,7 @@ extension Notification.Name {
 
 /// Linux Foundation has no autoreleased objects, so this only runs the closure.
 // UIKit has one that really empties a pool, which goes first.
-@_disfavoredOverload public func autoreleasepool<Result>(invoking body: () throws -> Result) rethrows -> Result { try body() }
+@_disfavoredOverload public func autoreleasepool<E: Error, Result: ~Copyable>(invoking body: () throws(E) -> Result) throws(E) -> Result { try body() }
 
 // MARK: Memory pressure
 public protocol DispatchSourceMemoryPressure: DispatchSourceProtocol {}

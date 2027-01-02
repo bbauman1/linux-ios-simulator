@@ -6,7 +6,7 @@ typedef NSString *UIActivityType NS_TYPED_EXTENSIBLE_ENUM;
 UIKIT_EXTERN UIActivityType const UIActivityTypePostToFacebook, UIActivityTypePostToTwitter, UIActivityTypePostToWeibo, UIActivityTypeMessage, UIActivityTypeMail,
     UIActivityTypePrint, UIActivityTypeCopyToPasteboard, UIActivityTypeAssignToContact, UIActivityTypeSaveToCameraRoll, UIActivityTypeAddToReadingList,
     UIActivityTypePostToFlickr, UIActivityTypePostToVimeo, UIActivityTypePostToTencentWeibo, UIActivityTypeAirDrop, UIActivityTypeOpenInIBooks,
-    UIActivityTypeMarkupAsPDF, UIActivityTypeSharePlay;
+    UIActivityTypeMarkupAsPDF, UIActivityTypeSharePlay, UIActivityTypeCollaborationInviteWithLink, UIActivityTypeCollaborationCopyLink, UIActivityTypeAddToHomeScreen;
 typedef NS_ENUM(NSInteger, UIActivityCategory) { UIActivityCategoryAction, UIActivityCategoryShare };
 typedef void (^UIActivityViewControllerCompletionWithItemsHandler)(UIActivityType _Nullable activityType, BOOL completed, NSArray *_Nullable returnedItems, NSError *_Nullable activityError);
 

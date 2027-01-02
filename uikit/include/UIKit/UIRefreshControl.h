@@ -5,6 +5,7 @@
 NS_ASSUME_NONNULL_BEGIN
 /// Pull to refresh: sends valueChanged once the content is pulled far enough, and keeps its room until `endRefreshing`.
 @interface UIRefreshControl : UIControl
+- (instancetype)init;
 @property(nonatomic, readonly, getter=isRefreshing) BOOL refreshing;
 @property(nullable, nonatomic, strong) NSAttributedString *attributedTitle;
 /// Sends no event and does not scroll.

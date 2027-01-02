@@ -6,7 +6,10 @@ typedef NS_ENUM(NSInteger, UIContextMenuConfigurationElementOrder) { UIContextMe
 @class UIImage, UIAction;
 typedef NS_ENUM(NSInteger, UIMenuElementState) { UIMenuElementStateOff, UIMenuElementStateOn, UIMenuElementStateMixed };
 typedef NS_OPTIONS(NSUInteger, UIMenuElementAttributes) { UIMenuElementAttributesDisabled = 1 << 0, UIMenuElementAttributesDestructive = 1 << 1, UIMenuElementAttributesHidden = 1 << 2, UIMenuElementAttributesKeepsMenuPresented = 1 << 3 };
+typedef NS_ENUM(NSInteger, UIMenuElementImageVisibility) { UIMenuElementImageVisibilityAutomatic, UIMenuElementImageVisibilityVisible, UIMenuElementImageVisibilityHidden } NS_SWIFT_NAME(UIMenuElement.ImageVisibility);
 @interface UIMenuElement : NSObject <NSCopying>
+/// Kept: images are always shown.
+@property(nonatomic) UIMenuElementImageVisibility preferredImageVisibility;
 @property(nonatomic, readonly) NSString *title;
 @property(nullable, nonatomic, copy) NSString *subtitle;
 @property(nullable, nonatomic, readonly) UIImage *image;

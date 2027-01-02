@@ -387,6 +387,8 @@ public enum NFCWindowSceneEvent: Sendable {
   case presentation
 }
 extension NFCReaderError { public enum Code: Int, Sendable {
+  /// `catch NFCReaderError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? NFCReaderError)?.code == code }
   case readerSessionInvalidationErrorFirstNDEFTagRead = 204
   case readerSessionInvalidationErrorSessionTerminatedUnexpectedly = 202
   case readerSessionInvalidationErrorSessionTimeout = 201

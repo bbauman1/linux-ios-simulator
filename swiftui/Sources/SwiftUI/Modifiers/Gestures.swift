@@ -55,6 +55,9 @@ public struct _GestureStep<Base: Gesture>: Gesture {
         base._install(target, actions)
     }
 }
+/// Packages name what `onChanged` and `onEnded` return.
+public typealias _ChangedGesture<Base: Gesture> = _GestureStep<Base>
+public typealias _EndedGesture<Base: Gesture> = _GestureStep<Base>
 extension Gesture {
     public func onChanged(_ action: @escaping (Value) -> Void) -> _GestureStep<Self> {
         _GestureStep(base: self) { actions in let next = actions.changed; actions.changed = { action($0); next($0) } }

@@ -37,6 +37,12 @@ bool so_takes_bool(void *o, void *s) {
   method_getArgumentType(m, 2, t, sizeof t);
   return t[0] == 'B' || t[0] == 'c' || t[0] == 'C';
 }
+bool so_returns_object(void *o, void *s) {
+  Method m = class_getInstanceMethod(object_getClass((id)o), (SEL)s);
+  char t[8] = "";
+  if (m) method_getReturnType(m, t, sizeof t);
+  return t[0] == '@';
+}
 void *so_class_lookup(void *c, void *s) {
   [(Class)c class];  // a class that was never sent a message has no method table yet
   return (void *)class_getMethodImplementation(object_getClass((id)c), (SEL)s);
@@ -422,6 +428,7 @@ void *so_cgpath(void *p) { return [[[SIMCGPath alloc] initTaking:p] autorelease]
 so_ref so_cgpath_sr(void *p) { return SIMPath(p); }
 void *so_cgimage(void *i) { return [[[SIMCGImage alloc] initTaking:i] autorelease]; }
 so_ref so_cgimage_sr(void *i) { return SIMImage(i); }
+int so_cgimage_kind(void *i) { SIMCGImage *g = (id)i; if (![g isKindOfClass:[SIMCGImage class]]) return 0; return (g->_opaque ? 1 : 0) | (g->_drawn ? 2 : 0); }
 so_ref so_cgcontext_sr(void *c) { return SIMContext(c); }
 @interface SOCGContext : SIMCGContext { @public void *swift; void (*done)(void *); }
 @end
@@ -457,7 +464,8 @@ void so_begin_pdf(void *data, void (*done)(void *data, const void *bytes, long l
 @end
 void so_each_frame(void (*f)(void), bool (*busy)(void)) { SOFrameClient *c = [SOFrameClient new]; c->frame = f; c->busy = busy; SIMAddFrameClient(c); }
 void so_host_device(double w, double h, double s, double top, double bottom) { SIMHostSetDevice((SIMDevice){w, h, s, {top, 0, bottom, 0}}); }
-@protocol SOSafeArea - (void)simSafeAreaChanged; @end
+@protocol SOSafeArea - (void)simSafeAreaChanged; - (void)simVeilBars:(NSValue *)bars; @end
+void so_veil_bars(void *view, double top, double bottom, double own) { [(id<SOSafeArea>)view simVeilBars:[NSValue valueWithUIEdgeInsets:UIEdgeInsetsMake(top, own, bottom, 0)]]; }
 void so_safe_area_changed(void *view) { [(id<SOSafeArea>)view simSafeAreaChanged]; }
 // What UIKit asks when a view controller inside SwiftUI wants to be dismissed. `f` says whether SwiftUI had something to close.
 void so_dismiss_outside(void *controller, bool (*f)(void *), void *context, void (*release)(void *)) {

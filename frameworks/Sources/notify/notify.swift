@@ -2,7 +2,7 @@ import CoreFoundation
 import Dispatch
 import Foundation
 
-// notify(3): small signals with a name and a number each. They reach this process only, together with the Darwin center of Core Foundation.
+// notify(3): small signals with a name and a number each. The Darwin center of Core Foundation takes them to other programs with the same home folder.
 
 public typealias notify_handler_t = @Sendable (Int32) -> Void
 public let NOTIFY_STATUS_OK: Int32 = 0, NOTIFY_STATUS_INVALID_NAME: Int32 = 1, NOTIFY_STATUS_INVALID_TOKEN: Int32 = 2, NOTIFY_STATUS_INVALID_PORT: Int32 = 3

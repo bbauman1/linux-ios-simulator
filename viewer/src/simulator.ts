@@ -1,7 +1,7 @@
 // Runs one app process and gives it input. Everything else is built on this.
 import { type ChildProcess, spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { readFile, rm } from "node:fs/promises";
 import { createServer, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
@@ -137,7 +137,7 @@ export class Simulator extends EventEmitter<Events> {
       const listener = (state: State) => {
         try { if (check(state)) finish(); } catch (error) { finish(error as Error); }
       };
-      const timer = setTimeout(() => finish(new Error("The app did not draw a frame in time")), timeout);
+      const timer = setTimeout(() => finish(new Error(`The app did not draw a frame in ${Math.round(timeout / 1000)} seconds. If it was still being built, run it again`)), timeout);
       this.on("state", listener);
     });
   }
@@ -438,8 +438,12 @@ export class Simulator extends EventEmitter<Events> {
       return;
     }
     const closed = new Promise((resolve) => child.once("close", resolve));
+    endCrashReporters(child.pid!);
     child.kill("SIGTERM");
-    const force = setTimeout(() => child.kill("SIGKILL"), 2000);
+    const force = setTimeout(() => {
+      endCrashReporters(child.pid!);
+      child.kill("SIGKILL");
+    }, 2000);
     await closed;
     clearTimeout(force);
   }
@@ -551,3 +555,16 @@ function geometry({ width, height, scale, safeTop, safeBottom, safeLeft = 0, saf
 }
 
 export class TimeoutError extends Error {}
+
+/** A crashing app starts Swift's crash reporter. It outlives an app that is killed, and holds the app's output and connections open. */
+function endCrashReporters(app: number): void {
+  const read = (path: string) => { try { return readFileSync(path, "utf8"); } catch { return ""; } };
+  let threads: string[] = [];
+  try { threads = readdirSync(`/proc/${app}/task`); } catch { /* the app is gone */ }
+  for (const thread of threads) {
+    for (const child of read(`/proc/${app}/task/${thread}/children`).split(" ").map(Number).filter(Boolean)) {
+      if (!read(`/proc/${child}/cmdline`).split("\0")[0]!.includes("swift-backtrace")) continue;
+      try { process.kill(child, "SIGKILL"); } catch { /* it has just ended */ }
+    }
+  }
+}

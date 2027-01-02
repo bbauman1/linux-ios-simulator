@@ -44,7 +44,7 @@ final class TupleNode<T>: Node {
     override var children: [Node] { nodes }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        for (index, child) in apart({ (view as! TupleView<T>).views }).enumerated() {
+        for (index, child) in look(view, as: TupleView<T>.self, { $0.pointee.views }).enumerated() {
             let node = reconcile(index < nodes.count ? nodes[index] : nil, child, env)
             if index < nodes.count { nodes[index] = node } else { nodes.append(node) }
         }
@@ -63,7 +63,7 @@ final class OptionalNode<Wrapped: View>: Node {
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        if let wrapped = apart({ (view as! Wrapped?).map { $0 as any View } }) {
+        if let wrapped = apart({ look(view, as: Wrapped?.self) { $0.pointee.map { $0 as any View } } }) {
             child = reconcile(child, wrapped, env)
         } else {
             child?.unmount()
@@ -95,9 +95,11 @@ final class ConditionalNode<A: View, B: View>: Node {
             child = reconcile(child, content, env)
         }
         let (content, first): (any View, Bool) = apart {
-            switch (view as! _ConditionalContent<A, B>).storage {
-            case .first(let content): (content, true)
-            case .second(let content): (content, false)
+            look(view, as: _ConditionalContent<A, B>.self) {
+                switch $0.pointee.storage {
+                case .first(let content): (content, true)
+                case .second(let content): (content, false)
+                }
             }
         }
         show(content, first: first)
@@ -107,8 +109,8 @@ final class ConditionalNode<A: View, B: View>: Node {
 public struct AnyView: View, PrimitiveView {
     public typealias Body = Never
     let view: any View
-    public init<V: View>(_ view: V) { self.view = (view as? AnyView)?.view ?? view }
-    public init(erasing view: some View) { self.init(view) }
+    nonisolated public init<V: View>(_ view: V) { self.view = (view as? AnyView)?.view ?? view }
+    nonisolated public init(erasing view: some View) { self.init(view) }
     /// Nil if the value isn't a view.
     public init?(_fromValue value: Any) {
         guard let view = value as? any View else { return nil }

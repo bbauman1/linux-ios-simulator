@@ -6,6 +6,7 @@
 #include "include/core/SkBitmap.h"
 #include "include/core/SkCanvas.h"
 #include "include/core/SkImage.h"
+#include "src/core/SkChecksum.h"
 #include "src/core/SkImageFilterTypes.h"
 #include "src/core/SkImageFilter_Base.h"
 #include "src/core/SkSpecialImage.h"
@@ -19,6 +20,8 @@
 #include <functional>
 #include <map>
 #include <mutex>
+#include <optional>
+#include <set>
 
 namespace {
 using Library = std::map<std::string, const TMFunction *>;
@@ -77,6 +80,22 @@ SR_CLONES bool bytes(uint32_t *__restrict to, const float *__restrict from, int 
     return over;
 }
 
+// The same in halves, which hold such colors.
+SR_CLONES bool halves(_Float16 *__restrict to, const float *__restrict from, int n) {
+    int over = 0;
+    for (int i = 0; i < n; i++) {
+        float c[4];
+        for (int k = 0; k < 4; k++) {
+            const float v = from[i * 4 + k], most = k == 3 ? 1.f : 64.f;
+            c[k] = v > 0 && v - v == 0 ? (v < most ? v : most) : 0;
+        }
+        const float brightest = c[0] > c[1] ? (c[0] > c[2] ? c[0] : c[2]) : (c[1] > c[2] ? c[1] : c[2]);
+        over |= (int)(brightest > c[3] + .002f) & (int)(c[3] < 1);
+        for (int k = 0; k < 4; k++) to[i * 4 + k] = (_Float16)c[k];
+    }
+    return over;
+}
+
 // Turns places in a picture, x and y of every four floats, into its colors there, mixed from the four pixels around. `red` is the byte
 // that red is in. Leaves the pixels on the picture's edge, and tells where the first of them is: goes on from there next time.
 typedef float Four __attribute__((ext_vector_type(4)));
@@ -123,6 +142,7 @@ struct SrShader : SrObject {
     std::vector<SkBitmap> images;
     std::vector<TMTexture> textures;
     std::vector<TMValue> values;  // the first is a stand-in for the color or the layer
+    uint64_t key = 0;  // the same for the same function with the same arguments
 };
 
 namespace {
@@ -130,6 +150,10 @@ class ShaderFilter final : public SkImageFilter_Base {
 public:
     ShaderFilter(SrShader *s, int effect, const SkRect &bounds, SkSize reach)
         : SkImageFilter_Base(std::array<sk_sp<SkImageFilter>, 1>{}.data(), 1), shader_(retained(s), sr_release), effect_(effect), bounds_(bounds), reach_(reach) {}
+    uint64_t key() const {
+        const float numbers[7] = {bounds_.fLeft, bounds_.fTop, bounds_.fRight, bounds_.fBottom, reach_.width(), reach_.height(), (float)effect_};
+        return SkChecksum::Hash64(numbers, sizeof numbers, shader_->key);
+    }
     // What is drawn may reach beyond the view. The layer that Skia passes can be larger than that, so it has to be told.
     void add(const SkRect &content) { bounds_.join(content); }
     SkRect computeFastBounds(const SkRect &content) const override {
@@ -204,11 +228,27 @@ private:
 
     bool shade(const SkBitmap &in, SkIPoint at, SkIRect r, SkRect unit, float scale, SkBitmap &out) const {
         const auto info = SkImageInfo::Make(r.size(), kRGBA_8888_SkColorType, kPremul_SkAlphaType, SkColorSpace::MakeSRGB());
-        if (!out.tryAllocPixels(info)) return false;
-        // A color brighter than its alpha adds light. Only the larger format can hold that.
-        if (!run(in, at, r, unit, scale, out)) {
-            if (!out.tryAllocPixels(info.makeColorType(kRGBA_F16_SkColorType))) return false;
-            run(in, at, r, unit, scale, out);
+        // A color brighter than its alpha adds light. Only the larger format can hold that. An effect that did it does so in its next
+        // frame as well, mostly.
+        static std::mutex mutex;
+        static std::set<const TMFunction *> &bright = *new std::set<const TMFunction *>;
+        const auto was_bright = [&](std::optional<bool> now) {
+            std::lock_guard lock(mutex);
+            const bool was = bright.count(shader_->function);
+            if (now && *now != was) { if (*now) bright.insert(shader_->function); else bright.erase(shader_->function); }
+            return was;
+        };
+        const auto wide = [&] { return out.tryAllocPixels(info.makeColorType(kRGBA_F16_SkColorType)); };
+        if (was_bright({})) {
+            if (!wide()) return false;
+            if (run(in, at, r, unit, scale, out)) was_bright(false);
+        } else {
+            if (!out.tryAllocPixels(info)) return false;
+            if (!run(in, at, r, unit, scale, out)) {
+                was_bright(true);
+                if (!wide()) return false;
+                run(in, at, r, unit, scale, out);
+            }
         }
         out.setImmutable();
         return true;
@@ -356,8 +396,7 @@ private:
             for (int y = from; y < to; y++) {
                 const float *result = &results[(size_t)w * 4 * (y - from)];
                 if (wide) {
-                    _Float16 *to16 = (_Float16 *)out.getAddr(0, y);
-                    for (int i = 0; i < w * 4; i++) to16[i] = (_Float16)(std::isfinite(result[i]) ? std::clamp(result[i], 0.f, i % 4 == 3 ? 1.f : 64.f) : 0);
+                    if (halves((_Float16 *)out.getAddr(0, y), result, w)) fits = false;
                 } else {
                     if (bytes((uint32_t *)out.getAddr(0, y), result, w)) fits = false;
                 }
@@ -380,6 +419,7 @@ SrShader *sr_shader_create(const char *path, const char *name, const SrShaderArg
     if (found == all.end()) return nullptr;
     auto *s = new SrShader;
     s->function = found->second;
+    s->key = SkChecksum::Hash64(name, std::strlen(name), SkChecksum::Hash64(path, std::strlen(path), (uint64_t)count));
     const size_t n = std::max((size_t)count, (size_t)s->function->values) + 1;
     s->data.assign(n, std::vector<float>(4));
     s->images.resize(n), s->textures.resize(n), s->values.resize(n);
@@ -389,6 +429,7 @@ SrShader *sr_shader_create(const char *path, const char *name, const SrShaderArg
             const SrShaderArgument &a = arguments[i - 1];
             if (a.type == SR_SHADER_IMAGE) {
                 if (auto *image = static_cast<const SrImage *>(a.data); image && image->image) {
+                    s->key = SkChecksum::Hash64(&i, sizeof i, s->key ^ image->image->uniqueID());
                     SkBitmap &b = s->images[i];
                     if (b.tryAllocPixels(SkImageInfo::Make(image->image->dimensions(), kRGBA_8888_SkColorType, kPremul_SkAlphaType, SkColorSpace::MakeSRGB())))
                         image->image->readPixels(nullptr, b.pixmap(), 0, 0);
@@ -397,6 +438,7 @@ SrShader *sr_shader_create(const char *path, const char *name, const SrShaderArg
                 const size_t bytes = (size_t)a.count * (a.type == SR_SHADER_COLORS ? 16 : a.type == SR_SHADER_FLOATS ? 4 : 1);
                 s->data[i].assign(std::max((bytes + 3) / 4, (size_t)4), 0);
                 std::memcpy(s->data[i].data(), a.data, bytes);
+                s->key = SkChecksum::Hash64(a.data, bytes, s->key + i);
             }
             v.count = a.count;
         }
@@ -417,6 +459,7 @@ bool is_shader(const SkImageFilter *f) { return f && f->getTypeName() && !std::s
 sk_sp<SkImage> shader_applied(const SkImageFilter *f, const SkMatrix &m, const SkImage *image, SkIPoint at, SkIRect seen, SkIPoint *where) {
     return static_cast<const ShaderFilter *>(f)->applied(image, at, m, seen, where);
 }
+uint64_t shader_key(const SkImageFilter *f) { return static_cast<const ShaderFilter *>(f)->key(); }
 void shader_filter_add(SkImageFilter *f, const SkRect &content) { static_cast<ShaderFilter *>(f)->add(content); }
 sk_sp<SkImageFilter> shader_style(SrShader *s, const SkRect &bounds) {
     return s && !s->function->takesLayer && !s->function->moves ? sk_make_sp<ShaderFilter>(s, -1, bounds, SkSize{0, 0}) : nullptr;

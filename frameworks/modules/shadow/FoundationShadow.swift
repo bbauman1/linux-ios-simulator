@@ -54,11 +54,23 @@ extension DispatchQueue {
 // A number on Apple, a structure on Linux. For code that makes its own files with funopen.
 typealias fpos_t = Int64
 
+// The phone's names of the network's interfaces
+@usableFromInline nonisolated func getifaddrs(_ list: UnsafeMutablePointer<UnsafeMutablePointer<ifaddrs>?>!) -> Int32 { _getifaddrs(list) }
+@usableFromInline nonisolated func if_nametoindex(_ name: UnsafePointer<CChar>!) -> UInt32 { _if_nametoindex(name) }
+
 // Apple's headers don't say whether these can give nothing, so code uses what they give without unwrapping it.
 @usableFromInline nonisolated func localtime(_ time: UnsafePointer<time_t>!) -> UnsafeMutablePointer<tm>! { Foundation.localtime(time) }
 @usableFromInline nonisolated func gmtime(_ time: UnsafePointer<time_t>!) -> UnsafeMutablePointer<tm>! { Foundation.gmtime(time) }
 @usableFromInline @discardableResult nonisolated func strftime(_ text: UnsafeMutablePointer<CChar>!, _ size: Int, _ format: UnsafePointer<CChar>!, _ time: UnsafePointer<tm>!) -> Int { Foundation.strftime(text, size, format, time) }
 @usableFromInline @discardableResult nonisolated func mktime(_ time: UnsafeMutablePointer<tm>!) -> time_t { Foundation.mktime(time) }
+
+// Apple's Foundation brings the C library along.
+@usableFromInline nonisolated var AI_DEFAULT: Int32 { Foundation.AI_V4MAPPED | Foundation.AI_ADDRCONFIG }
+@usableFromInline @discardableResult nonisolated func memset_s(_ target: UnsafeMutableRawPointer!, _ size: Int, _ value: Int32, _ count: Int) -> Int32 {
+  guard let target, count <= size else { return 22 }
+  for i in 0..<count { target.storeBytes(of: UInt8(truncatingIfNeeded: value), toByteOffset: i, as: UInt8.self) }
+  return 0
+}
 
 @usableFromInline @discardableResult nonisolated func dlclose(_ library: UnsafeMutableRawPointer!) -> Int32 { Foundation.dlclose(library) }
 
@@ -115,3 +127,6 @@ extension Foundation.Progress {
   public nonisolated var localizedDescription: String! { get { simulatorProgressText(self, more: false) } set { simulatorSetProgressText(self, newValue, more: false) } }
   public nonisolated var localizedAdditionalDescription: String! { get { simulatorProgressText(self, more: true) } set { simulatorSetProgressText(self, newValue, more: true) } }
 }
+
+// For Glibc these are an enum's cases, although its getrusage takes a number, as Apple's does.
+nonisolated let RUSAGE_SELF: Int32 = 0, RUSAGE_CHILDREN: Int32 = -1

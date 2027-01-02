@@ -72,3 +72,6 @@ extension URL {
   public static func writeBookmarkData(_ data: Data, to url: URL) throws { try data.write(to: url) }
   public static func resourceValues(forKeys keys: Set<URLResourceKey>, fromBookmarkData data: Data) -> URLResourceValues? { (try? Bookmark.read(data).found()).flatMap { try? URL(fileURLWithPath: $0.0).resourceValues(forKeys: keys) } }
 }
+extension NSURL {
+  public class func resourceValues(forKeys keys: [URLResourceKey], fromBookmarkData data: Data) -> [URLResourceKey: Any]? { URL.resourceValues(forKeys: Set(keys), fromBookmarkData: data)?.allValues }
+}

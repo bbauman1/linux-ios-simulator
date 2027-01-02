@@ -9,7 +9,7 @@ import PencilKit
 func _missing<T>(_ what: String = #function) -> T { fatalError("ImagePlayground: \(what) is not available on Linux") }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-open class ImagePlaygroundViewController: UIViewController {
+@preconcurrency @MainActor open class ImagePlaygroundViewController: UIViewController {
   open weak var delegate: (any ImagePlaygroundViewController.Delegate)? = nil
   private var _selectedGenerationStyle: ImagePlaygroundStyle?; open var selectedGenerationStyle: ImagePlaygroundStyle { get { if let it = _selectedGenerationStyle { return it }; let it: ImagePlaygroundStyle = ImagePlaygroundStyle(); _selectedGenerationStyle = it; return it } set { _selectedGenerationStyle = newValue } }
   open var allowedGenerationStyles: [ImagePlaygroundStyle] = []

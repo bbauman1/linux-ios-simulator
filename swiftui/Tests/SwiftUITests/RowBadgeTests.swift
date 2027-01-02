@@ -36,6 +36,13 @@ import Testing
         #expect(reds(h.render(at: 0)) == 2)
         #expect(h.labels.contains { $0.contains("3") } && h.labels.contains { $0.contains("5") })
     }
+    @Test func weatherHasColorsOfItsOwn() {
+        let env = EnvironmentValues()
+        func colors(_ name: String) -> [Color.Resolved] { env.symbolLayers(.multicolor, name).compactMap { if case .color(let c) = $0 { c } else { nil } } }
+        let (white, yellow, cyan) = (Color.white.resolve(in: env), Color.yellow.resolve(in: env), Color.cyan.resolve(in: env))
+        #expect(colors("cloud.sun.fill") == [white, yellow] && colors("cloud.sun.rain.fill") == [white, yellow, cyan] && colors("sun.max.fill") == [yellow, yellow])
+        #expect(colors("cloud.circle.fill").first == white && env.symbolLayers(.multicolor, "house.fill").isEmpty)
+    }
     @Test func paletteColorsDoNotReferToEachOther() {
         var env = EnvironmentValues()
         env.foregroundStyle = AnyShapeStyle(LeveledStyles(styles: [AnyShapeStyle(.secondary), AnyShapeStyle(Color.clear), AnyShapeStyle(Color.red)]))

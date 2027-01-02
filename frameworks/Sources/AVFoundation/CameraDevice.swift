@@ -81,11 +81,11 @@ extension AVCaptureDevice {
   public var lensAperture: Float { sees ? 1.6 : 0 }
   public var isAdjustingExposure: Bool { false }
   public var activeMaxExposureDuration: CMTime { get { more.longest.isValid ? more.longest : activeFormat.maxExposureDuration } set { more.longest = newValue } }
-  public func setExposureTargetBias(_ b: Float, completionHandler h: (@Sendable (CMTime) -> Void)? = nil) {
+  @preconcurrency public func setExposureTargetBias(_ b: Float, completionHandler h: (@Sendable (CMTime) -> Void)? = nil) {
     if b != Self.currentExposureTargetBias { more.bias = min(maxExposureTargetBias, max(minExposureTargetBias, b)); changed() }
     later(h)
   }
-  public func setExposureModeCustom(duration d: CMTime, iso: Float, completionHandler h: (@Sendable (CMTime) -> Void)? = nil) {
+  @preconcurrency public func setExposureModeCustom(duration d: CMTime, iso: Float, completionHandler h: (@Sendable (CMTime) -> Void)? = nil) {
     if d.isNumeric { more.duration = d }
     if iso != Self.currentISO, iso > 0 { more.iso = iso }
     exposureMode = .custom; changed(); later(h)
@@ -99,7 +99,7 @@ extension AVCaptureDevice {
   public var lensPosition: Float { more.lens }
   public var isAdjustingFocus: Bool { false }
   public var isLockingFocusWithCustomLensPositionSupported: Bool { sees }
-  public func setFocusModeLocked(lensPosition p: Float, completionHandler h: (@Sendable (CMTime) -> Void)? = nil) {
+  @preconcurrency public func setFocusModeLocked(lensPosition p: Float, completionHandler h: (@Sendable (CMTime) -> Void)? = nil) {
     if p != Self.currentLensPosition { more.lens = min(1, max(0, p)) }
     focusMode = .locked; changed(); later(h)
   }
@@ -133,7 +133,7 @@ extension AVCaptureDevice {
   public var isLockingWhiteBalanceWithCustomDeviceGainsSupported: Bool { sees }
   public var deviceWhiteBalanceGains: WhiteBalanceGains { more.gains }
   public var grayWorldDeviceWhiteBalanceGains: WhiteBalanceGains { WhiteBalanceGains(redGain: 2, greenGain: 1, blueGain: 1.8) }
-  public func setWhiteBalanceModeLocked(with g: WhiteBalanceGains, completionHandler h: (@Sendable (CMTime) -> Void)? = nil) {
+  @preconcurrency public func setWhiteBalanceModeLocked(with g: WhiteBalanceGains, completionHandler h: (@Sendable (CMTime) -> Void)? = nil) {
     if g.redGain != .greatestFiniteMagnitude { more.gains = g }
     whiteBalanceMode = .locked; changed(); later(h)
   }
@@ -404,7 +404,7 @@ extension AVCaptureResolvedPhotoSettings {
   public var rawPhotoDimensions: CMVideoDimensions { CMVideoDimensions() }
   public var previewDimensions: CMVideoDimensions { CMVideoDimensions() }
   public var embeddedThumbnailDimensions: CMVideoDimensions { CMVideoDimensions() }
-  public var livePhotoMovieDimensions: CMVideoDimensions { CMVideoDimensions() }
+  public var livePhotoMovieDimensions: CMVideoDimensions { _simKept(self, "film") ?? CMVideoDimensions() }
   public var deferredPhotoProxyDimensions: CMVideoDimensions { CMVideoDimensions() }
   public var photoProcessingTimeRange: CMTimeRange { CMTimeRange(start: .zero, duration: CMTime(value: 1, timescale: 2)) }
 }

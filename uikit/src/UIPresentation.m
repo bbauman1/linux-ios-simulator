@@ -40,7 +40,11 @@ static SIMTransitionCoordinator *gCoordinator;
   if (animation && !_ran) [_alongside addObject:[animation copy]];
   return !animation || !_ran;
 }
+- (BOOL)animateAlongsideTransitionInView:(UIView *)view animation:(void (^)(id<UIViewControllerTransitionCoordinatorContext>))animation completion:(void (^)(id<UIViewControllerTransitionCoordinatorContext>))completion {
+  return [self animateAlongsideTransition:animation completion:completion];
+}
 - (void)notifyWhenInteractionChangesUsingBlock:(void (^)(id<UIViewControllerTransitionCoordinatorContext>))h { if (!_changes) _changes = [NSMutableArray new]; [_changes addObject:[h copy]]; }
+- (void)notifyWhenInteractionEndsUsingBlock:(void (^)(id<UIViewControllerTransitionCoordinatorContext>))h { [self notifyWhenInteractionChangesUsingBlock:h]; }
 - (UIViewAnimationCurve)completionCurve { return UIViewAnimationCurveEaseInOut; }
 - (CGFloat)completionVelocity { return 1; }
 - (BOOL)isInterruptible { return NO; }
@@ -160,6 +164,12 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
   if (self.clipsPlainly) { c.clipsToBounds = YES; c.layer.cornerCurve = kCACornerCurveContinuous; }
   else if (!_custom) c.layer.mask = _clip;
   [self addSubview:c];
+  [self simContentStyleChanged];
+}
+// The bubble is dark when its page asks for dark. From memory of iOS, not measured.
+- (void)simContentStyleChanged {
+  UIUserInterfaceStyle s = _content.simViewController.overrideUserInterfaceStyle ?: _content.overrideUserInterfaceStyle;
+  if (s != self.overrideUserInterfaceStyle) self.overrideUserInterfaceStyle = s;
 }
 // A bubble with a colour of its own hides its glass.
 - (void)setShownPart:(CGFloat)a { if (_glass && !_custom) { _glass.alpha = _content.alpha = a; _plate.alpha = _nook.alpha = a; } else self.alpha = a; }
@@ -278,9 +288,10 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 @property(nonatomic) UIDimmingView *dim;
 @property(nonatomic) UIModalPresentationStyle style;
 @property(nonatomic) UIPanGestureRecognizer *pan;
-@property(nonatomic) BOOL busy, leaving;
+@property(nonatomic) BOOL busy, leaving, changed;
 @property(nonatomic, getter=isAnimated) BOOL animated;
 @property(nonatomic) CGFloat height;  // of a sheet
+@property(nonatomic, readonly) CGFloat lift;  // the part of it that the keyboard adds
 @property(nonatomic) CGFloat covered;  // by a sheet over it
 @property(nonatomic) UIView *cover;
 @property(nonatomic) BOOL wide;        // a card in the middle of a wide window
@@ -307,7 +318,7 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 @property(nonatomic) UIPresentationController *simController;
 @end
 
-@implementation SIMPresentation { NSMutableArray *_homes; CGFloat _lift; }
+@implementation SIMPresentation { NSMutableArray *_homes; CGFloat _lift; UIVisualEffectView *_back; }
 - (void)simKeyboardChanged { if (self.sheet && !_busy) [self settle]; }
 // An animator may move the screen behind into its container. After a presentation that covers it, it goes back.
 // Otherwise it stays there until the dismissal, as side menus that push the screen away need.
@@ -462,6 +473,18 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 }
 // At full height nothing of the glass shows, so it need not be drawn.
 - (void)rested { if (_plate && !_busy) _plate.hidden = !_wide && (_covered > 0 || CGAffineTransformIsIdentity(_card.transform)); }
+- (void)updateBack {
+  UIVisualEffect *effect = self.sheet.backgroundEffect;
+  [_back removeFromSuperview];
+  _back = effect ? [[UIVisualEffectView alloc] initWithEffect:effect] : nil;
+  _plate.alpha = effect ? 0 : 1;
+  // Lighter than plain glass, in light mode so much that nothing behind it shows.
+  _lower.backgroundColor = effect ? nil : Pair(UIColor.whiteColor, [UIColor colorWithWhite:1 alpha:0.135]);
+  _back.frame = _lower.bounds;
+  _back.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+  _back.userInteractionEnabled = NO;
+  if (_back) [_lower insertSubview:_back atIndex:0];
+}
 - (void)updateGrabber {
   BOOL on = self.sheet.prefersGrabberVisible;
   if (on && !_grabber) {
@@ -698,8 +721,16 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 }
 - (void)viewWillTransitionToSize:(CGSize)s withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)c {}
 - (void)willTransitionToTraitCollection:(UITraitCollection *)t withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)c {}
+- (CGSize)preferredContentSize { return _presentedViewController.preferredContentSize; }
+- (void)preferredContentSizeDidChangeForChildContentContainer:(id<UIContentContainer>)c { [self.containerView setNeedsLayout]; }
+- (CGSize)sizeForChildContentContainer:(id<UIContentContainer>)c withParentContainerSize:(CGSize)s { return s; }
+- (void)systemLayoutFittingSizeDidChangeForChildContentContainer:(id<UIContentContainer>)c {}
 - (UIModalPresentationStyle)presentationStyle { return _presentedViewController.modalPresentationStyle; }
 - (UITraitOverrides *)traitOverrides { return self.presentedViewController.traitOverrides; }
+- (void)setOverrideTraitCollection:(UITraitCollection *)t {
+  _overrideTraitCollection = [t copy];
+  [_presentingViewController ?: _presentedViewController setOverrideTraitCollection:t forChildViewController:_presentedViewController];
+}
 - (UIModalPresentationStyle)adaptivePresentationStyle { return [self adaptivePresentationStyleForTraitCollection:self.traitCollection]; }
 - (UIModalPresentationStyle)adaptivePresentationStyleForTraitCollection:(UITraitCollection *)t { return UIModalPresentationNone; }
 - (UIView *)containerView { return _simPresentation.stage; }
@@ -708,7 +739,13 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 - (void)containerViewWillLayoutSubviews {}
 - (void)containerViewDidLayoutSubviews {}
 - (UIView *)presentedView { return _presentedViewController.view; }
-- (CGRect)frameOfPresentedViewInContainerView { SIMPresentation *p = _simPresentation; return p.style == UIModalPresentationCustom || !p.card ? p.stage.bounds : p.card.frame; }
+- (CGRect)frameOfPresentedViewInContainerView {
+  SIMPresentation *p = _simPresentation;
+  if (p.style == UIModalPresentationCustom || !p.card) return p.stage.bounds;
+  // Heights of a sheet may depend on its width, which is known before its first height is.
+  if (p.sheet && CGRectIsEmpty(p.card.frame)) return CGRectMake(0, 0, p.wide ? p.cardSize.width : p.stage.bounds.size.width, p.full);
+  return p.card.frame;
+}
 - (BOOL)shouldPresentInFullscreen { return YES; }
 - (BOOL)shouldRemovePresentersView { return NO; }
 - (void)presentationTransitionWillBegin {}
@@ -728,6 +765,7 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 }
 - (void)simChanged {
   SIMPresentation *p = self.simPresentation;
+  if (p.stage && p.busy) p.changed = YES;  // done once the sheet has arrived
   if (_simAnimating || !p.stage || p.busy) return;
   [p settle];
 }
@@ -737,6 +775,7 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 - (void)setPrefersGrabberVisible:(BOOL)v { _prefersGrabberVisible = v; [self simChanged]; }
 - (void)setPreferredCornerRadius:(CGFloat)r { _preferredCornerRadius = r; [self simChanged]; }
 - (void)invalidateDetents { [self simChanged]; }
+- (void)setBackgroundEffect:(UIVisualEffect *)e { _backgroundEffect = [e copy]; SIMPresentation *p = self.simPresentation; if (p.plate) [p updateBack]; }
 - (void)animateChanges:(void (NS_NOESCAPE ^)(void))changes {
   _simAnimating = YES;
   changes();
@@ -932,9 +971,8 @@ static __weak UIViewController *SIMWaited;
       for (UIView *v in @[ p.upper, p.lower ]) { v.clipsToBounds = YES; v.layer.cornerCurve = kCACornerCurveContinuous; }
       p.upper.layer.maskedCorners = kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner;
       p.lower.layer.maskedCorners = kCALayerMinXMaxYCorner | kCALayerMaxXMaxYCorner;
-      // Lighter than plain glass, in light mode so much that nothing behind it shows.
-      p.lower.backgroundColor = Pair(UIColor.whiteColor, [UIColor colorWithWhite:1 alpha:0.135]);
       [p.card addSubview:p.plate]; [p.card addSubview:p.upper]; [p.upper addSubview:p.lower];
+      [p updateBack];
     }
     p.pan = [[UIPanGestureRecognizer alloc] initWithTarget:p action:@selector(drag:)];
     p.pan.delegate = p;
@@ -974,6 +1012,8 @@ static __weak UIViewController *SIMWaited;
     else if (!animator) [p.stage addSubview:p.front];
     if (custom) p.front.frame = c.frameOfPresentedViewInContainerView;
     [p.stage layoutIfNeeded];
+    // Only now the content has its size and its safe area, and heights that an app works out from them are right.
+    if (sheet && fabs(p.rest - p.height) > 0.01) { p.height = p.rest; [p.stage layoutIfNeeded]; }
     if (!animator) [p place:NO];
   }];
   p.busy = YES;
@@ -1005,6 +1045,8 @@ static __weak UIViewController *SIMWaited;
     if ([animator respondsToSelector:@selector(animationEnded:)]) [animator animationEnded:f];
     [c presentationTransitionDidEnd:YES];
     [k end];
+    if (p.changed && p.sheet && fabs(p.rest - (p.height - p.lift)) > 0.01) [p spring:^{ [p settle]; }];
+    p.changed = NO;
     if (done) done();
     SIMTurnIfNeeded();
     dispatch_block_t next = p.finish;
@@ -1021,6 +1063,8 @@ static __weak UIViewController *SIMWaited;
   else if (p.simTime) [UIView animateWithDuration:time delay:0 usingSpringWithDamping:1 initialSpringVelocity:0 options:0 animations:show completion:end];
   else [UIView animateWithDuration:time animations:show completion:end];
 }
+- (void)presentModalViewController:(UIViewController *)c animated:(BOOL)a { [self presentViewController:c animated:a completion:nil]; }
+- (void)dismissModalViewControllerAnimated:(BOOL)a { [self dismissViewControllerAnimated:a completion:nil]; }
 - (void)dismissViewControllerAnimated:(BOOL)a completion:(void (^)(void))done {
   // Whoever presents something dismisses that; otherwise ask to be dismissed.
   UIViewController *root = self.simRoot;
@@ -1077,6 +1121,7 @@ static __weak UIViewController *SIMWaited;
       return;
     }
     [c dismissalTransitionDidEnd:YES];
+    root.simPresentation = nil; root.simInTransition = NO;  // what runs as the page's views leave, such as SwiftUI's onDisappear, may present the next page
     [p.stage removeFromSuperview];
     if (p.popover) {
       vc.view.layer.mask = nil; vc.view.simBarInsets = UIEdgeInsetsZero;
@@ -1088,8 +1133,7 @@ static __weak UIViewController *SIMWaited;
     vc.simPresenter = nil;
     if (vc.modalPresentationStyle == UIModalPresentationCustom) vc.simController = nil;
     c.simPresentation = nil;
-    root.simPresentation = nil;
-    vc.simInTransition = root.simInTransition = NO;
+    vc.simInTransition = NO;
     [vc simEndDisappear];
     if (covers) [root simEndAppear];
     if ([animator respondsToSelector:@selector(animationEnded:)]) [animator animationEnded:f];

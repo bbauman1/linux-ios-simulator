@@ -15,7 +15,7 @@ public func pthread_mutexattr_setpolicy_np(_ attributes: UnsafeMutablePointer<pt
 }
 
 /// The label of a queue, or of the one that this code runs on.
-public func __dispatch_queue_get_label(_ queue: DispatchQueue?) -> UnsafePointer<CChar> {
+@_disfavoredOverload public func __dispatch_queue_get_label(_ queue: DispatchQueue?) -> UnsafePointer<CChar> {
   let label = queue?.label ?? currentQueueLabel()
   return labels.withLock { known in
     if let old = known[label] { return UnsafePointer(old) }
@@ -42,6 +42,28 @@ private func currentQueueLabel() -> String {
 extension DispatchQueue {
   @discardableResult public func asyncAndWait<T>(flags: DispatchWorkItemFlags = [], execute work: () throws -> T) rethrows -> T { try sync(flags: flags, execute: work) }
   public func asyncAndWait(execute item: DispatchWorkItem) { sync(execute: item) }
+}
+/// iOS has a class of its own for serial queues, which can run an actor's code. An app may make DispatchQueue an executor itself, so
+/// the executor here is another object, which the queue keeps.
+public typealias DispatchSerialQueue = DispatchQueue
+private final class QueueExecutor: SerialExecutor, @unchecked Sendable {
+  static let key = DispatchSpecificKey<QueueExecutor>(), lock = NSLock()
+  unowned let queue: DispatchQueue
+  init(_ queue: DispatchQueue) { self.queue = queue }
+  func enqueue(_ job: consuming ExecutorJob) {
+    let job = UnownedJob(job)
+    queue.async { job.runSynchronously(on: self.asUnownedSerialExecutor()) }
+  }
+  func asUnownedSerialExecutor() -> UnownedSerialExecutor { UnownedSerialExecutor(ordinary: self) }
+  func checkIsolated() { dispatchPrecondition(condition: .onQueue(queue)) }
+}
+extension DispatchQueue {
+  public func asUnownedSerialExecutor() -> UnownedSerialExecutor {
+    QueueExecutor.lock.withLock {
+      if let known = getSpecific(key: QueueExecutor.key) { return known.asUnownedSerialExecutor() }
+      let new = QueueExecutor(self); setSpecific(key: QueueExecutor.key, value: new); return new.asUnownedSerialExecutor()
+    }
+  }
 }
 #if !SIM_OBJC_RUNTIME
 extension Thread { public class var main: Thread { mainThread } }

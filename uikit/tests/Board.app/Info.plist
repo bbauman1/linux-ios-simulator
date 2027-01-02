@@ -5,7 +5,7 @@
   <key>UIApplicationSceneManifest</key><dict>
     <key>UISceneConfigurations</key><dict>
       <key>UIWindowSceneSessionRoleApplication</key><array><dict>
-        <key>UISceneConfigurationName</key><string>Default Configuration</string>
+        <!-- No UISceneConfigurationName: an entry needs none -->
         <key>UISceneDelegateClassName</key><string>SceneDelegate</string>
         <key>UISceneStoryboardFile</key><string>Main</string>
       </dict></array>

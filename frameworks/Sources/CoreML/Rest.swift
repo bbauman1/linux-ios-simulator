@@ -14,11 +14,7 @@ func _idle(_ what: String = #function) {
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
 extension MLModel {
-  public static var availableComputeDevices: [MLComputeDevice] { [] }
-  public static func load(_ a: MLModelAsset, configuration: MLModelConfiguration, completionHandler: @escaping (MLModel?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
-  public static func compileModel(at: URL, completionHandler: @escaping (Result<URL, any Error>) -> Void) { _idle(); return completionHandler(.failure(_unavailable())) }
-  public func parameterValue(for a: MLParameterKey) throws -> Any { throw _unavailable() }
-  public static func load(_ a: MLModelAsset, configuration: MLModelConfiguration) async throws -> MLModel { try await withCheckedThrowingContinuation { (done: CheckedContinuation<MLModel, any Error>) in load(a, configuration: configuration, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
+  public static var availableComputeDevices: [MLComputeDevice] { MLComputeDevice.allComputeDevices }
 }
 open class MLImageConstraint: NSObject, @unchecked Sendable {
   open var pixelsWide: Int = 0
@@ -64,30 +60,13 @@ open class MLSequenceConstraint: NSObject, @unchecked Sendable {
 }
 open class MLParameterDescription: NSObject, @unchecked Sendable {
   open var defaultValue: Any = ()
-  private var _key: MLParameterKey?; open var key: MLParameterKey { get { if let it = _key { return it }; let it: MLParameterKey = MLParameterKey(); _key = it; return it } set { _key = newValue } }
+  open var key = MLParameterKey("")
   open var numericConstraint: MLNumericConstraint? = nil
 }
 open class MLNumericConstraint: NSObject, @unchecked Sendable {
   open var minNumber: NSNumber = 0
   open var maxNumber: NSNumber = 0
   open var enumeratedNumbers: Set<NSNumber>? = nil
-}
-open class MLParameterKey: MLKey, @unchecked Sendable {
-  public static let numberOfNeighbors: MLParameterKey = MLParameterKey()
-  public static let linkedModelFileName: MLParameterKey = MLParameterKey()
-  public static let linkedModelSearchPath: MLParameterKey = MLParameterKey()
-  public static let weights: MLParameterKey = MLParameterKey()
-  public static let biases: MLParameterKey = MLParameterKey()
-  public static let learningRate: MLParameterKey = MLParameterKey()
-  public static let momentum: MLParameterKey = MLParameterKey()
-  public static let miniBatchSize: MLParameterKey = MLParameterKey()
-  public static let beta1: MLParameterKey = MLParameterKey()
-  public static let beta2: MLParameterKey = MLParameterKey()
-  public static let eps: MLParameterKey = MLParameterKey()
-  public static let epochs: MLParameterKey = MLParameterKey()
-  public static let shuffle: MLParameterKey = MLParameterKey()
-  public static let seed: MLParameterKey = MLParameterKey()
-  open func scoped(to: String) -> MLParameterKey { _idle(); return MLParameterKey() }
 }
 public struct MLOptimizationHints: @unchecked Sendable {
   public var reshapeFrequency: MLOptimizationHints.ReshapeFrequency = .frequent
@@ -102,130 +81,21 @@ extension MLOptimizationHints { public enum SpecializationStrategy: Sendable {
   case `default`
   case fastPrediction
 } }
-open class MLKey: NSObject, @unchecked Sendable {
-  open var name: String = ""
-  open var scope: String? = nil
-}
-public protocol MLCustomLayer {
-  func setWeightData(_ a: [Data]) throws
-  func outputShapes(forInputShapes: [[NSNumber]]) throws -> [[NSNumber]]
-  func evaluate(inputs: [MLMultiArray], outputs: [MLMultiArray]) throws
-}
-extension MLCustomLayer {
-  public func setWeightData(_ a: [Data]) throws { throw _unavailable() }
-  public func outputShapes(forInputShapes: [[NSNumber]]) throws -> [[NSNumber]] { throw _unavailable() }
-  public func evaluate(inputs: [MLMultiArray], outputs: [MLMultiArray]) throws { throw _unavailable() }
-}
-public protocol MLCustomModel {
-  func prediction(from: any MLFeatureProvider, options: MLPredictionOptions) throws -> any MLFeatureProvider
-  func predictions(from: any MLBatchProvider, options: MLPredictionOptions) throws -> any MLBatchProvider
-}
-extension MLCustomModel {
-  public func prediction(from: any MLFeatureProvider, options: MLPredictionOptions) throws -> any MLFeatureProvider { throw _unavailable() }
-  public func predictions(from: any MLBatchProvider, options: MLPredictionOptions) throws -> any MLBatchProvider { throw _unavailable() }
-}
-open class MLTask: NSObject, @unchecked Sendable {
-  open var taskIdentifier: String = ""
-  open var state: MLTaskState = .running
-  open var error: (any Error)? = nil
-  open func resume() { _idle() }
-  open func cancel() { _idle() }
-}
-public enum MLTaskState: Int, Sendable {
-  case running = 2
-  case suspended = 1
-  case cancelling = 3
-  case completed = 4
-  case failed = 5
-}
-open class MLUpdateTask: MLTask, @unchecked Sendable {
-  public convenience init(forModelAt: URL, trainingData: any MLBatchProvider, completionHandler: @escaping (MLUpdateContext) -> Void) throws { self.init() }
-  public convenience init(forModelAt: URL, trainingData: any MLBatchProvider, progressHandlers: MLUpdateProgressHandlers) throws { self.init() }
-  public convenience init(forModelAt: URL, trainingData: any MLBatchProvider, configuration: MLModelConfiguration? = nil, completionHandler: @escaping (MLUpdateContext) -> Void) throws { self.init() }
-  public convenience init(forModelAt: URL, trainingData: any MLBatchProvider, configuration: MLModelConfiguration? = nil, progressHandlers: MLUpdateProgressHandlers) throws { self.init() }
-  public convenience init(forModelAtURL: URL, trainingData: any MLBatchProvider, completionHandler: @escaping (MLUpdateContext) -> Void) throws { self.init() }
-  public convenience init(forModelAtURL: URL, trainingData: any MLBatchProvider, progressHandlers: MLUpdateProgressHandlers) throws { self.init() }
-  public convenience init(forModelAtURL: URL, trainingData: any MLBatchProvider, configuration: MLModelConfiguration? = nil, completionHandler: @escaping (MLUpdateContext) -> Void) throws { self.init() }
-  public convenience init(forModelAtURL: URL, trainingData: any MLBatchProvider, configuration: MLModelConfiguration? = nil, progressHandlers: MLUpdateProgressHandlers) throws { self.init() }
-  open func resume(withParameters: [MLParameterKey : Any]) { _idle() }
-}
-open class MLUpdateContext: NSObject, @unchecked Sendable {
-  open var event: MLUpdateProgressEvent = []
-  private var _task: MLUpdateTask?; open var task: MLUpdateTask { get { if let it = _task { return it }; let it: MLUpdateTask = MLUpdateTask(); _task = it; return it } set { _task = newValue } }
-  open var parameters: [MLParameterKey : Any] = [:]
-  open var metrics: [MLMetricKey : Any] = [:]
-  private var _model: (any MLModel & MLWritable)?; open var model: any MLModel & MLWritable { get { _model ?? _missing() } set { _model = newValue } }
-}
-public struct MLUpdateProgressEvent: OptionSet, @unchecked Sendable {
-  public let rawValue: Int
-  public init(rawValue: Int) { self.rawValue = rawValue }
-  public static let trainingBegin = MLUpdateProgressEvent(rawValue: 1 << 0)
-  public static let miniBatchEnd = MLUpdateProgressEvent(rawValue: 4)
-  public static let epochEnd = MLUpdateProgressEvent(rawValue: 2)
-}
-open class MLMetricKey: MLKey, @unchecked Sendable {
-  public static let lossValue: MLMetricKey = MLMetricKey()
-  public static let epochIndex: MLMetricKey = MLMetricKey()
-  public static let miniBatchIndex: MLMetricKey = MLMetricKey()
-}
-public protocol MLWritable: NSObjectProtocol {
-  func write(to: URL) throws
-}
-extension MLWritable {
-  public func write(to: URL) throws { throw _unavailable() }
-}
-open class MLUpdateProgressHandlers: NSObject, @unchecked Sendable {
-  public convenience init(forEvents: MLUpdateProgressEvent, progressHandler: ((MLUpdateContext) -> Void)? = nil, completionHandler: @escaping (MLUpdateContext) -> Void) { self.init() }
-}
 extension MLFeatureValue.ImageOption {
   public init(_ rawValue: String) { self.rawValue = rawValue }
 }
 extension MLMultiArray {
-  public func transfer(to: MLMultiArray) { _idle() }
-}
-open class MLSequence: NSObject, @unchecked Sendable {
-  open var type: MLFeatureType = .int64
-  open var stringValues: [String] = []
-  open var int64Values: [NSNumber] = []
-  public convenience init(strings: [String]) { self.init() }
-  public convenience init(int64s: [NSNumber]) { self.init() }
-  public convenience init(empty: MLFeatureType) { self.init() }
-  public convenience init(int64Array: [NSNumber]) { self.init() }
-  public convenience init(stringArray: [String]) { self.init() }
-}
-public struct MLSendableFeatureValue: @unchecked Sendable {
-  public var doubleValue: Double? = nil
-  public var float16Value: Float16? = nil
-  public var floatValue: Float? = nil
-  public var integerDictionaryValue: [Int : Double]? = nil
-  public var integerValue: Int? = nil
-  public var isScalar: Bool = false
-  public var isShapedArray: Bool = false
-  public var isUndefined: Bool = false
-  public var stringArrayValue: [String]? = nil
-  public var stringDictionaryValue: [String : Double]? = nil
-  public var stringValue: String? = nil
-  public var type: MLFeatureType = .int64
-  public init(undefined: MLFeatureType) {  }
-  init() {}
-}
-open class MLModelAsset: NSObject, @unchecked Sendable {
-  public convenience init(specification: Data) throws { self.init() }
-  public convenience init(specification: Data, blobMapping: [URL : Data]) throws { self.init() }
-  public convenience init(url: URL) throws { self.init() }
-  public convenience init(URL: URL) throws { self.init() }
-  open func functionNames(completionHandler: @escaping ([String]?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
-  open func modelDescription(completionHandler: @escaping (MLModelDescription?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
-  open func modelDescription(ofFunctionNamed: String, completionHandler: @escaping (MLModelDescription?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
-  open var functionNames: [String] { get async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[String], any Error>) in functionNames(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } } }
-  open var modelDescription: MLModelDescription { get async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<MLModelDescription, any Error>) in modelDescription(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } } }
-  open func modelDescription(ofFunctionNamed: String) async throws -> MLModelDescription { try await withCheckedThrowingContinuation { (done: CheckedContinuation<MLModelDescription, any Error>) in modelDescription(ofFunctionNamed: ofFunctionNamed, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
+  /// Copies all numbers into an array of the same shape, whose numbers may be of another type.
+  public func transfer(to other: MLMultiArray) { precondition(other.shape == shape, "MLMultiArray: the shapes differ"); for i in 0..<count { other[i] = self[i] } }
 }
 public enum MLComputeDevice: Sendable {
   case cpu(MLCPUComputeDevice)
   case gpu(MLGPUComputeDevice)
   case neuralEngine(MLNeuralEngineComputeDevice)
-  public static var allComputeDevices: [MLComputeDevice] { [] }
+  public static let allComputeDevices: [MLComputeDevice] = [.cpu(MLCPUComputeDevice())]
+}
+extension MLComputeDevice: CustomStringConvertible {
+  public var description: String { switch self { case .cpu(let d): d.description; case .gpu(let d): d.description; case .neuralEngine(let d): d.description } }
 }
 open class MLCPUComputeDevice: NSObject, @unchecked Sendable {
 }
@@ -236,88 +106,6 @@ open class MLNeuralEngineComputeDevice: NSObject, @unchecked Sendable {
 }
 public protocol MLComputeDeviceProtocol: NSObjectProtocol {
 }
-open class MLComputePlan: NSObject, @unchecked Sendable {
-  open var modelStructure: MLModelStructure = .unsupported
-  public static func load(asset: MLModelAsset, configuration: MLModelConfiguration) async throws -> MLComputePlan { throw _unavailable() }
-  public static func load(contentsOf: URL, configuration: MLModelConfiguration) async throws -> MLComputePlan { throw _unavailable() }
-  open func deviceUsage(for a: MLModelStructure.NeuralNetwork.Layer) -> MLComputePlan.DeviceUsage? { _idle(); return nil }
-  open func deviceUsage(for a: MLModelStructure.Program.Operation) -> MLComputePlan.DeviceUsage? { _idle(); return nil }
-  open func estimatedCost(of: MLModelStructure.Program.Operation) -> MLComputePlan.Cost? { _idle(); return nil }
-}
-extension MLComputePlan { public struct DeviceUsage: @unchecked Sendable {
-  private var _preferred: MLComputeDevice?; public var preferred: MLComputeDevice { get { _preferred ?? _missing() } set { _preferred = newValue } }
-  public var supported: [MLComputeDevice] = []
-  init() {}
-} }
-extension MLComputePlan { public struct Cost: @unchecked Sendable {
-  public var weight: Double = 0
-  init() {}
-} }
-public enum MLModelStructure: Sendable {
-  case neuralNetwork(MLModelStructure.NeuralNetwork)
-  case pipeline(MLModelStructure.Pipeline)
-  case program(MLModelStructure.Program)
-  case unsupported
-  public static func load(asset: MLModelAsset) async throws -> MLModelStructure { throw _unavailable() }
-  public static func load(contentsOf: URL) async throws -> MLModelStructure { throw _unavailable() }
-}
-extension MLModelStructure { public struct NeuralNetwork: @unchecked Sendable {
-  public var layers: [MLModelStructure.NeuralNetwork.Layer] = []
-  init() {}
-} }
-extension MLModelStructure.NeuralNetwork { public struct Layer: @unchecked Sendable {
-  public var inputNames: [String] = []
-  public var name: String = ""
-  public var outputNames: [String] = []
-  public var type: String = ""
-  init() {}
-} }
-extension MLModelStructure { public struct Pipeline: @unchecked Sendable {
-  public var subModelNames: [String] = []
-  public var subModels: [MLModelStructure] = []
-  init() {}
-} }
-extension MLModelStructure { public struct Program: @unchecked Sendable {
-  public var functions: [String : MLModelStructure.Program.Function] = [:]
-  init() {}
-} }
-extension MLModelStructure.Program { public struct Argument: @unchecked Sendable {
-  public var bindings: [MLModelStructure.Program.Binding] = []
-  init() {}
-} }
-extension MLModelStructure.Program { public struct Block: @unchecked Sendable {
-  public var inputs: [MLModelStructure.Program.NamedValueType] = []
-  public var operations: [MLModelStructure.Program.Operation] = []
-  public var outputNames: [String] = []
-  init() {}
-} }
-extension MLModelStructure.Program { public struct Function: @unchecked Sendable {
-  private var _block: MLModelStructure.Program.Block?; public var block: MLModelStructure.Program.Block { get { _block ?? MLModelStructure.Program.Block() } set { _block = newValue } }
-  public var inputs: [MLModelStructure.Program.NamedValueType] = []
-  init() {}
-} }
-extension MLModelStructure.Program { public struct NamedValueType: @unchecked Sendable {
-  public var name: String = ""
-  private var _type: MLModelStructure.Program.ValueType?; public var type: MLModelStructure.Program.ValueType { get { _type ?? MLModelStructure.Program.ValueType() } set { _type = newValue } }
-  init() {}
-} }
-extension MLModelStructure.Program { public struct Operation: @unchecked Sendable {
-  public var blocks: [MLModelStructure.Program.Block] = []
-  public var inputs: [String : MLModelStructure.Program.Argument] = [:]
-  public var operatorName: String = ""
-  public var outputs: [MLModelStructure.Program.NamedValueType] = []
-  init() {}
-} }
-extension MLModelStructure.Program { public struct Value: @unchecked Sendable {
-  init() {}
-} }
-extension MLModelStructure.Program { public struct ValueType: @unchecked Sendable {
-  init() {}
-} }
-extension MLModelStructure.Program { public enum Binding: Sendable {
-  case name(String)
-  case value(MLModelStructure.Program.Value)
-} }
 public struct MLComputePolicy: @unchecked Sendable {
   private var _which = ""
   public static var cpuAndGPU: MLComputePolicy { var it = MLComputePolicy(); it._which = "cpuAndGPU"; return it }

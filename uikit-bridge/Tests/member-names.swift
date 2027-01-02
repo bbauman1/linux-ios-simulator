@@ -96,6 +96,7 @@ final class Scenes: UIResponder, UIWindowSceneDelegate {
 }
 @objc protocol Routing { func routeHome(_ x: AnyObject) }
 final class Router: NSObject, Routing { var got: String?; @objc func routeHome(_ x: AnyObject) { got = x as? String ?? "?" } }
+final class Ticks: NSObject { @objc func tick(_ link: CADisplayLink) {} }
 @main struct Main {
   @MainActor static func main() {
     var failed = 0
@@ -116,7 +117,7 @@ final class Router: NSObject, Routing { var got: String?; @objc func routeHome(_
     check(card.alignmentRect(forFrame: card.frame).width == 8 && card.frame(forAlignmentRect: card.frame) == card.frame, "alignment")
     let object: NSObject = card
     object.accessibilityLabel = "Card"; check(card.accessibilityLabel == "Card", "a view held as an object")
-    card.accessibilityIdentifier = "card"; check(object.accessibilityIdentifier == "card", "and read as one")
+    card.accessibilityIdentifier = "card"; check((object as? any UIAccessibilityIdentification)?.accessibilityIdentifier == "card", "and read as one")
     let page = Page(); page.view.addSubview(card)
     page.setContentScrollView(grid, for: .top); check(page.contentScrollView(for: .top) === grid && page.contentScrollView(for: .bottom) == nil, "content scroll view")
     page.addKeyCommand(UIKeyCommand(input: "k", modifierFlags: .command, action: #selector(Page.toggleBoldface(_:)))); check(page.keyCommands?.count == 1, "key commands")
@@ -217,6 +218,21 @@ final class Router: NSObject, Routing { var got: String?; @objc func routeHome(_
     let written = UITextView(); written.text = "one two"
     check(UITextDirection.layout(.left).rawValue == UITextLayoutDirection.left.rawValue && written.tokenizer.isPosition(written.beginningOfDocument, atBoundary: .word, inDirection: .storage(.backward)), "directions of text")
     check(UIMenu(options: .displayInline, preferredElementSize: .small, children: []).preferredElementSize == .small && UIMenu(children: []).preferredElementSize == .automatic, "sizes of menu elements")
+    let scroller = UIScrollView(frame: CGRect(x: 0, y: 0, width: 100, height: 80)); scroller.contentInset.top = 10
+    check(scroller.visibleSize == CGSize(width: 100, height: 80) && NSParagraphStyle.defaultWritingDirection(forLanguage: "ar") == .rightToLeft && NSParagraphStyle.defaultWritingDirection(forLanguage: nil) == .leftToRight, "visible size and direction")
+    let asked = UIPasteboard.withUniqueName()
+    for (text, isAddress, isNumber) in [("https://example.com/a?b=1", true, false), ("example.com/a", true, false), ("42.5", false, true), ("me@example.com", false, false), ("Two words.", false, false)] {
+        asked.string = text
+        asked.detectPatterns(for: [\.probableWebURL, \.number, \.probableWebSearch]) { found in
+            let found = (try? found.get()) ?? []; check(found.contains(\.probableWebURL) == isAddress && found.contains(\.number) == isNumber && found.contains(\.probableWebSearch) != isAddress, "kind of \(text)")
+        }
+    }
+    UIPasteboard.remove(withName: asked.name)
+    let ticks = Ticks(), ticking = UIScreen.main.displayLink(withTarget: ticks, selector: #selector(Ticks.tick(_:)))
+    check(UIScreen.screens == [UIScreen.main] && UIScreen.main.mirrored == nil && ticking?.isPaused == false && UIScreen.didConnectNotification != UIScreen.didDisconnectNotification, "the only screen")
+    let marked = UITab(title: "T", image: nil, identifier: "t"); marked.accessibilityIdentifier = "first"; check(marked.accessibilityIdentifier == "first", "a tab's identifier for tests")
+    let behind = UISheetPresentationController(presentedViewController: UIViewController(), presenting: nil); behind.backgroundEffect = UIColorEffect(color: .systemBackground)
+    check(behind.backgroundEffect == UIColorEffect(color: .systemBackground) && behind.backgroundEffect != UIColorEffect(color: .red), "a colour behind a sheet")
     print(failed == 0 ? "member names: passed" : "member names: \(failed) failed"); exit(failed == 0 ? 0 : 1)
   }
 }

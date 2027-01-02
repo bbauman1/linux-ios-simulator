@@ -26,6 +26,7 @@ extension SceneArchive {
       case "SKEmitterNode": SKEmitterNode()
       case "SKCameraNode": SKCameraNode()
       case "SKEffectNode": SKEffectNode()
+      case "SKTransformNode": SKTransformNode()
       case "SKCropNode": SKCropNode()
       case "SKLightNode": SKLightNode()
       case "SKAudioNode": SKAudioNode()

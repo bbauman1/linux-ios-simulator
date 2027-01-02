@@ -1,4 +1,5 @@
 import Observation
+import SwiftUI
 import UIKit
 
 // Swift 6.3 crashes over such a default argument without parentheses, which the rewriter adds.
@@ -19,11 +20,24 @@ func isGrey(_ pixels: [UInt8]) -> [Bool] {
         [(43, 45, 47), (81, 81, 81)].contains { abs(Int(pixels[i]) - $0) < 4 && abs(Int(pixels[i + 1]) - $1) < 4 && abs(Int(pixels[i + 2]) - $2) < 4 }
     }
 }
+// The initializer that the rewriter writes for this one stands in an extension, which doesn't see Pulse by its short name.
+enum Haptics {
+    struct Pulse { static let usual = 0.5; var interval = Pulse.usual, pause: Double = Pulse.usual; private var last: Double? }
+}
+// Swift 6.3 gives up on this choice in a view, unless the rewriter writes .none for nil.
+struct Opener: View {
+    let counter: Counter, isOn: Bool
+    var open: (@MainActor (String) throws -> Int)? { isOn ? counter.open(path:) : nil }
+    var body: some View { Text("") }
+}
+extension Counter { func open(path: String) throws -> Int { path.count } }
 @main struct Test {
     static func main() async throws {
-        let passed = try await Router().calculate(4, true) == [8] && isGrey([44, 46, 47, 0, 81, 90, 81, 0]) == [true, false]
+        var passed = try await Router().calculate(4, true) == [8] && isGrey([44, 46, 47, 0, 81, 90, 81, 0]) == [true, false] && Haptics.Pulse(interval: 2).pause == 0.5
         let counter = await Counter()
+        let opened = try await Opener(counter: counter, isOn: true).open?("abc"), none = await Opener(counter: counter, isOn: false).open == nil
         Task { @MainActor in counter.count = 2 }
+        passed = passed && opened == 3 && none
         var seen: [Int] = []
         for await n in observed({ counter.count }) { seen.append(n); if n == 2 { break } }
         for await text in observed({ "\(counter.count)!" }) { if text != "2!" { seen = [] }; break }

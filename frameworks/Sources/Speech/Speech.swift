@@ -105,7 +105,7 @@ open class SFSpeechRecognizer: NSObject, @unchecked Sendable {
   public let locale: Locale
   open weak var delegate: (any SFSpeechRecognizerDelegate)?
   open var defaultTaskHint = SFSpeechRecognitionTaskHint.unspecified, queue = OperationQueue.main
-  open var supportsOnDeviceRecognition: Bool { said != nil }
+  open var supportsOnDeviceRecognition = said != nil
   /// `SFSpeechRecognizer()` can fail too, which only works as a default, because NSObject's own `init()` cannot.
   public init?(locale: Locale = Locale(identifier: "en-US")) { self.locale = locale }
   open var isAvailable: Bool { said != nil }
@@ -199,10 +199,10 @@ public actor SpeechAnalyzer {
   private static func connect(_ modules: [any SpeechModule]) -> [AsyncStream<Double>.Continuation] {
     modules.map { module in let (stream, one) = AsyncStream<Double>.makeStream(); Task { await module._hear(stream) }; return one }
   }
-  public init<S: AsyncSequence & Sendable>(inputSequence: S, modules: [any SpeechModule], options: Options? = nil, analysisContext: AnalysisContext = AnalysisContext(), volatileRangeChangedHandler: (@Sendable (CMTimeRange, Bool, Bool) -> Void)? = nil) where S.Element == AnalyzerInput {
+  @preconcurrency public init<S: AsyncSequence & Sendable>(inputSequence: S, modules: [any SpeechModule], options: Options? = nil, analysisContext: AnalysisContext = AnalysisContext(), volatileRangeChangedHandler: (@Sendable (CMTimeRange, Bool, Bool) -> Void)? = nil) where S.Element == AnalyzerInput {
     self.modules = modules; sound = Self.connect(modules); context = analysisContext; let sound = sound; work = Task { do { for try await input in inputSequence { for one in sound { one.yield(input.seconds) } } } catch {} }
   }
-  public init(inputAudioFile: AVAudioFile, modules: [any SpeechModule], options: Options? = nil, analysisContext: AnalysisContext = AnalysisContext(), finishAfterFile: Bool = false, volatileRangeChangedHandler: (@Sendable (CMTimeRange, Bool, Bool) -> Void)? = nil) async throws {
+  @preconcurrency public init(inputAudioFile: AVAudioFile, modules: [any SpeechModule], options: Options? = nil, analysisContext: AnalysisContext = AnalysisContext(), finishAfterFile: Bool = false, volatileRangeChangedHandler: (@Sendable (CMTimeRange, Bool, Bool) -> Void)? = nil) async throws {
     self.modules = modules; sound = Self.connect(modules); context = analysisContext; try await start(inputAudioFile: inputAudioFile, finishAfterFile: finishAfterFile)
   }
   /// Modules that were there already go on. Those that are gone end.

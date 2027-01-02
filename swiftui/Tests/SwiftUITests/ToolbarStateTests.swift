@@ -18,4 +18,12 @@ import Foundation
         h.tap(h.element(label: "Done")); h.advance(to: 6)
         #expect(h.element(label: "behind") != nil && h.element(label: "behind")?.covered == nil)
     }
+    @Test func aLoopMakesItems() {
+        enum Tint: ShapeStyle { case warm }  // needs no resolve(in:)
+        let h = phone(NavigationStack { Text("x").toolbar {
+            ToolbarItem(placement: .primaryAction) { Button("One") {} }
+            ForEach(2..<4, id: \.self) { n in ToolbarItem(placement: .primaryAction) { Button("Item \(n)") {} }.visibilityPriority(.low) }
+        } }, ios: 27)
+        for name in ["One", "Item 2", "Item 3"] { #expect(h.element(label: name) != nil, "\(name)") }
+    }
 }

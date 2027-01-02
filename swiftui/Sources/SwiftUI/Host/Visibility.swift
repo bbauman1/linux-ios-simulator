@@ -34,7 +34,7 @@
             for node in nodes { node.appear() }
         } else {
             func visit(_ node: Node) {
-                if let node = node as? any DrawnNode, !node.ignoresHiding, node.leave() { wait(node) }
+                if let node = node.asDrawn, !node.ignoresHiding, node.leave() { wait(node) }
                 node.children.forEach(visit)
             }
             visit(node)
@@ -64,7 +64,7 @@ private final class VisibilityNode<Content: View>: Node {
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        let (content, kind): (any View, VisibilityView<Content>.Kind) = apart { let view = view as! VisibilityView<Content>; return (view.content, view.kind) }
+        let (content, kind): (any View, VisibilityView<Content>.Kind) = apart { look(view, as: VisibilityView<Content>.self) { ($0.pointee.content, $0.pointee.kind) } }
         if scope == nil {
             var isOn = true, holdsTabs = false
             switch kind {
@@ -84,7 +84,7 @@ private final class VisibilityNode<Content: View>: Node {
     }
     override var readsAllItems: Bool { true }
     override func makeItems() -> [LayoutItem] {
-        guard case .tab = (view as! VisibilityView<Content>).kind else { return super.makeItems() }
+        guard case .tab = look(view, as: VisibilityView<Content>.self, { $0.pointee.kind }) else { return super.makeItems() }
         return super.makeItems().map { [scope, id, host, env] in TraitItem($0, id: host.itemID(id, $0.id), env: env) { $0.visibility = scope } }
     }
 }

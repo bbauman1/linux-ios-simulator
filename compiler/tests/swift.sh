@@ -95,14 +95,26 @@ if [ -e "$ov/include/WebKit/WebKit.h" ] && [ -n "${UIKIT_LIB:-}" ] && [ -n "${OB
     -lCoreFoundation -lImageIO -lCoreText -lMediaFrameworks \
     -Xlinker --allow-shlib-undefined)
   quiet "$SWIFTC" "${F[@]}" "$O/objc_frameworks.o" "${L[@]}" -o "$O/objc_frameworks"
+  quiet "${C[@]}" -c audio_toolbox.m -o "$O/audio_toolbox.o"; quiet "$SWIFTC" "${F[@]}" "$O/audio_toolbox.o" "${L[@]}" -lswiftAudioToolbox -ldispatch -lm -o "$O/audio_toolbox"
+  quiet "${C[@]}" -c c_streams.m -o "$O/c_streams.o"; quiet "$SWIFTC" "${F[@]}" "$O/c_streams.o" "${L[@]}" -lswiftAudioToolbox -lswiftAccelerate -ldispatch -lm -o "$O/c_streams"
   quiet "$SWIFTC" "${F[@]}" -I ../../objc-frameworks/include -import-objc-header web/Reader.h web/main.swift "$O/Reader.o" "${L[@]}" -o "$O/web"
   HOME=$O/home LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/objc_frameworks"
+  quiet "${C[@]}" -c mapkit.m -o "$O/mapkit.o"; quiet "$SWIFTC" "${F[@]}" "$O/mapkit.o" "${L[@]}" -lswiftMapKit -lswiftCoreLocation -lswiftUserNotifications -ldispatch -lm -o "$O/mapkit"
+  HOME=$O/home SIM_NETWORK=none SIM_LOCATION=1,1 SIM_NOTIFICATIONS=allow LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/mapkit"
+  quiet clang++ -std=gnu++17 -fblocks -include SIMAppleCxx.h -DF_FULLFSYNC=F_GETOWN -DF_BARRIERFSYNC=F_GETOWN -I../../objc-frameworks/include -I../../uikit/include -I"$ov/include" -I"$ov/essentials" -c apple_cxx.cpp -o "$O/apple_cxx.o"
+  quiet "$SWIFTC" "${F[@]}" "$O/apple_cxx.o" "${L[@]}" -lstdc++ -o "$O/apple_cxx"
+  LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/apple_cxx"
+  # Objective-C++ of such a package gets both headers in front
+  echo "#import <Foundation/Foundation.h>" | quiet clang++ "${C[@]:1}" -fno-modules -std=gnu++17 -x objective-c++ -include SIMAppleCxx.h -fsyntax-only -
+  HOME=$O/home LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/audio_toolbox"
+  HOME=$O/home LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/c_streams"
   HOME=$O/home LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/web"
   if [ -e "$ov/include/Metal/Metal.h" ]; then
-    quiet "${C[@]}" -Wno-deprecated-declarations -fsyntax-only metal/Painter.m  # with modules, as most apps are built
+    quiet "${C[@]}" -Wno-deprecated-declarations -fsyntax-only metal/Painter.m metal/Game.m  # with modules, as most apps are built
     quiet "${C[@]}" -fno-modules -Wno-deprecated-declarations -c metal/Painter.m -o "$O/Painter.o"
-    quiet "$SWIFTC" "${F[@]}" -Xcc -I"$ov/include" -Xcc -I"$ov/essentials" -Xcc -I../../objc-frameworks/include -I metal metal/main.swift "$O/Painter.o" \
-      -L "$UIKIT_LIB" -L "$OBJC_FRAMEWORKS" -lUIKit -lMediaFrameworks -lCoreFoundation -lswiftMetalPerformanceShaders -Xlinker --allow-shlib-undefined -o "$O/metal"
+    quiet "${C[@]}" -fno-modules -Wno-deprecated-declarations -c metal/Game.m -o "$O/Game.o"
+    quiet "$SWIFTC" "${F[@]}" -Xcc -I"$ov/include" -Xcc -I"$ov/essentials" -Xcc -I../../objc-frameworks/include -I metal metal/main.swift "$O/Painter.o" "$O/Game.o" \
+      -L "$UIKIT_LIB" -L "$OBJC_FRAMEWORKS" -lUIKit -lMediaFrameworks -lCoreFoundation -lswiftMetalPerformanceShaders -lswiftCoreImage -lswiftSceneKit -lswiftSpriteKit -lswiftGameKit -Xlinker --allow-shlib-undefined -o "$O/metal"
     TAPSIM_METALC=$(realpath ../../objc-frameworks/metal/metalc) HOME=$O/home LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/metal"
   fi
 fi

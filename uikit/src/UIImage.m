@@ -39,7 +39,11 @@ NSDictionary *SIMAssets(NSBundle *b) {
 NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitCollection *t, CGFloat scale) {
   BOOL pad = SIMOnPad();
   NSDictionary *env = @{@"idiom" : pad ? @"ipad" : @"iphone", @"luminosity" : t.userInterfaceStyle == UIUserInterfaceStyleDark ? @"dark" : @"light",
-                        @"widthClass" : SIMIsPad() ? @"regular" : @"compact", @"heightClass" : @"regular"};
+                        @"widthClass" : SIMIsPad() ? @"regular" : @"compact", @"heightClass" : @"regular",
+                        @"direction" : SIMAppIsRightToLeft() ? @"right-to-left" : @"left-to-right"};
+  // A picture with one direction only is shown for both, and UIImageView turns it around for the other one.
+  NSMutableSet *directions = [NSMutableSet new];
+  for (NSDictionary *v in variants) if (v[@"traits"][@"direction"]) [directions addObject:v[@"traits"][@"direction"]];
   NSDictionary *best = nil;
   NSInteger bestTraits = 0;
   double bestCost = 0;
@@ -48,7 +52,7 @@ NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitCollection 
     BOOL fits = YES;
     // What is only for the other kind of device comes last, so that an app without a picture for this one still shows something.
     BOOL other = [traits[@"idiom"] isEqual:pad ? @"iphone" : @"ipad"];
-    for (NSString *k in traits) if (![env[k] isEqual:traits[k]] && !(other && [k isEqual:@"idiom"])) fits = NO;
+    for (NSString *k in traits) if (![env[k] isEqual:traits[k]] && !(other && [k isEqual:@"idiom"]) && !(directions.count == 1 && [k isEqual:@"direction"])) fits = NO;
     if (!fits) continue;
     NSInteger count = (NSInteger)traits.count - (other ? 100 : 0);
     double s = [v[@"scale"] doubleValue] ?: 1;
@@ -77,6 +81,7 @@ UIImage *SIMAppIcon(void) {
 - (id)copyWithZone:(NSZone *)z { return self; }
 @end
 @implementation UIImageSymbolConfiguration { @package CGFloat _size; UIImageSymbolWeight _weight; UIImageSymbolScale _scale; NSArray<UIColor *> *_colors; }  // colours: front layer first
++ (UIImageSymbolConfiguration *)unspecifiedConfiguration { return [UIImageSymbolConfiguration new]; }
 + (instancetype)configurationWithPointSize:(CGFloat)p { return [self configurationWithPointSize:p weight:0]; }
 + (instancetype)configurationWithPointSize:(CGFloat)p weight:(UIImageSymbolWeight)w { return [self configurationWithPointSize:p weight:w scale:0]; }
 + (instancetype)configurationWithPointSize:(CGFloat)p weight:(UIImageSymbolWeight)w scale:(UIImageSymbolScale)s {
@@ -259,6 +264,10 @@ static const int32_t kExif[] = {1, 3, 8, 6, 2, 4, 5, 7};  // for each UIImageOri
     i->_bundle = b; i->_name = [n copy];
     if ([entry[@"rendering"] isEqual:@"template"]) i->_renderingMode = UIImageRenderingModeAlwaysTemplate;
     if ([entry[@"rendering"] isEqual:@"original"]) i->_renderingMode = UIImageRenderingModeAlwaysOriginal;
+    if (r[@"traits"][@"direction"]) {
+      i->_flipsForRightToLeftLayoutDirection = YES;
+      for (NSDictionary *o in entry[@"renditions"]) if (o[@"traits"][@"direction"] && ![o[@"traits"][@"direction"] isEqual:r[@"traits"][@"direction"]]) i->_flipsForRightToLeftLayoutDirection = NO;
+    }
     NSDictionary *c = r[@"capInsets"];
     if (c) {
       i->_capInsets = UIEdgeInsetsMake([c[@"top"] doubleValue] / s, [c[@"left"] doubleValue] / s, [c[@"bottom"] doubleValue] / s, [c[@"right"] doubleValue] / s);
@@ -390,6 +399,7 @@ static SimSymbolMatch Find(NSString *n, double size, NSInteger weight, NSInteger
 + (UIImage *)checkmarkImage { return [self systemImageNamed:@"checkmark"]; }
 + (UIImage *)strokedCheckmarkImage { return [self systemImageNamed:@"checkmark.circle"]; }
 - (UIImageConfiguration *)configuration { return _config; }
+- (UIImageSymbolConfiguration *)symbolConfiguration { return _config ?: _symbol ? UIImageSymbolConfiguration.unspecifiedConfiguration : nil; }
 - (UIImage *)imageByApplyingSymbolConfiguration:(UIImageSymbolConfiguration *)c {
   if (!_symbol) return self;
   UIImage *i = [self simSymbolWithConfiguration:_config ? [_config configurationByApplyingConfiguration:c] : c];
@@ -567,7 +577,27 @@ NSString *SIMPhotosFolder(void) {
   NSString *home = @(getenv("CFFIXED_USER_HOME") ?: getenv("HOME") ?: "");
   return [home.length ? home : NSHomeDirectory() stringByAppendingPathComponent:@"Photos"];
 }
+// Saving needs the user's permission. Swift's Photos asks and remembers, so that the app sees the answer there too.
+static void Answered(void *context, _Bool allowed) {
+  void (^then)(NSError *) = (__bridge_transfer id)context;
+  NSError *e = allowed ? nil : [NSError errorWithDomain:@"ALAssetsLibraryErrorDomain" code:-3310 userInfo:@{NSLocalizedDescriptionKey : @"Data unavailable", NSLocalizedFailureReasonErrorKey : @"The user has denied the application access to their media."}];
+  dispatch_async(dispatch_get_main_queue(), ^{ then(e); });
+}
+void SIMBeforeAddingPhotos(void (^then)(NSError *)) {
+  static void (*ask)(void *, void (*)(void *, _Bool)); static dispatch_once_t once;
+  dispatch_once(&once, ^{ void *photos = dlopen("libPhotos.so", RTLD_LAZY); if (photos) ask = dlsym(photos, "simAskToAddPhotos"); });
+  void *context = (__bridge_retained void *)[then copy];
+  if (ask) ask(context, Answered);
+  else Answered(context, strcmp(getenv("SIM_PHOTOS_ACCESS") ?: "", "deny") != 0);
+}
+static void SavePhoto(UIImage *i, id target, SEL done, void *context);
 void UIImageWriteToSavedPhotosAlbum(UIImage *i, id target, SEL done, void *context) {
+  SIMBeforeAddingPhotos(^(NSError *refused) {
+    if (!refused) SavePhoto(i, target, done, context);
+    else if (target && done) ((void (*)(id, SEL, UIImage *, NSError *, void *))[target methodForSelector:done])(target, done, i, refused, context);
+  });
+}
+static void SavePhoto(UIImage *i, id target, SEL done, void *context) {
   NSString *dir = SIMPhotosFolder();
   NSFileManager *fm = NSFileManager.defaultManager;
   NSError *error = nil;
@@ -633,7 +663,11 @@ SIMCGContext *SIMImageContext(size_t w, size_t h, double k, BOOL opaque);  // CG
   return self;
 }
 - (CGContextRef)CGContext { return _c.ref; }
-- (UIImage *)currentImage { return [[UIImage alloc] initTaking:sr_context_copy_image(_c->_c)]; }
+- (UIImage *)currentImage {
+  UIImage *i = [[UIImage alloc] initTaking:sr_context_copy_image(_c->_c)]; SIMCGImage *g = (__bridge SIMCGImage *)(void *)i.CGImage;
+  if (g) { g->_drawn = YES; g->_opaque = [(UIGraphicsImageRendererFormat *)self.format opaque]; }
+  return i;
+}
 @end
 
 @implementation UIGraphicsImageRenderer { CGRect _bounds; }
@@ -812,9 +846,12 @@ void UIRectFill(CGRect r) { CGContextRef c = UIGraphicsGetCurrentContext(); if (
   self.image = i;
   [self simRegister];
 }
+- (void)dealloc {}  // its own, for apps that swap it
 @end
 
 @implementation UIGraphicsImageRendererFormat (UIImageRange)
++ (instancetype)formatForTraitCollection:(UITraitCollection *)t { UIGraphicsImageRendererFormat *f = [self defaultFormat]; if (t.displayScale > 0) f.scale = t.displayScale; return f; }
+- (BOOL)supportsHighDynamicRange { return NO; }
 - (UIGraphicsImageRendererFormatRange)preferredRange { return UIGraphicsImageRendererFormatRangeStandard; }
 - (void)setPreferredRange:(UIGraphicsImageRendererFormatRange)r {}
 @end
@@ -828,6 +865,8 @@ void UIRectFill(CGRect r) { CGContextRef c = UIGraphicsGetCurrentContext(); if (
 @end
 @implementation UIImage (UIImageForObjectiveC)
 - (CIImage *)CIImage { return nil; }
+@end
+@implementation UIImage (UIImageCoding)
 + (BOOL)supportsSecureCoding { return YES; }
 - (instancetype)initWithCoder:(NSCoder *)c {
   NSData *data = [c decodeObjectOfClass:[NSData class] forKey:@"SIMImageData"];

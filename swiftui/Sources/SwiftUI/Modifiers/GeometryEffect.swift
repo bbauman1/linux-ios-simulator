@@ -36,15 +36,67 @@ extension View {
     nonisolated public func transformEffect(_ transform: CGAffineTransform) -> some View { projectionEffect(ProjectionTransform(transform)) }
 }
 #endif
-func inverse(of m: [Double]) -> [Double]? {
+extension ProjectionTransform {
+    init(_ values: [Double]) { self.values = values }
+    /// From the coordinates inside one set of effects to those inside another. Nil when they are the same.
+    static func change(from a: Self?, to b: Self?) -> Self? {
+        if a == b { return nil }
+        guard let b else { return a }
+        return a.map { $0.concatenating(b.inverted()) } ?? b.inverted()
+    }
+}
+extension CGRect {
+    /// The smallest upright rectangle around this one when it is drawn with the transform.
+    func around(_ transform: ProjectionTransform) -> CGRect {
+        let m = transform.values, corners = [CGPoint(x: minX, y: minY), CGPoint(x: maxX, y: minY), CGPoint(x: minX, y: maxY), CGPoint(x: maxX, y: maxY)].map { $0.applying(m) }
+        let xs = corners.map(\.x), ys = corners.map(\.y)
+        return CGRect(x: xs.min()!, y: ys.min()!, width: xs.max()! - xs.min()!, height: ys.max()! - ys.min()!)
+    }
+}
+extension RenderNode {
+    /// What the node's transforms do to places in the coordinates of its frame.
+    var placement: ProjectionTransform {
+        transforms.reduce(ProjectionTransform()) { all, transform in
+            func about(_ p: CGPoint, _ m: [Double]) -> ProjectionTransform {
+                let x = Double(p.x), y = Double(p.y)
+                return ProjectionTransform([1, 0, 0, 0, 1, 0, -x, -y, 1]).concatenating(ProjectionTransform(m)).concatenating(ProjectionTransform([1, 0, 0, 0, 1, 0, x, y, 1]))
+            }
+            func point(_ a: UnitPoint) -> CGPoint { CGPoint(x: frame.minX + frame.width * a.x, y: frame.minY + frame.height * a.y) }
+            let next: ProjectionTransform? = switch transform {
+            case .scale(let x, let y, let anchor): about(point(anchor), [Double(x), 0, 0, 0, Double(y), 0, 0, 0, 1])
+            case .rotation(let angle, let anchor): about(point(anchor), [cos(angle), sin(angle), 0, -sin(angle), cos(angle), 0, 0, 0, 1])
+            case .rotation3D(let angle, let axis, let anchor, let z, let perspective): about(point(anchor), projection(angle, axis, z, perspective))
+            case .matrix(let m): about(frame.origin, m)
+            case .wheel: nil
+            }
+            return next.map(all.concatenating) ?? all
+        }
+    }
+}
+extension RenderNode {
+    /// `placement` for a node whose frame is at `place` in other coordinates: three rows, for x, y and the origin. Nil if nothing moves.
+    @_spi(Host) public func projection(at place: CGRect) -> [Double]? {
+        guard transforms.contains(where: { !$0.isAtRest }) else { return nil }
+        var node = RenderNode.group(id: id, frame: place, [])
+        node.transforms = transforms
+        return node.placement.values
+    }
+}
+@_spi(Host) public func inverse(of m: [Double]) -> [Double]? {
     let c = [m[4] * m[8] - m[5] * m[7], m[2] * m[7] - m[1] * m[8], m[1] * m[5] - m[2] * m[4],
              m[5] * m[6] - m[3] * m[8], m[0] * m[8] - m[2] * m[6], m[2] * m[3] - m[0] * m[5],
              m[3] * m[7] - m[4] * m[6], m[1] * m[6] - m[0] * m[7], m[0] * m[4] - m[1] * m[3]]
     let d = m[0] * c[0] + m[1] * c[3] + m[2] * c[6]
     return abs(d) < 1e-12 ? nil : c.map { $0 / d }
 }
+/// First `a`, then `b`
+@_spi(Host) public func multiply(_ a: [Double], _ b: [Double]) -> [Double] {
+    var result = [Double](repeating: 0, count: 9)
+    for row in 0..<3 { for column in 0..<3 { for k in 0..<3 { result[row * 3 + column] += a[row * 3 + k] * b[k * 3 + column] } } }
+    return result
+}
 extension CGPoint {
-    func applying(_ m: [Double]) -> CGPoint {
+    @_spi(Host) public func applying(_ m: [Double]) -> CGPoint {
         let x = Double(x), y = Double(y), w = x * m[2] + y * m[5] + m[8]
         guard abs(w) > 1e-9 else { return CGPoint(x: -1e9, y: -1e9) }
         return CGPoint(x: (x * m[0] + y * m[3] + m[6]) / w, y: (x * m[1] + y * m[4] + m[7]) / w)
@@ -61,9 +113,9 @@ extension GeometryEffect {
 }
 public struct _GeometryEffectBody<Effect: GeometryEffect>: View {
     let content: _ViewModifier_Content<Effect>, effect: Effect
-    public var body: some View { content.effect { [effect] in $0.transforms.append(.matrix(effect.effectValue(size: $0.frame.size).values)) } }
+    public var body: some View { content.movingEffect { [effect] in $0.transforms.append(.matrix(effect.effectValue(size: $0.frame.size).values)) } }
 }
 @MainActor @preconcurrency public protocol AnimatableModifier: Animatable, ViewModifier {}
 extension View {
-    nonisolated public func projectionEffect(_ transform: ProjectionTransform) -> some View { effect { $0.transforms.append(.matrix(transform.values)) } }
+    nonisolated public func projectionEffect(_ transform: ProjectionTransform) -> some View { movingEffect { $0.transforms.append(.matrix(transform.values)) } }
 }

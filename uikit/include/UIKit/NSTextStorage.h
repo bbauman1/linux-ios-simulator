@@ -109,6 +109,8 @@ typedef NS_OPTIONS(NSInteger, NSControlCharacterAction) {
 - (void)textContainerChangedGeometry:(NSTextContainer *)container;
 - (void)removeTextContainerAtIndex:(NSUInteger)index;
 @property(nonatomic) BOOL usesFontLeading, allowsNonContiguousLayout, showsInvisibleCharacters, showsControlCharacters, usesDefaultHyphenation, limitsLayoutForSuspiciousContents;
+/// Kept and not used: a paragraph style's factor is what hyphenates.
+@property(nonatomic) float hyphenationFactor;
 @property(nonatomic, readonly) BOOL hasNonContiguousLayout;
 @property(nonatomic, readonly) NSUInteger firstUnlaidCharacterIndex, firstUnlaidGlyphIndex;
 /// Subclasses may override this to learn of edits.

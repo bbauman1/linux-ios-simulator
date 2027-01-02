@@ -1,10 +1,10 @@
 #pragma once
 #import <UIKit/UIGeometry.h>
 #import <UIKit/UIFont.h>
+#import <UIKit/UITraitCollection.h>
 NS_ASSUME_NONNULL_BEGIN
 @class UIColor, UITraitCollection, UIImageAsset;
 typedef NS_ENUM(NSInteger, UIImageRenderingMode) { UIImageRenderingModeAutomatic, UIImageRenderingModeAlwaysOriginal, UIImageRenderingModeAlwaysTemplate };
-typedef NS_ENUM(NSInteger, UIImageDynamicRange) { UIImageDynamicRangeUnspecified = -1, UIImageDynamicRangeStandard, UIImageDynamicRangeConstrainedHigh, UIImageDynamicRangeHigh };
 typedef NS_ENUM(NSInteger, UIImageResizingMode) { UIImageResizingModeTile, UIImageResizingModeStretch };
 typedef NS_ENUM(NSInteger, UIImageOrientation) {
   UIImageOrientationUp, UIImageOrientationDown, UIImageOrientationLeft, UIImageOrientationRight,
@@ -27,6 +27,7 @@ typedef NS_ENUM(NSInteger, UIImageSymbolScale) {
 + (instancetype)configurationWithScale:(UIImageSymbolScale)scale;
 + (instancetype)configurationWithTextStyle:(UIFontTextStyle)style;
 + (instancetype)configurationWithTextStyle:(UIFontTextStyle)style scale:(UIImageSymbolScale)scale;
+@property(class, nonatomic, readonly) UIImageSymbolConfiguration *unspecifiedConfiguration NS_SWIFT_NAME(unspecified);
 + (instancetype)configurationWithFont:(UIFont *)font;
 + (instancetype)configurationWithFont:(UIFont *)font scale:(UIImageSymbolScale)scale;
 /// Colours for the layers of a symbol, front first. Most symbols here have one layer.
@@ -53,6 +54,7 @@ typedef NS_ENUM(NSInteger, UIImageSymbolScale) {
 - (nullable UIImage *)imageByApplyingSymbolConfiguration:(UIImageSymbolConfiguration *)configuration;
 - (UIImage *)imageWithConfiguration:(UIImageConfiguration *)configuration;
 @property(nonatomic, readonly, getter=isSymbolImage) BOOL symbolImage;
+@property(nullable, copy, readonly) UIImageSymbolConfiguration *symbolConfiguration;
 /// Pictures that the system has ready
 @property(class, nonatomic, readonly) UIImage *addImage NS_SWIFT_NAME(add), *removeImage NS_SWIFT_NAME(remove), *actionsImage NS_SWIFT_NAME(actions),
     *checkmarkImage NS_SWIFT_NAME(checkmark), *strokedCheckmarkImage NS_SWIFT_NAME(strokedCheckmark);
@@ -178,9 +180,13 @@ typedef NS_ENUM(NSInteger, UIGraphicsImageRendererFormatRange) { UIGraphicsImage
 @interface UIGraphicsImageRendererFormat (UIImageRange)
 /// Kept, but not followed: images are always 8 bits of sRGB.
 @property(nonatomic) UIGraphicsImageRendererFormatRange preferredRange;
++ (instancetype)formatForTraitCollection:(UITraitCollection *)traitCollection;
+@property(nonatomic, readonly) BOOL supportsHighDynamicRange;  // always NO
 @end
 @interface UIImage (UIImageRendererFormat)
 @property(nonatomic, readonly) UIGraphicsImageRendererFormat *imageRendererFormat;
+@end
+@interface UIImage (UIImageCoding) <NSSecureCoding>
 @end
 #ifndef __swift__  // Swift has these in its own way or doesn't need them.
 @class CIImage;
@@ -188,7 +194,7 @@ typedef void (^UIGraphicsImageDrawingActions)(UIGraphicsImageRendererContext *co
 @interface UIGraphicsImageRendererFormat (UIImageOlderNames)
 @property(nonatomic) BOOL prefersExtendedRange;
 @end
-@interface UIImage (UIImageForObjectiveC) <NSSecureCoding>
+@interface UIImage (UIImageForObjectiveC)
 /// Always nil: every image has its pixels.
 @property(nullable, nonatomic, readonly) CIImage *CIImage;
 @end

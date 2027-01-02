@@ -26,3 +26,8 @@ extension PersonNameComponents: ReferenceConvertible, CustomStringConvertible, C
   public var debugDescription: String { description }
 }
 extension Decimal: ReferenceConvertible, CustomDebugStringConvertible { public typealias ReferenceType = NSDecimalNumber; public var debugDescription: String { description } }
+extension Locale {
+  /// The parts of an identifier such as "zh-Hant_TW", by the names of NSLocale.Key
+  public static func components(fromIdentifier identifier: String) -> [String: String] { NSLocale.components(fromLocaleIdentifier: identifier) }
+  public static func identifier(fromComponents components: [String: String]) -> String { NSLocale.localeIdentifier(fromComponents: components) }
+}

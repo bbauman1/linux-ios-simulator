@@ -1,5 +1,6 @@
 import Foundation
 
+#if !SIM_OBJC_RUNTIME  // GNUstep's formatters have these.
 // Old names that apps still use. The formatters of iOS have only had one behavior since iOS 2.
 extension NumberFormatter {
   public enum Behavior: UInt, Sendable { case `default` = 0, behavior10_4 = 1040 }
@@ -12,9 +13,13 @@ extension DateFormatter {
   public var formatterBehavior: Behavior { get { .behavior10_4 } set {} }
   public class var defaultFormatterBehavior: Behavior { get { .behavior10_4 } set {} }
 }
+#endif
 
 // MARK: The parts of a decimal number, which Apple's Foundation shows and swift-foundation keeps to itself
 // Its bytes: the exponent, then the length (4 bits), the sign and whether it is compact, two spare bytes, and the digits.
+// Some versions of swift-foundation have the length in the upper four bits, and then the other two are below it.
+private let isLengthFirst = withUnsafeBytes(of: Decimal(1)) { $0[1] & 15 == 1 }
+private let signBit: UInt8 = isLengthFirst ? 4 : 3, compactBit: UInt8 = isLengthFirst ? 5 : 2, lengthBit: UInt8 = isLengthFirst ? 0 : 4
 extension Decimal {
   public typealias _Mantissa = (UInt16, UInt16, UInt16, UInt16, UInt16, UInt16, UInt16, UInt16)
   private func flag(_ bit: UInt8, _ width: UInt8 = 1) -> UInt32 { withUnsafeBytes(of: self) { UInt32($0[1] >> bit) & (1 << width - 1) } }
@@ -25,10 +30,10 @@ extension Decimal {
     get { withUnsafeBytes(of: self) { Int32(Int8(bitPattern: $0[0])) } }
     set { withUnsafeMutableBytes(of: &self) { $0[0] = UInt8(bitPattern: Int8(truncatingIfNeeded: newValue)) } }
   }
-  public var _length: UInt32 { get { flag(0, 4) } set { setFlag(0, 4, newValue) } }
+  public var _length: UInt32 { get { flag(lengthBit, 4) } set { setFlag(lengthBit, 4, newValue) } }
   /// 1 for numbers below zero, and for NaN, which is a negative number without digits.
-  public var _isNegative: UInt32 { get { flag(4) } set { setFlag(4, 1, newValue) } }
-  public var _isCompact: UInt32 { get { flag(5) } set { setFlag(5, 1, newValue) } }
+  public var _isNegative: UInt32 { get { flag(signBit) } set { setFlag(signBit, 1, newValue) } }
+  public var _isCompact: UInt32 { get { flag(compactBit) } set { setFlag(compactBit, 1, newValue) } }
   public var _reserved: UInt32 { get { 0 } set {} }
   public var _mantissa: _Mantissa {
     get { withUnsafeBytes(of: self) { $0.loadUnaligned(fromByteOffset: 4, as: _Mantissa.self) } }

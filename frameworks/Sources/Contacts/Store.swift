@@ -22,6 +22,7 @@ public struct CNError: Error, CustomNSError, LocalizedError, Hashable, Sendable 
     public init(_ code: Code) { self.code = code }
     public static var errorDomain: String { CNErrorDomain }
     public var errorCode: Int { code.rawValue }
+    public var errorUserInfo: [String: Any] { errorDescription.map { [NSLocalizedDescriptionKey: $0] } ?? [:] }
     public var errorDescription: String? { code == .authorizationDenied ? "Access Denied" : "The operation couldn’t be completed. (CNErrorDomain error \(code.rawValue).)" }
 
     public static var communicationError: Code { .communicationError }
@@ -42,9 +43,9 @@ public final class CNContainer: NSObject, @unchecked Sendable {
     static let local = CNContainer()
 }
 
-public final class CNContactsUserDefaults: NSObject, @unchecked Sendable {
+/*@objc(CNContactsUserDefaults)*/ /*@objcMembers*/ public final class CNContactsUserDefaults: NSObject, @unchecked Sendable {
     private static let instance = CNContactsUserDefaults()
-    public class func shared() -> CNContactsUserDefaults { instance }
+    /*@objc(sharedDefaults)*/ public class func shared() -> CNContactsUserDefaults { instance }
     public var sortOrder: CNContactSortOrder { .familyName }
     public var countryCode: String { (Locale.current.region?.identifier).flatMap { $0.count == 2 ? $0.lowercased() : nil } ?? "us" }
 }

@@ -127,6 +127,9 @@ static NSDictionary *ButtonAttributes(UIBarButtonItemAppearance *a, UIControlSta
             @(UIBarButtonSystemItemPause) : @[ @"Pause", @"pause.fill" ], @(UIBarButtonSystemItemRewind) : @[ @"Rewind", @"backward.fill" ],
             @(UIBarButtonSystemItemFastForward) : @[ @"Fast forward", @"forward.fill" ], @(UIBarButtonSystemItemUndo) : @[ @"Undo", @"arrow.uturn.backward" ],
             @(UIBarButtonSystemItemRedo) : @[ @"Redo", @"arrow.uturn.forward" ], @(UIBarButtonSystemItemClose) : @[ @"Close", @"xmark" ],
+            @(UIBarButtonSystemItemSimBack) : @[ @"Back", @"chevron.left" ], @(UIBarButtonSystemItemSimForward) : @[ @"Forward", @"chevron.right" ],
+            @(UIBarButtonSystemItemSimUp) : @[ @"Up", @"chevron.up" ], @(UIBarButtonSystemItemSimDown) : @[ @"Down", @"chevron.down" ],
+            @(UIBarButtonSystemItemSimLeft) : @[ @"Previous", @"chevron.left" ], @(UIBarButtonSystemItemSimRight) : @[ @"Next", @"chevron.right" ],
             @(UIBarButtonSystemItemDone) : @[ @"Done" ], @(UIBarButtonSystemItemCancel) : @[ @"Cancel" ],
             @(UIBarButtonSystemItemEdit) : @[ @"Edit" ], @(UIBarButtonSystemItemSave) : @[ @"Save" ]};
   });
@@ -323,6 +326,74 @@ typedef NS_ENUM(NSInteger, SIMBarPlace) { SIMBarPlaceEdge, SIMBarPlaceInner, SIM
 @property(nonatomic) CGFloat lead, trail;
 @property(nonatomic) BOOL grouped, hidesGlass, apart;
 @end
+// An app's own view in a navigation bar on glass: in the middle of at least 44 points, with 4 around it, and no taller than 36.
+// Next to icons and other such views it shares their glass, 8 points apart. Measured on iOS 27.2.
+// In toolbars it has 5 around it, is at least 38 wide, and stands 14 from the next.
+@interface _UITAMICAdaptorView : UIView
+- (instancetype)initWithItem:(UIBarButtonItem *)item inToolbar:(BOOL)t;
+@property(nonatomic) BOOL bare;  // without glass, above the keyboard
+@property(nonatomic, readonly) BOOL simHasGlass;  // also when it shares that of others
+- (void)simFade:(CGFloat)a;
+@property(nonatomic) CGFloat lead, trail;  // as of a button
+@property(nonatomic) BOOL grouped;
+@property(nonatomic, readonly) BOOL simShares;
+- (void)simRefit;
+@end
+@implementation _UITAMICAdaptorView { UIView *_own; SIMGlassView *_glass; BOOL _shares, _toolbar; CGSize _full, _given; }
+- (instancetype)initWithItem:(UIBarButtonItem *)item inToolbar:(BOOL)t {
+  if (!(self = [super initWithFrame:CGRectZero])) return nil;
+  _toolbar = t;
+  // A segmented control has no trough there. Its selected part is a little darker, as on glass of its own.
+  if ([item.customView isKindOfClass:[UISegmentedControl class]] && !item.hidesSharedBackground) {
+    UISegmentedControl *s = (UISegmentedControl *)item.customView;
+    s.simOnGlass = YES;
+    s.bounds = CGRectMake(0, 0, s.bounds.size.width, MAX(s.bounds.size.height, 48));  // as high as the bar lets it be
+  }
+  _own = item.customView; _shares = item.sharesBackground && !item.hidesSharedBackground;
+  if (!item.hidesSharedBackground) { _glass = [[SIMGlassView alloc] initWithKind:SR_GLASS_REGULAR]; [self addSubview:_glass]; }
+  [self addSubview:_own];
+  return self;
+}
+- (BOOL)simShares { return _shares && !_bare; }
+- (BOOL)simHasGlass { return _glass && !_bare; }
+- (void)setGrouped:(BOOL)g { _grouped = g; _glass.hidden = g || _bare; [self setNeedsLayout]; }
+- (void)setBare:(BOOL)b { if (b == _bare) return; _bare = b; _glass.hidden = b || _grouped; [_own simPaintOnGlass]; [self setNeedsLayout]; }
+- (void)simFade:(CGFloat)a { _own.alpha = a; }
+// How large the app made it. In a bar without enough room it is smaller for a while.
+- (CGSize)simFull {
+  if (!CGSizeEqualToSize(_own.bounds.size, _given)) _full = _own.bounds.size;
+  return _full;
+}
+- (CGFloat)simEdge { return !self.simHasGlass ? 0 : _toolbar ? 5 : 4; }
+// A button next to another has 15 points at that side and 11 at the end of the glass; here they only say where others are.
+- (CGFloat)simBefore { return _grouped && _lead == 15 ? _toolbar ? 2 : 4 : 0; }
+- (CGFloat)simAfter { return _grouped && _trail == 15 ? _toolbar ? 2 : 4 : 0; }
+- (CGSize)sizeThatFits:(CGSize)s { 
+  const CGFloat e = self.simEdge, high = _toolbar ? 48 : 44;
+  return CGSizeMake(MAX(e > 0 ? high : 0, SIMCeilToPixel(self.simFull.width + 2 * e)) + self.simBefore + self.simAfter, high);
+}
+// One with constraints follows what it holds, such as a label with a new text.
+- (void)simRefit {
+  if (_own.superview != self || _own.translatesAutoresizingMaskIntoConstraints) return;
+  const CGSize s = [_own systemLayoutSizeFittingSize:UILayoutFittingCompressedSize];
+  if (s.width <= 0 || s.height <= 0 || fabs(s.width - _own.bounds.size.width) + fabs(s.height - _own.bounds.size.height) < 0.01) return;
+  _own.bounds = (CGRect){CGPointZero, s};
+  [self.superview setNeedsLayout]; [self setNeedsLayout];
+}
+- (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUITAMICAdaptorView]; }]; }
+- (void)simPlaceUITAMICAdaptorView {
+  [super layoutSubviews];
+  const CGFloat w = self.bounds.size.width, h = self.bounds.size.height, before = self.simBefore, room = w - before - self.simAfter, e = self.simEdge;
+  _glass.frame = self.bounds;
+  const CGSize full = self.simFull, s = CGSizeMake(MIN(full.width, MAX(0, room - 2 * e)), _bare ? full.height : MIN(full.height, h - 2 * (_toolbar ? 5 : 4)));
+  const CGRect f = CGRectMake(before + (room - s.width) / 2, (h - s.height) / 2, s.width, s.height);
+  if (!CGRectEqualToRect(f, _own.frame) && _own.superview == self) _own.frame = f;
+  _given = _own.bounds.size;
+}
+- (UIView *)hitTest:(CGPoint)p withEvent:(UIEvent *)e { UIView *v = [super hitTest:p withEvent:e]; return v == self || v == _glass ? nil : v; }
+@end
+BOOL SIMIsOnBarGlass(UIView *v) { return [v isKindOfClass:[_UITAMICAdaptorView class]] && ((_UITAMICAdaptorView *)v).simHasGlass; }
+static BOOL IsAdaptor(UIView *v) { return [v isKindOfClass:[_UITAMICAdaptorView class]]; }
 // A fixed or flexible space on glass: ends the capsule of the buttons before it.
 @interface _UIBarButtonSpace : UIView
 @end
@@ -331,6 +402,7 @@ typedef NS_ENUM(NSInteger, SIMBarPlace) { SIMBarPlaceEdge, SIMBarPlaceInner, SIM
 UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
   if (item.customView.window) return item.customView;
   if ([root isKindOfClass:[_UIButtonBarButton class]] && ((_UIButtonBarButton *)root).item == item) return root;
+  if ([root.layer.name hasPrefix:@"SIMBarItem "] && [root.layer.name substringFromIndex:12].longLongValue == (long long)item.hash) return root;  // PencilKit's tools
   for (UIView *v in root.subviews) { UIView *f = SIMViewOfBarItem(v, item); if (f) return f; }
   return nil;
 }
@@ -345,9 +417,7 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
       [self addSubview:_glass];
     }
     if (image) {
-      // Bars tint every picture that doesn't ask to keep its colours.
-      if (image.renderingMode == UIImageRenderingModeAutomatic && !image.symbolImage) image = [image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
-      _image = [[UIImageView alloc] initWithImage:image];
+      _image = [[UIImageView alloc] initWithImage:SIMTinted(image)];
       _image.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:17 weight:back ? UIImageSymbolWeightSemibold : done ? UIImageSymbolWeightSemibold : UIImageSymbolWeightMedium scale:UIImageSymbolScaleLarge];
       _image.contentMode = UIViewContentModeCenter;
       [self addSubview:_image];
@@ -428,7 +498,11 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
 - (void)simTap:(id)s event:(UIEvent *)e {
   if (_tapped) { _tapped(); return; }
   if (_item.primaryAction) [_item.primaryAction simPerformFrom:_item];
-  else if (_item.action) [UIApplication.sharedApplication sendAction:_item.action to:_item.target from:_item forEvent:e];
+  else if (_item.action) {
+    // Without a target, the action goes up from the first responder, and then from here: the item itself is no responder.
+    id to = _item.target ?: [UIApplication.sharedApplication.simFirstResponder targetForAction:_item.action withSender:_item] ?: [self targetForAction:_item.action withSender:_item];
+    [UIApplication.sharedApplication sendAction:_item.action to:to from:_item forEvent:e];
+  }
 }
 - (void)didMoveToSuperview { [super didMoveToSuperview]; [self simStateChanged]; }
 - (void)tintColorDidChange { [self simStateChanged]; }
@@ -436,7 +510,7 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
 - (void)simStateChanged {
   [super simStateChanged];
   BOOL done = _item.style == UIBarButtonItemStyleDone;
-  UIColor *c = !self.enabled ? UIColor.tertiaryLabelColor : !Glass() ? self.tintColor : done ? UIColor.whiteColor : _item.tintColor ?: UIColor.labelColor;
+  UIColor *c = !self.enabled ? UIColor.tertiaryLabelColor : !Glass() ? self.tintColor : done ? SIMLabelOnTintInBar(self.tintColor, self.traitCollection) : _item.tintColor ?: UIColor.labelColor;
   if (_glass && done) _glass.glassTint = self.enabled ? self.tintColor : SIMOffOnGlass(self.tintColor, self.traitCollection);
   _label.textColor = c;
   _image.tintColor = _plate && self.enabled ? UIColor.secondaryLabelColor : c;
@@ -459,7 +533,7 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
   if (_grouped) return CGSizeMake((_label || !SIMIsPad() ? w : MAX(w, 22)) + _lead + _trail, 44);  // 22 measured on iOS 27.2
   if (_apart) return CGSizeMake(44, 44);
   if (_plate) return CGSizeMake(43, 44);
-  if (Glass()) return CGSizeMake(MAX(44, SIMCeilToPixel(w + (_label ? 32 : SIMIsPad() ? 14 : 20))), 44);
+  if (Glass()) return CGSizeMake(MAX(44, SIMCeilToPixel(w + (_label ? 32 : SIMIsPad() ? 14 : 12))), 44);
   // Measured on iOS 18.0: only the outermost button reaches 8 points further out, and in a toolbar each has room at both sides.
   if (_place != SIMBarPlaceEdge && !_back) return CGSizeMake(_label ? w + (_place == SIMBarPlaceToolbar ? 16 : 0) : _place == SIMBarPlaceToolbar ? MAX(44, SIMCeilToPixel(w + 20)) : SIMCeilToPixel(w + 21), 44);
   if (_image && !_label && !_back) return CGSizeMake(SIMCeilToPixel(w + 18), 44);
@@ -551,7 +625,7 @@ static const CGFloat kTitleArrow = 24;
 @end
 @implementation _UIBarBackground
 @end
-// Buttons next to each other that share one piece of glass, from left to right.
+// Buttons next to each other that share one piece of glass, from left to right. An app's own views have the same properties.
 static BOOL PadToolbar(void) { return SIMIsPad() && Glass(); }
 static NSArray<NSArray<_UIButtonBarButton *> *> *ButtonRuns(NSArray<UIView *> *views, CGFloat side) {
   NSMutableArray *runs = [NSMutableArray new], *run = [NSMutableArray new];
@@ -567,7 +641,7 @@ static NSArray<NSArray<_UIButtonBarButton *> *> *ButtonRuns(NSArray<UIView *> *v
     [run removeAllObjects];
   };
   for (UIView *v in views) {
-    if ([v isKindOfClass:[_UIButtonBarButton class]] && [(_UIButtonBarButton *)v simShares]) [run addObject:v];
+    if (([v isKindOfClass:[_UIButtonBarButton class]] || IsAdaptor(v)) && [(_UIButtonBarButton *)v simShares]) [run addObject:v];
     else end();
   }
   end();
@@ -628,7 +702,11 @@ static UIMenuElement *MenuElement(UIBarButtonItem *b);
   }
 }
 - (UIView *)hitTest:(CGPoint)p withEvent:(UIEvent *)e { UIView *v = [super hitTest:p withEvent:e]; return v == self || v == _largeClip ? nil : v; }
-- (void)simPartChanged:(UIView *)v { if (v == _titleView && !_placing) [self setNeedsLayout]; }
+- (void)simPartChanged:(UIView *)v {
+  if (_placing) return;
+  if (v == _titleView) [self setNeedsLayout];
+  else if (IsAdaptor(v)) [(_UITAMICAdaptorView *)v simRefit];
+}
 - (void)layoutSubviews { _placing = YES; [self simMirrored:^{ [self simPlaceUINavigationBarContentView]; }]; _placing = NO; }
 - (void)simPlaceUINavigationBarContentView {
   [super layoutSubviews];
@@ -636,6 +714,11 @@ static UIMenuElement *MenuElement(UIBarButtonItem *b);
   // The buttons of a window that doesn't fill the screen come first.
   if (SIMHasWindowButtons()) { CGPoint at = [self convertPoint:CGPointZero toView:nil]; if (at.y < 40 && (at.x < 1 || self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft)) l = 78; }
   if (!Glass() && [_lefts.firstObject isKindOfClass:[_UIButtonBarButton class]] && [(_UIButtonBarButton *)_lefts.firstObject simBack]) l = 0;
+  // A button has its margin in it, a view of the app's own has none.
+  if (!Glass()) {
+    if (_lefts.count && ![_lefts.firstObject isKindOfClass:[_UIButtonBarButton class]] && l == m - 8) l = m;
+    if (_rights.count && ![_rights.firstObject isKindOfClass:[_UIButtonBarButton class]]) r = m;
+  }
   if (_taken > 0) r = Glass() ? BarSide(w) + _taken + gap : m + _taken + kInlineGap;
   if (l == 0) {
     CGFloat rest = _large ? 0 : _titleView ? TitleViewSize(_titleView).width : _title.intrinsicContentSize.width;
@@ -643,15 +726,17 @@ static UIMenuElement *MenuElement(UIBarButtonItem *b);
     for (UIView *v in _rights) rest += [v isKindOfClass:[_UIButtonBarButton class]] ? [v sizeThatFits:CGSizeZero].width : v.bounds.size.width;
     [(_UIButtonBarButton *)_lefts.firstObject simFit:MIN(w / 2, w - r - rest)];
   }
-  // Measured on iOS 18.0: items are 8 points apart, and an app's own view starts at the margin, no taller than the bar.
+  // Measured on iOS 18.0: items are 8 points apart, and an app's own view is no taller than the bar.
   const BOOL spaced = !Glass() && !_leads && !SIMIsPad();
+  CGFloat most = w / 2;
   if (spaced) { gap = 8; between = 0; }
   for (UIView *v in _lefts) {
     BOOL button = [v isKindOfClass:[_UIButtonBarButton class]];
-    if (spaced && v == _lefts.firstObject && !button) l += 8;
     if (button) ((_UIButtonBarButton *)v).place = !spaced || v == _lefts.firstObject ? SIMBarPlaceEdge : SIMBarPlaceInner;
-    CGSize s = button ? [v sizeThatFits:CGSizeMake(w / 2, 44)] : v.bounds.size;
-    s.width = MIN(s.width, w / 2);
+    CGSize s = button || IsAdaptor(v) ? [v sizeThatFits:CGSizeMake(w / 2, 44)] : v.bounds.size;
+    // On iOS 27.2 an app's own view may take nearly all the room, and leaves "T..." of the title.
+    if (IsAdaptor(v)) { most = w - l - r - gap - 30; for (UIView *o in _rights) most -= [o sizeThatFits:CGSizeZero].width + ([self simJoined:o rights:YES] ? 0 : gap); most = MAX(most, w / 2); } else most = w / 2;
+    s.width = MIN(s.width, most);
     if (spaced) s.height = MIN(s.height, h);
     v.frame = CGRectMake(l, Glass() ? 0 : (h - s.height) / 2, s.width, s.height);
     l += s.width + ([self simJoined:v rights:NO] ? 0 : gap) + (!_close && IsSymbol(v) ? between : 0);
@@ -659,9 +744,8 @@ static UIMenuElement *MenuElement(UIBarButtonItem *b);
   CGFloat apart = _leads && !Glass() ? kInlineGap : 0;
   for (UIView *v in _rights) {
     BOOL button = [v isKindOfClass:[_UIButtonBarButton class]];
-    if (spaced && v == _rights.firstObject && !button) r += 8;
     if (button) ((_UIButtonBarButton *)v).place = !spaced || v == _rights.firstObject ? SIMBarPlaceEdge : SIMBarPlaceInner;
-    CGSize s = button ? [v sizeThatFits:CGSizeZero] : v.bounds.size;
+    CGSize s = button || IsAdaptor(v) ? [v sizeThatFits:CGSizeZero] : v.bounds.size;
     if (spaced) s.height = MIN(s.height, h);
     if (apart > 0) s.width = MAX(s.width, 47);
     const BOOL symbol = _symbolEnds && !Glass() && v == _rights.firstObject;  // it is further from the edge
@@ -698,7 +782,8 @@ static UIMenuElement *MenuElement(UIBarButtonItem *b);
   if (_titleRow > 0) { l = r = m; blocked = NO; }
   // iOS 27 lets a title that can't be centred come close to the buttons: 12 at its start, measured. The 8 at its end are a guess.
   if (spaced) { l += !_lefts.count ? 8 : [_lefts.firstObject isKindOfClass:[_UIButtonBarButton class]] && [(_UIButtonBarButton *)_lefts.firstObject simBack] ? 4 : 6; r += _rights.count ? 6 : 8; }
-  else if (blocked && !_leads && _lefts.count && _rights.count) r -= 4; else { l += 4; r += 4; }
+  else if (blocked && !_leads && _lefts.count && _rights.count) r -= 4;
+  else if (!Glass() || !_titleView || SIMIsPad()) { l += 4; r += 4; }  // an app's own title view reaches the gap beside the buttons
   t.width = MIN(t.width, MAX(0, w - l - r)); own = MIN(own, t.width);
   CGFloat x = MIN(MAX((w - t.width) / 2, l), w - r - t.width), k = UIScreen.mainScreen.scale;
   // iOS 27 moves a title that can't be centred to the leading side.
@@ -709,6 +794,7 @@ static UIMenuElement *MenuElement(UIBarButtonItem *b);
   if (_titleRow > 0) place.origin.y = _row - _titleRow + (_titleView ? floor((Glass() ? 22 : 13.5) * k - t.height * k / 2) / k : Glass() ? floor((44 - t.height - u.height) / 2 * k) / k : 3.5);
   _sub.frame = CGRectMake(PxRound(x + (blocked ? 0 : (t.width - u.width) / 2)), CGRectGetMaxY(place), MIN(u.width, t.width), u.height);
   if (_rename) { CGFloat fw = MIN(MAX(0, w - 2 * MAX(l, r)), 280); _rename.frame = CGRectMake(PxRound((w - fw) / 2), PxRound(((Glass() ? 44 : h) - 30) / 2), fw, 30); }
+  if (!_titleView && [self.superview isKindOfClass:[UINavigationBar class]]) place.origin.y += [(UINavigationBar *)self.superview titleVerticalPositionAdjustmentForBarMetrics:UIBarMetricsDefault];
   (_titleView ?: _title).frame = CGRectMake(place.origin.x, place.origin.y, MAX(0, own - arrow), t.height);
   _titleGlass.frame = _titleView.frame;
   if (_titleView) objc_setAssociatedObject(_titleView, &kFitted, @[ [NSValue valueWithCGSize:unsized ? CGSizeZero : given], [NSValue valueWithCGSize:_titleView.bounds.size] ], OBJC_ASSOCIATION_RETAIN);
@@ -800,8 +886,10 @@ static void FitCustomView(UIView *v) {
 }
 @end
 
-@implementation UINavigationBar { UIImage *_backgroundImage; UINavigationItem *_simLast; _UIBarBackground *_back; UIView *_line; SIMStatusFade *_fade; _UINavigationBarContentView *_content; UILabel *_prompt; UISearchBar *_search; BOOL _searching; _UINavigationBarContentView *_leaving; UISearchBar *_searchLeaving; BOOL _searchCame; int _way; }
+@implementation UINavigationBar { CGFloat _titleDrop; UIImage *_backgroundImage; UINavigationItem *_simLast; _UIBarBackground *_back; UIView *_line; SIMStatusFade *_fade; _UINavigationBarContentView *_content; UILabel *_prompt; UISearchBar *_search; BOOL _searching; _UINavigationBarContentView *_leaving; UISearchBar *_searchLeaving; BOOL _searchCame; int _way; }
 - (void)setTranslucent:(BOOL)t { if (t != _translucent) { _translucent = t; [self.superview setNeedsLayout]; if (self.window) [self.superview layoutIfNeeded]; } }  // pages move at once
+- (void)setHidden:(BOOL)h { if (h == self.hidden) return; [super setHidden:h]; [_simOwner.viewIfLoaded setNeedsLayout]; }
+- (UIView *)_backgroundView { return _back; }  // libraries such as KMNavigationBarTransition ask for it by this name
 // For bars that an app places by itself. A navigation controller sets the frame of its own.
 - (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, 44 + self.simPrompt); }
 - (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(s.width, 44 + self.simPrompt); }
@@ -852,8 +940,11 @@ static void FitCustomView(UIView *v) {
 - (BOOL)simSearchIsNarrow { CGFloat side = self.simSearchInline ? self.simSideRoom : 0; return side > 0 && side < kInlineSearch + 52 * self.topItem.rightBarButtonItems.count; }
 - (NSArray *)simRoomNow { return @[ @(self.simSideRoom), @(self.simSearchIsNarrow), @(self.simSearchIsNarrow && self.simSearch.active) ]; }
 - (BOOL)simSearching { if (self.simSearchInline) return NO; UISearchController *s = self.simSearch; return s.active && s.hidesNavigationBarDuringPresentation; }
-// Above a tab bar the field stays under the titles.
-- (BOOL)simSearchFloats { return Glass() && _simOwner && self.simSearch && !self.simSearchInline && (!_simOwner.tabBarController || self.simSearchInTabs); }
+// Above a tab bar the field stays under the titles, and where the page says so.
+- (BOOL)simSearchFloats {
+  if (!self.topItem.searchBarPlacementAllowsToolbarIntegration || self.topItem.preferredSearchBarPlacement == UINavigationItemSearchBarPlacementStacked) return NO;
+  return Glass() && _simOwner && self.simSearch && !self.simSearchInline && (!_simOwner.tabBarController || self.simSearchInTabs);
+}
 // The tab bar turns into the field.
 - (BOOL)simSearchInTabs { return [_simOwner.tabBarController simFieldIn:_simOwner]; }
 // A line of small text above the titles, measured on iOS 18.0; a phone on its side has no room for it.
@@ -883,6 +974,7 @@ static void FitCustomView(UIView *v) {
   UIView *home = !floats ? self : tabs ? _simOwner.tabBarController.viewIfLoaded : _simOwner.viewIfLoaded;
   [UIView performWithoutAnimation:^{
     self->_search.simFloats = floats;
+    if (floats) { self->_search.hidden = NO; if (!self->_search.simComing) self->_search.alpha = 1; }  // it may have been folded away under the titles
     if (home && self->_search.superview != home) [home addSubview:self->_search];
     if (floats) { SIMFollowKeyboard(self); [self simKeyboardChanged]; }
   }];
@@ -926,6 +1018,8 @@ static void FitCustomView(UIView *v) {
 - (void)setBarStyle:(UIBarStyle)s { _barStyle = s; [self simBackground]; [self simStyleTitles]; }
 - (void)setBackgroundImage:(UIImage *)i forBarMetrics:(UIBarMetrics)m { if (m == UIBarMetricsDefault) { _backgroundImage = i; [self simBackground]; } }
 - (void)setBackgroundImage:(UIImage *)i forBarPosition:(UIBarPosition)p barMetrics:(UIBarMetrics)m { [self setBackgroundImage:i forBarMetrics:m]; }
+- (void)setTitleVerticalPositionAdjustment:(CGFloat)y forBarMetrics:(UIBarMetrics)m { if (m == UIBarMetricsDefault && y != _titleDrop) { _titleDrop = y; [_content setNeedsLayout]; } }
+- (CGFloat)titleVerticalPositionAdjustmentForBarMetrics:(UIBarMetrics)m { return m == UIBarMetricsDefault ? _titleDrop : 0; }
 - (UIImage *)backgroundImageForBarMetrics:(UIBarMetrics)m { return _backgroundImage; }
 - (void)setShadowImage:(UIImage *)i { _shadowImage = i; [self simBackground]; }
 - (void)setBackIndicatorImage:(UIImage *)i { _backIndicatorImage = i; [self simReload]; }
@@ -1015,7 +1109,7 @@ static void FitCustomView(UIView *v) {
   if (b.hidden || (b.simSpace == 1 && !Glass())) return nil;
   if (b.simSpace && Glass()) return [[_UIBarButtonSpace alloc] initWithFrame:CGRectMake(0, 0, b.simSpace == 2 ? b.width : 0, 1)];
   if (b.simSpace == 2) return [[UIView alloc] initWithFrame:CGRectMake(0, 0, b.width, 1)];
-  if (b.customView) { FitCustomView(b.customView); return b.customView; }
+  if (b.customView) { FitCustomView(b.customView); return Glass() ? [[_UITAMICAdaptorView alloc] initWithItem:b inToolbar:NO] : b.customView; }
   _UIButtonBarButton *v = [[_UIButtonBarButton alloc] initWithItem:b title:b.title image:Low() && b.landscapeImagePhone ? b.landscapeImagePhone : b.image back:NO];
   if (b.hidesSharedBackground) v.hidesGlass = NO;  // looks at the item
   return v;
@@ -1101,10 +1195,10 @@ static UIView *Sub(UIView *view, NSAttributedString *styled, NSString *plain) {
     c->_ownSub = top.subtitleView != nil;
     if (c->_sub) [c addSubview:c->_sub];
   } else {
-    // Measured on iOS 27.2: below an iPad's tabs a segmented control is a piece of glass itself.
+    // A segmented control is a piece of glass itself: measured on an iPad with iOS 27.2, and seen on iPhones.
     UISegmentedControl *s = [top.titleView isKindOfClass:[UISegmentedControl class]] ? (UISegmentedControl *)top.titleView : nil;
-    BOOL glass = Glass() && self.simUnderTabs;
-    if (s && glass != s.simOnGlass) { s.simOnGlass = glass; s.bounds = (CGRect){CGPointZero, [s sizeThatFits:CGSizeZero]}; }
+    BOOL glass = Glass();
+    if (s && glass != s.simOnGlass) { s.simOnGlass = glass; CGSize fits = [s sizeThatFits:CGSizeZero]; s.bounds = CGRectMake(0, 0, MAX(s.bounds.size.width, fits.width), fits.height); }
     if (s && glass) { c->_titleGlass = [[SIMGlassView alloc] initWithKind:SR_GLASS_REGULAR]; [c addSubview:c->_titleGlass]; }
     [c addSubview:top.titleView];
   }
@@ -1148,12 +1242,12 @@ static CGFloat WidthOf(NSArray<UIView *> *views) {
   CGFloat w = 0;
   BOOL joined = NO;
   for (UIView *v in views) {
-    BOOL button = [v isKindOfClass:[_UIButtonBarButton class]], shares = button && [(_UIButtonBarButton *)v grouped];
+    BOOL button = [v isKindOfClass:[_UIButtonBarButton class]], own = IsAdaptor(v), shares = (button || own) && [(_UIButtonBarButton *)v grouped];
     if (Glass() && w > 0 && !(joined && shares)) w += 12;
-    w += button ? [v sizeThatFits:CGSizeZero].width : v.bounds.size.width;
+    w += button || own ? [v sizeThatFits:CGSizeZero].width : v.bounds.size.width;
     joined = shares;
   }
-  for (UIView *v in views) if ([v isKindOfClass:[_UIButtonBarButton class]]) [(_UIButtonBarButton *)v setGrouped:NO];
+  for (UIView *v in views) if ([v isKindOfClass:[_UIButtonBarButton class]] || IsAdaptor(v)) [(_UIButtonBarButton *)v setGrouped:NO];
   return w;
 }
 // Measured on iOS 18.0 and 27.2. At the start, iOS 18 moves the buttons together and hides those under the tabs, and iOS 27 shows none.
@@ -1358,7 +1452,9 @@ static CGFloat WidthOf(NSArray<UIView *> *views) {
 - (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUINavigationBar]; }]; }
 - (void)simPlaceUINavigationBar {
   [super layoutSubviews];
-  CGFloat top = self.frame.origin.y, w = self.bounds.size.width, h = self.bounds.size.height;
+  // Behind the status bar too, for the bar of a navigation controller and for one whose delegate says that it is attached to the top.
+  CGFloat top = _simOwner ? self.frame.origin.y : self.window && self.barPosition == UIBarPositionTopAttached ? MAX(0, [self convertPoint:CGPointZero toView:nil].y) : 0;
+  CGFloat w = self.bounds.size.width, h = self.bounds.size.height;
   _back.frame = CGRectMake(0, -top, w, top + h);
   _fade.frame = CGRectMake(0, -top, w, top);
   CGFloat px = 1 / UIScreen.mainScreen.scale;
@@ -1366,20 +1462,23 @@ static CGFloat WidthOf(NSArray<UIView *> *views) {
   UIEdgeInsets e = self.safeAreaInsets;  // the sides, on a phone on its side
   CGFloat x = e.left;
   w = MAX(0, w - e.left - e.right);
+  if (!_content) return;  // no items yet: only the background
   _content.frame = CGRectMake(x, _simPad + self.simPrompt, w, self.simRow + _simLarge);
   [self simPlacePrompt];
   BOOL searching = _search && self.simSearching;
   if (searching != _searching) { _searching = searching; _content.alpha = searching ? 0 : 1; }
   _content.userInteractionEnabled = !searching;
   // A window that gets narrower or wider moves the field.
-  if (_content->_room && ![_content->_room isEqual:self.simRoomNow]) { [self simReload]; _content.frame = CGRectMake(x, _simPad + self.simPrompt, w, self.simRow + _simLarge); }
+  // Asking for the room can lay out the bar, which then gets new content. So that comes first.
+  NSArray *room = self.simRoomNow;
+  if (_content && _content->_room && ![_content->_room isEqual:room]) { [self simReload]; _content.frame = CGRectMake(x, _simPad + self.simPrompt, w, self.simRow + _simLarge); }
   const BOOL symbol = self.simSearchIsNarrow && !self.simSearch.active;
   _search.simNoClose = Glass() && self.simTabsAway;
   [_simOwner.tabBarController simShowTabs];
   [self simPlaceTitles];
   if (_search.superview == self) _search.hidden = symbol;
   CGFloat taken = self.simSearchInline && !symbol ? self.simInlineWidth : 0;
-  if (_content->_taken != taken) { _content->_taken = taken; [_content setNeedsLayout]; }
+  if (_content && _content->_taken != taken) { _content->_taken = taken; [_content setNeedsLayout]; }
   // Measured on iOS 18.0: 1 point below the titles, 8 below the top while searching.
   // From memory: a field that folds away gets lower from below, and its text fades first.
   if (self.simSearchInline) {
@@ -1408,6 +1507,8 @@ static CGFloat WidthOf(NSArray<UIView *> *views) {
 
 UIScrollView *SIMScrollOf(UIViewController *c) {
   UIView *v = c.viewIfLoaded;
+  UIScrollView *named = v ? [c contentScrollViewForEdge:NSDirectionalRectEdgeTop] : nil;
+  if ([named isDescendantOfView:v]) return named;
   if ([v isKindOfClass:[UIScrollView class]]) return (UIScrollView *)v;
   UIView *first = v.subviews.firstObject;
   return [first isKindOfClass:[UIScrollView class]] ? (UIScrollView *)first : nil;
@@ -1454,7 +1555,7 @@ UIScrollView *SIMScrollOf(UIViewController *c) {
 @end
 // Measured on iOS 27.2: 44 high, 10 from the sides and 20 above the bottom. Pages end 10 above it.
 static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 49; }  // measured on iOS 18.0, on phones with a home indicator
-@implementation UINavigationController { BOOL _starting; NSMutableArray<dispatch_block_t> *_later; UIPanGestureRecognizer *_swipe; UITapGestureRecognizer *_hideTap; BOOL _hidTools;  UIControl *_results; UIViewController *_shownResults;  // of a search, over the page
+@implementation UINavigationController { NSMutableArray<UIViewController *> *_goneUnseen; BOOL _unseen, _starting; NSMutableArray<dispatch_block_t> *_later; UIPanGestureRecognizer *_swipe; UITapGestureRecognizer *_hideTap; BOOL _hidTools;  UIControl *_results; UIViewController *_shownResults;  // of a search, over the page
 
   NSMutableArray<UIViewController *> *_stack;
   UINavigationTransitionView *_container;
@@ -1469,12 +1570,34 @@ static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 49; }  // measured
   if ((self = [super initWithNibName:n bundle:b])) [self simSetUp];
   return self;
 }
-- (void)simSetUp { _stack = [NSMutableArray new]; _navigationBar = [UINavigationBar new]; _navigationBar.simOwner = self; _toolbarHidden = YES; _toolbar = [UIToolbar new]; }
+- (void)simSetUp { _stack = [NSMutableArray new]; self.navigationBar = [UINavigationBar new]; _toolbarHidden = YES; _toolbar = [UIToolbar new]; }
+// Read-only for apps, but storyboards name classes for the bars, and apps set them with setValue(_:forKey:).
+- (void)setNavigationBar:(UINavigationBar *)b {
+  UINavigationBar *old = _navigationBar;
+  if (b == old || !b) return;
+  _navigationBar = b; old.simOwner = nil; b.simOwner = self;
+  if (old.items.count) [b simShow:old.items direction:0 animated:NO];
+  [self simPut:b for:old];
+}
+- (void)setToolbar:(UIToolbar *)b {
+  UIToolbar *old = _toolbar;
+  if (b == old || !b) return;
+  _toolbar = b;
+  if (old.items.count) b.items = old.items;
+  [self simPut:b for:old];
+}
+- (void)simPut:(UIView *)b for:(UIView *)old {
+  if (!old.superview) return;
+  b.frame = old.frame; b.hidden = old.hidden;
+  [old.superview insertSubview:b aboveSubview:old];
+  [old removeFromSuperview];
+  [self.view setNeedsLayout];
+}
 - (instancetype)initWithNavigationBarClass:(Class)n toolbarClass:(Class)t {
   if ((self = [super initWithNibName:nil bundle:nil])) {
     [self simSetUp];
-    if (n) { _navigationBar = [n new]; _navigationBar.simOwner = self; }
-    if (t) _toolbar = [t new];
+    if (n) self.navigationBar = [n new];
+    if (t) self.toolbar = [t new];
   }
   return self;
 }
@@ -1577,7 +1700,7 @@ static const char kAsksForTools;
 - (UIEdgeInsets)simKeptFrom:(UIViewController *)c in:(UIViewControllerWrapperView *)w {
   UIEdgeInsets kept = UIEdgeInsetsZero, safe = self.view.window ? self.view.safeAreaInsets : SIMScreenSafeArea();
   BOOL opaque = !c.extendedLayoutIncludesOpaqueBars; UIRectEdge edges = c.edgesForExtendedLayout;
-  if (!_navigationBarHidden && w.simBarInsets.top > 0 && (!(edges & UIRectEdgeTop) || (opaque && !_navigationBar.translucent))) kept.top = safe.top + w.simBarInsets.top;
+  if (!self.simNoBar && w.simBarInsets.top > 0 && (!(edges & UIRectEdgeTop) || (opaque && !_navigationBar.translucent))) kept.top = safe.top + w.simBarInsets.top;
   BOOL tools = [self simToolsFor:c], tabs = [self simTabsFor:c] > 0;
   BOOL solid = (tools && !_toolbar.translucent) || (tabs && !self.tabBarController.tabBar.translucent);
   if ((tools || tabs) && w.simBarInsets.bottom > 0 && (!(edges & UIRectEdgeBottom) || (opaque && solid))) kept.bottom = safe.bottom + w.simBarInsets.bottom;
@@ -1594,6 +1717,18 @@ static const char kAsksForTools;
 // A page can push another one while it is told that it appears. That waits until this transition has started, and ends it.
 - (void)simShowTabs:(int)d animated:(BOOL)a gone:(NSArray<UIViewController *> *)gone {
   __weak UINavigationController *me = self;
+  // Off the screen, a page's view is loaded when this one is laid out or appears, and not inside of the call that changed the stack.
+  if (_container && !_starting && !self.view.window) {
+    _unseen = YES;
+    if (!_goneUnseen) _goneUnseen = [NSMutableArray new];
+    for (UIViewController *g in gone) {
+      if ([_stack containsObject:g]) continue;
+      if (g == _shown) [_goneUnseen addObject:g]; else [g removeFromParentViewController];
+    }
+    [self.view setNeedsLayout];
+    return;
+  }
+  if (_unseen) [self simShowUnseen];
   if (_starting) {
     if (!_later) _later = [NSMutableArray new];
     [_later addObject:^{ UINavigationController *n = me; if (n->_finish) n->_finish(); [n simStartTop:d animated:a gone:gone]; }];
@@ -1604,6 +1739,17 @@ static const char kAsksForTools;
   while (_later.count) { dispatch_block_t next = _later[0]; [_later removeObjectAtIndex:0]; next(); }
   _starting = NO;
 }
+- (void)simShowUnseen {
+  if (!_unseen || _starting) return;
+  NSArray *gone = _goneUnseen;
+  _unseen = NO; _goneUnseen = nil;
+  _starting = YES;
+  [self simStartTop:1 animated:NO gone:gone];
+  while (_later.count) { dispatch_block_t next = _later[0]; [_later removeObjectAtIndex:0]; next(); }
+  _starting = NO;
+}
+- (void)simBeginAppear:(BOOL)a { [self simShowUnseen]; [super simBeginAppear:a]; }
+- (void)viewWillLayoutSubviews { [self simShowUnseen]; [super viewWillLayoutSubviews]; }
 - (void)simStartTop:(int)d animated:(BOOL)a gone:(NSArray<UIViewController *> *)gone {
   UIViewController *to = _stack.lastObject, *from = _shown;
   NSMutableArray *items = [NSMutableArray new];
@@ -1617,7 +1763,7 @@ static const char kAsksForTools;
     return;
   }
   a = a && from && to && self.view.window && UIView.areAnimationsEnabled;
-  id<UINavigationControllerDelegate> del = self.delegate;
+  id<UINavigationControllerDelegate> del = _delegate;
   if (to && [del respondsToSelector:@selector(navigationController:willShowViewController:animated:)]) [del navigationController:self willShowViewController:to animated:a];
   SIMPageTransition *x = nil;
   NSArray *before = _settled;
@@ -1750,8 +1896,10 @@ static const char kAsksForTools;
 }
 
 #pragma mark Bar layout
-- (CGFloat)simLargeHeight { return !_navigationBarHidden && [_navigationBar simWantsLarge] && !_navigationBar.simSearching && !_navigationBar.simSearchesInline ? LargeHeight() + _navigationBar.simLargeSub : 0; }
-- (CGFloat)simSearchFold { return !_navigationBarHidden && _navigationBar.simSearchFolds ? SearchHeight() : 0; }
+// Also when the app hides the bar itself, which keeps the swipe back. Pages then start at the top too. (From memory of iOS, not measured.)
+- (BOOL)simNoBar { return _navigationBarHidden || _navigationBar.hidden; }
+- (CGFloat)simLargeHeight { return !self.simNoBar && [_navigationBar simWantsLarge] && !_navigationBar.simSearching && !_navigationBar.simSearchesInline ? LargeHeight() + _navigationBar.simLargeSub : 0; }
+- (CGFloat)simSearchFold { return !self.simNoBar && _navigationBar.simSearchFolds ? SearchHeight() : 0; }
 - (void)simLayoutBarFor:(UIScrollView *)s fresh:(BOOL)fresh {
   if (!_wrapper) return;
   UINavigationItem *item = _navigationBar.topItem;
@@ -1762,18 +1910,20 @@ static const char kAsksForTools;
   CGFloat top = self.view.safeAreaInsets.top, w = self.view.bounds.size.width;
   if (!self.view.window) top = SIMScreenSafeArea().top;
   // Under a tall status bar, iOS 18 starts the bar a little above the safe area.
-  CGFloat lift = !Glass() && !_navigationBarHidden && top > 50 ? 16.0 / 3 : 0;
+  CGFloat lift = !Glass() && !self.simNoBar && top > 50 ? 16.0 / 3 : 0;
   // On iOS 27.2 the bar starts 16 points below the top of a sheet, 10 on an iPad.
-  if (Glass() && !_navigationBarHidden && self.view.window && top == 0 && self.traitCollection.userInterfaceLevel == UIUserInterfaceLevelElevated) lift = SIMOnPad() ? -10 : -16;
+  if (Glass() && !self.simNoBar && self.view.window && top == 0 && self.traitCollection.userInterfaceLevel == UIUserInterfaceLevelElevated) lift = SIMOnPad() ? -10 : -16;
   top -= lift;
   // Measured on iOS 18.0: in a sheet, 6 points of space above and below the items.
   _navigationBar.simPad = !Glass() && self.view.window && top == 0 && self.traitCollection.userInterfaceLevel == UIUserInterfaceLevelElevated ? (SIMIsPad() ? 3 : 6) : 0;
-  CGFloat fixed = _navigationBar.simFixedHeight, h = _navigationBarHidden ? 0 : fixed, title = self.simLargeHeight, large = title + self.simSearchFold, shown = title;
+  CGFloat fixed = _navigationBar.simFixedHeight, h = self.simNoBar ? 0 : fixed, title = self.simLargeHeight, large = title + self.simSearchFold, shown = title;
   // Counted from the top of the wrapper, also when the page starts below the bar.
   CGFloat y = s ? s.contentOffset.y - (s.contentOffset.y != 0 ? _wrapper->_kept.top : 0) : 0;
   // A scroll view that has been placed keeps its position; a new one starts at its top.
   BOOL placed = s && y != 0;
-  if (placed) shown = MAX(0, -y - top - h);
+  // One that is at its top, and so far knows only of the status bar, has not been scrolled.
+  if (fresh && placed && s.simTopSlack == 0 && s.contentOffset.y <= -s.adjustedContentInset.top + 0.5) placed = NO;
+  if (placed) shown = MAX(0, -y - top - h - s.simOwnTop);
   if (!large) shown = 0; else if (!title) shown = MIN(shown, large);
   CGFloat extra = MIN(shown, large);
   s.simTopSlack = large - extra;
@@ -1795,7 +1945,7 @@ static const char kAsksForTools;
   // Pulling past the top makes room for the title, not for the field.
   _navigationBar.simSearchShown = MAX(0, MIN(self.simSearchFold, shown - title));
   _navigationBar.simLarge = shown - _navigationBar.simSearchShown;
-  _navigationBar.simShowsBackground = placed && y > -(top + h) + 0.5;
+  _navigationBar.simShowsBackground = placed && y > -(top + h) + 0.5 && !s.simVeiledTop;
   [self.tabBarController simUpdateBackground];
 }
 - (void)simSearchChanged:(UISearchController *)search {
@@ -1911,7 +2061,7 @@ static const char kAsksForTools;
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g {
   CGPoint v = [_edge velocityInView:self.view];
   // An app with its own animations brings its own gesture too.
-  if ([self.delegate respondsToSelector:@selector(navigationController:animationControllerForOperation:fromViewController:toViewController:)]) return NO;
+  if ([_delegate respondsToSelector:@selector(navigationController:animationControllerForOperation:fromViewController:toViewController:)]) return NO;
   if ([SIMZoom zoomFor:self.topViewController]) return NO;
   return [self.view simTrailing:v.x] > fabs(v.y) && !_navigationBarHidden && !self.topViewController.navigationItem.hidesBackButton;
 }
@@ -1942,6 +2092,7 @@ static const char kAsksForTools;
     u.simDim = 1;
   } completion:^(BOOL f) { [self.tabBarController simSettleBar]; [u removeFromSuperview]; below.simInTransition = NO; [below simEndDisappear]; }];
 }
+- (void)dealloc {}  // its own, for apps that swap it
 @end
 
 @implementation UIViewController (UINavigationControllerItem)
@@ -1972,7 +2123,7 @@ static const char kAsksForTools;
   BOOL _simClear;  // nothing lies under it
   BOOL _simFloats;
   UIImage *_backImage, *_shadowImage;
-  NSMapTable<UIView *, SIMGlassView *> *_customGlass;  // behind the app's own views
+  BOOL _placing, _simOver;  // above the keyboard
   _UIBarBackground *_back; UIView *_line; NSArray<UIView *> *_views; NSArray<NSArray<UIView *> *> *_groups;
   NSMutableArray<SIMGlassView *> *_groupGlass;
 }
@@ -2045,11 +2196,9 @@ static const char kAsksForTools;
   for (UIView *v in _views) if (v.superview) [shown addObject:v];
   NSMutableArray<UIView *> *moving = [_groupGlass mutableCopy];
   for (UIView *v in shown) if ([v isKindOfClass:[_UIButtonBarButton class]] && !((_UIButtonBarButton *)v).grouped) [moving addObject:v];
-  for (UIView *v in _customGlass.objectEnumerator) [moving addObject:v];
-  NSMutableArray<UIView *> *own = [NSMutableArray new];
-  NSMutableArray<NSValue *> *ownTo = [NSMutableArray new];
+  for (UIView *v in shown) if (IsAdaptor(v) && !((_UITAMICAdaptorView *)v).grouped && ((_UITAMICAdaptorView *)v).simHasGlass) [moving addObject:v];
   NSMutableArray *to = [NSMutableArray new];
-  void (^fade)(UIView *, CGFloat) = ^(UIView *v, CGFloat x) { if ([v isKindOfClass:[_UIButtonBarButton class]]) [(_UIButtonBarButton *)v simFade:x]; else v.alpha = x; };
+  void (^fade)(UIView *, CGFloat) = ^(UIView *v, CGFloat x) { if ([v isKindOfClass:[_UIButtonBarButton class]] || IsAdaptor(v)) [(_UIButtonBarButton *)v simFade:x]; else v.alpha = x; };
   [UIView performWithoutAnimation:^{
     CGFloat (^far)(CGRect, CGRect) = ^(CGRect a, CGRect b) { return fabs(CGRectGetMidX(a) - CGRectGetMidX(b)); };
     for (UIView *v in moving) [to addObject:[NSValue valueWithCGRect:v.frame]];
@@ -2069,18 +2218,10 @@ static const char kAsksForTools;
       moving[i].frame = start[i];
       [moving[i] layoutIfNeeded];
     }
-    // The app's own views go with their glass.
-    for (UIView *v in self->_customGlass.keyEnumerator) {
-      NSUInteger i = [moving indexOfObjectIdenticalTo:[self->_customGlass objectForKey:v]];
-      [own addObject:v];
-      [ownTo addObject:[NSValue valueWithCGPoint:v.center]];
-      v.center = CGPointMake(CGRectGetMidX(start[i]), v.center.y);
-    }
     for (UIView *v in shown) fade(v, 0);
   }];
   [UIView animateWithSpringDuration:0.35 bounce:0.1 initialSpringVelocity:0 delay:0 options:UIViewAnimationOptionAllowUserInteraction animations:^{
     for (NSUInteger i = 0; i < moving.count; i++) { moving[i].frame = [to[i] CGRectValue]; [moving[i] layoutIfNeeded]; }
-    for (NSUInteger i = 0; i < own.count; i++) own[i].center = ownTo[i].CGPointValue;
   } completion:nil];
   [UIView animateWithDuration:0.1 animations:^{ for (UIView *v in gone) fade(v, 0); }];
   [UIView animateWithDuration:0.2 animations:^{
@@ -2091,7 +2232,7 @@ static const char kAsksForTools;
 - (NSArray<NSValue *> *)simPieces {
   NSMutableArray *a = [NSMutableArray new];
   for (UIView *v in _groupGlass) [a addObject:[NSValue valueWithCGRect:v.frame]];
-  for (UIView *v in _customGlass.objectEnumerator) [a addObject:[NSValue valueWithCGRect:v.frame]];
+  for (UIView *v in _views) if (IsAdaptor(v) && !((_UITAMICAdaptorView *)v).grouped && ((_UITAMICAdaptorView *)v).simHasGlass) [a addObject:[NSValue valueWithCGRect:v.frame]];
   for (UIView *v in _views) if ([v isKindOfClass:[_UIButtonBarButton class]] && !((_UIButtonBarButton *)v).grouped) [a addObject:[NSValue valueWithCGRect:v.frame]];
   return a;
 }
@@ -2105,37 +2246,40 @@ static const char kAsksForTools;
     UIView *v = b.simSpace ? [[UIView alloc] initWithFrame:CGRectMake(0, 0, b.simSpace == 2 ? b.width : -1, 1)]
               : b.customView ?: [[_UIButtonBarButton alloc] initWithItem:b title:b.title image:b.image back:NO];
     if (b.customView) FitCustomView(v);
+    if (b.customView && !b.simSpace && Glass() && ![v isKindOfClass:[SIMSearchPlace class]]) { v = [[_UITAMICAdaptorView alloc] initWithItem:b inToolbar:YES]; ((_UITAMICAdaptorView *)v).bare = _simOver; }
     v.tag = b.simSpace == 1 ? -4711 : v.tag;
     [all addObject:v];
     if (!b.simSpace) [self addSubview:v];
   }
   _views = all;
+  [self simGroup];
+  [self setNeedsLayout];
+}
+- (void)simGroup {
   for (SIMGlassView *g in _groupGlass) [g removeFromSuperview];
-  _groups = Glass() ? ButtonRuns(all, 13) : nil;
+  _groups = Glass() ? ButtonRuns(_views, 13) : nil;
   _groupGlass = [NSMutableArray new];
   for (NSUInteger i = 0; i < _groups.count; i++) {
     SIMGlassView *g = [[SIMGlassView alloc] initWithKind:SR_GLASS_REGULAR];
     [self insertSubview:g aboveSubview:_back];
     [_groupGlass addObject:g];
   }
-  for (SIMGlassView *g in _customGlass.objectEnumerator) [g removeFromSuperview];
-  _customGlass = [NSMapTable strongToStrongObjectsMapTable];
-  if (Glass()) for (UIBarButtonItem *b in _items) if (b.customView && !b.hidden && !b.simSpace && ![b.customView isKindOfClass:[SIMSearchPlace class]]) {
-    SIMGlassView *g = [[SIMGlassView alloc] initWithKind:SR_GLASS_REGULAR];
-    [self insertSubview:g aboveSubview:_back];
-    [_customGlass setObject:g forKey:b.customView];
-  }
-  [self setNeedsLayout];
 }
-- (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUIToolbar]; }]; }
+- (void)simPartChanged:(UIView *)v { if (!_placing && IsAdaptor(v)) [(_UITAMICAdaptorView *)v simRefit]; }
+- (void)layoutSubviews { _placing = YES; [self simMirrored:^{ [self simPlaceUIToolbar]; }]; _placing = NO; }
 - (void)simPlaceUIToolbar {
   [super layoutSubviews];
   CGFloat w = self.bounds.size.width, h = self.bounds.size.height, px = 1 / UIScreen.mainScreen.scale;
   BOOL over = Glass() && self.window && self.window == SIMKeyboardWindow();  // above the keyboard, with larger buttons
   BOOL wide = SIMIsPad() && !Glass() && self.traitCollection.horizontalSizeClass != UIUserInterfaceSizeClassCompact;
-  // Measured on iOS 27.2: 28 points from the sides at the bottom of a screen, and 5 around the app's own views.
+  if (over != _simOver) {
+    _simOver = over;
+    for (UIView *v in _views) if (IsAdaptor(v)) { ((_UITAMICAdaptorView *)v).grouped = NO; ((_UITAMICAdaptorView *)v).bare = over; } else if ([v isKindOfClass:[_UIButtonBarButton class]]) ((_UIButtonBarButton *)v).grouped = NO;
+    [self simGroup];
+  }
+  // Measured on iOS 27.2: 28 points from the sides at the bottom of a screen.
   CGFloat tall = PadToolbar() && _simFloats && !over ? 44 : 48;
-  CGFloat m = over ? 16 : _simFloats ? PadToolbar() ? BarSide(w) : 28 : Glass() ? SIMSideMargin(w) : wide ? 12 : 8, own = Glass() && !over ? 5 : 0, gap = Glass() ? 12 : wide ? 11 : 0, used = 0;
+  CGFloat m = over ? 16 : _simFloats ? PadToolbar() ? BarSide(w) : 28 : Glass() ? SIMSideMargin(w) : wide ? 12 : 8, gap = Glass() ? 12 : wide ? 11 : 0, used = 0;
   // At the bottom of the screen the bar's background goes on below it.
   CGFloat under = self.window ? MAX(0, self.window.bounds.size.height - CGRectGetMaxY([self convertRect:self.bounds toView:nil])) : 0;
   _back.frame = CGRectMake(0, 0, w, h + (under <= SIMScreenSafeArea().bottom ? under : 0));
@@ -2156,10 +2300,10 @@ static const char kAsksForTools;
   for (NSUInteger i = 0; i < _views.count; i++) {
     UIView *v = _views[i];
     BOOL flexible = v.tag == -4711 && !v.superview;
-    sizes[i] = flexible ? CGSizeZero : [v isKindOfClass:[_UIButtonBarButton class]] ? [v sizeThatFits:CGSizeZero] : v.bounds.size;
-    if (Glass() && [v isKindOfClass:[_UIButtonBarButton class]]) sizes[i] = CGSizeMake(over || ((_UIButtonBarButton *)v).grouped ? sizes[i].width : MAX(tall, sizes[i].width - (sizes[i].width > 44 && tall > 44 && ((_UIButtonBarButton *)v).item.image)), tall);
+    sizes[i] = flexible ? CGSizeZero : [v isKindOfClass:[_UIButtonBarButton class]] || IsAdaptor(v) ? [v sizeThatFits:CGSizeZero] : v.bounds.size;
+    if (IsAdaptor(v)) sizes[i].height = tall;
+    else if (Glass() && [v isKindOfClass:[_UIButtonBarButton class]]) sizes[i] = CGSizeMake(over || ((_UIButtonBarButton *)v).grouped ? sizes[i].width : MAX(tall, sizes[i].width - (sizes[i].width > 44 && tall > 44 && ((_UIButtonBarButton *)v).item.image)), tall);
     else if ([v isKindOfClass:[SIMSearchPlace class]]) { field = i; sizes[i] = CGSizeMake(0, tall); }
-    else if (v.superview) sizes[i].width += 2 * own;
     loose += flexible;
     used += sizes[i].width + (i + 1 < _views.count ? [self simGapAfter:i in:gap] : 0);
   }
@@ -2185,12 +2329,8 @@ static const char kAsksForTools;
   for (NSUInteger i = 0; i < _views.count; i++) {
     UIView *v = _views[i];
     if (v.tag == -4711 && !v.superview) { x += loose == 2 ? spaces[space++] : each; continue; }
-    SIMGlassView *g = [_customGlass objectForKey:v];
-    g.hidden = over;
-    CGFloat in = g ? own : 0;
-    g.frame = CGRectMake(x, (h - tall) / 2, sizes[i].width, tall);
     if (plain) sizes[i].height = MIN(sizes[i].height, h);
-    if (v.superview) v.frame = CGRectMake(x + in, (h - sizes[i].height) / 2, sizes[i].width - 2 * in, sizes[i].height);
+    if (v.superview) v.frame = CGRectMake(x, (h - sizes[i].height) / 2, sizes[i].width, sizes[i].height);
     x += sizes[i].width + [self simGapAfter:i in:gap];
   }
   if (field >= 0) ((SIMSearchPlace *)_views[field]).placed();

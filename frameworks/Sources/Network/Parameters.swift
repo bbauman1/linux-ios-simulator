@@ -5,6 +5,9 @@ public enum NWError: Error, Hashable, Sendable, CustomDebugStringConvertible, Lo
     case posix(POSIXErrorCode)
     case dns(Int32)
     case tls(Int32)
+    /// iOS 26 has it as a case with a code. A fourth case here would stop apps that name only the three above, which is only a warning with Apple's.
+    /// Nothing here ever fails with it.
+    public static let wifiAware = NWError.dns(.min)
     public var debugDescription: String {
         switch self {
         case .posix(let code): "POSIXErrorCode(rawValue: \(code.rawValue)): \(String(cString: strerror(code.rawValue)))"
@@ -18,7 +21,11 @@ public enum NWError: Error, Hashable, Sendable, CustomDebugStringConvertible, Lo
 
 open class NWProtocolOptions: @unchecked Sendable { init() {} }
 open class NWProtocolMetadata: @unchecked Sendable { var definition: NWProtocolDefinition?; init() {} }
-open class NWProtocolDefinition: @unchecked Sendable { public let name: String; init(_ name: String) { self.name = name } }
+open class NWProtocolDefinition: Equatable, CustomDebugStringConvertible, @unchecked Sendable {
+    public let name: String; init(_ name: String) { self.name = name }
+    public static func == (a: NWProtocolDefinition, b: NWProtocolDefinition) -> Bool { a === b }
+    public var debugDescription: String { name }
+}
 open class NWProtocol: @unchecked Sendable {}
 
 public final class NWProtocolTCP: NWProtocol, @unchecked Sendable {

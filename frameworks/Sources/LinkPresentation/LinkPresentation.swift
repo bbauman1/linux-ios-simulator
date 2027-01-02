@@ -1,10 +1,11 @@
+@_exported import Foundation
 import FoundationAdditions
 @_exported import _LinkPresentationCore
 import UIKit
 
 /// A page's picture above its title and site, in a rounded box. Apple's layouts for videos, music and the like are not here,
 /// and the look is from memory, not measured.
-open class LPLinkView: UIView {
+@preconcurrency @MainActor open class LPLinkView: UIView {
   open var metadata: LPLinkMetadata { didSet { show() } }
   private let picture = UIImageView(), title = UILabel(), site = UILabel()
   private var loads = 0
@@ -57,3 +58,9 @@ extension UIActivityItemSource {
   /// On iOS a function of the protocol that may be missing. Here it always is, because the share sheet shows what the placeholder is and doesn't ask.
   public var activityViewControllerLinkMetadata: ((UIActivityViewController) -> LPLinkMetadata?)? { nil }
 }
+#if SIM_OBJC_RUNTIME
+extension UIActivityItemProvider {
+  /// For subclasses to override. Nothing asks for it, as above.
+  @objc open func activityViewControllerLinkMetadata(_ activityViewController: UIActivityViewController) -> LPLinkMetadata? { nil }
+}
+#endif

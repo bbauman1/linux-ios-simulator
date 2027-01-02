@@ -10,7 +10,7 @@ final class MaskNode<Content: View, Mask: View>: Node {
     override var children: [Node] { [content, mask].compactMap { $0 } }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        let views: (any View, any View) = apart { let view = view as! MaskView<Content, Mask>; return (view.content, view.mask) }
+        let views: (any View, any View) = apart { look(view, as: MaskView<Content, Mask>.self) { ($0.pointee.content, $0.pointee.mask) } }
         content = reconcile(content, views.0, env)
         mask = reconcile(mask, views.1, env)
     }

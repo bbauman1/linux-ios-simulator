@@ -119,6 +119,8 @@ public struct AEAssessmentError: CustomNSError, Hashable, Sendable {
   public static var requiredParticipantsNotAvailable: AEAssessmentError.Code { .requiredParticipantsNotAvailable }
 }
 extension AEAssessmentError { public enum Code: Int, Sendable {
+  /// `catch AEAssessmentError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? AEAssessmentError)?.code == code }
   case configurationUpdatesNotSupported
   case multipleParticipantsNotSupported
   case unknown

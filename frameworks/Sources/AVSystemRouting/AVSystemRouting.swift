@@ -66,5 +66,7 @@ public struct AVSystemRoutingError: CustomNSError, Hashable, Sendable {
   public static var connectionFailed: AVSystemRoutingError.Code { .connectionFailed }
 }
 extension AVSystemRoutingError { public enum Code: Int, Sendable {
+  /// `catch AVSystemRoutingError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? AVSystemRoutingError)?.code == code }
   case connectionFailed
 } }

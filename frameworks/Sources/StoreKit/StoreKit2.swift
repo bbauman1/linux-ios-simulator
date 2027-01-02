@@ -22,6 +22,7 @@ private func unsigned(_ json: Data) -> String {
   func part(_ data: Data) -> String { data.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "") }
   return part(Data(#"{"alg":"none"}"#.utf8)) + "." + part(json) + "."
 }
+extension VerificationResult: CustomDebugStringConvertible where SignedType: CustomDebugStringConvertible { public var debugDescription: String { unsafePayloadValue.debugDescription } }
 extension VerificationResult where SignedType == Transaction { public var jwsRepresentation: String { unsigned(unsafePayloadValue.jsonRepresentation) } }
 extension VerificationResult where SignedType == Product.SubscriptionInfo.RenewalInfo { public var jwsRepresentation: String { unsigned(unsafePayloadValue.jsonRepresentation) } }
 extension VerificationResult where SignedType == AppTransaction { public var jwsRepresentation: String { unsigned(unsafePayloadValue.jsonRepresentation) } }
@@ -150,7 +151,7 @@ public struct Product: Identifiable, Hashable, Sendable {
     public static func introductoryOfferEligibility(compactJWS: String) -> Self { .init(kind: .other) }
     public static func winBackOffer(_ offer: SubscriptionOffer) -> Self { .init(kind: .other) }
     public static func billingPlanType(_ type: SubscriptionInfo.BillingPlanType) -> Self { .init(kind: .other) }
-    public static func onStorefrontChange(shouldContinuePurchase: @escaping @Sendable (Storefront) -> Bool) -> Self { .init(kind: .other) }
+    @preconcurrency public static func onStorefrontChange(shouldContinuePurchase: @escaping @Sendable (Storefront) -> Bool) -> Self { .init(kind: .other) }
     public static func custom(key: String, value: String) -> Self { .init(kind: .other) }
     public static func custom(key: String, value: Double) -> Self { .init(kind: .other) }
     public static func custom(key: String, value: Bool) -> Self { .init(kind: .other) }
@@ -200,7 +201,9 @@ public struct Product: Identifiable, Hashable, Sendable {
 }
 
 public struct Transaction: Identifiable, Hashable, Sendable {
-  public enum OwnershipType: String, Sendable { case purchased = "PURCHASED", familyShared = "FAMILY_SHARED" }
+  public struct OwnershipType: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
+    public static let purchased = Self(rawValue: "PURCHASED"), familyShared = Self(rawValue: "FAMILY_SHARED"), assigned = Self(rawValue: "ASSIGNED")
+    public var localizedDescription: String { self == .purchased ? "Purchased" : self == .familyShared ? "Family Shared" : "Assigned" } }
   public struct RevocationReason: RawRepresentable, Hashable, Sendable { public let rawValue: Int; public init(rawValue: Int) { self.rawValue = rawValue }
     public static let other = Self(rawValue: 0), developerIssue = Self(rawValue: 1)
     public var localizedDescription: String { self == .developerIssue ? "Developer Issue" : "Other" } }

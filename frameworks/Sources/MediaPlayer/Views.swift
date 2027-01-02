@@ -2,14 +2,26 @@ import Foundation
 import UIKit
 
 /// A slider that changes nothing you can hear
-open class MPVolumeView: UIView {
+@preconcurrency @MainActor open class MPVolumeView: UIView {
   private let slider = UISlider()
   open var showsVolumeSlider = true { didSet { slider.isHidden = !showsVolumeSlider } }
   open var showsRouteButton = true
   public override init(frame: CGRect) { super.init(frame: frame); slider.value = 0.5; addSubview(slider) }
   public required init?(coder: NSCoder) { super.init(coder: coder); slider.value = 0.5; addSubview(slider) }
-  open override func layoutSubviews() { super.layoutSubviews(); slider.frame = bounds }
+  open override func layoutSubviews() { super.layoutSubviews(); slider.frame = volumeSliderRect(forBounds: bounds) }
   open override func sizeThatFits(_ size: CGSize) -> CGSize { CGSize(width: size.width, height: 34) }
+  open func maximumVolumeSliderImage(for a: UIControl.State) -> UIImage? { _idle(); return nil }
+  open func minimumVolumeSliderImage(for a: UIControl.State) -> UIImage? { _idle(); return nil }
+  open func setMaximumVolumeSliderImage(_ a: UIImage?, for b: UIControl.State) { _idle() }
+  open func setMinimumVolumeSliderImage(_ a: UIImage?, for b: UIControl.State) { _idle() }
+  open func setVolumeThumbImage(_ a: UIImage?, for b: UIControl.State) { _idle() }
+  /// The slider fills the view.
+  open func volumeSliderRect(forBounds bounds: CGRect) -> CGRect { bounds }
+  open func volumeThumbImage(for a: UIControl.State) -> UIImage? { _idle(); return nil }
+  open func volumeThumbRect(forBounds: CGRect, volumeSliderRect: CGRect, value: Float) -> CGRect { _idle(); return .zero }
+  open func routeButtonImage(for a: UIControl.State) -> UIImage? { _idle(); return nil }
+  open func routeButtonRect(forBounds: CGRect) -> CGRect { _idle(); return .zero }
+  open func setRouteButtonImage(_ a: UIImage?, for b: UIControl.State) { _idle() }
 }
 
 @MainActor @preconcurrency public protocol MPMediaPickerControllerDelegate: AnyObject {
@@ -21,7 +33,7 @@ extension MPMediaPickerControllerDelegate {
   public func mediaPickerDidCancel(_ mediaPicker: MPMediaPickerController) {}
 }
 /// The songs of the library, with a Cancel button
-open class MPMediaPickerController: UIViewController, UITableViewDataSource, UITableViewDelegate {
+@preconcurrency @MainActor open class MPMediaPickerController: UIViewController, UITableViewDataSource, UITableViewDelegate {
   private lazy var songs = MPMediaQuery.songs().items ?? []
   private var picked: [MPMediaItem] = []
   public let mediaTypes: MPMediaType

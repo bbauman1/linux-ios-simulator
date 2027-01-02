@@ -40,6 +40,8 @@ typedef NS_OPTIONS(NSUInteger, UIViewAnimationOptions) {
   UIViewAnimationOptionTransitionNone = 0 << 20, UIViewAnimationOptionTransitionFlipFromLeft = 1 << 20, UIViewAnimationOptionTransitionFlipFromRight = 2 << 20,
   UIViewAnimationOptionTransitionCurlUp = 3 << 20, UIViewAnimationOptionTransitionCurlDown = 4 << 20, UIViewAnimationOptionTransitionCrossDissolve = 5 << 20,
   UIViewAnimationOptionTransitionFlipFromTop = 6 << 20, UIViewAnimationOptionTransitionFlipFromBottom = 7 << 20,
+  // How often the screen may be drawn. Here it is always as often as it can.
+  UIViewAnimationOptionPreferredFramesPerSecondDefault = 0 << 24, UIViewAnimationOptionPreferredFramesPerSecond60 = 3 << 24, UIViewAnimationOptionPreferredFramesPerSecond30 = 7 << 24,
 };
 typedef NS_OPTIONS(NSUInteger, UIViewKeyframeAnimationOptions) {
   UIViewKeyframeAnimationOptionLayoutSubviews = 1 << 0, UIViewKeyframeAnimationOptionAllowUserInteraction = 1 << 1,
@@ -70,27 +72,9 @@ typedef NS_ENUM(NSInteger, UISemanticContentAttribute) {
 @property(nonatomic, readonly, strong) CALayer *layer;
 @property(nonatomic) NSInteger tag;
 @property(nonatomic, getter=isUserInteractionEnabled) BOOL userInteractionEnabled;
-@property(nonatomic, getter=isMultipleTouchEnabled) BOOL multipleTouchEnabled;
-@property(nonatomic, getter=isExclusiveTouch) BOOL exclusiveTouch;
 
-@property(nonatomic) CGRect frame;
-@property(nonatomic) CGRect bounds;
-@property(nonatomic) CGPoint center;
-@property(nonatomic) CGAffineTransform transform;
-@property(nonatomic) CATransform3D transform3D;
-/// The point of the view that `center` places and transforms turn around, (0.5, 0.5) unless set.
-@property(nonatomic) CGPoint anchorPoint;
-@property(nonatomic) CGFloat contentScaleFactor;
-@property(nonatomic) BOOL autoresizesSubviews;
-@property(nonatomic) UIViewAutoresizing autoresizingMask;
-@property(nonatomic) UIEdgeInsets layoutMargins;
-/// Kept, but not followed yet: margins never include the parent's.
-@property(nonatomic) BOOL preservesSuperviewLayoutMargins;
-/// Kept, but not followed yet: margins always start inside the safe area.
-@property(nonatomic) BOOL insetsLayoutMarginsFromSafeArea;
 /// Kept for the app to read. Only views that arrange themselves follow it.
 @property(nonatomic) UISemanticContentAttribute semanticContentAttribute;
-@property(nonatomic) NSDirectionalEdgeInsets directionalLayoutMargins;
 @property(nonatomic, readonly) UIEdgeInsets safeAreaInsets;
 - (void)safeAreaInsetsDidChange;
 /// Called when layoutMargins is set, not when the safe area moves.
@@ -100,9 +84,6 @@ typedef NS_ENUM(NSInteger, UISemanticContentAttribute) {
 @property(nonatomic, readonly) CGSize intrinsicContentSize;
 - (void)invalidateIntrinsicContentSize;
 
-@property(nonatomic, readonly, nullable) UIView *superview;
-@property(nonatomic, readonly, copy) NSArray<__kindof UIView *> *subviews;
-@property(nonatomic, readonly, nullable) UIWindow *window;
 - (void)addSubview:(UIView *)view;
 - (void)insertSubview:(UIView *)view atIndex:(NSInteger)index;
 - (void)insertSubview:(UIView *)view belowSubview:(UIView *)sibling;
@@ -155,18 +136,6 @@ typedef NS_ENUM(NSInteger, UISemanticContentAttribute) {
 - (void)drawRect:(CGRect)rect;
 - (void)setNeedsDisplay;
 - (void)setNeedsDisplayInRect:(CGRect)rect;
-/// Shows only where this view, placed in the same coordinates, isn't clear.
-@property(nullable, nonatomic, strong) UIView *maskView NS_SWIFT_NAME(mask);
-@property(nonatomic) BOOL clipsToBounds;
-@property(nonatomic, copy, nullable) UIColor *backgroundColor;
-@property(nonatomic) CGFloat alpha;
-@property(nonatomic, getter=isOpaque) BOOL opaque;
-/// Kept, but not followed: every drawing starts on a clear surface.
-@property(nonatomic) BOOL clearsContextBeforeDrawing;
-@property(nonatomic, getter=isHidden) BOOL hidden;
-@property(nonatomic) UIViewContentMode contentMode;
-@property(null_resettable, nonatomic, strong) UIColor *tintColor;
-@property(nonatomic) UIViewTintAdjustmentMode tintAdjustmentMode;
 - (void)tintColorDidChange;
 
 @property(nullable, nonatomic, copy) NSArray<__kindof UIGestureRecognizer *> *gestureRecognizers;
@@ -185,6 +154,47 @@ typedef NS_ENUM(NSInteger, UISemanticContentAttribute) {
 + (void)animateWithDuration:(NSTimeInterval)duration animations:(void (^)(void))animations completion:(void (^_Nullable)(BOOL finished))completion;
 + (void)animateWithDuration:(NSTimeInterval)duration delay:(NSTimeInterval)delay options:(UIViewAnimationOptions)options animations:(void (^)(void))animations completion:(void (^_Nullable)(BOOL finished))completion;
 + (void)animateWithDuration:(NSTimeInterval)duration delay:(NSTimeInterval)delay usingSpringWithDamping:(CGFloat)dampingRatio initialSpringVelocity:(CGFloat)velocity options:(UIViewAnimationOptions)options animations:(void (^)(void))animations completion:(void (^_Nullable)(BOOL finished))completion;
+@end
+
+// As Apple has it: a subclass that declares one of these again gets a property of its own, `_backgroundColor` and all, only because they are in categories.
+@interface UIView (UIViewGeometry)
+@property(nonatomic) CGRect frame;
+@property(nonatomic) CGRect bounds;
+@property(nonatomic) CGPoint center;
+@property(nonatomic) CGAffineTransform transform;
+@property(nonatomic) CATransform3D transform3D;
+/// The point of the view that `center` places and transforms turn around, (0.5, 0.5) unless set.
+@property(nonatomic) CGPoint anchorPoint;
+@property(nonatomic) CGFloat contentScaleFactor;
+@property(nonatomic, getter=isMultipleTouchEnabled) BOOL multipleTouchEnabled;
+@property(nonatomic, getter=isExclusiveTouch) BOOL exclusiveTouch;
+@property(nonatomic) BOOL autoresizesSubviews;
+@property(nonatomic) UIViewAutoresizing autoresizingMask;
+@end
+@interface UIView (UIViewHierarchy)
+@property(nonatomic, readonly, nullable) UIView *superview;
+@property(nonatomic, readonly, copy) NSArray<__kindof UIView *> *subviews;
+@property(nonatomic, readonly, nullable) UIWindow *window;
+@property(nonatomic) UIEdgeInsets layoutMargins;
+@property(nonatomic) NSDirectionalEdgeInsets directionalLayoutMargins;
+/// Kept, but not followed yet: margins never include the parent's.
+@property(nonatomic) BOOL preservesSuperviewLayoutMargins;
+/// Kept, but not followed yet: margins always start inside the safe area.
+@property(nonatomic) BOOL insetsLayoutMarginsFromSafeArea;
+@end
+@interface UIView (UIViewRendering)
+/// Shows only where this view, placed in the same coordinates, isn't clear.
+@property(nullable, nonatomic, strong) UIView *maskView NS_SWIFT_NAME(mask);
+@property(nonatomic) BOOL clipsToBounds;
+@property(nonatomic, copy, nullable) UIColor *backgroundColor;
+@property(nonatomic) CGFloat alpha;
+@property(nonatomic, getter=isOpaque) BOOL opaque;
+/// Kept, but not followed: every drawing starts on a clear surface.
+@property(nonatomic) BOOL clearsContextBeforeDrawing;
+@property(nonatomic, getter=isHidden) BOOL hidden;
+@property(nonatomic) UIViewContentMode contentMode;
+@property(null_resettable, nonatomic, strong) UIColor *tintColor;
+@property(nonatomic) UIViewTintAdjustmentMode tintAdjustmentMode;
 @end
 
 /// The way before blocks. What changes between begin and commit animates with the settings made since begin.
@@ -212,8 +222,8 @@ typedef NS_ENUM(NSInteger, UISemanticContentAttribute) {
 + (void)animateWithSpringDuration:(NSTimeInterval)duration bounce:(CGFloat)bounce initialSpringVelocity:(CGFloat)velocity delay:(NSTimeInterval)delay options:(UIViewAnimationOptions)options animations:(void (NS_NOESCAPE ^)(void))animations completion:(void (^_Nullable)(BOOL finished))completion;
 + (void)transitionWithView:(UIView *)view duration:(NSTimeInterval)duration options:(UIViewAnimationOptions)options animations:(void (^_Nullable)(void))animations completion:(void (^_Nullable)(BOOL finished))completion;
 + (void)transitionFromView:(UIView *)fromView toView:(UIView *)toView duration:(NSTimeInterval)duration options:(UIViewAnimationOptions)options completion:(void (^_Nullable)(BOOL finished))completion;
-+ (void)animateKeyframesWithDuration:(NSTimeInterval)duration delay:(NSTimeInterval)delay options:(UIViewKeyframeAnimationOptions)options animations:(void (^)(void))animations completion:(void (^_Nullable)(BOOL finished))completion;
-+ (void)addKeyframeWithRelativeStartTime:(double)frameStartTime relativeDuration:(double)frameDuration animations:(void (^)(void))animations;
++ (void)animateKeyframesWithDuration:(NSTimeInterval)duration delay:(NSTimeInterval)delay options:(UIViewKeyframeAnimationOptions)options animations:(void (NS_NOESCAPE ^)(void))animations completion:(void (^_Nullable)(BOOL finished))completion;
++ (void)addKeyframeWithRelativeStartTime:(double)frameStartTime relativeDuration:(double)frameDuration animations:(void (NS_NOESCAPE ^)(void))animations;
 
 - (nullable UIView *)snapshotViewAfterScreenUpdates:(BOOL)afterUpdates;
 /// The insets are not applied when the snapshot is resized.
@@ -228,12 +238,15 @@ UIKIT_EXTERN const UIAccessibilityTraits UIAccessibilityTraitNone, UIAccessibili
     UIAccessibilityTraitStaticText, UIAccessibilityTraitSummaryElement, UIAccessibilityTraitNotEnabled, UIAccessibilityTraitUpdatesFrequently,
     UIAccessibilityTraitStartsMediaSession, UIAccessibilityTraitAdjustable, UIAccessibilityTraitAllowsDirectInteraction, UIAccessibilityTraitCausesPageTurn, UIAccessibilityTraitTabBar,
     UIAccessibilityTraitToggleButton, UIAccessibilityTraitSupportsZoom;
+/// Only what a UI test looks for has one: views, bar items, actions, menu items and images. An app's page can have its own property of this name.
+@protocol UIAccessibilityIdentification <NSObject>
+@property(nullable, nonatomic, copy) NSString *accessibilityIdentifier;
+@end
 @interface NSObject (UIAccessibility)
 @property(nonatomic) BOOL isAccessibilityElement;
 @property(nullable, nonatomic, copy) NSString *accessibilityLabel;
 @property(nullable, nonatomic, copy) NSString *accessibilityValue;
 @property(nullable, nonatomic, copy) NSString *accessibilityHint;
-@property(nullable, nonatomic, copy) NSString *accessibilityIdentifier;
 @property(nonatomic) UIAccessibilityTraits accessibilityTraits;
 @property(nonatomic) BOOL accessibilityViewIsModal;
 /// Whether something that folds is open.

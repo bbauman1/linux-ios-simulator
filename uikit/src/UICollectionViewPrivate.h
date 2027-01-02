@@ -49,6 +49,7 @@ typedef struct { BOOL on, first, last, separator, topSeparator, header, footer, 
 @property(nonatomic, copy) NSString *simReuse, *simKind;
 @property(nonatomic) SIMListRow simRow;
 @property(nonatomic) BOOL simNeedsMeasure, simHiddenByLayout;
+@property(nonatomic) CATransform3D simTurned;  // the layout's transform that the view got last, all zeros for none
 @property(nonatomic) NSInteger simOrder;  // the zIndex, which a layer keeps only roughly when it is huge
 @property(nonatomic) BOOL simPinned;
 @property(nonatomic) NSInteger simVeil;  // shows what is behind it while pinned: 0 no, 1 in light mode, 2 in dark

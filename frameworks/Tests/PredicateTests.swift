@@ -19,6 +19,11 @@ struct Plain { let title: String, pets: [Pet] }
     yes("tags CONTAINS 'a'"); yes("'b' IN tags"); no("tags CONTAINS %@", "c"); yes("tags.@count == 2"); yes("ANY tags == 'b'"); no("ALL tags == 'b'"); yes("NONE tags == 'c'"); yes("ANY pets.age > 8"); no("ALL pets.age > 8"); yes("pets.@sum.age == 12"); yes("pets.@avg.age == 6"); yes("pets.@max.age == 9")
     yes("SUBQUERY(pets, $p, $p.age > 2 AND $p.owner != nil).@count == 1"); yes("SUBQUERY(pets, $p, $p.age > %d).@count == 1", 5)
     yes("on == YES"); yes("on == true"); yes("on == %@", NSNumber(value: true)); no("on == NO"); yes("empty == nil"); yes("missing == NULL"); no("missing > 3"); yes("missing != 3"); yes("born < %@", Date()); yes("born == %@", Date(timeIntervalSinceReferenceDate: 100) as CVarArg); yes("born > %@ && born < %@", Date.distantPast, Date.distantFuture)
+    func listed(_ format: String, _ arguments: CVarArg...) -> Bool { NSPredicate(format: format, arguments: getVaList(arguments)).evaluate(with: 7) }
+    check(listed("SELF == %d", 7) && listed("SELF > %d AND SELF < %@", 2, NSNumber(value: 8)) && !listed("SELF == %d", 6), "a list of arguments")
+    check(NSString(format: "%d %.2f %@", arguments: getVaList([4, 2.5, NSString("x")])) as String == "4 2.50 x", "a list for a text")
+    yes("(age & %d) != 0", 4); no("(age & 8) != 0"); yes("age & 2 != 0 && age | 8 == 15"); yes("((age & 1) == 1) OR (age == 0)"); yes("age ^ 1 == 6"); yes("1 << 3 == 8 AND age >> 1 == 3"); yes("1 + 1 << 1 == 4"); yes("~age == -8"); no("NOT (age & 4 == 4)")
+    same(NSPredicate(format: "(mediaSubtypes & %d) != 0", 8)._format, "mediaSubtypes & 8 != 0", "bits as text")
     yes("TRUEPREDICATE"); no("FALSEPREDICATE"); yes("name != '%@'"); check(NSPredicate(format: "SELF MATCHES %@", "[a-z]+@[a-z]+").evaluate(with: "me@here"), "SELF"); check(NSPredicate(format: "age == $AGE").evaluate(with: row, substitutionVariables: ["AGE": 7]), "variable")
     same(NSPredicate(format: "a == %@ AND (b > 2 OR NOT c CONTAINS[cd] 'x') AND d.e IN %@", "q", [1, 2])._format, "a == \"q\" AND (b > 2 OR NOT c CONTAINS[cd] \"x\") AND d.e IN {1, 2}", "text")
     let pets = [Pet("b", 2), Pet("a", 2, "z"), Pet("c", 1)]

@@ -24,12 +24,14 @@
   if (w && app.keyWindow && app.keyWindow != w) {
     if (app.simTouched == w) [w makeKeyWindow]; else app.simSetAside = w;
   }
+  [NSNotificationCenter.defaultCenter postNotificationName:@"SIMFirstResponderDidChange" object:self];  // PencilKit's tools show with some responders
   return YES;
 }
 - (BOOL)resignFirstResponder {
   if (!self.isFirstResponder) return YES;
   if (!self.canResignFirstResponder) return NO;
   UIApplication.sharedApplication.simFirstResponder = nil;
+  [NSNotificationCenter.defaultCenter postNotificationName:@"SIMFirstResponderDidChange" object:self];
   return YES;
 }
 - (void)touchesBegan:(NSSet *)t withEvent:(UIEvent *)e { [self.nextResponder touchesBegan:t withEvent:e]; }
@@ -66,6 +68,7 @@
 }
 - (UIEditingInteractionConfiguration)editingInteractionConfiguration { return UIEditingInteractionConfigurationDefault; }
 - (void)simRunUndo:(dispatch_block_t)b { b(); }
+- (void)dealloc {}  // its own, for apps that swap it
 @end
 
 // Swift apps have an undo manager of their own, which the Swift side reaches through this method.

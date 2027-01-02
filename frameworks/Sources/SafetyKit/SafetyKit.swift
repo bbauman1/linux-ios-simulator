@@ -51,6 +51,8 @@ extension SAEmergencyResponseDelegate {
   public func emergencyResponseManager(_ a: SAEmergencyResponseManager, didUpdateVoiceCallStatus: SAEmergencyResponseManager.VoiceCallStatus) {  }
 }
 extension SAError { public enum Code: Int, Sendable {
+  /// `catch SAError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? SAError)?.code == code }
   case invalidArgument
   case notAllowed
   case notAuthorized

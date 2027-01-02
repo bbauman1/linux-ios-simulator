@@ -128,6 +128,14 @@ public struct ReplaceSymbolEffect: SymbolEffect, ContentTransitionSymbolEffect, 
     /// Where the two have nothing in common, `fallback` plays.
     public func magic(fallback: ReplaceSymbolEffect) -> MagicReplace { MagicReplace(configuration: fallback.configuration.with(\.isMagic, true)) }
 }
+extension ReplaceSymbolEffect {
+    /// `.replace.magic(fallback: .downUp)` starts from the type.
+    public static var downUp: Self { Self().downUp }
+    public static var upUp: Self { Self().upUp }
+    public static var offUp: Self { Self().offUp }
+    public static var byLayer: Self { Self().byLayer }
+    public static var wholeSymbol: Self { Self().wholeSymbol }
+}
 extension SymbolEffect where Self == ReplaceSymbolEffect { public static var replace: ReplaceSymbolEffect { ReplaceSymbolEffect() } }
 
 public struct AutomaticSymbolEffect: SymbolEffect, ContentTransitionSymbolEffect, TransitionSymbolEffect, Hashable, Sendable {

@@ -6,7 +6,7 @@
 func _missing<T>(_ what: String = #function) -> T { fatalError("FileProviderUI: \(what) is not available on Linux") }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-open class FPUIActionExtensionViewController: UIViewController {
+@preconcurrency @MainActor open class FPUIActionExtensionViewController: UIViewController {
   open func prepare(forError: any Error) {  }
 }
 open class FPUIActionExtensionContext: NSObject, @unchecked Sendable {

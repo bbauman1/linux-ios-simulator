@@ -62,6 +62,11 @@ extension PHPhotoLibrary {
     simulatorAsk(forAccessTo: isAdding ? "photos-adding" : "photos", purposes: isAdding ? ["NSPhotoLibraryAddUsageDescription"] : ["NSPhotoLibraryUsageDescription"],
                  title: "“\(simulatorAppName)” Would Like to \(isAdding ? "Add to your Photos" : "Access Your Photo Library")", allow: isAdding ? "Allow" : "Allow Full Access") { UserDefaults.standard.set($0, forKey: key(accessLevel)); finish() }
   }
+  /// Changes ask by themselves when nobody asked before, as on iOS. Without a screen nobody could answer, so they go ahead.
+  fileprivate static func beforeAdding(_ then: @escaping @Sendable (Bool) -> Void) {
+    guard authorizationStatus(for: .addOnly) == .notDetermined, simulatorCanAsk || !setting.isEmpty else { return then(![.denied, .restricted].contains(authorizationStatus(for: .addOnly))) }
+    requestAuthorization(for: .addOnly) { then($0 == .authorized) }
+  }
   private class func key(_ level: PHAccessLevel) -> String { "SimulatorPhotosAccess\(level.rawValue)" }
   /// Who may read may also add.
   private class func kept(_ level: PHAccessLevel) -> PHAuthorizationStatus {
@@ -89,11 +94,19 @@ extension PHPhotoLibrary {
     try notes.write()
   }
   @preconcurrency public func performChanges(_ changeBlock: @escaping @Sendable () -> Void, completionHandler: (@Sendable (Bool, (any Error)?) -> Void)? = nil) {
-    State.shared.queue.async { do { try self.performChangesAndWait(changeBlock); completionHandler?(true, nil) } catch { completionHandler?(false, error) } }
+    Self.beforeAdding { _ in
+      State.shared.queue.async { do { try self.performChangesAndWait(changeBlock); completionHandler?(true, nil) } catch { completionHandler?(false, error) } }
+    }
   }
   @preconcurrency public func performChanges(_ changeBlock: @escaping @Sendable () -> Void) async throws {
     try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, any Error>) in performChanges(changeBlock) { _, e in if let e { c.resume(throwing: e) } else { c.resume() } } }
   }
+}
+
+/// For UIKit's UIImageWriteToSavedPhotosAlbum, which needs the same permission.
+@_cdecl("simAskToAddPhotos") public func _askToAddPhotos(_ context: UnsafeMutableRawPointer, _ answer: @escaping @convention(c) (UnsafeMutableRawPointer, Bool) -> Void) {
+  let address = UInt(bitPattern: context)
+  PHPhotoLibrary.beforeAdding { answer(UnsafeMutableRawPointer(bitPattern: address)!, $0) }
 }
 
 // MARK: Changes
@@ -122,10 +135,14 @@ open class PHAssetChangeRequest: PHChangeRequest, @unchecked Sendable {
   open var contentEditingOutput: PHContentEditingOutput? {
     didSet {
       guard let url = contentEditingOutput?.renderedContentURL else { return }
-      let id = id
+      let id = id, film = contentEditingOutput?.film
       Self.later { _ in
         guard let d = try? Data(contentsOf: url), !d.isEmpty else { throw PHPhotosError(.invalidResource) }
         try d.write(to: _PhotoLibrary.shared.folder.appendingPathComponent(id), options: .atomic)
+        guard let old = _PhotoLibrary.shared.asset(id: id)?.film else { return }
+        // A Live Photo whose film the app didn't change as well becomes a plain picture, as its two parts no longer belong together.
+        try FileManager.default.removeItem(at: old)
+        if let film, FileManager.default.fileExists(atPath: film.path) { try FileManager.default.copyItem(at: film, to: old) }
       }
     }
   }
@@ -154,7 +171,7 @@ open class PHAssetChangeRequest: PHChangeRequest, @unchecked Sendable {
   private static func delete(_ ids: [String]) {
     later { notes in
       for id in ids {
-        if let a = _PhotoLibrary.shared.asset(id: id) { try FileManager.default.removeItem(at: a.url) }
+        if let a = _PhotoLibrary.shared.asset(id: id) { try FileManager.default.removeItem(at: a.url); if let film = a.film { try? FileManager.default.removeItem(at: film) } }
         notes.favorites.remove(id)
         for k in notes.albums.keys { notes.albums[k]!.assets.removeAll { $0 == id } }
       }
@@ -163,14 +180,18 @@ open class PHAssetChangeRequest: PHChangeRequest, @unchecked Sendable {
 }
 
 public enum PHAssetResourceType: Int, Sendable { case photo = 1, video, audio, alternatePhoto, fullSizePhoto, fullSizeVideo, adjustmentData, adjustmentBasePhoto, pairedVideo, fullSizePairedVideo, adjustmentBasePairedVideo, adjustmentBaseVideo, photoProxy = 19 }
-open class PHAssetResourceCreationOptions: NSObject, @unchecked Sendable { open var originalFilename: String?, uniformTypeIdentifier: String?, shouldMoveFile = false }
+open class PHAssetResourceCreationOptions: NSObject, @unchecked Sendable {
+  open var contentType: UTType? { get { uniformTypeIdentifier.flatMap { UTType($0) } } set { uniformTypeIdentifier = newValue?.identifier } }
+  open var originalFilename: String?, uniformTypeIdentifier: String?, shouldMoveFile = false
+}
 open class PHAssetCreationRequest: PHAssetChangeRequest, @unchecked Sendable {
   private var final: String?
   open class func forAsset() -> Self { unsafeDowncast(PHAssetCreationRequest(id: "IMG_\(UUID().uuidString.prefix(8))", isNew: true), to: Self.self) }
   open override var placeholderForCreatedAsset: PHObjectPlaceholder? { PHObjectPlaceholder(final ?? id) }
-  open class func supportsAssetResourceTypes(_ types: [NSNumber]) -> Bool { types.count == 1 && [1, 2].contains(types[0].intValue) }
+  open class func supportsAssetResourceTypes(_ types: [NSNumber]) -> Bool { [[1], [2], [1, 9]].contains(types.map(\.intValue).sorted()) }
   private func add(_ type: PHAssetResourceType, _ options: PHAssetResourceCreationOptions?, _ guess: UTType?, _ data: @escaping () throws -> Data?) {
-    guard final == nil, type == .photo || type == .video else { return }  // the film of a Live Photo is left out
+    if type == .pairedVideo { Self.save(id + ".mov", data); return }  // the film of a Live Photo
+    guard final == nil, type == .photo || type == .video else { return }
     let t = options?.uniformTypeIdentifier.flatMap { UTType($0) } ?? guess ?? (type == .video ? .mpeg4Movie : .jpeg)
     final = id + "." + (t.preferredFilenameExtension ?? "jpg")
     Self.save(final!, data)

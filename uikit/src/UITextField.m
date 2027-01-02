@@ -123,14 +123,15 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   return [[typed substringWithRange:first].uppercaseString stringByAppendingString:[typed substringFromIndex:NSMaxRange(first)]];
 }
 
-@interface UIFieldEditor : UIView
+/// Draws the text. Apps find it by this name as the first subview, and put what screenshots must not show into it.
+@interface _UITextLayoutCanvasView : UIView
 @property(nonatomic, weak) UITextField *field;
 @end
 @interface UITextField ()
 - (void)simDraw:(CGRect)r;
 - (void)simPress:(CGPoint)p count:(NSUInteger)n;
 @end
-@implementation UIFieldEditor
+@implementation _UITextLayoutCanvasView
 - (BOOL)simRedrawsOnResize { return YES; }
 - (void)drawRect:(CGRect)r { [_field simDraw:self.bounds]; }
 @end
@@ -148,7 +149,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   NSRange _selection, _marked;
   NSDictionary *_typing;  // set by the app while editing
   SIMTextUndo *_undo;
-  UIFieldEditor *_editor;
+  _UITextLayoutCanvasView *_editor;
   UIView *_caret;
   UIButton *_clear;
   CGFloat _scroll;  // how far the text has moved left to keep the caret in view
@@ -166,7 +167,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
     _autocapitalizationType = UITextAutocapitalizationTypeSentences;
     _leftViewMode = _rightViewMode = UITextFieldViewModeNever;
     self.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
-    _editor = [UIFieldEditor new];
+    _editor = [_UITextLayoutCanvasView new];
     _editor.field = self;
     _editor.userInteractionEnabled = NO;
     _editor.clipsToBounds = YES;
@@ -213,6 +214,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 - (void)setAttributedPlaceholder:(NSAttributedString *)a { _attributedPlaceholder = [a copy]; _placeholder = a.string; [self simChanged]; }
 - (void)setSecureTextEntry:(BOOL)s { _secureTextEntry = s; [self simChanged]; }
 - (void)setBorderStyle:(UITextBorderStyle)s {
+  if (s == _borderStyle && !_simInAlert) return;  // IBAnimatable sets it in each layoutSubviews
   _borderStyle = s;
   [self simShowBackground];
   if (_simInAlert && SIMSystemVersion() >= 26) {  // a grey capsule
@@ -309,9 +311,9 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 - (CGRect)rightViewRectForBounds:(CGRect)b { CGSize s = _rightView.bounds.size; return CGRectMake(CGRectGetMaxX(b) - self.simInset - s.width, b.origin.y + (b.size.height - s.height) / 2, s.width, s.height); }
 - (void)setLeftView:(UIView *)v { [_leftView removeFromSuperview]; _leftView = v; [self setNeedsLayout]; }
 - (void)setRightView:(UIView *)v { [_rightView removeFromSuperview]; _rightView = v; [self setNeedsLayout]; }
-- (void)setLeftViewMode:(UITextFieldViewMode)m { _leftViewMode = m; [self setNeedsLayout]; }
-- (void)setRightViewMode:(UITextFieldViewMode)m { _rightViewMode = m; [self setNeedsLayout]; }
-- (void)setClearButtonMode:(UITextFieldViewMode)m { _clearButtonMode = m; [self setNeedsLayout]; }
+- (void)setLeftViewMode:(UITextFieldViewMode)m { if (m == _leftViewMode) return; _leftViewMode = m; [self setNeedsLayout]; }
+- (void)setRightViewMode:(UITextFieldViewMode)m { if (m == _rightViewMode) return; _rightViewMode = m; [self setNeedsLayout]; }
+- (void)setClearButtonMode:(UITextFieldViewMode)m { if (m == _clearButtonMode) return; _clearButtonMode = m; [self setNeedsLayout]; }
 - (CGSize)intrinsicContentSize {
   SrTextLayout *l = [self simLayoutText];
   CGFloat w = ceil(SIMTextWidth(l, _shown.string, 0, NO)), i = self.simInset;
@@ -320,6 +322,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   CGFloat scale = UIScreen.mainScreen.scale, h = floor((SIMCeilToPixel(self.font.lineHeight) + 5.0 / 3) * scale + 0.01) / scale;
   if (SIMSystemVersion() >= 26) h = MAX(22, ceil(self.font.lineHeight));  // on iOS 27.2: 22 and 40
   if (_borderStyle == UITextBorderStyleRoundedRect) h = MAX(34, h + 12);
+  if (_borderStyle == UITextBorderStyleRoundedRect) w += 14;  // measured with a placeholder on iOS 18.0 and 27.2
   return CGSizeMake(w + 2 * i + (_leftView && [self simShows:_leftViewMode] ? _leftView.bounds.size.width : 0), h);
 }
 - (CGSize)sizeThatFits:(CGSize)s { return self.intrinsicContentSize; }
@@ -330,7 +333,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   return YES;
 }
 - (void)simPlace:(UIView *)v on:(BOOL)on at:(CGRect)f {
-  if (!on) { [v removeFromSuperview]; return; }
+  if (!on || !v) { [v removeFromSuperview]; return; }
   if (v.superview != self) [self addSubview:v];
   v.frame = f;
 }
@@ -408,7 +411,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 - (BOOL)canBecomeFirstResponder { return self.enabled && self.window; }
 - (BOOL)becomeFirstResponder {
   if (_editing) return YES;
-  id<UITextFieldDelegate> d = self.delegate;
+  id<UITextFieldDelegate> d = _delegate;
   if (!self.window && self.enabled) return [self simFocusInWindow];
   if (!self.canBecomeFirstResponder) return NO;
   if ([d respondsToSelector:@selector(textFieldShouldBeginEditing:)] && ![d textFieldShouldBeginEditing:self]) return NO;
@@ -424,7 +427,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 }
 - (BOOL)resignFirstResponder {
   if (!_editing) return [super resignFirstResponder];
-  id<UITextFieldDelegate> d = self.delegate;
+  id<UITextFieldDelegate> d = _delegate;
   if ([d respondsToSelector:@selector(textFieldShouldEndEditing:)] && ![d textFieldShouldEndEditing:self] && self.window) return NO;
   if (![super resignFirstResponder]) return NO;
   _editing = NO;
@@ -462,7 +465,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 - (NSRange)simUndoSelection { return _selection; }
 - (void)simSetUndoText:(NSAttributedString *)t selection:(NSRange)s { _shown = [t mutableCopy]; _marked = NSMakeRange(0, 0); _selection = s; [self simChanged]; [self simEdited]; }
 - (void)simEdited {
-  if ([self.delegate respondsToSelector:@selector(textFieldDidChangeSelection:)]) [self.delegate textFieldDidChangeSelection:self];
+  if ([_delegate respondsToSelector:@selector(textFieldDidChangeSelection:)]) [_delegate textFieldDidChangeSelection:self];
   [self sendActionsForControlEvents:UIControlEventEditingChanged];
   [NSNotificationCenter.defaultCenter postNotificationName:UITextFieldTextDidChangeNotification object:self];
 }
@@ -471,7 +474,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   if ([t isEqualToString:@"\n"]) { [self simReturn]; return; }
   [self simReplace:_selection with:[t stringByReplacingOccurrencesOfString:@"\n" withString:@" "]];
 }
-- (void)simType:(NSString *)t { [self insertText:SIMCapitalizeTyped(t, [_shown.string substringToIndex:_selection.location], _autocapitalizationType)]; }
+- (void)simType:(NSString *)t { [self insertText:SIMCapitalizeTyped(t, [_shown.string substringToIndex:_selection.location], _secureTextEntry ? UITextAutocapitalizationTypeNone : _autocapitalizationType)]; }
 - (void)deleteBackward {
   NSRange r = _selection;
   if (!r.length) { if (!r.location) return; r = [_shown.string rangeOfComposedCharacterSequenceAtIndex:r.location - 1]; }
@@ -493,7 +496,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 - (BOOL)simWantsKeyboard { return _editing; }
 - (NSString *)simBeforeCaret { NSUInteger at = _selection.location, n = MIN(at, 60u); return [_shown.string substringWithRange:NSMakeRange(at - n, n)]; }
 - (void)simReturn {
-  id<UITextFieldDelegate> d = self.delegate;
+  id<UITextFieldDelegate> d = _delegate;
   if ([d respondsToSelector:@selector(textFieldShouldReturn:)] && ![d textFieldShouldReturn:self]) return;
   BOOL ends = NO;
   for (id t in self.allTargets) if ([self actionsForTarget:t == NSNull.null ? nil : t forControlEvent:UIControlEventEditingDidEndOnExit]) ends = YES;
@@ -518,10 +521,10 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   if (NSEqualRanges(r, _selection)) return;
   _selection = r;
   [self simChanged];
-  if ([self.delegate respondsToSelector:@selector(textFieldDidChangeSelection:)]) [self.delegate textFieldDidChangeSelection:self];
+  if ([_delegate respondsToSelector:@selector(textFieldDidChangeSelection:)]) [_delegate textFieldDidChangeSelection:self];
 }
 - (void)simClear {
-  id<UITextFieldDelegate> d = self.delegate;
+  id<UITextFieldDelegate> d = _delegate;
   if ([d respondsToSelector:@selector(textFieldShouldClear:)] && ![d textFieldShouldClear:self]) return;
   [self simSetString:@"" selection:NSMakeRange(0, 0)];
   [self simEdited];
@@ -600,19 +603,19 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 }
 // The newer forms of these are for several ranges, of which there is only ever one here.
 - (BOOL)shouldChangeTextInRange:(UITextRange *)r replacementText:(NSString *)s {
-  id<UITextFieldDelegate> d = self.delegate;
+  id<UITextFieldDelegate> d = _delegate;
   if (SIMSystemVersion() >= 26 && [d respondsToSelector:@selector(textField:shouldChangeCharactersInRanges:replacementString:)]) return [d textField:self shouldChangeCharactersInRanges:@[ [NSValue valueWithRange:r.simRange] ] replacementString:s];
   return ![d respondsToSelector:@selector(textField:shouldChangeCharactersInRange:replacementString:)] || [d textField:self shouldChangeCharactersInRange:r.simRange replacementString:s];
 }
 - (UIMenu *)editMenuForTextRange:(UITextRange *)r suggestedActions:(NSArray *)a { return nil; }
 - (UIMenu *)simEditMenuFor:(NSRange)r suggested:(NSArray *)a {
-  id<UITextFieldDelegate> d = self.delegate;
+  id<UITextFieldDelegate> d = _delegate;
   if (SIMSystemVersion() >= 26 && [d respondsToSelector:@selector(textField:editMenuForCharactersInRanges:suggestedActions:)]) return [d textField:self editMenuForCharactersInRanges:@[ [NSValue valueWithRange:r] ] suggestedActions:a];
   if ([d respondsToSelector:@selector(textField:editMenuForCharactersInRange:suggestedActions:)]) return [d textField:self editMenuForCharactersInRange:r suggestedActions:a];
   return [self editMenuForTextRange:SIMTextRange(r) suggestedActions:a];
 }
-- (void)willPresentEditMenuWithAnimator:(id<UIEditMenuInteractionAnimating>)a { if ([self.delegate respondsToSelector:@selector(textField:willPresentEditMenuWithAnimator:)]) [self.delegate textField:self willPresentEditMenuWithAnimator:a]; }
-- (void)willDismissEditMenuWithAnimator:(id<UIEditMenuInteractionAnimating>)a { if ([self.delegate respondsToSelector:@selector(textField:willDismissEditMenuWithAnimator:)]) [self.delegate textField:self willDismissEditMenuWithAnimator:a]; }
+- (void)willPresentEditMenuWithAnimator:(id<UIEditMenuInteractionAnimating>)a { if ([_delegate respondsToSelector:@selector(textField:willPresentEditMenuWithAnimator:)]) [_delegate textField:self willPresentEditMenuWithAnimator:a]; }
+- (void)willDismissEditMenuWithAnimator:(id<UIEditMenuInteractionAnimating>)a { if ([_delegate respondsToSelector:@selector(textField:willDismissEditMenuWithAnimator:)]) [_delegate textField:self willDismissEditMenuWithAnimator:a]; }
 - (NSAttributedString *)attributedTextInRange:(UITextRange *)r { return [_shown attributedSubstringFromRange:NSIntersectionRange(r.simRange, NSMakeRange(0, _shown.length))]; }
 - (void)replaceRange:(UITextRange *)r withAttributedText:(NSAttributedString *)t { [self simReplace:NSIntersectionRange(r.simRange, NSMakeRange(0, _shown.length)) with:t.string looks:t]; }
 - (void)insertAttributedText:(NSAttributedString *)t { [self simReplace:_selection with:t.string looks:t]; }
@@ -637,4 +640,5 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   for (UIView *v in @[ _leftView ?: self, _clear ?: self, _rightView ?: self ]) if (v != self && v.superview == self) [a addObject:v];
   return a;
 }
+- (void)dealloc {}  // its own, for apps that swap it
 @end

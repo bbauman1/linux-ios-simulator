@@ -102,7 +102,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   CGFloat _width;
   int _nesting;
   NSMutableSet *_del, *_ins, *_reload; NSMutableIndexSet *_delS, *_insS, *_reloadS; NSMutableArray<NSArray<NSIndexPath *> *> *_moves;
-  BOOL _updating, _instant, _placing;
+  BOOL _updating, _instant, _placing, _late;
   SIMSwipeController *_swipe;
   UITableViewIndex *_index;
   NSMutableSet<NSIndexPath *> *_ahead; CGFloat _lastTop; BOOL _upward;  // rows told to the prefetcher
@@ -134,8 +134,8 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 // In a column over the page the list has no background of its own.
 - (void)simColumnChanged {
   UIColor *own = _style == UITableViewStylePlain ? UIColor.systemBackgroundColor : UIColor.systemGroupedBackgroundColor;
-  if (SIMInFloatingColumn(self)) { if ([self.backgroundColor isEqual:own]) { self.backgroundColor = nil; _simCleared = YES; [self reloadData]; } }
-  else if (_simCleared) { _simCleared = NO; if (!self.backgroundColor) self.backgroundColor = own; [self reloadData]; }
+  if (SIMInFloatingColumn(self)) { if ([self.backgroundColor isEqual:own]) { self.backgroundColor = nil; _simCleared = YES; [self simReloadData]; } }
+  else if (_simCleared) { _simCleared = NO; if (!self.backgroundColor) self.backgroundColor = own; [self simReloadData]; }
 }
 - (instancetype)initWithCoder:(NSCoder *)coder {
   SEL s = @selector(initWithFrame:style:);
@@ -146,11 +146,11 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 - (void)setSeparatorInset:(UIEdgeInsets)i { _separatorInset = i; _hasInset = YES; for (UITableViewCell *c in _cells.allValues) [c setNeedsLayout]; }
 - (NSValue *)simSeparatorInset { return _hasInset ? [NSValue valueWithUIEdgeInsets:_separatorInset] : nil; }
 - (UIColor *)separatorColor { return _separatorColor ?: UIColor.separatorColor; }
-- (void)setDataSource:(id<UITableViewDataSource>)d { _dataSource = d; [self reloadData]; }
+- (void)setDataSource:(id<UITableViewDataSource>)d { _dataSource = d; [self simReloadData]; }
 - (void)setDelegate:(id<UITableViewDelegate>)d {
   [super setDelegate:d];
   if (!_held && [d respondsToSelector:@selector(tableView:contextMenuConfigurationForRowAtIndexPath:point:)]) [self addInteraction:_held = [[UIContextMenuInteraction alloc] initWithDelegate:(id)self]];
-  [self reloadData];
+  [self simReloadData];
 }
 - (UIContextMenuInteraction *)contextMenuInteraction { return _held; }
 - (UIContextMenuConfiguration *)contextMenuInteraction:(UIContextMenuInteraction *)i configurationForMenuAtLocation:(CGPoint)p {
@@ -176,7 +176,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   id<UITableViewDelegate> d = self.simAsked;
   if ([d respondsToSelector:@selector(tableView:willPerformPreviewActionForMenuWithConfiguration:animator:)]) [d tableView:self willPerformPreviewActionForMenuWithConfiguration:c animator:a];
 }
-- (void)setRowHeight:(CGFloat)h { _rowHeight = h; [self reloadData]; }
+- (void)setRowHeight:(CGFloat)h { _rowHeight = h; [self simReloadData]; }
 - (void)setTableHeaderView:(UIView *)v { [_tableHeaderView removeFromSuperview]; _tableHeaderView = v; if (v) [self addSubview:v]; [self simPosition]; [self setNeedsLayout]; }
 - (void)setTableFooterView:(UIView *)v { [_tableFooterView removeFromSuperview]; _tableFooterView = v; if (v) [self addSubview:v]; [self simPosition]; [self setNeedsLayout]; }
 - (void)setBackgroundView:(UIView *)v { [_backgroundView removeFromSuperview]; _backgroundView = v; if (v) [self insertSubview:v atIndex:0]; [self setNeedsLayout]; }
@@ -194,7 +194,8 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 - (UITableViewCell *)simDequeue:(NSString *)i {
   if (_again && [_again.reuseIdentifier isEqual:i]) { UITableViewCell *a = _again; _again = nil; return a; }
   UITableViewCell *c = _spare[i].lastObject;
-  if (c) { [_spare[i] removeLastObject]; [c prepareForReuse]; if (_leaving) [self simTakeBack:c]; return c; }
+  if (c) { [_spare[i] removeLastObject]; [c prepareForReuse]; [c setNeedsLayout]; [c.contentView setNeedsLayout];  // apps may have moved what constraints place
+    if (_leaving) [self simTakeBack:c]; return c; }
   if ([_classes[i] isKindOfClass:[UINib class]]) {
     for (UITableViewCell *made in [(UINib *)_classes[i] instantiateWithOwner:nil options:nil]) if ([made isKindOfClass:[UITableViewCell class]]) { made.simReuse = i; return made; }
     [NSException raise:NSInternalInconsistencyException format:@"The nib registered for %@ must hold one table view cell", i];
@@ -252,7 +253,9 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 - (CGFloat)simSide { return _style != UITableViewStyleInsetGrouped ? 0 : SIMSystemVersion() < 26 ? 20 : SIMSideMargin(self.bounds.size.width); }
 // On iOS 18 headers and footers of inset groups run the whole width.
 - (CGFloat)simTitleSide { return SIMSystemVersion() < 26 ? 0 : self.simSide; }
-- (void)reloadData {
+- (void)reloadData { [self simReloadData]; }
+// What UIKit calls by itself: subclasses of apps that override reloadData and set a data source there would loop.
+- (void)simReloadData {
   _simPlaceholders = nil;
   _reloading = self.window != nil;
   if (!_leaving) _leaving = [NSMutableArray new];
@@ -266,7 +269,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   _pressed = nil;
   [self setNeedsLayout];
 }
-- (void)simTextSizeChanged { [super simTextSizeChanged]; [self reloadData]; }
+- (void)simTextSizeChanged { [super simTextSizeChanged]; [self simReloadData]; }
 - (NSInteger)simAskSections {
   id<UITableViewDataSource> d = self.simSource;
   return !d ? 0 : [d respondsToSelector:@selector(numberOfSectionsInTableView:)] ? [d numberOfSectionsInTableView:self] : 1;
@@ -969,7 +972,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 
 #pragma mark Placeholders
 - (id<UITableViewDataSource>)simSource { id<UITableViewDataSource> d = _dataSource; return _simPlaceholders ? [_simPlaceholders sourceFor:d] : d; }
-- (id<UITableViewDelegate>)simAsked { id<UITableViewDelegate> d = self.delegate; return _simPlaceholders ? [_simPlaceholders delegateFor:d] : d; }
+- (id<UITableViewDelegate>)simAsked { id<UITableViewDelegate> d = self.simDelegate; return _simPlaceholders ? [_simPlaceholders delegateFor:d] : d; }
 - (BOOL)hasUncommittedUpdates { return _nesting > 0 || _simPlaceholders; }
 - (NSIndexPath *)dataSourceIndexPathForPresentationIndexPath:(NSIndexPath *)p { return p && _simPlaceholders ? [_simPlaceholders told:p] : p; }
 - (NSIndexPath *)presentationIndexPathForDataSourceIndexPath:(NSIndexPath *)p { return p && _simPlaceholders ? [_simPlaceholders shown:p] : p; }
@@ -977,6 +980,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 #pragma mark Updates
 - (void)beginUpdates {
   if (_nesting++) return;
+  _late = !_sections;
   [self simLoad];
   _del = [NSMutableSet new]; _ins = [NSMutableSet new]; _reload = [NSMutableSet new]; _moves = [NSMutableArray new];
   _delS = [NSMutableIndexSet new]; _insS = [NSMutableIndexSet new]; _reloadS = [NSMutableIndexSet new]; _movesS = [NSMutableDictionary new];
@@ -1011,6 +1015,14 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   [self simEndUpdates:done];
 }
 - (void)endUpdates { [self simEndUpdates:nil]; }
+/// The table asked for its rows only when these updates began, and the app may have added the new ones before that. iOS doesn't mind then.
+/// (A chat app puts its first message in this way, in viewDidLoad.)
+- (BOOL)simLateUpdates:(void (^)(BOOL))done {
+  if (!_late) return NO;
+  [self reloadData];
+  if (done) done(YES);
+  return YES;
+}
 - (void)simEndUpdates:(void (^)(BOOL))done {
   if (_nesting == 0 || --_nesting) return;
   if (_simPlaceholders) {
@@ -1019,8 +1031,10 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   }
   NSArray<SIMSection *> *old = _sections;
   NSInteger n = [self simAskSections], was = (NSInteger)old.count;
-  if (n != was + (NSInteger)_insS.count - (NSInteger)_delS.count)
+  if (n != was + (NSInteger)_insS.count - (NSInteger)_delS.count) {
+    if ([self simLateUpdates:done]) return;
     [NSException raise:NSInternalInconsistencyException format:@"Invalid update: invalid number of sections. The number of sections contained in the table view after the update (%d) must be equal to the number of sections contained in the table view before the update (%d), plus or minus the number of sections inserted or deleted (%d inserted, %d deleted).", (int)n, (int)was, (int)_insS.count, (int)_delS.count];
+  }
   NSMutableDictionary<NSIndexPath *, NSIndexPath *> *map = [NSMutableDictionary new];  // old to new, for rows that stay
   NSMutableDictionary<NSIndexPath *, NSIndexPath *> *moved = [NSMutableDictionary new];
   NSMutableSet *arrivals = [NSMutableSet new];
@@ -1045,8 +1059,10 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
           while (to < s->count && ([_ins containsObject:IP(to, i)] || [arrivals containsObject:IP(to, i)])) to++;
           if (to < s->count) { map[p] = IP(to, i); to++; }
         }
-        if (s->count != b->count - gone + came)
+        if (s->count != b->count - gone + came) {
+          if ([self simLateUpdates:done]) return;
           [NSException raise:NSInternalInconsistencyException format:@"Invalid update: invalid number of rows in section %d. The number of rows contained in an existing section after the update (%d) must be equal to the number of rows contained in that section before the update (%d), plus or minus the number of rows inserted or deleted from that section (%d inserted, %d deleted) and plus or minus the number of rows moved into or out of that section.", (int)i, (int)s->count, (int)b->count, (int)came, (int)gone];
+        }
         s->headerView = b->headerView; s->footerView = b->footerView; s->header = b->header; s->footer = b->footer; s->pad = b->pad;
         s->titlesLoaded = YES;
         b->headerView = b->footerView = nil;
@@ -1101,6 +1117,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   _updating = NO;
   [self setNeedsLayout];
 }
+- (void)dealloc {}  // its own, for apps that swap it
 @end
 
 @implementation UITableViewController { UITableViewStyle _style; }
@@ -1110,13 +1127,14 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   if (SIMNibLoadView(self, self.nibName, self.nibBundle)) {
     UITableView *t = self.tableView;
     if ([t isKindOfClass:[UITableView class]]) { if (!t.dataSource) t.dataSource = self; if (!t.delegate) t.delegate = self; }
+    [self simPlaceRefreshControl];
     return;
   }
   self.tableView = [[UITableView alloc] initWithFrame:SIMWindowBounds() style:_style];
 }
 - (void)setEditing:(BOOL)e animated:(BOOL)a { [super setEditing:e animated:a]; [self.tableView setEditing:e animated:a]; }
 - (UITableView *)tableView { return (UITableView *)self.view; }
-- (void)setTableView:(UITableView *)t { self.view = t; if (!t.dataSource) t.dataSource = self; if (!t.delegate) t.delegate = self; }
+- (void)setTableView:(UITableView *)t { self.view = t; if (!t.dataSource) t.dataSource = self; if (!t.delegate) t.delegate = self; [self simPlaceRefreshControl]; }
 // Static cells from a storyboard.
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return t.simStaticSections ? (NSInteger)t.simStaticSections.count : 1; }
 - (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return (NSInteger)[t.simStaticSections[s][@"cells"] count]; }

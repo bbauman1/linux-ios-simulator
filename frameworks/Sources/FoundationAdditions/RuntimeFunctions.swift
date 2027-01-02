@@ -9,6 +9,7 @@ public struct IMP: Equatable { public static func == (a: Self, b: Self) -> Bool 
 public typealias objc_property_t = OpaquePointer
 public typealias Ivar = OpaquePointer
 
+public func objc_getClass(_ name: UnsafePointer<CChar>) -> Any! { NSClassFromString(String(cString: name)) }
 public func object_getClass(_ object: Any?) -> AnyClass? { object.map { type(of: $0 as AnyObject) } }
 public func class_getName(_ type: AnyClass?) -> UnsafePointer<CChar> {
     // The runtime's names live as long as the program, so these do too.
@@ -19,6 +20,7 @@ public func class_getName(_ type: AnyClass?) -> UnsafePointer<CChar> {
         return new
     }.text
 }
+public func object_getClassName(_ object: Any?) -> UnsafePointer<CChar> { class_getName(object_getClass(object)) }
 /// An object made in Swift keeps its class, so this changes nothing and gives the class that it has.
 @discardableResult public func object_setClass(_ object: Any?, _ type: AnyClass) -> AnyClass? { object_getClass(object) }
 /// Classes can't be made while an app runs, so there is never a new one.

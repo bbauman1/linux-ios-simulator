@@ -3,7 +3,16 @@ import Foundation
 /// Calls back as its content appears, disappears and gets a new `value`.
 struct LifecycleView<Content: View, V: Equatable>: View, PrimitiveView {
     typealias Body = Never
-    let content: Content, value: V
+    let content: Content, events: LifecycleEvents<V>
+    nonisolated init(content: Content, value: V, appear: (@MainActor () -> Void)? = nil, disappear: (@MainActor () -> Void)? = nil, change: (@MainActor (V, V) -> Void)? = nil, isInitial: Bool = false, asBefore: Bool = false,
+                     ignoresHiding: Bool = false, task: (@Sendable () async -> Void)? = nil, priority: TaskPriority? = nil, taskName: String? = nil, executor: (any TaskExecutor)? = nil) {
+        self.content = content
+        events = LifecycleEvents(value: value, appear: appear, disappear: disappear, change: change, isInitial: isInitial, asBefore: asBefore, ignoresHiding: ignoresHiding, task: task, priority: priority, taskName: taskName, executor: executor)
+    }
+    func makeNode(_ context: NodeContext) -> Node { LifecycleNode<Content, V>(context) }
+}
+struct LifecycleEvents<V: Equatable> {
+    let value: V
     var appear: (@MainActor () -> Void)?
     var disappear: (@MainActor () -> Void)?
     var change: (@MainActor (V, V) -> Void)?
@@ -15,7 +24,6 @@ struct LifecycleView<Content: View, V: Equatable>: View, PrimitiveView {
     /// Runs for as long as the content is shown, and restarts when `value` changes.
     var task: (@Sendable () async -> Void)?
     var priority: TaskPriority?, taskName: String?, executor: (any TaskExecutor)?
-    func makeNode(_ context: NodeContext) -> Node { LifecycleNode<Content, V>(context) }
 }
 final class LifecycleNode<Content: View, V: Equatable>: Node, DrawnNode {
     private var child: Node?
@@ -24,17 +32,18 @@ final class LifecycleNode<Content: View, V: Equatable>: Node, DrawnNode {
     /// The tab that this is around.
     private var around: VisibilityScope?
     override var children: [Node] { child.map { [$0] } ?? [] }
-    private var current: LifecycleView<Content, V> { view as! LifecycleView<Content, V> }
+    override var asDrawn: (any DrawnNode)? { self }
+    private var current: LifecycleEvents<V> { look(view, as: LifecycleView<Content, V>.self) { $0.pointee.events } }
 
     override func update(_ view: any View, _ env: EnvironmentValues) {
         let old = self.view
         super.update(view, env)
-        child = reconcile(child, apart { current.content as any View }, env)
+        child = reconcile(child, apart { look(view, as: LifecycleView<Content, V>.self) { $0.pointee.content as any View } }, env)
         schedule(after: old)
     }
     private func schedule(after old: (any View)?) {
         let new = current
-        if let old = old as! LifecycleView<Content, V>? {
+        if let old = old.map({ look($0, as: LifecycleView<Content, V>.self) { $0.pointee.events } }) {
             guard old.value != new.value else { return }
             host.schedule(.change, of: self) { [weak self] in
                 guard self?.isMounted == true else { return }
@@ -145,13 +154,18 @@ final class ReceiveNode<Content: View, P: Publisher>: Node where P.Failure == Ne
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        child = reconcile(child, apart { (view as! ReceiveView<Content, P>).content as any View }, env)
-        let view = view as! ReceiveView<Content, P>
+        child = reconcile(child, apart { look(view, as: ReceiveView<Content, P>.self) { $0.pointee.content as any View } }, env)
+        let publisher = look(view, as: ReceiveView<Content, P>.self) { $0.pointee.publisher }
         // Subscribe once. The latest action is looked up for each value.
         if subscription == nil {
-            subscription = view.publisher.sink { [weak self] value in
-                onMain { (self?.view as! ReceiveView<Content, P>?)?.action(value) }
+            var isMounting = true
+            subscription = publisher.sink { [weak self] value in
+                onMain {
+                    guard let self else { return }
+                    self.host.receive(isMounting: isMounting) { [weak self] in if let view = self?.view { look(view, as: ReceiveView<Content, P>.self) { $0.pointee.action }(value) } }
+                }
             }
+            isMounting = false
         }
     }
     override func willUnmount() { subscription = nil }
@@ -168,20 +182,21 @@ final class IdentifiedNode<Content: View, ID: Hashable>: Node {
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         let content: any View = apart {
-            let old = self.view as! IdentifiedView<Content, ID>?
+            let old = self.view.map { look($0, as: IdentifiedView<Content, ID>.self) { $0.pointee.id } }
             super.update(view, env)
-            let view = view as! IdentifiedView<Content, ID>
-            if let old, old.id != view.id {
-                child?.unmount()
-                child = nil
+            return look(view, as: IdentifiedView<Content, ID>.self) { new in
+                if let old, old != new.pointee.id {
+                    child?.unmount()
+                    child = nil
+                }
+                return new.pointee.content
             }
-            return view.content
         }
         child = reconcile(child, content, env)
     }
     override var readsAllItems: Bool { true }
     override func makeItems() -> [LayoutItem] {
-        let items = super.makeItems(), key = AnyHashable((view as! IdentifiedView<Content, ID>).id)
+        let items = super.makeItems(), key = AnyHashable(look(view, as: IdentifiedView<Content, ID>.self) { $0.pointee.id })
         guard let places = env.scrollPlaces, let first = items.first else { return items }
         return [ScrollPlaceItem(first, id: first.id, env: env, places: places, key: key)] + items.dropFirst()
     }
@@ -198,23 +213,28 @@ extension PreferenceKey where Value: ExpressibleByNilLiteral { public static var
 
 struct PreferenceView<Content: View, K: PreferenceKey>: View, PrimitiveView {
     typealias Body = Never
-    let content: Content
+    let content: Content, use: PreferenceUse<K>
+    nonisolated init(content: Content, transform: @escaping (K.Value?, _ revision: Int) -> K.Value?, observe: (@MainActor (K.Value) -> Void)? = nil, isSame: ((K.Value, K.Value) -> Bool)? = nil) {
+        (self.content, use) = (content, PreferenceUse(transform: transform, observe: observe, isSame: isSame))
+    }
+    func makeNode(_ context: NodeContext) -> Node { PreferenceNode<Content, K>(context) }
+}
+struct PreferenceUse<K: PreferenceKey> {
     /// Turns the content's own value into the value passed up. The number identifies this version
     /// of the closure.
     let transform: (K.Value?, _ revision: Int) -> K.Value?
     var observe: (@MainActor (K.Value) -> Void)?
     var isSame: ((K.Value, K.Value) -> Bool)?
-    func makeNode(_ context: NodeContext) -> Node { PreferenceNode<Content, K>(context) }
 }
 final class PreferenceNode<Content: View, K: PreferenceKey>: Node {
     private var child: Node?
     private var last: K.Value?
     private var revision = 0, checkedVersion: Int?
     override var children: [Node] { child.map { [$0] } ?? [] }
-    private var current: PreferenceView<Content, K> { view as! PreferenceView<Content, K> }
+    private var current: PreferenceUse<K> { look(view, as: PreferenceView<Content, K>.self) { $0.pointee.use } }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         let (content, observes): (any View, Bool) = apart {
-            let old = (self.view as! PreferenceView<Content, K>?)?.transform
+            let old = self.view == nil ? nil : current.transform
             super.update(view, env)
             let new = current
             if old.map({ !valuesMatch($0, new.transform) }) ?? true {
@@ -222,11 +242,11 @@ final class PreferenceNode<Content: View, K: PreferenceKey>: Node {
                 if new.observe == nil { host.preferenceChanged(K.self) }
             }
             if new.observe == nil { setsPreference(K.self) }
-            return (new.content, new.observe != nil)
+            return (look(view, as: PreferenceView<Content, K>.self) { $0.pointee.content }, new.observe != nil)
         }
         child = reconcile(child, content, env)
         guard observes else { return }
-        host.observePreferences(self, isEarly: false) { [unowned self] in
+        host.observePreferences(self, isEarly: true) { [unowned self] in
             let version = host.preferenceVersion(K.self)
             if let version, version == checkedVersion { return }
             checkedVersion = version

@@ -26,23 +26,24 @@ private struct DisclosureRows: View {
             header.trait { $0.tag = nil }
             if configuration.isExpanded { configuration.content.trait { $0.list.indent += 20 } }
         } else {
-            VStack(spacing: 8) {
-                header
-                if configuration.isExpanded { configuration.content }
+            // Measured with the page `disclosure` of test-apps/29-used-swiftui.
+            VStack(spacing: 0) {
+                header.padding(.vertical, 4)
+                if configuration.isExpanded { VStack { configuration.content } }
             }
         }
     }
     private var header: some View {
         Button { withAnimation(isInList ? .rows(onGlass: usesGlass) : .default) { configuration.isExpanded.toggle() } } label: {
             HStack {
-                configuration.label
+                if isInList { configuration.label } else { configuration.label.containerForeground(TintShapeStyle()) }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.forward").font(.system(size: 14, weight: .semibold)).foregroundStyle(TintShapeStyle())
+                Image(systemName: "chevron.forward").font(.system(size: 14, weight: .bold)).foregroundStyle(usesGlass ? AnyShapeStyle(Color.primary) : AnyShapeStyle(TintShapeStyle()))
                     .rotationEffect(.degrees(configuration.isExpanded ? 90 : 0)).padding(.trailing, isInList ? -1 : 0).accessibilityHidden(true)
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plainRow)
     }
 }
 private struct DisclosureStyleBody<S: DisclosureGroupStyle>: View {
@@ -118,5 +119,27 @@ extension OutlineGroup where Parent: View, Parent == Leaf, Subgroup == Disclosur
 extension List where SelectionValue == Never {
     public init<Data: RandomAccessCollection, Row: View>(_ data: Data, children: KeyPath<Data.Element, Data?>, @ViewBuilder rowContent: @escaping (Data.Element) -> Row) where Data.Element: Identifiable, Content == OutlineGroup<Data, Data.Element.ID, Row, Row, DisclosureGroup<Row, OutlineSubgroupChildren>> {
         self.init { OutlineGroup(data, children: children, content: rowContent) }
+    }
+}
+
+// MARK: Rows of a table
+
+extension OutlineGroup: TableRowContent where Parent: TableRowContent, Leaf: TableRowContent, Subgroup: TableRowContent {
+    public typealias TableRowValue = Leaf.TableRowValue
+    public typealias TableRowBody = Never
+    public var tableRowBody: Never { fatalError() }
+    public var _rows: [_TableRow<Leaf.TableRowValue>] {
+        switch source {
+        case .all(let data): data.flatMap(rows)
+        case .root(let element): rows(element)
+        }
+    }
+    private func rows(_ element: Data.Element) -> [_TableRow<Leaf.TableRowValue>] {
+        content(element)._rows.map { var row = $0; row.children = element[keyPath: children].map { $0.flatMap(rows) } ?? row.children; return row }
+    }
+}
+extension OutlineGroup {
+    public init<DataElement: Identifiable>(_ data: Data, children: KeyPath<DataElement, Data?>) where ID == DataElement.ID, Parent == TableRow<DataElement>, Leaf == TableRow<DataElement>, Subgroup == TableRow<DataElement>, DataElement == Data.Element {
+        self.init(source: .all(data), id: \.id, children: children, content: { TableRow($0) })
     }
 }

@@ -1,6 +1,7 @@
 // Names of MediaPlayer that the other files here lack, from Apple's public documentation. They let apps build. Functions do nothing yet,
 // and say so once.
 @_exported import Foundation
+import AVFoundation
 import UIKit
 
 func _missing<T>(_ what: String = #function) -> T { fatalError("MediaPlayer: \(what) does not work on Linux yet") }
@@ -64,7 +65,7 @@ extension MPMediaItemArtwork {
 }
 open class MPMediaItemAnimatedArtwork: NSObject, @unchecked Sendable {
   public convenience init(artworkID: String, previewImageRequestHandler: @escaping (CGSize) async -> UIImage?, videoAssetFileURLRequestHandler: @escaping (CGSize) async -> URL?) { self.init() }
-  public convenience init(artworkID: String, previewImageRequestHandler: @escaping (CGSize, (UIImage?) -> Void) -> Void, videoAssetFileURLRequestHandler: @escaping (CGSize, (URL?) -> Void) -> Void) { self.init() }
+  public convenience init(artworkID: String, previewImageRequestHandler: @escaping (CGSize, @escaping @Sendable (UIImage?) -> Void) -> Void, videoAssetFileURLRequestHandler: @escaping (CGSize, @escaping @Sendable (URL?) -> Void) -> Void) { self.init() }
 }
 extension MPMediaItemCollection {
 }
@@ -90,20 +91,12 @@ extension MPMediaPickerController {
 }
 extension MPMediaPickerControllerDelegate {
 }
-extension MPVolumeView {
-  public func maximumVolumeSliderImage(for a: UIControl.State) -> UIImage? { _idle(); return nil }
-  public func minimumVolumeSliderImage(for a: UIControl.State) -> UIImage? { _idle(); return nil }
-  public func setMaximumVolumeSliderImage(_ a: UIImage?, for b: UIControl.State) { _idle() }
-  public func setMinimumVolumeSliderImage(_ a: UIImage?, for b: UIControl.State) { _idle() }
-  public func setVolumeThumbImage(_ a: UIImage?, for b: UIControl.State) { _idle() }
-  public func volumeSliderRect(forBounds: CGRect) -> CGRect { _idle(); return .zero }
-  public func volumeThumbImage(for a: UIControl.State) -> UIImage? { _idle(); return nil }
-  public func volumeThumbRect(forBounds: CGRect, volumeSliderRect: CGRect, value: Float) -> CGRect { _idle(); return .zero }
-  public func routeButtonImage(for a: UIControl.State) -> UIImage? { _idle(); return nil }
-  public func routeButtonRect(forBounds: CGRect) -> CGRect { _idle(); return .zero }
-  public func setRouteButtonImage(_ a: UIImage?, for b: UIControl.State) { _idle() }
-}
 open class MPNowPlayingSession: NSObject, @unchecked Sendable {
+  open private(set) var players: [AVPlayer] = []
+  public init(players: [AVPlayer]) { self.players = players; super.init() }
+  open func addPlayer(_ player: AVPlayer) { if !players.contains(player) { players.append(player) } }
+  open func removePlayer(_ player: AVPlayer) { players.removeAll { $0 == player } }
+  open func becomeActiveIfPossible(completion: ((Bool) -> Void)? = nil) { isActive = true; canBecomeActive = true; delegate?.nowPlayingSessionDidChangeActive(self); completion?(true) }
   open weak var delegate: (any MPNowPlayingSessionDelegate)? = nil
   open var isActive: Bool = false
   open var canBecomeActive: Bool = false
@@ -286,7 +279,7 @@ public enum MPMovieSourceType: Int, Sendable {
   case file = 1
   case streaming = 2
 }
-open class MPMoviePlayerViewController: UIViewController {
+@preconcurrency @MainActor open class MPMoviePlayerViewController: UIViewController {
   open var moviePlayer: MPMoviePlayerController! = nil
   public convenience init!(contentURL: URL!) { self.init() }
 }

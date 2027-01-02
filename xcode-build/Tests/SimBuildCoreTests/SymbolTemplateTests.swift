@@ -26,6 +26,11 @@ import Testing
         // Medium and large are made from small.
         #expect(near(12, 40 / 0.788) && near(21, 40 * 1.299 / 0.788))
     }
+    @Test func artworkCanBeSharedByTheWeights() throws {
+        let uses = ["Regular": 2.0, "Black": 4.0].map { "<g id='\($0.key)-M' transform='matrix(1 0 0 1 100 1126)'><use xlink:href='#art' x='5' transform='matrix(\($0.value) 0 0 \($0.value) 0 0)'/></g>" }
+        let t = try #require(try read("<svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink'><defs><g id='art'><path d='M0 0h10v-10H0Z'/></g></defs>\(uses.joined())</svg>"))
+        #expect(abs(width(t.variants[12]) - 20) < 0.01 && abs(width(t.variants[17]) - 40) < 0.01)
+    }
     @Test func marginsComeFromTheGuides() throws {
         let t = try #require(try read(template([("Regular-M", 40)], guides: "<line id='left-margin' x1='104'/><line id='right-margin' x1='158'/>")))
         let regular = t.variants[12]

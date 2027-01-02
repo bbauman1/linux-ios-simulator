@@ -2,7 +2,7 @@
 #import <UIKit/UIViewController.h>
 #import <UIKit/UIViewPropertyAnimator.h>
 NS_ASSUME_NONNULL_BEGIN
-@class UITraitOverrides;
+@class UITraitOverrides, UIVisualEffect;
 @class UIPresentationController, UIBarButtonItem;
 typedef NSString *UITransitionContextViewControllerKey NS_TYPED_ENUM;
 extern UITransitionContextViewControllerKey const UITransitionContextFromViewControllerKey;
@@ -73,6 +73,10 @@ extern UITransitionContextViewKey const UITransitionContextToViewKey;
 @end
 @protocol UIViewControllerTransitionCoordinator <UIViewControllerTransitionCoordinatorContext>
 - (BOOL)animateAlongsideTransition:(void (^_Nullable)(id<UIViewControllerTransitionCoordinatorContext> context))animation completion:(void (^_Nullable)(id<UIViewControllerTransitionCoordinatorContext> context))completion;
+/// For a view outside the container of the transition.
+- (BOOL)animateAlongsideTransitionInView:(nullable UIView *)view animation:(void (^_Nullable)(id<UIViewControllerTransitionCoordinatorContext> context))animation completion:(void (^_Nullable)(id<UIViewControllerTransitionCoordinatorContext> context))completion NS_SWIFT_NAME(animateAlongsideTransition(in:animation:completion:));
+/// The older name of the one below.
+- (void)notifyWhenInteractionEndsUsingBlock:(void (^)(id<UIViewControllerTransitionCoordinatorContext> context))handler;
 - (void)notifyWhenInteractionChangesUsingBlock:(void (^)(id<UIViewControllerTransitionCoordinatorContext> context))handler;
 @end
 @protocol UIViewControllerTransitioningDelegate <NSObject>
@@ -99,7 +103,7 @@ extern UITransitionContextViewKey const UITransitionContextToViewKey;
 - (void)presentationControllerDidDismiss:(UIPresentationController *)presentationController;
 - (void)presentationControllerDidAttemptToDismiss:(UIPresentationController *)presentationController NS_SWIFT_NAME(presentationControllerDidAttemptToDismiss(_:));
 @end
-@interface UIPresentationController : NSObject <UITraitEnvironment>
+@interface UIPresentationController : NSObject <UITraitEnvironment, UIContentContainer>
 - (instancetype)initWithPresentedViewController:(UIViewController *)presented presentingViewController:(nullable UIViewController *)presenting NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 @property(nonatomic, readonly, strong) UIViewController *presentingViewController;
@@ -108,11 +112,11 @@ extern UITransitionContextViewKey const UITransitionContextToViewKey;
 @property(nullable, nonatomic, readonly, strong) UIView *containerView;
 /// Those of the presented controller.
 @property(nonatomic, readonly) UITraitOverrides *traitOverrides;
+/// The same for apps before iOS 17.
+@property(nullable, nonatomic, copy) UITraitCollection *overrideTraitCollection;
 @property(nullable, nonatomic, weak) id<UIAdaptivePresentationControllerDelegate> delegate;
 @property(nonatomic, readonly) UIModalPresentationStyle adaptivePresentationStyle;
 - (UIModalPresentationStyle)adaptivePresentationStyleForTraitCollection:(UITraitCollection *)traitCollection;
-- (void)viewWillTransitionToSize:(CGSize)size withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)coordinator;
-- (void)willTransitionToTraitCollection:(UITraitCollection *)newCollection withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)coordinator;
 - (void)containerViewWillLayoutSubviews;
 - (void)containerViewDidLayoutSubviews;
 @property(nullable, nonatomic, readonly) UIView *presentedView;
@@ -161,6 +165,8 @@ typedef NS_ENUM(NSInteger, UISheetPresentationControllerPlacement) { UISheetPres
 @property(nonatomic) CGFloat preferredCornerRadius NS_SWIFT_NAME(_cornerRadius);  // Swift apps see one that may be nil
 @property(nonatomic, copy) NSArray<UISheetPresentationControllerDetent *> *detents;
 @property(nullable, nonatomic, copy) UISheetPresentationControllerDetentIdentifier selectedDetentIdentifier;
+/// What is behind the content instead of the glass of iOS 26 and later.
+@property(nullable, nonatomic, copy) UIVisualEffect *backgroundEffect;
 /// The screen behind stays bright and usable up to this height.
 @property(nullable, nonatomic, copy) UISheetPresentationControllerDetentIdentifier largestUndimmedDetentIdentifier;
 @property(nonatomic) BOOL prefersScrollingExpandsWhenScrolledToEdge;

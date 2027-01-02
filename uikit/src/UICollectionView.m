@@ -157,7 +157,7 @@ void SIMAnimateRows(void (^changes)(void), void (^done)(BOOL)) {
   else if (was) { [was finalizeLayoutTransition]; [l finalizeLayoutTransition]; after(YES); }
   [self setNeedsLayout];
 }
-- (void)setDataSource:(id<UICollectionViewDataSource>)d { _dataSource = d; [self reloadData]; }
+- (void)setDataSource:(id<UICollectionViewDataSource>)d { _dataSource = d; [self simReloadData]; }
 - (void)setDelegate:(id<UICollectionViewDelegate>)d {
   [super setDelegate:d];
   if (!_held && ([d respondsToSelector:@selector(collectionView:contextMenuConfigurationForItemsAtIndexPaths:point:)] || [d respondsToSelector:@selector(collectionView:contextMenuConfigurationForItemAtIndexPath:point:)]))
@@ -202,7 +202,7 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
   NSString *key = Key(kind, name);
   UICollectionReusableView *v = _spare[key].lastObject;
   id made = _classes[key];
-  if (v) { [_spare[key] removeLastObject]; [v prepareForReuse]; if (_leaving) [self simTakeBack:v]; }
+  if (v) { [_spare[key] removeLastObject]; [v prepareForReuse]; [v setNeedsLayout]; if ([v isKindOfClass:[UICollectionViewCell class]]) [((UICollectionViewCell *)v).contentView setNeedsLayout]; if (_leaving) [self simTakeBack:v]; }
   else if ([made isKindOfClass:[UINib class]]) {
     for (id x in [(UINib *)made instantiateWithOwner:nil options:nil]) if ([x isKindOfClass:[UICollectionReusableView class]]) { v = x; break; }
   } else if (made) {
@@ -215,6 +215,7 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
   // The view gets its place before the app fills it, as apps shape a mask by the sizes of the views inside.
   if ([p isEqual:_makingAs.indexPath] && (kind ? [kind isEqual:_makingAs.representedElementKind] : _makingAs.representedElementCategory == UICollectionElementCategoryCell)) {
     UICollectionViewLayoutAttributes *a = _makingAs;
+    v.simTurned = (CATransform3D){0};
     [UIView performWithoutAnimation:^{ [self simApply:a to:v]; }];
   }
   return v;
@@ -261,8 +262,10 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
 }
 - (NSInteger)numberOfSections { [self simCount]; return (NSInteger)_counts.count; }
 - (NSInteger)numberOfItemsInSection:(NSInteger)s { [self simCount]; return _counts[s].integerValue; }
-- (void)simTextSizeChanged { [super simTextSizeChanged]; [self reloadData]; }
-- (void)reloadData {
+- (void)simTextSizeChanged { [super simTextSizeChanged]; [self simReloadData]; }
+- (void)reloadData { [self simReloadData]; }
+// What UIKit calls by itself: subclasses of apps that override reloadData and set a data source there would loop.
+- (void)simReloadData {
   _simPlaceholders = nil;
   _reloading = self.window != nil;
   if (!_leaving) _leaving = [NSMutableArray new];
@@ -334,7 +337,8 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
   [super setFrame:f];
 }
 - (void)setBounds:(CGRect)b {
-  if (_collectionViewLayout && !CGRectEqualToRect(b, self.bounds) && [_collectionViewLayout shouldInvalidateLayoutForBoundsChange:b]) [_collectionViewLayout invalidateLayoutWithContext:[_collectionViewLayout invalidationContextForBoundsChange:b]];
+  // Before the first layout there is nothing to start over. Layouts that look at the sections when asked would fix their number too early.
+  if (_placedSize.width > 0 && _collectionViewLayout && !CGRectEqualToRect(b, self.bounds) && [_collectionViewLayout shouldInvalidateLayoutForBoundsChange:b]) [_collectionViewLayout invalidateLayoutWithContext:[_collectionViewLayout invalidationContextForBoundsChange:b]];
   [super setBounds:b];
 }
 - (void)simPlace {
@@ -401,7 +405,11 @@ void SIMVeil(UICollectionReusableView *v, BOOL pinned) {
   if (a.simScroller >= 0) { CGPoint o = _scrollers[@(a.simScroller)].simInfo->_frame.origin; c.x -= o.x; c.y -= o.y; }
   CGRect b = v.bounds;
   b.size = a.size;
-  if (!CATransform3DEqualToTransform(v.transform3D, a.transform3D)) v.transform3D = a.transform3D;
+  // Only when the layout's own changes: an app may turn a cell while it fills it, as JTAppleCalendar does from right to left.
+  if (!CATransform3DEqualToTransform(v.simTurned, a.transform3D)) {
+    v.simTurned = a.transform3D;
+    if (!CATransform3DEqualToTransform(v.transform3D, a.transform3D)) v.transform3D = a.transform3D;
+  }
   if (!CGRectEqualToRect(b, v.bounds)) v.bounds = b;
   if (!CGPointEqualToPoint(c, v.center)) v.center = c;
   if (v.alpha != a.alpha) v.alpha = a.alpha;
@@ -704,6 +712,11 @@ static NSIndexPath *Shift(NSIndexPath *p, NSIndexPath *from, NSIndexPath *to) {
     if (a.representedElementCategory == UICollectionElementCategoryCell && (!top || a.zIndex > top.zIndex) && CGRectContainsPoint(a.frame, CGPointMake(q.x + (a.simScroller >= 0 ? [self simSidewaysOffset:a.simScroller] : 0), q.y))) top = a;
   return top.indexPath;
 }
+// Right after new data came, the end to scroll to is that of the new content.
+- (void)scrollRectToVisible:(CGRect)r animated:(BOOL)animated {
+  [self layoutIfNeeded];
+  [super scrollRectToVisible:r animated:animated];
+}
 - (void)scrollToItemAtIndexPath:(NSIndexPath *)p atScrollPosition:(UICollectionViewScrollPosition)at animated:(BOOL)animated {
   [self layoutIfNeeded];
   // Cells on the way may still learn their size, which moves the target.
@@ -827,7 +840,7 @@ static NSIndexPath *Shift(NSIndexPath *p, NSIndexPath *from, NSIndexPath *to) {
 
 #pragma mark Placeholders
 - (id<UICollectionViewDataSource>)simSource { id<UICollectionViewDataSource> d = _dataSource; return _simPlaceholders ? [_simPlaceholders sourceFor:d] : d; }
-- (id<UICollectionViewDelegate>)simAsked { id<UICollectionViewDelegate> d = self.delegate; return _simPlaceholders ? [_simPlaceholders delegateFor:d] : d; }
+- (id<UICollectionViewDelegate>)simAsked { id<UICollectionViewDelegate> d = self.simDelegate; return _simPlaceholders ? [_simPlaceholders delegateFor:d] : d; }
 - (BOOL)hasUncommittedUpdates { return _nesting > 0 || _simPlaceholders; }
 - (NSIndexPath *)dataSourceIndexPathForPresentationIndexPath:(NSIndexPath *)p { return p && _simPlaceholders ? [_simPlaceholders told:p] : p; }
 - (NSIndexPath *)presentationIndexPathForDataSourceIndexPath:(NSIndexPath *)p { return p && _simPlaceholders ? [_simPlaceholders shown:p] : p; }
@@ -953,7 +966,7 @@ static NSIndexPath *Shift(NSIndexPath *p, NSIndexPath *from, NSIndexPath *to) {
     if (told) [l finalizeCollectionViewUpdates];
   };
   void (^after)(BOOL) = ^(BOOL f) {
-    for (UICollectionReusableView *v in leaving) { v.alpha = 1; v.transform3D = CATransform3DIdentity; [self simRecycle:v at:nil]; }
+    for (UICollectionReusableView *v in leaving) { v.alpha = 1; v.transform3D = CATransform3DIdentity; v.simTurned = (CATransform3D){0}; [self simRecycle:v at:nil]; }
     if (done) done(f);
   };
   _updating = animate;
@@ -975,6 +988,7 @@ static NSIndexPath *Shift(NSIndexPath *p, NSIndexPath *from, NSIndexPath *to) {
   }
   [self setNeedsLayout];
 }
+- (void)dealloc {}  // its own, for apps that swap it
 @end
 
 @interface UICollectionViewController () <UIGestureRecognizerDelegate>

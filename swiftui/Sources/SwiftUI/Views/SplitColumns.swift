@@ -200,7 +200,7 @@ struct ColumnShade: View {
     let close: @MainActor () -> Void
     @Environment(\.colorScheme) private var scheme
     var body: some View {
-        Color.black.opacity(scheme == .dark ? 0.48 : 0.2).ignoresSafeArea().contentShape(Rectangle()).onTapGesture { close() }
+        Color.black.opacity(scheme == .dark ? 0.48 : 0.2).contentShape(Rectangle()).ignoresSafeArea().onTapGesture { close() }
             .accessibilityElement().accessibilityLabel("dismiss popup").transition(.opacity)
     }
 }
@@ -287,7 +287,12 @@ struct SplitToggleButton: View {
     @Environment(\.isSidebarOpen) private var isOpen
     var body: some View {
         if let bar = toggle.backBar {
-            Button { [toggle] in toggle.action() } label: { HStack(spacing: 7.5) { Image(systemName: "chevron.backward").fontWeight(.semibold).accessibilityHidden(true); bar.get().title ?? Text("Back") } }
+            Button { [toggle] in toggle.action() } label: { HStack(spacing: 7.5) {
+                Image(systemName: "chevron.backward").fontWeight(.semibold).accessibilityHidden(true)
+                // The title gives way to the buttons on the other side, as on other screens.
+                ViewThatFits(in: .horizontal) { (bar.get().title ?? Text("Back")).lineLimit(1); Text("Back").lineLimit(1); Color.clear.frame(width: 0, height: 20) }
+            } }
+            .accessibilityLabel(bar.get().title ?? Text("Back"))
         } else { button }
     }
     private var button: some View { Button { [toggle] in toggle.action() } label: { Image(systemName: "sidebar.leading").accessibilityLabel(isOpen ? "Hide Sidebar" : "Show Sidebar") }.accessibilityIdentifier("ToggleSidebar") }

@@ -617,6 +617,8 @@ public struct NSFileProviderError: CustomNSError, Hashable, Sendable {
   public static var localVersionConflictingWithServer: NSFileProviderError.Code { .localVersionConflictingWithServer }
 }
 extension NSFileProviderError { public enum Code: Int, Sendable {
+  /// `catch NSFileProviderError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? NSFileProviderError)?.code == code }
   case filenameCollision = -1001
   case insufficientQuota = -1003
   case noSuchItem = -1005

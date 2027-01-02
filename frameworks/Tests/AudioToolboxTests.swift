@@ -9,7 +9,7 @@ private func format(_ rate: Double, _ channels: UInt32, _ bits: UInt32, float: B
 nonisolated(unsafe) private var rendered = 0, played: [Int] = [], buffersGiven = 0
 
 @main struct AudioToolboxTests {
-  static func main() { files(); converted(); extended(); queues(); units(); effects(); graph(); finish("AudioToolbox") }
+  static func main() { files(); converted(); extended(); extendedCompressed(); queues(); units(); effects(); graph(); finish("AudioToolbox") }
   static func at(_ name: String) -> NSURL { NSURL(fileURLWithPath: NSTemporaryDirectory() + "/at-\(getpid())-" + name) }
 
   static func property<T>(_ file: AudioFileID, _ id: AudioFilePropertyID, _ start: T) -> T { var value = start, size = UInt32(MemoryLayout<T>.size); same(AudioFileGetProperty(file, id, &size, &value), 0, "property \(id)"); return value }
@@ -70,6 +70,28 @@ nonisolated(unsafe) private var rendered = 0, played: [Int] = [], buffersGiven =
     while true { var frames: UInt32 = 256; room.withUnsafeMutableBytes { raw in var list = AudioBufferList(mNumberBuffers: 1, mBuffers: .init(mNumberChannels: 1, mDataByteSize: 1024, mData: raw.baseAddress)); same(ExtAudioFileRead(file!, &frames, &list), 0, "read") }; if frames == 0 { break }; out += room.prefix(Int(frames)) }
     same(out.count, 1600, "frames read"); check((0..<800).allSatisfy { abs(out[2 * $0] - wave[$0]) < 0.0001 }, "the same sound")
     same(ExtAudioFileSeek(file!, 100), 0, "seek"); var place: Int64 = 0; same(ExtAudioFileTell(file!, &place), 0, "tell"); same(place, 100, "place"); ExtAudioFileDispose(file!); try? FileManager.default.removeItem(at: url as URL)
+  }
+
+  /// Compressed files come out as samples too, and the same ones after a jump as when read from the start.
+  static func extendedCompressed() {
+    for kind in ["mp3", "m4a"] {
+      let url = at("tone." + kind), make = Process(); make.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+      make.arguments = ["ffmpeg", "-v", "error", "-nostdin", "-y", "-f", "lavfi", "-i", "aevalsrc=0.5*sin(300*t*t*6.2832)|0.25*sin(700*t*6.2832):s=44100:d=2", "-b:a", "256k"] + (kind == "m4a" ? ["-aac_pns", "0"] : []) + [(url as URL).path]
+      try! make.run(); make.waitUntilExit(); defer { try? FileManager.default.removeItem(at: url as URL) }; same(make.terminationStatus, 0, kind + " made")
+      var file: ExtAudioFileRef?, client = format(44100, 2, 32, float: true, separate: true); same(ExtAudioFileOpenURL(url, &file), 0, kind + " opened"); same(ExtAudioFileSetProperty(file!, kExtAudioFileProperty_ClientDataFormat, 40, &client), 0, "client format")
+      func read(_ wanted: Int) -> [[Float]] {
+        let room = UnsafeMutablePointer<Float>.allocate(capacity: 2 * wanted), list = AudioBufferList.allocate(maximumBuffers: 2); defer { room.deallocate(); free(list.unsafeMutablePointer) }
+        for i in 0..<2 { list[i] = .init(mNumberChannels: 1, mDataByteSize: UInt32(wanted * 4), mData: room + i * wanted) }
+        var frames = UInt32(wanted); same(ExtAudioFileRead(file!, &frames, list.unsafeMutablePointer), 0, kind + " read"); return (0..<2).map { Array(UnsafeBufferPointer(start: room + $0 * wanted, count: Int(frames))) }
+      }
+      // ffmpeg's AAC overshoots at the start, and would put in random noise
+      let all = read(40000), peaks = all.map { $0.dropFirst(8000).map(abs).max() ?? 0 }; same(all[0].count, 40000, kind + " frames"); check(abs(peaks[0] - 0.5) < 0.05 && abs(peaks[1] - 0.25) < 0.05, "\(kind) is heard: \(peaks)")
+      for start in [0, 777, 30000] {
+        same(ExtAudioFileSeek(file!, Int64(start)), 0, "seek"); let part = read(3000); var place: Int64 = 0; ExtAudioFileTell(file!, &place); same(place, Int64(start + 3000), "place")
+        check((0..<2).allSatisfy { c in (0..<3000).allSatisfy { abs(part[c][$0] - all[c][start + $0]) < 0.01 } }, "\(kind) from \(start)")
+      }
+      same(ExtAudioFileSeek(file!, 80000), 0, "near the end"); check((1...20000).contains(read(44100)[0].count), "the rest"); same(read(100)[0].count, 0, "nothing after the end"); ExtAudioFileDispose(file!)
+    }
   }
 
   static func queues() {

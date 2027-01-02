@@ -151,10 +151,19 @@ extension URLError {
   public static var downloadDecodingFailedToComplete: Code { .downloadDecodingFailedToComplete }
 }
 
+/// The C constant of AppleNames.h, which Swift doesn't find by itself
+public let NSURLErrorBackgroundTaskCancelledReasonKey = "NSURLErrorBackgroundTaskCancelledReasonKey"
+
+/// `catch POSIXError.ENOENT`
+public func ~= (code: POSIXErrorCode, error: any Error) -> Bool { (error as? POSIXError)?.code == code }
 extension URLError {
   public enum NetworkUnavailableReason: Int, Sendable { case cellular, expensive, constrained }
   /// The simulator's network has no limits, so no request fails for this reason.
   public var networkUnavailableReason: NetworkUnavailableReason? { nil }
+  public enum BackgroundTaskCancelledReason: Int, Sendable { case userForceQuitApplication, backgroundUpdatesDisabled, insufficientSystemResources }
+  /// Why the system ended a download of a background session. It doesn't do that here.
+  public var backgroundTaskCancelledReason: BackgroundTaskCancelledReason? { (errorUserInfo[NSURLErrorBackgroundTaskCancelledReasonKey] as? Int).flatMap(BackgroundTaskCancelledReason.init) }
+  public var downloadTaskResumeData: Data? { errorUserInfo[NSURLSessionDownloadTaskResumeData] as? Data }
 }
 
 // The numbers that GNUstep's header lacks

@@ -111,12 +111,14 @@ extern void SIMSetGlass(UIView *view, SrGlass kind, UIColor *tint);
 extern void SIMBlendOnGlass(UIView *view, BOOL on, BOOL fill);
 /// How a colour mixes with the glass that the view lies on. SR_BLEND_NORMAL if it isn't one of the system's, or there is no glass.
 extern SrBlendMode SIMGlassBlend(UIView *view, UIColor *color);
+extern BOOL SIMIsOnBarGlass(UIView *v);  // whether it holds an app's own view of a bar, on glass
 /// A CAFilter, which has its type as its name.
 extern id SIMFilter(NSString *type);
 /// Grows and lights up a view with interactive glass while a finger is on it.
 extern void SIMReactToTouch(UIView *view, BOOL down, CGFloat radius, CGFloat tint);
 // The gray of a disabled button whose glass has this tint (UIButton.m).
 extern UIColor *SIMOffOnGlass(UIColor *tint, UITraitCollection *t);
+extern UIColor *SIMLabelOnTintInBar(UIColor *tint, UITraitCollection *t);
 /// A piece of glass for UIKit's own bars and buttons: a capsule, except for the frosted kind.
 // The tabs of a wide window: names in a row at the top, or a list in a sidebar.
 @class UITabBarItem, UITab, UITabBarController;
@@ -135,6 +137,7 @@ NSString *SIMSpokenSymbol(UIImage *image);  // for buttons without a name
 @property(class, nonatomic, readonly) CGFloat width;
 @property(nonatomic) BOOL covers;  // lies over the page
 - (void)showTabs:(NSArray<UITab *> *)tabs selected:(UITab *)selected;
+- (void)simForget;  // makes the rows again next time, also where the tabs are the same
 @property(nonatomic, weak) UITabBarController *owner;
 - (void)simEnds;  // the views above, below and at the bottom changed
 - (void)simScrollTo:(CGFloat)y animated:(BOOL)animated;
@@ -152,7 +155,9 @@ NSString *SIMSpokenSymbol(UIImage *image);  // for buttons without a name
 - (void)hide:(int)column;
 - (void)next;
 - (BOOL)shows:(int)column;
-- (CGFloat)widthOf:(int)column;
+- (CGFloat)widthOf:(int)column;  // 3 is the one on the right
+@property(nonatomic) BOOL inspects;
+- (void)setInspects:(BOOL)on animated:(BOOL)animated;
 @property(nonatomic) NSInteger chosen;  // a UISplitViewControllerDisplayMode, or 0 for the split view's own wish
 @property(nonatomic, readonly) NSInteger mode, behavior;
 - (void)setChosen:(NSInteger)mode animated:(BOOL)animated;
@@ -285,6 +290,35 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 - (UITraitCollection *)simWith:(NSDictionary<NSString *, id> *)values;
 @end
 @interface UIView ()
+// In the header these are in categories, which make no variables.
+@property(nonatomic) CGRect frame;
+@property(nonatomic) CGRect bounds;
+@property(nonatomic) CGPoint center;
+@property(nonatomic) CGAffineTransform transform;
+@property(nonatomic) CATransform3D transform3D;
+@property(nonatomic) CGPoint anchorPoint;
+@property(nonatomic) CGFloat contentScaleFactor;
+@property(nonatomic, getter=isMultipleTouchEnabled) BOOL multipleTouchEnabled;
+@property(nonatomic, getter=isExclusiveTouch) BOOL exclusiveTouch;
+@property(nonatomic) BOOL autoresizesSubviews;
+@property(nonatomic) UIViewAutoresizing autoresizingMask;
+@property(nonatomic, readonly, nullable) UIView *superview;
+@property(nonatomic, readonly, copy) NSArray<__kindof UIView *> *subviews;
+@property(nonatomic, readonly, nullable) UIWindow *window;
+@property(nonatomic) UIEdgeInsets layoutMargins;
+@property(nonatomic) NSDirectionalEdgeInsets directionalLayoutMargins;
+@property(nonatomic) BOOL preservesSuperviewLayoutMargins;
+@property(nonatomic) BOOL insetsLayoutMarginsFromSafeArea;
+@property(nullable, nonatomic, strong) UIView *maskView;
+@property(nonatomic) BOOL clipsToBounds;
+@property(nonatomic, copy, nullable) UIColor *backgroundColor;
+@property(nonatomic) CGFloat alpha;
+@property(nonatomic, getter=isOpaque) BOOL opaque;
+@property(nonatomic) BOOL clearsContextBeforeDrawing;
+@property(nonatomic, getter=isHidden) BOOL hidden;
+@property(nonatomic) UIViewContentMode contentMode;
+@property(null_resettable, nonatomic, strong) UIColor *tintColor;
+@property(nonatomic) UIViewTintAdjustmentMode tintAdjustmentMode;
 /// Calls `updateProperties` of the view and of its controller until nobody asks for it again.
 - (void)simUpdateProperties;
 /// Whether `updateProperties` has run since it was last asked for.
@@ -300,6 +334,9 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 /// The same for the view's own colours other than the background.
 - (void)simPaintColors;
 @property(nonatomic, strong) SIMLayoutState *simLayoutIfLoaded;
+/// Whether this gives its subviews their frames, whatever they say about constraints.
+@property(nonatomic, readonly) BOOL simPlacesSubviews;
+- (UIView *)simLayoutSuperview;  // nil for a mask, whose layout has nothing to do with the view that it masks
 @property(nonatomic) BOOL simWaits;       // here or further inside, constraints have to be solved again
 @property(nonatomic) BOOL simReads;       // here or further inside, a solution depends on insets
 @property(nonatomic) BOOL simInsetsMoved;  // on the topmost view: those may have changed
@@ -314,6 +351,7 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 - (BOOL)simFocusInWindow;  // takes the keyboard once it is in a window, and returns NO
 /// Notices a new light or dark setting, here and below.
 - (void)simUpdateTraits;
+- (void)simContentStyleChanged;  // the page inside asks for light or dark
 /// Space that bars over this view take from its safe area.
 @property(nonatomic, readonly, nullable) NSArray<UIView *> *simAccessibilityChildren;
 // Whether this view keeps fingers from what lies behind it until it is closed: an alert, a sheet, a menu.
@@ -386,7 +424,7 @@ void SIMTraitsChanged(id<UITraitEnvironment> who, UITraitCollection *old, UITrai
 /// The scroll view that fills a controller's view, if any.
 UIScrollView *SIMScrollOf(UIViewController *c);
 @interface UIScrollView () <SIMFrameClient, UIGestureRecognizerDelegate>
-@property(nonatomic, readonly) id<UIScrollViewDelegate> simDelegate;
+@property(nonatomic, readonly) id simDelegate;  // the stored one: apps override `delegate` to hide a delegate of their own, which is still asked
 /// Something inside is tied to what stays in place, such as the safe area, and is placed again on each move.
 @property(nonatomic) BOOL simHasPinned;
 /// Moves back at once when the content has become too short for the offset.
@@ -396,6 +434,11 @@ UIScrollView *SIMScrollOf(UIViewController *c);
 @property(nonatomic, weak) UIViewController<SIMBarOwner> *simBarOwner;
 /// How much further the bar above can grow when the content is pulled down.
 @property(nonatomic) CGFloat simTopSlack;
+// A bar of SwiftUI's veils what scrolls under it, up to the top of the page, so the navigation bar doesn't.
+@property(nonatomic, readonly) BOOL simVeiledTop;
+- (void)simVeil;
+/// How much room a page keeps free at the top besides that under the bar. A large title is whole while that is in sight.
+- (CGFloat)simOwnTop;
 /// What the keyboard covers, in a table controller's table.
 @property(nonatomic) CGFloat simKeyboardInset;
 @property(nonatomic, strong) UIRefreshControl *simRefresh;
@@ -503,6 +546,9 @@ extern id SIMDropPlaceholder(UIScrollView *list, SIMPlaceholders *places, UIDrag
 - (void)simDrag:(UITableViewCell *)cell by:(UITouch *)touch;
 - (void)simPerform:(UIContextualAction *)action from:(UIView *)source;
 @end
+@interface UITableViewController (SIMRefresh)
+- (void)simPlaceRefreshControl;  // one that was given before the table was there
+@end
 @interface UITableViewCell ()
 @property(nonatomic, copy) NSString *simReuse;
 /// Room for the index bar.
@@ -595,6 +641,8 @@ UIView *SIMViewOfTab(id tab);  // a UITab or UITabBarItem
 @end
 @interface UIAlertController ()
 - (void)simTappedOutside;
+/// A question of the system, in the system's language and not in the app's.
+@property(nonatomic) BOOL simIsSystems;
 /// Shown as a popover beside its source (action sheets on iOS 26 and later).
 @property(nonatomic, readonly) BOOL simInPopover;
 @property(nonatomic, readonly) NSArray<UIView *> *simParts;
@@ -800,6 +848,8 @@ extern CGFloat SIMSideMargin(CGFloat width);
 @interface UIControl ()
 - (void)simStateChanged;
 @property(nonatomic, readonly) BOOL simPrimaryOnTap;
+/// Whether the control shows a menu right now.
+@property(nonatomic, readonly) BOOL simMenuOpen;
 - (void)simPrimary:(UIAction *)action;
 - (void)simValueChanged;  // by the person, not by the app
 @end
@@ -833,9 +883,15 @@ extern BOOL SIMAskToTurnTo(UIInterfaceOrientationMask m);
 /// Whether the app has a wide window on an iPad. In a narrow one it looks as it does on an iPhone.
 extern BOOL SIMIsPad(void);
 extern BOOL SIMOnPad(void);
+// A value of the app's Info.plist, where a key that ends in ~iphone or ~ipad goes first.
+extern id SIMInfo(NSString *key);
 extern BOOL SIMTurnsAllWays(void);  // all four orientations are in Info.plist
 /// What the app has of the screen. Its windows start in the corner of it.
 extern CGRect SIMWindowBounds(void);
+/// The device's own, which differ from the window's only for an app in a small window.
+extern CGSize SIMWholeScreen(void);
+extern UIEdgeInsets SIMWholeSafeArea(void);
+extern BOOL SIMInSmallWindow(void);
 /// iOS 26 and later: whether the app's window is narrower than the iPad's screen. It then has three buttons at its leading end and no status bar.
 extern BOOL SIMHasWindowButtons(void);
 /// After the window became wide or narrow: what is presented over this page takes the form that fits, such as a sheet for a popover.
@@ -899,7 +955,12 @@ void SIMRoundCorners(UIView *_Nonnull v);
 void SIMMovedCorners(UIView *_Nonnull v);
 /// The first words in a view.
 NSString *_Nullable SIMFirstText(UIView *_Nonnull v);
+/// The image as bars, tabs and segments show it: in their own color, unless it asks to keep its colors.
+static inline UIImage *_Nullable SIMTinted(UIImage *_Nullable i) {
+  return i && !i.symbolImage && i.renderingMode == UIImageRenderingModeAutomatic ? [i imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate] : i;
+}
 @interface UISplitViewController (SIMPages)
+- (void)simTellColumn:(UISplitViewControllerColumn)column shows:(BOOL)shows did:(BOOL)did;
 @property(nonatomic, readonly) BOOL simCarriesPages;
 @end
 

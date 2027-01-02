@@ -208,6 +208,8 @@ public struct AXFeatureOverrideSessionError: CustomNSError, Hashable, Sendable {
   public static var undefined: AXFeatureOverrideSessionError.Code { .undefined }
 }
 extension AXFeatureOverrideSessionError { public enum Code: Int, Sendable {
+  /// `catch AXFeatureOverrideSessionError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? AXFeatureOverrideSessionError)?.code == code }
   case appNotEntitled
   case overrideIsAlreadyActive
   case overrideNotFoundForUUID

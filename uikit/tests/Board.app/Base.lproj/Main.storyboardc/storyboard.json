@@ -16,6 +16,7 @@
        "configure": {
         "id": "bar",
         "class": "UINavigationBar",
+        "customClass": "OwnBar",
         "properties": {
          "prefersLargeTitles": false,
          "standardAppearance": {
@@ -336,6 +337,7 @@
     {
      "id": "table",
      "class": "UITableViewController",
+     "segues": [{"kind": "unwind", "destination": "exit", "unwindAction": "goBack:", "identifier": "up"}],
      "customClass": "ListController",
      "properties": {
       "title": "List",
@@ -448,6 +450,13 @@
            }
           },
           "customClass": "RowCell",
+          "segues": [
+           {
+            "kind": "show",
+            "destination": "table",
+            "identifier": "again"
+           }
+          ],
           "reuseIdentifier": "row",
           "outlets": [
            {

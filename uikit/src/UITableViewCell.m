@@ -130,13 +130,10 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
     _contentView.layoutMargins = UIEdgeInsetsMake(v, _simTextMargin, v, _simTextMargin);
     _system = [[UISystemBackgroundView alloc] initWithFrame:self.bounds];
     _system.userInteractionEnabled = NO;
-    [self addSubview:_system];
-    [self addSubview:_contentView];
+    [self addSubview:_contentView];  // alone until the first layout, as in iOS: libraries move all subviews of a new cell
     _separator = [_UITableViewCellSeparatorView new];
     _topSeparator = [_UITableViewCellSeparatorView new];
     _topSeparator.hidden = YES;
-    [self addSubview:_topSeparator];
-    [self addSubview:_separator];
     self.clipsToBounds = YES;
     self.backgroundColor = UIColor.systemBackgroundColor;
   }
@@ -314,6 +311,12 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
   if (_text.numberOfLines == 1) _text.numberOfLines = 0;
   if (_detail.numberOfLines == 1) _detail.numberOfLines = 0;
 }
+- (CGFloat)simOwnHeight:(CGFloat)w {
+  if (!_contentView.constraints.count) return 0;
+  for (UIView *v in _contentView.subviews)
+    if (v != _text && v != _detail && v != _image && !v.translatesAutoresizingMaskIntoConstraints) return SIMFitHeight(_contentView, w);
+  return 0;
+}
 - (CGFloat)simHeightForWidth:(CGFloat)w {
   [self simUpdateConfiguration];
   [self simWrap];
@@ -325,6 +328,10 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
     CGFloat t = [_text sizeThatFits:room].height, d = [_detail sizeThatFits:room].height;
     if (SIMAccessibilitySizes()) return MAX(least, round(t + d + 2 * [self simLargeMargin]));  // whole points on every screen, with the separator inside
     else h = (_style == UITableViewCellStyleSubtitle && d > 0 ? t + d + 3 : MAX(t, d)) + 22;
+    // An app's own views, held by constraints beside these labels, count too. They decide alone where the labels are empty.
+    CGFloat own = [self simOwnHeight:cw];
+    if (own > 0 && t <= 0 && d <= 0 && !_image) { h = own; least = 0; }
+    else h = MAX(h, own);
   } else if (_contentView.subviews.count) { h = SIMFitHeight(_contentView, cw); if (h > 0) least = 0; }  // an app's own views decide alone
   // Cells laid out the old way have room for the separator inside their 44 points.
   if (!_content && (_text || _detail || _image)) least -= SeparatorRoom();
@@ -335,7 +342,16 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
 - (BOOL)simTopSeparator { return !_topSeparator.hidden; }
 - (void)setSimSeparatorHidden:(BOOL)h { _simSeparatorHidden = h; _separator.hidden = h; }
 - (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUITableViewCell]; }]; }
+- (void)simAddOwnViews {
+  if (_system.superview) return;
+  NSUInteger at = 0;
+  for (UIView *v in self.subviews) { if (v != _backgroundView && v != _pull && v != _plate) break; at++; }
+  [self insertSubview:_system atIndex:at];
+  [self addSubview:_topSeparator];
+  [self addSubview:_separator];
+}
 - (void)simPlaceUITableViewCell {
+  [self simAddOwnViews];
   [self simUpdateConfiguration];
   [super layoutSubviews];
   CGRect b = self.bounds;
@@ -460,7 +476,7 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
   if (on) {
     v.alpha = 1;
     v.frame = self.bounds;
-    if (v.superview != self) [self insertSubview:v belowSubview:_contentView];
+    if (v.superview != self) { if (_contentView.superview == self) [self insertSubview:v belowSubview:_contentView]; else [self insertSubview:v atIndex:0]; }
   } else if (v.superview) {
     if (!animated) { [v removeFromSuperview]; return; }
     [UIView animateWithDuration:0.35 animations:^{ v.alpha = 0; } completion:^(BOOL f) { if (v.alpha == 0) [v removeFromSuperview]; }];
@@ -518,6 +534,7 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
   return a;
 }
 - (NSString *)accessibilityValue { return super.accessibilityValue ?: @""; }
+- (void)dealloc {}  // its own, for apps that swap it
 @end
 
 @implementation UITableViewHeaderFooterView { UIView<UIContentView> *_content; UILabel *_label; UIView *_plate; BOOL _stale; }

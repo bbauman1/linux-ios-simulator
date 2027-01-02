@@ -46,8 +46,8 @@ public enum UIAccessibility {
     public static var onOffSwitchLabelsDidChangeNotification: NSNotification.Name { .init("UIAccessibilityOnOffSwitchLabelsDidChangeNotification") }
     public static var videoAutoplayStatusDidChangeNotification: NSNotification.Name { .init("UIAccessibilityVideoAutoplayStatusDidChangeNotification") }
     public static var darkerSystemColorsStatusDidChangeNotification: NSNotification.Name { .init("UIAccessibilityDarkerSystemColorsStatusDidChangeNotification") }
-    public static var shouldDifferentiateWithoutColorDidChangeNotification: NSNotification.Name { .init("UIAccessibilityShouldDifferentiateWithoutColorDidChangeNotification") }
-    public static var prefersCrossFadeTransitionsStatusDidChangeNotification: NSNotification.Name { .init("UIAccessibilityPrefersCrossFadeTransitionsStatusDidChangeNotification") }
+    public static var differentiateWithoutColorDidChangeNotification: NSNotification.Name { .init("UIAccessibilityShouldDifferentiateWithoutColorDidChangeNotification") }
+    public static var prefersCrossFadeTransitionsStatusDidChange: NSNotification.Name { .init("UIAccessibilityPrefersCrossFadeTransitionsStatusDidChangeNotification") }
     public static var buttonShapesEnabledStatusDidChangeNotification: NSNotification.Name { .init("UIAccessibilityButtonShapesEnabledStatusDidChangeNotification") }
     public static var announcementDidFinishNotification: NSNotification.Name { .init("UIAccessibilityAnnouncementDidFinishNotification") }
     public static var elementFocusedNotification: NSNotification.Name { .init("UIAccessibilityElementFocusedNotification") }
@@ -57,7 +57,7 @@ public enum UIAccessibility {
 public protocol _SIMAccessible: AnyObject {}
 extension NSObject: _SIMAccessible {}
 @MainActor private final class PlainAccessibility {
-    var isElement = false, label: String?, hint: String?, value: String?, identifier: String?, traits = UIAccessibilityTraits.none, frame = CGRect.zero, elements: [Any]?
+    var isElement = false, label: String?, hint: String?, value: String?, traits = UIAccessibilityTraits.none, frame = CGRect.zero, elements: [Any]?
     static let objects = NSMapTable<AnyObject, AnyObject>.weakToStrongObjects()
     static func of(_ object: AnyObject) -> PlainAccessibility {
         if let known = objects.object(forKey: object) as? PlainAccessibility { return known }
@@ -99,10 +99,6 @@ extension UIView {
     @preconcurrency @MainActor public var accessibilityValue: String? {
         get { read(\.accessibilityValue, \.accessibilityValue, \.value) }
         set { read({ $0.accessibilityValue = newValue }, { $0.accessibilityValue = newValue }, { $0.value = newValue }) }
-    }
-    @preconcurrency @MainActor public var accessibilityIdentifier: String? {
-        get { read(\.accessibilityIdentifier, \.accessibilityIdentifier, \.identifier) }
-        set { read({ $0.accessibilityIdentifier = newValue }, { $0.accessibilityIdentifier = newValue }, { $0.identifier = newValue }) }
     }
     @preconcurrency @MainActor public var accessibilityTraits: UIAccessibilityTraits {
         get { read(\.accessibilityTraits, \.accessibilityTraits, \.traits) }

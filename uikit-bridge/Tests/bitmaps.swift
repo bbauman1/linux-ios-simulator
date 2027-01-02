@@ -46,6 +46,19 @@ import UIKit
         view.layer.render(in: odd)
         check(pixel(odd, 5, 5) == [255, 0, 255, 0], "alpha first: \(pixel(odd, 5, 5))")
 
+        // A gray picture is still gray after UIKit had it
+        let gray = CGContext(data: nil, width: 13, height: 7, bitsPerComponent: 8, bytesPerRow: 13, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0)!.makeImage()!, kept = UIImage(cgImage: gray).cgImage!
+        check(kept.colorSpace?.model == .monochrome && kept.bitsPerPixel == 8 && kept.bytesPerRow == gray.bytesPerRow, "gray: \(kept.bitsPerPixel) bits")
+        // What UIGraphics draws has blue first, then green, red and alpha
+        for opaque in [false, true] {
+            let how = UIGraphicsImageRendererFormat(); how.opaque = opaque; how.scale = 1
+            let drawn = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4), format: how).image { _ in UIColor(red: 1, green: 0.4, blue: 0.2, alpha: 1).setFill(); UIRectFill(CGRect(x: 0, y: 0, width: 4, height: 4)) }.cgImage!
+            check(drawn.bitmapInfo.rawValue == (opaque ? 8198 : 8194), "blue first: \(drawn.bitmapInfo.rawValue)"); check(Array((drawn.dataProvider!.data! as Data).prefix(4)) == [51, 102, 255, 255], "its bytes")
+        }
+        weak var freed: CGImage?
+        autoreleasepool { let c = context(.premultipliedLast).makeImage()!; freed = c; _ = UIImage(cgImage: c).cgImage }
+        check(freed == nil, "a picture is released")
+
         // The context goes away with its last user
         weak var gone: CGContext?
         autoreleasepool { let c = context(.premultipliedLast); gone = c; view.layer.render(in: c) }

@@ -127,6 +127,163 @@ struct PressPage: View {
     }
 }
 
+/// Ordinary controls on glass and on a material: which of them keep the accent color?
+struct ControlsOnGlassPage: View {
+    @State private var choice = 1
+    @State private var isOn = true
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [.orange, .purple, .pink], startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()
+            VStack(spacing: 20) {
+                controls.padding().glassEffect(in: .rect(cornerRadius: 24))
+                controls.padding().glassEffect(.clear, in: .rect(cornerRadius: 24))
+                controls.padding().background(.regularMaterial, in: .rect(cornerRadius: 24))
+            }
+        }
+    }
+    private var controls: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Picker("Size", selection: $choice) { Text("Small").tag(0); Text("Medium").tag(1) }.pickerStyle(.menu)
+                Menu("Menu") { Button("One") {} }
+                Button("Button") {}
+                Link("Link", destination: URL(string: "https://example.com")!)
+            }
+            HStack {
+                Button("Bordered") {}.buttonStyle(.bordered)
+                Button("Prominent") {}.buttonStyle(.borderedProminent)
+                Button("Tinted") {}.tint(.green)
+            }
+            Toggle("Switch", isOn: $isOn).frame(width: 200)
+            HStack {
+                Capsule().fill(.primary.opacity(0.08))
+                Capsule().fill(.primary.opacity(0.3))
+                Capsule().fill(.secondary.opacity(0.3))
+                Capsule().fill(.tertiary)
+                Capsule().fill(.quaternary)
+                Capsule().fill(.black.opacity(0.08))
+                Capsule().fill(Color.primary.opacity(0.08))
+            }
+            .frame(width: 280, height: 28)
+        }
+    }
+}
+
+/// The system's grays on three materials over columns of different colors. What a gray changes shows next to it, between the rows.
+struct GraysOnMaterialsPage: View {
+    private let columns: [Color] = [.white, Color(white: 0.5), .black, Color(red: 0.8, green: 0.15, blue: 0.25), Color(red: 0.1, green: 0.25, blue: 0.8), Color(red: 0.95, green: 0.8, blue: 0.1)]
+
+    var body: some View {
+        ZStack {
+            HStack(spacing: 0) { ForEach(columns.indices, id: \.self) { columns[$0] } }.ignoresSafeArea()
+            VStack(spacing: 16) {
+                grays.background(.ultraThinMaterial)
+                grays.background(.regularMaterial)
+                grays.background(.thickMaterial)
+            }
+        }
+    }
+    private var grays: some View {
+        VStack(spacing: 18) {
+            Rectangle().fill(.primary.opacity(0.3))
+            Rectangle().fill(.secondary)
+            Rectangle().fill(.secondary.opacity(0.3))
+            Rectangle().fill(.tertiary)
+            Rectangle().fill(.quaternary)
+        }
+        .frame(height: 5 * 16 + 4 * 18).padding(.vertical, 18)
+    }
+}
+
+/// The same grays for text and symbols, large enough to read their color.
+struct TextsOnMaterialsPage: View {
+    var materials: [Material] = [.ultraThinMaterial, .regularMaterial, .thickMaterial]
+    private let columns: [Color] = [.white, Color(white: 0.5), .black, Color(red: 0.8, green: 0.15, blue: 0.25), Color(red: 0.1, green: 0.25, blue: 0.8), Color(red: 0.95, green: 0.8, blue: 0.1)]
+
+    var body: some View {
+        ZStack {
+            HStack(spacing: 0) { ForEach(columns.indices, id: \.self) { columns[$0] } }.ignoresSafeArea()
+            VStack(spacing: 16) {
+                ForEach(materials.indices, id: \.self) { texts.background(materials[$0]) }
+            }
+        }
+    }
+    private var texts: some View {
+        VStack(spacing: 6) {
+            row.foregroundStyle(.primary)
+            row.foregroundStyle(.secondary)
+            row.foregroundStyle(.tertiary)
+            row.foregroundStyle(.quaternary)
+            row.foregroundStyle(Color.secondary)
+            row.foregroundStyle(.blue)
+        }
+        .font(.system(size: 26, weight: .black)).padding(.vertical, 8)
+    }
+    private var row: some View {
+        HStack(spacing: 0) { ForEach(0..<6) { _ in HStack(spacing: 4) { Text("I"); Image(systemName: "square.fill") }.frame(maxWidth: .infinity) } }
+    }
+}
+
+/// What modifiers that come after `ignoresSafeArea` cover: the view's place inside the safe area, or all that it fills. Each column
+/// ends under the status bar and the home indicator, and the numbers are the size and top that a reader behind it gets.
+struct BeyondSafeAreaPage: View {
+    private let fade = LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.3)], startPoint: .top, endPoint: .bottom)
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Color.orange.ignoresSafeArea().border(.blue, width: 4)
+            Color.orange.ignoresSafeArea().overlay(alignment: .top) { Text("Top").background(.white) }.overlay(alignment: .bottom) { Text("End").background(.white) }
+            Color.orange.opacity(0.4).ignoresSafeArea().background(.blue, in: Rectangle())
+            Color.orange.ignoresSafeArea().mask(fade)
+            Color.orange.ignoresSafeArea().clipShape(RoundedRectangle(cornerRadius: 24))
+            Color.orange.ignoresSafeArea().background { GeometryReader { Color.clear.preference(key: Places.self, value: [$0.frame(in: .global)]) } }
+            Hosted().ignoresSafeArea().mask(fade)
+        }
+        .overlayPreferenceValue(Places.self) { places in
+            if let place = places.first { Text("\(Int(place.minY)) \(Int(place.height))").padding(8).background(.white) }
+        }
+    }
+    private struct Places: PreferenceKey {
+        static let defaultValue: [CGRect] = []
+        static func reduce(value: inout [CGRect], nextValue: () -> [CGRect]) { value += nextValue() }
+    }
+    private struct Hosted: UIViewRepresentable {
+        func makeUIView(context: Context) -> UIView { let view = UIView(); view.backgroundColor = .systemPurple; return view }
+        func updateUIView(_ view: UIView, context: Context) {}
+    }
+}
+
+/// Prominent buttons in tints from white to black: which color their labels have. The bar's confirm button has the page's tint.
+struct LightTintsPage: View {
+    @State private var tint = 0
+    private let tints: [Color] = [.white, .yellow, Color(red: 0.6, green: 0.9, blue: 0.7), .mint, .orange, Color(white: 0.6), .blue, .black]
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 14) {
+                ForEach(tints.indices, id: \.self) { i in
+                    HStack(spacing: 14) {
+                        Button("Glass") {}.buttonStyle(.glassProminent)
+                        Button("", systemImage: "checkmark") {}.labelStyle(.iconOnly).buttonStyle(.glassProminent)
+                        Button("Bordered") {}.buttonStyle(.borderedProminent)
+                        Text("Own").padding(8).glassEffect(.regular.tint(tints[i]))
+                    }
+                    .tint(tints[i])
+                }
+                Button("Next tint") { tint = (tint + 1) % tints.count }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(red: 0.55, green: 0.6, blue: 0.7))
+            .navigationTitle("Tints").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Save") {}.buttonStyle(.glassProminent) }
+                ToolbarItem(placement: .confirmationAction) { Button(role: .confirm) {} }
+            }
+        }
+        .tint(tints[tint])
+    }
+}
+
 /// Glass whose content fills it with a material or a color, to show whether the light on its edge lies above the content.
 struct FilledPage: View {
     private let shape = RoundedRectangle(cornerRadius: 28)
@@ -422,6 +579,34 @@ struct BarSchemePage: View {
     }
 }
 
+/// Glass that is turned in space, alone and on top of something.
+struct TiltedPage: View {
+    var body: some View {
+        StripedPage {
+            card.rotation3DEffect(.degrees(35), axis: (x: 0, y: 1, z: 0)).offset(x: 20, y: 80)
+            card.rotation3DEffect(.degrees(-35), axis: (x: 1, y: 0, z: 0), perspective: 0.6).offset(x: 210, y: 80)
+            GlassEffectContainer(spacing: 20) {
+                HStack(spacing: 6) {
+                    Image(systemName: "play.fill").frame(width: 56, height: 56).glassEffect()
+                    Image(systemName: "forward.fill").frame(width: 56, height: 56).glassEffect()
+                }
+            }
+            .scaleEffect(1.3)
+            .rotation3DEffect(.degrees(50), axis: (x: 0, y: 1, z: 0)).offset(x: 40, y: 370)
+            Text("Clear").frame(width: 150, height: 70).glassEffect(.clear, in: .rect(cornerRadius: 20)).opacity(0.7)
+                .rotation3DEffect(.degrees(40), axis: (x: 1, y: 1, z: 0)).offset(x: 220, y: 360)
+            Button("Button") {}.buttonStyle(.glassProminent).controlSize(.large)
+                .rotation3DEffect(.degrees(180), axis: (x: 0, y: 1, z: 0)).offset(x: 40, y: 500)
+            Text("Large").frame(width: 300, height: 190).glassEffect(in: .rect(cornerRadius: 34))
+                .rotation3DEffect(.degrees(30), axis: (x: 1, y: 0, z: 0)).offset(x: 50, y: 580)
+        }
+    }
+    /// Glass on top of something in the same tilted view.
+    private var card: some View {
+        LinearGradient(colors: [.indigo, .orange], startPoint: .top, endPoint: .bottom).frame(width: 170, height: 240).clipShape(.rect(cornerRadius: 24))
+            .overlay(alignment: .bottom) { Label("Paris", systemImage: "airplane").padding(12).glassEffect().padding(14) }
+    }
+}
 /// Glass in shapes other than rounded rectangles: regular at the top, clear below, then two that flow together and one out of focus.
 struct ShapesPage: View {
     var body: some View {
@@ -471,5 +656,100 @@ private struct Wave: Shape {
             path.addCurve(to: CGPoint(x: box.midX, y: box.midY), control1: CGPoint(x: box.minX + 20, y: box.minY - 50), control2: CGPoint(x: box.midX - 10, y: box.minY - 20))
             path.addCurve(to: CGPoint(x: box.maxX, y: box.minY), control1: CGPoint(x: box.midX + 10, y: box.maxY + 50), control2: CGPoint(x: box.maxX - 10, y: box.maxY + 30))
         }.strokedPath(StrokeStyle(lineWidth: 26, lineCap: .round, lineJoin: .round))
+    }
+}
+
+/// Glass and materials in views with a mask: a plain rectangle, one that fades, and in a group of its own.
+struct MaskedPage: View {
+    private let fade = LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.3), .init(color: .black, location: 0.7), .init(color: .clear, location: 1)],
+                                      startPoint: .leading, endPoint: .trailing)
+    var body: some View {
+        ZStack {
+            Stripes(count: 15)
+            VStack(spacing: 16) {
+                row("No mask")
+                row("Rectangle").mask { Rectangle().padding(.vertical, -24) }
+                row("Fading").mask { fade }
+                row("Group").compositingGroup()
+                row("Half").opacity(0.5)
+                ScrollView {
+                    VStack {
+                        ForEach(0..<6) { Text("Card \($0)").frame(maxWidth: .infinity, minHeight: 70).background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20)) }
+                    }
+                }
+                .frame(height: 220)
+                .mask { LinearGradient(colors: [.clear, .black, .black, .clear], startPoint: .top, endPoint: .bottom) }
+            }
+            .padding(.horizontal, 20)
+        }
+    }
+    private func row(_ name: String) -> some View {
+        HStack {
+            Text(name).padding(12).glassEffect(.regular)
+            Text("Clear").padding(12).glassEffect(.clear)
+            Text("Tint").padding(12).glassEffect(.regular.tint(.blue))
+            Text("Thin").padding(12).background(.ultraThinMaterial, in: Capsule())
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// Segmented pickers in the bar: at the start with and without the bar's glass, as the title, and at the bottom.
+struct BarPickerPage: View {
+    /// From the launch argument `-place own|shared|title|bottom`.
+    private let place = UserDefaults.standard.string(forKey: "place") ?? "own"
+    @State private var choice = 0
+    var body: some View {
+        NavigationStack {
+            Stripes(count: 15).navigationTitle(place == "title" ? "" : "Home").navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    switch place {
+                    case "title": ToolbarItem(placement: .principal) { picker }
+                    case "bottom": ToolbarItem(placement: .bottomBar) { picker }
+                    case "shared": ToolbarItem(placement: .topBarLeading) { picker }
+                    default: ToolbarItem(placement: .topBarLeading) { picker }.sharedBackgroundVisibility(.hidden)
+                    }
+                    ToolbarItem(placement: .topBarTrailing) { Button("Account", systemImage: "person.crop.circle") {} }
+                }
+        }
+    }
+    private var picker: some View {
+        Picker("Source", selection: $choice) { Text("Music").tag(0); Text("YouTube").tag(1) }.pickerStyle(.segmented).fixedSize()
+    }
+}
+
+/// A large title in the row of the buttons, before and after scrolling, and on a second page.
+struct InlineLargePage: View {
+    var body: some View {
+        NavigationStack {
+            list("Inline Large").navigationDestination(for: Int.self) { _ in list("Second") }
+        }
+    }
+    private func list(_ title: String) -> some View {
+        List(0..<40, id: \.self) { NavigationLink("Row \($0)", value: $0) }
+            .navigationTitle(title).toolbarTitleDisplayMode(.inlineLarge)
+            .toolbar {
+                Button("Search", systemImage: "magnifyingglass") {}
+                Button("Bell", systemImage: "bell") {}
+            }
+    }
+}
+
+/// A tab with the prominent role beside two and four others, resting and chosen.
+@available(iOS 27.0, *)
+struct ProminentTabPage: View {
+    @State private var tab = 0
+    @State private var hasMore = false
+
+    var body: some View {
+        TabView(selection: $tab) {
+            Tab("Home", systemImage: "house.fill", value: 0) { Button("More tabs") { hasMore = true } }
+            Tab("Budget", systemImage: "chart.pie.fill", value: 1) { Text("Budget") }
+            if hasMore {
+                Tab("Profile", systemImage: "person.fill", value: 2) { Text("Profile") }
+                Tab("Saved", systemImage: "bookmark.fill", value: 3) { Text("Saved") }
+            }
+            Tab("Add", systemImage: "plus", value: 4, role: .prominent) { Text("Added") }
+        }
     }
 }

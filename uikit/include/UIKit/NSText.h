@@ -15,6 +15,13 @@ typedef NS_OPTIONS(NSInteger, NSUnderlineStyle) {
   NSUnderlineStylePatternDot = 0x100, NSUnderlineStylePatternDash = 0x200, NSUnderlineStylePatternDashDot = 0x300, NSUnderlineStylePatternDashDotDot = 0x400,
   NSUnderlineStyleByWord = 0x8000,  // kept: the spaces are underlined too
 };
+#ifndef __swift__
+// The older names.
+enum {
+  NSUnderlinePatternSolid = 0, NSUnderlinePatternDot = 0x100, NSUnderlinePatternDash = 0x200, NSUnderlinePatternDashDot = 0x300, NSUnderlinePatternDashDotDot = 0x400,
+  NSUnderlineByWord = 0x8000,
+};
+#endif
 typedef NS_ENUM(NSInteger, NSWritingDirection) { NSWritingDirectionNatural = -1, NSWritingDirectionLeftToRight = 0, NSWritingDirectionRightToLeft = 1 };
 typedef NS_OPTIONS(NSUInteger, NSLineBreakStrategy) {
   NSLineBreakStrategyNone = 0, NSLineBreakStrategyPushOut = 1, NSLineBreakStrategyHangulWordPriority = 2, NSLineBreakStrategyStandard = 0xFFFF,
@@ -92,12 +99,14 @@ typedef NS_OPTIONS(NSUInteger, NSTextListOptions) { NSTextListPrependEnclosingMa
   NSWritingDirection _baseWritingDirection; NSLineBreakStrategy _lineBreakStrategy; NSArray *_tabStops; NSArray *_textLists;
 }
 @property(class, nonatomic, readonly) NSParagraphStyle *defaultParagraphStyle;
+/// How a language is written. Nil asks for the one the app runs in.
++ (NSWritingDirection)defaultWritingDirectionForLanguage:(nullable NSString *)languageName;
 @property(nonatomic, readonly) NSTextAlignment alignment;
 @property(nonatomic, readonly) NSLineBreakMode lineBreakMode;
 @property(nonatomic, readonly) CGFloat lineSpacing, paragraphSpacing, lineHeightMultiple, minimumLineHeight, maximumLineHeight;
 @property(nonatomic, readonly) CGFloat paragraphSpacingBefore, firstLineHeadIndent, headIndent, tailIndent, defaultTabInterval;
 @property(nonatomic, readonly) NSWritingDirection baseWritingDirection;
-@property(nonatomic, readonly, copy) NSArray<NSTextTab *> *tabStops;
+@property(null_unspecified, nonatomic, readonly, copy) NSArray<NSTextTab *> *tabStops;  // like the mutable one's, or Swift can't override it
 @property(nonatomic, readonly, copy) NSArray<NSTextList *> *textLists;
 /// Kept, but words are not hyphenated.
 @property(nonatomic, readonly) float hyphenationFactor;

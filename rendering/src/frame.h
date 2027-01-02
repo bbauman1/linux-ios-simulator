@@ -74,6 +74,8 @@ struct KnownBounds final : SkBBHFactory {
 // which counts in the canvas's coordinates.
 constexpr SkRect kAnywhere = {-1e6f, -1e6f, 1e6f, 1e6f};
 // `key`: a number for what it draws, the same at any place. 0 if that can't be told, which keeps pictures of it from being reused.
+// What a material comes to where nothing is behind it
+struct Plain { SkRect area; SkColor4f color; };
 struct LiveDrawable final : SkDrawable {
     std::function<void(SkCanvas *)> draw;
     // `whole`: also what is outside the clip. `area` reaches kMore past the clip there, so that a picture of it still fits when
@@ -82,13 +84,14 @@ struct LiveDrawable final : SkDrawable {
     SkRect area, whole;
     SkRect tight = SkRect::MakeEmpty();  // if it reads and draws in no pixel that this doesn't touch
     uint64_t key = 0;
+    std::optional<Plain> plain;
     const void *cache = nullptr;  // what it keeps between frames. Two with the same are never drawn at the same time.
     const char *getTypeName() const override { return "SrLive"; }
     SkRect onGetBounds() override { return area; }
     void onDraw(SkCanvas *c) override { draw(c); }
 };
 uint64_t live_key(std::initializer_list<double> numbers, uint64_t more = 1);
-void draw_reading(SkCanvas *, const SkRect &area, std::function<void(SkCanvas *)>, uint64_t key = 0, const void *cache = nullptr, const SkRect &tight = SkRect::MakeEmpty());
+void draw_reading(SkCanvas *, const SkRect &area, std::function<void(SkCanvas *)>, uint64_t key = 0, const void *cache = nullptr, const SkRect &tight = SkRect::MakeEmpty(), std::optional<Plain> plain = {});
 // Draws a recording into a layer of a frame's canvas. What is outside the clip stays, since a blur can bring it into sight.
 void draw_whole(SkCanvas *, sk_sp<SkPicture>);
 // Calls `work` with 0 ..< count, on several cores where it can.
@@ -101,4 +104,6 @@ bool clip_leaves(SkCanvas *, const SkIRect &r);
 // Draws a finished picture at a place in pixels, through the clip, on several cores where it can.
 // Where the screen lies in the canvas's own pixels.
 SkIRect screen_on(const SkCanvas *);
+// Of an area that is far larger than the screen, the part on the screen with some room around it. Blurs have a limit for their size.
+SkRect part_on_screen(const SkCanvas *, const SkRect &area);
 void draw_clipped(SkCanvas *, const SkImage *, SkIPoint, const SkPaint * = nullptr);

@@ -82,6 +82,9 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(settings.string("BOTH") == "top base")
         #expect(settings.string("URL") == "https://example.com")
         #expect(settings.string("X") == "yes")
+        try "KEY =\n".write(to: folder.appendingPathComponent("Secrets.template.xcconfig"), atomically: true, encoding: .utf8)
+        _ = XCConfigFile.load(folder.appendingPathComponent("Secrets.xcconfig").path, diagnostics: diagnostics)
+        #expect(diagnostics.all.count == 1 && diagnostics.all[0].message.contains("Secrets.template.xcconfig to copy to Secrets.xcconfig"))
     }
 }
 
@@ -142,6 +145,7 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
     }
 
     @Test func filesOnlyForSystemsWithObjectiveCAreKept() {
+        #expect(ToolSteps.showObjectiveC("#if canImport(ObjectiveC)\nfunc XCTExpectFailure() { dlsym(nil, \"XCTExpectFailureWithOptionsInBlock\") }\n#endif\n")?.contains("rethrows -> R { try failingBlock() }") == true)
         #expect(ToolSteps.showObjectiveC("// Name\n#if canImport(ObjectiveC)\nimport Foundation\n#if DEBUG\n#endif\nclass A {}\n#endif\n")
             == "// Name\n#if true                 \nimport Foundation\n#if DEBUG\n#endif\nclass A {}\n#endif\n")
         for other in ["#if canImport(ObjectiveC)\nlet a = 1\n#else\nlet a = 2\n#endif", "#if canImport(ObjectiveC)\nimport ObjectiveC\n#endif",
@@ -153,10 +157,17 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
     @Test func filesWithAnUnfairLockSeeDarwin() {
         #expect(ToolSteps.enumerateAtOnce("e.enumerateMatches(in: s, range: r) { }") == "e._simEnumerateMatches(in: s, range: r) { }")
         #expect(ToolSteps.enumerateAtOnce("Self.enumerateMatches(pattern, in: s)") == nil)
+        #expect(ToolSteps.enumerateAtOnce("detector.enumerateMatches(in: text) { result in }") == nil)
+        #expect(ToolSteps.enumerateAtOnce("func enumerateMatches(in text: String, match: M) { enumerateMatches(in: text, options: [], range: r) { } }")
+                == "func enumerateMatches(in text: String, match: M) { _simEnumerateMatches(in: text, options: [], range: r) { } }")
         #expect(ToolSteps.showDarwin("import Foundation\nlet t = s.st_mtimespec") == "import Darwin; import Foundation\nlet t = s.st_mtimespec")
+        #expect(ToolSteps.showDarwin("#if DEBUG\n  import os\n  let n = _dyld_image_count()\n#endif") == "#if DEBUG\n  import MachO; import os\n  let n = _dyld_image_count()\n#endif")
         #expect(ToolSteps.showDarwin("import Foundation\nlet t = Darwin.close(3)") == "import Darwin; import Foundation\nlet t = Darwin.close(3)")
         #expect(ToolSteps.showDarwin("import Foundation\n// Darwin.close(3)") == nil)
         #expect(ToolSteps.showDarwin("import Foundation\nlet n = _dyld_image_count()") == "import MachO; import Foundation\nlet n = _dyld_image_count()")
+        let indented = "#if DEBUG\n  import os\n  let n = _dyld_image_count()\n#endif"
+        #expect(ToolSteps.showDarwin(indented)?.contains("\n  import MachO; import os\n") == true)
+        #expect(ToolSteps.adaptForInterop(indented)?.contains("import MachO; import os") == true && ImportReport.requires("MachO", indented))
         #expect(ToolSteps.showDarwin("import StoreKit\nlet s: UIWindowScene") == "import StoreKit; import UIKit\nlet s: UIWindowScene")
         #expect(ToolSteps.showDarwin("import StoreKit\nimport SwiftUI\nlet s: UIWindowScene") == nil)
         // A whole file for Darwin, whose names the rest of the package uses without asking
@@ -164,9 +175,14 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(ToolSteps.showDarwin("import OSLog\nvar info = mach_task_basic_info()") == "import Darwin; import OSLog\nvar info = mach_task_basic_info()")
         let source = "import Foundation\n#if canImport(Darwin)\nlet lock = os_unfair_lock()\n#endif"
         #expect(ToolSteps.showDarwin(source) == "import Darwin; import Foundation\n#if true             \nlet lock = os_unfair_lock()\n#endif")
+        #expect(ToolSteps.showDarwin("import Foundation\nlet a = Darwin.ceil(b)") == "import Darwin; import Foundation\nlet a = Darwin.ceil(b)")
+        #expect(ToolSteps.adaptForInterop("public import UIKit\nlet a = NSFileProviderError.noSuchItem") == "import FileProvider; public import UIKit\nlet a = NSFileProviderError.noSuchItem")
+        #expect(ToolSteps.showDarwin("import Foundation\n// Not on Darwin. See com.apple.Darwin.notes") == nil)
         #expect(ToolSteps.showDarwin("#if canImport(Darwin)\nimport Darwin\n#endif") == nil)
         #expect(ToolSteps.showDarwin("#if !canImport(Darwin)\nimport CCrypto\nfunc memset_s() {}\n#endif")?.contains("#if !true ") == true)
+        #expect(ToolSteps.showDarwin("#if canImport(os)\n  import os\n  let a = _dyld_image_count()\n#endif") == "#if canImport(os)\n  import MachO; import os\n  let a = _dyld_image_count()\n#endif")
         #expect(ToolSteps.hideDarwin("#if canImport(Darwin)\nimport Darwin\n#endif") == nil)
+        #expect(ToolSteps.hideApple("#if canImport(Network)\n#elseif canImport(Glibc)\n#endif") == "#if false             \n#elseif canImport(Glibc)\n#endif")
         #expect(ToolSteps.hideDarwin("#if !canImport(Darwin)\nlet a = 1\n#endif") == "#if !false            \nlet a = 1\n#endif")
         let choice = "#if canImport(Darwin)\nlet l = os_unfair_lock()\n#endif\n#if canImport(Glibc)\nlet other = 1\n#endif"
         #expect(ToolSteps.showDarwin(choice)?.contains("#if false           \nlet other") == true)
@@ -174,6 +190,16 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(ToolSteps.adaptForInterop("#if canImport(Glibc)\n#endif") == nil)
         #expect(ToolSteps.adaptForInterop("text(bundle: #bundle)", hasOwnBundle: true) == "text(bundle: Foundation.Bundle.module)")
         #expect(ToolSteps.adaptForInterop("-> Date.ComponentsFormatStyle {") == "-> Date._ComponentsFormatStyle {")
+        let crypto = "#if !canImport(Darwin)\n@_implementationOnly import CCryptoBoringSSL\n#endif"
+        #expect(ToolSteps.adaptForInterop(crypto, hasDarwin: false) == crypto.replacingOccurrences(of: "canImport(Darwin)", with: "true             "))
+        #expect(ToolSteps.adaptForInterop(crypto) == nil)
+        #expect(ToolSteps.adaptForInterop("import Foundation\nfunc open(_ mode: mode_t, _ a: Darwin.mode_t)") == "import Darwin; import Foundation\nfunc open(_ mode: Foundation.mode_t, _ a: Darwin.mode_t)")
+        #expect(ToolSteps.adaptForInterop("func open(_ mode: mode_t)") == nil)
+        #expect(ToolSteps.rewriteSubmoduleImports("import os\nlet a = dlsym(UnsafeMutableRawPointer(bitPattern: -2), \"a\")")
+            == "import os\nlet a = dlsym(UnsafeMutableRawPointer(bitPattern:  0), \"a\")")
+        #expect(ToolSteps.adaptForInterop("import SwiftUI\n@Bindable var a: B", namesBindable: true) == "import SwiftUI\n@SwiftUI.Bindable var a: B")
+        #expect(ToolSteps.adaptForInterop("import class Foundation.NSNumber\nimport CoreFoundation\nlet a = kCFBooleanTrue")
+            == "import class Foundation.NSNumber\nimport CoreFoundation; import Foundation\nlet a = kCFBooleanTrue")
         #expect(ToolSteps.adaptForInterop("import Foundation\nlet t = Darwin.close(3)") == "import Darwin; import Foundation\nlet t = Darwin.close(3)")
         #expect(ToolSteps.adaptForInterop("import StoreKit\nfunc a(_ b: UIScene) {}") == "import StoreKit; import UIKit\nfunc a(_ b: UIScene) {}")
         #expect(ToolSteps.adaptForInterop("import StoreKit\nlet a = Product.self") == nil)
@@ -268,5 +294,29 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
     @Test func macOnlyScripts() {
         #expect(MacTools.used(in: "# xcrun is not needed\necho \"open the app\"\npython3 make.py").isEmpty)
         #expect(MacTools.used(in: "/usr/libexec/PlistBuddy -c Print x") == ["PlistBuddy"])
+    }
+
+    @Test func macOnlyScriptsInFiles() throws {
+        let folder = NSTemporaryDirectory() + "scripts-" + UUID().uuidString
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try "#!/bin/sh\n/usr/libexec/PlistBuddy -c Print x\nopen y\n".write(toFile: folder + "/stamp.sh", atomically: true, encoding: .utf8)
+        try "print('plutil')".write(toFile: folder + "/make.py", atomically: true, encoding: .utf8)
+        let settings = SettingsScope(context: SettingsContext(), layers: [])
+        settings.set("SRCROOT", folder); settings.set("PROJECT_DIR", folder)
+        #expect(MacTools.used(in: "\"${PROJECT_DIR}\"/stamp.sh\n", settings: settings) == ["PlistBuddy"])
+        #expect(MacTools.used(in: "sh stamp.sh; python3 make.py", settings: settings) == ["PlistBuddy"])
+        #expect(MacTools.used(in: "python3 make.py", settings: settings).isEmpty)
+    }
+    @Test func networkLibrariesStayOnSockets() {
+        let file = "#if canImport(Network)\nimport NIOTransportServices\n#endif\n"
+        #expect(ToolSteps.hideNetwork(file)?.hasPrefix("#if false ") == true && ToolSteps.adaptForInterop(file)?.hasPrefix("#if false ") == true)
+        #expect(ToolSteps.hideNetwork("#if canImport(Network)\nimport Network\n#endif\n") == nil)
+    }
+    @Test func foundationIsAsLenientAsTheFrameworkBesideIt() {
+        let file = "@preconcurrency import AVFoundation\nimport Foundation\nvar observer: NSObjectProtocol?\n"
+        #expect(ToolSteps.relaxFoundation(file) == "@preconcurrency import AVFoundation\n@preconcurrency import Foundation\nvar observer: NSObjectProtocol?\n")
+        #expect(ToolSteps.relaxFoundation("import AVFoundation\nimport Foundation\nvar observer: NSObjectProtocol?\n") == nil)
+        #expect(ToolSteps.relaxFoundation("@preconcurrency import OwnLibrary\nimport Foundation\nvar observer: NSObjectProtocol?\n") == nil)
     }
 }

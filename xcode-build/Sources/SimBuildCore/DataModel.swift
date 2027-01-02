@@ -267,9 +267,11 @@ struct DataModel {
     /// The classes and extensions that Xcode generates for this model, in one file.
     /// `identifiable` names the classes that the app itself declares `Identifiable`.
     /// With `macros`, for compilers without Objective-C: `CoreData` from frameworks/ has macros that do what `@NSManaged` does.
-    func swiftSource(macros: Bool = false, identifiable: Set<String> = []) -> String {
+    func swiftSource(macros: Bool = false, nonisolated: Bool = false, identifiable: Set<String> = []) -> String {
         var text = "// Generated from \(name).xcdatamodel. Changes are overwritten.\n\npublic import Foundation\npublic import CoreData\n"
         for entity in entities where entity.generation != nil { text += "\n" + source(entity, declaresIdentifiable: !identifiable.contains(entity.className)) }
+        // In a target whose code is the main actor's, these classes still belong to the queue of their context, as the class above them does.
+        if nonisolated { text = text.replacing(#/(?m)^(?:public class|extension) /#) { "nonisolated " + $0.0 } }
         guard macros else { return text }
         return text.split(separator: "\n", omittingEmptySubsequences: false)
             .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("@objc(") }
@@ -430,7 +432,7 @@ extension ToolSteps {
         try touch(stamp)
     }
 
-    public static func dataModelClasses(_ path: String, output: String, macros: Bool = false, identifiable: [String] = []) throws {
-        try Files.writeIfChanged(DataModel(DataModel.versions(path).current).swiftSource(macros: macros, identifiable: Set(identifiable)), to: output)
+    public static func dataModelClasses(_ path: String, output: String, macros: Bool = false, nonisolated: Bool = false, identifiable: [String] = []) throws {
+        try Files.writeIfChanged(DataModel(DataModel.versions(path).current).swiftSource(macros: macros, nonisolated: nonisolated, identifiable: Set(identifiable)), to: output)
     }
 }

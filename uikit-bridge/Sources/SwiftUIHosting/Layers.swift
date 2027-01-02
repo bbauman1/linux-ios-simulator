@@ -9,10 +9,45 @@ struct EmbeddedPlace {
     var visible: CGRect, outline: Path?
     /// How far bars and cutouts reach over it
     var covered: EdgeInsets?
+    /// How far bars that veil what scrolls under them reach over it
+    var veiled: VeiledEdges?
     /// The masks of the SwiftUI views around it, in the coordinates of the whole tree
     var masks: [RenderNode] = []
     /// The shadows of the SwiftUI views around it, the outermost first, and where each can be seen
     var shadows: [(effect: ShadowEffect, within: CGRect)] = []
+    /// Whether the SwiftUI views around it let touches through to it
+    var takesTouches = true
+    /// Where scales and turns around it take all of the above, as `RenderNode.projection` gives it
+    var moved: [Double]?
+}
+private extension CGRect {
+    /// The box around where the matrix takes it
+    func applying(box m: [Double]) -> CGRect {
+        guard !isNull, !isInfinite else { return self }
+        let p = [origin, CGPoint(x: maxX, y: minY), CGPoint(x: minX, y: maxY), CGPoint(x: maxX, y: maxY)].map { $0.applying(m) }
+        let x = p.map(\.x), y = p.map(\.y)
+        return CGRect(x: x.min()!, y: y.min()!, width: x.max()! - x.min()!, height: y.max()! - y.min()!)
+    }
+}
+private extension UIView {
+    /// Puts it at a place that is then moved, scaled or turned.
+    func place(_ area: CGRect, _ moved: [Double]?) {
+        guard let m = moved else {
+            if !CATransform3DIsIdentity(layer.transform) { layer.transform = CATransform3DIdentity }
+            if frame != area { _simPlace(self, area) }
+            return
+        }
+        let c = CGPoint(x: area.midX, y: area.midY), to = c.applying(m), before = safeAreaInsets
+        // Around its own middle
+        var n = multiply(multiply([1, 0, 0, 0, 1, 0, Double(c.x), Double(c.y), 1], m), [1, 0, 0, 0, 1, 0, -Double(to.x), -Double(to.y), 1])
+        if n[8] != 0 { n = n.map { $0 / n[8] } }
+        var t = CATransform3DIdentity
+        (t.m11, t.m12, t.m14) = (n[0], n[1], n[2]); (t.m21, t.m22, t.m24) = (n[3], n[4], n[5]); (t.m41, t.m42) = (n[6], n[7])
+        if bounds.size != area.size { bounds.size = area.size }
+        if center != to { center = to }
+        if !CATransform3DEqualToTransform(layer.transform, t) { layer.transform = t }
+        if safeAreaInsets != before { _simSafeAreaChanged(self) }
+    }
 }
 extension RenderNode {
     /// Cuts the tree where UIKit views stand in it: the first part goes below the first one, the next above it, and so on.
@@ -49,10 +84,18 @@ extension RenderNode {
     }
     func places(of ids: Set<String>) -> [EmbeddedPlace] {
         var found: [EmbeddedPlace] = []
-        func visit(_ node: RenderNode, _ origin: CGPoint, _ opacity: Double, _ visible: CGRect, _ outline: Path?, _ shadows: [(effect: ShadowEffect, within: CGRect)], _ masks: [RenderNode], _ covered: EdgeInsets?) {
+        func visit(_ node: RenderNode, _ origin: CGPoint, _ opacity: Double, _ visible: CGRect, _ outline: Path?, _ shadows: [(effect: ShadowEffect, within: CGRect)], _ masks: [RenderNode], _ covered: EdgeInsets?, _ veiled: VeiledEdges?, _ takesTouches: Bool, _ moved: [Double]?) {
             let frame = node.frame.offsetBy(dx: origin.x, dy: origin.y), opacity = opacity * node.opacity
-            let covered = node.coveredEdges ?? covered
-            var visible = visible, outline = outline, shadows = shadows, masks = masks
+            let covered = node.coveredEdges ?? covered, veiled = node.veiledEdges ?? veiled, takesTouches = takesTouches && node.allowsHitTesting
+            var visible = visible, outline = outline, shadows = shadows, masks = masks, moved = moved
+            // What is around it is kept in the coordinates inside.
+            if let m = node.projection(at: frame), let back = inverse(of: m) {
+                moved = moved.map { multiply(m, $0) } ?? m
+                visible = visible.applying(box: back)
+                outline = back[2] == 0 && back[5] == 0 ? outline?.applying(CGAffineTransform(a: back[0] / back[8], b: back[1] / back[8], c: back[3] / back[8], d: back[4] / back[8], tx: back[6] / back[8], ty: back[7] / back[8])) : nil
+                shadows = shadows.map { ($0.effect, $0.within.applying(box: back)) }
+                if !masks.isEmpty { masks = masks.map { var around = RenderNode.group(id: $0.id, frame: CGRect(x: 0, y: 0, width: $0.frame.maxX, height: $0.frame.maxY), [$0]); around.transforms = [.matrix(back)]; return around } }
+            }
             if let mask = node.mask { masks.append(.group(id: node.id, frame: frame, mask)) }
             if let shadow = node.shadow { shadows.append((shadow, visible)) }
             if let clip = node.clip {
@@ -60,10 +103,10 @@ extension RenderNode {
                 visible = visible.intersection(box)
                 if clip != Path(clip.boundingRect) { outline = clip.offsetBy(dx: frame.minX, dy: frame.minY) }
             }
-            if let id = node.accessibility?.identifier, ids.contains(id) { found.append(EmbeddedPlace(id: id, frame: frame, opacity: opacity, visible: visible, outline: outline, covered: covered, masks: masks, shadows: shadows)) }
-            for child in node.children { visit(child, frame.origin, opacity, visible, outline, shadows, masks, covered) }
+            if let id = node.accessibility?.identifier, ids.contains(id) { found.append(EmbeddedPlace(id: id, frame: frame, opacity: opacity, visible: visible, outline: outline, covered: covered, veiled: veiled, masks: masks, shadows: shadows, takesTouches: takesTouches, moved: moved)) }
+            for child in node.children { visit(child, frame.origin, opacity, visible, outline, shadows, masks, covered, veiled, takesTouches, moved) }
         }
-        visit(self, .zero, 1, .infinite, nil, [], [], nil)
+        visit(self, .zero, 1, .infinite, nil, [], [], nil, nil, true, nil)
         // An outline around all of a view cuts nothing off, such as the one of a whole screen.
         for i in found.indices { if let outline = found[i].outline, outline.holds(found[i].frame) { found[i].outline = nil } }
         return found
@@ -83,6 +126,7 @@ private extension Path {
     var isRaised = false { didSet { if isRaised { traitOverrides.userInterfaceLevel = .elevated } else { traitOverrides.remove(UITraitUserInterfaceLevel.self) } } }
     /// SwiftUI's bars count for the view inside, which UIKit doesn't know of.
     private var covered: UIEdgeInsets?
+    private var veiled = UIEdgeInsets.zero
     /// Without bars, a view that is still sliding in from outside of the screen has at most the screen's own edges.
     override var safeAreaInsets: UIEdgeInsets {
         if let covered { return covered }
@@ -100,13 +144,17 @@ private extension Path {
             return UIEdgeInsets(top: max(0, e.top - (area.minY - p.frame.minY)), left: max(0, (end ? e.trailing : e.leading) - (area.minX - p.frame.minX)),
                                 bottom: max(0, e.bottom - (p.frame.maxY - area.maxY)), right: max(0, (end ? e.leading : e.trailing) - (p.frame.maxX - area.maxX)))
         }
-        if frame != area { _simPlace(self, area) }
+        place(area, p.moved); (shownArea, moved) = (area, p.moved)
+        if isUserInteractionEnabled != p.takesTouches { isUserInteractionEnabled = p.takesTouches }
         covered = reach
         let insets = safeAreaInsets
         if insets != told { told = insets; _simSafeAreaChanged(self) }
         let inside = p.frame.offsetBy(dx: -area.minX, dy: -area.minY)
         if inner.superview !== self { addSubview(inner) }
         if inner.frame != inside { _simPlace(inner, inside) }
+        // Cut off at the top or the bottom, the edges of this view aren't those of the page.
+        let veils = p.veiled.map { UIEdgeInsets(top: max(0, $0.top - (area.minY - p.frame.minY)), left: $0.ownTop, bottom: max(0, $0.bottom - (p.frame.maxY - area.maxY)), right: 0) } ?? .zero
+        if veils != veiled { veiled = veils; _simVeilBars(self, top: veils.top, bottom: veils.bottom, own: veils.left) }
         // The view may have an alpha of its own.
         if inner.alpha != fadedAlpha { ownAlpha = inner.alpha }
         fadedAlpha = ownAlpha * p.opacity
@@ -121,6 +169,8 @@ private extension Path {
         } else if layer.mask != nil { layer.mask = nil; shownMask = nil }
         cast(p.shadows, cuts || p.outline != nil ? p : nil)
     }
+    /// Its place without what moves it
+    private var shownArea = CGRect.zero, moved: [Double]?
     private var ownAlpha: CGFloat = 1, fadedAlpha: CGFloat = 1
     private var shownMask: String?
     /// Draws the masks, one inside the other, as a picture that says how much of the view shows.
@@ -175,14 +225,14 @@ private extension Path {
         // A whole view's layer knows the outline of what it shows. That one can have a single shadow.
         let own = cut == nil ? shadows.last?.effect : nil
         if own != nil || layer.shadowOpacity > 0 { show(own, 1, on: layer) }
-        let wanted = cut != nil && covers && !frame.isEmpty ? shadows : []
+        let wanted = cut != nil && covers && !shownArea.isEmpty ? shadows : []
         if cut != nil, !shadows.isEmpty, !covers { if waits == nil { waits = 0; wait() } } else { waits = nil }
         while shadowViews.count > wanted.count { shadowViews.removeLast().removeFromSuperview() }
         while shadowViews.count < wanted.count { let v = UIView(frame: .zero); v.isUserInteractionEnabled = false; v.isOpaque = false; v.clipsToBounds = true; v.addSubview(UIView(frame: .zero)); shadowViews.append(v) }
         for (v, s) in zip(shadowViews, wanted) {
-            let reach = s.effect.radius * 3, area = frame.insetBy(dx: -reach, dy: -reach).offsetBy(dx: s.effect.offset.width, dy: s.effect.offset.height).union(frame).intersection(s.within)
+            let frame = shownArea, reach = s.effect.radius * 3, area = frame.insetBy(dx: -reach, dy: -reach).offsetBy(dx: s.effect.offset.width, dy: s.effect.offset.height).union(frame).intersection(s.within)
             v.isHidden = area.isNull || area.isEmpty; guard !v.isHidden else { continue }
-            if v.frame != area { _simPlace(v, area) }
+            v.place(area, moved)
             let l = v.subviews[0].layer
             l.shadowPath = ((cut?.outline).map { $0.intersection(Path(frame)) } ?? Path(frame)).offsetBy(dx: -area.minX, dy: -area.minY).cgPath
             show(s.effect, cut?.opacity ?? 1, on: l)

@@ -41,9 +41,6 @@ typedef struct CGAffineTransform { CGFloat a, b, c, d, tx, ty; } CGAffineTransfo
 #ifndef NS_DESIGNATED_INITIALIZER
 #define NS_DESIGNATED_INITIALIZER __attribute__((objc_designated_initializer))
 #endif
-#ifndef NS_NOESCAPE
-#define NS_NOESCAPE __attribute__((noescape))
-#endif
 typedef double CFTimeInterval;
 // These types are Objective-C objects underneath, so they can go in arrays.
 #define SIM_BRIDGED __attribute__((objc_bridge(id)))
@@ -91,6 +88,10 @@ CG_EXTERN bool CGRectIntersectsRect(CGRect a, CGRect b);
 CG_EXTERN CGRect CGRectIntersection(CGRect a, CGRect b);
 CG_EXTERN CGRect CGRectUnion(CGRect a, CGRect b);
 CG_EXTERN CGRect CGRectInset(CGRect r, CGFloat dx, CGFloat dy);
+#ifndef __swift__  // divided(atDistance:from:) there
+typedef uint32_t CGRectEdge;  // its names come with Core Foundation
+CG_EXTERN void CGRectDivide(CGRect r, CGRect *_Nullable slice, CGRect *_Nullable remainder, CGFloat amount, CGRectEdge edge);
+#endif
 CG_EXTERN CGRect CGRectOffset(CGRect r, CGFloat dx, CGFloat dy);
 CG_EXTERN CGRect CGRectIntegral(CGRect r);
 
@@ -128,6 +129,7 @@ typedef const struct SIM_BRIDGED CGPath *CGPathRef;
 typedef struct SIM_BRIDGED CGPath *CGMutablePathRef;
 typedef struct SIM_BRIDGED CGContext *CGContextRef;
 typedef struct SIM_BRIDGED CGImage *CGImageRef;
+typedef uint32_t CGImageByteOrderInfo __attribute__((swift_private));  // Swift has an enum of this name
 typedef struct SIM_BRIDGED CGGradient *CGGradientRef;
 typedef NS_ENUM(int32_t, CGLineCap) { kCGLineCapButt, kCGLineCapRound, kCGLineCapSquare };
 typedef NS_ENUM(int32_t, CGLineJoin) { kCGLineJoinMiter, kCGLineJoinRound, kCGLineJoinBevel };
@@ -151,6 +153,7 @@ CG_EXTERN CGPathRef _Nullable CGPathRetain(CGPathRef _Nullable p);
 CG_EXTERN void CGPathRelease(CGPathRef _Nullable p);
 CG_EXTERN void CGPathMoveToPoint(CGMutablePathRef p, const CGAffineTransform *_Nullable m, CGFloat x, CGFloat y);
 CG_EXTERN void CGPathAddLineToPoint(CGMutablePathRef p, const CGAffineTransform *_Nullable m, CGFloat x, CGFloat y);
+CG_EXTERN void CGPathAddLines(CGMutablePathRef p, const CGAffineTransform *_Nullable m, const CGPoint *_Nullable points, size_t count);
 CG_EXTERN void CGPathAddQuadCurveToPoint(CGMutablePathRef p, const CGAffineTransform *_Nullable m, CGFloat cx, CGFloat cy, CGFloat x, CGFloat y);
 CG_EXTERN void CGPathAddCurveToPoint(CGMutablePathRef p, const CGAffineTransform *_Nullable m, CGFloat c1x, CGFloat c1y, CGFloat c2x, CGFloat c2y, CGFloat x, CGFloat y);
 CG_EXTERN void CGPathAddRect(CGMutablePathRef p, const CGAffineTransform *_Nullable m, CGRect r);

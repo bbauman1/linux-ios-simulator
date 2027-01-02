@@ -159,7 +159,7 @@ extension DispatchQueue {
 			attr = autoreleaseFrequency._attr(attr: attr)
 		}
 		if #available(macOS 10.10, iOS 8.0, *), qos != .unspecified {
-			attr = __dispatch_queue_attr_make_with_qos_class(attr, qos.qosClass.rawValue.rawValue, Int32(qos.relativePriority))
+			attr = __dispatch_queue_attr_make_with_qos_class(attr, qos.qosClass.rawValue, Int32(qos.relativePriority))
 		}
 
 		if #available(macOS 10.12, iOS 10.0, tvOS 10.0, watchOS 3.0, *) {
@@ -260,11 +260,11 @@ extension DispatchQueue {
 	/// - SeeAlso: `DispatchQoS`
 	/// - SeeAlso: `DispatchWorkItemFlags`
 	///
-	public func async(
+	@preconcurrency public func async(
 		group: DispatchGroup? = nil,
 		qos: DispatchQoS = .unspecified,
 		flags: DispatchWorkItemFlags = [],
-		execute work: @escaping @convention(block) () -> Void)
+		execute work: @escaping @Sendable @convention(block) () -> Void)
 	{
 		if group == nil && qos == .unspecified {
 			// Fast-path route for the most common API usage
@@ -394,11 +394,11 @@ extension DispatchQueue {
 	/// - SeeAlso: `DispatchWorkItemFlags`
 	/// - SeeAlso: `DispatchTime`
 	///
-	public func asyncAfter(
+	@preconcurrency public func asyncAfter(
 		deadline: DispatchTime,
 		qos: DispatchQoS = .unspecified,
 		flags: DispatchWorkItemFlags = [],
-		execute work: @escaping @convention(block) () -> Void)
+		execute work: @escaping @Sendable @convention(block) () -> Void)
 	{
 		if #available(macOS 10.10, iOS 8.0, *), qos != .unspecified || !flags.isEmpty {
 			let item = DispatchWorkItem(qos: qos, flags: flags, block: work)
@@ -425,11 +425,11 @@ extension DispatchQueue {
 	/// - SeeAlso: `DispatchWorkItemFlags`
 	/// - SeeAlso: `DispatchWallTime`
 	///
-	public func asyncAfter(
+	@preconcurrency public func asyncAfter(
 		wallDeadline: DispatchWallTime,
 		qos: DispatchQoS = .unspecified,
 		flags: DispatchWorkItemFlags = [],
-		execute work: @escaping @convention(block) () -> Void)
+		execute work: @escaping @Sendable @convention(block) () -> Void)
 	{
 		if #available(macOS 10.10, iOS 8.0, *), qos != .unspecified || !flags.isEmpty {
 			let item = DispatchWorkItem(qos: qos, flags: flags, block: work)
@@ -472,7 +472,7 @@ extension DispatchQueue {
 	@available(macOS 10.10, iOS 8.0, *)
 	public var qos: DispatchQoS {
 		var relPri: Int32 = 0
-		let cls = DispatchQoS.QoSClass(rawValue: _OSQoSClass(qosClass: __dispatch_queue_get_qos_class(self, &relPri))!)!
+		let cls = DispatchQoS.QoSClass(rawValue: __dispatch_queue_get_qos_class(self, &relPri))!
 		return DispatchQoS(qosClass: cls, relativePriority: Int(relPri))
 	}
 

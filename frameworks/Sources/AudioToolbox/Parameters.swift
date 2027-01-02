@@ -14,7 +14,7 @@ public typealias AUImplementorValueFromStringCallback = (AUParameter, String) ->
 public typealias AUImplementorDisplayNameWithLengthCallback = (AUParameterNode, Int) -> String
 
 /// A knob of an audio unit, or a group of them. AUAudioUnit makes a tree of these for each of Apple's units.
-open class AUParameterNode: NSObject, @unchecked Sendable {
+/*@objc(AUParameterNode)*/ /*@objcMembers*/ open class AUParameterNode: NSObject, @unchecked Sendable {
   open fileprivate(set) var identifier = "", displayName = ""
   fileprivate weak var parent: AUParameterNode?
   private struct Listener { var token: AUParameterObserverToken, value: AUParameterObserver?, record: AUParameterRecordingObserver?, automate: AUParameterAutomationObserver? }
@@ -39,7 +39,7 @@ open class AUParameterNode: NSObject, @unchecked Sendable {
   open var implementorDisplayNameWithLengthCallback: AUImplementorDisplayNameWithLengthCallback { get { nearest(\.own.name) ?? { String($0.displayName.prefix($1)) } } set { own.name = newValue } }
   private func nearest<T>(_ path: KeyPath<AUParameterNode, T?>) -> T? { var at: AUParameterNode? = self; while let node = at { if let it = node[keyPath: path] { return it }; at = node.parent }; return nil }
 
-  open func token(byAddingParameterObserver observer: @escaping AUParameterObserver) -> AUParameterObserverToken { listen(observer, nil, nil) }
+  /*@objc(tokenByAddingParameterObserver:)*/ open func token(byAddingParameterObserver observer: @escaping AUParameterObserver) -> AUParameterObserverToken { listen(observer, nil, nil) }
   open func token(byAddingParameterRecordingObserver observer: @escaping AUParameterRecordingObserver) -> AUParameterObserverToken { listen(nil, observer, nil) }
   open func token(byAddingParameterAutomationObserver observer: @escaping AUParameterAutomationObserver) -> AUParameterObserverToken { listen(nil, nil, observer) }
   private func listen(_ value: AUParameterObserver?, _ record: AUParameterRecordingObserver?, _ automate: AUParameterAutomationObserver?) -> AUParameterObserverToken {
@@ -55,14 +55,14 @@ open class AUParameterNode: NSObject, @unchecked Sendable {
     parent?.tell(address, value, originator, host, type)
   }
 }
-open class AUParameterGroup: AUParameterNode, @unchecked Sendable {
+/*@objc(AUParameterGroup)*/ /*@objcMembers*/ open class AUParameterGroup: AUParameterNode, @unchecked Sendable {
   open fileprivate(set) var children: [AUParameterNode] = []
   open var allParameters: [AUParameter] { children.flatMap { ($0 as? AUParameterGroup)?.allParameters ?? ($0 as? AUParameter).map { [$0] } ?? [] } }
   fileprivate func fill(_ nodes: [AUParameterNode]) { children = nodes; for node in nodes { node.parent = self } }
   /// Apple's groups give their children for key-value coding.
   /*override*/ open func value(forKey key: String) -> Any? { children.first { $0.identifier == key } }
 }
-open class AUParameter: AUParameterNode, @unchecked Sendable {
+/*@objc(AUParameter)*/ /*@objcMembers*/ open class AUParameter: AUParameterNode, @unchecked Sendable {
   open fileprivate(set) var address: AUParameterAddress = 0, minValue: AUValue = 0, maxValue: AUValue = 1, unit = AudioUnitParameterUnit.generic, unitName: String?, flags: AudioUnitParameterOptions = [], valueStrings: [String]?, dependentParameters: [NSNumber]?
   fileprivate(set) var kept: AUValue = 0
   /// AUParameter keeps a value inside its bounds.
@@ -73,11 +73,11 @@ open class AUParameter: AUParameterNode, @unchecked Sendable {
     kept = max(minValue, min(maxValue, value)); implementorValueObserver(self, kept); tell(address, kept, originator, hostTime, eventType)
   }
   open func string(fromValue value: UnsafePointer<AUValue>?) -> String { implementorStringFromValueCallback(self, value) }
-  open func value(from string: String) -> AUValue { implementorValueFromStringCallback(self, string) }
+  /*@objc(valueFromString:)*/ open func value(from string: String) -> AUValue { implementorValueFromStringCallback(self, string) }
   fileprivate func text(_ value: AUValue) -> String { if let names = valueStrings, names.indices.contains(Int(value - minValue)) { return names[Int(value - minValue)] }; return String(format: "%.2f", Double(value)) }
   fileprivate func number(_ text: String) -> AUValue { valueStrings?.firstIndex(of: text).map { AUValue($0) + minValue } ?? AUValue(text) ?? 0 }
 }
-open class AUParameterTree: AUParameterGroup, @unchecked Sendable {
+/*@objc(AUParameterTree)*/ /*@objcMembers*/ open class AUParameterTree: AUParameterGroup, @unchecked Sendable {
   private lazy var byAddress = Dictionary(allParameters.map { ($0.address, $0) }) { first, _ in first }
   open func parameter(withAddress address: AUParameterAddress) -> AUParameter? { byAddress[address] }
   /// The audio units of the older kind have the address in three parts. AUAudioUnitV2Bridge packs them like this.

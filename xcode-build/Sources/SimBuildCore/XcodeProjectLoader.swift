@@ -74,6 +74,8 @@ final class XcodeProjectFile {
 private extension Dictionary where Key == String, Value == PlistValue {
     func string(_ key: String) -> String? { self[key]?.string }
     func strings(_ key: String) -> [String] { self[key]?.strings ?? [] }
+    /// Newer projects write a script as a list of its lines.
+    func lines(_ key: String) -> String { self[key]?.string ?? strings(key).joined(separator: "\n") }
     func flag(_ key: String) -> Bool { ["1", "YES"].contains(self[key]?.string ?? "") }
     var isa: String { self["isa"]?.string ?? "" }
 
@@ -242,7 +244,18 @@ final class XcodeProjectLoader {
         let target = BuildTarget(id: Self.targetID(file.path, name), name: name, kind: kind,
                                  container: file.path, settings: scope)
         if !targetPlatforms.trimmed.isEmpty, !["iphone", "auto"].contains(where: targetPlatforms.lowercased().contains) {
-            target.kind = .unsupported
+            if kind == .commandLineTool {
+                // A tool for the Mac that the app's scripts run while it is built. It goes where Xcode puts what is for the Mac.
+                scope.set("EFFECTIVE_PLATFORM_NAME", "")
+            } else {
+                target.kind = .unsupported
+            }
+        }
+        // Made of a setting that each developer is to fill in. Xcode couldn't install such an app, and it couldn't keep its settings here.
+        if target.kind == .application, scope.isDefined("PRODUCT_BUNDLE_IDENTIFIER"), scope.string("PRODUCT_BUNDLE_IDENTIFIER").isEmpty {
+            let made = "tapsim." + bundleIdentifierPart(name)
+            scope.set("PRODUCT_BUNDLE_IDENTIFIER", made)
+            graph.diagnostics.warn("\(name): the project leaves the bundle identifier empty, so it is \(made)", path: file.path)
         }
         graph.add(target)
         if !scope.string("FULL_PRODUCT_NAME").isEmpty, kind != .aggregate, target.kind != .unsupported {
@@ -366,7 +379,7 @@ final class XcodeProjectLoader {
             target.scripts.append(ScriptPhase(
                 name: phase.string("name") ?? "Run Script",
                 shell: phase.string("shellPath") ?? "/bin/sh",
-                script: phase.string("shellScript") ?? "",
+                script: phase.lines("shellScript"),
                 inputs: phase.strings("inputPaths"), outputs: phase.strings("outputPaths"),
                 inputFileLists: phase.strings("inputFileListPaths"),
                 outputFileLists: phase.strings("outputFileListPaths"),
@@ -384,6 +397,9 @@ final class XcodeProjectLoader {
         } else if let path = file.path(of: id), !["SDKROOT", "DEVELOPER_DIR"].contains(object.string("sourceTree") ?? "") {
             if path.contains("/System/Library/Frameworks/") || path.contains("/usr/lib/") {
                 target.systemFrameworks.append(name.deletingPathExtension)
+            } else if path.contains("/DerivedData/"), !Files.exists(path) {
+                // What another target made on its author's Mac. Xcode finds the library by its name among the products.
+                pendingProducts.append((target, name, true, nil))
             } else {
                 target.prebuiltLibraries.append(path)
             }

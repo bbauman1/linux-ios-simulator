@@ -22,9 +22,9 @@ public struct AppExtensionSceneConfiguration: @unchecked Sendable {
   public init<Content, Configuration>(_ a: @escaping @autoclosure () -> Content, configuration: Configuration? = nil) {  }
   init() {}
 }
-open class EXHostViewController: UIViewController {
+@preconcurrency @MainActor open class EXHostViewController: UIViewController {
   open var configuration: EXHostViewController.Configuration? = nil
-  private var _placeholderView: UIView?; open var placeholderView: UIView { get { _placeholderView ?? _missing() } set { _placeholderView = newValue } }
+  private var _placeholderView: UIView?; open var placeholderView: UIView { get { if let it = _placeholderView { return it }; let it = UIView(); _placeholderView = it; return it } set { _placeholderView = newValue } }
   open weak var delegate: (any EXHostViewControllerDelegate)? = nil
 }
 extension EXHostViewController { public struct Configuration: @unchecked Sendable {
@@ -39,5 +39,5 @@ extension EXHostViewControllerDelegate {
   public func hostViewControllerDidActivate(_ a: EXHostViewController) {  }
   public func hostViewControllerWillDeactivate(_ a: EXHostViewController, error: (any Error)?) {  }
 }
-open class EXAppExtensionBrowserViewController: UIViewController {
+@preconcurrency @MainActor open class EXAppExtensionBrowserViewController: UIViewController {
 }

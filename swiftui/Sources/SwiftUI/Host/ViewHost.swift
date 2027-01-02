@@ -27,10 +27,12 @@ import Foundation
     /// The kinds of nodes that have read an `@Observable` model.
     var readsModels: Set<ObjectIdentifier> = []
     private var knownAsOurs: [ObjectIdentifier: Bool] = [:]
+    /// Whether a type hasn't been asked about yet.
+    func isNew(_ type: any View.Type) -> Bool { knownAsOurs[ObjectIdentifier(type)] == nil }
     /// Whether a view belongs to SwiftUI itself.
     func isOurs(_ type: any View.Type) -> Bool {
         if let known = knownAsOurs[ObjectIdentifier(type)] { return known }
-        let isOurs = String(reflecting: type).hasPrefix("SwiftUI.")
+        let isOurs = _typeName(type).hasPrefix("SwiftUI.")
         knownAsOurs[ObjectIdentifier(type)] = isOurs
         return isOurs
     }
@@ -58,11 +60,20 @@ import Foundation
     private var isRendering = false
     private var afterLayout: [() -> Void] = []
     private var events: [LifecycleEvent] = []
+    /// What publishers sent while something else was going on, see `receive`.
+    private var received: [(isMounting: Bool, action: () -> Void)] = []
+    private var inputDepth = 0
     private var preferenceObservers: [ObjectIdentifier: WeakObserver] = [:]
     private struct WeakObserver { weak var node: Node?; let isEarly: Bool, check: () -> Void }
     private var pendingAnimation: Animation?
     /// Drawings since the last `render()` that came before a change with another animation.
     private var steps: [DrawingStep] = []
+    /// Views that change with an animation of their own, and what they draw. A row of views that each start a little later
+    /// than the one before would otherwise need a drawing of the whole page for each.
+    private var ownAnimations: [Int: Animation?] = [:], ownDrawn: [Int: Animation?] = [:], aroundOwn: Set<Int> = []
+    func ownAnimation(of node: Node) -> Animation?? { ownAnimations.isEmpty ? nil : ownAnimations[node.id] }
+    /// Whether something was moved without looking at a view since the last layout.
+    private var hasMoved = false
     /// Whether a state has changed, or views were placed, since the last step or `render()`.
     private var hasChanged = false, hasLaidOut = false
     private var hasOwnChange = true
@@ -116,8 +127,10 @@ import Foundation
     /// What the focused text field asks of such a keyboard, or nil without a focused field.
     public var wantedKeyboard: WantedKeyboard? {
         guard let wanted = editing.input?.traits() else { return nil }
-        return WantedKeyboard(kind: wanted.kind, returnKey: wanted.returnKey.title, isSecure: wanted.isSecure, capitalization: wanted.capitalization, isUnderMenu: wanted.usesGlass && !editing.openMenus.isEmpty, isDark: wanted.isDark)
+        return WantedKeyboard(kind: wanted.kind, returnKey: wanted.returnKey.title, isSecure: wanted.isSecure, capitalization: wanted.capitalization, isUnderMenu: wanted.usesGlass && !editing.openMenus.isEmpty, isDark: wanted.isDark, needsText: wanted.needsText)
     }
+    /// Whether the focused text field holds anything.
+    public var focusedFieldHasText: Bool { editing.input != nil && !editing.string.isEmpty }
     /// The window's part under the keyboard and the buttons above it. Empty while there is none.
     public var keyboardFrame: CGRect {
         let height = editing.coveredHeight
@@ -176,10 +189,15 @@ import Foundation
 
     public func setRootView(_ view: some View) {
         let content = RootContent(view).observePreference(BarKey.self) { [unowned self] in wantedBar = $0; barChanges += 1 }
-        root.show(PresentationRoot(content: content, isWindow: true).observePreference(StatusBarKey.self) { [unowned self] in wantedStatusBar = $0 }, environment)
+        root.show(PresentationRoot(content: content, isWindow: true, isPart: partOfPage).observePreference(PresentationKey.self) { [unowned self] in onPresent?(OutsidePresentations(list: $0)) }
+            .observePreference(StatusBarKey.self) { [unowned self] in wantedStatusBar = $0 }, environment)
         needsLayout = true
         requestUpdate()
     }
+    private let partOfPage = StateLocation(false)
+    /// Whether the views are only a part of the page on the screen. Then `onPresent` gets the sheets, covers and alerts that they open.
+    public var isPartOfPage = false { didSet { if isPartOfPage != oldValue { partOfPage.set(isPartOfPage, transaction: .current) } } }
+    public var onPresent: ((OutsidePresentations) -> Void)?
     public func updateEnvironment(_ change: (inout EnvironmentValues) -> Void) {
         let old = environment.id
         change(&environment)
@@ -200,7 +218,7 @@ import Foundation
                 for node in nodes { node.appear() }
             } else {
                 func visit(_ node: Node) {
-                    if let node = node as? any DrawnNode, node.leave() { outOfWindow.append(node) }
+                    if let node = node.asDrawn, node.leave() { outOfWindow.append(node) }
                     node.children.forEach(visit)
                 }
                 visit(root)
@@ -237,17 +255,56 @@ import Foundation
 
     /// Called before a state changes. Changes with different animations are applied one after the other, so that
     /// in `x = 1; withAnimation { x = 0 }` the view jumps to 1 and moves from there.
-    func willChange(_ transaction: Transaction) {
+    func willChange(_ transaction: Transaction, for nodes: some Sequence<EvaluatingNode>) {
         let new = transaction.disablesAnimations ? nil : transaction.animation
-        guard hasChanged || hasLaidOut, new != pendingAnimation || isFirstChange, !(new == nil && mergesPlainChanges), !isRendering || isActing, steps.count < 200 else { return }
+        // A view that has its own animation already, or has such a view around or inside it, changes once more.
+        let isSecond = !ownAnimations.isEmpty && !(new == nil && mergesPlainChanges) && nodes.contains { node in
+            if aroundOwn.contains(node.id) { return true }
+            var node: Node? = node
+            while let current = node { if let own = ownAnimations[current.id], own != new { return true }; node = current.parent }
+            return false
+        }
+        guard isSecond || hasChanged || hasLaidOut, isSecond || new != pendingAnimation || isFirstChange, !(new == nil && mergesPlainChanges), !isRendering || isActing, steps.count < 200 else { return }
         let wasRendering = isRendering, wasActing = isActing
         (isRendering, isActing) = (true, false)
-        updateDirtyNodes()
-        if needsLayout { layout() }
+        let isApart = !isSecond && !hasLaidOut && !isFirstChange && !hasMoved && (!needsLayout || !ownAnimations.isEmpty) && setApart(before: nodes)
+        if !isApart {
+            updateDirtyNodes()
+            if needsLayout { layout() }
+        }
         (isRendering, isActing) = (wasRendering, wasActing)
-        steps.append(DrawingStep(tree: tree, animation: pendingAnimation))
+        if !isApart { steps.append(DrawingStep(tree: finishTree(), animation: pendingAnimation)) }
         (pendingAnimation, hasChanged, hasLaidOut, isFirstChange) = (nil, false, false, false)
         requestUpdate()
+    }
+    /// Updates the views that have changed, and notes that they have this animation for themselves. Only if that moves nothing around them,
+    /// and what changes next is elsewhere.
+    private func setApart(before next: some Sequence<EvaluatingNode>) -> Bool {
+        let nodes = dirty.filter { $0.isMounted && $0.needsEvaluation }
+        for (one, other) in next.lazy.flatMap({ one in nodes.lazy.map { (one, $0) } }) where one.isInside(other) || other.isInside(one) { return false }
+        let old = nodes.map(\.knownItems)
+        updateDirtyNodes()
+        var ids: [Int] = []
+        for (node, old) in zip(nodes, old) where node.isMounted {
+            guard let old else { return false }
+            let items = node.items
+            guard items.count == old.count, zip(items, old).allSatisfy({ $0.takesThePlace(of: $1) }), items.allSatisfy({ $0.findDrawnIDs(&ids) }) else { return false }
+        }
+        for id in ids { ownDrawn[id] = .some(pendingAnimation) }
+        for node in nodes where node.isMounted {
+            ownAnimations[node.id] = .some(pendingAnimation)
+            var next = node.parent
+            while let current = next, aroundOwn.insert(current.id).inserted { next = current.parent }
+        }
+        return true
+    }
+    /// The drawing with the animations that parts of it have for themselves.
+    private func finishTree() -> RenderNode {
+        guard !ownAnimations.isEmpty else { return tree }
+        var drawing = tree
+        drawing.ownAnimations = ownDrawn
+        (ownAnimations, ownDrawn, aroundOwn) = ([:], [:], [])
+        return drawing
     }
     func nextNodeID() -> Int { lastNodeID += 1; return lastNodeID }
     func itemID(_ node: Int, _ item: Int) -> Int {
@@ -265,7 +322,7 @@ import Foundation
     }
     /// Places everything again without looking at any view: for things that only move.
     func layoutAgain() {
-        needsLayout = true
+        (needsLayout, hasMoved) = (true, true)
         noteAnimation()
         requestUpdate()
     }
@@ -284,6 +341,26 @@ import Foundation
     func schedule(_ kind: LifecycleKind, of node: Node, _ action: @escaping () -> Void) {
         events.append(LifecycleEvent(node: node, id: node.id, kind: kind, action: action))
         requestUpdate()
+    }
+    /// Runs the action of an `onReceive`. What an action of the app sends arrives once that action has ended, and what comes as a view is
+    /// made waits for `onPreferenceChange` (measured with the page `changes` of test-apps/29-used-swiftui).
+    func receive(isMounting: Bool, _ action: @escaping () -> Void) {
+        guard isMounting || isRendering || inputDepth > 0 else { return action() }
+        let transaction = Transaction.current
+        received.append((isMounting, { withTransaction(transaction, action) }))
+        requestUpdate()
+    }
+    private func runReceived(ofNewViews: Bool) {
+        guard received.contains(where: { ofNewViews || !$0.isMounting }) else { return }
+        (isActing, mergesPlainChanges) = (true, true)
+        defer { (isActing, mergesPlainChanges) = (false, false) }
+        while let index = received.firstIndex(where: { ofNewViews || !$0.isMounting }) { received.remove(at: index).action() }
+    }
+    /// Around everything that can call an action of the app.
+    func beginInput() { inputDepth += 1 }
+    func endInput() {
+        inputDepth -= 1
+        if inputDepth == 0, !received.isEmpty { update() }
     }
     /// Early ones are looked at before `onAppear` and the like, whose animations then don't take in what follows from them.
     func observePreferences(_ node: Node, isEarly: Bool, _ check: @escaping () -> Void) {
@@ -308,7 +385,7 @@ import Foundation
     /// The size that the root view chooses when it is offered this much. Nil asks for its ideal size.
     public func sizeThatFits(width: CGFloat? = nil, height: CGFloat? = nil) -> CGSize {
         update()
-        return root.singleItem()?.size(ProposedViewSize(width: width, height: height)) ?? .zero
+        return root.pageItem()?.size(ProposedViewSize(width: width, height: height)) ?? .zero
     }
     /// Applies pending changes and returns the current drawing. Changes that start an animation
     /// start it at `time`, on the clock of `advance(to:)`.
@@ -328,8 +405,7 @@ import Foundation
         (isOnlyLooping, hasOwnChange) = (!hasOwnChange, false)
         (hasChanged, hasLaidOut) = (false, false)
         drawingCount += 1
-        guard !steps.isEmpty else { return tree }
-        var drawing = tree
+        var drawing = finishTree()
         drawing.earlier = steps
         steps = []
         return drawing
@@ -344,17 +420,19 @@ import Foundation
         // Appearing views, onChange and preferences can change state again. The limit stops
         // views that never settle.
         for _ in 0..<32 {
+            runReceived(ofNewViews: false)
             updateDirtyNodes()
             if needsLayout { layout() }
             (isActing, mergesPlainChanges) = (true, true)
             for observer in preferenceObservers.values where observer.isEarly && observer.node?.isMounted == true { observer.check() }
             (isActing, mergesPlainChanges) = (false, false)
             if !dirty.isEmpty { continue }
+            if !received.isEmpty { runReceived(ofNewViews: true); continue }
             runAfterLayout()
             (isActing, mergesPlainChanges) = (true, true)
             for observer in preferenceObservers.values where observer.node?.isMounted == true { observer.check() }
             (isActing, mergesPlainChanges) = (false, false)
-            if dirty.isEmpty, !needsLayout, afterLayout.isEmpty, events.isEmpty { return tree }
+            if dirty.isEmpty, !needsLayout, afterLayout.isEmpty, events.isEmpty, received.isEmpty { return tree }
         }
         let changing = dirty.prefix(4).map { String(describing: Swift.type(of: $0.view ?? EmptyView())).prefix(160) }.joined(separator: "; ")
         print("SwiftUI: the view tree did not settle after 32 updates in one frame." + (changing.isEmpty ? "" : " Still changing: \(changing)"))
@@ -377,7 +455,7 @@ import Foundation
         }
     }
     private func layout() {
-        needsLayout = false
+        (needsLayout, hasMoved) = (false, false)
         layoutCount += 1
         hasLaidOut = true
         let window = CGRect(origin: .zero, size: size)
@@ -387,7 +465,7 @@ import Foundation
         tree = RenderNode(id: 0, frame: window)
         drawn.begin(pendingAnimation)
         defer { for node in drawn.end() { scheduleAfterLayout { [weak node] in node?.leave() } } }
-        guard let item = root.singleItem() else { return }
+        guard let item = root.pageItem() else { return }
         let proposal = ProposedViewSize(safe.size), content = item.size(proposal)
         let rect = CGRect(x: safe.midX - content.width / 2, y: safe.midY - content.height / 2, width: content.width, height: content.height)
         var context = RenderContext(host: self, container: window, safeArea: safe)
@@ -444,6 +522,8 @@ import Foundation
             interaction.onPress?(true)
             if let slide = interaction.onSlide { slide(min(max(unit.x, 0), 1)) }
             update()
+            beginInput()
+            defer { endInput() }
             interaction.onPress?(false)
             interaction.onTap?()
             if interaction.isSwipeButton { openRow = nil }
@@ -456,6 +536,8 @@ import Foundation
     }
     @discardableResult public func longPress(at point: CGPoint) -> Bool {
         guard let action = interactions(at: point).lazy.compactMap({ $0.interaction.isEnabled ? $0.interaction.onLongPress : nil }).first else { return tap(at: point) }  // a button held down acts when the finger lifts
+        beginInput()
+        defer { endInput() }
         action()
         update()
         return true
@@ -484,7 +566,7 @@ import Foundation
         for character in string {
             if asksHandlers, press(character, editing.input?.keyHandlers() ?? keyFocus?.handlers ?? []) { update(); continue }
             guard let input = editing.input else { continue }
-            let isCapital = capitalizes && editing.shift.current != .off && input.traits().capitalization == .sentences
+            let isCapital = capitalizes && editing.shift.current != .off && input.traits().capitalization == .sentences && !input.traits().isSecure
             switch character {
             case "\u{8}": editing.deleteBackward()
             default: editing.insert(isCapital ? character.uppercased() : String(character))
@@ -501,6 +583,8 @@ import Foundation
     /// then `keyboardShortcut`, and then what the key does in a text field.
     @discardableResult public func pressKey(_ name: String) -> Bool {
         guard let press = KeyPress(name) else { return false }
+        beginInput()
+        defer { endInput() }
         if perform(press, editing.input?.keyHandlers() ?? keyFocus?.handlers ?? []) { update(); return true }
         let isPlain = press.modifiers.isSubset(of: .shift)
         // Plain keys belong to the text field, except those that it has no use for.
@@ -597,6 +681,8 @@ import Foundation
     /// Does one of the element's `actions`, as an assistive app would.
     @discardableResult public func perform(_ action: String, on element: AccessibilityElement?) -> Bool {
         guard let action = element?.actions.first(where: { $0.name == action }) else { return false }
+        beginInput()
+        defer { endInput() }
         action.perform()
         update()
         return true

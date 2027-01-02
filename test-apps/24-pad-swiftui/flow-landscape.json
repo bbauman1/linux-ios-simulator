@@ -42,6 +42,8 @@
     {"args": ["-page", "navigation-view-three"], "steps": [{"shot": "older-three"}]},
     {"args": ["-page", "navigation-view-stack"], "steps": [{"shot": "older-stack"}]},
     { "args": ["-page", "tabs-split"], "steps": [{ "shot": "tabs-split" }, { "tapLabel": "Hide Sidebar" }, { "wait": 1.2 }, { "shot": "tabs-split-toggled" }, { "tapLabel": "Home" }, { "wait": 1.2 }, { "shot": "tabs-split-home" }] },
-    { "args": ["-page", "split-links"], "steps": [{ "shot": "split-links" }, { "tapLabel": "Sent" }, { "wait": 1.2 }, { "shot": "split-links-picked" }] }
+    { "args": ["-page", "split-links"], "steps": [{ "shot": "split-links" }, { "tapLabel": "Sent" }, { "wait": 1.2 }, { "shot": "split-links-picked" }] },
+    {"args": ["-page", "tabs-accessory"], "devices": ["ipad27"], "steps": [{"shot": "accessory"}, {"drag": [400, 700, 400, 300]}, {"wait": 1.5}, {"shot": "accessory-scrolled"}]},
+    {"args": ["-page", "tabs-accessory-sidebar"], "devices": ["ipad27"], "steps": [{"shot": "accessory-side-start"}, {"tapLabel": "Hide Sidebar"}, {"wait": 1.5}, {"shot": "accessory-side-other"}]}
   ]
 }

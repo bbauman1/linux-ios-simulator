@@ -9,6 +9,7 @@ public struct MCError: CustomNSError, LocalizedError, Hashable, Sendable {
     public init(_ code: Code) { self.code = code }
     public static var errorDomain: String { MCErrorDomain }
     public var errorCode: Int { code.rawValue }
+    public var errorUserInfo: [String: Any] { errorDescription.map { [NSLocalizedDescriptionKey: $0] } ?? [:] }
     public var errorDescription: String? {
         switch code {
         case .unknown: "Unknown error"
@@ -162,6 +163,7 @@ open class MCSession: NSObject, @unchecked Sendable {
     open func startStream(withName streamName: String, toPeer peerID: MCPeerID) throws -> OutputStream { throw MCError(.unsupported) }
 
     @discardableResult
+    @preconcurrency
     open func sendResource(at resourceURL: URL, withName resourceName: String, toPeer peerID: MCPeerID, withCompletionHandler completionHandler: (@Sendable ((any Error)?) -> Void)? = nil) -> Progress? {
         Nearby.lock.lock(); defer { Nearby.lock.unlock() }
         guard let link = try? link(to: peerID) else { Nearby.delegates.async { completionHandler?(MCError(.notConnected)) }; return nil }

@@ -59,6 +59,11 @@ func near(_ a: [UInt8], _ b: [UInt8], _ by: Int = 1) -> Bool { zip(a, b).allSati
     check(bytes(turned, turned.extent)[0] == blue && bytes(turned, turned.extent)[1] == red, "clockwise: the left column goes on top, its bottom end first")
     let flipped = bytes(image.oriented(.down), all); check(flipped[5] == red && flipped[2] == blue, "upside down")
     for value in 1...8 { let o = CGImagePropertyOrientation(rawValue: UInt32(value))!; check(image.oriented(o).extent.origin == .zero, "orientation \(value) stays at the corner") }
+    for value in 1...8 {  // A picture that is only turned takes a shorter way. Both have to give the same.
+      let o = CGImagePropertyOrientation(rawValue: UInt32(value))!, short = image.oriented(o), long = image.transformed(by: image.orientationTransform(for: o))
+      let a = context.createCGImage(short, from: short.extent)!, b = context.createCGImage(long, from: long.extent)!, size = CGRect(x: 0, y: 0, width: b.width, height: b.height)
+      check(a.width == b.width && zip(bytes(CIImage(cgImage: a), size), bytes(CIImage(cgImage: b), size)).allSatisfy { near($0, $1, 2) }, "orientation \(value) drawn directly")
+    }
 
     // Blur keeps the sum, spreads it by the radius and grows the picture.
     let dot = CIImage(cgImage: picture(41, 41) { x, y in x == 20 && y == 20 ? [255, 255, 255, 255] : [0, 0, 0, 255] })

@@ -637,6 +637,8 @@ public struct ICReturnConnectionError: CustomNSError, Hashable, Sendable {
   public static var notAuthorizedToOpenDevice: ICReturnConnectionError.Code { .notAuthorizedToOpenDevice }
 }
 extension ICReturnConnectionError { public enum Code: Int, Sendable {
+  /// `catch ICReturnConnectionError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? ICReturnConnectionError)?.code == code }
   case closedSessionSuddenly
   case driverExited
   case ejectedSuddenly
@@ -656,6 +658,8 @@ public struct ICReturnDownloadError: CustomNSError, Hashable, Sendable {
   public static var pathInvalid: ICReturnDownloadError.Code { .pathInvalid }
 }
 extension ICReturnDownloadError { public enum Code: Int, Sendable {
+  /// `catch ICReturnDownloadError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? ICReturnDownloadError)?.code == code }
   case fileWritable
   case pathInvalid
 } }
@@ -671,6 +675,8 @@ public struct ICReturnMetadataError: CustomNSError, Hashable, Sendable {
   public static var notAvailable: ICReturnMetadataError.Code { .notAvailable }
 }
 extension ICReturnMetadataError { public enum Code: Int, Sendable {
+  /// `catch ICReturnMetadataError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? ICReturnMetadataError)?.code == code }
   case alreadyFetching
   case canceled
   case invalid
@@ -689,6 +695,8 @@ public struct ICReturnObjectError: CustomNSError, Hashable, Sendable {
   public static var codeObjectDataRequestTooLarge: ICReturnObjectError.Code { .codeObjectDataRequestTooLarge }
 }
 extension ICReturnObjectError { public enum Code: Int, Sendable {
+  /// `catch ICReturnObjectError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? ICReturnObjectError)?.code == code }
   case codeObjectCouldNotBeRead
   case codeObjectDataEmpty
   case codeObjectDataOffsetInvalid
@@ -705,6 +713,8 @@ public struct ICReturnPTPDeviceError: CustomNSError, Hashable, Sendable {
   public static var notAuthorizedToSendCommand: ICReturnPTPDeviceError.Code { .notAuthorizedToSendCommand }
 }
 extension ICReturnPTPDeviceError { public enum Code: Int, Sendable {
+  /// `catch ICReturnPTPDeviceError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? ICReturnPTPDeviceError)?.code == code }
   case failedToSendCommand
   case notAuthorizedToSendCommand
 } }
@@ -720,6 +730,8 @@ public struct ICReturnThumbnailError: CustomNSError, Hashable, Sendable {
   public static var notAvailable: ICReturnThumbnailError.Code { .notAvailable }
 }
 extension ICReturnThumbnailError { public enum Code: Int, Sendable {
+  /// `catch ICReturnThumbnailError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? ICReturnThumbnailError)?.code == code }
   case alreadyFetching
   case canceled
   case invalid

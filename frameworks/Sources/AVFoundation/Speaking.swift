@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 internal import SimSound
 
 /// Speaks with the English voice of Flite, which ffmpeg brings along on Debian and Ubuntu. Text in other scripts, and any text where
@@ -12,9 +13,13 @@ open class AVSpeechSynthesizer: NSObject, @unchecked Sendable {
   open private(set) var isPaused = false
   deinit { quiet() }
   open func speak(_ u: AVSpeechUtterance) { queue.append(u); if !isSpeaking { isSpeaking = true; begin() } }
-  public typealias BufferCallback = @Sendable (AVAudioBuffer) -> Void
-  /// An empty buffer comes last.
+  public typealias BufferCallback = (AVAudioBuffer) -> Void
+  /// What is being written, until it is done or stopped
+  private let writing = Mutex<[ObjectIdentifier: AVSpeechUtterance]>([:])
+  /// An empty buffer comes last. The delegate hears of the start and the end, as when it is spoken.
   open func write(_ u: AVSpeechUtterance, toBufferCallback callback: @escaping BufferCallback) {
+    let key = ObjectIdentifier(u); writing.withLock { $0[key] = u }
+    DispatchQueue.main.async { self.delegate?.speechSynthesizer(self, didStart: u) }
     DispatchQueue.global().async {
       let format = AVAudioFormat(standardFormatWithSampleRate: 22050, channels: 1)!, file = Self.voice(u, speed: Self.speed(u)), spoken = file.flatMap { try? AVAudioFile(forReading: $0) }
       if let file { try? FileManager.default.removeItem(at: file) }
@@ -23,8 +28,10 @@ open class AVSpeechSynthesizer: NSObject, @unchecked Sendable {
         let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 4096)!, count = min(all - at, 4096); buffer.frameLength = UInt32(count)
         let first = max(0, before - at), many = min(count, before + length - at) - first
         if let spoken, many > 0 { let part = Block(); part.size(1, many); part.clear(); spoken.unpack(at + first - before, many, into: part, at: 0); (buffer.floatChannelData![0] + first).update(from: part.channels[0], count: many) }
+        guard self.writing.withLock({ $0[key] != nil }) else { return }
         callback(buffer); at += count; if count == 0 { break }
       }
+      DispatchQueue.main.async { if self.writing.withLock({ $0.removeValue(forKey: key) }) != nil { self.delegate?.speechSynthesizer(self, didFinish: u) } }
     }
   }
 
@@ -82,7 +89,9 @@ open class AVSpeechSynthesizer: NSObject, @unchecked Sendable {
     DispatchQueue.main.asyncAfter(deadline: .now() + next.seconds) { self.word(mine) }
   }
   @discardableResult open func stopSpeaking(at b: AVSpeechBoundary) -> Bool {
-    guard isSpeaking else { return false }
+    let written = writing.withLock { all in defer { all = [:] }; return Array(all.values) }
+    for x in written { delegate?.speechSynthesizer(self, didCancel: x) }
+    guard isSpeaking else { return !written.isEmpty }
     let u = queue; queue = []; run += 1; isSpeaking = false; isPaused = false; quiet()
     for x in u { delegate?.speechSynthesizer(self, didCancel: x) }
     return true

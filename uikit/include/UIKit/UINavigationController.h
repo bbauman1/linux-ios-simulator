@@ -14,7 +14,10 @@ typedef NS_ENUM(NSInteger, UIBarButtonSystemItem) {
   UIBarButtonSystemItemAction, UIBarButtonSystemItemOrganize, UIBarButtonSystemItemBookmarks, UIBarButtonSystemItemSearch,
   UIBarButtonSystemItemRefresh, UIBarButtonSystemItemStop, UIBarButtonSystemItemCamera, UIBarButtonSystemItemTrash, UIBarButtonSystemItemPlay,
   UIBarButtonSystemItemPause, UIBarButtonSystemItemRewind, UIBarButtonSystemItemFastForward, UIBarButtonSystemItemUndo, UIBarButtonSystemItemRedo,
-  UIBarButtonSystemItemClose = 24,
+  UIBarButtonSystemItemPageCurl = 23, UIBarButtonSystemItemClose = 24,
+  // Numbers that Apple doesn't list, but apps use for arrows above the keyboard. Swift on Linux knows only listed numbers.
+  UIBarButtonSystemItemSimBack = 101, UIBarButtonSystemItemSimForward, UIBarButtonSystemItemSimUp, UIBarButtonSystemItemSimDown,
+  UIBarButtonSystemItemSimLeft, UIBarButtonSystemItemSimRight,
 };
 /// A number, a text or a dot at the corner of a bar button. Colors and font that are nil are the system's.
 @interface UIBarButtonItemBadge : NSObject <NSCopying>
@@ -214,6 +217,9 @@ typedef NS_ENUM(NSInteger, UIBarPosition) { UIBarPositionAny, UIBarPositionBotto
 - (void)setBackgroundImage:(nullable UIImage *)image forBarMetrics:(UIBarMetrics)metrics;
 - (void)setBackgroundImage:(nullable UIImage *)image forBarPosition:(UIBarPosition)position barMetrics:(UIBarMetrics)metrics;
 - (nullable UIImage *)backgroundImageForBarMetrics:(UIBarMetrics)metrics;
+/// Moves the small title down by so many points. Only the default metrics count.
+- (void)setTitleVerticalPositionAdjustment:(CGFloat)adjustment forBarMetrics:(UIBarMetrics)barMetrics NS_SWIFT_NAME(setTitleVerticalPositionAdjustment(_:for:));
+- (CGFloat)titleVerticalPositionAdjustmentForBarMetrics:(UIBarMetrics)barMetrics NS_SWIFT_NAME(titleVerticalPositionAdjustment(for:));
 @property(nullable, nonatomic, strong) UIImage *shadowImage, *backIndicatorImage, *backIndicatorTransitionMaskImage;
 @end
 

@@ -22,7 +22,7 @@ typedef NS_ENUM(uint32_t, CGImageAlphaInfo) {
 };
 typedef NS_OPTIONS(uint32_t, CGBitmapInfo) {
   kCGBitmapAlphaInfoMask = 0x1F, kCGBitmapFloatInfoMask = 0xF00, kCGBitmapFloatComponents = 1 << 8,
-  kCGBitmapByteOrderMask = 0x7000, kCGBitmapByteOrderDefault = 0, kCGBitmapByteOrder16Little = 1 << 12,
+  kCGBitmapByteOrderMask = 0x7000, kCGBitmapByteOrderDefault __attribute__((swift_name("byteOrderDefault"))) = 0, /* Swift hides a zero without a name of its own */ kCGBitmapByteOrder16Little = 1 << 12,
   kCGBitmapByteOrder32Little = 2 << 12, kCGBitmapByteOrder16Big = 3 << 12, kCGBitmapByteOrder32Big = 4 << 12,
 };
 #define kCGBitmapByteOrder16Host kCGBitmapByteOrder16Little
@@ -61,6 +61,8 @@ CG_EXTERN CGColorSpaceRef _Nullable CGColorSpaceRetain(CGColorSpaceRef _Nullable
 CG_EXTERN void CGColorSpaceRelease(CGColorSpaceRef _Nullable s);
 CG_EXTERN size_t CGColorSpaceGetNumberOfComponents(CGColorSpaceRef _Nullable s);
 CG_EXTERN CGColorSpaceModel CGColorSpaceGetModel(CGColorSpaceRef _Nullable s);
+/// Whether pictures can be drawn in it.
+CG_EXTERN bool CGColorSpaceSupportsOutput(CGColorSpaceRef _Nullable s);
 /// Components in the space's order, alpha last.
 CG_EXTERN CGColorRef _Nullable CGColorCreate(CGColorSpaceRef _Nullable s, const CGFloat *_Nullable components);
 CG_EXTERN CGColorSpaceRef _Nullable CGColorGetColorSpace(CGColorRef _Nullable c);

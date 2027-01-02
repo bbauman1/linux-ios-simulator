@@ -52,24 +52,44 @@ extension EnvironmentValues {
 
 // MARK: - Scenes
 
-/// Work the system starts while the app is in the background, which never happens here.
+/// Work the system starts while the app is in the background. Here it starts when somebody asks: `simview background_task <identifier>`.
 public struct BackgroundTask<Request, Response>: Sendable {
-    init() {}
+    /// The identifier that the app submitted a request with. Nil for what never starts here, such as downloads that went on without the app.
+    var identifier: String?
+    var request: (@Sendable () -> Request)?
 }
 extension BackgroundTask where Request == Void, Response == Void {
-    public static func appRefresh(_ identifier: String) -> Self { Self() }
-    public static func processingTask(_ identifier: String) -> Self { Self() }
+    public static func appRefresh(_ identifier: String) -> Self { Self(identifier: identifier, request: {}) }
+    public static func processingTask(_ identifier: String) -> Self { Self(identifier: identifier, request: {}) }
 }
-extension BackgroundTask where Request == String?, Response == Void { public static var appRefresh: Self { Self() } }
+extension BackgroundTask where Request == String?, Response == Void { public static var appRefresh: Self { Self(identifier: "", request: { nil }) } }
 extension BackgroundTask where Request == String, Response == Void {
     public static var urlSession: Self { Self() }
     public static func urlSession(matching: @escaping @Sendable (String) -> Bool) -> Self { Self() }
 }
 extension BackgroundTask where Request == Void, Response == Void { public static func urlSession(_ identifier: String) -> Self { Self() } }
+/// The actions of the app's scenes, by the identifier of their task.
+enum BackgroundTaskActions {
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var actions: [String: @Sendable () async -> Void] = [:]
+    static func set(_ identifier: String, _ action: @escaping @Sendable () async -> Void) { lock.withLock { actions[identifier] = action } }
+    /// An action without an identifier takes what no other one does.
+    static func action(for identifier: String) -> (@Sendable () async -> Void)? { lock.withLock { actions[identifier] ?? actions[""] } }
+}
+/// Starts a task as the system would. Returns whether a scene has an action for it. The screen looks it up by name.
+@_cdecl("tapsim_background_task_scene") public func _startBackgroundTask(_ identifier: UnsafePointer<CChar>, _ done: @escaping @convention(c) (UnsafePointer<CChar>) -> Void) -> Bool {
+    let name = String(cString: identifier)
+    guard let action = BackgroundTaskActions.action(for: name) else { return false }
+    Task { await action(); name.withCString { done($0) } }
+    return true
+}
 public struct SceneLaunchBehavior: Sendable { public static let automatic = Self(), presented = Self(), suppressed = Self() }
 public struct SceneRestorationBehavior: Sendable { public static let automatic = Self(), disabled = Self() }
 extension Scene {
-    public func backgroundTask<D, R>(_ task: BackgroundTask<D, R>, action: @escaping @Sendable (D) async -> R) -> some Scene { self }
+    public func backgroundTask<D, R>(_ task: BackgroundTask<D, R>, action: @escaping @Sendable (D) async -> R) -> some Scene {
+        if let identifier = task.identifier, let request = task.request { BackgroundTaskActions.set(identifier) { _ = await action(request()) } }
+        return self
+    }
     public func defaultPosition(_ position: UnitPoint) -> some Scene { self }
     public func defaultLaunchBehavior(_ behavior: SceneLaunchBehavior) -> some Scene { self }
     public func restorationBehavior(_ behavior: SceneRestorationBehavior) -> some Scene { self }

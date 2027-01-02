@@ -21,6 +21,7 @@ public protocol Tip: Identifiable, Sendable where ID == String {
   @Tips.OptionsBuilder var options: [any TipOption] { get }
 }
 extension Tip {
+  public typealias InvalidationReason = Tips.InvalidationReason
   public var id: String { String(describing: Self.self) }
   public var message: Text? { nil }
   public var image: Image? { nil }

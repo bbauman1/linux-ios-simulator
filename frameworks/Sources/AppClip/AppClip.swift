@@ -21,6 +21,8 @@ public struct APActivationPayloadError: CustomNSError, Hashable, Sendable {
   public static var disallowed: APActivationPayloadError.Code { .disallowed }
 }
 extension APActivationPayloadError { public enum Code: Int, Sendable {
+  /// `catch APActivationPayloadError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? APActivationPayloadError)?.code == code }
   case doesNotMatch
   case disallowed
 } }

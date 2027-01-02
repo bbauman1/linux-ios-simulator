@@ -37,10 +37,10 @@ public enum CGImagePropertyTGACompression: UInt32, Sendable {
 public enum CGImageAnimationStatus: OSStatus, Sendable {
   case parameterError = -22140, corruptInputImage = -22141, unsupportedFormat = -22142, incompleteInputImage = -22143, allocationFailure = -22144
 }
-public func CGImageSourceGetTypeID() -> CFTypeID { _missing("CGImageSourceGetTypeID") }
+public func CGImageSourceGetTypeID() -> CFTypeID { _cfTypeID(of: CGImageSource.self) }
 nonisolated(unsafe) public let kCGImageSourceAllowableTypes: CFString = "kCGImageSourceAllowableTypes"
 public func CGImageDestinationAddAuxiliaryDataInfo(_ a: CGImageDestination, _ b: CFString, _ c: CFDictionary) { _idle() }
-public func CGImageDestinationGetTypeID() -> CFTypeID { _missing("CGImageDestinationGetTypeID") }
+public func CGImageDestinationGetTypeID() -> CFTypeID { _cfTypeID(of: CGImageDestination.self) }
 nonisolated(unsafe) public let kCGImageDestinationDateTime: CFString = "kCGImageDestinationDateTime"
 nonisolated(unsafe) public let kCGImageDestinationOptimizeColorForSharing: CFString = "kCGImageDestinationOptimizeColorForSharing"
 nonisolated(unsafe) public let kCGImageDestinationOrientation: CFString = "kCGImageDestinationOrientation"

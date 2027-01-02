@@ -10,6 +10,7 @@ private struct DatePickerStyleKey: EnvironmentKey { static var defaultValue: Any
 extension EnvironmentValues { var datePickerStyle: AnyDatePickerStyle { get { self[DatePickerStyleKey.self] } set { self[DatePickerStyleKey.self] = newValue } } }
 
 public struct DatePicker<Label: View>: View {
+    public typealias Components = DatePickerComponents
     @Binding var selection: Date
     let range: ClosedRange<Date>, components: DatePickerComponents, label: Label
     @State private var showsDate = false
@@ -105,20 +106,28 @@ struct DateFormats {
         calendar.locale = locale
         (self.calendar, self.locale) = (calendar, locale)
     }
-    private func formatter() -> DateFormatter {
+    private struct Kind: Hashable { let calendar: Calendar, locale: Locale, date: DateFormatter.Style, time: DateFormatter.Style, template: String? }
+    nonisolated(unsafe) private static var made: [Kind: DateFormatter] = [:]
+    private static let lock = NSLock()
+    /// Making one takes longer than a hundred texts with it, and a calendar asks for a text for each day whenever it moves.
+    private func formatter(date: DateFormatter.Style = .none, time: DateFormatter.Style = .none, template: String? = nil) -> DateFormatter {
+        let kind = Kind(calendar: calendar, locale: locale, date: date, time: time, template: template)
+        Self.lock.lock()
+        defer { Self.lock.unlock() }
+        if let known = Self.made[kind] { return known }
         let formatter = DateFormatter()
         (formatter.calendar, formatter.locale, formatter.timeZone) = (calendar, locale, calendar.timeZone)
+        (formatter.dateStyle, formatter.timeStyle) = (date, time)
+        if let template { formatter.setLocalizedDateFormatFromTemplate(template) }
+        if Self.made.count >= 50 { Self.made = [:] }
+        Self.made[kind] = formatter
         return formatter
     }
     func string(_ date: Date, date dateStyle: DateFormatter.Style = .none, time: DateFormatter.Style = .none) -> String {
-        let formatter = formatter()
-        (formatter.dateStyle, formatter.timeStyle) = (dateStyle, time)
-        return formatter.string(from: date)
+        formatter(date: dateStyle, time: time).string(from: date)
     }
     func string(_ date: Date, template: String) -> String {
-        let formatter = formatter()
-        formatter.setLocalizedDateFormatFromTemplate(template)
-        return formatter.string(from: date)
+        formatter(template: template).string(from: date)
     }
     /// Weekday initials or short names, starting with the calendar's first day.
     var weekdays: [String] {

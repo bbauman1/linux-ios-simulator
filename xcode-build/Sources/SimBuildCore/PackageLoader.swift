@@ -64,6 +64,8 @@ final class PackageLoader {
 
     /// The folders that SwiftPM reads instead of the packages themselves, by package folder.
     private var standIns: [String: String] = [:]
+    /// The folders that olderTools looked at, so that packages that name each other don't go round.
+    private var readable: Set<String> = []
     private var installed: ToolsVersion?
 
     func load(local: [String], remote: [RemotePackage], resolvedFiles: [String]) throws {
@@ -85,7 +87,7 @@ final class PackageLoader {
             directories.append((packageIdentity(path), path))
         }
 
-        for package in directories { standIns[package.path] = try olderTools(for: package.path) }
+        for package in directories { try olderTools(for: package.path) }
 
         var manifests = try readManifests(directories)
         let needsResolution = !remote.isEmpty || manifests.contains { !(($0.json["dependencies"] as? [Any]) ?? []).isEmpty }
@@ -136,28 +138,61 @@ final class PackageLoader {
     }
 
     /// A folder that stands in for a package written for newer Swift tools than the installed ones: links to everything in it and
-    /// beside it, and a manifest that asks for the installed version. Nil when the package can be read as it is.
-    private func olderTools(for path: String) throws -> String? {
+    /// beside it, and a manifest that asks for the installed version. Nil when the package can be read as it is. Packages that this one
+    /// names by a relative path get theirs too, in the same places as the originals, so that the paths still lead there.
+    @discardableResult private func olderTools(for path: String) throws -> String? {
+        if let known = standIns[path] { return known }
+        guard readable.insert(path).inserted, let text = try? String(contentsOfFile: path.appending(path: "Package.swift"), encoding: .utf8),
+              let wanted = Self.toolsVersion(text), let installed = try installedTools() else { return nil }
+        let manager = FileManager.default, others = Self.neighbours(in: text).map { standardize(path.appending(path: $0)) }.filter { $0 != path }
+        // SwiftPM finds a manifest for the installed version by itself.
+        let isNewer = try wanted > installed && !manager.contentsOfDirectory(atPath: path).contains { $0.hasPrefix("Package@swift-") }
+        let changed = try others.filter { try olderTools(for: $0) != nil }
+        guard isNewer || !changed.isEmpty else { return nil }
+        let parent = (path as NSString).deletingLastPathComponent, folder = Self.place(of: path, in: olderToolsFolder)
+        try ownFolder(folder, like: path)
+        for other in others where !changed.contains(other) && Files.exists(other) {
+            let link = Self.place(of: other, in: olderToolsFolder)
+            try manager.createDirectory(atPath: (link as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+            if !Files.exists(link) { try? manager.removeItem(atPath: link); try manager.createSymbolicLink(atPath: link, withDestinationPath: other) }
+        }
+        try link(parent, into: (folder as NSString).deletingLastPathComponent)
+        let manifest = folder.appending(path: "Package.swift")
+        if (try? manager.destinationOfSymbolicLink(atPath: manifest)) != nil { try manager.removeItem(atPath: manifest) }
+        try Files.writeIfChanged(isNewer ? Self.withToolsVersion(installed, text) : text, to: manifest)
+        standIns[path] = folder
+        if isNewer { graph.diagnostics.warn("the package asks for Swift tools \(wanted.major).\(wanted.minor); reading it with \(installed.major).\(installed.minor)", path: path) }
+        return folder
+    }
+    private var olderToolsFolder: String { options.locations.packages.appending(path: "older-tools/tree") }
+    private static func place(of path: String, in tree: String) -> String { tree.appending(path: String(path.drop { $0 == "/" })) }
+
+    /// Makes a real folder with links to what is in the original. It may have been a link itself, or lie in one.
+    private func ownFolder(_ folder: String, like original: String) throws {
         let manager = FileManager.default
-        guard let text = try? String(contentsOfFile: path.appending(path: "Package.swift"), encoding: .utf8),
-              let wanted = Self.toolsVersion(text), let installed = try installedTools(), wanted > installed,
-              // SwiftPM finds a manifest for the installed version by itself.
-              try !manager.contentsOfDirectory(atPath: path).contains(where: { $0.hasPrefix("Package@swift-") }) else { return nil }
-        let name = (path as NSString).lastPathComponent, parent = (path as NSString).deletingLastPathComponent
-        let siblings = options.locations.packages.appending(path: "older-tools/\(stableHash(Data(path.utf8)))")
-        let folder = siblings.appending(path: name)
-        try manager.createDirectory(atPath: folder, withIntermediateDirectories: true)
-        for (from, to, own) in [(parent, siblings, name), (path, folder, "Package.swift")] {
-            for entry in try manager.contentsOfDirectory(atPath: from) where entry != own && entry != ".build" {
-                let link = to.appending(path: entry)
-                if (try? manager.destinationOfSymbolicLink(atPath: link)) == nil {
-                    try manager.createSymbolicLink(atPath: link, withDestinationPath: from.appending(path: entry))
-                }
+        if folder != olderToolsFolder {
+            let parent = (folder as NSString).deletingLastPathComponent
+            if parent.hasPrefix(olderToolsFolder) { try ownFolder(parent, like: (original as NSString).deletingLastPathComponent) }
+            if (try? manager.destinationOfSymbolicLink(atPath: folder)) != nil {
+                try manager.removeItem(atPath: folder); try manager.createDirectory(atPath: folder, withIntermediateDirectories: true); try link(original, into: folder)
             }
         }
-        try Files.writeIfChanged(Self.withToolsVersion(installed, text), to: folder.appending(path: "Package.swift"))
-        graph.diagnostics.warn("the package asks for Swift tools \(wanted.major).\(wanted.minor); reading it with \(installed.major).\(installed.minor)", path: path)
-        return folder
+        try manager.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        if Files.exists(original.appending(path: "Package.swift")) { try link(original, into: folder) }
+    }
+    private func link(_ original: String, into folder: String) throws {
+        let manager = FileManager.default
+        for entry in try manager.contentsOfDirectory(atPath: original) where entry != ".build" {
+            let link = folder.appending(path: entry)
+            if (try? manager.attributesOfItem(atPath: link)) == nil { try manager.createSymbolicLink(atPath: link, withDestinationPath: original.appending(path: entry)) }
+        }
+    }
+
+    /// The relative paths of other packages in a manifest
+    static func neighbours(in manifest: String) -> [String] {
+        let pattern = #"\.package\(\s*(?:name:\s*"[^"]*"\s*,\s*)?path:\s*"([^"/][^"]*)""#
+        guard let expression = try? NSRegularExpression(pattern: pattern) else { return [] }
+        return expression.matches(in: manifest, range: NSRange(manifest.startIndex..., in: manifest)).compactMap { Range($0.range(at: 1), in: manifest).map { String(manifest[$0]) } }
     }
 
     struct ToolsVersion: Comparable {
@@ -200,6 +235,39 @@ final class PackageLoader {
         if remote.isEmpty, local.count == 1 {
             return try resolve(package: local[0], scratch: options.locations.packages.appending(path: "root-build"), changed: false)
         }
+        let directory = options.locations.packages
+        let file = directory.appending(path: "unreachable.json")
+        if options.updatePackages { try? FileManager.default.removeItem(atPath: file) }
+        var unreachable = UnreachablePackages(file: file)
+        while true {
+            let used = remote.compactMap { package -> RemotePackage? in
+                switch unreachable.ways[package.url] {
+                case .missing: return nil
+                case .address(let other): return RemotePackage(url: other, requirement: package.requirement)
+                case nil: return package
+                }
+            }
+            (failedClones, failure) = ([], nil)
+            let found = try resolve(local: local, reachable: used, resolvedFiles: resolvedFiles)
+            // Only those that the project names itself can be left out here.
+            let canGoOn = try !failedClones.isEmpty && Set(failedClones).isSubset(of: used.map(\.url)) && unreachable.add(failedClones)
+            if !canGoOn {
+                if let failure { graph.diagnostics.error(failure) }
+                for package in remote where unreachable.ways[package.url] == .missing {
+                    graph.diagnostics.warn("the package \(package.url) is private, so the app is built without it")
+                    missing.insert(packageIdentity(package.url))
+                }
+                return found
+            }
+            try unreachable.save()
+        }
+    }
+    /// The packages that were left out, by identity.
+    private(set) var missing: Set<String> = []
+    /// The repositories that SwiftPM could not clone the last time, and what it said.
+    private var failedClones: [String] = [], failure: String?
+
+    private func resolve(local: [String], reachable remote: [RemotePackage], resolvedFiles: [String]) throws -> [(identity: String, path: String)] {
         let directory = options.locations.packages
         var lines: [String] = []
         var seen: Set<String> = []
@@ -260,13 +328,26 @@ final class PackageLoader {
                 }
                 try? FileManager.default.removeItem(atPath: manifest)
                 let reason = (result.errors + result.output).split(separator: "\n").filter { $0.contains("error:") }
-                graph.diagnostics.error("package resolution failed: " + (reason.isEmpty ? result.errors.trimmed
-                    : reason.joined(separator: "; ")))
+                let message = "package resolution failed: " + (reason.isEmpty ? result.errors.trimmed : reason.joined(separator: "; "))
+                failedClones = UnreachablePackages.addresses(in: result.errors)
+                if failedClones.isEmpty || package != options.locations.packages { graph.diagnostics.error(message) } else { failure = message }
                 return []
             }
         }
         guard let result = Self.recorded(in: scratch) else { throw SimBuildError("cannot read \(state)") }
+        try Self.showPackages(of: scratch, in: options.locations.packages)
         return result.map { ($0.identity, $0.path) }
+    }
+
+    /// Xcode keeps the packages right in `SourcePackages`, where plugins that collect licenses look for them.
+    static func showPackages(of scratch: String, in folder: String) throws {
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        for name in ["workspace-state.json", "checkouts"] {
+            let link = folder.appending(path: name), target = scratch.appending(path: name)
+            if (try? FileManager.default.destinationOfSymbolicLink(atPath: link)) == target { continue }
+            try? FileManager.default.removeItem(atPath: link)
+            try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: target)
+        }
     }
 
     /// The packages that SwiftPM wrote down: its checkouts, and folders that another package names by path.
@@ -420,8 +501,12 @@ final class PackageLoader {
     }
 
     private func addTarget(_ json: [String: Any], identity: String, packageName: String, directory: String,
-                           package: [String: Any], traits: Set<String>) {
+                           package: [String: Any], traits: Set<String>, isPackage: Bool = true) {
         guard let name = json["name"] as? String, let type = json["type"] as? String else { return }
+        if type == "binary", addPublicSource(of: name, json, identity: identity, directory: directory) { return }
+        if type == "binary", let own = librarySource(json) {
+            return addTarget(["name": name, "type": "regular", "path": own.sources], identity: identity, packageName: packageName, directory: own.folder, package: package, traits: traits)
+        }
         let app = apps[targetID(identity, name)]
         var kind: ProductKind
         switch type {
@@ -436,9 +521,11 @@ final class PackageLoader {
         // Firebase Crashlytics has its source, but works only with Apple's kernel. Its stand-in replaces it like that of a compiled library.
         if kind == .packageModule, name.hasPrefix("Firebase"), options.toolchain.modulePathsWhenImported[name] != nil { kind = .binary }
 
-        // So does KSCrash, all but its Swift parts. It reads other threads' registers and the kernel's list of images.
-        let isCrashReporter = kind == .packageModule && identity == "kscrash" && options.toolchain.objcInterop
-            && targetDirectory(name, type: type, json, directory).map { root in !Files.walk(root, skip: { _ in false }).contains { $0.hasSuffix(".swift") } } == true
+        // So do KSCrash, all but its Swift parts, and PLCrashReporter. They read other threads' registers and the kernel's list of images.
+        let isCrashReporter = kind == .packageModule && ["kscrash", "plcrashreporter"].contains(identity) && options.toolchain.objcInterop
+            && targetDirectory(name, type: type, json, directory).map { root in
+                !Files.walk(root, skip: { _ in false }).contains { $0.hasSuffix(".swift") && !$0.lastPathComponent.hasPrefix("Package") }
+            } == true
 
         let toolsVersion = Self.toolsVersion(package)
         let languages = package["swiftLanguageVersions"] as? [String] ?? []
@@ -455,8 +542,8 @@ final class PackageLoader {
             return
         }
         var values: [String: [String]] = [
-            "SWIFT_ACTIVE_COMPILATION_CONDITIONS": ["SWIFT_PACKAGE"] + traits.sorted(),
-            "GCC_PREPROCESSOR_DEFINITIONS": ["SWIFT_PACKAGE=1"],
+            "SWIFT_ACTIVE_COMPILATION_CONDITIONS": (isPackage ? ["SWIFT_PACKAGE"] : []) + traits.sorted(),
+            "GCC_PREPROCESSOR_DEFINITIONS": isPackage ? ["SWIFT_PACKAGE=1"] : [],
         ]
         if buildConfiguration == "debug" {
             values["SWIFT_ACTIVE_COMPILATION_CONDITIONS"]?.append("DEBUG")
@@ -495,6 +582,10 @@ final class PackageLoader {
             values["PRODUCT_MODULE_NAME"] = [library.module]
             if library.hasSwift, library.headers != nil { values["OTHER_SWIFT_FLAGS"] = ["-import-underlying-module"] }
             values["OTHER_LDFLAGS", default: []] += library.systemLibraries.map { "-l:" + $0 }
+            // In Xcode the headers of a package's frameworks find each other, as vorbis' do with ogg's. Sentry and Sentry-Dynamic are the same one.
+            func base(_ name: String) -> Substring { name.prefix { $0 != "-" } }
+            let others = (package["targets"] as? [[String: Any]] ?? []).filter { $0["type"] as? String == "binary" }.compactMap { $0["name"] as? String }.filter { base($0) != base(name) }
+            values["HEADER_SEARCH_PATHS", default: []] += others.map { options.locations.packages.appending(path: "stand-ins/\(identity)/\($0)/include") }
         }
         var layer = values.mapValues { $0.map(settingQuote).joined(separator: " ") }
         let platforms = package["platforms"] as? [[String: Any]] ?? []
@@ -541,8 +632,10 @@ final class PackageLoader {
             } catch { graph.diagnostics.error("\(error)", path: directory) }
         }
         if let standIn {
-            if standIn.library.systemLibraries.isEmpty { graph.diagnostics.warn(isCrashReporter ? "package target '\(name)' \(standIn.reason), so it gets a stand-in with its names that does nothing" : "package target '\(name)' is only available compiled, so it gets a stand-in with its names that does nothing: \(standIn.reason)", path: directory) }
+            if standIn.library.systemLibraries.isEmpty, standIn.library.linuxLibrary == nil { graph.diagnostics.warn(isCrashReporter ? "package target '\(name)' \(standIn.reason), so it gets a stand-in with its names that does nothing" : "package target '\(name)' is only available compiled, so it gets a stand-in with its names that does nothing: \(standIn.reason)", path: directory) }
             addFiles([:], root: root, toolsVersion: toolsVersion, to: target)
+            // A package says nothing about which of its compiled libraries need each other. Their headers and interfaces do.
+            for module in StandIn.imports(in: root) where module != name { pending.append((target, identity, ["target": [module]])) }
         } else if kind == .binary {
             // Some have a stand-in among the toolchain's modules.
             if options.toolchain.modulePathsWhenImported[name] == nil {
@@ -590,6 +683,62 @@ final class PackageLoader {
         return nil
     }
 
+    /// Takes a library's public source when its compiled form can't be converted. False if there is none.
+    private func addPublicSource(of name: String, _ json: [String: Any], identity: String, directory: String) -> Bool {
+        guard options.toolchain.modulePathsWhenImported[name] == nil, OwnLibrary.path(for: name) == nil, let address = json["url"] as? String,
+              let path = compiledLibrary(name, json, directory: directory), path.pathExtension == "xcframework" else { return false }
+        let reason: String
+        do {
+            let library = try BinaryLibrary.find(in: path)
+            try library.check()
+            guard try library.needsAppleCxx() else { return false }
+            reason = "for Apple's C++ library"
+        } catch { reason = "\(error)" }
+        do {
+            var made: [(targets: [[String: Any]], folder: String, manifest: [String: Any], part: PublicSource)] = []
+            for part in PublicSource.parts(of: name, address: address) {
+                let folder = try part.repository.download(), manifest = try manifest(at: folder)
+                guard let targets = part.targets(in: manifest) else { return false }
+                made.append((targets, folder, manifest, part))
+            }
+            guard !made.isEmpty else { return false }
+            for (targets, folder, manifest, part) in made {
+                for target in targets where graph.targets[targetID(identity, target["name"] as? String ?? "")] == nil {
+                    addTarget(target, identity: identity, packageName: manifest["name"] as? String ?? identity, directory: folder, package: manifest,
+                              traits: part.traits ?? enabledTraits(manifest), isPackage: part.isPackage)
+                    // The compiled library is a framework, and code that uses it may be written for one.
+                    graph.targets[targetID(identity, target["name"] as? String ?? "")]?.package?.headersAsFramework = true
+                }
+            }
+            let places = made.map { "github.com/\($0.part.repository.owner)/\($0.part.repository.repository) \($0.part.repository.version)" }
+            FileHandle.standardError.write(Data(("note: package target '\(name)' is only available compiled (\(reason)), so it is built from \(places.joined(separator: " and "))" + "\n").utf8))
+            return true
+        } catch {
+            graph.diagnostics.warn("the source of '\(name)' could not be used: \(error)", path: directory)
+            return false
+        }
+    }
+
+    /// Compiled libraries that their makers also give out as source, in a repository with the same tags: its folder of sources by name.
+    static let libraryRepositories = ["airbnb/lottie-ios": "Sources"]
+    /// The repository and the tag of a library that is attached to a release on GitHub, if the source is known to be there.
+    static func libraryRelease(_ address: String) -> (repository: String, tag: String, sources: String)? {
+        guard let m = address.wholeMatch(of: #/https://github\.com/([\w.-]+/[\w.-]+)/releases/download/([\w.-]+)/[^/]+/#), let sources = libraryRepositories[String(m.1)] else { return nil }
+        return (String(m.1), String(m.2), sources)
+    }
+    private func librarySource(_ json: [String: Any]) -> (folder: String, sources: String)? {
+        guard let release = (json["url"] as? String).flatMap(Self.libraryRelease) else { return nil }
+        let folder = options.locations.packages.appending(path: "library-sources/\(release.repository.replacingOccurrences(of: "/", with: "-"))-\(release.tag)")
+        if !Files.exists(folder) {
+            // Under another name until it is complete
+            let partial = folder + ".partial"
+            try? FileManager.default.removeItem(atPath: partial)
+            guard let result = try? runProcess(["git", "clone", "-q", "--depth", "1", "--branch", release.tag, "https://github.com/\(release.repository)", partial]), result.status == 0,
+                  (try? FileManager.default.moveItem(atPath: partial, toPath: folder)) != nil else { return nil }
+        }
+        return (folder, release.sources)
+    }
+
     /// Sources for a compiled library that can't be converted, with the reason. See `StandIn`.
     private func standIn(for name: String, _ json: [String: Any], identity: String, directory: String) -> (library: StandIn, folder: String, reason: String)? {
         // The toolchain may have a better one.
@@ -598,8 +747,11 @@ final class PackageLoader {
         let reason: String
         do { try BinaryLibrary.find(in: path).check(); return nil } catch { reason = "\(error)" }
         // Its classes are Objective-C's when it has headers of its own.
-        guard let library = StandIn(xcframework: path), options.toolchain.modulePathsWhenImported[library.module] == nil,  // the target can have another name
+        guard var library = StandIn(xcframework: path), options.toolchain.modulePathsWhenImported[library.module] == nil,  // the target can have another name
               library.headers == nil || options.toolchain.objcInterop || !options.toolchain.objcToolchain.isEmpty else { return nil }
+        if let linux = (json["url"] as? String).flatMap(LinuxLibrary.init) {
+            do { library.use(linuxLibrary: try linux.download(), missing: LinuxLibrary.missing) } catch { graph.diagnostics.warn("\(error)", path: directory) }
+        }
         let folder = options.locations.packages.appending(path: "stand-ins/\(identity)/\(name)")
         do { try library.write(to: folder) } catch { graph.diagnostics.warn("no stand-in for '\(name)': \(error)"); return nil }
         return (library, folder, reason)
@@ -626,11 +778,6 @@ final class PackageLoader {
         let id = targetID(identity, name)
         graph.plugins[id] = BuildToolPlugin(id: id, name: name, sources: sources.map { root.appending(path: $0) }, toolsVersion: Self.toolsVersion(package))
         for dependency in json["dependencies"] as? [[String: Any]] ?? [] { pluginTools.append((id, identity, dependency)) }
-    }
-
-    private func settingQuote(_ word: String) -> String {
-        guard word.contains(where: { $0.isWhitespace || $0 == "\"" || $0 == "'" || $0 == "\\" }) else { return word }
-        return "\"" + word.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
     }
 
     private func targetDirectory(_ name: String, type: String, _ json: [String: Any], _ package: String) -> String? {
@@ -671,15 +818,21 @@ final class PackageLoader {
                 let full = absolute(path, relativeTo: root)
                 target.embedded += Files.isDirectory(full) ? Files.walk(full).map { full.appending(path: $0) } : [full]
             }
-            if rule == "copy" {
+            // Xcode compiles data models that a package only wants copied too, and apps look for the result.
+            let copies = rule == "copy" && !["xcdatamodeld", "xcdatamodel"].contains(path.pathExtension)
+            if copies {
                 target.resources.append(ResourceFile(path: absolute(path, relativeTo: root), verbatim: true))
             }
             if rule != "embedInCode" { target.namesResources = true }
-            rules.append((standardize(path), rule != "process"))
+            rules.append((standardize(path), copies || rule == "embedInCode"))
         }
 
+        let headers = absolute(publicHeaders, relativeTo: root)
+        if headers.hasPrefix(options.locations.packages + "/") { Self.mendLinks(in: headers) }
         var publicFiles: [String] = []
-        for path in Files.walk(root, skip: { path in excluded.contains { inside(path, $0) } }) {
+        for path in Files.walk(root, skip: { path in excluded.contains { inside(path, $0) } },
+                                     // A package with a copy of another one in its folder can name single files of that as its own.
+                                     entersPackage: { path in only?.contains { $0.hasPrefix(path + "/") } == true }) {
             let full = root.appending(path: path)
             defer {
                 if ![target.sources.last?.path, target.headers.last?.path, target.resources.last?.path].contains(full) { target.otherFiles.append(full) }
@@ -709,6 +862,25 @@ final class PackageLoader {
         }
         if target.sources.contains(where: { [.clang, .assembly].contains(fileRole($0.path)) }) || !publicFiles.isEmpty {
             target.package?.publicHeaders = absolute(publicHeaders, relativeTo: root)
+        }
+    }
+
+    /// Links to headers that are only found where capitals don't matter, as on most Macs: Realm has one to `../../realm/` where the folder
+    /// is `Realm`. They are made again in the downloaded copy.
+    static func mendLinks(in folder: String) {
+        let files = FileManager.default
+        for name in files.enumerator(atPath: folder)?.compactMap({ $0 as? String }) ?? [] {
+            let link = folder.appending(path: name)
+            guard let wanted = try? files.destinationOfSymbolicLink(atPath: link), !wanted.hasPrefix("/"), !files.fileExists(atPath: link) else { continue }
+            var place = link.deletingLastPathComponent, found: [String] = []
+            for part in wanted.split(separator: "/").map(String.init) {
+                let there = part == ".." || part == "." ? part
+                    : (try? files.contentsOfDirectory(atPath: place))?.first { $0.lowercased() == part.lowercased() }
+                guard let there else { break }
+                found.append(there); place = standardize(place.appending(path: there))
+            }
+            guard found.count == wanted.split(separator: "/").count, (try? files.removeItem(atPath: link)) != nil else { continue }
+            try? files.createSymbolicLink(atPath: link, withDestinationPath: found.joined(separator: "/"))
         }
     }
 
@@ -782,4 +954,9 @@ func stableHash(_ data: Data) -> String {
     var hash: UInt64 = 0xcbf2_9ce4_8422_2325
     for byte in data { hash = (hash ^ UInt64(byte)) &* 0x100_0000_01b3 }
     return String(hash, radix: 16)
+}
+
+func settingQuote(_ word: String) -> String {
+    guard word.contains(where: { $0.isWhitespace || $0 == "\"" || $0 == "'" || $0 == "\\" }) else { return word }
+    return "\"" + word.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
 }

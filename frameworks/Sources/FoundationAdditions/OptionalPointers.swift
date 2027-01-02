@@ -17,6 +17,8 @@ import Glibc
 @_disfavoredOverload public func ftello(_ file: UnsafeMutablePointer<FILE>!) -> off_t { Glibc.ftello(file!) }
 @_disfavoredOverload @discardableResult public func fseek(_ file: UnsafeMutablePointer<FILE>!, _ offset: Int, _ origin: Int32) -> Int32 { Glibc.fseek(file!, offset, origin) }
 @_disfavoredOverload @discardableResult public func fseeko(_ file: UnsafeMutablePointer<FILE>!, _ offset: off_t, _ origin: Int32) -> Int32 { Glibc.fseeko(file!, offset, origin) }
+/// Apple's offsets are Int64.
+@_disfavoredOverload @discardableResult public func fseeko(_ file: UnsafeMutablePointer<FILE>!, _ offset: Int64, _ origin: Int32) -> Int32 { Glibc.fseeko(file!, off_t(offset), origin) }
 @_disfavoredOverload @discardableResult public func fread(_ to: UnsafeMutableRawPointer!, _ size: Int, _ count: Int, _ file: UnsafeMutablePointer<FILE>!) -> Int { Glibc.fread(to!, size, count, file!) }
 @_disfavoredOverload @discardableResult public func fwrite(_ from: UnsafeRawPointer!, _ size: Int, _ count: Int, _ file: UnsafeMutablePointer<FILE>!) -> Int { Glibc.fwrite(from!, size, count, file!) }
 @_disfavoredOverload @discardableResult public func fgets(_ to: UnsafeMutablePointer<CChar>!, _ count: Int32, _ file: UnsafeMutablePointer<FILE>!) -> UnsafeMutablePointer<CChar>! { Glibc.fgets(to!, count, file!) }
@@ -38,6 +40,10 @@ import Glibc
 @_disfavoredOverload @discardableResult public func memset(_ to: UnsafeMutableRawPointer!, _ value: Int32, _ count: Int) -> UnsafeMutableRawPointer! { to.map { Glibc.memset($0, value, count) } }
 @_disfavoredOverload @discardableResult public func memmove(_ to: UnsafeMutableRawPointer!, _ from: UnsafeRawPointer!, _ count: Int) -> UnsafeMutableRawPointer! { count == 0 ? to : Glibc.memmove(to!, from!, count) }
 @_disfavoredOverload public func memcmp(_ one: UnsafeRawPointer!, _ other: UnsafeRawPointer!, _ count: Int) -> Int32 { count == 0 ? 0 : Glibc.memcmp(one!, other!, count) }
+@_disfavoredOverload public func memmem(_ big: UnsafeRawPointer!, _ length: Int, _ little: UnsafeRawPointer!, _ count: Int) -> UnsafeMutableRawPointer! {
+  guard let big, length > 0 else { return nil }
+  return Glibc.memmem(big, length, little ?? big, little == nil ? 0 : count)
+}
 /// Apple's hands the function a pointer that is never nil, which it isn't here either.
 @_disfavoredOverload @discardableResult public func pthread_key_create(_ key: UnsafeMutablePointer<pthread_key_t>!, _ end: (@convention(c) (UnsafeMutableRawPointer) -> Void)?) -> Int32 {
   Glibc.pthread_key_create(key!, unsafeBitCast(end, to: (@convention(c) (UnsafeMutableRawPointer?) -> Void)?.self))

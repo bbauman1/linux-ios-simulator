@@ -1,6 +1,7 @@
 import AVFoundation
 import SimSound
 
+private final class Told: @unchecked Sendable { private let lock = NSLock(); private var all = 0, end: Float = 0; func add(_ n: Int, _ x: Float) { lock.withLock { all += n; end = x } }; var frames: Int { lock.withLock { all } }; var last: Float { lock.withLock { end } } }
 @main struct EngineTests {
   static func tone(_ hertz: Double, _ seconds: Double, _ rate: Double = 48000, channels: UInt32 = 1, loud: Float = 0.5) -> AVAudioPCMBuffer {
     let buffer = AVAudioPCMBuffer(pcmFormat: AVAudioFormat(standardFormatWithSampleRate: rate, channels: channels)!, frameCapacity: UInt32(rate * seconds))!; buffer.frameLength = buffer.frameCapacity
@@ -21,6 +22,21 @@ import SimSound
   static func through(_ effect: AVAudioNode, _ hertz: Double = 1000, _ seconds: Double = 0.5) -> Ear.Heard {
     let engine = offline(), player = AVAudioPlayerNode(), sound = tone(hertz, 0.1); engine.attach(player); engine.attach(effect); engine.connect(player, to: effect, format: sound.format); engine.connect(effect, to: engine.mainMixerNode, format: nil)
     try! engine.start(); player.scheduleBuffer(sound, options: .loops); player.play(); return render(engine, seconds)
+  }
+
+  /// A buffer over the app's own memory, which gives that back at its end.
+  static func borrowed() {
+    var samples: [Int16] = [100, -100, 200, -200, 300, -300], returned = 0
+    let format = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 24000, channels: 2, interleaved: true)!
+    samples.withUnsafeMutableBytes { memory in
+      var list = AudioBufferList(mNumberBuffers: 1, mBuffers: AudioBuffer(mNumberChannels: 2, mDataByteSize: UInt32(memory.count), mData: memory.baseAddress))
+      do {
+        let buffer = AVAudioPCMBuffer(pcmFormat: format, bufferListNoCopy: &list) { _ in returned += 1 }!
+        check(buffer.frameLength == 3 && buffer.frameCapacity == 3, "frames"); check(buffer.int16ChannelData![1][2] == -200, "the right channel"); buffer.int16ChannelData![0][0] = 7
+      }
+      list.mBuffers.mData = nil; check(AVAudioPCMBuffer(pcmFormat: format, bufferListNoCopy: &list) == nil, "nothing in it")
+    }
+    check(samples[0] == 7, "the app's memory"); check(returned == 1, "given back once")
   }
 
   /// Rules that AudioKit's tests showed, whose checksums come from Apple's engine.
@@ -102,8 +118,23 @@ import SimSound
     heard = through(AVAudioUnitDistortion(), 500); check(heard.tone(1500, from: 0.2) > 0.02 && heard.left.allSatisfy { abs($0) < 1 }, "overtones")
 
     // An instrument, places
-    let keys = AVAudioUnitSampler(), band2 = offline(); band2.attach(keys); band2.connect(keys, to: band2.mainMixerNode, format: nil); try band2.start(); keys.startNote(69, withVelocity: 127, onChannel: 0); near(render(band2, 0.2).tone(440), 0.2, 0.08, "A"); keys.stopNote(69, onChannel: 0); _ = render(band2, 0.5); check(render(band2, 0.1).seconds == 0, "over")
-    try keys.loadAudioFiles(at: [Ear.file("piano-A4.wav", 440, 1)]); keys.startNote(81, withVelocity: 127, onChannel: 0); near(render(band2, 0.2).tone(880), 0.5, 0.05, "the app's own sound, an octave up")
+    // The tap of iOS 27, whose buffers only can be read
+    let source = AVAudioSourceNode { _, _, frames, list in for b in UnsafeMutableAudioBufferListPointer(list) { b.mData!.assumingMemoryBound(to: Float.self).update(repeating: 0.25, count: Int(frames)) }; return noErr }
+    let listened = offline(); listened.attach(source); listened.connect(source, to: listened.mainMixerNode, format: nil); let told = Told()
+    try source.installAudioTap(onBus: 0, bufferSize: 4800, format: nil) { buffer, _ in
+      guard case .float(let samples) = buffer.channelData(1) else { return }; told.add(samples.count, samples[samples.count - 1]); check(samples.count == buffer.frameLength && buffer.stride == 1, "a span as long as the sound")
+    }
+    check((try? source.installAudioTap(onBus: 0, bufferSize: 4800, format: nil) { _, _ in }) == nil, "only one tap at a time")
+    try listened.start(); _ = render(listened, 0.5); source.removeTap(onBus: 0); check(told.frames >= 19200 && told.last == 0.25, "a tap hears \(told.frames) frames, \(told.last)")
+    let pairs = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 8000, channels: 2, interleaved: true)!, own = AVAudioPCMBuffer(pcmFormat: pairs, frameCapacity: 4)!; own.frameLength = 3; for i in 0..<6 { own.int16ChannelData![0][i] = Int16(i) }
+    let kept = AVReadOnlyAudioPCMBuffer(copying: own); own.int16ChannelData![0][5] = 99; if case .int16(let right) = kept.channelData(1) { same([right.count, Int(right[0]), Int(right[4])], [5, 1, 5], "turns, from its first sample on") } else { check(false, "16 bits") }
+    let made = try AVReadOnlyAudioPCMBuffer(format: pairs, frameCapacity: 10) { list in list.pointee.mBuffers.mData!.storeBytes(of: 7, as: Int16.self); list.pointee.mBuffers.mDataByteSize = 8 }
+    do { let place = FileManager.default.temporaryDirectory.appendingPathComponent("kept.caf"); var out: AVAudioFile? = try AVAudioFile(forWriting: place, settings: pairs.settings, commonFormat: .pcmFormatInt16, interleaved: true); try out!.write(from: kept); out = nil
+    let back = try AVAudioFile(forReading: place, commonFormat: .pcmFormatInt16, interleaved: true).read(frameCount: 50); same(back.frameLength, kept.frameLength, "read-only, through a file"); if case .int16(let a) = back.channelData(1), case .int16(let b) = kept.channelData(1) { same([a[0], a[4]], [b[0], b[4]], "the same sound") }
+    let mine = AVAudioPCMBuffer(copying: kept); withExtendedLifetime(mine) { same(mine.int16ChannelData![1][0], 1, "a buffer of its own") } }
+    same([made.frameLength, made.frameCapacity], [2, 10], "as long as its closure says"); same(made.withUnsafeAudioBufferList { $0.pointee.mBuffers.mData!.load(as: Int16.self) }, 7, "its list")
+    let keys = AVAudioUnitSampler(), band2 = offline(); band2.attach(keys); band2.connect(keys, to: band2.mainMixerNode, format: nil); try band2.start(); keys.startNote(69, withVelocity: 127, onChannel: 0); near(render(band2, 0.2).tone(440), 0.095, 0.03, "A"); keys.stopNote(69, onChannel: 0); _ = render(band2, 0.5); check(render(band2, 0.1).seconds == 0, "over")
+    try keys.loadAudioFiles(at: [Ear.file("piano-A4.wav", 440, 1)]); keys.startNote(81, withVelocity: 127, onChannel: 0); near(render(band2, 0.2).tone(880), 0.216, 0.02, "the app's own sound, an octave up")
     let room = offline(), space = AVAudioEnvironmentNode(), bird = AVAudioPlayerNode(); room.attach(space); room.attach(bird); room.connect(bird, to: space, format: low.format); room.connect(space, to: room.mainMixerNode, format: nil); try room.start(); bird.position = AVAudioMake3DPoint(4, 0, 0); bird.scheduleBuffer(low); bird.play()
     heard = render(room, 0.2); check(heard.tone(500, right: true) > 0.1 && heard.tone(500) < 0.01, "to the right"); bird.position = AVAudioMake3DPoint(0, 0, -1); heard = render(room, 0.1); near(heard.tone(500), 0.5, 0.05, "in front")
 
@@ -120,7 +151,7 @@ import SimSound
 
   }
 
-  static func main() async throws {
+  static func main() async throws { borrowed();
     try byHand(); try rules()
     // Through the speaker, with a tap on the way
     let ear = ear, live = AVAudioEngine(), voice = AVAudioPlayerNode(), lock = NSLock(); nonisolated(unsafe) var tapped: [Float] = [], times: [Int64] = [], ends = 0

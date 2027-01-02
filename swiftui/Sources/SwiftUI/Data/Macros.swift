@@ -11,21 +11,14 @@ public macro Entry() = #externalMacro(module: "SwiftUIMacros", type: "EntryMacro
 public macro Preview(_ name: String? = nil, @ViewBuilder body: @escaping @MainActor () -> any View) = #externalMacro(module: "SwiftUIMacros", type: "PreviewMacro")
 @freestanding(declaration)
 public macro Preview(_ name: String? = nil, traits: PreviewTrait<Preview.ViewTraits>, _ additionalTraits: PreviewTrait<Preview.ViewTraits>..., @ViewBuilder body: @escaping @MainActor () -> any View) = #externalMacro(module: "SwiftUIMacros", type: "PreviewMacro")
+/// One preview for each argument.
+@freestanding(declaration)
+public macro Preview<T>(_ name: String? = nil, traits: PreviewTrait<Preview.ViewTraits>..., arguments: [T], @ViewBuilder body: @escaping @MainActor (T) -> any View) = #externalMacro(module: "SwiftUIMacros", type: "PreviewMacro")
 /// Lets a preview have `@State` of its own.
 @attached(peer) public macro Previewable() = #externalMacro(module: "SwiftUIMacros", type: "PreviewableMacro")
 
-@MainActor @preconcurrency public struct PreviewTrait<T>: Sendable {
-    nonisolated init() {}
-    public static func fixedLayout(width: CGFloat, height: CGFloat) -> Self { .init() }
-}
 extension PreviewTrait where T == Preview.ViewTraits {
-    public static var defaultLayout: Self { .init() }
-    public static var sizeThatFitsLayout: Self { .init() }
-    public static var portrait: Self { .init() }
-    public static var portraitUpsideDown: Self { .init() }
-    public static var landscapeLeft: Self { .init() }
-    public static var landscapeRight: Self { .init() }
-    public static func modifier<M: PreviewModifier>(_ modifier: M) -> Self { .init() }
+    public static func modifier<M: PreviewModifier>(_ modifier: M) -> Self { .defaultLayout }
 }
 /// The preview that a modifier changes.
 public struct PreviewModifierContent: View {

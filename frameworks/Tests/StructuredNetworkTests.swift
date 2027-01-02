@@ -26,8 +26,23 @@ func with<P>(isolation: isolated (any Actor)? = #isolation, _ listener: NetworkL
     if case .failure(let error) = end { check(error is CancellationError, "a listener ends when its task is cancelled") } else { check(false, "a listener ends with an error") }
 }
 
+/// As WiFiAware's: the simulated phone has no such radio.
+struct NoRadio: ListenerProvider, BrowserProvider {
+    var service: NWListener.Service { .init(type: "_none._tcp") }
+    var _descriptor: NWBrowser.Descriptor { .bonjour(type: "_none._tcp", domain: nil) }
+    var _problem: NWError? { .posix(.ENODEV) }
+    func _found(_ result: NWBrowser.Result) -> NWEndpoint? { result.endpoint }
+}
+
 @main struct Tests {
     static func main() async throws {
+        // Something that can't work in the simulator fails at once, and says so to the app's handler too.
+        let told = States()
+        var failures: [NWError?] = []
+        do { try await NetworkListener(for: NoRadio()) { TCP() }.onStateUpdate { told.add("listener \($1 == .failed(.posix(.ENODEV)))") }.run { _ in } } catch { failures.append(error as? NWError) }
+        do { try await NetworkBrowser(for: NoRadio()).onStateUpdate { told.add("browser \($1 == .failed(.posix(.ENODEV)))") }.run { _ in } } catch { failures.append(error as? NWError) }
+        same(failures, [.posix(.ENODEV), .posix(.ENODEV)], "no radio"); same(told.all, ["listener true", "browser true"], "no radio, told")
+
         // TCP: bytes, numbers and the end of the stream
         try await with(NetworkListener(using: .parameters { TCP() }.localOnly(true)), { connection in
             let size = try await connection.receive(as: UInt32.self).content

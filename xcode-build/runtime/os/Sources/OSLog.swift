@@ -1,5 +1,6 @@
 @_exported import os
-import Foundation
+// Apple's OSLog is built on Foundation's headers, so an import of it brings them along.
+@_exported import Foundation
 
 /// Reads what the app itself has logged since it started, up to some thousand entries.
 public final class OSLogStore: @unchecked Sendable {

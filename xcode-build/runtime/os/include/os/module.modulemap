@@ -1,6 +1,7 @@
 // The locks are a module of their own, because Apple's Foundation shows them to files that do not import os.
 module os_lock [system] {
   header "lock.h"
+  textual header "base.h"
   link "os"
   export *
 }
@@ -8,6 +9,8 @@ module os_lock [system] {
 module os [system] {
   module lock { header "lock-module.h" export os_lock }
   module log { header "log.h" export * }
+  module activity { header "activity.h" export * }
+  module proc { header "proc.h" export * }
   module signpost { header "signpost.h" export * }
   link "os"
   export *

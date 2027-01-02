@@ -193,6 +193,8 @@ struct SheetView: View {
     @Environment(\.hasWindowButtons) private var hasWindowButtons
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.colorScheme) private var scheme
+    /// The dimming goes by the page below, also where the sheet has a scheme of its own.
+    @Environment(\.presenterScheme) private var presenterScheme
     var body: some View {
         GeometryReader { proxy in
             sheet(PresentationDetent.Context(maxDetentValue: proxy.size.height - (hasWindowButtons ? 44 : usesGlass && !isOver ? 0 : 10), environment: environment), width: proxy.size.width, safe: max(proxy.windowBottomInset, proxy.safeAreaInsets.bottom))
@@ -218,16 +220,16 @@ struct SheetView: View {
         let float = !usesGlass ? 0 : before.map { highest < large - 1 ? 1 : 1 - min(max((height - $0) / (large - $0), 0), 1) } ?? 0
         // Halfway up the glass turns solid by itself, as recorded in test-apps/11-sheets-swiftui.
         let glass: CGFloat = float < 0.5 ? 0 : 1
-        let scale = 1 - 16 * float / max(width, 17), dimming = isOver ? 0 : usesGlass ? (scheme == .dark ? 0.48 : 0.2) : isInSheet || !isFull ? 0.12 : 0
+        let scale = 1 - 16 * float / max(width, 17), dimming = isOver ? 0 : usesGlass ? (presenterScheme ?? scheme == .dark ? 0.48 : 0.2) : isInSheet || !isFull ? 0.12 : 0
         // As recorded on iOS 18.0, the screen behind moves with the sheet, from the last height below the full one on.
         let _ = depths?.values[item.id] = highest < large - 1 ? 0 : below > 0 ? 1 - min(below / max(large, 1), 1) : before.map { min(max((height - $0) / max(large - $0, 1), 0), 1) } ?? 1
         let shape = SheetShape(radius: settings.cornerRadius ?? (usesGlass ? 38 : 10), bottomRadius: usesGlass ? 54 / scale * min(4 * float, 1) : 0, extra: usesGlass ? safe : 200)
         return ZStack(alignment: .bottom) {
             // The first sheet of full height turns the screen behind it into a card that is dimmed already.
-            Color.black.opacity(settings.letsTouchesThrough(heights, rest) ? 0 : dimming).ignoresSafeArea().contentShape(Rectangle()).onTapGesture { _ = settings.leaves(item.dismiss) }
+            Color.black.opacity(settings.letsTouchesThrough(heights, rest) ? 0 : dimming).contentShape(Rectangle()).ignoresSafeArea().onTapGesture { _ = settings.leaves(item.dismiss) }
                 .allowsHitTesting(!settings.letsTouchesThrough(heights, rest)).animation(.present, value: resting)
-            item.content.environment(\.sheetFloat, settings.background == nil ? glass : 0).environment(\.isInPartialSheet, !isFull || usesGlass).frame(maxWidth: .infinity, maxHeight: .infinity).avoidsKeyboard()
-                .background { if let background = settings.background { LatestBackgroundView(latest: background).ignoresSafeArea() } else { Color.systemBackground.opacity(1 - glass).animation(.sheetTurnsSolid, value: glass).ignoresSafeArea() } }
+            Page(content: item.content).environment(\.sheetFloat, settings.background == nil ? glass : 0).environment(\.isInPartialSheet, !isFull || usesGlass).frame(maxWidth: .infinity, maxHeight: .infinity).avoidsKeyboard()
+                .background { if let background = settings.background { LatestBackgroundView(latest: background).ignoresSafeArea() } else { Color.systemBackground.opacity(1 - glass).environment(\.isInSheet, true).animation(.sheetTurnsSolid, value: glass).ignoresSafeArea() } }
                 .overlay(alignment: .top) { if settings.indicator == .visible || (settings.indicator == .automatic && heights.count > 1) {
                     // A tap goes on to the next height, and from the last one to the first.
                     if heights.count > 1 {
@@ -239,7 +241,11 @@ struct SheetView: View {
                 .modifyItems { [top = settings.cornerRadius ?? 38, bottom = float > 0 ? 54 : 62 as CGFloat, safe] in SheetCornersItem($0, id: $1, env: $2, top: top, bottom: bottom, safe: safe) }
                 .clipShape(shape)
                 .effect { [dark = usesGlass && before != nil && settings.background == nil && float > 0.5 ? scheme == .dark : nil] in $0.glassBelow = dark }
-                .background { if usesGlass, before != nil, settings.background == nil { Color.clear.glassEffect(.frosted, in: shape) } }
+                .background {
+                    if usesGlass, before != nil, settings.background == nil { Color.clear.glassEffect(.frosted, in: shape) }
+                    // A material shows next to nothing of the page on iOS 27.2: an even 245 over orange and blue. What it looks like in the dark wasn't measured.
+                    else if usesGlass, settings.background?.style.get()?.style is Material { shape.fill(Color.systemBackground).environment(\.isInSheet, true) }
+                }
                 .frame(height: height)
                 .scaleEffect(scale, anchor: .bottom)
                 .scaleEffect(isBehind ? 1 - 30 / max(width, 60) : 1, anchor: .top)
@@ -328,8 +334,8 @@ struct PopoverView: View {
         let style = background?.style.get()
         ZStack {
             if isWide || staysBubble, let anchor = item.anchor {
-                Color.clear.ignoresSafeArea().contentShape(Rectangle()).onTapGesture(perform: item.dismiss).accessibilityElement().accessibilityLabel("dismiss popup")
-                item.content.transformEnvironment(\.self) { if isWide { ($0.isWideWindow, $0.horizontalSizeClass) = (true, .compact) } }.background { if let background, style == nil { LatestBackgroundView(latest: background) } }.modifyItems { BubbleItem($0, id: $1, env: $2, anchor: anchor, style: style) }.onAppear { setFull(false) }
+                Color.clear.contentShape(Rectangle()).ignoresSafeArea().onTapGesture(perform: item.dismiss).accessibilityElement().accessibilityLabel("dismiss popup")
+                Page(content: item.content).transformEnvironment(\.self) { if isWide { ($0.isWideWindow, $0.horizontalSizeClass) = (true, .compact) } }.background { if let background, style == nil { LatestBackgroundView(latest: background) } }.modifyItems { BubbleItem($0, id: $1, env: $2, anchor: anchor, style: style) }.onAppear { setFull(false) }
             } else {
                 SheetView(item: item, setFull: setFull)
             }

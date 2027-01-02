@@ -8,3 +8,12 @@ extension NSRange: _ObjectiveCBridgeable {
   }
   public static func _unconditionallyBridgeFromObjectiveC(_ v: NSValue?) -> NSRange { v?.rangeValue ?? NSRange(location: 0, length: 0) }
 }
+extension NSValue {
+  /// The value if it takes as much room as the type, or nil.
+  public func value<StoredType>(of type: StoredType.Type) -> StoredType? {
+    var size = 0
+    NSGetSizeAndAlignment(objCType, &size, nil)
+    guard size == MemoryLayout<StoredType>.size else { return nil }
+    return withUnsafeTemporaryAllocation(of: StoredType.self, capacity: 1) { getValue($0.baseAddress!); return $0[0] }
+  }
+}

@@ -164,7 +164,7 @@ final class FloatingItem: UnaryItem {
         else { x = from.midX > area.midX ? from.maxX + anchor.overhang - size.width : from.minX - anchor.overhang }
         x = min(max(x, area.minX), max(area.minX, area.maxX - size.width))
         let fitsBelow = from.maxY + gap + size.height <= area.maxY, fitsAbove = from.minY - gap - size.height >= area.minY
-        let isBelow = covers ? !anchor.opensUp : (isPreview || isPad && !usesGlass && isMenu) && fitsBelow && fitsAbove ? from.midY < area.midY : fitsBelow || !fitsAbove && area.maxY - from.maxY >= from.minY - area.minY
+        let isBelow = covers ? !anchor.opensUp : (isPreview || !usesGlass && isMenu) && fitsBelow && fitsAbove ? from.midY < area.midY + 0.5 : fitsBelow || !fitsAbove && area.maxY - from.maxY >= from.minY - area.minY
         let y = min(max(covers ? (isBelow ? from.minY : from.maxY - size.height) : isBelow ? from.maxY + gap : from.minY - gap - size.height, area.minY), max(area.minY, area.maxY - size.height))
         anchor.isAbove = !isBelow
         let frame = CGRect(origin: CGPoint(x: x, y: y) - context.origin, size: size)
@@ -521,6 +521,12 @@ struct MenuRows<Content: View>: View {
     private func mark(_ name: String, _ isShown: Bool = true, turns: Bool = false) -> some View {
         Image(systemName: name).font(.system(size: 14, weight: .semibold)).modifier(SubmenuArrow(turns: turns)).opacity(isShown ? 1 : 0).accessibilityHidden(true).frame(width: 34).padding(.trailing, -18)
     }
+    /// Without dividers, and without the title of a section whose rows come from a picker: those are a section of their own (page `menus` of
+    /// test-apps/29-used-swiftui).
+    private static func shown(_ all: [ChildView]) -> [ChildView] {
+        let pickers = Set(all.filter { $0.traits.menu.picker != nil }.compactMap { $0.traits.section?.id })
+        return all.filter { !$0.traits.menu.isDivider && !($0.traits.section.map { $0.role == .header && pickers.contains($0.id) } ?? false) }
+    }
     private static func startsGroup(_ children: [ChildView], _ index: Int) -> Bool {
         let before = children[index - 1].traits, this = children[index].traits
         return before.menu.isDivider || before.section?.id != this.section?.id || before.menu.picker !== this.menu.picker || before.menu.isColumns || this.menu.isColumns
@@ -530,7 +536,7 @@ struct MenuRows<Content: View>: View {
     private var glass: some View {
         ChildrenReader(content.font(isWide ? .subheadline : .body).foregroundStyle(Color.adaptive(0x000000, 0xFFFFFF, 0.56, 0.62)).environment(\.isInMenu, true).environment(\.imageScale, .medium).environment(\.isInList, false).environment(\.menuIndent, indent).buttonStyle(MenuRowStyle())) { all in
             let isUp = runsUp && order != .fixed, all = isUp ? upwards(Array(all)) : Array(all)
-            let children = all.filter { !$0.traits.menu.isDivider }, dividers = Set(all.indices.filter { $0 > 0 && all[$0 - 1].traits.menu.isDivider }.map { all[$0].id })
+            let children = Self.shown(all), dividers = Set(all.indices.filter { $0 > 0 && all[$0 - 1].traits.menu.isDivider }.map { all[$0].id })
             let hasIcons = children.contains { $0.traits.menu.hasIcon }, hasMarks = children.contains { $0.traits.menu.isChecked == true }
             // Icons beside check marks are a guess.
             let start: CGFloat = isWide ? (hasIcons ? (hasMarks ? 67 : 55) : hasMarks ? 32 : 20) : hasIcons ? (hasMarks ? 82 : 64) : hasMarks ? 43 : 28 + 1 / 3
@@ -572,7 +578,7 @@ struct MenuRows<Content: View>: View {
     }
     private var opaque: some View {
         ChildrenReader(content.font(.body).foregroundStyle(Color.secondary).environment(\.isInMenu, true).environment(\.imageScale, .medium).environment(\.isInList, false).buttonStyle(MenuRowStyle())) { all in
-            let children = all.filter { !$0.traits.menu.isDivider }, dividers = Set(all.indices.filter { $0 > 0 && all[$0 - 1].traits.menu.isDivider }.map { all[$0].id })
+            let children = Self.shown(all), dividers = Set(all.indices.filter { $0 > 0 && all[$0 - 1].traits.menu.isDivider }.map { all[$0].id })
             let hasMarks = header != nil || children.contains { $0.traits.menu.isChecked != nil || !isWide && $0.traits.menu.opensSubmenu }
             let room = isWide && children.contains(where: \.traits.menu.opensSubmenu) ? FloatingMetrics.arrowRoom : 0, hair: CGFloat = isWide ? 1 / 2 : 1 / 3
             // The band before a row is above it, or below it in a menu that runs upwards.

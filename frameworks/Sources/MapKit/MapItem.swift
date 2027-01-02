@@ -6,7 +6,7 @@ import _MapData
 
 // Places with their names and addresses.
 
-/*@objc(MKPlacemark)*/ open class MKPlacemark: CLPlacemark, MKAnnotation, @unchecked Sendable {
+/*@objc(MKPlacemark)*/ /*@objcMembers*/ open class MKPlacemark: CLPlacemark, MKAnnotation, @unchecked Sendable {
   public let coordinate: CLLocationCoordinate2D
   open var countryCode: String? { isoCountryCode }
   open var title: String? { name }
@@ -40,7 +40,7 @@ public let MKLaunchOptionsDirectionsModeWalking = "MKLaunchOptionsDirectionsMode
 public let MKLaunchOptionsDirectionsModeTransit = "MKLaunchOptionsDirectionsModeTransit"
 public let MKMapItemTypeIdentifier = "com.apple.mapkit.map-item"
 
-public final class MKMapItem: NSObject, @unchecked Sendable {
+/*@objc(MKMapItem)*/ /*@objcMembers*/ public final class MKMapItem: NSObject, @unchecked Sendable {
   public struct Identifier: RawRepresentable, Hashable, Codable, Sendable {
     public let rawValue: String
     public init?(rawValue: String) { guard Self.read(rawValue) != nil else { return nil }; self.rawValue = rawValue }
@@ -82,14 +82,14 @@ public final class MKMapItem: NSObject, @unchecked Sendable {
 }
 
 /// Finds a place again from its kept identifier.
-public final class MKMapItemRequest: NSObject, @unchecked Sendable {
+/*@objc(MKMapItemRequest)*/ /*@objcMembers*/ public final class MKMapItemRequest: NSObject, @unchecked Sendable {
   public let mapItemIdentifier: MKMapItem.Identifier?
   private let lookup = Lookup()
   public var isLoading: Bool { lookup.isRunning }
   public private(set) var isCancelled = false
   public init(mapItemIdentifier identifier: MKMapItem.Identifier) { mapItemIdentifier = identifier; mapFeatureAnnotation = nil }
   public let mapFeatureAnnotation: MKMapFeatureAnnotation?
-  @MainActor public init(mapFeatureAnnotation annotation: MKMapFeatureAnnotation) { mapItemIdentifier = annotation.spot.identifier; mapFeatureAnnotation = annotation }
+  @preconcurrency @MainActor public init(mapFeatureAnnotation annotation: MKMapFeatureAnnotation) { mapItemIdentifier = annotation.spot.identifier; mapFeatureAnnotation = annotation }
   @_spi(SwiftUI) public init(spot: Spot) { mapItemIdentifier = spot.identifier; mapFeatureAnnotation = nil }
   public func getMapItem(completionHandler: @escaping (MKMapItem?, (any Error)?) -> Void) {
     let known = mapItemIdentifier.flatMap { MKMapItem.Identifier.read($0.rawValue) }
@@ -117,14 +117,14 @@ public struct MKMapFeatureOptions: OptionSet, Sendable {
   public init(rawValue: Int) { self.rawValue = rawValue }
   public static let pointsOfInterest = Self(rawValue: 1), territories = Self(rawValue: 2), physicalFeatures = Self(rawValue: 4)
 }
-@preconcurrency @MainActor public final class MKIconStyle: NSObject {
+/*@objc(MKIconStyle)*/ /*@objcMembers*/ @preconcurrency @MainActor public final class MKIconStyle: NSObject {
   public let backgroundColor: UIColor, image: UIImage
   init(_ spot: Spot) {
     let c = spot.color
     backgroundColor = UIColor(red: CGFloat(c >> 16 & 255) / 255, green: CGFloat(c >> 8 & 255) / 255, blue: CGFloat(c & 255) / 255, alpha: 1); image = UIImage(systemName: spot.symbol) ?? UIImage()
   }
 }
-@preconcurrency @MainActor public final class MKMapFeatureAnnotation: NSObject, @preconcurrency MKAnnotation {
+/*@objc(MKMapFeatureAnnotation)*/ /*@objcMembers*/ @preconcurrency @MainActor public final class MKMapFeatureAnnotation: NSObject, @preconcurrency MKAnnotation {
   public enum FeatureType: Int, Sendable { case pointOfInterest, territory, physicalFeature }
   let spot: Spot
   init(_ spot: Spot) { self.spot = spot; iconStyle = spot.kind == .pointOfInterest ? MKIconStyle(spot) : nil }
@@ -141,12 +141,12 @@ extension Spot {
 
 // MARK: Addresses, as of iOS 26
 
-public final class MKAddress: NSObject, @unchecked Sendable {
+/*@objc(MKAddress)*/ /*@objcMembers*/ public final class MKAddress: NSObject, @unchecked Sendable {
   public let fullAddress: String, shortAddress: String?
   public init?(fullAddress: String, shortAddress: String?) { guard !fullAddress.isEmpty else { return nil }; self.fullAddress = fullAddress; self.shortAddress = shortAddress }
   convenience init?(_ place: Place) { self.init(fullAddress: MKAddressRepresentations(place).fullAddress(includingRegion: true, singleLine: true) ?? "", shortAddress: [place.address, place.city].filter { !$0.isEmpty }.joined(separator: ", ")) }
 }
-public final class MKAddressRepresentations: NSObject, @unchecked Sendable {
+/*@objc(MKAddressRepresentations)*/ /*@objcMembers*/ public final class MKAddressRepresentations: NSObject, @unchecked Sendable {
   public enum ContextStyle: Int, Sendable { case automatic, short, full }
   private let place: Place
   init(_ place: Place) { self.place = place }
@@ -168,7 +168,7 @@ public final class MKAddressRepresentations: NSObject, @unchecked Sendable {
 }
 
 /// The two questions of CLGeocoder, with map items for answers.
-public final class MKGeocodingRequest: NSObject, @unchecked Sendable {
+/*@objc(MKGeocodingRequest)*/ /*@objcMembers*/ public final class MKGeocodingRequest: NSObject, @unchecked Sendable {
   public let addressString: String
   public var region: MKCoordinateRegion?, preferredLocale: Locale?
   private let geocoder = CLGeocoder()
@@ -182,7 +182,7 @@ public final class MKGeocodingRequest: NSObject, @unchecked Sendable {
   public var mapItems: [MKMapItem] { get async throws { try await withCheckedThrowingContinuation { next in getMapItems { next.resume(with: $0.map { .success($0) } ?? .failure($1 ?? MKError(.unknown))) } } } }
   public func cancel() { isCancelled = true; geocoder.cancelGeocode() }
 }
-public final class MKReverseGeocodingRequest: NSObject, @unchecked Sendable {
+/*@objc(MKReverseGeocodingRequest)*/ /*@objcMembers*/ public final class MKReverseGeocodingRequest: NSObject, @unchecked Sendable {
   public let location: CLLocation
   public var preferredLocale: Locale?
   private let geocoder = CLGeocoder()

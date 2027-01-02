@@ -480,6 +480,8 @@ public struct MTRError: CustomNSError, Hashable, Sendable {
   public static var notFound: MTRError.Code { .notFound }
 }
 extension MTRError { public enum Code: Int, Sendable {
+  /// `catch MTRError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? MTRError)?.code == code }
   case bufferTooSmall
   case cancelled
   case dnssdUnauthorized
@@ -669,7 +671,7 @@ public struct MTRDoorLockDlDefaultConfigurationRegister: OptionSet, @unchecked S
   public static let remoteInterfaceDefaultAccessIsEnabled = MTRDoorLockDlDefaultConfigurationRegister(rawValue: 4)
   public static let soundEnabled = MTRDoorLockDlDefaultConfigurationRegister(rawValue: 1 << 5)
 }
-public struct MTRDoorLockDlKeypadOperationEventMask: RawRepresentable, Hashable, @unchecked Sendable {
+public struct MTRDoorLockDlKeypadOperationEventMask: OptionSet, Hashable, @unchecked Sendable {
   public let rawValue: UInt16
   public init(rawValue: UInt16) { self.rawValue = rawValue }
   public static let lock = MTRDoorLockDlKeypadOperationEventMask(rawValue: 2)
@@ -716,14 +718,14 @@ public struct MTRDoorLockDlRFIDOperationEventMask: OptionSet, @unchecked Sendabl
   public static let unlockInvalidRFID = MTRDoorLockDlRFIDOperationEventMask(rawValue: 1 << 5)
   public static let unlockInvalidSchedule = MTRDoorLockDlRFIDOperationEventMask(rawValue: 1 << 6)
 }
-public struct MTRDoorLockDlRFIDProgrammingEventMask: RawRepresentable, Hashable, @unchecked Sendable {
+public struct MTRDoorLockDlRFIDProgrammingEventMask: OptionSet, Hashable, @unchecked Sendable {
   public let rawValue: UInt16
   public init(rawValue: UInt16) { self.rawValue = rawValue }
   public static let rfidCodeAdded = MTRDoorLockDlRFIDProgrammingEventMask(rawValue: 32)
   public static let rfidCodeCleared = MTRDoorLockDlRFIDProgrammingEventMask(rawValue: 64)
   public static let unknown = MTRDoorLockDlRFIDProgrammingEventMask(rawValue: 1)
 }
-public struct MTRDoorLockDlRemoteOperationEventMask: RawRepresentable, Hashable, @unchecked Sendable {
+public struct MTRDoorLockDlRemoteOperationEventMask: OptionSet, Hashable, @unchecked Sendable {
   public let rawValue: UInt16
   public init(rawValue: UInt16) { self.rawValue = rawValue }
   public static let lock = MTRDoorLockDlRemoteOperationEventMask(rawValue: 2)
@@ -734,7 +736,7 @@ public struct MTRDoorLockDlRemoteOperationEventMask: RawRepresentable, Hashable,
   public static let unlockInvalidCode = MTRDoorLockDlRemoteOperationEventMask(rawValue: 32)
   public static let unlockInvalidSchedule = MTRDoorLockDlRemoteOperationEventMask(rawValue: 64)
 }
-public struct MTRDoorLockDlRemoteProgrammingEventMask: RawRepresentable, Hashable, @unchecked Sendable {
+public struct MTRDoorLockDlRemoteProgrammingEventMask: OptionSet, Hashable, @unchecked Sendable {
   public let rawValue: UInt16
   public init(rawValue: UInt16) { self.rawValue = rawValue }
   public static let pinAdded = MTRDoorLockDlRemoteProgrammingEventMask(rawValue: 4)
@@ -1219,6 +1221,8 @@ public struct MTRInteractionError: CustomNSError, Hashable, Sendable {
   public static var accessRestricted: MTRInteractionError.Code { .accessRestricted }
 }
 extension MTRInteractionError { public enum Code: Int, Sendable {
+  /// `catch MTRInteractionError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? MTRInteractionError)?.code == code }
   case busy
   case constraintError
   case dataVersionMismatch

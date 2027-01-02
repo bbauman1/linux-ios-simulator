@@ -14,6 +14,7 @@ public struct EKError: CustomNSError, LocalizedError, Hashable, Sendable {
   public init(_ code: Code) { self.code = code }
   public static var errorDomain: String { EKErrorDomain }
   public var errorCode: Int { code.rawValue }
+  public var errorUserInfo: [String: Any] { errorDescription.map { [NSLocalizedDescriptionKey: $0] } ?? [:] }
   public var errorDescription: String? { "EventKit: \(code)" }
 }
 public enum EKAuthorizationStatus: Int, Sendable { case notDetermined, restricted, denied, fullAccess, writeOnly; public static var authorized: Self { .fullAccess } }
@@ -211,6 +212,8 @@ open class EKCalendarItem: EKObject, @unchecked Sendable {
 }
 open class EKEvent: EKCalendarItem, @unchecked Sendable {
   public convenience init(eventStore: EKEventStore) { self.init(eventStore) }
+  /// Apps make these for previews. It belongs to no store that anybody else has.
+  public convenience init() { self.init(EKEventStore()) }
   /// Which one of a repeating event this is.
   var occurrence: Date?
   open var eventIdentifier: String! { kept == nil ? nil : saved.id }

@@ -53,6 +53,11 @@ public struct OSSignposter: Sendable {
     public func beginInterval(_ name: StaticString, id: OSSignpostID = .exclusive, _ message: @autoclosure () -> SignpostMetadata) -> OSSignpostIntervalState {
         OSSignpostIntervalState(id)
     }
+    /// An interval that Instruments shows with the hitches of an animation.
+    public func beginAnimationInterval(_ name: StaticString, id: OSSignpostID = .exclusive) -> OSSignpostIntervalState { OSSignpostIntervalState(id) }
+    public func beginAnimationInterval(_ name: StaticString, id: OSSignpostID = .exclusive, _ message: @autoclosure () -> SignpostMetadata) -> OSSignpostIntervalState {
+        OSSignpostIntervalState(id)
+    }
     public func endInterval(_ name: StaticString, _ state: OSSignpostIntervalState) {}
     public func endInterval(_ name: StaticString, _ state: OSSignpostIntervalState, _ message: @autoclosure () -> SignpostMetadata) {}
     public func emitEvent(_ name: StaticString, id: OSSignpostID = .exclusive) {}

@@ -14,6 +14,7 @@ extension URL {
   public static var moviesDirectory: URL { folder(.moviesDirectory) }
   public static var musicDirectory: URL { folder(.musicDirectory) }
   public static var sharedPublicDirectory: URL { folder(.sharedPublicDirectory) }
+  public static var applicationDirectory: URL { folder(.applicationDirectory) }
   public static var userDirectory: URL { folder(.userDirectory) }
 }
 
@@ -22,22 +23,77 @@ extension FileManager {
   /// apps can share it, and otherwise in the app's own home. Any group is allowed, since there are no entitlements here.
   /*@objc(containerURLForSecurityApplicationGroupIdentifier:)*/ open func containerURL(forSecurityApplicationGroupIdentifier group: String) -> URL? {
     guard !group.isEmpty, !group.contains("/"), group != ".." else { return nil }
-    let root = ProcessInfo.processInfo.environment["SIMULATOR_SHARED_CONTAINERS"].map { URL(fileURLWithPath: $0, isDirectory: true) }
-      ?? URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).appendingPathComponent("Library/Group Containers", isDirectory: true)
+    let library = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).appendingPathComponent("Library", isDirectory: true)
+    // No space in the name, as on iOS: apps read such files with `url.path()`, which would turn it into %20.
+    let root = ProcessInfo.processInfo.environment["SIMULATOR_SHARED_CONTAINERS"].map { URL(fileURLWithPath: $0, isDirectory: true) } ?? library.appendingPathComponent("AppGroup", isDirectory: true)
+    let old = library.appendingPathComponent("Group Containers", isDirectory: true)  // its name until January 2027
+    if fileExists(atPath: old.path), !fileExists(atPath: root.path) { try? moveItem(at: old, to: root) }
     let folder = root.appendingPathComponent(group, isDirectory: true)
     try? createDirectory(at: folder.appendingPathComponent("Library/Caches"), withIntermediateDirectories: true)
     return folder
   }
-  /// There is no iCloud, as on a device where nobody is signed in.
-  public var ubiquityIdentityToken: (any NSCoding & NSCopying & NSObjectProtocol)? { nil }
-  public func url(forUbiquityContainerIdentifier identifier: String?) -> URL? { nil }
-  public func isUbiquitousItem(at url: URL) -> Bool { false }
-  public func startDownloadingUbiquitousItem(at url: URL) throws { throw CocoaError(.fileNoSuchFile) }
-  public func evictUbiquitousItem(at url: URL) throws { throw CocoaError(.fileNoSuchFile) }
-  public func setUbiquitous(_ flag: Bool, itemAt url: URL, destinationURL: URL) throws { throw CocoaError(CocoaError.Code(rawValue: 4353)) }
+  /// Files in iCloud are in a folder of their own, and always here. Without SIM_ICLOUD nobody is signed in, as in a new simulator.
+  public var ubiquityIdentityToken: (any NSCoding & NSCopying & NSObjectProtocol)? { _CloudFiles.root == nil ? nil : "simulated-user" as NSString }
+  /// The container, made when it is asked for. nil means the first one in the app's entitlements.
+  public func url(forUbiquityContainerIdentifier identifier: String?) -> URL? { _CloudFiles.container(identifier) }
+  public func isUbiquitousItem(at url: URL) -> Bool { _CloudFiles.holds(url) }
+  public func startDownloadingUbiquitousItem(at url: URL) throws { guard _CloudFiles.holds(url), fileExists(atPath: url.path) else { throw CocoaError(.fileNoSuchFile) } }
+  public func evictUbiquitousItem(at url: URL) throws { try startDownloadingUbiquitousItem(at: url) }
+  public func setUbiquitous(_ flag: Bool, itemAt url: URL, destinationURL: URL) throws {
+    guard _CloudFiles.root != nil else { throw CocoaError(CocoaError.Code(rawValue: 4353)) }
+    guard _CloudFiles.holds(flag ? destinationURL : url) else { throw CocoaError(.fileWriteInvalidFileName) }
+    try moveItem(at: url, to: destinationURL)
+  }
   public func url(forPublishingUbiquitousItemAt url: URL, expiration: AutoreleasingUnsafeMutablePointer<NSDate?>?) throws -> URL { throw CocoaError(CocoaError.Code(rawValue: 4353)) }
 }
 
+/// Where files in iCloud are: with SIM_ICLOUD=1 in the app's Library, and with SIM_ICLOUD=<folder> in that folder, which several apps can share.
+public enum _CloudFiles {
+  public static let root: URL? = {
+    guard let text = ProcessInfo.processInfo.environment["SIM_ICLOUD"], !text.isEmpty, text != "0" else { return nil }
+    return (text == "1" ? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library", isDirectory: true) : URL(fileURLWithPath: text, isDirectory: true)).appendingPathComponent("Mobile Documents", isDirectory: true)
+  }()
+  /// The first container in the app's entitlements, which simbuild puts into the app
+  public static let mainContainer: String = {
+    let app = Bundle.main, all = (try? Data(contentsOf: app.bundleURL.appendingPathComponent("archived-expanded-entitlements.xcent"))).flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: Any] }
+    return ["com.apple.developer.icloud-container-identifiers", "com.apple.developer.ubiquity-container-identifiers"].lazy.compactMap { (all?[$0] as? [String])?.first }.first ?? "iCloud." + (app.bundleIdentifier ?? "app")
+  }()
+  public static func container(_ identifier: String?) -> URL? {
+    guard let root else { simulatorHint("SIM_ICLOUD", "No iCloud account is signed in. Start the app with SIM_ICLOUD=1 to sign in to a stand-in for iCloud Drive."); return nil }
+    let name = (identifier ?? mainContainer).replacingOccurrences(of: ".", with: "~")
+    guard !name.isEmpty, !name.contains("/") else { return nil }
+    let folder = root.appendingPathComponent(name, isDirectory: true)
+    try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    lock.withLock { _ = opened.insert(folder) }
+    return folder
+  }
+  private static let lock = NSLock()
+  nonisolated(unsafe) private static var opened: Set<URL> = []
+  /// The containers that this app uses: its first, and those that it asked for
+  public static var containers: [URL] { container(nil) == nil ? [] : lock.withLock { opened.sorted { $0.path < $1.path } } }
+  public static func holds(_ url: URL) -> Bool { root.map { url.standardizedFileURL.path.hasPrefix($0.standardizedFileURL.path + "/") } ?? false }
+}
+
+#if SIM_OBJC_RUNTIME
+/// Objective-C's, so that subclasses may override what an extension fulfils.
+@objc public protocol NSFilePresenter: NSObjectProtocol {
+  var presentedItemURL: URL? { get }
+  var presentedItemOperationQueue: OperationQueue { get }
+  @objc optional func relinquishPresentedItem(toReader reader: @escaping @Sendable ((@Sendable () -> Void)?) -> Void)
+  @objc optional func relinquishPresentedItem(toWriter writer: @escaping @Sendable ((@Sendable () -> Void)?) -> Void)
+  @objc optional func savePresentedItemChanges(completionHandler: @escaping @Sendable (Error?) -> Void)
+  @objc optional func accommodatePresentedItemDeletion(completionHandler: @escaping @Sendable (Error?) -> Void)
+  @objc(presentedItemDidMoveToURL:) optional func presentedItemDidMove(to newURL: URL)
+  @objc optional func presentedItemDidChange()
+  @objc(presentedSubitemDidAppearAtURL:) optional func presentedSubitemDidAppear(at url: URL)
+  @objc(presentedSubitemDidChangeAtURL:) optional func presentedSubitemDidChange(at url: URL)
+}
+extension NSFilePresenter {
+  fileprivate func presentedItemDidMove(to newURL: URL) { presentedItemDidMove?(to: newURL) }
+  fileprivate func presentedItemDidChange() { presentedItemDidChange?() }
+  fileprivate func presentedSubitemDidChange(at url: URL) { presentedSubitemDidChange?(at: url) }
+}
+#else
 public protocol NSFilePresenter: NSObjectProtocol {
   var presentedItemURL: URL? { get }
   var presentedItemOperationQueue: OperationQueue { get }
@@ -60,6 +116,7 @@ extension NSFilePresenter {
   public func presentedSubitemDidAppear(at url: URL) {}
   public func presentedSubitemDidChange(at url: URL) {}
 }
+#endif
 
 open class NSFileAccessIntent: NSObject, @unchecked Sendable {
   public let url: URL
@@ -150,6 +207,10 @@ open class NSFileCoordinator: NSObject, @unchecked Sendable {
 public let NSUbiquitousKeyValueStoreChangeReasonKey = "NSUbiquitousKeyValueStoreChangeReasonKey", NSUbiquitousKeyValueStoreChangedKeysKey = "NSUbiquitousKeyValueStoreChangedKeysKey"
 public let NSUbiquitousKeyValueStoreServerChange = 0, NSUbiquitousKeyValueStoreInitialSyncChange = 1, NSUbiquitousKeyValueStoreQuotaViolationChange = 2, NSUbiquitousKeyValueStoreAccountChange = 3
 /// iCloud's key-value store, for a device where nobody is signed in: values stay on this machine.
+extension Notification.Name {
+  /// Never sent: nobody signs in to iCloud here.
+  public static let NSUbiquityIdentityDidChange = Notification.Name("NSUbiquityIdentityDidChangeNotification")
+}
 open class NSUbiquitousKeyValueStore: NSObject, @unchecked Sendable {
   public static let `default` = NSUbiquitousKeyValueStore()
   public static let didChangeExternallyNotification = Notification.Name("NSUbiquitousKeyValueStoreDidChangeExternallyNotification")

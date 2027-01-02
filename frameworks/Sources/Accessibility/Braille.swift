@@ -37,7 +37,8 @@ open class AXBrailleTranslator: NSObject, @unchecked Sendable {
   private static let letters: [Character: Character] = Dictionary(uniqueKeysWithValues: zip("abcdefghijklmnopqrstuvwxyz", "⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠅⠇⠍⠝⠕⠏⠟⠗⠎⠞⠥⠧⠺⠭⠽⠵"))
   private static let digits: [Character: Character] = Dictionary(uniqueKeysWithValues: zip("1234567890", "⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚"))
   private static let marks: [Character: String] = [" ": "⠀", ",": "⠂", ";": "⠆", ":": "⠒", ".": "⠲", "!": "⠖", "?": "⠦", "'": "⠄", "’": "⠄", "-": "⠤", "(": "⠐⠣", ")": "⠐⠜", "/": "⠸⠌", "\"": "⠠⠶", "@": "⠈⠁", "&": "⠈⠯", "+": "⠐⠖", "=": "⠐⠶", "%": "⠨⠴", "$": "⠈⠎", "*": "⠐⠔", "#": "⠸⠹"]
-  private static let backLetters = Dictionary(uniqueKeysWithValues: letters.map { ($1, $0) }), backDigits = Dictionary(uniqueKeysWithValues: digits.map { ($1, $0) })
+  private static let backLetters = Dictionary(uniqueKeysWithValues: letters.map { ($1, $0) })
+  private static let backDigits = Dictionary(uniqueKeysWithValues: digits.map { ($1, $0) })
   private static let backMarks = Dictionary(marks.filter { $0.key != "’" }.map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
 
   open func translatePrintText(_ text: String) -> AXBrailleTranslationResult {

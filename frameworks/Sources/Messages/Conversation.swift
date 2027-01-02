@@ -111,7 +111,7 @@ open class MSConversation: NSObject, @unchecked Sendable {
   open func sendAttachment(_ url: URL, withAlternateFilename name: String? = nil) async throws { try await wait { sendAttachment(url, withAlternateFilename: name, completionHandler: $0) } }
 }
 
-open class MSMessagesAppViewController: UIViewController, MSMessagesAppTranscriptPresentation {
+@preconcurrency @MainActor open class MSMessagesAppViewController: UIViewController, MSMessagesAppTranscriptPresentation {
   public private(set) var activeConversation: MSConversation?
   public private(set) var presentationStyle: MSMessagesAppPresentationStyle = .compact
   open var presentationContext: MSMessagesAppPresentationContext { .messages }

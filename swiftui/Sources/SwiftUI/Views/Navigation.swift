@@ -65,15 +65,16 @@ struct DestinationKey: PreferenceKey {
 typealias NavigationBarItemTitleDisplayMode = NavigationBarItem.TitleDisplayMode
 public struct ToolbarTitleDisplayMode: Sendable {
     let kind: NavigationBarItemTitleDisplayMode
-    /// `inlineLarge`, a large title between the buttons, is drawn as a large title below them.
-    public static let automatic = Self(kind: .automatic), inline = Self(kind: .inline), large = Self(kind: .large), inlineLarge = Self(kind: .large)
+    /// A large title in the row of the buttons, at the start.
+    var isInlineLarge = false
+    public static let automatic = Self(kind: .automatic), inline = Self(kind: .inline), large = Self(kind: .large), inlineLarge = Self(kind: .inline, isInlineLarge: true)
 }
 public struct NavigationBarItem { public enum TitleDisplayMode: Hashable, Sendable { case automatic, inline, large } }
 struct BarContent {
     var title: Text?
     /// Under the title, from iOS 26 on.
     var subtitle: Text?
-    var mode = NavigationBarItemTitleDisplayMode.automatic
+    var mode = NavigationBarItemTitleDisplayMode.automatic, hasInlineLargeTitle = false
     var items: [ToolbarEntry] = []
     var isHidden = false, hidesBack = false, hidesSplitToggle = false
     /// `toolbar(removing: .title)`: the page still has its title, for the next page's back button.
@@ -154,8 +155,8 @@ extension View {
     nonisolated public func navigationTitle(_ title: Binding<String>) -> some View { navigationTitle(Text(verbatim: title.wrappedValue)).transformPreference(BarKey.self) { $0.renames = $0.renames ?? title } }
     nonisolated public func navigationTitle(_ title: LocalizedStringKey) -> some View { navigationTitle(Text(title)) }
     @_disfavoredOverload nonisolated public func navigationTitle<S: StringProtocol>(_ title: S) -> some View { navigationTitle(Text(title)) }
-    nonisolated public func navigationBarTitleDisplayMode(_ mode: NavigationBarItem.TitleDisplayMode) -> some View { transformPreference(BarKey.self) { $0.mode = mode } }
-    nonisolated public func toolbarTitleDisplayMode(_ mode: ToolbarTitleDisplayMode) -> some View { transformPreference(BarKey.self) { $0.mode = mode.kind } }
+    nonisolated public func navigationBarTitleDisplayMode(_ mode: NavigationBarItem.TitleDisplayMode) -> some View { transformPreference(BarKey.self) { ($0.mode, $0.hasInlineLargeTitle) = (mode, false) } }
+    nonisolated public func toolbarTitleDisplayMode(_ mode: ToolbarTitleDisplayMode) -> some View { transformPreference(BarKey.self) { ($0.mode, $0.hasInlineLargeTitle) = (mode.kind, mode.isInlineLarge) } }
     nonisolated public func navigationBarHidden(_ hidden: Bool) -> some View { transformPreference(BarKey.self) { $0.isHidden = hidden } }
     nonisolated public func navigationDestination<D: Hashable, C: View>(for data: D.Type, @ViewBuilder destination: @escaping (D) -> C) -> some View {
         PreferenceView<Self, DestinationKey>(content: self) { value, revision in
@@ -360,6 +361,7 @@ public struct NavigationStack<Data, Root: View>: View {
         .animation(.push(onGlass: usesGlass), value: screens.map(\.id))
         .modifyItems { TouchAreaItem($0, id: $1, env: $2) }
         .safeAreaPadding(.top, -tabRow).environment(\.tabRow, 0)
+        .modifyItems { StackTopItem($0, id: $1, env: $2) }
         .modifier(TabFieldReport(edge: fillsTabBar ? tabBarEdge : nil, screen: screens.last?.id ?? 0, store: store))
         .environment(\.navigator, store.navigator)
         .transformEnvironment(\.splitColumn) { $0 = $0?.inside }
@@ -380,7 +382,7 @@ public struct NavigationStack<Data, Root: View>: View {
         return VStack(spacing: 0) {
             NavigationBarHost(bar: bar, title: title, previous: previous.map(store.bar(for:)) ?? leave.map { _ in previousBar ?? bar }, floats: floats, back: leave ?? pop, isBelowBar: moreTab != nil).zIndex(1)
             // Content that is too large sticks out on both sides, and the bars stay.
-            content.frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+            Page(content: content).frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
                 .modifyItems { ContentTopItem($0, id: $1, env: $2, title: title) }
                 .environment(\.titleCollapse, title).environment(\.moreTab, nil)
                 .environment(\.outerSearch, nil)
@@ -392,7 +394,9 @@ public struct NavigationStack<Data, Root: View>: View {
                     title.foldsSearch.set(usesGlass && content.search.map { !$0.placement.isAlwaysShown && !$0.placement.isPrincipal && !floats($0) && (!isWide || sizeClass != .regular || $0.placement.isDrawer) } == true, transaction: .current)
                     title.hasNoBar.set(previous == nil && leave == nil && (!isWide || column == nil && !hasToggle) && $0.hasNothing && content.search == nil, transaction: .current)
                     title.hasSubtitle.set(usesGlass && $0.hasLargeSubtitle, transaction: .current)
-                    title.asksForLarge = $0.isLarge(after: before)
+                    title.asksForLarge = $0.isLarge(after: before) || $0.hasInlineLargeTitle && !usesGlass
+                    title.isInline = $0.hasInlineLargeTitle && !usesGlass && before == nil
+                    title.hasNoListMargin.set($0.hasInlineLargeTitle && usesGlass && before != nil, transaction: .current)
                     title.isLarge.set(title.asksForLarge && $0.asShown.title?.isBlank == false && !hasSmallTitles, transaction: .current)
                 }
                 // Outside of what is observed, since the list has settings for the bar of its own.
@@ -403,7 +407,7 @@ public struct NavigationStack<Data, Root: View>: View {
         }
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)  // also without any content
         .modifyItems { PageBottomItem($0, id: $1, env: $2, edge: title.bottom) }
-        .background(Color.systemBackground.opacity(columnFloats ? 0 : 1 - sheetFloat).animation(.sheetTurnsSolid, value: sheetFloat))
+        .background(Color.systemBackground.opacity(columnFloats ? 0 : 1 - sheetFloat).animation(.sheetTurnsSolid, value: sheetFloat).ignoresSafeArea())  // nothing behind a stack is seen, measured on iOS 27.2
         .interactive { if previous != nil { $0.goBack = swipe.handler(pop) } }
         .transformEnvironment(\.dismiss) { if previous != nil { $0 = dismissal } }
         .transformEnvironment(\.isPresented) { if previous != nil { $0 = true } }  // a stack in a sheet stays presented
@@ -537,7 +541,11 @@ struct SearchRow: View {
     let hasSubtitle = StateLocation(false)
     /// The height of that text, or of the app's own view there. A line of the usual text before it is laid out.
     let subtitleHeight = StateLocation(CGFloat(13 + 1 / 3.0))
-    var height: CGFloat { hasSubtitle.current ? 58 + subtitleHeight.current : Self.titleHeight }
+    /// iOS 18: a large title beside the buttons makes the bar only a little higher.
+    var isInline = false
+    /// iOS 27: lists on later pages that ask for such a title start right below the bar.
+    let hasNoListMargin = StateLocation(false)
+    var height: CGFloat { isInline ? 18 : hasSubtitle.current ? 58 + subtitleHeight.current : Self.titleHeight }
     /// Whether there is more content under a bar at the bottom.
     let bottom = TabBarEdge()
     /// The suggestion that is in the search field. The list of them stays away until the text changes.
@@ -562,6 +570,17 @@ extension EnvironmentValues {
     var titleCollapse: TitleCollapse? { get { self[TitleCollapseKey.self] } set { self[TitleCollapseKey.self] = newValue } }
     @_spi(Host) public var isInSheet: Bool { get { self[SheetKey.self] } set { self[SheetKey.self] = newValue } }
 }
+/// A stack below other views keeps the backgrounds of its screens to itself. One at the top of the window lets them go under the status bar.
+private final class StackTopItem: UnaryItem {
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        var context = context
+        let top = context.origin.y + rect.minY
+        if top > context.safeArea.minY + 0.5, top > context.container.minY {
+            context.container = CGRect(x: context.container.minX, y: top, width: context.container.width, height: max(context.container.maxY - top, 0))
+        }
+        return super.render(in: rect, p, context)
+    }
+}
 private final class ContentTopItem: UnaryItem {
     let title: TitleCollapse
     init(_ base: LayoutItem, id: Int, env: EnvironmentValues, title: TitleCollapse) { self.title = title; super.init(base, id: id, env: env) }
@@ -581,6 +600,7 @@ struct DestinationView: View {
     var body: some View { (destination.get() ?? any?.get())?.make(value) ?? AnyView(Image(systemName: "exclamationmark.triangle.fill")) }
 }
 private struct NavigationBarHost: View {
+    @Environment(\.tabBarEdge) private var tabBarEdge
     @Environment(\.softEdgeEffects) private var softEdges
     @Environment(\.topTabsHeight) private var topTabsHeight
     @Environment(\.hasTabsInSidebar) private var hasTabsInSidebar
@@ -604,13 +624,15 @@ private struct NavigationBarHost: View {
             // On an iPad a page shows sharp beside the row of tabs, and its scroll view fades only behind the status bar.
             let isUnderTabs = usesGlass && topTabsHeight > 0 && !hasTabsInSidebar && content.background == nil
             let isOverContent = content.backgroundVisibility == .visible || content.backgroundVisibility == .automatic && (offset > (isSearching ? 0 : max((title.stops.last ?? 0) - 1, 0)) || usesGlass && !isLarge && title.isCovered.get())
-            NavigationBar(bar: content.asShown, search: title, isSearching: isSearching, isFieldOpen: title.isSearching.get(), isRoot: previous == nil, isLarge: isLarge, collapsed: isLarge ? min(max(offset - fold, 0), title.hasSubtitle.get() && title.subtitleHeight.get() > 0 ? title.height : TitleCollapse.titleHeight) : 0, titleHeight: title.height, fold: fold, floats: floats, backTitle: previous?.get().title.flatMap { $0.isBlank ? nil : $0 }, back: back)
+            NavigationBar(bar: content.asShown, search: title, isSearching: isSearching, isFieldOpen: title.isSearching.get(), isRoot: previous == nil, isLarge: isLarge, collapsed: isLarge ? min(max(offset - fold, 0), title.isInline || title.hasSubtitle.get() && title.subtitleHeight.get() > 0 ? title.height : TitleCollapse.titleHeight) : 0, titleHeight: title.height, fold: fold, floats: floats, backTitle: previous?.get().title.flatMap { $0.isBlank ? nil : $0 }, back: back)
                 .testContainer("navigationBar", identifier: content.title)
                 .background(isOverContent ? content.background ?? (usesGlass ? content.hasPinnedHeaders || isSoft || isUnderTabs ? AnyShapeStyle(Color.clear) : AnyShapeStyle(ScrollEdgeStyle(isGrouped: content.isGrouped)) : AnyShapeStyle(Material.bar)) : AnyShapeStyle(Color.clear))
                 .overlay(alignment: .bottom) { if isOverContent { if usesGlass { if !content.hasPinnedHeaders, !isSoft, !isUnderTabs { Color.primary.opacity(0.1).frame(height: 1 / 3).ignoresSafeArea(edges: .horizontal) } } else { Divider().ignoresSafeArea(edges: .horizontal) } } }
                 // On glass it counts without a background too.
                 .barScheme(isOverContent || usesGlass ? content.scheme : nil)
-                .transformPreference(StatusBarKey.self) { if isOverContent || usesGlass, let scheme = content.scheme { $0.scheme = scheme } }
+                .transformEnvironment(\.self) { if !usesGlass, isOverContent, content.scheme == .dark, $0.tintColor == Color.blue.resolve(in: $0) { $0.tint = AnyShapeStyle(Color.white) } }
+                .transformPreference(StatusBarKey.self) { // Inside of tabs the status bar stays as it is (page `bar-colors` of test-apps/29-used-swiftui).
+                    if isOverContent || usesGlass, tabBarEdge == nil, let scheme = content.scheme { $0.scheme = scheme } }
                 // On iPhones with a Dynamic Island the bar starts a little above the safe area.
                 .padding(.top, isInSheet || usesGlass || hasSmallTitles || isWide || isBelowBar ? 0 : -5 - 1 / 3)
                 // With the field at the bottom, a search takes the whole bar away.
@@ -656,8 +678,8 @@ final class PreferenceStopNode<Content: View, K: PreferenceKey>: Node {
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        stops = (view as! PreferenceStop<Content, K>).stops
-        child = reconcile(child, apart { (view as! PreferenceStop<Content, K>).content as any View }, env)
+        stops = look(view, as: PreferenceStop<Content, K>.self) { $0.pointee.stops }
+        child = reconcile(child, apart { look(view, as: PreferenceStop<Content, K>.self) { $0.pointee.content as any View } }, env)
     }
     override func preference<Other: PreferenceKey>(_ key: Other.Type) -> Other.Value? { stops && key == K.self ? nil : super.preference(key) }
     override func preferenceRevisions<Other: PreferenceKey>(_ key: Other.Type) -> [Int] { stops && key == K.self ? [] : super.preferenceRevisions(key) }
@@ -676,7 +698,7 @@ final class PreferenceReporterNode<Content: View, K: PreferenceKey>: Node {
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        child = reconcile(child, apart { (view as! PreferenceReporter<Content, K>).content as any View }, env)
+        child = reconcile(child, apart { look(view, as: PreferenceReporter<Content, K>.self) { $0.pointee.content as any View } }, env)
         host.observePreferences(self, isEarly: true) { [unowned self] in
             let version = host.preferenceVersion(K.self)
             if let version, version == checkedVersion { return }
@@ -693,7 +715,7 @@ final class PreferenceReporterNode<Content: View, K: PreferenceKey>: Node {
             let revisions = child?.preferenceRevisions(K.self) ?? []
             guard revisions != reported else { return }
             reported = revisions
-            (self.view as! PreferenceReporter<Content, K>).action(child?.preference(K.self) ?? K.defaultValue)
+            look(self.view, as: PreferenceReporter<Content, K>.self) { $0.pointee.action }(child?.preference(K.self) ?? K.defaultValue)
         }
     }
     override func willUnmount() { host.stopObservingPreferences(self) }
@@ -826,10 +848,10 @@ struct NavigationBar: View {
             let buttons = ForEach(Array(bar.items.filter(\.placement.isSecondary).enumerated()), id: \.offset) { $0.element.content.environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly)) }
             if usesGlass { ChildrenReader(buttons.environment(\.fontWeight, .medium)) { if !$0.isEmpty { SharedBarGlass(children: Array($0)) } } } else { HStack(spacing: 29) { buttons }.imageScale(.large) } }
         } else if let own = items(.title).first, usesGlass || !isLarge || collapsed >= titleHeight - 1 { withMenu(own.element.content, label: nil)
-        } else if !isUnderTabs || !isRoot || isEditor, let title = bar.title, !isLarge || collapsed >= titleHeight - 1 {
+        } else if !isUnderTabs || !isRoot || isEditor, let title = bar.title, !isLarge || isInlineLarge || collapsed >= titleHeight - 1 {
             let small = items(.subtitle).first?.element.content, hasSubtitle = usesGlass && (bar.subtitle != nil || small != nil)
-            let text = VStack(spacing: 0) {
-                title.titleLook(look.title, hasSubtitle ? .system(size: 15, weight: .semibold) : .headline).lineLimit(1).accessibilityAddTraits(.isHeader)
+            let text = VStack(alignment: hasInlineLarge ? .leading : .center, spacing: 0) {
+                title.titleLook(hasInlineLarge ? look.largeTitle : look.title, hasInlineLarge ? .largeTitle.bold() : hasSubtitle ? .system(size: 15, weight: .semibold) : .headline).lineLimit(1).accessibilityAddTraits(.isHeader)
                 if let small, usesGlass { small.imageScale(.large) } else if hasSubtitle { bar.subtitle.font(.caption).foregroundStyle(Color.secondary).lineLimit(1) }
             }
             withMenu(text, label: title)
@@ -851,9 +873,13 @@ struct NavigationBar: View {
             .buttonStyle(TitleMenuStyle()).environment(\.isInBar, !usesGlass).accessibilityLabel((label ?? bar.title ?? Text(verbatim: "")) + Text(verbatim: ", Actions Menu"))
         } else { text }
     }
+    /// Measured with page `inline-large` of test app 14: as soon as the page scrolls, and on later pages, the title is small and in the
+    /// middle. iOS 18 then has the usual large title on later pages.
+    private var hasInlineLarge: Bool { bar.hasInlineLargeTitle && isRoot && search.offset.get() < 8 }
+    private var isInlineLarge: Bool { bar.hasInlineLargeTitle && isRoot && !usesGlass }
     /// At the start instead of in the middle, if the app asks for that. A search field in place of the title takes the room there is.
     private var placedTitle: some View { ZStack { titleView }.layoutValue(key: TitleAtStart.self, value: titleIsAtStart) }
-    private var titleIsAtStart: Bool { bar.titleAlignment == .leading && bar.mode != .large }
+    private var titleIsAtStart: Bool { bar.titleAlignment == .leading && bar.mode != .large || hasInlineLarge }
     /// The buttons between two spacers share one piece of glass. A button with a glass style of its own does not take part.
     private func glassGroups(_ side: ToolbarItemPlacement.Side) -> some View {
         let groups = ordered(side).filter { !$0.placement.isEmphasized }.split(whereSeparator: \.isSpacer).map { Array($0.enumerated()) }
@@ -902,7 +928,7 @@ struct NavigationBar: View {
                     inlineSearch.padding(.trailing, 1)
                 }
                 .modifier(BarButtonLook())
-                ZStack { if !hasTitleRow { titleView } }.barElement(.title).layoutValue(key: TitleAtStart.self, value: titleIsAtStart)
+                ZStack { if !hasTitleRow { titleView.offset(y: hasInlineLarge ? 12 : 0) } }.barElement(.title).layoutValue(key: TitleAtStart.self, value: titleIsAtStart)
             }
             } }
             // Titles and buttons stop growing here, measured on iOS 18.0 and 27.2.
@@ -919,7 +945,7 @@ struct NavigationBar: View {
                     .frame(height: usesGlass ? 44 : 27).padding(.bottom, usesGlass ? 10 : 13.5)
                     .transition(.besideSearch(onGlass: usesGlass))
             }
-            if isLarge, collapsed < titleHeight - 1, let title = bar.title {
+            if isLarge, isInlineLarge { Color.clear.frame(height: max(titleHeight - collapsed, 0)) } else if isLarge, collapsed < titleHeight - 1, let title = bar.title {
                 // Measured on iOS 27.2. The subtitle reaches into the title's line.
                 let hasSubtitle = usesGlass && bar.hasLargeSubtitle, own = items(.largeSubtitle).first
                 VStack(alignment: .leading, spacing: -2 - 1 / 3) {
@@ -978,7 +1004,7 @@ struct SharedBarGlass: View {
         if size > 44, children.allSatisfy({ !$0.traits.isButton }) { return 5 }
         if children.contains(where: { $0.traits.textLeading != nil && $0.traits.isButton }) { return 16 }
         if children.contains(where: { $0.traits.textLeading != nil }) { return 5 }
-        return isOnPad ? 7 : 10
+        return isOnPad ? 7 : 6  // measured on iOS 27.2 with wide symbols (page wide-symbols of test app 14)
     }
     var body: some View {
         HStack(spacing: 30) { ForEach(children, id: \.id) { $0.frame(minWidth: isOnPad && size <= 44 && $0.traits.textLeading == nil ? 22 : nil) } }
@@ -1107,6 +1133,10 @@ struct BarLayout: Layout {
                 let smaller = ProposedViewSize(width: max(room, 0), height: bounds.height), width = subviews[0].sizeThatFits(smaller).width
                 if width <= room || room == aside { (offer, leading) = (smaller, width); break }
             }
+        } else if leading > end - bounds.minX {
+            // No title between them, but many buttons at the end.
+            offer = ProposedViewSize(width: max(end - bounds.minX, 0), height: bounds.height)
+            leading = subviews[0].sizeThatFits(offer).width
         }
         let start = leading > 0 ? bounds.minX + leading + gap : bounds.minX
         subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading, proposal: offer)
@@ -1182,12 +1212,14 @@ public struct NavigationLink<Label: View, Destination: View>: View {
         } else { button }
     }
     private func current(_ target: NavigationEntry.Target) -> NavigationEntry.Target { if case .view(let view) = target { latest.open(view) } else { target } }
+    private func open() { if let isActive { isActive.wrappedValue = true } else if case .value(let value)? = target, pickInList?(value) == true {} else if let target { tapped = navigator?.push(current(target), nil) } }
+    private var isDisabled: Bool { target == nil || navigator == nil && pickInList == nil }
     @ViewBuilder private var button: some View {
         // In another button, as in a style that borrows the look of a row with an arrow, only that button takes the tap.
         if isInButton { row } else {
-            let button = Button { if let isActive { isActive.wrappedValue = true } else if case .value(let value)? = target, pickInList?(value) == true {} else if let target { tapped = navigator?.push(current(target), nil) } } label: { row.transformEnvironment(\.self) { if isShown || isChosen, !(usesGlass && isFirstOfThree) { $0 = $0.chosenInSidebar } } }
-                .disabled(target == nil || navigator == nil && pickInList == nil)
-            if isInList { button.buttonStyle(.plain).trait { $0.list.showsBadge = true; $0.list.isOpen = isShown; if case .value(let value)? = target { $0.list.link = value } } } else { button }
+            let button = Button(action: open) { row.transformEnvironment(\.self) { if isShown || isChosen, !(usesGlass && isFirstOfThree) { $0 = $0.chosenInSidebar } } }
+                .disabled(isDisabled)
+            if isInList { button.buttonStyle(.plainRow).trait { $0.list.showsBadge = true; $0.list.isOpen = isShown; if case .value(let value)? = target { $0.list.link = value } } } else { button }
         }
     }
     /// Whether it is, or is in, the chosen row of a sidebar. A button's style would take the colors of that away.
@@ -1216,6 +1248,14 @@ extension NavigationLink where Label == Text {
     public init(_ title: LocalizedStringKey, destination: Destination) { self.init(destination: destination) { Text(title) } }
     @_disfavoredOverload public init<S: StringProtocol>(_ title: S, destination: Destination) { self.init(destination: destination) { Text(title) } }
     @_disfavoredOverload public init<S: StringProtocol>(_ title: S, @ViewBuilder destination: () -> Destination) { self.init(destination: destination) { Text(title) } }
+    public init(_ title: LocalizedStringKey, destination: Destination, isActive: Binding<Bool>) { self.init(destination: destination, isActive: isActive) { Text(title) } }
+    public init(_ title: LocalizedStringKey, isActive: Binding<Bool>, @ViewBuilder destination: () -> Destination) { self.init(destination: destination(), isActive: isActive) { Text(title) } }
+    public init<V: Hashable>(_ title: LocalizedStringKey, destination: Destination, tag: V, selection: Binding<V?>) { self.init(destination: destination, tag: tag, selection: selection) { Text(title) } }
+    public init<V: Hashable>(_ title: LocalizedStringKey, tag: V, selection: Binding<V?>, @ViewBuilder destination: () -> Destination) { self.init(destination: destination(), tag: tag, selection: selection) { Text(title) } }
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, destination: Destination, isActive: Binding<Bool>) { self.init(destination: destination, isActive: isActive) { Text(title) } }
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, isActive: Binding<Bool>, @ViewBuilder destination: () -> Destination) { self.init(destination: destination(), isActive: isActive) { Text(title) } }
+    @_disfavoredOverload public init<S: StringProtocol, V: Hashable>(_ title: S, destination: Destination, tag: V, selection: Binding<V?>) { self.init(destination: destination, tag: tag, selection: selection) { Text(title) } }
+    @_disfavoredOverload public init<S: StringProtocol, V: Hashable>(_ title: S, tag: V, selection: Binding<V?>, @ViewBuilder destination: () -> Destination) { self.init(destination: destination(), tag: tag, selection: selection) { Text(title) } }
 }
 extension NavigationLink where Destination == Never {
     public init<P: Hashable>(value: P?, @ViewBuilder label: () -> Label) { (self.label, target) = (label(), value.map { .value(AnyHashable($0)) }) }
@@ -1243,6 +1283,18 @@ struct Presentation: Identifiable {
     var goesToWindow: Bool { kind != .floating && (kind != .dialog || anchor == nil) }
     var motion: Animation { kind == .alert || kind == .dialog ? .question : .present }
 }
+/// Sheets, covers and alerts that a part of a page opens, for a host as large as the window.
+@_spi(Host) public struct OutsidePresentations {
+    let list: [Presentation]
+    public var isEmpty: Bool { list.isEmpty }
+    @MainActor public func dismiss() { list.forEach { $0.dismiss() } }
+    /// Nothing but what is presented, over whatever is behind the host
+    @MainActor public static func view(of shown: OutsidePresentations?) -> AnyView {
+        AnyView(Color.clear.ignoresSafeArea().allowsHitTesting(false).preference(key: PresentationKey.self, value: shown?.list ?? []))
+    }
+}
+private struct OverOtherPageKey: EnvironmentKey { static var defaultValue: Bool { false } }
+extension EnvironmentValues { @_spi(Host) public var isOverOtherPage: Bool { get { self[OverOtherPageKey.self] } set { self[OverOtherPageKey.self] = newValue } } }
 struct PresentationKey: PreferenceKey {
     static var defaultValue: [Presentation] { [] }
     static func reduce(value: inout [Presentation], nextValue: () -> [Presentation]) { value += nextValue() }
@@ -1252,6 +1304,8 @@ struct PresentationRoot<Content: View>: View {
     let content: Content
     /// The window shows the one keyboard, above everything presented. In a menu it would also widen the panel.
     var isWindow = false
+    /// Set while this is only a part of a page, such as a table's header. What opens then goes over the whole window, in a host of its own.
+    var isPart: StateLocation<Bool>?
     /// Changes only when something opens or closes. What is in it then comes from `latest`, so that the page below isn't updated along:
     /// its glass tab bar would make its buttons anew, and with them what they present.
     @State private var presented: [Presentation] = []
@@ -1273,14 +1327,17 @@ struct PresentationRoot<Content: View>: View {
     @Environment(\.isWideWindow) private var isWide
     /// What a sheet below its full height, or any sheet on iOS 27, presents goes over the whole window, so the root around the sheet shows it.
     @Environment(\.isInPartialSheet) private var isInPartialSheet
+    /// Which of these are for whoever shows the page around this
+    private func handsOn(_ item: Presentation) -> Bool { item.goesToWindow && (isInPartialSheet || isPart?.get() == true && !(isWide && item.anchor != nil)) }
     var body: some View {
+        let _ = isPart?.get()
         let holdsPreview = presented.contains { $0.anchor?.style == .preview }, isPlain = usesGlass || isWide
         let isSharing = isWindow && editing?.shared.get() != nil, blocker = presented.lastIndex { !open.contains($0.id) }
         // On iOS 27 a full sheet over another one leaves the top of that visible.
         let full = usesGlass && !isWide ? presented.filter { $0.kind == .sheet && !partial.contains($0.id) }.map(\.id) : []
         ZStack {
             // A cover takes the whole window, so what is under it stays alive without drawing.
-            Single(content: content).modifyItems { [container] in AnchorItem($0, id: $0.id, env: $2) { container.report($0.size, $1) } }.environment(\.containerSize, container).avoidsKeyboard()
+            Single(content: Page(content: content)).modifyItems { [container] in AnchorItem($0, id: $0.id, env: $2) { container.report($1.frame.size, $2) } }.environment(\.containerSize, container).avoidsKeyboard()
                 .environment(\.isTintDimmed, !usesGlass && (isSharing || presented.contains { $0.kind != .floating }))
                 .environment(\.areControlsDimmed, isSharing || presented.contains { $0.kind != .floating || $0.anchor?.style == .popover })
                 .effect { [isBehindMenu = presented.contains { $0.kind == .floating }, isBlocked = (blocker != nil || isSharing) && !AccessibilityElement.isTested] in
@@ -1304,6 +1361,7 @@ struct PresentationRoot<Content: View>: View {
             if holdsPreview { (isPlain ? Color.black.opacity(preferredScheme ?? scheme == .dark ? 0.48 : 0.2) : Color(red: 24 / 255, green: 19 / 255, blue: 42 / 255).opacity(0.212)).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true).transition(.opacity) }
             // A sheet or cover brings its own buttons for the keyboard.
             ForEach(presented) { item in PresentationView(opened: item, latest: latest, depths: depths, isBehind: full.contains(item.id) && full.last != item.id, isOver: full.contains(item.id) && full.first != item.id, setFull: { isFull in if isFull == partial.contains(item.id) { withAnimation(.present) { if isFull { partial.remove(item.id) } else { partial.insert(item.id) } } } })
+                .modifier(OwnColorScheme(isCover: item.kind == .cover))
                 // Only half-height sheets hand on what they present. The preview of a held row has that row's menu in it, which would open itself again.
                 .stopsPreference(PresentationKey.self, item.kind != .sheet && item.kind != .popover)
                 // The status bar goes by what is behind a sheet.
@@ -1317,23 +1375,37 @@ struct PresentationRoot<Content: View>: View {
             if isWindow, let editing { ShareHost(shared: editing.shared) }
             if isWindow { KeyboardHost() }
         }
-        .observePreference(PresentationKey.self) { [isInPartialSheet] all in
-            let new = isInPartialSheet ? all.filter { !$0.goesToWindow } : all
+        .observePreference(PresentationKey.self) { all in
+            let new = all.filter { !handsOn($0) }
             let old = Set(presented.map(\.id)), ids = Set(new.map(\.id))
             if let opened = new.first(where: { !old.contains($0.id) }) { motion = opened.kind == .floating ? (usesGlass ? .glassMenuOpen : .menuOpen) : opened.motion }
             else if let closed = presented.first(where: { !ids.contains($0.id) }) { motion = closed.kind == .floating ? (usesGlass ? .glassMenuClose : .menuClose) : closed.motion }
             latest.set(new, transaction: .current)
             if !presented.elementsEqual(new, by: { $0.id == $1.id && $0.kind == $1.kind && $0.anchor === $1.anchor }) { presented = new }
         }
-        .transformPreference(PresentationKey.self) { [isInPartialSheet] in $0 = isInPartialSheet ? $0.filter(\.goesToWindow) : [] }
+        .transformPreference(PresentationKey.self) { $0 = $0.filter(handsOn) }
         .animation(motion, value: presented.map(\.id))
         .observePreference(KeyboardBarKey.self) { editing?.bar.set($0, transaction: .current) }
         .environment(\.editMode, $editMode)
         .observePreference(PreferredColorSchemeKey.self) { preferredScheme = $0 }
-        .modifyItems { [fills = preferredScheme != nil] in WindowColorItem($0, id: $1, env: $2, fills: fills) }
+        .modifyItems { [fills = isWindow && preferredScheme != nil] in WindowColorItem($0, id: $1, env: $2, fills: fills) }
         .environment(\.colorScheme, preferredScheme ?? scheme)
     }
 }
+/// `preferredColorScheme` counts for the sheet, popover or cover that it is in, and for nothing around it.
+private struct OwnColorScheme: ViewModifier {
+    let isCover: Bool
+    @State private var preferred: ColorScheme?
+    @Environment(\.colorScheme) private var scheme
+    func body(content: Content) -> some View {
+        content.environment(\.colorScheme, preferred ?? scheme).environment(\.presenterScheme, scheme)
+            .transformPreference(StatusBarKey.self) { [preferred] in if isCover, $0.scheme == nil { $0.scheme = preferred } }
+            .observePreference(PreferredColorSchemeKey.self) { preferred = $0 }
+            .stopsPreference(PreferredColorSchemeKey.self, true)
+    }
+}
+private struct PresenterSchemeKey: EnvironmentKey { static var defaultValue: ColorScheme? { nil } }
+extension EnvironmentValues { var presenterScheme: ColorScheme? { get { self[PresenterSchemeKey.self] } set { self[PresenterSchemeKey.self] = newValue } } }
 struct PresentationView: View {
     let opened: Presentation
     var latest: StateLocation<[Presentation]>?
@@ -1345,7 +1417,7 @@ struct PresentationView: View {
     var body: some View {
         let item = latest?.get().first { $0.id == opened.id } ?? opened
         switch item.kind {
-        case .cover: item.content.frame(maxWidth: .infinity, maxHeight: .infinity).avoidsKeyboard().background(Color.systemBackground).transition(.parts(insertion: [.window(.bottom, 1)], removal: [.window(.bottom, 1)])).zoomsFromSource()
+        case .cover: Page(content: item.content).frame(maxWidth: .infinity, maxHeight: .infinity).avoidsKeyboard().background(Color.systemBackground).transition(.parts(insertion: [.window(.bottom, 1)], removal: [.window(.bottom, 1)])).zoomsFromSource()
         case .sheet where isWide:
             CardSheet(item: item, setFull: setFull)
         case .sheet:
@@ -1356,7 +1428,7 @@ struct PresentationView: View {
             // The choices appear next to what they are about. A tap elsewhere cancels.
             if let anchor = item.anchor {
                 ZStack {
-                    Color.clear.ignoresSafeArea().contentShape(Rectangle()).onTapGesture { item.dismiss(); anchor.cancel?() }.accessibilityElement().accessibilityLabel("dismiss popup")
+                    Color.clear.contentShape(Rectangle()).ignoresSafeArea().onTapGesture { item.dismiss(); anchor.cancel?() }.accessibilityElement().accessibilityLabel("dismiss popup")
                     item.content.modifyItems { BubbleItem($0, id: $1, env: $2, anchor: anchor, isMenu: true) }.avoidsKeyboard()
                 }
             }
@@ -1370,7 +1442,7 @@ struct PresentationView: View {
             }
         case .floating:
             ZStack {
-                Color.clear.ignoresSafeArea().contentShape(Rectangle()).onTapGesture(perform: item.dismiss).accessibilityHidden(true)
+                Color.clear.contentShape(Rectangle()).ignoresSafeArea().onTapGesture(perform: item.dismiss).accessibilityHidden(true)
                 if let anchor = item.anchor { item.content.modifyItems { FloatingItem($0, id: $1, env: $2, anchor: anchor) }.avoidsKeyboard() }
             }
         }
@@ -1389,11 +1461,17 @@ private final class WindowColorItem: UnaryItem {
 }
 /// Shrinks the screen behind a sheet into a card on black.
 private final class SheetBackdropItem: UnaryItem {
-    let isCard: Bool, isDark: Bool, isRoot: Bool, back: Paint, depth: @MainActor () -> CGFloat?
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, isCard: Bool, depth: @escaping @MainActor () -> CGFloat?) { self.depth = depth; isDark = env.colorScheme == .dark; back = AnyShapeStyle(Color.systemBackground).paint(in: env); isRoot = !env.isInSheet && !env.isFloating; self.isCard = isCard && isRoot; super.init(base, id: id, env: env) }
+    let isCard: Bool, isDark: Bool, isRoot: Bool, back: Paint, isOver: Bool, depth: @MainActor () -> CGFloat?
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, isCard: Bool, depth: @escaping @MainActor () -> CGFloat?) { self.depth = depth; isDark = env.colorScheme == .dark; back = AnyShapeStyle(Color.systemBackground).paint(in: env); isRoot = !env.isInSheet && !env.isFloating; self.isCard = isCard && isRoot; isOver = env.isOverOtherPage; super.init(base, id: id, env: env) }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         guard isRoot else { return super.render(in: rect, p, context) }
         let window = context.container.offsetBy(dx: -context.origin.x, dy: -context.origin.y)
+        if isOver {  // The page behind belongs to UIKit and keeps its size. It only gets darker.
+            var dim = RenderNode(id: -id - (1 << 40), frame: window)
+            dim.content = .shape(Path(dim.bounds), .color(.init(red: 0, green: 0, blue: 0, opacity: isDark ? 0.48 : 0.2)), ShapeDrawing())
+            dim.opacity = isCard ? self.depth() ?? 1 : 0
+            return [dim] + super.render(in: rect, p, context)
+        }
         // The way down is even, and the sides come in a little sooner, by up to 16 points.
         let depth = self.depth() ?? (isCard ? 1 : 0), scale = 1 - 32 * depth * (1 + 0.38 * (1 - depth)) / max(window.width, 33)
         var black = RenderNode(id: -id, frame: window)
@@ -1485,6 +1563,7 @@ struct PresentationSource<Content: View, Presented: View>: View {
                     $0.isTintDimmed = false
                     $0.areControlsDimmed = false
                     $0.isInList = false
+                    $0.surface = nil
                 }
             list.append(Presentation(id: id, kind: kind, anchor: anchor, content: AnyView(view), dismiss: dismiss))
         }
@@ -1561,7 +1640,7 @@ struct AlertBody<Message: View, Actions: View>: View {
     private var hasHeader: Bool { title != nil || !(message is EmptyView) }
     private var glass: some View {
         VStack(alignment: .leading, spacing: isDialog ? 20 : 21) {
-            VStack(alignment: .leading, spacing: 8) { title?.font(.system(size: 17, weight: .semibold)); message.font(.system(size: 15)).lineSpacing(1.6).foregroundStyle(Color.adaptive(0x3C3C43, 0xFFFFFF, 0.6, 0.36)) }.environment(\.avoidsOrphans, true).padding(EdgeInsets(top: 22, leading: 30, bottom: 0, trailing: 30))
+            if !isDialog || hasHeader { VStack(alignment: .leading, spacing: 8) { title?.font(.system(size: 17, weight: .semibold)); message.font(.system(size: 15)).lineSpacing(1.6).foregroundStyle(Color.adaptive(0x3C3C43, 0xFFFFFF, 0.6, 0.36)) }.environment(\.avoidsOrphans, true).padding(EdgeInsets(top: 22, leading: 30, bottom: 0, trailing: 30)) }
             ChildrenReader(actions.environment(\.isInAlert, true).environment(\.prominentTint, tintColor).fontWeight(.medium).tint(Color.primary)) { children in
                 let fields = children.filter(\.traits.isTextInput), children = children.filter { !$0.traits.isTextInput }
                 let cancel = children.filter { $0.traits.buttonRole == .cancel }, others = children.filter { $0.traits.buttonRole != .cancel }
@@ -1577,7 +1656,7 @@ struct AlertBody<Message: View, Actions: View>: View {
                         VStack(spacing: 8) { ForEach(others + cancel) { choice(AnyView($0.modifyItems { AlertActionItem($0, id: $1, env: $2, dismiss: dismiss) }), $0.traits.buttonRole) } }
                     }
                 }
-                .padding(EdgeInsets(top: 0, leading: 16, bottom: 16, trailing: 16))
+                .padding(EdgeInsets(top: isDialog && !hasHeader ? 16 : 0, leading: 16, bottom: 16, trailing: 16))
             }
         }
         .frame(width: isDialog ? (isWide ? 288 : 240) : 320)
@@ -1764,7 +1843,7 @@ struct TabItemKey: PreferenceKey {
     /// Without a title its tabs stand in the row at the top by themselves.
     struct Section { let id: Int, title: AnyView?; var startsClosed = false, actions: AnyView? }
     /// The last three are for wide windows. A phone shows all its tabs in one bar.
-    struct Item { let label: AnyView; var badge: Text?, isSearch = false, section: Section?, isPinned = false, isInBar = true, isInSidebar = true
+    struct Item { let label: AnyView; var badge: Text?, isSearch = false, /** Has a round button of its own beside the bar. */ isProminent = false, section: Section?, isPinned = false, isInBar = true, isInSidebar = true
         /// Asked for by the app. iOS 27.2 shows the tab in the bar of a wide window all the same.
         var isHiddenInBar = false, isMore = false
         /// Set by modifiers on the tab, see TabContent.swift. The changes are for its button in a bar, or in the sidebar.
@@ -1776,7 +1855,7 @@ struct TabItemKey: PreferenceKey {
 extension View {
     nonisolated public func tabItem<V: View>(@ViewBuilder _ label: () -> V) -> some View {
         let label = label(), content = (label as? any StackedContent)?.stacked ?? AnyView(label)
-        return Single(content: self).tabVisibility().preference(key: TabItemKey.self, value: [.init(label: content)])
+        return Single(content: Page(content: self)).tabVisibility().preference(key: TabItemKey.self, value: [.init(label: content)])
     }
 }
 /// Which of more than five tabs have a place in the bar. On iOS 27.2 pinned tabs and search do, and the first of the
@@ -1934,8 +2013,10 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
                     if let overflow, showsMore { MoreTabs(labels: labels, shown: overflow.more, select: select) }
                 }
                 .avoidsKeyboard()
+                // What lies behind the tabs is not seen, as each page is a screen of its own.
+                .background(Color.systemBackground)
                 if !isWide { pages.modifyItems { [edge] in ContentBottomItem($0, id: $1, env: $2, edge: edge) } }
-                if isWide { TopTabs(labels: labels, current: current, isHidden: isBarHidden, showsSidebar: showsSidebar, covers: isSideways != true, setSidebar: setSidebar, select: select, pages: pages).environment(\.roomBesideTabs, roomBesideTabs).environment(\.tabsAreAway, tabsAreAway) } else if isBarHidden {} else { let (labels, current, select) = inBar(current, select); if usesGlass { GlassTabBar(labels: labels, current: current, edge: edge, select: select).testContainer("tabBar", label: Text(verbatim: "Tab Bar")).barScheme(look.scheme).zIndex(1) } else { HStack(spacing: 0) {
+                if isWide { TopTabs(labels: labels, current: current, isHidden: isBarHidden, showsSidebar: showsSidebar, covers: isSideways != true, setSidebar: setSidebar, select: select, pages: pages).environment(\.roomBesideTabs, roomBesideTabs).environment(\.tabsAreAway, tabsAreAway) } else if isBarHidden {} else { let (labels, current, select) = inBar(current, select); if usesGlass { GlassTabBar(labels: labels, current: current, edge: edge, select: select, hasScheme: look.scheme != nil).testContainer("tabBar", label: Text(verbatim: "Tab Bar")).barScheme(look.scheme).zIndex(1) } else { HStack(spacing: 0) {
                     ForEach(Array(labels.enumerated()), id: \.offset) { offset, item in
                         Button { select(offset) } label: {
                             TabLabel(content: item.label).foregroundStyle(offset == current ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.gray))
@@ -2034,6 +2115,9 @@ struct TabLabel: View {
                         if let title = children.first(where: { !$0.traits.isImage }) { title.padding(.top, usesGlass ? 39 + 1 / 3 : 36) }
                     }
                 }
+            } else if !iconOnly, !isLow, children.count == 1, let title = children.first, title.traits.textLeading != nil {
+                // A title keeps its place below the picture that isn't there.
+                title.padding(.top, usesGlass ? 39 + 1 / 3 : 36)
             } else { ZStack(alignment: iconOnly ? .center : .top) { ForEach(children) { $0 } } }
         }
         .environment(\.isTabLabel, true).font(iconOnly ? .system(size: 18, weight: .medium) : isLow ? .system(size: 13) : .system(size: 10, weight: .medium))

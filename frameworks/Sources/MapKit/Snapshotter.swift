@@ -3,8 +3,8 @@ import CoreLocation
 import UIKit
 
 /// Pictures of a map without a view.
-/*@objc(MKMapSnapshotter)*/ open class MKMapSnapshotter: NSObject, @unchecked Sendable {
-  open class Options: NSObject, @unchecked Sendable {
+/*@objc(MKMapSnapshotter)*/ /*@objcMembers*/ open class MKMapSnapshotter: NSObject, @unchecked Sendable {
+  /*@objc(MKMapSnapshotOptions)*/ /*@objcMembers*/ open class Options: NSObject, @unchecked Sendable {
     open var camera = MKMapCamera(), mapRect = MKMapRect.null
     open var region: MKCoordinateRegion { get { .init(mapRect) } set { mapRect = Projection.rect(around: newValue) } }
     open var mapType = MKMapType.standard, preferredConfiguration: MKMapConfiguration = MKStandardMapConfiguration()
@@ -12,11 +12,11 @@ import UIKit
     open var showsBuildings = true, showsPointsOfInterest = true, pointOfInterestFilter: MKPointOfInterestFilter?
     public override init() {}
   }
-  open class Snapshot: NSObject, @unchecked Sendable {
+  /*@objc(MKMapSnapshot)*/ /*@objcMembers*/ open class Snapshot: NSObject, @unchecked Sendable {
     public let image: UIImage, traitCollection: UITraitCollection
     private let projection: Projection
     init(_ image: UIImage, _ projection: Projection, _ traits: UITraitCollection) { self.image = image; self.projection = projection; traitCollection = traits }
-    open func point(for coordinate: CLLocationCoordinate2D) -> CGPoint { projection.point(coordinate) }
+    /*@objc(pointForCoordinate:)*/ open func point(for coordinate: CLLocationCoordinate2D) -> CGPoint { projection.point(coordinate) }
   }
   public typealias CompletionHandler = (Snapshot?, (any Error)?) -> Void
   open var isLoading: Bool { lock.withLock { loading } }
@@ -29,7 +29,7 @@ import UIKit
   public override init() { options = Options() }
   public init(options: Options) { self.options = options }
   open func start(completionHandler: @escaping CompletionHandler) { start(with: .main, completionHandler: completionHandler) }
-  open func start(with queue: DispatchQueue, completionHandler: @escaping CompletionHandler) {
+  /*@objc(startWithQueue:completionHandler:)*/ open func start(with queue: DispatchQueue, completionHandler: @escaping CompletionHandler) {
     nonisolated(unsafe) let done = completionHandler
     // From any thread. Drawing begins on the main one.
     let mine: Int? = lock.withLock { if loading { return nil }; loading = true; run += 1; return run }
@@ -72,7 +72,7 @@ import UIKit
     // A slow server must not keep an app waiting for ever.
     DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self, weak feed] in MainActor.assumeIsolated { if let self, let feed, self.feed === feed { self.finishAnyway?() } } }
   }
-  open func start() async throws -> Snapshot {
+  /*@nonobjc*/ open func start() async throws -> Snapshot {
     try await withCheckedThrowingContinuation { next in start { snapshot, error in if let snapshot { next.resume(returning: snapshot) } else { next.resume(throwing: error ?? MKError(.unknown)) } } }
   }
   open func cancel() {

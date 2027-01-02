@@ -3,6 +3,7 @@
 #include <Security/SecBase.h>
 #include <Security/SecRandom.h>
 #include <Security/SecureTransport.h>
+#include <Security/SecPolicy.h>
 CF_EXPORT const CFStringRef kSecClass, kSecClassKey, kSecClassGenericPassword, kSecClassInternetPassword, kSecClassCertificate, kSecClassIdentity;
 CF_EXPORT const CFStringRef kSecUseDataProtectionKeychain, kSecAttrAccount, kSecAttrSynchronizable, kSecAttrService, kSecAttrServer, kSecAttrAccessGroup, kSecAttrLabel, kSecAttrApplicationTag, kSecAttrAccessible,
     kSecAttrKeyType, kSecAttrKeyTypeRSA, kSecAttrKeyClass, kSecAttrKeyClassPublic, kSecAttrKeyClassPrivate, kSecAttrKeySizeInBits, kSecAttrGeneric, kSecAttrDescription, kSecAttrComment, kSecAttrCreator, kSecAttrType, kSecAttrIsInvisible,
@@ -22,6 +23,20 @@ CF_EXPORT OSStatus SecItemDelete(CFDictionaryRef query);
 #pragma clang arc_cf_code_audited end
 /// The system's library checks a server before an app is asked, and there is no trust object then. Without one the answer is no.
 CF_EXPORT bool SecTrustEvaluateWithError(SecTrustRef trust, CFErrorRef CF_RETURNS_RETAINED *error);
+typedef CF_ENUM(uint32_t, SecTrustResultType) {
+  kSecTrustResultInvalid = 0, kSecTrustResultProceed = 1, kSecTrustResultDeny = 3, kSecTrustResultUnspecified = 4,
+  kSecTrustResultRecoverableTrustFailure = 5, kSecTrustResultFatalTrustFailure = 6, kSecTrustResultOtherError = 7,
+};
+CF_EXPORT OSStatus SecTrustEvaluate(SecTrustRef trust, SecTrustResultType *result);
+// Certificates can be read from a file or a server, but there is no trust object yet, so nothing is ever trusted here. URL loading checks servers by itself.
+CF_EXPORT OSStatus SecTrustSetAnchorCertificates(SecTrustRef trust, CFArrayRef certificates);
+CF_EXPORT OSStatus SecTrustSetAnchorCertificatesOnly(SecTrustRef trust, Boolean only);
+CF_EXPORT CFIndex SecTrustGetCertificateCount(SecTrustRef trust);
+CF_EXPORT SecCertificateRef SecTrustGetCertificateAtIndex(SecTrustRef trust, CFIndex i);
+CF_EXPORT SecCertificateRef SecCertificateCreateWithData(CFAllocatorRef a, CFDataRef data) CF_RETURNS_RETAINED;
+CF_EXPORT CFDataRef SecCertificateCopyData(SecCertificateRef certificate) CF_RETURNS_RETAINED;
+/// A sentence for a code of this framework, for logs.
+CF_EXPORT CFStringRef SecCopyErrorMessageString(OSStatus status, void *reserved) CF_RETURNS_RETAINED;
 typedef CF_ENUM(uint32_t, SecPadding) { kSecPaddingNone = 0, kSecPaddingPKCS1 = 1, kSecPaddingOAEP = 2 };
 CF_EXPORT size_t SecKeyGetBlockSize(SecKeyRef key);
 CF_EXPORT OSStatus SecKeyEncrypt(SecKeyRef key, SecPadding padding, const uint8_t *in, size_t inLength, uint8_t *out, size_t *outLength);

@@ -5,6 +5,8 @@ extension UIView {
     @IBInspectable var shade: CGSize { get { layer.shadowOffset } set { layer.shadowOffset = newValue } }
     @IBInspectable var middle: CGPoint { get { center } set { center = newValue } }
 }
+extension UITableViewCell { func ownName() -> String { Self.description() } }
+final class NamedCell: UITableViewCell { override class func description() -> String { "NamedCell" } }
 private let keys: [String: [String]] = [
     CAShapeLayer.self.description(): ["path"],
     CATextLayer.description(): ["fontSize"],
@@ -31,6 +33,26 @@ private let keys: [String: [String]] = [
         precondition(view.layer.value(forKey: "mine") as? Bool == true && view.layer.value(forKey: "three") as? UInt == 3)
         let layer: CALayer = CAShapeLayer()
         precondition(keys[layer.classForCoder.description()] == ["path"] && keys[CALayer().classForCoder.description()] == nil)
+        precondition(NamedCell().ownName() == "NamedCell")
+        // `isEqual` of any two values, asked as objects
+        let (one, same, other): (Any, Any, Any) = ("a", "a", "b")
+        precondition((one as AnyObject).isEqual(same as AnyObject) && !(one as AnyObject).isEqual(other as AnyObject))
+        let (word, look): (String, [NSAttributedString.Key: Any]) = ("wide", [.font: UIFont.systemFont(ofSize: 20)])
+        precondition((word as AnyObject).size(withAttributes: look).width > 20)
+        // A document tells other files' readers and writers where it is
+        let document = UIDocument(fileURL: URL(fileURLWithPath: "/tmp/a.txt"))
+        NSFileCoordinator.addFilePresenter(document); document.presentedItemDidMove(to: URL(fileURLWithPath: "/tmp/b.txt"))
+        precondition(document.presentedItemURL?.path == "/tmp/b.txt" && document.fileURL.path == "/tmp/b.txt"); NSFileCoordinator.removeFilePresenter(document)
+        let view2: Any = UIView()
+        guard let found = view2 as? AnyObject else { fatalError() }
+        precondition(found.responds(to: Selector(("layoutSubviews"))) && !found.responds(to: Selector(("noSuchThing"))) && objc_getClass("NoSuchClass") == nil)
+        let mutable = NSMutableString(string: "ab" as NSString); mutable.append("c")
+        precondition(mutable.isEqual(to: "abc"))
+        // A link that is dropped, and the parts of an address
+        _ = NSItemProvider(object: NSURL(string: "https://example.com/a")!).loadObject(ofClass: NSURL.self) { object, _ in precondition((object as? URL)?.path == "/a") }
+        let parts: [NSTextCheckingKey: String] = [.street: "1 Main St", .zip: "10001"]
+        precondition(parts[.street] == "1 Main St" && parts[.city] == nil)
+        precondition(!UIFont.boldSystemFont(ofSize: 12).fontDescriptor.symbolicTraits.contains(.traitCondensed))
         // Rectangles that touch don't overlap. As printed on macOS.
         let box = CGRect(x: 0, y: 0, width: 10, height: 10)
         let others = [CGRect(x: 10, y: 0, width: 10, height: 10), CGRect(x: 10, y: 10, width: 5, height: 5), CGRect(x: 5, y: 5, width: 0, height: 0),

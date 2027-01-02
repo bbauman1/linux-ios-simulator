@@ -166,9 +166,14 @@ open class AVAudioNode: NSObject, @unchecked Sendable {
   open func installTap(onBus bus: AVAudioNodeBus, bufferSize: AVAudioFrameCount, format: AVAudioFormat?, block tapBlock: @escaping AVAudioNodeTapBlock) {
     let tap = Tap(bufferSize, format ?? outputFormat(forBus: bus), tapBlock); guarded.withLock { taps.updateValue(tap, forKey: bus) }?.stop()
   }
+  /// The name behind iOS 27's `installTap` that throws. An app calls it so that its deployment target can be older.
+  public func __installTap(onBus bus: AVAudioNodeBus, bufferSize: AVAudioFrameCount, format: AVAudioFormat?, error: (), block: @escaping AVAudioNodeTapBlock) throws {
+    installTap(onBus: bus, bufferSize: bufferSize, format: format, block: block)
+  }
   open func removeTap(onBus bus: AVAudioNodeBus) { guarded.withLock { taps.removeValue(forKey: bus) }?.stop() }
 
   var isTapped: Bool { guarded.withLock { !taps.isEmpty } }
+  func isTapped(_ bus: AVAudioNodeBus) -> Bool { guarded.withLock { taps[bus] != nil } }
   func set(_ format: AVAudioFormat, _ bus: Int) { guarded.withLock { formats[bus] = format } }
   /// How loud the next mixer makes it, and where between left and right.
   fileprivate(set) var level: (volume: Float, pan: Float) { get { (1, 0) } set {} }
@@ -176,6 +181,8 @@ open class AVAudioNode: NSObject, @unchecked Sendable {
   var passes: Bool { false }
   func width(_ bus: Int) -> Int { min(8, max(1, Int(outputFormat(forBus: bus).channelCount))) }
   func link(_ bus: Int, _ round: Round) -> Link? { round.graph.inputs[ObjectIdentifier(self)]?[bus] }
+  /// Before the next frames: parameters on their way to another value go on.
+  func glide(_ frames: Int) {}
   func begin() { guarded.withLock { clock = 0; moment = (0, 0) }; numbers = [:] }
   /// The next frames. If several nodes ask in one round, they get the same.
   final func output(_ bus: Int, _ frames: Int, _ round: Round) -> Block {
@@ -185,6 +192,7 @@ open class AVAudioNode: NSObject, @unchecked Sendable {
     guard !busy else { block.clear(); return block }  // connected in a circle
     busy = true; if bus == 0 { guarded.withLock { moment = (round.host, clock) } }
     if bus == 0, let asked = guarded.withLock({ asked }) { asked.hand(clock, frames, round.host) }
+    glide(frames)
     render(bus, block, round); busy = false
     let (tap, rate) = guarded.withLock { if bus == 0 { clock += Int64(frames) }; return (taps[bus], formats[bus]?.sampleRate) }
     tap?.hear(block, rate ?? outputFormat(forBus: bus).sampleRate, round.host, AVAudioEngine.calls); return block

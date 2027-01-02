@@ -11,6 +11,9 @@ NS_ASSUME_NONNULL_BEGIN
 @protocol UISpringLoadedInteractionSupporting <NSObject>
 @property(nonatomic, getter=isSpringLoaded) BOOL springLoaded;
 @end
+/// Kept for the app. Dragging something over a bar button doesn't press it.
+@interface UIBarButtonItem (UISpringLoadedInteractionSupport) <UISpringLoadedInteractionSupporting>
+@end
 typedef NS_ENUM(NSInteger, UISpringLoadedInteractionEffectState) {
   UISpringLoadedInteractionEffectStateInactive, UISpringLoadedInteractionEffectStatePossible, UISpringLoadedInteractionEffectStateActivating, UISpringLoadedInteractionEffectStateActivated,
 };

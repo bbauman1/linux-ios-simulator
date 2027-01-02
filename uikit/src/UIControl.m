@@ -14,7 +14,7 @@
 static const CGFloat kTouchSlop = 70;  // how far a finger may stray and stay "inside"
 
 @protocol SIMBoxedValue - (BOOL)simIsBoxedValue; @end
-@implementation UIControl { NSMutableArray<SIMControlTarget *> *_targets; UITouch *_touch; UIContextMenuInteraction *_menuInteraction; _UIContextMenuContainerView *_shown; UIContextMenuConfiguration *_opening; }
+@implementation UIControl { NSMutableArray<SIMControlTarget *> *_targets; UITouch *_touch; UIContextMenuInteraction *_menuInteraction; _UIContextMenuContainerView *_shown; BOOL _menuTook; UIContextMenuConfiguration *_opening; }
 - (UIContextMenuInteraction *)contextMenuInteraction { return _menuInteraction; }
 - (BOOL)isContextMenuInteractionEnabled { return _menuInteraction != nil; }
 - (void)setContextMenuInteractionEnabled:(BOOL)on {
@@ -23,6 +23,8 @@ static const CGFloat kTouchSlop = 70;  // how far a finger may stray and stay "i
   [self addInteraction:_menuInteraction = [[UIContextMenuInteraction alloc] initWithDelegate:self]];
 }
 - (UIContextMenuConfiguration *)contextMenuInteraction:(UIContextMenuInteraction *)i configurationForMenuAtLocation:(CGPoint)p { return nil; }
+- (UITargetedPreview *)contextMenuInteraction:(UIContextMenuInteraction *)i configuration:(UIContextMenuConfiguration *)c highlightPreviewForItemWithIdentifier:(id<NSCopying>)n { return nil; }
+- (UITargetedPreview *)contextMenuInteraction:(UIContextMenuInteraction *)i configuration:(UIContextMenuConfiguration *)c dismissalPreviewForItemWithIdentifier:(id<NSCopying>)n { return nil; }
 - (UITargetedPreview *)contextMenuInteraction:(UIContextMenuInteraction *)i previewForHighlightingMenuWithConfiguration:(UIContextMenuConfiguration *)c { return nil; }
 - (UITargetedPreview *)contextMenuInteraction:(UIContextMenuInteraction *)i previewForDismissingMenuWithConfiguration:(UIContextMenuConfiguration *)c { return nil; }
 - (CGPoint)menuAttachmentPointForConfiguration:(UIContextMenuConfiguration *)c { return CGPointMake(CGRectGetMidX(self.bounds), CGRectGetMaxY(self.bounds)); }
@@ -140,6 +142,7 @@ static const CGFloat kTouchSlop = 70;  // how far a finger may stray and stay "i
   _tracking = _touchInside = YES;
   self.highlighted = YES;
   if ([self simOpenOwnMenu:t]) { [_shown trackTo:[t locationInView:nil] ended:NO]; [self simSend:UIControlEventMenuActionTriggered event:e]; }
+  _menuTook = _shown || self.simMenuOpen;
   [self simSend:t.tapCount > 1 ? UIControlEventTouchDown | UIControlEventTouchDownRepeat : UIControlEventTouchDown event:e];
 }
 - (void)touchesMoved:(NSSet *)ts withEvent:(UIEvent *)e {
@@ -160,6 +163,8 @@ static const CGFloat kTouchSlop = 70;  // how far a finger may stray and stay "i
   [_shown trackTo:[_touch locationInView:nil] ended:YES];
   [self endTrackingWithTouch:_touch withEvent:e];
   [self simStop];
+  // A menu that opens under the finger takes the touch: the control's tap must not happen as well.
+  if (_menuTook) { _menuTook = NO; [self simSend:UIControlEventTouchCancel event:e]; return; }
   [self simSend:inside ? UIControlEventTouchUpInside : UIControlEventTouchUpOutside event:e];
   if (inside && self.simPrimaryOnTap) [self simSend:UIControlEventPrimaryActionTriggered event:e];
 }
@@ -171,8 +176,10 @@ static const CGFloat kTouchSlop = 70;  // how far a finger may stray and stay "i
 }
 - (void)simStop { _touch = nil; _tracking = _touchInside = NO; self.highlighted = NO; }
 - (BOOL)simPrimaryOnTap { return NO; }
+- (BOOL)simMenuOpen { return NO; }
 // A tap recognizer further up doesn't steal taps from an enabled control.
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g {
   return g.view == self || !_enabled || ![g isKindOfClass:[UITapGestureRecognizer class]];
 }
+- (void)dealloc {}  // its own, for apps that swap it
 @end

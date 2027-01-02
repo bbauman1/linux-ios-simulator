@@ -14,6 +14,8 @@ open class JSValue: NSObject, @unchecked Sendable {
   init(owned raw: OpaquePointer, _ context: JSContext) { self.raw = raw; self.context = context }
   deinit { let raw = raw, context = context!; context.use { js_release(context.raw, raw) } }
   private var c: OpaquePointer { context.raw }
+  /// A value that belongs to no script
+  public override convenience init() { self.init(undefinedIn: JSContext()) }
 
   public convenience init!(object: Any!, in context: JSContext!) { self.init(owned: context.use { context.make(object) }, context) }
   public convenience init!(bool value: Bool, in context: JSContext!) { self.init(object: value, in: context) }

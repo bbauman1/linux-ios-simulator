@@ -20,15 +20,15 @@ public let kDNSServiceFlagsMoreComing: UInt32 = 0x1, kDNSServiceFlagsAdd: UInt32
 public let kDNSServiceProtocol_IPv4: UInt32 = 1, kDNSServiceProtocol_IPv6: UInt32 = 2, kDNSServiceProtocol_UDP: UInt32 = 0x10, kDNSServiceProtocol_TCP: UInt32 = 0x20
 public let kDNSServiceInterfaceIndexAny: UInt32 = 0, kDNSServiceInterfaceIndexLocalOnly = UInt32.max, kDNSServiceInterfaceIndexUnicast = UInt32.max - 1, kDNSServiceInterfaceIndexP2P = UInt32.max - 2
 public let kDNSServiceMaxServiceName = 64, kDNSServiceMaxDomainName = 1009
-public let kDNSServiceErr_NoError: Int32 = 0, kDNSServiceErr_Unknown: Int32 = -65537, kDNSServiceErr_NoSuchName: Int32 = -65538, kDNSServiceErr_NoMemory: Int32 = -65539,
-  kDNSServiceErr_BadParam: Int32 = -65540, kDNSServiceErr_BadReference: Int32 = -65541, kDNSServiceErr_BadState: Int32 = -65542, kDNSServiceErr_BadFlags: Int32 = -65543,
-  kDNSServiceErr_Unsupported: Int32 = -65544, kDNSServiceErr_NotInitialized: Int32 = -65545, kDNSServiceErr_AlreadyRegistered: Int32 = -65547, kDNSServiceErr_NameConflict: Int32 = -65548,
-  kDNSServiceErr_Invalid: Int32 = -65549, kDNSServiceErr_Firewall: Int32 = -65550, kDNSServiceErr_Incompatible: Int32 = -65551, kDNSServiceErr_BadInterfaceIndex: Int32 = -65552,
-  kDNSServiceErr_Refused: Int32 = -65553, kDNSServiceErr_NoSuchRecord: Int32 = -65554, kDNSServiceErr_NoAuth: Int32 = -65555, kDNSServiceErr_NoSuchKey: Int32 = -65556,
-  kDNSServiceErr_NATTraversal: Int32 = -65557, kDNSServiceErr_DoubleNAT: Int32 = -65558, kDNSServiceErr_BadTime: Int32 = -65559, kDNSServiceErr_BadSig: Int32 = -65560,
-  kDNSServiceErr_BadKey: Int32 = -65561, kDNSServiceErr_Transient: Int32 = -65562, kDNSServiceErr_ServiceNotRunning: Int32 = -65563, kDNSServiceErr_NATPortMappingUnsupported: Int32 = -65564,
-  kDNSServiceErr_NATPortMappingDisabled: Int32 = -65565, kDNSServiceErr_NoRouter: Int32 = -65566, kDNSServiceErr_PollingMode: Int32 = -65567, kDNSServiceErr_Timeout: Int32 = -65568,
-  kDNSServiceErr_DefunctConnection: Int32 = -65569, kDNSServiceErr_PolicyDenied: Int32 = -65570, kDNSServiceErr_NotPermitted: Int32 = -65571
+public let kDNSServiceErr_NoError: Int = 0, kDNSServiceErr_Unknown: Int = -65537, kDNSServiceErr_NoSuchName: Int = -65538, kDNSServiceErr_NoMemory: Int = -65539,
+  kDNSServiceErr_BadParam: Int = -65540, kDNSServiceErr_BadReference: Int = -65541, kDNSServiceErr_BadState: Int = -65542, kDNSServiceErr_BadFlags: Int = -65543,
+  kDNSServiceErr_Unsupported: Int = -65544, kDNSServiceErr_NotInitialized: Int = -65545, kDNSServiceErr_AlreadyRegistered: Int = -65547, kDNSServiceErr_NameConflict: Int = -65548,
+  kDNSServiceErr_Invalid: Int = -65549, kDNSServiceErr_Firewall: Int = -65550, kDNSServiceErr_Incompatible: Int = -65551, kDNSServiceErr_BadInterfaceIndex: Int = -65552,
+  kDNSServiceErr_Refused: Int = -65553, kDNSServiceErr_NoSuchRecord: Int = -65554, kDNSServiceErr_NoAuth: Int = -65555, kDNSServiceErr_NoSuchKey: Int = -65556,
+  kDNSServiceErr_NATTraversal: Int = -65557, kDNSServiceErr_DoubleNAT: Int = -65558, kDNSServiceErr_BadTime: Int = -65559, kDNSServiceErr_BadSig: Int = -65560,
+  kDNSServiceErr_BadKey: Int = -65561, kDNSServiceErr_Transient: Int = -65562, kDNSServiceErr_ServiceNotRunning: Int = -65563, kDNSServiceErr_NATPortMappingUnsupported: Int = -65564,
+  kDNSServiceErr_NATPortMappingDisabled: Int = -65565, kDNSServiceErr_NoRouter: Int = -65566, kDNSServiceErr_PollingMode: Int = -65567, kDNSServiceErr_Timeout: Int = -65568,
+  kDNSServiceErr_DefunctConnection: Int = -65569, kDNSServiceErr_PolicyDenied: Int = -65570, kDNSServiceErr_NotPermitted: Int = -65571
 public let kDNSServiceClass_IN = 1
 public let kDNSServiceType_A = 1, kDNSServiceType_NS = 2, kDNSServiceType_CNAME = 5, kDNSServiceType_SOA = 6, kDNSServiceType_PTR = 12, kDNSServiceType_HINFO = 13, kDNSServiceType_MX = 15,
   kDNSServiceType_TXT = 16, kDNSServiceType_AAAA = 28, kDNSServiceType_LOC = 29, kDNSServiceType_SRV = 33, kDNSServiceType_NAPTR = 35, kDNSServiceType_DNAME = 39, kDNSServiceType_OPT = 41,
@@ -55,7 +55,7 @@ private final class Center: @unchecked Sendable {
   static let shared = Center()
   let lock = NSRecursiveLock(); var requests: [OpaquePointer: Request] = [:]
   func start(_ out: UnsafeMutablePointer<DNSServiceRef?>?, _ body: (Request, DNSServiceRef) -> Void) -> DNSServiceErrorType {
-    guard let out else { return kDNSServiceErr_BadParam }; guard let it = Request() else { return kDNSServiceErr_NoMemory }
+    guard let out else { return DNSServiceErrorType(kDNSServiceErr_BadParam) }; guard let it = Request() else { return DNSServiceErrorType(kDNSServiceErr_NoMemory) }
     let ref = OpaquePointer(Unmanaged.passUnretained(it).toOpaque()); lock.lock(); defer { lock.unlock() }
     requests[ref] = it; out.pointee = ref; body(it, ref); return 0
   }
@@ -76,11 +76,11 @@ private var hostName: String { let name = ProcessInfo.processInfo.hostName.split
 public func DNSServiceRegister(_ sdRef: UnsafeMutablePointer<DNSServiceRef?>!, _ flags: DNSServiceFlags, _ interfaceIndex: UInt32, _ name: UnsafePointer<CChar>!, _ regtype: UnsafePointer<CChar>!,
   _ domain: UnsafePointer<CChar>!, _ host: UnsafePointer<CChar>!, _ port: UInt16, _ txtLen: UInt16, _ txtRecord: UnsafeRawPointer!, _ callBack: DNSServiceRegisterReply!, _ context: UnsafeMutableRawPointer!) -> DNSServiceErrorType {
   // A type can carry subtypes after commas
-  guard let type = text(regtype)?.split(separator: ",").first.map(String.init), valid(type) else { return kDNSServiceErr_BadParam }
+  guard let type = text(regtype)?.split(separator: ",").first.map(String.init), valid(type) else { return DNSServiceErrorType(kDNSServiceErr_BadParam) }
   let wanted = text(name) ?? String(hostName.dropLast(7)), domain = dotted(text(domain) ?? "local"), record = txtRecord.map { Array(UnsafeRawBufferPointer(start: $0, count: Int(txtLen))) } ?? [0]
   let center = Center.shared; center.lock.lock(); defer { center.lock.unlock() }
   var name = wanted, number = 2; func taken() -> Bool { center.requests.values.contains { $0.own.map { $0.name == name && $0.type == dotted(type) && $0.domain == domain } ?? false } }
-  if taken(), flags & kDNSServiceFlagsNoAutoRename != 0 { return kDNSServiceErr_NameConflict }
+  if taken(), flags & kDNSServiceFlagsNoAutoRename != 0 { return DNSServiceErrorType(kDNSServiceErr_NameConflict) }
   while taken() { name = "\(wanted) (\(number))"; number += 1 }
   let service = Service(name: name, type: dotted(type), domain: domain, host: dotted(text(host) ?? hostName), port: port, text: record)
   nonisolated(unsafe) let context = context, callBack = callBack
@@ -92,7 +92,7 @@ public func DNSServiceRegister(_ sdRef: UnsafeMutablePointer<DNSServiceRef?>!, _
 }
 public func DNSServiceBrowse(_ sdRef: UnsafeMutablePointer<DNSServiceRef?>!, _ flags: DNSServiceFlags, _ interfaceIndex: UInt32, _ regtype: UnsafePointer<CChar>!, _ domain: UnsafePointer<CChar>!,
   _ callBack: DNSServiceBrowseReply!, _ context: UnsafeMutableRawPointer!) -> DNSServiceErrorType {
-  guard let type = text(regtype)?.split(separator: ",").first.map(String.init), valid(type), let callBack else { return kDNSServiceErr_BadParam }
+  guard let type = text(regtype)?.split(separator: ",").first.map(String.init), valid(type), let callBack else { return DNSServiceErrorType(kDNSServiceErr_BadParam) }
   let domain = text(domain).map(dotted), center = Center.shared; nonisolated(unsafe) let context = context
   return center.start(sdRef) { it, ref in
     it.wantsType = dotted(type)
@@ -105,7 +105,7 @@ public func DNSServiceBrowse(_ sdRef: UnsafeMutablePointer<DNSServiceRef?>!, _ f
 }
 public func DNSServiceResolve(_ sdRef: UnsafeMutablePointer<DNSServiceRef?>!, _ flags: DNSServiceFlags, _ interfaceIndex: UInt32, _ name: UnsafePointer<CChar>!, _ regtype: UnsafePointer<CChar>!, _ domain: UnsafePointer<CChar>!,
   _ callBack: DNSServiceResolveReply!, _ context: UnsafeMutableRawPointer!) -> DNSServiceErrorType {
-  guard let name = text(name), let type = text(regtype).map(dotted), let domain = text(domain).map(dotted), let callBack else { return kDNSServiceErr_BadParam }
+  guard let name = text(name), let type = text(regtype).map(dotted), let domain = text(domain).map(dotted), let callBack else { return DNSServiceErrorType(kDNSServiceErr_BadParam) }
   let center = Center.shared; nonisolated(unsafe) let context = context
   return center.start(sdRef) { it, ref in
     // As on iOS, a name that nobody has is waited for
@@ -128,15 +128,15 @@ private func look(_ host: String, _ protocols: DNSServiceProtocol, _ body: @esca
     let mine = host.lowercased() == hostName.lowercased(), code = getaddrinfo(mine ? "localhost" : host.hasSuffix(".") ? String(host.dropLast()) : host, nil, &hints, &list); defer { if let list { freeaddrinfo(list) } }
     var out: [[UInt8]] = [], next = list
     while let it = next { if let address = it.pointee.ai_addr { out.append(Array(UnsafeRawBufferPointer(start: address, count: Int(it.pointee.ai_addrlen)))) }; next = it.pointee.ai_next }
-    body(out, code == 0 ? 0 : code == EAI_AGAIN ? kDNSServiceErr_ServiceNotRunning : kDNSServiceErr_NoSuchRecord)
+    body(out, code == 0 ? 0 : code == EAI_AGAIN ? DNSServiceErrorType(kDNSServiceErr_ServiceNotRunning) : DNSServiceErrorType(kDNSServiceErr_NoSuchRecord))
   }
 }
 public func DNSServiceGetAddrInfo(_ sdRef: UnsafeMutablePointer<DNSServiceRef?>!, _ flags: DNSServiceFlags, _ interfaceIndex: UInt32, _ protocol: DNSServiceProtocol, _ hostname: UnsafePointer<CChar>!,
   _ callBack: DNSServiceGetAddrInfoReply!, _ context: UnsafeMutableRawPointer!) -> DNSServiceErrorType {
-  guard let host = text(hostname), let callBack else { return kDNSServiceErr_BadParam }; nonisolated(unsafe) let context = context
+  guard let host = text(hostname), let callBack else { return DNSServiceErrorType(kDNSServiceErr_BadParam) }; nonisolated(unsafe) let context = context
   return Center.shared.start(sdRef) { it, ref in
     look(host, `protocol`) { addresses, code in
-      if addresses.isEmpty { Center.shared.tell(it) { callBack(ref, 0, 0, code == 0 ? kDNSServiceErr_NoSuchRecord : code, dotted(host), nil, 0, context) } }
+      if addresses.isEmpty { Center.shared.tell(it) { callBack(ref, 0, 0, code == 0 ? DNSServiceErrorType(kDNSServiceErr_NoSuchRecord) : code, dotted(host), nil, 0, context) } }
       for (i, bytes) in addresses.enumerated() {
         Center.shared.tell(it) { bytes.withUnsafeBytes { callBack(ref, kDNSServiceFlagsAdd | (i + 1 < addresses.count ? kDNSServiceFlagsMoreComing : 0), 0, 0, dotted(host), $0.baseAddress!.assumingMemoryBound(to: sockaddr.self), 60, context) } }
       }
@@ -145,11 +145,11 @@ public func DNSServiceGetAddrInfo(_ sdRef: UnsafeMutablePointer<DNSServiceRef?>!
 }
 public func DNSServiceQueryRecord(_ sdRef: UnsafeMutablePointer<DNSServiceRef?>!, _ flags: DNSServiceFlags, _ interfaceIndex: UInt32, _ fullname: UnsafePointer<CChar>!, _ rrtype: UInt16, _ rrclass: UInt16,
   _ callBack: DNSServiceQueryRecordReply!, _ context: UnsafeMutableRawPointer!) -> DNSServiceErrorType {
-  guard let host = text(fullname), let callBack else { return kDNSServiceErr_BadParam }; nonisolated(unsafe) let context = context
+  guard let host = text(fullname), let callBack else { return DNSServiceErrorType(kDNSServiceErr_BadParam) }; nonisolated(unsafe) let context = context
   guard rrtype == kDNSServiceType_A || rrtype == kDNSServiceType_AAAA else {
     return Center.shared.start(sdRef) { it, ref in
       ask(host, Int32(rrclass), Int32(rrtype)) { records, code in
-        if records.isEmpty { Center.shared.tell(it) { callBack(ref, 0, 0, code == 0 ? kDNSServiceErr_NoSuchRecord : code, dotted(host), rrtype, rrclass, 0, nil, 0, context) } }
+        if records.isEmpty { Center.shared.tell(it) { callBack(ref, 0, 0, code == 0 ? DNSServiceErrorType(kDNSServiceErr_NoSuchRecord) : code, dotted(host), rrtype, rrclass, 0, nil, 0, context) } }
         for (i, record) in records.enumerated() {
           Center.shared.tell(it) { record.data.withUnsafeBytes { callBack(ref, kDNSServiceFlagsAdd | (i + 1 < records.count ? kDNSServiceFlagsMoreComing : 0), 0, 0, record.name, record.type, rrclass, UInt16($0.count), $0.baseAddress, record.life, context) } }
         }
@@ -159,7 +159,7 @@ public func DNSServiceQueryRecord(_ sdRef: UnsafeMutablePointer<DNSServiceRef?>!
   let four = rrtype == kDNSServiceType_A
   return Center.shared.start(sdRef) { it, ref in
     look(host, four ? kDNSServiceProtocol_IPv4 : kDNSServiceProtocol_IPv6) { addresses, code in
-      if addresses.isEmpty { Center.shared.tell(it) { callBack(ref, 0, 0, code == 0 ? kDNSServiceErr_NoSuchRecord : code, dotted(host), rrtype, rrclass, 0, nil, 0, context) } }
+      if addresses.isEmpty { Center.shared.tell(it) { callBack(ref, 0, 0, code == 0 ? DNSServiceErrorType(kDNSServiceErr_NoSuchRecord) : code, dotted(host), rrtype, rrclass, 0, nil, 0, context) } }
       for (i, bytes) in addresses.enumerated() {
         let data = four ? Array(bytes[4..<8]) : Array(bytes[8..<24])
         Center.shared.tell(it) { data.withUnsafeBytes { callBack(ref, kDNSServiceFlagsAdd | (i + 1 < addresses.count ? kDNSServiceFlagsMoreComing : 0), 0, 0, dotted(host), rrtype, rrclass, UInt16($0.count), $0.baseAddress, 60, context) } }
@@ -168,11 +168,11 @@ public func DNSServiceQueryRecord(_ sdRef: UnsafeMutablePointer<DNSServiceRef?>!
   }
 }
 public func DNSServiceEnumerateDomains(_ sdRef: UnsafeMutablePointer<DNSServiceRef?>!, _ flags: DNSServiceFlags, _ interfaceIndex: UInt32, _ callBack: DNSServiceDomainEnumReply!, _ context: UnsafeMutableRawPointer!) -> DNSServiceErrorType {
-  guard let callBack else { return kDNSServiceErr_BadParam }; nonisolated(unsafe) let context = context
+  guard let callBack else { return DNSServiceErrorType(kDNSServiceErr_BadParam) }; nonisolated(unsafe) let context = context
   return Center.shared.start(sdRef) { it, ref in Center.shared.tell(it) { callBack(ref, kDNSServiceFlagsAdd | kDNSServiceFlagsDefault, 0, 0, "local.", context) } }
 }
 public func DNSServiceSetDispatchQueue(_ service: DNSServiceRef!, _ queue: DispatchQueue!) -> DNSServiceErrorType {
-  let center = Center.shared; guard let it = center[service] else { return kDNSServiceErr_BadReference }
+  let center = Center.shared; guard let it = center[service] else { return DNSServiceErrorType(kDNSServiceErr_BadReference) }
   center.lock.lock(); defer { center.lock.unlock() }; it.queue = queue
   if let queue { let waiting = it.waiting; it.waiting = []; for body in waiting { center.deliver(it, queue, body) } }
   return 0
@@ -180,8 +180,8 @@ public func DNSServiceSetDispatchQueue(_ service: DNSServiceRef!, _ queue: Dispa
 public func DNSServiceRefSockFD(_ sdRef: DNSServiceRef!) -> dnssd_sock_t { Center.shared[sdRef]?.ends.read ?? -1 }
 /// Waits for an answer if none is there, as Apple's does.
 public func DNSServiceProcessResult(_ sdRef: DNSServiceRef!) -> DNSServiceErrorType {
-  guard let it = Center.shared[sdRef] else { return kDNSServiceErr_BadReference }
-  var byte: UInt8 = 0; guard read(it.ends.read, &byte, 1) == 1 else { return kDNSServiceErr_ServiceNotRunning }
+  guard let it = Center.shared[sdRef] else { return DNSServiceErrorType(kDNSServiceErr_BadReference) }
+  var byte: UInt8 = 0; guard read(it.ends.read, &byte, 1) == 1 else { return DNSServiceErrorType(kDNSServiceErr_ServiceNotRunning) }
   Center.shared.lock.lock(); let body = it.waiting.isEmpty ? nil : it.waiting.removeFirst(); Center.shared.lock.unlock(); body?(); return 0
 }
 public func DNSServiceRefDeallocate(_ sdRef: DNSServiceRef!) {
@@ -193,7 +193,7 @@ public func DNSServiceRefDeallocate(_ sdRef: DNSServiceRef!) {
 
 /// Dots, backslashes and control characters of the service's name are written with a backslash.
 @discardableResult public func DNSServiceConstructFullName(_ fullName: UnsafeMutablePointer<CChar>!, _ service: UnsafePointer<CChar>!, _ regtype: UnsafePointer<CChar>!, _ domain: UnsafePointer<CChar>!) -> DNSServiceErrorType {
-  guard let type = text(regtype), let domain = text(domain), let fullName else { return kDNSServiceErr_BadParam }
+  guard let type = text(regtype), let domain = text(domain), let fullName else { return DNSServiceErrorType(kDNSServiceErr_BadParam) }
   var out: [UInt8] = []
   if let service = text(service) {
     for c in service.utf8 {
@@ -201,7 +201,7 @@ public func DNSServiceRefDeallocate(_ sdRef: DNSServiceRef!) {
     }
     out.append(46)
   }
-  out += Array(dotted(type).utf8) + Array(dotted(domain).utf8); guard out.count < kDNSServiceMaxDomainName else { return kDNSServiceErr_BadParam }
+  out += Array(dotted(type).utf8) + Array(dotted(domain).utf8); guard out.count < kDNSServiceMaxDomainName else { return DNSServiceErrorType(kDNSServiceErr_BadParam) }
   for (i, c) in out.enumerated() { fullName[i] = CChar(bitPattern: c) }; fullName[out.count] = 0; return 0
 }
 
@@ -223,8 +223,8 @@ public func TXTRecordGetValuePtr(_ txtLen: UInt16, _ txtRecord: UnsafeRawPointer
 }
 public func TXTRecordGetItemAtIndex(_ txtLen: UInt16, _ txtRecord: UnsafeRawPointer!, _ itemIndex: UInt16, _ keyBufLen: UInt16, _ key: UnsafeMutablePointer<CChar>!, _ valueLen: UnsafeMutablePointer<UInt8>!,
   _ value: UnsafeMutablePointer<UnsafeRawPointer?>!) -> DNSServiceErrorType {
-  let all = entries(txtLen, txtRecord); guard Int(itemIndex) < all.count else { return kDNSServiceErr_Invalid }
-  let it = all[Int(itemIndex)], bytes = Array(it.key.utf8); guard bytes.count < Int(keyBufLen) else { return kDNSServiceErr_NoMemory }
+  let all = entries(txtLen, txtRecord); guard Int(itemIndex) < all.count else { return DNSServiceErrorType(kDNSServiceErr_Invalid) }
+  let it = all[Int(itemIndex)], bytes = Array(it.key.utf8); guard bytes.count < Int(keyBufLen) else { return DNSServiceErrorType(kDNSServiceErr_NoMemory) }
   for (i, c) in bytes.enumerated() { key[i] = CChar(bitPattern: c) }; key[bytes.count] = 0
   valueLen.pointee = UInt8(it.value?.count ?? 0); value.pointee = it.value.map { txtRecord + $0.lowerBound }; return 0
 }
