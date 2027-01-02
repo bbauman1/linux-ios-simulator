@@ -303,7 +303,7 @@ private final class GlassItem: UnaryItem {
             node.children.append(above)
         }
         node.children.insert(pane, at: 0)
-        if kind == .regular || kind == .clear { node.glassBelow = isDark }
+        if kind == .regular || kind == .clear || kind == .frosted { node.glassBelow = isDark }
         return [node]
     }
 }
