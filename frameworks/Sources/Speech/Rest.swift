@@ -188,6 +188,8 @@ public struct SFSpeechError: CustomNSError, Hashable, Sendable {
   public static var undefinedTemplateClassName: SFSpeechError.Code { .undefinedTemplateClassName }
 }
 extension SFSpeechError { public enum Code: Int, Sendable {
+  /// `catch SFSpeechError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? SFSpeechError)?.code == code }
   case audioReadFailed = 2
   case timeout = 12
   case malformedSupplementalModel = 8
