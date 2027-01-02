@@ -696,6 +696,12 @@ private struct Resizing: View {
         // Not even for a bar: 54 for that and 52 for the large title.
         #expect(abs(top("Title") - top("") - 106) < 0.5, "\(top("Title")) \(top(""))")
     }
+    @Test func aColorForTheBarAloneMakesNoBar() {
+        func top(_ page: some View) -> Double { let host = glassPhone(NavigationStack { page }); host.render(); return host.element(label: "First")?.frame[1] ?? 0 }
+        let page = ScrollView { Text("First") }
+        #expect(top(page.toolbarBackground(.red, for: .navigationBar)) == top(page) && top(page.toolbarBackground(.hidden, for: .navigationBar)) == top(page))
+        #expect(top(page.toolbarBackground(.red, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar)) > top(page) + 50)
+    }
     @Test func rowIconsDoNotMakeRowsTaller() {
         struct Rows: View {
             var body: some View {

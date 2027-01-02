@@ -3431,6 +3431,18 @@ static void TestAccessoryPages(void) {
   SIMHostAdvance(1);
   CHECK(!page.isFirstResponder);
   CHECK(page.bar.window == nil);
+  // A bar that leaves its place to constraints is as wide as the keyboard.
+  UIView *own = [UIView new];
+  own.translatesAutoresizingMaskIntoConstraints = NO;
+  [own.heightAnchor constraintEqualToConstant:44].active = YES;
+  InputBarPage *pinned = [InputBarPage new];
+  pinned.bar = own;
+  [nav pushViewController:pinned animated:NO];
+  SIMHostAdvance(1);
+  CHECK(own.window && own.bounds.size.width == w.bounds.size.width && own.bounds.size.height == 44);
+  CHECK(own.frame.origin.x == 0 && own.frame.origin.y == 0);
+  [nav popViewControllerAnimated:NO];
+  SIMHostAdvance(1);
   // A bar that grows with its contents
   GrowingBar *growing = [[GrowingBar alloc] initWithFrame:CGRectMake(0, 0, 100, 50)];
   growing.autoresizingMask = UIViewAutoresizingFlexibleHeight;

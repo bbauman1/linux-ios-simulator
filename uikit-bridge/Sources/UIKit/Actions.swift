@@ -301,8 +301,11 @@ extension NotificationCenter {
     public func addObserver(_ observer: Any, selector: Selector, name: Notification.Name?, object: Any?) {
         let target = observer as AnyObject
         _observers.removeAll { o in if o.target == nil { removeObserver(o.token) }; return o.target == nil }
-        let token = addObserver(forName: name, object: object, queue: nil) { [weak target] n in
-            if let target { _perform(target, selector, [n]) }
+        // Foundation compares the Swift objects. The one for an object of UIKit may be gone by the next note, and another one come in its place,
+        // as for `object: textView.textStorage`, so UIKit's own are compared here.
+        let own = (object as? _SIMObject)?._p
+        let token = addObserver(forName: name, object: own == nil ? object : nil, queue: nil) { [weak target] n in
+            if let target, own == nil || (n.object as? _SIMObject)?._p == own { _perform(target, selector, [n]) }
         }
         _observers.append(_Observer(target: target, id: ObjectIdentifier(target), name: name, token: token))
     }

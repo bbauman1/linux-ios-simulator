@@ -558,7 +558,7 @@ extension IntentValueExpressing {
   public func makeExpression() -> IntentValueExpression { IntentValueExpression() }
 }
 public protocol IntentValueQuery: PersistentlyIdentifiable, Sendable {
-  associatedtype Input
+  associatedtype Input: Sendable
   associatedtype Result
   associatedtype ResultValue = Self.Result
   func values(for a: Self.Input) async throws -> Self.Result
@@ -618,7 +618,7 @@ public struct FileEntityIdentifier: @unchecked Sendable {
   public static func draft(identifier: String) -> FileEntityIdentifier { _idle(); return FileEntityIdentifier() }
   public static func file(url: URL) throws -> FileEntityIdentifier { throw _unavailable() }
 }
-public protocol PersistentlyIdentifiable {
+public protocol PersistentlyIdentifiable: SendableMetatype {
   static var persistentIdentifier: String { get }
 }
 extension PersistentlyIdentifiable {

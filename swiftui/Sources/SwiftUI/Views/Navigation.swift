@@ -108,7 +108,7 @@ struct BarContent {
     var hasPrincipalSearch: Bool { search?.placement.isPrincipal == true }
     /// Nothing asks for a bar. The first screen then has none, and its content starts below the status bar.
     var hasNothing: Bool {
-        title?.isBlank != false && subtitle == nil && search == nil && scopes == nil && titleMenu == nil && background == nil && backgroundVisibility == .automatic
+        title?.isBlank != false && subtitle == nil && search == nil && scopes == nil && titleMenu == nil && backgroundVisibility != .visible
             && items.allSatisfy { $0.placement.side == .bottom }
     }
     func hasItem(_ side: ToolbarItemPlacement.Side) -> Bool { items.contains { $0.placement.side == side } }

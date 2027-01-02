@@ -51,7 +51,7 @@ open class AVAudioSession: NSObject, _SIMWatched, @unchecked Sendable {
   public enum RouteSharingPolicy: UInt, Sendable { case `default`, longFormAudio, independent, longFormVideo }
   public enum SilenceSecondaryAudioHintType: UInt, Sendable { case end, begin }
   public struct Port: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
-    public static let builtInSpeaker = Self(rawValue: "Speaker"), builtInReceiver = Self(rawValue: "Receiver"), builtInMic = Self(rawValue: "MicrophoneBuiltIn"), headphones = Self(rawValue: "Headphones"), headsetMic = Self(rawValue: "MicrophoneWired"), bluetoothA2DP = Self(rawValue: "BluetoothA2DPOutput"), bluetoothHFP = Self(rawValue: "BluetoothHFP"), bluetoothLE = Self(rawValue: "BluetoothLE"), airPlay = Self(rawValue: "AirPlay"), carAudio = Self(rawValue: "CarAudio"), usbAudio = Self(rawValue: "USBAudio"), HDMI = Self(rawValue: "HDMIOutput") }
+    public static let builtInSpeaker = Self(rawValue: "Speaker"), builtInReceiver = Self(rawValue: "Receiver"), builtInMic = Self(rawValue: "MicrophoneBuiltIn"), headphones = Self(rawValue: "Headphones"), headsetMic = Self(rawValue: "MicrophoneWired"), bluetoothA2DP = Self(rawValue: "BluetoothA2DPOutput"), bluetoothHFP = Self(rawValue: "BluetoothHFP"), bluetoothLE = Self(rawValue: "BluetoothLE"), airPlay = Self(rawValue: "AirPlay"), carAudio = Self(rawValue: "CarAudio"), usbAudio = Self(rawValue: "USBAudio"), HDMI = Self(rawValue: "HDMIOutput"), displayPort = Self(rawValue: "DisplayPort"), thunderbolt = Self(rawValue: "Thunderbolt"), lineOut = Self(rawValue: "LineOut") }
   public static let interruptionNotification = Notification.Name("AVAudioSessionInterruptionNotification"), routeChangeNotification = Notification.Name("AVAudioSessionRouteChangeNotification"), mediaServicesWereLostNotification = Notification.Name("AVAudioSessionMediaServicesWereLostNotification"), mediaServicesWereResetNotification = Notification.Name("AVAudioSessionMediaServicesWereResetNotification"), silenceSecondaryAudioHintNotification = Notification.Name("AVAudioSessionSilenceSecondaryAudioHintNotification")
   private static let shared = AVAudioSession()
   open class func sharedInstance() -> AVAudioSession { shared }
@@ -66,8 +66,6 @@ open class AVAudioSession: NSObject, _SIMWatched, @unchecked Sendable {
   open func setActive(_ on: Bool, options: SetActiveOptions = []) throws { if on, SoundEvents.onCall { throw SoundEvents.busy } }
   open func activate(options: SetActiveOptions = []) async throws -> Bool { true }
   @preconcurrency open func activate(options: SetActiveOptions = [], completionHandler: @escaping @Sendable (Bool, (any Error)?) -> Void) { DispatchQueue.global().async { completionHandler(true, nil) } }
-  open func deactivate(options: SetActiveOptions = []) async throws -> Bool { true }
-  @preconcurrency open func deactivate(options: SetActiveOptions = [], completionHandler: @escaping @Sendable (Bool, (any Error)?) -> Void) { DispatchQueue.global().async { completionHandler(true, nil) } }
   open var isOtherAudioPlaying: Bool { false }
   open var secondaryAudioShouldBeSilencedHint: Bool { false }
   open var outputVolume: Float { 0.5 }
