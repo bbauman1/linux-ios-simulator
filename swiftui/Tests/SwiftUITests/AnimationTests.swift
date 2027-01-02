@@ -3,7 +3,7 @@ import Foundation
 import Testing
 
 /// A host and the animator that a screen would use, on a clock that the test sets.
-@MainActor private final class Player {
+@MainActor final class Player {
     let host: ViewHost, animator = Animator()
     init(_ host: ViewHost) { self.host = host; commit(at: 0) }
     func commit(at time: Double) { let tree = host.render(); animator.update(tree, animation: host.animation, at: time) }

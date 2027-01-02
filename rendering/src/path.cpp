@@ -279,13 +279,20 @@ SrPath *sr_path_copy_trimmed(const SrPath *p, double a, double b) {
     if (a == 0 && b == 1) return sr_path_copy(p);
     return with_effect(p, SkTrimPathEffect::Make((float)a, (float)b));
 }
-SrPath *sr_path_copy_op(const SrPath *a, const SrPath *b, SrPathOp op) {
+SrPath *sr_path_copy_op(const SrPath *a, const SrPath *b, SrPathOp op) { return sr_path_copy_op_rule(a, b, op, false); }
+SrPath *sr_path_copy_op_rule(const SrPath *a, const SrPath *b, SrPathOp op, bool even_odd) {
     static const SkPathOp ops[] = {kUnion_SkPathOp, kIntersect_SkPathOp, kDifference_SkPathOp, kXOR_SkPathOp};
     if ((unsigned)op > SR_OP_XOR) return new SrPath;
-    auto r = Op(a ? a->path() : SkPath(), b ? b->path() : SkPath(), ops[op]);
+    SkPath p = a ? a->path(even_odd) : SkPath(), q = b ? b->path(even_odd) : SkPath();
+    // Skia takes points as the same that are closer than a fixed distance, so a shape in a unit square would fall apart.
+    SkRect box = p.getBounds();
+    box.join(q.getBounds());
+    const float size = std::max(box.width(), box.height()), k = size > 0 && size < 512 ? std::exp2(std::ceil(std::log2(512 / size))) : 1;
+    if (k != 1) p = p.makeTransform(SkMatrix::Scale(k, k)), q = q.makeTransform(SkMatrix::Scale(k, k));
+    auto r = Op(p, q, ops[op]);
     if (!r) return new SrPath;
     auto w = AsWinding(*r);  // results use even-odd; callers fill with winding
-    return wrap(w ? *w : *r);
+    return wrap((w ? *w : *r).makeTransform(SkMatrix::Scale(1 / k, 1 / k)));
 }
 void sr_path_visit(const SrPath *p, SrPathVisitor visit, void *user) {
     if (!p || !visit) return;

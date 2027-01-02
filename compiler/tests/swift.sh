@@ -27,6 +27,7 @@ echo "== many network requests"
 quiet "$SWIFTC" "${F[@]}" -O requests/main.swift -o "$O/requests"
 quiet "$SWIFTC" "${F[@]}" -swift-version 5 requests/protocols.swift -o "$O/protocols"
 quiet "$SWIFTC" "${F[@]}" -swift-version 5 -typecheck optionals.swift && echo "ok   optional members"
+quiet "$SWIFTC" "${F[@]}" -I "$ov/darwin/include" macho.swift -o "$O/macho" && "$O/macho"
 python3 -I requests/server.py > "$O/port" & server=$!
 for _ in $(seq 50); do [ -s "$O/port" ] && break; sleep 0.1; done
 "$O/requests" "$(cat "$O/port")" || { kill $server; exit 1; }
@@ -100,4 +101,11 @@ if [ -e "$ov/include/WebKit/WebKit.h" ] && [ -n "${UIKIT_LIB:-}" ] && [ -n "${OB
   HOME=$O/home LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/audio_toolbox"
   HOME=$O/home LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/c_streams"
   HOME=$O/home LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/web"
+  if [ -e "$ov/include/Metal/Metal.h" ]; then
+    quiet "${C[@]}" -Wno-deprecated-declarations -fsyntax-only metal/Painter.m  # with modules, as most apps are built
+    quiet "${C[@]}" -fno-modules -Wno-deprecated-declarations -c metal/Painter.m -o "$O/Painter.o"
+    quiet "$SWIFTC" "${F[@]}" -Xcc -I"$ov/include" -Xcc -I"$ov/essentials" -Xcc -I../../objc-frameworks/include -I metal metal/main.swift "$O/Painter.o" \
+      -L "$UIKIT_LIB" -L "$OBJC_FRAMEWORKS" -lUIKit -lMediaFrameworks -lCoreFoundation -lswiftMetalPerformanceShaders -Xlinker --allow-shlib-undefined -o "$O/metal"
+    TAPSIM_METALC=$(realpath ../../objc-frameworks/metal/metalc) HOME=$O/home LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/metal"
+  fi
 fi

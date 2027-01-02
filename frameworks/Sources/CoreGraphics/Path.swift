@@ -60,11 +60,12 @@ public class CGPath: Hashable, @unchecked Sendable {
         defer { release(dashed) }
         return CGPath(taking: sr_path_copy_transformed(dashed, sr(transform)))
     }
-    private func combined(_ other: CGPath, _ op: SrPathOp) -> CGPath { CGPath(taking: sr_path_copy_op(ref, other.ref, op) ?? sr_path_create()) }
-    public func union(_ other: CGPath, using rule: CGPathFillRule = .winding) -> CGPath { combined(other, SR_OP_UNION) }
-    public func intersection(_ other: CGPath, using rule: CGPathFillRule = .winding) -> CGPath { combined(other, SR_OP_INTERSECT) }
-    public func subtracting(_ other: CGPath, using rule: CGPathFillRule = .winding) -> CGPath { combined(other, SR_OP_SUBTRACT) }
-    public func symmetricDifference(_ other: CGPath, using rule: CGPathFillRule = .winding) -> CGPath { combined(other, SR_OP_XOR) }
+    /// A path that nothing else holds ends with its last use in Swift, which is before C reads it.
+    private func combined(_ other: CGPath, _ op: SrPathOp, _ rule: CGPathFillRule) -> CGPath { withExtendedLifetime((self, other)) { CGPath(taking: sr_path_copy_op_rule(ref, other.ref, op, rule == .evenOdd) ?? sr_path_create()) } }
+    public func union(_ other: CGPath, using rule: CGPathFillRule = .winding) -> CGPath { combined(other, SR_OP_UNION, rule) }
+    public func intersection(_ other: CGPath, using rule: CGPathFillRule = .winding) -> CGPath { combined(other, SR_OP_INTERSECT, rule) }
+    public func subtracting(_ other: CGPath, using rule: CGPathFillRule = .winding) -> CGPath { combined(other, SR_OP_SUBTRACT, rule) }
+    public func symmetricDifference(_ other: CGPath, using rule: CGPathFillRule = .winding) -> CGPath { combined(other, SR_OP_XOR, rule) }
     public func normalized(using rule: CGPathFillRule = .winding) -> CGPath { union(CGMutablePath(), using: rule) }
     /// Lines in place of the curves, never further from them than the threshold.
     public func flattened(threshold: CGFloat) -> CGPath {
@@ -196,5 +197,5 @@ public final class CGMutablePath: CGPath, @unchecked Sendable {
         }
         sr_path_add_arc_to(ref, sr(tangent1End), sr(tangent2End), Double(radius))
     }
-    public func addPath(_ path: CGPath, transform: CGAffineTransform = .identity) { sr_path_add_path(ref, path.ref, sr(transform)) }
+    public func addPath(_ path: CGPath, transform: CGAffineTransform = .identity) { withExtendedLifetime(path) { sr_path_add_path(ref, path.ref, sr(transform)) } }
 }

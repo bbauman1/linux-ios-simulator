@@ -7,6 +7,3 @@ NSNotificationName const UITextInputCurrentInputModeDidChangeNotification = @"UI
 - (NSString *)identifier { return [[self.primaryLanguage stringByReplacingOccurrencesOfString:@"-" withString:@"_"] stringByAppendingString:@"@sw=QWERTY;hw=Automatic"]; }
 - (NSString *)primaryLanguage { return NSBundle.mainBundle.preferredLocalizations.firstObject ?: @"en-US"; }
 @end
-@implementation UIResponder (UITextInputMode)
-- (UITextInputMode *)textInputMode { return UITextInputMode.currentInputMode; }
-@end
