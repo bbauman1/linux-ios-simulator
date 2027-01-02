@@ -60,7 +60,7 @@ Apple's [Food Truck](https://github.com/apple/sample-food-truck) and [Backyard B
 [Unwrap](https://github.com/twostraws/Unwrap), [Foqos](https://github.com/foqos-community/foqos), [Open GPX Tracker](https://github.com/merlos/iOS-Open-GPX-Tracker), [Swift Charts Examples](https://github.com/jordibruin/Swift-Charts-Examples),
 [ExpenseTracker](https://github.com/alfianlosari/SwiftUICDExpenseTrackerCompleted), [clean-architecture-swiftui](https://github.com/nalexn/clean-architecture-swiftui) and
 [swift-2048](https://github.com/austinzheng/swift-2048). All the sample projects of [Hacking with Swift](https://github.com/twostraws/HackingWithSwift) open too, games included.
-So do the demo apps of thirteen libraries, such as [Alamofire](https://github.com/Alamofire/Alamofire), [Lottie](https://github.com/airbnb/lottie-ios), [SnapKit](https://github.com/SnapKit/SnapKit) and [ScrollKit](https://github.com/danielsaidi/ScrollKit).
+So do the demo apps of fourteen libraries, such as [Alamofire](https://github.com/Alamofire/Alamofire), [Kingfisher](https://github.com/onevcat/Kingfisher), [Lottie](https://github.com/airbnb/lottie-ios), [SnapKit](https://github.com/SnapKit/SnapKit) and [ScrollKit](https://github.com/danielsaidi/ScrollKit).
 We checked most of them only on their first screen, many of them offline, and Ice Cubes without signing in. The weather and sign-in in Food Truck are stand-ins.
 
 If something is missing, the build lists it, and you can leave that code out for tapsim only.
