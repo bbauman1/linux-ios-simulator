@@ -148,7 +148,9 @@
    "sha": "957c6e704b7006bf08f58e2bacba43fe84a9756c",
    "title": "The check before a merge covers changed frameworks with the Objective-C compiler",
    "body": "Network, ModelIO and the frameworks that need them stopped compiling with the compiler for Objective-C apps, and no check before the merge noticed.\n\n- The check now compiles each framework whose folder in `frameworks/Sources` a change touches, and everything that imports it, besides AVKit, Photos, WidgetKit and ActivityKit as before. For most changes that is a few modules more, for AVFoundation itself 59.\n- It also runs for changes in `objc-frameworks/`, which it left out.\n- `compiler/overlay/build-frameworks.py OVERLAY ^Network` builds a framework with all that import it.\n\nSecurity and CryptoKit are now part of that check too. They stopped building after PR 815, and only the release noticed.",
-   "since": 1798901699.2262936
+   "since": 1798901699.2262936,
+   "ok": "957c6e704b7006bf08f58e2bacba43fe84a9756c",
+   "on": "58f7165072badff6e4fde5dbd75cbb20c4b732e7"
   },
   {
    "pr": 1000455,
@@ -205,23 +207,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798904238.4327388,
-  "beat": 1798904238.4327388
+  "since": 1798904241.720339,
+  "beat": 1798904241.720339
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "a525eb9c",
-   "kind": "check",
-   "prs": [
-    1000452
-   ],
-   "shas": [
-    "957c6e704b7006bf08f58e2bacba43fe84a9756c"
-   ],
-   "since": 1798901706.2133806,
-   "beat": 1798904200.0266998
-  },
   {
    "by": "1cf76997",
    "kind": "train",
