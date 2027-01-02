@@ -29,6 +29,7 @@ extension SwiftUI.Color {
 }
 extension UIColor {
     public convenience init(_ color: SwiftUI.Color) {
+        _ = NamedColors.install  // apps do this before any SwiftUI view is shown
         self.init { traits in
             var env = EnvironmentValues()
             env.colorScheme = traits.userInterfaceStyle == .dark ? .dark : .light
