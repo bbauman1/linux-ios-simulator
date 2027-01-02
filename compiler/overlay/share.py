@@ -195,7 +195,7 @@ class Shared:
                     for c in split(m.code[4:], ','):
                         c, _, v = c.partition('='); c = c.strip().strip('`'); n = int(v, 0) if v.strip() else n
                         lines.append(f'  {s.named(d.name, c)} NS_SWIFT_NAME({c}) = {n},'); n += 1
-                s.plain[d.name] = [m for m in d.members if m.kind != 'case']; s.header.append(f'typedef NS_ENUM({NUMBERS[d.parents[0]]}, {d.name}) {{\n' + '\n'.join(lines) + '\n};')
+                s.plain[d.name] = [m for m in d.members if m.kind != 'case']; s.header.append(f'typedef NS_ENUM({NUMBERS[d.parents[0]]}, {d.name}) {{\n' + ('\n'.join(lines) or f'  {d.name[:-1]}None = 0') + '\n};')
             elif d.kind == 'struct' and d.public and 'OptionSet' in d.parents:
                 lines, rest, raw = [], [], 'UInt'
                 for m in d.members:
