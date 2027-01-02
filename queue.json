@@ -66,7 +66,9 @@
    "sha": "e801446166f567b6f4987be56a1f13f42f462150",
    "title": "Keychain, sign-in and Safari pages for Objective-C packages",
    "body": "Packages written in Objective-C, such as Google Sign-In, AppAuth and RevenueCat's, needed things that only Swift code had.\n\n- **Keychain:** SecItemAdd, CopyMatching, Update and Delete work from Objective-C. They use the keychain of the Swift module Security, with iOS's own key names. Before, every call failed.\n- **Frameworks for Objective-C:** LocalAuthentication, the web sign-in sessions of AuthenticationServices and SafariServices, and SFSafariViewController's delegate. Sign in with Apple itself stays Swift only.\n- **Foundation with the compiler for Objective-C:** NSDecimalRound, NSDecimalAdd and the others with pointers to Decimal, and the writing directions of Locale.\n- **Smaller:** `@import CoreMedia`, CGDataProvider from a file name, whole-number constants of Swift frameworks (they were declared as double), UIPasteboard's openURL:.\n\nTests: compiler/tests/objc_frameworks.m covers the keychain, web sessions, local authentication and CoreMedia; compiler/tests/interop_decimals.swift covers the decimals and directions.",
-   "since": 1798849583.6484046
+   "since": 1798849583.6484046,
+   "ok": "e801446166f567b6f4987be56a1f13f42f462150",
+   "on": "79150685dbb517a24c55b1df6b11b078ee2b4e56"
   },
   {
    "pr": 1000247,
@@ -118,23 +120,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798850868.2611604,
-  "beat": 1798850868.2611604
+  "since": 1798850874.5348942,
+  "beat": 1798850874.5348942
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "b89179af",
-   "kind": "check",
-   "prs": [
-    1000246
-   ],
-   "shas": [
-    "e801446166f567b6f4987be56a1f13f42f462150"
-   ],
-   "since": 1798849593.0200593,
-   "beat": 1798850789.0300512
-  },
   {
    "by": "0a743954",
    "kind": "check",
