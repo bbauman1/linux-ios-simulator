@@ -1,7 +1,5 @@
 // What Xcode's canvas shows. Apps have to compile with their previews in them, but never show them. SwiftUI has the rest.
-// One macro for anything of these two, not one for each: then a preview of a SwiftUI view that has more than one line isn't ambiguous.
-@MainActor public protocol _Previewed {}
-extension UIViewController: _Previewed {}
-extension UIView: _Previewed {}
+// One macro for views and view controllers, with a parameter that nobody passes: then Swift takes SwiftUI's wherever both fit,
+// as for a preview of a SwiftUI view that has more than one line.
 @freestanding(declaration)
-public macro Preview<V: _Previewed>(_ name: String? = nil, body: @escaping @MainActor () -> V) = #externalMacro(module: "SwiftUIMacros", type: "PreviewMacro")
+public macro Preview<P: UIResponder>(_ name: String? = nil, body: @escaping @MainActor () -> P, _unused: Void = ()) = #externalMacro(module: "SwiftUIMacros", type: "PreviewMacro")
