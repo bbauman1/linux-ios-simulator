@@ -4032,6 +4032,23 @@ static void TestParts(void) {
 }
 @end
 // What Interface Builder calls attributed text
+/// Keeps the content at 100, as layouts for chats do.
+@interface PinnedLayout : UICollectionViewFlowLayout { @public int times; } @end
+@implementation PinnedLayout
+- (BOOL)shouldInvalidateLayoutForBoundsChange:(CGRect)b { return YES; }
+- (void)invalidateLayoutWithContext:(UICollectionViewLayoutInvalidationContext *)c {
+  if (times++ < 50 && self.collectionView) c.contentOffsetAdjustment = CGPointMake(0, 100 - self.collectionView.contentOffset.y);
+  [super invalidateLayoutWithContext:c];
+}
+@end
+static void TestLayoutThatMovesContent(void) {
+  PinnedLayout *l = [PinnedLayout new];
+  UICollectionView *v = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 0, 300, 400) collectionViewLayout:l];
+  [v layoutIfNeeded];
+  l->times = 0;
+  v.contentOffset = CGPointMake(0, 40);
+  CHECK(v.contentOffset.y == 100 && l->times < 5);
+}
 @interface LateRows : NSObject <UIPickerViewDataSource, UIPickerViewDelegate> { @public NSInteger rows; } @end
 @implementation LateRows
 - (NSInteger)numberOfComponentsInPickerView:(UIPickerView *)p { return 1; }
@@ -4275,7 +4292,7 @@ static void TestLinks(void) {
     TestFirstLayout(); TestTabDuringPop(); TestLinksAndShaking();
   TestParts();
     TestBarThatChangesInLayout();
-  TestPickerRowsBeforeShown(); TestOutletsInVariables(); TestStyledTextInNibs();
+  TestPickerRowsBeforeShown(); TestLayoutThatMovesContent(); TestOutletsInVariables(); TestStyledTextInNibs();
   TestChatFeedback(); TestLooseWindows(); TestEarlyBarLook();
     TestRefilling();
     TestBackTitles();

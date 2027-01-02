@@ -338,8 +338,12 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
 }
 - (void)setBounds:(CGRect)b {
   // Before the first layout there is nothing to start over. Layouts that look at the sections when asked would fix their number too early.
-  if (_placedSize.width > 0 && _collectionViewLayout && !CGRectEqualToRect(b, self.bounds) && [_collectionViewLayout shouldInvalidateLayoutForBoundsChange:b]) [_collectionViewLayout invalidateLayoutWithContext:[_collectionViewLayout invalidationContextForBoundsChange:b]];
+  UICollectionViewLayout *l = _placedSize.width > 0 && !CGRectEqualToRect(b, self.bounds) ? _collectionViewLayout : nil;
+  // The layout compares the old bounds with the new ones first. When it starts over, the view has the new ones:
+  // layouts such as ChatLayout work out there how far the content has to move from where it is now.
+  UICollectionViewLayoutInvalidationContext *c = [l shouldInvalidateLayoutForBoundsChange:b] ? [l invalidationContextForBoundsChange:b] : nil;
   [super setBounds:b];
+  if (c) [l invalidateLayoutWithContext:c];
 }
 - (void)simPlace {
   if (_placing) return;
