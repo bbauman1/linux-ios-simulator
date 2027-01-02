@@ -33,6 +33,7 @@ import SwiftUI
             case "wrap-short": WrapShortPage()
             case "wrap-long": WrapLongPage()
             case "wrap-kinds": WrapKindsPage()
+            case "wrap-sizes": WrapSizesPage()
             case "edges": EdgesPage()
             case "grids": GridsPage()
             case "spacing": SpacingPage()
@@ -482,6 +483,28 @@ struct WrapKindsPage: View {
             }
         }
         .font(.subheadline).frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// The same again in many sizes, as plain sizes and as text styles, each with the same room for its size.
+struct WrapSizesPage: View {
+    private func long(_ font: Font, _ size: CGFloat, inStack: Bool = false) -> some View {
+        let text = Text("Find articles, sources, people, and categories.").font(font), width = size * 17.4
+        return Group { if inStack { VStack(alignment: .leading) { text; Color.red.frame(width: 20, height: 2) }.frame(width: width, alignment: .leading) } else { text.frame(width: width, alignment: .leading) } }
+            .background(Color.yellow.opacity(0.4))
+    }
+    private func short(_ font: Font, _ size: CGFloat) -> some View {
+        Text("Keep the old songs together").font(font).frame(width: size * 10, alignment: .leading).background(Color.green.opacity(0.3))
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach([11, 12, 13, 14, 15, 16, 17], id: \.self) { (size: CGFloat) in long(.system(size: size), size) }
+            long(.caption2, 11); long(.footnote, 13); long(.subheadline, 15); long(.body, 17)
+            long(.system(size: 11), 11, inStack: true); long(.system(size: 15), 15, inStack: true)
+            HStack { short(.system(size: 11), 11); short(.system(size: 17), 17) }
+            HStack { short(.caption2, 11); short(.body, 17) }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
