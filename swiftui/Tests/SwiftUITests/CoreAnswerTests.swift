@@ -79,9 +79,11 @@ import Testing
         var last = ""
         let h = phone(List {
             Button { last = "outer" } label: { HStack { Text("Outer"); Spacer(); Button { last = "inner" } label: { Image(systemName: "star").accessibilityLabel("Inner") }.buttonStyle(.borderless) } }
+            NavigationLink { Text("Page") } label: { HStack { TextField("Name", text: .constant("")); Text("Next") } }
             Toggle(isOn: .constant(true)) { HStack { Text("Switch"); Button("Seventh") { last = "seventh" }.buttonStyle(.borderless) } }
         })
         #expect((h.element(label: "Outer")?.frame[3] ?? 0) >= 44)
+        #expect(h.element(label: "Next")?.children.map(\.role) == ["textField"])
         #expect(h.element(label: "Switch")?.role == "switch")
         h.tap(h.element(label: "Inner"))
         #expect(last == "inner")
@@ -126,5 +128,20 @@ import Testing
         let h = phone(VStack { Page() })
         h.tap(h.element(label: "More"))
         #expect(h.labels.sorted() == ["More", "named 1", "plain 1", "plain 2"])
+    }
+    /// A tab without a picture has its title where the others have theirs.
+    @Test func titlesOfTabsWithoutPictures() throws {
+        let h = phone(TabView {
+            Text("One").tabItem { Text("Words") }
+            Text("Two").tabItem { Label("Both", systemImage: "star") }
+            Text("Three").tabItem { Image(systemName: "star"); Text("Apart") }
+        })
+        func texts(_ node: RenderNode, _ y: CGFloat) -> [(String, CGFloat)] {
+            let top = y + node.frame.minY
+            if case .text(let text) = node.content { return [(text.string, top)] }
+            return node.children.flatMap { texts($0, top) }
+        }
+        let tops = texts(h.render(), 0).filter { ["Words", "Both", "Apart"].contains($0.0) }.map(\.1)
+        #expect(tops.count == 3 && Set(tops).count == 1, "\(tops)")
     }
 }

@@ -13,7 +13,7 @@ extension CGImage {
   public var shouldToneMap: Bool { get { _simKept(self, "shouldToneMap") ?? false } set { _simKeep(self, "shouldToneMap", newValue) } }
 }
 extension CGBitmapInfo {
-  public var component: CGImageComponentInfo { .float }
+  public var component: CGImageComponentInfo { CGImageComponentInfo(rawValue: rawValue & 0xf00) ?? .integer }
 }
 extension CGColor {
   public var contentHeadroom: Float { get { _simKept(self, "contentHeadroom") ?? 0 } set { _simKeep(self, "contentHeadroom", newValue) } }
@@ -28,16 +28,6 @@ extension CGFont {
   public var tableTags: CFArray? { get { _simKept(self, "tableTags") ?? nil } set { _simKeep(self, "tableTags", newValue) } }
   public var variations: CFDictionary? { get { _simKept(self, "variations") ?? nil } set { _simKeep(self, "variations", newValue) } }
   public var variationAxes: CFArray? { get { _simKept(self, "variationAxes") ?? nil } set { _simKeep(self, "variationAxes", newValue) } }
-}
-extension CGPDFDocument {
-  public var catalog: CGPDFDictionaryRef? { get { _simKept(self, "catalog") ?? nil } set { _simKeep(self, "catalog", newValue) } }
-  public var fileIdentifier: CGPDFArrayRef? { get { _simKept(self, "fileIdentifier") ?? nil } set { _simKeep(self, "fileIdentifier", newValue) } }
-  public var info: CGPDFDictionaryRef? { get { _simKept(self, "info") ?? nil } set { _simKeep(self, "info", newValue) } }
-  public var accessPermissions: CGPDFAccessPermissions { get { _simKept(self, "accessPermissions") ?? [] } set { _simKeep(self, "accessPermissions", newValue) } }
-  public var outline: CFDictionary? { get { _simKept(self, "outline") ?? nil } set { _simKeep(self, "outline", newValue) } }
-}
-extension CGPDFPage {
-  public var dictionary: CGPDFDictionaryRef? { get { _simKept(self, "dictionary") ?? nil } set { _simKeep(self, "dictionary", newValue) } }
 }
 extension CGDataConsumer {
   public static var typeID: CFTypeID { _missing() }

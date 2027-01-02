@@ -126,3 +126,39 @@ struct LabelsPage: View {
         }
     }
 }
+
+/// How much room a list leaves at its sides, by its own width.
+struct ListWidthsPage: View {
+    @State private var places: [Int: [String]] = [:]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach([240, 300, 320, 360, 374, 375, 380, 385, 389, 390, 393], id: \.self) { width in
+                List {
+                    Text("\(width)").onGeometryChange(for: String.self) { short($0.frame(in: .global)) } action: { places[width, default: ["", ""]][0] = $0 }
+                        .listRowBackground(Color.yellow.onGeometryChange(for: String.self) { short($0.frame(in: .global)) } action: { places[width, default: ["", ""]][1] = $0 })
+                }
+                .listStyle(.insetGrouped).frame(width: CGFloat(width), height: 52)
+            }
+            ForEach(places.sorted { $0.key < $1.key }, id: \.key) { Text("\($0.key): text \($0.value[0]), row \($0.value[1])").font(.system(size: 9)).frame(height: 9) }
+        }
+    }
+}
+
+/// How cells over several columns share the width with the others.
+struct GridSpansPage: View {
+    private let long = "A longer text that needs several lines here"
+    private func box(_ color: Color, _ width: CGFloat) -> some View { color.frame(width: width, height: 20) }
+    var body: some View {
+        VStack(spacing: 8) {
+            Grid(horizontalSpacing: 4, verticalSpacing: 4) { Text("A title over all columns"); GridRow { Text(long); box(.green, 50) } }.border(.red)
+            Grid(horizontalSpacing: 4, verticalSpacing: 4) { Divider(); GridRow { Text(long); box(.green, 50) } }.border(.red)
+            Grid(horizontalSpacing: 4, verticalSpacing: 4) { Divider().gridCellUnsizedAxes(.horizontal); GridRow { Text(long); box(.green, 50) } }.border(.red)
+            Grid(horizontalSpacing: 4, verticalSpacing: 4) { GridRow { Text("Two columns wide").gridCellColumns(2); box(.blue, 30) }; GridRow { Text(long); box(.green, 50); Text("End") } }.border(.red)
+            Grid(horizontalSpacing: 4, verticalSpacing: 4) { GridRow { Text(long).gridCellColumns(2); box(.blue, 30) }; GridRow { Text("One two three four"); box(.green, 50); Text("End") } }.border(.red)
+            Grid(horizontalSpacing: 4, verticalSpacing: 4) { GridRow { Color.orange.frame(height: 20); box(.green, 50) } }.border(.red)
+            Grid(horizontalSpacing: 4, verticalSpacing: 4) { GridRow { Color.orange; box(.green, 50) } }.frame(height: 30).border(.red)
+            Grid(horizontalSpacing: 4, verticalSpacing: 4) { GridRow { Color.orange; box(.green, 50) }; GridRow { Color.purple.gridCellColumns(2) } }.frame(height: 50).border(.red)
+        }
+        .frame(width: 300)
+    }
+}
