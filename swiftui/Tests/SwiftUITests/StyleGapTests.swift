@@ -44,7 +44,7 @@ import Testing
         h.tap(h.element(label: "Go"))
         #expect(h.labels.contains("No Results for “zebra”"))
     }
-    /// Of two sections next to each other, the smaller spacing counts, also against the list's own.
+    /// On iOS 18.0 two sections with spacings of their own share them, and one next to a section without any has all of it.
     @Test func aSectionHasItsOwnSpacing() {
         let h = phone(List {
             Section { Text("a") }
@@ -54,8 +54,8 @@ import Testing
             Section { Text("e") }.listSectionSpacing(80)
         })
         let tops = ["a", "b", "c", "d", "e"].map { h.element(label: $0)!.frame[1] }
-        let gaps = zip(tops, tops.dropFirst()).map { $1 - $0 }, usual = 35 + 1.0 / 3
-        #expect(abs(gaps[0] - gaps[1]) < 0.01 && abs(gaps[2] - gaps[0] - 14) < 0.01 && abs(gaps[3] - gaps[0] - (usual - 6)) < 0.01)
+        let gaps = zip(tops, tops.dropFirst()).map { $1 - $0 }
+        #expect(zip(gaps, [0.0, 7, 14, 74]).allSatisfy { abs($0 - gaps[0] - $1) < 0.01 })
     }
     @Test func aViewKnowsAboutTheSearchAndEndsIt() throws {
         let h = phone(SearchScreen())

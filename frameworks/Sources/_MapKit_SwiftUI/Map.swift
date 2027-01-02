@@ -767,6 +767,8 @@ public struct MapPitchToggle: View {
     }
   }
 }
+/// The name it had first.
+public typealias MapPitchButton = MapPitchToggle
 public struct MapPitchSlider: View { public init(scope: Namespace.ID? = nil) {}; public var body: some View { EmptyView() } }
 public struct MapZoomStepper: View { public init(scope: Namespace.ID? = nil) {}; public var body: some View { EmptyView() } }
 public struct MapUserLocationButton: View {

@@ -138,10 +138,13 @@ public struct Color: Hashable, Sendable {
         public static let label = Self(color: .primary), secondaryLabel = Self(color: .secondary), tertiaryLabel = Self(color: .tertiary), quaternaryLabel = Self(color: .quaternary)
         public static let systemBackground = Self(color: .systemBackground), secondarySystemBackground = Self(color: surface(0xF2F2F7, 0x1C1C1E, 0x2C2C2E)), tertiarySystemBackground = Self(color: surface(0xFFFFFF, 0x2C2C2E, 0x3A3A3C))
         public static let systemGroupedBackground = Self(color: .groupedBackground), secondarySystemGroupedBackground = Self(color: .groupedCell), tertiarySystemGroupedBackground = Self(color: surface(0xF2F2F7, 0x2C2C2E, 0x3A3A3C))
-        public static let separator = Self(color: .separator), systemFill = Self(color: .fill), secondarySystemFill = Self(color: .secondaryFill)
+        public static let separator = Self(color: .separator), systemFill = Self(color: .fill), secondarySystemFill = Self(color: .secondaryFill), tertiarySystemFill = Self(color: .tertiaryFill), quaternarySystemFill = Self(color: .quaternaryFill)
+        public static let opaqueSeparator = Self(color: adaptive(0xC6C6C8, 0x38383A)), placeholderText = Self(color: .placeholder), link = Self(color: adaptive(0x007AFF, 0x0984FF)), tintColor = Self(color: .accentColor)
+        public static let darkText = Self(color: .black), lightText = Self(color: Color(white: 1, opacity: 0.6)), darkGray = Self(color: Color(white: 1.0 / 3)), lightGray = Self(color: Color(white: 2.0 / 3))
         public static let systemGray = Self(color: .gray), systemGray2 = Self(color: adaptive(0xAEAEB2, 0x636366)), systemGray3 = Self(color: adaptive(0xC7C7CC, 0x48484A))
         public static let systemGray4 = Self(color: adaptive(0xD1D1D6, 0x3A3A3C)), systemGray5 = Self(color: adaptive(0xE5E5EA, 0x2C2C2E)), systemGray6 = Self(color: adaptive(0xF2F2F7, 0x1C1C1E))
         public static let systemBlue = Self(color: .blue), systemRed = Self(color: .red), systemGreen = Self(color: .green), systemOrange = Self(color: .orange), systemYellow = Self(color: .yellow)
+        public static let systemPink = Self(color: .pink), systemPurple = Self(color: .purple), systemIndigo = Self(color: .indigo), systemTeal = Self(color: .teal), systemMint = Self(color: .mint), systemCyan = Self(color: .cyan), systemBrown = Self(color: .brown)
     }
     /// A color with a value for light screens, one for dark ones, and one for what lies above a dark screen, such as a sheet.
     @_spi(Host) public init(light: Resolved, dark: Resolved, elevated: Resolved) { self.init(.surface(light: light, dark: dark, elevated: elevated)) }
@@ -321,6 +324,10 @@ func makeFillNode(_ context: NodeContext, _ style: @escaping @MainActor (LeafNod
 public protocol ShapeStyle: Sendable {
     associatedtype Resolved: ShapeStyle = Never
     func resolve(in environment: EnvironmentValues) -> Resolved
+}
+/// For a style that only names itself one, such as an enumeration of colors. Nothing can be drawn with it.
+extension ShapeStyle where Resolved == Never {
+    @_disfavoredOverload public func resolve(in environment: EnvironmentValues) -> Never { fatalError("\(Self.self) has no resolve(in:)") }
 }
 extension Never: ShapeStyle {
     public func resolve(in environment: EnvironmentValues) -> Never { fatalError() }
