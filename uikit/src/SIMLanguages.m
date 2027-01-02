@@ -67,9 +67,12 @@ static NSString *Match(NSArray<NSString *> *all, NSString *wanted) {
 }
 - (NSArray<NSString *> *)preferredLocalizations {
   NSMutableArray<NSString *> *all = [self.localizations mutableCopy], *wanted = [NSLocale.preferredLanguages mutableCopy] ?: [NSMutableArray new];
+  BOOL base = [all containsObject:@"Base"];
   [all removeObject:@"Base"];
   // Without any of the phone's languages an app runs in the one it was written in.
   NSString *own = self.infoDictionary[@"CFBundleDevelopmentRegion"];
+  // The Base folder is in that language. An English app with only Arabic beside Base was Arabic.
+  if (base && all.count && [own isKindOfClass:NSString.class] && own.length && !Match(all, own)) [all insertObject:own atIndex:0];
   if ([own isKindOfClass:NSString.class] && own.length) [wanted addObject:own];
   if (all.count) return [NSBundle preferredLocalizationsFromArray:all forPreferences:wanted];
   return [own isKindOfClass:NSString.class] && own.length ? @[ own ] : @[];

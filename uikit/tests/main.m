@@ -3083,6 +3083,14 @@ static void TestBarsAndCommands(void) {
   hidden.selectedRange = NSMakeRange(2, 1);
   hidden.contentOffset = CGPointMake(0, 20);
   CHECK(hidden.scrolls && hidden.changes, "and of a text view: %d %d", hidden.scrolls, hidden.changes);
+  {
+    // An English app whose only other language is Arabic: the Base folder stands for English.
+    NSString *folder = [NSTemporaryDirectory() stringByAppendingPathComponent:@"base-and-arabic.bundle"];
+    for (NSString *l in @[ @"Base.lproj", @"ar.lproj" ])
+      [NSFileManager.defaultManager createDirectoryAtPath:[folder stringByAppendingPathComponent:l] withIntermediateDirectories:YES attributes:nil error:NULL];
+    [@{@"CFBundleDevelopmentRegion" : @"en"} writeToFile:[folder stringByAppendingPathComponent:@"Info.plist"] atomically:YES];
+    CHECK([[NSBundle bundleWithPath:folder].preferredLocalizations.firstObject isEqual:@"en"]);
+  }
   NSArray *(^fits)(NSArray *, NSString *) = ^(NSArray *all, NSString *wanted) { return [NSBundle preferredLocalizationsFromArray:all forPreferences:@[ wanted ]]; };
   CHECK([fits(@[ @"ro", @"en_GB", @"en" ], @"en-US") isEqual:@[ @"en" ]] && [fits(@[ @"ro", @"en-GB" ], @"en-US") isEqual:@[ @"en-GB" ]]);
   CHECK([fits(@[ @"it", @"zh_CN", @"zh_TW" ], @"zh-Hant-HK") isEqual:@[ @"zh_TW" ]] && [fits(@[ @"zh_HK", @"zh-Hans" ], @"zh-Hans-US") isEqual:@[ @"zh-Hans" ]]);
