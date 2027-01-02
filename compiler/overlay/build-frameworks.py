@@ -99,9 +99,10 @@ def coreaudiotypes(): modules('CoreAudioCTypes', 'CoreMIDITypes'); return []
 def audiotoolbox():   # C's functions, and a header for them under each of the names that C code imports
     d = inc + '/AudioToolbox'; os.makedirs(d, exist_ok=True); swift = tmp + '/AudioToolbox/ForC.swift'
     subprocess.run([sys.executable, here + '/c-functions.py', 'AudioToolbox', root, d + '/AudioToolboxC.h', swift], check=True, stdout=subprocess.DEVNULL)
-    with open(d + '/AudioToolbox.h', 'w') as f: f.write('#ifdef __swift__\n' + open(own('AudioToolbox')).read() + '#else\n#include <AudioToolbox/AudioToolboxC.h>\n#endif\n')
+    with open(d + '/AudioToolbox.h', 'w') as f: f.write('#ifdef __swift__\n' + open(own('AudioToolbox')).read() + '#else\n#include <AudioToolbox/AudioToolboxC.h>\n#endif\n#ifdef __OBJC__\n#import <AudioToolbox/SIMAudioUnit.h>\n#endif\n')
+    shutil.copy(here + '/objc/AUAudioUnit.h', d + '/SIMAudioUnit.h')
     for n in [f'AudioToolbox/{h}.h' for h in ('AudioServices', 'AudioQueue', 'AudioFile', 'AudioFileStream', 'AudioFormat', 'AudioConverter', 'ExtendedAudioFile', 'AUGraph', 'MusicPlayer', 'MusicDevice',
-              'AudioComponent', 'AudioUnit', 'AudioUnitProperties', 'AudioUnitParameters', 'AudioOutputUnit', 'AUComponent')] + [f'AudioUnit/{h}.h' for h in ('AudioUnit', 'AudioUnitProperties', 'AudioUnitParameters', 'AudioComponent', 'AUComponent',
+              'AudioComponent', 'AudioUnit', 'AudioUnitProperties', 'AudioUnitParameters', 'AudioOutputUnit', 'AUComponent', 'AUAudioUnit', 'AUAudioUnitImplementation', 'AUParameters')] + [f'AudioUnit/{h}.h' for h in ('AudioUnit', 'AudioUnitProperties', 'AudioUnitParameters', 'AudioComponent', 'AUComponent',
               'AudioOutputUnit', 'MusicDevice')] + ['CoreAudio/CoreAudioTypes.h', 'CoreAudioTypes/CoreAudioTypes.h', 'CoreAudioTypes/CoreAudioBaseTypes.h']:
         os.makedirs(os.path.dirname(f'{inc}/{n}'), exist_ok=True)
         with open(f'{inc}/{n}', 'w') as f: f.write('#pragma once\n#include <AudioToolbox/AudioToolbox.h>\n')
@@ -125,8 +126,8 @@ INSIDE = {'_Metal_UIKit': 'Metal'}
 IN_C = {'CoreText', 'ImageIO', 'MobileCoreServices'}
 # Classes that Objective-C code makes subclasses of. Those lack Swift's table of methods, so each method is found by its Objective-C name
 # or can't be overridden.
-SUBCLASSED = {'WebKit': 'WKWebView', 'MetalKit': 'MTKView', '_Metal_UIKit': 'CAMetalLayer'}
-NOT_IN_OBJC = re.compile(r'\basync\b|Result<|: FullscreenState|_ javaScript: String, in frame|WKFindConfiguration|completionHandler: \(@MainActor @Sendable \(Result')
+SUBCLASSED = {'WebKit': 'WKWebView', 'MetalKit': 'MTKView', '_Metal_UIKit': 'CAMetalLayer', 'AudioToolbox': 'AUAudioUnit'}
+NOT_IN_OBJC = re.compile(r'SpatialAudioExperience|AUMessageChannel|static func _|\basync\b|Result<|: FullscreenState|_ javaScript: String, in frame|WKFindConfiguration|completionHandler: \(@MainActor @Sendable \(Result')
 def own(n): return f'{here}/objc/{n}.h'
 def constants(n, files):
     """The module's strings and numbers as Objective-C's constants: declarations and definitions."""
