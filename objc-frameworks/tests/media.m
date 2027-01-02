@@ -8,6 +8,7 @@
 #import <CoreImage/CoreImage.h>
 #import <CoreMotion/CoreMotion.h>
 #import <Photos/Photos.h>
+#import <AssetsLibrary/AssetsLibrary.h>
 #include <mach/mach.h>
 #import <UIKit/UIKit.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
@@ -305,6 +306,24 @@ int main(void) {
     __block NSString *kind;
     [PHImageManager.defaultManager requestImageDataAndOrientationForAsset:first options:now resultHandler:^(NSData *d, NSString *t, uint32_t turn, NSDictionary *info) { kind = d.length && turn == 1 ? t : nil; }];
     CHECK([kind isEqual:@"public.png"]);
+    // The same pictures through the older AssetsLibrary
+    ALAssetsLibrary *older = [ALAssetsLibrary new];
+    NSMutableArray *names = [NSMutableArray array];
+    __block NSInteger counted = 0, ends = 0;
+    __block NSURL *url;
+    __block ALAsset *found;
+    __block BOOL ready = NO;
+    [older enumerateGroupsWithTypes:ALAssetsGroupAll usingBlock:^(ALAssetsGroup *group, BOOL *stop) {
+      if (!group) { ready = YES; return; }
+      [group setAssetsFilter:ALAssetsFilter.allPhotos];
+      [names addObject:[group valueForProperty:ALAssetsGroupPropertyName]];
+      [group enumerateAssetsUsingBlock:^(ALAsset *a, NSUInteger i, BOOL *s) { if (a) counted++, url = [a valueForProperty:ALAssetPropertyAssetURL]; else ends++; }];
+    } failureBlock:nil];
+    for (int i = 0; i < 100 && !ready; i++) [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.02]];
+    CHECK(([names isEqual:@[@"Camera Roll", @"Trip"]]) && counted == 3 && ends == 2);
+    [older assetForURL:url resultBlock:^(ALAsset *a) { found = a; } failureBlock:nil];
+    for (int i = 0; i < 100 && !found; i++) [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.02]];
+    CHECK(CGImageGetWidth(found.defaultRepresentation.fullResolutionImage) == 80 && CGImageGetWidth(found.thumbnail) && [found.defaultRepresentation.UTI isEqual:@"public.png"] && found.defaultRepresentation.size > 0);
     PHFetchResultChangeDetails *news = [[PHChange new] changeDetailsForFetchResult:empty];
     CHECK(news.insertedIndexes.count == 2 && !news.removedIndexes.count && news.fetchResultAfterChanges.count == 2);
     CHECK([PHPhotoLibrary.sharedPhotoLibrary performChangesAndWait:^{ [PHAssetChangeRequest deleteAssets:(id)all]; } error:NULL] && ![PHAsset fetchAssetsWithOptions:nil].count);

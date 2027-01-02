@@ -1234,7 +1234,8 @@ public final class Planner {
         if !host, isCxx, !toolchain.objcInterop, target.sources.contains(where: { $0.path.pathExtension == "mm" }) { arguments += ["-include", "cmath"] }
         // abseil itself is built for Linux, but the C++ above expects this destructor outside of the header, as on Apple's systems.
         if isCxx, toolchain.objcInterop, source.path.hasSuffix("/absl/synchronization/mutex.cc") { arguments.append("-DABSL_BUILD_DLL=1") }
-        arguments += settings.list("OTHER_CFLAGS").filter { !["-ObjC", "$(inherited)"].contains($0) }
+        // CocoaPods turned this off for apps from before iOS 6. Queues are always objects here, and the other frameworks' headers rely on it.
+        arguments += settings.list("OTHER_CFLAGS").filter { !["-ObjC", "$(inherited)", "-DOS_OBJECT_USE_OBJC=0"].contains($0) }
         if isCxx { arguments += settings.list("OTHER_CPLUSPLUSFLAGS").filter { !settings.list("OTHER_CFLAGS").contains($0) } }
         arguments += source.flags
         add("Compile \(source.path.lastPathComponent)", arguments, inputs: [source.path] + inputs, outputs: [base + ".o"],
