@@ -247,7 +247,12 @@ void SIMReactToTouch(UIView *v, BOOL down, CGFloat radius, CGFloat tint) {
 - (void)reset { [super reset]; [self simGone:_fingers]; }
 @end
 
-@implementation UIVisualEffectView { UIView *_back; BOOL _capsule; SIMGlassPress *_press; }
+@implementation UIVisualEffectView { UIView *_back; BOOL _capsule; SIMGlassPress *_press; NSString *_group; }
+// Private in UIKit, used by key: effects of one group see the same picture behind them. Only kept.
+- (NSString *)_groupName { return _group; }
+- (void)_setGroupName:(NSString *)n { _group = [n copy]; }
+- (NSString *)groupName { return _group; }
+- (void)setGroupName:(NSString *)n { _group = [n copy]; }
 - (instancetype)initWithFrame:(CGRect)f { if ((self = [super initWithFrame:f])) [self simSetUp:nil]; return self; }
 - (instancetype)initWithEffect:(UIVisualEffect *)e { if ((self = [super initWithFrame:CGRectZero])) [self simSetUp:e]; return self; }
 - (instancetype)initWithCoder:(NSCoder *)coder {

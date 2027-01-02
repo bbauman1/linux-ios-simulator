@@ -44,6 +44,7 @@ UIPageViewControllerOptionsKey const UIPageViewControllerOptionSpineLocationKey 
   BOOL _known, _placing, _told, _programmatic;  // neighbours were asked for; geometry is changing; the delegate knows of a transition
   void (^_done)(BOOL);
 }
+- (UIScrollView *)scrollView { return _scroll; }  // private in UIKit, read by key
 - (instancetype)initWithTransitionStyle:(UIPageViewControllerTransitionStyle)s navigationOrientation:(UIPageViewControllerNavigationOrientation)o options:(NSDictionary *)d {
   if ((self = [super initWithNibName:nil bundle:nil])) {
     _transitionStyle = s; _navigationOrientation = o;

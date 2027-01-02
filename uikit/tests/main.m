@@ -13576,6 +13576,24 @@ static void TestSmallWindow(NSString *dir) {
 }
 
 // What LNPopupController asks UIKit for
+// What LNPopupController reads and sets by key
+@interface LookObserver : NSObject
+@property (nonatomic) int told;
+@end
+@implementation LookObserver
+- (void)appearance:(UIBarAppearance *)a categoriesChanged:(NSInteger)what { _told++; }
+@end
+static void TestPrivateKeys(void) {
+  UIToolbarAppearance *look = [UIToolbarAppearance new]; LookObserver *o = [LookObserver new];
+  [look setValue:o forKey:@"changeObserver"]; look.backgroundColor = UIColor.redColor; CHECK(o.told == 1);
+  look.buttonAppearance.normal.titleTextAttributes = @{NSForegroundColorAttributeName: UIColor.redColor}; CHECK(o.told == 2);
+  UIVisualEffectView *e = [[UIVisualEffectView alloc] initWithEffect:nil]; [e setValue:@"bars" forKey:@"groupName"]; CHECK([[e valueForKey:@"groupName"] isEqual:@"bars"]);
+  UIPageViewController *p = [[UIPageViewController alloc] initWithTransitionStyle:UIPageViewControllerTransitionStyleScroll navigationOrientation:UIPageViewControllerNavigationOrientationHorizontal options:nil];
+  (void)p.view; CHECK([[p valueForKey:@"scrollView"] isKindOfClass:UIScrollView.class]);
+  UIToolbar *bar = [UIToolbar new]; [bar setValue:@1 forKey:@"_simNotThere"]; CHECK([bar valueForKey:@"_simNotThere"] == nil && ![[bar valueForKeyPath:@"visualProvider.toolbarIsSmall"] boolValue]);
+  NSString *why; @try { [bar setValue:@1 forKey:@"colour"]; } @catch (NSException *x) { why = [x.name isEqual:NSUndefinedKeyException] ? x.reason : nil; }
+  CHECK([why hasPrefix:@"[<UIToolbar 0x"] && [why hasSuffix:@"setValue:forUndefinedKey:]: this class is not key value coding-compliant for the key colour."]);
+}
 static void TestNamesOfPopupBars(void) {
   void *functions[] = {(void *)&objc_setAssociatedObject, (void *)&objc_getAssociatedObject};  // an app uses them as keys
   NSObject *o = [NSObject new];
@@ -13708,7 +13726,7 @@ int main(int argc, char **argv) {
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
-    TestOwnViewsBesideLabels(); TestAnchorsInReusedRows(); TestLateAlertActions(); TestOwnBars(); TestBarButtonWithoutTarget(); TestWideSymbolInBar(); TestBarHiddenByApp(); TestInsetBeforeFirstLayout(); TestTurnedCells(); TestOwnDealloc(); TestBarRegions(); TestDynamicRangeNames(); TestRestlessLayout(); TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestNamesOfPopupBars(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestReleasedWindows(); TestReleasedFields(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+    TestOwnViewsBesideLabels(); TestAnchorsInReusedRows(); TestLateAlertActions(); TestOwnBars(); TestBarButtonWithoutTarget(); TestWideSymbolInBar(); TestBarHiddenByApp(); TestInsetBeforeFirstLayout(); TestTurnedCells(); TestOwnDealloc(); TestBarRegions(); TestDynamicRangeNames(); TestRestlessLayout(); TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestNamesOfPopupBars(); TestPrivateKeys(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestReleasedWindows(); TestReleasedFields(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
       TestNextPageWhileOneLeaves();

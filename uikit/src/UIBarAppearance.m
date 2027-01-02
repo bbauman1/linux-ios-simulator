@@ -1,5 +1,6 @@
 // Appearances of bars. A change to one that a bar has reaches the bar at once.
 #import "UIBarAppearancePrivate.h"
+#import "SIMNib.h"
 #import <objc/runtime.h>
 
 static char kParent;
@@ -49,6 +50,7 @@ static void Changed(id part) {
   if ([_backgroundEffect conformsToProtocol:@protocol(NSCoding)]) [c encodeObject:(id)_backgroundEffect forKey:@"effect"];
 }
 - (instancetype)initWithCoder:(NSCoder *)c {
+  if (![c isKindOfClass:NSKeyedUnarchiver.class]) { if ((self = [self init])) SIMNibDecode(c, self); return self; }  // from a storyboard
   if ((self = [self initWithIdiom:[c decodeIntegerForKey:@"idiom"]])) {
     _overrideUserInterfaceStyle = [c decodeIntegerForKey:@"style"];
     _backgroundImageContentMode = [c decodeIntegerForKey:@"mode"]; _backgroundColor = [c decodeObjectForKey:@"color"]; _shadowColor = [c decodeObjectForKey:@"shadow"]; _backgroundEffect = [c decodeObjectForKey:@"effect"];
