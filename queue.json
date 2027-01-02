@@ -102,7 +102,9 @@
    "sha": "5d2c770d6ec11afe90606ef63ac60a0e7cd88626",
    "title": "Long lines in text fields follow the cursor, and fields align their text",
    "body": "SwiftUI's text fields of one line, found by looking at pictures of open source apps while something typed into them:\n\n- A text longer than its field ended in \"\u2026\" while someone typed, and the cursor stood below the line, somewhere in the middle. The line now moves along so that the cursor stays in view, and only as far as it has to. Without the keyboard it ends in dots, as before.\n- `multilineTextAlignment(.trailing)` and `.center` were ignored in fields of one line, for the text and the placeholder. They are common in forms, for amounts.\n- The line below a list's row starts at the field's edge, wherever its text stands.\n\nTested with new tests (`FieldLineTests`), all 856 tests of SwiftUI before the last point and the tests of lists, rows and fields after it, and a form with every case as a picture.",
-   "since": 1798892076.8561351
+   "since": 1798892076.8561351,
+   "ok": "5d2c770d6ec11afe90606ef63ac60a0e7cd88626",
+   "on": "2a6f945a177c5372a2750874072abe399f29ea5b"
   },
   {
    "pr": 1000414,
@@ -150,14 +152,14 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798893739.1100643,
-  "beat": 1798893739.1100643
+  "since": 1798893748.1501505,
+  "beat": 1798893748.150151
  },
  "limit": 8,
  "runs": [
   {
    "by": "75a813e8",
-   "kind": "check",
+   "kind": "train",
    "prs": [
     1000412
    ],
