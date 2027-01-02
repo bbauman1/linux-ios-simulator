@@ -144,7 +144,7 @@ extension PKCanvasView: PKToolPickerObserver {
   private var widths = false, filled = CGSize.zero, isFolded = true
   private let row = UIScrollView(), back = UIView()
   var floats: Bool { traitCollection.userInterfaceIdiom == .pad && (superview?.bounds.width ?? 0) >= 600 }
-  private var isButton: Bool { if #available(iOS 26, *) { isFolded && !floats } else { false } }
+  private var isButton: Bool { (Int(UIDevice.current.systemVersion.prefix { $0 != "." }) ?? 26) >= 26 && isFolded && !floats }
   init(_ picker: PKToolPicker) {
     self.picker = picker; super.init(frame: .zero)
     back.backgroundColor = UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 0.17, alpha: 1) : UIColor(red: 245 / 255, green: 246 / 255, blue: 244 / 255, alpha: 1) }
@@ -179,7 +179,7 @@ extension PKCanvasView: PKToolPickerObserver {
     var ends: CGFloat = bounds.width - (floats ? 54.5 : 20)
     if floats {
       let grip = UIView(frame: CGRect(x: bounds.width / 2 - 17.5, y: 6, width: 35, height: 5)); grip.backgroundColor = .systemFill.withAlphaComponent(0.1); grip.layer.cornerRadius = 2.5; addSubview(grip)
-      let undo = owner?.undoManager, back = button("arrow.uturn.backward", "Undo", CGRect(x: 22.5, y: 38.5, width: 32, height: 32)) { [weak self] in undo?.undo(); self?.fill() }, again = button("arrow.uturn.forward", "Redo", CGRect(x: 65, y: 38.5, width: 32, height: 32)) { [weak self] in undo?.redo(); self?.fill() }; back.isEnabled = undo?.canUndo == true; again.isEnabled = undo?.canRedo == true
+      let undo = owner?.undoManager, back = button("arrow.uturn.backward", "Undo", CGRect(x: 22.5, y: 38.5, width: 32, height: 32)) { [weak self] in undo?.undo(); self?.fill() }, again = button("arrow.uturn.forward", "Redo", CGRect(x: 65, y: 38.5, width: 32, height: 32)) { [weak self] in undo?.redo(); self?.fill() }; back.isEnabled = undo?.canUndo == true; again.isEnabled = undo?.canRedo == true; for one in [back, again] where !one.isEnabled { one.imageView?.alpha = 0.35 }
     } else { let line = UIView(frame: CGRect(x: 0, y: 75, width: bounds.width, height: 1)); line.backgroundColor = .systemGray3; addSubview(line) }
     // At the right end, if the app wants them
     if picker.prefersDismissControlVisible { _ = button("checkmark", "Done", CGRect(x: ends, y: floats ? 38.5 : 24, width: 32, height: 32)) { [weak self] in self?.picker.close() }; ends -= 42.5 }
@@ -198,13 +198,20 @@ extension PKCanvasView: PKToolPickerObserver {
     }
     row.contentSize = CGSize(width: x + 8, height: row.bounds.height); guard let color = current.color else { return }
     guard floats else { addWell(CGRect(x: colors, y: 26, width: 28, height: 28), color); return }
-    for (i, (name, one)) in [("Black", UIColor.black), ("Blue", .systemBlue), ("Green", .systemGreen), ("Yellow", .systemYellow), ("Red", .systemRed)].enumerated() {
+    for (i, (name, one)) in [("Black", UIColor.black), ("Blue", Self.color(21, 126, 251)), ("Green", Self.color(83, 215, 105)), ("Yellow", Self.color(254, 208, 48)), ("Red", Self.color(252, 49, 66))].enumerated() {
       let new = UIButton(primaryAction: UIAction { [weak self] _ in current.color = one.withAlphaComponent(color.cgColor.alpha); self?.picker.changed() }), same = one.resolvedColor(with: traitCollection) == color.withAlphaComponent(1).resolvedColor(with: traitCollection)
       new.frame = CGRect(x: colors + CGFloat(i % 3) * 42.5, y: i < 3 ? 17 : 58.5, width: 31, height: 31); new.backgroundColor = PKInkingTool.convertColor(one, from: .light, to: traitCollection.userInterfaceStyle); new.layer.cornerRadius = 15.5; new.accessibilityLabel = name
       if same { let ring = UIView(frame: new.bounds.insetBy(dx: 3, dy: 3)); ring.layer.cornerRadius = 12.5; ring.layer.borderWidth = 2; ring.layer.borderColor = back.backgroundColor?.resolvedColor(with: traitCollection).cgColor; ring.isUserInteractionEnabled = false; new.addSubview(ring) }; addSubview(new)
     }
-    addWell(CGRect(x: colors + 85, y: 58.5, width: 31, height: 31), color)
+    let place = CGRect(x: colors + 85, y: 58.5, width: 31, height: 31), wheel = CAGradientLayer(), middle = CAGradientLayer(), cover = UIView(frame: place); addWell(place, color)
+    // A wheel of all colors covers the well. From the right: red, magenta, blue, cyan, green, yellow, orange
+    wheel.type = .conic; wheel.startPoint = CGPoint(x: 0.5, y: 0.5); wheel.endPoint = CGPoint(x: 1, y: 0.5)
+    wheel.colors = [(231, 62, 64), (197, 70, 210), (106, 61, 231), (70, 160, 235), (78, 230, 120), (150, 230, 80), (231, 222, 70), (235, 150, 60), (231, 62, 64)].map { Self.color($0.0, $0.1, $0.2).cgColor }
+    middle.type = .radial; middle.startPoint = CGPoint(x: 0.5, y: 0.5); middle.endPoint = CGPoint(x: 1, y: 1); middle.colors = [UIColor(white: 1, alpha: 0.85).cgColor, UIColor(white: 1, alpha: 0).cgColor]
+    for one in [wheel, middle] { one.frame = cover.bounds; cover.layer.addSublayer(one) }
+    cover.layer.cornerRadius = 15.5; cover.clipsToBounds = true; cover.isUserInteractionEnabled = false; addSubview(cover)
   }
+  private static func color(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat) -> UIColor { UIColor(red: r / 255, green: g / 255, blue: b / 255, alpha: 1) }
   private func addWell(_ place: CGRect, _ color: UIColor) { let well = UIColorWell(frame: place); well.accessibilityLabel = "Color picker"; well.selectedColor = color; well.addAction(UIAction { [weak self, weak well] _ in if let new = well?.selectedColor { self?.picker.selectedToolItem.color = new; self?.picker.changed() } }, for: .valueChanged); addSubview(well) }
 }
 /// A simple picture of a tool, tip up, in a space of 40.5 by 114.5
