@@ -37,7 +37,7 @@ final class Coordinator: NSObject, UINavigationControllerDelegate { init(_ c: UI
         check("color literal", literal == UIColor(red: 1, green: 0, blue: 0, alpha: 1))
         _ = Coordinator(UINavigationController())
         let twoSteps = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4)).image { $0.cgContext.setFillColor(UIColor.red.cgColor); $0.cgContext.addRect(CGRect(x: 0, y: 0, width: 4, height: 4)); $0.cgContext.drawPath(using: .fill) }
-        check("a path added and drawn through cgContext twice", (twoSteps.cgImage?.dataProvider?.data as Data?)?.prefix(4).elementsEqual([255, 0, 0, 255]) == true)
+        check("a path added and drawn through cgContext twice, blue first", (twoSteps.cgImage?.dataProvider?.data as Data?)?.prefix(4).elementsEqual([0, 0, 255, 255]) == true)
         let red = UIImage(ciImage: CIImage(color: CIColor(red: 1, green: 0, blue: 0)).cropped(to: CGRect(x: 0, y: 0, width: 4, height: 2)))
         check("UIImage(ciImage:)", red.size == CGSize(width: 4, height: 2) && red.preparingThumbnail(of: CGSize(width: 2, height: 1))?.size == CGSize(width: 2, height: 1))
         let forwarder: URLSessionTaskDelegate = Forwarder()

@@ -269,6 +269,11 @@ struct EnvironmentChange {
     /// Whether two environments agree on what this modifier writes, for one that only knows after it has written.
     let agrees: ((EnvironmentValues, EnvironmentValues) -> Bool)?
 }
+/// The value tells more than the closures that were made with it.
+extension EnvironmentChange: ViewValueComparable {
+    func isSameViewValue(as other: Any) -> Bool { (other as? Self).map { agrees == nil && $0.agrees == nil && key == $0.key && isSame($0.value) } ?? false }
+    func isSameHeldValue(as other: Any, for purpose: Purpose) -> Bool { isSameViewValue(as: other) && (other as? Self).map { valuesMatch(value, $0.value, for: purpose) } == true }
+}
 struct EnvironmentModifierView<Content: View>: View, PrimitiveView {
     typealias Body = Never
     let content: Content, change: EnvironmentChange
@@ -340,7 +345,7 @@ extension View {
     nonisolated public func minimumScaleFactor(_ factor: CGFloat) -> some View { environment(\.minimumScaleFactor, factor) }
     nonisolated public func multilineTextAlignment(_ alignment: TextAlignment) -> some View { environment(\.multilineTextAlignment, alignment) }
     nonisolated public func truncationMode(_ mode: Text.TruncationMode) -> some View { environment(\.truncationMode, mode) }
-    nonisolated public func disabled(_ disabled: Bool) -> some View { transformEnvironment(\.isEnabled) { $0 = $0 && !disabled } }
+    nonisolated public func disabled(_ disabled: Bool) -> some View { changeEnvironment(\.isEnabled, by: disabled) { $0 = $0 && !disabled } }
     nonisolated public func foregroundStyle<S: ShapeStyle>(_ style: S) -> some View { environment(\.foregroundStyle, AnyShapeStyle(style)) }
     nonisolated func containerForeground<S: ShapeStyle>(_ style: S) -> some View { var style = AnyShapeStyle(style); style.isContainers = true; return environment(\.foregroundStyle, style) }
     nonisolated public func foregroundColor(_ color: Color?) -> some View { environment(\.foregroundStyle, color.map { AnyShapeStyle($0) }) }

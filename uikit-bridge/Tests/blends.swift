@@ -25,7 +25,7 @@ extension Color { static let yellow1 = Color(red: 1, green: 1, blue: 0) }
         let g = image.cgImage!, data = [UInt8](g.dataProvider!.data! as Data), scale = g.width / 100
         // Yellow times cyan is green, and half of it over cyan leaves no red. Without the page there would be.
         for (i, name) in ["opacity outside", "opacity inside", "a group", "a shadow"].enumerated() {
-            let at = (i * 50 + 25) * scale * g.bytesPerRow + 50 * scale * 4, seen = (0..<3).map { Int(data[at + $0]) }
+            let at = (i * 50 + 25) * scale * g.bytesPerRow + 50 * scale * 4, seen = [2, 1, 0].map { Int(data[at + $0]) }  // blue comes first
             precondition(seen[0] < 4 && seen[1] > 250 && (124...132).contains(seen[2]), "\(name): \(seen)")
         }
         print("blends: ok")

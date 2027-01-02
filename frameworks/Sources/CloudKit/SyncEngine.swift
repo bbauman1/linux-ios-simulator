@@ -383,7 +383,7 @@ extension CKSyncEngine {
             self.recordsToSave = recordsToSave; self.recordIDsToDelete = recordIDsToDelete; self.atomicByZone = atomicByZone
         }
         /// As many of the changes as fit, in order. What the provider has no record for is left out.
-        public init?(pendingChanges: [PendingRecordZoneChange], recordProvider: @Sendable (CKRecord.ID) async -> CKRecord?) async {
+        @preconcurrency public init?(pendingChanges: [PendingRecordZoneChange], recordProvider: @Sendable (CKRecord.ID) async -> CKRecord?) async {
             self.init()
             for change in pendingChanges {
                 if recordsToSave.count + recordIDsToDelete.count == Self.limit { break }

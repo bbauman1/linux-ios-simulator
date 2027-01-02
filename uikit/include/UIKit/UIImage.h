@@ -27,6 +27,7 @@ typedef NS_ENUM(NSInteger, UIImageSymbolScale) {
 + (instancetype)configurationWithScale:(UIImageSymbolScale)scale;
 + (instancetype)configurationWithTextStyle:(UIFontTextStyle)style;
 + (instancetype)configurationWithTextStyle:(UIFontTextStyle)style scale:(UIImageSymbolScale)scale;
+@property(class, nonatomic, readonly) UIImageSymbolConfiguration *unspecifiedConfiguration NS_SWIFT_NAME(unspecified);
 + (instancetype)configurationWithFont:(UIFont *)font;
 + (instancetype)configurationWithFont:(UIFont *)font scale:(UIImageSymbolScale)scale;
 /// Colours for the layers of a symbol, front first. Most symbols here have one layer.
@@ -53,6 +54,7 @@ typedef NS_ENUM(NSInteger, UIImageSymbolScale) {
 - (nullable UIImage *)imageByApplyingSymbolConfiguration:(UIImageSymbolConfiguration *)configuration;
 - (UIImage *)imageWithConfiguration:(UIImageConfiguration *)configuration;
 @property(nonatomic, readonly, getter=isSymbolImage) BOOL symbolImage;
+@property(nullable, copy, readonly) UIImageSymbolConfiguration *symbolConfiguration;
 /// Pictures that the system has ready
 @property(class, nonatomic, readonly) UIImage *addImage NS_SWIFT_NAME(add), *removeImage NS_SWIFT_NAME(remove), *actionsImage NS_SWIFT_NAME(actions),
     *checkmarkImage NS_SWIFT_NAME(checkmark), *strokedCheckmarkImage NS_SWIFT_NAME(strokedCheckmark);

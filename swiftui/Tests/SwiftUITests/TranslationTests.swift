@@ -30,6 +30,7 @@ import Testing
         #expect(text("menu.easy").string == "Easy")
         #expect(text("menu.hard").string == "menu.hard")
         #expect(text("menu.easy") { $0.locale = Locale(identifier: "fr_FR") }.string == "Facile")
+        #expect(text("menu.easy") { $0.locale = Locale(identifier: "FR") }.string == "Facile")
         #expect(Text(verbatim: "menu.easy").resolve(in: EnvironmentValues()).string == "menu.easy")
         let name = "menu.easy"
         #expect(Text(name).resolve(in: EnvironmentValues()).string == "menu.easy")

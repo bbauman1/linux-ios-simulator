@@ -3,6 +3,7 @@
 #import <UIKit/UIMoreNames.h>
 #import <objc/runtime.h>
 extern NSString *SIMPhotosFolder(void);
+void SIMBeforeAddingPhotos(void (^then)(NSError *refused));
 
 NSString *NSStringFromCGVector(CGVector v) { return [NSString stringWithFormat:@"{%.17g, %.17g}", v.dx, v.dy]; }
 NSString *NSStringFromCGAffineTransform(CGAffineTransform t) { return [NSString stringWithFormat:@"[%.17g, %.17g, %.17g, %.17g, %.17g, %.17g]", t.a, t.b, t.c, t.d, t.tx, t.ty]; }
@@ -113,7 +114,14 @@ UIConfigurationColorTransformer const UIConfigurationColorTransformerMonochromeT
 BOOL UIVideoAtPathIsCompatibleWithSavedPhotosAlbum(NSString *p) {
   return [@[ @"mov", @"mp4", @"m4v" ] containsObject:p.pathExtension.lowercaseString ?: @""] && [NSFileManager.defaultManager isReadableFileAtPath:p];
 }
+static void SaveVideo(NSString *from, id target, SEL done, void *context);
 void UISaveVideoAtPathToSavedPhotosAlbum(NSString *from, id target, SEL done, void *context) {
+  SIMBeforeAddingPhotos(^(NSError *refused) {
+    if (!refused) SaveVideo(from, target, done, context);
+    else if (target && done) ((void (*)(id, SEL, NSString *, NSError *, void *))[target methodForSelector:done])(target, done, from, refused, context);
+  });
+}
+static void SaveVideo(NSString *from, id target, SEL done, void *context) {
   NSString *dir = SIMPhotosFolder(), *path = nil;
   NSFileManager *fm = NSFileManager.defaultManager;
   NSError *error = nil;

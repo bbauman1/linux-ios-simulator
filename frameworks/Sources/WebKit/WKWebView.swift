@@ -91,7 +91,17 @@ import Security
     setUp()
   }
   public convenience init() { self.init(frame: .zero, configuration: WKWebViewConfiguration()) }
-  public override convenience init(frame: CGRect) { self.init(frame: frame, configuration: WKWebViewConfiguration()) }
+  public override convenience init(frame: CGRect) {
+    let given = WKWebView.asked; WKWebView.asked = nil
+    self.init(frame: frame, configuration: given ?? WKWebViewConfiguration())
+  }
+  private static var asked: WKWebViewConfiguration?
+  /// What the source rewriter makes of `self.init(frame:configuration:)` in an app's class members. It goes through init(frame:),
+  /// which every subclass has, and from there into the subclass's own initializer.
+  public static func _made<T: WKWebView>(_ type: T.Type, frame: CGRect, configuration: WKWebViewConfiguration? = nil) -> T {
+    asked = configuration
+    return (type as UIView.Type).init(frame: frame) as! T
+  }
   public required init?(coder: NSCoder) {
     configuration = WKWebViewConfiguration()
     super.init(coder: coder)
@@ -258,12 +268,13 @@ import Security
   @discardableResult open func loadSimulatedRequest(_ request: URLRequest, response: URLResponse, responseData data: Data) -> WKNavigation {
     load(data, mimeType: response.mimeType ?? "text/html", characterEncodingName: response.textEncodingName ?? "utf-8", baseURL: request.url!) ?? WKNavigation()
   }
-  @discardableResult open func reload() -> WKNavigation? { url == nil ? nil : begin(URLRequest(url: url!), .reload) { self.send("Page.reload") } }
-  @discardableResult open func reloadFromOrigin() -> WKNavigation? { url == nil ? nil : begin(URLRequest(url: url!), .reload) { self.send("Page.reload", ["ignoreCache": true]) } }
-  @discardableResult open func goBack() -> WKNavigation? { backForwardList.backItem.flatMap { go(to: $0) } }
-  @discardableResult open func goForward() -> WKNavigation? { backForwardList.forwardItem.flatMap { go(to: $0) } }
+  // Toolbar buttons are often aimed straight at these.
+  @objc @discardableResult open func reload() -> WKNavigation? { url == nil ? nil : begin(URLRequest(url: url!), .reload) { self.send("Page.reload") } }
+  @objc @discardableResult open func reloadFromOrigin() -> WKNavigation? { url == nil ? nil : begin(URLRequest(url: url!), .reload) { self.send("Page.reload", ["ignoreCache": true]) } }
+  @objc @discardableResult open func goBack() -> WKNavigation? { backForwardList.backItem.flatMap { go(to: $0) } }
+  @objc @discardableResult open func goForward() -> WKNavigation? { backForwardList.forwardItem.flatMap { go(to: $0) } }
   /*@objc(goToBackForwardListItem:)*/ @discardableResult open func go(to item: WKBackForwardListItem) -> WKNavigation? { begin(URLRequest(url: item.url), .backForward) { self.send("Page.navigateToHistoryEntry", ["entryId": item.id]) } }
-  open func stopLoading() {
+  @objc open func stopLoading() {
     stops += 1
     send("Page.stopLoading")
     if isLoading { fail(NSError(domain: NSURLErrorDomain, code: NSURLErrorCancelled, userInfo: [NSLocalizedDescriptionKey: "cancelled"])) }
@@ -287,6 +298,9 @@ import Security
       let name = NSRegularExpression.escapedPattern(for: s), from = "(?i)(?<![a-z0-9+.-])" + name
       return text.replacingOccurrences(of: from + "://", with: "\(web)://\(s).scheme.tapsim.invalid/", options: .regularExpression)
         .replacingOccurrences(of: "(?i)(?<=[\"'(=])" + name + ":(?=[^\\s\"'/])", with: "\(web)://\(s).plain.scheme.tapsim.invalid/", options: .regularExpression)
+        // Pages ask `location.protocol === 'app:'`, and the browser can only answer http:
+        .replacingOccurrences(of: "(?i)(?<=[!=]=\\s{0,4}[\"'`])" + name + ":(?=[\"'`])", with: "\(web):", options: .regularExpression)
+        .replacingOccurrences(of: "(?i)(?<=[\"'`])" + name + ":(?=[\"'`]\\s*[!=]==?[^=])", with: "\(web):", options: .regularExpression)
     }
   }
   /// `app://host/path` becomes an address that Chromium takes, and that a WKURLSchemeHandler answers.
@@ -561,6 +575,8 @@ import Security
     let names = String(decoding: (try? JSONSerialization.data(withJSONObject: Array(c.handlers.keys).sorted())) ?? Data("[]".utf8), as: UTF8.self)
     let bridge = """
       (() => {
+        // WebKit has no service workers in pages that a WKURLSchemeHandler answers
+        if (location.host.endsWith('.scheme.tapsim.invalid')) delete Navigator.prototype.serviceWorker;
         const post = window._tapsimPost; if (!post) return;
         const w = window.webkit = window.webkit || {}, h = w.messageHandlers = {};
         const s = window._tapsim = window._tapsim || {n: 0, waiting: {}};
@@ -579,7 +595,7 @@ import Security
     let scripts = [bridge] + c.userScripts.map { s in
       let once = s.isForMainFrameOnly ? "if (window === window.top) " : ""
       // The source runs as if it stood in the page, so its names are global
-      let text = String(decoding: (try? JSONSerialization.data(withJSONObject: [s.source])) ?? Data("[\"\"]".utf8), as: UTF8.self)
+      let text = String(decoding: (try? JSONSerialization.data(withJSONObject: [inside(s.source)])) ?? Data("[\"\"]".utf8), as: UTF8.self)
       let run = "(0, eval)(\(text)[0])"
       return s.injectionTime == .atDocumentStart ? once + run : once + "(document.readyState === 'loading' ? addEventListener('DOMContentLoaded', () => { \(run) }) : \(run))"
     }

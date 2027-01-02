@@ -182,9 +182,9 @@ open class AVMetadataItem: NSObject, AVAsynchronousKeyValueLoading, @unchecked S
   open var value: (any NSCopying & NSObjectProtocol)? { item.value }
   open var extendedLanguageTag: String? { item.language }
   open var extraAttributes: [AVMetadataExtraAttributeKey: Any]? { extra }
-  /// One of Core Media's `kCMMetadataBaseDataType` names, if the item was given one.
-  open var dataType: String? { type }
-  fileprivate var type: String?
+  /// What kind of value it holds, by Core Media's names
+  open var dataType: String? { kind ?? (value is NSString ? "com.apple.metadata.datatype.UTF-8" : value is NSData ? "com.apple.metadata.datatype.raw-data" : nil) }
+  fileprivate var kind: String?
   fileprivate var extra: [AVMetadataExtraAttributeKey: Any]?
   open var stringValue: String? { (value as? NSString).map { $0 as String } }
   open var numberValue: NSNumber? { value as? NSNumber }
@@ -204,9 +204,9 @@ open class AVMutableMetadataItem: AVMetadataItem, @unchecked Sendable {
   }
   open override var identifier: AVMetadataIdentifier? { get { item.id } set { item.id = newValue } }
   open override var value: (any NSCopying & NSObjectProtocol)? { get { item.value } set { item.value = newValue } }
+  open override var dataType: String? { get { super.dataType } set { kind = newValue } }
   open override var extendedLanguageTag: String? { get { item.language } set { item.language = newValue } }
   open override var extraAttributes: [AVMetadataExtraAttributeKey: Any]? { get { extra } set { extra = newValue } }
-  open override var dataType: String? { get { type } set { type = newValue } }
 }
 
 public struct AVMediaCharacteristic: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
@@ -345,7 +345,7 @@ open class AVURLAsset: AVAsset, @unchecked Sendable {
     return copy
   }
   open var assetCache: AVAssetCache? { nil }
-  open class func audiovisualTypes() -> [AVFileType] { [.mp4, .mov, .m4v, .m4a, .mp3, .wav, .aiff, .caf, .mobile3GPP] }
+  open class func audiovisualTypes() -> [AVFileType] { AVURLAsset.playable.map { AVFileType(rawValue: $0) } }
   open class func isPlayableExtendedMIMEType(_ type: String) -> Bool { type.hasPrefix("video/") || type.hasPrefix("audio/") }
 }
 open class AVAssetCache: NSObject, @unchecked Sendable { open var isPlayableOffline: Bool { false } }
@@ -498,9 +498,9 @@ open class AVAssetExportSession: _AVObject, @unchecked Sendable {
   open class func allExportPresets() -> [String] { sizes.map(\.0) + [AVAssetExportPresetPassthrough, AVAssetExportPresetAppleM4A] }
   open class func exportPresets(compatibleWith asset: AVAsset) -> [String] { asset.isExportable ? allExportPresets() : [] }
   /// What the file may be for this preset. Apple's answer needs the asset to be read; ours goes by the preset alone.
-  open func determineCompatibleFileTypes(completionHandler handler: @escaping @Sendable ([AVFileType]) -> Void) { let types = supportedFileTypes; DispatchQueue.global().async { handler(types) } }
+  @preconcurrency open func determineCompatibleFileTypes(completionHandler handler: @escaping @Sendable ([AVFileType]) -> Void) { let types = supportedFileTypes; DispatchQueue.global().async { handler(types) } }
   open var compatibleFileTypes: [AVFileType] { get async { supportedFileTypes } }
-  open class func determineCompatibility(ofExportPreset presetName: String, with asset: AVAsset, outputFileType: AVFileType?, completionHandler handler: @escaping @Sendable (Bool) -> Void) {
+  @preconcurrency open class func determineCompatibility(ofExportPreset presetName: String, with asset: AVAsset, outputFileType: AVFileType?, completionHandler handler: @escaping @Sendable (Bool) -> Void) {
     let fits = asset.isExportable && AVAssetExportSession(asset: asset, presetName: presetName).map { session in outputFileType.map { session.supportedFileTypes.contains($0) } ?? true } ?? false; DispatchQueue.global().async { handler(fits) }
   }
   open class func compatibility(ofExportPreset presetName: String, with asset: AVAsset, outputFileType: AVFileType?) async -> Bool {

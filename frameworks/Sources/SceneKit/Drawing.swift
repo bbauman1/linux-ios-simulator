@@ -35,7 +35,7 @@ struct Buffers {
 
 struct Look: Hashable {
   enum Model: Int32 { case constant, lambert, blinn, phong, physical, shadow }
-  enum Flag { static let specular: Int32 = 1, fog: Int32 = 2, ambient: Int32 = 4, multiply: Int32 = 8, transparent: Int32 = 16, rgbZero: Int32 = 32, occlusion: Int32 = 64, glow: Int32 = 128, colors: Int32 = 256, shadows: Int32 = 512, solid: Int32 = 1024, corners: Int32 = 4096 }
+  enum Flag { static let specular: Int32 = 1, fog: Int32 = 2, ambient: Int32 = 4, multiply: Int32 = 8, transparent: Int32 = 16, rgbZero: Int32 = 32, occlusion: Int32 = 64, glow: Int32 = 128, colors: Int32 = 256, shadows: Int32 = 512, solid: Int32 = 1024, corners: Int32 = 4096, toned: Int32 = 8192 }
   /// The function constants, in their order
   var model: Int32 = 0, pictures: Int32 = 0, flags: Int32 = 0, around: Int32 = 0, mirror: Int32 = 0
 }

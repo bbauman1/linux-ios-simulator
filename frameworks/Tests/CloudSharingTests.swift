@@ -23,6 +23,12 @@ import Foundation
     // The link
     let link = third.url!, metadata = try await container.shareMetadata(for: link); check(metadata.participantRole == .owner && metadata.share.recordID == made.recordID && metadata.containerIdentifier == "iCloud.shares", "what the link leads to")
     do { _ = try await container.shareMetadata(for: URL(string: "https://www.icloud.com/share/none")!); check(false, "no such share") } catch { same((error as? CKError)?.code, .unknownItem, "no such share") }
+    // A link that works once
+    let guest = CKShare.Participant.oneTimeURLParticipant(); third.addParticipant(guest); let id = guest.participantID; try await database.save(third)
+    let once = third.oneTimeURL(for: id); check(once != nil && once != third.url && third.oneTimeURL(for: third.owner.participantID) == nil, "a link for one person")
+    same(try await container.shareMetadata(for: once!).share.recordID, made.recordID, "it leads to the same share")
+    let fetched = try await database.record(for: made.recordID) as? CKShare
+    check(fetched?.participants.contains { $0.participantID == id } == true, "the same ID after fetching"); third.removeParticipant(guest); try await database.save(third)
     // One record and what hangs on it
     let walk = CKRecord(recordType: "Walk", recordID: .init(recordName: "w", zoneID: zone.zoneID)), one = CKShare(rootRecord: walk); same(walk.share?.recordID, one.recordID, "the root knows its share")
     _ = try await database.modifyRecords(saving: [walk, one], deleting: []); same(try await database.record(for: walk.recordID).share?.recordID, one.recordID, "also after saving")

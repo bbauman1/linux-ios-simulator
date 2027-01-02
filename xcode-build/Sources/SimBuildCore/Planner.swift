@@ -71,6 +71,7 @@ public final class Planner {
     private var headerImportsFound: [String: [String]] = [:]
     /// The modules that the headers in a folder of a package `@import`
     private var headerModuleImports: [String: Set<String>] = [:]
+    private var targetModuleImports: [String: Set<String>] = [:]
     /// Targets that others depend on, such as an app with its unit tests.
     private var usedTargets: Set<String> = []
     private let notes: SourceNotes
@@ -418,7 +419,9 @@ public final class Planner {
         }
 
         if !key.host, let host = extensionHost(target) { swift.append(host) }
-        if !key.host, !isLinuxPackage(target), !toolchain.foundationSources.isEmpty, usesFoundation(swift) || headersImport("Foundation|UIKit", target) { swift += toolchain.foundationSources }
+        // Swift Crypto hands everything to CryptoKit here, so a package that is built as on Linux, such as Vapor, meets our modules through it.
+        let seesSimulator = !key.host && !toolchain.objcInterop && isLinuxPackage(target) && closure(of: key).contains { graph.targets[$0.id]?.moduleName == "Crypto" }
+        if !key.host, !isLinuxPackage(target) || seesSimulator, !toolchain.foundationSources.isEmpty, usesFoundation(swift) || headersImport("Foundation|UIKit", target) { swift += toolchain.foundationSources }
 
         let isTestProgram = options.runsTests && target.kind.isTest && !swift.isEmpty
         if isTestProgram {
@@ -473,7 +476,7 @@ public final class Planner {
             // The compiler for iOS leaves out by itself what ended with the app's lowest version.
             let namesBindable = !toolchain.simulatesIOSVersion && (Double(target.settings.string("IPHONEOS_DEPLOYMENT_TARGET").split(separator: ".").first ?? "") ?? 0) >= 17
                 && dependencyKeys.contains { graph.targets[$0.id]?.moduleName == "Perception" }
-            let result = try planSwift(target, layout, host: key.host, extraModules: output.extraModules, namesBindable: namesBindable, sources: swift, inputs: interface,
+            let result = try planSwift(target, layout, host: key.host, extraModules: output.extraModules, seesSimulator: seesSimulator, namesBindable: namesBindable, sources: swift, inputs: interface,
                                        clangFlags: clangFlags, macros: macros, hasClang: !clang.isEmpty, hasModule: headers.hasModule)
             output.objects += result.objects; output.classNames = result.classNames
             if let module = result.module { output.interface.append(module) }
@@ -516,7 +519,7 @@ public final class Planner {
             struct Overlay: Encodable { var version = 0; var roots: [[String: String]] }
             ownHeaders = ["-ivfsoverlay", try write(jsonText(Overlay(roots: files)) + "\n", layout.intermediates.appending(path: "own-headers.yaml"))]
         }
-        let sourceFlags = withoutUnusedModuleMaps(clangFlags + objcFlags, clang.map(\.path))
+        let sourceFlags = withoutUnusedModuleMaps(clangFlags + objcFlags, clang.map(\.path), target)
         for source in clang {
             let isObjC = ["m", "mm"].contains(source.path.pathExtension)
             output.objects.append(try planClang(source, target, layout, host: key.host, flags: ownHeaders + sourceFlags + (isObjC ? bundleHeader : []),
@@ -782,7 +785,7 @@ public final class Planner {
         target.package.flatMap { toolchain.linuxPackageModulePaths[$0.identity.lowercased()] } ?? []
     }
 
-    private func planSwift(_ target: BuildTarget, _ layout: Layout, host: Bool, extraModules: Set<String>, namesBindable: Bool, sources: [String], inputs: [String],
+    private func planSwift(_ target: BuildTarget, _ layout: Layout, host: Bool, extraModules: Set<String>, seesSimulator: Bool, namesBindable: Bool, sources: [String], inputs: [String],
                            clangFlags: [String], macros: [(executable: String, module: String)],
                            hasClang: Bool, hasModule: Bool) throws -> (objects: [String], module: String?, header: String?, classNames: [String]) {
         let settings = target.settings
@@ -862,7 +865,7 @@ public final class Planner {
         if !host {
             if !toolchain.targetTriple.isEmpty { arguments += ["-target", toolchain.targetTriple] }
             // With interop, Linux's code gets its Dispatch and Foundation from there too.
-            if simulated || toolchain.objcInterop { arguments += toolchain.moduleSearchPaths.flatMap { ["-I", $0] } }
+            if simulated || toolchain.objcInterop || seesSimulator { arguments += toolchain.moduleSearchPaths.flatMap { ["-I", $0] } }
             if !simulated, !toolchain.objcInterop { arguments += linuxModulePaths(target).flatMap { ["-I", $0] } }
             // Newer versions of Glibc say that a file can't be missing, and ZIPFoundation passes one that can.
             if !simulated, !toolchain.objcInterop, toolchain.implicitImports.contains("FoundationAdditions"), sources.contains(where: { notes.isTrue("seeks in files", about: $0) { $0.contains("fopencookie(") && $0.contains("fseeko(") } }) {
@@ -970,6 +973,14 @@ public final class Planner {
                                                 + (arguments.contains("InternalImportsByDefault") ? ["--internal-imports"] : []) : [])),
                     inputs: sources + inputs.filter { $0.hasSuffix(".stamp") } + [list, outputMap, options.tool]
                         + (rewrites ? toolchain.sourceRewriter.filter { $0.hasPrefix("/") && Files.exists($0) } : []), outputs: [overlay])
+                arguments += ["-vfsoverlay", overlay]
+                prepared.append(overlay)
+            }
+            if seesSimulator || !host && !simulated && sources.contains(where: { readText($0).flatMap(ToolSteps.expectFailures) != nil }) {
+                let overlay = folder.appending(path: "platform-overlay.yaml")
+                add("Prepare \(target.name) sources",
+                    tool("prepare-sources", ["--sources", list, "--folder", folder.appending(path: "platform"), "--overlay", overlay, "--output-map", outputMap, "--as-linux"]),
+                    inputs: sources + inputs.filter { $0.hasSuffix(".stamp") } + [list, outputMap, options.tool], outputs: [overlay])
                 arguments += ["-vfsoverlay", overlay]
                 prepared.append(overlay)
             }
@@ -1162,11 +1173,12 @@ public final class Planner {
 
     /// A module is compiled without what SIMFoundation.h brings, and headers written for Apple's Foundation miss Core Foundation's types
     /// then. So Objective-C reads the headers of a package as text, and as a module only when something says `@import`.
-    private func withoutUnusedModuleMaps(_ flags: [String], _ sources: [String]) -> [String] {
+    func withoutUnusedModuleMaps(_ flags: [String], _ sources: [String], _ target: BuildTarget) -> [String] {
         let option = "-fmodule-map-file="
         guard toolchain.objcInterop, flags.contains(where: { $0.hasPrefix(option) }) else { return flags }
         var used: Set<String> = []
         for path in sources { used.formUnion(moduleImports(path)) }
+        used.formUnion(projectModuleImports(target))
         for flag in flags where flag.hasPrefix("-I") {
             let folder = String(flag.dropFirst(2))
             guard folder.contains("/checkouts/") else { continue }
@@ -1181,6 +1193,21 @@ public final class Planner {
             return names.isEmpty || names.contains(where: used.contains)
         }
     }
+    /// What the headers of a project's own target and of those it builds on import. The header of their Swift classes imports
+    /// the modules that the Swift code does.
+    private func projectModuleImports(_ target: BuildTarget) -> Set<String> {
+        if let known = targetModuleImports[target.id] { return known }
+        targetModuleImports[target.id] = [] // for circles
+        guard target.package == nil else { return [] }
+        var found = Set((target.headers.map(\.path) + target.projectHeaders).flatMap(moduleImports))
+        for source in target.sources where source.path.pathExtension == "swift" {
+            found.formUnion(importedModules(source.path))
+        }
+        for dependency in target.dependencies { if let other = graph.targets[dependency.id] { found.formUnion(projectModuleImports(other)) } }
+        targetModuleImports[target.id] = found
+        return found
+    }
+
     private func moduleImports(_ path: String) -> [String] {
         guard let text = readText(path), text.contains("@import") else { return [] }
         return text.matches(of: #/@import\s+(\w+)/#).map { String($0.1) }
@@ -1451,6 +1478,7 @@ public final class Planner {
     private func planShaders(_ shaders: [String], of target: BuildTarget, into folder: String) -> String {
         let settings = target.settings, output = folder.appending(path: "default.metallib")
         let options = searchFolders("MTL_HEADER_SEARCH_PATHS", settings).flatMap { ["-I", $0] } + settings.list("MTL_PREPROCESSOR_DEFINITIONS").flatMap { ["-D", $0] }
+            + (settings.list("MTL_COMPILER_FLAGS").contains("-fcikernel") ? ["-fcikernel"] : [])  // Core Image's kernels ask for it with #if
         // Shaders and the app's own code often share headers.
         let headers = target.headers.map { settings.expand($0.path) }.filter(Files.exists)
         add("Compile Metal shaders of \(target.name)", toolchain.metalCompiler + options + ["-o", output] + shaders,
@@ -1502,8 +1530,10 @@ public final class Planner {
         for path in models + target.resources.filter({ !$0.verbatim }).map({ settings.expand($0.path) }) where ["mlmodel", "mlpackage"].contains(path.pathExtension) {
             let file = MachineLearningModel.file(path)
             guard Files.exists(file) else { diagnostics.warn("\(target.id): the Core ML model is missing", path: file); continue }
-            copies.append(ResourceCopy(source: file, destination: folder.appending(path: MachineLearningModel.destination(path))))
-            inputs.append(file)
+            for copy in MachineLearningModel.copies(path) {
+                copies.append(ResourceCopy(source: copy.source, destination: folder.appending(path: copy.destination)))
+                inputs.append(copy.source)
+            }
         }
         for path in models where path.pathExtension.hasPrefix("xcdatamodel") {
             let name = DataModel.resourceName(path)

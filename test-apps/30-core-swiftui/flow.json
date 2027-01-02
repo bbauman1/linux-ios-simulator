@@ -18,6 +18,7 @@
     { "args": ["-page", "keyboard-fills", "-mode", "ignoring"], "keyboard": true, "steps": [{"wait": 0.5}, {"tap": "name"}, {"wait": 1}, {"shot": "keyboard-fills-ignoring"}] },
     { "args": ["-page", "keyboard-fills", "-mode", "container"], "keyboard": true, "steps": [{"wait": 0.5}, {"tap": "name"}, {"wait": 1}, {"shot": "keyboard-fills-container"}] },
     { "args": ["-page", "keyboard-fills", "-mode", "bar-view"], "keyboard": true, "steps": [{"wait": 0.5}, {"tap": "name"}, {"wait": 1}, {"shot": "keyboard-fills-bar-view"}] },
-    { "args": ["-page", "keyboard-fills", "-mode", "bar-style"], "keyboard": true, "steps": [{"wait": 0.5}, {"tap": "name"}, {"wait": 1}, {"shot": "keyboard-fills-bar-style"}] }
+    { "args": ["-page", "keyboard-fills", "-mode", "bar-style"], "keyboard": true, "steps": [{"wait": 0.5}, {"tap": "name"}, {"wait": 1}, {"shot": "keyboard-fills-bar-style"}] },
+    { "args": ["-page", "list-behind"], "steps": [{"wait": 0.5}, {"shot": "list-behind"}] }
   ]
 }

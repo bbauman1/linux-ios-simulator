@@ -68,21 +68,25 @@ extension MLMultiArray {
   public var pixelBuffer: CVPixelBuffer? { picture }
 }
 
-/// What a model remembers between two answers. Only neural networks have such a memory, and those don't run here, so the state of
-/// any model that loads is empty.
+/// What a model remembers between two answers, such as what a language model has read so far
 public final class MLState: NSObject, @unchecked Sendable {
-  private let buffers: [String: MLMultiArray]
-  init(_ buffers: [String: MLMultiArray] = [:]) { self.buffers = buffers }
+  let memories: Runner.Memories; private let types: [String: MLMultiArrayDataType]
+  init(_ memories: Runner.Memories, _ types: [String: MLMultiArrayDataType]) { self.memories = memories; self.types = types }
   @discardableResult public func withMultiArray<R>(for stateName: String, _ body: (MLMultiArray) throws -> R) rethrows -> R {
-    guard let array = buffers[stateName] else { fatalError("The model has no state named \(stateName)") }
+    guard let memory = memories[stateName], let array = try? MLMultiArray(memory.tensor, types[stateName] ?? .float16) else { fatalError("The model has no state named \(stateName)") }
+    defer { memory.tensor = array.tensor }
     return try body(array)
   }
 }
 extension MLModel {
-  public func makeState() -> MLState { MLState() }
-  public func prediction(from input: any MLFeatureProvider, using state: MLState) throws -> any MLFeatureProvider { try prediction(from: input) }
-  public func prediction(from input: any MLFeatureProvider, using state: MLState, options: MLPredictionOptions) throws -> any MLFeatureProvider { try prediction(from: input, options: options) }
-  public func prediction(from input: any MLFeatureProvider, using state: MLState, options: MLPredictionOptions = MLPredictionOptions()) async throws -> any MLFeatureProvider { try await prediction(from: input, options: options) }
+  public func makeState() -> MLState {
+    var memories: Runner.Memories = [:], types: [String: MLMultiArrayDataType] = [:]
+    for about in runner.states { guard let c = about.stateConstraint else { continue }; memories[about.name] = .init(Tensor(c.bufferShape, filled: 0)); types[about.name] = c.dataType }
+    return MLState(memories, types)
+  }
+  public func prediction(from input: any MLFeatureProvider, using state: MLState) throws -> any MLFeatureProvider { try run(input, state.memories) }
+  public func prediction(from input: any MLFeatureProvider, using state: MLState, options: MLPredictionOptions) throws -> any MLFeatureProvider { try run(input, state.memories) }
+  public func prediction(from input: any MLFeatureProvider, using state: MLState, options: MLPredictionOptions = MLPredictionOptions()) async throws -> any MLFeatureProvider { try run(input, state.memories) }
 }
 
 extension UnsafeMutableBufferPointer {

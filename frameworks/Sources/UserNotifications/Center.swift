@@ -32,11 +32,11 @@ import FoundationAdditions
   func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async
 }
 extension UNUserNotificationCenterDelegate {
-  public func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping @Sendable (UNNotificationPresentationOptions) -> Void) {
+  @preconcurrency public func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping @Sendable (UNNotificationPresentationOptions) -> Void) {
     nonisolated(unsafe) let me = self, done = completionHandler
     Task { @MainActor in done(await me.userNotificationCenter(center, willPresent: notification)) }
   }
-  public func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping @Sendable () -> Void) {
+  @preconcurrency public func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping @Sendable () -> Void) {
     nonisolated(unsafe) let me = self, done = completionHandler
     Task { @MainActor in await me.userNotificationCenter(center, didReceive: response); done() }
   }

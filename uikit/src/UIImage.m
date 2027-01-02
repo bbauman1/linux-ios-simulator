@@ -81,6 +81,7 @@ UIImage *SIMAppIcon(void) {
 - (id)copyWithZone:(NSZone *)z { return self; }
 @end
 @implementation UIImageSymbolConfiguration { @package CGFloat _size; UIImageSymbolWeight _weight; UIImageSymbolScale _scale; NSArray<UIColor *> *_colors; }  // colours: front layer first
++ (UIImageSymbolConfiguration *)unspecifiedConfiguration { return [UIImageSymbolConfiguration new]; }
 + (instancetype)configurationWithPointSize:(CGFloat)p { return [self configurationWithPointSize:p weight:0]; }
 + (instancetype)configurationWithPointSize:(CGFloat)p weight:(UIImageSymbolWeight)w { return [self configurationWithPointSize:p weight:w scale:0]; }
 + (instancetype)configurationWithPointSize:(CGFloat)p weight:(UIImageSymbolWeight)w scale:(UIImageSymbolScale)s {
@@ -398,6 +399,7 @@ static SimSymbolMatch Find(NSString *n, double size, NSInteger weight, NSInteger
 + (UIImage *)checkmarkImage { return [self systemImageNamed:@"checkmark"]; }
 + (UIImage *)strokedCheckmarkImage { return [self systemImageNamed:@"checkmark.circle"]; }
 - (UIImageConfiguration *)configuration { return _config; }
+- (UIImageSymbolConfiguration *)symbolConfiguration { return _config ?: _symbol ? UIImageSymbolConfiguration.unspecifiedConfiguration : nil; }
 - (UIImage *)imageByApplyingSymbolConfiguration:(UIImageSymbolConfiguration *)c {
   if (!_symbol) return self;
   UIImage *i = [self simSymbolWithConfiguration:_config ? [_config configurationByApplyingConfiguration:c] : c];
@@ -575,7 +577,27 @@ NSString *SIMPhotosFolder(void) {
   NSString *home = @(getenv("CFFIXED_USER_HOME") ?: getenv("HOME") ?: "");
   return [home.length ? home : NSHomeDirectory() stringByAppendingPathComponent:@"Photos"];
 }
+// Saving needs the user's permission. Swift's Photos asks and remembers, so that the app sees the answer there too.
+static void Answered(void *context, _Bool allowed) {
+  void (^then)(NSError *) = (__bridge_transfer id)context;
+  NSError *e = allowed ? nil : [NSError errorWithDomain:@"ALAssetsLibraryErrorDomain" code:-3310 userInfo:@{NSLocalizedDescriptionKey : @"Data unavailable", NSLocalizedFailureReasonErrorKey : @"The user has denied the application access to their media."}];
+  dispatch_async(dispatch_get_main_queue(), ^{ then(e); });
+}
+void SIMBeforeAddingPhotos(void (^then)(NSError *)) {
+  static void (*ask)(void *, void (*)(void *, _Bool)); static dispatch_once_t once;
+  dispatch_once(&once, ^{ void *photos = dlopen("libPhotos.so", RTLD_LAZY); if (photos) ask = dlsym(photos, "simAskToAddPhotos"); });
+  void *context = (__bridge_retained void *)[then copy];
+  if (ask) ask(context, Answered);
+  else Answered(context, strcmp(getenv("SIM_PHOTOS_ACCESS") ?: "", "deny") != 0);
+}
+static void SavePhoto(UIImage *i, id target, SEL done, void *context);
 void UIImageWriteToSavedPhotosAlbum(UIImage *i, id target, SEL done, void *context) {
+  SIMBeforeAddingPhotos(^(NSError *refused) {
+    if (!refused) SavePhoto(i, target, done, context);
+    else if (target && done) ((void (*)(id, SEL, UIImage *, NSError *, void *))[target methodForSelector:done])(target, done, i, refused, context);
+  });
+}
+static void SavePhoto(UIImage *i, id target, SEL done, void *context) {
   NSString *dir = SIMPhotosFolder();
   NSFileManager *fm = NSFileManager.defaultManager;
   NSError *error = nil;
@@ -641,7 +663,11 @@ SIMCGContext *SIMImageContext(size_t w, size_t h, double k, BOOL opaque);  // CG
   return self;
 }
 - (CGContextRef)CGContext { return _c.ref; }
-- (UIImage *)currentImage { return [[UIImage alloc] initTaking:sr_context_copy_image(_c->_c)]; }
+- (UIImage *)currentImage {
+  UIImage *i = [[UIImage alloc] initTaking:sr_context_copy_image(_c->_c)]; SIMCGImage *g = (__bridge SIMCGImage *)(void *)i.CGImage;
+  if (g) { g->_drawn = YES; g->_opaque = [(UIGraphicsImageRendererFormat *)self.format opaque]; }
+  return i;
+}
 @end
 
 @implementation UIGraphicsImageRenderer { CGRect _bounds; }

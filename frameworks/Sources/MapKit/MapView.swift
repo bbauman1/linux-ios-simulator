@@ -713,3 +713,7 @@ extension MKMapViewDelegate {
     NotificationCenter.default.post(name: .tapsimMapMoved, object: self)
   }
 }
+extension MKMapView {
+  public typealias CameraZoomRange = MKMapCameraZoomRange
+  public typealias CameraBoundary = MKMapCameraBoundary
+}

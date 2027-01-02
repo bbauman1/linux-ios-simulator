@@ -12,8 +12,8 @@ import ImageIO
 
 
 extension AVAudioSession {
-  public func activate(options: AVAudioSessionActivationOptions, completionHandler: @escaping (Bool, (any Error)?) -> Void) { _idle(); return completionHandler(false, _unavailable()) }
-  public func setActive(_ a: Bool, withFlags: Int) throws { throw _unavailable() }
+  public func activate(options: AVAudioSessionActivationOptions, completionHandler: @escaping (Bool, (any Error)?) -> Void) { do { try setActive(true); completionHandler(true, nil) } catch { completionHandler(false, error) } }
+  public func setActive(_ a: Bool, withFlags: Int) throws { try setActive(a, options: withFlags & 1 != 0 ? .notifyOthersOnDeactivation : []) }
 }
 public protocol AVAudioSessionSpatialExperience {
   static func fixed(soundStageSize: AVAudioSession.SoundStageSize) -> Self
@@ -45,7 +45,7 @@ extension AVAudioSession { public enum AnchoringStrategy: Sendable {
 } }
 extension AVAudioSession.SetActiveOptions {
 }
-public struct AVAudioSessionActivationOptions: RawRepresentable, Hashable, @unchecked Sendable {
+public struct AVAudioSessionActivationOptions: OptionSet, Hashable, @unchecked Sendable {
   public let rawValue: UInt
   public init(rawValue: UInt) { self.rawValue = rawValue }
 }

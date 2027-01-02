@@ -215,7 +215,13 @@ public struct AppIntentError: Error, Sendable, CustomLocalizedStringResourceConv
   /// What the options provider offers, for tests and hosts.
   public func _offered() async throws -> Any? { try await options?() }
 
-  public convenience init(description: LocalizedStringResource? = nil, default defaultValue: Value? = nil, requestValueDialog: IntentDialog? = nil) { self.init(nil, description, defaultValue) }
+  public convenience init(description: LocalizedStringResource? = nil, default defaultValue: Value? = nil, controlStyle: ControlStyle? = nil, inclusiveRange: (Value, Value)? = nil,
+    supportedContentTypes: [UTType] = [], inputOptions: String.IntentInputOptions? = nil, kind: DateKind? = nil, size: IntentCollectionSize? = nil,
+    requestValueDialog: IntentDialog? = nil, requestDisambiguationDialog: IntentDialog? = nil, inputConnectionBehavior: InputConnectionBehavior = .default) { self.init(nil, description, defaultValue, types: supportedContentTypes) }
+  public convenience init<P: DynamicOptionsProvider>(description: LocalizedStringResource? = nil, default defaultValue: Value? = nil, supportedContentTypes: [UTType] = [], inputOptions: String.IntentInputOptions? = nil, requestValueDialog: IntentDialog? = nil,
+    requestDisambiguationDialog: IntentDialog? = nil, inputConnectionBehavior: InputConnectionBehavior = .default, optionsProvider: P) { self.init(nil, description, defaultValue, types: supportedContentTypes, options: { try await optionsProvider.results() }) }
+  public convenience init<Q: EntityQuery>(description: LocalizedStringResource? = nil, default defaultValue: Value? = nil, requestValueDialog: IntentDialog? = nil, requestDisambiguationDialog: IntentDialog? = nil,
+    inputConnectionBehavior: InputConnectionBehavior = .default, query: Q) { self.init(nil, description, defaultValue, options: { try await query.suggestedEntities() }) }
   public convenience init(title: LocalizedStringResource, description: LocalizedStringResource? = nil, default defaultValue: Value? = nil, controlStyle: ControlStyle? = nil, inclusiveRange: (Value, Value)? = nil,
     supportedContentTypes: [UTType] = [], supportedTypeIdentifiers: [String] = [], inputOptions: String.IntentInputOptions? = nil, kind: DateKind? = nil, size: IntentCollectionSize? = nil,
     requestValueDialog: IntentDialog? = nil, requestDisambiguationDialog: IntentDialog? = nil, inputConnectionBehavior: InputConnectionBehavior = .default) {

@@ -21,8 +21,8 @@ private func declares(_ name: String, _ group: some DeclGroupSyntax, isStatic: B
   }
 }
 private func access(_ group: some DeclGroupSyntax) -> String { group.modifiers.contains { ["public", "open"].contains($0.name.text) } ? "public " : "" }
-/// ".photos.openAlbum" of `(schema: .photos.openAlbum)` and of `(.tool, schema: .photos.openAlbum)`
-private func schema(_ node: AttributeSyntax) -> String { node.arguments?.as(LabeledExprListSyntax.self)?.last?.expression.trimmedDescription ?? "" }
+/// ".photos.openAlbum" of `(schema: .photos.openAlbum)`
+private func schema(_ node: AttributeSyntax) -> String { node.arguments?.as(LabeledExprListSyntax.self)?.first { $0.label?.text == "schema" }?.expression.trimmedDescription ?? "" }
 
 public struct IntentMacro: MemberAttributeMacro, ExtensionMacro {
   public static func expansion(of node: AttributeSyntax, attachedTo declaration: some DeclGroupSyntax, providingAttributesFor member: some DeclSyntaxProtocol, in context: some MacroExpansionContext) throws -> [AttributeSyntax] {
@@ -31,7 +31,7 @@ public struct IntentMacro: MemberAttributeMacro, ExtensionMacro {
   public static func expansion(of node: AttributeSyntax, attachedTo declaration: some DeclGroupSyntax, providingExtensionsOf type: some TypeSyntaxProtocol, conformingTo protocols: [TypeSyntax], in context: some MacroExpansionContext) throws -> [ExtensionDeclSyntax] {
     let schema = schema(node), action = schema.split(separator: ".").last.map(String.init) ?? "", missing = protocols.map(\.trimmedDescription)
     // Only what every intent is, and what the schema itself says.
-    var wanted: Set<String> = ["AppIntent", "AssistantSchemaIntent"]
+    var wanted: Set<String> = ["AppIntent", "AssistantSchemaIntent", "ToolIntent"]
     if schema.hasPrefix(".system.search") { wanted.insert("ShowInAppSearchResultsIntent") }
     if action.hasPrefix("open"), declares("target", declaration) { wanted.insert("OpenIntent") }
     if action.hasPrefix("delete"), declares("entities", declaration) { wanted.insert("DeleteIntent") }
@@ -49,13 +49,8 @@ public struct EntityMacro: MemberAttributeMacro, ExtensionMacro {
   public static func expansion(of node: AttributeSyntax, attachedTo declaration: some DeclGroupSyntax, providingExtensionsOf type: some TypeSyntaxProtocol, conformingTo protocols: [TypeSyntax], in context: some MacroExpansionContext) throws -> [ExtensionDeclSyntax] {
     // One that lives for a single answer has no id and no query.
     let isTransient = declaration.inheritanceClause?.inheritedTypes.contains { $0.type.trimmedDescription.split(separator: ".").last == "TransientAppEntity" } ?? false
-    let list = isTransient ? [] : protocols.map(\.trimmedDescription).filter { ["AppEntity", "AssistantSchemaEntity"].contains($0.split(separator: ".").last.map(String.init) ?? "") }
-    var more = ""
-    if schema(node) == ".generable" {
-      if !declares("id", declaration) { more += "\n\(access(declaration))var id: Swift.String { Swift.String(describing: self) }" }
-      if !declares("defaultQuery", declaration) { more += "\n\(access(declaration))static var defaultQuery: AppIntents._NoQuery<Self> { .init() }" }
-    }
-    return [try named(type, list, declaration, "Entity", more)]
+    let list = isTransient ? [] : protocols.map(\.trimmedDescription).filter { ["AppEntity", "AssistantSchemaEntity", "GenerableEntity"].contains($0.split(separator: ".").last.map(String.init) ?? "") }
+    return [try named(type, list, declaration, "Entity")]
   }
 }
 public struct EnumMacro: ExtensionMacro {
@@ -63,13 +58,13 @@ public struct EnumMacro: ExtensionMacro {
     [try named(type, protocols.map(\.trimmedDescription), declaration, "Enum")]
   }
 }
-private func named(_ type: some TypeSyntaxProtocol, _ list: [String], _ declaration: some DeclGroupSyntax, _ ending: String, _ more: String = "") throws -> ExtensionDeclSyntax {
+private func named(_ type: some TypeSyntaxProtocol, _ list: [String], _ declaration: some DeclGroupSyntax, _ ending: String) throws -> ExtensionDeclSyntax {
   let name = words(type.trimmedDescription.split(separator: ".").last.map(String.init) ?? "", without: ending)
-  let title = declares("typeDisplayRepresentation", declaration) ? "" : "\(access(declaration))static var typeDisplayRepresentation: AppIntents.TypeDisplayRepresentation { \"\(name)\" }"
+  let title = declares("typeDisplayRepresentation", declaration, isStatic: true) ? "" : "\(access(declaration))static var typeDisplayRepresentation: AppIntents.TypeDisplayRepresentation { \"\(name)\" }"
   // In a module on the main actor, the extension of a type that belongs to no actor would still be on it.
   let known = declaration.inheritanceClause?.inheritedTypes.contains { ["AppEntity", "AppEnum"].contains($0.type.trimmedDescription.split(separator: ".").last.map(String.init) ?? "") } ?? false
   let free = known || declaration.modifiers.contains { $0.name.text == "nonisolated" } ? "nonisolated " : ""
-  return try ExtensionDeclSyntax("\(raw: free)extension \(type.trimmed)\(raw: list.isEmpty ? "" : ": " + list.joined(separator: ", ")) { \(raw: title)\(raw: more) }")
+  return try ExtensionDeclSyntax("\(raw: free)extension \(type.trimmed)\(raw: list.isEmpty ? "" : ": " + list.joined(separator: ", ")) { \(raw: title) }")
 }
 
 /// A value that is one of several types. `Cases` names them without the values.

@@ -91,6 +91,9 @@ public typealias MeshInstanceCollection = MeshCollection<MeshResource.Instance>
   var geometry: SCNGeometry
   /// Entities that show this mesh, for one whose bytes the app changes later
   var shownOn: [ObjectIdentifier: () -> Bool] = [:], source: LowLevelMesh?
+  var skin: Skin?, forms: [Form] = []
+  /// Targets for SceneKit's morpher, made once
+  lazy var targets: [SCNGeometry] = { let (p, n, _) = read(geometry); return forms.map { f in let t = SCNGeometry(sources: [SCNGeometrySource(vertices: zip(p, f.moves).map { SCNVector3($0 + $1) }), SCNGeometrySource(normals: zip(n, f.normals).map { SCNVector3(simd_normalize($0 + $1)) })], elements: geometry.elements); t.name = f.name; return t } }()
   public internal(set) var bounds: BoundingBox, expectedMaterialCount: Int
   private var given: Contents?
   init(_ g: SCNGeometry, materials: Int = 1) { geometry = g; let b = g.boundingBox; bounds = BoundingBox(min: SIMD3(b.min), max: SIMD3(b.max)); expectedMaterialCount = materials }
@@ -99,9 +102,11 @@ public typealias MeshInstanceCollection = MeshCollection<MeshResource.Instance>
 
   public struct Part: Identifiable, MeshBufferContainer, @unchecked Sendable {
     public let id: String
-    public var materialIndex: Int, _buffers: [String: Any] = [:]
+    public var materialIndex: Int, skeletonID: String?, _buffers: [String: Any] = [:]
+    private var pulls = 0
     public init(id: String, materialIndex: Int = 0) { self.id = id; self.materialIndex = materialIndex }
     public var positions: MeshBuffers.Positions { get { self[MeshBuffers.positions] ?? [] } set { self[MeshBuffers.positions] = newValue } }
+    public var jointInfluences: JointInfluences? { get { self[MeshBuffers.jointInfluences].map { .init(influences: $0, influencesPerVertex: pulls) } } set { self[MeshBuffers.jointInfluences] = newValue?.influences; pulls = newValue?.influencesPerVertex ?? 0 } }
     public var triangleIndices: MeshBuffers.TriangleIndices? { get { self[MeshBuffers.triangleIndices] } set { self[MeshBuffers.triangleIndices] = newValue } }
   }
   public struct Model: Identifiable, @unchecked Sendable {
@@ -115,15 +120,22 @@ public typealias MeshInstanceCollection = MeshCollection<MeshResource.Instance>
     public var transform: simd_float4x4
     public init(id: String, model: String, at m: simd_float4x4? = nil) { self.id = id; self.model = model; transform = m ?? matrix_identity_float4x4 }
   }
-  public struct Contents: @unchecked Sendable { public var models = MeshModelCollection(), instances = MeshInstanceCollection(); public init() {} }
+  public struct Contents: @unchecked Sendable { public var models = MeshModelCollection(), instances = MeshInstanceCollection(), skeletons = MeshSkeletonCollection(); public init() {} }
   /// The triangles of a mesh, also of the ready-made ones
   public var contents: Contents {
-    if let given { return given }; var part = Part(id: "MeshPart"); let (points, normals, uv) = read(geometry)
-    part.positions = MeshBuffer(points); part.normals = MeshBuffer(normals); part.textureCoordinates = MeshBuffer(uv); part.triangleIndices = MeshBuffer(geometry.elements.flatMap(numbers))
-    var all = Contents(); all.models = [Model(id: "MeshModel", parts: [part])]; all.instances = [Instance(id: "MeshModel-0", model: "MeshModel")]; return all
+    if let given { return given }; let (points, normals, uv) = read(geometry), elements = geometry.elements.map(numbers)
+    let parts = elements.enumerated().map { i, list in
+      var part = Part(id: i == 0 ? "MeshPart" : "MeshPart-\(i)", materialIndex: i), used: [Int]?, own = list
+      if elements.count > 1 { var place = [UInt32](repeating: .max, count: points.count), all: [Int] = []; for (k, v) in list.enumerated() { if place[Int(v)] == .max { place[Int(v)] = UInt32(all.count); all.append(Int(v)) }; own[k] = place[Int(v)] }; used = all }
+      func take<E>(_ all: [E]) -> MeshBuffer<E> { MeshBuffer(used.map { $0.map { all[$0] } } ?? all) }
+      part.positions = take(points); part.triangleIndices = MeshBuffer(own); if normals.count == points.count { part.normals = take(normals) }; if uv.count == points.count { part.textureCoordinates = take(uv) }
+      if let skin { part.skeletonID = skin.skeletons.first?.id; let b = take(skin.bones).elements, w = take(skin.weights).elements; part.jointInfluences = .init(influences: MeshBuffer(b.indices.flatMap { v in (0..<4).map { MeshJointInfluence(jointIndex: Int(b[v][$0]), weight: w[v][$0]) } }), influencesPerVertex: 4) }
+      for f in forms { part.setBlendShapeOffsets(named: f.name, buffer: take(f.moves)) }; return part
+    }
+    var all = Contents(); if let skin { all.skeletons = .init(skin.skeletons.count == 1 ? skin.skeletons : [Skeleton(id: skin.skeletons.first?.id ?? "skeleton", joints: skin.joints)]) }; all.models = [Model(id: "MeshModel", parts: parts)]; all.instances = [Instance(id: "MeshModel-0", model: "MeshModel")]; return all
   }
-  static func build(_ all: Contents) throws -> (SCNGeometry, Int) {
-    var points: [SCNVector3] = [], normals: [SCNVector3] = [], uv: [CGPoint] = [], faces: [Int: [UInt32]] = [:]
+  static func build(_ all: Contents) throws -> Built {
+    var points: [SCNVector3] = [], normals: [SCNVector3] = [], uv: [CGPoint] = [], faces: [Int: [UInt32]] = [:], bones: [SIMD4<UInt16>] = [], pulls: [SIMD4<Float>] = [], skeletons: [Skeleton] = [], forms: [Form] = []
     let instances = all.instances.isEmpty ? all.models.map { Instance(id: $0.id, model: $0.id) } : Array(all.instances)
     for one in instances { guard let model = all.models[one.model] else { throw MeshError("no model named \(one.model)") }
       for part in model.parts {
@@ -132,18 +144,33 @@ public typealias MeshInstanceCollection = MeshCollection<MeshResource.Instance>
         let given = part.normals.flatMap { $0.count == n ? $0.elements : nil } ?? smooth(part.positions.elements, list); normals += given.map { let v = turn.direction($0), l = simd_length(v); return SCNVector3(l > 0 ? v / l : v) }
         uv += part.textureCoordinates.flatMap { $0.count == n ? $0.elements.map { CGPoint(x: Double($0.x), y: 1 - Double($0.y)) } : nil } ?? Array(repeating: .zero, count: n)
         faces[part.materialIndex, default: []] += list.map { $0 + from }
+        if let id = part.skeletonID, let skeleton = all.skeletons[id], let pull = part.jointInfluences, pull.influencesPerVertex > 0, pull.influences.count >= n * pull.influencesPerVertex {
+          var first = 0; if let known = skeletons.firstIndex(where: { $0.id == id + one.id }) { first = skeletons[..<known].reduce(0) { $0 + $1.joints.count } } else { first = skeletons.reduce(0) { $0 + $1.joints.count }; let back = one.transform.inverse; skeletons.append(Skeleton(id: id + one.id, joints: skeleton.joints.map { var j = $0; j.inverseBindPoseMatrix = j.inverseBindPoseMatrix * back; return j })) }
+          for v in 0..<n {
+            let all = (0..<pull.influencesPerVertex).map { pull.influences[v * pull.influencesPerVertex + $0] }.filter { $0.weight > 0 && skeleton.joints.indices.contains($0.jointIndex) }.sorted { $0.weight > $1.weight }.prefix(4), sum = all.reduce(0) { $0 + $1.weight }
+            var b = SIMD4<UInt16>.zero, w = SIMD4<Float>.zero; for (k, one) in all.enumerated() { b[k] = UInt16(first + one.jointIndex); w[k] = one.weight / sum }; bones.append(b); pulls.append(w)
+          }
+        } else if !all.skeletons.isEmpty { bones += Array(repeating: .zero, count: n); pulls += Array(repeating: .zero, count: n) }
+        for name in part.blendShapeNames {
+          guard let move = part.blendShapeOffsets(named: name), move.count == n else { continue }; if !forms.contains(where: { $0.name == name }) { forms.append(Form(name: name, moves: Array(repeating: .zero, count: Int(from)), normals: Array(repeating: .zero, count: Int(from)))) }
+          let old = smooth(part.positions.elements, list), new = smooth(zip(part.positions.elements, move.elements).map { $0 + $1 }, list); func unit(_ v: SIMD3<Float>) -> SIMD3<Float> { let l = simd_length(v); return l > 0 ? v / l : v }
+          for i in forms.indices where forms[i].name == name { forms[i].moves += move.elements.map { one.transform.direction($0) }; forms[i].normals += zip(old, new).map { turn.direction(unit($1) - unit($0)) } }
+        }
+        for i in forms.indices where forms[i].moves.count < points.count { let rest = points.count - forms[i].moves.count; forms[i].moves += Array(repeating: .zero, count: rest); forms[i].normals += Array(repeating: .zero, count: rest) }
       }
     }
     guard !points.isEmpty else { throw MeshError("a mesh needs at least one triangle") }
-    let count = (faces.keys.max() ?? 0) + 1; return (SCNGeometry(sources: [SCNGeometrySource(vertices: points), SCNGeometrySource(normals: normals), SCNGeometrySource(textureCoordinates: uv)], elements: (0..<count).map { SCNGeometryElement(indices: faces[$0] ?? [], primitiveType: .triangles) }), count)
+    let count = (faces.keys.max() ?? 0) + 1; return Built(geometry: SCNGeometry(sources: [SCNGeometrySource(vertices: points), SCNGeometrySource(normals: normals), SCNGeometrySource(textureCoordinates: uv)], elements: (0..<count).map { SCNGeometryElement(indices: faces[$0] ?? [], primitiveType: .triangles) }), count: count, skin: skeletons.isEmpty ? nil : Skin(skeletons: skeletons, bones: bones, weights: pulls), forms: forms)
   }
-  public static func generate(from all: Contents) throws -> MeshResource { let (g, n) = try build(all), new = MeshResource(g, materials: n); new.given = all; return new }
+  struct Built { var geometry: SCNGeometry, count: Int, skin: Skin?, forms: [Form] }
+  private convenience init(_ b: Built, _ all: Contents) { self.init(b.geometry, materials: b.count); given = all; skin = b.skin; forms = b.forms }
+  public static func generate(from all: Contents) throws -> MeshResource { MeshResource(try build(all), all) }
   public static func generate(from all: [MeshDescriptor]) throws -> MeshResource { var c = Contents(); c.models = [try Model(id: "MeshModel", descriptors: all)]; c.instances = [Instance(id: "MeshModel-0", model: "MeshModel")]; return try generate(from: c) }
   public static func generateAsync(from all: [MeshDescriptor]) -> Future<MeshResource, any Error> { Future { done in done(Result { try generate(from: all) }) } }
-  public convenience init(from all: Contents) async throws { let (g, n) = try Self.build(all); self.init(g, materials: n); given = all }
+  public convenience init(from all: Contents) async throws { self.init(try Self.build(all), all) }
   public convenience init(from all: [MeshDescriptor]) async throws { var c = Contents(); c.models = [try Model(id: "MeshModel", descriptors: all)]; try await self.init(from: c) }
   /// Models that use this mesh show the change when their component is set again.
-  public func replace(with all: Contents) throws { let (g, n) = try Self.build(all); geometry = g; given = all; expectedMaterialCount = n; let b = g.boundingBox; bounds = BoundingBox(min: SIMD3(b.min), max: SIMD3(b.max)) }
+  public func replace(with all: Contents) throws { let new = try Self.build(all), b = new.geometry.boundingBox; geometry = new.geometry; given = all; expectedMaterialCount = new.count; skin = new.skin; forms = new.forms; targets = MeshResource(new, all).targets; bounds = BoundingBox(min: SIMD3(b.min), max: SIMD3(b.max)) }
 
   // MARK: Ready-made
   public static func generateBox(size: Float, cornerRadius: Float = 0) -> MeshResource { generateBox(size: SIMD3(repeating: size), cornerRadius: cornerRadius) }

@@ -335,11 +335,7 @@ public struct CoreMLFeatureValueObservation: _Found, Sendable {
   }
   var _basics: _Basics; public let featureName: String; private let value: Value
   public init?(_ o: VNCoreMLFeatureValueObservation) { _basics = _Basics(o); featureName = o.featureName; value = Value(o.featureValue) }
-  public var featureValue: MLSendableFeatureValue {
-    let v = value.v; var out = MLSendableFeatureValue(undefined: v.type)
-    switch v.type { case .double: out.doubleValue = v.doubleValue; case .int64: out.integerValue = Int(v.int64Value); case .string: out.stringValue = v.stringValue; default: break }
-    return out
-  }
+  public var featureValue: MLSendableFeatureValue { MLSendableFeatureValue(value.v) ?? MLSendableFeatureValue(undefined: value.v.type) }
 }
 
 // MARK: People, hands and animals. Nothing finds them here.

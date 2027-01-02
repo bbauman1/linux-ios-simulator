@@ -266,10 +266,10 @@ public func SecTrustEvaluateAsyncWithError(
 @discardableResult public func SecTrustEvaluate(_ trust: SecTrust, _ result: UnsafeMutablePointer<SecTrustResultType>) -> OSStatus { SecTrustGetTrustResult(trust, result) }
 
 // MARK: Passwords shared with websites. There is no iCloud Keychain, so there are none.
-@discardableResult public func SecAddSharedWebCredential(_ domain: CFString, _ account: CFString, _ password: CFString?, _ completion: @escaping @Sendable (CFError?) -> Void) {
+@preconcurrency @discardableResult public func SecAddSharedWebCredential(_ domain: CFString, _ account: CFString, _ password: CFString?, _ completion: @escaping @Sendable (CFError?) -> Void) {
     DispatchQueue.global().async { completion(failure(errSecNotAvailable, "shared web credentials are not available")) }
 }
-@discardableResult public func SecRequestSharedWebCredential(_ domain: CFString?, _ account: CFString?, _ completion: @escaping @Sendable (CFArray?, CFError?) -> Void) {
+@preconcurrency @discardableResult public func SecRequestSharedWebCredential(_ domain: CFString?, _ account: CFString?, _ completion: @escaping @Sendable (CFArray?, CFError?) -> Void) {
     DispatchQueue.global().async { completion(nil, failure(errSecItemNotFound, "no matching items found")) }
 }
 @discardableResult public func SecCreateSharedWebCredentialPassword() -> CFString? {

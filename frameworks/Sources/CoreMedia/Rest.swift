@@ -1020,42 +1020,6 @@ nonisolated(unsafe) public let kCMSampleAttachmentKey_HEVCStepwiseTemporalSubLay
 nonisolated(unsafe) public let kCMSampleAttachmentKey_HEVCSyncSampleNALUnitType: CFString = "kCMSampleAttachmentKey_HEVCSyncSampleNALUnitType"
 nonisolated(unsafe) public let kCMSampleAttachmentKey_CryptorSubsampleAuxiliaryData: CFString = "kCMSampleAttachmentKey_CryptorSubsampleAuxiliaryData"
 nonisolated(unsafe) public let kCMSampleAttachmentKey_AudioIndependentSampleDecoderRefreshCount: CFString = "kCMSampleAttachmentKey_AudioIndependentSampleDecoderRefreshCount"
-public func CMTimeMakeFromDictionary(_ a: CFDictionary?) -> CMTime { _idle(); return .invalid }
-public func CMTIME_IS_VALID(_ a: CMTime) -> Bool { _idle(); return false }
-public func CMTIME_IS_INVALID(_ a: CMTime) -> Bool { _idle(); return false }
-public func CMTIME_IS_POSITIVEINFINITY(_ a: CMTime) -> Bool { _idle(); return false }
-public func CMTIME_IS_NEGATIVEINFINITY(_ a: CMTime) -> Bool { _idle(); return false }
-public func CMTIME_IS_INDEFINITE(_ a: CMTime) -> Bool { _idle(); return false }
-public func CMTIME_IS_NUMERIC(_ a: CMTime) -> Bool { _idle(); return false }
-public func CMTIME_HAS_BEEN_ROUNDED(_ a: CMTime) -> Bool { _idle(); return false }
-public func CMTimeShow(_ a: CMTime) { _idle() }
-public func CMTimeCopyDescription(allocator: CFAllocator? = nil, time: CMTime) -> CFString? { _idle(); return nil }
-public func CMTimeCopyAsDictionary(_ a: CMTime, allocator: CFAllocator? = nil) -> CFDictionary? { _idle(); return nil }
-nonisolated(unsafe) public let kCMTimeValueKey: CFString = "kCMTimeValueKey"
-nonisolated(unsafe) public let kCMTimeScaleKey: CFString = "kCMTimeScaleKey"
-nonisolated(unsafe) public let kCMTimeEpochKey: CFString = "kCMTimeEpochKey"
-nonisolated(unsafe) public let kCMTimeFlagsKey: CFString = "kCMTimeFlagsKey"
-public func CMTimeRangeMakeFromDictionary(_ a: CFDictionary) -> CMTimeRange { _idle(); return CMTimeRange(start: .zero, duration: .zero) }
-public func CMTimeRangeContainsTimeRange(_ a: CMTimeRange, otherRange: CMTimeRange) -> Bool { _idle(); return false }
-public func CMTIMERANGE_IS_EMPTY(_ a: CMTimeRange) -> Bool { _idle(); return false }
-public func CMTIMERANGE_IS_INDEFINITE(_ a: CMTimeRange) -> Bool { _idle(); return false }
-public func CMTIMERANGE_IS_INVALID(_ a: CMTimeRange) -> Bool { _idle(); return false }
-public func CMTIMERANGE_IS_VALID(_ a: CMTimeRange) -> Bool { _idle(); return false }
-public func CMTimeRangeGetIntersection(_ a: CMTimeRange, otherRange: CMTimeRange) -> CMTimeRange { _idle(); return CMTimeRange(start: .zero, duration: .zero) }
-public func CMTimeRangeGetUnion(_ a: CMTimeRange, otherRange: CMTimeRange) -> CMTimeRange { _idle(); return CMTimeRange(start: .zero, duration: .zero) }
-public func CMTimeClampToRange(_ a: CMTime, range: CMTimeRange) -> CMTime { _idle(); return .invalid }
-public func CMTimeMapDurationFromRangeToRange(_ a: CMTime, fromRange: CMTimeRange, toRange: CMTimeRange) -> CMTime { _idle(); return .invalid }
-public func CMTimeMapTimeFromRangeToRange(_ a: CMTime, fromRange: CMTimeRange, toRange: CMTimeRange) -> CMTime { _idle(); return .invalid }
-public func CMTimeRangeCopyAsDictionary(_ a: CMTimeRange, allocator: CFAllocator? = nil) -> CFDictionary? { _idle(); return nil }
-public func CMTimeRangeCopyDescription(allocator: CFAllocator? = nil, range: CMTimeRange) -> CFString? { _idle(); return nil }
-public func CMTimeRangeShow(_ a: CMTimeRange) { _idle() }
-nonisolated(unsafe) public let kCMTimeRangeStartKey: CFString = "kCMTimeRangeStartKey"
-nonisolated(unsafe) public let kCMTimeRangeDurationKey: CFString = "kCMTimeRangeDurationKey"
-public func CMTimeMappingCopyAsDictionary(_ a: CMTimeMapping, allocator: CFAllocator? = nil) -> CFDictionary? { _idle(); return nil }
-public func CMTimeMappingCopyDescription(allocator: CFAllocator? = nil, mapping: CMTimeMapping) -> CFString? { _idle(); return nil }
-public func CMTimeMappingShow(_ a: CMTimeMapping) { _idle() }
-nonisolated(unsafe) public let kCMTimeMappingSourceKey: CFString = "kCMTimeMappingSourceKey"
-nonisolated(unsafe) public let kCMTimeMappingTargetKey: CFString = "kCMTimeMappingTargetKey"
 @discardableResult public func CMClockGetAnchorTime(_ a: CMClock, clockTimeOut: UnsafeMutablePointer<CMTime>, referenceClockTimeOut: UnsafeMutablePointer<CMTime>) -> OSStatus { _idle(); return -4 }
 public func CMClockGetTypeID() -> CFTypeID { 0x434D60 }
 public let kCMClockError_MissingRequiredParameter: OSStatus = -12745

@@ -149,10 +149,10 @@ class Node {
     // MARK: Preferences
 
     /// The keys that this node or one below it sets, as bits.
-    private var preferencesBelow: UInt64 = 0
+    private(set) final var preferencesBelow: UInt64 = 0
     /// While only one of a node's children counts, by the node. See `ShownScreens`.
     static var onlyChild: [ObjectIdentifier: Node] = [:]
-    private func counts(_ child: Node, _ bit: UInt64) -> Bool {
+    final func counts(_ child: Node, _ bit: UInt64) -> Bool {
         guard child.preferencesBelow & bit != 0 else { return false }
         return Node.onlyChild.isEmpty || Node.onlyChild[ObjectIdentifier(self)].map { $0 === child } ?? true
     }
@@ -181,17 +181,24 @@ class Node {
     /// This node sets the preference. Nodes above remember it, so that lookups go only where they can find something. That
     /// it stays noted after the node is gone does no harm.
     final func setsPreference<K: PreferenceKey>(_ key: K.Type) {
-        let bit = preferenceBit(key)
+        notePreferences(preferenceBit(key))
+    }
+    final func notePreferences(_ bits: UInt64) {
         var node: Node? = self
-        while let current = node, current.preferencesBelow & bit == 0 {
-            current.preferencesBelow |= bit
+        while let current = node, current.preferencesBelow & bits != bits {
+            current.preferencesBelow |= bits
             node = current.parent
+            node?.noted(bits, below: current)
         }
     }
+    /// One of its children holds something that sets these preferences, which it didn't before.
+    func noted(_ bits: UInt64, below child: Node) {}
+    /// The children whose items together are its own, if it passes them on.
+    var itemSources: [Node] { children }
 }
 
 /// One of 64 bits for a key. Two keys can share one, which only makes lookups visit more nodes.
-private func preferenceBit<K: PreferenceKey>(_ key: K.Type) -> UInt64 {
+func preferenceBit<K: PreferenceKey>(_ key: K.Type) -> UInt64 {
     1 << ((UInt64(UInt(bitPattern: ObjectIdentifier(key)) >> 3) &* 0x9E37_79B9_7F4A_7C15) >> 58)
 }
 

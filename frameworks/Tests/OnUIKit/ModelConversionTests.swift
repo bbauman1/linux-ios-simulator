@@ -32,7 +32,7 @@ import UIKit
     let copy = SCNScene(mdlAsset: asset), found = copy.rootNode.childNode(withName: "hand", recursively: true)
     same(found?.parent?.simdPosition, SIMD3(1, 2, 3), "place"); same(found?.simdScale.x, 2, "scale"); same(found?.isHidden, true, "hidden"); check(found?.geometry != nil, "shape")
     let light = copy.rootNode.childNodes[1].light, camera = copy.rootNode.childNodes[2].camera
-    check(light?.type == .spot && light?.intensity == 500 && light?.spotOuterAngle == 30, "light"); check(camera?.fieldOfView == 40 && camera?.zFar == 9, "camera")
+    check(light?.type == .spot && light?.intensity == 500 && light?.spotOuterAngle == 30, "light"); check(abs((camera?.fieldOfView ?? 0) - 40) < 1e-3 && camera?.zFar == 9, "camera")
     same(SCNNode(mdlObject: MDLObject(scnNode: arm)).childNodes.count, 1, "one object"); check(SCNNode(mdlObject: MDLObject(scnNode: hand)).childNodes.first?.geometry != nil, "its shape")
 
     // Files

@@ -85,19 +85,19 @@ public struct SecCSFlags: OptionSet, @unchecked Sendable {
 }
 open class SecStaticCode: NSObject, @unchecked Sendable {
 }
-public struct SecCodeSignatureFlags: RawRepresentable, Hashable, @unchecked Sendable {
+public struct SecCodeSignatureFlags: OptionSet, Hashable, @unchecked Sendable {
   public let rawValue: UInt32
   public init(rawValue: UInt32) { self.rawValue = rawValue }
-  public static let host = SecCodeSignatureFlags(rawValue: 0)
-  public static let adhoc = SecCodeSignatureFlags(rawValue: 1)
-  public static let forceHard = SecCodeSignatureFlags(rawValue: 2)
-  public static let forceKill = SecCodeSignatureFlags(rawValue: 3)
-  public static let forceExpiration = SecCodeSignatureFlags(rawValue: 4)
-  public static let enforcement = SecCodeSignatureFlags(rawValue: 5)
-  public static let libraryValidation = SecCodeSignatureFlags(rawValue: 6)
-  public static let restrict = SecCodeSignatureFlags(rawValue: 7)
-  public static let runtime = SecCodeSignatureFlags(rawValue: 8)
-  public static let linkerSigned = SecCodeSignatureFlags(rawValue: 9)
+  public static let host = SecCodeSignatureFlags(rawValue: 1)
+  public static let adhoc = SecCodeSignatureFlags(rawValue: 2)
+  public static let forceHard = SecCodeSignatureFlags(rawValue: 0x100)
+  public static let forceKill = SecCodeSignatureFlags(rawValue: 0x200)
+  public static let forceExpiration = SecCodeSignatureFlags(rawValue: 0x400)
+  public static let enforcement = SecCodeSignatureFlags(rawValue: 0x1000)
+  public static let libraryValidation = SecCodeSignatureFlags(rawValue: 0x2000)
+  public static let restrict = SecCodeSignatureFlags(rawValue: 0x800)
+  public static let runtime = SecCodeSignatureFlags(rawValue: 0x10000)
+  public static let linkerSigned = SecCodeSignatureFlags(rawValue: 0x20000)
 }
 public enum SecCSDigestAlgorithm: UInt32, Sendable {
   case codeSignatureHashSHA1
@@ -118,14 +118,14 @@ public enum SecRequirementType: UInt32, Sendable {
   case invalidRequirementType
   public static var requirementTypeCount: SecRequirementType { .hostRequirementType }
 }
-public struct SecCodeStatus: RawRepresentable, Hashable, @unchecked Sendable {
+public struct SecCodeStatus: OptionSet, Hashable, @unchecked Sendable {
   public let rawValue: UInt32
   public init(rawValue: UInt32) { self.rawValue = rawValue }
-  public static let valid = SecCodeStatus(rawValue: 0)
-  public static let hard = SecCodeStatus(rawValue: 1)
-  public static let kill = SecCodeStatus(rawValue: 2)
-  public static let debugged = SecCodeStatus(rawValue: 3)
-  public static let platform = SecCodeStatus(rawValue: 4)
+  public static let valid = SecCodeStatus(rawValue: 1)
+  public static let hard = SecCodeStatus(rawValue: 0x100)
+  public static let kill = SecCodeStatus(rawValue: 0x200)
+  public static let debugged = SecCodeStatus(rawValue: 0x10000000)
+  public static let platform = SecCodeStatus(rawValue: 0x4000000)
 }
 open class SecTask: NSObject, @unchecked Sendable {
 }
@@ -223,16 +223,16 @@ public enum SecQWACTLSBindingError: CFIndex, Swift.Error, Sendable {
   case signature
   case unavailable
 }
-public struct CMSSignedAttributes: RawRepresentable, Hashable, @unchecked Sendable {
+public struct CMSSignedAttributes: OptionSet, Hashable, @unchecked Sendable {
   public let rawValue: UInt32
   public init(rawValue: UInt32) { self.rawValue = rawValue }
-  public static let attrSmimeCapabilities = CMSSignedAttributes(rawValue: 0)
-  public static let attrSmimeEncryptionKeyPrefs = CMSSignedAttributes(rawValue: 1)
-  public static let attrSmimeMSEncryptionKeyPrefs = CMSSignedAttributes(rawValue: 2)
-  public static let attrSigningTime = CMSSignedAttributes(rawValue: 3)
-  public static let attrAppleCodesigningHashAgility = CMSSignedAttributes(rawValue: 4)
-  public static let attrAppleCodesigningHashAgilityV2 = CMSSignedAttributes(rawValue: 5)
-  public static let attrAppleExpirationTime = CMSSignedAttributes(rawValue: 6)
+  public static let attrSmimeCapabilities = CMSSignedAttributes(rawValue: 1)
+  public static let attrSmimeEncryptionKeyPrefs = CMSSignedAttributes(rawValue: 2)
+  public static let attrSmimeMSEncryptionKeyPrefs = CMSSignedAttributes(rawValue: 4)
+  public static let attrSigningTime = CMSSignedAttributes(rawValue: 8)
+  public static let attrAppleCodesigningHashAgility = CMSSignedAttributes(rawValue: 16)
+  public static let attrAppleCodesigningHashAgilityV2 = CMSSignedAttributes(rawValue: 32)
+  public static let attrAppleExpirationTime = CMSSignedAttributes(rawValue: 64)
 }
 public enum CMSCertificateChainMode: UInt32, Sendable {
   case none
@@ -393,7 +393,7 @@ nonisolated(unsafe) public let kSecMatchSubjectWholeString: CFString = "kSecMatc
 nonisolated(unsafe) public let kSecMatchDiacriticInsensitive: CFString = "kSecMatchDiacriticInsensitive"
 nonisolated(unsafe) public let kSecMatchWidthInsensitive: CFString = "kSecMatchWidthInsensitive"
 nonisolated(unsafe) public let kSecUseKeychain: CFString = "kSecUseKeychain"
-public func SecAccessControlGetTypeID() -> CFTypeID { _missing("SecAccessControlGetTypeID") }
+public func SecAccessControlGetTypeID() -> CFTypeID { _cfTypeID(of: SecAccessControl.self) }
 @discardableResult public func SecItemExport(_ a: CFTypeRef, _ b: SecExternalFormat, _ c: SecItemImportExportFlags, _ d: UnsafePointer<SecItemImportExportKeyParameters>?, _ e: UnsafeMutablePointer<CFData?>) -> OSStatus { _idle(); return -4 }
 public let kSecKeyKeyClass: Int32 = 0
 public let kSecKeyPrintName: Int32 = 0
@@ -453,16 +453,16 @@ nonisolated(unsafe) public let kSecACLAuthorizationChangeACL: CFString = "kSecAC
 nonisolated(unsafe) public let kSecACLAuthorizationChangeOwner: CFString = "kSecACLAuthorizationChangeOwner"
 nonisolated(unsafe) public let kSecACLAuthorizationIntegrity: CFString = "kSecACLAuthorizationIntegrity"
 nonisolated(unsafe) public let kSecACLAuthorizationPartitionID: CFString = "kSecACLAuthorizationPartitionID"
-public func SecTrustedApplicationGetTypeID() -> CFTypeID { _missing("SecTrustedApplicationGetTypeID") }
+public func SecTrustedApplicationGetTypeID() -> CFTypeID { _cfTypeID(of: SecTrustedApplication.self) }
 @discardableResult public func SecCodeCopySelf(_ a: SecCSFlags, _ b: UnsafeMutablePointer<SecCode?>) -> OSStatus { _idle(); return -4 }
-public func SecCodeGetTypeID() -> CFTypeID { _missing("SecCodeGetTypeID") }
+public func SecCodeGetTypeID() -> CFTypeID { _cfTypeID(of: SecCode.self) }
 @discardableResult public func SecStaticCodeCreateWithPath(_ a: CFURL, _ b: SecCSFlags, _ c: UnsafeMutablePointer<SecStaticCode?>) -> OSStatus { _idle(); return -4 }
 public func SecStaticCodeCreateWithPathAndAttributes(_ a: CFURL, _ b: SecCSFlags, _ c: CFDictionary, _ d: UnsafeMutablePointer<SecStaticCode?>) -> OSStatus { _idle(); return -4 }
 nonisolated(unsafe) public let kSecCodeAttributeArchitecture: CFString = "kSecCodeAttributeArchitecture"
 nonisolated(unsafe) public let kSecCodeAttributeSubarchitecture: CFString = "kSecCodeAttributeSubarchitecture"
 nonisolated(unsafe) public let kSecCodeAttributeBundleVersion: CFString = "kSecCodeAttributeBundleVersion"
 nonisolated(unsafe) public let kSecCodeAttributeUniversalFileOffset: CFString = "kSecCodeAttributeUniversalFileOffset"
-public func SecStaticCodeGetTypeID() -> CFTypeID { _missing("SecStaticCodeGetTypeID") }
+public func SecStaticCodeGetTypeID() -> CFTypeID { _cfTypeID(of: SecStaticCode.self) }
 @discardableResult public func SecCodeCopyPath(_ a: SecStaticCode, _ b: SecCSFlags, _ c: UnsafeMutablePointer<CFURL?>) -> OSStatus { _idle(); return -4 }
 public func SecCodeCopyStaticCode(_ a: SecCode, _ b: SecCSFlags, _ c: UnsafeMutablePointer<SecStaticCode?>) -> OSStatus { _idle(); return -4 }
 @discardableResult public func SecCodeCopySigningInformation(_ a: SecStaticCode, _ b: SecCSFlags, _ c: UnsafeMutablePointer<CFDictionary?>) -> OSStatus { _idle(); return -4 }
@@ -493,7 +493,7 @@ nonisolated(unsafe) public let kSecCodeInfoTimestamp: CFString = "kSecCodeInfoTi
 nonisolated(unsafe) public let kSecCodeInfoTrust: CFString = "kSecCodeInfoTrust"
 nonisolated(unsafe) public let kSecCodeInfoUnique: CFString = "kSecCodeInfoUnique"
 @discardableResult public func SecCodeCopyDesignatedRequirement(_ a: SecStaticCode, _ b: SecCSFlags, _ c: UnsafeMutablePointer<SecRequirement?>) -> OSStatus { _idle(); return -4 }
-public func SecRequirementGetTypeID() -> CFTypeID { _missing("SecRequirementGetTypeID") }
+public func SecRequirementGetTypeID() -> CFTypeID { _cfTypeID(of: SecRequirement.self) }
 @discardableResult public func SecRequirementCopyData(_ a: SecRequirement, _ b: SecCSFlags, _ c: UnsafeMutablePointer<CFData?>) -> OSStatus { _idle(); return -4 }
 public func SecRequirementCreateWithData(_ a: CFData, _ b: SecCSFlags, _ c: UnsafeMutablePointer<SecRequirement?>) -> OSStatus { _idle(); return -4 }
 @discardableResult public func SecRequirementCopyString(_ a: SecRequirement, _ b: SecCSFlags, _ c: UnsafeMutablePointer<CFString?>) -> OSStatus { _idle(); return -4 }
@@ -513,7 +513,7 @@ nonisolated(unsafe) public let kSecGuestAttributeSubarchitecture: CFString = "kS
 @discardableResult public func SecCodeCopyHost(_ a: SecCode, _ b: SecCSFlags, _ c: UnsafeMutablePointer<SecCode?>) -> OSStatus { _idle(); return -4 }
 public func SecCodeMapMemory(_ a: SecStaticCode, _ b: SecCSFlags) -> OSStatus { _idle(); return -4 }
 public func SecTaskCreateFromSelf(_ a: CFAllocator?) -> SecTask? { _idle(); return nil }
-public func SecTaskGetTypeID() -> CFTypeID { _missing("SecTaskGetTypeID") }
+public func SecTaskGetTypeID() -> CFTypeID { _cfTypeID(of: SecTask.self) }
 public func SecTaskCopySigningIdentifier(_ a: SecTask, _ b: UnsafeMutablePointer<Unmanaged<CFError>?>?) -> CFString? { _idle(); return nil }
 public func SecTaskCopyValueForEntitlement(_ a: SecTask, _ b: CFString, _ c: UnsafeMutablePointer<Unmanaged<CFError>?>?) -> CFTypeRef? { _idle(); return nil }
 public func SecTaskCopyValuesForEntitlements(_ a: SecTask, _ b: CFArray, _ c: UnsafeMutablePointer<Unmanaged<CFError>?>?) -> CFDictionary? { _idle(); return nil }
@@ -533,7 +533,7 @@ nonisolated(unsafe) public let kSecCFErrorInfoPlist: CFString = "kSecCFErrorInfo
 nonisolated(unsafe) public let kSecCFErrorGuestAttributes: CFString = "kSecCFErrorGuestAttributes"
 nonisolated(unsafe) public let kSecCFErrorRequirementSyntax: CFString = "kSecCFErrorRequirementSyntax"
 nonisolated(unsafe) public let kSecCFErrorPath: CFString = "kSecCFErrorPath"
-public func SecCertificateGetTypeID() -> CFTypeID { _missing("SecCertificateGetTypeID") }
+public func SecCertificateGetTypeID() -> CFTypeID { _cfTypeID(of: SecCertificate.self) }
 public func SecCertificateCopyShortDescription(_ a: CFAllocator?, _ b: SecCertificate, _ c: UnsafeMutablePointer<Unmanaged<CFError>?>?) -> CFString? { _idle(); return nil }
 public func SecCertificateCopyLongDescription(_ a: CFAllocator?, _ b: SecCertificate, _ c: UnsafeMutablePointer<Unmanaged<CFError>?>?) -> CFString? { _idle(); return nil }
 public func SecCertificateCopyValues(_ a: SecCertificate, _ b: CFArray?, _ c: UnsafeMutablePointer<Unmanaged<CFError>?>?) -> CFDictionary? { _idle(); return nil }
@@ -687,7 +687,7 @@ public func SecCertificateCopyNormalizedIssuerContent(_ a: SecCertificate, _ b: 
 public func SecCertificateCopyNormalizedSubjectContent(_ a: SecCertificate, _ b: UnsafeMutablePointer<Unmanaged<CFError>?>?) -> CFData? { _idle(); return nil }
 public func SecCertificateCopySerialNumber(_ a: SecCertificate) -> CFData? { _idle(); return nil }
 public func SecCertificateCopyPublicKey(_ a: SecCertificate) -> SecKey? { _idle(); return nil }
-public func SecKeyGetTypeID() -> CFTypeID { _missing("SecKeyGetTypeID") }
+public func SecKeyGetTypeID() -> CFTypeID { _cfTypeID(of: SecKey.self) }
 @discardableResult public func SecKeyGeneratePair(_ a: CFDictionary, _ b: UnsafeMutablePointer<SecKey?>?, _ c: UnsafeMutablePointer<SecKey?>?) -> OSStatus { _idle(); return -4 }
 public func SecKeyEncrypt(_ a: SecKey, _ b: SecPadding, _ c: UnsafePointer<UInt8>, _ d: Int, _ e: UnsafeMutablePointer<UInt8>, _ f: UnsafeMutablePointer<Int>) -> OSStatus { _idle(); return -4 }
 @discardableResult public func SecKeyDecrypt(_ a: SecKey, _ b: SecPadding, _ c: UnsafePointer<UInt8>, _ d: Int, _ e: UnsafeMutablePointer<UInt8>, _ f: UnsafeMutablePointer<Int>) -> OSStatus { _idle(); return -4 }
@@ -699,7 +699,7 @@ public func SecKeyDeriveFromPassword(_ a: CFString, _ b: CFDictionary, _ c: Unsa
 public func SecKeyWrapSymmetric(_ a: SecKey, _ b: SecKey, _ c: CFDictionary, _ d: UnsafeMutablePointer<Unmanaged<CFError>?>?) -> CFData? { _idle(); return nil }
 public func SecKeyUnwrapSymmetric(_ a: UnsafeMutablePointer<Unmanaged<CFData>?>, _ b: SecKey, _ c: CFDictionary, _ d: UnsafeMutablePointer<Unmanaged<CFError>?>?) -> SecKey? { _idle(); return nil }
 @discardableResult public func SecIdentityCreateWithCertificate(_ a: CFTypeRef?, _ b: SecCertificate, _ c: UnsafeMutablePointer<SecIdentity?>) -> OSStatus { _idle(); return -4 }
-public func SecIdentityGetTypeID() -> CFTypeID { _missing("SecIdentityGetTypeID") }
+public func SecIdentityGetTypeID() -> CFTypeID { _cfTypeID(of: SecIdentity.self) }
 nonisolated(unsafe) public let kSecImportExportKeychain: CFString = "kSecImportExportKeychain"
 nonisolated(unsafe) public let kSecImportExportAccess: CFString = "kSecImportExportAccess"
 @discardableResult public func SecIdentityCopySystemIdentity(_ a: CFString, _ b: UnsafeMutablePointer<SecIdentity?>, _ c: UnsafeMutablePointer<CFString?>?) -> OSStatus { _idle(); return -4 }
@@ -714,7 +714,7 @@ public func SecIdentityCopyPreferred(_ a: CFString, _ b: CFArray?, _ c: CFArray?
 // let kSecRevocationPreferCRL: CFOptionFlags
 // let kSecRevocationRequirePositiveResponse: CFOptionFlags
 // let kSecRevocationUseAnyAvailableMethod: CFOptionFlags
-public func SecPolicyGetTypeID() -> CFTypeID { _missing("SecPolicyGetTypeID") }
+public func SecPolicyGetTypeID() -> CFTypeID { _cfTypeID(of: SecPolicy.self) }
 public func SecPolicyCreateWithProperties(_ a: CFTypeRef, _ b: CFDictionary?) -> SecPolicy? { _idle(); return nil }
 public func SecPolicyCopyProperties(_ a: SecPolicy) -> CFDictionary? { _idle(); return nil }
 nonisolated(unsafe) public let kSecPolicyOid: CFString = "kSecPolicyOid"
@@ -745,7 +745,7 @@ nonisolated(unsafe) public let kSecPolicyAppleTimeStamping: CFString = "kSecPoli
 nonisolated(unsafe) public let kSecPolicyApplePassbookSigning: CFString = "kSecPolicyApplePassbookSigning"
 nonisolated(unsafe) public let kSecPolicyApplePayIssuerEncryption: CFString = "kSecPolicyApplePayIssuerEncryption"
 nonisolated(unsafe) public let kSecPolicyAppleRevocation: CFString = "kSecPolicyAppleRevocation"
-public func SecTrustGetTypeID() -> CFTypeID { _missing("SecTrustGetTypeID") }
+public func SecTrustGetTypeID() -> CFTypeID { _cfTypeID(of: SecTrust.self) }
 public func SecTrustCopyResult(_ a: SecTrust) -> CFDictionary? { _idle(); return nil }
 nonisolated(unsafe) public let kSecTrustCertificateTransparency: CFString = "kSecTrustCertificateTransparency"
 nonisolated(unsafe) public let kSecTrustCertificateTransparencyWhiteList: CFString = "kSecTrustCertificateTransparencyWhiteList"
@@ -778,10 +778,10 @@ nonisolated(unsafe) public let kSecQWACTLSBindingErrorDomain: CFString = "kSecQW
 @discardableResult public func SecTrustSetKeychains(_ a: SecTrust, _ b: CFTypeRef?) -> OSStatus { _idle(); return -4 }
 public func CMSEncodeContent(_ a: CFTypeRef?, _ b: CFTypeRef?, _ c: CFTypeRef?, _ d: Bool, _ e: CMSSignedAttributes, _ f: UnsafeRawPointer, _ g: Int, _ h: UnsafeMutablePointer<CFData?>?) -> OSStatus { _idle(); return -4 }
 // let kSecRandomDefault: SecRandomRef
-public func SecEncryptTransformGetTypeID() -> CFTypeID { _missing("SecEncryptTransformGetTypeID") }
-public func SecDecryptTransformGetTypeID() -> CFTypeID { _missing("SecDecryptTransformGetTypeID") }
-public func SecDigestTransformGetTypeID() -> CFTypeID { _missing("SecDigestTransformGetTypeID") }
-public func SecGroupTransformGetTypeID() -> CFTypeID { _missing("SecGroupTransformGetTypeID") }
+public func SecEncryptTransformGetTypeID() -> CFTypeID { 0 }
+public func SecDecryptTransformGetTypeID() -> CFTypeID { 0 }
+public func SecDigestTransformGetTypeID() -> CFTypeID { 0 }
+public func SecGroupTransformGetTypeID() -> CFTypeID { 0 }
 nonisolated(unsafe) public let kSecEncodeLineLengthAttribute: CFString = "kSecEncodeLineLengthAttribute"
 nonisolated(unsafe) public let kSecEncodeTypeAttribute: CFString = "kSecEncodeTypeAttribute"
 nonisolated(unsafe) public let kSecDecodeTypeAttribute: CFString = "kSecDecodeTypeAttribute"
@@ -1298,7 +1298,7 @@ public let NETSCAPE_CERT_POLICY_LENGTH: Int32 = 0
 // let oidSubjectKeyIdentifier: DERItem
 public let kKeychainDbSuffix: String = "kKeychainDbSuffix"
 public func SSLCreateContext(_ a: CFAllocator?, _ b: SSLProtocolSide, _ c: SSLConnectionType) -> SSLContext? { _idle(); return nil }
-public func SSLContextGetTypeID() -> CFTypeID { _missing("SSLContextGetTypeID") }
+public func SSLContextGetTypeID() -> CFTypeID { _cfTypeID(of: SSLContext.self) }
 public func SSLSetSessionOption(_ a: SSLContext, _ b: SSLSessionOption, _ c: Bool) -> OSStatus { _idle(); return -4 }
 public func SSLGetSessionOption(_ a: SSLContext, _ b: SSLSessionOption, _ c: UnsafeMutablePointer<DarwinBoolean>) -> OSStatus { _idle(); return -4 }
 public func SSLSetSessionConfig(_ a: SSLContext, _ b: CFString) -> OSStatus { _idle(); return -4 }

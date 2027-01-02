@@ -133,6 +133,9 @@ do {
   code("move onto a file", 516) { try files.moveItem(at: folder.appendingPathComponent("sub"), to: taken) }
   code("copy nothing", 260) { try files.copyItem(at: none, to: folder.appendingPathComponent("b")) }
   code("copy onto a file", 516) { try files.copyItem(at: folder.appendingPathComponent(".hidden"), to: taken) }
+  code("read nothing", 4) { _ = try FileHandle(forReadingFrom: none) }
+  code("write nothing", 4) { _ = try FileHandle(forWritingTo: none) }
+  code("update nothing", 4) { _ = try FileHandle(forUpdating: none) }
   code("make a folder twice", 516) { try files.createDirectory(at: folder, withIntermediateDirectories: false) }
   try files.removeItem(at: folder)
 }

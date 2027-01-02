@@ -470,7 +470,8 @@ open class SCNFloor: SCNGeometry {
 public enum SCNChamferMode: Int, Sendable { case both, front, back }
 
 /// The inside of a path as triangles. Slices it where edges start, end or cross.
-private func fill(_ rings: [[SIMD2<Double>]], evenOdd: Bool, _ put: (SIMD2<Double>, SIMD2<Double>, SIMD2<Double>) -> Void) {
+private enum Filled { case evenOdd, any, left }
+private func fill(_ rings: [[SIMD2<Double>]], _ rule: Filled, _ put: (SIMD2<Double>, SIMD2<Double>, SIMD2<Double>) -> Void) {
   struct Edge { var a: SIMD2<Double>, b: SIMD2<Double>, way: Int; func x(_ y: Double) -> Double { a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y) } }
   var edges: [Edge] = [], heights: [Double] = []
   for ring in rings { for i in ring.indices {
@@ -481,9 +482,9 @@ private func fill(_ rings: [[SIMD2<Double>]], evenOdd: Bool, _ put: (SIMD2<Doubl
   heights = Array(Set(heights)).sorted()
   for (low, high) in zip(heights, heights.dropFirst()) where high - low > 1e-9 {
     let mid = (low + high) / 2, across = edges.filter { $0.a.y <= low && $0.b.y >= high }.sorted { $0.x(mid) < $1.x(mid) }
-    var wind = 0, open: Edge?
+    var wind = 0, open: Edge?; func filled(_ n: Int) -> Bool { switch rule { case .evenOdd: n % 2 != 0; case .any: n != 0; case .left: n < 0 } }
     for e in across {
-      let was = evenOdd ? wind % 2 != 0 : wind != 0; wind += evenOdd ? 1 : e.way; let now = evenOdd ? wind % 2 != 0 : wind != 0
+      let was = filled(wind); wind += rule == .evenOdd ? 1 : e.way; let now = filled(wind)
       if !was, now { open = e } else if was, !now, let left = open {
         let a = SIMD2(left.x(low), low), b = SIMD2(e.x(low), low), c = SIMD2(e.x(high), high), d = SIMD2(left.x(high), high)
         if b.x - a.x > 1e-9 { put(a, b, c) }
@@ -493,14 +494,14 @@ private func fill(_ rings: [[SIMD2<Double>]], evenOdd: Bool, _ put: (SIMD2<Doubl
   }
 }
 /// A path as closed rings of straight lines.
-private func rings(_ path: CGPath, flatness: Double) -> [[SIMD2<Double>]] {
+private func rings(_ path: CGPath, flatness: Double, segments: Int? = nil) -> [[SIMD2<Double>]] {
   var out: [[SIMD2<Double>]] = [], ring: [SIMD2<Double>] = []
   func close() { if ring.count > 1, ring.first == ring.last { ring.removeLast() }; if ring.count > 2 { out.append(ring) }; ring = [] }
   func curve(_ steps: Int, _ at: (Double) -> SIMD2<Double>) { for i in 1...steps { ring.append(at(Double(i) / Double(steps))) } }
   path.applyWithBlock { e in
     let p = e.pointee.points; func v(_ i: Int) -> SIMD2<Double> { SIMD2(Double(p[i].x), Double(p[i].y)) }
     let from = ring.last ?? .zero
-    func steps(_ length: Double) -> Int { max(2, min(24, Int((length / max(flatness, 1e-6)).squareRoot().rounded(.up)))) }
+    func steps(_ length: Double) -> Int { if let segments { return max(segments, 1) }; return max(2, min(24, Int((length / max(flatness, 1e-6)).squareRoot().rounded(.up)))) }
     switch e.pointee.type {
     case .moveToPoint: close(); ring = [v(0)]
     case .addLineToPoint: if v(0) != from { ring.append(v(0)) }
@@ -514,49 +515,120 @@ private func rings(_ path: CGPath, flatness: Double) -> [[SIMD2<Double>]] {
   }
   close(); return out
 }
-/// Front, back, sides. `depth` 0 gives one flat face.
-private func extrude(_ m: Mesh, _ path: CGPath, evenOdd: Bool, depth: Float, flatness: Double, centered: Bool) {
-  let all = rings(path, flatness: flatness), box = path.boundingBoxOfPath, front = centered ? depth / 2 : depth, back = centered ? -depth / 2 : 0
+/// How a shape grows out of its outline: one outline after another from the back to the front, each at its place and drawn in by `inset`. `_SCNExtrusion` lets RealityKit use it.
+public struct _ExtrusionSections {
+  /// Which material a face takes, in SceneKit's order
+  public enum Side: Int { case front, back, sides, frontChamfer, backChamfer }
+  var outlines: [(inset: Double, at: float4x4)], between: [Side]
+  /// `profile` runs from the face (0, 0) to the side (1, 1): how far from the face, how far out. Without one the edge is a quarter of a circle.
+  public init(along frames: [float4x4], chamfer r: Float, front: Bool, back: Bool, profile: [SIMD2<Float>]?, steps: Int = 8) {
+    let n = Swift.max(steps, 1), edge = profile ?? (0...n).map { let a = Float($0) / Float(n) * .pi / 2; return SIMD2(1 - cos(a), sin(a)) }
+    func moved(_ f: float4x4, _ z: Float) -> float4x4 { var f = f; f.columns.3 += f.columns.2 * z; return f }
+    (outlines, between) = ([], []); guard let first = frames.first, let last = frames.last else { return }
+    if back, r > 0 { for p in edge { outlines.append((Double(r * (1 - p.y)), moved(first, r * p.x))); between.append(.backChamfer) } } else { outlines.append((0, first)); between.append(.sides) }
+    between[between.count - 1] = .sides
+    for f in frames.dropFirst().dropLast() { outlines.append((0, f)); between.append(.sides) }
+    if front, r > 0 { for p in edge.reversed() { outlines.append((Double(r * (1 - p.y)), moved(last, -r * p.x))); between.append(.frontChamfer) } } else { outlines.append((0, last)); between.append(.sides) }
+    between.removeLast()
+  }
+  static func straight(_ depth: Float, from z: Float, chamfer: CGFloat, mode: SCNChamferMode, profile: UIBezierPath?) -> Self {
+    func at(_ z: Float) -> float4x4 { var m = matrix_identity_float4x4; m.columns.3.z = z; return m }
+    // SceneKit's profiles run from the side (1, 0) to the face (0, 1).
+    let edge = profile.map { lines($0.cgPath).reversed().map { SIMD2(1 - Float($0.y), Float($0.x)) } }.flatMap { $0.count > 1 ? $0 : nil }
+    return .init(along: depth > 0 ? [at(z), at(z + depth)] : [at(z)], chamfer: min(Float(chamfer), depth / 2), front: mode != .back, back: mode != .front, profile: edge)
+  }
+  /// The points of an open path, for profiles
+  public static func _points(_ path: CGPath, steps: Int) -> [SIMD2<Float>] { lines(path, steps: steps).map { SIMD2(Float($0.x), Float($0.y)) } }
+}
+private func lines(_ path: CGPath, steps n: Int = 8) -> [SIMD2<Double>] {
+  var out: [SIMD2<Double>] = []
+  path.applyWithBlock { e in
+    let p = e.pointee.points; func v(_ i: Int) -> SIMD2<Double> { SIMD2(Double(p[i].x), Double(p[i].y)) }
+    let from = out.last ?? .zero
+    switch e.pointee.type {
+    case .moveToPoint, .addLineToPoint: out.append(v(0))
+    case .addQuadCurveToPoint: let (a, b) = (v(0), v(1)); for i in 1...n { let t = Double(i) / Double(n), u = 1 - t; let x = from * (u * u) + a * (2 * u * t); out.append(x + b * (t * t)) }
+    case .addCurveToPoint: let (a, b, c) = (v(0), v(1), v(2)); for i in 1...n { let t = Double(i) / Double(n), u = 1 - t; let x = from * (u * u * u) + a * (3 * u * u * t); out.append(x + b * (3 * u * t * t) + c * (t * t * t)) }
+    default: break
+    }
+  }
+  return out
+}
+/// Front, back, sides and the two rounded edges, as far as there are any. One outline alone gives one flat face.
+private func extrude(_ m: Mesh, _ path: CGPath, evenOdd: Bool, _ sections: _ExtrusionSections, flatness: Double, segments: Int? = nil) {
+  let all = rings(path, flatness: flatness, segments: segments), box = path.boundingBoxOfPath, outlines = sections.outlines; guard let first = outlines.first, let last = outlines.last else { return }
   func place(_ p: SIMD2<Double>) -> SIMD2<Float> { SIMD2(Float((p.x - Double(box.minX)) / max(Double(box.width), 1e-9)), Float(1 - (p.y - Double(box.minY)) / max(Double(box.height), 1e-9))) }
-  func at(_ p: SIMD2<Double>, _ z: Float) -> SIMD3<Float> { SIMD3(Float(p.x), Float(p.y), z) }
-  for isFront in depth > 0 ? [true, false] : [true] {
-    m.part(); let n = SIMD3<Float>(0, 0, isFront ? 1 : -1), z = isFront ? front : back
-    fill(all, evenOdd: evenOdd) { a, b, c in
-      let (i, j, k) = (m.add(at(a, z), n, place(a)), m.add(at(b, z), n, place(b)), m.add(at(c, z), n, place(c)))
+  func at(_ p: SIMD2<Double>, _ f: float4x4) -> SIMD3<Float> { let v = f.columns.0 * Float(p.x) + f.columns.1 * Float(p.y) + f.columns.3; return SIMD3(v.x, v.y, v.z) }
+  func inside(_ p: SIMD2<Double>) -> Bool { path.contains(CGPoint(x: p.x, y: p.y), using: evenOdd ? .evenOdd : .winding) }
+  let size = max(Double(max(box.width, box.height)), 1e-6)
+  // Every ring runs so that the shape is on its left.
+  let shapes = all.map { ring -> [SIMD2<Double>] in
+    // The side of the longest edge on which the shape is tells which way a ring runs.
+    let longest = ring.indices.max { simd_length(ring[($0 + 1) % ring.count] - ring[$0]) < simd_length(ring[($1 + 1) % ring.count] - ring[$1]) }!
+    let a = ring[longest], d = simd_normalize(ring[(longest + 1) % ring.count] - a), middle = (a + ring[(longest + 1) % ring.count]) / 2
+    return inside(middle + SIMD2(-d.y, d.x) * (size * 1e-4)) ? ring : ring.reversed()
+  }
+  let normals = shapes.map { line in line.indices.map { i -> SIMD2<Double> in let d = simd_normalize(line[(i + 1) % line.count] - line[i]); return SIMD2(d.y, -d.x) } }
+  func drawn(_ r: Int, in inset: Double) -> [SIMD2<Double>] {
+    if inset == 0 { return shapes[r] }; let n = normals[r]
+    return shapes[r].indices.map { i in let a = n[(i + n.count - 1) % n.count], b = n[i], m = (a + b) / max(1 + simd_dot(a, b), 0.25); return shapes[r][i] - m * inset }
+  }
+  for isFront in outlines.count > 1 ? [true, false] : [true] {
+    m.part(); let (inset, f) = isFront ? last : first, z = simd_normalize(SIMD3(f.columns.2.x, f.columns.2.y, f.columns.2.z)), n = isFront ? z : -z
+    // Thin parts that are drawn in by more than their width turn inside out, and are left away.
+    fill(inset == 0 ? all : shapes.indices.map { drawn($0, in: inset) }, inset == 0 ? evenOdd ? .evenOdd : .any : .left) { a, b, c in
+      let (i, j, k) = (m.add(at(a, f), n, place(a)), m.add(at(b, f), n, place(b)), m.add(at(c, f), n, place(c)))
       if isFront { m.face(i, j, k) } else { m.face(i, k, j) }
     }
   }
-  guard depth > 0 else { return }
-  m.part()
-  func inside(_ p: SIMD2<Double>) -> Bool { path.contains(CGPoint(x: p.x, y: p.y), using: evenOdd ? .evenOdd : .winding) }
-  let size = max(Double(max(box.width, box.height)), 1e-6)
-  for ring in all {
-    // The side of the longest edge on which the shape is tells which way a ring runs.
-    let longest = ring.indices.max { simd_length(ring[($0 + 1) % ring.count] - ring[$0]) < simd_length(ring[($1 + 1) % ring.count] - ring[$1]) }!
-    let a = ring[longest], d = simd_normalize(ring[(longest + 1) % ring.count] - a), middle = (a + ring[(longest + 1) % ring.count]) / 2, left = inside(middle + SIMD2(-d.y, d.x) * (size * 1e-4))
-    let line = left ? ring : ring.reversed(), count = line.count
-    let normals = line.indices.map { i -> SIMD2<Double> in let d = simd_normalize(line[(i + 1) % count] - line[i]); return SIMD2(d.y, -d.x) }
-    for i in line.indices {
-      let p = line[i], q = line[(i + 1) % count], n = normals[i]
-      func smooth(_ other: SIMD2<Double>) -> SIMD3<Float> { let s = simd_dot(n, other) > 0.8 ? simd_normalize(n + other) : n; return SIMD3(Float(s.x), Float(s.y), 0) }
-      let np = smooth(normals[(i + count - 1) % count]), nq = smooth(normals[(i + 1) % count]), u = Float(i) / Float(count), v = Float(i + 1) / Float(count)
-      let a = m.add(at(p, back), np, [u, 1]), b = m.add(at(q, back), nq, [v, 1]), c = m.add(at(q, front), nq, [v, 0]), d = m.add(at(p, front), np, [u, 0])
-      m.face(a, b, c); m.face(a, c, d)
+  guard outlines.count > 1 else { return }
+  let used = Set(sections.between), gaps = sections.between.count
+  for side in [_ExtrusionSections.Side.sides, .frontChamfer, .backChamfer] {
+    m.part(); guard used.contains(side) else { continue }
+    let mine = (0..<gaps).filter { sections.between[$0] == side }
+    for r in shapes.indices {
+      let count = shapes[r].count, rows = outlines.map { o in drawn(r, in: o.inset).map { at($0, o.at) } }
+      /// Which way the strip between two outlines faces at an edge
+      func way(_ g: Int, _ i: Int) -> SIMD3<Float> { let j = (i + 1) % count, n = simd_cross(rows[g + 1][j] - rows[g][i], rows[g + 1][i] - rows[g][j]), l = simd_length(n); return l > 1e-20 ? n / l : .zero }
+      let ways = mine.map { g in (0..<count).map { way(g, $0) } }
+      for (k, g) in mine.enumerated() {
+        for i in 0..<count {
+          let n = ways[k][i], before = (i + count - 1) % count, after = (i + 1) % count; if n == .zero { continue }
+          func normal(_ up: Int, _ beside: Int) -> SIMD3<Float> {
+            var sum = n; let next = mine.indices.contains(k + up) && mine[k + up] == g + up
+            for other in [ways[k][beside], next ? ways[k + up][i] : .zero, next ? ways[k + up][beside] : .zero] where simd_dot(n, other) > 0.8 { sum += other }; return simd_normalize(sum)
+          }
+          let u = Float(i) / Float(count), v = Float(i + 1) / Float(count), low = 1 - Float(k) / Float(mine.count), high = 1 - Float(k + 1) / Float(mine.count)
+          let a = m.add(rows[g][i], normal(-1, before), [u, low]), b = m.add(rows[g][after], normal(-1, after), [v, low]), c = m.add(rows[g + 1][after], normal(1, after), [v, high]), d = m.add(rows[g + 1][i], normal(1, before), [u, high])
+          m.face(a, b, c); m.face(a, c, d)
+        }
+      }
     }
   }
+  while let end = m.parts.last, end.faces.isEmpty, m.parts.count > 3 { m.parts.removeLast() }
+}
+/// RealityKit's extruded shapes
+open class _SCNExtrusion: SCNGeometry {
+  let path: CGPath, sections: _ExtrusionSections, evenOdd: Bool, segments: Int
+  public init(path: CGPath, evenOdd: Bool, sections: _ExtrusionSections, segments: Int) { (self.path, self.sections, self.evenOdd, self.segments) = (path, sections, evenOdd, segments); super.init(); reshape() }
+  public required init?(coder: NSCoder) { nil }
+  override func duplicate() -> SCNGeometry { _SCNExtrusion(path: path, evenOdd: evenOdd, sections: sections, segments: segments).taking(self) }
+  override func build(_ m: Mesh) { extrude(m, path, evenOdd: evenOdd, sections, flatness: 1, segments: segments) }
 }
 
 open class SCNShape: SCNGeometry {
   open var path: UIBezierPath? { didSet { reshape() } }
   open var extrusionDepth: CGFloat = 1 { didSet { reshape() } }
-  open var chamferRadius: CGFloat = 0, chamferMode = SCNChamferMode.both, chamferProfile: UIBezierPath?
+  open var chamferRadius: CGFloat = 0 { didSet { reshape() } }
+  open var chamferMode = SCNChamferMode.both { didSet { reshape() } }
+  open var chamferProfile: UIBezierPath? { didSet { reshape() } }
   public override init() { super.init() }
   public convenience init(path: UIBezierPath?, extrusionDepth: CGFloat) { self.init(); (self.path, self.extrusionDepth) = (path, extrusionDepth) }
   public required init?(coder: NSCoder) { nil }
-  override func duplicate() -> SCNGeometry { SCNShape(path: path, extrusionDepth: extrusionDepth).taking(self) }
+  override func duplicate() -> SCNGeometry { let c = SCNShape(path: path, extrusionDepth: extrusionDepth); (c.chamferRadius, c.chamferMode, c.chamferProfile) = (chamferRadius, chamferMode, chamferProfile); return c.taking(self) }
   override func build(_ m: Mesh) {
     guard let path else { return }
-    extrude(m, path.cgPath, evenOdd: path.usesEvenOddFillRule, depth: Float(extrusionDepth), flatness: min(0.6, Double(max(path.bounds.width, path.bounds.height)) / 100), centered: true)
+    extrude(m, path.cgPath, evenOdd: path.usesEvenOddFillRule, .straight(Float(extrusionDepth), from: -Float(extrusionDepth) / 2, chamfer: chamferRadius, mode: chamferMode, profile: chamferProfile), flatness: min(0.6, Double(max(path.bounds.width, path.bounds.height)) / 100))
   }
 }
 
@@ -570,22 +642,24 @@ open class SCNText: SCNGeometry {
   open var truncationMode = "none"
   open var alignmentMode = "natural" { didSet { reshape() } }
   open var flatness: CGFloat = 0.6 { didSet { reshape() } }
-  open var chamferRadius: CGFloat = 0, chamferProfile: UIBezierPath?
+  open var chamferRadius: CGFloat = 0 { didSet { reshape() } }
+  open var chamferProfile: UIBezierPath? { didSet { reshape() } }
   public override init() { super.init() }
   public convenience init(string: Any?, extrusionDepth: CGFloat) { self.init(); (self.string, self.extrusionDepth) = (string, extrusionDepth) }
   public required init?(coder: NSCoder) { nil }
-  override func duplicate() -> SCNGeometry { let c = SCNText(string: string, extrusionDepth: extrusionDepth); (c.font, c.isWrapped, c.containerFrame, c.alignmentMode, c.flatness) = (font, isWrapped, containerFrame, alignmentMode, flatness); return c.taking(self) }
+  override func duplicate() -> SCNGeometry { let c = SCNText(string: string, extrusionDepth: extrusionDepth); (c.font, c.isWrapped, c.containerFrame, c.alignmentMode, c.flatness) = (font, isWrapped, containerFrame, alignmentMode, flatness); (c.chamferRadius, c.chamferProfile) = (chamferRadius, chamferProfile); return c.taking(self) }
   open var textSize: CGSize { let b = mesh.box; return CGSize(width: Double(b.max.x - b.min.x), height: Double(b.max.y - b.min.y)) }
 
-  override func build(_ m: Mesh) {
-    let font = self.font ?? UIFont.systemFont(ofSize: 36), ct = CTFontCreateWithName(font.fontName as NSString, font.pointSize, nil)
+  /// The letters as one path. They can be made larger, because small letters have rough outlines.
+  public func _outline(times k: CGFloat = 1) -> CGPath {
+    let plain = self.font ?? UIFont.systemFont(ofSize: 36), font = k == 1 ? plain : plain.withSize(plain.pointSize * k), containerFrame = k == 1 ? self.containerFrame : self.containerFrame.applying(CGAffineTransform(scaleX: k, y: k)), all = CGMutablePath(), ct = CTFontCreateWithName(font.fontName as NSString, font.pointSize, nil)
     let text = (string as? NSAttributedString).map { NSMutableAttributedString(attributedString: $0) } ?? NSMutableAttributedString(string: string.map { "\($0)" } ?? "")
-    guard text.length > 0 else { return }
+    guard text.length > 0 else { return all }
     text.enumerateAttribute(.font, in: NSRange(location: 0, length: text.length)) { value, range, _ in
-      let f = (value as? UIFont).map { CTFontCreateWithName($0.fontName as NSString, $0.pointSize, nil) } ?? ct
+      let f = (value as? UIFont).map { CTFontCreateWithName($0.fontName as NSString, $0.pointSize * k, nil) } ?? ct
       text.addAttribute(NSAttributedString.Key(kCTFontAttributeName as! String), value: f, range: range)
     }
-    let setter = CTTypesetterCreateWithAttributedString(text), all = CGMutablePath(), wide = isWrapped && containerFrame.width > 0 ? Double(containerFrame.width) : 1e7
+    let setter = CTTypesetterCreateWithAttributedString(text), wide = isWrapped && containerFrame.width > 0 ? Double(containerFrame.width) : 1e7
     let step = Double(font.ascender - font.descender + font.leading), words = text.string as NSString
     var at = 0, lines: [(CTLine, Double)] = []
     while at < text.length {
@@ -606,6 +680,9 @@ open class SCNText: SCNGeometry {
       }
       y -= step
     }
-    extrude(m, all, evenOdd: false, depth: Float(extrusionDepth), flatness: Double(flatness), centered: false)
+    return all
+  }
+  override func build(_ m: Mesh) {
+    extrude(m, _outline(), evenOdd: false, .straight(Float(extrusionDepth), from: 0, chamfer: chamferRadius, mode: .both, profile: chamferProfile), flatness: Double(flatness))
   }
 }

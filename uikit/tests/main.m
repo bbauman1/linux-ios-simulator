@@ -1701,7 +1701,41 @@ static void TestEffects(void) {
 - (void)setSelectedViewController:(UIViewController *)c { _pages++; [super setSelectedViewController:c]; }
 - (void)setSelectedIndex:(NSUInteger)i { _indexes++; [super setSelectedIndex:i]; }
 @end
+@interface SIMReloadSeen : UITableView @property NSUInteger reloads; @end
+@implementation SIMReloadSeen
+- (void)reloadData { _reloads++; [super reloadData]; }
+@end
+@interface SIMGridReloadSeen : UICollectionView @property NSUInteger reloads; @end
+@implementation SIMGridReloadSeen
+- (void)reloadData { _reloads++; [super reloadData]; }
+@end
+static UILabel *SIMLabelSaying(UIView *v, NSString *text) {
+  if ([v isKindOfClass:[UILabel class]] && [((UILabel *)v).text isEqual:text]) return (UILabel *)v;
+  for (UIView *s in v.subviews) { UILabel *l = SIMLabelSaying(s, text); if (l) return l; }
+  return nil;
+}
 static void TestTallText(void) {
+  // A bar moves its small title by what the app asks for.
+  UINavigationBar *high = [[UINavigationBar alloc] initWithFrame:CGRectMake(0, 0, 393, 44)];
+  high.items = @[[[UINavigationItem alloc] initWithTitle:@"Moved"]]; [high layoutIfNeeded];
+  UILabel *said = SIMLabelSaying(high, @"Moved"); CHECK(said != nil);
+  CGFloat rest = [said convertRect:said.bounds toView:high].origin.y;
+  [high setTitleVerticalPositionAdjustment:-5 forBarMetrics:UIBarMetricsDefault]; [high layoutIfNeeded];
+  said = SIMLabelSaying(high, @"Moved");
+  CHECK(fabs([said convertRect:said.bounds toView:high].origin.y - (rest - 5)) < 0.01);
+  CHECK([high titleVerticalPositionAdjustmentForBarMetrics:UIBarMetricsDefault] == -5);
+  // A compact date picker that is taller than it needs keeps its fields 36 high in the middle.
+  UIDatePicker *when = [[UIDatePicker alloc] initWithFrame:CGRectMake(0, 0, 360, 90)];
+  when.preferredDatePickerStyle = UIDatePickerStyleCompact; when.frame = CGRectMake(0, 0, 360, 90); [when layoutIfNeeded];
+  UIView *fields = when.subviews.firstObject, *hour = fields.subviews.lastObject; [fields layoutIfNeeded];
+  CGRect hourAt = [hour convertRect:hour.bounds toView:when];
+  CHECK(fabs(hourAt.origin.y - 27) < 0.01); CHECK(fabs(hourAt.size.height - 36) < 0.01); CHECK(fabs(CGRectGetMaxX(hourAt) - 360) < 0.01);
+  // A new data source doesn't go through an app's own reloadData.
+  SIMReloadSeen *list = [[SIMReloadSeen alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+  SIMGridReloadSeen *grid = [[SIMGridReloadSeen alloc] initWithFrame:CGRectMake(0, 0, 100, 100) collectionViewLayout:[UICollectionViewFlowLayout new]];
+  id anyone = [NSObject new]; list.dataSource = anyone; grid.dataSource = anyone; list.dataSource = nil; grid.dataSource = nil;
+  CHECK(list.reloads == 0 && grid.reloads == 0);
+  [list reloadData]; [grid reloadData]; CHECK(list.reloads == 1 && grid.reloads == 1);
   // A tap on a tab selects the page, not the index. New titles leave the buttons below an app's own views.
   SIMTabsSeen *tabs = [SIMTabsSeen new];
   UIViewController *one = [UIViewController new], *two = [UIViewController new]; one.title = @"One"; two.title = @"Two";
@@ -12122,6 +12156,20 @@ static void TestMovingAnimatedLayers(void) {
   [c removeFromSuperlayer];
   SIMHostAdvance(0.02);
   CHECK(![c animationForKey:@"fade"]);
+  // Animations that are meant to stay come back with their layer: a paused one, as Lottie's pictures, one that has ended, and one without an end.
+  UIView *row = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 50, 50)]; [w addSubview:row];
+  CALayer *paused = [CALayer layer], *ended = [CALayer layer], *turning = [CALayer layer];
+  for (CALayer *l in @[ paused, ended, turning ]) [row.layer addSublayer:l];
+  fade.removedOnCompletion = NO; fade.fillMode = kCAFillModeBoth;
+  paused.speed = 0; [paused addAnimation:fade forKey:@"stay"]; paused.timeOffset = 2.5;
+  fade.duration = 0.05; [ended addAnimation:fade forKey:@"stay"]; ended.opacity = 0;
+  fade.repeatCount = INFINITY; [turning addAnimation:fade forKey:@"stay"];
+  fade.removedOnCompletion = YES; [turning addAnimation:fade forKey:@"passes"];
+  SIMHostAdvance(0.1);
+  NEAR(paused.presentationLayer.opacity, 0.5, 0.01);
+  for (int i = 0; i < 2; i++) { [row removeFromSuperview]; SIMHostAdvance(0.1); [w addSubview:row]; SIMHostAdvance(0.05); }
+  NEAR(paused.presentationLayer.opacity, 0.5, 0.01); NEAR(ended.presentationLayer.opacity, 1, 0.01);
+  CHECK([paused animationForKey:@"stay"] && [ended animationForKey:@"stay"] && [turning.animationKeys isEqual:@[ @"stay" ]], "%@", turning.animationKeys);
   w.hidden = YES;
 }
 static void TestGraphicsValuesByName(void) {
@@ -13406,6 +13454,12 @@ int main(int argc, char **argv) {
     // Started once more by itself, to check the launch argument.
     if (argc > 2 && !strcmp(argv[2], "-AppleLanguages")) return ![NSLocale.preferredLanguages.firstObject isEqual:@"fr"];
     CHECK(system([NSString stringWithFormat:@"'%s' /tmp -AppleLanguages '(fr)'", argv[0]].UTF8String) == 0);
+    // And as in a download, where the folder that GNUstep was built for doesn't exist.
+    if (argc > 2 && !strcmp(argv[2], "moved"))
+      return ![NSLocale.preferredLanguages.firstObject isEqual:@"en"] || ![NSBundle bundleForLibrary:@"gnustep-base"];
+    [@"GNUSTEP_SYSTEM_LIBRARY=/tmp/not-there\nGNUSTEP_LOCAL_LIBRARY=/tmp/not-there\nGNUSTEP_NETWORK_LIBRARY=/tmp/not-there\n"
+        writeToFile:[dir stringByAppendingPathComponent:@"moved.conf"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+    CHECK(system([NSString stringWithFormat:@"GNUSTEP_CONFIG_FILE='%@/moved.conf' '%s' /tmp moved", dir, argv[0]].UTF8String) == 0);
     if (argc > 2 && !strcmp(argv[2], "windows")) {
       SIMHostSetDevice(gPad);
       SIMHostLaunch(nil);
