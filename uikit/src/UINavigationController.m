@@ -374,6 +374,7 @@ static BOOL IsAdaptor(UIView *v) { return [v isKindOfClass:[_UITAMICAdaptorView 
 UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
   if (item.customView.window) return item.customView;
   if ([root isKindOfClass:[_UIButtonBarButton class]] && ((_UIButtonBarButton *)root).item == item) return root;
+  if ([root.layer.name hasPrefix:@"SIMBarItem "] && [root.layer.name substringFromIndex:12].longLongValue == (long long)item.hash) return root;  // PencilKit's tools
   for (UIView *v in root.subviews) { UIView *f = SIMViewOfBarItem(v, item); if (f) return f; }
   return nil;
 }

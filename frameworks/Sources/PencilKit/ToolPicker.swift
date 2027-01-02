@@ -19,6 +19,20 @@ extension PKCanvasView: PKToolPickerObserver {
   public func toolPickerIsRulerActiveDidChange(_ toolPicker: PKToolPicker) { isRulerActive = toolPicker.isRulerActive }
 }
 
+// MARK: Which picker a responder shows
+
+public enum PKToolPickerVisibility: Int, Sendable { case inherited = 0, visible, hidden }
+/// The picker that shows while a responder has the keyboard's attention
+@preconcurrency @MainActor open class PKResponderState: NSObject {
+  private weak var responder: UIResponder?
+  fileprivate static var all: [PKResponderState] = []
+  fileprivate static func of(_ responder: UIResponder) -> PKResponderState { all.removeAll { $0.responder == nil }; if let old = all.first(where: { $0.responder === responder }) { return old }; let new = PKResponderState(); new.responder = responder; all.append(new); return new }
+  open var activeToolPicker: PKToolPicker? { didSet { if let responder, oldValue !== activeToolPicker { oldValue?.forget(responder) }; apply() } }
+  open var toolPickerVisibility: PKToolPickerVisibility = .inherited { didSet { apply() } }
+  private func apply() { guard let responder, let activeToolPicker else { return }; if toolPickerVisibility == .inherited { activeToolPicker.forget(responder) } else { activeToolPicker.setVisible(toolPickerVisibility == .visible, forFirstResponder: responder) } }
+}
+extension UIResponder { public var pencilKitResponderState: PKResponderState { .of(self) } }
+
 // MARK: Items
 
 @preconcurrency @MainActor open class PKToolPickerItem: NSObject {
@@ -85,7 +99,7 @@ extension PKCanvasView: PKToolPickerObserver {
   private var chosen: PKToolPickerItem, wishes: [Wish] = [], observers: [() -> (any PKToolPickerObserver)?] = [], panel: Panel?
   public override convenience init() { self.init(toolItems: Self.defaultToolItems) }
   public init(toolItems: [PKToolPickerItem]) {
-    let items = toolItems.isEmpty ? Self.defaultToolItems : toolItems; self.toolItems = items; chosen = items.first { !($0 is PKToolPickerRulerItem) } ?? items[0]; super.init(); Self.all.removeAll { $0.picker == nil }; Self.all.append(Weak(picker: self))
+    let items = toolItems.isEmpty ? Self.defaultToolItems : toolItems; self.toolItems = items; chosen = items.first { !($0 is PKToolPickerRulerItem) } ?? items[0]; super.init(); _ = Self.following; Self.all.removeAll { $0.picker == nil }; Self.all.append(Weak(picker: self))
   }
   private func tell(_ what: (any PKToolPickerObserver) -> Void) { for one in observers.compactMap({ $0() }) { what(one) } }
   open func addObserver(_ observer: any PKToolPickerObserver) { observers.removeAll { $0() == nil || $0() === observer }; observers.append { [weak observer] in observer } }
@@ -124,7 +138,11 @@ extension PKCanvasView: PKToolPickerObserver {
   // MARK: Showing
 
   open func setVisible(_ visible: Bool, forFirstResponder responder: UIResponder) { wishes.removeAll { $0.responder == nil || $0.responder === responder }; wishes.append(Wish(responder: responder, shows: visible)); update() }
+  fileprivate func forget(_ responder: UIResponder) { wishes.removeAll { $0.responder == nil || $0.responder === responder }; update() }
   open private(set) var isVisible = false
+  /// Any view or page may have a picker, not only a canvas
+  private static let following: Void = { NotificationCenter.default.addObserver(forName: Notification.Name("SIMFirstResponderDidChange"), object: nil, queue: nil) { _ in DispatchQueue.main.async { refresh() } } }()
+  public static func _refresh() { refresh() }
   static func refresh() { for one in all { one.picker?.update(); one.picker?.panel?.fill() } }
   private func update() {
     let owner = wishes.first { $0.shows && $0.responder?.isFirstResponder == true }?.responder, window = (owner as? UIView)?.window ?? (owner as? UIViewController)?.view.window, shows = window != nil
@@ -149,7 +167,11 @@ extension PKCanvasView: PKToolPickerObserver {
     guard bounds.width > 0 else { return }; subviews.forEach { $0.removeFromSuperview() }; row.subviews.forEach { $0.removeFromSuperview() }
     let undo = owner?.undoManager, back = button("arrow.uturn.backward", "Undo", CGRect(x: 8, y: 2, width: 44, height: 40)) { [weak self] in undo?.undo(); self?.fill() }, again = button("arrow.uturn.forward", "Redo", CGRect(x: 52, y: 2, width: 44, height: 40)) { [weak self] in undo?.redo(); self?.fill() }; back.isEnabled = undo?.canUndo == true; again.isEnabled = undo?.canRedo == true
     if picker.prefersDismissControlVisible { _ = button("checkmark", "Done", CGRect(x: bounds.width - 52, y: 2, width: 44, height: 40)) { [weak self] in self?.picker.close() } }
-    if let item = picker.accessoryItem, let action = item.primaryAction { let new = button("ellipsis.circle", item.title ?? "More", CGRect(x: bounds.width - 98, y: 2, width: 44, height: 40)) { [weak item] in if let item { let press = UIButton(primaryAction: action); _ = item; press.sendActions(for: .primaryActionTriggered) } }; if let image = item.image { new.setImage(image, for: .normal) } }
+    if let item = picker.accessoryItem {
+      let new = button("ellipsis.circle", item.title ?? item.accessibilityLabel ?? "More", CGRect(x: bounds.width - 98, y: 2, width: 44, height: 40)) { [weak item] in guard let item else { return }; if let action = item.primaryAction { UIButton(primaryAction: action).sendActions(for: .primaryActionTriggered) } else if let action = item.action { UIApplication.shared.sendAction(action, to: item.target, from: item, for: nil) } }
+      if let image = item.image { new.setImage(image, for: .normal) }; if let menu = item.menu { new.menu = menu; new.showsMenuAsPrimaryAction = item.primaryAction == nil }; new.isEnabled = item.isEnabled
+      new.layer.name = "SIMBarItem .\(item.hash)"  // where a popover from it points to
+    }
     let current = picker.selectedToolItem; row.frame = CGRect(x: 0, y: 42, width: bounds.width, height: 54); addSubview(row); var x: CGFloat = 12
     if widths, let range = current.range {
       for i in 0..<5 { let part = CGFloat(i) / 4, wide = range.lowerBound + (range.upperBound - range.lowerBound) * part * part, dot = 5 + CGFloat(i) * 5, new = UIButton(primaryAction: UIAction { [weak self] _ in current.width = wide; self?.widths = false; self?.picker.changed() }); new.frame = CGRect(x: x, y: 2, width: 50, height: 50); new.accessibilityLabel = "Width \(i + 1)"; let ball = UIView(frame: CGRect(x: 25 - dot / 2, y: 25 - dot / 2, width: dot, height: dot)); ball.layer.cornerRadius = dot / 2; ball.backgroundColor = .label; ball.isUserInteractionEnabled = false; new.addSubview(ball); row.addSubview(new); x += 54 }
