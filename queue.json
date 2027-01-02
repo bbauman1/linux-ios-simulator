@@ -47,7 +47,9 @@
    "sha": "039c28b8cd5f2b9d09ced803e21832cd682ce0c6",
    "title": "Share Metal objects between Objective-C and Swift",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\nApps with both Objective-C and Swift had two kinds of Metal: Swift's module, and a separate one for Objective-C with classes of the same names. A device from one side wasn't a device on the other. Now there is one.\n\n- `compiler/overlay/share.py` writes, from the Swift sources of Metal, MetalKit, Model I/O and Metal Performance Shaders, a version whose classes and protocols Objective-C knows under Apple's names, and a header with their enums, option sets and plain structs. The Swift sources stay as they are, and apps without Objective-C don't change.\n- Selectors come from `compiler/overlay/objc/NAME.names`, made from Apple's public documentation.\n- Apps can subclass `MTKView` and `CAMetalLayer` from both languages.\n- Objective-C gets what only Swift had so far, such as heaps, Metal 4, matrix kernels and Model I/O.\n- The Objective-C `Metal` and `MetalKit` are still built for apps that don't use Swift (`OBJC_METAL=ON`).\n\nThe toolchain builds from source with these (255 frameworks, none failed), and [RxSwift-MVVM-iOS](https://github.com/yokurin/RxSwift-MVVM-iOS), which has Objective-C packages, builds and opens with it. `compiler/tests/metal` passes devices, buffers, textures and encoders both ways between the two languages, and subclasses views and layers in Objective-C. The Metal, MetalKit and Performance Shaders tests also pass when built with the Objective-C compiler.\n\nCore Video, IOSurface and Core Image follow in the next pull request.\n\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
-   "since": 1798857358.6406894
+   "since": 1798857358.6406894,
+   "ok": "039c28b8cd5f2b9d09ced803e21832cd682ce0c6",
+   "on": "63dba5d1e54141f60f96775ed30870efec3bf04e"
   },
   {
    "pr": 1000270,
@@ -108,23 +110,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798858483.3622792,
-  "beat": 1798858483.3622792
+  "since": 1798858485.7383847,
+  "beat": 1798858485.7383847
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "1ed0b3fc",
-   "kind": "check",
-   "prs": [
-    1000268
-   ],
-   "shas": [
-    "039c28b8cd5f2b9d09ced803e21832cd682ce0c6"
-   ],
-   "since": 1798857362.3238072,
-   "beat": 1798858437.2819364
-  },
   {
    "by": "2ce555f0",
    "kind": "check",
