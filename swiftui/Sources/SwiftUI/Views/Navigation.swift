@@ -1309,6 +1309,8 @@ struct PresentationRoot<Content: View>: View {
     @State private var depths = SheetDepths()
     /// Sheets that leave what is behind them usable.
     @State private var open: Set<Int> = []
+    /// Covers that may show what is behind them.
+    @State private var seenThrough: Set<Int> = []
     @Environment(\.editing) private var editing
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.cardRadius) private var cardRadius
@@ -1340,7 +1342,7 @@ struct PresentationRoot<Content: View>: View {
                 }
                 .modifyItems { [ids = usesGlass ? [] : presented.map(\.id), isCard = !usesGlass && presented.contains { ($0.kind == .sheet || $0.kind == .popover) && !partial.contains($0.id) }] in SheetBackdropItem($0, id: $1, env: $2, isCard: isCard, depth: { [depths] in ids.compactMap { depths.values[$0] }.max() }) }
                 .transformPreference(KeyboardBarKey.self) { [isBehind = presented.contains { $0.kind == .cover || $0.kind == .sheet }] in if isBehind { $0 = [] } }
-                .screen(isCovered: presented.contains { $0.kind == .cover }, by: [], resetsAnimation: false)
+                .screen(isCovered: presented.contains { $0.kind == .cover && !seenThrough.contains($0.id) }, by: [], resetsAnimation: false)
                 .modifyItems { [cardRadius, cardFoot] in cardRadius == nil ? $0 : CardClipItem($0, id: $1, env: $2, radius: cardRadius ?? 0, foot: cardFoot) }
                 .environment(\.cardRadius, nil)
             // Behind a held view.
@@ -1355,6 +1357,7 @@ struct PresentationRoot<Content: View>: View {
                 .modifyItems { [cardRadius] in cardRadius == nil ? $0 : WindowItem($0, id: $1, env: $2) }
                 .environment(\.cardRadius, nil).environment(\.isInFreeCard, false)
                 .testCovered(item.id != presented.last?.id)
+                .observePreference(SeeThroughKey.self) { if $0 != seenThrough.contains(item.id) { if $0 { seenThrough.insert(item.id) } else { seenThrough.remove(item.id) } } }
                 .observePreference(OpenBehindKey.self) { if $0 != open.contains(item.id) { if $0 { open.insert(item.id) } else { open.remove(item.id) } } }
                 .modifyItems { [isBlocked = (isSharing || presented.firstIndex { $0.id == item.id }.map { $0 < blocker ?? 0 } == true) && !AccessibilityElement.isTested] in isBlocked ? EffectItem($0, id: $1, env: $2) { $0.accessibility = AccessibilityProperties(isCovered: true) } : $0 }
             }
@@ -1392,6 +1395,20 @@ private struct OwnColorScheme: ViewModifier {
 }
 private struct PresenterSchemeKey: EnvironmentKey { static var defaultValue: ColorScheme? { nil } }
 extension EnvironmentValues { var presenterScheme: ColorScheme? { get { self[PresenterSchemeKey.self] } set { self[PresenterSchemeKey.self] = newValue } } }
+/// A cover with a background of its own doesn't have to be opaque: with a clear one, the screen behind it stays in view.
+private struct CoverView: View {
+    let content: AnyView
+    @State private var background: LatestBackground?
+    var body: some View {
+        Page(content: content).frame(maxWidth: .infinity, maxHeight: .infinity).avoidsKeyboard()
+            .background { if let background { LatestBackgroundView(latest: background).ignoresSafeArea() } else { Color.systemBackground } }
+            // It takes all touches, whatever it shows.
+            .background { Color.clear.contentShape(Rectangle()).ignoresSafeArea() }
+            .observePreference(PresentationSettingsKey.self) { background = $0.background }
+            .preference(key: SeeThroughKey.self, value: background != nil)
+    }
+}
+private struct SeeThroughKey: PreferenceKey { static var defaultValue: Bool { false }; static func reduce(value: inout Bool, nextValue: () -> Bool) {} }
 struct PresentationView: View {
     let opened: Presentation
     var latest: StateLocation<[Presentation]>?
@@ -1403,7 +1420,7 @@ struct PresentationView: View {
     var body: some View {
         let item = latest?.get().first { $0.id == opened.id } ?? opened
         switch item.kind {
-        case .cover: Page(content: item.content).frame(maxWidth: .infinity, maxHeight: .infinity).avoidsKeyboard().background(Color.systemBackground).transition(.parts(insertion: [.window(.bottom, 1)], removal: [.window(.bottom, 1)])).zoomsFromSource()
+        case .cover: CoverView(content: item.content).transition(.parts(insertion: [.window(.bottom, 1)], removal: [.window(.bottom, 1)])).zoomsFromSource()
         case .sheet where isWide:
             CardSheet(item: item, setFull: setFull)
         case .sheet:
