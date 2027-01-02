@@ -178,6 +178,14 @@
    "title": "tapsim widgets: an app's widgets and Live Activities beside the running app",
    "body": "`tapsim widgets <app folder>` shows an app's widgets, controls and Live Activities in a session of its own, beside the running app. It finds the widget extension by itself and gives it the app's data.\n\nUntil now they could be opened with `--target <name>`, but in a data folder of their own, so they never saw what the app had saved. They also didn't hear from it: notifications of the Darwin center stayed inside one program.\n\n- Darwin notifications now reach other programs with the same home folder, through a socket in it. So `WidgetCenter.reloadAllTimelines()` and changes to a Live Activity show up in the widgets at once.\n- The app's defaults are on disk before its widgets look, and the widgets read them again.\n- Text in the Dynamic Island is white by default, as on iOS. It was black on black.\n- `frameworks/README.md` and `tapsim help` describe the command.\n\nTested with a small step counter: its widget and Live Activity follow each tap in the app, and the activity goes away when the app ends it. New tests cover the notifications between programs and how the extension is found.\n- `scripts/merge.sh --remove <branch>` takes a branch out of the merge queue.",
    "since": 1798866288.7744098
+  },
+  {
+   "pr": 1000318,
+   "branch": "sound/units",
+   "sha": "6ca4933eab7a7b1f58cb19da09d1320e7dc4d3e9",
+   "title": "Open apps with a C++ sound engine: shared audio unit classes, storyboards in frameworks, gliding filters",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc91BxMwV22xHcQV7cGBuLyd3)_\n\nApps whose sound engine is C++ or Objective-C inside a Swift audio unit. The app that showed these gaps is SoundFonts, a SoundFont player with its own C++ synthesizer.\n\n- **Shared classes.** `AUParameterTree`, `AUParameter`, `AUAudioUnit` and their relatives are the same objects in Swift, Objective-C and C++. `AudioToolbox/AUAudioUnit.h` and `AUParameters.h` declare them with the render blocks. Objective-C can't make subclasses of `AUAudioUnit` yet.\n- **Sound formats.** A Swift `AVAudioFormat` can be handed to Objective-C and C++, through a method in an app's own header.\n- **Overrides in extensions.** An app's audio unit can override members of `AUAudioUnit` in extensions, as Apple's compiler allows.\n- **Missing names.** `AUAudioUnit.component`, `profileState(forCable:channel:)`, `supportedViewConfigurations(_:)`, `AUInputHandler`, `UIContextualAction.Handler`, `NumberFormatter.Behavior.default`.\n- **Scripts that make a resource.** A build script at the end of a project that makes one of its resources led to a circle in the build, and in the first build the file was left out. Now the copying waits for the script.\n- **Storyboards in frameworks.** A storyboard reference with a bundle identifier opens the page in that framework. An embedded page fills its container, also if its own view says that constraints place it.\n- **Filters.** The multichannel filters of Accelerate (`vDSP_biquadm`) can glide to new values, take new values at once and switch sections off, in Swift and C.\n- **Shared folder.** The folder of an app group has no space in its name, as on iOS, because apps read its files with `url.path()`, which writes a space as `%20`. An existing folder moves along.\n- **Small ones.** `UIPickerView` ignores rows chosen before it has data, `NSLayoutConstraint.shouldBeArchived`, more iCloud file keys for apps with Objective-C, and `<termios.h>` no longer takes the name `B0` from C++ code.\n\n**Heard.** SoundFonts builds unedited and opens without a network. Its piano and harpsichord play from its own sound banks: C3 is at 130.8 Hz with its overtones, and the two instruments differ. It remembers the chosen instrument. It gets its packages' versions from the time of its last change, because its repository pins none.\n\n**Tests.** `audio_toolbox` 109 of 109, `c_streams` 13 of 13, audio units 37 of 37, engine 1,449, units as nodes 965, sound banks 42, signal 153, Foundation additions 232, and UIKit's own and storyboard tests, all passing. New checks cover each of the points above except the small names.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rjhoAcgCgt1VJWYyw",
+   "since": 1798866306.4953353
   }
  ],
  "refused": {
@@ -204,8 +212,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798866306.9794617,
-  "beat": 1798866306.9794617
+  "since": 1798866311.1887872,
+  "beat": 1798866311.1887875
  },
  "limit": 8,
  "runs": [
@@ -559,7 +567,7 @@
   1000304,
   1000300
  ],
- "last": 1000317,
+ "last": 1000318,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
