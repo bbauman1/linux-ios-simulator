@@ -406,7 +406,10 @@ import Foundation
     /// Takes the open submenu out of a menu, with its place in the menu's own coordinates.
     private static func takeSubmenu(from node: inout RenderNode) -> RenderNode? {
         for i in node.children.indices {
-            if case .unroll? = node.children[i].transition?.insertion.last { return node.children.remove(at: i) }
+            switch node.children[i].transition?.insertion.last {
+            case .unroll?, .grow(_, isCentred: false)?: return node.children.remove(at: i)
+            default: break
+            }
             guard var found = takeSubmenu(from: &node.children[i]) else { continue }
             found.frame.origin.x += node.children[i].frame.minX
             found.frame.origin.y += node.children[i].frame.minY
@@ -475,10 +478,16 @@ import Foundation
     }
 
     /// A menu as a drop of glass on its way out of `button`, or back into it.
-    private static func drop(_ node: inout RenderNode, from button: CGRect, isUp: Bool, isLeaving: Bool, fall: Double, _ away: Double) {
+    /// Returns the glass at rest and now, in the node's own coordinates.
+    @discardableResult private static func drop(_ node: inout RenderNode, from button: CGRect, isUp: Bool, isLeaving: Bool, fall: Double, _ away: Double) -> (full: CGRect, now: CGRect)? {
         guard let first = node.children.first, case .glass(var glass) = first.content, !glass.shapes.isEmpty else {
-            for i in node.children.indices { drop(&node.children[i], from: button.offsetBy(dx: -node.children[i].frame.minX, dy: -node.children[i].frame.minY), isUp: isUp, isLeaving: isLeaving, fall: fall, away) }
-            return
+            var result: (full: CGRect, now: CGRect)?
+            for i in node.children.indices {
+                let origin = node.children[i].frame.origin
+                guard let found = drop(&node.children[i], from: button.offsetBy(dx: -origin.x, dy: -origin.y), isUp: isUp, isLeaving: isLeaving, fall: fall, away) else { continue }
+                result = result ?? (found.full.offsetBy(dx: origin.x, dy: origin.y), found.now.offsetBy(dx: origin.x, dy: origin.y))
+            }
+            return result
         }
         let full = glass.shapes[0].rect, start: CGFloat = 10
         let width = max(full.width + (start - full.width) * away, start)
@@ -500,6 +509,7 @@ import Foundation
             // It is sharp when the drop has become a panel.
             node.children[i].blurRadius += min(max(isLeaving ? 7 * away : 3 * away + fall / 20, 0), 5)
         }
+        return (full, rect)
     }
 
     // MARK: Drawing
@@ -602,7 +612,22 @@ import Foundation
                     for i in node.children.indices.dropFirst() { Self.carry(&node.children[i], by: offset, min(max(2 * away, -0.1), 1)) }
                 }
             case .grow(let start, let isCentred): Self.grow(&node, from: start, isCentred: isCentred, away)
-            case .drop(let button, _, let isUp, let isLeaving): Self.drop(&node, from: button, isUp: isUp, isLeaving: isLeaving, fall: presence.drop(time), away)
+            case .drop(let button, _, let isUp, let isLeaving):
+                // An open submenu goes along in the same drop. It shrinks as a whole and stays sharp, its lower edge meets that of
+                // the drop after a quarter of the way, and its own glass fades.
+                var submenu = isLeaving ? Self.takeSubmenu(from: &node) : nil
+                let glass = Self.drop(&node, from: button, isUp: isUp, isLeaving: isLeaving, fall: presence.drop(time), away)
+                if submenu != nil {
+                    if let glass, glass.full.width > 0 {
+                        let scale = max(glass.now.width / glass.full.width, 0.01), frame = submenu!.frame, excess = frame.maxY - glass.full.maxY
+                        submenu!.transforms.append(.scale(x: scale, y: scale, anchor: .center))
+                        submenu!.frame.origin.x += glass.now.midX - glass.full.midX
+                        submenu!.frame.origin.y = glass.now.maxY + excess * max(1 - 4 * away, 0) - 16 * min(away, 1) - frame.height * (1 + scale) / 2
+                        submenu!.opacity *= min(max((0.85 - away) / 0.35, 0), 1)
+                        Self.eachGlass(&submenu!) { $0.children[0].opacity *= min(max(1.2 - 3 * away, 0), 1) }
+                    }
+                    node.children.append(submenu!)
+                }
             case .zoom(let start, let full, let radius): Self.zoom(&node, from: start, full: full, cornerRadius: radius, away)
             case .shadow: node.shadow?.color.opacity *= Float(min(max(1 - away, 0), 1))
             case .dim(let opacity):

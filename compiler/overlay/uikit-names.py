@@ -42,11 +42,13 @@ UICellAccessory UICellAccessory
 # Written again in Swift, on top of the original.
 HIDDEN = """UICellAccessoryDisclosureIndicator UICellAccessoryCheckmark UICellAccessoryLabel UICellAccessoryCustomView
 UIListContentTextProperties UIListContentImageProperties NSDiffableDataSourceSnapshot NSDiffableDataSourceSectionSnapshot UICellAccessoryOutlineDisclosure
+UICellAccessoryDelete UICellAccessoryInsert UICellAccessoryReorder UICellAccessoryMultiselect UICellAccessoryDetail
+NSDiffableDataSourceTransaction NSDiffableDataSourceSectionTransaction UICollectionViewDiffableDataSourceReorderingHandlers
 UICollectionViewDiffableDataSourceSectionSnapshotHandlers UICollectionViewDiffableDataSource UITableViewDiffableDataSource UIPointerEffect UIPointerHighlightEffect UIPointerLiftEffect UIPointerHoverEffect UIPointerShape
 UIContentConfiguration UIContentView UIConfigurationState
 UITraitDefinition UICGFloatTraitDefinition UINSIntegerTraitDefinition UIObjectTraitDefinition UIMutableTraits UITraitChangeObservable
 """.split() + ["UITrait" + t for t in """UserInterfaceStyle UserInterfaceLevel PreferredContentSizeCategory HorizontalSizeClass VerticalSizeClass LayoutDirection DisplayScale
-LegibilityWeight UserInterfaceIdiom DisplayGamut AccessibilityContrast ForceTouchCapability ActiveAppearance SceneCaptureState VerticalBarEdge""".split()]
+LegibilityWeight UserInterfaceIdiom DisplayGamut AccessibilityContrast ForceTouchCapability ActiveAppearance SceneCaptureState VerticalBarEdge TabAccessoryEnvironment""".split()]
 # A class that lists its own designated initializers doesn't inherit NSObject's init(), so subclasses can declare one.
 # The others that it inherits have to be listed too: Swift gives a subclass without initializers only the designated ones, and a
 # page from a storyboard would start with its stored properties empty.

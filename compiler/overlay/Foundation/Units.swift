@@ -1,9 +1,12 @@
 import ObjectiveC
 
 public typealias UnitDuration = NSUnitDuration   // FoundationEssentials has a small one for its own use.
-extension NSUnitDuration {  // GNUstep's has seconds and longer
-  private static func make(_ symbol: String, _ seconds: Double) -> UnitDuration { UnitDuration(symbol: symbol, converter: UnitConverterLinear(coefficient: seconds)) }
-  public static let milliseconds = make("ms", 1e-3), microseconds = make("µs", 1e-6), nanoseconds = make("ns", 1e-9), picoseconds = make("ps", 1e-12)
+extension NSUnitDuration {
+  private static func make(_ symbol: String, _ seconds: Double) -> NSUnitDuration { NSUnitDuration(symbol: symbol, converter: UnitConverterLinear(coefficient: seconds)) }
+  public static let milliseconds = make("ms", 1e-3)
+  public static let microseconds = make("µs", 1e-6)
+  public static let nanoseconds = make("ns", 1e-9)
+  public static let picoseconds = make("ps", 1e-12)
 }
 
 /// Sizes of data. GNUstep has no class for them. The base unit is the bit, as on Apple's systems.

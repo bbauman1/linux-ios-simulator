@@ -84,6 +84,7 @@ extension NSDecimalNumber {
   public convenience init(value: UInt64) { self.init(string: "\(value)") }
   public convenience init(value: Bool) { self.init(string: value ? "1" : "0") }
 }
+public func NSDecimalIsNotANumber(_ number: UnsafePointer<Decimal>) -> Bool { number.pointee.isNaN }
 
 // MARK: Numbers out of NSNumber
 extension Int {
