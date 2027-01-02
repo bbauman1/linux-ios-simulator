@@ -74,14 +74,6 @@
    "on": "b38d7bcec5befec1f7682084f8482654425168d6"
   },
   {
-   "pr": 1000280,
-   "branch": "telegram/signal-build",
-   "sha": "063752244dae022f497ca6a5a525e36ea79d6f19",
-   "title": "Run a large messaging app in Swift and Objective-C unedited",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_[Project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95STegUK63A1L2vCjuEvWKA)_\n\nWhat a large open source messaging app, written in Swift and Objective-C, needed to build unedited and open on Linux. It was run with the network cut off, up to the page that asks for a phone number.\n\nIn UIKit, for every app:\n\n- Points, sizes and rectangles arrive whole when an app observes a view's `bounds`, `center`, `contentOffset` or `transform`. GNUstep's observing garbled them.\n- Delegates that an app hides by overriding the `delegate` getter are still asked.\n- Sheets know their width while their heights are worked out, and settle on the right height after opening.\n- A scroll offset that is no longer possible is put right when the size changes.\n- Pictures in a catalog with one language direction are found, and mirrored for the other.\n- The app's language is found by its parts, so `en-US` finds `en`.\n- Windows made for a scene don't go through `init(frame:)`. A text field's first subview has Apple's name. Style fonts at the standard size can be scaled.\n\nIn the compiler's overlay and the build tool:\n\n- C headers of packages see `TARGET_OS_IOS` and the others before any header is read, as with Apple's Clang.\n- C functions with `__nonnull` in Apple's style take optional pointers in Swift, as they do there.\n- `CoreFoundation.h` and `Foundation.h` can be read as Clang modules in either order. The missing `NS_AVAILABLE_IOS` names are there.\n- Foundation: `NSURL`'s parts are optional, `NSData(bytes:length:)` takes an optional pointer, `NSUUID` takes and gives bytes as `UInt8`, `Scanner.scanHexInt64`, `NSDecimalNumber(value:)` for every integer, `NSData` is `DataProtocol`, `fseeko` and `ftello` with Apple's `off_t`.\n- `CGFloat` no longer has an `abs` that hides the free function.\n- `CNContactsUserDefaults` for Objective-C, and more font traits.\n- simbuild: Objective-C package targets with resources get `SWIFTPM_MODULE_BUNDLE`. A script phase that calls Mac-only tools through one of the project's own script files is recognized. Objective-C libraries that only have headers get a stand-in that does nothing, and projects can bring their own libraries with `SIM_LIBRARIES`.\n- Linking keeps each library once, which large apps need.\n- Spatial is built before SwiftUI, because 3D charts need it. Without that, a fresh machine couldn't build the part for Objective-C apps.\n\nCalls and payments of that app can't work, because their libraries are only given out compiled for Apple's systems.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sXAkq4uJ9ZD1UMv7d",
-   "since": 1798859493.725924
-  },
-  {
    "pr": 1000281,
    "branch": "frameworks/system-modules",
    "sha": "d974f93f9c623e0a25a0ea7ab8d726be07e8c338",
@@ -117,28 +109,17 @@
   "1000222": "it conflicts with main in compiler/overlay/UIKit/UIKit.swift, swiftui/Sources/SwiftUI/Style/Color.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift, uikit/tests/main.m, xcode-build/Sources/SimBuildCore/Planner.swift, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again",
   "1000223": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Controls.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again",
   "1000224": "it conflicts with main in compiler/overlay/Foundation/AppleNames.h, compiler/overlay/build-frameworks.py, compiler/overlay/make-foundation-headers.py, compiler/overlay/objc/DeviceCheck.h, compiler/tests/objc_frameworks.m, compiler/tests/swift.sh, frameworks/Sources/DeviceCheck/DeviceCheck.swift, objc-frameworks/include/Security/Security.h. Merge origin/main into your branch, commit, and run this again",
-  "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again"
+  "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again",
+  "1000280": "setup or the test apps fail on your branch together with main at b38d7bc. If main alone fails too, tell the thread that owns the part. The end of the output:\nbc2b7d762f NSObjectProtocol<>.accessibilityIdentifier.getter + 318 in libUIKit.so\n74535 [ra] [thunk]  0x00007fbc2b7d74e9 protocol witness for _Described.accessibilityIdentifier.getter in conformance UIResponder + 8 in libUIKit.so\n74536 [ra]          0x00007fbc2b7d19a2 closure #1 in NSObjectProtocol<>.accessibilityIdentifier.getter + 65 in libUIKit.so\n74537 [ra] [thunk]  0x00007fbc2b7d1a04 partial apply for closure #1 in NSObjectProtocol<>.accessibilityIdentifier.getter + 19 in libUIKit.so\n74538 [ra] [thunk]  0x00007fbc2b7d3a4f thunk for @callee_guaranteed () -> (@out A, @error @owned Error) + 14 in libUIKit.so\n74539 [ra] [thunk]  0x00007fbc2b7d435c partial apply for thunk for @callee_guaranteed () -> (@out A, @error @owned Error) + 27 in libUIKit.so\n74540 [ra]          0x00007fbc2b7d3a93 closure #1 in static MainActor.assumeIsolated<A>(_:file:line:) + 18 in libUIKit.so\n74541 [ra]          0x00007fbc2b7cf771 static MainActor.assumeIsolated<A>(_:file:line:) + 448 in libUIKit.so\n74542 [ra]          0x00007fbc2b7d762f NSObjectProtocol<>.accessibilityIdentifier.getter + 318 in libUIKit.so\n74543 [ra]          0x000056076c34bda9 static Main.main() + 5304 in test\n74544 [ra] [system] 0x000056076c345df9 static Main.$main() + 8 in test\n74545 [ra]          0x000056076c356929 main + 8 in test\n74546 [ra]          0x00007fbc27a2a1ca __libc_start_call_main + 121 in libc.so.6\n74547 [ra]          0x00007fbc27a2a28b __libc_start_main@GLIBC_2.2.5 + 138 in libc.so.6\n  ...\n\n\nRegisters:\n\nrax 0x000056076c3658c8  00 00 00 00 00 00 00 00 30 57 52 2c bc 7f 00 00  \u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b70WR,\u00bc\u00b7\u00b7\u00b7\nrdx 0x00005607a016e4f8  e8 8f 36 6c 07 56 00 00 a4 55 58 2c bc 7f 00 00  \u00e8\u00b76l\u00b7V\u00b7\u00b7\u00a4UX,\u00bc\u00b7\u00b7\u00b7\nrcx 0x00005607a016e4f8  e8 8f 36 6c 07 56 00 00 a4 55 58 2c bc 7f 00 00  \u00e8\u00b76l\u00b7V\u00b7\u00b7\u00a4UX,\u00bc\u00b7\u00b7\u00b7\nrbx 0x0000000000000047  71\nrsi 0x00007fff6100d030  c8 58 36 6c 07 56 00 00 58 d1 00 61 ff 7f 00 00  \u00c8X6l\u00b7V\u00b7\u00b7X\u00d1\u00b7a\u00ff\u00b7\u00b7\u00b7\nrdi 0x00007fff6100d158  c0 59 57 2c bc 7f 00 00 00 00 00 00 00 00 00 00  \u00c0YW,\u00bc\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\nrbp 0x00007fff6100d020  70 d0 00 61 ff 7f 00 00 85 ab 6b 29 bc 7f 00 00  p\u00d0\u00b7a\u00ff\u00b7\u00b7\u00b7\u00b7\u00abk)\u00bc\u00b7\u00b7\u00b7\nrsp 0x00007fff6100cf80  140734820831104\n r8 0x0000da6600000003  240131621519363\n r9 0x00007fbc28d1e918  00 00 00 00 00 00 00 00 58 6e d1 28 bc 7f 00 00  \u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7Xn\u00d1(\u00bc\u00b7\u00b7\u00b7\nr10 0x0000da6400000003  240123031584771\nr11 0x0000000000000207  519\nr12 0x00007fff6100d150  c8 58 36 6c 07 56 00 00 c0 59 57 2c bc 7f 00 00  \u00c8X6l\u00b7V\u00b7\u00b7\u00c0YW,\u00bc\u00b7\u00b7\u00b7\nr13 0x0000000000000047  71\nr14 0x0000000000000047  71\nr15 0x00005607a012c351  31 12 44 00 3c 00 00 23 00 00 00 1b 00 00 00 00  1\u00b7D\u00b7<\u00b7\u00b7#\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\nrip 0x00007fbc296bacc1  0f 29 45 c0 0f 29 45 b0 0f 29 45 a0 0f 29 45 90  \u00b7)E\u00c0\u00b7)E\u00b0\u00b7)E\u00a0\u00b7)E\u00b7\n\nrflags 0x0000000000010202  \n\ncs 0x0033  fs 0x0000  gs 0x0000\n\n\nImages (97 omitted):\n\n0x000056076c2fd000\u20130x000056076c35d788 d8f6e88020c526020e69d9a6c3f483d5e53b6104 test            /tmp/tmp.vWQuDpS1ec/test\n0x00007fbc27a00000\u20130x00007fbc27bafcb9 36332baa6d9a6dea0fc8a69c4fabb902da2741ed libc.so.6       /usr/lib/x86_64-linux-gnu/libc.so.6\n0x00007fbc29200000\u20130x00007fbc297d34b0 7d4a799e2c94987855d527e2de660d4455172149 libswiftCore.so /home/claude/linux-ios-simulator/.sim/merge/.sim/swift/usr/lib/swift/linux/libswiftCore.so\n0x00007fbc2b000000\u20130x00007fbc2c493c98 26f21eefdf4a2472a2c78a8a56a72e6266115c65 libUIKit.so     /home/claude/linux-ios-simulator/.sim/merge/.sim/build/uikit/lib/libUIKit.so\n\nBacktrace took 0.20s\n\nuikit-bridge/scripts/test.sh: line 8:  4851 Segmentation fault      HOME=$work CFFIXED_USER_HOME=$work timeout 60 \"$work/test\"\nFAILED member-names.swift, exit 139"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798860599.5663636,
-  "beat": 1798860599.5663636
+  "since": 1798860628.76592,
+  "beat": 1798860628.76592
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "40860d7b",
-   "kind": "check",
-   "prs": [
-    1000280
-   ],
-   "shas": [
-    "063752244dae022f497ca6a5a525e36ea79d6f19"
-   ],
-   "since": 1798859501.9026606,
-   "beat": 1798860590.2812436
-  },
   {
    "by": "65526d04",
    "kind": "check",
