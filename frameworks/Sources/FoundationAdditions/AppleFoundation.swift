@@ -23,6 +23,20 @@ extension sockaddr_in6 { @_disfavoredOverload public var sin6_len: UInt8 { get {
 extension sockaddr_un { @_disfavoredOverload public var sun_len: UInt8 { get { UInt8(MemoryLayout<Self>.size) } set {} } }
 extension sockaddr_storage { @_disfavoredOverload public var ss_len: UInt8 { get { UInt8(clamping: MemoryLayout<Self>.size) } set {} } }
 
+extension addrinfo {
+  /// Darwin has the name before the address.
+  @_disfavoredOverload
+  public init(ai_flags: Int32, ai_family: Int32, ai_socktype: Int32, ai_protocol: Int32, ai_addrlen: socklen_t, ai_canonname: UnsafeMutablePointer<CChar>!, ai_addr: UnsafeMutablePointer<sockaddr>!, ai_next: UnsafeMutablePointer<addrinfo>!) {
+    self.init(ai_flags: ai_flags, ai_family: ai_family, ai_socktype: ai_socktype, ai_protocol: ai_protocol, ai_addrlen: ai_addrlen, ai_addr: ai_addr, ai_canonname: ai_canonname, ai_next: ai_next)
+  }
+}
+/// Compares in a time that doesn't tell where the bytes differ: 0 if they are the same.
+public func timingsafe_bcmp(_ a: UnsafeRawPointer!, _ b: UnsafeRawPointer!, _ count: Int) -> Int32 {
+  var found: UInt8 = 0
+  for i in 0..<count { found |= a.load(fromByteOffset: i, as: UInt8.self) ^ b.load(fromByteOffset: i, as: UInt8.self) }
+  return found == 0 ? 0 : 1
+}
+
 // MARK: Compressed data
 extension NSData {
   public enum CompressionAlgorithm: Int, Sendable {

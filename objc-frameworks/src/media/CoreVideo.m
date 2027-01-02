@@ -224,7 +224,8 @@ CVReturn CVMetalTextureCacheCreateTextureFromImage(CFAllocatorRef a, CVMetalText
   size_t row = buffer(image)->rowBytes[plane];
   id keep = (__bridge id)image;
   id<MTLBuffer> bytes = [c->device newBufferWithBytesNoCopy:buffer(image)->base[plane] length:row * h options:MTLResourceStorageModeShared deallocator:^(void *p, NSUInteger n) { (void)keep; }];
-  MTLTextureDescriptor *d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:format width:w height:h mipmapped:NO];
+  // By name, because apps on the compiler for Objective-C have this class from Swift's Metal, which this library isn't linked to.
+  MTLTextureDescriptor *d = [NSClassFromString(@"MTLTextureDescriptor") texture2DDescriptorWithPixelFormat:format width:w height:h mipmapped:NO];
   NSString *usage = (__bridge NSString *)kCVMetalTextureUsage;
   id asked = ((__bridge NSDictionary *)attributes)[usage] ?: c->attributes[usage];
   if (asked) d.usage = [asked unsignedIntegerValue];

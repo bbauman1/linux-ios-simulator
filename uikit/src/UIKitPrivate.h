@@ -260,6 +260,7 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
   NSMutableArray<UILayoutGuide *> *_guides;
   UILayoutPriority _hugging[2], _compression[2];
   BOOL _translates, _used, _needsUpdate, _hasSolved;
+  BOOL _wasAsked;  // for its constraints, at least once
   BOOL _dirty;    // on a root: solve again
   BOOL _alone;    // on a root: has been solved as one
   CGPoint _between;  // and how far it lay from a whole pixel then
@@ -378,6 +379,7 @@ void SIMTraitsChanged(id<UITraitEnvironment> who, UITraitCollection *old, UITrai
 /// The scroll view that fills a controller's view, if any.
 UIScrollView *SIMScrollOf(UIViewController *c);
 @interface UIScrollView () <SIMFrameClient, UIGestureRecognizerDelegate>
+@property(nonatomic, readonly) id<UIScrollViewDelegate> simDelegate;
 /// Something inside is tied to what stays in place, such as the safe area, and is placed again on each move.
 @property(nonatomic) BOOL simHasPinned;
 /// Moves back at once when the content has become too short for the offset.
