@@ -39,6 +39,7 @@ extension Toolchain {
         func has(_ word: String) -> Bool { data.withUnsafeBytes { memmem($0.baseAddress ?? UnsafeRawPointer(bitPattern: 1)!, $0.count, word, strlen(word)) != nil } }
         return (["mutableArrayValue(forKey", "mutableSetValue(forKey", "mutableOrderedSetValue(forKey"] as [String]).contains(where: has)
             || has("@convention(c)") && passesObjectsToC(String(decoding: data, as: UTF8.self))
+            || has(": CTFont = ") && String(decoding: data, as: UTF8.self).contains(#/(?m)\b(?:let|var) \w+: CTFont = (?!ct)\w*[fF]ont\s*$/#)  // a UIFont, which is the same object there
     }
     /// A C function with Core Foundation's objects, as apps write it to look for one with `dlsym`. They are Swift's own objects with
     /// the other compiler, which C can't take.
