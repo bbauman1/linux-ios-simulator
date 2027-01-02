@@ -186,4 +186,5 @@ static BOOL SIMSizesItself(UILabel *l) {
 - (NSString *)simAccessibilityRole { return @"staticText"; }
 - (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (NSString *)accessibilityLabel { return super.accessibilityLabel ?: self.text; }
+- (void)dealloc {}  // its own, for apps that swap it
 @end
