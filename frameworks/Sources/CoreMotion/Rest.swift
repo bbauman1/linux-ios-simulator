@@ -32,7 +32,7 @@ open class CMHeadphoneMotionManager: NSObject, @unchecked Sendable {
   open func startDeviceMotionUpdates() { _idle() }
   public typealias DeviceMotionHandler = (CMDeviceMotion?, (any Error)?) -> Void
   /// No headphones are connected, so the handler is never called.
-  open func startDeviceMotionUpdates(to queue: OperationQueue, withHandler handler: @escaping DeviceMotionHandler) { _idle() }
+  @preconcurrency open func startDeviceMotionUpdates(to queue: OperationQueue, withHandler handler: @escaping DeviceMotionHandler) { _idle() }
   open func startConnectionStatusUpdates() { _idle() }
   open func stopDeviceMotionUpdates() { _idle() }
   open func stopConnectionStatusUpdates() { _idle() }

@@ -177,6 +177,10 @@ nonisolated final class Hearing: MKPolylineRenderer {
     let name = own.convert(CLLocationCoordinate2D(latitude: 41.8919, longitude: 12.5113), toPointTo: own); own.tapped(at: CGPoint(x: name.x + 12, y: name.y)); same(own.selectedAnnotations.count, 0, "not asked for")
     own.selectableMapFeatures = [.territories]; own.tapped(at: CGPoint(x: name.x + 12, y: name.y)); let rome2 = own.selectedAnnotations.first as? MKMapFeatureAnnotation; same(rome2?.title, "Rome", "a city"); same(rome2?.featureType, .territory, "its type"); check(ear.heard.contains("select Rome"), "told")
     check(own.annotations.isEmpty && rome2.flatMap { own.view(for: $0) }?.superview === own, "a view, but no annotation"); own.layoutIfNeeded(); own.selectableMapFeatures = []; own.tapped(at: CGPoint(x: 3, y: 3)); same(own.selectedAnnotations.count, 0, "let go"); check(rome2.flatMap { own.view(for: $0) } == nil, "and its view is gone")
+    // An app that sets the region whenever it hears of one gets an end.
+    final class Echo: NSObject, MKMapViewDelegate { var count = 0; func mapView(_ map: MKMapView, regionDidChangeAnimated animated: Bool) { count += 1; if count < 50 { map.setRegion(map.region, animated: true) } } }
+    let echo = Echo(), loose = MKMapView(frame: CGRect(x: 0, y: 0, width: 300, height: 500)); loose.delegate = echo; loose.setRegion(.init(center: .init(latitude: 41.9, longitude: 12.5), span: .init(latitudeDelta: 4, longitudeDelta: 4)), animated: true)
+    same(echo.count, 1, "told once about a region that stays")
     // Names of the map leave room for an app's markers.
     own.selectableMapFeatures = [.territories]; let spot = CGPoint(x: name.x + 12, y: name.y), pin = MKPointAnnotation(); pin.coordinate = .init(latitude: 41.8919, longitude: 12.5113); pin.title = "Office"
     func hasRome() -> Bool { own.tapped(at: spot); defer { own.tapped(at: CGPoint(x: 3, y: 3)) }; return own.selectedAnnotations.first is MKMapFeatureAnnotation }

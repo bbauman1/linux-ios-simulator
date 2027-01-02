@@ -26,6 +26,11 @@ extension MKPolyline {
   }
   public let name: String, advisoryNotices: [String], distance: CLLocationDistance, expectedTravelTime: TimeInterval
   public let transportType: MKDirectionsTransportType, polyline: MKPolyline, steps: [Step], hasTolls = false, hasHighways: Bool
+  /// An empty one, which apps keep until they have asked for a route.
+  public override init() {
+    name = ""; advisoryNotices = []; distance = 0; expectedTravelTime = 0
+    transportType = []; polyline = MKPolyline(coordinates: []); steps = []; hasHighways = false
+  }
   init(_ route: Route, _ type: MKDirectionsTransportType) {
     name = route.name; advisoryNotices = route.notices; distance = route.distance; expectedTravelTime = route.time
     transportType = type; polyline = MKPolyline(route.points); steps = route.steps.map { Step($0, type) }; hasHighways = route.hasHighways

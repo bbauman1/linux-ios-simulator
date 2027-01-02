@@ -32,16 +32,16 @@ open class CBUUID: NSObject, NSCopying, @unchecked Sendable {
   /// Short identifiers stand for long ones with a common end.
   private var long: [UInt8] { data.count == 16 ? [UInt8](data) : [UInt8](repeating: 0, count: 4 - data.count) + [UInt8](data) + [0, 0, 0x10, 0, 0x80, 0, 0, 0x80, 0x5F, 0x9B, 0x34, 0xFB] }
 }
-public enum CBManagerState: Int, Sendable { case unknown, resetting, unsupported, unauthorized, poweredOff, poweredOn }
-public enum CBManagerAuthorization: Int, Sendable { case notDetermined, restricted, denied, allowedAlways }
+/*@objc*/ public enum CBManagerState: Int, Sendable { case unknown, resetting, unsupported, unauthorized, poweredOff, poweredOn }
+/*@objc*/ public enum CBManagerAuthorization: Int, Sendable { case notDetermined, restricted, denied, allowedAlways }
 public let CBCentralManagerScanOptionAllowDuplicatesKey = "kCBScanOptionAllowDuplicates", CBCentralManagerScanOptionSolicitedServiceUUIDsKey = "kCBScanOptionSolicitedServiceUUIDs"
 public let CBCentralManagerOptionShowPowerAlertKey = "kCBInitOptionShowPowerAlert", CBCentralManagerOptionRestoreIdentifierKey = "kCBInitOptionRestoreIdentifier", CBCentralManagerRestoredStatePeripheralsKey = "kCBRestoredPeripherals"
 public let CBAdvertisementDataLocalNameKey = "kCBAdvDataLocalName", CBAdvertisementDataManufacturerDataKey = "kCBAdvDataManufacturerData", CBAdvertisementDataServiceUUIDsKey = "kCBAdvDataServiceUUIDs"
 public let CBAdvertisementDataServiceDataKey = "kCBAdvDataServiceData", CBAdvertisementDataIsConnectable = "kCBAdvDataIsConnectable", CBAdvertisementDataTxPowerLevelKey = "kCBAdvDataTxPowerLevel"
 
 open class CBCentral: CBPeer, @unchecked Sendable { open var maximumUpdateValueLength: Int { 20 } }
-public enum CBPeripheralState: Int, Sendable { case disconnected, connecting, connected, disconnecting }
-public enum CBCharacteristicWriteType: Int, Sendable { case withResponse, withoutResponse }
+/*@objc*/ public enum CBPeripheralState: Int, Sendable { case disconnected, connecting, connected, disconnecting }
+/*@objc*/ public enum CBCharacteristicWriteType: Int, Sendable { case withResponse, withoutResponse }
 public struct CBCharacteristicProperties: OptionSet, Sendable {
   public let rawValue: UInt
   public init(rawValue: UInt) { self.rawValue = rawValue }

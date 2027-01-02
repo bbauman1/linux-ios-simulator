@@ -54,6 +54,18 @@ CGRect CGRectUnion(CGRect a, CGRect b) {
   CGFloat y0 = MIN(CGRectGetMinY(a), CGRectGetMinY(b)), y1 = MAX(CGRectGetMaxY(a), CGRectGetMaxY(b));
   return CGRectMake(x0, y0, x1 - x0, y1 - y0);
 }
+void CGRectDivide(CGRect r, CGRect *slice, CGRect *rest, CGFloat amount, CGRectEdge edge) {
+  r = CGRectStandardize(r);
+  const BOOL across = edge == CGRectMinXEdge || edge == CGRectMaxXEdge, far = edge == CGRectMaxXEdge || edge == CGRectMaxYEdge;
+  const CGFloat all = across ? r.size.width : r.size.height, cut = CGRectIsNull(r) ? 0 : MIN(MAX(amount, 0), all);
+  CGRect a = r, b = r;
+  if (!CGRectIsNull(r)) {
+    if (across) { a.size.width = cut; b.size.width = all - cut; if (far) a.origin.x += all - cut; else b.origin.x += cut; }
+    else { a.size.height = cut; b.size.height = all - cut; if (far) a.origin.y += all - cut; else b.origin.y += cut; }
+  }
+  if (slice) *slice = a;
+  if (rest) *rest = b;
+}
 CGRect CGRectInset(CGRect r, CGFloat dx, CGFloat dy) {
   if (CGRectIsNull(r)) return r;
   r = CGRectStandardize(r);

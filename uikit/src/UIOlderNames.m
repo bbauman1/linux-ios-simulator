@@ -121,6 +121,7 @@ static UIViewLayoutRegion *BarRegion(NSUInteger edge, CGFloat extent, BOOL direc
 @implementation UIApplication (UIUserNotificationSettings)
 static UIUserNotificationSettings *gSettings;
 - (UIUserNotificationSettings *)currentUserNotificationSettings { return gSettings ?: [UIUserNotificationSettings settingsForTypes:UIUserNotificationTypeNone categories:nil]; }
+- (void)registerForRemoteNotificationTypes:(UIRemoteNotificationType)types { [self registerForRemoteNotifications]; }
 - (void)registerUserNotificationSettings:(UIUserNotificationSettings *)s {
   gSettings = s;
   dispatch_async(dispatch_get_main_queue(), ^{
@@ -155,7 +156,11 @@ static UIUserNotificationSettings *gSettings;
 - (NSInteger)firstOtherButtonIndex { return _firstOther; }
 - (BOOL)isVisible { return _shown != nil; }
 - (void)showInView:(UIView *)v { [self showFromRect:CGRectNull inView:v animated:YES]; }
-- (void)showFromRect:(CGRect)r inView:(UIView *)v animated:(BOOL)animated {
+- (void)showFromToolbar:(UIToolbar *)bar { [self showInView:bar]; }
+- (void)showFromTabBar:(UITabBar *)bar { [self showInView:bar]; }
+- (void)showFromBarButtonItem:(UIBarButtonItem *)item animated:(BOOL)a { [self simShowFrom:item rect:CGRectNull view:nil animated:a]; }
+- (void)showFromRect:(CGRect)r inView:(UIView *)v animated:(BOOL)animated { [self simShowFrom:nil rect:r view:v animated:animated]; }
+- (void)simShowFrom:(UIBarButtonItem *)item rect:(CGRect)r view:(UIView *)v animated:(BOOL)animated {
   UIViewController *top = v.window.rootViewController ?: UIApplication.sharedApplication.keyWindow.rootViewController;  // the window of a bar above the keyboard has none
   while (top.presentedViewController) top = top.presentedViewController;
   if (!top || _shown) return;
@@ -164,7 +169,7 @@ static UIUserNotificationSettings *gSettings;
     UIAlertActionStyle style = (NSInteger)i == self->_cancelButtonIndex ? UIAlertActionStyleCancel : (NSInteger)i == self->_destructiveButtonIndex ? UIAlertActionStyleDestructive : UIAlertActionStyleDefault;
     [a addAction:[UIAlertAction actionWithTitle:t style:style handler:^(UIAlertAction *x) { [self simClicked:(NSInteger)i]; }]];  // holds the sheet while it is up
   }];
-  a.popoverPresentationController.sourceView = v;
+  if (item) a.popoverPresentationController.barButtonItem = item; else a.popoverPresentationController.sourceView = v;
   if (!CGRectIsNull(r)) a.popoverPresentationController.sourceRect = r;
   _shown = a;
   id<UIActionSheetDelegate> d = _delegate;

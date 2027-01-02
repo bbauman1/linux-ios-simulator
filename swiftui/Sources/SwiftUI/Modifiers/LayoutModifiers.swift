@@ -255,6 +255,7 @@ final class DecorationItem: UnaryItem {
         (self.decoration, self.alignment, self.isBehind, self.ignoredEdges, self.layouts) = (decoration, alignment, isBehind, ignoredEdges, layouts)
         super.init(base, id: id, env: env)
     }
+    override func findDrawnIDs(_ ids: inout [Int]) -> Bool { super.findDrawnIDs(&ids) && decoration?.findDrawnIDs(&ids) != false }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         layouts?.collect(context.host)
         let content = super.render(in: rect, p, context)
@@ -423,6 +424,22 @@ extension View {
 }
 /// Makes any content count as one layout child.
 struct Single<Content: View>: View { let content: Content; var body: some View { ZStack { content } } }
+/// A page: several views in it without a stack are below each other.
+struct Page<Content: View>: View, PrimitiveView {
+    typealias Body = Never
+    let content: Content
+    func makeNode(_ context: NodeContext) -> Node { PageNode<Content>(context) }
+}
+final class PageNode<Content: View>: Node {
+    private var child: Node?
+    override var children: [Node] { child.map { [$0] } ?? [] }
+    override func update(_ view: any View, _ env: EnvironmentValues) {
+        super.update(view, env)
+        child = reconcile(child, apart { (view as! Page<Content>).content as any View }, env)
+    }
+    override var readsAllItems: Bool { true }
+    override func makeItems() -> [LayoutItem] { child?.pageItem().map { [$0] } ?? [] }
+}
 /// What `aspectRatio` returns on iOS. Packages use it by its name for views that have an `aspectRatio` of their own.
 public struct _AspectRatioLayout: ViewModifier {
     public var aspectRatio: CGFloat?, contentMode: ContentMode

@@ -12,6 +12,8 @@ set(CMAKE_CXX_STANDARD 17)
 set(OBJC_FLAGS -fobjc-runtime=gnustep-2.0 -fblocks -fexceptions -fobjc-arc -fconstant-string-class=NSConstantString
   -DGNUSTEP -DGNUSTEP_BASE_LIBRARY=1 -D_NATIVE_OBJC_EXCEPTIONS)
 set(OBJC_WARNINGS -Wno-unused-function -Werror=objc-method-access -Werror=incomplete-implementation)
+# A key of an associated object that is a selector counts by its name, as for apps (objc-frameworks/include/SIMFoundation.h).
+target_compile_options(UIKit PRIVATE "$<$<COMPILE_LANGUAGE:OBJC>:SHELL:-include ${CMAKE_CURRENT_SOURCE_DIR}/include/CoreGraphics/SIMSelectorKeys.h>")
 target_compile_options(UIKit PUBLIC "$<$<COMPILE_LANGUAGE:OBJC>:${OBJC_FLAGS}>"
   PRIVATE -Wall "$<$<COMPILE_LANGUAGE:OBJC>:${OBJC_WARNINGS}>")
 target_link_directories(UIKit PUBLIC ${GNUSTEP_PREFIX}/lib)

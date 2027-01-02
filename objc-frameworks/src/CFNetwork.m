@@ -278,6 +278,10 @@ KEYCHAIN(SecItemCopyMatching, (CFDictionaryRef q, CFTypeRef *r), q, r)
 KEYCHAIN(SecItemUpdate, (CFDictionaryRef q, CFDictionaryRef c), q, c)
 KEYCHAIN(SecItemDelete, (CFDictionaryRef q), q)
 size_t SecKeyGetBlockSize(SecKeyRef k) { return 0; }
+OSStatus SecTrustEvaluate(SecTrustRef trust, SecTrustResultType *result) {
+  if (result) *result = kSecTrustResultRecoverableTrustFailure;
+  return errSecSuccess;
+}
 bool SecTrustEvaluateWithError(SecTrustRef trust, CFErrorRef *error) {
   if (error) *error = (__bridge_retained CFErrorRef)[NSError errorWithDomain:NSOSStatusErrorDomain code:errSecUnimplemented userInfo:nil];
   return false;
@@ -310,7 +314,6 @@ SSL(SSLRead, void *d, size_t n, size_t *done) SSL(SSLWrite, const void *d, size_
 SSL(SSLSetSessionOption, SSLSessionOption o, Boolean v)
 OSStatus SSLGetSessionState(SSLContextRef c, SSLSessionState *s) { *s = kSSLAborted; return errSecSuccess; }
 OSStatus SSLCopyPeerTrust(SSLContextRef c, SecTrustRef *t) { *t = NULL; return errSecUnimplemented; }
-OSStatus SecTrustEvaluate(SecTrustRef t, SecTrustResultType *r) { *r = kSecTrustResultInvalid; return errSecUnimplemented; }
 OSStatus SecTrustSetAnchorCertificates(SecTrustRef t, CFArrayRef c) { return errSecUnimplemented; }
 OSStatus SecTrustSetAnchorCertificatesOnly(SecTrustRef t, Boolean only) { return errSecUnimplemented; }
 CFIndex SecTrustGetCertificateCount(SecTrustRef t) { return 0; }
