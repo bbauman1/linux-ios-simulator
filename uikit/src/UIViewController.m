@@ -194,7 +194,7 @@ BOOL SIMAppearsQuietly;  // while a page only moves from a card into a sheet or 
 - (void)traitCollectionDidChange:(UITraitCollection *)old {}
 - (void)simWidthClassChanged {}
 - (void)simUpdateTraits { [_view simUpdateTraits]; }
-- (void)setOverrideUserInterfaceStyle:(UIUserInterfaceStyle)s { _overrideUserInterfaceStyle = s; [_view simUpdateTraits]; }
+- (void)setOverrideUserInterfaceStyle:(UIUserInterfaceStyle)s { _overrideUserInterfaceStyle = s; [_view simUpdateTraits]; [_view.superview simContentStyleChanged]; }
 - (NSArray *)childViewControllers { return [_children copy]; }
 - (void)addChildViewController:(UIViewController *)c {
   [c.parentViewController removeFromParentViewController];
@@ -258,4 +258,5 @@ BOOL SIMAppearsQuietly;  // while a page only moves from a card into a sheet or 
 }
 - (CGSize)sizeForChildContentContainer:(id<UIContentContainer>)c withParentContainerSize:(CGSize)s { return s; }
 - (void)systemLayoutFittingSizeDidChangeForChildContentContainer:(id<UIContentContainer>)c {}
+- (void)dealloc {}  // its own, for apps that swap it
 @end

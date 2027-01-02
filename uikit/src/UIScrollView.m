@@ -599,4 +599,5 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   [SIMAnimationState pop];
   if (_dragging || _decelerating || _animating) [self simShowBarsFor:0.4];
 }
+- (void)dealloc {}  // its own, for apps that swap it
 @end

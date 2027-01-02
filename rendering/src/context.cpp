@@ -199,6 +199,8 @@ static size_t old_srgb(const uint8_t *p, size_t length) {
 std::unique_ptr<SkCodec> open_codec(const void *data, size_t length) {
     if (!data || !length) return nullptr;
     static const SkCodecs::Decoder decoders[] = {SkPngDecoder::Decoder(), SkJpegDecoder::Decoder(), SkWebpDecoder::Decoder()};
+    const std::vector<uint8_t> plain = plain_png(data, length);
+    if (!plain.empty()) data = plain.data(), length = plain.size();
     sk_sp<SkData> bytes;
     if (const size_t at = old_srgb((const uint8_t *)data, length)) {
         static const uint8_t srgb[13] = {0, 0, 0, 1, 's', 'R', 'G', 'B', 0, 0xAE, 0xCE, 0x1C, 0xE9};

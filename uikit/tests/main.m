@@ -1662,6 +1662,12 @@ static void TestEffects(void) {
   CHECK(Read(back, SR_MATERIAL) == 0);
 }
 static void TestButtons(void) {
+  UIButton *lines = [UIButton new];
+  [lines setTitle:@"add\nphoto" forState:UIControlStateNormal];
+  CGFloat oneLine = lines.intrinsicContentSize.height;
+  lines.titleLabel.lineBreakMode = NSLineBreakByWordWrapping;
+  CHECK(CGSizeEqualToSize(lines.titleLabel.shadowOffset, CGSizeZero));
+  CHECK(lines.titleLabel.numberOfLines == 0 && lines.intrinsicContentSize.height > oneLine + 10);
   UIView *root = FreshRoot();
   UIImage *plus = [UIImage systemImageNamed:@"plus"];
   UIButtonConfiguration *c = [UIButtonConfiguration borderedButtonConfiguration];
@@ -1894,8 +1900,12 @@ static void TestCovered(void) {
   [page dismissViewControllerAnimated:NO completion:nil];
   menu.menu = [UIMenu menuWithTitle:@"" children:@[ [UIAction actionWithTitle:@"Copy" image:nil identifier:nil handler:^(UIAction *x) {}] ]];
   menu.showsMenuAsPrimaryAction = YES;
+  __block int ups = 0, cancels = 0;
+  [menu addAction:[UIAction actionWithHandler:^(UIAction *x) { ups++; }] forControlEvents:UIControlEventTouchUpInside];
+  [menu addAction:[UIAction actionWithHandler:^(UIAction *x) { cancels++; }] forControlEvents:UIControlEventTouchCancel];
   CHECK([Buttons(NO) isEqual:@"Save"]);
   SIMHostTap(CGPointMake(120, 222));
+  CHECK(ups == 0 && cancels == 1, "the menu takes the touch: %d %d", ups, cancels);
   CHECK([Buttons(NO) isEqual:@"Copy"] && [Buttons(YES) isEqual:@"Save"], "%@ / %@", Buttons(NO), Buttons(YES));
   SIMHostTap(CGPointMake(120, 700));
   CHECK([Buttons(NO) isEqual:@"Save"] && ![Buttons(YES) length]);
@@ -4882,6 +4892,38 @@ static void TestBarButtonWithoutTarget(void) {
 @implementation CountingLayout
 - (BOOL)shouldInvalidateLayoutForBoundsChange:(CGRect)b { _asked++; [self.collectionView numberOfSections]; return NO; }
 @end
+// Apps swap a class's dealloc with one that logs. Were it only inherited, NSObject's would be swapped, for every object.
+static void TestOwnDealloc(void) {
+  SEL d = sel_registerName("dealloc");
+  for (Class c in @[ UIResponder.class, UIView.class, UIViewController.class, UINavigationController.class, UIWindow.class, UIControl.class, UIButton.class, UILabel.class, UIImageView.class, UIScrollView.class, UITableView.class, UICollectionView.class, UITextField.class, UITextView.class, UITableViewCell.class, UIGestureRecognizer.class ])
+    CHECK(class_getInstanceMethod(c, d) != class_getInstanceMethod(class_getSuperclass(c), d), "%s", class_getName(c));
+  UIImageView *v = [UIImageView new];
+  CHECK(v.coordinateSpace == v && [v conformsToProtocol:@protocol(UIFocusItemContainer)]);
+  UIViewController *p = [UIViewController new];
+  p.restorationClass = (Class)UIViewController.class;
+  CHECK((id)p.restorationClass == UIViewController.class);
+}
+static void TestBarRegions(void) {
+  UIView *v = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 300, 200)];
+  UIViewLayoutRegion *low = [UIViewLayoutRegion layoutRegionForBarOnEdge:UIRectEdgeBottom extent:50], *first = [UIViewLayoutRegion layoutRegionForBarOnDirectionalEdge:NSDirectionalRectEdgeLeading extent:30];
+  UIEdgeInsets a = [v edgeInsetsForLayoutRegion:low], b = [v edgeInsetsForLayoutRegion:first];
+  CHECK(a.top == 150 && a.left == 0 && a.bottom == 0 && a.right == 0);
+  CHECK(b.left == 0 && b.right == 270 && b.top == 0 && b.bottom == 0);
+  v.semanticContentAttribute = UISemanticContentAttributeForceRightToLeft;
+  b = [v edgeInsetsForLayoutRegion:first];
+  CHECK(b.left == 270 && b.right == 0);
+  UILayoutGuide *g = [v layoutGuideForLayoutRegion:low];
+  [v layoutIfNeeded];
+  CHECK(CGRectEqualToRect(g.layoutFrame, CGRectMake(0, 150, 300, 50)));
+  CHECK(g == [v layoutGuideForLayoutRegion:[UIViewLayoutRegion layoutRegionForBarOnEdge:UIRectEdgeBottom extent:50]]);
+}
+static void TestDynamicRangeNames(void) {
+  UITraitCollection *high = [UITraitCollection traitCollectionWithImageDynamicRange:UIImageDynamicRangeHigh];
+  CHECK(high.imageDynamicRange == UIImageDynamicRangeHigh && UIScreen.mainScreen.traitCollection.imageDynamicRange == UIImageDynamicRangeStandard);
+  CHECK(![UIGraphicsImageRendererFormat formatForTraitCollection:high].supportsHighDynamicRange);
+  CHECK([UIGraphicsImageRendererFormat formatForTraitCollection:[UITraitCollection traitCollectionWithDisplayScale:1]].scale == 1);
+  CGColorSpaceRef s = CGColorSpaceCreateDeviceRGB(); CHECK(CGColorSpaceSupportsOutput(s)); CGColorSpaceRelease(s);
+}
 static void TestInsetBeforeFirstLayout(void) {
   CountingLayout *l = [CountingLayout new];
   UICollectionView *v = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 0, 200, 200) collectionViewLayout:l];
@@ -4890,6 +4932,29 @@ static void TestInsetBeforeFirstLayout(void) {
   [v layoutIfNeeded];
   v.contentInset = UIEdgeInsetsMake(5, 20, 6, 12);
   CHECK(l.asked > 0);
+}
+@interface TurnedCells : NSObject <UICollectionViewDataSource>
+@end
+@implementation TurnedCells
+- (NSInteger)collectionView:(UICollectionView *)v numberOfItemsInSection:(NSInteger)s { return 2; }
+- (UICollectionViewCell *)collectionView:(UICollectionView *)v cellForItemAtIndexPath:(NSIndexPath *)p {
+  UICollectionViewCell *c = [v dequeueReusableCellWithReuseIdentifier:@"c" forIndexPath:p];
+  if (p.item == 0) c.transform = CGAffineTransformMakeScale(-1, 1);
+  return c;
+}
+@end
+static void TestTurnedCells(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 200, 200)];
+  UICollectionView *v = [[UICollectionView alloc] initWithFrame:w.bounds collectionViewLayout:[UICollectionViewFlowLayout new]];
+  TurnedCells *cells = [TurnedCells new];
+  [v registerClass:[UICollectionViewCell class] forCellWithReuseIdentifier:@"c"];
+  v.dataSource = cells; [w addSubview:v]; w.hidden = NO;
+  for (int i = 0; i < 2; i++) {
+    [v layoutIfNeeded];
+    CHECK([v cellForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]].transform.a == -1 && [v cellForItemAtIndexPath:[NSIndexPath indexPathForItem:1 inSection:0]].transform.a == 1);
+    [v reloadData];
+  }
+  w.hidden = YES;
 }
 static void TestBarHiddenByApp(void) {
   UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
@@ -12713,6 +12778,10 @@ static void TestPadWindows(void) {
   [home presentViewController:note animated:NO completion:nil];
   SIMHostAdvance(0.1);
   CHECK(note.view.bounds.size.width < 300 && note.appears == 1);
+  note.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+  CHECK(note.view.superview.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark && home.view.traitCollection.userInterfaceStyle == UIUserInterfaceStyleLight, "a dark page has a dark bubble");
+  note.overrideUserInterfaceStyle = UIUserInterfaceStyleUnspecified;
+  CHECK(note.view.superview.traitCollection.userInterfaceStyle == UIUserInterfaceStyleLight);
   Window(504);
   CHECK(!t.tabBar.hidden && note.view.bounds.size.width == 504 && note.presentingViewController == t && note.appears == 1 && note.view.alpha == 1);
   Window(834);
@@ -13027,6 +13096,37 @@ static void TestSymbolEffects(void) {
   CHECK(![[NSSymbolBounceEffect effect] isEqual:[NSSymbolBounceEffect bounceDownEffect]]);
 }
 
+// An app without a launch screen on iOS 18: 320 x 480 points, scaled to the screen's width, as measured on an iPhone 16.
+static void TestSmallWindow(NSString *dir) {
+  CHECK(UIScreen.mainScreen.bounds.size.width == 320 && UIScreen.mainScreen.bounds.size.height == 480);
+  CHECK(UIScreen.mainScreen.nativeBounds.size.width == 960 && UIScreen.mainScreen.nativeScale == 3);
+  UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  UIViewController *page = [UIViewController new];
+  page.view.backgroundColor = [UIColor colorWithRed:1 green:0.8 blue:0 alpha:1];
+  UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
+  b.frame = CGRectMake(100, 200, 120, 44);
+  [b setTitle:@"Play" forState:UIControlStateNormal];
+  __block int taps = 0;
+  [b addAction:[UIAction actionWithHandler:^(UIAction *a) { taps++; }] forControlEvents:UIControlEventTouchUpInside];
+  [page.view addSubview:b];
+  w.rootViewController = page;
+  [w makeKeyAndVisible];
+  SIMHostAdvance(0.1);
+  UIEdgeInsets e = page.view.safeAreaInsets;
+  CHECK(e.top == 20 && e.bottom == 0 && e.left == 0);
+  // Trees and touches are in the points of the device's screen.
+  NSArray<NSNumber *> *f = SIMHostFindElement(@"Play")[@"frame"];
+  CGFloat k = 393 / 320.0, top = (852 - 480 * k) / 2;
+  CHECK(fabs(f[0].doubleValue - 100 * k) < 0.01 && fabs(f[1].doubleValue - (top + 200 * k)) < 0.01 && fabs(f[2].doubleValue - 120 * k) < 0.01);
+  CHECK([SIMHostAccessibilityTree()[@"frame"][3] doubleValue] == 852);
+  SIMHostTap(CGPointMake(160 * k, top + 222 * k));
+  CHECK(taps == 1);
+  SIMHostTap(CGPointMake(160, 60));  // on the black
+  CHECK(taps == 1);
+  CHECK([SIMHostStatusBar() isEqual:@"light"]);
+  CHECK(SIMHostWritePNG([dir stringByAppendingPathComponent:@"small-window.png"]));
+}
+
 int main(int argc, char **argv) {
   @autoreleasepool {
     NSString *dir = argc > 1 ? @(argv[1]) : @"/tmp/uikit-out";
@@ -13045,6 +13145,14 @@ int main(int argc, char **argv) {
       return gFailures ? 1 : 0;
     }
     if (argc > 2 && !strcmp(argv[2], "first")) { SIMStartApp(nil, @"FirstDelegate"); return gFirstLayouts ? 0 : 1; }
+    if (argc > 2 && !strcmp(argv[2], "small")) {
+      SIMHostSmallWindow = YES;
+      SIMHostSetDevice(SIMDeviceIPhone16);
+      SIMHostLaunch(nil);
+      TestSmallWindow(dir);
+      printf("%d checks in a small window, %d failed\n", gChecks, gFailures);
+      return gFailures > 0;
+    }
     if (argc > 2 && !strcmp(argv[2], "sideways")) {
       SIMHostSetDevice((SIMDevice){852, 393, 3, {0, 59, 21, 59}});
       LaunchForTests();
@@ -13124,7 +13232,7 @@ int main(int argc, char **argv) {
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
-    TestOwnViewsBesideLabels(); TestAnchorsInReusedRows(); TestLateAlertActions(); TestOwnBars(); TestBarButtonWithoutTarget(); TestBarHiddenByApp(); TestInsetBeforeFirstLayout(); TestRestlessLayout(); TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestReleasedWindows(); TestReleasedFields(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+    TestOwnViewsBesideLabels(); TestAnchorsInReusedRows(); TestLateAlertActions(); TestOwnBars(); TestBarButtonWithoutTarget(); TestBarHiddenByApp(); TestInsetBeforeFirstLayout(); TestTurnedCells(); TestOwnDealloc(); TestBarRegions(); TestDynamicRangeNames(); TestRestlessLayout(); TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestReleasedWindows(); TestReleasedFields(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
       TestNextPageWhileOneLeaves();
