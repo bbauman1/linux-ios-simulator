@@ -80,7 +80,9 @@
    "title": "Glass in any shape, and fixes from five iOS 26 style apps",
    "body": "Fixes from five more iOS 26 style apps, compared with their own pictures from iOS.\n\n**Glass**\n- `glassEffect(in:)` with any shape: a star, a ring, a written word. Its edge is lit and bends what lies behind it, as deep as the shape is thick. Until now the shape was only cut out of a flat box. The renderer measures the distance from the outline, 3 to 5 ms for a word of 320 points that changes every frame, and keeps it while the shape stays the same. Pieces in a container flow together as before.\n- Glass that is rotated keeps its glass instead of a plain fill.\n- `.blur(radius:)` around glass no longer makes it black. In a container the glass stays sharp, as in an app's pictures from iOS 26.\n- Bars on glass follow `toolbarColorScheme`, and prominent glass buttons keep a label color of their own.\n\n**Paths**\n- `union`, `normalized` and the others follow the even-odd rule, and shapes as small as a unit square no longer fall apart.\n- Fixed a crash when a temporary path was released while it was being read.\n\n**Apple Intelligence**\n- `@Generable` types inside other types, guides with a key and a pattern, attachments from a `CIImage`.\n- `@AppIntent(.tool)` and `@AppEntity(.generable)`, and `#Playground` blocks, which do nothing in an app.\n\nNew test pages `shapes` and `bar-scheme` in 14-glass-swiftui. How iOS 27.2 draws them is not captured yet.\n\nGlass symbols that fly, grow and blur are drawn about three times faster: an outline is measured again only after it grew by about 1.4 times, empty space between pieces is skipped, glass larger than the screen is worked out for the visible part only, and finished glass is blurred by the renderer's own blur. In an intro with 16 glass symbols, the busiest change of page went from 82 to 29 ms a frame.\n\n`MLTensor.replacing` takes `Float` numbers.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
    "since": 1798858568.1499765,
-   "hurry": false
+   "hurry": false,
+   "ok": "aa0e24afe44858a2efde907340819f60cc74f157",
+   "on": "51a12a2bb76d4d3b8e3c844ed170afc868c77f8d"
   },
   {
    "pr": 1000276,
@@ -133,23 +135,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798859477.122279,
-  "beat": 1798859477.122279
+  "since": 1798859480.2228553,
+  "beat": 1798859480.2228556
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "6ea98e3a",
-   "kind": "check",
-   "prs": [
-    1000274
-   ],
-   "shas": [
-    "aa0e24afe44858a2efde907340819f60cc74f157"
-   ],
-   "since": 1798858574.5487552,
-   "beat": 1798859445.7477698
-  },
   {
    "by": "2a7f902d",
    "kind": "check",
