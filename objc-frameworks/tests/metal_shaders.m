@@ -225,6 +225,9 @@ vertex S many(uint id [[vertex_id]], uint i [[instance_id]]) { S v; v.position =
 fragment float4 tinted(S in [[stage_in]]) { return float4(in.uv, 0.3, 0.5) * 0.5; }\n\
 vertex S whole(uint id [[vertex_id]], constant float &tilt [[buffer(0)]]) { float2 c = float2(id & 1, id >> 1) * 2 - 1; c.x += c.y * tilt; S v; v.position = float4(c, 0, 1); v.uv = c; return v; }\n\
 fragment float4 cloud(S in [[stage_in]]) { float2 p = in.uv * 3; for (int i = 1; i < 5; i++) p += 0.6 / i * sin(p.yx * i + float2(1, 2)); return float4(0.5 + 0.5 * sin(p.xyx + float3(0, 1, 2)), 1); }\n\
+fragment float4 stars(S in [[stage_in]]) { float2 at = in.position.xy, cell = floor(at / 91); int a = int(cell.x), b = int(cell.y); at -= cell * 91;\n\
+  float2 star = float2((a * 7 + b * 3 + a * b) % 80, (a * 2 + b * 11 + a * b) % 80) + 4; float glow = (a + b) % 3 ? 0 : a % 2 ? smoothstep(5.0, 0.0, distance(at, star)) : float(all(abs(at - star) < 2.5));\n\
+  return float4(sin(in.uv * 2) * 0.3 + 0.4 + glow, glow, 1); }\n\
 fragment float4 edges(S in [[stage_in]]) { float2 p = in.uv; return float4(p * 0.4 + 0.5, length(p) < 0.5 ? 1.0 : 0.0, 1); }\n\
 fragment float4 grain(S in [[stage_in]]) { return float4(fract(in.position.xy * float2(0.37, 0.61)), 0, 1); }\n\
 fragment float4 holed(S in [[stage_in]]) { if (length(in.uv - float2(0.3, 0.2)) < 0.02) discard_fragment(); return float4(in.uv * 0.5 + 0.5, 0.2, 1); }\n\
@@ -952,12 +955,12 @@ kernel void truths(device float *o [[buffer(0)]], uint i [[thread_position_in_gr
     static uint8_t px[2][W * H * 4];
     id<MTLBuffer> seen = [device newBufferWithLength:W * H * 4 options:0];
     int wrong = 0;
-    for (int k = 0; k < 20; k++) {
-      const float tilt = k / 5 % 2 ? .3f : 0;
+    for (int k = 0; k < 24; k++) {
+      const float tilt = k / 6 % 2 ? .3f : 0;
       for (int each = 0; each < 2; each++) {
         MTLRenderPipelineDescriptor *d = [MTLRenderPipelineDescriptor new];
-        d.vertexFunction = [soft newFunctionWithName:@"whole"], d.fragmentFunction = [soft newFunctionWithName:@[@"cloud", @"edges", @"grain", @"holed", @"marks"][k % 5]];
-        d.colorAttachments[0].pixelFormat = k < 10 ? MTLPixelFormatBGRA8Unorm : MTLPixelFormatRGBA8Unorm;
+        d.vertexFunction = [soft newFunctionWithName:@"whole"], d.fragmentFunction = [soft newFunctionWithName:@[@"cloud", @"edges", @"grain", @"marks", @"holed", @"stars"][k % 6]];
+        d.colorAttachments[0].pixelFormat = k < 12 ? MTLPixelFormatBGRA8Unorm : MTLPixelFormatRGBA8Unorm;
         d.colorAttachments[0].blendingEnabled = each, d.colorAttachments[0].destinationRGBBlendFactor = d.colorAttachments[0].destinationAlphaBlendFactor = MTLBlendFactorZero;
         id<MTLTexture> out = Target(d.colorAttachments[0].pixelFormat, W, H, 1);
         MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor new];
@@ -972,7 +975,7 @@ kernel void truths(device float *o [[buffer(0)]], uint i [[thread_position_in_gr
       }
       int bad = 0, off = 0, missed = 0;
       for (int i = 0; i < W * H * 4; i++) bad += abs(px[0][i] - px[1][i]) > 2, off += px[0][i] != px[1][i];
-      if (k == 4) for (int i = 0; i < W * H; i++) missed += !((uint32_t *)seen.contents)[i];
+      if (k == 3) for (int i = 0; i < W * H; i++) missed += !((uint32_t *)seen.contents)[i];
       if (getenv("SOFT")) printf("soft %d: %d of %d values differ, %d by more than two\n", k, off, W * H * 4, bad);
       if (bad || missed) printf("soft %d: %d wrong, %d missed\n", k, bad, missed), wrong++;
     }

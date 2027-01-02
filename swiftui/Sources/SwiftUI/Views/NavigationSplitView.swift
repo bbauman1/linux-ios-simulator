@@ -104,17 +104,28 @@ struct SplitSelection: ViewModifier {
     }
 }
 
-public protocol NavigationSplitViewStyle { var _kind: _SplitStyleKind { get } }
-public struct _SplitStyleKind: Sendable { let style: SplitStyle }
-public struct AutomaticNavigationSplitViewStyle: NavigationSplitViewStyle { public init() {}; public var _kind: _SplitStyleKind { .init(style: .automatic) } }
-public struct BalancedNavigationSplitViewStyle: NavigationSplitViewStyle { public init() {}; public var _kind: _SplitStyleKind { .init(style: .balanced) } }
-public struct ProminentDetailNavigationSplitViewStyle: NavigationSplitViewStyle { public init() {}; public var _kind: _SplitStyleKind { .init(style: .prominentDetail) } }
+@MainActor @preconcurrency public protocol NavigationSplitViewStyle {
+    associatedtype Body: View
+    typealias Configuration = NavigationSplitViewStyleConfiguration
+    @ViewBuilder func makeBody(configuration: Configuration) -> Body
+}
+/// The split view that a style changes. As on iOS, only the styles of the system can show it.
+public struct NavigationSplitViewStyleConfiguration { let view: AnyView }
+private struct SplitStyleBody<S: NavigationSplitViewStyle>: View {
+    var box: StyleBox<S>
+    let view: AnyView
+    var body: some View { box.style.makeBody(configuration: .init(view: view)) }
+}
+private protocol BuiltInSplitStyle { var kind: SplitStyle { get } }
+public struct AutomaticNavigationSplitViewStyle: NavigationSplitViewStyle, BuiltInSplitStyle { public nonisolated init() {}; var kind: SplitStyle { .automatic }; public func makeBody(configuration: Configuration) -> some View { configuration.view.environment(\.splitStyle, kind) } }
+public struct BalancedNavigationSplitViewStyle: NavigationSplitViewStyle, BuiltInSplitStyle { public nonisolated init() {}; var kind: SplitStyle { .balanced }; public func makeBody(configuration: Configuration) -> some View { configuration.view.environment(\.splitStyle, kind) } }
+public struct ProminentDetailNavigationSplitViewStyle: NavigationSplitViewStyle, BuiltInSplitStyle { public nonisolated init() {}; var kind: SplitStyle { .prominentDetail }; public func makeBody(configuration: Configuration) -> some View { configuration.view.environment(\.splitStyle, kind) } }
 extension NavigationSplitViewStyle where Self == AutomaticNavigationSplitViewStyle { public static var automatic: Self { .init() } }
 extension NavigationSplitViewStyle where Self == BalancedNavigationSplitViewStyle { public static var balanced: Self { .init() } }
 extension NavigationSplitViewStyle where Self == ProminentDetailNavigationSplitViewStyle { public static var prominentDetail: Self { .init() } }
 extension View {
     // Where the window is narrow, one column at a time takes the whole width.
-    nonisolated public func navigationSplitViewStyle<S: NavigationSplitViewStyle>(_ style: S) -> some View { environment(\.splitStyle, style._kind.style) }
+    nonisolated public func navigationSplitViewStyle<S: NavigationSplitViewStyle>(_ style: S) -> some View { SplitStyleBody(box: StyleBox(style: style), view: AnyView(self)) }
     nonisolated public func navigationSplitViewColumnWidth(_ width: CGFloat) -> some View { preference(key: ColumnWidthKey.self, value: ColumnWidth(min: width, ideal: width, max: width)) }
     nonisolated public func navigationSplitViewColumnWidth(min: CGFloat? = nil, ideal: CGFloat, max: CGFloat? = nil) -> some View { preference(key: ColumnWidthKey.self, value: ColumnWidth(min: min, ideal: ideal, max: max)) }
     /// A panel beside the content. In a narrow window it is a sheet.

@@ -7,7 +7,7 @@ public struct _TableColumn<RowValue: Identifiable> {
     let label: AnyView, content: (RowValue) -> AnyView
     var width: CGFloat?, minimum: CGFloat?, ideal: CGFloat?, maximum: CGFloat?, alignment = Alignment.leading
     /// Sorts by this column, or turns the order around if the table is already sorted by it. Then whether it is, and which way.
-    var comparator: Any?, isHidden = false
+    var comparator: Any?, isHidden = false, customID: String?
 }
 @MainActor @preconcurrency public protocol TableColumnContent<TableRowValue, TableColumnSortComparator> {
     associatedtype TableRowValue: Identifiable = Never
@@ -62,7 +62,9 @@ extension TableColumnContent {
         change { $0.alignment = switch alignment { case .automatic, .leading: .leading; case .center: .center; case .trailing, .numeric: .trailing } }
     }
     public func defaultVisibility(_ visibility: Visibility) -> some TableColumnContent<TableRowValue, TableColumnSortComparator> { change { $0.isHidden = visibility == .hidden } }
-    public func customizationID(_ id: String) -> some TableColumnContent<TableRowValue, TableColumnSortComparator> { change { _ in } }
+    public func customizationID(_ id: String) -> some TableColumnContent<TableRowValue, TableColumnSortComparator> { change { $0.customID = id } }
+    /// Nobody can rearrange the columns of a table on iOS, so there is nothing to forbid.
+    public func disabledCustomizationBehavior(_ behavior: TableColumnCustomizationBehavior) -> some TableColumnContent<TableRowValue, TableColumnSortComparator> { change { _ in } }
 }
 extension TableColumn where Sort == Never, Label == Text {
     public init(_ titleKey: LocalizedStringKey, @ViewBuilder content: @escaping (RowValue) -> Content) {
@@ -141,7 +143,7 @@ public struct _TableColumns<RowValue: Identifiable, Sort: SortComparator>: Table
     @_disfavoredOverload public static func buildExpression<Content: View, Label: View>(_ column: TableColumn<RowValue, Never, Content, Label>) -> Columns where Sort: SortComparator { .init(_columns: column._columns) }
     @_disfavoredOverload public static func buildExpression<C: TableColumnContent>(_ columns: C) -> Columns where C.TableRowValue == RowValue { .init(_columns: columns._columns) }
     public static func buildBlock(_ parts: Columns...) -> Columns { .init(_columns: parts.flatMap(\._columns)) }
-    public static func buildOptional(_ part: Columns?) -> Columns { part ?? .init(_columns: []) }
+    public static func buildIf(_ part: Columns?) -> Columns { part ?? .init(_columns: []) }
     public static func buildEither(first: Columns) -> Columns { first }
     public static func buildEither(second: Columns) -> Columns { second }
     public static func buildLimitedAvailability(_ part: Columns) -> Columns { part }
@@ -154,6 +156,8 @@ public struct _TableRow<Value: Identifiable> {
     /// Rows of the same section have the same number, which starts anew in each block of rows.
     var section: [Int] = [], header: AnyView?, footer: AnyView?
     var change: (AnyView) -> AnyView = { $0 }
+    /// Rows that this one shows and hides. How deep the row itself is.
+    var children: [_TableRow]?, isExpanded: Binding<Bool>?, depth = 0
 }
 @MainActor @preconcurrency public protocol TableRowContent<TableRowValue> {
     associatedtype TableRowValue: Identifiable = Never
@@ -189,18 +193,20 @@ public struct _TableRows<Value: Identifiable>: TableRowContent {
     public var _rows: [_TableRow<Value>]
 }
 extension TableRowContent {
-    private func change(_ change: @escaping (AnyView) -> AnyView) -> _TableRows<TableRowValue> {
+    fileprivate func change(_ change: @escaping (AnyView) -> AnyView) -> _TableRows<TableRowValue> {
         .init(_rows: _rows.map { row in var row = row; let inner = row.change; row.change = { change(inner($0)) }; return row })
     }
     public func contextMenu<M: View>(@ViewBuilder menuItems: () -> M) -> some TableRowContent<TableRowValue> { let menu = menuItems(); return change { AnyView($0.contextMenu { menu }) } }
+    public func contextMenu<M: View, P: View>(@ViewBuilder menuItems: () -> M, @ViewBuilder preview: () -> P) -> some TableRowContent<TableRowValue> { let menu = menuItems(), preview = preview(); return change { AnyView($0.contextMenu { menu } preview: { preview }) } }
     public func onHover(perform action: @escaping (Bool) -> Void) -> some TableRowContent<TableRowValue> { change { $0 } }
+    public func selectionDisabled(_ isDisabled: Bool = true) -> some TableRowContent<TableRowValue> { change { AnyView($0.selectionDisabled(isDisabled)) } }
 }
 @MainActor @preconcurrency @resultBuilder public struct TableRowBuilder<Value: Identifiable> {
     public static func buildExpression<C: TableRowContent>(_ rows: C) -> _TableRows<Value> where C.TableRowValue == Value { .init(_rows: rows._rows) }
     public static func buildBlock(_ parts: _TableRows<Value>...) -> _TableRows<Value> {
         .init(_rows: parts.enumerated().flatMap { index, part in part._rows.map { var row = $0; if !row.section.isEmpty { row.section.insert(index, at: 0) }; return row } })
     }
-    public static func buildOptional(_ part: _TableRows<Value>?) -> _TableRows<Value> { part ?? .init(_rows: []) }
+    public static func buildIf(_ part: _TableRows<Value>?) -> _TableRows<Value> { part ?? .init(_rows: []) }
     public static func buildEither(first: _TableRows<Value>) -> _TableRows<Value> { first }
     public static func buildEither(second: _TableRows<Value>) -> _TableRows<Value> { second }
     public static func buildLimitedAvailability(_ part: _TableRows<Value>) -> _TableRows<Value> { part }
@@ -242,7 +248,12 @@ public struct TableForEachContent<Data: RandomAccessCollection>: TableRowContent
 // MARK: - The table
 
 public struct Table<Value: Identifiable, Rows: TableRowContent, Columns: TableColumnContent>: View where Rows.TableRowValue == Value, Columns.TableRowValue == Value {
-    let columns: [_TableColumn<Value>], rows: Rows
+    private let allColumns: [_TableColumn<Value>]
+    let rows: Rows
+    /// What the app says about a column by its name.
+    private var visibility: ((String) -> Visibility)?
+    /// Rows that show others, unless the app keeps that itself.
+    @State private var open: Set<Value.ID> = []
     var selection: ListSelection?
     /// Sorts by a column's comparator. Then its order now, if it is the first one.
     var sort: (@MainActor (Any) -> Void)?, order: (@MainActor (Any) -> SortOrder?)?
@@ -250,7 +261,7 @@ public struct Table<Value: Identifiable, Rows: TableRowContent, Columns: TableCo
     @Environment(\.tableHeaders) private var headers
     @Environment(\.usesGlass) private var usesGlass
 
-    private init(_ rows: Rows, _ columns: Columns, _ selection: ListSelection?) { (self.rows, self.columns, self.selection) = (rows, columns._columns.filter { !$0.isHidden }, selection) }
+    private init(_ rows: Rows, _ columns: Columns, _ selection: ListSelection?) { (self.rows, allColumns, self.selection) = (rows, columns._columns, selection) }
     private init<Sort: SortComparator>(_ rows: Rows, _ columns: Columns, _ selection: ListSelection?, _ sortOrder: Binding<[Sort]>) {
         self.init(rows, columns, selection)
         func place(_ comparator: Any) -> (Int, Sort)? {
@@ -271,17 +282,42 @@ public struct Table<Value: Identifiable, Rows: TableRowContent, Columns: TableCo
         order = { comparator in place(comparator).flatMap { $0.0 == 0 ? $0.1.order : nil } }
     }
 
+    private var columns: [_TableColumn<Value>] {
+        allColumns.filter { column in
+            switch column.customID.flatMap({ visibility?($0) }) ?? .automatic { case .visible: true; case .hidden: false; case .automatic: !column.isHidden }
+        }
+    }
+    fileprivate func customized(_ customization: Binding<TableColumnCustomization<Value>>?) -> Self {
+        guard let customization else { return self }
+        var table = self
+        table.visibility = { customization.wrappedValue[visibility: $0] }
+        return table
+    }
     private struct Group: Identifiable { let id: Int; var rows: [_TableRow<Value>] }
-    private var groups: [Group] {
+    private func isOpen(_ row: _TableRow<Value>) -> Binding<Bool> {
+        let id = row.value.id
+        return row.isExpanded ?? Binding(get: { open.contains(id) }, set: { if $0 { open.insert(id) } else { open.remove(id) } })
+    }
+    /// With the rows that open ones show, each knowing how deep it is.
+    private func flat(_ rows: [_TableRow<Value>], _ depth: Int = 0) -> [_TableRow<Value>] {
+        rows.flatMap { row in
+            var own = row
+            own.depth = depth
+            guard let children = row.children, isOpen(row).wrappedValue else { return [own] }
+            return [own] + flat(children.map { var child = $0; (child.section, child.header, child.footer) = (row.section, row.header, row.footer); return child }, depth + 1)
+        }
+    }
+    private func groups(_ isWide: Bool) -> [Group] {
         var result: [Group] = []
-        for row in rows._rows {
+        for row in isWide ? flat(rows._rows) : rows._rows {
             if result.last?.rows.last?.section == row.section { result[result.count - 1].rows.append(row) } else { result.append(.init(id: result.count, rows: [row])) }
         }
         return result
     }
     private var isWide: Bool { sizeClass == .regular }
     private func cells(_ make: @escaping (_TableColumn<Value>) -> AnyView) -> some View {
-        TableRowLayout(widths: columns.map { [$0.width ?? $0.minimum, $0.width ?? $0.ideal, $0.width ?? $0.maximum] }) {
+        let columns = columns
+        return TableRowLayout(widths: columns.map { [$0.width ?? $0.minimum, $0.width ?? $0.ideal, $0.width ?? $0.maximum] }) {
             ForEach(Array(columns.enumerated()), id: \.offset) { _, column in make(column).lineLimit(1).frame(maxWidth: .infinity, alignment: column.alignment) }
         }
     }
@@ -303,13 +339,38 @@ public struct Table<Value: Identifiable, Rows: TableRowContent, Columns: TableCo
         }
     }
     private func rowViews(_ isWide: Bool) -> some View {
-        ForEach(groups) { group in
+        ForEach(groups(isWide)) { group in
             Section {
                 ForEach(group.rows, id: \.value.id) { row in
-                    row.change(isWide ? AnyView(cells { $0.content(row.value) }) : columns.first?.content(row.value) ?? AnyView(EmptyView())).tag(row.value.id)
+                    isWide ? AnyView(row.change(AnyView(wide(row))).tag(row.value.id)) : narrow(row)
                 }
             } header: { group.rows.first?.header } footer: { group.rows.first?.footer }
         }
+    }
+}
+extension Table {
+    /// An arrow in front of the first column opens the row. Its place is not measured.
+    private func wide(_ row: _TableRow<Value>) -> some View {
+        let first = columns.first, isTree = row.depth > 0 || row.children != nil || rows is any OutlineRows, isOpen = isOpen(row)
+        var number = 0
+        return cells { column in
+            defer { number += 1 }
+            guard isTree, number == 0, first != nil else { return column.content(row.value) }
+            return AnyView(HStack(spacing: 6) {
+                Button { withAnimation { isOpen.wrappedValue.toggle() } } label: {
+                    Image(systemName: "chevron.forward").font(.system(size: 14, weight: .semibold)).foregroundStyle(TintShapeStyle()).rotationEffect(.degrees(isOpen.wrappedValue ? 90 : 0)).frame(width: 16).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).opacity(row.children == nil ? 0 : 1).disabled(row.children == nil).accessibilityHidden(row.children == nil)
+                .accessibilityLabel(Text(verbatim: isOpen.wrappedValue ? "Collapse" : "Expand"))
+                column.content(row.value)
+            }.padding(.leading, CGFloat(row.depth) * 20))
+        }
+    }
+    /// The first column alone, which opens like a tree in a list.
+    private func narrow(_ row: _TableRow<Value>) -> AnyView {
+        let view = AnyView(row.change(columns.first?.content(row.value) ?? AnyView(EmptyView())).tag(row.value.id))
+        guard let children = row.children else { return view }
+        return AnyView(DisclosureGroup(isExpanded: isOpen(row)) { ForEach(children, id: \.value.id) { narrow($0) } } label: { view })
     }
 }
 extension List where SelectionValue == Never { fileprivate init(content: Content, selection: ListSelection?) { (self.content, self.selection) = (content, selection) } }
@@ -370,3 +431,126 @@ extension View {
     nonisolated public func tableStyle<S: TableStyle>(_ style: S) -> some View { self }
     nonisolated public func tableColumnHeaders(_ visibility: Visibility) -> some View { environment(\.tableHeaders, visibility) }
 }
+
+// MARK: - Which columns show, trees and columns from data
+
+/// Which columns a table shows. An app sets it, because on iOS nobody can rearrange the columns.
+public struct TableColumnCustomization<RowValue: Identifiable>: Equatable, Codable, Sendable {
+    private var shown: [String: Bool] = [:]
+    public init() {}
+    public subscript(visibility id: String) -> Visibility {
+        get { shown[id].map { $0 ? .visible : .hidden } ?? .automatic }
+        set { shown[id] = newValue == .automatic ? nil : newValue == .visible }
+    }
+    public mutating func resetOrder() {}
+}
+extension AppStorage {
+    public init<RowValue: Identifiable>(wrappedValue: Value = TableColumnCustomization<RowValue>(), _ key: String, store: UserDefaults? = nil) where Value == TableColumnCustomization<RowValue> {
+        self.init(key: key, store: store, read: { store, key in store.data(forKey: key).flatMap { try? JSONDecoder().decode(Value.self, from: $0) } ?? wrappedValue }, write: { $0.set(try? JSONEncoder().encode($2), forKey: $1) })
+    }
+}
+public struct TableColumnCustomizationBehavior: SetAlgebra, Hashable, Sendable {
+    private var names: Set<Int>
+    public init() { names = [] }
+    private init(_ names: Set<Int>) { self.names = names }
+    public static let reorder = Self([0]), resize = Self([1]), visibility = Self([2])
+    public static var all: Self { Self([0, 1, 2]) }
+    public func contains(_ member: Self) -> Bool { names.isSuperset(of: member.names) }
+    public func union(_ other: Self) -> Self { Self(names.union(other.names)) }
+    public func intersection(_ other: Self) -> Self { Self(names.intersection(other.names)) }
+    public func symmetricDifference(_ other: Self) -> Self { Self(names.symmetricDifference(other.names)) }
+    @discardableResult public mutating func insert(_ new: Self) -> (inserted: Bool, memberAfterInsert: Self) { let had = contains(new); names.formUnion(new.names); return (!had, new) }
+    @discardableResult public mutating func remove(_ member: Self) -> Self? { let common = intersection(member); names.subtract(member.names); return common.names.isEmpty ? nil : common }
+    @discardableResult public mutating func update(with new: Self) -> Self? { let common = intersection(new); names.formUnion(new.names); return common.names.isEmpty ? nil : common }
+    public mutating func formUnion(_ other: Self) { names.formUnion(other.names) }
+    public mutating func formIntersection(_ other: Self) { names.formIntersection(other.names) }
+    public mutating func formSymmetricDifference(_ other: Self) { names.formSymmetricDifference(other.names) }
+}
+/// Columns made from data.
+public struct TableColumnForEach<Data: RandomAccessCollection, ID: Hashable, RowValue: Identifiable, Sort: SortComparator, Content: TableColumnContent>: TableColumnContent where Content.TableRowValue == RowValue, Content.TableColumnSortComparator == Sort {
+    public typealias TableRowValue = RowValue
+    public typealias TableColumnSortComparator = Sort
+    public typealias TableColumnBody = Never
+    public var data: Data, content: (Data.Element) -> Content
+    public init(_ data: Data, @TableColumnBuilder<RowValue, Sort> content: @escaping (Data.Element) -> Content) where ID == Data.Element.ID, Data.Element: Identifiable { (self.data, self.content) = (data, content) }
+    public init(_ data: Data, id: KeyPath<Data.Element, ID>, @TableColumnBuilder<RowValue, Sort> content: @escaping (Data.Element) -> Content) { (self.data, self.content) = (data, content) }
+    public var _columns: [_TableColumn<RowValue>] { data.flatMap { content($0)._columns } }
+}
+/// A row that shows and hides others.
+public struct DisclosureTableRow<Label: TableRowContent, Content: TableRowContent>: TableRowContent where Label.TableRowValue == Content.TableRowValue {
+    public typealias TableRowValue = Label.TableRowValue
+    public typealias TableRowBody = Never
+    let label: Label, isExpanded: Binding<Bool>?, content: () -> Content
+    public init<Value>(_ value: Value, isExpanded: Binding<Bool>? = nil, @TableRowBuilder<Value> content: @escaping () -> Content) where Label == TableRow<Value>, Value == Content.TableRowValue { (label, self.isExpanded, self.content) = (TableRow(value), isExpanded, content) }
+    public var _rows: [_TableRow<TableRowValue>] { label._rows.map { var row = $0; (row.children, row.isExpanded) = (content()._rows, isExpanded); return row } }
+}
+/// Rows of which any may open, so all leave room for the arrow.
+private protocol OutlineRows {}
+public struct TableOutlineGroupContent<Data: RandomAccessCollection>: TableRowContent, OutlineRows where Data.Element: Identifiable {
+    public typealias TableRowValue = Data.Element
+    public typealias TableRowBody = Never
+    let data: Data, children: KeyPath<Data.Element, Data?>
+    public var _rows: [_TableRow<Data.Element>] { rows(data) }
+    private func rows(_ data: Data) -> [_TableRow<Data.Element>] { data.map { var row = _TableRow(value: $0); row.children = $0[keyPath: children].map(rows); return row } }
+}
+extension Table {
+    public init<Data: RandomAccessCollection>(_ data: Data, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, Never> columns: () -> Columns) where Rows == TableForEachContent<Data>, Data.Element == Value, Columns.TableColumnSortComparator == Never { self = Self(TableForEachContent(data: data), columns(), nil).customized(columnCustomization) }
+    public init<Data: RandomAccessCollection>(_ data: Data, children: KeyPath<Value, Data?>, columnCustomization: Binding<TableColumnCustomization<Value>>? = nil, @TableColumnBuilder<Value, Never> columns: () -> Columns) where Rows == TableOutlineGroupContent<Data>, Data.Element == Value, Columns.TableColumnSortComparator == Never { self = Self(TableOutlineGroupContent(data: data, children: children), columns(), nil).customized(columnCustomization) }
+    public init(of valueType: Value.Type = Value.self, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, Never> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Columns.TableColumnSortComparator == Never { self = Self(rows(), columns(), nil).customized(columnCustomization) }
+    public init<Data: RandomAccessCollection, Sort: SortComparator>(_ data: Data, sortOrder: Binding<[Sort]>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, Sort> columns: () -> Columns) where Rows == TableForEachContent<Data>, Data.Element == Value, Columns.TableColumnSortComparator == Sort, Sort.Compared == Value { self = Self(TableForEachContent(data: data), columns(), nil, sortOrder).customized(columnCustomization) }
+    public init<Data: RandomAccessCollection, Sort: SortComparator>(_ data: Data, children: KeyPath<Value, Data?>, sortOrder: Binding<[Sort]>, columnCustomization: Binding<TableColumnCustomization<Value>>? = nil, @TableColumnBuilder<Value, Sort> columns: () -> Columns) where Rows == TableOutlineGroupContent<Data>, Data.Element == Value, Columns.TableColumnSortComparator == Sort, Sort.Compared == Value { self = Self(TableOutlineGroupContent(data: data, children: children), columns(), nil, sortOrder).customized(columnCustomization) }
+    public init<Sort: SortComparator>(of valueType: Value.Type = Value.self, sortOrder: Binding<[Sort]>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, Sort> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Columns.TableColumnSortComparator == Sort, Sort.Compared == Value { self = Self(rows(), columns(), nil, sortOrder).customized(columnCustomization) }
+    public init<Data: RandomAccessCollection>(_ data: Data, selection: Binding<Value.ID?>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, Never> columns: () -> Columns) where Rows == TableForEachContent<Data>, Data.Element == Value, Columns.TableColumnSortComparator == Never { self = Self(TableForEachContent(data: data), columns(), ListSelection(single: selection)).customized(columnCustomization) }
+    public init<Data: RandomAccessCollection>(_ data: Data, children: KeyPath<Value, Data?>, selection: Binding<Value.ID?>, columnCustomization: Binding<TableColumnCustomization<Value>>? = nil, @TableColumnBuilder<Value, Never> columns: () -> Columns) where Rows == TableOutlineGroupContent<Data>, Data.Element == Value, Columns.TableColumnSortComparator == Never { self = Self(TableOutlineGroupContent(data: data, children: children), columns(), ListSelection(single: selection)).customized(columnCustomization) }
+    public init(of valueType: Value.Type = Value.self, selection: Binding<Value.ID?>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, Never> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Columns.TableColumnSortComparator == Never { self = Self(rows(), columns(), ListSelection(single: selection)).customized(columnCustomization) }
+    public init<Data: RandomAccessCollection, Sort: SortComparator>(_ data: Data, selection: Binding<Value.ID?>, sortOrder: Binding<[Sort]>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, Sort> columns: () -> Columns) where Rows == TableForEachContent<Data>, Data.Element == Value, Columns.TableColumnSortComparator == Sort, Sort.Compared == Value { self = Self(TableForEachContent(data: data), columns(), ListSelection(single: selection), sortOrder).customized(columnCustomization) }
+    public init<Data: RandomAccessCollection, Sort: SortComparator>(_ data: Data, children: KeyPath<Value, Data?>, selection: Binding<Value.ID?>, sortOrder: Binding<[Sort]>, columnCustomization: Binding<TableColumnCustomization<Value>>? = nil, @TableColumnBuilder<Value, Sort> columns: () -> Columns) where Rows == TableOutlineGroupContent<Data>, Data.Element == Value, Columns.TableColumnSortComparator == Sort, Sort.Compared == Value { self = Self(TableOutlineGroupContent(data: data, children: children), columns(), ListSelection(single: selection), sortOrder).customized(columnCustomization) }
+    public init<Sort: SortComparator>(of valueType: Value.Type = Value.self, selection: Binding<Value.ID?>, sortOrder: Binding<[Sort]>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, Sort> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Columns.TableColumnSortComparator == Sort, Sort.Compared == Value { self = Self(rows(), columns(), ListSelection(single: selection), sortOrder).customized(columnCustomization) }
+    public init<Data: RandomAccessCollection>(_ data: Data, selection: Binding<Set<Value.ID>>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, Never> columns: () -> Columns) where Rows == TableForEachContent<Data>, Data.Element == Value, Columns.TableColumnSortComparator == Never { self = Self(TableForEachContent(data: data), columns(), ListSelection(set: selection)).customized(columnCustomization) }
+    public init<Data: RandomAccessCollection>(_ data: Data, children: KeyPath<Value, Data?>, selection: Binding<Set<Value.ID>>, columnCustomization: Binding<TableColumnCustomization<Value>>? = nil, @TableColumnBuilder<Value, Never> columns: () -> Columns) where Rows == TableOutlineGroupContent<Data>, Data.Element == Value, Columns.TableColumnSortComparator == Never { self = Self(TableOutlineGroupContent(data: data, children: children), columns(), ListSelection(set: selection)).customized(columnCustomization) }
+    public init(of valueType: Value.Type = Value.self, selection: Binding<Set<Value.ID>>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, Never> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Columns.TableColumnSortComparator == Never { self = Self(rows(), columns(), ListSelection(set: selection)).customized(columnCustomization) }
+    public init<Data: RandomAccessCollection, Sort: SortComparator>(_ data: Data, selection: Binding<Set<Value.ID>>, sortOrder: Binding<[Sort]>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, Sort> columns: () -> Columns) where Rows == TableForEachContent<Data>, Data.Element == Value, Columns.TableColumnSortComparator == Sort, Sort.Compared == Value { self = Self(TableForEachContent(data: data), columns(), ListSelection(set: selection), sortOrder).customized(columnCustomization) }
+    public init<Data: RandomAccessCollection, Sort: SortComparator>(_ data: Data, children: KeyPath<Value, Data?>, selection: Binding<Set<Value.ID>>, sortOrder: Binding<[Sort]>, columnCustomization: Binding<TableColumnCustomization<Value>>? = nil, @TableColumnBuilder<Value, Sort> columns: () -> Columns) where Rows == TableOutlineGroupContent<Data>, Data.Element == Value, Columns.TableColumnSortComparator == Sort, Sort.Compared == Value { self = Self(TableOutlineGroupContent(data: data, children: children), columns(), ListSelection(set: selection), sortOrder).customized(columnCustomization) }
+    public init<Sort: SortComparator>(of valueType: Value.Type = Value.self, selection: Binding<Set<Value.ID>>, sortOrder: Binding<[Sort]>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, Sort> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Columns.TableColumnSortComparator == Sort, Sort.Compared == Value { self = Self(rows(), columns(), ListSelection(set: selection), sortOrder).customized(columnCustomization) }
+}
+
+/// Rows made from data, which can take more between them.
+@MainActor @preconcurrency public protocol DynamicTableRowContent<TableRowValue>: TableRowContent {
+    associatedtype Data: Collection
+    var data: Data { get }
+}
+extension ForEach: DynamicTableRowContent where Content: TableRowContent {}
+#if canImport(CoreTransferable)
+import CoreTransferable
+import FoundationAdditions
+import UniformTypeIdentifiers
+
+private struct InsertingRows<Base: DynamicTableRowContent>: DynamicTableRowContent {
+    typealias TableRowValue = Base.TableRowValue
+    typealias TableRowBody = Never
+    let base: Base, insertion: RowInsertion
+    var data: Base.Data { base.data }
+    var _rows: [_TableRow<TableRowValue>] {
+        base._rows.enumerated().map { index, row in
+            var row = row
+            let inner = row.change
+            row.change = { [insertion] in AnyView(inner($0).trait { $0.rowDrop = RowDrop(source: -1, index: index, insert: insertion) }) }
+            return row
+        }
+    }
+}
+extension DynamicTableRowContent {
+    public func onInsert(of types: [UTType], perform action: @escaping (Int, [NSItemProvider]) -> Void) -> some DynamicTableRowContent<TableRowValue> {
+        let names = types.map(\.identifier)
+        return InsertingRows(base: self, insertion: RowInsertion(accepts: { !$0.items(names).isEmpty }, perform: { action($0, $1.items(names)) }))
+    }
+    public func dropDestination<T: Transferable>(for type: T.Type = T.self, action: @escaping (Int, [T]) -> Void) -> some DynamicTableRowContent<TableRowValue> {
+        InsertingRows(base: self, insertion: RowInsertion(accepts: { $0.holds(type) }, perform: { index, payload in payload.load(type) { action(index, $0) } }))
+    }
+}
+extension TableRowContent {
+    public func itemProvider(_ action: (() -> NSItemProvider?)?) -> some TableRowContent<TableRowValue> { change { AnyView($0.itemProvider(action)) } }
+    public func draggable<T: Transferable>(_ payload: @autoclosure @escaping () -> T) -> some TableRowContent<TableRowValue> { change { AnyView($0.draggable(payload())) } }
+    public func dropDestination<T: Transferable>(for type: T.Type = T.self, action: @escaping ([T]) -> Void) -> some TableRowContent<TableRowValue> { change { AnyView($0.dropDestination(for: type) { items, _ in action(items); return true }) } }
+}
+#endif

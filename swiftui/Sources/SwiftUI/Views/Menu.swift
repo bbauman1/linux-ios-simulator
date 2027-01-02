@@ -21,6 +21,8 @@ final class FloatingAnchor {
     /// On glass a menu opens upwards from buttons in the lower half of the screen, or of what the keyboard leaves of it.
     /// Measured with buttons at 376 and 590 points, and at 516 above a keyboard.
     nonisolated(unsafe) var opensUp = false
+    /// Whether its menu on glass was open before.
+    nonisolated(unsafe) var hasOpened = false
     /// What a held view looks like, drawn above the blurred screen while its menu is open.
     nonisolated(unsafe) var preview: [RenderNode] = [], previewShape: Path?
     /// The outline of the list row that is lifted instead of the view. The app may give the view an outline of its own.
@@ -38,23 +40,41 @@ final class FloatingAnchor {
 /// The context menus in a list row. iOS lifts the whole row for them, and holding it anywhere opens the first.
 final class RowMenus { nonisolated(unsafe) var found: [(anchor: FloatingAnchor, isLifted: Bool)] = [] }
 final class FloatingAnchorItem: UnaryItem {
-    let anchor: FloatingAnchor, isLifted: Bool
+    let anchor: FloatingAnchor, isLifted: Bool, usesGlass: Bool, isInBar: Bool
     /// How many controls under an open menu were rendered, so that the glass around one knows of it.
     nonisolated(unsafe) static var underMenus = 0
     nonisolated(unsafe) static weak var lastUnderMenu: FloatingAnchor?
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, anchor: FloatingAnchor, isLifted: Bool = false) { (self.anchor, self.isLifted) = (anchor, isLifted); super.init(base, id: id, env: env) }
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, anchor: FloatingAnchor, isLifted: Bool = false) { (self.anchor, self.isLifted, usesGlass, isInBar) = (anchor, isLifted, env.usesGlass, env.isInBar); super.init(base, id: id, env: env) }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         anchor.frame = CGRect(origin: context.origin + rect.origin, size: rect.size)
         if !isLifted { anchor.opensUp = anchor.frame.midY > context.safeArea.midY }
-        guard anchor.style == .preview || isLifted else { return super.render(in: rect, p, context) }
+        let turnsToDrop = usesGlass && anchor.style == .menu
+        guard anchor.style == .preview || isLifted || turnsToDrop else { return super.render(in: rect, p, context) }
         var node = RenderNode(id: id, frame: rect)
         node.children = super.render(in: node.bounds, p, context.moved(by: rect.origin))
         anchor.preview = node.children
-if anchor.style == .preview, !anchor.hasOwnShape, let row = context.rowMenus {
+        if turnsToDrop {
+            if isLifted { anchor.hasOpened = true; Self.underMenus += 1; Self.lastUnderMenu = anchor }
+            var button = RenderNode(id: -id - (1 << 46), frame: node.bounds)
+            button.children = node.children
+            button.opacity = isLifted ? 0 : 1
+            // A node of its own, because the button's place in the page follows other animations.
+            var thrown = RenderNode(id: -id - (1 << 47), frame: node.bounds)
+            thrown.frame.origin.y = isLifted && !isInBar ? (anchor.opensUp ? 11 : -11) : 0
+            if anchor.hasOpened {
+                // The button is gone after 0.05 s. The closing menu throws it back, and it comes to rest from there.
+                button.resetsAnimation = true
+                thrown.animation = .use(isLifted ? .linear(duration: 0.01).delay(0.1) : .spring(response: 0.38, dampingFraction: 1).delay(0.22))
+                button.animation = .use(.underMenu(isLifted))
+            }
+            thrown.children = [button]
+            node.children = [thrown]
+            return [node]
+        }
+        if anchor.style == .preview, !anchor.hasOwnShape, let row = context.rowMenus {
             // The row hides as a whole.
             row.found.append((anchor, isLifted))
         } else { node.opacity = isLifted ? 0 : 1 }
-        if isLifted, anchor.style == .menu { Self.underMenus += 1; Self.lastUnderMenu = anchor }
         return [node]
     }
 }
@@ -125,7 +145,7 @@ final class FloatingItem: UnaryItem {
         }
         var x: CGFloat
         // On glass a menu lies over its button, with the top in the same place or as low as there is room, and in the
-        // middle. Where that is nearer than 16 points to a side of the screen, it ends with the button.
+        // middle. It stays 16 points from the left side of the screen. Nearer than that to the right side, it ends with the button.
         let covers = usesGlass && anchor.style == .menu
         if isMenu, !covers {
             // Under a list row from edge to edge, which shrinks, it starts at the row's edge.
@@ -134,7 +154,7 @@ final class FloatingItem: UnaryItem {
         } else if covers, isPad { x = from.midX > area.midX ? from.maxX - size.width : from.minX }
         else if covers {
             x = from.midX - size.width / 2
-            if x + size.width > area.maxX - 8 { x = min(from.maxX, area.maxX - 8) - size.width } else if x < area.minX + 8 { x = max(from.minX, area.minX + 8) }
+            if x + size.width > area.maxX - 8 { x = min(from.maxX, area.maxX - 8) - size.width } else { x = max(x, area.minX + 8) }
         }
         else { x = from.midX > area.midX ? from.maxX + anchor.overhang - size.width : from.minX - anchor.overhang }
         x = min(max(x, area.minX), max(area.minX, area.maxX - size.width))
@@ -153,10 +173,14 @@ final class FloatingItem: UnaryItem {
         let cut = parts + [.cut(0.5, cornerRadius: FloatingMetrics.cornerRadius, isAbove: !isBelow)]
         node.transition = NodeTransition(insertion: cut, removal: cut)
         if usesGlass, isMenu {
-            // It comes out of a small round drop in what it covers, or in the held view.
+            // It comes out of a small round drop in the held view.
             let drop = min(from.width, from.height, 44), middle = isPreview ? (isBelow ? from.maxY - drop / 2 : from.minY + drop / 2) : from.midY
             let grow = [TransitionPart.grow(from: CGRect(x: from.midX - x - drop / 2, y: middle - y - drop / 2, width: drop, height: drop), isCentred: true)]
             node.transition = NodeTransition(insertion: grow, removal: grow + [.opacity])
+            if covers {
+                let button = from.offsetBy(dx: -x, dy: -y)
+                node.transition = NodeTransition(insertion: [.drop(from: button, height: size.height, isUp: !isBelow, isLeaving: false)], removal: [.drop(from: button, height: size.height, isUp: !isBelow, isLeaving: true)])
+            }
         }
         guard isPreview else { return [node] }
         var held = RenderNode(id: -id - (1 << 41), frame: anchor.frame.offsetBy(dx: -context.origin.x, dy: -context.origin.y))
@@ -273,6 +297,15 @@ private struct FloatingSource<Content: View, Presented: View>: View {
         }
         .onDisappear { editing?.openMenus.remove(ObjectIdentifier(anchor)) }
     }
+}
+
+extension Animation {
+    /// How a button makes way for its menu on glass, and comes back when that has nearly gone.
+    static func underMenu(_ isHidden: Bool) -> Animation { isHidden ? .linear(duration: 0.05) : .linear(duration: 0.06).delay(0.16) }
+}
+extension View {
+    /// The glass of a bar's buttons, while the menu of one is open.
+    func hiddenUnderMenu(_ isHidden: Bool) -> some View { opacity(isHidden ? 0 : 1).animation(.underMenu(isHidden), value: isHidden) }
 }
 
 // MARK: - Menu

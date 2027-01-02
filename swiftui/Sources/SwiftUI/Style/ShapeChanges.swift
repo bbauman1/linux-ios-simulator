@@ -5,6 +5,8 @@ import Foundation
 /// The outline of a shape as a shape of its own, which can be filled, clipped to or trimmed.
 public struct _StrokedShape<S: Shape>: Shape {
     var shape: S, style: StrokeStyle
+    nonisolated public static var role: ShapeRole { .stroke }
+    nonisolated public var layoutDirectionBehavior: LayoutDirectionBehavior { shape.layoutDirectionBehavior }
     nonisolated public func path(in rect: CGRect) -> Path {
         #if canImport(CoreGraphics)
         shape.path(in: rect).strokedPath(style)
@@ -20,8 +22,8 @@ public struct _StrokedShape<S: Shape>: Shape {
 }
 /// Always as large as `size`, from the corner of its space.
 public struct _SizedShape<S: Shape>: Shape {
-    var shape: S, size: CGSize
-    nonisolated public func path(in rect: CGRect) -> Path { shape.path(in: CGRect(origin: rect.origin, size: size)) }
+    var shape: S, size: CGSize, anchor = UnitPoint.topLeading
+    nonisolated public func path(in rect: CGRect) -> Path { shape.path(in: CGRect(x: rect.minX + (rect.width - size.width) * anchor.x, y: rect.minY + (rect.height - size.height) * anchor.y, width: size.width, height: size.height)) }
     nonisolated public var animatableData: AnimatablePair<S.AnimatableData, AnimatablePair<CGFloat, CGFloat>> {
         get { .init(shape.animatableData, .init(size.width, size.height)) }
         set { (shape.animatableData, size) = (newValue.first, CGSize(width: newValue.second.first, height: newValue.second.second)) }
@@ -75,6 +77,8 @@ extension OffsetShape: InsettableShape where Content: InsettableShape {
 extension Shape {
     nonisolated public func stroke(lineWidth: CGFloat = 1) -> some Shape { _StrokedShape(shape: self, style: StrokeStyle(lineWidth: lineWidth)) }
     nonisolated public func stroke(style: StrokeStyle) -> some Shape { _StrokedShape(shape: self, style: style) }
+    nonisolated public func size(_ size: CGSize, anchor: UnitPoint) -> some Shape { _SizedShape(shape: self, size: size, anchor: anchor) }
+    nonisolated public func size(width: CGFloat, height: CGFloat, anchor: UnitPoint) -> some Shape { _SizedShape(shape: self, size: CGSize(width: width, height: height), anchor: anchor) }
     nonisolated public func size(_ size: CGSize) -> some Shape { _SizedShape(shape: self, size: size) }
     nonisolated public func size(width: CGFloat, height: CGFloat) -> some Shape { _SizedShape(shape: self, size: CGSize(width: width, height: height)) }
     nonisolated public func scale(x: CGFloat = 1, y: CGFloat = 1, anchor: UnitPoint = .center) -> ScaledShape<Self> { .init(shape: self, scale: CGSize(width: x, height: y), anchor: anchor) }
@@ -95,14 +99,17 @@ extension Shape {
 extension _ShapeView: ShapeView {}
 public struct FillShapeView<Content: Shape, Style: ShapeStyle, Background: View>: ShapeView {
     public var shape: Content, style: Style, fillStyle: FillStyle, background: Background
+    nonisolated public init(shape: Content, style: Style, fillStyle: FillStyle, background: Background) { (self.shape, self.style, self.fillStyle, self.background) = (shape, style, fillStyle, background) }
     public var body: some View { background.overlay(shape.fill(style, style: fillStyle)) }
 }
 public struct StrokeShapeView<Content: Shape, Style: ShapeStyle, Background: View>: ShapeView {
     public var shape: Content, style: Style, strokeStyle: StrokeStyle, isAntialiased: Bool, background: Background
+    nonisolated public init(shape: Content, style: Style, strokeStyle: StrokeStyle, isAntialiased: Bool, background: Background) { (self.shape, self.style, self.strokeStyle, self.isAntialiased, self.background) = (shape, style, strokeStyle, isAntialiased, background) }
     public var body: some View { background.overlay(shape.stroke(style, style: strokeStyle)) }
 }
 public struct StrokeBorderShapeView<Content: InsettableShape, Style: ShapeStyle, Background: View>: ShapeView {
     public var shape: Content, style: Style, strokeStyle: StrokeStyle, isAntialiased: Bool, background: Background
+    nonisolated public init(shape: Content, style: Style, strokeStyle: StrokeStyle, isAntialiased: Bool, background: Background) { (self.shape, self.style, self.strokeStyle, self.isAntialiased, self.background) = (shape, style, strokeStyle, isAntialiased, background) }
     public var body: some View {
         let line = shape.inset(by: strokeStyle.lineWidth / 2).stroke(style, style: strokeStyle)
         if Background.self == EmptyView.self { line } else { background.overlay(line) }
@@ -126,6 +133,7 @@ extension InsettableShape {
 
 /// Takes the shape of the container that it is in, with corners that share their center with the container's. Without a container it is a rectangle.
 public struct ContainerRelativeShape: InsettableShape {
+    nonisolated public var layoutDirectionBehavior: LayoutDirectionBehavior { .fixed }
     var amount: CGFloat = 0
     nonisolated public init() {}
     nonisolated public func path(in rect: CGRect) -> Path {
