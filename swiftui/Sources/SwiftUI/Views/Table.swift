@@ -420,15 +420,22 @@ extension Table {
     public init<Data: RandomAccessCollection, Sort: SortComparator>(_ data: Data, selection: Binding<Set<Value.ID>>, sortOrder: Binding<[Sort]>, @TableColumnBuilder<Value, Sort> columns: () -> Columns) where Rows == TableForEachContent<Data>, Data.Element == Value, Columns.TableColumnSortComparator == Sort, Sort.Compared == Value { self.init(TableForEachContent(data: data), columns(), ListSelection(set: selection), sortOrder) }
 }
 
-@MainActor @preconcurrency public protocol TableStyle {}
-public struct AutomaticTableStyle: TableStyle { public nonisolated init() {} }
-public struct InsetTableStyle: TableStyle { public nonisolated init() {} }
+/// What a table style gets: the table as it is.
+public struct TableStyleConfiguration { let table: AnyView }
+@MainActor @preconcurrency public protocol TableStyle {
+    associatedtype Body: View
+    typealias Configuration = TableStyleConfiguration
+    @ViewBuilder func makeBody(configuration: Configuration) -> Body
+}
+public struct AutomaticTableStyle: TableStyle { public nonisolated init() {}; public func makeBody(configuration: Configuration) -> some View { configuration.table } }
+public struct InsetTableStyle: TableStyle { public nonisolated init() {}; public func makeBody(configuration: Configuration) -> some View { configuration.table } }
 extension TableStyle where Self == AutomaticTableStyle { public static var automatic: Self { .init() } }
 extension TableStyle where Self == InsetTableStyle { public static var inset: Self { .init() } }
+private struct TableStyleBody<S: TableStyle, Table: View>: View { let style: S, table: Table; var body: some View { style.makeBody(configuration: .init(table: AnyView(table))) } }
 private struct TableHeadersKey: EnvironmentKey { static var defaultValue: Visibility { .automatic } }
 extension EnvironmentValues { fileprivate var tableHeaders: Visibility { get { self[TableHeadersKey.self] } set { self[TableHeadersKey.self] = newValue } } }
 extension View {
-    nonisolated public func tableStyle<S: TableStyle>(_ style: S) -> some View { self }
+    nonisolated public func tableStyle<S: TableStyle>(_ style: S) -> some View { TableStyleBody(style: style, table: self) }
     nonisolated public func tableColumnHeaders(_ visibility: Visibility) -> some View { environment(\.tableHeaders, visibility) }
 }
 

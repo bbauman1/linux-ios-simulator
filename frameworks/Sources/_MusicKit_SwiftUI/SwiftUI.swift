@@ -55,3 +55,8 @@ extension View {
     }
   }
 }
+extension View {
+  /// There is no catalog and no library of the system's to pick from.
+  public func musicPicker<Selection: PickableMusicItem>(isPresented: Binding<Bool>, title: Text? = nil, selection: Binding<MusicItemCollection<Selection>>) -> some View { _closesAtOnce(isPresented, "musicPicker: there is no music to pick from") }
+  public func musicPicker<Selection: PickableMusicItem>(isPresented: Binding<Bool>, title: Text? = nil, selection: Binding<Selection?>) -> some View { _closesAtOnce(isPresented, "musicPicker: there is no music to pick from") }
+}
