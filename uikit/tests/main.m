@@ -5336,6 +5336,15 @@ static void TestSheets(NSString *root) {
   SIMHostAdvance(1);
   SIMHostSwipe(CGPointMake(200, 445), CGPointMake(200, 660), 0.6); SIMHostAdvance(1);
   Both(dir, @"detent-small");
+  if (glass) {  // a colour of the app's in place of the glass, and back
+    CGFloat px = UIScreen.mainScreen.scale;
+    UIImage *(^shot)(void) = ^{ return [[[UIGraphicsImageRenderer alloc] initWithSize:gWindow.bounds.size] imageWithActions:^(UIGraphicsImageRendererContext *c) { [gWindow drawViewHierarchyInRect:gWindow.bounds afterScreenUpdates:YES]; }]; };
+    s.backgroundEffect = [UIColorEffect effectWithColor:UIColor.redColor];
+    UIImage *red = shot();
+    CHECK(PixelAt(red, 200 * px, 830 * px, 0) > 0.9 && PixelAt(red, 200 * px, 830 * px, 1) < 0.4, "%f %f", PixelAt(red, 200 * px, 830 * px, 0), PixelAt(red, 200 * px, 830 * px, 1));
+    s.backgroundEffect = nil;
+    CHECK(PixelAt(shot(), 200 * px, 830 * px, 1) > 0.8);
+  }
   // Up to its largest undimmed height, the screen behind keeps working.
   s.largestUndimmedDetentIdentifier = s.selectedDetentIdentifier;
   SIMHostAdvance(0.1);

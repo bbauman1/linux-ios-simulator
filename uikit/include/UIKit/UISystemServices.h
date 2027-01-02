@@ -40,6 +40,7 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 @interface UIUpdateLink : NSObject
 + (instancetype)updateLinkForWindowScene:(UIWindowScene *)windowScene NS_SWIFT_NAME(init(windowScene:));
++ (instancetype)updateLinkForWindowScene:(UIWindowScene *)windowScene actionHandler:(void (^)(UIUpdateLink *updateLink, UIUpdateInfo *updateInfo))handler NS_SWIFT_NAME(init(windowScene:actionHandler:));
 + (instancetype)updateLinkForView:(UIView *)view NS_SWIFT_NAME(init(view:));
 + (instancetype)updateLinkForView:(UIView *)view actionHandler:(void (^)(UIUpdateLink *updateLink, UIUpdateInfo *updateInfo))handler NS_SWIFT_NAME(init(view:actionHandler:));
 - (void)addActionWithHandler:(void (^)(UIUpdateLink *updateLink, UIUpdateInfo *updateInfo))handler NS_SWIFT_NAME(addAction(handler:));
@@ -166,9 +167,27 @@ NS_ASSUME_NONNULL_BEGIN
 /// There is no pencil, so the delegate is never called.
 typedef NS_ENUM(NSInteger, UIPencilPreferredAction) { UIPencilPreferredActionIgnore, UIPencilPreferredActionSwitchEraser, UIPencilPreferredActionSwitchPrevious, UIPencilPreferredActionShowColorPalette, UIPencilPreferredActionShowInkAttributes, UIPencilPreferredActionShowContextualPalette, UIPencilPreferredActionRunSystemShortcut };
 @class UIPencilInteraction;
+/// Where a pencil is above the screen.
+@interface UIPencilHoverPose : NSObject
+@property(nonatomic, readonly) CGPoint location;
+@property(nonatomic, readonly) CGFloat zOffset, azimuthAngle, altitudeAngle, rollAngle;
+@property(nonatomic, readonly) CGVector azimuthUnitVector;
+@end
+typedef NS_ENUM(NSUInteger, UIPencilInteractionPhase) { UIPencilInteractionPhaseBegan, UIPencilInteractionPhaseChanged, UIPencilInteractionPhaseEnded, UIPencilInteractionPhaseCancelled };
+@interface UIPencilInteractionTap : NSObject
+@property(nonatomic, readonly) NSTimeInterval timestamp;
+@property(nullable, nonatomic, readonly) UIPencilHoverPose *hoverPose;
+@end
+@interface UIPencilInteractionSqueeze : NSObject
+@property(nonatomic, readonly) NSTimeInterval timestamp;
+@property(nonatomic, readonly) UIPencilInteractionPhase phase;
+@property(nullable, nonatomic, readonly) UIPencilHoverPose *hoverPose;
+@end
 @protocol UIPencilInteractionDelegate <NSObject>
 @optional
 - (void)pencilInteractionDidTap:(UIPencilInteraction *)interaction;
+- (void)pencilInteraction:(UIPencilInteraction *)interaction didReceiveTap:(UIPencilInteractionTap *)tap;
+- (void)pencilInteraction:(UIPencilInteraction *)interaction didReceiveSqueeze:(UIPencilInteractionSqueeze *)squeeze;
 @end
 @interface UIPencilInteraction : NSObject <UIInteraction>
 @property(class, nonatomic, readonly) UIPencilPreferredAction preferredTapAction, preferredSqueezeAction;

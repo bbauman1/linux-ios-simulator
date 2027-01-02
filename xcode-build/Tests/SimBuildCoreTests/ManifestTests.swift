@@ -180,6 +180,9 @@ import Testing
             {"packageRef": {"identity": "utils", "kind": "fileSystem", "location": "\(folder)/Utils"}, "subpath": "utils"}]}}
         """, to: folder + "/scratch/workspace-state.json")
         #expect(PackageLoader.checkouts(in: folder + "/scratch").map(\.path) == [folder + "/scratch/checkouts/Net", folder + "/Utils"])
+        // Plugins that collect licenses find both where Xcode has them, also the second time.
+        for _ in 0..<2 { try PackageLoader.showPackages(of: folder + "/scratch", in: folder + "/SourcePackages") }
+        #expect(Files.exists(folder + "/SourcePackages/workspace-state.json") && Files.exists(folder + "/SourcePackages/checkouts/Net/Package.swift"))
     }
 
     @Test func packageComesBeforeProjectsMadeFromIt() throws {
