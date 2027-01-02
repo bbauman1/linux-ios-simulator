@@ -158,6 +158,9 @@ class Runner:
         elif kind == "tapAt":
             value = step.get("tapAt27", value) if self.is27 else value
             if value: self.axe("tap", "-x", self.x(value[0]), "-y", value[1])
+        elif kind == "doubleTapAt":  # in one session, so that the second tap comes soon enough
+            one = f"tap -x {self.x(value[0])} -y {value[1]}"
+            self.axe("batch", "--step", one, "--step", "sleep 0.06", "--step", one)
         elif kind == "type": self.axe("type", value)
         elif kind == "keys":  # taps the on-screen keyboard, which "type" would hide
             for key in value: self.tap("AXLabel", {" ": "space", "\n": "return"}.get(key, key))

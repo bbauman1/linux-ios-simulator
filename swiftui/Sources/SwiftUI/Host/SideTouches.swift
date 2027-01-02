@@ -20,7 +20,7 @@ import Foundation
     func moved(_ point: DragPoint, _ origin: @autoclosure () -> CGPoint, slop: CGFloat) {
         let distance = hypot(point.location.x - point.start.x, point.location.y - point.start.y)
         if let drag = interaction.drag, !isDragging, !isOver, distance >= drag.minimumDistance, interaction.endOfPress == nil || isHeld { isDragging = true }
-        if isDragging { interaction.drag?.changed(point, origin()) } else if distance > slop, !isHeld { isOver = isOver || interaction.drag == nil || interaction.endOfPress != nil; hasMoved = true; release() }
+        if isDragging { interaction.drag?.changed(point, origin()) } else if distance > (interaction.onLongPress != nil ? interaction.longPressDistance : slop), !isHeld { isOver = isOver || interaction.drag == nil || interaction.endOfPress != nil; hasMoved = true; release() }
     }
     private var hasMoved = false
     func advanced(_ time: Double) {

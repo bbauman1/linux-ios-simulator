@@ -24,6 +24,8 @@ typedef NS_ENUM(NSInteger, UIEditingInteractionConfiguration) { UIEditingInterac
 - (void)touchesMoved:(NSSet<UITouch *> *)touches withEvent:(nullable UIEvent *)event;
 - (void)touchesEnded:(NSSet<UITouch *> *)touches withEvent:(nullable UIEvent *)event;
 - (void)touchesCancelled:(NSSet<UITouch *> *)touches withEvent:(nullable UIEvent *)event;
+/// Never called: touches here have their final values from the start.
+- (void)touchesEstimatedPropertiesUpdated:(NSSet<UITouch *> *)touches;
 /// Shakes and headset buttons. Nothing sends them yet.
 - (void)motionBegan:(UIEventSubtype)motion withEvent:(nullable UIEvent *)event;
 - (void)motionEnded:(UIEventSubtype)motion withEvent:(nullable UIEvent *)event;

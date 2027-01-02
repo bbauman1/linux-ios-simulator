@@ -32,6 +32,20 @@ public struct StandIn {
     /// C definitions of the enums that Swift declares for Objective-C, by name
     private var swiftEnums: [String: String] = [:]
 
+    /// The module's name alone
+    static func module(ofXcframework path: String) -> String? {
+        guard let slice = slice(of: path) else { return nil }
+        let framework = (try? FileManager.default.contentsOfDirectory(atPath: slice))?.first { $0.hasSuffix(".framework") }
+        return framework?.deletingPathExtension ?? readText(slice.appending(path: "Headers/module.modulemap")).flatMap { moduleName(inMap: $0) }
+    }
+
+    /// Whether its headers import those of a module
+    static func headers(ofXcframework path: String, name module: String) -> Bool {
+        guard let slice = slice(of: path) else { return false }
+        let framework = (try? FileManager.default.contentsOfDirectory(atPath: slice))?.first { $0.hasSuffix(".framework") }
+        return Files.allFiles(slice.appending(path: (framework.map { $0 + "/" } ?? "") + "Headers")).contains { $0.hasSuffix(".h") && readText($0)?.contains("<\(module)/") == true }
+    }
+
     /// Nil when the framework has nothing that says what is in it.
     public init?(xcframework: String) {
         guard let slice = Self.slice(of: xcframework) else { return nil }
@@ -58,7 +72,7 @@ public struct StandIn {
             headers = folder; headerPlace = "include/\(module)"
             // Headers for other systems, which the framework leaves out. FFmpeg has some for Windows.
             let without = own.filter { map.contains("exclude header \"\($0)\"") }
-            let umbrella = own.first { map.contains("\"\($0)\"") && !without.contains($0) } ?? own.first { $0 == module + ".h" }
+            let umbrella = own.first { (map.contains("\"\($0)\"") || map.contains("/\($0)\"")) && !without.contains($0) } ?? own.first { $0 == module + ".h" }
             files["include/module.modulemap"] = "module \(module) {\n" + (umbrella.map { "  umbrella header \"\(module)/\($0)\"" } ?? "  umbrella \"\(module)\"")
                 + without.map { "\n  exclude header \"\(module)/\($0)\"" }.joined() + "\n  export *\n  module * { export * }\n}\n"
             addObjectiveC(from: folder, importing: (umbrella.map { [$0] } ?? own.filter { !without.contains($0) }).map { "<\(module)/\($0)>" })
@@ -155,13 +169,7 @@ public struct StandIn {
         let list = (try? FileManager.default.contentsOfDirectory(atPath: slice)) ?? []
         return list.first { $0.hasSuffix(".framework") }?.deletingPathExtension ?? readText(slice.appending(path: "Headers/module.modulemap")).flatMap(moduleName)
     }
-    /// The targets whose headers a stand-in may look for. Some packages offer a library in several forms, as Sentry does
-    /// with one that is linked and one that is loaded: their headers declare the same module, so only one of them is taken.
-    /// A library that asks with `__has_include` whether another one is there can do without it, and may be another form of it.
-    static func neighbors(of module: String, asking: Set<String> = [], among targets: [(name: String, module: String)]) -> [String] {
-        var seen = asking.union([module])
-        return targets.filter { seen.insert($0.module).inserted }.map(\.name)
-    }
+    /// What the headers ask for with `__has_include`. The library can do without it, and it may be another form of it.
     var modulesAskedFor: Set<String> {
         guard let headers else { return [] }
         var names: Set<String> = []
@@ -280,12 +288,12 @@ public struct StandIn {
         }
     }
 
-    /// Open libraries that apps carry as finished frameworks. Linux has the same ones, and they come with ffmpeg, so these stand-ins work.
+    /// Open libraries that apps carry as finished frameworks. Linux has the same ones, and they come with ffmpeg and curl, so these stand-ins work.
     var systemLibraries: [String] {
         guard !hasSwift, headers != nil else { return [] }
-        var files = ["ogg": ["libogg.so.0"], "vorbis": ["libvorbis.so.0", "libvorbisfile.so.3"], "opus": ["libopus.so.0"]][module] ?? []
+        var files = ["ogg": ["libogg.so.0"], "vorbis": ["libvorbis.so.0", "libvorbisfile.so.3", "libvorbisenc.so.2"], "opus": ["libopus.so.0"]][module] ?? []
         // Every OpenSSL 3 keeps the functions of the ones before. A name that only a newer one has is missing when the app is linked.
-        if module == "OpenSSL", let headers, readText(headers.appending(path: "opensslv.h"))?.contains(#/OPENSSL_VERSION_MAJOR +3\b/#) == true { files = ["libssl.so.3", "libcrypto.so.3"] }
+        if module.lowercased() == "openssl", let headers, readText(headers.appending(path: "opensslv.h"))?.contains(#/OPENSSL_VERSION_MAJOR +3\b/#) == true { files = ["libssl.so.3", "libcrypto.so.3"] }
         // ffmpeg's own libraries stay the same for programs as long as this number does.
         if module.wholeMatch(of: #/lib(av|sw)[a-z]+/#) != nil, let headers,
            let major = ["version_major.h", "version.h"].lazy.compactMap({ name in readText(headers.appending(path: name))?.firstMatch(of: #/_VERSION_MAJOR +(\d+)/#)?.1 }).first {

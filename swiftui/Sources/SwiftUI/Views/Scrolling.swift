@@ -854,7 +854,7 @@ private struct ListRow: View {
             .frame(minHeight: usesGlass && minimumHeight == 44 ? 52 : minimumHeight)
             .modifyItems { [fills = !usesGlass && traits.list.insets == nil && traits.list.insetEdges.isEmpty && !look.isBare] in fills ? RowRoomItem($0, id: $1, env: $2, reach: insets.top + insets.bottom - 8) : $0 }
             .background { traits.list.background ?? AnyView(look.isBare ? Color.clear : isPlain ? Color.systemBackground : isOnPanel ? Color.primary.opacity(0.065) : Color.groupedCell) }
-            .background { if isChosen { if look.isBare { chosenBox } else { Color.selectedRow } } }
+            .background { if isChosen { if look.isBare { if traits.list.background == nil { chosenBox } } else { Color.selectedRow } } }
             .movedAside(aside)
             .modifyItems { [aside, place] in
                 place.id = $1

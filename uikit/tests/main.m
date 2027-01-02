@@ -430,6 +430,10 @@ static void TestProxyTarget(void) {
   [b sendActionsForControlEvents:UIControlEventTouchUpInside];
   CHECK(counter.taps == 1);
 }
+@interface BothGestures : NSObject <UIGestureRecognizerDelegate> { @public BOOL _allows; } @end
+@implementation BothGestures
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)a shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)b { return _allows; }
+@end
 static void TestControlsAndGestures(void) {
   UIView *root = FreshRoot();
   Probe *p = [[Probe alloc] initWithFrame:CGRectMake(100, 300, 100, 50)];
@@ -446,6 +450,29 @@ static void TestControlsAndGestures(void) {
   p.enabled = NO;
   SIMHostTap(CGPointMake(150, 320));
   CHECK(p.downs == 2);
+  // Nor the taps in a text.
+  UITextView *text = [[UITextView alloc] initWithFrame:CGRectMake(100, 400, 200, 100)];
+  [root addSubview:text];
+  SIMHostTap(CGPointMake(150, 430));
+  CHECK(other.taps == 2 && text.isFirstResponder, "%d", other.taps);
+  text.editable = NO;
+  SIMHostAdvance(0.5);
+  SIMHostTap(CGPointMake(150, 430));
+  CHECK(other.taps == 3, "%d", other.taps);
+  // A tap on the text itself, for links or boxes to tick, lets the text be edited if its delegate allows both.
+  text.editable = YES;
+  [text resignFirstResponder];
+  UITapGestureRecognizer *ticks = [[UITapGestureRecognizer alloc] initWithTarget:other action:@selector(tap)];
+  BothGestures *both = [BothGestures new];
+  ticks.delegate = both;
+  [text addGestureRecognizer:ticks];
+  SIMHostAdvance(0.5);
+  SIMHostTap(CGPointMake(150, 430));
+  CHECK(!text.isFirstResponder);
+  both->_allows = YES;
+  SIMHostAdvance(0.5);
+  SIMHostTap(CGPointMake(150, 430));
+  CHECK(other.taps == 5 && text.isFirstResponder, "%d", other.taps);
 
   root = FreshRoot();
   Probe *q = [Probe new];
@@ -3440,6 +3467,18 @@ static void TestAccessoryPages(void) {
   SIMHostAdvance(1);
   CHECK(!page.isFirstResponder);
   CHECK(page.bar.window == nil);
+  // A bar that leaves its place to constraints is as wide as the keyboard.
+  UIView *own = [UIView new];
+  own.translatesAutoresizingMaskIntoConstraints = NO;
+  [own.heightAnchor constraintEqualToConstant:44].active = YES;
+  InputBarPage *pinned = [InputBarPage new];
+  pinned.bar = own;
+  [nav pushViewController:pinned animated:NO];
+  SIMHostAdvance(1);
+  CHECK(own.window && own.bounds.size.width == w.bounds.size.width && own.bounds.size.height == 44);
+  CHECK(own.frame.origin.x == 0 && own.frame.origin.y == 0);
+  [nav popViewControllerAnimated:NO];
+  SIMHostAdvance(1);
   // A bar that grows with its contents
   GrowingBar *growing = [[GrowingBar alloc] initWithFrame:CGRectMake(0, 0, 100, 50)];
   growing.autoresizingMask = UIViewAutoresizingFlexibleHeight;
@@ -7286,6 +7325,13 @@ static void TestPresentationMotion(void) {
 @end
 @implementation OwnLabel
 @end
+// Protocols that the headers give to classes in categories without methods.
+static void TestConformances(void) {
+  CHECK([UIViewController conformsToProtocol:@protocol(UIAppearanceContainer)] && [UIView conformsToProtocol:@protocol(UIAppearanceContainer)]);
+  CHECK([UIView conformsToProtocol:@protocol(UITraitChangeObservable)] && [UIViewController conformsToProtocol:@protocol(UITraitChangeObservable)] && [UIWindowScene conformsToProtocol:@protocol(UITraitChangeObservable)]);
+  CHECK([UITextField conformsToProtocol:@protocol(UITextDraggable)] && [UITextView conformsToProtocol:@protocol(UITextDroppable)]);
+  CHECK([UIView conformsToProtocol:@protocol(UIAccessibilityIdentification)] && [UIResponder conformsToProtocol:@protocol(UIUserActivityRestoring)] && [UICellConfigurationState conformsToProtocol:@protocol(UIConfigurationState)]);
+}
 static void TestAppearanceOrder(void) {
   UIWindow *before = nil, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
   for (UIWindow *x in UIApplication.sharedApplication.windows) if (x.isKeyWindow) before = x;
@@ -10809,6 +10855,11 @@ static void TestServices(NSString *dir) {
   link.enabled = YES;
   SIMHostAdvance(0.5);
   CHECK(ticks >= 28 && ticks <= 32);
+  NSMutableArray *order = [NSMutableArray new];
+  [link addActionToPhase:UIUpdateActionPhase.afterCATransactionCommit handler:^(UIUpdateLink *l, UIUpdateInfo *i) { [order addObject:@"after"]; }];
+  [link addActionToPhase:UIUpdateActionPhase.afterUpdateScheduled handler:^(UIUpdateLink *l, UIUpdateInfo *i) { [order addObject:@"first"]; }];
+  SIMHostAdvance(1 / 60.0);
+  CHECK(order.count >= 2 && [order[0] isEqual:@"first"] && [order[1] isEqual:@"after"]);
   [v removeFromSuperview];
   int before = ticks;
   SIMHostAdvance(0.2);
@@ -13249,6 +13300,25 @@ static void TestAccessoryOnAPad(void) {
   CHECK(Near([player convertRect:player.bounds toView:nil], 300, z.height - up, z.width - 320, 64));
   w.hidden = YES;
 }
+// A card in the middle of an iPad has no safe area below. Its tab bar keeps the distance to the edge that it has to the sides.
+static void TestTabsInACard(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  w.rootViewController = [UIViewController new];
+  [w makeKeyAndVisible];
+  UITabBarController *tabs = [UITabBarController new];
+  UIViewController *a = [UIViewController new], *b = [UIViewController new];
+  a.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"A" image:nil tag:0];
+  b.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"B" image:nil tag:1];
+  tabs.viewControllers = @[ a, b ];
+  tabs.modalPresentationStyle = UIModalPresentationFormSheet;
+  [w.rootViewController presentViewController:tabs animated:NO completion:nil];
+  SIMHostAdvance(0.5);
+  CGFloat high = SIMSystemVersion() >= 26 ? 83 : 49;
+  CHECK(tabs.view.bounds.size.width < 834 && tabs.tabBar.superview && tabs.tabBar.bounds.size.height == high);
+  CHECK(CGRectGetMaxY(tabs.tabBar.frame) == tabs.view.bounds.size.height && a.view.safeAreaInsets.bottom == high);
+  [w.rootViewController dismissViewControllerAnimated:NO completion:nil];
+  w.hidden = YES;
+}
 static void TestPadWindows(void) {
   UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
   UISplitViewController *s = [[UISplitViewController alloc] initWithStyle:UISplitViewControllerStyleDoubleColumn];
@@ -13441,6 +13511,10 @@ static void TestTurning(NSString *dir) {
   SIMHostAdvance(0.1);
   CGFloat tall = n.navigationBar.bounds.size.height;
   __block int turned = 0;
+  // How older apps turn the screen. It does nothing since iOS 16.
+  CGRect held = UIScreen.mainScreen.bounds;
+  [UIDevice.currentDevice setValue:@3 forKey:@"orientation"];
+  CHECK(CGRectEqualToRect(held, UIScreen.mainScreen.bounds));
   [UIDevice.currentDevice beginGeneratingDeviceOrientationNotifications];
   id seen = [NSNotificationCenter.defaultCenter addObserverForName:UIDeviceOrientationDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *_) { turned++; [t note:@"device"]; }];
   t.steps = [NSMutableArray new];
@@ -13696,7 +13770,7 @@ int main(int argc, char **argv) {
     if (argc > 2 && !strcmp(argv[2], "windows")) {
       SIMHostSetDevice(gPad);
       SIMHostLaunch(nil);
-      TestSharingOnAPad(); TestBarsBesideTabs(); TestEditorBarsOnAPad(); TestPadWindows(); TestRowsInAnOpeningPanel(); TestAssetsForAPad();
+      TestSharingOnAPad(); TestBarsBesideTabs(); TestEditorBarsOnAPad(); TestTabsInACard(); TestPadWindows(); TestRowsInAnOpeningPanel(); TestAssetsForAPad();
       TestTabSidebar();
       if (SIMSystemVersion() >= 26) { TestInspector(); TestAccessoryOnAPad(); }
       printf("%d checks of an iPad's windows, %d failed\n", gChecks, gFailures);
@@ -13791,7 +13865,7 @@ int main(int argc, char **argv) {
     TestCommonNames();
     TestGeometryText();
     TestOwnViewsBesideLabels(); TestAnchorsInReusedRows(); TestLateAlertActions(); TestOwnBars(); TestBarButtonWithoutTarget(); TestWideSymbolInBar(); TestBarHiddenByApp(); TestInsetBeforeFirstLayout(); TestTurnedCells(); TestOwnDealloc(); TestBarRegions(); TestDynamicRangeNames(); TestRestlessLayout(); TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestReleasedWindows(); TestReleasedFields(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestConformances(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
       TestNextPageWhileOneLeaves();
     TestCollectionMembers(dir); TestUniformRows();
