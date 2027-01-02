@@ -1,4 +1,5 @@
 @_spi(Host) @testable import SwiftUI
+import Foundation
 import Testing
 
 /// Measured with the page overflowing of 18-details-swiftui on iOS 18.0: a view that ignores the safe area is centered in the room that is
@@ -30,5 +31,13 @@ import Testing
         let h = host(393, 852, Page()); h.safeAreaInsets = EdgeInsets(top: 59, leading: 0, bottom: 34, trailing: 0); h.outsideKeyboardHeight = 336; h.update(); h.advance(to: 3); h.update()
         try check(h, "fixed 400", 87.5, 400); try check(h, "fixed 600", -12.5, 600); try check(h, "fixed 1000", -212.5, 1000)
         try check(h, "fill 500", 0, 809); try check(h, "fill 800", -112.5, 800)
+    }
+}
+@MainActor struct DrawnImageLookTests {
+    /// Measured on iOS 18.0 with the page behind-filled of 18-details-swiftui.
+    @Test func anImageIsDrawnAgainForDarkMode() throws {
+        let light = PixelImage(width: 1, height: 1, rgba: Data(count: 4)), dark = PixelImage(width: 1, height: 1, rgba: Data(count: 4))
+        light.drawDark = { dark }
+        #expect(light.look(.light) === light && light.look(.dark) === dark && dark.look(.dark) === dark)
     }
 }

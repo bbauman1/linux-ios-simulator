@@ -561,7 +561,7 @@ public struct Material: PaintableStyle {
     public static let bar = Self(level: 5)
     /// Sidebars over a page on an iPad, iOS 26 and later.
     static let sidebar = Self(level: 7)
-    /// Behind the keys of a light keyboard without glass, iOS 18.
+    /// Behind the keys of an iPhone's keyboard without glass, iOS 18.
     static let keyboard = Self(level: 8)
     /// On an iPhone the window is always active, so a material looks the same either way.
     public func materialActiveAppearance(_ appearance: MaterialActiveAppearance) -> Material { self }

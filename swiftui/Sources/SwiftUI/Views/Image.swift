@@ -87,7 +87,7 @@ extension Image {
             return .init(source: .named(name), drawing: ImageDrawing(tint: tint), size: size, baseline: 0)
         case .pixels(let pixels, let scale, let label):
             guard let pixels else { return nil }
-            return .init(source: .pixels(pixels, label: label?.resolve(in: env).string), drawing: ImageDrawing(tint: tint), size: CGSize(width: CGFloat(pixels.width) / scale, height: CGFloat(pixels.height) / scale), baseline: 0)
+            return .init(source: .pixels(pixels.look(env.colorScheme), label: label?.resolve(in: env).string), drawing: ImageDrawing(tint: tint), size: CGSize(width: CGFloat(pixels.width) / scale, height: CGFloat(pixels.height) / scale), baseline: 0)
         }
     }
 }
@@ -136,7 +136,7 @@ extension Image: View, PrimitiveView {
                 content = .image(.system(request), ImageDrawing(label: image.label?.resolve(in: env).string, spokenName: SpokenSymbols.label(name, ios: env.usesGlass ? 27 : 18), tint: ForegroundStyle().paint(in: env), outline: outline, fillsFrame: image.isResizable, layers: env.symbolLayers(image.symbolMode, usesFilled ? filled : name), hasWhiteSign: env.isMulticolor(image.symbolMode), effects: env.symbolEffectsRemoved ? [] : env.symbolPlays, swap: env.contentTransition.swap))
             case .pixels(let pixels, let scale, let label):
                 natural = pixels.map { CGSize(width: CGFloat($0.width) / scale, height: CGFloat($0.height) / scale) } ?? .zero
-                content = pixels.map { .image(.pixels($0, label: label?.resolve(in: env).string), ImageDrawing(tint: image.isTemplate(in: env) ? ForegroundStyle().paint(in: env) : nil,
+                content = pixels.map { .image(.pixels($0.look(env.colorScheme), label: label?.resolve(in: env).string), ImageDrawing(tint: image.isTemplate(in: env) ? ForegroundStyle().paint(in: env) : nil,
                                                                         capInsets: image.capInsets.map { [$0.top, $0.leading, $0.bottom, $0.trailing] }, isTiled: image.isTiled)) } ?? .group
             case .named(let name):
                 natural = node.host.imageSize(name) ?? .zero

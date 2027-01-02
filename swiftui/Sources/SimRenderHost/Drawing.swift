@@ -707,7 +707,7 @@ final class KeptGlass {
                 path = stroked!
             }
             if case .material(let level, let c) = paint {
-                var material = level == 8 ? .keyboard : sr_material_system(SrMaterialKind(UInt32(level)), c.red < 0.5)
+                var material = level == 8 ? (c.red < 0.5 ? .darkKeyboard : .keyboard) : sr_material_system(SrMaterialKind(UInt32(level)), c.red < 0.5)
                 if level == Int(SR_MATERIAL_SCROLL_EDGE.rawValue) { material.setBackground(Double(c.red)) }
                 sr_context_fill_material(context, path, drawing.evenOdd, &material, Double(c.opacity))
                 return
@@ -1237,6 +1237,13 @@ private extension SrMaterial {
         let red = 209.0 / 255, green = 212.0 / 255, blue = 217.0 / 255, gray = 0.2126 * red + 0.7152 * green + 0.0722 * blue
         withUnsafeMutableBytes(of: &material.curve) { for i in 0..<9 { $0.bindMemory(to: Double.self)[i] = gray - 0.015 * (1 - Double(i) / 8) } }
         material.tint = (red - gray, green - gray, blue - gray)
+        return material
+    }()
+    /// Darker, and with more of the page's color. Measured over black, orange and green on iOS 18.0.
+    static let darkKeyboard: SrMaterial = {
+        var material = SrMaterial()
+        (material.blur_radius, material.chroma) = (30, 0.44)
+        withUnsafeMutableBytes(of: &material.curve) { for i in 0..<9 { $0.bindMemory(to: Double.self)[i] = 43.0 / 255 + 0.241 * Double(i) / 8 } }
         return material
     }()
     /// The veil under bars was measured over white and black screens. It adds its share of the screen's background, so over gray ones it is gray.

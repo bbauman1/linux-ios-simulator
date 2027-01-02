@@ -29,6 +29,14 @@ import Foundation
         }
     }
     public let made = Made()
+    /// Set before anyone else sees the image: draws it again for dark mode, where that can look different.
+    nonisolated(unsafe) var drawDark: (@MainActor @Sendable () -> PixelImage?)?
+    private let dark = Made()
+    func look(_ scheme: ColorScheme) -> PixelImage {
+        guard scheme == .dark, let drawDark else { return self }
+        // Views are laid out on the main actor only.
+        return dark.value { MainActor.assumeIsolated { drawDark() } ?? self }
+    }
 }
 
 // The shared Core Graphics types come from frameworks/. The core also builds without them, because

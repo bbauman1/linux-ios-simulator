@@ -13,6 +13,7 @@ import Foundation
     public var isObservationEnabled = true
     /// Pictures are made in the standard range, whatever it says.
     public var allowedDynamicRange: Image.DynamicRange?
+    var scheme = ColorScheme.light
     public let objectWillChange = ObservableObjectPublisher()
     private func willChange() { if isObservationEnabled { objectWillChange.send() } }
     private func changed() { onChange?() }
@@ -28,6 +29,7 @@ import Foundation
         var environment = EnvironmentValues()
         environment.systemVersion = host.environment.systemVersion
         environment.displayScale = scale
+        environment.colorScheme = scheme
         func make(_ size: CGSize) -> ViewHost {
             ViewHost(size: size, textEngine: host.textEngine, environment: environment, imageSize: host.imageSize, symbolMetrics: host.symbolMetrics, hasSymbol: host.hasSymbol, rootView: content)
         }
@@ -64,7 +66,7 @@ import Foundation
 extension Image {
     /// Without a run loop, such as in tests, another thread can work off the main queue.
     nonisolated private static let onMainQueue = { let key = DispatchSpecificKey<Bool>(); DispatchQueue.main.setSpecific(key: key, value: true); return key }()
-    /// An image that a canvas draws. It is drawn once, when it is made, in light mode.
+    /// An image that a canvas draws. It is drawn when it is made, and again if it is shown in dark mode. Measured on iOS 18.0 with page behind-filled of test app 18.
     nonisolated public init(size: CGSize, label: Text? = nil, opaque: Bool = false, colorMode: ColorRenderingMode = .nonLinear, renderer: @escaping (inout GraphicsContext) -> Void) {
         // Code on other threads makes images as well. They are drawn on the main thread.
         nonisolated(unsafe) let renderer = renderer
@@ -75,6 +77,8 @@ extension Image {
         let drawing = ImageRenderer(content: Canvas(opaque: opaque, colorMode: colorMode) { context, _ in renderer(&context) }.frame(width: size.width, height: size.height))
         drawing.scale = OffscreenDrawing.host?.environment.displayScale ?? 3
         drawing.isOpaque = opaque
-        self.init(pixels: drawing.pixels(), scale: drawing.scale, label: label)
+        let pixels = drawing.pixels()
+        pixels?.drawDark = { drawing.scheme = .dark; return drawing.pixels() }
+        self.init(pixels: pixels, scale: drawing.scale, label: label)
     }
 }

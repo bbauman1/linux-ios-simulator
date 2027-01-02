@@ -17,7 +17,8 @@
 /// pixel in any order of red, green and blue with alpha last. Looks beside the contents, so it doesn't matter if they are
 /// already in the picture. Measured in glass apps on iOS 27.2:
 /// it turns light at gray 0.3 on the way down, is still light at 0.6 on the way up and dark at 0.8 (and over systemYellow, 0.65). There the time and the
-/// icons at the right each go by the page near them. iOS 18 isn't measured, and gets one look for both.
+/// icons at the right each go by the page near them. iOS 18.0 gets one look for both, and also starts from its mode: in dark
+/// mode the contents are light over orange and green (0.57, page behind of test app 18) and dark over white, in light mode dark down to a gray of 0.35.
 /// For the first frame `was` is -1, or -2 in dark mode. iOS 27.2 then starts from dark contents, or light ones in dark mode: over a green of 0.46
 /// and a gray of 0.5 they stay so, and over 0.57 in dark mode too (test apps 14, pages tinted, press and turned).
 typedef enum { SIM_BAR_DARK = 0, SIM_BAR_TIME_LIGHT = 1, SIM_BAR_ICONS_LIGHT = 2, SIM_BAR_LIGHT = 3, SIM_BAR_WINDOWS = 4 /* on an iPad, when drawing only: the app can be beside others, so it has the dots */ } SimBarLook;
@@ -28,8 +29,8 @@ static inline int sim_status_bar_wants_light(const void *pixels, int64_t bytes_p
         const uint8_t *p = (const uint8_t *)pixels + (int64_t)(safe_top * k / 4 * scale) * bytes_per_row + (int64_t)(spots[i] * width * scale) * 4;
         sum[i > 3] += (p[0] + 2 * p[1] + p[2]) / 1020.0;
     }
-    if (ios < 26) { sum[0] = (sum[0] + sum[1]) / 24; return sum[0] < (was < 0 ? 0.5 : 0.35) ? SIM_BAR_LIGHT : sum[0] > 0.63 || was < 0 ? SIM_BAR_DARK : was; }
     if (was < 0) was = was == -2 ? SIM_BAR_LIGHT : SIM_BAR_DARK;
+    if (ios < 26) { sum[0] = (sum[0] + sum[1]) / 24; return sum[0] < 0.33 ? SIM_BAR_LIGHT : sum[0] > 0.63 ? SIM_BAR_DARK : was; }
     int look = 0;
     for (int side = 0; side < 2; side++) {
         double tone = sum[side] / 12;

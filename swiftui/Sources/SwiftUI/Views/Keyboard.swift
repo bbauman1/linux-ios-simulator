@@ -207,7 +207,7 @@ private struct KeyboardView: View {
             // The keys of an English keyboard stay in their order.
             .environment(\.layoutDirection, .leftToRight)
             .background {
-                if usesGlass { Color.clear.glassEffect(.keyboard, in: SheetShape(radius: 28, bottomRadius: inset <= 0 ? 0 : traits.padWidth == nil ? 62.5 : 28, extra: 0)) } else if !isDark, traits.padWidth == nil { Rectangle().fill(Material.keyboard) } else { Color.adaptive(traits.padWidth != nil ? 0xD0D3DA : 0xD1D4D9, 0x2B2B2B) }
+                if usesGlass { Color.clear.glassEffect(.keyboard, in: SheetShape(radius: 28, bottomRadius: inset <= 0 ? 0 : traits.padWidth == nil ? 62.5 : 28, extra: 0)) } else if traits.padWidth == nil { Rectangle().fill(Material.keyboard) } else { Color.adaptive(0xD0D3DA, 0x2B2B2B) }
             }
             // Taps between the keys do not reach what is behind.
             .contentShape(Rectangle()).interactive { $0.onTap = {} }
@@ -272,13 +272,19 @@ private struct KeyView: View {
     private var foreground: Color {
         if key.look == .off { return usesGlass ? .adaptive(0x000000, 0xFFFFFF, 0.1, 0.1) : .white.opacity(0.35) }
         if key.look == .accent, !isPressed { return .white }
-        // Shift that is on is white in the dark too.
-        return .primary
+        return isShiftOn && scheme == .dark ? .black : .primary
     }
     var body: some View {
         if let look = key.pad { PadKeyFace(key: key, look: look, fill: usesGlass ? glassFill : fill, ink: foreground, usesGlass: usesGlass).modifier(KeyBehavior(key: key, isPressed: $isPressed, action: action)) } else if usesGlass { glass } else { plain }
     }
-    private var showsPage: Bool { scheme == .light && !usesGlass && key.pad == nil && (key.look == .off || key.look == .dark && !isPressed) }
+    private var isShiftOn: Bool { key.identifier == "shift" && key.look == .light && !isPressed }
+    private var showsPage: Bool {
+        guard !usesGlass, key.pad == nil else { return false }
+        if scheme == .dark { return key.look != .bare && (key.look != .accent || isPressed) }
+        return key.look == .off || key.look == .dark && !isPressed
+    }
+    /// In the dark, letters are white at 30% and the other keys a gray at 25%. Measured over black, orange and green on iOS 18.0.
+    private var isBright: Bool { (key.look == .light) != isPressed && key.look != .off || key.look == .accent }
     private var symbolSize: CGFloat { key.symbol == "checkmark" ? 18 : key.look == .bare || key.symbol == "return" ? 24 : 20 }
     private var glass: some View {
         ZStack(alignment: .top) {
@@ -296,8 +302,10 @@ private struct KeyView: View {
         return ZStack {
             if showsPage {
                 // Darkens what is behind it, which a plain color wouldn't.
-                shape.fill(Color(white: 0.5495)).blendMode(.colorBurn)
-                LowerEdge(radius: 5).fill(Color.adaptive(0x888A8D, 0x1A1A1A))
+                if scheme == .light { shape.fill(Color(white: 0.5495)).blendMode(.colorBurn) } else {
+                    shape.fill(isBright ? Color.white.opacity(isShiftOn ? 0.8 : 0.303) : Color(white: 0.585).opacity(0.254))
+                }
+                LowerEdge(radius: 5).fill(scheme == .light ? Color.adaptive(0x888A8D, 0x888A8D) : .black.opacity(0.4))
             } else {
                 if key.look != .bare { shape.fill(Color.adaptive(0x888A8D, 0x1A1A1A)).offset(y: 1) }
                 shape.fill(fill)
@@ -349,7 +357,7 @@ struct Suggestions: View {
     let editing: TextEditing, offersPasswords: Bool, usesGlass: Bool
     var lineHeight: CGFloat?
     var body: some View {
-        let word = editing.word.get(), line = usesGlass ? Color.adaptive(0x000000, 0xFFFFFF, 0.066, 0.076) : .adaptive(0xBCBFC4, 0x404040), top: CGFloat = usesGlass ? 0 : 6, high: CGFloat = lineHeight ?? (usesGlass ? 23.67 : 25)
+        let word = editing.word.get(), line = SuggestionLine(usesGlass: usesGlass), top: CGFloat = usesGlass ? 0 : 6, high: CGFloat = lineHeight ?? (usesGlass ? 23.67 : 25)
         Group {
             if offersPasswords, word.isEmpty {
                 HStack(spacing: 0) {
@@ -361,27 +369,31 @@ struct Suggestions: View {
                 .accessible { $0.element = .ignoreChildren; $0.role = "button"; $0.label = "Passwords" }
             } else if word.isEmpty, !editing.hasText.get(), !offersPasswords {
                 // What an empty field starts with, the same on iOS 18.0 and 27.2.
-                HStack(spacing: 0) {
-                    first("I")
-                    line.frame(width: 1, height: high)
-                    first("The")
-                    line.frame(width: 1, height: high)
-                    first("I’m")
-                }
+                row(line.frame(width: 1, height: high)) { first("I") } middle: { first("The") } last: { first("I’m") }
             } else {
-                HStack(spacing: 0) {
-                    Text(verbatim: word.isEmpty ? "" : "“\(word)”").lineLimit(1).frame(maxWidth: .infinity)
-                    line.frame(width: 1, height: high)
+                row(line.frame(width: 1, height: high)) { Text(verbatim: word.isEmpty ? "" : "“\(word)”").lineLimit(1).frame(maxWidth: .infinity) } middle: {
                     Color.clear.frame(maxWidth: .infinity)
-                    line.frame(width: 1, height: high)
-                    Color.clear.frame(maxWidth: .infinity)
-                }
+                } last: { Color.clear.frame(maxWidth: .infinity) }
             }
         }
         .font(.system(size: 17)).foregroundStyle(usesGlass ? Color.adaptive(0x4A4A4C, 0xA2A2A2) : .primary).frame(maxHeight: .infinity).padding(.top, top).offset(y: usesGlass ? 3.33 : 0)
     }
 }
+/// Between two suggestions. Without glass it darkens or lightens what is behind the keyboard.
+private struct SuggestionLine: View {
+    let usesGlass: Bool
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        if usesGlass { Color.adaptive(0x000000, 0xFFFFFF, 0.066, 0.076) } else if scheme == .dark { Color.white.opacity(0.1) } else { Rectangle().fill(Color(white: 0.686)).blendMode(.colorBurn) }
+    }
+}
 extension Suggestions {
+    /// Without glass a line lies at the end of its third, as measured on iOS 18.0.
+    @ViewBuilder private func row<A: View, B: View, C: View>(_ line: some View, first: () -> A, middle: () -> B, last: () -> C) -> some View {
+        if usesGlass { HStack(spacing: 0) { first(); line; middle(); line; last() } } else {
+            HStack(spacing: 0) { first().overlay(alignment: .trailing) { line }; middle().overlay(alignment: .trailing) { line }; last() }
+        }
+    }
     private func first(_ word: String) -> some View {
         Text(verbatim: word).frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
             .interactive { $0.onTap = { editing.insert(word + " ") } }
