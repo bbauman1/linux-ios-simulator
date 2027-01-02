@@ -162,6 +162,14 @@
    "title": "Run DuckDuckGo's iOS browser unedited",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9NCt5DokaFiqXyzAAnyAAur)_\n\nDuckDuckGo's iOS browser, which mixes Swift and Objective-C, builds from its unmodified project and works: searching, tabs, bookmarks, favorites, the fire button, passwords and settings. It was tried against a made-up internet on this machine. What it needed, for all apps:\n\n**simbuild**\n- A package library that is only compiled for Apple's C++ or as a dynamic library is built from its public source instead.\n- Private packages are left out with a message, and SSH addresses are read over HTTPS.\n\n**WebKit**\n- Words can be found in a page, with UIKit's find bar (`findInteraction`).\n- Downloads (`WKDownload`), browser extensions' manifests and permissions (their scripts don't run), `pageZoom`, and word of rendering progress.\n- A load asks the app after `load()` has returned, and snapshots leave the page on the screen alone.\n\n**SwiftUI and UIKit**\n- SwiftUI pages in a `UINavigationController` put their title and buttons into its bar, and their links push pages there.\n- A link in a list opens its page when its label is a button.\n- A sheet has ended before its views leave, so that the next one may open from `onDisappear`.\n- What reads its size is still drawn while a custom transition takes it away.\n- What Lottie needs: layers without a size wait with drawing, masks know their layer, and animations in groups keep their last picture.\n\n**Foundation and Core Data with Objective-C**\n- `ANY folders CONTAINS folder` and predicates with bits, ISO 8601 dates as Apple writes them, older text encodings, and call stacks with names.\n- Copied date formatters no longer release their time zone too often, which crashed.\n- GNUstep's Foundation is built with optimization.\n\nThe changes to GNUstep (`compiler/patches`, `compiler/build-from-source.sh`) reach users with the next release of the compiler package.\n\nTests for these are in `uikit/tests`, `uikit-bridge/Tests`, `swiftui/Tests`, `frameworks/Tests`, `xcode-build/Tests` and `compiler/tests`.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pqeRnmJr5ZHsVZWYP",
    "since": 1798865349.7583995
+  },
+  {
+   "pr": 1000312,
+   "branch": "apps/objc-gaps-2",
+   "sha": "4de5527d35c2568c8e1ee9f2aaf66a5a59f15a56",
+   "title": "More of Foundation, Core Foundation and UIKit for apps with Objective-C",
+   "body": "More of what Objective-C packages and apps that use them ask for:\n\n- Differences of collections as objects, which Core Data's delegate gets; run loop timers with a block; the written path and query of an address; CFNetwork and the memory left together with Foundation; string encodings as whole numbers; mutable character sets by name\n- Pencil taps and squeezes, a volume view whose slider can be placed, properties of transient entities for Siri, DNS constants as whole numbers\n- `return (1, x)` for an optional pair of numbers, where `x` is a CGFloat: Swift before 6.4 refuses it, so the rewriter writes it in one step less",
+   "since": 1798865360.8889015
   }
  ],
  "refused": {
@@ -188,8 +196,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798865361.4994023,
-  "beat": 1798865361.4994023
+  "since": 1798865363.283189,
+  "beat": 1798865363.2831893
  },
  "limit": 8,
  "runs": [
@@ -495,7 +503,7 @@
   1000296,
   1000298
  ],
- "last": 1000311,
+ "last": 1000312,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
