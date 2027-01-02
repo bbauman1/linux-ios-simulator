@@ -2,6 +2,7 @@
 module os_lock [system] {
   header "lock.h"
   header "proc.h"
+  textual header "base.h"
   link "os"
   export *
 }

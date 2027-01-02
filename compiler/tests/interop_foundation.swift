@@ -78,6 +78,12 @@ check(NSStringFromClass(Model.self).hasSuffix("Model"), "class name")
 // Errors
 enum Plainish: Error { case a, b(Int), c }
 enum Custom: Error, CustomNSError { case x, y }
+final class RoundsUp: NSDecimalNumberBehaviors {
+  func scale() -> Int16 { 0 }
+  func roundingMode() -> NSDecimalNumber.RoundingMode { .up }
+  func exceptionDuringOperation(_ operation: Selector, error: NSDecimalNumber.CalculationError, leftOperand: NSDecimalNumber, rightOperand: NSDecimalNumber?) -> NSDecimalNumber? { nil }
+}
+check(NSDecimalNumber(string: "2.01").rounding(accordingToBehavior: RoundsUp()) == 3, "an app's own rounding")
 @objc(SIMNumbered) enum Numbered: Int, Error { case none, late = 17 }
 extension Numbered: CustomNSError { var errorUserInfo: [String: Any] { ["why": "late"] } }
 struct Told: LocalizedError { var errorDescription: String? { "told you" } }
