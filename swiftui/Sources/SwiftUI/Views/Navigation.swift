@@ -782,7 +782,7 @@ struct NavigationBar: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.roomBesideTabs) private var roomBesideTabs
     @Environment(\.tabsAreAway) private var tabsAreAway
-    @Environment(\.deviceFold) private var fold
+    @Environment(\.deviceFold) private var folding
     @State private var newTitle: String?
     @Environment(\.columnKind) private var columnKind
     @Environment(\.isLoneColumn) private var isLoneColumn
@@ -833,9 +833,9 @@ struct NavigationBar: View {
         .tint(Color.primary)
     }
     /// In a sidebar on iOS 27.2 the title is small, at the start, and the button that closes the column is at the end.
-    private var hasToggleAtEnd: Bool { hasLeadingTitle || usesGlass && columnKind == .sidebar && fold != nil && isRoot || usesGlass && isLoneColumn && isWide && isRoot }
+    private var hasToggleAtEnd: Bool { hasLeadingTitle || usesGlass && columnKind == .sidebar && folding != nil && isRoot || usesGlass && isLoneColumn && isWide && isRoot }
     /// On a folding iPhone it is in the middle.
-    private var hasLeadingTitle: Bool { fold == nil && usesGlass && columnKind == .sidebar && isWide && isRoot }
+    private var hasLeadingTitle: Bool { folding == nil && usesGlass && columnKind == .sidebar && isWide && isRoot }
     private var titleView: some View { titleView(isTitle: false) }
     /// Whether the tabs of an iPad are in the middle of this bar. What would be there goes in a row below them, but the title of a
     /// first page doesn't show at all. Measured on iOS 18.0 and 27.2.
