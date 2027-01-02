@@ -84,3 +84,30 @@ extension NSData: @retroactive DataProtocol {
   @nonobjc public subscript(range: Range<Int>) -> Slice<NSData> { Slice(base: self, bounds: range) }
   @nonobjc public var regions: CollectionOfOne<Data> { CollectionOfOne(self as Data) }
 }
+
+/// What a NSOrderedCollectionDifference keeps for Swift.
+private final class DifferenceBox<T>: NSObject { let value: T; init(_ value: T) { self.value = value } }
+private typealias DifferenceChange = (offset: Int, element: Any, other: Int?, inserts: Bool)
+extension CollectionDifference: @retroactive _ObjectiveCBridgeable {
+  public func _bridgeToObjectiveC() -> NSOrderedCollectionDifference {
+    let changes: [DifferenceChange] = map { switch $0 { case .insert(let o, let e, let a): (o, e, a, true); case .remove(let o, let e, let a): (o, e, a, false) } }
+    return NSOrderedCollectionDifference(simChanges: DifferenceBox(changes), any: !changes.isEmpty)
+  }
+  public static func _conditionallyBridgeFromObjectiveC(_ source: NSOrderedCollectionDifference, result: inout Self?) -> Bool {
+    var all: [Change] = []
+    guard let box = source.simChanges as? DifferenceBox<[DifferenceChange]> else { return false }
+    for c in box.value {
+      guard let e = c.element as? ChangeElement else { return false }
+      all.append(c.inserts ? .insert(offset: c.offset, element: e, associatedWith: c.other) : .remove(offset: c.offset, element: e, associatedWith: c.other))
+    }
+    result = Self(all); return result != nil
+  }
+  public static func _forceBridgeFromObjectiveC(_ source: NSOrderedCollectionDifference, result: inout Self?) {
+    precondition(_conditionallyBridgeFromObjectiveC(source, result: &result), "a difference of other things")
+  }
+  public static func _unconditionallyBridgeFromObjectiveC(_ source: NSOrderedCollectionDifference?) -> Self {
+    var result: Self?
+    if let source { _forceBridgeFromObjectiveC(source, result: &result) }
+    return result ?? Self([])!
+  }
+}

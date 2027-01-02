@@ -515,12 +515,13 @@ public enum ToolSteps {
     ///
     /// Apple's Foundation brings all of Darwin. Ours brings Glibc, so files with a name that only Darwin has get the import.
     static func showDarwin(_ text: String) -> String? {
-        if !text.contains("import Darwin"), ["funopen(", "st_mtimespec", "st_atimespec", "st_ctimespec", "st_birthtimespec", "st_flags", "UTIME_OMIT", "renamex_np(", "renameatx_np(", "F_FULLFSYNC", "F_BARRIERFSYNC", "F_NOCACHE", "F_GETPATH", "COPYFILE_", "clonefile(", "UnsafeMutablePointer<DIR>", "mach_task_self_", "mach_task_basic_info", "mach_timebase_info", "clock_gettime_nsec_np(", "backtrace_symbols(", "task_vm_info_data_t", "getxattr(", "setxattr(", "removexattr(", "listxattr("].contains(where: text.contains) {
+        if !text.contains("import Darwin"), ["funopen(", "pthread_main_np(", "st_mtimespec", "st_atimespec", "st_ctimespec", "st_birthtimespec", "st_flags", "UTIME_OMIT", "renamex_np(", "renameatx_np(", "F_FULLFSYNC", "F_BARRIERFSYNC", "F_NOCACHE", "F_GETPATH", "COPYFILE_", "clonefile(", "UnsafeMutablePointer<DIR>", "mach_task_self_", "mach_task_basic_info", "mach_timebase_info", "clock_gettime_nsec_np(", "backtrace_symbols(", "task_vm_info_data_t", "getxattr(", "setxattr(", "removexattr(", "listxattr("].contains(where: text.contains) {
             return text.replacing(#/(?m)^[ \t]*import /#, with: "import Darwin; import ", maxReplacements: 1)
         }
         if let named = importNamedDarwin(text) { return named }
         if text.contains("_dyld_"), !text.contains(#/import (?:MachO|Darwin)\b/#) {
-            return text.replacing(#/(?m)^[ \t]*import /#, with: "import MachO; import ", maxReplacements: 1)
+            // The first import can be inside an #if, as in the Composable Architecture's warnings.
+            return text.replacing(#/(?m)^([ \t]*)import /#, maxReplacements: 1) { "\($0.1)import MachO; import " }
         }
         // Apple's AVFoundation brings the log.
         if text.contains("OSLog."), text.contains("import AVFoundation"), !text.contains(#/import (?:os|OSLog)\b/#) {
@@ -602,7 +603,8 @@ public enum ToolSteps {
         let bundles = nameBundle(combine, hasOwn: hasOwnBundle) ?? combine
         // Foundation for Linux has an empty type of this name: see ComponentsStyle.swift in frameworks/.
         let spans = bundles.replacing(#/\bDate\.ComponentsFormatStyle\b/#, with: "Date._ComponentsFormatStyle")
-        let versions = rewriteVersionChecks(spans, keepOpaque: true) ?? spans
+        let images = spans.contains("_dyld_") ? showDarwin(spans) ?? spans : spans
+        let versions = rewriteVersionChecks(images, keepOpaque: true) ?? images
         let properties = nameHiddenProperties(versions) ?? versions
         // Only for files with UIKit's names, so that all others stay as they are.
         let result = (text.contains(#/\bUI[A-Z]\w/#.wordBoundaryKind(.simple)) ? importUIKit(properties) : nil) ?? properties

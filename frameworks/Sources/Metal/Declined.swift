@@ -4,7 +4,9 @@ import Foundation
 
 // What the graphics processors of newer devices do and this one declines: maps for drawing some parts coarser, shaders for tiles, and sparse textures. Apps can ask, and get the answer Metal has for "no".
 
+#if !SIM_OBJC_RUNTIME // there Dispatch has it
 public typealias __DispatchData = DispatchData
+#endif
 
 public final class MTLRasterizationRateSampleArray: NSObject {
   var all: [Float]

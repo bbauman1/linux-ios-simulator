@@ -612,7 +612,7 @@ UIView *SIMViewOfTab(id tab) {
   }
   return nil;
 }
-@implementation UITab { @package UITabViewControllerProvider _provider; }
+@implementation UITab { @package UITabViewControllerProvider _provider; NSString *_ident; }
 - (UITabGroup *)managingTabGroup { UITabGroup *g = _parent; while (g && !g.managingNavigationController) g = g.parent; return g; }
 - (BOOL)hasVisiblePlacement {
   if (_hidden || !_tabBarController) return NO;
@@ -635,6 +635,7 @@ UIView *SIMViewOfTab(id tab) {
   if (_selectedImage) i.selectedImage = _selectedImage;
   i.badgeValue = _badgeValue;
   i.enabled = _enabled;
+  i.accessibilityIdentifier = self.accessibilityIdentifier;
   _viewController.tabBarItem = i;
   return _viewController;
 }
@@ -644,6 +645,8 @@ UIView *SIMViewOfTab(id tab) {
 - (void)setImage:(UIImage *)i { _image = i; _viewController.tabBarItem.image = i; }
 - (void)setBadgeValue:(NSString *)b { _badgeValue = [b copy]; _viewController.tabBarItem.badgeValue = b; }
 - (void)setEnabled:(BOOL)e { _enabled = e; _viewController.tabBarItem.enabled = e; }
+- (NSString *)accessibilityIdentifier { return _ident; }
+- (void)setAccessibilityIdentifier:(NSString *)i { _ident = [i copy]; _viewController.tabBarItem.accessibilityIdentifier = i; }
 - (void)setHidden:(BOOL)h { if (h == _hidden) return; _hidden = h; [_tabBarController simTabsChanged]; }
 - (void)simSetParent:(UITabGroup *)g { _parent = g; }
 - (void)simSetOwner:(UITabBarController *)o { _tabBarController = o; }
@@ -695,6 +698,7 @@ UIView *SIMViewOfTab(id tab) {
   if (!_provider || n) {
     UITabBarItem *i = [[UITabBarItem alloc] initWithTitle:self.title image:self.image tag:0];
     i.badgeValue = self.badgeValue;
+    i.accessibilityIdentifier = self.accessibilityIdentifier;
     c.tabBarItem = i;
   }
   return c;

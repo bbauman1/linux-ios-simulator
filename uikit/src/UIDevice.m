@@ -70,11 +70,16 @@ NSNotificationName const UIScreenCapturedDidChangeNotification = @"UIScreenCaptu
   return all;
 }
 NSNotificationName const UIScreenBrightnessDidChangeNotification = @"UIScreenBrightnessDidChangeNotification";
+NSNotificationName const UIScreenDidConnectNotification = @"UIScreenDidConnectNotification", UIScreenDidDisconnectNotification = @"UIScreenDidDisconnectNotification",
+  UIScreenModeDidChangeNotification = @"UIScreenModeDidChangeNotification";
 static CGFloat gBrightness = 0.5;
 - (UITraitCollection *)traitCollection { return [UITraitCollection simStyle:SIMSystemStyle() elevated:NO]; }
 - (CGRect)nativeBounds { CGSize s = self.bounds.size; return CGRectMake(0, 0, s.width * self.scale, s.height * self.scale); }
 - (CGFloat)nativeScale { return self.scale; }
 - (NSInteger)maximumFramesPerSecond { return 60; }
++ (NSArray<UIScreen *> *)screens { return @[ self.mainScreen ]; }
+- (UIScreen *)mirroredScreen { return nil; }
+- (CADisplayLink *)displayLinkWithTarget:(id)target selector:(SEL)sel { return [CADisplayLink displayLinkWithTarget:target selector:sel]; }
 - (CGFloat)currentEDRHeadroom { return 1; }
 - (CGFloat)potentialEDRHeadroom { return 1; }
 - (BOOL)isCaptured { return NO; }
