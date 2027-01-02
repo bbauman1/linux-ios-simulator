@@ -12,6 +12,17 @@ import Foundation
         #expect(first[0] == second[0] && second[1] >= first[1] + first[3] - 0.5 && second[3] < first[3], "\(first) \(second)")
         #expect(h.labels.contains("Alone"))
     }
+    /// A large picture as an icon fits into the icon's column, and the row stays as high as the others.
+    @Test(arguments: [18, 27]) func picturesAsIcons(ios: Int) throws {
+        let large = Image(size: CGSize(width: 512, height: 512)) { $0.fill(Path(CGRect(x: 0, y: 0, width: 512, height: 512)), with: .color(.red)) }
+        let h = phone(List {
+            Label { Text("Jar") } icon: { large.resizable().scaledToFit() }
+            Label("Star", systemImage: "star")
+            Text("Last")
+        }, ios: ios)
+        let rows = try ["Jar", "Star", "Last"].map { try #require(h.element(label: $0)).frame[1] }
+        #expect(abs(rows[1] - rows[0] - (rows[2] - rows[1])) < 2, "\(rows)")
+    }
 }
 
 @MainActor struct SmallAreaTests {

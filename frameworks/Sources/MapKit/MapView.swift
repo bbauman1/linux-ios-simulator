@@ -138,8 +138,8 @@ extension MKMapViewDelegate {
   open var showsBuildings = true { didSet { refresh() } }
   open var showsPointsOfInterest = true { didSet { refresh() } }
   open var pointOfInterestFilter: MKPointOfInterestFilter? { didSet { refresh() } }
-  open var userTrackingMode: MKUserTrackingMode { get { trackingMode } set { setUserTrackingMode(newValue, animated: false) } }
-  private var trackingMode = MKUserTrackingMode.none
+  open var userTrackingMode: MKUserTrackingMode { get { trackedMode } set { setUserTrackingMode(newValue, animated: false) } }
+  private var trackedMode = MKUserTrackingMode.none
   public let userLocation = MKUserLocation()
   open var isUserLocationVisible: Bool { userLocation.location.map { bounds.contains(projection.point($0.coordinate)) } ?? false }
   open var showsUserLocation = false { didSet { if showsUserLocation != oldValue { locate() } } }
@@ -539,7 +539,7 @@ extension MKMapViewDelegate {
   open func setUserTrackingMode(_ mode: MKUserTrackingMode, animated: Bool) {
     guard mode != userTrackingMode else { return }
     let turned = userTrackingMode == .followWithHeading
-    trackingMode = mode
+    trackedMode = mode
     if mode != .none { showsUserLocation = true; follow(animated: animated) }
     if mode == .followWithHeading { locations?.manager.startUpdatingHeading() } else if turned {
       locations?.manager.stopUpdatingHeading(); userLocation.heading = nil

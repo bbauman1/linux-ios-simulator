@@ -43,6 +43,30 @@ enum FieldAccess {
     }
     private static let cache = Cache()
 
+    /// Where a type has bindings, also inside the structs that it holds.
+    private static func liveFields(of type: Any.Type) -> [StoredField] {
+        fields(of: type).flatMap { field in
+            field.type is any HoldsLiveValue.Type ? [field] : field.type is any DynamicProperty.Type || !isStruct(field.type) ? []
+                : liveFields(of: field.type).map { StoredField(type: $0.type, offset: field.offset + $0.offset) }
+        }
+    }
+    /// The view with the values that its bindings have now, if it has any.
+    static func withPresentValues<V>(_ view: V) -> V? {
+        let found = liveFields(of: V.self)
+        if found.isEmpty { return nil }
+        var copy = view
+        withUnsafeMutablePointer(to: &copy) { start in
+            for field in found {
+                func replace<B: HoldsLiveValue>(_: B.Type) {
+                    let place = (UnsafeMutableRawPointer(start) + field.offset).assumingMemoryBound(to: B.self)
+                    place.pointee = place.pointee.withPresentValue()
+                }
+                _openExistential(field.type as! any HoldsLiveValue.Type, do: replace)
+            }
+        }
+        return copy
+    }
+
     struct Comparing {
         var asItself: (any ViewValueComparable.Type)?, asEquatable: (any Equatable.Type)?
         /// Where only a cast of the value can tell.
@@ -51,6 +75,8 @@ enum FieldAccess {
         var hasOwnType: Bool
         /// A type of the system without parameters, whose `==` leaves nothing out.
         var isSystemValue = false
+        /// Its own `==` would see what its bindings have now, in the old value as in the new one. Its node knows what they had.
+        var readsLiveValues = false
         /// Whether a part of it can be an object of the app, which can say something else while it stays the same object.
         var holdsObjects = true
         /// Whether it can hold a closure that builds something.
@@ -108,6 +134,7 @@ enum FieldAccess {
             let name = _typeName(type)
             found.isSystemValue = systemNames.contains(where: name.hasPrefix) && !name.contains("<")
         }
+        if asEquatable != nil, type is any View.Type { found.readsLiveValues = !liveFields(of: type).isEmpty }
         var seen: Set<ObjectIdentifier> = []
         found.holdsObjects = holdsObjects(type, &seen)
         found.holdsBuilders = holdsBuilders(type)
@@ -232,6 +259,7 @@ private func memoryMatches(_ type: Any.Type, _ a: UnsafeRawPointer, _ b: UnsafeR
         if knows.castsToItself, let comparable = left.pointee as? any ViewValueComparable {
             return comparable.isSameViewValue(as: right.pointee)
         }
+        if knows.readsLiveValues { return false }
         if let type = knows.asEquatable {
             func compare<E: Equatable>(_: E.Type) -> Bool { a.assumingMemoryBound(to: E.self).pointee == b.assumingMemoryBound(to: E.self).pointee }
             return compare(type)
@@ -243,6 +271,9 @@ private func memoryMatches(_ type: Any.Type, _ a: UnsafeRawPointer, _ b: UnsafeR
     }
     return _openExistential(type, do: compare)
 }
+
+/// What the view's own `==` says.
+func equatableMatch<V>(_ a: V, _ b: V) -> Bool { (a as! any Equatable).matches(b) }
 
 /// A view that is always compared with its `==`.
 protocol ComparedView {}

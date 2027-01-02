@@ -273,6 +273,10 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     same(wait { done in picture.loadFileRepresentation(forTypeIdentifier: "public.png") { url, _ in done("\(url!.lastPathComponent) \((try? Data(contentsOf: url!))?.count ?? 0)") } }, "cat.png 2", "file")
     let link = NSItemProvider(item: URL(string: "https://a.co"), typeIdentifier: UTType.url.identifier)
     same((try await link.loadItem(forTypeIdentifier: "public.url") as? NSURL)?.absoluteString, "https://a.co", "link")
+    same(wait { done in link.loadItem(forTypeIdentifier: "public.url") { (item: NSSecureCoding?, _) in done(item as? URL) } } ?? nil, URL(string: "https://a.co"), "a link for a handler")
+    same(wait { done in NSItemProvider(item: "hello" as NSString, typeIdentifier: "public.plain-text").loadItem(forTypeIdentifier: "public.plain-text") { item, _ in done(item as? String) } } ?? nil, "hello", "a text for a handler")
+    same(wait { done in picture.loadItem(forTypeIdentifier: "public.png") { item, _ in done(item as? Data) } } ?? nil, Data([1, 2]), "data for a handler")
+    same(try? URL(fileURLWithPath: "/tmp").resourceValues(forKeys: [.isDirectoryKey, .fileProtectionKey]).fileProtection, URLFileProtection.none, "protection of a file")
     func passedOn(_ provider: NSItemProvider) async -> (any NSSecureCoding)? { await withCheckedContinuation { next in provider.loadItem(forTypeIdentifier: "public.url") { item, _ in nonisolated(unsafe) let item = item; next.resume(returning: item) } } }
     same((await passedOn(link) as? URL)?.absoluteString, "https://a.co", "link with Apple's type")
     var addresses: [String] = []
@@ -449,6 +453,13 @@ do {
   same(try URL("http://q.r", strategy: .url.port(.defaultValue(80))).port, 80, "a part with a value for when it is missing")
   let file = FileManager.default.temporaryDirectory.appendingPathComponent("named-\(UUID().uuidString)"); try Data("x".utf8).write(to: file)
   same(NSURL.resourceValues(forKeys: [.nameKey], fromBookmarkData: try file.bookmarkData())?[.nameKey] as? String, file.lastPathComponent, "a bookmark's name"); try FileManager.default.removeItem(at: file)
+}
+do {
+  var text = try AttributedString(markdown: "Read **this** [page](https://a.b/c)"); let data = try JSONEncoder().encode(text)
+  same(try JSONDecoder().decode(AttributedString.self, from: data), text, "a text with attributes comes back")
+  text = AttributedString("plain"); same(String(decoding: try JSONEncoder().encode([text]), as: UTF8.self), "[\"plain\"]", "a plain text is a string")
+  let table = #"{"runs":["a",1,"b",0],"attributeTable":[{},{"NSLanguage":"de"}]}"#
+  text = try JSONDecoder().decode(AttributedString.self, from: Data(table.utf8)); check(String(text.characters) == "ab" && text.runs.first?.languageIdentifier == "de", "attributes in a table")
 }
 let reader = NumberFormatter(); reader.numberStyle = .decimal; reader.locale = Locale(identifier: "en_US")
 for (text, value, length) in [("1,234.5", 1234.5, 7), ("12abc", 12, 2), ("1.2.3", 1.2, 3)] {

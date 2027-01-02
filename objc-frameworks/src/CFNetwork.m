@@ -310,8 +310,9 @@ SSL(SSLSetIOFuncs, SSLReadFunc r, SSLWriteFunc w) SSL(SSLSetConnection, SSLConne
 SSL(SSLSetCertificate, CFArrayRef a) SSL(SSLSetProtocolVersionMin, SSLProtocol v) SSL(SSLSetProtocolVersionMax, SSLProtocol v)
 SSL(SSLSetEnabledCiphers, const SSLCipherSuite *s, size_t n) SSL(SSLHandshake) SSL(SSLClose)
 SSL(SSLRead, void *d, size_t n, size_t *done) SSL(SSLWrite, const void *d, size_t n, size_t *done) SSL(SSLGetBufferedReadSize, size_t *n)
+SSL(SSLSetSessionOption, SSLSessionOption o, Boolean v) SSL(SSLSetClientSideAuthenticate, SSLAuthenticate a) SSL(SSLSetPeerID, const void *d, size_t n)
+SSL(SSLSetALPNProtocols, CFArrayRef a)
 
-SSL(SSLSetSessionOption, SSLSessionOption o, Boolean v)
 OSStatus SSLGetSessionState(SSLContextRef c, SSLSessionState *s) { *s = kSSLAborted; return errSecSuccess; }
 OSStatus SSLCopyPeerTrust(SSLContextRef c, SecTrustRef *t) { *t = NULL; return errSecUnimplemented; }
 OSStatus SecTrustSetAnchorCertificates(SecTrustRef t, CFArrayRef c) { return errSecUnimplemented; }
