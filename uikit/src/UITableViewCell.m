@@ -231,7 +231,7 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
 }
 - (UIListContentConfiguration *)defaultContentConfiguration {
   UIListContentConfiguration *c = [self simUsualConfiguration];
-  if (SIMIsPad()) { NSDirectionalEdgeInsets m = c.directionalLayoutMargins; m.leading = m.trailing = _simTextMargin; c.directionalLayoutMargins = m; }
+  if (SIMIsPad() || !Now()) { NSDirectionalEdgeInsets m = c.directionalLayoutMargins; m.leading = m.trailing = _simTextMargin; c.directionalLayoutMargins = m; }
   return c;
 }
 - (UIListContentConfiguration *)simUsualConfiguration {
@@ -371,7 +371,7 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
   CGFloat level = _indentationLevel * _indentationWidth, ind = [self simIndent] + (_content ? level : 0), grip = [self simGripWidth];
   _contentView.frame = CGRectMake(dx + ind, 0, cw, Now() || _separator.hidden ? h : h - SeparatorRoom());
   CGSize a = _accessory.bounds.size;
-  _accessory.frame = CGRectMake(PX(w - _simEndRoom - (grip > 0 ? grip + 8 : SIMIsPad() ? _simTextMargin : 20) - a.width + dx), PX((h - a.height) / 2), a.width, a.height);
+  _accessory.frame = CGRectMake(PX(w - _simEndRoom - (grip > 0 ? grip + 8 : SIMIsPad() || !Now() ? _simTextMargin : 20) - a.width + dx), PX((h - a.height) / 2), a.width, a.height);
   CGFloat left = _simTextMargin, m = left;
   if ([_content isKindOfClass:[UIListContentView class]]) left = ((UIListContentView *)_content).simTextLeading;
   if (!_content && (_text || _detail || _image)) {
@@ -408,7 +408,7 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
     if (_detail) [parts addObject:_detail];
     [_contentView simMirrorParts:parts];
   }
-  if (left == m) left = SIMIsPad() ? _simTextMargin : 20;
+  if (left == m) left = SIMIsPad() || !Now() ? _simTextMargin : 20;
   left += ind;
   if (_control || _grip) [self simPlaceEditing:dx + (_editing ? 0 : -kEditIndent)];
   NSValue *every = _hasInset ? nil : self.simTable.simSeparatorInset;  // the table's, for cells without their own
@@ -557,6 +557,16 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
     [self addSubview:_contentView];
   }
   return self;
+}
+- (void)setSimTextMargin:(CGFloat)m {
+  CGFloat was = _simTextMargin;
+  _simTextMargin = m;
+  UIListContentConfiguration *c = (id)_content.configuration;
+  if (m == was || was <= 0 || ![c isKindOfClass:[UIListContentConfiguration class]]) return;
+  NSDirectionalEdgeInsets e = c.directionalLayoutMargins;
+  e.leading = e.trailing = m;
+  c.directionalLayoutMargins = e;
+  self.contentConfiguration = c;
 }
 - (void)prepareForReuse { _stale = YES; }
 - (void)setSimReuse:(NSString *)i { _reuseIdentifier = [i copy]; }

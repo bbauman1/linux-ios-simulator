@@ -32,6 +32,7 @@ open class UIHostingController<Content: View>: UIViewController {
         }
         page.attach(to: self, content.navigation)
         content.onBar = { [weak self] in self?.show($0) }
+        content.onContentUnder = { [weak self] top, bottom in if let self { _simShowContentUnder(self, top: top, bottom: bottom) } }
         view = content
     }
     private var barItems = HostedBarItems()

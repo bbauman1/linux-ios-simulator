@@ -233,6 +233,8 @@ def header(n, files):
         t = re.sub(r'/\* SIMD(\d+)<(\w+)> \*/', lambda m: f'simd_{words[m[2]]}{m[1]}' if m[2] in words else m[0], t)
         # For code that isn't compiled with modules
         before = ''.join(f'#if __has_include(<{m}/{m}.h>)\n#import <{m}/{m}.h>\n#endif\n' for m in dict.fromkeys(re.findall(r'^@import (\w+);', t, re.M) + SHARED.get(n, [])) if m not in ('Foundation', 'ObjectiveC')) if n in SHARED else ''
+        if 'strong) dispatch_' in t:  # old pods build with OS_OBJECT_USE_OBJC=0, where queues are plain C pointers
+            t = '#include <os/object.h>\n#if OS_OBJECT_USE_OBJC\n#define SIM_QUEUE_STRONG strong\n#else\n#define SIM_QUEUE_STRONG assign\n#endif\n' + t.replace('strong) dispatch_', 'SIM_QUEUE_STRONG) dispatch_')
         open(f'{d}/{n}-Swift.h', 'w').write(t)
         with open(f'{d}/{n}.h', 'w') as f:
             f.write(f'// {n} for Objective-C. The classes are Swift ones.\n#import <Foundation/Foundation.h>\n' + (f'#import <{n}/{n}Types.h>\n' if has else '') + before + f'#import <{n}/{n}-Swift.h>\n')

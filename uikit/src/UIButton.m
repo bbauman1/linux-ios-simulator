@@ -82,7 +82,7 @@ typedef NS_ENUM(int, Look) { Plain, Tinted, Gray, Filled, GlassLook, GlassPromin
 @end
 
 static const CGFloat kMarkRoom = 49.0 / 3;
-@implementation UIButton { NSMutableDictionary<NSNumber *, UIColor *> *_shadows; BOOL _menuOff; UIContextMenuInteraction *_stand; UIImageView *_mark; BOOL _marked; _UIContextMenuContainerView *_shownMenu; UILongPressGestureRecognizer *_hold;
+@implementation UIButton { CGFloat _layoutWidth; NSMutableDictionary<NSNumber *, UIColor *> *_shadows; BOOL _menuOff; UIContextMenuInteraction *_stand; UIImageView *_mark; BOOL _marked; _UIContextMenuContainerView *_shownMenu; UILongPressGestureRecognizer *_hold;
   NSMutableDictionary<NSNumber *, NSString *> *_titles;
   NSMutableDictionary<NSNumber *, NSAttributedString *> *_rich;
   NSMutableDictionary<NSNumber *, UIColor *> *_colors;
@@ -359,6 +359,12 @@ UIColor *SIMOffOnGlass(UIColor *tint, UITraitCollection *t) {
   if (t.userInterfaceStyle == UIUserInterfaceStyleDark) return [UIColor colorWithWhite:MIN(0.03 + 0.98 * pow(MAX(0.17 * r + 0.72 * g + 0.11 * b, 0), 1.35), 1) alpha:0.348];
   return [UIColor colorWithWhite:MIN(MAX(1.3 * (0.16 * r + 0.69 * g + 0.15 * b), 0), 0.76) alpha:0.45];
 }
+// Lines of a configured title are 2 points closer than the text style asks for: 20 in body size. Measured on iOS 18.0 and 27.2.
+static UIFont *SIMTight(UIFont *f) {
+  UIFont *t = [UIFont systemFontOfSize:f.pointSize];
+  t.simLineGap = f.simLineGap > 0 ? f.simLineGap - 2 : 0;
+  return t;
+}
 - (void)simUpdateConfigured {
   UIButtonConfiguration *c = _configuration;
   if (!_plate) { _plate = [UIView new]; _plate.userInteractionEnabled = NO; _plate.layer.cornerCurve = kCACornerCurveContinuous; [self insertSubview:_plate atIndex:0]; }
@@ -379,7 +385,8 @@ UIColor *SIMOffOnGlass(UIColor *tint, UITraitCollection *t) {
   _plate.layer.borderWidth = b.strokeWidth;
   _plate.layer.borderColor = [b.strokeColor ?: self.tintColor resolvedColorWithTraitCollection:self.traitCollection].CGColor;
   BOOL small = c.buttonSize == UIButtonConfigurationSizeSmall || c.buttonSize == UIButtonConfigurationSizeMini;
-  UIFont *f = [UIFont preferredFontForTextStyle:small ? UIFontTextStyleSubheadline : UIFontTextStyleBody], *g = [UIFont preferredFontForTextStyle:small ? UIFontTextStyleCaption2 : UIFontTextStyleCaption1];
+  UIFont *f = [UIFont preferredFontForTextStyle:small ? UIFontTextStyleSubheadline : UIFontTextStyleBody], *g = [UIFont preferredFontForTextStyle:small ? UIFontTextStyleCaption2 : UIFontTextStyleFootnote];
+  f = SIMTight(f);
   UIColor *color = [self simForeground];
   if (_shownMenu) color = c.simLook == Filled ? [color colorWithAlphaComponent:0.44] : [self simFaded:color];
   _label.numberOfLines = c.titleLineBreakMode > NSLineBreakByCharWrapping ? 1 : 0;
@@ -393,7 +400,8 @@ UIColor *SIMOffOnGlass(UIColor *tint, UITraitCollection *t) {
     _sub.lineBreakMode = c.subtitleLineBreakMode;
     [self simPut:_sub];
   } else { [_sub removeFromSuperview]; _sub = nil; }
-  NSTextAlignment side = c.titleAlignment == UIButtonConfigurationTitleAlignmentCenter || (c.titleAlignment == UIButtonConfigurationTitleAlignmentAutomatic && (!self.simImage || c.imagePlacement & (NSDirectionalRectEdgeTop | NSDirectionalRectEdgeBottom))) ? NSTextAlignmentCenter
+  // By itself, a title without an image starts on the leading side (measured), which shows once it wraps or has a subtitle.
+  NSTextAlignment side = c.titleAlignment == UIButtonConfigurationTitleAlignmentCenter || (c.titleAlignment == UIButtonConfigurationTitleAlignmentAutomatic && (self.simImage && c.imagePlacement & (NSDirectionalRectEdgeTop | NSDirectionalRectEdgeBottom))) ? NSTextAlignmentCenter
       : c.titleAlignment == UIButtonConfigurationTitleAlignmentTrailing || (c.titleAlignment == UIButtonConfigurationTitleAlignmentAutomatic && c.imagePlacement & NSDirectionalRectEdgeTrailing) ? NSTextAlignmentRight : NSTextAlignmentLeft;
   _label.textAlignment = _sub.textAlignment = side;
   if (c.showsActivityIndicator) {
@@ -541,6 +549,20 @@ UIColor *SIMOffOnGlass(UIColor *tint, UITraitCollection *t) {
 }
 - (CGSize)intrinsicContentSize { return self.simIsClose ? CGSizeMake(30, 30) : [self simSizeFor:CGFLOAT_MAX]; }
 - (CGSize)sizeThatFits:(CGSize)s { return self.simIsClose ? CGSizeMake(30, 30) : [self simSizeFor:s.width > 0 ? s.width : CGFLOAT_MAX]; }
+// Auto Layout: a title of a configuration wraps, and the button grows with it, as a label does.
+- (BOOL)simTitleWraps { return _configuration && !self.simIsClose && [self methodForSelector:@selector(intrinsicContentSize)] == [UIButton instanceMethodForSelector:@selector(intrinsicContentSize)]; }
+- (CGSize)simLayoutIntrinsicSize {
+  CGSize free = self.intrinsicContentSize;
+  if (_layoutWidth <= 0 || _layoutWidth >= free.width || !self.simTitleWraps) return free;
+  return CGSizeMake(free.width, MAX(free.height, [self simSizeFor:_layoutWidth].height));
+}
+- (CGFloat)simGivenWidth { return _layoutWidth; }
+- (BOOL)simSetLayoutWidth:(CGFloat)w {
+  if (!self.simTitleWraps || fabs(w - _layoutWidth) < 0.01) return NO;
+  CGFloat before = self.simLayoutIntrinsicSize.height;
+  _layoutWidth = w;
+  return self.simLayoutIntrinsicSize.height != before;
+}
 - (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUIButton]; }]; }
 - (void)simPlaceUIButton {
   [super layoutSubviews];

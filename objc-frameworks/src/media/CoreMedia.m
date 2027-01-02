@@ -22,6 +22,7 @@ static char kAttachments;  // a dictionary of values, and one of modes under NSN
   CMItemCount count;
   size_t *sizes; CMItemCount sizeCount;
   NSArray<NSMutableDictionary *> *attachments;
+  BOOL invalid;
 }
 @end
 @implementation SIMSampleBuffer
@@ -231,7 +232,8 @@ OSStatus CMSampleBufferCreateCopy(CFAllocatorRef a, CMSampleBufferRef b, CMSampl
 CMTime CMSampleBufferGetDecodeTimeStamp(CMSampleBufferRef b) { return b ? sample(b)->timing.decodeTimeStamp : kCMTimeInvalid; }
 size_t CMSampleBufferGetSampleSize(CMSampleBufferRef b, CMItemCount i) { return !b || !sample(b)->sizeCount || i < 0 || i >= sample(b)->count ? 0 : sample(b)->sizes[MIN(i, sample(b)->sizeCount - 1)]; }
 size_t CMSampleBufferGetTotalSampleSize(CMSampleBufferRef b) { return b ? CMBlockBufferGetDataLength(CMSampleBufferGetDataBuffer(b)) : 0; }
-Boolean CMSampleBufferIsValid(CMSampleBufferRef b) { return b != NULL; }
+Boolean CMSampleBufferIsValid(CMSampleBufferRef b) { return b && !sample(b)->invalid; }
+OSStatus CMSampleBufferInvalidate(CMSampleBufferRef b) { if (b) sample(b)->invalid = YES; return noErr; }
 
 // MARK: Clocks
 @interface SIMClock : NSObject

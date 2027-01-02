@@ -40,6 +40,22 @@ extension NSNumber {
   @_silgen_name("$s10Foundation8NSNumberC11stringValueSSvg") private func foundationsStringValue() -> String
   @_silgen_name("tapsim_number_description") public func _wholeDescription() -> String { Self.whole(foundationsDescription()) }
   @_silgen_name("tapsim_number_string") public func _wholeStringValue() -> String { Self.whole(foundationsStringValue()) }
+  /// Foundation's numbers have no getValue, so asking for a number's bytes stopped the program.
+  @_silgen_name("tapsim_number_bytes") public func _copyBytes(_ place: UnsafeMutableRawPointer) {
+    func copy<T>(_ value: T) { withUnsafeBytes(of: value) { place.copyMemory(from: $0.baseAddress!, byteCount: $0.count) } }
+    switch UInt8(bitPattern: objCType.pointee) {
+    case UInt8(ascii: "c"), UInt8(ascii: "B"): copy(int8Value)
+    case UInt8(ascii: "C"): copy(uint8Value)
+    case UInt8(ascii: "s"): copy(int16Value)
+    case UInt8(ascii: "S"): copy(uint16Value)
+    case UInt8(ascii: "i"): copy(int32Value)
+    case UInt8(ascii: "I"): copy(uint32Value)
+    case UInt8(ascii: "Q"), UInt8(ascii: "L"): copy(uint64Value)
+    case UInt8(ascii: "f"): copy(floatValue)
+    case UInt8(ascii: "d"): copy(doubleValue)
+    default: copy(int64Value)
+    }
+  }
   private static func whole(_ text: String) -> String { text.hasSuffix(".0") ? String(text.dropLast(2)) : text }
 }
 
@@ -105,6 +121,8 @@ extension Timer {
     (OutputStream.self, "$s10Foundation12OutputStreamC11streamErrors0E0_pSgvg", "tapsim_output_stream_error"),
     (NSNumber.self, "$s10Foundation8NSNumberC11descriptionSSvg", "tapsim_number_description"),
     (NSNumber.self, "$s10Foundation8NSNumberC11stringValueSSvg", "tapsim_number_string"),
+    (NSNumber.self, "$s10Foundation7NSValueC8getValueyySvF", "tapsim_number_bytes"),
+    (type(of: NSNumber(value: true)), "$s10Foundation7NSValueC8getValueyySvF", "tapsim_number_bytes"),  // true and false have a class of their own
     (Progress.self, "$s10Foundation8ProgressC14totalUnitCounts5Int64Vvs", "tapsim_progress_total"),
     (Progress.self, "$s10Foundation8ProgressC20localizedDescriptionSSSgvg", "tapsim_progress_text"),
     (Progress.self, "$s10Foundation8ProgressC30localizedAdditionalDescriptionSSSgvg", "tapsim_progress_more_text"),

@@ -19,7 +19,7 @@ enum { SIMTypeColor = 100, SIMTypeColorSpace, SIMTypePath, SIMTypeImage, SIMType
 
 @interface SIMCGColor : NSObject { @public CGFloat c[4]; /* in sRGB */ id _space; CGFloat _own[5]; /* what a color of another space was made from */ }
 @end
-@interface SIMCGPath : NSObject { @public SrPath *_p; }
+@interface SIMCGPath : NSObject { @public SrPath *_p; BOOL _fixed; /* can't change, so a copy is the path itself */ }
 - (instancetype)initTaking:(SrPath *)p;
 @end
 @interface SIMCGImage : NSObject { @public SrImage *_i; BOOL _opaque; /* made without an alpha channel */ BOOL _mask; /* from CGImageMaskCreate; white is where it paints */ BOOL _drawn; /* by UIGraphics, whose pictures have blue first at Apple */

@@ -53,6 +53,7 @@ void so_pool_pop(void *pool);
 // that object, so the two live and die together.
 void *so_peer_class(const char *name, void *superclass);
 void so_peer_ready(void *cls);
+void so_class_also(void *cls, const char *name);  // a second name
 /// For views whose height depends on their width: `set` takes the width that Auto Layout found and says if the height changes, `size` writes width and height.
 void so_fits_width(void *cls, bool (*set)(void *view, double width), void (*size)(void *view, double *out));
 /// The types of a method of one of UIKit's protocols, or NULL.
@@ -69,6 +70,7 @@ void so_set_swift(void *object, so_ref swift);
 /// For an object of an app's class that was in use before it got its Swift half.
 void so_move_counts(void *object, void *swift);
 void so_safe_area_changed(void *view);
+void so_content_under(void *page, bool top, bool bottom);
 /// How far SwiftUI's bars reach over a view that may hold a scroll view, and the height of the one at the top by itself
 void so_veil_bars(void *view, double top, double bottom, double own);
 void so_touches_above(void *view, void *_Nullable above);

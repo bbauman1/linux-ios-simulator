@@ -1,3 +1,4 @@
+#include <unistd.h>
 #include <fcntl.h>
 #include <sys/stat.h>
 #import <Foundation/Foundation.h>
@@ -593,3 +594,36 @@ __attribute__((constructor)) static void SIMSaveChangedDefaults(void) {
   }];
   atexit(sim_save_defaults);
 }
+// Run loops ask a port for files to watch. This one has a pipe that nobody writes to.
+@implementation NSMachPort { int _ends[2]; BOOL _gone; }
++ (NSPort *)port { return [self new]; }
+- (instancetype)init { if ((self = [super init]) && pipe(_ends)) { _ends[0] = _ends[1] = -1; } return self; }
+- (void)getFds:(NSInteger *)fds count:(NSInteger *)count { if (_gone || _ends[0] < 0 || *count < 1) { *count = 0; return; } fds[0] = _ends[0]; *count = 1; }
+- (void)receivedEvent:(void *)data type:(RunLoopEventType)type extra:(void *)extra forMode:(NSString *)mode {}
+- (BOOL)isValid { return !_gone; }
+- (void)invalidate { if (_gone) return; _gone = YES; [NSNotificationCenter.defaultCenter postNotificationName:NSPortDidBecomeInvalidNotification object:self]; }
+- (void)dealloc { if (_ends[0] >= 0) { close(_ends[0]); close(_ends[1]); } }
+@end
+
+// A run loop keeps its ports alive, as on Apple's systems. GNUstep's only points at them.
+@implementation NSRunLoop (SIMPorts)
+static const char PortsKey;
+- (void)addPort:(NSPort *)port forMode:(NSString *)mode {
+  if (!port || !mode) return;
+  @synchronized(self) {
+    NSMutableArray *kept = objc_getAssociatedObject(self, &PortsKey);
+    if (!kept) objc_setAssociatedObject(self, &PortsKey, kept = [NSMutableArray new], OBJC_ASSOCIATION_RETAIN);
+    [kept addObject:@[port, mode]];
+  }
+  [self addEvent:(__bridge void *)port type:ET_RPORT watcher:(id<RunLoopEvents>)port forMode:mode];
+}
+- (void)removePort:(NSPort *)port forMode:(NSString *)mode {
+  if (!port || !mode) return;
+  [self removeEvent:(__bridge void *)port type:ET_RPORT forMode:mode all:NO];
+  @synchronized(self) {
+    NSMutableArray *kept = objc_getAssociatedObject(self, &PortsKey);
+    NSUInteger i = [kept indexOfObjectPassingTest:^BOOL(NSArray *k, NSUInteger i, BOOL *stop) { return k[0] == port && [k[1] isEqual:mode]; }];
+    if (kept && i != NSNotFound) [kept removeObjectAtIndex:i];
+  }
+}
+@end

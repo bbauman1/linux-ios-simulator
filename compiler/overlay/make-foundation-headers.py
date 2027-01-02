@@ -558,6 +558,9 @@ def main(src, dst):
         t = re.sub(r'(?m)^(@property [^\n;]*[ *](?:bytes|mutableBytes|UTF8String|fileSystemRepresentation|objCType|methodReturnType));', r'\1 __attribute__((objc_returns_inner_pointer));', t)
         t = re.sub(r'(cStringUsingEncoding: \(NSStringEncoding\) ?encoding);', r'\1 __attribute__((objc_returns_inner_pointer));', t)
         t = re.sub(r'(?<=opyWithZone: \()(?=NSZone)', 'nullable ', t)
+        if name in ('NSHashTable.h', 'NSMapTable.h'):   # Their choices are NSPointerFunctionsOptions, which Objective-C++ doesn't convert.
+            t, k = re.subn(r'typedef NS_OPTIONS\(NSUInteger, (NS\w+TableOptions)\)\s*\{([^}]*)\};', lambda m: '#ifdef __swift__\n' + m[0] + '\n#else\ntypedef NSUInteger ' + m[1] + ';\nstatic const NSPointerFunctionsOptions\n' + m[2].strip().rstrip(',') + ';\n#endif', t)
+            assert k == 1, name
         if name in SWIFT_HAS_ITS_OWN: t = '#ifndef __swift__\n' + t + '\n#endif\n'
         if name == 'NSObjCRuntime.h':
             t = re.sub(r'^#define NS_UNAVAILABLE$', '#define NS_UNAVAILABLE __attribute__((unavailable))', t, flags=re.M)  # A protocol can take away what NSObject has.

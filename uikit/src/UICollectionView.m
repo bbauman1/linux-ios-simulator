@@ -276,7 +276,7 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
   _indexLoaded = NO;
   _pressed = nil; _counts = nil; _dragFrom = _dragTo = nil; [_ahead removeAllObjects];
   [_collectionViewLayout simMoveItems:^NSIndexPath *(NSIndexPath *p) { return nil; } sections:^NSInteger(NSInteger s) { return -1; }];
-  [_collectionViewLayout invalidateLayout];
+  [_collectionViewLayout simInvalidateCounts:YES];
   [self setNeedsLayout];
 }
 
@@ -338,8 +338,12 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
 }
 - (void)setBounds:(CGRect)b {
   // Before the first layout there is nothing to start over. Layouts that look at the sections when asked would fix their number too early.
-  if (_placedSize.width > 0 && _collectionViewLayout && !CGRectEqualToRect(b, self.bounds) && [_collectionViewLayout shouldInvalidateLayoutForBoundsChange:b]) [_collectionViewLayout invalidateLayoutWithContext:[_collectionViewLayout invalidationContextForBoundsChange:b]];
+  UICollectionViewLayout *l = _placedSize.width > 0 && !CGRectEqualToRect(b, self.bounds) ? _collectionViewLayout : nil;
+  // The layout compares the old bounds with the new ones first. When it starts over, the view has the new ones:
+  // layouts such as ChatLayout work out there how far the content has to move from where it is now.
+  UICollectionViewLayoutInvalidationContext *c = [l shouldInvalidateLayoutForBoundsChange:b] ? [l invalidationContextForBoundsChange:b] : nil;
   [super setBounds:b];
+  if (c) [l invalidateLayoutWithContext:c];
 }
 - (void)simPlace {
   if (_placing) return;
@@ -472,6 +476,9 @@ void SIMVeil(UICollectionReusableView *v, BOOL pinned) {
   NSMutableSet *fresh = [NSMutableSet new], *keepCells = nil, *keepOthers = nil;
   SEL sized = @selector(shouldInvalidateLayoutForPreferredLayoutAttributes:withOriginalAttributes:);
   BOOL again = YES, asks = [l methodForSelector:sized] != [UICollectionViewLayout instanceMethodForSelector:sized];
+  // A layout of the app's own may have forgotten the sizes when it started over. ChatLayout does.
+  NSMutableSet *toAsk = asks && l.simAskAgain && ![l isKindOfClass:[UICollectionViewFlowLayout class]] ? [NSMutableSet setWithArray:_cells.allValues] : nil;
+  l.simAskAgain = NO;
   for (int round = 0; again && round < 40; round++) {
     again = NO;
     [self simSizeContent];
@@ -498,9 +505,11 @@ void SIMVeil(UICollectionReusableView *v, BOOL pinned) {
             for (UICollectionReusableView *o in into.subviews) if (o != v && [o isKindOfClass:[UICollectionReusableView class]] && o.simOrder > a.zIndex) { [into insertSubview:v belowSubview:o]; break; }
         }];
       }
-      if (new || a.simSelfWidth || a.simSelfHeight) {
-        if (new || v.simNeedsMeasure) {
+      const BOOL once = [toAsk containsObject:v];
+      if (new || once || a.simSelfWidth || a.simSelfHeight) {
+        if (new || once || v.simNeedsMeasure) {
           v.simNeedsMeasure = NO;
+          [toAsk removeObject:v];
           UICollectionViewLayoutAttributes *ask = [place copy];
           // A layout of the app's own that asks for sizes gets what the cell's constraints need.
           if (asks && !ask.simSelfWidth && !ask.simSelfHeight && [v isKindOfClass:[UICollectionViewCell class]] && ((UICollectionViewCell *)v).contentView.constraints.count) ask.simSelfWidth = ask.simSelfHeight = YES;
@@ -856,7 +865,10 @@ static NSIndexPath *Shift(NSIndexPath *p, NSIndexPath *from, NSIndexPath *to) {
 - (void)deleteItemsAtIndexPaths:(NSArray *)p { UPDATE([_del addObjectsFromArray:p]); }
 - (void)reloadItemsAtIndexPaths:(NSArray *)p { UPDATE([_reload addObjectsFromArray:p]); }
 - (void)moveItemAtIndexPath:(NSIndexPath *)f toIndexPath:(NSIndexPath *)t { UPDATE([_moves addObject:@[ f, t ]]); }
-- (void)performBatchUpdates:(void (NS_NOESCAPE ^)(void))u completion:(void (^)(BOOL))done { [self simBeginUpdates]; if (u) u(); [self simEndUpdates:done]; }
+- (void)performBatchUpdates:(void (NS_NOESCAPE ^)(void))u completion:(void (^)(BOOL))done {
+  // A layout that hears of the changes needs to know what was there before.
+  if (!_nesting && _placedSize.width > 0 && [_collectionViewLayout methodForSelector:@selector(prepareForCollectionViewUpdates:)] != [UICollectionViewLayout instanceMethodForSelector:@selector(prepareForCollectionViewUpdates:)]) { [self simCount]; [_collectionViewLayout simPrepare]; }
+  [self simBeginUpdates]; if (u) u(); [self simEndUpdates:done]; }
 - (void)simEndUpdates:(void (^)(BOOL))done {
   if (--_nesting) return;
   if (_simPlaceholders) {
@@ -943,7 +955,7 @@ static NSIndexPath *Shift(NSIndexPath *p, NSIndexPath *from, NSIndexPath *to) {
   _cells = cells; _others = others; _selected = selected; _scrollers = scrollers;
   if (_pressed) _pressed = items(_pressed);
   [_collectionViewLayout simMoveItems:items sections:sections];
-  [_collectionViewLayout invalidateLayout];
+  [_collectionViewLayout simInvalidateCounts:NO];
   for (UIView *v in leaving) { [_swipe forget:v]; [v.superview sendSubviewToBack:v]; }
   if (_backgroundView) [self sendSubviewToBack:_backgroundView];
   BOOL animate = a && self.window && UIView.areAnimationsEnabled && self.bounds.size.width > 0;

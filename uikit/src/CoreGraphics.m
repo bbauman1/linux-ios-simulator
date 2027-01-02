@@ -162,10 +162,11 @@ static SrAffine Affine(CGAffineTransform t) { return (SrAffine){t.a, t.b, t.c, t
 SrPath *SIMPath(CGPathRef p) { return p ? P(p) : NULL; }
 CGMutablePathRef CGPathCreateMutable(void) { return Wrap(sr_path_create()); }
 CGMutablePathRef CGPathCreateMutableCopy(CGPathRef p) { return Wrap(sr_path_copy(P(p))); }
-CGPathRef CGPathCreateCopy(CGPathRef p) { return CGPathCreateMutableCopy(p); }
-CGPathRef CGPathCreateWithRect(CGRect r, const CGAffineTransform *m) { CGMutablePathRef p = CGPathCreateMutable(); CGPathAddRect(p, m, r); return p; }
-CGPathRef CGPathCreateWithEllipseInRect(CGRect r, const CGAffineTransform *m) { CGMutablePathRef p = CGPathCreateMutable(); CGPathAddEllipseInRect(p, m, r); return p; }
-CGPathRef CGPathCreateWithRoundedRect(CGRect r, CGFloat w, CGFloat h, const CGAffineTransform *m) { CGMutablePathRef p = CGPathCreateMutable(); CGPathAddRoundedRect(p, m, r, w, h); return p; }
+static CGPathRef Fixed(CGPathRef p) { if (p) ((__bridge SIMCGPath *)(void *)p)->_fixed = YES; return p; }
+CGPathRef CGPathCreateCopy(CGPathRef p) { return !p ? NULL : ((__bridge SIMCGPath *)(void *)p)->_fixed ? CGPathRetain(p) : Fixed(CGPathCreateMutableCopy(p)); }
+CGPathRef CGPathCreateWithRect(CGRect r, const CGAffineTransform *m) { CGMutablePathRef p = CGPathCreateMutable(); CGPathAddRect(p, m, r); return Fixed(p); }
+CGPathRef CGPathCreateWithEllipseInRect(CGRect r, const CGAffineTransform *m) { CGMutablePathRef p = CGPathCreateMutable(); CGPathAddEllipseInRect(p, m, r); return Fixed(p); }
+CGPathRef CGPathCreateWithRoundedRect(CGRect r, CGFloat w, CGFloat h, const CGAffineTransform *m) { CGMutablePathRef p = CGPathCreateMutable(); CGPathAddRoundedRect(p, m, r, w, h); return Fixed(p); }
 CGPathRef CGPathRetain(CGPathRef p) { return p ? (CGPathRef)(__bridge_retained void *)(__bridge id)(void *)p : NULL; }
 void CGPathRelease(CGPathRef p) { if (p) { id o = (__bridge_transfer id)(void *)p; (void)o; } }
 void CGPathMoveToPoint(CGMutablePathRef p, const CGAffineTransform *m, CGFloat x, CGFloat y) { CGPoint a = Map(m, x, y); sr_path_move(P(p), a.x, a.y); }

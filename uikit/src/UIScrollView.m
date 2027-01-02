@@ -223,6 +223,8 @@ static const char kVeils;
 - (void)simInsetsMayHaveChanged {
   if (_seenWindow && !self.window) return;  // off screen there is no safe area; it is caught up with on return
   UIEdgeInsets old = _appliedInset, now = self.adjustedContentInset;
+  // With room for the safe area, it has to hear when a view around it moves: a card that slides in from above loses that room on its way.
+  if (!self.simReads && (now.top != _contentInset.top || now.bottom != _contentInset.bottom)) for (UIView *v = self; v; v = v.superview) v.simReads = YES;
   if (UIEdgeInsetsEqualToEdgeInsets(old, now)) return;
   _appliedInset = now;
   [self adjustedContentInsetDidChange];

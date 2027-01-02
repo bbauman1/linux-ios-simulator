@@ -122,6 +122,7 @@ void *so_peer_class(const char *name, void *superclass) {
   }
   return (void *)c;
 }
+void so_class_also(void *c, const char *name) { if (!objc_lookUpClass(name)) class_registerAlias_np((__bridge Class)c, name); }
 void so_peer_ready(void *c) { objc_registerClassPair((Class)c); }
 // This runtime can tell methods apart by their types, so a method gets exactly the types that its callers were compiled with.
 static const char *Types(Class super, SEL s, const char *protocol, BOOL instance, const char *fallback) {
@@ -466,6 +467,10 @@ void so_each_frame(void (*f)(void), bool (*busy)(void)) { SOFrameClient *c = [SO
 void so_host_device(double w, double h, double s, double top, double bottom) { SIMHostSetDevice((SIMDevice){w, h, s, {top, 0, bottom, 0}}); }
 @protocol SOSafeArea - (void)simSafeAreaChanged; - (void)simVeilBars:(NSValue *)bars; @end
 void so_veil_bars(void *view, double top, double bottom, double own) { [(id<SOSafeArea>)view simVeilBars:[NSValue valueWithUIEdgeInsets:UIEdgeInsetsMake(top, own, bottom, 0)]]; }
+@protocol SOContentUnder
+- (void)simShowContentUnder:(NSNumber *)edges;
+@end
+void so_content_under(void *page, bool top, bool bottom) { [(id<SOContentUnder>)page simShowContentUnder:@((top ? 1 : 0) | (bottom ? 4 : 0))]; }
 void so_safe_area_changed(void *view) { [(id<SOSafeArea>)view simSafeAreaChanged]; }
 // What UIKit asks when a view controller inside SwiftUI wants to be dismissed. `f` says whether SwiftUI had something to close.
 void so_dismiss_outside(void *controller, bool (*f)(void *), void *context, void (*release)(void *)) {

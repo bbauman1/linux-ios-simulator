@@ -34,9 +34,11 @@ typedef struct { BOOL on, first, last, separator, topSeparator, header, footer, 
 @interface UICollectionViewLayout ()
 - (void)simAttach:(UICollectionView *)view;
 - (void)simPrepare;
+- (void)simInvalidateCounts:(BOOL)everything;  // the data source has other items, or after a reload perhaps all others
 @property(nonatomic, readonly) BOOL simPreparing;
 @property(nonatomic, readonly) NSDictionary<NSNumber *, SIMSideways *> *simSideways;
 @property(nonatomic, readonly) NSMutableDictionary<NSString *, id> *simDecorations;  // a class or an UINib
+@property(nonatomic) BOOL simAskAgain;  // started over, so cells on screen tell their sizes again
 /// Remembers a size a view asked for. YES when the layout has to change.
 - (BOOL)simTake:(UICollectionViewLayoutAttributes *)preferred for:(UICollectionViewLayoutAttributes *)original;
 /// Content moved: `items` and `sections` give the new place, or nil and -1 for what is gone.

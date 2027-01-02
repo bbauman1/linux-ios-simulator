@@ -392,6 +392,8 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 - (UIEdgeInsets)simSafeAreaAt:(CGRect)frame in:(CGRect)bounds with:(UIEdgeInsets)parentSafeArea;
 @end
 @interface UIViewController ()
+/// Edges where content other than a UIScrollView goes on under the bars.
+@property(nonatomic, readonly) UIRectEdge simContentUnder;
 /// Appearance callbacks, each sent once per change however often these are called.
 - (void)simBeginAppear:(BOOL)animated;
 - (void)simEndAppear;
@@ -424,6 +426,7 @@ void SIMTraitsChanged(id<UITraitEnvironment> who, UITraitCollection *old, UITrai
 /// The scroll view that fills a controller's view, if any.
 UIScrollView *SIMScrollOf(UIViewController *c);
 @interface UIScrollView () <SIMFrameClient, UIGestureRecognizerDelegate>
+- (void)simInsetsMayHaveChanged;  // takes the safe area as it is now
 @property(nonatomic, readonly) id simDelegate;  // the stored one: apps override `delegate` to hide a delegate of their own, which is still asked
 /// Something inside is tied to what stays in place, such as the safe area, and is placed again on each move.
 @property(nonatomic) BOOL simHasPinned;

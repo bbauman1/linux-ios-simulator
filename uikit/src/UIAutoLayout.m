@@ -317,10 +317,11 @@ static CGPoint Floating(UIView *v, UIView *outside) {
 - (Expr)attribute:(NSLayoutAttribute)a of:(id)item other:(id)other flipped:(BOOL)flip {
   if (a == NSLayoutAttributeNotAnAttribute || !item) return Constant(0);
   BOOL size = a == NSLayoutAttributeWidth || a == NSLayoutAttributeHeight;
-  // From its own subviews, a scroll view's edges mean its content's edges.
+  // From its own subviews, a scroll view's edges mean its content's edges. Its size and its centers stay those of its frame.
+  BOOL center = a == NSLayoutAttributeCenterX || a == NSLayoutAttributeCenterY || a == NSLayoutAttributeCenterXWithinMargins || a == NSLayoutAttributeCenterYWithinMargins;
   UIView *o = ViewOf(other);
   BOOL inside = [item isKindOfClass:[UIScrollView class]] && o && (o != item || other != item) && [o isDescendantOfView:item];
-  Box b = inside && !size ? [self content:item] : [self box:item];
+  Box b = inside && !size && !center ? [self content:item] : [self box:item];
   // What stays in place while the content moves, such as the safe area, is somewhere else in the content after each step.
   if ([item isKindOfClass:[UILayoutGuide class]] && !size && o) {
     UILayoutGuide *g = item;
@@ -549,6 +550,7 @@ static void Read(NSMapTable<UIView *, NSValue *> *used, BOOL margins, NSMutableA
 }
 static void LookAtInsets(UIView *v) {
   if (!v.simReads) return;
+  if ([v isKindOfClass:[UIScrollView class]]) [(UIScrollView *)v simInsetsMayHaveChanged];
   SIMLayoutState *s = v.simLayoutIfLoaded;
   BOOL changed = NO;
   if (s) for (SIMReadInsets *r in s->_read) {
@@ -639,20 +641,20 @@ static CGPoint OffPixel(UIView *root) {
 }
 - (BOOL)simIsAt:(CGRect)f {
   CGSize s = self.bounds.size;
-  CGPoint a = self.layer.anchorPoint, c = self.center;
+  CGPoint c = self.center;
   return fabs(s.width - f.size.width) < 1e-6 && fabs(s.height - f.size.height) < 1e-6 &&
-         fabs(c.x - (f.origin.x + a.x * f.size.width)) < 1e-6 && fabs(c.y - (f.origin.y + a.y * f.size.height)) < 1e-6;
+         fabs(c.x - CGRectGetMidX(f)) < 1e-6 && fabs(c.y - CGRectGetMidY(f)) < 1e-6;
 }
 - (void)simApplySolvedFrames {
   for (UIView *v in self.subviews) {
     SIMLayoutState *s = v.simLayoutIfLoaded;
     if (!s || !s->_hasSolved || s->_translates || [v simIsAt:s->_solved]) continue;
-    // Through bounds and center, so a transform on the view is left alone.
+    // Through bounds and center, so a transform on the view is left alone. The center goes to the middle whatever the anchor point is:
+    // folding-cell and circle-menu count on a view that moves with its anchor. Measured on iOS 18.0 and 27.2.
     CGRect b = v.bounds, f = s->_solved;
-    CGPoint a = v.layer.anchorPoint;
     b.size = f.size;
     v.bounds = b;
-    v.center = CGPointMake(f.origin.x + a.x * f.size.width, f.origin.y + a.y * f.size.height);
+    v.center = CGPointMake(CGRectGetMidX(f), CGRectGetMidY(f));
   }
 }
 // Constraints that reach outside a view being removed go with it.

@@ -1,0 +1,5 @@
+#include_next <deque>
+#ifndef SIM_CXX_ALGORITHM  // Apple's C++ library brings <algorithm> along with its containers, and code relies on that
+#define SIM_CXX_ALGORITHM
+#include <algorithm>
+#endif

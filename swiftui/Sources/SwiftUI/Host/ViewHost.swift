@@ -42,6 +42,8 @@ import Foundation
     /// How often the views have asked something else of the navigation bar around them, and what they ask.
     @_spi(Host) public private(set) var barChanges = 0
     @_spi(Host) public var hostedBar: HostedBar { HostedBar(wantedBar, in: environment) }
+    /// Whether scrolled content goes on past the top and the bottom of the safe area. UIKit's bars around the views are solid then.
+    @_spi(Host) public internal(set) var contentUnder = (top: false, bottom: false)
     /// On iOS 27.2 the keyboard covers the bar for swiping home.
     public var statusBar: StatusBarWish {
         var bar = wantedStatusBar
@@ -458,6 +460,7 @@ import Foundation
         (needsLayout, hasMoved) = (false, false)
         layoutCount += 1
         hasLaidOut = true
+        contentUnder = (false, false)
         let window = CGRect(origin: .zero, size: size)
         let isRTL = environment.layoutDirection == .rightToLeft
         let safe = CGRect(x: isRTL ? safeAreaInsets.trailing : safeAreaInsets.leading, y: safeAreaInsets.top,

@@ -4,6 +4,7 @@ import Foundation
 class Manager: UIPercentDrivenInteractiveTransition { weak var x: NSObject?; var n = 4; lazy var link: CADisplayLink = CADisplayLink(target: self, selector: #selector(tick)); @objc func tick() {} }
 class Owner: NSObject { @IBOutlet var manager: Manager!; @IBOutlet var plain: Plain! }
 class Plain: NSObject { var n = 5 }
+@objc(TSTNamed) class Named: NSObject { var n = 8 }
 enum Framework { class Plain: NSObject { var n = 6 }; class Manager: NSObject { var n = 7 } }
 @main class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
@@ -12,6 +13,9 @@ enum Framework { class Plain: NSObject { var n = 6 }; class Manager: NSObject { 
         let all = UINib(data: data, bundle: nil).instantiate(withOwner: nil, options: nil)
         guard all.count == 3, let m = all[0] as? Manager, let p = all[1] as? Plain, let o = all[2] as? Owner else { fatalError("\(all)") }
         precondition(o.manager === m && o.plain === p && m.n == 4 && p.n == 5)
+        // By its name in Objective-C
+        let named = UINib(data: try! JSONSerialization.data(withJSONObject: ["version": 1, "objects": [["class": "NSObject", "customClass": "TSTNamed", "id": "d"]]]), bundle: nil).instantiate(withOwner: nil, options: nil)
+        precondition((named.first as? Named)?.n == 8 && NSClassFromString("TSTNamed") == Named.self)
         // The same class from a framework is passed on as it is, and another class that only shares the name isn't
         let twin = Framework.Plain()
         o.setValue(twin, forKey: "plain")

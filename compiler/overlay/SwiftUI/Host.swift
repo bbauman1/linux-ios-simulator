@@ -67,6 +67,10 @@ protocol _SIMActing: UIView { func _acted() }
   let no: @convention(block) (AnyObject) -> Bool = { _ in false }
   add("simWantsKeyboard", "C@:", to: v, no)
 }
+/// Whether content of `page` that isn't a UIScrollView goes on under the bars at its top and bottom, which are solid then.
+@MainActor func _simShowContentUnder(_ page: UIViewController, top: Bool, bottom: Bool) {
+  _ = page.perform(Selector("simShowContentUnder:"), with: NSNumber(value: (top ? 1 : 0) | (bottom ? 4 : 0)))
+}
 /// Moves a view that something other than UIKit lays out. A new place can mean another safe area, as at the end of a sheet's slide.
 @MainActor func _simPlace(_ v: UIView, _ frame: CGRect) {
   let before = v.safeAreaInsets

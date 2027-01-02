@@ -1,9 +1,11 @@
 // Clean-room subset of QuartzCore, written from public documentation.
 #pragma once
 #import <CoreGraphics/CoreGraphics.h>
+#ifdef __OBJC__  // code in C and C++ uses the transforms and the clock
 #import <QuartzCore/CAAnimation.h>
 
 NS_ASSUME_NONNULL_BEGIN
+#endif
 
 typedef struct CATransform3D {
   CGFloat m11, m12, m13, m14, m21, m22, m23, m24, m31, m32, m33, m34, m41, m42, m43, m44;
@@ -24,13 +26,13 @@ CG_EXTERN bool CATransform3DEqualToTransform(CATransform3D a, CATransform3D b);
 /// The transform itself if it can't be undone.
 CG_EXTERN CATransform3D CATransform3DInvert(CATransform3D t);
 CG_EXTERN CGAffineTransform CATransform3DGetAffineTransform(CATransform3D t);
+CG_EXTERN CFTimeInterval CACurrentMediaTime(void);
 
+#ifdef __OBJC__
 @interface NSValue (CATransform3DAdditions)
 + (NSValue *)valueWithCATransform3D:(CATransform3D)t;
 @property(readonly) CATransform3D CATransform3DValue;
 @end
-
-CG_EXTERN CFTimeInterval CACurrentMediaTime(void);
 
 typedef NSString *CALayerCornerCurve NS_STRING_ENUM;
 CG_EXTERN CALayerCornerCurve const kCACornerCurveCircular;
@@ -223,7 +225,11 @@ CG_EXTERN CATextLayerAlignmentMode const kCAAlignmentJustified NS_SWIFT_NAME(CAT
 @interface CATextLayer : CALayer
 @property(nullable, nonatomic, copy) id string;
 /// A UIFont, a CGFont or the name of a font. Its size comes from `fontSize`.
+#ifdef __swift__
 @property(nullable, nonatomic, strong) id font;
+#else
+@property(nullable, nonatomic) const void *font;  // a CFTypeRef, which the layer keeps
+#endif
 @property(nonatomic) CGFloat fontSize;
 @property(nullable, nonatomic) CGColorRef foregroundColor;
 @property(nonatomic, getter=isWrapped) BOOL wrapped;
@@ -293,3 +299,4 @@ NS_ASSUME_NONNULL_END
 #import <OpenGLES/EAGLDrawable.h>
 #endif
 #import <QuartzCore/CAEmitterLayer.h>
+#endif

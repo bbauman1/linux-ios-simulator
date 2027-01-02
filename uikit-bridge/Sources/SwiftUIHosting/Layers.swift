@@ -119,9 +119,20 @@ private extension Path {
     }
 }
 /// Holds a UIKit view, and cuts off what the SwiftUI views around it don't show.
-@MainActor final class PlaceView: UIView {
+@MainActor final class PlaceView: UIView, _SIMActing {
     let inner: UIView
-    init(_ v: UIView) { inner = v; super.init(frame: .zero); addSubview(v) }
+    weak var host: HostView?
+    /// Scrolls the SwiftUI views around when a drag begins on the view inside.
+    private let pan = UIPanGestureRecognizer()
+    init(_ v: UIView) {
+        inner = v; super.init(frame: .zero); addSubview(v)
+        _simUseAction(self)
+        pan.maximumNumberOfTouches = 1
+        pan.addTarget(self, action: Selector("simActed"))
+        addGestureRecognizer(pan)
+    }
+    func _acted() { host?.dragged(pan) }
+    override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool { g !== pan || host?.takesDrag(pan) == true }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
     var isRaised = false { didSet { if isRaised { traitOverrides.userInterfaceLevel = .elevated } else { traitOverrides.remove(UITraitUserInterfaceLevel.self) } } }
     /// SwiftUI's bars count for the view inside, which UIKit doesn't know of.

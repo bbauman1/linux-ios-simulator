@@ -188,7 +188,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 - (void)registerNib:(UINib *)n forHeaderFooterViewReuseIdentifier:(NSString *)i { _headerClasses[i] = (id)n; }
 - (UITableViewCell *)dequeueReusableCellWithIdentifier:(NSString *)i {
   UITableViewCell *c = [self simDequeue:i];
-  if (SIMIsPad()) c.simTextMargin = self.simCellMargin;  // before the app asks for the usual look
+  if (SIMIsPad() || Narrow(self.bounds.size.width)) c.simTextMargin = self.simCellMargin;  // before the app asks for the usual look
   return c;
 }
 - (UITableViewCell *)simDequeue:(NSString *)i {
@@ -247,10 +247,13 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   return _insetsContentViewsToSafeArea ? UIEdgeInsetsMake(0, MAX(0, s.left - a.left), 0, MAX(0, s.right - a.right)) : UIEdgeInsetsZero;
 }
 - (void)setInsetsContentViewsToSafeArea:(BOOL)i { _insetsContentViewsToSafeArea = i; [self setNeedsLayout]; }
+// On iOS 18 what is at most 320 wide has smaller margins, as the small window of old apps (measured with SwiftUI's lists).
+static BOOL Narrow(CGFloat w) { return SIMSystemVersion() < 26 && !SIMIsPad() && w > 0 && w <= 320; }
+- (BOOL)simSmallMargins { return _style == UITableViewStyleInsetGrouped || SIMIsPad() || Narrow(self.bounds.size.width); }
 // Inside rows. In an iPad's narrow columns and cards it is smaller.
-- (CGFloat)simCellMargin { if (SIMIsPad() && SIMSystemVersion() >= 26) { UIEdgeInsets e = self.simEdges; return self.bounds.size.width - e.left - e.right < 414 ? 16 : 20; } return SIMSystemVersion() >= 26 ? (_style == UITableViewStyleInsetGrouped ? 20 : 16) : SIMIsPad() && (_style == UITableViewStyleInsetGrouped || self.bounds.size.width < 414) ? 16 : 20; }
+- (CGFloat)simCellMargin { if (Narrow(self.simRowWidth)) return 16; if (SIMIsPad() && SIMSystemVersion() >= 26) { UIEdgeInsets e = self.simEdges; return self.bounds.size.width - e.left - e.right < 414 ? 16 : 20; } return SIMSystemVersion() >= 26 ? (_style == UITableViewStyleInsetGrouped ? 20 : 16) : SIMIsPad() && (_style == UITableViewStyleInsetGrouped || self.bounds.size.width < 414) ? 16 : 20; }
 - (CGFloat)simRowWidth { UIEdgeInsets e = self.simEdges; return MAX(0, self.bounds.size.width - e.left - e.right - 2 * self.simSide); }
-- (CGFloat)simSide { return _style != UITableViewStyleInsetGrouped ? 0 : SIMSystemVersion() < 26 ? 20 : SIMSideMargin(self.bounds.size.width); }
+- (CGFloat)simSide { return _style != UITableViewStyleInsetGrouped ? 0 : SIMSystemVersion() < 26 ? (Narrow(self.bounds.size.width) ? 16 : 20) : SIMSideMargin(self.bounds.size.width); }
 // On iOS 18 headers and footers of inset groups run the whole width.
 - (CGFloat)simTitleSide { return SIMSystemVersion() < 26 ? 0 : self.simSide; }
 - (void)reloadData { [self simReloadData]; }
@@ -315,7 +318,8 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
     if (t) {
       UITableViewHeaderFooterView *h = [[UITableViewHeaderFooterView alloc] initWithReuseIdentifier:nil];
       h.simGrouped = self.simGrouped;
-      if (_style == UITableViewStyleInsetGrouped || SIMIsPad()) h.simTextMargin = self.simCellMargin + self.simSide - self.simTitleSide;
+      // On iOS 18 titles start where the text of the rows does.
+      if (self.simSmallMargins || (self.simGrouped && SIMSystemVersion() < 26)) h.simTextMargin = self.simCellMargin + self.simSide - self.simTitleSide;
       // On iOS 27.2 a title beside a sidebar has no margin at all, unlike the rows below it.
       if (SIMIsPad() && SIMSystemVersion() >= 26 && _style == UITableViewStylePlain && self.simEdges.left + self.simEdges.right > 0) h.simTextMargin = 0;
       UIListContentConfiguration *c = foot && self.simGrouped ? [UIListContentConfiguration groupedFooterConfiguration] : h.defaultContentConfiguration;
@@ -456,7 +460,15 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   if (_width != width) {
     BOOL first = _width == 0;
     _width = width;
-    if (!first) [self simRemeasure];
+    if (!first) {
+      // A storyboard's table is often 320 wide before it gets its place.
+      if (!SIMIsPad() && SIMSystemVersion() < 26) {
+        for (UITableViewCell *c in _cells.allValues) c.simTextMargin = self.simCellMargin;
+        for (SIMSection *s in _sections) for (id h in s->footerView ? @[ s->headerView ?: NSNull.null, s->footerView ] : s->headerView ? @[ s->headerView ] : @[])
+          if ([h isKindOfClass:[UITableViewHeaderFooterView class]] && ((UITableViewHeaderFooterView *)h).simTextMargin > 0) ((UITableViewHeaderFooterView *)h).simTextMargin = self.simCellMargin + self.simSide - self.simTitleSide;
+      }
+      [self simRemeasure];
+    }
   }
   [self simLoad];
   if (_updating) { [self simPlace]; return; }
@@ -485,7 +497,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   c.simEndRoom = _index ? kIndexWidth : 0;
   if ([self.simAsked respondsToSelector:@selector(tableView:indentationLevelForRowAtIndexPath:)]) c.indentationLevel = [self.simAsked tableView:self indentationLevelForRowAtIndexPath:p];
   if (_editing) [self simEditCell:c at:p animated:NO];
-  if (_style == UITableViewStyleInsetGrouped || SIMIsPad()) c.simTextMargin = self.simCellMargin;
+  if (self.simSmallMargins) c.simTextMargin = self.simCellMargin;
   if (_simCleared && [c.backgroundColor isEqual:UIColor.systemBackgroundColor]) c.backgroundColor = nil;
   if (_style != UITableViewStylePlain && [c.backgroundColor isEqual:UIColor.systemBackgroundColor]) c.backgroundColor = UIColor.secondarySystemGroupedBackgroundColor;
   [c setSelected:[_selected containsObject:p] animated:NO];

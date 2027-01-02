@@ -472,28 +472,29 @@ void CGContextStrokeLineSegments(CGContextRef c, const CGPoint *p, size_t n) {
 }
 void CGContextBeginTransparencyLayer(CGContextRef c, NSDictionary *info) { sr_context_begin_layer(SIMContext(c)); }
 void CGContextEndTransparencyLayer(CGContextRef c) { sr_context_end_layer(SIMContext(c)); }
+static CGPathRef FixedPath(SIMCGPath *p) { p->_fixed = YES; return REF(CGPathRef, p); }
 CGPathRef CGPathCreateCopyByTransformingPath(CGPathRef p, const CGAffineTransform *m) {
   if (!p) return NULL;
   if (!m) return CGPathCreateCopy(p);
-  return REF(CGPathRef, [[SIMCGPath alloc] initTaking:sr_path_copy_transformed(SIMPath(p), (SrAffine){m->a, m->b, m->c, m->d, m->tx, m->ty})]);
+  return FixedPath([[SIMCGPath alloc] initTaking:sr_path_copy_transformed(SIMPath(p), (SrAffine){m->a, m->b, m->c, m->d, m->tx, m->ty})]);
 }
 CGPathRef CGPathCreateCopyByStrokingPath(CGPathRef p, const CGAffineTransform *m, CGFloat width, CGLineCap cap, CGLineJoin join, CGFloat miter) {
   if (!p) return NULL;
   CGPathRef moved = CGPathCreateCopyByTransformingPath(p, m);
   SrPath *s = sr_path_copy_stroked(SIMPath(moved), width, (SrLineCap)cap, (SrLineJoin)join, miter);
   CGPathRelease(moved);
-  return s ? REF(CGPathRef, [[SIMCGPath alloc] initTaking:s]) : NULL;
+  return s ? FixedPath([[SIMCGPath alloc] initTaking:s]) : NULL;
 }
 CGPathRef CGPathCreateCopyByDashingPath(CGPathRef p, const CGAffineTransform *m, CGFloat phase, const CGFloat *lengths, size_t count) {
   if (!p) return NULL;
   CGPathRef moved = CGPathCreateCopyByTransformingPath(p, m);
   SrPath *s = sr_path_copy_dashed(SIMPath(moved), phase, lengths, (int32_t)count);
   CGPathRelease(moved);
-  return s ? REF(CGPathRef, [[SIMCGPath alloc] initTaking:s]) : NULL;
+  return s ? FixedPath([[SIMCGPath alloc] initTaking:s]) : NULL;
 }
 static CGPathRef Combined(CGPathRef p, CGPathRef other, SrPathOp op, bool evenOdd) {
   if (!p || !other) return p ? CGPathCreateCopy(p) : NULL;
-  return REF(CGPathRef, [[SIMCGPath alloc] initTaking:sr_path_copy_op_rule(SIMPath(p), SIMPath(other), op, evenOdd) ?: sr_path_create()]);
+  return FixedPath([[SIMCGPath alloc] initTaking:sr_path_copy_op_rule(SIMPath(p), SIMPath(other), op, evenOdd) ?: sr_path_create()]);
 }
 CGPathRef CGPathCreateCopyByUnioningPath(CGPathRef p, CGPathRef q, bool evenOdd) { return Combined(p, q, SR_OP_UNION, evenOdd); }
 CGPathRef CGPathCreateCopyByIntersectingPath(CGPathRef p, CGPathRef q, bool evenOdd) { return Combined(p, q, SR_OP_INTERSECT, evenOdd); }

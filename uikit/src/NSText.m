@@ -14,6 +14,7 @@
 - (NSUInteger)hash { return (NSUInteger)_location; }
 @end
 
+NSTextTabOptionKey const NSTabColumnTerminatorsAttributeName = @"NSTabColumnTerminatorsAttributeName";
 #define MARKER(name, text) NSTextListMarkerFormat const NSTextListMarker##name = @"{" text "}";
 MARKER(Box, "box") MARKER(Check, "check") MARKER(Circle, "circle") MARKER(Diamond, "diamond") MARKER(Disc, "disc") MARKER(Hyphen, "hyphen") MARKER(Square, "square") MARKER(LowercaseHexadecimal, "lower-hexadecimal")
 MARKER(UppercaseHexadecimal, "upper-hexadecimal") MARKER(Octal, "octal") MARKER(LowercaseAlpha, "lower-alpha") MARKER(UppercaseAlpha, "upper-alpha") MARKER(LowercaseLatin, "lower-latin")

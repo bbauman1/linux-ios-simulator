@@ -1712,6 +1712,134 @@ static void TestEffects(void) {
 @implementation SIMGridReloadSeen
 - (void)reloadData { _reloads++; [super reloadData]; }
 @end
+@interface SIMRowsOfOne : NSObject <UITableViewDataSource>
+@end
+@implementation SIMRowsOfOne
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return 1; }
+- (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p { UITableViewCell *c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil]; c.textLabel.text = @"One"; return c; }
+@end
+@interface UIViewController (SIMContentUnderTests)
+- (void)simShowContentUnder:(NSNumber *)edges;
+@end
+static void TestContentUnderBars(void) {
+  // A page without a scroll view of UIKit's says itself whether its content goes on under the bars, as SwiftUI's pages do.
+  UIViewController *page = [UIViewController new];
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:page];
+  UITabBarController *t = [UITabBarController new];
+  t.viewControllers = @[ n ];
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
+  w.rootViewController = t;
+  [w makeKeyAndVisible];
+  [w layoutIfNeeded];
+  BOOL (^solid)(UIView *) = ^BOOL(UIView *bar) { [w layoutIfNeeded]; return [[bar valueForKey:@"simShowsBackground"] boolValue]; };
+  CHECK(!solid(n.navigationBar) && !solid(t.tabBar));
+  [page simShowContentUnder:@(UIRectEdgeTop)];
+  CHECK(solid(n.navigationBar) && !solid(t.tabBar));
+  [page simShowContentUnder:@(UIRectEdgeBottom)];
+  CHECK(!solid(n.navigationBar) && solid(t.tabBar));
+  [page simShowContentUnder:@0];
+  CHECK(!solid(n.navigationBar) && !solid(t.tabBar));
+  w.hidden = YES;
+}
+@interface SIMTitledRows : SIMRowsOfOne
+@end
+@implementation SIMTitledRows
+- (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s { return @"Title"; }
+@end
+static UILabel *SIMLabelSaying(UIView *v, NSString *text);
+@interface SIMBarMeasurer : UIViewController { @package CGRect _bar; }
+@end
+@implementation SIMBarMeasurer
+- (void)viewDidLoad { [super viewDidLoad]; _bar = self.navigationController.navigationBar.frame; }
+@end
+static void TestBarBeforeLayout(void) {
+  // The first page can measure the navigation bar while it loads.
+  SIMBarMeasurer *page = [SIMBarMeasurer new];
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:page];
+  (void)n.view; (void)page.view;
+  CHECK(page->_bar.size.width == UIScreen.mainScreen.bounds.size.width && page->_bar.size.height == 44, "%@", NSStringFromCGRect(page->_bar));
+  // A black toolbar is dark also in an app that is light.
+  CGFloat (^shade)(UIBarStyle) = ^CGFloat(UIBarStyle style) {
+    UIView *v = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 100, 44)]; v.backgroundColor = UIColor.grayColor;
+    UIToolbar *bar = [[UIToolbar alloc] initWithFrame:v.bounds]; bar.barStyle = style; [v addSubview:bar]; [v layoutIfNeeded];
+    __block CGFloat seen = -1;
+    (void)[[[UIGraphicsImageRenderer alloc] initWithBounds:v.bounds] imageWithActions:^(UIGraphicsImageRendererContext *c) {
+      [v.layer renderInContext:c.CGContext];
+      seen = ((const uint8_t *)CGBitmapContextGetData(c.CGContext))[CGBitmapContextGetBytesPerRow(c.CGContext) * 30 + 30 * 4 + 1];
+    }];
+    return seen;
+  };
+  CHECK(shade(UIBarStyleDefault) > 150 && shade(UIBarStyleBlack) < 100, "%g %g", shade(UIBarStyleDefault), shade(UIBarStyleBlack));
+}
+// A path that can't change is its own copy, which some libraries count on when they don't keep theirs.
+static void TestFixedPaths(void) {
+  CGPathRef p = CGPathCreateWithRect(CGRectMake(0, 0, 9, 9), NULL), c = CGPathCreateCopy(p);
+  CGAffineTransform twice = CGAffineTransformMakeScale(2, 2); CGPathRef big = CGPathCreateCopyByTransformingPath(p, &twice);
+  CAShapeLayer *l = [CAShapeLayer layer]; l.path = big;
+  CHECK(c == p && l.path == big);
+  CGMutablePathRef m = CGPathCreateMutable(); CGPathAddRect(m, NULL, CGRectMake(0, 0, 1, 1)); l.path = m;
+  CGPathAddRect(m, NULL, CGRectMake(0, 0, 50, 50));
+  CHECK(l.path != m && CGPathGetBoundingBox(l.path).size.width == 1);
+  CGPathRelease(p); CGPathRelease(c); CGPathRelease(big); CGPathRelease(m);
+}
+static void TestScrollViewInMovedCard(void) {
+  // A text view in a card that slides in from above the screen had room for the safe area at first, and loses it on the way.
+  UIViewController *c = [UIViewController new];
+  gWindow.rootViewController = c;
+  UIView *card = [[UIView alloc] initWithFrame:CGRectMake(0, -400, 300, 300)];
+  UITextView *t = [[UITextView alloc] initWithFrame:CGRectMake(0, 100, 300, 70)];
+  [card addSubview:t]; [c.view addSubview:card];
+  SIMHostAdvance(0.05);
+  CHECK(t.adjustedContentInset.top > 0, "%g", t.adjustedContentInset.top);
+  card.center = CGPointMake(196, 426);
+  SIMHostAdvance(0.05);
+  CHECK(t.adjustedContentInset.top == 0 && t.contentOffset.y == 0, "offset %g", t.contentOffset.y);
+}
+static void TestWrappedButtons(void) {
+  // A configured button in a stack grows with a title that wraps, and its texts stay inside.
+  for (NSNumber *wide in @[ @900, @220 ]) {
+    UIView *page = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 1000, 600)];
+    UIButtonConfiguration *c = [UIButtonConfiguration filledButtonConfiguration];
+    c.title = @"A title that is far too long for one line of this button"; c.subtitle = @"Below"; c.buttonSize = UIButtonConfigurationSizeLarge;
+    UIButton *b = [UIButton buttonWithConfiguration:c primaryAction:nil];
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[ b ]];
+    stack.axis = UILayoutConstraintAxisVertical; stack.alignment = UIStackViewAlignmentLeading; stack.translatesAutoresizingMaskIntoConstraints = NO;
+    [page addSubview:stack];
+    [stack.topAnchor constraintEqualToAnchor:page.topAnchor].active = YES;
+    [stack.leadingAnchor constraintEqualToAnchor:page.leadingAnchor].active = YES;
+    [stack.widthAnchor constraintEqualToConstant:wide.doubleValue].active = YES;
+    [page layoutIfNeeded]; [b layoutIfNeeded];
+    CGFloat one = b.intrinsicContentSize.height;
+    if (wide.doubleValue > 500) CHECK(fabs(b.frame.size.height - one) < 0.5);
+    else CHECK(b.frame.size.height > one + 15);
+    CHECK(b.frame.size.width <= wide.doubleValue + 0.5);
+    CHECK(CGRectGetMinY(b.titleLabel.frame) >= 0 && CGRectGetMaxY(b.subtitleLabel.frame) <= b.frame.size.height + 0.5);
+    CHECK(fabs(stack.frame.size.height - b.frame.size.height) < 0.5);
+  }
+}
+static void TestNarrowTables(void) {
+  // Tables at most 320 wide have margins of 16 on iOS 18.
+  for (NSNumber *wide in @[ @320, @393 ]) {
+    CGFloat side = wide.doubleValue > 320 ? 20 : 16;
+    SIMRowsOfOne *rows = [SIMRowsOfOne new];
+    UITableView *t = [[UITableView alloc] initWithFrame:CGRectMake(0, 0, wide.doubleValue, 200) style:UITableViewStyleInsetGrouped]; t.dataSource = rows; [t layoutIfNeeded];
+    UITableViewCell *c = [t cellForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]]; [c layoutIfNeeded];
+    CHECK(c.frame.origin.x == side); CHECK(c.textLabel.frame.origin.x == side);
+  }
+  // A table that was narrow at first, as in a storyboard, and its titles, which start where the rows' text does.
+  SIMTitledRows *titled = [SIMTitledRows new];
+  for (NSNumber *style in @[ @(UITableViewStyleGrouped), @(UITableViewStyleInsetGrouped), @(UITableViewStylePlain) ]) {
+    UITableView *t = [[UITableView alloc] initWithFrame:CGRectMake(0, 0, 320, 300) style:style.integerValue]; t.dataSource = titled; [t layoutIfNeeded];
+    for (NSNumber *wide in @[ @320, @393, @320 ]) {
+      t.frame = CGRectMake(0, 0, wide.doubleValue, 300); [t layoutIfNeeded];
+      UITableViewCell *c = [t cellForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]]; [c layoutIfNeeded];
+      UIView *h = [t headerViewForSection:0]; [h layoutIfNeeded];
+      UILabel *title = SIMLabelSaying(h, style.integerValue == UITableViewStylePlain ? @"Title" : @"TITLE"); CHECK(title != nil);
+      CGFloat row = [c.textLabel convertPoint:CGPointZero toView:t].x, want = (wide.doubleValue > 320 ? 20 : 16) * (style.integerValue == UITableViewStyleInsetGrouped ? 2 : 1);
+      CHECK(row == want); CHECK(fabs([title convertPoint:CGPointZero toView:t].x - want) < 0.01, "style %@ width %@: %g, want %g", style, wide, [title convertPoint:CGPointZero toView:t].x, want);
+    }
+  }
+}
 static UILabel *SIMLabelSaying(UIView *v, NSString *text) {
   if ([v isKindOfClass:[UILabel class]] && [((UILabel *)v).text isEqual:text]) return (UILabel *)v;
   for (UIView *s in v.subviews) { UILabel *l = SIMLabelSaying(s, text); if (l) return l; }
@@ -1733,6 +1861,18 @@ static void TestTallText(void) {
   UIView *fields = when.subviews.firstObject, *hour = fields.subviews.lastObject; [fields layoutIfNeeded];
   CGRect hourAt = [hour convertRect:hour.bounds toView:when];
   CHECK(fabs(hourAt.origin.y - 27) < 0.01); CHECK(fabs(hourAt.size.height - 36) < 0.01); CHECK(fabs(CGRectGetMaxX(hourAt) - 360) < 0.01);
+  // Centers of a scroll view are those of its frame, also for its content, so this one gets a width.
+  UIScrollView *around = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, 300, 200)];
+  UIView *inner = [UIView new]; inner.translatesAutoresizingMaskIntoConstraints = NO; [around addSubview:inner];
+  [NSLayoutConstraint activateConstraints:@[
+    [inner.leadingAnchor constraintEqualToAnchor:around.leadingAnchor], [inner.trailingAnchor constraintEqualToAnchor:around.trailingAnchor],
+    [inner.topAnchor constraintEqualToAnchor:around.topAnchor], [inner.bottomAnchor constraintEqualToAnchor:around.bottomAnchor],
+    [inner.centerXAnchor constraintEqualToAnchor:around.centerXAnchor], [inner.heightAnchor constraintEqualToConstant:500]]];
+  [around layoutIfNeeded];
+  CHECK(CGRectEqualToRect(inner.frame, CGRectMake(0, 0, 300, 500))); CHECK(CGSizeEqualToSize(around.contentSize, CGSizeMake(300, 500)));
+  // A text layer takes its font as Core Foundation's type.
+  CATextLayer *plain = [CATextLayer layer]; plain.font = (__bridge const void *)[UIFont systemFontOfSize:9];
+  CHECK([((__bridge UIFont *)plain.font) isKindOfClass:[UIFont class]]);
   // A new data source doesn't go through an app's own reloadData.
   SIMReloadSeen *list = [[SIMReloadSeen alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
   SIMGridReloadSeen *grid = [[SIMGridReloadSeen alloc] initWithFrame:CGRectMake(0, 0, 100, 100) collectionViewLayout:[UICollectionViewFlowLayout new]];
@@ -3929,6 +4069,134 @@ static void TestParts(void) {
 @implementation SIMOldOwner
 @end
 // What Interface Builder calls attributed text
+/// Keeps the content at 100, as layouts for chats do.
+@interface PinnedLayout : UICollectionViewFlowLayout { @public int times; } @end
+@implementation PinnedLayout
+- (BOOL)shouldInvalidateLayoutForBoundsChange:(CGRect)b { return YES; }
+- (void)invalidateLayoutWithContext:(UICollectionViewLayoutInvalidationContext *)c {
+  if (times++ < 50 && self.collectionView) c.contentOffsetAdjustment = CGPointMake(0, 100 - self.collectionView.contentOffset.y);
+  [super invalidateLayoutWithContext:c];
+}
+@end
+static void TestLayoutThatMovesContent(void) {
+  PinnedLayout *l = [PinnedLayout new];
+  UICollectionView *v = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 0, 300, 400) collectionViewLayout:l];
+  [v layoutIfNeeded];
+  l->times = 0;
+  v.contentOffset = CGPointMake(0, 40);
+  CHECK(v.contentOffset.y == 100 && l->times < 5);
+}
+/// Keeps its own number of items, as ChatLayout does.
+@interface OwnListLayout : UICollectionViewFlowLayout { @public NSInteger items; BOOL counted; } @end
+@implementation OwnListLayout { BOOL _again; }
+- (void)invalidateLayoutWithContext:(UICollectionViewLayoutInvalidationContext *)c { _again = _again || c.invalidateEverything; counted = c.invalidateDataSourceCounts; [super invalidateLayoutWithContext:c]; }
+- (void)prepareLayout { if (_again) items = [self.collectionView numberOfItemsInSection:0]; _again = NO; [super prepareLayout]; }
+- (void)prepareForCollectionViewUpdates:(NSArray<UICollectionViewUpdateItem *> *)u { for (UICollectionViewUpdateItem *i in u) items += i.updateAction == UICollectionUpdateActionInsert ? 1 : i.updateAction == UICollectionUpdateActionDelete ? -1 : 0; [super prepareForCollectionViewUpdates:u]; }
+@end
+@interface ChangingItems : NSObject <UICollectionViewDataSource> { @public NSInteger n; } @end
+@implementation ChangingItems
+- (NSInteger)collectionView:(UICollectionView *)v numberOfItemsInSection:(NSInteger)s { return n; }
+- (UICollectionViewCell *)collectionView:(UICollectionView *)v cellForItemAtIndexPath:(NSIndexPath *)p { return [v dequeueReusableCellWithReuseIdentifier:@"c" forIndexPath:p]; }
+@end
+static void TestLayoutThatCounts(void) {
+  OwnListLayout *l = [OwnListLayout new];
+  ChangingItems *d = [ChangingItems new]; d->n = 3;
+  UICollectionView *v = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 0, 300, 400) collectionViewLayout:l];
+  [v registerClass:[UICollectionViewCell class] forCellWithReuseIdentifier:@"c"];
+  v.dataSource = d;
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
+  [w addSubview:v]; w.hidden = NO;
+  [v reloadData]; CHECK(l->counted); [v layoutIfNeeded];
+  CHECK(l->items == 3);
+  [v performBatchUpdates:^{ d->n = 5; [v deleteItemsAtIndexPaths:@[ [NSIndexPath indexPathForItem:0 inSection:0] ]]; [v insertItemsAtIndexPaths:@[ [NSIndexPath indexPathForItem:0 inSection:0], [NSIndexPath indexPathForItem:3 inSection:0], [NSIndexPath indexPathForItem:4 inSection:0] ]]; } completion:nil];
+  [v layoutIfNeeded];
+  CHECK(l->items == 5);
+  [v reloadData];  // and changes right after a reload
+  [v performBatchUpdates:^{ d->n = 6; [v insertItemsAtIndexPaths:@[ [NSIndexPath indexPathForItem:0 inSection:0] ]]; } completion:nil];
+  [v layoutIfNeeded];
+  CHECK(l->items == 6);
+  w.hidden = YES;
+}
+// ChatLayout forgets its sizes in invalidateLayout, and hears them again from the cells on screen.
+@interface ForgetfulLayout : UICollectionViewLayout { @public CGFloat height; } @end
+@implementation ForgetfulLayout
+- (CGSize)collectionViewContentSize { return CGSizeMake(300, height ?: 10); }
+- (void)invalidateLayout { height = 0; [super invalidateLayout]; }
+- (UICollectionViewLayoutAttributes *)layoutAttributesForItemAtIndexPath:(NSIndexPath *)p {
+  UICollectionViewLayoutAttributes *a = [UICollectionViewLayoutAttributes layoutAttributesForCellWithIndexPath:p];
+  a.frame = CGRectMake(0, 0, 300, height ?: 10);
+  return a;
+}
+- (NSArray *)layoutAttributesForElementsInRect:(CGRect)r { return @[ [self layoutAttributesForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]] ]; }
+- (BOOL)shouldInvalidateLayoutForPreferredLayoutAttributes:(UICollectionViewLayoutAttributes *)p withOriginalAttributes:(UICollectionViewLayoutAttributes *)o {
+  if (height == p.size.height) return NO;
+  height = p.size.height;
+  return YES;
+}
+@end
+@interface TallCell : UICollectionViewCell @end
+@implementation TallCell
+- (UICollectionViewLayoutAttributes *)preferredLayoutAttributesFittingAttributes:(UICollectionViewLayoutAttributes *)a { a = [a copy]; a.size = CGSizeMake(300, 70); return a; }
+@end
+static void TestLayoutThatForgets(void) {
+  ForgetfulLayout *l = [ForgetfulLayout new];
+  ChangingItems *d = [ChangingItems new]; d->n = 1;
+  UICollectionView *v = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 0, 300, 400) collectionViewLayout:l];
+  [v registerClass:[TallCell class] forCellWithReuseIdentifier:@"c"];
+  v.dataSource = d;
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
+  [w addSubview:v]; w.hidden = NO; [v layoutIfNeeded];
+  CHECK(v.visibleCells.firstObject.frame.size.height == 70);
+  [l invalidateLayout]; [v layoutIfNeeded];
+  CHECK(v.visibleCells.firstObject.frame.size.height == 70, "%g", v.visibleCells.firstObject.frame.size.height);
+  w.hidden = YES;
+}
+// "Please / be patient", not "Please be / patient". Measured on iOS 18.0 and 27.2.
+static void TestLastWordHasCompany(void) {
+  UIFont *f = [UIFont boldSystemFontOfSize:26];
+  CGFloat (^wide)(NSString *) = ^CGFloat(NSString *t) { return [t sizeWithAttributes:@{NSFontAttributeName : f}].width; };
+  UILabel *l = [UILabel new]; l.font = f; l.numberOfLines = 0; l.text = @"Please be patient";
+  CGSize s = [l sizeThatFits:CGSizeMake(wide(@"be patient") + 2, 0)];
+  CHECK(fabs(s.width - wide(@"be patient")) < 2, "%g", s.width);
+  l.lineBreakStrategy = NSLineBreakStrategyNone;
+  CGSize old = [l sizeThatFits:CGSizeMake(wide(@"be patient") + 2, 0)];
+  CHECK(old.width != s.width && old.height == s.height, "%g %g", old.width, s.width);
+  l.lineBreakStrategy = NSLineBreakStrategyStandard; l.text = @"A be patientpatient";  // the first line would get much shorter
+  CHECK(fabs([l sizeThatFits:CGSizeMake(wide(@"patientpatient") + 2, 0)].width - wide(@"patientpatient")) < 2);
+}
+@interface LateRows : NSObject <UIPickerViewDataSource, UIPickerViewDelegate> { @public NSInteger rows; } @end
+@implementation LateRows
+- (NSInteger)numberOfComponentsInPickerView:(UIPickerView *)p { return 1; }
+- (NSInteger)pickerView:(UIPickerView *)p numberOfRowsInComponent:(NSInteger)c { return rows; }
+- (NSString *)pickerView:(UIPickerView *)p titleForRow:(NSInteger)r forComponent:(NSInteger)c { return [NSString stringWithFormat:@"%ld", (long)r]; }
+@end
+static void TestPickerRowsBeforeShown(void) {
+  LateRows *from = [LateRows new];
+  UIPickerView *p = [UIPickerView new];
+  from->rows = 1; p.dataSource = from; p.delegate = from;
+  [p selectRow:2 inComponent:0 animated:NO];
+  from->rows = 5;
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
+  [w addSubview:p];
+  CHECK([p numberOfRowsInComponent:0] == 5 && [p selectedRowInComponent:0] == 2);
+  [p selectRow:3 inComponent:0 animated:NO];
+  [p removeFromSuperview]; [w addSubview:p]; [w layoutIfNeeded];
+  CHECK([p selectedRowInComponent:0] == 3);  // the choice stays
+}
+@interface OldOutlets : NSObject { @public UILabel *name; __weak UILabel *_other; NSInteger count; } @end
+@implementation OldOutlets @end
+static void TestOutletsInVariables(void) {
+  NSDictionary *owner = @{@"class" : @"OldOutlets", @"customClass" : @"OldOutlets", @"id" : @"o", @"outlets" : @[ @{@"property" : @"name", @"destination" : @"a"}, @{@"property" : @"other", @"destination" : @"b"} ]};
+  NSData *data = [NSJSONSerialization dataWithJSONObject:@{@"objects" : @[ owner, @{@"class" : @"UILabel", @"id" : @"a"}, @{@"class" : @"UILabel", @"id" : @"b"} ]} options:0 error:NULL];
+  OldOutlets *o; __weak UILabel *first;
+  @autoreleasepool {
+    NSArray *made = [[UINib nibWithData:data bundle:nil] instantiateWithOwner:nil options:nil];
+    CHECK(made.count == 3);
+    o = made.firstObject; first = made[1];
+    CHECK([o isKindOfClass:OldOutlets.class] && o->name == made[1] && o->_other == made[2]);
+  }
+  CHECK(first && o->name == first && !o->_other);  // one is kept, and the weak one isn't
+}
 static void TestStyledTextInNibs(void) {
   NSData *old = [NSJSONSerialization dataWithJSONObject:@{@"objects" : @[
     @{@"class" : @"UILabel", @"id" : @"x"}, @{@"class" : @"UIView", @"id" : @"y"},
@@ -4146,7 +4414,7 @@ static void TestLinks(void) {
     TestFirstLayout(); TestTabDuringPop(); TestLinksAndShaking();
   TestParts();
     TestBarThatChangesInLayout();
-  TestStyledTextInNibs();
+  TestPickerRowsBeforeShown(); TestLayoutThatMovesContent(); TestLayoutThatCounts(); TestLayoutThatForgets(); TestLastWordHasCompany(); TestOutletsInVariables(); TestStyledTextInNibs();
   TestChatFeedback(); TestLooseWindows(); TestEarlyBarLook();
     TestRefilling();
     TestBackTitles();
@@ -10632,7 +10900,7 @@ static void TestLayerKinds(NSString *dir) {
   }
   CATextLayer *wrap = [CATextLayer layer];
   wrap.frame = CGRectMake(240, 60, 130, 110);
-  wrap.string = @"Several centred lines in bold"; wrap.font = [UIFont boldSystemFontOfSize:1]; wrap.fontSize = 20; wrap.wrapped = YES;
+  wrap.string = @"Several centred lines in bold"; wrap.font = (__bridge const void *)[UIFont boldSystemFontOfSize:1]; wrap.fontSize = 20; wrap.wrapped = YES;
   wrap.alignmentMode = kCAAlignmentCenter; wrap.foregroundColor = UIColor.redColor.CGColor;
   [root.layer addSublayer:wrap];
   CATextLayer *middle = [CATextLayer layer];
@@ -13676,6 +13944,7 @@ int main(int argc, char **argv) {
       if (argc > 3) {  // one test alone, while working on it
         gWindow = UIApplication.sharedApplication.keyWindow ?: gWindow;
         if (!strcmp(argv[3], "title")) TestTitleMenu(dir);
+        if (!strcmp(argv[3], "narrow")) { TestNarrowTables(); TestWrappedButtons(); TestFixedPaths(); TestScrollViewInMovedCard(); TestContentUnderBars(); TestBarBeforeLayout(); }
         if (!strcmp(argv[3], "hole")) TestScaledHole(dir);
         if (!strcmp(argv[3], "centers")) TestCrowdedCenters();
         if (!strcmp(argv[3], "reload")) TestReloadKeepsViews();
@@ -13733,6 +14002,7 @@ int main(int argc, char **argv) {
       TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal(); TestAccessoryPages(); TestLinks();
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestConstraintInWeakOutlet(); TestLabelSettingsByName(); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarImageInsets(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames(); TestMaskMoves();
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
+    TestNarrowTables(); TestWrappedButtons(); TestFixedPaths(); TestScrollViewInMovedCard(); TestContentUnderBars(); TestBarBeforeLayout();
     TestCommonNames();
     TestGeometryText();
     TestOwnViewsBesideLabels(); TestAnchorsInReusedRows(); TestLateAlertActions(); TestOwnBars(); TestBarButtonWithoutTarget(); TestWideSymbolInBar(); TestBarHiddenByApp(); TestInsetBeforeFirstLayout(); TestTurnedCells(); TestOwnDealloc(); TestBarRegions(); TestDynamicRangeNames(); TestRestlessLayout(); TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestReleasedWindows(); TestReleasedFields(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);

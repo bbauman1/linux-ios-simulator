@@ -29,6 +29,9 @@
 #ifndef CF_RETURNS_NOT_RETAINED
 #define CF_RETURNS_NOT_RETAINED __attribute__((cf_returns_not_retained))
 #endif
+#ifndef CF_RELEASES_ARGUMENT
+#define CF_RELEASES_ARGUMENT __attribute__((cf_consumed))
+#endif
 #ifndef CF_CONSUMED
 #define CF_CONSUMED __attribute__((cf_consumed))
 #endif
@@ -90,7 +93,6 @@ typedef NSUUID *CFUUIDRef;
 typedef NSLocale *CFLocaleRef;
 typedef NSRunLoop *CFRunLoopRef;
 typedef NSTimer *CFRunLoopTimerRef;
-typedef id CFRunLoopObserverRef, CFRunLoopSourceRef;
 // For functions that a header has in full. Swift code can't call these, as on Apple's systems.
 CF_EXPORT CFTypeRef CFRetain(CFTypeRef o);
 CF_EXPORT void CFRelease(CFTypeRef o);
@@ -439,4 +441,18 @@ CF_EXPORT CFStringRef CFURLCreateStringByReplacingPercentEscapesUsingEncoding(CF
 static inline __attribute__((overloadable)) CF_RETURNS_RETAINED CGGradientRef CGGradientCreateWithColors(CGColorSpaceRef space, CFArrayRef colors, const CGFloat *locations) {
   return CGGradientCreateWithColors(space, (__bridge NSArray *)colors, locations);
 }
+#ifndef __swift__  // Swift has its own
+typedef CF_ENUM(CFIndex, CFNumberFormatterStyle) {
+  kCFNumberFormatterNoStyle = 0, kCFNumberFormatterDecimalStyle = 1, kCFNumberFormatterCurrencyStyle = 2, kCFNumberFormatterPercentStyle = 3, kCFNumberFormatterScientificStyle = 4,
+  kCFNumberFormatterSpellOutStyle = 5, kCFNumberFormatterOrdinalStyle = 6, kCFNumberFormatterCurrencyISOCodeStyle = 8, kCFNumberFormatterCurrencyPluralStyle = 9, kCFNumberFormatterCurrencyAccountingStyle = 10
+};
+typedef CF_OPTIONS(CFOptionFlags, CFCalendarUnit) {
+  kCFCalendarUnitEra = 1 << 1, kCFCalendarUnitYear = 1 << 2, kCFCalendarUnitMonth = 1 << 3, kCFCalendarUnitDay = 1 << 4, kCFCalendarUnitHour = 1 << 5, kCFCalendarUnitMinute = 1 << 6,
+  kCFCalendarUnitSecond = 1 << 7, kCFCalendarUnitWeekday = 1 << 9, kCFCalendarUnitWeekdayOrdinal = 1 << 10, kCFCalendarUnitQuarter = 1 << 11, kCFCalendarUnitWeekOfMonth = 1 << 12,
+  kCFCalendarUnitWeekOfYear = 1 << 13, kCFCalendarUnitYearForWeekOfYear = 1 << 14
+};
+typedef CF_ENUM(CFIndex, CFDateFormatterStyle) {
+  kCFDateFormatterNoStyle = 0, kCFDateFormatterShortStyle = 1, kCFDateFormatterMediumStyle = 2, kCFDateFormatterLongStyle = 3, kCFDateFormatterFullStyle = 4
+};
+#endif
 #endif

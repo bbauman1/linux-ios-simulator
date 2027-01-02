@@ -175,6 +175,7 @@ CF_EXPORT CMTime CMSampleBufferGetDecodeTimeStamp(CMSampleBufferRef _Nonnull b);
 CF_EXPORT size_t CMSampleBufferGetTotalSampleSize(CMSampleBufferRef _Nonnull b);
 CF_EXPORT size_t CMSampleBufferGetSampleSize(CMSampleBufferRef _Nonnull b, CMItemCount index) CF_SWIFT_NAME(CMSampleBufferGetSampleSize(_:at:));
 CF_EXPORT Boolean CMSampleBufferIsValid(CMSampleBufferRef _Nonnull b);
+CF_EXPORT OSStatus CMSampleBufferInvalidate(CMSampleBufferRef _Nonnull b);
 
 // MARK: Clocks. A timebase runs at a rate of its own on top of a clock.
 typedef struct SIM_CF(id) OpaqueCMClock *CMClockRef;

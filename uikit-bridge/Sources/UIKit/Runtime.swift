@@ -315,6 +315,8 @@ final class _Classes: @unchecked Sendable {
     private var entries: [ObjectIdentifier: [_Entry]] = [:]
     var members: [ObjectIdentifier: _SIMMembers] = [:], registered: [AnyClass] = []
     var inits: [ObjectIdentifier: () -> AnyObject] = [:]  // see _simInit
+    /// The names that classes have in Objective-C, from `@objc(Name)`.
+    var given: [ObjectIdentifier: String] = [:]
     private var boxes: [ObjectIdentifier: _P] = [:]  // classes of Swift objects that aren't UIKit's
     private var loaded = 0
     private var conforming: [ObjectIdentifier: [Int]] = [:]
@@ -357,6 +359,7 @@ final class _Classes: @unchecked Sendable {
         add(to: c, t)
         so_add_method(c, so_sel("init"), unsafeBitCast(_plainInit, to: _P.self), "@@:", nil)  // does nothing where the headers name an `init`
         so_peer_ready(c)
+        if let name = given[ObjectIdentifier(t)] { so_class_also(c, name) }
         return c
     }
     /// The selector of a method or property of a framework class, by its Swift name.
@@ -454,6 +457,7 @@ final class _Classes: @unchecked Sendable {
         add(to: c, t)
         so_add_method(c, so_sel("init"), unsafeBitCast(_boxInit, to: _P.self), "@@:", nil)
         so_peer_ready(c)
+        if let name = given[ObjectIdentifier(t)] { so_class_also(c, name) }
         return c
     }
     /// Takes `p`, made by Objective-C, as the other half of a new Swift object.

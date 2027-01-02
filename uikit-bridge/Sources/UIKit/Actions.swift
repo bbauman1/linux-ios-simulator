@@ -64,6 +64,8 @@ public func _simMembers<T>(_ type: T.Type, _ names: [String], _ actions: [String
 }
 /// The class's `@objc init()`, which isn't an override in Swift when the parent has other initializers. Objective-C's `init` reaches it all the same.
 public func _simInit(_ type: AnyClass, _ make: @escaping @MainActor @Sendable () -> AnyObject) { _classes.inits[ObjectIdentifier(type)] = unsafeBitCast(make, to: (() -> AnyObject).self) }
+/// The name that a class has in Objective-C. Storyboards and NSClassFromString find it by that one too.
+public func _simObjCName(_ type: AnyClass, _ name: String) { _classes.given[ObjectIdentifier(type)] = name; FoundationAdditions._simGivenNames[name] = type }
 public struct _SIMArguments {
     var a: [Any?]
     public func callAsFunction<T>(_ i: Int) -> T {

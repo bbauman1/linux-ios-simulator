@@ -109,10 +109,10 @@ extension CGPath {
   public func mutableCopy() -> CGMutablePath? { CGPathCreateMutableCopy(self) }
   public func copy(using transform: UnsafePointer<CGAffineTransform>?) -> CGPath? { CGPathCreateCopyByTransformingPath(self, transform) }
   public func copy(strokingWithWidth width: CGFloat, lineCap: CGLineCap, lineJoin: CGLineJoin, miterLimit: CGFloat, transform: CGAffineTransform = .identity) -> CGPath {
-    with(transform) { CGPathCreateCopyByStrokingPath(self, $0, width, lineCap, lineJoin, miterLimit) } ?? CGMutablePath()
+    with(transform) { CGPath(__byStroking: self, transform: $0, lineWidth: width, lineCap: lineCap, lineJoin: lineJoin, miterLimit: miterLimit) } ?? CGMutablePath()
   }
   public func copy(dashingWithPhase phase: CGFloat, lengths: [CGFloat], transform: CGAffineTransform = .identity) -> CGPath {
-    with(transform) { CGPathCreateCopyByDashingPath(self, $0, phase, lengths, lengths.count) } ?? CGMutablePath()
+    with(transform) { CGPath(__byDashing: self, transform: $0, phase: phase, lengths: lengths, count: lengths.count) } ?? CGMutablePath()
   }
   public func union(_ other: CGPath, using rule: CGPathFillRule = .winding) -> CGPath { CGPathCreateCopyByUnioningPath(self, other, rule == .evenOdd) ?? self }
   public func intersection(_ other: CGPath, using rule: CGPathFillRule = .winding) -> CGPath { CGPathCreateCopyByIntersectingPath(self, other, rule == .evenOdd) ?? self }

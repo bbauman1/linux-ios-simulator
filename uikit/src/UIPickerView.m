@@ -16,7 +16,7 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
 @interface UIPickerView (SIMComponents)
 - (NSInteger)simComponentOf:(UIView *)column;
 @end
-@implementation _UIPickerColumn { NSMutableDictionary<NSNumber *, UIView *> *_shown; NSMutableArray<UIView *> *_spare; BOOL _placed; NSInteger _told; }
+@implementation _UIPickerColumn { NSInteger _wanted; NSMutableDictionary<NSNumber *, UIView *> *_shown; NSMutableArray<UIView *> *_spare; BOOL _placed; NSInteger _told; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
     _shown = [NSMutableDictionary new]; _spare = [NSMutableArray new];
@@ -35,11 +35,12 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
 - (void)reload {
   for (UIView *v in _shown.allValues) [v removeFromSuperview];
   [_shown removeAllObjects]; [_spare removeAllObjects];
-  _chosen = MAX(0, MIN(_rows - 1, _chosen));
+  _chosen = MAX(0, MIN(_rows - 1, _wanted));
   _placed = NO;
   [self setNeedsLayout];
 }
 - (void)choose:(NSInteger)row animated:(BOOL)a {
+  _wanted = row;  // perhaps one of the rows that come later
   _chosen = _told = MAX(0, MIN(_rows - 1, row));
   if (!_placed) return;
   [self setContentOffset:CGPointMake(0, _chosen * _rowHeight - self.simGap) animated:a];
@@ -93,7 +94,7 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
 }
 - (CGFloat)simStiffWithin { return _rowHeight; }
 - (void)simStopped {
-  _chosen = MAX(0, MIN(_rows - 1, (NSInteger)round((self.contentOffset.y + self.simGap) / _rowHeight)));
+  _wanted = _chosen = MAX(0, MIN(_rows - 1, (NSInteger)round((self.contentOffset.y + self.simGap) / _rowHeight)));
   if (_chosen == _told) return;
   _told = _chosen;
   if (_picked) _picked(_chosen);
@@ -189,6 +190,11 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
     [self addSubview:c];
   }
   for (NSInteger i = 0; i < n; i++) [self simReload:i];
+}
+/// Apps select a row before they have all their rows, and count on the picker asking again when it is shown (IQDropDownTextField).
+- (void)didMoveToWindow {
+  [super didMoveToWindow];
+  if (self.window) { _loaded = NO; [self setNeedsLayout]; }
 }
 - (void)simReload:(NSInteger)i {
   _UIPickerColumn *c = _columns[i];

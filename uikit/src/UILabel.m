@@ -20,6 +20,7 @@ static BOOL SIMSizesItself(UILabel *l) {
     _shadowOffset = CGSizeMake(0, -1);
     _enabled = YES;
     _lineBreakMode = NSLineBreakByTruncatingTail;
+    _lineBreakStrategy = NSLineBreakStrategyStandard;
     _textAlignment = NSTextAlignmentNatural;
   }
   return self;
@@ -84,8 +85,38 @@ static BOOL SIMSizesItself(UILabel *l) {
   if (_drawsShadow) [s addAttribute:NSForegroundColorAttributeName value:color range:NSMakeRange(0, s.length)];
   return s;
 }
+- (void)setLineBreakStrategy:(NSLineBreakStrategy)s { if (s == _lineBreakStrategy) return; _lineBreakStrategy = s; [self simChanged]; }
+// The place of the space at which a text of two lines breaks earlier, so that its last word isn't alone. Not when the first line
+// gets much shorter than the last one. The same rule and limit as SwiftUI's Text, measured on iOS 18.0 and 27.2.
+static NSInteger EarlierBreak(NSString *t, SrTextLayout *l, BOOL flipped) {
+  SrTextLine above, last;
+  if (sr_text_layout_line_count(l) != 2 || !sr_text_layout_line(l, 0, &above) || !sr_text_layout_line(l, 1, &last)) return NSNotFound;
+  const NSInteger first = above.range.location, start = last.range.location, end = MIN(start + (NSInteger)last.range.length, (NSInteger)t.length);
+  if (start <= first || start >= end || end != (NSInteger)t.length || [t characterAtIndex:start - 1] != ' ') return NSNotFound;
+  if ([[t substringWithRange:NSMakeRange(start, end - start)] rangeOfCharacterFromSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].length) return NSNotFound;
+  NSInteger place = start - 1;
+  while (place > first && [t characterAtIndex:place] == ' ') place--;
+  while (place > first && [t characterAtIndex:place] != ' ') place--;
+  if (place <= first) return NSNotFound;
+  double (^width)(NSInteger) = ^double(NSInteger i) { double x = sr_text_layout_caret(l, i).origin.x; return flipped ? above.rect.origin.x + above.rect.size.width - x : x - above.rect.origin.x; };
+  const double left = width(place);
+  return left >= (width(start - 1) - left + last.rect.size.width) * 0.58 ? place : NSNotFound;
+}
 - (SrTextLayout *)simLayout:(CGSize)limit lines:(NSInteger)n {
-  return SIMCreateTextLayout([self simStyled], limit, n, _textAlignment, _lineBreakMode);
+  NSAttributedString *s = [self simStyled];
+  SrTextLayout *l = SIMCreateTextLayout(s, limit, n, _textAlignment, _lineBreakMode);
+  if (limit.width <= 0 || n == 1 || _lineBreakMode == NSLineBreakByCharWrapping || _lineBreakMode == NSLineBreakByClipping) return l;
+  // A paragraph style of the app's own decides for itself.
+  NSParagraphStyle *own = s.length ? [s attribute:NSParagraphStyleAttributeName atIndex:0 effectiveRange:NULL] : nil;
+  if (!((own ? own.lineBreakStrategy : _lineBreakStrategy) & NSLineBreakStrategyPushOut) || sr_text_layout_is_truncated(l)) return l;
+  const NSInteger place = EarlierBreak(s.string, l, self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft);
+  if (place == NSNotFound) return l;
+  NSMutableAttributedString *moved = [s mutableCopy];
+  [moved replaceCharactersInRange:NSMakeRange(place, 1) withString:@"\u2028"];
+  SrTextLayout *new = SIMCreateTextLayout(moved, limit, n, _textAlignment, _lineBreakMode);
+  const BOOL good = sr_text_layout_line_count(new) == 2;
+  sr_release(good ? l : new);
+  return good ? new : l;
 }
 - (CGSize)simSize:(CGSize)limit lines:(NSInteger)n {
   if (!self.text.length) return CGSizeZero;

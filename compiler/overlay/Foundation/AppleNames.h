@@ -357,6 +357,9 @@ extern NSNotificationName const NSUndoManagerDidCloseUndoGroupNotification;
 - (BOOL)writeToURL:(nonnull NSURL *)url error:(NSError *_Nullable *_Nullable)error;
 @end
 
+/// A port that only keeps a run loop going, which is what apps make them for
+@interface NSMachPort : NSPort
+@end
 @interface NSOperation (AppleNames)
 @property(copy, nullable) NSString *name;
 @end

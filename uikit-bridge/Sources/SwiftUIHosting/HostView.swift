@@ -297,7 +297,9 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     /// What the views want of the status bar and the bar for swiping home
     private(set) var statusBar = StatusBarWish()
     var onStatusBar: (() -> Void)?, onBar: ((HostedBar) -> Void)?
-    private var barChanges = 0
+    private var barChanges = 0, contentUnder = (top: false, bottom: false)
+    /// Told when content starts or stops to go on under the bars
+    var onContentUnder: ((_ top: Bool, _ bottom: Bool) -> Void)?
     /// When the animations of the last change end that isn't one of a loop, and whether a loop has changed something since
     private var end = 0.0, loops = false
     /// The size that the last frame passed on. Asking for the size works out changes too, so comparing before and after a frame isn't enough.
@@ -319,6 +321,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
             if host.isOnlyLooping { loops = true } else { (loops, end) = (false, animator.end) }
             elementsAreOld = true
             if statusBar != host.statusBar { statusBar = host.statusBar; onStatusBar?() }
+            if contentUnder != host.contentUnder { contentUnder = host.contentUnder; onContentUnder?(contentUnder.top, contentUnder.bottom) }
             if barChanges != host.barChanges { barChanges = host.barChanges; onBar?(host.hostedBar) }
             if sizesContent, toldSize != intrinsicContentSize { toldSize = intrinsicContentSize; invalidateIntrinsicContentSize(); superview?.setNeedsLayout() }
             onIdealSize?(probe.ideal)
@@ -392,6 +395,31 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
         lift(touches) { host.fingerEnded($0.id, at: $0.touch.location(in: self), time: now()) }
         followFocus()
+    }
+    /// A drag that began on a UIKit view inside scrolls the SwiftUI views around it, unless the touch comes here anyway because that view leaves it to us.
+    func takesDrag(_ pan: UIPanGestureRecognizer) -> Bool {
+        let (start, moved) = before(pan)
+        return fingers.isEmpty && host.scrolls(from: start, by: moved)
+    }
+    /// A point a little behind the finger. The recognizer counts its movement only from where it begins, so the way there comes from the speed.
+    private func before(_ pan: UIPanGestureRecognizer) -> (start: CGPoint, moved: CGSize) {
+        let at = pan.location(in: self), v = pan.velocity(in: self), speed = max(hypot(v.x, v.y), 0.001)
+        let moved = CGSize(width: v.x / speed * 11, height: v.y / speed * 11)
+        return (CGPoint(x: at.x - moved.width, y: at.y - moved.height), moved)
+    }
+    private var dragFinger: Int?
+    func dragged(_ pan: UIPanGestureRecognizer) {
+        let at = pan.location(in: self)
+        switch pan.state {
+        case .began:
+            lastFinger += 1
+            dragFinger = lastFinger
+            host.fingerBegan(lastFinger, at: before(pan).start, time: now())
+            host.fingerMoved(lastFinger, to: at, time: now())
+        case .changed: if let dragFinger { host.fingerMoved(dragFinger, to: at, time: now()) }
+        case .ended: if let id = dragFinger { dragFinger = nil; host.fingerEnded(id, at: at, time: now()) }
+        default: if let id = dragFinger { dragFinger = nil; host.fingerCancelled(id, time: now()) }
+        }
     }
     private func lift(_ touches: Set<UITouch>, _ end: ((touch: UITouch, id: Int)) -> Void) {
         let lifted = fingers.filter { touches.contains($0.touch) }
@@ -468,7 +496,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         var order: [UIView] = []
         for (i, p) in places.enumerated() {
             let view = placeViews[p.id] ?? PlaceView(embedded[p.id]!)
-            if placeViews[p.id] == nil { placeViews[p.id] = view; view.shows = { [weak self] in self?.needsRender = true; self?.setNeedsLayout() } }
+            if placeViews[p.id] == nil { placeViews[p.id] = view; view.host = self; view.shows = { [weak self] in self?.needsRender = true; self?.setNeedsLayout() } }
             // `preferredColorScheme` and `environment(\.colorScheme, …)` count for the UIKit views inside too
             let scheme = environments[p.id]?.colorScheme, style: UIUserInterfaceStyle = scheme == nil || (scheme == .dark) == isDark ? .unspecified : scheme == .dark ? .dark : .light
             if view.overrideUserInterfaceStyle != style { view.overrideUserInterfaceStyle = style }

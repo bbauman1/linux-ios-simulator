@@ -286,6 +286,36 @@ bool SecTrustEvaluateWithError(SecTrustRef trust, CFErrorRef *error) {
   if (error) *error = (__bridge_retained CFErrorRef)[NSError errorWithDomain:NSOSStatusErrorDomain code:errSecUnimplemented userInfo:nil];
   return false;
 }
+@interface SIMCertificate : NSObject { @public NSData *data; } @end
+@implementation SIMCertificate
+- (BOOL)isEqual:(id)o { return [o isKindOfClass:SIMCertificate.class] && [data isEqual:((SIMCertificate *)o)->data]; }
+- (NSUInteger)hash { return data.hash; }
+@end
+@interface SIMTrust : NSObject { @public NSArray *chain; } @end
+@implementation SIMTrust @end
+SecCertificateRef SecCertificateCreateWithData(CFAllocatorRef a, CFDataRef data) {
+  NSData *d = (__bridge NSData *)data;
+  if (d.length < 2 || *(const uint8_t *)d.bytes != 0x30) return NULL;  // not a DER sequence
+  SIMCertificate *c = [SIMCertificate new]; c->data = [d copy];
+  return (__bridge_retained SecCertificateRef)c;
+}
+CFDataRef SecCertificateCopyData(SecCertificateRef c) { return c ? (__bridge_retained CFDataRef)((__bridge SIMCertificate *)c)->data : NULL; }
+OSStatus SecTrustCreateWithCertificates(CFTypeRef certificates, CFTypeRef policies, SecTrustRef *trust) {
+  id c = (__bridge id)certificates;
+  if (!trust || !c) return errSecParam;
+  SIMTrust *t = [SIMTrust new]; t->chain = [c isKindOfClass:NSArray.class] ? [c copy] : @[c];
+  *trust = (__bridge_retained SecTrustRef)t;
+  return errSecSuccess;
+}
+static NSArray *Chain(SecTrustRef t) { return t ? ((__bridge SIMTrust *)t)->chain : nil; }
+CFIndex SecTrustGetCertificateCount(SecTrustRef t) { return Chain(t).count; }
+SecCertificateRef SecTrustGetCertificateAtIndex(SecTrustRef t, CFIndex i) { NSArray *c = Chain(t); return i >= 0 && i < (CFIndex)c.count ? (__bridge SecCertificateRef)c[i] : NULL; }
+CFArrayRef SecTrustCopyCertificateChain(SecTrustRef t) { return t ? (__bridge_retained CFArrayRef)Chain(t) : NULL; }
+SecKeyRef SecTrustCopyPublicKey(SecTrustRef t) { return NULL; }
+SecKeyRef SecTrustCopyKey(SecTrustRef t) { return NULL; }
+OSStatus SecTrustSetPolicies(SecTrustRef t, CFTypeRef p) { return t ? errSecSuccess : errSecParam; }
+OSStatus SecTrustSetAnchorCertificates(SecTrustRef t, CFArrayRef c) { return t ? errSecSuccess : errSecParam; }
+OSStatus SecTrustSetAnchorCertificatesOnly(SecTrustRef t, Boolean only) { return t ? errSecSuccess : errSecParam; }
 const CFStringRef kSecPolicyAppleX509Basic = CFSTR("kSecPolicyAppleX509Basic"), kSecPolicyAppleSSL = CFSTR("kSecPolicyAppleSSL");
 SecPolicyRef SecPolicyCreateBasicX509(void) { return (__bridge_retained SecPolicyRef)[@"kSecPolicyAppleX509Basic" mutableCopy]; }
 SecPolicyRef SecPolicyCreateSSL(Boolean server, CFStringRef hostname) { return (__bridge_retained SecPolicyRef)[@"kSecPolicyAppleSSL" mutableCopy]; }

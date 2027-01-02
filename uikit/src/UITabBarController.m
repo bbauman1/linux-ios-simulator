@@ -262,6 +262,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
 - (void)setShadowImage:(UIImage *)i { _shadowImage = i; [self simBackground]; }
 - (UITabBarAppearance *)simLookFor:(UITabBarItem *)i { return (UITabBarAppearance *)SIMBarLook(self, i, _simShowsBackground || Glass()); }
 - (void)simAppearanceChanged { [self simBackground]; [self simColors]; }
+- (void)setBarStyle:(UIBarStyle)s { _barStyle = s; [self simBackground]; }
 - (void)simBackground {
   UIBarAppearance *look = [self simLookFor:_selectedItem];
   if (Glass()) {
@@ -277,11 +278,12 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
     if (_shadowImage) { look.shadowColor = nil; look.shadowImage = _shadowImage.size.width > 0 ? _shadowImage : nil; }
     look.backgroundColor = _barTintColor;
   }
-  SIMApplyBarLook(_back, _line, look, SR_MATERIAL_BAR, self.traitCollection);
+  UITraitCollection *traits = _barStyle != UIBarStyleDefault ? [UITraitCollection simStyle:UIUserInterfaceStyleDark elevated:NO] : self.traitCollection;
+  SIMApplyBarLook(_back, _line, look, SR_MATERIAL_BAR, traits);
   if (look) return;
   _back.backgroundColor = _barTintColor;
   _line.backgroundColor = UIColor.separatorColor;
-  SIMSetMaterial(_back.layer, SR_MATERIAL_BAR, self.traitCollection, _simShowsBackground && !_barTintColor);
+  SIMSetMaterial(_back.layer, SR_MATERIAL_BAR, traits, _simShowsBackground && !_barTintColor);
   _line.alpha = _simShowsBackground ? 1 : 0;
 }
 - (void)simReload {
@@ -1593,10 +1595,11 @@ UIView *SIMViewOfTab(id tab) {
 - (void)simUpdateBackground {
   if (_tabBar.hidden) return;
   UINavigationController *n = self.simNav;
-  UIScrollView *s = SIMScrollOf(n ? n.simShown : self.simFront);
+  UIViewController *page = n ? n.simShown : self.simFront;
+  UIScrollView *s = SIMScrollOf(page);
   // Clear as long as nothing lies under the bar.
   if (_carrier) return;
-  _tabBar.simShowsBackground = s && s.contentSize.height - s.contentOffset.y > s.bounds.size.height - s.adjustedContentInset.bottom + 0.5;
+  _tabBar.simShowsBackground = !s ? (page.simContentUnder & UIRectEdgeBottom) != 0 : s.contentSize.height - s.contentOffset.y > s.bounds.size.height - s.adjustedContentInset.bottom + 0.5;
 }
 - (void)simContentScrolled:(UIScrollView *)s { [self simUpdateBackground]; }
 - (void)viewDidLayoutSubviews {

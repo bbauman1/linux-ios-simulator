@@ -254,5 +254,10 @@ extension Progress {
 extension NSCoder {
   public func decodeData() -> Data? { decodeDataObject() }
 }
-extension Locale { public static var isoCurrencyCodes: [String] { NSLocale.isoCurrencyCodes } }
+extension Locale {
+  public static var isoCurrencyCodes: [String] { NSLocale.isoCurrencyCodes }
+  public static var commonISOCurrencyCodes: [String] { NSLocale.commonISOCurrencyCodes }
+  public static var isoLanguageCodes: [String] { NSLocale.isoLanguageCodes }
+  public static var isoRegionCodes: [String] { NSLocale.isoCountryCodes }
+}
 public let MAXFLOAT = Float.greatestFiniteMagnitude
