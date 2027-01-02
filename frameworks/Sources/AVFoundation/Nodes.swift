@@ -176,6 +176,8 @@ open class AVAudioNode: NSObject, @unchecked Sendable {
   var passes: Bool { false }
   func width(_ bus: Int) -> Int { min(8, max(1, Int(outputFormat(forBus: bus).channelCount))) }
   func link(_ bus: Int, _ round: Round) -> Link? { round.graph.inputs[ObjectIdentifier(self)]?[bus] }
+  /// Before the next frames: parameters on their way to another value go on.
+  func glide(_ frames: Int) {}
   func begin() { guarded.withLock { clock = 0; moment = (0, 0) }; numbers = [:] }
   /// The next frames. If several nodes ask in one round, they get the same.
   final func output(_ bus: Int, _ frames: Int, _ round: Round) -> Block {
@@ -185,6 +187,7 @@ open class AVAudioNode: NSObject, @unchecked Sendable {
     guard !busy else { block.clear(); return block }  // connected in a circle
     busy = true; if bus == 0 { guarded.withLock { moment = (round.host, clock) } }
     if bus == 0, let asked = guarded.withLock({ asked }) { asked.hand(clock, frames, round.host) }
+    glide(frames)
     render(bus, block, round); busy = false
     let (tap, rate) = guarded.withLock { if bus == 0 { clock += Int64(frames) }; return (taps[bus], formats[bus]?.sampleRate) }
     tap?.hear(block, rate ?? outputFormat(forBus: bus).sampleRate, round.host, AVAudioEngine.calls); return block

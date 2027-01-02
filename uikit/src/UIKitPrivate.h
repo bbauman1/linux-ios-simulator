@@ -702,6 +702,7 @@ extern NSDictionary *SIMStyling(NSAttributedString *text, NSDictionary *typing, 
 extern void SIMListenForBanners(void);
 extern UIWindow *_Nullable SIMQuestionWindow(void);
 extern void SIMShowQuestion(NSString *title, NSString *message, NSString *refuse, NSString *allow, void (^answer)(BOOL allowed));
+extern void SIMShowReview(void (^answer)(NSInteger stars));  // 0 without a rating
 /// The status bar, see SIMStatusBar.m.
 extern void SIMStatusBarChanged(void);  // the app is asked again before the next frame
 extern void SIMUpdateStatusBar(CALayer *screen);
@@ -901,6 +902,10 @@ void SIMRoundCorners(UIView *_Nonnull v);
 void SIMMovedCorners(UIView *_Nonnull v);
 /// The first words in a view.
 NSString *_Nullable SIMFirstText(UIView *_Nonnull v);
+/// The image as bars, tabs and segments show it: in their own color, unless it asks to keep its colors.
+static inline UIImage *_Nullable SIMTinted(UIImage *_Nullable i) {
+  return i && !i.symbolImage && i.renderingMode == UIImageRenderingModeAutomatic ? [i imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate] : i;
+}
 @interface UISplitViewController (SIMPages)
 - (void)simTellColumn:(UISplitViewControllerColumn)column shows:(BOOL)shows did:(BOOL)did;
 @property(nonatomic, readonly) BOOL simCarriesPages;

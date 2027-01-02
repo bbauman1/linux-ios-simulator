@@ -29,11 +29,16 @@ open class UIHostingController<Content: View>: UIViewController {
             self?.setNeedsStatusBarAppearanceUpdate()
             self?.setNeedsUpdateOfHomeIndicatorAutoHidden()
         }
+        content.onBar = { [weak self] in self?.show($0) }
         view = content
     }
+    private var barItems = HostedBarItems()
+    private func show(_ bar: HostedBar) { barItems.show(bar, on: self, environment: content) }
     public var sizingOptions: UIHostingControllerSizingOptions = [] {
         didSet { content.sizesContent = sizingOptions.contains(.intrinsicContentSize); content.invalidateIntrinsicContentSize() }
     }
+    /// Not public on iOS, but Lottie and Epoxy call it to have what changed in place at once.
+    public func _render(seconds: Double) { content.setNeedsLayout(); content.layoutIfNeeded() }
     open func sizeThatFits(in size: CGSize) -> CGSize { content.sizeThatFits(size) }
 
     // `statusBarHidden`, `toolbarColorScheme` and `persistentSystemOverlays` of the views inside

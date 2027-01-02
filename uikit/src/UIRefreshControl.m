@@ -15,6 +15,7 @@ static const struct { CGFloat pull; unsigned char dark[8]; } kFill[] = {
 @interface UIRefreshControl () <SIMFrameClient>
 @end
 @implementation UIRefreshControl { __weak UIScrollView *_scroll; UILabel *_title; CGFloat _pulled; int _turn; BOOL _armed, _ending; NSTimeInterval _began; double _spun; }
+- (instancetype)init { return [self initWithFrame:CGRectZero]; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:CGRectMake(f.origin.x, f.origin.y, f.size.width, 60)])) { self.opaque = NO; _armed = YES; self.accessibilityLabel = @"Refresh"; }
   return self;
