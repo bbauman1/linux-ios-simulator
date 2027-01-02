@@ -12647,6 +12647,26 @@ static void TestInspector(void) {
   Window(W);
   w.hidden = YES;
 }
+// The app's own view at the bottom, under tabs that are at the top. Measured on an 11-inch iPad with iOS 27.2.
+static void TestAccessoryOnAPad(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  CGSize z = w.bounds.size;
+  UITabBarController *t = [UITabBarController new];
+  t.tabs = @[ [[UITab alloc] initWithTitle:@"One" image:nil identifier:@"one" viewControllerProvider:^(UITab *_) { return [UIViewController new]; }] ];
+  t.mode = UITabBarControllerModeTabSidebar;
+  UIView *player = [UIView new];
+  t.bottomAccessory = [[UITabAccessory alloc] initWithContentView:player];
+  w.rootViewController = t;
+  [w makeKeyAndVisible];
+  t.sidebar.hidden = YES;
+  SIMHostAdvance(1);
+  CHECK(Near([player convertRect:player.bounds toView:nil], 20, z.height - 84, z.width - 40, 64));
+  CHECK(t.viewControllers[0].view.safeAreaInsets.bottom == 84 && player.traitCollection.tabAccessoryEnvironment == UITabAccessoryEnvironmentRegular);
+  t.sidebar.hidden = NO;
+  SIMHostAdvance(1);
+  CHECK(Near([player convertRect:player.bounds toView:nil], 300, z.height - 84, z.width - 320, 64));
+  w.hidden = YES;
+}
 static void TestPadWindows(void) {
   UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
   UISplitViewController *s = [[UISplitViewController alloc] initWithStyle:UISplitViewControllerStyleDoubleColumn];
@@ -13025,7 +13045,7 @@ int main(int argc, char **argv) {
       SIMHostLaunch(nil);
       TestSharingOnAPad(); TestBarsBesideTabs(); TestEditorBarsOnAPad(); TestPadWindows(); TestRowsInAnOpeningPanel(); TestAssetsForAPad();
       TestTabSidebar();
-      if (SIMSystemVersion() >= 26) TestInspector();
+      if (SIMSystemVersion() >= 26) { TestInspector(); TestAccessoryOnAPad(); }
       printf("%d checks of an iPad's windows, %d failed\n", gChecks, gFailures);
       return gFailures ? 1 : 0;
     }
