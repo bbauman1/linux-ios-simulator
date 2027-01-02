@@ -261,6 +261,14 @@ static void TestLabel(void) {
 - (instancetype)initWithFrame:(CGRect)f { abort(); }
 @end
 // Hide a delegate of their own behind the one others set, as apps do.
+@interface Structs : NSObject
+@property(nonatomic) NSRange range; @property(nonatomic) CGAffineTransform turn; @property(nonatomic) UIScrollView *inner;
+@end
+@implementation Structs @end
+@interface Noted : NSObject @property(nonatomic) NSMutableArray<NSString *> *values; @end
+@implementation Noted
+- (void)observeValueForKeyPath:(NSString *)k ofObject:(id)o change:(NSDictionary *)c context:(void *)x { [_values addObject:k]; }
+@end
 @interface HidingNavigation : UINavigationController <UINavigationControllerDelegate> @property(nonatomic) int shows; @end
 @implementation HidingNavigation
 - (id<UINavigationControllerDelegate>)delegate { return nil; }
@@ -1834,6 +1842,33 @@ static void TestCovered(void) {
   c.selectedDetentIdentifier = UISheetPresentationControllerDetentIdentifierLarge;
   CHECK([Buttons(NO) isEqual:@"Send"] && [Buttons(YES) isEqual:@"Save"], "%@ / %@", Buttons(NO), Buttons(YES));
   [page dismissViewControllerAnimated:NO completion:nil];
+  // One as high as its content, which is known only for the sheet's width, and which grows while the sheet opens
+  sheet = [UIViewController new];
+  UIView *tall = [UIView new];
+  tall.translatesAutoresizingMaskIntoConstraints = NO;
+  [sheet.view addSubview:tall];
+  [tall.topAnchor constraintEqualToAnchor:sheet.view.topAnchor].active = YES;
+  [tall.leadingAnchor constraintEqualToAnchor:sheet.view.leadingAnchor].active = YES;
+  [tall.trailingAnchor constraintEqualToAnchor:sheet.view.trailingAnchor].active = YES;
+  NSLayoutConstraint *height = [tall.heightAnchor constraintEqualToAnchor:tall.widthAnchor multiplier:0.5];
+  height.active = YES;
+  c = sheet.sheetPresentationController;
+  __weak UISheetPresentationController *its = c;
+  c.detents = @[ [UISheetPresentationControllerDetent customDetentWithIdentifier:@"content" resolver:^CGFloat(id<UISheetPresentationControllerDetentResolutionContext> x) {
+    UIView *v = its.presentedViewController.view;
+    if (!v.superview) { CGRect f = v.frame; f.size.width = its.frameOfPresentedViewInContainerView.size.width; v.frame = f; [v layoutIfNeeded]; }
+    return tall.bounds.size.height;
+  }] ];
+  [page presentViewController:sheet animated:YES completion:nil];
+  CGFloat safe = gWindow.safeAreaInsets.bottom, wide = gWindow.bounds.size.width;
+  CHECK(fabs(sheet.view.bounds.size.height - wide / 2 - safe) < 1, "a sheet as high as its content: %f, not %f", sheet.view.bounds.size.height, wide / 2 + safe);
+  height.active = NO;
+  [tall.heightAnchor constraintEqualToConstant:300].active = YES;
+  [sheet.view layoutIfNeeded];
+  [c invalidateDetents];
+  SIMHostAdvance(0.6); SIMHostAdvance(0.6);
+  CHECK(fabs(sheet.view.bounds.size.height - 300 - safe) < 1, "which grew while it opened: %f", sheet.view.bounds.size.height);
+  [page dismissViewControllerAnimated:NO completion:nil];
   menu.menu = [UIMenu menuWithTitle:@"" children:@[ [UIAction actionWithTitle:@"Copy" image:nil identifier:nil handler:^(UIAction *x) {}] ]];
   menu.showsMenuAsPrimaryAction = YES;
   CHECK([Buttons(NO) isEqual:@"Save"]);
@@ -2645,6 +2680,18 @@ static void TestBarsAndCommands(void) {
   hidden.selectedRange = NSMakeRange(2, 1);
   hidden.contentOffset = CGPointMake(0, 20);
   CHECK(hidden.scrolls && hidden.changes, "and of a text view: %d %d", hidden.scrolls, hidden.changes);
+  // Observed structs arrive whole
+  Noted *noted = [Noted new]; noted.values = [NSMutableArray new];
+  Structs *parts = [Structs new]; parts.inner = [UIScrollView new];
+  NSArray *paths = @[ @"range", @"turn", @"inner.bounds", @"inner.center", @"inner.contentSize", @"inner.contentOffset", @"inner.contentInset" ];
+  for (NSString *k in paths) [parts addObserver:noted forKeyPath:k options:NSKeyValueObservingOptionNew context:NULL];
+  parts.range = NSMakeRange(3, 4); parts.turn = CGAffineTransformMake(1, 2, 3, 4, 5, 6);
+  parts.inner.bounds = CGRectMake(0, 0, 30, 40); parts.inner.center = CGPointMake(7, 8); parts.inner.contentSize = CGSizeMake(300, 400);
+  parts.inner.contentInset = UIEdgeInsetsMake(1, 2, 3, 4); parts.inner.contentOffset = CGPointMake(5, 6);
+  CHECK(NSEqualRanges(parts.range, NSMakeRange(3, 4)) && parts.turn.ty == 6 && parts.turn.a == 1);
+  CHECK(CGSizeEqualToSize(parts.inner.bounds.size, CGSizeMake(30, 40)) && CGPointEqualToPoint(parts.inner.center, CGPointMake(7, 8)) && parts.inner.contentSize.height == 400);
+  CHECK(parts.inner.contentInset.right == 4 && parts.inner.contentInset.top == 1 && CGPointEqualToPoint(parts.inner.contentOffset, CGPointMake(5, 6)), "%s", NSStringFromCGPoint(parts.inner.contentOffset).UTF8String);
+  for (NSString *k in paths) { CHECK([noted.values containsObject:k], "%s is told", k.UTF8String); [parts removeObserver:noted forKeyPath:k]; }
   UIView *sheet = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 200, 100)];
   UIScrollView *early = [UIScrollView new];
   early.translatesAutoresizingMaskIntoConstraints = NO;

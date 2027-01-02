@@ -268,9 +268,10 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 @property(nonatomic) UIDimmingView *dim;
 @property(nonatomic) UIModalPresentationStyle style;
 @property(nonatomic) UIPanGestureRecognizer *pan;
-@property(nonatomic) BOOL busy, leaving;
+@property(nonatomic) BOOL busy, leaving, changed;
 @property(nonatomic, getter=isAnimated) BOOL animated;
 @property(nonatomic) CGFloat height;  // of a sheet
+@property(nonatomic, readonly) CGFloat lift;  // the part of it that the keyboard adds
 @property(nonatomic) CGFloat covered;  // by a sheet over it
 @property(nonatomic) UIView *cover;
 @property(nonatomic) BOOL wide;        // a card in the middle of a wide window
@@ -684,7 +685,13 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 - (void)containerViewWillLayoutSubviews {}
 - (void)containerViewDidLayoutSubviews {}
 - (UIView *)presentedView { return _presentedViewController.view; }
-- (CGRect)frameOfPresentedViewInContainerView { SIMPresentation *p = _simPresentation; return p.style == UIModalPresentationCustom || !p.card ? p.stage.bounds : p.card.frame; }
+- (CGRect)frameOfPresentedViewInContainerView {
+  SIMPresentation *p = _simPresentation;
+  if (p.style == UIModalPresentationCustom || !p.card) return p.stage.bounds;
+  // Heights of a sheet may depend on its width, which is known before its first height is.
+  if (p.sheet && CGRectIsEmpty(p.card.frame)) return CGRectMake(0, 0, p.wide ? p.cardSize.width : p.stage.bounds.size.width, p.full);
+  return p.card.frame;
+}
 - (BOOL)shouldPresentInFullscreen { return YES; }
 - (BOOL)shouldRemovePresentersView { return NO; }
 - (void)presentationTransitionWillBegin {}
@@ -704,6 +711,7 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 }
 - (void)simChanged {
   SIMPresentation *p = self.simPresentation;
+  if (p.stage && p.busy) p.changed = YES;  // done once the sheet has arrived
   if (_simAnimating || !p.stage || p.busy) return;
   [p settle];
 }
@@ -937,6 +945,8 @@ void SIMAdaptPresentations(UIViewController *below) {
     else if (!animator) [p.stage addSubview:p.front];
     if (custom) p.front.frame = c.frameOfPresentedViewInContainerView;
     [p.stage layoutIfNeeded];
+    // Only now the content has its size and its safe area, and heights that an app works out from them are right.
+    if (sheet && fabs(p.rest - p.height) > 0.01) { p.height = p.rest; [p.stage layoutIfNeeded]; }
     if (!animator) [p place:NO];
   }];
   p.busy = YES;
@@ -968,6 +978,8 @@ void SIMAdaptPresentations(UIViewController *below) {
     if ([animator respondsToSelector:@selector(animationEnded:)]) [animator animationEnded:f];
     [c presentationTransitionDidEnd:YES];
     [k end];
+    if (p.changed && p.sheet && fabs(p.rest - (p.height - p.lift)) > 0.01) [p spring:^{ [p settle]; }];
+    p.changed = NO;
     if (done) done();
     SIMTurnIfNeeded();
     dispatch_block_t next = p.finish;
