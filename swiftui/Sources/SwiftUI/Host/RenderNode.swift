@@ -137,6 +137,7 @@ struct DrawingStep {
         var spreadsEffects = false
         var castsNoShadow = false
         var blurRadius: CGFloat = 0
+        var blurIsOpaque = false
         var colors: ColorMatrix?
         var softEdge: SoftEdge?
         var shaders: [ShaderEffect] = []
@@ -235,6 +236,11 @@ struct DrawingStep {
     public var blurRadius: CGFloat {
         get { rare.blurRadius }
         set { if newValue == rare.blurRadius { return }; rare.blurRadius = newValue }
+    }
+    /// The blur ends at the edges of what it blurs, and lets nothing through.
+    public var blurIsOpaque: Bool {
+        get { rare.blurIsOpaque }
+        set { if newValue == rare.blurIsOpaque { return }; rare.blurIsOpaque = newValue }
     }
     public var colors: ColorMatrix? {
         get { rare.colors }
@@ -541,6 +547,8 @@ struct DrawingStep {
     }
     /// A picture that the app gave no label. A button with a text is called only by the text.
     var isUnnamedImage = false
+    /// The identifier is the name of a symbol, until the app gives one.
+    var hasSymbolIdentifier = false
     private enum CodingKeys: String, CodingKey { case role, label, identifier, value, frame, enabled, children }
     func scaled(_ x: Double, _ y: Double, around c: CGPoint) -> Self {
         var copy = self
@@ -627,6 +635,7 @@ extension RenderNode {
         case .text(let text): result.insert(element("staticText", label: text.spoken), at: 0)
         case .image(.system(let symbol), let drawing):
             var image = element("image", label: drawing.label ?? drawing.spokenName ?? BundledName.split(symbol.name.hasPrefix(CustomSymbol.prefix) ? String(symbol.name.dropFirst()) : symbol.name).name)
+            if !symbol.name.hasPrefix(CustomSymbol.prefix) { (image.identifier, image.hasSymbolIdentifier) = (symbol.name, true) }
             if let part = drawing.outline { image.frame = [image.frame[0] + image.frame[2] * part.minX, image.frame[1] + image.frame[3] * part.minY, image.frame[2] * part.width, image.frame[3] * part.height] }
             image.isUnnamedImage = drawing.label == nil
             if drawing.label != "" { result.insert(image, at: 0) }
@@ -668,13 +677,15 @@ extension RenderNode {
         case .combineChildren:
             // Buttons in the label of a button, link or switch stay elements of their own. Measured on iOS 18.0 and 27.2. Text fields: a guess.
             var inner: [AccessibilityElement] = []
-            if let role = properties.role, role == "button" || role == "link" || role == "switch", !AccessibilityElement.isTested {
+            if [nil, "button", "link", "switch"].contains(properties.role), !AccessibilityElement.isTested {
                 let isButton = { (one: AccessibilityElement) in ["button", "link", "textField", "secureTextField"].contains(one.role) }
                 if result.contains(where: { !isButton($0) }) { inner = result.filter(isButton); result.removeAll(where: isButton) }
             }
-            let identifier = result.compactMap(\.identifier).first, parts = result
-            result = [element(properties.role ?? "genericElement", label: joinedLabel(), value: result.compactMap(\.value).first)]
-            if properties.identifier == nil { result[0].identifier = identifier }
+            let parts = result
+            // A button is found by the name of its symbol, a switch isn't. Measured on iOS 18.0 and 27.2.
+            let named = parts.first { $0.identifier != nil && !$0.hasSymbolIdentifier } ?? (properties.role == "switch" ? nil : parts.first { $0.identifier != nil })
+            result = [element(properties.role ?? (inner.isEmpty ? "genericElement" : "button"), label: joinedLabel(), value: result.compactMap(\.value).first)]
+            if properties.identifier == nil, let named { (result[0].identifier, result[0].hasSymbolIdentifier) = (named.identifier, named.hasSymbolIdentifier) }
             // Combining keeps what the parts can do.
             result[0].actions = parts.flatMap(\.actions)
             result[0].children = inner
@@ -699,6 +710,7 @@ extension RenderNode {
             func name(_ element: inout AccessibilityElement) { element.label = element.label.map { "\(title), \($0)" } ?? title }
             for i in result.indices {
                 if result[i].role == "button" { name(&result[i]) }
+                if ["slider", "switch"].contains(result[i].role), result[i].label == nil { result[i].label = title }
                 if result[i].role == "stepper", AccessibilityElement.isTested { name(&result[i]) } else if result[i].role == "stepper" { for j in result[i].children.indices { name(&result[i].children[j]) } }
             }
         }
@@ -719,8 +731,8 @@ extension RenderNode {
             if properties.element == .inherit, let role = properties.role, role != "heading" || result[index].role != "button" { result[index].role = role }
             if let label = properties.label { result[index].label = label; result[index].isUnnamedImage = false }
             if let value = properties.value { result[index].value = value }
-            if let identifier = properties.identifier, result[index].identifier == nil {
-                result[index].identifier = identifier
+            if let identifier = properties.identifier, result[index].identifier == nil || result[index].hasSymbolIdentifier {
+                (result[index].identifier, result[index].hasSymbolIdentifier) = (identifier, false)
                 if result[index].role == "stepper", !AccessibilityElement.isTested { for j in result[index].children.indices { result[index].children[j].identifier = result[index].children[j].identifier.map { "\(identifier)-\($0)" } } }
             }
             if properties.isDisabled { result[index].enabled = false }

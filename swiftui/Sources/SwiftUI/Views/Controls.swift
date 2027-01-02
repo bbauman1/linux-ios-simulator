@@ -82,6 +82,11 @@ extension EnvironmentValues {
 }
 extension View { nonisolated public func labelsHidden() -> some View { environment(\.labelsAreHidden, true) } }
 
+/// What a label that isn't drawn says, if that can be told without drawing it.
+@MainActor func spokenText(of label: any View) -> Text? { label as? Text ?? (label as? any TitledLabel)?.titleText }
+@MainActor protocol TitledLabel { var titleText: Text? { get } }
+extension Label: TitledLabel { var titleText: Text? { title as? Text } }
+
 public struct Toggle<Label: View>: View {
     @Binding var isOn: Bool
     let label: Label
@@ -90,12 +95,13 @@ public struct Toggle<Label: View>: View {
     @Environment(\.isInMenu) private var isInMenu
     @Environment(\.toggleStyle) private var style
     @Environment(\.isInBar) private var isInBar
+    @Environment(\.labelsAreHidden) private var labelsAreHidden
     public init(isOn: Binding<Bool>, @ViewBuilder label: () -> Label) { (_isOn, self.label) = (isOn, label()) }
     public var body: some View {
         let isOn = isOn && !isMixed, binding = $isOn
         if isInMenu { Button { binding.wrappedValue.toggle() } label: { label }.trait { $0.menu.isChecked = isOn } } else {
             let configuration = ToggleStyleConfiguration(label: StyleContent(view: AnyView(label)), isOn: binding, isMixed: isMixed)
-            if let style { style.make(configuration) } else if isInBar { BarToggle(configuration: configuration) } else { SwitchToggle(configuration: configuration) }
+            if let style { style.make(configuration) } else if isInBar { BarToggle(configuration: configuration) } else { SwitchToggle(configuration: configuration).accessibilityTitle(labelsAreHidden ? spokenText(of: label) : nil) }
         }
     }
 }
@@ -217,6 +223,8 @@ public struct Slider<Label: View, ValueLabel: View>: View {
         self.init(value, bounds, step: step.map { Double($0) }, label: label(), ends: (minimumValueLabel, maximumValueLabel), onEditingChanged)
     }
     public var body: some View {
+        // The label isn't drawn, but it names the slider.
+        let track = track.accessibilityTitle(spokenText(of: label))
         if let ends { HStack(spacing: 8) { ends.low; track; ends.high } } else { track }
     }
     @ViewBuilder private var track: some View {
@@ -333,7 +341,7 @@ public struct Stepper<Label: View>: View {
         .background(usesGlass ? Color.adaptive(0x3C3C43, 0xEBEBF5, 0.08, 0.08) : Color.tertiaryFill, in: RoundedRectangle(cornerRadius: usesGlass ? 16 : 8))
             .dimmedAsOne(!isEnabled && !usesGlass))
         .accessible { [value] in $0.element = .containChildren; $0.role = "stepper"; $0.value = value }
-        .accessibilityTitle(labelsAreHidden ? label as? Text : nil)
+        .accessibilityTitle(labelsAreHidden ? spokenText(of: label) : nil)
     }
     private func half(_ symbol: String, _ name: String, _ action: (() -> Void)?) -> some View {
         Button(action: action ?? {}) {
@@ -365,7 +373,11 @@ public struct ProgressView<Label: View, CurrentValueLabel: View>: View {
     @ViewBuilder private func shown(_ value: Double?) -> some View {
         let configuration = given ?? ProgressViewStyleConfiguration(fractionCompleted: value, label: Label.self == EmptyView.self ? nil : StyleContent(view: AnyView(label)),
                                                            currentValueLabel: CurrentValueLabel.self == EmptyView.self ? nil : StyleContent(view: AnyView(currentValueLabel)))
-        if let progress { FollowedProgress(progress: progress) } else if let style { style.make(configuration) } else { ProgressBody(configuration: configuration, isCircular: value == nil) }
+        // One element with all its texts, in every style. Measured on iOS 18.0 and 27.2.
+        Group {
+            if let progress { FollowedProgress(progress: progress) } else if let style { style.make(configuration) } else { ProgressBody(configuration: configuration, isCircular: value == nil) }
+        }
+        .accessible { $0.element = .combineChildren; $0.role = "progressIndicator"; $0.value = value.map { "\(Int(($0 * 100).rounded()))%" } }
     }
 }
 /// What a style was asked to draw, for a style that adds to the standard look.

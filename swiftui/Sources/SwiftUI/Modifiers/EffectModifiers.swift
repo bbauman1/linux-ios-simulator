@@ -52,7 +52,8 @@ extension View {
     }
     nonisolated public func clipped(antialiased: Bool = false) -> some View { clipShape(Rectangle()) }
     nonisolated public func cornerRadius(_ radius: CGFloat, antialiased: Bool = true) -> some View { clipShape(RoundedRectangle(cornerRadius: radius, style: .circular)) }
-    nonisolated public func blur(radius: CGFloat, opaque: Bool = false) -> some View { effect { $0.blurRadius = radius } }
+    /// Blurs each thing inside by itself, as shadows and opacity do. Measured on iOS 18.0 and 27.2.
+    nonisolated public func blur(radius: CGFloat, opaque: Bool = false) -> some View { effect { $0.blurRadius = radius; $0.blurIsOpaque = opaque; $0.spreadsEffects = true } }
     nonisolated public func shadow(color: Color = Color(white: 0, opacity: 0.33), radius: CGFloat, x: CGFloat = 0, y: CGFloat = 0) -> some View {
         modifyItems { base, id, env in
             let shadow = ShadowEffect(color: color.resolve(in: env), radius: radius, offset: CGSize(width: x, height: y))
@@ -77,7 +78,7 @@ extension View {
     }
     /// Effects further out apply to the view as a whole, not to each part of it.
     nonisolated public func compositingGroup() -> some View { effect { $0.compositing = .group } }
-    nonisolated public func drawingGroup(opaque: Bool = false, colorMode: ColorRenderingMode = .nonLinear) -> some View { effect { $0.compositing = .group } }
+    nonisolated public func drawingGroup(opaque: Bool = false, colorMode: ColorRenderingMode = .nonLinear) -> some View { background { if opaque { Color.black } }.effect { $0.compositing = .group } }
     nonisolated public func mask<Mask: View>(alignment: Alignment = .center, @ViewBuilder _ mask: () -> Mask) -> some View {
         MaskView(content: self, mask: mask().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment))
     }

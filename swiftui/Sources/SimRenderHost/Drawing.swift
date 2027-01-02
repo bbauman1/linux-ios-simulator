@@ -115,7 +115,7 @@ final class KeptGlass {
         node.transforms.removeAll { if case .scale(let x, let y, _) = $0 { x == 1 && y == 1 } else { false } }
         for i in node.transforms.indices { if case .rotation3D(let radians, let axis, let center, let z, let perspective) = node.transforms[i], let flat = Self.flat(radians, axis, center, Double(z), perspective, node.frame.size) { node.transforms[i] = .matrix(flat) } }
         node.transforms.removeAll { if case .matrix(let m) = $0 { m == [1, 0, 0, 0, 1, 0, 0, 0, 1] } else { false } }
-        if node.spreadsEffects { spread.take(from: &node) }
+        if node.spreadsEffects, spread.canTake(node) { spread.take(from: &node) }
         if node.castsNoShadow { spread.shadows = [] }
         sr_context_save(context)
         defer { sr_context_restore(context) }
@@ -151,15 +151,27 @@ final class KeptGlass {
         node.transforms.reversed().forEach { apply($0, node, context) }
         drawContent(node, context)
     }
-    /// Shadows and opacity on their way to the things that they apply to one by one. Measured on iOS 18.0 with test app 18.
+    /// Blurs, shadows and opacity on their way to the things that they apply to one by one. Measured on iOS 18.0 with test app 18.
     private struct Spread {
         /// The innermost first.
         var shadows: [ShadowEffect] = [], opacity = 1.0
-        var isEmpty: Bool { shadows.isEmpty && opacity == 1 }
+        /// It goes inside of the shadows.
+        var blur: CGFloat = 0, blurIsOpaque = false
+        var isEmpty: Bool { shadows.isEmpty && opacity == 1 && blur == 0 }
+        /// A shadow inside of a blur is blurred together with what casts it. And a blur of many things is a single one, which takes a lot less time.
+        func canTake(_ node: RenderNode) -> Bool { !(blur > 0 && node.shadow != nil) && (node.blurRadius == 0 || node.blurIsOpaque || Self.parts(node, upTo: 25) < 25) }
+        private static func parts(_ node: RenderNode, upTo limit: Int) -> Int {
+            if case .group = node.content {} else { return 1 }
+            var count = 0
+            for child in node.children where count < limit { count += parts(child, upTo: limit - count) }
+            return count
+        }
         mutating func take(from node: inout RenderNode) {
             opacity *= node.opacity
             if let shadow = node.shadow { shadows.insert(shadow, at: 0) }
-            (node.opacity, node.shadow) = (1, nil)
+            blur = hypot(blur, node.blurRadius)
+            blurIsOpaque = blurIsOpaque || node.blurIsOpaque
+            (node.opacity, node.shadow, node.blurRadius, node.blurIsOpaque) = (1, nil, 0, false)
         }
         /// Whether the effects apply to the node as a whole. Moving things doesn't join them, but turning or scaling does.
         static func joins(_ node: RenderNode) -> Bool {
@@ -180,6 +192,7 @@ final class KeptGlass {
         if let sees, node.clip == nil, node.mask == nil, node.transforms.isEmpty {
             for shadow in spread.shadows.reversed() { drawShadow(shadow, of: sees, opacity, context) }
             node.opacity *= opacity
+            node.blurRadius = hypot(node.blurRadius, spread.blur)
             return nil
         }
         // A card: a material behind other things, cut to a shape or drawn as one group. The shape is what casts the shadow.
@@ -187,14 +200,15 @@ final class KeptGlass {
             // One that fades has its shadow under it too. Measured on iOS 18.0 and 27.2 with the page "cards" of test app 18.
             for shadow in spread.shadows.reversed() { drawShadow(shadow, of: shape, opacity, context, isBelow: opacity < 1) }
             node.opacity *= opacity
+            node.blurRadius = hypot(node.blurRadius, spread.blur)
             return nil
         }
         // One thing needs no layer to fade.
-        if spread.shadows.isEmpty, node.transforms.isEmpty, node.children.isEmpty, case .shape(let path, let paint, let drawing) = node.content {
+        if spread.shadows.isEmpty, spread.blur == 0, node.transforms.isEmpty, node.children.isEmpty, case .shape(let path, let paint, let drawing) = node.content {
             node.content = .shape(path, paint.opacity(opacity), drawing)
             return nil
         }
-        if spread.shadows.isEmpty, hasMaterial(node) { node.opacity *= opacity; return nil }
+        if spread.shadows.isEmpty, hasMaterial(node) { node.opacity *= opacity; node.blurRadius = hypot(node.blurRadius, spread.blur); return nil }
         // A layer with a shadow ignores the opacity, so that gets one of its own.
         var layers = beginBlend(&node, context)
         if opacity < 1 {
@@ -205,6 +219,19 @@ final class KeptGlass {
         for shadow in spread.shadows.reversed() {
             sr_context_set_view_shadow(context, SrSize(width: shadow.offset.width, height: shadow.offset.height), Double(shadow.radius) * 2, SrColor(shadow.color))
             sr_context_begin_layer(context)
+            layers += 1
+        }
+        if spread.blur > 0 {
+            if spread.blurIsOpaque {
+                // As if the edges went on outside: what the blur let through is made solid again.
+                let area = SrRect(CGRect(origin: .zero, size: node.frame.size))
+                sr_context_clip_rect(context, area)
+                sr_context_set_fill_color(context, SrColor(r: 0, g: 0, b: 0, a: 1))
+                sr_context_fill_rect(context, area)
+                sr_context_begin_filter_layer(context, 0, ColorMatrix.solid.values)
+                layers += 1
+            }
+            sr_context_begin_filter_layer(context, Double(spread.blur), nil)
             layers += 1
         }
         return layers

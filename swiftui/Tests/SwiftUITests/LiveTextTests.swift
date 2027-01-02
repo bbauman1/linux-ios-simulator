@@ -35,6 +35,6 @@ import Testing
     @Test func timedProgress() {
         let host = phone(ProgressView(timerInterval: Date().addingTimeInterval(-50)...Date().addingTimeInterval(50), countsDown: false) { Text("Load") })
         host.update()
-        #expect(host.labels.contains("Load"))
+        #expect(host.labels.count == 1 && host.labels[0].hasPrefix("Load, 0:"))
     }
 }

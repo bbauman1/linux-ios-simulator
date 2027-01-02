@@ -97,9 +97,27 @@ public struct GraphicsContext {
             return colors(plain)
         }
         private static func colors(_ matrix: ColorMatrix) -> Filter { .init { node, _ in node.colors = matrix } }
-        public static func blur(radius: CGFloat, options: BlurOptions = .init()) -> Filter { .init(blur: radius) { node, _ in node.blurRadius = radius } }
+        public static func blur(radius: CGFloat, options: BlurOptions = .init()) -> Filter {
+            guard options.contains(.opaque), radius > 0 else { return .init(blur: radius) { node, _ in node.blurRadius = radius } }
+            // Solid as far as the blur reaches, and black where nothing was drawn. Measured on iOS 18.0 and 27.2.
+            var filter = Filter { node, _ in
+                let area = node.children.reduce(CGRect.null) { area, child in
+                    if case .shape(let path, _, _) = child.content, child.transforms.isEmpty { area.union(path.boundingRect.offsetBy(dx: child.frame.minX, dy: child.frame.minY)) } else { area.union(child.contentFrame) }
+                }.insetBy(dx: -3 * radius, dy: -3 * radius)
+                guard !area.isNull else { return }
+                var soft = node, solid = node
+                (soft.frame.origin, solid.frame.origin) = (.zero, .zero)
+                soft.blurRadius = radius
+                (solid.children, solid.colors) = ([soft], .solid)
+                node.children = [RenderNode(id: 0, frame: CGRect(origin: .zero, size: node.frame.size), content: .shape(Path(area), .color(.init(red: 0, green: 0, blue: 0)), .init())), solid]
+                node.clip = Path(area)
+            }
+            filter.drawsTwice = true
+            return filter
+        }
         public static func shadow(color: Color = Color(.sRGBLinear, white: 0, opacity: 0.33), radius: CGFloat, x: CGFloat = 0, y: CGFloat = 0, blendMode: GraphicsContext.BlendMode = .normal, options: ShadowOptions = .init()) -> Filter {
-            guard !options.isDisjoint(with: [.shadowAbove, .shadowOnly, .invertsAlpha]) || blendMode != .normal else {
+            // The blend mode makes no difference on iOS 18.0 and 27.2, tried with multiply.
+            guard !options.isDisjoint(with: [.shadowAbove, .shadowOnly, .invertsAlpha]) else {
                 return .init { $0.shadow = ShadowEffect(color: color.resolve(in: $1), radius: radius, offset: CGSize(width: x, height: y)) }
             }
             var filter = Filter { node, env in
@@ -109,7 +127,6 @@ public struct GraphicsContext {
                 shadow.frame.origin.x += x; shadow.frame.origin.y += y
                 shadow.blurRadius = radius
                 shadow.colors = ColorMatrix([0, 0, 0, 0, Double(c.red), 0, 0, 0, 0, Double(c.green), 0, 0, 0, 0, Double(c.blue), 0, 0, 0, inverts ? -strength : strength, inverts ? strength : 0])
-                switch blendMode.kind { case .usual(let mode): if mode != .normal { shadow.blendMode = mode }; case .other(let mode): shadow.compositing = mode }
                 node.children = options.contains(.shadowOnly) ? [shadow] : options.contains(.shadowAbove) ? drawing + [shadow] : [shadow] + drawing
             }
             filter.drawsTwice = true
@@ -133,11 +150,17 @@ public struct GraphicsContext {
             return colors(ColorMatrix([k, 0, 0, 0, amount, 0, k, 0, 0, amount, 0, 0, k, 0, amount, 0, 0, 0, 1, 0]))
         }
         public static var luminanceToAlpha: Filter { colors(.luminanceToAlpha) }
-        /// Shows one color where the drawing is dense enough. The upper bound is not looked at.
+        /// Shows one color where the drawing is dense enough, and not too dense.
         public static func alphaThreshold(min: Double, max: Double = 1, color: Color = .black) -> Filter {
             .init { node, env in
                 // Steep enough to look like an edge, and still smooth over about one pixel of a wide blur.
                 let c = color.resolve(in: env), steepness = 40.0
+                if max < 1 {
+                    var inside = node
+                    inside.frame.origin = .zero
+                    inside.colors = ColorMatrix([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -steepness, 0.5 + steepness * max])
+                    node.mask = [inside]
+                }
                 node.colors = ColorMatrix([0, 0, 0, 0, Double(c.red), 0, 0, 0, 0, Double(c.green), 0, 0, 0, 0, Double(c.blue), 0, 0, 0, steepness, 0.5 - steepness * min])
             }
         }
@@ -360,6 +383,8 @@ public struct GraphicsContext {
             add(.shape(path.mapPoints { CGPoint(x: $0.x - frame.minX, y: $0.y - frame.minY) }, paint, drawing), frame: frame)
         } else if case .tiled(let image, let origin, let part, let scale) = shading.kind, let tile = resolve(image).image, scale > 0, part.width > 0, part.height > 0, tile.size.width > 0, tile.size.height > 0, box.width < 10_000, box.height < 10_000 {
             // Tiles stay upright. They cover the shape from the last whole tile before it.
+            var tile = tile
+            if tile.drawing.tint != nil { tile.drawing.tint = .color(.init(red: 1, green: 1, blue: 1)) }  // symbols are white, measured on iOS 18.0 and 27.2
             let whole = CGSize(width: tile.size.width * scale, height: tile.size.height * scale), step = CGSize(width: whole.width * part.width, height: whole.height * part.height), start = map(origin)
             let x = start.x + ((box.minX - start.x) / step.width).rounded(.down) * step.width, y = start.y + ((box.minY - start.y) / step.height).rounded(.down) * step.height
             let columns = Int(((box.maxX - x) / step.width).rounded(.up)), rows = Int(((box.maxY - y) / step.height).rounded(.up))

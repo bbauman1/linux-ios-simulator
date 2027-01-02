@@ -41,6 +41,8 @@ private final class VisualEffectItem: UnaryItem {
 /// Four rows of five numbers that make new red, green, blue and alpha from the old ones and 1.
 public struct ColorMatrix: Hashable, Sendable {
     @_spi(Host) public var values: [Double]
+    /// Makes everything solid that isn't all but invisible.
+    @_spi(Host) public static let solid = { var matrix = ColorMatrix(); matrix.values[18] = 45; return matrix }()
     /// Changes nothing.
     public init() { values = [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0] }
     public var r1: Float { get { Float(values[0]) } set { values[0] = Double(newValue) } }
