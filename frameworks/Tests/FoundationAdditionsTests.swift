@@ -117,6 +117,8 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     #endif
     var before: NSString?
     check(Scanner(string: "ab<c").scanUpTo("<", into: &before), "scan up to"); same(before, "ab", "text before")
+    let long = Scanner(string: " 18446744073709551615 x"); var number: UInt64 = 0; check(long.scanUnsignedLongLong(&number) && number == .max, "a long number"); check(!long.scanUnsignedLongLong(&number), "no number")
+    check(NSBundleResourceRequest(tags: ["level"]).tags == ["level"], "on-demand resources")
     let scanned = Scanner(string: "12ab"); var digits: NSString?; check(scanned.scanCharacters(from: .decimalDigits, into: &digits), "scan characters"); same(digits, "12", "the digits"); check(!scanned.scanUpToCharacters(from: .letters, into: &digits), "nothing before the letters")
     let object: NSObject = NSString(string: "text"); same(String(format: "%@ %@", object, NSNumber(value: 3)), "text 3", "objects in a format")
     let bold = AttributedString(localized: "bold", bundle: bundle)
