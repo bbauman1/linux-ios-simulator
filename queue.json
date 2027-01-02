@@ -7,8 +7,8 @@
    "title": "Run SwiftUI's closures again that read an object, and show pages sooner the first time",
    "body": "**Fixes a page that stops updating (since #756)**\n\n- SwiftUI counted two closures as the same if they run the same code and hold the same object. But a closure that builds something, as in `ScrollViewReader`, `LazyVStack` or a canvas, reads that object, and it can say something else by now. A page with an `ObservableObject` that read it in such a closure stayed as it was after the first change. Closures with a result, or with an `inout` parameter, now always run again if they hold any object of the app, also inside structs, arrays, optionals and other closures. Closures that only act, such as a button's, still count as the same when they hold the same object, since they read it when they run.\n- The same for a closure that holds one object and nothing else. Swift keeps the object itself as the closure's contents then, so a closure that was made again had the same bytes as the one before. That was so before #756 too.\n\n**Shorter pauses when a page is shown for the first time**\n\n- The types of an app's pages are built in the background as soon as the first of their views exists (`Runtime/Warming.swift`), also those of branches that aren't shown yet. Swift builds them at their first use otherwise, hundreds for a large page. No code of the app runs for that. First opening of a large page 148 to 120 ms of main thread work, another 88 to 62.\n- What a modifier changes in the environment is no longer named by an `AnyHashable`: making one for a new kind of key path looks through every library.\n- A large picture that is drawn pixel for pixel into a bitmap, such as `drawHierarchy(in:)` does, goes there on all cores. Seven pictures of an app's views: 71 to 33 ms in all.\n\nTests: pages that read an `ObservableObject` in `ScrollViewReader`, `GeometryReader`, `List`, `ForEach` and `ViewThatFits`, closures that hold objects in several ways, types with number and list parameters and types that hold themselves, and large pictures with a clip, alpha and an earlier copy of the bitmap.",
    "since": 1798881360.1135008,
-   "ok": "36695039938e210e1b4de3f9ed7888ea25448150",
-   "on": "a622fb4bdb0630af01df4dde95e546b9643260d2",
+   "ok": "5f5cdc9f74bf079a2698052cbb1ddffc088b8afb",
+   "on": "1ae2318ae53dc76feb0b7586565f548a2b925a3f",
    "hurry": true
   },
   {
@@ -182,8 +182,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798885570.935904,
-  "beat": 1798885570.935904
+  "since": 1798885578.290523,
+  "beat": 1798885578.2905233
  },
  "limit": 8,
  "runs": [
@@ -198,18 +198,6 @@
    ],
    "since": 1798883379.5145655,
    "beat": 1798885547.2467144
-  },
-  {
-   "by": "83416590",
-   "kind": "check",
-   "prs": [
-    1000373
-   ],
-   "shas": [
-    "5f5cdc9f74bf079a2698052cbb1ddffc088b8afb"
-   ],
-   "since": 1798884491.3201835,
-   "beat": 1798885471.6295967
   },
   {
    "by": "4c6916c4",
