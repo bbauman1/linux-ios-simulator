@@ -162,6 +162,14 @@
    "title": "Buttons whose action takes a Bool, and Screen Time's question",
    "body": "Found by tapping through open source apps with the public release:\n\n- A control can send its action to a method whose parameter is a `Bool`, as Open GPX Tracker's Save button does. tapsim stopped the app. iOS reads the lowest bit of the control's address, so the method gets `false`, and now it does here too.\n- FamilyControls: `requestAuthorization(for: .individual)` always failed, so apps that limit screen time couldn't get past their first pages. Now the user is asked, the answer is kept, and it can be taken back.\n- CoreText: `CTFontManagerCopyAvailableFontFamilyNames` and `CTFontManagerCopyAvailablePostScriptNames` list the fonts that are there.",
    "since": 1798883246.1717541
+  },
+  {
+   "pr": 1000382,
+   "branch": "viewer/early-insert",
+   "sha": "e7cbf773b50d172135aba6cffb98dc025d2976d6",
+   "title": "Lists take a first row that is inserted before they have loaded",
+   "body": "An app can add its first row and insert it in `viewDidLoad`, before the table ever asked for its rows. AIChatApp-iOS does this each time a chat opens. tapsim counted the new row as an old one and ended the app with \"Invalid update\". Such a table now just loads its rows. Updates that don't add up still raise the exception once a table has loaded.\n\nFound by tapping through the apps of the README with the public release. Collection views are unchanged, because iOS is known to raise the exception there.",
+   "since": 1798883373.2290049
   }
  ],
  "refused": {
@@ -188,8 +196,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798883370.5110533,
-  "beat": 1798883370.5110533
+  "since": 1798883375.694534,
+  "beat": 1798883375.6945343
  },
  "limit": 8,
  "runs": [
@@ -521,7 +529,7 @@
   1000372,
   1000367
  ],
- "last": 1000381,
+ "last": 1000382,
  "pulls": {
   "1000045": 541,
   "1000043": 543,
