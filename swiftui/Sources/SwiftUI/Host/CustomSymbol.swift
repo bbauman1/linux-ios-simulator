@@ -80,7 +80,7 @@ import Foundation
         var template = Template(), open: [(id: String, transform: SymbolTransform)] = [], lines: [String: CGPoint] = [:], parts: [String: [Part]] = [:], origins: [String: CGPoint] = [:]
         // Some editors put each attribute on a line of its own.
         let svg = String(svg.map { $0.isNewline || $0 == "\t" ? " " : $0 })
-        for piece in svg.split(separator: "<").dropFirst() {
+        for piece in placed(Array(svg.split(separator: "<").dropFirst())) {
             guard let end = piece.lastIndex(of: ">") else { continue }
             let tag = piece[..<end]
             if tag.hasPrefix("/g") { _ = open.popLast(); continue }
@@ -127,6 +127,25 @@ import Foundation
             template.variants[id] = Variant(parts: drawn.map { Part(path: $0.path.moved(by: move), level: $0.level) }, width: right - left, ink: ink.offsetBy(dx: -left, dy: -baseline))
         }
         return template.variants.isEmpty ? nil : template
+    }
+    /// Some tools write the artwork once and place it in every weight with `<use>`. Here the drawing takes the place of each.
+    private static func placed(_ tags: [Substring]) -> [Substring] {
+        guard tags.contains(where: { $0.hasPrefix("use ") }) else { return tags }
+        func name(_ tag: Substring, _ attribute: String) -> Substring? { tag.firstRange(of: attribute + "=").map { tag[$0.upperBound...].dropFirst().prefix { $0 != "\"" && $0 != "'" } } }
+        var elements: [Substring: ArraySlice<Substring>] = [:]
+        for (i, tag) in tags.enumerated() {
+            guard let id = name(tag, " id"), elements[id] == nil, !isVariantName(String(id)) else { continue }
+            var end = i, depth = 0
+            if tag.hasPrefix("g ") && !tag.contains("/>") {
+                while end < tags.count { if tags[end].hasPrefix("g ") || tags[end].hasPrefix("g>") { depth += 1 } else if tags[end].hasPrefix("/g") { depth -= 1 }; if depth == 0 { break }; end += 1 }
+            }
+            elements[id] = tags[i...min(end, tags.count - 1)]
+        }
+        return tags.flatMap { tag -> [Substring] in
+            guard tag.hasPrefix("use "), let id = name(tag, "href"), let drawing = elements[id.dropFirst()] else { return [tag] }
+            let transform = name(tag, " transform").map { " transform=\"\($0)\"" } ?? "", x = name(tag, " x") ?? "0", y = name(tag, " y") ?? "0"
+            return ["g\(transform)>", "g transform=\"translate(\(x) \(y))\">"] + drawing + ["/g>", "/g>"]
+        }
     }
     private static func isVariantName(_ id: String) -> Bool {
         let halves = id.split(separator: "-")

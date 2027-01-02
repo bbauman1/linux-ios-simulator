@@ -125,6 +125,20 @@ import Testing
     #expect(phone(Image("flavors/box", bundle: Bundle(path: folder.path), label: Text("A box"))).labels == ["A box"])
 }
 
+@MainActor @Test func symbolsCanShareOneDrawing() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("shared-\(UUID().uuidString)"), assets = folder.appendingPathComponent("Assets.simassets")
+    try FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    try Data(#"{"version": 1, "symbols": {"bull": {"renditions": [{"file": "bull.svg"}]}}}"#.utf8).write(to: assets.appendingPathComponent("index.json"))
+    try Data("""
+    <svg><defs><g id="art" fill="#000"><g><path d="M0 0h10v-10H0Z"/></g></g></defs><g id="Symbols"><g id="Regular-M" transform="matrix(1 0 0 1 100 500)">
+      <use xlink:href="#art" x="5" transform="matrix(2 0 0 2 0 0)"/></g></g></svg>
+    """.utf8).write(to: assets.appendingPathComponent("bull.svg"))
+    let name = CustomSymbol.prefix + BundledName.join("bull", Bundle(path: folder.path))
+    let (symbol, _) = try #require(CustomSymbol.variant(SymbolRequest(name: name, font: ResolvedFont(size: 20), scale: 2)))
+    #expect(symbol.parts.count == 1 && symbol.ink == CGRect(x: 0, y: -20, width: 20, height: 20) && symbol.width == 20)
+}
+
 @MainActor @Test func assetCatalogsSayWhichImagesAreTemplates() throws {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("templates-\(UUID().uuidString)"), assets = folder.appendingPathComponent("Assets.simassets")
     try FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
