@@ -607,8 +607,9 @@ private struct NavigationBarHost: View {
                 .testContainer("navigationBar", identifier: content.title)
                 .background(isOverContent ? content.background ?? (usesGlass ? content.hasPinnedHeaders || isSoft || isUnderTabs ? AnyShapeStyle(Color.clear) : AnyShapeStyle(ScrollEdgeStyle(isGrouped: content.isGrouped)) : AnyShapeStyle(Material.bar)) : AnyShapeStyle(Color.clear))
                 .overlay(alignment: .bottom) { if isOverContent { if usesGlass { if !content.hasPinnedHeaders, !isSoft, !isUnderTabs { Color.primary.opacity(0.1).frame(height: 1 / 3).ignoresSafeArea(edges: .horizontal) } } else { Divider().ignoresSafeArea(edges: .horizontal) } } }
-                .barScheme(isOverContent ? content.scheme : nil)
-                .transformPreference(StatusBarKey.self) { if isOverContent, let scheme = content.scheme { $0.scheme = scheme } }
+                // On glass it counts without a background too.
+                .barScheme(isOverContent || usesGlass ? content.scheme : nil)
+                .transformPreference(StatusBarKey.self) { if isOverContent || usesGlass, let scheme = content.scheme { $0.scheme = scheme } }
                 // On iPhones with a Dynamic Island the bar starts a little above the safe area.
                 .padding(.top, isInSheet || usesGlass || hasSmallTitles || isWide || isBelowBar ? 0 : -5 - 1 / 3)
                 // With the field at the bottom, a search takes the whole bar away.
@@ -1927,7 +1928,7 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
                 }
                 .avoidsKeyboard()
                 if !isWide { pages.modifyItems { [edge] in ContentBottomItem($0, id: $1, env: $2, edge: edge) } }
-                if isWide { TopTabs(labels: labels, current: current, isHidden: isBarHidden, showsSidebar: showsSidebar, covers: isSideways != true, setSidebar: setSidebar, select: select, pages: pages).environment(\.roomBesideTabs, roomBesideTabs).environment(\.tabsAreAway, tabsAreAway) } else if isBarHidden {} else { let (labels, current, select) = inBar(current, select); if usesGlass { GlassTabBar(labels: labels, current: current, edge: edge, select: select).testContainer("tabBar", label: Text(verbatim: "Tab Bar")).zIndex(1) } else { HStack(spacing: 0) {
+                if isWide { TopTabs(labels: labels, current: current, isHidden: isBarHidden, showsSidebar: showsSidebar, covers: isSideways != true, setSidebar: setSidebar, select: select, pages: pages).environment(\.roomBesideTabs, roomBesideTabs).environment(\.tabsAreAway, tabsAreAway) } else if isBarHidden {} else { let (labels, current, select) = inBar(current, select); if usesGlass { GlassTabBar(labels: labels, current: current, edge: edge, select: select).testContainer("tabBar", label: Text(verbatim: "Tab Bar")).barScheme(look.scheme).zIndex(1) } else { HStack(spacing: 0) {
                     ForEach(Array(labels.enumerated()), id: \.offset) { offset, item in
                         Button { select(offset) } label: {
                             TabLabel(content: item.label).foregroundStyle(offset == current ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.gray))

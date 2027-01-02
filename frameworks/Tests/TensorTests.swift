@@ -20,6 +20,8 @@ import Foundation
         var array = MLShapedArray<Float>(scalars: [1, 2, 3, 4], shape: [2, 2])
         same(array[1].scalars, [3, 4], "row of an array"); array[scalarAt: 0, 1] = 7; same(array.scalars, [1, 7, 3, 4], "changed number")
         same(await numbers(MLTensor(array)), [1, 7, 3, 4], "tensor of an array")
+        let some = MLTensor([1, 2, 3] as [Float]).replacing(with: 0.5, where: MLTensor([1, 0, 1] as [Int32]))
+        let now = await numbers(some); check(now == [0.5, 2, 0.5], "a number with a point where a mask says so \(now)")
         finish("Tensors")
     }
 }

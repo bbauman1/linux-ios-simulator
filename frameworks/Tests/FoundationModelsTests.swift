@@ -1,5 +1,9 @@
 import Foundation
 import FoundationModels
+import Playgrounds
+
+#Playground { let trip = try await LanguageModelSession().respond(to: "A trip", generating: Trip.self); print(trip.content) }
+#Playground("With a name") { _ = 1 }
 
 @Generable(description: "A trip") struct Trip: Equatable {
   @Guide(description: "A short title") var title: String
@@ -14,6 +18,15 @@ import FoundationModels
 @Generable struct Tagged: Equatable { var id: GenerationID; var text: String }
 @Generable public struct Open { public let kind = "fixed"; public var `class`: String; var double: Int { 2 } }
 @Generable indirect enum Tree: Equatable { case leaf(Int), pair(left: Tree, right: Tree) }
+
+/// Types inside another one that name each other.
+enum Advisor {
+  @Generable struct Entity: Equatable { var text: String; var kind: Kind? }
+  @Generable enum Kind { case name, place }
+  @Generable struct Extraction: Equatable { @Guide(.maximumCount(limit)) var entities: [Entity]; static let limit = 3 }
+  @Generable struct Coded: Equatable { @Guide(key: "post_code", description: "Five digits", /[0-9]{5}/) var code: String }
+  @Generable enum Answer: Equatable { case found(Entity), nothing }
+}
 
 final class Log: @unchecked Sendable { private let lock = NSLock(); private var all: [String] = []; func add(_ s: String) { lock.withLock { all.append(s) } }; var lines: [String] { lock.withLock { all } } }
 struct Weather: Tool {
@@ -35,6 +48,8 @@ nonisolated(nonsending) func thrown(_ work: () async throws -> Void) async -> (a
     check((try? Trip(content(#"{"title":"x"}"#))) == nil, "a missing property is an error")
     check((try? Mood(content(#""calm""#))) == .calm && (try? Mood(content(#""sad""#))) == nil, "enum")
     for one in [Shape.circle(radius: 2), .named("a"), .none] { check(try Shape(content(one.generatedContent.jsonString)) == one, "\(one): \(one.generatedContent.jsonString)") }
+    let found = Advisor.Extraction(entities: [.init(text: "Chur", kind: .place), .init(text: "x", kind: nil)]); check(try Advisor.Extraction(content(found.generatedContent.jsonString)) == found, "types inside a type")
+    check(try Advisor.Answer(content(Advisor.Answer.found(found.entities[0]).generatedContent.jsonString)) == .found(found.entities[0]), "a case with a type inside a type")
     let tree = Tree.pair(left: .leaf(1), right: .pair(left: .leaf(2), right: .leaf(3))); check(try Tree(content(tree.generatedContent.jsonString)) == tree, "a type inside itself")
     let open = try Open(content(#"{"kind":"other","class":"c"}"#)); check(open.kind == "fixed" && open.class == "c", "a constant keeps its value")
     check(try content(#"{"b":1,"a":"é\n\"","c":[true,null]}"#).jsonString.replacingOccurrences(of: " ", with: "") == #"{"b":1,"a":"é\n\"","c":[true,null]}"#, "order and escapes")
