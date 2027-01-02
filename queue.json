@@ -210,6 +210,14 @@
    "title": "Labels with several lines shrink their text to fit",
    "body": "A label with several lines and adjustsFontSizeToFitWidth shrinks its text, in quarters of a point, until all of it fits and no word is broken. Before, it kept its size and was cut off.\n\nMeasured on iOS 18.0 and 27.2. Test: TestShrinkingLines. Builds on apps/more-gaps.",
    "since": 1798896886.5071657
+  },
+  {
+   "pr": 1000434,
+   "branch": "apps/third",
+   "sha": "fde151e1c4ed8284b19975b07bf4aa6cec03ff98",
+   "title": "More gaps found with well-known SwiftUI apps",
+   "body": "More gaps found with well-known SwiftUI apps that nobody had tried (winston, Damus, bitchat, Construct, Feather, Meshtastic):\n\n- Foundation: `Scanner.scanUnsignedLongLong` and Core Foundation's allocator callbacks are there for the Objective-C compiler.\n- Darwin and os: task roles, when a process began, and activities (`os_activity_scope_enter` and friends).\n- UIKit: `UIActivityItemProvider`, `UIPressType`'s Swift name, and a scene delegate's `window` that is optional twice, as an app's delegate's already was. A share sheet's provider may override `activityViewControllerLinkMetadata`.\n- Packages with Objective-C: `CFReadStreamRef` and `CFWriteStreamRef` in headers, `sun_len`, more names of Secure Transport, and more of the crash reporter KSCrash's stand-in (its list of loaded libraries).\n- Packages that ask for `MemberImportVisibility` build with the Objective-C compiler, where C's names come from other modules than on a Mac. ConsoleKit builds as on Linux.\n- SwiftUI: an `Equatable` view with bindings compares what its bindings had when it was last drawn, so it follows them again. An app's own transition on a `Group` or `ForEach` applies to each view in it. Icons in lists have the sizes measured on iOS 27.2, also for resizable pictures and shapes, and nothing behind a `TabView` or a `NavigationStack` shows, also in the safe areas (measured too). Each of several views with an `anchorPreference` has an anchor of its own.\n- Foundation and system: item providers hand out `any NSSecureCoding`, files have their protection, `getopt_long` is there beside Foundation, `CFMessagePort` works within an app, Dispatch takes `@Sendable` work as on iOS in Swift 6, and Darwin has Apple's `__darwin_` names.\n- Headers of Objective-C packages: AVFAudio, ReplayKit, `TRUE` and `FALSE`, `CF_EXTERN_C_BEGIN`, and stand-ins that no longer clash with the names of an app.\n- Network and Security: one `SSLProtocol` for both compilers, the `sec_protocol_options` functions take C strings as on iOS, and their older names and `SecTrustEvaluateAsync` exist. Swift server packages such as AsyncHTTPClient need them.\n- MapKit and NearbyInteraction: a map's `userTrackingMode` can be set, and sessions take each kind of configuration.\n- Packages that import an Apple framework with `@preconcurrency` get the same leniency for Foundation, whose notification tokens are `Sendable` on iOS.\n- The source rewriter leaves a function's parameter alone when a member of the type has the same name.\n- `dlsym` with Apple's numbers for its special handles, written as `bitPattern: -2`, finds the function instead of ending the app.\n- Compiled libraries (static ones for the iOS Simulator) can use the network: sockets, `kqueue`, `sigaction` and `sysctl` with Apple's numbers and structures. bitchat's Tor library, written in Rust, starts.\n- The OpenSSL package's compiled framework is replaced by Linux's own OpenSSL 3.\n- Xcode projects: build scripts written as a list of lines run. Packages on SwiftNIO stay on sockets and don't see `Network`. `@import Darwin` and `@import MachO` work in Objective-C headers, with headers for the format of Apple's program files.\n- Foundation: an app's own `URLSession.data(for:)` and `String(localized:)` win over Foundation's, and `URLCache` can change its size in apps with Objective-C.\n- SwiftUI: a view that measures an anchor in `onAppear` gets its real size, not 0.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
+   "since": 1798897079.4008803
   }
  ],
  "refused": {
@@ -241,8 +249,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798897100.7053301,
-  "beat": 1798897100.7053304
+  "since": 1798897105.4296093,
+  "beat": 1798897105.4296095
  },
  "limit": 8,
  "runs": [
@@ -600,7 +608,7 @@
   1000416,
   1000419
  ],
- "last": 1000433,
+ "last": 1000434,
  "pulls": {
   "1000090": 572,
   "1000078": 573,
