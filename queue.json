@@ -115,6 +115,14 @@
    "title": "Released windows, reloaded rows and number casts as on iOS, and taps right after launch",
    "body": "Fixes found by running the examples of SwiftEntryKit and SkeletonView page by page.\n\n- **Numbers from UIKit** reach Swift as `NSNumber`, as on iOS, so they can be cast to any number type. Apps that read the keyboard's animation curve with `as! UInt` crashed before.\n- **Windows that are released** tell their page that it disappears. Banner libraries give the status bar back there. Measured on iOS 18.0 and 27.2: hiding a window, or taking its scene, says nothing.\n- **Closed windows leave memory.** UIKit kept the last key window alive by mistake (`__weak A *a, *b` makes only the first one weak).\n- **reloadData** leaves the old rows, headers and items in the view until the next layout, and they hear `prepareForReuse` while still inside. A table's `visibleCells` are the new rows at once. All measured on both versions.\n- **Taps right after launch:** SwiftUI apps lost a press in their first 30 ms, because they became active in the middle of it. They now become active when the finger comes down. This also made `03-contacts-swiftui` stop in the merge checks on a fast machine.\n\nTests: 2875 checks in Objective-C and 89 Swift programs pass, with new ones for each point.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
    "since": 1798862756.390234
+  },
+  {
+   "pr": 1000297,
+   "branch": "apps/untried-swiftui-7",
+   "sha": "7cb5d11622418b2fd065a85bc41765df9b3dbd64",
+   "title": "Stand-ins for finished libraries hand out empty objects",
+   "body": "Libraries that only exist as finished frameworks for Apple's machines get a stand-in, made from their headers and Swift interface. Its Swift functions that return an object of one of the library's Objective-C classes (`SentrySDK.capture(message:)` returns a `SentryId`, for example) stopped the app with \"is not available\". They now return an empty object of that class, and a plain `NSError` where one is asked for.\n\nWith this, an open source expense tracker opens and works through its first screens. It reports a missing file to Sentry at its first start.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
+   "since": 1798863087.0533323
   }
  ],
  "refused": {
@@ -142,8 +150,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798863092.826068,
-  "beat": 1798863092.8260682
+  "since": 1798863097.5509903,
+  "beat": 1798863097.5509906
  },
  "limit": 8,
  "runs": [
@@ -455,7 +463,7 @@
   1000282,
   1000283
  ],
- "last": 1000296,
+ "last": 1000297,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
