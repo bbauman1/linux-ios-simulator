@@ -7,7 +7,9 @@
    "title": "Core Data's @FetchRequest works again in files that import only SwiftUI",
    "body": "Apps use `@FetchRequest` in files that import only SwiftUI, while other files import Core Data. That stopped building when the shared SwiftUI modules moved into a file of their own: an import in one file shows members everywhere, but no types.\n\n- Files of a target that name `FetchRequest` or `FetchedResults` without importing Core Data get the shared module again. Other apps keep the newer way, which doesn't bring SwiftUI's names into every file.\n- A test for both cases.\n- NewsApp, an open source app that the README counts, is in the release check now. It builds and opens again.\n\nTested: the builder's tests for simulator modules, and NewsApp built and opened with a packaged install.",
    "since": 1798861847.2786498,
-   "hurry": false
+   "hurry": false,
+   "ok": "de81ef1ee605de55c08f03746dc8af115648ca31",
+   "on": "0dd0eaddfd0fdc4f10faf16362b774422861aa18"
   },
   {
    "pr": 1000272,
@@ -150,23 +152,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798863139.179237,
-  "beat": 1798863139.179237
+  "since": 1798863156.5386453,
+  "beat": 1798863156.5386453
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "7ad3111d",
-   "kind": "check",
-   "prs": [
-    1000290
-   ],
-   "shas": [
-    "de81ef1ee605de55c08f03746dc8af115648ca31"
-   ],
-   "since": 1798861855.226236,
-   "beat": 1798863132.9821396
-  },
   {
    "by": "7876eb5e",
    "kind": "check",
