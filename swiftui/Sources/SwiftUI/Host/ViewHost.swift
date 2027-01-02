@@ -116,11 +116,7 @@ import Foundation
     /// What the focused text field asks of such a keyboard, or nil without a focused field.
     public var wantedKeyboard: WantedKeyboard? {
         guard let wanted = editing.input?.traits() else { return nil }
-<<<<<<< HEAD
-        return WantedKeyboard(kind: wanted.kind, returnKey: wanted.returnKey.title, isSecure: wanted.isSecure, capitalization: wanted.capitalization, isUnderMenu: wanted.usesGlass && !editing.openMenus.isEmpty, isDark: wanted.isDark)
-=======
-        return WantedKeyboard(kind: wanted.kind, returnKey: wanted.returnKey.title, isSecure: wanted.isSecure, capitalization: wanted.capitalization, isUnderMenu: wanted.usesGlass && !editing.openMenus.isEmpty, corrects: wanted.corrects, isDark: wanted.isDark, needsText: wanted.needsText)
->>>>>>> eb999c5f5ad69575ef3ddb93cbf1fb40fd8d2d68
+        return WantedKeyboard(kind: wanted.kind, returnKey: wanted.returnKey.title, isSecure: wanted.isSecure, capitalization: wanted.capitalization, isUnderMenu: wanted.usesGlass && !editing.openMenus.isEmpty, isDark: wanted.isDark, needsText: wanted.needsText)
     }
     /// Whether the focused text field holds anything.
     public var focusedFieldHasText: Bool { editing.input != nil && !editing.string.isEmpty }

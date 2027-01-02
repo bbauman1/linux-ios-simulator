@@ -264,12 +264,8 @@ public struct Button<Label: View>: View {
     @Environment(\.linkOfRow) private var linkOfRow
     @preconcurrency public init(role: ButtonRole? = nil, action: @escaping @MainActor () -> Void, @ViewBuilder label: () -> Label) { (self.role, self.action, self.label) = (role, action, label()) }
     public var body: some View {
-<<<<<<< HEAD
-        (style ?? AnyButtonStyle(BorderlessButtonStyle())).make(.init(role: role, label: StyleContent(view: isInAlert && !usesGlass && role == .cancel ? AnyView(InARow(content: label.fontWeight(.semibold))) : AnyView(InARow(content: label))), action: action))
-            .environment(\.buttonFillsRow, style?.fillsRow ?? true)
-=======
         (style ?? AnyButtonStyle(BorderlessButtonStyle())).make(.init(role: role, label: StyleContent(view: isInAlert && !usesGlass && role == .cancel ? AnyView(InARow(content: label.fontWeight(.semibold))) : AnyView(InARow(content: label))), action: act))
->>>>>>> eb999c5f5ad69575ef3ddb93cbf1fb40fd8d2d68
+            .environment(\.buttonFillsRow, style?.fillsRow ?? true)
             .trait { $0.isButton = true; if let role { $0.buttonRole = role } }
     }
     /// A tap on a list row works all its buttons without a style of their own, and the link that the row may be.
