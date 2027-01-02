@@ -148,4 +148,19 @@ import Testing
         _ = DragGesture().onEnded { _ = width($0) }
         #expect(Color(.tertiarySystemFill).resolve(in: EnvironmentValues()).opacity == 0.12)
     }
+    /// Beside many buttons and without a title between, the words of the back button go and its arrow stays.
+    @Test func backButtonGivesWayToManyButtons() {
+        func words(_ buttons: Int) -> Int {
+            let view = NavigationSplitView(preferredCompactColumn: .constant(.detail)) { Text("Side").navigationTitle("Long words") } detail: {
+                Text("Detail").navigationTitle("Library").toolbar { ToolbarItemGroup(placement: .topBarTrailing) { ForEach(0..<buttons) { _ in Button {} label: { Image(systemName: "plus") } } } }
+            }
+            func count(_ node: RenderNode) -> Int {
+                var own = 0
+                if case .text(let text) = node.content, text.string == "Long words" { own = 1 }
+                return own + node.children.map(count).reduce(0, +)
+            }
+            return count(phone(view).render())
+        }
+        #expect(words(1) == 1 && words(7) == 0)
+    }
 }

@@ -1119,6 +1119,10 @@ struct BarLayout: Layout {
                 let smaller = ProposedViewSize(width: max(room, 0), height: bounds.height), width = subviews[0].sizeThatFits(smaller).width
                 if width <= room || room == aside { (offer, leading) = (smaller, width); break }
             }
+        } else if leading > end - bounds.minX {
+            // No title between them, but many buttons at the end.
+            offer = ProposedViewSize(width: max(end - bounds.minX, 0), height: bounds.height)
+            leading = subviews[0].sizeThatFits(offer).width
         }
         let start = leading > 0 ? bounds.minX + leading + gap : bounds.minX
         subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading, proposal: offer)
