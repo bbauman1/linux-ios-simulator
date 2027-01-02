@@ -8,6 +8,9 @@ typedef CVBufferRef CVImageBufferRef, CVPixelBufferRef, CVOpenGLESTextureRef;
 typedef struct SIM_CF(id) __CVPixelBufferPool *CVPixelBufferPoolRef;
 typedef struct SIM_CF(id) __CVOpenGLESTextureCache *CVOpenGLESTextureCacheRef;
 typedef int32_t CVReturn;
+// Apple's brings OpenGL's types along, and headers rely on it.
+typedef unsigned int GLuint, GLenum;
+typedef int GLint, GLsizei;
 typedef uint64_t CVOptionFlags;
 typedef CF_OPTIONS(CVOptionFlags, CVPixelBufferLockFlags) { kCVPixelBufferLock_ReadOnly = 1 };
 typedef CF_ENUM(uint32_t, CVAttachmentMode) { kCVAttachmentMode_ShouldNotPropagate = 0, kCVAttachmentMode_ShouldPropagate = 1 };

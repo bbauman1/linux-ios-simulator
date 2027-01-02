@@ -189,6 +189,12 @@ extension Scanner {
     guard let text = scanUpToString(string) else { return false }
     result?.pointee = text as NSString; return true
   }
+  @available(*, deprecated, renamed: "scanUInt64(representation:)")
+  @discardableResult
+  public func scanHexInt64(_ result: UnsafeMutablePointer<UInt64>?) -> Bool {
+    guard let number = scanUInt64(representation: .hexadecimal) else { return false }
+    result?.pointee = number; return true
+  }
 }
 /// Stands for System's FilePath in `URL(filePath: "…")`, which can fail.
 public struct _FilePathText: ExpressibleByStringLiteral { let text: String; public init(stringLiteral text: String) { self.text = text } }

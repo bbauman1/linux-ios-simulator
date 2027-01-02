@@ -35,4 +35,10 @@ import Testing
         let stepped = Slider(value: binding, in: 0...1, step: 0.25) { Text("Level") } tick: { $0 == 0.5 ? nil : SliderTick($0) }
         #expect(stepped.ticks == [0, 0.25, 0.75, 1])
     }
+    @Test func labelsAtTheEndsAreOfTheSlidersType() {
+        let ends: Slider<Text, Image> = Slider(value: .constant(0.5)) { Text("Level") } minimumValueLabel: { Image(systemName: "minus") } maximumValueLabel: { Image(systemName: "plus") }
+        let plain: Slider<EmptyView, EmptyView> = Slider(value: .constant(0.5))
+        func width(_ slider: some View) -> CGFloat { phone(slider.frame(width: 300)).accessibilityElements().first { $0.role == "slider" }?.frame[2] ?? 0 }
+        #expect(width(plain) == 300 && width(ends) < 270)
+    }
 }

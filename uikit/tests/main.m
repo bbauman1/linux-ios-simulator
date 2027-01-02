@@ -2731,6 +2731,10 @@ static void TestTextMembers(void) {
   else CHECK([f.text isEqual:@"abno"] && d.many == 0 && d.one == 2, "one range: %d %d", d.many, d.one);
   t.text = @"Hello world";
   [t becomeFirstResponder];
+  [t beginFloatingCursorAtPoint:[t caretRectForPosition:[t positionFromPosition:t.beginningOfDocument offset:3]].origin];
+  NSUInteger near = t.selectedRange.location;
+  [t updateFloatingCursorAtPoint:CGPointMake(290, 18)]; [t endFloatingCursor];
+  CHECK(near == 3 && t.selectedRange.location == 11 && !t.selectedRange.length, "a floating cursor takes the caret along: %lu %lu", (unsigned long)near, (unsigned long)t.selectedRange.location);
   t.selectedRange = NSMakeRange(6, 5);
   UITextRange *r = t.selectedTextRange;
   id state = t.interactionState;
@@ -6535,6 +6539,44 @@ static void TestTextInput(void) {
   CHECK(line.alpha == 0);
   CHECK([bar backgroundImageForToolbarPosition:UIBarPositionAny barMetrics:UIBarMetricsDefault] && [bar shadowImageForToolbarPosition:UIBarPositionAny]);
 }
+@interface FilesPicked : NSObject <UIDocumentPickerDelegate>
+@property(nonatomic, copy) NSArray<NSURL *> *URLs;
+@end
+@implementation FilesPicked
+- (void)documentPicker:(UIDocumentPickerViewController *)c didPickDocumentsAtURLs:(NSArray<NSURL *> *)u { _URLs = u; }
+@end
+static void TestFilePicker(UIViewController *top) {
+  NSFileManager *files = NSFileManager.defaultManager;
+  NSString *folder = [NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString], *inside = [folder stringByAppendingPathComponent:@"Songs"];
+  [files createDirectoryAtPath:inside withIntermediateDirectories:YES attributes:nil error:NULL];
+  [@"one" writeToFile:[folder stringByAppendingPathComponent:@"Notes.txt"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+  [@"two" writeToFile:[inside stringByAppendingPathComponent:@"Wave.mp3"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+  setenv("SIM_FILES", folder.fileSystemRepresentation, 1);
+  FilesPicked *d = [FilesPicked new];
+  // One file is picked by a tap, here a copy of one in a folder.
+  UIDocumentPickerViewController *p = [[UIDocumentPickerViewController alloc] initWithDocumentTypes:@[ @"public.data" ] inMode:UIDocumentPickerModeImport];
+  p.delegate = d;
+  [top presentViewController:p animated:YES completion:nil]; SIMHostAdvance(0.7);
+  SIMHostTap(Center(@"Songs")); SIMHostAdvance(0.7);
+  SIMHostTap(Center(@"Wave.mp3")); SIMHostAdvance(0.7);
+  CHECK(!top.presentedViewController && d.URLs.count == 1 && [d.URLs[0].lastPathComponent isEqual:@"Wave.mp3"] && ![d.URLs[0].path hasPrefix:folder]);
+  CHECK([[NSString stringWithContentsOfURL:d.URLs[0] encoding:NSUTF8StringEncoding error:NULL] isEqual:@"two"]);
+  // With more than one, a tap only marks a file.
+  p = [[UIDocumentPickerViewController alloc] initWithDocumentTypes:@[ @"public.data" ] inMode:UIDocumentPickerModeOpen];
+  p.delegate = d; p.allowsMultipleSelection = YES; d.URLs = nil;
+  [top presentViewController:p animated:YES completion:nil]; SIMHostAdvance(0.7);
+  SIMHostTap(Center(@"Notes.txt")); SIMHostAdvance(0.3);
+  CHECK(top.presentedViewController && !d.URLs);
+  SIMHostTap(Center(@"Open")); SIMHostAdvance(0.7);
+  CHECK(!top.presentedViewController && d.URLs.count == 1 && [d.URLs[0].path isEqual:[folder stringByAppendingPathComponent:@"Notes.txt"]]);
+  // What the app hands out goes into the folder, under a name of its own.
+  p = [[UIDocumentPickerViewController alloc] initForExportingURLs:d.URLs asCopy:YES];
+  p.delegate = d; d.URLs = nil;
+  [top presentViewController:p animated:YES completion:nil]; SIMHostAdvance(0.7);
+  SIMHostTap(Center(@"Save")); SIMHostAdvance(0.7);
+  CHECK(d.URLs.count == 1 && [d.URLs[0].lastPathComponent isEqual:@"Notes 2.txt"] && [files fileExistsAtPath:d.URLs[0].path]);
+  unsetenv("SIM_FILES"); [files removeItemAtPath:folder error:NULL];
+}
 static CGFloat PixelAt(UIImage *i, int x, int y, int channel);
 static void TestMoreNames(NSString *root) {
   UIView *r = FreshRoot();
@@ -6585,9 +6627,10 @@ static void TestMoreNames(NSString *root) {
   SIMHostTap(Center(@"Cancel")); SIMHostAdvance(0.6);
   CHECK(!top.presentedViewController);
   [top presentViewController:[[UIDocumentPickerViewController alloc] initWithDocumentTypes:@[ @"public.data" ] inMode:UIDocumentPickerModeImport] animated:YES completion:nil]; SIMHostAdvance(0.7);
-  CHECK(SIMHostFindElement(@"No Files"));
+  CHECK(SIMHostFindElement(@"Folder is Empty"));
   SIMHostTap(Center(@"Cancel")); SIMHostAdvance(0.6);
   CHECK(!top.presentedViewController);
+  TestFilePicker(top);
   // A half height sheet goes up by the keyboard's height, and back.
   c = [UIViewController new];
   c.sheetPresentationController.detents = @[ [UISheetPresentationControllerDetent mediumDetent] ];
@@ -9244,6 +9287,19 @@ static void TestDrawingExtras(void) {
   CGDataProviderRef p = CGDataProviderCreateWithNSData([NSData dataWithBytes:red length:16]), q = CGDataProviderCreateWithNSData([NSData dataWithBytes:half length:4]);
   CGImageRef picture = CGImageCreate(2, 2, 8, 32, 8, rgb, kCGImageAlphaPremultipliedLast, p, NULL, false, kCGRenderingIntentDefault);
   CGImageRef shade = CGImageCreate(2, 2, 8, 8, 2, gray, kCGImageAlphaNone, q, NULL, false, kCGRenderingIntentDefault);
+  // 16 and 32 bits for each component are shown with 8. More than white is white.
+  float light[8] = {4, 0.5f, 0, 1, 0.25f, 0, 0, 0.5f};
+  uint16_t halves[4] = {0x3c00, 0x3800, 0, 0}, word = __builtin_bswap16(0x8080);
+  CGDataProviderRef lp = CGDataProviderCreateWithNSData([NSData dataWithBytes:light length:32]), hp = CGDataProviderCreateWithNSData([NSData dataWithBytes:halves length:8]), wp = CGDataProviderCreateWithNSData([NSData dataWithBytes:&word length:2]);
+  CGImageRef li = CGImageCreate(2, 1, 32, 128, 32, rgb, kCGBitmapFloatComponents | kCGBitmapByteOrder32Little | kCGImageAlphaPremultipliedLast, lp, NULL, false, kCGRenderingIntentDefault);
+  CGImageRef hi = CGImageCreate(1, 1, 16, 64, 8, rgb, kCGBitmapFloatComponents | kCGBitmapByteOrder16Little | kCGImageAlphaNoneSkipLast, hp, NULL, false, kCGRenderingIntentDefault);
+  CGImageRef wi = CGImageCreate(1, 1, 16, 16, 2, gray, kCGImageAlphaNone, wp, NULL, false, kCGRenderingIntentDefault);
+  CHECK(PixelOf(li, 0, 0) == 0xFFFF8000, "%08x", PixelOf(li, 0, 0));
+  CHECK(PixelOf(li, 1, 0) >> 24 == 0x80, "%08x", PixelOf(li, 1, 0));
+  CHECK(PixelOf(hi, 0, 0) == 0xFFFF8000, "%08x", PixelOf(hi, 0, 0));
+  CHECK(PixelOf(wi, 0, 0) == 0xFF808080, "%08x", PixelOf(wi, 0, 0));
+  CHECK(CGImageCreate(2, 1, 32, 128, 16, rgb, kCGBitmapFloatComponents | kCGImageAlphaPremultipliedLast, lp, NULL, false, kCGRenderingIntentDefault) == NULL);
+  CGImageRelease(li); CGImageRelease(hi); CGImageRelease(wi); CGDataProviderRelease(lp); CGDataProviderRelease(hp); CGDataProviderRelease(wp);
   CGImageRef mask = CGImageMaskCreate(2, 2, 8, 8, 2, q, NULL, false);
   CHECK(CGImageIsMask(mask));
   CHECK(!CGImageIsMask(picture));

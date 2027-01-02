@@ -225,6 +225,12 @@ extension UTType {
     return ending.isEmpty ? .data : UTType(filenameExtension: ending) ?? .data
   }
 }
+/// For UIKit's file picker: whether a file with this ending is of a type. A plain folder never is, only one that counts as a file.
+@_cdecl("tapsim_file_conforms") public func _tapsimFileConforms(_ ending: UnsafePointer<CChar>, _ isFolder: Bool, _ type: UnsafePointer<CChar>) -> Bool {
+  guard let wanted = UTType(String(cString: type)) else { return false }
+  let ending = String(cString: ending), own = UTType.ofFile(ending.isEmpty ? "file" : "file." + ending, isFolder: isFolder)
+  return !(isFolder && own == .folder) && own.conforms(to: wanted)
+}
 #if !SIM_OBJC_RUNTIME
 extension URLResourceKey {
   /// The value is a UTType.

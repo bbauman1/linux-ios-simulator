@@ -395,7 +395,7 @@ public struct NavigationStack<Data, Root: View>: View {
             BottomBar(bar: bar, title: title).zIndex(1)
         }
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)  // also without any content
-        .background(Color.systemBackground.opacity(columnFloats ? 0 : 1 - sheetFloat))
+        .background(Color.systemBackground.opacity(columnFloats ? 0 : 1 - sheetFloat).animation(.sheetTurnsSolid, value: sheetFloat))
         .interactive { if previous != nil { $0.goBack = swipe.handler(pop) } }
         .transformEnvironment(\.dismiss) { if previous != nil { $0 = dismissal } }
         .transformEnvironment(\.isPresented) { if previous != nil { $0 = true } }  // a stack in a sheet stays presented
@@ -1076,7 +1076,10 @@ struct PresentationRoot<Content: View>: View {
     let content: Content
     /// The window shows the one keyboard, above everything presented. In a menu it would also widen the panel.
     var isWindow = false
+    /// Changes only when something opens or closes. What is in it then comes from `latest`, so that the page below isn't updated along:
+    /// its glass tab bar would make its buttons anew, and with them what they present.
     @State private var presented: [Presentation] = []
+    @State private var latest = StateLocation<[Presentation]>([])
     @State private var motion = Animation.present
     @State private var editMode = EditMode.inactive
     @State private var container = ContainerSize()
@@ -1124,7 +1127,7 @@ struct PresentationRoot<Content: View>: View {
             // Behind a held view.
             if holdsPreview { (isPlain ? Color.black.opacity(preferredScheme ?? scheme == .dark ? 0.48 : 0.2) : Color(red: 24 / 255, green: 19 / 255, blue: 42 / 255).opacity(0.212)).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true).transition(.opacity) }
             // A sheet or cover brings its own buttons for the keyboard.
-            ForEach(presented) { item in PresentationView(item: item, depths: depths, isBehind: full.contains(item.id) && full.last != item.id, isOver: full.contains(item.id) && full.first != item.id, setFull: { isFull in if isFull == partial.contains(item.id) { withAnimation(.present) { if isFull { partial.remove(item.id) } else { partial.insert(item.id) } } } })
+            ForEach(presented) { item in PresentationView(opened: item, latest: latest, depths: depths, isBehind: full.contains(item.id) && full.last != item.id, isOver: full.contains(item.id) && full.first != item.id, setFull: { isFull in if isFull == partial.contains(item.id) { withAnimation(.present) { if isFull { partial.remove(item.id) } else { partial.insert(item.id) } } } })
                 // Only half-height sheets hand on what they present. The preview of a held row has that row's menu in it, which would open itself again.
                 .stopsPreference(PresentationKey.self, item.kind != .sheet && item.kind != .popover)
                 // The status bar goes by what is behind a sheet.
@@ -1143,7 +1146,8 @@ struct PresentationRoot<Content: View>: View {
             let old = Set(presented.map(\.id)), ids = Set(new.map(\.id))
             if let opened = new.first(where: { !old.contains($0.id) }) { motion = opened.kind == .floating ? (usesGlass ? .glassMenuOpen : .menuOpen) : opened.motion }
             else if let closed = presented.first(where: { !ids.contains($0.id) }) { motion = closed.kind == .floating ? (usesGlass ? .glassMenuClose : .menuClose) : closed.motion }
-            presented = new
+            latest.set(new, transaction: .current)
+            if !presented.elementsEqual(new, by: { $0.id == $1.id && $0.kind == $1.kind && $0.anchor === $1.anchor }) { presented = new }
         }
         .transformPreference(PresentationKey.self) { [isInPartialSheet] in $0 = isInPartialSheet ? $0.filter(\.goesToWindow) : [] }
         .animation(motion, value: presented.map(\.id))
@@ -1155,13 +1159,15 @@ struct PresentationRoot<Content: View>: View {
     }
 }
 struct PresentationView: View {
-    let item: Presentation
+    let opened: Presentation
+    var latest: StateLocation<[Presentation]>?
     var depths: SheetDepths?, isBehind = false, isOver = false
     let setFull: @MainActor (Bool) -> Void
     @Environment(\.isWideWindow) private var isWide
     @Environment(\.colorScheme) private var scheme
     @Environment(\.usesGlass) private var usesGlass
     var body: some View {
+        let item = latest?.get().first { $0.id == opened.id } ?? opened
         switch item.kind {
         case .cover: item.content.frame(maxWidth: .infinity, maxHeight: .infinity).avoidsKeyboard().background(Color.systemBackground).transition(.parts(insertion: [.window(.bottom, 1)], removal: [.window(.bottom, 1)])).zoomsFromSource()
         case .sheet where isWide:
@@ -1207,8 +1213,8 @@ private final class WindowColorItem: UnaryItem {
 }
 /// Shrinks the screen behind a sheet into a card on black.
 private final class SheetBackdropItem: UnaryItem {
-    let isCard: Bool, isDark: Bool, isRoot: Bool, depth: @MainActor () -> CGFloat?
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, isCard: Bool, depth: @escaping @MainActor () -> CGFloat?) { self.depth = depth; isDark = env.colorScheme == .dark; isRoot = !env.isInSheet && !env.isFloating; self.isCard = isCard && isRoot; super.init(base, id: id, env: env) }
+    let isCard: Bool, isDark: Bool, isRoot: Bool, back: Paint, depth: @MainActor () -> CGFloat?
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, isCard: Bool, depth: @escaping @MainActor () -> CGFloat?) { self.depth = depth; isDark = env.colorScheme == .dark; back = AnyShapeStyle(Color.systemBackground).paint(in: env); isRoot = !env.isInSheet && !env.isFloating; self.isCard = isCard && isRoot; super.init(base, id: id, env: env) }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         guard isRoot else { return super.render(in: rect, p, context) }
         let window = context.container.offsetBy(dx: -context.origin.x, dy: -context.origin.y)
@@ -1225,6 +1231,14 @@ private final class SheetBackdropItem: UnaryItem {
         card.transforms = [.scale(x: scale, y: scale, anchor: .top)]
         // The content keeps its place in the window as far as its own layout can tell.
         card.children = super.render(in: rect.offsetBy(dx: -window.minX, dy: -window.minY), p, context.moved(by: window.origin))
+        // The window's own color, which the black would hide otherwise.
+        if depth > 0 {
+            var page = RenderNode(id: -id - (2 << 41), frame: card.bounds)
+            page.content = .shape(Path(page.bounds), back, ShapeDrawing())
+            // There from the first moment to the last, like the black.
+            page.transition = NodeTransition(insertion: [], removal: [.opacity], removalAnimation: .linear(duration: 0.05).delay(0.35))
+            card.children.insert(page, at: 0)
+        }
         var dim = RenderNode(id: -id - (1 << 40), frame: card.bounds)
         dim.content = .shape(Path(dim.bounds), .color(isDark ? .init(red: 1, green: 1, blue: 1, opacity: 0.08) : .init(red: 0, green: 0, blue: 0, opacity: 0.12)), ShapeDrawing())
         // Below the full height, the sheet's own shade covers the window.

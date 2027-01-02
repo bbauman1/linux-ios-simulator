@@ -399,7 +399,7 @@ export class Simulator extends EventEmitter<Events> {
     if (this.#tilts) writeFileSync(this.#motionFile, held!);
     const chosen = Object.fromEntries(Object.entries(this.#chosen).map(([name, value]) => [name, value || undefined])); // empty takes it back
     const child = spawn(file, [...args, ...bar, ...this.#size], {
-      env: { ...(this.#appEnvironment ?? process.env), ...this.#environment, ...(this.#network ? { https_proxy: this.#network.address, HTTPS_PROXY: this.#network.address } : {}), ...chosen, ...(this.#tilts ? { SIM_MOTION: this.#motionFile } : {}), SIMLINK_SOCKET: this.socketPath, SIMLINK_FRAMES: this.#pictures?.path ?? "", SIMLINK_SOUND: join(this.#directory, "sound.sock") },
+      env: { SIMULATOR_MODEL_IDENTIFIER: this.#upright.model, SIMULATOR_DEVICE_NAME: this.#upright.name, ...(this.#appEnvironment ?? process.env), ...this.#environment, ...(this.#network ? { https_proxy: this.#network.address, HTTPS_PROXY: this.#network.address } : {}), ...chosen, ...(this.#tilts ? { SIM_MOTION: this.#motionFile } : {}), SIMLINK_SOCKET: this.socketPath, SIMLINK_FRAMES: this.#pictures?.path ?? "", SIMLINK_SOUND: join(this.#directory, "sound.sock") },
       stdio: ["ignore", "pipe", "pipe"],
     });
     this.#child = child;
