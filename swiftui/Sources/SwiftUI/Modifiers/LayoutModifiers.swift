@@ -104,7 +104,10 @@ final class OffsetItem: UnaryItem {
     }
     // Only drawing moves. Layout and alignment keep the original place.
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
-        super.render(in: rect.offsetBy(dx: isRightToLeft ? -offset.width : offset.width, dy: offset.height), p, context)
+        let offset = CGSize(width: isRightToLeft ? -offset.width : offset.width, height: offset.height)
+        var context = context
+        if context.glassMemory != nil { context.glassOffset.width += offset.width; context.glassOffset.height += offset.height }
+        return super.render(in: rect.offsetBy(dx: offset.width, dy: offset.height), p, context)
     }
 }
 final class PositionItem: UnaryItem {
