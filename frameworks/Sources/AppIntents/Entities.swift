@@ -50,6 +50,10 @@ extension AppEntity { public typealias Property = EntityProperty }
 public protocol TransientAppEntity: _IntentValue, Sendable, DisplayRepresentable { init() }
 extension TransientAppEntity { public typealias Property = EntityProperty }
 /// An entity that Spotlight finds. Its properties fill in the attributes that their `indexingKey` names.
+extension CSSearchableItem {
+  /// Siri, which would look at it, isn't there.
+  public func associateAppEntity(_ appEntity: some IndexedEntity, priority: Int = 0) {}
+}
 public protocol IndexedEntity: AppEntity { var attributeSet: CSSearchableItemAttributeSet { get }; var hideInSpotlight: Bool { get } }
 extension IndexedEntity {
   public var hideInSpotlight: Bool { false }
@@ -70,10 +74,6 @@ extension CSSearchableIndex {
   }
   public func deleteAppEntities<Entity: IndexedEntity>(identifiedBy identifiers: [Entity.ID], ofType type: Entity.Type) async throws { try await deleteSearchableItems(withIdentifiers: identifiers.map { EntityIdentifier(for: type, identifier: $0).identifier }) }
   public func deleteAppEntities<Entity: IndexedEntity>(ofType type: Entity.Type) async throws { try await deleteSearchableItems(withDomainIdentifiers: ["\(type)"]) }
-}
-extension CSSearchableItem {
-  /// Siri uses the entity to act on what Spotlight found. Nothing asks for it here.
-  public func associateAppEntity(_ entity: some AppEntity, priority: Int = 0) {}
 }
 /// A property that Shortcuts can read. It holds a value, or asks for one when it's read.
 @propertyWrapper public final class EntityProperty<Value>: @unchecked Sendable, _IndexedProperty {
