@@ -7,7 +7,9 @@
    "title": "Keep an app's data when schemes start to share a folder",
    "body": "Since #698, schemes with the same target and configuration share one build folder and one app's data. An app that was run with `--scheme` before would have started without what it had saved, because its folder has a new name.\n\n- `tapsim run` now moves that data from the scheme's old folder to the shared one.\n- If both folders have data, the one used last counts. The other stays beside it as `Data.other-scheme`, so nothing is deleted.\n- A test runs the real `tapsim` command with the old folder names and then the new one.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
    "since": 1798858920.5115044,
-   "hurry": true
+   "hurry": true,
+   "ok": "04430bae14caf47a8ebba483e0c9232977f635d8",
+   "on": "75eafa9bf48ba0aaa25bb1f9a29b20a065a9765f"
   },
   {
    "pr": 1000275,
@@ -129,8 +131,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798859272.6008484,
-  "beat": 1798859272.6008487
+  "since": 1798859285.3015692,
+  "beat": 1798859285.3015692
  },
  "limit": 8,
  "runs": [
@@ -193,18 +195,6 @@
    ],
    "since": 1798858879.9850013,
    "beat": 1798859205.384902
-  },
-  {
-   "by": "66fb3d1c",
-   "kind": "check",
-   "prs": [
-    1000277
-   ],
-   "shas": [
-    "04430bae14caf47a8ebba483e0c9232977f635d8"
-   ],
-   "since": 1798858926.5790796,
-   "beat": 1798859248.3407927
   },
   {
    "by": "c8f72370",
