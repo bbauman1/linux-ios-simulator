@@ -45,7 +45,7 @@ struct Effects {
     for y in 0..<16 { _simRow(t, level: 0, x: 0, y: y, &row, 16, write: false); for c in row { sum += max(0, min(1, simd_dot(c.xyz, SIMD3(0.2126, 0.7152, 0.0722)))) } }
     let now = CACurrentMediaTime(), step = Float(canvas.adapted == 0 ? 1.0 / 60 : min(1.0 / 60, now - canvas.adapted)), light = sum / 256   // never more than a sixtieth of a second for each picture, as measured
     ; canvas.adapted = now
-    canvas.light += (light - canvas.light) * (1 - exp(-step * (light > canvas.light ? speeds.1 : speeds.0))); if abs(light - canvas.light) > canvas.light * 0.02 { Changes.note() }
+    canvas.light += (light - canvas.light) * (1 - exp(-step * (light > canvas.light ? speeds.1 : speeds.0))); if abs(light - canvas.light) > canvas.light * 0.02 { Changes.again() }
   }
 
   func run(_ buffer: any MTLCommandBuffer, _ canvas: Canvas, _ picture: any MTLTexture, _ depths: (any MTLTexture)?, to end: any MTLTexture) {

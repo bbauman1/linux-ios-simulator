@@ -13,6 +13,8 @@ import UIKit
     case "tabs-sidebar": return tabs(hasSidebar: true)
     case "tabs-sections": return SectionTabs()
     case "tabs-many": return manyTabs()
+    case "tabs-bars": return barsInTabs()
+    case "tabs-split": return splitInTabs()
     case "sheets": return UINavigationController(rootViewController: SheetsPage())
     case "margins": return UINavigationController(rootViewController: MarginsPage())
     case "lists": return UINavigationController(rootViewController: TablePage(style: .insetGrouped))
@@ -20,6 +22,11 @@ import UIKit
     case "keys": return UINavigationController(rootViewController: KeysPage())
     case "menus": return UINavigationController(rootViewController: MenusPage())
     case "bars": return UINavigationController(rootViewController: BarsPage())
+    case "share": return UINavigationController(rootViewController: SharePage())
+    case "bar-popover": return UINavigationController(rootViewController: BarPopoverPage())
+    case "bar-symbols": return UINavigationController(rootViewController: BarSymbolsPage())
+    case "bar-groups": return groupsInTabs()
+    case "symbol-names": return SymbolNamesPage()
     default: return SplitPage(style: .doubleColumn)
     }
 }
@@ -255,6 +262,18 @@ final class SplitPage: UISplitViewController {
     return tabs
 }
 
+/// A split view in a tab: its sidebar and the row with the tabs meet at the top.
+@MainActor func splitInTabs() -> UITabBarController {
+    let tabs = UITabBarController()
+    tabs.tabs = [
+        UITab(title: "Home", image: UIImage(systemName: "house"), identifier: "home") { _ in UINavigationController(rootViewController: ContentPage("Home")) },
+        UITab(title: "Mail", image: UIImage(systemName: "envelope"), identifier: "mail") { _ in SplitPage(style: .doubleColumn) },
+        UITab(title: "Radio", image: UIImage(systemName: "dot.radiowaves.left.and.right"), identifier: "radio") { _ in UINavigationController(rootViewController: ContentPage("Radio")) },
+    ]
+    tabs.selectedTab = tabs.tabs[1]
+    return tabs
+}
+
 /// Everything that the sidebar of tabs can have besides tabs.
 final class SectionTabs: UITabBarController, UITabBarController.Sidebar.Delegate {
     override func viewDidLoad() {
@@ -276,7 +295,7 @@ final class SectionTabs: UITabBarController, UITabBarController.Sidebar.Delegate
             }
         }
         groups[0].sidebarActions = [UIAction(title: "New Playlist", image: UIImage(systemName: "plus")) { _ in groups[0].children.append(tab("Added", "star")) }]
-        groups[1].isCollapsedByDefault = true
+        if #available(iOS 26.1, *) { groups[1].isCollapsedByDefault = true }
         groups[2].sidebarAppearance = .inline
         mode = .tabSidebar
         sidebar.delegate = self
@@ -462,6 +481,41 @@ final class BarsPage: MeasuredPage {
     }
 }
 
+/// The share sheet from a button in the bar and from one in the page. The last two buttons forget to say where they are, which stops an app on an iPad.
+final class SharePage: MeasuredPage {
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        title = "Share"
+        navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .action, primaryAction: UIAction { [weak self] action in
+            self?.share("https://swift.org") { $0.barButtonItem = action.sender as? UIBarButtonItem }
+        })
+        let rows: [(String, (UIButton) -> Void)] = [
+            ("Share text", { [weak self] button in self?.share("Hello") { $0.sourceView = button; $0.sourceRect = button.bounds } }),
+            ("Choices without a place", { [weak self] _ in
+                let choices = UIAlertController(title: "Pick", message: nil, preferredStyle: .actionSheet)
+                choices.addAction(UIAlertAction(title: "One", style: .default))
+                self?.present(choices, animated: true)
+            }),
+            ("Popover without a place", { [weak self] _ in
+                let page = UIViewController()
+                page.modalPresentationStyle = .popover
+                self?.present(page, animated: true)
+            }),
+        ]
+        for (index, row) in rows.enumerated() {
+            let button = UIButton(type: .system, primaryAction: UIAction(title: row.0) { row.1($0.sender as! UIButton) })
+            button.frame = CGRect(x: 40, y: 400 + 80 * index, width: 240, height: 44)
+            view.addSubview(button)
+        }
+    }
+
+    private func share(_ text: String, place: (UIPopoverPresentationController) -> Void) {
+        let sheet = UIActivityViewController(activityItems: [URL(string: text).flatMap { $0.scheme == nil ? nil : $0 } ?? text], applicationActivities: nil)
+        sheet.popoverPresentationController.map(place)
+        present(sheet, animated: true)
+    }
+}
+
 // MARK: - Keyboards and menus
 
 /// One field. The launch argument `-keys <name>` chooses its keyboard, `-return <name>` its return key.
@@ -540,4 +594,119 @@ final class BandsPage: UIViewController {
     split.setViewController(UIViewController(), for: .primary)
     split.setViewController(BandsPage(), for: .secondary)
     return split
+}
+
+/// What shares the row with the tabs: small titles, something in the middle, and more buttons than there is room for.
+@MainActor func barsInTabs() -> UITabBarController {
+    func buttons(_ names: [String]) -> [UIBarButtonItem] { names.map { UIBarButtonItem(image: UIImage(systemName: $0), style: .plain, target: nil, action: nil) } }
+    func tab(_ name: String, _ title: String, _ number: Int, _ change: @escaping @MainActor (UINavigationItem, UIViewController) -> Void) -> UITab {
+        UITab(title: name, image: UIImage(systemName: "\(number).circle"), identifier: name) { _ in
+            let page = TablePage(style: .plain)
+            page.title = title
+            page.navigationItem.largeTitleDisplayMode = .never
+            change(page.navigationItem, page)
+            return UINavigationController(rootViewController: page)
+        }
+    }
+    let tabs = UITabBarController()
+    tabs.tabs = [
+        tab("Small", "Small title", 1) { item, _ in item.rightBarButtonItems = buttons(["plus"]) },
+        tab("Middle", "Middle", 2) { item, _ in
+            let button = UIButton(type: .system)
+            button.setTitle("Dec 2026", for: .normal)
+            item.titleView = button
+            item.leftBarButtonItems = buttons(["folder"])
+            item.rightBarButtonItems = buttons(["ellipsis"])
+        },
+        tab("Picker", "Picker", 3) { item, _ in
+            let parts = UISegmentedControl(items: ["Income", "Spending"])
+            parts.selectedSegmentIndex = 0
+            item.titleView = parts
+        },
+        tab("Many", "Many buttons", 4) { item, _ in
+            item.leftBarButtonItems = buttons(["folder", "tray", "doc", "book", "bell", "tag"])
+            item.rightBarButtonItems = buttons(["plus", "trash", "pencil", "flag", "star", "heart"])
+        },
+        tab("Search", "With search", 5) { item, _ in
+            item.searchController = UISearchController(searchResultsController: nil)
+            item.rightBarButtonItems = buttons(["plus"])
+        },
+    ]
+    return tabs
+}
+
+// MARK: - Title bars, popovers from their buttons, and what symbols are called
+
+final class BarPopoverPage: MeasuredPage {
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        title = "Popovers"
+        let open = { [weak self] (action: UIAction) in
+            let page = UIViewController()
+            page.view.backgroundColor = .systemYellow
+            page.preferredContentSize = CGSize(width: 260, height: 180)
+            page.modalPresentationStyle = .popover
+            page.popoverPresentationController?.barButtonItem = action.sender as? UIBarButtonItem
+            self?.present(page, animated: true)
+        }
+        navigationItem.leftBarButtonItem = UIBarButtonItem(title: "Start", primaryAction: UIAction(title: "Start", handler: open))
+        navigationItem.rightBarButtonItem = UIBarButtonItem(primaryAction: UIAction(image: UIImage(systemName: "star"), handler: open))
+    }
+}
+
+/// How far symbols in a bar are from each other, without tabs in the way.
+final class BarSymbolsPage: MeasuredPage {
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        title = "Symbols"
+        func buttons(_ names: [String]) -> [UIBarButtonItem] {
+            names.map { UIBarButtonItem(image: UIImage(systemName: $0), style: .plain, target: nil, action: nil) }
+        }
+        navigationItem.leftBarButtonItems = buttons(["folder", "tag"])
+        navigationItem.rightBarButtonItems = buttons(["plus", "ellipsis.circle", "square.and.arrow.up"])
+        toolbarItems = [.flexibleSpace()] + buttons(["trash", "pencil"])
+    }
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        navigationController?.isToolbarHidden = false
+    }
+}
+
+/// Groups in the middle of a bar that has an iPad's tabs in the middle too.
+@MainActor func groupsInTabs() -> UITabBarController {
+    let page = MeasuredPage()
+    page.title = "Groups"
+    let items = ["bold", "italic", "underline"].map { UIBarButtonItem(image: UIImage(systemName: $0), style: .plain, target: nil, action: nil) }
+    page.navigationItem.style = .editor
+    page.navigationItem.centerItemGroups = items.map { $0.creatingFixedGroup() }
+    page.navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .done)
+    let tabs = UITabBarController()
+    tabs.tabs = ["Groups", "Second", "Third"].map { name in
+        UITab(title: name, image: UIImage(systemName: "circle"), identifier: name) { _ in UINavigationController(rootViewController: name == "Groups" ? page : UIViewController()) }
+    }
+    return tabs
+}
+
+/// Buttons with only a symbol. What each is called is in the accessibility tree, in this order.
+final class SymbolNamesPage: UIViewController {
+    static let names = [
+        "plus", "minus", "xmark", "checkmark", "ellipsis", "ellipsis.circle", "magnifyingglass", "gear", "gearshape", "trash", "pencil", "square.and.pencil",
+        "square.and.arrow.up", "square.and.arrow.down", "arrow.up", "arrow.down", "arrow.left", "arrow.right", "arrow.clockwise", "arrow.counterclockwise", "chevron.left", "chevron.right", "chevron.up", "chevron.down",
+        "house", "person", "person.2", "person.crop.circle", "bell", "bell.fill", "envelope", "phone", "message", "bubble.left", "paperplane", "paperclip",
+        "photo", "camera", "video", "mic", "play", "play.fill", "pause", "stop", "backward", "forward", "speaker.wave.2", "music.note",
+        "heart", "heart.fill", "star", "star.fill", "bookmark", "tag", "flag", "folder", "doc", "doc.text", "book", "tray",
+        "calendar", "clock", "timer", "map", "location", "globe", "lock", "lock.open", "key", "eye", "eye.slash", "hand.thumbsup",
+        "info.circle", "questionmark.circle", "exclamationmark.triangle", "line.3.horizontal", "line.3.horizontal.decrease.circle", "list.bullet", "square.grid.2x2", "slider.horizontal.3", "cart", "creditcard", "gift", "wifi",
+    ]
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .systemBackground
+        for (index, name) in Self.names.enumerated() {
+            let button = UIButton(type: .system)
+            button.setImage(UIImage(systemName: name), for: .normal)
+            button.accessibilityIdentifier = name
+            button.frame = CGRect(x: 16 + 60 * (index % 6), y: 70 + 50 * (index / 6), width: 56, height: 44)
+            view.addSubview(button)
+        }
+    }
 }

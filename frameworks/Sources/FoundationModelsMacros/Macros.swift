@@ -133,3 +133,22 @@ public struct GuideMacro: PeerMacro {
 public struct PlaygroundMacro: DeclarationMacro {
   public static func expansion(of node: some FreestandingMacroExpansionSyntax, in context: some MacroExpansionContext) throws -> [DeclSyntax] { [] }
 }
+/// `@SessionPropertyEntry` makes a variable in an extension of SessionPropertyValues one that each session keeps for itself.
+public struct SessionPropertyEntryMacro: AccessorMacro, PeerMacro {
+  private static func entry(_ declaration: some DeclSyntaxProtocol) -> (name: String, type: String?, value: String, isPlain: Bool)? {
+    guard let binding = declaration.as(VariableDeclSyntax.self)?.bindings.first, let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text else { return nil }
+    let type = binding.typeAnnotation?.type.trimmedDescription, value = binding.initializer?.value.trimmedDescription
+    guard let value = value ?? (type?.hasSuffix("?") == true ? "nil" : nil) else { return nil }
+    let plain = binding.initializer.map { $0.value.is(IntegerLiteralExprSyntax.self) || $0.value.is(FloatLiteralExprSyntax.self) || $0.value.is(BooleanLiteralExprSyntax.self) || $0.value.is(StringLiteralExprSyntax.self) } ?? false
+    return (name.filter { $0 != "`" }, type, value, plain)
+  }
+  public static func expansion(of node: AttributeSyntax, providingAccessorsOf declaration: some DeclSyntaxProtocol, in context: some MacroExpansionContext) throws -> [AccessorDeclSyntax] {
+    guard let entry = entry(declaration) else { return [] }
+    return ["get { self[__Key_\(raw: entry.name).self] }", "set { self[__Key_\(raw: entry.name).self] = newValue }"]
+  }
+  public static func expansion(of node: AttributeSyntax, providingPeersOf declaration: some DeclSyntaxProtocol, in context: some MacroExpansionContext) throws -> [DeclSyntax] {
+    guard let entry = entry(declaration) else { return [] }
+    let value = entry.type.map { "static var defaultValue: \($0) { \(entry.value) }" } ?? "\(entry.isPlain ? "" : "nonisolated(unsafe) ")static let defaultValue = \(entry.value)"
+    return ["private struct __Key_\(raw: entry.name): FoundationModels.SessionPropertyKey { \(raw: value) }"]
+  }
+}
