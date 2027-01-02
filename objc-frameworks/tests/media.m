@@ -412,6 +412,9 @@ int main(void) {
     CHECK(!CMBlockBufferCreateWithMemoryBlock(NULL, memory, 8, NULL, NULL, 2, 6, 0, &bytes) && CMBlockBufferGetDataLength(bytes) == 6);
     CHECK(!CMBlockBufferCopyDataBytes(bytes, 1, 4, copy) && !memcmp(copy, "defg", 4) && CMBlockBufferCopyDataBytes(bytes, 4, 4, copy) == kCMBlockBufferBadLengthParameterErr);
     CHECK(!CMBlockBufferGetDataPointer(bytes, 0, NULL, NULL, &inside) && inside == memory + 2);
+    CMBlockBufferRef part = NULL;
+    CHECK(!CMBlockBufferCreateWithBufferReference(NULL, bytes, 1, 3, 0, &part) && CMBlockBufferGetDataLength(part) == 3 && !CMBlockBufferCopyDataBytes(part, 0, 3, copy) && !memcmp(copy, "def", 3));
+    CHECK(CMBlockBufferCreateWithBufferReference(NULL, bytes, 4, 3, 0, &part) == kCMBlockBufferBadLengthParameterErr);
     CMAudioFormatDescriptionRef heard = NULL; CMSampleBufferRef samples_ = NULL, twin = NULL;
     CMAudioFormatDescriptionCreate(NULL, mono.streamDescription, 0, NULL, 0, NULL, NULL, &heard);
     CHECK(!CMAudioSampleBufferCreateReadyWithPacketDescriptions(NULL, bytes, heard, 3, CMTimeMake(1, 2), NULL, &samples_) && CMSampleBufferGetNumSamples(samples_) == 3 && CMSampleBufferGetDataBuffer(samples_) == bytes);
