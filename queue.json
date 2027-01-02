@@ -1,17 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 1000275,
-   "branch": "apps/objc-gaps",
-   "sha": "0f4847197cea4008f4135f101cb6c9813b11d874",
-   "title": "Objective-C packages: keychain, sign-in, suites, sessions and libraries without a source",
-   "body": "Packages written in Objective-C, such as Google Sign-In, AppAuth and RevenueCat's, needed things that only Swift code had.\n\n- **Keychain:** SecItemAdd, CopyMatching, Update and Delete work from Objective-C. They use the keychain of the Swift module Security, with iOS's own key names. Before, every call failed.\n- **Frameworks for Objective-C:** LocalAuthentication, the web sign-in sessions of AuthenticationServices and SafariServices, and SFSafariViewController's delegate. Sign in with Apple itself stays Swift only.\n- **Foundation with the compiler for Objective-C:** NSDecimalRound, NSDecimalAdd and the others with pointers to Decimal, and the writing directions of Locale.\n- **Smaller:** `@import CoreMedia`, CGDataProvider from a file name, whole-number constants of Swift frameworks (they were declared as double), UIPasteboard's openURL:.\n\nTests: compiler/tests/objc_frameworks.m covers the keychain, web sessions, local authentication and CoreMedia; compiler/tests/interop_decimals.swift covers the decimals and directions.\n\nAlso:\n- Settings with a suite name are read back in apps whose bundle identifier differs from the program's name, and so are domains by name (new test interop_suites, run as an app, twice). The patch for GNUstep has the same fix for the next compiler package.\n- What only Objective-C files import is linked, with Swift's older driver too.\n- `WKWebView.requestMediaPlaybackState`.\n- With the Objective-C compiler, a struct with a CTFont takes a UIFont, as it does without it.\n- SwiftUI: the background of a page ends where the page ends, above an app's own tab bar.\n\n- Libraries that only exist as finished binaries for Apple's machines: the methods in their Objective-C headers now answer with zero, NO or nil. Before, the first call stopped the app. Objects that only an Objective-C protocol describes are nil, which answers every message with nothing.\n- Google Cast gets a stand-in, like Firebase Analytics: a network without any Cast device. Its button shows an alert that says so.\n- URLSession: uploads and downloads from earlier data, `streamTask`, an optional body in `uploadTask(with:from:completionHandler:)`, `ResourceFetchType` and byte counts in the metrics. Resumed transfers and stream tasks end with \"unsupported URL\".\n- A package can have a type named `Subject`. Combine's took its place in files that import only Foundation.\n- `AppStore.showManageSubscriptions(in:subscriptionGroupID:)`.\n- With the Objective-C compiler, empty folders can be listed by URL, and file errors are Cocoa's.\n- `ContentUnavailableView` keeps 16 points above and below, as measured on iOS 27.2.",
-   "since": 1798858598.448419,
-   "hurry": false,
-   "ok": "0f4847197cea4008f4135f101cb6c9813b11d874",
-   "on": "75eafa9bf48ba0aaa25bb1f9a29b20a065a9765f"
-  },
-  {
    "pr": 1000262,
    "branch": "mapkit/address-filter",
    "sha": "e4b859d04223f4b36f5b72cd7a882efc3ee1916c",
@@ -120,13 +109,14 @@
   "1000222": "it conflicts with main in compiler/overlay/UIKit/UIKit.swift, swiftui/Sources/SwiftUI/Style/Color.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift, uikit/tests/main.m, xcode-build/Sources/SimBuildCore/Planner.swift, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again",
   "1000223": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Controls.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again",
   "1000224": "it conflicts with main in compiler/overlay/Foundation/AppleNames.h, compiler/overlay/build-frameworks.py, compiler/overlay/make-foundation-headers.py, compiler/overlay/objc/DeviceCheck.h, compiler/tests/objc_frameworks.m, compiler/tests/swift.sh, frameworks/Sources/DeviceCheck/DeviceCheck.swift, objc-frameworks/include/Security/Security.h. Merge origin/main into your branch, commit, and run this again",
-  "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again"
+  "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again",
+  "1000275": "it conflicts with main in compiler/overlay/build-frameworks.py, scripts/get-objc-compiler.sh, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798860189.694598,
-  "beat": 1798860189.694598
+  "since": 1798860193.4328358,
+  "beat": 1798860193.4328358
  },
  "limit": 8,
  "runs": [
@@ -188,18 +178,6 @@
    ],
    "since": 1798860147.446261,
    "beat": 1798860147.4462612
-  },
-  {
-   "by": "5ac85ac7",
-   "kind": "train",
-   "prs": [
-    1000275
-   ],
-   "shas": [
-    "0f4847197cea4008f4135f101cb6c9813b11d874"
-   ],
-   "since": 1798860184.6217065,
-   "beat": 1798860184.6217067
   }
  ],
  "failed": [],
@@ -591,7 +569,8 @@
   "uikit-bridge/objc-compiler",
   "scenekit/overlay",
   "glass/charts-3d",
-  "sound/apps"
+  "sound/apps",
+  "apps/objc-gaps"
  ],
  "behind": [
   [
