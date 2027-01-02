@@ -87,6 +87,11 @@ import Testing
         // Swift that needs Objective-C's messages
         try "let rows = form.mutableArrayValue(forKey: \"rows\")".write(toFile: folder + "/a.swift", atomically: true, encoding: .utf8)
         #expect(Toolchain.objectiveC(in: loaded, roots: roots)?.file == folder + "/a.swift")
+        // A subclass that stock Swift's Foundation doesn't allow, but not a mere use of the class
+        try "// class B: NSRegularExpression\nfunc match(_ a: NSRegularExpression, in b: String) {}".write(toFile: folder + "/a.swift", atomically: true, encoding: .utf8)
+        #expect(Toolchain.objectiveC(in: loaded, roots: roots) == nil)
+        try "public final class Own: NSRegularExpression, @unchecked Sendable {}".write(toFile: folder + "/a.swift", atomically: true, encoding: .utf8)
+        #expect(Toolchain.objectiveC(in: loaded, roots: roots)?.file == folder + "/a.swift")
         try "let rows = 1".write(toFile: folder + "/a.swift", atomically: true, encoding: .utf8)
         // Functions that only send messages, as in SQLite.swift
         try "int d(int c) { NSString * key = [NSString new]; return [key length]; }".write(toFile: folder + "/c.m", atomically: true, encoding: .utf8)

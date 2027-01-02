@@ -30,6 +30,10 @@ final class Coordinator: NSObject, UINavigationControllerDelegate { init(_ c: UI
         let shrunk = CALayer(); shrunk.minificationFilter = .trilinear; shrunk.contentsFormat = .RGBA16Float
         check("layer filters", shrunk.minificationFilter == .trilinear && shrunk.magnificationFilter == .linear && shrunk.contentsFormat == .RGBA16Float)
         let centred = NSMutableParagraphStyle(); centred.alignment = .center
+        var lettered = AttributeContainer(); lettered.uiKit.tracking = 2; lettered.uiKit.strokeWidth = -3; lettered.uiKit.strokeColor = .blue; lettered.uiKit.shadow = NSShadow(); lettered.uiKit.ligature = 0; lettered.uiKit.textEffect = .letterpressStyle
+        let letters = NSAttributedString(AttributedString("letters", attributes: lettered)), there = letters.attributes(at: 0, effectiveRange: nil)
+        check("tracking, stroke, shadow and effect", (there[.tracking] as? CGFloat) == 2 && (there[.strokeColor] as? UIColor) == .blue && there[.shadow] is NSShadow && there[.textEffect] != nil)
+        let returned = AttributeContainer(there); check("and back", returned.uiKit.strokeWidth == -3 && returned.uiKit.ligature == 0 && returned.uiKit.tracking == 2 && returned.uiKit.textEffect == .letterpressStyle)
         check("attributes from a dictionary", AttributeContainer([.paragraphStyle: centred, .foregroundColor: UIColor.red]).paragraphStyle?.alignment == .center)
         check("plain color", rgb(Color(UIColor(red: 1, green: 0, blue: 0.2, alpha: 0.6)), .light) == [255, 0, 51, 153])
         check("clear is UIKit's", rgb(Color(.clear), .light)[3] == 0 && rgb(Color(CGColor(red: 1, green: 0, blue: 0, alpha: 1)), .light) == [255, 0, 0, 255])

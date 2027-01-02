@@ -4,7 +4,7 @@
     "Darwin": ["/mnt/project-files/frameworks/lib/darwin/include"],
     "MachO": ["/mnt/project-files/frameworks/lib/darwin/include"]
   },
-  "linuxPackages": ["opencombine", "swift-log", "swift-numerics", "xctest-dynamic-overlay", "zipfoundation"],
+  "linuxPackages": ["opencombine", "swift-log", "swift-numerics", "xctest-dynamic-overlay"],
   "headerSearchPaths": ["../runtime/umbrella-headers", "/mnt/project-files/frameworks/lib"],
   "swiftFlags": ["-plugin-path", "/mnt/project-files/frameworks/lib/plugins", "-Xfrontend", "-enable-cross-import-overlays"],
   "pluralStrings": false,

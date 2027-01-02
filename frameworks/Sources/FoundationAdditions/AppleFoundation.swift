@@ -30,6 +30,11 @@ extension addrinfo {
     self.init(ai_flags: ai_flags, ai_family: ai_family, ai_socktype: ai_socktype, ai_protocol: ai_protocol, ai_addrlen: ai_addrlen, ai_addr: ai_addr, ai_canonname: ai_canonname, ai_next: ai_next)
   }
 }
+/// Linux can't change a link's own permissions, and the C library says so. Apple's systems can, and code that unpacks archives
+/// gives up on an error. Nothing reads a link's permissions, so it counts as done. The linker finds this before the C library's.
+@_cdecl("lchmod") public func _simLchmod(_ path: UnsafePointer<CChar>, _ mode: mode_t) -> Int32 {
+  let result = fchmodat(AT_FDCWD, path, mode, AT_SYMLINK_NOFOLLOW); return result != 0 && errno == EOPNOTSUPP ? 0 : result
+}
 /// Compares in a time that doesn't tell where the bytes differ: 0 if they are the same. Darwin has it too, in C.
 @_disfavoredOverload public func timingsafe_bcmp(_ a: UnsafeRawPointer!, _ b: UnsafeRawPointer!, _ count: Int) -> Int32 {
   var found: UInt8 = 0

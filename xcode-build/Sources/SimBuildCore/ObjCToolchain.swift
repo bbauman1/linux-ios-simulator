@@ -33,12 +33,13 @@ extension Toolchain {
         return nil
     }
 
-    /// Swift that only works with Objective-C's messages behind it: a collection that tells its observers of each change, as in Eureka.
+    /// Swift that only works with Objective-C's messages behind it: a collection that tells its observers of each change, as in
+    /// Eureka, or an own kind of regular expression, as in Readium's toolkit, which stock Swift's Foundation doesn't allow.
     private static func needsObjectiveC(_ path: String) -> Bool {
         guard path.hasSuffix(".swift"), let data = FileManager.default.contents(atPath: path) else { return false }
-        return (["mutableArrayValue(forKey", "mutableSetValue(forKey", "mutableOrderedSetValue(forKey"] as [String]).contains { word in
-            data.withUnsafeBytes { memmem($0.baseAddress ?? UnsafeRawPointer(bitPattern: 1)!, $0.count, word, strlen(word)) != nil }
-        }
+        func has(_ word: String) -> Bool { data.withUnsafeBytes { memmem($0.baseAddress ?? UnsafeRawPointer(bitPattern: 1)!, $0.count, word, strlen(word)) != nil } }
+        if ["mutableArrayValue(forKey", "mutableSetValue(forKey", "mutableOrderedSetValue(forKey"].contains(where: has) { return true }
+        return has(": NSRegularExpression") && String(decoding: data, as: UTF8.self).contains(#/(?m)^[^/"\n]*\bclass\s+\w+\s*:\s*NSRegularExpression\b/#)
     }
 
     /// Some packages have a `.m` file that is empty or only has C in it. Those build with any compiler.

@@ -184,6 +184,26 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         #expect(overlay.contains("Kit.framework/Headers/Kit.h") && overlay.contains(output + "/Kit/Kit.h") && !overlay.contains("Mapped.h"))
     }
 
+    /// `@import` finds a framework that is only a folder of headers, and leaves alone the ones with a module map of their own.
+    @Test func importsFrameworksThatAreOnlyHeaders() throws {
+        let output = FileManager.default.temporaryDirectory.appendingPathComponent("imports-\(UUID().uuidString)").path
+        defer { try? FileManager.default.removeItem(atPath: output) }
+        for (file, text) in ["/sdk/Films/Films.h": "", "/sdk/Sounds/Sounds.h": "", "/sdk/Sounds/module.modulemap": "module Sounds {}", "/sdk/Core/Core.h": "",
+                             "/sdk/module.modulemap": "module Core [system] {\n}\n", "/Player.m": "@import Films;\n@import Sounds; @import Core; @import Nothing;\n"] {
+            try Files.writeIfChanged(text, to: output + file)
+        }
+        var toolchain = Toolchain(); toolchain.objcInterop = true; toolchain.headerSearchPaths = [output + "/sdk"]
+        let load = LoadOptions(context: SettingsContext(configuration: "Debug"), locations: BuildLocations(root: output), toolchain: toolchain)
+        let graph = try Workspace.load(folder.appendingPathComponent("Fixtures/HelloObjC").path, options: load)
+        try #require(graph.targets["HelloObjC/HelloObjC"]).sources.append(SourceFile(path: output + "/Player.m"))
+        let plan = try Planner(graph: graph, load: load, options: PlanOptions(tool: "simbuild")).plan(targets: ["HelloObjC/HelloObjC"])
+        let compile = try #require(plan.tasks.first { $0.command.contains { $0.hasSuffix("/Player.m") } }).command
+        let maps = compile.filter { $0.hasPrefix("-fmodule-map-file=") && $0.contains("/HeaderModules/") }
+        #expect(maps.map(\.lastPathComponent) == ["Films.modulemap"])
+        let map = try #require(maps.first).dropFirst("-fmodule-map-file=".count)
+        #expect(try String(contentsOfFile: String(map), encoding: .utf8).contains("header \"\(output)/sdk/Films/Films.h\""))
+    }
+
     @Test func compilesCxxAsTheProjectAsks() throws {
         let output = FileManager.default.temporaryDirectory.appendingPathComponent("cxx-\(UUID().uuidString)").path
         defer { try? FileManager.default.removeItem(atPath: output) }

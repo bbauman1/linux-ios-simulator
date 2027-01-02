@@ -125,6 +125,15 @@ extension AttributeScopes {
         public let strikethroughStyle: StrikethroughStyleAttribute
         public let baselineOffset: BaselineOffsetAttribute
         public let paragraphStyle: ParagraphStyleAttribute
+        public let tracking: TrackingAttribute
+        public let ligature: LigatureAttribute
+        public let obliqueness: ObliquenessAttribute
+        public let expansion: ExpansionAttribute
+        public let strokeColor: StrokeColorAttribute
+        public let strokeWidth: StrokeWidthAttribute
+        public let shadow: ShadowAttribute
+        public let attachment: AttachmentAttribute
+        public let textEffect: TextEffectAttribute
         public let foundation: FoundationAttributes
         public enum FontAttribute: AttributedStringKey { public typealias Value = UIFont; public static let name = NSAttributedString.Key.font.rawValue }
         public enum ForegroundColorAttribute: AttributedStringKey { public typealias Value = UIColor; public static let name = NSAttributedString.Key.foregroundColor.rawValue }
@@ -136,6 +145,15 @@ extension AttributeScopes {
         public enum StrikethroughStyleAttribute: AttributedStringKey { public typealias Value = NSUnderlineStyle; public static let name = NSAttributedString.Key.strikethroughStyle.rawValue }
         public enum BaselineOffsetAttribute: AttributedStringKey { public typealias Value = CGFloat; public static let name = NSAttributedString.Key.baselineOffset.rawValue }
         public enum ParagraphStyleAttribute: AttributedStringKey { public typealias Value = NSParagraphStyle; public static let name = NSAttributedString.Key.paragraphStyle.rawValue }
+        public enum TrackingAttribute: AttributedStringKey { public typealias Value = CGFloat; public static let name = NSAttributedString.Key.tracking.rawValue }
+        public enum LigatureAttribute: AttributedStringKey { public typealias Value = Int; public static let name = NSAttributedString.Key.ligature.rawValue }
+        public enum ObliquenessAttribute: AttributedStringKey { public typealias Value = CGFloat; public static let name = NSAttributedString.Key.obliqueness.rawValue }
+        public enum ExpansionAttribute: AttributedStringKey { public typealias Value = CGFloat; public static let name = NSAttributedString.Key.expansion.rawValue }
+        public enum StrokeColorAttribute: AttributedStringKey { public typealias Value = UIColor; public static let name = NSAttributedString.Key.strokeColor.rawValue }
+        public enum StrokeWidthAttribute: AttributedStringKey { public typealias Value = CGFloat; public static let name = NSAttributedString.Key.strokeWidth.rawValue }
+        public enum ShadowAttribute: AttributedStringKey { public typealias Value = NSShadow; public static let name = NSAttributedString.Key.shadow.rawValue }
+        public enum AttachmentAttribute: AttributedStringKey { public typealias Value = NSTextAttachment; public static let name = NSAttributedString.Key.attachment.rawValue }
+        public enum TextEffectAttribute: AttributedStringKey { public typealias Value = NSAttributedString.TextEffectStyle; public static let name = NSAttributedString.Key.textEffect.rawValue }
     }
 }
 extension AttributeDynamicLookup {
@@ -156,6 +174,15 @@ func _dictionary(_ c: AttributeContainer) -> [NSAttributedString.Key: Any] {
     d[.strikethroughStyle] = c[_U.StrikethroughStyleAttribute.self]?.rawValue
     d[.baselineOffset] = c[_U.BaselineOffsetAttribute.self]
     d[.paragraphStyle] = c[_U.ParagraphStyleAttribute.self]
+    d[.tracking] = c[_U.TrackingAttribute.self]
+    d[.ligature] = c[_U.LigatureAttribute.self]
+    d[.obliqueness] = c[_U.ObliquenessAttribute.self]
+    d[.expansion] = c[_U.ExpansionAttribute.self]
+    d[.strokeColor] = c[_U.StrokeColorAttribute.self]
+    d[.strokeWidth] = c[_U.StrokeWidthAttribute.self]
+    d[.shadow] = c[_U.ShadowAttribute.self]
+    d[.attachment] = c[_U.AttachmentAttribute.self]
+    d[.textEffect] = c[_U.TextEffectAttribute.self]?.rawValue
     d[_link] = c[AttributeScopes.FoundationAttributes.LinkAttribute.self]
     return d
 }
@@ -174,6 +201,15 @@ func _container(_ d: [NSAttributedString.Key: Any]) -> AttributeContainer {
     c[_U.StrikethroughStyleAttribute.self] = style(.strikethroughStyle)
     c[_U.BaselineOffsetAttribute.self] = number(.baselineOffset)
     c[_U.ParagraphStyleAttribute.self] = d[.paragraphStyle] as? NSParagraphStyle
+    c[_U.TrackingAttribute.self] = number(.tracking)
+    c[_U.LigatureAttribute.self] = number(.ligature).map { Int($0) }
+    c[_U.ObliquenessAttribute.self] = number(.obliqueness)
+    c[_U.ExpansionAttribute.self] = number(.expansion)
+    c[_U.StrokeColorAttribute.self] = d[.strokeColor] as? UIColor
+    c[_U.StrokeWidthAttribute.self] = number(.strokeWidth)
+    c[_U.ShadowAttribute.self] = d[.shadow] as? NSShadow
+    c[_U.AttachmentAttribute.self] = d[.attachment] as? NSTextAttachment
+    c[_U.TextEffectAttribute.self] = (d[.textEffect] as? NSAttributedString.TextEffectStyle) ?? (d[.textEffect] as? String).map { NSAttributedString.TextEffectStyle(rawValue: $0) }
     c[AttributeScopes.FoundationAttributes.LinkAttribute.self] = d[_link] as? URL
     return c
 }

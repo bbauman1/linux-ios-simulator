@@ -72,6 +72,8 @@ public final class Planner {
     /// The modules that the headers in a folder of a package `@import`
     private var headerModuleImports: [String: Set<String>] = [:]
     private var targetModuleImports: [String: Set<String>] = [:]
+    /// What clang is told about frameworks that are only headers, by module name; nil for those with a map of their own
+    private var headerModuleMaps: [String: String?] = [:]
     /// Targets that others depend on, such as an app with its unit tests.
     private var usedTargets: Set<String> = []
     private let notes: SourceNotes
@@ -1199,6 +1201,27 @@ public final class Planner {
         return text.matches(of: #/@import\s+(\w+)/#).map { String($0.1) }
     }
 
+    /// A framework for Objective-C can be a folder of headers without a module map, and then only `#import` finds it. This writes a
+    /// map for each one that the file, or a header it may read, names with `@import`.
+    private func headerModules(_ source: SourceFile, _ target: BuildTarget) throws -> [String] {
+        let names = Set(moduleImports(source.path)).union(target.package == nil ? projectModuleImports(target) : Set(target.headers.map(\.path).flatMap(moduleImports)))
+        return try names.sorted().compactMap { name in
+            if let known = headerModuleMaps[name] { return known }
+            let folders = toolchain.headerSearchPaths
+            let hasMap = folders.contains { folder in
+                Files.exists(folder.appending(path: name + "/module.modulemap"))
+                    || readText(folder.appending(path: "module.modulemap"))?.contains(try! Regex("(?m)^\\s*(?:framework\\s+)?module\\s+\(name)\\b")) == true
+            }
+            var flag: String?
+            if !hasMap, let header = folders.map({ $0.appending(path: "\(name)/\(name).h") }).first(where: Files.exists) {
+                flag = "-fmodule-map-file=" + (try write("module \(name) [system] {\n  header \"\(header)\"\n  export *\n}\n",
+                                                         locations.intermediates.appending(path: "HeaderModules/\(name).modulemap")))
+            }
+            headerModuleMaps[name] = .some(flag)
+            return flag
+        }
+    }
+
     private func planClang(_ source: SourceFile, _ target: BuildTarget, _ layout: Layout, host: Bool,
                            flags: [String], inputs: [String]) throws -> String {
         let settings = target.settings
@@ -1246,6 +1269,7 @@ public final class Planner {
         if !prefix.isEmpty { arguments += ["-include", absolute(prefix, relativeTo: settings.string("SRCROOT"))] }
         // Without -fmodules a module map only gets in the way: Clang refuses headers that abseil includes inside a namespace.
         arguments += arguments.contains("-fmodules") ? flags : flags.filter { !$0.hasPrefix("-fmodule-map-file=") }
+        if !host, arguments.contains("-fmodules") { arguments += try headerModules(source, target) }
         if !host { arguments += toolchain.clangFlags }
         // C++ next to Objective-C++ is written for Apple's systems, and has to agree with it on what it calls. SIMFoundation.h defines
         // __APPLE__ for Objective-C++. The version lets such code use all of the C++ library.

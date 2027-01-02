@@ -59,6 +59,39 @@ private func watchOwn(_ object: NSObject, _ path: String, _ options: NSKeyValueO
     ownWatches.removeAll { $0.observer.object == nil }
     ownWatches.append((Observer(observer), ObjectIdentifier(object), path, context, token))
 }
+/// Nothing tells when a Progress or an OperationQueue changes, so their `observe(_:)` looks again and again.
+private func watchFoundation(_ object: NSObject, _ path: String, _ options: NSKeyValueObservingOptions, _ observer: NSObject, _ context: UnsafeMutableRawPointer?) -> Bool {
+    nonisolated(unsafe) let context = context; let held = Observer(observer)
+    func told<O: NSObject, V>(_ object: O, _ change: NSKeyValueObservedChange<V>) {
+        guard let observer = held.object else { return }
+        var all: [NSKeyValueChangeKey: Any] = [.kindKey: NSKeyValueChange.setting.rawValue]
+        if options.contains(.new), let new = change.newValue { all[.newKey] = new }
+        if options.contains(.old), let old = change.oldValue { all[.oldKey] = old }
+        _tellObserver(observer, path, object, all, context)
+    }
+    let token: NSKeyValueObservation
+    if let o = object as? Progress {
+        switch path {
+        case "fractionCompleted": token = o.observe(\.fractionCompleted, options: options) { told($0, $1) }
+        case "completedUnitCount": token = o.observe(\.completedUnitCount, options: options) { told($0, $1) }
+        case "totalUnitCount": token = o.observe(\.totalUnitCount, options: options) { told($0, $1) }
+        case "finished", "isFinished": token = o.observe(\.isFinished, options: options) { told($0, $1) }
+        case "cancelled", "isCancelled": token = o.observe(\.isCancelled, options: options) { told($0, $1) }
+        case "paused", "isPaused": token = o.observe(\.isPaused, options: options) { told($0, $1) }
+        default: return false
+        }
+    } else if let o = object as? OperationQueue {
+        switch path {
+        case "operationCount": token = o.observe(\.operationCount, options: options) { told($0, $1) }
+        case "operations": token = o.observe(\.operations, options: options) { told($0, $1) }
+        default: return false
+        }
+    } else { return false }
+    tellingLock.lock(); defer { tellingLock.unlock() }
+    ownWatches.removeAll { $0.observer.object == nil }
+    ownWatches.append((held, ObjectIdentifier(object), path, context, token))
+    return true
+}
 /// Works in a deinit too, where nothing refers to the object weakly any more.
 private func forgetOwn(_ object: NSObject, _ path: String, _ observer: NSObject, _ context: UnsafeMutableRawPointer?) {
     tellingLock.lock(); defer { tellingLock.unlock() }
@@ -85,6 +118,7 @@ extension NSObject {
         if let o = self as? any _SIMWatched { return o.addObserver(observer, forKeyPath: path, options: options, context: context) }
         if let o = self as? _SIMObject { return _watchFrames(o, path, options, observer, context) }
         if let o = self as? UserDefaults { return watchDefaults(o, path, options, observer, context) }
+        if watchFoundation(self, path, options, observer, context) { return }
         watchOwn(self, path, options, observer, context)
         // Objects of Linux Foundation don't tell anyone about their changes.
         guard String(reflecting: type(of: self)).hasPrefix("Foundation.") else { return }

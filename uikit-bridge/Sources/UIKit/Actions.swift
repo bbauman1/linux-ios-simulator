@@ -205,6 +205,32 @@ extension _SIMObject {
     public class func responds(to s: Selector!) -> Bool { so_responds(_class(self), s.p) }
     public class func instancesRespond(to s: Selector!) -> Bool { so_instances_respond(_class(self), s.p) }
 }
+/// The properties of Linux Foundation's own objects that apps read and watch by name. Swift can't look them up there.
+func _foundationValue(_ object: NSObject, _ name: String) -> Any? {
+    if let o = object as? Progress {
+        switch name {
+        case "fractionCompleted": return o.fractionCompleted
+        case "completedUnitCount": return o.completedUnitCount
+        case "totalUnitCount": return o.totalUnitCount
+        case "finished", "isFinished": return o.isFinished
+        case "cancelled", "isCancelled": return o.isCancelled
+        case "paused", "isPaused": return o.isPaused
+        case "indeterminate", "isIndeterminate": return o.isIndeterminate
+        case "localizedDescription": return o.localizedDescription ?? ""
+        case "localizedAdditionalDescription": return o.localizedAdditionalDescription ?? ""
+        default: return nil
+        }
+    }
+    if let o = object as? OperationQueue {
+        switch name {
+        case "operationCount": return o.operationCount
+        case "operations": return o.operations
+        case "suspended", "isSuspended": return o.isSuspended
+        default: return nil
+        }
+    }
+    return nil
+}
 /// The value behind a name or a path in an object of the app; NSNull where it is nil, and nil if there is no such property.
 func _ownValue(_ object: NSObject, _ path: String, isFilter: Bool = false) -> Any? {
     var value: Any = object
@@ -214,6 +240,7 @@ func _ownValue(_ object: NSObject, _ path: String, isFilter: Bool = false) -> An
         if o is NSNull { return o }
         // A filter keeps its values itself, and asks here for the properties of an app's own one.
         if !isFilter, let filter = o as? CIFilter { value = filter.value(forKey: part) ?? NSNull(); continue }
+        if let known = _foundationValue(o, part) { value = known; continue }
         guard let next = _action(o, part) != nil ? _perform(o, Selector(part), []) ?? NSNull() : _simStored(o, part) else { return nil }
         let m = Mirror(reflecting: next)
         value = m.displayStyle == .optional ? m.children.first?.value ?? NSNull() : next

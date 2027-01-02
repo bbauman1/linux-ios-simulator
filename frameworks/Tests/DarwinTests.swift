@@ -166,6 +166,7 @@ final class Memory { var bytes: [CChar] = [], at = 0, closed = false }
     "find me".withCString { text in check(strnstr(text, "me", 7) == text + 5 && strnstr(text, "me", 6) == nil, "strnstr") }
     check(malloc_size(malloc(100)) >= 100, "malloc_size")
     check(timingsafe_bcmp("abcd", "abcd", 4) == 0 && timingsafe_bcmp("abcd", "abce", 4) != 0 && timingsafe_bcmp("abcd", "abce", 3) == 0, "timingsafe_bcmp")
+    let link = NSTemporaryDirectory() + "link-\(getpid())"; symlink("/nowhere", link); check(lchmod(link, 0o755) == 0, "a link's own permissions"); unlink(link); check(lchmod(link, 0o755) == -1 && errno == ENOENT, "no such link")
     var heap = malloc_statistics_t(); malloc_zone_statistics(malloc_default_zone(), &heap); let heapBefore = heap.size_in_use
     let big = malloc(1 << 20); malloc_zone_statistics(malloc_default_zone(), &heap); free(big)
     check(heap.size_in_use >= heapBefore + 1 << 20 && heap.size_allocated >= heap.size_in_use, "malloc_zone_statistics")

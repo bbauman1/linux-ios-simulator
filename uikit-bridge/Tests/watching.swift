@@ -55,6 +55,9 @@ final class Shy: UIWindow { override var canBecomeKey: Bool { false } }
         NSObject().addObserver(plain, forKeyPath: "nothing", options: [], context: nil)
 
         let defaults = UserDefaults(suiteName: "watching")!, key = "count"; defaults.removeObject(forKey: key)
+        let work = Progress(totalUnitCount: 4), follower = Defaults(); work.addObserver(follower, forKeyPath: #keyPath(Progress.fractionCompleted), options: [.new, .initial], context: nil)
+        work.completedUnitCount = 1; Thread.sleep(forTimeInterval: 0.3); work.removeObserver(follower, forKeyPath: "fractionCompleted"); work.completedUnitCount = 4; Thread.sleep(forTimeInterval: 0.3)
+        precondition(follower.changes == ["0.0", "0.25"] && work.value(forKeyPath: "fractionCompleted") as? Double == 1, "\(follower.changes)")
         let direct = Defaults(); defaults.addObserver(direct, forKeyPath: key, options: [.new, .initial], context: nil)
         defaults.set(5, forKey: key); defaults.set(5, forKey: key); defaults.set("x", forKey: "other"); defaults.removeObject(forKey: key)
         defaults.removeObserver(direct, forKeyPath: key); defaults.set(6, forKey: key)
