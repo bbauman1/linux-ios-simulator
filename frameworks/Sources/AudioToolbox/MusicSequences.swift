@@ -169,6 +169,10 @@ public func MusicSequenceGetTrackCount(_ sequence: MusicSequence, _ out: UnsafeM
 public func MusicSequenceGetIndTrack(_ sequence: MusicSequence, _ index: UInt32, _ out: UnsafeMutablePointer<MusicTrack?>) -> OSStatus { let all = Sequence.of(sequence).tracks; guard index < all.count else { return kAudioToolboxErr_TrackIndexError }; out.pointee = all[Int(index)].ref; return noErr }
 public func MusicSequenceGetTrackIndex(_ sequence: MusicSequence, _ track: MusicTrack, _ out: UnsafeMutablePointer<UInt32>) -> OSStatus { guard let i = Sequence.of(sequence).tracks.firstIndex(where: { $0.ref == track }) else { return kAudioToolboxErr_TrackNotFound }; out.pointee = UInt32(i); return noErr }
 public func MusicSequenceGetTempoTrack(_ sequence: MusicSequence, _ out: UnsafeMutablePointer<MusicTrack?>) -> OSStatus { out.pointee = Sequence.of(sequence).tempo.ref; return noErr }
+extension Sequence {
+  /// The instrument of the sequence's graph that a track plays: the node it names, or the first one.
+  func instrument(_ node: AUNode) -> AudioUnit? { endpoint == 0 ? graph.flatMap { simInstrument($0, node) } : nil }
+}
 public func MusicSequenceSetAUGraph(_ sequence: MusicSequence, _ graph: AUGraph?) -> OSStatus { Sequence.of(sequence).graph = graph; return noErr }
 public func MusicSequenceGetAUGraph(_ sequence: MusicSequence, _ out: UnsafeMutablePointer<AUGraph?>) -> OSStatus { out.pointee = Sequence.of(sequence).graph; return noErr }
 public func MusicSequenceSetMIDIEndpoint(_ sequence: MusicSequence, _ endpoint: MIDIEndpointRef) -> OSStatus { let s = Sequence.of(sequence); return locked(s) { s.endpoint = endpoint; for t in s.tracks { t.endpoint = endpoint }; return noErr } }

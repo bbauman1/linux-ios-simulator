@@ -70,7 +70,14 @@ private final class Unit: @unchecked Sendable {
   let component: Component, lock = NSRecursiveLock(); var kind: OSType { component.about.componentSubType }
   var formats: [Key: AudioStreamBasicDescription] = [:], sources: [UInt32: Source] = [:], parameters: [Key: Float32] = [:], other: [Key: Data] = [:], elements: [UInt32: UInt32], listeners: [(AudioUnitPropertyID, AudioUnitPropertyListenerProc, UnsafeMutableRawPointer)] = []
   var ready = false, running = false, most: UInt32 = 1156, takesInput = false, gives = true, inputCall: AURenderCallbackStruct?, notified: [AURenderCallbackStruct] = [], last = noErr
-  var converters: [UInt32: Converter] = [:], effect: Processor?, stretcher: Stretcher?, bands = 16, linked: Linked?, midi: ((UInt8, UInt8, UInt8) -> Void)?, own: UnsafeMutableRawPointer?, ownSize = 0, regions: [ScheduledAudioFileRegion] = [], playing = 0, startsAt = 0.0, begun = false
+  var converters: [UInt32: Converter] = [:], effect: Processor?, stretcher: Stretcher?, bands = 16, linked: Linked?, midi: ((UInt8, UInt8, UInt8, Int) -> Void)?, ramps = Ramps(), own: UnsafeMutableRawPointer?, ownSize = 0, regions: [ScheduledAudioFileRegion] = [], playing = 0, startsAt = 0.0, begun = false
+  /// Plays the notes of an instrument that stands alone. A node has one of its own.
+  lazy var synth: Synth? = component.about.componentType == kAudioUnitType_MusicDevice && component.about.componentManufacturer == kAudioUnitManufacturer_Apple ? Synth(followsPrograms: kind != kAudioUnitSubType_Sampler) : nil
+  func set(_ id: UInt32, _ scope: UInt32, _ element: UInt32, _ value: Float) {
+    parameters[Key(id: id, scope: scope, element: element)] = value; guard scope == 0 else { return }; if let linked { linked.set(id, value) } else if (900...903).contains(id) { synth?.set(id, value) }
+  }
+  /// Moves what glides on to where it is after so many frames.
+  func step(_ frames: Int) { if !ramps.isEmpty { ramps.step(frames, now: { value($0.id, $0.scope, $0.element) }, set: { set($0.id, $0.scope, $0.element, $1) }) } }
   /// Parameters that live elsewhere, in a node of the audio engine.
   struct Linked { let get: (UInt32) -> Float?, set: (UInt32, Float) -> Void }
   var bypassed: Bool { linked?.get(simBypass).map { $0 != 0 } ?? (other[Key(id: kAudioUnitProperty_BypassEffect, scope: 0, element: 0)]?.first ?? 0 != 0) }
@@ -119,6 +126,7 @@ private final class Unit: @unchecked Sendable {
     if list.contains(where: { $0.mData == nil }) { let needed = max(size * list.count, 1); if needed > ownSize { own?.deallocate(); own = .allocate(byteCount: needed, alignment: 16); ownSize = needed }; for i in list.indices { list[i].mData = own! + i * size; list[i].mDataByteSize = UInt32(size); if list[i].mNumberChannels == 0 { list[i].mNumberChannels = about.separate ? 1 : about.mChannelsPerFrame } } }
     for i in list.indices { list[i].mDataByteSize = UInt32(size); memset(list[i].mData!, 0, size) }
     guard list.count == (about.separate ? Int(about.mChannelsPerFrame) : 1), let output = Channels(about, list) else { last = kAudio_ParamError; return last }
+    if linked == nil { step(Int(frames)) }
     var before = flags.union(.unitRenderAction_PreRender); for one in notified { _ = one.inputProc?(one.inputProcRefCon ?? UnsafeMutableRawPointer(bitPattern: 8)!, &before, at, bus, frames, out) }
     last = make(output, Int(frames), at, bus)
     var after = flags.union(.unitRenderAction_PostRender); for one in notified { _ = one.inputProc?(one.inputProcRefCon ?? UnsafeMutableRawPointer(bitPattern: 8)!, &after, at, bus, frames, out) }
@@ -126,7 +134,12 @@ private final class Unit: @unchecked Sendable {
   }
   private func make(_ output: Channels, _ frames: Int, _ at: UnsafePointer<AudioTimeStamp>, _ bus: UInt32) -> OSStatus {
     let channels = output.starts.count
-    if component.about.componentType == kAudioUnitType_MusicDevice { return noErr }
+    if component.about.componentType == kAudioUnitType_MusicDevice {
+      guard let synth else { return noErr }
+      let many = min(2, channels), rate = format(kAudioUnitScope_Output, bus).mSampleRate, made = UnsafeMutablePointer<Float>.allocate(capacity: many * frames); defer { made.deallocate() }
+      made.update(repeating: 0, count: many * frames); synth.render((0..<many).map { made + $0 * frames }, frames, rate); for c in 0..<many { for i in 0..<min(frames, output.frames) { output.write(Double(made[c * frames + i]), c, i) } }
+      return noErr
+    }
     if kind == kAudioUnitSubType_AudioFilePlayer { play(output, frames, at.pointee.mSampleTime); return noErr }
     if kind == kAudioUnitSubType_ScheduledSoundPlayer { return noErr }
     if bus == 1, elements[kAudioUnitScope_Output] == 2 {
@@ -248,7 +261,7 @@ public func AudioComponentInstantiate(_ component: AudioComponent, _ options: Au
 public func AudioComponentInstanceGetComponent(_ unit: AudioComponentInstance) -> AudioComponent? { Unit.of(unit).component.id }
 @discardableResult public func AudioUnitInitialize(_ unit: AudioUnit) -> OSStatus { Unit.of(unit).ready = true; return noErr }
 @discardableResult public func AudioUnitUninitialize(_ unit: AudioUnit) -> OSStatus { let one = Unit.of(unit); one.stop(); one.ready = false; return noErr }
-@discardableResult public func AudioUnitReset(_ unit: AudioUnit, _ scope: AudioUnitScope, _ element: AudioUnitElement) -> OSStatus { let one = Unit.of(unit); one.lock.withLock { one.converters = [:]; one.effect = nil; one.stretcher = nil; one.regions = []; one.playing = 0; one.begun = false }; return noErr }
+@discardableResult public func AudioUnitReset(_ unit: AudioUnit, _ scope: AudioUnitScope, _ element: AudioUnitElement) -> OSStatus { let one = Unit.of(unit); one.lock.withLock { one.synth?.reset(); one.converters = [:]; one.effect = nil; one.stretcher = nil; one.regions = []; one.playing = 0; one.begun = false }; return noErr }
 public func AudioUnitRender(_ unit: AudioUnit, _ flags: UnsafeMutablePointer<AudioUnitRenderActionFlags>?, _ at: UnsafePointer<AudioTimeStamp>, _ bus: UInt32, _ frames: UInt32, _ out: UnsafeMutablePointer<AudioBufferList>) -> OSStatus { var own = flags?.pointee ?? []; let status = Unit.of(unit).render(&own, at, bus, frames, out); flags?.pointee = own; return status }
 /// Core Audio asks for a time that starts at zero.
 @discardableResult public func AudioOutputUnitStart(_ unit: AudioUnit) -> OSStatus {
@@ -281,6 +294,18 @@ public func AudioUnitSetProperty(_ unit: AudioUnit, _ property: AudioUnitPropert
     let (ins, outs, all) = one.levels(); guard let data, Int(size) >= all.count * 4 else { return bad }; let new = data.assumingMemoryBound(to: Float32.self)
     for i in 0...ins { for o in 0...outs { one.parameters[.init(id: 0, scope: i < ins && o < outs || i == ins && o == outs ? 0 : i < ins ? 1 : 2, element: i < ins && o < outs ? UInt32(i) << 16 | UInt32(o) : i < ins ? UInt32(i) : o < outs ? UInt32(o) : .max)] = new[i * (outs + 1) + o] } }
   case kAudioUnitProperty_ParameterList, kAudioUnitProperty_ParameterInfo, kAudioUnitProperty_TailTime, kAudioUnitProperty_MatrixDimensions, kAUNBandEQProperty_MaxNumberOfBands, kAudioOutputUnitProperty_IsRunning, kAudioUnitProperty_Latency, kAudioUnitProperty_SupportedNumChannels, kAudioOutputUnitProperty_HasIO, kAudioUnitProperty_LastRenderError: return kAudioUnitErr_PropertyNotWritable
+  // An instrument's sounds: the bank to choose from, one instrument of a bank, or files
+  case kMusicDeviceProperty_SoundBankURL where one.synth != nil: guard let url = value(Unmanaged<CFURL>.self)?.takeUnretainedValue() else { return bad }; let status = one.synth!.use(bank: url as URL); guard status == noErr else { return status }
+  case kAUSamplerProperty_LoadInstrument where one.synth != nil:
+    guard let what = value(AUSamplerInstrumentData.self) else { return bad }; let url = what.fileURL.takeUnretainedValue() as URL
+    let status = what.instrumentType == UInt8(kInstrumentType_SF2Preset) ? one.synth!.load(url, program: Int(what.presetID), msb: Int(what.bankMSB), lsb: Int(what.bankLSB)) : one.synth!.load(any: url); guard status == noErr else { return status }
+  case kAUSamplerProperty_LoadPresetFromBank where one.synth != nil:
+    guard let what = value(AUSamplerBankPresetData.self) else { return bad }; let status = one.synth!.load(what.bankURL.takeUnretainedValue() as URL, program: Int(what.presetID), msb: Int(what.bankMSB), lsb: Int(what.bankLSB)); guard status == noErr else { return status }
+  case kAUSamplerProperty_LoadAudioFiles where one.synth != nil:
+    guard let all = value(Unmanaged<CFArray>.self)?.takeUnretainedValue() as? [Any] else { return bad }; let status = one.synth!.load(files: all.compactMap { $0 as? URL }); guard status == noErr else { return status }
+  case kAUMIDISynthProperty_EnablePreload where one.synth != nil: break
+  case kAudioUnitProperty_ClassInfo where one.synth != nil:
+    guard let all = value(Unmanaged<CFPropertyList>.self)?.takeUnretainedValue() as? [String: Any] else { return bad }; if all["Instrument"] != nil { let status = one.synth!.load(preset: all); guard status == noErr else { return status } }
   default: guard let data, property < 4000 else { return kAudioUnitErr_InvalidProperty }; one.other[.init(id: property, scope: scope, element: element)] = Data(bytes: data, count: Int(size)); if property == kAudioUnitProperty_BypassEffect { one.linked?.set(simBypass, (value(UInt32.self) ?? 0) == 0 ? 0 : 1) }
   }
   one.changed(property, scope, element); return noErr
@@ -330,7 +355,17 @@ public func AudioUnitGetProperty(_ unit: AudioUnit, _ property: AudioUnitPropert
   default: return one.other[.init(id: property, scope: scope, element: element)].map { give($0, size, out, bad) } ?? kAudioUnitErr_InvalidProperty
   }
 }
-@discardableResult public func AudioUnitSetParameter(_ unit: AudioUnit, _ id: AudioUnitParameterID, _ scope: AudioUnitScope, _ element: AudioUnitElement, _ value: AudioUnitParameterValue, _ offset: UInt32) -> OSStatus { let one = Unit.of(unit); one.lock.withLock { one.parameters[.init(id: id, scope: scope, element: element)] = value; if scope == 0 { one.linked?.set(id, value) } }; return noErr }
+@discardableResult public func AudioUnitSetParameter(_ unit: AudioUnit, _ id: AudioUnitParameterID, _ scope: AudioUnitScope, _ element: AudioUnitElement, _ value: AudioUnitParameterValue, _ offset: UInt32) -> OSStatus { let one = Unit.of(unit); one.lock.withLock { if offset > 0 || !one.ramps.isEmpty { one.ramps.add(.init(id: id, scope: scope, element: element, start: Int(offset), length: 0, from: nil, to: value)) }; if offset == 0 { one.set(id, scope, element, value) } }; return noErr }
+public func AudioUnitScheduleParameters(_ unit: AudioUnit, _ events: UnsafePointer<AudioUnitParameterEvent>, _ count: UInt32) -> OSStatus {
+  let one = Unit.of(unit); one.lock.withLock { for i in 0..<Int(count) { let e = events[i]; switch e.eventType {
+  case .parameterEvent_Ramped: let r = e.eventValues.ramp; one.ramps.add(.init(id: e.parameter, scope: e.scope, element: e.element, start: Int(r.startBufferOffset), length: Int(r.durationInFrames), from: r.startValue, to: r.endValue))
+  default: let now = e.eventValues.immediate; one.ramps.add(.init(id: e.parameter, scope: e.scope, element: e.element, start: Int(now.bufferOffset), length: 0, from: nil, to: now.value))
+  } } }; return noErr
+}
+/// Moves a parameter from what it is to another value.
+func ramp(_ unit: AudioUnit, _ id: AudioUnitParameterID, _ scope: AudioUnitScope, _ element: AudioUnitElement, to value: Float, start: Int, length: Int) { let one = Unit.of(unit); one.lock.withLock { one.ramps.add(.init(id: id, scope: scope, element: element, start: start, length: length, from: nil, to: value)) } }
+/// For a node of the audio engine, before it renders: what glides moves on.
+@_spi(Simulator) public func simStep(_ unit: AudioUnit, _ frames: Int) { let one = Unit.of(unit); one.lock.withLock { one.step(frames) } }
 public func AudioUnitGetParameter(_ unit: AudioUnit, _ id: AudioUnitParameterID, _ scope: AudioUnitScope, _ element: AudioUnitElement, _ out: UnsafeMutablePointer<AudioUnitParameterValue>) -> OSStatus {
   let one = Unit.of(unit); out.pointee = one.lock.withLock { one.value(id, scope, element) }; return noErr
 }
@@ -338,13 +373,13 @@ public func AudioUnitGetParameter(_ unit: AudioUnit, _ id: AudioUnitParameterID,
 @discardableResult public func AudioUnitRemovePropertyListenerWithUserData(_ unit: AudioUnit, _ property: AudioUnitPropertyID, _ call: @escaping AudioUnitPropertyListenerProc, _ user: UnsafeMutableRawPointer?) -> OSStatus { Unit.of(unit).listeners.removeAll { $0.0 == property && $0.2 == user ?? UnsafeMutableRawPointer(bitPattern: 8)! }; return noErr }
 @discardableResult public func AudioUnitAddRenderNotify(_ unit: AudioUnit, _ call: @escaping AURenderCallback, _ user: UnsafeMutableRawPointer?) -> OSStatus { let one = Unit.of(unit); one.lock.withLock { one.notified.append(.init(inputProc: call, inputProcRefCon: user)) }; return noErr }
 @discardableResult public func AudioUnitRemoveRenderNotify(_ unit: AudioUnit, _ call: @escaping AURenderCallback, _ user: UnsafeMutableRawPointer?) -> OSStatus { let one = Unit.of(unit); one.lock.withLock { one.notified.removeAll { $0.inputProcRefCon == user } }; return noErr }
-@discardableResult public func MusicDeviceMIDIEvent(_ unit: AudioUnit, _ status: UInt32, _ data1: UInt32, _ data2: UInt32, _ offset: UInt32) -> OSStatus { Unit.of(unit).midi?(UInt8(truncatingIfNeeded: status), UInt8(truncatingIfNeeded: data1), UInt8(truncatingIfNeeded: data2)); return noErr }
+@discardableResult public func MusicDeviceMIDIEvent(_ unit: AudioUnit, _ status: UInt32, _ data1: UInt32, _ data2: UInt32, _ offset: UInt32) -> OSStatus { let one = Unit.of(unit), (a, b, c) = (UInt8(truncatingIfNeeded: status), UInt8(truncatingIfNeeded: data1), UInt8(truncatingIfNeeded: data2)); if let midi = one.midi { midi(a, b, c, Int(offset)) } else { one.synth?.event(a, b, c, offset: Int(offset)) }; return noErr }
 @discardableResult public func MusicDeviceSysEx(_ unit: AudioUnit, _ data: UnsafePointer<UInt8>, _ count: UInt32) -> OSStatus { noErr }
 
 /// The number that stands for kAudioUnitProperty_BypassEffect here.
 @_spi(Simulator) public let simBypass = UInt32.max - 1
 /// For the audio engine: a unit that stands for a node, whose parameters and notes belong to the node.
-@_spi(Simulator) public func simLink(_ unit: AudioUnit, get: @escaping (UInt32) -> Float?, set: @escaping (UInt32, Float) -> Void, midi: ((UInt8, UInt8, UInt8) -> Void)? = nil) { let one = Unit.of(unit); one.lock.withLock { one.linked = .init(get: get, set: set); one.midi = midi } }
+@_spi(Simulator) public func simLink(_ unit: AudioUnit, get: @escaping (UInt32) -> Float?, set: @escaping (UInt32, Float) -> Void, midi: ((UInt8, UInt8, UInt8, Int) -> Void)? = nil, synth: Synth? = nil) { let one = Unit.of(unit); one.lock.withLock { one.linked = .init(get: get, set: set); one.midi = midi; one.synth = synth } }
 /// Whether the component is one of this list, and what it is called.
 @_spi(Simulator) public func simComponents() -> [(about: AudioComponentDescription, name: String)] { Component.all.map { ($0.about, $0.name) } }
 
@@ -361,6 +396,7 @@ private final class Graph {
   }
   var output: AudioUnit? { nodes.values.first { $0.0.componentType == kAudioUnitType_Output }?.1 }
 }
+func simInstrument(_ id: AUGraph, _ node: AUNode) -> AudioUnit? { let nodes = Graph.of(id).nodes; return (nodes[node] ?? nodes.sorted { $0.key < $1.key }.first { $0.value.0.componentType == kAudioUnitType_MusicDevice }?.value)?.1 }
 public func NewAUGraph(_ out: UnsafeMutablePointer<AUGraph?>) -> OSStatus { out.pointee = OpaquePointer(Unmanaged.passRetained(Graph()).toOpaque()); return noErr }
 @discardableResult public func DisposeAUGraph(_ id: AUGraph) -> OSStatus { AUGraphClose(id); Unmanaged<Graph>.fromOpaque(UnsafeRawPointer(id)).release(); return noErr }
 public func AUGraphAddNode(_ id: AUGraph, _ about: UnsafePointer<AudioComponentDescription>, _ out: UnsafeMutablePointer<AUNode>) -> OSStatus {

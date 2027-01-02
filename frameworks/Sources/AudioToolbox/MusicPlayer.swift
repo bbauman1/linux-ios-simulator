@@ -54,7 +54,7 @@ private final class Player: @unchecked Sendable {
     default: break
     }
   }
-  private func send(_ track: _SimTrack, _ status: UInt8, _ one: UInt8, _ two: UInt8) { if let sink = track.sink { sink(status, one, two) } else { deliver(track, [12, 13].contains(status >> 4) ? [status, one] : [status, one, two]) } }
+  private func send(_ track: _SimTrack, _ status: UInt8, _ one: UInt8, _ two: UInt8) { if let sink = track.sink { sink(status, one, two) } else if track.endpoint == 0, let unit = track.sequence.instrument(track.node) { MusicDeviceMIDIEvent(unit, UInt32(status), UInt32(one), UInt32(two), 0) } else { deliver(track, [12, 13].contains(status >> 4) ? [status, one] : [status, one, two]) } }
   private func deliver(_ track: _SimTrack, _ bytes: [UInt8]) {
     let target = track.endpoint != 0 ? track.endpoint : track.sequence.endpoint; guard target != 0, !bytes.isEmpty else { return }
     let size = bytes.count + 64, memory = UnsafeMutableRawPointer.allocate(byteCount: size, alignment: 8), list = memory.bindMemory(to: MIDIPacketList.self, capacity: 1); defer { memory.deallocate() }

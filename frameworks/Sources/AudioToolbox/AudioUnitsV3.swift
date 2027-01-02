@@ -209,7 +209,8 @@ open class AUAudioUnit: NSObject, @unchecked Sendable {
       while let event = next {
         let offset = UInt32(clamping: event.pointee.head.eventSampleTime - Int64(at.pointee.mSampleTime))
         switch event.pointee.head.eventType {
-        case .parameter, .parameterRamp: let p = event.pointee.parameter; AudioUnitSetParameter(unit, UInt32(truncatingIfNeeded: p.parameterAddress), UInt32(p.parameterAddress >> 32 & 0xFFFF), UInt32(p.parameterAddress >> 48), p.value, offset)
+        case .parameterRamp: let p = event.pointee.parameter; ramp(unit, UInt32(truncatingIfNeeded: p.parameterAddress), UInt32(p.parameterAddress >> 32 & 0xFFFF), UInt32(p.parameterAddress >> 48), to: p.value, start: Int(offset), length: Int(p.rampDurationSampleFrames))
+        case .parameter: let p = event.pointee.parameter; AudioUnitSetParameter(unit, UInt32(truncatingIfNeeded: p.parameterAddress), UInt32(p.parameterAddress >> 32 & 0xFFFF), UInt32(p.parameterAddress >> 48), p.value, offset)
         case .MIDI: let m = event.pointee.MIDI; MusicDeviceMIDIEvent(unit, UInt32(m.data.0), UInt32(m.data.1), UInt32(m.data.2), offset)
         default: break
         }

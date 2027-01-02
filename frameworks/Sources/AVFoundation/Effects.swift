@@ -14,9 +14,11 @@ open class AVAudioUnit: AVAudioNode, @unchecked Sendable {
   private(set) lazy var host: Host = {
     if let given, given.componentManufacturer != kAudioUnitManufacturer_Apple, let own = try? AUAudioUnit._make(given) { return Host(given, own) }
     guard let new = Host(given ?? kind) else { fatalError("AVAudioUnit: there is no such audio unit") }
-    simLink(new.unit, get: { [weak self] in self?.parameter($0) }, set: { [weak self] in self?.set($1, parameter: $0) }, midi: { [weak self] in (self as? AVAudioUnitMIDIInstrument)?.sendMIDIEvent($0, data1: $1, data2: $2) }); prepare(new); return new
+    simLink(new.unit, get: { [weak self] in self?.parameter($0) }, set: { [weak self] in self?.set($1, parameter: $0) }, midi: { [weak self] in if let own = self as? AVAudioUnitMIDIInstrument { if $3 > 0 { own.synth.event($0, $1, $2, offset: $3) } else { own.sendMIDIEvent($0, data1: $1, data2: $2) } } }, synth: (self as? AVAudioUnitMIDIInstrument)?.synth); prepare(new); made = true; return new
   }()
   func prepare(_ host: Host) {}
+  private var made = false
+  override func glide(_ frames: Int) { if made { simStep(host.unit, frames) } }
   /// The unit's parameters by number, where the node has them. `simBypass` is whether sound passes unchanged.
   func parameter(_ id: UInt32) -> Float? { nil }
   func set(_ value: Float, parameter id: UInt32) {}
@@ -243,89 +245,57 @@ open class AVAudioUnitGenerator: AVAudioUnit, AVAudioMixing, @unchecked Sendable
   override var passes: Bool { false }
   override var level: (volume: Float, pan: Float) { get { (volume, pan) } set {} }
 }
-/// Notes with a sound of our own, or with the app's sound files. Sound banks (.sf2, .dls, .aupreset) are not read.
+/// Notes with the instruments of a sound bank or the app's sound files, or with a sound of our own where nothing was loaded.
 open class AVAudioUnitMIDIInstrument: AVAudioUnitGenerator, @unchecked Sendable {
-  fileprivate struct Note { var number: UInt8, channel: UInt8, loud: Float, place = 0.0, end: Double?, file: AVAudioFile?, root = 60 }
-  fileprivate let lock = NSLock()
-  fileprivate var notes: [Note] = [], files: [(file: AVAudioFile, root: Int)] = [], bend = [UInt8: Double]()
-  fileprivate var gain: Float { 1 }
-  fileprivate var cents: Float { 0 }
-  private let one = Block()
+  fileprivate(set) lazy var synth = Synth(followsPrograms: !(self is AVAudioUnitSampler))
   public override init() { super.init() }
   public override init(audioComponentDescription: AudioComponentDescription) { super.init(audioComponentDescription: audioComponentDescription) }
   override var kind: AudioComponentDescription { Self.about(kAudioUnitType_MusicDevice, kAudioUnitSubType_MIDISynth) }
-  open func startNote(_ note: UInt8, withVelocity velocity: UInt8, onChannel channel: UInt8) {
-    guard velocity > 0 else { return stopNote(note, onChannel: channel) }
-    lock.withLock {
-      let near = files.min { abs($0.root - Int(note)) < abs($1.root - Int(note)) }
-      if notes.count > 63 { notes.removeFirst() }; notes.append(Note(number: note, channel: channel, loud: Float(velocity) / 127, end: nil, file: near?.file, root: near?.root ?? 60))
-    }
-  }
-  open func stopNote(_ note: UInt8, onChannel channel: UInt8) { lock.withLock { for i in notes.indices where notes[i].number == note && notes[i].channel == channel && notes[i].end == nil { notes[i].end = notes[i].place } } }
-  open func sendController(_ controller: UInt8, withValue value: UInt8, onChannel channel: UInt8) { if controller == 120 || controller == 123 { lock.withLock { for i in notes.indices where notes[i].channel == channel && notes[i].end == nil { notes[i].end = notes[i].place } } } }
-  /// From 0 to 16383, two semitones each way.
-  open func sendPitchBend(_ pitchbend: UInt16, onChannel channel: UInt8) { lock.withLock { bend[channel] = (Double(pitchbend) - 8192) / 8192 * 200 } }
-  open func sendPressure(_ pressure: UInt8, onChannel channel: UInt8) {}
-  open func sendPressure(forKey key: UInt8, withValue value: UInt8, onChannel channel: UInt8) {}
-  open func sendProgramChange(_ program: UInt8, onChannel channel: UInt8) {}
-  open func sendProgramChange(_ program: UInt8, bankMSB: UInt8, bankLSB: UInt8, onChannel channel: UInt8) {}
+  open func startNote(_ note: UInt8, withVelocity velocity: UInt8, onChannel channel: UInt8) { say(0x90, note, velocity, channel) }
+  open func stopNote(_ note: UInt8, onChannel channel: UInt8) { say(0x80, note, 0, channel) }
+  open func sendController(_ controller: UInt8, withValue value: UInt8, onChannel channel: UInt8) { say(0xB0, controller, value, channel) }
+  /// From 0 to 16383, two semitones each way unless the app asks for more.
+  open func sendPitchBend(_ pitchbend: UInt16, onChannel channel: UInt8) { say(0xE0, UInt8(pitchbend & 127), UInt8(pitchbend >> 7 & 127), channel) }
+  open func sendPressure(_ pressure: UInt8, onChannel channel: UInt8) { say(0xD0, pressure, 0, channel) }
+  open func sendPressure(forKey key: UInt8, withValue value: UInt8, onChannel channel: UInt8) { say(0xA0, key, value, channel) }
+  open func sendProgramChange(_ program: UInt8, onChannel channel: UInt8) { say(0xC0, program, 0, channel) }
+  open func sendProgramChange(_ program: UInt8, bankMSB: UInt8, bankLSB: UInt8, onChannel channel: UInt8) { say(0xB0, 0, bankMSB, channel); say(0xB0, 32, bankLSB, channel); say(0xC0, program, 0, channel) }
+  /// Units of an app's own get the notes themselves.
+  private func say(_ status: UInt8, _ one: UInt8, _ two: UInt8, _ channel: UInt8) { if let own = given == nil ? nil : host.own { own.scheduleMIDIEventBlock?(AUEventSampleTimeImmediate, 0, status >> 4 == 12 || status >> 4 == 13 ? 2 : 3, [status | channel & 15, one, two]) } else { synth.event(status | channel & 15, one, two) } }
   open func sendMIDIEvent(_ midiStatus: UInt8, data1: UInt8, data2: UInt8) {
     let channel = midiStatus & 15
-    switch midiStatus >> 4 { case 9: startNote(data1, withVelocity: data2, onChannel: channel); case 8: stopNote(data1, onChannel: channel); case 11: sendController(data1, withValue: data2, onChannel: channel); case 14: sendPitchBend(UInt16(data2) << 7 | UInt16(data1), onChannel: channel); default: break }
+    switch midiStatus >> 4 {
+    case 9 where data2 > 0: startNote(data1, withVelocity: data2, onChannel: channel); case 8, 9: stopNote(data1, onChannel: channel); case 10: sendPressure(forKey: data1, withValue: data2, onChannel: channel); case 11: sendController(data1, withValue: data2, onChannel: channel)
+    case 12: sendProgramChange(data1, onChannel: channel); case 13: sendPressure(data1, onChannel: channel); case 14: sendPitchBend(UInt16(data2) << 7 | UInt16(data1), onChannel: channel); default: break
+    }
   }
   open func sendMIDIEvent(_ midiStatus: UInt8, data1: UInt8) { sendMIDIEvent(midiStatus, data1: data1, data2: 0) }
-  open override func reset() { lock.withLock { notes = [] } }
+  open override func reset() { super.reset(); synth.reset() }
   override func render(_ bus: Int, _ block: Block, _ round: Round) {
     if given != nil { return super.render(bus, block, round) }
-    block.clear(); guard !bypass else { return }
-    let rate = outputFormat(forBus: bus).sampleRate; lock.lock(); defer { lock.unlock() }
-    one.size(block.channels.count, block.frames)
-    for n in notes.indices {
-      var note = notes[n]; one.clear(); let up = (bend[note.channel] ?? 0) + Double(cents)
-      /// Lets go within a fifth of a second.
-      func loud(_ t: Double) -> Float { note.loud * (note.end.map { Float(exp(-(t - $0) * 25)) } ?? 1) }
-      if let file = note.file {
-        let step = pow(2, (Double(Int(note.number) - note.root) + up / 100) / 12) * file.processingFormat.sampleRate / rate, first = note.place * rate * step, raw = Block(); let count = Int(Double(block.frames) * step) + 2
-        raw.size(block.channels.count, count); raw.clear(); let start = Int(first), there = min(count, Int(file.length) - start); if there > 0 { file.unpack(start, there, into: raw, at: 0) } else { notes[n].loud = 0 }
-        for c in one.channels.indices { for i in 0..<block.frames { let at = Double(i) * step + first - Double(start), k = Int(at), part = Float(at - Double(k)); one.channels[c][i] = (raw.channels[c][k] * (1 - part) + raw.channels[c][min(k + 1, count - 1)] * part) * loud(note.place + Double(i) / rate) } }
-      } else {
-        // A struck string: overtones that fade faster the higher they are.
-        let hertz = 440 * pow(2, (Double(note.number) - 69 + up / 100) / 12), begin = note.place
-        for tone in 1...4 where hertz * Double(tone) < rate / 2 {
-          let part = 0.25 / Float(tone * tone), fade = 1.2 * Double(tone) * max(0.5, hertz / 440)
-          for i in 0..<block.frames { let t = begin + Double(i) / rate; one.channels[0][i] += part * sinf(Float((t * hertz * Double(tone)).truncatingRemainder(dividingBy: 1) * 2 * .pi)) * Float(exp(-t * fade)) * loud(t) * Float(min(1, t * 400)) }
-          if begin * fade > 12, tone == 1 { notes[n].loud = 0 }
-        }
-        for c in one.channels.indices.dropFirst() { one.channels[c].update(from: one.channels[0], count: block.frames) }
-      }
-      block.add(one, [gain, gain], [gain, gain]); note.place += Double(block.frames) / rate; notes[n].place = note.place
-    }
-    notes.removeAll { $0.loud == 0 || $0.end.map { [t = $0.place] in t - $0 > 0.4 } ?? false }
+    block.clear(); guard !bypass else { return }; synth.render(block.channels, block.frames, outputFormat(forBus: bus).sampleRate)
   }
 }
 open class AVAudioUnitSampler: AVAudioUnitMIDIInstrument, @unchecked Sendable {
   override var kind: AudioComponentDescription { Self.about(kAudioUnitType_MusicDevice, kAudioUnitSubType_Sampler) }
-  open var stereoPan: Float { get { pan * 100 } set { pan = newValue / 100 } }
+  /// From -100 to 100
+  open var stereoPan: Float { get { synth.pan * 100 } set { synth.pan = max(-1, min(1, newValue / 100)) } }
   /// In decibels, and in hundredths of a semitone.
-  open var overallGain: Float = 0, globalTuning: Float = 0
+  open var overallGain: Float { get { synth.gain } set { synth.gain = newValue } }
+  open var globalTuning: Float { get { synth.cents } set { synth.cents = newValue } }
   open var masterGain: Float { get { overallGain } set { overallGain = newValue } }
-  fileprivate override var gain: Float { pow(10, max(-90, min(12, overallGain)) / 20) }
-  fileprivate override var cents: Float { globalTuning }
-  private func there(_ url: URL) throws { guard FileManager.default.fileExists(atPath: url.path) else { throw NSError(domain: NSOSStatusErrorDomain, code: -43) } }
-  open func loadSoundBankInstrument(at bankURL: URL, program: UInt8, bankMSB: UInt8, bankLSB: UInt8) throws { try there(bankURL); lock.withLock { files = [] } }
-  open func loadInstrument(at instrumentURL: URL) throws { try there(instrumentURL); if ["wav", "aif", "aiff", "caf", "m4a", "mp3"].contains(instrumentURL.pathExtension.lowercased()) { try loadAudioFiles(at: [instrumentURL]) } else { lock.withLock { files = [] } } }
-  /// A file whose name ends with a note, such as "piano-C4", gives that note. Others give middle C.
-  open func loadAudioFiles(at audioFiles: [URL]) throws {
-    let new = try audioFiles.map { url -> (file: AVAudioFile, root: Int) in
-      let name = url.deletingPathExtension().lastPathComponent; var root = 60
-      if let found = name.range(of: "[A-Ga-g][#b]?-?[0-9]$", options: .regularExpression) {
-        let note = name[found].uppercased(), number = Int(note.drop { !$0.isNumber && $0 != "-" }) ?? 4
-        root = 12 * (number + 1) + ["C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11][String(note.first!)]! + (note.contains("#") ? 1 : note.dropFirst().first == "B" ? -1 : 0)
-      }
-      return (try AVAudioFile(forReading: url), root)
-    }
-    lock.withLock { files = new }
+  override func parameter(_ id: UInt32) -> Float? { switch id { case kAUSamplerParam_Gain: overallGain; case kAUSamplerParam_CoarseTuning: (globalTuning / 100).rounded(.towardZero); case kAUSamplerParam_FineTuning: globalTuning.truncatingRemainder(dividingBy: 100); case kAUSamplerParam_Pan: stereoPan; default: super.parameter(id) } }
+  override func set(_ value: Float, parameter id: UInt32) {
+    switch id { case kAUSamplerParam_Gain: overallGain = value; case kAUSamplerParam_Pan: stereoPan = value; case kAUSamplerParam_CoarseTuning: globalTuning = value * 100 + (parameter(kAUSamplerParam_FineTuning) ?? 0); case kAUSamplerParam_FineTuning: globalTuning = (parameter(kAUSamplerParam_CoarseTuning) ?? 0) * 100 + value; default: super.set(value, parameter: id) }
   }
+  private func check(_ status: OSStatus) throws { guard status == noErr else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) } }
+  /// An instrument of a SoundFont or DLS file. `bankMSB` is 121 for melodies and 120 for drums.
+  open func loadSoundBankInstrument(at bankURL: URL, program: UInt8, bankMSB: UInt8, bankLSB: UInt8) throws { try check(synth.load(bankURL, program: Int(program), msb: Int(bankMSB), lsb: Int(bankLSB))) }
+  /// A preset of the sampler, a bank's first instrument, or a sound file
+  open func loadInstrument(at instrumentURL: URL) throws { try check(synth.load(any: instrumentURL)) }
+  /// A file whose name ends with a note, such as "piano-C4", gives that note. Others give middle C.
+  open func loadAudioFiles(at audioFiles: [URL]) throws { try check(synth.load(files: audioFiles)) }
+  open override func loadPreset(at url: URL) throws { try check(synth.load(any: url)) }
 }
 
 // MARK: Places
