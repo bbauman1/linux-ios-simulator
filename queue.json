@@ -112,15 +112,6 @@
    "hurry": false
   },
   {
-   "pr": 1000288,
-   "branch": "uikit/core",
-   "sha": "3042f4ae34ed4b8f3d422e8b4a91ae0b2e7ab804",
-   "title": "Released windows, reloaded rows and number casts as on iOS",
-   "body": "Fixes found by running the examples of SwiftEntryKit and SkeletonView page by page.\n\n- **Numbers from UIKit** reach Swift as `NSNumber`, as on iOS, so they can be cast to any number type. Apps that read the keyboard's animation curve with `as! UInt` crashed before.\n- **Windows that are released** tell their page that it disappears. Banner libraries give the status bar back there. Measured on iOS 18.0 and 27.2: hiding a window, or taking its scene, says nothing.\n- **Closed windows leave memory.** UIKit kept the last key window alive by mistake (`__weak A *a, *b` makes only the first one weak).\n- **reloadData** leaves the old rows, headers and items in the view until the next layout, and they hear `prepareForReuse` while still inside. A table's `visibleCells` are the new rows at once. All measured on both versions.\n\nTests: 2875 checks in Objective-C and 89 Swift programs pass, with new ones for each point.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
-   "since": 1798861827.5414493,
-   "hurry": false
-  },
-  {
    "pr": 1000289,
    "branch": "compiler/interop",
    "sha": "fc36bb90288fcf1caddd640754c6579f378b017b",
@@ -165,13 +156,14 @@
   "1000222": "it conflicts with main in compiler/overlay/UIKit/UIKit.swift, swiftui/Sources/SwiftUI/Style/Color.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift, uikit/tests/main.m, xcode-build/Sources/SimBuildCore/Planner.swift, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again",
   "1000223": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Controls.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again",
   "1000224": "it conflicts with main in compiler/overlay/Foundation/AppleNames.h, compiler/overlay/build-frameworks.py, compiler/overlay/make-foundation-headers.py, compiler/overlay/objc/DeviceCheck.h, compiler/tests/objc_frameworks.m, compiler/tests/swift.sh, frameworks/Sources/DeviceCheck/DeviceCheck.swift, objc-frameworks/include/Security/Security.h. Merge origin/main into your branch, commit, and run this again",
-  "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again"
+  "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again",
+  "1000288": "setup or the test apps fail on your branch together with main at 0dd0ead. If main alone fails too, tell the thread that owns the part. The end of the output:\n01-hello-uikit: works. 0.5% of pixels differ in the middle one of 3 shots, 0.5% in the worst (initial-light)\n26-saving-swiftui: runs. No Apple screenshots to compare with\n26-saving-uikit: runs. No Apple screenshots to compare with\n03-contacts-swiftui: stops. Scenario 3, {\"type\":\"an\"}: The app refused \"text\": no text field has focus"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798862074.6291611,
-  "beat": 1798862074.6291611
+  "since": 1798862078.9789495,
+  "beat": 1798862078.9789495
  },
  "limit": 8,
  "runs": [
@@ -258,18 +250,6 @@
    ],
    "since": 1798861816.253812,
    "beat": 1798862035.3190317
-  },
-  {
-   "by": "a22a9884",
-   "kind": "check",
-   "prs": [
-    1000288
-   ],
-   "shas": [
-    "3042f4ae34ed4b8f3d422e8b4a91ae0b2e7ab804"
-   ],
-   "since": 1798861833.4395213,
-   "beat": 1798862051.0515492
   },
   {
    "by": "b399d1a5",
