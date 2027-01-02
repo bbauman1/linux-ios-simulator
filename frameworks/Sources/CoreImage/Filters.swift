@@ -87,6 +87,13 @@ open class CIFilter: NSObject, NSCopying, @unchecked Sendable {
   func set(_ value: Any?, _ key: String) { setValue(value, forKey: key) }
 }
 
+#if !SIM_OBJC_RUNTIME
+extension CIFilter {
+  /// `value(forKeyPath:)` is NSObject's, and for apps UIKit's.
+  public func setValue(_ value: Any?, forKeyPath path: String) { setValue(value, forKey: path) }
+}
+#endif
+
 private let registered = Mutex<[String: (constructor: any CIFilterConstructor, attributes: [String: Any])]>([:])
 /// Reads (nil) or writes a property of an app's own filter by its name. UIKit's Swift half knows them and sets this.
 nonisolated(unsafe) public var _ownProperty: ((NSObject, String, Any??) -> Any?)?

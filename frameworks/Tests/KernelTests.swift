@@ -126,6 +126,9 @@ private final class Half: CIImageProcessorKernel {
     var one = SIMD4<Float>.zero; plain.render(CIImage(color: bright!), toBitmap: &one, rowBytes: 16, bounds: CGRect(x: 0, y: 0, width: 1, height: 1), format: .RGBAf, colorSpace: space); near(one, .init(2, 0.5, -0.25, 1), "brighter than white")
     plain.render(CIImage(color: CIColor(red: 0.5, green: 0.5, blue: 0.5)).matchedToWorkingSpace(from: CGColorSpace(name: CGColorSpace.sRGB)!)!.matchedFromWorkingSpace(to: CGColorSpace(name: CGColorSpace.sRGB)!)!, toBitmap: &one, rowBytes: 16, bounds: CGRect(x: 0, y: 0, width: 1, height: 1), format: .RGBAf, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)); near(one, .init(0.5, 0.5, 0.5, 1), "there and back")
     let srgb = CGColorSpace(name: CGColorSpace.sRGB)!
+    let sepia = CIFilter(name: "CISepiaTone")!; sepia.setValue(0.25, forKeyPath: "inputIntensity"); same(sepia.value(forKeyPath: "inputIntensity") as? Double, 0.25, "a value by its path")
+    let stored = CGImageSourceCreateWithData(plain.pngRepresentation(of: picture, format: .RGBA8, colorSpace: srgb)! as NSData, nil)!
+    same([CIImage(cgImageSource: stored, index: 0, options: [:]).extent.size, CIImage(cgImageSource: stored, index: 7).extent.size], [picture.extent.size, .zero], "a picture of an image source")
     for (data, what) in [(plain.tiffRepresentation(of: picture, format: .RGBA8, colorSpace: srgb), "TIFF"), (plain.heifRepresentation(of: picture, format: .RGBA8, colorSpace: srgb), "HEIF")] { same(data.flatMap { CIImage(data: $0) }?.extent, size, what) }
     same(plain.createCGImage(picture, from: size, format: .RGBA8, colorSpace: srgb, deferred: true)?.width, 8, "a picture for later")
     finish("Core Image kernels")

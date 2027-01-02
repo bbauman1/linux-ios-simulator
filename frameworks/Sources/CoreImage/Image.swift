@@ -122,7 +122,14 @@ public final class CIImage: NSObject, NSCopying, @unchecked Sendable {
   }
   public convenience init?(data: Data, options: [CIImageOption: Any]? = nil) {
     guard let source = CGImageSourceCreateWithData(data as NSData, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
-    let found = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any] ?? [:]
+    self.init(source, 0, image, options)
+  }
+  /// An empty picture if the source has none at that place
+  public convenience init(cgImageSource source: CGImageSource, index: Int, options: [CIImageOption: Any]? = nil) {
+    if let image = CGImageSourceCreateImageAtIndex(source, index, nil) { self.init(source, index, image, options) } else { self.init() }
+  }
+  private convenience init(_ source: CGImageSource, _ index: Int, _ image: CGImage, _ options: [CIImageOption: Any]?) {
+    let found = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [String: Any] ?? [:]
     let orientation = (found[kCGImagePropertyOrientation as String] as? NSNumber).flatMap { CGImagePropertyOrientation(rawValue: $0.uint32Value) } ?? .up
     if options?[.applyOrientationProperty] as? Bool == true, orientation != .up { let turned = CIImage(cgImage: image).oriented(orientation); self.init(turned.extent, turned.render) } else { self.init(cgImage: image) }
     properties = found

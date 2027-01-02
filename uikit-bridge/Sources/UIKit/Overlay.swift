@@ -100,7 +100,7 @@ public func UIApplicationMain(_ argc: Int32, _ argv: UnsafeMutablePointer<Unsafe
 func _start(principal: AnyClass?, delegate: AnyClass?) -> Int32 {
     // Core Image reads and writes the properties of an app's own filters by their names.
     CoreImage._ownProperty = { o, key, new in
-        guard let new else { return _ownValue(o, key).flatMap { $0 is NSNull ? nil : $0 } }
+        guard let new else { return _ownValue(o, key, isFilter: true).flatMap { $0 is NSNull ? nil : $0 } }
         guard _action(o, "set" + key.prefix(1).uppercased() + key.dropFirst() + ":") != nil else { return nil }
         _setOwn(o, key, new); return o
     }

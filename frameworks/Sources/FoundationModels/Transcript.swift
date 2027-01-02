@@ -59,13 +59,13 @@ extension String: PromptRepresentable, InstructionsRepresentable {
 public struct ImageAttachmentContent: Sendable, Equatable { let image: Transcript.ImageAttachment }
 public struct Attachment<Content>: Sendable where Content: Sendable {
   let content: Content; var label: String?
-  public init(_ content: Content) { self.content = content }
+  init(_content: Content) { content = _content }  // not public, or `Attachment(picture)` alone would hold the picture itself
   public func label(_ label: String) -> Attachment<Content> { var it = self; it.label = label; return it }
 }
 extension Attachment: PromptRepresentable where Content == ImageAttachmentContent {
-  public init(_ image: CGImage, orientation: CGImagePropertyOrientation? = nil) { self.init(ImageAttachmentContent(image: .init(image, orientation: orientation))) }
+  public init(_ image: CGImage, orientation: CGImagePropertyOrientation? = nil) { self.init(_content: ImageAttachmentContent(image: .init(image, orientation: orientation))) }
   public init(_ pixelBuffer: CVPixelBuffer, orientation: CGImagePropertyOrientation? = nil) { self.init(CIImage(cvPixelBuffer: pixelBuffer), orientation: orientation) }
-  public init(imageURL: URL, orientation: CGImagePropertyOrientation? = nil) { self.init(ImageAttachmentContent(image: .init(imageURL: imageURL, orientation: orientation))) }
+  public init(imageURL: URL, orientation: CGImagePropertyOrientation? = nil) { self.init(_content: ImageAttachmentContent(image: .init(imageURL: imageURL, orientation: orientation))) }
   public init(_ image: CIImage, orientation: CGImagePropertyOrientation? = nil) {
     // An image without an end, or an empty one, can't be a picture.
     let size = image.extent.isInfinite || image.extent.isEmpty ? CGRect(x: 0, y: 0, width: 1, height: 1) : image.extent
