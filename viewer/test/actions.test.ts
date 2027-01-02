@@ -45,6 +45,11 @@ test("typing keeps accents, quotes and characters outside the basic plane", asyn
   await go("press_key", { key: "delete" });
 });
 
+test("a background task is started by its identifier", async () => {
+  assert.match(await go("background_task", { identifier: "org.example.refresh" }), /\S/);
+  await assert.rejects(go("background_task", {}), /identifier/);
+});
+
 test("typing without a focused field is an error", async () => {
   await go("tap", { identifier: "title" });
   await assert.rejects(go("type_text", { value: "x" }), /no text field has focus/);

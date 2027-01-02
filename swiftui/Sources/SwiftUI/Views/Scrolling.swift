@@ -215,6 +215,7 @@ final class ScrollItem: UnaryItem {
         let isStill = !env.isScrollEnabled || (!axes.contains(.vertical) || env.verticalScrollBounceBehavior == .basedOnSize && limit.y == 0) && (!axes.contains(.horizontal) || env.horizontalScrollBounceBehavior == .basedOnSize && limit.x == 0)
         let placement = env.scrollPlacement, observer = env.scrollObserver, memory = memory
         interaction.settlesOnTargets = behavior != nil
+        interaction.locksAxis = axes == [.horizontal, .vertical] && env.locksScrollAxis
         memory.observer = observer
         if observer != nil { interaction.onScrollPhase = { memory.enter($0) } }
         if !isStill { interaction.onRefresh = refresh }
@@ -291,6 +292,11 @@ final class ScrollItem: UnaryItem {
         let top = axes.contains(.vertical) && !hidden.contains(.top) ? context.fadeTop ?? (isSoftUnderTitle ? title!.contentTop : nil) : nil, bottom = axes.contains(.vertical) && !hidden.contains(.bottom) ? context.fadeBottom : nil
         (inner.fadeTop, inner.fadeBottom, inner.fadePush, inner.fadeSafeTop) = (nil, nil, (0, 0), 0)
         node.children = base.render(in: CGRect(origin: start - area.origin, size: content), childProposal(p), inner)
+        // Without a bar, what has scrolled under the status bar is blurred and mixed with a very wide blur of itself. Measured on iOS 27.2 with
+        // the pages `scroll-to-bottom` and `sections-end` of test app 29.
+        if top == nil, bottom == nil, env.usesGlass, axes.contains(.vertical), !isUnderTitle, !hidden.contains(.top), rect.minY - area.minY > 20, context.origin.y + area.minY < 0.5, start.y < rect.minY - 0.5 {
+            node.children = EdgeFade.apply(node.children, in: area, top: EdgeFade.Reach(length: rect.minY - area.minY, isMix: true), bottom: nil, id: id)
+        }
         if top != nil || bottom != nil {
             let soft = env.softEdgeEffects.union(isUnderTabs ? .top : []), safeTop = context.host.safeAreaInsets.top, ends = (top: top.map { $0 - inner.origin.y }, bottom: bottom.map { $0 - inner.origin.y })
             // On an iPad a page shows sharp beside the row of tabs, and fades only behind the status bar.

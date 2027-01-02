@@ -49,7 +49,7 @@ private struct StyleKey: EnvironmentKey { static let defaultValue = PhotosPicker
 extension EnvironmentValues { var photosPickerStyle: PhotosPickerStyle { get { self[StyleKey.self] } set { self[StyleKey.self] = newValue } } }
 
 /// What the modifiers around a picker change about it.
-struct PhotosPickerWords { var title: String?, prompt: String?, staysOpen = false, container: String?, primary = PHPickerPrimaryButtonType.automatic, secondary = PHPickerSecondaryButtonType.automatic, onPrimary: (@MainActor () -> Void)?, onSecondary: (@MainActor () -> Void)? }
+struct PhotosPickerWords { var hiddenEdges: Edge.Set = [], title: String?, prompt: String?, staysOpen = false, container: String?, primary = PHPickerPrimaryButtonType.automatic, secondary = PHPickerSecondaryButtonType.automatic, onPrimary: (@MainActor () -> Void)?, onSecondary: (@MainActor () -> Void)? }
 private struct WordsKey: EnvironmentKey { nonisolated(unsafe) static let defaultValue = PhotosPickerWords() }
 extension EnvironmentValues { var photosPickerWords: PhotosPickerWords { get { self[WordsKey.self] } set { self[WordsKey.self] = newValue } } }
 
@@ -166,7 +166,7 @@ extension View {
   public func photosPickerStyle(_ style: PhotosPickerStyle) -> some View { environment(\.photosPickerStyle, style) }
   /// The picker has no search, staging area or other extras to turn off.
   public func photosPickerDisabledCapabilities(_ capabilities: PHPickerCapabilities) -> some View { self }
-  public func photosPickerAccessoryVisibility(_ visibility: Visibility, edges: Edge.Set = .all) -> some View { self }
+  public func photosPickerAccessoryVisibility(_ visibility: Visibility, edges: Edge.Set = .all) -> some View { transformEnvironment(\.photosPickerWords) { if visibility == .hidden { $0.hiddenEdges.formUnion(edges) } else { $0.hiddenEdges.subtract(edges) } } }
 }
 
 @MainActor private final class Thumbnails {
@@ -232,7 +232,7 @@ private struct PhotosGrid: View {
       }
     }
     .safeAreaInset(edge: .top, spacing: 0) { if let prompt = words.prompt { Text(verbatim: prompt).font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(8).background(.bar) } }
-    .navigationTitle(words.title ?? "Photos").navigationBarTitleDisplayMode(.inline)
+    .navigationTitle(words.title ?? "Photos").navigationBarTitleDisplayMode(.inline).toolbar(words.hiddenEdges.contains(.top) && !isInline ? .hidden : .automatic, for: .navigationBar)
     .toolbar {
       if !isInline {
         ToolbarItem(placement: .cancellationAction) {
