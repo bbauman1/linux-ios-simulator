@@ -13,6 +13,9 @@ final class Watched: UndoManager {
 }
 final class Formula { let size: CGFloat; init?(_ source: String, textFont: CTFont) { guard !source.isEmpty else { return nil }; size = CTFontGetSize(textFont) } }
 
+// Apps that let people choose a language look up texts this way.
+final class Language: Bundle, @unchecked Sendable { override func localizedString(forKey key: String, value: String?, table tableName: String?) -> String { "chosen " + super.localizedString(forKey: key, value: value, table: tableName) } }
+
 @main struct Main {
     @MainActor static func main() {
         let undo = Watched(), document = Document()
@@ -40,6 +43,8 @@ final class Formula { let size: CGFloat; init?(_ source: String, textFont: CTFon
         precondition(style.tabStops.first?.location == 56)
         let features: [[UIFontDescriptor.FeatureKey: Int]] = [[.type: kUpperCaseType, .selector: kUpperCaseSmallCapsSelector]]
         precondition(features.count == 1)
+        object_setClass(Bundle.main, Language.self)
+        precondition(NSLocalizedString("word", comment: "") == "chosen word")
         final class Inner: UIView { final class Deeper {} }
         precondition(NSStringFromClass(Formula.self).hasSuffix(".Formula") && NSStringFromClass(Inner.self).hasPrefix("_Tt") && NSStringFromClass(Inner.Deeper.self) != NSStringFromClass(Inner.self))
         let storage = NSTextStorage(string: "one"), same = NSAttributedString(string: "one")

@@ -77,7 +77,7 @@ extension NSMutableData {
 
 /// For a generic type that Apple's Foundation knows to be a class, but that Linux can't tell apart from others.
 @_disfavoredOverload
-public func NSStringFromClass(_ type: Any.Type) -> String { 
+public func NSStringFromClass(_ type: Any.Type) -> String {
   // Foundation's own stops the app for classes inside other types. Apple gives those a mangled name.
   let name = String(reflecting: type)
   guard let one = type as? AnyClass else { return name }

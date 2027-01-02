@@ -844,6 +844,10 @@ public final class Planner {
             // With interop, Linux's code gets its Dispatch and Foundation from there too.
             if simulated || toolchain.objcInterop { arguments += toolchain.moduleSearchPaths.flatMap { ["-I", $0] } }
             if !simulated, !toolchain.objcInterop { arguments += linuxModulePaths(target).flatMap { ["-I", $0] } }
+            // Newer versions of Glibc say that a file can't be missing, and ZIPFoundation passes one that can.
+            if !simulated, !toolchain.objcInterop, toolchain.implicitImports.contains("FoundationAdditions"), sources.contains(where: { notes.isTrue("seeks in files", about: $0) { $0.contains("fopencookie(") && $0.contains("fseeko(") } }) {
+                arguments += toolchain.moduleSearchPaths.flatMap { ["-I", $0] } + ["-Xfrontend", "-import-module", "-Xfrontend", "FoundationAdditions"]
+            }
             for name in extraModules.sorted() { arguments += (toolchain.modulePathsWhenImported[name] ?? []).flatMap { ["-I", $0] } }
             arguments += toolchain.frameworkSearchPaths.flatMap { ["-F", $0] }
             if target.package == nil { arguments += ["-F", layout.products] }

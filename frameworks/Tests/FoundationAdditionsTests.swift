@@ -1,6 +1,7 @@
 import Dispatch
 import Foundation
 import FoundationAdditions
+import _SubBundles
 import FoundationNetworking
 import UniformTypeIdentifiers
 
@@ -122,6 +123,21 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     same(String(bold.characters), "Bold move", "Markdown in a translation"); same(bold.runs.first?.inlinePresentationIntent, .stronglyEmphasized, "bold")
   }
 
+  /// Apps that let people choose a language change the class of the main bundle.
+  static func ownBundles() throws {
+    let bundle = Bundle.main, place = bundle.bundlePath
+    same(object_setClass(bundle, AnswersItself.self) == Bundle.self, true, "the class that a bundle had")
+    same(bundle is AnswersItself && bundle.bundlePath == place, true, "a bundle with a class of the app's own")
+    same(NSLocalizedString("hello", comment: ""), "own hello", "its texts")
+    _ = object_setClass(bundle, Bundle.self)
+    same(NSLocalizedString("hello", comment: ""), "hello", "the usual texts again")
+    let source = "One\n**two** three", read = try AttributedString(markdown: source, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace, appliesSourcePositionAttributes: true))
+    let position = read.runs.first { $0.inlinePresentationIntent?.contains(.stronglyEmphasized) == true }?.markdownSourcePosition
+    same(position, .init(startLine: 2, startColumn: 3, endLine: 2, endColumn: 5), "where Markdown comes from")
+    same(position.flatMap { Range($0, in: source) }.map { String(source[$0]) }, "two", "and the text there")
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent("plain.txt"); try Data("a".utf8).write(to: file)
+    same(try URL(resolvingAliasFileAt: file).lastPathComponent, "plain.txt", "a file that is no alias")
+  }
   static func markdown() throws {
     func runs(_ text: String, _ syntax: AttributedString.MarkdownParsingOptions.InterpretedSyntax = .inlineOnly) throws -> String {
       let result = try AttributedString(markdown: text, options: .init(interpretedSyntax: syntax))
@@ -248,7 +264,7 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
   }
 
   @MainActor static func main() async throws {
-    formatters(); names(); try localization(); try markdown(); try detector(); undo(); collections(); threads(); try files(); try await sharing(); await process(); await serialQueues()
+    formatters(); names(); try ownBundles(); try localization(); try markdown(); try detector(); undo(); collections(); threads(); try files(); try await sharing(); await process(); await serialQueues()
     var size = 0; check(sysctlbyname("hw.machine", nil, &size, nil, 0) == 0 && size > 1, "sysctlbyname without Darwin")
     let plain = Data(String(repeating: "compress me ", count: 5000).utf8) as NSData
     check((try plain.compressed(using: .zlib)).length < 1000, "compressed"); check(try plain.compressed(using: .zlib).decompressed(using: .zlib) == plain, "decompressed"); check((try? plain.decompressed(using: .zlib)) == nil, "not compressed data")
@@ -417,6 +433,7 @@ final class Slow: @unchecked Sendable {
   }
 }
 
+private final class AnswersItself: _SubBundle, @unchecked Sendable { override func localizedString(forKey key: String, value: String?, table tableName: String?) -> String { "own " + super.localizedString(forKey: key, value: value, table: tableName) } }
 private final class Changes: @unchecked Sendable { var count = 0 }
 private final class ServiceWatcher: NSObject, NetServiceDelegate, NetServiceBrowserDelegate, @unchecked Sendable {
   var log: [String] = []
