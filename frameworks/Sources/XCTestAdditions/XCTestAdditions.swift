@@ -67,6 +67,15 @@ public struct XCTIssue {
   }
   public mutating func add(_ attachment: XCTAttachment) { attachments.append(attachment) }
 }
+nonisolated(unsafe) private var allowances: [ObjectIdentifier: TimeInterval] = [:]
+private let allowancesLock = NSLock()
+extension XCTestCase {
+  /// How long a test may take. Xcode only minds it if a test plan asks for that, and nothing stops a test here.
+  public var executionTimeAllowance: TimeInterval {
+    get { allowancesLock.withLock { allowances[ObjectIdentifier(self)] ?? 600 } }
+    set { allowancesLock.withLock { allowances[ObjectIdentifier(self)] = max(60, (newValue / 60).rounded(.up) * 60) } }
+  }
+}
 extension XCTestCase {
   public func record(_ issue: XCTIssue) {
     for one in issue.attachments { one.keep() }

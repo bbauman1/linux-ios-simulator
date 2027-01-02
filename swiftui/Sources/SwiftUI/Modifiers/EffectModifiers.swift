@@ -389,11 +389,12 @@ private struct GeometryChange<T: Equatable>: View {
     }
 }
 extension View {
+    // What measures the view takes no touches, so a large overlay that watches its frame leaves the page below usable.
     nonisolated public func onGeometryChange<T: Equatable>(for type: T.Type, of transform: @escaping (GeometryProxy) -> T, action: @escaping (T) -> Void) -> some View {
         onGeometryChange(for: type, of: transform) { _, new in action(new) }
     }
     /// The first call has the same value twice.
     nonisolated public func onGeometryChange<T: Equatable>(for type: T.Type, of transform: @escaping (GeometryProxy) -> T, action: @escaping (_ oldValue: T, _ newValue: T) -> Void) -> some View {
-        background(alignment: .center) { GeometryChange(transform: transform, action: action) }
+        background(alignment: .center) { GeometryChange(transform: transform, action: action).allowsHitTesting(false) }
     }
 }
