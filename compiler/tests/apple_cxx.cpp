@@ -1,8 +1,9 @@
-// Plain C++ written for Apple's systems, as the database Realm is: compiled with `-include SIMAppleCxx.h -include SIMFoundation.h` and linked with Core Foundation.
+// Plain C++ written for Apple's systems, as the database Realm is: compiled with `-include SIMAppleCxx.h` and the clangFlags of scripts/get-objc-compiler.sh and linked with Core Foundation.
 #include <sys/event.h>
 #include <cstdio>
 #include <string>
 #include <thread>
+#include <fcntl.h>
 #include <unistd.h>
 
 static int failed;

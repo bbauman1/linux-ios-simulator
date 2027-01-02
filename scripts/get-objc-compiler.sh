@@ -171,7 +171,7 @@ out = {k: stock[k] for k in ('hostSwift', 'hostSwiftc', 'metalCompiler', 'compil
     'swiftFlags': ['-D', 'TAPSIM', '-D', 'SIM_OBJC_RUNTIME', '-Xfrontend', '-enable-objc-interop', '-Xfrontend', '-disable-ast-verifier', '-Xfrontend', '-sil-verify-none', '-Xfrontend', '-disable-round-trip-debug-types', '-Xfrontend', '-simulate-ios',
                    '-Xfrontend', '-enable-cross-import-overlays', '-plugin-path', sim + '/modules/uikit/plugins',  # macros that are newer than the compiler's package
                    *(w for d in [*defines, '-Wno-nullability-completeness', '-Wno-ambiguous-macro', *platform, '-D__nonnull(x)='] for w in ('-Xcc', d))],
-    'clangFlags': ['-DF_FULLFSYNC=51', '-fblocks'],  # For plain C and C++. fcntl refuses it, and callers fall back to fsync.
+    'clangFlags': ['-DF_FULLFSYNC=F_GETOWN', '-DF_BARRIERFSYNC=F_GETOWN', '-fblocks'],  # For plain C and C++: no command of Linux, so the one that changes nothing and answers 0. See SIMFoundation.h.
     # What an Objective-C exception's type starts with, by its name on Apple's systems. Crash reporters compare with it.
     'objcFlags': [*defines, '-Dobjc_ehtype_vtable=_ZTVN7gnustep7libobjc22__objc_class_type_infoE', '-fexceptions', '-fobjc-exceptions', '-fconstant-string-class=NSConstantString',
                   *(['-include', headers + '/SIMFoundation.h'] if extra else [])],
