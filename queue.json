@@ -152,6 +152,14 @@
    "title": "SwiftUI: places inside moved views, text sizes, scroll transitions and taps on list rows as on iOS",
    "body": "SwiftUI does more as on iOS, after comparing with Apple's simulator (test-apps/30-core-swiftui and 08-motion-swiftui, iOS 18.0 and 27.2).\n\n- `frame(in:)`, `bounds(of:)` and anchors know about scaled, turned and projected views around them\n- `ScaledMetric` follows the line heights of its text style\n- A flexible frame doesn't pass on the layout priority of its content\n- Preferences of a background come before those of the content\n- A tap on a list row runs all its buttons without a style of their own, also a button inside a link's label\n- Scroll transitions with an uneven curve run it while a view comes in, on both sides\n- The keyboard keeps its suggestions with `autocorrectionDisabled()`, as in Apple's pictures of 12-text-swiftui. UIKit's own fields are unchanged.\n\nAll tests pass with and without the frameworks, and the pictures of the test apps match as before.",
    "since": 1798875598.2402906
+  },
+  {
+   "pr": 1000353,
+   "branch": "rendering/engine",
+   "sha": "08c6617a19b693d9fd52a0075d91988189861406",
+   "title": "Update only what changed on a SwiftUI page, and start large apps sooner",
+   "body": "Work that large apps repeated for every type, every node and every picture.\n\n**Starting, and showing views for the first time**\n\n- Swift looks through every conformance of every library the first time it is asked whether a type conforms to a protocol. Apps have thousands of view types, and most answers are no. A table made once from the same records now answers those, for SwiftUI and for UIKit's Swift classes. The cast still decides wherever the table can't be certain: classes, types from C, generic conditions.\n- Optionals and conditional views, of which every page has new kinds, are compared without asking Swift again for each kind.\n- Images in an asset catalog are unpacked on other cores while the app goes on (`sr_image_create_encoded_soon`). Whoever needs the pixels first waits for them, or unpacks them if nobody has begun.\n\n**Updating a page**\n\n- SwiftUI compares closures by their code and by what they hold, as Apple's does (`Runtime/Closures.swift`). The compiler describes the contents of each closure, and the runtime reads those types. Before, a view with a button, a modifier, `AnyView` or more than one view in it always counted as changed, so everything inside was worked out again. A list that gets a row now leaves the others alone: 1,663 updated nodes became 325 in one app.\n  - In a closure, objects have to be the same ones, and an app's own `==` doesn't count, since it may leave something out that the closure uses. Variables that the closure changes are never equal, unless one is all that it holds. Then its value is compared.\n- Nodes look at their view where it is (`look(_:as:)`). `view as! Stack<Content>` copied everything inside, two or three times for each level of a page.\n\n**Each picture**\n\n- A full-screen group of layers with materials or glass in it is drawn in strips on all cores. It was drawn beside the page, on one.\n- The animator's records are objects, so looking at a node that didn't change copies nothing.\n- Bounds of paths are worked out only where they are needed, and without following curves whose control points lie inside already.\n\nOn four cores, a large app with 152 libraries, debug build: main thread's work at the start 1,016 to about 700 ms, a full page with a moving background 26 to 18 ms of drawing while the machine was busy, scrolling a grid of cards 9.5 to 8.2 ms of layout.\n\n**Also**\n\n- An app's bitmap contexts draw on pixels that the renderer owns until somebody asks for them, so an image of a view needs one copy less: 6.2 to 4.5 ms for 1080 x 1920 pixels.\n- Fonts can show their OpenType features, such as small capitals and fractions (`sr_font_copy_with_features`), for UIKit's font descriptors. In fonts with digits of equal width, a lone 0 is no longer too wide.\n\nTests: closures of generic functions, closures in closures, weak references and views with modifiers are compared with the same and with different contents. The table is compared with Swift's own casts, kinds of generic types that are seen for the first time compare like those before them, and images for later have the same pixels whoever asks first.",
+   "since": 1798875673.7183256
   }
  ],
  "refused": {
@@ -178,8 +186,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798875675.8011122,
-  "beat": 1798875675.8011122
+  "since": 1798875679.6189804,
+  "beat": 1798875679.6189804
  },
  "limit": 8,
  "runs": [
@@ -547,7 +555,7 @@
   1000335,
   1000336
  ],
- "last": 1000352,
+ "last": 1000353,
  "pulls": {
   "1000011": 523,
   "1000012": 524,
