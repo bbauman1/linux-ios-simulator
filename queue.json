@@ -110,7 +110,9 @@
    "sha": "594d19ca630aadb2456231a1a797b8d267353790",
    "title": "Share pixel buffers, Core Image, SpriteKit and SceneKit between Objective-C and Swift",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\nObjective-C libraries can now share pixel buffers, Core Image, SpriteKit and SceneKit with Swift, as they share Metal since #701. MetalPetal, an open source video effects library in both languages, builds unmodified with this, and all twelve pages of its example open. Two things in the published compiler still get in its way: vectors in Objective-C objects are 8 bytes off, and a weak pointer to an object with associated objects can outlive it. Both fixes come with compiler-4; the pages were looked at with a runtime that has them.\n\n**Shared with Swift**\n- IOSurface, Core Video, Core Image, SpriteKit and SceneKit for Objective-C come from the Swift modules. The names are from Apple's public documentation. C functions such as `CVPixelBufferCreate` keep their rules about who releases what.\n- Objects that Objective-C makes with a method of the class, such as `[SCNBox boxWithWidth:height:length:chamferRadius:]`, are class methods for all of these frameworks. They were instance methods before, which nobody could call.\n- Headers of an app that mention AVFoundation or Core Media no longer make `AVAsset` or `CMTime` ambiguous in Swift. These two are still separate for the two languages.\n\n**New**\n- `SKRenderer` draws a SpriteKit scene into an app's own Metal pass. That the scene's background color isn't drawn is a guess.\n- 35 vDSP functions, more of `simd` and `CGColorSpaceCopyPropertyList` for Objective-C.\n\n**Fixed**\n- In Objective-C `uint64_t` is `unsigned long long`, as on iOS. Some libraries have one function for it and another for `unsigned long`. Objective-C++ has this only in apps without plain C++.\n- Shaders can take a structure from a namespace in a header.\n- Function constants of a shader can have any index. Those of 64 and more read random memory.\n- A Metal heap gives out the memory of aliasable textures and buffers again. Textures that can't be made say why in the log.\n- `.scn` files whose data is in an `NSMutableData`, such as the ship of Xcode's game template, showed nothing.\n- `NSBundle` finds resources whose name has a folder in it, such as `art.scnassets/ship.scn`.\n- `NSPointerArray`'s `compact` lost the entries in front of the first nil.\n- `COREVIDEO_SUPPORTS_METAL` and the macros like it are there for Objective-C.\n- A pixel buffer that an Objective-C method returned to Swift was never freed.\n\n**Not yet**: classes of SpriteKit and SceneKit can't be subclassed in Objective-C. MetalPetal's video page was only opened: the photo library here has no video to choose.\n\n**Tested**: `compiler/tests/metal` has an Objective-C library that hands pixel buffers, filters and a SceneKit scene to Swift and back. SKRenderer and the shader fix have tests of their own, and so do function constants, heaps, folders in names and the `.scn` data.\n\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
-   "since": 1798863545.5577464
+   "since": 1798863545.5577464,
+   "ok": "594d19ca630aadb2456231a1a797b8d267353790",
+   "on": "24bf48b33bcaaac6f4ce01fd2768a6594b548e65"
   },
   {
    "pr": 1000302,
@@ -169,8 +171,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798864609.9170601,
-  "beat": 1798864609.9170601
+  "since": 1798864615.7647486,
+  "beat": 1798864615.7647486
  },
  "limit": 8,
  "runs": [
@@ -185,18 +187,6 @@
    ],
    "since": 1798863285.456632,
    "beat": 1798864586.0892305
-  },
-  {
-   "by": "165119f4",
-   "kind": "check",
-   "prs": [
-    1000299
-   ],
-   "shas": [
-    "594d19ca630aadb2456231a1a797b8d267353790"
-   ],
-   "since": 1798863549.9012449,
-   "beat": 1798864519.8020074
   },
   {
    "by": "7876eb5e",
