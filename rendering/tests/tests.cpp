@@ -979,6 +979,46 @@ static void glass_over_small_changes() {
         sr_release(kept);
     }
 }
+// A material in a group that fades has nothing behind it there, so it is one color, also under a mask and in a moved group.
+static void plain_material_in_group() {
+    for (const bool masked : {false, true}) {
+        std::vector<uint8_t> page(720 * 300 * 4), pixels(720 * 300 * 4);
+        SrMaterial thin = sr_material_system(SR_MATERIAL_ULTRA_THIN, true);
+        for (auto *to : {&page, &pixels}) {
+            SrContext *c = sr_context_create_bitmap_on(to->data(), 720, 300, 720 * 4, SR_PIXELS_RGBA, 3);
+            for (int i = 0; i < 12; i++) sr_context_set_fill_color(c, sr_rgba(i % 2, i % 3 / 2.0, i % 5 / 4.0, 1)), sr_context_fill_rect(c, sr_rect(i * 20, 0, 20, 100));
+            if (to == &pixels) {
+                sr_context_translate(c, 10, 10);
+                sr_context_set_alpha(c, 0.5);
+                sr_context_begin_layer(c);
+                sr_context_set_alpha(c, 1);
+                if (masked) sr_context_begin_layer(c);
+                SrPath *path = sr_path_create();
+                sr_path_add_rect(path, sr_rect(10, 10, 200, 60));
+                sr_context_fill_material(c, path, false, &thin, 1);
+                sr_release(path);
+                if (masked) {
+                    sr_context_set_blend_mode(c, SR_BLEND_DESTINATION_IN);
+                    sr_context_begin_layer(c);
+                    sr_context_set_blend_mode(c, SR_BLEND_NORMAL);
+                    sr_context_set_fill_color(c, sr_rgba(0, 0, 0, 1)), sr_context_fill_rect(c, sr_rect(-10, -10, 100, 100));
+                    sr_context_end_layer(c);
+                    sr_context_end_layer(c);
+                }
+                sr_context_end_layer(c);
+            }
+            sr_release(c);
+        }
+        int off = 0;
+        for (int y = 0; y < 300; y++) for (int x = 0; x < 720; x++) for (int k = 0; k < 3; k++) {
+            const size_t i = (size_t)(y * 720 + x) * 4 + k;
+            const bool in = x >= 60 && x < (masked ? 300 : 660) && y >= 60 && y < 240;
+            off += std::abs(pixels[i] - (in ? (255 * thin.curve[0] + page[i]) / 2 : page[i])) > 2;
+        }
+        if (off) printf("plain material%s: %d values differ\n", masked ? ", masked" : "", off);
+        CHECK(off == 0);
+    }
+}
 // An app can make a picture of a view while a frame with the same view is drawn. Both come out right.
 static void glass_drawn_twice_at_once() {
     SrGlassCache *kept = sr_glass_cache_create();
@@ -5904,6 +5944,7 @@ int main() {
     glass_layers();
     glass_over_small_changes();
     glass_drawn_twice_at_once();
+    plain_material_in_group();
     glass_text();
     glass_shade();
     glass_rim();
