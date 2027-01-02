@@ -130,11 +130,11 @@ public struct VSUserAccount: @unchecked Sendable {
   public init(accountType: VSUserAccount.AccountType, updateURL: URL? = nil) { self.accountType = accountType; self.updateURL = updateURL }
   init() {}
 }
-extension VSUserAccount { public enum AccountType: Sendable {
+extension VSUserAccount { public enum AccountType: Int, Sendable {
   case free
   case paid
 } }
-extension VSUserAccount { public enum OriginatingDeviceCategory: Sendable {
+extension VSUserAccount { public enum OriginatingDeviceCategory: Int, Sendable {
   case mobile
   case other
 } }

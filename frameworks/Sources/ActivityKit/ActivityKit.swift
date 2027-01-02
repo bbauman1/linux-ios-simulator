@@ -44,7 +44,7 @@ public struct ActivityUIDismissalPolicy: Hashable, Sendable {
   public static let `default` = Self(date: Date(timeIntervalSinceNow: 4 * 3600)), immediate = Self(date: nil)
   public static func after(_ date: Date) -> Self { Self(date: date) }
 }
-public enum ActivityAuthorizationError: Error, Sendable {
+public enum ActivityAuthorizationError: Error, Sendable, LocalizedError {
   case attributesTooLarge, denied, globalMaximumExceeded, malformedActivityIdentifier, missingProcessIdentifier, persistenceFailure, reconnectNotPermitted, targetMaximumExceeded, unentitled, unsupported, unsupportedTarget, visibility
 }
 public final class ActivityAuthorizationInfo: @unchecked Sendable {

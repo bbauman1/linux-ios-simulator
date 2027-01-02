@@ -228,7 +228,7 @@ extension UInt32: BNNSScalar { public static var bnnsDataType: BNNSDataType { .u
 
 public enum BNNS {
   public enum Error: Swift.Error, Hashable { case arrayDescriptorInvalidData, layerApplyFail, optimizerStepFail, unableToCreateLayer }
-  public enum DataLayout: Hashable, Sendable { case vector, matrixColumnMajor, matrixRowMajor, matrixFirstMajor, matrixLastMajor, imageCHW, tensor3DFirstMajor, tensor3DLastMajor, tensor3DNSE, tensor3DSNE, convolutionWeightsOIHW, tensor4DFirstMajor, tensor4DLastMajor, tensor5DFirstMajor, tensor5DLastMajor, tensor6DFirstMajor, tensor6DLastMajor, tensor7DFirstMajor, tensor7DLastMajor, tensor8DFirstMajor, tensor8DLastMajor
+  public enum DataLayout: Hashable, Sendable, CaseIterable { case vector, matrixColumnMajor, matrixRowMajor, matrixFirstMajor, matrixLastMajor, imageCHW, tensor3DFirstMajor, tensor3DLastMajor, tensor3DNSE, tensor3DSNE, convolutionWeightsOIHW, tensor4DFirstMajor, tensor4DLastMajor, tensor5DFirstMajor, tensor5DLastMajor, tensor6DFirstMajor, tensor6DLastMajor, tensor7DFirstMajor, tensor7DLastMajor, tensor8DFirstMajor, tensor8DLastMajor
     public var rank: Int { Int(_layout.rawValue >> 16) }
     var _layout: BNNSDataLayout { switch self {
       case .vector: BNNSDataLayoutVector

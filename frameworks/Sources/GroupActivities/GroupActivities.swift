@@ -73,7 +73,7 @@ extension GroupActivityMetadata { public struct LifetimePolicy: @unchecked Senda
   public static var endsWhenInitiatorLeaves: GroupActivityMetadata.LifetimePolicy { var it = LifetimePolicy(); it._which = "endsWhenInitiatorLeaves"; return it }
   init() {}
 } }
-extension GroupActivityMetadata { public enum Experience: Sendable {
+extension GroupActivityMetadata { public enum Experience: String, Sendable, Codable {
   case listenTogether
   case watchTogether
 } }
@@ -165,7 +165,7 @@ public protocol CustomMessageIdentifiable {
 extension CustomMessageIdentifiable {
   public static var messageIdentifier: String { "" }
 }
-public struct Participant: Hashable, @unchecked Sendable {
+public struct Participant: Hashable, @unchecked Sendable, Identifiable {
   public var id: UUID = UUID()
   public var isNearbyWithLocalParticipant: Bool = false
   init() {}

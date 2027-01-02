@@ -13,7 +13,7 @@ func _idle(_ what: String = #function) {
 }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-extension Curator { public enum Kind: Sendable {
+extension Curator { public enum Kind: Sendable, Codable {
   case editorial
   case external
 } }
@@ -385,7 +385,7 @@ extension MusicLibraryRequest {
 }
 extension MusicLibrarySearchRequest {
 }
-extension MusicLibrarySearchResponse { public enum TopResult: Sendable {
+extension MusicLibrarySearchResponse { public enum TopResult: Sendable, Codable, Identifiable {
   case album(Album)
   case artist(Artist)
   case musicVideo(MusicVideo)
@@ -403,7 +403,7 @@ extension MusicPersonalRecommendationsRequest {
 }
 extension MusicRecentlyPlayedRequest {
 }
-public struct TitledSection: @unchecked Sendable {
+public struct TitledSection: @unchecked Sendable, Identifiable {
   private var _id: MusicItemID?; public var id: MusicItemID { get { _id ?? MusicItemID("") } set { _id = newValue } }
   public var title: String = ""
   init() {}

@@ -48,7 +48,7 @@ extension AgeRangeService { public enum RegulatoryFeature: Sendable {
   case significantAppChangeRequiresAdultNotification
   case significantAppChangeRequiresParentalConsent
 } }
-extension AgeRangeService { public enum Error: Swift.Error, Sendable {
+extension AgeRangeService { public enum Error: Swift.Error, Sendable, LocalizedError {
   case notAvailable
   case invalidRequest
   case declinedOnboarding

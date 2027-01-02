@@ -16,12 +16,12 @@ extension AudioSearch { public enum Criteria: Sendable {
   case unspecified
   case url([URL])
 } }
-public struct VideoSearch: @unchecked Sendable {
+public struct VideoSearch: @unchecked Sendable, Codable {
   public var criteria: VideoSearch.Criteria = .unspecified
   public init(criteria: VideoSearch.Criteria) { self.criteria = criteria }
   init() {}
 }
-extension VideoSearch { public enum Criteria: Sendable {
+extension VideoSearch { public enum Criteria: Sendable, Codable {
   case searchQuery(String)
   case unspecified
   case urls([URL])

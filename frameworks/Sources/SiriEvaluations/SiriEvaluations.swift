@@ -24,7 +24,7 @@ public enum SiriScenarioLoaderBuilder: Sendable {
   public static func buildEither(second: SiriScenarioLoader) -> SiriScenarioLoader { SiriScenarioLoader() }
   public static func buildOptional(_ a: SiriScenarioLoader?) -> SiriScenarioLoader { SiriScenarioLoader() }
 }
-public struct SiriScenario: @unchecked Sendable {
+public struct SiriScenario: @unchecked Sendable, Codable {
   public var turns: [UserTurn] = []
   public var input: String = ""
   public var expected: SiriScenarioSubject.ScenarioReport? = nil
@@ -50,7 +50,7 @@ public enum SiriScenarioExpectationBuilder: Sendable {
 extension SiriScenarioExpectationBuilder { public struct Component: @unchecked Sendable {
   init() {}
 } }
-public struct UserTurn: @unchecked Sendable {
+public struct UserTurn: @unchecked Sendable, Codable, Identifiable {
   public var id: UUID = UUID()
   public var utterance: String = ""
   public init(_ a: String) {  }
@@ -67,38 +67,38 @@ public enum SiriTurnExpectationBuilder: Sendable {
 extension SiriTurnExpectationBuilder { public struct Component: @unchecked Sendable {
   init() {}
 } }
-public struct Calls: @unchecked Sendable {
+public struct Calls: @unchecked Sendable, Codable {
   public var ordering: Calls.Ordering = .ordered
   init() {}
 }
 public enum IntentExpectationBuilder: Sendable {
 }
-extension Calls { public enum Ordering: Sendable {
+extension Calls { public enum Ordering: String, Sendable, Codable {
   case ordered
   case unordered
   case disallowed
 } }
-public struct Finds: @unchecked Sendable {
+public struct Finds: @unchecked Sendable, Codable {
   init() {}
 }
 public enum EntityFindExpectationBuilder: Sendable {
 }
-public struct Loads: @unchecked Sendable {
+public struct Loads: @unchecked Sendable, Codable {
   public var enforcement: Loads.Enforcement = .required
   init() {}
 }
 public enum SkillExpectationBuilder: Sendable {
 }
-extension Loads { public enum Enforcement: Sendable {
+extension Loads { public enum Enforcement: String, Sendable, Codable {
   case required
   case preferred
 } }
-public struct OnScreen: @unchecked Sendable {
+public struct OnScreen: @unchecked Sendable, Codable {
   init() {}
 }
 public enum OnScreenEntityExpectationBuilder: Sendable {
 }
-public struct SiriResponse: @unchecked Sendable {
+public struct SiriResponse: @unchecked Sendable, Codable {
   public init(_ a: SiriResponse.Text...) {  }
   init() {}
 }
@@ -111,7 +111,7 @@ public struct SiriScenarioSubject: @unchecked Sendable {
   private var _siriTranscript: SiriTranscript?; public var siriTranscript: SiriTranscript { get { _siriTranscript ?? SiriTranscript() } set { _siriTranscript = newValue } }
   init() {}
 }
-extension SiriScenarioSubject { public struct ScenarioReport: @unchecked Sendable {
+extension SiriScenarioSubject { public struct ScenarioReport: @unchecked Sendable, Codable {
   init() {}
 } }
 public struct SiriTranscript: @unchecked Sendable {

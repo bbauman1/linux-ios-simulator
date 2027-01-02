@@ -18,7 +18,7 @@ extension IdentityDocumentProviderRegistrationStore { public enum Status: Sendab
   case notDetermined
   case notSupported
 } }
-extension IdentityDocumentProviderRegistrationStore { public enum RegistrationError: Swift.Error, Sendable {
+extension IdentityDocumentProviderRegistrationStore { public enum RegistrationError: Swift.Error, Sendable, LocalizedError {
   case invalidRequest
   case notAuthorized
   case notSupported
@@ -137,7 +137,7 @@ public struct OpenID4VPResponse: @unchecked Sendable {
   public init(exchangeProtocol: OpenID4VPExchangeProtocolIdentifier, responseData: Data) { self.exchangeProtocol = exchangeProtocol; self.responseData = responseData }
   init() {}
 }
-public enum OpenID4VPExchangeProtocolIdentifier: Sendable {
+public enum OpenID4VPExchangeProtocolIdentifier: String, Sendable {
   case multisignedV1
   case signedV1
   case unsignedV1
@@ -207,12 +207,12 @@ extension DigitalCredentialsQuery { public struct TrustedAuthoritiesQuery: @unch
   public init(type: DigitalCredentialsQuery.TrustedAuthoritiesQuery.AuthorityType, values: [String]) { self.type = type; self.values = values }
   init() {}
 } }
-extension DigitalCredentialsQuery.TrustedAuthoritiesQuery { public enum AuthorityType: Sendable {
+extension DigitalCredentialsQuery.TrustedAuthoritiesQuery { public enum AuthorityType: String, Sendable {
   case authorityKeyIdentifier
   case etsiTrustedList
   case openIDFederation
 } }
-public struct IdentityDocumentPresentmentError: CustomNSError, Hashable, Sendable {
+public struct IdentityDocumentPresentmentError: CustomNSError, Hashable, Sendable, LocalizedError {
   public let code: Code; public var userInfo: [String: String] = [:]
   public init(_ code: Code, userInfo: [String: String] = [:]) { self.code = code; self.userInfo = userInfo }
   public static var errorDomain: String { "IdentityDocumentPresentmentErrorDomain" }
@@ -223,7 +223,7 @@ public struct IdentityDocumentPresentmentError: CustomNSError, Hashable, Sendabl
   public static var requestInProgress: IdentityDocumentPresentmentError.Code { .requestInProgress }
   public static var unknown: IdentityDocumentPresentmentError.Code { .unknown }
 }
-extension IdentityDocumentPresentmentError { public enum Code: Sendable {
+extension IdentityDocumentPresentmentError { public enum Code: String, Sendable {
   case cancelled
   case invalidRequest
   case notEntitled

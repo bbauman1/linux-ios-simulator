@@ -210,7 +210,9 @@ public struct FileSource: @unchecked Sendable {
   public init(fetchAttributes: [SearchableItemAttribute]) { self.fetchAttributes = fetchAttributes }
   init() {}
 }
-public struct SearchableItemAttribute: Hashable, @unchecked Sendable {
+public struct SearchableItemAttribute: RawRepresentable, Hashable, @unchecked Sendable {
+  public var rawValue: String { _which }
+  public init(rawValue: String) { _which = rawValue }
   private var _which = ""
   public static var alternateNames: SearchableItemAttribute { var it = SearchableItemAttribute(); it._which = "alternateNames"; return it }
   public static var contentType: SearchableItemAttribute { var it = SearchableItemAttribute(); it._which = "contentType"; return it }
@@ -436,7 +438,7 @@ extension SearchPipelineData { public enum Payload: Sendable {
   case statistic(name: String, value: Double)
   case table(SearchResultsTable)
 } }
-public enum SearchPipelineDataType: Sendable {
+public enum SearchPipelineDataType: String, Sendable, CaseIterable, Codable {
   case items
   case scoredItems
   case groupedItems

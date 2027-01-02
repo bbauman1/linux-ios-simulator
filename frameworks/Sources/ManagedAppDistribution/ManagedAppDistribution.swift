@@ -81,7 +81,7 @@ public struct ManagedContentStyle: @unchecked Sendable {
   public static var vertical: ManagedContentStyle { var it = ManagedContentStyle(); it._which = "vertical"; return it }
   init() {}
 }
-public enum ManagedAppDistributionError: Swift.Error, Sendable {
+public enum ManagedAppDistributionError: Swift.Error, Sendable, Codable, LocalizedError {
   case deviceNotManaged
   case networkError
   case unrecoverableError

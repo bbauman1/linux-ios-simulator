@@ -157,7 +157,7 @@ public struct CompositeSubpartTranslation: @unchecked Sendable {
   init() {}
 }
 // typealias CustomPartLoader
-public enum AxisExtremum: Sendable {
+public enum AxisExtremum: Int, Sendable {
   case maximum
   case minimum
 }
@@ -166,18 +166,18 @@ public enum PartResult: Sendable {
   case notFound
   case shape(any ShapeWriter)
 }
-public enum PointCoordinate: Sendable {
+public enum PointCoordinate: Int, Sendable {
   case xOrParallel
   case yOrZero
 }
-public enum SegmentBlendType: Sendable {
+public enum SegmentBlendType: Int, Sendable {
   case corner
   case curve
   case tangent
   case tangentTangent1
   case tangentTangent2
 }
-public enum SegmentPoint: Sendable {
+public enum SegmentPoint: Int, Sendable {
   case off
   case on
 }

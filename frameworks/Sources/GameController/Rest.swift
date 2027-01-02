@@ -350,7 +350,9 @@ public struct GCPhysicalInputSourceDirection: OptionSet, @unchecked Sendable {
   public static let down = GCPhysicalInputSourceDirection(rawValue: 1 << 2)
   public static let left = GCPhysicalInputSourceDirection(rawValue: 1 << 3)
 }
-public struct GCPhysicalInputElementName: @unchecked Sendable {
+public struct GCPhysicalInputElementName: RawRepresentable, Hashable, @unchecked Sendable {
+  public var rawValue: String { _which }
+  public init(rawValue: String) { _which = rawValue }
   private var _which = ""
   public static var shifter: GCPhysicalInputElementName { var it = GCPhysicalInputElementName(); it._which = "shifter"; return it }
   init() {}
@@ -358,7 +360,9 @@ public struct GCPhysicalInputElementName: @unchecked Sendable {
 public protocol GCPhysicalInputElementTypedName: Hashable, RawRepresentable<String>, Sendable {
   associatedtype PhysicalInputElement
 }
-public struct GCButtonElementName: @unchecked Sendable {
+public struct GCButtonElementName: RawRepresentable, Hashable, @unchecked Sendable {
+  public var rawValue: String { _which }
+  public init(rawValue: String) { _which = rawValue }
   private var _which = ""
   public static var leftShoulder: GCButtonElementName { var it = GCButtonElementName(); it._which = "leftShoulder"; return it }
   public static var rightShoulder: GCButtonElementName { var it = GCButtonElementName(); it._which = "rightShoulder"; return it }
@@ -394,7 +398,9 @@ public struct GCButtonElementName: @unchecked Sendable {
   public static func backRightButton(position: Int) -> GCButtonElementName { _idle(); return GCButtonElementName() }
   public static func arcadeButton(row: Int, column: Int) -> GCButtonElementName { _idle(); return GCButtonElementName() }
 }
-public struct GCAxisElementName: @unchecked Sendable {
+public struct GCAxisElementName: RawRepresentable, Hashable, @unchecked Sendable {
+  public var rawValue: String { _which }
+  public init(rawValue: String) { _which = rawValue }
   private var _which = ""
   public static var steeringWheel: GCAxisElementName { var it = GCAxisElementName(); it._which = "steeringWheel"; return it }
   init() {}
@@ -402,7 +408,9 @@ public struct GCAxisElementName: @unchecked Sendable {
 public struct GCSwitchElementName: @unchecked Sendable {
   init() {}
 }
-public struct GCDirectionPadElementName: @unchecked Sendable {
+public struct GCDirectionPadElementName: RawRepresentable, Hashable, @unchecked Sendable {
+  public var rawValue: String { _which }
+  public init(rawValue: String) { _which = rawValue }
   private var _which = ""
   public static var directionPad: GCDirectionPadElementName { var it = GCDirectionPadElementName(); it._which = "directionPad"; return it }
   public static var leftThumbstick: GCDirectionPadElementName { var it = GCDirectionPadElementName(); it._which = "leftThumbstick"; return it }

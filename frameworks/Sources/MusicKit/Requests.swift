@@ -23,7 +23,7 @@ final class Locked<Value>: @unchecked Sendable {
 }
 
 public struct MusicSubscription: Hashable, Sendable, CustomStringConvertible {
-  public enum Error: String, Swift.Error, Codable, Hashable, Sendable { case unknown, permissionDenied, privacyAcknowledgementRequired }
+  public enum Error: String, Swift.Error, Codable, Hashable, Sendable, LocalizedError { case unknown, permissionDenied, privacyAcknowledgementRequired }
   public let canPlayCatalogContent = SimulatorMusic.hasSubscription, canBecomeSubscriber = false, hasCloudLibraryEnabled = SimulatorMusic.hasSubscription
   public static var current: MusicSubscription { get async throws { MusicSubscription() } }
   public static var subscriptionUpdates: Updates { Updates() }
@@ -44,7 +44,7 @@ public struct MusicTokenRequestOptions: OptionSet, Sendable {
   public init(rawValue: Int) { self.rawValue = rawValue }
   public static let ignoreCache = Self(rawValue: 1)
 }
-public enum MusicTokenRequestError: String, Error, Codable, Hashable, Sendable, CustomStringConvertible {
+public enum MusicTokenRequestError: String, Error, Codable, Hashable, Sendable, CustomStringConvertible, LocalizedError {
   case unknown, permissionDenied, privacyAcknowledgementRequired, developerTokenRequestFailed, userTokenRequestFailed, userTokenRevoked, userNotSignedIn
   public var description: String { rawValue }
 }
@@ -133,7 +133,7 @@ private func query<Root>(_ properties: [PartialMusicAsyncProperty<Root>]) -> [St
   return out
 }
 
-public enum MusicPropertySource: Hashable, Sendable { case catalog, library }
+public enum MusicPropertySource: Hashable, Sendable, CaseIterable, Codable { case catalog, library }
 public protocol MusicPropertyContainer: Sendable {
   func with(_ properties: [PartialMusicAsyncProperty<Self>]) async throws -> Self
 }
@@ -220,7 +220,7 @@ public struct MusicCatalogSearchRequest: Sendable {
     return MusicCatalogSearchResponse(results: try await fetch("/v1/catalog/\(try await MusicDataRequest.currentCountryCode)/search", asked)["results"])
   }
 }
-public struct MusicCatalogSearchResponse: Hashable, Sendable {
+public struct MusicCatalogSearchResponse: Hashable, Sendable, Codable {
   let results: _MusicJSON?
   private func items<Item: _MusicResource>() -> MusicItemCollection<Item> { results?[Item._types[0]].flatMap { MusicItemCollection($0) } ?? [] }
   public var songs: MusicItemCollection<Song> { items() }
@@ -270,7 +270,7 @@ extension MusicVideo: MusicLibraryAddable {}
 extension Track: MusicLibraryAddable {}
 /// Can't be changed, because there is no account behind it.
 public final class MusicLibrary: Sendable {
-  public enum Error: String, Swift.Error, Hashable, Sendable { case unknown, permissionDenied, itemAlreadyAdded, unableToAddItem, itemNotEditable }
+  public enum Error: String, Swift.Error, Hashable, Sendable, LocalizedError { case unknown, permissionDenied, itemAlreadyAdded, unableToAddItem, itemNotEditable }
   public static let shared = MusicLibrary()
   private var refusal: Error { MusicAuthorization.currentStatus == .authorized ? .unableToAddItem : .permissionDenied }
   public func add(_ item: some MusicLibraryAddable) async throws { throw refusal }

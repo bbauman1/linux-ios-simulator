@@ -72,7 +72,7 @@ extension AssignableDocument { public enum Error: Swift.Error, Sendable {
   case invalidURL
   case otherDocumentIsNotAVariant
 } }
-extension AssignableDocument { public enum CorrectMarkType: Sendable {
+extension AssignableDocument { public enum CorrectMarkType: Sendable, CaseIterable, Identifiable {
   case checkmark
   case numeric
   case star
@@ -130,7 +130,7 @@ extension AssignedWorkDocument { public struct ScoreAnnotation: Hashable, Identi
   public init(id: AssignedWorkDocument.ScoreAnnotation.ID, pageID: AssignedWorkDocument.Page.ID? = nil, location: CGPoint, kind: AssignedWorkDocument.ScoreAnnotation.Kind) { self.pageID = pageID; self.location = location; self.kind = kind }
   init() {}
 } }
-extension AssignedWorkDocument.ScoreAnnotation { public enum Kind: Sendable {
+extension AssignedWorkDocument.ScoreAnnotation { public enum Kind: String, Sendable, CaseIterable {
   case bonus
   case correct
   case incorrect
@@ -186,7 +186,7 @@ public struct AssignedWorkDocumentView: @unchecked Sendable {
 public protocol DocumentElement {
   associatedtype Document
 }
-public struct BasicDocumentElementID: @unchecked Sendable {
+public struct BasicDocumentElementID: @unchecked Sendable, Codable {
   init() {}
 }
 public protocol DocumentElementID {
@@ -237,7 +237,7 @@ extension UserIdentity {
   public var typeID: String { "" }
   public func eraseToAnyUserIdentity() -> AnyUserIdentity { AnyUserIdentity() }
 }
-public struct AnonymousUserIdentity: @unchecked Sendable {
+public struct AnonymousUserIdentity: @unchecked Sendable, Codable {
   public var stringRepresentation: String = ""
   public var typeID: String = ""
   public static var typeID: String { "" }
@@ -254,7 +254,7 @@ public struct AnyUserIdentity: Hashable, Codable, @unchecked Sendable {
 extension AnyUserIdentity { public enum Error: Swift.Error, Sendable {
   case cannotDecode
 } }
-public struct StringUserIdentity: @unchecked Sendable {
+public struct StringUserIdentity: @unchecked Sendable, Codable {
   public var stringRepresentation: String = ""
   public var typeID: String = ""
   public static var typeID: String { "" }

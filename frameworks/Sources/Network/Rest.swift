@@ -12,7 +12,7 @@ func _idle(_ what: String = #function) {
 }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-extension IPv6Address { public enum Scope: Sendable {
+extension IPv6Address { public enum Scope: String, Sendable {
   case nodeLocal
   case linkLocal
   case siteLocal

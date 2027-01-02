@@ -22,7 +22,7 @@ extension CKRecord {
 public struct CKRecordKeyValueIterator: @unchecked Sendable {
   init() {}
 }
-extension CKAsset { public struct ExportedAssetID: @unchecked Sendable {
+extension CKAsset { public struct ExportedAssetID: @unchecked Sendable, Codable {
   init() {}
 } }
 /// The nearest first.

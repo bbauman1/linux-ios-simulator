@@ -96,7 +96,7 @@ public struct AlarmAttributes<Metadata: AlarmMetadata>: Codable, Sendable, Activ
 /// and nothing on the lock screen.
 public final class AlarmManager: @unchecked Sendable {
   public static let shared = AlarmManager()
-  public enum AuthorizationState: Hashable, Sendable { case notDetermined, denied, authorized }
+  public enum AuthorizationState: Hashable, Sendable, Codable { case notDetermined, denied, authorized }
   public enum AlarmError: Error, Sendable { case maximumLimitReached }
   public struct AlarmConfiguration<Metadata: AlarmMetadata>: Sendable {
     let countdown: Alarm.CountdownDuration?, schedule: Alarm.Schedule?, attributes: AlarmAttributes<Metadata>, stop: (any LiveActivityIntent)?, secondary: (any LiveActivityIntent)?

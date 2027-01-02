@@ -128,7 +128,7 @@ public struct SecurityMessage: @unchecked Sendable {
   public init(keyType: SecurityMessage.KeyType, cipherSuite: SecurityMessage.CipherSuite, version: SecurityMessage.CipherSuite.Version, key: Data, supportedTransports: [AccessoryTransport], identifier: String? = nil) { self.keyType = keyType; self.cipherSuite = cipherSuite; self.version = version; self.key = key; self.supportedTransports = supportedTransports; self.identifier = identifier }
   init() {}
 }
-extension SecurityMessage { public enum KeyType: Sendable {
+extension SecurityMessage { public enum KeyType: String, Sendable {
   case encapsulatedKey
   case publicKey
 } }

@@ -1119,7 +1119,7 @@ extension USDValue { public struct Vec4i: @unchecked Sendable {
 } }
 public protocol USDValueProtocol {
 }
-public struct USDToken: Hashable, @unchecked Sendable {
+public struct USDToken: Hashable, @unchecked Sendable, Codable {
   public var string: String = ""
   public var isEmpty: Bool = false
   public var namespaceComponents: [USDToken] = []
@@ -1329,7 +1329,7 @@ extension USDPlayer { public struct TextureLevelInfo: @unchecked Sendable {
   public var dataOffset: Int = 0
   init() {}
 } }
-public struct USDRenderError: Swift.Error, @unchecked Sendable {
+public struct USDRenderError: Swift.Error, @unchecked Sendable, LocalizedError {
   public var errorDescription: String? = nil
   init() {}
 }

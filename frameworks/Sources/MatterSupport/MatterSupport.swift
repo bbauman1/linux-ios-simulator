@@ -11,14 +11,14 @@ open class MatterAddDeviceExtensionRequestHandler: NSObject, @unchecked Sendable
   open func selectThreadNetwork(from: [MatterAddDeviceExtensionRequestHandler.ThreadScanResult]) async throws -> MatterAddDeviceExtensionRequestHandler.ThreadNetworkAssociation { throw _unavailable() }
   open func selectWiFiNetwork(from: [MatterAddDeviceExtensionRequestHandler.WiFiScanResult]) async throws -> MatterAddDeviceExtensionRequestHandler.WiFiNetworkAssociation { throw _unavailable() }
 }
-extension MatterAddDeviceExtensionRequestHandler { public struct DeviceCredential: @unchecked Sendable {
+extension MatterAddDeviceExtensionRequestHandler { public struct DeviceCredential: @unchecked Sendable, Codable {
   public var certificationDeclaration: Data = Data()
   public var deviceAttestationCertificate: Data = Data()
   public var productAttestationIntermediateCertificate: Data = Data()
   public init(certificationDeclaration: Data, deviceAttestationCertificate: Data, productAttestationIntermediateCertificate: Data) { self.certificationDeclaration = certificationDeclaration; self.deviceAttestationCertificate = deviceAttestationCertificate; self.productAttestationIntermediateCertificate = productAttestationIntermediateCertificate }
   init() {}
 } }
-extension MatterAddDeviceExtensionRequestHandler { public struct ThreadScanResult: @unchecked Sendable {
+extension MatterAddDeviceExtensionRequestHandler { public struct ThreadScanResult: @unchecked Sendable, Codable {
   public var channel: UInt16 = 0
   public var extendedAddress: Data = Data()
   public var extendedPANID: UInt64 = 0
@@ -30,7 +30,7 @@ extension MatterAddDeviceExtensionRequestHandler { public struct ThreadScanResul
   public init(networkName: String, panID: UInt16, extendedPANID: UInt64, channel: UInt16, extendedAddress: Data, rssi: Int8, version: UInt8, linkQualityIndicator: UInt8) { self.networkName = networkName; self.panID = panID; self.extendedPANID = extendedPANID; self.channel = channel; self.extendedAddress = extendedAddress; self.rssi = rssi; self.version = version; self.linkQualityIndicator = linkQualityIndicator }
   init() {}
 } }
-extension MatterAddDeviceExtensionRequestHandler { public struct ThreadNetworkAssociation: @unchecked Sendable {
+extension MatterAddDeviceExtensionRequestHandler { public struct ThreadNetworkAssociation: @unchecked Sendable, Codable {
   private var _which = ""
   public static var defaultSystemNetwork: MatterAddDeviceExtensionRequestHandler.ThreadNetworkAssociation { var it = ThreadNetworkAssociation(); it._which = "defaultSystemNetwork"; return it }
   init() {}
@@ -44,7 +44,7 @@ extension MatterAddDeviceExtensionRequestHandler { public struct WiFiScanResult:
   public init(ssid: Data, rssi: Int8, security: MTRNetworkCommissioningWiFiSecurity, band: MTRNetworkCommissioningWiFiBand) { self.ssid = ssid; self.rssi = rssi; self.security = security; self.band = band }
   init() {}
 } }
-extension MatterAddDeviceExtensionRequestHandler { public struct WiFiNetworkAssociation: @unchecked Sendable {
+extension MatterAddDeviceExtensionRequestHandler { public struct WiFiNetworkAssociation: @unchecked Sendable, Codable {
   private var _which = ""
   public static var defaultSystemNetwork: MatterAddDeviceExtensionRequestHandler.WiFiNetworkAssociation { var it = WiFiNetworkAssociation(); it._which = "defaultSystemNetwork"; return it }
   init() {}

@@ -17,13 +17,13 @@ extension AppIntent {
   @discardableResult public func requestChoice<Content>(between: [IntentChoiceOption], dialog: IntentDialog?, content: @escaping () -> Content) async throws -> IntentChoiceOption { throw _unavailable() }
   public func requestChoice<Content>(between: [IntentChoiceOption], dialog: IntentDialog?, view: Content) async throws -> IntentChoiceOption { throw _unavailable() }
 }
-public struct IntentExecutionTargets: @unchecked Sendable {
-  private var _which = ""
-  public static var appIntentsExtension: IntentExecutionTargets { var it = IntentExecutionTargets(); it._which = "appIntentsExtension"; return it }
-  public static var `default`: IntentExecutionTargets { var it = IntentExecutionTargets(); it._which = "default"; return it }
-  public static var main: IntentExecutionTargets { var it = IntentExecutionTargets(); it._which = "main"; return it }
-  public static var widgetKitExtension: IntentExecutionTargets { var it = IntentExecutionTargets(); it._which = "widgetKitExtension"; return it }
-  init() {}
+public struct IntentExecutionTargets: OptionSet, Hashable, Sendable {
+  public let rawValue: Int
+  public init(rawValue: Int) { self.rawValue = rawValue }
+  public static let appIntentsExtension = Self(rawValue: 1 << 0)
+  public static let `default` = Self(rawValue: 1 << 1)
+  public static let main = Self(rawValue: 1 << 2)
+  public static let widgetKitExtension = Self(rawValue: 1 << 3)
 }
 extension IntentModes { public struct Current: Hashable, CustomDebugStringConvertible, Sendable {
   private var _which = ""
@@ -67,7 +67,7 @@ extension PlayVideoIntent {
   public var term: String { "" }
   public static var supportedCategories: [VideoCategory] { [] }
 }
-public enum VideoCategory: Sendable {
+public enum VideoCategory: String, Sendable, CaseIterable {
   case freeform
   case movies
   case tv
@@ -137,7 +137,7 @@ extension IntentParameter { public enum DoubleControlStyle: Sendable {
   case slider
   case stepper
 } }
-extension IntentPerson { public enum ParameterMode: Sendable {
+extension IntentPerson { public enum ParameterMode: String, Sendable {
   case contact
   case email
   case emailOrPhone
@@ -494,9 +494,10 @@ extension IntentChoiceOption { public struct Style: @unchecked Sendable {
   public static var destructive: IntentChoiceOption.Style { var it = Style(); it._which = "destructive"; return it }
   init() {}
 } }
-public struct ConfirmationConditions: @unchecked Sendable {
-  private var _which = ""
-  public static var lowConfidenceSource: ConfirmationConditions { var it = ConfirmationConditions(); it._which = "lowConfidenceSource"; return it }
+public struct ConfirmationConditions: OptionSet, Hashable, Sendable {
+  public let rawValue: Int
+  public init(rawValue: Int) { self.rawValue = rawValue }
+  public static let lowConfidenceSource = Self(rawValue: 1 << 0)
   public init() {}
 }
 public protocol ResultsCollection {
@@ -509,7 +510,7 @@ extension ResultsCollection {
   public var promptLabel: LocalizedStringResource? { nil }
   public var usesIndexedCollation: Bool { false }
 }
-extension AppDependencyManager { public enum Error: Swift.Error, Sendable {
+extension AppDependencyManager { public enum Error: Swift.Error, Sendable, LocalizedError {
 } }
 public enum EquatableComparisonOperator: Sendable {
   case equalTo
@@ -582,12 +583,12 @@ public struct EntityURLRepresentation: @unchecked Sendable {
   public init(_ a: String) {  }
   init() {}
 }
-public struct EntityOwnership: @unchecked Sendable {
-  private var _which = ""
-  public static var `public`: EntityOwnership { var it = EntityOwnership(); it._which = "public"; return it }
-  public static var shared: EntityOwnership { var it = EntityOwnership(); it._which = "shared"; return it }
-  public static var unknown: EntityOwnership { var it = EntityOwnership(); it._which = "unknown"; return it }
-  init() {}
+public struct EntityOwnership: OptionSet, Hashable, Sendable {
+  public let rawValue: Int
+  public init(rawValue: Int) { self.rawValue = rawValue }
+  public static let `public` = Self(rawValue: 1 << 0)
+  public static let shared = Self(rawValue: 1 << 1)
+  public static let unknown = Self(rawValue: 1 << 2)
 }
 public protocol FileEntity: AppEntity {
   static var supportedContentTypes: [UTType] { get }
@@ -610,7 +611,7 @@ public protocol AppUnionValueCasesProviding: AppEnum {
 }
 public protocol AppEntityCollectionValue {
 }
-public struct FileEntityIdentifier: @unchecked Sendable {
+public struct FileEntityIdentifier: @unchecked Sendable, Codable {
   public var draftIdentifier: String? = nil
   public var fileURL: URL? = nil
   public var isDraft: Bool = false
@@ -668,11 +669,11 @@ extension EntityProperty {
   public convenience init(identifier: String, title: LocalizedStringResource? = nil, description: LocalizedStringResource? = nil, authenticationPolicy: IntentAuthenticationPolicy? = nil, visibility: IntentVisibility? = nil) { self.init() }
   public convenience init(title: LocalizedStringResource? = nil, description: LocalizedStringResource? = nil, authenticationPolicy: IntentAuthenticationPolicy? = nil, visibility: IntentVisibility? = nil) { self.init() }
 }
-public struct EntityPropertyModifiers: @unchecked Sendable {
-  private var _which = ""
-  public static var async: EntityPropertyModifiers { var it = EntityPropertyModifiers(); it._which = "async"; return it }
-  public static var readOnly: EntityPropertyModifiers { var it = EntityPropertyModifiers(); it._which = "readOnly"; return it }
-  init() {}
+public struct EntityPropertyModifiers: OptionSet, Hashable, Sendable {
+  public let rawValue: Int
+  public init(rawValue: Int) { self.rawValue = rawValue }
+  public static let async = Self(rawValue: 1 << 0)
+  public static let readOnly = Self(rawValue: 1 << 1)
 }
 extension DisplayRepresentation {
   public init(title: LocalizedStringResource, subtitle: LocalizedStringResource? = nil, synonyms: [LocalizedStringResource], image: @escaping () async throws -> DisplayRepresentation.Image?) { self.title = title; self.subtitle = subtitle; self.synonyms = synonyms }
@@ -725,12 +726,12 @@ public struct IntentPerson: @unchecked Sendable {
   public init(handle: IntentPerson.Handle) { self.handle = handle }
   init() {}
 }
-extension IntentPerson { public enum Name: Sendable {
+extension IntentPerson { public enum Name: Sendable, Codable {
   case displayName(String)
   case components(PersonNameComponents)
   case unknown
 } }
-extension IntentPerson { public struct Handle: @unchecked Sendable {
+extension IntentPerson { public struct Handle: @unchecked Sendable, Codable {
   public var label: IntentPerson.Handle.Label = .home
   private var _value: IntentPerson.Handle.Value?; public var value: IntentPerson.Handle.Value { get { _value ?? _missing() } set { _value = newValue } }
   public init(emailAddress: String, label: IntentPerson.Handle.Label) { self.label = label }
@@ -739,7 +740,7 @@ extension IntentPerson { public struct Handle: @unchecked Sendable {
   public init(applicationDefined: String, label: String? = nil) {  }
   init() {}
 } }
-extension IntentPerson.Handle { public enum Label: Sendable {
+extension IntentPerson.Handle { public enum Label: Sendable, Codable {
   case home
   case homeFax
   case iPhone
@@ -752,12 +753,12 @@ extension IntentPerson.Handle { public enum Label: Sendable {
   case workFax
   case custom(String)
 } }
-extension IntentPerson.Handle { public enum Value: Sendable {
+extension IntentPerson.Handle { public enum Value: Sendable, Codable {
   case applicationDefined(String)
   case emailAddress(String)
   case phoneNumber(String)
 } }
-extension IntentPerson { public enum Identifier: Sendable {
+extension IntentPerson { public enum Identifier: Sendable, Codable {
   case contact(String)
   case applicationDefined(String)
   case unknown
@@ -1106,7 +1107,7 @@ public struct FocusFilterAppContext: @unchecked Sendable {
 public struct FocusFilterSuggestionContext: @unchecked Sendable {
   init() {}
 }
-public enum SetFocusFilterIntentError: Swift.Error, Sendable {
+public enum SetFocusFilterIntentError: Swift.Error, Sendable, LocalizedError {
   case missingParameterValue
   case notFound
 }

@@ -16,7 +16,7 @@ extension DataDetector { public struct Match: @unchecked Sendable {
   public var range: Range<String.Index>? = nil
   init() {}
 } }
-extension DataDetector.Match { public enum HighlightStyle: Sendable {
+extension DataDetector.Match { public enum HighlightStyle: Sendable, Codable {
   case hidden
   case regular
   case url
@@ -33,7 +33,7 @@ extension DataDetector.Match { public enum SemanticDetails: Sendable {
   case postalAddress(DataDetector.Match.SemanticDetails.PostalAddress)
   case shipmentTrackingNumber(DataDetector.Match.SemanticDetails.ShipmentTrackingNumber)
 } }
-extension DataDetector.Match.SemanticDetails { public struct CalendarEvent: @unchecked Sendable {
+extension DataDetector.Match.SemanticDetails { public struct CalendarEvent: @unchecked Sendable, Codable {
   public var allDay: Bool = false
   public var startDate: Date? = nil
   public var endDate: Date? = nil
@@ -41,17 +41,17 @@ extension DataDetector.Match.SemanticDetails { public struct CalendarEvent: @unc
   public var endTimeZone: TimeZone? = nil
   init() {}
 } }
-extension DataDetector.Match.SemanticDetails { public struct EmailAddress: @unchecked Sendable {
+extension DataDetector.Match.SemanticDetails { public struct EmailAddress: @unchecked Sendable, Codable {
   public var emailAddress: String = ""
   public var label: String? = nil
   init() {}
 } }
-extension DataDetector.Match.SemanticDetails { public struct FlightNumber: @unchecked Sendable {
+extension DataDetector.Match.SemanticDetails { public struct FlightNumber: @unchecked Sendable, Codable {
   public var airlineCode: String = ""
   public var flightNumber: Int = 0
   init() {}
 } }
-extension DataDetector.Match.SemanticDetails { public struct Link: @unchecked Sendable {
+extension DataDetector.Match.SemanticDetails { public struct Link: @unchecked Sendable, Codable {
   public var url: URL = URL(fileURLWithPath: "/")
   init() {}
 } }
@@ -60,25 +60,25 @@ extension DataDetector.Match.SemanticDetails { public struct Measurement: @unche
   public var value: Double = 0
   init() {}
 } }
-extension DataDetector.Match.SemanticDetails { public struct MoneyAmount: @unchecked Sendable {
+extension DataDetector.Match.SemanticDetails { public struct MoneyAmount: @unchecked Sendable, Codable {
   public var amount: Decimal = 0
   private var _currency: Locale.Currency?; public var currency: Locale.Currency { get { _currency ?? _missing() } set { _currency = newValue } }
   init() {}
 } }
-extension DataDetector.Match.SemanticDetails { public struct PaymentIdentifier: @unchecked Sendable {
+extension DataDetector.Match.SemanticDetails { public struct PaymentIdentifier: @unchecked Sendable, Codable {
   public var identifier: String = ""
   public var type: DataDetector.Match.SemanticDetails.PaymentIdentifier.PaymentSystem = .unifiedPaymentsInterface
   init() {}
 } }
-extension DataDetector.Match.SemanticDetails.PaymentIdentifier { public enum PaymentSystem: Sendable {
+extension DataDetector.Match.SemanticDetails.PaymentIdentifier { public enum PaymentSystem: Sendable, Codable {
   case unifiedPaymentsInterface
 } }
-extension DataDetector.Match.SemanticDetails { public struct PhoneNumber: @unchecked Sendable {
+extension DataDetector.Match.SemanticDetails { public struct PhoneNumber: @unchecked Sendable, Codable {
   public var phoneNumber: String = ""
   public var label: String? = nil
   init() {}
 } }
-extension DataDetector.Match.SemanticDetails { public struct PostalAddress: @unchecked Sendable {
+extension DataDetector.Match.SemanticDetails { public struct PostalAddress: @unchecked Sendable, Codable {
   public var fullAddress: String = ""
   public var street: String? = nil
   public var city: String? = nil
@@ -89,28 +89,28 @@ extension DataDetector.Match.SemanticDetails { public struct PostalAddress: @unc
   public var label: String? = nil
   init() {}
 } }
-extension DataDetector.Match.SemanticDetails { public struct ShipmentTrackingNumber: @unchecked Sendable {
+extension DataDetector.Match.SemanticDetails { public struct ShipmentTrackingNumber: @unchecked Sendable, Codable {
   public var carrier: String = ""
   public var trackingNumber: String = ""
   public var trackingURL: URL? = nil
   init() {}
 } }
-extension DataDetector { public struct MatchType: @unchecked Sendable {
-  private var _which = ""
-  public static var all: DataDetector.MatchType { var it = MatchType(); it._which = "all"; return it }
-  public static var calendarEvent: DataDetector.MatchType { var it = MatchType(); it._which = "calendarEvent"; return it }
-  public static var emailAddress: DataDetector.MatchType { var it = MatchType(); it._which = "emailAddress"; return it }
-  public static var flightNumber: DataDetector.MatchType { var it = MatchType(); it._which = "flightNumber"; return it }
-  public static var link: DataDetector.MatchType { var it = MatchType(); it._which = "link"; return it }
-  public static var measurement: DataDetector.MatchType { var it = MatchType(); it._which = "measurement"; return it }
-  public static var moneyAmount: DataDetector.MatchType { var it = MatchType(); it._which = "moneyAmount"; return it }
-  public static var paymentIdentifier: DataDetector.MatchType { var it = MatchType(); it._which = "paymentIdentifier"; return it }
-  public static var phoneNumber: DataDetector.MatchType { var it = MatchType(); it._which = "phoneNumber"; return it }
-  public static var postalAddress: DataDetector.MatchType { var it = MatchType(); it._which = "postalAddress"; return it }
-  public static var shipmentTrackingNumber: DataDetector.MatchType { var it = MatchType(); it._which = "shipmentTrackingNumber"; return it }
-  init() {}
+extension DataDetector { public struct MatchType: OptionSet, Hashable, Codable, Sendable {
+  public let rawValue: Int
+  public init(rawValue: Int) { self.rawValue = rawValue }
+  public static let all = Self(rawValue: 1 << 0)
+  public static let calendarEvent = Self(rawValue: 1 << 1)
+  public static let emailAddress = Self(rawValue: 1 << 2)
+  public static let flightNumber = Self(rawValue: 1 << 3)
+  public static let link = Self(rawValue: 1 << 4)
+  public static let measurement = Self(rawValue: 1 << 5)
+  public static let moneyAmount = Self(rawValue: 1 << 6)
+  public static let paymentIdentifier = Self(rawValue: 1 << 7)
+  public static let phoneNumber = Self(rawValue: 1 << 8)
+  public static let postalAddress = Self(rawValue: 1 << 9)
+  public static let shipmentTrackingNumber = Self(rawValue: 1 << 10)
 } }
-extension DataDetector { public struct Options: @unchecked Sendable {
+extension DataDetector { public struct Options: @unchecked Sendable, Codable {
   public var documentDate: Date? = nil
   public var documentLanguageCode: Locale.LanguageCode? = nil
   public var documentRegion: Locale.Region? = nil

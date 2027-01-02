@@ -7,7 +7,7 @@ import System
 func _missing<T>(_ what: String = #function) -> T { fatalError("BackgroundAssets: \(what) is not available on Linux") }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-public struct AssetPack: Hashable, @unchecked Sendable {
+public struct AssetPack: Hashable, @unchecked Sendable, Encodable, Identifiable {
   public var id: String = ""
   public var version: Int = 0
   public var userInfo: Data? = nil
@@ -16,16 +16,16 @@ public struct AssetPack: Hashable, @unchecked Sendable {
   init() {}
   public func download(for a: BAContentRequest? = nil) -> BADownload { BADownload() }
 }
-extension AssetPack { public struct Status: @unchecked Sendable {
-  private var _which = ""
-  public static var downloadAvailable: AssetPack.Status { var it = Status(); it._which = "downloadAvailable"; return it }
-  public static var downloading: AssetPack.Status { var it = Status(); it._which = "downloading"; return it }
-  public static var downloaded: AssetPack.Status { var it = Status(); it._which = "downloaded"; return it }
-  public static var upToDate: AssetPack.Status { var it = Status(); it._which = "upToDate"; return it }
-  public static var outOfDate: AssetPack.Status { var it = Status(); it._which = "outOfDate"; return it }
-  public static var obsolete: AssetPack.Status { var it = Status(); it._which = "obsolete"; return it }
-  public static var updateAvailable: AssetPack.Status { var it = Status(); it._which = "updateAvailable"; return it }
-  init() {}
+extension AssetPack { public struct Status: OptionSet, Hashable, Sendable {
+  public let rawValue: Int
+  public init(rawValue: Int) { self.rawValue = rawValue }
+  public static let downloadAvailable = Self(rawValue: 1 << 0)
+  public static let downloading = Self(rawValue: 1 << 1)
+  public static let downloaded = Self(rawValue: 1 << 2)
+  public static let upToDate = Self(rawValue: 1 << 3)
+  public static let outOfDate = Self(rawValue: 1 << 4)
+  public static let obsolete = Self(rawValue: 1 << 5)
+  public static let updateAvailable = Self(rawValue: 1 << 6)
 } }
 open class AssetPackManager: NSObject, @unchecked Sendable {
   public static let shared: AssetPackManager = AssetPackManager()
@@ -62,7 +62,7 @@ extension AssetPackManager { public enum DownloadStatusUpdate: Sendable {
   case finished(AssetPack)
   case failed(AssetPack, any Error)
 } }
-public struct AssetPackManifest: @unchecked Sendable {
+public struct AssetPackManifest: @unchecked Sendable, Encodable {
   public var assetPacks: Set<AssetPack> = []
   public var localizedAssetPacks: Set<AssetPack> = []
   public var primaryLanguage: Locale.Language? = nil
@@ -78,7 +78,7 @@ public struct AssetPackManifest: @unchecked Sendable {
 extension AssetPackManifest { public struct DecodingConfiguration: @unchecked Sendable {
   init() {}
 } }
-extension AssetPackManager { public struct LocalAvailabilityError: Swift.Error, @unchecked Sendable {
+extension AssetPackManager { public struct LocalAvailabilityError: Swift.Error, @unchecked Sendable, LocalizedError {
   public var successes: Set<AssetPack> = []
   public var failures: [AssetPack : any Error] = [:]
   init() {}
@@ -173,7 +173,7 @@ extension BADownload { public enum State: Int, Sendable {
   case finished
   case failed
 } }
-public enum ManagedBackgroundAssetsError: Swift.Error, Sendable {
+public enum ManagedBackgroundAssetsError: Swift.Error, Sendable, LocalizedError {
   case assetPackNotFound(withID: String)
   case fileNotFound(at: FilePath)
 }

@@ -49,7 +49,7 @@ extension PrivateCloudComputeLanguageModel.QuotaUsage.Status { public struct Bel
 extension PrivateCloudComputeLanguageModel.QuotaUsage.Status { public struct LimitReached: @unchecked Sendable {
   init() {}
 } }
-extension PrivateCloudComputeLanguageModel { public enum Error: Swift.Error, Sendable {
+extension PrivateCloudComputeLanguageModel { public enum Error: Swift.Error, Sendable, LocalizedError {
   case quotaLimitReached(PrivateCloudComputeLanguageModel.Error.QuotaLimitReached)
   case networkFailure(PrivateCloudComputeLanguageModel.Error.NetworkFailure)
   case serviceUnavailable(PrivateCloudComputeLanguageModel.Error.ServiceUnavailable)

@@ -330,7 +330,7 @@ public func vImageCreateMonochromeColorSpaceWithWhitePointAndTransferFunction(_ 
 
 // MARK: Swift's names
 extension vImage {
-  public enum BufferType: Hashable, Sendable {
+  public enum BufferType: Int, Hashable, Sendable {
     case alpha, indexed, YCbCr, luminance, chroma, Cb, Cr, coreGraphics, chunky, monochrome, rgbRed, rgbGreen, rgbBlue, cmykCyan, cmykMagenta, cmykYellow, cmykBlack, xyzX, xyzY, xyzZ, labL, labA, labB
     private static let plain: [Int: Self] = [17: .alpha, 18: .indexed, 19: .YCbCr, 20: .luminance, 21: .chroma, 22: .Cb, 23: .Cr, 24: .coreGraphics, 25: .chunky]
     /// The first channels depend on the kind of color space.

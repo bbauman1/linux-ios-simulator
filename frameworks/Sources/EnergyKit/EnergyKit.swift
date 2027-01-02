@@ -5,7 +5,7 @@
 func _missing<T>(_ what: String = #function) -> T { fatalError("EnergyKit: \(what) is not available on Linux") }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-public struct ElectricityGuidance: @unchecked Sendable {
+public struct ElectricityGuidance: @unchecked Sendable, Codable {
   public static var sharedService: ElectricityGuidance.Service { ElectricityGuidance.Service() }
   public var values: [ElectricityGuidance.Value] = []
   public var options: Set<ElectricityGuidance.Options> = []
@@ -18,25 +18,25 @@ public struct ElectricityGuidance: @unchecked Sendable {
 extension ElectricityGuidance { open class Service: NSObject, @unchecked Sendable {
   open func guidance(using: ElectricityGuidance.Query, at: UUID) -> some AsyncSequence<ElectricityGuidance, any Error> { AsyncThrowingStream<ElectricityGuidance, any Error> { $0.finish() } }
 } }
-extension ElectricityGuidance { public struct Value: @unchecked Sendable {
+extension ElectricityGuidance { public struct Value: @unchecked Sendable, Codable {
   private var _interval: DateInterval?; public var interval: DateInterval { get { _interval ?? DateInterval() } set { _interval = newValue } }
   public var rating: Double = 0
   public init(interval: DateInterval, rating: Double) { self.interval = interval; self.rating = rating }
   init() {}
 } }
-extension ElectricityGuidance { public enum Options: Sendable {
+extension ElectricityGuidance { public enum Options: Sendable, CaseIterable, Codable {
   case locationHasRatePlan
   case guidanceIncorporatesRatePlan
 } }
-extension ElectricityGuidance { public struct Query: @unchecked Sendable {
+extension ElectricityGuidance { public struct Query: @unchecked Sendable, Codable {
   public init(suggestedAction: ElectricityGuidance.SuggestedAction) {  }
   init() {}
 } }
-extension ElectricityGuidance { public enum SuggestedAction: Sendable {
+extension ElectricityGuidance { public enum SuggestedAction: Sendable, Codable {
   case reduce
   case shift
 } }
-public struct ElectricVehicleLoadEvent: @unchecked Sendable {
+public struct ElectricVehicleLoadEvent: @unchecked Sendable, Identifiable {
   public var id: UUID = UUID()
   public var timestamp: Date = Date(timeIntervalSince1970: 0)
   private var _session: ElectricVehicleLoadEvent.Session?; public var session: ElectricVehicleLoadEvent.Session { get { _session ?? ElectricVehicleLoadEvent.Session() } set { _session = newValue } }
@@ -65,7 +65,7 @@ extension ElectricVehicleLoadEvent.Session { public enum State: Sendable {
   case begin
   case end
 } }
-extension ElectricVehicleLoadEvent { public struct ElectricalMeasurement: @unchecked Sendable {
+extension ElectricVehicleLoadEvent { public struct ElectricalMeasurement: @unchecked Sendable, Codable {
   public var stateOfCharge: Int = 0
   public var direction: ElectricityFlowDirection = .exported
   private var _power: Measurement<UnitPower>?; public var power: Measurement<UnitPower> { get { _power ?? Measurement(value: 0, unit: .baseUnit()) } set { _power = newValue } }
@@ -75,13 +75,13 @@ extension ElectricVehicleLoadEvent { public struct ElectricalMeasurement: @unche
   public init(stateOfCharge: Int, direction: ElectricityFlowDirection, power: Measurement<UnitPower>, energy: Measurement<UnitEnergy>, performanceMetrics: ElectricVehicleLoadEvent.ElectricalMeasurement.PerformanceMetrics? = nil) { self.stateOfCharge = stateOfCharge; self.direction = direction; self.power = power; self.energy = energy; self.performanceMetrics = performanceMetrics }
   init() {}
 } }
-extension ElectricVehicleLoadEvent.ElectricalMeasurement { public struct PerformanceMetrics: @unchecked Sendable {
+extension ElectricVehicleLoadEvent.ElectricalMeasurement { public struct PerformanceMetrics: @unchecked Sendable, Codable {
   public var estimatedRange: Measurement<UnitLength>? = nil
   public var batteryTemperature: Measurement<UnitTemperature>? = nil
   public init(estimatedRange: Measurement<UnitLength>? = nil, batteryTemperature: Measurement<UnitTemperature>? = nil) { self.estimatedRange = estimatedRange; self.batteryTemperature = batteryTemperature }
   init() {}
 } }
-public struct ElectricVehicleStatusEvent: @unchecked Sendable {
+public struct ElectricVehicleStatusEvent: @unchecked Sendable, Codable, Identifiable {
   public var status: ElectricVehicleStatusEvent.Status = .chargerPluggedIn
   public var stateOfCharge: Int = 0
   private var _energy: Measurement<UnitEnergy>?; public var energy: Measurement<UnitEnergy> { get { _energy ?? Measurement(value: 0, unit: .baseUnit()) } set { _energy = newValue } }
@@ -96,13 +96,13 @@ public struct ElectricVehicleStatusEvent: @unchecked Sendable {
   public init(timestamp: Date, device: ElectricalLoadDevice, venueID: UUID, status: ElectricVehicleStatusEvent.Status, stateOfCharge: Int, energy: Measurement<UnitEnergy>, estimatedRange: Measurement<UnitLength>? = nil, chargingTarget: ElectricVehicleStatusEvent.ChargingTarget? = nil, sessionIdentifier: UUID? = nil) { self.timestamp = timestamp; self.venueID = venueID; self.status = status; self.stateOfCharge = stateOfCharge; self.energy = energy; self.estimatedRange = estimatedRange; self.chargingTarget = chargingTarget; self.sessionIdentifier = sessionIdentifier }
   init() {}
 }
-extension ElectricVehicleStatusEvent { public enum Status: Sendable {
+extension ElectricVehicleStatusEvent { public enum Status: Sendable, Codable {
   case chargerPluggedIn
   case chargerUnplugged
   case chargingActive(ElectricVehicleChargingReason.ActiveReason)
   case chargingIdle(ElectricVehicleChargingReason.IdleReason)
 } }
-extension ElectricVehicleStatusEvent { public struct ChargingTarget: @unchecked Sendable {
+extension ElectricVehicleStatusEvent { public struct ChargingTarget: @unchecked Sendable, Codable {
   public var stateOfCharge: Int = 0
   public var estimatedCompletionTime: Date = Date(timeIntervalSince1970: 0)
   public var scheduledStartTime: Date = Date(timeIntervalSince1970: 0)
@@ -112,7 +112,7 @@ extension ElectricVehicleStatusEvent { public struct ChargingTarget: @unchecked 
 } }
 public enum ElectricVehicleChargingReason: Sendable {
 }
-extension ElectricVehicleChargingReason { public enum ActiveReason: Sendable {
+extension ElectricVehicleChargingReason { public enum ActiveReason: Sendable, CaseIterable, Codable {
   case cleanerEnergyAvailable
   case lowerElectricityRatesAvailable
   case userInitiated
@@ -127,7 +127,7 @@ extension ElectricVehicleChargingReason { public enum ActiveReason: Sendable {
   case loadBalancingCompleted
   case unknown
 } }
-extension ElectricVehicleChargingReason { public enum IdleReason: Sendable {
+extension ElectricVehicleChargingReason { public enum IdleReason: Sendable, CaseIterable, Codable {
   case targetStateOfChargeReached
   case batteryFull
   case targetAlreadyReached
@@ -145,7 +145,7 @@ extension ElectricVehicleChargingReason { public enum IdleReason: Sendable {
   case loadBalancing
   case unknown
 } }
-public struct ElectricHVACLoadEvent: @unchecked Sendable {
+public struct ElectricHVACLoadEvent: @unchecked Sendable, Identifiable {
   public var id: UUID = UUID()
   public var timestamp: Date = Date(timeIntervalSince1970: 0)
   private var _session: ElectricHVACLoadEvent.Session?; public var session: ElectricHVACLoadEvent.Session { get { _session ?? ElectricHVACLoadEvent.Session() } set { _session = newValue } }
@@ -174,25 +174,25 @@ extension ElectricHVACLoadEvent.Session { public struct GuidanceState: @unchecke
   public init(wasFollowingGuidance: Bool, guidanceToken: UUID) { self.wasFollowingGuidance = wasFollowingGuidance; self.guidanceToken = guidanceToken }
   init() {}
 } }
-extension ElectricHVACLoadEvent { public struct ElectricalMeasurement: @unchecked Sendable {
+extension ElectricHVACLoadEvent { public struct ElectricalMeasurement: @unchecked Sendable, Codable {
   public var stage: Int = 0
   public init(stage: Int) { self.stage = stage }
   init() {}
 } }
-public struct ElectricalLoadDevice: @unchecked Sendable {
+public struct ElectricalLoadDevice: @unchecked Sendable, Codable {
   public var id: String = ""
   public var name: String = ""
   public var type: ElectricalLoadDevice.DeviceType = .hvac
   public init(id: String, name: String, type: ElectricalLoadDevice.DeviceType) { self.id = id; self.name = name; self.type = type }
   init() {}
 }
-extension ElectricalLoadDevice { public enum DeviceType: Sendable {
+extension ElectricalLoadDevice { public enum DeviceType: String, Sendable, Codable {
   case hvac
   case electricVehicle
 } }
 public protocol ElectricalLoadEventProtocol {
 }
-public struct EnergyVenue: @unchecked Sendable {
+public struct EnergyVenue: @unchecked Sendable, Codable, Identifiable {
   public var id: UUID = UUID()
   public var name: String = ""
   init() {}
@@ -206,7 +206,7 @@ open class ElectricityInsightService: NSObject, @unchecked Sendable {
   open func energyInsights(forDeviceID: String, using: ElectricityInsightQuery, atVenue: UUID) async throws -> AsyncStream<ElectricityInsightRecord<Measurement<UnitEnergy>>> { throw _unavailable() }
   open func runtimeInsights(forDeviceID: String, using: ElectricityInsightQuery, atVenue: UUID) async throws -> AsyncStream<ElectricityInsightRecord<Duration>> { throw _unavailable() }
 }
-public struct ElectricityInsightQuery: @unchecked Sendable {
+public struct ElectricityInsightQuery: @unchecked Sendable, Codable {
   public var options: ElectricityInsightQuery.Options = []
   public var granularity: ElectricityInsightQuery.Granularity = .daily
   public var flowDirection: ElectricityFlowDirection = .exported
@@ -214,13 +214,13 @@ public struct ElectricityInsightQuery: @unchecked Sendable {
   public init(options: ElectricityInsightQuery.Options = [], range: DateInterval, granularity: ElectricityInsightQuery.Granularity, flowDirection: ElectricityFlowDirection) { self.options = options; self.range = range; self.granularity = granularity; self.flowDirection = flowDirection }
   init() {}
 }
-extension ElectricityInsightQuery { public struct Options: OptionSet, @unchecked Sendable {
+extension ElectricityInsightQuery { public struct Options: OptionSet, @unchecked Sendable, Codable {
   public let rawValue: UInt
   public init(rawValue: UInt) { self.rawValue = rawValue }
   public static let cleanliness = Options(rawValue: 1 << 0)
   public static let tariff = Options(rawValue: 1 << 1)
 } }
-extension ElectricityInsightQuery { public enum Granularity: Sendable {
+extension ElectricityInsightQuery { public enum Granularity: Sendable, Codable {
   case daily
   case hourly
   case monthly
@@ -255,11 +255,11 @@ extension ElectricityInsightRecord { public struct TariffPeak: @unchecked Sendab
 } }
 public protocol ElectricityInsightMeasure {
 }
-public enum ElectricityFlowDirection: Sendable {
+public enum ElectricityFlowDirection: Sendable, Codable {
   case exported
   case imported
 }
-public enum EnergyKitError: Swift.Error, Sendable {
+public enum EnergyKitError: Swift.Error, Sendable, LocalizedError {
   case guidanceUnavailable
   case inProgress
   case invalidLoadEvent

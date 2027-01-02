@@ -382,7 +382,7 @@ public protocol NFCWindowSceneDelegate: NSObjectProtocol {
 extension NFCWindowSceneDelegate {
   public func windowScene(_ a: UIWindowScene, didReceiveNFCWindowSceneEvent: NFCWindowSceneEvent) {  }
 }
-public enum NFCWindowSceneEvent: Sendable {
+public enum NFCWindowSceneEvent: Sendable, Codable {
   case readerDetected
   case presentation
 }

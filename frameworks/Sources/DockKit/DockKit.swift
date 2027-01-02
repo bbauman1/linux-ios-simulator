@@ -81,7 +81,7 @@ extension DockAccessory { public enum Animation: Sendable {
   case wakeup
   case yes
 } }
-extension DockAccessory { public enum FramingMode: Sendable {
+extension DockAccessory { public enum FramingMode: Sendable, Codable {
   case automatic
   case center
   case left
@@ -120,7 +120,7 @@ extension DockAccessory { public struct Identifier: @unchecked Sendable {
   public var uuid: UUID = UUID()
   init() {}
 } }
-extension DockAccessory { public enum Category: Sendable {
+extension DockAccessory { public enum Category: Sendable, Codable {
   case trackingStand
 } }
 extension DockAccessory { public enum State: Sendable {
@@ -202,7 +202,7 @@ extension DockAccessory { public enum TrackedSubjectType: Sendable {
   case object(DockAccessory.TrackedObject)
   case person(DockAccessory.TrackedPerson)
 } }
-public enum DockKitError: Swift.Error, Sendable {
+public enum DockKitError: Swift.Error, Sendable, LocalizedError {
   case invalidParameter
   case notConnected
   case notSupported

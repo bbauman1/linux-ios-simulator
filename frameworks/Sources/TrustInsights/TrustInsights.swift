@@ -28,7 +28,7 @@ extension InsightEvaluator { public struct InsightRequest: @unchecked Sendable {
 extension InsightEvaluator { public protocol InsightRequestProtocol {
   associatedtype InsightType
 } }
-extension InsightEvaluator { public enum EvaluationError: Swift.Error, Sendable {
+extension InsightEvaluator { public enum EvaluationError: Swift.Error, Sendable, Codable, LocalizedError {
   case contextInvalid(String)
   case denied
   case localError
@@ -37,11 +37,11 @@ extension InsightEvaluator { public enum EvaluationError: Swift.Error, Sendable 
   case serverError
   case payloadSecurityError
 } }
-extension InsightEvaluator { public enum ModelVersion: Sendable {
+extension InsightEvaluator { public enum ModelVersion: Sendable, Codable {
   case current
   case specific(versionNumber: String)
 } }
-extension InsightEvaluator { public enum OperationCategory: Sendable {
+extension InsightEvaluator { public enum OperationCategory: Sendable, Codable {
   case account
   case communication
   case other
@@ -85,12 +85,12 @@ public struct IsLikelyBeingCoachedInsight: @unchecked Sendable {
 extension IsLikelyBeingCoachedInsight { public enum SchemaVersion: Sendable {
   case version1
 } }
-extension IsLikelyBeingCoachedInsight { public enum Value: Sendable {
+extension IsLikelyBeingCoachedInsight { public enum Value: String, Sendable {
   case high
   case medium
   case unknown
 } }
-public enum InsightEvaluationConsumptionStatus: Sendable {
+public enum InsightEvaluationConsumptionStatus: String, Sendable, Codable {
   case notUsedError
   case notUsedNotNeeded
   case usedEvaluationOnly
@@ -98,7 +98,7 @@ public enum InsightEvaluationConsumptionStatus: Sendable {
   case usedReducedFriction
   case usedUnchangedFriction
 }
-public enum InsightError: Swift.Error, Sendable {
+public enum InsightError: Swift.Error, Sendable, LocalizedError {
   case insightEvaluationFailed
   case insightUnavailable
   case insightVersionIncompatible

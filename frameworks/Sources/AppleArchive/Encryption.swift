@@ -41,14 +41,18 @@ extension ArchiveEncryptionContext { public struct SignatureMode: @unchecked Sen
   public var rawValue: UInt32 = 0
   init() {}
 } }
-extension ArchiveEncryptionContext { public struct ChecksumMode: @unchecked Sendable {
+extension ArchiveEncryptionContext { public struct ChecksumMode: RawRepresentable, Hashable, @unchecked Sendable {
+  public var rawValue: String { _which }
+  public init(rawValue: String) { _which = rawValue }
   private var _which = ""
   public static var none: ArchiveEncryptionContext.ChecksumMode { var it = ChecksumMode(); it._which = "none"; return it }
   public static var murmurhash64: ArchiveEncryptionContext.ChecksumMode { var it = ChecksumMode(); it._which = "murmurhash64"; return it }
   public static var sha256: ArchiveEncryptionContext.ChecksumMode { var it = ChecksumMode(); it._which = "sha256"; return it }
   init() {}
 } }
-extension ArchiveEncryptionContext { public struct EncryptionMode: @unchecked Sendable {
+extension ArchiveEncryptionContext { public struct EncryptionMode: RawRepresentable, Hashable, @unchecked Sendable {
+  public var rawValue: String { _which }
+  public init(rawValue: String) { _which = rawValue }
   private var _which = ""
   public static var none: ArchiveEncryptionContext.EncryptionMode { var it = EncryptionMode(); it._which = "none"; return it }
   public static var ecdhe_p256: ArchiveEncryptionContext.EncryptionMode { var it = EncryptionMode(); it._which = "ecdhe_p256"; return it }
@@ -56,7 +60,9 @@ extension ArchiveEncryptionContext { public struct EncryptionMode: @unchecked Se
   public static var symmetric: ArchiveEncryptionContext.EncryptionMode { var it = EncryptionMode(); it._which = "symmetric"; return it }
   init() {}
 } }
-extension ArchiveEncryptionContext { public struct Profile: @unchecked Sendable {
+extension ArchiveEncryptionContext { public struct Profile: RawRepresentable, Hashable, @unchecked Sendable {
+  public var rawValue: String { _which }
+  public init(rawValue: String) { _which = rawValue }
   private var _which = ""
   public static var hkdf_sha256_hmac__none__ecdsa_p256: ArchiveEncryptionContext.Profile { var it = Profile(); it._which = "hkdf_sha256_hmac__none__ecdsa_p256"; return it }
   public static var hkdf_sha256_aesctr_hmac__symmetric__none: ArchiveEncryptionContext.Profile { var it = Profile(); it._which = "hkdf_sha256_aesctr_hmac__symmetric__none"; return it }

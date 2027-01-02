@@ -1,10 +1,10 @@
 import Foundation
 @_implementationOnly import SimRender
 
-public enum CGImageAlphaInfo: UInt32, Sendable {
+public enum CGImageAlphaInfo: UInt32, Sendable, CaseIterable {
     case none, premultipliedLast, premultipliedFirst, last, first, noneSkipLast, noneSkipFirst, alphaOnly
 }
-public enum CGImageByteOrderInfo: UInt32, Sendable {
+public enum CGImageByteOrderInfo: UInt32, Sendable, CaseIterable {
     case orderMask = 0x7000, orderDefault = 0, order16Little = 0x1000, order32Little = 0x2000, order16Big = 0x3000, order32Big = 0x4000
 }
 public struct CGBitmapInfo: OptionSet, Hashable, Sendable {

@@ -13,7 +13,7 @@ public struct WACapabilities: @unchecked Sendable {
   public static var maximumSubscribableServices: Int { 0 }
   init() {}
 }
-extension WACapabilities { public enum Feature: Sendable {
+extension WACapabilities { public enum Feature: Sendable, CaseIterable, Codable {
   case wifiAware
 } }
 public protocol WAService {
@@ -24,19 +24,19 @@ extension WAService {
   public static var allServices: [String : Self] { [:] }
   public var name: String { "" }
 }
-public struct WASubscribableService: Identifiable, @unchecked Sendable {
+public struct WASubscribableService: Identifiable, @unchecked Sendable, Codable {
   public static var allServices: [String : WASubscribableService] { [:] }
   public var id: UUID = UUID()
   public var name: String = ""
   init() {}
 }
-public struct WAPublishableService: Identifiable, @unchecked Sendable {
+public struct WAPublishableService: Identifiable, @unchecked Sendable, Codable {
   public static var allServices: [String : WAPublishableService] { [:] }
   public var id: UUID = UUID()
   public var name: String = ""
   init() {}
 }
-public struct WAPairedDevice: Identifiable, Hashable, @unchecked Sendable {
+public struct WAPairedDevice: Identifiable, Hashable, @unchecked Sendable, Codable {
   public static func == (a: Self, b: Self) -> Bool { a.id == b.id }
   public func hash(into h: inout Hasher) { h.combine(id) }
   public static var allDevices: WAPairedDevice.DevicesSequence { WAPairedDevice.DevicesSequence() }
@@ -56,7 +56,7 @@ extension WAPairedDevice { public struct DevicesSequence: AsyncSequence, Sendabl
   }
   public func makeAsyncIterator() -> AsyncIterator { AsyncIterator() }
 } }
-extension WAPairedDevice { public struct PairingInfo: @unchecked Sendable {
+extension WAPairedDevice { public struct PairingInfo: @unchecked Sendable, Codable {
   public var vendorName: String = ""
   public var modelName: String = ""
   public var pairingName: String = ""
@@ -154,17 +154,17 @@ public struct WAPath: @unchecked Sendable {
   private var _durationActive: Duration?; public var durationActive: Duration { get { _durationActive ?? .zero } set { _durationActive = newValue } }
   init() {}
 }
-public enum WAPerformanceMode: Sendable {
+public enum WAPerformanceMode: Sendable, CaseIterable, Codable {
   case bulk
   case realtime
 }
-public enum WAAccessCategory: Sendable {
+public enum WAAccessCategory: Sendable, CaseIterable, Codable {
   case bestEffort
   case background
   case interactiveVideo
   case interactiveVoice
 }
-public struct WAPerformanceReport: @unchecked Sendable {
+public struct WAPerformanceReport: @unchecked Sendable, Codable {
   public var timestamp: Date = Date(timeIntervalSince1970: 0)
   private var _localTimestamp: ContinuousClock.Instant?; public var localTimestamp: ContinuousClock.Instant { get { _localTimestamp ?? _missing() } set { _localTimestamp = newValue } }
   public var throughputCeiling: Double? = nil
@@ -174,12 +174,12 @@ public struct WAPerformanceReport: @unchecked Sendable {
   public var signalStrength: Double? = nil
   init() {}
 }
-extension WAPerformanceReport { public struct TransmitLatencyMetrics: @unchecked Sendable {
+extension WAPerformanceReport { public struct TransmitLatencyMetrics: @unchecked Sendable, Codable {
   public var accessCategory: WAAccessCategory = .bestEffort
   public var average: Duration? = nil
   init() {}
 } }
-public enum WAError: Swift.Error, Sendable {
+public enum WAError: Swift.Error, Sendable, Codable, LocalizedError {
   case error(WAError.ErrorDetails)
   case entitlementMissing(WAError.EntitlementMissingDetails)
   case wifiAwareUnsupported(WAError.WiFiAwareUnsupportedDetails)
@@ -196,49 +196,49 @@ public enum WAError: Swift.Error, Sendable {
   case subscriberTimeout(WAError.SubscriberTimeoutDetails)
   case connectionTerminated(WAError.ConnectionTerminatedDetails)
 }
-extension WAError { public struct ErrorDetails: @unchecked Sendable {
+extension WAError { public struct ErrorDetails: @unchecked Sendable, Codable {
   init() {}
 } }
-extension WAError { public struct EntitlementMissingDetails: @unchecked Sendable {
+extension WAError { public struct EntitlementMissingDetails: @unchecked Sendable, Codable {
   init() {}
 } }
-extension WAError { public struct WiFiAwareUnsupportedDetails: @unchecked Sendable {
+extension WAError { public struct WiFiAwareUnsupportedDetails: @unchecked Sendable, Codable {
   init() {}
 } }
-extension WAError { public struct NoRadioResourcesDetails: @unchecked Sendable {
+extension WAError { public struct NoRadioResourcesDetails: @unchecked Sendable, Codable {
   init() {}
 } }
-extension WAError { public struct ServiceNotDeclaredDetails: @unchecked Sendable {
+extension WAError { public struct ServiceNotDeclaredDetails: @unchecked Sendable, Codable {
   init() {}
 } }
-extension WAError { public struct ServiceAlreadySubscribingDetails: @unchecked Sendable {
+extension WAError { public struct ServiceAlreadySubscribingDetails: @unchecked Sendable, Codable {
   init() {}
 } }
-extension WAError { public struct ServiceAlreadyPublishingDetails: @unchecked Sendable {
+extension WAError { public struct ServiceAlreadyPublishingDetails: @unchecked Sendable, Codable {
   init() {}
 } }
-extension WAError { public struct NoPairedDevicesDetails: @unchecked Sendable {
+extension WAError { public struct NoPairedDevicesDetails: @unchecked Sendable, Codable {
   init() {}
 } }
-extension WAError { public struct DeviceInvalidDetails: @unchecked Sendable {
+extension WAError { public struct DeviceInvalidDetails: @unchecked Sendable, Codable {
   init() {}
 } }
-extension WAError { public struct DeviceNoLongerAvailableDetails: @unchecked Sendable {
+extension WAError { public struct DeviceNoLongerAvailableDetails: @unchecked Sendable, Codable {
   init() {}
 } }
-extension WAError { public struct ConnectionFailedDetails: @unchecked Sendable {
+extension WAError { public struct ConnectionFailedDetails: @unchecked Sendable, Codable {
   init() {}
 } }
-extension WAError { public struct ConnectionIdleTimeoutDetails: @unchecked Sendable {
+extension WAError { public struct ConnectionIdleTimeoutDetails: @unchecked Sendable, Codable {
   init() {}
 } }
-extension WAError { public struct PublisherTimeoutDetails: @unchecked Sendable {
+extension WAError { public struct PublisherTimeoutDetails: @unchecked Sendable, Codable {
   init() {}
 } }
-extension WAError { public struct SubscriberTimeoutDetails: @unchecked Sendable {
+extension WAError { public struct SubscriberTimeoutDetails: @unchecked Sendable, Codable {
   init() {}
 } }
-extension WAError { public struct ConnectionTerminatedDetails: @unchecked Sendable {
+extension WAError { public struct ConnectionTerminatedDetails: @unchecked Sendable, Codable {
   init() {}
 } }
 public struct WAPerformanceForecast: @unchecked Sendable {

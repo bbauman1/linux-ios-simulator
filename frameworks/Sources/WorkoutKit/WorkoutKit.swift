@@ -251,7 +251,7 @@ public struct ScheduledWorkoutPlan: Hashable, Sendable {
 }
 /// Plans for a day, kept in the app's Library. Permission is given when an app asks; `SIM_WORKOUTS=denied` refuses it.
 public final class WorkoutScheduler: @unchecked Sendable {
-  public enum AuthorizationState: Hashable, Sendable { case notDetermined, restricted, denied, authorized }
+  public enum AuthorizationState: Int, Hashable, Sendable { case notDetermined, restricted, denied, authorized }
   public static let shared = WorkoutScheduler(), isSupported = true, maxAllowedScheduledWorkoutCount = 50
   private struct Entry: Codable { var plan: Data, date: DateComponents, complete: Bool }
   private struct Store: Codable { var asked = false, entries: [Entry] = [] }

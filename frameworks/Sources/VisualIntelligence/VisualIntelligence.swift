@@ -6,7 +6,7 @@ import CoreVideo
 func _missing<T>(_ what: String = #function) -> T { fatalError("VisualIntelligence: \(what) is not available on Linux") }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-public struct SemanticContentDescriptor: @unchecked Sendable {
+public struct SemanticContentDescriptor: @unchecked Sendable, Codable {
   public var labels: [String] = []
   /// What the camera sees.
   public var pixelBuffer: CVReadOnlyPixelBuffer? { nil }

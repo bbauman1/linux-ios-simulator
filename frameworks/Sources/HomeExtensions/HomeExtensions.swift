@@ -67,7 +67,7 @@ public protocol HomeAccessorySetting {
 extension HomeAccessorySetting {
   public var id: String { "" }
 }
-public struct HomeAccessorySettingLabel: ExpressibleByStringLiteral, @unchecked Sendable {
+public struct HomeAccessorySettingLabel: ExpressibleByStringLiteral, @unchecked Sendable, Codable {
   private var _label: LocalizedStringResource?; public var label: LocalizedStringResource { get { _label ?? "" } set { _label = newValue } }
   public var detailedLabel: LocalizedStringResource? = nil
   public init(_ a: LocalizedStringResource, detailedLabel: LocalizedStringResource? = nil, systemImage: String? = nil) { _label = a; self.detailedLabel = detailedLabel }
@@ -92,7 +92,7 @@ extension HomeAccessoryEnumSetting { public enum SelectionStyle: Sendable {
 public protocol HomeAccessoryEnumSettingConstant {
   var value: HomeAccessorySettingLabel { get }
 }
-@propertyWrapper open class HomeAccessoryInformationSetting: NSObject, HomeAccessorySetting, @unchecked Sendable {
+@propertyWrapper open class HomeAccessoryInformationSetting: NSObject, HomeAccessorySetting, @unchecked Sendable, Identifiable {
   private var _label: HomeAccessorySettingLabel?; open var label: HomeAccessorySettingLabel { get { if let it = _label { return it }; let it: HomeAccessorySettingLabel = HomeAccessorySettingLabel(); _label = it; return it } set { _label = newValue } }
   open var isHidden: Bool = false
   open var wrappedValue: String? = nil
@@ -135,7 +135,7 @@ extension HomeAccessoryRangeSettingDescriptor {
   public var rangeLowerBound: Self.Bound? { nil }
   public var rangeUpperBound: Self.Bound? { nil }
 }
-@propertyWrapper open class HomeAccessoryTextFieldSetting: NSObject, HomeAccessorySetting, @unchecked Sendable {
+@propertyWrapper open class HomeAccessoryTextFieldSetting: NSObject, HomeAccessorySetting, @unchecked Sendable, Identifiable {
   private var _label: HomeAccessorySettingLabel?; open var label: HomeAccessorySettingLabel { get { if let it = _label { return it }; let it: HomeAccessorySettingLabel = HomeAccessorySettingLabel(); _label = it; return it } set { _label = newValue } }
   open var isEnabled: Bool = false
   open var isHidden: Bool = false
@@ -144,7 +144,7 @@ extension HomeAccessoryRangeSettingDescriptor {
   open var id: String = ""
   public convenience init(id: String, label: HomeAccessorySettingLabel, isEnabled: Bool, defaultValue: String? = nil, currentValue: String? = nil, placeholder: LocalizedStringResource? = nil) { self.init(); self.id = id; self.label = label; self.isEnabled = isEnabled; wrappedValue = currentValue ?? defaultValue }
 }
-@propertyWrapper open class HomeAccessoryToggleSetting: NSObject, HomeAccessorySetting, @unchecked Sendable {
+@propertyWrapper open class HomeAccessoryToggleSetting: NSObject, HomeAccessorySetting, @unchecked Sendable, Codable, Identifiable {
   private var _label: HomeAccessorySettingLabel?; open var label: HomeAccessorySettingLabel { get { if let it = _label { return it }; let it: HomeAccessorySettingLabel = HomeAccessorySettingLabel(); _label = it; return it } set { _label = newValue } }
   open var isEnabled: Bool = false
   open var isHidden: Bool = false

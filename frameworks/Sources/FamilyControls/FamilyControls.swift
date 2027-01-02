@@ -49,7 +49,7 @@ public enum AuthorizationStatus: Int, Codable, CustomStringConvertible, Sendable
     }
   }
 }
-public enum FamilyControlsMember: Sendable {
+public enum FamilyControlsMember: String, Sendable, Codable {
   case child
   case individual
 }

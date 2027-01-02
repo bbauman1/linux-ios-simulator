@@ -736,7 +736,7 @@ extension HMAccessory { public struct ManufacturerFeature: @unchecked Sendable {
   public init(name: String, id: String? = nil, kind: HMAccessory.ManufacturerFeature.Kind) { self.name = name; self.id = id; self.kind = kind }
   init() {}
 } }
-extension HMAccessory.ManufacturerFeature { public enum Kind: Sendable {
+extension HMAccessory.ManufacturerFeature { public enum Kind: String, Sendable {
   case helpGuide
   case interactiveSetting
   case primitiveSetting
@@ -958,24 +958,24 @@ open class HMHomeAccessControl: HMAccessControl, @unchecked Sendable {
 }
 open class HMAccessControl: NSObject, @unchecked Sendable {
 }
-extension HMHome { public struct ProvisionalHomeConnectionDetails: @unchecked Sendable {
+extension HMHome { public struct ProvisionalHomeConnectionDetails: @unchecked Sendable, Codable {
   public var transferToken: Data = Data()
   public init(transferToken: Data) { self.transferToken = transferToken }
   init() {}
 } }
-extension HMHome { public struct ProvisionalHomeTransferResult: @unchecked Sendable {
+extension HMHome { public struct ProvisionalHomeTransferResult: @unchecked Sendable, Codable {
   public var transferredAccessories: [HMHome.ProvisionalHomeTransferResult.TransferredAccessory] = []
   public var failedAccessories: [HMHome.ProvisionalHomeTransferResult.FailedAccessory] = []
   public init(transferredAccessories: [HMHome.ProvisionalHomeTransferResult.TransferredAccessory], failedAccessories: [HMHome.ProvisionalHomeTransferResult.FailedAccessory]) { self.transferredAccessories = transferredAccessories; self.failedAccessories = failedAccessories }
   init() {}
 } }
-extension HMHome.ProvisionalHomeTransferResult { public struct TransferredAccessory: @unchecked Sendable {
+extension HMHome.ProvisionalHomeTransferResult { public struct TransferredAccessory: @unchecked Sendable, Codable {
   public var uuid: UUID = UUID()
   public var name: String = ""
   public init(uuid: UUID, name: String) { self.uuid = uuid; self.name = name }
   init() {}
 } }
-extension HMHome.ProvisionalHomeTransferResult { public struct FailedAccessory: @unchecked Sendable {
+extension HMHome.ProvisionalHomeTransferResult { public struct FailedAccessory: @unchecked Sendable, Codable {
   public var uuid: UUID = UUID()
   public var name: String = ""
   public var reason: HMHome.ProvisionalHomeTransferResult.FailedAccessory.Reason = .unknown
@@ -983,11 +983,11 @@ extension HMHome.ProvisionalHomeTransferResult { public struct FailedAccessory: 
   public init(uuid: UUID, name: String, reason: HMHome.ProvisionalHomeTransferResult.FailedAccessory.Reason, localizedFailureDescription: String? = nil) { self.uuid = uuid; self.name = name; self.reason = reason; self.localizedFailureDescription = localizedFailureDescription }
   init() {}
 } }
-extension HMHome.ProvisionalHomeTransferResult.FailedAccessory { public enum Reason: Sendable {
+extension HMHome.ProvisionalHomeTransferResult.FailedAccessory { public enum Reason: String, Sendable, Codable {
   case unknown
   case unsupportedAccessoryType
 } }
-extension HMHome { public enum ProvisionalHomeTransferError: Swift.Error, Sendable {
+extension HMHome { public enum ProvisionalHomeTransferError: Swift.Error, Sendable, Codable {
   case authenticationFailed
   case connectionFailed
   case serverError
@@ -1026,7 +1026,7 @@ extension HMHomeManager { public struct ProvisionalConfiguration: @unchecked Sen
   public init(threadNetworkIdentifier: Data, hubPairingIdentity: HMHomeManager.PairingIdentity) { self.threadNetworkIdentifier = threadNetworkIdentifier; self.hubPairingIdentity = hubPairingIdentity }
   init() {}
 } }
-extension HMHomeManager { public struct PairingIdentity: @unchecked Sendable {
+extension HMHomeManager { public struct PairingIdentity: @unchecked Sendable, Codable {
   public var pairingIdentifier: String = ""
   public var publicKey: Data = Data()
   public init(pairingIdentifier: String, publicKey: Data) { self.pairingIdentifier = pairingIdentifier; self.publicKey = publicKey }

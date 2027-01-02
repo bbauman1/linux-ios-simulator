@@ -26,7 +26,7 @@ open class CredentialSession: NSObject, @unchecked Sendable {
   open func endCardEmulation() async throws { throw _unavailable() }
   open func configuration() async throws -> CredentialTransaction.Configuration { throw _unavailable() }
 }
-extension CredentialSession { public struct SecureElementInfo: @unchecked Sendable {
+extension CredentialSession { public struct SecureElementInfo: @unchecked Sendable, Codable {
   public var hardwareReleaseVersionInfo: String = ""
   public var secureElementPlatformSigningCertificate: Data = Data()
   public var platformIdentifier: String = ""
@@ -92,7 +92,7 @@ extension CredentialSession { public enum NFCFieldInformation: Sendable {
   case fieldAbsent
   case fieldPresent
 } }
-extension CredentialSession { public enum ErrorCode: Sendable {
+extension CredentialSession { public enum ErrorCode: Sendable, LocalizedError {
   case userNotAuthorized
   case accessDenied
   case clientNotInForeground
@@ -137,7 +137,7 @@ public protocol CredentialSessionWindowSceneDelegate: NSObjectProtocol {
 extension CredentialSessionWindowSceneDelegate {
   public func windowScene(_ a: UIWindowScene, didReceiveCredentialSessionWindowSceneEvent: CredentialSessionWindowSceneEvent) {  }
 }
-public enum CredentialSessionWindowSceneEvent: Sendable {
+public enum CredentialSessionWindowSceneEvent: Sendable, Codable {
   case presentation
   case readerDetected
 }

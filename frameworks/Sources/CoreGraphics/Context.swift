@@ -6,7 +6,7 @@ public enum CGBlendMode: Int32, Sendable {
     case hue, saturation, color, luminosity, clear, copy, sourceIn, sourceOut, sourceAtop, destinationOver, destinationIn
     case destinationOut, destinationAtop, xor, plusDarker, plusLighter
 }
-public enum CGInterpolationQuality: Int32, Sendable { case `default` = 0, none = 1, low = 2, medium = 4, high = 3 }
+public enum CGInterpolationQuality: Int32, Sendable, Codable { case `default` = 0, none = 1, low = 2, medium = 4, high = 3 }
 
 /// What the renderer's own state has no place for
 private struct Paint {

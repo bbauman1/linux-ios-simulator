@@ -109,7 +109,7 @@ public protocol RestrictedSandboxAppliable {
 extension RestrictedSandboxAppliable {
   public func applyRestrictedSandbox(revision: RestrictedSandboxRevision) {  }
 }
-public enum RestrictedSandboxRevision: Sendable {
+public enum RestrictedSandboxRevision: Sendable, CaseIterable {
   case revision1
   case revision2
 }
@@ -555,7 +555,7 @@ public struct BEAccessibility: @unchecked Sendable {
   public static var visited: UIAccessibilityTraits { _missing() }
   init() {}
 }
-open class BEDownloadMonitor: NSObject, @unchecked Sendable {
+open class BEDownloadMonitor: NSObject, @unchecked Sendable, Identifiable {
   open var sourceURL: URL = URL(fileURLWithPath: "/")
   open var destinationURL: URL = URL(fileURLWithPath: "/")
   public convenience init(sourceURL: URL, destinationURL: URL, observedProgress: Progress, liveActivityAccessToken: Data) { self.init(); self.sourceURL = sourceURL; self.destinationURL = destinationURL }

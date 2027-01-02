@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 func _missing<T>(_ what: String = #function) -> T { fatalError("TelephonyMessagingKit: \(what) is not available on Linux") }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-open class TelephonyMessagingSession: NSObject, @unchecked Sendable {
+open class TelephonyMessagingSession: NSObject, @unchecked Sendable, Identifiable {
   public static let shared: TelephonyMessagingSession = TelephonyMessagingSession()
   open var cellularServices: [CellularServiceState] = []
   public var cellularServiceStateUpdates: some AsyncSequence<CellularServiceState, Never> { AsyncStream<CellularServiceState> { $0.finish() } }
@@ -18,12 +18,12 @@ open class TelephonyMessagingSession: NSObject, @unchecked Sendable {
   open var id: UUID = UUID()
   open var isConfiguredForCarrierMessaging: Bool = false
 }
-public struct CellularServiceState: @unchecked Sendable {
+public struct CellularServiceState: @unchecked Sendable, Codable {
   private var _id: CellularServiceID?; public var id: CellularServiceID { get { _id ?? CellularServiceID() } set { _id = newValue } }
   public var label: String = ""
   init() {}
 }
-public struct CellularServiceID: @unchecked Sendable {
+public struct CellularServiceID: @unchecked Sendable, Codable {
   init() {}
 }
 open class SMSService: NSObject, @unchecked Sendable {
@@ -39,7 +39,7 @@ extension SMSService { public struct ViabilityNotification: @unchecked Sendable 
   public var isViable: Bool = false
   init() {}
 } }
-public struct SMSMessage: @unchecked Sendable {
+public struct SMSMessage: @unchecked Sendable, Codable {
   private var _content: SMSContent?; public var content: SMSContent { get { _content ?? SMSContent() } set { _content = newValue } }
   private var _cellularServiceID: CellularServiceID?; public var cellularServiceID: CellularServiceID { get { _cellularServiceID ?? CellularServiceID() } set { _cellularServiceID = newValue } }
   private var _handle: SMSHandle?; public var handle: SMSHandle { get { _handle ?? SMSHandle() } set { _handle = newValue } }
@@ -47,17 +47,17 @@ public struct SMSMessage: @unchecked Sendable {
   public init(cellularServiceID: CellularServiceID, handle: SMSHandle, messageID: SMSMessageID, content: SMSContent) { self.cellularServiceID = cellularServiceID; self.handle = handle; self.messageID = messageID; self.content = content }
   init() {}
 }
-public struct SMSContent: @unchecked Sendable {
+public struct SMSContent: @unchecked Sendable, Codable {
   public var body: String = ""
   public init(body: String) { self.body = body }
   init() {}
 }
-public struct SMSHandle: @unchecked Sendable {
+public struct SMSHandle: @unchecked Sendable, Codable {
   public var phoneNumber: String = ""
   public init(phoneNumber: String) { self.phoneNumber = phoneNumber }
   init() {}
 }
-public struct SMSMessageID: RawRepresentable, Hashable, @unchecked Sendable {
+public struct SMSMessageID: RawRepresentable, Hashable, @unchecked Sendable, Codable {
   public let rawValue: UInt32
   public init(rawValue: UInt32) { self.rawValue = rawValue }
 }
@@ -74,7 +74,7 @@ extension SMSService { public struct CriticalMessageStateNotification: @unchecke
 extension SMSService.CriticalMessageStateNotification { public enum State: Sendable {
   case sent
 } }
-extension SMSService { public enum Error: Swift.Error, Sendable {
+extension SMSService { public enum Error: Swift.Error, Sendable, Codable, LocalizedError {
   case notSupported
   case permanentFailure
   case temporaryFailure
@@ -94,7 +94,7 @@ extension MMSService { public struct ViabilityNotification: @unchecked Sendable 
   public var isViable: Bool = false
   init() {}
 } }
-extension MMSService { public struct Configuration: @unchecked Sendable {
+extension MMSService { public struct Configuration: @unchecked Sendable, Codable {
   public var maximumImageSize: Measurement<UnitInformationStorage>? = nil
   public var maximumMessageSize: Measurement<UnitInformationStorage>? = nil
   public var maximumRecipients: Int? = nil
@@ -102,7 +102,7 @@ extension MMSService { public struct Configuration: @unchecked Sendable {
   public var smsSizeToBeSentAsMMSInstead: Measurement<UnitInformationStorage>? = nil
   init() {}
 } }
-public struct MMSMessage: @unchecked Sendable {
+public struct MMSMessage: @unchecked Sendable, Codable {
   private var _content: MMSContent?; public var content: MMSContent { get { _content ?? MMSContent() } set { _content = newValue } }
   private var _cellularServiceID: CellularServiceID?; public var cellularServiceID: CellularServiceID { get { _cellularServiceID ?? CellularServiceID() } set { _cellularServiceID = newValue } }
   private var _messageID: MMSMessageID?; public var messageID: MMSMessageID { get { _messageID ?? _missing() } set { _messageID = newValue } }
@@ -110,7 +110,7 @@ public struct MMSMessage: @unchecked Sendable {
   public init(cellularServiceID: CellularServiceID, messageID: MMSMessageID, content: MMSContent) { self.cellularServiceID = cellularServiceID; self.messageID = messageID; self.content = content }
   init() {}
 }
-public struct MMSContent: @unchecked Sendable {
+public struct MMSContent: @unchecked Sendable, Codable {
   public var parts: [MMSPartContent] = []
   public var subject: String? = nil
   public var headers: [String : String] = [:]
@@ -119,7 +119,7 @@ public struct MMSContent: @unchecked Sendable {
   public init() {  }
   public init(parts: [MMSPartContent], recipients: [MMSHandle], subject: String? = nil) { self.parts = parts; self.recipients = recipients; self.subject = subject }
 }
-public struct MMSPartContent: @unchecked Sendable {
+public struct MMSPartContent: @unchecked Sendable, Codable {
   public var data: Data = Data()
   public var disposition: MMSPartContent.MMSDispositionType = .attachment
   public var filename: String = ""
@@ -130,21 +130,21 @@ public struct MMSPartContent: @unchecked Sendable {
   init() {}
   public func addCustomHeader(_ a: MMSPartContent.MMSCustomHeader) {  }
 }
-extension MMSPartContent { public enum MMSDispositionType: Sendable {
+extension MMSPartContent { public enum MMSDispositionType: Sendable, Codable {
   case attachment
   case inline
 } }
-extension MMSPartContent { public struct MMSCustomHeader: @unchecked Sendable {
+extension MMSPartContent { public struct MMSCustomHeader: @unchecked Sendable, Codable {
   public var key: String = ""
   public var value: String = ""
   init() {}
 } }
-public struct MMSHandle: @unchecked Sendable {
+public struct MMSHandle: @unchecked Sendable, Codable {
   public var phoneNumber: String = ""
   public init(phoneNumber: String) { self.phoneNumber = phoneNumber }
   init() {}
 }
-public struct MMSMessageID: RawRepresentable, Hashable, @unchecked Sendable {
+public struct MMSMessageID: RawRepresentable, Hashable, @unchecked Sendable, Codable {
   public let rawValue: UInt32
   public init(rawValue: UInt32) { self.rawValue = rawValue }
 }
@@ -154,7 +154,7 @@ extension MMSService { public struct IncomingMessageNotification: @unchecked Sen
   private var _messageID: MMSMessageID?; public var messageID: MMSMessageID { get { _messageID ?? _missing() } set { _messageID = newValue } }
   init() {}
 } }
-extension MMSService { public enum Error: Swift.Error, Sendable {
+extension MMSService { public enum Error: Swift.Error, Sendable, Codable, LocalizedError {
   case unknown
   case notSupported
   case invalidRecipient
@@ -208,21 +208,21 @@ extension RCSService { public struct Configuration: @unchecked Sendable {
   public var supportsEndToEndEncryption: Bool = false
   init() {}
 } }
-extension RCSMessage { public struct Text: @unchecked Sendable {
+extension RCSMessage { public struct Text: @unchecked Sendable, Codable {
   public var body: String = ""
   public var isEndToEndEncrypted: Bool = false
   public init(body: String) { self.body = body }
   public init(stringLiteral: String) {  }
   init() {}
 } }
-extension RCSMessage { public struct FileTransfer: @unchecked Sendable {
+extension RCSMessage { public struct FileTransfer: @unchecked Sendable, Codable {
   private var _fileMetadata: RCSFileTransferMetadata?; public var fileMetadata: RCSFileTransferMetadata { get { _fileMetadata ?? RCSFileTransferMetadata() } set { _fileMetadata = newValue } }
   public var thumbnailMetadata: RCSFileTransferMetadata? = nil
   public var isEndToEndEncrypted: Bool = false
   public init(fileMetadata: RCSFileTransferMetadata, thumbnailMetadata: RCSFileTransferMetadata? = nil) { self.fileMetadata = fileMetadata; self.thumbnailMetadata = thumbnailMetadata }
   init() {}
 } }
-public struct RCSFileTransferMetadata: @unchecked Sendable {
+public struct RCSFileTransferMetadata: @unchecked Sendable, Codable {
   public var url: URL = URL(fileURLWithPath: "/")
   public var fileName: String? = nil
   public var fileSize: Int = 0
@@ -232,11 +232,11 @@ public struct RCSFileTransferMetadata: @unchecked Sendable {
   public var disposition: RCSFileTransferMetadata.Disposition? = nil
   init() {}
 }
-extension RCSFileTransferMetadata { public enum Disposition: Sendable {
+extension RCSFileTransferMetadata { public enum Disposition: Sendable, Codable {
   case attachment
   case render
 } }
-extension RCSMessage { public struct ComposingIndicator: @unchecked Sendable {
+extension RCSMessage { public struct ComposingIndicator: @unchecked Sendable, Codable {
   public var state: RCSMessage.ComposingIndicator.State = .active
   public var lastActive: Date? = nil
   public var contentType: UTType? = nil
@@ -245,11 +245,11 @@ extension RCSMessage { public struct ComposingIndicator: @unchecked Sendable {
   public init(state: RCSMessage.ComposingIndicator.State, lastActive: Date? = nil, contentType: UTType? = nil, refreshInterval: Duration? = nil) { self.state = state; self.lastActive = lastActive; self.contentType = contentType; self.refreshInterval = refreshInterval }
   init() {}
 } }
-extension RCSMessage.ComposingIndicator { public enum State: Sendable {
+extension RCSMessage.ComposingIndicator { public enum State: Sendable, Codable {
   case active
   case idle
 } }
-extension RCSMessage { public struct GeolocationPush: @unchecked Sendable {
+extension RCSMessage { public struct GeolocationPush: @unchecked Sendable, Codable {
   public var latitude: Double = 0
   public var longitude: Double = 0
   public var isEndToEndEncrypted: Bool = false
@@ -272,21 +272,21 @@ extension RCSMessage { public enum Disposition: Sendable {
   case interworkingFailed
   case deliveryFailedDueToDecryptionFailure
 } }
-public enum RCSHandle: Sendable {
+public enum RCSHandle: Sendable, Codable {
   case uri(RCSHandle.URI)
   case group(RCSHandle.Group)
   public static func phoneNumber(_ a: String) -> RCSHandle? { nil }
 }
-extension RCSHandle { public struct URI: RawRepresentable, Hashable, @unchecked Sendable {
+extension RCSHandle { public struct URI: RawRepresentable, Hashable, @unchecked Sendable, Codable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
 } }
-extension RCSHandle { public struct Group: @unchecked Sendable {
+extension RCSHandle { public struct Group: @unchecked Sendable, Codable {
   public var focus: String = ""
   public var conversationID: String = ""
   init() {}
 } }
-public struct RCSMessageID: @unchecked Sendable {
+public struct RCSMessageID: @unchecked Sendable, Codable {
   init() {}
 }
 extension RCSService { public struct SendEncryptedMessageRequest: @unchecked Sendable {
@@ -299,7 +299,7 @@ extension RCSService { public struct SendEncryptedMessageRequest: @unchecked Sen
   public init(content: RCSMessage.CustomReaction, destination: RCSHandle, cellularServiceID: CellularServiceID, messageID: RCSMessageID) {  }
   init() {}
 } }
-extension RCSMessage { public struct SecureSendReceipt: @unchecked Sendable {
+extension RCSMessage { public struct SecureSendReceipt: @unchecked Sendable, Codable, Identifiable {
   public var id: UUID = UUID()
   init() {}
 } }
@@ -314,7 +314,7 @@ extension RCSService { public struct IncomingMessageNotification: @unchecked Sen
   public var requestedDispositions: [RCSMessage.Disposition] = []
   init() {}
 } }
-public struct RCSGroupContext: @unchecked Sendable {
+public struct RCSGroupContext: @unchecked Sendable, Codable {
   private var _handle: RCSHandle.Group?; public var handle: RCSHandle.Group { get { _handle ?? RCSHandle.Group() } set { _handle = newValue } }
   public var isEndToEndEncrypted: Bool = false
   init() {}
@@ -339,21 +339,21 @@ extension RCSService.Business.SuggestedAction { public enum Action: Sendable {
   case sendDeviceSpecifics
   case enableDisplayedNotifications
 } }
-extension RCSService.Business { public struct OpenURLAction: @unchecked Sendable {
+extension RCSService.Business { public struct OpenURLAction: @unchecked Sendable, Codable {
   public var url: URL = URL(fileURLWithPath: "/")
   public var target: RCSService.Business.OpenURLAction.Target = .defaultBrowser
   init() {}
 } }
-extension RCSService.Business.OpenURLAction { public enum Target: Sendable {
+extension RCSService.Business.OpenURLAction { public enum Target: Sendable, Codable {
   case defaultBrowser
   case inApp(detent: RCSService.Business.OpenURLAction.Detent)
 } }
-extension RCSService.Business.OpenURLAction { public enum Detent: Sendable {
+extension RCSService.Business.OpenURLAction { public enum Detent: Sendable, Codable {
   case large
   case medium
   case mediumLarge
 } }
-extension RCSService.Business { public struct DialPhoneNumberAction: @unchecked Sendable {
+extension RCSService.Business { public struct DialPhoneNumberAction: @unchecked Sendable, Codable {
   public var phoneNumber: String = ""
   public var fallbackURL: URL? = nil
   init() {}
@@ -368,7 +368,7 @@ extension RCSService.Business.ShowLocationAction { public enum Method: Sendable 
   case coordinates(CLLocationCoordinate2D)
   case query(String)
 } }
-extension RCSService.Business { public struct CreateCalendarEventAction: @unchecked Sendable {
+extension RCSService.Business { public struct CreateCalendarEventAction: @unchecked Sendable, Codable {
   public var startTime: Date = Date(timeIntervalSince1970: 0)
   public var endTime: Date = Date(timeIntervalSince1970: 0)
   public var title: String = ""
@@ -376,21 +376,21 @@ extension RCSService.Business { public struct CreateCalendarEventAction: @unchec
   public var fallbackURL: URL? = nil
   init() {}
 } }
-extension RCSService.Business { public struct ComposeTextAction: @unchecked Sendable {
+extension RCSService.Business { public struct ComposeTextAction: @unchecked Sendable, Codable {
   public var phoneNumber: String = ""
   public var text: String = ""
   init() {}
 } }
-extension RCSService.Business { public struct ComposeRecordingAction: @unchecked Sendable {
+extension RCSService.Business { public struct ComposeRecordingAction: @unchecked Sendable, Codable {
   public var mediaType: RCSService.Business.ComposeRecordingAction.MediaType = .audio
   public var phoneNumber: String = ""
   init() {}
 } }
-extension RCSService.Business.ComposeRecordingAction { public enum MediaType: Sendable {
+extension RCSService.Business.ComposeRecordingAction { public enum MediaType: Sendable, Codable {
   case audio
   case video
 } }
-extension RCSService.Business { public struct SuggestedReply: @unchecked Sendable {
+extension RCSService.Business { public struct SuggestedReply: @unchecked Sendable, Codable {
   public var displayText: String = ""
   init() {}
 } }
@@ -430,7 +430,7 @@ extension RCSService.Business.Card { public struct Content: @unchecked Sendable 
   public var suggestions: [RCSService.Business.Suggestion] = []
   init() {}
 } }
-extension RCSService.Business.Card { public struct Media: @unchecked Sendable {
+extension RCSService.Business.Card { public struct Media: @unchecked Sendable, Codable {
   public var url: URL = URL(fileURLWithPath: "/")
   public var contentType: UTType? = nil
   private var _fileSize: Measurement<UnitInformationStorage>?; public var fileSize: Measurement<UnitInformationStorage> { get { _fileSize ?? Measurement(value: 0, unit: .baseUnit()) } set { _fileSize = newValue } }
@@ -441,27 +441,27 @@ extension RCSService.Business.Card { public struct Media: @unchecked Sendable {
   public var description: String? = nil
   init() {}
 } }
-extension RCSService.Business.Card.Media { public enum Height: Sendable {
+extension RCSService.Business.Card.Media { public enum Height: Sendable, Codable {
   case short
   case medium
   case tall
 } }
-extension RCSService.Business.Card { public struct FontStyle: @unchecked Sendable {
-  private var _which = ""
-  public static var italics: RCSService.Business.Card.FontStyle { var it = FontStyle(); it._which = "italics"; return it }
-  public static var bold: RCSService.Business.Card.FontStyle { var it = FontStyle(); it._which = "bold"; return it }
-  public static var underline: RCSService.Business.Card.FontStyle { var it = FontStyle(); it._which = "underline"; return it }
-  init() {}
+extension RCSService.Business.Card { public struct FontStyle: OptionSet, Hashable, Codable, Sendable {
+  public let rawValue: Int
+  public init(rawValue: Int) { self.rawValue = rawValue }
+  public static let italics = Self(rawValue: 1 << 0)
+  public static let bold = Self(rawValue: 1 << 1)
+  public static let underline = Self(rawValue: 1 << 2)
 } }
-extension RCSService.Business.Card { public enum ImageAlignment: Sendable {
+extension RCSService.Business.Card { public enum ImageAlignment: Sendable, Codable {
   case left
   case right
 } }
-extension RCSService.Business.Card { public enum Orientation: Sendable {
+extension RCSService.Business.Card { public enum Orientation: Sendable, Codable {
   case vertical
   case horizontal
 } }
-extension RCSService.Business.Card { public enum Width: Sendable {
+extension RCSService.Business.Card { public enum Width: Sendable, Codable {
   case medium
   case small
 } }
@@ -485,7 +485,7 @@ extension RCSMessage.CustomReaction { public enum Operation: Sendable {
   case add(RCSFileTransferMetadata)
   case remove
 } }
-extension RCSMessage { public struct Reaction: @unchecked Sendable {
+extension RCSMessage { public struct Reaction: @unchecked Sendable, Codable {
   public var isEndToEndEncrypted: Bool = false
   private var _operation: RCSMessage.Reaction.Operation?; public var operation: RCSMessage.Reaction.Operation { get { _operation ?? _missing() } set { _operation = newValue } }
   private var _targetMessageID: RCSMessageID?; public var targetMessageID: RCSMessageID { get { _targetMessageID ?? RCSMessageID() } set { _targetMessageID = newValue } }
@@ -493,7 +493,7 @@ extension RCSMessage { public struct Reaction: @unchecked Sendable {
   public init(targetMessageID: RCSMessageID, operation: RCSMessage.Reaction.Operation, isEndToEndEncrypted: Bool) { self.targetMessageID = targetMessageID; self.operation = operation; self.isEndToEndEncrypted = isEndToEndEncrypted }
   init() {}
 } }
-extension RCSMessage.Reaction { public enum Operation: Sendable {
+extension RCSMessage.Reaction { public enum Operation: Sendable, Codable {
   case addEmoji(String)
   case removeEmoji(String)
 } }
@@ -560,7 +560,7 @@ extension RCSService { public struct ReportSpamRequest: @unchecked Sendable {
   public init(message: RCSMessage, fileContent: Data? = nil, category: RCSService.ReportSpamRequest.Category? = nil, reason: String? = nil) { self.message = message; self.fileContent = fileContent; self.category = category; self.reason = reason }
   init() {}
 } }
-extension RCSService.ReportSpamRequest { public enum Category: Sendable {
+extension RCSService.ReportSpamRequest { public enum Category: Sendable, Codable {
   case invalid
   case spam
   case fraud
@@ -676,11 +676,11 @@ extension RCSService { public struct RemoteCapabilitiesRequest: @unchecked Senda
   public init(cellularServiceID: CellularServiceID, handle: RCSHandle, cachePolicy: RCSService.RemoteCapabilitiesRequest.CachePolicy) { self.cellularServiceID = cellularServiceID; self.handle = handle; self.cachePolicy = cachePolicy }
   init() {}
 } }
-extension RCSService.RemoteCapabilitiesRequest { public enum CachePolicy: Sendable {
+extension RCSService.RemoteCapabilitiesRequest { public enum CachePolicy: Sendable, Codable {
   case cacheOnly
   case cacheOrRemote
 } }
-extension RCSService { public struct RemoteCapabilities: @unchecked Sendable {
+extension RCSService { public struct RemoteCapabilities: @unchecked Sendable, Codable {
   public var alternativeHandles: [RCSHandle] = []
   public var isBusinessHandle: Bool = false
   public var supportsChat: Bool = false
@@ -694,7 +694,7 @@ extension RCSService { public struct RemoteCapabilities: @unchecked Sendable {
   public var supportsExtendedMessagingReply: Bool = false
   init() {}
 } }
-extension RCSService.RemoteCapabilities { public enum Availability: Sendable {
+extension RCSService.RemoteCapabilities { public enum Availability: Sendable, Codable {
   case available
   case unavailable
 } }
@@ -715,7 +715,7 @@ extension RCSService { public struct BusinessInformationRequest: @unchecked Send
   public init(cellularServiceID: CellularServiceID, handle: RCSHandle.URI, cachePolicy: RCSService.BusinessInformationRequest.CachePolicy) { self.cellularServiceID = cellularServiceID; self.handle = handle; self.cachePolicy = cachePolicy }
   init() {}
 } }
-extension RCSService.BusinessInformationRequest { public enum CachePolicy: Sendable {
+extension RCSService.BusinessInformationRequest { public enum CachePolicy: Sendable, Codable {
   case cacheOnly
   case remoteOnly
   case cacheOrRemote
@@ -747,45 +747,45 @@ extension RCSService { public struct Business: @unchecked Sendable {
   public var welcomeMessage: RCSService.Business.WelcomeMessage? = nil
   init() {}
 } }
-extension RCSService.Business { public struct OrganizationName: @unchecked Sendable {
+extension RCSService.Business { public struct OrganizationName: @unchecked Sendable, Codable {
   public var displayName: String = ""
   public var nameType: RCSService.Business.OrganizationName.NameType = .officialName
   init() {}
 } }
-extension RCSService.Business.OrganizationName { public enum NameType: Sendable {
+extension RCSService.Business.OrganizationName { public enum NameType: Sendable, Codable {
   case officialName
 } }
-extension RCSService.Business { public struct CommunicationAddress: @unchecked Sendable {
+extension RCSService.Business { public struct CommunicationAddress: @unchecked Sendable, Codable {
   private var _telephoneDetails: RCSService.Business.TelephoneDetails?; public var telephoneDetails: RCSService.Business.TelephoneDetails { get { _telephoneDetails ?? RCSService.Business.TelephoneDetails() } set { _telephoneDetails = newValue } }
   public var uriEntries: [RCSService.Business.URIEntry] = []
   init() {}
 } }
-extension RCSService.Business { public struct TelephoneDetails: @unchecked Sendable {
+extension RCSService.Business { public struct TelephoneDetails: @unchecked Sendable, Codable {
   public var label: String = ""
   public var phoneNumber: String = ""
   public var phoneNumberType: String = ""
   init() {}
 } }
-extension RCSService.Business { public struct URIEntry: @unchecked Sendable {
+extension RCSService.Business { public struct URIEntry: @unchecked Sendable, Codable {
   public var uri: URL = URL(fileURLWithPath: "/")
   public var type: RCSService.Business.URIEntry.URIType = .sip
   public var label: RCSService.Business.URIEntry.Label = .serviceID
   init() {}
 } }
-extension RCSService.Business.URIEntry { public enum URIType: Sendable {
+extension RCSService.Business.URIEntry { public enum URIType: Sendable, Codable {
   case sip
   case other
 } }
-extension RCSService.Business.URIEntry { public enum Label: Sendable {
+extension RCSService.Business.URIEntry { public enum Label: Sendable, Codable {
   case serviceID
   case sms
 } }
-extension RCSService.Business { public struct AddressEntry: @unchecked Sendable {
+extension RCSService.Business { public struct AddressEntry: @unchecked Sendable, Codable {
   public var address: String = ""
   public var label: String = ""
   init() {}
 } }
-extension RCSService.Business { public struct VerificationDetails: @unchecked Sendable {
+extension RCSService.Business { public struct VerificationDetails: @unchecked Sendable, Codable {
   public var isVerified: Bool = false
   public var verifiedBy: String? = nil
   public var expirationDate: Date? = nil
@@ -806,7 +806,7 @@ extension RCSService.Business { public struct MediaEntry: @unchecked Sendable {
   public var contentType: RCSService.Business.MediaEntry.ContentType = .logo
   init() {}
 } }
-extension RCSService.Business.MediaEntry { public enum Label: Sendable {
+extension RCSService.Business.MediaEntry { public enum Label: Sendable, Codable {
   case icon
 } }
 extension RCSService.Business { public struct Media: @unchecked Sendable {
@@ -814,11 +814,11 @@ extension RCSService.Business { public struct Media: @unchecked Sendable {
   public var sha256Digest: String? = nil
   init() {}
 } }
-extension RCSService.Business.MediaEntry { public enum ContentType: Sendable {
+extension RCSService.Business.MediaEntry { public enum ContentType: Sendable, Codable {
   case logo
   case other
 } }
-extension RCSService.Business { public struct Capabilities: @unchecked Sendable {
+extension RCSService.Business { public struct Capabilities: @unchecked Sendable, Codable {
   public var supportedFeatures: [RCSService.Business.Feature] = []
   public var versionID: String = ""
   init() {}
@@ -832,7 +832,7 @@ extension RCSService.Business.WelcomeMessage { public enum Content: Sendable {
   case cardCarousel(RCSService.Business.CardCarousel)
   case prefilledText(String)
 } }
-extension RCSService.Business { public enum Feature: Sendable {
+extension RCSService.Business { public enum Feature: Sendable, Codable {
   case business
   case businessStandalone
   case chat
@@ -860,7 +860,7 @@ extension RCSService { public struct GroupChatSubjectInvalidatedEvent: @unchecke
   private var _groupHandle: RCSHandle.Group?; public var groupHandle: RCSHandle.Group { get { _groupHandle ?? RCSHandle.Group() } set { _groupHandle = newValue } }
   init() {}
 } }
-extension TelephonyMessagingSession { public enum Error: Swift.Error, Sendable {
+extension TelephonyMessagingSession { public enum Error: Swift.Error, Sendable, Codable, LocalizedError {
   case invalidSession
   case serviceUnavailable
   case invalidArgument

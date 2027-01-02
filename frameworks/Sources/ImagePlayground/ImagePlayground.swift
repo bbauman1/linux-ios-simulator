@@ -29,7 +29,7 @@ extension ImagePlaygroundViewController.Delegate {
   public func imagePlaygroundViewController(_ a: ImagePlaygroundViewController, didCreateImageAt: URL) {  }
   public func imagePlaygroundViewControllerDidCancel(_ a: ImagePlaygroundViewController) {  }
 }
-public enum ImagePlaygroundPersonalizationPolicy: Sendable {
+public enum ImagePlaygroundPersonalizationPolicy: String, Sendable {
   case automatic
   case enabled
   case disabled
@@ -41,7 +41,7 @@ extension ImageCreator { public struct CreatedImage: @unchecked Sendable {
   private var _cgImage: CGImage?; public var cgImage: CGImage { get { _cgImage ?? _missing() } set { _cgImage = newValue } }
   init() {}
 } }
-extension ImageCreator { public enum Error: Swift.Error, Sendable {
+extension ImageCreator { public enum Error: Swift.Error, Sendable, CaseIterable, LocalizedError {
   case notSupported
   case unavailable
   case creationCancelled
@@ -60,7 +60,7 @@ public struct ImagePlaygroundConcept: @unchecked Sendable {
   public static func image(_ a: CGImage) -> ImagePlaygroundConcept { ImagePlaygroundConcept() }
   public static func image(_ a: URL) -> ImagePlaygroundConcept? { nil }
 }
-public struct ImagePlaygroundStyle: @unchecked Sendable {
+public struct ImagePlaygroundStyle: @unchecked Sendable, Codable, Identifiable {
   private var _which = ""
   public static var animation: ImagePlaygroundStyle { var it = ImagePlaygroundStyle(); it._which = "animation"; return it }
   public static var illustration: ImagePlaygroundStyle { var it = ImagePlaygroundStyle(); it._which = "illustration"; return it }
@@ -83,17 +83,17 @@ extension ImagePlaygroundOptions { public struct SizeSpecification: @unchecked S
   init() {}
   public static func closest(to: CGSize) -> ImagePlaygroundOptions.SizeSpecification { ImagePlaygroundOptions.SizeSpecification() }
 } }
-extension ImagePlaygroundOptions { public enum CreationStrategy: Sendable {
+extension ImagePlaygroundOptions { public enum CreationStrategy: String, Sendable, Codable {
   case automatic
   case editExisting
   case generateNew
 } }
-extension ImagePlaygroundOptions { public enum CreationVariety: Sendable {
+extension ImagePlaygroundOptions { public enum CreationVariety: String, Sendable {
   case automatic
   case high
   case low
 } }
-extension ImagePlaygroundOptions { public enum Personalization: Sendable {
+extension ImagePlaygroundOptions { public enum Personalization: String, Sendable {
   case automatic
   case disabled
   case enabled

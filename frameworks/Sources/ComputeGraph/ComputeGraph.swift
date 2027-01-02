@@ -171,12 +171,12 @@ extension ComputeNodeGraph { public struct SamplerSettings: @unchecked Sendable 
   public init(texture: MTLTextureType, address: MTLSamplerAddressMode, filter: MTLSamplerMinMagFilter) { self.texture = texture; self.address = address; self.filter = filter }
   init() {}
 } }
-extension ComputeNodeGraph { public struct Scope: @unchecked Sendable {
+extension ComputeNodeGraph { public struct Scope: @unchecked Sendable, Codable {
   public var name: String = ""
   public init(_ a: String) {  }
   init() {}
 } }
-extension ComputeNodeGraph { public struct Stage: @unchecked Sendable {
+extension ComputeNodeGraph { public struct Stage: @unchecked Sendable, Codable {
   private var _which = ""
   public var name: String = ""
   public static var compute: ComputeNodeGraph.Stage { var it = Stage(); it._which = "compute"; return it }
@@ -209,7 +209,7 @@ extension ComputeNodeGraph { public struct SwizzleChannels: @unchecked Sendable 
   public init() {  }
   public init(red: ComputeNodeGraph.SwizzleChannels.Swizzle, green: ComputeNodeGraph.SwizzleChannels.Swizzle, blue: ComputeNodeGraph.SwizzleChannels.Swizzle, alpha: ComputeNodeGraph.SwizzleChannels.Swizzle) { self.red = red; self.green = green; self.blue = blue; self.alpha = alpha }
 } }
-extension ComputeNodeGraph.SwizzleChannels { public enum Swizzle: Sendable {
+extension ComputeNodeGraph.SwizzleChannels { public enum Swizzle: String, Sendable {
   case alpha
   case blue
   case green
@@ -217,7 +217,7 @@ extension ComputeNodeGraph.SwizzleChannels { public enum Swizzle: Sendable {
   case red
   case zero
 } }
-extension ComputeNodeGraph { public enum Format: Sendable {
+extension ComputeNodeGraph { public enum Format: Sendable, CaseIterable {
   case json
   case propertyList
 } }
@@ -228,16 +228,16 @@ extension ComputeNodeGraph.Port { public struct Address: Hashable, @unchecked Se
   public var index: Int = 0
   init() {}
 } }
-extension ComputeNodeGraph.Port { public struct Options: @unchecked Sendable {
-  private var _which = ""
-  public static var argument: ComputeNodeGraph.Port.Options { var it = Options(); it._which = "argument"; return it }
-  public static var compile: ComputeNodeGraph.Port.Options { var it = Options(); it._which = "compile"; return it }
-  public static var constant: ComputeNodeGraph.Port.Options { var it = Options(); it._which = "constant"; return it }
-  public static var externalReference: ComputeNodeGraph.Port.Options { var it = Options(); it._which = "externalReference"; return it }
-  public static var optional: ComputeNodeGraph.Port.Options { var it = Options(); it._which = "optional"; return it }
-  init() {}
+extension ComputeNodeGraph.Port { public struct Options: OptionSet, Hashable, Sendable {
+  public let rawValue: Int
+  public init(rawValue: Int) { self.rawValue = rawValue }
+  public static let argument = Self(rawValue: 1 << 0)
+  public static let compile = Self(rawValue: 1 << 1)
+  public static let constant = Self(rawValue: 1 << 2)
+  public static let externalReference = Self(rawValue: 1 << 3)
+  public static let optional = Self(rawValue: 1 << 4)
 } }
-extension ComputeNodeGraph.Port { public enum Kind: Sendable {
+extension ComputeNodeGraph.Port { public enum Kind: String, Sendable {
   case context
   case dependency
   case event
@@ -245,7 +245,7 @@ extension ComputeNodeGraph.Port { public enum Kind: Sendable {
   case state
   case value
 } }
-extension ComputeNodeGraph { public enum Topology: Sendable {
+extension ComputeNodeGraph { public enum Topology: String, Sendable, CaseIterable {
   case instances
   case octagon
   case point
@@ -267,13 +267,13 @@ extension ComputeNodeGraph { public enum ValueType: Sendable {
   public static func primitive(_ a: MTLDataType) -> ComputeNodeGraph.ValueType { .none }
   public static func structure(typeName: String, layout: ComputeNodeGraph.StructureLayout) -> ComputeNodeGraph.ValueType { .none }
 } }
-public struct PortReference: @unchecked Sendable {
+public struct PortReference: @unchecked Sendable, Codable {
   public var group: Int = 0
   public var port: Int = 0
   public init(group: Int, port: Int) { self.group = group; self.port = port }
   init() {}
 }
-public enum BinaryOperation: Sendable {
+public enum BinaryOperation: String, Sendable, CaseIterable, Codable {
   case add
   case bitwiseAnd
   case bitwiseOr
@@ -293,13 +293,13 @@ public enum BinaryOperation: Sendable {
   case shiftRight
   case sub
 }
-public enum UnaryOperation: Sendable {
+public enum UnaryOperation: String, Sendable, CaseIterable, Codable {
   case bitwiseNot
   case logicalNot
   case negate
   case oneMinus
 }
-public enum StandardLibraryFunction: Sendable {
+public enum StandardLibraryFunction: String, Sendable, CaseIterable, Codable {
   case abs
   case acos
   case acosh
@@ -427,7 +427,7 @@ extension ComputeGraphSimulation { public struct SimulationRate: @unchecked Send
   public static var `default`: ComputeGraphSimulation.SimulationRate { var it = SimulationRate(); it._which = "default"; return it }
   public init() {  }
 } }
-extension ComputeGraphSimulation.SimulationRate { public enum Mode: Sendable {
+extension ComputeGraphSimulation.SimulationRate { public enum Mode: String, Sendable, CaseIterable, Codable {
   case fixedFrequency
   case fixedTime
   case variable
@@ -441,19 +441,19 @@ public struct ElementSpawnParameters: @unchecked Sendable {
   public init(position: SIMD3<Float>, velocity: SIMD3<Float>, size: SIMD2<Float>, color: SIMD4<Float>, lifetime: Float) { self.position = position; self.velocity = velocity; self.size = size; self.color = color; self.lifetime = lifetime }
   init() {}
 }
-public enum ElementGrouping: Sendable {
+public enum ElementGrouping: String, Sendable, CaseIterable, Codable {
   case grouped
   case strips
   case ungrouped
 }
-public enum Sorting: Sendable {
+public enum Sorting: String, Sendable, CaseIterable, Codable {
   case age
   case backToFront
   case frontToBack
   case none
   case timeToLive
 }
-public enum AddressSpace: Sendable {
+public enum AddressSpace: Sendable, Codable {
   case constant
   case device
   case thread
@@ -463,7 +463,7 @@ public enum CoordinateSpace: Sendable {
   case local
   case world
 }
-public enum StripOrientation: Sendable {
+public enum StripOrientation: String, Sendable, CaseIterable, Codable {
   case auto
   case deriveFromYAxis
   case deriveFromZAxis

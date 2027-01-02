@@ -73,11 +73,11 @@ public struct MLOptimizationHints: @unchecked Sendable {
   public var specializationStrategy: MLOptimizationHints.SpecializationStrategy = .`default`
   public init() {  }
 }
-extension MLOptimizationHints { public enum ReshapeFrequency: Sendable {
+extension MLOptimizationHints { public enum ReshapeFrequency: String, Sendable {
   case frequent
   case infrequent
 } }
-extension MLOptimizationHints { public enum SpecializationStrategy: Sendable {
+extension MLOptimizationHints { public enum SpecializationStrategy: String, Sendable {
   case `default`
   case fastPrediction
 } }

@@ -177,7 +177,7 @@ open class CGPDFStructureElement: NSObject, @unchecked Sendable {
   open func addChild(_ a: CGPDFStructureElement) -> OSStatus { _idle(); return -4 }
   open func addMarkedContentItem(_ a: CGPDFMarkedContentItem) -> OSStatus { _idle(); return -4 }
 }
-extension CGPDFStructureElement { public struct Attributes: @unchecked Sendable {
+extension CGPDFStructureElement { public struct Attributes: @unchecked Sendable, Codable {
   public var actualText: String? = nil
   public var alternativeText: String? = nil
   public var expansionText: String? = nil
@@ -240,7 +240,7 @@ public enum CGComponent: UInt32, Sendable {
   case integer8Bit = 1
   case unknown = 0
 }
-public enum CGContentToneMappingInfo: Sendable {
+public enum CGContentToneMappingInfo: Sendable, Identifiable {
   case `default`(CGContentToneMappingInfo.DefaultOptions)
   case exrGamma(CGContentToneMappingInfo.EXRGammaOptions)
   case imageSpecificLumaScaling(CGContentToneMappingInfo.DefaultOptions)
@@ -279,7 +279,7 @@ extension CGContentToneMappingInfo { public enum LightLevel: Sendable {
   case nits(Int)
   case relative(Float)
 } }
-public enum CGImageComponentInfo: UInt32, Sendable {
+public enum CGImageComponentInfo: UInt32, Sendable, CaseIterable {
   case float = 256
   case integer = 0
 }

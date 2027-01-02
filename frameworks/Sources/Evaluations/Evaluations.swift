@@ -40,7 +40,7 @@ public struct StructuredTranscript: @unchecked Sendable {
   public var prompts: [String] = []
   init() {}
 }
-public enum StructuredValue: Sendable {
+public enum StructuredValue: Sendable, Codable {
   case string(String)
   case int(Int)
   case double(Double)
@@ -92,34 +92,34 @@ extension EvaluationResult { public enum DataFrameKind: Sendable {
   case detailed
   case summary
 } }
-public enum EvaluationError: Swift.Error, Sendable {
+public enum EvaluationError: Swift.Error, Sendable, LocalizedError {
   case duplicateMetricName(name: String)
   case missingTranscript(evaluatorType: String)
 }
-public enum EvaluatorError: Swift.Error, Sendable {
+public enum EvaluatorError: Swift.Error, Sendable, LocalizedError {
   case failed(evaluator: (any EvaluatorProtocol)?, evaluatorType: String, reason: String)
 }
-public enum SubjectInferenceError: Swift.Error, Sendable {
+public enum SubjectInferenceError: Swift.Error, Sendable, Codable, LocalizedError {
   case failed(reason: String)
 }
-public enum EvaluationResultsError: Swift.Error, Sendable {
+public enum EvaluationResultsError: Swift.Error, Sendable, LocalizedError {
   case emptyJSONFile
   case fileNotFound(URL)
   case invalidJSONFormat
 }
-public struct ModelSample: @unchecked Sendable {
+public struct ModelSample: @unchecked Sendable, Codable {
   public var promptDescription: String = ""
   public var instructionsDescription: String? = nil
   private var _input: ModelSampleInput?; public var input: ModelSampleInput { get { _input ?? ModelSampleInput() } set { _input = newValue } }
   public var expectations: TrajectoryExpectation? = nil
   init() {}
 }
-public struct ModelSampleInput: @unchecked Sendable {
+public struct ModelSampleInput: @unchecked Sendable, Codable {
   public var instructionsDescription: String? = nil
   public var promptDescription: String = ""
   init() {}
 }
-public struct ModelSampleOutput: @unchecked Sendable {
+public struct ModelSampleOutput: @unchecked Sendable, Codable {
   init() {}
 }
 public protocol ModelSampleProtocol {
@@ -218,7 +218,7 @@ extension MetricsAggregator { public struct Group: @unchecked Sendable {
   public func computeVariance(of: Metric) {  }
   public func custom(of: Metric, label: String, _ c: @escaping ([Double]) -> Double) {  }
 } }
-public struct AggregateMetric: @unchecked Sendable {
+public struct AggregateMetric: @unchecked Sendable, Codable {
   public var group: String? = nil
   public var label: String = ""
   private var _operation: AggregationOperation?; public var operation: AggregationOperation { get { _operation ?? _missing() } set { _operation = newValue } }
@@ -238,7 +238,7 @@ public enum AggregationOperation: Sendable, Codable {
   case variance(of: Metric)
   public var label: String { "" }
 }
-public struct EvaluationRunErrors: @unchecked Sendable {
+public struct EvaluationRunErrors: @unchecked Sendable, Codable {
   private var _which = ""
   public var hasFailures: Bool = false
   public static var clean: EvaluationRunErrors { var it = EvaluationRunErrors(); it._which = "clean"; return it }
@@ -263,7 +263,7 @@ public enum ScoringMode: Sendable {
   case continuous
   case discrete
 }
-public enum ModelJudgeError: Swift.Error, Sendable {
+public enum ModelJudgeError: Swift.Error, Sendable, LocalizedError {
   case invalidResponse(String)
   case invalidScore(dimension: String, value: String)
   case jsonDecodingFailed(response: String, underlying: any Error)
@@ -314,7 +314,7 @@ public struct ToolCallEvaluator: @unchecked Sendable {
   public init(allPass: Metric, percentagePass: Metric) { self.allPass = allPass; self.percentagePass = percentagePass }
   init() {}
 }
-public struct TrajectoryExpectation: @unchecked Sendable {
+public struct TrajectoryExpectation: @unchecked Sendable, Codable {
   public var ordered: [ToolExpectation] = []
   public var unordered: [ToolExpectation] = []
   public var disallowed: [ToolExpectation] = []
@@ -345,7 +345,7 @@ public enum ArgumentMatcher: Sendable, Codable {
   case hasSuffix(argumentName: String, suffix: String)
   case naturalLanguage(argumentName: String, criteria: String)
 }
-public enum ArgumentValue: Sendable {
+public enum ArgumentValue: Sendable, Codable {
   case string(String)
   case int(Int)
   case double(Double)

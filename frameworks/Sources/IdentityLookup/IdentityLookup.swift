@@ -123,7 +123,7 @@ public protocol LiveCallerIDLookupProtocol {
 }
 public protocol LiveCallerIDLookupExtensionConfiguration {
 }
-public struct LiveCallerIDLookupExtensionContext: @unchecked Sendable {
+public struct LiveCallerIDLookupExtensionContext: @unchecked Sendable, Codable {
   public var serviceURL: URL = URL(fileURLWithPath: "/")
   public var tokenIssuerURL: URL = URL(fileURLWithPath: "/")
   public var userTierToken: Data = Data()

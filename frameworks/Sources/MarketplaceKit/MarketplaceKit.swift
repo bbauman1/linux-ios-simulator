@@ -29,7 +29,7 @@ open class AppLibrary: NSObject, @unchecked Sendable {
   open func requestAppInstallation(for a: URL, account: String, installVerificationToken: String) async throws { throw _unavailable() }
   open func requestAppUpdate(for a: URL, account: String, installVerificationToken: String) async throws { throw _unavailable() }
 }
-extension AppLibrary { open class App: NSObject, @unchecked Sendable {
+extension AppLibrary { open class App: NSObject, @unchecked Sendable, Identifiable {
   open var installedMetadata: AppLibrary.App.Metadata? = nil
   open var installation: AppLibrary.App.Installation? = nil
   open var isInstalled: Bool = false
@@ -58,12 +58,12 @@ extension AppLibrary { public struct InstallationRequest: @unchecked Sendable {
   public init(alternativeDistributionPackageURL: URL, account: String, installVerificationToken: String) { self.alternativeDistributionPackageURL = alternativeDistributionPackageURL; self.account = account; self.installVerificationToken = installVerificationToken }
   init() {}
 } }
-extension AppLibrary { public struct ExceptionRequest: @unchecked Sendable {
+extension AppLibrary { public struct ExceptionRequest: @unchecked Sendable, Codable {
   public var appleItemID: AppleItemID = 0
   public var status: AppLibrary.ExceptionRequest.Status = .approved
   init() {}
 } }
-extension AppLibrary.ExceptionRequest { public enum Status: Sendable {
+extension AppLibrary.ExceptionRequest { public enum Status: String, Sendable, Codable {
   case approved
   case declined
   case pending
@@ -83,7 +83,7 @@ public struct AutomaticUpdate: @unchecked Sendable {
   public init(appleItemID: AppleItemID, alternativeDistributionPackage: URL, account: String, installVerificationToken: String) { self.appleItemID = appleItemID; self.alternativeDistributionPackage = alternativeDistributionPackage; self.account = account; self.installVerificationToken = installVerificationToken }
   init() {}
 }
-public struct InstallRequirements: @unchecked Sendable {
+public struct InstallRequirements: @unchecked Sendable, Codable {
   public var ageRatingRank: Int? = nil
   public var expectedInstallSize: UInt64? = nil
   public var minimumSystemVersion: String? = nil
@@ -129,7 +129,7 @@ extension ActionButton { public enum Action: Sendable {
   case install(InstallConfiguration)
   case launch(AppleItemID)
 } }
-extension ActionButton { public enum ButtonImagePlacement: Sendable {
+extension ActionButton { public enum ButtonImagePlacement: String, Sendable {
   case bottom
   case leading
   case top
@@ -166,7 +166,7 @@ public enum BatchInstallConfirmationResult: Sendable {
   case cancel
   case confirmed(installVerificationTokens: [AppleItemID : String], authenticationContext: LAContext?)
 }
-public enum MarketplaceDisplayOption: Sendable {
+public enum MarketplaceDisplayOption: Sendable, Codable {
   case authentication(account: String)
   case productPage(appleItemID: AppleItemID, appleVersionID: AppleVersionID?)
   case searchResults(query: String)
@@ -189,12 +189,14 @@ public enum AppDistributor: Sendable {
 public enum TransactionReporting: Sendable {
   public static func token(for a: TransactionReporting.TokenType) async throws -> String { throw _unavailable() }
 }
-extension TransactionReporting { public struct TokenType: @unchecked Sendable {
+extension TransactionReporting { public struct TokenType: RawRepresentable, Hashable, @unchecked Sendable {
+  public var rawValue: String { _which }
+  public init(rawValue: String) { _which = rawValue }
   private var _which = ""
   public static var coreTechnology: TransactionReporting.TokenType { var it = TokenType(); it._which = "coreTechnology"; return it }
   init() {}
 } }
-public enum MarketplaceKitError: Swift.Error, Sendable {
+public enum MarketplaceKitError: Swift.Error, Sendable, Codable {
   case minimumPlatformVersionNotSatisfied(String)
   case missingCapabilities([String])
   case noSupportedVariant

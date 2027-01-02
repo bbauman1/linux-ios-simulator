@@ -43,7 +43,7 @@ extension MediaDeviceExtension {
 }
 public protocol MediaDeviceExtensionConfiguration {
 }
-public struct MediaOutputDevice: Hashable, @unchecked Sendable {
+public struct MediaOutputDevice: Hashable, @unchecked Sendable, Identifiable {
   public static func == (a: Self, b: Self) -> Bool { String(describing: a) == String(describing: b) }; public func hash(into h: inout Hasher) { h.combine(String(describing: self)) }
   public var canGroupWithCurrentlyActivatedDevices: Bool = false
   public var canMute: Bool = false
@@ -69,13 +69,13 @@ extension MediaOutputDevice.AuthorizationMethod { public struct CodeLength: @unc
   public static var sixCharacter: MediaOutputDevice.AuthorizationMethod.CodeLength { var it = CodeLength(); it._which = "sixCharacter"; return it }
   init() {}
 } }
-extension MediaOutputDevice { public struct Capabilities: @unchecked Sendable {
-  private var _which = ""
-  public static var appLaunch: MediaOutputDevice.Capabilities { var it = Capabilities(); it._which = "appLaunch"; return it }
-  public static var realtimeAudioStreaming: MediaOutputDevice.Capabilities { var it = Capabilities(); it._which = "realtimeAudioStreaming"; return it }
-  public static var realtimeVideoStreaming: MediaOutputDevice.Capabilities { var it = Capabilities(); it._which = "realtimeVideoStreaming"; return it }
-  public static var urlPlayback: MediaOutputDevice.Capabilities { var it = Capabilities(); it._which = "urlPlayback"; return it }
-  init() {}
+extension MediaOutputDevice { public struct Capabilities: OptionSet, Hashable, Sendable {
+  public let rawValue: Int
+  public init(rawValue: Int) { self.rawValue = rawValue }
+  public static let appLaunch = Self(rawValue: 1 << 0)
+  public static let realtimeAudioStreaming = Self(rawValue: 1 << 1)
+  public static let realtimeVideoStreaming = Self(rawValue: 1 << 2)
+  public static let urlPlayback = Self(rawValue: 1 << 3)
 } }
 extension MediaOutputDevice { public enum DeviceType: Sendable {
   case desktopComputer
@@ -92,7 +92,7 @@ extension MediaOutputDevice { public enum VolumeControl: Sendable {
   case none
   case relative
 } }
-open class MediaOutputSession: NSObject, @unchecked Sendable {
+open class MediaOutputSession: NSObject, @unchecked Sendable, Identifiable {
   open var id: String = ""
 }
 open class MediaDeviceRoutingManager: NSObject, @unchecked Sendable {
@@ -118,7 +118,7 @@ extension RealtimeSampleHandling {
   public func startRealtimeSampleDelivery(session: MediaOutputSession) {  }
   public func stopRealtimeSampleDelivery(session: MediaOutputSession) {  }
 }
-public struct MediaDeviceError: CustomNSError, Hashable, Sendable {
+public struct MediaDeviceError: CustomNSError, Hashable, Sendable, LocalizedError {
   public let code: Code; public var userInfo: [String: String] = [:]
   public init(_ code: Code, userInfo: [String: String] = [:]) { self.code = code; self.userInfo = userInfo }
   public static var errorDomain: String { "MediaDeviceErrorDomain" }

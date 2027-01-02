@@ -166,7 +166,7 @@ public struct SafariSettings: ManagedSettingsGroup, Codable, @unchecked Sendable
   public static var denyAutoFill: SettingMetadata<Bool> { .init(false) }
   init() {}
 }
-extension SafariSettings { public enum CookiePolicy: Codable, Sendable {
+extension SafariSettings { public enum CookiePolicy: Int, Codable, Sendable {
   case always
   case currentWebsite
   case never
@@ -202,7 +202,7 @@ extension ManagedSettingsStore { public struct TokenExpiryMessage: NotificationC
   public static var name: Notification.Name { Notification.Name("ManagedSettingsStoreTokenExpiry") }
   init() {}
 } }
-public enum ShieldAction: Sendable {
+public enum ShieldAction: Int, Sendable {
   case primaryButtonPressed
   case secondaryButtonPressed
   case firstSecondarySubmenuItemPressed
@@ -217,7 +217,7 @@ open class ShieldActionDelegate: NSObject, @unchecked Sendable {
   open func handle(action: ShieldAction, for b: ActivityCategoryToken) async -> ShieldActionResponse { await withCheckedContinuation { (done: CheckedContinuation<ShieldActionResponse, Never>) in handle(action: action, for: b, completionHandler: { x in done.resume(returning: x) }) } }
   open func handle(action: ShieldAction, for b: WebDomainToken) async -> ShieldActionResponse { await withCheckedContinuation { (done: CheckedContinuation<ShieldActionResponse, Never>) in handle(action: action, for: b, completionHandler: { x in done.resume(returning: x) }) } }
 }
-public enum ShieldActionResponse: Sendable {
+public enum ShieldActionResponse: Int, Sendable {
   case close
   case `defer`
   case none

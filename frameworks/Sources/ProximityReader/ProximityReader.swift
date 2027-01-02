@@ -162,7 +162,7 @@ extension PaymentCardVerificationRequest { public enum Reason: Sendable {
   case saveCard
   case other
 } }
-public struct PaymentCardReadResult: @unchecked Sendable {
+public struct PaymentCardReadResult: @unchecked Sendable, Identifiable {
   public var generalCardData: String? = nil
   public var paymentCardData: String? = nil
   public var outcome: PaymentCardReadResult.ReadOutcome = .success
@@ -197,7 +197,7 @@ open class VASRequest: NSObject, @unchecked Sendable {
   open var userInterfaceLanguage: Locale.Language? = nil
   public convenience init(vasMerchants: [VASRequest.Merchant], localizedVASType: String) { self.init(); self.vasMerchants = vasMerchants; self.localizedVASType = localizedVASType }
 }
-extension VASRequest { public struct Merchant: @unchecked Sendable {
+extension VASRequest { public struct Merchant: @unchecked Sendable, Identifiable {
   public var localizedName: String = ""
   public var url: URL? = nil
   public var shouldSendURLOnly: Bool = false
@@ -206,19 +206,19 @@ extension VASRequest { public struct Merchant: @unchecked Sendable {
   public init(id: String, url: URL? = nil, localizedName: String? = nil) { self.id = id; self.url = url }
   init() {}
 } }
-public struct VASReadResult: @unchecked Sendable {
+public struct VASReadResult: @unchecked Sendable, Identifiable {
   public var entries: [VASReadResult.ReadEntry] = []
   public var id: String = ""
   public init(id: String, entries: [VASReadResult.ReadEntry]) { self.id = id; self.entries = entries }
   init() {}
 }
-extension VASReadResult { public struct ReadEntry: @unchecked Sendable {
+extension VASReadResult { public struct ReadEntry: @unchecked Sendable, Identifiable {
   public var customerVASData: Data? = nil
   public var status: VASReadResult.ReadEntry.Status = .success
   public var id: String = ""
   init() {}
 } }
-extension VASReadResult.ReadEntry { public enum Status: Sendable {
+extension VASReadResult.ReadEntry { public enum Status: String, Sendable {
   case success
   case incorrectData
   case unsupportedApplicationVersion
@@ -252,7 +252,7 @@ extension PaymentCardReaderStore { public enum StoreError: Swift.Error, Sendable
   case storeAndForwardResultsNotFound
   case unknown(code: Int)
 } }
-public struct StoreAndForwardBatch: @unchecked Sendable {
+public struct StoreAndForwardBatch: @unchecked Sendable, Encodable, Identifiable {
   public var id: String = ""
   public var count: Int = 0
   public var intermediateCertificate: [String] = []
@@ -261,7 +261,7 @@ public struct StoreAndForwardBatch: @unchecked Sendable {
   public var signature: String = ""
   init() {}
 }
-extension StoreAndForwardBatch { public struct StoredPaymentCardReadResult: @unchecked Sendable {
+extension StoreAndForwardBatch { public struct StoredPaymentCardReadResult: @unchecked Sendable, Encodable, Identifiable {
   public var generalCardData: String = ""
   public var id: String = ""
   public var paymentCardData: String = ""
@@ -838,7 +838,7 @@ public struct MobileDocumentHolderName: @unchecked Sendable {
   public var name: String = ""
   init() {}
 }
-public enum MobileDocumentReaderError: Swift.Error, Sendable {
+public enum MobileDocumentReaderError: Swift.Error, Sendable, LocalizedError {
   case cancelled
   case invalidRequest
   case invalidResponse
@@ -1022,12 +1022,12 @@ extension ProximityReaderDiscovery { public enum Topic: Sendable {
 extension ProximityReaderDiscovery.Topic { public enum Payment: Sendable {
   case howToTap
 } }
-extension ProximityReaderDiscovery { public struct Content: @unchecked Sendable {
+extension ProximityReaderDiscovery { public struct Content: @unchecked Sendable, Identifiable {
   public var id: String = ""
   public var description: String = ""
   init() {}
 } }
-extension ProximityReaderDiscovery { public enum ContentError: Swift.Error, Sendable {
+extension ProximityReaderDiscovery { public enum ContentError: Swift.Error, Sendable, LocalizedError {
   case contentNotFound
   case contentDisplayFailed
   case notSupported

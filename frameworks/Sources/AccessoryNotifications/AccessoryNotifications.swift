@@ -8,13 +8,13 @@ func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
 open class AccessoryNotificationCenter: NSObject, @unchecked Sendable {
 }
-public enum ForwardingDecision: Sendable {
+public enum ForwardingDecision: Sendable, Codable {
   case allow
   case deny
   case limited
   case undetermined
 }
-open class NotificationsForwarding: NSObject, @unchecked Sendable {
+open class NotificationsForwarding: NSObject, @unchecked Sendable, Identifiable {
   public convenience init(_ a: @escaping () -> any NotificationsForwarding.AccessoryNotificationsHandler) { self.init() }
 }
 extension NotificationsForwarding { open class Session: NSObject, @unchecked Sendable {
@@ -63,31 +63,31 @@ public struct AccessoryNotification: @unchecked Sendable {
   public init(identifier: AccessoryNotification.Identifier, sourceName: String, deliveryDate: Date, displayDate: AccessoryNotification.DisplayDate, title: String? = nil, subtitle: String? = nil, body: NSAttributedString? = nil, threadIdentifier: String? = nil, attributes: AccessoryNotification.Attributes, summary: NSAttributedString? = nil, actions: [AccessoryNotification.Action], sourceIcon: AccessoryNotification.File? = nil, contextIcon: AccessoryNotification.File? = nil, attachments: [AccessoryNotification.File]) { self.identifier = identifier; self.sourceName = sourceName; self.deliveryDate = deliveryDate; self.displayDate = displayDate; self.title = title; self.subtitle = subtitle; self.body = body; self.threadIdentifier = threadIdentifier; self.attributes = attributes; self.summary = summary; self.actions = actions; self.sourceIcon = sourceIcon; self.contextIcon = contextIcon; self.attachments = attachments }
   init() {}
 }
-extension AccessoryNotification { public struct Attributes: @unchecked Sendable {
-  private var _which = ""
-  public static var critical: AccessoryNotification.Attributes { var it = Attributes(); it._which = "critical"; return it }
-  public static var priority: AccessoryNotification.Attributes { var it = Attributes(); it._which = "priority"; return it }
-  public static var timeSensitive: AccessoryNotification.Attributes { var it = Attributes(); it._which = "timeSensitive"; return it }
-  init() {}
+extension AccessoryNotification { public struct Attributes: OptionSet, Hashable, Codable, Sendable {
+  public let rawValue: Int
+  public init(rawValue: Int) { self.rawValue = rawValue }
+  public static let critical = Self(rawValue: 1 << 0)
+  public static let priority = Self(rawValue: 1 << 1)
+  public static let timeSensitive = Self(rawValue: 1 << 2)
 } }
-extension AccessoryNotification { public struct File: @unchecked Sendable {
+extension AccessoryNotification { public struct File: @unchecked Sendable, Codable {
   public var url: URL = URL(fileURLWithPath: "/")
   private var _type: UTType?; public var type: UTType { get { _type ?? .data } set { _type = newValue } }
   init() {}
 } }
-extension AccessoryNotification { public struct Identifier: @unchecked Sendable {
+extension AccessoryNotification { public struct Identifier: @unchecked Sendable, Codable {
   public var notificationIdentifier: String = ""
   public var sourceIdentifier: String = ""
   public init(notificationIdentifier: String, sourceIdentifier: String) { self.notificationIdentifier = notificationIdentifier; self.sourceIdentifier = sourceIdentifier }
   init() {}
 } }
-extension AccessoryNotification { public enum DisplayDate: Sendable {
+extension AccessoryNotification { public enum DisplayDate: Sendable, Codable {
   case allDayDate(Date)
   case contentDate(Date)
   case deliveryDate
   case hideDate
 } }
-extension AccessoryNotification { public struct Action: @unchecked Sendable {
+extension AccessoryNotification { public struct Action: @unchecked Sendable, Codable {
   public var identifier: String = ""
   public var title: String? = nil
   public var type: AccessoryNotification.Action.ActionType = .dismiss
@@ -96,12 +96,12 @@ extension AccessoryNotification { public struct Action: @unchecked Sendable {
   public init(identifier: String, title: String? = nil, type: AccessoryNotification.Action.ActionType, isDestructive: Bool) { self.identifier = identifier; self.title = title; self.type = type; self.isDestructive = isDestructive }
   init() {}
 } }
-extension AccessoryNotification.Action { public enum ActionType: Sendable {
+extension AccessoryNotification.Action { public enum ActionType: Sendable, Codable {
   case dismiss
   case background
   case textInput(placeholder: String)
 } }
-public struct AlertingContext: @unchecked Sendable {
+public struct AlertingContext: @unchecked Sendable, Codable {
   public var shouldAlert: Bool = false
   public var notificationCanAlert: Bool = false
   public var isSuppressedByFocus: Bool = false
@@ -110,18 +110,18 @@ public struct AlertingContext: @unchecked Sendable {
   public init(notificationCanAlert: Bool, suppressedByFocus: Bool, kind: AlertingContext.Kind, sound: AlertingContext.Sound? = nil) { self.notificationCanAlert = notificationCanAlert; self.kind = kind; self.sound = sound }
   init() {}
 }
-extension AlertingContext { public enum Kind: Sendable {
+extension AlertingContext { public enum Kind: Sendable, Codable {
   case notification
   case incomingCall
   case alarm
   case timer
   case activeCall
 } }
-extension AlertingContext { public struct Sound: @unchecked Sendable {
+extension AlertingContext { public struct Sound: @unchecked Sendable, Codable {
   public var shouldIgnoreSilentMode: Bool = false
   init() {}
 } }
-public struct NotificationResponse: @unchecked Sendable {
+public struct NotificationResponse: @unchecked Sendable, Codable {
   public var actionIdentifier: String = ""
   public var notificationIdentifier: String = ""
   public var sourceIdentifier: String = ""
@@ -129,7 +129,7 @@ public struct NotificationResponse: @unchecked Sendable {
   public init(sourceIdentifier: String, notificationIdentifier: String, actionIdentifier: String, userText: String? = nil) { self.sourceIdentifier = sourceIdentifier; self.notificationIdentifier = notificationIdentifier; self.actionIdentifier = actionIdentifier; self.userText = userText }
   init() {}
 }
-public enum AccessoryError: Swift.Error, Sendable {
+public enum AccessoryError: Swift.Error, Sendable, Codable {
   case unsupportedAccessory
   case unsupportedPlatform
   case accessoryNotificationsUnavailable

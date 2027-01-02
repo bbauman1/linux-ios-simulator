@@ -37,7 +37,7 @@ extension RoomCaptureSession { public struct Configuration: @unchecked Sendable 
   public var isCoachingEnabled: Bool = false
   public init() {  }
 } }
-extension RoomCaptureSession { public enum CaptureError: Swift.Error, Sendable {
+extension RoomCaptureSession { public enum CaptureError: Swift.Error, Sendable, LocalizedError {
   case deviceNotSupported
   case deviceTooHot
   case exceedSceneSizeLimit
@@ -108,13 +108,13 @@ extension CapturedRoom.Surface { public enum Category: Sendable {
   case wall
   case window
 } }
-extension CapturedRoom.Surface { public enum Edge: Sendable {
+extension CapturedRoom.Surface { public enum Edge: Sendable, CaseIterable, Codable {
   case top
   case bottom
   case left
   case right
 } }
-extension CapturedRoom.Surface { public struct Curve: @unchecked Sendable {
+extension CapturedRoom.Surface { public struct Curve: @unchecked Sendable, Codable {
   private var _startAngle: Measurement<UnitAngle>?; public var startAngle: Measurement<UnitAngle> { get { _startAngle ?? Measurement(value: 0, unit: .baseUnit()) } set { _startAngle = newValue } }
   private var _endAngle: Measurement<UnitAngle>?; public var endAngle: Measurement<UnitAngle> { get { _endAngle ?? Measurement(value: 0, unit: .baseUnit()) } set { _endAngle = newValue } }
   public var radius: Float = 0
@@ -134,7 +134,7 @@ extension CapturedRoom { public struct Object: Codable, @unchecked Sendable {
   init() {}
   public func attribute<T>(of: T.Type) -> T? { nil }
 } }
-extension CapturedRoom.Object { public enum Category: Sendable {
+extension CapturedRoom.Object { public enum Category: Sendable, CaseIterable, Codable {
   case bathtub
   case bed
   case chair
@@ -162,7 +162,7 @@ extension CapturedRoom { public struct Section: Codable, @unchecked Sendable {
   public var center: simd_float3 = .zero
   init() {}
 } }
-extension CapturedRoom.Section { public enum Label: Sendable {
+extension CapturedRoom.Section { public enum Label: String, Sendable, Codable {
   case livingRoom
   case kitchen
   case diningRoom
@@ -170,7 +170,7 @@ extension CapturedRoom.Section { public enum Label: Sendable {
   case bathroom
   case unidentified
 } }
-extension CapturedRoom { public enum Confidence: Sendable {
+extension CapturedRoom { public enum Confidence: Sendable, Codable {
   case high
   case medium
   case low
@@ -240,42 +240,42 @@ public enum CapturedElementCategory: Sendable {
   case object(CapturedRoom.Object.Category)
   case surface(CapturedRoom.Surface.Category)
 }
-public enum ChairType: Sendable {
+public enum ChairType: String, Sendable, CaseIterable {
   case dining
   case stool
   case swivel
   case unidentified
 }
-public enum ChairArmType: Sendable {
+public enum ChairArmType: String, Sendable, CaseIterable {
   case existing
   case missing
 }
-public enum ChairLegType: Sendable {
+public enum ChairLegType: String, Sendable, CaseIterable {
   case four
   case star
   case unidentified
 }
-public enum ChairBackType: Sendable {
+public enum ChairBackType: String, Sendable, CaseIterable {
   case existing
   case missing
 }
-public enum SofaType: Sendable {
+public enum SofaType: String, Sendable, CaseIterable {
   case rectangular
   case singleSeat
   case lShaped
   case lShapedExtension
   case unidentified
 }
-public enum StorageType: Sendable {
+public enum StorageType: String, Sendable, CaseIterable {
   case cabinet
   case shelf
 }
-public enum TableType: Sendable {
+public enum TableType: String, Sendable, CaseIterable {
   case dining
   case coffee
   case unidentified
 }
-public enum TableShapeType: Sendable {
+public enum TableShapeType: String, Sendable, CaseIterable {
   case rectangular
   case circularElliptic
   case lShaped
@@ -301,7 +301,7 @@ extension RoomBuilder { public enum BuildError: Swift.Error, Sendable {
 open class StructureBuilder: NSObject, @unchecked Sendable {
   open func capturedStructure(from: [CapturedRoom]) async throws -> CapturedStructure { throw _unavailable() }
 }
-extension StructureBuilder { public enum BuildError: Swift.Error, Sendable {
+extension StructureBuilder { public enum BuildError: Swift.Error, Sendable, LocalizedError {
   case deviceNotSupported
   case exceedSceneSizeLimit
   case insufficientInput

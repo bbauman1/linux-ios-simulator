@@ -56,7 +56,7 @@ struct Registry: Sendable {
     }
 }
 
-public struct UTTagClass: RawRepresentable, Hashable, Sendable {
+public struct UTTagClass: RawRepresentable, Hashable, Sendable, Codable {
     public let rawValue: String
     public init(rawValue: String) { self.rawValue = rawValue }
     public static let filenameExtension = UTTagClass(rawValue: "public.filename-extension")

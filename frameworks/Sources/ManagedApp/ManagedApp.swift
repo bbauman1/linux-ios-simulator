@@ -21,7 +21,7 @@ open class ManagedAppPasswordsProvider: NSObject, @unchecked Sendable {
   public var identifiers: some AsyncSequence<Array<String>, Never> { AsyncStream<Array<String>> { $0.finish() } }
   open func password(withIdentifier: String) async throws(ManagedAppError) -> String { "" }
 }
-public enum ManagedAppError: Swift.Error, Sendable {
+public enum ManagedAppError: Swift.Error, Sendable, LocalizedError {
   case invalidIdentifier
   case internalError
   case serverError
@@ -34,7 +34,7 @@ extension ManagedAppConfigurationDecodingError {
   public var code: ManagedAppConfigurationDecodingErrorCode { [] }
   public var message: String { "" }
 }
-public struct ManagedAppConfigurationDecodingErrorCode: OptionSet, @unchecked Sendable {
+public struct ManagedAppConfigurationDecodingErrorCode: OptionSet, @unchecked Sendable, Codable {
   public let rawValue: Int
   public init(rawValue: Int) { self.rawValue = rawValue }
   public static var dataCorrupted: Int { 0 }

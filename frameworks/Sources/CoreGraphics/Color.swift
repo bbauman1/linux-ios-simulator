@@ -4,7 +4,7 @@ public enum CGColorSpaceModel: Int32, Sendable { case unknown = -1, monochrome, 
 public enum CGColorRenderingIntent: Int32, Sendable { case defaultIntent, absoluteColorimetric, relativeColorimetric, perceptual, saturation }
 
 /// Drawing happens in sRGB. Colors of other spaces are converted, see Spaces.swift; pictures are not.
-public final class CGColorSpace: Hashable, Sendable {
+public final class CGColorSpace: Hashable, Sendable, Codable {
     public let model: CGColorSpaceModel
     let identifier: String
     /// Set for spaces that were made from numbers or a profile, which have no name
@@ -54,7 +54,7 @@ public func CGColorSpaceCreateDeviceRGB() -> CGColorSpace { CGColorSpace("kCGCol
 public func CGColorSpaceCreateDeviceGray() -> CGColorSpace { CGColorSpace("kCGColorSpaceDeviceGray", .monochrome) }
 public func CGColorSpaceCreateDeviceCMYK() -> CGColorSpace { CGColorSpace("kCGColorSpaceDeviceCMYK", .cmyk) }
 
-public final class CGColor: Hashable, Sendable, _ExpressibleByColorLiteral {
+public final class CGColor: Hashable, Sendable, _ExpressibleByColorLiteral, Codable {
     private let space: CGColorSpace
     private let values: [CGFloat]  // alpha is last
 

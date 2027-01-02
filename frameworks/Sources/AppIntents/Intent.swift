@@ -275,7 +275,7 @@ public struct IntentCollectionSize: ExpressibleByIntegerLiteral, Sendable { let 
   @_disfavoredOverload public subscript<V>(dynamicMember path: KeyPath<Intent, V>) -> V { intent[keyPath: path] }
 }
 
-public struct IntentFile: Hashable, Sendable {
+public struct IntentFile: Hashable, Sendable, Codable {
   private var contents: Data?
   public var fileURL: URL?, filename: String, type: UTType?, removedOnCompletion = false
   public init(data: Data, filename: String, type: UTType? = nil) { contents = data; self.filename = filename; self.type = type }

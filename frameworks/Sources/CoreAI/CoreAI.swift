@@ -215,7 +215,7 @@ extension NDArray { public struct MutableRawView: @unchecked Sendable {
   public func mutatingSlice(at: [any NDArray.RangeExpression]) -> NDArray.MutableRawView { NDArray.MutableRawView() }
   public func withUnsafeMutableBytes<R, E>(_ a: (UnsafeMutableRawPointer, Span<Int>, Span<Int>) throws(E) -> R) throws(E) -> R { _missing("withUnsafeMutableBytes") }
 } }
-extension NDArray { public enum ScalarType: Sendable {
+extension NDArray { public enum ScalarType: Sendable, CaseIterable {
   case float16
   case float32
   case float64
@@ -281,7 +281,7 @@ open class AIModelCache: NSObject, @unchecked Sendable {
   open func deleteAll() throws { throw _unavailable() }
   public static func deleteEntry(referencedBy: Data) throws { throw _unavailable() }
 }
-extension AIModelCache { public struct Policy: @unchecked Sendable {
+extension AIModelCache { public struct Policy: @unchecked Sendable, Codable {
   private var _which = ""
   public static var `default`: AIModelCache.Policy { var it = Policy(); it._which = "default"; return it }
   public static var persistent: AIModelCache.Policy { var it = Policy(); it._which = "persistent"; return it }
@@ -289,11 +289,11 @@ extension AIModelCache { public struct Policy: @unchecked Sendable {
   public init(purgeConditions: AIModelCache.Policy.PurgeConditions) { self.purgeConditions = purgeConditions }
   init() {}
 } }
-extension AIModelCache.Policy { public struct PurgeConditions: @unchecked Sendable {
-  private var _which = ""
-  public static var sourceAssetChangedOrDeleted: AIModelCache.Policy.PurgeConditions { var it = PurgeConditions(); it._which = "sourceAssetChangedOrDeleted"; return it }
-  public static var storagePressure: AIModelCache.Policy.PurgeConditions { var it = PurgeConditions(); it._which = "storagePressure"; return it }
-  init() {}
+extension AIModelCache.Policy { public struct PurgeConditions: OptionSet, Hashable, Codable, Sendable {
+  public let rawValue: Int
+  public init(rawValue: Int) { self.rawValue = rawValue }
+  public static let sourceAssetChangedOrDeleted = Self(rawValue: 1 << 0)
+  public static let storagePressure = Self(rawValue: 1 << 1)
 } }
 public enum ComputeUnitKind: Sendable {
   case cpu
@@ -311,7 +311,7 @@ public struct SpecializationOptions: @unchecked Sendable {
   public init(preferredComputeUnitKind: ComputeUnitKind) { self.preferredComputeUnitKind = preferredComputeUnitKind }
   init() {}
 }
-public struct AssetError: Swift.Error, @unchecked Sendable {
+public struct AssetError: Swift.Error, @unchecked Sendable, LocalizedError {
   public var kind: AssetError.Kind = .corruptedMetadata
   public var debugMessage: String? = nil
   public var errorDescription: String? = nil

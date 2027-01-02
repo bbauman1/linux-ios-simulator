@@ -33,7 +33,7 @@ public struct FinancialConnectionExtensionAuthorizationRequest: @unchecked Senda
   public func complete(authorizationResult: FinancialConnectionExtensionAuthorizationResult) {  }
   public func complete(error: any Error) {  }
 }
-public struct FinancialConnectionExtensionAuthorizationResult: @unchecked Sendable {
+public struct FinancialConnectionExtensionAuthorizationResult: @unchecked Sendable, Codable {
   init() {}
 }
 public struct FinancialConnectionUIExtensionAuthorizationScene: @unchecked Sendable {

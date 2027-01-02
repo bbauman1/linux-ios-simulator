@@ -42,11 +42,11 @@ public struct PostbackUpdate: @unchecked Sendable {
   public init(fineConversionValue: Int, lockPostback: Bool, conversionTag: String, coarseConversionValue: CoarseConversionValue? = nil, conversionTypes: [PostbackUpdate.ConversionType]? = nil) { self.fineConversionValue = fineConversionValue; self.lockPostback = lockPostback; self.conversionTag = conversionTag; self.coarseConversionValue = coarseConversionValue; self.conversionTypes = conversionTypes }
   init() {}
 }
-extension PostbackUpdate { public enum ConversionType: Sendable {
+extension PostbackUpdate { public enum ConversionType: String, Sendable {
   case install
   case reengagement
 } }
-public enum CoarseConversionValue: Sendable {
+public enum CoarseConversionValue: String, Sendable, Codable {
   case high
   case low
   case medium

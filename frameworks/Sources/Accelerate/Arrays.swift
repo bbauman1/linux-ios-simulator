@@ -14,7 +14,7 @@ extension UnsafeBufferPointer: AccelerateBuffer {}
 extension UnsafeMutableBufferPointer: AccelerateMutableBuffer {}
 extension Slice: AccelerateBuffer where Base: AccelerateBuffer {}
 extension Slice: AccelerateMutableBuffer where Base: AccelerateMutableBuffer & MutableCollection {}
-public enum AccelerateMatrixOrder: Sendable { case rowMajor, columnMajor }
+public enum AccelerateMatrixOrder: Int, Sendable { case rowMajor, columnMajor }
 public protocol AccelerateMatrixBuffer { associatedtype Element; var rowCount: Int { get }; var columnCount: Int { get }; var leadingDimension: Int { get }; static var accelerateMatrixOrder: AccelerateMatrixOrder { get }; func withUnsafeBufferPointer<R>(_ body: (UnsafeBufferPointer<Element>) throws -> R) rethrows -> R }
 public protocol AccelerateMutableMatrixBuffer: AccelerateMatrixBuffer { mutating func withUnsafeMutableBufferPointer<R>(_ body: (inout UnsafeMutableBufferPointer<Element>) throws -> R) rethrows -> R }
 

@@ -176,7 +176,7 @@ public struct Playlist: _MusicResource, MusicPropertyContainer, PlayableMusicIte
   public var shortDescription: String? { self["description"]?["short"]?.string }
   /// The tracks with a place in the playlist, so one song can be in it twice.
   public var entries: MusicItemCollection<Entry>? { tracks.map { MusicItemCollection($0.enumerated().map { Entry(id: MusicItemID("\(id).\($0.offset)"), item: $0.element) }) } }
-  public struct Entry: MusicItem, Identifiable, Hashable, Sendable {
+  public struct Entry: MusicItem, Identifiable, Hashable, Sendable, Codable {
     public let id: MusicItemID, item: Track
     public var title: String { item.title }
     public var artistName: String { item.artistName }

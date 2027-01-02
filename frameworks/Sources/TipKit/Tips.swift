@@ -54,7 +54,7 @@ public struct AnyTip: Tip {
   public var options: [any TipOption] { base.options }
 }
 
-public struct TipKitError: Error, Equatable, Sendable {
+public struct TipKitError: Error, Equatable, Sendable, LocalizedError {
   let name: String
   public static let missingGroupContainerEntitlements = Self(name: "missingGroupContainerEntitlements"), tipsDatastoreAlreadyConfigured = Self(name: "tipsDatastoreAlreadyConfigured")
 }

@@ -343,7 +343,7 @@ public struct Joint: Codable, Hashable, Sendable {
   public let location: NormalizedPoint, jointName: String, confidence: Float
   public func distance(to other: Joint) -> CGFloat { hypot(location.x - other.location.x, location.y - other.location.y) }
 }
-public struct Joint3D: @unchecked Sendable {
+public struct Joint3D: @unchecked Sendable, Codable {
   public let position: simd_float4x4, localPosition: simd_float4x4, identifier: String, parentJoint: String
   public init(position: simd_float4x4, localPosition: simd_float4x4, identifer: String, parentJoint: String) { self.position = position; self.localPosition = localPosition; identifier = identifer; self.parentJoint = parentJoint }
 }
@@ -854,8 +854,8 @@ public struct RecognizeDocumentsRequest: ImageProcessingRequest, _Bridge, Sendab
   public var description: String { "RecognizeDocumentsRequest(\(revision))" }
   public var regionOfInterest = NormalizedRect.fullImage, textRecognitionOptions = TextRecognitionOptions(), barcodeDetectionOptions = BarcodeDetectionOptions()
   public var supportedRecognitionLanguages: [Locale.Language] { [Locale.Language(identifier: "en-US")] }; public var supportedBarcodeSymbologies: [BarcodeSymbology] { DetectBarcodesRequest().supportedSymbologies }
-  public struct TextRecognitionOptions: Hashable, Sendable { public var recognitionLanguages = [Locale.Language(identifier: "en-US")], customWords: [String] = [], automaticallyDetectLanguage = true, useLanguageCorrection = true, maximumCandidateCount = 1, minimumTextHeightFraction: Float = 0 }
-  public struct BarcodeDetectionOptions: Hashable, Sendable { public var enabled = false, symbologies: [BarcodeSymbology] = [], coalesceCompositeSymbologies = false }
+  public struct TextRecognitionOptions: Hashable, Sendable, Codable { public var recognitionLanguages = [Locale.Language(identifier: "en-US")], customWords: [String] = [], automaticallyDetectLanguage = true, useLanguageCorrection = true, maximumCandidateCount = 1, minimumTextHeightFraction: Float = 0 }
+  public struct BarcodeDetectionOptions: Hashable, Sendable, Codable { public var enabled = false, symbologies: [BarcodeSymbology] = [], coalesceCompositeSymbologies = false }
   public init(_ revision: Revision? = nil) { self.revision = revision ?? .revision1 }
   func _work(_ picture: _Picture, _ time: CMTime?, from still: _Picture?) throws -> Result {
     var text = RecognizeTextRequest(); text.regionOfInterest = regionOfInterest; var codes = DetectBarcodesRequest(); codes.regionOfInterest = regionOfInterest; if !barcodeDetectionOptions.symbologies.isEmpty { codes.symbologies = barcodeDetectionOptions.symbologies }

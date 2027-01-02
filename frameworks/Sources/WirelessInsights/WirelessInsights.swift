@@ -8,14 +8,14 @@ func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 open class ServicePredictionProvider: NSObject, @unchecked Sendable {
   private var _servicePredictions: (any AsyncSequence<[ServicePrediction], any Error>)?; open var servicePredictions: any AsyncSequence<[ServicePrediction], any Error> { get { _servicePredictions ?? _missing() } set { _servicePredictions = newValue } }
 }
-public struct ServicePrediction: @unchecked Sendable {
+public struct ServicePrediction: @unchecked Sendable, Codable {
   public var impact: ServicePrediction.Impact = .high
   public var predictedStartTime: Date = Date(timeIntervalSince1970: 0)
   public var predictedInterval: TimeInterval = 0
   private var _confidenceScore: ServicePrediction.ConfidenceScore?; public var confidenceScore: ServicePrediction.ConfidenceScore { get { _confidenceScore ?? ServicePrediction.ConfidenceScore() } set { _confidenceScore = newValue } }
   init() {}
 }
-extension ServicePrediction { public enum Impact: Sendable {
+extension ServicePrediction { public enum Impact: Sendable, Codable {
   case high
   case medium
   case low
@@ -27,13 +27,13 @@ extension ServicePrediction { public struct QuantizedInterval: @unchecked Sendab
   public static var minimal: Double { 0 }
   init() {}
 } }
-extension ServicePrediction { public struct ConfidenceScore: @unchecked Sendable {
+extension ServicePrediction { public struct ConfidenceScore: @unchecked Sendable, Codable {
   public var prediction: ServicePrediction.Confidence = .high
   public var startTime: ServicePrediction.Confidence = .high
   public var duration: ServicePrediction.Confidence = .high
   init() {}
 } }
-extension ServicePrediction { public enum Confidence: Sendable {
+extension ServicePrediction { public enum Confidence: Sendable, Codable {
   case high
   case medium
   case low

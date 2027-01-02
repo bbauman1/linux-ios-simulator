@@ -61,7 +61,9 @@ public struct ProminentPickerSubscriptionStoreControlStyle: @unchecked Sendable 
 public struct CompactPickerSubscriptionStoreControlStyle: @unchecked Sendable {
   public init() {  }
 }
-extension CompactPickerSubscriptionStoreControlStyle { public struct Placement: @unchecked Sendable {
+extension CompactPickerSubscriptionStoreControlStyle { public struct Placement: RawRepresentable, Hashable, @unchecked Sendable {
+  public var rawValue: String { _which }
+  public init(rawValue: String) { _which = rawValue }
   private var _which = ""
   public static var automatic: CompactPickerSubscriptionStoreControlStyle.Placement { var it = Placement(); it._which = "automatic"; return it }
   public static var bottomBar: CompactPickerSubscriptionStoreControlStyle.Placement { var it = Placement(); it._which = "bottomBar"; return it }
@@ -72,7 +74,9 @@ extension CompactPickerSubscriptionStoreControlStyle { public struct Placement: 
 public struct PagedPickerSubscriptionStoreControlStyle: @unchecked Sendable {
   public init() {  }
 }
-extension PagedPickerSubscriptionStoreControlStyle { public struct Placement: @unchecked Sendable {
+extension PagedPickerSubscriptionStoreControlStyle { public struct Placement: RawRepresentable, Hashable, @unchecked Sendable {
+  public var rawValue: String { _which }
+  public init(rawValue: String) { _which = rawValue }
   private var _which = ""
   public static var automatic: PagedPickerSubscriptionStoreControlStyle.Placement { var it = Placement(); it._which = "automatic"; return it }
   public static var bottomBar: PagedPickerSubscriptionStoreControlStyle.Placement { var it = Placement(); it._which = "bottomBar"; return it }
@@ -83,7 +87,9 @@ extension PagedPickerSubscriptionStoreControlStyle { public struct Placement: @u
 public struct PagedProminentPickerSubscriptionStoreControlStyle: @unchecked Sendable {
   public init() {  }
 }
-public struct AutomaticSubscriptionStoreControlPlacement: @unchecked Sendable {
+public struct AutomaticSubscriptionStoreControlPlacement: RawRepresentable, Hashable, @unchecked Sendable {
+  public var rawValue: String { _which }
+  public init(rawValue: String) { _which = rawValue }
   private var _which = ""
   public static var automatic: AutomaticSubscriptionStoreControlPlacement { var it = AutomaticSubscriptionStoreControlPlacement(); it._which = "automatic"; return it }
   public static var bottomBar: AutomaticSubscriptionStoreControlPlacement { var it = AutomaticSubscriptionStoreControlPlacement(); it._which = "bottomBar"; return it }
@@ -238,7 +244,7 @@ public struct MultiSeatInvitationBehavior: @unchecked Sendable {
   public static var manual: MultiSeatInvitationBehavior { var it = MultiSeatInvitationBehavior(); it._which = "manual"; return it }
   init() {}
 }
-extension Product.PurchaseOption { public enum SubscriptionRenewalBehavior: Sendable {
+extension Product.PurchaseOption { public enum SubscriptionRenewalBehavior: Sendable, Codable {
   case cancelImmediately
   case renewUntilNow
 } }
@@ -271,7 +277,9 @@ extension Product.SubscriptionInfo.RenewalInfo.AdvancedCommerceInfo.Item { publi
   private var _status: Product.SubscriptionInfo.RenewalInfo.AdvancedCommerceInfo.Item.PriceIncreaseInfo.Status?; public var status: Product.SubscriptionInfo.RenewalInfo.AdvancedCommerceInfo.Item.PriceIncreaseInfo.Status { get { _status ?? Product.SubscriptionInfo.RenewalInfo.AdvancedCommerceInfo.Item.PriceIncreaseInfo.Status() } set { _status = newValue } }
   init() {}
 } }
-extension Product.SubscriptionInfo.RenewalInfo.AdvancedCommerceInfo.Item.PriceIncreaseInfo { public struct Status: @unchecked Sendable {
+extension Product.SubscriptionInfo.RenewalInfo.AdvancedCommerceInfo.Item.PriceIncreaseInfo { public struct Status: RawRepresentable, Hashable, @unchecked Sendable {
+  public var rawValue: String { _which }
+  public init(rawValue: String) { _which = rawValue }
   private var _which = ""
   public static var pending: Product.SubscriptionInfo.RenewalInfo.AdvancedCommerceInfo.Item.PriceIncreaseInfo.Status { var it = Status(); it._which = "pending"; return it }
   public static var accepted: Product.SubscriptionInfo.RenewalInfo.AdvancedCommerceInfo.Item.PriceIncreaseInfo.Status { var it = Status(); it._which = "accepted"; return it }
@@ -355,7 +363,7 @@ extension Product { public struct PromotionInfo: @unchecked Sendable {
   public func update() async throws { throw _unavailable() }
   public static func updateAll(_ a: some Collection<Product.PromotionInfo>) async throws { throw _unavailable() }
 } }
-extension Product.PromotionInfo { public enum Visibility: Sendable {
+extension Product.PromotionInfo { public enum Visibility: String, Sendable {
   case appStoreConnectDefault
   case hidden
   case visible
@@ -479,7 +487,9 @@ public typealias SubscriptionPeriod = Product.SubscriptionPeriod
 extension PurchaseIntent { public struct PurchaseIntents: @unchecked Sendable {
   init() {}
 } }
-extension AppStore { public struct Platform: Hashable, @unchecked Sendable {
+extension AppStore { public struct Platform: RawRepresentable, Hashable, @unchecked Sendable {
+  public var rawValue: String { _which }
+  public init(rawValue: String) { _which = rawValue }
   private var _which = ""
   public static var iOS: AppStore.Platform { var it = Platform(); it._which = "iOS"; return it }
   public static var macOS: AppStore.Platform { var it = Platform(); it._which = "macOS"; return it }
@@ -499,7 +509,9 @@ extension AppStoreMerchandisingKind { public enum PresentationResult: Sendable {
 extension AppTransaction {
   public static var all: AppTransaction.AppTransactions { AppTransaction.AppTransactions() }
 }
-extension AppTransaction { public struct StoreType: Hashable, @unchecked Sendable {
+extension AppTransaction { public struct StoreType: RawRepresentable, Hashable, @unchecked Sendable {
+  public var rawValue: String { _which }
+  public init(rawValue: String) { _which = rawValue }
   private var _which = ""
   public static var consumer: AppTransaction.StoreType { var it = StoreType(); it._which = "consumer"; return it }
   public static var enterprise: AppTransaction.StoreType { var it = StoreType(); it._which = "enterprise"; return it }
@@ -512,7 +524,7 @@ extension AppTransaction { public struct AppTransactions: @unchecked Sendable {
 extension Storefront { public struct Storefronts: @unchecked Sendable {
   init() {}
 } }
-public struct AdvancedCommerceProduct: @unchecked Sendable {
+public struct AdvancedCommerceProduct: @unchecked Sendable, Identifiable {
   public var id: UUID = UUID()
   public var supportsMultiSeatPurchase: Bool = false
   init() {}
@@ -604,13 +616,13 @@ extension SKOverlay { open class TransitionContext: NSObject, @unchecked Sendabl
 } }
 public protocol StoreDownloaderExtension {
 }
-public struct PaymentMethodBinding: @unchecked Sendable {
+public struct PaymentMethodBinding: @unchecked Sendable, Identifiable {
   public var id: String = ""
   public init(id: String) async throws { self.id = id }
   init() {}
   public func bind() async throws { throw _unavailable() }
 }
-extension PaymentMethodBinding { public enum PaymentMethodBindingError: Swift.Error, Sendable {
+extension PaymentMethodBinding { public enum PaymentMethodBindingError: Swift.Error, Sendable, LocalizedError {
   case failed
   case invalidPinningID
   case notEligible
@@ -665,7 +677,9 @@ extension SKANError { public enum Code: Int, Sendable {
   case unknown = 10
   case unsupported = 1
 } }
-extension ExternalPurchaseCustomLink { public struct TokenType: @unchecked Sendable {
+extension ExternalPurchaseCustomLink { public struct TokenType: RawRepresentable, Hashable, @unchecked Sendable {
+  public var rawValue: String { _which }
+  public init(rawValue: String) { _which = rawValue }
   private var _which = ""
   public static var withinApp: ExternalPurchaseCustomLink.TokenType { var it = TokenType(); it._which = "withinApp"; return it }
   public static var outOfApp: ExternalPurchaseCustomLink.TokenType { var it = TokenType(); it._which = "outOfApp"; return it }

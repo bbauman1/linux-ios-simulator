@@ -14,7 +14,7 @@ public protocol ReportableMetadata {
 extension ReportableMetadata {
   public var metadataDictionary: [String : ReportableMetadataValue] { [:] }
 }
-public enum ReportableMetadataValue: Sendable {
+public enum ReportableMetadataValue: Sendable, Codable {
   case date(Date)
   case floatingPoint(Double)
   case integer(Int128)

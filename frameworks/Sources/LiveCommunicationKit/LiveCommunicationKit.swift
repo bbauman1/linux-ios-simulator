@@ -11,24 +11,24 @@ open class TelephonyConversationManager: NSObject, @unchecked Sendable {
   open var cellularServices: [CellularService] = []
   open func startCellularConversation(_ a: StartCellularConversationAction) async throws { throw _unavailable() }
 }
-public struct StartCellularConversationAction: @unchecked Sendable {
+public struct StartCellularConversationAction: @unchecked Sendable, Codable {
   public init(_ a: Handle, cellularService: CellularService? = nil) {  }
   public init(_ a: ConversationHistoryManager.RecentConversation) {  }
   init() {}
 }
-public struct CellularService: @unchecked Sendable {
+public struct CellularService: @unchecked Sendable, Codable, Identifiable {
   public var label: String = ""
   public var id: UUID = UUID()
   init() {}
 }
-public struct Handle: Hashable, @unchecked Sendable {
+public struct Handle: Hashable, @unchecked Sendable, Codable {
   public var type: Handle.Kind = .emailAddress
   public var displayName: String = ""
   public var value: String = ""
   public init(type: Handle.Kind, value: String, displayName: String? = nil) { self.type = type; self.value = value }
   init() {}
 }
-extension Handle { public enum Kind: Sendable {
+extension Handle { public enum Kind: Int, Sendable, Codable {
   case emailAddress
   case phoneNumber
   case generic
@@ -83,7 +83,7 @@ open class ConversationHistoryManager: NSObject, @unchecked Sendable {
   open func markConversationAsRead(_ a: ConversationHistoryManager.RecentConversation) async throws { throw _unavailable() }
   open func markConversationsAsRead(_ a: [ConversationHistoryManager.RecentConversation]) async throws { throw _unavailable() }
 }
-extension ConversationHistoryManager { public struct RecentConversation: @unchecked Sendable {
+extension ConversationHistoryManager { public struct RecentConversation: @unchecked Sendable, Codable, Identifiable {
   public var date: Date = Date(timeIntervalSince1970: 0)
   public var direction: ConversationHistoryManager.RecentConversation.Direction = .incoming
   public var duration: TimeInterval = 0
@@ -93,11 +93,11 @@ extension ConversationHistoryManager { public struct RecentConversation: @unchec
   public var id: UUID = UUID()
   init() {}
 } }
-extension ConversationHistoryManager.RecentConversation { public enum Direction: Sendable {
+extension ConversationHistoryManager.RecentConversation { public enum Direction: Sendable, Codable {
   case incoming
   case outgoing
 } }
-extension ConversationHistoryManager.RecentConversation { public enum Status: Sendable {
+extension ConversationHistoryManager.RecentConversation { public enum Status: Sendable, Codable {
   case answeredElsewhere
   case cancelled
   case connected
@@ -112,7 +112,7 @@ open class Conversation: NSObject, @unchecked Sendable {
   open var state: Conversation.State = .idle
   open var uuid: UUID = UUID()
 }
-extension Conversation { public enum State: Sendable {
+extension Conversation { public enum State: Int, Sendable {
   case idle
   case joined
   case joining
@@ -120,20 +120,20 @@ extension Conversation { public enum State: Sendable {
   case left
   case paused
 } }
-extension Conversation { public enum Event: Sendable {
+extension Conversation { public enum Event: Sendable, Codable {
   case conversationConnected(Date)
   case conversationEnded(Date, Conversation.EndedReason)
   case conversationStartedConnecting(Date)
   case conversationUpdated(Conversation.Update)
 } }
-extension Conversation { public enum EndedReason: Sendable {
+extension Conversation { public enum EndedReason: Int, Sendable, Codable {
   case declinedElsewhere
   case failed
   case joinedElsewhere
   case remoteEnded
   case unanswered
 } }
-extension Conversation { public struct Update: @unchecked Sendable {
+extension Conversation { public struct Update: @unchecked Sendable, Codable {
   public var activeRemoteMembers: Set<Handle>? = nil
   public var capabilities: Conversation.Capabilities? = nil
   public var localMember: Handle? = nil
@@ -141,14 +141,14 @@ extension Conversation { public struct Update: @unchecked Sendable {
   public init(localMember: Handle? = nil, members: Set<Handle>? = nil, activeRemoteMembers: Set<Handle>? = nil, capabilities: Conversation.Capabilities? = nil) { self.localMember = localMember; self.members = members; self.activeRemoteMembers = activeRemoteMembers; self.capabilities = capabilities }
   init() {}
 } }
-extension Conversation { public struct Capabilities: @unchecked Sendable {
-  private var _which = ""
-  public static var merging: Conversation.Capabilities { var it = Capabilities(); it._which = "merging"; return it }
-  public static var pausing: Conversation.Capabilities { var it = Capabilities(); it._which = "pausing"; return it }
-  public static var playingTones: Conversation.Capabilities { var it = Capabilities(); it._which = "playingTones"; return it }
-  public static var unmerging: Conversation.Capabilities { var it = Capabilities(); it._which = "unmerging"; return it }
-  public static var video: Conversation.Capabilities { var it = Capabilities(); it._which = "video"; return it }
-  init() {}
+extension Conversation { public struct Capabilities: OptionSet, Hashable, Codable, Sendable {
+  public let rawValue: Int
+  public init(rawValue: Int) { self.rawValue = rawValue }
+  public static let merging = Self(rawValue: 1 << 0)
+  public static let pausing = Self(rawValue: 1 << 1)
+  public static let playingTones = Self(rawValue: 1 << 2)
+  public static let unmerging = Self(rawValue: 1 << 3)
+  public static let video = Self(rawValue: 1 << 4)
 } }
 open class ConversationAction: NSObject, @unchecked Sendable {
   open var conversationUUID: UUID = UUID()
@@ -159,7 +159,7 @@ open class ConversationAction: NSObject, @unchecked Sendable {
   open func fulfill() {  }
   open func fail() {  }
 }
-extension ConversationAction { public enum State: Sendable {
+extension ConversationAction { public enum State: Sendable, Codable {
   case complete
   case failed(reason: String)
   case idle
@@ -190,7 +190,7 @@ open class PlayToneAction: ConversationAction, @unchecked Sendable {
   open var tone: PlayToneAction.Tone = .hardPause
   public convenience init(conversationUUID: UUID, digits: String, tone: PlayToneAction.Tone) { self.init(); self.digits = digits; self.tone = tone }
 }
-extension PlayToneAction { public enum Tone: Sendable {
+extension PlayToneAction { public enum Tone: Int, Sendable {
   case hardPause
   case single
   case softPause
@@ -223,7 +223,7 @@ extension LiveAssistanceExtension {
   public func prepareAssistanceRequest(_ a: LiveAssistanceRequest) async throws -> LiveAssistanceRequest.Response { throw _unavailable() }
   public func resumeRequest(_ a: LiveAssistanceRequest) async throws -> LiveAssistanceRequest.Response { throw _unavailable() }
 }
-public struct LiveAssistanceRequest: @unchecked Sendable {
+public struct LiveAssistanceRequest: @unchecked Sendable, Identifiable {
   public var id: UUID = UUID()
   public var url: URL = URL(fileURLWithPath: "/")
   init() {}
@@ -232,7 +232,7 @@ extension LiveAssistanceRequest { public enum Response: Sendable {
   case proceed
   case requiresUserInput(reason: LiveAssistanceLaunchReason)
 } }
-public enum LiveAssistanceLaunchReason: Sendable {
+public enum LiveAssistanceLaunchReason: Int, Sendable {
   case signIn
   case additionalInfo
 }

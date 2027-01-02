@@ -58,7 +58,7 @@ open class SHMatchedMediaItem: SHMediaItem, @unchecked Sendable {
   open var frequencySkew: Float = 0
   open var confidence: Float = 0
 }
-open class SHMediaItem: NSObject, @unchecked Sendable {
+open class SHMediaItem: NSObject, @unchecked Sendable, Identifiable {
   open var timeRanges: [Range<TimeInterval>] = []
   open var frequencySkewRanges: [Range<Float>] = []
   open var title: String? = nil

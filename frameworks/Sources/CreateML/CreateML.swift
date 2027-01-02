@@ -206,7 +206,7 @@ extension MLHandPoseClassifier { public struct ModelParameters: @unchecked Senda
   public init(validation: MLHandPoseClassifier.ModelParameters.ValidationData, batchSize: Int, maximumIterations: Int, augmentationOptions: MLHandPoseClassifier.ImageAugmentationOptions = [], algorithm: MLHandPoseClassifier.ModelParameters.ModelAlgorithmType) { self.validation = validation; self.batchSize = batchSize; self.maximumIterations = maximumIterations; self.augmentationOptions = augmentationOptions; self.algorithm = algorithm }
   init() {}
 } }
-extension MLHandPoseClassifier { public struct ImageAugmentationOptions: OptionSet, @unchecked Sendable {
+extension MLHandPoseClassifier { public struct ImageAugmentationOptions: OptionSet, @unchecked Sendable, Codable {
   public let rawValue: Int
   public init(rawValue: Int) { self.rawValue = rawValue }
   public static let horizontallyFlip = ImageAugmentationOptions(rawValue: 1 << 0)
@@ -336,7 +336,7 @@ extension MLHandActionClassifier { public struct ModelParameters: @unchecked Sen
   public init(validation: MLHandActionClassifier.ModelParameters.ValidationData, batchSize: Int, maximumIterations: Int, predictionWindowSize: Int, augmentationOptions: MLHandActionClassifier.VideoAugmentationOptions = [], algorithm: MLHandActionClassifier.ModelParameters.ModelAlgorithmType, targetFrameRate: Double) { self.validation = validation; self.batchSize = batchSize; self.maximumIterations = maximumIterations; self.predictionWindowSize = predictionWindowSize; self.augmentationOptions = augmentationOptions; self.algorithm = algorithm; self.targetFrameRate = targetFrameRate }
   init() {}
 } }
-extension MLHandActionClassifier { public struct VideoAugmentationOptions: OptionSet, @unchecked Sendable {
+extension MLHandActionClassifier { public struct VideoAugmentationOptions: OptionSet, @unchecked Sendable, Codable {
   public let rawValue: Int
   public init(rawValue: Int) { self.rawValue = rawValue }
   public static let dropFrames = VideoAugmentationOptions(rawValue: 1 << 0)
@@ -382,7 +382,7 @@ extension MLStyleTransfer { public struct ModelParameters: @unchecked Sendable {
   public init(algorithm: MLStyleTransfer.ModelParameters.ModelAlgorithmType, validation: MLStyleTransfer.ModelParameters.ValidationData, maxIterations: Int, textelDensity: Int, styleStrength: Int) { self.algorithm = algorithm; self.validation = validation; self.maxIterations = maxIterations; self.textelDensity = textelDensity; self.styleStrength = styleStrength }
   init() {}
 } }
-extension MLStyleTransfer.ModelParameters { public enum ModelAlgorithmType: Sendable {
+extension MLStyleTransfer.ModelParameters { public enum ModelAlgorithmType: String, Sendable {
   case cnn
   case cnnLite
   public var playgroundDescription: Any { () }
@@ -1289,7 +1289,7 @@ public struct MLProgress: @unchecked Sendable {
   public init?(progress: Progress) {  }
   init() {}
 }
-extension MLProgress { public enum Metric: Sendable {
+extension MLProgress { public enum Metric: String, Sendable, CaseIterable, Codable {
   case accuracy
   case contentLoss
   case loss
@@ -1311,7 +1311,7 @@ open class MLTrainingSession<Task>: NSObject, @unchecked Sendable {
   open func removeCheckpoints(_ a: @escaping (MLCheckpoint) -> Bool) throws { throw _unavailable() }
   open func reuseExtractedFeatures(from: MLTrainingSession<Task>) throws { throw _unavailable() }
 }
-public enum MLPhase: Sendable {
+public enum MLPhase: String, Sendable, Codable {
   case initialized
   case extractingFeatures
   case training
@@ -1335,7 +1335,7 @@ public struct MLCheckpoint: Sendable, Hashable, @unchecked Sendable {
   public var metrics: [MLProgress.Metric : Any] = [:]
   init() {}
 }
-public enum MLCreateError: Swift.Error, Sendable {
+public enum MLCreateError: Swift.Error, Sendable, LocalizedError {
   case cancelled
   case incompatibleParameters(parameter: String, originalValue: String, newValue: String)
   case modifiedTrainingData

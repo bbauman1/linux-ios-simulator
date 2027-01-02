@@ -24,14 +24,14 @@ public struct CrashReason: @unchecked Sendable {
   public init(exception: Int32, codes: [UInt64]) { self.exception = exception; self.codes = codes }
   init() {}
 }
-public struct BinaryImageInfo: @unchecked Sendable {
+public struct BinaryImageInfo: @unchecked Sendable, Codable {
   public var baseAddress: UInt64 = 0
   public var path: String = ""
   public var size: UInt64 = 0
   public var uuid: UUID? = nil
   init() {}
 }
-public struct SymbolicatedFrame: @unchecked Sendable {
+public struct SymbolicatedFrame: @unchecked Sendable, Codable {
   public var sourceFile: String? = nil
   public var sourceLine: Int? = nil
   public var symbol: String = ""

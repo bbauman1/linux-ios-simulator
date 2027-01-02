@@ -7,7 +7,7 @@ public let GameSaveErrorDomain: String = "GameSaveErrorDomain"
 
 private func thisComputer() -> String { Thread.isMainThread ? MainActor.assumeIsolated { UIDevice.current.name } : DispatchQueue.main.sync { MainActor.assumeIsolated { UIDevice.current.name } } }
 
-open class GameSaveSyncedDirectory: NSObject, @unchecked Sendable {
+open class GameSaveSyncedDirectory: NSObject, @unchecked Sendable, Identifiable {
   let folder: Folder
   init(_ folder: Folder) { self.folder = folder }
   /// Returns at once, and syncs meanwhile. nil means the first container in the app's entitlements.
@@ -16,7 +16,7 @@ open class GameSaveSyncedDirectory: NSObject, @unchecked Sendable {
   public enum State: Sendable {
     case ready(URL), offline(URL), local(URL), syncing, conflicted(versions: [Version]), error(any Error), closed
   }
-  open class Version: NSObject, @unchecked Sendable {
+  open class Version: NSObject, @unchecked Sendable, Identifiable {
     public let url: URL, isLocal: Bool, localizedNameOfSavingComputer: String
     public var modifiedDate: Date
     init(_ found: Folder.Found) { url = found.url; isLocal = found.isLocal; localizedNameOfSavingComputer = found.computer; modifiedDate = found.date }

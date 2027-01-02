@@ -14,9 +14,9 @@ public final class DictationTranscriber: LocaleDependentSpeechModule, @unchecked
     public static let shortForm = Self("shortForm"), farField = Self("farField"), atypicalSpeech = Self("atypicalSpeech")
     public static func customizedLanguage(modelConfiguration: SFSpeechLanguageModel.Configuration) -> Self { .init("customizedLanguage") }
   }
-  public enum TranscriptionOption: Hashable, Sendable { case punctuation, emoji, etiquetteReplacements }
-  public enum ReportingOption: Hashable, Sendable { case volatileResults, alternativeTranscriptions, frequentFinalization }
-  public enum ResultAttributeOption: Hashable, Sendable { case audioTimeRange, transcriptionConfidence }
+  public enum TranscriptionOption: Hashable, Sendable, CaseIterable { case punctuation, emoji, etiquetteReplacements }
+  public enum ReportingOption: Hashable, Sendable, CaseIterable { case volatileResults, alternativeTranscriptions, frequentFinalization }
+  public enum ResultAttributeOption: Hashable, Sendable, CaseIterable { case audioTimeRange, transcriptionConfidence }
   public struct Preset: Hashable, Sendable {
     public var contentHints: Set<ContentHint>, transcriptionOptions: Set<TranscriptionOption>, reportingOptions: Set<ReportingOption>, attributeOptions: Set<ResultAttributeOption>
     public init(contentHints: Set<ContentHint>, transcriptionOptions: Set<TranscriptionOption>, reportingOptions: Set<ReportingOption>, attributeOptions: Set<ResultAttributeOption>) { self.contentHints = contentHints; self.transcriptionOptions = transcriptionOptions; self.reportingOptions = reportingOptions; self.attributeOptions = attributeOptions }
@@ -45,7 +45,7 @@ public final class DictationTranscriber: LocaleDependentSpeechModule, @unchecked
 
 /// Every piece of sound counts as speech while SIM_SPEECH says that there is some.
 public final class SpeechDetector: SpeechModule, @unchecked Sendable {
-  public enum SensitivityLevel: Int, Sendable { case low, medium, high }
+  public enum SensitivityLevel: Int, Sendable, CaseIterable { case low, medium, high }
   public struct DetectionOptions: Hashable, Sendable { public let sensitivityLevel: SensitivityLevel; public init(sensitivityLevel: SensitivityLevel) { self.sensitivityLevel = sensitivityLevel } }
   public struct Result: SpeechModuleResult, Sendable { public let speechDetected: Bool, range: CMTimeRange; public var isFinal: Bool { true } }
   public let results: AsyncThrowingStream<Result, any Error>

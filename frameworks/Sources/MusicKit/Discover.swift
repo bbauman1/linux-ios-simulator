@@ -72,7 +72,7 @@ public struct MusicCatalogSearchSuggestionsRequest: Sendable {
     return MusicCatalogSearchSuggestionsResponse(try await fetch("/v1/catalog/\(try await MusicDataRequest.currentCountryCode)/search/suggestions", asked))
   }
 }
-public struct MusicCatalogSearchSuggestionsResponse: Hashable, Sendable {
+public struct MusicCatalogSearchSuggestionsResponse: Hashable, Sendable, Codable {
   public struct Suggestion: Identifiable, Hashable, Codable, Sendable { public let id: String, displayTerm: String, searchTerm: String }
   public typealias TopResult = MusicCatalogSearchResponse.TopResult
   public let suggestions: [Suggestion], topResults: MusicItemCollection<TopResult>
@@ -186,7 +186,7 @@ public struct MusicPersonalRecommendationsRequest: Sendable {
   public init() {}
   public func response() async throws -> MusicPersonalRecommendationsResponse { .init(recommendations: try await mine("recommendations", limit, offset)) }
 }
-public struct MusicPersonalRecommendationsResponse: Hashable, Sendable { public let recommendations: MusicItemCollection<MusicPersonalRecommendation> }
+public struct MusicPersonalRecommendationsResponse: Hashable, Sendable, Codable { public let recommendations: MusicItemCollection<MusicPersonalRecommendation> }
 public struct MusicRecentlyPlayedContainerRequest: Sendable {
   public var limit: Int?, offset: Int?
   public init() {}

@@ -57,7 +57,7 @@ public protocol AVSystemRouteDataDelegate: NSObjectProtocol {
 extension AVSystemRouteDataDelegate {
   public func receive(_ a: Data) async throws { throw _unavailable() }
 }
-public struct AVSystemRoutingError: CustomNSError, Hashable, Sendable {
+public struct AVSystemRoutingError: CustomNSError, Hashable, Sendable, LocalizedError {
   public let code: Code; public var userInfo: [String: String] = [:]
   public init(_ code: Code, userInfo: [String: String] = [:]) { self.code = code; self.userInfo = userInfo }
   public static var errorDomain: String { "AVSystemRoutingErrorDomain" }

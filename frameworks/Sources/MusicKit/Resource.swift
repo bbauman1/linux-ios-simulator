@@ -137,7 +137,7 @@ public struct PreviewAsset: _MusicValue {
   public var artwork: Artwork? { _json["artwork"].map(Artwork.init(_json:)) }
 }
 public enum ContentRating: String, Codable, Hashable, Sendable { case clean, explicit }
-public enum AudioVariant: String, Codable, Hashable, Sendable {
+public enum AudioVariant: String, Codable, Hashable, Sendable, CaseIterable {
   case dolbyAtmos = "dolby-atmos", dolbyAudio = "dolby-audio", highResolutionLossless = "hi-res-lossless", lossless, lossyStereo = "lossy-stereo", spatialAudio = "spatial"
 }
 

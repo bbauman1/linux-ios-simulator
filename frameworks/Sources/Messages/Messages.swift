@@ -53,7 +53,7 @@ public struct MSCriticalMessage: @unchecked Sendable {
   public init(messageText: String) { self.messageText = messageText }
   init() {}
 }
-public enum MSCriticalMessagingAuthorizationStatus: Sendable {
+public enum MSCriticalMessagingAuthorizationStatus: Int, Sendable {
   case unknown
   case denied
   case approved
@@ -72,7 +72,7 @@ public enum MSMessageErrorCode: Int, Sendable {
   case apiUnavailableInPresentationContext = 11
   case unknown = -1
 }
-public enum MSCriticalMessagingError: Swift.Error, Sendable {
+public enum MSCriticalMessagingError:Int,  Swift.Error, Sendable, LocalizedError {
   case unknown
   case invalidAuthenticationRequest
   case notSupported

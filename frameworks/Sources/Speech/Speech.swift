@@ -159,9 +159,9 @@ extension AttributedString {
 }
 public struct AnalyzerInput: @unchecked Sendable { public let buffer: AVAudioPCMBuffer, bufferStartTime: CMTime?; public init(buffer: AVAudioPCMBuffer, bufferStartTime: CMTime? = nil) { self.buffer = buffer; self.bufferStartTime = bufferStartTime } }
 public final class SpeechTranscriber: LocaleDependentSpeechModule, @unchecked Sendable {
-  public enum TranscriptionOption: Hashable, Sendable { case etiquetteReplacements }
-  public enum ReportingOption: Hashable, Sendable { case volatileResults, alternativeTranscriptions, fastResults, frequentFinalization }
-  public enum ResultAttributeOption: Hashable, Sendable { case audioTimeRange, transcriptionConfidence }
+  public enum TranscriptionOption: Hashable, Sendable, CaseIterable { case etiquetteReplacements }
+  public enum ReportingOption: Hashable, Sendable, CaseIterable { case volatileResults, alternativeTranscriptions, fastResults, frequentFinalization }
+  public enum ResultAttributeOption: Hashable, Sendable, CaseIterable { case audioTimeRange, transcriptionConfidence }
   public struct Preset: Hashable, Sendable {
     public var transcriptionOptions: Set<TranscriptionOption>, reportingOptions: Set<ReportingOption>, attributeOptions: Set<ResultAttributeOption>
     public init(transcriptionOptions: Set<TranscriptionOption>, reportingOptions: Set<ReportingOption>, attributeOptions: Set<ResultAttributeOption>) { self.transcriptionOptions = transcriptionOptions; self.reportingOptions = reportingOptions; self.attributeOptions = attributeOptions }
@@ -189,7 +189,7 @@ public final class SpeechTranscriber: LocaleDependentSpeechModule, @unchecked Se
   }
 }
 public actor SpeechAnalyzer {
-  public struct Options: Sendable { public let priority: TaskPriority, modelRetention: ModelRetention, ignoresResourceLimits: Bool; public init(priority: TaskPriority, modelRetention: ModelRetention, ignoresResourceLimits: Bool = false) { self.priority = priority; self.modelRetention = modelRetention; self.ignoresResourceLimits = ignoresResourceLimits }; public enum ModelRetention: Sendable { case whileInUse, lingering, processLifetime } }
+  public struct Options: Sendable { public let priority: TaskPriority, modelRetention: ModelRetention, ignoresResourceLimits: Bool; public init(priority: TaskPriority, modelRetention: ModelRetention, ignoresResourceLimits: Bool = false) { self.priority = priority; self.modelRetention = modelRetention; self.ignoresResourceLimits = ignoresResourceLimits }; public enum ModelRetention: Sendable, CaseIterable { case whileInUse, lingering, processLifetime } }
   public private(set) var modules: [any SpeechModule], context = AnalysisContext(), volatileRange: CMTimeRange?
   private var sound: [AsyncStream<Double>.Continuation]
   private var work: Task<Void, Never>?

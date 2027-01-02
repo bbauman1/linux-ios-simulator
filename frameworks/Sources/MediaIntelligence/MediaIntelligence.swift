@@ -20,7 +20,7 @@ open class FaceGroupAnalyzer: NSObject, @unchecked Sendable {
   open func deleteAllAssets() async throws { throw _unavailable() }
   public static func purge(workingDirectory: URL) async throws { throw _unavailable() }
 }
-extension FaceGroupAnalyzer { public enum State: Sendable {
+extension FaceGroupAnalyzer { public enum State: String, Sendable, Codable {
   case ready
   case stale
   case updating
@@ -52,7 +52,7 @@ public struct MediaIntelligenceImageAsset: @unchecked Sendable {
   public init(id: MediaIntelligenceImageAsset.ID, kind: MediaIntelligenceImageAsset.Kind) { self.kind = kind }
   init() {}
 }
-extension MediaIntelligenceImageAsset { public struct ID: @unchecked Sendable {
+extension MediaIntelligenceImageAsset { public struct ID: @unchecked Sendable, Codable {
   public init(_ a: String) {  }
   init() {}
 } }
@@ -73,7 +73,7 @@ public struct MediaIntelligenceVideoAsset: @unchecked Sendable {
   public init(id: MediaIntelligenceVideoAsset.ID, kind: MediaIntelligenceVideoAsset.Kind) { self.kind = kind }
   init() {}
 }
-extension MediaIntelligenceVideoAsset { public struct ID: @unchecked Sendable {
+extension MediaIntelligenceVideoAsset { public struct ID: @unchecked Sendable, Codable {
   public init(_ a: String) {  }
   init() {}
 } }
@@ -93,7 +93,7 @@ extension KeyFrameAnalysisRequest { public struct Result: @unchecked Sendable {
   public var timestamp: CMTime = .invalid
   init() {}
 } }
-public enum MediaIntelligenceError: Swift.Error, Sendable {
+public enum MediaIntelligenceError: Swift.Error, Sendable, LocalizedError {
   case faceGroupProcessing
   case mediaProcessing
   case resultFetching

@@ -5,7 +5,7 @@
 func _missing<T>(_ what: String = #function) -> T { fatalError("AccessoryLiveActivities: \(what) is not available on Linux") }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-open class LiveActivityForwarding: NSObject, @unchecked Sendable {
+open class LiveActivityForwarding: NSObject, @unchecked Sendable, Identifiable {
   public static var featureID: String { "" }
   public convenience init(_ a: @escaping () -> any LiveActivityForwarding.AccessoryLiveActivitiesHandler) { self.init() }
 }
@@ -24,7 +24,7 @@ extension LiveActivityForwarding.AccessoryLiveActivitiesHandler {
 extension LiveActivityForwarding { open class Session: NSObject, @unchecked Sendable {
   open var liveActivities: [AccessoryLiveActivity] = []
 } }
-public enum AccessoryAuthorizationResult: Sendable {
+public enum AccessoryAuthorizationResult: Sendable, CaseIterable {
   case undetermined
   case allow
   case limited

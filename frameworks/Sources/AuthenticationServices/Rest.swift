@@ -399,11 +399,11 @@ open class ASCredentialExportManager: NSObject, @unchecked Sendable {
   open func requestExport(for a: String? = nil) async throws -> ASCredentialExportManager.ExportOptions { throw _unavailable() }
   open func exportCredentials(_ a: ASExportedCredentialData) async throws { throw _unavailable() }
 }
-extension ASCredentialExportManager { public struct ExportOptions: @unchecked Sendable {
+extension ASCredentialExportManager { public struct ExportOptions: @unchecked Sendable, Codable {
   public var formatVersion: ASExportedCredentialData.FormatVersion = .v1
   init() {}
 } }
-public struct ASExportedCredentialData: @unchecked Sendable {
+public struct ASExportedCredentialData: @unchecked Sendable, Codable {
   public var accounts: [ASImportableAccount] = []
   public var exporterDisplayName: String = ""
   public var exporterRelyingPartyIdentifier: String = ""
@@ -412,7 +412,7 @@ public struct ASExportedCredentialData: @unchecked Sendable {
   public init(accounts: [ASImportableAccount], formatVersion: ASExportedCredentialData.FormatVersion, exporterRelyingPartyIdentifier: String, exporterDisplayName: String, timestamp: Date) { self.accounts = accounts; self.formatVersion = formatVersion; self.exporterRelyingPartyIdentifier = exporterRelyingPartyIdentifier; self.exporterDisplayName = exporterDisplayName; self.timestamp = timestamp }
   init() {}
 }
-public struct ASImportableAccount: Identifiable, @unchecked Sendable {
+public struct ASImportableAccount: Identifiable, @unchecked Sendable, Codable {
   public var id: Data = Data()
   public var userName: String = ""
   public var email: String = ""
@@ -422,7 +422,7 @@ public struct ASImportableAccount: Identifiable, @unchecked Sendable {
   public init(id: Data, userName: String, email: String, fullName: String? = nil, collections: [ASImportableCollection], items: [ASImportableItem]) { self.id = id; self.userName = userName; self.email = email; self.fullName = fullName; self.collections = collections; self.items = items }
   init() {}
 }
-public struct ASImportableCollection: Identifiable, @unchecked Sendable {
+public struct ASImportableCollection: Identifiable, @unchecked Sendable, Codable {
   public var id: Data = Data()
   public var title: String = ""
   public var subtitle: String? = nil
@@ -433,13 +433,13 @@ public struct ASImportableCollection: Identifiable, @unchecked Sendable {
   public init(id: Data, created: Date? = nil, lastModified: Date? = nil, title: String, subtitle: String? = nil, items: [ASImportableLinkedItem], subcollections: [ASImportableCollection]) { self.id = id; self.created = created; self.lastModified = lastModified; self.title = title; self.subtitle = subtitle; self.items = items; self.subcollections = subcollections }
   init() {}
 }
-public struct ASImportableLinkedItem: @unchecked Sendable {
+public struct ASImportableLinkedItem: @unchecked Sendable, Codable {
   public var item: Data = Data()
   public var account: Data? = nil
   public init(item: Data, account: Data? = nil) { self.item = item; self.account = account }
   init() {}
 }
-public struct ASImportableItem: Identifiable, @unchecked Sendable {
+public struct ASImportableItem: Identifiable, @unchecked Sendable, Codable {
   public var id: Data = Data()
   public var created: Date? = nil
   public var lastModified: Date? = nil
@@ -455,7 +455,7 @@ public struct ASImportableItem: Identifiable, @unchecked Sendable {
   public init(id: Data, title: String, subtitle: String? = nil, favorite: Bool, scope: ASImportableCredentialScope? = nil, credentials: [ASImportableCredential], tags: [String]) { self.id = id; self.title = title; self.subtitle = subtitle; self.favorite = favorite; self.scope = scope; self.credentials = credentials; self.tags = tags }
   init() {}
 }
-public enum ASImportableCredential: Sendable {
+public enum ASImportableCredential: Sendable, Codable {
   case basicAuthentication(ASImportableCredential.BasicAuthentication)
   case passkey(ASImportableCredential.Passkey)
   case totp(ASImportableCredential.TOTP)
@@ -473,13 +473,13 @@ public enum ASImportableCredential: Sendable {
   case sshKey(ASImportableCredential.SSHKey)
   case wifi(ASImportableCredential.WiFi)
 }
-extension ASImportableCredential { public struct BasicAuthentication: @unchecked Sendable {
+extension ASImportableCredential { public struct BasicAuthentication: @unchecked Sendable, Codable {
   public var password: ASImportableEditableField? = nil
   public var userName: ASImportableEditableField? = nil
   public init(userName: ASImportableEditableField? = nil, password: ASImportableEditableField? = nil) { self.userName = userName; self.password = password }
   init() {}
 } }
-public struct ASImportableEditableField: Identifiable, @unchecked Sendable {
+public struct ASImportableEditableField: Identifiable, @unchecked Sendable, Codable {
   public var id: Data? = nil
   public var fieldType: ASImportableEditableField.FieldType = .boolean
   public var value: String = ""
@@ -487,7 +487,7 @@ public struct ASImportableEditableField: Identifiable, @unchecked Sendable {
   public init(id: Data? = nil, fieldType: ASImportableEditableField.FieldType, value: String, label: String? = nil) { self.id = id; self.fieldType = fieldType; self.value = value; self.label = label }
   init() {}
 }
-extension ASImportableEditableField { public enum FieldType: Sendable {
+extension ASImportableEditableField { public enum FieldType: String, Sendable, Codable {
   case boolean
   case concealedString
   case date
@@ -499,7 +499,7 @@ extension ASImportableEditableField { public enum FieldType: Sendable {
   case wifiNetworkSecurityType
   case yearMonth
 } }
-extension ASImportableCredential { public struct Passkey: @unchecked Sendable {
+extension ASImportableCredential { public struct Passkey: @unchecked Sendable, Codable {
   public var credentialID: Data = Data()
   public var relyingPartyIdentifier: String = ""
   public var userName: String = ""
@@ -511,7 +511,7 @@ extension ASImportableCredential { public struct Passkey: @unchecked Sendable {
   public init(credentialID: Data, relyingPartyIdentifier: String, userName: String, userDisplayName: String, userHandle: Data, key: Data, fido2Extensions: ASImportableFIDO2Extensions? = nil) { self.credentialID = credentialID; self.relyingPartyIdentifier = relyingPartyIdentifier; self.userName = userName; self.userDisplayName = userDisplayName; self.userHandle = userHandle; self.key = key; self.fido2Extensions = fido2Extensions }
   init() {}
 } }
-extension ASImportableCredential { public struct TOTP: @unchecked Sendable {
+extension ASImportableCredential { public struct TOTP: @unchecked Sendable, Codable {
   public var secret: Data = Data()
   public var period: UInt16 = 0
   public var digits: UInt16 = 0
@@ -521,17 +521,17 @@ extension ASImportableCredential { public struct TOTP: @unchecked Sendable {
   public init(secret: Data, period: UInt16, digits: UInt16, userName: String? = nil, algorithm: ASImportableCredential.TOTP.Algorithm, issuer: String? = nil) { self.secret = secret; self.period = period; self.digits = digits; self.userName = userName; self.algorithm = algorithm; self.issuer = issuer }
   init() {}
 } }
-extension ASImportableCredential.TOTP { public enum Algorithm: Sendable {
+extension ASImportableCredential.TOTP { public enum Algorithm: String, Sendable, Codable {
   case sha1
   case sha256
   case sha512
 } }
-extension ASImportableCredential { public struct Note: @unchecked Sendable {
+extension ASImportableCredential { public struct Note: @unchecked Sendable, Codable {
   private var _content: ASImportableEditableField?; public var content: ASImportableEditableField { get { _content ?? ASImportableEditableField() } set { _content = newValue } }
   public init(content: ASImportableEditableField) { self.content = content }
   init() {}
 } }
-extension ASImportableCredential { public struct CreditCard: @unchecked Sendable {
+extension ASImportableCredential { public struct CreditCard: @unchecked Sendable, Codable {
   public var number: ASImportableEditableField? = nil
   public var fullName: ASImportableEditableField? = nil
   public var cardType: ASImportableEditableField? = nil
@@ -542,7 +542,7 @@ extension ASImportableCredential { public struct CreditCard: @unchecked Sendable
   public init(number: ASImportableEditableField? = nil, fullName: ASImportableEditableField? = nil, cardType: ASImportableEditableField? = nil, verificationNumber: ASImportableEditableField? = nil, pin: ASImportableEditableField? = nil, expiryDate: ASImportableEditableField? = nil, validFrom: ASImportableEditableField? = nil) { self.number = number; self.fullName = fullName; self.cardType = cardType; self.verificationNumber = verificationNumber; self.pin = pin; self.expiryDate = expiryDate; self.validFrom = validFrom }
   init() {}
 } }
-extension ASImportableCredential { public struct APIKey: @unchecked Sendable {
+extension ASImportableCredential { public struct APIKey: @unchecked Sendable, Codable {
   public var expiryDate: ASImportableEditableField? = nil
   public var key: ASImportableEditableField? = nil
   public var keyType: ASImportableEditableField? = nil
@@ -552,7 +552,7 @@ extension ASImportableCredential { public struct APIKey: @unchecked Sendable {
   public init(key: ASImportableEditableField? = nil, userName: ASImportableEditableField? = nil, keyType: ASImportableEditableField? = nil, url: ASImportableEditableField? = nil, validFrom: ASImportableEditableField? = nil, expiryDate: ASImportableEditableField? = nil) { self.key = key; self.userName = userName; self.keyType = keyType; self.url = url; self.validFrom = validFrom; self.expiryDate = expiryDate }
   init() {}
 } }
-extension ASImportableCredential { public struct Address: @unchecked Sendable {
+extension ASImportableCredential { public struct Address: @unchecked Sendable, Codable {
   public var city: ASImportableEditableField? = nil
   public var country: ASImportableEditableField? = nil
   public var postalCode: ASImportableEditableField? = nil
@@ -562,14 +562,14 @@ extension ASImportableCredential { public struct Address: @unchecked Sendable {
   public init(streetAddress: ASImportableEditableField? = nil, postalCode: ASImportableEditableField? = nil, city: ASImportableEditableField? = nil, territory: ASImportableEditableField? = nil, country: ASImportableEditableField? = nil, telephone: ASImportableEditableField? = nil) { self.streetAddress = streetAddress; self.postalCode = postalCode; self.city = city; self.territory = territory; self.country = country; self.telephone = telephone }
   init() {}
 } }
-extension ASImportableCredential { public struct CustomFields: Identifiable, @unchecked Sendable {
+extension ASImportableCredential { public struct CustomFields: Identifiable, @unchecked Sendable, Codable {
   public var fields: [ASImportableEditableField] = []
   public var id: Data? = nil
   public var label: String? = nil
   public init(id: Data? = nil, label: String? = nil, fields: [ASImportableEditableField]) { self.id = id; self.label = label; self.fields = fields }
   init() {}
 } }
-extension ASImportableCredential { public struct DriversLicense: @unchecked Sendable {
+extension ASImportableCredential { public struct DriversLicense: @unchecked Sendable, Codable {
   public var birthDate: ASImportableEditableField? = nil
   public var country: ASImportableEditableField? = nil
   public var expiryDate: ASImportableEditableField? = nil
@@ -582,12 +582,12 @@ extension ASImportableCredential { public struct DriversLicense: @unchecked Send
   public init(fullName: ASImportableEditableField? = nil, birthDate: ASImportableEditableField? = nil, issueDate: ASImportableEditableField? = nil, expiryDate: ASImportableEditableField? = nil, issuingAuthority: ASImportableEditableField? = nil, territory: ASImportableEditableField? = nil, country: ASImportableEditableField? = nil, licenseNumber: ASImportableEditableField? = nil, licenseClass: ASImportableEditableField? = nil) { self.fullName = fullName; self.birthDate = birthDate; self.issueDate = issueDate; self.expiryDate = expiryDate; self.issuingAuthority = issuingAuthority; self.territory = territory; self.country = country; self.licenseNumber = licenseNumber; self.licenseClass = licenseClass }
   init() {}
 } }
-extension ASImportableCredential { public struct GeneratedPassword: @unchecked Sendable {
+extension ASImportableCredential { public struct GeneratedPassword: @unchecked Sendable, Codable {
   public var password: String = ""
   public init(password: String) { self.password = password }
   init() {}
 } }
-extension ASImportableCredential { public struct IdentityDocument: @unchecked Sendable {
+extension ASImportableCredential { public struct IdentityDocument: @unchecked Sendable, Codable {
   public var birthDate: ASImportableEditableField? = nil
   public var birthPlace: ASImportableEditableField? = nil
   public var documentNumber: ASImportableEditableField? = nil
@@ -602,12 +602,12 @@ extension ASImportableCredential { public struct IdentityDocument: @unchecked Se
   public init(issuingCountry: ASImportableEditableField? = nil, documentNumber: ASImportableEditableField? = nil, identificationNumber: ASImportableEditableField? = nil, nationality: ASImportableEditableField? = nil, fullName: ASImportableEditableField? = nil, birthDate: ASImportableEditableField? = nil, birthPlace: ASImportableEditableField? = nil, sex: ASImportableEditableField? = nil, issueDate: ASImportableEditableField? = nil, expiryDate: ASImportableEditableField? = nil, issuingAuthority: ASImportableEditableField? = nil) { self.issuingCountry = issuingCountry; self.documentNumber = documentNumber; self.identificationNumber = identificationNumber; self.nationality = nationality; self.fullName = fullName; self.birthDate = birthDate; self.birthPlace = birthPlace; self.sex = sex; self.issueDate = issueDate; self.expiryDate = expiryDate; self.issuingAuthority = issuingAuthority }
   init() {}
 } }
-extension ASImportableCredential { public struct ItemReference: @unchecked Sendable {
+extension ASImportableCredential { public struct ItemReference: @unchecked Sendable, Codable {
   private var _reference: ASImportableLinkedItem?; public var reference: ASImportableLinkedItem { get { _reference ?? ASImportableLinkedItem() } set { _reference = newValue } }
   public init(reference: ASImportableLinkedItem) { self.reference = reference }
   init() {}
 } }
-extension ASImportableCredential { public struct Passport: @unchecked Sendable {
+extension ASImportableCredential { public struct Passport: @unchecked Sendable, Codable {
   public var birthDate: ASImportableEditableField? = nil
   public var birthPlace: ASImportableEditableField? = nil
   public var expiryDate: ASImportableEditableField? = nil
@@ -623,7 +623,7 @@ extension ASImportableCredential { public struct Passport: @unchecked Sendable {
   public init(issuingCountry: ASImportableEditableField? = nil, passportType: ASImportableEditableField? = nil, passportNumber: ASImportableEditableField? = nil, nationalIdentificationNumber: ASImportableEditableField? = nil, nationality: ASImportableEditableField? = nil, fullName: ASImportableEditableField? = nil, birthDate: ASImportableEditableField? = nil, birthPlace: ASImportableEditableField? = nil, sex: ASImportableEditableField? = nil, issueDate: ASImportableEditableField? = nil, expiryDate: ASImportableEditableField? = nil, issuingAuthority: ASImportableEditableField? = nil) { self.issuingCountry = issuingCountry; self.passportType = passportType; self.passportNumber = passportNumber; self.nationalIdentificationNumber = nationalIdentificationNumber; self.nationality = nationality; self.fullName = fullName; self.birthDate = birthDate; self.birthPlace = birthPlace; self.sex = sex; self.issueDate = issueDate; self.expiryDate = expiryDate; self.issuingAuthority = issuingAuthority }
   init() {}
 } }
-extension ASImportableCredential { public struct PersonName: @unchecked Sendable {
+extension ASImportableCredential { public struct PersonName: @unchecked Sendable, Codable {
   public var credentials: ASImportableEditableField? = nil
   public var generation: ASImportableEditableField? = nil
   public var given: ASImportableEditableField? = nil
@@ -636,7 +636,7 @@ extension ASImportableCredential { public struct PersonName: @unchecked Sendable
   public init(title: ASImportableEditableField? = nil, given: ASImportableEditableField? = nil, givenInformal: ASImportableEditableField? = nil, given2: ASImportableEditableField? = nil, surnamePrefix: ASImportableEditableField? = nil, surname: ASImportableEditableField? = nil, surname2: ASImportableEditableField? = nil, credentials: ASImportableEditableField? = nil, generation: ASImportableEditableField? = nil) { self.title = title; self.given = given; self.givenInformal = givenInformal; self.given2 = given2; self.surnamePrefix = surnamePrefix; self.surname = surname; self.surname2 = surname2; self.credentials = credentials; self.generation = generation }
   init() {}
 } }
-extension ASImportableCredential { public struct SSHKey: @unchecked Sendable {
+extension ASImportableCredential { public struct SSHKey: @unchecked Sendable, Codable {
   public var creationDate: ASImportableEditableField? = nil
   public var expiryDate: ASImportableEditableField? = nil
   public var keyComment: String? = nil
@@ -646,7 +646,7 @@ extension ASImportableCredential { public struct SSHKey: @unchecked Sendable {
   public init(keyType: String, privateKey: Data, keyComment: String? = nil, creationDate: ASImportableEditableField? = nil, expiryDate: ASImportableEditableField? = nil, keyGenerationSource: ASImportableEditableField? = nil) { self.keyType = keyType; self.privateKey = privateKey; self.keyComment = keyComment; self.creationDate = creationDate; self.expiryDate = expiryDate; self.keyGenerationSource = keyGenerationSource }
   init() {}
 } }
-extension ASImportableCredential { public struct WiFi: @unchecked Sendable {
+extension ASImportableCredential { public struct WiFi: @unchecked Sendable, Codable {
   public var hidden: ASImportableEditableField? = nil
   public var networkSecurityType: ASImportableEditableField? = nil
   public var passphrase: ASImportableEditableField? = nil
@@ -654,7 +654,7 @@ extension ASImportableCredential { public struct WiFi: @unchecked Sendable {
   public init(ssid: ASImportableEditableField? = nil, networkSecurityType: ASImportableEditableField? = nil, passphrase: ASImportableEditableField? = nil, hidden: ASImportableEditableField? = nil) { self.ssid = ssid; self.networkSecurityType = networkSecurityType; self.passphrase = passphrase; self.hidden = hidden }
   init() {}
 } }
-extension ASExportedCredentialData { public enum FormatVersion: Sendable {
+extension ASExportedCredentialData { public enum FormatVersion: String, Sendable, CaseIterable, Codable {
   case v1
 } }
 open class ASCredentialImportManager: NSObject, @unchecked Sendable {
@@ -1017,7 +1017,7 @@ extension ASDeliveredVerificationCodesManager { public struct VerificationError:
   public static var failed: ASDeliveredVerificationCodesManager.VerificationError.Code { .failed }
   public static var userPermissionDenied: ASDeliveredVerificationCodesManager.VerificationError.Code { .userPermissionDenied }
 } }
-extension ASDeliveredVerificationCodesManager.VerificationError { public enum Code: Sendable {
+extension ASDeliveredVerificationCodesManager.VerificationError { public enum Code: String, Sendable {
   case appIsNotEnabledCredentialProvider
   case failed
   case userPermissionDenied
@@ -1085,7 +1085,7 @@ public struct ASAuthorizationProviderExtensionSigningAlgorithm: RawRepresentable
   public static let es384 = ASAuthorizationProviderExtensionSigningAlgorithm(rawValue: 2)
   public init(_ rawValue: NSNumber) { self.rawValue = rawValue }
 }
-public struct ASAutoFillURLScope: @unchecked Sendable {
+public struct ASAutoFillURLScope: @unchecked Sendable, Codable {
   public var host: String = ""
   public var path: String = ""
   public var port: Int? = nil
@@ -1095,7 +1095,7 @@ public struct ASAutoFillURLScope: @unchecked Sendable {
   public init?(url: URL) { self.url = url }
   init() {}
 }
-extension ASAutoFillURLScope { public enum Scheme: Sendable {
+extension ASAutoFillURLScope { public enum Scheme: String, Sendable, Codable {
   case http
   case https
 } }
@@ -1103,42 +1103,42 @@ public struct ASEmailIdentifier: @unchecked Sendable {
   public var value: String = ""
   init() {}
 }
-public struct ASImportableCredentialScope: @unchecked Sendable {
+public struct ASImportableCredentialScope: @unchecked Sendable, Codable {
   public var androidApps: [ASImportableCredentialScope.AndroidAppID] = []
   public var urls: [URL] = []
   public init(urls: [URL], androidApps: [ASImportableCredentialScope.AndroidAppID]) { self.urls = urls; self.androidApps = androidApps }
   init() {}
 }
-extension ASImportableCredentialScope { public struct AndroidAppCertificationFingerprint: @unchecked Sendable {
+extension ASImportableCredentialScope { public struct AndroidAppCertificationFingerprint: @unchecked Sendable, Codable {
   public var fingerprint: Data = Data()
   public var hashAlgorithm: String = ""
   public init(fingerprint: Data, hashAlgorithm: String) { self.fingerprint = fingerprint; self.hashAlgorithm = hashAlgorithm }
   init() {}
 } }
-extension ASImportableCredentialScope { public struct AndroidAppID: @unchecked Sendable {
+extension ASImportableCredentialScope { public struct AndroidAppID: @unchecked Sendable, Codable {
   public var bundleID: String = ""
   public var certificate: ASImportableCredentialScope.AndroidAppCertificationFingerprint? = nil
   public var name: String? = nil
   public init(bundleID: String, certificate: ASImportableCredentialScope.AndroidAppCertificationFingerprint? = nil, name: String? = nil) { self.bundleID = bundleID; self.certificate = certificate; self.name = name }
   init() {}
 } }
-public struct ASImportableFIDO2Extensions: @unchecked Sendable {
+public struct ASImportableFIDO2Extensions: @unchecked Sendable, Codable {
   public var hmacCredentials: ASImportableFIDO2HMACCredential? = nil
   public var largeBlob: ASImportableFIDO2LargeBlob? = nil
   public init(hmacCredentials: ASImportableFIDO2HMACCredential? = nil, largeBlob: ASImportableFIDO2LargeBlob? = nil) { self.hmacCredentials = hmacCredentials; self.largeBlob = largeBlob }
   init() {}
 }
-public struct ASImportableFIDO2HMACCredential: @unchecked Sendable {
+public struct ASImportableFIDO2HMACCredential: @unchecked Sendable, Codable {
   public var algorithm: ASImportableFIDO2HMACCredential.Algorithm = .sha256
   public var credentialWithUV: Data = Data()
   public var credentialWithoutUV: Data = Data()
   public init(algorithm: ASImportableFIDO2HMACCredential.Algorithm, credentialWithUV: Data, credentialWithoutUV: Data) { self.algorithm = algorithm; self.credentialWithUV = credentialWithUV; self.credentialWithoutUV = credentialWithoutUV }
   init() {}
 }
-extension ASImportableFIDO2HMACCredential { public enum Algorithm: Sendable {
+extension ASImportableFIDO2HMACCredential { public enum Algorithm: String, Sendable, Codable {
   case sha256
 } }
-public struct ASImportableFIDO2LargeBlob: @unchecked Sendable {
+public struct ASImportableFIDO2LargeBlob: @unchecked Sendable, Codable {
   public var data: Data = Data()
   public var uncompressedSize: Int = 0
   public init(uncompressedSize: Int, data: Data) { self.uncompressedSize = uncompressedSize; self.data = data }
@@ -1160,7 +1160,7 @@ extension ASPublicKeyCredentialClientData { public enum CrossOriginValue: Sendab
   case crossOrigin
   case sameOriginWithAncestors
 } }
-public struct ASVerificationCode: @unchecked Sendable {
+public struct ASVerificationCode: @unchecked Sendable, Codable {
   public var code: String = ""
   public var domain: String? = nil
   public var embeddedDomains: [String] = []
@@ -1184,19 +1184,19 @@ public enum ASContactIdentifier: Sendable {
   case email(ASEmailIdentifier)
   case phoneNumber(ASPhoneNumberIdentifier)
 }
-public enum ASContactIdentifierRequest: Sendable {
+public enum ASContactIdentifierRequest: Sendable, Codable {
   case email
   case phoneNumber
 }
-public enum ASImportableExtension: Sendable {
+public enum ASImportableExtension: Sendable, Codable {
   case shared(ASImportableExtension.Shared)
 }
-extension ASImportableExtension { public struct Shared: @unchecked Sendable {
+extension ASImportableExtension { public struct Shared: @unchecked Sendable, Codable {
   public var accessors: [ASImportableExtension.Shared.SharingAccessor] = []
   public init(accessors: [ASImportableExtension.Shared.SharingAccessor]) { self.accessors = accessors }
   init() {}
 } }
-extension ASImportableExtension.Shared { public struct SharingAccessor: @unchecked Sendable {
+extension ASImportableExtension.Shared { public struct SharingAccessor: @unchecked Sendable, Codable {
   public var accountID: Data = Data()
   public var name: String = ""
   public var permissions: [ASImportableExtension.Shared.SharingAccessor.Permission] = []
@@ -1204,11 +1204,11 @@ extension ASImportableExtension.Shared { public struct SharingAccessor: @uncheck
   public init(type: ASImportableExtension.Shared.SharingAccessor.AccessorType, accountID: Data, name: String, permissions: [ASImportableExtension.Shared.SharingAccessor.Permission]) { self.type = type; self.accountID = accountID; self.name = name; self.permissions = permissions }
   init() {}
 } }
-extension ASImportableExtension.Shared.SharingAccessor { public enum AccessorType: Sendable {
+extension ASImportableExtension.Shared.SharingAccessor { public enum AccessorType: String, Sendable, Codable {
   case group
   case user
 } }
-extension ASImportableExtension.Shared.SharingAccessor { public enum Permission: Sendable {
+extension ASImportableExtension.Shared.SharingAccessor { public enum Permission: String, Sendable, Codable {
   case create
   case delete
   case manage

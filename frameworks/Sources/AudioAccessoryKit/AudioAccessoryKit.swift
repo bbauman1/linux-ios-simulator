@@ -10,19 +10,19 @@ open class AccessoryControlDevice: NSObject, @unchecked Sendable {
   private var _configuration: AccessoryControlDevice.Configuration?; open var configuration: AccessoryControlDevice.Configuration { get { if let it = _configuration { return it }; let it: AccessoryControlDevice.Configuration = AccessoryControlDevice.Configuration(); _configuration = it; return it } set { _configuration = newValue } }
   open func update(_ a: AccessoryControlDevice.Configuration) async throws { throw _unavailable() }
 }
-extension AccessoryControlDevice { public enum Placement: Sendable {
+extension AccessoryControlDevice { public enum Placement: Sendable, CaseIterable {
   case inEar
   case offHead
   case onHead
   case overTheEar
 } }
-extension AccessoryControlDevice { public struct Capabilities: @unchecked Sendable {
-  private var _which = ""
-  public static var audioSwitching: AccessoryControlDevice.Capabilities { var it = Capabilities(); it._which = "audioSwitching"; return it }
-  public static var placement: AccessoryControlDevice.Capabilities { var it = Capabilities(); it._which = "placement"; return it }
-  public static var audioSpatialization: AccessoryControlDevice.Capabilities { var it = Capabilities(); it._which = "audioSpatialization"; return it }
-  public static var headTracking: AccessoryControlDevice.Capabilities { var it = Capabilities(); it._which = "headTracking"; return it }
-  init() {}
+extension AccessoryControlDevice { public struct Capabilities: OptionSet, Hashable, Sendable {
+  public let rawValue: Int
+  public init(rawValue: Int) { self.rawValue = rawValue }
+  public static let audioSwitching = Self(rawValue: 1 << 0)
+  public static let placement = Self(rawValue: 1 << 1)
+  public static let audioSpatialization = Self(rawValue: 1 << 2)
+  public static let headTracking = Self(rawValue: 1 << 3)
 } }
 extension AccessoryControlDevice { public struct Configuration: @unchecked Sendable {
   private var _deviceCapabilities: AccessoryControlDevice.Capabilities?; public var deviceCapabilities: AccessoryControlDevice.Capabilities { get { _deviceCapabilities ?? AccessoryControlDevice.Capabilities() } set { _deviceCapabilities = newValue } }
@@ -34,13 +34,13 @@ extension AccessoryControlDevice { public struct Configuration: @unchecked Senda
   public init(devicePlacement: AccessoryControlDevice.Placement? = nil, deviceCapabilities: AccessoryControlDevice.Capabilities, primaryAudioSourceDeviceIdentifier: Data? = nil, secondaryAudioSourceDeviceIdentifier: Data? = nil, spatialExtensionDescription: AudioComponentDescription? = nil) { self.devicePlacement = devicePlacement; self.deviceCapabilities = deviceCapabilities; self.primaryAudioSourceDeviceIdentifier = primaryAudioSourceDeviceIdentifier; self.secondaryAudioSourceDeviceIdentifier = secondaryAudioSourceDeviceIdentifier; self.spatialExtensionDescription = spatialExtensionDescription }
   init() {}
 } }
-extension AccessoryControlDevice { public enum Error: Swift.Error, Sendable {
+extension AccessoryControlDevice { public enum Error: Swift.Error, Sendable, LocalizedError {
   case accessoryNotCapable
   case invalidRequest
   case invalidated
   case unknown
 } }
-open class AudioAccessoryHeadTracking: NSObject, @unchecked Sendable {
+open class AudioAccessoryHeadTracking: NSObject, @unchecked Sendable, Identifiable {
   public convenience init(_ a: @escaping () -> any AudioAccessoryHeadTracking.Handler) { self.init() }
 }
 extension AudioAccessoryHeadTracking { public protocol Handler {
@@ -63,10 +63,10 @@ public struct AccessorySensorUpdates: @unchecked Sendable {
   public init(for a: String) {  }
   init() {}
 }
-extension AccessorySensorUpdates { public enum StreamError: Swift.Error, Sendable {
+extension AccessorySensorUpdates { public enum StreamError: Swift.Error, Sendable, LocalizedError {
   case connectionLost
 } }
-public enum AudioAccessoryError: Swift.Error, Sendable {
+public enum AudioAccessoryError: Swift.Error, Sendable, LocalizedError {
   case invalidDataSize
   case notActivated
 }

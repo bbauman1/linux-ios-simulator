@@ -318,10 +318,10 @@ open class VTMotionEstimationSession: NSObject, @unchecked Sendable {
   open var useMultiPassSearch: Bool = false
   public convenience init(width: UInt32, height: UInt32, motionVectorSize: VTMotionEstimationSession.BlockSize, useMultiPassSearch: Bool, label: String? = nil) throws { self.init(); self.motionVectorSize = motionVectorSize; self.useMultiPassSearch = useMultiPassSearch; self.label = label }
 }
-extension VTMotionEstimationSession { public struct FrameFlags: @unchecked Sendable {
-  private var _which = ""
-  public static var currentBufferWillBeNextReferenceBuffer: VTMotionEstimationSession.FrameFlags { var it = FrameFlags(); it._which = "currentBufferWillBeNextReferenceBuffer"; return it }
-  init() {}
+extension VTMotionEstimationSession { public struct FrameFlags: OptionSet, Hashable, Sendable {
+  public let rawValue: Int
+  public init(rawValue: Int) { self.rawValue = rawValue }
+  public static let currentBufferWillBeNextReferenceBuffer = Self(rawValue: 1 << 0)
 } }
 extension VTMotionEstimationSession { public struct Motion: @unchecked Sendable {
   init() {}

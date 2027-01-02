@@ -74,7 +74,7 @@ extension JournalingSuggestion { public struct MotionActivity: @unchecked Sendab
   public var movementType: JournalingSuggestion.MotionActivity.MovementType? = nil
   init() {}
 } }
-extension JournalingSuggestion.MotionActivity { public struct MovementType: @unchecked Sendable {
+extension JournalingSuggestion.MotionActivity { public struct MovementType: @unchecked Sendable, Codable {
   private var _which = ""
   public static var running: JournalingSuggestion.MotionActivity.MovementType { var it = MovementType(); it._which = "running"; return it }
   public static var runningWalking: JournalingSuggestion.MotionActivity.MovementType { var it = MovementType(); it._which = "runningWalking"; return it }

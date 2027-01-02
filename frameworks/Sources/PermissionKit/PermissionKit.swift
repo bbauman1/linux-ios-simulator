@@ -11,7 +11,7 @@ func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 open class AskCenter: NSObject, @unchecked Sendable {
   public static let shared: AskCenter = AskCenter()
 }
-open class PermissionQuestion: NSObject, @unchecked Sendable {
+open class PermissionQuestion: NSObject, @unchecked Sendable, Codable, Identifiable {
   open var choices: [PermissionChoice] = []
   private var _defaultChoice: PermissionChoice?; open var defaultChoice: PermissionChoice { get { if let it = _defaultChoice { return it }; let it: PermissionChoice = PermissionChoice(); _defaultChoice = it; return it } set { _defaultChoice = newValue } }
   open var id: UUID = UUID()
@@ -19,13 +19,13 @@ open class PermissionQuestion: NSObject, @unchecked Sendable {
   public convenience init(handle: CommunicationHandle) { self.init() }
   public convenience init(handles: [CommunicationHandle]) { self.init() }
 }
-public struct SignificantAppUpdateTopic: @unchecked Sendable {
+public struct SignificantAppUpdateTopic: @unchecked Sendable, Codable {
   public var description: String = ""
   public static var id: String { "" }
   public init(description: String) { self.description = description }
   init() {}
 }
-public struct CommunicationTopic: @unchecked Sendable {
+public struct CommunicationTopic: @unchecked Sendable, Codable {
   public var actions: Set<CommunicationTopic.Action> = []
   public var personInformation: [CommunicationTopic.PersonInformation] = []
   public static var id: String { "" }
@@ -33,7 +33,7 @@ public struct CommunicationTopic: @unchecked Sendable {
   public init(personInformation: [CommunicationTopic.PersonInformation], actions: Set<CommunicationTopic.Action>) { self.personInformation = personInformation; self.actions = actions }
   init() {}
 }
-extension CommunicationTopic { public enum Action: Sendable {
+extension CommunicationTopic { public enum Action: Sendable, Codable {
   case audioCall
   case call
   case follow
@@ -61,18 +61,18 @@ public struct PermissionResponse: @unchecked Sendable {
   private var _choice: PermissionChoice?; public var choice: PermissionChoice { get { _choice ?? PermissionChoice() } set { _choice = newValue } }
   init() {}
 }
-public struct CommunicationHandle: Hashable, @unchecked Sendable {
+public struct CommunicationHandle: Hashable, @unchecked Sendable, Codable {
   public var value: String = ""
   public var kind: CommunicationHandle.Kind = .phoneNumber
   public init(value: String, kind: CommunicationHandle.Kind) { self.value = value; self.kind = kind }
   init() {}
 }
-extension CommunicationHandle { public enum Kind: Sendable {
+extension CommunicationHandle { public enum Kind: Sendable, Codable {
   case phoneNumber
   case emailAddress
   case custom
 } }
-public struct PermissionChoice: Hashable, Identifiable, @unchecked Sendable {
+public struct PermissionChoice: Hashable, Identifiable, @unchecked Sendable, Codable {
   private var _which = ""
   public var answer: PermissionChoice.Answer = .approval
   public static var approve: PermissionChoice { var it = PermissionChoice(); it._which = "approve"; return it }
@@ -81,7 +81,7 @@ public struct PermissionChoice: Hashable, Identifiable, @unchecked Sendable {
   public var title: String = ""
   init() {}
 }
-extension PermissionChoice { public enum Answer: Sendable {
+extension PermissionChoice { public enum Answer: Sendable, Codable {
   case approval
   case denial
 } }
@@ -96,7 +96,7 @@ public protocol QuestionTopic {
 extension QuestionTopic {
   public static var id: String { "" }
 }
-public enum AskError: Swift.Error, Sendable {
+public enum AskError: Swift.Error, Sendable, LocalizedError {
   case unknown
   case communicationLimitsNotEnabled
   case contactSyncNotSetup

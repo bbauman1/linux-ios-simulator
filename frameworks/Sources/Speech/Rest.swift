@@ -54,7 +54,9 @@ open class AnalysisContext: NSObject, @unchecked Sendable {
   open var contextualStrings: [AnalysisContext.ContextualStringsTag : [String]] = [:]
   open var userData: [AnalysisContext.UserDataTag : any Sendable] = [:]
 }
-extension AnalysisContext { public struct ContextualStringsTag: Hashable, @unchecked Sendable {
+extension AnalysisContext { public struct ContextualStringsTag: RawRepresentable, Hashable, @unchecked Sendable {
+  public var rawValue: String { _which }
+  public init(rawValue: String) { _which = rawValue }
   private var _which = ""
   public static var general: AnalysisContext.ContextualStringsTag { var it = ContextualStringsTag(); it._which = "general"; return it }
   init() {}
@@ -80,7 +82,7 @@ extension SFSpeechLanguageModel { open class Configuration: NSObject, @unchecked
   public convenience init(languageModel: URL, vocabulary: URL? = nil) { self.init(); self.languageModel = languageModel; self.vocabulary = vocabulary }
   public convenience init(languageModel: URL, vocabulary: URL? = nil, weight: NSNumber? = nil) { self.init(); self.languageModel = languageModel; self.vocabulary = vocabulary; self.weight = weight }
 } }
-open class SFCustomLanguageModelData: NSObject, @unchecked Sendable {
+open class SFCustomLanguageModelData: NSObject, @unchecked Sendable, Codable {
   open var identifier: String = ""
   open var locale: Locale = .current
   open var version: String = ""
@@ -100,13 +102,13 @@ extension SFCustomLanguageModelData { public struct DataInsertableBuilder: @unch
   public static func buildEither(second: any DataInsertable) -> any DataInsertable { second }
   public static func buildOptional(_ a: (any DataInsertable)?) -> any DataInsertable { _missing("buildOptional") }
 } }
-extension SFCustomLanguageModelData { public struct CustomPronunciation: @unchecked Sendable {
+extension SFCustomLanguageModelData { public struct CustomPronunciation: @unchecked Sendable, Codable {
   public var grapheme: String = ""
   public var phonemes: [String] = []
   public init(grapheme: String, phonemes: [String]) { self.grapheme = grapheme; self.phonemes = phonemes }
   init() {}
 } }
-extension SFCustomLanguageModelData { public struct PhraseCount: @unchecked Sendable {
+extension SFCustomLanguageModelData { public struct PhraseCount: @unchecked Sendable, Codable {
   public var count: Int = 0
   public var phrase: String = ""
   public init(phrase: String, count: Int) { self.phrase = phrase; self.count = count }
@@ -128,13 +130,13 @@ extension SFCustomLanguageModelData { open class TemplatePhraseCountGenerator: S
   open func define(className: String, values: [String]) { _idle() }
   open func insert(template: String, count: Int) { _idle() }
 } }
-extension SFCustomLanguageModelData.TemplatePhraseCountGenerator { public struct Template: @unchecked Sendable {
+extension SFCustomLanguageModelData.TemplatePhraseCountGenerator { public struct Template: @unchecked Sendable, Codable {
   public var body: String = ""
   public var count: Int = 0
   public init(_ a: String, count: Int) { self.count = count }
   init() {}
 } }
-extension SFCustomLanguageModelData { open class PhraseCountGenerator: NSObject, @unchecked Sendable {
+extension SFCustomLanguageModelData { open class PhraseCountGenerator: NSObject, @unchecked Sendable, Codable {
 } }
 extension SFCustomLanguageModelData.PhraseCountGenerator { open class Iterator: NSObject, @unchecked Sendable {
 } }

@@ -15,7 +15,7 @@ open class MusicUnderstandingSession: NSObject, @unchecked Sendable {
   open func analyze(for a: Set<AnalysisType>) async throws -> MusicUnderstandingSession.SessionResult { throw _unavailable() }
   open func cancel() async {  }
 }
-extension MusicUnderstandingSession { public struct SessionResult: @unchecked Sendable {
+extension MusicUnderstandingSession { public struct SessionResult: @unchecked Sendable, Codable {
   public var instrumentActivity: InstrumentActivityResult? = nil
   public var key: KeyResult? = nil
   public var loudness: LoudnessResult? = nil
@@ -32,25 +32,25 @@ extension MusicUnderstandingSession { public struct TimedValue: Codable, @unchec
   public var time: CMTime = .invalid
   init() {}
 } }
-public struct RhythmResult: @unchecked Sendable {
+public struct RhythmResult: @unchecked Sendable, Codable {
   public var bars: [CMTime] = []
   public var beats: [CMTime] = []
   public var beatsPerMinute: Float? = nil
   init() {}
 }
-public struct KeyResult: @unchecked Sendable {
+public struct KeyResult: @unchecked Sendable, Codable {
   init() {}
 }
-extension KeyResult { public struct KeySignature: @unchecked Sendable {
+extension KeyResult { public struct KeySignature: @unchecked Sendable, Codable {
   public var mode: KeyResult.Mode = .major
   public var tonic: KeyResult.Tonic = .a
   init() {}
 } }
-extension KeyResult { public enum Mode: Sendable {
+extension KeyResult { public enum Mode: String, Sendable, Codable {
   case major
   case minor
 } }
-extension KeyResult { public enum Tonic: Sendable {
+extension KeyResult { public enum Tonic: String, Sendable, Codable {
   case a
   case aFlat
   case aSharp
@@ -69,23 +69,23 @@ extension KeyResult { public enum Tonic: Sendable {
   case gFlat
   case gSharp
 } }
-public struct LoudnessResult: @unchecked Sendable {
+public struct LoudnessResult: @unchecked Sendable, Codable {
   init() {}
 }
-public struct PaceResult: @unchecked Sendable {
+public struct PaceResult: @unchecked Sendable, Codable {
   init() {}
 }
-public struct StructureResult: @unchecked Sendable {
+public struct StructureResult: @unchecked Sendable, Codable {
   public var phrases: [CMTimeRange] = []
   public var sections: [CMTimeRange] = []
   public var segments: [CMTimeRange] = []
   init() {}
 }
-public struct InstrumentActivityResult: @unchecked Sendable {
+public struct InstrumentActivityResult: @unchecked Sendable, Codable {
   public var ranges: [InstrumentActivityResult.Instrument : [CMTimeRange]] = [:]
   init() {}
 }
-extension InstrumentActivityResult { public struct Instrument: Hashable, @unchecked Sendable {
+extension InstrumentActivityResult { public struct Instrument: Hashable, @unchecked Sendable, Codable {
   private var _which = ""
   public var rawValue: String = ""
   public static var bass: InstrumentActivityResult.Instrument { var it = Instrument(); it._which = "bass"; return it }
@@ -94,7 +94,7 @@ extension InstrumentActivityResult { public struct Instrument: Hashable, @unchec
   public static var vocal: InstrumentActivityResult.Instrument { var it = Instrument(); it._which = "vocal"; return it }
   init() {}
 } }
-public struct AnalysisType: Hashable, @unchecked Sendable {
+public struct AnalysisType: Hashable, @unchecked Sendable, Codable {
   private var _which = ""
   public static var key: AnalysisType { var it = AnalysisType(); it._which = "key"; return it }
   public static var instrumentActivity: AnalysisType { var it = AnalysisType(); it._which = "instrumentActivity"; return it }

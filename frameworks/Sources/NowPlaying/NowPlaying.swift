@@ -183,7 +183,7 @@ public struct MediaDevice: Identifiable, Equatable, Sendable {
     public static func absoluteVolume(_ volume: Float, onChange: @escaping (Float) async throws -> Void) -> Capability { Capability() }
     public static func relativeVolume(onIncrement: @escaping () async throws -> Void, onDecrement: @escaping () async throws -> Void) -> Capability { Capability() }
   }
-  public enum DeviceType: Sendable { case car, desktop, gamingConsole, laptop, mediaStick, phone, setTopBox, speaker, speakerGroup, tablet, tv, tvAndSpeaker, wearable, web }
+  public enum DeviceType: Sendable, Codable { case car, desktop, gamingConsole, laptop, mediaStick, phone, setTopBox, speaker, speakerGroup, tablet, tv, tvAndSpeaker, wearable, web }
 }
 public struct MediaPlaybackSnapshot: Equatable, Sendable {
   let state: PlaybackState, defaultPlaybackRate: Float, elapsedTime: TimeInterval?, timestamp: Date?

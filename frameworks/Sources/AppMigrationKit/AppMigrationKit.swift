@@ -35,13 +35,15 @@ public struct MigrationRequestWithOptions<OptionsType>: @unchecked Sendable {
   private var _destinationPlatform: MigrationPlatform?; public var destinationPlatform: MigrationPlatform { get { _destinationPlatform ?? MigrationPlatform() } set { _destinationPlatform = newValue } }
   init() {}
 }
-public struct MigrationPlatform: @unchecked Sendable {
+public struct MigrationPlatform: RawRepresentable, Hashable, @unchecked Sendable, Codable {
+  public var rawValue: String { _which }
+  public init(rawValue: String) { _which = rawValue }
   private var _which = ""
   public static var android: MigrationPlatform { var it = MigrationPlatform(); it._which = "android"; return it }
   public init(_ a: String) {  }
   init() {}
 }
-public enum MigrationDefaultSupportedOptions: Sendable {
+public enum MigrationDefaultSupportedOptions: Sendable, CaseIterable {
 }
 // typealias MigrationRequest
 public protocol ResourcesExporting {
@@ -59,14 +61,16 @@ public struct ResourcesImportRequest: @unchecked Sendable {
   public init(sourceAppIdentifier: MigrationAppIdentifier, sourceVersion: String) { self.sourceAppIdentifier = sourceAppIdentifier; self.sourceVersion = sourceVersion }
   init() {}
 }
-public struct MigrationAppIdentifier: @unchecked Sendable {
+public struct MigrationAppIdentifier: @unchecked Sendable, Codable {
   private var _storeIdentifier: MigrationAppIdentifier.StoreIdentifier?; public var storeIdentifier: MigrationAppIdentifier.StoreIdentifier { get { _storeIdentifier ?? MigrationAppIdentifier.StoreIdentifier() } set { _storeIdentifier = newValue } }
   public var bundleIdentifier: String = ""
   private var _platform: MigrationPlatform?; public var platform: MigrationPlatform { get { _platform ?? MigrationPlatform() } set { _platform = newValue } }
   public init(storeIdentifier: MigrationAppIdentifier.StoreIdentifier, bundleIdentifier: String, platform: MigrationPlatform) { self.storeIdentifier = storeIdentifier; self.bundleIdentifier = bundleIdentifier; self.platform = platform }
   init() {}
 }
-extension MigrationAppIdentifier { public struct StoreIdentifier: @unchecked Sendable {
+extension MigrationAppIdentifier { public struct StoreIdentifier: RawRepresentable, Hashable, @unchecked Sendable, Codable {
+  public var rawValue: String { _which }
+  public init(rawValue: String) { _which = rawValue }
   private var _which = ""
   public static var googlePlay: MigrationAppIdentifier.StoreIdentifier { var it = StoreIdentifier(); it._which = "googlePlay"; return it }
   public init(_ a: String) {  }

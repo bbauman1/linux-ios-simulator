@@ -393,11 +393,11 @@ public struct HKQuantitySeriesSampleQueryDescriptor: @unchecked Sendable {
   init() {}
   public func results(for a: HKHealthStore) -> HKQuantitySeriesSampleQueryDescriptor.Results { _idle(); return HKQuantitySeriesSampleQueryDescriptor.Results() }
 }
-extension HKQuantitySeriesSampleQueryDescriptor { public struct Options: @unchecked Sendable {
-  private var _which = ""
-  public static var includeSample: HKQuantitySeriesSampleQueryDescriptor.Options { var it = Options(); it._which = "includeSample"; return it }
-  public static var orderByQuantitySampleStartDate: HKQuantitySeriesSampleQueryDescriptor.Options { var it = Options(); it._which = "orderByQuantitySampleStartDate"; return it }
-  init() {}
+extension HKQuantitySeriesSampleQueryDescriptor { public struct Options: OptionSet, Hashable, Sendable {
+  public let rawValue: Int
+  public init(rawValue: Int) { self.rawValue = rawValue }
+  public static let includeSample = Self(rawValue: 1 << 0)
+  public static let orderByQuantitySampleStartDate = Self(rawValue: 1 << 1)
 } }
 extension HKQuantitySeriesSampleQueryDescriptor { public struct Results: @unchecked Sendable {
   init() {}
@@ -588,7 +588,7 @@ public struct HKWorkoutZoneConfiguration: Equatable, @unchecked Sendable {
   public var source: HKWorkoutZoneConfiguration.Source = .system
   init() {}
 }
-extension HKWorkoutZoneConfiguration { public enum Source: Sendable {
+extension HKWorkoutZoneConfiguration { public enum Source: Sendable, Codable {
   case system
   case user
   case app

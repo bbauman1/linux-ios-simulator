@@ -19,7 +19,7 @@ open class FinanceStore: NSObject, @unchecked Sendable {
   open func disableBackgroundDelivery(for a: [FinanceStore.BackgroundDataType]) {  }
   open func enableBackgroundDelivery(for a: [FinanceStore.BackgroundDataType], frequency: FinanceStore.UpdateFrequency) {  }
 }
-extension FinanceStore { public enum ContainsOrderResult: Sendable {
+extension FinanceStore { public enum ContainsOrderResult: Sendable, CaseIterable {
   case exists
   case newerExists
   case notFound
@@ -29,17 +29,17 @@ extension FinanceStore { public enum DataType: Sendable {
   case financialData
   case orders
 } }
-extension FinanceStore { public enum SaveOrderResult: Sendable {
+extension FinanceStore { public enum SaveOrderResult: Sendable, CaseIterable {
   case added
   case cancelled
   case newerExisting
 } }
-extension FinanceStore { public enum BackgroundDataType: Sendable {
+extension FinanceStore { public enum BackgroundDataType: Sendable, Codable {
   case accountBalances
   case accounts
   case transactions
 } }
-extension FinanceStore { public enum UpdateFrequency: Sendable {
+extension FinanceStore { public enum UpdateFrequency: Sendable, Codable {
   case daily
   case hourly
   case weekly
@@ -61,12 +61,12 @@ extension FinanceStore { public struct History<Model: Identifiable>: AsyncSequen
 extension FinanceStore { public struct HistoryToken: Codable, @unchecked Sendable {
   init() {}
 } }
-public enum AuthorizationStatus: Sendable {
+public enum AuthorizationStatus: Sendable, Codable {
   case authorized
   case denied
   case notDetermined
 }
-public struct AssetAccount: @unchecked Sendable {
+public struct AssetAccount: @unchecked Sendable, Codable, Identifiable {
   public var accountDescription: String? = nil
   public var currencyCode: String = ""
   public var displayName: String = ""
@@ -75,7 +75,7 @@ public struct AssetAccount: @unchecked Sendable {
   public var openingDate: Date? = nil
   init() {}
 }
-public struct LiabilityAccount: @unchecked Sendable {
+public struct LiabilityAccount: @unchecked Sendable, Identifiable {
   public var accountDescription: String? = nil
   private var _creditInformation: AccountCreditInformation?; public var creditInformation: AccountCreditInformation { get { _creditInformation ?? AccountCreditInformation() } set { _creditInformation = newValue } }
   public var currencyCode: String = ""
@@ -85,7 +85,7 @@ public struct LiabilityAccount: @unchecked Sendable {
   public var openingDate: Date? = nil
   init() {}
 }
-public enum Account: Sendable {
+public enum Account: Sendable, Identifiable {
   case asset(AssetAccount)
   case liability(LiabilityAccount)
   public var accountDescription: String? { nil }
@@ -97,7 +97,7 @@ public enum Account: Sendable {
   public var liabilityAccount: LiabilityAccount? { nil }
   public var openingDate: Date? { nil }
 }
-public struct AccountBalance: @unchecked Sendable {
+public struct AccountBalance: @unchecked Sendable, Identifiable {
   public var accountID: UUID = UUID()
   public var available: Balance? = nil
   public var booked: Balance? = nil
@@ -117,7 +117,7 @@ public struct Balance: Hashable, @unchecked Sendable {
   public var creditDebitIndicator: CreditDebitIndicator = .credit
   init() {}
 }
-public enum CreditDebitIndicator: Sendable {
+public enum CreditDebitIndicator: String, Sendable, CaseIterable, Codable {
   case credit
   case debit
 }
@@ -126,7 +126,7 @@ public enum CurrentBalance: Sendable {
   case availableAndBooked(available: Balance, booked: Balance)
   case booked(Balance)
 }
-public struct FullyQualifiedOrderIdentifier: @unchecked Sendable {
+public struct FullyQualifiedOrderIdentifier: @unchecked Sendable, Codable {
   public var orderIdentifier: String = ""
   public var orderTypeIdentifier: String = ""
   public init(orderTypeIdentifier: String, orderIdentifier: String) { self.orderTypeIdentifier = orderTypeIdentifier; self.orderIdentifier = orderIdentifier }
@@ -170,7 +170,7 @@ public struct TransactionQuery: @unchecked Sendable {
   public static func predicate(forStatuses: [TransactionStatus]) -> Predicate<Transaction> { _missing("predicate") }
   public static func predicate(forTransactionTypes: [TransactionType]) -> Predicate<Transaction> { _missing("predicate") }
 }
-public enum TransactionType: Sendable {
+public enum TransactionType: String, Sendable, CaseIterable, Codable {
   case adjustment
   case atm
   case billPayment
@@ -189,18 +189,18 @@ public enum TransactionType: Sendable {
   case unknown
   case withdrawal
 }
-public enum TransactionStatus: Sendable {
+public enum TransactionStatus: String, Sendable, CaseIterable, Codable {
   case authorized
   case booked
   case memo
   case pending
   case rejected
 }
-public struct MerchantCategoryCode: RawRepresentable, Hashable, @unchecked Sendable {
+public struct MerchantCategoryCode: RawRepresentable, Hashable, @unchecked Sendable, Codable {
   public let rawValue: Int16
   public init(rawValue: Int16) { self.rawValue = rawValue }
 }
-public enum FinanceError: Swift.Error, Sendable {
+public enum FinanceError: Swift.Error, Sendable, LocalizedError {
   case dataRestricted(FinanceStore.DataType)
   case historyTokenInvalid
   case unknown

@@ -11,13 +11,13 @@ public struct IntentDefinitions: @unchecked Sendable {
   public init(bundleIdentifier: String) { self.bundleIdentifier = bundleIdentifier }
   init() {}
 }
-public struct AppIntentDefinition: @unchecked Sendable {
+public struct AppIntentDefinition: @unchecked Sendable, Codable {
   public var identifier: String = ""
   public var bundleIdentifier: String = ""
   init() {}
   public func result(_ a: any IntentValueExpectation) -> AppIntentExpectation { AppIntentExpectation() }
 }
-public struct AppEntityDefinition: @unchecked Sendable {
+public struct AppEntityDefinition: @unchecked Sendable, Codable {
   public var typeIdentifier: String = ""
   public var bundleIdentifier: String = ""
   init() {}
@@ -49,7 +49,7 @@ public struct TransientAppEntityDefinition: @unchecked Sendable {
   public func resolved<T>(from: T) async throws -> AnyTransientAppEntity { throw _unavailable() }
   public func isInstance(_ a: AnyTransientAppEntity) throws { throw _unavailable() }
 }
-public struct AppEnumDefinition: @unchecked Sendable {
+public struct AppEnumDefinition: @unchecked Sendable, Codable {
   public var typeIdentifier: String = ""
   init() {}
   public func makeCase(_ a: String) -> AnyAppEnum { AnyAppEnum() }
@@ -87,7 +87,7 @@ public struct AnyAppEntity: @unchecked Sendable {
 public struct AnyEntityQuery: @unchecked Sendable {
   init() {}
 }
-public struct AnyAppEnum: @unchecked Sendable {
+public struct AnyAppEnum: @unchecked Sendable, Codable {
   public var typeIdentifier: String = ""
   public var rawValue: String = ""
   public init(typeIdentifier: String, rawValue: String) { self.typeIdentifier = typeIdentifier; self.rawValue = rawValue }
@@ -166,7 +166,7 @@ public struct PrimitiveExpectation: @unchecked Sendable {
 public struct ResolvableTransientAppEntityExpectation: @unchecked Sendable {
   init() {}
 }
-public struct SkillDefinition: @unchecked Sendable {
+public struct SkillDefinition: @unchecked Sendable, Codable {
   public var bundleIdentifier: String = ""
   public var skillName: String = ""
   init() {}

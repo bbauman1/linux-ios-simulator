@@ -62,7 +62,7 @@ extension ContactItemEnumerator {
   public func enumerateChanges(startingAt: ContactItemSyncAnchor, for b: any ContactItemChangeObserver) async {  }
   public func invalidate() async {  }
 }
-public struct ContactItemPage: @unchecked Sendable {
+public struct ContactItemPage: @unchecked Sendable, Codable {
   private var _which = ""
   public var generationMarker: Data = Data()
   public var offset: Int = 0
@@ -84,7 +84,7 @@ extension ContactItemContentObserver {
   public func didFinishEnumeratingContentWithError(_ a: any Error) {  }
   public var suggestedPageSize: Int { 0 }
 }
-public struct ContactItemSyncAnchor: @unchecked Sendable {
+public struct ContactItemSyncAnchor: @unchecked Sendable, Codable {
   public var generationMarker: Data = Data()
   public var offset: Int = 0
   public init(generationMarker: Data, offset: Int) { self.generationMarker = generationMarker; self.offset = offset }
@@ -104,7 +104,7 @@ extension ContactItemChangeObserver {
   public func didFinishEnumeratingChangesWithError(_ a: any Error) {  }
   public var suggestedBatchSize: Int { 0 }
 }
-public enum ContactProviderError: Swift.Error, Sendable {
+public enum ContactProviderError: Swift.Error, Sendable, LocalizedError {
   case featureNotAvailable
   case deniedByUser
   case extensionNotFound

@@ -86,7 +86,7 @@ extension DeviceActivityData { public struct User: @unchecked Sendable {
   public var role: DeviceActivityData.User.FamilyRole = .individual
   init() {}
 } }
-extension DeviceActivityData.User { public enum FamilyRole: Sendable {
+extension DeviceActivityData.User { public enum FamilyRole: String, Sendable {
   case individual
   case child
 } }
@@ -95,7 +95,7 @@ extension DeviceActivityData { public struct Device: @unchecked Sendable {
   public var model: DeviceActivityData.Device.Model = .iPhone
   init() {}
 } }
-extension DeviceActivityData.Device { public enum Model: Sendable {
+extension DeviceActivityData.Device { public enum Model: String, Sendable {
   case iPhone
   case iPad
   case iPod
@@ -133,7 +133,7 @@ extension DeviceActivityData { public enum Policy: Sendable {
   case cached
   case live
 } }
-extension DeviceActivityData { public enum Error: Swift.Error, Sendable {
+extension DeviceActivityData { public enum Error: Swift.Error, Sendable, LocalizedError {
   case unavailable
   case unauthorized
   case missingData

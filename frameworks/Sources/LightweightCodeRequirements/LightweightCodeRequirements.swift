@@ -15,26 +15,26 @@ public struct ProcessCodeRequirement: Codable, @unchecked Sendable {
 }
 public protocol ProcessConstraint {
 }
-public struct ProcessCodeSigningFlags: @unchecked Sendable {
+public struct ProcessCodeSigningFlags: @unchecked Sendable, Codable {
   init() {}
 }
-extension ProcessCodeSigningFlags { public struct ValueSet: @unchecked Sendable {
-  private var _which = ""
-  public static var isAdhocSigned: ProcessCodeSigningFlags.ValueSet { var it = ValueSet(); it._which = "isAdhocSigned"; return it }
-  public static var isCertificateExpirationEnforced: ProcessCodeSigningFlags.ValueSet { var it = ValueSet(); it._which = "isCertificateExpirationEnforced"; return it }
-  public static var isCodeSignatureRequiredForAllExecutableCode: ProcessCodeSigningFlags.ValueSet { var it = ValueSet(); it._which = "isCodeSignatureRequiredForAllExecutableCode"; return it }
-  public static var isDebuggable: ProcessCodeSigningFlags.ValueSet { var it = ValueSet(); it._which = "isDebuggable"; return it }
-  public static var isDebugged: ProcessCodeSigningFlags.ValueSet { var it = ValueSet(); it._which = "isDebugged"; return it }
-  public static var isDynamicLinkerPolicyHardened: ProcessCodeSigningFlags.ValueSet { var it = ValueSet(); it._which = "isDynamicLinkerPolicyHardened"; return it }
-  public static var isDynamicallyValid: ProcessCodeSigningFlags.ValueSet { var it = ValueSet(); it._which = "isDynamicallyValid"; return it }
-  public static var isHardenedRuntimeEnforced: ProcessCodeSigningFlags.ValueSet { var it = ValueSet(); it._which = "isHardenedRuntimeEnforced"; return it }
-  public static var isLibraryValidationRequired: ProcessCodeSigningFlags.ValueSet { var it = ValueSet(); it._which = "isLibraryValidationRequired"; return it }
-  public static var isPlatformSigned: ProcessCodeSigningFlags.ValueSet { var it = ValueSet(); it._which = "isPlatformSigned"; return it }
-  public static var isSigned: ProcessCodeSigningFlags.ValueSet { var it = ValueSet(); it._which = "isSigned"; return it }
-  public static var isSignedByLinker: ProcessCodeSigningFlags.ValueSet { var it = ValueSet(); it._which = "isSignedByLinker"; return it }
-  public static var signalsBusErrorOnCodeSigningFailure: ProcessCodeSigningFlags.ValueSet { var it = ValueSet(); it._which = "signalsBusErrorOnCodeSigningFailure"; return it }
-  public static var terminatesOnCodeSigningFailure: ProcessCodeSigningFlags.ValueSet { var it = ValueSet(); it._which = "terminatesOnCodeSigningFailure"; return it }
-  init() {}
+extension ProcessCodeSigningFlags { public struct ValueSet: OptionSet, Hashable, Codable, Sendable {
+  public let rawValue: Int
+  public init(rawValue: Int) { self.rawValue = rawValue }
+  public static let isAdhocSigned = Self(rawValue: 1 << 0)
+  public static let isCertificateExpirationEnforced = Self(rawValue: 1 << 1)
+  public static let isCodeSignatureRequiredForAllExecutableCode = Self(rawValue: 1 << 2)
+  public static let isDebuggable = Self(rawValue: 1 << 3)
+  public static let isDebugged = Self(rawValue: 1 << 4)
+  public static let isDynamicLinkerPolicyHardened = Self(rawValue: 1 << 5)
+  public static let isDynamicallyValid = Self(rawValue: 1 << 6)
+  public static let isHardenedRuntimeEnforced = Self(rawValue: 1 << 7)
+  public static let isLibraryValidationRequired = Self(rawValue: 1 << 8)
+  public static let isPlatformSigned = Self(rawValue: 1 << 9)
+  public static let isSigned = Self(rawValue: 1 << 10)
+  public static let isSignedByLinker = Self(rawValue: 1 << 11)
+  public static let signalsBusErrorOnCodeSigningFailure = Self(rawValue: 1 << 12)
+  public static let terminatesOnCodeSigningFailure = Self(rawValue: 1 << 13)
 } }
 public struct ProcessConstraintBuilder: @unchecked Sendable {
   init() {}
@@ -82,21 +82,21 @@ public struct OnDiskCodeRequirement: Codable, @unchecked Sendable {
 }
 public protocol OnDiskConstraint {
 }
-public struct OnDiskCodeSigningFlags: @unchecked Sendable {
+public struct OnDiskCodeSigningFlags: @unchecked Sendable, Codable {
   init() {}
 }
-extension OnDiskCodeSigningFlags { public struct ValueSet: @unchecked Sendable {
-  private var _which = ""
-  public static var isAdhocSigned: OnDiskCodeSigningFlags.ValueSet { var it = ValueSet(); it._which = "isAdhocSigned"; return it }
-  public static var isCertificateExpirationEnforced: OnDiskCodeSigningFlags.ValueSet { var it = ValueSet(); it._which = "isCertificateExpirationEnforced"; return it }
-  public static var isCodeSignatureRequiredForAllExecutableCode: OnDiskCodeSigningFlags.ValueSet { var it = ValueSet(); it._which = "isCodeSignatureRequiredForAllExecutableCode"; return it }
-  public static var isDynamicLinkerPolicyHardened: OnDiskCodeSigningFlags.ValueSet { var it = ValueSet(); it._which = "isDynamicLinkerPolicyHardened"; return it }
-  public static var isHardenedRuntimeEnforced: OnDiskCodeSigningFlags.ValueSet { var it = ValueSet(); it._which = "isHardenedRuntimeEnforced"; return it }
-  public static var isLibraryValidationRequired: OnDiskCodeSigningFlags.ValueSet { var it = ValueSet(); it._which = "isLibraryValidationRequired"; return it }
-  public static var isSignedByLinker: OnDiskCodeSigningFlags.ValueSet { var it = ValueSet(); it._which = "isSignedByLinker"; return it }
-  public static var signalsBusErrorOnCodeSigningFailure: OnDiskCodeSigningFlags.ValueSet { var it = ValueSet(); it._which = "signalsBusErrorOnCodeSigningFailure"; return it }
-  public static var terminatesOnCodeSigningFailure: OnDiskCodeSigningFlags.ValueSet { var it = ValueSet(); it._which = "terminatesOnCodeSigningFailure"; return it }
-  init() {}
+extension OnDiskCodeSigningFlags { public struct ValueSet: OptionSet, Hashable, Codable, Sendable {
+  public let rawValue: Int
+  public init(rawValue: Int) { self.rawValue = rawValue }
+  public static let isAdhocSigned = Self(rawValue: 1 << 0)
+  public static let isCertificateExpirationEnforced = Self(rawValue: 1 << 1)
+  public static let isCodeSignatureRequiredForAllExecutableCode = Self(rawValue: 1 << 2)
+  public static let isDynamicLinkerPolicyHardened = Self(rawValue: 1 << 3)
+  public static let isHardenedRuntimeEnforced = Self(rawValue: 1 << 4)
+  public static let isLibraryValidationRequired = Self(rawValue: 1 << 5)
+  public static let isSignedByLinker = Self(rawValue: 1 << 6)
+  public static let signalsBusErrorOnCodeSigningFailure = Self(rawValue: 1 << 7)
+  public static let terminatesOnCodeSigningFailure = Self(rawValue: 1 << 8)
 } }
 public struct OnDiskConstraintBuilder: @unchecked Sendable {
   init() {}
@@ -111,7 +111,7 @@ public struct CodeDirectoryHash: Codable, @unchecked Sendable {
   public init(_ a: Data) {  }
   init() {}
 }
-open class EntitlementsQuery: NSObject, @unchecked Sendable {
+open class EntitlementsQuery: NSObject, @unchecked Sendable, Codable {
   open func elementAtIndex(_ a: Int64) -> EntitlementsQuery { EntitlementsQuery() }
   open func key(_ a: String) -> EntitlementsQuery { EntitlementsQuery() }
   open func keyPrefix(_ a: String) -> EntitlementsQuery { EntitlementsQuery() }
@@ -126,7 +126,7 @@ open class EntitlementsQuery: NSObject, @unchecked Sendable {
   public static func key(_ a: String) -> EntitlementsQuery { EntitlementsQuery() }
   public static func keyPrefix(_ a: String) -> EntitlementsQuery { EntitlementsQuery() }
 }
-extension EntitlementsQuery { public enum DataType: Sendable {
+extension EntitlementsQuery { public enum DataType: String, Sendable {
   case array
   case boolean
   case dictionary
@@ -180,7 +180,7 @@ public struct ValidationCategory: Codable, @unchecked Sendable {
   public init(_ a: ValidationCategory.Value) {  }
   init() {}
 }
-extension ValidationCategory { public struct Value: RawRepresentable, Hashable, @unchecked Sendable {
+extension ValidationCategory { public struct Value: RawRepresentable, Hashable, @unchecked Sendable, Codable {
   public let rawValue: Int64
   public init(rawValue: Int64) { self.rawValue = rawValue }
   public static let appStore = Value(rawValue: 0)

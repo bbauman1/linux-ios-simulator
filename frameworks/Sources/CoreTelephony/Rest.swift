@@ -127,13 +127,13 @@ extension CTSlicingManager { public struct Slice: @unchecked Sendable {
   public var networkInterfaceName: String = ""
   init() {}
 } }
-extension CTSlicingManager { public enum AppCategory: Sendable, CaseIterable {
+extension CTSlicingManager { public enum AppCategory: Int, Sendable, CaseIterable {
   case gaming
   case communication
   case streaming
   case missionCritical
 } }
-extension CTSlicingManager { public enum TrafficClass: Sendable {
+extension CTSlicingManager { public enum TrafficClass: Sendable, CaseIterable {
   case `any`
   case background
   case responsiveData

@@ -146,7 +146,7 @@ extension GenerateIterativeSegmentationRequest { public enum QualityLevel: CaseI
 extension GenerateIterativeSegmentationRequest { public enum Revision: CaseIterable, Codable, Hashable, Sendable {
   case revision1
 } }
-extension AnimalBodyPoseObservation { public enum JointName: CaseIterable, Codable, Hashable, Sendable {
+extension AnimalBodyPoseObservation { public enum JointName: String, CaseIterable, Codable, Hashable, Sendable {
   case leftBackElbow
   case leftBackKnee
   case leftBackPaw
@@ -173,7 +173,7 @@ extension AnimalBodyPoseObservation { public enum JointName: CaseIterable, Codab
   case tailMiddle
   case tailTop
 } }
-extension AnimalBodyPoseObservation { public enum JointsGroupName: CaseIterable, Codable, Hashable, Sendable {
+extension AnimalBodyPoseObservation { public enum JointsGroupName: String, CaseIterable, Codable, Hashable, Sendable {
   case forelegs
   case head
   case hindlegs
@@ -187,7 +187,7 @@ extension HumanBodyPose3DObservation { public enum EstimationTechnique: CaseIter
   case measured
   case reference
 } }
-extension HumanBodyPose3DObservation { public enum JointsGroupName: CaseIterable, Codable, Hashable, Sendable {
+extension HumanBodyPose3DObservation { public enum JointsGroupName: String, CaseIterable, Codable, Hashable, Sendable {
   case head
   case leftArm
   case leftLeg
@@ -195,7 +195,7 @@ extension HumanBodyPose3DObservation { public enum JointsGroupName: CaseIterable
   case rightLeg
   case torso
 } }
-extension HumanBodyPose3DObservation { public enum JointName: CaseIterable, Codable, Hashable, Sendable {
+extension HumanBodyPose3DObservation { public enum JointName: String, CaseIterable, Codable, Hashable, Sendable {
   case centerHead
   case centerShoulder
   case leftAnkle
@@ -221,14 +221,14 @@ extension HumanHandPoseObservation { public enum Chirality: CaseIterable, Codabl
   case left
   case right
 } }
-extension HumanHandPoseObservation { public enum JointsGroupName: CaseIterable, Codable, Hashable, Sendable {
+extension HumanHandPoseObservation { public enum JointsGroupName: String, CaseIterable, Codable, Hashable, Sendable {
   case indexFinger
   case littleFinger
   case middleFinger
   case ringFinger
   case thumb
 } }
-extension HumanHandPoseObservation { public enum JointName: CaseIterable, Codable, Hashable, Sendable {
+extension HumanHandPoseObservation { public enum JointName: String, CaseIterable, Codable, Hashable, Sendable {
   case thumbCMC
   case thumbIP
   case thumbMP
@@ -251,7 +251,7 @@ extension HumanHandPoseObservation { public enum JointName: CaseIterable, Codabl
   case littleTip
   case wrist
 } }
-extension HumanBodyPoseObservation { public enum JointsGroupName: CaseIterable, Codable, Hashable, Sendable {
+extension HumanBodyPoseObservation { public enum JointsGroupName: String, CaseIterable, Codable, Hashable, Sendable {
   case face
   case leftArm
   case leftLeg
@@ -259,7 +259,7 @@ extension HumanBodyPoseObservation { public enum JointsGroupName: CaseIterable, 
   case rightLeg
   case torso
 } }
-extension HumanBodyPoseObservation { public enum JointName: CaseIterable, Codable, Hashable, Sendable {
+extension HumanBodyPoseObservation { public enum JointName: String, CaseIterable, Codable, Hashable, Sendable {
   case leftAnkle
   case leftEar
   case leftElbow
@@ -304,7 +304,7 @@ extension DetectHumanRectanglesRequest { public enum Revision: CaseIterable, Cod
   case revision2
   case revision3
 } }
-extension RecognizeAnimalsRequest { public enum Animal: CaseIterable, Codable, Hashable, Sendable {
+extension RecognizeAnimalsRequest { public enum Animal: String, CaseIterable, Codable, Hashable, Sendable {
   case cat
   case dog
 } }
@@ -312,7 +312,7 @@ extension RecognizeAnimalsRequest { public enum Revision: CaseIterable, Codable,
   case revision2
   case revision3
 } }
-extension RecognizeAnimalsRequest { public enum Identifier: CaseIterable, Codable, Hashable, Sendable {
+extension RecognizeAnimalsRequest { public enum Identifier: String, CaseIterable, Codable, Hashable, Sendable {
   case cat
   case catHead
   case dog
@@ -422,7 +422,7 @@ public enum CoordinateOrigin: CaseIterable, Codable, Hashable, Sendable {
   case upperLeft
   case lowerLeft
 }
-public enum VisionError: Swift.Error, Sendable {
+public enum VisionError: Swift.Error, Sendable, LocalizedError {
   case internalError(String)
   case ioError(String)
   case operationFailed(String)

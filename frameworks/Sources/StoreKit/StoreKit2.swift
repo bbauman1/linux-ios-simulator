@@ -1,7 +1,7 @@
 import Foundation
 import FoundationAdditions
 
-public enum StoreKitError: Error, Sendable { case unknown, userCancelled, networkError(URLError), systemError(any Error), notAvailableInStorefront, notEntitled, unsupported, invalidPresentationContext }
+public enum StoreKitError: Error, Sendable, LocalizedError { case unknown, userCancelled, networkError(URLError), systemError(any Error), notAvailableInStorefront, notEntitled, unsupported, invalidPresentationContext }
 
 public enum VerificationResult<SignedType: Sendable>: Sendable {
   public enum VerificationError: Error, Sendable { case revokedCertificate, invalidCertificateChain, invalidDeviceVerification, invalidEncoding, invalidSignature, missingRequiredProperties }
@@ -367,14 +367,14 @@ public struct Message: Hashable, Sendable {
   public static var messages: AsyncStream<Message> { never() }
 }
 /// A purchase that somebody began in the App Store. It never happens.
-public struct PurchaseIntent: Hashable, Sendable {
+public struct PurchaseIntent: Hashable, Sendable, Identifiable {
   public let product: Product, offer: Product.SubscriptionOffer?
   public var id: Product.ID { product.id }
   public static var intents: AsyncStream<PurchaseIntent> { never() }
 }
 /// Links to buy outside the App Store. No app may here.
 public enum ExternalPurchaseCustomLink {
-  public enum NoticeType: Hashable, Sendable { case browser, withinApp }
+  public enum NoticeType: String, Hashable, Sendable { case browser, withinApp }
   public enum NoticeResult: Hashable, Sendable { case continued, cancelled }
   public struct Token: Hashable, Sendable { public let value: String }
   public static var isEligible: Bool { get async { false } }

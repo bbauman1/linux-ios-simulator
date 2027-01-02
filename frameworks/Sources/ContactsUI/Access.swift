@@ -45,7 +45,7 @@ extension EnvironmentValues { @Entry fileprivate var accessCaption = ContactAcce
 
 /// Offers contacts that match a search and that an app with limited access can't see yet.
 public struct ContactAccessButton: View {
-  public enum Caption: Hashable, Sendable { case defaultText, email, phone }
+  public enum Caption: String, Hashable, Sendable { case defaultText, email, phone }
   public struct Style: Sendable {
     let padding: CGFloat, width: CGFloat, color: Color?
     public init(imageTrailingEdgePadding: CGFloat? = nil, imageWidth: CGFloat? = nil, imageColor: Color? = nil) { padding = imageTrailingEdgePadding ?? 12; width = imageWidth ?? 40; color = imageColor }

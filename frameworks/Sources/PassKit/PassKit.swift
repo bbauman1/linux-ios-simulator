@@ -96,7 +96,7 @@ open class PKPaymentRequest: NSObject {
     open var attributionIdentifier: String?
     open var isDelegatedRequest = false
     open var merchantCategoryCode: MerchantCategoryCode?
-    public struct MerchantCategoryCode: RawRepresentable, Hashable, Sendable { public let rawValue: Int16; public init(rawValue: Int16) { self.rawValue = rawValue }; public init(_ rawValue: Int16) { self.rawValue = rawValue } }
+    public struct MerchantCategoryCode: RawRepresentable, Hashable, Sendable, Codable { public let rawValue: Int16; public init(rawValue: Int16) { self.rawValue = rawValue }; public init(_ rawValue: Int16) { self.rawValue = rawValue } }
 
     private class func error(_ code: PKPaymentError.Code, _ text: String?, _ key: PKPaymentErrorKey? = nil, _ value: String = "") -> any Error {
         var info: [String: Any] = [:]; info[NSLocalizedDescriptionKey] = text; if let key { info[key.rawValue] = value }

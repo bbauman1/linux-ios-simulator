@@ -1039,7 +1039,7 @@ extension NEURLFilterManager.ParsingConfiguration { public struct QueryOptions: 
   public init(excluded: Bool, parameters: [String]? = nil) { self.excluded = excluded; self.parameters = parameters }
   init() {}
 } }
-extension NEURLFilterManager { public enum Status: Sendable {
+extension NEURLFilterManager { public enum Status: Int, Sendable {
   case invalid
   case stopped
   case starting
@@ -1050,7 +1050,7 @@ extension NEURLFilterManager { public enum ReportFormat: Sendable {
   case json
   case protobuf
 } }
-extension NEURLFilterManager { public enum Error: Swift.Error, Sendable {
+extension NEURLFilterManager { public enum Error:Int,  Swift.Error, Sendable, LocalizedError {
   case configurationUnchanged
   case configurationInvalid
   case configurationDisabled

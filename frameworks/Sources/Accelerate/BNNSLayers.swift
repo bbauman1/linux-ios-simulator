@@ -114,7 +114,7 @@ public var BNNSArithmeticTruncRemainder: BNNSArithmeticFunction { .init(rawValue
 public var BNNSArithmeticErf: BNNSArithmeticFunction { .init(rawValue: 40) }
 
 extension BNNS {
-  public enum ArithmeticUnaryFunction { case abs, acos, acosh, asin, asinh, atan, atanh, ceil, cos, cosh, erf, exp, exp2, floor, log, log2, negate, reciprocal, reciprocalSquareRoot, round, sign, sin, sinh, square, squareRoot, tan, tanh
+  public enum ArithmeticUnaryFunction: CaseIterable { case abs, acos, acosh, asin, asinh, atan, atanh, ceil, cos, cosh, erf, exp, exp2, floor, log, log2, negate, reciprocal, reciprocalSquareRoot, round, sign, sin, sinh, square, squareRoot, tan, tanh
     public var bnnsArithmeticFunction: BNNSArithmeticFunction { switch self {
       case .abs: BNNSArithmeticAbs
       case .acos: BNNSArithmeticAcos
@@ -145,7 +145,7 @@ extension BNNS {
       case .tanh: BNNSArithmeticTanh
     } }
   }
-  public enum ArithmeticBinaryFunction { case add, divide, divideNoNaN, flooringDivide, max, min, multiply, multiplyNoNaN, pow, subtract, truncatingDivide, truncatingRemainder
+  public enum ArithmeticBinaryFunction: CaseIterable { case add, divide, divideNoNaN, flooringDivide, max, min, multiply, multiplyNoNaN, pow, subtract, truncatingDivide, truncatingRemainder
     public var bnnsArithmeticFunction: BNNSArithmeticFunction { switch self {
       case .add: BNNSArithmeticAdd
       case .divide: BNNSArithmeticDivide

@@ -17,19 +17,19 @@ public struct ImageReader: @unchecked Sendable {
 }
 public protocol ImageFeatureExtractor {
 }
-public struct ImageCropper: @unchecked Sendable {
+public struct ImageCropper: @unchecked Sendable, Codable {
   public var cropRectangle: CGRect = .zero
   public init(cropRectangle: CGRect) { self.cropRectangle = cropRectangle }
   init() {}
 }
-public struct ImageScaler: @unchecked Sendable {
+public struct ImageScaler: @unchecked Sendable, Codable {
   public var targetSize: CGSize = .zero
   public init(targetSize: CGSize) { self.targetSize = targetSize }
   public init(targetHeight: Double) {  }
   public init(targetWidth: Double) {  }
   init() {}
 }
-public struct ImageFeaturePrint: @unchecked Sendable {
+public struct ImageFeaturePrint: @unchecked Sendable, Codable {
   public var revision: Int = 0
   public static var latestRevision: Int { 0 }
   init() {}
@@ -90,7 +90,9 @@ public struct Pose: Codable, @unchecked Sendable {
   init() {}
   public func boundingBoxArea(confidenceThreshold: Float) -> Float { 0 }
 }
-public struct JointKey: Hashable, @unchecked Sendable {
+public struct JointKey: RawRepresentable, Hashable, @unchecked Sendable {
+  public var rawValue: String { _which }
+  public init(rawValue: String) { _which = rawValue }
   private var _which = ""
   public static var leftElbow: JointKey { var it = JointKey(); it._which = "leftElbow"; return it }
   public static var rightElbow: JointKey { var it = JointKey(); it._which = "rightElbow"; return it }
@@ -178,7 +180,7 @@ extension HumanBodyActionCounter { public struct CumulativeSumSequence: @uncheck
 public struct HumanBodyActionPeriodPredictor: @unchecked Sendable {
   public init() {  }
 }
-extension HumanBodyActionPeriodPredictor { public struct Prediction: @unchecked Sendable {
+extension HumanBodyActionPeriodPredictor { public struct Prediction: @unchecked Sendable, Codable {
   public var period: Float = 0
   public var periodicity: Float = 0
   public init(period: Float, periodicity: Float) { self.period = period; self.periodicity = periodicity }
@@ -228,7 +230,7 @@ public struct AudioConvertingTransformer: @unchecked Sendable {
   public init(targetFormat: AVAudioFormat) { self.targetFormat = targetFormat }
   init() {}
 }
-public struct DateFeatures: OptionSet, @unchecked Sendable {
+public struct DateFeatures: OptionSet, @unchecked Sendable, Codable {
   public let rawValue: Int
   public init(rawValue: Int) { self.rawValue = rawValue }
   public static let day = DateFeatures(rawValue: 16)
@@ -241,7 +243,7 @@ public struct DateFeatures: OptionSet, @unchecked Sendable {
   public static let weekOfYear = DateFeatures(rawValue: 1 << 7)
   public static let weekday = DateFeatures(rawValue: 8)
 }
-public struct DateFeatureExtractor: @unchecked Sendable {
+public struct DateFeatureExtractor: @unchecked Sendable, Codable {
   public var calendar: Calendar = .current
   public var features: DateFeatures = []
   public init(features: DateFeatures, calendar: Calendar) { self.features = features; self.calendar = calendar }
@@ -262,7 +264,7 @@ extension LinearTimeSeriesForecaster { public struct Model: @unchecked Sendable 
   public func export(to: URL) throws { throw _unavailable() }
   public func export(to: URL, metadata: ModelMetadata) throws { throw _unavailable() }
 } }
-public struct LinearTimeSeriesForecasterConfiguration: @unchecked Sendable {
+public struct LinearTimeSeriesForecasterConfiguration: @unchecked Sendable, Codable {
   public var batchSize: Int = 0
   public var earlyStoppingIterationCount: Int = 0
   public var earlyStoppingTolerance: Float = 0
@@ -294,7 +296,7 @@ public struct TimeSeriesForecasterAnnotatedWindows: @unchecked Sendable {
 extension TimeSeriesForecasterAnnotatedWindows { public struct Iterator: @unchecked Sendable {
   init() {}
 } }
-public struct TemporalFeature: @unchecked Sendable {
+public struct TemporalFeature: @unchecked Sendable, Codable {
   private var _id: TemporalSegmentIdentifier?; public var id: TemporalSegmentIdentifier { get { _id ?? TemporalSegmentIdentifier() } set { _id = newValue } }
   init() {}
 }
@@ -305,7 +307,7 @@ public protocol TemporalSequence {
 extension TemporalSequence {
   public var count: Int? { nil }
 }
-public struct TemporalSegmentIdentifier: @unchecked Sendable {
+public struct TemporalSegmentIdentifier: @unchecked Sendable, Codable {
   public var durationInSeconds: TimeInterval = 0
   private var _range: Range<Int>?; public var range: Range<Int> { get { _range ?? _missing() } set { _range = newValue } }
   private var _rangeInSeconds: Range<TimeInterval>?; public var rangeInSeconds: Range<TimeInterval> { get { _rangeInSeconds ?? _missing() } set { _rangeInSeconds = newValue } }
@@ -324,7 +326,7 @@ public struct SlidingWindows: @unchecked Sendable {
   public func index(after: Int) -> Int { 0 }
   public func index(before: Int) -> Int { 0 }
 }
-public struct SlidingWindowTransformer: @unchecked Sendable {
+public struct SlidingWindowTransformer: @unchecked Sendable, Codable {
   public var length: Int = 0
   public var stride: Int = 0
   public init(stride: Int, length: Int) { self.stride = stride; self.length = length }
@@ -337,7 +339,7 @@ extension SlidingWindowTransformer { public struct WindowSequence: @unchecked Se
 extension SlidingWindowTransformer.WindowSequence { public struct Iterator: @unchecked Sendable {
   init() {}
 } }
-public struct Downsampler: @unchecked Sendable {
+public struct Downsampler: @unchecked Sendable, Codable {
   public var factor: Int = 0
   public init(factor: Int) { self.factor = factor }
   init() {}
@@ -394,7 +396,7 @@ extension VideoReader.CameraConfiguration { public enum Resolution: Sendable {
   case low
   case medium
 } }
-public struct TemporalFileSegment: @unchecked Sendable {
+public struct TemporalFileSegment: @unchecked Sendable, Codable {
   private var _range: Range<TimeInterval>?; public var range: Range<TimeInterval> { get { _range ?? _missing() } set { _range = newValue } }
   public var url: URL = URL(fileURLWithPath: "/")
   public init(url: URL, range: Range<TimeInterval>) { self.url = url; self.range = range }
@@ -413,7 +415,7 @@ public struct PreprocessedFeatureSequence: @unchecked Sendable {
   public init<S>(_ a: S) async throws {  }
   init() {}
 }
-public struct DetectedObject: @unchecked Sendable {
+public struct DetectedObject: @unchecked Sendable, Codable {
   public var boundingBox: CGRect = .zero
   public var confidence: Float = 0
   init() {}
@@ -427,11 +429,11 @@ extension ObjectDetectionAnnotation { public struct Annotation: @unchecked Senda
   public var boundingBox: CGRect = .zero
   init() {}
 } }
-extension ObjectDetectionAnnotation.Annotation { public enum CodingKeys: Sendable {
+extension ObjectDetectionAnnotation.Annotation { public enum CodingKeys: String, Sendable {
   case boundingBox
   case label
 } }
-extension ObjectDetectionAnnotation { public enum CodingKeys: Sendable {
+extension ObjectDetectionAnnotation { public enum CodingKeys: String, Sendable {
   case imageFileName
   case objects
   case prominentObject
@@ -495,11 +497,11 @@ extension Transformer {
   public func export(to: URL) throws { throw _unavailable() }
   public func export(to: URL, metadata: ModelMetadata) throws { throw _unavailable() }
 }
-public struct ColumnSelectorTransformer: @unchecked Sendable {
+public struct ColumnSelectorTransformer: @unchecked Sendable, Codable {
   public var columnMapping: [String : String] = [:]
   init() {}
 }
-public enum ColumnSelection: Sendable {
+public enum ColumnSelection: Sendable, Codable {
   case all
   case exclude(columnNames: [String])
   case include(columnNames: [String])
@@ -660,16 +662,16 @@ public struct ModelMetadata: @unchecked Sendable {
   public init(description: String, version: String, author: String, license: String, creatorDefined: [String : String]) { self.version = version; self.author = author; self.license = license; self.creatorDefined = creatorDefined }
   init() {}
 }
-public struct AnnotatedFiles: @unchecked Sendable {
+public struct AnnotatedFiles: @unchecked Sendable, Codable {
   public init(labeledBySubdirectoryNamesAt: URL, type: UTType, continueOnFailure: Bool) throws {  }
   public init(labeledByNamesAt: URL, separator: Character, index: Int, type: UTType, continueOnFailure: Bool) throws {  }
   init() {}
 }
-public struct AnnotatedBatch: @unchecked Sendable {
+public struct AnnotatedBatch: @unchecked Sendable, Codable {
   public var count: Int = 0
   init() {}
 }
-public struct AnnotatedFeature: @unchecked Sendable {
+public struct AnnotatedFeature: @unchecked Sendable, Codable {
   init() {}
 }
 public struct AnnotatedFeatureProvider: @unchecked Sendable {
@@ -677,7 +679,7 @@ public struct AnnotatedFeatureProvider: @unchecked Sendable {
   public var resultsColumnName: String = ""
   init() {}
 }
-public struct AnnotatedPrediction: @unchecked Sendable {
+public struct AnnotatedPrediction: @unchecked Sendable, Codable {
   init() {}
 }
 public struct DataFrameTemporalAnnotationParameters: @unchecked Sendable {
@@ -750,7 +752,9 @@ public struct Event: @unchecked Sendable {
   init() {}
 }
 // typealias EventHandler
-public struct MetricsKey: Hashable, @unchecked Sendable {
+public struct MetricsKey: RawRepresentable, Hashable, @unchecked Sendable {
+  public var rawValue: String { _which }
+  public init(rawValue: String) { _which = rawValue }
   private var _which = ""
   public static var source: MetricsKey { var it = MetricsKey(); it._which = "source"; return it }
   public static var trainingAccuracy: MetricsKey { var it = MetricsKey(); it._which = "trainingAccuracy"; return it }
@@ -799,10 +803,10 @@ public struct RobustScaler: @unchecked Sendable {
 extension RobustScaler { public struct Transformer: @unchecked Sendable {
   init() {}
 } }
-public struct LinearTransformer: @unchecked Sendable {
+public struct LinearTransformer: @unchecked Sendable, Codable {
   init() {}
 }
-public struct ImputeTransformer: @unchecked Sendable {
+public struct ImputeTransformer: @unchecked Sendable, Codable {
   init() {}
 }
 public struct OneHotEncoder: @unchecked Sendable {
@@ -824,7 +828,7 @@ extension NumericImputer { public enum Strategy: Sendable {
   case mean
   case median
 } }
-public struct Reshaper: @unchecked Sendable {
+public struct Reshaper: @unchecked Sendable, Codable {
   public var shape: [Int] = []
   public init(shape: [Int]) { self.shape = shape }
   init() {}
@@ -845,7 +849,7 @@ extension Regressor {
 public struct LinearRegressor: @unchecked Sendable {
   init() {}
 }
-extension LinearRegressor { public struct Configuration: @unchecked Sendable {
+extension LinearRegressor { public struct Configuration: @unchecked Sendable, Codable {
   public var convergenceThreshold: Double = 0
   public var earlyStopIterationCount: Int = 0
   public var l1Penalty: Double = 0
@@ -868,7 +872,7 @@ extension MultivariateLinearRegressor { public struct Model: @unchecked Sendable
   public var outputSize: Int = 0
   init() {}
 } }
-public struct MultivariateLinearRegressorConfiguration: @unchecked Sendable {
+public struct MultivariateLinearRegressorConfiguration: @unchecked Sendable, Codable {
   public var batchSize: Int = 0
   public var maximumIterationCount: Int = 0
   public var earlyStoppingTolerance: Float = 0
@@ -882,7 +886,7 @@ public struct FullyConnectedNetworkRegressor: @unchecked Sendable {
   public init(configuration: FullyConnectedNetworkConfiguration) { self.configuration = configuration }
   init() {}
 }
-public struct FullyConnectedNetworkRegressorModel: @unchecked Sendable {
+public struct FullyConnectedNetworkRegressorModel: @unchecked Sendable, Codable {
   init() {}
 }
 public struct BoostedTreeRegressor: @unchecked Sendable {
@@ -899,7 +903,7 @@ public struct TreeRegressorModel: @unchecked Sendable {
   public var predictionColumnName: String = ""
   init() {}
 }
-public enum OptimizationStrategy: Sendable {
+public enum OptimizationStrategy: Sendable, Codable {
   case automatic
   case fast
   case lowMemory
@@ -927,7 +931,7 @@ public protocol Classifier {
 public struct LogisticRegressionClassifier: @unchecked Sendable {
   init() {}
 }
-extension LogisticRegressionClassifier { public struct Configuration: @unchecked Sendable {
+extension LogisticRegressionClassifier { public struct Configuration: @unchecked Sendable, Codable {
   public var convergenceThreshold: Double = 0
   public var earlyStopIterationCount: Int = 0
   public var l1Penalty: Double = 0
@@ -947,7 +951,7 @@ public struct BoostedTreeClassifier: @unchecked Sendable {
   private var _configuration: BoostedTreeConfiguration?; public var configuration: BoostedTreeConfiguration { get { _configuration ?? BoostedTreeConfiguration() } set { _configuration = newValue } }
   init() {}
 }
-public struct BoostedTreeConfiguration: @unchecked Sendable {
+public struct BoostedTreeConfiguration: @unchecked Sendable, Codable {
   public var columnSubsample: Double = 0
   public var earlyStoppingIterationCount: Int? = nil
   public var learningRate: Double = 0
@@ -965,7 +969,7 @@ public struct FullyConnectedNetworkClassifier: @unchecked Sendable {
   private var _configuration: FullyConnectedNetworkConfiguration?; public var configuration: FullyConnectedNetworkConfiguration { get { _configuration ?? FullyConnectedNetworkConfiguration() } set { _configuration = newValue } }
   init() {}
 }
-public struct FullyConnectedNetworkClassifierModel: @unchecked Sendable {
+public struct FullyConnectedNetworkClassifierModel: @unchecked Sendable, Codable {
   init() {}
 }
 public struct FullyConnectedNetworkMultiLabelClassifier: @unchecked Sendable {
@@ -973,10 +977,10 @@ public struct FullyConnectedNetworkMultiLabelClassifier: @unchecked Sendable {
   public static var defaultConfiguration: FullyConnectedNetworkConfiguration { FullyConnectedNetworkConfiguration() }
   init() {}
 }
-public struct FullyConnectedNetworkMultiLabelClassifierModel: @unchecked Sendable {
+public struct FullyConnectedNetworkMultiLabelClassifierModel: @unchecked Sendable, Codable {
   init() {}
 }
-public struct FullyConnectedNetworkConfiguration: @unchecked Sendable {
+public struct FullyConnectedNetworkConfiguration: @unchecked Sendable, Codable {
   public var batchSize: Int = 0
   public var dropoutProbability: Float = 0
   public var earlyStopIterationCount: Int = 0
@@ -997,13 +1001,13 @@ public struct TimeSeriesClassifier: @unchecked Sendable {
   private var _configuration: TimeSeriesClassifierConfiguration?; public var configuration: TimeSeriesClassifierConfiguration { get { _configuration ?? TimeSeriesClassifierConfiguration() } set { _configuration = newValue } }
   init() {}
 }
-extension TimeSeriesClassifier { public struct Model: @unchecked Sendable {
+extension TimeSeriesClassifier { public struct Model: @unchecked Sendable, Codable {
   public var stride: Int = 0
   init() {}
   public func export(to: URL) throws { throw _unavailable() }
   public func export(to: URL, metadata: ModelMetadata) throws { throw _unavailable() }
 } }
-public struct TimeSeriesClassifierConfiguration: @unchecked Sendable {
+public struct TimeSeriesClassifierConfiguration: @unchecked Sendable, Codable {
   public var batchSize: Int = 0
   public var earlyStoppingIterationCount: Int = 0
   public var earlyStoppingTolerance: Float = 0
@@ -1014,11 +1018,11 @@ public struct TimeSeriesClassifierConfiguration: @unchecked Sendable {
   public var randomSeed: Int? = nil
   public init() {  }
 }
-public struct Classification: @unchecked Sendable {
+public struct Classification: @unchecked Sendable, Codable {
   public var probability: Float = 0
   init() {}
 }
-public struct ClassificationDistribution: @unchecked Sendable {
+public struct ClassificationDistribution: @unchecked Sendable, Codable {
   public var endIndex: Int = 0
   public var startIndex: Int = 0
   public init<C>(_ a: C) {  }
@@ -1038,7 +1042,7 @@ public struct MultiLabelClassificationMetrics: @unchecked Sendable {
   public var meanAveragePrecision: Float = 0
   init() {}
 }
-extension MultiLabelClassificationMetrics { public enum ThresholdSelectionStrategy: Sendable {
+extension MultiLabelClassificationMetrics { public enum ThresholdSelectionStrategy: Sendable, Codable {
   case balancedPrecisionAndRecall
   case precision(Float, minimumRecall: Float)
   case recall(Float, minimumPrecision: Float)
@@ -1172,40 +1176,40 @@ public struct PreprocessingUpdatableSupervisedTemporalEstimator: @unchecked Send
   private var _estimator: Estimator?; public var estimator: Estimator { get { _estimator ?? _missing() } set { _estimator = newValue } }
   init() {}
 }
-public struct ComposedTransformer: @unchecked Sendable {
+public struct ComposedTransformer: @unchecked Sendable, Codable {
   init() {}
 }
-public struct ComposedTemporalTransformer: @unchecked Sendable {
+public struct ComposedTemporalTransformer: @unchecked Sendable, Codable {
   init() {}
 }
-public struct ComposedTabularTransformer: @unchecked Sendable {
+public struct ComposedTabularTransformer: @unchecked Sendable, Codable {
   init() {}
 }
-public enum AudioPreprocessingError: Swift.Error, Sendable {
+public enum AudioPreprocessingError: Swift.Error, Sendable, LocalizedError {
   case incompatibleTargetFormatForConversion(inputFormat: AVAudioFormat, targetFormat: AVAudioFormat)
 }
-public enum AudioReaderError: Swift.Error, Sendable {
+public enum AudioReaderError: Swift.Error, Sendable, LocalizedError {
   case microphoneAuthorizationDenied
   case microphoneAuthorizationRestricted
   case sourceDeviceNotAvailable
 }
-public enum CompatibilityError: Swift.Error, Sendable {
+public enum CompatibilityError: Swift.Error, Sendable, LocalizedError {
   case unsupportedRevision(Int)
 }
-public enum ConcatenationError: Swift.Error, Sendable {
+public enum ConcatenationError: Swift.Error, Sendable, LocalizedError {
   case mismatchedShapes
   case nonUniformShapes(columnName: String)
 }
-public enum DatasetError: Swift.Error, Sendable {
+public enum DatasetError: Swift.Error, Sendable, LocalizedError {
   case incompatibleDataFormat(URL, debugDescription: String)
   case incorrectName(URL, debugDescription: String)
   case missingResource(URL)
   case unreadableResource(URL)
 }
-public enum EstimatorEncodingError: Swift.Error, Sendable {
+public enum EstimatorEncodingError: Swift.Error, Sendable, LocalizedError {
   case invalidState(debugDescription: String)
 }
-public enum ModelCompatibilityError: Swift.Error, Sendable {
+public enum ModelCompatibilityError: Swift.Error, Sendable, LocalizedError {
   case incompatibleInputCount(expected: Int, actual: Int)
   case incompatibleInputDataFormat(expected: MLFeatureType, actual: MLFeatureType)
   case incompatibleInputMultiArrayDataType(MLMultiArrayDataType)
@@ -1219,15 +1223,15 @@ public enum ModelCompatibilityError: Swift.Error, Sendable {
   case missingOutput(name: String)
   case missingPredictedFeature
 }
-public enum ModelUpdateError: Swift.Error, Sendable {
+public enum ModelUpdateError: Swift.Error, Sendable, LocalizedError {
   case invalidState(debugDescription: String)
 }
-public enum OptimizationError: Swift.Error, Sendable {
+public enum OptimizationError: Swift.Error, Sendable, LocalizedError {
   case numericOverflow
   case numericUnderflow
   case unsupportedPlatform
 }
-public enum PipelineDataError: Swift.Error, Sendable {
+public enum PipelineDataError: Swift.Error, Sendable, LocalizedError {
   case emptyInput(operation: String)
   case incompatibleConfiguration(operation: String, debugDescription: String)
   case incompatibleDataFormat(operation: String, debugDescription: String)
@@ -1236,17 +1240,17 @@ public enum PipelineDataError: Swift.Error, Sendable {
   case missingValue(operation: String)
   case unrecognizedCategory(operation: String, category: String)
 }
-public enum SerializationError: Swift.Error, Sendable {
+public enum SerializationError: Swift.Error, Sendable, LocalizedError {
   case notRepresentableAsCoreML(debugDescription: String)
   case packageAlreadyExists(URL)
   case packageNotFound(URL)
 }
-public enum TabularPipelineDataError: Swift.Error, Sendable {
+public enum TabularPipelineDataError: Swift.Error, Sendable, LocalizedError {
   case incorrectType(operation: String, columnName: String, actual: String, expected: String)
   case missingColumn(operation: String, columnName: String)
   case missingValues(operation: String, columnName: String)
 }
-public enum VideoReaderError: Swift.Error, Sendable {
+public enum VideoReaderError: Swift.Error, Sendable, LocalizedError {
   case cameraAuthorizationDenied
   case cameraAuthorizationRestricted
   case frameRateNotSupported(Double)

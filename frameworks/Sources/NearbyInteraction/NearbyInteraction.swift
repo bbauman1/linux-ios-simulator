@@ -13,7 +13,9 @@ public enum NIAlgorithmConvergenceStatus: Sendable, Equatable {
   case notConverged([NIAlgorithmConvergenceStatus.Reason])
   case unknown
 }
-extension NIAlgorithmConvergenceStatus { public struct Reason: @unchecked Sendable {
+extension NIAlgorithmConvergenceStatus { public struct Reason: RawRepresentable, Hashable, @unchecked Sendable {
+  public var rawValue: String { _which }
+  public init(rawValue: String) { _which = rawValue }
   private var _which = ""
   public var localizedDescription: String? = nil
   public static var insufficientMovement: NIAlgorithmConvergenceStatus.Reason { var it = Reason(); it._which = "insufficientMovement"; return it }

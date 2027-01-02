@@ -13,7 +13,7 @@ open class LockedCameraCaptureSession: NSObject, @unchecked Sendable {
   open var sessionContentURL: URL = URL(fileURLWithPath: "/")
   open func invalidateSessionContent() async throws { throw _unavailable() }
 }
-extension LockedCameraCaptureSession { public enum ApplicationLaunchError: Swift.Error, Sendable {
+extension LockedCameraCaptureSession { public enum ApplicationLaunchError: Swift.Error, Sendable, LocalizedError {
   case applicationNotFound
   case authenticationFailed
   case unknown

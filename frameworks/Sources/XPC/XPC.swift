@@ -80,12 +80,12 @@ open class XPCSession: NSObject, @unchecked Sendable {
   open func sendSync(message: XPCDictionary) throws -> XPCDictionary { throw _unavailable() }
   open func setPeerRequirement(_ a: XPCPeerRequirement) {  }
 }
-extension XPCSession { public struct InitializationOptions: @unchecked Sendable {
-  private var _which = ""
-  public static var inactive: XPCSession.InitializationOptions { var it = InitializationOptions(); it._which = "inactive"; return it }
-  public static var privileged: XPCSession.InitializationOptions { var it = InitializationOptions(); it._which = "privileged"; return it }
-  public static var none: XPCSession.InitializationOptions { var it = InitializationOptions(); it._which = "none"; return it }
-  init() {}
+extension XPCSession { public struct InitializationOptions: OptionSet, Hashable, Sendable {
+  public let rawValue: Int
+  public init(rawValue: Int) { self.rawValue = rawValue }
+  public static let inactive = Self(rawValue: 1 << 0)
+  public static let privileged = Self(rawValue: 1 << 1)
+  public static let none = Self(rawValue: 1 << 2)
 } }
 public struct XPCReceivedMessage: @unchecked Sendable {
   public var isSync: Bool = false
