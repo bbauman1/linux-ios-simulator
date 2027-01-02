@@ -1551,7 +1551,8 @@ func callOfOwnName(_ n: FunctionCallExprSyntax, in members: Set<String>) -> (Ran
         if isInside, let b = q.as(PatternBindingSyntax.self), b.pattern.trimmedDescription == name { isNamed = true }
         p = q.parent
     }
-    guard isNamed, let f = p?.as(FunctionDeclSyntax.self) else { return nil }
+    // A parameter of the function is nearer than a member of the type
+    guard isNamed, let f = p?.as(FunctionDeclSyntax.self), !f.signature.parameterClause.parameters.contains(where: { ($0.secondName ?? $0.firstName).text == name }) else { return nil }
     let at = range(n).lowerBound
     return (at..<at, f.modifiers.contains { ["static", "class"].contains($0.name.text) } ? "Self." : "self.")
 }

@@ -2,6 +2,7 @@
 // and say so once.
 @_exported import Foundation
 import FoundationNetworking
+import FoundationAdditions
 import CoreFoundation
 
 func _missing<T>(_ what: String = #function) -> T { fatalError("Security: \(what) does not work on Linux yet") }
@@ -283,21 +284,7 @@ public enum SSLSessionState: Int32, Sendable {
   case aborted
 }
 public typealias tls_protocol_version_t = FoundationNetworking.tls_protocol_version_t
-public enum SSLProtocol: Int32, Sendable {
-  case sslProtocolUnknown = 0
-  case sslProtocol2 = 1
-  case sslProtocol3 = 2
-  case sslProtocol3Only = 3
-  case sslProtocolAll = 6
-  case tlsProtocol1 = 4
-  case tlsProtocol1Only = 5
-  case tlsProtocol11 = 7
-  case tlsProtocol12 = 8
-  case tlsProtocol13 = 10
-  case tlsProtocolMaxSupported = 999
-  case dtlsProtocol1 = 9
-  case dtlsProtocol12 = 11
-}
+public typealias SSLProtocol = FoundationAdditions.SSLProtocol
 public enum tls_ciphersuite_group_t: UInt16, Sendable {
   case ats = 3
   case ats_compatibility = 4
