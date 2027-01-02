@@ -89,7 +89,7 @@ public final class MKMapItemRequest: NSObject, @unchecked Sendable {
   public private(set) var isCancelled = false
   public init(mapItemIdentifier identifier: MKMapItem.Identifier) { mapItemIdentifier = identifier; mapFeatureAnnotation = nil }
   public let mapFeatureAnnotation: MKMapFeatureAnnotation?
-  @MainActor public init(mapFeatureAnnotation annotation: MKMapFeatureAnnotation) { mapItemIdentifier = annotation.spot.identifier; mapFeatureAnnotation = annotation }
+  @preconcurrency @MainActor public init(mapFeatureAnnotation annotation: MKMapFeatureAnnotation) { mapItemIdentifier = annotation.spot.identifier; mapFeatureAnnotation = annotation }
   @_spi(SwiftUI) public init(spot: Spot) { mapItemIdentifier = spot.identifier; mapFeatureAnnotation = nil }
   public func getMapItem(completionHandler: @escaping (MKMapItem?, (any Error)?) -> Void) {
     let known = mapItemIdentifier.flatMap { MKMapItem.Identifier.read($0.rawValue) }

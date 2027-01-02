@@ -71,6 +71,8 @@ public struct _SIMArguments {
         if let n = v as? Double, let t = CGFloat(n) as? T ?? Int(exactly: n) as? T { return t }  // Storyboards write every number as a Double
         if let n = v as? NSNumber, let t = CGFloat(truncating: n) as? T ?? n.doubleValue as? T ?? n.floatValue as? T { return t }  // A whole number for a fraction
         if let v = v as? NSValue, v._numbers != nil, let t = _geometry(v) as? T { return t }  // what a storyboard holds for a size or a point
+        // iOS hands over an outlet of another class unchecked, and stops only where it is used. Where nil is possible, that is nearest.
+        if let v, let none = Optional<Any>.none as? T { NSLog("An outlet or argument expects %@ and got %@, so it stays nil: %@", "\(T.self)", "\(type(of: v))", "\(v)"); return none }
         if let v { fatalError("The method expects \(T.self) and got \(type(of: v)): \(v)") }
         guard let none = Optional<Any>.none as? T else { fatalError("The method expects \(T.self) and got nil") }
         return none
@@ -111,6 +113,11 @@ extension NSObjectProtocol {
     @_disfavoredOverload public func isMember(of type: AnyClass) -> Bool { (self as? NSObject)?.isMember(of: type) ?? false }
     /// `view.conforms(to: UITextInput.self)`, where Apple's takes a Protocol
     public func conforms<P>(to type: P.Type) -> Bool { self is P }
+}
+/// `x.perform(a)?.takeUnretainedValue().perform(b)`: simrewrite takes these there, as AnyObject has no methods without Objective-C.
+extension Unmanaged {
+    public func _simTakeUnretainedValue() -> NSObject { takeUnretainedValue() as! NSObject }
+    public func _simTakeRetainedValue() -> NSObject { takeRetainedValue() as! NSObject }
 }
 extension NSSortDescriptor {
     /// `compare:`, by which every descriptor sorts here
@@ -253,12 +260,13 @@ private final class _Delayed {
 }
 extension Timer {
     public convenience init(timeInterval: TimeInterval, target: Any, selector: Selector, userInfo: Any?, repeats: Bool) {
-        let target = target as AnyObject
-        self.init(timeInterval: timeInterval, repeats: repeats) { t in _perform(target, selector, [t]) }
+        // Linux's `init(timeInterval:repeats:block:)` is due at once.
+        self.init(fireAt: Date(timeIntervalSinceNow: timeInterval), interval: timeInterval, target: target, selector: selector, userInfo: userInfo, repeats: repeats)
     }
     public convenience init(fireAt date: Date, interval: TimeInterval, target: Any, selector: Selector, userInfo: Any?, repeats: Bool) {
         let target = target as AnyObject
         self.init(fire: date, interval: interval, repeats: repeats) { t in _perform(target, selector, [t]) }
+        _keep(userInfo: userInfo)
     }
     @discardableResult
     public class func scheduledTimer(timeInterval: TimeInterval, target: Any, selector: Selector, userInfo: Any?, repeats: Bool) -> Timer {

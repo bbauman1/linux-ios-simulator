@@ -10,16 +10,21 @@ import Foundation
     public let isSecure: Bool, capitalization: TextInputAutocapitalization
     /// iOS 27's keyboard is lower while a menu is open, without suggestions and with small letters.
     public let isUnderMenu: Bool
-    /// Whether the app chose dark for the field, whatever the system's look is.
+    /// Without autocorrection there are no suggestions above the keys.
+    public let corrects: Bool
+    /// The keys take the field's look, also where the app chose another than the system's.
     public let isDark: Bool
 }
 struct KeyboardTraits: Hashable {
     var kind = KeyboardKind.text, returnKey = SubmitLabel.return, capitalization = TextInputAutocapitalization.sentences
     var isSecure = false, isMultiline = false, needsText = false
     /// The look of iOS 26 and later.
-    var usesGlass = false, isDark = false
+    var usesGlass = false
     /// While a menu is open on iOS 27, the suggestions are gone, the keyboard is lower and the letters are small.
     var isUnderMenu = false
+    var corrects = true, isDark = false
+    /// Passwords are offered in the same place, whatever the app says about corrections.
+    var hasSuggestions: Bool { !hasPad && !isUnderMenu && (corrects || isSecure || kind == .email) }
     /// On an iPad, how wide the keyboard is.
     var padWidth: CGFloat?
     /// Only the small bar that an iPad shows while someone types on a keyboard of their own.

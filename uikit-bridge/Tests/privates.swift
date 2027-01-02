@@ -21,6 +21,19 @@ struct Load {
     static func go() async -> Int { let read = await Task.detached { read() }.value; return read }
     nonisolated private static func read() -> Int { 3 }
 }
+/// The private names of an actor stay as private as each other.
+actor Pages<Item: Sendable> {
+    private typealias Page = [Item]
+    private struct Pending { let task: Task<Page, any Error> }
+    private var pending: [Int: Pending] = [:]
+    func count(_ items: [Item]) async throws -> Int { pending[1] = Pending(task: Task { items }); return try await pending[1]!.task.value.count }
+}
+actor Names {
+    private typealias Name = String
+    private struct Kept { let name: Name }
+    private let kept = Kept(name: "ab")
+    func count() -> Int { kept.name.count }
+}
 
 @main struct Main {
     @MainActor static func main() async {
@@ -30,6 +43,8 @@ struct Load {
         let read = await Load.go()
         precondition(row.text == "t" && row.name == "a" && row.flag && row.tap == nil && called == 3, "row")
         precondition(Row<Text>.Inner(a: 2).a == 2 && Row<Text>.Inner().a == 1 && Hidden().sum == 2 && read == 3, "others")
+        let pages = try? await Pages<Int>().count([1, 2]), names = await Names().count()
+        precondition(pages == 2 && names == 2, "actors")
         print("privates: ok")
     }
 }
