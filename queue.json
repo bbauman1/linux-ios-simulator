@@ -1,16 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 1000406,
-   "branch": "xcode-build/bazel",
-   "sha": "2891a14a6863162c5a6905f80bf58da03642a4f0",
-   "title": "Open Bazel workspaces",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_[Project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95STegUK63A1L2vCjuEvWKA)_\n\n`./tapsim build` and `simbuild` now open a Bazel workspace without Bazel. `scripts/read-bazel.py` runs the BUILD files, and simbuild builds the `ios_application` with its libraries, resource bundles and commands. What works and what is left out is in `xcode-build/README.md`.\n\n- `genrule` commands run as written. Commands written for a Mac find stand-ins for `xcrun`, `libtool`, `lipo` and others (`scripts/mac-tools.sh`), which use the computer's own tools.\n- Flags of a workspace are set with `--set //App:flag=True`.\n- Rules that a workspace writes itself run too: the reader evaluates them and lists their commands, and simbuild runs those, several at a time. Programs in C, libraries in Rust (with `cargo`), `http_archive` and repository rules work as well, and so do pieces of Info.plist that a command makes.\n- App extensions are left out, with a warning.\n\nNames and types that large apps need, found with Telegram for iOS:\n- Core Foundation: `CFTypeRef` takes any object in Swift, `CFRetain` and `CFRelease` exist for run loops and timers, `dev_t` and `ino_t` have Apple's sizes.\n- A `UIFont` given to a `CTFont` variable is converted.\n- C files built with `-std=c11` see `strdup`, read-write locks and the like, as with Apple's headers.\n- WebKit: `WKOpenPanelParameters` and `__callAsyncJavaScript`. Pages don't open a file panel yet, so the delegate isn't asked.\n\nTested: all tests of the build tool, with new ones for small workspaces; Telegram's wallet library, built from its Rust source; all framework modules built again for apps with Objective-C; and Telegram's storage layer, drawing library, codecs and engine, built from its unchanged BUILD files. One line of its Swift code was changed for now, until the compiler imports `CFStringRef` the way Apple's does, and its part written in Lean was compiled beforehand. Telegram's source is not in this repository.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sXAkq4uJ9ZD1UMv7d",
-   "since": 1798890327.1355114,
-   "ok": "2891a14a6863162c5a6905f80bf58da03642a4f0",
-   "on": "8065c544ce115a327b4542fd45e14edaf983e9f0"
-  },
-  {
    "pr": 1000404,
    "branch": "xcode-build/next",
    "sha": "ae836072947c82430dac81b473899463795a8d71",
@@ -171,13 +161,14 @@
   "1000223": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Controls.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again",
   "1000224": "it conflicts with main in compiler/overlay/Foundation/AppleNames.h, compiler/overlay/build-frameworks.py, compiler/overlay/make-foundation-headers.py, compiler/overlay/objc/DeviceCheck.h, compiler/tests/objc_frameworks.m, compiler/tests/swift.sh, frameworks/Sources/DeviceCheck/DeviceCheck.swift, objc-frameworks/include/Security/Security.h. Merge origin/main into your branch, commit, and run this again",
   "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again",
-  "1000396": "it conflicts with main in xcode-build/Sources/SimBuildCore/Planner.swift. Merge origin/main into your branch, commit, and run this again"
+  "1000396": "it conflicts with main in xcode-build/Sources/SimBuildCore/Planner.swift. Merge origin/main into your branch, commit, and run this again",
+  "1000406": "it conflicts with main in frameworks/Sources/CFNetwork/Rest.swift, frameworks/Sources/FoundationAdditions/AppleFoundation.swift. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798892601.3671463,
-  "beat": 1798892601.3671463
+  "since": 1798892605.5215101,
+  "beat": 1798892605.5215104
  },
  "limit": 8,
  "runs": [
@@ -270,18 +261,6 @@
    ],
    "since": 1798892513.8095913,
    "beat": 1798892513.8095913
-  },
-  {
-   "by": "fbee964a",
-   "kind": "train",
-   "prs": [
-    1000406
-   ],
-   "shas": [
-    "2891a14a6863162c5a6905f80bf58da03642a4f0"
-   ],
-   "since": 1798892598.3023677,
-   "beat": 1798892598.3023677
   },
   {
    "by": "8338120e",
@@ -719,7 +698,8 @@
   "xcode-build/achn",
   "xcode-build/more-apps",
   "apps/objc-gaps-3",
-  "xcode-build/old-xibs"
+  "xcode-build/old-xibs",
+  "xcode-build/bazel"
  ],
  "behind": [
   [
