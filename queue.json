@@ -144,18 +144,6 @@
    "on": "649f35eb663c6a162b78a24fbc6b91c23b0b36b0"
   },
   {
-   "pr": 1000416,
-   "branch": "viewer/stop-reporter",
-   "sha": "4be7906379bc0aaee9ce37a0d500a9205b6d1c59",
-   "title": "Stopping a crashing app ends its crash reporter too",
-   "body": "An app that crashes starts Swift's crash reporter (`swift-backtrace`). When `tapsim stop` ended such an app, the reporter lived on and held the app's output and connections open, so stopping could wait for it. It is now ended with the app. A crash that nobody interrupts is reported as before.\n\nTested with a new test, which waits forever without the change, and the other tests of the agent actions (42).",
-   "since": 1798892958.352788,
-   "hurry": false,
-   "ok": "4be7906379bc0aaee9ce37a0d500a9205b6d1c59",
-   "on": "33f808cec7d58e9aab2f13c8f818387f893a051f",
-   "pull": 804
-  },
-  {
    "pr": 1000422,
    "branch": "uikit-bridge/hosted-sheets",
    "sha": "a3373634206c3fa6db2c50bba8273cfc7d22916f",
@@ -398,8 +386,6 @@
  "failed": [],
  "landed": [
   1000221,
-  1000219,
-  1000221,
   1000214,
   1000214,
   1000218,
@@ -596,7 +582,9 @@
   1000407,
   1000407,
   1000409,
-  1000418
+  1000418,
+  1000418,
+  1000416
  ],
  "last": 1000431,
  "pulls": {
