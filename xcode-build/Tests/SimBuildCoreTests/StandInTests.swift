@@ -204,10 +204,11 @@ final class StandInTests: XCTestCase {
         defer { try? FileManager.default.removeItem(atPath: folder) }
         try Files.writeIfChanged("framework module Kit { umbrella header \"Kit.h\" }", to: root.appending(path: "Modules/module.modulemap"))
         try Files.writeIfChanged("#import <Kit/Thing.h>\nextern NSString * const KitName;", to: root.appending(path: "Headers/Kit.h"))
-        try Files.writeIfChanged("@interface Thing : NSObject\n@end\n@interface NSString (Thing)\n@end", to: root.appending(path: "Headers/Thing.h"))
+        try Files.writeIfChanged("#import <KitCore/Base.h>\n@interface Thing : NSObject\n@end\n@interface NSString (Thing)\n@end", to: root.appending(path: "Headers/Thing.h"))
         try Files.writeIfChanged("", to: root.appending(path: "Headers/Kit-Swift.h"))
         let library = try XCTUnwrap(StandIn(xcframework: folder.appending(path: "Kit.xcframework")))
         try library.write(to: folder.appending(path: "out"))
+        XCTAssertEqual(StandIn.imports(in: folder.appending(path: "out")).filter { $0 != "Foundation" && $0 != "UIKit" }, ["Kit", "KitCore"])
         let code = try XCTUnwrap(readText(folder.appending(path: "out/Kit-ObjC.m")))
         XCTAssertTrue(code.contains("#import <Kit/Kit.h>") && code.contains("@implementation Thing") && !code.contains("@implementation NSString") && code.contains("KitName = @\"KitName\""), code)
         XCTAssertTrue(Files.exists(folder.appending(path: "out/include/Kit/Thing.h")))

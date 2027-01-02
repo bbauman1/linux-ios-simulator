@@ -6,6 +6,17 @@ import Foundation
 /// sources with the same names. What they do is as little as possible: functions that can fail do, others return nothing or
 /// something empty, and where that isn't possible the app stops with a message that names the library.
 public struct StandIn {
+    /// The modules that the sources in a folder ask for
+    static func imports(in folder: String) -> [String] {
+        var names: Set<String> = []
+        for path in Files.walk(folder) where ["h", "m", "swift"].contains(path.pathExtension) {
+            for line in (readText(folder.appending(path: path)) ?? "").split(separator: "\n") where line.contains("import") || line.contains("#include") {
+                if let name = ImportReport.swiftImport(line) ?? ImportReport.clangImport(line) { names.insert(name) }
+            }
+        }
+        return names.sorted()
+    }
+
     public let module: String
     /// The text of each file by its name, and the headers to copy
     public var files: [String: String] = [:]
