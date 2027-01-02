@@ -28,6 +28,7 @@ extension Toolchain {
         while let id = waiting.popLast() {
             guard let target = graph.targets[id], target.kind != .macro, extensions || roots.contains(id) || target.kind != .appExtension else { continue }
             if let file = target.sources.first(where: { isObjectiveC($0.path) || needsObjectiveC($0.path) }) { return (target.name, file.path) }
+            if let file = makesEveryObject(target.sources.map(\.path)) { return (target.name, file) }
             for dependency in target.dependencies where seen.insert(dependency.id).inserted { waiting.append(dependency.id) }
         }
         return nil
@@ -35,10 +36,29 @@ extension Toolchain {
 
     /// Swift that only works with Objective-C's messages behind it: a collection that tells its observers of each change, as in Eureka.
     private static func needsObjectiveC(_ path: String) -> Bool {
-        guard path.hasSuffix(".swift"), let data = FileManager.default.contents(atPath: path) else { return false }
-        return (["mutableArrayValue(forKey", "mutableSetValue(forKey", "mutableOrderedSetValue(forKey"] as [String]).contains { word in
-            data.withUnsafeBytes { memmem($0.baseAddress ?? UnsafeRawPointer(bitPattern: 1)!, $0.count, word, strlen(word)) != nil }
+        path.hasSuffix(".swift") && (["mutableArrayValue(forKey", "mutableSetValue(forKey", "mutableOrderedSetValue(forKey"] as [String]).contains { contains($0, path) }
+    }
+
+    /// `extension NSObject: Creatable {}` with a protocol that asks for `init()`, as in SideMenu. Only Objective-C's classes can all promise that.
+    private static func makesEveryObject(_ paths: [String]) -> String? {
+        let swift = paths.filter { $0.hasSuffix(".swift") }
+        for path in swift where contains("extension NSObject", path) {
+            guard let text = readText(path) else { continue }
+            for found in text.matches(of: #/\bextension NSObject\s*:\s*([\w\s,.&]+?)\s*\{/#) {
+                for name in found.1.split(whereSeparator: { !$0.isLetter && !$0.isNumber && $0 != "_" }) {
+                    for other in swift where contains("protocol \(name)", other) {
+                        guard let text = readText(other), let start = text.firstMatch(of: try! Regex("\\bprotocol \(name)\\b[^{]*\\{"))?.range.upperBound else { continue }
+                        if text[start...].prefix(while: { $0 != "}" }).contains(#/\binit\(\)/#) { return path }
+                    }
+                }
+            }
         }
+        return nil
+    }
+
+    private static func contains(_ word: String, _ path: String) -> Bool {
+        guard let data = FileManager.default.contents(atPath: path), !data.isEmpty else { return false }
+        return data.withUnsafeBytes { memmem($0.baseAddress!, $0.count, word, word.utf8.count) != nil }
     }
 
     /// Some packages have a `.m` file that is empty or only has C in it. Those build with any compiler.

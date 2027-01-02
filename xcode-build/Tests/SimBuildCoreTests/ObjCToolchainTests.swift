@@ -88,6 +88,12 @@ import Testing
         try "let rows = form.mutableArrayValue(forKey: \"rows\")".write(toFile: folder + "/a.swift", atomically: true, encoding: .utf8)
         #expect(Toolchain.objectiveC(in: loaded, roots: roots)?.file == folder + "/a.swift")
         try "let rows = 1".write(toFile: folder + "/a.swift", atomically: true, encoding: .utf8)
+        // Every object can be made with init(), as SideMenu asks. Without that, the extension is fine anywhere.
+        try "import UIKit\nextension NSObject: Makeable {}\nprotocol Makeable: AnyObject { init(); func a() }".write(toFile: folder + "/a.swift", atomically: true, encoding: .utf8)
+        #expect(Toolchain.objectiveC(in: loaded, roots: roots)?.file == folder + "/a.swift")
+        try "extension NSObject: Named {}\nprotocol Named { var name: String { get } }\nstruct B { init() {} }".write(toFile: folder + "/a.swift", atomically: true, encoding: .utf8)
+        #expect(Toolchain.objectiveC(in: loaded, roots: roots) == nil)
+        try "let rows = 1".write(toFile: folder + "/a.swift", atomically: true, encoding: .utf8)
         // Functions that only send messages, as in SQLite.swift
         try "int d(int c) { NSString * key = [NSString new]; return [key length]; }".write(toFile: folder + "/c.m", atomically: true, encoding: .utf8)
         target.sources.append(SourceFile(path: folder + "/c.m"))
