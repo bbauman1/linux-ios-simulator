@@ -147,6 +147,14 @@
    "title": "Open Microsoft's Fluent UI demo, and apps with XIB files from before Xcode 5",
    "body": "Microsoft's Fluent UI demo now builds from its unedited source and opens. Its pages, drawers, sheets, menus, tooltips, alerts and date pickers were looked at on the screen, without a comparison with Apple's simulator.\n\n- Colors and appearances that an app gives a bar itself count more than what it gives all bars with `appearance()`. Before, a blue bar had a black strip above it and dark buttons.\n- `appearance(for:)` with traits, and again when the traits change\n- Rows and headers of tables that say their own size through `sizeThatFits` or `systemLayoutSizeFitting`\n- Buttons color a title from `setTitle` with `setTitleColor`, also with a configuration, as measured on iOS 18.0 and 27.2\n- Transitions inside transitions: the page behind a sheet with a navigation controller is dimmed again\n- Toolbars redraw when they move, and a table without a data source has no rows\n- Pointer regions with an identifier, frame rates of update links, large images of bar items, `setContentScrollView(_:)`\n- Views, images and menu items say at run time that they follow `UIAccessibilityIdentification`\n- Apps in Objective-C alone link the math and Dispatch libraries when they use them\n- `-Wint-conversion` is a warning for Objective-C, as in Xcode\n\nXIB files in the format from before Xcode 5 are read now, too. With that, the iPhone examples of iCarousel, SwipeView and SWRevealViewController build unedited and open, apart from one in Swift 2. Their first screens were looked at, not compared with Apple's simulator.\n\n- `OldXib.swift` turns such an archive into today's format first, which then goes the usual way.\n- Windows in XIBs, also with \"Full Screen at Launch\", and the controllers inside navigation and tab bar controllers. Apps that take their delegate from `NSMainNibFile` need a change that the UIKit track has under way.\n- Plain objects in a XIB get `init`, also when a library gives every class an `initWithCoder:`\n- `objc_getAssociatedObject` answers nil for nil\n- `strndup` and the like in targets with strict C, and `UIBarButtonItemStyleBordered`\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
    "since": 1798883710.0320485
+  },
+  {
+   "pr": 1000385,
+   "branch": "glass/small-changes",
+   "sha": "46d8224ec1ad1ef3314618e9cad42688bd189f09",
+   "title": "Glass over small movements is twice as fast, and apps see the version of iOS",
+   "body": "## What changes\nFound with open source apps made for iOS 26 and 27, opened unedited.\n\n**Speed**\n- Glass over a page where only a little moves, such as falling dots or a small animation, is worked out again only in the tiles that read what changed. A page with many glass cards over moving dots takes 6 ms a picture instead of 17. The result is at most one step of 255 off while something moves, and exact once it rests.\n\n**Fixes**\n- `ProcessInfo.operatingSystemVersion`, `operatingSystemVersionString` and `isOperatingSystemAtLeast(_:)` tell the version of iOS in apps without Objective-C too. They told that of Linux, such as 6.18, so apps turned off features of newer systems.\n- SwiftUI views hosted with `sizingOptions = .intrinsicContentSize` get their new room also when something asked for their size before the next frame. A chat's messages stayed invisible until the screen was touched.\n- Permission questions keep to the left in apps written from right to left: they are in the system's language.\n\n**Test pages** in app 14, for Apple's pictures\n- `beyond-safe-area`: what a border, mask, overlay or background after `ignoresSafeArea` covers.\n- `light-tints`: labels of prominent buttons in light tints, also in bars.\n\n## Checks\nRenderer 11,128 checks, SwiftUI 837 tests, UIKit 1,288 (iOS 27) and 2,990 (iOS 18), Foundation additions 257, all passing. New tests compare glass that was kept with glass drawn afresh, for five kinds of glass.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
+   "since": 1798884448.6650052
   }
  ],
  "refused": {
@@ -173,8 +181,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798884425.7595625,
-  "beat": 1798884425.7595625
+  "since": 1798884451.019184,
+  "beat": 1798884451.0191844
  },
  "limit": 8,
  "runs": [
@@ -481,7 +489,7 @@
   1000377,
   1000376
  ],
- "last": 1000384,
+ "last": 1000385,
  "pulls": {
   "1000050": 545,
   "1000051": 546,
