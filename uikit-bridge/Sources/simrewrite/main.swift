@@ -1450,12 +1450,12 @@ func bothFonts(_ name: String, _ s: FunctionSignatureSyntax, _ body: CodeBlockSy
 }
 /// `let font: CTFont = label.font` needs no cast at Apple.
 func fontBinding(_ n: PatternBindingSyntax, _ imports: Set<String>) -> [(Range<Int>, String)] {
-    guard imports.isSuperset(of: ["CoreText", "UIKit"]), let type = n.typeAnnotation?.type.trimmedDescription, type == "CTFont" || type == "UIFont", let value = n.initializer?.value, !value.is(SequenceExprSyntax.self) else { return [] }
+    guard imports.contains("CoreText"), !imports.isDisjoint(with: ["UIKit", "SwiftUI"]), let type = n.typeAnnotation?.type.trimmedDescription, type == "CTFont" || type == "UIFont", let value = n.initializer?.value, !value.is(SequenceExprSyntax.self) else { return [] }
     return inFont(value, type)
 }
 /// Nor does `attributes.uiKit.font = ctFont`.
 func fontAssignment(_ e: [ExprSyntax], _ imports: Set<String>) -> [(Range<Int>, String)] {
-    guard imports.isSuperset(of: ["CoreText", "UIKit"]), e.count == 3, e[1].is(AssignmentExprSyntax.self), e[0].trimmedDescription.hasSuffix(".font") else { return [] }
+    guard imports.contains("CoreText"), !imports.isDisjoint(with: ["UIKit", "SwiftUI"]), e.count == 3, e[1].is(AssignmentExprSyntax.self), e[0].trimmedDescription.hasSuffix(".font") else { return [] }
     return inFont(e[2], "UIFont")
 }
 private func inFont(_ value: ExprSyntax, _ type: String) -> [(Range<Int>, String)] {
