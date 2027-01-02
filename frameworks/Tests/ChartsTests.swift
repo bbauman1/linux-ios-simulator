@@ -90,6 +90,32 @@ private struct Sliding: View {
     same(pieces(200) { $0 }, 1, "200 dots"); same(pieces(20) { $0 }, 20, "20 dots")
     same(pieces(200) { $0.opacity(0.5) }, 200, "see-through dots"); same(pieces(200) { $0.foregroundStyle(.red.opacity(0.5)) }, 200, "see-through color")
 
+    // So are bars and dots of several colors, and rectangles colored by a number, and they cover what they would cover apart.
+    func cover(_ chart: some View) -> (together: Bool, places: [CGRect]) {
+      var together = false, places: [CGRect] = []
+      func collect(_ node: RenderNode, _ x: Double, _ y: Double) {
+        let x = x + node.frame.minX, y = y + node.frame.minY
+        if node.frame.minX < 0, node.frame.width > 300, node.children.count >= 150 { together = true }
+        if case .shape(let path, _, _) = node.content, !path.isEmpty {
+          let box = path.boundingRect
+          places.append(CGRect(x: (x + box.minX).rounded(), y: (y + box.minY).rounded(), width: box.width.rounded(), height: box.height.rounded()))
+        }
+        for child in node.children { collect(child, x, y) }
+      }
+      let host = ViewHost(size: CGSize(width: 300, height: 200), rootView: chart.chartXAxis(.hidden).chartYAxis(.hidden).chartLegend(.hidden))
+      collect(host.render(), 0, 0)
+      return (together, places)
+    }
+    let kinds = ["A", "B", "C"]
+    func compare(_ name: String, _ mark: @escaping (Int) -> some ChartContent) {
+      let one = cover(Chart(0..<150, id: \.self) { mark($0) }), apart = cover(Chart(0..<150, id: \.self) { mark($0).accessibilityLabel("a") })
+      same(one.together, true, "\(name) are one drawing"); same(apart.together, false, "\(name) with own names are not")
+      same(apart.places.count >= 150 && apart.places.allSatisfy(one.places.contains), true, "\(name) are where they would be apart")
+    }
+    compare("bars") { BarMark(x: .value("x", $0), y: .value("y", 1), width: 1).cornerRadius(0).foregroundStyle(by: .value("k", kinds[$0 % 3])) }
+    compare("dots of three colors") { PointMark(x: .value("x", $0), y: .value("y", $0 % 7)).foregroundStyle(by: .value("k", kinds[$0 % 3])) }
+    compare("rectangles") { RectangleMark(x: .value("x", $0), y: .value("y", $0 % 7)).foregroundStyle(by: .value("v", $0)) }
+
     // A dot that goes away doesn't send the others to their neighbors' places, and new ones are there at once.
     let window = Window(), host = ViewHost(size: CGSize(width: 300, height: 200), rootView: Sliding(window: window))
     host.playsAnimatedValues = true

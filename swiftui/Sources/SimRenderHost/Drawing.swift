@@ -229,7 +229,8 @@ final class KeptGlass {
         sr_context_save(context)
         // The blend takes a layer as large as the clip.
         sr_context_clip_rect(context, SrRect(area))
-        sr_context_set_blend_mode(context, dark ? SR_BLEND_GLASS_TINT_DARK : SR_BLEND_GLASS_TINT_LIGHT)
+        let isLabel = paint?.isGlassLabel == true
+        sr_context_set_blend_mode(context, isLabel ? (dark ? SR_BLEND_GLASS_SECOND_DARK : SR_BLEND_GLASS_SECOND_LIGHT) : dark ? SR_BLEND_GLASS_TINT_DARK : SR_BLEND_GLASS_TINT_LIGHT)
         sr_context_begin_layer(context)
         let strength = strength
         (ground, self.strength) = (nil, 1)  // the layer hides it
@@ -314,8 +315,7 @@ final class KeptGlass {
         case .group: break
         case .shape(let path, let paint, let drawing):
             let line = drawing.stroke.map { $0.lineWidth * max(1, $0.miterLimit) } ?? 0
-            // On glass, gradients blend as they do on text.
-            let paint = ground == nil ? paint : paint.perceptual
+            let paint = drawing.blendsNumbers ? paint : paint.perceptual
             onGlass(paint, path.boundingRect.insetBy(dx: -line - 1, dy: -line - 1), context) { draw(path, paint, drawing, size: node.frame.size, context) }
         case .glass(let glass): draw(glass, id: node.id, context)
         case .text(let string):

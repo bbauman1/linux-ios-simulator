@@ -468,6 +468,7 @@ void SIMUpdateStaleProperties(void) {
   // Constraints know the direction themselves.
   NSMutableSet *mirror = gMirror; UIView *of = gMirrorOf;
   gMirror = nil; gMirrorOf = nil;
+  [self simSolveIfNeeded];  // An override may have changed constraints before it called super, and reads frames right after.
   [self simApplySolvedFrames];
   gMirror = mirror; gMirrorOf = of;
 }
