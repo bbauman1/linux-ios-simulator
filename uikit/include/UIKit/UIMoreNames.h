@@ -157,6 +157,9 @@ typedef NS_ENUM(NSInteger, UISceneCaptureState) { UISceneCaptureStateUnspecified
 @interface UIImageView (UIAccessibilityContentSizeCategoryImageAdjusting) <UIAccessibilityContentSizeCategoryImageAdjusting>
 @property(nonatomic) BOOL adjustsImageSizeForAccessibilityContentSizeCategory;
 @end
+@interface UIButton (UIAccessibilityContentSizeCategoryImageAdjusting) <UIAccessibilityContentSizeCategoryImageAdjusting>
+@property(nonatomic) BOOL adjustsImageSizeForAccessibilityContentSizeCategory;
+@end
 
 #pragma mark Colours of configurations
 /// Gray, the tint colour in place of any colour, and a colour as it is for a configuration that is not selected.

@@ -36,6 +36,11 @@ private let keys: [String: [String]] = [
         let document = UIDocument(fileURL: URL(fileURLWithPath: "/tmp/a.txt"))
         NSFileCoordinator.addFilePresenter(document); document.presentedItemDidMove(to: URL(fileURLWithPath: "/tmp/b.txt"))
         precondition(document.presentedItemURL?.path == "/tmp/b.txt" && document.fileURL.path == "/tmp/b.txt"); NSFileCoordinator.removeFilePresenter(document)
+        let view2: Any = UIView()
+        guard let found = view2 as? AnyObject else { fatalError() }
+        precondition(found.responds(to: Selector(("layoutSubviews"))) && !found.responds(to: Selector(("noSuchThing"))) && objc_getClass("NoSuchClass") == nil)
+        let mutable = NSMutableString(string: "ab" as NSString); mutable.append("c")
+        precondition(mutable.isEqual(to: "abc"))
         // A link that is dropped, and the parts of an address
         _ = NSItemProvider(object: NSURL(string: "https://example.com/a")!).loadObject(ofClass: NSURL.self) { object, _ in precondition((object as? URL)?.path == "/a") }
         let parts: [NSTextCheckingKey: String] = [.street: "1 Main St", .zip: "10001"]

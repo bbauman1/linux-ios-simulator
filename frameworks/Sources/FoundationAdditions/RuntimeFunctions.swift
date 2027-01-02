@@ -9,6 +9,7 @@ public struct IMP: Equatable { public static func == (a: Self, b: Self) -> Bool 
 public typealias objc_property_t = OpaquePointer
 public typealias Ivar = OpaquePointer
 
+public func objc_getClass(_ name: UnsafePointer<CChar>) -> Any! { NSClassFromString(String(cString: name)) }
 public func object_getClass(_ object: Any?) -> AnyClass? { object.map { type(of: $0 as AnyObject) } }
 public func class_getName(_ type: AnyClass?) -> UnsafePointer<CChar> {
     // The runtime's names live as long as the program, so these do too.
