@@ -1,6 +1,15 @@
 {
  "waiting": [
   {
+   "pr": 1000250,
+   "branch": "apps/untried-swiftui-4",
+   "sha": "77e6a3bf8bf81c9fe4590dca3674d1cd57e3cb13",
+   "title": "Apps with Objective-C build again, and the last gaps of two of them",
+   "body": "The last gaps of two apps with Objective-C packages, found by building them unedited.\n\n- **Apps with Objective-C build again.** Since 3D charts landed (#674), `Charts` imports `Spatial`, which the Objective-C side built only later. So the modules for that compiler stopped halfway, for every such app. The merge check doesn't build SwiftUI and Charts with that compiler, so it couldn't see it.\n- With the Objective-C compiler, `NSDecimalRound`, `NSDecimalAdd` and the other C functions take a `Decimal`, `NSDecimalNumber.CalculationError` has Apple's name, and `raising(toThePower:)` too. The functions are the same as on `apps/objc-gaps`, with checks for all ways of rounding.\n- `UnitDuration.milliseconds`, `microseconds`, `nanoseconds` and `picoseconds` with that compiler\n- `CAFrameRateRange(minimum:maximum:__preferred:)`\n- The environment's `_lineHeightMultiple` moves lines apart. Below 1 it changes nothing, since lines can't move closer together yet.\n\nChecked: the SwiftUI tests, and `interop_names` with the Objective-C compiler, which has new checks for all four ways of rounding.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
+   "since": 1798850877.3511665,
+   "hurry": true
+  },
+  {
    "pr": 1000251,
    "branch": "sound/watch-by-name",
    "sha": "889875925f559643364bbfd760b790290d3e5cbf",
@@ -9,7 +18,7 @@
    "since": 1798850951.109488,
    "ok": "889875925f559643364bbfd760b790290d3e5cbf",
    "on": "63eb765548304828edd24eb34c24e7aa1478cc0f",
-   "hurry": true
+   "hurry": false
   },
   {
    "pr": 1000253,
@@ -87,15 +96,6 @@
    "hurry": false
   },
   {
-   "pr": 1000250,
-   "branch": "apps/untried-swiftui-4",
-   "sha": "77e6a3bf8bf81c9fe4590dca3674d1cd57e3cb13",
-   "title": "Apps with Objective-C build again, and the last gaps of two of them",
-   "body": "The last gaps of two apps with Objective-C packages, found by building them unedited.\n\n- **Apps with Objective-C build again.** Since 3D charts landed (#674), `Charts` imports `Spatial`, which the Objective-C side built only later. So the modules for that compiler stopped halfway, for every such app. The merge check doesn't build SwiftUI and Charts with that compiler, so it couldn't see it.\n- With the Objective-C compiler, `NSDecimalRound`, `NSDecimalAdd` and the other C functions take a `Decimal`, `NSDecimalNumber.CalculationError` has Apple's name, and `raising(toThePower:)` too. The functions are the same as on `apps/objc-gaps`, with checks for all ways of rounding.\n- `UnitDuration.milliseconds`, `microseconds`, `nanoseconds` and `picoseconds` with that compiler\n- `CAFrameRateRange(minimum:maximum:__preferred:)`\n- The environment's `_lineHeightMultiple` moves lines apart. Below 1 it changes nothing, since lines can't move closer together yet.\n\nChecked: the SwiftUI tests, and `interop_names` with the Objective-C compiler, which has new checks for all four ways of rounding.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
-   "since": 1798850877.3511665,
-   "hurry": false
-  },
-  {
    "pr": 1000254,
    "branch": "swiftui/merge",
    "sha": "8916556b8b59bfdfb799f58571661530395e0202",
@@ -110,7 +110,8 @@
    "sha": "bb40f5c90b505f1c1d46adb7bde652695bebfaff",
    "title": "Glass flows out of neighbours also with an offset, text menus with AutoFill and Look Up",
    "body": "Found by opening iOS 26 style apps and comparing them with iOS.\n\n- New glass in a container comes out of its neighbour also when `.offset` moves it away. How near it was laid out counts when it comes, how near it is seen when it goes. Test app 14 has a page for it, `-page flow-offset`.\n- UIKit's menu over text has AutoFill, Look Up and Share, as on iOS.\n- The gray of a segmented control is made of image views, which apps with an own look hide, and its radius is the one of iOS 26.\n- The band in the wheels of a date picker's pop-up has its color for glass.\n\nChecked: 736 SwiftUI tests, UIKit's tests, and the pictures of the calendar and text test apps next to iOS 27.2.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
-   "since": 1798852691.4968817
+   "since": 1798852691.4968817,
+   "hurry": false
   }
  ],
  "refused": {
