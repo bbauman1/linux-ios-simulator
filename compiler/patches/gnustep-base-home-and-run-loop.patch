@@ -4017,7 +4017,7 @@ index da05e41..6094e3e 100644
  @end
  
 diff --git a/Source/NSNumberFormatter.m b/Source/NSNumberFormatter.m
-index 74130b1..327ce91 100644
+index 74130b1..b5ef401 100644
 --- a/Source/NSNumberFormatter.m
 +++ b/Source/NSNumberFormatter.m
 @@ -45,6 +45,7 @@
@@ -4028,7 +4028,15 @@ index 74130b1..327ce91 100644
  #define	EXPOSE_NSNumberFormatter_IVARS	1
  #import "Foundation/NSAttributedString.h"
  #import "Foundation/NSDecimalNumber.h"
-@@ -95,6 +96,18 @@ NSToICUFormatStyle (NSNumberFormatterStyle style)
+@@ -57,6 +58,7 @@
+ #import "Foundation/NSNumberFormatter.h"
+ #import "Foundation/NSUserDefaults.h"
+ #import "Foundation/NSCharacterSet.h"
++#import "Foundation/FoundationErrors.h"
+ 
+ #import "GNUstepBase/GSLocale.h"
+ #import "GSPrivate.h"
+@@ -95,6 +97,18 @@ NSToICUFormatStyle (NSNumberFormatterStyle style)
        case NSNumberFormatterSpellOutStyle:
          result = UNUM_SPELLOUT;
          break;
@@ -4047,7 +4055,7 @@ index 74130b1..327ce91 100644
        case NSNumberFormatterNoStyle:
        default:
          result = UNUM_IGNORE;
-@@ -297,9 +310,10 @@ GS_PRIVATE_INTERNAL(NSNumberFormatter)
+@@ -297,9 +311,10 @@ GS_PRIVATE_INTERNAL(NSNumberFormatter)
      && key < sizeof(_attributes) / sizeof(*_attributes),
      NSInvalidArgumentException);
  #if GS_USE_ICU == 1
@@ -4060,7 +4068,24 @@ index 74130b1..327ce91 100644
      }
  #endif
    return _attributes[key];
-@@ -758,8 +772,6 @@ static NSUInteger _defaultBehavior = NSNumberFormatterBehavior10_4;
+@@ -653,6 +668,16 @@ static NSUInteger _defaultBehavior = NSNumberFormatterBehavior10_4;
+                           forString: string
+                               range: &range
+                               error: &outError];
++      /* Without a range, all of the text has to be a number. */
++      if (result && range.length != [string length])
++        {
++          result = NO;
++          if (anObject)
++            *anObject = nil;
++          outError = [NSError errorWithDomain: NSCocoaErrorDomain
++                                         code: NSFormattingError
++                                     userInfo: nil];
++        }
+       if (!result && error)
+         *error = [outError localizedDescription];
+       
+@@ -758,8 +783,6 @@ static NSUInteger _defaultBehavior = NSNumberFormatterBehavior10_4;
      }
  #endif
    
@@ -4069,7 +4094,7 @@ index 74130b1..327ce91 100644
    return self;
  }
  
-@@ -1415,7 +1427,6 @@ static NSUInteger _defaultBehavior = NSNumberFormatterBehavior10_4;
+@@ -1415,7 +1438,6 @@ static NSUInteger _defaultBehavior = NSNumberFormatterBehavior10_4;
  
    if (length > 0)
      {
@@ -4077,7 +4102,7 @@ index 74130b1..327ce91 100644
        UErrorCode 	err = U_ZERO_ERROR;
        int64_t 		intNum;
        double 		doubleNum;
-@@ -1423,38 +1434,27 @@ static NSUInteger _defaultBehavior = NSNumberFormatterBehavior10_4;
+@@ -1423,38 +1445,27 @@ static NSUInteger _defaultBehavior = NSNumberFormatterBehavior10_4;
    
        [string getCharacters: ustring range: NSMakeRange(0, length)];
    
@@ -4137,7 +4162,7 @@ index 74130b1..327ce91 100644
        GS_ENDITEMBUF()
      }
  #endif
-@@ -1712,7 +1712,7 @@ static NSUInteger _defaultBehavior = NSNumberFormatterBehavior10_4;
+@@ -1712,7 +1723,7 @@ static NSUInteger _defaultBehavior = NSNumberFormatterBehavior10_4;
  
  - (void) setCurrencyCode: (NSString *) string
  {
@@ -4146,7 +4171,126 @@ index 74130b1..327ce91 100644
  }
  
  - (NSString *) currencyCode
-@@ -2152,6 +2152,11 @@ static NSUInteger _defaultBehavior = NSNumberFormatterBehavior10_4;
+@@ -1969,71 +1980,63 @@ static NSUInteger _defaultBehavior = NSNumberFormatterBehavior10_4;
+                   error: (out NSError **) error
+ {
+ #if GS_USE_ICU == 1
+-  BOOL result;
+-  BOOL genDec = [self generatesDecimalNumbers];
+-  NSUInteger inLen;
+-  int32_t parsePos = rangep->location;
+-  UChar inBuffer[BUFFER_SIZE];
+-  UErrorCode err = U_ZERO_ERROR;
+-  
+-  inLen = [aString length];
+-  if (inLen > BUFFER_SIZE)
+-    inLen = BUFFER_SIZE;
+-  [aString getCharacters: inBuffer range: NSMakeRange(0, inLen)];
+-  
+-  if (genDec)  // Generate decimal number?  This should be the default.
++  BOOL          result = NO;
++  NSRange       asked = rangep ? *rangep : NSMakeRange(0, [aString length]);
++  int32_t       end = 0;
++  int32_t       length;
++  UChar         inBuffer[BUFFER_SIZE];
++  UErrorCode    err = U_ZERO_ERROR;
++
++  /* Reads the number at the start of the range, and tells which part of the
++   * text it was. */
++  asked = NSIntersectionRange(asked, NSMakeRange(0, [aString length]));
++  length = MIN(asked.length, BUFFER_SIZE);
++  [aString getCharacters: inBuffer range: NSMakeRange(asked.location, length)];
++
++  if ([self generatesDecimalNumbers])
+     {
+-#if 0 // FIXME: The unum_parseDecimal function is only available on ICU > 4.4
+-      int32_t outLen;
+-      char outBuffer[BUFFER_SIZE];
+-      
+-      outLen = 
+-        unum_parseDecimal (internal->_formatter, inBuffer, inLen, &parsePos,
+-          outBuffer, BUFFER_SIZE-1, &err);
+-      if (U_SUCCESS(err))
++      char      outBuffer[BUFFER_SIZE + 32];
++      int32_t   outLen;
++
++      outLen = unum_parseDecimal (internal->_formatter, inBuffer, length, &end,
++        outBuffer, sizeof(outBuffer) - 1, &err);
++      if (U_SUCCESS(err) && end > 0)
+         {
+-          NSString *outStr = [NSString stringWithCString: outBuffer
+-                                                  length: outLen];
+-          *anObject = [NSDecimalNumber decimalNumberWithString: outStr];
++          outBuffer[outLen] = 0;
++          if (anObject)
++            *anObject = [NSDecimalNumber decimalNumberWithString:
++              [NSString stringWithUTF8String: outBuffer]
++              locale: nil];
+           result = YES;
+         }
+-      else
+-        {
+-          if (error)
+-            *error = [NSError errorWithDomain: @"NSNumberFormatterParseError"
+-                                         code: err
+-                                     userInfo: nil];
+-          *anObject = nil;
+-          *rangep = NSMakeRange (rangep->location, parsePos);
+-          result = NO;
+-        }
+-#endif
+-      result = NO;
+     }
+-  else  // If not generating NSDecimalNumber use unum_parseDouble()
++  else
+     {
+-      double output;
+-      
+-      output = 
+-        unum_parseDouble (internal->_formatter, inBuffer, inLen, &parsePos,
+-          &err);
+-      if (U_SUCCESS(err))
++      double output = unum_parseDouble (internal->_formatter, inBuffer, length,
++        &end, &err);
++
++      if (U_SUCCESS(err) && end > 0)
+         {
+-          *anObject = [NSNumber numberWithDouble: output];
++          if (anObject)
++            *anObject = [NSNumber numberWithDouble: output];
+           result = YES;
+         }
+-      else
+-        {
+-          if (error)
+-            *error = [NSError errorWithDomain: @"NSNumberFormatterParseError"
+-                                         code: err
+-                                     userInfo: nil];
+-          *anObject = nil;
+-          *rangep = NSMakeRange (rangep->location, parsePos);
+-          result = NO;
+-        }
+     }
+-  
++  if (result)
++    {
++      if (rangep)
++        *rangep = NSMakeRange(asked.location, end);
++    }
++  else
++    {
++      if (error)
++        *error = [NSError errorWithDomain: NSCocoaErrorDomain
++                                     code: NSFormattingError
++                                 userInfo: nil];
++      if (anObject)
++        *anObject = nil;
++    }
++
+   return result;
+ #else
+   return NO;
+@@ -2152,6 +2155,11 @@ static NSUInteger _defaultBehavior = NSNumberFormatterBehavior10_4;
      {
        internal->_formatter = NULL;
       } 

@@ -41,7 +41,7 @@ open class CKLocationSortDescriptor: NSSortDescriptor, @unchecked Sendable {
     #endif
   }
   #if SIM_OBJC_RUNTIME
-  public override init() { relativeLocation = CLLocation(latitude: 0, longitude: 0); super.init() }  // GNUstep's copies start with it
+  public override func copy(with zone: NSZone? = nil) -> Any { self }  // it can't change, and GNUstep's copies would lose the place
   public required init?(coder: NSCoder) { relativeLocation = CLLocation(latitude: 0, longitude: 0); super.init(coder: coder) }
   #endif
 }
