@@ -72,6 +72,8 @@ public func OSSwapInt32(_ value: UInt32) -> UInt32 { value.byteSwapped }
 public func OSSwapInt64(_ value: UInt64) -> UInt64 { value.byteSwapped }
 
 
+/// The room for each of the names in `utsname`. 256 on Apple's systems; here it is what Linux has, because apps read that many bytes.
+public var _SYS_NAMELEN: Int32 { 65 }
 public var XATTR_CREATE: Int32 { 2 }
 public var XATTR_REPLACE: Int32 { 4 }
 

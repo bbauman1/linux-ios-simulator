@@ -94,12 +94,15 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             let load = LoadOptions(context: SettingsContext(configuration: "Debug"), locations: BuildLocations(root: output), toolchain: toolchain)
             let graph = try Workspace.load(folder.appendingPathComponent("Fixtures/HelloObjC").path, options: load)
             graph.targets["HelloObjC/HelloObjC"]?.sources += shaders.map { SourceFile(path: $0) }
+            graph.targets["HelloObjC/HelloObjC"]?.settings.set("MTL_HEADER_SEARCH_PATHS", "Shared/Shaders")
             return try Planner(graph: graph, load: load, options: PlanOptions(tool: "simbuild")).plan(targets: ["HelloObjC/HelloObjC"])
         }
         #expect(try plan().diagnostics.count == 1)  // no compiler for them
         toolchain.metalCompiler = ["metalc", "--quiet"]
         let task = try #require(try plan().tasks.first { $0.command.first == "metalc" })
         #expect(task.command.suffix(2) == shaders[...])
+        // Seen from the project, as in Xcode, not from where the build runs
+        #expect(task.command.contains(folder.appendingPathComponent("Fixtures/HelloObjC/Shared/Shaders").path))
         #expect(task.outputs.count == 1 && task.outputs[0].hasSuffix("HelloObjC.app/default.metallib"))
     }
 

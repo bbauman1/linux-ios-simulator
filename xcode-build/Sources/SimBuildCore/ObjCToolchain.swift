@@ -46,6 +46,7 @@ extension Toolchain {
         guard ["m", "mm"].contains(path.pathExtension), let text = readText(path) else { return false }
         return text.contains(#/@(implementation|interface|protocol|autoreleasepool|class|selector|import)\b/#)
             || text.contains(#/#import\s*<(Foundation|UIKit)\//#)  // functions that send messages
-            || text.contains(#/\b(?:NS|UI)[A-Z]\w+ *\*|\[\w+ (?:alloc|new)\]/#)  // its header may import UIKit
+            || text.contains(#/\b(?:NS(?!Exception\b)|UI)[A-Z]\w+ *\*|\[\w+ (?:alloc|new)\]/#)  // its header may import UIKit
+            || text.contains(#/\bNSException *\*/#) && text.contains("[")  // Only catching one, as AudioKitEX does, needs no more than the runtime.
     }
 }

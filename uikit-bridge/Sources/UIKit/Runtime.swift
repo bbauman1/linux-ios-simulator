@@ -34,6 +34,8 @@ open class _SIMObject: NSObject, @unchecked Sendable {
         if _super != nil { so_set_swift(p, nil) } else if _isShared { so_unshare(p) } else { _wrappers.remove(p) }
         so_release(p)
     }
+    /// The class's name, as in `CAShapeLayer.description()`.
+    open class func description() -> String { NSStringFromClass(self) }
     /// See Observing.swift.
     open func observeValue(forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey: Any]?, context: UnsafeMutableRawPointer?) {}
     open override func isEqual(_ object: Any?) -> Bool {
@@ -467,3 +469,7 @@ let _copyThunk: @convention(c) (_P, _P, _P?) -> _P? = { o, s, zone in
 }
 func _framework(_ p: _P, _ s: _P) -> _P { so_lookup(p, so_framework_class(p), s) }
 
+extension UNNotificationResponse {
+  /// The window that the tap belongs to. An app has one here.
+  @MainActor @preconcurrency public var targetScene: UIScene? { UIApplication.shared.connectedScenes.first }
+}

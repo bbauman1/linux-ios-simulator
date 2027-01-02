@@ -150,11 +150,6 @@ open class MPNowPlayingInfoLanguageOptionGroup: NSObject, @unchecked Sendable {
   open var languageOptions: [MPNowPlayingInfoLanguageOption] = []
   public convenience init(languageOptions: [MPNowPlayingInfoLanguageOption], defaultLanguageOption: MPNowPlayingInfoLanguageOption? = nil, allowEmptySelection: Bool) { self.init(); self.languageOptions = languageOptions; self.defaultLanguageOption = defaultLanguageOption; self.allowEmptySelection = allowEmptySelection }
 }
-extension MPRemoteCommandCenter {
-}
-extension MPRemoteCommand {
-  public func removeTarget(_ a: Any?) { _idle() }
-}
 open class MPChangeLanguageOptionCommandEvent: MPRemoteCommandEvent, @unchecked Sendable {
   private var _languageOption: MPNowPlayingInfoLanguageOption?; open var languageOption: MPNowPlayingInfoLanguageOption { get { if let it = _languageOption { return it }; let it: MPNowPlayingInfoLanguageOption = MPNowPlayingInfoLanguageOption(); _languageOption = it; return it } set { _languageOption = newValue } }
   open var setting: MPChangeLanguageOptionSetting = .none

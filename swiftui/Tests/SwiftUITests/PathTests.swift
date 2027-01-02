@@ -62,4 +62,10 @@ import Testing
         check("sw arc", Path { $0.addArc(center: CGPoint(x: 50, y: 50), radius: 40, startAngle: .degrees(-90), endAngle: .degrees(180), clockwise: false) })
         #expect(problems.isEmpty, Comment(rawValue: problems.joined(separator: "\n")))
     }
+
+    /// An endless radius rounds as far as the box allows
+    @Test func endlessRadius() {
+        let box = CGRect(x: 0, y: 0, width: 16, height: 16)
+        #expect(RoundedRectangle(cornerRadius: .infinity).path(in: box) == RoundedRectangle(cornerRadius: 8).path(in: box))
+    }
 }

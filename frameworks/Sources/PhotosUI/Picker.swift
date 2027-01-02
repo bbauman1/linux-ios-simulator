@@ -153,3 +153,9 @@ public enum PHPickerPrimaryButtonType: Int, Sendable { case automatic, hidden, a
 public enum PHPickerSecondaryButtonType: Int, Sendable { case automatic, hidden, back, cancel, clear, close
   public var _title: String? { switch self { case .automatic, .hidden: nil; case .back: "Back"; case .cancel: "Cancel"; case .clear: "Clear"; case .close: "Close" } }
 }
+/// What the picker takes out of the pictures it hands over.
+public struct PHPickerMetadataOptions: OptionSet, Sendable {
+  public let rawValue: UInt; public init(rawValue: UInt) { self.rawValue = rawValue }
+  public static let removeLocation = Self(rawValue: 1), removeCaptions = Self(rawValue: 2), removeKeywords = Self(rawValue: 4), removeAppleReferenceImage = Self(rawValue: 8)
+}
+public enum PHSharedAlbumCreationSharingPolicy: Int, Sendable { case `private`, `public` }

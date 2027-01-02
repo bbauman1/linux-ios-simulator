@@ -73,6 +73,7 @@ final class Ends: NSObject, AVAudioPlayerDelegate {
     heard = hear(1.5) { person.speak(AVSpeechUtterance(string: "你好")) }; same(heard.seconds, 0, "no voice for it"); same(talk.ends, 2, "but goes on")
     heard = hear(1) { let fast = AVSpeechUtterance(string: "One two three four five six seven"); fast.rate = 0.6; fast.pitchMultiplier = 1.3; person.speak(fast) }; check(heard.seconds > 0.3, "faster and higher")
     heard = hear(0.4) { person.pauseSpeaking(at: .immediate) }; check(heard.seconds < 0.05 && person.isPaused, "holds its breath"); heard = hear(0.4) { person.continueSpeaking() }; check(heard.seconds > 0.1, "goes on"); heard = hear(0.3) { person.stopSpeaking(at: .immediate) }; check(heard.seconds < 0.05 && !person.isSpeaking, "stops")
+    let marked = AVSpeechUtterance(ssmlRepresentation: "<speak>One <sub alias=\"two\">2</sub> &amp; <break time=\"1s\"/>three</speak>"); check(marked != nil && !marked!.speechString.contains("<"), "speaks marked text"); check(AVSpeechUtterance(ssmlRepresentation: "<speak>open") == nil, "but not broken marks")
 
     // AVPlayer
     let item = AVPlayerItem(url: b), film = AVPlayer(playerItem: item)

@@ -50,10 +50,10 @@ import Testing
         let log = Log()
         let host = host(100, 200, ScrollView { VStack(spacing: 0) { ForEach(0..<200) { i in Button { log.lines.append("\(i)") } label: { Color.red.frame(width: 100, height: 50) }.accessibilityIdentifier("row\(i)") } } })
         func top() -> Double { host.frame("row0")![1] }
-        // Held still at the end: the content stays where the finger left it.
+        // Held still at the end: the content stays where the finger left it, without the first 10 points, as on iOS.
         var time = drag(host, CGPoint(x: 50, y: 150), CGPoint(x: 50, y: 50), from: 0, seconds: 0.5, holdsAtEnd: true)
         host.advance(to: time + 1)
-        #expect(abs(top() + 100) < 0.01 && !host.isAdvancing)
+        #expect(abs(top() + 90) < 0.01 && !host.isAdvancing)
         // 1000 points per second travel about another 500 points.
         time = drag(host, CGPoint(x: 50, y: 150), CGPoint(x: 50, y: 50), from: time + 1, seconds: 0.1)
         #expect(host.isAdvancing)
@@ -77,9 +77,9 @@ import Testing
             Box("below", 200, 1000)
         } })
         _ = drag(host, CGPoint(x: 150, y: 50), CGPoint(x: 90, y: 50), from: 0, seconds: 0.5, holdsAtEnd: true)
-        #expect(abs(host.frame("card0")![0] + 60) < 0.01 && host.frame("below")![1] == 100)
+        #expect(abs(host.frame("card0")![0] + 50) < 0.01 && host.frame("below")![1] == 100)
         _ = drag(host, CGPoint(x: 150, y: 80), CGPoint(x: 150, y: 40), from: 2, seconds: 0.5, holdsAtEnd: true)
-        #expect(abs(host.frame("card0")![0] + 60) < 0.01 && abs(host.frame("below")![1] - 60) < 0.01)
+        #expect(abs(host.frame("card0")![0] + 50) < 0.01 && abs(host.frame("below")![1] - 70) < 0.01)
     }
 
     @Test func dragGesture() {
@@ -146,9 +146,9 @@ import Testing
         #expect(pulled > 30 && pulled < 60)
         // Back up: first the stretch goes, then the content scrolls.
         host.touchMoved(at: CGPoint(x: 50, y: 50), time: 0.4)
-        #expect(host.frame("content")![1] == 0)
+        #expect(host.frame("content")![1] == -10)
         host.touchMoved(at: CGPoint(x: 50, y: 30), time: 0.6)
-        #expect(abs(host.frame("content")![1] + 20) < 1e-6)
+        #expect(abs(host.frame("content")![1] + 30) < 1e-6)
         host.touchMoved(at: CGPoint(x: 50, y: 150), time: 0.8)
         host.touchEnded(at: CGPoint(x: 50, y: 150), time: 1.2)
         host.advance(to: 2)
@@ -175,7 +175,7 @@ import Testing
         #expect(host.frame("inner")![1] == rest)
         // Upwards it scrolls as usual, and downwards again too until it is at its top.
         _ = drag(host, CGPoint(x: 200, y: 600), CGPoint(x: 200, y: 500), from: 2, seconds: 0.3, holdsAtEnd: true)
-        #expect(abs(host.frame("inner")![1] - (rest - 100)) < 1e-6)
+        #expect(abs(host.frame("inner")![1] - (rest - 90)) < 1e-6)
         _ = drag(host, CGPoint(x: 200, y: 500), CGPoint(x: 200, y: 600), from: 3, seconds: 0.3, holdsAtEnd: true)
         #expect(abs(host.frame("inner")![1] - rest) < 1e-6)
         _ = drag(host, CGPoint(x: 200, y: 200), CGPoint(x: 200, y: 700), from: 4, seconds: 0.3)

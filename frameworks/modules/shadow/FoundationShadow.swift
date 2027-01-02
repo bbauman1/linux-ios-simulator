@@ -93,7 +93,8 @@ extension Foundation.Timer {
     self.init(fire: Foundation.Date(timeIntervalSinceNow: interval), interval: interval, repeats: repeats, block: block)
   }
 }
-#if !OVERRIDES_ADD_OPERATION  // set by simbuild for modules with a queue of their own that overrides this
+// simbuild sets these for modules that give OperationQueue a public protocol, or have a queue of their own that overrides this.
+#if !SIM_OWN_OPERATION_QUEUE && !OVERRIDES_ADD_OPERATION
 extension Foundation.OperationQueue {
   @preconcurrency
   public nonisolated func addOperation(_ block: @escaping @Sendable () -> Void) { addOperation(Foundation.BlockOperation(block: block)) }

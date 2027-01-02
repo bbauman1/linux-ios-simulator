@@ -30,7 +30,7 @@ open class CKLocationSortDescriptor: NSSortDescriptor, @unchecked Sendable {
   public let relativeLocation: CLLocation
   public init(key: String, relativeLocation: CLLocation) { 
     self.relativeLocation = relativeLocation
-    let nearer: (Any, Any) -> ComparisonResult = { a, b in
+    let nearer: Comparator = { a, b in
       let a = (a as? CLLocation)?.distance(from: relativeLocation) ?? .infinity, b = (b as? CLLocation)?.distance(from: relativeLocation) ?? .infinity
       return a < b ? .orderedAscending : a > b ? .orderedDescending : .orderedSame
     }
@@ -41,7 +41,7 @@ open class CKLocationSortDescriptor: NSSortDescriptor, @unchecked Sendable {
     #endif
   }
   #if SIM_OBJC_RUNTIME
-  public required init?(coder: NSCoder) { nil }
+  public required init?(coder: NSCoder) { relativeLocation = CLLocation(latitude: 0, longitude: 0); super.init(coder: coder) }
   #endif
 }
 extension CKFetchRecordZoneChangesOperation { open class ZoneOptions: NSObject, @unchecked Sendable {
