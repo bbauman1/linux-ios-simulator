@@ -244,7 +244,7 @@ def test(changed_parts, alone=False):
     # Steps that don't need the others' results can go here, beside the apps: another command in this folder with a log of its own.
     # This one shows shared code that only stock Swift can build. Status 2 means that the compiler couldn't be fetched.
     objc = TREE / "scripts/check-objc-compiler.sh"
-    needed = objc.exists() and changed_parts & {"frameworks", "compiler", "xcode-build", "setup", "uikit", "uikit-bridge"}
+    needed = objc.exists() and changed_parts & {"frameworks", "compiler", "xcode-build", "setup", "uikit", "uikit-bridge", "swiftui"}
     with beside(*([str(objc)] if needed else ["true"]), fine=(0, 2), log=".sim/merge-objc.log") as objc_result:
         return test_apps(changed_parts, alone) or objc_result()
 

@@ -126,3 +126,4 @@ extension JSONEncoder.DateEncodingStrategy {
     }
   }
 }
+extension NSURL { public var hasDirectoryPath: Bool { (self as URL).hasDirectoryPath } }

@@ -397,7 +397,8 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
   _separator.backgroundColor = self.simTable.separatorColor ?: UIColor.separatorColor;
   _separator.frame = CGRectMake(l + dx, h - SeparatorRoom(), MAX(0, w - _simEndRoom - l - r + (r > 0 ? 0 : _simEdges.right)), SeparatorRoom());
   _topSeparator.backgroundColor = _separator.backgroundColor;
-  _topSeparator.frame = CGRectMake(20 + dx, 0, MAX(0, w - 20 + _simEdges.right), SeparatorRoom());
+  CGFloat start = _hasInset ? l : 20, end = _hasInset ? r : 0;
+  _topSeparator.frame = CGRectMake(start + dx, 0, MAX(0, w - start - end + (end > 0 ? 0 : _simEdges.right)), SeparatorRoom());
   [_pull simPlaceIn:b swipe:_simSwipe];
 #undef PX
 }

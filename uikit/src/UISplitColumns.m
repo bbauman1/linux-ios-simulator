@@ -186,6 +186,8 @@ static CGFloat Width(CGFloat wanted, CGFloat low, CGFloat high, CGFloat plain) {
   BOOL first = [self shows:0], second = [self shows:1], covers = first && self.simCovers;
   CGFloat beside = first && !covers ? a : 0, start = second ? beside + b + 1 : 0;
   CGRect r[3] = {CGRectMake(first ? 0 : -a, 0, a, H), CGRectMake(second ? 0 : -b, 0, beside + b, H), CGRectMake(start, 0, MAX(W - start, 0), H)};
+  // Measured on iOS 27.2: under the tabs of a tab bar controller, all bars are lower while the sidebar is open.
+  CGFloat lower = first && [_owner.parentViewController isKindOfClass:[UITabBarController class]] && ((UITabBarController *)_owner.parentViewController).simTopShows ? 10 : 0;
   _dim.frame = self.bounds;
   _dim.alpha = covers ? 1 : 0;
   [self simNarrow:r[2].size.width - (second ? 0 : beside) < kGlassRegular];
@@ -195,7 +197,7 @@ static CGFloat Width(CGFloat wanted, CGFloat low, CGFloat high, CGFloat plain) {
     if (rtl) f.origin.x = W - CGRectGetMaxX(f);
     CGFloat in = c == 1 || (c == 2 && !second) ? beside : 0;
     _holders[c].frame = f;
-    _holders[c].simBarInsets = UIEdgeInsetsMake(0, rtl ? 0 : in, 0, rtl ? in : 0);
+    _holders[c].simBarInsets = UIEdgeInsetsMake(lower, rtl ? 0 : in, 0, rtl ? in : 0);
     _holders[c].accessibilityElementsHidden = ![self shows:c];
     _holders[c].panel = c ? 0 : covers ? 2 : 1;
     [_holders[c] layoutIfNeeded];
@@ -277,6 +279,8 @@ static CGFloat Width(CGFloat wanted, CGFloat low, CGFloat high, CGFloat plain) {
     UIViewController *under = _shown[@0];
     NSString *title = !back ? nil : ([under isKindOfClass:[UINavigationController class]] ? ((UINavigationController *)under).topViewController.navigationItem.title : under.title) ?: @"Back";
     if (title != bar.simToggleTitle && ![title isEqual:bar.simToggleTitle]) bar.simToggleTitle = title;
+    NSString *label = first ? @"Hide Sidebar" : @"Show Sidebar";
+    if (has && ![label isEqual:bar.simToggleLabel]) bar.simToggleLabel = label;
     if (has != (bar.simToggle != nil)) bar.simToggle = has ? ^{ [me next]; } : nil;
   }
 }
