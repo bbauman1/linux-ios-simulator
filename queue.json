@@ -189,6 +189,14 @@
    "title": "VideoToolbox makes H.264 and reads H.264, HEVC, MPEG-4, AV1 and VP9",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_[Project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95STegUK63A1L2vCjuEvWKA)_\n\nSwift's VideoToolbox knew only JPEG. With the libavcodec that comes with ffmpeg it now\n\n- makes H.264: bit rate, frame rate, profile, level, distance between key frames, forced key frames, quality. One picture comes out for each that goes in, without B frames. `VTCompressionSessionGetPixelBufferPool` gives a pool of the right kind;\n- reads H.264, HEVC, MPEG-4, AV1 and VP9, with the settings in a box (from files) or as parameter sets (from a network);\n- answers `VTCopySupportedPropertyDictionaryForEncoder`, so that apps that ask for HEVC fall back to H.264 instead of taking an error for a yes.\n\nWithout ffmpeg only JPEG works, as before.\n\nAlso: decoding into full range pixel buffers (420f) kept the numbers of the limited range, so colors were a little pale, in Objective-C too. And two notification names of AVSampleBufferDisplayLayer.\n\nTested: the new `VideoCodecTests` makes 16 pictures in two pixel formats and reads them back in two ways and two formats, comparing colors, times and key frames. One picture each of HEVC, MPEG-4, AV1 and VP9, made with ffmpeg, came out in the right color.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sXAkq4uJ9ZD1UMv7d",
    "since": 1798898503.9302826
+  },
+  {
+   "pr": 1000442,
+   "branch": "apps/seventh",
+   "sha": "2e5f39a671fbb669b2a0e5365f52cc3fefc14da5",
+   "title": "Untried apps: about 30 more open, faster vector math, and 75 more icon names",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95vVtcJjeHBU3dA7Jdg8QvL)_\n\nMore gaps that open source apps showed when built and opened unedited.\n\nBuilding\n- An expression that Swift gives up on as too long is tried once more with the compiler's earlier rules for choosing overloads. When two files need different rules, each gets its own\n- Long arithmetic on vectors compiles up to 40 times faster in files that import simd or Metal\n- Keys of string catalogs get the names that Xcode gives them (`SECURITY_TEXT` is `securityText`)\n- Scripts that need a program which is missing here, and only make resources, leave an empty file and a warning instead of stopping the build\n- `import MachO.dyld`, packages that bring a URLSession of their own for Linux, and plain C folders with an umbrella header\n- Metal shader files that have functions of the same name are linked together. Shaders of one name in two namespaces stay apart. Shaders that a build plugin compiles find headers in other folders\n- Packages that offer one library twice (Sentry), compiled libraries that build on each other (Vorbis and Ogg), and files that import Foundation only on Windows (ZIPFoundation)\n- Apps that look up C functions with Core Foundation's objects, or use a `UIFont` as a `CTFont`, get the compiler that knows Objective-C\n- A constant that hides a property of the same name in closures above it means the property there, as with Apple's newest compiler\n- Custom symbols whose weights share a shape\n\nNames\n- SwiftUI: pages of several views in a UIKit host lie below each other, `LabeledContent` outside the main actor, `Color.Resolved` in animations, `RectangleMark()` for a whole chart\n- Core Graphics: `CGAffineTransformComponents`. MapKit: shapes have a `coordinate` that apps can override\n- Darwin: network interfaces, Mach-O headers, a process's start time, comparing texts kept as bytes\n- Objective-C: MessageUI, `import VideoToolbox`, the list of WebKit's content rules, `Progress.userInfo` as a property, preferences in Core Foundation, the older names of writing directions, and `_` is free as a name\n- `NSMutableString(string:)` with an `NSString` in apps with Objective-C packages\n- App Intents entities in Spotlight, `UIPasteboard.DetectionPattern`, a Vision request's devices, the Watch's corner widget as an unavailable case\n- Copies of a Core Animation layer keep their contents, which Lottie needs\n- `#Preview` with one trait, heading levels in attributed text, previews and link details of shared items\n- Memory calls of the kernel (`vm_allocate`, `vm_remap`) are the same in C, Objective-C and Swift\n- simd: a number wins over one that isn't a number in `min`, `max` and `clamp`\n\nFixes\n- A background, overlay or `onGeometryChange` on several views at once applies to each view by itself. A page that read its scroll position that way never settled\n- Shaders whose parameter is a struct that names its own textures and samplers no longer draw black\n- Two tests no longer depend on a used folder or on the old order of colors in pictures\n- Short web pages stay clear of the navigation bar\n\nIcons\n- 2,633 names, with three sliders in `slider.horizontal.3`. Names that Apple does not have are gone\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r2GvZLYRi5JvbZWe6",
+   "since": 1798899208.478517
   }
  ],
  "refused": {
@@ -221,8 +229,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798899210.0293257,
-  "beat": 1798899210.0293257
+  "since": 1798899215.7228923,
+  "beat": 1798899215.7228925
  },
  "limit": 8,
  "runs": [
@@ -540,7 +548,7 @@
   1000422,
   1000430
  ],
- "last": 1000441,
+ "last": 1000442,
  "pulls": {
   "1000091": 578,
   "1000085": 579,
