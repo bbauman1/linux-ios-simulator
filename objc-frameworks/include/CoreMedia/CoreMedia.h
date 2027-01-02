@@ -10,9 +10,9 @@ typedef int64_t CMTimeValue; typedef int32_t CMTimeScale; typedef int64_t CMTime
 typedef NS_OPTIONS(uint32_t, CMTimeFlags) { kCMTimeFlags_Valid = 1, kCMTimeFlags_HasBeenRounded = 2, kCMTimeFlags_PositiveInfinity = 4, kCMTimeFlags_NegativeInfinity = 8, kCMTimeFlags_Indefinite = 16 };
 typedef struct { CMTimeValue value; CMTimeScale timescale; CMTimeFlags flags; CMTimeEpoch epoch; } CMTime;
 typedef struct { CMTime start, duration; } CMTimeRange;
-static const CMTime kCMTimeZero = {0, 1, kCMTimeFlags_Valid, 0}, kCMTimeInvalid = {0, 0, 0, 0},
-    kCMTimeIndefinite = {0, 0, kCMTimeFlags_Valid | kCMTimeFlags_Indefinite, 0}, kCMTimePositiveInfinity = {0, 0, kCMTimeFlags_Valid | kCMTimeFlags_PositiveInfinity, 0},
-    kCMTimeNegativeInfinity = {0, 0, kCMTimeFlags_Valid | kCMTimeFlags_NegativeInfinity, 0};
+static const CMTime kCMTimeZero = {0, 1, kCMTimeFlags_Valid, 0}, kCMTimeInvalid = {0, 0, (CMTimeFlags)0, 0},
+    kCMTimeIndefinite = {0, 0, (CMTimeFlags)(kCMTimeFlags_Valid | kCMTimeFlags_Indefinite), 0}, kCMTimePositiveInfinity = {0, 0, (CMTimeFlags)(kCMTimeFlags_Valid | kCMTimeFlags_PositiveInfinity), 0},
+    kCMTimeNegativeInfinity = {0, 0, (CMTimeFlags)(kCMTimeFlags_Valid | kCMTimeFlags_NegativeInfinity), 0};
 #define CMTIME_IS_VALID(t) (((t).flags & kCMTimeFlags_Valid) != 0)
 #define CMTIME_IS_INVALID(t) (!CMTIME_IS_VALID(t))
 #define CMTIME_IS_INDEFINITE(t) (CMTIME_IS_VALID(t) && ((t).flags & kCMTimeFlags_Indefinite))
@@ -54,7 +54,7 @@ static inline CMTime CMTimeConvertScale(CMTime t, int32_t scale, CMTimeRoundingM
     case kCMTimeRoundingMethod_RoundTowardNegativeInfinity: if (sign < 0) q--; break;
     default: if ((r < 0 ? -r : r) * 2 >= d) q += sign;
   }
-  return (CMTime){(int64_t)q, scale, r ? t.flags | kCMTimeFlags_HasBeenRounded : t.flags, t.epoch};
+  return (CMTime){(int64_t)q, scale, (CMTimeFlags)(r ? t.flags | kCMTimeFlags_HasBeenRounded : t.flags), t.epoch};
 }
 CF_SWIFT_NAME(CMTimeRangeMake(start:duration:))
 static inline CMTimeRange CMTimeRangeMake(CMTime start, CMTime duration) { return (CMTimeRange){start, duration}; }
@@ -65,7 +65,7 @@ CF_SWIFT_NAME(CMTimeRangeContainsTime(_:time:))
 static inline bool CMTimeRangeContainsTime(CMTimeRange r, CMTime t) { return CMTimeCompare(t, r.start) >= 0 && CMTimeCompare(t, CMTimeRangeGetEnd(r)) < 0; }
 static inline bool CMTimeRangeEqual(CMTimeRange a, CMTimeRange b) { return !CMTimeCompare(a.start, b.start) && !CMTimeCompare(a.duration, b.duration); }
 #define CMTIME_COMPARE_INLINE(a, op, b) (CMTimeCompare(a, b) op 0)
-static const CMTimeRange kCMTimeRangeZero = {{0, 1, kCMTimeFlags_Valid, 0}, {0, 1, kCMTimeFlags_Valid, 0}}, kCMTimeRangeInvalid = {{0, 0, 0, 0}, {0, 0, 0, 0}};
+static const CMTimeRange kCMTimeRangeZero = {{0, 1, kCMTimeFlags_Valid, 0}, {0, 1, kCMTimeFlags_Valid, 0}}, kCMTimeRangeInvalid = {{0, 0, (CMTimeFlags)0, 0}, {0, 0, (CMTimeFlags)0, 0}};
 #define CMTIMERANGE_IS_VALID(r) (CMTIME_IS_VALID((r).start) && CMTIME_IS_VALID((r).duration))
 #define CMTIMERANGE_IS_INVALID(r) (!CMTIMERANGE_IS_VALID(r))
 typedef struct { CMTimeRange source, target; } CMTimeMapping;
@@ -84,21 +84,7 @@ typedef CMFormatDescriptionRef CMVideoFormatDescriptionRef, CMAudioFormatDescrip
 typedef struct SIM_CF(id) OpaqueCMBlockBuffer *CMBlockBufferRef;
 typedef struct { int32_t width, height; } CMVideoDimensions;
 typedef struct { CMTime duration, presentationTimeStamp, decodeTimeStamp; } CMSampleTimingInfo;
-typedef struct AudioBuffer { UInt32 mNumberChannels, mDataByteSize; void *mData; } AudioBuffer;
-typedef struct AudioBufferList { UInt32 mNumberBuffers; AudioBuffer mBuffers[1]; } AudioBufferList;
-typedef struct SMPTETime { SInt16 mSubframes, mSubframeDivisor; UInt32 mCounter, mType, mFlags; SInt16 mHours, mMinutes, mSeconds, mFrames; } SMPTETime;
-typedef CF_OPTIONS(UInt32, AudioTimeStampFlags) { kAudioTimeStampNothingValid = 0, kAudioTimeStampSampleTimeValid = 1, kAudioTimeStampHostTimeValid = 2, kAudioTimeStampRateScalarValid = 4, kAudioTimeStampWordClockTimeValid = 8, kAudioTimeStampSMPTETimeValid = 16, kAudioTimeStampSampleHostTimeValid = 3 };
-typedef struct AudioTimeStamp { double mSampleTime; UInt64 mHostTime; double mRateScalar; UInt64 mWordClockTime; SMPTETime mSMPTETime; AudioTimeStampFlags mFlags; UInt32 mReserved; } AudioTimeStamp;
-typedef struct AudioStreamBasicDescription { double mSampleRate; UInt32 mFormatID, mFormatFlags, mBytesPerPacket, mFramesPerPacket, mBytesPerFrame, mChannelsPerFrame, mBitsPerChannel, mReserved; } AudioStreamBasicDescription;
-typedef struct AudioChannelDescription { UInt32 mChannelLabel, mChannelFlags; float mCoordinates[3]; } AudioChannelDescription;
-typedef UInt32 AudioChannelLayoutTag;
-typedef struct AudioChannelLayout { AudioChannelLayoutTag mChannelLayoutTag; UInt32 mChannelBitmap, mNumberChannelDescriptions; AudioChannelDescription mChannelDescriptions[1]; } AudioChannelLayout;
-static const AudioChannelLayoutTag kAudioChannelLayoutTag_Mono = (100 << 16) | 1, kAudioChannelLayoutTag_Stereo = (101 << 16) | 2;
-typedef UInt32 AudioFormatID, AudioFormatFlags;
-static const AudioFormatID kAudioFormatLinearPCM = 'lpcm', kAudioFormatMPEG4AAC = 'aac ', kAudioFormatOpus = 'opus', kAudioFormatMPEGLayer3 = '.mp3', kAudioFormatAppleLossless = 'alac';
-static const AudioFormatFlags kAudioFormatFlagIsFloat = 1, kAudioFormatFlagIsBigEndian = 2, kAudioFormatFlagIsSignedInteger = 4, kAudioFormatFlagIsPacked = 8, kAudioFormatFlagIsAlignedHigh = 16,
-    kAudioFormatFlagIsNonInterleaved = 32, kAudioFormatFlagsNativeEndian = 0, kAudioFormatFlagsNativeFloatPacked = 9;
-typedef struct AudioStreamPacketDescription { int64_t mStartOffset; UInt32 mVariableFramesInPacket, mDataByteSize; } AudioStreamPacketDescription;
+#import <CoreAudio/SIMSoundTypes.h>
 CF_EXPORT CMMediaType CMFormatDescriptionGetMediaType(CMFormatDescriptionRef d);
 CF_EXPORT FourCharCode CMFormatDescriptionGetMediaSubType(CMFormatDescriptionRef d);
 CF_EXPORT CMVideoDimensions CMVideoFormatDescriptionGetDimensions(CMVideoFormatDescriptionRef d);
