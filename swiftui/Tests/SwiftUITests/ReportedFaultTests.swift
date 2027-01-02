@@ -54,6 +54,20 @@ import Testing
     @Test func anEndlessWidthIsNoWidth() {
         #expect(tree(Text("Wide").frame(width: .infinity, height: 40).accessibilityElement()).first?.frame == tree(Text("Wide").frame(height: 40).accessibilityElement()).first?.frame)
     }
+    @Test func geometryWaitsForTheFirstSize() {
+        var seen: [CGSize] = []
+        let host = ViewHost(size: .zero, rootView: Color.red.padding(.bottom, 30).onGeometryChange(for: CGSize.self, of: \.size) { seen.append($0) })
+        ViewHost.measured = host; host.update(); ViewHost.measured = nil
+        #expect(seen.isEmpty)
+        host.size = CGSize(width: 100, height: 200); _ = host.render()
+        #expect(seen == [CGSize(width: 100, height: 200)])
+        // A view that keeps its size tells it all the same.
+        seen = []
+        let fixed = ViewHost(size: .zero, rootView: Color.red.frame(width: 40, height: 50).onGeometryChange(for: CGSize.self, of: \.size) { seen.append($0) })
+        ViewHost.measured = fixed; fixed.update(); ViewHost.measured = nil
+        fixed.size = CGSize(width: 100, height: 200); _ = fixed.render()
+        #expect(seen == [CGSize(width: 40, height: 50)])
+    }
     @Test func rowInsetsCanChangeOneEdge() throws {
         func sizes(_ row: some View) -> [CGSize] {
             var seen: [CGSize] = []

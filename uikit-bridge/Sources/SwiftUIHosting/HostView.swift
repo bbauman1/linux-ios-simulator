@@ -314,7 +314,11 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         settle()
         return size.width > 0 && ideal.width > size.width ? fits : ideal
     }
-    private func settle() { _ = host.accessibilityElements() }
+    private func settle() {
+        ViewHost.measured = bounds.width > 0 ? nil : host
+        defer { ViewHost.measured = nil }
+        _ = host.accessibilityElements()
+    }
 
     // MARK: Input
 

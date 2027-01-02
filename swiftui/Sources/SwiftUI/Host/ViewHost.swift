@@ -12,6 +12,9 @@ import Foundation
     public let symbolMetrics: (SymbolRequest) -> SymbolMetrics?
     public var hasSymbol: (String) -> Bool
     public var size: CGSize { didSet { if size != oldValue { needsLayout = true; requestUpdate() } } }
+    /// The host that is only asked for its content's size and has none itself yet. What views report about their geometry waits in the list.
+    public static weak var measured: ViewHost?
+    var afterFirstSize: [() -> Void] = []
     /// Parts of the window covered by the status bar, home indicator and similar.
     public var safeAreaInsets: EdgeInsets { didSet { if safeAreaInsets != oldValue { needsLayout = true; requestUpdate() } } }
     /// Values the platform provides, such as the color scheme.
@@ -295,6 +298,10 @@ import Foundation
         guard !isRendering else { return tree }
         if OffscreenDrawing.host == nil { OffscreenDrawing.host = self }  // the one before may be gone
         update()
+        if !afterFirstSize.isEmpty, size.width > 0 {
+            let waiting = afterFirstSize; afterFirstSize = []
+            waiting.forEach { $0() }; update()
+        }
         if let time { for reference in playing { reference.node?.startAnimation(at: time) } }
         isUpdateRequested = false
         animation = pendingAnimation
