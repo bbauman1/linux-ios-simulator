@@ -196,6 +196,22 @@ private let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent(
         #expect(readText(shared + "/Data.other-scheme/app.sampler/Documents/note") == "from a scheme")
     }
 
+    @Test func namesFilesThatGitLFSKeeps() throws {
+        let folder = NSTemporaryDirectory() + "lfs-" + UUID().uuidString
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try FileManager.default.copyItem(atPath: fixture, toPath: folder)
+        func plan() throws -> String {
+            let ran = try runProcess([Bundle.main.bundlePath + "/simbuild", "plan", folder, "-o", folder + "/out"])
+            return ran.output + ran.errors
+        }
+        #expect(try !plan().contains("git lfs"))
+        let picture = try #require(FileManager.default.subpaths(atPath: folder)?.first { $0.hasSuffix(".png") && $0.contains(".xcassets") })
+        try Files.writeIfChanged("version https://git-lfs.github.com/spec/v1\noid sha256:2cec\nsize 731\n", to: folder + "/" + picture)
+        try Files.writeIfChanged("*.png filter=lfs diff=lfs merge=lfs -text\n", to: folder + "/.gitattributes")
+        let text = try plan()
+        #expect(text.contains("\(picture.lastPathComponent) was not downloaded with the project") && text.contains("git lfs pull"), "\(text)")
+    }
+
     @Test func startsWithWhatTheSchemeSays() throws {
         let folder = NSTemporaryDirectory() + "scheme-" + UUID().uuidString
         defer { try? FileManager.default.removeItem(atPath: folder) }

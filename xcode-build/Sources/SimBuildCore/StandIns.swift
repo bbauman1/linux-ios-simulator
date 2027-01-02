@@ -63,7 +63,23 @@ public struct StandIn {
         return words.firstIndex(of: "module").flatMap { $0 + 1 < words.count ? String(words[$0 + 1]) : nil }
     }
 
-    /// Classes without methods of their own, and text constants
+    /// What every class gets: the methods that only its header has do nothing and return nothing, and `init…` returns the object.
+    private static let quiet = """
+        #define STAND_IN \\
+        - (NSMethodSignature *)methodSignatureForSelector:(SEL)name { return [super methodSignatureForSelector:name] ?: _standInSignature(name); } \\
+        + (NSMethodSignature *)methodSignatureForSelector:(SEL)name { return [super methodSignatureForSelector:name] ?: _standInSignature(name); } \\
+        - (void)forwardInvocation:(NSInvocation *)call { \\
+          void *result = [NSStringFromSelector(call.selector) hasPrefix:@"init"] ? (__bridge void *)self : NULL; [call setReturnValue:&result]; } \\
+        + (void)forwardInvocation:(NSInvocation *)call { void *result = NULL; [call setReturnValue:&result]; }
+        static NSMethodSignature *_standInSignature(SEL name) {
+          NSMutableString *types = [NSMutableString stringWithString:@"^v@:"];
+          for (const char *c = sel_getName(name); *c; c++) if (*c == ':') [types appendString:@"^v"];
+          return [NSMethodSignature signatureWithObjCTypes:types.UTF8String];
+        }
+
+        """
+
+    /// Classes whose methods do nothing, and text constants
     private mutating func addObjectiveC(from folder: String, importing: [String]) {
         var classes: [String] = [], constants: [String] = [], all = ""
         for file in Files.walk(folder, skip: { _ in false }) where ["h", "hh", "hpp"].contains(file.pathExtension) && !file.hasSuffix("-Swift.h") {
@@ -77,7 +93,8 @@ public struct StandIn {
         files["\(module)-ObjC.m"] = "#import <Foundation/Foundation.h>\n" + importing.map { "#import \($0)\n" }.joined()
             + "#pragma clang diagnostic ignored \"-Weverything\"\n"
             + Set(constants).sorted().map { "NSString *const \($0) = @\"\($0)\";\n" }.joined()
-            + Set(classes).sorted().map { "@implementation \($0)\n@end\n" }.joined()
+            + (classes.isEmpty ? "" : "#import <objc/runtime.h>\n" + Self.quiet)
+            + Set(classes).sorted().map { "@implementation \($0)\nSTAND_IN\n@end\n" }.joined()
     }
     static func objectiveC(in header: String) -> (classes: [String], constants: [String], superclasses: [String: String]) {
         var classes: [String] = [], constants: [String] = [], superclasses: [String: String] = [:]

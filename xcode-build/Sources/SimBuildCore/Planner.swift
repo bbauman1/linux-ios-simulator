@@ -70,6 +70,7 @@ public final class Planner {
     /// Targets that others depend on, such as an app with its unit tests.
     private var usedTargets: Set<String> = []
     private let notes: SourceNotes
+    private var largeFiles = LargeFiles()
     private var diagnostics: Diagnostics { graph.diagnostics }
 
     public init(graph: BuildGraph, load: LoadOptions, options: PlanOptions) {
@@ -116,6 +117,7 @@ public final class Planner {
             if let target = graph.targets[id], target.kind != .macro { try planOnce(target, host: false) }
         }
         notes.save()
+        largeFiles.report(diagnostics)
         plan.diagnostics = diagnostics.all
         // A newer simbuild may write something else, so its own steps run again.
         for index in plan.tasks.indices where plan.tasks[index].command.first == options.tool {
@@ -1367,6 +1369,7 @@ public final class Planner {
                 diagnostics.warn("\(target.id): resource is missing", path: path)
                 continue
             }
+            largeFiles.look(at: path)
             let type = path.pathExtension
             if type == "mlmodel" || type == "mlpackage" || type == "xcmappingmodel", !resource.verbatim { continue }
             if type == "xcassets" || type == "icon", !resource.verbatim {

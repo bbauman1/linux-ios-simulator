@@ -136,6 +136,8 @@ final class StandInTests: XCTestCase {
         XCTAssertTrue(code.contains("#import <Kit/Kit.h>") && code.contains("@implementation Thing") && !code.contains("@implementation NSString") && code.contains("KitName = @\"KitName\""), code)
         XCTAssertTrue(Files.exists(folder.appending(path: "out/include/Kit/Thing.h")))
         XCTAssertFalse(Files.exists(folder.appending(path: "out/include/Kit/Kit-Swift.h")))
+        // Methods that only the header has
+        XCTAssertTrue(code.contains("@implementation Thing\nSTAND_IN\n@end"), code)
         XCTAssertFalse(library.hasSwift)
     }
 
