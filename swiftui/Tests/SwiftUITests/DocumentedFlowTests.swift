@@ -2,6 +2,9 @@
 import Foundation
 import Testing
 
+private struct MarkKey: EnvironmentKey { static let defaultValue = 0 }
+extension EnvironmentValues { fileprivate var marked: Int { get { self[MarkKey.self] } set { self[MarkKey.self] = newValue } } }
+
 /// What Apple documents about presentations, navigation, focus and mixed gestures that many open source apps use.
 @MainActor @Suite struct DocumentedFlowTests {
     final class Log { var lines: [String] = [] }
@@ -150,6 +153,37 @@ import Testing
         func field(_ e: AccessibilityElement) -> AccessibilityElement? { e.role == "searchField" ? e : e.children.lazy.compactMap(field).first }
         h.tap(h.accessibilityElements().lazy.compactMap(field).first); h.type("abc"); _ = h.render()
         #expect(h.labels.contains("q abc"), "\(h.labels)")
+    }
+    /// Parts of a page that are shown elsewhere still see the objects and values that the page sees.
+    @Test(arguments: [18, 27]) func partsElsewhereSeeTheSameEnvironment(ios: Int) {
+        struct Say: View { let name: String; @Environment(\.marked) var n; @Environment(\.lineLimit) var lines; var body: some View { Text("\(name) \(n) \(lines ?? 0)") } }
+        struct Act: View { let name: String; @Environment(\.marked) var n; var body: some View { Button("\(name) \(n)") {} } }
+        struct Page: View { let part: Int; @State var on = true; var body: some View {
+            NavigationStack {
+                let base = List { Text("row") }
+                Group {
+                    switch part {
+                    case 0: base.toolbar { ToolbarItem(placement: .topBarTrailing) { Say(name: "p") }; ToolbarItem(placement: .bottomBar) { Say(name: "q") } }
+                    case 1: base.toolbar { ToolbarItem(placement: .principal) { Say(name: "p") } }
+                    case 2: base.sheet(isPresented: $on) { Say(name: "p") }
+                    case 3: base.fullScreenCover(isPresented: $on) { Say(name: "p") }
+                    case 4: base.alert("A", isPresented: $on) { Act(name: "p") }
+                    case 5: base.confirmationDialog("A", isPresented: $on, titleVisibility: .visible) { Act(name: "p") }
+                    case 6: base.toolbar { ToolbarItem(placement: .confirmationAction) { Say(name: "p") } }
+                    case 7: base.safeAreaInset(edge: .bottom) { Say(name: "p") }
+                    case 8: base.popover(isPresented: $on) { Say(name: "p") }
+                    case 9: base.searchable(text: .constant("a"), isPresented: $on).searchSuggestions { Say(name: "p") }
+                    case 10: base.inspector(isPresented: $on) { Say(name: "p") }
+                    default: base.navigationTitle("T").toolbarTitleMenu { Act(name: "p") }
+                    }
+                }.environment(\.marked, 7).environment(\.lineLimit, 3)
+            }
+        } }
+        for part in 0...10 {
+            let h = phone(Page(part: part), ios: ios); _ = h.render(); _ = h.render()
+            let wanted = part == 4 || part == 5 ? "p 7" : part < 2 || part == 6 || part == 9 ? "p 7 0" : "p 7 3"
+            #expect(h.labels.contains(wanted) && (part != 0 || h.labels.contains("q 7 0")), "\(part): \(h.labels)")
+        }
     }
     @Test func storedValuesAgreeEverywhere() {
         struct Part: View { @AppStorage(DocumentedBehaviorTests.run + "s") var n = 0; let name: String; var body: some View { Button("\(name) \(n)") { n += 1 } } }

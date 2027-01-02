@@ -164,8 +164,8 @@ extension EnvironmentValues {
 extension View {
     /// What someone may be looking for, in a list over the screen until it is empty or the search ends.
     nonisolated public func searchSuggestions<S: View>(@ViewBuilder _ suggestions: () -> S) -> some View {
-        let view = S.self == EmptyView.self ? nil : AnyView(suggestions())
-        return transformPreference(BarKey.self) { $0.suggestions = $0.suggestions ?? view }
+        let hasNone = S.self == EmptyView.self
+        return modifier(HandingOn(part: AnyView(suggestions())) { if !hasNone { $0.suggestions = $0.suggestions ?? $1 } })
     }
     /// The older form, with the suggestions in the same call.
     nonisolated public func searchable<S: View>(text: Binding<String>, placement: SearchFieldPlacement = .automatic, prompt: Text? = nil, @ViewBuilder suggestions: () -> S) -> some View {
