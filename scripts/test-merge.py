@@ -73,6 +73,9 @@ def last_suspect():
     queue = {"waiting": [entry(9), entry(10)], "landed": [6, 7, 8], "runs": [], "failed": [{"prs": [6, 7, 8, 9], "shas": ["s6", "s7", "s8", "s9"], "onto": "x", "error": "e"}]}
     kind, chosen = m.choose(queue, 10)
     assert (kind, [e["pr"] for e in chosen]) == ("train", [9]), (kind, chosen)
+    queue["runs"] = [run("a", 9)]
+    kind, chosen = m.choose(queue, 10)
+    assert (kind, [e["pr"] for e in chosen]) == ("train", [10]), ("a second machine tests the others meanwhile", kind, chosen)
     assert not m.pointless(queue, run("a", 9)) and m.pointless(queue, run("b", 9, 10)), "the last suspect must be tested, and nothing longer with it"
 
 def front():
