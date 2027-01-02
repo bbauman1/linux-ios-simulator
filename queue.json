@@ -26,7 +26,9 @@
    "title": "Repairs for apps with Objective-C: sets from lists, videos, sizes, filters, and five framework modules",
    "body": "Repairs for the compiler for Objective-C, found by building all framework modules and running all framework tests with it.\n\n- Network, ModelIO, PaperKit, PHASE and RealityKit build with it again.\n- There is one `CFHost`. CFNetwork and Foundation each had their own, so its functions were ambiguous.\n- `CGColorSpaceCreateLinearized`, `CGColorSpaceCreateExtendedLinearized` and `CGColorSpaceCreateCopyWithStandardRange`.\n- `getrusage(RUSAGE_SELF, ...)` as on Apple's systems.\n- GNUstep: sets of characters hold emoji and other characters beyond the base plane. Before, adding, removing, inverting and comparing mixed them up, and trimming or searching a string took the two halves of an emoji for two characters. This comes with the next compiler release.\n- The framework tests run in the folder that they expect, and keep `@_spi` imports.\n- libobjc2: `class_addMethod` with the function that a class already inherits gives the class a method of its own. Before, swapping that method also changed the parent class, which most swizzling libraries ran into. This comes with the next compiler release too.\n- `ByteCountFormatter` writes sizes as stock Swift does. 2.5 MB was shown as \"3 MB\".\n- `Progress` has Apple's texts for files, and its `fileURL`, `fileTotalCount` and `fileCompletedCount`.\n- `NSUserActivity` can be given to an item provider.\n- `NSMutableSet` and `NSMutableOrderedSet` written as lists keep what is added later. The first lost it with this compiler, the second ended the app.\n- Showing a video with `AVPlayerLayer` ended the app with this compiler. GNUstep looked for a variable by name and found a Swift one, which has no Objective-C type. Layers don't look there any more, and with the next compiler release GNUstep doesn't either.\n- Core Image: the filters whose `text`, `size` or `correctionLevel` has another type than in other filters get the right one with this compiler. Text pictures ended the app before.\n- Core Foundation's functions that take raw bytes, and seven more that make data, strings and addresses from bytes.\n- An app's own padding for Metal's neural networks doesn't need `label`, `inverse` and the picture's description.\n- GNUstep: `~` in predicates, and `zh-Hant_HK` keeps its script. Both come with the next compiler release.\n- Three framework tests fit today's sources: drawing tools that iOS 26 folds into a button, an activity schedule that is allowed now, and a filter maker that is a class as on Apple's systems.",
    "since": 1798906289.1579103,
-   "hurry": false
+   "hurry": false,
+   "ok": "55441a2441373a8069037cab0b181c5d81c33918",
+   "on": "1ebd36aaeff897f5d07cd85cd6fdc5b8b22fa506"
   },
   {
    "pr": 1000398,
@@ -163,8 +165,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798907353.9768617,
-  "beat": 1798907353.9768617
+  "since": 1798907361.0549085,
+  "beat": 1798907361.0549085
  },
  "limit": 8,
  "runs": [
@@ -179,18 +181,6 @@
    ],
    "since": 1798906211.6607356,
    "beat": 1798907331.3642387
-  },
-  {
-   "by": "6bdbda1c",
-   "kind": "check",
-   "prs": [
-    1000468
-   ],
-   "shas": [
-    "55441a2441373a8069037cab0b181c5d81c33918"
-   ],
-   "since": 1798906311.2233317,
-   "beat": 1798907293.6262546
   },
   {
    "by": "3603db1a",
