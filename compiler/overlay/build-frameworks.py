@@ -232,9 +232,10 @@ def header(n, files):
         before = ''.join(f'#if __has_include(<{m}/{m}.h>)\n#import <{m}/{m}.h>\n#endif\n' for m in dict.fromkeys(re.findall(r'^@import (\w+);', t, re.M) + SHARED.get(n, [])) if m not in ('Foundation', 'ObjectiveC')) if n in SHARED else ''
         builtins = ''
         if n == 'CoreImage':   # Apple has the filters' own protocols in a header that an app asks for. Their names, such as angle, would get in the way of other objects'.
-            kinds = re.findall(r'^public protocol (CI\w+)', ''.join(open(f'{fw}/Sources/CoreImage/{f}.swift').read() for f in ('Builtins', 'MoreBuiltins')), re.M)
+            kinds = re.findall(r'^public protocol (CI\w+)', ''.join(open(f'{fw}/Sources/CoreImage/{f}.swift').read() for f in ('Builtins', 'MoreBuiltins', 'MoreFilters')), re.M)
             moved = rf'^(?:///[^\n]*\n|SWIFT_PROTOCOL[^\n]*\n)*@protocol (?!CIFilterProtocol\b)({"|".join(kinds)})\b(?!;).*?^@end\n'
             builtins = ''.join(m[0] + '\n' for m in re.finditer(moved, t, re.M | re.S)); t = re.sub(moved, r'@protocol \1;\n', t, flags=re.M | re.S)
+            t = re.sub(r'^(?:///[^\n]*\n|SWIFT_CLASS_NAMED[^\n]*\n)*@interface CITypedFilter\b.*?^@end\n', '', t, flags=re.M | re.S)   # not Apple's, and it has all those names at once
         open(f'{d}/{n}-Swift.h', 'w').write(t)
         with open(f'{d}/{n}.h', 'w') as f:
             f.write(f'// {n} for Objective-C. The classes are Swift ones.\n#import <Foundation/Foundation.h>\n' + (f'#import <{n}/{n}Types.h>\n' if has else '') + before + f'#import <{n}/{n}-Swift.h>\n')

@@ -4,7 +4,9 @@ import Foundation
 /// takes the one where the other is asked for. Both are passed in the same way, so the block's own list is changed to what clang
 /// asked for. Nothing in the text tells which one that is, so a file is compiled as it stands first, and again if clang complains.
 enum BoolBlocks {
-    static func concerns(_ text: String) -> Bool { text.contains("^") && text.contains(#/\b(bool|BOOL)\b/#) }
+    static func concerns(_ text: String) -> Bool {
+        text.contains("BOOL") || text.contains("bool") ? text.contains("^") || text.contains(#/(?m)^[A-Za-z_][^;\n]*\([^;\n]*\b(bool|BOOL)\b[^;\n]*\)\s*\{/#) : false
+    }
 
     /// The text with changed parameters of the blocks that clang's errors are about, or nil when there are no such errors.
     static func rewrite(_ text: String, path: String, errors: String) -> String? {
@@ -26,12 +28,27 @@ enum BoolBlocks {
             guard own.count == wanted.count else { continue }
             for (found, name) in zip(own, wanted) where found.1 != name { edits[open + list[..<found.range.lowerBound].utf8.count] = Array(name.utf8) }
         }
+        // A function that a header declares with the other word. Clang's next note says where that is.
+        let lines = errors.split(separator: "\n")
+        for (index, line) in lines.enumerated() where line.hasPrefix(path + ":") && line.contains("error: conflicting types for '") {
+            guard let note = lines[index...].first(where: { $0.contains("note: previous declaration is here") }),
+                  let place = note.firstMatch(of: #/^(.+?):(\d+):\d+: note/#), let row = Int(place.2), let header = try? String(contentsOfFile: String(place.1), encoding: .utf8),
+                  let own = line.dropFirst(path.count + 1).split(separator: ":").first.flatMap({ Int($0) }), own <= starts.count else { continue }
+            let there = header.split(separator: "\n", omittingEmptySubsequences: false)
+            guard row <= there.count else { continue }
+            let wanted = words(declaration(there[(row - 1)...].joined(separator: "\n")))
+            let list = declaration(String(decoding: bytes[starts[own - 1]...], as: UTF8.self)), found = list.matches(of: #/\b(bool|BOOL)\b/#)
+            guard found.count == wanted.count else { continue }
+            for (word, name) in zip(found, wanted) where word.1 != name { edits[starts[own - 1] + list[..<word.range.lowerBound].utf8.count] = Array(name.utf8) }
+        }
         guard !edits.isEmpty else { return nil }
         // Both words have four letters
         for (place, name) in edits { bytes.replaceSubrange(place..<place + 4, with: name) }
         return String(decoding: bytes, as: UTF8.self)
     }
     private static func parameters(of type: String) -> Substring { type.range(of: "(^").map { type[$0.upperBound...] } ?? type[...] }
+    /// The start of a text, up to where the first function's parameters end
+    private static func declaration(_ text: String) -> Substring { text.firstIndex { $0 == ";" || $0 == "{" }.map { text[..<$0] } ?? text[...] }
     private static func words(_ text: Substring) -> [String] { text.matches(of: #/\b(bool|BOOL)\b/#).map { String($0.1) } }
 
     static func overlay(_ path: String, text: String, at place: String) throws -> [String] {

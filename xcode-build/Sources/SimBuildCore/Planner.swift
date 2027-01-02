@@ -452,7 +452,8 @@ public final class Planner {
         }
         // As in SwiftPM, a target of Swift code has no module of C headers, whatever lies in its folder of public headers.
         let isSwiftOnly = target.package != nil && clang.isEmpty && target.sources.contains { fileRole($0.path) == .swift }
-        let headers = isSwiftOnly ? Headers() : try planHeaders(target, layout, hasSwift: !swift.isEmpty)
+        var headers = isSwiftOnly ? Headers() : try planHeaders(target, layout, hasSwift: !swift.isEmpty)
+        if !isSwiftOnly, toolchain.objcInterop, let overlay = try objectHeaders(target, layout) { headers.exported += ["-ivfsoverlay", overlay] }
         output.interface = headers.outputs
         output.clangFlags = headers.exported
 
@@ -624,6 +625,24 @@ public final class Planner {
         guard toolchain.objcInterop, let place = toolchain.objcFlags.firstIndex(of: "-include"), place + 1 < toolchain.objcFlags.count,
               target.sources.contains(where: { ["m", "mm"].contains($0.path.pathExtension) }) else { return nil }
         return try write("#if defined(__OBJC__) && !defined(__swift__)\n#import \"\(toolchain.objcFlags[place + 1])\"\n#endif\n", layout.intermediates.appending(path: "ModuleStart.h"))
+    }
+
+    /// `__attribute__((NSObject))` makes clang count references to a Core Foundation type. To Swift, those of Core Media and Core Video
+    /// are classes already, and clang refuses the attribute there. So Swift reads a copy of such a header without it.
+    private func objectHeaders(_ target: BuildTarget, _ layout: Layout) throws -> String? {
+        let attribute = "__attribute__((NSObject))"
+        let paths = Set(target.headers.filter { $0.visibility != .project }.map(\.path) + (target.headerList?.module ?? [])).sorted().filter { path in
+            notes.isTrue("has object attributes on media types", about: path) { $0.contains(attribute) && $0.contains(#/\b(CM|CV)[A-Z]\w*Ref\b/#) }
+        }
+        guard !paths.isEmpty else { return nil }
+        let roots: [[String: Any]] = try paths.enumerated().map { number, path in
+            let start = "#ifdef __swift__\n#define SIM_NSOBJECT\n#else\n#define SIM_NSOBJECT \(attribute)\n#endif\n#line 1\n"
+            let copy = try write(start + (readText(path) ?? "").replacingOccurrences(of: attribute, with: "SIM_NSOBJECT"),
+                                 layout.intermediates.appending(path: "ObjectHeaders/\(number)-\(path.lastPathComponent)"))
+            return ["type": "file", "name": path, "external-contents": copy]
+        }
+        let data = try JSONSerialization.data(withJSONObject: ["version": 0, "use-external-names": "false", "roots": roots] as [String: Any], options: [.sortedKeys, .withoutEscapingSlashes])
+        return try write(String(decoding: data, as: UTF8.self), layout.intermediates.appending(path: "object-headers.yaml"))
     }
 
     private func planHeaders(_ target: BuildTarget, _ layout: Layout, hasSwift: Bool) throws -> Headers {
@@ -1746,7 +1765,8 @@ public final class Planner {
             for name in settings.names where !name.contains("[") { environment[name] = settings.string(name) }
             environment["SCRIPT_INPUT_FILE_COUNT"] = String(phase.inputs.count)
             environment["SCRIPT_OUTPUT_FILE_COUNT"] = String(phase.outputs.count)
-            for (number, path) in ScriptPhase.paths(phase.inputs, [], settings).enumerated() { environment["SCRIPT_INPUT_FILE_\(number)"] = path }
+            // A Bazel rule can name every file of a compiler, and Linux refuses to start a program with that many variables.
+            if phase.inputs.count <= 2000 { for (number, path) in ScriptPhase.paths(phase.inputs, [], settings).enumerated() { environment["SCRIPT_INPUT_FILE_\(number)"] = path } }
             for (number, path) in ScriptPhase.paths(phase.outputs, [], settings).enumerated() { environment["SCRIPT_OUTPUT_FILE_\(number)"] = path }
             let spec = try write(jsonText(ScriptSpec(shell: phase.shell, script: script, directory: root,
                                                      environment: environment, outputs: outputs)) + "\n", base + ".json")
