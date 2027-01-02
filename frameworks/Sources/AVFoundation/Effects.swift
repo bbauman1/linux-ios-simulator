@@ -39,7 +39,7 @@ open class AVAudioUnit: AVAudioNode, @unchecked Sendable {
 }
 open class AVAudioUnitEffect: AVAudioUnit, @unchecked Sendable {
   open var bypass = false { didSet { if let own = given == nil ? nil : host.own, own.shouldBypassEffect != bypass { own.shouldBypassEffect = bypass } } }
-  override init() { super.init() }
+  public override init() { super.init() }
   public init(audioComponentDescription: AudioComponentDescription) { super.init(audioComponentDescription) }
   override func parameter(_ id: UInt32) -> Float? { id == simBypass ? (bypass ? 1 : 0) : nil }
   override func set(_ value: Float, parameter id: UInt32) { if id == simBypass { bypass = value != 0 } }
@@ -51,7 +51,7 @@ open class AVAudioUnitEffect: AVAudioUnit, @unchecked Sendable {
 
 open class AVAudioUnitTimeEffect: AVAudioUnit, @unchecked Sendable {
   open var bypass = false
-  override init() { super.init() }
+  public override init() { super.init() }
   public init(audioComponentDescription: AudioComponentDescription) { super.init(audioComponentDescription) }
   override func parameter(_ id: UInt32) -> Float? { id == simBypass ? (bypass ? 1 : 0) : nil }
   override func set(_ value: Float, parameter id: UInt32) { if id == simBypass { bypass = value != 0 } }
@@ -236,7 +236,7 @@ open class AVAudioUnitDistortion: AVAudioUnitEffect, @unchecked Sendable {
 open class AVAudioUnitGenerator: AVAudioUnit, AVAudioMixing, @unchecked Sendable {
   open var bypass = false, volume: Float = 1, pan: Float = 0
   public let simPlace = AVAudio3DPlace()
-  override init() { super.init() }
+  public override init() { super.init() }
   public init(audioComponentDescription: AudioComponentDescription) { super.init(audioComponentDescription) }
   override var kind: AudioComponentDescription { Self.about(kAudioUnitType_Generator, kAudioUnitSubType_AudioFilePlayer) }
   open override var numberOfInputs: Int { 0 }

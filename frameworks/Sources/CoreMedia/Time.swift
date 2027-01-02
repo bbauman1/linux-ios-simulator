@@ -146,6 +146,12 @@ public func CMTimeMultiplyByRatio(_ t: CMTime, multiplier: Int32, divisor: Int32
 
 public struct CMTimeRange: Hashable, Codable, Sendable {
   public var start: CMTime, duration: CMTime
+  // Written out, because Swift makes them up only for structures that aren't from C, as this one is for Objective-C.
+  private enum CodingKeys: String, CodingKey { case start, duration }
+  public init(from d: any Decoder) throws { let c = try d.container(keyedBy: CodingKeys.self); self.init(start: try c.decode(CMTime.self, forKey: .start), duration: try c.decode(CMTime.self, forKey: .duration)) }
+  public func encode(to e: any Encoder) throws { var c = e.container(keyedBy: CodingKeys.self); try c.encode(start, forKey: .start); try c.encode(duration, forKey: .duration) }
+  public static func == (a: Self, b: Self) -> Bool { a.start == b.start && a.duration == b.duration }
+  public func hash(into h: inout Hasher) { h.combine(start); h.combine(duration) }
   public init(start: CMTime, duration: CMTime) { self.start = start; self.duration = duration }
   public init(start: CMTime, end: CMTime) { self.init(start: start, duration: end - start) }
   public init() { self.init(start: .invalid, duration: .invalid) }
@@ -169,7 +175,7 @@ public func CMTimeRangeContainsTime(_ r: CMTimeRange, time: CMTime) -> Bool { r.
 public func CMTimeRangeEqual(_ a: CMTimeRange, _ b: CMTimeRange) -> Bool { a == b }
 public struct CMTimeMapping: Sendable { public var source: CMTimeRange, target: CMTimeRange; public init(source: CMTimeRange, target: CMTimeRange) { self.source = source; self.target = target } }
 
-public struct CMVideoDimensions: Equatable, Sendable { public var width: Int32, height: Int32; public init(width: Int32, height: Int32) { self.width = width; self.height = height }; public init() { self.init(width: 0, height: 0) } }
+public struct CMVideoDimensions: Equatable, Sendable { public var width: Int32, height: Int32; public init(width: Int32, height: Int32) { self.width = width; self.height = height }; public init() { self.init(width: 0, height: 0) }; public static func == (a: Self, b: Self) -> Bool { a.width == b.width && a.height == b.height } }
 // Linux Foundation's NSValue holds only a few types. A rectangle has room for the bits of a time.
 extension NSValue {
   public convenience init(time t: CMTime) { self.init(rect: NSRect(x: Double(bitPattern: UInt64(bitPattern: t.value)), y: Double(t.timescale), width: Double(t.flags.rawValue), height: Double(t.epoch))) }

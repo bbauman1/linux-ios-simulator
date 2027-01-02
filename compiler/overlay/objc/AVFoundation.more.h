@@ -1,5 +1,9 @@
 #ifndef __swift__
 NS_ASSUME_NONNULL_BEGIN
+@protocol AVAsynchronousKeyValueLoading
+- (AVKeyValueStatus)statusOfValueForKey:(NSString *)key error:(NSError *_Nullable *_Nullable)outError;
+- (void)loadValuesAsynchronouslyForKeys:(NSArray<NSString *> *)keys completionHandler:(nullable void (^)(void))handler;
+@end
 typedef void (^AVAudioNodeTapBlock)(AVAudioPCMBuffer *buffer, AVAudioTime *when);
 typedef void (^AVAudioNodeCompletionHandler)(void);
 typedef void (^AVAudioPlayerNodeCompletionHandler)(AVAudioPlayerNodeCompletionCallbackType callbackType);

@@ -336,7 +336,7 @@ open class AVCaption: NSObject, @unchecked Sendable {
   open var region: AVCaptionRegion? = nil
   open var textAlignment: AVCaption.TextAlignment = .start
   open var animation: AVCaption.Animation = .none
-  public convenience init(_ a: String, timeRange: CMTimeRange) { self.init(); self.timeRange = timeRange }
+  public convenience init(_ a: String, timeRange: CMTimeRange) { self.init(); text = a; self.timeRange = timeRange }
   public convenience init(text: String, timeRange: CMTimeRange) { self.init(); self.text = text; self.timeRange = timeRange }
   open func fontStyle(at: String.Index) -> (AVCaption.FontStyle, Range<String.Index>) { _missing("fontStyle") }
   open func fontWeight(at: String.Index) -> (AVCaption.FontWeight, Range<String.Index>) { _missing("fontWeight") }
@@ -1161,7 +1161,7 @@ open class AVMutableTimedMetadataGroup: AVTimedMetadataGroup, @unchecked Sendabl
 open class AVDateRangeMetadataGroup: AVMetadataGroup, @unchecked Sendable {
   open var startDate: Date = Date(timeIntervalSince1970: 0)
   open var endDate: Date? = nil
-  public convenience init(items: [AVMetadataItem], start: Date, end: Date? = nil) { self.init(); self.items = items }
+  public convenience init(items: [AVMetadataItem], start: Date, end: Date? = nil) { self.init(); self.items = items; startDate = start; endDate = end }
   public convenience init(items: [AVMetadataItem], startDate: Date, endDate: Date? = nil) { self.init(); self.items = items; self.startDate = startDate; self.endDate = endDate }
 }
 open class AVMutableDateRangeMetadataGroup: AVDateRangeMetadataGroup, @unchecked Sendable {
@@ -2117,6 +2117,7 @@ open class AVMovie: AVAsset, @unchecked Sendable {
   open var url: URL? = nil
   open var data: Data? = nil
   open var tracks: [AVMovieTrack] = []
+  override var _tracks: [AVAssetTrack] { tracks }
   open var defaultMediaDataStorage: AVMediaDataStorage? = nil
   public convenience init(url: URL) { self.init(); self.url = url }
   public convenience init(url: URL, options: [String : Any]? = nil) { self.init(); self.url = url }

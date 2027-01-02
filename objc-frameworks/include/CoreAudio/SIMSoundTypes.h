@@ -12,10 +12,10 @@ typedef CF_OPTIONS(UInt32, AudioTimeStampFlags) { kAudioTimeStampNothingValid = 
 typedef struct AudioTimeStamp { double mSampleTime; UInt64 mHostTime; double mRateScalar; UInt64 mWordClockTime; SMPTETime mSMPTETime; AudioTimeStampFlags mFlags; UInt32 mReserved; } AudioTimeStamp;
 typedef struct AudioStreamBasicDescription { double mSampleRate; UInt32 mFormatID, mFormatFlags, mBytesPerPacket, mFramesPerPacket, mBytesPerFrame, mChannelsPerFrame, mBitsPerChannel, mReserved; } AudioStreamBasicDescription;
 typedef struct AudioStreamPacketDescription { int64_t mStartOffset; UInt32 mVariableFramesInPacket, mDataByteSize; } AudioStreamPacketDescription;
-#endif
 typedef struct AudioChannelDescription { UInt32 mChannelLabel, mChannelFlags; float mCoordinates[3]; } AudioChannelDescription;
+typedef struct AudioChannelLayout { UInt32 mChannelLayoutTag; UInt32 mChannelBitmap, mNumberChannelDescriptions; AudioChannelDescription mChannelDescriptions[1]; } AudioChannelLayout;
+#endif
 typedef UInt32 AudioChannelLayoutTag;
-typedef struct AudioChannelLayout { AudioChannelLayoutTag mChannelLayoutTag; UInt32 mChannelBitmap, mNumberChannelDescriptions; AudioChannelDescription mChannelDescriptions[1]; } AudioChannelLayout;
 static const AudioChannelLayoutTag kAudioChannelLayoutTag_Mono = (100 << 16) | 1, kAudioChannelLayoutTag_Stereo = (101 << 16) | 2;
 typedef UInt32 AudioFormatID, AudioFormatFlags;
 static const AudioFormatID kAudioFormatLinearPCM = 'lpcm', kAudioFormatMPEG4AAC = 'aac ', kAudioFormatOpus = 'opus', kAudioFormatMPEGLayer3 = '.mp3', kAudioFormatAppleLossless = 'alac';

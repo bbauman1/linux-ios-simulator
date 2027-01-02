@@ -115,9 +115,9 @@ def audiotoolbox():   # C's functions, and a header for them under each of the n
 # compiler/overlay/objc/NAME.h has what such a header can't: structures, sets of choices and delegates, for Swift too. NAME.swift is compiled along.
 OBJC = {'AuthenticationServices', 'Contacts', 'DeviceCheck', 'LocalAuthentication', 'MapKit', 'SafariServices', 'StoreKit', 'CoreLocation', 'CoreSpotlight', 'UserNotifications', 'WebKit'}
 # Of these, Objective-C gets everything that it can express, under the names in objc/NAME.names. share.py says how. objc/NAME.more.h has what comes after the classes.
-SHARED = {'_StoreKit_UIKit': [], 'GameKit': [], 'CoreMotion': [], 'SceneKit': ['SpriteKit', 'CoreImage', 'CoreVideo', 'ModelIO', 'Metal', 'IOSurface'], 'SpriteKit': ['Metal', 'IOSurface'], 'IOSurface': [], 'CoreMedia': ['CoreVideo', 'Metal', 'IOSurface'], 'Metal': ['IOSurface'], 'CoreVideo': ['Metal', 'IOSurface'], 'CoreImage': ['CoreVideo', 'Metal', 'IOSurface'], 'ModelIO': [], 'MetalPerformanceShaders': ['Metal'], '_Metal_UIKit': ['Metal'], 'MetalKit': ['_Metal_UIKit', 'Metal', 'ModelIO']}   # with the ones that each builds on
+SHARED = {'_StoreKit_UIKit': [], 'GameKit': [], 'CoreMotion': [], 'SceneKit': ['SpriteKit', 'CoreImage', 'CoreVideo', 'ModelIO', 'Metal', 'IOSurface'], 'SpriteKit': ['Metal', 'IOSurface'], 'IOSurface': [], 'AVFoundation': ['CoreImage', 'CoreMedia', 'CoreVideo', 'Metal', 'IOSurface'], 'CoreMedia': ['CoreVideo', 'Metal', 'IOSurface'], 'Metal': ['IOSurface'], 'CoreVideo': ['Metal', 'IOSurface'], 'CoreImage': ['CoreVideo', 'Metal', 'IOSurface'], 'ModelIO': [], 'MetalPerformanceShaders': ['Metal'], '_Metal_UIKit': ['Metal'], 'MetalKit': ['_Metal_UIKit', 'Metal', 'ModelIO']}   # with the ones that each builds on
 # The same for whole families: these classes with all of their children. share.py's opened() prepares them.
-FAMILIES = {'SpriteKit': ['SKNode', 'SKView'], 'SceneKit': ['SCNNode', 'SCNView', 'SCNScene']}
+FAMILIES = {'SpriteKit': ['SKNode', 'SKView'], 'SceneKit': ['SCNNode', 'SCNView', 'SCNScene'], 'AVFoundation': ['_AVObject', 'AVAsset', 'AVPlayerLayer', 'AVCaptureVideoPreviewLayer', 'AVAudioPlayer', 'AVVideoCompositionInstruction']}
 def shared(n, files=None):
     read = lambda p: open(p).read() if os.path.exists(p) else ''
     s = share.Shared({f: refs.prepare(n, re.sub(r'^#if !canImport\(\w+\)\n(?:(?!#(?:else|if|endif)).*\n)*#endif\n', '', open(f).read(), flags=re.M)) for f in files or swift_files(folder(n))}, read(f'{here}/objc/{n}.names'), read(own(n)), [shared(o) for o in SHARED[n]], n == 'Metal')
@@ -130,6 +130,11 @@ PARTS = {
              'MTLDevice MTLDrawable MTLEvent MTLFence MTLHeap MTLLibrary MTLPixelFormat MTLRenderCommandEncoder MTLRenderPass MTLRenderPipeline MTLResource MTLSampler MTLStageInputOutputDescriptor MTLTexture MTLTypes MTLVertexDescriptor',
     'MetalKit': 'MTKMesh MTKTextureLoader MTKView',
     'CoreVideo': 'CVBase CVBuffer CVHostTime CVImageBuffer CVMetalTexture CVMetalTextureCache CVPixelBuffer CVPixelBufferIOSurface CVPixelBufferPool CVPixelFormatDescription CVReturn',
+    'AVFoundation': 'AVAnimation AVAsset AVAssetExportSession AVAssetImageGenerator AVAssetReader AVAssetReaderOutput AVAssetResourceLoader AVAssetTrack AVAssetTrackSegment AVAssetWriter AVAssetWriterInput AVAsynchronousKeyValueLoading '
+                    'AVAudioBuffer AVAudioConverter AVAudioEngine AVAudioFile AVAudioFormat AVAudioMix AVAudioNode AVAudioPlayer AVAudioPlayerNode AVAudioProcessingSettings AVAudioRecorder AVAudioSession AVAudioSettings AVAudioTime AVAudioUnit '
+                    'AVAudioUnitEQ AVAudioUnitReverb AVAudioUnitSampler AVAudioUnitTimePitch AVBase AVCaptureDevice AVCaptureFileOutput AVCaptureInput AVCaptureOutput AVCapturePhotoOutput AVCaptureSession AVCaptureVideoDataOutput '
+                    'AVCaptureVideoPreviewLayer AVComposition AVCompositionTrack AVError AVFAudio AVMediaFormat AVMediaSelectionGroup AVMetadataFormat AVMetadataItem AVMetadataObject AVMIDIPlayer AVPlayer AVPlayerItem AVPlayerItemOutput '
+                    'AVPlayerLayer AVPlayerLooper AVSampleBufferAudioRenderer AVSampleBufferDisplayLayer AVSampleBufferRenderSynchronizer AVSpeechSynthesis AVSynchronizedLayer AVTime AVTimedMetadataGroup AVUtilities AVVideoComposition AVVideoSettings',
     'CoreMedia': 'CMAttachment CMAudioClock CMAudioDeviceClock CMBase CMBlockBuffer CMBufferQueue CMFormatDescription CMFormatDescriptionBridge CMMemoryPool CMMetadata CMSampleBuffer CMSimpleQueue CMSync CMTextMarkup CMTime CMTimeRange',
     'CoreImage': 'CIColor CIContext CIDetector CIFeature CIFilter CIFilterBuiltins CIImage CIImageProcessor CIKernel CIRenderDestination CISampler CIVector',
 }
@@ -137,7 +142,7 @@ PARTS = {
 INSIDE = {'_Metal_UIKit': 'Metal', '_StoreKit_UIKit': 'StoreKit'}
 # Modules that objc-frameworks/ has for Objective-C code. A header that Swift reads through another one gets only objc/NAME.h, because the rest are C's forms
 # of what the Swift module has.
-IN_C = {'CoreText', 'ImageIO', 'MobileCoreServices', 'AVFoundation'}
+IN_C = {'CoreText', 'ImageIO', 'MobileCoreServices'}
 # Classes that Objective-C code makes subclasses of. Those lack Swift's table of methods, so each method is found by its Objective-C name
 # or can't be overridden.
 SUBCLASSED = {'CoreImage': 'CIFilter', 'WebKit': 'WKWebView', 'MetalKit': 'MTKView', '_Metal_UIKit': 'CAMetalLayer', 'AudioToolbox': 'AUAudioUnit'}
@@ -186,6 +191,11 @@ def header(n, files):
         for f in files:   # Notification.Name.SomethingDidHappen
             for name, text in re.findall(r'^ *(?:extension (?:NS)?Notification\.Name \{ *)?(?:public )?static let (\w+) = (?:NS)?Notification\.Name\(("[^"]+")\)', open(f).read(), re.M):
                 if name[0].isupper(): head.append(f'extern NSString *const {name};'); body.append(f'NSString *const {name} = @{text};')
+    if n == 'AVFoundation':
+        text = '\n'.join(open(f).read() for f in files)   # Notifications have their own name as text. Swift's AVError is a structure, whose codes are C's.
+        for name in sorted(set(re.findall(r'\((?:rawValue: )?"(AV\w+Notification)"\)', text))): head.append(f'extern NSNotificationName const {name};'); body.append(f'NSString *const {name} = @"{name}";')
+        codes = re.findall(r'(\w+) = (-\d+)', re.search(r'struct AVError\b.*?enum Code: Int, Sendable \{(.*?)\n  \}', text, re.S)[1])
+        head.append('typedef NS_ENUM(NSInteger, AVError) { ' + ', '.join(f'AVError{c[0].upper()}{c[1:]} = {v}' for c, v in codes) + ' };')
     if n in refs.CLASSES:
         texts = [open(f).read() for f in files]; named = s.plain | dict.fromkeys(re.findall(r'NS_ENUM\(\w+, (\w+)\)', '\n'.join(s.header)))
         named |= dict.fromkeys(re.findall(r'typedef struct (\w+) \{', '\n'.join(s.header))); aliases = dict(re.findall(r'^public typealias (\w+) = (.*?)(?: *//.*)?$', '\n'.join(texts), re.M)) if n == 'CoreMedia' else {}
@@ -196,7 +206,7 @@ def header(n, files):
         with open(f'{tmp}/{n}/constants.m', 'w') as f: f.write('#import <Foundation/Foundation.h>\n' + '\n'.join(body).replace('const CFStringRef', 'const void *const').replace('(CFStringRef)', '(const void *)') + '\n')
         subprocess.run(['clang', *objc_flags(), '-c', f'{tmp}/{n}/constants.m', '-o', f'{tmp}/{n}/constants.o'], check=True); flags += [f'{tmp}/{n}/constants.o']
     if os.path.exists(f'{here}/objc/{n}.m'):
-        subprocess.run(['clang', *objc_flags(), '-c', f'{here}/objc/{n}.m', '-o', f'{tmp}/{n}/{n}ForObjC.o'], check=True); flags += [f'{tmp}/{n}/{n}ForObjC.o']
+        subprocess.run(['clang', *objc_flags(), *(['-fobjc-arc'] if '// header' in open(f'{here}/objc/{n}.m').read() else []), '-c', f'{here}/objc/{n}.m', '-o', f'{tmp}/{n}/{n}ForObjC.o'], check=True); flags += [f'{tmp}/{n}/{n}ForObjC.o']
     parents = [SUBCLASSED[n]] if n in SUBCLASSED else sorted(s.family(s.roots)) if n in FAMILIES else []
     if parents:
         subprocess.run([*CLANG, '-c', here + '/objc/allocate.c', '-o', f'{tmp}/{n}/allocate.o'], check=True)
@@ -208,12 +218,14 @@ def header(n, files):
         if n in SUBCLASSED: t = re.sub(r'__attribute__\(\(objc_subclassing_restricted\)\) ?', '', t)
         for c in parents: t = re.sub(rf'^SWIFT_CLASS_NAMED\("{c}"\)(?=\n@interface {c} )', f'SWIFT_COMPILE_NAME("{c}")', t, flags=re.M)   # Another module's header can have set the macro.
         if has:  # C functions that the types' header declares with their real types
-            real = set(re.findall(r'\b(\w+)\(', '\n'.join([open(f'{d}/{n}Types.h').read(), *head])))
+            real = set(re.findall(r'\b(\w+)\(', '\n'.join([open(f'{d}/{n}Types.h').read(), open(more).read() if os.path.exists(more) else '', *head])))
             t = re.sub(r'^SWIFT_EXTERN [^;\n]*?\b(\w+)\([^;\n]*;\n', lambda m: '' if m[1] in real else m[0], t, flags=re.M)
         if n in SHARED: t = re.sub(r'(?<!baseVertex:\()\bNSInteger\b', 'NSUInteger', t)   # Swift has one kind of whole number for both.
         for m in (*SHARED.get(n, []), n):   # Objective-C code has these objects as Core Foundation's.
             for c in refs.CLASSES.get(m, {}) if n in SHARED and n != 'IOSurface' else []: t = re.sub(rf'^@class {c};\n', '', t, flags=re.M); t = re.sub(rf'\b{c} \*', f'{refs.CLASSES[m][c]} ', t)
-        t = re.sub(r'^(@property \([^)]*), strong\) (\w+Ref )', r'\1) \2', t, flags=re.M)   # Only objects can be strong.
+        if n == 'CoreMedia':   # All functions in Objective-C. Swift finds its classes through the empty ones.
+            own_ = '|'.join(refs.CLASSES[n]); t = re.sub(rf'^@interface (?:{own_}) \(.*?^@end\n', '', t, flags=re.M | re.S); t = re.sub(rf'^(@interface (?:{own_}) : NSObject\n).*?^@end\n', r'\1@end\n', t, flags=re.M | re.S)
+        t = re.sub(r'^((?:SWIFT_CLASS_PROPERTY\()?@property \([^)]*), strong\) (\w+Ref )', r'\1) \2', t, flags=re.M)   # Only objects can be strong.
         words = {'Float': 'float', 'Double': 'double', 'Int32': 'int', 'UInt32': 'uint', 'Int16': 'short', 'UInt16': 'ushort', 'Int8': 'char', 'UInt8': 'uchar'}
         t = re.sub(r'/\* SIMD(\d+)<(\w+)> \*/', lambda m: f'simd_{words[m[2]]}{m[1]}' if m[2] in words else m[0], t)
         # For code that isn't compiled with modules
@@ -224,7 +236,14 @@ def header(n, files):
             if numbers: f.write('// Swift has its own. Headers of an app use these.\n#ifdef __swift__\n#define SIM_C __attribute__((swift_private))\n#else\n#define SIM_C\n#endif\n' + '\n'.join(numbers) + '\n#undef SIM_C\n')
             if head: f.write('#ifndef __swift__  // Swift has these from its own module.\n' + '\n'.join(head) + '\n#endif\n')
             if os.path.exists(more): f.write(open(more).read())
+            made = open(f'{here}/objc/{n}.m').read().split('\n// header\n') if os.path.exists(f'{here}/objc/{n}.m') else ['']
+            if len(made) > 1:   # Categories are declared as they are written there.
+                f.write('#ifndef __swift__\nNS_ASSUME_NONNULL_BEGIN\n' + re.sub(r'^([-+] .*?) \{.*\}$', r'\1;', made[1], flags=re.M).replace('@implementation', '@interface').replace('NS_ASSUME_NONNULL_END', '').strip() + '\nNS_ASSUME_NONNULL_END\n#endif\n')
         for h in PARTS.get(n, '').split(): open(f'{d}/{h}.h', 'w').write(f'#import <{n}/{n}.h>\n')
+        if n == 'AVFoundation':   # Its sound half has a name of its own, for #import and @import.
+            os.makedirs(f'{inc}/AVFAudio', exist_ok=True); open(f'{inc}/AVFAudio/module.modulemap', 'w').write('module AVFAudio [system] {\n  header "AVFAudio.h"\n  export *\n  link "swiftAVFoundation"\n}\n')
+            for h in PARTS[n].split():
+                if h.startswith('AVAudio') or h in ('AVFAudio', 'AVMIDIPlayer', 'AVSpeechSynthesis'): open(f'{inc}/AVFAudio/{h}.h', 'w').write('#import <AVFoundation/AVFoundation.h>\n')
         if n in INSIDE:
             hs = [f'{n}.h', *([f'{n}Types.h'] if has else []), f'{n}-Swift.h']; o = INSIDE[n]
             whole = ''.join(re.sub(rf'^(@import {o};|#import <({n}|{o})/.*)\n', '', open(f'{d}/{h}').read(), flags=re.M) for h in hs[1:] + hs[:1])

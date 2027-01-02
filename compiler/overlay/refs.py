@@ -73,7 +73,11 @@ def prepare(n, text):
         text = re.sub(r'^  public func hash\(into h: inout Hasher\) \{ h.combine\(mediaType\).*\n', '', text, flags=re.M)
     if n == 'CoreVideo':
         text = re.sub(r'^  public static func == \(a: CVBuffer.*\n  public func hash\(into.*\n', '', text, flags=re.M)
-    if n == 'AVFoundation': text = re.sub(r'(?:/\*)?@(?:non)?objc\w*(?:\([\w:]*\))?(?:\*/)? ?', '', text)   # Marks from when Objective-C had classes of its own
+    if n == 'AVFoundation': text = re.sub(r'(?!@objc (?:private )?func tick\()(?:/\*)?@(?:non)?objc\w*(?:\([\w:]*\))?(?:\*/)? ?', '', text)   # Marks from when Objective-C had classes of its own
+    if n == 'AVFoundation':   # Objective-C leaves methods out instead of inheriting them, so the older one is asked where the photo is handed over.
+        old = 'photoOutput(output, didFinishProcessingPhoto: error == nil ? photo.sample : nil, previewPhoto: nil, resolvedSettings: photo.resolvedSettings, bracketSettings: nil, error: error)'
+        text = text.replace(' {\n    ' + old + '\n  }', ' {}')
+        text = text.replace('    delegate.photoOutput(self, didFinishProcessingPhoto: photo, error: error)', '    if delegate.photoOutput?(self, didFinishProcessingPhoto: photo, error: error) == nil { delegate.' + old.replace('photoOutput(output', 'photoOutput?(self') + ' }')
     text = outside(n, text)
     if n == 'CoreImage':   # An app's own filter keeps its inputs in properties.
         own = 'recipe == nil && key.first.map { responds(to: Selector(%s)) } == true'
@@ -102,6 +106,10 @@ def functions(n, files, plain, aliases={}):
                 k = 'AnyObject' if b in ANY and b[:2] == 'CM' or b == 'CFTypeRef' else b; get = f'Unmanaged<{k}>.fromOpaque({a if not maybe else "$0"}).takeUnretainedValue()'
                 mine.append(f'_ {a}: UnsafeRawPointer?'); theirs.append(f'{REFS[b]} {null} {name}'); call.append(l + (f'{a}.map {{ {get} }}' if maybe else get))
                 if not maybe: before.append(f'guard let {a} else {{ return {fail} }}')
+            elif b == 'CFRange':   # Swift's own structure. Two numbers in a row arrive in the same places, and a count before them leaves room.
+                assert i < 5; mine.append(f'_ {a}: Int, _ {a}n: Int'); theirs.append(f'CFRange {name}'); call.append(f'{l}CFRange(location: {a}, length: {a}n)')
+            elif u and u[1] == 'DarwinBoolean':
+                mine.append(f'_ {a}: UnsafeMutablePointer<UInt8>?'); theirs.append(f'Boolean *{null} {name}'); get = f'{a}.map {{ UnsafeMutableRawPointer($0).assumingMemoryBound(to: DarwinBoolean.self) }}'; call.append(l + (get if maybe else f'({get})!'))
             elif number(b): mine.append(f'_ {a}: {b}'); theirs.append(f'{number(b)} {name}'); call.append(l + a)
             elif b in ('UnsafeMutableRawPointer', 'UnsafeRawPointer'): mine.append(f'_ {a}: {t}'); theirs.append(f'{"const " if b == "UnsafeRawPointer" else ""}void *{null} {name}'); call.append(l + a)
             elif b in CALLBACKS: n_ = CALLBACKS[b].count(',') + 1; mine.append(f'_ {a}: (@convention(c) {CALLBACKS[b]} -> Void)?'); theirs.append(f'{b} {null} {name}'); call.append(f'{l}{a}.map {{ f in {{ f({", ".join(f"${k}" for k in range(n_))}) }} }}')
@@ -149,4 +157,4 @@ def constants(files, known='', every=False):
                 elif k := re.fullmatch(r'code\("(.{4})"\)', m[3]): numbers.setdefault('OSType', []).append(f'{m[1]} SIM_C = {int.from_bytes(k[1].encode("latin-1"), "big")}u')
                 elif re.search(rf'\b{m[1]}\b', known): pass
                 elif (m[2] in ('OSType', 'CVReturn') or every and m[2] in PLAIN) and re.fullmatch(r'-?(0x)?[\da-fA-F]+', m[3]): numbers.setdefault(m[2], []).append(f'{m[1]} SIM_C = {int(m[3], 0)}')
-    return head, [f'enum : {t} {{ {", ".join(v)} }};' for t, v in numbers.items()], body
+    return head, [f'enum : {PLAIN.get(t, t)} {{ {", ".join(v)} }};' for t, v in numbers.items()], body

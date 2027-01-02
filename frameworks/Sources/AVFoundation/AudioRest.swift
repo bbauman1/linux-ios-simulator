@@ -12,8 +12,8 @@ import ImageIO
 
 
 extension AVAudioSession {
-  public func activate(options: AVAudioSessionActivationOptions, completionHandler: @escaping (Bool, (any Error)?) -> Void) { _idle(); return completionHandler(false, _unavailable()) }
-  public func setActive(_ a: Bool, withFlags: Int) throws { throw _unavailable() }
+  public func activate(options: AVAudioSessionActivationOptions, completionHandler: @escaping (Bool, (any Error)?) -> Void) { do { try setActive(true); completionHandler(true, nil) } catch { completionHandler(false, error) } }
+  public func setActive(_ a: Bool, withFlags: Int) throws { try setActive(a, options: withFlags & 1 != 0 ? .notifyOthersOnDeactivation : []) }
 }
 public protocol AVAudioSessionSpatialExperience {
   static func fixed(soundStageSize: AVAudioSession.SoundStageSize) -> Self
@@ -200,8 +200,8 @@ extension AVAudioChannelLayout {
 extension AVAudioConverter {
 }
 public struct AVAudioConverterPrimeInfo: @unchecked Sendable {
-  private var _leadingFrames: AVAudioFrameCount?; public var leadingFrames: AVAudioFrameCount { get { _leadingFrames ?? 0 } set { _leadingFrames = newValue } }
-  private var _trailingFrames: AVAudioFrameCount?; public var trailingFrames: AVAudioFrameCount { get { _trailingFrames ?? 0 } set { _trailingFrames = newValue } }
+  public var leadingFrames: AVAudioFrameCount = 0
+  public var trailingFrames: AVAudioFrameCount = 0
   public init() {  }
   public init(leadingFrames: AVAudioFrameCount, trailingFrames: AVAudioFrameCount) { self.leadingFrames = leadingFrames; self.trailingFrames = trailingFrames }
 }

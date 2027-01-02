@@ -34,6 +34,31 @@ typedef struct AudioBuffer { uint32_t mNumberChannels, mDataByteSize; void *_CA_
 /// A count, and the first of that many buffers.
 typedef struct AudioBufferList { uint32_t mNumberBuffers; AudioBuffer mBuffers[1]; } AudioBufferList;
 
+_CA_FLAGS(AudioChannelFlags) {
+  kAudioChannelFlags_AllOff _CA_NAME(_allOff) = 0, kAudioChannelFlags_RectangularCoordinates _CA_NAME(rectangularCoordinates) = 1,
+  kAudioChannelFlags_SphericalCoordinates _CA_NAME(sphericalCoordinates) = 2, kAudioChannelFlags_Meters _CA_NAME(meters) = 4,
+};
+_CA_FLAGS(AudioChannelBitmap) {
+  kAudioChannelBit_Left _CA_NAME(bit_Left) = 1 << 0, kAudioChannelBit_Right _CA_NAME(bit_Right) = 1 << 1, kAudioChannelBit_Center _CA_NAME(bit_Center) = 1 << 2,
+  kAudioChannelBit_LFEScreen _CA_NAME(bit_LFEScreen) = 1 << 3, kAudioChannelBit_LeftSurround _CA_NAME(bit_LeftSurround) = 1 << 4, kAudioChannelBit_RightSurround _CA_NAME(bit_RightSurround) = 1 << 5,
+  kAudioChannelBit_LeftCenter _CA_NAME(bit_LeftCenter) = 1 << 6, kAudioChannelBit_RightCenter _CA_NAME(bit_RightCenter) = 1 << 7, kAudioChannelBit_CenterSurround _CA_NAME(bit_CenterSurround) = 1 << 8,
+  kAudioChannelBit_LeftSurroundDirect _CA_NAME(bit_LeftSurroundDirect) = 1 << 9, kAudioChannelBit_RightSurroundDirect _CA_NAME(bit_RightSurroundDirect) = 1 << 10, kAudioChannelBit_TopCenterSurround _CA_NAME(bit_TopCenterSurround) = 1 << 11,
+  kAudioChannelBit_VerticalHeightLeft _CA_NAME(bit_VerticalHeightLeft) = 1 << 12, kAudioChannelBit_VerticalHeightCenter _CA_NAME(bit_VerticalHeightCenter) = 1 << 13, kAudioChannelBit_VerticalHeightRight _CA_NAME(bit_VerticalHeightRight) = 1 << 14,
+  kAudioChannelBit_TopBackLeft _CA_NAME(bit_TopBackLeft) = 1 << 15, kAudioChannelBit_TopBackCenter _CA_NAME(bit_TopBackCenter) = 1 << 16, kAudioChannelBit_TopBackRight _CA_NAME(bit_TopBackRight) = 1 << 17,
+  kAudioChannelBit_LeftTopFront _CA_NAME(bit_LeftTopFront) = 1 << 12, kAudioChannelBit_CenterTopFront _CA_NAME(bit_CenterTopFront) = 1 << 13, kAudioChannelBit_RightTopFront _CA_NAME(bit_RightTopFront) = 1 << 14,
+  kAudioChannelBit_CenterTopMiddle _CA_NAME(bit_CenterTopMiddle) = 1 << 11, kAudioChannelBit_LeftTopMiddle _CA_NAME(bit_LeftTopMiddle) = 1 << 21, kAudioChannelBit_RightTopMiddle _CA_NAME(bit_RightTopMiddle) = 1 << 23,
+  kAudioChannelBit_LeftTopRear _CA_NAME(bit_LeftTopRear) = 1 << 24, kAudioChannelBit_CenterTopRear _CA_NAME(bit_CenterTopRear) = 1 << 25, kAudioChannelBit_RightTopRear _CA_NAME(bit_RightTopRear) = 1 << 26,
+};
+typedef struct AudioChannelDescription { uint32_t mChannelLabel; AudioChannelFlags mChannelFlags; float mCoordinates[3]; } AudioChannelDescription;
+/// A count, and the first of that many descriptions.
+typedef struct AudioChannelLayout {
+  uint32_t mChannelLayoutTag;
+  AudioChannelBitmap mChannelBitmap;
+  uint32_t mNumberChannelDescriptions;
+  AudioChannelDescription mChannelDescriptions[1];
+} AudioChannelLayout;
+typedef struct AudioFormatListItem { AudioStreamBasicDescription mASBD; uint32_t mChannelLayoutTag; } AudioFormatListItem;
+
 typedef enum __attribute__((enum_extensibility(open))) SMPTETimeType : uint32_t {
   kSMPTETimeType24 _CA_NAME(type24) = 0, kSMPTETimeType25 _CA_NAME(type25) = 1, kSMPTETimeType30Drop _CA_NAME(type30Drop) = 2,
   kSMPTETimeType30 _CA_NAME(type30) = 3, kSMPTETimeType2997 _CA_NAME(type2997) = 4, kSMPTETimeType2997Drop _CA_NAME(type2997Drop) = 5,

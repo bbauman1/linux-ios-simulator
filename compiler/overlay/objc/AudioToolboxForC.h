@@ -18,11 +18,10 @@ extern "C" {
 #endif
 typedef float AudioSampleType, AudioUnitSampleType;
 typedef double AudioSampleRate;
-typedef UInt32 AudioChannelLabel, AudioChannelBitmap, AudioChannelFlags;
+typedef UInt32 AudioChannelLabel;
 typedef struct AudioClassDescription { OSType mType, mSubType, mManufacturer; } AudioClassDescription;
 typedef struct AudioValueRange { Float64 mMinimum, mMaximum; } AudioValueRange;
 typedef struct AudioValueTranslation { void *mInputData; UInt32 mInputDataSize; void *mOutputData; UInt32 mOutputDataSize; } AudioValueTranslation;
-typedef struct AudioFormatListItem { AudioStreamBasicDescription mASBD; AudioChannelLayoutTag mChannelLayoutTag; } AudioFormatListItem;
 #define AudioChannelLayoutTag_GetNumberOfChannels(tag) ((UInt32)((tag) & 0xffff))
 #define TestAudioFormatNativeEndian(f) ((f.mFormatID == kAudioFormatLinearPCM) && ((f.mFormatFlags & kAudioFormatFlagIsBigEndian) == kAudioFormatFlagsNativeEndian))
 enum { kAudioFormatFlagsAudioUnitCanonical = 1 | 8 | 32, kAudioFormatFlagsCanonical = 1 | 8 };  // floats

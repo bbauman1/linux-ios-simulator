@@ -13,8 +13,11 @@ import Foundation
 @available(swift, obsoleted: 4.2, renamed: "AVAudioSession.Mode.moviePlayback") public var AVAudioSessionModeMoviePlayback: AVAudioSession.Mode { .moviePlayback }
 @available(swift, obsoleted: 4.2, renamed: "AVAudioSession.Mode.videoChat") public var AVAudioSessionModeVideoChat: AVAudioSession.Mode { .videoChat }
 @available(swift, obsoleted: 4.2, renamed: "AVAudioSession.Mode.spokenAudio") public var AVAudioSessionModeSpokenAudio: AVAudioSession.Mode { .spokenAudio }
+// In Objective-C they are the names of today.
+#if !canImport(_AVFoundationObjC)
 @available(swift, obsoleted: 4.2, renamed: "AVAudioSession.CategoryOptions") public typealias AVAudioSessionCategoryOptions = AVAudioSession.CategoryOptions
 @available(swift, obsoleted: 4.2, renamed: "AVAudioSession.InterruptionType") public typealias AVAudioSessionInterruptionType = AVAudioSession.InterruptionType
+#endif
 extension NSNotification.Name {
     @available(swift, obsoleted: 4.2, renamed: "AVAudioSession.interruptionNotification") public static var AVAudioSessionInterruption: NSNotification.Name { AVAudioSession.interruptionNotification }
     @available(swift, obsoleted: 4.2, renamed: "AVAudioSession.routeChangeNotification") public static var AVAudioSessionRouteChange: NSNotification.Name { AVAudioSession.routeChangeNotification }

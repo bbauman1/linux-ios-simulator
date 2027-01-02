@@ -65,7 +65,7 @@ open class AVPlayerItemVideoOutput: AVPlayerItemOutput, @unchecked Sendable {
       let (w, h) = size ?? (Int(video.size.width), Int(video.size.height)), kind = self.kind
       frames = Frames(url, from: start, w, h, rate: video.rate > 0 ? video.rate : 30, kind, video.colors, turned: false) { data, _ in kind.buffer(data, w, h, video.colors) }
     }
-    if flushed, let held { let d = _Sent(held); (queue ?? .main).async { d.value.outputSequenceWasFlushed(self) } }
+    if flushed, let held { let sent = _Sent(held); (queue ?? .main).async { let delegate = sent.value; delegate.outputSequenceWasFlushed(self) } }
     return frames
   }
   private static let converter = CIContext()
@@ -104,7 +104,7 @@ open class AVPlayerItemVideoOutput: AVPlayerItemOutput, @unchecked Sendable {
     (queue ?? .main).asyncAfter(deadline: .now() + (times == 0 ? 0 : 0.02)) { [weak self] in
       guard let self, let item else { return }
       let f = lock.withLock { self.running(item.at) }
-      if f?.hasAny == true { held?.outputMediaDataWillChange(self) } else if times < 3000, item.status != .failed { look(times + 1) }
+      if f?.hasAny == true { let delegate = held; delegate?.outputMediaDataWillChange(self) } else if times < 3000, item.status != .failed { look(times + 1) }
     }
   }
 }

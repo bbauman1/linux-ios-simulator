@@ -5,7 +5,7 @@ those of Swift's Core Media, or `CMTime` is ambiguous. So each declaration gets 
 AVFoundation's classes are Swift's own ones instead: objc/AVFoundation.h."""
 import os, re
 
-HEADERS = ['CoreMedia/CoreMedia.h', 'AVFoundation/AVFAudio.h', 'VideoToolbox/VideoToolbox.h', 'AVKit/AVKit.h']
+HEADERS = ['VideoToolbox/VideoToolbox.h', 'AVKit/AVKit.h']
 START = re.compile(r'(typedef|static|extern(?! "C")|const|struct|CF_EXPORT|FOUNDATION_EXPORT|AVF_EXPORT|AVKIT_EXTERN|VT_EXPORT|@interface \w+ *(?:<[^>]*> *)?:|@protocol \w+ *(?:<[^;]*)?$)')
 
 def private(text, known=()):
