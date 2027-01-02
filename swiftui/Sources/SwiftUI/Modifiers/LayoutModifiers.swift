@@ -260,7 +260,8 @@ final class DecorationItem: UnaryItem {
         layouts?.collect(context.host)
         let content = super.render(in: rect, p, context)
         guard let decoration else { return content }
-        let area = context.extended(rect, edges: ignoredEdges, beyond: context.barArea), offer = ProposedViewSize(area.size)
+        let edges = context.fillsEndAtKeyboard && context.withoutKeyboard != nil ? ignoredEdges.subtracting(.bottom) : ignoredEdges
+        let area = context.extended(rect, edges: edges, beyond: context.barArea), offer = ProposedViewSize(area.size)
         var origin = alignment.offset(of: decoration.dimensions(offer), in: ignoredEdges.isEmpty ? dimensions(p) : ViewDimensions(width: area.width, height: area.height) { _ in nil })
         let size = decoration.size(offer)
         if isRightToLeft { origin.x = area.width - origin.x - size.width }

@@ -26,6 +26,22 @@ import Testing
             #expect(all(phone(page(isBar: isBar)).render()).allSatisfy { $0.blurRadius == 0 })
         }
     }
+    /// Apple's page scroll-keyboard of 29-used-swiftui on iOS 27.2: the color doesn't show through the keyboard.
+    @Test func barsColorEndsAtTheKeyboard() throws {
+        for covered in [300.0, 0] {
+            let h = phone(VStack { TextField("Name", text: .constant("")).accessibilityIdentifier("name"); Spacer() }.safeAreaInset(edge: .bottom) { Text("Bar").frame(maxWidth: .infinity).background(Color.yellow) }.environment(\.systemVersion, 27))
+            if covered > 0 { h.tap(h.element(identifier: "name")) }
+            h.outsideKeyboardHeight = covered
+            h.advance(to: 100); h.advance(to: 102)
+            // The lowest color that isn't the page's own.
+            func bottom(_ node: RenderNode, _ y: CGFloat) -> CGFloat? {
+                let isBar = if case .shape(_, .color, _) = node.content { node.frame.height < 200 } else { false }
+                return ([isBar ? y + node.frame.maxY : nil] + node.children.map { bottom($0, y + node.frame.minY) }).compactMap { $0 }.max()
+            }
+            let end = try #require(bottom(h.render(), 0))
+            #expect(abs(end - (874 - covered)) < 1, "\(end) with \(covered)")
+        }
+    }
     /// As in an app with a small player above its tab bar: the rows go on under both, so the tab bar needs its background.
     @Test func tabBarUnderAnInset() {
         func hasBackground(_ h: ViewHost) -> Bool { all(h.render()).contains { if case .shape(_, .material, _) = $0.content { true } else { false } } }
