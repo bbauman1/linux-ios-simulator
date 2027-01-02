@@ -4721,6 +4721,13 @@ static void TestVeilsOfSwiftUIBars(void) {
   CHECK(veils().count == 2 && ![[n.navigationBar valueForKey:@"simShowsBackground"] boolValue]);
   s.contentOffset = CGPointMake(0, 2000 - 774);
   CHECK(veils().count == 1 && CGRectEqualToRect(veils().firstObject.frame, CGRectMake(0, 0, 402, 160)));
+  // Measured on iOS 27.2: one that only counts for the top has no veil at the bottom, unless its style is hard.
+  [vc setContentScrollView:nil forEdge:NSDirectionalRectEdgeBottom];
+  s.contentOffset = CGPointMake(0, 0);
+  CHECK(veils().count == 1);
+  s.bottomEdgeEffect.style = UIScrollEdgeEffectStyle.hardStyle;
+  s.contentOffset = CGPointMake(0, 1);
+  CHECK(veils().count == 2);
   // A large title is whole while the bar's room is in sight, and goes with the content from there.
   n.navigationBar.prefersLargeTitles = YES;
   CGFloat (^height)(void) = ^{ [w layoutIfNeeded]; return n.navigationBar.bounds.size.height; };
