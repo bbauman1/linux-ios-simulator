@@ -38,7 +38,9 @@
    "sha": "758e992270bcc746db3bdb5f5d9b1854ded0b353",
    "title": "Apps with their own type called UIKit, and symbol toggles in bars",
    "body": "Two small fixes found with the sample apps of open source SwiftUI packages and Apple's pictures.\n\n- An app may have its own type called `UIKit`, as the sample app of the package Popovers does. The code that the rewriter adds now names the module with Swift 6.3's module selector (`UIKit::`), which an app's type can't hide. With a test.\n- A toggle that shows only a symbol in a bar on iOS 18 has a background as wide as Apple's. It was 5 points too wide.",
-   "since": 1798869565.9008365
+   "since": 1798869565.9008365,
+   "ok": "758e992270bcc746db3bdb5f5d9b1854ded0b353",
+   "on": "e10fdcc2e3892ade530974d0f3e693e1c3dd4e00"
   },
   {
    "pr": 1000326,
@@ -74,23 +76,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798871305.454077,
-  "beat": 1798871305.454077
+  "since": 1798871328.114242,
+  "beat": 1798871328.114242
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "73ddce26",
-   "kind": "check",
-   "prs": [
-    1000325
-   ],
-   "shas": [
-    "758e992270bcc746db3bdb5f5d9b1854ded0b353"
-   ],
-   "since": 1798869572.8159275,
-   "beat": 1798871305.4540753
-  },
   {
    "by": "507dad64",
    "kind": "train",
