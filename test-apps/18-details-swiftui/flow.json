@@ -64,6 +64,12 @@
     { "args": ["-page", "subtitle-views"], "steps": [{ "wait": 0.5 }, { "shot": "subtitle-views" }] },
     { "args": ["-page", "subtitle-views-inline"], "steps": [{ "wait": 0.5 }, { "shot": "subtitle-views-inline" }] },
     { "args": ["-page", "segments"], "steps": [{ "wait": 0.5 }, { "shot": "segments" }] },
+    { "args": ["-page", "list-below-large"], "steps": [{ "wait": 0.5 }, { "shot": "list-below-large" }] },
+    { "args": ["-page", "list-below-large-header"], "steps": [{ "wait": 0.5 }, { "shot": "list-below-large-header" }] },
+    { "args": ["-page", "list-below-small"], "steps": [{ "wait": 0.5 }, { "shot": "list-below-small" }] },
+    { "args": ["-page", "list-below-small-header"], "steps": [{ "wait": 0.5 }, { "shot": "list-below-small-header" }] },
+    { "args": ["-page", "list-below-bare"], "steps": [{ "wait": 0.5 }, { "shot": "list-below-bare" }] },
+    { "args": ["-page", "edit-refresh"], "steps": [{ "wait": 0.5 }, { "shot": "edit-refresh" }, { "tapLabel": "Edit" }, { "wait": 1 }, { "shot": "edit-refresh-editing" }] },
     { "args": ["-page", "badges"], "steps": [{ "wait": 0.5 }, { "shot": "badges" }] },
     { "args": ["-page", "layout-stacks"], "steps": [{ "wait": 0.5 }, { "shot": "layout-stacks" }] },
     { "args": ["-page", "layout-guides"], "steps": [{ "wait": 0.5 }, { "shot": "layout-guides" }] },
@@ -92,6 +98,7 @@
     {"args": ["-page", "title-views"], "steps": [{"wait": 0.5}, {"shot": "title-views"}, {"tapAt": [196, 82]}, {"wait": 1}, {"shot": "title-views-menu"}]},
     {"args": ["-page", "title-views-large"], "steps": [{"wait": 0.5}, {"shot": "title-views-large"}, {"swipe": [200, 600, 200, 360]}, {"wait": 2}, {"shot": "title-views-large-scrolled"}]},
     {"args": ["-page", "text-scale"], "steps": [{"wait": 0.5}, {"shot": "text-scale"}]},
-    {"args": ["-page", "search-button"], "steps": [{"wait": 0.5}, {"shot": "search-button"}, {"tapLabel": "Search"}, {"wait": 1.5}, {"shot": "search-button-open"}]}
+    {"args": ["-page", "search-button"], "steps": [{"wait": 0.5}, {"shot": "search-button"}, {"tapLabel": "Search"}, {"wait": 1.5}, {"shot": "search-button-open"}]},
+    {"args": ["-page", "cards"], "steps": [{"wait": 0.5}, {"shot": "cards"}]}
   ]
 }

@@ -618,3 +618,30 @@ CFStringRef CFURLCreateStringByReplacingPercentEscapesUsingEncoding(CFAllocatorR
 - (void)setThreadPriority:(double)p {}
 - (double)threadPriority { return 0.5; }
 @end
+
+#pragma mark Names of encodings
+static const struct { const char *name; CFStringEncoding encoding; } SIMCharSets[] = {  // the first name of each is the one that is written
+  {"utf-8", kCFStringEncodingUTF8}, {"utf8", kCFStringEncodingUTF8}, {"us-ascii", kCFStringEncodingASCII}, {"ascii", kCFStringEncodingASCII},
+  {"iso-8859-1", kCFStringEncodingISOLatin1}, {"latin1", kCFStringEncodingISOLatin1}, {"iso-8859-2", kCFStringEncodingISOLatin2}, {"utf-16", kCFStringEncodingUTF16},
+  {"utf-16be", kCFStringEncodingUTF16BE}, {"utf-16le", kCFStringEncodingUTF16LE}, {"utf-32", kCFStringEncodingUTF32}, {"utf-32be", kCFStringEncodingUTF32BE},
+  {"utf-32le", kCFStringEncodingUTF32LE}, {"macintosh", kCFStringEncodingMacRoman}, {"windows-1250", kCFStringEncodingWindowsLatin2},
+  {"windows-1251", kCFStringEncodingWindowsCyrillic}, {"windows-1252", kCFStringEncodingWindowsLatin1}, {"windows-1253", kCFStringEncodingWindowsGreek},
+  {"windows-1254", kCFStringEncodingWindowsLatin5}, {"euc-jp", kCFStringEncodingEUC_JP}, {"shift_jis", kCFStringEncodingShiftJIS}, {"iso-2022-jp", kCFStringEncodingISO_2022_JP}};
+CFStringEncoding CFStringConvertIANACharSetNameToEncoding(CFStringRef name) {
+  const char *asked = [(NSString *)name UTF8String];
+  for (size_t i = 0; asked && i < sizeof SIMCharSets / sizeof *SIMCharSets; i++) if (!strcasecmp(asked, SIMCharSets[i].name)) return SIMCharSets[i].encoding;
+  return kCFStringEncodingInvalidId;
+}
+CFStringRef CFStringConvertEncodingToIANACharSetName(CFStringEncoding e) {
+  for (size_t i = 0; i < sizeof SIMCharSets / sizeof *SIMCharSets; i++) if (SIMCharSets[i].encoding == e) return (CFStringRef)[NSString stringWithUTF8String:SIMCharSets[i].name];
+  return NULL;
+}
+
+CFRunLoopRunResult CFRunLoopRunInMode(CFRunLoopMode mode, CFTimeInterval seconds, Boolean once) {
+  NSDate *end = [NSDate dateWithTimeIntervalSinceNow:seconds];
+  do {
+    @autoreleasepool { if (![NSRunLoop.currentRunLoop runMode:(NSString *)mode beforeDate:end]) return kCFRunLoopRunFinished; }
+    if (once && end.timeIntervalSinceNow > 0) return kCFRunLoopRunHandledSource;
+  } while (end.timeIntervalSinceNow > 0);
+  return kCFRunLoopRunTimedOut;
+}

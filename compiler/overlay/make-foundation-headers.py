@@ -335,7 +335,7 @@ FIXES = {
     **{f'NS{n}Formatter.h': [(rf'NS_OPTIONS\(NSInteger, NS{n}FormatterUnit\)', f'NS_ENUM(NSInteger, NS{n}FormatterUnit)'),
                               (rf'^@interface NS{n}Formatter : NS(Object|Formatter)', f'@interface NS{n}Formatter : NSFormatter')] for n in ['Mass', 'Length', 'Energy']},
     'NSPredicate.h': [(r'GSBlockPredicateBlock, BOOL, id, (GS_GENERIC_CLASS\(NSDictionary,NSString\*,id\)\*)', r'GSBlockPredicateBlock, BOOL, id _Nullable, \1 _Nullable')],
-    'NSObject.h': [(r'^\+ \(BOOL\) instancesRespondToSelector:', r'+ (nonnull NSString *) description;\n\g<0>'), (r'^@property[^;]*\bclassName;', ''), (r'^- \(id\)(?= forwardingTargetForSelector:)', '- (nullable id)'), (r'^- \(IMP\)(?=\s*methodForSelector:)', '- (nullable IMP)'), (r'^- \(BOOL\) isEqual: \(id\).*', r'NS_ASSUME_NONNULL_END\n\g<0>\nNS_ASSUME_NONNULL_BEGIN'), (r'^([-+]) \(nullable id\)(?=\s*performSelector:)', r'\1 (null_unspecified id)')],
+    'NSObject.h': [(r'^\+ \(BOOL\) instancesRespondToSelector:', r'+ (nonnull NSString *) description;\n\g<0>'), (r'^@property[^;]*\bclassName;', ''), (r'^- \(id\)(?= forwardingTargetForSelector:)', '- (nullable id)'), (r'^- \(IMP\)(?=\s*methodForSelector:)', '- (nullable IMP)'), (r'^- \(BOOL\) isEqual: \(id\).*', r'NS_ASSUME_NONNULL_END\n\g<0>\nNS_ASSUME_NONNULL_BEGIN'), (r'^([-+]) \(nullable id\)(?=\s*performSelector:)', r'\1 (null_unspecified id)'), (r'(?<=performSelector: )\(SEL\)aSelector', '(null_unspecified SEL)aSelector')],
     'NSString.h': [(r'GSNSStringEnumerationBlock, void, NSString\*', 'GSNSStringEnumerationBlock, void, NSString* _Nullable'), (r'^- \(NSString \*\)(?= stringByAddingPercentEncodingWithAllowedCharacters:)', '- (nullable NSString *)'), (r'options: \(NSUInteger\)opts', 'options: (NSStringCompareOptions)opts'),
                    (r'nullable\) (?=NSString\s*\*\s*(lastPathComponent|pathExtension);|NSArray<NSString \*> \*\s*pathComponents;)', 'nonnull) '),
                    (r'(?<=                       end: \()(?=NSUInteger \*\)parEndIndex)', 'nullable '), (r'^typedef NS_OPTIONS\(NSUInteger, NSStringCompareOptions\)\s*\{[^}]*\};', '#include <_FoundationTypes/_FoundationTypes.h>'),
@@ -358,7 +358,7 @@ FIXES = {
     'NSPropertyList.h': [(r'^typedef NSUInteger NSPropertyListReadOptions;', 'typedef NSPropertyListMutabilityOptions NSPropertyListReadOptions;'),
                          (r'(?<=format: \()NSPropertyListFormat\*', 'nullable NSPropertyListFormat *')],
     'NSRegularExpression.h': [(r'^- \(NSArray\*\)(?= matchesInString)', '- (NSArray<NSTextCheckingResult *> *)'), (r'(?<=usingBlock: \()GSRegexBlock', 'void (NS_NOESCAPE ^)(NSTextCheckingResult *_Nullable, NSMatchingFlags, BOOL *_Nonnull)')],
-    'NSDecimalNumber.h': [(r'(?<=WithString:)\(NSString \*\)(?=numeric|number)', '(nullable NSString *)'), (r'locale:\s*\((?:nullable )?NSDictionary[^)]*\)', 'locale:(nullable id)')],
+    'NSDecimalNumber.h': [(r'(?<=WithString:)\(NSString \*\)(?=numeric|number)', '(nullable NSString *)'), (r'locale:\s*\((?:nullable )?NSDictionary[^)]*\)', 'locale:(nullable id)'), (r'(?<=ehavior:\()id ?<NSDecimalNumberBehaviors>\)', 'nullable id<NSDecimalNumberBehaviors>)')],
     'NSProgress.h': [(r'(?#newer)^@property \(readwrite, nonatomic\) (GSProgress\w+Handler) ', r'@property (readwrite, nonatomic, copy, nullable) \1 '), (r'^@property \([^)]*\) (NSProgressKind|NSProgressFileOperationKind) (?=\w+;)', r'@property (readwrite, nonatomic, copy, nullable) \1 '), (r'^@property \(class, readonly, nonatomic, nullable\) NSProgress \* currentProgress;', '+ (nullable NSProgress *) currentProgress;')],
     'NSURLResponse.h': [(r'^- \(id\)(?= initWithURL: \(NSURL\*\)URL\s*statusCode)', '- (nullable instancetype)'), (r'(?<=HTTPVersion: \()(?=NSString)', 'nullable '),
                         (r'(?<=headerFields: \()NSDictionary\*', 'nullable NSDictionary<NSString *, NSString *> *'), (r'(?<=MIMEType: \()(?=NSString \*\)MIME)', 'nullable '),
@@ -387,6 +387,7 @@ FIXES = {
     'NSLocale.h': [(r'^\+ \(instancetype\) (currentLocale|systemLocale);', r'@property (class, readonly, copy, nonnull) NSLocale *\1;'),
                    (r'GS_EXPORT NSString \* const NSLocaleIdentifier;', '@class NSLocale;\ntypedef NSString *NSLocaleKey __attribute__((swift_wrapper(struct))) __attribute__((swift_name("NSLocale.Key")));\nGS_EXPORT NSLocaleKey const NSLocaleIdentifier;'),
                    (r'GS_EXPORT NSString \* const (?=NSLocale[A-Z]\w*;)', 'GS_EXPORT NSLocaleKey const '),
+                   (r'^\+ \(NSDictionary \*\)(?= componentsFromLocaleIdentifier:)', '+ (NSDictionary<NSString *, NSString *> *)'), (r'(?<=localeIdentifierFromComponents: \()NSDictionary ?\*', 'NSDictionary<NSString *, NSString *> *'),
                    (r'(?<=displayNameForKey: \()NSString \*', 'NSLocaleKey'), (r'(?<=objectForKey: \()id', 'NSLocaleKey')],
     'NSDate.h': [(r'^\+ \(instancetype\) (distantPast|distantFuture);', r'@property (class, readonly, copy, nonnull) NSDate *\1;')],
     'NSScanner.h': [(r'^@property \(readonly, nonatomic, nullable\) NSCharacterSet\* charactersToBeSkipped;\n- \(void\) setCharactersToBeSkipped: [^;]*;', '@property (readwrite, nonatomic, copy, nullable) NSCharacterSet *charactersToBeSkipped;')],
@@ -403,6 +404,7 @@ __attribute__((swift_attr("@Sendable"))) \g<0>
                        (r"^@protocol NSURLSessionDataDelegate <NSURLSessionTaskDelegate>\n@optional", r'''@class NSURLSessionStreamTask;
 \g<0>
 - (void) URLSession: (NSURLSession *)session dataTask: (NSURLSessionDataTask *)dataTask didBecomeStreamTask: (NSURLSessionStreamTask *)streamTask;'''),
+                       (r'fromData: \(NSData \*\)(?=bodyData\s+completionHandler)', 'fromData: (nullable NSData *)'),
                        (r'(?<=getAllTasksWithCompletionHandler:)([^;]*);', r'\1 __attribute__((swift_async_name("getter:allTasks()")));'),
                        (r'^@property NSInteger networkServiceType;', '@property NSInteger networkServiceType __attribute__((swift_private));'),
                        (r'^@property \([^)]*\) NSArray\s*\*\s*protocolClasses;', '@property (readwrite, nonatomic, copy, nullable) NSArray<Class> *protocolClasses;'),

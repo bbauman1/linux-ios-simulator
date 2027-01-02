@@ -162,3 +162,10 @@ extension URLError {
   public var backgroundTaskCancelledReason: BackgroundTaskCancelledReason? { (errorUserInfo[NSURLErrorBackgroundTaskCancelledReasonKey] as? Int).flatMap(BackgroundTaskCancelledReason.init) }
   public var downloadTaskResumeData: Data? { errorUserInfo[NSURLSessionDownloadTaskResumeData] as? Data }
 }
+
+// The numbers that GNUstep's header lacks
+public var NSURLErrorAppTransportSecurityRequiresSecureConnection: Int { -1022 }
+public var NSURLErrorBackgroundSessionRequiresSharedContainer: Int { -995 }
+public var NSURLErrorBackgroundSessionInUseByAnotherProcess: Int { -996 }
+public var NSURLErrorBackgroundSessionWasDisconnected: Int { -997 }
+public var NSURLErrorFileOutsideSafeArea: Int { -1104 }

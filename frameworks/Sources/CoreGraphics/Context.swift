@@ -333,6 +333,7 @@ public final class CGContext {
         beginPath()
     }
     private func draw(_ path: CGPath, _ flags: UInt32) {
+        defer { withExtendedLifetime(path) {} }
         guard paint.fill != nil && flags & 1 != 0 || paint.stroke != nil && flags & 4 != 0 else { return sr_context_draw_path(ref, path.ref, flags) }
         if flags & 1 != 0 {
             if let fill = paint.fill { fill.fill(self, path.ref, evenOdd: flags & 2 != 0, phase: paint.phase) } else { sr_context_draw_path(ref, path.ref, flags & 3) }

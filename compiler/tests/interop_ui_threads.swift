@@ -41,3 +41,10 @@ do {
   }
   print(pixel(made, 15, 10) == [0, 255, 0, 255] && pixel(made, 5, 10) != [0, 255, 0, 255] ? "ok  " : "FAIL", "a copied pattern stays in its area", pixel(made, 15, 10), pixel(made, 5, 10))
 }
+final class Stand: UIView, _SIMAccessibilityRole { var _role = "button", _activation: CGPoint?, _testDetails: String? }
+do {
+  // UIView answers the same question, so the class has to get an answer of its own.
+  let stand = Stand(); _simUseRole(stand)
+  let role = stand.perform(Selector(("simAccessibilityRole")))?.takeUnretainedValue() as? String
+  print(role == "button" ? "ok  " : "FAIL", "views that stand for elements say their role", role ?? "none")
+}
