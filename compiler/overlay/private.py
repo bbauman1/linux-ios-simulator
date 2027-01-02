@@ -1,10 +1,11 @@
 """Headers of Objective-C frameworks that Swift has in a module of its own, for the headers of apps that Swift reads.
 
-MetalPetal's headers import AVFoundation, for example. Swift must understand them, but the names have to stay apart from
-those of Swift's AVFoundation, or `AVAsset` is ambiguous. So each declaration gets swift_private: Swift calls it __AVAsset."""
+MetalPetal's headers import Core Media, for example. Swift must understand them, but the names have to stay apart from
+those of Swift's Core Media, or `CMTime` is ambiguous. So each declaration gets swift_private: Swift calls it __CMTime.
+AVFoundation's classes are Swift's own ones instead: objc/AVFoundation.h."""
 import os, re
 
-HEADERS = ['CoreMedia/CoreMedia.h', 'AVFoundation/AVFoundation.h', 'AVFoundation/AVFAudio.h', 'VideoToolbox/VideoToolbox.h', 'AVKit/AVKit.h']
+HEADERS = ['CoreMedia/CoreMedia.h', 'AVFoundation/AVFAudio.h', 'VideoToolbox/VideoToolbox.h', 'AVKit/AVKit.h']
 START = re.compile(r'(typedef|static|extern(?! "C")|const|struct|CF_EXPORT|FOUNDATION_EXPORT|AVF_EXPORT|AVKIT_EXTERN|VT_EXPORT|@interface \w+ *(?:<[^>]*> *)?:|@protocol \w+ *(?:<[^;]*)?$)')
 
 def private(text, known=()):

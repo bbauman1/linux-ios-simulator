@@ -83,3 +83,21 @@ extension AVCapturePhotoOutput {
   /// Can't be turned on without a camera.
   public var isLivePhotoCaptureEnabled: Bool { get { false } set {} }
 }
+extension AVCaptureSession {
+  /// Nothing interrupts the stand-in camera, so no notification has one of these.
+  public enum InterruptionReason: Int, Sendable {
+    case videoDeviceNotAvailableInBackground = 1, audioDeviceInUseByAnotherClient, videoDeviceInUseByAnotherClient, videoDeviceNotAvailableWithMultipleForegroundApps
+    case videoDeviceNotAvailableDueToSystemPressure, sensitiveContentMitigationActivated
+  }
+}
+public let AVCaptureSessionInterruptionReasonKey = "AVCaptureSessionInterruptionReasonKey", AVCaptureSessionErrorKey = "AVCaptureSessionErrorKey"
+public let AVCaptureSessionInterruptionSystemPressureStateKey = "AVCaptureSessionInterruptionSystemPressureStateKey"
+extension AVCaptureVideoDataOutput {
+  /// The size of the frames that arrive. nil without a camera.
+  public func recommendedVideoSettings(forVideoCodecType codec: AVVideoCodecType, assetWriterOutputFileType: AVFileType) -> [String: Any]? {
+    guard let session, let made, Film.shared != nil else { return nil }
+    let (width, height) = session.view(made).size
+    return [AVVideoCodecKey: codec, AVVideoWidthKey: NSNumber(value: width), AVVideoHeightKey: NSNumber(value: height)]
+  }
+  public func recommendedVideoSettingsForAssetWriter(writingTo type: AVFileType) -> [String: Any]? { recommendedVideoSettings(forVideoCodecType: .h264, assetWriterOutputFileType: type) }
+}

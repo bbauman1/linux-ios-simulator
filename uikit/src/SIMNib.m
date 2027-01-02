@@ -60,6 +60,18 @@ static NSString *Find(NSBundle *bundle, NSString *name, NSString *type) {
   return [bundle pathForResource:name ofType:type] ?: [bundle pathForResource:name ofType:type inDirectory:@"Base.lproj"];
 }
 
+/// The app or the framework inside it that a storyboard names for another storyboard
+static NSBundle *NamedBundle(NSString *identifier) {
+  if (!identifier.length) return nil;
+  if ([NSBundle.mainBundle.bundleIdentifier isEqual:identifier]) return NSBundle.mainBundle;
+  NSBundle *loaded = [NSBundle bundleWithIdentifier:identifier]; if (loaded) return loaded;
+  NSString *folder = [NSBundle.mainBundle.bundlePath stringByAppendingPathComponent:@"Frameworks"];
+  for (NSString *name in [NSFileManager.defaultManager contentsOfDirectoryAtPath:folder error:NULL]) {
+    NSBundle *one = [name.pathExtension isEqual:@"framework"] ? [NSBundle bundleWithPath:[folder stringByAppendingPathComponent:name]] : nil;
+    if ([one.bundleIdentifier isEqual:identifier]) return one;
+  }
+  return nil;
+}
 static void Missing(NSString *format, ...) {
   static NSMutableSet *seen;
   if (!seen) seen = [NSMutableSet new];
@@ -655,6 +667,7 @@ static BOOL HasVariable(Class c, NSString *key) {
     if (!child) return;
     [controller prepareForSegue:[[UIStoryboardSegue alloc] initWithIdentifier:s[@"identifier"] source:controller destination:child] sender:nil];
     [controller addChildViewController:child];
+    child.view.translatesAutoresizingMaskIntoConstraints = YES;  // whatever the page's own storyboard says: it has to fill the container
     child.view.frame = [object bounds];
     child.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [object addSubview:child.view];
@@ -832,7 +845,7 @@ static NSDictionary *Read(NSData *data) {
     for (NSDictionary *node in scene[@"objects"]) {
       if (![node[@"id"] isEqual:sceneID]) continue;
       if (node[@"storyboardName"]) {
-        UIStoryboard *other = [UIStoryboard storyboardWithName:node[@"storyboardName"] bundle:_bundle];
+        UIStoryboard *other = [UIStoryboard storyboardWithName:node[@"storyboardName"] bundle:NamedBundle(node[@"bundleIdentifier"]) ?: _bundle];
         return node[@"referencedIdentifier"] ? [other instantiateViewControllerWithIdentifier:node[@"referencedIdentifier"] creator:creator]
                                              : [other instantiateInitialViewControllerWithCreator:creator];
       }

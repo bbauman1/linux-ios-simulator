@@ -84,30 +84,28 @@ public struct DispatchQoS : Equatable, Sendable {
 
 		case unspecified
 
-		// _OSQoSClass is internal on Linux, so this initialiser has to 
-		// remain as an internal init.
 		@available(macOS 10.10, iOS 8.0, *)
-		internal init?(rawValue: _OSQoSClass) {
+		public init?(rawValue: qos_class_t) {
 			switch rawValue {
-			case .QOS_CLASS_BACKGROUND: self = .background
-			case .QOS_CLASS_UTILITY: self = .utility
-			case .QOS_CLASS_DEFAULT: self = .default
-			case .QOS_CLASS_USER_INITIATED: self = .userInitiated
-			case .QOS_CLASS_USER_INTERACTIVE: self = .userInteractive
-			case .QOS_CLASS_UNSPECIFIED: self = .unspecified
+			case QOS_CLASS_BACKGROUND: self = .background
+			case QOS_CLASS_UTILITY: self = .utility
+			case QOS_CLASS_DEFAULT: self = .default
+			case QOS_CLASS_USER_INITIATED: self = .userInitiated
+			case QOS_CLASS_USER_INTERACTIVE: self = .userInteractive
+			case QOS_CLASS_UNSPECIFIED: self = .unspecified
 			default: return nil
 			}
 		}
 
 		@available(macOS 10.10, iOS 8.0, *)
-		internal var rawValue: _OSQoSClass {
+		public var rawValue: qos_class_t {
 			switch self {
-			case .background: return .QOS_CLASS_BACKGROUND
-			case .utility: return .QOS_CLASS_UTILITY
-			case .default: return .QOS_CLASS_DEFAULT
-			case .userInitiated: return .QOS_CLASS_USER_INITIATED
-			case .userInteractive: return .QOS_CLASS_USER_INTERACTIVE
-			case .unspecified: return .QOS_CLASS_UNSPECIFIED
+			case .background: return QOS_CLASS_BACKGROUND
+			case .utility: return QOS_CLASS_UTILITY
+			case .default: return QOS_CLASS_DEFAULT
+			case .userInitiated: return QOS_CLASS_USER_INITIATED
+			case .userInteractive: return QOS_CLASS_USER_INTERACTIVE
+			case .unspecified: return QOS_CLASS_UNSPECIFIED
 			}
 		}
 	}
