@@ -15,8 +15,6 @@ extension JSContext {
 extension JSValue {
   public convenience init!(jsValueRef value: JSValueRef!, in context: JSContext!) { self.init(owned: context.use { js_retain(context.raw, value)! }, context) }
   public var jsValueRef: JSValueRef! { context.give(raw) }
-  /// A value that belongs to no script
-  public override convenience init() { self.init(undefinedIn: JSContext()) }
 }
 
 public func JSContextGetGlobalContext(_ context: JSContextRef!) -> JSGlobalContextRef! { context }
