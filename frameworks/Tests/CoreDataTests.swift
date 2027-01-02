@@ -116,13 +116,14 @@ final class Watcher: NSFetchedResultsControllerDelegate {
     let g = Genre(context: context), h = Genre(context: context); g.name = "g"; h.name = "h"; one.genres = [g, h]; same(g.books, [one], "many to many"); two.genres.insert(g); same(g.books?.count, 2, "insert")
     let chapters = (0..<4).map { number in let chapter = Chapter(context: context); chapter.name = "c\(number)"; return chapter }
     for chapter in chapters.prefix(3) { one.addToChapters(chapter) }; one.insertIntoChapters(chapters[3], at: 1); func order(_ book: Book) -> [String] { (book.chapters?.array as? [Chapter])?.compactMap(\.name) ?? [] }; same(order(one), ["c0", "c3", "c1", "c2"], "ordered")
+    same(one.mutableOrderedSetValue(forKeyPath: "chapters").count, 4, "mutableOrderedSetValue by path")
     try context.save(); let fresh = container.newBackgroundContext()
     try fresh.performAndWait {
       let one = try fresh.existingObject(with: one.objectID) as! Book; same(order(one), ["c0", "c3", "c1", "c2"], "stored order"); same(one.genres.compactMap(\.name).sorted(), ["g", "h"], "stored many"); one.removeFromChapters(at: 0); same(order(one), ["c3", "c1", "c2"], "remove at")
       one.genres = one.genres.filter { $0.name == "h" }; try fresh.save()
     }
     context.refreshAllObjects(); same(g.books, [two], "others see it"); same(order(one), ["c3", "c1", "c2"], "others see the order")
-    two.mutableSetValue(forKey: "genres").add(h); same(h.books?.count, 2, "mutableSetValue"); two.genres = []
+    two.mutableSetValue(forKey: "genres").add(h); same(h.books?.count, 2, "mutableSetValue"); two.mutableSetValue(forKeyPath: "genres").remove(h); same(h.books?.count, 1, "mutableSetValue by path"); two.mutableSetValue(forKeyPath: "genres").add(h); two.genres = []
     context.delete(h); same(Self.code { try context.save() }, NSValidationRelationshipDeniedDeleteError, "deny"); context.rollback(); check(!h.isDeleted, "undeleted")
     context.delete(one); try context.save(); same(h.books?.count, 0, "nullified"); same(try context.count(for: NSFetchRequest<Chapter>(entityName: "Chapter")), 1, "cascade in order"); same(a.books?.allObjects as? [Book], [two], "nullified in one to many")
   }

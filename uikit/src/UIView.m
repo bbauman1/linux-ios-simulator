@@ -457,6 +457,8 @@ void SIMUpdateStaleProperties(void) {
 // Layout can dirty more layout (a constraint changed in viewDidLayoutSubviews),
 // so repeat until it settles, within reason.
 - (void)layoutIfNeeded {
+  // The app may replace this view while it lays out, for example a bar's content by changing its buttons.
+  __attribute__((objc_precise_lifetime)) UIView *kept = self; (void)kept;
   for (int i = 0; i < 10; i++) {
     [self simSolveIfNeeded];
     NSUInteger before = SIMLayoutStamp;
@@ -529,6 +531,7 @@ void SIMUpdateStaleProperties(void) {
 }
 - (void)layoutSublayersOfLayer:(CALayer *)l {
   if (l != _layer) return;
+  __attribute__((objc_precise_lifetime)) UIView *kept = self; (void)kept;
   UIViewController *vc = self.simViewController;
   __weak UIView *weak = self;
   void (^again)(void) = ^{ [weak setNeedsLayout]; };

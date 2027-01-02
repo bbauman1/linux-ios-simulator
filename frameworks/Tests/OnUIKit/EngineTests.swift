@@ -54,6 +54,19 @@ import SimSound
     let echo = AVAudioEngine(), given = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 10)!, out = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 10)!; given.frameLength = 10; out.frameLength = 10; given.floatChannelData![0][0] = 42
     try echo.enableManualRenderingMode(.realtime, format: format, maximumFrameCount: 10); same(echo.inputNode.outputFormat(forBus: 0).sampleRate, 44100, "its rate"); echo.connect(echo.inputNode, to: echo.mainMixerNode, format: nil); echo.connect(echo.mainMixerNode, to: echo.outputNode, format: format)
     _ = echo.inputNode.setManualRenderingInputPCMFormat(format) { _ in UnsafePointer(given.audioBufferList) }; try echo.start(); same(echo.manualRenderingBlock(10, out.mutableAudioBufferList, nil), .success, "by hand"); same(out.floatChannelData![0][0], 42, "goes through"); echo.stop()
+    // A streaming player: it reads its input into the list that the engine writes to, and something that changes the speed reads ahead.
+    let stream = AVAudioEngine(), faster = AVAudioUnitTimePitch(), stereo = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 44100, channels: 2, interleaved: true)!; stream.attach(faster); faster.rate = 2
+    try stream.enableManualRenderingMode(.realtime, format: stereo, maximumFrameCount: 256); let shared = AudioBufferList.allocate(maximumBuffers: 1), place = UnsafeMutablePointer<Float>.allocate(capacity: 512); var asked: [UInt32] = [], seen = 0
+    _ = stream.inputNode.setManualRenderingInputPCMFormat(stereo) { n in
+      asked.append(n); for i in 0..<min(Int(n), 256) { let x = sin(Float(seen + i) * 0.1) / 2; place[i * 2] = x; place[i * 2 + 1] = x }
+      seen += Int(n); shared[0].mDataByteSize = n * 8; return UnsafePointer(shared.unsafeMutablePointer)
+    }
+    stream.connect(stream.inputNode, to: faster, format: nil); stream.connect(faster, to: stream.mainMixerNode, format: nil); try stream.start(); var loudest: Float = 0, sizes = Set<UInt32>()
+    for _ in 0..<40 {
+      shared[0] = .init(mNumberChannels: 2, mDataByteSize: 200 * 8, mData: place); _ = stream.manualRenderingBlock(200, shared.unsafeMutablePointer, nil)
+      sizes.insert(shared[0].mDataByteSize); loudest = max(loudest, (0..<400).map { abs(place[$0]) }.max()!)
+    }
+    check((asked.max() ?? 999) <= 256, "asked for at most the longest round"); near(Double(seen), 16000, 3000, "twice as fast"); same(sizes, [1600], "the size of what it made"); near(Double(loudest), 0.5, 0.2, "how loud"); stream.stop(); place.deallocate(); free(shared.unsafeMutablePointer)
     // Another speed starts without fading in, and leaves nothing behind.
     let pitch = AVAudioUnitTimePitch(), steady = AVAudioSourceNode(format: format) { _, _, count, list in for buffer in UnsafeMutableAudioBufferListPointer(list) { let p = buffer.mData!.assumingMemoryBound(to: Float.self); for i in 0..<Int(count) { p[i] = 0.5 } }; return 0 }
     engine.attach(pitch); engine.attach(steady); engine.connect(steady, to: pitch, format: format); engine.connect(pitch, to: engine.mainMixerNode, format: format); try engine.start(); check(try go(4096).allSatisfy { $0 == 0.5 }, "steady from the start"); pitch.rate = 2; _ = try go(4096); pitch.rate = 1; check(try go(4096).allSatisfy { $0 == 0.5 }, "and after another speed"); engine.stop()
