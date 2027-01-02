@@ -153,11 +153,11 @@ def header(n, files):
         with open(f'{d}/{n}.h', 'w') as f: f.write('#ifdef __swift__\n' + (open(own(n)).read() if has else '#import <Foundation/Foundation.h>\n') + f'#else\n#include_next <{n}/{n}.h>\n#endif\n')
         module(f'{n}.h'); return ['-import-underlying-module'] if has else [], lambda: None
     if has: shutil.copy(types, f'{d}/{n}Types.h'); module(f'{n}Types.h'); flags += ['-import-underlying-module']
-    head, body = constants(n, files)
+    head, body = constants(n, files); numbers = []
     if n in SHARED: body += s.constants
     if n in refs.CLASSES:
         texts = [open(f).read() for f in files]; named = s.plain | dict.fromkeys(re.findall(r'NS_ENUM\(\w+, (\w+)\)', '\n'.join(s.header)))
-        head, body = refs.constants(texts); body += s.constants; swift, c, left = refs.functions(n, [refs.prepare(n, open(f).read()) for f in swift_files(folder(n))], named); head += ['#pragma clang arc_cf_code_audited begin', *c, '#pragma clang arc_cf_code_audited end']; s.left += left
+        head, numbers, body = refs.constants(texts); body += s.constants; swift, c, left = refs.functions(n, [refs.prepare(n, open(f).read()) for f in swift_files(folder(n))], named); head += ['#pragma clang arc_cf_code_audited begin', *c, '#pragma clang arc_cf_code_audited end']; s.left += left
         with open(f'{tmp}/{n}/{n}ForC.swift', 'w') as f: f.write('import Foundation\n' + ('import Metal\n' if n == 'CoreVideo' else '') + '\n'.join(swift) + '\n')
         flags += [f'{tmp}/{n}/{n}ForC.swift']
     if body:
@@ -188,6 +188,7 @@ def header(n, files):
         open(f'{d}/{n}-Swift.h', 'w').write(t)
         with open(f'{d}/{n}.h', 'w') as f:
             f.write(f'// {n} for Objective-C. The classes are Swift ones.\n#import <Foundation/Foundation.h>\n' + (f'#import <{n}/{n}Types.h>\n' if has else '') + before + f'#import <{n}/{n}-Swift.h>\n')
+            if numbers: f.write('// Swift has its own. Headers of an app use these.\n#ifdef __swift__\n#define SIM_C __attribute__((swift_private))\n#else\n#define SIM_C\n#endif\n' + '\n'.join(numbers) + '\n#undef SIM_C\n')
             if head: f.write('#ifndef __swift__  // Swift has these from its own module.\n' + '\n'.join(head) + '\n#endif\n')
             if os.path.exists(more): f.write(open(more).read())
         for h in PARTS.get(n, '').split(): open(f'{d}/{h}.h', 'w').write(f'#import <{n}/{n}.h>\n')

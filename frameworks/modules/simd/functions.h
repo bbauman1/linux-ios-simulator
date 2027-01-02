@@ -5,7 +5,13 @@
 #pragma clang diagnostic ignored "-Wpsabi"  // everything is inline, so how vectors are passed never matters
 #include <math.h>
 
+#ifdef __swift__  // Only for what else is in an app's headers. Swift has its own functions.
+#define TAPSIM_SIMD static inline __attribute__((overloadable, always_inline, unused, swift_private))
+#define TAPSIM_SIMD_VALUE __attribute__((unused, swift_private))
+#else
 #define TAPSIM_SIMD static inline __attribute__((overloadable, always_inline, unused))
+#define TAPSIM_SIMD_VALUE __attribute__((unused))
+#endif
 
 TAPSIM_SIMD simd_float2 simd_make_float2(float x, float y) { simd_float2 r; r.x = x, r.y = y; return r; }
 TAPSIM_SIMD simd_float2 simd_make_float2(simd_float2 v) { return v; }
@@ -332,7 +338,7 @@ static inline __attribute__((overloadable, unused)) float tapsim_solve(simd_floa
 }
 TAPSIM_SIMD simd_float2x2 simd_inverse(simd_float2x2 m) { simd_float2x2 r; tapsim_solve(m, &r); return r; }
 TAPSIM_SIMD float simd_determinant(simd_float2x2 m) { simd_float2x2 r; return tapsim_solve(m, &r); }
-static const simd_float2x2 matrix_identity_float2x2 __attribute__((unused)) = {{{1, 0}, {0, 1}}};
+static const simd_float2x2 matrix_identity_float2x2 TAPSIM_SIMD_VALUE = {{{1, 0}, {0, 1}}};
 TAPSIM_SIMD simd_float3x3 simd_diagonal_matrix(simd_float3 d) { simd_float3x3 m; for (int i = 0; i < 3; i++) m.columns[i] = (simd_float3)0, m.columns[i][i] = d[i]; return m; }
 // Gauss and Jordan, as in Swift
 static inline __attribute__((overloadable, unused)) float tapsim_solve(simd_float3x3 a, simd_float3x3 *out) {
@@ -348,7 +354,7 @@ static inline __attribute__((overloadable, unused)) float tapsim_solve(simd_floa
 }
 TAPSIM_SIMD simd_float3x3 simd_inverse(simd_float3x3 m) { simd_float3x3 r; tapsim_solve(m, &r); return r; }
 TAPSIM_SIMD float simd_determinant(simd_float3x3 m) { simd_float3x3 r; return tapsim_solve(m, &r); }
-static const simd_float3x3 matrix_identity_float3x3 __attribute__((unused)) = {{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}};
+static const simd_float3x3 matrix_identity_float3x3 TAPSIM_SIMD_VALUE = {{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}};
 TAPSIM_SIMD simd_float4x4 simd_diagonal_matrix(simd_float4 d) { simd_float4x4 m; for (int i = 0; i < 4; i++) m.columns[i] = (simd_float4)0, m.columns[i][i] = d[i]; return m; }
 // Gauss and Jordan, as in Swift
 static inline __attribute__((overloadable, unused)) float tapsim_solve(simd_float4x4 a, simd_float4x4 *out) {
@@ -364,7 +370,7 @@ static inline __attribute__((overloadable, unused)) float tapsim_solve(simd_floa
 }
 TAPSIM_SIMD simd_float4x4 simd_inverse(simd_float4x4 m) { simd_float4x4 r; tapsim_solve(m, &r); return r; }
 TAPSIM_SIMD float simd_determinant(simd_float4x4 m) { simd_float4x4 r; return tapsim_solve(m, &r); }
-static const simd_float4x4 matrix_identity_float4x4 __attribute__((unused)) = {{{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}, {0, 0, 0, 1}}};
+static const simd_float4x4 matrix_identity_float4x4 TAPSIM_SIMD_VALUE = {{{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}, {0, 0, 0, 1}}};
 
 TAPSIM_SIMD simd_quatf simd_quaternion(simd_float4 v) { simd_quatf q = {v}; return q; }
 TAPSIM_SIMD simd_quatf simd_quaternion(float ix, float iy, float iz, float r) { return simd_quaternion(simd_make_float4(ix, iy, iz, r)); }
@@ -589,7 +595,7 @@ static inline __attribute__((overloadable, unused)) double tapsim_solve(simd_dou
 }
 TAPSIM_SIMD simd_double2x2 simd_inverse(simd_double2x2 m) { simd_double2x2 r; tapsim_solve(m, &r); return r; }
 TAPSIM_SIMD double simd_determinant(simd_double2x2 m) { simd_double2x2 r; return tapsim_solve(m, &r); }
-static const simd_double2x2 matrix_identity_double2x2 __attribute__((unused)) = {{{1, 0}, {0, 1}}};
+static const simd_double2x2 matrix_identity_double2x2 TAPSIM_SIMD_VALUE = {{{1, 0}, {0, 1}}};
 TAPSIM_SIMD simd_double3x3 simd_diagonal_matrix(simd_double3 d) { simd_double3x3 m; for (int i = 0; i < 3; i++) m.columns[i] = (simd_double3)0, m.columns[i][i] = d[i]; return m; }
 // Gauss and Jordan, as in Swift
 static inline __attribute__((overloadable, unused)) double tapsim_solve(simd_double3x3 a, simd_double3x3 *out) {
@@ -605,7 +611,7 @@ static inline __attribute__((overloadable, unused)) double tapsim_solve(simd_dou
 }
 TAPSIM_SIMD simd_double3x3 simd_inverse(simd_double3x3 m) { simd_double3x3 r; tapsim_solve(m, &r); return r; }
 TAPSIM_SIMD double simd_determinant(simd_double3x3 m) { simd_double3x3 r; return tapsim_solve(m, &r); }
-static const simd_double3x3 matrix_identity_double3x3 __attribute__((unused)) = {{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}};
+static const simd_double3x3 matrix_identity_double3x3 TAPSIM_SIMD_VALUE = {{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}};
 TAPSIM_SIMD simd_double4x4 simd_diagonal_matrix(simd_double4 d) { simd_double4x4 m; for (int i = 0; i < 4; i++) m.columns[i] = (simd_double4)0, m.columns[i][i] = d[i]; return m; }
 // Gauss and Jordan, as in Swift
 static inline __attribute__((overloadable, unused)) double tapsim_solve(simd_double4x4 a, simd_double4x4 *out) {
@@ -621,7 +627,7 @@ static inline __attribute__((overloadable, unused)) double tapsim_solve(simd_dou
 }
 TAPSIM_SIMD simd_double4x4 simd_inverse(simd_double4x4 m) { simd_double4x4 r; tapsim_solve(m, &r); return r; }
 TAPSIM_SIMD double simd_determinant(simd_double4x4 m) { simd_double4x4 r; return tapsim_solve(m, &r); }
-static const simd_double4x4 matrix_identity_double4x4 __attribute__((unused)) = {{{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}, {0, 0, 0, 1}}};
+static const simd_double4x4 matrix_identity_double4x4 TAPSIM_SIMD_VALUE = {{{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}, {0, 0, 0, 1}}};
 
 TAPSIM_SIMD simd_quatd simd_quaternion(simd_double4 v) { simd_quatd q = {v}; return q; }
 TAPSIM_SIMD simd_quatd simd_quaternion(double ix, double iy, double iz, double r) { return simd_quaternion(simd_make_double4(ix, iy, iz, r)); }
@@ -998,4 +1004,5 @@ TAPSIM_SIMD simd_double4x4 matrix_from_diagonal(simd_double4 d) { return simd_di
 TAPSIM_SIMD simd_double4x4 matrix_invert(simd_double4x4 m) { return simd_inverse(m); }
 TAPSIM_SIMD double matrix_determinant(simd_double4x4 m) { return simd_determinant(m); }
 #undef TAPSIM_SIMD
+#undef TAPSIM_SIMD_VALUE
 #endif

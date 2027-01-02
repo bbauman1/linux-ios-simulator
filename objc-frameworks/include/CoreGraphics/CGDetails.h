@@ -9,7 +9,7 @@ CG_EXTERN CFStringRef _Nullable CGImageGetUTType(CGImageRef _Nullable image);
 CG_EXTERN CGColorRenderingIntent CGImageGetRenderingIntent(CGImageRef _Nullable image);
 CG_EXTERN const CGFloat *_Nullable CGImageGetDecode(CGImageRef _Nullable image);
 CG_EXTERN bool CGImageGetShouldInterpolate(CGImageRef _Nullable image);
-typedef uint32_t CGImageByteOrderInfo, CGImagePixelFormatInfo;
+typedef uint32_t CGImagePixelFormatInfo;
 enum { kCGImagePixelFormatMask = 0xF0000, kCGImagePixelFormatPacked = 0 };
 enum { kCGImageByteOrderMask = 0x7000, kCGImageByteOrderDefault = 0, kCGImageByteOrder16Little = 1 << 12, kCGImageByteOrder16Big = 3 << 12 };
 CG_EXTERN CGImageByteOrderInfo CGImageGetByteOrderInfo(CGImageRef _Nullable image);

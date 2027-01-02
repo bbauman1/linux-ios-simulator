@@ -284,3 +284,7 @@ SKViewDelegate
 SKWarpGeometryGrid
  destPosition(at:) destPositionAtIndex:
  sourcePosition(at:) sourcePositionAtIndex:
+SKRenderer
+ render(withViewport:commandBuffer:renderPassDescriptor:) renderWithViewport:commandBuffer:renderPassDescriptor:
+ render(withViewport:renderCommandEncoder:renderPassDescriptor:commandQueue:) renderWithViewport:renderCommandEncoder:renderPassDescriptor:commandQueue:
+ update(atTime:) updateAtTime:

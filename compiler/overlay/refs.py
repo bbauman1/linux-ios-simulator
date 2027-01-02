@@ -78,6 +78,6 @@ def constants(files):
                 m = re.match(r'\s*(k\w+)(?:: (\w+))? = (.*?)(?: as CFString)?\s*(?://.*)?$', p)
                 if not m: continue
                 if re.fullmatch(r'"[^"\\]*"', m[3]): head.append(f'extern const CFStringRef {m[1]};'); body.append(f'const void *const {m[1]} = (const void *)@{m[3]};')
-                elif k := re.fullmatch(r'code\("(.{4})"\)', m[3]): numbers.setdefault('OSType', []).append(f'{m[1]} = {int.from_bytes(k[1].encode("latin-1"), "big")}u')
-                elif m[2] in ('OSType', 'CVReturn') and re.fullmatch(r'-?(0x)?[\da-fA-F]+', m[3]): numbers.setdefault(m[2], []).append(f'{m[1]} = {int(m[3], 0)}')
-    return head + [f'enum : {t} {{ {", ".join(v)} }};' for t, v in numbers.items()], body
+                elif k := re.fullmatch(r'code\("(.{4})"\)', m[3]): numbers.setdefault('OSType', []).append(f'{m[1]} SIM_C = {int.from_bytes(k[1].encode("latin-1"), "big")}u')
+                elif m[2] in ('OSType', 'CVReturn') and re.fullmatch(r'-?(0x)?[\da-fA-F]+', m[3]): numbers.setdefault(m[2], []).append(f'{m[1]} SIM_C = {int(m[3], 0)}')
+    return head, [f'enum : {t} {{ {", ".join(v)} }};' for t, v in numbers.items()], body
