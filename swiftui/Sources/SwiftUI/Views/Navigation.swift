@@ -1089,7 +1089,8 @@ private struct FewerButtons<Content: View, All: View, Row: View>: View {
     let content: Content, symbol: String, all: All
     let row: @MainActor ([ChildView]) -> Row
     var body: some View {
-        ChildrenReader(content) { children in
+        // These are only counted, so they don't open anything.
+        ChildrenReader(content.stopsPreference(PresentationKey.self, true)) { children in
             let count = children.count
             ViewThatFits(in: .horizontal) {
                 all
