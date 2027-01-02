@@ -194,6 +194,14 @@
    "body": "Small SwiftUI improvements for lists and moving pages.\n\n- The marks of a list in editing have the names, roles and sizes from Apple's accessibility tree (\"remove\" with the identifier minus.circle.fill, and \"Reorder\" as a button as high as the row). Handles can be grabbed along their whole height.\n- Shapes that stay the same keep their layout while a page moves: 600 moving circles take 8% less processor time a frame.\n\nChecked: all SwiftUI tests with and without the system frameworks, and 86 pictures of five test apps are unchanged.",
    "since": 1798866893.155697,
    "hurry": false
+  },
+  {
+   "pr": 1000323,
+   "branch": "uikit/core",
+   "sha": "552da0666191efd6794ebfb1dbaae1cad0414eb0",
+   "title": "Rows with pickers, timers with a target, and the older launch method",
+   "body": "Found by running open source example apps (Eureka, preview-transition and others) page by page.\n\n- **Rows of a table** whose cell has empty labels and an app's own views held by constraints now get the height that these views ask for. Pickers that open between rows were 44 points high.\n- **Timers with a target** wait for their interval before they fire the first time, and keep their `userInfo`. Two timers inside the network service and map modules fired at once for the same reason.\n- **Patterns** such as `if case let font as UIFont = value` build.\n- **`applicationDidFinishLaunching(_:)`** is called in apps that don't have the newer method.\n\nTests: new ones for the rows, the timers and the launch method. The map control's timer has no test of its own.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
+   "since": 1798867468.3010013
   }
  ],
  "refused": {
@@ -220,8 +228,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798867460.7380536,
-  "beat": 1798867460.7380538
+  "since": 1798867470.477574,
+  "beat": 1798867470.477574
  },
  "limit": 8,
  "runs": [
@@ -585,7 +593,7 @@
   1000310,
   1000313
  ],
- "last": 1000322,
+ "last": 1000323,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
