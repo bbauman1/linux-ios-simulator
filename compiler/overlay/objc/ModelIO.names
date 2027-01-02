@@ -1,0 +1,291 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+MDLAnimatedMatrix4x4
+ double4x4Value(atTime:) double4x4AtTime:
+ float4x4Value(atTime:) float4x4AtTime:
+ setDouble4x4(_:atTime:) setDouble4x4:atTime:
+ setFloat4x4(_:atTime:) setFloat4x4:atTime:
+MDLAnimatedQuaternion
+ doubleQuaternionValue(atTime:) doubleQuaternionAtTime:
+ floatQuaternionValue(atTime:) floatQuaternionAtTime:
+ setDoubleQuaternion(_:atTime:) setDoubleQuaternion:atTime:
+ setFloatQuaternion(_:atTime:) setFloatQuaternion:atTime:
+MDLAnimatedQuaternionArray
+ init(elementCount:) initWithElementCount:
+MDLAnimatedScalar
+ doubleValue(atTime:) doubleAtTime:
+ floatValue(atTime:) floatAtTime:
+ setDouble(_:atTime:) setDouble:atTime:
+ setFloat(_:atTime:) setFloat:atTime:
+MDLAnimatedScalarArray
+ init(elementCount:) initWithElementCount:
+MDLAnimatedVector2
+ double2Value(atTime:) double2AtTime:
+ float2Value(atTime:) float2AtTime:
+ setDouble2(_:atTime:) setDouble2:atTime:
+ setFloat2(_:atTime:) setFloat2:atTime:
+MDLAnimatedVector3
+ double3Value(atTime:) double3AtTime:
+ float3Value(atTime:) float3AtTime:
+ setDouble3(_:atTime:) setDouble3:atTime:
+ setFloat3(_:atTime:) setFloat3:atTime:
+MDLAnimatedVector3Array
+ init(elementCount:) initWithElementCount:
+MDLAnimatedVector4
+ double4Value(atTime:) double4AtTime:
+ float4Value(atTime:) float4AtTime:
+ setDouble4(_:atTime:) setDouble4:atTime:
+ setFloat4(_:atTime:) setFloat4:atTime:
+MDLAsset
+ add(_:) addObject:
+ boundingBox(atTime:) boundingBoxAtTime:
+ canExportFileExtension(_:) canExportFileExtension:
+ canImportFileExtension(_:) canImportFileExtension:
+ childObjects(of:) childObjectsOfClass:
+ export(to:) exportAssetToURL:error:
+ init(bufferAllocator:) initWithBufferAllocator:
+ init(url:) initWithURL:
+ init(url:vertexDescriptor:bufferAllocator:) initWithURL:vertexDescriptor:bufferAllocator:
+ init(url:vertexDescriptor:bufferAllocator:preserveTopology:error:) initWithURL:vertexDescriptor:bufferAllocator:preserveTopology:error:
+ object(at:) objectAtIndex:
+ object(atPath:) objectAtPath:
+ placeLightProbes(withDensity:heuristic:using:) placeLightProbesWithDensity:heuristic:usingIrradianceDataSource:
+ remove(_:) removeObject:
+ url URL
+MDLAssetResolver
+ canResolveAssetNamed(_:) canResolveAssetNamed:
+ resolveAssetNamed(_:) resolveAssetNamed:
+MDLBundleAssetResolver
+ init(bundle:) initWithBundle:
+MDLCamera
+ bokehKernel(withSize:) bokehKernelWithSize:
+ frameBoundingBox(_:setNearAndFar:) frameBoundingBox:setNearAndFar:
+ look(at:) lookAt:
+ look(at:from:) lookAt:from:
+ ray(to:forViewPort:) rayTo:forViewPort:
+MDLCheckerboardTexture
+ init(divisions:name:dimensions:channelCount:channelEncoding:color1:color2:) initWithDivisions:name:dimensions:channelCount:channelEncoding:color1:color2:
+MDLColorSwatchTexture
+ init(colorGradientFrom:to:name:textureDimensions:) initWithColorGradientFrom:toColor:name:textureDimensions:
+ init(colorTemperatureGradientFrom:toColorTemperature:name:textureDimensions:) initWithColorTemperatureGradientFrom:toColorTemperature:name:textureDimensions:
+MDLLight
+ irradiance(atPoint:) irradianceAtPoint:
+ irradiance(atPoint:colorSpace:) irradianceAtPoint:colorSpace:
+MDLLightProbe
+ generateSphericalHarmonics(fromIrradiance:) generateSphericalHarmonicsFromIrradiance:
+ init(reflectiveTexture:irradianceTexture:) initWithReflectiveTexture:irradianceTexture:
+ init(textureSize:forLocation:lightsToConsider:objectsToConsider:reflectiveCubemap:irradianceCubemap:) lightProbeWithTextureSize:forLocation:lightsToConsider:objectsToConsider:reflectiveCubemap:irradianceCubemap:
+MDLLightProbeIrradianceDataSource
+ sphericalHarmonicsCoefficients(atPosition:) sphericalHarmonicsCoefficientsAtPosition:
+MDLMaterial
+ init(name:scatteringFunction:) initWithName:scatteringFunction:
+ loadTextures(using:) loadTexturesUsingResolver:
+ properties(with:) propertiesWithSemantic:
+ property(with:) propertyWithSemantic:
+ propertyNamed(_:) propertyNamed:
+ remove(_:) removeProperty:
+ resolveTextures(with:) resolveTexturesWithResolver:
+ setProperty(_:) setProperty:
+MDLMaterialProperty
+ init(name:semantic:) initWithName:semantic:
+ init(name:semantic:color:) initWithName:semantic:color:
+ init(name:semantic:float2:) initWithName:semantic:float2:
+ init(name:semantic:float3:) initWithName:semantic:float3:
+ init(name:semantic:float4:) initWithName:semantic:float4:
+ init(name:semantic:float:) initWithName:semantic:float:
+ init(name:semantic:matrix4x4:) initWithName:semantic:matrix4x4:
+ init(name:semantic:string:) initWithName:semantic:string:
+ init(name:semantic:textureSampler:) initWithName:semantic:textureSampler:
+ init(name:semantic:url:) initWithName:semantic:URL:
+ setProperties(_:) setProperties:
+ urlValue URLValue
+MDLMaterialPropertyConnection
+ init(output:input:) initWithOutput:input:
+MDLMaterialPropertyGraph
+ init(nodes:connections:) initWithNodes:connections:
+MDLMaterialPropertyNode
+ init(inputs:outputs:evaluationFunction:) initWithInputs:outputs:evaluationFunction:
+MDLMatrix4x4Array
+ init(elementCount:) initWithElementCount:
+MDLMesh
+ addAttribute(withName:format:) addAttributeWithName:format:
+ addAttribute(withName:format:type:data:stride:) addAttributeWithName:format:type:data:stride:
+ addAttribute(withName:format:type:data:stride:time:) addAttributeWithName:format:type:data:stride:time:
+ addNormals(withAttributeNamed:creaseThreshold:) addNormalsWithAttributeNamed:creaseThreshold:
+ addOrthTanBasis(forTextureCoordinateAttributeNamed:normalAttributeNamed:tangentAttributeNamed:) addOrthTanBasisForTextureCoordinateAttributeNamed:normalAttributeNamed:tangentAttributeNamed:
+ addTangentBasis(forTextureCoordinateAttributeNamed:normalAttributeNamed:tangentAttributeNamed:) addTangentBasisForTextureCoordinateAttributeNamed:normalAttributeNamed:tangentAttributeNamed:
+ addTangentBasis(forTextureCoordinateAttributeNamed:tangentAttributeNamed:bitangentAttributeNamed:) addTangentBasisForTextureCoordinateAttributeNamed:tangentAttributeNamed:bitangentAttributeNamed:
+ addUnwrappedTextureCoordinates(forAttributeNamed:) addUnwrappedTextureCoordinatesForAttributeNamed:
+ flipTextureCoordinates(inAttributeNamed:) flipTextureCoordinatesInAttributeNamed:
+ generateAmbientOcclusionTexture(withQuality:attenuationFactor:objectsToConsider:vertexAttributeNamed:materialPropertyNamed:) generateAmbientOcclusionTextureWithQuality:attenuationFactor:objectsToConsider:vertexAttributeNamed:materialPropertyNamed:
+ generateAmbientOcclusionTexture(withSize:raysPerSample:attenuationFactor:objectsToConsider:vertexAttributeNamed:materialPropertyNamed:) generateAmbientOcclusionTextureWithSize:raysPerSample:attenuationFactor:objectsToConsider:vertexAttributeNamed:materialPropertyNamed:
+ generateAmbientOcclusionVertexColors(withQuality:attenuationFactor:objectsToConsider:vertexAttributeNamed:) generateAmbientOcclusionVertexColorsWithQuality:attenuationFactor:objectsToConsider:vertexAttributeNamed:
+ generateAmbientOcclusionVertexColors(withRaysPerSample:attenuationFactor:objectsToConsider:vertexAttributeNamed:) generateAmbientOcclusionVertexColorsWithRaysPerSample:attenuationFactor:objectsToConsider:vertexAttributeNamed:
+ generateLightMapTexture(withQuality:lightsToConsider:objectsToConsider:vertexAttributeNamed:materialPropertyNamed:) generateLightMapTextureWithQuality:lightsToConsider:objectsToConsider:vertexAttributeNamed:materialPropertyNamed:
+ generateLightMapTexture(withTextureSize:lightsToConsider:objectsToConsider:vertexAttributeNamed:materialPropertyNamed:) generateLightMapTextureWithTextureSize:lightsToConsider:objectsToConsider:vertexAttributeNamed:materialPropertyNamed:
+ generateLightMapVertexColorsWithLights(toConsider:objectsToConsider:vertexAttributeNamed:) generateLightMapVertexColorsWithLightsToConsider:objectsToConsider:vertexAttributeNamed:
+ init(boxWithExtent:segments:inwardNormals:geometryType:allocator:) initBoxWithExtent:segments:inwardNormals:geometryType:allocator:
+ init(bufferAllocator:) initWithBufferAllocator:
+ init(capsuleWithExtent:cylinderSegments:hemisphereSegments:inwardNormals:geometryType:allocator:) initCapsuleWithExtent:cylinderSegments:hemisphereSegments:inwardNormals:geometryType:allocator:
+ init(coneWithExtent:segments:inwardNormals:cap:geometryType:allocator:) initConeWithExtent:segments:inwardNormals:cap:geometryType:allocator:
+ init(cylinderWithExtent:segments:inwardNormals:topCap:bottomCap:geometryType:allocator:) initCylinderWithExtent:segments:inwardNormals:topCap:bottomCap:geometryType:allocator:
+ init(hemisphereWithExtent:segments:inwardNormals:cap:geometryType:allocator:) initHemisphereWithExtent:segments:inwardNormals:cap:geometryType:allocator:
+ init(icosahedronWithExtent:inwardNormals:geometryType:allocator:) initIcosahedronWithExtent:inwardNormals:geometryType:allocator:
+ init(planeWithExtent:segments:geometryType:allocator:) initPlaneWithExtent:segments:geometryType:allocator:
+ init(sphereWithExtent:segments:inwardNormals:geometryType:allocator:) initSphereWithExtent:segments:inwardNormals:geometryType:allocator:
+ init(vertexBuffer:vertexCount:descriptor:submeshes:) initWithVertexBuffer:vertexCount:descriptor:submeshes:
+ init(vertexBuffers:vertexCount:descriptor:submeshes:) initWithVertexBuffers:vertexCount:descriptor:submeshes:
+ makeVerticesUniqueAndReturnError() makeVerticesUniqueAndReturnError:
+ newBox(withDimensions:segments:geometryType:inwardNormals:allocator:) newBoxWithDimensions:segments:geometryType:inwardNormals:allocator:
+ newCapsule(withHeight:radii:radialSegments:verticalSegments:hemisphereSegments:geometryType:inwardNormals:allocator:) newCapsuleWithHeight:radii:radialSegments:verticalSegments:hemisphereSegments:geometryType:inwardNormals:allocator:
+ newCylinder(withHeight:radii:radialSegments:verticalSegments:geometryType:inwardNormals:allocator:) newCylinderWithHeight:radii:radialSegments:verticalSegments:geometryType:inwardNormals:allocator:
+ newEllipsoid(withRadii:radialSegments:verticalSegments:geometryType:inwardNormals:hemisphere:allocator:) newEllipsoidWithRadii:radialSegments:verticalSegments:geometryType:inwardNormals:hemisphere:allocator:
+ newEllipticalCone(withHeight:radii:radialSegments:verticalSegments:geometryType:inwardNormals:allocator:) newEllipticalConeWithHeight:radii:radialSegments:verticalSegments:geometryType:inwardNormals:allocator:
+ newIcosahedron(withRadius:inwardNormals:geometryType:allocator:) newIcosahedronWithRadius:inwardNormals:geometryType:allocator:
+ newPlane(withDimensions:segments:geometryType:allocator:) newPlaneWithDimensions:segments:geometryType:allocator:
+ newSubdividedMesh(_:submeshIndex:subdivisionLevels:) newSubdividedMesh:submeshIndex:subdivisionLevels:
+ removeAttributeNamed(_:) removeAttributeNamed:
+ replaceAttributeNamed(_:with:) replaceAttributeNamed:withData:
+ updateAttributeNamed(_:with:) updateAttributeNamed:withData:
+ vertexAttributeData(forAttributeNamed:) vertexAttributeDataForAttributeNamed:
+ vertexAttributeData(forAttributeNamed:as:) vertexAttributeDataForAttributeNamed:asFormat:
+MDLMeshBuffer
+ fill(_:offset:) fillData:offset:
+MDLMeshBufferAllocator
+ newBuffer(_:type:) newBuffer:type:
+ newBuffer(from:data:type:) newBufferFromZone:data:type:
+ newBuffer(from:length:type:) newBufferFromZone:length:type:
+ newBuffer(with:type:) newBufferWithData:type:
+ newZone(_:) newZone:
+ newZoneForBuffers(withSize:andType:) newZoneForBuffersWithSize:andType:
+MDLMeshBufferData
+ init(type:data:) initWithType:data:
+ init(type:length:) initWithType:length:
+MDLMeshBufferMap
+ init(bytes:deallocator:) initWithBytes:deallocator:
+MDLNoiseTexture
+ init(cellularNoiseWithFrequency:name:textureDimensions:channelEncoding:) initCellularNoiseWithFrequency:name:textureDimensions:channelEncoding:
+ init(scalarNoiseWithSmoothness:name:textureDimensions:channelCount:channelEncoding:grayscale:) initScalarNoiseWithSmoothness:name:textureDimensions:channelCount:channelEncoding:grayscale:
+ init(vectorNoiseWithSmoothness:name:textureDimensions:channelEncoding:) initVectorNoiseWithSmoothness:name:textureDimensions:channelEncoding:
+MDLNormalMapTexture
+ init(byGeneratingNormalMapWith:name:smoothness:contrast:) initByGeneratingNormalMapWithTexture:name:smoothness:contrast:
+MDLObject
+ addChild(_:) addChild:
+ atPath(_:) objectAtPath:
+ boundingBox(atTime:) boundingBoxAtTime:
+ enumerateChildObjects(of:root:using:stopPointer:) enumerateChildObjectsOfClass:root:usingBlock:stopPointer:
+MDLObjectContainerComponent
+ add(_:) addObject:
+ remove(_:) removeObject:
+MDLPackedJointAnimation
+ init(name:jointPaths:) initWithName:jointPaths:
+MDLPathAssetResolver
+ init(path:) initWithPath:
+MDLPhotometricLight
+ generateCubemap(fromLight:) generateCubemapFromLight:
+ generateSphericalHarmonics(fromLight:) generateSphericalHarmonicsFromLight:
+ generateTexture(_:) generateTexture:
+ init(iesProfile:) initWithIESProfile:
+MDLPhysicallyPlausibleLight
+ setColorByTemperature(_:) setColorByTemperature:
+MDLRelativeAssetResolver
+ init(asset:) initWithAsset:
+MDLSkeleton
+ init(name:jointPaths:) initWithName:jointPaths:
+MDLSkyCubeTexture
+ init(name:channelEncoding:textureDimensions:turbidity:sunElevation:sunAzimuth:upperAtmosphereScattering:groundAlbedo:) initWithName:channelEncoding:textureDimensions:turbidity:sunElevation:sunAzimuth:upperAtmosphereScattering:groundAlbedo:
+ init(name:channelEncoding:textureDimensions:turbidity:sunElevation:upperAtmosphereScattering:groundAlbedo:) initWithName:channelEncoding:textureDimensions:turbidity:sunElevation:upperAtmosphereScattering:groundAlbedo:
+ update() updateTexture
+MDLSubmesh
+ indexBuffer(asIndexType:) indexBufferAsIndexType:
+ init(indexBuffer:indexCount:indexType:geometryType:material:) initWithIndexBuffer:indexCount:indexType:geometryType:material:
+ init(mdlSubmesh:indexType:geometryType:) initWithMDLSubmesh:indexType:geometryType:
+ init(name:indexBuffer:indexCount:indexType:geometryType:material:) initWithName:indexBuffer:indexCount:indexType:geometryType:material:
+ init(name:indexBuffer:indexCount:indexType:geometryType:material:topology:) initWithName:indexBuffer:indexCount:indexType:geometryType:material:topology:
+MDLSubmeshTopology
+ init(submesh:) initWithSubmesh:
+MDLTexture
+ imageFromTexture(atLevel:) imageFromTextureAtLevel:
+ init(cubeWithImagesNamed:) textureCubeWithImagesNamed:
+ init(cubeWithImagesNamed:bundle:) textureCubeWithImagesNamed:bundle:
+ init(data:topLeftOrigin:name:dimensions:rowStride:channelCount:channelEncoding:isCube:) initWithData:topLeftOrigin:name:dimensions:rowStride:channelCount:channelEncoding:isCube:
+ init(named:) textureNamed:
+ init(named:assetResolver:) textureNamed:assetResolver:
+ init(named:bundle:) textureNamed:bundle:
+ irradianceTextureCube(with:name:dimensions:) irradianceTextureCubeWithTexture:name:dimensions:
+ irradianceTextureCube(with:name:dimensions:roughness:) irradianceTextureCubeWithTexture:name:dimensions:roughness:
+ texelDataWithBottomLeftOrigin(atMipLevel:create:) texelDataWithBottomLeftOriginAtMipLevel:create:
+ texelDataWithTopLeftOrigin(atMipLevel:create:) texelDataWithTopLeftOriginAtMipLevel:create:
+ write(to:) writeToURL:
+ write(to:level:) writeToURL:level:
+ write(to:type:) writeToURL:type:
+ write(to:type:level:) writeToURL:type:level:
+MDLTransform
+ init(identity:) initWithIdentity
+ init(matrix:) initWithMatrix:
+ init(matrix:resetsTransform:) initWithMatrix:resetsTransform:
+ init(transformComponent:) initWithTransformComponent:
+ init(transformComponent:resetsTransform:) initWithTransformComponent:resetsTransform:
+ rotation(atTime:) rotationAtTime:
+ rotationMatrix(atTime:) rotationMatrixAtTime:
+ scale(atTime:) scaleAtTime:
+ setMatrix(_:forTime:) setMatrix:forTime:
+ setRotation(_:forTime:) setRotation:forTime:
+ setScale(_:forTime:) setScale:forTime:
+ setShear(_:forTime:) setShear:forTime:
+ setTranslation(_:forTime:) setTranslation:forTime:
+ shear(atTime:) shearAtTime:
+ translation(atTime:) translationAtTime:
+MDLTransformComponent
+ globalTransform(with:atTime:) globalTransformWithObject:atTime:
+ localTransform(atTime:) localTransformAtTime:
+ setLocalTransform(_:) setLocalTransform:
+ setLocalTransform(_:forTime:) setLocalTransform:forTime:
+MDLTransformOp
+ double4x4(atTime:) double4x4AtTime:
+ float4x4(atTime:) float4x4AtTime:
+ isInverseOp() IsInverseOp
+MDLTransformStack
+ addMatrixOp(_:inverse:) addMatrixOp:inverse:
+ addOrientOp(_:inverse:) addOrientOp:inverse:
+ addRotateOp(_:order:inverse:) addRotateOp:order:inverse:
+ addRotateXOp(_:inverse:) addRotateXOp:inverse:
+ addRotateYOp(_:inverse:) addRotateYOp:inverse:
+ addRotateZOp(_:inverse:) addRotateZOp:inverse:
+ addScaleOp(_:inverse:) addScaleOp:inverse:
+ addTranslateOp(_:inverse:) addTranslateOp:inverse:
+ animatedValue(withName:) animatedValueWithName:
+ double4x4(atTime:) double4x4AtTime:
+ float4x4(atTime:) float4x4AtTime:
+MDLURLTexture
+ init(url:name:) initWithURL:name:
+ url URL
+MDLUtility
+ convert(toUSDZ:writeTo:) convertToUSDZ:writeToURL:
+MDLVertexAttribute
+ init(name:format:offset:bufferIndex:) initWithName:format:offset:bufferIndex:
+MDLVertexBufferLayout
+ init(stride:) initWithStride:
+MDLVertexDescriptor
+ addOrReplaceAttribute(_:) addOrReplaceAttribute:
+ attributeNamed(_:) attributeNamed:
+ init(vertexDescriptor:) initWithVertexDescriptor:
+ removeAttributeNamed(_:) removeAttributeNamed:
+MDLVoxelArray
+ coarseMesh(using:) coarseMeshUsingAllocator:
+ difference(with:) differenceWithVoxels:
+ index(ofSpatialLocation:) indexOfSpatialLocation:
+ init(asset:divisions:interiorNBWidth:exteriorNBWidth:patchRadius:) initWithAsset:divisions:interiorNBWidth:exteriorNBWidth:patchRadius:
+ init(asset:divisions:interiorShells:exteriorShells:patchRadius:) initWithAsset:divisions:interiorShells:exteriorShells:patchRadius:
+ init(asset:divisions:patchRadius:) initWithAsset:divisions:patchRadius:
+ init(data:boundingBox:voxelExtent:) initWithData:boundingBox:voxelExtent:
+ intersect(with:) intersectWithVoxels:
+ mesh(using:) meshUsingAllocator:
+ setVoxelAtIndex(_:) setVoxelAtIndex:
+ setVoxelsFor(_:divisions:interiorNBWidth:exteriorNBWidth:patchRadius:) setVoxelsForMesh:divisions:interiorNBWidth:exteriorNBWidth:patchRadius:
+ setVoxelsFor(_:divisions:interiorShells:exteriorShells:patchRadius:) setVoxelsForMesh:divisions:interiorShells:exteriorShells:patchRadius:
+ setVoxelsFor(_:divisions:patchRadius:) setVoxelsForMesh:divisions:patchRadius:
+ spatialLocation(ofIndex:) spatialLocationOfIndex:
+ union(with:) unionWithVoxels:
+ voxelBoundingBox(atIndex:) voxelBoundingBoxAtIndex:
+ voxelExists(atIndex:allowAnyX:allowAnyY:allowAnyZ:allowAnyShell:) voxelExistsAtIndex:allowAnyX:allowAnyY:allowAnyZ:allowAnyShell:
+ voxels(within:) voxelsWithinExtent:

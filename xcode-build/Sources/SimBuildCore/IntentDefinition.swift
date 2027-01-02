@@ -44,9 +44,12 @@ struct IntentDefinition {
         }
         for one in rows(root, "INEnums") {
             guard let name = text(one, "INEnumName") else { continue }
-            enumerations.append((name, rows(one, "INEnumValues").compactMap { v in text(v, "INEnumValueName").map { ($0, (v["INEnumValueIndex"] as? NSNumber)?.intValue ?? v["INEnumValueIndex"] as? Int ?? 0) } }))
+            enumerations.append((name, rows(one, "INEnumValues").compactMap { v in text(v, "INEnumValueName").map { (Self.choice($0), (v["INEnumValueIndex"] as? NSNumber)?.intValue ?? v["INEnumValueIndex"] as? Int ?? 0) } }))
         }
     }
+
+    /// Swift's name of a choice: Xcode makes the first letter small, `CET4` becomes `cET4`.
+    private static func choice(_ name: String) -> String { name.prefix(1).lowercased() + name.dropFirst() }
 
     // MARK: Swift
 
@@ -83,7 +86,7 @@ struct IntentDefinition {
     /// What the file says a parameter starts with
     private func start(_ v: Value) -> String? {
         guard !v.isList, let given = v.fallback else { return nil }
-        if let e = v.enumeration { return (given as? String).flatMap { name in enumerations.first { $0.name == e }?.values.contains { $0.name == name } == true ? ".`\(name)`" : nil } }
+        if let e = v.enumeration { return (given as? String).flatMap { given in let name = Self.choice(given); return enumerations.first { $0.name == e }?.values.contains { $0.name == name } == true ? ".`\(name)`" : nil } }
         switch (v.type, given) {
         case ("String", let text as String): return swiftLiteral(text).replacingOccurrences(of: "\n", with: "\\n")
         case ("Boolean", let on as NSNumber): return "NSNumber(value: \(on.boolValue))"

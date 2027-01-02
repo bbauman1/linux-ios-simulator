@@ -41,4 +41,24 @@ import Testing
         host.type("x\n", capitalizes: false)
         #expect(host.labels.contains { $0.hasPrefix("count 57 ") })
     }
+    @Test func fieldsWithoutCorrectionsHaveNoSuggestions() {
+        let host = phone(VStack {
+            TextField("Plain", text: .constant("")).accessibilityIdentifier("plain")
+            TextField("Exact", text: .constant("")).autocorrectionDisabled().accessibilityIdentifier("exact")
+        })
+        host.showsKeyboard = true
+        host.tap(host.element(identifier: "plain"))
+        let usual = host.keyboardFrame.height
+        host.tap(host.element(identifier: "exact"))
+        #expect(usual - host.keyboardFrame.height == 45, "\(usual) \(host.keyboardFrame.height)")
+    }
+    @Test func lineHeightsAreWrittenAsAppleDoes() throws {
+        for (height, text) in [(AttributedString.LineHeight.multiple(factor: 1.5), #"{"baselineInterval":{"multiple":{"factor":1.5}}}"#), (.exact(points: 20), #"{"baselineInterval":{"exact":{"points":20}}}"#), (.variable, #"{"baselineInterval":{"variable":{}}}"#)] {
+            let data = try JSONEncoder().encode(height)
+            #expect(String(decoding: data, as: UTF8.self) == text)
+            #expect(try JSONDecoder().decode(AttributedString.LineHeight.self, from: data) == height)
+        }
+        var words = AttributedString("a"); words.lineHeight = .exact(points: 30)
+        #expect(words.swiftUI.lineHeight == .exact(points: 30))
+    }
 }

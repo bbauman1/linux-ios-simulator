@@ -70,6 +70,9 @@ else
 fi
 S=$to/sim-swift
 
+# Swift for Linux has a module of its own named Runtime, for backtraces. Apple's has none, and packages name theirs so (CombineCocoa).
+rm -rf "$S"/usr/lib/swift/linux/Runtime.swiftmodule
+
 if ! "$S/setup.sh" > "$logs/objc-setup.log" 2>&1; then
   say "Installing Ubuntu packages"
   "$root/scripts/install-packages.sh" clang lld libicu74 libxml2 \
@@ -91,7 +94,7 @@ mkdir -p "$to/uikit"; ln -sfn "$uikit/$core" "$to/uikit/$core"; [ $core = libUIK
 
 # Foundation comes with the compiler, but the repo's version of it can be newer. UIKit, SwiftUI and the other modules have to be compiled by the compiler that uses them, and match the libraries in .sim.
 if [ -e "$root/compiler/overlay/build-uikit.sh" ]; then
-  now=$( (cd "$root" && find uikit/include uikit/src uikit-bridge swiftui/Sources frameworks compiler/overlay objc-frameworks xcode-build/runtime/os \( -name .build -o -name Tests \) -prune -o -type f -printf '%p %s %T@\n' | sort
+  now=$( (cd "$root" && find uikit/include uikit/src uikit-bridge swiftui/Sources frameworks compiler/overlay objc-frameworks xcode-build/runtime/os \( -name .build -o -name Tests -o -name __pycache__ \) -prune -o -type f -printf '%p %s %T@\n' | sort
     cat "$S/.archive") | sha256sum)
   if [ "$(cat "$to/modules.stamp" 2> /dev/null)" != "$now" ]; then
     say "Compiling Foundation, UIKit, SwiftUI and the other frameworks for it, 10 to 15 minutes on four cores. This happens again only when they change"
@@ -106,9 +109,9 @@ if [ -e "$root/compiler/overlay/build-uikit.sh" ]; then
       case $1 in
         foundation) "$root/compiler/overlay/build.sh" "$S/overlay";;
         # The versions of Apple's frameworks that Objective-C code calls
-        objective-c) cmake -S "$root/objc-frameworks" -B "$to/frameworks" -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER="$(command -v clang)" -DCMAKE_CXX_COMPILER="$(command -v clang++)" -DCMAKE_OBJC_COMPILER="$(command -v clang)" \
-            -DGNUSTEP_PREFIX="$S/gnustep" -DSIMRENDER_LIBRARY="$sim/render/lib/libsimrender.so" -DOBJC_WEBKIT=OFF &&
-          cmake --build "$to/frameworks" -j "$(nproc)" --target MediaFrameworks CommonCrypto CoreText MetalKit;;
+        objective-c) cmake --fresh -S "$root/objc-frameworks" -B "$to/frameworks" -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER="$(command -v clang)" -DCMAKE_CXX_COMPILER="$(command -v clang++)" -DCMAKE_OBJC_COMPILER="$(command -v clang)" \
+            -DGNUSTEP_PREFIX="$S/gnustep" -DSIMRENDER_LIBRARY="$sim/render/lib/libsimrender.so" -DOBJC_WEBKIT=OFF -DOBJC_METAL=OFF &&
+          cmake --build "$to/frameworks" -j "$(nproc)" --target MediaFrameworks CommonCrypto CoreText;;
         frameworks) "$root/compiler/overlay/build-frameworks.py" "$S/overlay";;
         # For libraries that work only on Apple's systems, such as Firebase Analytics
         *) "$root/compiler/overlay/build-$1.sh" "$S/overlay";;
@@ -137,7 +140,9 @@ import json, os, subprocess, sys
 sim, s, uikit, headers = sys.argv[1:]
 more = sim + '/objc/frameworks'
 extra = os.path.isdir(headers) and os.path.isdir(more)
-stand_ins = [l for l in ('FirebaseAnalytics', 'FirebaseCrashlytics') if os.path.exists(s + f'/overlay/lib/lib{l}.so')]
+stand_ins = [l for l in ('FirebaseAnalytics', 'FirebaseCrashlytics', 'GoogleCast') if os.path.exists(s + f'/overlay/lib/lib{l}.so')]
+# Written in Swift, for code in Objective-C too. Swift code links them by importing them.
+shared = [l for l in ('swiftMetal', 'swiftMetalPerformanceShaders', 'swift_Metal_UIKit', 'swiftMetalKit', 'swiftModelIO', 'swiftAudioToolbox', 'swiftAccelerate', 'swiftSimDarwin') if os.path.exists(s + f'/overlay/lib/lib{l}.so')]
 stock = json.load(open(sim + '/toolchain.json'))
 defines = ['-DGNUSTEP', '-DGNUSTEP_BASE_LIBRARY=1', '-DGNUSTEP_RUNTIME=1', '-D_NONFRAGILE_ABI=1', '-D_NATIVE_OBJC_EXCEPTIONS', '-fobjc-runtime=gnustep-2.0', '-fblocks']
 # SIMFoundation.h has these as well, but modules made from an app's headers are read without it.
@@ -149,15 +154,16 @@ out = {k: stock[k] for k in ('hostSwift', 'hostSwiftc', 'metalCompiler') if k in
     'linuxPackages': ['swift-atomics', 'swift-log', 'swift-nio', 'swift-numerics', 'swift-system'],
     'swiftc': s + '/bin/swiftc', 'sourceRewriter': [sim + '/modules/uikit/simrewrite', '--only-casts'], 'objcInterop': True, 'implicitImports': ['_CombineNames', 'Security'], 'nativePlatformConditions': True, 'simulatesIOSVersion': versions,
     'swiftFlags': ['-D', 'TAPSIM', '-D', 'SIM_OBJC_RUNTIME', '-Xfrontend', '-enable-objc-interop', '-Xfrontend', '-disable-ast-verifier', '-Xfrontend', '-simulate-ios',
-                   '-Xfrontend', '-enable-cross-import-overlays', *(w for d in [*defines, '-Wno-nullability-completeness', '-Wno-ambiguous-macro', '-D__nonnull(x)=__attribute_nonnull__(x)'] for w in ('-Xcc', d))],
+                   '-Xfrontend', '-enable-cross-import-overlays', '-plugin-path', sim + '/modules/uikit/plugins',  # macros that are newer than the compiler's package
+                   *(w for d in [*defines, '-Wno-nullability-completeness', '-Wno-ambiguous-macro', '-D__nonnull(x)=__attribute_nonnull__(x)'] for w in ('-Xcc', d))],
     'clangFlags': ['-DF_FULLFSYNC=51', '-fblocks'],  # For plain C and C++. fcntl refuses it, and callers fall back to fsync.
     'objcFlags': [*defines, '-fexceptions', '-fobjc-exceptions', '-fconstant-string-class=NSConstantString',
                   *(['-include', headers + '/SIMFoundation.h'] if extra else [])],
     'moduleSearchPaths': [s + '/overlay/include', s + '/overlay/essentials'], 'headerSearchPaths': [s + '/overlay/include', s + '/overlay/essentials', s + '/overlay/stand-ins/include', *([headers] if extra else [])],
     'librarySearchPaths': libraries, 'runtimeLibraryPaths': [s + '/usr/lib/swift/linux', *libraries],
-    'linkFlags': ['-use-ld=lld', '-lswiftFoundationEssentials', '-lswiftFoundationInternationalization', '-lswiftDispatch', '-lUIKit',
+    'linkFlags': ['-use-ld=lld', '-lswiftFoundationEssentials', '-lswiftFoundationInternationalization', '-lswiftDispatch', '-ldispatch', '-lm', '-lUIKit',
                   # Loaded only by what calls them
-                  *(['-Xlinker', '--as-needed', *('-l' + l for l in ('CoreFoundation', 'ImageIO', 'MediaFrameworks', 'CommonCrypto', 'CoreText', 'Metal', 'MetalKit')), *('-l' + l for l in stand_ins), '-Xlinker', '--no-as-needed'] if extra else []),
+                  *(['-Xlinker', '--as-needed', *('-l' + l for l in ('CoreFoundation', 'ImageIO', 'MediaFrameworks', 'CommonCrypto', 'CoreText')), *('-l' + l for l in stand_ins + shared), '-Xlinker', '--no-as-needed'] if extra else []),
                   '-lgnustep-base', '-lobjc', *(o for o in [sim + '/objc/ProtocolReferences.o'] if os.path.exists(o))],
     'modulePathsWhenImported': {m: [s + '/overlay/darwin/include'] for m in ('Darwin', 'MachO')} | {l: [s + '/overlay/stand-ins/include'] for l in stand_ins},
     'environment': {k: v for k, v in stock.get('environment', {}).items() if k != 'SWIFTUI_HOST'}}

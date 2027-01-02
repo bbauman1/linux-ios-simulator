@@ -9,7 +9,7 @@ public protocol Tool<Arguments, Output>: Sendable {
   var description: String { get }
   var parameters: GenerationSchema { get }
   var includesSchemaInInstructions: Bool { get }
-  nonisolated(nonsending) func call(arguments: Arguments) async throws -> Output
+  func call(arguments: Arguments) async throws -> Output
 }
 extension Tool {
   public var name: String { String(describing: Self.self) }

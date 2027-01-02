@@ -38,6 +38,8 @@ part() {
     # Everything else depends on the compiler, which must not depend on itself.
     [ "$name" = swift ] || { cat "$stamps/swift"; echo -n "${SIM_QUICK_BUILD:+quick}"; }; } | sha256sum)
   if [ "$(cat "$stamps/$name" 2> /dev/null)" = "$now" ]; then return; fi
+  # A build that is stopped halfway must not pass for the one before it.
+  rm -f "$stamps/$name"
   # Not inside an `if`, where bash would ignore set -e.
   set +e; ( set -e; "$build" ) > "$logs/$name.log" 2>&1; local status=$?; set -e
   if [ $status = 0 ]; then

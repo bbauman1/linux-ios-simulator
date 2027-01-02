@@ -15,6 +15,10 @@ extension FolderTests {
         func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: Data(text.utf8)) }
     }
     struct Editor: View { @Binding var note: Note; var body: some View { Text("says \(note.text)"); Button("Change") { note.text += "!" } } }
+    /// Such a folder opens as one document, like those of types that an app declares itself.
+    @Test func aPackageHasTheTypeOfItsEnding() {
+        #expect(fileType("rtfd")?.conforms(to: .rtfd) == true && fileName("Notes", .rtfd) == "Notes.rtfd" && fileName("Notes.rtfd", .rtfd) == "Notes.rtfd")
+    }
     @Test func aDocumentAppCreatesOpensAndSavesFiles() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("documents-\(UUID())")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

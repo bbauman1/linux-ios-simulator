@@ -28,6 +28,12 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         #expect(try String(contentsOfFile: String(arguments), encoding: .utf8).contains("-lUIKit"))
     }
 
+    @Test func namesAPackagesBundleForObjectiveC() {
+        let texts = Templates.objcBundleAccessor("My-Kit_My-Kit")
+        #expect(texts.header.contains("#define SWIFTPM_MODULE_BUNDLE My_Kit_My_Kit_SWIFTPM_MODULE_BUNDLE()"))
+        #expect(texts.source.contains("@\"My-Kit_My-Kit.bundle\""))
+    }
+
     /// An App Clip is part of its app. Only when it is named does it start.
     @Test func startsTheAppAndNotItsClip() throws {
         let output = FileManager.default.temporaryDirectory.appendingPathComponent("clip-\(UUID().uuidString)").path
@@ -141,7 +147,7 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         let kit = BuildTarget(id: "HelloObjC/Kit", name: "Kit", kind: .framework, container: "HelloObjC", settings: settings)
         kit.sources = [SourceFile(path: output + "/Kit/Part.m")]
         kit.headers = [HeaderFile(path: output + "/Kit/Kit.h", visibility: .public), HeaderFile(path: output + "/Kit/Hidden.h", visibility: .project), HeaderFile(path: output + "/Mapped/Mapped.h", visibility: .public)]
-        kit.projectHeaders = [output + "/Kit/Elsewhere.h", output + "/Kit/Kit.h"]
+        kit.projectHeaders = [output + "/Kit/Elsewhere.h", output + "/Kit/Util.h", output + "/Kit/Kit.h"]
         graph.add(kit)
         let plan = try Planner(graph: graph, load: load, options: PlanOptions(tool: "simbuild")).plan(targets: [kit.id])
         let compile = try #require(plan.tasks.first { $0.command.contains { $0.hasSuffix("/Part.m") } }).command
@@ -151,6 +157,9 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         }
         let map = try names("-I", "/Kit.hmap")
         #expect(map.contains("Kit/Hidden.h") && map.contains("Elsewhere.h"))
+        // The C library's <util.h> isn't the app's header, which only "Util.h" finds.
+        #expect(!map.contains("Util.h"))
+        #expect(try names("-iquote", "/Kit-quoted.hmap").contains("Util.h"))
         let overlay = try names("-ivfsoverlay", "/headers.yaml")
         #expect(overlay.contains("Kit.framework/Headers/Kit.h") && overlay.contains(output + "/Kit/Kit.h") && !overlay.contains("Mapped.h"))
     }
@@ -175,4 +184,21 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         #expect(plain.contains("-std=gnu++20") && mixed.contains("-std=gnu++20"))
         #expect(plain.contains("-D__APPLE__=1") && mixed.contains("-DSIM_APPLE_CXX=1"))
     }
+}
+
+/// A framework that only an app's Objective-C imports: its library is named in the object, not in a link flag.
+@Test func librariesThatObjectsName() throws {
+    let folder = NSTemporaryDirectory() + "linked-" + UUID().uuidString
+    try FileManager.default.createDirectory(atPath: folder + "/Gadget", withIntermediateDirectories: true); defer { try? FileManager.default.removeItem(atPath: folder) }
+    try "void gadget(void);\n".write(toFile: folder + "/Gadget/Gadget.h", atomically: true, encoding: .utf8)
+    try "module Gadget { header \"Gadget.h\" link \"swiftGadget\" }\n".write(toFile: folder + "/Gadget/module.modulemap", atomically: true, encoding: .utf8)
+    try "#import <Gadget/Gadget.h>\nvoid use(void) { gadget(); }\n".write(toFile: folder + "/use.m", atomically: true, encoding: .utf8)
+    try "void nothing(void) {}\n".write(toFile: folder + "/plain.c", atomically: true, encoding: .utf8)
+    for (file, object) in [("use.m", "use.o"), ("plain.c", "plain.o")] {
+        #expect(try runProcess(["clang", "-fmodules", "-fmodules-cache-path=" + folder, "-I", folder, "-c", folder + "/" + file, "-o", folder + "/" + object]).status == 0)
+    }
+    #expect(ToolSteps.linkedLibraries(of: folder + "/use.o") == ["swiftGadget"])
+    try "\"\(folder)/plain.o\"\n\"\(folder)/use.o\"\n".write(toFile: folder + "/objects.rsp", atomically: true, encoding: .utf8)
+    #expect(ToolSteps.librariesForObjectiveC(["swiftc", "@" + folder + "/objects.rsp", "-o", folder + "/app"]) == ["-lswiftGadget"])
+    #expect(ToolSteps.linkedLibraries(of: folder + "/plain.o").isEmpty && ToolSteps.linkedLibraries(of: folder + "/use.m").isEmpty)
 }

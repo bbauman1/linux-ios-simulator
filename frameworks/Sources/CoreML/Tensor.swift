@@ -565,6 +565,9 @@ public struct MLTensor: Sendable, CustomStringConvertible, CustomReflectable {
     return replaced(mask.indices.filter { mask[$0] != 0 }, new, from: { $0 })
   }
   public func replacing(with value: some MLTensorScalar, where mask: MLTensor) -> MLTensor { replacing(with: MLTensor(value), where: mask) }
+  // For numbers with a point, which Swift would otherwise take for a Double, and no tensor holds those.
+  public func replacing(with value: Float, where mask: MLTensor) -> MLTensor { replacing(with: MLTensor(value), where: mask) }
+  public func replacing(atIndices indices: MLTensor, with value: Float, alongAxis axis: Int) -> MLTensor { replacing(with: MLTensor(value), atIndices: indices, alongAxis: axis) }
   private func replaced(_ places: [Int], _ new: MLTensor, from: (Int) -> Int) -> MLTensor { replaced(places, new.picked(places, [places.count])) }
 
   /// Keeps this many diagonals below and above the main one. A negative count keeps them all.

@@ -61,7 +61,7 @@ for name in notify dnssd; do swift_module "$name" Sources/"$name" -swift-version
  swiftc ${SWIFT_OPT:--O} -whole-module-optimization -swift-version 6 -parse-as-library -import-underlying-module -module-name Darwin -module-link-name Darwin \
    -Xfrontend -disable-autolink-library -Xfrontend Darwin -emit-library -emit-module -emit-module-path "$out/darwin/include/Darwin.swiftmodule" \
    -o "$out/libDarwin.so" -Xlinker -soname=libDarwin.so -I "$out/darwin/include" -I "$out/darwin/os" -L "$out/darwin/os" -Xlinker -rpath -Xlinker '$ORIGIN' -Xlinker -rpath -Xlinker '$ORIGIN/darwin/os' \
-   Sources/Darwin/{Darwin,FileCopies,Control}.swift "$objects/darwin.o"
+   Sources/Darwin/*.swift "$objects/darwin.o"
  swiftc ${SWIFT_OPT:--O} -whole-module-optimization -swift-version 6 -parse-as-library -module-name MachO -module-link-name MachO -emit-library -emit-module -emit-module-path "$out/darwin/include/MachO.swiftmodule" \
    -o "$out/libMachO.so" -Xlinker -soname=libMachO.so -I "$out/darwin/include" -I "$out/darwin/os" -L "$out" -L "$out/darwin/os" -Xlinker -rpath -Xlinker '$ORIGIN' Sources/MachO/MachO.swift) &
 # The headers alone, for C code that includes <mach/mach.h> and the like. Copies without a module map, so that Darwin stays hidden.
@@ -95,6 +95,7 @@ if [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" System "* ]]; then scripts/system.sh
 (quickjs=$(scripts/quickjs.sh); clang -O2 -fPIC -Wall -fvisibility=hidden -I "$quickjs" -c Sources/CJavaScript/javascript.c -o "$objects/javascript.o"
  swift_module JavaScriptCore Sources/JavaScriptCore -swift-version 5 -Xcc -fmodule-map-file=Sources/CJavaScript/module.modulemap "$objects/javascript.o" "$quickjs/libquickjs.a" -Xlinker --exclude-libs=ALL -lm) &
 swift_module DeviceCheck Sources/DeviceCheck -swift-version 6 &
+swift_module Playgrounds Sources/Playgrounds -swift-version 6 &
 (after FoundationAdditions; swift_module AppTrackingTransparency Sources/AppTrackingTransparency -swift-version 5) &
 for name in AdSupport CoreTelephony MetricKit WatchConnectivity CoreBluetooth AdServices PushKit Accounts CFNetwork; do swift_module "$name" Sources/"$name" -swift-version 5 & done
 swift_module CoreMotion Sources/CoreMotion -swift-version 6 &
@@ -158,6 +159,7 @@ swift_module Accessibility Sources/Accessibility -swift-version 5 &  # needs Cor
 swift_module _LinkPresentationCore Sources/_LinkPresentationCore -swift-version 6 &
 swift_module CoreSpotlight Sources/CoreSpotlight -swift-version 6 &
 swift_module CloudKit Sources/CloudKit -swift-version 5 &
+(after CloudKit; after CoreData; swift_module _CloudKit_CoreData Sources/_CloudKit_CoreData -swift-version 5) &
 (after CoreLocation; swift_module Intents Sources/Intents -swift-version 5) &
 swift_module AppleArchive Sources/AppleArchive -swift-version 6 -suppress-warnings -I "$out" -lCompression &
 swift_module FoundationModels Sources/FoundationModels -swift-version 5 &

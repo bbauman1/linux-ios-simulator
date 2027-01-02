@@ -218,8 +218,8 @@ public struct LazyHStack<Content: View>: View {
 
 // MARK: - Grids
 
-public struct GridItem: Sendable {
-    public enum Size: Sendable {
+public struct GridItem: Sendable, Equatable {
+    public enum Size: Sendable, Equatable {
         case fixed(CGFloat)
         case flexible(minimum: CGFloat = 10, maximum: CGFloat = .infinity)
         case adaptive(minimum: CGFloat, maximum: CGFloat = .infinity)
@@ -431,11 +431,22 @@ public struct Divider: View, PrimitiveView {
 /// A node with no children that contributes one item.
 final class LeafNode: Node {
     private let makeItem: (LeafNode, any View) -> LayoutItem
-    init(_ context: NodeContext, makeItem: @escaping @MainActor (LeafNode, any View) -> LayoutItem) {
-        self.makeItem = makeItem
+    /// Whether two views give the same item in the same environment. Without it the item is made anew with each update.
+    private let isSame: ((any View, any View) -> Bool)?
+    private var made: (view: any View, environment: Int, items: [LayoutItem])?
+    init(_ context: NodeContext, isSame: (@MainActor (any View, any View) -> Bool)? = nil, makeItem: @escaping @MainActor (LeafNode, any View) -> LayoutItem) {
+        (self.makeItem, self.isSame) = (makeItem, isSame)
         super.init(context)
     }
-    override func makeItems() -> [LayoutItem] { view.map { [makeItem(self, $0)] } ?? [] }
+    override func makeItems() -> [LayoutItem] {
+        guard let view else { return [] }
+        guard let isSame else { return [makeItem(self, view)] }
+        // In a page that moves, most shapes stay as they are, and what was measured stays with them.
+        if let made, made.environment == env.id, isSame(made.view, view) { return made.items }
+        let items = [makeItem(self, view)]
+        made = (view, env.id, items)
+        return items
+    }
 }
 /// An item that draws one thing. `content` receives the bounds, with the origin at zero.
 final class ContentItem: LayoutItem {

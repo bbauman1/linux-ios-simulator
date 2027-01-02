@@ -80,7 +80,8 @@ NSRoundPlain plain|NSRoundDown down|NSRoundUp up|NSRoundBankers bankers
 NSPropertyListOpenStepFormat openStep|NSPropertyListXMLFormat_v1_0 xml|NSPropertyListBinaryFormat_v1_0 binary
 NSNumberFormatterNoStyle none|NSNumberFormatterDecimalStyle decimal|NSNumberFormatterCurrencyStyle currency
 NSNumberFormatterPercentStyle percent|NSNumberFormatterScientificStyle scientific|NSNumberFormatterSpellOutStyle spellOut
-NSDateFormatterNoStyle none|NSDateFormatterShortStyle short|NSDateFormatterMediumStyle medium|NSDateFormatterLongStyle long|NSDateFormatterFullStyle full'''
+NSDateFormatterNoStyle none|NSDateFormatterShortStyle short|NSDateFormatterMediumStyle medium|NSDateFormatterLongStyle long|NSDateFormatterFullStyle full
+NSDateIntervalFormatterNoStyle none|NSDateIntervalFormatterShortStyle short|NSDateIntervalFormatterMediumStyle medium|NSDateIntervalFormatterLongStyle long|NSDateIntervalFormatterFullStyle full'''
 # Selectors whose documented Swift name isn't what the compiler would work out. Those with __ are wrapped in Foundation/Files.swift.
 METHODS = {'NSArray': 'filteredArrayUsingPredicate: filtered(using:)|sortedArrayUsingDescriptors: sortedArray(using:)', 'NSMutableArray': 'sortUsingDescriptors: sort(using:)', 'NSSet': 'filteredSetUsingPredicate: filtered(using:)', 'NSNotificationCenter': '''postNotificationName:object: post(name:object:)
 postNotificationName:object:userInfo: post(name:object:userInfo:)|postNotification: post(_:)
@@ -153,6 +154,8 @@ with open(os.path.join(out, 'Foundation.apinotes'), 'w') as f:
     # Foundation/Decimals.swift and Foundation/Archiving.swift have the ones that apps see.
     hidden = "    MethodKind: {}\n    SwiftPrivate: true\n"
     decimal = '  Properties:\n  - Name: decimalValue\n    PropertyKind: Instance\n    SwiftPrivate: true\n'
+    # Every object has it in GNUstep. In Swift it would be `handle(_:)`, and an app's own `#selector(handle)` ambiguous.
+    f.write("- Name: NSObject\n  Methods:\n  - Selector: 'handlePortMessage:'\n" + hidden.format('Instance'))
     f.write('- Name: NSNumber\n' + decimal)
     f.write("- Name: NSDecimalNumber\n  Methods:\n  - Selector: 'initWithDecimal:'\n" + hidden.format('Instance')
             + "  - Selector: 'decimalNumberByRaisingToPower:'\n    MethodKind: Instance\n    SwiftName: 'raising(toThePower:)'\n"
