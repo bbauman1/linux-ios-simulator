@@ -44,7 +44,7 @@ import Testing
       T = { isa = PBXNativeTarget; name = App; productType = "com.apple.product-type.application"; buildConfigurationList = L; buildPhases = (B, R); dependencies = (DM, DN); };
       B = { isa = PBXSourcesBuildPhase; files = (F); };
       F = { isa = PBXBuildFile; fileRef = S; };
-      R = { isa = PBXShellScriptBuildPhase; name = Make; shellPath = /bin/sh; inputPaths = ("$(BUILD_DIR)/$(CONFIGURATION)/Maker"); outputPaths = ("$(DERIVED_FILE_DIR)/made.txt"); shellScript = "$SCRIPT_INPUT_FILE_0 > $SCRIPT_OUTPUT_FILE_0"; };
+      R = { isa = PBXShellScriptBuildPhase; name = Make; shellPath = /bin/sh; inputPaths = ("$(BUILD_DIR)/$(CONFIGURATION)/Maker"); outputPaths = ("$(DERIVED_FILE_DIR)/made.txt"); shellScript = ("$SCRIPT_INPUT_FILE_0 > $SCRIPT_OUTPUT_FILE_0", ""); };
       DM = { isa = PBXTargetDependency; target = M; };
       DN = { isa = PBXTargetDependency; target = N; };
       M = { isa = PBXNativeTarget; name = Maker; productType = "com.apple.product-type.tool"; buildConfigurationList = ML; buildPhases = (MB); };
