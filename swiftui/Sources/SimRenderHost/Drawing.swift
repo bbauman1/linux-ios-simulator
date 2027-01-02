@@ -344,6 +344,15 @@ final class KeptGlass {
         case .shape(let path, let paint, let drawing):
             let line = drawing.stroke.map { $0.lineWidth * max(1, $0.miterLimit) } ?? 0
             let paint = drawing.blendsNumbers ? paint : paint.perceptual
+            if case .color(let gray) = paint, gray.vibrancy > 0 {
+                // Adds or takes the same light from every color below. In a layer of its own the glass is out of reach.
+                let isDark = gray.red > 0.5, color = Paint.color(isDark ? .init(red: 1, green: 1, blue: 1, opacity: paint.vibrancy) : .init(red: 0, green: 0, blue: 0, opacity: paint.vibrancy))
+                sr_context_save(context)
+                sr_context_set_blend_mode(context, isDark ? SR_BLEND_PLUS_LIGHTER : SR_BLEND_PLUS_DARKER)
+                draw(path, color, drawing, size: node.frame.size, context)
+                sr_context_restore(context)
+                break
+            }
             onGlass(paint, path.boundingRect.insetBy(dx: -line - 1, dy: -line - 1), context) { draw(path, paint, drawing, size: node.frame.size, context) }
         case .glass(let glass): draw(glass, id: node.id, context)
         case .text(let string):

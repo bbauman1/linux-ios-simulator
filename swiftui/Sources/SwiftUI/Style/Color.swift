@@ -12,6 +12,9 @@ public struct Color: Hashable, Sendable {
         /// Whether this is the style `.secondary`, which on glass is as much darker or lighter than what is behind, whatever color that has.
         /// Measured on page `sheet-colors`.
         @_spi(Host) public var isGlassLabel = false
+        /// What a shape in a gray of the system takes away from the light of the glass or material below, or adds to it in dark mode,
+        /// whatever color that has. From 0 to 1, with the opacity in it. Zero for all other colors.
+        @_spi(Host) public var vibrancy: Float = 0
         public static func == (a: Self, b: Self) -> Bool { a.red == b.red && a.green == b.green && a.blue == b.blue && a.opacity == b.opacity }
         public func hash(into hasher: inout Hasher) { hasher.combine(red); hasher.combine(green); hasher.combine(blue); hasher.combine(opacity) }
         public init(red: Float, green: Float, blue: Float, opacity: Float = 1) { (self.red, self.green, self.blue, self.opacity) = (red, green, blue, opacity) }
@@ -279,11 +282,12 @@ func makeFillNode(_ context: NodeContext, _ style: @escaping @MainActor (LeafNod
         }
     }
     /// Without the changes on glass.
+    public var vibrancy: Float { if case .color(let color) = self { color.vibrancy } else { 0 } }
     var steady: Paint { if case .color(var color) = self { (color.followsGlass, color.isGlassLabel) = (false, false); return .color(color) }; return self }
     public var followsGlass: Bool { if case .color(let color) = self { color.followsGlass || color.isGlassLabel } else { false } }
     public var isGlassLabel: Bool { if case .color(let color) = self { color.isGlassLabel } else { false } }
     public func opacity(_ value: Double) -> Paint {
-        func fade(_ c: Color.Resolved) -> Color.Resolved { var c = c; c.opacity *= Float(value); return c }
+        func fade(_ c: Color.Resolved) -> Color.Resolved { var c = c; c.opacity *= Float(value); c.vibrancy *= Float(value); return c }
         func fade(_ s: [Stop]) -> [Stop] { s.map { Stop(color: fade($0.color), location: $0.location) } }
         switch self {
         case .color(let c): return .color(fade(c))
@@ -398,6 +402,11 @@ public struct SeparatorShapeStyle: PaintableStyle {
     public init() {}
     func paint(in env: EnvironmentValues) -> Paint { .color(Color.separator.resolve(in: env)) }
 }
+/// What the nearest `glassEffect` or material around a view is made of. Grays of the system look different there.
+enum Surface { case glass, material }
+private struct SurfaceKey: EnvironmentKey { static var defaultValue: Surface? { nil } }
+extension EnvironmentValues { var surface: Surface? { get { self[SurfaceKey.self] } set { self[SurfaceKey.self] = newValue } } }
+
 public struct HierarchicalShapeStyle: PaintableStyle {
     let level: Int
     public static let primary = Self(level: 0), secondary = Self(level: 1), tertiary = Self(level: 2), quaternary = Self(level: 3), quinary = Self(level: 4)
@@ -406,7 +415,19 @@ public struct HierarchicalShapeStyle: PaintableStyle {
         if let paint = env.foregroundStyle?.level(level)?.paint(in: env.withoutForeground) { return paint }
         var color = Color(.hierarchical(level)).resolve(in: env)
         color.isGlassLabel = level == 1 && env.usesGlass
+        if level > 0 { color.vibrancy = vibrancy(in: env) }
         return .color(color)
+    }
+    /// For shapes, in levels of 255. Measured on iOS 27.2 with test-apps/14-glass-swiftui, page controls-on-glass: exact on glass. On a
+    /// material strong colors change less than weak ones, and this is the middle.
+    func vibrancy(in env: EnvironmentValues) -> Float {
+        guard env.usesGlass, let surface = env.surface else { return 0 }
+        let isDark = env.colorScheme == .dark
+        let amounts: [Float] = switch surface {
+        case .glass: isDark ? [43, 40, 28, 20] : [50, 40, 31, 20]
+        case .material: isDark ? [103, 38, 30, 30] : [112, 29, 17, 17]
+        }
+        return amounts[min(level, 3)] / 255
     }
     func effects(in env: EnvironmentValues) -> StyleEffects { env.foregroundStyle?.level(level)?.effects(in: env.withoutForeground) ?? .init() }
 }
@@ -499,7 +520,15 @@ extension ShapeStyle {
 }
 public struct _OpacityShapeStyle<S: ShapeStyle>: PaintableStyle {
     let base: S, value: Double
-    func paint(in env: EnvironmentValues) -> Paint { AnyShapeStyle(base).paint(in: env).steady.opacity(value) }
+    func paint(in env: EnvironmentValues) -> Paint {
+        let paint = AnyShapeStyle(base).paint(in: env).steady
+        // `.primary` itself stays black or white, also on glass.
+        if let gray = base as? HierarchicalShapeStyle, gray.level == 0, env.foregroundStyle?.level(0) == nil, value < 1, case .color(var color) = paint {
+            color.vibrancy = gray.vibrancy(in: env)
+            return Paint.color(color).opacity(value)
+        }
+        return paint.opacity(value)
+    }
     func effects(in env: EnvironmentValues) -> StyleEffects { AnyShapeStyle(base).effects(in: env) }
 }
 public struct Material: PaintableStyle {

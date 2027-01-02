@@ -10,6 +10,7 @@ final class FrameItem: UnaryItem {
         (self.width, self.height, self.alignment) = (length(width), length(height), alignment)
         super.init(base, id: id, env: env)
         traits.isSpacer = false
+        traits.holdsOnlySpacer = false
         if height != nil { (traits.top, traits.bottom) = (nil, nil) }
     }
     override func childProposal(_ p: ProposedViewSize) -> ProposedViewSize { .init(width: width ?? p.width, height: height ?? p.height) }
@@ -48,6 +49,7 @@ final class FlexibleFrameItem: UnaryItem {
         (self.width, self.height, self.alignment) = (width, height, alignment)
         super.init(base, id: id, env: env)
         traits.isSpacer = false
+        traits.holdsOnlySpacer = false
         if height.minimum != nil || height.ideal != nil || height.maximum != nil { (traits.top, traits.bottom) = (nil, nil) }
     }
     override func childProposal(_ p: ProposedViewSize) -> ProposedViewSize {
@@ -85,6 +87,7 @@ final class PaddingItem: UnaryItem {
         self.insets = insets
         super.init(base, id: id, env: env)
         traits.isSpacer = false
+        traits.holdsOnlySpacer = false
         traits.spacerEdges = []
         if insets.top != 0 { traits.top = nil }
         if insets.bottom != 0 { traits.bottom = nil }
@@ -213,11 +216,17 @@ struct DecorationView<Content: View, Decoration: View>: View, PrimitiveView {
 }
 final class DecorationNode<Content: View, Decoration: View>: Node {
     private var content: Node?, decoration: Node?
+    private var onMaterial: (parent: Int, env: EnvironmentValues)?
     override var children: [Node] { [content, decoration].compactMap { $0 } }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
         let views: (any View, any View) = apart { let view = view as! DecorationView<Content, Decoration>; return (view.content, view.decoration) }
-        content = reconcile(content, views.0, env)
+        var inner = env
+        // The content of `.background(.thinMaterial)` lies on it. Reuses the environment made before, to keep its identity.
+        if env.usesGlass, env.surface != .material, (view as! DecorationView<Content, Decoration>).isBehind, (views.1 as? any MaterialHolder)?.isMaterial == true {
+            if let onMaterial, onMaterial.parent == env.id { inner = onMaterial.env } else { inner.surface = .material; onMaterial = (env.id, inner) }
+        }
+        content = reconcile(content, views.0, inner)
         if decoration == nil, let content { (view as! DecorationView<Content, Decoration>).prepare?(content) }
         decoration = reconcile(decoration, views.1, env)
     }
@@ -264,8 +273,10 @@ extension RenderContext {
     }
 }
 /// Fills a shape with a style, for the shape-taking forms of background and overlay.
-struct StyledShape<S: Shape, Style: ShapeStyle>: View {
+protocol MaterialHolder { var isMaterial: Bool { get } }
+struct StyledShape<S: Shape, Style: ShapeStyle>: View, MaterialHolder {
     let shape: S, style: Style, fill: FillStyle
+    nonisolated var isMaterial: Bool { style is Material || (style as? AnyShapeStyle)?.style is Material }
     var body: some View { shape.fill(style, style: fill) }
 }
 extension View {
