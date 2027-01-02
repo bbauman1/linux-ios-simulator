@@ -68,7 +68,9 @@
    "sha": "41fee7ac72964468a879abd63fc0c52d5d34d64f",
    "title": "Objective-C route: settings that are saved, signals to widgets, and ports that are free again",
    "body": "Repairs for apps that the compiler for Objective-C builds.\n\n- Settings are saved by themselves shortly after a change and when the app ends. Before, an app that ended right after a change lost it.\n- Signals (`notify_post`, Darwin notifications) reach other programs, so an app and its widgets hear each other.\n- Parts of `Decimal` numbers, color literals for `CGColor`, and `AI_DEFAULT`.\n- A `NetworkListener` ends only when its port is free. The next listener on that port failed now and then, and its client waited forever.\n- OpenSSL stays until the end of the app. A connection that closed while the app ended could crash it (1 in about 100 runs of the test).\n- Views, bar items, menu elements and images say at run time that they have an accessibility identifier.\n- iPad: a tab bar controller used a list that it had just let go, which could crash the app.\n- Module maps appear as a whole while other modules are built.",
-   "since": 1798876641.8409867
+   "since": 1798876641.8409867,
+   "ok": "41fee7ac72964468a879abd63fc0c52d5d34d64f",
+   "on": "54d93cd518038b251c1715696b287d4799dda61d"
   },
   {
    "pr": 1000355,
@@ -129,23 +131,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798877795.2397366,
-  "beat": 1798877795.2397366
+  "since": 1798877799.1646054,
+  "beat": 1798877799.1646054
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "ee21c872",
-   "kind": "check",
-   "prs": [
-    1000354
-   ],
-   "shas": [
-    "41fee7ac72964468a879abd63fc0c52d5d34d64f"
-   ],
-   "since": 1798876647.988998,
-   "beat": 1798877733.7597642
-  },
   {
    "by": "e2f60b56",
    "kind": "train",
