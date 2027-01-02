@@ -42,6 +42,8 @@ or else the target's own, which has the same name. Variables that are already se
 A scheme that `--scheme` names is also built in its own configuration, unless `--configuration` names another.
 `simbuild same-build` tells which target and configuration that is. `tapsim` uses it to give schemes that build the same thing
 one folder, so that the second one compiles nothing again and finds the app's data.
+In releases up to January 2027 each scheme had a folder of its own. `tapsim run` moves the app's data from there to the shared folder.
+If both have some, the data used last counts, and the other stays beside it as `Data.other-scheme`.
 
 The entitlements file of a target goes into the app as `archived-expanded-entitlements.xcent`, with its settings filled in. Nothing is
 checked against it: CloudKit and SwiftData look up the app's iCloud containers and app groups there.

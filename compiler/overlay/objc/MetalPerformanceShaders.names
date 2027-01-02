@@ -1,0 +1,933 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+MPSAliasingStrategy
+ default MPSAliasingStrategyDefault
+MPSBinaryImageKernel
+ encode(commandBuffer:inPlacePrimaryTexture:secondaryTexture:fallbackCopyAllocator:) encodeToCommandBuffer:inPlacePrimaryTexture:secondaryTexture:fallbackCopyAllocator:
+ encode(commandBuffer:primaryImage:secondaryImage:destinationImage:) encodeToCommandBuffer:primaryImage:secondaryImage:destinationImage:
+ encode(commandBuffer:primaryTexture:inPlaceSecondaryTexture:fallbackCopyAllocator:) encodeToCommandBuffer:primaryTexture:inPlaceSecondaryTexture:fallbackCopyAllocator:
+ encode(commandBuffer:primaryTexture:secondaryTexture:destinationTexture:) encodeToCommandBuffer:primaryTexture:secondaryTexture:destinationTexture:
+MPSCNNAddGradient
+ init(device:isSecondarySourceFilter:) initWithDevice:isSecondarySourceFilter:
+MPSCNNBatchNormalization
+ encode(to:sourceImage:batchNormalizationState:destinationImage:) encodeToCommandBuffer:sourceImage:batchNormalizationState:destinationImage:
+ encodeBatch(to:sourceImages:batchNormalizationState:destinationImages:) encodeBatchToCommandBuffer:sourceImages:batchNormalizationState:destinationImages:
+ init(device:dataSource:) initWithDevice:dataSource:
+ init(device:dataSource:fusedNeuronDescriptor:) initWithDevice:dataSource:fusedNeuronDescriptor:
+ reloadDataSource(_:) reloadDataSource:
+ reloadGammaAndBeta(with:gammaAndBetaState:) reloadGammaAndBetaWithCommandBuffer:gammaAndBetaState:
+ reloadMeanAndVariance(with:meanAndVarianceState:) reloadMeanAndVarianceWithCommandBuffer:meanAndVarianceState:
+ resultState(sourceImage:sourceStates:destinationImage:) resultStateForSourceImage:sourceStates:destinationImage:
+ temporaryResultState(commandBuffer:sourceImage:sourceStates:destinationImage:) temporaryResultStateForCommandBuffer:sourceImage:sourceStates:destinationImage:
+MPSCNNBatchNormalizationDataSource
+ updateGammaAndBeta(with:) updateGammaAndBetaWithBatchNormalizationState:
+ updateGammaAndBeta(with:batchNormalizationState:) updateGammaAndBetaWithCommandBuffer:batchNormalizationState:
+ updateMeanAndVariance(with:) updateMeanAndVarianceWithBatchNormalizationState:
+ updateMeanAndVariance(with:batchNormalizationState:) updateMeanAndVarianceWithCommandBuffer:batchNormalizationState:
+MPSCNNBatchNormalizationGradient
+ encode(to:sourceGradient:sourceImage:batchNormalizationState:) encodeToCommandBuffer:sourceGradient:sourceImage:batchNormalizationState:
+ encode(to:sourceGradient:sourceImage:batchNormalizationState:destinationGradient:) encodeToCommandBuffer:sourceGradient:sourceImage:batchNormalizationState:destinationGradient:
+ encodeBatch(to:sourceGradients:sourceImages:batchNormalizationState:) encodeBatchToCommandBuffer:sourceGradients:sourceImages:batchNormalizationState:
+ encodeBatch(to:sourceGradients:sourceImages:batchNormalizationState:destinationGradients:) encodeBatchToCommandBuffer:sourceGradients:sourceImages:batchNormalizationState:destinationGradients:
+ init(device:fusedNeuronDescriptor:) initWithDevice:fusedNeuronDescriptor:
+MPSCNNBatchNormalizationGradientNode
+ init(sourceGradient:sourceImage:gradientState:) initWithSourceGradient:sourceImage:gradientState:
+MPSCNNBatchNormalizationNode
+ init(source:dataSource:) initWithSource:dataSource:
+MPSCNNBatchNormalizationStatistics
+ encodeBatch(to:sourceImages:batchNormalizationState:) encodeBatchToCommandBuffer:sourceImages:batchNormalizationState:
+ init(device:) initWithDevice:
+MPSCNNBatchNormalizationStatisticsGradient
+ encodeBatch(to:sourceGradients:sourceImages:batchNormalizationState:) encodeBatchToCommandBuffer:sourceGradients:sourceImages:batchNormalizationState:
+ init(device:fusedNeuronDescriptor:) initWithDevice:fusedNeuronDescriptor:
+MPSCNNBinaryConvolution
+ init(device:convolutionData:outputBiasTerms:outputScaleTerms:inputBiasTerms:inputScaleTerms:type:flags:) initWithDevice:convolutionData:outputBiasTerms:outputScaleTerms:inputBiasTerms:inputScaleTerms:type:flags:
+ init(device:convolutionData:scaleValue:type:flags:) initWithDevice:convolutionData:scaleValue:type:flags:
+MPSCNNBinaryConvolutionNode
+ init(source:weights:outputBiasTerms:outputScaleTerms:inputBiasTerms:inputScaleTerms:type:flags:) initWithSource:weights:outputBiasTerms:outputScaleTerms:inputBiasTerms:inputScaleTerms:type:flags:
+ init(source:weights:scaleValue:type:flags:) initWithSource:weights:scaleValue:type:flags:
+MPSCNNBinaryFullyConnectedNode
+ init(source:weights:outputBiasTerms:outputScaleTerms:inputBiasTerms:inputScaleTerms:type:flags:) initWithSource:weights:outputBiasTerms:outputScaleTerms:inputBiasTerms:inputScaleTerms:type:flags:
+ init(source:weights:scaleValue:type:flags:) initWithSource:weights:scaleValue:type:flags:
+MPSCNNBinaryKernel
+ batchEncodingStorageSize(primaryImage:secondaryImage:sourceStates:destinationImage:) batchEncodingStorageSizeForPrimaryImage:secondaryImage:sourceStates:destinationImage:
+ destinationImageDescriptor(forSourceImages:sourceStates:) destinationImageDescriptorForSourceImages:sourceStates:
+ encode(commandBuffer:primaryImage:secondaryImage:) encodeToCommandBuffer:primaryImage:secondaryImage:
+ encode(commandBuffer:primaryImage:secondaryImage:destinationImage:) encodeToCommandBuffer:primaryImage:secondaryImage:destinationImage:
+ encode(commandBuffer:primaryImage:secondaryImage:destinationState:destinationStateIsTemporary:) encodeToCommandBuffer:primaryImage:secondaryImage:destinationState:destinationStateIsTemporary:
+ encodeBatch(commandBuffer:primaryImages:secondaryImages:) encodeBatchToCommandBuffer:primaryImages:secondaryImages:
+ encodeBatch(commandBuffer:primaryImages:secondaryImages:destinationImages:) encodeBatchToCommandBuffer:primaryImages:secondaryImages:destinationImages:
+ encodeBatch(commandBuffer:primaryImages:secondaryImages:destinationStates:destinationStateIsTemporary:) encodeBatchToCommandBuffer:primaryImages:secondaryImages:destinationStates:destinationStateIsTemporary:
+ encodingStorageSize(primaryImage:secondaryImage:sourceStates:destinationImage:) encodingStorageSizeForPrimaryImage:secondaryImage:sourceStates:destinationImage:
+ resultState(primaryImage:secondaryImage:sourceStates:destinationImage:) resultStateForPrimaryImage:secondaryImage:sourceStates:destinationImage:
+ resultStateBatch(primaryImage:secondaryImage:sourceStates:destinationImage:) resultStateBatchForPrimaryImage:secondaryImage:sourceStates:destinationImage:
+ temporaryResultState(commandBuffer:primaryImage:secondaryImage:sourceStates:destinationImage:) temporaryResultStateForCommandBuffer:primaryImage:secondaryImage:sourceStates:destinationImage:
+ temporaryResultStateBatch(commandBuffer:primaryImage:secondaryImage:sourceStates:destinationImage:) temporaryResultStateBatchForCommandBuffer:primaryImage:secondaryImage:sourceStates:destinationImage:
+MPSCNNConvolution
+ exportWeightsAndBiases(with:resultStateCanBeTemporary:) exportWeightsAndBiasesWithCommandBuffer:resultStateCanBeTemporary:
+ init(device:convolutionDescriptor:kernelWeights:biasTerms:flags:) initWithDevice:convolutionDescriptor:kernelWeights:biasTerms:flags:
+ init(device:weights:) initWithDevice:weights:
+ reloadWeightsAndBiases(with:) reloadWeightsAndBiasesWithDataSource:
+ reloadWeightsAndBiases(with:state:) reloadWeightsAndBiasesWithCommandBuffer:state:
+ resultState(sourceImage:sourceStates:destinationImage:) resultStateForSourceImage:sourceStates:destinationImage:
+ temporaryResultState(commandBuffer:sourceImage:sourceStates:destinationImage:) temporaryResultStateForCommandBuffer:sourceImage:sourceStates:destinationImage:
+MPSCNNConvolutionDataSource
+ update(with:gradientState:sourceState:) updateWithCommandBuffer:gradientState:sourceState:
+ update(with:sourceState:) updateWithGradientState:sourceState:
+MPSCNNConvolutionDescriptor
+ init(kernelWidth:kernelHeight:inputFeatureChannels:outputFeatureChannels:) cnnConvolutionDescriptorWithKernelWidth:kernelHeight:inputFeatureChannels:outputFeatureChannels:
+ init(kernelWidth:kernelHeight:inputFeatureChannels:outputFeatureChannels:neuronFilter:) cnnConvolutionDescriptorWithKernelWidth:kernelHeight:inputFeatureChannels:outputFeatureChannels:neuronFilter:
+ setBatchNormalizationParametersForInferenceWithMean(_:variance:gamma:beta:epsilon:) setBatchNormalizationParametersForInferenceWithMean:variance:gamma:beta:epsilon:
+ setNeuronToPReLUWithParametersA(_:) setNeuronToPReLUWithParametersA:
+ setNeuronType(_:parameterA:parameterB:) setNeuronType:parameterA:parameterB:
+MPSCNNConvolutionGradient
+ init(device:weights:) initWithDevice:weights:
+ reloadWeightsAndBiases(with:state:) reloadWeightsAndBiasesWithCommandBuffer:state:
+MPSCNNConvolutionGradientNode
+ init(sourceGradient:sourceImage:convolutionGradientState:weights:) initWithSourceGradient:sourceImage:convolutionGradientState:weights:
+MPSCNNConvolutionNode
+ init(source:weights:) initWithSource:weights:
+MPSCNNConvolutionTranspose
+ encode(commandBuffer:sourceImage:convolutionGradientState:) encodeToCommandBuffer:sourceImage:convolutionGradientState:
+ encode(commandBuffer:sourceImage:convolutionGradientState:destinationImage:) encodeToCommandBuffer:sourceImage:convolutionGradientState:destinationImage:
+ encodeBatch(commandBuffer:sourceImages:convolutionGradientStates:) encodeBatchToCommandBuffer:sourceImages:convolutionGradientStates:
+ encodeBatch(commandBuffer:sourceImages:convolutionGradientStates:destinationImages:) encodeBatchToCommandBuffer:sourceImages:convolutionGradientStates:destinationImages:
+ exportWeightsAndBiases(with:resultStateCanBeTemporary:) exportWeightsAndBiasesWithCommandBuffer:resultStateCanBeTemporary:
+ init(device:weights:) initWithDevice:weights:
+ reloadWeightsAndBiases(with:state:) reloadWeightsAndBiasesWithCommandBuffer:state:
+MPSCNNConvolutionTransposeGradient
+ init(device:weights:) initWithDevice:weights:
+ reloadWeightsAndBiases(with:state:) reloadWeightsAndBiasesWithCommandBuffer:state:
+MPSCNNConvolutionTransposeGradientNode
+ init(sourceGradient:sourceImage:convolutionTransposeGradientState:weights:) initWithSourceGradient:sourceImage:convolutionTransposeGradientState:weights:
+MPSCNNConvolutionTransposeNode
+ init(source:convolutionGradientState:weights:) initWithSource:convolutionGradientState:weights:
+MPSCNNConvolutionWeightsAndBiasesState
+ init(device:cnnConvolutionDescriptor:) initWithDevice:cnnConvolutionDescriptor:
+ init(weights:biases:) initWithWeights:biases:
+ init(weights:weightsOffset:biases:biasesOffset:cnnConvolutionDescriptor:) initWithWeights:weightsOffset:biases:biasesOffset:cnnConvolutionDescriptor:
+ temporaryCNNConvolutionWeightsAndBiasesState(with:cnnConvolutionDescriptor:) temporaryCNNConvolutionWeightsAndBiasesStateWithCommandBuffer:cnnConvolutionDescriptor:
+MPSCNNCrossChannelNormalization
+ init(device:kernelSize:) initWithDevice:kernelSize:
+MPSCNNCrossChannelNormalizationGradient
+ init(device:kernelSize:) initWithDevice:kernelSize:
+MPSCNNCrossChannelNormalizationGradientNode
+ init(sourceGradient:sourceImage:gradientState:kernelSize:) initWithSourceGradient:sourceImage:gradientState:kernelSize:
+MPSCNNCrossChannelNormalizationNode
+ init(source:) initWithSource:
+ init(source:kernelSize:) initWithSource:kernelSize:
+MPSCNNDilatedPoolingMax
+ init(device:kernelWidth:kernelHeight:dilationRateX:dilationRateY:strideInPixelsX:strideInPixelsY:) initWithDevice:kernelWidth:kernelHeight:dilationRateX:dilationRateY:strideInPixelsX:strideInPixelsY:
+MPSCNNDilatedPoolingMaxGradient
+ init(device:kernelWidth:kernelHeight:dilationRateX:dilationRateY:strideInPixelsX:strideInPixelsY:) initWithDevice:kernelWidth:kernelHeight:dilationRateX:dilationRateY:strideInPixelsX:strideInPixelsY:
+MPSCNNDilatedPoolingMaxGradientNode
+ init(sourceGradient:sourceImage:gradientState:kernelWidth:kernelHeight:strideInPixelsX:strideInPixelsY:dilationRateX:dilationRateY:) initWithSourceGradient:sourceImage:gradientState:kernelWidth:kernelHeight:strideInPixelsX:strideInPixelsY:dilationRateX:dilationRateY:
+MPSCNNDilatedPoolingMaxNode
+ init(source:filterSize:) initWithSource:filterSize:
+ init(source:filterSize:stride:dilationRate:) initWithSource:filterSize:stride:dilationRate:
+ init(source:kernelWidth:kernelHeight:strideInPixelsX:strideInPixelsY:dilationRateX:dilationRateY:) initWithSource:kernelWidth:kernelHeight:strideInPixelsX:strideInPixelsY:dilationRateX:dilationRateY:
+MPSCNNDropout
+ init(device:keepProbability:seed:maskStrideInPixels:) initWithDevice:keepProbability:seed:maskStrideInPixels:
+MPSCNNDropoutGradient
+ init(device:keepProbability:seed:maskStrideInPixels:) initWithDevice:keepProbability:seed:maskStrideInPixels:
+MPSCNNDropoutGradientNode
+ init(sourceGradient:sourceImage:gradientState:keepProbability:seed:maskStrideInPixels:) initWithSourceGradient:sourceImage:gradientState:keepProbability:seed:maskStrideInPixels:
+MPSCNNDropoutNode
+ init(source:) initWithSource:
+ init(source:keepProbability:) initWithSource:keepProbability:
+ init(source:keepProbability:seed:maskStrideInPixels:) initWithSource:keepProbability:seed:maskStrideInPixels:
+MPSCNNFullyConnectedGradient
+ init(device:weights:) initWithDevice:weights:
+MPSCNNFullyConnectedNode
+ init(source:weights:) initWithSource:weights:
+MPSCNNGradientKernel
+ encode(commandBuffer:sourceGradient:sourceImage:gradientState:) encodeToCommandBuffer:sourceGradient:sourceImage:gradientState:
+ encode(commandBuffer:sourceGradient:sourceImage:gradientState:destinationGradient:) encodeToCommandBuffer:sourceGradient:sourceImage:gradientState:destinationGradient:
+ encodeBatch(commandBuffer:sourceGradients:sourceImages:gradientStates:) encodeBatchToCommandBuffer:sourceGradients:sourceImages:gradientStates:
+ encodeBatch(commandBuffer:sourceGradients:sourceImages:gradientStates:destinationGradients:) encodeBatchToCommandBuffer:sourceGradients:sourceImages:gradientStates:destinationGradients:
+ init(device:) initWithDevice:
+MPSCNNGroupNormalization
+ init(device:dataSource:) initWithDevice:dataSource:
+ reloadGammaAndBeta(with:gammaAndBetaState:) reloadGammaAndBetaWithCommandBuffer:gammaAndBetaState:
+ resultState(sourceImage:sourceStates:destinationImage:) resultStateForSourceImage:sourceStates:destinationImage:
+ temporaryResultState(commandBuffer:sourceImage:sourceStates:destinationImage:) temporaryResultStateForCommandBuffer:sourceImage:sourceStates:destinationImage:
+MPSCNNGroupNormalizationDataSource
+ updateGammaAndBeta(with:groupNormalizationStateBatch:) updateGammaAndBetaWithCommandBuffer:groupNormalizationStateBatch:
+ updateGammaAndBeta(withGroupNormalizationStateBatch:) updateGammaAndBetaWithGroupNormalizationStateBatch:
+MPSCNNGroupNormalizationGradientNode
+ init(sourceGradient:sourceImage:gradientState:) initWithSourceGradient:sourceImage:gradientState:
+MPSCNNGroupNormalizationNode
+ init(source:dataSource:) initWithSource:dataSource:
+MPSCNNInstanceNormalization
+ init(device:dataSource:) initWithDevice:dataSource:
+ reloadGammaAndBeta(with:gammaAndBetaState:) reloadGammaAndBetaWithCommandBuffer:gammaAndBetaState:
+ resultState(sourceImage:sourceStates:destinationImage:) resultStateForSourceImage:sourceStates:destinationImage:
+ temporaryResultState(commandBuffer:sourceImage:sourceStates:destinationImage:) temporaryResultStateForCommandBuffer:sourceImage:sourceStates:destinationImage:
+MPSCNNInstanceNormalizationDataSource
+ updateGammaAndBeta(with:instanceNormalizationStateBatch:) updateGammaAndBetaWithCommandBuffer:instanceNormalizationStateBatch:
+ updateGammaAndBeta(withInstanceNormalizationStateBatch:) updateGammaAndBetaWithInstanceNormalizationStateBatch:
+MPSCNNInstanceNormalizationGradientNode
+ init(sourceGradient:sourceImage:gradientState:) initWithSourceGradient:sourceImage:gradientState:
+MPSCNNInstanceNormalizationNode
+ init(source:dataSource:) initWithSource:dataSource:
+MPSCNNKernel
+ batchEncodingStorageSize(sourceImage:sourceStates:destinationImage:) batchEncodingStorageSizeForSourceImage:sourceStates:destinationImage:
+ destinationImageDescriptor(sourceImages:sourceStates:) destinationImageDescriptorForSourceImages:sourceStates:
+ encode(commandBuffer:sourceImage:) encodeToCommandBuffer:sourceImage:
+ encode(commandBuffer:sourceImage:destinationImage:) encodeToCommandBuffer:sourceImage:destinationImage:
+ encode(commandBuffer:sourceImage:destinationState:destinationImage:) encodeToCommandBuffer:sourceImage:destinationState:destinationImage:
+ encode(commandBuffer:sourceImage:destinationState:destinationStateIsTemporary:) encodeToCommandBuffer:sourceImage:destinationState:destinationStateIsTemporary:
+ encodeBatch(commandBuffer:sourceImages:) encodeBatchToCommandBuffer:sourceImages:
+ encodeBatch(commandBuffer:sourceImages:destinationImages:) encodeBatchToCommandBuffer:sourceImages:destinationImages:
+ encodeBatch(commandBuffer:sourceImages:destinationStates:destinationImages:) encodeBatchToCommandBuffer:sourceImages:destinationStates:destinationImages:
+ encodeBatch(commandBuffer:sourceImages:destinationStates:destinationStateIsTemporary:) encodeBatchToCommandBuffer:sourceImages:destinationStates:destinationStateIsTemporary:
+ encodingStorageSize(sourceImage:sourceStates:destinationImage:) encodingStorageSizeForSourceImage:sourceStates:destinationImage:
+ resultState(sourceImage:sourceStates:destinationImage:) resultStateForSourceImage:sourceStates:destinationImage:
+ resultStateBatch(sourceImage:sourceStates:destinationImage:) resultStateBatchForSourceImage:sourceStates:destinationImage:
+ temporaryResultState(commandBuffer:sourceImage:sourceStates:destinationImage:) temporaryResultStateForCommandBuffer:sourceImage:sourceStates:destinationImage:
+ temporaryResultStateBatch(commandBuffer:sourceImage:sourceStates:destinationImage:) temporaryResultStateBatchForCommandBuffer:sourceImage:sourceStates:destinationImage:
+MPSCNNLocalContrastNormalization
+ init(device:kernelWidth:kernelHeight:) initWithDevice:kernelWidth:kernelHeight:
+MPSCNNLocalContrastNormalizationGradient
+ init(device:kernelWidth:kernelHeight:) initWithDevice:kernelWidth:kernelHeight:
+MPSCNNLocalContrastNormalizationGradientNode
+ init(sourceGradient:sourceImage:gradientState:kernelWidth:kernelHeight:) initWithSourceGradient:sourceImage:gradientState:kernelWidth:kernelHeight:
+MPSCNNLocalContrastNormalizationNode
+ init(source:) initWithSource:
+ init(source:kernelSize:) initWithSource:kernelSize:
+MPSCNNLogSoftMaxGradientNode
+ init(sourceGradient:sourceImage:gradientState:) initWithSourceGradient:sourceImage:gradientState:
+MPSCNNLogSoftMaxNode
+ init(source:) initWithSource:
+MPSCNNLoss
+ encode(commandBuffer:sourceImage:labels:) encodeToCommandBuffer:sourceImage:labels:
+ encode(commandBuffer:sourceImage:labels:destinationImage:) encodeToCommandBuffer:sourceImage:labels:destinationImage:
+ encode(commandBuffer:sourceImages:labels:) encodeBatchToCommandBuffer:sourceImages:labels:
+ encode(commandBuffer:sourceImages:labels:destinationImages:) encodeBatchToCommandBuffer:sourceImages:labels:destinationImages:
+ init(device:lossDescriptor:) initWithDevice:lossDescriptor:
+MPSCNNLossDataDescriptor
+ init(data:layout:size:) cnnLossDataDescriptorWithData:layout:size:
+MPSCNNLossDescriptor
+ init(type:reductionType:) cnnLossDescriptorWithType:reductionType:
+MPSCNNLossLabels
+ init(device:labelsDescriptor:) initWithDevice:labelsDescriptor:
+ init(device:lossImageSize:labelsDescriptor:weightsDescriptor:) initWithDevice:lossImageSize:labelsDescriptor:weightsDescriptor:
+ init(device:lossImageSize:labelsImage:weightsImage:) initWithDevice:lossImageSize:labelsImage:weightsImage:
+MPSCNNLossNode
+ init(source:lossDescriptor:) initWithSource:lossDescriptor:
+MPSCNNMultiaryKernel
+ destinationImageDescriptor(sourceImages:sourceStates:) destinationImageDescriptorForSourceImages:sourceStates:
+ dilationRateXatIndex(_:) dilationRateXatIndex:
+ dilationRateYatIndex(_:) dilationRateYatIndex:
+ edgeMode(at:) edgeModeAtIndex:
+ encode(commandBuffer:sourceImages:) encodeToCommandBuffer:sourceImages:
+ encode(commandBuffer:sourceImages:destinationImage:) encodeToCommandBuffer:sourceImages:destinationImage:
+ encode(commandBuffer:sourceImages:destinationState:destinationStateIsTemporary:) encodeToCommandBuffer:sourceImages:destinationState:destinationStateIsTemporary:
+ encodeBatch(commandBuffer:sourceImages:) encodeBatchToCommandBuffer:sourceImages:
+ encodeBatch(commandBuffer:sourceImages:destinationImages:) encodeBatchToCommandBuffer:sourceImages:destinationImages:
+ encodeBatch(commandBuffer:sourceImages:destinationStates:destinationStateIsTemporary:) encodeBatchToCommandBuffer:sourceImages:destinationStates:destinationStateIsTemporary:
+ init(device:sourceCount:) initWithDevice:sourceCount:
+ kernelHeight(at:) kernelHeightAtIndex:
+ kernelWidth(at:) kernelWidthAtIndex:
+ offset(at:) offsetAtIndex:
+ resultState(sourceImages:sourceStates:destinationImage:) resultStateForSourceImages:sourceStates:destinationImage:
+ resultStateBatch(sourceImages:sourceStates:destinationImage:) resultStateBatchForSourceImages:sourceStates:destinationImage:
+ setDilationRateX(_:at:) setDilationRateX:atIndex:
+ setDilationRateY(_:at:) setDilationRateY:atIndex:
+ setEdgeMode(_:at:) setEdgeMode:atIndex:
+ setKernelHeight(_:at:) setKernelHeight:atIndex:
+ setKernelWidth(_:at:) setKernelWidth:atIndex:
+ setOffset(_:at:) setOffset:atIndex:
+ setSourceFeatureChannelMaxCount(_:at:) setSourceFeatureChannelMaxCount:atIndex:
+ setSourceFeatureChannelOffset(_:at:) setSourceFeatureChannelOffset:atIndex:
+ setStrideInPixelsX(_:at:) setStrideInPixelsX:atIndex:
+ setStrideInPixelsY(_:at:) setStrideInPixelsY:atIndex:
+ sourceFeatureChannelMaxCount(at:) sourceFeatureChannelMaxCountAtIndex:
+ sourceFeatureChannelOffset(at:) sourceFeatureChannelOffsetAtIndex:
+ stride(inPixelsXatIndex:) strideInPixelsXatIndex:
+ stride(inPixelsYatIndex:) strideInPixelsYatIndex:
+ temporaryResultState(commandBuffer:sourceImages:sourceStates:destinationImage:) temporaryResultStateForCommandBuffer:sourceImages:sourceStates:destinationImage:
+ temporaryResultStateBatch(commandBuffer:sourceImages:sourceStates:destinationImage:) temporaryResultStateBatchForCommandBuffer:sourceImages:sourceStates:destinationImage:
+MPSCNNMultiplyGradient
+ init(device:isSecondarySourceFilter:) initWithDevice:isSecondarySourceFilter:
+MPSCNNNeuron
+ init(device:neuronDescriptor:) initWithDevice:neuronDescriptor:
+MPSCNNNeuronAbsolute
+ init(device:) initWithDevice:
+MPSCNNNeuronAbsoluteNode
+ init(source:) initWithSource:
+MPSCNNNeuronELU
+ init(device:a:) initWithDevice:a:
+MPSCNNNeuronELUNode
+ init(source:a:) initWithSource:a:
+MPSCNNNeuronExponential
+ init(device:a:b:c:) initWithDevice:a:b:c:
+MPSCNNNeuronExponentialNode
+ init(source:a:b:c:) initWithSource:a:b:c:
+MPSCNNNeuronGeLUNode
+ init(source:) initWithSource:
+MPSCNNNeuronGradient
+ init(device:neuronDescriptor:) initWithDevice:neuronDescriptor:
+MPSCNNNeuronGradientNode
+ init(sourceGradient:sourceImage:gradientState:descriptor:) initWithSourceGradient:sourceImage:gradientState:descriptor:
+MPSCNNNeuronHardSigmoid
+ init(device:a:b:) initWithDevice:a:b:
+MPSCNNNeuronHardSigmoidNode
+ init(source:a:b:) initWithSource:a:b:
+MPSCNNNeuronLinear
+ init(device:a:b:) initWithDevice:a:b:
+MPSCNNNeuronLinearNode
+ init(source:a:b:) initWithSource:a:b:
+MPSCNNNeuronLogarithm
+ init(device:a:b:c:) initWithDevice:a:b:c:
+MPSCNNNeuronLogarithmNode
+ init(source:a:b:c:) initWithSource:a:b:c:
+MPSCNNNeuronNode
+ init(source:descriptor:) nodeWithSource:descriptor:
+MPSCNNNeuronPReLU
+ init(device:a:count:) initWithDevice:a:count:
+MPSCNNNeuronPReLUNode
+ init(source:aData:) initWithSource:aData:
+MPSCNNNeuronPower
+ init(device:a:b:c:) initWithDevice:a:b:c:
+MPSCNNNeuronPowerNode
+ init(source:a:b:c:) initWithSource:a:b:c:
+MPSCNNNeuronReLU
+ init(device:a:) initWithDevice:a:
+MPSCNNNeuronReLUN
+ init(device:a:b:) initWithDevice:a:b:
+MPSCNNNeuronReLUNNode
+ init(source:a:b:) initWithSource:a:b:
+MPSCNNNeuronReLUNode
+ init(source:a:) initWithSource:a:
+MPSCNNNeuronSigmoid
+ init(device:) initWithDevice:
+MPSCNNNeuronSigmoidNode
+ init(source:) initWithSource:
+MPSCNNNeuronSoftPlus
+ init(device:a:b:) initWithDevice:a:b:
+MPSCNNNeuronSoftPlusNode
+ init(source:a:b:) initWithSource:a:b:
+MPSCNNNeuronSoftSign
+ init(device:) initWithDevice:
+MPSCNNNeuronSoftSignNode
+ init(source:) initWithSource:
+MPSCNNNeuronTanH
+ init(device:a:b:) initWithDevice:a:b:
+MPSCNNNeuronTanHNode
+ init(source:a:b:) initWithSource:a:b:
+MPSCNNNormalizationGammaAndBetaState
+ init(gamma:beta:) initWithGamma:beta:
+ temporaryState(with:numberOfFeatureChannels:) temporaryStateWithCommandBuffer:numberOfFeatureChannels:
+MPSCNNNormalizationMeanAndVarianceState
+ init(mean:variance:) initWithMean:variance:
+ temporaryState(with:numberOfFeatureChannels:) temporaryStateWithCommandBuffer:numberOfFeatureChannels:
+MPSCNNNormalizationNode
+ init(source:) initWithSource:
+MPSCNNPooling
+ init(device:kernelWidth:kernelHeight:) initWithDevice:kernelWidth:kernelHeight:
+ init(device:kernelWidth:kernelHeight:strideInPixelsX:strideInPixelsY:) initWithDevice:kernelWidth:kernelHeight:strideInPixelsX:strideInPixelsY:
+MPSCNNPoolingGradient
+ init(device:kernelWidth:kernelHeight:) initWithDevice:kernelWidth:kernelHeight:
+ init(device:kernelWidth:kernelHeight:strideInPixelsX:strideInPixelsY:) initWithDevice:kernelWidth:kernelHeight:strideInPixelsX:strideInPixelsY:
+MPSCNNPoolingGradientNode
+ init(sourceGradient:sourceImage:gradientState:kernelWidth:kernelHeight:strideInPixelsX:strideInPixelsY:paddingPolicy:) initWithSourceGradient:sourceImage:gradientState:kernelWidth:kernelHeight:strideInPixelsX:strideInPixelsY:paddingPolicy:
+MPSCNNPoolingNode
+ init(source:filterSize:) initWithSource:filterSize:
+ init(source:filterSize:stride:) initWithSource:filterSize:stride:
+ init(source:kernelWidth:kernelHeight:strideInPixelsX:strideInPixelsY:) initWithSource:kernelWidth:kernelHeight:strideInPixelsX:strideInPixelsY:
+MPSCNNSoftMaxGradientNode
+ init(sourceGradient:sourceImage:gradientState:) initWithSourceGradient:sourceImage:gradientState:
+MPSCNNSoftMaxNode
+ init(source:) initWithSource:
+MPSCNNSpatialNormalization
+ init(device:kernelWidth:kernelHeight:) initWithDevice:kernelWidth:kernelHeight:
+MPSCNNSpatialNormalizationGradient
+ init(device:kernelWidth:kernelHeight:) initWithDevice:kernelWidth:kernelHeight:
+MPSCNNSpatialNormalizationGradientNode
+ init(sourceGradient:sourceImage:gradientState:kernelSize:) initWithSourceGradient:sourceImage:gradientState:kernelSize:
+MPSCNNSpatialNormalizationNode
+ init(source:) initWithSource:
+ init(source:kernelSize:) initWithSource:kernelSize:
+MPSCNNSubtractGradient
+ init(device:isSecondarySourceFilter:) initWithDevice:isSecondarySourceFilter:
+MPSCNNUpsamplingBilinear
+ init(device:integerScaleFactorX:integerScaleFactorY:) initWithDevice:integerScaleFactorX:integerScaleFactorY:
+ init(device:integerScaleFactorX:integerScaleFactorY:alignCorners:) initWithDevice:integerScaleFactorX:integerScaleFactorY:alignCorners:
+MPSCNNUpsamplingBilinearGradient
+ init(device:integerScaleFactorX:integerScaleFactorY:) initWithDevice:integerScaleFactorX:integerScaleFactorY:
+MPSCNNUpsamplingBilinearGradientNode
+ init(sourceGradient:sourceImage:gradientState:scaleFactorX:scaleFactorY:) initWithSourceGradient:sourceImage:gradientState:scaleFactorX:scaleFactorY:
+MPSCNNUpsamplingBilinearNode
+ init(source:integerScaleFactorX:integerScaleFactorY:alignCorners:) initWithSource:integerScaleFactorX:integerScaleFactorY:alignCorners:
+MPSCNNUpsamplingNearest
+ init(device:integerScaleFactorX:integerScaleFactorY:) initWithDevice:integerScaleFactorX:integerScaleFactorY:
+MPSCNNUpsamplingNearestGradient
+ init(device:integerScaleFactorX:integerScaleFactorY:) initWithDevice:integerScaleFactorX:integerScaleFactorY:
+MPSCNNUpsamplingNearestGradientNode
+ init(sourceGradient:sourceImage:gradientState:scaleFactorX:scaleFactorY:) initWithSourceGradient:sourceImage:gradientState:scaleFactorX:scaleFactorY:
+MPSCNNUpsamplingNearestNode
+ init(source:integerScaleFactorX:integerScaleFactorY:) initWithSource:integerScaleFactorX:integerScaleFactorY:
+MPSCNNYOLOLoss
+ encode(commandBuffer:sourceImage:labels:) encodeToCommandBuffer:sourceImage:labels:
+ encode(commandBuffer:sourceImage:labels:destinationImage:) encodeToCommandBuffer:sourceImage:labels:destinationImage:
+ encode(commandBuffer:sourceImages:labels:) encodeBatchToCommandBuffer:sourceImages:labels:
+ encode(commandBuffer:sourceImages:labels:destinationImages:) encodeBatchToCommandBuffer:sourceImages:labels:destinationImages:
+ init(device:lossDescriptor:) initWithDevice:lossDescriptor:
+MPSCNNYOLOLossDescriptor
+ cnnLossDescriptor(withXYLossType:whLossType:confidenceLossType:classesLossType:reductionType:anchorBoxes:numberOfAnchorBoxes:) cnnLossDescriptorWithXYLossType:WHLossType:confidenceLossType:classesLossType:reductionType:anchorBoxes:numberOfAnchorBoxes:
+ xyLossDescriptor XYLossDescriptor
+MPSCNNYOLOLossNode
+ init(source:lossDescriptor:) initWithSource:lossDescriptor:
+MPSCommandBuffer
+ init(commandBuffer:) initWithCommandBuffer:
+ init(from:) commandBufferFromCommandQueue:
+ prefetchHeap(forWorkloadSize:) prefetchHeapForWorkloadSize:
+MPSGRUDescriptor
+ createGRUDescriptor(withInputFeatureChannels:outputFeatureChannels:) createGRUDescriptorWithInputFeatureChannels:outputFeatureChannels:
+MPSImage
+ batchRepresentation(withSubRange:) batchRepresentationWithSubRange:
+ init(device:imageDescriptor:) initWithDevice:imageDescriptor:
+ init(parentImage:sliceRange:featureChannels:) initWithParentImage:sliceRange:featureChannels:
+ init(texture:featureChannels:) initWithTexture:featureChannels:
+ readBytes(_:dataLayout:bytesPerRow:bytesPerImage:region:featureChannelInfo:imageIndex:) readBytes:dataLayout:bytesPerRow:bytesPerImage:region:featureChannelInfo:imageIndex:
+ readBytes(_:dataLayout:bytesPerRow:region:featureChannelInfo:imageIndex:) readBytes:dataLayout:bytesPerRow:region:featureChannelInfo:imageIndex:
+ readBytes(_:dataLayout:imageIndex:) readBytes:dataLayout:imageIndex:
+ setPurgeableState(_:) setPurgeableState:
+ subImage(withFeatureChannelRange:) subImageWithFeatureChannelRange:
+ synchronize(on:) synchronizeOnCommandBuffer:
+ writeBytes(_:dataLayout:bytesPerRow:bytesPerImage:region:featureChannelInfo:imageIndex:) writeBytes:dataLayout:bytesPerRow:bytesPerImage:region:featureChannelInfo:imageIndex:
+ writeBytes(_:dataLayout:bytesPerRow:region:featureChannelInfo:imageIndex:) writeBytes:dataLayout:bytesPerRow:region:featureChannelInfo:imageIndex:
+ writeBytes(_:dataLayout:imageIndex:) writeBytes:dataLayout:imageIndex:
+MPSImageAllocator
+ imageBatch(for:imageDescriptor:kernel:count:) imageBatchForCommandBuffer:imageDescriptor:kernel:count:
+MPSImageAreaMax
+ init(device:kernelWidth:kernelHeight:) initWithDevice:kernelWidth:kernelHeight:
+MPSImageBox
+ init(device:kernelWidth:kernelHeight:) initWithDevice:kernelWidth:kernelHeight:
+MPSImageCanny
+ init(device:) initWithDevice:
+ init(device:linearToGrayScaleTransform:sigma:) initWithDevice:linearToGrayScaleTransform:sigma:
+MPSImageConversion
+ init(device:srcAlpha:destAlpha:backgroundColor:conversionInfo:) initWithDevice:srcAlpha:destAlpha:backgroundColor:conversionInfo:
+MPSImageConvolution
+ init(device:kernelWidth:kernelHeight:weights:) initWithDevice:kernelWidth:kernelHeight:weights:
+MPSImageCopyToMatrix
+ encode(commandBuffer:sourceImage:destinationMatrix:) encodeToCommandBuffer:sourceImage:destinationMatrix:
+ encodeBatch(commandBuffer:sourceImages:destinationMatrix:) encodeBatchToCommandBuffer:sourceImages:destinationMatrix:
+ init(device:dataLayout:) initWithDevice:dataLayout:
+MPSImageDescriptor
+ copy(with:) copyWithZone:
+ init(channelFormat:width:height:featureChannels:) imageDescriptorWithChannelFormat:width:height:featureChannels:
+ init(channelFormat:width:height:featureChannels:numberOfImages:usage:) imageDescriptorWithChannelFormat:width:height:featureChannels:numberOfImages:usage:
+MPSImageDilate
+ init(device:kernelWidth:kernelHeight:values:) initWithDevice:kernelWidth:kernelHeight:values:
+MPSImageFindKeypoints
+ encode(to:sourceTexture:regions:numberOfRegions:keypointCount:keypointCountBufferOffset:keypointDataBuffer:keypointDataBufferOffset:) encodeToCommandBuffer:sourceTexture:regions:numberOfRegions:keypointCountBuffer:keypointCountBufferOffset:keypointDataBuffer:keypointDataBufferOffset:
+ init(device:info:) initWithDevice:info:
+MPSImageGaussianBlur
+ init(device:sigma:) initWithDevice:sigma:
+MPSImageGuidedFilter
+ encodeReconstruction(commandBuffer:guidance:coefficientsA:coefficientsB:destination:) encodeReconstructionToCommandBuffer:guidanceTexture:coefficientsTextureA:coefficientsTextureB:destinationTexture:
+ encodeReconstruction(to:guidanceTexture:coefficientsTexture:destinationTexture:) encodeReconstructionToCommandBuffer:guidanceTexture:coefficientsTexture:destinationTexture:
+ encodeRegression(commandBuffer:source:guidance:weights:destinationCoefficientsA:destinationCoefficientsB:) encodeRegressionToCommandBuffer:sourceTexture:guidanceTexture:weightsTexture:destinationCoefficientsTextureA:destinationCoefficientsTextureB:
+ encodeRegression(to:sourceTexture:guidanceTexture:weightsTexture:destinationCoefficientsTexture:) encodeRegressionToCommandBuffer:sourceTexture:guidanceTexture:weightsTexture:destinationCoefficientsTexture:
+ init(device:kernelDiameter:) initWithDevice:kernelDiameter:
+MPSImageHistogram
+ encode(to:sourceTexture:histogram:histogramOffset:) encodeToCommandBuffer:sourceTexture:histogram:histogramOffset:
+ histogramSize(forSourceFormat:) histogramSizeForSourceFormat:
+ init(device:histogramInfo:) initWithDevice:histogramInfo:
+MPSImageHistogramEqualization
+ encodeTransform(to:sourceTexture:histogram:histogramOffset:) encodeTransformToCommandBuffer:sourceTexture:histogram:histogramOffset:
+ init(device:histogramInfo:) initWithDevice:histogramInfo:
+MPSImageHistogramSpecification
+ encodeTransform(to:sourceTexture:sourceHistogram:sourceHistogramOffset:desiredHistogram:desiredHistogramOffset:) encodeTransformToCommandBuffer:sourceTexture:sourceHistogram:sourceHistogramOffset:desiredHistogram:desiredHistogramOffset:
+ init(device:histogramInfo:) initWithDevice:histogramInfo:
+MPSImageMedian
+ init(device:kernelDiameter:) initWithDevice:kernelDiameter:
+MPSImageNormalizedHistogram
+ encode(to:sourceTexture:minmaxTexture:histogram:histogramOffset:) encodeToCommandBuffer:sourceTexture:minmaxTexture:histogram:histogramOffset:
+ histogramSize(forSourceFormat:) histogramSizeForSourceFormat:
+ init(device:histogramInfo:) initWithDevice:histogramInfo:
+MPSImagePyramid
+ init(device:) initWithDevice:
+ init(device:centerWeight:) initWithDevice:centerWeight:
+ init(device:kernelWidth:kernelHeight:weights:) initWithDevice:kernelWidth:kernelHeight:weights:
+MPSImageReduceColumnMax
+ init(device:) initWithDevice:
+MPSImageReduceColumnMean
+ init(device:) initWithDevice:
+MPSImageReduceColumnMin
+ init(device:) initWithDevice:
+MPSImageReduceColumnSum
+ init(device:) initWithDevice:
+MPSImageReduceRowMax
+ init(device:) initWithDevice:
+MPSImageReduceRowMean
+ init(device:) initWithDevice:
+MPSImageReduceRowMin
+ init(device:) initWithDevice:
+MPSImageReduceRowSum
+ init(device:) initWithDevice:
+MPSImageSobel
+ init(device:) initWithDevice:
+ init(device:linearGrayColorTransform:) initWithDevice:linearGrayColorTransform:
+MPSImageThresholdBinary
+ init(device:thresholdValue:maximumValue:linearGrayColorTransform:) initWithDevice:thresholdValue:maximumValue:linearGrayColorTransform:
+MPSImageThresholdToZero
+ init(device:thresholdValue:linearGrayColorTransform:) initWithDevice:thresholdValue:linearGrayColorTransform:
+MPSImageThresholdToZeroInverse
+ init(device:thresholdValue:linearGrayColorTransform:) initWithDevice:thresholdValue:linearGrayColorTransform:
+MPSImageThresholdTruncate
+ init(device:thresholdValue:linearGrayColorTransform:) initWithDevice:thresholdValue:linearGrayColorTransform:
+MPSKernel
+ init(device:) initWithDevice:
+MPSKernelOptions
+ none MPSKernelOptionsNone
+MPSLSTMDescriptor
+ createLSTMDescriptor(withInputFeatureChannels:outputFeatureChannels:) createLSTMDescriptorWithInputFeatureChannels:outputFeatureChannels:
+MPSMatrix
+ init(buffer:descriptor:) initWithBuffer:descriptor:
+ init(buffer:offset:descriptor:) initWithBuffer:offset:descriptor:
+ init(device:descriptor:) initWithDevice:descriptor:
+ synchronize(on:) synchronizeOnCommandBuffer:
+MPSMatrixBatchNormalization
+ copy(with:device:) copyWithZone:device:
+ encode(commandBuffer:inputMatrix:meanVector:varianceVector:gammaVector:betaVector:resultMatrix:) encodeToCommandBuffer:inputMatrix:meanVector:varianceVector:gammaVector:betaVector:resultMatrix:
+ init(device:) initWithDevice:
+ setNeuronType(_:parameterA:parameterB:parameterC:) setNeuronType:parameterA:parameterB:parameterC:
+MPSMatrixBatchNormalizationGradient
+ copy(with:device:) copyWithZone:device:
+ encode(to:gradientMatrix:inputMatrix:mean:varianceVector:gammaVector:betaVector:resultGradientForDataMatrix:resultGradientForGammaVector:resultGradientForBetaVector:) encodeToCommandBuffer:gradientMatrix:inputMatrix:meanVector:varianceVector:gammaVector:betaVector:resultGradientForDataMatrix:resultGradientForGammaVector:resultGradientForBetaVector:
+ init(device:) initWithDevice:
+ setNeuronType(_:parameterA:parameterB:parameterC:) setNeuronType:parameterA:parameterB:parameterC:
+MPSMatrixCopy
+ encode(commandBuffer:copyDescriptor:) encodeToCommandBuffer:copyDescriptor:
+ encode(commandBuffer:copyDescriptor:rowPermuteIndices:rowPermuteOffset:columnPermuteIndices:columnPermuteOffset:) encodeToCommandBuffer:copyDescriptor:rowPermuteIndices:rowPermuteOffset:columnPermuteIndices:columnPermuteOffset:
+ init(device:copyRows:copyColumns:sourcesAreTransposed:destinationsAreTransposed:) initWithDevice:copyRows:copyColumns:sourcesAreTransposed:destinationsAreTransposed:
+MPSMatrixCopyDescriptor
+ init(device:count:) initWithDevice:count:
+ init(sourceMatrices:destinationMatrices:offsetVector:offset:) initWithSourceMatrices:destinationMatrices:offsetVector:offset:
+ init(sourceMatrix:destinationMatrix:offsets:) descriptorWithSourceMatrix:destinationMatrix:offsets:
+ setCopyOperationAt(_:sourceMatrix:destinationMatrix:offsets:) setCopyOperationAtIndex:sourceMatrix:destinationMatrix:offsets:
+MPSMatrixCopyToImage
+ encode(commandBuffer:sourceMatrix:destinationImage:) encodeToCommandBuffer:sourceMatrix:destinationImage:
+ encodeBatch(commandBuffer:sourceMatrix:destinationImages:) encodeBatchToCommandBuffer:sourceMatrix:destinationImages:
+ init(device:dataLayout:) initWithDevice:dataLayout:
+MPSMatrixDecompositionCholesky
+ encode(commandBuffer:sourceMatrix:resultMatrix:status:) encodeToCommandBuffer:sourceMatrix:resultMatrix:status:
+ init(device:lower:order:) initWithDevice:lower:order:
+MPSMatrixDecompositionLU
+ encode(commandBuffer:sourceMatrix:resultMatrix:pivotIndices:info:) encodeToCommandBuffer:sourceMatrix:resultMatrix:pivotIndices:status:
+ init(device:rows:columns:) initWithDevice:rows:columns:
+MPSMatrixDescriptor
+ init(dimensions:columns:rowBytes:dataType:) matrixDescriptorWithDimensions:columns:rowBytes:dataType:
+ init(rows:columns:matrices:rowBytes:matrixBytes:dataType:) matrixDescriptorWithRows:columns:matrices:rowBytes:matrixBytes:dataType:
+ init(rows:columns:rowBytes:dataType:) matrixDescriptorWithRows:columns:rowBytes:dataType:
+ rowBytes(forColumns:dataType:) rowBytesForColumns:dataType:
+ rowBytes(fromColumns:dataType:) rowBytesFromColumns:dataType:
+MPSMatrixFindTopK
+ copy(with:device:) copyWithZone:device:
+ encode(commandBuffer:inputMatrix:resultIndexMatrix:resultValueMatrix:) encodeToCommandBuffer:inputMatrix:resultIndexMatrix:resultValueMatrix:
+ init(device:numberOfTopKValues:) initWithDevice:numberOfTopKValues:
+MPSMatrixFullyConnected
+ copy(with:device:) copyWithZone:device:
+ encode(commandBuffer:inputMatrix:weightMatrix:biasVector:resultMatrix:) encodeToCommandBuffer:inputMatrix:weightMatrix:biasVector:resultMatrix:
+ init(device:) initWithDevice:
+ setNeuronType(_:parameterA:parameterB:parameterC:) setNeuronType:parameterA:parameterB:parameterC:
+MPSMatrixFullyConnectedGradient
+ copy(with:device:) copyWithZone:device:
+ encodeForData(to:gradientMatrix:weightMatrix:resultGradientForDataMatrix:) encodeGradientForDataToCommandBuffer:gradientMatrix:weightMatrix:resultGradientForDataMatrix:
+ encodeForWeightsAndBias(to:gradientMatrix:inputMatrix:resultGradientForWeightMatrix:resultGradientForBiasVector:) encodeGradientForWeightsAndBiasToCommandBuffer:gradientMatrix:inputMatrix:resultGradientForWeightMatrix:resultGradientForBiasVector:
+ init(device:) initWithDevice:
+MPSMatrixMultiplication
+ encode(commandBuffer:leftMatrix:rightMatrix:resultMatrix:) encodeToCommandBuffer:leftMatrix:rightMatrix:resultMatrix:
+ init(device:resultRows:resultColumns:interiorColumns:) initWithDevice:resultRows:resultColumns:interiorColumns:
+ init(device:transposeLeft:transposeRight:resultRows:resultColumns:interiorColumns:alpha:beta:) initWithDevice:transposeLeft:transposeRight:resultRows:resultColumns:interiorColumns:alpha:beta:
+MPSMatrixNeuron
+ copy(with:device:) copyWithZone:device:
+ encode(commandBuffer:inputMatrix:biasVector:resultMatrix:) encodeToCommandBuffer:inputMatrix:biasVector:resultMatrix:
+ init(device:) initWithDevice:
+ setNeuronToPReLUWithParametersA(_:) setNeuronToPReLUWithParametersA:
+ setNeuronType(_:parameterA:parameterB:parameterC:) setNeuronType:parameterA:parameterB:parameterC:
+MPSMatrixNeuronGradient
+ copy(with:device:) copyWithZone:device:
+ encode(to:gradientMatrix:inputMatrix:biasVector:resultGradientForDataMatrix:resultGradientForBiasVector:) encodeToCommandBuffer:gradientMatrix:inputMatrix:biasVector:resultGradientForDataMatrix:resultGradientForBiasVector:
+ init(device:) initWithDevice:
+ setNeuronToPReLUWithParametersA(_:) setNeuronToPReLUWithParametersA:
+ setNeuronType(_:parameterA:parameterB:parameterC:) setNeuronType:parameterA:parameterB:parameterC:
+MPSMatrixRandom
+ encode(commandBuffer:destinationMatrix:) encodeToCommandBuffer:destinationMatrix:
+ encode(commandBuffer:destinationVector:) encodeToCommandBuffer:destinationVector:
+MPSMatrixRandomDistributionDescriptor
+ normalDistributionDescriptor(withMean:standardDeviation:) normalDistributionDescriptorWithMean:standardDeviation:
+ normalDistributionDescriptor(withMean:standardDeviation:minimum:maximum:) normalDistributionDescriptorWithMean:standardDeviation:minimum:maximum:
+ uniformDistributionDescriptor(withMinimum:maximum:) uniformDistributionDescriptorWithMinimum:maximum:
+MPSMatrixRandomMTGP32
+ init(device:) initWithDevice:
+ init(device:destinationDataType:seed:) initWithDevice:destinationDataType:seed:
+ init(device:destinationDataType:seed:distributionDescriptor:) initWithDevice:destinationDataType:seed:distributionDescriptor:
+ synchronizeState(on:) synchronizeStateOnCommandBuffer:
+MPSMatrixRandomPhilox
+ init(device:) initWithDevice:
+ init(device:destinationDataType:seed:) initWithDevice:destinationDataType:seed:
+ init(device:destinationDataType:seed:distributionDescriptor:) initWithDevice:destinationDataType:seed:distributionDescriptor:
+MPSMatrixSoftMax
+ copy(with:device:) copyWithZone:device:
+ encode(commandBuffer:inputMatrix:resultMatrix:) encodeToCommandBuffer:inputMatrix:resultMatrix:
+ init(device:) initWithDevice:
+MPSMatrixSoftMaxGradient
+ copy(with:device:) copyWithZone:device:
+ encode(to:gradientMatrix:forwardOutputMatrix:resultMatrix:) encodeToCommandBuffer:gradientMatrix:forwardOutputMatrix:resultMatrix:
+ init(device:) initWithDevice:
+MPSMatrixSolveCholesky
+ encode(commandBuffer:sourceMatrix:rightHandSideMatrix:solutionMatrix:) encodeToCommandBuffer:sourceMatrix:rightHandSideMatrix:solutionMatrix:
+ init(device:upper:order:numberOfRightHandSides:) initWithDevice:upper:order:numberOfRightHandSides:
+MPSMatrixSolveLU
+ encode(commandBuffer:sourceMatrix:rightHandSideMatrix:pivotIndices:solutionMatrix:) encodeToCommandBuffer:sourceMatrix:rightHandSideMatrix:pivotIndices:solutionMatrix:
+ init(device:transpose:order:numberOfRightHandSides:) initWithDevice:transpose:order:numberOfRightHandSides:
+MPSMatrixSolveTriangular
+ encode(commandBuffer:sourceMatrix:rightHandSideMatrix:solutionMatrix:) encodeToCommandBuffer:sourceMatrix:rightHandSideMatrix:solutionMatrix:
+ init(device:right:upper:transpose:unit:order:numberOfRightHandSides:alpha:) initWithDevice:right:upper:transpose:unit:order:numberOfRightHandSides:alpha:
+MPSMatrixSum
+ encode(to:sourceMatrices:resultMatrix:scale:offsetVector:biasVector:start:) encodeToCommandBuffer:sourceMatrices:resultMatrix:scaleVector:offsetVector:biasVector:startIndex:
+ init(device:count:rows:columns:transpose:) initWithDevice:count:rows:columns:transpose:
+ setNeuronType(_:parameterA:parameterB:parameterC:) setNeuronType:parameterA:parameterB:parameterC:
+MPSMatrixVectorMultiplication
+ encode(commandBuffer:inputMatrix:inputVector:resultVector:) encodeToCommandBuffer:inputMatrix:inputVector:resultVector:
+ init(device:rows:columns:) initWithDevice:rows:columns:
+ init(device:transpose:rows:columns:alpha:beta:) initWithDevice:transpose:rows:columns:alpha:beta:
+MPSNDArray
+ arrayView(with:) arrayViewWithDescriptor:
+ arrayView(with:descriptor:aliasing:) arrayViewWithCommandBuffer:descriptor:aliasing:
+ arrayView(withDimensionCount:dimensionSizes:strides:) arrayViewWithDimensionCount:dimensionSizes:strides:
+ arrayView(withShape:strides:) arrayViewWithShape:strides:
+ exportData(with:to:destinationDataType:offset:rowStrides:) exportDataWithCommandBuffer:toBuffer:destinationDataType:offset:rowStrides:
+ exportData(with:to:offset:) exportDataWithCommandBuffer:toImages:offset:
+ importData(with:from:offset:) importDataWithCommandBuffer:fromImages:offset:
+ importData(with:from:sourceDataType:offset:rowStrides:) importDataWithCommandBuffer:fromBuffer:sourceDataType:offset:rowStrides:
+ init(buffer:offset:descriptor:) initWithBuffer:offset:descriptor:
+ init(device:descriptor:) initWithDevice:descriptor:
+ init(device:scalar:) initWithDevice:scalar:
+ length(ofDimension:) lengthOfDimension:
+ readBytes(_:strideBytes:) readBytes:strideBytes:
+ synchronize(on:) synchronizeOnCommandBuffer:
+ writeBytes(_:strideBytes:) writeBytes:strideBytes:
+MPSNDArrayAffineInt4Dequantize
+ init(device:quantizationDescriptor:) initWithDevice:quantizationDescriptor:
+MPSNDArrayAffineQuantizationDescriptor
+ init(dataType:hasZeroPoint:hasMinValue:) initWithDataType:hasZeroPoint:hasMinValue:
+MPSNDArrayBinaryKernel
+ encode(to:primarySourceArray:secondarySourceArray:) encodeToCommandBuffer:primarySourceArray:secondarySourceArray:
+ encode(to:primarySourceArray:secondarySourceArray:destinationArray:) encodeToCommandBuffer:primarySourceArray:secondarySourceArray:destinationArray:
+ encode(to:primarySourceArray:secondarySourceArray:resultState:destinationArray:) encodeToCommandBuffer:primarySourceArray:secondarySourceArray:resultState:destinationArray:
+ encode(to:primarySourceArray:secondarySourceArray:resultState:outputStateIsTemporary:) encodeToCommandBuffer:primarySourceArray:secondarySourceArray:resultState:outputStateIsTemporary:
+ init(device:) initWithDevice:
+MPSNDArrayBinaryPrimaryGradientKernel
+ encode(to:primarySourceArray:secondarySourceArray:sourceGradient:gradientState:) encodeToCommandBuffer:primarySourceArray:secondarySourceArray:sourceGradient:gradientState:
+ encode(to:primarySourceArray:secondarySourceArray:sourceGradient:gradientState:destinationArray:) encodeToCommandBuffer:primarySourceArray:secondarySourceArray:sourceGradient:gradientState:destinationArray:
+ init(device:) initWithDevice:
+MPSNDArrayBinarySecondaryGradientKernel
+ encode(to:primarySourceArray:secondarySourceArray:sourceGradient:gradientState:) encodeToCommandBuffer:primarySourceArray:secondarySourceArray:sourceGradient:gradientState:
+ encode(to:primarySourceArray:secondarySourceArray:sourceGradient:gradientState:destinationArray:) encodeToCommandBuffer:primarySourceArray:secondarySourceArray:sourceGradient:gradientState:destinationArray:
+ init(device:) initWithDevice:
+MPSNDArrayDescriptor
+ init(dataType:dimensionCount:dimensionSizes:) descriptorWithDataType:dimensionCount:dimensionSizes:
+ init(dataType:shape:) descriptorWithDataType:shape:
+ length(ofDimension:) lengthOfDimension:
+ permute(withDimensionOrder:) permuteWithDimensionOrder:
+ reshape(withDimensionCount:dimensionSizes:) reshapeWithDimensionCount:dimensionSizes:
+ reshape(withShape:) reshapeWithShape:
+ sliceDimension(_:withSubrange:) sliceDimension:withSubrange:
+ sliceRange(forDimension:) sliceRangeForDimension:
+ transposeDimension(_:withDimension:) transposeDimension:withDimension:
+MPSNDArrayIdentity
+ reshape(with:commandBuffer:sourceArray:dimensionCount:dimensionSizes:destinationArray:) reshapeWithCommandEncoder:commandBuffer:sourceArray:dimensionCount:dimensionSizes:destinationArray:
+ reshape(with:commandBuffer:sourceArray:shape:destinationArray:) reshapeWithCommandEncoder:commandBuffer:sourceArray:shape:destinationArray:
+ reshape(with:sourceArray:dimensionCount:dimensionSizes:destinationArray:) reshapeWithCommandBuffer:sourceArray:dimensionCount:dimensionSizes:destinationArray:
+ reshape(with:sourceArray:shape:destinationArray:) reshapeWithCommandBuffer:sourceArray:shape:destinationArray:
+MPSNDArrayLUTDequantize
+ init(device:) initWithDevice:
+MPSNDArrayLUTQuantizationDescriptor
+ init(dataType:) initWithDataType:
+ init(dataType:vectorAxis:) initWithDataType:vectorAxis:
+MPSNDArrayMultiaryBase
+ destinationArrayDescriptor(forSourceArrays:sourceState:) destinationArrayDescriptorForSourceArrays:sourceState:
+ init(device:sourceCount:) initWithDevice:sourceCount:
+ resultState(forSourceArrays:sourceStates:destinationArray:) resultStateForSourceArrays:sourceStates:destinationArray:
+MPSNDArrayMultiaryGradientKernel
+ encode(to:sourceArrays:sourceGradient:gradientState:) encodeToCommandBuffer:sourceArrays:sourceGradient:gradientState:
+ encode(to:sourceArrays:sourceGradient:gradientState:destinationArray:) encodeToCommandBuffer:sourceArrays:sourceGradient:gradientState:destinationArray:
+ init(device:sourceCount:sourceGradientIndex:) initWithDevice:sourceCount:sourceGradientIndex:
+MPSNDArrayMultiaryKernel
+ encode(to:commandBuffer:sourceArrays:destinationArray:) encodeToCommandEncoder:commandBuffer:sourceArrays:destinationArray:
+ encode(to:sourceArrays:) encodeToCommandBuffer:sourceArrays:
+ encode(to:sourceArrays:destinationArray:) encodeToCommandBuffer:sourceArrays:destinationArray:
+ encode(to:sourceArrays:resultState:destinationArray:) encodeToCommandBuffer:sourceArrays:resultState:destinationArray:
+ encode(to:sourceArrays:resultState:outputStateIsTemporary:) encodeToCommandBuffer:sourceArrays:resultState:outputStateIsTemporary:
+MPSNDArrayQuantizedMatrixMultiplication
+ init(device:leftQuantizationDescriptor:rightQuantizationDescriptor:) initWithDevice:leftQuantizationDescriptor:rightQuantizationDescriptor:
+MPSNDArrayUnaryGradientKernel
+ encode(to:sourceArray:sourceGradient:gradientState:) encodeToCommandBuffer:sourceArray:sourceGradient:gradientState:
+ encode(to:sourceArray:sourceGradient:gradientState:destinationArray:) encodeToCommandBuffer:sourceArray:sourceGradient:gradientState:destinationArray:
+ init(device:) initWithDevice:
+MPSNDArrayUnaryKernel
+ encode(to:sourceArray:) encodeToCommandBuffer:sourceArray:
+ encode(to:sourceArray:destinationArray:) encodeToCommandBuffer:sourceArray:destinationArray:
+ encode(to:sourceArray:resultState:destinationArray:) encodeToCommandBuffer:sourceArray:resultState:destinationArray:
+ encode(to:sourceArray:resultState:outputStateIsTemporary:) encodeToCommandBuffer:sourceArray:resultState:outputStateIsTemporary:
+ init(device:) initWithDevice:
+MPSNDArrayVectorLUTDequantize
+ init(device:axis:) initWithDevice:axis:
+MPSNNArithmeticGradientNode
+ init(gradientImages:forwardFilter:isSecondarySourceFilter:) initWithGradientImages:forwardFilter:isSecondarySourceFilter:
+ init(sourceGradient:sourceImage:gradientState:isSecondarySourceFilter:) initWithSourceGradient:sourceImage:gradientState:isSecondarySourceFilter:
+MPSNNBinaryArithmeticNode
+ init(leftSource:rightSource:) initWithLeftSource:rightSource:
+ init(sources:) initWithSources:
+MPSNNConcatenationGradientNode
+ init(sourceGradient:sourceImage:gradientState:) initWithSourceGradient:sourceImage:gradientState:
+MPSNNConcatenationNode
+ init(sources:) initWithSources:
+MPSNNCropAndResizeBilinear
+ init(device:resizeWidth:resizeHeight:numberOfRegions:regions:) initWithDevice:resizeWidth:resizeHeight:numberOfRegions:regions:
+MPSNNDefaultPadding
+ forTensorflowAveragePooling() paddingForTensorflowAveragePooling
+ forTensorflowAveragePoolingValidOnly() paddingForTensorflowAveragePoolingValidOnly
+ init(method:) paddingWithMethod:
+MPSNNFilterNode
+ gradientFilter(withSource:) gradientFilterWithSource:
+ gradientFilter(withSources:) gradientFilterWithSources:
+ gradientFilters(withSource:) gradientFiltersWithSource:
+ gradientFilters(withSources:) gradientFiltersWithSources:
+ trainingGraph(withSourceGradient:nodeHandler:) trainingGraphWithSourceGradient:nodeHandler:
+MPSNNForwardLoss
+ encodeBatch(commandBuffer:sourceImages:labels:weights:destinationStates:destinationImages:) encodeBatchToCommandBuffer:sourceImages:labels:weights:destinationStates:destinationImages:
+ encodeBatch(commandBuffer:sourceImages:labels:weights:outStates:isTemporary:) encodeBatchToCommandBuffer:sourceImages:labels:weights:destinationStates:destinationStateIsTemporary:
+ init(device:lossDescriptor:) initWithDevice:lossDescriptor:
+MPSNNForwardLossNode
+ gradientFilter(withSource:) gradientFilterWithSource:
+ gradientFilter(withSources:) gradientFilterWithSources:
+ init(source:labels:lossDescriptor:) initWithSource:labels:lossDescriptor:
+ init(source:labels:weights:lossDescriptor:) nodeWithSource:labels:weights:lossDescriptor:
+ init(sources:lossDescriptor:) initWithSources:lossDescriptor:
+MPSNNGramMatrixCalculation
+ init(device:) initWithDevice:
+ init(device:alpha:) initWithDevice:alpha:
+MPSNNGramMatrixCalculationGradient
+ init(device:) initWithDevice:
+ init(device:alpha:) initWithDevice:alpha:
+MPSNNGramMatrixCalculationGradientNode
+ init(sourceGradient:sourceImage:gradientState:) initWithSourceGradient:sourceImage:gradientState:
+ init(sourceGradient:sourceImage:gradientState:alpha:) initWithSourceGradient:sourceImage:gradientState:alpha:
+MPSNNGramMatrixCalculationNode
+ init(source:) initWithSource:
+ init(source:alpha:) initWithSource:alpha:
+MPSNNGramMatrixCallback
+ alpha(forSourceImage:destinationImage:) alphaForSourceImage:destinationImage:
+MPSNNGraph
+ encode(to:sourceImages:) encodeToCommandBuffer:sourceImages:
+ encode(to:sourceImages:sourceStates:intermediateImages:destinationStates:) encodeToCommandBuffer:sourceImages:sourceStates:intermediateImages:destinationStates:
+ encodeBatch(to:sourceImages:sourceStates:) encodeBatchToCommandBuffer:sourceImages:sourceStates:
+ encodeBatch(to:sourceImages:sourceStates:intermediateImages:destinationStates:) encodeBatchToCommandBuffer:sourceImages:sourceStates:intermediateImages:destinationStates:
+ executeAsync(withSourceImages:completionHandler:) executeAsyncWithSourceImages:completionHandler:
+ init(device:resultImage:) initWithDevice:resultImage:
+ init(device:resultImage:resultImageIsNeeded:) initWithDevice:resultImage:resultImageIsNeeded:
+ init(device:resultImages:resultsAreNeeded:) initWithDevice:resultImages:resultsAreNeeded:
+ readCountForSourceImage(at:) readCountForSourceImageAtIndex:
+ readCountForSourceState(at:) readCountForSourceStateAtIndex:
+MPSNNImageNode
+ exportedNode(with:) exportedNodeWithHandle:
+ init(handle:) initWithHandle:
+MPSNNInitialGradient
+ init(device:) initWithDevice:
+MPSNNInitialGradientNode
+ init(source:) initWithSource:
+MPSNNLocalCorrelation
+ init(device:) initWithDevice:
+ init(device:windowInX:windowInY:strideInX:strideInY:) initWithDevice:windowInX:windowInY:strideInX:strideInY:
+MPSNNLossCallback
+ scalarWeight(forSourceImage:destinationImage:) scalarWeightForSourceImage:destinationImage:
+MPSNNLossGradient
+ encodeBatch(commandBuffer:sourceGradients:sourceImages:labels:weights:sourceStates:) encodeBatchToCommandBuffer:sourceGradients:sourceImages:labels:weights:sourceStates:
+ encodeBatch(commandBuffer:sourceGradients:sourceImages:labels:weights:sourceStates:destinationGradients:) encodeBatchToCommandBuffer:sourceGradients:sourceImages:labels:weights:sourceStates:destinationGradients:
+ init(device:lossDescriptor:) initWithDevice:lossDescriptor:
+MPSNNLossGradientNode
+ init(sourceGradient:sourceImage:labels:gradientState:lossDescriptor:isLabelsGradientFilter:) initWithSourceGradient:sourceImage:labels:gradientState:lossDescriptor:isLabelsGradientFilter:
+ init(sourceGradient:sourceImage:labels:weights:gradientState:lossDescriptor:isLabelsGradientFilter:) nodeWithSourceGradient:sourceImage:labels:weights:gradientState:lossDescriptor:isLabelsGradientFilter:
+ init(sources:gradientState:lossDescriptor:isLabelsGradientFilter:) initWithSources:gradientState:lossDescriptor:isLabelsGradientFilter:
+MPSNNNeuronDescriptor
+ cnnNeuronDescriptor(with:) cnnNeuronDescriptorWithType:
+ cnnNeuronDescriptor(with:a:) cnnNeuronDescriptorWithType:a:
+ cnnNeuronDescriptor(with:a:b:) cnnNeuronDescriptorWithType:a:b:
+ cnnNeuronDescriptor(with:a:b:c:) cnnNeuronDescriptorWithType:a:b:c:
+ cnnNeuronPReLUDescriptor(with:noCopy:) cnnNeuronPReLUDescriptorWithData:noCopy:
+MPSNNOptimizer
+ setLearningRate(_:) setLearningRate:
+MPSNNOptimizerAdam
+ encode(commandBuffer:batchNormalizationGradientState:batchNormalizationSourceState:inputMomentumVectors:inputVelocityVectors:maximumVelocityVectors:resultState:) encodeToCommandBuffer:batchNormalizationGradientState:batchNormalizationSourceState:inputMomentumVectors:inputVelocityVectors:maximumVelocityVectors:resultState:
+ encode(commandBuffer:batchNormalizationGradientState:batchNormalizationSourceState:inputMomentumVectors:inputVelocityVectors:resultState:) encodeToCommandBuffer:batchNormalizationGradientState:batchNormalizationSourceState:inputMomentumVectors:inputVelocityVectors:resultState:
+ encode(commandBuffer:batchNormalizationState:inputMomentumVectors:inputVelocityVectors:maximumVelocityVectors:resultState:) encodeToCommandBuffer:batchNormalizationState:inputMomentumVectors:inputVelocityVectors:maximumVelocityVectors:resultState:
+ encode(commandBuffer:batchNormalizationState:inputMomentumVectors:inputVelocityVectors:resultState:) encodeToCommandBuffer:batchNormalizationState:inputMomentumVectors:inputVelocityVectors:resultState:
+ encode(commandBuffer:convolutionGradientState:convolutionSourceState:inputMomentumVectors:inputVelocityVectors:maximumVelocityVectors:resultState:) encodeToCommandBuffer:convolutionGradientState:convolutionSourceState:inputMomentumVectors:inputVelocityVectors:maximumVelocityVectors:resultState:
+ encode(commandBuffer:convolutionGradientState:convolutionSourceState:inputMomentumVectors:inputVelocityVectors:resultState:) encodeToCommandBuffer:convolutionGradientState:convolutionSourceState:inputMomentumVectors:inputVelocityVectors:resultState:
+ encode(commandBuffer:inputGradientMatrix:inputValuesMatrix:inputMomentumMatrix:inputVelocityMatrix:maximumVelocityMatrix:resultValuesMatrix:) encodeToCommandBuffer:inputGradientMatrix:inputValuesMatrix:inputMomentumMatrix:inputVelocityMatrix:maximumVelocityMatrix:resultValuesMatrix:
+ encode(commandBuffer:inputGradientMatrix:inputValuesMatrix:inputMomentumMatrix:inputVelocityMatrix:resultValuesMatrix:) encodeToCommandBuffer:inputGradientMatrix:inputValuesMatrix:inputMomentumMatrix:inputVelocityMatrix:resultValuesMatrix:
+ encode(commandBuffer:inputGradientVector:inputValuesVector:inputMomentumVector:inputVelocityVector:maximumVelocityVector:resultValuesVector:) encodeToCommandBuffer:inputGradientVector:inputValuesVector:inputMomentumVector:inputVelocityVector:maximumVelocityVector:resultValuesVector:
+ encode(commandBuffer:inputGradientVector:inputValuesVector:inputMomentumVector:inputVelocityVector:resultValuesVector:) encodeToCommandBuffer:inputGradientVector:inputValuesVector:inputMomentumVector:inputVelocityVector:resultValuesVector:
+ init(device:beta1:beta2:epsilon:timeStep:optimizerDescriptor:) initWithDevice:beta1:beta2:epsilon:timeStep:optimizerDescriptor:
+ init(device:learningRate:) initWithDevice:learningRate:
+MPSNNOptimizerDescriptor
+ init(learningRate:gradientRescale:applyGradientClipping:gradientClipMax:gradientClipMin:regularizationType:regularizationScale:) initWithLearningRate:gradientRescale:applyGradientClipping:gradientClipMax:gradientClipMin:regularizationType:regularizationScale:
+ init(learningRate:gradientRescale:regularizationType:regularizationScale:) initWithLearningRate:gradientRescale:regularizationType:regularizationScale:
+MPSNNOptimizerRMSProp
+ encode(commandBuffer:batchNormalizationGradientState:batchNormalizationSourceState:inputSumOfSquaresVectors:resultState:) encodeToCommandBuffer:batchNormalizationGradientState:batchNormalizationSourceState:inputSumOfSquaresVectors:resultState:
+ encode(commandBuffer:batchNormalizationState:inputSumOfSquaresVectors:resultState:) encodeToCommandBuffer:batchNormalizationState:inputSumOfSquaresVectors:resultState:
+ encode(commandBuffer:convolutionGradientState:convolutionSourceState:inputSumOfSquaresVectors:resultState:) encodeToCommandBuffer:convolutionGradientState:convolutionSourceState:inputSumOfSquaresVectors:resultState:
+ encode(commandBuffer:inputGradientMatrix:inputValuesMatrix:inputSumOfSquaresMatrix:resultValuesMatrix:) encodeToCommandBuffer:inputGradientMatrix:inputValuesMatrix:inputSumOfSquaresMatrix:resultValuesMatrix:
+ encode(commandBuffer:inputGradientVector:inputValuesVector:inputSumOfSquaresVector:resultValuesVector:) encodeToCommandBuffer:inputGradientVector:inputValuesVector:inputSumOfSquaresVector:resultValuesVector:
+ init(device:decay:epsilon:optimizerDescriptor:) initWithDevice:decay:epsilon:optimizerDescriptor:
+ init(device:learningRate:) initWithDevice:learningRate:
+MPSNNOptimizerStochasticGradientDescent
+ encode(commandBuffer:batchNormalizationGradientState:batchNormalizationSourceState:inputMomentumVectors:resultState:) encodeToCommandBuffer:batchNormalizationGradientState:batchNormalizationSourceState:inputMomentumVectors:resultState:
+ encode(commandBuffer:batchNormalizationState:inputMomentumVectors:resultState:) encodeToCommandBuffer:batchNormalizationState:inputMomentumVectors:resultState:
+ encode(commandBuffer:convolutionGradientState:convolutionSourceState:inputMomentumVectors:resultState:) encodeToCommandBuffer:convolutionGradientState:convolutionSourceState:inputMomentumVectors:resultState:
+ encode(commandBuffer:inputGradientMatrix:inputValuesMatrix:inputMomentumMatrix:resultValuesMatrix:) encodeToCommandBuffer:inputGradientMatrix:inputValuesMatrix:inputMomentumMatrix:resultValuesMatrix:
+ encode(commandBuffer:inputGradientVector:inputValuesVector:inputMomentumVector:resultValuesVector:) encodeToCommandBuffer:inputGradientVector:inputValuesVector:inputMomentumVector:resultValuesVector:
+ init(device:learningRate:) initWithDevice:learningRate:
+ init(device:momentumScale:useNesterovMomentum:optimizerDescriptor:) initWithDevice:momentumScale:useNesterovMomentum:optimizerDescriptor:
+ init(device:momentumScale:useNestrovMomentum:optimizerDescriptor:) initWithDevice:momentumScale:useNestrovMomentum:optimizerDescriptor:
+MPSNNPad
+ init(device:) initWithDevice:
+ init(device:paddingSizeBefore:paddingSizeAfter:) initWithDevice:paddingSizeBefore:paddingSizeAfter:
+ init(device:paddingSizeBefore:paddingSizeAfter:fillValueArray:) initWithDevice:paddingSizeBefore:paddingSizeAfter:fillValueArray:
+MPSNNPadGradientNode
+ init(sourceGradient:sourceImage:gradientState:) initWithSourceGradient:sourceImage:gradientState:
+MPSNNPadNode
+ init(source:paddingSizeBefore:paddingSizeAfter:edgeMode:) initWithSource:paddingSizeBefore:paddingSizeAfter:edgeMode:
+MPSNNPadding
+ destinationImageDescriptor(forSourceImages:sourceStates:for:suggestedDescriptor:) destinationImageDescriptorForSourceImages:sourceStates:forKernel:suggestedDescriptor:
+MPSNNReduceFeatureChannelsAndWeightsSum
+ init(device:) initWithDevice:
+ init(device:doWeightedSumByNonZeroWeights:) initWithDevice:doWeightedSumByNonZeroWeights:
+MPSNNReductionSpatialMeanGradientNode
+ init(sourceGradient:sourceImage:gradientState:) initWithSourceGradient:sourceImage:gradientState:
+MPSNNReshape
+ encode(commandBuffer:sourceImage:reshapedWidth:reshapedHeight:reshapedFeatureChannels:) encodeToCommandBuffer:sourceImage:reshapedWidth:reshapedHeight:reshapedFeatureChannels:
+ encodeBatch(commandBuffer:sourceImages:reshapedWidth:reshapedHeight:reshapedFeatureChannels:) encodeBatchToCommandBuffer:sourceImages:reshapedWidth:reshapedHeight:reshapedFeatureChannels:
+MPSNNReshapeGradientNode
+ init(sourceGradient:sourceImage:gradientState:) initWithSourceGradient:sourceImage:gradientState:
+MPSNNReshapeNode
+ init(source:resultWidth:resultHeight:resultFeatureChannels:) initWithSource:resultWidth:resultHeight:resultFeatureChannels:
+MPSNNResizeBilinear
+ init(device:resizeWidth:resizeHeight:alignCorners:) initWithDevice:resizeWidth:resizeHeight:alignCorners:
+MPSNNScaleNode
+ init(source:outputSize:) initWithSource:outputSize:
+ init(source:transformProvider:outputSize:) initWithSource:transformProvider:outputSize:
+MPSNNUnaryReductionNode
+ init(source:) initWithSource:
+MPSPredicate
+ init(buffer:offset:) initWithBuffer:offset:
+ init(device:) initWithDevice:
+MPSRNNImageInferenceLayer
+ copy(with:device:) copyWithZone:device:
+ encodeBidirectionalSequence(commandBuffer:sourceSequence:destinationForwardImages:destinationBackwardImages:) encodeBidirectionalSequenceToCommandBuffer:sourceSequence:destinationForwardImages:destinationBackwardImages:
+ encodeSequence(commandBuffer:sourceImages:destinationImages:recurrentInputState:recurrentOutputStates:) encodeSequenceToCommandBuffer:sourceImages:destinationImages:recurrentInputState:recurrentOutputStates:
+ init(device:rnnDescriptor:) initWithDevice:rnnDescriptor:
+ init(device:rnnDescriptors:) initWithDevice:rnnDescriptors:
+MPSRNNMatrixInferenceLayer
+ copy(with:device:) copyWithZone:device:
+ encodeBidirectionalSequence(commandBuffer:sourceSequence:destinationForwardMatrices:destinationBackwardMatrices:) encodeBidirectionalSequenceToCommandBuffer:sourceSequence:destinationForwardMatrices:destinationBackwardMatrices:
+ encodeSequence(commandBuffer:sourceMatrices:destinationMatrices:recurrentInputState:recurrentOutputStates:) encodeSequenceToCommandBuffer:sourceMatrices:destinationMatrices:recurrentInputState:recurrentOutputStates:
+ encodeSequence(commandBuffer:sourceMatrices:sourceOffsets:destinationMatrices:destinationOffsets:recurrentInputState:recurrentOutputStates:) encodeSequenceToCommandBuffer:sourceMatrices:sourceOffsets:destinationMatrices:destinationOffsets:recurrentInputState:recurrentOutputStates:
+ init(device:rnnDescriptor:) initWithDevice:rnnDescriptor:
+ init(device:rnnDescriptors:) initWithDevice:rnnDescriptors:
+MPSRNNMatrixTrainingLayer
+ copy(with:device:) copyWithZone:device:
+ createTemporaryWeightGradientMatrices(_:dataType:commandBuffer:) createTemporaryWeightGradientMatrices:dataType:commandBuffer:
+ createWeightGradientMatrices(_:dataType:) createWeightGradientMatrices:dataType:
+ createWeightMatrices(_:) createWeightMatrices:
+ encodeCopyWeights(commandBuffer:weights:matrixId:matrix:copyFromWeightsToMatrix:matrixOffset:) encodeCopyWeightsToCommandBuffer:weights:matrixId:matrix:copyFromWeightsToMatrix:matrixOffset:
+ encodeForwardSequence(commandBuffer:sourceMatrices:destinationMatrices:trainingStates:weights:) encodeForwardSequenceToCommandBuffer:sourceMatrices:destinationMatrices:trainingStates:weights:
+ encodeForwardSequence(commandBuffer:sourceMatrices:sourceOffsets:destinationMatrices:destinationOffsets:trainingStates:recurrentInputState:recurrentOutputStates:weights:) encodeForwardSequenceToCommandBuffer:sourceMatrices:sourceOffsets:destinationMatrices:destinationOffsets:trainingStates:recurrentInputState:recurrentOutputStates:weights:
+ encodeGradientSequence(commandBuffer:forwardSources:forwardSourceOffsets:sourceGradients:sourceOffsets:destinationGradients:destinationOffsets:weightGradients:trainingStates:recurrentInputState:recurrentOutputStates:weights:) encodeGradientSequenceToCommandBuffer:forwardSources:forwardSourceOffsets:sourceGradients:sourceGradientOffsets:destinationGradients:destinationOffsets:weightGradients:trainingStates:recurrentInputState:recurrentOutputStates:weights:
+ encodeGradientSequence(commandBuffer:forwardSources:sourceGradients:destinationGradients:weightGradients:trainingStates:weights:) encodeGradientSequenceToCommandBuffer:forwardSources:sourceGradients:destinationGradients:weightGradients:trainingStates:weights:
+ init(device:rnnDescriptor:trainableWeights:) initWithDevice:rnnDescriptor:trainableWeights:
+MPSRNNRecurrentImageState
+ getMemoryCellImage(forLayerIndex:) getMemoryCellImageForLayerIndex:
+ getRecurrentOutputImage(forLayerIndex:) getRecurrentOutputImageForLayerIndex:
+MPSRNNRecurrentMatrixState
+ getMemoryCellMatrix(forLayerIndex:) getMemoryCellMatrixForLayerIndex:
+ getRecurrentOutputMatrix(forLayerIndex:) getRecurrentOutputMatrixForLayerIndex:
+MPSRNNSingleGateDescriptor
+ createRNNSingleGateDescriptor(withInputFeatureChannels:outputFeatureChannels:) createRNNSingleGateDescriptorWithInputFeatureChannels:outputFeatureChannels:
+MPSSVGF
+ copy(with:device:) copyWithZone:device:
+ encodeBilateralFilter(to:stepDistance:sourceTexture:destinationTexture:depthNormalTexture:) encodeBilateralFilterToCommandBuffer:stepDistance:sourceTexture:destinationTexture:depthNormalTexture:
+ encodeBilateralFilter(to:stepDistance:sourceTexture:destinationTexture:sourceTexture2:destinationTexture2:depthNormalTexture:) encodeBilateralFilterToCommandBuffer:stepDistance:sourceTexture:destinationTexture:sourceTexture2:destinationTexture2:depthNormalTexture:
+ encodeReprojection(to:sourceTexture:previousTexture:destinationTexture:previousLuminanceMomentsTexture:destinationLuminanceMomentsTexture:previousFrameCount:destinationFrameCount:motionVectorTexture:depthNormalTexture:previousDepthNormalTexture:) encodeReprojectionToCommandBuffer:sourceTexture:previousTexture:destinationTexture:previousLuminanceMomentsTexture:destinationLuminanceMomentsTexture:previousFrameCountTexture:destinationFrameCountTexture:motionVectorTexture:depthNormalTexture:previousDepthNormalTexture:
+ encodeReprojection(to:sourceTexture:previousTexture:destinationTexture:previousLuminanceMomentsTexture:destinationLuminanceMomentsTexture:sourceTexture2:previousTexture2:destinationTexture2:previousLuminanceMomentsTexture2:destinationLuminanceMomentsTexture2:previousFrameCount:destinationFrameCount:motionVectorTexture:depthNormalTexture:previousDepthNormalTexture:) encodeReprojectionToCommandBuffer:sourceTexture:previousTexture:destinationTexture:previousLuminanceMomentsTexture:destinationLuminanceMomentsTexture:sourceTexture2:previousTexture2:destinationTexture2:previousLuminanceMomentsTexture2:destinationLuminanceMomentsTexture2:previousFrameCountTexture:destinationFrameCountTexture:motionVectorTexture:depthNormalTexture:previousDepthNormalTexture:
+ encodeVarianceEstimation(to:sourceTexture:luminanceMomentsTexture:destinationTexture:frameCount:depthNormalTexture:) encodeVarianceEstimationToCommandBuffer:sourceTexture:luminanceMomentsTexture:destinationTexture:frameCountTexture:depthNormalTexture:
+ encodeVarianceEstimation(to:sourceTexture:luminanceMomentsTexture:destinationTexture:sourceTexture2:luminanceMomentsTexture2:destinationTexture2:frameCount:depthNormalTexture:) encodeVarianceEstimationToCommandBuffer:sourceTexture:luminanceMomentsTexture:destinationTexture:sourceTexture2:luminanceMomentsTexture2:destinationTexture2:frameCountTexture:depthNormalTexture:
+ init(device:) initWithDevice:
+MPSSVGFDefaultTextureAllocator
+ init(device:) initWithDevice:
+ texture(with:width:height:) textureWithPixelFormat:width:height:
+MPSSVGFDenoiser
+ encode(commandBuffer:sourceTexture:destinationTexture:sourceTexture2:destinationTexture2:motionVectorTexture:depthNormalTexture:previousDepthNormalTexture:) encodeToCommandBuffer:sourceTexture:destinationTexture:sourceTexture2:destinationTexture2:motionVectorTexture:depthNormalTexture:previousDepthNormalTexture:
+ encode(commandBuffer:sourceTexture:motionVectorTexture:depthNormalTexture:previousDepthNormalTexture:) encodeToCommandBuffer:sourceTexture:motionVectorTexture:depthNormalTexture:previousDepthNormalTexture:
+ init(SVGF:textureAllocator:) initWithSVGF:textureAllocator:
+ init(device:) initWithDevice:
+MPSState
+ bufferSize(at:) bufferSizeAtIndex:
+ destinationImageDescriptor(forSourceImages:sourceStates:for:suggestedDescriptor:) destinationImageDescriptorForSourceImages:sourceStates:forKernel:suggestedDescriptor:
+ init(device:bufferSize:) initWithDevice:bufferSize:
+ init(device:resourceList:) initWithDevice:resourceList:
+ init(device:textureDescriptor:) initWithDevice:textureDescriptor:
+ init(resource:) initWithResource:
+ init(resources:) initWithResources:
+ resource(at:allocateMemory:) resourceAtIndex:allocateMemory:
+ resourceType(at:) resourceTypeAtIndex:
+ synchronize(on:) synchronizeOnCommandBuffer:
+ temporaryState(with:) temporaryStateWithCommandBuffer:
+ temporaryState(with:bufferSize:) temporaryStateWithCommandBuffer:bufferSize:
+ temporaryState(with:resourceList:) temporaryStateWithCommandBuffer:resourceList:
+ temporaryState(with:textureDescriptor:) temporaryStateWithCommandBuffer:textureDescriptor:
+ textureInfo(at:) textureInfoAtIndex:
+MPSStateResourceList
+ appendBuffer(_:) appendBuffer:
+ appendTexture(_:) appendTexture:
+MPSTemporalAA
+ copy(with:device:) copyWithZone:device:
+ encode(to:sourceTexture:previousTexture:destinationTexture:motionVectorTexture:depthTexture:) encodeToCommandBuffer:sourceTexture:previousTexture:destinationTexture:motionVectorTexture:depthTexture:
+ init(device:) initWithDevice:
+MPSTemporaryImage
+ init(commandBuffer:imageDescriptor:) temporaryImageWithCommandBuffer:imageDescriptor:
+ init(commandBuffer:textureDescriptor:) temporaryImageWithCommandBuffer:textureDescriptor:
+ init(commandBuffer:textureDescriptor:featureChannels:) temporaryImageWithCommandBuffer:textureDescriptor:featureChannels:
+ prefetchStorage(with:imageDescriptorList:) prefetchStorageWithCommandBuffer:imageDescriptorList:
+MPSTemporaryMatrix
+ init(commandBuffer:matrixDescriptor:) temporaryMatrixWithCommandBuffer:matrixDescriptor:
+ prefetchStorage(with:matrixDescriptorList:) prefetchStorageWithCommandBuffer:matrixDescriptorList:
+MPSTemporaryNDArray
+ init(commandBuffer:descriptor:) temporaryNDArrayWithCommandBuffer:descriptor:
+MPSTemporaryVector
+ init(commandBuffer:descriptor:) temporaryVectorWithCommandBuffer:descriptor:
+ prefetchStorage(with:descriptorList:) prefetchStorageWithCommandBuffer:descriptorList:
+MPSUnaryImageKernel
+ encode(commandBuffer:inPlaceTexture:fallbackCopyAllocator:) encodeToCommandBuffer:inPlaceTexture:fallbackCopyAllocator:
+ encode(commandBuffer:sourceImage:destinationImage:) encodeToCommandBuffer:sourceImage:destinationImage:
+ encode(commandBuffer:sourceTexture:destinationTexture:) encodeToCommandBuffer:sourceTexture:destinationTexture:
+ sourceRegion(destinationSize:) sourceRegionForDestinationSize:
+MPSVector
+ init(buffer:descriptor:) initWithBuffer:descriptor:
+ init(buffer:offset:descriptor:) initWithBuffer:offset:descriptor:
+ init(device:descriptor:) initWithDevice:descriptor:
+ synchronize(on:) synchronizeOnCommandBuffer:
+MPSVectorDescriptor
+ init(length:dataType:) vectorDescriptorWithLength:dataType:
+ init(length:vectors:vectorBytes:dataType:) vectorDescriptorWithLength:vectors:vectorBytes:dataType:
+ vectorBytes(forLength:dataType:) vectorBytesForLength:dataType:
+MPSSVGFTextureAllocator
+ `return`(_:) returnTexture:
+ return(_:) returnTexture:
+ texture(with:width:height:) textureWithPixelFormat:width:height:
