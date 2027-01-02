@@ -4,21 +4,13 @@ import FoundationNetworking
 import WebKit
 // Safari's page inside an app: a web view between Safari's bars. Without a browser on the computer, the web view says so.
 
-@MainActor @preconcurrency public protocol SFSafariViewControllerDelegate: NSObjectProtocol {
-  func safariViewControllerDidFinish(_ controller: SFSafariViewController)
-  func safariViewController(_ controller: SFSafariViewController, didCompleteInitialLoad didLoadSuccessfully: Bool)
-  func safariViewController(_ controller: SFSafariViewController, initialLoadDidRedirectTo URL: URL)
-  func safariViewController(_ controller: SFSafariViewController, activityItemsFor URL: URL, title: String?) -> [UIActivity]
-  func safariViewController(_ controller: SFSafariViewController, excludedActivityTypesFor URL: URL, title: String?) -> [UIActivity.ActivityType]
-  func safariViewControllerWillOpenInBrowser(_ controller: SFSafariViewController)
-}
-extension SFSafariViewControllerDelegate {
-  public func safariViewControllerDidFinish(_ controller: SFSafariViewController) {}
-  public func safariViewController(_ controller: SFSafariViewController, didCompleteInitialLoad didLoadSuccessfully: Bool) {}
-  public func safariViewController(_ controller: SFSafariViewController, initialLoadDidRedirectTo URL: URL) {}
-  public func safariViewController(_ controller: SFSafariViewController, activityItemsFor URL: URL, title: String?) -> [UIActivity] { [] }
-  public func safariViewController(_ controller: SFSafariViewController, excludedActivityTypesFor URL: URL, title: String?) -> [UIActivity.ActivityType] { [] }
-  public func safariViewControllerWillOpenInBrowser(_ controller: SFSafariViewController) {}
+@objc(SFSafariViewControllerDelegate) @MainActor @preconcurrency public protocol SFSafariViewControllerDelegate: NSObjectProtocol {
+  @objc optional func safariViewControllerDidFinish(_ controller: SFSafariViewController)
+  @objc optional func safariViewController(_ controller: SFSafariViewController, didCompleteInitialLoad didLoadSuccessfully: Bool)
+  @objc optional func safariViewController(_ controller: SFSafariViewController, initialLoadDidRedirectTo URL: URL)
+  @objc(safariViewController:activityItemsForURL:title:) optional func safariViewController(_ controller: SFSafariViewController, activityItemsFor URL: URL, title: String?) -> [UIActivity]
+  @objc(safariViewController:excludedActivityTypesForURL:title:) optional func safariViewController(_ controller: SFSafariViewController, excludedActivityTypesFor URL: URL, title: String?) -> [UIActivity.ActivityType]
+  @objc optional func safariViewControllerWillOpenInBrowser(_ controller: SFSafariViewController)
 }
 
 /*@objc(SFSafariViewController)*/ /*@objcMembers*/ @preconcurrency @MainActor open class SFSafariViewController: UIViewController {
@@ -50,7 +42,7 @@ extension SFSafariViewControllerDelegate {
   private var watches: [NSKeyValueObservation] = []
   private final class Listener: NSObject, WKNavigationDelegate, WKUIDelegate {
     weak var page: SFSafariViewController?
-    func webView(_ webView: WKWebView, didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation!) { if let page, !page.hasLoaded, let u = webView.url { page.delegate?.safariViewController(page, initialLoadDidRedirectTo: u) } }
+    func webView(_ webView: WKWebView, didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation!) { if let page, !page.hasLoaded, let u = webView.url { page.delegate?.safariViewController?(page, initialLoadDidRedirectTo: u) } }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { page?.loaded(true) }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) { page?.loaded(false) }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) { page?.loaded(false) }
@@ -133,20 +125,20 @@ web.topAnchor.constraint(equalTo: bar.bottomAnchor), web.bottomAnchor.constraint
   private func loaded(_ ok: Bool) {
     guard !hasLoaded else { return }
     hasLoaded = true
-    delegate?.safariViewController(self, didCompleteInitialLoad: ok)
+    delegate?.safariViewController?(self, didCompleteInitialLoad: ok)
   }
   @objc private func finish() {
     let delegate = delegate
     if let nav = navigationController, nav.viewControllers.first !== self { nav.popViewController(animated: true) } else { dismiss(animated: true) }
-    delegate?.safariViewControllerDidFinish(self)
+    delegate?.safariViewControllerDidFinish?(self)
   }
-  @objc private func openInBrowser() { delegate?.safariViewControllerWillOpenInBrowser(self); UIApplication.shared.open(current) }
+  @objc private func openInBrowser() { delegate?.safariViewControllerWillOpenInBrowser?(self); UIApplication.shared.open(current) }
   @objc private func goBack() { web.goBack() }
   @objc private func goForward() { web.goForward() }
   @objc private func reload() { web.reload() }
   @objc private func share() {
-    let sheet = UIActivityViewController(activityItems: [current], applicationActivities: delegate?.safariViewController(self, activityItemsFor: current, title: web.title))
-    sheet.excludedActivityTypes = delegate?.safariViewController(self, excludedActivityTypesFor: current, title: web.title)
+    let sheet = UIActivityViewController(activityItems: [current], applicationActivities: delegate?.safariViewController?(self, activityItemsFor: current, title: web.title))
+    sheet.excludedActivityTypes = delegate?.safariViewController?(self, excludedActivityTypesFor: current, title: web.title)
     present(sheet, animated: true)
   }
 }
@@ -198,8 +190,8 @@ public struct SFAuthenticationError: CustomNSError, Hashable, Sendable {
 /*@objc(SFAuthenticationSession)*/ public final class SFAuthenticationSession: NSObject, @unchecked Sendable {
   public typealias CompletionHandler = (URL?, Error?) -> Void
   private var done: CompletionHandler?
-  public init(url: URL, callbackURLScheme: String?, completionHandler: @escaping CompletionHandler) { done = completionHandler }
+  /*@objc(initWithURL:callbackURLScheme:completionHandler:)*/ public init(url: URL, callbackURLScheme: String?, completionHandler: @escaping CompletionHandler) { done = completionHandler }
   /// Ends as if the person had closed the page.
-  @discardableResult public func start() -> Bool { DispatchQueue.main.async { self.cancel() }; return true }
-  public func cancel() { let d = done; done = nil; d?(nil, SFAuthenticationError(.canceledLogin)) }
+  /*@objc*/ @discardableResult public func start() -> Bool { DispatchQueue.main.async { self.cancel() }; return true }
+  /*@objc*/ public func cancel() { let d = done; done = nil; d?(nil, SFAuthenticationError(.canceledLogin)) }
 }
