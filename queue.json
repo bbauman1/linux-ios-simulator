@@ -71,7 +71,9 @@
    "title": "Windows made for a scene don't need init(frame:)",
    "body": "An app's own window class, written in Swift with an initializer of its own, stopped the app: `Use of unimplemented initializer 'init(frame:)'`.\n\n```swift\nfinal class ToastWindow: UIWindow {\n    init(scene: UIWindowScene) { super.init(windowScene: scene) }\n}\n```\n\n`-[UIWindow initWithWindowScene:]` went through `[self initWithFrame:]`, which such a class doesn't have. Now it asks the superclass directly, and both initializers share the rest. The new check in `uikit/tests/main.m` has a window that refuses `initWithFrame:`.\n\nFound with an open source expense tracker, which opens now.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
    "since": 1798861289.2715938,
-   "hurry": false
+   "hurry": false,
+   "ok": "ba8dbf1e7c6704448dc984e78fc2a7d7e072c5a8",
+   "on": "0dd0eaddfd0fdc4f10faf16362b774422861aa18"
   },
   {
    "pr": 1000286,
@@ -143,8 +145,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798862400.989974,
-  "beat": 1798862400.9899743
+  "since": 1798862404.314576,
+  "beat": 1798862404.314576
  },
  "limit": 8,
  "runs": [
@@ -159,18 +161,6 @@
    ],
    "since": 1798861197.0992584,
    "beat": 1798862309.6822321
-  },
-  {
-   "by": "d7a0b175",
-   "kind": "check",
-   "prs": [
-    1000285
-   ],
-   "shas": [
-    "ba8dbf1e7c6704448dc984e78fc2a7d7e072c5a8"
-   ],
-   "since": 1798861306.4760644,
-   "beat": 1798862398.0327625
   },
   {
    "by": "a26a1916",
