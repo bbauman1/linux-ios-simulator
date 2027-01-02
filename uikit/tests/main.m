@@ -1,6 +1,7 @@
 // Headless UIKit tests. Usage: uikit_tests [output folder for screenshots] [iphone16]
 // With iphone16 it only takes the test apps' screenshots, on iOS 18.
 #include "../../contracts/simstatusbar.h"
+#import <CoreGraphics/SIMSelectorKeys.h>  // as apps get it
 #import "../src/SIMHostPrivate.h"
 #import "../src/UICollectionViewPrivate.h"
 #import <SIMHost.h>
@@ -3024,6 +3025,44 @@ static void TestBarImageInsets(void) {
   item.imageInsets = UIEdgeInsetsMake(3, 0, -3, 0);
   [bar layoutIfNeeded];
   CHECK(picture(bar) && CGRectEqualToRect(picture(bar).frame, CGRectOffset(before, 0, 3)), "a bar button's image moves: %s", NSStringFromCGRect(picture(bar).frame).UTF8String);
+}
+static void TestArrangement(void) {
+  UIArrangementViewController *a = [UIArrangementViewController new];
+  UIViewController *one = [UIViewController new], *two = [UIViewController new];
+  a.view.frame = CGRectMake(0, 0, 300, 600);
+  [a setViewController:one forPlacement:UIArrangementViewControllerViewPlacementPrimary];
+  [a setViewController:two forPlacement:UIArrangementViewControllerViewPlacementSecondary];
+  [a.view layoutIfNeeded];
+  CHECK(CGRectEqualToRect(one.view.frame, CGRectMake(0, 0, 300, 300)) && CGRectEqualToRect(two.view.frame, CGRectMake(0, 300, 300, 300)), "a split puts the primary page on top in an upright container");
+  CHECK(two.parentViewController == a && [a placementForViewController:two] == UIArrangementViewControllerViewPlacementSecondary && [a stateForPlacement:UIArrangementViewControllerViewPlacementPrimary].splitAxis == UIAxisVertical, "pages are children and know their place");
+  UISplitArrangement *s = [UISplitArrangement splitArrangement];
+  UISplitArrangementViewProperties *p = [s.defaultViewProperties copy];
+  UISplitArrangementDimensionRange *r = [UISplitArrangementDimensionRange new];
+  r.minimum = [UISplitArrangementDimension absoluteDimension:250]; r.preferred = [UISplitArrangementDimension fractionalDimension:0.3];
+  p.width = r;
+  [s setViewProperties:p forPlacement:UIArrangementViewControllerViewPlacementPrimary];
+  [a updateArrangement:s];
+  a.view.frame = CGRectMake(0, 0, 600, 300); [a.view layoutIfNeeded];
+  CHECK(CGRectEqualToRect(one.view.frame, CGRectMake(0, 0, 250, 300)) && CGRectEqualToRect(two.view.frame, CGRectMake(250, 0, 350, 300)), "a split keeps to the least width");
+  s.axes = UIAxisVertical; [a updateArrangement:s]; [a.view layoutIfNeeded];
+  CHECK(two.view.hidden && one.view.frame.size.width == 600 && [a stateForPlacement:UIArrangementViewControllerViewPlacementSecondary].hidden, "along an axis that is left out only the primary page shows");
+  [a updateArrangement:[UIOverlayArrangement overlayArrangement]]; [a.view layoutIfNeeded];
+  CHECK(!two.view.hidden && a.view.subviews.lastObject == one.view && two.view.frame.size.width == 600 && [a stateForPlacement:UIArrangementViewControllerViewPlacementPrimary].zIndex == 1, "an overlay puts the primary page over the other");
+  [a setViewController:nil forPlacement:UIArrangementViewControllerViewPlacementPrimary];
+  CHECK(!one.parentViewController && !one.view.superview, "a page taken out leaves");
+
+  id<UITraitOverrides> o = two.traitOverrides; o.userInterfaceStyle = UIUserInterfaceStyleDark;
+  CHECK([o containsTrait:UITraitUserInterfaceStyle.class], "trait overrides are a protocol in Objective-C");
+  NSObject *holder = [NSObject new];
+  objc_setAssociatedObject(holder, (void *)&objc_setAssociatedObject, @1, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  objc_setAssociatedObject(holder, @selector(count), @2, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  CHECK([objc_getAssociatedObject(holder, (void *)&objc_setAssociatedObject) isEqual:@1] && [objc_getAssociatedObject(holder, sel_registerName("count")) isEqual:@2], "functions and selectors are keys");
+  CATransform3D t = CATransform3DMakeScale(2, 3, 4); NSValue *boxed = @(t);
+  CHECK(CATransform3DEqualToTransform(boxed.CATransform3DValue, t), "a transform in a box");
+  UIToolbarAppearance *look = [UIToolbarAppearance new]; look.backgroundColor = UIColor.redColor; look.prominentButtonAppearance.normal.titleTextAttributes = @{ NSForegroundColorAttributeName: UIColor.greenColor };
+  NSData *data = [NSKeyedArchiver archivedDataWithRootObject:look];
+  UIToolbarAppearance *back = [NSKeyedUnarchiver unarchiveObjectWithData:data];
+  CHECK([back.backgroundColor isEqual:UIColor.redColor] && back.backgroundEffect && [back.doneButtonAppearance.normal.titleTextAttributes[NSForegroundColorAttributeName] isEqual:UIColor.greenColor], "a bar's look in an archive");
 }
 static void TestBarsAndCommands(void) {
   UINavigationBar *empty = [UINavigationBar new];  // as a storyboard sets it, before the bar has items
@@ -13832,7 +13871,7 @@ int main(int argc, char **argv) {
       TestOrderActions();
       TestFreshAnimations();
       TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal(); TestAccessoryPages(); TestLinks();
-      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestConstraintInWeakOutlet(); TestLabelSettingsByName(); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarImageInsets(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
+      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestConstraintInWeakOutlet(); TestLabelSettingsByName(); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarImageInsets(); TestArrangement(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestNarrowTables(); TestWrappedButtons(); TestFixedPaths(); TestScrollViewInMovedCard(); TestContentUnderBars(); TestBarBeforeLayout();
     TestCommonNames();

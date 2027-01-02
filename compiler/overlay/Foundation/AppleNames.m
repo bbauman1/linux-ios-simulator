@@ -8,6 +8,13 @@
 #define KEPT(type, get, Set, start) \
   - (type)get { NSNumber *v = objc_getAssociatedObject(self, @selector(get)); return v ? (type)v.doubleValue : (start); } \
   - (void)Set:(type)v { objc_setAssociatedObject(self, @selector(get), @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+@implementation NSValue (AppleNames)
+- (void)getValue:(void *)value size:(NSUInteger)size {
+  NSUInteger own = 0; NSGetSizeAndAlignment(self.objCType, &own, NULL);
+  if (own != size) [NSException raise:NSInvalidArgumentException format:@"Cannot get value with size %lu. The type encoded as %s is expected to be %lu bytes", (unsigned long)size, self.objCType, (unsigned long)own];
+  [self getValue:value];
+}
+@end
 @implementation NSProcessInfo (AppleNames)
 - (NSOperatingSystemVersion)operatingSystemVersion {
   // As in Names.swift

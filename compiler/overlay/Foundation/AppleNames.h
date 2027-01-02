@@ -82,6 +82,10 @@ typedef unsigned int CFStringEncoding;
 #endif
 @class CIImage, CIFilter, CIColor, CIContext;
 #endif
+@interface NSValue (AppleNames)
+/// Raises if the value isn't of that size.
+- (void)getValue:(void *)value size:(NSUInteger)size;
+@end
 @interface NSArray (AppleNames)
 - (BOOL)writeToURL:(NSURL *)url error:(NSError **)error;
 @end

@@ -7,7 +7,12 @@
 NS_ASSUME_NONNULL_BEGIN
 #endif
 
-typedef struct CATransform3D {
+#if defined(__OBJC__) && __has_attribute(objc_boxable)
+#define CA_BOXABLE __attribute__((objc_boxable))  // for @(transform)
+#else
+#define CA_BOXABLE
+#endif
+typedef struct CA_BOXABLE CATransform3D {
   CGFloat m11, m12, m13, m14, m21, m22, m23, m24, m31, m32, m33, m34, m41, m42, m43, m44;
 } CATransform3D;
 CG_EXTERN const CATransform3D CATransform3DIdentity;
@@ -133,6 +138,8 @@ CG_EXTERN CAToneMapMode const CAToneMapModeIfSupported NS_SWIFT_NAME(CAToneMapMo
 /// Kept, but not followed: the screen here shows nothing brighter than white.
 @property(nonatomic, copy) CADynamicRange preferredDynamicRange;
 @property(nonatomic, copy) CAToneMapMode toneMapMode;
+/// Kept: pictures here have no brightness above white.
+@property BOOL wantsExtendedDynamicRangeContent;
 @property(nonatomic) CGFloat contentsHeadroom;
 /// Whether a layer that is turned away still shows.
 @property(nonatomic, getter=isDoubleSided) BOOL doubleSided;

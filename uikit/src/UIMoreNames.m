@@ -177,10 +177,8 @@ static char kGrows;
 @implementation UIViewController (UIVerticalBar)
 - (UIVerticalBarBehavior)preferredVerticalBarBehavior { return UIVerticalBarBehaviorAutomatic; }
 - (void)setNeedsUpdateOfVerticalBarBehavior {}
-- (UIViewController *)childViewControllerForPreferredVerticalBarBehavior { return nil; }
-@end
-@implementation UINavigationController (UIVerticalBar)
 - (void)setNeedsUpdateOfVerticalBarConfiguration {}
+- (UIViewController *)childViewControllerForPreferredVerticalBarBehavior { return nil; }
 @end
 @implementation UIBarButtonItem (UIVerticalBar)
 - (UIBarButtonItemVisibilityPriority)visibilityPriority { return [objc_getAssociatedObject(self, @selector(visibilityPriority)) integerValue]; }
