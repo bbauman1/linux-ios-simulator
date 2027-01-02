@@ -182,4 +182,19 @@ private struct SchemePage: View {
         h.update()
         #expect(seen.sides == ["automatic": .center, "plain": .leading, "bordered": .center, "own": .leading, "menu": .center, "row": .leading, "bordered row": .center])
     }
+    @Test func aSlowDragDoesNotCoast() throws {
+        /// How far the rows come up by themselves after a drag over 120 points.
+        func coasted(seconds: Double) throws -> CGFloat {
+            let h = phone(ScrollView { VStack(spacing: 0) { ForEach(0..<60) { Text("row \($0)").frame(height: 50) } } }, ios: 18)
+            h.update()
+            h.touchBegan(at: CGPoint(x: 200, y: 500), time: 1)
+            for i in 1...20 { h.touchMoved(at: CGPoint(x: 200, y: 500 - 6 * CGFloat(i)), time: 1 + seconds * Double(i) / 20) }
+            let before = try #require(h.element(label: "row 12")).frame[1]
+            h.touchEnded(at: CGPoint(x: 200, y: 380), time: 1 + seconds)
+            for i in 1...300 { h.advance(to: 1 + seconds + Double(i) / 60) }
+            return before - (try #require(h.element(label: "row 12")).frame[1])
+        }
+        #expect(try coasted(seconds: 1) == 0)
+        #expect(try coasted(seconds: 0.4) > 100)
+    }
 }

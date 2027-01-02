@@ -386,7 +386,9 @@ static const char kVeils;
   double at[2] = {o.x, o.y}, mn[2] = {lo.x, lo.y}, mx[2] = {hi.x, hi.y}, page[2] = {self.bounds.size.width, self.bounds.size.height}, to[2];
   double k = -1000 * log(_decelerationRate);  // decay per second
   for (int i = 0; i < 2; i++) {
-    if (fabs(v[i]) < (self.simStiffWithin > 0 ? 100 : 20)) v[i] = 0;  // at 64 points a second a wheel isn't thrown yet (measured on iOS 18.0); where it starts to be lies above
+    // At 64 points a second a wheel isn't thrown yet (measured on iOS 18.0); where it starts to be lies above. Other scroll
+    // views stay where they are at 120 and go on at 305 (pages scroll-geometry of test app 29, and scroll-probe).
+    if (fabs(v[i]) < (self.simStiffWithin > 0 ? 100 : 200)) v[i] = 0;
     to[i] = at[i] + (v[i] - copysign(v[i] ? 10 : 0, v[i])) / k;  // it stops once it is slower than 10 points a second
     if (_pagingEnabled && page[i] > 0) {
       double here = (at[i] - mn[i]) / page[i];

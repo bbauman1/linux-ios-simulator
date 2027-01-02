@@ -147,6 +147,8 @@ before the swipe, which makes no clear difference. What the logs show:
   still that of the last moves.
 - With release speed v in points per second and k = -1000 ln(decelerationRate), the scroll goes on for about (v - 10) / k
   points, as if it stopped at 10 points per second.
+- A drag of a second (`drag` in `flow.json`) over 95 or 120 points doesn't coast at all (pages `gestures-scroll` and `scroll-geometry`
+  of app 29). One over 400 points coasts for another 130 to 170 in seven of eight pictures of app 13, and not at all in the eighth.
 
 ## Alignment guides
 

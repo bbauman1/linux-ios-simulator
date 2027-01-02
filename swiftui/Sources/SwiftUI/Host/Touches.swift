@@ -3,6 +3,9 @@ import Foundation
 /// How a scroll view slows down. `UIScrollView` documents its normal rate as 0.998 per millisecond.
 enum Deceleration {
     private static let decay = -log(0.998) * 1000
+    /// A scroll view let go at 120 points a second stays where it is, and one at 305 goes on. Measured on iOS 18.0 and 27.2
+    /// (scroll-geometry of test app 29, and scroll-probe). The limit itself lies somewhere between.
+    static let slowest: CGFloat = 200
     static func distance(_ velocity: CGFloat) -> CGFloat { velocity / decay }
     static func distance(_ velocity: CGFloat, after time: Double) -> CGFloat { velocity / decay * (1 - exp(-decay * time)) }
     static func velocity(_ velocity: CGFloat, after time: Double) -> CGFloat { velocity * exp(-decay * time) }
@@ -218,7 +221,7 @@ extension ViewHost {
         case .scrolling(let id):
             guard let target = interaction(id) else { break }
             let axes = target.scrollAxes, velocity = CGSize(width: axes.contains(.horizontal) ? velocity.width : 0, height: axes.contains(.vertical) ? velocity.height : 0)
-            let isFast = hypot(velocity.width, velocity.height) > 50 && touch.stretch == .zero
+            let isFast = hypot(velocity.width, velocity.height) > Deceleration.slowest && touch.stretch == .zero
             if target.settlesOnTargets || !isFast {
                 settle(id, isFast ? CGSize(width: Deceleration.distance(velocity.width), height: Deceleration.distance(velocity.height)) : .zero)
             } else {

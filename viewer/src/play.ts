@@ -152,9 +152,7 @@ async function perform(sim: Simulator, s: z.infer<typeof step>, base: string, rt
   if (s.window) await sim.resizeWindow(s.window < (sim.state.device.screen ?? sim.state.device).width ? s.window : undefined);  // the drag of the window's corner did that on Apple's
   else if (s.drag) {
     const from = at(s.drag[0], s.drag[1]);
-    await drag(sim, [...Array.from({ length: Math.round((s.drag[4] ?? 0.2) * 60) }, () => from), ...line(from, at(s.drag[2], s.drag[3]), 62).slice(6),
-      // The capture tool rests at the end too, so nothing moves on by itself (test-apps/README.md).
-      ...Array.from({ length: 12 }, () => at(s.drag![2], s.drag![3]))]);
+    await drag(sim, [...Array.from({ length: Math.round((s.drag[4] ?? 0.2) * 60) }, () => from), ...line(from, at(s.drag[2], s.drag[3]), 62).slice(6)]);
   }
   if (s.pinch) await pinch(sim, at(s.pinch[0], s.pinch[1]), s.pinch[2], s.pinch[3] ?? 0, 500);
   if (s.swipeLeft !== undefined) {
