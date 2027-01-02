@@ -106,7 +106,8 @@ extension UIDeviceOrientation {
 }
 extension UndoManager {
     /// The method is found by name, so the app marks it @objc.
-    public func registerUndo(withTarget target: Any, selector: Selector, object: Any?) {
+    /// Generic, so that a subclass can have the plain method, which the rewriter takes `override` off.
+    public func registerUndo<Target>(withTarget target: Target, selector: Selector, object: Any?) {
         nonisolated(unsafe) let object = object
         registerUndo(withTarget: target as AnyObject) { _perform($0, selector, selector.description.hasSuffix(":") ? [object] : []) }
     }

@@ -441,6 +441,7 @@ final class Rewriter: SyntaxVisitor {
         return isGeneric(here, module) && !module.contains { $0.key.hasPrefix(here + ".") && $0.value.needsTable && !$0.value.staysPrivate }
     }
     override func visit(_ n: InitializerDeclSyntax) -> SyntaxVisitorContinueKind {
+        if !isOverride(n.modifiers) { edits += bothFonts("init", n.signature, n.body) }
         // For the same reason, a managed object can't take back an initializer. Without this one it inherits Core Data's.
         if module[path.joined(separator: ".")]?.parent.hasSuffix("NSManagedObject") == true, isUnavailable(n), [[], ["context"]].contains(labels(n.signature.parameterClause)) {
             edits.append((range(n), String(repeating: "\n", count: n.trimmedDescription.filter { $0 == "\n" }.count))); return .skipChildren
@@ -456,6 +457,8 @@ final class Rewriter: SyntaxVisitor {
         // Swift's own importer lets `override weak var` replace UIKit's weak properties. Here those hold their object weakly themselves.
         if n.name.text == "weak", let v = n.parent?.parent?.as(VariableDeclSyntax.self), isOverride(v.modifiers) { blank(n) }
         // Managed object classes are made by their entity's name, which needs an initializer that every subclass has
+        // UndoManager's own one is in an extension.
+        if n.name.text == "override", let f = n.parent?.parent?.as(FunctionDeclSyntax.self), f.name.text == "registerUndo", labels(f.signature.parameterClause) == ["withTarget", "selector", "object"] { edits.append((range(n), "")) }
         if n.name.text == "override", let i = n.parent?.parent?.as(InitializerDeclSyntax.self), [["entity", "insertInto"], ["request", "cachedResponse", "client"]].contains(labels(i.signature.parameterClause)) { edits.append((range(n), "required")) }
         if ["private", "fileprivate"].contains(n.name.text), let i = n.parent?.parent?.as(InitializerDeclSyntax.self), isOverride(i.modifiers), labels(i.signature.parameterClause) == ["entity", "insertInto"] { blank(n) }
         // A class below may stop being private, and its members can use the private types next to it
@@ -900,7 +903,7 @@ final class Rewriter: SyntaxVisitor {
     private static let textTraits: Set = ["autocapitalizationType", "autocorrectionType", "spellCheckingType", "smartQuotesType", "smartDashesType", "smartInsertDeleteType", "keyboardType", "keyboardAppearance", "returnKeyType", "textContentType"]
     override func visit(_ n: OptionalChainingExprSyntax) -> SyntaxVisitorContinueKind {
         if let inner = n.expression.as(OptionalChainingExprSyntax.self), isDelegatesWindow(inner.expression) { edits.append((range(n.questionMark), "")) }
-        if let member = n.expression.as(MemberAccessExprSyntax.self), member.base != nil, member.declName.baseName.text == "textInputView" {
+        if let member = n.expression.as(MemberAccessExprSyntax.self), member.base != nil, ["textInputView", "tabStops"].contains(member.declName.baseName.text) {
             let start = range(n.expression).lowerBound; edits.append((start..<start, "_optional(")); edits.append((range(n.questionMark), ")?"))
         }
         return .visitChildren
@@ -1586,6 +1589,7 @@ final class FontCasts: SyntaxVisitor {
     /// `self.init(); self.init(radius: size)`: the compiler for Objective-C stops at a member that the second one reads, because `self` is about to be
     /// replaced. A constant before it holds the value.
     override func visit(_ n: InitializerDeclSyntax) -> SyntaxVisitorContinueKind {
+        if !isOverride(n.modifiers) { edits += bothFonts("init", n.signature, n.body) }
         var isSecond = false
         for one in n.body?.statements ?? [] {
             guard let call = one.item.as(FunctionCallExprSyntax.self), call.calledExpression.trimmedDescription == "self.init" else { continue }

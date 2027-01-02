@@ -163,9 +163,28 @@ NS_ASSUME_NONNULL_BEGIN
 /// There is no pencil, so the delegate is never called.
 typedef NS_ENUM(NSInteger, UIPencilPreferredAction) { UIPencilPreferredActionIgnore, UIPencilPreferredActionSwitchEraser, UIPencilPreferredActionSwitchPrevious, UIPencilPreferredActionShowColorPalette, UIPencilPreferredActionShowInkAttributes, UIPencilPreferredActionShowContextualPalette, UIPencilPreferredActionRunSystemShortcut };
 @class UIPencilInteraction;
+typedef NS_ENUM(NSInteger, UIPencilInteractionPhase) { UIPencilInteractionPhaseBegan, UIPencilInteractionPhaseChanged, UIPencilInteractionPhaseEnded, UIPencilInteractionPhaseCancelled } NS_SWIFT_NAME(UIPencilInteraction.Phase);
+@interface UIPencilHoverPose : NSObject
+@property(nonatomic, readonly) CGPoint location;
+@property(nonatomic, readonly) CGFloat zOffset, azimuthAngle, altitudeAngle, rollAngle;
+@property(nonatomic, readonly) CGVector azimuthUnitVector;
+@end
+NS_SWIFT_NAME(UIPencilInteraction.Tap)
+@interface UIPencilInteractionTap : NSObject
+@property(nonatomic, readonly) NSTimeInterval timestamp;
+@property(nullable, nonatomic, readonly) UIPencilHoverPose *hoverPose;
+@end
+NS_SWIFT_NAME(UIPencilInteraction.Squeeze)
+@interface UIPencilInteractionSqueeze : NSObject
+@property(nonatomic, readonly) NSTimeInterval timestamp;
+@property(nonatomic, readonly) UIPencilInteractionPhase phase;
+@property(nullable, nonatomic, readonly) UIPencilHoverPose *hoverPose;
+@end
 @protocol UIPencilInteractionDelegate <NSObject>
 @optional
 - (void)pencilInteractionDidTap:(UIPencilInteraction *)interaction;
+- (void)pencilInteraction:(UIPencilInteraction *)interaction didReceiveTap:(UIPencilInteractionTap *)tap;
+- (void)pencilInteraction:(UIPencilInteraction *)interaction didReceiveSqueeze:(UIPencilInteractionSqueeze *)squeeze;
 @end
 @interface UIPencilInteraction : NSObject <UIInteraction>
 @property(class, nonatomic, readonly) UIPencilPreferredAction preferredTapAction, preferredSqueezeAction;

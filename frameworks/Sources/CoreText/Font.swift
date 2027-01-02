@@ -336,6 +336,12 @@ public func CTFontDescriptorCreateWithNameAndSize(_ name: CFString, _ size: CGFl
 public func CTFontDescriptorCreateCopyWithAttributes(_ original: CTFontDescriptor, _ attributes: CFDictionary) -> CTFontDescriptor {
     CTFontDescriptor(original.attributes.merging(CTFontDescriptor(attributes).attributes) { $1 })
 }
+/// The settings are kept with the descriptor, but not applied: the fonts drawn here have no such features by number.
+public func CTFontDescriptorCreateCopyWithFeature(_ original: CTFontDescriptor, _ type: CFNumber, _ selector: CFNumber) -> CTFontDescriptor {
+    let key = kCTFontFeatureSettingsAttribute as String
+    let setting: NSDictionary = [kCTFontFeatureTypeIdentifierKey as String: type, kCTFontFeatureSelectorIdentifierKey as String: selector]
+    return CTFontDescriptor(original.attributes.merging([key: (original.attributes[key] as? [Any] ?? []) + [setting]]) { $1 })
+}
 public func CTFontDescriptorCreateCopyWithSymbolicTraits(_ original: CTFontDescriptor, _ value: CTFontSymbolicTraits, _ mask: CTFontSymbolicTraits) -> CTFontDescriptor? {
     CTFontCreateCopyWithSymbolicTraits(original.font(0, .identity), 0, nil, value, mask)?.descriptor
 }

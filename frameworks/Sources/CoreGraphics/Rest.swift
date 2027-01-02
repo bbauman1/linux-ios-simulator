@@ -47,7 +47,6 @@ extension CGBitmapInfo {
 }
 extension CGPath {
   public func componentsSeparated(using: CGPathFillRule) -> [CGPath] { _idle(); return [] }
-  public func intersects(_ a: CGPath, using: CGPathFillRule) -> Bool { _idle(); return false }
 }
 extension CGColor {
   public static var conversionTRCSize: CFString { "conversionTRCSize" as NSString }
