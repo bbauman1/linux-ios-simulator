@@ -9,6 +9,12 @@ import simd
     check(2 * m + n * 0.5 - m == simd_float3x3(diagonal: .init(3, 4, 5)) && -m == m * -1 && -(wide - 2 * wide) == wide && (0.5 * simd_float4x4(4) + simd_float4x4(1)) * simd_float4(1, 2, 3, 4) == simd_float4(3, 6, 9, 12), "shared operators")
     let r = 2, s: Float = 1, weights = r > 1 ? (-r...r).map { $0 == 0 ? 1 : exp(-Float($0 * $0) / (2 * s * s)) } : [1], tone = (0..<4).map { Float(sin(Double(r * 4410 + $0) * 441 * 2 * .pi / 44100) * 0.5) }
     check(weights.count == 5 && abs(weights[1] - 0.60653) < 0.0001 && abs(tone[1] - 0.484292) < 0.0001, "long arithmetic")
+    // Each of these took over 4 seconds, or too long, with one more operator for two kinds of matrices.
+    let base = SIMD3<Float>(1, 2, 3), part: Float = 0.5
+    let gray: SIMD3<Float>
+    gray = (SIMD3(0.93, 0.995, 1.10) * part * 0.72 + base * 0.28) * (1 - max(part, 0) * 0.62)
+    let lit = base * max(sin(part * s), 0.02) * 0.105 + base * 0.62 + gray * 0.25 + base * part * 0.05
+    check(abs(gray.x - 0.42421) < 0.0001 && abs(lit.x - (0.05034 + 0.62 + 0.10605 + 0.025)) < 0.0001, "long arithmetic on vectors")
     // Vectors beside all of that
     let x = SIMD3<Float>(1, 0, 0), y = SIMD3<Float>(0, 1, 0), z = SIMD3<Float>(0, 0, 1), inner = SIMD3<Float>(2, 3, 4), u = (Float(0.5), Float(0)), d = SIMD3<Float>(0.6, 0, 0.8)
     let flat = x * u.0 * simd_dot(abs(x), inner) + y * u.1 * simd_dot(abs(y), inner) + z * simd_dot(abs(z), inner), facing = simd_normalize(z + x * tan(u.1 * .pi / 4) + y * tan(u.1 * .pi / 4))
