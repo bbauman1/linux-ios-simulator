@@ -41,3 +41,11 @@ import Testing
         #expect(light.look(.light) === light && light.look(.dark) === dark && dark.look(.dark) === dark)
     }
 }
+
+@MainActor @Suite struct PixelatedImageTests {
+    @Test func onlyImagesWithoutInterpolationKeepTheirPixels() {
+        #expect(Image("a").interpolation(.none).isPixelated)
+        #expect(!Image("a").interpolation(.high).isPixelated)
+        #expect(!Image("a").interpolation(.none).interpolation(.low).isPixelated)
+    }
+}
