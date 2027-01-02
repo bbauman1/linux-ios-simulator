@@ -397,3 +397,5 @@ extension UIControl {
     }
   }
 }
+
+extension UIButton { public typealias ConfigurationUpdateHandler = (UIButton) -> Void }
