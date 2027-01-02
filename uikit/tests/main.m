@@ -12660,11 +12660,12 @@ static void TestAccessoryOnAPad(void) {
   [w makeKeyAndVisible];
   t.sidebar.hidden = YES;
   SIMHostAdvance(1);
-  CHECK(Near([player convertRect:player.bounds toView:nil], 20, z.height - 84, z.width - 40, 64));
-  CHECK(t.viewControllers[0].view.safeAreaInsets.bottom == 84 && player.traitCollection.tabAccessoryEnvironment == UITabAccessoryEnvironmentRegular);
+  CGFloat up = w.safeAreaInsets.bottom + 64;
+  CHECK(Near([player convertRect:player.bounds toView:nil], 20, z.height - up, z.width - 40, 64));
+  CHECK(t.viewControllers[0].view.safeAreaInsets.bottom == up && player.traitCollection.tabAccessoryEnvironment == UITabAccessoryEnvironmentRegular);
   t.sidebar.hidden = NO;
   SIMHostAdvance(1);
-  CHECK(Near([player convertRect:player.bounds toView:nil], 300, z.height - 84, z.width - 320, 64));
+  CHECK(Near([player convertRect:player.bounds toView:nil], 300, z.height - up, z.width - 320, 64));
   w.hidden = YES;
 }
 static void TestPadWindows(void) {
