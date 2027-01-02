@@ -58,3 +58,10 @@ extension CIFilter {
 extension CIDetector {
   @objc(detectorOfType:context:options:) public class func _objc_make(_ t: String, _ c: CIContext?, _ o: [String: Any]?) -> CIDetector? { CIDetector(ofType: t, context: c, options: o) }
 }
+// For a filter written in Objective-C. See MetalKit.swift.
+@_silgen_name("SIMMakeObject") private func make(_ type: AnyClass) -> Unmanaged<AnyObject>
+public protocol _CIFilterMaking {}
+extension CIFilter: _CIFilterMaking {}
+extension _CIFilterMaking {
+  public init() { self = make(Self.self as! AnyClass).takeRetainedValue() as! Self }
+}

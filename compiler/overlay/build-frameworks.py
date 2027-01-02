@@ -180,6 +180,7 @@ def header(n, files):
         if n in SHARED: t = re.sub(r'(?<!baseVertex:\()\bNSInteger\b', 'NSUInteger', t)   # Swift has one kind of whole number for both.
         for m in (*SHARED.get(n, []), n):   # Objective-C code has these objects as Core Foundation's.
             for c in refs.CLASSES.get(m, {}) if n in SHARED and n != 'IOSurface' else []: t = re.sub(rf'^@class {c};\n', '', t, flags=re.M); t = re.sub(rf'\b{c} \*', f'{refs.CLASSES[m][c]} ', t)
+        t = re.sub(r'^(@property \([^)]*), strong\) (\w+Ref )', r'\1) \2', t, flags=re.M)   # Only objects can be strong.
         words = {'Float': 'float', 'Double': 'double', 'Int32': 'int', 'UInt32': 'uint', 'Int16': 'short', 'UInt16': 'ushort', 'Int8': 'char', 'UInt8': 'uchar'}
         t = re.sub(r'/\* SIMD(\d+)<(\w+)> \*/', lambda m: f'simd_{words[m[2]]}{m[1]}' if m[2] in words else m[0], t)
         # For code that isn't compiled with modules

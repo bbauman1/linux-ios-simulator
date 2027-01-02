@@ -44,7 +44,7 @@ MainActor.assumeIsolated {
 
   var pixels: CVPixelBuffer?; precondition(CVPixelBufferCreate(nil, 6, 4, kCVPixelFormatType_32BGRA, nil, &pixels) == 0)
   weak var held: CVPixelBuffer?
-  do {
+  autoreleasepool {
     let whole = CIContext(options: [.workingColorSpace: NSNull()]); whole.render(CIImage(color: CIColor(red: 1, green: 0, blue: 0)).cropped(to: CGRect(x: 0, y: 0, width: 6, height: 4)), to: pixels!)
     let turned = painter.invert(pixels!)!; held = turned
     CVPixelBufferLockBaseAddress(turned, .readOnly); let p = CVPixelBufferGetBaseAddress(turned)!.assumingMemoryBound(to: UInt8.self)
