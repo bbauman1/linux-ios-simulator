@@ -73,6 +73,7 @@ NSNotificationName const UIWindowDidResignKeyNotification = @"UIWindowDidResignK
 @implementation UIWindow { UITransitionView *_container; NSUndoManager *_undo; __weak UIWindowScene *_windowScene; }
 // Nothing here keeps a window: one that its app lets go of leaves the screen.
 - (void)dealloc {
+  [_container simLeaveReleasedWindow:_rootViewController];
   if (self.hidden) return;
   [self.layer removeFromSuperlayer];
   [UIApplication.sharedApplication simFindKeyWindow];
@@ -88,18 +89,19 @@ NSNotificationName const UIWindowDidResignKeyNotification = @"UIWindowDidResignK
 }
 - (NSUndoManager *)undoManager { if (!_undo) _undo = [NSUndoManager new]; return _undo; }
 - (instancetype)init { return [self initWithFrame:SIMWindowBounds()]; }
+- (void)simBeginInScene:(UIWindowScene *)s {
+  _screen = UIScreen.mainScreen;
+  [super setHidden:YES];  // until shown
+  [self simSetWindow:self];
+  if (s) self.windowScene = s;
+}
 - (instancetype)initWithFrame:(CGRect)f {
-  if ((self = [super initWithFrame:f])) {
-    _screen = UIScreen.mainScreen;
-    [super setHidden:YES];  // until shown
-    [self simSetWindow:self];
-    UIWindowScene *own = UIApplication.sharedApplication.simOwnScene;
-    if (own) self.windowScene = own;
-  }
+  if ((self = [super initWithFrame:f])) [self simBeginInScene:UIApplication.sharedApplication.simOwnScene];
   return self;
 }
+// Doesn't go through initWithFrame:, which a subclass written in Swift with an initializer of its own doesn't have.
 - (instancetype)initWithWindowScene:(UIWindowScene *)s {
-  if ((self = [self initWithFrame:SIMWindowBounds()])) self.windowScene = s;
+  if ((self = [super initWithFrame:SIMWindowBounds()])) [self simBeginInScene:s];
   return self;
 }
 - (void)simSetWindow:(UIWindow *)w { if (w) [super simSetWindow:w]; }
@@ -370,7 +372,8 @@ static void Layout(void);
   NSMutableIndexSet *_tasks;  // begun and not ended
   NSTimeInterval _leftAt;
   NSMutableArray<_SIMShownWindow *> *_visible;
-  __weak UIWindow *_key, *_keyBefore;
+  __weak UIWindow *_key;  // one name for each __weak: clang leaves out the second of two pointers
+  __weak UIWindow *_keyBefore;
   BOOL _hadKey;
   id _delegateOwner;
   UISceneSession *_session;
