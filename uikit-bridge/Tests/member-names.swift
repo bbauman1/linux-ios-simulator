@@ -122,7 +122,7 @@ final class Router: NSObject, Routing { var got: String?; @objc func routeHome(_
     page.setContentScrollView(nil); check(page.contentScrollView(for: .top) == nil, "no content scroll view")
     let pointed = UIButton(); pointed.pointerStyleProvider = { b, _, _ in UIPointerStyle(effect: .lift(UITargetedPreview(view: b))) }
     check(pointed.pointerStyleProvider != nil, "a button's pointer")
-    let part = UIPointerRegion(rect: .zero, identifier: 3); check(part.identifier == 3 && UIPointerRegion(rect: .zero).identifier == nil, "a part's number")
+    let part = UIPointerRegion(rect: .zero, identifier: 3); check(part.identifier == AnyHashable(3) && UIPointerRegion(rect: .zero).identifier == nil, "a part's number")
     let wide = UITraitCollection { traits in traits.horizontalSizeClass = .regular }; check(wide.horizontalSizeClass == .regular, "traits from a closure")
     page.addKeyCommand(UIKeyCommand(input: "k", modifierFlags: .command, action: #selector(Page.toggleBoldface(_:)))); check(page.keyCommands?.count == 1, "key commands")
     check(page.activePresentationController == nil, "presentation")

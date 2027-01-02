@@ -7950,6 +7950,7 @@ static UITableViewController *RowsPage(NSString *title, RowsSource *rows) {
 @implementation PaintedBar @end
 // What an app gives a bar itself counts more than what it gives all bars.
 static void TestOwnBarColors(void) {
+  for (id x in @[ [UIView new], [UIBarButtonItem new], [UIImage new] ]) { [x setAccessibilityIdentifier:@"n"]; CHECK([x conformsToProtocol:@protocol(UIAccessibilityIdentification)] && [[x accessibilityIdentifier] isEqual:@"n"], "%@", x); }
   PaintedBar *all = [PaintedBar appearance];
   all.tintColor = UIColor.brownColor; all.scrollEdgeAppearance = nil; all.barTintColor = UIColor.greenColor;
   PaintedBar *bar = [[PaintedBar alloc] initWithFrame:CGRectMake(0, 50, 300, 44)], *plain = [[PaintedBar alloc] initWithFrame:CGRectMake(0, 100, 300, 44)];

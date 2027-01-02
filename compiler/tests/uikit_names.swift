@@ -155,11 +155,11 @@ check(rail.attachmentRange.maximum == 5 && UIFloatRange.infinite.isInfinite, "ph
 let region = gauge.layoutGuide(for: .margins(cornerAdaptation: .horizontal))
 check(region === gauge.layoutMarginsGuide && gauge.edgeInsets(for: .safeArea()).top == 0, "physics and regions")
 let help = UIButton(); help.toolTip = "Help"
-help.pointerStyleProvider = { button, _, _ in UIPointerStyle(effect: .lift(UITargetedPreview(view: button))) }
+help.pointerStyleProvider = { button, _, _ in MainActor.assumeIsolated { UIPointerStyle(effect: .lift(UITargetedPreview(view: button))) } }
 check(help.pointerStyleProvider != nil, "a button's pointer")
-let part = UIPointerRegion(rect: .zero, identifier: 3); check(part.identifier == 3 && UIPointerRegion(rect: .zero).identifier == nil, "a part's number")
-let wide = UITraitCollection { traits in traits.horizontalSizeClass = .regular }
-check(wide.horizontalSizeClass == .regular, "traits from a closure")
+let part = UIPointerRegion(rect: .zero, identifier: 3); check(part.identifier == AnyHashable(3) && UIPointerRegion(rect: .zero).identifier == nil, "a part's number")
+let widened = UITraitCollection { traits in traits.horizontalSizeClass = .regular }
+check(widened.horizontalSizeClass == .regular, "traits from a closure")
 final class Drawer: UIViewController { @objc var contentScrollView: UIScrollView? }  // setContentScrollView(_:) is for Swift alone
 let drawer = Drawer(); let scrolls = UIScrollView(); drawer.contentScrollView = scrolls
 check(drawer.contentScrollView === scrolls && drawer.contentScrollView(for: .top) == nil, "a property of the app's own")
