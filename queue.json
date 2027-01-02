@@ -14,9 +14,9 @@
   {
    "pr": 1000320,
    "branch": "glass/layers",
-   "sha": "172979c3e33d33bb497b82840d45b03ca98a3c48",
-   "title": "Glass under masks, segmented controls as glass in bars, and turned glass in UIKit",
-   "body": "## What changes\n- **Glass and materials under a mask** (`.mask`, `verticalFadeMask`-like gradients around a scroll view) see the page behind them. They were black or gray.\n- **The bar that shrinks** no longer has a dent at its right end: a small piece of glass on a larger one of its group keeps the larger one's outline.\n- **Segmented controls in bars** are pieces of glass themselves in the iOS 27 look, 48 points high, on iPhones as on iPads, in SwiftUI and UIKit. A font weight from outside doesn't change their titles.\n- **Turned and tilted glass in UIKit** shows the page behind it. It was a flat fill.\n- **Status bar**: dark at first in light mode and light in dark mode over a page of medium brightness, as on iOS 27.\n- **The keyboard's search key** is gray while a search field is empty.\n- New test pages in app 14: `masked`, `bar-picker`, and `own-views -views segments`.\n- `tapsim play` says that an app may still have been building when it shows no picture in 30 seconds.\n\n## Checked\n- Renderer (10,711 checks), UIKit (iOS 18 and 27), SwiftUI (776 tests) and the bridge's keyboard tests pass.\n- Ten more apps made for iOS 26 open unedited. Two were compared with their own pictures.\n\nNot measured on iOS 27.2 yet: the new test pages. Segments were measured on an iPad.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
+   "sha": "2b2497857edb698e6cdef7e12beea20c51bb4f2d",
+   "title": "Tilted and masked glass, own views and segments as glass in bars, and mesh gradients as on iOS",
+   "body": "## What changes\n- **Glass tilted in space** (SwiftUI `rotation3DEffect`, `projectionEffect`) shows the page behind it. It was flat gray before.\n- **An app's own views in navigation bars** are on glass in the iOS 27 look. They share it with the icons beside them, and stand where they stand on iOS 27.2 (measured with a probe).\n- **Mesh gradients** blend from row to row as on an iPhone. They no longer go past a color, which drew a pink band in an app.\n- **3D charts**: colors by height belong to places in the box, and the axes are always called X, Y and Z.\n- New test pages: `tilted`, `controls-on-glass`, `hero-under`, `own-views` (app 14) and `lone-spacers` (app 18).\n- `addrinfo`'s initializer has Apple's order.\n- **Glass and materials under a mask** (`.mask`, `verticalFadeMask`-like gradients around a scroll view) see the page behind them. They were black or gray.\n- **The bar that shrinks** no longer has a dent at its right end: a small piece of glass on a larger one of its group keeps the larger one's outline.\n- **Segmented controls in bars** are pieces of glass themselves in the iOS 27 look, 48 points high, on iPhones as on iPads, in SwiftUI and UIKit. A font weight from outside doesn't change their titles.\n- **Turned and tilted glass in UIKit** shows the page behind it. It was a flat fill.\n- **Status bar**: dark at first in light mode and light in dark mode over a page of medium brightness, as on iOS 27.\n- **The keyboard's search key** is gray while a search field is empty.\n- New test pages in app 14: `masked`, `bar-picker`, and `own-views -views segments`.\n- `tapsim play` says that an app may still have been building when it shows no picture in 30 seconds.\n\n## Checked\n- Renderer (10,711 checks), UIKit (iOS 18 and 27), SwiftUI (777 tests) and the bridge's keyboard tests pass.\n- Seen next to Apple's pictures: the 3D chart, and the gradient (within half a percent at 12 places).\n- Twelve more apps made for iOS 26 open unedited. Two were compared with their own pictures.\n\nNot measured on iOS 27.2 yet: own views in toolbars, and the new test pages. Segments were measured on an iPad.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
    "since": 1798866856.9955256,
    "hurry": false,
    "ok": "172979c3e33d33bb497b82840d45b03ca98a3c48",
@@ -74,8 +74,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798871006.6142695,
-  "beat": 1798871006.6142697
+  "since": 1798871010.76411,
+  "beat": 1798871010.76411
  },
  "limit": 8,
  "runs": [
