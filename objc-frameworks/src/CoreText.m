@@ -13,6 +13,7 @@ NAME(kCTBackgroundColorAttributeName, "CTBackgroundColor") NAME(kCTKernAttribute
 NAME(kCTLigatureAttributeName, "NSLigature") NAME(kCTParagraphStyleAttributeName, "NSParagraphStyle") NAME(kCTStrokeWidthAttributeName, "NSStrokeWidth")
 NAME(kCTStrokeColorAttributeName, "CTStrokeColor") NAME(kCTUnderlineStyleAttributeName, "NSUnderline") NAME(kCTUnderlineColorAttributeName, "CTUnderlineColor")
 NAME(kCTSuperscriptAttributeName, "NSSuperScript") NAME(kCTBaselineOffsetAttributeName, "NSBaselineOffset") NAME(kCTRunDelegateAttributeName, "CTRunDelegate")
+NAME(kCTRubyAnnotationAttributeName, "CTRubyAnnotation") NAME(kCTRubyAnnotationSizeFactorAttributeName, "CTRubyAnnotationSizeFactor") NAME(kCTRubyAnnotationScaleToFitAttributeName, "CTRubyAnnotationScaleToFit")
 NAME(kCTLanguageAttributeName, "NSLanguage") NAME(kCTWritingDirectionAttributeName, "NSWritingDirection")
 NAME(kCTFontNameAttribute, "NSFontNameAttribute") NAME(kCTFontFamilyNameAttribute, "NSFontFamilyAttribute") NAME(kCTFontStyleNameAttribute, "NSFontFaceAttribute")
 NAME(kCTFontSizeAttribute, "NSFontSizeAttribute") NAME(kCTFontTraitsAttribute, "NSCTFontTraitsAttribute") NAME(kCTFontFeatureSettingsAttribute, "NSCTFontFeatureSettingsAttribute")
@@ -284,6 +285,45 @@ CTRunDelegateRef CTRunDelegateCreate(const CTRunDelegateCallbacks *c, void *ref)
 }
 void *CTRunDelegateGetRefCon(CTRunDelegateRef d) { return ((__bridge SIMCTRunDelegate *)(void *)d)->_ref; }
 
+#pragma mark Ruby
+@interface SIMCTRuby : NSObject { @package CTRubyAlignment _alignment; CTRubyOverhang _overhang; CGFloat _factor; NSString *_texts[kCTRubyPositionCount]; NSDictionary *_attributes; BOOL _fits; }
+@end
+@implementation SIMCTRuby
+@end
+static SIMCTRuby *Ruby(CTRubyAnnotationRef r) { return (__bridge SIMCTRuby *)(void *)r; }
+static SIMCTRuby *NewRuby(CTRubyAlignment a, CTRubyOverhang o, CGFloat factor) { SIMCTRuby *r = [SIMCTRuby new]; r->_alignment = a; r->_overhang = o; r->_factor = factor; return r; }
+CTRubyAnnotationRef CTRubyAnnotationCreate(CTRubyAlignment a, CTRubyOverhang o, CGFloat factor, CFStringRef text[]) {
+  SIMCTRuby *r = NewRuby(a, o, factor);
+  for (int i = 0; i < kCTRubyPositionCount; i++) r->_texts[i] = [(__bridge NSString *)text[i] copy];
+  return TAKE(CTRubyAnnotationRef, r);
+}
+CTRubyAnnotationRef CTRubyAnnotationCreateWithAttributes(CTRubyAlignment a, CTRubyOverhang o, CTRubyPosition p, CFStringRef string, CFDictionaryRef attributes) {
+  NSMutableDictionary *own = [(__bridge NSDictionary *)attributes mutableCopy] ?: [NSMutableDictionary new];
+  NSNumber *factor = own[KEY(kCTRubyAnnotationSizeFactorAttributeName)];
+  SIMCTRuby *r = NewRuby(a, o, factor ? factor.doubleValue : own[NSFontAttributeName] ? 0 : 0.5);  // a font without a factor keeps its own size
+  r->_fits = [own[KEY(kCTRubyAnnotationScaleToFitAttributeName)] boolValue];
+  [own removeObjectsForKeys:@[ KEY(kCTRubyAnnotationSizeFactorAttributeName), KEY(kCTRubyAnnotationScaleToFitAttributeName) ]];
+  r->_attributes = own;
+  if (p < kCTRubyPositionCount) r->_texts[p] = [(__bridge NSString *)string copy];
+  return TAKE(CTRubyAnnotationRef, r);
+}
+CTRubyAnnotationRef CTRubyAnnotationCreateCopy(CTRubyAnnotationRef x) {
+  SIMCTRuby *from = Ruby(x), *r = NewRuby(from->_alignment, from->_overhang, from->_factor);
+  for (int i = 0; i < kCTRubyPositionCount; i++) r->_texts[i] = from->_texts[i];
+  r->_attributes = from->_attributes; r->_fits = from->_fits;
+  return TAKE(CTRubyAnnotationRef, r);
+}
+CTRubyAlignment CTRubyAnnotationGetAlignment(CTRubyAnnotationRef r) { return Ruby(r)->_alignment; }
+CTRubyOverhang CTRubyAnnotationGetOverhang(CTRubyAnnotationRef r) { return Ruby(r)->_overhang; }
+CGFloat CTRubyAnnotationGetSizeFactor(CTRubyAnnotationRef r) { return Ruby(r)->_factor; }
+CFStringRef CTRubyAnnotationGetTextForPosition(CTRubyAnnotationRef r, CTRubyPosition p) { return p < kCTRubyPositionCount ? (__bridge CFStringRef)Ruby(r)->_texts[p] : NULL; }
+
+/// A line of ruby, placed from where its run's first glyph is; y goes up.
+@interface SIMSmallLine : NSObject { @package id _line; CGPoint _at; }
+@end
+@implementation SIMSmallLine
+@end
+
 #pragma mark Runs
 @interface SIMCTRun : NSObject {
  @package
@@ -294,6 +334,7 @@ void *CTRunDelegateGetRefCon(CTRunDelegateRef d) { return ((__bridge SIMCTRunDel
   CFRange _range;
   BOOL _rtl, _token;  // _token: added by truncation, so not part of the line's text
   CGFloat _ascent, _descent, _leading;
+  NSArray<SIMSmallLine *> *_ruby;  // on the first run of the text that it belongs to
 }
 @end
 @implementation SIMCTRun
@@ -308,7 +349,7 @@ void *CTRunDelegateGetRefCon(CTRunDelegateRef d) { return ((__bridge SIMCTRunDel
   SIMCTRun *r = [SIMCTRun new];
   [r reserve:_count];
   r->_font = _font; r->_attributes = _attributes; r->_count = _count; r->_range = _range; r->_rtl = _rtl; r->_token = token || _token;
-  r->_ascent = _ascent; r->_descent = _descent; r->_leading = _leading;
+  r->_ascent = _ascent; r->_descent = _descent; r->_leading = _leading; r->_ruby = _ruby;
   memcpy(r->_glyphs, _glyphs, _count * sizeof *_glyphs); memcpy(r->_advances, _advances, _count * sizeof *_advances); memcpy(r->_index, _index, _count * sizeof *_index);
   for (CFIndex i = 0; i < _count; i++) r->_at[i] = CGPointMake(_at[i].x + dx, _at[i].y);
   return r;
@@ -346,6 +387,10 @@ CGRect CTRunGetImageBounds(CTRunRef run, CGContextRef c, CFRange n) {
     CGRect b = GlyphBox(r->_font, r->_glyphs[i]);
     if (!CGRectIsNull(b)) all = CGRectUnion(all, CGRectOffset(b, r->_at[i].x, r->_at[i].y));
   }
+  if (!w.location && w.length) for (SIMSmallLine *s in r->_ruby) {
+    CGRect b = CTLineGetImageBounds((__bridge CTLineRef)s->_line, NULL);
+    if (!CGRectIsNull(b)) all = CGRectUnion(all, CGRectOffset(b, r->_at[0].x + s->_at.x, s->_at.y));
+  }
   if (CGRectIsNull(all)) return CGRectZero;
   CGPoint p = c ? CGContextGetTextPosition(c) : CGPointZero;
   return CGRectOffset(all, p.x, p.y);
@@ -379,6 +424,12 @@ void CTRunDraw(CTRunRef run, CGContextRef c, CFRange n) {
   SIMCTRun *r = R(run);
   CFRange w = Within(n, r->_count);
   if (!w.length || !c) return;
+  if (!w.location) for (SIMSmallLine *s in r->_ruby) {
+    const CGAffineTransform old = CGContextGetTextMatrix(c);
+    CGContextSetTextMatrix(c, CGAffineTransformTranslate(old, r->_at[0].x + s->_at.x, s->_at.y));
+    CTLineDraw((__bridge CTLineRef)s->_line, c);
+    CGContextSetTextMatrix(c, old);
+  }
   NSDictionary *d = r->_attributes;
   SrContext *g = BeginText(c);
   const BOOL own = ![d[KEY(kCTForegroundColorFromContextAttributeName)] boolValue];
@@ -492,6 +543,7 @@ static void OnGlyphs(void *user, const SrGlyphRun *s) {
     r->_index[r->_count++] = c->offset + at;
   }
 }
+static void AddRuby(SIMCTLine *l);
 static SIMCTLine *MakeLine(NSAttributedString *s, CFRange range) {
   SIMCTLine *l = [SIMCTLine new];
   const NSUInteger n = range.length;
@@ -572,13 +624,105 @@ static SIMCTLine *MakeLine(NSAttributedString *s, CFRange range) {
     if ((id)box != NSNull.null) { r->_ascent = [box[0] doubleValue]; r->_descent = [box[1] doubleValue]; r->_leading = 0; }
   }
   l->_runs = runs;
-  Measure(l);
   l->_rtl = p.direction == SR_DIRECTION_RTL;
   if (p.direction == SR_DIRECTION_NATURAL) l->_rtl = StartsRightToLeft(chars, n);
+  AddRuby(l);
+  Measure(l);
   for (NSUInteger i = n; i && IsSpace(chars[i - 1]); i--) starts[i - 1] = 2;
   for (SIMCTRun *r in runs) for (CFIndex i = 0; i < r->_count; i++) if (starts[r->_index[i] - range.location] == 2) l->_trailing += r->_advances[i].width;
   free(starts); free(chars); free(owner); free(utf8);
   return l;
+}
+// The text in the small font, with what it takes over from the text that it explains.
+static SIMCTLine *RubyLine(SIMCTRuby *ruby, NSString *text, SIMCTRun *like, CGFloat scale, BOOL plain) {
+  NSMutableDictionary *d = [like->_attributes mutableCopy];
+  [d removeObjectsForKeys:@[ KEY(kCTRubyAnnotationAttributeName), KEY(kCTRunDelegateAttributeName), KEY(kCTUnderlineStyleAttributeName), KEY(kCTBackgroundColorAttributeName), KEY(kCTKernAttributeName), KEY(kCTTrackingAttributeName) ]];
+  if (!plain) {
+    if (ruby->_attributes) [d addEntriesFromDictionary:ruby->_attributes];
+    UIFont *font = ruby->_attributes[NSFontAttributeName] ?: like->_font;
+    d[NSFontAttributeName] = (__bridge_transfer UIFont *)CTFontCreateCopyWithAttributes((__bridge CTFontRef)font, (ruby->_factor > 0 ? like->_font.pointSize * ruby->_factor : font.pointSize) * scale, NULL, NULL);
+  }
+  return MakeLine([[NSAttributedString alloc] initWithString:text attributes:d], CFRangeMake(0, (CFIndex)text.length));
+}
+static void Shift(NSArray *runs, double x) { for (SIMCTRun *r in runs) for (CFIndex i = 0; i < r->_count; i++) r->_at[i].x += x; }
+static void PlaceRuby(SIMCTLine *l, SIMCTRuby *ruby, NSArray *base, NSArray *later, BOOL left, BOOL right, BOOL atStart, BOOL atEnd) {
+  SIMCTRun *model = base[0], *final = base.lastObject;
+  NSMutableArray *small = [NSMutableArray new];
+  const double edge = model->_at[0].x;
+  double up = 0, down = 0, wide = 0;
+  CFIndex count = 0;
+  for (SIMCTRun *r in base) { up = MAX(up, r->_ascent); down = MAX(down, r->_descent); wide += CTRunGetTypographicBounds((__bridge CTRunRef)r, CFRangeMake(0, 0), NULL, NULL, NULL); count += r->_count; }
+  void (^add)(SIMCTLine *, double, double) = ^(SIMCTLine *line, double x, double y) { SIMSmallLine *s = [SIMSmallLine new]; s->_line = line; s->_at = CGPointMake(x, y); [small addObject:s]; };
+  for (int p = kCTRubyPositionBefore; p <= kCTRubyPositionAfter; p++) {
+    NSString *text = ruby->_texts[p];
+    if (!text.length) continue;
+    SIMCTLine *line = RubyLine(ruby, text, model, 1, NO);
+    if (ruby->_fits && line->_width > wide && wide > 0) line = RubyLine(ruby, text, model, wide / line->_width, NO);
+    SIMCTRun *first = line->_runs.firstObject;
+    const double reach = first->_font.pointSize / 2, over = line->_width - wide;
+    if (over > 1e-6) {  // what can't reach over the neighbors pushes the letters apart
+      const double kept = MIN(over, (left ? reach : 0) + (right ? reach : 0)), share = (over - kept) / count;
+      double done = 0;
+      for (SIMCTRun *r in base) for (CFIndex i = 0; i < r->_count; i++) { r->_at[i].x += (done + 0.5) * share; r->_advances[i].width += share; done++; }
+      Shift(later, over - kept);
+      wide += over - kept;
+    }
+    const double free = wide - line->_width;
+    CTRubyAlignment how = ruby->_alignment;
+    if (how == kCTRubyAlignmentLineEdge && atStart != atEnd) how = atStart != l->_rtl ? kCTRubyAlignmentStart : kCTRubyAlignmentEnd;
+    double x = free / 2;
+    if (free < -1e-6) x = left && right ? free / 2 : left ? free : 0;
+    else if (how == kCTRubyAlignmentStart) x = l->_rtl ? free : 0;
+    else if (how == kCTRubyAlignmentEnd) x = l->_rtl ? 0 : free;
+    else if (how == kCTRubyAlignmentDistributeLetter || how == kCTRubyAlignmentDistributeSpace) {
+      const CFIndex letters = CTLineGetGlyphCount((__bridge CTLineRef)line);
+      if (letters > 1) {
+        x = how == kCTRubyAlignmentDistributeLetter ? free / (2 * letters) : 0;
+        const double gap = how == kCTRubyAlignmentDistributeLetter ? 2 * x : free / (letters - 1);
+        double done = 0;
+        for (SIMCTRun *r in line->_runs) for (CFIndex i = 0; i < r->_count; i++) r->_at[i].x += done++ * gap;
+      }
+    }
+    add(line, edge + x, p == kCTRubyPositionBefore ? up + line->_descent : -down - line->_ascent);
+    for (SIMCTRun *r in base) { if (p == kCTRubyPositionBefore) r->_ascent = MAX(r->_ascent, up + line->_ascent + line->_descent); else r->_descent = MAX(r->_descent, down + line->_ascent + line->_descent); }
+  }
+  // At the right of the text, its letters below one another, as Bopomofo is written.
+  NSString *beside = ruby->_texts[kCTRubyPositionInterCharacter];
+  if (beside.length) {
+    NSMutableArray *letters = [NSMutableArray new];
+    [beside enumerateSubstringsInRange:NSMakeRange(0, beside.length) options:NSStringEnumerationByComposedCharacterSequences usingBlock:^(NSString *c, NSRange a, NSRange b, BOOL *stop) { if (c) [letters addObject:c]; }];
+    double high = 0, column = 0;
+    for (NSString *c in letters) { SIMCTLine *one = RubyLine(ruby, c, model, 1, NO); high += one->_ascent + one->_descent; column = MAX(column, one->_width); }
+    const double scale = high > 0 ? MIN(1, (up + down) / high) : 1;
+    double y = (up - down) / 2 + high * scale / 2;
+    for (NSString *c in letters) { SIMCTLine *one = RubyLine(ruby, c, model, scale, NO); y -= one->_ascent; add(one, edge + wide + (column * scale - one->_width) / 2, y); y -= one->_descent; }
+    final->_advances[final->_count - 1].width += column * scale; wide += column * scale; Shift(later, column * scale);
+  }
+  NSString *after = ruby->_texts[kCTRubyPositionInline];
+  if (after.length) {  // follows the text and looks like it
+    SIMCTLine *line = RubyLine(ruby, after, model, 1, YES);
+    add(line, edge + wide, 0);
+    final->_advances[final->_count - 1].width += line->_width; Shift(later, line->_width);
+  }
+  for (SIMSmallLine *s in small) s->_at.x -= model->_at[0].x;
+  model->_ruby = small;
+}
+// Gives the texts that have ruby their small lines, and the room that these need.
+static void AddRuby(SIMCTLine *l) {
+  NSArray *runs = l->_runs;
+  const NSUInteger n = runs.count;
+  SIMCTRuby * (^of)(NSUInteger) = ^SIMCTRuby *(NSUInteger i) { return i < n ? ((SIMCTRun *)runs[i])->_attributes[KEY(kCTRubyAnnotationAttributeName)] : nil; };
+  for (NSUInteger first = 0, end; first < n; first = end) {
+    SIMCTRuby *ruby = of(first);
+    end = first + 1;
+    if (!ruby) continue;
+    while (end < n && of(end) == ruby) end++;
+    // Small text may reach over its neighbors, unless they have small text too.
+    const CTRubyOverhang o = ruby->_overhang;
+    const BOOL left = first && !of(first - 1) && (o == kCTRubyOverhangAuto || o == (l->_rtl ? kCTRubyOverhangEnd : kCTRubyOverhangStart));
+    const BOOL right = end < n && !of(end) && (o == kCTRubyOverhangAuto || o == (l->_rtl ? kCTRubyOverhangStart : kCTRubyOverhangEnd));
+    PlaceRuby(l, ruby, [runs subarrayWithRange:NSMakeRange(first, end - first)], [runs subarrayWithRange:NSMakeRange(end, n - end)], left, right, !first, end == n);
+  }
 }
 CTLineRef CTLineCreateWithAttributedString(CFAttributedStringRef s) {
   NSAttributedString *a = [(__bridge NSAttributedString *)(void *)s copy];

@@ -77,7 +77,7 @@ final class _Picture: @unchecked Sendable {
       var data = [UInt8](repeating: 255, count: width * height * 4)
       data.withUnsafeMutableBytes { b in
         guard let c = CGContext(data: b.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
-          let picture = CIContext().createCGImage(image, from: image.extent) else { return }
+          !image._drawWritten(in: c), let picture = CIContext().createCGImage(image, from: image.extent) else { return }
         c.draw(picture, in: CGRect(x: 0, y: 0, width: width, height: height))  // over white, so what is see-through counts as white
       }
       whole = (data, width, height); return whole!

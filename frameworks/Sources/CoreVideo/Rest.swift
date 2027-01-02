@@ -217,14 +217,14 @@ nonisolated(unsafe) public let kCVPixelBufferOpenGLTextureCacheCompatibilityKey:
 // let kCVPixelFormatType_Lossless_64RGBAHalf: OSType
 // let kCVZeroTime: CVTime
 // let kCVIndefiniteTime: CVTime
-public func CVDisplayLinkGetTypeID() -> CFTypeID { _missing("CVDisplayLinkGetTypeID") }
-public func CVOpenGLTextureCacheGetTypeID() -> CFTypeID { _missing("CVOpenGLTextureCacheGetTypeID") }
+public func CVDisplayLinkGetTypeID() -> CFTypeID { _cfTypeID(of: CVDisplayLink.self) }
+public func CVOpenGLTextureCacheGetTypeID() -> CFTypeID { _cfTypeID(of: CVOpenGLTextureCache.self) }
 nonisolated(unsafe) public let kCVOpenGLTextureCacheChromaSamplingModeKey: CFString = "kCVOpenGLTextureCacheChromaSamplingModeKey"
 nonisolated(unsafe) public let kCVOpenGLTextureCacheChromaSamplingModeAutomatic: CFString = "kCVOpenGLTextureCacheChromaSamplingModeAutomatic"
 nonisolated(unsafe) public let kCVOpenGLTextureCacheChromaSamplingModeHighestQuality: CFString = "kCVOpenGLTextureCacheChromaSamplingModeHighestQuality"
 nonisolated(unsafe) public let kCVOpenGLTextureCacheChromaSamplingModeBestPerformance: CFString = "kCVOpenGLTextureCacheChromaSamplingModeBestPerformance"
-public func CVOpenGLTextureGetTypeID() -> CFTypeID { _missing("CVOpenGLTextureGetTypeID") }
-public func CVOpenGLBufferGetTypeID() -> CFTypeID { _missing("CVOpenGLBufferGetTypeID") }
+public func CVOpenGLTextureGetTypeID() -> CFTypeID { 0 }
+public func CVOpenGLBufferGetTypeID() -> CFTypeID { 0 }
 nonisolated(unsafe) public let kCVOpenGLBufferHeight: CFString = "kCVOpenGLBufferHeight"
 nonisolated(unsafe) public let kCVOpenGLBufferInternalFormat: CFString = "kCVOpenGLBufferInternalFormat"
 nonisolated(unsafe) public let kCVOpenGLBufferMaximumMipmapLevel: CFString = "kCVOpenGLBufferMaximumMipmapLevel"
@@ -232,12 +232,12 @@ nonisolated(unsafe) public let kCVOpenGLBufferTarget: CFString = "kCVOpenGLBuffe
 nonisolated(unsafe) public let kCVOpenGLBufferWidth: CFString = "kCVOpenGLBufferWidth"
 public func CVOpenGLBufferPoolGetAttributes(_ a: CVOpenGLBufferPool) -> Unmanaged<CFDictionary>? { _idle(); return nil }
 public func CVOpenGLBufferPoolGetOpenGLBufferAttributes(_ a: CVOpenGLBufferPool) -> Unmanaged<CFDictionary>? { _idle(); return nil }
-public func CVOpenGLBufferPoolGetTypeID() -> CFTypeID { _missing("CVOpenGLBufferPoolGetTypeID") }
+public func CVOpenGLBufferPoolGetTypeID() -> CFTypeID { _cfTypeID(of: CVOpenGLBufferPool.self) }
 nonisolated(unsafe) public let kCVOpenGLBufferPoolMaximumBufferAgeKey: CFString = "kCVOpenGLBufferPoolMaximumBufferAgeKey"
 nonisolated(unsafe) public let kCVOpenGLBufferPoolMinimumBufferCountKey: CFString = "kCVOpenGLBufferPoolMinimumBufferCountKey"
-public func CVOpenGLESTextureCacheGetTypeID() -> CFTypeID { _missing("CVOpenGLESTextureCacheGetTypeID") }
+public func CVOpenGLESTextureCacheGetTypeID() -> CFTypeID { _cfTypeID(of: CVOpenGLESTextureCache.self) }
 nonisolated(unsafe) public let kCVOpenGLESTextureCacheMaximumTextureAgeKey: CFString = "kCVOpenGLESTextureCacheMaximumTextureAgeKey"
-public func CVOpenGLESTextureGetTypeID() -> CFTypeID { _missing("CVOpenGLESTextureGetTypeID") }
+public func CVOpenGLESTextureGetTypeID() -> CFTypeID { 0 }
 // let kCVReturnAllocationFailed: CVReturn
 // let kCVReturnError: CVReturn
 // let kCVReturnInvalidArgument: CVReturn

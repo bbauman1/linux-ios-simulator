@@ -234,7 +234,7 @@ func addGenerators(_ all: inout [String: Recipe]) {
     let far = outside(f.rect(kCIInputExtentKey), f.number(kCIInputRadiusKey)), c = f.color(kCIInputColorKey).premultiplied, w = f.number(kCIInputWidthKey) / 2; return { c * min(max(w + 0.5 - abs(far($0)), 0), 1) }
   }
   for name in ["CIBlurredRectangleGenerator", "CIBlurredRoundedRectangleGenerator"] {
-    all[name] = made(box.merging(["inputSigma": 10, kCIInputColorKey: CIColor.white].merging(name.contains("Rounded") ? [kCIInputRadiusKey: 10] : [:]) { a, _ in a }) { a, _ in a }, { $0.rect(kCIInputExtentKey).insetBy(dx: -CGFloat($0.number("inputSigma") * 3), dy: -CGFloat($0.number("inputSigma") * 3)) }) { f in
+    all[name] = made(box.merging(["inputSigma": 10, kCIInputColorKey: CIColor.white].merging(name.contains("Rounded") ? [kCIInputRadiusKey: 10, "inputSmoothness": 0] : [:]) { a, _ in a }) { a, _ in a }, { $0.rect(kCIInputExtentKey).insetBy(dx: -CGFloat($0.number("inputSigma") * 3), dy: -CGFloat($0.number("inputSigma") * 3)) }) { f in
       let r = f.rect(kCIInputExtentKey), s = max(f.number("inputSigma"), 0.01), c = f.color(kCIInputColorKey).premultiplied, k = 1 / (s * Float(2).squareRoot()), corner = f.number(kCIInputRadiusKey), far = outside(r, corner); func across(_ v: Float, _ a: CGFloat, _ b: CGFloat) -> Float { (erff((v - Float(a)) * k) - erff((v - Float(b)) * k)) / 2 }
       return { p in corner > 0 ? c * ((1 - erff(far(p) * k)) / 2) : c * (across(p.x, r.minX, r.maxX) * across(p.y, r.minY, r.maxY)) }
     }
@@ -302,7 +302,7 @@ func addTransitions(_ all: inout [String: Recipe]) {
     let (at, l) = along(f), w = max(f.number(kCIInputWidthKey), 1) / l, color = f.color(kCIInputColorKey).premultiplied, k = f.number("inputOpacity")
     return { a, b, x, y in let s = (t * (1 + w) - w / 2 - at(x, y)) / (w / 2), v = s >= 0 ? b.at(x, y) : a.at(x, y); return pointwiseMin(v + color * (k * max(1 - s * s, 0)), .one) }
   }
-  all["CIBarsSwipeTransition"] = Recipe([kCIInputTimeKey: 0, kCIInputAngleKey: 3.14, kCIInputWidthKey: 30, "inputBarOffset": 10], images: [kCIInputImageKey, kCIInputTargetImageKey]) { f in
+  all["CIBarsSwipeTransition"] = Recipe([kCIInputTimeKey: 0, kCIInputAngleKey: Double.pi, kCIInputWidthKey: 30, "inputBarOffset": 10], images: [kCIInputImageKey, kCIInputTargetImageKey]) { f in
     guard let from = f.image(), let to = f.image(kCIInputTargetImageKey) else { return nil }
     // The first picture leaves in bars, each a little later than the one before
     let t = min(max(f.number(kCIInputTimeKey), 0), 1), a = f.number(kCIInputAngleKey), w = max(f.number(kCIInputWidthKey), 1), late = f.number("inputBarOffset"), way = Spot(cos(a), sin(a)), e = from.extent, c = Spot(Float(e.midX), Float(e.midY)), long = e.isInfinite ? 1000 : Float(hypot(e.width, e.height)), bars = max(long / w, 1), under = to.render
@@ -337,10 +337,10 @@ func addTransitions(_ all: inout [String: Recipe]) {
   }
   for name in ["CIPageCurlTransition", "CIPageCurlWithShadowTransition"] {
     let shadows: [String: Any] = name.contains("Shadow") ? ["inputShadowSize": 0.5, "inputShadowAmount": 0.7, "inputShadowExtent": CIVector(x: 0, y: 0, z: 0, w: 0)] : [:]
-    all[name] = Recipe(whole.merging([kCIInputTimeKey: 0, kCIInputAngleKey: 0, kCIInputRadiusKey: 100]) { a, _ in a }.merging(shadows) { a, _ in a }, images: [kCIInputImageKey, kCIInputTargetImageKey, "inputBacksideImage"] + (shadows.isEmpty ? ["inputShadingImage"] : [])) { f in
+    all[name] = Recipe(whole.merging([kCIInputTimeKey: 0, kCIInputAngleKey: 0, kCIInputRadiusKey: 100]) { a, _ in a }.merging(shadows) { a, _ in a }.merging(shadows.isEmpty ? [:] : [kCIInputExtentKey: CIVector(x: 0, y: 0, z: 0, w: 0)]) { _, b in b }, images: [kCIInputImageKey, kCIInputTargetImageKey, "inputBacksideImage"] + (shadows.isEmpty ? ["inputShadingImage"] : [])) { f in
       guard let from = f.image(), let to = f.image(kCIInputTargetImageKey) else { return nil }
       // The page rolls around a cylinder that moves over it: flat before it, its back above, and gone behind
-      let t = min(max(f.number(kCIInputTimeKey), 0), 1), a = f.number(kCIInputAngleKey), r = max(f.number(kCIInputRadiusKey), 1), box = f.rect(kCIInputExtentKey), way = Spot(cos(a), sin(a)), c = Spot(Float(box.midX), Float(box.midY)), half = (abs(way.x) * Float(box.width) + abs(way.y) * Float(box.height)) / 2, line = half + r - t * (2 * half + 2 * r + .pi * r), back = f.image("inputBacksideImage") ?? from, dark = shadows.isEmpty ? 0.5 : f.number("inputShadowAmount")
+      let t = min(max(f.number(kCIInputTimeKey), 0), 1), a = f.number(kCIInputAngleKey), r = max(f.number(kCIInputRadiusKey), 1), given = f.rect(kCIInputExtentKey), box = given.isEmpty ? from.extent : given, way = Spot(cos(a), sin(a)), c = Spot(Float(box.midX), Float(box.midY)), half = (abs(way.x) * Float(box.width) + abs(way.y) * Float(box.height)) / 2, line = half + r - t * (2 * half + 2 * r + .pi * r), back = f.image("inputBacksideImage") ?? from, dark = shadows.isEmpty ? 0.5 : f.number("inputShadowAmount")
       func at(_ p: Spot) -> Float { ((p - c) * way).sum() - line }
       let front = from.warped { p in let s = at(p); if s <= 0 { return p }; return s >= r ? .init(repeating: .nan) : p + way * (r * asin(s / r) - s) }.render
       let rolled = back.warped(from.extent) { p in let s = at(p); if s >= r { return .init(repeating: .nan) }; return p + way * (r * (.pi - asin(max(s, 0) / r)) - s - (s < 0 ? s * 2 : 0) + (s < 0 ? s : 0) ) }.render, under = to.render

@@ -248,7 +248,7 @@ CG_EXTERN CAScrollLayerScrollMode const kCAScrollBoth NS_SWIFT_NAME(CAScrollLaye
 @end
 /// Draws itself in tiles, as they come into view and again for each step of zoom. The tiles are drawn on the main thread.
 @interface CATiledLayer : CALayer
-@property(class, nonatomic, readonly) CFTimeInterval fadeDuration;
++ (CFTimeInterval)fadeDuration;
 @property(nonatomic) size_t levelsOfDetail, levelsOfDetailBias;
 /// In pixels.
 @property(nonatomic) CGSize tileSize;
