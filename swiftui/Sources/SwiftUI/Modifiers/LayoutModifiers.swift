@@ -218,8 +218,10 @@ struct DecorationView<Content: View, Decoration: View>: View, PrimitiveView {
 }
 final class DecorationNode<Content: View, Decoration: View>: Node {
     private var content: Node?, decoration: Node?
+    /// Of every view after the first, by its item. Each has state of its own, and measures its own view.
+    private var others: [Int: Node] = [:], first: Int?
     private var onMaterial: (parent: Int, env: EnvironmentValues)?
-    override var children: [Node] { [content, decoration].compactMap { $0 } }
+    override var children: [Node] { [content, decoration].compactMap { $0 } + (others.isEmpty ? [] : others.sorted { $0.key < $1.key }.map(\.value)) }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
         let (views, isBehind, prepare): ((any View, any View), Bool, ((Node) -> Void)?) = apart { look(view, as: DecorationView<Content, Decoration>.self) { (($0.pointee.content, $0.pointee.decoration), $0.pointee.isBehind, $0.pointee.prepare) } }
@@ -231,6 +233,7 @@ final class DecorationNode<Content: View, Decoration: View>: Node {
         content = reconcile(content, views.0, inner)
         if decoration == nil, let content { prepare?(content) }
         decoration = reconcile(decoration, views.1, env)
+        for (id, other) in others { others[id] = reconcile(other, views.1, env) }
     }
     /// Joined in the order of drawing, so a background comes before the content. Measured on iOS 18.0 and 27.2.
     override func preference<K: PreferenceKey>(_ key: K.Type) -> K.Value? {
@@ -240,12 +243,29 @@ final class DecorationNode<Content: View, Decoration: View>: Node {
         K.reduce(value: &value) { content }
         return value
     }
+    private func decoration(for item: Int) -> Node? {
+        if let other = others[item] { return other }
+        if first == nil { first = item }
+        if first == item { return decoration }
+        let other = reconcile(nil, look(view, as: DecorationView<Content, Decoration>.self) { $0.pointee.decoration }, env)
+        others[item] = other
+        return other
+    }
     override var readsAllItems: Bool { true }
     override func makeItems() -> [LayoutItem] {
         let (alignment, isBehind, ignoredEdges, layouts) = look(view, as: DecorationView<Content, Decoration>.self) { ($0.pointee.alignment, $0.pointee.isBehind, $0.pointee.ignoredEdges, $0.pointee.layouts) }
-        let decoration = decoration?.singleItem(alignment: alignment)
-        return (content?.items ?? []).wrapped { [host, id, env] in
-            DecorationItem($0, id: host.itemID(id, $0.id), env: env, decoration: decoration, alignment: alignment, isBehind: isBehind, ignoredEdges: ignoredEdges, layouts: layouts)
+        let items = content?.items ?? [], isWhole = !items.contains { $0 is DeferredItem }  // rows that wait aren't known yet
+        var seen: Set<Int> = []
+        defer {
+            if isWhole {
+                for (id, other) in others where !seen.contains(id) { other.unmount(); others[id] = nil }
+                if let first, !seen.contains(first) { self.first = nil }
+            }
+        }
+        return items.wrapped { [host, id, env, weak self] item in
+            if isWhole { seen.insert(item.id) }
+            let decoration = self?.decoration(for: item.id)?.singleItem(alignment: alignment)
+            return DecorationItem(item, id: host.itemID(id, item.id), env: env, decoration: decoration, alignment: alignment, isBehind: isBehind, ignoredEdges: ignoredEdges, layouts: layouts)
         }
     }
 }
