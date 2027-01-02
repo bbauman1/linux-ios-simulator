@@ -12,18 +12,6 @@
    "hurry": true
   },
   {
-   "pr": 1000343,
-   "branch": "apps/objc-gaps-4",
-   "sha": "f0091a107e8fb2a4538842a699ca0a0fd18dcb53",
-   "title": "Libraries that exist only compiled, PDF contents and older names for apps with Objective-C packages",
-   "body": "Gaps found by building open source apps that use Objective-C packages, unedited.\n\n- Libraries that exist only compiled: with the Objective-C compiler they were skipped, because its toolchain file didn't name the support code. Stand-ins find the other stand-ins they need, have both halves (headers and Swift) in one module, and accept an empty header. PLCrashReporter gets a stand-in like KSCrash.\n- Core Graphics: PDF dictionaries, arrays, strings, streams and outlines.\n- Foundation: collection differences, `cancelByProducingResumeData()`, error codes of numbered errors, CFURL parts, NSDecimalNumberBehaviors as Apple has it, lists of a class's methods and properties without optionals, HTTP messages through `import Foundation`.\n- UIKit: how strongly controls hug their content, as measured on iOS 18.0 and 27.2, so page controls and the like keep their height in SwiftUI; `CIImage(image:)`; remote notification types from before iOS 8.\n- Older names: `os/base.h`, `SecTrustEvaluate`, GameKit's player in Objective-C; `strdup` and others for packages in strict C; Core Bluetooth's states in `@objc` properties; `supportsOnDeviceRecognition` can be set.\n- Storyboards with pictures of more than 10 MB inside.\n\nTests: StandInTests, NibTests, interop_foundation, interop_subclasses, objc_frameworks_tests.\n\nConstants in the headers of compiled libraries may have a second name for Swift, and those that are texts, such as names of notifications, say their own name.",
-   "since": 1798873510.8692307,
-   "ok": "f0091a107e8fb2a4538842a699ca0a0fd18dcb53",
-   "on": "2502cb996c9a0f5e95962b77b37a1b7fb6131f56",
-   "hurry": false,
-   "pull": 773
-  },
-  {
    "pr": 1000349,
    "branch": "uikit-bridge/extension-points",
    "sha": "bc3b1a136e631f8285b8a13cf87f2943f74d1859",
@@ -99,18 +87,6 @@
    "ok": "2125c2bcbbace3672e838be7f97cb367a08d8d6a",
    "on": "2502cb996c9a0f5e95962b77b37a1b7fb6131f56",
    "hurry": false
-  },
-  {
-   "pr": 1000380,
-   "branch": "uikit/core",
-   "sha": "ee818d9feeb52e1d677ca12f6fd8ccfd03e37f84",
-   "title": "Attached values are found again, main XIB files, and pinned views in scroll views",
-   "body": "More UIKit example apps run unedited, among them SWTableViewCell, KMNavigationBarTransition, FXForms, animated-tab-bar and Whisper. What they needed:\n\n- **Values attached to objects are found again.** Libraries attach values with `@selector(name)` as the key and read them with `_cmd`. libobjc2 can hold several records for one name, so the value came back as nil. `SIMSelectorKeys.h` makes such keys equal in Objective-C apps.\n- **Main XIB files.** Apps with `NSMainNibFile` start from it.\n- **Pinned views in scroll views.** A view in a scroll view that is constrained to something outside of it stays in place while the content scrolls.\n- **Table cells.** A new cell has only its content view until its first layout, because libraries move all its subviews.\n- **Tab bars.** A tap selects through `setSelectedViewController:`, not the index. New buttons stay below views that an app has added to the bar.\n- **Navigation bars.** The background of a bar that an app places itself ends at the bar's edges, unless its delegate says that it is attached to the top. Bars without items lay out.\n- **Older names.** `UIScreen.applicationFrame`, `UIStoryboardPopoverSegue`, `UIActionSheet`'s `showFromToolbar:`, `showFromTabBar:` and `showFromBarButtonItem:animated:`.\n- **Swift.** Segues of a generic type can be made with a `performHandler`, as R.swift's library does.\n\nTests: new checks for all of these except the start from a main XIB, which was only tried by hand with an example app.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
-   "since": 1798883141.0189168,
-   "ok": "ee818d9feeb52e1d677ca12f6fd8ccfd03e37f84",
-   "on": "27c99c13a8c82eef020e660428db31daa63865d8",
-   "hurry": false,
-   "pull": 774
   },
   {
    "pr": 1000381,
@@ -363,10 +339,6 @@
  ],
  "failed": [],
  "landed": [
-  1000176,
-  1000177,
-  1000179,
-  1000175,
   1000178,
   1000176,
   1000177,
@@ -562,7 +534,11 @@
   1000370,
   1000377,
   1000376,
-  1000375
+  1000375,
+  1000376,
+  1000375,
+  1000343,
+  1000380
  ],
  "last": 1000387,
  "pulls": {
