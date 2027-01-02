@@ -19,6 +19,8 @@ public final class OSLogStore: @unchecked Sendable {
         if let predicate { found = found.filter { predicate.evaluate(with: $0.facts) } }
         return AnySequence(options.contains(.reverse) ? found.reversed() : found)
     }
+    /// The same under the name that Objective-C's method has in Swift.
+    public func __entriesEnumerator(options: OSLogEnumerator.Options = [], position: OSLogPosition?, predicate: NSPredicate?) throws -> AnySequence<OSLogEntry> { try getEntries(with: options, at: position, matching: predicate) }
 }
 public final class OSLogPosition: Sendable { let date: Date; init(_ d: Date) { date = d } }
 public enum OSLogEnumerator {

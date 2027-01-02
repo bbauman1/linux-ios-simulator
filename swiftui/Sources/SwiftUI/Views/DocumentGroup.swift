@@ -138,7 +138,7 @@ private struct DocumentStart: View {
         return info?["CFBundleDisplayName"] as? String ?? info?["CFBundleName"] as? String ?? ProcessInfo.processInfo.processName
     }
     private func open(_ url: URL) throws {
-        let type = UTType(filenameExtension: url.pathExtension) ?? .data
+        let type = fileType(url.pathExtension) ?? .data
         guard let kind = kinds.first(where: { $0.readable.contains { type.conforms(to: $0) } }) else { throw CocoaError(.fileReadUnknown) }
         opened = Opened(url: url, view: try kind.open(url, type))
     }
@@ -170,7 +170,7 @@ private struct DocumentStart: View {
         let look = look, all = parts.compactMap { if case .launch(let look) = $0 { look.texts } else { nil } } + [launchTexts]
         let title = all.lazy.compactMap(\.title).first ?? look.title, subtitle = all.lazy.compactMap(\.subtitle).first
         let canCreate = kinds.contains(where: \.canCreate)
-        let actions = DocumentActions(create: { wish in try create(wish) }, open: { url in try open(url) })
+        let actions = DocumentActions(create: { wish in trying { try create(wish) } }, open: { url in try open(url) })
         VStack(spacing: 0) {
             VStack(spacing: 24) {
                 VStack(spacing: 6) {
