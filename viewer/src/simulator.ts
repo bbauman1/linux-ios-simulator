@@ -137,7 +137,7 @@ export class Simulator extends EventEmitter<Events> {
       const listener = (state: State) => {
         try { if (check(state)) finish(); } catch (error) { finish(error as Error); }
       };
-      const timer = setTimeout(() => finish(new Error("The app did not draw a frame in time")), timeout);
+      const timer = setTimeout(() => finish(new Error(`The app did not draw a frame in ${Math.round(timeout / 1000)} seconds. If it was still being built, run it again`)), timeout);
       this.on("state", listener);
     });
   }
