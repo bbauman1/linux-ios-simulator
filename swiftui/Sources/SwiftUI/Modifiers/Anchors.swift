@@ -88,3 +88,8 @@ private struct PreferenceReader<Value, V: View>: View {
     let make: (Value) -> V
     var body: some View { make(value.now) }
 }
+extension Anchor.Source {
+    /// Several places in one value.
+    public init<T>(_ all: [Anchor<T>.Source]) where Value == [T] { self.init(make: { rect in all.map { $0.make(rect) } }, moved: { values, by in zip(all, values).map { $0.moved($1, by) } }) }
+    public init<T>(_ anchor: Anchor<T>.Source?) where Value == T? { self.init(make: { anchor?.make($0) }, moved: { value, by in value.flatMap { anchor?.moved($0, by) } }) }
+}

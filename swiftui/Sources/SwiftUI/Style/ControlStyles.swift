@@ -363,6 +363,11 @@ public struct TextInputBorderShape: Hashable, Sendable {
     public static var capsule: Self { Self(name: "capsule") }
     public static var roundedRectangle: Self { Self(name: "roundedRectangle") }
 }
+/// The shape of the border that text fields have, for an app's own background of one.
+public struct _TextInputBorder: Shape {
+    nonisolated public func path(in rect: CGRect) -> Path { Path(roundedRect: rect, cornerRadius: 5, style: .continuous) }
+}
+extension Shape where Self == _TextInputBorder { public static var textInputBorder: Self { .init() } }
 extension View {
     /// Has no effect on an iPhone.
     nonisolated public func textInputBorderShape(_ shape: TextInputBorderShape) -> some View { self }

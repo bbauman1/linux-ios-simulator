@@ -7,6 +7,8 @@ import Foundation
     public var evenOdd = false
     /// Nil fills the path.
     public var stroke: StrokeStyle?
+    /// Whether gradients blend as their numbers do, as in a `Canvas`, and not evenly to the eye.
+    public var blendsNumbers = false
 }
 @_spi(Host) public enum RenderContent {
     case group
