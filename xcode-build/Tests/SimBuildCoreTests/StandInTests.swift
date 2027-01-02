@@ -125,8 +125,8 @@ final class StandInTests: XCTestCase {
             @end
             """)
         XCTAssertEqual(found, ["Server": [
-            "-initWithName:work:": "- (instancetype)initWithName:(NSString *)name work:(nullable void (^)(NSError *))work { return [self performSelector:@selector(init)]; }",
-            "+shared": "+ (instancetype)shared { return [self performSelector:@selector(new)]; }",
+            "-initWithName:work:": "- (instancetype)initWithName:(NSString *)name work:(nullable void (^)(NSError *))work { return [self performSelector:NSSelectorFromString(@\"init\")]; }",
+            "+shared": "+ (instancetype)shared { return [self performSelector:NSSelectorFromString(@\"new\")]; }",
             "-next": "- (nullable KIT_TYPE(Server) *)next { return (KIT_TYPE(Server) *){0}; }",
             "-stop:": "- (void)stop:(BOOL)now {  }", "-size": "- (CGSize)size { return (CGSize){0}; }"]])
     }

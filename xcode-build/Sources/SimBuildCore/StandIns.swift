@@ -150,7 +150,7 @@ public struct StandIn {
                 if rest.first == "," { signature += ", ..." }
                 let isInstance = start.1 == "-", plain = result.dropFirst().dropLast().split { $0.isWhitespace }.joined(separator: " ")
                 let isItself = plain.contains("instancetype")
-                let body = isInstance && selector.hasPrefix("init") ? "return [self performSelector:@selector(init)];" : isItself && !isInstance ? "return [self performSelector:@selector(new)];"
+                let body = isInstance && selector.hasPrefix("init") ? "return [self performSelector:NSSelectorFromString(@\"init\")];" : isItself && !isInstance ? "return [self performSelector:NSSelectorFromString(@\"new\")];"
                     : isItself ? "return self;" : ["void", "oneway void"].contains(plain) ? "" : "return (\(plain.replacing(#/\b(nonnull|nullable|null_unspecified)\b ?/#, with: ""))){0};"
                 found[name, default: [:]][start.1 + selector] = "\(start.1) \(result)\(signature) { \(body) }"
             }
