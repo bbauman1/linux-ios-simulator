@@ -238,6 +238,7 @@ final class SplitPage: UISplitViewController {
         if split.isShowing(.inspector) { split.hide(.inspector) } else { split.show(.inspector) }
     })
     toggle.accessibilityLabel = "Toggle Info"
+    page?.loadViewIfNeeded()  // the page sets its own button when it loads
     page?.navigationItem.rightBarButtonItem = toggle
     return split
 }
