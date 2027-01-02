@@ -309,9 +309,11 @@ public enum AppStore {
   public static func sync() async throws { if let error = Store.shared.rules.errors["appStoreSync"] { throw error } }
   /// These take a UIWindowScene. StoreKit does not depend on UIKit here, so any object will do.
   @MainActor public static func requestReview<Scene: AnyObject>(in scene: Scene) { ReviewLog.note() }
-  @MainActor public static func showManageSubscriptions<Scene: AnyObject>(in scene: Scene) async throws {
+  @MainActor public static func showManageSubscriptions<Scene: AnyObject>(in scene: Scene) async throws { await manage(group: nil) }
+  @MainActor public static func showManageSubscriptions<Scene: AnyObject>(in scene: Scene, subscriptionGroupID: String) async throws { await manage(group: subscriptionGroupID) }
+  @MainActor private static func manage(group: String?) async {
     guard SimulatorAppStore.canAsk else { return }
-    let all = SimulatorAppStore.subscriptions()
+    let all = SimulatorAppStore.subscriptions(group: group)
     if all.isEmpty { _ = await ask("subscriptions", "Subscriptions", "You have no subscriptions.", "OK", ""); return }
     for item in all {
       let change = await ask("subscription \(item.id)", item.product.displayName, item.summary, "Done", item.renews ? "Cancel Subscription" : "Resubscribe")

@@ -402,6 +402,7 @@ public struct NavigationStack<Data, Root: View>: View {
             BottomBar(bar: bar, title: title).zIndex(1)
         }
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)  // also without any content
+        .modifyItems { PageBottomItem($0, id: $1, env: $2, edge: title.bottom) }
         .background(Color.systemBackground.opacity(columnFloats ? 0 : 1 - sheetFloat).animation(.sheetTurnsSolid, value: sheetFloat))
         .interactive { if previous != nil { $0.goBack = swipe.handler(pop) } }
         .transformEnvironment(\.dismiss) { if previous != nil { $0 = dismissal } }
@@ -1957,6 +1958,8 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
 extension TabView where SelectionValue == Int { public init(@ViewBuilder content: () -> Content) { (selection, self.content) = (nil, content()) } }
 /// Whether the scroll view above the tab bar has more content under it. Without any, the bar is clear.
 final class TabBarEdge { let isOverContent = StateLocation(false); nonisolated(unsafe) var contentBottom: CGFloat = 0
+    /// Where a page ends that stops above the edge of the safe area, as above an app's own tab bar.
+    nonisolated(unsafe) var innerPageBottom: CGFloat?
     /// What the scroll views say while the content is being placed.
     nonisolated(unsafe) var found = false
     let isMinimized = StateLocation(false)
@@ -1989,11 +1992,21 @@ private final class ContentBottomItem: UnaryItem {
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         edge.contentBottom = context.origin.y + rect.maxY
         var context = context
-        context.safeArea.size.height = max(min(context.safeArea.maxY, edge.contentBottom) - context.safeArea.minY, 0)
+        // Without a bar below, such a page has nothing to go on under.
+        if edge.innerPageBottom.map({ edge.contentBottom < $0 - 0.5 }) ?? true { context.safeArea.size.height = max(min(context.safeArea.maxY, edge.contentBottom) - context.safeArea.minY, 0) }
         edge.found = false
         let nodes = super.render(in: rect, p, context), isOver = edge.found
         if edge.isOverContent.current != isOver { context.host.scheduleAfterLayout { [edge] in edge.isOverContent.set(isOver, transaction: .current) } }
         return nodes
+    }
+}
+private final class PageBottomItem: UnaryItem {
+    let edge: TabBarEdge
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, edge: TabBarEdge) { self.edge = edge; super.init(base, id: id, env: env) }
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        let bottom = context.origin.y + rect.maxY
+        edge.innerPageBottom = bottom < context.safeArea.maxY - 0.5 ? bottom : nil
+        return super.render(in: rect, p, context)
     }
 }
 private struct TabBarEdgeKey: EnvironmentKey { static var defaultValue: TabBarEdge? { nil } }
