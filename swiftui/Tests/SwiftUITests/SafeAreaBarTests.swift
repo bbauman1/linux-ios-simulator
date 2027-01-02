@@ -151,4 +151,25 @@ import Testing
             }
         }
     }
+    /// Seen on iOS 27.2: a page whose optional button was an `EmptyView`, with a background behind the button, was blank under its title.
+    @Test func anEmptyBarWithABackgroundCoversThePage() throws {
+        struct Foot<Content: View>: View { let content: Content; var body: some View { content } }
+        struct Padded: ViewModifier { func body(content: Content) -> some View { content.padding(.horizontal, 14).font(.body) } }
+        let back = Color.red.accessibilityElement().accessibilityLabel("Back")
+        func frame(_ bar: some View, edge: VerticalEdge = .bottom, spacing: CGFloat = 0) -> [Double]? {
+            phone(ScrollView { Text("Page") }.safeAreaInset(edge: edge, spacing: spacing) { bar }).element(label: "Back")?.frame
+        }
+        // All between the status bar and the end of the safe area
+        let all = [0.0, 62, 402, 778]
+        #expect(frame(EmptyView().padding(.top, 18).frame(maxWidth: .infinity).background(back)) == all)
+        #expect(frame(EmptyView().background(back), edge: .top, spacing: 8) == all)
+        #expect(frame(Foot(content: EmptyView()).modifier(Padded()).background(back), spacing: 8) == all)
+        #expect(frame(back) == all)
+        // Anything else is as high as it is, and no view at all is no bar.
+        #expect(frame(Text("Go").frame(maxWidth: .infinity, minHeight: 60).background(back)) == [0, 780, 402, 60])
+        #expect(frame(VStack { EmptyView().background(back); Text("Go") }) == nil)
+        #expect(frame(HStack { EmptyView().frame(height: 20).background(back) }) == nil)
+        #expect(frame(Text("Go").background { EmptyView().background(back) }) == nil)
+        #expect(frame(Group { if false { Text("Go") } }.background(back)) == nil)
+    }
 }
