@@ -197,18 +197,21 @@ static char kGrows;
 - (void)setBarContainerBehavior:(UIBarContainerBehavior)b { objc_setAssociatedObject(self, @selector(barContainerBehavior), @(b), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 @end
 
+#pragma mark Identifiers
+// The methods are NSObject's. These make the classes say at run time that they have them, for `as? UIAccessibilityIdentification`.
+@implementation UIView (UIAccessibilityIdentification)
+@end
+@implementation UIBarItem (UIAccessibilityIdentification)
+@end
+@implementation UIAlertAction (UIAccessibilityIdentification)
+@end
+@implementation UIMenuElement (UIAccessibilityIdentification)
+@end
+@implementation UIAccessibilityElement (UIAccessibilityIdentification)
+@end
+@implementation UIImage (UIAccessibilityIdentification)
+@end
+
 @implementation UITextInputContext
 + (instancetype)currentInputContext { return [UIApplication.sharedApplication.simFirstResponder conformsToProtocol:@protocol(UIKeyInput)] ? [self new] : nil; }
 @end
-
-// Without an implementation of the category, a class doesn't know at run time that it follows the protocol. The property itself is NSObject's.
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wincomplete-implementation"
-#define NAMED(type) @implementation type (UIAccessibilityIdentification) @dynamic accessibilityIdentifier; @end
-NAMED(UIView)
-NAMED(UIBarItem)
-NAMED(UIAlertAction)
-NAMED(UIMenuElement)
-NAMED(UIAccessibilityElement)
-NAMED(UIImage)
-#pragma clang diagnostic pop
