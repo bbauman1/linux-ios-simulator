@@ -253,7 +253,7 @@ def build(n):
     try: objc, finish = header(n, files)
     except subprocess.CalledProcessError as e: log.write(f'{e}: error: the constants of {n} did not compile'); return False
     objc = [f for f in objc if f not in extra]
-    common = [E['SWIFTC'], *flags, '-wmo', '-swift-version', '5', '-enable-bare-slash-regex', '-suppress-warnings', '-D', 'SIM_OBJC_RUNTIME', '-parse-as-library', '-emit-module', '-enable-experimental-feature', 'SymbolLinkageMarkers']
+    common = [E['SWIFTC'], *flags, '-wmo', '-swift-version', '5', '-enable-bare-slash-regex', '-suppress-warnings', '-D', 'SIM_OBJC_RUNTIME', '-parse-as-library', '-emit-module', '-enable-experimental-feature', 'SymbolLinkageMarkers', '-enable-experimental-feature', 'Lifetimes']
     r = subprocess.run([*common, E.get('OPT', '-O'), '-emit-library',
         '-module-name', n, '-module-link-name', 'swift' + n, '-emit-module-path', f'{inc}/{n}.swiftmodule', '-o', f'{out}/lib/libswift{n}.so', '-L', E['UIKIT_LIB'],
         '-Xfrontend', '-disable-cross-import-overlays', '-Xfrontend', '-validate-tbd-against-ir=none',   # As in release compilers: it trips over private helpers.

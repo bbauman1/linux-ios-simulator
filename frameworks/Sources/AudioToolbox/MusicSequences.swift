@@ -9,7 +9,7 @@ public typealias MusicTrack = OpaquePointer
 public typealias MusicEventIterator = OpaquePointer
 public typealias MusicTimeStamp = Float64
 public typealias MusicEventType = UInt32
-public typealias MusicSequenceUserCallback = (UnsafeMutableRawPointer?, MusicSequence, MusicTrack, MusicTimeStamp, UnsafePointer<MusicEventUserData>, MusicTimeStamp, MusicTimeStamp) -> Void
+public typealias MusicSequenceUserCallback = @Sendable (UnsafeMutableRawPointer?, MusicSequence, MusicTrack, MusicTimeStamp, UnsafePointer<MusicEventUserData>, MusicTimeStamp, MusicTimeStamp) -> Void
 
 // The structures lie in memory as in C, because apps read them through pointers. The last field of some goes on behind the structure.
 public struct MIDINoteMessage: Sendable {
