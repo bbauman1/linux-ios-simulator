@@ -10285,6 +10285,7 @@ static void TestBarMembers(NSString *dir) {
   [g setTitleTextAttributes:@{NSForegroundColorAttributeName : UIColor.systemRedColor} forState:UIControlStateSelected];
   [r addSubview:g];
   UISegmentedControl *h = [[UISegmentedControl alloc] initWithItems:@[ @"One", @"Two" ]];
+  CHECK(!h.backgroundColor && [h.subviews[0] isKindOfClass:[UIImageView class]] && [h.subviews[1] isKindOfClass:[UIImageView class]] && h.subviews[0].backgroundColor, "the gray of segments can be hidden");
   h.frame = CGRectMake(20, 210, 300, 32);
   [h setWidth:80 forSegmentAtIndex:0]; [h setImage:[UIImage systemImageNamed:@"star"] forSegmentAtIndex:1]; h.selectedSegmentIndex = 0;
   [r addSubview:h];
