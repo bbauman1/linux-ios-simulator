@@ -1534,8 +1534,10 @@ struct PresentationSource<Content: View, Presented: View>: View {
     private static func makeID() -> Int { Int.random(in: 1...Int.max) }
     var body: some View {
         let environment = environment, dismiss = dismiss, kind = kind, anchor = anchor, dismissal = latest.dismissal(dismiss)
-        content.transformPreference(PresentationKey.self) { list in
-            guard isPresented else { return }
+        // Made here and not in the preference, which is read again after each change of the sheet. A new view each time would be another change,
+        // and with something in the environment that can't be compared, as a style of a package, that never ends.
+        var shown: Presentation?
+        if isPresented {
             let view = PresentationRoot(content: Deferred(make: presented))
                 .transformEnvironment(\.self) {
                     let float = $0.sheetFloat, isPartial = $0.isInPartialSheet, radius = $0.cardRadius, foot = $0.cardFoot, isWide = $0.isWideWindow, width = $0.horizontalSizeClass
@@ -1565,8 +1567,9 @@ struct PresentationSource<Content: View, Presented: View>: View {
                     $0.isInList = false
                     $0.surface = nil
                 }
-            list.append(Presentation(id: id, kind: kind, anchor: anchor, content: AnyView(view), dismiss: dismiss))
+            shown = Presentation(id: id, kind: kind, anchor: anchor, content: AnyView(view), dismiss: dismiss)
         }
+        return content.transformPreference(PresentationKey.self) { [shown] in if let shown { $0.append(shown) } }
     }
 }
 /// Two buttons of an alert beside each other, or one above the other, the second one first, if a title needs more than its half.

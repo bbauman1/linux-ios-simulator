@@ -263,6 +263,15 @@ extension CGContext {
             let ring = both.normalized(using: .evenOdd), full = both.normalized()
             check(!ring.contains(middle) && ring.contains(side) && full.contains(middle) && full.contains(side), "normalized, \(size)")
         }
+        // Memory of the app's own is given back once the context is gone.
+        let room = UnsafeMutableRawPointer.allocate(byteCount: 16, alignment: 4), returned = UnsafeMutablePointer<Int>.allocate(capacity: 1); returned.pointee = 0
+        room.initializeMemory(as: UInt8.self, repeating: 0, count: 16)
+        do {
+            let own = CGContext(data: room, width: 2, height: 2, bitsPerComponent: 8, bytesPerRow: 8, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue,
+                                releaseCallback: { $0?.assumingMemoryBound(to: Int.self).pointee += 1; $1?.deallocate() }, releaseInfo: returned)
+            check(own != nil && returned.pointee == 0, "a context with a callback for its memory"); own?.fill(CGRect(x: 0, y: 0, width: 1, height: 1))
+        }
+        check(returned.pointee == 1, "the memory is given back once")
         finish("CoreGraphics, ImageIO")
     }
 }

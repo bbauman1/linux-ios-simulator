@@ -330,6 +330,9 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     var size = 0; check(sysctlbyname("hw.machine", nil, &size, nil, 0) == 0 && size > 1, "sysctlbyname without Darwin")
     let plain = Data(String(repeating: "compress me ", count: 5000).utf8) as NSData
     check((try plain.compressed(using: .zlib)).length < 1000, "compressed"); check(try plain.compressed(using: .zlib).decompressed(using: .zlib) == plain, "decompressed"); check((try? plain.decompressed(using: .zlib)) == nil, "not compressed data")
+    let changing = NSMutableString(data: Data("ab".utf8), encoding: String.Encoding.utf8.rawValue); changing?.append("c"); same(changing as String?, "abc", "NSMutableString from data")
+    let strict = HTTPCookie(properties: [.name: "a", .value: "b", .domain: "example.com", .path: "/", .sameSitePolicy: HTTPCookieStringPolicy.sameSiteStrict.rawValue])
+    check(strict != nil && (strict?.sameSitePolicy == nil || strict?.sameSitePolicy == .sameSiteStrict), "a cookie for its own site")
     same(NSError().code, 0, "NSError()"); same(NSError(domain: "a", code: 3).code, 3, "NSError with a domain")
     let missing = NSError(domain: NSCocoaErrorDomain, code: 260, userInfo: [NSFilePathErrorKey: "/a/b.txt"]), refused = NSError(domain: NSURLErrorDomain, code: -1004, userInfo: [NSLocalizedDescriptionKey: "curl", "NSErrorFailingURLStringKey": "http://a.b"])
     same([missing.localizedDescription, refused.localizedDescription, NSError(domain: "a.b", code: 3).localizedDescription, URLError(.timedOut).localizedDescription],

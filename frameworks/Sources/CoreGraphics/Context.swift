@@ -15,6 +15,7 @@ private struct Paint {
     var blend = CGBlendMode.normal, isClipped = false, hasShadow = false
 }
 
+public typealias CGBitmapContextReleaseDataCallback = @convention(c) (UnsafeMutableRawPointer?, UnsafeMutableRawPointer?) -> Void
 /// A bitmap context, with its origin at the bottom left. The renderer draws in its own RGBA pixels; `data` is a copy in the
 /// format the app asked for. Once an app has seen that memory, it is brought up to date after each drawing call, and what the
 /// app writes there is picked up before the next one.
@@ -26,6 +27,7 @@ public final class CGContext {
     var pdf: PDFWriter?
     private var pixels: UnsafeMutableRawPointer
     private let ownsPixels: Bool
+    private var released: (() -> Void)?
     /// The renderer draws on `pixels` itself, so there is nothing to copy between them.
     private let isDirect: Bool
     private var isShared: Bool
@@ -83,6 +85,12 @@ public final class CGContext {
     public convenience init?(data: UnsafeMutableRawPointer?, width: Int, height: Int, bitsPerComponent: Int, bytesPerRow: Int, space: CGColorSpace, bitmapInfo: CGBitmapInfo) {
         self.init(data: data, width: width, height: height, bitsPerComponent: bitsPerComponent, bytesPerRow: bytesPerRow, space: space, bitmapInfo: bitmapInfo.rawValue)
     }
+    /// The memory has to outlive the context. So the callback runs when the context is gone.
+    public convenience init?(data: UnsafeMutableRawPointer?, width: Int, height: Int, bitsPerComponent: Int, bytesPerRow: Int, space: CGColorSpace, bitmapInfo: UInt32,
+                             releaseCallback: CGBitmapContextReleaseDataCallback?, releaseInfo: UnsafeMutableRawPointer?) {
+        self.init(data: data, width: width, height: height, bitsPerComponent: bitsPerComponent, bytesPerRow: bytesPerRow, space: space, bitmapInfo: bitmapInfo)
+        if let releaseCallback { released = { releaseCallback(releaseInfo, data) } }
+    }
     /// UIKit's own context object, when this is the context that a view is drawing in. See Bridge.swift.
     /// UIKit may have drawn in this context without a call to it.
     public var _simDrawnElsewhere = false
@@ -106,6 +114,7 @@ public final class CGContext {
         closePDF()
         release(ref)
         if ownsPixels { pixels.deallocate() }
+        released?()
     }
 
     // MARK: Memory

@@ -277,3 +277,14 @@ extension URLSession {
   public func streamTask(with service: NetService) -> URLSessionStreamTask { fatalError("tapsim has no stream tasks: \(service.name)") }
 }
 #endif
+
+public struct HTTPCookieStringPolicy: RawRepresentable, Hashable, Sendable {
+  public let rawValue: String
+  public init(rawValue: String) { self.rawValue = rawValue }
+  public init(_ value: String) { rawValue = value }
+  public static let sameSiteLax = Self("lax"), sameSiteStrict = Self("strict")
+}
+extension HTTPCookiePropertyKey { public static let sameSitePolicy = HTTPCookiePropertyKey(rawValue: "SameSite") }
+extension HTTPCookie {
+  public var sameSitePolicy: HTTPCookieStringPolicy? { (properties?[.sameSitePolicy] as? String).map { .init($0.lowercased()) } }
+}
