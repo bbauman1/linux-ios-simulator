@@ -18,6 +18,7 @@ import Testing
         #expect(shown("^[\(2) new song](inflect: true)") == "2 new songs")
         #expect(shown("^[\(2) \("City")](inflect: true), ^[\(3) \(Text("Song"))](inflect: true)") == "2 Cities, 3 Songs")
         #expect(shown("a ^[plain mark](other: 1) b") == "a plain mark b")
+        #expect(shown("^[a] (b) ^[\(2) song]( inflect : true ) ^[c") == "^[a] (b) 2 songs ^[c")
     }
     #endif
     @Test func invisibleElementsAreNotInTheTree() {
@@ -53,6 +54,16 @@ import Testing
     }
     @Test func anEndlessWidthIsNoWidth() {
         #expect(tree(Text("Wide").frame(width: .infinity, height: 40).accessibilityElement()).first?.frame == tree(Text("Wide").frame(height: 40).accessibilityElement()).first?.frame)
+    }
+    /// In the demo app of the picture library Nuke, a small bar in a large overlay that watches its frame.
+    @Test func whatWatchesItsFrameTakesNoTouches() {
+        var taps = 0, frames: [CGRect] = []
+        let page = Button("Below") { taps += 1 }.frame(maxWidth: .infinity, maxHeight: .infinity).overlay {
+            Text("Bar").frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading).onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frames.append($0) }
+        }
+        let host = ViewHost(size: CGSize(width: 390, height: 844), rootView: page)
+        host.tap(host.control(label: "Below"))
+        #expect(taps == 1 && frames.last?.width == 390)
     }
     @Test func rowInsetsCanChangeOneEdge() throws {
         func sizes(_ row: some View) -> [CGSize] {

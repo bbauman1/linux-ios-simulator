@@ -14,6 +14,8 @@ final class FloatingAnchor {
     nonisolated(unsafe) var minHeight: CGFloat = 0
     /// How far the glass of a bar button reaches beyond it at the sides.
     nonisolated(unsafe) var barMargin: CGFloat = 0
+    /// Whether it is a button in a bar. There a popover hangs below it, and on glass covers it.
+    nonisolated(unsafe) var isInBar = false
     /// How far a popover on an iPad reaches beyond the control's trailing edge.
     nonisolated(unsafe) var overhang: CGFloat = 0
     /// Whether the first choice of a menu is the one nearest to its button, and whether the menu is above that.
@@ -44,7 +46,7 @@ final class FloatingAnchorItem: UnaryItem {
     /// How many controls under an open menu were rendered, so that the glass around one knows of it.
     nonisolated(unsafe) static var underMenus = 0
     nonisolated(unsafe) static weak var lastUnderMenu: FloatingAnchor?
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, anchor: FloatingAnchor, isLifted: Bool = false) { (self.anchor, self.isLifted, usesGlass, isInBar) = (anchor, isLifted, env.usesGlass, env.isInBar); super.init(base, id: id, env: env) }
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, anchor: FloatingAnchor, isLifted: Bool = false) { (self.anchor, self.isLifted, usesGlass, isInBar) = (anchor, isLifted, env.usesGlass, env.isInBar); anchor.isInBar = env.isInBar; super.init(base, id: id, env: env) }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         anchor.frame = CGRect(origin: context.origin + rect.origin, size: rect.size)
         if !isLifted { anchor.opensUp = anchor.frame.midY > context.safeArea.midY }
@@ -133,7 +135,7 @@ final class FloatingItem: UnaryItem {
         let isMenu = anchor.style != .popover, isPreview = anchor.style == .preview
         var area = context.safeArea.insetBy(dx: isPad && !usesGlass && anchor.style == .menu ? 24 : isMenu ? 8 : isPad && usesGlass ? 20 : 16, dy: 8)
         // A menu on glass may lie over a bar button, right below the safe area.
-        if usesGlass, anchor.style == .menu { area.origin.y -= 8; area.size.height += 8 }
+        if usesGlass, anchor.style == .menu { area.origin.y -= 8; area.size.height += isPad || context.withoutKeyboard != nil ? 8 : 16 }
         // A held view grows, as far as the screen has room for it.
         let lift = isPreview && anchor.ownPreview == nil && anchor.frame.width > 0 ? min(1.13, (area.width - 16) / anchor.frame.width) : 1
         var from = isPreview ? anchor.frame.insetBy(dx: anchor.frame.width * (1 - lift) / 2, dy: anchor.frame.height * (1 - lift) / 2) : anchor.frame.insetBy(dx: -anchor.barMargin, dy: min(0, (anchor.frame.height - anchor.minHeight) / 2)), gap = isPreview ? isPad && !usesGlass ? 20.2 : 16 : anchor.gap
@@ -145,7 +147,7 @@ final class FloatingItem: UnaryItem {
         }
         var x: CGFloat
         // On glass a menu lies over its button, with the top in the same place or as low as there is room, and in the
-        // middle. It stays 16 points from the left side of the screen. Nearer than that to the right side, it ends with the button.
+        // middle. Where that is nearer than 16 points to the left side of the screen, it starts with the button. Nearer than that to the right side, it ends with the button.
         let covers = usesGlass && anchor.style == .menu
         if isMenu, !covers {
             // Under a list row from edge to edge, which shrinks, it starts at the row's edge.
@@ -154,7 +156,10 @@ final class FloatingItem: UnaryItem {
         } else if covers, isPad { x = from.midX > area.midX ? from.maxX - size.width : from.minX }
         else if covers {
             x = from.midX - size.width / 2
-            if x + size.width > area.maxX - 8 { x = min(from.maxX, area.maxX - 8) - size.width } else { x = max(x, area.minX + 8) }
+            if x + size.width > area.maxX - 8 { x = min(from.maxX, area.maxX - 8) - size.width } else if x < area.minX + 8 {
+                // A button at 36 points has its menu there, one at 20 has it at 16, and so has a picker in a row. Where between 20 and 36 it changes is a guess.
+                x = anchor.titleEnd == nil && from.minX > area.minX + 20 ? from.minX : area.minX + 8
+            }
         }
         else { x = from.midX > area.midX ? from.maxX + anchor.overhang - size.width : from.minX - anchor.overhang }
         x = min(max(x, area.minX), max(area.minX, area.maxX - size.width))
@@ -528,7 +533,7 @@ struct MenuRows<Content: View>: View {
             let children = all.filter { !$0.traits.menu.isDivider }, dividers = Set(all.indices.filter { $0 > 0 && all[$0 - 1].traits.menu.isDivider }.map { all[$0].id })
             let hasIcons = children.contains { $0.traits.menu.hasIcon }, hasMarks = children.contains { $0.traits.menu.isChecked == true }
             // Icons beside check marks are a guess.
-            let hasColumns = children.contains(where: \.traits.menu.isColumns), start: CGFloat = isWide ? (hasIcons ? (hasMarks ? 67 : 55) : hasMarks ? 32 : 20) : hasIcons ? (hasMarks ? 82 : 64) : hasMarks ? 43 : hasColumns ? 28 + 1 / 3 : 24
+            let start: CGFloat = isWide ? (hasIcons ? (hasMarks ? 67 : 55) : hasMarks ? 32 : 20) : hasIcons ? (hasMarks ? 82 : 64) : hasMarks ? 43 : 28 + 1 / 3
             let side: CGFloat = isWide ? 20 : 24, end = isWide ? 8 : FloatingMetrics.glassEnd, width = isWide ? FloatingMetrics.padGlassWidth + (children.contains(where: \.traits.menu.opensSubmenu) ? FloatingMetrics.arrowRoom : 0) : nil
             let _ = indent.value = start
             let line = Rectangle().fill(Color.primary.opacity(0.08)).frame(height: 1).padding(.horizontal, side)

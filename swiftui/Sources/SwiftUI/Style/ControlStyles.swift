@@ -319,7 +319,8 @@ extension ProgressViewStyle where Self == CircularProgressViewStyle { public sta
 private struct ProgressStyleBody<S: ProgressViewStyle>: View {
     var box: StyleBox<S>
     let configuration: ProgressViewStyleConfiguration
-    var body: some View { box.style.makeBody(configuration: configuration) }
+    // A progress view inside has the standard look, or the style would go on inside itself.
+    var body: some View { box.style.makeBody(configuration: configuration).environment(\.progressViewStyle, nil) }
 }
 struct AnyProgressViewStyle { let make: @MainActor (ProgressViewStyleConfiguration) -> AnyView }
 private struct ProgressStyleKey: EnvironmentKey { static var defaultValue: AnyProgressViewStyle? { nil } }
@@ -363,6 +364,11 @@ public struct TextInputBorderShape: Hashable, Sendable {
     public static var capsule: Self { Self(name: "capsule") }
     public static var roundedRectangle: Self { Self(name: "roundedRectangle") }
 }
+/// The shape of the border that text fields have, for an app's own background of one.
+public struct _TextInputBorder: Shape {
+    nonisolated public func path(in rect: CGRect) -> Path { Path(roundedRect: rect, cornerRadius: 5, style: .continuous) }
+}
+extension Shape where Self == _TextInputBorder { public static var textInputBorder: Self { .init() } }
 extension View {
     /// Has no effect on an iPhone.
     nonisolated public func textInputBorderShape(_ shape: TextInputBorderShape) -> some View { self }

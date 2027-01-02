@@ -91,6 +91,7 @@ import Testing
     }
     /// The colors in Apple's picture of test-apps/canvas-probe, a quarter, a half and three quarters of the way.
     @Test func gradientsOnTextBlendAsAppleDoes() {
+        #expect(Color.Resolved(colorSpace: .sRGB, red: 0.5, green: 0, blue: 1) == Color.Resolved(red: 0.5, green: 0, blue: 1))
         func color(_ r: Float, _ g: Float, _ b: Float) -> Color.Resolved { Color.Resolved(red: r / 255, green: g / 255, blue: b / 255) }
         func check(_ from: Color.Resolved, _ to: Color.Resolved, _ expected: [Color.Resolved]) {
             guard case .linear(let stops, _, _) = Paint.linear([.init(color: from, location: 0), .init(color: to, location: 1)], .leading, .trailing).perceptual else { return }
@@ -103,6 +104,27 @@ import Testing
         let red = color(255, 59, 48), yellow = color(255, 204, 0), blue = color(0, 122, 255)
         check(red, yellow, [color(255, 106, 45), color(255, 141, 39), color(255, 173, 28)])
         check(yellow, blue, [color(202, 191, 130), color(148, 174, 181), color(91, 152, 221)])
+    }
+    /// Measured on test-apps/18-details, page edges, and test-apps/canvas-probe.
+    @Test func onlyGradientsInACanvasBlendTheirNumbers() {
+        func first(_ node: RenderNode) -> (Paint, ShapeDrawing)? {
+            if case .shape(_, let paint, let drawing) = node.content, case .linear = paint { return (paint, drawing) }
+            return node.children.lazy.compactMap { first($0) }.first
+        }
+        let ramp = Gradient(colors: [.orange, .pink])
+        let canvas = first(drawn(Canvas { c, _ in c.fill(box, with: .linearGradient(ramp, startPoint: .zero, endPoint: CGPoint(x: 40, y: 0))) }))
+        #expect(canvas?.1.blendsNumbers == true)
+        func shown(_ view: some View) -> (Paint, ShapeDrawing)? {
+            let host = ViewHost(size: CGSize(width: 90, height: 30), rootView: view)
+            host.update()
+            return first(host.render())
+        }
+        #expect(shown(Rectangle().fill(ramp))?.1.blendsNumbers == false)
+        #expect(shown(LinearGradient(gradient: ramp, startPoint: .leading, endPoint: .trailing))?.1.blendsNumbers == false)
+        // An app that asks for the device's space gets it: halfway is the middle of the numbers.
+        guard case .linear(let stops, _, _)? = shown(Rectangle().fill(ramp.colorSpace(.device)))?.0.perceptual,
+              let middle = stops.first(where: { abs($0.location - 0.5) < 0.001 }), let a = stops.first, let b = stops.last else { Issue.record("no gradient"); return }
+        #expect(abs(middle.color.green - (a.color.green + b.color.green) / 2) < 0.01)
     }
     @Test func clipsAddUpAndFiltersRunLastFirst() {
         let clips = drawn(Canvas { c, _ in

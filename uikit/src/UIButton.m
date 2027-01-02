@@ -335,7 +335,7 @@ static const CGFloat kMarkRoom = 49.0 / 3;
   return s;
 }
 // The tint of a disabled prominent button is gray, and lighter for lighter colors, as in SwiftUI's disabledOnGlass.
-static UIColor *OffOnGlass(UIColor *tint, UITraitCollection *t) {
+UIColor *SIMOffOnGlass(UIColor *tint, UITraitCollection *t) {
   CGFloat r = 0, g = 0, b = 0, a = 1;
   [[tint resolvedColorWithTraitCollection:t] getRed:&r green:&g blue:&b alpha:&a];
   if (t.userInterfaceStyle == UIUserInterfaceStyleDark) return [UIColor colorWithWhite:MIN(0.03 + 0.98 * pow(MAX(0.17 * r + 0.72 * g + 0.11 * b, 0), 1.35), 1) alpha:0.348];
@@ -350,7 +350,7 @@ static UIColor *OffOnGlass(UIColor *tint, UITraitCollection *t) {
     if (!_glass) { _glass = [[SIMGlassView alloc] initWithKind:kind]; [self insertSubview:_glass atIndex:0]; }
     BOOL prominent = c.simLook == GlassProminent || c.simLook == GlassClearProminent;
     UIColor *tint = c.baseBackgroundColor ?: prominent ? self.simAccent : nil;
-    _glass.glassTint = self.enabled ? tint : prominent ? OffOnGlass(tint, self.traitCollection) : nil;
+    _glass.glassTint = self.enabled ? tint : prominent ? SIMOffOnGlass(tint, self.traitCollection) : nil;
   }
   UIBackgroundConfiguration *b = c.background;
   UIView *custom = b.simContent;
@@ -583,6 +583,7 @@ static UIColor *OffOnGlass(UIColor *tint, UITraitCollection *t) {
 - (NSString *)accessibilityLabel {
   if (super.accessibilityLabel) return super.accessibilityLabel;
   NSString *t = _configuration ? self.simTitle : self.currentAttributedTitle.string ?: self.currentTitle;
+  if (!t.length && !_configuration.subtitle.length) return SIMSpokenSymbol(_configuration.image ?: self.currentImage) ?: t;
   return _configuration.subtitle.length ? [NSString stringWithFormat:@"%@, %@", t ?: @"", _configuration.subtitle] : t;
 }
 @end

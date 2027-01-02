@@ -229,7 +229,8 @@ final class KeptGlass {
         sr_context_save(context)
         // The blend takes a layer as large as the clip.
         sr_context_clip_rect(context, SrRect(area))
-        sr_context_set_blend_mode(context, dark ? SR_BLEND_GLASS_TINT_DARK : SR_BLEND_GLASS_TINT_LIGHT)
+        let isLabel = paint?.isGlassLabel == true
+        sr_context_set_blend_mode(context, isLabel ? (dark ? SR_BLEND_GLASS_SECOND_DARK : SR_BLEND_GLASS_SECOND_LIGHT) : dark ? SR_BLEND_GLASS_TINT_DARK : SR_BLEND_GLASS_TINT_LIGHT)
         sr_context_begin_layer(context)
         let strength = strength
         (ground, self.strength) = (nil, 1)  // the layer hides it
@@ -314,8 +315,7 @@ final class KeptGlass {
         case .group: break
         case .shape(let path, let paint, let drawing):
             let line = drawing.stroke.map { $0.lineWidth * max(1, $0.miterLimit) } ?? 0
-            // On glass, gradients blend as they do on text.
-            let paint = ground == nil ? paint : paint.perceptual
+            let paint = drawing.blendsNumbers ? paint : paint.perceptual
             onGlass(paint, path.boundingRect.insetBy(dx: -line - 1, dy: -line - 1), context) { draw(path, paint, drawing, size: node.frame.size, context) }
         case .glass(let glass): draw(glass, id: node.id, context)
         case .text(let string):
@@ -922,6 +922,8 @@ extension SrRect {
 
 /// Reads images straight from an uncompiled asset catalog, picking the closest scale.
 @MainActor final class AssetCatalog {
+    /// Whether the screen is an iPad's, which has pictures and colors of its own. Hosts set it before they load any.
+    static var isOnPad = false
     private let folder: URL?, scale: CGFloat
     private var cache: [String: OpaquePointer?] = [:]
     /// The catalog that `simbuild` compiled into the app, described in contracts/compiled-assets.md.
@@ -949,16 +951,19 @@ extension SrRect {
             do { compiled = try JSONDecoder().decode(Compiled.self, from: data) } catch { print("Cannot read \(index.path): \(error)"); compiled = nil }
         } else { compiled = nil }
     }
-    /// Nil when a trait contradicts the environment, otherwise how many match.
+    /// Nil when a trait contradicts the environment, otherwise how many match. What is only for the other kind of device ranks last,
+    /// so that an app without a picture for this one still shows something.
     private func rank(_ traits: [String: Compiled.Trait]?, isDark: Bool) -> Int? {
         var matches = 0
         for (name, value) in traits ?? [:] {
             switch name {
             case "luminosity": guard value.text == (isDark ? "dark" : "light") else { return nil }
-            case "idiom": guard value.text == "iphone" || value.text == "universal" else { return nil }
+            case "idiom":
+                guard ["iphone", "ipad", "universal"].contains(value.text) else { return nil }
+                if value.text == (Self.isOnPad ? "iphone" : "ipad") { matches -= 100 }
             case "highContrast": return nil
             case "gamut": guard value.text != "display-P3" else { continue }
-            case "widthClass": guard value.text == "compact" else { return nil }
+            case "widthClass": guard value.text == (Self.isOnPad ? "regular" : "compact") else { return nil }
             case "heightClass": guard value.text == "regular" else { return nil }
             default: continue
             }

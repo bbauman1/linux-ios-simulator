@@ -7,6 +7,8 @@ import Foundation
     public var evenOdd = false
     /// Nil fills the path.
     public var stroke: StrokeStyle?
+    /// Whether gradients blend as their numbers do, as in a `Canvas`, and not evenly to the eye.
+    public var blendsNumbers = false
 }
 @_spi(Host) public enum RenderContent {
     case group
@@ -406,7 +408,10 @@ struct DrawingStep {
     /// Moves the content past its end by some points, without changing the scroll position.
     var onStretch: ((CGSize) -> Void)?
     /// Loads new content, once the finger has pulled far enough and lets go.
-    var onRefresh: (() -> Void)?
+    /// Starts to refresh, and says whether it wasn't already.
+    var onRefresh: (() -> Bool)?
+    /// How far the content comes down with the finger before it resists.
+    var freePull: CGFloat = 0
     var dismissesKeyboard = false
     var scrollPosition = CGPoint.zero, scrollLimit = CGPoint.zero, isRightToLeft = false
     /// Receives a position along the node's width, 0...1.

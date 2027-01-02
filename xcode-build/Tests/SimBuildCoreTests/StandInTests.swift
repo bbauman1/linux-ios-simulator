@@ -35,6 +35,13 @@ final class StandInTests: XCTestCase {
           }
           public static let main: Kit.File
         }
+        final public class Log {
+          public init(warn: @escaping (Swift.String) -> Swift.Void = { message in
+              Swift.print(message)
+            }, info: @escaping () -> Swift.Void = {
+            })
+          public static var shared: Kit.Log
+        }
         public protocol Source {
           var name: Swift.String { get }
           func read() throws -> Kit.File
@@ -48,6 +55,54 @@ final class StandInTests: XCTestCase {
         }
         """
 
+    func testWhatHeadersAskFor() {
+        let headers = """
+            #define KIT_NO_INIT \\
+                +(instancetype)new NS_UNAVAILABLE; \\
+                -(instancetype)init NS_UNAVAILABLE;
+            @protocol Later;
+            @protocol Writable <NSObject>
+            KIT_NO_INIT
+            - (NSDictionary *)written;
+            @end
+            @protocol Relaxed <NSObject>
+            @optional
+            - (void)rest;
+            @end
+            NS_SWIFT_NAME(Event)
+            #if KIT_2
+            @interface KitEvent : NSObject
+            #else
+            @interface KitEvent : NSObject <Writable>
+            #endif
+            - (instancetype)init NS_DESIGNATED_INITIALIZER;
+            @end
+            """
+        var superclasses = ["KitEvent": "NSObject"]
+        let demands = HeaderDemands(in: headers, superclasses: &superclasses)
+        XCTAssertEqual(superclasses["Event"], "KitEvent")
+        XCTAssertEqual(demands.protocols, ["Writable"])
+        XCTAssertEqual(demands.classes, ["KitEvent", "Event"])
+        let text = SwiftInterface.sources(from: """
+            import Foundation
+            @_hasMissingDesignatedInitializers public class Deal : Kit.Event {
+              @objc override dynamic public init(level: Swift.Int)
+            }
+            extension Kit.Deal : Kit.Relaxed {
+            }
+            extension Kit.Note : Kit.Writable {
+            }
+            @_hasMissingDesignatedInitializers final public class Note : ObjectiveC.NSObject {
+              final public var id: Kit.Deal
+              convenience public init(text: Swift.String)
+            }
+            """, module: "Kit", hasHeaders: true, superclasses: superclasses, demands: demands)
+        for part in ["public required init() { _standIn(\"Deal\") }", "init(_noValues: Swift.Void) { _standIn(\"Note\") }", "extension Kit.Deal : Kit.Relaxed"] {
+            XCTAssertTrue(text.contains(part), "\(part) is not in\n\(text)")
+        }
+        XCTAssertFalse(text.contains("Kit.Writable"))
+    }
+
     func testInterfaceBecomesSources() throws {
         let text = SwiftInterface.sources(from: interface, module: "Kit", hasHeaders: false)
         func has(_ part: String, line: UInt = #line) { XCTAssertTrue(text.contains(part), "\(part) is not in\n\(text)", line: line) }
@@ -55,6 +110,8 @@ final class StandInTests: XCTestCase {
         has("names() async throws -> [Swift.String] { throw _StandInError() }")
         has("(Swift.Int) -> Swift.Bool) -> Swift.Int { 0 }")
         has("func close() {  }")
+        has("= { message in\nSwift.print(message)\n}, info:")
+        has("static var shared: Kit.Log")
         has("get { .on }")
         has("{ lhs === rhs }")
         has("func twice() -> Kit.Point { Kit.Point(x: 0) }")
@@ -62,7 +119,7 @@ final class StandInTests: XCTestCase {
         has("func read() throws -> Kit.File\n")
         has("return 2")
         has("extension Kit.Mode : Swift.Hashable {\n}")
-        has("static let main: Kit.File = _standIn(\"File.main\")")
+        has("static let main: Kit.File = { _standIn(\"File.main\") }()")
         for gone in ["rawValue", "deinit", "== (a:", "import Kit"] { XCTAssertFalse(text.contains(gone), gone) }
     }
 
@@ -82,6 +139,17 @@ final class StandInTests: XCTestCase {
         XCTAssertFalse(library.hasSwift)
     }
 
+    /// Ogg's headers ask for a file that Apple's copies don't have, and Linux has the library itself.
+    func testOpenLibraryAsFramework() throws {
+        let folder = NSTemporaryDirectory().appending(path: "stand-in-ogg-\(getpid())"), root = folder.appending(path: "ogg.xcframework/ios-arm64_x86_64-simulator/ogg.framework")
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try Files.writeIfChanged("framework module ogg {\n  umbrella header \"ogg.h\"\n}\n", to: root.appending(path: "Modules/module.modulemap"))
+        try Files.writeIfChanged("#include <ogg/config_types.h>\n", to: root.appending(path: "Headers/ogg.h"))
+        let library = try XCTUnwrap(StandIn(xcframework: folder.appending(path: "ogg.xcframework")))
+        try library.write(to: folder.appending(path: "out"))
+        XCTAssert(try XCTUnwrap(readText(folder.appending(path: "out/include/ogg/config_types.h"))).contains("ogg_int64_t"))
+        XCTAssert([[], ["libogg.so.0"]].contains(library.systemLibraries))
+    }
     func testMetalInHeaders() {
         let header = """
             #import <MetalKit/MetalKit.h>

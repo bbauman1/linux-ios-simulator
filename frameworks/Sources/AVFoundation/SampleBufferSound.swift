@@ -51,7 +51,7 @@ private final class Waiting: @unchecked Sendable {
       return sound
     }
   }
-  func clear() { lock.withLock { parts = []; decoder?.does.reset(); state = .unknown; problem = nil }; again() }
+  func clear() { lock.withLock { parts = []; decoder?.does.reset(); if let stretch { simsound_stretch_reset(stretch.does) }; state = .unknown; problem = nil }; again() }
   /// Forgets what comes after a time, unless that time has been heard already.
   func clear(from time: Double) -> Bool {
     let did = lock.withLock { () -> Bool in

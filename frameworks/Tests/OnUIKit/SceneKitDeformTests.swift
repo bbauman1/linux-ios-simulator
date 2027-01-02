@@ -43,6 +43,9 @@ let clock = unsafeBitCast(dlsym(nil, "SIMHostAdvance"), to: (@convention(c) (Dou
     knee.eulerAngles.z = -.pi / 2; check(!hit(world, 0, 3.5) && hit(world, 1.8, 2), "the knee bends the upper points")
     skin.position.x = 50; check(hit(world, 1.8, 2), "the bones place the skin, not its node"); hip.position.x = 10; check(hit(world, 11.8, 2) && !hit(world, 1.8, 2), "the skeleton walks")
 
+    let twin = world.clone(); check(hit(twin, 11.8, 2), "a copy is bent too"); twin.childNodes[0].position.x = 20
+    check(hit(twin, 21.8, 2) && !hit(twin, 11.8, 2) && hit(world, 11.8, 2), "and follows its own bones"); check(twin.childNodes[1].skinner?.skeleton === twin.childNodes[0], "its skeleton"); check(skin.clone().skinner === skinner, "a skin alone keeps its bones")
+
     // Seen: the bent skin in a picture
     let scene = SCNScene(); hip.position.x = 0; scene.rootNode.addChildNode(world); legs.firstMaterial?.diffuse.contents = UIColor.red; legs.firstMaterial?.lightingModel = .constant; legs.firstMaterial?.isDoubleSided = true; scene.background.contents = UIColor.white
     let camera = SCNNode(); camera.camera = SCNCamera(); camera.camera?.usesOrthographicProjection = true; camera.camera?.orthographicScale = 5; camera.position.z = 10; scene.rootNode.addChildNode(camera)

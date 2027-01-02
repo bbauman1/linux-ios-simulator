@@ -13,6 +13,14 @@ final class Ends: NSObject, AVAudioPlayerDelegate {
   func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) { ended.append(flag) }
 }
 
+/// Watches the old way, by the names of properties.
+final class Watcher: NSObject {
+  var seen: [String: [Any]] = [:]
+  override func observeValue(forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey: Any]?, context: UnsafeMutableRawPointer?) {
+    if let keyPath, let new = change?[.newKey] { seen[keyPath, default: []].append(new) }
+  }
+}
+
 @main struct SoundTests {
   @MainActor static func main() {
     let ear = Ear(), a = Ear.file("a.wav", 500, 0.5), b = Ear.file("b.wav", 800, 3), c = Ear.file("c.wav", 1300, 0.4)
@@ -73,10 +81,20 @@ final class Ends: NSObject, AVAudioPlayerDelegate {
     heard = hear(1.5) { person.speak(AVSpeechUtterance(string: "你好")) }; same(heard.seconds, 0, "no voice for it"); same(talk.ends, 2, "but goes on")
     heard = hear(1) { let fast = AVSpeechUtterance(string: "One two three four five six seven"); fast.rate = 0.6; fast.pitchMultiplier = 1.3; person.speak(fast) }; check(heard.seconds > 0.3, "faster and higher")
     heard = hear(0.4) { person.pauseSpeaking(at: .immediate) }; check(heard.seconds < 0.05 && person.isPaused, "holds its breath"); heard = hear(0.4) { person.continueSpeaking() }; check(heard.seconds > 0.1, "goes on"); heard = hear(0.3) { person.stopSpeaking(at: .immediate) }; check(heard.seconds < 0.05 && !person.isSpeaking, "stops")
+    let marked = AVSpeechUtterance(ssmlRepresentation: "<speak>One <sub alias=\"two\">2</sub> &amp; <break time=\"1s\"/>three</speak>"); check(marked != nil && !marked!.speechString.contains("<"), "speaks marked text"); check(AVSpeechUtterance(ssmlRepresentation: "<speak>open") == nil, "but not broken marks")
 
     // AVPlayer
     let item = AVPlayerItem(url: b), film = AVPlayer(playerItem: item)
+    let watcher = Watcher(), ofItem = [#keyPath(AVPlayerItem.status), #keyPath(AVPlayerItem.isPlaybackLikelyToKeepUp), "playbackBufferEmpty", "duration", "loadedTimeRanges"], ofPlayer = ["rate", "timeControlStatus", "currentItem.status"]
+    for name in ofItem { item.addObserver(watcher, forKeyPath: name, options: [.old, .new], context: nil) }
+    for name in ofPlayer { film.addObserver(watcher, forKeyPath: name, options: [.new], context: nil) }
+    let picture = AVPlayerLayer(player: film); picture.addObserver(watcher, forKeyPath: "readyForDisplay", options: [.initial, .new], context: nil)
     heard = hear(1.2) { film.play() }; check(heard.tone(800, from: 0.7) > 0.4, "AVPlayer")
+    same(watcher.seen["status"] as? [Int], [AVPlayerItem.Status.readyToPlay.rawValue], "status by name"); same(watcher.seen["currentItem.status"] as? [Int], [1], "the current item's status")
+    same(watcher.seen[ofItem[1]] as? [Bool], [true], "can keep up"); same(watcher.seen["playbackBufferEmpty"] as? [Bool], [false], "a name in Objective-C")
+    near((watcher.seen["duration"]?.last as? NSValue)?.timeValue.seconds ?? 0, 3, 0.05, "a time by name"); same((watcher.seen["loadedTimeRanges"]?.last as? [NSValue])?.count, 1, "ranges by name")
+    same((watcher.seen["rate"] as? [NSNumber])?.map(\.floatValue) ?? watcher.seen["rate"] as? [Float], [1], "rate by name"); same(watcher.seen["timeControlStatus"]?.last as? Int, AVPlayer.TimeControlStatus.playing.rawValue, "playing, by name")
+    for name in ofItem { item.removeObserver(watcher, forKeyPath: name) }; for name in ofPlayer { film.removeObserver(watcher, forKeyPath: name) }; picture.removeObserver(watcher, forKeyPath: "readyForDisplay")
     heard = hear(0.4) { film.isMuted = true }; check(heard.tone(800, from: 0.1) < 0.01, "muted")
     heard = hear(0.4) { film.isMuted = false; film.volume = 0.5 }; near(heard.tone(800, from: 0.1), 0.25, 0.03, "volume")
     heard = hear(0.4) { film.pause() }; check(heard.tone(800, from: 0.1) < 0.01, "paused film")

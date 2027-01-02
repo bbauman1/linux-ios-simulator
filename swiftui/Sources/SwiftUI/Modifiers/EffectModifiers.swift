@@ -373,11 +373,12 @@ final class GeometryItem: LayoutItem {
     }
 }
 extension View {
+    // What measures the view takes no touches, so a large overlay that watches its frame leaves the page below usable.
     nonisolated public func onGeometryChange<T: Equatable>(for type: T.Type, of transform: @escaping (GeometryProxy) -> T, action: @escaping (T) -> Void) -> some View {
-        background(alignment: .center) { GeometryReader { proxy in Color.clear.onChange(of: transform(proxy), initial: true) { _, new in action(new) } } }
+        background(alignment: .center) { GeometryReader { proxy in Color.clear.onChange(of: transform(proxy), initial: true) { _, new in action(new) } }.allowsHitTesting(false) }
     }
     /// The first call has the same value twice.
     nonisolated public func onGeometryChange<T: Equatable>(for type: T.Type, of transform: @escaping (GeometryProxy) -> T, action: @escaping (_ oldValue: T, _ newValue: T) -> Void) -> some View {
-        background(alignment: .center) { GeometryReader { proxy in Color.clear.onChange(of: transform(proxy), initial: true) { old, new in action(old, new) } } }
+        background(alignment: .center) { GeometryReader { proxy in Color.clear.onChange(of: transform(proxy), initial: true) { old, new in action(old, new) } }.allowsHitTesting(false) }
     }
 }

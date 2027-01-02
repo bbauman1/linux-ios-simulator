@@ -175,4 +175,46 @@ for named in [false, true] {
   late.ready(); usleep(100_000); check(order == ["late"], "starts then, named \(named): \(order)")
   late.finish(); usleep(100_000); check(order == ["late", "after"] && seen, "the next one follows, named \(named): \(order) \(seen)"); watch.invalidate()
 }
+// Marks of a request, for protocols that load addresses
+let marked = NSMutableURLRequest(url: URL(string: "https://example.com")!)
+URLProtocol.setProperty(true, forKey: "seen", in: marked); URLProtocol.setProperty(2, forKey: "times", in: marked)
+check(URLProtocol.property(forKey: "seen", in: marked as URLRequest) as? Bool == true, "a mark on a request")
+URLProtocol.removeProperty(forKey: "seen", in: marked); URLProtocol.removeProperty(forKey: "never", in: marked)
+check(URLProtocol.property(forKey: "seen", in: marked as URLRequest) == nil && URLProtocol.property(forKey: "times", in: marked as URLRequest) as? Int == 2, "taken away again")
+URLProtocol.setProperty(false, forKey: "seen", in: marked); check(URLProtocol.property(forKey: "seen", in: marked as URLRequest) as? Bool == false, "and set again")
+let before = marked.copy() as! NSURLRequest; URLProtocol.setProperty(3, forKey: "times", in: marked)
+check(URLProtocol.property(forKey: "times", in: before as URLRequest) as? Int == 2 && URLProtocol.property(forKey: "times", in: marked as URLRequest) as? Int == 3, "a copy keeps its own marks")
+let pairs: NSDictionary = ["a": 1, "b": 2]
+check(Set(pairs.allKeys.compactMap { $0 as? String }) == ["a", "b"] && pairs.allValues.count == 2, "keys and values are properties")
+check(CFHash("text" as CFString) == CFHash("text" as CFString) && CFHash(3 as NSNumber) == CFHash(3 as NSNumber), "equal objects have the same hash")
+check(NSMultipleUnderlyingErrorsKey == "NSMultipleUnderlyingErrorsKey", "the key for several errors behind one")
+check(POSIXError(.ENOENT, userInfo: ["a": "b"]).code == .ENOENT, "an error of the system with more to say keeps its code")
+let undo = UndoManager(), closing = NotificationCenter.default.addObserver(forName: .NSUndoManagerDidCloseUndoGroup, object: undo, queue: nil) { _ in closed += 1 }; var closed = 0
+undo.groupsByEvent = false; undo.beginUndoGrouping(); undo.registerUndo(withTarget: undo) { _ in }; undo.endUndoGrouping()
+check(closed == 1, "a closed group of changes tells so: \(closed)"); undo.undo(); check(closed == 1, "undoing it doesn't: \(closed)"); _ = closing
+let words = DateFormatter(); words.locale = Locale(identifier: "en_US"); words.calendar = Calendar(identifier: .gregorian)
+check(words.monthSymbols?[0] == "January" && words.shortWeekdaySymbols.count == 7 && words.calendar.component(.year, from: Date(timeIntervalSince1970: 86400)) == 1970, "a date formatter's words may be unwrapped, and its calendar is used as it is")
+check(words.amSymbol?.isEmpty == false && words.locale.identifier.hasPrefix("en_US") && words.timeZone?.identifier != nil, "its other properties too")
+// Formatters, and the names of days that a calendar knows
+let mass = MassFormatter(); mass.numberFormatter.locale = Locale(identifier: "de_DE")
+check((mass as Formatter).string(for: 2) == "2 kg", "mass as a formatter: \((mass as Formatter).string(for: 2) ?? "nil")")
+mass.unitStyle = .long; check(mass.string(fromValue: 1, unit: .pound) == "1 pound" && mass.unitString(fromValue: 3, unit: .stone) == "stones", "long units")
+let far = LengthFormatter(); far.unitStyle = .short; check(far.string(fromValue: 5, unit: .kilometer) == "5km" && far.string(for: 2) == "2m", "length: \(far.string(fromValue: 5, unit: .kilometer))")
+check(EnergyFormatter().string(fromJoules: 100) == "100 J", "energy: \(EnergyFormatter().string(fromJoules: 100))")
+let money = NumberFormatter(); money.numberStyle = .currency; money.currencySymbol = "€"
+check("5 €".contains(money.currencySymbol), "currency symbol"); if let sign = money.currencySymbol { check(sign == "€", "and as an optional") }
+let week = NSCalendar(identifier: .gregorian)!; week.locale = Locale(identifier: "en_US"); week.firstWeekday = 2
+check(week.shortStandaloneWeekdaySymbols == ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], "days: \(week.shortStandaloneWeekdaySymbols)")
+check(week.veryShortStandaloneWeekdaySymbols.first == "S" && week.monthSymbols.last == "December" && week.amSymbol == "AM", "months")
+// Decimal numbers through the C functions
+func rounds(_ text: String, _ scale: Int, _ mode: NSDecimalNumber.RoundingMode) -> String { var from = Decimal(string: text)!, to = Decimal(); NSDecimalRound(&to, &from, scale, mode); return "\(to)" }
+let roundings = [("2.345", 2), ("-2.345", 2), ("2.5", 0), ("15", -1), ("0.00001", 2), ("999.99", 1), ("7", 3)]
+check(roundings.map { rounds($0.0, $0.1, .plain) } == ["2.35", "-2.35", "3", "20", "0", "1000", "7"], "plain: \(roundings.map { rounds($0.0, $0.1, .plain) })")
+check(roundings.map { rounds($0.0, $0.1, .down) } == ["2.34", "-2.35", "2", "10", "0", "999.9", "7"], "down: \(roundings.map { rounds($0.0, $0.1, .down) })")
+check(roundings.map { rounds($0.0, $0.1, .up) } == ["2.35", "-2.34", "3", "20", "0.01", "1000", "7"], "up: \(roundings.map { rounds($0.0, $0.1, .up) })")
+check(roundings.map { rounds($0.0, $0.1, .bankers) } == ["2.34", "-2.34", "2", "20", "0", "1000", "7"], "to even: \(roundings.map { rounds($0.0, $0.1, .bankers) })")
+var six = Decimal(6), four = Decimal(4), answer = Decimal(), none = Decimal()
+check(NSDecimalDivide(&answer, &six, &four, .plain) == .noError && answer == Decimal(string: "1.5")! && NSDecimalDivide(&answer, &six, &none, .plain) == .divideByZero && NSDecimalIsNotANumber(&answer), "division")
+NSDecimalMultiplyByPowerOf10(&answer, &six, -2, .plain); check("\(answer)" == "0.06" && NSDecimalCompare(&answer, &four) == .orderedAscending && NSDecimalNumber(value: 2).raising(toThePower: 3) == 8, "tens, order and powers")
+let wait = Measurement(value: 1500, unit: UnitDuration.milliseconds); check(wait.converted(to: .seconds).value == 1.5 && wait.unit.symbol == "ms" && Measurement(value: 2, unit: UnitDuration.seconds).converted(to: .microseconds).value.rounded() == 2e6, "parts of a second")
 print(failed == 0 ? "all good" : "\(failed) failed"); exit(failed == 0 ? 0 : 1)

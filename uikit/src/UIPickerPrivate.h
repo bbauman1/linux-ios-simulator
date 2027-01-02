@@ -28,6 +28,11 @@ typedef struct { NSTextAlignment align; CGFloat inset; } SIMPickerStyle;
 @property(nonatomic, readonly) NSArray<NSString *> *months, *weekdays, *halves;
 @end
 
+@interface UIPickerView (SIMGlass)
+/// The band over the chosen row gets its color for glass.
+- (void)simPutOnGlass;
+@end
+
 typedef NS_ENUM(int, SIMWheelKind) { SIMWheelsTime, SIMWheelsDate, SIMWheelsDateAndTime, SIMWheelsMonth, SIMWheelsCountDown };
 @interface SIMDateWheels : UIPickerView <UIPickerViewDataSource, UIPickerViewDelegate>
 - (instancetype)initWithKind:(SIMWheelKind)kind dates:(SIMDates *)dates;

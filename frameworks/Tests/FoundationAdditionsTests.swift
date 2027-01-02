@@ -21,6 +21,12 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
   @MainActor static func formatters() {
     let us = Locale(identifier: "en_US")
     var calendar = Calendar(identifier: .gregorian); calendar.locale = us; calendar.timeZone = TimeZone(identifier: "UTC")!
+    // Apple declares a date formatter's words with a `!`, so both ways of use compile.
+    let words = DateFormatter(); words.locale = us
+    same("\(words.monthSymbols?[0] ?? "") \(words.monthSymbols[11]) \(words.monthSymbols.count)", "January December 12", "names of the months")
+    let days: [String]? = words.weekdaySymbols; same(days?.first ?? "", "Sunday", "names of the days")
+    words.monthSymbols = ["first"]; words.amSymbol = "am"; same("\(words.monthSymbols.first ?? "") \(words.amSymbol?.count ?? 0)", "first 2", "own words")
+    words.monthSymbols = nil; same(words.monthSymbols.first ?? "", "January", "nil gives back the language's")
     // The rewriter gives apps this under Apple's name, Date.ComponentsFormatStyle
     let begin = Date(timeIntervalSinceReferenceDate: 0), later = begin ..< begin + 7800
     same(Date._ComponentsFormatStyle(style: .narrow, locale: us, fields: [.minute]).format(begin ..< begin + 480), "8m", "minutes")
@@ -140,6 +146,8 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     box.set(1); undo.setActionName("Change"); check(undo.canUndo && undo.groupingLevel == 1, "a group opens by itself"); same(undo.undoMenuItemTitle, "Undo Change", "title")
     undo.undo(); same(box.value, 0, "undone"); check(!undo.canUndo && undo.canRedo, "can redo"); same(undo.redoActionName, "Change", "redo name")
     undo.redo(); same(box.value, 1, "redone"); undo.undo(); box.set(7); check(!undo.canRedo, "a new change ends redo")
+    nonisolated(unsafe) var asks = 0; let button = NotificationCenter.default.addObserver(forName: .NSUndoManagerCheckpoint, object: undo, queue: nil) { note in asks += 1; _ = (note.object as! UndoManager).canRedo }
+    _ = undo.canRedo; same(asks, 1, "an observer that asks again is told once"); NotificationCenter.default.removeObserver(button)
     RunLoop.main.run(until: Date().addingTimeInterval(0.02)); same(undo.groupingLevel, 0, "closed at the end of the event")
     box.set(8); RunLoop.main.run(until: Date().addingTimeInterval(0.02)); undo.undo(); same(box.value, 7, "one event at a time"); undo.undo(); same(box.value, 0, "then the one before")
     undo.groupsByEvent = false; undo.removeAllActions()
@@ -325,7 +333,7 @@ same(Named().value(forKey: "title") as? String, "T", "by name")
     service.delegate = watcher; browser.delegate = watcher
     service.publish(); browser.searchForServices(ofType: "_a._tcp.", inDomain: ""); browser.stop()
     waitAMoment()
-    check(watcher.log == ["not published", "searching", "stopped"], "services are neither announced nor found")
+    check(watcher.log == ["published", "searching", "stopped"], "services are announced within the app")
 // Measurement.FormatStyle. The units per region are ICU's.
 let english = Locale(identifier: "en_US"), german = Locale(identifier: "de_DE"), warm = Measurement(value: 20, unit: UnitTemperature.celsius)
 same(warm.formatted(.measurement(width: .abbreviated).locale(english)), "68°F", "degrees in the US"); same(warm.formatted(.measurement(width: .wide).locale(german)), "20 Grad Celsius", "in words"); same(warm.formatted(.measurement(width: .abbreviated, usage: .asProvided).locale(english)), "20°C", "as it is"); same(warm.formatted(.measurement(width: .abbreviated, usage: .weather, hidesScaleName: true).locale(english)), "68°", "no scale")
@@ -386,6 +394,7 @@ final class Slow: @unchecked Sendable {
 private final class Changes: @unchecked Sendable { var count = 0 }
 private final class ServiceWatcher: NSObject, NetServiceDelegate, NetServiceBrowserDelegate, @unchecked Sendable {
   var log: [String] = []
+  func netServiceDidPublish(_ sender: NetService) { log.append("published") }
   func netService(_ sender: NetService, didNotPublish errorDict: [String: NSNumber]) { log.append("not published") }
   func netServiceBrowserWillSearch(_ browser: NetServiceBrowser) { log.append("searching") }
   func netServiceBrowserDidStopSearch(_ browser: NetServiceBrowser) { log.append("stopped") }

@@ -31,6 +31,7 @@ public enum UITraitActiveAppearance: UITraitDefinition, _SystemTrait { public st
 public enum UITraitSceneCaptureState: UITraitDefinition, _SystemTrait { public static var defaultValue: UISceneCaptureState { .unspecified }; static var _key: String { "sceneCaptureState" } }
 
 public enum UITraitVerticalBarEdge: UITraitDefinition, _SystemTrait { public static var defaultValue: UIVerticalBarEdge { .unspecified }; static var _key: String { "verticalBarEdge" } }
+public enum UITraitTabAccessoryEnvironment: UITraitDefinition, _SystemTrait { public static var defaultValue: UITabAccessory.Environment { .unspecified }; static var _key: String { "tabAccessoryEnvironment" } }
 
 private func _key(_ t: any UITraitDefinition.Type) -> String { (t as? any _SystemTrait.Type)?._key ?? t.identifier }
 private func _keys(_ traits: [UITrait]) -> [String] { traits.map(_key) }
@@ -108,7 +109,7 @@ extension UITraitCollection {
         "accessibilityContrast": \UITraitCollection.accessibilityContrast, "legibilityWeight": \UITraitCollection.legibilityWeight, "preferredContentSizeCategory": \UITraitCollection.preferredContentSizeCategory,
         "userInterfaceIdiom": \UITraitCollection.userInterfaceIdiom, "displayGamut": \UITraitCollection.displayGamut, "forceTouchCapability": \UITraitCollection.forceTouchCapability,
         "activeAppearance": \UITraitCollection.activeAppearance, "sceneCaptureState": \UITraitCollection.sceneCaptureState,
-        "verticalBarEdge": \UITraitCollection.verticalBarEdge]
+        "verticalBarEdge": \UITraitCollection.verticalBarEdge, "tabAccessoryEnvironment": \UITraitCollection.tabAccessoryEnvironment]
     public subscript<T: UITraitDefinition>(trait: T.Type) -> T.Value {
         if let s = trait as? any _SystemTrait.Type { return self[keyPath: Self.paths[s._key]!] as! T.Value }
         return _TraitValues.value(simValue(trait.identifier)) ?? trait.defaultValue
@@ -117,7 +118,7 @@ extension UITraitCollection {
 private let _systemTraits: [UITrait] = [
     UITraitUserInterfaceStyle.self, UITraitUserInterfaceLevel.self, UITraitPreferredContentSizeCategory.self, UITraitHorizontalSizeClass.self, UITraitVerticalSizeClass.self, UITraitLayoutDirection.self,
     UITraitDisplayScale.self, UITraitUserInterfaceIdiom.self, UITraitDisplayGamut.self, UITraitLegibilityWeight.self, UITraitAccessibilityContrast.self, UITraitForceTouchCapability.self,
-    UITraitActiveAppearance.self, UITraitSceneCaptureState.self, UITraitVerticalBarEdge.self]
+    UITraitActiveAppearance.self, UITraitSceneCaptureState.self, UITraitVerticalBarEdge.self, UITraitTabAccessoryEnvironment.self]
 /// The traits that `mutations` gives a value.
 public func _simTraits(setBy mutations: (inout any UIMutableTraits) -> Void) -> [UITrait] {
     let o = UITraitOverrides()

@@ -5,6 +5,7 @@
 #import <UIKit/UIFeedbackGenerator.h>
 #import <UIKit/UIScene.h>
 #import <UIKit/UIPickers.h>
+#import <UIKit/UIPresentationController.h>
 #import <UIKit/UIImage.h>
 NS_ASSUME_NONNULL_BEGIN
 
@@ -72,7 +73,30 @@ typedef NS_ENUM(NSInteger, UIBandSelectionInteractionState) { UIBandSelectionInt
 
 /// Lists the files that apps share, like the document picker. Creating a document calls the delegate.
 @class UIDocumentBrowserViewController;
+FOUNDATION_EXPORT NSErrorDomain const UIDocumentBrowserErrorDomain;
+typedef NS_ENUM(NSInteger, UIDocumentBrowserErrorCode) { UIDocumentBrowserErrorGeneric = 1, UIDocumentBrowserErrorNoLocationAvailable = 2 };
+/// Opens a document out of its row in the list, and closes it into it again.
+@interface UIDocumentBrowserTransitionController : NSObject <UIViewControllerAnimatedTransitioning>
+- (instancetype)init NS_UNAVAILABLE;
+/// While it is set and not finished, its progress shows over the row.
+@property(nullable, nonatomic, strong) NSProgress *loadingProgress;
+/// For Swift, whose Progress is another class: 1 takes the bar away.
+@property(nonatomic) double simLoadingFraction;
+/// The part of the document's view that grows out of the row. The whole view if it is nil.
+@property(nullable, nonatomic, weak) UIView *targetView;
+@end
+typedef NS_OPTIONS(NSInteger, UIDocumentBrowserActionAvailability) { UIDocumentBrowserActionAvailabilityMenu = 1, UIDocumentBrowserActionAvailabilityNavigationBar = 1 << 1 };
+@interface UIDocumentBrowserAction : NSObject
+- (instancetype)initWithIdentifier:(NSString *)identifier localizedTitle:(NSString *)localizedTitle availability:(UIDocumentBrowserActionAvailability)availability handler:(void (^)(NSArray<NSURL *> *urls))handler NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
+@property(nonatomic, readonly) NSString *identifier, *localizedTitle;
+@property(nonatomic, readonly) UIDocumentBrowserActionAvailability availability;
+@property(nullable, nonatomic, strong) UIImage *image;
+@property(nonatomic, copy) NSArray<NSString *> *supportedContentTypes;
+@property(nonatomic) BOOL supportsMultipleItems;
+@end
 typedef NS_ENUM(NSUInteger, UIDocumentBrowserImportMode) { UIDocumentBrowserImportModeNone, UIDocumentBrowserImportModeCopy, UIDocumentBrowserImportModeMove };
+typedef NS_ENUM(NSUInteger, UIDocumentBrowserUserInterfaceStyle) { UIDocumentBrowserUserInterfaceStyleWhite, UIDocumentBrowserUserInterfaceStyleLight, UIDocumentBrowserUserInterfaceStyleDark };
 @protocol UIDocumentBrowserViewControllerDelegate <NSObject>
 @optional
 - (void)documentBrowser:(UIDocumentBrowserViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)documentURLs;
@@ -81,10 +105,20 @@ typedef NS_ENUM(NSUInteger, UIDocumentBrowserImportMode) { UIDocumentBrowserImpo
 - (void)documentBrowser:(UIDocumentBrowserViewController *)controller failedToImportDocumentAtURL:(NSURL *)documentURL error:(nullable NSError *)error;
 @end
 @interface UIDocumentBrowserViewController : UIViewController
-/// Lists files of every type. In Swift the types are identifiers, as strings.
-- (instancetype)initForOpeningContentTypes:(nullable NSArray<NSString *> *)contentTypeIdentifiers NS_SWIFT_NAME(init(forOpening:));
+/// Files of other types show too. In Swift the types are identifiers, as strings.
+- (instancetype)initForOpeningContentTypes:(nullable NSArray<NSString *> *)contentTypeIdentifiers NS_SWIFT_NAME(init(forOpeningFilesWithContentTypes:));
 @property(nullable, nonatomic, weak) id<UIDocumentBrowserViewControllerDelegate> delegate;
 @property(nonatomic) BOOL allowsDocumentCreation, allowsPickingMultipleItems, shouldShowFileExtensions;
+@property(nonatomic, readonly, copy) NSArray<NSString *> *allowedContentTypes;
+@property(nonatomic, copy) NSArray<NSString *> *recentDocumentsContentTypes;
+@property(nonatomic, copy) NSString *localizedCreateDocumentActionTitle;
+@property(nonatomic) CGFloat defaultDocumentAspectRatio;
+@property(nonatomic) UIDocumentBrowserUserInterfaceStyle browserUserInterfaceStyle;
+/// The ones for the menu show when a file is held.
+@property(nonatomic, copy) NSArray<UIDocumentBrowserAction *> *customActions;
+- (UIDocumentBrowserTransitionController *)transitionControllerForDocumentAtURL:(NSURL *)documentURL NS_SWIFT_NAME(transitionController(forDocumentAt:));
+- (void)importDocumentAtURL:(NSURL *)documentURL nextToDocumentAtURL:(NSURL *)neighbourURL mode:(UIDocumentBrowserImportMode)importMode completionHandler:(void (^)(NSURL *_Nullable, NSError *_Nullable))completion NS_SWIFT_NAME(importDocument(at:nextToDocumentAt:mode:completionHandler:));
+- (void)renameDocumentAtURL:(NSURL *)documentURL proposedName:(NSString *)proposedName completionHandler:(void (^)(NSURL *_Nullable finalURL, NSError *_Nullable error))completionHandler NS_SWIFT_NAME(renameDocument(at:proposedName:completionHandler:));
 @property(nonatomic, copy) NSArray<UIBarButtonItem *> *additionalLeadingNavigationBarButtonItems, *additionalTrailingNavigationBarButtonItems;
 - (void)revealDocumentAtURL:(NSURL *)url importIfNeeded:(BOOL)importIfNeeded completion:(void (^_Nullable)(NSURL *_Nullable revealedDocumentURL, NSError *_Nullable error))completion;
 @end

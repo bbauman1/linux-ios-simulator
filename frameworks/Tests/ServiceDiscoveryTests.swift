@@ -1,4 +1,5 @@
 import Foundation
+import FoundationAdditions
 import dnssd
 // Runs on a background queue, so it is not written inside main()
 private let address: DNSServiceGetAddrInfoReply = { _, flags, _, code, _, address, _, context in
@@ -50,6 +51,21 @@ private let address: DNSServiceGetAddrInfoReply = { _, flags, _, code, _, addres
     same(DNSServiceQueryRecord(&question2, 0, 0, "nothing.invalid", UInt16(kDNSServiceType_MX), UInt16(kDNSServiceClass_IN), { @Sendable _, _, _, code, _, _, _, _, _, _, context in
       Main.log.append("\(code != 0)"); Unmanaged<DispatchSemaphore>.fromOpaque(context!).takeUnretainedValue().signal() }, Unmanaged.passUnretained(asked).toOpaque()), 0, "asks for mail servers")
     DNSServiceSetDispatchQueue(question2, .global()); check(asked.wait(timeout: .now() + 20) == .success && log.last == "true", "no such domain"); DNSServiceRefDeallocate(question2)
+    // The same with Foundation's older classes
+    let ear = Listener(), browser2 = NetServiceBrowser(); browser2.delegate = ear; browser2.searchForServices(ofType: "_music._tcp", inDomain: "")
+    let piano = NetService(domain: "", type: "_music._tcp.", name: "Piano", port: 4000); piano.delegate = ear; piano.setTXTRecord(NetService.data(fromTXTRecord: ["a": Data("1".utf8)])); piano.publish()
+    RunLoop.main.run(until: Date() + 0.4); piano.stop(); RunLoop.main.run(until: Date() + 0.2); browser2.stop()
+    let nobody = NetService(domain: "", type: "_x._tcp", name: "No"); nobody.delegate = ear; nobody.resolve(withTimeout: 0.2); RunLoop.main.run(until: Date() + 0.5)
+    same(ear.heard.sorted(), ["found Piano", "lost Piano", "not resolved No", "published Piano", "resolved 4000 1", "will search"], "NetService")
     finish("dnssd")
   }
+}
+final class Listener: NSObject, NetServiceBrowserDelegate, NetServiceDelegate {
+  var heard: [String] = [], found: NetService?
+  func netServiceBrowserWillSearch(_ browser: NetServiceBrowser) { heard.append("will search") }
+  func netServiceBrowser(_ browser: NetServiceBrowser, didFind service: NetService, moreComing: Bool) { heard.append("found " + service.name); found = service; service.delegate = self; service.resolve(withTimeout: 1) }
+  func netServiceBrowser(_ browser: NetServiceBrowser, didRemove service: NetService, moreComing: Bool) { heard.append("lost " + service.name) }
+  func netServiceDidPublish(_ sender: NetService) { heard.append("published " + sender.name) }
+  func netServiceDidResolveAddress(_ sender: NetService) { heard.append("resolved \(sender.port) " + String(decoding: NetService.dictionary(fromTXTRecord: sender.txtRecordData() ?? Data())["a"] ?? Data(), as: UTF8.self)) }
+  func netService(_ sender: NetService, didNotResolve errorDict: [String: NSNumber]) { heard.append("not resolved " + sender.name) }
 }

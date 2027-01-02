@@ -62,6 +62,7 @@ public struct URLUbiquitousItemDownloadingStatus: RawRepresentable, Hashable, Se
 }
 extension URLResourceValues {
   public var ubiquitousItemDownloadingStatus: URLUbiquitousItemDownloadingStatus? { nil }
+  public var ubiquitousItemIsShared: Bool? { nil }
   public var ubiquitousItemIsDownloading: Bool? { nil }
   public var ubiquitousItemIsUploaded: Bool? { nil }
   public var ubiquitousItemIsUploading: Bool? { nil }
@@ -74,6 +75,7 @@ extension NSDecimalNumber {
   public convenience init(value: Float) { self.init(string: "\(value)") }
   public convenience init(value: Int) { self.init(string: "\(value)") }
 }
+public func NSDecimalIsNotANumber(_ number: UnsafePointer<Decimal>) -> Bool { number.pointee.isNaN }
 
 // MARK: Numbers out of NSNumber
 extension Int {
@@ -188,6 +190,12 @@ extension Scanner {
   public func scanUpTo(_ string: String, into result: UnsafeMutablePointer<NSString?>?) -> Bool {
     guard let text = scanUpToString(string) else { return false }
     result?.pointee = text as NSString; return true
+  }
+  @available(*, deprecated, renamed: "scanUInt64(representation:)")
+  @discardableResult
+  public func scanHexInt64(_ result: UnsafeMutablePointer<UInt64>?) -> Bool {
+    guard let number = scanUInt64(representation: .hexadecimal) else { return false }
+    result?.pointee = number; return true
   }
 }
 /// Stands for System's FilePath in `URL(filePath: "…")`, which can fail.

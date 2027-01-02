@@ -116,3 +116,4 @@ public struct ManagedPackageView: @unchecked Sendable {
   public init(package: ManagedPackage) {  }
   init() {}
 }
+extension View { @MainActor @preconcurrency public func managedContentStyle(_ style: ManagedContentStyle) -> some View { self } }

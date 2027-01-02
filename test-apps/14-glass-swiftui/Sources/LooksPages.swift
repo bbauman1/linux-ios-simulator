@@ -296,7 +296,66 @@ struct BarTintSearchPage: View {
     }
 }
 
-/// Bars whose items are stacks with room between their parts, as many older apps have them: `-stack two|three|text|wide|group`.
+/// The system's colors on a medium sheet, in a popover and on plain glass. The page is dark on the left and green on the right.
+struct SheetColorsPage: View {
+    @State private var showsSheet = false
+    @State private var showsPopover = false
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            HStack(spacing: 0) { Color(white: 0.2); Color(red: 0.25, green: 0.6, blue: 0.4) }.ignoresSafeArea()
+            VStack(spacing: 24) {
+                HStack {
+                    Button("Sheet") { showsSheet = true }
+                    Button("Popover") { showsPopover = true }
+                        .popover(isPresented: $showsPopover) { colors.padding(20).presentationCompactAdaptation(.popover) }
+                }
+                .buttonStyle(.borderedProminent)
+                colors.padding(16).glassEffect(in: .rect(cornerRadius: 30))
+            }
+            .padding(.top, 20)
+        }
+        .sheet(isPresented: $showsSheet) { colors.padding(.top, 40).frame(maxHeight: .infinity, alignment: .top).presentationDetents([.medium]) }
+    }
+
+    private var colors: some View {
+        let system: [Color] = [.red, .orange, .yellow, .green, .mint, .teal, .cyan, .blue, .indigo, .purple, .pink, .brown, .gray]
+        let grays = [UIColor.systemGray2, .systemGray3, .systemGray4, .systemGray5, .systemGray6, .systemFill, .secondarySystemFill, .separator, .secondaryLabel, .tertiaryLabel, .secondarySystemBackground].map { Color(uiColor: $0) }
+        let all = system + grays
+        return VStack(spacing: 10) {
+            ForEach(0..<4, id: \.self) { row in
+                HStack(spacing: 10) { ForEach(0..<6, id: \.self) { all[row * 6 + $0].frame(width: 42, height: 30) } }
+            }
+            HStack(spacing: 14) {
+                Text("Red").foregroundStyle(.red); Text("Blue").foregroundStyle(.blue); Text("Gray").foregroundStyle(.gray); Text("Second").foregroundStyle(.secondary)
+                Image(systemName: "square.fill").foregroundStyle(.green)
+            }
+            .font(.system(size: 22, weight: .black))
+        }
+    }
+}
+
+/// Menus from buttons at the sides and at the bottom.
+struct MenuPlacesPage: View {
+    var body: some View {
+        ZStack {
+            Stripes(count: 15).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).ignoresSafeArea()
+            VStack {
+                HStack { Spacer(); menu("Right") }.padding(.top, 120)
+                menu("Middle").padding(.top, 60)
+                Spacer()
+                HStack { menu("Low left"); Spacer(); menu("Low right") }
+            }
+            .padding(16)
+        }
+    }
+
+    private func menu(_ title: String) -> some View {
+        Menu(title) { Button("First") {}; Button("Second") {}; Button("Third") {} }.buttonStyle(.glass)
+    }
+}
+
+/// Bars whose items are stacks with room between their parts, as many older apps have them: `-stack two|three|text|wide|group`, or `top` for the title bar.
 struct BarStackPage: View {
     private let kind = UserDefaults.standard.string(forKey: "stack") ?? "two"
 
@@ -315,6 +374,9 @@ struct BarStackPage: View {
                             Spacer()
                             symbol("square.and.pencil")
                         }
+                    } else if kind == "top" {
+                        ToolbarItem(placement: .topBarTrailing) { HStack { symbol("folder"); symbol("square.and.pencil") } }
+                        ToolbarItem(placement: .topBarLeading) { HStack { Button("Today") {}; Button("Inbox") {} } }
                     } else {
                         ToolbarItem(placement: .bottomBar) { stack }
                     }

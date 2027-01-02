@@ -14,6 +14,8 @@ extension ForEach {
     @_spi(Builders) public func _id(of element: Data.Element) -> ID { id(element) }
 }
 extension ForEach: View where Content: View { public typealias Body = Never }
+// The same initializers for charts, maps, tables and rotors are @_disfavoredOverload. Otherwise the compiler checks the body of
+// every ForEach once more with each of their builders, and gives up on bodies with some arithmetic in them.
 extension ForEach where Content: View {
     public init(_ data: Data, id: KeyPath<Data.Element, ID>, @ViewBuilder content: @escaping (Data.Element) -> Content) {
         self.init(data: data, content: content, id: { $0[keyPath: id] })
@@ -67,10 +69,10 @@ final class ForEachNode<Data: RandomAccessCollection, ID: Hashable, Content: Vie
         super.update(view, env)
         guard isSame, nodes.isEmpty || nodes[0].node is Row == env.appearsWhenDrawn else { return reevaluate() }
         if env.appearsWhenDrawn {
-            for entry in nodes { (entry.node as! Row).update(view, env) }
+            for entry in nodes { (entry.node as! Row).update(view, env.choosing(entry.id)) }
             if !defersRows { for entry in nodes { (entry.node as! Row).build() } }
         } else {
-            for entry in nodes { _ = reconcile(entry.node, entry.node.view!, env) }
+            for entry in nodes { _ = reconcile(entry.node, entry.node.view!, env.choosing(entry.id)) }
         }
     }
     override func reevaluate() {
@@ -269,6 +271,8 @@ struct ChildView: View, PrimitiveView, Identifiable {
 }
 final class ChildrenReaderNode<Content: View, Result: View>: EvaluatingNode {
     private var content: Node?, result: Node?
+    /// What the result was made from.
+    private var used: [LayoutItem]?
     override var children: [Node] { [content, result].compactMap { $0 } }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
@@ -276,13 +280,15 @@ final class ChildrenReaderNode<Content: View, Result: View>: EvaluatingNode {
         reevaluate()
     }
     override func reevaluate() {
-        let children = (content?.items ?? []).map(ChildView.init)
+        let items = content?.items ?? [], children = items.map(ChildView.init)
+        used = items
         let view: any View = apart { evaluate { (self.view as! ChildrenReader<Content, Result>).build(children) } }
         result = reconcile(result, view, env)
     }
     override func makeItems() -> [LayoutItem] {
-        // The children may have changed on their own since the last update.
-        reevaluate()
+        // The children may have changed on their own since the last update. Something in the result may have, too, but making all of it
+        // anew for that could go on forever: a tab's popover reports itself again whenever the bar with its button is made.
+        if used?.elementsEqual(content?.items ?? [], by: ===) != true { reevaluate() }
         return result?.items ?? []
     }
 }
