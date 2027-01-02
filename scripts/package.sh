@@ -45,7 +45,6 @@ if [ -n "$objc" ]; then
   to=$work/objc; mkdir -p "$to/frameworks"
   tar -C "$sim/objc" --exclude=sim-swift/overlay/tmp --exclude='*.swiftsourceinfo' --exclude='*.swiftdoc' -c sim-swift | tar -C "$to" -x
   cp "$sim"/objc/frameworks/*.so "$to/frameworks/"
-  cp "$sim/objc/ProtocolReferences.o" "$to/"
   cp -r licenses THIRD_PARTY.md "$to/"  # of what is built into the frameworks. Those of the compiler are in sim-swift/licenses.
   cp -r compiler/patches "$to/changes"  # GNUstep Base is LGPL, so our changes to it go along
   echo "$version" > "$to/VERSION"
