@@ -38,6 +38,8 @@ public enum WKNavigationActionPolicy: Int, Sendable { case cancel = 0, allow, do
 public enum WKNavigationResponsePolicy: Int, Sendable { case cancel = 0, allow, download }
 public enum WKPermissionDecision: Int, Sendable { case prompt = 0, grant, deny }
 public enum WKMediaCaptureType: Int, Sendable { case camera = 0, microphone, cameraAndMicrophone }
+/// What the videos and sounds on a page do.
+public enum WKMediaPlaybackState: Int, Sendable { case none = 0, playing, paused, suspended }
 #endif
 /*@objc(WKMediaCaptureState)*/ public enum WKMediaCaptureState: Int, Sendable { case none = 0, active, muted }
 
