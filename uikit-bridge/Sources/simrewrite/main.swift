@@ -220,7 +220,7 @@ final class Collector: SyntaxVisitor {
     override func visit(_ n: AccessorBlockSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
 
     private func extend(_ key: String, _ n: some SyntaxProtocol, _ line: String) {
-        let around = condition(n), line = "UIKit._simExtend(\(key).self, " + line + "\n"
+        let around = condition(n), line = "UIKit::_simExtend(\(key).self, " + line + "\n"
         types[key]!.extended.append(around.isEmpty ? line : "#if \(around)\n\(line)#endif\n")
     }
     private func isObjC(_ a: AttributeListSyntax) -> Bool {
@@ -389,7 +389,7 @@ final class Rewriter: SyntaxVisitor {
         if name == "NSManaged", let v = n.parent?.parent?.as(VariableDeclSyntax.self), let b = v.bindings.first, let type = b.typeAnnotation?.type, isLayer {
             blank(n)
             let key = "\"\(b.pattern.trimmedDescription)\"", end = b.endPositionBeforeTrailingTrivia.utf8Offset
-            edits.append((end..<end, " { get { UIKit._simLayerValue(self, \(key)) as \(type.trimmedDescription) } set { UIKit._simSetLayerValue(self, newValue as \(type.trimmedDescription), \(key)) } }"))
+            edits.append((end..<end, " { get { UIKit::_simLayerValue(self, \(key)) as \(type.trimmedDescription) } set { UIKit::_simSetLayerValue(self, newValue as \(type.trimmedDescription), \(key)) } }"))
         } else if name == "NSManaged" { edits.append((range(n), n.parent?.parent?.is(FunctionDeclSyntax.self) == true ? "@_NSManagedFunction" : "@_NSManaged")) }
         if name == "UIApplicationMain" { edits.append((range(n), "@main")) }
         // Apple's newest SwiftUI has a macro of this name, which a view's own type of the same name doesn't hide
@@ -494,7 +494,7 @@ final class Rewriter: SyntaxVisitor {
     override func visitPost(_ n: ClassDeclSyntax) { path.removeLast() }
     /// The class may belong to the main actor, where UIKit asks from.
     private func answering(_ type: String, _ responds: Bool, _ forwards: Bool) -> String {
-        "extension \(type): @preconcurrency UIKit._SIMAnswering { public func _simResponds(_ s: UIKit.Selector) -> Bool { \(responds ? "responds(to: s)" : "_simOwn(s)") }; public func _simTarget(_ s: UIKit.Selector) -> Any? { \(forwards ? "forwardingTarget(for: s)" : "nil") } }\n"
+        "extension \(type): @preconcurrency UIKit::_SIMAnswering { public func _simResponds(_ s: UIKit.Selector) -> Bool { \(responds ? "responds(to: s)" : "_simOwn(s)") }; public func _simTarget(_ s: UIKit.Selector) -> Any? { \(forwards ? "forwardingTarget(for: s)" : "nil") } }\n"
     }
     /// The app's classes that a class inherits from, from the nearest on.
     private func ancestors(_ name: String) -> [String] {
@@ -659,7 +659,7 @@ final class Rewriter: SyntaxVisitor {
             if base == "NSObject" || base == "Foundation.NSObject", !above.contains(where: { module[$0]!.replaced.contains(swiftName("observeValue", ["forKeyPath", "of", "change", "context"])) }) {
                 for m in n.modifiers where m.name.text == "override" { blank(m) }
                 let end = parents.inheritedTypes.last!.endPositionBeforeTrailingTrivia.utf8Offset
-                edits.append((end..<end, ", UIKit._SIMKeyPathObserver"))
+                edits.append((end..<end, ", UIKit::_SIMKeyPathObserver"))
                 supers.append((n.id, "observeValue", "_simUnobserved"))
                 if !defaults.contains("import UIKit\n") { defaults += "import UIKit\n" }
             }
@@ -1671,17 +1671,17 @@ func table(_ types: [String: TypeInfo], _ all: [String: TypeInfo], file: String,
         actions += t.outlets.map { "m[\"set\(capitalized($0)):\"] = { o, a in o.\($0) = a(0); return nil }\n" }
         // UIKit asks a class for these names, so one that means something else stays out.
         let names = t.names.subtracting(t.late.filter { optionals[swiftName($0.name, $0.labels)] != nil && !mayAnswer($0) }.map { swiftName($0.name, $0.labels) })
-        let members = actions.isEmpty ? "[:]" : "m", make = actions.isEmpty ? "" : "\nvar m: [String: @MainActor @Sendable (\(type), UIKit._SIMArguments) -> Any?] = [:]\n\(actions.joined())"
-        out += when(t.condition, "extension \(name) { nonisolated \(generic ? "" : "fileprivate ")static func \(f)() { \(make)UIKit._simMembers(\(type).self, [\(names.sorted().map { "\"\($0)\"" }.joined(separator: ", "))], \(members)) } }")
+        let members = actions.isEmpty ? "[:]" : "m", make = actions.isEmpty ? "" : "\nvar m: [String: @MainActor @Sendable (\(type), UIKit::_SIMArguments) -> Any?] = [:]\n\(actions.joined())"
+        out += when(t.condition, "extension \(name) { nonisolated \(generic ? "" : "fileprivate ")static func \(f)() { \(make)UIKit::_simMembers(\(type).self, [\(names.sorted().map { "\"\($0)\"" }.joined(separator: ", "))], \(members)) } }")
         if t.hasOwnInit, !generic, isClass {
-            out += when(t.condition, "extension \(name) { nonisolated fileprivate static func \(f)_new() { UIKit._simInit(\(name).self) { \(name)() } } }")
+            out += when(t.condition, "extension \(name) { nonisolated fileprivate static func \(f)_new() { UIKit::_simInit(\(name).self) { \(name)() } } }")
             calls.append(when(t.condition, "\(name).\(f)_new()"))
         }
-        if !generic { calls.append(when(t.condition, "\(name).\(f)()")) } else if t.isClass, kind == .first { out += when(t.condition, "extension \(name): UIKit._SIMGeneric {}") }
+        if !generic { calls.append(when(t.condition, "\(name).\(f)()")) } else if t.isClass, kind == .first { out += when(t.condition, "extension \(name): UIKit::_SIMGeneric {}") }
     }
-    let uikit = internalImports && out.contains(": UIKit._SIMGeneric {}") ? "\npublic import UIKit\n" : "\nimport UIKit\n"
+    let uikit = internalImports && out.contains(": UIKit::_SIMGeneric {}") ? "\npublic import UIKit\n" : "\nimport UIKit\n"
     guard !calls.isEmpty else { return out.isEmpty ? "" : uikit + out }
-    return uikit + out + "@used @section(\".init_array\") private let _simLoad_\(id): @convention(c) () -> Void = { UIKit._simRegister {\n\(calls.joined())} }\n"
+    return uikit + out + "@used @section(\".init_array\") private let _simLoad_\(id): @convention(c) () -> Void = { UIKit::_simRegister {\n\(calls.joined())} }\n"
 }
 
 var files: [String] = [], output = ".", map = "", moduleName = "", framework: [String: [String: String]] = [:]
@@ -1815,7 +1815,7 @@ let written = try spread(parsed) { (f, bytes, tree, types) -> (String, String)? 
     if usesUIKit {
         for (name, t) in types.sorted(by: { $0.key < $1.key }) where t.isClass {
             // See _SIMResponder. A subclass of it could not call its `super.init()`
-            if t.parent == "UIResponder", !declared.contains("UIResponder"), all[name]?.hasInit != true, !all.values.contains(where: { $0.parent == name || $0.parent.hasSuffix("." + name) }) { r.edits.append((t.parentRange, "UIKit._SIMResponder")) }
+            if t.parent == "UIResponder", !declared.contains("UIResponder"), all[name]?.hasInit != true, !all.values.contains(where: { $0.parent == name || $0.parent.hasSuffix("." + name) }) { r.edits.append((t.parentRange, "UIKit::_SIMResponder")) }
             let kind = tables(name, all)
             guard kind != .none else { continue }
             let own = parsed.filter { $0.0 == f || $0.3[name].map { !$0.isClass && !$0.actions.isEmpty && $0.condition.isEmpty } ?? false }
