@@ -603,7 +603,7 @@ private struct NavigationBarHost: View {
             // On an iPad a page shows sharp beside the row of tabs, and its scroll view fades only behind the status bar.
             let isUnderTabs = usesGlass && topTabsHeight > 0 && !hasTabsInSidebar && content.background == nil
             let isOverContent = content.backgroundVisibility == .visible || content.backgroundVisibility == .automatic && (offset > (isSearching ? 0 : max((title.stops.last ?? 0) - 1, 0)) || usesGlass && !isLarge && title.isCovered.get())
-            NavigationBar(bar: content.asShown, search: title, isSearching: isSearching, isRoot: previous == nil, isLarge: isLarge, collapsed: isLarge ? min(max(offset - fold, 0), title.hasSubtitle.get() && title.subtitleHeight.get() > 0 ? title.height : TitleCollapse.titleHeight) : 0, titleHeight: title.height, fold: fold, floats: floats, backTitle: previous?.get().title.flatMap { $0.isBlank ? nil : $0 }, back: back)
+            NavigationBar(bar: content.asShown, search: title, isSearching: isSearching, isFieldOpen: title.isSearching.get(), isRoot: previous == nil, isLarge: isLarge, collapsed: isLarge ? min(max(offset - fold, 0), title.hasSubtitle.get() && title.subtitleHeight.get() > 0 ? title.height : TitleCollapse.titleHeight) : 0, titleHeight: title.height, fold: fold, floats: floats, backTitle: previous?.get().title.flatMap { $0.isBlank ? nil : $0 }, back: back)
                 .testContainer("navigationBar", identifier: content.title)
                 .background(isOverContent ? content.background ?? (usesGlass ? content.hasPinnedHeaders || isSoft || isUnderTabs ? AnyShapeStyle(Color.clear) : AnyShapeStyle(ScrollEdgeStyle(isGrouped: content.isGrouped)) : AnyShapeStyle(Material.bar)) : AnyShapeStyle(Color.clear))
                 .overlay(alignment: .bottom) { if isOverContent { if usesGlass { if !content.hasPinnedHeaders, !isSoft, !isUnderTabs { Color.primary.opacity(0.1).frame(height: 1 / 3).ignoresSafeArea(edges: .horizontal) } } else { Divider().ignoresSafeArea(edges: .horizontal) } } }
@@ -753,7 +753,7 @@ struct NavigationBar: View {
     /// In a wide window the buttons that a view gets from the outside come before its own.
     private var entries: [ToolbarEntry] { isWide || hasWindowButtons ? bar.items.enumerated().sorted { ($1.element.layer, $0.offset) < ($0.element.layer, $1.offset) }.map(\.element) : bar.items }
     var hasInlineSearch: Bool { bar.hasInlineSearch(isPad: isWide, sizeClass) }
-    let bar: BarContent, search: TitleCollapse, isSearching: Bool, isRoot: Bool, isLarge: Bool, collapsed: CGFloat, titleHeight: CGFloat, fold: CGFloat, floats: Bool, backTitle: Text?, back: @MainActor () -> Void
+    let bar: BarContent, search: TitleCollapse, isSearching: Bool, /** Also while the title and the buttons stay during a search. */ isFieldOpen: Bool, isRoot: Bool, isLarge: Bool, collapsed: CGFloat, titleHeight: CGFloat, fold: CGFloat, floats: Bool, backTitle: Text?, back: @MainActor () -> Void
     private func ordered(_ side: ToolbarItemPlacement.Side) -> [ToolbarEntry] {
         let all = shownItems.filter { $0.placement.side == side }
         return all.filter { !$0.placement.isLast } + all.filter(\.placement.isLast)
@@ -939,13 +939,12 @@ struct NavigationBar: View {
             }
             if let content = bar.search, !floats, !hasInlineSearch, fold < search.searchHeight {
                 // Searching replaces the title and buttons until Cancel, unless the app keeps them.
-                let isSearching = search.isSearching.get()
-                SearchRow(search: content, title: search, isSearching: isSearching, fold: fold)
+                SearchRow(search: content, title: search, isSearching: isFieldOpen, fold: fold)
                 .geometryGroup()  // The button that comes in stays level with the field.
-                .padding(usesGlass ? EdgeInsets(top: 0, leading: 16, bottom: min(10, search.searchHeight - fold), trailing: 16) : EdgeInsets(top: self.isSearching ? isWide ? 7 : 8 + 2 / 3 : 1, leading: isWide ? margin : 16, bottom: self.isSearching ? 7 + 1 / 3 : 15, trailing: isWide ? margin : 16))
-                .offset(y: self.isSearching ? 0 : search.pull.get())
-                .barElement(isSearching ? nil : .search)
-                if isSearching, let scopes = bar.scopes { ScopeBar(scopes: scopes, search: content) }
+                .padding(usesGlass ? EdgeInsets(top: 0, leading: 16, bottom: min(10, search.searchHeight - fold), trailing: 16) : EdgeInsets(top: isSearching ? isWide ? 7 : 8 + 2 / 3 : 1, leading: isWide ? margin : 16, bottom: isSearching ? 7 + 1 / 3 : 15, trailing: isWide ? margin : 16))
+                .offset(y: isSearching ? 0 : search.pull.get())
+                .barElement(isFieldOpen ? nil : .search)
+                if isFieldOpen, let scopes = bar.scopes { ScopeBar(scopes: scopes, search: content) }
             }
         }
         .onChange(of: isNarrowSearch, initial: true) { if sharesRow { tabsAreAway?.set(isNarrowSearch, transaction: .current) } }
