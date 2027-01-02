@@ -16,6 +16,11 @@ static NSMutableArray *gLog;
 @implementation SceneDelegate
 - (void)scene:(UIScene *)s willConnectToSession:(UISceneSession *)x options:(UISceneConnectionOptions *)o { [gLog addObject:self.window.rootViewController ? @"window" : @"no window"]; }
 @end
+// A property of UIView declared again gets its own variable, as SVProgressHUD expects.
+@interface OwnColorView : UIView @property(nonatomic, strong) UIColor *backgroundColor; @end
+@implementation OwnColorView
+- (BOOL)keepsOwnColor { self.backgroundColor = UIColor.redColor; return _backgroundColor == UIColor.redColor && !self.layer.backgroundColor; }
+@end
 @interface MarkView : UIView
 @property(nonatomic) NSInteger mark;
 @end
@@ -87,6 +92,7 @@ int main(int argc, char **argv) {
     SIMHostAdvance(0.1);
     NSArray *want = @[ @"window", @"initWithCoder", @"awake 7", @"viewDidLoad" ];
     CHECK([gLog isEqual:want]);
+    CHECK([[OwnColorView new] keepsOwnColor]);
     if (![gLog isEqual:want]) NSLog(@"%@", gLog);
     UIWindow *w = UIApplication.sharedApplication.windows.firstObject;
     UINavigationController *n = (UINavigationController *)w.rootViewController;
@@ -141,6 +147,7 @@ int main(int argc, char **argv) {
     BadgeViewController *b = [BadgeViewController new];
     [b loadViewIfNeeded];
     CHECK([b.badge.text isEqual:@"Badge"] && b.view.bounds.size.width == 120);
+    CHECK(b.badge.userInteractionEnabled);  // unless the file says no
     UIVisualEffectView *blur = (UIVisualEffectView *)b.view.subviews.lastObject;
     CHECK([blur isKindOfClass:[UIVisualEffectView class]] && [blur.effect isEqual:[UIBlurEffect effectWithStyle:UIBlurEffectStyleLight]] && blur.frame.origin.x == 60);
     // A page from a storyboard in a framework, whose own view says that constraints place it, fills the container that holds it.

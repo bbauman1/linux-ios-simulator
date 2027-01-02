@@ -396,6 +396,18 @@ final class Rewriter: SyntaxVisitor {
     init(_ module: [String: TypeInfo], _ declared: Set<String>, _ framework: [String: [String: String]]) { self.module = module; self.declared = declared; self.framework = framework; super.init(viewMode: .sourceAccurate) }
 
     private func blank(_ n: some SyntaxProtocol) { edits.append((range(n), "")) }
+    /// Properties that hold a class are known before the first method: some stand below it.
+    override func visit(_ n: SourceFileSyntax) -> SyntaxVisitorContinueKind {
+        func look(_ members: MemberBlockItemListSyntax) {
+            for m in members {
+                if let v = m.decl.as(VariableDeclSyntax.self) {
+                    for b in v.bindings { if let t = b.typeAnnotation?.type.trimmedDescription, t.contains(".Type"), let v = viewType(t) { viewTypes[b.pattern.trimmedDescription] = v } }
+                } else if let inner = m.decl.asProtocol(DeclGroupSyntax.self) { look(inner.memberBlock.members) }
+            }
+        }
+        for s in n.statements { if let d = s.item.asProtocol(DeclGroupSyntax.self) { look(d.memberBlock.members) } }
+        return .visitChildren
+    }
 
     override func visit(_ n: AttributeSyntax) -> SyntaxVisitorContinueKind {
         let name = n.attributeName.trimmedDescription
@@ -992,7 +1004,7 @@ final class Rewriter: SyntaxVisitor {
                 edits.append((range(base).upperBound..<range(call.arguments.first!.expression).lowerBound, ", frame: "))
                 edits.append((range(base).lowerBound..<range(base).lowerBound, "_new("))
                 edits.append((range(call).upperBound..<range(call).upperBound, " as! \(type)"))
-            } else if [["frame", "collectionViewLayout"], ["frame", "style"], ["identifier", "source", "destination"]].contains(call.arguments.map { $0.label?.text ?? "" }) {
+            } else if [["frame", "collectionViewLayout"], ["frame", "style"], ["identifier", "source", "destination"], ["reuseIdentifier"], ["style", "reuseIdentifier"]].contains(call.arguments.map { $0.label?.text ?? "" }) {
                 edits.append((range(base).upperBound..<range(call.arguments.first!).lowerBound, ", "))
                 edits.append((range(base).lowerBound..<range(base).lowerBound, "(_new("))
                 edits.append((range(call).upperBound..<range(call).upperBound, " as! \(type))"))
@@ -1006,7 +1018,11 @@ final class Rewriter: SyntaxVisitor {
                 let next = n.parent?.as(ExprListSyntax.self).flatMap { list in list.index(of: ExprSyntax(n)).flatMap { i in list.index(after: i) < list.endIndex ? list[list.index(after: i)].trimmedDescription : nil } }
                 // `((…).boolValue)!`
                 let unwrapped = n.parent?.parent?.parent?.as(TupleExprSyntax.self)?.parent?.is(ForceUnwrapExprSyntax.self) == true
-                let asked = next == "??" || unwrapped || n.parent?.parent?.is(OptionalBindingConditionSyntax.self) == true
+                // `(…).doubleValue!`
+                if let direct = n.parent?.as(ForceUnwrapExprSyntax.self) { blank(direct.exclamationMark) }
+                // NSString's name for it, which Objective-C's numbers know too
+                if name == "integerValue" { edits.append((range(n.declName), "intValue")) }
+                let asked = next == "??" || unwrapped || staysOptional(n) || n.parent?.parent?.is(OptionalBindingConditionSyntax.self) == true
                 edits.append((range(c).lowerBound..<range(c).lowerBound, "_simNumber")); edits.append((range(c).upperBound..<range(c).upperBound, asked ? "?" : "!"))
             }
             if let item = base.as(OptionalChainingExprSyntax.self)?.expression.as(SubscriptCallExprSyntax.self), objectTables.contains(item.calledExpression.trimmedDescription) {
@@ -1023,7 +1039,8 @@ final class Rewriter: SyntaxVisitor {
             let item = chained.as(SubscriptCallExprSyntax.self).map { objectTables.contains($0.calledExpression.trimmedDescription) } ?? false
             if objects.contains(chained.trimmedDescription) || item || tuple?.elements.count == 1 && tuple!.elements.first!.trimmedDescription.hasSuffix(" AnyObject")
                 || closure?.statements.last?.trimmedDescription.hasSuffix(" as AnyObject") == true {
-                let all = range(base); edits.append((all.lowerBound..<all.lowerBound, "_simValue(")); edits.append((range(chained).upperBound..<all.upperBound, isOptional ? ")?" : ")!"))
+                let all = range(base); edits.append((all.lowerBound..<all.lowerBound, "_simValue(")); edits.append((range(chained).upperBound..<all.upperBound, isOptional || staysOptional(n) ? ")?" : ")!"))
+                if !isOptional, let direct = n.parent?.as(ForceUnwrapExprSyntax.self) { blank(direct.exclamationMark) }
             }
         }
         // `((touches as NSSet).anyObject()! as AnyObject).location(in: self)`, which Xcode wrote when it converted old Swift
@@ -1056,6 +1073,10 @@ final class Rewriter: SyntaxVisitor {
         if optionals[name] != nil, owner.hasSuffix("delegate?") || owner.hasSuffix("delegate") || owner.hasSuffix("datasource?") || owner.hasSuffix("datasource"),
            n.parent?.is(FunctionCallExprSyntax.self) != true { wrap(ExprSyntax(n), name) }
         return .visitChildren
+    }
+    /// `let frame = (info[key] as AnyObject).cgRectValue`. What is found on AnyObject unwraps itself, but a variable without a type gets the optional.
+    private func staysOptional(_ n: MemberAccessExprSyntax) -> Bool {
+        n.parent?.is(InitializerClauseSyntax.self) == true && n.parent?.parent?.as(PatternBindingSyntax.self).map { $0.typeAnnotation == nil } == true
     }
     /// Optional members have a default, which says that it ran. Then the whole chain gives nil.
     private func wrap(_ e: ExprSyntax, _ name: String) {
@@ -1393,6 +1414,8 @@ final class Rewriter: SyntaxVisitor {
         } else if let c = n.calledExpression.as(OptionalChainingExprSyntax.self), let m = c.expression.as(MemberAccessExprSyntax.self), m.base != nil, let name = optional(m.declName.baseName.text, n) {
             blank(c.questionMark)
             if optionals[name] == true { wrap(ExprSyntax(n), name) }
+        } else if let c = n.calledExpression.as(ForceUnwrapExprSyntax.self), let m = c.expression.as(MemberAccessExprSyntax.self), m.base != nil, optional(m.declName.baseName.text, n) != nil {
+            blank(c.exclamationMark)  // `delegate.collectionView!(view, layout: self, sizeForItemAt: path)`
         }
         return .visitChildren
     }
