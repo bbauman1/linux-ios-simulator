@@ -508,7 +508,7 @@ public enum ToolSteps {
     static func enumerateAtOnce(_ text: String) -> String? {
         // An app's own method of that name has no range, or it stands in the file.
         guard text.contains("enumerateMatches(in:"), !text.contains(#/func enumerateMatches\(in [^)]*\brange\b/#) else { return nil }
-        let result = text.replacing(#/\benumerateMatches(\(in:[^{}]*?\brange:)/#) { "_simEnumerateMatches\($0.1)" }
+        let result = text.replacing(#/\benumerateMatches(\(in:[^{}]*?\brange:)/#.wordBoundaryKind(.simple)) { "_simEnumerateMatches\($0.1)" }
         return result == text ? nil : result
     }
 

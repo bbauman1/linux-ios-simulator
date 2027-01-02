@@ -59,7 +59,7 @@ open class JSContext: NSObject, @unchecked Sendable {
   }
   /// What `jsValueRef` and the C functions gave out. It lives as long as the context, in place of Apple's garbage collector.
   private var given: [OpaquePointer] = []
-  func give(_ value: OpaquePointer) -> JSValueRef { use { given.append(js_retain(raw, value)!) }; return value }
+  func give(_ value: OpaquePointer) -> JSValueRef { use { given.append(js_retain(raw, value)!); return given.last! } }
   deinit { if !given.isEmpty { virtualMachine.use(raw) { for value in given { js_release(raw, value) } } }; if let thrown { virtualMachine.use(raw) { js_release(raw, thrown) } }; virtualMachine.freeContext(raw) }
   open var exception: JSValue! {
     get { thrown.map { old in JSValue(owned: use { js_retain(raw, old)! }, self) } }
