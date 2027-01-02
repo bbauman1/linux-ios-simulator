@@ -381,7 +381,7 @@ public struct NavigationStack<Data, Root: View>: View {
         return VStack(spacing: 0) {
             NavigationBarHost(bar: bar, title: title, previous: previous.map(store.bar(for:)) ?? leave.map { _ in previousBar ?? bar }, floats: floats, back: leave ?? pop, isBelowBar: moreTab != nil).zIndex(1)
             // Content that is too large sticks out on both sides, and the bars stay.
-            content.frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+            Page(content: content).frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
                 .modifyItems { ContentTopItem($0, id: $1, env: $2, title: title) }
                 .environment(\.titleCollapse, title).environment(\.moreTab, nil)
                 .environment(\.outerSearch, nil)
@@ -593,6 +593,7 @@ struct DestinationView: View {
     var body: some View { (destination.get() ?? any?.get())?.make(value) ?? AnyView(Image(systemName: "exclamationmark.triangle.fill")) }
 }
 private struct NavigationBarHost: View {
+    @Environment(\.tabBarEdge) private var tabBarEdge
     @Environment(\.softEdgeEffects) private var softEdges
     @Environment(\.topTabsHeight) private var topTabsHeight
     @Environment(\.hasTabsInSidebar) private var hasTabsInSidebar
@@ -622,7 +623,9 @@ private struct NavigationBarHost: View {
                 .overlay(alignment: .bottom) { if isOverContent { if usesGlass { if !content.hasPinnedHeaders, !isSoft, !isUnderTabs { Color.primary.opacity(0.1).frame(height: 1 / 3).ignoresSafeArea(edges: .horizontal) } } else { Divider().ignoresSafeArea(edges: .horizontal) } } }
                 // On glass it counts without a background too.
                 .barScheme(isOverContent || usesGlass ? content.scheme : nil)
-                .transformPreference(StatusBarKey.self) { if isOverContent || usesGlass, let scheme = content.scheme { $0.scheme = scheme } }
+                .transformEnvironment(\.self) { if !usesGlass, isOverContent, content.scheme == .dark, $0.tintColor == Color.blue.resolve(in: $0) { $0.tint = AnyShapeStyle(Color.white) } }
+                .transformPreference(StatusBarKey.self) { // Inside of tabs the status bar stays as it is (page `bar-colors` of test-apps/29-used-swiftui).
+                    if isOverContent || usesGlass, tabBarEdge == nil, let scheme = content.scheme { $0.scheme = scheme } }
                 // On iPhones with a Dynamic Island the bar starts a little above the safe area.
                 .padding(.top, isInSheet || usesGlass || hasSmallTitles || isWide || isBelowBar ? 0 : -5 - 1 / 3)
                 // With the field at the bottom, a search takes the whole bar away.
@@ -668,8 +671,8 @@ final class PreferenceStopNode<Content: View, K: PreferenceKey>: Node {
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        stops = (view as! PreferenceStop<Content, K>).stops
-        child = reconcile(child, apart { (view as! PreferenceStop<Content, K>).content as any View }, env)
+        stops = look(view, as: PreferenceStop<Content, K>.self) { $0.pointee.stops }
+        child = reconcile(child, apart { look(view, as: PreferenceStop<Content, K>.self) { $0.pointee.content as any View } }, env)
     }
     override func preference<Other: PreferenceKey>(_ key: Other.Type) -> Other.Value? { stops && key == K.self ? nil : super.preference(key) }
     override func preferenceRevisions<Other: PreferenceKey>(_ key: Other.Type) -> [Int] { stops && key == K.self ? [] : super.preferenceRevisions(key) }
@@ -688,7 +691,7 @@ final class PreferenceReporterNode<Content: View, K: PreferenceKey>: Node {
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        child = reconcile(child, apart { (view as! PreferenceReporter<Content, K>).content as any View }, env)
+        child = reconcile(child, apart { look(view, as: PreferenceReporter<Content, K>.self) { $0.pointee.content as any View } }, env)
         host.observePreferences(self, isEarly: true) { [unowned self] in
             let version = host.preferenceVersion(K.self)
             if let version, version == checkedVersion { return }
@@ -705,7 +708,7 @@ final class PreferenceReporterNode<Content: View, K: PreferenceKey>: Node {
             let revisions = child?.preferenceRevisions(K.self) ?? []
             guard revisions != reported else { return }
             reported = revisions
-            (self.view as! PreferenceReporter<Content, K>).action(child?.preference(K.self) ?? K.defaultValue)
+            look(self.view, as: PreferenceReporter<Content, K>.self) { $0.pointee.action }(child?.preference(K.self) ?? K.defaultValue)
         }
     }
     override func willUnmount() { host.stopObservingPreferences(self) }
@@ -1119,6 +1122,10 @@ struct BarLayout: Layout {
                 let smaller = ProposedViewSize(width: max(room, 0), height: bounds.height), width = subviews[0].sizeThatFits(smaller).width
                 if width <= room || room == aside { (offer, leading) = (smaller, width); break }
             }
+        } else if leading > end - bounds.minX {
+            // No title between them, but many buttons at the end.
+            offer = ProposedViewSize(width: max(end - bounds.minX, 0), height: bounds.height)
+            leading = subviews[0].sizeThatFits(offer).width
         }
         let start = leading > 0 ? bounds.minX + leading + gap : bounds.minX
         subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading, proposal: offer)
@@ -1199,9 +1206,9 @@ public struct NavigationLink<Label: View, Destination: View>: View {
     @ViewBuilder private var button: some View {
         // In another button, as in a style that borrows the look of a row with an arrow, only that button takes the tap.
         if isInButton { row } else {
-            let button = Button(action: open) { row.environment(\.linkOfRow, isInList && !isDisabled ? open : nil).transformEnvironment(\.self) { if isShown || isChosen, !(usesGlass && isFirstOfThree) { $0 = $0.chosenInSidebar } } }
+            let button = Button(action: open) { row.transformEnvironment(\.self) { if isShown || isChosen, !(usesGlass && isFirstOfThree) { $0 = $0.chosenInSidebar } } }
                 .disabled(isDisabled)
-            if isInList { button.buttonStyle(.plain).trait { $0.list.showsBadge = true; $0.list.isOpen = isShown; if case .value(let value)? = target { $0.list.link = value } } } else { button }
+            if isInList { button.buttonStyle(.plainRow).trait { $0.list.showsBadge = true; $0.list.isOpen = isShown; if case .value(let value)? = target { $0.list.link = value } } } else { button }
         }
     }
     /// Whether it is, or is in, the chosen row of a sidebar. A button's style would take the colors of that away.
@@ -1302,7 +1309,7 @@ struct PresentationRoot<Content: View>: View {
         let full = usesGlass && !isWide ? presented.filter { $0.kind == .sheet && !partial.contains($0.id) }.map(\.id) : []
         ZStack {
             // A cover takes the whole window, so what is under it stays alive without drawing.
-            Single(content: content).modifyItems { [container] in AnchorItem($0, id: $0.id, env: $2) { container.report($0.size, $1) } }.environment(\.containerSize, container).avoidsKeyboard()
+            Single(content: Page(content: content)).modifyItems { [container] in AnchorItem($0, id: $0.id, env: $2) { container.report($0.frame.size, $1) } }.environment(\.containerSize, container).avoidsKeyboard()
                 .environment(\.isTintDimmed, !usesGlass && (isSharing || presented.contains { $0.kind != .floating }))
                 .environment(\.areControlsDimmed, isSharing || presented.contains { $0.kind != .floating || $0.anchor?.style == .popover })
                 .effect { [isBehindMenu = presented.contains { $0.kind == .floating }, isBlocked = (blocker != nil || isSharing) && !AccessibilityElement.isTested] in
@@ -1326,6 +1333,7 @@ struct PresentationRoot<Content: View>: View {
             if holdsPreview { (isPlain ? Color.black.opacity(preferredScheme ?? scheme == .dark ? 0.48 : 0.2) : Color(red: 24 / 255, green: 19 / 255, blue: 42 / 255).opacity(0.212)).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true).transition(.opacity) }
             // A sheet or cover brings its own buttons for the keyboard.
             ForEach(presented) { item in PresentationView(opened: item, latest: latest, depths: depths, isBehind: full.contains(item.id) && full.last != item.id, isOver: full.contains(item.id) && full.first != item.id, setFull: { isFull in if isFull == partial.contains(item.id) { withAnimation(.present) { if isFull { partial.remove(item.id) } else { partial.insert(item.id) } } } })
+                .modifier(OwnColorScheme(isCover: item.kind == .cover))
                 // Only half-height sheets hand on what they present. The preview of a held row has that row's menu in it, which would open itself again.
                 .stopsPreference(PresentationKey.self, item.kind != .sheet && item.kind != .popover)
                 // The status bar goes by what is behind a sheet.
@@ -1352,10 +1360,24 @@ struct PresentationRoot<Content: View>: View {
         .observePreference(KeyboardBarKey.self) { editing?.bar.set($0, transaction: .current) }
         .environment(\.editMode, $editMode)
         .observePreference(PreferredColorSchemeKey.self) { preferredScheme = $0 }
-        .modifyItems { [fills = preferredScheme != nil] in WindowColorItem($0, id: $1, env: $2, fills: fills) }
+        .modifyItems { [fills = isWindow && preferredScheme != nil] in WindowColorItem($0, id: $1, env: $2, fills: fills) }
         .environment(\.colorScheme, preferredScheme ?? scheme)
     }
 }
+/// `preferredColorScheme` counts for the sheet, popover or cover that it is in, and for nothing around it.
+private struct OwnColorScheme: ViewModifier {
+    let isCover: Bool
+    @State private var preferred: ColorScheme?
+    @Environment(\.colorScheme) private var scheme
+    func body(content: Content) -> some View {
+        content.environment(\.colorScheme, preferred ?? scheme).environment(\.presenterScheme, scheme)
+            .transformPreference(StatusBarKey.self) { [preferred] in if isCover, $0.scheme == nil { $0.scheme = preferred } }
+            .observePreference(PreferredColorSchemeKey.self) { preferred = $0 }
+            .stopsPreference(PreferredColorSchemeKey.self, true)
+    }
+}
+private struct PresenterSchemeKey: EnvironmentKey { static var defaultValue: ColorScheme? { nil } }
+extension EnvironmentValues { var presenterScheme: ColorScheme? { get { self[PresenterSchemeKey.self] } set { self[PresenterSchemeKey.self] = newValue } } }
 struct PresentationView: View {
     let opened: Presentation
     var latest: StateLocation<[Presentation]>?
@@ -1367,7 +1389,7 @@ struct PresentationView: View {
     var body: some View {
         let item = latest?.get().first { $0.id == opened.id } ?? opened
         switch item.kind {
-        case .cover: item.content.frame(maxWidth: .infinity, maxHeight: .infinity).avoidsKeyboard().background(Color.systemBackground).transition(.parts(insertion: [.window(.bottom, 1)], removal: [.window(.bottom, 1)])).zoomsFromSource()
+        case .cover: Page(content: item.content).frame(maxWidth: .infinity, maxHeight: .infinity).avoidsKeyboard().background(Color.systemBackground).transition(.parts(insertion: [.window(.bottom, 1)], removal: [.window(.bottom, 1)])).zoomsFromSource()
         case .sheet where isWide:
             CardSheet(item: item, setFull: setFull)
         case .sheet:
@@ -1507,6 +1529,7 @@ struct PresentationSource<Content: View, Presented: View>: View {
                     $0.isTintDimmed = false
                     $0.areControlsDimmed = false
                     $0.isInList = false
+                    $0.surface = nil
                 }
             list.append(Presentation(id: id, kind: kind, anchor: anchor, content: AnyView(view), dismiss: dismiss))
         }
@@ -1583,7 +1606,7 @@ struct AlertBody<Message: View, Actions: View>: View {
     private var hasHeader: Bool { title != nil || !(message is EmptyView) }
     private var glass: some View {
         VStack(alignment: .leading, spacing: isDialog ? 20 : 21) {
-            VStack(alignment: .leading, spacing: 8) { title?.font(.system(size: 17, weight: .semibold)); message.font(.system(size: 15)).lineSpacing(1.6).foregroundStyle(Color.adaptive(0x3C3C43, 0xFFFFFF, 0.6, 0.36)) }.environment(\.avoidsOrphans, true).padding(EdgeInsets(top: 22, leading: 30, bottom: 0, trailing: 30))
+            if !isDialog || hasHeader { VStack(alignment: .leading, spacing: 8) { title?.font(.system(size: 17, weight: .semibold)); message.font(.system(size: 15)).lineSpacing(1.6).foregroundStyle(Color.adaptive(0x3C3C43, 0xFFFFFF, 0.6, 0.36)) }.environment(\.avoidsOrphans, true).padding(EdgeInsets(top: 22, leading: 30, bottom: 0, trailing: 30)) }
             ChildrenReader(actions.environment(\.isInAlert, true).environment(\.prominentTint, tintColor).fontWeight(.medium).tint(Color.primary)) { children in
                 let fields = children.filter(\.traits.isTextInput), children = children.filter { !$0.traits.isTextInput }
                 let cancel = children.filter { $0.traits.buttonRole == .cancel }, others = children.filter { $0.traits.buttonRole != .cancel }
@@ -1599,7 +1622,7 @@ struct AlertBody<Message: View, Actions: View>: View {
                         VStack(spacing: 8) { ForEach(others + cancel) { choice(AnyView($0.modifyItems { AlertActionItem($0, id: $1, env: $2, dismiss: dismiss) }), $0.traits.buttonRole) } }
                     }
                 }
-                .padding(EdgeInsets(top: 0, leading: 16, bottom: 16, trailing: 16))
+                .padding(EdgeInsets(top: isDialog && !hasHeader ? 16 : 0, leading: 16, bottom: 16, trailing: 16))
             }
         }
         .frame(width: isDialog ? (isWide ? 288 : 240) : 320)
@@ -1798,7 +1821,7 @@ struct TabItemKey: PreferenceKey {
 extension View {
     nonisolated public func tabItem<V: View>(@ViewBuilder _ label: () -> V) -> some View {
         let label = label(), content = (label as? any StackedContent)?.stacked ?? AnyView(label)
-        return Single(content: self).tabVisibility().preference(key: TabItemKey.self, value: [.init(label: content)])
+        return Single(content: Page(content: self)).tabVisibility().preference(key: TabItemKey.self, value: [.init(label: content)])
     }
 }
 /// Which of more than five tabs have a place in the bar. On iOS 27.2 pinned tabs and search do, and the first of the
@@ -1957,7 +1980,7 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
                 }
                 .avoidsKeyboard()
                 if !isWide { pages.modifyItems { [edge] in ContentBottomItem($0, id: $1, env: $2, edge: edge) } }
-                if isWide { TopTabs(labels: labels, current: current, isHidden: isBarHidden, showsSidebar: showsSidebar, covers: isSideways != true, setSidebar: setSidebar, select: select, pages: pages).environment(\.roomBesideTabs, roomBesideTabs).environment(\.tabsAreAway, tabsAreAway) } else if isBarHidden {} else { let (labels, current, select) = inBar(current, select); if usesGlass { GlassTabBar(labels: labels, current: current, edge: edge, select: select).testContainer("tabBar", label: Text(verbatim: "Tab Bar")).barScheme(look.scheme).zIndex(1) } else { HStack(spacing: 0) {
+                if isWide { TopTabs(labels: labels, current: current, isHidden: isBarHidden, showsSidebar: showsSidebar, covers: isSideways != true, setSidebar: setSidebar, select: select, pages: pages).environment(\.roomBesideTabs, roomBesideTabs).environment(\.tabsAreAway, tabsAreAway) } else if isBarHidden {} else { let (labels, current, select) = inBar(current, select); if usesGlass { GlassTabBar(labels: labels, current: current, edge: edge, select: select, hasScheme: look.scheme != nil).testContainer("tabBar", label: Text(verbatim: "Tab Bar")).barScheme(look.scheme).zIndex(1) } else { HStack(spacing: 0) {
                     ForEach(Array(labels.enumerated()), id: \.offset) { offset, item in
                         Button { select(offset) } label: {
                             TabLabel(content: item.label).foregroundStyle(offset == current ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.gray))
@@ -2056,6 +2079,9 @@ struct TabLabel: View {
                         if let title = children.first(where: { !$0.traits.isImage }) { title.padding(.top, usesGlass ? 39 + 1 / 3 : 36) }
                     }
                 }
+            } else if !iconOnly, !isLow, children.count == 1, let title = children.first, title.traits.textLeading != nil {
+                // A title keeps its place below the picture that isn't there.
+                title.padding(.top, usesGlass ? 39 + 1 / 3 : 36)
             } else { ZStack(alignment: iconOnly ? .center : .top) { ForEach(children) { $0 } } }
         }
         .environment(\.isTabLabel, true).font(iconOnly ? .system(size: 18, weight: .medium) : isLow ? .system(size: 13) : .system(size: 10, weight: .medium))

@@ -10,6 +10,10 @@ private func duration(_ info: [AnyHashable: Any]?) -> Double { (info?["duration"
 
 final class Jump: UIStoryboardSegue { override func perform() { identifierSeen = identifier } }
 @MainActor private var identifierSeen: String?
+/// As R.swift makes them: a segue of a type that is only known to the caller.
+@MainActor private func typed<S: UIStoryboardSegue>(_ type: S.Type, _ done: @escaping () -> Void) -> S {
+  S(identifier: "made", source: UIViewController(), destination: UIViewController(), performHandler: done)
+}
 @MainActor private func jump(_ type: UIStoryboardSegue.Type?) -> UIStoryboardSegue? {
     guard let type = type else { return nil }
     return type.init(identifier: "jump", source: UIViewController(), destination: UIViewController())
@@ -57,6 +61,10 @@ final class Sizer: NSObject, UICollectionViewDelegateFlowLayout {
         let segue = jump(Jump.self)
         segue?.perform()
         check(segue is Jump && identifierSeen == "jump", "segue")
+        var performed = 0
+        let own = typed(Jump.self) { performed += 1 }
+        typed(UIStoryboardSegue.self) { performed += 1 }.perform()
+        check(type(of: own) == Jump.self && own.identifier == "made" && performed == 1, "segue of a generic type")
         Item().prepareForInterfaceBuilder()
         let traits: UIFontDescriptor.SymbolicTraits = [.traitExpanded, .traitCondensed, .traitVertical, .traitUIOptimized, .traitTightLeading, .traitLooseLeading]
         check(traits.rawValue == 0x19860, "traits")

@@ -2,7 +2,7 @@
 #import <UIKit/UIViewController.h>
 #import <UIKit/UIViewPropertyAnimator.h>
 NS_ASSUME_NONNULL_BEGIN
-@class UITraitOverrides;
+@class UITraitOverrides, UIVisualEffect;
 @class UIPresentationController, UIBarButtonItem;
 typedef NSString *UITransitionContextViewControllerKey NS_TYPED_ENUM;
 extern UITransitionContextViewControllerKey const UITransitionContextFromViewControllerKey;
@@ -75,6 +75,8 @@ extern UITransitionContextViewKey const UITransitionContextToViewKey;
 - (BOOL)animateAlongsideTransition:(void (^_Nullable)(id<UIViewControllerTransitionCoordinatorContext> context))animation completion:(void (^_Nullable)(id<UIViewControllerTransitionCoordinatorContext> context))completion;
 /// For a view outside the container of the transition.
 - (BOOL)animateAlongsideTransitionInView:(nullable UIView *)view animation:(void (^_Nullable)(id<UIViewControllerTransitionCoordinatorContext> context))animation completion:(void (^_Nullable)(id<UIViewControllerTransitionCoordinatorContext> context))completion NS_SWIFT_NAME(animateAlongsideTransition(in:animation:completion:));
+/// The older name of the one below.
+- (void)notifyWhenInteractionEndsUsingBlock:(void (^)(id<UIViewControllerTransitionCoordinatorContext> context))handler;
 - (void)notifyWhenInteractionChangesUsingBlock:(void (^)(id<UIViewControllerTransitionCoordinatorContext> context))handler;
 @end
 @protocol UIViewControllerTransitioningDelegate <NSObject>
@@ -163,6 +165,8 @@ typedef NS_ENUM(NSInteger, UISheetPresentationControllerPlacement) { UISheetPres
 @property(nonatomic) CGFloat preferredCornerRadius NS_SWIFT_NAME(_cornerRadius);  // Swift apps see one that may be nil
 @property(nonatomic, copy) NSArray<UISheetPresentationControllerDetent *> *detents;
 @property(nullable, nonatomic, copy) UISheetPresentationControllerDetentIdentifier selectedDetentIdentifier;
+/// What is behind the content instead of the glass of iOS 26 and later.
+@property(nullable, nonatomic, copy) UIVisualEffect *backgroundEffect;
 /// The screen behind stays bright and usable up to this height.
 @property(nullable, nonatomic, copy) UISheetPresentationControllerDetentIdentifier largestUndimmedDetentIdentifier;
 @property(nonatomic) BOOL prefersScrollingExpandsWhenScrolledToEdge;

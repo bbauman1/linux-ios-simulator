@@ -1,7 +1,7 @@
 import Foundation
 
 /// Draws texts in its own way, for example letter by letter.
-@MainActor public protocol TextRenderer: Animatable {
+public protocol TextRenderer: Animatable {
     func draw(layout: Text.Layout, in context: inout GraphicsContext)
     func sizeThatFits(proposal: ProposedViewSize, text: TextProxy) -> CGSize
     /// Nothing here cuts drawings off. On iOS 18 it moves the drawing up and to the leading side, as Apple's does.
@@ -11,9 +11,10 @@ extension TextRenderer {
     public func sizeThatFits(proposal: ProposedViewSize, text: TextProxy) -> CGSize { text.sizeThatFits(proposal) }
     public var displayPadding: EdgeInsets { EdgeInsets() }
 }
-@MainActor public struct TextProxy {
+public struct TextProxy {
     let item: TextItem
-    public func sizeThatFits(_ proposal: ProposedViewSize) -> CGSize { item.plainSize(proposal) }
+    /// Layout asks on the main thread only.
+    public func sizeThatFits(_ proposal: ProposedViewSize) -> CGSize { nonisolated(unsafe) let item = item; return MainActor.assumeIsolated { item.plainSize(proposal) } }
 }
 /// Marks parts of a text for a `TextRenderer`.
 public protocol TextAttribute: Hashable {}
@@ -193,7 +194,7 @@ extension Text {
     var onChange: (() -> Void)?
     nonisolated init() {}
     var value: [Text.LayoutKey.AnchoredLayout] {
-        order.compactMap { id in entries[id].map { .init(origin: Anchor(value: $0.frame.origin, moved: { $0 + $1 }), layout: $0.layout) } }
+        order.compactMap { id in entries[id].map { .init(origin: Anchor(value: $0.frame.origin, tilt: nil, moved: { $0 + $1 }, tilted: { $0.applying($1.values) }), layout: $0.layout) } }
     }
     func add(_ item: TextItem, _ frame: CGRect, _ host: ViewHost) {
         pass.append(item.id)

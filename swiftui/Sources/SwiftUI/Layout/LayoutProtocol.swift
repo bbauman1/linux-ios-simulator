@@ -16,15 +16,15 @@ extension Collection where Element == LayoutItem {
     var bottomEdge: TextEdge? { compactMap(\.traits.bottom).max { $0.below < $1.below } }
 }
 public struct ViewSpacing: Sendable {
-    var isFlexibleGap = false
+    var isFlexibleGap = false, isBlank = false
     var spacerEdges: Edge.Set = []
     var top: TextEdge?, bottom: TextEdge?
     public static let zero = ViewSpacing()
     public init() {}
-    func isSame(as other: ViewSpacing) -> Bool { (isFlexibleGap, spacerEdges, top, bottom) == (other.isFlexibleGap, other.spacerEdges, other.top, other.bottom) }
+    func isSame(as other: ViewSpacing) -> Bool { (isFlexibleGap, isBlank, spacerEdges, top, bottom) == (other.isFlexibleGap, other.isBlank, other.spacerEdges, other.top, other.bottom) }
     public func distance(to next: ViewSpacing, along axis: Axis) -> CGFloat {
         if isFlexibleGap || next.isFlexibleGap || spacerEdges.contains(axis == .horizontal ? .trailing : .bottom) || next.spacerEdges.contains(axis == .horizontal ? .leading : .top) { return 0 }
-        guard axis == .vertical else { return 8 }
+        guard axis == .vertical, !isBlank, !next.isBlank else { return 8 }
         switch (bottom, next.top) {
         case (let above?, let below?):
             return above.isSymbol || below.isSymbol ? 0 : (below.leading * 3 - 0.001).rounded(.up) / 3
@@ -49,10 +49,13 @@ public struct LayoutSubview: Equatable {
     public func sizeThatFits(_ proposal: ProposedViewSize) -> CGSize { MainActor.assumeIsolated { item.size(proposal) } }
     public func dimensions(in proposal: ProposedViewSize) -> ViewDimensions { MainActor.assumeIsolated { item.dimensions(proposal) } }
     public var priority: Double { MainActor.assumeIsolated { item.traits.layoutPriority } }
+    /// A spacer with something around it, such as padding, counts like other views in a ZStack.
+    var overlayPriority: Double { MainActor.assumeIsolated { item.traits.yields ? -.infinity : item.traits.layoutPriority == -.infinity ? 0 : item.traits.layoutPriority } }
     public var spacing: ViewSpacing {
         var spacing = ViewSpacing()
         spacing.isFlexibleGap = MainActor.assumeIsolated { item.traits.isSpacer }
         spacing.spacerEdges = MainActor.assumeIsolated { item.traits.spacerEdges }
+        spacing.isBlank = MainActor.assumeIsolated { item.traits.isBlankRow }
         (spacing.top, spacing.bottom) = MainActor.assumeIsolated { (item.traits.top, item.traits.bottom) }
         return spacing
     }
@@ -145,7 +148,7 @@ final class LayoutNode<L: Layout, Content: View>: Node {
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        let (content, orientation): (any View, Axis?) = apart { let view = view as! LayoutView<L, Content>; return (view.content, (view.layout as? AnyLayout)?.orientation) }
+        let (content, orientation): (any View, Axis?) = apart { look(view, as: LayoutView<L, Content>.self) { ($0.pointee.content, ($0.pointee.layout as? AnyLayout)?.orientation) } }
         var childEnv = env
         childEnv.stackAxis = orientation ?? L.layoutProperties.stackOrientation
         // Reuse the previous child environment while nothing changed, to keep its identity.
@@ -161,10 +164,18 @@ final class LayoutNode<L: Layout, Content: View>: Node {
     private var childEnvironment: (parent: Int, axis: Axis?, env: EnvironmentValues)?
     override var readsAllItems: Bool { true }
     override func makeItems() -> [LayoutItem] {
-        let view = view as! LayoutView<L, Content>, items = super.makeItems(), id = host.itemID(id, 0), env = env
-        func complete() -> LayoutItem { LayoutContainerItem(id: id, layout: view.layout, items: items, env: env) }
+        let (layout, isLazy, isOneView) = look(view, as: LayoutView<L, Content>.self) { ($0.pointee.layout, $0.pointee.isLazy, { [content = $0.pointee.content] in isAlwaysOneView(content) }) }
+        let items = super.makeItems(), id = host.itemID(id, 0), env = env
+        func complete() -> LayoutItem {
+            let item = LayoutContainerItem(id: id, layout: layout, items: items, env: env)
+            if items.count == 1, items[0].traits.yields, layout is VStackLayout || layout is HStackLayout, isOneView() {
+                item.traits.holdsOnlySpacer = true
+                item.traits.layoutPriority = -.infinity
+            }
+            return item
+        }
         // Sideways from right to left, everything would move when a length changes.
-        if view.isLazy, let layout = view.layout as? any LineLayout, layout.axis == .vertical || env.layoutDirection == .leftToRight, items.contains(where: { $0 is DeferredItem }) {
+        if isLazy, let layout = layout as? any LineLayout, layout.axis == .vertical || env.layoutDirection == .leftToRight, items.contains(where: { $0 is DeferredItem }) {
             return [LazyLinesItem(id: id, layout: layout, items: items, env: env, memory: memory, complete: complete)]
         }
         return [complete()]
@@ -189,6 +200,7 @@ final class LayoutContainerItem<L: Layout>: LayoutItem {
                                   layoutDirection: env.layoutDirection)
         cache = layout.makeCache(subviews: subviews)
         super.init(id: id)
+        traits.isBlankRow = layout is HStackLayout && !items.isEmpty && items.allSatisfy(\.traits.isSpacer)
         if env.barRow == .item { traits.holdsBarButtons = items.contains(where: \.traits.isButton) }
         if let first = items.first, let last = items.last {
             if layout is VStackLayout { (traits.top, traits.bottom) = (first.traits.top, last.traits.bottom) }
@@ -201,6 +213,11 @@ final class LayoutContainerItem<L: Layout>: LayoutItem {
         }
     }
 
+    override func findDrawnIDs(_ ids: inout [Int]) -> Bool {
+        ids.append(id)
+        for item in items where !item.findDrawnIDs(&ids) { return false }
+        return true
+    }
     /// The version of the rows inside that the caches are for.
     private var rowsVersion: Int?
     private func noticingRows<T>(_ work: () -> T) -> T {

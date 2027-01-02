@@ -2,24 +2,24 @@ import Foundation
 
 /// A place in a view, that a `GeometryProxy` turns into its own coordinates.
 public struct Anchor<Value> {
-    /// In window coordinates.
-    let value: Value
-    let moved: (Value, CGPoint) -> Value
+    /// In window coordinates, without the effects around the view. See `RenderContext.tilt`.
+    let value: Value, tilt: ProjectionTransform?
+    let moved: (Value, CGPoint) -> Value, tilted: (Value, ProjectionTransform) -> Value
     public struct Source {
-        let make: (CGRect) -> Value, moved: (Value, CGPoint) -> Value
+        let make: (CGRect) -> Value, moved: (Value, CGPoint) -> Value, tilted: (Value, ProjectionTransform) -> Value
     }
 }
-extension Anchor: Equatable where Value: Equatable { public static func == (a: Self, b: Self) -> Bool { a.value == b.value } }
+extension Anchor: Equatable where Value: Equatable { public static func == (a: Self, b: Self) -> Bool { a.value == b.value && a.tilt == b.tilt } }
 extension Anchor: Hashable where Value: Hashable { public func hash(into hasher: inout Hasher) { hasher.combine(value) } }
 extension Anchor: @unchecked Sendable where Value: Sendable {}
 extension Anchor.Source: @unchecked Sendable where Value: Sendable {}
 extension Anchor.Source where Value == CGRect {
-    public static func rect(_ rect: CGRect) -> Self { Self(make: { rect.offsetBy(dx: $0.minX, dy: $0.minY) }, moved: { $0.offsetBy(dx: $1.x, dy: $1.y) }) }
-    public static var bounds: Self { Self(make: { $0 }, moved: { $0.offsetBy(dx: $1.x, dy: $1.y) }) }
+    public static func rect(_ rect: CGRect) -> Self { Self(make: { rect.offsetBy(dx: $0.minX, dy: $0.minY) }, moved: { $0.offsetBy(dx: $1.x, dy: $1.y) }, tilted: { $0.around($1) }) }
+    public static var bounds: Self { Self(make: { $0 }, moved: { $0.offsetBy(dx: $1.x, dy: $1.y) }, tilted: { $0.around($1) }) }
 }
 extension Anchor.Source where Value == CGPoint {
-    public static func point(_ point: CGPoint) -> Self { Self(make: { $0.origin + point }, moved: { $0 + $1 }) }
-    public static func unitPoint(_ point: UnitPoint) -> Self { Self(make: { CGPoint(x: $0.minX + $0.width * point.x, y: $0.minY + $0.height * point.y) }, moved: { $0 + $1 }) }
+    public static func point(_ point: CGPoint) -> Self { Self(make: { $0.origin + point }, moved: { $0 + $1 }, tilted: { $0.applying($1.values) }) }
+    public static func unitPoint(_ point: UnitPoint) -> Self { Self(make: { CGPoint(x: $0.minX + $0.width * point.x, y: $0.minY + $0.height * point.y) }, moved: { $0 + $1 }, tilted: { $0.applying($1.values) }) }
     public static var topLeading: Self { unitPoint(.topLeading) }
     public static var top: Self { unitPoint(.top) }
     public static var topTrailing: Self { unitPoint(.topTrailing) }
@@ -31,24 +31,28 @@ extension Anchor.Source where Value == CGPoint {
     public static var bottomTrailing: Self { unitPoint(.bottomTrailing) }
 }
 extension GeometryProxy {
-    public subscript<T>(anchor: Anchor<T>) -> T { anchor.moved(anchor.value, CGPoint(x: -origin.x, y: -origin.y)) }
+    public subscript<T>(anchor: Anchor<T>) -> T {
+        let value = ProjectionTransform.change(from: anchor.tilt, to: tilt).map { anchor.tilted(anchor.value, $0) } ?? anchor.value
+        return anchor.moved(value, CGPoint(x: -origin.x, y: -origin.y))
+    }
 }
 /// Reports where a view is drawn, once the layout is done.
 final class AnchorItem: UnaryItem {
-    let report: @MainActor (CGRect, ViewHost) -> Void
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, report: @escaping @MainActor (CGRect, ViewHost) -> Void) { self.report = report; super.init(base, id: id, env: env) }
+    struct Place: Equatable { var frame = CGRect.zero, tilt: ProjectionTransform? }
+    let report: @MainActor (Place, ViewHost) -> Void
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, report: @escaping @MainActor (Place, ViewHost) -> Void) { self.report = report; super.init(base, id: id, env: env) }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
-        report(rect.offsetBy(dx: context.origin.x, dy: context.origin.y), context.host)
+        report(Place(frame: rect.offsetBy(dx: context.origin.x, dy: context.origin.y), tilt: context.tilt), context.host)
         return super.render(in: rect, p, context)
     }
 }
 private struct AnchorView<Content: View, A, K: PreferenceKey>: View {
     let content: Content, source: Anchor<A>.Source, change: (inout K.Value, Anchor<A>) -> Void
     /// The frame is known only after a first layout, which happens before anything is shown.
-    @State private var frame = CGRect.zero
+    @State private var place = AnchorItem.Place()
     var body: some View {
-        let anchor = Anchor(value: source.make(frame), moved: source.moved), known = frame
-        content.modifyItems { AnchorItem($0, id: $0.id, env: $2) { new, host in if new != known { host.scheduleAfterLayout { frame = new } } } }
+        let anchor = Anchor(value: source.make(place.frame), tilt: place.tilt, moved: source.moved, tilted: source.tilted), known = place
+        content.modifyItems { AnchorItem($0, id: $0.id, env: $2) { new, host in if new != known { host.scheduleAfterLayout { place = new } } } }
             .transformPreference(K.self) { change(&$0, anchor) }
     }
 }
@@ -90,6 +94,6 @@ private struct PreferenceReader<Value, V: View>: View {
 }
 extension Anchor.Source {
     /// Several places in one value.
-    public init<T>(_ all: [Anchor<T>.Source]) where Value == [T] { self.init(make: { rect in all.map { $0.make(rect) } }, moved: { values, by in zip(all, values).map { $0.moved($1, by) } }) }
-    public init<T>(_ anchor: Anchor<T>.Source?) where Value == T? { self.init(make: { anchor?.make($0) }, moved: { value, by in value.flatMap { anchor?.moved($0, by) } }) }
+    public init<T>(_ all: [Anchor<T>.Source]) where Value == [T] { self.init(make: { rect in all.map { $0.make(rect) } }, moved: { values, by in zip(all, values).map { $0.moved($1, by) } }, tilted: { values, by in zip(all, values).map { $0.tilted($1, by) } }) }
+    public init<T>(_ anchor: Anchor<T>.Source?) where Value == T? { self.init(make: { anchor?.make($0) }, moved: { value, by in value.flatMap { anchor?.moved($0, by) } }, tilted: { value, by in value.flatMap { anchor?.tilted($0, by) } }) }
 }

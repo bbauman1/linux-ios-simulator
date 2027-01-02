@@ -19,6 +19,9 @@
 #ifndef __deprecated_msg
 #define __deprecated_msg(msg) __attribute__((__deprecated__(msg)))
 #endif
+#ifndef __deprecated_enum_msg
+#define __deprecated_enum_msg(msg) __attribute__((__deprecated__(msg)))
+#endif
 #ifndef DEPRECATED_ATTRIBUTE
 #define DEPRECATED_ATTRIBUTE __attribute__((__deprecated__))
 #define DEPRECATED_MSG_ATTRIBUTE(msg) __attribute__((__deprecated__(msg)))
@@ -56,6 +59,9 @@ extern NSString *_Nonnull const NSStreamNetworkServiceTypeVoIP, *_Nonnull const 
 // added at run time with a loosely written encoding ("v:@") would never be called. These use the
 // encoding of the method the class already has or inherits.
 #include <objc/runtime.h>
+#if __has_include(<CoreGraphics/SIMSelectorKeys.h>)
+#include <CoreGraphics/SIMSelectorKeys.h>
+#endif
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -81,6 +87,20 @@ static const int32_t noErr __attribute__((unused)) = 0;  // not an enum: Swift w
 static const double NSFoundationVersionNumber __attribute__((unused)) = 3208.0;  // iOS 18's
 #endif
 #endif
+#define NSFoundationVersionNumber_iOS_2_0 678.24
+#define NSFoundationVersionNumber_iOS_2_1 678.26
+#define NSFoundationVersionNumber_iOS_2_2 678.29
+#define NSFoundationVersionNumber_iOS_3_0 678.47
+#define NSFoundationVersionNumber_iOS_3_1 678.51
+#define NSFoundationVersionNumber_iOS_3_2 678.60
+#define NSFoundationVersionNumber_iOS_4_0 751.32
+#define NSFoundationVersionNumber_iOS_4_1 751.37
+#define NSFoundationVersionNumber_iOS_4_2 751.37
+#define NSFoundationVersionNumber_iOS_4_3 751.49
+#define NSFoundationVersionNumber_iOS_5_0 881.00
+#define NSFoundationVersionNumber_iOS_5_1 890.10
+#define NSFoundationVersionNumber_iOS_6_0 992.00
+#define NSFoundationVersionNumber_iOS_6_1 993.00
 #define NSFoundationVersionNumber_iOS_7_0 1047.20
 #define NSFoundationVersionNumber_iOS_7_1 1047.25
 #define NSFoundationVersionNumber_iOS_8_0 1140.11
@@ -183,6 +203,9 @@ static const unsigned char sim_sa_lengths[256] __attribute__((unused)) = {[AF_UN
 #define st_ctimespec st_ctim
 #define SO_NOSIGPIPE 0x1022  // setsockopt refuses it, and needn't know: SIGPIPE is ignored in every app
 #include <math.h>
+#ifndef HUGE
+#define HUGE MAXFLOAT
+#endif
 #ifndef MAXFLOAT
 #define MAXFLOAT 3.402823466e+38F
 #endif
@@ -237,6 +260,7 @@ static inline __attribute__((overloadable)) int pthread_setname_np(const char *n
 #include <wchar.h>
 #undef __nonnull
 #define __nonnull _Nonnull
+#define SIM_APPLE_NONNULL 1  // for tgmath.h, which brings glibc's back
 #endif
 #ifdef __cplusplus
 // Apple's C++ library brings these along with others; Linux's doesn't.

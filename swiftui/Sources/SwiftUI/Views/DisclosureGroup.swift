@@ -26,23 +26,24 @@ private struct DisclosureRows: View {
             header.trait { $0.tag = nil }
             if configuration.isExpanded { configuration.content.trait { $0.list.indent += 20 } }
         } else {
-            VStack(spacing: 8) {
-                header
-                if configuration.isExpanded { configuration.content }
+            // Measured with the page `disclosure` of test-apps/29-used-swiftui.
+            VStack(spacing: 0) {
+                header.padding(.vertical, 4)
+                if configuration.isExpanded { VStack { configuration.content } }
             }
         }
     }
     private var header: some View {
         Button { withAnimation(isInList ? .rows(onGlass: usesGlass) : .default) { configuration.isExpanded.toggle() } } label: {
             HStack {
-                configuration.label
+                if isInList { configuration.label } else { configuration.label.containerForeground(TintShapeStyle()) }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.forward").font(.system(size: 14, weight: .semibold)).foregroundStyle(TintShapeStyle())
+                Image(systemName: "chevron.forward").font(.system(size: 14, weight: .bold)).foregroundStyle(usesGlass ? AnyShapeStyle(Color.primary) : AnyShapeStyle(TintShapeStyle()))
                     .rotationEffect(.degrees(configuration.isExpanded ? 90 : 0)).padding(.trailing, isInList ? -1 : 0).accessibilityHidden(true)
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plainRow)
     }
 }
 private struct DisclosureStyleBody<S: DisclosureGroupStyle>: View {

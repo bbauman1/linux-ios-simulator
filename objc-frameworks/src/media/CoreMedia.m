@@ -169,6 +169,7 @@ CFDictionaryRef CMFormatDescriptionGetExtensions(CMFormatDescriptionRef d) { ret
 @public
   char *memory; size_t whole, offset, length;
   BOOL owned; CMBlockBufferCustomBlockSource source;
+  id whose;  // the buffer that this is a part of
 }
 @end
 @implementation SIMBlockBuffer
@@ -181,6 +182,15 @@ OSStatus CMBlockBufferCreateWithMemoryBlock(CFAllocatorRef a, void *memory, size
   b->whole = whole, b->offset = offset, b->length = length, b->owned = !memory || with != kCFAllocatorNull;
   if (source) b->source = *source;
   b->memory = memory ?: source && source->AllocateBlock ? source->AllocateBlock(source->refCon, whole) : calloc(1, whole ?: 1);
+  *out = (__bridge_retained CMBlockBufferRef)b;
+  return noErr;
+}
+OSStatus CMBlockBufferCreateWithBufferReference(CFAllocatorRef a, CMBlockBufferRef from, size_t offset, size_t length, CMBlockBufferFlags flags, CMBlockBufferRef *out) {
+  SIMBlockBuffer *f = block(from), *b;
+  if (offset > f->length) return kCMBlockBufferBadOffsetParameterErr;
+  if (length > f->length - offset) return kCMBlockBufferBadLengthParameterErr;
+  b = [SIMBlockBuffer new];
+  b->whose = f, b->memory = f->memory, b->whole = f->whole, b->offset = f->offset + offset, b->length = length ?: f->length - offset;
   *out = (__bridge_retained CMBlockBufferRef)b;
   return noErr;
 }

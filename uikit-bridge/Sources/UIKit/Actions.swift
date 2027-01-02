@@ -72,12 +72,29 @@ public struct _SIMArguments {
         if let n = v as? Double, let t = CGFloat(n) as? T ?? Int(exactly: n) as? T { return t }  // Storyboards write every number as a Double
         if let n = v as? NSNumber, let t = CGFloat(truncating: n) as? T ?? n.doubleValue as? T ?? n.floatValue as? T { return t }  // A whole number for a fraction
         if let v = v as? NSValue, v._numbers != nil, let t = _geometry(v) as? T { return t }  // what a storyboard holds for a size or a point
+        if let v, let twin = _twin(v, T.self) { return twin }
+        // A control's action with a Bool as its parameter gets the control. iOS reads the lowest bit of its address, which is never set.
+        if v == nil || type(of: v!) is AnyClass, let no = false as? T, T.self == Bool.self { return no }
         // iOS hands over an outlet of another class unchecked, and stops only where it is used. Where nil is possible, that is nearest.
         if let v, let none = Optional<Any>.none as? T { NSLog("An outlet or argument expects %@ and got %@, so it stays nil: %@", "\(T.self)", "\(type(of: v))", "\(v)"); return none }
         if let v { fatalError("The method expects \(T.self) and got \(type(of: v)): \(v)") }
         guard let none = Optional<Any>.none as? T else { fatalError("The method expects \(T.self) and got nil") }
         return none
     }
+}
+
+private protocol _Wrapping { static var wrapped: Any.Type { get } }
+extension Optional: _Wrapping { static var wrapped: Any.Type { Wrapped.self } }
+/// An app and its framework may both hold the same source file, and so the same class twice. The storyboard names one and the outlet expects the other.
+/// iOS passes the object on unchecked, which works because both look alike in memory. Here that is done only for classes of the same name, parent and size.
+private func _twin<T>(_ v: Any, _ type: T.Type) -> T? {
+    guard Mirror(reflecting: v).displayStyle == .class, MemoryLayout<T>.size == MemoryLayout<AnyObject>.size,
+          let wanted = ((T.self as? _Wrapping.Type)?.wrapped ?? T.self) as? AnyClass else { return nil }
+    let object = v as AnyObject, have: AnyClass = Swift.type(of: object)
+    // Without Objective-C's runtime a class holds its kind, its parent, flags and then the size of its objects
+    func size(_ c: AnyClass) -> UInt32 { Swift.unsafeBitCast(c, to: UnsafeRawPointer.self).load(fromByteOffset: 24, as: UInt32.self) }
+    guard have != wanted, "\(have)" == "\(wanted)", _getSuperclass(have) == _getSuperclass(wanted), size(have) == size(wanted) else { return nil }
+    return Swift.unsafeBitCast(object, to: T.self)
 }
 
 // MARK: Method pointers
