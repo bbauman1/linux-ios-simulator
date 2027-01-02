@@ -79,10 +79,12 @@ struct BinaryLibrary {
         let needed = Set(objects.flatMap(\.neededNames)).subtracting(defined)
         func linuxName(_ name: String) -> String { !defined.contains(name) && adapted.contains(name) ? "apple_" + name : name }
 
+        // Objects are set up before the app starts. One that needs Apple's C++ library for that would end the app, used or not.
+        let setsItselfUp = !needed.contains { $0.contains("St3__1") }
         var files = [supportObject]
         for (index, object) in objects.enumerated() {
             let file = folder.appending(path: "\(index).o")
-            try Data(object.elf(rename: linuxName)).write(to: URL(fileURLWithPath: file))
+            try Data(object.elf(rename: linuxName, setsItselfUp: setsItselfUp)).write(to: URL(fileURLWithPath: file))
             files.append(file)
         }
 

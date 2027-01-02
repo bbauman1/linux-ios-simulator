@@ -204,6 +204,7 @@ open class NSManagedObjectModel: NSObject, NSCopying, @unchecked Sendable {
     entities = models.flatMap { ($0.copy() as! NSManagedObjectModel).entities }
     for model in models { configured.merge(model.configured) { $0 + $1 }; templates.merge(model.templates) { $1 }; versionIdentifiers.formUnion(model.versionIdentifiers) }
     if models.count == 1 { fileName = models[0].fileName; folder = models[0].folder }
+    link()  // Not every compiler runs didSet for what an initializer sets.
   }
   open class func mergedModel(from bundles: [Bundle]?) -> NSManagedObjectModel? {
     var urls: [URL] = []

@@ -115,11 +115,13 @@ final class ScrollNode<Content: View>: EvaluatingNode {
             memory.flashes = env.scrollFlash
             host.scrollBars.flash(host.itemID(id, 0))
         }
-        return [ScrollItem(content, id: host.itemID(id, 0), env: env, behavior: view.behavior, targets: view.targets, margins: view.margins, axes: view.axes, offset: { [unowned self] in shownOffset }, setOffset: { [unowned self] in move(to: $0) }, stretch: { [unowned self] in stretch }, setStretch: { [unowned self] in
-            guard stretch != $0 else { return }
+        // A custom transition still draws what has left the page, where it was last.
+        var last = shownOffset
+        return [ScrollItem(content, id: host.itemID(id, 0), env: env, behavior: view.behavior, targets: view.targets, margins: view.margins, axes: view.axes, offset: { [weak self] in if let self { last = self.shownOffset }; return last }, setOffset: { [weak self] in self?.move(to: $0) }, stretch: { [weak self] in self?.stretch ?? .zero }, setStretch: { [weak self] in
+            guard let self, stretch != $0 else { return }
             stretch = $0
             host.layoutAgain()
-        }, paging: paging, page: page.map { ($0, { view.page?.wrappedValue = $0 }) }, refresh: env.refresh == nil || view.axes != .vertical ? nil : { [unowned self] in refresh() }, container: container, memory: memory)]
+        }, paging: paging, page: page.map { ($0, { view.page?.wrappedValue = $0 }) }, refresh: env.refresh == nil || view.axes != .vertical ? nil : { [weak self] in self?.refresh() }, container: container, memory: memory)]
     }
 }
 final class ScrollItem: UnaryItem {

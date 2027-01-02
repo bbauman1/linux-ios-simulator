@@ -12,7 +12,7 @@ func _names(_ type: AnyClass) -> (short: String, full: String) {
 }
 
 /// Apple's initializer isn't `required`, so apps override it without that word. Only Objective-C can still call it for a class that it gets.
-@objc private protocol Making { init(entity: NSEntityDescription, insertInto context: NSManagedObjectContext?) }
+@objc private protocol Making { @objc(initWithEntity:insertIntoManagedObjectContext:) init(entity: NSEntityDescription, insertInto context: NSManagedObjectContext?) }
 extension NSManagedObject {
   static func _make(entity: NSEntityDescription, insertInto context: NSManagedObjectContext?) -> NSManagedObject {
     unsafeBitCast(self as AnyClass, to: (any Making.Type).self).init(entity: entity, insertInto: context) as! NSManagedObject

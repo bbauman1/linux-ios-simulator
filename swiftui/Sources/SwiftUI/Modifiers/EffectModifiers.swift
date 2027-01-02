@@ -224,9 +224,9 @@ final class AnimatedNode<Content: View, V: Equatable>: Node {
     override var readsAllItems: Bool { true }
     override func makeItems() -> [LayoutItem] {
         super.makeItems().map {
-            EffectItem($0, id: host.itemID(id, $0.id), env: env) { [unowned self] node in
+            EffectItem($0, id: host.itemID(id, $0.id), env: env) { [weak self] node in
                 // Layout can run again later for other reasons, which this animation must not touch.
-                node.animation = scopedAnimation
+                if let self { node.animation = self.scopedAnimation }
             }
         }
     }
@@ -312,7 +312,14 @@ final class GeometryNode<Content: View>: EvaluatingNode {
         }
         return child?.items ?? []
     }
-    override func makeItems() -> [LayoutItem] { [GeometryItem(id: host.itemID(id, 0), env: env) { [unowned self] in content(for: $0) }] }
+    override func makeItems() -> [LayoutItem] {
+        // A custom transition still draws what has left the page, as it was last.
+        var last: [LayoutItem] = []
+        return [GeometryItem(id: host.itemID(id, 0), env: env) { [weak self] in
+            if let self { last = self.content(for: $0) }
+            return last
+        }]
+    }
 }
 extension RenderContext {
     func proxy(for rect: CGRect) -> GeometryProxy {
