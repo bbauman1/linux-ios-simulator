@@ -28,3 +28,8 @@ extension EnvironmentValues { var lineHeight: AttributedString.LineHeight? { get
 extension View {
     nonisolated public func lineHeight(_ lineHeight: AttributedString.LineHeight?) -> some View { environment(\.lineHeight, lineHeight) }
 }
+private struct LineHeightMultipleKey: EnvironmentKey { static var defaultValue: CGFloat { 0 } }
+extension EnvironmentValues {
+    /// A multiple of the usual height of lines, 0 for none. Apple's has the underscore too, and apps use it. Below 1 nothing changes here.
+    public var _lineHeightMultiple: CGFloat { get { self[LineHeightMultipleKey.self] } set { self[LineHeightMultipleKey.self] = newValue } }
+}

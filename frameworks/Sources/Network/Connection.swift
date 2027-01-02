@@ -183,7 +183,9 @@ public final class NWConnection: @unchecked Sendable, CustomDebugStringConvertib
         let (family, bytes) = untried.removeFirst()
         fd = open(family, parameters.isDatagram ? datagramType : streamType, parameters)
         guard fd >= 0 else { return next(.last()) }
-        if let local = parameters.requiredLocalEndpoint, let from = try? Addresses(local, streamType, passive: true).list.first(where: { $0.family == family }) {
+        var local = parameters.requiredLocalEndpoint
+        if family == AF_INET, case .hostPort("::", let port)? = local { local = .hostPort(host: "0.0.0.0", port: port) }  // any address
+        if let local, let from = try? Addresses(local, streamType, passive: true).list.first(where: { $0.family == family }) {
             guard withAddress(from.bytes, { bind(fd, $0, $1) }) == 0 else { return next(.last()) }
         }
         if withAddress(bytes, { Glibc.connect(fd, $0, $1) }) == 0 { return connected() }
@@ -576,7 +578,7 @@ public final class NWListener: @unchecked Sendable, CustomDebugStringConvertible
         if let options = parameters.tlsOptions, parameters.isDatagram || TLSSide(options, .unix(path: ""), serves: true) == nil { return become(.failed(.tls(-9800))) }
         let type = parameters.isDatagram ? datagramType : streamType
         var places: [NWEndpoint] = []
-        if case .hostPort(let host, _)? = parameters.requiredLocalEndpoint { places = [.hostPort(host: host, port: wantedPort)] }
+        if case .hostPort(let host, _)? = parameters.requiredLocalEndpoint, host != "::" { places = [.hostPort(host: host, port: wantedPort)] }
         else if case .unix? = parameters.requiredLocalEndpoint { places = [parameters.requiredLocalEndpoint!] }
         else if parameters.acceptLocalOnly { places = [.hostPort(host: "127.0.0.1", port: wantedPort)] }
         else { places = [.hostPort(host: "::", port: wantedPort), .hostPort(host: "0.0.0.0", port: wantedPort)] }  // the first takes IPv4 too

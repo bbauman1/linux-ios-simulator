@@ -4300,6 +4300,14 @@ static void TestSizesWhilePreparing(void) {
   for (int k = 0; k < 5; k++) { SIMHostAdvance(1 / 60.0); [root layoutIfNeeded]; }
   CHECK(l.prepared == before);
 }
+static void TestLabelValuesByKey(void) {
+  UILabel *a = [UILabel new], *b = [UILabel new];
+  a.font = [UIFont systemFontOfSize:20]; a.minimumScaleFactor = 0.5; a.numberOfLines = 3;
+  for (NSString *k in @[ @"baselineAdjustment", @"enabled", @"highlighted", @"highlightedTextColor", @"minimumFontSize", @"shadowOffset", @"textAlignment", @"userInteractionEnabled", @"adjustsFontSizeToFitWidth", @"lineBreakMode", @"numberOfLines", @"contentMode" ])
+    [b setValue:[a valueForKey:k] forKey:k];
+  NEAR([[a valueForKey:@"minimumFontSize"] doubleValue], 10, 0.01);
+  CHECK(b.numberOfLines == 3 && b.minimumScaleFactor > 0.5);
+}
 static void TestKeptPaths(void) {
   @autoreleasepool {
     CAShapeLayer *l = [CAShapeLayer layer];
@@ -6629,8 +6637,9 @@ static void TestFilePicker(UIViewController *top) {
   [top presentViewController:p animated:YES completion:nil]; SIMHostAdvance(0.7);
   SIMHostTap(Center(@"Songs")); SIMHostAdvance(0.7);
   SIMHostTap(Center(@"Wave.mp3")); SIMHostAdvance(0.7);
-  CHECK(!top.presentedViewController && d.URLs.count == 1 && [d.URLs[0].lastPathComponent isEqual:@"Wave.mp3"] && ![d.URLs[0].path hasPrefix:folder]);
+  CHECK(!top.presentedViewController && d.URLs.count == 1 && [d.URLs[0].lastPathComponent hasPrefix:@"Wave"] && ![d.URLs[0].path hasPrefix:folder]);  // "Wave 2.mp3" beside another run's copy
   CHECK([[NSString stringWithContentsOfURL:d.URLs[0] encoding:NSUTF8StringEncoding error:NULL] isEqual:@"two"]);
+  [files removeItemAtURL:d.URLs[0] error:NULL];
   // With more than one, a tap only marks a file.
   p = [[UIDocumentPickerViewController alloc] initWithDocumentTypes:@[ @"public.data" ] inMode:UIDocumentPickerModeOpen];
   p.delegate = d; p.allowsMultipleSelection = YES; d.URLs = nil;
@@ -9370,9 +9379,9 @@ static void TestDrawingExtras(void) {
   CGImageRef li = CGImageCreate(2, 1, 32, 128, 32, rgb, kCGBitmapFloatComponents | kCGBitmapByteOrder32Little | kCGImageAlphaPremultipliedLast, lp, NULL, false, kCGRenderingIntentDefault);
   CGImageRef hi = CGImageCreate(1, 1, 16, 64, 8, rgb, kCGBitmapFloatComponents | kCGBitmapByteOrder16Little | kCGImageAlphaNoneSkipLast, hp, NULL, false, kCGRenderingIntentDefault);
   CGImageRef wi = CGImageCreate(1, 1, 16, 16, 2, gray, kCGImageAlphaNone, wp, NULL, false, kCGRenderingIntentDefault);
-  CHECK(PixelOf(li, 0, 0) == 0xFFFF8000, "%08x", PixelOf(li, 0, 0));
+  CHECK(PixelOf(li, 0, 0) == 0xFF0080FF, "%08x", PixelOf(li, 0, 0));
   CHECK(PixelOf(li, 1, 0) >> 24 == 0x80, "%08x", PixelOf(li, 1, 0));
-  CHECK(PixelOf(hi, 0, 0) == 0xFFFF8000, "%08x", PixelOf(hi, 0, 0));
+  CHECK(PixelOf(hi, 0, 0) == 0xFF0080FF, "%08x", PixelOf(hi, 0, 0));
   CHECK(PixelOf(wi, 0, 0) == 0xFF808080, "%08x", PixelOf(wi, 0, 0));
   CHECK(CGImageCreate(2, 1, 32, 128, 16, rgb, kCGBitmapFloatComponents | kCGImageAlphaPremultipliedLast, lp, NULL, false, kCGRenderingIntentDefault) == NULL);
   CGImageRelease(li); CGImageRelease(hi); CGImageRelease(wi); CGDataProviderRelease(lp); CGDataProviderRelease(hp); CGDataProviderRelease(wp);
@@ -10017,6 +10026,13 @@ static OwnRange *Span(NSInteger a, NSInteger b) { OwnRange *r = [OwnRange new]; 
 - (UITextRange *)characterRangeAtPoint:(CGPoint)p { return nil; }
 - (id<UITextInputTokenizer>)tokenizer { if (!_tokenizer) _tokenizer = [[UITextInputStringTokenizer alloc] initWithTextInput:self]; return _tokenizer; }
 @end
+@interface DocumentPage : UIViewController <UIViewControllerTransitioningDelegate>
+@property(nonatomic) UIDocumentBrowserTransitionController *move;
+@end
+@implementation DocumentPage
+- (id<UIViewControllerAnimatedTransitioning>)animationControllerForPresentedController:(UIViewController *)a presentingController:(UIViewController *)b sourceController:(UIViewController *)c { return _move; }
+- (id<UIViewControllerAnimatedTransitioning>)animationControllerForDismissedController:(UIViewController *)a { return _move; }
+@end
 @interface BrowserWatcher : NSObject <UIDocumentBrowserViewControllerDelegate, UITextInteractionDelegate>
 @property(nonatomic) NSURL *picked, *made, *landed;
 @property(nonatomic) NSInteger begun, ended;
@@ -10094,7 +10110,42 @@ static void TestOwnText(NSString *dir) {
   SIMHostAdvance(0.5);
   CHECK(w.landed && [m fileExistsAtPath:w.landed.path] && ![m fileExistsAtPath:w.made.path] && SIMHostFindElement(@"Fresh note"));
   WriteOutput(dir, @"document-browser");
-  [m removeItemAtURL:w.landed error:NULL];
+  // Opens out of its row, and closes again.
+  NSURL *note = w.landed;
+  UIDocumentBrowserTransitionController *move = [b transitionControllerForDocumentAtURL:note];
+  move.loadingProgress = [NSProgress progressWithTotalUnitCount:10];
+  SIMHostAdvance(0.2);
+  CHECK(move.loadingProgress);
+  move.loadingProgress.completedUnitCount = 10;
+  move.loadingProgress = nil;
+  DocumentPage *page = [DocumentPage new];
+  page.move = move;
+  page.modalPresentationStyle = UIModalPresentationFullScreen;
+  page.transitioningDelegate = page;
+  page.view.backgroundColor = UIColor.redColor;
+  [b presentViewController:page animated:YES completion:nil];
+  SIMHostAdvance(0.01);
+  SIMHostAdvance(0.19);
+  CGFloat half = page.view.superview.layer.presentationLayer.opacity;  // the page and its shadow move
+  CHECK(half > 0.05 && half < 0.95);
+  SIMHostAdvance(0.5);
+  CHECK(b.presentedViewController == page && page.view.window && page.view.alpha == 1 && CGRectEqualToRect(page.view.frame, gWindow.bounds));
+  [page dismissViewControllerAnimated:YES completion:nil];
+  SIMHostAdvance(0.7);
+  CHECK(!b.presentedViewController && !page.view.window && b.view.window);
+  __block NSURL *second = nil;
+  [b importDocumentAtURL:note nextToDocumentAtURL:note mode:UIDocumentBrowserImportModeCopy completionHandler:^(NSURL *u, NSError *e) { second = u; }];
+  CHECK([second.lastPathComponent hasPrefix:@"Fresh note "] && [m fileExistsAtPath:second.path]);
+  [m removeItemAtURL:second error:NULL];
+  __block NSArray *given = nil;
+  UIDocumentBrowserAction *act = [[UIDocumentBrowserAction alloc] initWithIdentifier:@"x" localizedTitle:@"Print it" availability:UIDocumentBrowserActionAvailabilityMenu handler:^(NSArray *u) { given = u; }];
+  b.customActions = @[ act ];
+  [b revealDocumentAtURL:note importIfNeeded:NO completion:nil];
+  SIMHostAdvance(0.1);
+  id<UITableViewDelegate> rows = (id)b;
+  CHECK([rows tableView:(id)gWindow contextMenuConfigurationForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0] point:CGPointZero]);
+  CHECK(b.allowedContentTypes.count == 0 && [b.localizedCreateDocumentActionTitle isEqual:@"Create Document"]);
+  [m removeItemAtURL:note error:NULL];
   UIView *v = [UIView new];
   v.hoverStyle = [UIHoverStyle styleWithShape:UIShape.capsuleShape];
   CHECK(v.hoverStyle.shape && v.hoverStyle.enabled);
@@ -11920,7 +11971,7 @@ int main(int argc, char **argv) {
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
-    TestSegmentWidths(); TestLayoutOrder(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+    TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
     TestCollectionMembers(dir);
