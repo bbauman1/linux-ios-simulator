@@ -42,18 +42,6 @@
    "hurry": false
   },
   {
-   "pr": 1000276,
-   "branch": "uikit/core",
-   "sha": "a93f579c1e9ae9048be25d7830477ad2781654ba",
-   "title": "Page views scroll as on iOS, and new pages hear of their size",
-   "body": "Faults found with two more library examples, the photo cropper Mantis and the tab library Tabman.\n\n- **Page views** keep the current page in the middle of three, as on iOS, and go on working when an app makes itself the delegate of their scroll view. Tabman showed an empty page after a swipe.\n- **New pages** are laid out a second time, so `viewDidLayoutSubviews` comes once more when views deep inside stacks have their sizes. Mantis never set up its crop page without it.\n- **Fonts** for a text style can be scaled with `UIFontMetrics`. That crashed before.\n- Views that have no place yet leave the safe area out of their margins. It led to warnings about constraints that fit.\n\nTested with all Objective-C and Swift tests, and six UIKit test apps next to Apple's pictures.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
-   "since": 1798858873.8974946,
-   "hurry": false,
-   "ok": "a93f579c1e9ae9048be25d7830477ad2781654ba",
-   "on": "75eafa9bf48ba0aaa25bb1f9a29b20a065a9765f",
-   "pull": 709
-  },
-  {
    "pr": 1000278,
    "branch": "rendering/engine",
    "sha": "69e76d8281f4a7402c39365f99bbfe46148439ec",
@@ -63,17 +51,6 @@
    "hurry": false,
    "ok": "69e76d8281f4a7402c39365f99bbfe46148439ec",
    "on": "75eafa9bf48ba0aaa25bb1f9a29b20a065a9765f"
-  },
-  {
-   "pr": 1000279,
-   "branch": "viewer/releases-on",
-   "sha": "d79c58bee66812dbcd1122696c0413509fbef8d5",
-   "title": "Scheduled releases again, and none without support for Objective-C",
-   "body": "Releases are built every six hours again when main has changed. They were off for the launch.\n\nA release is now held back when the package for apps with Objective-C fails. Before, it went out without that package, and such apps would have stopped working after an update.",
-   "since": 1798858982.4736094,
-   "ok": "d79c58bee66812dbcd1122696c0413509fbef8d5",
-   "on": "b38d7bcec5befec1f7682084f8482654425168d6",
-   "pull": 710
   },
   {
    "pr": 1000281,
@@ -229,11 +206,6 @@
  ],
  "failed": [],
  "landed": [
-  1000101,
-  1000100,
-  1000103,
-  1000098,
-  1000105,
   1000108,
   1000115,
   1000100,
@@ -428,7 +400,12 @@
   1000260,
   1000277,
   1000271,
-  1000274
+  1000274,
+  1000260,
+  1000271,
+  1000274,
+  1000276,
+  1000279
  ],
  "last": 1000284,
  "pulls": {
