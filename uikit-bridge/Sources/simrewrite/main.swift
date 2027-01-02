@@ -1444,6 +1444,10 @@ func fontCast(_ e: [ExprSyntax], _ i: Int, _ imports: Set<String>) -> [(Range<In
     guard let cast = e[i].as(UnresolvedAsExprSyntax.self) else { return nil }
     let to = e[i + 1].trimmedDescription, names = [to] + (aliases[to] ?? []), isUIFont = names.contains("UIFont") || names.contains("UIKit.UIFont")
     guard let mark = cast.questionOrExclamationMark else {
+        // `if case let font as UIFont = value` asks for the type, it casts nothing
+        var above = Syntax(cast).parent
+        while let p = above, p.is(ExprSyntax.self) || p.is(ExprListSyntax.self) || p.is(LabeledExprListSyntax.self) || p.is(LabeledExprSyntax.self) { above = p.parent }
+        if above?.is(PatternSyntax.self) == true || e[i - 1].is(PatternExprSyntax.self) { return nil }
         guard let property = names.contains("CTFont") ? "._ctFont" : isUIFont ? "._uiFont" : nil else { return nil }
         return [(range(e[i - 1]).upperBound..<range(e[i + 1]).upperBound, property)]
     }

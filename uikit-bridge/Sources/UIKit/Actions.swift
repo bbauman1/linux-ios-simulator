@@ -255,12 +255,13 @@ private final class _Delayed {
 }
 extension Timer {
     public convenience init(timeInterval: TimeInterval, target: Any, selector: Selector, userInfo: Any?, repeats: Bool) {
-        let target = target as AnyObject
-        self.init(timeInterval: timeInterval, repeats: repeats) { t in _perform(target, selector, [t]) }
+        // Linux's `init(timeInterval:repeats:block:)` is due at once.
+        self.init(fireAt: Date(timeIntervalSinceNow: timeInterval), interval: timeInterval, target: target, selector: selector, userInfo: userInfo, repeats: repeats)
     }
     public convenience init(fireAt date: Date, interval: TimeInterval, target: Any, selector: Selector, userInfo: Any?, repeats: Bool) {
         let target = target as AnyObject
         self.init(fire: date, interval: interval, repeats: repeats) { t in _perform(target, selector, [t]) }
+        _keep(userInfo: userInfo)
     }
     @discardableResult
     public class func scheduledTimer(timeInterval: TimeInterval, target: Any, selector: Selector, userInfo: Any?, repeats: Bool) -> Timer {

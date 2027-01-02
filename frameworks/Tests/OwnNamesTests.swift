@@ -62,6 +62,11 @@ open class Comparison: NSComparisonPredicate, @unchecked Sendable {}
     let progress = Progress(totalUnitCount: 4); progress.completedUnitCount = 1
     precondition(progress.localizedDescription == "25% completed" && progress.localizedAdditionalDescription == "1 of 4")
     progress.localizedDescription = "Working"; precondition(progress.localizedDescription == "Working"); progress.localizedDescription = nil; precondition(progress.localizedDescription == "25% completed")
+    let begun = Foundation.Date(), due = Foundation.Timer(timeInterval: 0.2, repeats: false) { _ in hits.add() }
+    Foundation.RunLoop.main.add(due, forMode: .default); Foundation.RunLoop.main.run(until: Foundation.Date(timeIntervalSinceNow: 0.05))
+    precondition(hits.count == 2, "a timer is due after its interval")
+    while hits.count == 2, Foundation.Date().timeIntervalSince(begun) < 5 { Foundation.RunLoop.main.run(until: Foundation.Date(timeIntervalSinceNow: 0.05)) }
+    precondition(hits.count == 3 && Foundation.Date().timeIntervalSince(begun) >= 0.19)
     print("Types of an app with Foundation's names: passed")
   }
 }
