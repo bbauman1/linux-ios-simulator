@@ -13,7 +13,7 @@ open class AVSpeechSynthesizer: NSObject, @unchecked Sendable {
   open private(set) var isPaused = false
   deinit { quiet() }
   open func speak(_ u: AVSpeechUtterance) { queue.append(u); if !isSpeaking { isSpeaking = true; begin() } }
-  public typealias BufferCallback = @Sendable (AVAudioBuffer) -> Void
+  public typealias BufferCallback = (AVAudioBuffer) -> Void
   /// What is being written, until it is done or stopped
   private let writing = Mutex<[ObjectIdentifier: AVSpeechUtterance]>([:])
   /// An empty buffer comes last. The delegate hears of the start and the end, as when it is spoken.

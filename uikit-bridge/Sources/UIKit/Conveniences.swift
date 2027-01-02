@@ -102,12 +102,6 @@ extension UIPrintPageRenderer {
         if let r = value as? CGRect ?? (value as? NSValue)?.cgRectValue { simSetRect(r, forKey: key) }
     }
 }
-extension UIGraphicsImageRendererFormat {
-    public convenience init(for traits: UITraitCollection) {
-        self.init()
-        if traits.displayScale > 0 { scale = traits.displayScale }
-    }
-}
 
 extension CIColor { public convenience init(color: UIColor) { self.init(cgColor: color.cgColor) } }
 extension UIColor {
