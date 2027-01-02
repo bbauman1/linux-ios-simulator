@@ -46,6 +46,7 @@ public struct URLError: Error, CustomNSError, Hashable, _ObjectiveCBridgeableErr
   public var errorUserInfo: [String: Any] { userInfo }
   public var failingURL: URL? { userInfo[NSURLErrorFailingURLErrorKey] as? URL }
   public var failureURLString: String? { userInfo[NSURLErrorFailingURLStringErrorKey] as? String }
+  public var downloadTaskResumeData: Data? { userInfo[NSURLSessionDownloadTaskResumeData] as? Data }
   public static func == (a: Self, b: Self) -> Bool { a.code == b.code && (a.userInfo as NSDictionary).isEqual(b.userInfo as NSDictionary) }
   public func hash(into hasher: inout Hasher) { hasher.combine(code) }
 }

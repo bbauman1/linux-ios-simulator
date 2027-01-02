@@ -51,8 +51,7 @@ extension POSIXErrorCode {
 @_transparent public func _OSSwapInt32(_ value: UInt32) -> UInt32 { value.byteSwapped }
 @_transparent public func _OSSwapInt64(_ value: UInt64) -> UInt64 { value.byteSwapped }
 
-// Swift has getVaList only where Objective-C is. C's functions read such a list as if every argument had come on the stack.
-#if !SIM_OBJC_RUNTIME
+// Swift has getVaList only on Apple's systems. C's functions read such a list as if every argument had come on the stack.
 private final class VaLists: @unchecked Sendable {
   static let all = VaLists()
   let lock = NSLock()
@@ -73,6 +72,7 @@ public func getVaList(_ args: [any CVarArg]) -> CVaListPointer {
   return CVaListPointer(_fromUnsafeMutablePointer: list)
   #endif
 }
+#if !SIM_OBJC_RUNTIME
 /// What a list was made from, for functions of Foundation that take objects out of it
 func listedArguments(_ list: CVaListPointer) -> [any CVarArg] {
   #if arch(arm64)
