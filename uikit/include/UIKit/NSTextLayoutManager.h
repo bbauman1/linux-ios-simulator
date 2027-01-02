@@ -48,7 +48,18 @@ typedef NS_OPTIONS(NSUInteger, NSTextContentManagerEnumerationOptions) { NSTextC
 /// Another text to show for a paragraph. It has to be as long as the paragraph; one of another length is left out, with a log line.
 - (nullable NSTextParagraph *)textContentStorage:(NSTextContentStorage *)textContentStorage textParagraphWithRange:(NSRange)range;
 @end
-@interface NSTextContentManager : NSObject
+/// What a document in TextKit 2 answers, whatever keeps its text
+@protocol NSTextElementProvider <NSObject>
+@property(nonatomic, readonly, strong) NSTextRange *documentRange;
+- (nullable id<NSTextLocation>)enumerateTextElementsFromLocation:(nullable id<NSTextLocation>)textLocation options:(NSTextContentManagerEnumerationOptions)options usingBlock:(BOOL (NS_NOESCAPE ^)(NSTextElement *element))block;
+- (void)replaceContentsInRange:(NSTextRange *)range withTextElements:(nullable NSArray<NSTextElement *> *)textElements;
+- (void)synchronizeToBackingStore:(void (^ _Nullable)(NSError *_Nullable error))completionHandler;
+@optional
+- (nullable id<NSTextLocation>)locationFromLocation:(id<NSTextLocation>)location withOffset:(NSInteger)offset;
+- (NSInteger)offsetFromLocation:(id<NSTextLocation>)from toLocation:(id<NSTextLocation>)to;
+- (nullable NSTextRange *)adjustedRangeFromRange:(NSTextRange *)textRange forEditingTextSelection:(BOOL)forEditingTextSelection;
+@end
+@interface NSTextContentManager : NSObject <NSTextElementProvider>
 @property(nullable, nonatomic, weak) id<NSTextContentManagerDelegate> delegate;
 @property(nonatomic, readonly, copy) NSArray<NSTextLayoutManager *> *textLayoutManagers;
 @property(nullable, nonatomic, strong) NSTextLayoutManager *primaryTextLayoutManager;
@@ -59,6 +70,8 @@ typedef NS_OPTIONS(NSUInteger, NSTextContentManagerEnumerationOptions) { NSTextC
 - (NSInteger)offsetFromLocation:(id<NSTextLocation>)from toLocation:(id<NSTextLocation>)to;
 - (nullable id<NSTextLocation>)enumerateTextElementsFromLocation:(nullable id<NSTextLocation>)textLocation options:(NSTextContentManagerEnumerationOptions)options usingBlock:(BOOL (NS_NOESCAPE ^)(NSTextElement *element))block;
 - (NSArray<__kindof NSTextElement *> *)textElementsForRange:(NSTextRange *)range;
+- (void)replaceContentsInRange:(NSTextRange *)range withTextElements:(nullable NSArray<NSTextElement *> *)textElements;
+- (void)synchronizeToBackingStore:(void (^ _Nullable)(NSError *_Nullable error))completionHandler;
 - (void)performEditingTransactionUsingBlock:(void (NS_NOESCAPE ^)(void))transaction;
 @property(nonatomic, readonly) BOOL hasEditingTransaction;
 @property(nonatomic) BOOL automaticallySynchronizesTextLayoutManagers, automaticallySynchronizesToBackingStore;
