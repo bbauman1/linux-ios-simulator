@@ -41,6 +41,16 @@ import _WebKit_SwiftUI
     let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 300, height: 400)), host = UIHostingController(rootView: WebView(page).webViewContentBackground(.hidden).frame(width: 200, height: 100))
     window.rootViewController = host; window.isHidden = false; window.layoutIfNeeded()
     let web = shown(window); same(web?.bounds.size, CGSize(width: 200, height: 100), "size"); same(web?.backgroundColor, .clear, "background")
+    // What plays on the page
+    if let web {
+      same(await web.requestMediaPlaybackState(), .none, "nothing to play")
+      for (script, state) in [("paused', { value: false", WKMediaPlaybackState.playing), ("ended', { value: true", .none), ("currentTime', { value: 2", .paused)] {
+        _ = try await page.callJavaScript("const a = document.querySelector('audio') ?? document.body.appendChild(document.createElement('audio')); Object.defineProperty(a, '\(script), configurable: true })")
+        same(await web.requestMediaPlaybackState(), state, "\(state)")
+      }
+      await web.setAllMediaPlaybackSuspended(true); _ = try await page.callJavaScript("document.querySelector('audio').simSuspended = true")
+      same(await web.requestMediaPlaybackState(), .suspended, "held back")
+    }
     // Pages that were loaded ahead of time: any of them draws once it is shown, and knows where the bars are.
     let ahead = (0..<3).map { _ in WKWebView(frame: UIScreen.main.bounds) }
     for (n, view) in ahead.enumerated() {
