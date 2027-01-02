@@ -9,8 +9,12 @@ struct BottomBar: View {
     @Environment(\.tabBarEdge) private var tabBarEdge
     @Environment(\.editing) private var editing
     @Environment(\.isWideWindow) private var isWide
+    @Environment(\.hasSideBar) private var hasSideBar
     var body: some View {
-        let content = bar.get(), entries = Array(content.items.filter { $0.placement.side == .bottom }.enumerated())
+        let content = bar.get(), held = title.heldItems.get().places
+        let hasSideBar = hasSideBar && !content.staysHorizontal
+        // With a bar at the side, only what can't go there stays.
+        let entries = Array(content.items.enumerated().filter { $1.placement.side == .bottom && (!hasSideBar || held.contains($0) || $1.axis == .horizontalOnly || $1.placement.isStatus || $1.isSpacer) }.map(\.element).enumerated())
         if entries.contains(where: { !$0.element.isSpacer }), !content.hidesBottomBar, (editing?.coveredHeight ?? 0) == 0 {
             ChildrenReader(ForEach(entries, id: \.offset) { _, entry in
                 if !entry.isSpacer { entry.barContent.environment(\.font, usesGlass ? .body.weight(.medium) : nil).trait { if entry.placement.isStatus { $0.isBarStatus = true } } }

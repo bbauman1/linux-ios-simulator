@@ -75,14 +75,14 @@ public struct ToolbarItemAxisBehavior: Hashable, Sendable {
     public static let automatic = Self(name: "automatic"), horizontalOnly = Self(name: "horizontalOnly"), verticalPreferred = Self(name: "verticalPreferred")
 }
 extension ToolbarContent {
-    /// The bars of a phone are all horizontal, so every item can appear in them.
-    nonisolated public func axisBehavior(_ behavior: ToolbarItemAxisBehavior) -> some ToolbarContent { self }
-    /// Which items stay when a bar gets too narrow. All of them stay here.
-    nonisolated public func visibilityPriority(_ priority: ToolbarItemVisibilityPriority) -> some ToolbarContent { self }
+    /// Whether items may go to a bar at the side, which only a folding iPhone has.
+    nonisolated public func axisBehavior(_ behavior: ToolbarItemAxisBehavior) -> some ToolbarContent { MainActor.assumeIsolated { changing { $0.axis = behavior } } }
+    /// Which items stay when a bar at the side has too little room. Other bars show all of them.
+    nonisolated public func visibilityPriority(_ priority: ToolbarItemVisibilityPriority) -> some ToolbarContent { MainActor.assumeIsolated { changing { $0.priority = priority } } }
 }
 extension CustomizableToolbarContent {
-    nonisolated public func axisBehavior(_ behavior: ToolbarItemAxisBehavior) -> some CustomizableToolbarContent { self }
-    nonisolated public func visibilityPriority(_ priority: ToolbarItemVisibilityPriority) -> some CustomizableToolbarContent { self }
+    nonisolated public func axisBehavior(_ behavior: ToolbarItemAxisBehavior) -> some CustomizableToolbarContent { MainActor.assumeIsolated { changing { $0.axis = behavior } } }
+    nonisolated public func visibilityPriority(_ priority: ToolbarItemVisibilityPriority) -> some CustomizableToolbarContent { MainActor.assumeIsolated { changing { $0.priority = priority } } }
 }
 extension ToolbarContent {
     /// Leaves the items out while `hidden` is true.
@@ -151,20 +151,28 @@ public struct ToolbarOverflowMenu<Content: View>: ToolbarContent, CustomizableTo
     let content: Content
     public init(@ViewBuilder content: () -> Content) { self.content = content() }
     public var _entries: _ToolbarEntries {
-        ToolbarItem(placement: .topBarTrailing) { Menu { content } label: { Label("More", systemImage: "ellipsis").labelStyle(.iconOnly) } }._entries
+        var entries = ToolbarItem(placement: .topBarTrailing) { Menu { content } label: { Label("More", systemImage: "ellipsis").labelStyle(.iconOnly) } }._entries.list
+        entries[0].overflow = AnyView(content)
+        return .init(list: entries)
     }
 }
 extension View {
     /// Actions behind the button with three dots, at the end of the bar.
     public func toolbarOverflowMenu<C: View>(@ViewBuilder content: () -> C) -> some View { let content = content(); return toolbar { ToolbarItemGroup(placement: .secondaryAction) { content } } }
 }
-/// Whether a device with a bar on its side uses it. No device here has one.
+/// Whether a folding iPhone has its bar at the side.
 public struct ToolbarVerticalBehavior: Hashable, Sendable {
     let name: String
     public static let automatic = Self(name: "automatic"), disabled = Self(name: "disabled")
 }
-extension View { nonisolated public func toolbarVerticalBehavior(_ behavior: ToolbarVerticalBehavior) -> some View { self } }
-/// What a bar on the side leaves out first when there is too little room.
+extension View {
+    /// Holds for the views inside, and for the bars around them.
+    nonisolated public func toolbarVerticalBehavior(_ behavior: ToolbarVerticalBehavior) -> some View {
+        transformEnvironment(\.barsStayHorizontal) { $0 = $0 || behavior == .disabled }
+            .transformPreference(BarKey.self) { $0.staysHorizontal = $0.staysHorizontal || behavior == .disabled }.transformPreference(StaysHorizontalKey.self) { $0 = $0 || behavior == .disabled }
+    }
+}
+/// What a bar on the side leaves out first when there is too little room. Here that is always the toolbar's items, as by default.
 public struct ToolbarVerticalCompressionBehavior: Hashable, Sendable {
     let name: String
     public static let automatic = Self(name: "automatic"), prefersToolbarItems = Self(name: "prefersToolbarItems"), prefersTabBar = Self(name: "prefersTabBar")
@@ -172,7 +180,7 @@ public struct ToolbarVerticalCompressionBehavior: Hashable, Sendable {
 extension View { nonisolated public func toolbarVerticalCompressionBehavior(_ behavior: ToolbarVerticalCompressionBehavior) -> some View { self } }
 extension EnvironmentValues {
     /// The side of a vertical bar. It is at the right in every language. Only a folding iPhone has one.
-    public var toolbarVerticalEdge: HorizontalEdge? { deviceFold?.hasVerticalBar == true ? layoutDirection == .rightToLeft ? .leading : .trailing : nil }
+    public var toolbarVerticalEdge: HorizontalEdge? { hasSideBar ? layoutDirection == .rightToLeft ? .leading : .trailing : nil }
 }
 
 /// Lets the properties inside `value` find their storage.
