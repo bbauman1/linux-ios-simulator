@@ -255,7 +255,7 @@ extension HasPhysicsBody {
 }
 @preconcurrency @MainActor public protocol HasPhysics: HasPhysicsBody, HasPhysicsMotion {}
 /// Tells when something enters it, and is not seen
-@preconcurrency @MainActor open class TriggerVolume: Entity, HasCollision {
+@preconcurrency @MainActor open class TriggerVolume: Entity, HasCollision, @unchecked Sendable {
   public required init() { super.init() }
   public convenience init(shape: ShapeResource, filter: CollisionFilter = .sensor) { self.init(shapes: [shape], filter: filter) }
   public convenience init(shapes: [ShapeResource], filter: CollisionFilter = .sensor) { self.init(); collision = CollisionComponent(shapes: shapes, mode: .trigger, filter: filter) }

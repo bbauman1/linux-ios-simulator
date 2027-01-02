@@ -698,6 +698,18 @@ private struct Resizing: View {
         // The old look has no glass in its bars, so buttons draw their own.
         #expect(!panes(phone(NavigationStack { Color.red.toolbar { ToolbarItem(placement: .bottomBar) { Button("Done") {}.buttonStyle(.glassProminent) } } }, ios: 18).render()).isEmpty)
     }
+    /// Measured on iOS 27.2, page wide-symbols of test app 14: 46 points around eye.fill (34), 58 around person.3.fill (46), and circles in the bottom bar.
+    @Test func glassAroundOneWideSymbol() {
+        func width(_ symbol: CGFloat, _ place: ToolbarItemPlacement) -> CGFloat {
+            panes(glassPhone(NavigationStack { Color.red.toolbar { ToolbarItem(placement: place) { Button {} label: { Color.black.frame(width: symbol, height: 20) } } } }).render()).filter { $0.kind == .regular }.first?.shapes.first?.rect.width ?? 0
+        }
+        #expect(width(34, .topBarLeading) == 46 && width(46, .topBarLeading) == 58)
+        #expect(width(28, .topBarLeading) == 44 && width(32, .bottomBar) == 48)
+    }
+    /// From white to black between a yellow of 0.74 and a gray of 0.8 (page between-tints).
+    @Test func darkLabelsOnLightTintsInBars() {
+        #expect(!Color.Resolved(red: 1, green: 0.74, blue: 0).takesBlackInBars && Color.Resolved(red: 0.8, green: 0.8, blue: 0.8).takesBlackInBars)
+    }
     @Test func emptyTitlesTakeNoRoom() {
         func top(_ title: String) -> Double {
             let host = glassPhone(NavigationStack { ScrollView { Text("First") }.navigationTitle(Text(verbatim: title)) }); host.render()

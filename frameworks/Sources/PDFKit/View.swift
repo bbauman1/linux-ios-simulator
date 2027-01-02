@@ -46,7 +46,7 @@ final class PageView: UIView {
 
 /// Pages in a scroll view, of which only those near the screen exist. A long press selects a word, a tap follows a link, and a
 /// double tap zooms. There are no handles for a selection. Distances and colors are from memory, not measured.
-@preconcurrency @MainActor open class PDFView: UIView, UIScrollViewDelegate {
+@preconcurrency @MainActor open class PDFView: UIView, UIScrollViewDelegate, @unchecked Sendable {
   private let scroll = UIScrollView(), content = UIView()
   private var frames: [CGRect] = [], shown: [Int: PageView] = [:], laidOut: CGSize?, lastPage = -1, observer: (any NSObjectProtocol)?, single = 0
   var finder: NSObject?  // see Find.swift
@@ -335,7 +335,7 @@ final class PageView: UIView {
 
 public enum PDFThumbnailLayoutMode: Int, Sendable { case vertical, horizontal }
 /// Small pages in a row, or in columns. A tap goes to the page.
-@preconcurrency @MainActor open class PDFThumbnailView: UIView {
+@preconcurrency @MainActor open class PDFThumbnailView: UIView, @unchecked Sendable {
   private let scroll = UIScrollView()
   private var buttons: [UIImageView] = [], observers: [any NSObjectProtocol] = []
   open weak var pdfView: PDFView? { didSet { watch(); reload() } }

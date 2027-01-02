@@ -42,7 +42,7 @@ private final class Draft: UITableViewController {
   }
 }
 
-@preconcurrency @MainActor open class MFMailComposeViewController: UINavigationController {
+@preconcurrency @MainActor open class MFMailComposeViewController: UINavigationController, @unchecked Sendable {
   open weak var mailComposeDelegate: (any MFMailComposeViewControllerDelegate)?
   private var subject = "", to: [String] = [], cc: [String] = [], bcc: [String] = [], body = "", attachments: [String] = []
   open class func canSendMail() -> Bool { false }
@@ -66,7 +66,7 @@ private final class Draft: UITableViewController {
   open func setPreferredSendingEmailAddress(_ address: String) {}
 }
 
-@preconcurrency @MainActor open class MFMessageComposeViewController: UINavigationController {
+@preconcurrency @MainActor open class MFMessageComposeViewController: UINavigationController, @unchecked Sendable {
   open weak var messageComposeDelegate: (any MFMessageComposeViewControllerDelegate)?
   open var recipients: [String]?, subject: String?, body: String?
   open private(set) var attachments: [[AnyHashable: Any]]?

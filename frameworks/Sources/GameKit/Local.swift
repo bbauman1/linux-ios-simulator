@@ -304,7 +304,7 @@ open class GKAccessPoint: NSObject, @unchecked Sendable {
   open func trigger(player: GKPlayer, handler: (() -> Void)? = nil) { show(.localPlayerProfile, nil, handler) }
 }
 /// The player, their best scores and their achievements
-@preconcurrency @MainActor open class GKGameCenterViewController: UINavigationController {
+@preconcurrency @MainActor open class GKGameCenterViewController: UINavigationController, @unchecked Sendable {
   open weak var gameCenterDelegate: (any GKGameCenterControllerDelegate)?
   open var viewState = GKGameCenterViewControllerState.default, leaderboardIdentifier: String?, leaderboardTimeScope = GKLeaderboard.TimeScope.allTime
   var closed: (() -> Void)?

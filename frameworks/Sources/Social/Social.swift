@@ -16,7 +16,7 @@ open class SLComposeSheetConfigurationItem: NSObject, @unchecked Sendable {
   open var tapHandler: SLComposeSheetConfigurationItemTapHandler!
 }
 public typealias SLComposeSheetConfigurationItemTapHandler = () -> Void
-@preconcurrency @MainActor open class SLComposeViewController: UIViewController {
+@preconcurrency @MainActor open class SLComposeViewController: UIViewController, @unchecked Sendable {
   open var serviceType: String! = nil
   open var completionHandler: SLComposeViewControllerCompletionHandler! = nil
   public convenience init!(forServiceType: String!) { self.init() }

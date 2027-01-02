@@ -3,7 +3,7 @@ import Foundation
 import FoundationNetworking
 import UIKit
 
-@preconcurrency @MainActor open class SLComposeServiceViewController: UIViewController, UITextViewDelegate {
+@preconcurrency @MainActor open class SLComposeServiceViewController: UIViewController, UITextViewDelegate, @unchecked Sendable {
   open var textView: UITextView! { _ = view; return text }
   open var contentText: String! { text.text }
   open var placeholder: String! { didSet { hint.text = placeholder } }

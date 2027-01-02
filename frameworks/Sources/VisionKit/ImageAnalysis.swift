@@ -34,7 +34,7 @@ public final class ImageAnalysis: @unchecked Sendable {
 }
 
 /// Belongs to a view as on iOS, and never has anything to show.
-@preconcurrency @MainActor open class ImageAnalysisInteraction: NSObject, UIInteraction {
+@preconcurrency @MainActor open class ImageAnalysisInteraction: NSObject, UIInteraction, @unchecked Sendable {
   public struct InteractionTypes: OptionSet, Hashable, Sendable {
     public let rawValue: UInt
     public init(rawValue: UInt) { self.rawValue = rawValue }

@@ -253,6 +253,7 @@ open class AVAssetTrack: NSObject, AVAsynchronousKeyValueLoading, @unchecked Sen
   }
   open var formatDescriptions: [Any] {
     let types: [String: CMFormatDescription.MediaSubType] = ["h264": .h264, "hevc": .hevc, "mjpeg": .jpeg, "aac": .mpeg4AAC]
+    if track.kind == .metadata { return (try? CMFormatDescription(mediaType: .metadata, mediaSubType: .init(string: "mebx"))).map { [$0] } ?? [] }
     return [CMFormatDescription(_mediaType: track.kind == .video ? .video : .audio, subType: types[track.codec] ?? .init(rawValue: 0), dimensions: CMVideoDimensions(width: Int32(track.size.width), height: Int32(track.size.height)), facts: track.noted.facts)]
   }
   open func hasMediaCharacteristic(_ c: AVMediaCharacteristic) -> Bool { c == .visual && mediaType == .video || c == .audible && mediaType == .audio || c == .legible && mediaType == .text }
@@ -308,7 +309,12 @@ open class AVAsset: NSObject, AVAsynchronousKeyValueLoading, @unchecked Sendable
       let m = AVMetadataItem(); m.item = (AVMetadataIdentifier("common/" + name), v as NSString, nil); return m
     }
   }
-  open var metadata: [AVMetadataItem] { commonMetadata }
+  /// The common ones, and those that cameras write under names such as com.apple.quicktime.content.identifier
+  open var metadata: [AVMetadataItem] {
+    commonMetadata + (info?.tags ?? [:]).sorted { $0.key < $1.key }.filter { $0.key.hasPrefix("com.") }.map { k, v in
+      let m = AVMetadataItem(); m.item = (AVMetadataIdentifier("mdta/" + k), v as NSString, nil); m.named = (.quickTimeMetadata, k as NSString); return m
+    }
+  }
   open var creationDate: AVMetadataItem? { commonMetadata.first { $0.commonKey == .commonKeyCreationDate } }
   @preconcurrency open func loadValuesAsynchronously(forKeys keys: [String], completionHandler: (@Sendable () -> Void)? = nil) { DispatchQueue.global().async { _ = self.info; completionHandler?() } }
   /// What Swift makes of the method above for `await`.

@@ -19,14 +19,14 @@ public protocol ABPeoplePickerNavigationControllerDelegate: NSObjectProtocol {
 extension ABPeoplePickerNavigationControllerDelegate {
   public func peoplePickerNavigationControllerDidCancel(_ a: ABPeoplePickerNavigationController) {  }
 }
-@preconcurrency @MainActor open class ABNewPersonViewController: UIViewController {
+@preconcurrency @MainActor open class ABNewPersonViewController: UIViewController, @unchecked Sendable {
   open var newPersonViewDelegate: (any ABNewPersonViewControllerDelegate)? = nil
 }
 public protocol ABNewPersonViewControllerDelegate: NSObjectProtocol {
 }
 extension ABNewPersonViewControllerDelegate {
 }
-@preconcurrency @MainActor open class ABPersonViewController: UIViewController {
+@preconcurrency @MainActor open class ABPersonViewController: UIViewController, @unchecked Sendable {
   open var personViewDelegate: (any ABPersonViewControllerDelegate)? = nil
   open var displayedProperties: [NSNumber]? = nil
   open var shouldShowLinkedPeople: Bool = false
@@ -37,7 +37,7 @@ public protocol ABPersonViewControllerDelegate: NSObjectProtocol {
 }
 extension ABPersonViewControllerDelegate {
 }
-@preconcurrency @MainActor open class ABUnknownPersonViewController: UIViewController {
+@preconcurrency @MainActor open class ABUnknownPersonViewController: UIViewController, @unchecked Sendable {
   open var unknownPersonViewDelegate: (any ABUnknownPersonViewControllerDelegate)? = nil
   open var alternateName: String? = nil
   open var message: String? = nil

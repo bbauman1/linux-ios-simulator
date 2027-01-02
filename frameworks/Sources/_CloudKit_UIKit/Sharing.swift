@@ -17,7 +17,7 @@ extension UICloudSharingControllerDelegate {
 }
 
 /// The system's screen for a share: who is on it, what others may do, its link, and a way to end it.
-@preconcurrency @MainActor open class UICloudSharingController: UIViewController, UITableViewDataSource, UITableViewDelegate {
+@preconcurrency @MainActor open class UICloudSharingController: UIViewController, UITableViewDataSource, UITableViewDelegate, @unchecked Sendable {
   public struct PermissionOptions: OptionSet, Sendable {
     public let rawValue: UInt
     public init(rawValue: UInt) { self.rawValue = rawValue }

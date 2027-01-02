@@ -454,7 +454,7 @@ public struct MKAnnotationViewZPriority: RawRepresentable, Hashable, Sendable {
 
 /// `type.init(annotation:reuseIdentifier:)` in an app. simrewrite puts this there.
 @MainActor public func _simMake<T: MKAnnotationView>(_ type: T.Type, annotation: (any MKAnnotation)?, reuseIdentifier: String?) -> T { type.init(annotation: annotation, reuseIdentifier: reuseIdentifier) }
-/*@objc(MKAnnotationView)*/ /*@objcMembers*/ @preconcurrency @MainActor open class MKAnnotationView: UIView {
+/*@objc(MKAnnotationView)*/ /*@objcMembers*/ @preconcurrency @MainActor open class MKAnnotationView: UIView, @unchecked Sendable {
   /*@objc(MKAnnotationViewDragState)*/ public enum DragState: UInt, Sendable { case none, starting, dragging, canceling, ending }
   public enum CollisionMode: Int, Sendable { case rectangle, circle, none }
   open var annotation: (any MKAnnotation)?
@@ -521,7 +521,7 @@ private final class Halo: UIView {
   @MainActor public static func signColor(_ tint: UIColor?, dark: Bool) -> UIColor { dark && tint == nil ? UIColor(red: 0.24, green: 0.11, blue: 0.12, alpha: 1) : .white }
   @MainActor public static func rimColor(dark: Bool) -> UIColor { dark ? UIColor(red: 0.15, green: 0.18, blue: 0.23, alpha: 1) : .white }
 }
-/*@objc(MKMarkerAnnotationView)*/ @preconcurrency @MainActor open class MKMarkerAnnotationView: MKAnnotationView {
+/*@objc(MKMarkerAnnotationView)*/ @preconcurrency @MainActor open class MKMarkerAnnotationView: MKAnnotationView, @unchecked Sendable {
   open var markerTintColor: UIColor? { didSet { setNeedsDisplay() } }
   open var glyphTintColor: UIColor? { didSet { setNeedsDisplay() } }
   open var glyphText: String? { didSet { setNeedsDisplay() } }
@@ -673,7 +673,7 @@ extension UILabel {
   stick.move(to: CGPoint(x: box.midX - 1.3, y: box.minY + head - 0.5)); stick.addLine(to: CGPoint(x: box.midX + 1.3, y: box.minY + head - 0.5))
   stick.addLine(to: CGPoint(x: box.midX + 0.7, y: box.maxY - 2)); stick.addLine(to: CGPoint(x: box.midX - 0.7, y: box.maxY - 2)); stick.close(); stick.fill()
 }
-/*@objc(MKPinAnnotationView)*/ @preconcurrency @MainActor open class MKPinAnnotationView: MKAnnotationView {
+/*@objc(MKPinAnnotationView)*/ @preconcurrency @MainActor open class MKPinAnnotationView: MKAnnotationView, @unchecked Sendable {
   open var pinTintColor: UIColor? { didSet { setNeedsDisplay() } }
   open var animatesDrop = false
   nonisolated public static func redPinColor() -> UIColor { .systemRed }
@@ -691,7 +691,7 @@ extension UILabel {
     (pinTintColor ?? .systemRed).setFill(); UIBezierPath(ovalIn: CGRect(x: 1, y: 0, width: 14, height: 14)).fill()
   }
 }
-/*@objc(MKUserLocationView)*/ @preconcurrency @MainActor open class MKUserLocationView: MKAnnotationView {
+/*@objc(MKUserLocationView)*/ @preconcurrency @MainActor open class MKUserLocationView: MKAnnotationView, @unchecked Sendable {
   public required init(annotation: (any MKAnnotation)?, reuseIdentifier: String?) {
     super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
     bounds = CGRect(x: 0, y: 0, width: 22, height: 22)

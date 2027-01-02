@@ -2,7 +2,7 @@ import Foundation
 import UIKit
 
 /// A slider that changes nothing you can hear
-@preconcurrency @MainActor open class MPVolumeView: UIView {
+@preconcurrency @MainActor open class MPVolumeView: UIView, @unchecked Sendable {
   private let slider = UISlider()
   open var showsVolumeSlider = true { didSet { slider.isHidden = !showsVolumeSlider } }
   open var showsRouteButton = true
@@ -33,7 +33,7 @@ extension MPMediaPickerControllerDelegate {
   public func mediaPickerDidCancel(_ mediaPicker: MPMediaPickerController) {}
 }
 /// The songs of the library, with a Cancel button
-@preconcurrency @MainActor open class MPMediaPickerController: UIViewController, UITableViewDataSource, UITableViewDelegate {
+@preconcurrency @MainActor open class MPMediaPickerController: UIViewController, UITableViewDataSource, UITableViewDelegate, @unchecked Sendable {
   private lazy var songs = MPMediaQuery.songs().items ?? []
   private var picked: [MPMediaItem] = []
   public let mediaTypes: MPMediaType

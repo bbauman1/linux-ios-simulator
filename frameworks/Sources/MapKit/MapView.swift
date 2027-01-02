@@ -118,7 +118,7 @@ extension MKMapViewDelegate {
 }
 #endif
 
-/*@objc(MKMapView)*/ @preconcurrency @MainActor open class MKMapView: UIView {
+/*@objc(MKMapView)*/ @preconcurrency @MainActor open class MKMapView: UIView, @unchecked Sendable {
   /*@objc*/ @IBOutlet open weak var delegate: (any MKMapViewDelegate)?
   open var mapType = MKMapType.standard { didSet { refresh() } }
   open var preferredConfiguration: MKMapConfiguration = MKStandardMapConfiguration() {

@@ -27,7 +27,7 @@ extension AVPlayerViewControllerDelegate {
 }
 private final class Screen: UIView { override class var layerClass: AnyClass { AVPlayerLayer.self } }
 
-@preconcurrency @MainActor open class AVPlayerViewController: UIViewController {
+@preconcurrency @MainActor open class AVPlayerViewController: UIViewController, @unchecked Sendable {
   open var player: AVPlayer? { didSet { if player !== oldValue { stopWatching(oldValue); if isViewLoaded { connect() } } } }
   open var showsPlaybackControls = true { didSet { if isViewLoaded { showControls(shown) } } }
   open var videoGravity = AVLayerVideoGravity.resizeAspect { didSet { if isViewLoaded { screenLayer?.videoGravity = videoGravity } } }
@@ -162,8 +162,8 @@ public protocol AVPictureInPictureSampleBufferPlaybackDelegate: NSObjectProtocol
 extension AVPictureInPictureSampleBufferPlaybackDelegate {
   public func pictureInPictureControllerShouldProhibitBackgroundAudioPlayback(_ controller: AVPictureInPictureController) -> Bool { false }
 }
-@preconcurrency @MainActor open class AVPictureInPictureVideoCallViewController: UIViewController {}
-@MainActor @preconcurrency open class AVPictureInPictureController: NSObject {
+@preconcurrency @MainActor open class AVPictureInPictureVideoCallViewController: UIViewController, @unchecked Sendable {}
+@MainActor @preconcurrency open class AVPictureInPictureController: NSObject, @unchecked Sendable {
   nonisolated open class func isPictureInPictureSupported() -> Bool { false }
   /// What the small window shows.
   public class ContentSource: NSObject {
@@ -190,7 +190,7 @@ extension AVPictureInPictureSampleBufferPlaybackDelegate {
   open func stopPictureInPicture() {}
 }
 /// The AirPlay button. No other screens or speakers are ever around, so a tap does nothing.
-@MainActor @preconcurrency open class AVRoutePickerView: UIView {
+@MainActor @preconcurrency open class AVRoutePickerView: UIView, @unchecked Sendable {
   open var activeTintColor: UIColor!, prioritizesVideoDevices = false
   private let icon = UIImageView(image: UIImage(systemName: "airplayaudio"))
   public override init(frame: CGRect) { super.init(frame: frame); icon.contentMode = .center; addSubview(icon); isAccessibilityElement = true; accessibilityLabel = "AirPlay" }

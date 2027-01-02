@@ -292,7 +292,7 @@ public struct BillboardComponent: Component, Visible, Sendable {
 @preconcurrency @MainActor public protocol HasModel: HasTransform {}
 extension HasModel { public var model: ModelComponent? { get { components[ModelComponent.self] } set { components[ModelComponent.self] = newValue } } }
 
-@preconcurrency @MainActor open class ModelEntity: Entity, HasModel, HasPhysics {
+@preconcurrency @MainActor open class ModelEntity: Entity, HasModel, HasPhysics, @unchecked Sendable {
   public required init() { super.init() }
   public convenience init(mesh: MeshResource, materials: [any Material] = []) { self.init(); model = ModelComponent(mesh: mesh, materials: materials) }
   public convenience init(mesh: MeshResource, materials: [any Material] = [], collisionShape: ShapeResource, mass: Float) { self.init(mesh: mesh, materials: materials, collisionShapes: [collisionShape], mass: mass) }
@@ -326,7 +326,7 @@ extension HasAnchoring {
   public func reanchor(_ target: AnchoringComponent.Target, preservingWorldTransform keep: Bool = true) { let world = transformMatrix(relativeTo: nil); anchoring = .init(target); if case .world(let m) = target, !keep { transform.matrix = m } else if keep { setTransformMatrix(world, relativeTo: nil) } }
 }
 /// There is no camera and no sensor, as in Apple's simulator, so what waits for a plane, an image or a face stands at the origin.
-@preconcurrency @MainActor open class AnchorEntity: Entity, HasAnchoring {
+@preconcurrency @MainActor open class AnchorEntity: Entity, HasAnchoring, @unchecked Sendable {
   public required init() { super.init(); anchoring = .init(.world(transform: matrix_identity_float4x4)) }
   public convenience init(_ target: AnchoringComponent.Target, trackingMode: AnchoringComponent.TrackingMode = .continuous, physicsSimulation: AnchoringComponent.PhysicsSimulation = .isolated) { self.init(); anchoring = .init(target, trackingMode: trackingMode, physicsSimulation: physicsSimulation); if case .world(let m) = target { transform.matrix = m } }
   public convenience init(world m: float4x4) { self.init(.world(transform: m)) }
@@ -352,7 +352,7 @@ public struct OrthographicCameraComponent: Component, Visible, Sendable {
 }
 @preconcurrency @MainActor public protocol HasPerspectiveCamera: HasTransform {}
 extension HasPerspectiveCamera { public var camera: PerspectiveCameraComponent { get { components[PerspectiveCameraComponent.self] ?? .init() } set { components.set(newValue) } } }
-@preconcurrency @MainActor open class PerspectiveCamera: Entity, HasPerspectiveCamera { public required init() { super.init(); camera = .init() } }
+@preconcurrency @MainActor open class PerspectiveCamera: Entity, HasPerspectiveCamera, @unchecked Sendable { public required init() { super.init(); camera = .init() } }
 
 /// What SceneKit makes of a lamp's strength at a distance of one
 private let near: Float = 318.30989
@@ -404,6 +404,6 @@ extension HasSpotLight {
   public var light: SpotLightComponent { get { components[SpotLightComponent.self] ?? .init() } set { components.set(newValue) } }
   public var shadow: SpotLightComponent.Shadow? { get { components[SpotLightComponent.Shadow.self] } set { components[SpotLightComponent.Shadow.self] = newValue } }
 }
-@preconcurrency @MainActor open class DirectionalLight: Entity, HasDirectionalLight { public required init() { super.init(); light = .init() } }
+@preconcurrency @MainActor open class DirectionalLight: Entity, HasDirectionalLight, @unchecked Sendable { public required init() { super.init(); light = .init() } }
 open class PointLight: Entity, HasPointLight { public required init() { super.init(); light = .init() } }
-@preconcurrency @MainActor open class SpotLight: Entity, HasSpotLight { public required init() { super.init(); light = .init() } }
+@preconcurrency @MainActor open class SpotLight: Entity, HasSpotLight, @unchecked Sendable { public required init() { super.init(); light = .init() } }

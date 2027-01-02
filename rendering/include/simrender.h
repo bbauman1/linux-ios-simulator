@@ -206,8 +206,8 @@ typedef enum {  // same numbering as CGBlendMode
     SR_BLEND_MATERIAL_FIRST_LIGHT = 120, SR_BLEND_MATERIAL_FIRST_DARK, SR_BLEND_MATERIAL_SECOND_LIGHT, SR_BLEND_MATERIAL_SECOND_DARK,
     SR_BLEND_MATERIAL_THIRD_LIGHT, SR_BLEND_MATERIAL_THIRD_DARK,
     // Text and symbols there, on page texts-on-materials: .secondary and .tertiary, each on ultra-thin material and on regular and thicker
-    // ones, and .quaternary. Draw them in the label colors, whose opacity counts.
-    SR_BLEND_MATERIAL_TEXT_LIGHT = 126, SR_BLEND_MATERIAL_TEXT_DARK, SR_BLEND_MATERIAL_TEXT_LAST = 135
+    // ones, .quaternary, and the first two on thin material. Draw them in the label colors, whose opacity counts.
+    SR_BLEND_MATERIAL_TEXT_LIGHT = 126, SR_BLEND_MATERIAL_TEXT_DARK, SR_BLEND_MATERIAL_TEXT_LAST = 139
 } SrBlendMode;
 // How pictures are scaled. LINEAR and HIGH look at all pixels when they make a picture smaller. BILINEAR is what iOS does with a
 // layer's contents and with SwiftUI's images: it looks at the four nearest pixels at any size, which is sharper. For layers,

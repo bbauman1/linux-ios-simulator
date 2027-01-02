@@ -1318,6 +1318,10 @@ final class Rewriter: SyntaxVisitor {
             if let cast = e[i].as(UnresolvedAsExprSyntax.self), cast.questionOrExclamationMark == nil, e[i + 1].trimmedDescription == "URLResourceKey", e[i - 1].trimmedDescription.hasPrefix("kCFURL") {
                 edits.append((range(e[i - 1]).lowerBound..<range(e[i + 1]).upperBound, "URLResourceKey(rawValue: \"\\(\(e[i - 1].trimmedDescription)!)\")")); continue
             }
+            // Image I/O's names as keys of Core Image
+            if let cast = e[i].as(UnresolvedAsExprSyntax.self), cast.questionOrExclamationMark == nil, e[i + 1].trimmedDescription == "CIImageRepresentationOption", e[i - 1].trimmedDescription.hasPrefix("kCG") {
+                edits.append((range(e[i - 1]).lowerBound..<range(e[i + 1]).upperBound, "CIImageRepresentationOption(rawValue: \"\\(\(e[i - 1].trimmedDescription))\")")); continue
+            }
             if let made = fontCast(e, i, imports) { edits += made; continue }
             guard let cast = e[i].as(UnresolvedAsExprSyntax.self), cast.questionOrExclamationMark == nil, ["NSCopying", "any NSCopying"].contains(e[i + 1].trimmedDescription) else { continue }
             edits.append((range(e[i - 1]).upperBound..<range(e[i + 1]).upperBound, "._asNSCopying"))
@@ -1336,6 +1340,7 @@ final class Rewriter: SyntaxVisitor {
         return ["\(name): AnyObject", "{ \(name) in", "{ (\(name)) in", "for \(name) in "].contains(where: file.contains)
     }
     override func visit(_ n: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+        edits += weakSelfWhenCancelled(n)
         // In Objective-C every initializer can be called on a metatype. Nearly nobody derives from these classes, so Self is the class.
         let called = n.calledExpression.trimmedDescription
         if called == "Self" || called == "Self.init", let kind = path.last, path.count == 1, ["UIColor", "UIBezierPath"].contains(kind),
@@ -1659,9 +1664,30 @@ func optionalPair(_ n: ReturnStmtSyntax) -> [(Range<Int>, String)] {
     let r = range(pair)
     return [(r.lowerBound..<r.lowerBound, ".some("), (r.upperBound..<r.upperBound, ")")]
 }
+/// `onCancel: { [weak self] in Task { @MainActor in self?.stop() } }`: Swift before 6.4 takes the weak `self` for something that two threads
+/// share. With a capture of its own in the task it's the same code, and allowed.
+func weakSelfWhenCancelled(_ n: FunctionCallExprSyntax) -> [(Range<Int>, String)] {
+    guard n.calledExpression.trimmedDescription.hasPrefix("withTask"), let closure = n.additionalTrailingClosures.first(where: { $0.label.text == "onCancel" })?.closure
+            ?? n.arguments.first(where: { $0.label?.text == "onCancel" })?.expression.as(ClosureExprSyntax.self)
+            ?? (n.arguments.contains { $0.label?.text == "operation" } ? n.trailingClosure : nil),
+          closure.signature?.capture?.trimmedDescription == "[weak self]" else { return [] }
+    final class Tasks: SyntaxVisitor {
+        var edits: [(Range<Int>, String)] = []
+        override func visit(_ n: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+            guard n.calledExpression.trimmedDescription == "Task", let s = n.trailingClosure?.signature, s.capture == nil, let last = s.attributes.last else { return .visitChildren }
+            let end = last.endPositionBeforeTrailingTrivia.utf8Offset
+            edits.append((end..<end, " [weak self]"))
+            return .skipChildren
+        }
+    }
+    let tasks = Tasks(viewMode: .sourceAccurate); tasks.walk(closure.statements)
+    return tasks.edits
+}
 /// All that the compiler that knows Objective-C needs
 final class FontCasts: SyntaxVisitor {
     let imports: Set<String>
+    /// The cases of this file's enums that hold a CTFont, and where among their values
+    let casesWithFont: [String: Set<Int>]
     var edits: [(Range<Int>, String)] = []
     init(_ tree: SourceFileSyntax) {
         // Also in a file that stands in an `#if` as a whole
@@ -1672,6 +1698,15 @@ final class FontCasts: SyntaxVisitor {
             }
         }
         imports = Set(names(tree.statements))
+        final class Cases: SyntaxVisitor {
+            var found: [String: Set<Int>] = [:]
+            override func visit(_ n: EnumCaseElementSyntax) -> SyntaxVisitorContinueKind {
+                let fonts = (n.parameterClause?.parameters ?? []).enumerated().filter { $0.element.type.trimmedDescription == "CTFont" }.map(\.offset)
+                if !fonts.isEmpty { found[n.name.text] = Set(fonts) }
+                return .visitChildren
+            }
+        }
+        let cases = Cases(viewMode: .sourceAccurate); cases.walk(tree); casesWithFont = cases.found
         super.init(viewMode: .sourceAccurate)
     }
     override func visit(_ n: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
@@ -1690,6 +1725,36 @@ final class FontCasts: SyntaxVisitor {
         let e = Array(n.elements)
         for i in e.indices.dropFirst().dropLast() { edits += fontCast(e, i, imports) ?? [] }
         edits += optionalPair(n)
+        if e.count > 2, e[1].is(AssignmentExprSyntax.self), holdsCTFont(e[0]) { convert(range(e[2]).lowerBound..<range(e.last!).upperBound, e[2]) }
+        return .visitChildren
+    }
+    /// Swift also takes a UIFont for a variable of the type CTFont.
+    private func convert(_ value: Range<Int>, _ first: ExprSyntax) {
+        if first.is(IfExprSyntax.self) || first.is(SwitchExprSyntax.self) || first.as(MemberAccessExprSyntax.self)?.base == nil && first.is(MemberAccessExprSyntax.self) || first.trimmedDescription.hasPrefix(".") { return }
+        // A cast at the same place comes first, so that its own edits stay inside
+        edits.insert((value.lowerBound..<value.lowerBound, "("), at: 0); edits.append((value.upperBound..<value.upperBound, ")._ctFont"))
+    }
+    /// Whether the nearest variable of that name says that it is a CTFont
+    private func holdsCTFont(_ target: ExprSyntax) -> Bool {
+        let member = target.as(MemberAccessExprSyntax.self), ofSelf = member?.base?.trimmedDescription == "self"
+        guard let name = ofSelf ? member?.declName.baseName.text : target.as(DeclReferenceExprSyntax.self)?.baseName.text else { return false }
+        func type(_ d: VariableDeclSyntax?) -> String? {
+            d?.bindings.first { $0.pattern.trimmedDescription == name }.map { $0.typeAnnotation?.type.trimmedDescription ?? "" }
+        }
+        var p = target.parent
+        while let q = p {
+            if !ofSelf {
+                if let t = q.as(CodeBlockItemListSyntax.self)?.lazy.compactMap({ type($0.item.as(VariableDeclSyntax.self)) }).first { return t == "CTFont" }
+                let parameters = q.as(FunctionDeclSyntax.self)?.signature.parameterClause ?? q.as(InitializerDeclSyntax.self)?.signature.parameterClause
+                if parameters?.parameters.contains(where: { ($0.secondName ?? $0.firstName).text == name }) == true { return false }
+            }
+            if let m = q.as(MemberBlockSyntax.self) { return m.members.lazy.compactMap { type($0.decl.as(VariableDeclSyntax.self)) }.first == "CTFont" }
+            p = q.parent
+        }
+        return false
+    }
+    override func visit(_ n: PatternBindingSyntax) -> SyntaxVisitorContinueKind {
+        if n.typeAnnotation?.type.trimmedDescription == "CTFont", let value = n.initializer?.value { convert(range(value), value) }
         return .visitChildren
     }
     override func visit(_ n: ReturnStmtSyntax) -> SyntaxVisitorContinueKind { edits += optionalPair(n); return .visitChildren }
@@ -1733,7 +1798,12 @@ final class FontCasts: SyntaxVisitor {
             p = q.parent
         }
         if let edit = callOfOwnName(n, in: all[path.joined(separator: ".")]?.names ?? []) { edits.append(edit) }
+        edits += weakSelfWhenCancelled(n)
         edits += webViewMade(n, withFrameOnly: true)
+        // `.platform(font)` with a UIFont, for `case platform(CTFont)` of this file. A pattern has no value to convert.
+        if let m = n.calledExpression.as(MemberAccessExprSyntax.self), let fonts = casesWithFont[m.declName.baseName.text], n.parent?.is(ExpressionPatternSyntax.self) != true {
+            for (i, one) in n.arguments.enumerated() where fonts.contains(i) && !one.expression.is(PatternExprSyntax.self) { convert(range(one.expression), one.expression) }
+        }
         if imports.contains("WatchConnectivity"), let c = n.calledExpression.as(OptionalChainingExprSyntax.self), let m = c.expression.as(MemberAccessExprSyntax.self), m.base != nil,
            ["sessionWatchStateDidChange", "sessionReachabilityDidChange", "session"].contains(m.declName.baseName.text) { edits.append((c.questionMark.positionAfterSkippingLeadingTrivia.utf8Offset..<c.questionMark.endPositionBeforeTrailingTrivia.utf8Offset, "")) }
         return .visitChildren

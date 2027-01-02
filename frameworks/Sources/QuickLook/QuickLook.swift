@@ -38,7 +38,7 @@ extension QLPreviewControllerDelegate {
   public func previewController(_ controller: QLPreviewController, didSaveEditedCopyOf previewItem: any QLPreviewItem, at modifiedContentsURL: URL) {}
 }
 
-@preconcurrency @MainActor open class QLPreviewController: UIViewController {
+@preconcurrency @MainActor open class QLPreviewController: UIViewController, @unchecked Sendable {
   open weak var dataSource: (any QLPreviewControllerDataSource)? { didSet { reloadData() } }
   open weak var delegate: (any QLPreviewControllerDelegate)?
   open var currentPreviewItemIndex = 0 { didSet { if oldValue != currentPreviewItemIndex { refreshCurrentPreviewItem() } } }

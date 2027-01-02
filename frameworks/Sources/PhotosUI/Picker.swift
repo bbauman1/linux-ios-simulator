@@ -44,7 +44,7 @@ private final class PhotoCell: UICollectionViewCell {
   }
 }
 
-@MainActor @preconcurrency open class PHPickerViewController: UIViewController {
+@MainActor @preconcurrency open class PHPickerViewController: UIViewController, @unchecked Sendable {
   public private(set) var configuration: PHPickerConfiguration
   open weak var delegate: (any PHPickerViewControllerDelegate)?
   private var assets: [_PhotoAsset] = [], chosen: [String] = []

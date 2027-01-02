@@ -245,7 +245,7 @@ private struct ExtensionFiles {
   }
 }
 
-/*@objc(WKWebExtension)*/ @MainActor @preconcurrency open class WKWebExtension: NSObject {
+/*@objc(WKWebExtension)*/ @MainActor @preconcurrency open class WKWebExtension: NSObject, @unchecked Sendable {
   private let files: ExtensionFiles?
   public let manifest: [String: Any]
   /*@objc*/ public private(set) var errors: [any Swift.Error] = []
@@ -422,7 +422,7 @@ private struct ExtensionFiles {
 
 // MARK: Parts of an extension
 
-/*@objc(WKWebExtensionAction)*/ @MainActor @preconcurrency open class WKWebExtensionAction: NSObject {
+/*@objc(WKWebExtensionAction)*/ @MainActor @preconcurrency open class WKWebExtensionAction: NSObject, @unchecked Sendable {
   /*@objc*/ public private(set) weak var webExtensionContext: WKWebExtensionContext?
   /*@objc*/ public private(set) var associatedTab: (any WKWebExtensionTab)?
   init(_ context: WKWebExtensionContext, _ tab: (any WKWebExtensionTab)?) { webExtensionContext = context; associatedTab = tab }
@@ -440,7 +440,7 @@ private struct ExtensionFiles {
   /*@objc*/ open func closePopup() {}
 }
 
-/*@objc(WKWebExtensionCommand)*/ @MainActor @preconcurrency open class WKWebExtensionCommand: NSObject {
+/*@objc(WKWebExtensionCommand)*/ @MainActor @preconcurrency open class WKWebExtensionCommand: NSObject, @unchecked Sendable {
   /*@objc*/ public private(set) weak var webExtensionContext: WKWebExtensionContext?
   /*@objc*/ public let id: String, title: String
   /*@objc*/ open var activationKey: String?
@@ -450,7 +450,7 @@ private struct ExtensionFiles {
   /*@objc*/ public var keyCommand: UIKeyCommand? { nil }
 }
 
-/*@objc(WKWebExtensionMessagePort)*/ @MainActor @preconcurrency open class WKWebExtensionMessagePort: NSObject {
+/*@objc(WKWebExtensionMessagePort)*/ @MainActor @preconcurrency open class WKWebExtensionMessagePort: NSObject, @unchecked Sendable {
   public nonisolated static let errorDomain = "WKWebExtensionMessagePortErrorDomain"
   public struct Error: CustomNSError, Hashable, Sendable {
     public enum Code: Int, Sendable { case unknown = 1, notConnected, messageInvalid }
@@ -479,7 +479,7 @@ public struct WKWebExtensionDataType: RawRepresentable, Hashable, Sendable {
   public init(_ rawValue: String) { self.rawValue = rawValue }
   public static let local = Self("local"), session = Self("session"), synchronized = Self("synchronized")
 }
-/*@objc(WKWebExtensionDataRecord)*/ @MainActor @preconcurrency open class WKWebExtensionDataRecord: NSObject {
+/*@objc(WKWebExtensionDataRecord)*/ @MainActor @preconcurrency open class WKWebExtensionDataRecord: NSObject, @unchecked Sendable {
   public let displayName: String, uniqueIdentifier: String
   public var containedDataTypes: Set<WKWebExtension.DataType> { [] }
   public var errors: [any Error] { [] }
@@ -488,12 +488,12 @@ public struct WKWebExtensionDataType: RawRepresentable, Hashable, Sendable {
   init(_ name: String, _ identifier: String) { displayName = name; uniqueIdentifier = identifier }
 }
 
-/*@objc(WKWebExtensionTabConfiguration)*/ @MainActor @preconcurrency open class WKWebExtensionTabConfiguration: NSObject {
+/*@objc(WKWebExtensionTabConfiguration)*/ @MainActor @preconcurrency open class WKWebExtensionTabConfiguration: NSObject, @unchecked Sendable {
   /*@objc*/ public internal(set) var window: (any WKWebExtensionWindow)?, index = 0, parentTab: (any WKWebExtensionTab)?, url: URL?
   /*@objc*/ public internal(set) var shouldBeActive = true, shouldAddToSelection = false, shouldBePinned = false, shouldBeMuted = false, shouldReaderModeBeActive = false
   override init() {}
 }
-/*@objc(WKWebExtensionWindowConfiguration)*/ @MainActor @preconcurrency open class WKWebExtensionWindowConfiguration: NSObject {
+/*@objc(WKWebExtensionWindowConfiguration)*/ @MainActor @preconcurrency open class WKWebExtensionWindowConfiguration: NSObject, @unchecked Sendable {
   /*@objc*/ public internal(set) var windowType = WKWebExtensionWindowType.normal, windowState = WKWebExtensionWindowState.normal, frame = CGRect.null
   public internal(set) var tabURLs: [URL] = [], tabs: [any WKWebExtensionTab] = [], shouldBeFocused = true, shouldBePrivate = false
   override init() {}
@@ -501,7 +501,7 @@ public struct WKWebExtensionDataType: RawRepresentable, Hashable, Sendable {
 
 // MARK: Contexts
 
-/*@objc(WKWebExtensionContext)*/ @MainActor @preconcurrency open class WKWebExtensionContext: NSObject {
+/*@objc(WKWebExtensionContext)*/ @MainActor @preconcurrency open class WKWebExtensionContext: NSObject, @unchecked Sendable {
   public enum PermissionStatus: Int, Sendable { case deniedExplicitly = -3, deniedImplicitly, requestedImplicitly, unknown, requestedExplicitly, grantedImplicitly, grantedExplicitly }
   public nonisolated static let errorDomain = "WKWebExtensionContextErrorDomain"
   public struct Error: CustomNSError, Hashable, Sendable {
@@ -670,7 +670,7 @@ public struct WKWebExtensionDataType: RawRepresentable, Hashable, Sendable {
 
 // MARK: Controllers
 
-/*@objc(WKWebExtensionController)*/ @MainActor @preconcurrency open class WKWebExtensionController: NSObject {
+/*@objc(WKWebExtensionController)*/ @MainActor @preconcurrency open class WKWebExtensionController: NSObject, @unchecked Sendable {
   public typealias Configuration = WKWebExtensionControllerConfiguration
   /*@objc*/ open weak var delegate: (any WKWebExtensionControllerDelegate)?
   private let kept: Configuration
@@ -720,7 +720,7 @@ public struct WKWebExtensionDataType: RawRepresentable, Hashable, Sendable {
   /*@objc*/ open func didChangeTabProperties(_ properties: WKWebExtension.TabChangedProperties, for changedTab: any WKWebExtensionTab) { extensionContexts.forEach { $0.didChangeTabProperties(properties, for: changedTab) } }
 }
 
-/*@objc(WKWebExtensionControllerConfiguration)*/ @MainActor @preconcurrency open class WKWebExtensionControllerConfiguration: NSObject, NSCopying {
+/*@objc(WKWebExtensionControllerConfiguration)*/ @MainActor @preconcurrency open class WKWebExtensionControllerConfiguration: NSObject, NSCopying, @unchecked Sendable {
   /*@objc*/ public private(set) var isPersistent = true
   /*@objc*/ public private(set) var identifier: UUID?
   /*@objc*/ open var webViewConfiguration: WKWebViewConfiguration! = WKWebViewConfiguration()

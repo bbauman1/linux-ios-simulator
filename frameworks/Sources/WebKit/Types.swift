@@ -43,37 +43,37 @@ public enum WKMediaPlaybackState: Int, Sendable { case none = 0, playing, paused
 #endif
 /*@objc(WKMediaCaptureState)*/ public enum WKMediaCaptureState: Int, Sendable { case none = 0, active, muted }
 
-/*@objc(WKNavigation)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKNavigation: NSObject { public var effectiveContentMode: WKWebpagePreferences.ContentMode { .mobile } }
-/*@objc(WKFrameInfo)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKFrameInfo: NSObject {
+/*@objc(WKNavigation)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKNavigation: NSObject, @unchecked Sendable { public var effectiveContentMode: WKWebpagePreferences.ContentMode { .mobile } }
+/*@objc(WKFrameInfo)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKFrameInfo: NSObject, @unchecked Sendable {
   public let isMainFrame: Bool, request: URLRequest
   public private(set) weak var webView: WKWebView?
   init(isMainFrame: Bool, request: URLRequest, webView: WKWebView?) { self.isMainFrame = isMainFrame; self.request = request; self.webView = webView }
   public var securityOrigin: WKSecurityOrigin { WKSecurityOrigin(request.url) }
 }
-/*@objc(WKSecurityOrigin)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKSecurityOrigin: NSObject {
+/*@objc(WKSecurityOrigin)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKSecurityOrigin: NSObject, @unchecked Sendable {
   private var url: URL?
   open var `protocol`: String { url?.scheme ?? "" }
   open var host: String { url?.host ?? "" }
   open var port: Int { url?.port ?? 0 }
   convenience init(_ url: URL?) { self.init(); self.url = url }
 }
-/*@objc(WKNavigationAction)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKNavigationAction: NSObject {
+/*@objc(WKNavigationAction)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKNavigationAction: NSObject, @unchecked Sendable {
   public let sourceFrame: WKFrameInfo, targetFrame: WKFrameInfo?, navigationType: WKNavigationType, request: URLRequest
   public let shouldPerformDownload = false, modifierFlags: UIKeyModifierFlags = []
   /// Every link is followed by a tap.
   public var buttonNumber: UIEvent.ButtonMask { navigationType == .linkActivated ? .primary : [] }
   init(source: WKFrameInfo, target: WKFrameInfo?, type: WKNavigationType, request: URLRequest) { sourceFrame = source; targetFrame = target; navigationType = type; self.request = request }
 }
-/*@objc(WKNavigationResponse)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKNavigationResponse: NSObject {
+/*@objc(WKNavigationResponse)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKNavigationResponse: NSObject, @unchecked Sendable {
   public let isForMainFrame: Bool, response: URLResponse, canShowMIMEType: Bool
   init(isForMainFrame: Bool, response: URLResponse, canShow: Bool) { self.isForMainFrame = isForMainFrame; self.response = response; canShowMIMEType = canShow }
 }
-/*@objc(WKBackForwardListItem)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKBackForwardListItem: NSObject {
+/*@objc(WKBackForwardListItem)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKBackForwardListItem: NSObject, @unchecked Sendable {
   public let url: URL, initialURL: URL, title: String?
   let id: Int
   init(url: URL, initialURL: URL, title: String?, id: Int) { self.url = url; self.initialURL = initialURL; self.title = title; self.id = id }
 }
-/*@objc(WKBackForwardList)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKBackForwardList: NSObject {
+/*@objc(WKBackForwardList)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKBackForwardList: NSObject, @unchecked Sendable {
   var items: [WKBackForwardListItem] = [], at = -1
   public var currentItem: WKBackForwardListItem? { item(at: 0) }
   public var backItem: WKBackForwardListItem? { item(at: -1) }
@@ -137,7 +137,7 @@ extension WKNavigationDelegate {
 public enum WKDownloadRedirectPolicy: Int, Sendable { case cancel = 0, allow }
 #endif
 /// The file is loaded apart from the page, without the page's cookies.
-/*@objc(WKDownload)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKDownload: NSObject {
+/*@objc(WKDownload)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKDownload: NSObject, @unchecked Sendable {
   public typealias RedirectPolicy = WKDownloadRedirectPolicy
   public private(set) var originalRequest: URLRequest?
   open weak var delegate: (any WKDownloadDelegate)?
@@ -203,11 +203,17 @@ extension WKDownloadDelegate {
 
 // MARK: What a page asks the app to show
 
-/*@objc(WKWindowFeatures)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKWindowFeatures: NSObject { public var menuBarVisibility: NSNumber?, statusBarVisibility: NSNumber?, toolbarsVisibility: NSNumber?, allowsResizing: NSNumber?, x: NSNumber?, y: NSNumber?, width: NSNumber?, height: NSNumber? }
+/*@objc(WKWindowFeatures)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKWindowFeatures: NSObject, @unchecked Sendable { public var menuBarVisibility: NSNumber?, statusBarVisibility: NSNumber?, toolbarsVisibility: NSNumber?, allowsResizing: NSNumber?, x: NSNumber?, y: NSNumber?, width: NSNumber?, height: NSNumber? }
 /// The link under a finger. Nothing here shows a page's own menus yet, so the methods about them aren't called.
-/*@objc(WKContextMenuElementInfo)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKContextMenuElementInfo: NSObject { public internal(set) var linkURL: URL? }
+/*@objc(WKContextMenuElementInfo)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKContextMenuElementInfo: NSObject, @unchecked Sendable { public internal(set) var linkURL: URL? }
 /// The names for previews by a firm press, from before iOS 13. They are never called.
-/*@objc(WKPreviewElementInfo)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKPreviewElementInfo: NSObject { public internal(set) var linkURL: URL? }
+/*@objc(WKPreviewElementInfo)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKPreviewElementInfo: NSObject, @unchecked Sendable { public internal(set) var linkURL: URL? }
+/// What a page's file field accepts. Pages here don't open one yet, so the delegate isn't asked.
+/*@objc(WKOpenPanelParameters)*/ @MainActor @preconcurrency open class WKOpenPanelParameters: NSObject, @unchecked Sendable {
+  open var allowsMultipleSelection: Bool { false }
+  open var allowsDirectories: Bool { false }
+}
+
 #if !SIM_OBJC_RUNTIME  // compiler/overlay/objc has them.
 @MainActor @preconcurrency public protocol WKPreviewActionItem: UIPreviewActionItem { var identifier: String { get } }
 @MainActor @preconcurrency public protocol WKUIDelegate: NSObjectProtocol {
@@ -228,9 +234,11 @@ extension WKDownloadDelegate {
   func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?, initiatedByFrame frame: WKFrameInfo) async -> String?
   func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping @MainActor @Sendable (WKPermissionDecision) -> Void)
   func webView(_ webView: WKWebView, requestGeolocationPermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, decisionHandler: @escaping @MainActor @Sendable (WKPermissionDecision) -> Void)
+  func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor @Sendable ([URL]?) -> Void)
 }
 extension WKUIDelegate {
   @preconcurrency public func webView(_ webView: WKWebView, requestGeolocationPermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, decisionHandler: @escaping @MainActor @Sendable (WKPermissionDecision) -> Void) { decisionHandler(.prompt) }
+  @preconcurrency public func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor @Sendable ([URL]?) -> Void) { completionHandler(nil) }
   public func webView(_ webView: WKWebView, shouldPreviewElement elementInfo: WKPreviewElementInfo) -> Bool { false }
   public func webView(_ webView: WKWebView, previewingViewControllerForElement elementInfo: WKPreviewElementInfo, defaultActions previewActions: [any WKPreviewActionItem]) -> UIViewController? { nil }
   public func webView(_ webView: WKWebView, commitPreviewingViewController previewingViewController: UIViewController) {}
@@ -258,7 +266,7 @@ extension WKUIDelegate {
 
 // MARK: Settings
 
-/*@objc(WKPreferences)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKPreferences: NSObject, NSCopying, NSSecureCoding {
+/*@objc(WKPreferences)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKPreferences: NSObject, NSCopying, NSSecureCoding, @unchecked Sendable {
   open var minimumFontSize: CGFloat = 0, javaScriptCanOpenWindowsAutomatically = false, isFraudulentWebsiteWarningEnabled = true, isTextInteractionEnabled = true, isElementFullscreenEnabled = false
   open var shouldPrintBackgrounds = false, isSiteSpecificQuirksModeEnabled = true, javaScriptEnabled = true
   public enum InactiveSchedulingPolicy: Int, Sendable { case suspend = 0, throttle, none }
@@ -285,12 +293,12 @@ extension WKUIDelegate {
   /// Settings that Apple doesn't document, such as developerExtrasEnabled, are accepted.
   /*override*/ open func setValue(_ value: Any?, forKey key: String) {}
 }
-/*@objc(WKWebpagePreferences)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKWebpagePreferences: NSObject {
+/*@objc(WKWebpagePreferences)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKWebpagePreferences: NSObject, @unchecked Sendable {
   public enum ContentMode: Int, Sendable { case recommended = 0, mobile, desktop }
   open var preferredContentMode = ContentMode.recommended, allowsContentJavaScript = true, isLockdownModeEnabled = false
   public override nonisolated init() { super.init() }
 }
-/*@objc(WKProcessPool)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKProcessPool: NSObject { public override nonisolated init() { super.init() } }
+/*@objc(WKProcessPool)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKProcessPool: NSObject, @unchecked Sendable { public override nonisolated init() { super.init() } }
 #if !SIM_OBJC_RUNTIME  // compiler/overlay/objc has these.
 public struct WKAudiovisualMediaTypes: OptionSet, Sendable {
   public let rawValue: UInt
@@ -307,7 +315,7 @@ public struct WKDataDetectorTypes: OptionSet, Sendable {
 /*@objc(WKSelectionGranularity)*/ public enum WKSelectionGranularity: Int, Sendable { case dynamic = 0, character }
 /*@objc(WKUserInterfaceDirectionPolicy)*/ public enum WKUserInterfaceDirectionPolicy: Int, Sendable { case content = 0, system }
 
-/*@objc(WKWebViewConfiguration)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKWebViewConfiguration: NSObject, NSCopying {
+/*@objc(WKWebViewConfiguration)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKWebViewConfiguration: NSObject, NSCopying, @unchecked Sendable {
   open var userContentController = WKUserContentController(), websiteDataStore = WKWebsiteDataStore.default(), preferences = WKPreferences(), defaultWebpagePreferences: WKWebpagePreferences! = WKWebpagePreferences()
   open var processPool = WKProcessPool()
   open var applicationNameForUserAgent: String? = "Mobile/15E148", suppressesIncrementalRendering = false, allowsAirPlayForMediaPlayback = true, allowsInlineMediaPlayback = false, allowsPictureInPictureMediaPlayback = true
@@ -361,7 +369,7 @@ public struct WKDataDetectorTypes: OptionSet, Sendable {
   public static let page = WKContentWorld(nil), defaultClient = WKContentWorld(nil)
   public static func world(name: String) -> WKContentWorld { WKContentWorld(name) }
 }
-/*@objc(WKUserScript)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKUserScript: NSObject, NSCopying {
+/*@objc(WKUserScript)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKUserScript: NSObject, NSCopying, @unchecked Sendable {
   public let source: String, injectionTime: WKUserScriptInjectionTime, isForMainFrameOnly: Bool
   public init(source: String, injectionTime: WKUserScriptInjectionTime, forMainFrameOnly: Bool) { self.source = source; self.injectionTime = injectionTime; isForMainFrameOnly = forMainFrameOnly }
   /// Apple's class gets it from NSObject, so subclasses override it.
@@ -369,7 +377,7 @@ public struct WKDataDetectorTypes: OptionSet, Sendable {
   public init(source: String, injectionTime: WKUserScriptInjectionTime, forMainFrameOnly: Bool, in contentWorld: WKContentWorld) { self.source = source; self.injectionTime = injectionTime; isForMainFrameOnly = forMainFrameOnly }
   public nonisolated func copy(with zone: NSZone? = nil) -> Any { self }
 }
-/*@objc(WKScriptMessage)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKScriptMessage: NSObject {
+/*@objc(WKScriptMessage)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKScriptMessage: NSObject, @unchecked Sendable {
   public let body: Any, name: String, frameInfo: WKFrameInfo
   public private(set) weak var webView: WKWebView?
   public var world: WKContentWorld { .page }
@@ -388,7 +396,7 @@ extension WKScriptMessageHandlerWithReply {
   }
   public func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) async -> (Any?, String?) { (nil, "not implemented") }
 }
-/*@objc(WKUserContentController)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKUserContentController: NSObject {
+/*@objc(WKUserContentController)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKUserContentController: NSObject, @unchecked Sendable {
   enum Handler { case plain(any WKScriptMessageHandler), reply(any WKScriptMessageHandlerWithReply) }
   public private(set) var userScripts: [WKUserScript] = []
   private(set) var handlers: [String: Handler] = [:]
@@ -413,8 +421,8 @@ extension WKScriptMessageHandlerWithReply {
   /*@objc(removeContentRuleList:)*/ open func remove(_ contentRuleList: WKContentRuleList) {}
   open func removeAllContentRuleLists() {}
 }
-/*@objc(WKContentRuleList)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKContentRuleList: NSObject { public let identifier: String!; init(_ id: String) { identifier = id } }
-/*@objc(WKContentRuleListStore)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKContentRuleListStore: NSObject {
+/*@objc(WKContentRuleList)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKContentRuleList: NSObject, @unchecked Sendable { public let identifier: String!; init(_ id: String) { identifier = id } }
+/*@objc(WKContentRuleListStore)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKContentRuleListStore: NSObject, @unchecked Sendable {
   private static let shared = WKContentRuleListStore()
   private var lists: [String: WKContentRuleList] = [:]
   /*@objc(defaultStore)*/ open class func `default`() -> WKContentRuleListStore! { shared }
@@ -442,8 +450,8 @@ public let WKWebsiteDataTypeCookies = "WKWebsiteDataTypeCookies", WKWebsiteDataT
            WKWebsiteDataTypeWebSQLDatabases = "WKWebsiteDataTypeWebSQLDatabases", WKWebsiteDataTypeOfflineWebApplicationCache = "WKWebsiteDataTypeOfflineWebApplicationCache",
            WKWebsiteDataTypeFetchCache = "WKWebsiteDataTypeFetchCache", WKWebsiteDataTypeServiceWorkerRegistrations = "WKWebsiteDataTypeServiceWorkerRegistrations",
            WKWebsiteDataTypeScreenTime = "WKWebsiteDataTypeScreenTime"  // nothing is ever kept for it
-/*@objc(WKWebsiteDataRecord)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKWebsiteDataRecord: NSObject { public let displayName: String, dataTypes: Set<String>; init(_ n: String, _ t: Set<String>) { displayName = n; dataTypes = t } }
-/*@objc(WKWebsiteDataStore)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKWebsiteDataStore: NSObject {
+/*@objc(WKWebsiteDataRecord)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKWebsiteDataRecord: NSObject, @unchecked Sendable { public let displayName: String, dataTypes: Set<String>; init(_ n: String, _ t: Set<String>) { displayName = n; dataTypes = t } }
+/*@objc(WKWebsiteDataStore)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKWebsiteDataStore: NSObject, @unchecked Sendable {
   private static let shared = WKWebsiteDataStore(persistent: true)
   public let isPersistent: Bool
   /// Chromium's name for a profile that is kept apart
@@ -505,7 +513,7 @@ public let WKWebsiteDataTypeCookies = "WKWebsiteDataTypeCookies", WKWebsiteDataT
 }
 @MainActor @preconcurrency public protocol WKHTTPCookieStoreObserver: NSObjectProtocol { func cookiesDidChange(in cookieStore: WKHTTPCookieStore) }
 extension WKHTTPCookieStoreObserver { public func cookiesDidChange(in cookieStore: WKHTTPCookieStore) {} }
-/*@objc(WKHTTPCookieStore)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKHTTPCookieStore: NSObject {
+/*@objc(WKHTTPCookieStore)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKHTTPCookieStore: NSObject, @unchecked Sendable {
   private unowned let store: WKWebsiteDataStore
   private struct Weak { weak var object: (any WKHTTPCookieStoreObserver)? }
   private var observers: [Weak] = []
@@ -538,10 +546,10 @@ extension WKHTTPCookieStoreObserver { public func cookiesDidChange(in cookieStor
   private func tell() { for o in observers { o.object?.cookiesDidChange(in: self) } }
 }
 
-/*@objc(WKSnapshotConfiguration)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKSnapshotConfiguration: NSObject {
+/*@objc(WKSnapshotConfiguration)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKSnapshotConfiguration: NSObject, @unchecked Sendable {
   open var rect = CGRect.null, snapshotWidth: NSNumber?, afterScreenUpdates = true
   public override nonisolated init() { super.init() }
 }
-/*@objc(WKPDFConfiguration)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKPDFConfiguration: NSObject { open var rect: CGRect?, allowTransparentBackground = false; public override nonisolated init() { super.init() } }
-/*@objc(WKFindConfiguration)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKFindConfiguration: NSObject { open var backwards = false, caseSensitive = false, wraps = true; public override nonisolated init() { super.init() } }
-/*@objc(WKFindResult)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKFindResult: NSObject { public let matchFound: Bool; init(_ f: Bool) { matchFound = f } }
+/*@objc(WKPDFConfiguration)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKPDFConfiguration: NSObject, @unchecked Sendable { open var rect: CGRect?, allowTransparentBackground = false; public override nonisolated init() { super.init() } }
+/*@objc(WKFindConfiguration)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKFindConfiguration: NSObject, @unchecked Sendable { open var backwards = false, caseSensitive = false, wraps = true; public override nonisolated init() { super.init() } }
+/*@objc(WKFindResult)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKFindResult: NSObject, @unchecked Sendable { public let matchFound: Bool; init(_ f: Bool) { matchFound = f } }

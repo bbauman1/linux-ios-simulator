@@ -60,7 +60,7 @@ public struct CPLimitableUserInterface: OptionSet {
   public static let keyboard = CPLimitableUserInterface(rawValue: 1 << 0)
   public static let lists = CPLimitableUserInterface(rawValue: 1 << 1)
 }
-@preconcurrency @MainActor open class CPWindow: UIWindow {
+@preconcurrency @MainActor open class CPWindow: UIWindow, @unchecked Sendable {
   open var templateApplicationScene: CPTemplateApplicationScene? = nil
   private var _mapButtonSafeAreaLayoutGuide: UILayoutGuide?; open var mapButtonSafeAreaLayoutGuide: UILayoutGuide { get { _mapButtonSafeAreaLayoutGuide ?? _missing() } set { _mapButtonSafeAreaLayoutGuide = newValue } }
 }
@@ -76,7 +76,7 @@ extension CPTabBarTemplateDelegate {
 extension CPListTemplateDelegate {
   public func listTemplate(_ a: CPListTemplate, didSelect: CPListItem, completionHandler: @escaping () -> Void) { completionHandler() }
 }
-@preconcurrency @MainActor open class CPGridTemplate: CPTemplate {
+@preconcurrency @MainActor open class CPGridTemplate: CPTemplate, @unchecked Sendable {
   public static var maximumGridButtonImageSize: CGSize { .zero }
   open var title: String = ""
   open var gridButtons: [CPGridButton] = []
@@ -84,7 +84,7 @@ extension CPListTemplateDelegate {
   open func updateTitle(_ a: String) { title = a }
   open func updateGridButtons(_ a: [CPGridButton]) { gridButtons = a }
 }
-@preconcurrency @MainActor open class CPMapTemplate: CPTemplate {
+@preconcurrency @MainActor open class CPMapTemplate: CPTemplate, @unchecked Sendable {
   open var automaticallyHidesNavigationBar: Bool = false
   open var hidesButtonsWithNavigationBar: Bool = false
   open var guidanceBackgroundColor: UIColor = .clear
@@ -225,7 +225,7 @@ extension CPNavigationAlert { public enum DismissalContext: UInt, Sendable {
   case systemDismissed
   case userDismissed
 } }
-@preconcurrency @MainActor open class CPTripPreviewTextConfiguration: NSObject {
+@preconcurrency @MainActor open class CPTripPreviewTextConfiguration: NSObject, @unchecked Sendable {
   open var startButtonTitle: String? = nil
   open var additionalRoutesButtonTitle: String? = nil
   open var overviewButtonTitle: String? = nil
@@ -241,7 +241,7 @@ public enum CPTripEstimateStyle: UInt, Sendable {
   case light
   case dark
 }
-@preconcurrency @MainActor open class CPPointOfInterestTemplate: CPTemplate {
+@preconcurrency @MainActor open class CPPointOfInterestTemplate: CPTemplate, @unchecked Sendable {
   open var pointOfInterestDelegate: (any CPPointOfInterestTemplateDelegate)? = nil
   open var title: String = ""
   open var pointsOfInterest: [CPPointOfInterest] = []
@@ -249,7 +249,7 @@ public enum CPTripEstimateStyle: UInt, Sendable {
   public convenience init(title: String, pointsOfInterest: [CPPointOfInterest], selectedIndex: Int) { self.init(); self.title = title; self.pointsOfInterest = pointsOfInterest; self.selectedIndex = selectedIndex }
   open func setPointsOfInterest(_ a: [CPPointOfInterest], selectedIndex: Int) {  }
 }
-@preconcurrency @MainActor open class CPPointOfInterest: NSObject {
+@preconcurrency @MainActor open class CPPointOfInterest: NSObject, @unchecked Sendable {
   public static var pinImageSize: CGSize { .zero }
   public static var selectedPinImageSize: CGSize { .zero }
   private var _location: MKMapItem?; open var location: MKMapItem { get { _location ?? _missing() } set { _location = newValue } }
@@ -275,7 +275,7 @@ extension CPPointOfInterestTemplateDelegate {
   public func pointOfInterestTemplate(_ a: CPPointOfInterestTemplate, didChangeMapRegion: MKCoordinateRegion) {  }
   public func pointOfInterestTemplate(_ a: CPPointOfInterestTemplate, didSelectPointOfInterest: CPPointOfInterest) {  }
 }
-@preconcurrency @MainActor open class CPInformationTemplate: CPTemplate {
+@preconcurrency @MainActor open class CPInformationTemplate: CPTemplate, @unchecked Sendable {
   open var layout: CPInformationTemplateLayout = .leading
   open var title: String = ""
   open var items: [CPInformationItem] = []
@@ -286,21 +286,21 @@ public enum CPInformationTemplateLayout: Int, Sendable {
   case leading
   case twoColumn
 }
-@preconcurrency @MainActor open class CPInformationItem: NSObject {
+@preconcurrency @MainActor open class CPInformationItem: NSObject, @unchecked Sendable {
   open var title: String? = nil
   open var detail: String? = nil
   public convenience init(title: String? = nil, detail: String? = nil) { self.init(); self.title = title; self.detail = detail }
 }
-@preconcurrency @MainActor open class CPInformationRatingItem: CPInformationItem {
+@preconcurrency @MainActor open class CPInformationRatingItem: CPInformationItem, @unchecked Sendable {
   open var rating: NSNumber? = nil
   open var maximumRating: NSNumber? = nil
   public convenience init(rating: NSNumber? = nil, maximumRating: NSNumber? = nil, title: String? = nil, detail: String? = nil) { self.init(); self.rating = rating; self.maximumRating = maximumRating }
 }
-@preconcurrency @MainActor open class CPContactTemplate: CPInformationTemplate {
+@preconcurrency @MainActor open class CPContactTemplate: CPInformationTemplate, @unchecked Sendable {
   private var _contact: CPContact?; open var contact: CPContact { get { if let it = _contact { return it }; let it: CPContact = CPContact(); _contact = it; return it } set { _contact = newValue } }
   public convenience init(contact: CPContact) { self.init(); self.contact = contact }
 }
-@preconcurrency @MainActor open class CPContact: CPInformationItem {
+@preconcurrency @MainActor open class CPContact: CPInformationItem, @unchecked Sendable {
   open var image: UIImage = UIImage()
   open var name: String = ""
   open var subtitle: String? = nil
@@ -308,17 +308,17 @@ public enum CPInformationTemplateLayout: Int, Sendable {
   open var actions: [CPButton]? = nil
   public convenience init(name: String, image: UIImage) { self.init(); self.name = name; self.image = image }
 }
-@preconcurrency @MainActor open class CPContactCallButton: CPButton {
+@preconcurrency @MainActor open class CPContactCallButton: CPButton, @unchecked Sendable {
   public convenience init(handler: ((CPButton) -> Void)? = nil) { self.init() }
 }
-@preconcurrency @MainActor open class CPContactDirectionsButton: CPButton {
+@preconcurrency @MainActor open class CPContactDirectionsButton: CPButton, @unchecked Sendable {
   public convenience init(handler: ((CPButton) -> Void)? = nil) { self.init() }
 }
-@preconcurrency @MainActor open class CPContactMessageButton: CPButton {
+@preconcurrency @MainActor open class CPContactMessageButton: CPButton, @unchecked Sendable {
   open var phoneOrEmail: String = ""
   public convenience init(phoneOrEmail: String) { self.init(); self.phoneOrEmail = phoneOrEmail }
 }
-@preconcurrency @MainActor open class CPSearchTemplate: CPTemplate {
+@preconcurrency @MainActor open class CPSearchTemplate: CPTemplate, @unchecked Sendable {
   open weak var delegate: (any CPSearchTemplateDelegate)? = nil
 }
 @preconcurrency @MainActor public protocol CPSearchTemplateDelegate: NSObjectProtocol {
@@ -331,7 +331,7 @@ extension CPSearchTemplateDelegate {
   public func searchTemplate(_ a: CPSearchTemplate, selectedResult: CPListItem, completionHandler: @escaping () -> Void) { completionHandler() }
   public func searchTemplateSearchButtonPressed(_ a: CPSearchTemplate) {  }
 }
-@preconcurrency @MainActor open class CPVoiceControlTemplate: CPTemplate {
+@preconcurrency @MainActor open class CPVoiceControlTemplate: CPTemplate, @unchecked Sendable {
   open var activeStateIdentifier: String? = nil
   open var voiceControlStates: [CPVoiceControlState] = []
   open var backButton: CPBarButton? = nil
@@ -340,7 +340,7 @@ extension CPSearchTemplateDelegate {
   public convenience init(voiceControlStates: [CPVoiceControlState]) { self.init(); self.voiceControlStates = voiceControlStates }
   open func activateVoiceControlState(withIdentifier: String) {  }
 }
-@preconcurrency @MainActor open class CPVoiceControlState: NSObject {
+@preconcurrency @MainActor open class CPVoiceControlState: NSObject, @unchecked Sendable {
   open var identifier: String = ""
   open var titleVariants: [String]? = nil
   open var image: UIImage? = nil
@@ -351,13 +351,13 @@ extension CPSearchTemplateDelegate {
   public convenience init(identifier: String, titleVariants: [String]? = nil, image: UIImage? = nil, repeats: Bool) { self.init(); self.identifier = identifier; self.titleVariants = titleVariants; self.image = image; self.repeats = repeats }
   public convenience init(identifier: String, titleVariants: [String]? = nil, image: UIImage? = nil, backgroundImage: UIImage? = nil, repeats: Bool) { self.init(); self.identifier = identifier; self.titleVariants = titleVariants; self.image = image; self.backgroundImage = backgroundImage; self.repeats = repeats }
 }
-@preconcurrency @MainActor open class CPActionSheetTemplate: CPTemplate {
+@preconcurrency @MainActor open class CPActionSheetTemplate: CPTemplate, @unchecked Sendable {
   open var title: String? = nil
   open var message: String? = nil
   open var actions: [CPAlertAction] = []
   public convenience init(title: String? = nil, message: String? = nil, actions: [CPAlertAction]) { self.init(); self.title = title; self.message = message; self.actions = actions }
 }
-@preconcurrency @MainActor open class CPAlertTemplate: CPTemplate {
+@preconcurrency @MainActor open class CPAlertTemplate: CPTemplate, @unchecked Sendable {
   public static var maximumActionCount: Int { 0 }
   open var titleVariants: [String] = []
   open var actions: [CPAlertAction] = []
@@ -368,7 +368,7 @@ public enum CPBarButtonStyle: Int, Sendable {
   case none
   case rounded
 }
-@preconcurrency @MainActor open class CPMessageComposeBarButton: CPBarButton {
+@preconcurrency @MainActor open class CPMessageComposeBarButton: CPBarButton, @unchecked Sendable {
   public convenience init(image: UIImage) { self.init() }
 }
 public enum CPListItemAccessoryType: Int, Sendable {
@@ -380,7 +380,7 @@ public enum CPListItemPlayingIndicatorLocation: Int, Sendable {
   case leading
   case trailing
 }
-@preconcurrency @MainActor open class CPMessageListItem: NSObject {
+@preconcurrency @MainActor open class CPMessageListItem: NSObject, @unchecked Sendable {
   open var conversationIdentifier: String? = nil
   open var phoneOrEmailAddress: String? = nil
   open var text: String? = nil
@@ -394,12 +394,12 @@ public enum CPListItemPlayingIndicatorLocation: Int, Sendable {
   public convenience init(conversationIdentifier: String, text: String, leadingConfiguration: CPMessageListItemLeadingConfiguration, trailingConfiguration: CPMessageListItemTrailingConfiguration? = nil, detailText: String? = nil, trailingText: String? = nil) { self.init(); self.conversationIdentifier = conversationIdentifier; self.text = text; self.leadingConfiguration = leadingConfiguration; self.trailingConfiguration = trailingConfiguration; self.detailText = detailText; self.trailingText = trailingText }
   public convenience init(fullName: String, phoneOrEmailAddress: String, leadingConfiguration: CPMessageListItemLeadingConfiguration, trailingConfiguration: CPMessageListItemTrailingConfiguration? = nil, detailText: String? = nil, trailingText: String? = nil) { self.init(); self.phoneOrEmailAddress = phoneOrEmailAddress; self.leadingConfiguration = leadingConfiguration; self.trailingConfiguration = trailingConfiguration; self.detailText = detailText; self.trailingText = trailingText }
 }
-@preconcurrency @MainActor open class CPListImageRowItemRowElement: CPListImageRowItemElement {
+@preconcurrency @MainActor open class CPListImageRowItemRowElement: CPListImageRowItemElement, @unchecked Sendable {
   open var title: String? = nil
   open var subtitle: String? = nil
   public convenience init(image: UIImage, title: String? = nil, subtitle: String? = nil) { self.init(); self.title = title; self.subtitle = subtitle }
 }
-@preconcurrency @MainActor open class CPListImageRowItemCardElement: CPListImageRowItemElement {
+@preconcurrency @MainActor open class CPListImageRowItemCardElement: CPListImageRowItemElement, @unchecked Sendable {
   open var title: String = ""
   open var subtitle: String? = nil
   open var tintColor: UIColor? = nil
@@ -409,7 +409,7 @@ public enum CPListItemPlayingIndicatorLocation: Int, Sendable {
   public convenience init(image: UIImage, showsImageFullHeight: Bool, title: String? = nil, subtitle: String? = nil, tintColor: UIColor? = nil) { self.init(); self.showsImageFullHeight = showsImageFullHeight; self.subtitle = subtitle; self.tintColor = tintColor; if let title { self.title = title } }
   public convenience init(thumbnail: CPThumbnailImage, title: String? = nil, subtitle: String? = nil, tintColor: UIColor? = nil) { self.init(); self.thumbnail = thumbnail; self.subtitle = subtitle; self.tintColor = tintColor; if let title { self.title = title } }
 }
-@preconcurrency @MainActor open class CPListImageRowItemCondensedElement: CPListImageRowItemElement {
+@preconcurrency @MainActor open class CPListImageRowItemCondensedElement: CPListImageRowItemElement, @unchecked Sendable {
   open var title: String = ""
   open var subtitle: String? = nil
   open var accessorySymbolName: String? = nil
@@ -420,7 +420,7 @@ extension CPListImageRowItemCondensedElement { public enum Shape: Int, Sendable 
   case circular
   case roundedRectangle
 } }
-@preconcurrency @MainActor open class CPListImageRowItemImageGridElement: CPListImageRowItemElement {
+@preconcurrency @MainActor open class CPListImageRowItemImageGridElement: CPListImageRowItemElement, @unchecked Sendable {
   open var title: String = ""
   open var accessorySymbolName: String? = nil
   open var imageShape: CPListImageRowItemImageGridElement.Shape = .circular
@@ -430,7 +430,7 @@ extension CPListImageRowItemImageGridElement { public enum Shape: Int, Sendable 
   case circular
   case roundedRectangle
 } }
-@preconcurrency @MainActor open class CPMessageListItemLeadingConfiguration: NSObject {
+@preconcurrency @MainActor open class CPMessageListItemLeadingConfiguration: NSObject, @unchecked Sendable {
   open var leadingItem: CPMessageLeadingItem = .none
   open var leadingImage: UIImage? = nil
   open var isUnread: Bool = false
@@ -441,7 +441,7 @@ public enum CPMessageLeadingItem: Int, Sendable {
   case pin
   case star
 }
-@preconcurrency @MainActor open class CPMessageListItemTrailingConfiguration: NSObject {
+@preconcurrency @MainActor open class CPMessageListItemTrailingConfiguration: NSObject, @unchecked Sendable {
   open var trailingItem: CPMessageTrailingItem = .none
   open var trailingImage: UIImage? = nil
   public convenience init(trailingItem: CPMessageTrailingItem, trailingImage: UIImage? = nil) { self.init(); self.trailingItem = trailingItem; self.trailingImage = trailingImage }
@@ -450,7 +450,7 @@ public enum CPMessageTrailingItem: Int, Sendable {
   case none
   case mute
 }
-@preconcurrency @MainActor open class CPAssistantCellConfiguration: NSObject {
+@preconcurrency @MainActor open class CPAssistantCellConfiguration: NSObject, @unchecked Sendable {
   open var assistantAction: CPAssistantCellActionType = .playMedia
   open var position: CPListItem.AssistantCellPosition = .bottom
   open var visibility: CPListItem.AssistantCellVisibility = .always
@@ -469,7 +469,7 @@ extension CPListItem { public enum AssistantCellVisibility: Int, Sendable {
   case off
   case whileLimitedUIActive
 } }
-@preconcurrency @MainActor open class CPListTemplateDetailsHeader: NSObject {
+@preconcurrency @MainActor open class CPListTemplateDetailsHeader: NSObject, @unchecked Sendable {
   public static var maximumActionButtonCount: Int { 0 }
   public static var maximumActionButtonSize: CGSize { .zero }
   private var _thumbnail: CPThumbnailImage?; open var thumbnail: CPThumbnailImage { get { if let it = _thumbnail { return it }; let it: CPThumbnailImage = CPThumbnailImage(); _thumbnail = it; return it } set { _thumbnail = newValue } }
@@ -481,7 +481,7 @@ extension CPListItem { public enum AssistantCellVisibility: Int, Sendable {
   public convenience init(thumbnail: CPThumbnailImage, title: String? = nil, subtitle: String? = nil, actionButtons: [CPButton]) { self.init(); self.thumbnail = thumbnail; self.title = title; self.subtitle = subtitle; self.actionButtons = actionButtons }
   public convenience init(thumbnail: CPThumbnailImage, title: String? = nil, subtitle: String? = nil, bodyVariants: [NSAttributedString], actionButtons: [CPButton]) { self.init(); self.thumbnail = thumbnail; self.title = title; self.subtitle = subtitle; self.bodyVariants = bodyVariants; self.actionButtons = actionButtons }
 }
-@preconcurrency @MainActor open class CPImageOverlay: NSObject {
+@preconcurrency @MainActor open class CPImageOverlay: NSObject, @unchecked Sendable {
   open var image: UIImage? = nil
   open var text: String? = nil
   open var textColor: UIColor? = nil
@@ -495,13 +495,13 @@ extension CPImageOverlay { public enum Alignment: Int, Sendable {
   case leading
   case trailing
 } }
-@preconcurrency @MainActor open class CPSportsOverlay: NSObject {
+@preconcurrency @MainActor open class CPSportsOverlay: NSObject, @unchecked Sendable {
   private var _leftTeam: CPNowPlayingSportsTeam?; open var leftTeam: CPNowPlayingSportsTeam { get { if let it = _leftTeam { return it }; let it: CPNowPlayingSportsTeam = CPNowPlayingSportsTeam(); _leftTeam = it; return it } set { _leftTeam = newValue } }
   private var _rightTeam: CPNowPlayingSportsTeam?; open var rightTeam: CPNowPlayingSportsTeam { get { if let it = _rightTeam { return it }; let it: CPNowPlayingSportsTeam = CPNowPlayingSportsTeam(); _rightTeam = it; return it } set { _rightTeam = newValue } }
   open var eventStatus: CPNowPlayingSportsEventStatus? = nil
   public convenience init(leftTeam: CPNowPlayingSportsTeam, rightTeam: CPNowPlayingSportsTeam, eventStatus: CPNowPlayingSportsEventStatus? = nil) { self.init(); self.leftTeam = leftTeam; self.rightTeam = rightTeam; self.eventStatus = eventStatus }
 }
-@preconcurrency @MainActor open class CPThumbnailImage: NSObject {
+@preconcurrency @MainActor open class CPThumbnailImage: NSObject, @unchecked Sendable {
   open var image: UIImage = UIImage()
   open var imageOverlay: CPImageOverlay? = nil
   open var sportsOverlay: CPSportsOverlay? = nil
@@ -509,7 +509,7 @@ extension CPImageOverlay { public enum Alignment: Int, Sendable {
   public convenience init(image: UIImage, imageOverlay: CPImageOverlay? = nil, sportsOverlay: CPSportsOverlay? = nil) { self.init(); self.image = image; self.imageOverlay = imageOverlay; self.sportsOverlay = sportsOverlay }
   public static func maximumImageSize(forAspectRatio: CGFloat) -> CGSize { .zero }
 }
-@preconcurrency @MainActor open class CPListImageRowItemElement: NSObject {
+@preconcurrency @MainActor open class CPListImageRowItemElement: NSObject, @unchecked Sendable {
   open var image: UIImage = UIImage()
   public static var maximumImageSize: CGSize { .zero }
   #if !SIM_OBJC_RUNTIME   // Otherwise every object has it.
@@ -527,18 +527,18 @@ extension CPListTemplateItem {
   public var userInfo: Any? { nil }
   public var isEnabled: Bool { false }
 }
-@preconcurrency @MainActor open class CPMessageGridItemConfiguration: NSObject {
+@preconcurrency @MainActor open class CPMessageGridItemConfiguration: NSObject, @unchecked Sendable {
   open var conversationIdentifier: String = ""
   open var isUnread: Bool = false
   public convenience init(conversationIdentifier: String, unread: Bool) { self.init(); self.conversationIdentifier = conversationIdentifier }
 }
-@preconcurrency @MainActor open class CPMapButton: UIView {
+@preconcurrency @MainActor open class CPMapButton: UIView, @unchecked Sendable {
   open var image: UIImage? = nil
   open var focusedImage: UIImage? = nil
   open var isEnabled: Bool = true
   public convenience init(handler: ((CPMapButton) -> Void)? = nil) { self.init() }
 }
-@preconcurrency @MainActor open class CPMapPanel: NSObject {
+@preconcurrency @MainActor open class CPMapPanel: NSObject, @unchecked Sendable {
   open weak var delegate: (any CPMapPanel.Delegate)? = nil
   open var title: String? = nil
   open var sections: [CPMapPanelSection] = []
@@ -553,12 +553,12 @@ extension CPMapPanel.Delegate {
   public func panelDidShow(_ a: CPMapPanel) {  }
   public func panelDidHide(_ a: CPMapPanel) {  }
 }
-@preconcurrency @MainActor open class CPMapPanelSection: NSObject {
+@preconcurrency @MainActor open class CPMapPanelSection: NSObject, @unchecked Sendable {
   open var title: String? = nil
   open var items: [CPMapPanelItem] = []
   public convenience init(title: String? = nil, items: [CPMapPanelItem]) { self.init(); self.title = title; self.items = items }
 }
-@preconcurrency @MainActor open class CPMapPanelItem: NSObject {
+@preconcurrency @MainActor open class CPMapPanelItem: NSObject, @unchecked Sendable {
   public convenience init(trip: CPTrip, handler: ((CPMapPanelItem, () -> Void) -> Void)? = nil) { self.init() }
   public convenience init(travelEstimates: CPTravelEstimates, handler: ((CPMapPanelItem, () -> Void) -> Void)? = nil) { self.init() }
   public convenience init(routeChoice: CPRouteChoice, handler: ((CPMapPanelItem, () -> Void) -> Void)? = nil) { self.init() }
@@ -566,12 +566,12 @@ extension CPMapPanel.Delegate {
   public convenience init(chargingStationConnection: CPChargingStationConnection, handler: ((CPMapPanelItem, () -> Void) -> Void)? = nil) { self.init() }
   public convenience init(mapTemplateWaypoint: CPMapTemplateWaypoint, image: UIImage? = nil, handler: ((CPMapPanelItem, () -> Void) -> Void)? = nil) { self.init() }
 }
-@preconcurrency @MainActor open class CPMapPanelButtonConfiguration: NSObject {
+@preconcurrency @MainActor open class CPMapPanelButtonConfiguration: NSObject, @unchecked Sendable {
   open var secondaryButton: CPButton? = nil
   open var travelEstimates: CPTravelEstimates? = nil
   public convenience init(primaryAction: CPTextButton, secondaryButton: CPButton? = nil, travelEstimates: CPTravelEstimates) { self.init(); self.secondaryButton = secondaryButton; self.travelEstimates = travelEstimates }
 }
-@preconcurrency @MainActor open class CPChargingStationConnection: NSObject {
+@preconcurrency @MainActor open class CPChargingStationConnection: NSObject, @unchecked Sendable {
   open var connector: CPChargingStationConnection.Connector = .ccs1
   private var _voltage: Measurement<UnitElectricPotentialDifference>?; open var voltage: Measurement<UnitElectricPotentialDifference> { get { if let it = _voltage { return it }; let it: Measurement<UnitElectricPotentialDifference> = Measurement(value: 0, unit: .baseUnit()); _voltage = it; return it } set { _voltage = newValue } }
   private var _power: Measurement<UnitPower>?; open var power: Measurement<UnitPower> { get { if let it = _power { return it }; let it: Measurement<UnitPower> = Measurement(value: 0, unit: .baseUnit()); _power = it; return it } set { _power = newValue } }
@@ -596,27 +596,27 @@ extension CPNowPlayingTemplateObserver {
   public func nowPlayingTemplateAlbumArtistButtonTapped(_ a: CPNowPlayingTemplate) {  }
   public func nowPlayingTemplateUpNextButtonTapped(_ a: CPNowPlayingTemplate) {  }
 }
-@preconcurrency @MainActor open class CPNowPlayingModeSports: CPNowPlayingMode {
+@preconcurrency @MainActor open class CPNowPlayingModeSports: CPNowPlayingMode, @unchecked Sendable {
   private var _leftTeam: CPNowPlayingSportsTeam?; open var leftTeam: CPNowPlayingSportsTeam { get { if let it = _leftTeam { return it }; let it: CPNowPlayingSportsTeam = CPNowPlayingSportsTeam(); _leftTeam = it; return it } set { _leftTeam = newValue } }
   private var _rightTeam: CPNowPlayingSportsTeam?; open var rightTeam: CPNowPlayingSportsTeam { get { if let it = _rightTeam { return it }; let it: CPNowPlayingSportsTeam = CPNowPlayingSportsTeam(); _rightTeam = it; return it } set { _rightTeam = newValue } }
   open var eventStatus: CPNowPlayingSportsEventStatus? = nil
   open var backgroundArtwork: UIImage? = nil
   public convenience init(leftTeam: CPNowPlayingSportsTeam, rightTeam: CPNowPlayingSportsTeam, eventStatus: CPNowPlayingSportsEventStatus? = nil, backgroundArtwork: UIImage? = nil) { self.init(); self.leftTeam = leftTeam; self.rightTeam = rightTeam; self.eventStatus = eventStatus; self.backgroundArtwork = backgroundArtwork }
 }
-@preconcurrency @MainActor open class CPNowPlayingMode: NSObject {
+@preconcurrency @MainActor open class CPNowPlayingMode: NSObject, @unchecked Sendable {
   public static let `default`: CPNowPlayingMode = CPNowPlayingMode()
 }
-@preconcurrency @MainActor open class CPNowPlayingShuffleButton: CPNowPlayingButton {
+@preconcurrency @MainActor open class CPNowPlayingShuffleButton: CPNowPlayingButton, @unchecked Sendable {
 }
-@preconcurrency @MainActor open class CPNowPlayingRepeatButton: CPNowPlayingButton {
+@preconcurrency @MainActor open class CPNowPlayingRepeatButton: CPNowPlayingButton, @unchecked Sendable {
 }
-@preconcurrency @MainActor open class CPNowPlayingPlaybackRateButton: CPNowPlayingButton {
+@preconcurrency @MainActor open class CPNowPlayingPlaybackRateButton: CPNowPlayingButton, @unchecked Sendable {
 }
-@preconcurrency @MainActor open class CPNowPlayingAddToLibraryButton: CPNowPlayingButton {
+@preconcurrency @MainActor open class CPNowPlayingAddToLibraryButton: CPNowPlayingButton, @unchecked Sendable {
 }
-@preconcurrency @MainActor open class CPNowPlayingMoreButton: CPNowPlayingButton {
+@preconcurrency @MainActor open class CPNowPlayingMoreButton: CPNowPlayingButton, @unchecked Sendable {
 }
-@preconcurrency @MainActor open class CPNowPlayingSportsTeam: NSObject {
+@preconcurrency @MainActor open class CPNowPlayingSportsTeam: NSObject, @unchecked Sendable {
   open var name: String = ""
   private var _logo: CPNowPlayingSportsTeamLogo?; open var logo: CPNowPlayingSportsTeamLogo { get { if let it = _logo { return it }; let it: CPNowPlayingSportsTeamLogo = CPNowPlayingSportsTeamLogo(); _logo = it; return it } set { _logo = newValue } }
   open var isFavorite: Bool = false
@@ -625,19 +625,19 @@ extension CPNowPlayingTemplateObserver {
   open var possessionIndicator: UIImage? = nil
   public convenience init(name: String, logo: CPNowPlayingSportsTeamLogo, teamStandings: String? = nil, eventScore: String, possessionIndicator: UIImage? = nil, favorite: Bool) { self.init(); self.name = name; self.logo = logo; self.teamStandings = teamStandings; self.eventScore = eventScore; self.possessionIndicator = possessionIndicator }
 }
-@preconcurrency @MainActor open class CPNowPlayingSportsTeamLogo: NSObject {
+@preconcurrency @MainActor open class CPNowPlayingSportsTeamLogo: NSObject, @unchecked Sendable {
   open var logo: UIImage? = nil
   open var initials: String? = nil
   public convenience init(teamLogo: UIImage) { self.init() }
   public convenience init(teamInitials: String) { self.init() }
 }
-@preconcurrency @MainActor open class CPNowPlayingSportsEventStatus: NSObject {
+@preconcurrency @MainActor open class CPNowPlayingSportsEventStatus: NSObject, @unchecked Sendable {
   open var eventStatusText: [String]? = nil
   open var eventStatusImage: UIImage? = nil
   open var eventClock: CPNowPlayingSportsClock? = nil
   public convenience init(eventStatusText: [String]? = nil, eventStatusImage: UIImage? = nil, eventClock: CPNowPlayingSportsClock? = nil) { self.init(); self.eventStatusText = eventStatusText; self.eventStatusImage = eventStatusImage; self.eventClock = eventClock }
 }
-@preconcurrency @MainActor open class CPNowPlayingSportsClock: NSObject {
+@preconcurrency @MainActor open class CPNowPlayingSportsClock: NSObject, @unchecked Sendable {
   open var timeValue: TimeInterval = 0
   open var countsUp: Bool = false
   open var isPaused: Bool = false
@@ -655,28 +655,28 @@ public enum CPTextButtonStyle: Int, Sendable {
   case confirm = 2
   case cancel = 1
 }
-@preconcurrency @MainActor open class CPImageSet: NSObject {
+@preconcurrency @MainActor open class CPImageSet: NSObject, @unchecked Sendable {
   open var lightContentImage: UIImage = UIImage()
   open var darkContentImage: UIImage = UIImage()
   public convenience init(lightContentImage: UIImage, darkContentImage: UIImage) { self.init(); self.lightContentImage = lightContentImage; self.darkContentImage = darkContentImage }
 }
-@preconcurrency @MainActor open class CPPanel: NSObject {
+@preconcurrency @MainActor open class CPPanel: NSObject, @unchecked Sendable {
   open var showsCloseButton: Bool = false
   public static var maximumPanelItemsCount: Int { 0 }
 }
-@preconcurrency @MainActor open class CPPanelItem: NSObject {
+@preconcurrency @MainActor open class CPPanelItem: NSObject, @unchecked Sendable {
   open var isEnabled: Bool = true
   open var showsBottomSeparator: Bool = false
   open var userInfo: Any? = nil
   public convenience init(listItem: CPListItem) { self.init() }
   public convenience init(gridButtons: [CPGridButton]) { self.init() }
 }
-@preconcurrency @MainActor open class CPPanelButtonConfiguration: NSObject {
+@preconcurrency @MainActor open class CPPanelButtonConfiguration: NSObject, @unchecked Sendable {
   private var _primaryAction: CPTextButton?; open var primaryAction: CPTextButton { get { _primaryAction ?? _missing() } set { _primaryAction = newValue } }
   open var secondaryAction: CPTextButton? = nil
   public convenience init(primaryAction: CPTextButton, secondaryAction: CPTextButton? = nil) { self.init(); self.primaryAction = primaryAction; self.secondaryAction = secondaryAction }
 }
-@preconcurrency @MainActor open class CPPlaybackConfiguration: NSObject {
+@preconcurrency @MainActor open class CPPlaybackConfiguration: NSObject, @unchecked Sendable {
   open var duration: CMTime = .invalid
   open var elapsedTime: CMTime = .invalid
   open var playbackAction: CPPlaybackConfiguration.Action = .none
@@ -700,16 +700,16 @@ extension CPPlaybackConfiguration { public enum Presentation: Int, Sendable {
 extension CPPlayableItem {
   public var playbackConfiguration: CPPlaybackConfiguration? { nil }
 }
-@preconcurrency @MainActor open class CPDashboardController: NSObject {
+@preconcurrency @MainActor open class CPDashboardController: NSObject, @unchecked Sendable {
   open var shortcutButtons: [CPDashboardButton] = []
 }
-@preconcurrency @MainActor open class CPDashboardButton: UIView {
+@preconcurrency @MainActor open class CPDashboardButton: UIView, @unchecked Sendable {
   open var titleVariants: [String] = []
   open var subtitleVariants: [String] = []
   open var image: UIImage = UIImage()
   public convenience init(titleVariants: [String], subtitleVariants: [String], image: UIImage, handler: ((CPDashboardButton) -> Void)? = nil) { self.init(); self.titleVariants = titleVariants; self.subtitleVariants = subtitleVariants; self.image = image }
 }
-@preconcurrency @MainActor open class CPTemplateApplicationDashboardScene: UIScene {
+@preconcurrency @MainActor open class CPTemplateApplicationDashboardScene: UIScene, @unchecked Sendable {
   private var _dashboardController: CPDashboardController?; open var dashboardController: CPDashboardController { get { if let it = _dashboardController { return it }; let it: CPDashboardController = CPDashboardController(); _dashboardController = it; return it } set { _dashboardController = newValue } }
   private var _dashboardWindow: UIWindow?; open var dashboardWindow: UIWindow { get { _dashboardWindow ?? _missing() } set { _dashboardWindow = newValue } }
 }
@@ -721,7 +721,7 @@ extension CPTemplateApplicationDashboardSceneDelegate {
   public func templateApplicationDashboardScene(_ a: CPTemplateApplicationDashboardScene, didConnect: CPDashboardController, to: UIWindow) {  }
   public func templateApplicationDashboardScene(_ a: CPTemplateApplicationDashboardScene, didDisconnect: CPDashboardController, from: UIWindow) {  }
 }
-@preconcurrency @MainActor open class CPTemplateApplicationInstrumentClusterScene: UIScene {
+@preconcurrency @MainActor open class CPTemplateApplicationInstrumentClusterScene: UIScene, @unchecked Sendable {
   private var _instrumentClusterController: CPInstrumentClusterController?; open var instrumentClusterController: CPInstrumentClusterController { get { if let it = _instrumentClusterController { return it }; let it: CPInstrumentClusterController = CPInstrumentClusterController(); _instrumentClusterController = it; return it } set { _instrumentClusterController = newValue } }
   private var _contentStyle: UIUserInterfaceStyle?; open var contentStyle: UIUserInterfaceStyle { get { if let it = _contentStyle { return it }; let it: UIUserInterfaceStyle = .unspecified; _contentStyle = it; return it } set { _contentStyle = newValue } }
 }
@@ -735,7 +735,7 @@ extension CPTemplateApplicationInstrumentClusterSceneDelegate {
   public func templateApplicationInstrumentClusterScene(_ a: CPTemplateApplicationInstrumentClusterScene, didDisconnectInstrumentClusterController: CPInstrumentClusterController) {  }
   public func contentStyleDidChange(_ a: UIUserInterfaceStyle) {  }
 }
-@preconcurrency @MainActor open class CPInstrumentClusterController: NSObject {
+@preconcurrency @MainActor open class CPInstrumentClusterController: NSObject, @unchecked Sendable {
   open var instrumentClusterWindow: UIWindow? = nil
   open var inactiveDescriptionVariants: [String] = []
   open var attributedInactiveDescriptionVariants: [NSAttributedString] = []
@@ -765,7 +765,7 @@ public enum CPInstrumentClusterSetting: UInt, Sendable {
   case unspecified = 0
   case userPreference = 3
 }
-@preconcurrency @MainActor open class CPNavigationSession: NSObject {
+@preconcurrency @MainActor open class CPNavigationSession: NSObject, @unchecked Sendable {
   private var _trip: CPTrip?; open var trip: CPTrip { get { if let it = _trip { return it }; let it: CPTrip = CPTrip(); _trip = it; return it } set { _trip = newValue } }
   open var upcomingManeuvers: [CPManeuver] = []
   open var maneuverState: CPManeuverState = .prepare
@@ -795,7 +795,7 @@ extension CPNavigationSession { public enum PauseReason: UInt, Sendable {
   case proceedToRoute
   case rerouting
 } }
-@preconcurrency @MainActor open class CPManeuver: NSObject {
+@preconcurrency @MainActor open class CPManeuver: NSObject, @unchecked Sendable {
   open var instructionVariants: [String] = []
   open var dashboardInstructionVariants: [String] = []
   open var notificationInstructionVariants: [String] = []
@@ -820,7 +820,7 @@ extension CPNavigationSession { public enum PauseReason: UInt, Sendable {
   open var userInfo: Any? = nil
   open var cardBackgroundColor: UIColor? = nil
 }
-@preconcurrency @MainActor open class CPTravelEstimates: NSObject {
+@preconcurrency @MainActor open class CPTravelEstimates: NSObject, @unchecked Sendable {
   private var _distanceRemaining: Measurement<UnitLength>?; open var distanceRemaining: Measurement<UnitLength> { get { if let it = _distanceRemaining { return it }; let it: Measurement<UnitLength> = Measurement(value: 0, unit: .baseUnit()); _distanceRemaining = it; return it } set { _distanceRemaining = newValue } }
   private var _distanceRemainingToDisplay: Measurement<UnitLength>?; open var distanceRemainingToDisplay: Measurement<UnitLength> { get { if let it = _distanceRemainingToDisplay { return it }; let it: Measurement<UnitLength> = Measurement(value: 0, unit: .baseUnit()); _distanceRemainingToDisplay = it; return it } set { _distanceRemainingToDisplay = newValue } }
   open var timeRemaining: TimeInterval = 0
@@ -829,7 +829,7 @@ extension CPNavigationSession { public enum PauseReason: UInt, Sendable {
   public convenience init(distanceRemaining: Measurement<UnitLength>, distanceRemainingToDisplay: Measurement<UnitLength>, timeRemaining: TimeInterval) { self.init(); self.distanceRemaining = distanceRemaining; self.distanceRemainingToDisplay = distanceRemainingToDisplay; self.timeRemaining = timeRemaining }
   public convenience init(distanceRemaining: Measurement<UnitLength>, distanceRemainingToDisplay: Measurement<UnitLength>, timeRemaining: TimeInterval, routeDetails: [CPRouteDetail]) { self.init(); self.distanceRemaining = distanceRemaining; self.distanceRemainingToDisplay = distanceRemainingToDisplay; self.timeRemaining = timeRemaining; self.routeDetails = routeDetails }
 }
-@preconcurrency @MainActor open class CPTrip: NSObject {
+@preconcurrency @MainActor open class CPTrip: NSObject, @unchecked Sendable {
   private var _originWaypoint: CPNavigationWaypoint?; open var originWaypoint: CPNavigationWaypoint { get { if let it = _originWaypoint { return it }; let it: CPNavigationWaypoint = CPNavigationWaypoint(); _originWaypoint = it; return it } set { _originWaypoint = newValue } }
   private var _destinationWaypoint: CPNavigationWaypoint?; open var destinationWaypoint: CPNavigationWaypoint { get { if let it = _destinationWaypoint { return it }; let it: CPNavigationWaypoint = CPNavigationWaypoint(); _destinationWaypoint = it; return it } set { _destinationWaypoint = newValue } }
   open var routeChoices: [CPRouteChoice] = []
@@ -842,12 +842,12 @@ extension CPNavigationSession { public enum PauseReason: UInt, Sendable {
   public convenience init(originWaypoint: CPNavigationWaypoint, destinationWaypoint: CPNavigationWaypoint, routeChoices: [CPRouteChoice]) { self.init(); self.originWaypoint = originWaypoint; self.destinationWaypoint = destinationWaypoint; self.routeChoices = routeChoices }
   public convenience init(origin: MKMapItem, destination: MKMapItem, routeChoices: [CPRouteChoice]) { self.init(); self.origin = origin; self.destination = destination; self.routeChoices = routeChoices }
 }
-@preconcurrency @MainActor open class CPMapTemplateWaypoint: NSObject {
+@preconcurrency @MainActor open class CPMapTemplateWaypoint: NSObject, @unchecked Sendable {
   private var _waypoint: CPNavigationWaypoint?; open var waypoint: CPNavigationWaypoint { get { if let it = _waypoint { return it }; let it: CPNavigationWaypoint = CPNavigationWaypoint(); _waypoint = it; return it } set { _waypoint = newValue } }
   private var _travelEstimates: CPTravelEstimates?; open var travelEstimates: CPTravelEstimates { get { if let it = _travelEstimates { return it }; let it: CPTravelEstimates = CPTravelEstimates(); _travelEstimates = it; return it } set { _travelEstimates = newValue } }
   public convenience init(waypoint: CPNavigationWaypoint, travelEstimates: CPTravelEstimates) { self.init(); self.waypoint = waypoint; self.travelEstimates = travelEstimates }
 }
-@preconcurrency @MainActor open class CPNavigationWaypoint: NSObject {
+@preconcurrency @MainActor open class CPNavigationWaypoint: NSObject, @unchecked Sendable {
   open var addressVariants: [String] = []
   open var nameVariants: [String] = []
   private var _centerPoint: CPLocationCoordinate3D?; open var centerPoint: CPLocationCoordinate3D { get { if let it = _centerPoint { return it }; let it: CPLocationCoordinate3D = CPLocationCoordinate3D(); _centerPoint = it; return it } set { _centerPoint = newValue } }
@@ -860,14 +860,14 @@ extension CPNavigationSession { public enum PauseReason: UInt, Sendable {
   public convenience init(centerPoint: CPLocationCoordinate3D, locationThreshold: Measurement<UnitLength>? = nil, nameVariants: [String], addressVariants: [String], entryPoints: [CPLocationCoordinate3D], timeZone: TimeZone? = nil) { self.init(); self.centerPoint = centerPoint; self.locationThreshold = locationThreshold; self.nameVariants = nameVariants; self.addressVariants = addressVariants; self.entryPoints = entryPoints; self.timeZone = timeZone }
   public convenience init(mapItem: MKMapItem, locationThreshold: Measurement<UnitLength>? = nil, entryPoints: [CPLocationCoordinate3D]) { self.init(); self.locationThreshold = locationThreshold; self.entryPoints = entryPoints }
 }
-@preconcurrency @MainActor open class CPMultiStopCardConfiguration: NSObject {
+@preconcurrency @MainActor open class CPMultiStopCardConfiguration: NSObject, @unchecked Sendable {
   open var title: String? = nil
   open var image: UIImage? = nil
   open var buttons: [CPTextButton] = []
   public convenience init(title: String? = nil, buttons: [CPTextButton]) { self.init(); self.title = title; self.buttons = buttons }
   public convenience init(title: String? = nil, buttons: [CPTextButton], image: UIImage? = nil) { self.init(); self.title = title; self.buttons = buttons; self.image = image }
 }
-@preconcurrency @MainActor open class CPRouteChoice: NSObject {
+@preconcurrency @MainActor open class CPRouteChoice: NSObject, @unchecked Sendable {
   open var summaryVariants: [String] = []
   open var additionalInformationVariants: [String]? = nil
   open var selectionSummaryVariants: [String]? = nil
@@ -876,7 +876,7 @@ extension CPNavigationSession { public enum PauseReason: UInt, Sendable {
   public convenience init(summaryVariants: [String], additionalInformationVariants: [String], selectionSummaryVariants: [String]) { self.init(); self.summaryVariants = summaryVariants; self.additionalInformationVariants = additionalInformationVariants; self.selectionSummaryVariants = selectionSummaryVariants }
   public convenience init(summaryVariants: [String], additionalInformationVariants: [String], selectionSummaryVariants: [String], travelEstimates: CPTravelEstimates? = nil) { self.init(); self.summaryVariants = summaryVariants; self.additionalInformationVariants = additionalInformationVariants; self.selectionSummaryVariants = selectionSummaryVariants; self.travelEstimates = travelEstimates }
 }
-@preconcurrency @MainActor open class CPRouteInformation: NSObject {
+@preconcurrency @MainActor open class CPRouteInformation: NSObject, @unchecked Sendable {
   private var _currentLaneGuidance: CPLaneGuidance?; open var currentLaneGuidance: CPLaneGuidance { get { if let it = _currentLaneGuidance { return it }; let it: CPLaneGuidance = CPLaneGuidance(); _currentLaneGuidance = it; return it } set { _currentLaneGuidance = newValue } }
   open var currentManeuvers: [CPManeuver] = []
   open var laneGuidances: [CPLaneGuidance] = []
@@ -886,7 +886,7 @@ extension CPNavigationSession { public enum PauseReason: UInt, Sendable {
   public convenience init(maneuvers: [CPManeuver], laneGuidances: [CPLaneGuidance], currentManeuvers: [CPManeuver], currentLaneGuidance: CPLaneGuidance, trip: CPTravelEstimates, maneuverTravelEstimates: CPTravelEstimates) { self.init(); self.maneuvers = maneuvers; self.laneGuidances = laneGuidances; self.currentManeuvers = currentManeuvers; self.currentLaneGuidance = currentLaneGuidance; self.maneuverTravelEstimates = maneuverTravelEstimates }
   public convenience init(maneuvers: [CPManeuver], laneGuidances: [CPLaneGuidance], currentManeuvers: [CPManeuver], currentLaneGuidance: CPLaneGuidance, tripTravelEstimates: CPTravelEstimates, maneuverTravelEstimates: CPTravelEstimates) { self.init(); self.maneuvers = maneuvers; self.laneGuidances = laneGuidances; self.currentManeuvers = currentManeuvers; self.currentLaneGuidance = currentLaneGuidance; self.tripTravelEstimates = tripTravelEstimates; self.maneuverTravelEstimates = maneuverTravelEstimates }
 }
-@preconcurrency @MainActor open class CPRouteDetail: NSObject {
+@preconcurrency @MainActor open class CPRouteDetail: NSObject, @unchecked Sendable {
   open var symbolTintColor: UIColor? = nil
   public convenience init(HOV: String) { self.init() }
   public convenience init(batteryLevel: Double) { self.init() }
@@ -906,7 +906,7 @@ extension CPNavigationSession { public enum PauseReason: UInt, Sendable {
   public convenience init(trafficLights: Int) { self.init() }
   public convenience init(warning: String) { self.init() }
 }
-@preconcurrency @MainActor open class CPRouteSegment: NSObject {
+@preconcurrency @MainActor open class CPRouteSegment: NSObject, @unchecked Sendable {
   open var coordinates: [CPLocationCoordinate3D] = []
   private var _currentLaneGuidance: CPLaneGuidance?; open var currentLaneGuidance: CPLaneGuidance { get { if let it = _currentLaneGuidance { return it }; let it: CPLaneGuidance = CPLaneGuidance(); _currentLaneGuidance = it; return it } set { _currentLaneGuidance = newValue } }
   open var currentManeuvers: [CPManeuver] = []
@@ -1004,7 +1004,7 @@ public struct CPLocationCoordinate3D: @unchecked Sendable {
   public init() {  }
   public init(latitude: CLLocationDegrees, longitude: CLLocationDegrees, altitude: CLLocationDistance) { self.latitude = latitude; self.longitude = longitude; self.altitude = altitude }
 }
-@preconcurrency @MainActor open class CPLane: NSObject {
+@preconcurrency @MainActor open class CPLane: NSObject, @unchecked Sendable {
   private var _primaryAngle: Measurement<UnitAngle>?; open var primaryAngle: Measurement<UnitAngle> { get { if let it = _primaryAngle { return it }; let it: Measurement<UnitAngle> = Measurement(value: 0, unit: .baseUnit()); _primaryAngle = it; return it } set { _primaryAngle = newValue } }
   open var secondaryAngles: [Measurement<UnitAngle>] = []
   open var status: CPLaneStatus = .notGood
@@ -1018,7 +1018,7 @@ public enum CPLaneStatus: Int, Sendable {
   case good
   case preferred
 }
-@preconcurrency @MainActor open class CPLaneGuidance: NSObject {
+@preconcurrency @MainActor open class CPLaneGuidance: NSObject, @unchecked Sendable {
   open var instructionVariants: [String] = []
   open var lanes: [CPLane] = []
 }
@@ -1030,7 +1030,7 @@ public enum CPTrafficSide: UInt, Sendable {
   case right
   case left
 }
-@preconcurrency @MainActor open class CPNavigationAlert: NSObject {
+@preconcurrency @MainActor open class CPNavigationAlert: NSObject, @unchecked Sendable {
   open var titleVariants: [String] = []
   open var subtitleVariants: [String] = []
   open var image: UIImage? = nil

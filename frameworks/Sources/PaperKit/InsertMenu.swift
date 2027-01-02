@@ -5,7 +5,7 @@ extension ShapeConfiguration.Shape {
   var title: String { switch self { case .rectangle: "Rectangle"; case .ellipse: "Ellipse"; case .line: "Line"; case .chatBubble: "Chat Bubble"; case .roundedRectangle: "Rounded Rectangle"; case .regularPolygon: "Polygon"; case .star: "Star"; case .arrowShape: "Arrow Shape" } }
 }
 /// The menu behind a plus button: a text box, shapes, lines, a magnifier and the app's own entries
-@preconcurrency @MainActor open class MarkupEditViewController: UIViewController {
+@preconcurrency @MainActor open class MarkupEditViewController: UIViewController, @unchecked Sendable {
   @preconcurrency @MainActor public protocol Delegate: AnyObject {
     func markupEditViewController(_ markupEditViewController: MarkupEditViewController, insertNewShape type: ShapeConfiguration.Shape)
     func markupEditViewControllerInsertNewTextbox(_ markupEditViewController: MarkupEditViewController)

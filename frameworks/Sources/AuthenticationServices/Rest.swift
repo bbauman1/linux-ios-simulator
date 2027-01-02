@@ -221,7 +221,7 @@ extension ASWebAuthenticationSessionRequestDelegate {
   public func authenticationSessionRequest(_ a: ASWebAuthenticationSessionRequest, didCompleteWithCallbackURL: URL) {  }
   public func authenticationSessionRequest(_ a: ASWebAuthenticationSessionRequest, didCancelWithError: any Error) {  }
 }
-@preconcurrency @MainActor open class ASCredentialProviderViewController: UIViewController {
+@preconcurrency @MainActor open class ASCredentialProviderViewController: UIViewController, @unchecked Sendable {
   open func prepareInterfaceForExtensionConfiguration() {  }
   open func prepareCredentialList(for a: [ASCredentialServiceIdentifier]) {  }
   open func prepareCredentialList(for a: [ASCredentialServiceIdentifier], requestParameters: ASPasskeyCredentialRequestParameters) {  }
@@ -931,7 +931,7 @@ open class ASAccountAuthenticationModificationUpgradePasswordToStrongPasswordReq
 }
 open class ASAccountAuthenticationModificationRequest: NSObject, @unchecked Sendable {
 }
-@preconcurrency @MainActor open class ASAccountAuthenticationModificationViewController: UIViewController {
+@preconcurrency @MainActor open class ASAccountAuthenticationModificationViewController: UIViewController, @unchecked Sendable {
   open func convertAccountToSignInWithAppleWithoutUserInteraction(for a: ASCredentialServiceIdentifier, existingCredential: ASPasswordCredential, userInfo: [AnyHashable : Any]? = nil) {  }
   open func prepareInterfaceToConvertAccountToSignInWithApple(for a: ASCredentialServiceIdentifier, existingCredential: ASPasswordCredential, userInfo: [AnyHashable : Any]? = nil) {  }
   open func changePasswordWithoutUserInteraction(for a: ASCredentialServiceIdentifier, existingCredential: ASPasswordCredential, newPassword: String, userInfo: [AnyHashable : Any]? = nil) {  }

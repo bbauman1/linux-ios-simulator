@@ -5,7 +5,7 @@ import PencilKit
 import UIKit
 
 /// Shows a paper, and lets people draw on it and move, resize, turn, write in, copy and delete what is there
-@preconcurrency @MainActor open class PaperMarkupViewController: UIViewController {
+@preconcurrency @MainActor open class PaperMarkupViewController: UIViewController, @unchecked Sendable {
   public enum TouchMode: Hashable, Sendable { case selection, drawing }
   @preconcurrency @MainActor public protocol Delegate: AnyObject {
     func paperMarkupViewControllerDidChangeMarkup(_ paperMarkupViewController: PaperMarkupViewController)

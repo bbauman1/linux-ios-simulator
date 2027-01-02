@@ -9,7 +9,7 @@ public enum GLKViewDrawableColorFormat: Int32, Sendable { case RGBA8888, RGB565,
 public enum GLKViewDrawableDepthFormat: Int32, Sendable { case formatNone, format16, format24 }
 public enum GLKViewDrawableStencilFormat: Int32, Sendable { case formatNone, format8 }
 public enum GLKViewDrawableMultisample: Int32, Sendable { case multisampleNone, multisample4X }
-@preconcurrency @MainActor open class GLKView: UIView {
+@preconcurrency @MainActor open class GLKView: UIView, @unchecked Sendable {
   open var drawableColorFormat = GLKViewDrawableColorFormat.RGBA8888, drawableDepthFormat = GLKViewDrawableDepthFormat.formatNone
   open var drawableStencilFormat = GLKViewDrawableStencilFormat.formatNone, drawableMultisample = GLKViewDrawableMultisample.multisampleNone
   open weak var delegate: (any GLKViewDelegate)?
@@ -23,7 +23,7 @@ public enum GLKViewDrawableMultisample: Int32, Sendable { case multisampleNone, 
 }
 @preconcurrency @MainActor public protocol GLKViewControllerDelegate: AnyObject { func glkViewControllerUpdate(_ controller: GLKViewController); func glkViewController(_ controller: GLKViewController, willPause pause: Bool) }
 extension GLKViewControllerDelegate { public func glkViewController(_ controller: GLKViewController, willPause pause: Bool) {} }
-@preconcurrency @MainActor open class GLKViewController: UIViewController, GLKViewDelegate {
+@preconcurrency @MainActor open class GLKViewController: UIViewController, GLKViewDelegate, @unchecked Sendable {
   open weak var delegate: (any GLKViewControllerDelegate)?
   open var preferredFramesPerSecond = 30 { didSet { link?.preferredFramesPerSecond = preferredFramesPerSecond } }
   open var framesPerSecond: Int { preferredFramesPerSecond }

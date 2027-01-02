@@ -95,7 +95,7 @@ extension ASAuthorizationControllerDelegate {
 }
 @MainActor @preconcurrency public protocol ASAuthorizationControllerPresentationContextProviding: AnyObject { func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor }
 
-@MainActor @preconcurrency open class ASAuthorizationController: NSObject {
+@MainActor @preconcurrency open class ASAuthorizationController: NSObject, @unchecked Sendable {
   public struct RequestOptions: OptionSet, Sendable { public let rawValue: UInt; public init(rawValue: UInt) { self.rawValue = rawValue }; public static let preferImmediatelyAvailableCredentials = Self(rawValue: 1) }
   public let authorizationRequests: [ASAuthorizationRequest]
   open weak var delegate: (any ASAuthorizationControllerDelegate)?

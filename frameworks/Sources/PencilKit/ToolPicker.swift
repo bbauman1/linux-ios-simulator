@@ -23,7 +23,7 @@ extension PKCanvasView: PKToolPickerObserver {
 
 public enum PKToolPickerVisibility: Int, Sendable { case inherited = 0, visible, hidden }
 /// The picker that shows while a responder has the keyboard's attention
-@preconcurrency @MainActor open class PKResponderState: NSObject {
+@preconcurrency @MainActor open class PKResponderState: NSObject, @unchecked Sendable {
   private weak var responder: UIResponder?
   fileprivate static var all: [PKResponderState] = []
   fileprivate static func of(_ responder: UIResponder) -> PKResponderState { all.removeAll { $0.responder == nil }; if let old = all.first(where: { $0.responder === responder }) { return old }; let new = PKResponderState(); new.responder = responder; all.append(new); return new }
@@ -35,7 +35,7 @@ extension UIResponder { public var pencilKitResponderState: PKResponderState { .
 
 // MARK: Items
 
-@preconcurrency @MainActor open class PKToolPickerItem: NSObject {
+@preconcurrency @MainActor open class PKToolPickerItem: NSObject, @unchecked Sendable {
   public let identifier: String
   init(_ identifier: String) { self.identifier = identifier }
   open var tool: (any PKTool)? { nil }
@@ -44,7 +44,7 @@ extension UIResponder { public var pencilKitResponderState: PKResponderState { .
   var range: ClosedRange<CGFloat>? { nil }
   var label: String { "" }
 }
-@preconcurrency @MainActor open class PKToolPickerInkingItem: PKToolPickerItem {
+@preconcurrency @MainActor open class PKToolPickerInkingItem: PKToolPickerItem, @unchecked Sendable {
   open var inkingTool: PKInkingTool
   open var allowsColorSelection = true
   public init(type: PKInkingTool.InkType, color: UIColor = .black, width: CGFloat? = nil, azimuth: CGFloat? = nil, identifier: String? = nil) { inkingTool = PKInkingTool(type, color: color, width: width, azimuth: azimuth ?? 0); super.init(identifier ?? type.rawValue) }
@@ -54,7 +54,7 @@ extension UIResponder { public var pencilKitResponderState: PKResponderState { .
   override var range: ClosedRange<CGFloat>? { inkingTool.inkType.validWidthRange }
   override var label: String { switch inkingTool.inkType { case .pen: "Pen"; case .pencil: "Pencil"; case .marker: "Marker"; case .monoline: "Monoline"; case .fountainPen: "Fountain Pen"; case .watercolor: "Watercolor Brush"; case .crayon: "Crayon"; case .reed: "Reed Pen" } }
 }
-@preconcurrency @MainActor open class PKToolPickerEraserItem: PKToolPickerItem {
+@preconcurrency @MainActor open class PKToolPickerEraserItem: PKToolPickerItem, @unchecked Sendable {
   open var eraserTool: PKEraserTool
   public init(type: PKEraserTool.EraserType) { eraserTool = PKEraserTool(type); super.init("com.apple.eraser") }
   public init(type: PKEraserTool.EraserType, width: CGFloat) { eraserTool = PKEraserTool(type, width: width); super.init("com.apple.eraser") }
@@ -63,11 +63,11 @@ extension UIResponder { public var pencilKitResponderState: PKResponderState { .
   override var range: ClosedRange<CGFloat>? { eraserTool.eraserType == .vector ? nil : 5...80 }
   override var label: String { "Eraser" }
 }
-@preconcurrency @MainActor open class PKToolPickerLassoItem: PKToolPickerItem { public init() { super.init("com.apple.lasso") }; public let lassoTool = PKLassoTool(); open override var tool: (any PKTool)? { lassoTool }; override var label: String { "Lasso" } }
-@preconcurrency @MainActor open class PKToolPickerRulerItem: PKToolPickerItem { public init() { super.init("com.apple.ruler") }; override var label: String { "Ruler" } }
+@preconcurrency @MainActor open class PKToolPickerLassoItem: PKToolPickerItem, @unchecked Sendable { public init() { super.init("com.apple.lasso") }; public let lassoTool = PKLassoTool(); open override var tool: (any PKTool)? { lassoTool }; override var label: String { "Lasso" } }
+@preconcurrency @MainActor open class PKToolPickerRulerItem: PKToolPickerItem, @unchecked Sendable { public init() { super.init("com.apple.ruler") }; override var label: String { "Ruler" } }
 /// Writes text by hand, with an Apple Pencil
-@preconcurrency @MainActor open class PKToolPickerScribbleItem: PKToolPickerItem { public init() { super.init("com.apple.handwriting") }; override var label: String { "Scribble" } }
-@preconcurrency @MainActor open class PKToolPickerCustomItem: PKToolPickerItem {
+@preconcurrency @MainActor open class PKToolPickerScribbleItem: PKToolPickerItem, @unchecked Sendable { public init() { super.init("com.apple.handwriting") }; override var label: String { "Scribble" } }
+@preconcurrency @MainActor open class PKToolPickerCustomItem: PKToolPickerItem, @unchecked Sendable {
   @MainActor public struct Configuration {
     public var identifier: String, name: String, defaultColor = UIColor.black, allowsColorSelection = true, defaultWidth: CGFloat = 1, widthVariants: [CGFloat: UIImage] = [:]
     public var imageProvider: ((PKToolPickerCustomItem) -> UIImage)?, viewControllerProvider: ((PKToolPickerCustomItem) -> UIViewController)?
@@ -87,7 +87,7 @@ extension UIResponder { public var pencilKitResponderState: PKResponderState { .
 // MARK: Picker
 
 /// Shows while the responder that it belongs to has the keyboard's attention, at the bottom of that responder's window
-@preconcurrency @MainActor open class PKToolPicker: NSObject {
+@preconcurrency @MainActor open class PKToolPicker: NSObject, @unchecked Sendable {
   private static var all: [Weak] = []
   private struct Weak { weak var picker: PKToolPicker? }
   private struct Wish { weak var responder: UIResponder?; var shows: Bool }

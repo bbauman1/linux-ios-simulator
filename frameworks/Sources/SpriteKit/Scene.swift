@@ -16,7 +16,7 @@ extension SKSceneDelegate {
   public func didFinishUpdate(for scene: SKScene) {}
 }
 
-@preconcurrency @MainActor open class SKScene: SKEffectNode {
+@preconcurrency @MainActor open class SKScene: SKEffectNode, @unchecked Sendable {
   open var size = CGSize(width: 1, height: 1) { didSet { if size != oldValue { didChangeSize(oldValue) } } }
   open var scaleMode = SKSceneScaleMode.fill
   open var anchorPoint = CGPoint.zero
@@ -201,7 +201,7 @@ open class SKTransition: NSObject, NSCopying {
 
 @preconcurrency @MainActor public protocol SKViewDelegate: NSObjectProtocol { func view(_ view: SKView, shouldRenderAtTime time: TimeInterval) -> Bool }
 
-@preconcurrency @MainActor open class SKView: UIView {
+@preconcurrency @MainActor open class SKView: UIView, @unchecked Sendable {
   open private(set) var scene: SKScene?
   open weak var delegate: (any SKViewDelegate)?
   open var isPaused = false, isAsynchronous = true, ignoresSiblingOrder = false, shouldCullNonVisibleNodes = true

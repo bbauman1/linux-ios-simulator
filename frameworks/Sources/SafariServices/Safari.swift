@@ -13,7 +13,7 @@ import WebKit
   @objc optional func safariViewControllerWillOpenInBrowser(_ controller: SFSafariViewController)
 }
 
-/*@objc(SFSafariViewController)*/ /*@objcMembers*/ @preconcurrency @MainActor open class SFSafariViewController: UIViewController {
+/*@objc(SFSafariViewController)*/ /*@objcMembers*/ @preconcurrency @MainActor open class SFSafariViewController: UIViewController, @unchecked Sendable {
   /*@objc(SFSafariViewControllerConfiguration)*/ /*@objcMembers*/ public final class Configuration: NSObject, NSCopying, @unchecked Sendable {
     public var entersReaderIfAvailable = false, barCollapsingEnabled = true
     public var activityButton: ActivityButton?

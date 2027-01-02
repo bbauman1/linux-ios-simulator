@@ -23,7 +23,7 @@ open class SKPhysicsContact: NSObject {
   init(_ a: SKPhysicsBody, _ b: SKPhysicsBody, _ point: CGPoint, _ normal: CGVector, _ impulse: CGFloat) { (bodyA, bodyB, contactPoint, contactNormal, collisionImpulse) = (a, b, point, normal, impulse) }
 }
 
-@preconcurrency @MainActor open class SKPhysicsBody: NSObject, NSCopying {
+@preconcurrency @MainActor open class SKPhysicsBody: NSObject, NSCopying, @unchecked Sendable {
   enum Shape { case circle(CGPoint, CGFloat), polygon([CGPoint]), edge(CGPoint, CGPoint)
     var area: CGFloat { switch self { case .circle(_, let r): .pi * r * r; case .polygon(let p): SpriteKit.area(p); case .edge: 0 } }
   }
@@ -317,7 +317,7 @@ private struct Pair: Hashable {
   init(_ x: SKPhysicsBody, _ y: SKPhysicsBody) { let i = ObjectIdentifier(x), j = ObjectIdentifier(y); (a, b) = i < j ? (i, j) : (j, i) }
 }
 
-@preconcurrency @MainActor open class SKPhysicsWorld: NSObject {
+@preconcurrency @MainActor open class SKPhysicsWorld: NSObject, @unchecked Sendable {
   open var gravity = CGVector(dx: 0, dy: -9.8) { didSet { b2World_SetGravity(id, b2Vec2(x: Float(gravity.dx), y: Float(gravity.dy))) } }
   open var speed: CGFloat = 1
   open weak var contactDelegate: (any SKPhysicsContactDelegate)?
@@ -456,7 +456,7 @@ private struct Pair: Hashable {
   var outlinesNow: [(CGAffineTransform, SKPhysicsBody)] { bodies.values.compactMap { body in body.node.map { ($0.worldTransform.withRotation(body.angle), body) } } }
 }
 
-@preconcurrency @MainActor open class SKPhysicsJoint: NSObject {
+@preconcurrency @MainActor open class SKPhysicsJoint: NSObject, @unchecked Sendable {
   open var bodyA: SKPhysicsBody, bodyB: SKPhysicsBody
   open var reactionForce: CGVector { guard exists else { return .zero }; let f = b2Joint_GetConstraintForce(joint); return CGVector(dx: CGFloat(f.x) * ppm, dy: CGFloat(f.y) * ppm) }
   open var reactionTorque: CGFloat { exists ? CGFloat(b2Joint_GetConstraintTorque(joint)) : 0 }
@@ -542,7 +542,7 @@ open class SKPhysicsJointSliding: SKPhysicsJoint {
 }
 
 /// A region that pushes bodies.
-@preconcurrency @MainActor open class SKFieldNode: SKNode {
+@preconcurrency @MainActor open class SKFieldNode: SKNode, @unchecked Sendable {
   enum Kind { case none, linear(SIMD3<Float>), radial, spring, drag, vortex, noise, velocity(SIMD3<Float>), custom(SKFieldForceEvaluator) }
   var kind = Kind.none
   open var isEnabled = true, isExclusive = false, strength: Float = 1, falloff: Float = 0, minimumRadius: Float = 0.001, categoryBitMask: UInt32 = .max

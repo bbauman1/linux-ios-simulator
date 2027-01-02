@@ -953,6 +953,8 @@ private final class RowItem: UnaryItem {
                 for node in nodes {
                     if node.accessibility?.role == "tabGroup" { continue }
                     if case .text = node.content { return node.frame.offsetBy(dx: x, dy: 0) }
+                    // A field's text may stand anywhere in it.
+                    if let role = node.accessibility?.role, role == "textField" || role == "secureTextField" { return node.frame.offsetBy(dx: x, dy: 0) }
                     if let found = firstText(node.children, x + node.frame.minX) { return found }
                 }
                 return nil

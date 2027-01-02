@@ -3,7 +3,7 @@
 import simd
 
 /// The point of everything in SpriteKit: a place in the scene with children, actions and maybe a physics body.
-@preconcurrency @MainActor open class SKNode: UIResponder, NSCopying, _SKFileLoading {
+@preconcurrency @MainActor open class SKNode: UIResponder, NSCopying, _SKFileLoading, @unchecked Sendable {
   open var position = CGPoint.zero { didSet { if position != oldValue { moved = true } } }
   open var zPosition: CGFloat = 0
   open var zRotation: CGFloat = 0 { didSet { if zRotation != oldValue { moved = true } } }
@@ -251,7 +251,7 @@ extension UITouch {
   }
 }
 
-@preconcurrency @MainActor open class SKCameraNode: SKNode {
+@preconcurrency @MainActor open class SKCameraNode: SKNode, @unchecked Sendable {
   override func blank() -> SKNode { SKCameraNode() }
   open func contains(_ node: SKNode) -> Bool {
     guard let scene, node.scene === scene else { return false }
@@ -267,14 +267,14 @@ extension UITouch {
 }
 
 /// Draws its children as one picture.
-@preconcurrency @MainActor open class SKEffectNode: SKNode {
+@preconcurrency @MainActor open class SKEffectNode: SKNode, @unchecked Sendable {
   open var shouldEnableEffects = true, shouldRasterize = false, shouldCenterFilter = true, blendMode = SKBlendMode.alpha
   open var shader: SKShader?
   override func blank() -> SKNode { let node = SKEffectNode(); node.shouldEnableEffects = shouldEnableEffects; node.blendMode = blendMode; return node }
 }
 
 /// Turns its children in space, around x, then y, then z, and shows them flat, without perspective.
-@preconcurrency @MainActor open class SKTransformNode: SKNode {
+@preconcurrency @MainActor open class SKTransformNode: SKNode, @unchecked Sendable {
   open var xRotation: CGFloat = 0 { didSet { if xRotation != oldValue { moved = true } } }
   open var yRotation: CGFloat = 0 { didSet { if yRotation != oldValue { moved = true } } }
   open func setEulerAngles(_ euler: vector_float3) { (xRotation, yRotation, zRotation) = (CGFloat(euler.x), CGFloat(euler.y), CGFloat(euler.z)) }
@@ -297,13 +297,13 @@ extension UITouch {
 }
 
 /// Shows its children only where the mask is.
-@preconcurrency @MainActor open class SKCropNode: SKNode {
+@preconcurrency @MainActor open class SKCropNode: SKNode, @unchecked Sendable {
   open var maskNode: SKNode?
   override func blank() -> SKNode { let node = SKCropNode(); node.maskNode = maskNode?.copy() as? SKNode; return node }
 }
 
 /// A node that is heard while its scene runs. Its place in the scene makes no difference yet.
-@preconcurrency @MainActor open class SKAudioNode: SKNode {
+@preconcurrency @MainActor open class SKAudioNode: SKNode, @unchecked Sendable {
   open var autoplayLooped = true, isPositional = true
   var sound: GameSound?
   /// `asked`: an action has taken over from `autoplayLooped`. `held`: the scene stands still, and the sound with it.
@@ -334,7 +334,7 @@ extension UITouch {
 }
 
 /// Another scene file inside this one.
-@preconcurrency @MainActor open class SKReferenceNode: SKNode {
+@preconcurrency @MainActor open class SKReferenceNode: SKNode, @unchecked Sendable {
   @preconcurrency @MainActor public override init() { super.init() }
   public required init?(coder: NSCoder) { super.init(coder: coder) }
   public init(fileNamed name: String?) { super.init(); load(name) }

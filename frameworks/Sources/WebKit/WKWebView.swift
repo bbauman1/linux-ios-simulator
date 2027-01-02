@@ -4,7 +4,7 @@ import Security
 @_exported import UIKit
 
 /// A web page. Chromium loads, draws and scrolls it, and sends pictures; touches and typed text go the other way.
-/*@objc(WKWebView)*/ @preconcurrency @MainActor open class WKWebView: UIView, UIKeyInput, _SIMWatched {
+/*@objc(WKWebView)*/ @preconcurrency @MainActor open class WKWebView: UIView, UIKeyInput, _SIMWatched, @unchecked Sendable {
   open private(set) var configuration: WKWebViewConfiguration
   open weak var navigationDelegate: (any WKNavigationDelegate)?
   /*@objc(UIDelegate)*/ open weak var uiDelegate: (any WKUIDelegate)?
@@ -660,6 +660,10 @@ import Security
   }
   @preconcurrency open func callAsyncJavaScript(_ functionBody: String, arguments: [String: Any] = [:], in frame: WKFrameInfo? = nil, in contentWorld: WKContentWorld, completionHandler: (@MainActor @Sendable (Result<Any, any Error>) -> Void)? = nil) {
     evaluate(function(functionBody, arguments), waits: true) { v, e in completionHandler?(e.map { .failure($0) } ?? .success(v ?? NSNull())) }
+  }
+  /// The name that Objective-C's own method has in Swift.
+  @preconcurrency public func __callAsyncJavaScript(_ functionBody: String, arguments: [String: Any]?, inFrame frame: WKFrameInfo?, in contentWorld: WKContentWorld, completionHandler: (@MainActor @Sendable (Any?, (any Error)?) -> Void)? = nil) {
+    evaluate(function(functionBody, arguments ?? [:]), waits: true) { v, e in completionHandler?(e == nil ? v ?? NSNull() : nil, e) }
   }
   @discardableResult open func callAsyncJavaScript(_ functionBody: String, arguments: [String: Any] = [:], in frame: WKFrameInfo? = nil, contentWorld: WKContentWorld) async throws -> Any? {
     let text = function(functionBody, arguments)

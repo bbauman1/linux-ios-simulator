@@ -14,7 +14,7 @@ public typealias CPSelectionHandler = (any CPSelectableListItem, @escaping () ->
   }
 }
 
-@preconcurrency @MainActor open class CPTemplate: NSObject {
+@preconcurrency @MainActor open class CPTemplate: NSObject, @unchecked Sendable {
   open var tabTitle: String? { didSet { CarChange.note() } }
   open var tabImage: UIImage? { didSet { CarChange.note() } }
   open var tabSystemItem: UITabBarItem.SystemItem = .favorites
@@ -37,14 +37,14 @@ extension CPBarButtonProviding where Self: CPTemplate {
 
 // MARK: Buttons
 
-@preconcurrency @MainActor open class CPButton: NSObject {
+@preconcurrency @MainActor open class CPButton: NSObject, @unchecked Sendable {
   open var image: UIImage? { didSet { CarChange.note() } }
   open var title: String? { didSet { CarChange.note() } }
   open var isEnabled = true { didSet { CarChange.note() } }
   var press: ((CPButton) -> Void)?
   public convenience init(image: UIImage, handler: ((CPButton) -> Void)? = nil) { self.init(); self.image = image; press = handler }
 }
-@preconcurrency @MainActor open class CPBarButton: NSObject {
+@preconcurrency @MainActor open class CPBarButton: NSObject, @unchecked Sendable {
   open var image: UIImage? { didSet { CarChange.note() } }
   open var title: String? { didSet { CarChange.note() } }
   open var isEnabled = true { didSet { CarChange.note() } }
@@ -56,13 +56,13 @@ extension CPBarButtonProviding where Self: CPTemplate {
   public convenience init(title: String, handler: CPBarButtonHandler? = nil) { self.init(); self.title = title; press = handler }
   public convenience init(type: Kind, handler: CPBarButtonHandler? = nil) { self.init(); buttonType = type; press = handler }
 }
-@preconcurrency @MainActor open class CPTextButton: NSObject {
+@preconcurrency @MainActor open class CPTextButton: NSObject, @unchecked Sendable {
   open var title = "" { didSet { CarChange.note() } }
   open var textStyle: CPTextButtonStyle = .normal
   var press: ((CPTextButton) -> Void)?
   public convenience init(title: String, textStyle: CPTextButtonStyle, handler: ((CPTextButton) -> Void)? = nil) { self.init(); self.title = title; self.textStyle = textStyle; press = handler }
 }
-@preconcurrency @MainActor open class CPGridButton: NSObject {
+@preconcurrency @MainActor open class CPGridButton: NSObject, @unchecked Sendable {
   open private(set) var image = UIImage(), titleVariants: [String] = []
   open var isEnabled = true { didSet { CarChange.note() } }
   open var messageConfiguration: CPMessageGridItemConfiguration?
@@ -72,7 +72,7 @@ extension CPBarButtonProviding where Self: CPTemplate {
   open func updateImage(_ image: UIImage) { self.image = image; CarChange.note() }
   open func updateTitleVariants(_ titles: [String]) { titleVariants = titles; CarChange.note() }
 }
-@preconcurrency @MainActor open class CPAlertAction: NSObject {
+@preconcurrency @MainActor open class CPAlertAction: NSObject, @unchecked Sendable {
   open private(set) var title = "", style: Style = .default, color: UIColor?, handler: CPAlertActionHandler = { _ in }
   public convenience init(title: String, style: Style, handler: @escaping CPAlertActionHandler) { self.init(); self.title = title; self.style = style; self.handler = handler }
   public convenience init(title: String, color: UIColor, handler: @escaping CPAlertActionHandler) { self.init(); self.title = title; self.color = color; self.handler = handler }
@@ -82,7 +82,7 @@ extension CPBarButtonProviding where Self: CPTemplate {
 
 @preconcurrency @MainActor public protocol CPSelectableListItem: CPListTemplateItem { var handler: CPSelectionHandler? { get set } }
 
-@preconcurrency @MainActor open class CPListItem: NSObject {
+@preconcurrency @MainActor open class CPListItem: NSObject, @unchecked Sendable {
   nonisolated public static var maximumImageSize: CGSize { CGSize(width: 44, height: 44) }
   open private(set) var text: String?, detailText: String?, image: UIImage?, accessoryImage: UIImage?
   open var userInfo: Any?, handler: CPSelectionHandler?
@@ -106,7 +106,7 @@ extension CPBarButtonProviding where Self: CPTemplate {
   open func setAccessoryImage(_ image: UIImage?) { accessoryImage = image; CarChange.note() }
 }
 open class CPListImageRowItemGridElement: CPListImageRowItemElement { public convenience init(image: UIImage) { self.init(); self.image = image } }
-@preconcurrency @MainActor open class CPListImageRowItem: NSObject {
+@preconcurrency @MainActor open class CPListImageRowItem: NSObject, @unchecked Sendable {
   nonisolated public static var maximumImageSize: CGSize { CGSize(width: 44, height: 44) }
   open var text: String? { didSet { CarChange.note() } }
   open var elements: [CPListImageRowItemElement] = [] { didSet { CarChange.note() } }
@@ -125,7 +125,7 @@ open class CPListImageRowItemGridElement: CPListImageRowItemElement { public con
   public convenience init(text: String?, images: [UIImage], imageTitles: [String]) { self.init(text: text, images: images); self.imageTitles = imageTitles }
   open func update(_ images: [UIImage]) { gridImages = images; CarChange.note() }
 }
-@preconcurrency @MainActor open class CPListSection: NSObject {
+@preconcurrency @MainActor open class CPListSection: NSObject, @unchecked Sendable {
   open private(set) var items: [any CPListTemplateItem] = [], header: String?, headerSubtitle: String?, headerButton: CPButton?, sectionIndexTitle: String?
   open var headerImage: UIImage?
   public convenience init(items: [any CPListTemplateItem]) { self.init(items: items, header: nil, sectionIndexTitle: nil) }
@@ -137,7 +137,7 @@ open class CPListImageRowItemGridElement: CPListImageRowItemElement { public con
   open func index(of item: any CPListTemplateItem) -> Int { items.firstIndex { $0 === item } ?? NSNotFound }
   open func item(at index: Int) -> any CPListTemplateItem { items[index] }
 }
-@preconcurrency @MainActor open class CPListTemplate: CPTemplate {
+@preconcurrency @MainActor open class CPListTemplate: CPTemplate, @unchecked Sendable {
   /// Cars allow fewer while they move; the most that iOS gives an app is this.
   nonisolated public static var maximumSectionCount: Int { 500 }
   nonisolated public static var maximumItemCount: Int { 500 }
@@ -164,7 +164,7 @@ open class CPListImageRowItemGridElement: CPListImageRowItemElement { public con
 
 // MARK: Tabs, and what is playing
 
-@preconcurrency @MainActor open class CPTabBarTemplate: CPTemplate {
+@preconcurrency @MainActor open class CPTabBarTemplate: CPTemplate, @unchecked Sendable {
   nonisolated public static var maximumTabCount: Int { 5 }
   open weak var delegate: (any CPTabBarTemplateDelegate)?
   open private(set) var templates: [CPTemplate] = []
@@ -180,7 +180,7 @@ open class CPListImageRowItemGridElement: CPListImageRowItemElement { public con
   /// A tap by the driver, which the delegate hears of.
   func tap(_ template: CPTemplate) { select(template); delegate?.tabBarTemplate(self, didSelect: template) }
 }
-@preconcurrency @MainActor open class CPNowPlayingButton: NSObject {
+@preconcurrency @MainActor open class CPNowPlayingButton: NSObject, @unchecked Sendable {
   open var isEnabled = true { didSet { CarChange.note() } }
   open var isSelected = false { didSet { CarChange.note() } }
   var press: ((CPNowPlayingButton) -> Void)?
@@ -191,7 +191,7 @@ open class CPNowPlayingImageButton: CPNowPlayingButton {
   open private(set) var image: UIImage?
   public convenience init(image: UIImage, handler: ((CPNowPlayingButton) -> Void)? = nil) { self.init(handler: handler); self.image = image }
 }
-@preconcurrency @MainActor open class CPNowPlayingTemplate: CPTemplate {
+@preconcurrency @MainActor open class CPNowPlayingTemplate: CPTemplate, @unchecked Sendable {
   public static let shared = CPNowPlayingTemplate()
   open var nowPlayingMode: CPNowPlayingMode? = .default
   open var isUpNextButtonEnabled = false { didSet { CarChange.note() } }
@@ -208,12 +208,12 @@ open class CPNowPlayingImageButton: CPNowPlayingButton {
 
 // MARK: The stack
 
-@preconcurrency @MainActor open class CPTemplateApplicationScene: UIScene {
+@preconcurrency @MainActor open class CPTemplateApplicationScene: UIScene, @unchecked Sendable {
   public let interfaceController = CPInterfaceController()
   open internal(set) lazy var carWindow = CPWindow()
   open var contentStyle: UIUserInterfaceStyle { interfaceController.carTraitCollection.userInterfaceStyle }
 }
-@preconcurrency @MainActor open class CPSessionConfiguration: NSObject {
+@preconcurrency @MainActor open class CPSessionConfiguration: NSObject, @unchecked Sendable {
   open weak var delegate: (any CPSessionConfigurationDelegate)?
   /// A parked car: nothing is limited.
   open var limitedUserInterfaces: CPLimitableUserInterface { [] }
@@ -221,7 +221,7 @@ open class CPNowPlayingImageButton: CPNowPlayingButton {
   public convenience init(delegate: any CPSessionConfigurationDelegate) { self.init(); self.delegate = delegate }
 }
 /// The templates that are open. Without a car the stack works all the same, and nothing is drawn.
-@preconcurrency @MainActor open class CPInterfaceController: NSObject {
+@preconcurrency @MainActor open class CPInterfaceController: NSObject, @unchecked Sendable {
   open weak var delegate: (any CPInterfaceControllerDelegate)?
   open var prefersDarkUserInterfaceStyle = false
   open var carTraitCollection: UITraitCollection { UITraitCollection(traitsFrom: [UITraitCollection(userInterfaceIdiom: .carPlay), UITraitCollection(displayScale: 2), UITraitCollection(userInterfaceStyle: .dark)]) }

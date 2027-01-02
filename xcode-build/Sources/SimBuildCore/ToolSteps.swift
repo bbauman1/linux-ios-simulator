@@ -309,9 +309,12 @@ public enum ToolSteps {
 
     /// Whether the rewriter has something to do for the compiler that knows Objective-C: `FontCasts` in uikit-bridge/Sources/simrewrite.
     static func needsRewriterWithInterop(_ text: String) -> Bool {
-        ["CTFont", "mode_t", "off_t", "S_IF", "st_mode", "import WatchConnectivity", "NSMapTable<"].contains { text.contains($0) } || text.matches(of: #/self\.init\(/#).count > 1 || returnsOptionalPair(text)
+        ["CTFont", "mode_t", "off_t", "S_IF", "st_mode", "import WatchConnectivity", "NSMapTable<"].contains { text.contains($0) } || text.contains("self.init(") && text.matches(of: #/self\.init\(/#).count > 1 || returnsOptionalPair(text) || stopsWeakly(text)
             || text.contains(#/\b(?:let|var) (\w+)(?: *:[^=\n]*)? *=[^\n]*?\{[^;]{0,400}?[^.\w]\1\(/#)  // a function called while a constant of its name is made
     }
+
+    /// A task that is told to stop through a weak `self`, see `weakSelfWhenCancelled` in the rewriter
+    static func stopsWeakly(_ text: String) -> Bool { text.contains("withTask") && text.contains(#/\[weak self\] in\s+Task \{ @/#) }
 
     /// A function that returns numbers as an optional pair, or a variable that holds them, see `optionalPair` in the rewriter
     static func returnsOptionalPair(_ text: String) -> Bool { (text.contains("return (") || text.contains(" = (")) && text.contains(#/\([^()\n]*: ?(Double|CGFloat|CFTimeInterval|TimeInterval)\b[^()\n]*\)\?|\([^()\n]*, ?(Double|CGFloat)\)\?|\((Double|CGFloat),[^()\n]*\)\?/#) }
@@ -348,7 +351,7 @@ public enum ToolSteps {
             || text.contains("struct ") && text.contains(#/(?m)^[ \t]+(file)?private var \w+ *(:[^=\{\n]*)?(=|\?[ \t]*$)/#)
             // Arguments of a block without names, used in its `defer`
             || text.contains("defer {") && text.contains(#/defer \{[^\}]*\$\d/#)
-            || returnsOptionalPair(text)
+            || returnsOptionalPair(text) || stopsWeakly(text)
             // A block that Foundation for Linux wants to keep
             || text.contains(".enumerateMatches(in:")
             // A formatter's names of months and days, which may be missing on Apple's
@@ -669,7 +672,7 @@ public enum ToolSteps {
         guard text.contains("guard "), text.contains("({ ") else { return nil }
         var lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init), changed = false
         for index in lines.indices {
-            guard let match = lines[index].wholeMatch(of: #/(\s+)(guard .*\(\{ )(.*)( \}\).*)/#) else { continue }
+            guard lines[index].contains("({ "), let match = lines[index].wholeMatch(of: #/(\s+)(guard .*\(\{ )(.*)( \}\).*)/#) else { continue }
             var inside = String(match.3)
             for next in lines[(index + 1)...].prefix(40) {
                 let text = next.drop { $0 == " " || $0 == "\t" }

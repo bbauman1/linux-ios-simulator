@@ -10,7 +10,7 @@ import SwiftUI
 func _missing<T>(_ what: String = #function) -> T { fatalError("DeviceDiscoveryUI: \(what) is not available on Linux") }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-@preconcurrency @MainActor open class DDDevicePairingViewController: UIViewController {
+@preconcurrency @MainActor open class DDDevicePairingViewController: UIViewController, @unchecked Sendable {
 }
 public struct DDDevicePairingAccess: @unchecked Sendable {
   private var _which = ""
@@ -18,7 +18,7 @@ public struct DDDevicePairingAccess: @unchecked Sendable {
   public static var permanent: DDDevicePairingAccess { var it = DDDevicePairingAccess(); it._which = "permanent"; return it }
   init() {}
 }
-@preconcurrency @MainActor open class DDDevicePickerViewController: UIViewController {
+@preconcurrency @MainActor open class DDDevicePickerViewController: UIViewController, @unchecked Sendable {
   private var _endpoint: NWEndpoint?; open var endpoint: NWEndpoint { get { _endpoint ?? _missing() } set { _endpoint = newValue } }
 }
 public struct DevicePickerSupportedAction: @unchecked Sendable {

@@ -11,7 +11,7 @@ extension MCAdvertiserAssistantDelegate {
 }
 
 /// Advertises, and asks the person about each invitation.
-@MainActor @preconcurrency open class MCAdvertiserAssistant: NSObject {
+@MainActor @preconcurrency open class MCAdvertiserAssistant: NSObject, @unchecked Sendable {
     open weak var delegate: (any MCAdvertiserAssistantDelegate)?
     public let session: MCSession, discoveryInfo: [String: String]?, serviceType: String
     private let advertiser: MCNearbyServiceAdvertiser, answers = Answers()
@@ -59,7 +59,7 @@ extension MCBrowserViewControllerDelegate {
 }
 
 /// The list of devices nearby. A tap invites one.
-@MainActor @preconcurrency open class MCBrowserViewController: UIViewController, UITableViewDataSource, UITableViewDelegate {
+@MainActor @preconcurrency open class MCBrowserViewController: UIViewController, UITableViewDataSource, UITableViewDelegate, @unchecked Sendable {
     open weak var delegate: (any MCBrowserViewControllerDelegate)?
     public let session: MCSession
     public private(set) var browser: MCNearbyServiceBrowser?

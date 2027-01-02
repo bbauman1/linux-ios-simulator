@@ -16,7 +16,7 @@ open class AVCaptureEvent: NSObject {
   open var shouldPlaySound: Bool { false }
   @discardableResult open func play(_ sound: AVCaptureEventSound) -> Bool { false }
 }
-@MainActor @preconcurrency open class AVCaptureEventInteraction: NSObject, UIInteraction {
+@MainActor @preconcurrency open class AVCaptureEventInteraction: NSObject, UIInteraction, @unchecked Sendable {
   public private(set) weak var view: UIView?
   open var isEnabled = true
   open class var defaultCaptureSoundDisabled: Bool { get { silent } set { silent = newValue } }

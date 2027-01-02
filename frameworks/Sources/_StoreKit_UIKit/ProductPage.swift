@@ -9,7 +9,7 @@
 }
 extension SKStoreProductViewControllerDelegate { public func productViewControllerDidFinish(_ viewController: SKStoreProductViewController) {} }
 
-@preconcurrency @MainActor open class SKStoreProductViewController: UIViewController {
+@preconcurrency @MainActor open class SKStoreProductViewController: UIViewController, @unchecked Sendable {
   open weak var delegate: (any SKStoreProductViewControllerDelegate)?
   open func loadProduct(withParameters parameters: [String: Any], completionBlock block: ((Bool, (any Error)?) -> Void)? = nil) {
     DispatchQueue.main.async { MainActor.assumeIsolated { block?(false, SKError(.unknown)) } }

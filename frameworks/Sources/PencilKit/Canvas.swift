@@ -17,7 +17,7 @@ extension PKCanvasViewDelegate {
 public enum PKCanvasViewDrawingPolicy: UInt, Sendable { case `default`, anyInput, pencilOnly }
 
 /// One finger draws, two scroll. There is no Apple Pencil here, so `.pencilOnly` leaves only scrolling.
-@preconcurrency @MainActor open class PKCanvasView: UIScrollView {
+@preconcurrency @MainActor open class PKCanvasView: UIScrollView, @unchecked Sendable {
   #if SIM_OBJC_RUNTIME   // The scroll view's delegate takes a PKCanvasViewDelegate too.
   private var listener: (any PKCanvasViewDelegate)? { delegate as? any PKCanvasViewDelegate }
   #else

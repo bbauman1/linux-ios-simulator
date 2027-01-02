@@ -32,7 +32,7 @@ extension PKPaymentButtonType {
   open override var isHighlighted: Bool { didSet { alpha = isHighlighted ? 0.6 : 1 } }
 }
 
-@preconcurrency @MainActor open class PKPaymentButton: _WordButton {
+@preconcurrency @MainActor open class PKPaymentButton: _WordButton, @unchecked Sendable {
   public init(paymentButtonType type: PKPaymentButtonType, paymentButtonStyle style: PKPaymentButtonStyle) {
     let size = CGSize(width: type == .plain ? 100 : 160, height: 30)
     switch style {
@@ -46,14 +46,14 @@ extension PKPaymentButtonType {
   public convenience init(type: PKPaymentButtonType, style: PKPaymentButtonStyle, disableCardArt: Bool) { self.init(paymentButtonType: type, paymentButtonStyle: style) }
   public required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 }
-@preconcurrency @MainActor open class PKAddPassButton: _WordButton {
+@preconcurrency @MainActor open class PKAddPassButton: _WordButton, @unchecked Sendable {
   open var addPassButtonStyle: PKAddPassButtonStyle { didSet { layer.borderWidth = addPassButtonStyle == .blackOutline ? 1 : 0 } }
   public init(addPassButtonStyle style: PKAddPassButtonStyle) {
     addPassButtonStyle = style; super.init("Add to Apple Wallet", CGSize(width: 180, height: 48), back: .black, front: .white, line: .lightGray); cornerRadius = 9; layer.borderWidth = style == .blackOutline ? 1 : 0
   }
   public required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 }
-@preconcurrency @MainActor open class PKIdentityButton: _WordButton {
+@preconcurrency @MainActor open class PKIdentityButton: _WordButton, @unchecked Sendable {
   public enum Label: Int, Sendable { case verifyIdentity, verify, verifyAge, `continue`
     public var _words: String { switch self { case .verifyIdentity: "Verify Identity with Apple Wallet"; case .verify: "Verify with Apple Wallet"; case .verifyAge: "Verify Age with Apple Wallet"; case .continue: "Continue with Apple Wallet" } } }
   public enum Style: Int, Sendable { case black, blackOutline }
@@ -63,7 +63,7 @@ extension PKPaymentButtonType {
 
 @preconcurrency @MainActor public protocol PKPayLaterViewDelegate: NSObjectProtocol { func payLaterViewDidUpdateHeight(_ view: PKPayLaterView) }
 /// Apple has ended this offer, and its view stays empty.
-@preconcurrency @MainActor open class PKPayLaterView: UIView {
+@preconcurrency @MainActor open class PKPayLaterView: UIView, @unchecked Sendable {
   open var amount: Decimal, currency: Locale.Currency, displayStyle = PKPayLaterDisplayStyle.standard, action = PKPayLaterAction.learnMore
   open weak var delegate: (any PKPayLaterViewDelegate)?
   public init(amount: Decimal, currency: Locale.Currency) { self.amount = amount; self.currency = currency; super.init(frame: .zero) }
@@ -76,7 +76,7 @@ extension PKPaymentButtonType {
 extension PKAddPassesViewControllerDelegate { public func addPassesViewControllerDidFinish(_ controller: PKAddPassesViewController) { controller.dismiss(animated: true) } }
 
 /// Shows passes with an Add button. Without a delegate it closes itself.
-@preconcurrency @MainActor open class PKAddPassesViewController: UIViewController {
+@preconcurrency @MainActor open class PKAddPassesViewController: UIViewController, @unchecked Sendable {
   open class func canAddPasses() -> Bool { true }
   open weak var delegate: (any PKAddPassesViewControllerDelegate)?
   private let passes: [PKPass]
@@ -152,7 +152,7 @@ final class PassView: UIView {
   func addPaymentPassViewController(_ controller: PKAddPaymentPassViewController, generateRequestWithCertificateChain certificates: [Data], nonce: Data, nonceSignature: Data, completionHandler handler: @escaping (PKAddPaymentPassRequest) -> Void)
   func addPaymentPassViewController(_ controller: PKAddPaymentPassViewController, didFinishAdding pass: PKPaymentPass?, error: (any Error)?)
 }
-@preconcurrency @MainActor open class PKAddPaymentPassViewController: UIViewController {
+@preconcurrency @MainActor open class PKAddPaymentPassViewController: UIViewController, @unchecked Sendable {
   open class func canAddPaymentPass() -> Bool { false }
   open weak var delegate: (any PKAddPaymentPassViewControllerDelegate)?
   public init?(requestConfiguration configuration: PKAddPaymentPassRequestConfiguration, delegate: (any PKAddPaymentPassViewControllerDelegate)?) { return nil }
@@ -166,7 +166,7 @@ extension PKAddSecureElementPassViewControllerDelegate {
   public func addSecureElementPassViewController(_ controller: PKAddSecureElementPassViewController, didFinishAdding pass: PKSecureElementPass?, error: (any Error)?) {}
   public func addSecureElementPassViewController(_ controller: PKAddSecureElementPassViewController, didFinishAddingSecureElementPasses passes: [PKSecureElementPass]?, error: (any Error)?) {}
 }
-@preconcurrency @MainActor open class PKAddSecureElementPassViewController: UIViewController {
+@preconcurrency @MainActor open class PKAddSecureElementPassViewController: UIViewController, @unchecked Sendable {
   open class func canAddSecureElementPass(configuration: PKAddSecureElementPassConfiguration) -> Bool { false }
   open weak var delegate: (any PKAddSecureElementPassViewControllerDelegate)?
   public init?(configuration: PKAddSecureElementPassConfiguration, delegate: (any PKAddSecureElementPassViewControllerDelegate)?) { return nil }
@@ -177,7 +177,7 @@ extension PKAddSecureElementPassViewControllerDelegate {
   func shareSecureElementPassViewController(_ controller: PKShareSecureElementPassViewController, didCreateShare universalShareURL: URL?, activationCode: String?)
 }
 extension PKShareSecureElementPassViewControllerDelegate { public func shareSecureElementPassViewController(_ controller: PKShareSecureElementPassViewController, didCreateShare universalShareURL: URL?, activationCode: String?) {} }
-@preconcurrency @MainActor open class PKShareSecureElementPassViewController: UIViewController {
+@preconcurrency @MainActor open class PKShareSecureElementPassViewController: UIViewController, @unchecked Sendable {
   open weak var delegate: (any PKShareSecureElementPassViewControllerDelegate)?
   open var promptToShareURL = false
   public init(secureElementPass: PKSecureElementPass, delegate: (any PKShareSecureElementPassViewControllerDelegate)?) { self.delegate = delegate; super.init(nibName: nil, bundle: nil) }

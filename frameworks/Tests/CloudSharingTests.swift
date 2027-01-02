@@ -1,4 +1,6 @@
 import CloudKit
+import CoreTransferable
+import FoundationAdditions
 import Foundation
 
 @main struct Tests {
@@ -47,7 +49,25 @@ import Foundation
     let archiver = NSKeyedArchiver(requiringSecureCoding: true); theirs.encodeSystemFields(with: archiver)
     let kept = CKShare(coder: try NSKeyedUnarchiver(forReadingFrom: archiver.encodedData))
     check(kept?.currentUserParticipant?.permission == .readOnly && kept?.recordID == theirs.recordID, "the user's own permission is kept with the system fields")
+    // Shared as a value, by its link
+    let sent = NSItemProvider(); sent.register(Walk(name: "new"))
+    let bytes: Data? = await withCheckedContinuation { c in _ = sent.loadDataRepresentation(forTypeIdentifier: "public.url") { d, _ in c.resume(returning: d) } }
+    let address = bytes.flatMap { URL(dataRepresentation: $0, relativeTo: nil) }; check(address?.host == "www.icloud.com", "a ShareLink gives the link")
+    if let address { same(try await container.shareMetadata(for: address).share[CKShare.SystemFieldKey.title], "new", "of the share that was made for it") }
     finish("CloudKit sharing")
   }
   static let Store_user = CKRecord.ID(recordName: "_simulated-user")
+}
+struct Walk: Transferable {
+  let name: String
+  static var transferRepresentation: some TransferRepresentation {
+    CKShareTransferRepresentation { walk in
+      .prepareShare(container: CKContainer(identifier: "iCloud.shares"), allowedSharingOptions: CKAllowedSharingOptions(allowedParticipantPermissionOptions: .any, allowedParticipantAccessOptions: .specifiedRecipientsOnly)) {
+        let zone = CKRecordZone(zoneName: walk.name), database = CKContainer(identifier: "iCloud.shares").privateCloudDatabase
+        try await database.save(zone)
+        let share = CKShare(recordZoneID: zone.zoneID); share[CKShare.SystemFieldKey.title] = walk.name
+        _ = try await database.modifyRecords(saving: [share], deleting: []); return share
+      }
+    }
+  }
 }

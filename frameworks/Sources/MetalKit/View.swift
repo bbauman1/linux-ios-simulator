@@ -8,7 +8,7 @@ public protocol MTKViewDelegate: NSObjectProtocol {
 }
 
 /// Draws once a frame through its delegate, or through draw(_:) in a subclass.
-@preconcurrency @MainActor open class MTKView: UIView {
+@preconcurrency @MainActor open class MTKView: UIView, @unchecked Sendable {
   open override class var layerClass: AnyClass { CAMetalLayer.self }
   private var metal: CAMetalLayer { layer as! CAMetalLayer }
   public init(frame: CGRect, device: (any MTLDevice)?) { super.init(frame: frame); prepare(); self.device = device; metal.device = device }  // Observers don't run in an init.

@@ -349,7 +349,7 @@ public struct CameraView: @unchecked Sendable {
 open class HMCameraSource: NSObject, @unchecked Sendable {
   open var aspectRatio: Double = 0
 }
-@preconcurrency @MainActor open class HMCameraView: UIView {
+@preconcurrency @MainActor open class HMCameraView: UIView, @unchecked Sendable {
   open var cameraSource: HMCameraSource? = nil
 }
 open class HMService: NSObject, @unchecked Sendable {
@@ -888,7 +888,11 @@ open class HMDurationEvent: HMTimeEvent, @unchecked Sendable {
 }
 open class HMMutableDurationEvent: HMDurationEvent, @unchecked Sendable {
 }
-open class HMCharacteristicEvent: HMEvent, @unchecked Sendable {
+open class HMCharacteristicEvent<TriggerValueType>: HMEvent, @unchecked Sendable {
+  /// The value that sets it off. Nil for every change.
+  open var triggerValue: TriggerValueType?
+  public convenience init(characteristic: HMCharacteristic, triggerValue: TriggerValueType?) { self.init(); self.characteristic = characteristic; self.triggerValue = triggerValue }
+  open func updateTriggerValue(_ value: TriggerValueType?, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   private var _characteristic: HMCharacteristic?; open var characteristic: HMCharacteristic { get { if let it = _characteristic { return it }; let it: HMCharacteristic = HMCharacteristic(); _characteristic = it; return it } set { _characteristic = newValue } }
 }
 open class HMNumberRange: NSObject, @unchecked Sendable {
