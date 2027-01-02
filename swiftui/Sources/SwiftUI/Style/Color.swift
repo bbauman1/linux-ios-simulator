@@ -306,6 +306,10 @@ public protocol ShapeStyle: Sendable {
     associatedtype Resolved: ShapeStyle = Never
     func resolve(in environment: EnvironmentValues) -> Resolved
 }
+/// For a style that only names itself one, such as an enumeration of colors. Nothing can be drawn with it.
+extension ShapeStyle where Resolved == Never {
+    @_disfavoredOverload public func resolve(in environment: EnvironmentValues) -> Never { fatalError("\(Self.self) has no resolve(in:)") }
+}
 extension Never: ShapeStyle {
     public func resolve(in environment: EnvironmentValues) -> Never { fatalError() }
 }

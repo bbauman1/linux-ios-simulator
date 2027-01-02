@@ -991,6 +991,11 @@ final class Rewriter: SyntaxVisitor {
             edits.append((range(base).lowerBound..<range(base).lowerBound, "NSStringFromClass("))
             edits.append((range(base).upperBound..<range(call).upperBound, ")"))
         }
+        // `(title as AnyObject).draw(in: rect, withAttributes: look)`
+        if ["draw", "size", "boundingRect"].contains(name), let c = base.as(TupleExprSyntax.self), c.elements.count == 1, c.elements.first!.trimmedDescription.hasSuffix(" as AnyObject"),
+           n.parent?.as(FunctionCallExprSyntax.self)?.arguments.contains(where: { ["withAttributes", "attributes"].contains($0.label?.text) }) == true {
+            let end = range(c.elements.first!).upperBound; edits.append((end - "AnyObject".utf8.count..<end, "NSString"))
+        }
         // Any method can be called on an AnyObject. These are NSString's.
         if objects.contains(text), let call = n.parent?.as(FunctionCallExprSyntax.self), call.calledExpression.id == n.id,
            let label = Self.textMethods[name], label == call.arguments.first?.label?.text {

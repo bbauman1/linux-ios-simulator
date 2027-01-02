@@ -1166,6 +1166,8 @@ public final class Planner {
                           "-DGPR_ABSEIL_SYNC=1"] // gRPC is built for Linux, and its locks have another size there than on Apple's systems.
         }
         // The C++ library of Apple's systems brings the functions of math.h along with nearly every header.
+        // Apple's C++ library brings uint32_t along with most of its headers, and libraries such as GEOS forget to ask for it.
+        if !host, isCxx { arguments += ["-include", "cstdint"] }
         if !host, isCxx, !toolchain.objcInterop, target.sources.contains(where: { $0.path.pathExtension == "mm" }) { arguments += ["-include", "cmath"] }
         // abseil itself is built for Linux, but the C++ above expects this destructor outside of the header, as on Apple's systems.
         if isCxx, toolchain.objcInterop, source.path.hasSuffix("/absl/synchronization/mutex.cc") { arguments.append("-DABSL_BUILD_DLL=1") }

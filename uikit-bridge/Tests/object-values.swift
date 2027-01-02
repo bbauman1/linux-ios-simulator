@@ -30,6 +30,12 @@ private let keys: [String: [String]] = [
         // `isEqual` of any two values, asked as objects
         let (one, same, other): (Any, Any, Any) = ("a", "a", "b")
         precondition((one as AnyObject).isEqual(same as AnyObject) && !(one as AnyObject).isEqual(other as AnyObject))
+        let (word, look): (String, [NSAttributedString.Key: Any]) = ("wide", [.font: UIFont.systemFont(ofSize: 20)])
+        precondition((word as AnyObject).size(withAttributes: look).width > 20)
+        // A document tells other files' readers and writers where it is
+        let document = UIDocument(fileURL: URL(fileURLWithPath: "/tmp/a.txt"))
+        NSFileCoordinator.addFilePresenter(document); document.presentedItemDidMove(to: URL(fileURLWithPath: "/tmp/b.txt"))
+        precondition(document.presentedItemURL?.path == "/tmp/b.txt" && document.fileURL.path == "/tmp/b.txt"); NSFileCoordinator.removeFilePresenter(document)
         // A link that is dropped, and the parts of an address
         _ = NSItemProvider(object: NSURL(string: "https://example.com/a")!).loadObject(ofClass: NSURL.self) { object, _ in precondition((object as? URL)?.path == "/a") }
         let parts: [NSTextCheckingKey: String] = [.street: "1 Main St", .zip: "10001"]

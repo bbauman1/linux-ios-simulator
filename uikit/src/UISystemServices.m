@@ -214,6 +214,12 @@ static NSMutableSet *Learned(void) { static NSMutableSet *s; static dispatch_onc
 @end
 
 #pragma mark Pencil and large content
+@implementation UIPencilHoverPose
+@end
+@implementation UIPencilInteractionTap
+@end
+@implementation UIPencilInteractionSqueeze
+@end
 @implementation UIPencilInteraction
 @synthesize view = _view;
 + (UIPencilPreferredAction)preferredTapAction { return UIPencilPreferredActionSwitchEraser; }
