@@ -20,6 +20,15 @@ import Testing
         let beside = page.safeAreaInset(edge: .leading, spacing: 0) { Color.clear.frame(width: 60) }
         #expect(strips(host(beside).render()).map(\.width) == [60])
     }
+    @Test func whatSaysThatNothingIsHereKeepsAMargin() {
+        var card = CGRect.zero, icon = CGRect.zero
+        let page = ScrollView {
+            ContentUnavailableView { Color.red.frame(width: 40, height: 40).onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { icon = $0 } }
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { card = $0 }
+        }
+        let view = host(page); _ = view.render(); _ = view.render()
+        #expect(icon.minY - card.minY == 16 && card.height >= 72, "\(icon) \(card)")
+    }
     /// As on a page above an app's own tab bar: the page ends before the safe area does.
     @Test func aPageAboveSomethingElseDoesNotGoOnBelowIt() {
         let page = NavigationStack { Color.red.backgroundExtensionEffect() }

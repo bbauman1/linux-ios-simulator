@@ -14,7 +14,8 @@ public struct ContentUnavailableView<Label: View, Description: View, Actions: Vi
             }
             actions.font(.subheadline)
         }
-        .multilineTextAlignment(.center).padding(.horizontal, 32).frame(maxWidth: .infinity, maxHeight: .infinity)
+        .multilineTextAlignment(.center).padding(.horizontal, 32).padding(.vertical)  // a card around it in a scroll view measures 16 more at the top and the bottom
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 private struct UnavailableLabelStyle: LabelStyle {
