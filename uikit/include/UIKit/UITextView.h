@@ -80,6 +80,8 @@ typedef NS_OPTIONS(NSUInteger, UIDataDetectorTypes) {
 @property(nonatomic) BOOL supportsAdaptiveImageGlyph;
 @property(nonatomic) UITextMathExpressionCompletionType mathExpressionCompletionType;
 @property(nonatomic) UIWritingToolsBehavior writingToolsBehavior;
+/// Always NO: there are no writing tools here.
+@property(nonatomic, readonly, getter=isWritingToolsActive) BOOL writingToolsActive;
 @property(nonatomic) UIWritingToolsResultOptions allowedWritingToolsResultOptions;
 /// Dictation: what stands in the text until the words are known. There is no dictation here, so only the app itself asks for one.
 @property(nonatomic, readonly) id insertDictationResultPlaceholder;
