@@ -9,6 +9,8 @@ class D: NSDate, @unchecked Sendable { let v: Double; init(v: Double) { self.v =
 class S: NSString, @unchecked Sendable { var t: [UInt16] = []; override var length: Int { t.count }; override func character(at i: Int) -> unichar { t[i] } }
 class R: NSArray, @unchecked Sendable { var n = 0; override var count: Int { n }; override func object(at i: Int) -> Any { i * i } }
 class K: NSDictionary, @unchecked Sendable { var d: [String: Int] = [:]; override var count: Int { d.count }; override func object(forKey k: Any) -> Any? { d[k as! String] }; override func keyEnumerator() -> NSEnumerator { (Array(d.keys) as NSArray).objectEnumerator() } }
+class Q: NSMutableURLRequest, @unchecked Sendable { override init(url: URL, cachePolicy: NSURLRequest.CachePolicy, timeoutInterval: TimeInterval) { super.init(url: url, cachePolicy: cachePolicy, timeoutInterval: timeoutInterval); setValue("1", forHTTPHeaderField: "Mine") }
+  required init?(coder: NSCoder) { fatalError() } }
 func mk(_ t: String) -> S { let s = S(); s.t = Array(t.utf16); return s }
 func mr(_ n: Int) -> R { let r = R(); r.n = n; return r }
 func mk1() -> K { let k = K(); k.d = ["a": 1]; return k }
@@ -21,6 +23,7 @@ let s = mk("abc")
 check(mk("héllo").uppercased == "HÉLLO" && s.substring(from: 1) == "bc" && s.range(of: "c").location == 2 && s.isEqual("abc") && ("abc" as NSString).isEqual(s), "a string")
 check((mr(4) as! [Int]) == [0, 1, 4, 9] && mr(3).contains(4) && mr(3).map { $0 as! Int } == [0, 1, 4], "an array")
 check((mk1() as! [String: Int]) == ["a": 1], "a dictionary")
+check((Q(url: URL(string: "https://a.example/")!) as URLRequest).value(forHTTPHeaderField: "Mine") == "1", "a request that inherits the short initializer")
 let f = NumberFormatter(); f.numberStyle = .decimal; f.locale = Locale(identifier: "de_DE")
 let c = NumberFormatter(); c.numberStyle = .currency; c.locale = Locale(identifier: "en_US")
 check(f.string(from: 1234567.891) == "1.234.567,891" && f.number(from: "3,5") == 3.5 && f.number(from: "12abc") == nil, "numbers in German")

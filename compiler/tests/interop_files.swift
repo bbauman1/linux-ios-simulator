@@ -57,6 +57,7 @@ func isFile(_ s: stat) -> Bool { s.st_mode & S_IFMT == S_IFREG }
 check(done == 0 && size64 == 5 && isFile(s), "stat")
 let got = fcntl(fd, F_GETPATH, &path)
 check(got == 0 && String(cString: path) == (a.path as NSString).resolvingSymlinksInPath && fcntl(fd, F_FULLFSYNC) == 0, "F_GETPATH")
+check(Bundle.paths(forResourcesOfType: "txt", inDirectory: root.path).contains { $0.hasSuffix("/a.txt") }, "files of a kind in a folder")
 let folder = open(root.path, O_RDONLY)
 let cloned = fclonefileat(fd, folder, "clone", 0), copy = try String(contentsOf: root.appendingPathComponent("clone"), encoding: .utf8)
 check(cloned == 0 && copy == "hello" && fclonefileat(fd, folder, "clone", 0) == -1, "clone a file")

@@ -437,7 +437,9 @@ __attribute__((swift_attr("@Sendable"))) \g<0>
                        (r'NSURLCredential\s*\*(?=\s*credential\))', 'NSURLCredential *_Nullable '), (r'\(\^\)\(NSURLRequest \*\)', '(^)(NSURLRequest *_Nullable)'), (r'NSInputStream \*(?=bodyStream\))', 'NSInputStream *_Nullable '), (r'^NS_ASSUME_NONNULL_(BEGIN|END)$', '')],
     'NSURLRequest.h': [(r'^- \(void\) set(?!Debug|Assumes|Value)([A-Z]\w*): \(([^)]*?)\s*\)\w+;',
                         lambda m: f"@property (readwrite, nonatomic{', copy, nullable' if '*' in m[2] else ''}) {m[2]} {m[1] if m[1][1].isupper() else m[1][0].lower() + m[1][1:]};"),
-                       (r'^- \(NSString \*\)(?= valueForHTTPHeaderField)', '- (nullable NSString *)'), (r'(?<=setValue: \()NSString', 'nullable NSString')],
+                       (r'^- \(NSString \*\)(?= valueForHTTPHeaderField)', '- (nullable NSString *)'), (r'(?<=setValue: \()NSString', 'nullable NSString'),
+                       # A subclass that overrides it still has the short one.
+                       (r'^(- \(instancetype\) initWithURL: [^;]*timeoutInterval: [^;]*);', r'\1 NS_DESIGNATED_INITIALIZER;')],
     'NSError.h': [(r'^@class NSArray, NSDictionary, NSString;', '#import <Foundation/NSDictionary.h>\n@class NSArray, NSString;'), (r'NSDictionary\s*\*(?=\s*(\)aDictionary|userInfo;))', 'NSDictionary<NSString *, id> *')],
     'NSData.h': [(r'(?<=WithBytes: )\(const void ?\*\)', '(nullable const void *)'), (r'- \(id\) initWithLength: \(NSUInteger\)length;', '- (nullable instancetype) initWithLength: (NSUInteger)length;'), (r'^- \(void\) setLength: \(NSUInteger\)size;', '@property (readwrite, nonatomic) NSUInteger length;'),
         (r'(- \(void\) appendBytes: )\(const void\*\)(aBuffer\s+length: \(NSUInteger\)bufferSize);', r'\1(nullable const void *)\2 __attribute__((swift_name("append(_:length:)")));'), (r'(withBytes: )\(const void\*\)(?=bytes\s+length)', r'\1(nullable const void *)')],

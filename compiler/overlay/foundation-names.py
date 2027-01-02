@@ -126,6 +126,8 @@ def write_methods(f, c):
     for pair in re.split(r'[|\n]', METHODS[c]):
         sel, swift = pair.split()
         f.write(f"  - Selector: '{sel}'\n    MethodKind: {'Class' if sel in CLASS_LEVEL else 'Instance'}\n    SwiftName: '{swift}'\n")
+        # Classes have this one too.
+        if sel == 'pathsForResourcesOfType:inDirectory:': f.write(f"  - Selector: '{sel}'\n    MethodKind: Class\n    SwiftName: '{swift}'\n")
 
 with open(os.path.join(out, 'Foundation.apinotes'), 'w') as f:
     f.write('---\nName: Foundation\nClasses:\n')

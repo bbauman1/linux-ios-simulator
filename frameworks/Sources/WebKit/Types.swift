@@ -27,7 +27,8 @@ public struct WKError: CustomNSError, Hashable, @unchecked Sendable {
     if let given { return given.userInfo }
     return [NSLocalizedDescriptionKey: code == .javaScriptExceptionOccurred ? "A JavaScript exception occurred" : code == .javaScriptResultTypeIsUnsupported ? "JavaScript execution returned a result of an unsupported type" : message, "WKJavaScriptExceptionMessage": message]
   }
-  public static let javaScriptExceptionOccurred = Code.javaScriptExceptionOccurred, javaScriptResultTypeIsUnsupported = Code.javaScriptResultTypeIsUnsupported, unknown = Code.unknown
+  public static let javaScriptExceptionOccurred = Code.javaScriptExceptionOccurred, javaScriptResultTypeIsUnsupported = Code.javaScriptResultTypeIsUnsupported, unknown = Code.unknown,
+    webContentProcessTerminated = Code.webContentProcessTerminated, webViewInvalidated = Code.webViewInvalidated, contentRuleListStoreCompileFailed = Code.contentRuleListStoreCompileFailed, contentRuleListStoreLookUpFailed = Code.contentRuleListStoreLookUpFailed, contentRuleListStoreRemoveFailed = Code.contentRuleListStoreRemoveFailed, contentRuleListStoreVersionMismatch = Code.contentRuleListStoreVersionMismatch, attributedStringContentFailedToLoad = Code.attributedStringContentFailedToLoad, attributedStringContentLoadTimedOut = Code.attributedStringContentLoadTimedOut, javaScriptInvalidFrameTarget = Code.javaScriptInvalidFrameTarget, navigationAppBoundDomain = Code.navigationAppBoundDomain, javaScriptAppBoundDomain = Code.javaScriptAppBoundDomain, duplicateCredential = Code.duplicateCredential, malformedCredential = Code.malformedCredential, credentialNotFound = Code.credentialNotFound
 }
 
 // MARK: Navigation

@@ -484,7 +484,8 @@ public final class Planner {
                 swiftHeader = copy
             }
             if let header = result.header, target.package != nil, !key.host, clang.isEmpty {
-                let map = try write("module \(target.moduleName) {\n  header \"\(header)\"\n  requires objc\n  export *\n}\n",
+                // A stand-in with headers has a module of that name already.
+                let map = try write("module \(target.moduleName)\(target.package?.mixesHeaders == true ? ".Swift" : "") {\n  header \"\(header)\"\n  requires objc\n  export *\n}\n",
                                     layout.intermediates.appending(path: "swift.modulemap"))
                 output.objcFlags = ["-fmodule-map-file=" + map]
             }
