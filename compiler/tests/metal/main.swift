@@ -69,6 +69,7 @@ MainActor.assumeIsolated {
   do {
     precondition(SIMGameKinds())
     precondition(SIMSpaceKinds()); print("ok Objective-C derives from SCNNode and SCNScene")
+    precondition(SIMGameCenterKinds()); print("ok GameKit from Objective-C")
     let scene = GameScene(size: CGSize(width: 100, height: 100)), renderer = SKRenderer(device: MTLCreateSystemDefaultDevice()!)
     scene.ship.onGone = { gone = true }
     renderer.scene = scene

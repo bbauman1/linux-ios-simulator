@@ -165,15 +165,19 @@ def header(n, files):
     has = os.path.exists(types); flags = []; parts = ''; exports = '  export *\n'
     if n in SHARED:   # Only what the Swift module passes on too. Core Video's users don't get all of Metal's operators.
         exports = ''.join(f'  export {m}\n' for m in sorted({'Foundation', *{'MetalKit': ['UIKit'], 'SceneKit': ['Metal', 'SpriteKit', 'UIKit']}.get(n, []), *re.findall(r'^@_exported import (\w+)', '\n'.join(open(f).read() for f in files), re.M)}))
-    def module(*names):
-        with open(d + '/module.modulemap', 'w') as f: f.write(f'module {n} [system] {{\n' + ''.join(f'  header "{h}"\n' for h in names) + f'{parts}{exports}  link "swift{n}"\n}}\n')
+    # Other modules are built at the same time, and clang looks at every map in the folder: at its size first, and at the text later. So the
+    # map that others see is written once, in one step. Until then the module has a map of its own.
+    own_map = f'{tmp}/{n}/own.modulemap'; seen = f'{d}/module.modulemap'
+    def module(*names, to=seen):
+        with open(to + '.new', 'w') as f: f.write(f'module {n} [system] {{\n' + ''.join(f'  header "{h}"\n' for h in names) + f'{parts}{exports}  link "swift{n}"\n}}\n')
+        os.replace(to + '.new', to)
     old = f'{fw}/modules/{n}/module.modulemap'
     if os.path.exists(old): parts = ''.join(re.findall(r'^  module .*\n', open(old).read(), re.M))
     for h in (f'{n}.h', f'{n}-Swift.h'): os.path.exists(f'{d}/{h}') and os.remove(f'{d}/{h}')
     if n in IN_C:
         with open(f'{d}/{n}.h', 'w') as f: f.write('#ifdef __swift__\n' + (open(own(n)).read() if has else '#import <Foundation/Foundation.h>\n') + f'#else\n#include_next <{n}/{n}.h>\n#endif\n')
         module(f'{n}.h'); return ['-import-underlying-module'] if has and n != 'AVFoundation' else [], lambda: None
-    if has: shutil.copy(types, f'{d}/{n}Types.h'); module(f'{n}Types.h'); flags += ['-import-underlying-module']
+    if has: shutil.copy(types, f'{d}/{n}Types.h'); module(f'{d}/{n}Types.h', to=own_map); flags += ['-import-underlying-module', '-Xcc', f'-fmodule-map-file={own_map}']
     head, body = constants(n, files); numbers = []
     if n in SHARED:
         body += s.constants
@@ -297,14 +301,17 @@ def build(n):
         *linked(objc), *linked(extra), *files], stdout=log, stderr=log)
     if r.returncode == 0 and n == 'MapKit':   # Apps see it without the word required, which Apple's doesn't ask for.
         seen = subprocess.run([f'{fw}/scripts/mapkit-interface.sh', d + '-seen', *files], check=True, capture_output=True, text=True).stdout.split('\n')[:-1]
-        r = subprocess.run([*common, '-module-name', n, '-module-link-name', 'swift' + n, '-emit-module-path', f'{inc}/{n}.swiftmodule', '-Xfrontend', '-disable-cross-import-overlays', *(w for w in objc if w == '-import-underlying-module' or w.endswith('.swift')), *linked(w for w in extra if not w.endswith(('.o', '.a'))), *seen], stdout=log, stderr=log)
+        r = subprocess.run([*common, '-module-name', n, '-module-link-name', 'swift' + n, '-emit-module-path', f'{inc}/{n}.swiftmodule', '-Xfrontend', '-disable-cross-import-overlays', *(w for w in objc if w in ('-import-underlying-module', '-Xcc') or w.startswith('-fmodule-map-file=') or w.endswith('.swift')), *linked(w for w in extra if not w.endswith(('.o', '.a'))), *seen], stdout=log, stderr=log)
     if r.returncode == 0: finish()
     cross = f'{fw}/modules/{n}.swiftcrossimport'
     if r.returncode == 0 and os.path.isdir(cross): shutil.copytree(cross, f'{inc}/{n}.swiftcrossimport', dirs_exist_ok=True)
     return r.returncode == 0
 
 if os.path.exists(f'{inc}/Foundation'): private.write(f'{here}/../../objc-frameworks/include', inc, f'{fw}/modules/CoreAudioCTypes/CoreAudioCTypes.h')
-todo = set(only or names); done, failed, running = set(), {}, {}
+todo = set(only or names)
+for n in todo & (OBJC | IN_C):   # Maps of an earlier build go before the first module starts, see header().
+    if os.path.exists(f'{inc}/{n}/module.modulemap'): os.remove(f'{inc}/{n}/module.modulemap')
+done, failed, running = set(), {}, {}
 with cf.ThreadPoolExecutor(int(E.get('JOBS', 4))) as pool:
     while todo or running:
         for n in sorted(todo):

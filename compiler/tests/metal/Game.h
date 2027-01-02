@@ -1,5 +1,6 @@
 #import <SpriteKit/SpriteKit.h>
 #import <SceneKit/SceneKit.h>
+#import <GameKit/GameKit.h>
 NS_ASSUME_NONNULL_BEGIN
 /// A node of a game, written in Objective-C as the games before Swift are
 @interface Ship : SKSpriteNode
@@ -23,4 +24,5 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 BOOL SIMSpaceKinds(void);
 BOOL SIMGameKinds(void);
+BOOL SIMGameCenterKinds(void);
 NS_ASSUME_NONNULL_END

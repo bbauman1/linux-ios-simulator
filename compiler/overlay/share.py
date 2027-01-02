@@ -111,23 +111,27 @@ def apart(text):
 NUMBERS = {'Int': 'NSInteger', 'UInt': 'NSUInteger', 'Bool': 'BOOL', 'Float': 'float', 'Double': 'double', 'Int8': 'int8_t', 'UInt8': 'uint8_t', 'Int16': 'int16_t', 'UInt16': 'uint16_t',
            'Int32': 'int32_t', 'UInt32': 'uint32_t', 'Int64': 'int64_t', 'UInt64': 'uint64_t', 'CGFloat': 'CGFloat'}
 FIELDS = {'Int': 'NSUInteger', 'UInt': 'unsigned long', 'ObjCBool': 'BOOL', 'SIMD2<Float>': 'simd_float2', 'SIMD4<Float>': 'simd_float4'}  # of structures
-VALUES = {'NSRange', 'CGAffineTransform', 'CGImagePropertyOrientation', 'CGVector', 'CGSize', 'CGPoint', 'CGRect', 'TimeInterval', 'CFTimeInterval', 'Void'}
-OBJECTS = {'String', 'Data', 'URL', 'Error', 'Any', 'AnyObject', 'NSObject', 'NSNumber', 'NSError', 'Date', 'Bundle', 'NSObjectProtocol', 'DispatchQueue', 'IOSurfaceRef', 'NSZone', 'CGImage', 'CGColorSpace', 'UIView', 'UIImage', 'CALayer', 'RunLoop', 'RunLoop.Mode', 'NSCoder', 'AnyHashable', 'AnyClass', 'CGContext', 'CGColor', 'NSValue', 'CGPath', 'UIColor', 'NSAttributedString', 'NSMutableDictionary', 'NSMutableData', 'UITouch', 'UIEvent', 'Selector', 'ObjCBool', 'Self', 'URLRequest', 'UIBezierPath', 'OperationQueue', 'UIViewController', 'UIWindow'}
+VALUES = {'NSRange', 'CGAffineTransform', 'CGImagePropertyOrientation', 'CGVector', 'CGSize', 'CGPoint', 'CGRect', 'TimeInterval', 'CFTimeInterval', 'Void', 'simd_float2', 'simd_float3', 'simd_float4', 'simd_float3x3', 'simd_float4x4', 'simd_quatf'}
+OBJECTS = {'String', 'Data', 'URL', 'Error', 'Any', 'AnyObject', 'NSObject', 'NSNumber', 'NSError', 'Date', 'Bundle', 'NSObjectProtocol', 'DispatchQueue', 'IOSurfaceRef', 'NSZone', 'CGImage', 'CGColorSpace', 'UIView', 'UIImage', 'CALayer', 'RunLoop', 'RunLoop.Mode', 'NSCoder', 'AnyHashable', 'AnyClass', 'CGContext', 'CGColor', 'NSValue', 'CGPath', 'UIColor', 'NSAttributedString', 'NSMutableDictionary', 'NSMutableData', 'UITouch', 'UIEvent', 'Selector', 'ObjCBool', 'Self', 'URLRequest', 'UIBezierPath', 'OperationQueue', 'UIViewController', 'UIWindow', 'UIFont', 'CAAnimation', 'CAMediaTimingFunction'}
 POINTERS = {'UnsafeRawPointer', 'UnsafeMutableRawPointer', 'OpaquePointer'}
 
 class Shared:
     def __init__(s, files, names, given='', others=(), parts=False):
         """files: {path: text}; names: the lines of objc/NAME.names; given: objc/NAME.h; others: the modules that this one builds on.
         parts: Objective-C also gets protocols that it can express only in part. A class of an app's own can't be one of those."""
-        s.files = {f: declarations(apart(t)) for f, t in files.items()}; s.all = [d for l in s.files.values() for d in l]; s.names = {}; s.left = []; s.roots = []; s.tops = {}; table = None; alone = set()
+        s.names = {}; s.left = []; s.roots = []; s.tops = {}; table = None; alone = set(); nested = {}
         for l in names.split('\n'):
             if l.startswith('#') or not l.strip(): continue
             if l.startswith('-'): alone.add(l[1:].strip()); continue   # a protocol that stays Swift's
-            if not l.startswith(' '): table = s.names.setdefault(l.strip(), {})
+            if not l.startswith(' '):
+                name, _, place = l.partition('='); table = s.names.setdefault(name.strip(), {})
+                if place: nested[place.strip()] = name.strip()
             else: k, v = l.split(); table[k] = v
+        s.files = {f: declarations(apart(s.lifted(t, nested))) for f, t in files.items()}; s.all = [d for l in s.files.values() for d in l]
         s.bridged = False   # True if refs.py gives C its functions
         s.aliases = {m[1]: m[2].strip() for d in s.all if d.kind == 'typealias' for m in [re.search(r'typealias (\w+) = (.*)', d.text)] if m and '<' not in m[1]}
         s.aliases |= {m[1]: m[2].strip() for d in s.all if d.kind == 'class' for x in d.members if x.kind == 'typealias' for m in [re.search(r'typealias (\w+) = (.*)', x.code)] if m}
+        s.aliases |= nested
         s.classes = {d.name: d for d in s.all if d.kind == 'class'}; s.protocols = {d.name: d for d in s.all if d.kind == 'protocol'}
         for o in others:
             for mine, theirs in ((s.aliases, o.aliases), (s.protocols, o.protocols), (s.classes, o.classes)):
@@ -137,11 +141,11 @@ class Shared:
         s.choices = {}
         for d in s.protocols.values():   # One that builds on something of Swift's alone, or that structures have, stays Swift's.
             if d.name in values | alone: d.public = False
-            if d.name.startswith('_') or set(d.parents) - set(s.protocols) - {'NSObjectProtocol', 'NSCopying', 'Sendable', 'AnyObject'}: d.public = False
+            if d.name.startswith('_') and d.name not in s.names or set(d.parents) - set(s.protocols) - {'NSObjectProtocol', 'NSCopying', 'Sendable', 'AnyObject'}: d.public = False
             # An app's class doesn't have to have all of it, and defaults that Swift gives can't stand in for what Objective-C asks for.
-            if d.name.endswith(('DataSource', 'Delegate')):
+            if d.name.endswith(('DataSource', 'Delegate', 'Listener')):
                 mine = {m.key: m for m in d.members if m.kind}; defaults = [m for e in s.all if e.kind == 'extension' and e.name == d.name for m in e.members if m.key in mine]
-                if defaults and all(m.kind == 'func' and m.type in ('', 'Void') and re.search(r'\{\s*\}$', m.code) for m in defaults): s.choices[d.name] = {m.key for m in defaults}   # Methods that do nothing are optional ones.
+                if defaults and all(m.kind == 'func' and re.search(r'\{\s*(false|true|nil|\w+\((\[:\]|false)?\))?\s*\}$', m.code) for m in defaults): s.choices[d.name] = {m.key for m in defaults}   # Methods that do nothing or have a fixed answer are optional ones.
                 elif defaults: d.public = False
         for d in s.classes.values():
             if d.name.startswith('_') or all(p.split()[-1] in ('Sendable', 'Hashable', 'Equatable', 'Identifiable') or p in s.protocols for p in d.parents): d.public = False   # Without NSObject above it
@@ -153,6 +157,14 @@ class Shared:
             new = [d for d in s.all if d.kind == 'protocol' and d.public and (any(m.kind and not s.keeps(d.name, m) for m in d.members) or any(p in s.protocols and not s.protocols[p].public for p in d.parents))]
             if not new: break
             for d in new: d.public = False
+
+    def lifted(s, text, nested):
+        """text, in which enumerations and classes inside classes stand on their own, as Objective-C has them. nested: {Class.Name: its name there}"""
+        for d in declarations(text) if nested else ():
+            for m in d.members if d.kind in ('class', 'extension') else ():
+                n = re.search(r'\b(?:enum|class) (\w+)', m.code) if m.kind in ('enum', 'class') else None; name = n and nested.get(f'{d.name}.{n[1]}')
+                if name: text = text.replace(m.text, f'\n  public typealias {n[1]} = {name}\n', 1) + '\n' + re.sub(rf'\b(enum|class) {n[1]}\b', rf'\1 {name}', m.code.strip(), count=1) + '\n'
+        return text
 
     # MARK: Numbers and structures, for the header
     def numbers(s):
@@ -238,12 +250,12 @@ class Shared:
         t = re.sub(r'^any ', '', t.strip().strip('()') if not t.strip().startswith('(any') else t.strip()[1:-1]); t = s.aliases.get(t, t)
         return t in OBJECTS or t in s.words or f'{s.inside}{t}' in s.words or t in s.protocols and s.protocols[t].public or t in s.classes and s.classes[t].public
     def fits(s, t):
-        t = re.sub(r'@(escaping|Sendable|autoclosure)\s+|\binout |\bSwift\.', '', t.strip()).strip(); t = s.aliases.get(t, t); t = re.sub(r'^@Sendable |\bSwift\.', '', t)
+        t = re.sub(r'@(escaping|Sendable|autoclosure)\s+|\binout |\bSwift\.', '', t.strip()).strip(); t = s.aliases.get(f'{s.inside}.{t}') or s.aliases.get(t, t); t = re.sub(r'^@Sendable |\bSwift\.', '', t)
         if t in ('', 'Void', '()') or t in NUMBERS or t in VALUES or t in POINTERS or t in s.plain: return True
         if t[-1] in '?!': i = t[:-1]; return not (i in NUMBERS or i in VALUES or i in s.plain) and s.fits(i)
         if t[0] == '(' and close(t, 0) == len(t) - 1: return len(split(t[1:-1], ',')) == 1 and s.fits(t[1:-1])
         m = re.fullmatch(r'\((.*)\)\s*->\s*(.*)', t, re.S)
-        if m: return all(s.fits(p.split(':')[-1]) for p in split(m[1], ',')) and s.fits(m[2])
+        if m: return all(s.fits(re.sub(r'^\s*\w+(\s+\w+)?\s*:', '', p)) for p in split(m[1], ',')) and s.fits(m[2])
         if t.startswith('['): return all(s.object(p) for p in split(t[1:-1], ':'))
         if re.fullmatch(r'SIMD[234]<(Float|Double|Int32|UInt32|Int16|UInt16|Int8|UInt8)>', t): return True
         m = re.fullmatch(r'(?:Unsafe(?:Mutable)?Pointer|Set)<(.*)>', t)

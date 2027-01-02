@@ -175,6 +175,7 @@ GKMatchDelegate
  match(_:didReceive:fromPlayer:) match:didReceiveData:fromPlayer:
  match(_:didReceive:fromRemotePlayer:) match:didReceiveData:fromRemotePlayer:
  match(_:player:didChange:) match:player:didChangeConnectionState:
+ match(_:player:didChange:)#String match:player:didChangeState:
  match(_:shouldReinviteDisconnectedPlayer:) match:shouldReinviteDisconnectedPlayer:
  match(_:shouldReinvitePlayer:) match:shouldReinvitePlayer:
 GKMatchRequest
@@ -324,3 +325,24 @@ GKVoiceChatService
  receivedRealTime(_:fromParticipantID:) receivedRealTimeData:fromParticipantID:
  startVoiceChat(withParticipantID:) startVoiceChatWithParticipantID:error:
  stopVoiceChat(withParticipantID:) stopVoiceChatWithParticipantID:
+GKMatchSendDataMode = GKMatch.SendDataMode
+ reliable GKMatchSendDataReliable
+ unreliable GKMatchSendDataUnreliable
+GKTurnBasedMatchStatus = GKTurnBasedMatch.Status
+GKTurnBasedMatchOutcome = GKTurnBasedMatch.Outcome
+GKTurnBasedParticipantStatus = GKTurnBasedParticipant.Status
+GKVoiceChatPlayerState = GKVoiceChat.PlayerState
+ connected GKVoiceChatPlayerConnected
+ connecting GKVoiceChatPlayerConnecting
+ disconnected GKVoiceChatPlayerDisconnected
+ silent GKVoiceChatPlayerSilent
+ speaking GKVoiceChatPlayerSpeaking
+GKPhotoSize = GKPlayer.PhotoSize
+GKLeaderboardPlayerScope = GKLeaderboard.PlayerScope
+GKLeaderboardTimeScope = GKLeaderboard.TimeScope
+GKLeaderboardType = GKLeaderboard.LeaderboardType
+GKAccessPointLocation = GKAccessPoint.Location
+GKGameActivityState = GKGameActivity.State
+_GKMatchRequestListener
+ player(_:didRequestMatchWithPlayers:) player:didRequestMatchWithPlayers:
+GKLeaderboardEntry = GKLeaderboard.Entry

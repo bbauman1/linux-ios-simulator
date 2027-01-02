@@ -57,10 +57,32 @@ BOOL SIMSpaceKinds(void) {
   // Names that Swift writes in backticks
   if ([SCNPhysicsBody staticBody].type != SCNPhysicsBodyTypeStatic || [SCNAction repeatAction:[SCNAction waitForDuration:2] count:3].duration != 6) return NO;
   if ([SKAction repeatAction:[SKAction waitForDuration:2] count:3].duration != 6) return NO;
+  // simd's values, which are the same structures in both languages
+  SCNNode *node = [SCNNode node]; simd_float4x4 m = matrix_identity_float4x4; m.columns[3] = simd_make_float4(1, 2, 3, 1); node.simdTransform = m;
+  if (node.position.y != 2 || node.simdWorldTransform.columns[3].z != 3 || node.simdOrientation.vector.w != 1) return NO;
+  SCNText *text = [SCNText textWithString:@"A" extrusionDepth:1]; text.font = [UIFont systemFontOfSize:20]; if (text.font.pointSize != 20) return NO;
   // Shapes from plain arrays, as older games make them
   SCNVector3 corners[] = {{0, 0, 0}, {2, 0, 0}, {0, 3, 0}}; uint16_t order[] = {0, 1, 2};
   SCNGeometrySource *source = [SCNGeometrySource geometrySourceWithVertices:corners count:3];
   SCNGeometryElement *face = [SCNGeometryElement geometryElementWithData:[NSData dataWithBytes:order length:sizeof order] primitiveType:SCNGeometryPrimitiveTypeTriangles primitiveCount:1 bytesPerIndex:2];
   SCNVector3 high; if (![[SCNGeometry geometryWithSources:@[source] elements:@[face]] getBoundingBoxMin:NULL max:&high] || high.x != 2 || high.y != 3) return NO;
   return gone == nil;
+}
+
+/// Has only two of the methods, as most apps do
+@interface Opponent : NSObject <GKMatchDelegate, GKMatchmakerViewControllerDelegate, GKLocalPlayerListener>
+@end
+@implementation Opponent
+- (void)match:(GKMatch *)match didReceiveData:(NSData *)data fromRemotePlayer:(GKPlayer *)player {}
+- (void)matchmakerViewControllerWasCancelled:(GKMatchmakerViewController *)controller {}
+@end
+
+BOOL SIMGameCenterKinds(void) {
+  Opponent *other = [Opponent new]; GKMatch *match = [GKMatch new]; match.delegate = other;
+  if (match.delegate != other || [match.delegate respondsToSelector:@selector(match:didFailWithError:)]) return NO;
+  NSError *error; if ([match sendDataToAllPlayers:[NSData data] withDataMode:GKMatchSendDataReliable error:&error] || !error) return NO;
+  [GKLocalPlayer.localPlayer registerListener:other]; [GKLocalPlayer.localPlayer unregisterListener:other];
+  GKTurnBasedMatch *turns = [GKTurnBasedMatch new]; if (turns.status != GKTurnBasedMatchStatusUnknown) return NO;
+  GKLeaderboardViewController *board = [GKLeaderboardViewController new]; board.timeScope = GKLeaderboardTimeScopeAllTime;
+  return board.timeScope == GKLeaderboardTimeScopeAllTime;
 }
