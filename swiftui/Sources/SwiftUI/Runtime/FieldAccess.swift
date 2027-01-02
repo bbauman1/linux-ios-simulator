@@ -31,6 +31,30 @@ enum FieldAccess {
     }
     private static let cache = Cache()
 
+    /// Where a type has bindings, also inside the structs that it holds.
+    private static func liveFields(of type: Any.Type) -> [StoredField] {
+        fields(of: type).flatMap { field in
+            field.type is any HoldsLiveValue.Type ? [field] : field.type is any DynamicProperty.Type || !isStruct(field.type) ? []
+                : liveFields(of: field.type).map { StoredField(type: $0.type, offset: field.offset + $0.offset) }
+        }
+    }
+    /// The view with the values that its bindings have now, if it has any.
+    static func withPresentValues<V>(_ view: V) -> V? {
+        let found = liveFields(of: V.self)
+        if found.isEmpty { return nil }
+        var copy = view
+        withUnsafeMutablePointer(to: &copy) { start in
+            for field in found {
+                func replace<B: HoldsLiveValue>(_: B.Type) {
+                    let place = (UnsafeMutableRawPointer(start) + field.offset).assumingMemoryBound(to: B.self)
+                    place.pointee = place.pointee.withPresentValue()
+                }
+                _openExistential(field.type as! any HoldsLiveValue.Type, do: replace)
+            }
+        }
+        return copy
+    }
+
     static func isStruct(_ type: Any.Type) -> Bool { runtimeMetadataKind(type) == 0x200 }
 
     /// The stored properties of a struct type or the parts of a tuple. Empty for every other kind of type.

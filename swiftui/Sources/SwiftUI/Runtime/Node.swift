@@ -311,6 +311,8 @@ final class CompositeNode<V: View>: EvaluatingNode {
     private var child: Node?
     private var animated: AnimatedValue?
     private var evaluations = 0
+    /// The view to compare the next one with, when that takes more than the view itself
+    private var kept: V?
     override var runsAppCode: Bool { !host.isOurs(V.self) }
     override var children: [Node] { child.map { [$0] } ?? [] }
 
@@ -326,7 +328,13 @@ final class CompositeNode<V: View>: EvaluatingNode {
         let old = self.view as! V?
         let environmentChanged = env.id != self.env.id
         super.update(view, env)
-        let changed = old.map { !valuesMatch($0, new) } ?? true
+        let changed = old.map { !valuesMatch(kept ?? $0, new) } ?? true
+        if V.self is any Equatable.Type {
+            let reader = StateTracking.current
+            StateTracking.current = nil
+            kept = FieldAccess.withPresentValues(new)
+            StateTracking.current = reader
+        }
         // Finding the animation goes up to the root, so only for what changed.
         if changed, let old, host.playsAnimatedValues, case let animation = currentAnimation, animation != nil || animated != nil {
             let (from, to) = (Self.animatable(old), Self.animatable(new))

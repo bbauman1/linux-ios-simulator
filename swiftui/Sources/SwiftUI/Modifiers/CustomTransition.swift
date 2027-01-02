@@ -98,6 +98,10 @@ extension NodeTransition {
     var hasCustom: Bool { !customs(insertion + removal).isEmpty }
 }
 
+/// Views that can be several. Each of them gets the transition, and the stack around them still lays them out one by one.
+protocol MaybeSeveralViews {}
+extension Group: MaybeSeveralViews {}
+extension ForEach: MaybeSeveralViews {}
 struct CustomTransitionView<Content: View>: View, PrimitiveView {
     typealias Body = Never
     let content: Content, transition: NodeTransition
