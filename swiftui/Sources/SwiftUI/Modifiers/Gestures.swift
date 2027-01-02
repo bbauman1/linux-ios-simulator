@@ -43,7 +43,12 @@ private struct GestureView<Content: View, G: Gesture>: View {
     let content: Content
     var box: GestureBox<G>
     let isEnabled: Bool, configure: @MainActor (Interaction) -> Void
-    var body: some View { content.interactive { if isEnabled { configure($0); box.gesture._install(_GestureTarget($0), .init()) } } }
+    /// Whether the gestures of the views inside are turned off.
+    var mutesInside = false
+    init(content: Content, box: GestureBox<G>, isEnabled: Bool, mutesInside: Bool = false, configure: @escaping @MainActor (Interaction) -> Void) {
+        (self.content, self.box, self.isEnabled, self.mutesInside, self.configure) = (content, box, isEnabled, mutesInside, configure)
+    }
+    var body: some View { content.interactive { $0.mutesInside = mutesInside; if isEnabled { configure($0); box.gesture._install(_GestureTarget($0), .init()) } } }
 }
 public struct _GestureStep<Base: Gesture>: Gesture {
     public typealias Body = Never
@@ -158,7 +163,7 @@ public struct LongPressGesture: Gesture {
     var hearsFingers = true
     public func _install(_ target: _GestureTarget, _ actions: _GestureActions<Bool>) {
         guard hearsFingers else { return }
-        target.interaction.longPressDuration = minimumDuration
+        (target.interaction.longPressDuration, target.interaction.longPressDistance) = (minimumDuration, maximumDistance)
         target.interaction.onPress = { if $0 { actions.changed(true) } else { actions.finished() } }
         target.interaction.onLongPress = { actions.ended(true) }
     }
@@ -223,10 +228,33 @@ public struct SimultaneousGesture<First: Gesture, Second: Gesture>: Gesture {
             actions.finished()
         }
         func end() { if !now.first, !now.second { actions.ended(now.value) } }
+        target.interaction.joinTaps(waits: false) {
         first._install(target, .init(changed: { now.first = true; now.value.first = $0; actions.changed(now.value) },
                                      ended: { now.first = false; now.value.first = $0; end() }, finished: { now.first = false; finish() }))
+        } then: {
         second._install(target, .init(changed: { now.second = true; now.value.second = $0; actions.changed(now.value) },
                                       ended: { now.second = false; now.value.second = $0; end() }, finished: { now.second = false; finish() }))
+        }
+    }
+}
+extension Interaction {
+    /// Installs two gestures. When both are taps, the one with fewer taps goes to `fewerTaps`, and where both need as many, the later one
+    /// wins (`waits`) or both run.
+    func joinTaps(waits: Bool, _ one: () -> Void, then other: () -> Void) {
+        one()
+        guard let tap = onTap else { return other() }
+        let count = tapCount, fewer = fewerTaps
+        (onTap, tapCount, fewerTaps) = (nil, 1, [])
+        other()
+        guard let new = onTap else { (onTap, tapCount, fewerTaps) = (tap, count, fewer); return }
+        if count == tapCount {
+            if !waits { onTap = { tap(); new() } }
+        } else if count < tapCount {
+            fewerTaps += fewer + [(count, waits, tap)]
+        } else if !waits {
+            fewerTaps = fewer + fewerTaps + [(tapCount, false, new)]
+            (onTap, tapCount) = (tap, count)
+        }
     }
 }
 public struct ExclusiveGesture<First: Gesture, Second: Gesture>: Gesture {
@@ -235,8 +263,11 @@ public struct ExclusiveGesture<First: Gesture, Second: Gesture>: Gesture {
     public var first: First, second: Second
     nonisolated public init(_ first: First, _ second: Second) { (self.first, self.second) = (first, second) }
     public func _install(_ target: _GestureTarget, _ actions: _GestureActions<Value>) {
-        second._install(target, .init(changed: { actions.changed(.second($0)) }, ended: { actions.ended(.second($0)) }, finished: actions.finished))
-        first._install(target, .init(changed: { actions.changed(.first($0)) }, ended: { actions.ended(.first($0)) }, finished: actions.finished))
+        target.interaction.joinTaps(waits: true) {
+            second._install(target, .init(changed: { actions.changed(.second($0)) }, ended: { actions.ended(.second($0)) }, finished: actions.finished))
+        } then: {
+            first._install(target, .init(changed: { actions.changed(.first($0)) }, ended: { actions.ended(.first($0)) }, finished: actions.finished))
+        }
     }
 }
 extension Gesture {
@@ -270,10 +301,9 @@ public struct GestureMask: OptionSet, Sendable {
 extension View {
     /// Gestures on views inside win over those outside.
     nonisolated public func gesture<G: Gesture>(_ gesture: G, isEnabled: Bool = true) -> some View { GestureView(content: self, box: .init(gesture: gesture), isEnabled: isEnabled) { _ in } }
-    /// Turning off only the gestures of the views inside is not supported yet.
-    nonisolated public func gesture<G: Gesture>(_ gesture: G, including mask: GestureMask) -> some View { self.gesture(gesture, isEnabled: mask.contains(.gesture)) }
-    nonisolated public func simultaneousGesture<G: Gesture>(_ gesture: G, including mask: GestureMask) -> some View { simultaneousGesture(gesture, isEnabled: mask.contains(.gesture)) }
-    nonisolated public func highPriorityGesture<G: Gesture>(_ gesture: G, including mask: GestureMask) -> some View { highPriorityGesture(gesture, isEnabled: mask.contains(.gesture)) }
+    nonisolated public func gesture<G: Gesture>(_ gesture: G, including mask: GestureMask) -> some View { GestureView(content: self, box: .init(gesture: gesture), isEnabled: mask.contains(.gesture), mutesInside: !mask.contains(.subviews)) { _ in } }
+    nonisolated public func simultaneousGesture<G: Gesture>(_ gesture: G, including mask: GestureMask) -> some View { GestureView(content: self, box: .init(gesture: gesture), isEnabled: mask.contains(.gesture), mutesInside: !mask.contains(.subviews)) { $0.isSimultaneous = true } }
+    nonisolated public func highPriorityGesture<G: Gesture>(_ gesture: G, including mask: GestureMask) -> some View { GestureView(content: self, box: .init(gesture: gesture), isEnabled: mask.contains(.gesture), mutesInside: !mask.contains(.subviews)) { $0.isHighPriority = true } }
     nonisolated public func simultaneousGesture<G: Gesture>(_ gesture: G, isEnabled: Bool = true) -> some View { GestureView(content: self, box: .init(gesture: gesture), isEnabled: isEnabled) { $0.isSimultaneous = true } }
     nonisolated public func highPriorityGesture<G: Gesture>(_ gesture: G, isEnabled: Bool = true) -> some View { GestureView(content: self, box: .init(gesture: gesture), isEnabled: isEnabled) { $0.isHighPriority = true } }
 }

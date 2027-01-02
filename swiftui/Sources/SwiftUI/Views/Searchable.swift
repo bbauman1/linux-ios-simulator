@@ -8,7 +8,11 @@ public struct SearchFieldPlacement: Sendable {
     public static var toolbarPrincipal: Self { Self(isPrincipal: true) }
     public static func navigationBarDrawer(displayMode: NavigationBarDrawerDisplayMode) -> Self { Self(isDrawer: true, isAlwaysShown: displayMode == .always) }
 }
-struct SearchContent { let text: Binding<String>, prompt: Text; /** Whether the title and the buttons stay during a search. */ var keepsBar = false; /** Whether a field at the bottom is only a button until someone searches. */ var isMinimized = false; /** Whether someone has searched here. */ var wasUsed: StateLocation<Bool>?; /** Told when a search begins and ends. */ var isPresented: Binding<Bool>?; var placement = SearchFieldPlacement.automatic, tokens: SearchTokens?, selection: Binding<TextSelection?>? }
+struct SearchContent { let text: Binding<String>, prompt: Text; /** Whether the title and the buttons stay during a search. */ var keepsBar = false; /** Whether a field at the bottom is only a button until someone searches. */ var isMinimized = false; /** Whether someone has searched here. */ var wasUsed: StateLocation<Bool>?; /** Told when a search begins and ends. */ var isPresented: Binding<Bool>?; var placement = SearchFieldPlacement.automatic, tokens: SearchTokens?, selection: Binding<TextSelection?>?; var typing = SearchTyping() }
+/// What is said about typing around `searchable`. The bar that has the field is outside of that.
+struct SearchTyping {
+    var submit: [SubmitAction]?, keyboard: KeyboardKind?, capitalization: TextInputAutocapitalization?, autocorrects: Bool?, label: SubmitLabel?
+}
 extension View {
     nonisolated public func searchable(text: Binding<String>, placement: SearchFieldPlacement = .automatic, prompt: Text? = nil) -> some View {
         let search = SearchContent(text: text, prompt: prompt ?? Text(verbatim: "Search"), placement: placement)
@@ -122,9 +126,18 @@ private struct Searching: ViewModifier {
     @State private var outer = OuterSearch()
     @State private var wasUsed = StateLocation(false)
     @Environment(\.searchKeepsBar) private var keepsBar
+    @Environment(\.submit) private var submit
+    @Environment(\.keyboardKind) private var keyboard
+    @Environment(\.autocapitalization) private var capitalization
+    @Environment(\.disableAutocorrection) private var withoutCorrection
+    @Environment(\.submitLabel) private var label
     func body(content: Content) -> some View {
         var search = search
-        let _ = search.wasUsed = wasUsed, _ = search.keepsBar = keepsBar, _ = outer.content = search
+        let _ = search.wasUsed = wasUsed, _ = search.keepsBar = keepsBar
+        // A search field is no text field for `onSubmit(of:)`.
+        let _ = search.typing = SearchTyping(submit: submit?.filter { $0.triggers.contains(.search) }.map { SubmitAction(triggers: .text, run: $0.run) },
+                                             keyboard: keyboard, capitalization: capitalization, autocorrects: withoutCorrection.map { !$0 }, label: label)
+        let _ = outer.content = search
         content.environment(\.outerSearch, outer).transformPreference(BarKey.self) { [search] in $0.search = search }
     }
 }
@@ -151,8 +164,8 @@ extension EnvironmentValues {
 extension View {
     /// What someone may be looking for, in a list over the screen until it is empty or the search ends.
     nonisolated public func searchSuggestions<S: View>(@ViewBuilder _ suggestions: () -> S) -> some View {
-        let view = S.self == EmptyView.self ? nil : AnyView(suggestions())
-        return transformPreference(BarKey.self) { $0.suggestions = $0.suggestions ?? view }
+        let hasNone = S.self == EmptyView.self
+        return modifier(HandingOn(part: AnyView(suggestions())) { if !hasNone { $0.suggestions = $0.suggestions ?? $1 } })
     }
     /// The older form, with the suggestions in the same call.
     nonisolated public func searchable<S: View>(text: Binding<String>, placement: SearchFieldPlacement = .automatic, prompt: Text? = nil, @ViewBuilder suggestions: () -> S) -> some View {
@@ -243,7 +256,8 @@ struct SearchField: View {
     var look = Look.bar
     private var hasTokens: Bool { search.tokens?.isEmpty() == false }
     @Environment(\.usesGlass) private var usesGlass
-    var body: some View { Group { if usesGlass { glass } else { plain } }.transformEnvironment(\.submitLabel) { if $0 == .return { $0 = .search } }.environment(\.submitNeedsText, true).environment(\.fieldSelection, search.selection) }
+    var body: some View { Group { if usesGlass { glass } else { plain } }.environment(\.submitLabel, search.typing.label.flatMap { $0 == .return ? nil : $0 } ?? .search).environment(\.submit, search.typing.submit)
+        .environment(\.keyboardKind, search.typing.keyboard ?? .text).environment(\.autocapitalization, search.typing.capitalization ?? .sentences).environment(\.disableAutocorrection, search.typing.autocorrects.map { !$0 }).environment(\.submitNeedsText, true).environment(\.fieldSelection, search.selection) }
     /// Measured on iOS 27.2 with test apps 03 and 14.
     private var glass: some View {
         let floats = look == .floating || look == .tabBar
