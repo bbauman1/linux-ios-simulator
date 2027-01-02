@@ -57,6 +57,7 @@ final class BazelLoader {
     /// The files that a label stands for.
     private func files(_ label: String) -> [String] {
         guard let item = items[label] else { return [] }
+        if item.kind != "file", let own = OwnLibrary.path(for: text(label, "name") ?? ""), let made = OwnLibrary.sources(at: own) { return made }
         switch item.kind {
         case "file": return item.path.map { [$0] } ?? []
         case "filegroup", "apple_resource_group": return ["srcs", "resources", "structured_resources"].flatMap { texts(label, $0) }.flatMap(files)
@@ -199,7 +200,7 @@ final class BazelLoader {
             words += texts(next, "includes").flatMap { ["-I" + absolute($0, relativeTo: folder), "-I" + absolute($0, relativeTo: output.appending(path: package(next)))] } + texts(next, "defines").map { "-D" + $0 }
             open += ["deps", "implementation_deps"].flatMap { texts(next, $0) }
         }
-        let all = (["-O2", "-fPIC", "-w", "-I" + root] + flags(texts(label, "copts")) + words).map(shellQuote).joined(separator: " "), parts = shellQuote(path + "-parts")
+        let all = (["-O2", "-fPIC", "-w", "-D_DEFAULT_SOURCE", "-I" + root] + flags(texts(label, "copts")) + words).map(shellQuote).joined(separator: " "), parts = shellQuote(path + "-parts")
         return """
         rm -rf \(parts) && mkdir -p \(parts) || exit 1
         compile() { o=$(printf %s "$1" | tr / _).o; clang \(all) -c "$1" -o \(parts)/"$o"; }; export -f compile

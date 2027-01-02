@@ -4,7 +4,8 @@ import Foundation
 /// one item for each binary target. Either
 /// - a folder with the target's name that holds a static library for Linux, built from its source, and, if the download has them,
 ///   `include/` with its headers and a `module.modulemap`; or
-/// - an `.xcframework` with the target's name. One that has only headers gets sources that do as little as possible: see `StandIn`.
+/// - an `.xcframework` with the target's name. One that has only headers gets sources that do as little as possible: see `StandIn`; or
+/// - for a Bazel workspace, a folder with the name of a rule that simbuild can't run, which holds the source files that the rule makes.
 struct OwnLibrary {
     var archives: [String]
     var headers: String?
@@ -13,6 +14,11 @@ struct OwnLibrary {
         guard let folder = ProcessInfo.processInfo.environment["SIM_LIBRARIES"], !folder.isEmpty else { return nil }
         let place = standardize(folder.hasPrefix("/") ? folder : FileManager.default.currentDirectoryPath.appending(path: folder))
         return [target, target + ".xcframework"].map { place.appending(path: $0) }.first(where: Files.isDirectory)
+    }
+
+    static func sources(at path: String) -> [String]? {
+        let files = ((try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []).sorted().map { path.appending(path: $0) }.filter { !Files.isDirectory($0) }
+        return files.isEmpty || files.contains { $0.pathExtension == "a" } ? nil : files
     }
 
     /// Nil for an xcframework and for a folder without a library.
