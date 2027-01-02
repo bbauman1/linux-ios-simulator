@@ -4174,6 +4174,40 @@ static void glass_outline() {
     sr_release(cache), sr_release(capsule);
 }
 
+// A layer of glass that is turned by a quarter looks like one that was made so, and a tilted one bends the page as well.
+static void turned_glass_layers() {
+    const auto page = [] {
+        SrLayer *root = box(sr_rect(0, 0, 240, 200), {1, 1, 1, 1});
+        for (int i = 0; i < 12; i++) box(sr_rect(i * 20, 0, 20, 200), {i % 2 * 1.0, i % 3 / 2.0, i % 5 / 4.0, 1}, root);
+        return root;
+    };
+    for (const bool group : {false, true}) {
+        SrLayer *roots[] = {page(), page()};
+        for (int turned = 0; turned < 2; turned++) {
+            SrLayer *parent = roots[turned];
+            if (group) parent = box(sr_rect(0, 0, 240, 200), none, parent), sr_layer_set_number(parent, SR_GLASS_SPACING, 10);
+            SrLayer *g = glass(turned ? sr_rect(50, 80, 140, 40) : sr_rect(100, 30, 40, 140), 20, SR_GLASS_CLEAR, parent);
+            const double quarter[16] = {0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+            if (turned) sr_layer_set(g, SR_TRANSFORM, quarter, 16);
+        }
+        Pixels a = render(roots[0], 240, 200, 3), b = render(roots[1], 240, 200, 3);
+        int far = 0, bent = 0;
+        for (int y = 0; y < 600; y += 2) for (int x = 0; x < 720; x += 2) far += std::abs(a.at(x, y)[1] - b.at(x, y)[1]) > 32;
+        for (int x = 300; x < 420; x++) bent += std::abs(b.at(x, 300)[1] - b.at(x, 10)[1]) > 60;
+        if (far >= 100 || bent <= 5) printf("turned layer of glass: %d values far off, %d bent\n", far, bent);
+        CHECK(far < 100 && bent > 5);
+        sr_release(roots[0]), sr_release(roots[1]);
+    }
+    SrLayer *root = page(), *g = glass(sr_rect(40, 40, 160, 120), 20, SR_GLASS_CLEAR, root);
+    const double c = std::cos(0.8), s = std::sin(0.8), tilt[16] = {c, 0, -s, s / 500, 0, 1, 0, 0, s, 0, c, -c / 500, 0, 0, 0, 1};
+    sr_layer_set(g, SR_TRANSFORM, tilt, 16);
+    Pixels p = render(root, 240, 200, 3);
+    // The stripes can be told apart in its middle, and nothing is left where it was before it was tilted.
+    CHECK(std::abs(p.at(330, 300)[2] - p.at(390, 300)[2]) > 40);
+    CHECK(std::abs(p.at(135, 300)[1] - p.at(135, 10)[1]) < 30);
+    sr_release(root);
+}
+
 // Pieces of one group at the ends of a screen look as they do alone.
 static void scattered_glass() {
     const int w = 1200, h = 900;
@@ -5291,6 +5325,7 @@ int main() {
     reading_in_round_clips();
     holes_by_rule();
     glass_outline();
+    turned_glass_layers();
     scattered_glass();
     glass_past_the_screen();
     carried_on();
