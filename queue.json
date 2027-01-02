@@ -108,7 +108,9 @@
    "sha": "d79c58bee66812dbcd1122696c0413509fbef8d5",
    "title": "Scheduled releases again, and none without support for Objective-C",
    "body": "Releases are built every six hours again when main has changed. They were off for the launch.\n\nA release is now held back when the package for apps with Objective-C fails. Before, it went out without that package, and such apps would have stopped working after an update.",
-   "since": 1798858982.4736094
+   "since": 1798858982.4736094,
+   "ok": "d79c58bee66812dbcd1122696c0413509fbef8d5",
+   "on": "b38d7bcec5befec1f7682084f8482654425168d6"
   },
   {
    "pr": 1000280,
@@ -143,8 +145,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798859505.6088731,
-  "beat": 1798859505.6088731
+  "since": 1798859509.502675,
+  "beat": 1798859509.502675
  },
  "limit": 8,
  "runs": [
@@ -207,18 +209,6 @@
    ],
    "since": 1798859052.1262093,
    "beat": 1798859487.0149183
-  },
-  {
-   "by": "9b994249",
-   "kind": "check",
-   "prs": [
-    1000279
-   ],
-   "shas": [
-    "d79c58bee66812dbcd1122696c0413509fbef8d5"
-   ],
-   "since": 1798859244.7008853,
-   "beat": 1798859461.8279045
   },
   {
    "by": "66fb3d1c",
