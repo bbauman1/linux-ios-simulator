@@ -344,7 +344,15 @@ static NSInteger Base(NSInteger n) { return 5000 - 5000 % n; }  // looping colum
 - (void)setLocale:(NSLocale *)l { _locale = l; [self simBuild]; }
 - (void)setCalendar:(NSCalendar *)c { _calendar = [c copy]; [self simBuild]; }
 - (void)setDatePickerMode:(UIDatePickerMode)m { _datePickerMode = m; [self simBuild]; if (m == UIDatePickerModeCountDownTimer) self.countDownDuration = _countDownDuration; }
-- (void)setPreferredDatePickerStyle:(UIDatePickerStyle)s { _preferredDatePickerStyle = s; [self simBuild]; }
+- (void)setPreferredDatePickerStyle:(UIDatePickerStyle)s {
+  BOOL wheels = s == UIDatePickerStyleWheels, had = _preferredDatePickerStyle == UIDatePickerStyleWheels;
+  _preferredDatePickerStyle = s;
+  if (wheels != had) {  // measured on iOS 18.0 and 27.2: wheels keep their size
+    [self setContentHuggingPriority:wheels ? UILayoutPriorityDefaultHigh : UILayoutPriorityDefaultLow - 1 forAxis:UILayoutConstraintAxisHorizontal];
+    [self setContentHuggingPriority:wheels ? UILayoutPriorityDefaultHigh : UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisVertical];
+  }
+  [self simBuild];
+}
 - (void)setMinimumDate:(NSDate *)d { _minimumDate = d; _date = [self simClamp:_date]; [self simBuild]; }
 - (void)setMaximumDate:(NSDate *)d { _maximumDate = d; _date = [self simClamp:_date]; [self simBuild]; }
 - (void)setMinuteInterval:(NSInteger)m { _minuteInterval = m > 0 && 60 % m == 0 ? m : 1; [self simBuild]; }

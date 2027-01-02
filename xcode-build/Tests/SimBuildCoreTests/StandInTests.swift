@@ -234,10 +234,11 @@ final class StandInTests: XCTestCase {
         defer { try? FileManager.default.removeItem(atPath: folder) }
         try Files.writeIfChanged("framework module Kit { umbrella header \"Kit.h\" }", to: root.appending(path: "Modules/module.modulemap"))
         try Files.writeIfChanged("#import <Kit/Thing.h>\nextern NSString * const KitName;", to: root.appending(path: "Headers/Kit.h"))
-        try Files.writeIfChanged("@interface Thing : NSObject\n@end\n@interface NSString (Thing)\n@end", to: root.appending(path: "Headers/Thing.h"))
+        try Files.writeIfChanged("#import <KitCore/Base.h>\n@interface Thing : NSObject\n@end\n@interface NSString (Thing)\n@end", to: root.appending(path: "Headers/Thing.h"))
         try Files.writeIfChanged("", to: root.appending(path: "Headers/Kit-Swift.h"))
         let library = try XCTUnwrap(StandIn(xcframework: folder.appending(path: "Kit.xcframework")))
         try library.write(to: folder.appending(path: "out"))
+        XCTAssertEqual(StandIn.imports(in: folder.appending(path: "out")).filter { $0 != "Foundation" && $0 != "UIKit" }, ["Kit", "KitCore"])
         let code = try XCTUnwrap(readText(folder.appending(path: "out/Kit-ObjC.m")))
         XCTAssertTrue(code.contains("#import <Kit/Kit.h>") && code.contains("@implementation Thing") && !code.contains("@implementation NSString") && code.contains("KitName = @\"KitName\""), code)
         XCTAssertTrue(Files.exists(folder.appending(path: "out/include/Kit/Thing.h")))
@@ -245,14 +246,19 @@ final class StandInTests: XCTestCase {
         XCTAssertFalse(library.hasSwift)
     }
 
-    /// FFmpeg's folders of headers also have some for Windows, which its module leaves out.
-    func testHeadersThatAModuleLeavesOut() throws {
-        let folder = NSTemporaryDirectory().appending(path: "stand-in-out-\(getpid())"), root = folder.appending(path: "Codec.xcframework/ios-arm64_x86_64-simulator/Codec.framework")
+    /// A framework whose own header says nothing: with a file of Objective-C, other targets still find its module and its Swift classes.
+    func testFrameworkOfSwiftWithAnEmptyHeader() throws {
+        let folder = NSTemporaryDirectory().appending(path: "stand-in-swift-\(getpid())"), root = folder.appending(path: "Kit.xcframework/ios-arm64_x86_64-simulator/Kit.framework")
         defer { try? FileManager.default.removeItem(atPath: folder) }
-        try Files.writeIfChanged("framework module Codec [system] {\n    umbrella \".\"\n    exclude header \"d3d.h\"\n    export *\n}\n", to: root.appending(path: "Modules/module.modulemap"))
-        for name in ["codec.h", "d3d.h"] { try Files.writeIfChanged("int \(name.dropLast(2))(void);\n", to: root.appending(path: "Headers/\(name)")) }
-        let library = try XCTUnwrap(StandIn(xcframework: folder.appending(path: "Codec.xcframework")))
-        XCTAssertEqual(library.files["include/module.modulemap"], "module Codec {\n  umbrella \"Codec\"\n  exclude header \"Codec/d3d.h\"\n  export *\n  module * { export * }\n}\n")
+        try Files.writeIfChanged("framework module Kit { umbrella header \"Kit.h\" }", to: root.appending(path: "Modules/module.modulemap"))
+        try Files.writeIfChanged("// Nothing\n", to: root.appending(path: "Headers/Kit.h"))
+        try Files.writeIfChanged("import Swift\npublic func one() -> Swift.Int\n", to: root.appending(path: "Modules/Kit.swiftmodule/x86_64-apple-ios-simulator.swiftinterface"))
+        let library = try XCTUnwrap(StandIn(xcframework: folder.appending(path: "Kit.xcframework")))
+        try library.write(to: folder.appending(path: "out"))
+        XCTAssertTrue(library.hasSwift && library.headers != nil)
+        let files = try FileManager.default.contentsOfDirectory(atPath: folder.appending(path: "out"))
+        XCTAssertEqual(files.filter { $0.hasSuffix(".m") }.count, 1, "\(files)")
+        XCTAssertTrue(files.contains("Kit.swift") && files.contains("include"), "\(files)")
     }
 
     /// WebRTC writes its headers like this.
@@ -278,6 +284,43 @@ final class StandInTests: XCTestCase {
             """)
         XCTAssertEqual(code, ["KitStart": "BOOL KitStart(NSString* path) { return (BOOL){0}; }", "KitServers": "NSArray<Server *>* KitServers(void) { return (NSArray<Server *>*){0}; }",
                               "KitRun": "void KitRun(void (^work)(int), ...) {}", "KitRate": "const double KitRate = {0};", "KitCode": "NSInteger const KitCode = {0};"])
+    }
+
+    /// Facebook's headers give constants a second name for Swift, on the next line.
+    func testConstantsWithSwiftNames() {
+        let header = """
+            typedef NSString *KitEvent NS_TYPED_EXTENSIBLE_ENUM;
+            FOUNDATION_EXPORT NSNotificationName const KitDidChangeNotification
+            NS_SWIFT_NAME(KitDidChange);
+            FOUNDATION_EXPORT KitEvent const KitEventOpened NS_SWIFT_NAME(KitEvent.opened);
+            FOUNDATION_EXPORT NSString *const KitKey NS_SWIFT_NAME(key);
+            FOUNDATION_EXPORT NSInteger const KitLimit NS_SWIFT_NAME(limit);
+            FOUNDATION_EXPORT void KitLog(NSString *text) NS_SWIFT_NAME(log(_:));
+            """
+        XCTAssertEqual(StandIn.withTexts(StandIn.definitions(in: header), in: header), [
+            "KitDidChangeNotification": "NSNotificationName const KitDidChangeNotification = @\"KitDidChangeNotification\";",
+            "KitEventOpened": "KitEvent const KitEventOpened = @\"KitEventOpened\";", "KitKey": "NSString *const KitKey = @\"KitKey\";",
+            "KitLimit": "NSInteger const KitLimit = {0};", "KitLog": "void KitLog(NSString *text) {}"])
+    }
+
+    func testTextsWithoutConst() {
+        XCTAssertEqual(StandIn.texts(named: ["KitOne", "KitTwo"], in: "extern NSString *KitOne;\nextern NSString * const KitTwo;"),
+                       "NSString *KitOne = @\"KitOne\";\nNSString *const KitTwo = @\"KitTwo\";\n")
+    }
+
+    func testMarksForTheLinkerMayBeMissing() {
+        XCTAssertEqual(StandIn.withWeakMarks("#define KEEP(NAME) \\\n  extern char Kept_ ## NAME; \\\n  extern char Other;"),
+                       "#define KEEP(NAME) \\\n  extern char __attribute__((weak)) Kept_ ## NAME; \\\n  extern char Other;")
+    }
+
+    /// FFmpeg's folders of headers also have some for Windows, which its module leaves out.
+    func testHeadersThatAModuleLeavesOut() throws {
+        let folder = NSTemporaryDirectory().appending(path: "stand-in-out-\(getpid())"), root = folder.appending(path: "Codec.xcframework/ios-arm64_x86_64-simulator/Codec.framework")
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try Files.writeIfChanged("framework module Codec [system] {\n    umbrella \".\"\n    exclude header \"d3d.h\"\n    export *\n}\n", to: root.appending(path: "Modules/module.modulemap"))
+        for name in ["codec.h", "d3d.h"] { try Files.writeIfChanged("int \(name.dropLast(2))(void);\n", to: root.appending(path: "Headers/\(name)")) }
+        let library = try XCTUnwrap(StandIn(xcframework: folder.appending(path: "Codec.xcframework")))
+        XCTAssertEqual(library.files["include/module.modulemap"], "module Codec {\n  umbrella \"Codec\"\n  exclude header \"Codec/d3d.h\"\n  export *\n  module * { export * }\n}\n")
     }
 
     func testMethodsOfClassesNamedThroughMacros() {
