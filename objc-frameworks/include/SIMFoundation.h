@@ -8,8 +8,13 @@
 #include <Availability.h>
 #include <strings.h>  // Apple's <string.h> brings bzero
 #include <fcntl.h>
+// Linux has no command for these. F_GETOWN changes nothing and answers 0, as they do; the database Realm takes any other answer for a failed write.
+// What was written survives an app that crashes without them too.
 #ifndef F_FULLFSYNC
-#define F_FULLFSYNC 51  // fcntl refuses it, and callers fall back to fsync
+#define F_FULLFSYNC F_GETOWN
+#endif
+#ifndef F_BARRIERFSYNC
+#define F_BARRIERFSYNC F_GETOWN
 #endif
 #include <spawn.h>  // has a field named __used
 #include <sys/stat.h>  // has fields named __unused on some systems, so it goes first
@@ -194,6 +199,7 @@ FOUNDATION_EXPORT NSString *_Nonnull const NSMetadataQueryAccessibleUbiquitousEx
 // BSD's socket addresses begin with their own length, which Linux's lack. What is written there goes into bytes that Linux ignores.
 #define sin_len sin_zero[0]
 #define sin6_len sin6_flowinfo
+#define sun_len sun_path[107]  // the last place of the longest path
 /// `address->sa_len` becomes `address->sa_family[lengths]`, which C reads as `lengths[address->sa_family]`.
 static const unsigned char sim_sa_lengths[256] __attribute__((unused)) = {[AF_UNIX] = 110, [AF_INET] = 16, [AF_INET6] = 28, [AF_PACKET] = 20};
 #define sa_len sa_family[sim_sa_lengths]
@@ -251,7 +257,9 @@ static inline int pthread_main_np(void) { return syscall(SYS_gettid) == getpid()
 #endif
 /// Apple's names the current thread, and Linux's takes a thread as well.
 extern int prctl(int option, ...);
-#ifdef __cplusplus
+#if defined(SIM_NAMES_THREADS)  // SIMAppleCxx.h has it already
+#elif defined(__cplusplus)
+#define SIM_NAMES_THREADS
 static inline int pthread_setname_np(const char *name) { return prctl(15 /* PR_SET_NAME */, name); }
 #else
 static inline __attribute__((overloadable)) int pthread_setname_np(const char *name) { return prctl(15 /* PR_SET_NAME */, name); }
@@ -263,6 +271,7 @@ static inline __attribute__((overloadable)) int pthread_setname_np(const char *n
 #include <execinfo.h>
 #include <fcntl.h>
 #include <ftw.h>
+#include <getopt.h>
 #include <mqueue.h>
 #include <pwd.h>
 #include <semaphore.h>

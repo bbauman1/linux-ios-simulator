@@ -477,3 +477,6 @@ extension CFStreamPropertyKey {
 // setsockopt and getsockopt with Apple's options are in darwin.c: a second function of the name here would be unclear beside Darwin's.
 // SOCK_STREAM and the others are an Int32 here, as Apple's are. Code written for Linux takes them apart: Int32(SOCK_STREAM.rawValue).
 extension Int32 { @_disfavoredOverload public var rawValue: UInt32 { UInt32(bitPattern: self) } }
+
+// Apple's Foundation brings this of the C library along.
+public var AI_DEFAULT: Int32 { AI_V4MAPPED | AI_ADDRCONFIG }

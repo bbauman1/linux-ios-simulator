@@ -419,6 +419,8 @@ struct DrawingStep {
     var onScrollPhase: ((ScrollPhase) -> Void)?
     /// The directions `onScroll` moves in, and whether it stops only at certain places.
     public var scrollAxes = Axis.Set.vertical, settlesOnTargets = false
+    /// Of two axes, a finger moves only the one that it started along.
+    var locksAxis = false
     /// Moves the content past its end by some points, without changing the scroll position.
     var onStretch: ((CGSize) -> Void)?
     /// Loads new content, once the finger has pulled far enough and lets go.
@@ -430,6 +432,8 @@ struct DrawingStep {
     enum KeyboardGoes { case never, atOnce, whenReached }
     var keyboardGoes = KeyboardGoes.never
     var scrollPosition = CGPoint.zero, scrollLimit = CGPoint.zero, isRightToLeft = false
+    /// The size of a pixel in a scroll view, whose content moves by whole ones.
+    var pixel: CGFloat?
     /// Receives a position along the node's width, 0...1.
     public var onSlide: ((Double) -> Void)?
     public var text: TextInput?
@@ -822,6 +826,8 @@ extension RenderNode {
         let isInside: Bool
         switch content {
         case .group: isInside = false
+        // What is filled with a clear color lets touches through, unless it has a `contentShape`.
+        case .shape(_, .color(let color), _) where color.opacity == 0: isInside = false
         case .shape(let path, _, let drawing): isInside = drawing.stroke == nil && path.contains(local, eoFill: drawing.evenOdd)
         case .text, .image: isInside = bounds.contains(local)
         case .glass(let glass): isInside = glass.shapes.contains { $0.rect.contains(local) && $0.placedOutline?.contains(local) != false }

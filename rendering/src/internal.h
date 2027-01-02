@@ -147,7 +147,7 @@ void set_blend(SkPaint &, int mode);
 sk_sp<SkBlender> behind_blender(const double *matrix);
 bool is_glass_blend(int mode);
 int which_glass_blend(const SkBlender *);  // in kGlassBlends, or -1
-constexpr int kGlassBlendCount = 24;
+constexpr int kGlassBlendCount = 28;
 extern const float kGlassBlends[kGlassBlendCount][5];
 SkSamplingOptions sampling(int filter);
 // Draws a whole image. Keeps a scaled copy of images that are drawn at the same size again. `in_pixels` says that the canvas's
@@ -230,6 +230,7 @@ sk_sp<SkImageFilter> shader_filter(SrShader *, SrShaderEffect, const SkRect &bou
 void shader_filter_add(SkImageFilter *, const SkRect &content);  // only for one that shader_filter made, before it is used
 sk_sp<SkImageFilter> shader_style(SrShader *, const SkRect &bounds);
 void draw_material(SkCanvas *, const SrMaterial &, const SkRect &area, float opacity);
+SkColor4f plain_material(const SrMaterial &, float opacity);  // its color with nothing behind it
 void draw_text(SkCanvas *, const SrTextLayout *, SkPoint origin, float alpha);
 SkCanvas *context_canvas(SrContext *);
 const struct Frame *context_frame(SrContext *);  // if its canvas is a frame's

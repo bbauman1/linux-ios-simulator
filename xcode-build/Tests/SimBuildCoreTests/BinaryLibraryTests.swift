@@ -43,7 +43,7 @@ import Testing
         try makeLibrary("Counter", library: "libCounter.a", archive: "libCounter.a", files: [("""
         \(unwinding)
         extern int *__error(void);
-        extern int close(int), pthread_mutex_lock(void *), pthread_mutex_unlock(void *), clock_gettime(int, void *), socket(int, int, int);
+        extern int close(int), pthread_mutex_lock(void *), pthread_mutex_unlock(void *), clock_gettime(int, void *), getaddrinfo(void *, void *, void *, void *);
         static struct { long mark; char rest[56]; } lock = { 0x32AAABA7 };
         static __thread int mine = 40;
         static __thread char big[100];
@@ -56,7 +56,7 @@ import Testing
         }
         int counter_error(int number) { return close(number) ? *__error() : 0; }
         int counter_clock(void) { long time[2] = {0, 0}; return clock_gettime(6, time) == 0 && time[0] + time[1] > 0; }
-        int counter_unknown(void) { return socket(2, 1, 0); }
+        int counter_unknown(void) { return getaddrinfo(0, 0, 0, 0); }
         extern int second_library(void), nobody_has_this(void);
         int counter_other(void) { return second_library(); }
         int counter_nobody(void) { return nobody_has_this(); }
@@ -141,11 +141,73 @@ import Testing
         let ran = try runProcess([program])
         #expect(ran.output == "[42, 44, 1, 9, 1, 6, 7, 5, 8, 9, 100, 5, 1, 9, 11]\n42\n", "\(ran.output) \(ran.status) \(ran.errors)")
         let stopped = try runProcess([program, "stop"])
-        #expect(stopped.status != 0 && stopped.errors.contains("libCounter.a called socket"))
+        #expect(stopped.status != 0 && stopped.errors.contains("libCounter.a called getaddrinfo"))
         #expect(try runProcess([program, "nobody"]).errors.contains("libCounter.a called nobody_has_this"))
     }
 
     /// An Xcode project links one library in its build phase, and another through a pod's script and a linker flag.
+    /// A server and its client in one program, with Apple's addresses, numbers and kqueue.
+    @Test func socketsAndKqueue() throws {
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try write(#"""
+        #include "\#(support)"
+        #define check(x) do { if (!(x)) { printf("line %d, error %d\n", __LINE__, *apple___error()); return 1; } } while (0)
+        enum { in = -1, out = -2, user = -10 };
+        static int caught;
+        static void on_user_signal(int number, void *info, void *context) { caught = number; }
+        static void *trigger(void *q) { usleep(20000); struct apple_event e = {7, user, 0, 0x1000000, 0, 0}; apple_kevent(*(int *)q, &e, 1, 0, 0, 0); return 0; }
+        int main(void) {
+            unsigned char address[16] = {16, 2, 0, 0, 127, 0, 0, 1}, other[16];     // any port
+            socklen_t size = 16;
+            int server = apple_socket(2, 1, 0), one = 1, value = 0;
+            check(server >= 0 && !apple_setsockopt(server, 0xffff, 4, &one, 4) && !apple_bind(server, address, 16) && !apple_listen(server, 5));
+            check(!apple_getsockname(server, address, &size) && size == 16 && address[0] == 16 && address[1] == 2 && (address[2] || address[3]));
+            int q = apple_kqueue(), copy = apple_fcntl(q, 67, 3);
+            check(q >= 0 && copy >= 0);
+            int client = apple_socket(2, 1, 0);
+            check(!apple_setsockopt(client, 0xffff, 0x1022, &one, 4) && !apple_fcntl(client, 4, 4));
+            struct apple_event changes[] = {{server, in, add | clear | receipt, 0, 0, "server"}, {client, in, add | clear | receipt, 0, 0, "client"}, {client, out, add | clear | receipt, 0, 0, "client"}}, e[4];
+            check(apple_kevent(q, changes, 3, e, 4, 0) == 3 && e[0].flags == is_error && !e[0].data && !e[2].data);
+            check(apple_connect(client, address, 16) == -1 && *apple___error() == 36);
+            struct timespec second = {1}, none = {0}, little = {0, 30000000};
+            int connected = 0, asked = 0;
+            for (int i = 0; i < 4 && !(connected && asked); i++) {
+                int count = apple_kevent(copy, 0, 0, e, 1, &second);              // one at a time, by the other name
+                check(count == 1);
+                if (e[0].ident == server && e[0].filter == in && !strcmp(e[0].user, "server")) asked = 1;
+                if (e[0].ident == client && e[0].filter == out && !(e[0].flags & at_end)) connected = 1;
+            }
+            size = 4; check(connected && asked && !apple_getsockopt(client, 0xffff, 0x1007, &value, &size) && !value);
+            size = 16; int guest = apple_accept(server, other, &size);
+            check(guest >= 0 && size == 16 && other[1] == 2 && other[4] == 127);
+            while (apple_kevent(q, 0, 0, e, 4, &none) > 0) {}
+            check(apple_kevent(q, 0, 0, e, 4, &little) == 0);
+            check(apple_send(guest, "hello", 5, 0) == 5 && apple_kevent(q, 0, 0, e, 4, &second) >= 1 && e[0].filter == in && e[0].data == 5);
+            check(apple_kevent(q, 0, 0, e, 4, &none) == 0);                       // only what is new
+            char text[8]; check(apple_recv(client, text, 8, 0x80) == 5 && apple_recv(client, text, 8, 0x80) == -1 && *apple___error() == 35);
+
+            struct apple_event own = {7, user, add | clear | receipt, 0, 0, "own"};
+            pthread_t thread; check(apple_kevent(q, &own, 1, e, 4, 0) == 1 && !pthread_create(&thread, 0, trigger, &copy));
+            check(apple_kevent(q, 0, 0, e, 4, 0) == 1 && e[0].filter == user && e[0].ident == 7 && !strcmp(e[0].user, "own"));
+            check(apple_kevent(q, 0, 0, e, 4, &none) == 0);
+
+            check(!apple_close(guest) && apple_kevent(q, 0, 0, e, 4, &second) >= 1 && e[0].flags & at_end);
+            struct apple_event gone = {client, out, delete, 0, 0, 0}; check(!apple_kevent(q, &gone, 1, 0, 0, 0) && apple_kevent(q, &gone, 1, 0, 0, 0) == -1 && *apple___error() == 2);
+            apple_send(client, "a", 1, 0); usleep(10000); check(apple_send(client, "a", 1, 0) == -1 && *apple___error() == 32);   // no signal
+            check(!apple_close(client) && !apple_close(q) && !apple_close(copy) && apple_kevent(copy, 0, 0, e, 4, &none) == -1 && *apple___error() == 9);
+
+            struct apple_action action = {on_user_signal, 0, 2}, old;
+            sigset_t no_signals; sigemptyset(&no_signals); sigprocmask(SIG_SETMASK, &no_signals, 0);     // what runs the tests can hold them back
+            check(!apple_sigaction(30, &action, &old) && !apple_raise(30) && caught == 30 && !apple_sigaction(30, 0, &old) && old.handler == on_user_signal);
+            printf("fine\n");
+        }
+        """#, "test.c")
+        let built = try runProcess(["clang", "-std=gnu17", "-Wno-everything", folder + "/test.c", "-lm", "-o", folder + "/test"])
+        #expect(built.status == 0, "\(built.errors)")
+        let ran = try runProcess([folder + "/test"])
+        #expect(ran.output == "fine\n", "\(ran.output) \(ran.status) \(ran.errors)")
+    }
+
     @Test func projectsAndPodsLinkThem() throws {
         defer { try? FileManager.default.removeItem(atPath: folder) }
         for (name, number) in [("Direct", 3), ("Podded", 4)] {

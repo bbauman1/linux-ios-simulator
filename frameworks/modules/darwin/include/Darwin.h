@@ -20,6 +20,11 @@ typedef int kern_return_t;
 typedef int errno_t;
 typedef int integer_t;
 typedef unsigned int natural_t;
+typedef int boolean_t;
+#ifndef TRUE
+#define TRUE 1
+#define FALSE 0
+#endif
 typedef natural_t mach_port_t;
 typedef mach_port_t task_t;
 typedef mach_port_t task_name_t;
@@ -152,6 +157,20 @@ typedef struct task_vm_info task_vm_info_data_t;
 // Only the four kinds above, and only for this process.
 kern_return_t task_info(task_name_t task, task_flavor_t flavor, task_info_t info, mach_msg_type_number_t *count);
 
+// What kind of work a process does. An app in front is always TASK_FOREGROUND_APPLICATION here.
+enum task_role {
+  TASK_RENICED = -1, TASK_UNSPECIFIED = 0, TASK_FOREGROUND_APPLICATION, TASK_BACKGROUND_APPLICATION, TASK_CONTROL_APPLICATION, TASK_GRAPHICS_SERVER,
+  TASK_THROTTLE_APPLICATION, TASK_NONUI_APPLICATION, TASK_DEFAULT_APPLICATION, TASK_DARWINBG_APPLICATION,
+};
+typedef integer_t task_role_t;
+typedef natural_t task_policy_flavor_t;
+typedef integer_t *task_policy_t;
+struct task_category_policy { task_role_t role; };
+typedef struct task_category_policy task_category_policy_data_t, *task_category_policy_t;
+#define TASK_CATEGORY_POLICY 1
+#define TASK_CATEGORY_POLICY_COUNT ((mach_msg_type_number_t)(sizeof(task_category_policy_data_t) / sizeof(integer_t)))
+kern_return_t task_policy_get(task_name_t task, task_policy_flavor_t flavor, task_policy_t info, mach_msg_type_number_t *count, boolean_t *is_default);
+
 #define HOST_VM_INFO64 4
 struct vm_statistics64 {
   natural_t free_count, active_count, inactive_count, wire_count;
@@ -265,6 +284,7 @@ struct extern_proc {
   pid_t p_pid;
   char p_comm[17];
 };
+#define p_starttime p_un.__p_starttime
 struct eproc { pid_t e_ppid; };
 struct kinfo_proc { struct extern_proc kp_proc; struct eproc kp_eproc; };
 int sysctl(int *name, unsigned int name_length, void *old, size_t *old_length, void *new_value, size_t new_length);

@@ -632,7 +632,7 @@ final class PackageLoader {
             } catch { graph.diagnostics.error("\(error)", path: directory) }
         }
         if let standIn {
-            if standIn.library.systemLibraries.isEmpty { graph.diagnostics.warn(isCrashReporter ? "package target '\(name)' \(standIn.reason), so it gets a stand-in with its names that does nothing" : "package target '\(name)' is only available compiled, so it gets a stand-in with its names that does nothing: \(standIn.reason)", path: directory) }
+            if standIn.library.systemLibraries.isEmpty, standIn.library.linuxLibrary == nil { graph.diagnostics.warn(isCrashReporter ? "package target '\(name)' \(standIn.reason), so it gets a stand-in with its names that does nothing" : "package target '\(name)' is only available compiled, so it gets a stand-in with its names that does nothing: \(standIn.reason)", path: directory) }
             addFiles([:], root: root, toolsVersion: toolsVersion, to: target)
             target.package?.mixesHeaders = standIn.library.headers != nil
             // A package says nothing about which of its compiled libraries need each other. Their headers and interfaces do.
@@ -752,8 +752,11 @@ final class PackageLoader {
         let reason: String
         do { try BinaryLibrary.find(in: path).check(); return nil } catch { reason = "\(error)" }
         // Its classes are Objective-C's when it has headers of its own.
-        guard let library = StandIn(xcframework: path), options.toolchain.modulePathsWhenImported[library.module] == nil,  // the target can have another name
+        guard var library = StandIn(xcframework: path), options.toolchain.modulePathsWhenImported[library.module] == nil,  // the target can have another name
               library.headers == nil || options.toolchain.objcInterop || !options.toolchain.objcToolchain.isEmpty else { return nil }
+        if let linux = (json["url"] as? String).flatMap(LinuxLibrary.init) {
+            do { library.use(linuxLibrary: try linux.download(), missing: LinuxLibrary.missing) } catch { graph.diagnostics.warn("\(error)", path: directory) }
+        }
         let folder = options.locations.packages.appending(path: "stand-ins/\(identity)/\(name)")
         do { try library.write(to: folder) } catch { graph.diagnostics.warn("no stand-in for '\(name)': \(error)"); return nil }
         return (library, folder, reason)
@@ -780,11 +783,6 @@ final class PackageLoader {
         let id = targetID(identity, name)
         graph.plugins[id] = BuildToolPlugin(id: id, name: name, sources: sources.map { root.appending(path: $0) }, toolsVersion: Self.toolsVersion(package))
         for dependency in json["dependencies"] as? [[String: Any]] ?? [] { pluginTools.append((id, identity, dependency)) }
-    }
-
-    private func settingQuote(_ word: String) -> String {
-        guard word.contains(where: { $0.isWhitespace || $0 == "\"" || $0 == "'" || $0 == "\\" }) else { return word }
-        return "\"" + word.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
     }
 
     private func targetDirectory(_ name: String, type: String, _ json: [String: Any], _ package: String) -> String? {
@@ -834,6 +832,8 @@ final class PackageLoader {
             rules.append((standardize(path), copies || rule == "embedInCode"))
         }
 
+        let headers = absolute(publicHeaders, relativeTo: root)
+        if headers.hasPrefix(options.locations.packages + "/") { Self.mendLinks(in: headers) }
         var publicFiles: [String] = []
         for path in Files.walk(root, skip: { path in excluded.contains { inside(path, $0) } },
                                      // A package with a copy of another one in its folder can name single files of that as its own.
@@ -867,6 +867,25 @@ final class PackageLoader {
         }
         if target.sources.contains(where: { [.clang, .assembly].contains(fileRole($0.path)) }) || !publicFiles.isEmpty {
             target.package?.publicHeaders = absolute(publicHeaders, relativeTo: root)
+        }
+    }
+
+    /// Links to headers that are only found where capitals don't matter, as on most Macs: Realm has one to `../../realm/` where the folder
+    /// is `Realm`. They are made again in the downloaded copy.
+    static func mendLinks(in folder: String) {
+        let files = FileManager.default
+        for name in files.enumerator(atPath: folder)?.compactMap({ $0 as? String }) ?? [] {
+            let link = folder.appending(path: name)
+            guard let wanted = try? files.destinationOfSymbolicLink(atPath: link), !wanted.hasPrefix("/"), !files.fileExists(atPath: link) else { continue }
+            var place = link.deletingLastPathComponent, found: [String] = []
+            for part in wanted.split(separator: "/").map(String.init) {
+                let there = part == ".." || part == "." ? part
+                    : (try? files.contentsOfDirectory(atPath: place))?.first { $0.lowercased() == part.lowercased() }
+                guard let there else { break }
+                found.append(there); place = standardize(place.appending(path: there))
+            }
+            guard found.count == wanted.split(separator: "/").count, (try? files.removeItem(atPath: link)) != nil else { continue }
+            try? files.createSymbolicLink(atPath: link, withDestinationPath: found.joined(separator: "/"))
         }
     }
 
@@ -940,4 +959,9 @@ func stableHash(_ data: Data) -> String {
     var hash: UInt64 = 0xcbf2_9ce4_8422_2325
     for byte in data { hash = (hash ^ UInt64(byte)) &* 0x100_0000_01b3 }
     return String(hash, radix: 16)
+}
+
+func settingQuote(_ word: String) -> String {
+    guard word.contains(where: { $0.isWhitespace || $0 == "\"" || $0 == "'" || $0 == "\\" }) else { return word }
+    return "\"" + word.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
 }

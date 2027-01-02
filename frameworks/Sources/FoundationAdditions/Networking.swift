@@ -36,7 +36,7 @@ extension URLSessionTaskDelegate {
   public func urlSession(_ session: URLSession, taskIsWaitingForConnectivity task: URLSessionTask) {}
 }
 
-/// Linux only has the forms with a delegate, which don't fulfil a protocol that asks for these. An app's own methods of these names win.
+/// Linux only has the forms with a delegate, which don't fulfil a protocol that asks for these. An app's own functions of these names win.
 extension URLSession {
   @_disfavoredOverload public func data(from url: URL) async throws -> (Data, URLResponse) { try await data(from: url, delegate: nil) }
   @_disfavoredOverload public func data(for request: URLRequest) async throws -> (Data, URLResponse) { try await data(for: request, delegate: nil) }
@@ -206,6 +206,7 @@ public struct URLThumbnailDictionaryItem: RawRepresentable, Hashable, Sendable {
   public static let NSThumbnail1024x1024SizeKey = Self(rawValue: "NSThumbnail1024x1024SizeKey")
 }
 extension URLResourceKey {
+  @_disfavoredOverload public static let fileProtectionKey = Self(rawValue: "NSURLFileProtectionKey")
   @_disfavoredOverload public static let volumeAvailableCapacityForImportantUsageKey = Self(rawValue: "NSURLVolumeAvailableCapacityForImportantUsageKey")
   @_disfavoredOverload public static let volumeAvailableCapacityForOpportunisticUsageKey = Self(rawValue: "NSURLVolumeAvailableCapacityForOpportunisticUsageKey")
 }
@@ -215,6 +216,8 @@ extension URLResourceValues {
     (try? FileManager.default.attributesOfFileSystem(forPath: NSHomeDirectory())[.systemFreeSize] as? NSNumber)?.int64Value
   }
   @_disfavoredOverload public var volumeAvailableCapacityForOpportunisticUsage: Int64? { volumeAvailableCapacityForImportantUsage }
+  /// Files aren't encrypted here.
+  @_disfavoredOverload public var fileProtection: URLFileProtection? { URLFileProtection.none }
 }
 #endif
 
@@ -224,12 +227,12 @@ extension URLCache {
   }
 }
 
-/// Secure Transport's versions, with the names that Swift gives them
+/// Secure Transport's versions, with the names that Swift gives them. The Security framework has the same type.
 @frozen public enum SSLProtocol: Int32, Sendable {
-  case sslProtocolUnknown = 0, sslProtocol2 = 1, sslProtocol3 = 2, sslProtocol3Only = 3, tlsProtocol1 = 4, tlsProtocol1Only = 5, sslProtocolAll = 6
-  case tlsProtocol11 = 7, tlsProtocol12 = 8, dtlsProtocol1 = 9, tlsProtocol13 = 10, dtlsProtocol12 = 11, tlsProtocolMaxSupported = 999
-  init(_ v: tls_protocol_version_t) { switch v { case .TLSv10: self = .tlsProtocol1; case .TLSv11: self = .tlsProtocol11; case .TLSv12: self = .tlsProtocol12; case .TLSv13: self = .tlsProtocol13; default: self = .sslProtocolUnknown } }
-  var version: tls_protocol_version_t { switch self { case .tlsProtocol13, .tlsProtocolMaxSupported: .TLSv13; case .tlsProtocol12: .TLSv12; case .tlsProtocol11: .TLSv11; default: .TLSv10 } }
+  case sslProtocolUnknown = 0, sslProtocol2 = 1, sslProtocol3 = 2, sslProtocol3Only = 3, sslProtocolAll = 6
+  case tlsProtocol1 = 4, tlsProtocol1Only = 5, tlsProtocol11 = 7, tlsProtocol12 = 8, tlsProtocol13 = 10, tlsProtocolMaxSupported = 999, dtlsProtocol1 = 9, dtlsProtocol12 = 11
+  init(_ v: tls_protocol_version_t) { self = switch v { case .TLSv10: .tlsProtocol1; case .TLSv11: .tlsProtocol11; case .TLSv12: .tlsProtocol12; case .DTLSv10: .dtlsProtocol1; case .DTLSv12: .dtlsProtocol12; default: .tlsProtocol13 } }
+  public var _version: tls_protocol_version_t { switch self { case .tlsProtocol1, .tlsProtocol1Only: .TLSv10; case .tlsProtocol11: .TLSv11; case .tlsProtocol13, .tlsProtocolMaxSupported: .TLSv13; case .dtlsProtocol1: .DTLSv10; case .dtlsProtocol12: .DTLSv12; default: .TLSv12 } }
 }
 extension URLSessionConfiguration {
   private func version(_ key: String, _ usual: tls_protocol_version_t) -> tls_protocol_version_t { (connectionProxyDictionary?[key] as? UInt16).flatMap(tls_protocol_version_t.init) ?? usual }
@@ -241,9 +244,9 @@ extension URLSessionConfiguration {
 extension URLSessionConfiguration {
   /// The older names, which use Secure Transport's versions
   @available(*, deprecated, renamed: "tlsMinimumSupportedProtocolVersion")
-  public var tlsMinimumSupportedProtocol: SSLProtocol { get { SSLProtocol(tlsMinimumSupportedProtocolVersion) } set { tlsMinimumSupportedProtocolVersion = newValue.version } }
+  public var tlsMinimumSupportedProtocol: SSLProtocol { get { SSLProtocol(tlsMinimumSupportedProtocolVersion) } set { tlsMinimumSupportedProtocolVersion = newValue._version } }
   @available(*, deprecated, renamed: "tlsMaximumSupportedProtocolVersion")
-  public var tlsMaximumSupportedProtocol: SSLProtocol { get { SSLProtocol(tlsMaximumSupportedProtocolVersion) } set { tlsMaximumSupportedProtocolVersion = newValue.version } }
+  public var tlsMaximumSupportedProtocol: SSLProtocol { get { SSLProtocol(tlsMaximumSupportedProtocolVersion) } set { tlsMaximumSupportedProtocolVersion = newValue._version } }
   /// Linux has the name but forbids its use.
   public enum _MultipathServiceType: Int, Sendable { case none, handover, interactive, aggregate }
   /// Kept only: there is one network.

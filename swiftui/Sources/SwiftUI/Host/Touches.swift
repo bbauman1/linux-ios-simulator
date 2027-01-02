@@ -43,8 +43,12 @@ enum Deceleration {
         (start, startTime, self.targets, self.stoppedScrolling) = (point, time, targets, stoppedScrolling)
         samples = [(time, point)]
     }
+    /// The one direction it scrolls in, where the scroll view keeps to one.
+    var scrollsHorizontally: Bool?
     /// How far the finger has pulled a scroll view past its end, before the resistance.
     var stretch = CGSize.zero, hasRefreshed = false
+    /// What the finger moved by beyond whole pixels, which the content has yet to follow.
+    var rest = CGSize.zero
     /// The resistance grows with the distance and never lets the content go further than `size`.
     static func rubberBand(_ distance: CGFloat, _ size: CGFloat) -> CGFloat {
         guard size > 0 else { return 0 }
@@ -152,31 +156,46 @@ extension ViewHost {
         }
         settleTree()
     }
+    /// Fingers and their momentum move the content by whole pixels, so that what was drawn for it stays sharp and can be used again.
+    private func onPixel(_ value: CGFloat) -> CGFloat { (value * environment.displayScale).rounded() / environment.displayScale }
+    /// The step that ends on a whole pixel, away from the ends of the content.
+    private func wholeStep(_ step: CGFloat, _ position: CGFloat, _ limit: CGFloat) -> CGFloat {
+        let new = position - step
+        return new > 0 && new < limit ? position - min(max(onPixel(new), 0), limit) : step
+    }
     /// Moves a scroll view with the finger. What goes past its end stretches it instead.
     private func scroll(_ touch: TouchTracker, _ id: Int, _ step: CGSize) {
         guard let (node, _) = node(where: { $0.id == id }), let target = node.interaction else { return }
-        func split(_ step: CGFloat, _ stretch: inout CGFloat, _ position: CGFloat, _ limit: CGFloat) -> CGFloat {
-            var step = step
+        func split(_ step: CGFloat, _ stretch: inout CGFloat, _ rest: inout CGFloat, _ position: CGFloat, _ limit: CGFloat) -> CGFloat {
+            var step = step + rest
+            rest = 0
             if stretch != 0 {
                 let new = stretch + step
                 if (new > 0) == (stretch > 0) { stretch = new; return 0 }
                 (stretch, step) = (0, new)
             }
-            let new = position - step, reached = min(max(new, 0), limit)
+            let whole = wholeStep(step, position, limit)
+            rest = step - whole
+            let new = position - whole, reached = min(max(new, 0), limit)
             stretch = reached - new
             return position - reached
         }
-        var part = CGSize.zero
+        var part = CGSize.zero, step = step
+        if target.locksAxis {
+            let isHorizontal = touch.scrollsHorizontally ?? (abs(touch.translation.width) > abs(touch.translation.height))
+            touch.scrollsHorizontally = isHorizontal
+            if isHorizontal { step.height = 0 } else { step.width = 0 }
+        }
         if target.onStretch == nil { part = step } else {
-            if target.scrollAxes.contains(.vertical) { part.height = split(step.height, &touch.stretch.height, target.scrollPosition.y, target.scrollLimit.y) }
+            if target.scrollAxes.contains(.vertical) { part.height = split(step.height, &touch.stretch.height, &touch.rest.height, target.scrollPosition.y, target.scrollLimit.y) }
             if target.scrollAxes.contains(.horizontal) {
                 let sign: CGFloat = target.isRightToLeft ? -1 : 1
                 touch.stretch.width *= sign
-                part.width = sign * split(sign * step.width, &touch.stretch.width, target.scrollPosition.x, target.scrollLimit.x)
+                part.width = sign * split(sign * step.width, &touch.stretch.width, &touch.rest.width, target.scrollPosition.x, target.scrollLimit.x)
                 touch.stretch.width *= sign
             }
             let pulled = touch.pulled(node.frame.size, free: target.freePull)
-            target.onStretch?(pulled)
+            target.onStretch?(CGSize(width: onPixel(pulled.width), height: onPixel(pulled.height)))
             // It refreshes while the finger still pulls, and once per touch.
             if !touch.hasRefreshed, pulled.height >= RefreshPull.start, target.onRefresh?() == true { touch.hasRefreshed = true }
         }
@@ -191,7 +210,7 @@ extension ViewHost {
         var pulled = touch.pulled(node.frame.size, free: max(room, 0))
         touch.stretch.height = max(touch.stretch.height - room, 0)
         pulled.height = max(pulled.height - room, 0)
-        interaction.onStretch?(pulled)
+        interaction.onStretch?(CGSize(width: onPixel(pulled.width), height: onPixel(pulled.height)))
         return true
     }
     public func touchEnded(at point: CGPoint, time: Double) {
@@ -217,7 +236,7 @@ extension ViewHost {
         case .dragging(let handler, let origin): handler.ended(dragPoint(touch, time), origin)
         case .scrolling(let id):
             guard let target = interaction(id) else { break }
-            let axes = target.scrollAxes, velocity = CGSize(width: axes.contains(.horizontal) ? velocity.width : 0, height: axes.contains(.vertical) ? velocity.height : 0)
+            let axes = touch.scrollsHorizontally.map { $0 ? .horizontal : .vertical } ?? target.scrollAxes, velocity = CGSize(width: axes.contains(.horizontal) ? velocity.width : 0, height: axes.contains(.vertical) ? velocity.height : 0)
             let isFast = hypot(velocity.width, velocity.height) > 50 && touch.stretch == .zero
             if target.settlesOnTargets || !isFast {
                 settle(id, isFast ? CGSize(width: Deceleration.distance(velocity.width), height: Deceleration.distance(velocity.height)) : .zero)
@@ -279,16 +298,21 @@ extension ViewHost {
             // A critically damped spring that starts at the end of the content.
             let t = max(time - bounce.start, 0), rate = 12.0, factor = t * exp(-rate * t)
             let isOver = t > 0.1 && hypot(bounce.velocity.width, bounce.velocity.height) * factor < 0.3
-            interaction(moving.node)?.onStretch?(isOver ? .zero : CGSize(width: bounce.velocity.width * factor, height: bounce.velocity.height * factor))
+            interaction(moving.node)?.onStretch?(isOver ? .zero : CGSize(width: onPixel(bounce.velocity.width * factor), height: onPixel(bounce.velocity.height * factor)))
             if isOver { coasting = nil }
         } else if var moving = coasting {
             let elapsed = max(time - moving.start, 0)
             let total = CGSize(width: Deceleration.distance(moving.velocity.width, after: elapsed), height: Deceleration.distance(moving.velocity.height, after: elapsed))
             let speed = Deceleration.velocity(hypot(moving.velocity.width, moving.velocity.height), after: elapsed)
             let before = node(where: { $0.id == moving.node })?.node.interaction
-            let step = CGSize(width: total.width - moving.travelled.width, height: total.height - moving.travelled.height)
-            before?.onScroll?(step, false)
-            moving.travelled = total
+            var step = CGSize(width: total.width - moving.travelled.width, height: total.height - moving.travelled.height)
+            if let before {
+                let sign: CGFloat = before.isRightToLeft ? -1 : 1
+                step.width = sign * wholeStep(sign * step.width, before.scrollPosition.x, before.scrollLimit.x)
+                step.height = wholeStep(step.height, before.scrollPosition.y, before.scrollLimit.y)
+                if step != .zero { before.onScroll?(step, false) }
+            }
+            moving.travelled = CGSize(width: moving.travelled.width + step.width, height: moving.travelled.height + step.height)
             coasting = moving
             settleTree()
             // Nothing scrolled means that an end is reached.

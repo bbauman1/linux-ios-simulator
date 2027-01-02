@@ -43,6 +43,8 @@ UIKIT_EXTERN NSNotificationName const UIScreenDidConnectNotification, UIScreenDi
 /// A picture of everything on the screen, every window with it.
 - (UIView *)snapshotViewAfterScreenUpdates:(BOOL)afterUpdates;
 @property(nonatomic, readonly) UITraitCollection *traitCollection;
+/// The screen without the status bar. Old apps make their window with it.
+@property(nonatomic, readonly) CGRect applicationFrame;
 /// In pixels.
 @property(nonatomic, readonly) CGRect nativeBounds;
 @property(nonatomic, readonly) CGFloat nativeScale;

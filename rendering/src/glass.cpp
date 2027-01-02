@@ -1113,27 +1113,29 @@ SR_CLONES void widen_bytes(const uint8_t *in, float scale, float *out) { for (in
 // than W in place, up to 0.4 of the difference comes on top. Where it is darker, nothing changes, and dark glass doesn't do it.
 // Measured on the pages "scene", "ramp" and -page glass-menus, 3 to 20 points deep. `per` is 1.25 through the bevel's reach.
 SR_CLONES void pick_up(const float *px, int w, int h, float x, float y, float per_cell, float per, const int16_t *__restrict sx, const int16_t *__restrict sy, const float *here, int stride, float glow[3][kRun]) {
-    alignas(64) float fx[kRun], fy[kRun], k[kRun];
-    alignas(64) int at[kRun];
+    // For every second pixel: all of it is soft, and reading W is most of the work. The ones between take the middle.
+    constexpr int kHalf = kRun / 2;
+    alignas(64) float fx[kHalf], fy[kHalf], k[kHalf], some[kHalf + 1];
+    alignas(64) int at[kHalf];
     const float top_x = (float)(w - 1), top_y = (float)(h - 1);
-    for (int i = 0; i < kRun; i++) {
-        const float dx = (float)sx[i] * (1 / 64.f), dy = (float)sy[i] * (1 / 64.f);
-        const float u = std::min(std::max((x + (float)i + dx + 0.5f) * per_cell - 0.5f, 0.f), top_x), v = std::min(std::max((y + dy + 0.5f) * per_cell - 0.5f, 0.f), top_y);
+    for (int i = 0; i < kHalf; i++) {
+        const float dx = (float)sx[2 * i] * (1 / 64.f), dy = (float)sy[2 * i] * (1 / 64.f);
+        const float u = std::min(std::max((x + (float)(2 * i) + dx + 0.5f) * per_cell - 0.5f, 0.f), top_x), v = std::min(std::max((y + dy + 0.5f) * per_cell - 0.5f, 0.f), top_y);
         const int ix = std::min((int)u, w - 2), iy = std::min((int)v, h - 2);
         fx[i] = u - (float)ix, fy[i] = v - (float)iy;
         at[i] = iy * 3 * w + ix;
         k[i] = std::min(std::sqrt(dx * dx + dy * dy) * per, 0.4f);
     }
     for (int c = 0; c < 3; c++) {
-        const float *p = px + c * w, *q = p + 3 * w;
-        for (int j = 0; j < kRun / kKnot; j++) {
-            const Eight v = here[c * stride + j] + (here[c * stride + j + 1] - here[c * stride + j]) * kRamp;
-            std::memcpy(&glow[c][j * kKnot], &v, sizeof v);
-        }
-        for (int i = 0; i < kRun; i++) {
+        const float *p = px + c * w, *q = p + 3 * w, *mine = here + c * stride;
+        for (int i = 0; i < kHalf; i++) {
+            const int knot = i / (kKnot / 2);
+            const float own = mine[knot] + (mine[knot + 1] - mine[knot]) * (float)(i % (kKnot / 2)) * (2.f / kKnot);
             const float a = p[at[i]] + (p[at[i] + 1] - p[at[i]]) * fx[i], b = q[at[i]] + (q[at[i] + 1] - q[at[i]]) * fx[i];
-            glow[c][i] = k[i] * std::max(a + (b - a) * fy[i] - glow[c][i], 0.f);
+            some[i] = k[i] * std::max(a + (b - a) * fy[i] - own, 0.f);
         }
+        some[kHalf] = some[kHalf - 1];
+        for (int i = 0; i < kHalf; i++) glow[c][2 * i] = some[i], glow[c][2 * i + 1] = (some[i] + some[i + 1]) * 0.5f;
     }
 }
 
@@ -1666,8 +1668,19 @@ static void render_row(const GlassCache::Data &d, Lines &l, const Shade &f, int 
     }
 }
 
+static bool draw_with(SkCanvas *canvas, const std::vector<GlassShape> &given, const GlassStyle &style, float alpha, GlassCache &cache);
 bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &given, const GlassStyle &style, float alpha, GlassCache &cache) {
     if (given.empty()) return true;
+    // An app can make a picture of a view while a frame with the same view is drawn. The second one keeps nothing.
+    if (cache.busy.exchange(true)) {
+        GlassCache own;
+        return draw_with(canvas, given, style, alpha, own);
+    }
+    const bool drawn = draw_with(canvas, given, style, alpha, cache);
+    cache.busy = false;
+    return drawn;
+}
+static bool draw_with(SkCanvas *canvas, const std::vector<GlassShape> &given, const GlassStyle &style, float alpha, GlassCache &cache) {
     std::vector<GlassShape> shapes = given;
     // A keyboard slides in with the same shape. On whole pixels it keeps its map, which is the largest part of drawing it.
     if (style.kind == SR_GLASS_KEYBOARD) for (auto &s : shapes)

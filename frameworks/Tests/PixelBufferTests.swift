@@ -27,7 +27,7 @@ func near(_ a: [UInt8], _ b: [UInt8], _ by: Int) -> Bool { a.count == b.count &&
       let one = made(16, 8, f); check(one._simFill(rgba: picture, rowBytes: 64), "fill \(f)"); check(near(one._simRGBA()!, picture, by), "colors of \(f)")
     }
     // Memory of the app's own
-    let own = UnsafeMutableRawPointer.allocate(byteCount: 64, alignment: 16); nonisolated(unsafe) var freed = false
+    nonisolated(unsafe) let own = UnsafeMutableRawPointer.allocate(byteCount: 64, alignment: 16); nonisolated(unsafe) var freed = false
     do { var x: CVPixelBuffer?; CVPixelBufferCreateWithBytes(nil, 4, 4, kCVPixelFormatType_32BGRA, own, 16, { _, p in freed = p == UnsafeRawPointer(own) }, nil, nil, &x); check(CVPixelBufferGetBaseAddress(x!) == own, "same memory"); check(!freed, "still in use") }
     check(freed, "given back"); own.deallocate()
 
@@ -61,7 +61,7 @@ func near(_ a: [UInt8], _ b: [UInt8], _ by: Int) -> Bool { a.count == b.count &&
     same(CMSampleBufferCreateReadyWithImageBuffer(allocator: nil, imageBuffer: b, formatDescription: format!, sampleTiming: &timing, sampleBufferOut: &sample), kCMSampleBufferError_InvalidMediaFormat, "another size")
 
     // JPEG video there and back, and codecs that are not here
-    var coder: VTCompressionSession?; same(VTCompressionSessionCreate(allocator: nil, width: 16, height: 8, codecType: kCMVideoCodecType_H264, encoderSpecification: nil, imageBufferAttributes: nil, compressedDataAllocator: nil, outputCallback: nil, refcon: nil, compressionSessionOut: &coder), kVTCouldNotFindVideoEncoderErr, "no H.264")
+    var coder: VTCompressionSession?; same(VTCompressionSessionCreate(allocator: nil, width: 16, height: 8, codecType: kCMVideoCodecType_HEVC, encoderSpecification: nil, imageBufferAttributes: nil, compressedDataAllocator: nil, outputCallback: nil, refcon: nil, compressionSessionOut: &coder), kVTCouldNotFindVideoEncoderErr, "no HEVC")
     same(VTCompressionSessionCreate(allocator: nil, width: 16, height: 8, codecType: kCMVideoCodecType_JPEG, encoderSpecification: nil, imageBufferAttributes: nil, compressedDataAllocator: nil, outputCallback: nil, refcon: nil, compressionSessionOut: &coder), 0, "JPEG")
     let plain = made(16, 8, kCVPixelFormatType_32BGRA); plain._simFill(rgba: (0..<128).flatMap { _ in [200, 100, 50, 255] as [UInt8] }, rowBytes: 64); nonisolated(unsafe) var packed: CMSampleBuffer?, back: CVImageBuffer?
     VTCompressionSessionEncodeFrame(coder!, imageBuffer: plain, presentationTimeStamp: .zero, duration: .invalid, frameProperties: nil, infoFlagsOut: nil) { _, _, s in packed = s }
@@ -84,6 +84,7 @@ func near(_ a: [UInt8], _ b: [UInt8], _ by: Int) -> Bool { a.count == b.count &&
     var layout = AudioChannelLayout(), arranged: CMAudioFormatDescription?, layoutSize = 0; layout.mChannelLayoutTag = kAudioChannelLayoutTag_Stereo
     CMAudioFormatDescriptionCreate(allocator: nil, asbd: &sound, layoutSize: MemoryLayout<AudioChannelLayout>.size, layout: &layout, magicCookieSize: 0, magicCookie: nil, extensions: nil, formatDescriptionOut: &arranged)
     same(CMAudioFormatDescriptionGetChannelLayout(arranged!, sizeOut: &layoutSize)?.pointee.mChannelLayoutTag, kAudioChannelLayoutTag_Stereo, "layout of the channels"); same(layoutSize, MemoryLayout<AudioChannelLayout>.size, "its size"); same(arranged == heard, false, "a layout makes a difference")
+    same(CMAudioFormatDescriptionGetRichestDecodableFormat(arranged!)?.pointee.mASBD.mSampleRate, 8000, "richest format"); same(CMAudioFormatDescriptionGetMostCompatibleFormat(heard!)?.pointee.mChannelLayoutTag, kAudioChannelLayoutTag_Stereo, "its channels")
     let waves = (0..<200).map { Int16($0) }, wave = waves.withUnsafeBytes { CMBlockBuffer(copying: Data($0)) }; var tune: CMSampleBuffer?
     CMAudioSampleBufferCreateReadyWithPacketDescriptions(allocator: nil, dataBuffer: wave, formatDescription: heard!, sampleCount: 100, presentationTimeStamp: .zero, packetDescriptions: nil, sampleBufferOut: &tune)
     same(tune!.duration.seconds, 100.0 / 8000, "duration"); same(CMSampleBufferGetTotalSampleSize(tune!), 400, "size"); let one = tune!.singleSampleBuffers()[10]; same(one.presentationTimeStamp.seconds, 10.0 / 8000, "a sample's time"); same(try? one.dataBuffer!.dataBytes(), Data([20, 0, 21, 0]), "a sample's bytes")

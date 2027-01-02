@@ -63,6 +63,13 @@ public struct StandIn {
                 + without.map { "\n  exclude header \"\(module)/\($0)\"" }.joined() + "\n  export *\n  module * { export * }\n}\n"
             addObjectiveC(from: folder, importing: (umbrella.map { [$0] } ?? own.filter { !without.contains($0) }).map { "<\(module)/\($0)>" })
         }
+        // C headers without a module, which only C code includes, as <Kit/Kit.h>
+        if !own.isEmpty, map == nil, interface == nil {
+            headers = folder; headerPlace = "include/\(module)"
+            files["include/module.modulemap"] = "module \(module) {\n}\n"
+            let isCxx = #/(?m)^\s*(?:namespace\s|template\s*<|#\s*include\s*<(?:string|vector|memory|utility)>)/#
+            addObjectiveC(from: folder, importing: own.filter { !(readText(folder.appending(path: $0)) ?? "").contains(isCxx) }.map { "<\(module)/\($0)>" })
+        }
         if let interface, let text = readText(interfaces.appending(path: interface)) {
             files[module + ".swift"] = SwiftInterface.sources(from: text, module: module, hasHeaders: headers != nil, superclasses: superclasses, demands: demands, extra: metal)
             swiftEnums = ForwardEnums.definitions(from: text, module: module)
@@ -83,9 +90,10 @@ public struct StandIn {
     /// Whether a header, and those beside it that it includes, can be read without what only Apple's kernel and linker have.
     private func readable(_ header: String, seen: Set<String> = []) -> Bool {
         guard needsKernel, let text = readText(header) else { return true }
-        return !text.contains("Dl_info") && text.matches(of: #/(?m)^\s*#\s*(?:include|import)\s*[<"]([^>"\n]+)[>"]/#).allSatisfy { found in
+        return text.matches(of: #/(?m)^\s*#\s*(?:include|import)\s*[<"]([^>"\n]+)[>"]/#).allSatisfy { found in
             let name = String(found.1), beside = header.deletingLastPathComponent.appending(path: name)
-            if name.hasPrefix("mach-o/") || name.hasPrefix("SystemConfiguration/") || name == "sys/sysctl.h" { return false }
+            if name.hasPrefix("mach-o/"), name != "mach-o/dyld.h", name != "mach-o/dyld_images.h" { return false }
+            if name.hasPrefix("SystemConfiguration/") || name == "sys/sysctl.h" { return false }
             return seen.contains(name) || !Files.exists(beside) || readable(beside, seen: seen.union([name]))
         }
     }
@@ -100,7 +108,9 @@ public struct StandIn {
         guard needsKernel else { return text }
         // Threads are numbers on Linux, and can't be nil.
         return text.replacing(#/\bpthread_t\s+(?:_Nonnull|_Nullable)\b/#, with: "pthread_t")
-            .replacing(#/(?m)^\s*#\s*(?:include|import)\s*<(?:(?:mach|CoreFoundation)/[^>\n]+|sys/syslimits\.h)>/#, with: "#include \"\(module)-Kernel.h\"")
+            .replacing(#/(?m)^\s*#\s*(?:include|import)\s*<(?:(?:mach|CoreFoundation)/[^>\n]+|sys/syslimits\.h|dlfcn\.h)>/#, with: "#include \"\(module)-Kernel.h\"")
+            // Linux has it only for code that asks for GNU's names.
+            .replacing(#/\bDl_info\b/#, with: "struct SIMDlInfo")
     }
     /// The names of Mach's threads and ports, for functions that nobody calls
     private static let kernelNames = """
@@ -112,6 +122,10 @@ public struct StandIn {
         #include <sys/ucontext.h>
         #ifdef __OBJC__
         #import <Foundation/Foundation.h>
+        #endif
+        #ifndef SIM_DL_INFO
+        #define SIM_DL_INFO
+        struct SIMDlInfo { const char *dli_fname; void *dli_fbase; const char *dli_sname; void *dli_saddr; };
         #endif
         typedef int kern_return_t;
         typedef unsigned int mach_port_t, task_t, thread_t, thread_act_t, natural_t, mach_msg_type_number_t;
@@ -270,6 +284,8 @@ public struct StandIn {
     var systemLibraries: [String] {
         guard !hasSwift, headers != nil else { return [] }
         var files = ["ogg": ["libogg.so.0"], "vorbis": ["libvorbis.so.0", "libvorbisfile.so.3"], "opus": ["libopus.so.0"]][module] ?? []
+        // Every OpenSSL 3 keeps the functions of the ones before. A name that only a newer one has is missing when the app is linked.
+        if module == "OpenSSL", let headers, readText(headers.appending(path: "opensslv.h"))?.contains(#/OPENSSL_VERSION_MAJOR +3\b/#) == true { files = ["libssl.so.3", "libcrypto.so.3"] }
         // ffmpeg's own libraries stay the same for programs as long as this number does.
         if module.wholeMatch(of: #/lib(av|sw)[a-z]+/#) != nil, let headers,
            let major = ["version_major.h", "version.h"].lazy.compactMap({ name in readText(headers.appending(path: name))?.firstMatch(of: #/_VERSION_MAJOR +(\d+)/#)?.1 }).first {
@@ -279,12 +295,21 @@ public struct StandIn {
         return files.allSatisfy { file in folders.contains { Files.exists($0.appending(path: file)) } } ? files : []
     }
 
+    /// The same version of the library for Linux, from those who make it
+    public private(set) var linuxLibrary: String?
+    /// Takes the library itself, with the Mac's headers. `missing` is C code for what only Apple's systems have in it.
+    mutating func use(linuxLibrary path: String, missing: String) {
+        linuxLibrary = path
+        files = files.filter { $0.key.hasSuffix(".modulemap") }
+        files["\(module)-Linux.c"] = missing
+    }
+
     /// Writes everything into a folder. What is no longer needed goes away.
     func write(to folder: String) throws {
         if let headers {
             let copy = folder.appending(path: headerPlace)
             for file in Files.walk(headers, skip: { _ in false }) where !file.hasSuffix("-Swift.h") && !file.hasSuffix(".modulemap") && readable(headers.appending(path: file)) {
-                try Files.writeIfChanged(ForwardEnums.defined(in: adapted(readText(headers.appending(path: file)) ?? ""), swiftEnums), to: copy.appending(path: file))
+                try Files.writeIfChanged(ForwardEnums.defined(in: adapted(readText(headers.appending(path: file)) ?? ""), swiftEnums, module: module), to: copy.appending(path: file))
             }
         }
         let works = !systemLibraries.isEmpty
@@ -849,8 +874,6 @@ enum MetalNames {
 /// Headers announce enums that the library's Swift half declares: `typedef NS_ENUM(NSUInteger, Level);`. Swift leaves out every method that
 /// takes one, unless it finds a C definition marked as coming from Swift. Xcode's is in the header that Swift writes, which comes with the library.
 enum ForwardEnums {
-    /// Set where the module has the header that Swift writes, which defines them.
-    static func swiftHalf(of module: String) -> String { "SIM_SWIFT_HALF_" + module }
     static func definitions(from interface: String, module: String) -> [String: String] {
         var found: [String: String] = [:]
         let heads = #/@objc(?:\((\w+)\))?\s+(?:@frozen\s+)?public enum (\w+)\s*:\s*(?:Swift\.)?(U?Int\d*)\b[^{]*\{([^}]*)\}/#
@@ -866,14 +889,15 @@ enum ForwardEnums {
             }
             let type = switch head.3 { case "Int": "NSInteger"; case "UInt": "NSUInteger"; default: head.3.lowercased() + "_t" }
             guard !cases.isEmpty else { continue }
-            let text = "enum __attribute__((external_source_symbol(language=\"Swift\", defined_in=\"\(module)\", generated_declaration), enum_extensibility(closed))) \(name) : \(type) { \(cases.joined(separator: ", ")) };"
-            found[name] = "\n#ifndef \(swiftHalf(of: module))\n\(text)\n#endif\n"
+            found[name] = "enum __attribute__((external_source_symbol(language=\"Swift\", defined_in=\"\(module)\", generated_declaration), enum_extensibility(closed))) \(name) : \(type) { \(cases.joined(separator: ", ")) };"
         }
         return found
     }
-    static func defined(in header: String, _ enums: [String: String]) -> String {
+    /// Set for those who also get the header that Swift writes, which has these enums.
+    static func macro(_ module: String) -> String { "SIM_SWIFT_DEFINES_ENUMS_OF_\(module)" }
+    static func defined(in header: String, _ enums: [String: String], module: String) -> String {
         enums.isEmpty ? header : header.replacing(#/typedef\s+NS_(?:CLOSED_)?ENUM\(\s*\w+\s*,\s*(\w+)\s*\)\s*;/#) { match in
-            String(match.0) + (enums[String(match.1)] ?? "")
+            String(match.0) + (enums[String(match.1)].map { "\n#ifndef \(macro(module))\n\($0)\n#endif\n" } ?? "")
         }
     }
 }

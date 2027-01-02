@@ -375,7 +375,7 @@ public final class NetworkListener<ApplicationProtocol: NetworkProtocolOptions>:
         return new
     }
     /// Runs until its task is cancelled or the listener fails. Each connection gets a task of its own and is closed when that ends. An error in one doesn't end the others.
-    public func run(_ handler: @escaping @Sendable (NetworkConnection<ApplicationProtocol>) async throws -> Void) async throws {
+    public func run(@_inheritActorContext _ handler: @escaping @isolated(any) @Sendable (NetworkConnection<ApplicationProtocol>) async throws -> Void) async throws {
         guard lock.withLock({ defer { isRunning = true }; return !isRunning }) else { throw NWError.posix(.EALREADY) }
         if let problem { _ = tell(.failed(problem)); throw problem }
         let (accepted, more) = AsyncThrowingStream<NWConnection, any Error>.makeStream()
@@ -386,9 +386,14 @@ public final class NetworkListener<ApplicationProtocol: NetworkProtocolOptions>:
         more.onTermination = { [base] _ in base.cancel() }
         base.start(queue: DispatchQueue(label: "Network.listener"))
         let stack = stack
-        try await withThrowingDiscardingTaskGroup { group in
-            for try await new in accepted { group.addTask { try? await handler(NetworkConnection(new, stack)) } }
-        }
+        var failure: (any Error)?
+        do {
+            try await withThrowingDiscardingTaskGroup { group in
+                for try await new in accepted { group.addTask { try? await handler(NetworkConnection(new, stack)) } }
+            }
+        } catch { failure = error }
+        await base.end()  // whoever runs the next listener can have the same port
+        if let failure { throw failure }
         try Task.checkCancellation()
     }
 }

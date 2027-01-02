@@ -663,6 +663,10 @@ import Security
   @preconcurrency open func callAsyncJavaScript(_ functionBody: String, arguments: [String: Any] = [:], in frame: WKFrameInfo? = nil, in contentWorld: WKContentWorld, completionHandler: (@MainActor @Sendable (Result<Any, any Error>) -> Void)? = nil) {
     evaluate(function(functionBody, arguments), waits: true) { v, e in completionHandler?(e.map { .failure($0) } ?? .success(v ?? NSNull())) }
   }
+  /// The name that Objective-C's own method has in Swift.
+  @preconcurrency public func __callAsyncJavaScript(_ functionBody: String, arguments: [String: Any]?, inFrame frame: WKFrameInfo?, in contentWorld: WKContentWorld, completionHandler: (@MainActor @Sendable (Any?, (any Error)?) -> Void)? = nil) {
+    evaluate(function(functionBody, arguments ?? [:]), waits: true) { v, e in completionHandler?(e == nil ? v ?? NSNull() : nil, e) }
+  }
   @discardableResult open func callAsyncJavaScript(_ functionBody: String, arguments: [String: Any] = [:], in frame: WKFrameInfo? = nil, contentWorld: WKContentWorld) async throws -> Any? {
     let text = function(functionBody, arguments)
     let r: Result<Any?, any Error> = await withCheckedContinuation { c in evaluate(text, waits: true) { v, e in nonisolated(unsafe) let r: Result<Any?, any Error> = e.map { .failure($0) } ?? .success(v); c.resume(returning: r) } }

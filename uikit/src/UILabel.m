@@ -149,6 +149,36 @@ static BOOL SIMSizesItself(UILabel *l) {
   [self drawTextInRect:CGRectOffset(r, _shadowOffset.width, _shadowOffset.height)];
   _drawsShadow = NO;
 }
+static NSAttributedString *Scaled(NSAttributedString *styled, CGFloat k) {
+  NSMutableAttributedString *t = [styled mutableCopy];
+  for (NSUInteger i = 0; i < t.length;) {
+    NSRange run;
+    UIFont *f = [t attributesAtIndex:i effectiveRange:&run][NSFontAttributeName];
+    [t addAttribute:NSFontAttributeName value:[f fontWithSize:f.pointSize * k] range:run];
+    i = NSMaxRange(run);
+  }
+  return t;
+}
+// Text over several lines shrinks too, in quarters of a point, until all of it fits and no word is broken (measured on iOS 18.0 and 27.2).
+- (CGFloat)simShrinkFor:(CGSize)room lines:(NSInteger)n {
+  CGFloat size = self.font.pointSize;
+  if (!_adjustsFontSizeToFitWidth || n == 1 || room.width <= 0 || room.height <= 0 || size <= 0 || !self.text.length) return 1;
+  NSAttributedString *styled = [self simStyled];
+  BOOL (^fits)(NSAttributedString *) = ^BOOL(NSAttributedString *t) {
+    SrTextLayout *l = SIMCreateTextLayout(t, CGSizeMake(room.width, 0), 0, self->_textAlignment, NSLineBreakByWordWrapping);
+    BOOL yes = sr_text_layout_min_width(l) <= room.width + 0.01 && sr_text_layout_size(l).height <= room.height + 0.01 && (n <= 0 || sr_text_layout_line_count(l) <= n);
+    sr_release(l);
+    return yes;
+  };
+  if (fits(styled)) return 1;
+  CGFloat least = _minimumScaleFactor > 0 ? _minimumScaleFactor : 0.05;
+  NSInteger low = (NSInteger)ceil(size * least * 4), high = (NSInteger)ceil(size * 4) - 1;  // low is taken when nothing fits
+  while (low < high) {
+    NSInteger middle = (low + high + 1) / 2;
+    if (fits(Scaled(styled, middle / 4.0 / size))) low = middle; else high = middle - 1;
+  }
+  return MIN(1, low / 4.0 / size);
+}
 - (void)drawTextInRect:(CGRect)r {
   if (!self.text.length || CGRectIsEmpty(r)) return;
   if (_shadowColor && !_drawsShadow) [self simDrawShadow:r];
@@ -163,20 +193,17 @@ static BOOL SIMSizesItself(UILabel *l) {
     CGFloat least = _minimumScaleFactor > 0 ? _minimumScaleFactor : 0.05;
     NSAttributedString *styled = [self simStyled];
     for (int tries = 0;; tries++) {
-      NSMutableAttributedString *t = [styled mutableCopy];
-      for (NSUInteger i = 0; i < t.length;) {
-        NSRange run;
-        UIFont *f = [t attributesAtIndex:i effectiveRange:&run][NSFontAttributeName];
-        [t addAttribute:NSFontAttributeName value:[f fontWithSize:f.pointSize * k] range:run];
-        i = NSMaxRange(run);
-      }
+      NSAttributedString *t = Scaled(styled, k);
       SrTextLayout *free = SIMCreateTextLayout(t, CGSizeZero, 1, _textAlignment, _lineBreakMode);
       CGFloat width = sr_text_layout_size(free).width;
       sr_release(free);
       if (width <= r.size.width || k <= least || tries == 4) { l = SIMCreateTextLayout(t, r.size, 1, _textAlignment, _lineBreakMode); break; }
       k = MAX(least, k * r.size.width / width * 0.998);
     }
-  } else l = [self simLayout:r.size lines:_numberOfLines];
+  } else {
+    CGFloat small = [self simShrinkFor:r.size lines:_numberOfLines];
+    l = small < 1 ? SIMCreateTextLayout(Scaled([self simStyled], small), r.size, _numberOfLines, _textAlignment, _lineBreakMode) : [self simLayout:r.size lines:_numberOfLines];
+  }
   CGFloat h = sr_text_layout_size(l).height;
   CGFloat y = r.origin.y + [self simInset:r.size.height - h];
   if (k < 1 && _baselineAdjustment == UIBaselineAdjustmentAlignBaselines) y = r.origin.y + (r.size.height - full) / 2 + self.font.ascender * (1 - k);

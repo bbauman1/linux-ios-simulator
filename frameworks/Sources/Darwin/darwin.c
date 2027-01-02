@@ -149,6 +149,15 @@ kern_return_t host_statistics64(host_t host, host_flavor_t flavor, host_info64_t
   memcpy(info, &result, *count * sizeof(integer_t));
   return KERN_SUCCESS;
 }
+kern_return_t task_policy_get(task_name_t task, task_policy_flavor_t flavor, task_policy_t info, mach_msg_type_number_t *count, boolean_t *is_default) {
+  (void)task;
+  if (flavor != TASK_CATEGORY_POLICY || !info || !count || *count < TASK_CATEGORY_POLICY_COUNT) return KERN_INVALID_ARGUMENT;
+  ((task_category_policy_t)info)->role = TASK_FOREGROUND_APPLICATION;
+  *count = TASK_CATEGORY_POLICY_COUNT;
+  if (is_default) *is_default = 0;
+  return KERN_SUCCESS;
+}
+
 /// The ticks of up to `most` lines of /proc/stat, which has one for all processors together and then one for each
 static long processor_ticks(unsigned int *to, long first, long most) {
   FILE *file = fopen("/proc/stat", "re");
@@ -170,7 +179,8 @@ kern_return_t vm_allocate(vm_map_t task, vm_address_t *address, vm_size_t size, 
   if (task != mach_task_self_ || !address) return KERN_INVALID_ARGUMENT;
   if (!size) { *address = 0; return KERN_SUCCESS; }
   bool anywhere = flags & VM_FLAGS_ANYWHERE;
-  void *at = mmap(anywhere ? NULL : (void *)*address, whole_pages(size), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | (anywhere ? 0 : MAP_FIXED_NOREPLACE), -1, 0);
+  // Shared, because vm_remap in mach.h can show only such memory at a second address.
+  void *at = mmap(anywhere ? NULL : (void *)*address, whole_pages(size), PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS | (anywhere ? 0 : MAP_FIXED_NOREPLACE), -1, 0);
   if (at == MAP_FAILED) return 3;   // KERN_NO_SPACE
   *address = (vm_address_t)at;
   return KERN_SUCCESS;

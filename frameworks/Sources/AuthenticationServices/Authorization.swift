@@ -26,30 +26,31 @@ public struct ASAuthorizationError: CustomNSError, Hashable, @unchecked Sendable
   public static let unknown = Code.unknown, canceled = Code.canceled, invalidResponse = Code.invalidResponse, notHandled = Code.notHandled, failed = Code.failed, notInteractive = Code.notInteractive, matchedExcludedCredential = Code.matchedExcludedCredential
 }
 
-public protocol ASAuthorizationProvider: AnyObject {}
-public protocol ASAuthorizationCredential: AnyObject {}
-public final class ASAuthorization: NSObject, @unchecked Sendable {
+/*@objc(ASAuthorizationProvider)*/ public protocol ASAuthorizationProvider: AnyObject {}
+/*@objc(ASAuthorizationCredential)*/ public protocol ASAuthorizationCredential: AnyObject {}
+/*@objc(ASAuthorization)*/ public final class ASAuthorization: NSObject, @unchecked Sendable {
   public struct Scope: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }; public init(_ rawValue: String) { self.rawValue = rawValue }
     public static let fullName = Self("full_name"), email = Self("email") }
   public struct OpenIDOperation: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }; public init(_ rawValue: String) { self.rawValue = rawValue }
     public static let operationImplicit = Self("implicit"), operationLogin = Self("login"), operationRefresh = Self("refresh"), operationLogout = Self("logout") }
-  public let provider: any ASAuthorizationProvider, credential: any ASAuthorizationCredential
+  /*@objc*/ public let provider: any ASAuthorizationProvider
+  /*@objc*/ public let credential: any ASAuthorizationCredential
   init(_ provider: any ASAuthorizationProvider, _ credential: any ASAuthorizationCredential) { self.provider = provider; self.credential = credential }
 }
-open class ASAuthorizationRequest: NSObject, @unchecked Sendable {
-  public let provider: any ASAuthorizationProvider
+/*@objc(ASAuthorizationRequest)*/ open class ASAuthorizationRequest: NSObject, @unchecked Sendable {
+  /*@objc*/ public let provider: any ASAuthorizationProvider
   init(provider: any ASAuthorizationProvider) { self.provider = provider }
 }
-open class ASAuthorizationOpenIDRequest: ASAuthorizationRequest, @unchecked Sendable {
+/*@objc(ASAuthorizationOpenIDRequest)*/ open class ASAuthorizationOpenIDRequest: ASAuthorizationRequest, @unchecked Sendable {
   open var requestedScopes: [ASAuthorization.Scope]?, state: String?, nonce: String?, requestedOperation = ASAuthorization.OpenIDOperation.operationImplicit
 }
 
 // MARK: Sign in with Apple
 
-public final class ASAuthorizationAppleIDRequest: ASAuthorizationOpenIDRequest, @unchecked Sendable { public var user: String? }
+/*@objc(ASAuthorizationAppleIDRequest)*/ public final class ASAuthorizationAppleIDRequest: ASAuthorizationOpenIDRequest, @unchecked Sendable { public var user: String? }
 public enum ASUserDetectionStatus: Int, Sendable { case unsupported, unknown, likelyReal }
 public enum ASUserAgeRange: Int, Sendable { case unknown, child, notChild }
-public final class ASAuthorizationAppleIDCredential: NSObject, ASAuthorizationCredential, @unchecked Sendable {
+/*@objc(ASAuthorizationAppleIDCredential)*/ public final class ASAuthorizationAppleIDCredential: NSObject, ASAuthorizationCredential, @unchecked Sendable {
   public let user: String, state: String?, authorizedScopes: [ASAuthorization.Scope], authorizationCode: Data?, identityToken: Data?, email: String?, fullName: PersonNameComponents?, realUserStatus = ASUserDetectionStatus.unsupported, userAgeRange = ASUserAgeRange.unknown
   /// The token has the right form and no signature, so a server that checks it says no.
   init(_ request: ASAuthorizationAppleIDRequest, _ user: String) {
@@ -64,10 +65,10 @@ public final class ASAuthorizationAppleIDCredential: NSObject, ASAuthorizationCr
     identityToken = (try? JSONSerialization.data(withJSONObject: claims, options: .sortedKeys)).map { Data((part(Data(#"{"alg":"none"}"#.utf8)) + "." + part($0) + ".").utf8) }
   }
 }
-public final class ASAuthorizationAppleIDProvider: NSObject, ASAuthorizationProvider, @unchecked Sendable {
+/*@objc(ASAuthorizationAppleIDProvider)*/ public final class ASAuthorizationAppleIDProvider: NSObject, ASAuthorizationProvider, @unchecked Sendable {
   public enum CredentialState: Int, Sendable { case revoked, authorized, notFound, transferred }
   public static let credentialRevokedNotification = NSNotification.Name("ASAuthorizationAppleIDCredentialRevokedNotification")
-  public func createRequest() -> ASAuthorizationAppleIDRequest { ASAuthorizationAppleIDRequest(provider: self) }
+  /*@objc*/ public func createRequest() -> ASAuthorizationAppleIDRequest { ASAuthorizationAppleIDRequest(provider: self) }
   public func credentialState(forUserID userID: String) async throws -> CredentialState { userID == simulatedUser ? .authorized : .notFound }
   @preconcurrency public func getCredentialState(forUserID userID: String, completion: @escaping @Sendable (CredentialState, (any Error)?) -> Void) { DispatchQueue.global().async { completion(userID == simulatedUser ? .authorized : .notFound, nil) } }
 }
@@ -85,25 +86,21 @@ public struct ASAuthorizationPublicKeyCredentialAttestationKind: RawRepresentabl
 
 // MARK: The controller
 
-@MainActor @preconcurrency public protocol ASAuthorizationControllerDelegate: AnyObject {
-  func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization)
-  func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: any Error)
+@objc(ASAuthorizationControllerDelegate) @MainActor @preconcurrency public protocol ASAuthorizationControllerDelegate: NSObjectProtocol {
+  @objc(authorizationController:didCompleteWithAuthorization:) optional func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization)
+  @objc(authorizationController:didCompleteWithError:) optional func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: any Error)
 }
-extension ASAuthorizationControllerDelegate {
-  public func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization) {}
-  public func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: any Error) {}
-}
-@MainActor @preconcurrency public protocol ASAuthorizationControllerPresentationContextProviding: AnyObject { func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor }
+/*@objc(ASAuthorizationControllerPresentationContextProviding)*/ @MainActor @preconcurrency public protocol ASAuthorizationControllerPresentationContextProviding: AnyObject { /*@objc(presentationAnchorForAuthorizationController:)*/ func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor }
 
-@MainActor @preconcurrency open class ASAuthorizationController: NSObject {
+/*@objc(ASAuthorizationController)*/ @MainActor @preconcurrency open class ASAuthorizationController: NSObject {
   public struct RequestOptions: OptionSet, Sendable { public let rawValue: UInt; public init(rawValue: UInt) { self.rawValue = rawValue }; public static let preferImmediatelyAvailableCredentials = Self(rawValue: 1) }
-  public let authorizationRequests: [ASAuthorizationRequest]
-  open weak var delegate: (any ASAuthorizationControllerDelegate)?
-  open weak var presentationContextProvider: (any ASAuthorizationControllerPresentationContextProviding)?
+  /*@objc*/ public let authorizationRequests: [ASAuthorizationRequest]
+  /*@objc*/ open weak var delegate: (any ASAuthorizationControllerDelegate)?
+  /*@objc*/ open weak var presentationContextProvider: (any ASAuthorizationControllerPresentationContextProviding)?
   /// iOS keeps a controller until its answer has come.
   private static var running: [ASAuthorizationController] = []
-  public init(authorizationRequests: [ASAuthorizationRequest]) { self.authorizationRequests = authorizationRequests; super.init() }
-  open func performRequests() { performRequests(options: []) }
+  /*@objc*/ public init(authorizationRequests: [ASAuthorizationRequest]) { self.authorizationRequests = authorizationRequests; super.init() }
+  /*@objc*/ open func performRequests() { performRequests(options: []) }
   open func performRequests(options: RequestOptions) {
     guard !Self.running.contains(where: { $0 === self }) else { return }
     Self.running.append(self)
@@ -111,13 +108,13 @@ extension ASAuthorizationControllerDelegate {
   }
   /// Waits for a passkey in the keyboard's suggestions. Nobody picks one, so nothing happens until cancel().
   open func performAutoFillAssistedRequests() { if !Self.running.contains(where: { $0 === self }) { Self.running.append(self) } }
-  open func cancel() { end(.failure(ASAuthorizationError(.canceled))) }
+  /*@objc*/ open func cancel() { end(.failure(ASAuthorizationError(.canceled))) }
   private func end(_ result: Result<ASAuthorization, any Error>) {
     guard let index = Self.running.firstIndex(where: { $0 === self }) else { return }
     Self.running.remove(at: index)
     switch result {
-    case .success(let authorization): delegate?.authorizationController(controller: self, didCompleteWithAuthorization: authorization)
-    case .failure(let error): delegate?.authorizationController(controller: self, didCompleteWithError: error)
+    case .success(let authorization): delegate?.authorizationController?(controller: self, didCompleteWithAuthorization: authorization)
+    case .failure(let error): delegate?.authorizationController?(controller: self, didCompleteWithError: error)
     }
   }
   public static func answer(_ requests: [ASAuthorizationRequest]) -> Result<ASAuthorization, any Error> {
