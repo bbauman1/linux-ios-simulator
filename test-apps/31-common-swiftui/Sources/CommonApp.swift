@@ -18,6 +18,9 @@ struct CommonApp: App {
             case "events": EventsPage()
             case "pager": PagerPage()
             case "moved": MovedPage()
+            case "widths": WidthsPage()
+            case "blurs": BlursPage()
+            case "springs": SpringsPage()
             default: ShapesPage()
             }
         }

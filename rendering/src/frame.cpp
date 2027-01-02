@@ -542,6 +542,36 @@ private:
     void onDrawRect(const SkRect &r, const SkPaint &p) override { images |= (is_large_gradient(p, SkRect::MakeWH(1e4f, 1e4f)) || is_row_gradient(p)) && !r.isEmpty(); }
 };
 
+// Records a layer's contents again. A material that comes first in it has nothing behind it, so it is only a color.
+class WithPlain final : public SkPaintFilterCanvas {
+public:
+    explicit WithPlain(SkCanvas *to) : SkPaintFilterCanvas(to) {}
+
+private:
+    mutable bool drawn_ = false;
+    SaveLayerStrategy getSaveLayerStrategy(const SaveLayerRec &rec) override {
+        // A copy of nothing
+        if (!drawn_ && (rec.fSaveLayerFlags & SkCanvas::kInitWithPrevious_SaveLayerFlag)) return SkPaintFilterCanvas::getSaveLayerStrategy(SaveLayerRec(rec.fBounds, rec.fPaint, rec.fBackdrop, rec.fSaveLayerFlags & ~SkCanvas::kInitWithPrevious_SaveLayerFlag));
+        return SkPaintFilterCanvas::getSaveLayerStrategy(rec);
+    }
+    bool onFilter(SkPaint &) const override { drawn_ = true; return true; }
+    void onDrawDrawable(SkDrawable *d, const SkMatrix *m) override {
+        if (is_recorded(d)) { d->draw(this, m); return; }
+        if (!drawn_ && d->getTypeName() && !std::strcmp(d->getTypeName(), "SrLive")) if (const auto &plain = ((LiveDrawable *)d)->plain) {
+            SkPaint paint;
+            paint.setColor4f(plain->color);
+            this->save();
+            if (m) this->concat(*m);
+            this->drawRect(plain->area, paint);
+            this->restore();
+            return;
+        }
+        drawn_ = true;
+        SkNWayCanvas::onDrawDrawable(d, m);
+    }
+    void onDrawPicture(const SkPicture *p, const SkMatrix *m, const SkPaint *paint) override { SkCanvas::onDrawPicture(p, m, paint); }
+};
+
 // The transform of the first thing that is drawn
 class FirstMatrix final : public SkPaintFilterCanvas {
 public:
@@ -626,13 +656,14 @@ private:
 
 void in_parallel(int count, const std::function<void(int)> &work) { Pool::shared().run(count, work); }
 void sr_thread_yields(bool yields) { Pool::yields = yields; }
-void draw_reading(SkCanvas *canvas, const SkRect &area, std::function<void(SkCanvas *)> draw, uint64_t key, const void *cache, const SkRect &tight) {
+void draw_reading(SkCanvas *canvas, const SkRect &area, std::function<void(SkCanvas *)> draw, uint64_t key, const void *cache, const SkRect &tight, std::optional<Plain> plain) {
     auto d = sk_make_sp<LiveDrawable>();
     d->draw = std::move(draw);
     d->area = d->whole = area;
     d->key = key;
     d->cache = cache;
     d->tight = tight;
+    d->plain = plain;
     canvas->drawDrawable(d.get());
 }
 void draw_whole(SkCanvas *canvas, sk_sp<SkPicture> p) {
@@ -1400,7 +1431,16 @@ private:
     sk_sp<SkDrawable> flattened(SkDrawable *content) {
         Search search;
         content->draw(&search);
-        if (search.reads) return nullptr;
+        sk_sp<SkDrawable> again;
+        if (search.reads) {
+            SkPictureRecorder recorder;
+            WithPlain plain(recorder.beginRecording(SkRect::MakeLTRB(-1e6f, -1e6f, 1e6f, 1e6f)));
+            content->draw(&plain);
+            again = recorder.finishRecordingAsDrawable(), content = again.get();
+            Search still;
+            content->draw(&still);
+            if (still.reads) return nullptr;
+        }
         TRACE(trace, "flat layer");
         FrameCanvas inside(surface_);
         inside.records_ = true, inside.screen_ = screen_;
@@ -1472,7 +1512,14 @@ private:
             if (!area.isEmpty() && flat.isScaleTranslate()) {
                 TRACE(looking, "look for its picture");
                 const auto contents = [&](SkCanvas *c) { content->draw(c); };
-                if (auto what = fingerprint(contents, from)) {
+                if (SkIRect reach; auto what = fingerprint(contents, from, nullptr, &reach)) {
+                    // A page that slides out of sight is cut to its own shape, but not the picture on it. Only the page needs room.
+                    if (!shader && !varies) for (SkIRect *r : {&area, &needed, &most}) {
+                        const SkIPoint corner = r->topLeft();
+                        if (!r->intersect(reach)) { r->setEmpty(); continue; }
+                        if (r != &needed) r->fLeft = corner.x() + (r->left() - corner.x()) / 48 * 48, r->fTop = corner.y() + (r->top() - corner.y()) / 48 * 48;
+                    }
+                    if (area.isEmpty() && !shader) return;
                     kept = &kept_layer(*what);
                     if (!kept->image && !from.isZero()) {
                         // The layer may move while what it shows stays in place, as a header does that follows the scrolling.

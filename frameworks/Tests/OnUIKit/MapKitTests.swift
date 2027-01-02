@@ -169,7 +169,7 @@ nonisolated final class Hearing: MKPolylineRenderer {
     typealias Turn = @convention(c) (Double) -> Void; typealias Loading = @convention(c) () -> UnsafePointer<CChar>?
     let turn = unsafeBitCast(dlsym(nil, "tapsim_set_heading")!, to: Turn.self), loading = unsafeBitCast(dlsym(nil, "tapsim_is_loading")!, to: Loading.self)
     map.setUserTrackingMode(.followWithHeading, animated: false); turn(90); soon("turns with the compass") { abs(map.camera.heading - 90) < 1 && map.userLocation.heading?.trueHeading == 90 }
-    map.setUserTrackingMode(.none, animated: false); turn(180); RunLoop.main.run(until: Date().addingTimeInterval(0.3)); check(abs(map.camera.heading - 90) < 1, "and no longer when told not to")
+    map.userTrackingMode = .none; turn(180); RunLoop.main.run(until: Date().addingTimeInterval(0.3)); check(abs(map.camera.heading - 90) < 1, "and no longer when told not to")
     map.camera.heading = 0; soon("nothing left to load") { loading() == nil }
     // Places of the map itself
     let own = MKMapView(frame: window.bounds), ear = Watcher(); own.delegate = ear; own.setRegion(.init(center: .init(latitude: 41.9, longitude: 12.5), span: .init(latitudeDelta: 4, longitudeDelta: 4)), animated: false); window.addSubview(own); own.layoutIfNeeded()
@@ -196,6 +196,7 @@ nonisolated final class Hearing: MKPolylineRenderer {
     // UIKit makes any view with a frame alone
     final class Dot: MKAnnotationView { override init(annotation: (any MKAnnotation)?, reuseIdentifier: String?) { super.init(annotation: annotation, reuseIdentifier: reuseIdentifier); canShowCallout = true }; required init?(coder: NSCoder) { nil } }
     let bare = MKAnnotationView(frame: CGRect(x: 1, y: 2, width: 30, height: 40)); same(bare.frame, CGRect(x: 1, y: 2, width: 30, height: 40), "a frame alone"); check(bare.annotation == nil, "no place"); check(Dot(frame: .zero).canShowCallout, "through its own initializer")
+    let packed = NSValue(mkCoordinate: .init(latitude: 1.5, longitude: -2.25)).mkCoordinateValue; check(packed.latitude == 1.5 && packed.longitude == -2.25 && NSValue(mkCoordinateSpan: .init(latitudeDelta: 3, longitudeDelta: 4)).mkCoordinateSpanValue.longitudeDelta == 4, "places in values")
     finish("MapKitTests")
   }
 }

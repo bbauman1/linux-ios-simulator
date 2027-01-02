@@ -43,6 +43,13 @@ import Foundation
     check(near(a.pitch, .pi / 6) && near(a.roll, atan2(0.5, 0.7071067811865476)) && near(a.yaw, 0), "pitch and roll: \(a.pitch) \(a.roll)")
     copy.multiply(byInverseOf: a); check(near(copy.pitch, 0) && near(copy.roll, 0) && near(copy.quaternion.w, 1) && !near(a.pitch, 0), "against itself")
     let b = a.copy() as! CMAttitude; b.multiply(byInverseOf: flat.attitude); check(near(b.pitch, a.pitch) && near(b.roll, a.roll), "against flat")
+
+    // Motion & Fitness: with no screen that could ask, the answer is yes. Nothing is found all the same.
+    check(CMMotionActivityManager.authorizationStatus() == .notDetermined && CMPedometer.authorizationStatus() == .notDetermined, "not asked yet")
+    let answer = DispatchSemaphore(value: 0); nonisolated(unsafe) var code = 0
+    CMMotionActivityManager().queryActivityStarting(from: Date(), to: Date(), to: queue) { _, error in code = (error as NSError?)?.code ?? 0; answer.signal() }
+    check(answer.wait(timeout: .now() + 5) == .success && code == Int(CMErrorNotAvailable.rawValue), "no activities, and not refused")
+    check(CMMotionActivityManager.authorizationStatus() == .authorized && CMPedometer.authorizationStatus() == .authorized, "allowed for all of them")
     finish("motion")
   }
 }
