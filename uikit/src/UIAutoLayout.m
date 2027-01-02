@@ -483,6 +483,7 @@ static CGFloat Pixel(CGFloat v) { CGFloat s = UIScreen.mainScreen.scale; return 
 - (CGFloat)simLastBaseline { UIView *v = self.viewForLastBaselineLayout; return !v || v == self || ![v isDescendantOfView:self] ? 0 : self.bounds.size.height - CGRectGetMaxY([self convertRect:v.bounds fromView:v]) + v.simLastBaseline; }
 - (BOOL)simBaseline:(CGFloat *)below last:(BOOL)last { return NO; }
 - (BOOL)simSetLayoutWidth:(CGFloat)w { return NO; }
+- (CGFloat)simGivenWidth { return 0; }
 - (BOOL)simWrapsText { return NO; }
 
 static void UpdateConstraints(UIView *v) {
@@ -872,6 +873,7 @@ Y(lastBaselineAnchor, NSLayoutAttributeLastBaseline)
 - (CGSize)systemLayoutSizeFittingSize:(CGSize)t withHorizontalFittingPriority:(UILayoutPriority)hp verticalFittingPriority:(UILayoutPriority)vp {
   UpdateConstraints(self);
   CGSize out = CGSizeZero;
+  NSMapTable<UIView *, NSNumber *> *before = [NSMapTable strongToStrongObjectsMapTable];
   for (int round = 0; round < 3; round++) {
     SIMSolver *s = SIMSolverCreate();
     Expr w = Variable(SIMSolverNewVariable(s)), h = Variable(SIMSolverNewVariable(s));
@@ -886,13 +888,19 @@ Y(lastBaselineAnchor, NSLayoutAttributeLastBaseline)
     [p fit:w to:own.width view:self axis:UILayoutConstraintAxisHorizontal];
     [p fit:h to:own.height view:self axis:UILayoutConstraintAxisVertical];
     BOOL again = NO;
-    for (UIView *v in [p run]) if (!v.translatesAutoresizingMaskIntoConstraints) again |= [v simSetLayoutWidth:[p rectOf:v].size.width];
+    for (UIView *v in [p run]) {
+      if (v.translatesAutoresizingMaskIntoConstraints) continue;
+      CGFloat had = v.simGivenWidth;
+      again |= [v simSetLayoutWidth:[p rectOf:v].size.width];
+      if (v.simGivenWidth != had && ![before objectForKey:v]) [before setObject:@(had) forKey:v];
+    }
     out = CGSizeMake(SIMCeilToPixel([p value:w]), SIMCeilToPixel([p value:h]));
     SIMSolverFree(s);
     if (!again) break;
   }
-  // This was a trial; the real width comes from the next real layout.
-  [self simMarkLayoutDirty];
+  // This was a trial, so texts get their real widths back. Nothing asks for a layout: a view may measure
+  // another one in its intrinsicContentSize, in the middle of a layout, which would then never end.
+  for (UIView *v in before) [v simSetLayoutWidth:[before objectForKey:v].doubleValue];
   return out;
 }
 @end

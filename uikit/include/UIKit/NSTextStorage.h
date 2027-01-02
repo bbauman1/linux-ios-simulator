@@ -20,6 +20,8 @@ enum { NSAttachmentCharacter = 0xFFFC };
 - (CGRect)attachmentBoundsForTextContainer:(nullable NSTextContainer *)textContainer proposedLineFragment:(CGRect)lineFrag glyphPosition:(CGPoint)position characterIndex:(NSUInteger)charIndex;
 - (nullable UIImage *)imageForBounds:(CGRect)imageBounds textContainer:(nullable NSTextContainer *)textContainer characterIndex:(NSUInteger)charIndex;
 @end
+@interface NSTextAttachment (NSTextAttachmentForObjectiveC) <NSSecureCoding>
+@end
 @interface NSAttributedString (NSAttributedStringAttachmentConveniences)
 + (NSAttributedString *)attributedStringWithAttachment:(NSTextAttachment *)attachment;
 @end

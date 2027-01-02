@@ -103,7 +103,7 @@ SrLayer *commit(SrLayer *root) {
 
 // `done` isn't asked, because that is set by the thread that is busy.
 bool moves(const SrLayer *l, double time, int portals) {
-    if (l->props[SR_SPEED][0] == 0) return false;
+    if (l->props[SR_SPEED][0] == 0 || (portals == 0 && stays_hidden(l))) return false;
     if (!l->animations.empty()) {
         const double local = sr_layer_convert_time(l, time);
         for (auto &a : l->animations) if (a->speed != 0 && !a->finished(local)) return true;

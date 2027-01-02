@@ -17,6 +17,8 @@ struct ItemTraits {
     var isImage = false
     /// Something to press, unlike plain text, which gets tighter glass in a bar.
     var isButton = false
+    /// A stack in a bar whose parts are buttons, which bring their own room.
+    var holdsBarButtons = false
     /// Set for text: its extra space between lines, which also separates stacked texts.
     var textLeading: CGFloat?
     var top: TextEdge?, bottom: TextEdge?
@@ -52,6 +54,8 @@ struct RareTraits {
     /// In a bar, its glass is hidden while its menu lies there.
     var isUnderMenu = false
     var section: SectionTrait?
+    /// What `sectionActions` gave the section that this is in.
+    var sectionActions: AnyView?
     /// Removes the row, from `ForEach.onDelete`.
     var delete: (@MainActor () -> Void)?
     var swipeActions: [RowActions] = []

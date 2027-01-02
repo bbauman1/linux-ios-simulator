@@ -1,4 +1,5 @@
 @_implementationOnly import CBullet
+import ModelIO
 import Metal
 public enum SCNFilterMode: Int, Sendable { case none, nearest, linear }
 public enum SCNWrapMode: Int, Sendable { case clamp = 1, `repeat`, clampToBorder, mirror }
@@ -109,9 +110,9 @@ open class SCNMaterialProperty: NSObject {
     set { let old = tweens.seen("intensity", SIMD4(repeating: Float(bright))); bright = newValue; tweens.change("intensity", from: old) }
   }
   var seenIntensity: Float { _moves.seen("intensity", tweens.seen("intensity", SIMD4(repeating: Float(bright)))).x }
-  open var minificationFilter = SCNFilterMode.linear
+  open var minificationFilter = SCNFilterMode.linear { didSet { Changes.note() } }
   open var magnificationFilter = SCNFilterMode.linear { didSet { Changes.note() } }
-  open var mipFilter = SCNFilterMode.nearest { didSet { Changes.note() } }
+  open var mipFilter = SCNFilterMode.none { didSet { Changes.note() } }
   open var contentsTransform = SCNMatrix4Identity { didSet { Changes.note() } }
   open var wrapS = SCNWrapMode.clamp { didSet { Changes.note() } }
   open var wrapT = SCNWrapMode.clamp { didSet { Changes.note() } }
@@ -159,6 +160,7 @@ open class SCNMaterialProperty: NSObject {
     case let i as CGImage where isTruly(i, CGImage.self): i
     case let s as String: (UIImage(named: s) ?? UIImage(contentsOfFile: s) ?? Bundle.main.path(forResource: s, ofType: nil).flatMap { UIImage(contentsOfFile: $0) })?.cgImage
     case let u as URL: UIImage(contentsOfFile: u.path)?.cgImage
+    case let t as MDLTexture: t._simPicture
     case let l as CALayer:
       UIGraphicsImageRenderer(size: l.bounds.size).image { l.render(in: $0.cgContext) }.cgImage
     default: nil
@@ -208,10 +210,13 @@ open class SCNMaterial: NSObject, NSCopying {
   public required init?(coder: NSCoder) { nil }
   var all: [SCNMaterialProperty] { [diffuse, ambient, specular, emission, transparent, reflective, multiply, normal, displacement, ambientOcclusion, selfIllumination, metalness, roughness, clearCoat, clearCoatRoughness, clearCoatNormal] }
   var moving: Bool { let now = CACurrentMediaTime(); var any = tweens.active(at: now); if _moves.active(at: now) { any = true }; for p in all where p.moving { any = true }; return any }
+  /// Many nodes can share a material, which is asked once in each frame.
+  func moves(at time: Double) -> Bool { if asked.time != time { asked = (time, moving) }; return asked.moves }
+  private var asked = (time: -1.0, moves: false)
   open func copy(with zone: NSZone? = nil) -> Any {
     let c = SCNMaterial()
     for (a, b) in zip(all, c.all) {
-      b.contents = a.contents; b.intensity = a.intensity; b.contentsTransform = a.contentsTransform; (b.wrapS, b.wrapT, b.magnificationFilter, b.mipFilter) = (a.wrapS, a.wrapT, a.magnificationFilter, a.mipFilter)
+      b.contents = a.contents; b.intensity = a.intensity; b.contentsTransform = a.contentsTransform; (b.wrapS, b.wrapT, b.minificationFilter, b.magnificationFilter, b.mipFilter) = (a.wrapS, a.wrapT, a.minificationFilter, a.magnificationFilter, a.mipFilter)
     }
     (c.name, c.lightingModel, c.shininess, c.transparency, c.transparencyMode, c.isDoubleSided, c.fillMode, c.cullMode, c.blendMode) = (name, lightingModel, shininess, transparency, transparencyMode, isDoubleSided, fillMode, cullMode, blendMode)
     (c.shaderModifiers, c.program, c.arguments, c.fresnelExponent) = (shaderModifiers, program, arguments, fresnelExponent)
@@ -252,7 +257,9 @@ open class SCNLight: NSObject, NSCopying {
     if temperature == 6500 { return .one }
     let c = simd_max(glow(Double(temperature)) / glow(6500), .zero); return SIMD3<Float>(c / max(c.max(), 1e-6))
   }
-  open var castsShadow = false { didSet { Changes.note() } }
+  open var castsShadow = false { didSet { if castsShadow { Self.anyShadows = true }; Changes.note() } }
+  /// Whether any light ever cast shadows. Until then, nothing outside the picture matters.
+  nonisolated(unsafe) static var anyShadows = false
   open var shadowColor: Any = UIColor.black { didSet { Changes.note() } }
   open var shadowRadius: CGFloat = 3 { didSet { Changes.note() } }
   open var shadowMapSize = CGSize.zero, shadowSampleCount = 0, shadowMode = SCNShadowMode.forward, shadowBias: CGFloat = 1, automaticallyAdjustsShadowProjection = true, maximumShadowDistance: CGFloat = 100, forcesBackFaceCasters = false, sampleDistributedShadowMaps = false, shadowCascadeCount = 1, shadowCascadeSplittingFactor: CGFloat = 0.15

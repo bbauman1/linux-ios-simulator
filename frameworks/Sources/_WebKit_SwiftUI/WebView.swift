@@ -27,6 +27,26 @@ import _SwiftUI_UIKit
 /// Holds the page's view, which can only be in one place: the newest one gets it.
 private final class Holder: UIView {
   var watches: [any GeometryWatching] = []
+  /// The scroll that was asked for and not done yet, because the page wasn't there.
+  private var wanted: ScrollPosition?, last: ScrollPosition?
+  func go(to position: ScrollPosition?, in scroll: UIScrollView) {
+    guard let position, position != last else { return }
+    (last, wanted) = (position, position)
+    goOn(in: scroll)
+  }
+  private func goOn(in scroll: UIScrollView) {
+    guard let position = wanted, scroll.contentSize.height > 0, scroll.bounds.height > 0 else { return }
+    let i = scroll.adjustedContentInset, size = scroll.contentSize, room = scroll.bounds.size
+    let least = CGPoint(x: -i.left, y: -i.top), most = CGPoint(x: max(least.x, size.width + i.right - room.width), y: max(least.y, size.height + i.bottom - room.height))
+    var to = scroll.contentOffset
+    switch position.edge { case .top: to.y = least.y; case .bottom: to.y = most.y; case .leading: to.x = least.x; case .trailing: to.x = most.x; case nil: break }
+    if let x = position.x { to.x = x - i.left }
+    if let y = position.y { to.y = y - i.top }
+    // A page that is still loading can be too short.
+    if to.y <= most.y && to.x <= most.x { wanted = nil }
+    to = CGPoint(x: min(max(to.x, least.x), most.x), y: min(max(to.y, least.y), most.y))
+    if to != scroll.contentOffset { scroll.setContentOffset(to, animated: false) }
+  }
   private var tokens: [NSKeyValueObservation] = []
   func follow(_ scroll: UIScrollView) {
     let look: @Sendable () -> Void = { [weak self, weak scroll] in
@@ -35,9 +55,10 @@ private final class Holder: UIView {
         let insets = scroll.adjustedContentInset
         let now = ScrollGeometry(contentOffset: scroll.contentOffset, contentSize: scroll.contentSize, contentInsets: EdgeInsets(top: insets.top, leading: insets.left, bottom: insets.bottom, trailing: insets.right), containerSize: scroll.bounds.size)
         for watch in self.watches { watch.look(at: now) }
+        if scroll.isDragging { self.wanted = nil }
       }
     }
-    tokens = [scroll.observe(\.contentOffset) { _, _ in look() }, scroll.observe(\.contentSize) { _, _ in look() }, scroll.observe(\.bounds) { _, _ in look() }]
+    tokens = [scroll.observe(\.contentOffset) { _, _ in look() }, scroll.observe(\.contentSize) { [weak self] scroll, _ in look(); MainActor.assumeIsolated { self?.goOn(in: scroll) } }, scroll.observe(\.bounds) { _, _ in look() }]
   }
   override func layoutSubviews() { super.layoutSubviews(); for view in subviews { view.frame = bounds } }
 }
@@ -52,9 +73,10 @@ private struct Surface: UIViewRepresentable {
     for (old, new) in zip(holder.watches, settings.watches) { new.goOn(from: old) }
     holder.watches = settings.watches
     if view.superview !== holder { for old in holder.subviews { old.removeFromSuperview() }; holder.addSubview(view); holder.setNeedsLayout(); holder.follow(view.scrollView) }
+    holder.go(to: settings.position?.wrappedValue, in: view.scrollView)
   }
 }
-private struct Settings { var swipes = true, previews = true, isBare = false, watches: [any GeometryWatching] = [] }
+private struct Settings { var swipes = true, previews = true, isBare = false, position: Binding<ScrollPosition>?, watches: [any GeometryWatching] = [] }
 @MainActor private protocol GeometryWatching: AnyObject {
   func look(at geometry: ScrollGeometry)
   func goOn(from old: any GeometryWatching)
@@ -82,6 +104,10 @@ extension View {
   nonisolated public func webViewOnScrollGeometryChange<T: Hashable>(for type: T.Type, of transform: @escaping (ScrollGeometry) -> T, action: @escaping (_ oldValue: T, _ newValue: T) -> Void) -> some View {
     transformEnvironment(\.webViewSettings) { $0.watches.append(GeometryWatch(transform, action)) }
   }
+  /// Scrolls the page to an edge or a point. Views with an id don't exist in it.
+  nonisolated public func webViewScrollPosition(_ position: Binding<ScrollPosition>) -> some View { transformEnvironment(\.webViewSettings) { $0.position = position } }
+  /// An iPhone has none of the inputs this is about, such as a look or a hand gesture.
+  nonisolated public func webViewScrollInputBehavior(_ behavior: ScrollInputBehavior, for input: ScrollInputKind) -> some View { self }
   // These build and change nothing: Chromium decides about them.
   nonisolated public func webViewMagnificationGestures(_ value: WebView.MagnificationGesturesBehavior) -> some View { self }
   nonisolated public func webViewElementFullscreenBehavior(_ value: WebView.ElementFullscreenBehavior) -> some View { self }

@@ -155,3 +155,8 @@ extension JournalingSuggestionsConfiguration { public enum NotificationSchedule:
   case custom
   case off
 } }
+extension View {
+  /// Nothing suggests moments here, so the picker closes at once.
+  public func journalingSuggestionsPicker(isPresented: Binding<Bool>, onCompletion: @escaping (JournalingSuggestion) async -> Void) -> some View { _closesAtOnce(isPresented, "suggestions for a journal") }
+  public func journalingSuggestionsPicker(isPresented: Binding<Bool>, journalingSuggestionToken: JournalingSuggestionPresentationToken?, onCompletion: @escaping (JournalingSuggestion) async -> Void) -> some View { _closesAtOnce(isPresented, "suggestions for a journal") }
+}

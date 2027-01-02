@@ -65,6 +65,23 @@ import Testing
         #expect(h.labels.contains("Count 1") && !h.labels.contains("Add"))
     }
 
+    final class Draft: ObservableObject { @Published var title = "Untitled" }
+    struct DraftCommands: Commands {
+        let log: Log
+        @FocusedObject private var draft: Draft?
+        var body: some Commands {
+            CommandMenu("Draft") { Button("Rename") { $draft?.title.wrappedValue = "Plan"; log.events.append(draft?.title ?? "none") }.keyboardShortcut("r").disabled(draft == nil) }
+        }
+    }
+    @Test func commandsGetTheObjectOfTheScene() {
+        let log = Log(), draft = Draft()
+        let h = phone(windowView(of: WindowGroup { Text("Page").focusedSceneObject(draft) }.commands { DraftCommands(log: log) }))
+        #expect(h.pressKey("command+r") && log.events == ["Plan"] && draft.title == "Plan")
+        let without = phone(windowView(of: WindowGroup { Text("Page") }.commands { DraftCommands(log: log) }))
+        _ = without.pressKey("command+r")
+        #expect(log.events == ["Plan"])
+    }
+
     struct CountingCommands: Commands {
         let log: Log
         @State private var count = 0

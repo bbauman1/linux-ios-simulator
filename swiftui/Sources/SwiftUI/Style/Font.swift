@@ -29,7 +29,7 @@ public struct Font: Hashable, Sendable {
     }
     public enum Design: Hashable, Sendable { case `default`, serif, rounded, monospaced }
     enum Base: Hashable, Sendable {
-        case system(CGFloat), style(TextStyle), custom(String, CGFloat, relativeTo: TextStyle?)
+        case system(CGFloat), style(TextStyle), custom(String, CGFloat, relativeTo: TextStyle?), inherited
     }
     var base: Base
     var design = Design.default
@@ -57,6 +57,39 @@ public struct Font: Hashable, Sendable {
     private func with(_ change: (inout Font) -> Void) -> Font { var copy = self; change(&copy); return copy }
     public func weight(_ weight: Weight) -> Font { with { $0.weight = weight } }
     public func bold() -> Font { weight(.bold) }
+    /// Without it, the font has its usual weight, and headlines lose their emphasis too.
+    public func bold(_ isActive: Bool) -> Font { isActive ? bold() : base == .style(.headline) ? weight(.regular) : with { $0.weight = nil } }
+    public func italic(_ isActive: Bool) -> Font { with { $0.isItalic = isActive } }
+    public func monospaced(_ isActive: Bool) -> Font { isActive ? monospaced() : with { if $0.design == .monospaced { $0.design = .default } } }
+    public func smallCaps(_ isActive: Bool) -> Font { with { $0.capitals = isActive ? .all : nil } }
+    public func lowercaseSmallCaps(_ isActive: Bool) -> Font { isActive ? lowercaseSmallCaps() : with { $0.capitals = $0.capitals == .lowercase || $0.capitals == nil ? nil : .uppercase } }
+    public func uppercaseSmallCaps(_ isActive: Bool) -> Font { isActive ? uppercaseSmallCaps() : with { $0.capitals = $0.capitals == .uppercase || $0.capitals == nil ? nil : .lowercase } }
+    /// A fixed size, also for a text style, which then no longer follows the reader's text size.
+    public func pointSize(_ size: CGFloat) -> Font {
+        with {
+            $0.factor = 1
+            switch base {
+            case .custom(let name, _, _): $0.base = .custom(name, size, relativeTo: nil)
+            case .style(.headline): $0.base = .system(size); $0.weight = weight ?? .semibold
+            case .style, .system, .inherited: $0.base = .system(size)
+            }
+        }
+    }
+    /// The font that the views around give to text.
+    public static var `default`: Font { Font(base: .inherited) }
+    /// With the changes made to `Font.default` applied to the font it stands for.
+    func over(_ outer: Font?) -> Font {
+        guard base == .inherited else { return self }
+        var font = outer ?? .body
+        if design != .default { font.design = design }
+        if let weight { font.weight = weight }
+        if let capitals { font.capitals = capitals }
+        if spacing != .standard { font.spacing = spacing }
+        font.isItalic = font.isItalic || isItalic
+        font.monospacedDigits = font.monospacedDigits || monospacedDigits
+        font.factor *= factor
+        return font
+    }
     public func italic() -> Font { with { $0.isItalic = true } }
     public func monospaced() -> Font { with { $0.design = .monospaced } }
     public func smallCaps() -> Font { with { $0.capitals = .all } }
@@ -68,10 +101,12 @@ public struct Font: Hashable, Sendable {
     public func monospacedDigit() -> Font { with { $0.monospacedDigits = true } }
 
     func resolve(in env: EnvironmentValues) -> ResolvedFont {
+        if base == .inherited { return over(env.font.flatMap { $0.base == .inherited ? nil : $0 }).resolve(in: env) }
         let setting = env.dynamicTypeSize.rawValue
         var font: ResolvedFont
         switch base {
         case .system(let size): font = ResolvedFont(size: size)
+        case .inherited: font = ResolvedFont(size: TextStyle.body.sizes[setting])
         case .style(let style): font = ResolvedFont(size: style.sizes[setting], weight: style == .headline ? 600 : 400)
             // Text styles space their lines a little wider than the font alone.
             let extra = max(0, Self.lineHeights[style]! / style.sizes[3] - 1.193359375)
@@ -105,6 +140,9 @@ extension Font {
         public var isMonospaced: Bool { font.design == .monospaced }
         public var isLowercaseSmallCaps: Bool { capitals == .all || capitals == .lowercase }
         public var isUppercaseSmallCaps: Bool { capitals == .all || capitals == .uppercase }
+        public var isSmallCaps: Bool { capitals == .all }
+        /// Always the standard one, because our fonts have no other widths.
+        public var width: Width { .standard }
     }
 
     public func resolve(in context: Context) -> Resolved {
@@ -127,4 +165,15 @@ extension EnvironmentValues {
     public var monospacedDigits = false
     /// Extra space between lines.
     public var leading: CGFloat = 0
+    /// For `textScale(.secondary)`: sizes from the height of an H on iOS 18.0 and 27.2, and heavier, so that the strokes are as thick as in the full size.
+    var secondary: ResolvedFont {
+        let measured: [(CGFloat, CGFloat)] = [(12, 9.5), (17, 13.7), (28, 20.4), (34, 23.6), (40, 26)]
+        var font = self
+        if size <= 12 { font.size = size * 9.5 / 12 } else if size >= 40 { font.size = size * 0.65 } else {
+            let i = measured.firstIndex { $0.0 >= size }!, (x0, y0) = measured[i - 1], (x1, y1) = measured[i]
+            font.size = y0 + (y1 - y0) * (size - x0) / (x1 - x0)
+        }
+        font.weight = min(900, weight + 100)
+        return font
+    }
 }

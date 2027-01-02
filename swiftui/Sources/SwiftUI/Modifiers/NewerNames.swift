@@ -24,6 +24,7 @@ public struct SearchSuggestionsPlacement: Equatable, Sendable {
     public struct Set: OptionSet, Sendable {
         public let rawValue: Int
         public init(rawValue: Int) { self.rawValue = rawValue }
+        public typealias Element = Set
         public static let content = Set(rawValue: 1), menu = Set(rawValue: 2)
     }
 }
@@ -73,7 +74,7 @@ extension EnvironmentValues {
 
 public struct ScrollGestureAxisLock: Hashable, Sendable {
     let name: String
-    public static let automatic = Self(name: "automatic"), enabled = Self(name: "enabled"), disabled = Self(name: "disabled")
+    public static let automatic = Self(name: "automatic"), enabled = Self(name: "enabled"), disabled = Self(name: "disabled"), directional = Self(name: "directional")
 }
 public enum LayoutDirectionBehavior: Hashable, Sendable {
     case fixed, mirrors(in: LayoutDirection)

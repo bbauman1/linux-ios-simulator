@@ -87,11 +87,6 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 
 @interface UITableView () <UIGestureRecognizerDelegate, SIMSelectsMany>
 @end
-// Measured on iOS 27.2: fainter than separatorColor.
-UIColor *SIMListLine(void) {
-  if (SIMSystemVersion() < 26) return UIColor.separatorColor;
-  return [UIColor colorWithDynamicProvider:^(UITraitCollection *t) { return t.userInterfaceStyle == UIUserInterfaceStyleDark ? [UIColor colorWithRed:84 / 255.0 green:84 / 255.0 blue:88 / 255.0 alpha:0.5] : [UIColor colorWithWhite:0 alpha:0.09]; }];
-}
 @implementation UITableView { BOOL _simCleared;
   SIMSelectionPan *_many;
   UIContextMenuInteraction *_held;
@@ -148,7 +143,7 @@ UIColor *SIMListLine(void) {
 }
 - (void)setSeparatorInset:(UIEdgeInsets)i { _separatorInset = i; _hasInset = YES; for (UITableViewCell *c in _cells.allValues) [c setNeedsLayout]; }
 - (NSValue *)simSeparatorInset { return _hasInset ? [NSValue valueWithUIEdgeInsets:_separatorInset] : nil; }
-- (UIColor *)separatorColor { return _separatorColor ?: SIMListLine(); }
+- (UIColor *)separatorColor { return _separatorColor ?: UIColor.separatorColor; }
 - (void)setDataSource:(id<UITableViewDataSource>)d { _dataSource = d; [self reloadData]; }
 - (void)setDelegate:(id<UITableViewDelegate>)d {
   [super setDelegate:d];
@@ -1082,7 +1077,7 @@ UIColor *SIMListLine(void) {
     }
     if (done) done(f);
   };
-  if (animate) [UIView animateWithDuration:0.3 animations:change completion:after];
+  if (animate) SIMAnimateRows(change, after);
   else [UIView performWithoutAnimation:^{ change(); after(YES); }];
   _updating = NO;
   [self setNeedsLayout];

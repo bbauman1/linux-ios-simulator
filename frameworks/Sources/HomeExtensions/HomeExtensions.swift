@@ -175,3 +175,5 @@ public struct HomeAccessoryTroubleshooting: HomeContent, @unchecked Sendable {
   init() {}
   public func contactAccessoryManufacturerLink() -> HomeAccessoryTroubleshooting { HomeAccessoryTroubleshooting() }
 }
+private struct HomeContextKey: EnvironmentKey { nonisolated(unsafe) static let defaultValue: HomeContext? = nil }
+extension EnvironmentValues { public var homeContext: HomeContext? { get { self[HomeContextKey.self] } set { self[HomeContextKey.self] = newValue } } }

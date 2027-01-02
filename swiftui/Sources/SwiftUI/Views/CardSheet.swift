@@ -50,7 +50,7 @@ struct CardSheet: View {
         let isClear = hasHeights || usesGlass && size == nil, shape = SheetShape(radius: radius, bottomRadius: foot ?? radius, extra: 0)
         let isOpenBehind = settings.letsTouchesThrough(heights, current?.height ?? full?.height ?? 0)
         return ZStack {
-            Color.black.opacity(isOpenBehind ? 0 : scheme == .dark ? 0.48 : 0.2).ignoresSafeArea().contentShape(Rectangle()).onTapGesture { if !isLocked { item.dismiss() } }
+            Color.black.opacity(isOpenBehind ? 0 : scheme == .dark ? 0.48 : 0.2).ignoresSafeArea().contentShape(Rectangle()).onTapGesture { _ = settings.leaves(item.dismiss) }
                 .accessibilityElement().accessibilityLabel("dismiss popup").accessibilityHidden(isOpenBehind).allowsHitTesting(!isOpenBehind)
             item.content.padding(.vertical, usesGlass && size == nil ? 10 : 0).environment(\.isWideWindow, true).environment(\.hasWindowButtons, false).environment(\.horizontalSizeClass, settings.sizing == .page ? .regular : .compact).environment(\.cardRadius, radius).environment(\.cardFoot, foot).environment(\.sheetFloat, isClear && settings.background == nil ? 1 : 0)
                 .frame(maxWidth: size == nil ? nil : .infinity, maxHeight: size == nil ? nil : .infinity)
@@ -71,7 +71,7 @@ struct CardSheet: View {
                             let wanted = current.height - end, next = heights.indices.min { abs(heights[$0].height - wanted) < abs(heights[$1].height - wanted) }!
                             if next != index { return rest(heights[next].detent) }
                         }
-                        if !isLocked, end > (size?.height ?? 300) * 0.4 { return item.dismiss() }
+                        if end > (size?.height ?? 300) * 0.4, settings.leaves(item.dismiss) { return }
                         withAnimation(.present) { distance = 0 }
                     }, cancelled: { withAnimation(.present) { distance = 0 } })
                 }

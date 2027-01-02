@@ -610,6 +610,31 @@ import Testing
             #expect(abs(width - wanted) < 1, "kind \(kind): \(width)")
         }
     }
+    /// A field in a box that moves, with an effect that has its own animation, stays in its box.
+    @Test func placesDontFollowAModifiersOwnAnimation() {
+        for kind in 0..<3 {
+            struct Content: View {
+                let model: Model, kind: Int
+                var body: some View {
+                    let box = Color.red.frame(width: 20, height: 10)
+                    VStack(spacing: 0) {
+                        Color.clear.frame(height: model.other)
+                        switch kind {
+                        case 0: box.modifier(_ScaleEffect(scale: CGSize(width: 1, height: 1)).animation(nil))
+                        case 1: box.modifier(_ScaleEffect(scale: CGSize(width: 1, height: 1)).animation(.linear(duration: 4)))
+                        default: box.animation(nil) { $0.opacity(0.9) }
+                        }
+                    }
+                }
+            }
+            let model = Model(), player = Player(ViewHost(size: CGSize(width: 100, height: 300), rootView: Content(model: model, kind: kind).frame(maxHeight: .infinity, alignment: .top)))
+            func top(_ node: RenderNode, _ y: Double = 0) -> [Double] { var out = node.children.flatMap { top($0, y + node.frame.minY) }; if case .shape(_, .color(let c), _) = node.content, c.red > 0.9, c.green < 0.5 { out.append(y + node.frame.minY) }; return out }
+            withAnimation(.linear(duration: 1)) { model.other = 100 }
+            player.commit(at: 0)
+            let y = top(player.animator.frame(at: 0.5)).first ?? -1
+            #expect(abs(y - 50) < 1, "kind \(kind): \(y)")
+        }
+    }
     @Test func numbersRollDigitByDigit() {
         struct Content: View { let model: Model; var body: some View { Text(verbatim: String(Int(model.other))).contentTransition(.numericText(value: model.other)) } }
         let model = Model()
@@ -633,5 +658,252 @@ import Testing
         }
         #expect(abs(UnitCurve.easeInOut.value(at: 0.5) - 0.5) < 1e-6)
         #expect(abs(UnitCurve.easeIn.inverse.value(at: UnitCurve.easeIn.value(at: 0.3)) - 0.3) < 1e-6)
+    }
+
+    /// Apple's sheets, covers, alerts and choices, frame by frame: springs without a bounce, at 18 and 22.5.
+    @Test func presentationsMoveAsOnIOS() {
+        struct Page: View { let model: Model, kind: Int
+            var body: some View {
+                Color.clear
+                    .fullScreenCover(isPresented: Binding { kind == 0 && model.isOn } set: { _ in }) { Text("Here") }
+                    .confirmationDialog("Which", isPresented: Binding { kind == 1 && model.isOn } set: { _ in }, titleVisibility: .visible) { Button("Here") {}; Button("Two") {} }
+            }
+        }
+        for (kind, w) in [(0, 18.0), (1, 22.5)] {
+            let model = Model(), player = Player(phone(Page(model: model, kind: kind)))
+            model.isOn = true
+            player.commit(at: 1)
+            func top(_ time: Double) -> CGFloat? {
+                var found: CGFloat?
+                func walk(_ node: RenderNode, _ y: CGFloat) {
+                    if case .text(let text) = node.content, text.string == "Here" { found = found ?? y + node.frame.minY }
+                    node.children.forEach { walk($0, y + node.frame.minY) }
+                }
+                walk(player.animator.frame(at: time), 0)
+                return found
+            }
+            let times = [0, 0.05, 0.1, 0.2, 3], tops = times.map { top(1 + $0)! }, end = tops[4], start = tops[0] - end
+            #expect(kind == 0 ? abs(start - 874) < 1 : start > 180 && start < 320, "\(start)")
+            for (t, y) in zip(times, tops) where t > 0 && t < 1 { #expect(abs((y - end) / start - (1 + w * t) * exp(-w * t)) < 0.01, "\(kind) \(t): \(tops)") }
+        }
+    }
+    @Test(arguments: [18, 27]) func rowsMoveAtTheListsPace(ios: Int) throws {
+        struct Page: View { let model: Model
+            var body: some View { List { if model.isOn { Text("New") }; Text("Old").opacity(model.isOn ? 0.5 : 1) } }
+        }
+        let model = Model(), player = Player(phone(Page(model: model), ios: ios))
+        withAnimation(.linear(duration: 2)) { model.isOn = true }
+        player.commit(at: 1)
+        func old(_ time: Double) -> (y: CGFloat, opacity: Double)? {
+            var found: (CGFloat, Double)?
+            func walk(_ node: RenderNode, _ y: CGFloat, _ opacity: Double) {
+                if case .text(let text) = node.content, text.string == "Old" { found = (y + node.frame.minY, opacity * node.opacity) }
+                node.children.forEach { walk($0, y + node.frame.minY, opacity * $0.opacity) }
+            }
+            walk(player.animator.frame(at: time), 0, 1)
+            return found
+        }
+        let start = try #require(old(1)), middle = try #require(old(1.15)), late = try #require(old(1.6)), end = try #require(old(4))
+        let way = end.y - start.y, part = (middle.y - start.y) / way
+        #expect(way > 40 && abs(late.y - end.y) < 0.2)
+        // An angular frequency of 21 without a bounce, or half of an even curve.
+        #expect(abs(part - (ios == 27 ? 1 - (1 + .pi) * exp(-.pi) : 0.5)) < 0.01, "\(part)")
+        // What is in the row goes on with the app's animation.
+        #expect(late.opacity > 0.5 && late.opacity < 0.95 && start.opacity > end.opacity)
+    }
+    /// The numbers are read off Apple's recording of test app 11: the top of the sheet, and the top and side of the screen behind it.
+    @Test(arguments: [(323, 13, 4.67), (231, 29, 9.67), (121, 49, 14.0)]) func screensSinkBackWithTheFinger(top: Double, down: Double, side: Double) throws {
+        struct Page: View { var body: some View { Color.red.sheet(isPresented: .constant(true)) { Text("Here").frame(maxWidth: .infinity, maxHeight: .infinity).presentationDetents([.medium, .large]) } } }
+        var environment = EnvironmentValues()
+        environment.systemVersion = 18
+        let h = ViewHost(size: CGSize(width: 393, height: 852), safeAreaInsets: EdgeInsets(top: 59, leading: 0, bottom: 34, trailing: 0), environment: environment, rootView: Page())
+        func card() -> CGRect? {
+            func find(_ node: RenderNode, _ y: CGFloat) -> CGRect? {
+                if case .scale(let x, _, .top)? = node.transforms.first, node.frame.width == 393, node.clip != nil { return CGRect(x: 393 * (1 - x) / 2, y: y + node.frame.minY, width: 0, height: 0) }
+                for child in node.children { if let found = find(child, y + node.frame.minY) { return found } }
+                return nil
+            }
+            return find(h.render(), 0)
+        }
+        #expect(card()?.origin == .zero)
+        // At medium height, the sheet begins at 396.
+        h.touchBegan(at: CGPoint(x: 200, y: 450), time: 1)
+        for step in 1...10 { h.touchMoved(at: CGPoint(x: 200, y: 450 - (396 - top) * Double(step) / 10), time: 1 + Double(step) / 10) }
+        let place = try #require(card())
+        #expect(abs(place.minY - down) < 2.5 && abs(place.minX - side) < 0.7, "\(place)")
+        h.touchEnded(at: CGPoint(x: 200, y: 200), time: 5)
+        h.advance(to: 9)
+        #expect(card().map { [0, 59].contains($0.minY) } == true)
+    }
+    /// Measured on iOS: in half a second it grows by 7 percent, and by 13 once the menu is open.
+    @Test(arguments: [18, 27]) func heldViewsGrowBeforeTheirMenuOpens(ios: Int) throws {
+        let h = phone(Color.teal.frame(width: 200, height: 120).contextMenu { Button("Copy") {} }, ios: ios), middle = CGPoint(x: 201, y: 450)
+        func scales(_ node: RenderNode) -> [CGFloat] {
+            node.transforms.compactMap { if case .scale(let x, _, _) = $0, x != 1 { x } else { nil } } + node.children.flatMap(scales)
+        }
+        #expect(scales(h.update()).isEmpty)
+        h.touchBegan(at: middle, time: 0)
+        h.advance(to: 0.05)
+        #expect(scales(h.update()).isEmpty)
+        h.advance(to: 0.15)
+        #expect(scales(h.update()) == [1.07])
+        h.touchMoved(at: CGPoint(x: 201, y: 500), time: 0.2)
+        #expect(scales(h.update()).isEmpty)
+        h.touchEnded(at: CGPoint(x: 201, y: 500), time: 0.3)
+        h.touchBegan(at: middle, time: 1)
+        h.advance(to: 1.2)
+        #expect(scales(h.update()) == [1.07])
+        h.advance(to: 1.6)
+        #expect(h.element(label: "Copy") != nil)
+        #expect(scales(h.update()).contains { abs($0 - 1.13) < 0.001 })
+        #expect(!scales(h.update()).contains(1.07))
+    }
+    /// On iOS 18 an open submenu goes into the button by itself, faster than the menu below it would take it there.
+    @Test func submenusCloseIntoTheButton() throws {
+        struct Page: View {
+            var body: some View { Menu("Open") { Button("One") {}; Button("Two") {}; Menu("More") { Button("Inner") {}; Button("Last") {} } }.frame(maxHeight: .infinity, alignment: .top) }
+        }
+        let h = phone(Page(), ios: 18), player = Player(h)
+        func tap(_ label: String, at time: Double) throws { h.tap(try #require(h.element(label: label))); player.commit(at: time) }
+        func top(of text: String, _ time: Double) -> CGFloat? {
+            func find(_ node: RenderNode, _ y: CGFloat) -> CGFloat? {
+                if case .text(let t) = node.content, t.string == text { return y + node.frame.minY }
+                for child in node.children.reversed() { if let found = find(child, y + node.frame.minY) { return found } }
+                return nil
+            }
+            return find(player.animator.frame(at: time), 0)
+        }
+        try tap("Open", at: 1)
+        try tap("More", at: 3)
+        // The submenu unrolls from the row that was tapped: its rows stay in place, and more of them shows.
+        func shown(_ time: Double) -> CGFloat? {
+            func has(_ node: RenderNode, _ label: String) -> Bool { if case .text(let text) = node.content, text.string == label { return true }; return node.children.contains { has($0, label) } }
+            var least: CGFloat?
+            func walk(_ node: RenderNode) {
+                if let clip = node.clip, node.frame.height > 50, node.frame.height < 300, has(node, "Last"), !has(node, "One") { least = min(least ?? .infinity, clip.boundingRect.height) }
+                node.children.forEach(walk)
+            }
+            walk(player.animator.frame(at: time))
+            return least
+        }
+        let early = try #require(shown(3.02)), half = try #require(shown(3.1)), full = try #require(shown(5))
+        #expect(early < half - 10 && half < full, "\(early) \(half) \(full)")
+        let one = try #require(top(of: "One", 5)), open = try #require(top(of: "Inner", 5))
+        try tap("Inner", at: 6)
+        let later = try #require(top(of: "Inner", 6.1))
+        #expect(abs(try #require(top(of: "One", 6.1)) - one) < 1)
+        #expect(later < open - 20)
+        #expect(top(of: "Inner", 8) == nil)
+    }
+    @Test func lastRowsOfMenusComeLater() throws {
+        struct Page: View { var body: some View { Menu("Open") { Button("One") {}; Button("Two") {}; Button("Three") {} }.frame(maxHeight: .infinity, alignment: .top) } }
+        let h = phone(Page()), player = Player(h)
+        let button = try #require(h.element(label: "Open")).frame
+        h.tap(at: CGPoint(x: button[0] + 5, y: button[1] + 5))
+        player.commit(at: 1)
+        // How much of the menu's panel its clip leaves over.
+        func shown(_ time: Double) -> CGFloat? {
+            func has(_ node: RenderNode) -> Bool { if case .text(let text) = node.content, text.string == "Three" { return true }; return node.children.contains(where: has) }
+            var least: CGFloat?
+            func walk(_ node: RenderNode) {
+                if let clip = node.clip, node.frame.height > 100, node.frame.height < 300, has(node) { least = min(least ?? 2, clip.boundingRect.height / node.frame.height) }
+                node.children.forEach(walk)
+            }
+            walk(player.animator.frame(at: time))
+            return least
+        }
+        let early = try #require(shown(1.03)), later = try #require(shown(1.1)), end = try #require(shown(4))
+        #expect(early < 0.7 && early < later && later < 1 && abs(end - 1) < 0.01, "\(early) \(later) \(end)")
+    }
+    @Test(arguments: [(18, 18.0), (27, 22)]) func pagesMoveAsOnIOS(ios: Int, w: Double) {
+        struct Page: View { let model: Model
+            var body: some View { NavigationStack { Color.clear.navigationDestination(isPresented: Binding { model.isOn } set: { _ in }) { Text("Here") } } }
+        }
+        let model = Model(), player = Player(phone(Page(model: model), ios: ios))
+        model.isOn = true
+        player.commit(at: 1)
+        func leading(_ time: Double) -> CGFloat? {
+            var found: CGFloat?
+            func walk(_ node: RenderNode, _ x: CGFloat) {
+                if case .text(let text) = node.content, text.string == "Here" { found = found ?? x + node.frame.minX }
+                node.children.forEach { walk($0, x + node.frame.minX) }
+            }
+            walk(player.animator.frame(at: time), 0)
+            return found
+        }
+        let times = [0, 0.05, 0.1, 0.2, 3], places = times.map { leading(1 + $0)! }, end = places[4], way = places[0] - end
+        #expect(abs(way - 402) < 1)
+        for (t, x) in zip(times, places) where t > 0 && t < 1 { #expect(abs((x - end) / way - (1 + w * t) * exp(-w * t)) < 0.01, "\(t): \(places)") }
+    }
+    /// Buttons fade in place, the title comes part of the way, and the large title turns into the back button's label. Fitted to a recording.
+    @Test func barsStayWhilePagesMove() {
+        struct Page: View { let model: Model
+            var body: some View {
+                NavigationStack {
+                    List { Text("Row") }.navigationTitle("Contacts").toolbar { Button("Hide") {} }
+                        .navigationDestination(isPresented: Binding { model.isOn } set: { _ in }) { Text("Here").navigationTitle("Ada").navigationBarTitleDisplayMode(.inline) }
+                }
+            }
+        }
+        let model = Model(), player = Player(phone(Page(model: model), ios: 18))
+        /// Middle, height and strength of each drawing of a text.
+        func find(_ string: String, _ time: Double) -> [(x: CGFloat, y: CGFloat, strength: Double, scale: CGFloat)] {
+            var found: [(x: CGFloat, y: CGFloat, strength: Double, scale: CGFloat)] = []
+            func walk(_ node: RenderNode, _ origin: CGPoint, _ opacity: Double, _ scale: CGFloat) {
+                let origin = CGPoint(x: origin.x + node.frame.minX, y: origin.y + node.frame.minY), opacity = opacity * node.opacity
+                var scale = scale
+                for case .scale(let x, _, _) in node.transforms { scale *= x }
+                if case .text(let text) = node.content, text.string == string { found.append((origin.x + node.frame.width / 2, origin.y + node.frame.height / 2, opacity, scale)) }
+                node.children.forEach { walk($0, origin, opacity, scale) }
+            }
+            walk(player.animator.frame(at: time), .zero, 1, 1)
+            return found
+        }
+        let hide = find("Hide", 0)[0], large = find("Contacts", 0)[0]
+        model.isOn = true
+        player.commit(at: 1)
+        let way = (1 + 18 * 0.1) * exp(-1.8), titles = find("Contacts", 1.1), title = find("Ada", 1.1)[0], fading = find("Hide", 1.1)[0]
+        #expect(abs(fading.x - hide.x) < 0.1 && abs(fading.strength - way) < 0.01)
+        #expect(titles.count == 2 && abs(titles[0].strength + titles[1].strength - 1) < 0.01 && titles[0].scale < 1 && titles[1].scale > 1, "\(titles)")
+        let end = find("Contacts", 4)[0], ada = find("Ada", 4)[0]
+        #expect(end.y < large.y - 30 && end.strength == 1 && end.scale == 1)
+        #expect(abs(titles[0].y - (large.y * way + end.y * (1 - way))) < 1, "\(titles) \(large) \(end)")
+        #expect(abs(title.x - ada.x - 402 * 0.65 * way) < 1)
+    }
+    /// On iOS 27 the glass buttons stay in place and change over in the second half of the way, and the page has round corners.
+    @Test func glassButtonsStayWhilePagesMove() {
+        struct Page: View { let model: Model
+            var body: some View {
+                NavigationStack {
+                    List { Text("Row") }.navigationTitle("Contacts").toolbar { Button("Hide") {} }
+                        .navigationDestination(isPresented: Binding { model.isOn } set: { _ in }) { Text("Here").toolbar { Button("Edit") {} } }
+                }
+            }
+        }
+        let model = Model(), player = Player(phone(Page(model: model), ios: 27))
+        func find(_ string: String, _ time: Double) -> (x: CGFloat, strength: Double, blur: CGFloat, isClipped: Bool)? {
+            var found: (x: CGFloat, strength: Double, blur: CGFloat, isClipped: Bool)?
+            func walk(_ node: RenderNode, _ x: CGFloat, _ opacity: Double, _ blur: CGFloat, _ isClipped: Bool) {
+                let x = x + node.frame.minX, opacity = opacity * node.opacity, blur = blur + node.blurRadius, isClipped = isClipped || node.clip.map { $0.boundingRect.height == 874 && !$0.contains(CGPoint(x: $0.boundingRect.minX + 2, y: $0.boundingRect.minY + 2)) } ?? false
+                if case .text(let text) = node.content, text.string == string { found = (x + node.frame.width / 2, opacity, blur, isClipped) }
+                node.children.forEach { walk($0, x, opacity, blur, isClipped) }
+            }
+            walk(player.animator.frame(at: time), 0, 1, 0, false)
+            return found
+        }
+        let hide = find("Hide", 0)!
+        func check(_ start: Double, going: String, coming: String) {
+            let early = find(going, start + 0.03)!, late = find(coming, start + 0.13)!
+            #expect(abs(early.x - hide.x) < 4 && early.strength == 1 && early.blur == 0 && find(coming, start + 0.03) == nil, "\(early)")
+            #expect(abs(late.x - hide.x) < 4 && late.strength > 0.1 && late.strength < 1 && late.blur > 0, "\(late)")
+        }
+        model.isOn = true
+        player.commit(at: 1)
+        check(1, going: "Hide", coming: "Edit")
+        #expect(find("Here", 1.1)?.isClipped == true)
+        #expect(find("Here", 4)?.isClipped == false && find("Edit", 4)?.strength == 1)
+        model.isOn = false
+        player.commit(at: 5)
+        check(5, going: "Edit", coming: "Hide")
     }
 }

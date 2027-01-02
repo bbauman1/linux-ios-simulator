@@ -14,9 +14,36 @@ extension RenderNode {
     }
     /// Goes from the front to the back, and collects what is solid on the way.
     private mutating func leaveOutHidden(_ covers: inout Covers, _ origin: CGPoint, _ place: Covers.Place) {
-        guard opacity > 0.0019, transforms.allSatisfy(\.isAtRest) else { return }
+        guard opacity > 0.0019 else { return }
+        if let index = transforms.firstIndex(where: { !$0.isAtRest }) {
+            // A page is a little smaller while it lies under a sheet. What is in it is compared in its own coordinates, and hides nothing itself.
+            guard transforms[(index + 1)...].allSatisfy(\.isAtRest), case .scale(let x, let y, let anchor) = transforms[index], x >= 0.5, x <= 2, y >= 0.5, y <= 2 else { return }
+            let held = CGPoint(x: frame.width * anchor.x, y: frame.height * anchor.y), at = CGPoint(x: origin.x + frame.minX + held.x, y: origin.y + frame.minY + held.y)
+            func inside(_ r: CGRect) -> CGRect { CGRect(x: (r.minX - at.x) / x + held.x, y: (r.minY - at.y) / y + held.y, width: r.width / x, height: r.height / y) }
+            var there = Covers.Place(window: inside(place.window)), local = covers.mapped(inside)
+            (there.reach, there.canCover) = (place.reach / min(x, y), false)
+            let (corner, kept) = (frame.origin, transforms)
+            (frame.origin, transforms) = (.zero, [])
+            leaveOutHidden(&local, .zero, there)
+            (frame.origin, transforms) = (corner, kept)
+            return
+        }
         let origin = CGPoint(x: origin.x + frame.minX, y: origin.y + frame.minY)
         var place = place
+        // A shader works on every pixel it is asked for, which can take most of a frame. So it is asked only for what shows.
+        if !shaders.isEmpty, let left = covers.rest(of: place.window, in: place), left.isEmpty || left.height < place.window.height - 1 {
+            if left.isEmpty { self = RenderNode(id: id, frame: frame); return }
+            var inner = self
+            inner.frame.origin = .zero
+            var outer = RenderNode(id: id, frame: frame)
+            (outer.transforms, inner.transforms) = (transforms, [])
+            outer.clip = Path(left.offsetBy(dx: -origin.x, dy: -origin.y))
+            place.window = left
+            inner.leaveOutHidden(&covers, origin, place)
+            outer.children = [inner]
+            self = outer
+            return
+        }
         if !isDrawnAsIs { place.canCover = false }
         let reach = shadow.map { $0.radius * 3 + max(abs($0.offset.width), abs($0.offset.height)) } ?? 0
         if shadow != nil, let area = drawnArea {
@@ -94,6 +121,7 @@ private struct Covers {
         var canCover = true
     }
     private var areas: [CGRect] = []
+    func mapped(_ change: (CGRect) -> CGRect) -> Covers { var result = self; result.areas = areas.map(change); return result }
     /// `contains` works with sums, which can be off in the last digit.
     private static func holds(_ a: CGRect, _ b: CGRect) -> Bool { b.minX > a.minX - 0.001 && b.minY > a.minY - 0.001 && b.maxX < a.maxX + 0.001 && b.maxY < a.maxY + 0.001 }
     mutating func add(_ area: CGRect, _ place: Place) {

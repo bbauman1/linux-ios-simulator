@@ -221,17 +221,23 @@ final class KeptGlass {
     }
     /// Whether the glass that is being drawn on is dark. Nil where there is none, or where a layer hides it.
     private var ground: Bool?
+    /// How much shows of what is drawn on glass while it fades. It has no layer for that, because the glass has to stay in sight.
+    private var strength = 1.0
     /// Draws something in a system color so that the glass below changes it.
     private func onGlass(_ paint: Paint?, _ area: CGRect, _ context: OpaquePointer, _ content: () -> Void) {
         guard let dark = ground, paint?.followsGlass == true else { return content() }
         sr_context_save(context)
         // The blend takes a layer as large as the clip.
         sr_context_clip_rect(context, SrRect(area))
-        sr_context_set_blend_mode(context, dark ? SR_BLEND_GLASS_TINT_DARK : SR_BLEND_GLASS_TINT_LIGHT)
+        let isLabel = paint?.isGlassLabel == true
+        sr_context_set_blend_mode(context, isLabel ? (dark ? SR_BLEND_GLASS_SECOND_DARK : SR_BLEND_GLASS_SECOND_LIGHT) : dark ? SR_BLEND_GLASS_TINT_DARK : SR_BLEND_GLASS_TINT_LIGHT)
         sr_context_begin_layer(context)
-        ground = nil  // the layer hides it
+        let strength = strength
+        (ground, self.strength) = (nil, 1)  // the layer hides it
+        if strength < 1 { sr_context_set_alpha(context, strength); sr_context_begin_layer(context) }
         content()
-        ground = dark
+        if strength < 1 { sr_context_end_layer(context) }
+        (ground, self.strength) = (dark, strength)
         sr_context_end_layer(context)
         sr_context_restore(context)
     }
@@ -241,8 +247,12 @@ final class KeptGlass {
             node.children = node.children.map { var child = $0; child.opacity *= node.opacity; return child }
             node.opacity = 1
         }
+        // Text and symbols in a system color fade with what they add to the glass. Others get a layer below.
+        let before = strength, isLabel = node.isLabelOnGlass && node.children.isEmpty
+        defer { strength = before }
+        if isLabel, ground != nil, node.opacity < 1, node.shadow == nil, node.mask == nil, node.blurRadius == 0, node.colors == nil, node.compositing == nil, node.glassBlend == nil, node.shaders.isEmpty, node.softEdge == nil, node.blendMode == nil || node.blendMode == .normal { (strength, node.opacity) = (strength * node.opacity, 1) }
         // Materials and glass see only their own layer, so they fade by themselves instead of with one.
-        if node.opacity < 1, node.shadow == nil, node.mask == nil, hasMaterial(node) {
+        if node.opacity < 1, node.shadow == nil, node.mask == nil, node.isPlainLabel ? false : hasMaterial(node) {
             let opacity = node.opacity
             node.opacity = 1
             if case .shape(let path, let paint, let drawing) = node.content { node.content = .shape(path, paint.opacity(opacity), drawing) }
@@ -305,8 +315,7 @@ final class KeptGlass {
         case .group: break
         case .shape(let path, let paint, let drawing):
             let line = drawing.stroke.map { $0.lineWidth * max(1, $0.miterLimit) } ?? 0
-            // On glass, gradients blend as they do on text.
-            let paint = ground == nil ? paint : paint.perceptual
+            let paint = drawing.blendsNumbers ? paint : paint.perceptual
             onGlass(paint, path.boundingRect.insetBy(dx: -line - 1, dy: -line - 1), context) { draw(path, paint, drawing, size: node.frame.size, context) }
         case .glass(let glass): draw(glass, id: node.id, context)
         case .text(let string):
@@ -1080,6 +1089,16 @@ private final class EngineImage {
     static func of(_ pixels: PixelImage) -> OpaquePointer? { pixels.made.value { EngineImage(pixels) }.image }
 }
 private extension RenderNode {
+    /// Text or a picture, without anything over it.
+    var isPlainLabel: Bool { if !children.isEmpty { return false }; switch content { case .text, .image: return true; default: return false } }
+    /// Whether all of the text or symbol takes its color from the glass below.
+    var isLabelOnGlass: Bool {
+        switch content {
+        case .text(let text): !text.runs.isEmpty && text.runs.allSatisfy { $0.shownPaint?.followsGlass == true }
+        case .image: drawsWithGlass
+        default: false
+        }
+    }
     /// Whether the glass below changes the color of this very thing.
     var drawsWithGlass: Bool {
         switch content {

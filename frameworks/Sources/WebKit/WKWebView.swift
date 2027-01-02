@@ -6,7 +6,7 @@ import FoundationNetworking
 /*@objc(WKWebView)*/ @preconcurrency @MainActor open class WKWebView: UIView, UIKeyInput, _SIMWatched {
   open private(set) var configuration: WKWebViewConfiguration
   open weak var navigationDelegate: (any WKNavigationDelegate)?
-  open weak var uiDelegate: (any WKUIDelegate)?
+  /*@objc(UIDelegate)*/ open weak var uiDelegate: (any WKUIDelegate)?
   open var scrollView: UIScrollView { scroller }
   public let backForwardList = WKBackForwardList()
   public nonisolated(unsafe) let _watchers = _SIMWatchers()
