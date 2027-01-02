@@ -340,3 +340,16 @@ bool sim_pkcs12(const uint8_t *in, size_t count, const char *password, SimIdenti
   ERR_clear_error();
   return ok;
 }
+
+SimBytes sim_gcm(bool seal, const uint8_t *key, size_t keyCount, const uint8_t *nonce, size_t nonceCount, const uint8_t *about, size_t aboutCount, const uint8_t *in, size_t count) {
+  EVP_AEAD_CTX *ctx = EVP_AEAD_CTX_new(keyCount == 32 ? EVP_aead_aes_256_gcm() : EVP_aead_aes_128_gcm(), key, keyCount, 16);
+  SimBytes out = {malloc(count + 16), 0};
+  bool ok = ctx && out.bytes &&
+            (seal ? EVP_AEAD_CTX_seal(ctx, out.bytes, &out.count, count + 16, nonce, nonceCount, in, count, about, aboutCount)
+                  : EVP_AEAD_CTX_open(ctx, out.bytes, &out.count, count + 16, nonce, nonceCount, in, count, about, aboutCount));
+  EVP_AEAD_CTX_free(ctx);
+  ERR_clear_error();
+  if (ok) return out;
+  free(out.bytes);
+  return (SimBytes){0};
+}

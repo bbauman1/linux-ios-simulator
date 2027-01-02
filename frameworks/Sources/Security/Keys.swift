@@ -18,7 +18,7 @@ public final class SecKey: Hashable, @unchecked Sendable {
     public static func == (a: SecKey, b: SecKey) -> Bool { a.data == b.data }
     public func hash(into hasher: inout Hasher) { hasher.combine(data) }
 
-    fileprivate var blockSize: Int { (bits + 7) / 8 }
+    var blockSize: Int { (bits + 7) / 8 }
 }
 
 private typealias ErrorOut = UnsafeMutablePointer<Unmanaged<CFError>?>?
@@ -78,18 +78,19 @@ public struct SecKeyAlgorithm: RawRepresentable, Hashable, Sendable {
     public let rawValue: String
     public init(rawValue: String) { self.rawValue = rawValue }
 
-    fileprivate enum Kind { case signature(rsa: Bool, SimPadding), encryption(SimPadding), exchange }
+    enum Kind { case signature(rsa: Bool, SimPadding), encryption(SimPadding), exchange, hybrid(rsa: Bool) }
     /// What the name says: the kind, the digest, and whether the caller has hashed the message already.
-    fileprivate var parts: (kind: Kind, sha: Int32, isDigest: Bool)? {
+    var parts: (kind: Kind, sha: Int32, isDigest: Bool)? {
         let name = rawValue
         let sha = [512, 384, 256, 224, 1].first { name.contains("SHA\($0)") } ?? 0
         let isRaw = name.hasSuffix(":raw"), isDigest = isRaw || name.contains(":digest")
         if name.contains(":sign:RSA") { return (.signature(rsa: true, name.contains("PSS") ? SimPadPSS : isRaw ? SimPadNone : SimPadPKCS1), Int32(sha), isDigest) }
         if name.contains(":sign:ECDSA") { return (.signature(rsa: false, SimPadNone), Int32(sha), isDigest) }
+        if name.contains(":AESGCM") { return (.hybrid(rsa: name.contains(":RSA")), Int32(sha), false) }
         if name.contains(":encrypt:RSA") {
             return (.encryption(name.contains("OAEP") ? SimPadOAEP : name.contains("PKCS1") ? SimPadPKCS1 : SimPadNone), Int32(sha), false)
         }
-        return name == Self.ecdhKeyExchangeStandard.rawValue || name == Self.ecdhKeyExchangeCofactor.rawValue ? (.exchange, 0, false) : nil
+        return name.hasPrefix("algid:keyexchange:ECDH") ? (.exchange, Int32(sha), false) : nil
     }
 
     /// Nothing added: the data is as long as the key.
@@ -144,6 +145,8 @@ public struct SecKeyAlgorithm: RawRepresentable, Hashable, Sendable {
     case (.signature(let rsa, _), .verify): return key.isRSA == rsa
     case (.encryption, .encrypt): return key.isRSA && !key.isPrivate
     case (.encryption, .decrypt): return key.isRSA && key.isPrivate
+    case (.hybrid(let rsa), .encrypt): return key.isRSA == rsa && !key.isPrivate
+    case (.hybrid(let rsa), .decrypt): return key.isRSA == rsa && key.isPrivate
     case (.exchange, .keyExchange): return !key.isRSA && key.isPrivate
     default: return false
     }
@@ -156,7 +159,7 @@ public func SecKeyCreateSignature(
         return fail(error, errSecParam)
     }
     let hash = parts.isDigest ? dataToSign as Data : digest(parts.sha, dataToSign as Data)
-    let signature = key.data.bytes { k, kn in hash.bytes { h, hn in owned(sim_key_sign(rsa, k, kn, padding, parts.sha, h, hn)) } }
+    let signature = key.data.bytes { k, kn in hash.bytes { h, hn in owned(sim_key_sign(rsa, k, kn, padding, parts.sha, h, hn)) } }.flatMap { algorithm.isPlain ? plain($0, key.blockSize) : $0 }
     return signature.map { $0 as NSData } ?? fail(error, errSecParam)
 }
 
@@ -168,17 +171,21 @@ public func SecKeyVerifySignature(
         return false
     }
     let hash = parts.isDigest ? signedData as Data : digest(parts.sha, signedData as Data)
+    let signature = algorithm.isPlain ? der(signature as Data) : signature as Data
     let ok = key.data.bytes { k, kn in
-        hash.bytes { h, hn in (signature as Data).bytes { s, sn in sim_key_verify(rsa, k, kn, padding, parts.sha, h, hn, s, sn) } }
+        hash.bytes { h, hn in signature.bytes { s, sn in sim_key_verify(rsa, k, kn, padding, parts.sha, h, hn, s, sn) } }
     }
     if !ok { error?.pointee = .passRetained(failure(errSecVerifyFailed, "The signature does not match.")) }
     return ok
 }
 
 private func crypt(_ key: SecKey, _ algorithm: SecKeyAlgorithm, _ data: CFData, _ operation: SecKeyOperationType, _ error: ErrorOut) -> CFData? {
-    guard SecKeyIsAlgorithmSupported(key, operation, algorithm), let parts = algorithm.parts, case .encryption(let padding) = parts.kind else {
-        return fail(error, errSecParam)
+    guard SecKeyIsAlgorithmSupported(key, operation, algorithm), let parts = algorithm.parts else { return fail(error, errSecParam) }
+    if case .hybrid = parts.kind {
+        let out = operation == .encrypt ? seal(key, algorithm, data as Data) : open(key, algorithm, data as Data)
+        return out.map { $0 as NSData } ?? fail(error, operation == .encrypt ? errSecParam : errSecDecode)
     }
+    guard case .encryption(let padding) = parts.kind else { return fail(error, errSecParam) }
     let out = key.data.bytes { k, kn in
         (data as Data).bytes { d, dn in owned(sim_key_crypt(operation == .encrypt, k, kn, padding, parts.sha, d, dn)) }
     }
@@ -196,5 +203,8 @@ public func SecKeyCopyKeyExchangeResult(
 ) -> CFData? {
     guard SecKeyIsAlgorithmSupported(privateKey, .keyExchange, algorithm), !publicKey.isRSA else { return fail(error, errSecParam) }
     let secret = privateKey.data.bytes { k, kn in publicKey.publicData.bytes { p, pn in owned(sim_key_agree(k, kn, p, pn)) } }
-    return secret.map { $0 as NSData } ?? fail(error, errSecParam)
+    guard let secret, let sha = algorithm.parts?.sha, sha != 0 else { return secret.map { $0 as NSData } ?? fail(error, errSecParam) }
+    let wanted = parameters as? [String: Any] ?? [:]
+    guard let size = wanted["requestedSize"] as? Int ?? (wanted["requestedSize"] as? NSNumber)?.intValue, size > 0 else { return fail(error, errSecParam) }
+    return stretch(secret, sha, size, wanted["sharedInfo"] as? Data ?? (wanted["sharedInfo"] as? NSData).map { $0 as Data } ?? Data()) as NSData
 }

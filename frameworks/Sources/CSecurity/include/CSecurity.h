@@ -37,6 +37,8 @@ bool sim_key_verify(bool rsa, const uint8_t *key, size_t count, SimPadding paddi
 SimBytes sim_key_crypt(bool encrypt, const uint8_t *key, size_t count, SimPadding padding, int sha, const uint8_t *in, size_t inCount);
 SimBytes sim_key_agree(const uint8_t *key, size_t count, const uint8_t *peer, size_t peerCount);
 SimBytes sim_digest(int sha, const uint8_t *in, size_t count);
+/// AES-GCM with a tag of 16 bytes behind the text. Nothing when the tag is wrong.
+SimBytes sim_gcm(bool seal, const uint8_t *key, size_t keyCount, const uint8_t *nonce, size_t nonceCount, const uint8_t *about, size_t aboutCount, const uint8_t *in, size_t count);
 
 typedef struct { SimBytes key; bool keyIsRSA; SimBytes chain; size_t chainCount; } SimIdentity;
 bool sim_pkcs12(const uint8_t *in, size_t count, const char *password, SimIdentity *out);

@@ -1,7 +1,8 @@
 import Dispatch
 @_exported import Foundation
 
-/*@objc*/ public enum LAPolicy: Int, Sendable { case deviceOwnerAuthenticationWithBiometrics = 1, deviceOwnerAuthentication = 2 }
+/*@objc*/ public enum LAPolicy: Int, Sendable { case deviceOwnerAuthenticationWithBiometrics = 1, deviceOwnerAuthentication = 2, deviceOwnerAuthenticationWithCompanion = 3, deviceOwnerAuthenticationWithBiometricsOrCompanion = 4
+  public static let deviceOwnerAuthenticationWithWatch = Self.deviceOwnerAuthenticationWithCompanion, deviceOwnerAuthenticationWithBiometricsOrWatch = Self.deviceOwnerAuthenticationWithBiometricsOrCompanion }
 /*@objc*/ public enum LABiometryType: Int, Sendable { case none, touchID, faceID, opticID
   public static let LABiometryNone = Self.none }
 public let LAErrorDomain = "com.apple.LocalAuthentication"
@@ -34,7 +35,8 @@ public struct LAError: CustomNSError, Error, Sendable {
   /*@objc*/ open var evaluatedPolicyDomainState: Data? { biometryType == .none ? nil : Data("simulator".utf8) }
   private func problem(_ policy: LAPolicy) -> LAError? {
     if !lock.withLock({ valid }) { return LAError(.invalidContext) }
-    guard policy == .deviceOwnerAuthenticationWithBiometrics else { return nil }
+    if policy == .deviceOwnerAuthenticationWithCompanion { return LAError(.companionNotAvailable) }
+    guard policy != .deviceOwnerAuthentication else { return nil }
     return switch setting("SIM_BIOMETRY") { case "none": LAError(.biometryNotAvailable); case "unenrolled": LAError(.biometryNotEnrolled); default: nil }
   }
   open func canEvaluatePolicy(_ policy: LAPolicy, error: UnsafeMutablePointer<NSError?>?) -> Bool {

@@ -110,7 +110,8 @@ clang -c Sources/_MapData/data.S -ISources/_MapData -o "$objects/mapdata.o"
 (swift_module _MapData Sources/_MapData -swift-version 6 -suppress-warnings -Xcc -fmodule-map-file=Sources/_MapData/module.modulemap "$objects/mapdata.o" -lz
  after FoundationAdditions  # which asks for permission
  for name in CoreLocation Contacts; do swift_module "$name" Sources/"$name" -swift-version 5; done) &
-for name in StoreKit BackgroundTasks LocalAuthentication; do swift_module "$name" Sources/"$name" -swift-version 6 & done
+for name in StoreKit BackgroundTasks; do swift_module "$name" Sources/"$name" -swift-version 6 & done
+(after Security; swift_module LocalAuthentication Sources/LocalAuthentication -swift-version 6) &  # keys of rights
 swift_module CoreServices Sources/CoreServices -swift-version 6 &
 swift_module MobileCoreServices Sources/CoreServices -swift-version 6 &
 [ "${SIMRENDER_DIR:-}" ] || swift_module Accelerate Sources/Accelerate -swift-version 5 -import-underlying-module &

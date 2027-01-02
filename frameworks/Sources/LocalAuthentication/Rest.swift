@@ -11,17 +11,6 @@ func _idle(_ what: String = #function) {
 }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-open class LARight: NSObject, @unchecked Sendable {
-  open var tag: Int = 0
-  open var state: LARight.State = .unknown
-  public convenience init(requirement: LAAuthenticationRequirement) { self.init() }
-  open func authorize(localizedReason: String, completion: @escaping ((any Error)?) -> Void) { _idle(); return completion(_unavailable()) }
-  open func deauthorize(completion: @escaping () -> Void) { _idle(); return completion() }
-  open func checkCanAuthorize(completion: @escaping ((any Error)?) -> Void) { _idle(); return completion(_unavailable()) }
-  open func authorize(localizedReason: String) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in authorize(localizedReason: localizedReason, completion: { error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: ()) } }) } }
-  open func deauthorize() async { await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in deauthorize(completion: { _idle(); return done.resume(returning: ()) }) } }
-  open func checkCanAuthorize() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in checkCanAuthorize(completion: { error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: ()) } }) } }
-}
 extension LARight { public enum State: Int, Sendable {
   case authorizing = 1
   case authorized = 2
@@ -43,46 +32,6 @@ public enum LAAccessControlOperation: Int, Sendable {
 public enum LACredentialType: Int, Sendable {
   case applicationPassword = 0
   case smartCardPIN = -3
-}
-open class LARightStore: NSObject, @unchecked Sendable {
-  public static let shared: LARightStore = LARightStore()
-  open func right(forIdentifier: String, completion: @escaping (LAPersistedRight?, (any Error)?) -> Void) { _idle(); return completion(nil, _unavailable()) }
-  open func saveRight(_ a: LARight, identifier: String, completion: @escaping (LAPersistedRight?, (any Error)?) -> Void) { _idle(); return completion(nil, _unavailable()) }
-  open func saveRight(_ a: LARight, identifier: String, secret: Data, completion: @escaping (LAPersistedRight?, (any Error)?) -> Void) { _idle(); return completion(nil, _unavailable()) }
-  open func removeRight(_ a: LAPersistedRight, completion: @escaping ((any Error)?) -> Void) { _idle(); return completion(_unavailable()) }
-  open func removeRight(forIdentifier: String, completion: @escaping ((any Error)?) -> Void) { _idle(); return completion(_unavailable()) }
-  open func removeAllRights(completion: @escaping ((any Error)?) -> Void) { _idle(); return completion(_unavailable()) }
-  open func right(forIdentifier: String) async throws -> LAPersistedRight { try await withCheckedThrowingContinuation { (done: CheckedContinuation<LAPersistedRight, any Error>) in right(forIdentifier: forIdentifier, completion: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
-  open func saveRight(_ a: LARight, identifier: String) async throws -> LAPersistedRight { try await withCheckedThrowingContinuation { (done: CheckedContinuation<LAPersistedRight, any Error>) in saveRight(a, identifier: identifier, completion: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
-  open func saveRight(_ a: LARight, identifier: String, secret: Data) async throws -> LAPersistedRight { try await withCheckedThrowingContinuation { (done: CheckedContinuation<LAPersistedRight, any Error>) in saveRight(a, identifier: identifier, secret: secret, completion: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
-  open func removeRight(_ a: LAPersistedRight) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in removeRight(a, completion: { error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: ()) } }) } }
-  open func removeRight(forIdentifier: String) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in removeRight(forIdentifier: forIdentifier, completion: { error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: ()) } }) } }
-  open func removeAllRights() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in removeAllRights(completion: { error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: ()) } }) } }
-}
-open class LAPersistedRight: LARight, @unchecked Sendable {
-  private var _key: LAPrivateKey?; open var key: LAPrivateKey { get { if let it = _key { return it }; let it: LAPrivateKey = LAPrivateKey(); _key = it; return it } set { _key = newValue } }
-  private var _secret: LASecret?; open var secret: LASecret { get { if let it = _secret { return it }; let it: LASecret = LASecret(); _secret = it; return it } set { _secret = newValue } }
-}
-open class LASecret: NSObject, @unchecked Sendable {
-  open func loadData(completion: @escaping (Data?, (any Error)?) -> Void) { _idle(); return completion(nil, _unavailable()) }
-  open func loadData() async throws -> Data { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Data, any Error>) in loadData(completion: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
-}
-open class LAPublicKey: NSObject, @unchecked Sendable {
-  open func exportBytes(completion: @escaping (Data?, (any Error)?) -> Void) { _idle(); return completion(nil, _unavailable()) }
-  open func exportBytes() async throws -> Data { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Data, any Error>) in exportBytes(completion: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
-}
-open class LAPrivateKey: NSObject, @unchecked Sendable {
-  private var _publicKey: LAPublicKey?; open var publicKey: LAPublicKey { get { if let it = _publicKey { return it }; let it: LAPublicKey = LAPublicKey(); _publicKey = it; return it } set { _publicKey = newValue } }
-}
-open class LAAuthenticationRequirement: NSObject, @unchecked Sendable {
-  public static let `default`: LAAuthenticationRequirement = LAAuthenticationRequirement()
-  public static let biometry: LAAuthenticationRequirement = LAAuthenticationRequirement()
-  public static let biometryCurrentSet: LAAuthenticationRequirement = LAAuthenticationRequirement()
-  public static func biometry(fallback: LABiometryFallbackRequirement) -> Self { _missing("biometry") }
-}
-open class LABiometryFallbackRequirement: NSObject, @unchecked Sendable {
-  public static let `default`: LABiometryFallbackRequirement = LABiometryFallbackRequirement()
-  public static let devicePasscode: LABiometryFallbackRequirement = LABiometryFallbackRequirement()
 }
 public struct LocalAuthenticationView: @unchecked Sendable {
   public init<S>(_ a: S, context: LAContext) {  }

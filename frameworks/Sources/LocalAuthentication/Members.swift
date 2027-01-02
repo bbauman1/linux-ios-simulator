@@ -8,8 +8,6 @@ extension LAContext {
   public var domainState: LADomainState { get { _simKept(self, "domainState") ?? LADomainState() } set { _simKeep(self, "domainState", newValue) } }
 }
 extension LAPolicy {
-  public static var deviceOwnerAuthenticationWithWatch: LAPolicy { .deviceOwnerAuthenticationWithBiometrics }
-  public static var deviceOwnerAuthenticationWithBiometricsOrWatch: LAPolicy { .deviceOwnerAuthenticationWithBiometrics }
 }
 extension LAPublicKey {
 }
