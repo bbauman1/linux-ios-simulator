@@ -105,8 +105,8 @@ public final class CFSocket: _CFOwn, @unchecked Sendable {
 }
 public func CFSocketGetTypeID() -> CFTypeID { CFSocket._cfTypeID }
 public func CFSocketCreate(_ allocator: CFAllocator!, _ family: Int32, _ type: Int32, _ proto: Int32, _ types: CFOptionFlags, _ callout: CFSocketCallBack!, _ context: UnsafePointer<CFSocketContext>!) -> CFSocket! {
-  let family = family <= 0 ? PF_INET : family, type = type <= 0 && family == PF_INET ? Int32(SOCK_STREAM.rawValue) : type
-  let proto = proto <= 0 && family == PF_INET ? Int32(type == Int32(SOCK_DGRAM.rawValue) ? IPPROTO_UDP : IPPROTO_TCP) : max(proto, 0)
+  let family = family <= 0 ? PF_INET : family, type = type <= 0 && family == PF_INET ? Int32(Glibc.SOCK_STREAM.rawValue) : type
+  let proto = proto <= 0 && family == PF_INET ? Int32(type == Int32(Glibc.SOCK_DGRAM.rawValue) ? IPPROTO_UDP : IPPROTO_TCP) : max(proto, 0)
   let fd = socket(family, type | Int32(SOCK_CLOEXEC.rawValue), proto)
   return fd < 0 ? nil : CFSocketCreateWithNative(allocator, fd, types, callout, context)
 }
@@ -194,7 +194,7 @@ private final class Connection: @unchecked Sendable {
   }
   private func connectNow() {
     var hints = addrinfo(), list: UnsafeMutablePointer<addrinfo>?, error: Int32 = EHOSTUNREACH, made: Int32 = -1
-    hints.ai_socktype = Int32(SOCK_STREAM.rawValue)
+    hints.ai_socktype = Int32(Glibc.SOCK_STREAM.rawValue)
     if getaddrinfo(host, String(port), &hints, &list) == 0 {
       var next = list
       while let at = next?.pointee, made < 0 {
@@ -477,3 +477,5 @@ extension CFStreamPropertyKey {
 // With Apple's options too, in the place of Glibc's. FoundationShadow.swift does the same with stock Swift.
 @discardableResult public func setsockopt(_ socket: Int32, _ level: Int32, _ name: Int32, _ value: UnsafeRawPointer!, _ size: socklen_t) -> Int32 { simulatorSetSocketOption(socket, level, name, value, size) }
 @discardableResult public func getsockopt(_ socket: Int32, _ level: Int32, _ name: Int32, _ value: UnsafeMutableRawPointer!, _ size: UnsafeMutablePointer<socklen_t>!) -> Int32 { simulatorGetSocketOption(socket, level, name, value, size) }
+// SOCK_STREAM and the others are an Int32 here, as Apple's are. Code written for Linux takes them apart: Int32(SOCK_STREAM.rawValue).
+extension Int32 { @_disfavoredOverload public var rawValue: UInt32 { UInt32(bitPattern: self) } }

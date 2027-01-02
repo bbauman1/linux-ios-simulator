@@ -43,4 +43,18 @@ let other = words.copy() as! DateFormatter; other.pmSymbol = nil; check(other.st
 words.monthSymbols = ["first"]; check(words.monthSymbols == ["first"], "fewer words than months")
 words.monthSymbols = nil; check(words.monthSymbols[0] == "January", "nil gives back the language's")
 check(NSURL.fileURL(withPath: folder.appendingPathComponent("a.txt").path, isDirectory: true).hasDirectoryPath, "a path said to be a folder")
+
+// What the Composable Architecture's macro writes for an optional field, and an async function with a typed error
+struct Kept {
+  var word: Target? = nil { @storageRestrictions(initializes: _word) init(first) { _word = first } get { _word } set { _word = newValue } }
+  private var _word: Target?
+  init(word: Target? = nil) { self.word = word }
+}
+check(Kept().word == nil && Kept(word: target).word === target, "a field that starts twice")
+struct Refused: Error { let code: Int }
+func answer(_ n: Int) async -> Result<String, Refused> { n == 0 ? .success("fine") : .failure(Refused(code: n)) }
+struct Reply { let text: String; init(_ text: String) { self.text = text } }
+func reply(_ n: Int) async throws -> Reply { do { return try await Reply(answer(n).get()) } catch where error.code == 404 { throw CancellationError() } }
+var replies = [String](); for n in [0, 404, 5] { do { replies.append(try await reply(n).text) } catch { replies.append("\(type(of: error))") } }
+check(replies == ["fine", "CancellationError", "Refused"], "typed errors of async functions")
 exit(failed == 0 ? 0 : 1)
