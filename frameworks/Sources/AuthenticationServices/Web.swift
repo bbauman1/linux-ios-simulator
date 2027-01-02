@@ -148,5 +148,13 @@ public final class ASCredentialIdentityStore: NSObject, @unchecked Sendable {
   public func replaceCredentialIdentities(with identities: [ASPasswordCredentialIdentity]) async throws {}
   public func removeCredentialIdentities(_ identities: [ASPasswordCredentialIdentity]) async throws {}
   public func removeAllCredentialIdentities() async throws {}
-  @preconcurrency public func removeAllCredentialIdentities(_ completion: (@Sendable (Bool, (any Error)?) -> Void)?) { completion?(false, nil) }
+  public typealias _Answer = @Sendable (Bool, (any Error)?) -> Void
+  private func refuse(_ answer: _Answer?) { answer?(false, ASCredentialIdentityStoreError(.storeDisabled)) }
+  @preconcurrency public func saveCredentialIdentities(_ identities: [any ASCredentialIdentity], completion: _Answer?) { refuse(completion) }
+  @preconcurrency public func replaceCredentialIdentities(_ identities: [any ASCredentialIdentity], completion: _Answer?) { refuse(completion) }
+  @preconcurrency public func removeCredentialIdentities(_ identities: [any ASCredentialIdentity], completion: _Answer?) { refuse(completion) }
+  @preconcurrency public func saveCredentialIdentities(_ identities: [ASPasswordCredentialIdentity], completion: _Answer?) { refuse(completion) }
+  @preconcurrency public func replaceCredentialIdentities(with identities: [ASPasswordCredentialIdentity], completion: _Answer?) { refuse(completion) }
+  @preconcurrency public func removeCredentialIdentities(_ identities: [ASPasswordCredentialIdentity], completion: _Answer?) { refuse(completion) }
+  @preconcurrency public func removeAllCredentialIdentities(_ completion: _Answer?) { refuse(completion) }
 }
