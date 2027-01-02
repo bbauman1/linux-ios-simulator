@@ -142,7 +142,7 @@ open class AVPlayer: _AVObject, @unchecked Sendable {
   open var defaultRate: Float = 1
   /*@objc*/ open var rate: Float { get { wanted } set { guard newValue != wanted, newValue == 0 || !SoundEvents.onCall else { return }; if newValue != 0 { SoundEvents.join(self) }; wanted = newValue; update(); NotificationCenter.default.post(name: Self.rateDidChangeNotification, object: self) } }
   /*@objc*/ open var timeControlStatus: TimeControlStatus { wanted == 0 ? .paused : currentItem?.status == .readyToPlay ? .playing : .waitingToPlayAtSpecifiedRate }
-  /*@objc*/ open var reasonForWaitingToPlay: WaitingReason? { timeControlStatus != .waitingToPlayAtSpecifiedRate ? nil : currentItem == nil ? .noItemToPlay : .toMinimizeStalls }
+  open var reasonForWaitingToPlay: WaitingReason? { timeControlStatus != .waitingToPlayAtSpecifiedRate ? nil : currentItem == nil ? .noItemToPlay : .toMinimizeStalls }
   open var volume: Float = 1 { didSet { mix(); changed() } }
   open var isMuted = false { didSet { mix(); changed() } }
   open var actionAtItemEnd = ActionAtItemEnd.pause
