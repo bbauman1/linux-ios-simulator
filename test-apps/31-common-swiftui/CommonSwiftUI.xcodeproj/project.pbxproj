@@ -11,6 +11,7 @@
 		C936216767B938E42CCF5DAE /* CommonApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BC98AEEB666B3FAC0E50990 /* CommonApp.swift */; };
 		FFEA814D440C3B7388BE0809 /* Styles.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBAF6C9E7D0E4B2E2E94F04D /* Styles.swift */; };
 		2A49FF3BF705542C2E3F8585 /* Moved.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17C7961E2E839CE0B950E0CC /* Moved.swift */; };
+		2A49FF3BF705542C2E3F8581 /* Blurs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17C7961E2E839CE0B950E0C1 /* Blurs.swift */; };
 		EBB27A7C9F13F7863216ADAE /* Access.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43A4635E718FD3F1B6697823 /* Access.swift */; };
 		B6973A28F0DB5D5B6A4E78E4 /* Lists.swift in Sources */ = {isa = PBXBuildFile; fileRef = 636039C7A474F604969931BB /* Lists.swift */; };
 		0DA42AE4DEE4E050BBD8A0EC /* Events.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4B5E61610DCC64B5093A513 /* Events.swift */; };
@@ -22,6 +23,7 @@
 		F22800F103E2DFFCE4943B11 /* CommonSwiftUI.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = CommonSwiftUI.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		FBAF6C9E7D0E4B2E2E94F04D /* Styles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Styles.swift; sourceTree = "<group>"; };
 		17C7961E2E839CE0B950E0CC /* Moved.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Moved.swift; sourceTree = "<group>"; };
+		17C7961E2E839CE0B950E0C1 /* Blurs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Blurs.swift; sourceTree = "<group>"; };
 		43A4635E718FD3F1B6697823 /* Access.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Access.swift; sourceTree = "<group>"; };
 		636039C7A474F604969931BB /* Lists.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lists.swift; sourceTree = "<group>"; };
 		C4B5E61610DCC64B5093A513 /* Events.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Events.swift; sourceTree = "<group>"; };
@@ -43,6 +45,7 @@
 				4BC98AEEB666B3FAC0E50990 /* CommonApp.swift */,
 				FBAF6C9E7D0E4B2E2E94F04D /* Styles.swift */,
 				17C7961E2E839CE0B950E0CC /* Moved.swift */,
+				17C7961E2E839CE0B950E0C1 /* Blurs.swift */,
 				43A4635E718FD3F1B6697823 /* Access.swift */,
 				636039C7A474F604969931BB /* Lists.swift */,
 				C4B5E61610DCC64B5093A513 /* Events.swift */,
@@ -117,6 +120,7 @@
 				C936216767B938E42CCF5DAE /* CommonApp.swift in Sources */,
 				FFEA814D440C3B7388BE0809 /* Styles.swift in Sources */,
 				2A49FF3BF705542C2E3F8585 /* Moved.swift in Sources */,
+				2A49FF3BF705542C2E3F8581 /* Blurs.swift in Sources */,
 				EBB27A7C9F13F7863216ADAE /* Access.swift in Sources */,
 				B6973A28F0DB5D5B6A4E78E4 /* Lists.swift in Sources */,
 				0DA42AE4DEE4E050BBD8A0EC /* Events.swift in Sources */,

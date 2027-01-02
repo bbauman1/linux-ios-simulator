@@ -234,6 +234,46 @@
      "shot": "moved"
     }
    ]
+  },
+  {
+   "args": [
+    "-page",
+    "blurs"
+   ],
+   "steps": [
+    {
+     "wait": 0.5
+    },
+    {
+     "shot": "blurs"
+    }
+   ]
+  },
+  {
+   "args": [
+    "-page",
+    "springs"
+   ],
+   "steps": [
+    {
+     "wait": 0.5
+    },
+    {
+     "tapLabel": "Start"
+    },
+    {
+     "wait": 4
+    },
+    {
+     "tapLabel": "Show"
+    },
+    {
+     "wait": 1
+    },
+    {
+     "shot": "springs"
+    }
+   ]
   }
  ]
 }
