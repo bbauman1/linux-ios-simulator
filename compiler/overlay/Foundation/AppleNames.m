@@ -155,14 +155,6 @@ KEPT(tls_protocol_version_t, TLSMaximumSupportedProtocolVersion, setTLSMaximumSu
   [self _didCreateTask:task];
   return task;
 }
-// GNUstep throws for these two. There is never anything to resume from, and Apple's tasks then end with "unsupported URL".
-+ (void)load {
-  NSURLRequest *(^nowhere)(void) = ^{ return [NSURLRequest requestWithURL:[NSURL URLWithString:@"resume://nothing"]]; };
-  method_setImplementation(class_getInstanceMethod(self, @selector(downloadTaskWithResumeData:)),
-      imp_implementationWithBlock(^(NSURLSession *me, NSData *data) { return [me downloadTaskWithRequest:nowhere()]; }));
-  method_setImplementation(class_getInstanceMethod(self, @selector(downloadTaskWithResumeData:completionHandler:)),
-      imp_implementationWithBlock(^(NSURLSession *me, NSData *data, GSNSURLSessionDownloadCompletionHandler done) { return [me downloadTaskWithRequest:nowhere() completionHandler:done]; }));
-}
 @end
 
 static NSError *Unreadable(NSString *why) {
@@ -257,9 +249,6 @@ S(standaloneQuarterSymbols) S(shortStandaloneQuarterSymbols)
 @end
 @implementation NSURLCache (AppleNames)
 - (void)getCachedResponseForDataTask:(NSURLSessionDataTask *)task completionHandler:(void (^)(NSCachedURLResponse *))done { done([self cachedResponseForDataTask:task]); }
-@end
-@implementation NSURLSessionDownloadTask (AppleNames)
-- (void)cancelByProducingResumeData:(void (^)(NSData *))done { [self cancel]; done(nil); }
 @end
 
 @implementation NSObject (AppleDebugDescription)
