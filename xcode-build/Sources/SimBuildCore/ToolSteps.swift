@@ -145,8 +145,33 @@ public enum ToolSteps {
         if let tool = places.map({ $0.appending(path: "swift-autolink-extract") }).first(where: FileManager.default.isExecutableFile(atPath:)) {
             setenv(autolinkVariable, tool, 1)
             setenv("SWIFT_DRIVER_SWIFT_AUTOLINK_EXTRACT_EXEC", try FileManager.default.destinationOfSymbolicLink(atPath: "/proc/self/exe"), 1)
-        }
+        } else if let status = try linkInSteps(command) { exit(status) }
         try replaceProcess(with: command)
+    }
+
+    /// The older Swift driver in the compiler for Objective-C always starts its own tool. But it tells which two programs it would run, the
+    /// one that collects the names and the linker, so they are run here. Nil if it says anything else.
+    private static func linkInSteps(_ command: [String]) throws -> Int32? {
+        let jobs = try runProcess(command + ["-driver-print-jobs"]).output.split(separator: "\n").map { line in
+            // Long lists are in a file that is gone by now, and repeated behind a #.
+            let parts = line.components(separatedBy: " # "), words = splitWords(parts[0])
+            return parts.count > 1 && words.count == 2 && words[1].hasPrefix("@") ? words.prefix(1) + splitWords(parts.dropFirst().joined(separator: " # ")) : words
+        }
+        guard jobs.count == 2, jobs[0].first?.lastPathComponent == "swift-autolink-extract", let option = jobs[0].lastIndex(of: "-o"), option + 1 < jobs[0].count else { return nil }
+        let list = jobs[0][option + 1] + ".rsp"
+        defer { for file in [list, jobs[0][option + 1]] { try? FileManager.default.removeItem(atPath: file) } }
+        func write(_ words: some Sequence<String>) throws {
+            let lines = words.map { "\"" + $0.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\"\n" }
+            try Data(lines.joined().utf8).write(to: URL(fileURLWithPath: list))
+        }
+        try write(jobs[0].dropFirst())
+        let status = try extractAutolink(with: jobs[0][0], ["@" + list])
+        guard status == 0 else { return status }
+        try write(jobs[1].dropFirst())
+        let linker = Process()
+        linker.executableURL = URL(fileURLWithPath: jobs[1][0]); linker.arguments = ["@" + list]
+        try linker.run(); linker.waitUntilExit()
+        return linker.terminationStatus
     }
 
     /// `usr/lib/swift` of the toolchain.
@@ -204,7 +229,10 @@ public enum ToolSteps {
         let spec = try JSONDecoder().decode(ScriptSpec.self, from: read(path))
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-        process.arguments = splitWords(spec.shell) + [spec.script]
+        // On a Mac, sh is bash, and many scripts for /bin/sh use what only bash has.
+        var shell = splitWords(spec.shell)
+        if ["/bin/sh", "sh"].contains(shell.first), ["/bin/bash", "/usr/bin/bash"].contains(where: Files.exists) { shell.replaceSubrange(...0, with: ["bash", "--posix"]) }
+        process.arguments = shell + [spec.script]
         process.currentDirectoryURL = URL(fileURLWithPath: spec.directory)
         var environment = ProcessInfo.processInfo.environment
         for (name, value) in spec.environment where name != "PATH" && name != "HOME" { environment[name] = value }
@@ -271,6 +299,10 @@ public enum ToolSteps {
             || text.contains("defer {") && text.contains(#/defer \{[^\}]*\$\d/#)
             // A block that Foundation for Linux wants to keep
             || text.contains(".enumerateMatches(in:")
+            // A formatter's names of months and days, which may be missing on Apple's
+            || text.contains("Symbols") && text.contains(#/\blet \w+ *= *[\w.]+Symbols\b/#)
+            // Blocks with Swift's types
+            || text.contains("@convention(block)")
             // These bring UIKit along, and their delegates need it.
             || text.contains(#/\bimport (AVFoundation|AVKit|AuthenticationServices|MediaPlayer|MessageUI|MetalKit|PhotosUI|QuickLook|QuartzCore|SafariServices|WebKit)\b/#)
     }
@@ -481,7 +513,7 @@ public enum ToolSteps {
 
     /// `Darwin.ceil(x)`, in a file that only imports Foundation
     static func importNamedDarwin(_ text: String) -> String? {
-        guard text.contains("Darwin."), !text.contains("import Darwin"), !text.contains("canImport(Darwin)"), text.contains(#/(?:^|[^\w.\/"])Darwin\.[a-z_]/#) else { return nil }
+        guard text.contains("Darwin."), !text.contains("import Darwin"), !text.contains("canImport(Darwin)"), text.contains(#/(?m)^(?:[^\/"\n]*[^\w.\/"\n])?Darwin\.[a-z_]/#) else { return nil }
         let isPublic = text.contains("@inlinable")  // Such functions can only call what other modules see too.
         return text.replacing(#/(?m)^((?:public |internal |private |fileprivate )?import )/#, maxReplacements: 1) { (isPublic ? "public import Darwin; " : "import Darwin; ") + $0.1 }
     }

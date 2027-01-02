@@ -193,12 +193,13 @@ static const CGFloat kTapSlop = 45, kPanSlop = 10;
 
 @implementation UITapGestureRecognizer { NSUInteger _taps, _most; CGPoint _start; NSTimeInterval _downAt, _upAt; BOOL _down; }
 - (instancetype)initWithTarget:(id)t action:(SEL)a {
-  if ((self = [super initWithTarget:t action:a])) _numberOfTapsRequired = _numberOfTouchesRequired = 1, _buttonMaskRequired = UIEventButtonMaskPrimary;
+  if ((self = [super initWithTarget:t action:a])) { _numberOfTapsRequired = _numberOfTouchesRequired = 1; _buttonMaskRequired = UIEventButtonMaskPrimary; }
   return self;
 }
 - (void)reset { _taps = _most = 0; _down = NO; }
 - (void)touchesBegan:(NSSet *)t withEvent:(UIEvent *)e {
-  if (!(_buttonMaskRequired & UIEventButtonMaskPrimary) || self.numberOfTouches > _numberOfTouchesRequired) { self.state = UIGestureRecognizerStateFailed; return; }
+  // A finger counts as the first button, and there is no mouse with a second one.
+  if (self.numberOfTouches > _numberOfTouchesRequired || (_buttonMaskRequired & ~UIEventButtonMaskPrimary)) { self.state = UIGestureRecognizerStateFailed; return; }
   if (!_down) { _down = YES; _downAt = self.simNow; }
   _most = MAX(_most, self.numberOfTouches);
   _start = [self locationInView:nil];
