@@ -43,6 +43,8 @@ open class UIHostingController<Content: View>: UIViewController {
     /// Which parts of the screen's covered edges the content keeps clear of. Empty: none.
     public var safeAreaRegions: SafeAreaRegions = .all { didSet { content.safeAreaRegions = safeAreaRegions } }
     public var _disableSafeArea: Bool { get { safeAreaRegions.isEmpty } set { safeAreaRegions = newValue ? [] : .all } }
+    /// Shows a new `rootView` at once rather than with the next frame, which Lottie's hosting views count on.
+    public func _render(seconds: Double) { loadViewIfNeeded(); content._renderNow() }
 }
 
 /// The view inside a hosting controller, which some libraries make on their own.
@@ -58,6 +60,7 @@ open class _UIHostingView<Content: View>: UIView, _SIMFitsWidth {
         addSubview(content)
         _simUseWidth(self)
     }
+    public func _render(seconds: Double) { layoutIfNeeded(); content._renderNow() }
     public func _setLayoutWidth(_ width: Double) -> Bool { content._setLayoutWidth(width) }
     public var _layoutSize: CGSize { content._layoutSize }
     public required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }

@@ -606,6 +606,7 @@ NSString *SIMFirstText(UIView *v) {
 - (void)setEnabled:(BOOL)e forSegmentAtIndex:(NSUInteger)i { _segments[i].off = !e; [_segments[i] simUpdate]; }
 - (BOOL)isEnabledForSegmentAtIndex:(NSUInteger)i { return !_segments[i].off; }
 - (void)setSelectedSegmentIndex:(NSInteger)i {
+  if (!_segments.count) return;  // The Blue Alliance does this at its start with pages that have no segments
   if (i >= (NSInteger)_segments.count) [NSException raise:NSRangeException format:@"segment %d is out of range", (int)i];
   _selectedSegmentIndex = i;
   [self setNeedsLayout];

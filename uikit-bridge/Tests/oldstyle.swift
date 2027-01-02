@@ -26,6 +26,11 @@ final class Page: UIViewController, UIViewControllerTransitioningDelegate {
     override func didReceiveMemoryWarning() { super.didReceiveMemoryWarning() }
     func animationController(forPresented presented: UIViewController, presenting: UIViewController, source: UIViewController) -> UIViewControllerAnimatedTransitioning? { Fade() }
 }
+struct Noted: View {
+    @MainActor static var last = ""
+    var word: String
+    var body: some View { Noted.last = word; return Text(word) }
+}
 final class TallAttributes: UICollectionViewLayoutAttributes {
     var extra: CGFloat = 0
     override func copy(with zone: NSZone?) -> Any { let copy = super.copy(with: zone) as! TallAttributes; copy.extra = extra; return copy }
@@ -79,6 +84,11 @@ final class Choices: UIViewController {
         a.endIgnoringInteractionEvents()
         let hosting = UIHostingController(rootView: Text("A"))
         hosting.safeAreaRegions = []
+        let noted = UIHostingController(rootView: Noted(word: "first")), inWindow = UIWindow(frame: CGRect(x: 0, y: 0, width: 50, height: 50))
+        inWindow.rootViewController = noted; inWindow.isHidden = false
+        noted._render(seconds: 0); noted.rootView = Noted(word: "second"); noted._render(seconds: 0)
+        let atOnce = Noted.last == "second"; inWindow.isHidden = true
+        if !atOnce { print("_render showed \(Noted.last)") }
         let tall = TallAttributes(forCellWith: IndexPath(item: 1, section: 0))
         (tall.extra, tall.alpha) = (7, 0.5)
         let twin = tall.copy() as! TallAttributes, plain = UICollectionViewLayoutAttributes(forCellWith: IndexPath(item: 2, section: 0)), second = plain.copy() as! UICollectionViewLayoutAttributes
@@ -87,7 +97,7 @@ final class Choices: UIViewController {
         longer.addLine(to: CGPoint(x: 50, y: 0))
         let copies = twin !== tall && twin.extra == 7 && twin.alpha == 0.5 && twin == tall && plain.alpha == 1 && second.indexPath.item == 2 && line.bounds.width == 5 && longer.bounds.width == 50
         let pages: [Page0] = [Page0(), Page1(), Page2()], words = pages.map { $0.words("x") } == ["base x", "1 base x", "2 1 base x"]
-        let names = copies && words && row.row == 3 && row.section == 1 && item.item == 2 && ignored && !a.isIgnoringInteractionEvents && hosting._disableSafeArea
+        let names = atOnce && copies && words && row.row == 3 && row.section == 1 && item.item == 2 && ignored && !a.isIgnoringInteractionEvents && hosting._disableSafeArea
             && UIPointerEffect.highlight(UITargetedPreview(view: tiles)) is UIPointerHighlightEffect && RunLoop.Mode.tracking != .default
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [self] in
             image.image = UIImage(systemName: "star")

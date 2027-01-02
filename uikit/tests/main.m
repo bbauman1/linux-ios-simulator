@@ -4352,6 +4352,9 @@ static void TestSegmentWidths(void) {
   BOOL now = SIMSystemVersion() >= 26;
   // The widths of Apple's segments.
   NSDictionary *each = @{@"Two" : @44, @"Three" : @55, @"Only" : @47, @"i" : now ? @32 : @22, @"A much longer one" : @135};
+  UISegmentedControl *none = [UISegmentedControl new];
+  none.selectedSegmentIndex = 0;  // nothing to choose, and no exception
+  CHECK(none.selectedSegmentIndex == UISegmentedControlNoSegment);
   for (NSString *t in each) NEAR([[UISegmentedControl alloc] initWithItems:@[ t ]].intrinsicContentSize.width, [each[t] doubleValue], 0.01);
   UISegmentedControl *s = [[UISegmentedControl alloc] initWithItems:@[ @"One", @"A much longer one", @"3" ]];
   CGFloat wide = 135 * 3 + (now ? 0 : 2);
