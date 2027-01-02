@@ -153,6 +153,12 @@ extension Image: View, PrimitiveView {
     }
 }
 
+/// A label's icon stays beside the first line of its title. In a list it is in the middle of all lines.
+private enum MiddleOfFirstLine: AlignmentID {
+    static func defaultValue(in d: ViewDimensions) -> CGFloat { (d.height - (d[.lastTextBaseline] - d[.firstTextBaseline])) / 2 }
+}
+extension VerticalAlignment { fileprivate static let middleOfFirstLine = VerticalAlignment(MiddleOfFirstLine.self) }
+
 public struct Label<Title: View, Icon: View>: View {
     let title: Title, icon: Icon
     @Environment(\.labelStyle) private var style
@@ -189,7 +195,7 @@ public struct Label<Title: View, Icon: View>: View {
             title.background(alignment: .leading) { icon.accessibilityHidden(true).frame(width: 40).offset(x: isWide ? -42 : -44) }.trait { $0.menu.hasIcon = true }
         case .both where isInMenu: HStack { title; Spacer(minLength: 0); icon.padding(.vertical, -6).accessibilityHidden(true) }
         case .both:
-            HStack(spacing: iconSpacing ?? (!isInList ? 8 : column == .sidebar && !usesGlass ? 10.5 : 16)) {
+            HStack(alignment: isInList ? .center : .middleOfFirstLine, spacing: iconSpacing ?? (!isInList ? 8 : column == .sidebar && !usesGlass ? 10.5 : 16)) {
                 Group { if isInList, usesGlass {
                     ListIconLayout { icon.imageScale(.large).foregroundStyle(own ?? itemTint ?? AnyShapeStyle(TintShapeStyle())) }
                 } else if isInList { icon.imageScale(.large).foregroundStyle(own ?? itemTint ?? AnyShapeStyle(TintShapeStyle())).frame(width: 28, height: 20) } else { icon } }.accessibilityHidden(true).frame(width: iconWidth)
