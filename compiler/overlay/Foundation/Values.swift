@@ -53,7 +53,7 @@ extension URL: _FoundationValue, @retroactive _ObjectiveCBridgeable {
   }
   public init?(_bridging source: NSURL) {
     if let base = source.baseURL { self.init(string: source.relativeString, relativeTo: base) }
-    else { self.init(string: source.absoluteString) }
+    else { self.init(string: source.absoluteString ?? "") }
   }
 }
 

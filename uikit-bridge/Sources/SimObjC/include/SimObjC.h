@@ -57,7 +57,10 @@ void so_fits_width(void *cls, bool (*set)(void *view, double width), void (*size
 /// The types of a method of one of UIKit's protocols, or NULL.
 const char *so_protocol_method(const char *protocol, void *sel, bool required, bool instance);
 void so_add_method(void *cls, void *sel, void *imp, const char *types, const char *_Nullable protocol);
-typedef intptr_t (*so_extension)(void *context, void *object, intptr_t a, intptr_t b);
+/// `a` and `b` are the arguments that are objects or whole numbers, `f` four places for those with a point. A result with a point goes into `f` too.
+typedef intptr_t (*so_extension)(void *context, void *object, intptr_t a, intptr_t b, double *f);
+/// What the method takes, one letter each after one for its result: i for an object or a whole number, d for a double, p for a point or a size, v for nothing. NULL if so_extend can't take its place. To be freed.
+char *_Nullable so_shape(void *cls, void *sel);
 void so_extend(void *cls, void *sel, so_extension f, void *context);
 void so_add_class_method(void *cls, void *sel, void *imp, const char *types);
 void so_add_protocol(void *cls, const char *name);

@@ -222,6 +222,8 @@ enum SwiftInterface {
               guard Swift.MemoryLayout<Value>.size == Swift.MemoryLayout<Swift.Int>.size else { _standIn(name) }
               return Swift.unsafeBitCast(0, to: Value.self)
             }
+            /// An object of a class from the headers, whether or not they let apps make one
+            func _empty<Value>(_ type: Value.Type) -> Value { ((type as Any) as! Foundation.NSObject.Type).init() as! Value }
             @inline(never) func _standIn(_ name: Swift.String) -> Swift.Never {
               Swift.fatalError("\\(name) is not available: \(module) only exists as a finished library for Apple's machines.")
             }
@@ -414,11 +416,13 @@ enum SwiftInterface {
             if type.hasPrefix("_Concurrency.AsyncThrowingStream<") { return ".init { $0.finish(throwing: _StandInError()) }" }
             if type.hasPrefix("Combine.AnyPublisher<") { return "Combine.Empty().eraseToAnyPublisher()" }
             switch type {
+            case "Foundation.NSError": return "Foundation.NSError(domain: \"\(module)\", code: 0)"
             case "SwiftUI.AnyView": return "SwiftUI.AnyView(SwiftUI.EmptyView())"
             case "CoreGraphics.CGRect", "CoreGraphics.CGSize", "CoreGraphics.CGPoint", "UIKit.UIEdgeInsets": return ".zero"
             case "Foundation.Data", "Foundation.Date", "Foundation.UUID", "UIKit.UIView", "UIKit.UIImage", "UIKit.UIViewController": return type + "()"
             default: break
             }
+            if superclasses[own(type)] != nil { return "_empty(\(type).self)" }
             // Protocols of Objective-C: see `_nothing`.
             if hasHeaders, type.hasPrefix("any "), type.dropFirst(4).allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" || $0 == "." }) { return "_nothing()" }
             guard let kind = kinds[own(type)] else { return nil }

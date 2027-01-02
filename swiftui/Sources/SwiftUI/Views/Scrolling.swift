@@ -782,13 +782,15 @@ private struct ListRow: View {
             if picks {
                 Image(systemName: isChosen ? "checkmark.circle.fill" : "circle").font(.system(size: 22)).foregroundStyle(isChosen ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.tertiary)).frame(width: 24).accessibilityHidden(true).transition(slidesIn(from: -41.3))
             } else if deletes {
-                Image(systemName: "minus.circle.fill").font(.system(size: 22)).foregroundStyle(Color.red).background { Circle().fill(Color.white).padding(4) }.padding(.vertical, -4).accessibilityLabel("Remove").onTapGesture { aside.open(place.id, editing?.host) }.frame(width: 24).transition(slidesIn(from: -41.3))
+                Image(systemName: "minus.circle.fill").font(.system(size: 22)).foregroundStyle(Color.red).background { Circle().fill(Color.white).padding(4) }.padding(.vertical, -4).accessibilityLabel("remove").accessibilityIdentifier("minus.circle.fill").onTapGesture { aside.open(place.id, editing?.host) }.frame(width: 24).transition(slidesIn(from: -41.3))
             }
             // What is too wide doesn't make the list wider, and sticks out on both sides.
             ScopedAnimationView(content: SelectionMenuRow(row: row, tag: isEditing ? nil : row.traits.tag, chosen: selection?.chosen), scope: .transform { [outer] _ in outer.value }).geometryGroup().frame(maxWidth: .infinity, alignment: .leading).frame(minWidth: 0, maxWidth: .infinity)
             if let badge = row.traits.list.badge, !row.traits.list.showsBadge { badge }
             if isEditing, row.traits.rowDrop?.move != nil {
-                Image(systemName: "line.3.horizontal").font(.system(size: 20)).foregroundStyle(Color.tertiary).frame(minHeight: 22).contentShape(Rectangle()).interactive { $0.liftsAtOnce = true }.accessibilityLabel("Reorder").transition(slidesIn(from: 55))
+                Image(systemName: "line.3.horizontal").font(.system(size: 20)).foregroundStyle(Color.tertiary)
+                    // As large for fingers and in the accessibility tree as on iOS, without taking that room from the row.
+                    .frame(width: 27, height: 44).contentShape(Rectangle()).interactive { $0.liftsAtOnce = true }.accessible { $0.element = .ignoreChildren; $0.role = "button"; $0.fieldMargins = EdgeInsets(); $0.label = "Reorder" }.padding(EdgeInsets(top: -11, leading: -3, bottom: -11, trailing: -1.5)).transition(slidesIn(from: 55))
             }
         }
     }
@@ -798,7 +800,7 @@ private struct ListRow: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.hasWindowButtons) private var hasWindowButtons
     private var isRegular: Bool { hasWindowButtons || isWide && sizeClass == .regular }
-    @ViewBuilder private var chosenBox: some View { if usesGlass, !look.isMiddle { Capsule().fill(isFirstOfThree ? AnyShapeStyle(Color.primary.opacity(0.087)) : AnyShapeStyle(TintShapeStyle())) } else if usesGlass { Color.selectedRow } else { ChosenRowBox(fill: look.floats ? .adaptive(0xFFFFFF, 0xFFFFFF, 0.2, 0.1) : .groupedCell) } }
+    @ViewBuilder private var chosenBox: some View { if usesGlass, !look.isMiddle { RoundedRectangle(cornerRadius: 22).fill(isFirstOfThree ? AnyShapeStyle(Color.primary.opacity(0.087)) : AnyShapeStyle(TintShapeStyle())) } else if usesGlass { Color.selectedRow } else { ChosenRowBox(fill: look.floats ? .adaptive(0xFFFFFF, 0xFFFFFF, 0.2, 0.1) : .groupedCell) } }
     var body: some View {
         let traits = row.traits
         var insets = traits.list.insets ?? (usesGlass ? EdgeInsets(top: look.isMiddle ? 11 : 15, leading: isPlain && !isRegular || look.isBare || look.isMiddle ? 16 : 20, bottom: look.isMiddle ? 11 : 15, trailing: look.isMiddle || look.isBare ? 16 : isPlain && !isRegular ? 16 : 20) : EdgeInsets(top: 11, leading: look.margin, bottom: 11, trailing: look.margin)).reachingEdges(reachesEdges && traits.list.insets == nil)

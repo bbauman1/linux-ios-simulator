@@ -28,6 +28,12 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         #expect(try String(contentsOfFile: String(arguments), encoding: .utf8).contains("-lUIKit"))
     }
 
+    @Test func namesAPackagesBundleForObjectiveC() {
+        let texts = Templates.objcBundleAccessor("My-Kit_My-Kit")
+        #expect(texts.header.contains("#define SWIFTPM_MODULE_BUNDLE My_Kit_My_Kit_SWIFTPM_MODULE_BUNDLE()"))
+        #expect(texts.source.contains("@\"My-Kit_My-Kit.bundle\""))
+    }
+
     /// An App Clip is part of its app. Only when it is named does it start.
     @Test func startsTheAppAndNotItsClip() throws {
         let output = FileManager.default.temporaryDirectory.appendingPathComponent("clip-\(UUID().uuidString)").path
@@ -141,7 +147,7 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         let kit = BuildTarget(id: "HelloObjC/Kit", name: "Kit", kind: .framework, container: "HelloObjC", settings: settings)
         kit.sources = [SourceFile(path: output + "/Kit/Part.m")]
         kit.headers = [HeaderFile(path: output + "/Kit/Kit.h", visibility: .public), HeaderFile(path: output + "/Kit/Hidden.h", visibility: .project), HeaderFile(path: output + "/Mapped/Mapped.h", visibility: .public)]
-        kit.projectHeaders = [output + "/Kit/Elsewhere.h", output + "/Kit/Kit.h"]
+        kit.projectHeaders = [output + "/Kit/Elsewhere.h", output + "/Kit/Util.h", output + "/Kit/Kit.h"]
         graph.add(kit)
         let plan = try Planner(graph: graph, load: load, options: PlanOptions(tool: "simbuild")).plan(targets: [kit.id])
         let compile = try #require(plan.tasks.first { $0.command.contains { $0.hasSuffix("/Part.m") } }).command
@@ -151,6 +157,9 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         }
         let map = try names("-I", "/Kit.hmap")
         #expect(map.contains("Kit/Hidden.h") && map.contains("Elsewhere.h"))
+        // The C library's <util.h> isn't the app's header, which only "Util.h" finds.
+        #expect(!map.contains("Util.h"))
+        #expect(try names("-iquote", "/Kit-quoted.hmap").contains("Util.h"))
         let overlay = try names("-ivfsoverlay", "/headers.yaml")
         #expect(overlay.contains("Kit.framework/Headers/Kit.h") && overlay.contains(output + "/Kit/Kit.h") && !overlay.contains("Mapped.h"))
     }
@@ -163,7 +172,8 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         let graph = try Workspace.load(folder.appendingPathComponent("Fixtures/HelloObjC").path, options: load)
         let app = try #require(graph.targets["HelloObjC/HelloObjC"])
         app.settings.set("CLANG_CXX_LANGUAGE_STANDARD", "gnu++20")
-        for name in ["/Plain.cpp", "/Mixed.mm"] {
+        app.settings.set("GCC_C_LANGUAGE_STANDARD", "c11")
+        for name in ["/Plain.cpp", "/Mixed.mm", "/Strict.c"] {
             try "int a;".write(toFile: output + name, atomically: true, encoding: .utf8)
             app.sources.append(SourceFile(path: output + name))
         }
@@ -174,6 +184,8 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         let plain = try command("/Plain.cpp"), mixed = try command("/Mixed.mm")
         #expect(plain.contains("-std=gnu++20") && mixed.contains("-std=gnu++20"))
         #expect(plain.contains("-D__APPLE__=1") && mixed.contains("-DSIM_APPLE_CXX=1"))
+        // Strict C hides fdopen and others on Linux, but not at Apple
+        #expect(try command("/Strict.c").contains("-D_DEFAULT_SOURCE") && !plain.contains("-D_DEFAULT_SOURCE"))
     }
 }
 

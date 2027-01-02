@@ -25,6 +25,11 @@
 #import <Foundation/NSTimer.h>
 #import <Foundation/NSUndoManager.h>
 
+enum {  // newer than GNUstep's
+  NSURLErrorBackgroundSessionRequiresSharedContainer = -995, NSURLErrorBackgroundSessionInUseByAnotherProcess = -996, NSURLErrorBackgroundSessionWasDisconnected = -997,
+  NSURLErrorAppTransportSecurityRequiresSecureConnection = -1022, NSURLErrorFileOutsideSafeArea = -1104,
+};
+
 #ifndef FOUNDATION_EXTERN
 #define FOUNDATION_EXTERN FOUNDATION_EXPORT
 #endif
@@ -194,6 +199,8 @@ enum { NSDataWritingWithoutOverwriting = 2, NSDataWritingFileProtectionNone = 0x
 @end
 // Older code asks these for the system's version. As in FoundationAdditions, Foundation is the one of iOS 18.
 static const double NSFoundationVersionNumber = 3208.0;
+#define NSFoundationVersionNumber_iOS_6_0 993.00
+#define NSFoundationVersionNumber_iOS_6_1 993.00
 #define NSFoundationVersionNumber_iOS_7_0 1047.20
 #define NSFoundationVersionNumber_iOS_7_1 1047.25
 #define NSFoundationVersionNumber_iOS_8_0 1140.11
@@ -346,8 +353,6 @@ NS_ASSUME_NONNULL_BEGIN
 @property(readonly, copy) NSString *debugDescription;
 @end
 NS_ASSUME_NONNULL_END
-#ifndef __swift__  // Swift has its own names for these
-#endif
 // Guesses the encoding of text that says nothing about it.
 typedef NSString *NSStringEncodingDetectionOptionsKey __attribute__((swift_wrapper(struct))) __attribute__((swift_name("StringEncodingDetectionOptionsKey")));
 FOUNDATION_EXPORT NSStringEncodingDetectionOptionsKey const NSStringEncodingDetectionSuggestedEncodingsKey, NSStringEncodingDetectionDisallowedEncodingsKey, NSStringEncodingDetectionUseOnlySuggestedEncodingsKey,

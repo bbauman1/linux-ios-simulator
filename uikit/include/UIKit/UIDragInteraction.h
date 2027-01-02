@@ -8,7 +8,6 @@ NS_ASSUME_NONNULL_BEGIN
 @class UIDragItem, UIDragInteraction, UIDropInteraction, UIDropProposal, UIDragPreview, UITargetedDragPreview;
 
 @interface UIDragPreviewParameters : UIPreviewParameters
-- (instancetype)initWithTextLineRects:(NSArray<NSValue *> *)textLineRects;
 @end
 @interface UIDragPreviewTarget : UIPreviewTarget
 @end

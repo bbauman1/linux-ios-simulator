@@ -80,6 +80,7 @@ private extension Path {
     let inner: UIView
     init(_ v: UIView) { inner = v; super.init(frame: .zero); addSubview(v) }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+    var isRaised = false { didSet { if isRaised { traitOverrides.userInterfaceLevel = .elevated } else { traitOverrides.remove(UITraitUserInterfaceLevel.self) } } }
     /// UIKit lays this out when the view inside says that its content has another size.
     var resized: (() -> Void)?
     override func layoutSubviews() { super.layoutSubviews(); resized?() }

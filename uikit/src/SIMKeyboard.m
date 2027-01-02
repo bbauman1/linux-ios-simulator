@@ -842,7 +842,7 @@ static CGFloat HeightOf(UIView *v, CGFloat fallback) {
 }
 // The height that the constraints inside a bar ask for. It is asked every frame, so it is worked out only when something changed.
 static CGFloat FittingHeight(UIView *v) {
-  static __weak UIView *last, *lastWindow; static NSUInteger changes; static CGFloat width, height;
+  static __weak UIView *last; static __weak UIView *lastWindow; static NSUInteger changes; static CGFloat width, height;
   CGFloat w = UIScreen.mainScreen.bounds.size.width;
   if (last == v && lastWindow == v.window && changes == v.simLayoutChanges && width == w) return height;
   height = [v systemLayoutSizeFittingSize:CGSizeMake(w, 0) withHorizontalFittingPriority:UILayoutPriorityRequired verticalFittingPriority:UILayoutPriorityFittingSizeLevel].height;
@@ -924,7 +924,9 @@ void SIMUpdateKeyboard(void) {
   if (!gWindow) return;
   if (gWindow.windowScene != UIApplication.sharedApplication.keyWindow.windowScene) gWindow.windowScene = UIApplication.sharedApplication.keyWindow.windowScene;
   UIKeyboardAppearance look = keys ? TRAIT(r, keyboardAppearance) : 0;
-  UIUserInterfaceStyle style = look == UIKeyboardAppearanceDark ? UIUserInterfaceStyleDark : look == UIKeyboardAppearanceLight ? UIUserInterfaceStyleLight : UIUserInterfaceStyleUnspecified;
+  UIUserInterfaceStyle style = look == UIKeyboardAppearanceDark ? UIUserInterfaceStyleDark : look == UIKeyboardAppearanceLight ? UIUserInterfaceStyleLight
+    // Without a wish, the keys look like the field, which may be in a part of the app with a look of its own.
+    : keys && [r isKindOfClass:[UIView class]] ? ((UIView *)r).traitCollection.userInterfaceStyle : UIUserInterfaceStyleUnspecified;
 
   CGFloat accessoryHeight = accessory ? HeightOfBar(accessory) : 0, inputHeight = 0;
   // Apps hide the keyboard but keep the caret with an empty view: only a view that may stretch gets the usual height.

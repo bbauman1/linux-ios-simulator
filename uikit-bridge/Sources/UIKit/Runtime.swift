@@ -232,7 +232,7 @@ func _create(_ p: _P, _ base: AnyClass, _ which: Int, _ arguments: [Any?]) -> _P
     t.c = _Construction(pending: _Pending(type: type, object: p, isInitialized: false), next: which, arguments: arguments)
     defer { t.c = old }
     if arguments.isEmpty, let make = _classes.inits[ObjectIdentifier(type)] { return .some(Unmanaged.passRetained(make() as! _SIMObject).takeUnretainedValue()._p) }
-    guard let maker = _classes.maker(for: base) else { return .none }
+    guard let maker = _classes.maker(for: base) ?? (arguments.isEmpty && which == _sel_init ? _symbol(_anyInit) : nil) else { return .none }
     let new = so_make(maker, unsafeBitCast(type, to: _P.self))  // +1, which goes to the caller
     return .some(Unmanaged<_SIMObject>.fromOpaque(new).takeUnretainedValue()._p)
 }
@@ -241,6 +241,12 @@ extension NSObject {
     public var superclass: AnyClass? { _getSuperclass(type(of: self)) }
     /// `init()` of the class it is called with, found by name in the library and called with any NSObject class.
     public convenience init(y: ()) { self.init() }
+}
+private let _anyInit = "$s10Foundation8NSObjectC5UIKitE1yACyt_tcfC"
+/// `init` of an app's class below a UIKit class whose headers have no `init`, such as a transition that a storyboard makes.
+private let _plainInit: @convention(c) (_P, _P) -> _P? = { p, s in
+    if let r = _create(p, _SIMObject.self, _sel_init, []) { return r }
+    return unsafeBitCast(_framework(p, s), to: (@convention(c) (_P, _P) -> _P?).self)(p, s)
 }
 /// Makes an object of any NSObject class, as `[cls new]` would.
 public func _new(_ type: AnyClass) -> AnyObject {
@@ -253,7 +259,7 @@ public func _new(_ type: AnyClass) -> AnyObject {
     }
     _classes.loadMembers()
     if let make = _classes.inits[ObjectIdentifier(type)] { return make() }
-    return Unmanaged<AnyObject>.fromOpaque(so_make(_symbol("$s10Foundation8NSObjectC5UIKitE1yACyt_tcfC")!, unsafeBitCast(type, to: _P.self))).takeRetainedValue()
+    return Unmanaged<AnyObject>.fromOpaque(so_make(_symbol(_anyInit)!, unsafeBitCast(type, to: _P.self))).takeRetainedValue()
 }
 /// The same for a view, as `[[cls alloc] initWithFrame:frame]`.
 @MainActor public func _new(_ type: UIView.Type, frame: CGRect) -> UIView { let v = _new(type) as! UIView; v.frame = frame; return v }
@@ -334,6 +340,7 @@ final class _Classes: @unchecked Sendable {
         bySwift[ObjectIdentifier(t)] = c
         types[c] = t
         add(to: c, t)
+        so_add_method(c, so_sel("init"), unsafeBitCast(_plainInit, to: _P.self), "@@:", nil)  // does nothing where the headers name an `init`
         so_peer_ready(c)
         return c
     }
@@ -421,6 +428,11 @@ final class _Classes: @unchecked Sendable {
         types[c] = t
         add(to: c, t)
         so_add_method(c, so_sel("init"), unsafeBitCast(_boxInit, to: _P.self), "@@:", nil)
+        if parent == so_class("NSObject")!, t is NSObject.Type {
+            so_add_method(c, so_sel("isEqual:"), unsafeBitCast(_boxEqual, to: _P.self), "B@:@", nil)
+            so_add_method(c, so_sel("hash"), unsafeBitCast(_boxHash, to: _P.self), "Q@:", nil)
+        }
+        if t is any NSCopying.Type { so_add_method(c, so_sel("copyWithZone:"), unsafeBitCast(_copyThunk, to: _P.self), "@24@0:8^{_NSZone=}16", nil) }
         so_peer_ready(c)
         return c
     }
@@ -457,6 +469,14 @@ private let _boxInit: @convention(c) (_P, _P) -> _P? = { p, _ in
     _classes.adopt(p, o)
     return Unmanaged.passRetained(o).toOpaque() == so_swift(p) ? p : nil
 }
+
+/// An app's NSObject class says itself which of its objects are equal.
+private let _boxEqual: @convention(c) (_P, _P, _P?) -> Bool = { p, _, other in
+    if p == other { return true }
+    guard let other, let o = _live(p) as? NSObject else { return false }
+    return o.isEqual(_fromAny(other))
+}
+private let _boxHash: @convention(c) (_P, _P) -> UInt = { p, _ in (_live(p) as? NSObject).map { UInt(bitPattern: $0.hash) } ?? UInt(bitPattern: p) }
 
 /// The Objective-C object for any Swift object.
 func _object(_ o: AnyObject) -> _P { (o as? _SIMObject)?._p ?? (o is NSNull ? so_null() : _classes.box(o)) }

@@ -4,6 +4,25 @@ import Testing
 
 /// Measured on iOS 18.0 and 27.2 with test app 18, pages split-set and split-column.
 @MainActor @Suite struct StackedSplitTests {
+    private struct ThreeColumns: View {
+        @State private var shown = NavigationSplitViewVisibility.automatic
+        var body: some View {
+            NavigationSplitView(columnVisibility: $shown) { Text("First") } content: { Text("Row").navigationTitle("List").toolbar { Button("New", systemImage: "square.and.pencil") {} } } detail: { Text("Detail") }
+        }
+    }
+    /// The bar of a closed column lies beside the window with it, and isn't taken for one of a page that comes in.
+    @Test func aClosedColumnTakesItsBarAlong() {
+        var wide = EnvironmentValues()
+        (wide.systemVersion, wide.isWideWindow, wide.horizontalSizeClass) = (18, true, .regular)
+        let h = ViewHost(size: CGSize(width: 834, height: 1210), safeAreaInsets: EdgeInsets(top: 24, leading: 0, bottom: 20, trailing: 0), environment: wide, rootView: ThreeColumns())
+        func symbols(_ node: RenderNode, _ x: CGFloat) -> [CGFloat] {
+            var found = node.children.flatMap { symbols($0, x + node.frame.minX) }
+            if case .image = node.content { found.append(x + node.frame.minX) }
+            return found
+        }
+        h.advance(to: 2)
+        #expect(symbols(h.render(), 0).filter { $0 > 40 }.isEmpty)
+    }
     private struct SetPage: View {
         @State private var many: Set<Int> = []
         var body: some View {

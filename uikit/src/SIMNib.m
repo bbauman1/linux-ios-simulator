@@ -443,7 +443,7 @@ static NSAttributedString *Styled(SIMNibContext *nib, NSArray *fragments) {
         id cell = [self make:c];
         if (!cell) continue;
         [cells addObject:cell];
-        [heights addObject:c[@"rowHeight"] ?: @(UITableViewAutomaticDimension)];
+        [heights addObject:c[@"rowHeight"] ?: @(((UITableView *)view).rowHeight)];  // a row without a height of its own has the table's, which may be automatic
       }
       NSMutableDictionary *d = [@{@"cells" : cells, @"heights" : heights} mutableCopy];
       if (s[@"headerTitle"]) d[@"header"] = [self text:s[@"headerTitle"]];

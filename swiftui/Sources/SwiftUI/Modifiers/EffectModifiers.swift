@@ -313,7 +313,7 @@ public struct GeometryProxy: Equatable {
 public struct GeometryReader<Content: View>: View, PrimitiveView {
     public typealias Body = Never
     public var content: (GeometryProxy) -> Content
-    public init(@ViewBuilder content: @escaping (GeometryProxy) -> Content) { self.content = content }
+    nonisolated public init(@ViewBuilder content: @escaping (GeometryProxy) -> Content) { self.content = content }
     func makeNode(_ context: NodeContext) -> Node { GeometryNode<Content>(context) }
 }
 /// Builds its content during layout, once the size is known.
@@ -372,13 +372,29 @@ final class GeometryItem: LayoutItem {
         }
     }
 }
+/// Reports a view's geometry. UIKit asks for the size of a view before it has one itself, and what comes out then waits for the real one.
+private struct GeometryChange<T: Equatable>: View {
+    final class Held { var value: T? }
+    let transform: (GeometryProxy) -> T, action: (T, T) -> Void
+    @State private var held = Held()
+    var body: some View {
+        GeometryReader { proxy in Color.clear.onChange(of: transform(proxy), initial: true) { old, new in tell(old, new) } }
+    }
+    private func tell(_ old: T, _ new: T) {
+        if let host = ViewHost.measured {
+            let isFirst = held.value == nil, held = held, action = action
+            held.value = new
+            if isFirst { host.afterFirstSize.append { if let value = held.value { held.value = nil; action(value, value) } } }
+        } else if held.value != nil { held.value = nil; action(new, new) } else { action(old, new) }
+    }
+}
 extension View {
     // What measures the view takes no touches, so a large overlay that watches its frame leaves the page below usable.
     nonisolated public func onGeometryChange<T: Equatable>(for type: T.Type, of transform: @escaping (GeometryProxy) -> T, action: @escaping (T) -> Void) -> some View {
-        background(alignment: .center) { GeometryReader { proxy in Color.clear.onChange(of: transform(proxy), initial: true) { _, new in action(new) } }.allowsHitTesting(false) }
+        onGeometryChange(for: type, of: transform) { _, new in action(new) }
     }
     /// The first call has the same value twice.
     nonisolated public func onGeometryChange<T: Equatable>(for type: T.Type, of transform: @escaping (GeometryProxy) -> T, action: @escaping (_ oldValue: T, _ newValue: T) -> Void) -> some View {
-        background(alignment: .center) { GeometryReader { proxy in Color.clear.onChange(of: transform(proxy), initial: true) { old, new in action(old, new) } }.allowsHitTesting(false) }
+        background(alignment: .center) { GeometryChange(transform: transform, action: action).allowsHitTesting(false) }
     }
 }

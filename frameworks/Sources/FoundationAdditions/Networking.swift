@@ -196,6 +196,11 @@ extension URLSessionConfiguration {
 extension URLSession {
   @_disfavoredOverload public var allTasks: [URLSessionTask] { get async { await withCheckedContinuation { done in getAllTasks { done.resume(returning: $0) } } } }
 }
+public struct URLThumbnailDictionaryItem: RawRepresentable, Hashable, Sendable {
+  public let rawValue: String
+  public init(rawValue: String) { self.rawValue = rawValue }
+  public static let NSThumbnail1024x1024SizeKey = Self(rawValue: "NSThumbnail1024x1024SizeKey")
+}
 extension URLResourceKey {
   @_disfavoredOverload public static let volumeAvailableCapacityForImportantUsageKey = Self(rawValue: "NSURLVolumeAvailableCapacityForImportantUsageKey")
   @_disfavoredOverload public static let volumeAvailableCapacityForOpportunisticUsageKey = Self(rawValue: "NSURLVolumeAvailableCapacityForOpportunisticUsageKey")
@@ -254,5 +259,13 @@ extension URLRequest.NetworkServiceType {
   public static var responsiveAV: Self { .video }
   public static var responsiveData: Self { .default }
   public static var callSignaling: Self { .networkServiceTypeCallSignaling }
+}
+#endif
+
+#if !SIM_OBJC_RUNTIME
+// Linux's Foundation has the type of these tasks but can't make one. Libraries name them more often than apps use them.
+extension URLSession {
+  public func streamTask(withHostName hostname: String, port: Int) -> URLSessionStreamTask { fatalError("tapsim has no stream tasks: \(hostname):\(port)") }
+  public func streamTask(with service: NetService) -> URLSessionStreamTask { fatalError("tapsim has no stream tasks: \(service.name)") }
 }
 #endif
