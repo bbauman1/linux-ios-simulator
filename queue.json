@@ -64,7 +64,8 @@
    "body": "Metal scenes with four samples a pixel spent much of their time on rows where nothing is drawn: the whole picture was cleared, and the whole picture was averaged at the end.\n\n- A render pass now clears each row when something is first drawn there. Rows that stay empty are filled once, in the finished picture, and the samples themselves only if the app keeps them.\n- The same for depth. What a later pass loads is as before.\n- This works for Metal in Objective-C and in Swift.\n\nA lit, textured ball over a full iPhone screen, four samples, CPU time over four cores: 146 to 114 ms with 4,096 triangles, 387 to 327 ms with 160,000. The pixels are identical.\n\nNew tests draw three passes that build on each other, with one sample and with four, and compare every pixel.",
    "since": 1798849545.6659634,
    "ok": "b9e6af85e844e9a284cd8709ca843d000d02471d",
-   "on": "79150685dbb517a24c55b1df6b11b078ee2b4e56"
+   "on": "79150685dbb517a24c55b1df6b11b078ee2b4e56",
+   "pull": 683
   },
   {
    "pr": 1000246,
@@ -647,7 +648,8 @@
   "1000231": 679,
   "1000239": 680,
   "1000237": 681,
-  "1000242": 682
+  "1000242": 682,
+  "1000245": 683
  },
  "clashed": [
   "mapkit/shared-names",
