@@ -12978,6 +12978,37 @@ static void TestSymbolEffects(void) {
   CHECK(![[NSSymbolBounceEffect effect] isEqual:[NSSymbolBounceEffect bounceDownEffect]]);
 }
 
+// An app without a launch screen on iOS 18: 320 x 480 points, scaled to the screen's width, as measured on an iPhone 16.
+static void TestSmallWindow(NSString *dir) {
+  CHECK(UIScreen.mainScreen.bounds.size.width == 320 && UIScreen.mainScreen.bounds.size.height == 480);
+  CHECK(UIScreen.mainScreen.nativeBounds.size.width == 960 && UIScreen.mainScreen.nativeScale == 3);
+  UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  UIViewController *page = [UIViewController new];
+  page.view.backgroundColor = [UIColor colorWithRed:1 green:0.8 blue:0 alpha:1];
+  UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
+  b.frame = CGRectMake(100, 200, 120, 44);
+  [b setTitle:@"Play" forState:UIControlStateNormal];
+  __block int taps = 0;
+  [b addAction:[UIAction actionWithHandler:^(UIAction *a) { taps++; }] forControlEvents:UIControlEventTouchUpInside];
+  [page.view addSubview:b];
+  w.rootViewController = page;
+  [w makeKeyAndVisible];
+  SIMHostAdvance(0.1);
+  UIEdgeInsets e = page.view.safeAreaInsets;
+  CHECK(e.top == 20 && e.bottom == 0 && e.left == 0);
+  // Trees and touches are in the points of the device's screen.
+  NSArray<NSNumber *> *f = SIMHostFindElement(@"Play")[@"frame"];
+  CGFloat k = 393 / 320.0, top = (852 - 480 * k) / 2;
+  CHECK(fabs(f[0].doubleValue - 100 * k) < 0.01 && fabs(f[1].doubleValue - (top + 200 * k)) < 0.01 && fabs(f[2].doubleValue - 120 * k) < 0.01);
+  CHECK([SIMHostAccessibilityTree()[@"frame"][3] doubleValue] == 852);
+  SIMHostTap(CGPointMake(160 * k, top + 222 * k));
+  CHECK(taps == 1);
+  SIMHostTap(CGPointMake(160, 60));  // on the black
+  CHECK(taps == 1);
+  CHECK([SIMHostStatusBar() isEqual:@"light"]);
+  CHECK(SIMHostWritePNG([dir stringByAppendingPathComponent:@"small-window.png"]));
+}
+
 int main(int argc, char **argv) {
   @autoreleasepool {
     NSString *dir = argc > 1 ? @(argv[1]) : @"/tmp/uikit-out";
@@ -12995,6 +13026,14 @@ int main(int argc, char **argv) {
       return gFailures ? 1 : 0;
     }
     if (argc > 2 && !strcmp(argv[2], "first")) { SIMStartApp(nil, @"FirstDelegate"); return gFirstLayouts ? 0 : 1; }
+    if (argc > 2 && !strcmp(argv[2], "small")) {
+      SIMHostSmallWindow = YES;
+      SIMHostSetDevice(SIMDeviceIPhone16);
+      SIMHostLaunch(nil);
+      TestSmallWindow(dir);
+      printf("%d checks in a small window, %d failed\n", gChecks, gFailures);
+      return gFailures > 0;
+    }
     if (argc > 2 && !strcmp(argv[2], "sideways")) {
       SIMHostSetDevice((SIMDevice){852, 393, 3, {0, 59, 21, 59}});
       LaunchForTests();
