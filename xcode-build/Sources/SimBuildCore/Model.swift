@@ -128,6 +128,9 @@ public final class BuildTarget {
     /// Set for pods that are static libraries: a module map that has to be beside the library, with its umbrella header.
     var podModuleMap: (source: String, umbrella: String, destination: String)?
 
+    /// Set for the C and Objective-C libraries of a Bazel workspace.
+    var headerList: HeaderList?
+
     /// Set for package targets.
     public var package: PackageTargetInfo?
     /// Build tool plugins that make files for this target.

@@ -1,0 +1,303 @@
+import Foundation
+
+/// How a target of a Bazel workspace offers its headers: a list of files, and folders that they are found from.
+struct HeaderList: Sendable {
+    /// The headers of the module that Swift imports. Others are only found by their path.
+    var module: [String]
+    var folders: [String]
+    /// Macros that whoever uses the target gets too.
+    var defines: [String]
+    /// The workspace's folder: quoted includes name files from there.
+    var root: String
+}
+
+/// Makes targets of the apps in a Bazel workspace, and of what they consist of. `scripts/read-bazel.py` reads the BUILD files.
+///
+/// Frameworks that an app only uses to share code with its extensions become part of the app. Rules for other languages than Swift,
+/// Objective-C and C aren't known, and neither are those that a workspace writes itself: their targets are reported and left out.
+final class BazelLoader {
+    private struct Item { var kind: String; var folder: String; var path: String?; var attributes: [String: Any] }
+
+    private let graph: BuildGraph, options: LoadOptions
+    private var items: [String: Item] = [:], root = "", leftOut: [String: [String]] = [:]
+    private var output: String { options.locations.intermediates.appending(path: "bazel-out") }
+
+    init(graph: BuildGraph, options: LoadOptions) { (self.graph, self.options) = (graph, options) }
+
+    static func isWorkspace(_ folder: String) -> Bool { ["MODULE.bazel", "WORKSPACE", "WORKSPACE.bazel"].contains { Files.exists(folder.appending(path: $0)) } }
+
+    func load(_ folder: String) throws {
+        root = folder
+        guard !options.toolchain.bazelReader.isEmpty else { throw SimBuildError("\(folder) is a Bazel workspace, and the toolchain file names no \"bazelReader\"") }
+        // Flags of the workspace are given as settings: --set //App:someFlag=True
+        let flags = options.overrides.sorted { $0.key < $1.key }.filter { $0.key.contains("//") || $0.key.contains(":") }.flatMap { ["--define", "\($0.key)=\($0.value)"] }
+        let result = try runProcess(options.toolchain.bazelReader + [folder] + flags)
+        guard result.status == 0, let json = try JSONSerialization.jsonObject(with: Data(result.output.utf8)) as? [String: Any], let targets = json["targets"] as? [String: [String: Any]] else {
+            throw SimBuildError("the BUILD files in \(folder) could not be read: \(result.errors.trimmed)")
+        }
+        for (label, item) in targets {
+            items[label] = Item(kind: item["kind"] as? String ?? "missing", folder: item["folder"] as? String ?? folder, path: item["path"] as? String, attributes: item["attributes"] as? [String: Any] ?? [:])
+        }
+        for note in json["notes"] as? [String] ?? [] { graph.diagnostics.warn(note, path: folder) }
+        let apps = json["apps"] as? [String] ?? []
+        for app in apps { try addApp(app) }
+        for (reason, labels) in leftOut.sorted(by: { $0.key < $1.key }) {
+            graph.diagnostics.warn("\(reason), so these are left out: \(labels.sorted().prefix(12).joined(separator: ", "))" + (labels.count > 12 ? " and \(labels.count - 12) more" : ""), path: folder)
+        }
+    }
+
+    // MARK: Values
+
+    private func texts(_ label: String, _ name: String) -> [String] { items[label]?.attributes[name] as? [String] ?? [] }
+    private func text(_ label: String, _ name: String) -> String? { items[label]?.attributes[name] as? String }
+    private func isOn(_ label: String, _ name: String) -> Bool { (items[label]?.attributes[name] as? NSNumber)?.boolValue ?? false }
+
+    /// The files that a label stands for.
+    private func files(_ label: String) -> [String] {
+        guard let item = items[label] else { return [] }
+        switch item.kind {
+        case "file": return item.path.map { [$0] } ?? []
+        case "filegroup", "apple_resource_group": return ["srcs", "resources", "structured_resources"].flatMap { texts(label, $0) }.flatMap(files)
+        case "output": return [made(label)]
+        case "genrule": return texts(label, "outs").map { output.appending(path: package(label) + "/" + $0.drop { $0 == ":" }) }
+        default: return []
+        }
+    }
+    private func package(_ label: String) -> String { String(label.drop { $0 == "@" }.replacingOccurrences(of: "//", with: "/").split(separator: ":")[0].drop { $0 == "/" }) }
+    private func made(_ label: String) -> String { output.appending(path: package(label) + "/" + (text(label, "file") ?? "").drop { $0 == ":" }) }
+
+    /// The rules that make files for these labels.
+    private func makers(_ labels: [String]) -> Set<String> {
+        var found: Set<String> = []
+        for label in labels {
+            switch items[label]?.kind {
+            case "output": if let rule = text(label, "of") { found.insert(rule) }
+            case "genrule": found.insert(label)
+            case "filegroup", "apple_resource_group": found.formUnion(makers(["srcs", "resources", "structured_resources"].flatMap { texts(label, $0) }))
+            default: break
+            }
+        }
+        return found
+    }
+
+    /// Paths in flags start at the workspace, where Bazel runs the compiler.
+    private func flags(_ words: [String]) -> [String] {
+        var result: [String] = [], isPath = false
+        for word in words.flatMap({ $0.contains("\"") ? [$0] : splitWords($0) }) where !["-Werror", "-warnings-as-errors", "-g"].contains(word) {
+            if isPath { result.append(absolute(word, relativeTo: root)); isPath = false; continue }
+            isPath = ["-I", "-isystem", "-iquote", "-include", "-F"].contains(word)
+            if let option = ["-I", "-F", "-iquote", "-isystem"].first(where: { word.hasPrefix($0) && word.count > $0.count }) { result.append(option + absolute(String(word.dropFirst(option.count)), relativeTo: root)) }
+            else { result.append(word) }
+        }
+        return result
+    }
+
+    // MARK: Targets
+
+    private func settings(_ label: String, _ kind: ProductKind, _ values: [String: String]) -> SettingsScope {
+        let name = text(label, "name") ?? label, folder = items[label]?.folder ?? root
+        var layer = ["SWIFT_VERSION": "5", "CLANG_ENABLE_OBJC_ARC": "YES", "CLANG_ENABLE_MODULES": "YES", "IPHONEOS_DEPLOYMENT_TARGET": lowestVersion, "DEVELOPMENT_LANGUAGE": "en",
+                     "PROJECT_NAME": root.lastPathComponent, "PRODUCT_NAME": name, "USE_HEADERMAP": "NO"]
+        if options.context.configuration.lowercased().contains("debug") {
+            layer.merge(["SWIFT_OPTIMIZATION_LEVEL": "-Onone", "GCC_OPTIMIZATION_LEVEL": "0", "SWIFT_ACTIVE_COMPILATION_CONDITIONS": "DEBUG", "GCC_PREPROCESSOR_DEFINITIONS": "DEBUG=1"]) { $1 }
+        }
+        layer.merge(values) { $1 }
+        let scope = SettingsScope(
+            context: options.context,
+            layers: [DefaultSettings.platform(options.context), DefaultSettings.product(kind),
+                     DefaultSettings.locations(options.locations, container: root, sourceRoot: folder, target: name, context: options.context),
+                     SettingsTable(layer), SettingsTable(options.overrides.filter { !$0.key.contains(":") })],
+            scalars: DefaultSettings.scalars)
+        DefaultSettings.applyPlatformOverrides(to: scope)
+        return scope
+    }
+    private var lowestVersion = "15.0"
+
+    private static let libraries: Set = ["swift_library", "objc_library", "cc_library"]
+    private static let silent: Set = ["file", "filegroup", "missing", "output", "swift_interop_hint", "exports_files"]
+
+    /// Adds a library and what it needs. Returns what a user of it has to depend on.
+    private func addLibrary(_ label: String) -> [String] {
+        if graph.targets[label] != nil { return [label] }
+        guard let item = items[label] else { return [] }
+        let needed = ["deps", "private_deps", "implementation_deps"].flatMap { texts(label, $0) }
+        if let own = OwnLibrary.path(for: text(label, "name") ?? "") {
+            let target = BuildTarget(id: label, name: text(label, "name") ?? label, kind: .binary, container: root, settings: settings(label, .binary, [:]))
+            target.prebuiltLibraries = [own]; graph.add(target); return [label]
+        }
+        guard Self.libraries.contains(item.kind) else {
+            // A framework or a group of other targets stands for what it consists of.
+            if ["ios_framework", "alias", "apple_framework", "swift_library_group"].contains(item.kind) { return (needed + texts(label, "frameworks") + [text(label, "actual")].compactMap { $0 }).flatMap(addLibrary) }
+            if !Self.silent.contains(item.kind) { leftOut["rules that simbuild doesn't know (\(item.kind))", default: []].append(label) }
+            return []
+        }
+        let sources = texts(label, "srcs"), separate = texts(label, "non_arc_srcs"), all = sources + separate
+        let missing = all.filter { items[$0]?.kind == "missing" }
+        if !missing.isEmpty { leftOut["source files are missing, perhaps because a git submodule wasn't fetched", default: []].append(label); return [] }
+
+        let isSwift = item.kind == "swift_library", folder = item.folder, copts = flags(texts(label, "copts"))
+        var values: [String: [String]] = [:]
+        var layer = ["PRODUCT_MODULE_NAME": text(label, "module_name") ?? c99Identifier(label.drop { $0 == "/" }.replacingOccurrences(of: ":", with: "_"))]
+        if isSwift {
+            var words = copts + texts(label, "defines").map { "-D" + $0 }
+            if let place = words.firstIndex(of: "-swift-version"), place + 1 < words.count { layer["SWIFT_VERSION"] = words[place + 1]; words.removeSubrange(place...place + 1) }
+            values["OTHER_SWIFT_FLAGS"] = words
+        } else {
+            values["OTHER_CFLAGS"] = copts + (texts(label, "local_defines") + texts(label, "defines")).map { "-D" + $0 }
+            values["OTHER_CPLUSPLUSFLAGS"] = values["OTHER_CFLAGS"]! + flags(texts(label, "cxxopts"))
+        }
+        var links = texts(label, "linkopts").flatMap(splitWords)
+        links.removeAll { $0.hasPrefix("-Wl,") || $0 == "-ObjC" }
+        values["OTHER_LDFLAGS"] = links + texts(label, "sdk_dylibs").map { "-l" + ($0.hasPrefix("lib") ? String($0.dropFirst(3)) : $0) }
+        for (name, words) in values where !words.isEmpty { layer[name] = words.map(settingQuote).joined(separator: " ") }
+
+        let target = BuildTarget(id: label, name: text(label, "name") ?? label, kind: .packageModule, container: root, settings: settings(label, .packageModule, layer))
+        target.package = PackageTargetInfo(identity: c99Identifier(package(label)), name: package(label), directory: folder, namesItself: false)
+        target.systemFrameworks = texts(label, "sdk_frameworks") + texts(label, "weak_sdk_frameworks")
+        for (labels, flags) in [(sources, [String]()), (separate, ["-fno-objc-arc"])] {
+            for path in labels.flatMap(files) {
+                switch fileRole(path) {
+                case .swift, .clang, .assembly: target.sources.append(SourceFile(path: path, flags: flags))
+                case .header: target.headers.append(HeaderFile(path: path, visibility: .project))
+                default: break
+                }
+            }
+        }
+        if !isSwift {
+            let headers = texts(label, "hdrs").flatMap(files).filter { fileRole($0) == .header }
+            target.headers += headers.map { HeaderFile(path: $0, visibility: .public) }
+            let places = texts(label, "includes") + [text(label, "strip_include_prefix")].compactMap { $0 }
+            let generated = output.appending(path: package(label))
+            target.headerList = HeaderList(module: headers, folders: places.flatMap { [absolute($0, relativeTo: folder), absolute($0, relativeTo: generated)] }, defines: texts(label, "defines"), root: root)
+        }
+        graph.add(target)
+        for maker in makers(all + texts(label, "hdrs") + texts(label, "textual_hdrs")).sorted() { if let id = addMaker(maker) { target.addDependency(id, link: false) } }
+        for id in needed.flatMap(addLibrary) { target.addDependency(id, link: true) }
+        return [label]
+    }
+
+    /// A command that makes files. It runs where Bazel would run it, in a folder that shows the workspace.
+    private func addMaker(_ label: String) -> String? {
+        if graph.targets[label] != nil { return label }
+        guard items[label]?.kind == "genrule", let command = text(label, "cmd_bash") ?? text(label, "cmd") else {
+            leftOut["rules that simbuild doesn't know (\(items[label]?.kind ?? "?"))", default: []].append(label); return nil
+        }
+        let target = BuildTarget(id: label, name: text(label, "name") ?? label, kind: .aggregate, container: root, settings: settings(label, .aggregate, [:]))
+        let sources = texts(label, "srcs"), outputs = files(label), inputs = (sources + texts(label, "tools")).flatMap(files), place = output.appending(path: package(label))
+        func location(_ name: String) -> [String] {
+            let full = name.hasPrefix("//") || name.hasPrefix("@") ? (name.contains(":") ? name : name + ":" + name.lastPathComponent) : "\(label.split(separator: ":")[0]):\(name.drop { $0 == ":" })"
+            return files(full)
+        }
+        var text = "", rest = command[...]
+        while let dollar = rest.firstIndex(of: "$") {
+            text += rest[..<dollar]; rest = rest[rest.index(after: dollar)...]
+            if rest.hasPrefix("$") { text += "$"; rest = rest.dropFirst(); continue }
+            if rest.hasPrefix("@") { text += outputs.first ?? ""; rest = rest.dropFirst(); continue }
+            if rest.hasPrefix("<") { text += inputs.first ?? ""; rest = rest.dropFirst(); continue }
+            guard rest.hasPrefix("("), let end = rest.firstIndex(of: ")") else { text += "$"; continue }
+            let words = rest[rest.index(after: rest.startIndex)..<end].split(separator: " ", maxSplits: 1).map(String.init)
+            rest = rest[rest.index(after: end)...]
+            switch words.first {
+            case "SRCS": text += sources.flatMap(files).map(shellQuote).joined(separator: " ")
+            case "OUTS": text += outputs.map(shellQuote).joined(separator: " ")
+            case "@D": text += outputs.count == 1 ? outputs[0].deletingLastPathComponent : place
+            case "RULEDIR": text += place
+            case "GENDIR", "BINDIR": text += output
+            case "TARGET_CPU": text += "ios_x86_64"
+            case "COMPILATION_MODE": text += "dbg"
+            default: text += words.count == 2 ? location(words[1]).joined(separator: " ") : ""
+            }
+        }
+        text += rest
+        let folders = Set(outputs.map(\.deletingLastPathComponent)).sorted().map(shellQuote).joined(separator: " "), view = output.appending(path: ".workspace")
+        target.scripts = [ScriptPhase(name: target.name, shell: "/bin/bash", script: "mkdir -p \(folders) \(shellQuote(view)) && ln -sfn \(shellQuote(root))/* \(shellQuote(view))/ && cd \(shellQuote(view)) || exit 1\n\(text)\n",
+                                      inputs: inputs, outputs: outputs, inputFileLists: [], outputFileLists: [], alwaysOutOfDate: false, beforeSources: true)]
+        graph.add(target)
+        for maker in makers(sources + texts(label, "tools")).sorted() where maker != label { if let id = addMaker(maker) { target.addDependency(id, link: false) } }
+        return label
+    }
+
+    // MARK: Apps and resources
+
+    private func addApp(_ label: String) throws {
+        lowestVersion = text(label, "minimum_os_version") ?? lowestVersion
+        let name = text(label, "bundle_name") ?? text(label, "name") ?? label
+        let plist = try writeInfo(label)
+        let app = BuildTarget(id: label, name: text(label, "name") ?? label, kind: .application, container: root, settings: settings(label, .application, [
+            "PRODUCT_NAME": name, "PRODUCT_MODULE_NAME": c99Identifier(name) + "_app", "PRODUCT_BUNDLE_IDENTIFIER": text(label, "bundle_id") ?? "app." + name, "INFOPLIST_FILE": plist, "GENERATE_INFOPLIST_FILE": "YES",
+            "TARGETED_DEVICE_FAMILY": texts(label, "families").map { $0 == "ipad" ? "2" : "1" }.joined(separator: ","), "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon"]))
+        let parts = (texts(label, "deps") + texts(label, "frameworks")).flatMap(addLibrary)
+        for id in parts { app.addDependency(id, link: true) }
+        // An app has no code of its own here, and something has to be linked.
+        graph.add(app)
+        try Files.writeIfChanged("// The app's code is in its libraries.\nvoid _simbuildApp_\(c99Identifier(name))(void) {}\n", to: output.appending(path: package(label) + "/\(name)-app.c"))
+        app.sources.append(SourceFile(path: output.appending(path: package(label) + "/\(name)-app.c")))
+
+        var seen: Set<String> = [], open = texts(label, "deps") + texts(label, "frameworks"), resources = ["resources", "strings", "app_icons"].flatMap { texts(label, $0) }
+        while let next = open.popLast() {
+            guard seen.insert(next).inserted else { continue }
+            resources += texts(next, "data") + texts(next, "resources")
+            open += ["deps", "private_deps", "implementation_deps", "frameworks"].flatMap { texts(next, $0) }
+        }
+        try addResources(resources, to: app)
+    }
+
+    private func addResources(_ labels: [String], to target: BuildTarget) throws {
+        var bundles: [CopyPhase.Item] = [], seen: Set<String> = [], known: Set<String> = []
+        func add(_ label: String) throws {
+            guard seen.insert(label).inserted, let item = items[label] else { return }
+            switch item.kind {
+            case "apple_resource_bundle":
+                if graph.targets[label] == nil {
+                    let name = text(label, "bundle_name") ?? text(label, "name") ?? label
+                    let bundle = BuildTarget(id: label, name: text(label, "name") ?? label, kind: .bundle, container: root, settings: settings(label, .bundle, [
+                        "PRODUCT_NAME": name, "PRODUCT_BUNDLE_IDENTIFIER": text(label, "bundle_id") ?? "bundle." + name, "INFOPLIST_FILE": try writeInfo(label)]))
+                    graph.add(bundle)
+                    try addResources(texts(label, "resources") + texts(label, "structured_resources"), to: bundle)
+                }
+                target.addDependency(label, link: false); bundles.append(.product(label))
+            case "filegroup", "apple_resource_group": for part in ["srcs", "resources", "structured_resources"].flatMap({ texts(label, $0) }) { try add(part) }
+            case "genrule", "output":
+                for maker in makers([label]) { if let id = addMaker(maker) { target.addDependency(id, link: false) } }
+                files(label).forEach(place)
+            case "file": files(label).forEach(place)
+            default: break
+            }
+        }
+        /// Files of a catalog or a bundle are listed one by one, and belong together.
+        func place(_ path: String) {
+            var whole = path
+            let parts = path.split(separator: "/", omittingEmptySubsequences: false)
+            if let index = parts.firstIndex(where: { ["xcassets", "bundle", "xcdatamodeld", "alticon", "icon"].contains(String($0).pathExtension) }) { whole = parts[...index].joined(separator: "/") }
+            guard known.insert(whole).inserted, whole.pathExtension != "alticon" else { return }
+            switch fileRole(whole) {
+            case .metal: target.sources.append(SourceFile(path: whole))
+            case .header: target.headers.append(HeaderFile(path: whole, visibility: .project))
+            case .model: target.sources.append(SourceFile(path: whole))
+            case .ignored: break
+            default: target.resources.append(ResourceFile(path: whole, region: region(of: whole), verbatim: whole.pathExtension == "bundle"))
+            }
+        }
+        for label in labels { try add(label) }
+        if !bundles.isEmpty { target.copyPhases.append(CopyPhase(name: "Bundles", destination: "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)", items: bundles)) }
+    }
+
+    /// One Info.plist of all the pieces that a target names. A piece is a file, or text that the workspace's own rule puts between the
+    /// beginning and the end of one.
+    private func writeInfo(_ label: String) throws -> String {
+        var values: [String: Any] = [:]
+        for piece in texts(label, "infoplists") {
+            var data: Data?
+            if let template = text(piece, "template") {
+                var body = template
+                for (name, value) in items[piece]?.attributes["defaults"] as? [String: Any] ?? [:] { body = body.replacingOccurrences(of: "{\(name)}", with: "\(value)") }
+                data = Data("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\">\n<dict>\(body)</dict>\n</plist>\n".utf8)
+            } else if items[piece]?.kind == "file" { data = files(piece).first.flatMap { FileManager.default.contents(atPath: $0) } }
+            if let data, let found = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] { values.merge(found) { $1 } }
+            else { leftOut["pieces of an Info.plist are made while building", default: []].append(piece) }
+        }
+        let path = output.appending(path: package(label) + "/\(text(label, "name") ?? "app")-Info.plist")
+        try Files.writeIfChanged(try PropertyListSerialization.data(fromPropertyList: values, format: .xml, options: 0), to: path)
+        return path
+    }
+}
