@@ -62,7 +62,9 @@
    "sha": "e6349e3899119ac1f51ee6e79e2f3316959cd858",
    "title": "Wheels, cards, sheets and segmented pickers move and measure as on iOS",
    "body": "SwiftUI moves more like iOS, from Apple's recordings.\n\n- A thrown date wheel coasts like a scroll view and stops on a row. It draws every row it passes, and its value changes once it rests.\n- Scrolling starts 10 points behind the finger.\n- Rows of cards and pages snap into place with the recorded spring.\n- On iOS 27 a dragged sheet turns from glass to solid halfway up.\n- Segmented pickers are as wide as Apple's, leave their neighbors room, and show symbols at the size of body text.\n- The page below a full sheet on iOS 18 keeps the window's color. It was see-through, so its edge was black.\n- New reference captures: page \"segments\" in 18-details-swiftui, and thrown wheels in 10-calendar-swiftui.\n\nTests: all SwiftUI tests with and without the frameworks, and the ten test apps and the glass app compared with their reference pictures.\n\nAlso:\n- A change inside an open sheet updates only the sheet, not the page below it.\n- Views that read their children (tabs, pickers, lists) are rebuilt only when those children change. A popover on a tab of the iOS 27 tab bar made the screen update without end.",
-   "since": 1798848507.148181
+   "since": 1798848507.148181,
+   "ok": "e6349e3899119ac1f51ee6e79e2f3316959cd858",
+   "on": "40cfa7c0b608e0e7397c63e295a35d1074a8e62b"
   },
   {
    "pr": 1000240,
@@ -120,8 +122,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798849526.4677243,
-  "beat": 1798849526.4677243
+  "since": 1798849528.4924283,
+  "beat": 1798849528.4924283
  },
  "limit": 8,
  "runs": [
@@ -136,18 +138,6 @@
    ],
    "since": 1798848511.9037652,
    "beat": 1798849493.8522882
-  },
-  {
-   "by": "c1339fb6",
-   "kind": "check",
-   "prs": [
-    1000239
-   ],
-   "shas": [
-    "e6349e3899119ac1f51ee6e79e2f3316959cd858"
-   ],
-   "since": 1798848516.9819374,
-   "beat": 1798849501.986397
   },
   {
    "by": "c6b2060a",
