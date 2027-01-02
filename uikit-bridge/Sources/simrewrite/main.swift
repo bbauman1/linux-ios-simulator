@@ -83,6 +83,14 @@ func argumentType(_ t: TypeSyntax) -> String {
     if let i = t.as(ImplicitlyUnwrappedOptionalTypeSyntax.self) { return i.wrappedType.trimmedDescription + "?" }
     return (t.as(AttributedTypeSyntax.self)?.baseType ?? t).trimmedDescription
 }
+/// What a formatter of the app overrides, but Foundation for Linux doesn't have. An extension keeps these as plain methods.
+func isOnlyAppleFormatters(_ n: FunctionDeclSyntax) -> Bool {
+    switch (n.name.text, labels(n.signature.parameterClause)) {
+    case ("getObjectValue", ["_", "for", "errorDescription"]), ("getObjectValue", ["_", "for", "range"]): true
+    case ("isPartialStringValid", ["_", "newEditingString", "errorDescription"]), ("isPartialStringValid", ["_", "proposedSelectedRange", "originalString", "originalSelectedRange", "errorDescription"]): true
+    default: false
+    }
+}
 func isOverride(_ m: DeclModifierListSyntax) -> Bool { m.contains { $0.name.text == "override" } }
 /// Whether nothing may call a declaration, because it or a type around it is marked so.
 func isUnavailable(_ n: some SyntaxProtocol) -> Bool {
@@ -247,7 +255,7 @@ final class Collector: SyntaxVisitor {
         }
         if isOverride(n.modifiers), extensionAround(n) != nil { types[key]!.replacedInExtension.insert(swiftName(base, l)) }
         let isOpen = isOpenInExtension(n.modifiers, n)
-        if isOverride(n.modifiers) || isOpen, let e = extensionAround(n) {
+        if isOverride(n.modifiers) || isOpen, !isOnlyAppleFormatters(n), let e = extensionAround(n) {
             // A parameter that the app leaves nameless gets a name here, as it's passed on.
             var signature = n.signature
             signature.parameterClause.parameters = FunctionParameterListSyntax(signature.parameterClause.parameters.enumerated().map { i, p in
@@ -714,9 +722,10 @@ final class Rewriter: SyntaxVisitor {
     override func visit(_ n: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
         eraseByVersion(n.signature.returnClause?.type, n.body?.statements)
         if extensionAround(n) == nil || !isOverride(n.modifiers) { edits += bothFonts(n.name.text, n.signature, n.body) }
-        rename(n.name, n.modifiers, n, swiftName(n.name.text.trimmingCharacters(in: ["`"]), labels(n.signature.parameterClause)))
+        if !isOnlyAppleFormatters(n) { rename(n.name, n.modifiers, n, swiftName(n.name.text.trimmingCharacters(in: ["`"]), labels(n.signature.parameterClause))) }
         // A formatter that reads text. Its class says so with a protocol, because there is nothing to override.
-        if n.name.text == "getObjectValue", isOverride(n.modifiers), n.parent?.parent?.parent?.parent?.is(ClassDeclSyntax.self) == true {
+        if n.name.text == "isPartialStringValid", isOverride(n.modifiers), isOnlyAppleFormatters(n) { for m in n.modifiers where m.name.text == "override" { blank(m) } }
+        if n.name.text == "getObjectValue", isOverride(n.modifiers), extensionAround(n) != nil || n.parent?.parent?.parent?.parent?.is(ClassDeclSyntax.self) == true {
             let throwing = labels(n.signature.parameterClause) == ["_", "for", "range"]
             if throwing || labels(n.signature.parameterClause) == ["_", "for", "errorDescription"] {
                 for m in n.modifiers where m.name.text == "override" { blank(m) }
@@ -1729,9 +1738,9 @@ final class FontCasts: SyntaxVisitor {
     }
     override func visit(_ n: PatternBindingSyntax) -> SyntaxVisitorContinueKind {
         if n.typeAnnotation?.type.trimmedDescription == "CTFont", let value = n.initializer?.value { convert(range(value), value) }
+        edits += fontBinding(n, imports)
         return .visitChildren
     }
-    override func visit(_ n: PatternBindingSyntax) -> SyntaxVisitorContinueKind { edits += fontBinding(n, imports); return .visitChildren }
     override func visit(_ n: ReturnStmtSyntax) -> SyntaxVisitorContinueKind { edits += optionalPair(n); return .visitChildren }
     /// A struct that Swift gives an initializer, with a CTFont in it: a second initializer takes a UIFont too.
     override func visit(_ n: StructDeclSyntax) -> SyntaxVisitorContinueKind {
