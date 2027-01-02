@@ -62,6 +62,12 @@ private final class RunningTask: @unchecked Sendable {
   }
 }
 
+extension URLSessionTaskTransactionMetrics {
+  /// The connection's ends and its encryption aren't told.
+  public var negotiatedTLSProtocolVersion: tls_protocol_version_t? { nil }
+  public var negotiatedTLSCipherSuite: tls_ciphersuite_t? { nil }
+}
+
 extension URLSessionTaskMetrics {
   /// Where an answer came from
   public enum ResourceFetchType: Int, Sendable { case unknown, networkLoad, serverPush, localCache }
