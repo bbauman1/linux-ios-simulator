@@ -17,7 +17,7 @@ final class Host: @unchecked Sendable {
   init(_ about: AudioComponentDescription, _ own: AUAudioUnit) {
     var plain = AVAudioNode.about(kAudioUnitType_Effect, kAudioUnitSubType_AUiPodEQ), made: AudioUnit?; _ = AudioComponentInstanceNew(AudioComponentFindNext(nil, &plain)!, &made); unit = made!; self.about = about; self.own = own
     simLink(unit, get: { [weak own] id in id == simBypass ? own.map { $0.shouldBypassEffect ? 1 : 0 } : own?.parameterTree?.parameter(withAddress: AUParameterAddress(id))?.value }, set: { [weak own] in if $0 == simBypass { own?.shouldBypassEffect = $1 != 0 } else { own?.parameterTree?.parameter(withAddress: AUParameterAddress($0))?.value = $1 } },
-            midi: { [weak own] in own?.scheduleMIDIEventBlock?(AUEventSampleTimeImmediate, 0, $0 >> 4 == 12 || $0 >> 4 == 13 ? 2 : 3, [$0, $1, $2]) })
+            midi: { [weak own] (status: UInt8, one: UInt8, two: UInt8, offset: Int) in let short = status >> 4 == 12 || status >> 4 == 13; own?.scheduleMIDIEventBlock?(AUEventSampleTimeImmediate + Int64(offset), 0, short ? 2 : 3, [status, one, two]) })
   }
   deinit { AudioComponentInstanceDispose(unit) }
   func put<T>(_ property: AudioUnitPropertyID, _ scope: AudioUnitScope, _ element: UInt32, _ value: T) { var value = value; _ = AudioUnitSetProperty(unit, property, scope, element, &value, UInt32(MemoryLayout<T>.size)) }

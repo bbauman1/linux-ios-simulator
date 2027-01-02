@@ -55,6 +55,9 @@ final class List: UITableView {
         other.itemProviders = providers; turn()
         check("providers put on a pasteboard", other.items.count == 2 && other.items[1]["com.example.thing"] as? Data == Data([1, 2]))
 
+        other.setObjects([NSAttributedString(string: "styled"), "plain", URL(string: "https://example.com")!])
+        check("objects put on a pasteboard", other.numberOfItems == 3 && other.string == "styled" && other.url?.host == "example.com")
+
         print(failed == 0 ? "models: all checks passed" : "\(failed) failed")
         exit(failed == 0 ? 0 : 1)
     }

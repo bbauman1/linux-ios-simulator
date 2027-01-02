@@ -35,9 +35,10 @@ import Foundation
             var symbols: [String: Entry]?, images: [String: Picture]?
         }
         guard let data = FileManager.default.contents(atPath: folder + "/index.json"), let index = try? JSONDecoder().decode(Index.self, from: data) else { return Catalog() }
-        return Catalog(symbols: (index.symbols ?? [:]).compactMapValues { $0.renditions.first?.file }, templates: Set((index.images ?? [:]).filter { $0.value.rendering == "template" }.keys))
+        return Catalog(symbols: (index.symbols ?? [:]).compactMapValues { $0.renditions.first?.file }, templates: Set((index.images ?? [:]).filter { $0.value.rendering == "template" }.keys),
+                       originals: Set((index.images ?? [:]).filter { $0.value.rendering == "original" }.keys))
     }
-    private struct Catalog: Sendable { var symbols: [String: String] = [:], templates: Set<String> = [] }
+    private struct Catalog: Sendable { var symbols: [String: String] = [:], templates: Set<String> = [], originals: Set<String> = [] }
     /// Call with the lock held. The bundle is nil for the app's own.
     private static func catalog(_ bundle: String?) -> Catalog {
         let folder = bundle ?? Bundle.main.resourcePath ?? Bundle.main.bundlePath
@@ -50,6 +51,11 @@ import Foundation
     static func isTemplateImage(_ name: String) -> Bool {
         let (short, bundle) = BundledName.split(name)
         return lock.withLock { catalog(bundle).templates.contains(short) }
+    }
+    /// Whether the asset catalog says that an image keeps its own colors everywhere.
+    static func isOriginalImage(_ name: String) -> Bool {
+        let (short, bundle) = BundledName.split(name)
+        return lock.withLock { catalog(bundle).originals.contains(short) }
     }
     /// The drawing nearest to what is asked for, and how much larger it has to be. Weights are like `ResolvedFont`'s, 400 for regular.
     public static func variant(_ request: SymbolRequest) -> (Variant, times: CGFloat)? {
