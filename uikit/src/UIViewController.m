@@ -3,7 +3,7 @@
 #import "SIMNib.h"
 
 typedef NS_ENUM(int, Appearance) { Gone, Appearing, Shown, Disappearing };
-@implementation UIViewController { UIView *_view; NSMutableArray<UIViewController *> *_children; Appearance _appearance; BOOL _editing, _animated, _tellAppearing, _ownMargins, _byHand; UIBarButtonItem *_editItem; }
+@implementation UIViewController { UIView *_view; NSMutableArray<UIViewController *> *_children; Appearance _appearance; BOOL _editing, _animated, _tellAppearing, _ownMargins, _byHand, _keepsArchivedSize; UIBarButtonItem *_editItem; }
 SIM_FOCUS(self.viewIfLoaded ? @[ self.viewIfLoaded ] : @[])
 - (BOOL)isEditing { return _editing; }
 - (void)setEditing:(BOOL)e { [self setEditing:e animated:NO]; }
@@ -147,7 +147,11 @@ BOOL SIMAppearsQuietly;  // while a page only moves from a card into a sheet or 
 }
 - (UIView *)viewIfLoaded { return _view; }
 - (BOOL)isViewLoaded { return _view != nil; }
-- (void)loadView { if (!SIMNibLoadView(self, _nibName, _nibBundle)) self.view = [[UIView alloc] initWithFrame:SIMWindowBounds()]; }
+- (void)loadView {
+  if (!SIMNibLoadView(self, _nibName, _nibBundle)) self.view = [[UIView alloc] initWithFrame:SIMWindowBounds()];
+}
+- (void)setSimResizesArchivedView:(BOOL)r { _keepsArchivedSize = !r; }
+- (BOOL)simResizesArchivedView { return !_keepsArchivedSize; }
 - (void)loadViewIfNeeded {
   if (_view) return;
   [self loadView];

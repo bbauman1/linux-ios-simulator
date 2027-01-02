@@ -144,6 +144,9 @@ int main(int argc, char **argv) {
 
     UIStoryboard *s = [UIStoryboard storyboardWithName:@"Main" bundle:nil];
     CHECK([[s instantiateViewControllerWithIdentifier:@"List"] isKindOfClass:[ListController class]]);
+    // Pages have the screen's size in viewDidLoad, whatever size they were designed in.
+    UIViewController *list = [s instantiateViewControllerWithIdentifier:@"List"]; list.view.hidden = NO;
+    CHECK(CGSizeEqualToSize(list.view.frame.size, UIScreen.mainScreen.bounds.size));
     BadgeViewController *b = [BadgeViewController new];
     [b loadViewIfNeeded];
     CHECK([b.badge.text isEqual:@"Badge"] && b.view.bounds.size.width == 120);

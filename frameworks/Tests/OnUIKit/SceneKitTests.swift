@@ -57,6 +57,7 @@ final class Rocket: SCNNode {
     near(parent.eulerAngles, SCNVector3(0, Float.pi / 2, 0), "angles"); near(parent.rotation.w, .pi / 2, "axis and angle")
     let rocket = Rocket(); rocket.fuel = 2; rocket.name = "r"; rocket.addChildNode(SCNNode()); let other: Rocket = rocket.clone()
     check(other !== rocket && other.fuel == 7 && other.name == "r" && other.childNodes.count == 1, "a clone has the app's own class")
+    check(type(of: rocket.flattenedClone()) == Rocket.self, "and a flattened one")
     let far = SCNReferenceNode(url: URL(fileURLWithPath: "/none.scn"))!; far.loadingPolicy = .onDemand
     check((far.copy() as? SCNReferenceNode)?.loadingPolicy == .onDemand && far.clone().referenceURL == far.referenceURL, "a clone of a reference")
     let twin = parent.clone(); check(twin.childNodes.count == 1 && twin.childNodes[0].childNodes[0].name == "leaf" && twin.childNodes[0] !== child, "clone")

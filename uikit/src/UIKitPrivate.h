@@ -393,6 +393,8 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 - (void)simBeginDisappear:(BOOL)animated;
 - (void)simEndDisappear;
 /// A container is animating this controller and sends the End calls itself.
+/// "Resize View From NIB" of a page in a storyboard. YES unless the file says no.
+@property(nonatomic) BOOL simResizesArchivedView;
 @property(nonatomic) BOOL simInTransition;
 /// Each is cleared when the appearance change it describes ends.
 @property(nonatomic, getter=isBeingPresented) BOOL beingPresented;

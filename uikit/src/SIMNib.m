@@ -957,7 +957,12 @@ id SIMNibCreationValue(NSCoder *coder, NSString *key) {
 }
 BOOL SIMNibLoadView(UIViewController *controller, NSString *name, NSBundle *bundle) {
   SIMNibContext *context = objc_getAssociatedObject(controller, &kContext);
-  if (context) return [context loadView:objc_getAssociatedObject(controller, &kNode)];
+  if (context) {
+    if (![context loadView:objc_getAssociatedObject(controller, &kNode)]) return NO;
+    // A page of a storyboard has the screen's size in viewDidLoad, not the one it was designed in, as measured. "Resize View From NIB" turns that off.
+    if (controller.storyboard && controller.simResizesArchivedView) controller.viewIfLoaded.frame = SIMWindowBounds();
+    return YES;
+  }
   Dl_info own, uikit;
   if (!name && dladdr((__bridge void *)[controller class], &own) && dladdr((void *)SIMSystemMethod, &uikit) && own.dli_fbase == uikit.dli_fbase) return NO;
   bundle = bundle ?: [NSBundle bundleForClass:[controller class]];

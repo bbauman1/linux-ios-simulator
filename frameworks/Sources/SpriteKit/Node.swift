@@ -54,9 +54,8 @@
     while let here = node { if let scene = here as? SKScene { return scene }; node = here.parent }
     return nil
   }
-  /// A node doesn't pass touches on to its parent. Games hand the scene's touches to their nodes, which would give them back without end.
-  /// Over a SceneKit view the scene keeps them too: the view had them first.
-  open override var next: UIResponder? { (self as? SKScene).flatMap { $0.over == nil ? $0.surface : nil } }
+  /// Nodes and scenes don't pass touches on, as measured. Games hand the scene's touches to their nodes, which would give them back without end.
+  open override var next: UIResponder? { nil }
 
   open func setScale(_ scale: CGFloat) { (xScale, yScale) = (scale, scale) }
 

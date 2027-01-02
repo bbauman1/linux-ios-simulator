@@ -49,7 +49,7 @@ enum NibSchema {
         "userLabel": .ignore, "sceneMemberID": .ignore, "misplaced": .ignore, "ambiguous": .ignore, "verifyAmbiguity": .ignore,
         "fixedFrame": .ignore, "placeholderIntrinsicWidth": .ignore, "placeholderIntrinsicHeight": .ignore,
         "simulatedAppContext": .ignore, "colorLabel": .ignore, "useStoryboardIdentifierAsRestorationIdentifier": .ignore,
-        "autoresizesArchivedViewToFullSize": .ignore, "restorationIdentifier": .string("restorationIdentifier"),
+        "autoresizesArchivedViewToFullSize": .bool("simResizesArchivedView"), "restorationIdentifier": .string("restorationIdentifier"),
     ]
 
     static let lineBreakModes = ["wordwrap": 0, "wordwrapping": 0, "characterwrap": 1, "charwrapping": 1, "clip": 2, "clipping": 2,

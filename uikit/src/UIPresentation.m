@@ -988,8 +988,6 @@ static __weak UIViewController *SIMWaited;
     else if (!p.popover) p.card.frame = p.stage.bounds;
     UIView *v = vc.view;
     if (p.popover) { [p placeBubble]; ((_UIPopoverView *)p.card).content = v; }
-    // A page from a storyboard still has the size it was designed in, and presentation controllers such as BottomPopup's read the width from it.
-    if (custom && vc.storyboard) v.frame = p.stage.bounds;
     v.frame = custom ? c.frameOfPresentedViewInContainerView : p.card.bounds;
     if (!alert && !custom) v.autoresizingMask = fill;
     if (covers) [root simBeginDisappear:a];

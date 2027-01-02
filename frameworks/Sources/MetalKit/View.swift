@@ -25,9 +25,12 @@ public protocol MTKViewDelegate: NSObjectProtocol {
   @objc func setFramebufferOnly(_ on: Bool) { framebufferOnly = on }
   private func prepare() {
     isOpaque = true; metal.isOpaque = true; metal.contentsScale = UIScreen.main.scale
-    // Apps make their own pictures of this size in their init.
-    metal.drawableSize = CGSize(width: bounds.width * metal.contentsScale, height: bounds.height * metal.contentsScale)
+    fit()
   }
+  /// The size is right in init and after a new frame, before any layout, as measured. Apps make their own pictures of this size early.
+  private func fit() { if autoResizeDrawable { metal.drawableSize = CGSize(width: bounds.width * layer.contentsScale, height: bounds.height * layer.contentsScale) } }
+  open override var frame: CGRect { didSet { if frame.size != oldValue.size { fit(); releaseDrawables() } } }
+  open override var bounds: CGRect { didSet { if bounds.size != oldValue.size { fit(); releaseDrawables() } } }
 
   open weak var delegate: (any MTKViewDelegate)? { didSet { told = nil; if window != nil { setNeedsLayout() } } }
   open var device: (any MTLDevice)? { didSet { metal.device = device; releaseDrawables(); if device != nil { expose() } } }
@@ -58,7 +61,7 @@ public protocol MTKViewDelegate: NSObjectProtocol {
   }
   open override func layoutSubviews() {
     super.layoutSubviews()
-    if autoResizeDrawable { metal.drawableSize = CGSize(width: bounds.width * layer.contentsScale, height: bounds.height * layer.contentsScale) }
+    fit()
     tell()
   }
 

@@ -182,7 +182,8 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   open func enumerateHierarchy(_ block: (SCNNode, UnsafeMutablePointer<ObjCBool>) -> Void) { var stop: ObjCBool = false; block(self, &stop); if !stop.boolValue { walk { block($0, &stop); return stop.boolValue } } }
 
   /// A copy without children. It shares its geometry with this node, and has its class: simrewrite adds `_simMade` to an app's own ones.
-  open func copy(with zone: NSZone? = nil) -> Any { let c = type(of: self)._simMade() as? SCNNode ?? SCNNode(); take(c); return c }
+  open func copy(with zone: NSZone? = nil) -> Any { let c = fresh(); take(c); return c }
+  func fresh() -> SCNNode { type(of: self)._simMade() as? SCNNode ?? SCNNode() }
 #if SIM_OBJC_RUNTIME
   open class func _simMade() -> Any? { (self as NSObject.Type).init() }
 #else
@@ -194,6 +195,14 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
     c.physicsBody = physicsBody?.copy() as? SCNPhysicsBody; c.physicsField = physicsField
     (c.place, c.facing, c.size, c.clear, c.given, c.pivoted, c.actions, c.playing) = (place, facing, size, clear, given, pivoted, [], playing)
   }
+  private func asSelf(_ c: SCNNode, _ name: String) -> Self {
+#if SIM_OBJC_RUNTIME
+    return unsafeBitCast(c, to: Self.self)  // Swift can't cast to classes written in Objective-C
+#else
+    guard let c = c as? Self else { fatalError("\(name) makes a node with init(), which \(type(of: self)) doesn't have") }
+    return c
+#endif
+  }
   /// Skins follow the copies of their bones, as far as the bones are below this node.
   open func clone() -> Self {
     let c = copy() as! SCNNode; for child in children { c.addChildNode(child.clone()) }
@@ -201,26 +210,21 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
     func pair(_ old: SCNNode, _ new: SCNNode) { copies[ObjectIdentifier(old)] = new; if let skinner = old.skinner { skins.append((skinner, new)) }; for (a, b) in zip(old.children, new.children) { pair(a, b) } }
     pair(self, c)
     for (skinner, node) in skins where skinner.bones.contains(where: { copies[ObjectIdentifier($0)] != nil }) { node.skinner = SCNSkinner(skinner) { copies[ObjectIdentifier($0)] ?? $0 } }
-#if SIM_OBJC_RUNTIME
-    return unsafeBitCast(c, to: Self.self)  // Swift can't cast to classes written in Objective-C
-#else
-    guard let c = c as? Self else { fatalError("clone() makes a node with init(), which \(type(of: self)) doesn't have") }
-    return c
-#endif
+    return asSelf(c, "clone()")
   }
   /// All geometries below this node as one.
-  open func flattenedClone() -> SCNNode {
+  open func flattenedClone() -> Self {
     var sources: [(SCNGeometry, simd_float4x4)] = []; let back = world.inverse
     func add(_ n: SCNNode) { if let g = n.geometry { sources.append((g, back * n.world)) }; n.children.forEach(add) }
     add(self)
-    let out = Mesh(), node = SCNNode(); var materials: [SCNMaterial] = []
+    let out = Mesh(), node = fresh(); var materials: [SCNMaterial] = []
     for (g, m) in sources {
       let start = Int32(out.points.count), n = m.inverse.transpose
       out.points += g.mesh.points.map(m.point); out.normals += g.mesh.normals.map { simd_normalize(n.vector($0)) }; out.places += g.mesh.places
       for (i, part) in g.mesh.parts.enumerated() { out.parts.append(.init(type: part.type, faces: part.faces.map { $0 + start }, pointSize: part.pointSize)); materials.append(g.material(for: i) ?? SCNMaterial()) }
     }
     let shape = SCNGeometry(sources: [SCNGeometrySource(vertices: out.points.map { SCNVector3($0) }), SCNGeometrySource(normals: out.normals.map { SCNVector3($0) }), SCNGeometrySource(textureCoordinates: out.places.map { CGPoint(x: Double($0.x), y: Double($0.y)) })], elements: out.parts.map { SCNGeometryElement(indices: $0.faces, primitiveType: $0.type == .line ? .line : $0.type == .point ? .point : .triangles) })
-    shape.materials = materials; node.geometry = shape; node.simdTransform = simdTransform; return node
+    shape.materials = materials; node.geometry = shape; node.simdTransform = simdTransform; return asSelf(node, "flattenedClone()")
   }
 
   // MARK: How large it is
