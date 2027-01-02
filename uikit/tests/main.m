@@ -3891,8 +3891,20 @@ static void TestParts(void) {
   if (_turns++ < 3) _item.rightBarButtonItems = @[ [[UIBarButtonItem alloc] initWithTitle:[NSString stringWithFormat:@"Turn %d", _turns] style:UIBarButtonItemStylePlain target:nil action:nil] ];
 }
 @end
+// Apps from before properties connect outlets to instance variables.
+@interface SIMOldOwner : UIViewController { @public UILabel *_score; UIView *board; }
+@end
+@implementation SIMOldOwner
+@end
 // What Interface Builder calls attributed text
 static void TestStyledTextInNibs(void) {
+  NSData *old = [NSJSONSerialization dataWithJSONObject:@{@"objects" : @[
+    @{@"class" : @"UILabel", @"id" : @"x"}, @{@"class" : @"UIView", @"id" : @"y"},
+    @{@"class" : @"UIViewController", @"customClass" : @"SIMOldOwner", @"id" : @"z", @"outlets" : @[ @{@"property" : @"_score", @"destination" : @"x"}, @{@"property" : @"board", @"destination" : @"y"} ]} ]} options:0 error:NULL];
+  SIMOldOwner *owner = [[UINib nibWithData:old bundle:nil] instantiateWithOwner:nil options:nil].lastObject;
+  CHECK([owner isKindOfClass:SIMOldOwner.class] && [owner->_score isKindOfClass:UILabel.class] && [owner->board isKindOfClass:UIView.class]);
+  CGRect screen = UIScreen.mainScreen.bounds, room = UIScreen.mainScreen.applicationFrame;
+  CHECK(CGRectGetMaxY(room) == CGRectGetMaxY(screen) && room.origin.y == UIApplication.sharedApplication.statusBarFrame.size.height);
   NSDictionary *text = @{@"attributedString" : @[
     @{@"string" : @"Big ", @"NSFont" : @{@"font" : @{@"type" : @"boldSystem", @"size" : @20}}, @"NSParagraphStyle" : @{@"paragraphStyle" : @{@"alignment" : @2, @"lineSpacing" : @3}}},
     @{@"string" : @"red", @"NSColor" : @{@"color" : @[ @1, @0, @0, @1 ]}, @"NSKern" : @2} ]};
@@ -5103,6 +5115,20 @@ static void TestBarButtonWithoutTarget(void) {
   bar.items = @[ item ]; [p.view addSubview:bar]; SIMHostAdvance(0.1);
   SIMHostTap(Center(@"Halt")); SIMHostAdvance(0.3);
   CHECK(gStops == 1);
+  w.hidden = YES;
+}
+// The glass around one wide symbol is 12 points wider than it, and a circle around others. Measured on iOS 27.2.
+static void TestWideSymbolInBar(void) {
+  if (SIMSystemVersion() != 27) return;
+  UIViewController *vc = [UIViewController new];
+  UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  w.rootViewController = [[UINavigationController alloc] initWithRootViewController:vc]; [w makeKeyAndVisible];
+  UIBarButtonItem *(^symbol)(NSString *) = ^(NSString *name) { return [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:name] style:UIBarButtonItemStylePlain target:nil action:nil]; };
+  UIBarButtonItem *people = symbol(@"person.3.fill"), *star = symbol(@"star");
+  vc.navigationItem.leftBarButtonItem = people; vc.navigationItem.rightBarButtonItem = star;
+  [w layoutIfNeeded];
+  UIView *(^shown)(UIBarButtonItem *) = ^(UIBarButtonItem *i) { return (UIView *)[i valueForKey:@"view"]; };
+  CHECK(fabs(shown(people).bounds.size.width - 58) < 1 && shown(star).bounds.size.width == 44, @"%@ %@", shown(people), shown(star));
   w.hidden = YES;
 }
 // An app that hides the bar itself gets its room too.
@@ -12089,6 +12115,10 @@ static void TestBundles(NSString *dir) {
   CHECK([b pathForResource:@"page" ofType:@".html"].length > 0);
   CHECK([[b URLForResource:@"page" withExtension:@".html"] isEqual:[b URLForResource:@"page" withExtension:@"html"]]);
   CHECK([b pathsForResourcesOfType:@".html" inDirectory:nil].count == 1);
+  [NSFileManager.defaultManager createDirectoryAtPath:[folder stringByAppendingPathComponent:@"art/deep"] withIntermediateDirectories:YES attributes:nil error:NULL];
+  [@"ship" writeToFile:[folder stringByAppendingPathComponent:@"art/deep/ship.scn"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+  CHECK([[b pathForResource:@"art/deep/ship.scn" ofType:nil] hasSuffix:@"/art/deep/ship.scn"] && [b pathForResource:@"art/deep/ship" ofType:@"scn"].length > 0);
+  CHECK([b pathForResource:@"deep/ship" ofType:@"scn" inDirectory:@"art"].length > 0 && [b URLForResource:@"art/deep/ship" withExtension:@"scn"] && ![b pathForResource:@"art/ship" ofType:@"scn"]);
   CHECK([[b localizedStringForKey:@"hello" value:nil table:@"Table"] isEqual:@"Good day"]);
   CHECK([[b localizedStringForKey:@"bye" value:nil table:@"Plain"] isEqual:@"Farewell"]);
 }
@@ -13548,7 +13578,7 @@ int main(int argc, char **argv) {
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
-    TestOwnViewsBesideLabels(); TestAnchorsInReusedRows(); TestLateAlertActions(); TestOwnBars(); TestBarButtonWithoutTarget(); TestBarHiddenByApp(); TestInsetBeforeFirstLayout(); TestTurnedCells(); TestOwnDealloc(); TestBarRegions(); TestDynamicRangeNames(); TestRestlessLayout(); TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestReleasedWindows(); TestReleasedFields(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+    TestOwnViewsBesideLabels(); TestAnchorsInReusedRows(); TestLateAlertActions(); TestOwnBars(); TestBarButtonWithoutTarget(); TestWideSymbolInBar(); TestBarHiddenByApp(); TestInsetBeforeFirstLayout(); TestTurnedCells(); TestOwnDealloc(); TestBarRegions(); TestDynamicRangeNames(); TestRestlessLayout(); TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestReleasedWindows(); TestReleasedFields(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
       TestNextPageWhileOneLeaves();

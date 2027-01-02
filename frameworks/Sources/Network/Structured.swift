@@ -375,7 +375,7 @@ public final class NetworkListener<ApplicationProtocol: NetworkProtocolOptions>:
         return new
     }
     /// Runs until its task is cancelled or the listener fails. Each connection gets a task of its own and is closed when that ends. An error in one doesn't end the others.
-    public func run(_ handler: @escaping @Sendable (NetworkConnection<ApplicationProtocol>) async throws -> Void) async throws {
+    public func run(@_inheritActorContext _ handler: @escaping @isolated(any) @Sendable (NetworkConnection<ApplicationProtocol>) async throws -> Void) async throws {
         guard lock.withLock({ defer { isRunning = true }; return !isRunning }) else { throw NWError.posix(.EALREADY) }
         if let problem { _ = tell(.failed(problem)); throw problem }
         let (accepted, more) = AsyncThrowingStream<NWConnection, any Error>.makeStream()

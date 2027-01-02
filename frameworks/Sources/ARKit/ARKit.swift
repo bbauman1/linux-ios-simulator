@@ -1051,7 +1051,9 @@ open class ARObjectScanningConfiguration: ARConfiguration, @unchecked Sendable {
   open var isAutoFocusEnabled: Bool = false
 }
 @preconcurrency @MainActor open class ARSCNView: SCNView {
+  #if !SIM_OBJC_RUNTIME  // There SCNView has it itself.
   open var device: (any MTLDevice)? { MTLCreateSystemDefaultDevice() }
+  #endif
   public override init(frame: CGRect, options: [String: Any]? = nil) { super.init(frame: frame, options: options); scene = SCNScene() }
   public override init(frame: CGRect) { super.init(frame: frame); scene = SCNScene() }
   public required init?(coder: NSCoder) { super.init(coder: coder); if scene == nil { scene = SCNScene() } }

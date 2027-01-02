@@ -510,7 +510,7 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
 - (void)simStateChanged {
   [super simStateChanged];
   BOOL done = _item.style == UIBarButtonItemStyleDone;
-  UIColor *c = !self.enabled ? UIColor.tertiaryLabelColor : !Glass() ? self.tintColor : done ? UIColor.whiteColor : _item.tintColor ?: UIColor.labelColor;
+  UIColor *c = !self.enabled ? UIColor.tertiaryLabelColor : !Glass() ? self.tintColor : done ? SIMLabelOnTintInBar(self.tintColor, self.traitCollection) : _item.tintColor ?: UIColor.labelColor;
   if (_glass && done) _glass.glassTint = self.enabled ? self.tintColor : SIMOffOnGlass(self.tintColor, self.traitCollection);
   _label.textColor = c;
   _image.tintColor = _plate && self.enabled ? UIColor.secondaryLabelColor : c;
@@ -533,7 +533,7 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
   if (_grouped) return CGSizeMake((_label || !SIMIsPad() ? w : MAX(w, 22)) + _lead + _trail, 44);  // 22 measured on iOS 27.2
   if (_apart) return CGSizeMake(44, 44);
   if (_plate) return CGSizeMake(43, 44);
-  if (Glass()) return CGSizeMake(MAX(44, SIMCeilToPixel(w + (_label ? 32 : SIMIsPad() ? 14 : 20))), 44);
+  if (Glass()) return CGSizeMake(MAX(44, SIMCeilToPixel(w + (_label ? 32 : SIMIsPad() ? 14 : 12))), 44);
   // Measured on iOS 18.0: only the outermost button reaches 8 points further out, and in a toolbar each has room at both sides.
   if (_place != SIMBarPlaceEdge && !_back) return CGSizeMake(_label ? w + (_place == SIMBarPlaceToolbar ? 16 : 0) : _place == SIMBarPlaceToolbar ? MAX(44, SIMCeilToPixel(w + 20)) : SIMCeilToPixel(w + 21), 44);
   if (_image && !_label && !_back) return CGSizeMake(SIMCeilToPixel(w + 18), 44);
