@@ -447,6 +447,8 @@ struct DrawingStep {
     var reorderPlaces: (own: ReorderPlace, next: ReorderPlace)?
     /// Whether a list row passes taps anywhere in the row to this.
     var fillsRow = false
+    /// What a tap did before it also counted for the other buttons in the row.
+    var onOwnTap: (() -> Void)?
     public struct TextInput {
         public var id: Int
         public var get: () -> String, set: (String) -> Void
@@ -812,6 +814,17 @@ extension RenderNode {
         return isInside || contentShape?.contains(local) == true ? mine() : nil
     }
 
+    /// A plane that is turned in space, as a matrix: from where its origin and its two directions go.
+    func projection(_ angle: Double, _ axis: [Double], _ z: CGFloat, _ perspective: CGFloat) -> [Double] {
+        let distance = max(frame.width, frame.height) / max(perspective, 1e-6), origin = Self.rotate(.zero, z, angle, axis)
+        func row(_ p: CGPoint) -> [CGFloat] {
+            let q = Self.rotate(p, z, angle, axis)
+            return [q.x - origin.x, q.y - origin.y, -(q.z - origin.z) / distance]
+        }
+        let matrix = row(CGPoint(x: 1, y: 0)) + row(CGPoint(x: 0, y: 1)) + [origin.x, origin.y, 1 - (origin.z + z) / distance]
+        return matrix.map { Double($0) }
+    }
+
     private func untransformed(_ point: CGPoint) -> CGPoint {
         transforms.reversed().reduce(point) { point, transform in
             switch transform {
@@ -824,16 +837,8 @@ extension RenderNode {
                 let d = point - c
                 return CGPoint(x: c.x + d.x * cos(angle) + d.y * sin(angle), y: c.y - d.x * sin(angle) + d.y * cos(angle))
             case .rotation3D(let angle, let axis, let anchor, let z, let perspective):
-                // The plane's projection as a matrix, from where its origin and its two directions go.
-                let distance = max(frame.width, frame.height) / max(perspective, 1e-6)
                 let c = CGPoint(x: frame.minX + frame.width * anchor.x, y: frame.minY + frame.height * anchor.y)
-                let origin = Self.rotate(.zero, z, angle, axis)
-                func row(_ p: CGPoint) -> [CGFloat] {
-                    let q = Self.rotate(p, z, angle, axis)
-                    return [q.x - origin.x, q.y - origin.y, -(q.z - origin.z) / distance]
-                }
-                let matrix = row(CGPoint(x: 1, y: 0)) + row(CGPoint(x: 0, y: 1)) + [origin.x, origin.y, 1 - (origin.z + z) / distance]
-                return inverse(of: matrix.map { Double($0) }).map { (point - c).applying($0) + c } ?? CGPoint(x: -1e9, y: -1e9)
+                return inverse(of: projection(angle, axis, z, perspective)).map { (point - c).applying($0) + c } ?? CGPoint(x: -1e9, y: -1e9)
             case .matrix(let m): return inverse(of: m).map { (point - frame.origin).applying($0) + frame.origin } ?? CGPoint(x: -1e9, y: -1e9)
             case .wheel(let place):
                 let c = CGPoint(x: frame.midX, y: frame.midY)

@@ -4923,6 +4923,21 @@ static void TestBarButtonWithoutTarget(void) {
   w.hidden = YES;
 }
 // An app that hides the bar itself gets its room too.
+@interface CountingLayout : UICollectionViewFlowLayout
+@property(nonatomic) NSInteger asked;
+@end
+@implementation CountingLayout
+- (BOOL)shouldInvalidateLayoutForBoundsChange:(CGRect)b { _asked++; [self.collectionView numberOfSections]; return NO; }
+@end
+static void TestInsetBeforeFirstLayout(void) {
+  CountingLayout *l = [CountingLayout new];
+  UICollectionView *v = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 0, 200, 200) collectionViewLayout:l];
+  v.contentInset = UIEdgeInsetsMake(0, 12, 6, 12);
+  CHECK(l.asked == 0);
+  [v layoutIfNeeded];
+  v.contentInset = UIEdgeInsetsMake(5, 20, 6, 12);
+  CHECK(l.asked > 0);
+}
 static void TestBarHiddenByApp(void) {
   UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
   UIViewController *a = [UIViewController new];
@@ -5010,7 +5025,7 @@ static void TestMaskLeavesTree(void) {
   UIView *page = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)], *fade = [[UIView alloc] initWithFrame:page.bounds], *other = [UIView new];
   [page addSubview:fade]; [page addSubview:other];
   page.layer.mask = fade.layer;
-  CHECK(!fade.layer.superlayer && page.layer.sublayers.count == 1 && fade.superview == page, "%lu", (unsigned long)page.layer.sublayers.count);
+  CHECK(fade.layer.superlayer == page.layer && page.layer.sublayers.count == 1 && fade.superview == page, "%lu", (unsigned long)page.layer.sublayers.count);
   page.layer.mask = fade.layer;
   CHECK(page.layer.mask == fade.layer, "the mask stays");
 }
@@ -10197,6 +10212,20 @@ static void TestDrawingExtras(void) {
   root.layer.geometryFlipped = YES;
   CHECK(e.layer.contentsAreFlipped);
   root.layer.geometryFlipped = NO;
+  // Shapes in a flipped layer stand on its bottom.
+  CALayer *bars = [CALayer layer];
+  bars.frame = CGRectMake(20, 420, 100, 100);
+  bars.geometryFlipped = YES;
+  CAShapeLayer *beam = [CAShapeLayer layer];
+  beam.frame = CGRectMake(0, 0, 100, 100);
+  beam.path = [UIBezierPath bezierPathWithRect:CGRectMake(0, 0, 100, 20)].CGPath;
+  beam.fillColor = UIColor.redColor.CGColor;
+  [bars addSublayer:beam];
+  [root.layer addSublayer:bars];
+  CHECK([beam convertPoint:CGPointMake(50, 10) toLayer:root.layer].y == 510 && CATransform3DIsIdentity(bars.sublayerTransform));
+  [bars addSublayer:[CATextLayer layer]];
+  CHECK([beam convertPoint:CGPointMake(50, 10) toLayer:root.layer].y == 430);  // not with texts in it, which would be upside down
+  [bars removeFromSuperlayer];
 }
 static void TestLayerKinds(NSString *dir) {
   UIView *root = FreshRoot();
@@ -10549,6 +10578,39 @@ static void TestZoomPages(NSString *dir) {
 @implementation TabWatcher
 - (void)tabBarController:(UITabBarController *)t didSelectViewController:(UIViewController *)c { _last = c; }
 @end
+// A page that changes a constraint while it is laid out, and then has a subview laid out at once.
+@interface RestlessPage : UIViewController
+@property int layouts, depth, deepest;
+@property UIView *bar;
+@property NSLayoutConstraint *width;
+@end
+@implementation RestlessPage
+- (void)viewDidLoad {
+  [super viewDidLoad];
+  self.bar = [UIView new]; self.bar.translatesAutoresizingMaskIntoConstraints = NO;
+  [self.view addSubview:self.bar];
+  [NSLayoutConstraint activateConstraints:@[ [self.bar.heightAnchor constraintEqualToConstant:50], [self.bar.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor], [self.bar.topAnchor constraintEqualToAnchor:self.view.topAnchor] ]];
+}
+- (void)viewWillLayoutSubviews {
+  [super viewWillLayoutSubviews];
+  if (++self.layouts > 50) return;
+  self.width.active = NO;
+  self.width = [self.bar.widthAnchor constraintEqualToConstant:200 + self.layouts];
+  self.width.active = YES;
+  [self.view setNeedsLayout];
+  [self.bar setNeedsLayout];
+  self.depth++;
+  self.deepest = MAX(self.deepest, self.depth);
+  [self.bar layoutIfNeeded];
+  self.depth--;
+}
+@end
+static void TestRestlessPage(void) {
+  RestlessPage *p = [RestlessPage new];
+  p.view.frame = CGRectMake(0, 0, 400, 800);
+  [p.view layoutIfNeeded];
+  CHECK(p.layouts > 0 && p.deepest == 1 && p.bar.frame.size.width > 200);
+}
 static void TestMoreTabs(NSString *dir) {
   UIViewController *was = gWindow.rootViewController;
   UITabBarController *t = [UITabBarController new];
@@ -12313,8 +12375,21 @@ static void TestTabSidebar(void) {
   t.sidebar.hidden = NO;
   SIMHostAdvance(1);
   CHECK([owner.seen isEqual:(@[ @"there", @"opening", @"done" ])], "%s", [owner.seen componentsJoinedByString:@" "].UTF8String);
+  { UIView *e = Labelled(t.view, @"Hide Sidebar", UIButton.class); CHECK([e convertRect:e.bounds toView:w].origin.y >= w.safeAreaInsets.top); }
   UIView *b = Labelled(t.view, @"B", row), *a = Labelled(t.view, @"A", row), *add = Labelled(t.view, @"Add", act);
   CHECK(b && a && b.frame.origin.y < a.frame.origin.y && add.frame.origin.y > a.frame.origin.y);
+  // The same rows after another layout, new ones when a tab changes or the app asks
+  [t.view setNeedsLayout]; [t.view layoutIfNeeded];
+  CHECK(Labelled(t.view, @"B", row) == b);
+  only.badgeValue = @"3";
+  SIMHostAdvance(0.1);
+  CHECK(Labelled(t.view, @"Only, 3", row));
+  only.badgeValue = nil;
+  SIMHostAdvance(0.1);
+  CHECK(Labelled(t.view, @"Only", row));
+  b = Labelled(t.view, @"B", row); [t.sidebar reconfigureItemForTab:only]; CHECK(Labelled(t.view, @"B", row) != b);
+  SIMHostAdvance(0.1);
+  add = Labelled(t.view, @"Add", act);
   CHECK(!Labelled(t.view, @"C", row) && Labelled(t.view, @"D", row) && !Labelled(t.view, @"Inline", head) && Labelled(t.view, @"Closed", head));
   UIView *mine = Labelled(t.view, @"Own", NSClassFromString(@"_UITabSidebarOwnRow"));
   CHECK(mine.bounds.size.height > 44 && !Labelled(t.view, @"Own", row), "%g", mine.bounds.size.height);
@@ -12590,6 +12665,58 @@ static void TestBarsBesideTabs(void) {
   first.navigationItem.centerItemGroups = @[ [button(@"flag") creatingFixedGroup] ];
   SIMHostAdvance(0.1);
   CHECK(!Spoken(bar, @"flag") && Spoken(bar, @"More") && Spoken(bar, @"Home page"));
+  w.hidden = YES;
+}
+@interface ColumnWatcher : NSObject <UISplitViewControllerDelegate>
+@property NSMutableArray<NSString *> *told;
+@end
+@implementation ColumnWatcher
+- (void)splitViewController:(UISplitViewController *)s willShowColumn:(UISplitViewControllerColumn)c { [self.told addObject:[NSString stringWithFormat:@"will show %ld", (long)c]]; }
+- (void)splitViewController:(UISplitViewController *)s didShowColumn:(UISplitViewControllerColumn)c { [self.told addObject:[NSString stringWithFormat:@"shown %ld", (long)c]]; }
+- (void)splitViewController:(UISplitViewController *)s willHideColumn:(UISplitViewControllerColumn)c { [self.told addObject:[NSString stringWithFormat:@"will hide %ld", (long)c]]; }
+- (void)splitViewController:(UISplitViewController *)s didHideColumn:(UISplitViewControllerColumn)c { [self.told addObject:[NSString stringWithFormat:@"hidden %ld", (long)c]]; }
+@end
+static void TestInspector(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  CGFloat W = w.bounds.size.width;
+  UISplitViewController *s = [[UISplitViewController alloc] initWithStyle:UISplitViewControllerStyleDoubleColumn];
+  ColumnWatcher *told = [ColumnWatcher new];
+  told.told = [NSMutableArray new];
+  s.delegate = told;
+  UIViewController *list = [UIViewController new], *page = [UIViewController new], *side = [UIViewController new];
+  [s setViewController:list forColumn:UISplitViewControllerColumnPrimary];
+  [s setViewController:page forColumn:UISplitViewControllerColumnSecondary];
+  [s setViewController:side forColumn:UISplitViewControllerColumnInspector];
+  w.rootViewController = s;
+  [w makeKeyAndVisible];
+  SIMHostAdvance(0.1);
+  CGRect (^at)(UIViewController *) = ^(UIViewController *c) { return [c.view convertRect:c.view.bounds toView:w]; };
+  CHECK([s isShowingColumn:UISplitViewControllerColumnPrimary] && ![s isShowingColumn:UISplitViewControllerColumnInspector] && page.view.safeAreaInsets.right == 0);
+  [s showColumn:UISplitViewControllerColumnInspector];
+  SIMHostAdvance(1);
+  CHECK([s isShowingColumn:UISplitViewControllerColumnInspector] && CGRectEqualToRect(at(side), CGRectMake(W - 280, 0, 280, w.bounds.size.height)), "%s", NSStringFromCGRect(at(side)).UTF8String);
+  CHECK(page.view.safeAreaInsets.right == 280 && side.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassCompact && side.parentViewController == s);
+  s.minimumInspectorColumnWidth = s.maximumInspectorColumnWidth = 250;
+  SIMHostAdvance(0.1);
+  CHECK(at(side).size.width == 250);
+  [s hideColumn:UISplitViewControllerColumnPrimary];
+  [s hideColumn:UISplitViewControllerColumnInspector];
+  SIMHostAdvance(1);
+  CHECK(![s isShowingColumn:UISplitViewControllerColumnPrimary] && page.view.safeAreaInsets.right == 0 && at(side).origin.x == W);
+  CHECK([told.told isEqual:(@[ @"will show 4", @"shown 4", @"will hide 0", @"will hide 4", @"hidden 4", @"hidden 0" ])], "%s", [told.told componentsJoinedByString:@", "].UTF8String);
+  // In a narrow window it closes, and comes back as a sheet when the app shows it.
+  [s showColumn:UISplitViewControllerColumnInspector];
+  SIMHostAdvance(1);
+  Window(504);
+  SIMHostAdvance(1);
+  CHECK(s.collapsed && ![s isShowingColumn:UISplitViewControllerColumnInspector] && !side.presentingViewController);
+  [s showColumn:UISplitViewControllerColumnInspector];
+  SIMHostAdvance(1);
+  CHECK(side.presentingViewController && [s isShowingColumn:UISplitViewControllerColumnInspector]);
+  [s hideColumn:UISplitViewControllerColumnInspector];
+  SIMHostAdvance(1);
+  CHECK(!side.presentingViewController);
+  Window(W);
   w.hidden = YES;
 }
 static void TestPadWindows(void) {
@@ -12970,6 +13097,7 @@ int main(int argc, char **argv) {
       SIMHostLaunch(nil);
       TestSharingOnAPad(); TestBarsBesideTabs(); TestEditorBarsOnAPad(); TestPadWindows(); TestRowsInAnOpeningPanel(); TestAssetsForAPad();
       TestTabSidebar();
+      if (SIMSystemVersion() >= 26) TestInspector();
       printf("%d checks of an iPad's windows, %d failed\n", gChecks, gFailures);
       return gFailures ? 1 : 0;
     }
@@ -12994,7 +13122,6 @@ int main(int argc, char **argv) {
       if (argc > 3) {  // one test alone, while working on it
         gWindow = UIApplication.sharedApplication.keyWindow ?: gWindow;
         if (!strcmp(argv[3], "title")) TestTitleMenu(dir);
-        if (!strcmp(argv[3], "more")) TestMoreTabs(dir);
         if (!strcmp(argv[3], "hole")) TestScaledHole(dir);
         if (!strcmp(argv[3], "centers")) TestCrowdedCenters();
         if (!strcmp(argv[3], "reload")) TestReloadKeepsViews();
@@ -13019,7 +13146,7 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "ownname")) TestOwnAnimationName();
         if (!strcmp(argv[3], "owntext")) TestOwnText(dir);
         if (!strcmp(argv[3], "finding")) TestFinding(dir);
-        if (!strcmp(argv[3], "moretabs")) TestMoreTabs(dir);
+        if (!strcmp(argv[3], "moretabs")) { TestRestlessPage(); TestMoreTabs(dir); }
         if (!strcmp(argv[3], "drag")) TestDragging(dir);
         if (!strcmp(argv[3], "states")) TestCellStates(dir);
         if (!strcmp(argv[3], "places")) TestPlaceholders(dir);
@@ -13054,7 +13181,7 @@ int main(int argc, char **argv) {
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
-    TestOwnViewsBesideLabels(); TestAnchorsInReusedRows(); TestLateAlertActions(); TestOwnBars(); TestBarButtonWithoutTarget(); TestBarHiddenByApp(); TestRestlessLayout(); TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestReleasedWindows(); TestReleasedFields(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+    TestOwnViewsBesideLabels(); TestAnchorsInReusedRows(); TestLateAlertActions(); TestOwnBars(); TestBarButtonWithoutTarget(); TestBarHiddenByApp(); TestInsetBeforeFirstLayout(); TestRestlessLayout(); TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestReleasedWindows(); TestReleasedFields(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
       TestNextPageWhileOneLeaves();
@@ -13103,6 +13230,7 @@ int main(int argc, char **argv) {
     CHECK(system([NSString stringWithFormat:@"'%s' '%@' sideways", argv[0], dir].UTF8String) == 0);  // by itself, because the screen is set once
     CHECK(system([NSString stringWithFormat:@"'%s' '%@' first", argv[0], dir].UTF8String) == 0);
     CHECK(system([NSString stringWithFormat:@"'%s' '%@' windows", argv[0], dir].UTF8String) == 0);
+    TestRestlessPage();
     TestMoreTabs(dir);
     TestFinding(dir);
     TestOwnText(dir);

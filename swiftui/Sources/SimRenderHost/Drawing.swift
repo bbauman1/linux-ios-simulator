@@ -236,11 +236,11 @@ final class KeptGlass {
     /// How much shows of what is drawn on glass while it fades. It has no layer for that, because the glass has to stay in sight.
     private var strength = 1.0
     /// Draws something in a system color so that the glass below changes it.
-    private func onGlass(_ paint: Paint?, _ area: CGRect, _ context: OpaquePointer, _ content: () -> Void) {
+    private func onGlass(_ paint: Paint?, _ area: @autoclosure () -> CGRect, _ context: OpaquePointer, _ content: () -> Void) {
         guard let dark = ground, paint?.followsGlass == true else { return content() }
         sr_context_save(context)
         // The blend takes a layer as large as the clip.
-        sr_context_clip_rect(context, SrRect(area))
+        sr_context_clip_rect(context, SrRect(area()))
         let isLabel = paint?.isGlassLabel == true
         sr_context_set_blend_mode(context, isLabel ? (dark ? SR_BLEND_GLASS_SECOND_DARK : SR_BLEND_GLASS_SECOND_LIGHT) : dark ? SR_BLEND_GLASS_TINT_DARK : SR_BLEND_GLASS_TINT_LIGHT)
         sr_context_begin_layer(context)
@@ -1129,7 +1129,7 @@ extension SrRect {
             return (a >= target ? a : 1000 - a) < (b >= target ? b : 1000 - b)
         }!
         guard let data = try? Data(contentsOf: compiledFolder.appendingPathComponent(best.file)) else { return nil }
-        return data.withUnsafeBytes { sr_image_create_encoded($0.baseAddress, data.count, best.scale ?? 1) }
+        return data.withUnsafeBytes { sr_image_create_encoded_soon($0.baseAddress, data.count, best.scale ?? 1) }
     }
     private func other(_ folder: String) -> AssetCatalog {
         if let known = others[folder] { return known }
@@ -1162,7 +1162,7 @@ extension SrRect {
         for (suffix, times) in [("@\(Int(scale))x", Double(scale)), ("@3x", 3), ("@2x", 2), ("", 1)] {
             for type in type.isEmpty ? ["png", "jpg", "jpeg"] : [type] {
                 guard let data = try? Data(contentsOf: bundle.appendingPathComponent("\(stem)\(suffix).\(type)")) else { continue }
-                return data.withUnsafeBytes { sr_image_create_encoded($0.baseAddress, data.count, times) }
+                return data.withUnsafeBytes { sr_image_create_encoded_soon($0.baseAddress, data.count, times) }
             }
         }
         return nil
@@ -1178,7 +1178,7 @@ extension SrRect {
         }
         guard let best = files.min(by: { abs($0.1 - Double(scale)) < abs($1.1 - Double(scale)) }),
               let data = try? Data(contentsOf: set.appendingPathComponent(best.0)) else { return nil }
-        return data.withUnsafeBytes { sr_image_create_encoded($0.baseAddress, data.count, best.1) }
+        return data.withUnsafeBytes { sr_image_create_encoded_soon($0.baseAddress, data.count, best.1) }
     }
     func size(_ name: String) -> CGSize? {
         image(name).map { let s = sr_image_size($0); return CGSize(width: s.width, height: s.height) }

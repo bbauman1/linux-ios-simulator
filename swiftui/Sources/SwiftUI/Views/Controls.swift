@@ -488,7 +488,7 @@ private struct AutocorrectionKey: EnvironmentKey { static var defaultValue: Bool
 private struct AutocapitalizationKey: EnvironmentKey { static var defaultValue: TextInputAutocapitalization { .sentences } }
 extension EnvironmentValues {
     var placeholderStyle: Color? { get { self[PlaceholderKey.self] } set { self[PlaceholderKey.self] = newValue } }
-    /// Whether text fields leave typed words as they are and show no suggestions.
+    /// Whether text fields leave typed words as they are.
     public var autocorrectionDisabled: Bool { get { self[AutocorrectionKey.self] ?? false } set { self[AutocorrectionKey.self] = newValue } }
     /// The older name, nil where nobody said anything
     public var disableAutocorrection: Bool? { get { self[AutocorrectionKey.self] } set { self[AutocorrectionKey.self] = newValue } }
@@ -576,7 +576,7 @@ final class TextInputNode: EvaluatingNode {
             input = .init(id: id, get: { [unowned self] in field.text.wrappedValue }, set: { [unowned self] in field.text.wrappedValue = $0 },
                           submit: { [unowned self] in self.env.fieldEvents.commit?(); self.env.submit?() },
                           focusChanged: { [unowned self] in self.env.focusBinding?.wrappedValue = $0; self.env.fieldEvents.editingChanged?($0) },
-                          traits: { [unowned self] in KeyboardTraits(kind: self.env.keyboardKind, returnKey: self.env.submitLabel, capitalization: self.env.autocapitalization, isSecure: field.isSecure, isMultiline: field.isMultiline, needsText: self.env.submitNeedsText, usesGlass: self.env.usesGlass, corrects: !self.env.autocorrectionDisabled, isDark: self.env.colorScheme == .dark) }, geometry: TextGeometry())
+                          traits: { [unowned self] in KeyboardTraits(kind: self.env.keyboardKind, returnKey: self.env.submitLabel, capitalization: self.env.autocapitalization, isSecure: field.isSecure, isMultiline: field.isMultiline, needsText: self.env.submitNeedsText, usesGlass: self.env.usesGlass, isDark: self.env.colorScheme == .dark) }, geometry: TextGeometry())
             input.isInAlert = env.isInAlert
             input.keyHandlers = { [unowned self] in self.env.keyHandlers }
             // The first field of an alert is ready for typing.
@@ -843,7 +843,7 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
                                 .background { if isSelected { RoundedRectangle(cornerRadius: 7).fill(isDark ? Color(red: 0.85, green: 0.85, blue: 0.89, opacity: 1 / 3) : .white).shadow(color: .black.opacity(0.12), radius: 4, y: 3).padding(2) } }
                                 .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.plainRow)
                         .accessible { $0.role = "radioButton"; $0.value = isSelected ? "1" : "0" }
                     }
                 }
@@ -865,7 +865,7 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
                     Button { choose(child) } label: {
                         HStack { child; Spacer(); if matches(child) { Image(systemName: "checkmark").foregroundStyle(.tint) } }.contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plainRow)
                 }
             case .wheel:
                 WheelColumn(range: 0..<children.count, selection: Binding(get: { children.firstIndex(where: matches) ?? 0 }, set: { if children.indices.contains($0) { choose(children[$0]) } })) { children[$0] }
@@ -906,7 +906,7 @@ private struct PickerScreen<Label: View, Selection: Hashable, Content: View>: Vi
                     Button { if let value = child.traits.choice(as: Selection.self) { selection = value }; dismiss() } label: {
                         HStack { child; Spacer(); if isChosen { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(.tint).accessibilityHidden(true) } }.contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plainRow)
                     .accessibilityAddTraits(isChosen ? .isSelected : [])
                 }
             }

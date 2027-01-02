@@ -127,6 +127,9 @@ static NSDictionary *ButtonAttributes(UIBarButtonItemAppearance *a, UIControlSta
             @(UIBarButtonSystemItemPause) : @[ @"Pause", @"pause.fill" ], @(UIBarButtonSystemItemRewind) : @[ @"Rewind", @"backward.fill" ],
             @(UIBarButtonSystemItemFastForward) : @[ @"Fast forward", @"forward.fill" ], @(UIBarButtonSystemItemUndo) : @[ @"Undo", @"arrow.uturn.backward" ],
             @(UIBarButtonSystemItemRedo) : @[ @"Redo", @"arrow.uturn.forward" ], @(UIBarButtonSystemItemClose) : @[ @"Close", @"xmark" ],
+            @(UIBarButtonSystemItemSimBack) : @[ @"Back", @"chevron.left" ], @(UIBarButtonSystemItemSimForward) : @[ @"Forward", @"chevron.right" ],
+            @(UIBarButtonSystemItemSimUp) : @[ @"Up", @"chevron.up" ], @(UIBarButtonSystemItemSimDown) : @[ @"Down", @"chevron.down" ],
+            @(UIBarButtonSystemItemSimLeft) : @[ @"Previous", @"chevron.left" ], @(UIBarButtonSystemItemSimRight) : @[ @"Next", @"chevron.right" ],
             @(UIBarButtonSystemItemDone) : @[ @"Done" ], @(UIBarButtonSystemItemCancel) : @[ @"Cancel" ],
             @(UIBarButtonSystemItemEdit) : @[ @"Edit" ], @(UIBarButtonSystemItemSave) : @[ @"Save" ]};
   });
@@ -697,12 +700,11 @@ static UIMenuElement *MenuElement(UIBarButtonItem *b);
     for (UIView *v in _rights) rest += [v isKindOfClass:[_UIButtonBarButton class]] ? [v sizeThatFits:CGSizeZero].width : v.bounds.size.width;
     [(_UIButtonBarButton *)_lefts.firstObject simFit:MIN(w / 2, w - r - rest)];
   }
-  // Measured on iOS 18.0: items are 8 points apart, and an app's own view starts at the margin, no taller than the bar.
+  // Measured on iOS 18.0: items are 8 points apart, and an app's own view is no taller than the bar.
   const BOOL spaced = !Glass() && !_leads && !SIMIsPad();
   if (spaced) { gap = 8; between = 0; }
   for (UIView *v in _lefts) {
     BOOL button = [v isKindOfClass:[_UIButtonBarButton class]];
-    if (spaced && v == _lefts.firstObject && !button) l += 8;
     if (button) ((_UIButtonBarButton *)v).place = !spaced || v == _lefts.firstObject ? SIMBarPlaceEdge : SIMBarPlaceInner;
     CGSize s = button || IsAdaptor(v) ? [v sizeThatFits:CGSizeMake(w / 2, 44)] : v.bounds.size;
     s.width = MIN(s.width, w / 2);
@@ -713,7 +715,6 @@ static UIMenuElement *MenuElement(UIBarButtonItem *b);
   CGFloat apart = _leads && !Glass() ? kInlineGap : 0;
   for (UIView *v in _rights) {
     BOOL button = [v isKindOfClass:[_UIButtonBarButton class]];
-    if (spaced && v == _rights.firstObject && !button) r += 8;
     if (button) ((_UIButtonBarButton *)v).place = !spaced || v == _rights.firstObject ? SIMBarPlaceEdge : SIMBarPlaceInner;
     CGSize s = button || IsAdaptor(v) ? [v sizeThatFits:CGSizeZero] : v.bounds.size;
     if (spaced) s.height = MIN(s.height, h);

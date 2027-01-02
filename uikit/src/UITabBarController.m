@@ -9,6 +9,8 @@ static BOOL Glass(void) { return SIMSystemVersion() >= 26; }
 static const CGFloat kGlassTab = 94, kGlassStep = 86 + 2.0 / 3, kGlassHeight = 62;
 // The small bar: circles of this size, this far from the edges of the screen and from the accessory. Measured with test-apps/14-glass-uikit.
 static const CGFloat kSmall = 48, kSmallMargin = 28, kSmallGap = 14, kAccessoryUp = 56;
+// The accessory where the tabs are at the top. A guess until Apple's pictures are there.
+static const CGFloat kPadAccessory = 48, kPadAccessoryUp = 0, kPadAccessoryMargin = 20, kPadAccessoryWidth = 600;
 
 @interface UITabBar ()
 - (void)simReload;
@@ -591,6 +593,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
 @interface UITabBarController (SIMTabs)
 - (void)simTabsChanged;
 - (void)simShowTop;
+- (void)simRemakeSidebar;
 - (BOOL)simOverflows:(NSUInteger)index;
 @end
 @interface UITab ()
@@ -730,8 +733,8 @@ UIView *SIMViewOfTab(id tab) {
 - (void)setHeaderContentConfiguration:(id<UIContentConfiguration>)c { _headerContentConfiguration = [(id)c copy]; [_simOwner.simSide simEnds]; }
 - (void)setFooterContentConfiguration:(id<UIContentConfiguration>)c { _footerContentConfiguration = [(id)c copy]; [_simOwner.simSide simEnds]; }
 - (void)setBottomBarView:(UIView *)v { if (v == _bottomBarView) return; [_bottomBarView removeFromSuperview]; _bottomBarView = v; [_simOwner.simSide simEnds]; }
-- (void)setDelegate:(id<UITabBarControllerSidebarDelegate>)d { _delegate = d; [_simOwner simShowTop]; }
-- (void)reconfigureItemForTab:(UITab *)t { [_simOwner simShowTop]; }
+- (void)setDelegate:(id<UITabBarControllerSidebarDelegate>)d { _delegate = d; [_simOwner simRemakeSidebar]; }
+- (void)reconfigureItemForTab:(UITab *)t { [_simOwner simRemakeSidebar]; }
 - (void)scrollToHeaderAnimated:(BOOL)a { [_simOwner.simSide simScrollTo:0 animated:a]; }
 - (void)scrollToFooterAnimated:(BOOL)a { [_simOwner.simSide simScrollTo:CGFLOAT_MAX animated:a]; }
 - (void)scrollToTab:(UITab *)t animated:(BOOL)a { [_simOwner.simSide simScrollToTab:t animated:a]; }
@@ -872,7 +875,7 @@ UIView *SIMViewOfTab(id tab) {
 
 @interface UITabBarController () <UINavigationControllerDelegate>
 @end
-@implementation UITabBarController { NSHashTable<UITabBarItem *> *_visited; NSInteger _batch; BOOL _batchChanged; CGFloat _kept; __weak UIViewController *_keptBy; dispatch_block_t _endSwitch; __weak UIViewController *_inFront;  // whose view is in the container
+@implementation UITabBarController { SIMGlassView *_padGlass; UIView *_padRoom; NSHashTable<UITabBarItem *> *_visited; NSInteger _batch; BOOL _batchChanged; CGFloat _kept; __weak UIViewController *_keptBy; dispatch_block_t _endSwitch; __weak UIViewController *_inFront;  // whose view is in the container
   UINavigationController *_more; _UIMoreListController *_moreList; UITabBarItem *_moreItem; BOOL _inMore; UINavigationController *_arranging; NSMutableArray<UIViewController *> *_order; UIViewController *_lent; __weak UIViewController *_lastOfMore; NSArray<UIViewController *> *_lentStack; UITabBarControllerSidebar *_sidebar; UIView *_container; UIView *_carrier; NSUInteger _index; CGFloat _scrolled; UITabBarItem *_last; UISearchBar *_field; BOOL _starts; SIMTopTabs *_top; SIMTabSidebar *_side; UIControl *_shade; int _turn; }
 - (UIViewController *)childViewControllerForStatusBarStyle { return self.selectedViewController; }
 - (UIViewController *)childViewControllerForStatusBarHidden { return self.selectedViewController; }
@@ -933,7 +936,7 @@ UIView *SIMViewOfTab(id tab) {
   _tabBar.simReloaded = ^{ [me simShowTop]; };
   [self.view addSubview:_top];
   // Seen on iOS 18.0: automatic has the sidebar too, in an app with a group of tabs. Without one it is a guess.
-  if (!self.simWantsSide) return;
+  if (!self.simWantsSide) { [self simPutAccessory]; return; }
   (void)self.sidebar;
   _shade = [UIControl new];
   _shade.backgroundColor = [UIColor colorWithDynamicProvider:^(UITraitCollection *t) { return [UIColor colorWithWhite:0 alpha:t.userInterfaceStyle == UIUserInterfaceStyleDark ? 0.48 : 0.2]; }];
@@ -946,6 +949,7 @@ UIView *SIMViewOfTab(id tab) {
   _side.toggle = ^{ [me simCloseSidebar]; };
   _top.toggle = ^{ me.sidebar.hidden = NO; };
   [self.view addSubview:_side];
+  [self simPutAccessory];
   [_side simEnds];
   [self simAvailable];
 }
@@ -986,6 +990,7 @@ UIView *SIMViewOfTab(id tab) {
     for (UIView *v in @[ _top, _shade ?: _top, _side ?: _top ]) [v removeFromSuperview];
     BOOL had = _side != nil;
     _top = nil; _shade = nil; _side = nil; _turn = 0;
+    [self simPutAccessory];
     if (had) [self simAvailable];
     _container.frame = self.view.bounds;
     _container.simBarInsets = UIEdgeInsetsZero;
@@ -1046,15 +1051,18 @@ UIView *SIMViewOfTab(id tab) {
   _container.simBarInsets = UIEdgeInsetsMake(0, rtl ? 0 : beside, 0, rtl ? beside : 0);
   _side.covers = self.simCovers;
   _shade.frame = b;
+  [self simPlaceAccessory];
   _shade.alpha = x && self.simCovers ? 1 : 0;
   _shade.accessibilityElementsHidden = !_shade.alpha;
   _top.frame = CGRectMake(0, self.view.safeAreaInsets.top, b.size.width, SIMTopTabsRow);
   [self simShowTop];
   _side.accessibilityElementsHidden = !self.simSideShows;
-  _side.frame = CGRectMake(rtl ? b.size.width - x : x - w, 0, w, b.size.height);
+  CGRect side = CGRectMake(rtl ? b.size.width - x : x - w, 0, w, b.size.height);
+  // Off the screen it has no safe area.
+  if (!CGRectEqualToRect(side, _side.frame)) { _side.frame = side; [_side setNeedsLayout]; }
   _side.accessibilityElementsHidden = !x;
 }
-- (CGFloat)simBarHeight { return _tabBarHidden || _top ? 0 : TabHeight() + (_tabBar.simAccessory && !_tabBar.simSmall ? kAccessoryUp : 0); }
+- (CGFloat)simBarHeight { return _top ? (self.simPadAccessory ? kPadAccessory + kPadAccessoryUp : 0) : _tabBarHidden ? 0 : TabHeight() + (_tabBar.simAccessory && !_tabBar.simSmall ? kAccessoryUp : 0); }
 - (CGFloat)simLargeHeight { return 0; }
 - (CGFloat)simSearchFold { return 0; }
 - (UINavigationController *)simNav { UIViewController *c = self.simFront; return [c isKindOfClass:[UINavigationController class]] ? (UINavigationController *)c : nil; }
@@ -1114,9 +1122,33 @@ UIView *SIMViewOfTab(id tab) {
 - (void)setBottomAccessory:(UITabAccessory *)a animated:(BOOL)animated {
   _bottomAccessory = a;
   if (!Glass()) return;
-  _tabBar.simAccessory = a.contentView;
   _tabBar.simWide = a != nil;
+  [self simPutAccessory];
   [self simInsetAll];
+}
+- (UIView *)simPadAccessory { return _top && Glass() && !_tabBarHidden ? _bottomAccessory.contentView : nil; }
+// With the tabs at the top, the app's view is on a capsule of its own at the bottom of the page.
+- (void)simPutAccessory {
+  UIView *v = self.simPadAccessory;
+  if (!v) { [_padGlass removeFromSuperview]; [_padRoom removeFromSuperview]; _padGlass = nil; _padRoom = nil; _tabBar.simAccessory = _bottomAccessory.contentView; return; }
+  _tabBar.simAccessory = nil;
+  if (!_padRoom) {
+    _padGlass = [[SIMGlassView alloc] initWithKind:SR_GLASS_REGULAR];
+    _padRoom = [UIView new];
+    [SIMOverridesOf(_padRoom, YES) simSetValue:@(UITabAccessoryEnvironmentRegular) forTrait:@"tabAccessoryEnvironment"];
+    [self.view insertSubview:_padGlass aboveSubview:_container];
+    [self.view insertSubview:_padRoom aboveSubview:_padGlass];
+  }
+  if (v.superview != _padRoom) { for (UIView *s in _padRoom.subviews) [s removeFromSuperview]; [_padRoom addSubview:v]; }
+  [self simPlaceAccessory];
+}
+- (void)simPlaceAccessory {
+  if (!_padRoom) return;
+  CGRect b = UIEdgeInsetsInsetRect(self.view.bounds, _container.simBarInsets);
+  CGFloat w = MIN(b.size.width - 2 * kPadAccessoryMargin, kPadAccessoryWidth);
+  _padRoom.frame = _padGlass.frame = CGRectMake(round(CGRectGetMidX(b) - w / 2), b.size.height - self.view.safeAreaInsets.bottom - kPadAccessoryUp - kPadAccessory, w, kPadAccessory);
+  _padGlass.radius = kPadAccessory / 2;
+  _padRoom.subviews.firstObject.frame = _padRoom.bounds;
 }
 - (void)simInsetAll { for (UIViewController *c in _viewControllers) if (c.viewIfLoaded) [self simInset:c]; }
 - (void)setTabBarMinimizeBehavior:(UITabBarMinimizeBehavior)b { _tabBarMinimizeBehavior = b; if (b != UITabBarMinimizeBehaviorOnScrollDown && b != UITabBarMinimizeBehaviorOnScrollUp) [self simShrink:NO]; }
@@ -1371,6 +1403,7 @@ UIView *SIMViewOfTab(id tab) {
   self.selectedIndex = i;
 }
 - (void)simShowMore { [self simReturn]; _inMore = YES; _index = NSNotFound; [self simShow]; }
+- (void)simRemakeSidebar { [_side simForget]; [self simShowTop]; }
 - (void)simShowTop {
   if (_top) {
     NSMutableArray<UITabBarItem *> *first = [NSMutableArray new], *middle = [NSMutableArray new], *last = [NSMutableArray new], *icons = [NSMutableArray new];

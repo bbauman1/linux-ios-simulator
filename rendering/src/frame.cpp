@@ -1473,8 +1473,7 @@ private:
                                  !outer_.paint.getColorFilter() && !outer_.paint.getImageFilter() && !outer_.flags && can_take(area);
             if (take_it) area = SkIRect::MakeWH(surface_->width(), surface_->height());
             // A small one that isn't kept is drawn beside the page, before the strips that show it. That takes one core, so a large one isn't.
-            const bool fair = (int64_t)area.width() * area.height() * 4 < (int64_t)surface_->width() * surface_->height();
-            if (SkPixmap here; fair && alone_ && !image && !kept && !take_it && !soft && !shader && !varies && !area.isEmpty() && outer_.paint.isSrcOver() && !outer_.paint.getImageFilter() && !outer_.flags && surface_->peekPixels(&here)) {
+            if (SkPixmap here; small && alone_ && !image && !kept && !take_it && !soft && !shader && !varies && !area.isEmpty() && outer_.paint.isSrcOver() && !outer_.paint.getImageFilter() && !outer_.flags && surface_->peekPixels(&here)) {
                 if (auto [own, old] = uncleared_surface(area.size()); own) {
                     auto inside = std::make_shared<FrameCanvas>(own, false, true, old);
                     inside->lies_on(*this, area.topLeft());

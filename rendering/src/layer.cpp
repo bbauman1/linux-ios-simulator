@@ -399,7 +399,7 @@ struct Renderer {
             f = SkImageFilters::ColorFilter(matrix_filter(m), f);
             matrices.insert(matrices.end(), m, m + 20);
         };
-        if (blur > 0) f = blurred = variable_blur((float)blur, l->blur_mask ? l->blur_mask->image : nullptr, p.bounds(), true);
+        if (blur > 0) f = blurred = variable_blur((float)blur, l->blur_mask ? l->blur_mask->image.ready() : nullptr, p.bounds(), true);
         if (sat != 1) {
             const double r = 0.2126 * (1 - sat), g = 0.7152 * (1 - sat), b = 0.0722 * (1 - sat);
             const double m[20] = {r + sat, g, b, 0, 0, r, g + sat, b, 0, 0, r, g, b + sat, 0, 0, 0, 0, 0, 1, 0};

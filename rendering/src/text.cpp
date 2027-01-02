@@ -290,6 +290,7 @@ Piece SrTextLayout::build(int64_t from, int64_t to, SrTextAlign align, bool rtl,
         s.setFontFamilies({fonts::exact_family(r.font->face)});
         // Our stand-in for SF Mono joins signs such as -> and != into one. Apple's has nothing of the kind.
         if (r.font->family == "system-mono") s.addFontFeature(SkString("calt"), 0);
+        for (auto &f : r.font->features) s.addFontFeature(SkString(f.first), f.second);
         s.setFontStyle(r.font->typeface->fontStyle());
         s.setFontSize((float)(r.font->size * r.font->draw_scale));
         s.setFontHinting(SkFontHinting::kNone);
