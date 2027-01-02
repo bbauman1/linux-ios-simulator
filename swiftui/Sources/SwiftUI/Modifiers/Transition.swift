@@ -28,6 +28,9 @@ import Foundation
     /// Panels of glass grow out of this rectangle, in the view's own coordinates. Their contents keep their size, and stay
     /// in the middle or at the top left corner.
     case grow(from: CGRect, isCentred: Bool)
+    /// A menu comes out of its button, whose rectangle this is, as a round drop of glass that falls a little too far, or
+    /// goes back into it. Its content keeps its size, in the middle.
+    case drop(from: CGRect, height: CGFloat, isUp: Bool, isLeaving: Bool)
     /// The whole window, `full`, grows out of a rectangle. Both are in the view's own coordinates.
     case zoom(from: CGRect, full: CGRect, cornerRadius: CGFloat)
     /// The view's own shadow comes and goes.
@@ -120,9 +123,11 @@ extension Animation {
     /// Rows of a list, whatever animation the app asks for. Measured on iOS 18.0 and 27.2.
     static func rows(onGlass: Bool) -> Animation { onGlass ? .spring(response: 0.3, dampingFraction: 1) : .easeInOut(duration: 0.3) }
     /// An estimate by eye.
+    static let snap = Animation.spring(response: 0.39, dampingFraction: 1)
+    static let sheetTurnsSolid = Animation.easeInOut(duration: 0.3)
     static let control = Animation.spring(response: 0.3, dampingFraction: 0.9)
     /// On glass, menus go a little too far and settle.
-    static let glassMenuOpen = Animation.interpolatingSpring(mass: 1, stiffness: 320, damping: 27, initialVelocity: 0)
+    static let glassMenuOpen = Animation.interpolatingSpring(mass: 1, stiffness: 278, damping: 25.3, initialVelocity: 0), glassMenuClose = Animation.spring(response: 0.416, dampingFraction: 1)
     /// Fitted to a recording of a pull-down menu on iOS 18.0.
     static let menuOpen = Animation.spring(response: 2 * .pi / 20, dampingFraction: 0.8), menuClose = Animation.spring(response: 2 * .pi / 19, dampingFraction: 1)
     /// A submenu that opens over its menu, or closes. Fitted to a recording on iOS 18.0. What is below it fades 0.13 seconds later.

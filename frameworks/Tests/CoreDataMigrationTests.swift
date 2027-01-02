@@ -68,9 +68,9 @@ final class Refuse: NSEntityMigrationPolicy, @unchecked Sendable {
     check(models[0].isConfiguration(withName: nil, compatibleWithStoreMetadata: metadata) && !models[1].isConfiguration(withName: nil, compatibleWithStoreMetadata: metadata), "versions differ")
     same(NSManagedObjectModel.mergedModel(from: [bundle], forStoreMetadata: metadata)?.entityVersionHashesByName, models[0].entityVersionHashesByName, "the model of a store")
     check(NSManagedObjectModel(byMerging: [models[1], models[2]], forStoreMetadata: metadata) == nil, "none of these")
-    let merged = NSManagedObjectModel.mergedModel(from: [bundle])!, inMerged = NSManagedObjectContext(concurrencyType: .mainQueueConcurrencyType)
-    inMerged.persistentStoreCoordinator = NSPersistentStoreCoordinator(managedObjectModel: merged)
-    same(try inMerged.fetch(NSFetchRequest<NSManagedObject>(entityName: "Note")).count, 0, "fetching by name in a merged model")
+    let merged = NSManagedObjectModel(byMerging: [models[0]])!, asking = NSManagedObjectContext(concurrencyType: .mainQueueConcurrencyType)
+    asking.persistentStoreCoordinator = NSPersistentStoreCoordinator(managedObjectModel: merged)
+    check(NSEntityDescription.entity(forEntityName: "Book", in: asking)?.relationshipsByName["author"]?.destinationEntity === merged.entitiesByName["Author"], "a merged model knows its entities by name")
     refused(NSPersistentStoreIncompatibleVersionHashError, "no migration asked for") { _ = try open(models[1], store) }
     refused(NSInferredMappingModelError, "can't be inferred") { _ = try NSMappingModel.inferredMappingModel(forSourceModel: models[0], destinationModel: models[1]) }
     refused(NSMigrationMissingMappingModelError, "nil") { try NSMigrationManager(sourceModel: models[0], destinationModel: models[1]).migrateStore(from: store, sourceType: NSSQLiteStoreType, with: nil, toDestinationURL: folder.appendingPathComponent("x"), destinationType: NSSQLiteStoreType) }

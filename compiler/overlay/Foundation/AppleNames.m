@@ -37,6 +37,43 @@
 @implementation NSTimer (AppleNames)
 KEPT(NSTimeInterval, tolerance, setTolerance, 0)
 @end
+/// GNUstep keeps only the first property that a request gets, and can't take it away again. So they are kept beside the request, and go along with its copies.
+static const char kProperties;
+static NSDictionary *SIMProperties(id request) { return objc_getAssociatedObject(request, &kProperties); }
+static void SIMSetProperties(id request, NSDictionary *all) { objc_setAssociatedObject(request, &kProperties, all, OBJC_ASSOCIATION_COPY); }
+static void SIMSwap(Class c, SEL a, SEL b) { method_exchangeImplementations(class_getInstanceMethod(c, a), class_getInstanceMethod(c, b)); }
+@implementation NSURLProtocol (AppleNames)
++ (void)load {
+  Class meta = object_getClass([NSURLProtocol class]);
+  SIMSwap(meta, @selector(propertyForKey:inRequest:), @selector(sim_propertyForKey:inRequest:));
+  SIMSwap(meta, @selector(setProperty:forKey:inRequest:), @selector(sim_setProperty:forKey:inRequest:));
+  SIMSwap([NSURLRequest class], @selector(copyWithZone:), @selector(sim_copyWithZone:));
+  SIMSwap([NSURLRequest class], @selector(mutableCopyWithZone:), @selector(sim_mutableCopyWithZone:));
+}
++ (id)sim_propertyForKey:(NSString *)key inRequest:(NSURLRequest *)request { return SIMProperties(request)[key]; }
++ (void)sim_setProperty:(id)value forKey:(NSString *)key inRequest:(NSMutableURLRequest *)request {
+  NSMutableDictionary *all = [NSMutableDictionary dictionaryWithDictionary:SIMProperties(request)];
+  all[key] = value;
+  SIMSetProperties(request, all);
+}
++ (void)removePropertyForKey:(NSString *)key inRequest:(NSMutableURLRequest *)request {
+  NSMutableDictionary *all = [SIMProperties(request) mutableCopy];
+  [all removeObjectForKey:key];
+  SIMSetProperties(request, all);
+}
+@end
+@implementation NSURLRequest (SIMProperties)
+- (id)sim_copyWithZone:(NSZone *)z __attribute__((ns_returns_retained)) { id c = [self sim_copyWithZone:z]; if (c != self) SIMSetProperties(c, SIMProperties(self)); return c; }
+- (id)sim_mutableCopyWithZone:(NSZone *)z __attribute__((ns_returns_retained)) { id c = [self sim_mutableCopyWithZone:z]; SIMSetProperties(c, SIMProperties(self)); return c; }
+@end
+NSNotificationName const NSUndoManagerDidCloseUndoGroupNotification = @"NSUndoManagerDidCloseUndoGroupNotification";
+@implementation NSUndoManager (AppleNames)
++ (void)load { SIMSwap([NSUndoManager class], @selector(endUndoGrouping), @selector(sim_endUndoGrouping)); }
+- (void)sim_endUndoGrouping {
+  [self sim_endUndoGrouping];
+  if (!self.isUndoing && !self.isRedoing) [[NSNotificationCenter defaultCenter] postNotificationName:NSUndoManagerDidCloseUndoGroupNotification object:self];
+}
+@end
 @implementation NSURLRequest (AppleNames)
 - (BOOL)allowsCellularAccess { return YES; }
 - (BOOL)allowsExpensiveNetworkAccess { return YES; }
@@ -48,11 +85,49 @@ KEPT(tls_protocol_version_t, TLSMinimumSupportedProtocolVersion, setTLSMinimumSu
 KEPT(tls_protocol_version_t, TLSMaximumSupportedProtocolVersion, setTLSMaximumSupportedProtocolVersion, tls_protocol_version_TLSv13)
 @end
 
+@interface NSURLSessionTaskTransactionMetrics ()
+@property(copy, readwrite) NSURLRequest *request;
+@property(copy, readwrite) NSURLResponse *response;
+@property(copy, readwrite) NSDate *fetchStartDate, *responseEndDate;
+@end
 @implementation NSURLSessionTaskTransactionMetrics
 - (instancetype)init { if ((self = [super init])) _request = [NSURLRequest new]; return self; }
 @end
+// GNUstep's sessions never tell their delegate about metrics, and Alamofire takes no request for finished without them.
+@interface NSURLSessionTask (SIMMetrics)
+- (NSURLSession *)_session;
+@end
 @implementation NSURLSessionTaskMetrics
-- (instancetype)init { if ((self = [super init])) _transactionMetrics = @[]; return self; }
+- (instancetype)init { if ((self = [super init])) { _transactionMetrics = @[]; _taskInterval = [NSDateInterval new]; } return self; }
+- (instancetype)initWithTask:(NSURLSessionTask *)task start:(NSDate *)start {
+  if ((self = [super init])) {
+    NSURLSessionTaskTransactionMetrics *one = [NSURLSessionTaskTransactionMetrics new];
+    if (task.currentRequest) one.request = task.currentRequest;
+    one.response = task.response; one.fetchStartDate = start; one.responseEndDate = [NSDate date];
+    _transactionMetrics = @[one]; _taskInterval = [[NSDateInterval alloc] initWithStartDate:start endDate:one.responseEndDate];
+  }
+  return self;
+}
++ (void)load {
+  static char startKey;
+  Method resume = class_getInstanceMethod(NSURLSessionTask.class, @selector(resume)), end = class_getInstanceMethod(NSURLSessionTask.class, NSSelectorFromString(@"_transferFinishedWithCode:"));
+  if (!resume || !end) return;
+  void (*resumeNow)(id, SEL) = (void *)method_getImplementation(resume), (*endNow)(id, SEL, int) = (void *)method_getImplementation(end);
+  SEL resumeName = method_getName(resume), endName = method_getName(end);
+  method_setImplementation(resume, imp_implementationWithBlock(^(NSURLSessionTask *task) {
+    if (!objc_getAssociatedObject(task, &startKey)) objc_setAssociatedObject(task, &startKey, [NSDate date], OBJC_ASSOCIATION_RETAIN);
+    resumeNow(task, resumeName);
+  }));
+  method_setImplementation(end, imp_implementationWithBlock(^(NSURLSessionTask *task, int code) {
+    NSURLSession *session = [task _session];
+    id<NSURLSessionTaskDelegate> to = task.delegate ?: (id)session.delegate;
+    if ([to respondsToSelector:@selector(URLSession:task:didFinishCollectingMetrics:)]) {
+      NSURLSessionTaskMetrics *metrics = [[NSURLSessionTaskMetrics alloc] initWithTask:task start:objc_getAssociatedObject(task, &startKey) ?: [NSDate date]];
+      [session.delegateQueue addOperationWithBlock:^{ [to URLSession:session task:task didFinishCollectingMetrics:metrics]; }];
+    }
+    endNow(task, endName, code);
+  }));
+}
 @end
 
 static NSError *Unreadable(NSString *why) {
@@ -127,6 +202,22 @@ static BOOL Write(id list, NSURL *url, NSError **error) {
 - (NSDateComponents *)components:(NSCalendarUnit)units fromDateComponents:(NSDateComponents *)start toDateComponents:(NSDateComponents *)end options:(NSCalendarOptions)options {
   return [self components:units fromDate:[self dateFromComponents:start] toDate:[self dateFromComponents:end] options:options];
 }
+@end
+@implementation NSCalendar (AppleSymbols)
+static id Symbols(NSCalendar *c, SEL name) {
+  NSDateFormatter *f = [NSDateFormatter new];
+  f.locale = c.locale ?: [NSLocale currentLocale];
+  f.calendar = c;
+  return [f valueForKey:NSStringFromSelector(name)];
+}
+#define S(name) - (NSArray *)name { return Symbols(self, _cmd); }
+S(weekdaySymbols) S(shortWeekdaySymbols) S(veryShortWeekdaySymbols) S(standaloneWeekdaySymbols) S(shortStandaloneWeekdaySymbols)
+S(veryShortStandaloneWeekdaySymbols) S(monthSymbols) S(shortMonthSymbols) S(veryShortMonthSymbols) S(standaloneMonthSymbols)
+S(shortStandaloneMonthSymbols) S(veryShortStandaloneMonthSymbols) S(eraSymbols) S(longEraSymbols) S(quarterSymbols) S(shortQuarterSymbols)
+S(standaloneQuarterSymbols) S(shortStandaloneQuarterSymbols)
+#undef S
+- (NSString *)AMSymbol { return Symbols(self, _cmd); }
+- (NSString *)PMSymbol { return Symbols(self, _cmd); }
 @end
 @implementation NSURLCache (AppleNames)
 - (void)getCachedResponseForDataTask:(NSURLSessionDataTask *)task completionHandler:(void (^)(NSCachedURLResponse *))done { done([self cachedResponseForDataTask:task]); }
@@ -219,5 +310,42 @@ UNITS(NSMassFormatter, masses, stringFromKilograms, unitStringFromKilograms,
   if (unit != NSMassFormatterUnitStone || pounds == 0) return withUnit(self.numberFormatter, masses, value, unit, self.unitStyle);
   return [NSString stringWithFormat:self.unitStyle == NSFormattingUnitStyleShort ? @"%@ %@" : @"%@, %@", withUnit(self.numberFormatter, masses, whole, unit, self.unitStyle),
                                     withUnit(self.numberFormatter, masses, pounds, NSMassFormatterUnitPound, self.unitStyle)];
+}
+@end
+NSString *const NSStringEncodingDetectionSuggestedEncodingsKey = @"NSStringEncodingDetectionSuggestedEncodingsKey";
+NSString *const NSStringEncodingDetectionDisallowedEncodingsKey = @"NSStringEncodingDetectionDisallowedEncodingsKey";
+NSString *const NSStringEncodingDetectionUseOnlySuggestedEncodingsKey = @"NSStringEncodingDetectionUseOnlySuggestedEncodingsKey";
+NSString *const NSStringEncodingDetectionAllowLossyKey = @"NSStringEncodingDetectionAllowLossyKey";
+NSString *const NSStringEncodingDetectionFromWindowsKey = @"NSStringEncodingDetectionFromWindowsKey";
+NSString *const NSStringEncodingDetectionLossySubstitutionKey = @"NSStringEncodingDetectionLossySubstitutionKey";
+NSString *const NSStringEncodingDetectionLikelyLanguageKey = @"NSStringEncodingDetectionLikelyLanguageKey";
+@implementation NSString (EncodingDetection)
++ (NSStringEncoding)stringEncodingForData:(NSData *)data encodingOptions:(NSDictionary *)options convertedString:(NSString **)string usedLossyConversion:(BOOL *)lossy {
+  const uint8_t *b = data.bytes; NSUInteger n = data.length;
+  NSMutableArray<NSNumber *> *tries = [NSMutableArray array];
+  // A byte-order mark says it. Then what the caller expects, then UTF-8, which other text hardly ever is by chance.
+  if (n >= 4 && ((b[0] == 0xff && b[1] == 0xfe && !b[2] && !b[3]) || (!b[0] && !b[1] && b[2] == 0xfe && b[3] == 0xff))) [tries addObject:@(NSUTF32StringEncoding)];
+  else if (n >= 2 && ((b[0] == 0xff && b[1] == 0xfe) || (b[0] == 0xfe && b[1] == 0xff))) [tries addObject:@(NSUnicodeStringEncoding)];
+  else if (n >= 3 && b[0] == 0xef && b[1] == 0xbb && b[2] == 0xbf) [tries addObject:@(NSUTF8StringEncoding)];
+  [tries addObjectsFromArray:options[NSStringEncodingDetectionSuggestedEncodingsKey] ?: @[]];
+  if (![options[NSStringEncodingDetectionUseOnlySuggestedEncodingsKey] boolValue]) {
+    NSUInteger even = 0, odd = 0;  // zeros of UTF-16 without a mark
+    for (NSUInteger i = 0; i < n && i < 4096; i++) if (!b[i]) { if (i % 2) odd++; else even++; }
+    NSUInteger seen = MIN(n, 4096) / 2;
+    if (n % 2 == 0 && odd * 3 > seen && even * 10 < seen) [tries addObject:@(NSUTF16LittleEndianStringEncoding)];
+    if (n % 2 == 0 && even * 3 > seen && odd * 10 < seen) [tries addObject:@(NSUTF16BigEndianStringEncoding)];
+    [tries addObjectsFromArray:@[@(NSUTF8StringEncoding), @(NSWindowsCP1252StringEncoding), @(NSISOLatin1StringEncoding)]];
+  }
+  NSArray *not = options[NSStringEncodingDetectionDisallowedEncodingsKey];
+  for (NSNumber *e in tries) {
+    if ([not containsObject:e]) continue;
+    NSString *made = [[NSString alloc] initWithData:data encoding:e.unsignedIntegerValue];
+    if (!made) continue;
+    if (string) *string = made;
+    if (lossy) *lossy = NO;
+    return e.unsignedIntegerValue;
+  }
+  if (lossy) *lossy = NO;
+  return 0;
 }
 @end

@@ -12,6 +12,9 @@ public let kCFNotFound: CFIndex = -1
 // MARK: Types
 /// For the classes of other modules, such as CTFont, that have a type of their own in Core Foundation.
 public protocol _CFTyped: AnyObject { static var _cfTypeID: CFTypeID { get } }
+@_silgen_name("swift_retainCount") private func retainCount(_ object: UnsafeMutableRawPointer) -> UInt
+/// How many hold the object, in Swift's count. Apps compare it before and after some work.
+public func CFGetRetainCount(_ value: CFTypeRef!) -> CFIndex { value.map { CFIndex(retainCount(Unmanaged.passUnretained($0).toOpaque())) } ?? 0 }
 public func CFGetTypeID(_ value: CFTypeRef!) -> CFTypeID {
     switch value {
     case let made as _CFObject: made.ownType

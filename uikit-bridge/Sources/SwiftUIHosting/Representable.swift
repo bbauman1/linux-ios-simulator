@@ -8,6 +8,10 @@ import UIKit
     public nonisolated(unsafe) internal(set) var transaction: Transaction
     public internal(set) var environment: EnvironmentValues
 }
+extension UIViewRepresentableContext {
+    /// Changes UIKit's views with the animation of the change in SwiftUI, or at once if it has none.
+    public func animate(changes: () -> Void, completion: (() -> Void)? = nil) { transaction._animate(changes, completion) }
+}
 @preconcurrency @MainActor public protocol UIViewRepresentable: View where Body == _RepresentedView {
     associatedtype UIViewType: UIView
     associatedtype Coordinator = Void
@@ -24,11 +28,11 @@ extension UIViewRepresentable {
     public var body: _RepresentedView {
         _RepresentedView(maker: Maker { env in
             let coordinator = makeCoordinator()
-            func context(_ e: EnvironmentValues) -> Context { Context(coordinator: coordinator, transaction: Transaction(), environment: e) }
+            @MainActor func context(_ e: EnvironmentValues) -> Context { Context(coordinator: coordinator, transaction: e._changeTransaction, environment: e) }
             let view = makeUIView(context: context(env))
             return Made(view: view, controller: nil, coordinator: coordinator, dismantle: { Self.dismantleUIView(view, coordinator: coordinator) })
         } update: { made, env in
-            let view = made.view as! UIViewType, context = Context(coordinator: made.coordinator as! Coordinator, transaction: Transaction(), environment: env)
+            let view = made.view as! UIViewType, context = Context(coordinator: made.coordinator as! Coordinator, transaction: env._changeTransaction, environment: env)
             updateUIView(view, context: context)
             made.size = { sizeThatFits($0, uiView: view, context: context) }
         })
@@ -40,6 +44,10 @@ extension UIViewRepresentable where Coordinator == Void { public func makeCoordi
     public let coordinator: Representable.Coordinator
     public nonisolated(unsafe) internal(set) var transaction: Transaction
     public internal(set) var environment: EnvironmentValues
+}
+extension UIViewControllerRepresentableContext {
+    /// Changes UIKit's views with the animation of the change in SwiftUI, or at once if it has none.
+    public func animate(changes: () -> Void, completion: (() -> Void)? = nil) { transaction._animate(changes, completion) }
 }
 @preconcurrency @MainActor public protocol UIViewControllerRepresentable: View where Body == _RepresentedView {
     associatedtype UIViewControllerType: UIViewController
@@ -57,11 +65,11 @@ extension UIViewControllerRepresentable {
     public var body: _RepresentedView {
         _RepresentedView(maker: Maker { env in
             let coordinator = makeCoordinator()
-            let controller = makeUIViewController(context: Context(coordinator: coordinator, transaction: Transaction(), environment: env))
+            let controller = makeUIViewController(context: Context(coordinator: coordinator, transaction: env._changeTransaction, environment: env))
             return Made(view: controller.view, controller: controller, coordinator: coordinator, dismantle: { Self.dismantleUIViewController(controller, coordinator: coordinator) })
         } update: { made, env in
             let controller = made.controller as! UIViewControllerType
-            let context = Context(coordinator: made.coordinator as! Coordinator, transaction: Transaction(), environment: env)
+            let context = Context(coordinator: made.coordinator as! Coordinator, transaction: env._changeTransaction, environment: env)
             updateUIViewController(controller, context: context)
             made.size = { sizeThatFits($0, uiViewController: controller, context: context) }
         })
@@ -70,6 +78,12 @@ extension UIViewControllerRepresentable {
 extension UIViewControllerRepresentable where Coordinator == Void { public func makeCoordinator() -> Void {} }
 
 // MARK: How it works
+
+extension Transaction {
+    @MainActor fileprivate func _animate(_ changes: () -> Void, _ completion: (() -> Void)?) {
+        if let animation, !disablesAnimations { UIView.animate(animation, changes: changes, completion: completion) } else { changes(); completion?() }
+    }
+}
 
 extension UIView {
     /// The first view in here that can take the keyboard, or the one that has it
@@ -81,6 +95,13 @@ extension UIView {
     let view: UIView, controller: UIViewController?, coordinator: Any, dismantle: () -> Void
     var size: (ProposedViewSize) -> CGSize? = { _ in nil }
     var environment = EnvironmentValues()  // the latest
+    /// The content size that the last layout saw, and what to do when the view has another one
+    var measured: CGSize?, onResize: (() -> Void)?
+    func checkSize() {
+        guard let measured, controller == nil, view.intrinsicContentSize != measured else { return }
+        self.measured = view.intrinsicContentSize
+        onResize?()
+    }
     let id = "_SIMView-" + UUID().uuidString
     /// What `focused` around the view last asked for, and what tells it when the person moves the keyboard
     private var wantsFocus = false, listeners: [NSObjectProtocol] = []
@@ -140,6 +161,7 @@ struct Maker {
         }
         host = env._uiHost.view
         host?.embedded[m.id] = m.view
+        host?.resizing[m.id] = { [weak m] in m?.checkSize() }
         host?.environments[m.id] = env
         if let focus { host?.focusing[m.id] = focus }
         if let c = m.controller {
@@ -152,6 +174,7 @@ struct Maker {
     isolated deinit {
         guard let m = made else { return }
         host?.embedded[m.id] = nil
+        host?.resizing[m.id] = nil
         host?.environments[m.id] = nil
         host?.focusing[m.id] = nil
         if let c = m.controller { c.willMove(toParent: nil); m.view.removeFromSuperview(); c.removeFromParent() } else { m.view.removeFromSuperview() }
@@ -165,18 +188,28 @@ public struct _RepresentedView: View {
     init(maker: Maker) { self.maker = maker }
     public var body: some View {
         let made = holder.update(maker, environment)
-        return ViewLayout(made: made) { SwiftUI.Color.clear }.accessibilityElement(children: .ignore).accessibilityIdentifier(made.id)._tellingCoveredEdges()
+        return Sized(made: made).accessibilityElement(children: .ignore).accessibilityIdentifier(made.id)._tellingCoveredEdges()
+    }
+}
+/// Lays the view out again when its content has another size, without an update of the view.
+private struct Sized: View {
+    let made: Made
+    @State private var turn = 0
+    var body: some View {
+        let _ = made.onResize = { turn += 1 }
+        ViewLayout(made: made, turn: turn) { SwiftUI.Color.clear }
     }
 }
 private struct ViewLayout: Layout {
-    let made: Made
+    let made: Made, turn: Int
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { MainActor.assumeIsolated { size(proposal) } }
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         for s in subviews { s.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size)) }
     }
     @MainActor private func size(_ proposal: ProposedViewSize) -> CGSize {
-        if let own = made.size(proposal) { return own }
         let v = made.view
+        if made.controller == nil { made.measured = v.intrinsicContentSize }
+        if let own = made.size(proposal) { return own }
         if made.controller != nil { return CGSize(width: proposal.width ?? 10, height: proposal.height ?? 10) }
         // Its content's size where it has one. It stretches to fill the space unless it insists on that size.
         func side(_ content: CGFloat, _ offered: CGFloat?, _ axis: NSLayoutConstraint.Axis) -> CGFloat {

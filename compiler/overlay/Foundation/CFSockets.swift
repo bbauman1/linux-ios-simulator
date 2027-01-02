@@ -2,6 +2,7 @@ import CoreFoundation
 import Dispatch
 import Glibc
 import ObjectiveC
+internal import Synchronization
 
 // Core Foundation's sockets and streams. Its streams are Foundation's own classes, so `as InputStream` costs nothing, as on iOS.
 
@@ -338,7 +339,7 @@ private final class SocketOutput: OutputStream, SocketStream {
 }
 extension Stream {
   /// Two streams over one connection to a host. The connection is made when the first of them is opened.
-  public class func getStreamsToHost(withName hostname: String, port: Int, inputStream: UnsafeMutablePointer<InputStream?>?, outputStream: UnsafeMutablePointer<OutputStream?>?) {
+  public class func getStreamsToHost(withName hostname: String, port: Int, inputStream: AutoreleasingUnsafeMutablePointer<InputStream?>?, outputStream: AutoreleasingUnsafeMutablePointer<OutputStream?>?) {
     let connection = Connection(host: hostname, port: UInt32(port))
     inputStream?.pointee = SocketInput(connection); outputStream?.pointee = SocketOutput(connection)
   }
@@ -409,8 +410,44 @@ public func CFReadStreamScheduleWithRunLoop(_ stream: CFReadStream!, _ loop: CFR
 public func CFWriteStreamScheduleWithRunLoop(_ stream: CFWriteStream!, _ loop: CFRunLoop!, _ mode: CFRunLoopMode!) { schedule(stream, loop, mode) }
 public func CFReadStreamUnscheduleFromRunLoop(_ stream: CFReadStream!, _ loop: CFRunLoop!, _ name: CFRunLoopMode!) { stream.remove(from: loop.loop, forMode: mode(name)) }
 public func CFWriteStreamUnscheduleFromRunLoop(_ stream: CFWriteStream!, _ loop: CFRunLoop!, _ name: CFRunLoopMode!) { stream.remove(from: loop.loop, forMode: mode(name)) }
-/// Streams over files and memory have no queue of their own to call back on, so theirs call on the main run loop.
-private func use(_ queue: DispatchQueue?, _ stream: Stream) { if let own = stream as? any SocketStream { own.end.use(queue) } else if queue != nil { stream.schedule(in: .main, forMode: .common) } else { stream.remove(from: .main, forMode: .common) } }
+/// Streams over files and memory have no queue of their own to call back on. This calls their delegate there: bytes are available until the
+/// end, then the end, once. A delegate that moves nothing is asked less and less often.
+private final class Feeder: @unchecked Sendable {
+  private static let all = Mutex<[ObjectIdentifier: Feeder]>([:])
+  static func use(_ queue: DispatchQueue?, _ stream: Stream) {
+    let id = ObjectIdentifier(stream)
+    all.withLock { all in
+      guard let queue else { all.removeValue(forKey: id)?.stopped.store(true, ordering: .relaxed); return }
+      if let feeder = all[id], feeder.stream === stream, feeder.queue === queue { return }
+      all[id]?.stopped.store(true, ordering: .relaxed)
+      let feeder = Feeder(stream, queue, id); all[id] = feeder; feeder.next(after: 0)
+    }
+  }
+  private weak var stream: Stream?
+  private let queue: DispatchQueue, id: ObjectIdentifier, stopped = Atomic(false)
+  private var place = -1, wait = 0.0  // both only on the queue
+  private init(_ stream: Stream, _ queue: DispatchQueue, _ id: ObjectIdentifier) { self.stream = stream; self.queue = queue; self.id = id }
+
+  private func next(after wait: Double) { queue.asyncAfter(deadline: .now() + wait) { self.turn() } }
+  private func end() { Self.all.withLock { all in if all[id] === self { all[id] = nil } } }
+  private func turn() {
+    guard !stopped.load(ordering: .relaxed), let stream else { return end() }
+    switch stream.streamStatus {
+    case .closed: return end()
+    case .notOpen, .opening: wait = min(max(wait * 2, 0.001), 0.05)
+    case .error: end(); tell(stream, .errorOccurred); return
+    case .atEnd: end(); tell(stream, .endEncountered); return
+    default:
+      let now = (stream.property(forKey: .fileCurrentOffsetKey) as? NSNumber)?.intValue
+      wait = now == nil || now != place ? 0 : min(max(wait * 2, 0.0005), 0.02); place = now ?? -1
+      tell(stream, stream is InputStream ? .hasBytesAvailable : .hasSpaceAvailable)
+    }
+    next(after: wait)
+  }
+  /// A stream without a delegate is its own.
+  private func tell(_ stream: Stream, _ event: Stream.Event) { if let ears = stream.delegate, ears !== stream { ears.stream?(stream, handle: event) } }
+}
+private func use(_ queue: DispatchQueue?, _ stream: Stream) { if let own = stream as? any SocketStream { own.end.use(queue) } else { Feeder.use(queue, stream) } }
 public func CFReadStreamSetDispatchQueue(_ stream: CFReadStream!, _ queue: DispatchQueue!) { use(queue, stream) }
 public func CFWriteStreamSetDispatchQueue(_ stream: CFWriteStream!, _ queue: DispatchQueue!) { use(queue, stream) }
 

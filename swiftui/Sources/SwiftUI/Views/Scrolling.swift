@@ -1,7 +1,7 @@
 import Foundation
 
 public struct ScrollView<Content: View>: View {
-    let axes: Axis.Set, showsIndicators: Bool, content: Content
+    public var axes: Axis.Set, showsIndicators: Bool, content: Content
     @Environment(\.scrollMargins) private var margins
     @Environment(\.scrollBehavior) private var behavior
     @State private var targets = ScrollTargets()
@@ -29,6 +29,7 @@ final class ScrollNode<Content: View>: EvaluatingNode {
     private var contentEnv: (source: Int, env: EnvironmentValues)?
     private var page: Int?
     private var refreshing: Task<Void, Never>?
+    private let pull = StateLocation(RefreshPull())
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
@@ -58,22 +59,27 @@ final class ScrollNode<Content: View>: EvaluatingNode {
             // Only the outermost scroll view refreshes.
             var inner = env
             inner.refresh = nil
-            return (RefreshableContent(content: view.content, isRefreshing: refreshing != nil), inner)
+            return (RefreshableContent(content: view.content, isRefreshing: refreshing != nil, pull: pull), inner)
         }
         return (view.content, env)
     }
-    private func refresh() {
-        guard refreshing == nil, let action = env.refresh else { return }
+    private func refresh() -> Bool {
+        guard refreshing == nil, let action = env.refresh else { return false }
         refreshing = Task { @MainActor [weak self] in
             await action()
             guard let self, isMounted else { return }
             endRefreshing()
         }
-        withAnimation { invalidate() }
+        changeRoom(RefreshPull.room)
+        return true
+    }
+    /// Under a finger the content stays where it is. Otherwise it moves.
+    private func changeRoom(_ room: CGFloat) {
+        if host.keepPlace(of: host.itemID(id, 0), room: room) { invalidate() } else { withAnimation(.spring(response: 0.4, dampingFraction: 1)) { invalidate() } }
     }
     private func endRefreshing() {
         refreshing = nil
-        withAnimation { invalidate() }
+        changeRoom(-RefreshPull.room)
     }
     override func willUnmount() {
         super.willUnmount()
@@ -119,7 +125,7 @@ final class ScrollNode<Content: View>: EvaluatingNode {
             guard stretch != $0 else { return }
             stretch = $0
             host.layoutAgain()
-        }, paging: paging, page: page.map { ($0, { view.page?.wrappedValue = $0 }) }, refresh: env.refresh == nil || view.axes != .vertical ? nil : { [unowned self] in refresh() }, container: container, memory: memory)]
+        }, paging: paging, page: page.map { ($0, { view.page?.wrappedValue = $0 }) }, refresh: env.refresh == nil || view.axes != .vertical || view.page != nil ? nil : { [unowned self] in refresh() }, pull: pull, room: refreshing == nil ? 0 : RefreshPull.room, container: container, memory: memory)]
     }
 }
 final class ScrollItem: UnaryItem {
@@ -128,10 +134,12 @@ final class ScrollItem: UnaryItem {
     var stretch: CGSize { currentStretch() }
     let currentStretch: () -> CGSize, setStretch: (CGSize) -> Void
     let container: ContainerSize, memory: ScrollMemory
-    let paging: PageState, page: (index: Int, set: (Int) -> Void)?, refresh: (() -> Void)?
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, behavior: _ScrollTargetBehaviorKind?, targets: ScrollTargets?, margins: EdgeInsets, axes: Axis.Set, offset: @escaping () -> CGPoint, setOffset: @escaping (CGPoint) -> Void, stretch: @escaping () -> CGSize, setStretch: @escaping (CGSize) -> Void, paging: PageState, page: (Int, (Int) -> Void)?, refresh: (() -> Void)?, container: ContainerSize, memory: ScrollMemory) {
+    let paging: PageState, page: (index: Int, set: (Int) -> Void)?, refresh: (() -> Bool)?
+    /// Where it tells the spinner how far it is pulled, and the room that is in the content for the spinner.
+    let pull: StateLocation<RefreshPull>, room: CGFloat
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, behavior: _ScrollTargetBehaviorKind?, targets: ScrollTargets?, margins: EdgeInsets, axes: Axis.Set, offset: @escaping () -> CGPoint, setOffset: @escaping (CGPoint) -> Void, stretch: @escaping () -> CGSize, setStretch: @escaping (CGSize) -> Void, paging: PageState, page: (Int, (Int) -> Void)?, refresh: (() -> Bool)?, pull: StateLocation<RefreshPull>, room: CGFloat, container: ContainerSize, memory: ScrollMemory) {
         (self.container, self.memory) = (container, memory)
-        (self.paging, self.page, self.refresh) = (paging, page, refresh)
+        (self.paging, self.page, self.refresh, self.pull, self.room) = (paging, page, refresh, pull, room)
         (currentStretch, self.setStretch) = (stretch, setStretch)
         (self.axes, self.offset, self.setOffset, self.env) = (axes, offset, setOffset, env)
         (self.behavior, self.targets, self.margins) = (behavior, targets, margins)
@@ -150,7 +158,7 @@ final class ScrollItem: UnaryItem {
         // The first scroll view under a large title moves the title away before its own content.
         let title = axes.contains(.vertical) ? env.titleCollapse : nil
         let isUnderTitle = title.map { abs(context.origin.y + rect.minY - $0.contentTop) < 1 } ?? false
-        let collapsed = isUnderTitle ? title!.collapsed : 0
+        let collapsed = isUnderTitle ? title!.collapsed : 0, room = room
         let limit = CGPoint(x: max(0, content.width - rect.width), y: max(0, content.height - (rect.height - collapsed)))
         var current = offset()
         if let page, page.index != paging.shown {
@@ -165,7 +173,15 @@ final class ScrollItem: UnaryItem {
         let bar = axes.contains(.vertical) ? env.tabBarEdge.flatMap { abs(context.origin.y + rect.maxY - $0.contentBottom) < 1 ? $0 : nil } : nil
         if let bar { bar.found = position.y < limit.y - 0.5 }
         if let edge = title?.bottom, abs(context.origin.y + rect.maxY - edge.contentBottom) < 1 { edge.found = position.y < limit.y - 0.5 }
-        if isUnderTitle, let title, title.offset.current != position.y { context.host.scheduleAfterLayout { title.offset.set(position.y, transaction: .current) } }
+        let scrolled = max(position.y - room, 0), pulled = room + stretch.height - position.y
+        if isUnderTitle, let title, title.offset.current != scrolled { context.host.scheduleAfterLayout { title.offset.set(scrolled, transaction: .current) } }
+        // A large title comes down with the content.
+        if isUnderTitle, let title, title.pull.current != max(pulled, 0) { context.host.scheduleAfterLayout { title.pull.set(max(pulled, 0), transaction: .current) } }
+        if refresh != nil {
+            // The spinner stays at the top, above a large title.
+            let new = RefreshPull(distance: max(pulled, 0), place: 30.3 - pulled + room - (isUnderTitle && !title!.isSearching.current ? title!.stops.last! : 0))
+            if pull.current != new { context.host.scheduleAfterLayout { [pull] in pull.set(new, transaction: .current) } }
+        }
         // Measured on iOS 27.2: the bar is tinted from the start over a scroll view that ignores the safe area.
         if let title, env.usesGlass {
             let top = context.origin.y + rect.minY, isCovered = !env.hiddenEdgeEffects.contains(.top) && top < title.contentTop - 1 && top <= context.container.minY + 1
@@ -190,6 +206,8 @@ final class ScrollItem: UnaryItem {
         memory.observer = observer
         if observer != nil { interaction.onScrollPhase = { memory.enter($0) } }
         if !isStill { interaction.onRefresh = refresh }
+        // The room for the spinner opens without resistance.
+        if refresh != nil, room == 0 { interaction.freePull = RefreshPull.room }
         interaction.dismissesKeyboard = env.scrollDismissesKeyboard != .never
         interaction.onScroll = { delta, isEnd in
             var x = position.x - (isRTL ? -delta.width : delta.width), y = position.y - delta.height
@@ -213,9 +231,11 @@ final class ScrollItem: UnaryItem {
                     let anchor = target.anchor ?? .topLeading
                     (x, y) = (target.rect.minX + (target.rect.width - pageSize.width) * anchor.x, target.rect.minY + (target.rect.height - pageSize.height) * anchor.y)
                 } else {
-                let frames = targets?.frames ?? []
-                x = snap(x, frames.map { isRTL ? origin.x + pageSize.width - $0.maxX + position.x - margins.trailing : $0.minX - origin.x + position.x - margins.leading }, pageSize.width, from: start.x)
-                y = snap(y, frames.map { $0.minY - origin.y + position.y - margins.top }, pageSize.height, from: start.y)
+                let frames = targets?.frames ?? [], anchor: UnitPoint = switch behavior { case .viewAligned(let anchor), .viewAlignedUnlimited(let anchor): anchor ?? .topLeading; default: .topLeading }
+                // The room beside a view that is smaller than the scroll view, by the anchor.
+                let roomX = pageSize.width - margins.leading - margins.trailing, roomY = pageSize.height - margins.top - margins.bottom
+                x = snap(x, frames.map { isRTL ? origin.x + pageSize.width - $0.maxX + position.x - margins.trailing - (roomX - $0.width) * anchor.x : $0.minX - origin.x + position.x - margins.leading - (roomX - $0.width) * anchor.x }, pageSize.width, from: start.x)
+                y = snap(y, frames.map { $0.minY - origin.y + position.y - margins.top - (roomY - $0.height) * anchor.y }, pageSize.height, from: start.y)
                 }
                 if let page, pageSize.width > 0 {
                     let index = Int((min(max(x, 0), limit.x) / pageSize.width).rounded())
@@ -224,7 +244,7 @@ final class ScrollItem: UnaryItem {
                 }
             }
             // A large title and a search field end up fully open or fully closed.
-            if isEnd, isUnderTitle, let stops = title?.stops, y > 0, y < stops.last! { y = stops.min { abs($0 - y) < abs($1 - y) }! }
+            if isEnd, isUnderTitle, let stops = title?.stops.map({ $0 + room }), y > room, y < stops.last! { y = stops.min { abs($0 - y) < abs($1 - y) }! }
             bar?.scrolled(by: min(max(y, 0), limit.y) - position.y)
             setOffset(CGPoint(x: axes.contains(.horizontal) ? min(max(x, 0), limit.x) : 0, y: axes.contains(.vertical) ? min(max(y, 0), limit.y) : 0))
             if isEnd { memory.enter(.idle) } else { memory.moved() }
@@ -379,7 +399,7 @@ extension View {
 }
 public struct ScrollIndicatorVisibility: Equatable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), visible = Self(name: "visible"), hidden = Self(name: "hidden"), never = Self(name: "never") }
 
-public enum _ScrollTargetBehaviorKind { case viewAligned, viewAlignedUnlimited, paging, custom(any ScrollTargetBehavior) }
+public enum _ScrollTargetBehaviorKind { case viewAligned(UnitPoint?), viewAlignedUnlimited(UnitPoint?), paging, custom(any ScrollTargetBehavior) }
 public enum ContentMarginPlacement: Sendable { case automatic, scrollContent, scrollIndicators }
 /// The page that a paged scroll view last moved to, and where the current drag began.
 final class PageState { nonisolated(unsafe) var shown = 0, start: CGPoint?; nonisolated init() {} }
@@ -409,7 +429,7 @@ extension EnvironmentValues { var scrollBarMargins: EdgeInsets { get { self[Scro
 
 // MARK: - List
 
-struct ListTraits { var insets: EdgeInsets?; var insetEdges: [Edge: CGFloat] = [:]; var indexLabel: Text?; var sectionMargins: [Edge: CGFloat] = [:]; var background: AnyView?; var hidesSeparator = false, separatorTint: Color?; /** The lines around a whole section. */ var hidesSectionTop = false, hidesSectionBottom = false, sectionTint: Color?, hidesTopSeparator = false, topTint: Color?, sectionTopTint: Color?, isNotSelectable = false, isOpen = false; var badge: RowBadgeLabel?, showsBadge = false; /** How far the row is moved in, inside open groups. */ var indent: CGFloat = 0 }
+struct ListTraits { /* The value of the row's link, which a list can select too. */ var link: AnyHashable?; var insets: EdgeInsets?; var insetEdges: [Edge: CGFloat] = [:]; var indexLabel: Text?; var sectionMargins: [Edge: CGFloat] = [:]; var background: AnyView?; var hidesSeparator = false, separatorTint: Color?; /** The lines around a whole section. */ var hidesSectionTop = false, hidesSectionBottom = false, sectionTint: Color?, hidesTopSeparator = false, topTint: Color?, sectionTopTint: Color?, isNotSelectable = false, isOpen = false; var badge: RowBadgeLabel?, showsBadge = false; /** How far the row is moved in, inside open groups. */ var indent: CGFloat = 0 }
 public enum _ListStyleKind: Sendable { case automatic, plain, grouped, insetGrouped, sidebar }
 private struct ListStyleKey: EnvironmentKey { static var defaultValue: _ListStyleKind { .automatic } }
 private struct ListRowSpacingKey: EnvironmentKey { static var defaultValue: CGFloat? { nil } }
@@ -531,7 +551,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
         let isPlain = style == .plain || isMiddle, isInset = !isPlain && style != .grouped && !isSidebar
         let edge: CGFloat = usesGlass && isSidebar ? 16 : usesGlass || !isWide ? 20 : isSidebar ? 8 : 16, look = RowLook(margin: edge, isBare: isSidebar || isMiddle, isMiddle: isMiddle, floats: columnFloats)
         let top: CGFloat = isPlain || hasSmallTitles || title?.isLarge.get() == true && !(usesGlass && title?.isSearching.get() == true) ? 0 : 20
-        let hasBar = isWide && !usesGlass || title.map { !$0.hasNoBar.get() } ?? false, hasCards = isInset && (rowSpacing ?? 0) > 0, radius: CGFloat = usesGlass ? 26 : 10
+        let hasBar = title.map { !$0.hasNoBar.get() } ?? (isWide && !usesGlass), hasCards = isInset && (rowSpacing ?? 0) > 0, radius: CGFloat = usesGlass ? 26 : 10
         // Above and below, the app's margins come on top of the list's own. At the sides they take their place (from memory).
         let around = EdgeInsets(top: margins.top, leading: isPlain ? margins.leading : 0, bottom: margins.bottom, trailing: isPlain ? margins.trailing : 0)
         ScrollContainer(margins: around, axes: .vertical, content: ChildrenReader(content.environment(\.scrollMargins, EdgeInsets()).environment(\.sidebarChosen, isSidebar && !(usesGlass && isFirstOfThree) ? selection?.chosen : nil).environment(\.isInList, true).environment(\.appearsWhenDrawn, true)) { children in
@@ -673,7 +693,8 @@ final class PinnedItem: UnaryItem {
             let isPushedOut = context.origin.y + frame.maxY <= top + 0.01, sticks = frame.minY > rect.minY + 0.01 && !isPushedOut
             if sticks { extent.stuck?.sections.insert(extent.id) } else if !isPushedOut { extent.stuck?.sections.remove(extent.id) }
             if isPushedOut, extent.stuck?.sections.contains(extent.id) != true { node.children = [] }
-            if rest <= top + 0.01 ? next > top + 0.01 : extent.isFirst && (context.viewport?.position.y ?? 0) > 0.01 {
+            let hasMoved = (context.viewport?.position.y ?? 0) > 0.01  // a list that rests shows nothing behind its bar
+            if rest <= top + 0.01 ? next > top + 0.01 && (hasMoved || !extent.isFirst) : extent.isFirst && hasMoved {
                 let start = -context.origin.y - frame.minY, end = start + top + (sticks ? rect.height : 0)
                 node.children.insert(fill(-id, CGRect(x: left, y: start, width: whole.width, height: end - start), bar), at: 0)
                 node.children.insert(fill(-id - 1, CGRect(x: left, y: end - pixel, width: whole.width, height: pixel), separator), at: 1)
@@ -770,7 +791,7 @@ private struct ListRow: View {
         }
         let _ = insets.leading += traits.list.indent
         let picks = isEditing && selection?.isMultiple == true && !traits.list.isNotSelectable, deletes = isEditing && !picks && traits.delete != nil
-        let isChosen = selection.flatMap { chosen in traits.tag.map { chosen.chosen.contains($0) } } ?? traits.list.isOpen
+        let isChosen = selection.flatMap { chosen in traits.tag == nil && traits.list.link == nil ? nil : [traits.tag, traits.list.link].contains { $0.map { chosen.chosen.contains($0) } == true } } ?? traits.list.isOpen
         content(picks: picks, deletes: deletes, isChosen: isChosen)
             .padding(insets)
             .frame(minHeight: usesGlass && minimumHeight == 44 ? 52 : minimumHeight)
@@ -814,7 +835,7 @@ private final class RowItem: UnaryItem {
         self.rowDrop = rowDrop
         (self.delete, self.choose, self.isEditing) = (delete, choose, isEditing)
         self.separatorInset = separatorInset
-        separator = .color((env.usesGlass ? Color.adaptive(0x000000, 0x545458, 0.09, 0.5) : Color.separator).resolve(in: env))
+        separator = .color(Color.separator.resolve(in: env))
         topSeparator = separator
         separatorID = -id
         pixel = env.usesGlass ? 1 : 1 / env.displayScale

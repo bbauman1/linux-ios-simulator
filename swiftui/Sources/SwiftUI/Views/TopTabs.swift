@@ -21,6 +21,8 @@ struct TopTabs<Pages: View>: View {
     @State private var anchor = TabPages.Anchor.start(0)
     @State private var visible = TabPages.Visible()
     @Environment(\.tabSidebar) private var parts
+    @Environment(\.roomBesideTabs) private var roomBesideTabs
+    @Environment(\.tabsAreAway) private var tabsAreAway
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.colorScheme) private var scheme
     private var look: TopTabsLook { .of(usesGlass) }
@@ -31,7 +33,8 @@ struct TopTabs<Pages: View>: View {
             pages.environment(\.tabSidebar, .init()).safeAreaPadding(EdgeInsets(top: isHidden ? 0 : look.rowHeight, leading: showsSidebar && !covers ? look.sidebarWidth : 0, bottom: 0, trailing: 0))
             if !isHidden, !showsSidebar {
                 // On an 11-inch iPad held upright, 513 points still fit and 565 don't.
-                bar.padding(.horizontal, 146).frame(maxWidth: .infinity).padding(.top, usesGlass ? 0 : 5).frame(height: look.rowHeight, alignment: .top).transition(.opacity)
+                bar.onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: { roomBesideTabs?.set($0, transaction: .current) }
+                    .padding(.horizontal, 146).frame(maxWidth: .infinity).padding(.top, usesGlass ? 0 : 5).frame(height: look.rowHeight, alignment: .top).opacity(tabsAreAway?.get() == true ? 0 : 1).transition(.opacity)
             }
             if showsSidebar, covers { ColumnShade { setSidebar?(false) } }
             if showsSidebar {
@@ -40,7 +43,7 @@ struct TopTabs<Pages: View>: View {
                     .modifyItems { ColumnItem($0, id: $1, env: $2, hasEdge: !usesGlass) }.transition(.move(edge: .leading))
             }
         }
-        .onChange(of: current, initial: true) { showCurrent() }
+        .onChange(of: current, initial: true) { tabsAreAway?.set(false, transaction: .current); showCurrent() }
     }
     /// Turns to the page with the current tab. The bar may be away at that time, with the sidebar in its place.
     private func showCurrent() {
@@ -99,7 +102,7 @@ struct TopTabs<Pages: View>: View {
                             .overlay(alignment: .topTrailing) { if let badge = item.badge { TabBadge(label: badge).offset(y: -2) } }
                             .contentShape(Capsule())
                     }
-                    .buttonStyle(.plain).accessibilityValue(item.badge ?? Text(verbatim: ""))
+                    .buttonStyle(.plain).accessibilityValue(item.badge ?? Text(verbatim: "")).tabChanges(item)
             }
     }
     private var sidebar: some View {
@@ -146,7 +149,7 @@ struct TopTabs<Pages: View>: View {
             HStack {
                 title.fontWeight(.medium).foregroundStyle(quiet)
                 Spacer()
-                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).rotationEffect(.degrees(isClosed ? 0 : 90)).foregroundStyle(usesGlass ? AnyShapeStyle(quiet) : AnyShapeStyle(TintShapeStyle())).frame(width: 14).accessibilityHidden(true)
+                Image(systemName: "chevron.forward").font(.system(size: 13, weight: .semibold)).rotationEffect(.degrees(isClosed ? 0 : 90)).foregroundStyle(usesGlass ? AnyShapeStyle(quiet) : AnyShapeStyle(TintShapeStyle())).frame(width: 14).accessibilityHidden(true)
             }
             .padding(.horizontal, usesGlass ? 16 : 8).frame(height: 44).contentShape(Rectangle())
         }
@@ -163,7 +166,7 @@ struct TopTabs<Pages: View>: View {
             .padding(.trailing, usesGlass ? 16 : 8).frame(height: 44).contentShape(Rectangle())
             .background { if offset == current, usesGlass { Capsule().fill(Color.primary.opacity(0.087)) } else if offset == current { ChosenRowBox(fill: .adaptive(0xFFFFFF, 0xFFFFFF, 1, 0.1)) } }
         }
-        .buttonStyle(.plain).accessibilityValue(labels[offset].badge ?? Text(verbatim: ""))
+        .buttonStyle(.plain).accessibilityValue(labels[offset].badge ?? Text(verbatim: "")).tabChanges(labels[offset], isInSidebar: true)
     }
 }
 /// Buttons that an app adds to a section of the sidebar.
@@ -258,6 +261,8 @@ struct TabsPlacement: Equatable { var isAdaptable = false, start = AdaptableTabB
 private struct TabsPlacementKey: EnvironmentKey { static var defaultValue: TabsPlacement { .init() } }
 private struct TabRowKey: EnvironmentKey { static var defaultValue: CGFloat { 0 } }
 private struct TopTabsHeightKey: EnvironmentKey { static var defaultValue: CGFloat { 0 } }
+private struct RoomBesideTabsKey: EnvironmentKey { static var defaultValue: StateLocation<CGFloat>? { nil } }
+private struct TabsAreAwayKey: EnvironmentKey { static var defaultValue: StateLocation<Bool>? { nil } }
 private struct TabsInSidebarKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues {
     var tabSidebar: TabSidebarParts { get { self[TabSidebarKey.self] } set { self[TabSidebarKey.self] = newValue } }
@@ -266,6 +271,10 @@ extension EnvironmentValues {
     var tabRow: CGFloat { get { self[TabRowKey.self] } set { self[TabRowKey.self] = newValue } }
     /// How high the row with the tabs is. The bar of a screen under it shares that row.
     var topTabsHeight: CGFloat { get { self[TopTabsHeightKey.self] } set { self[TopTabsHeightKey.self] = newValue } }
+    /// How wide the row is on each side of the tabs, from the edge of the window.
+    var roomBesideTabs: StateLocation<CGFloat>? { get { self[RoomBesideTabsKey.self] } set { self[RoomBesideTabsKey.self] = newValue } }
+    /// Set by a page whose search field takes the place of the tabs.
+    var tabsAreAway: StateLocation<Bool>? { get { self[TabsAreAwayKey.self] } set { self[TabsAreAwayKey.self] = newValue } }
     /// Whether a sidebar shows the tabs, so that a title fits in their row.
     var hasTabsInSidebar: Bool { get { self[TabsInSidebarKey.self] } set { self[TabsInSidebarKey.self] = newValue } }
 }

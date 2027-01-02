@@ -260,6 +260,7 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
         scale = CGFloat(event.scale)
         isDark = appLook(isDark: event.dark != 0)
         let text = RenderTextEngine(scale: scale)
+        AssetCatalog.isOnPad = Self.isPad(event)
         loadAssets(text)
         SwiftUI.Color.lookUp = { [weak self] name, isDark in MainActor.assumeIsolated { self?.assets.color(name, isDark: isDark) } }
         var values = launchValues(isDark: isDark)
@@ -313,6 +314,8 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
         result["identifier"] = element.identifier
         result["value"] = element.value
         result["enabled"] = element.enabled
+        result["hint"] = element.hint
+        if !element.actions.isEmpty { result["actions"] = element.actions.map(\.name) }
         result["covered"] = element.covered
         result["activationPoint"] = element.activationPoint.map { [Double($0.x), Double($0.y)] }
         if let details = element.details {

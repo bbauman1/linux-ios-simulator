@@ -66,8 +66,8 @@ static UIButton *SidebarButton(dispatch_block_t tapped) {
   }
   [self setNeedsLayout];
 }
-// As wide as its bold name, so that choosing it moves nothing.
-- (CGFloat)simWidth { return _icon ? (Glass() ? 48.5 : 48) : MAX(48, (Glass() ? SIMCeilToPixel : ceil)([_item.title sizeWithAttributes:@{ NSFontAttributeName : [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold] }].width) + 32); }
+// As wide as its name before it is chosen, so that choosing it moves nothing.
+- (CGFloat)simWidth { return _icon ? (Glass() ? 48.5 : 48) : MAX(48, SIMCeilToPixel([_item.title sizeWithAttributes:@{ NSFontAttributeName : [UIFont systemFontOfSize:17 weight:UIFontWeightMedium] }].width) + 32); }
 - (void)layoutSubviews {
   [super layoutSubviews];
   _pill.frame = self.bounds;
@@ -127,6 +127,7 @@ static UIButton *SidebarButton(dispatch_block_t tapped) {
   }
   return NSMakeRange(from, to - from);
 }
+- (CGFloat)simStart { [self layoutIfNeeded]; return _plate.frame.origin.x; }
 - (NSString *)accessibilityLabel { return @"Tab Bar"; }
 - (NSString *)simAccessibilityRole { return @"group"; }
 - (void)simMaterial { if (!_glass) _plate.backgroundColor = UIColor.tertiarySystemFillColor; }
@@ -171,7 +172,9 @@ static UIButton *SidebarButton(dispatch_block_t tapped) {
   for (_UITopTab *t in names) if (!t.hidden) w += t.simWidth;
   w += (_back.hidden ? 0 : kArrow) + (_next.hidden ? 0 : kArrow);
   CGFloat k = Glass() ? UIScreen.mainScreen.scale : 1, x = round((W - w) / 2 * k) / k;
+  const BOOL moved = _plate.frame.origin.x != x;
   _plate.frame = CGRectMake(x, y, w, kHeight);
+  if (moved && _moved) _moved();
   _glass.frame = _plate.bounds;
   [self simMirrored:^{
     __block CGFloat at = x + kInset;

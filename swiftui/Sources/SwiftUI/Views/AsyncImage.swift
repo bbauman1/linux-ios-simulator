@@ -42,6 +42,14 @@ extension Image: Transferable {
     }
 }
 #endif
+#if canImport(CoreTransferable)
+extension Color: Transferable {
+    /// Colors that depend on where they are shown go as they look in the default environment. Only apps that run here understand the format.
+    public static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(contentType: UTType(exportedAs: "dev.tapsim.color")) { try JSONEncoder().encode($0.resolve(in: EnvironmentValues())) } importing: { Color(try JSONDecoder().decode(Color.Resolved.self, from: $0)) }
+    }
+}
+#endif
 private struct AsyncImageSessionKey: EnvironmentKey { static var defaultValue: URLSession { .shared } }
 extension EnvironmentValues { fileprivate var asyncImageSession: URLSession { get { self[AsyncImageSessionKey.self] } set { self[AsyncImageSessionKey.self] = newValue } } }
 extension View {
@@ -50,12 +58,21 @@ extension View {
 }
 /// Loads an image from the web and shows it when it is there.
 public struct AsyncImage<Content: View>: View {
-    let url: URL?, scale: CGFloat, transaction: Transaction, content: (AsyncImagePhase) -> Content
+    let request: URLRequest?, scale: CGFloat, transaction: Transaction, content: (AsyncImagePhase) -> Content
     @State private var phase = AsyncImagePhase.empty
-    @State private var loaded: URL?
+    @State private var loaded: URLRequest?
     @Environment(\.asyncImageSession) private var session
     public init(url: URL?, scale: CGFloat = 1, transaction: Transaction = Transaction(), @ViewBuilder content: @escaping (AsyncImagePhase) -> Content) {
-        (self.url, self.scale, self.transaction, self.content) = (url, scale, transaction, content)
+        self.init(request: url.map { URLRequest(url: $0) }, scale: scale, transaction: transaction, content: content)
+    }
+    public init(request: URLRequest?, scale: CGFloat = 1, transaction: Transaction = Transaction(), @ViewBuilder content: @escaping (AsyncImagePhase) -> Content) {
+        (self.request, self.scale, self.transaction, self.content) = (request, scale, transaction, content)
+    }
+    public init<I: View, P: View>(request: URLRequest?, scale: CGFloat = 1, @ViewBuilder content: @escaping (Image) -> I, @ViewBuilder placeholder: @escaping () -> P) where Content == _ConditionalContent<I, P> {
+        self.init(request: request, scale: scale) { phase in if let image = phase.image { content(image) } else { placeholder() } }
+    }
+    public init(request: URLRequest, scale: CGFloat = 1) where Content == _ConditionalContent<Image, Color> {
+        self.init(request: request, scale: scale) { phase in if let image = phase.image { image } else { Color.gray.opacity(0.3) } }
     }
     public init<I: View, P: View>(url: URL?, scale: CGFloat = 1, @ViewBuilder content: @escaping (Image) -> I, @ViewBuilder placeholder: @escaping () -> P) where Content == _ConditionalContent<I, P> {
         self.init(url: url, scale: scale) { phase in if let image = phase.image { content(image) } else { placeholder() } }
@@ -63,21 +80,21 @@ public struct AsyncImage<Content: View>: View {
     public init(url: URL?, scale: CGFloat = 1) where Content == _ConditionalContent<Image, Color> {
         self.init(url: url, scale: scale) { phase in if let image = phase.image { image } else { Color.gray.opacity(0.3) } }
     }
-    @concurrent private static func load(_ url: URL, _ session: URLSession) async throws -> PixelImage {
-        if url.isFileURL { return try PixelImage.decode(Data(contentsOf: url)) }
-        let (data, response) = try await session.data(from: url)
+    @concurrent private static func load(_ request: URLRequest, _ session: URLSession) async throws -> PixelImage {
+        if let url = request.url, url.isFileURL { return try PixelImage.decode(Data(contentsOf: url)) }
+        let (data, response) = try await session.data(for: request)
         if let status = (response as? HTTPURLResponse)?.statusCode, status >= 400 { throw URLError(.badServerResponse) }
         return try PixelImage.decode(data)
     }
     public var body: some View {
-        content(phase).task(id: url) { @MainActor in
+        content(phase).task(id: request) { @MainActor in
             // Back on its tab or screen, it still has its picture.
-            if phase.image != nil, loaded == url { return }
+            if phase.image != nil, loaded == request { return }
             if phase.image != nil || phase.error != nil { phase = .empty }
-            loaded = url
-            guard let url else { return }
+            loaded = request
+            guard let request else { return }
             do {
-                let image = Image(pixels: try await Self.load(url, session), scale: scale, label: nil)
+                let image = Image(pixels: try await Self.load(request, session), scale: scale, label: nil)
                 withTransaction(transaction) { phase = .success(image) }
             } catch { if !Task.isCancelled { withTransaction(transaction) { phase = .failure(error) } } }
         }

@@ -104,7 +104,10 @@ final class OffsetItem: UnaryItem {
     }
     // Only drawing moves. Layout and alignment keep the original place.
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
-        super.render(in: rect.offsetBy(dx: isRightToLeft ? -offset.width : offset.width, dy: offset.height), p, context)
+        let offset = CGSize(width: isRightToLeft ? -offset.width : offset.width, height: offset.height)
+        var context = context
+        if context.glassMemory != nil { context.glassOffset.width += offset.width; context.glassOffset.height += offset.height }
+        return super.render(in: rect.offsetBy(dx: offset.width, dy: offset.height), p, context)
     }
 }
 final class PositionItem: UnaryItem {
@@ -366,7 +369,7 @@ final class IgnoresSafeAreaItem: UnaryItem {
         }
         // What does not fit starts at the top left, unless the app aligns it. A view of a fixed height at the top moves up to the edge, and
         // leaves its room below empty.
-        let isAtTop = area.minY < rect.minY && area.maxY <= rect.maxY
+        let isAtTop = area.minY < rect.minY && area.maxY <= rect.maxY + 0.5 // Heights in thirds of a point don't add up exactly.
         var place = CGRect(x: max(area.midX - size.width / 2, area.minX), y: isAtTop ? area.minY : max(area.midY - size.height / 2, area.minY), width: size.width, height: size.height)
         if let alignment { place.origin = area.origin + alignment.offset(of: base.dimensions(offer), in: ViewDimensions(width: area.width, height: area.height) { _ in nil }) }
         return base.render(in: place, offer, inner)
@@ -395,3 +398,9 @@ extension View {
 }
 /// Makes any content count as one layout child.
 struct Single<Content: View>: View { let content: Content; var body: some View { ZStack { content } } }
+/// What `aspectRatio` returns on iOS. Packages use it by its name for views that have an `aspectRatio` of their own.
+public struct _AspectRatioLayout: ViewModifier {
+    public var aspectRatio: CGFloat?, contentMode: ContentMode
+    nonisolated public init(aspectRatio: CGFloat?, contentMode: ContentMode) { (self.aspectRatio, self.contentMode) = (aspectRatio, contentMode) }
+    public func body(content: Content) -> some View { content.aspectRatio(aspectRatio, contentMode: contentMode) }
+}

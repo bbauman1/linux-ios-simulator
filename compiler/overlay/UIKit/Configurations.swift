@@ -281,7 +281,13 @@ extension UITableViewHeaderFooterView {
 
 public struct UICellAccessory: _ObjectiveCBridgeable {
   let object: _UICellAccessory
-  init(_ o: _UICellAccessory, _ tint: UIColor? = nil) { object = o; if let tint { o.tintColor = tint } }
+  init(_ o: _UICellAccessory) { object = o }
+  init(_ o: _UICellAccessory, _ tint: UIColor?, _ displayed: DisplayedState = .always, hidden: Bool? = nil) {
+    object = o
+    if let tint { o.tintColor = tint }
+    o.displayedState = displayed == .always ? .always : displayed == .whenEditing ? .whenEditing : .whenNotEditing
+    if let hidden { o.isHidden = hidden }
+  }
   public func _bridgeToObjectiveC() -> _UICellAccessory { object }
   public static func _forceBridgeFromObjectiveC(_ source: _UICellAccessory, result: inout UICellAccessory?) { result = .init(source) }
   public static func _conditionallyBridgeFromObjectiveC(_ source: _UICellAccessory, result: inout UICellAccessory?) -> Bool { result = .init(source); return true }
@@ -296,37 +302,81 @@ public struct UICellAccessory: _ObjectiveCBridgeable {
     public init(isHidden: Bool? = nil, reservedLayoutWidth: LayoutDimension? = nil, tintColor: UIColor? = nil) { self.isHidden = isHidden; self.reservedLayoutWidth = reservedLayoutWidth; self.tintColor = tintColor }
   }
   public typealias CheckmarkOptions = DisclosureIndicatorOptions
+  public typealias DetailOptions = DisclosureIndicatorOptions
+  public struct DeleteOptions {
+    public var isHidden: Bool?, reservedLayoutWidth: LayoutDimension?, tintColor: UIColor?, backgroundColor: UIColor?
+    public init(isHidden: Bool? = nil, reservedLayoutWidth: LayoutDimension? = nil, tintColor: UIColor? = nil, backgroundColor: UIColor? = nil) {
+      self.isHidden = isHidden; self.reservedLayoutWidth = reservedLayoutWidth; self.tintColor = tintColor; self.backgroundColor = backgroundColor
+    }
+  }
+  public typealias InsertOptions = DeleteOptions
+  public typealias MultiselectOptions = DeleteOptions
+  public struct ReorderOptions {
+    public var isHidden: Bool?, reservedLayoutWidth: LayoutDimension?, tintColor: UIColor?, showsVerticalSeparator: Bool?
+    public init(isHidden: Bool? = nil, reservedLayoutWidth: LayoutDimension? = nil, tintColor: UIColor? = nil, showsVerticalSeparator: Bool? = nil) {
+      self.isHidden = isHidden; self.reservedLayoutWidth = reservedLayoutWidth; self.tintColor = tintColor; self.showsVerticalSeparator = showsVerticalSeparator
+    }
+  }
+  public struct OutlineDisclosureOptions {
+    public enum Style: Hashable, Sendable { case automatic, header, cell }
+    public var style: Style, isHidden: Bool?, reservedLayoutWidth: LayoutDimension?, tintColor: UIColor?
+    public init(style: Style = .automatic, isHidden: Bool? = nil, reservedLayoutWidth: LayoutDimension? = nil, tintColor: UIColor? = nil) {
+      self.style = style; self.isHidden = isHidden; self.reservedLayoutWidth = reservedLayoutWidth; self.tintColor = tintColor
+    }
+  }
+  public typealias ActionHandler = () -> Void
   public struct LabelOptions {
     public var isHidden: Bool?, reservedLayoutWidth: LayoutDimension?, tintColor: UIColor?, font: UIFont?, adjustsFontForContentSizeCategory: Bool?
     public init(isHidden: Bool? = nil, reservedLayoutWidth: LayoutDimension? = nil, tintColor: UIColor? = nil, font: UIFont? = nil, adjustsFontForContentSizeCategory: Bool? = nil) {
-        self.isHidden = isHidden; self.reservedLayoutWidth = reservedLayoutWidth; self.tintColor = tintColor; self.font = font; self.adjustsFontForContentSizeCategory = adjustsFontForContentSizeCategory
+      self.isHidden = isHidden; self.reservedLayoutWidth = reservedLayoutWidth; self.tintColor = tintColor; self.font = font; self.adjustsFontForContentSizeCategory = adjustsFontForContentSizeCategory
     }
   }
   public struct CustomViewConfiguration {
     public var customView: UIView, placement: Placement, isHidden: Bool?, reservedLayoutWidth: LayoutDimension?, tintColor: UIColor?, maintainsFixedSize: Bool?
     public init(customView: UIView, placement: Placement, isHidden: Bool? = nil, reservedLayoutWidth: LayoutDimension? = nil, tintColor: UIColor? = nil, maintainsFixedSize: Bool? = nil) {
-        self.customView = customView; self.placement = placement; self.isHidden = isHidden; self.reservedLayoutWidth = reservedLayoutWidth; self.tintColor = tintColor; self.maintainsFixedSize = maintainsFixedSize
+      self.customView = customView; self.placement = placement; self.isHidden = isHidden; self.reservedLayoutWidth = reservedLayoutWidth; self.tintColor = tintColor; self.maintainsFixedSize = maintainsFixedSize
     }
   }
-  public static func disclosureIndicator(displayed: DisplayedState = .always, options: DisclosureIndicatorOptions = .init()) -> UICellAccessory { .init(_UICellAccessoryDisclosureIndicator(), options.tintColor) }
-  public static func checkmark(displayed: DisplayedState = .always, options: CheckmarkOptions = .init()) -> UICellAccessory { .init(_UICellAccessoryCheckmark(), options.tintColor) }
+  public static func disclosureIndicator(displayed: DisplayedState = .always, options: DisclosureIndicatorOptions = .init()) -> UICellAccessory { .init(_UICellAccessoryDisclosureIndicator(), options.tintColor, displayed, hidden: options.isHidden) }
+  public static func checkmark(displayed: DisplayedState = .always, options: CheckmarkOptions = .init()) -> UICellAccessory { .init(_UICellAccessoryCheckmark(), options.tintColor, displayed, hidden: options.isHidden) }
   public static func label(text: String, displayed: DisplayedState = .always, options: LabelOptions = .init()) -> UICellAccessory {
     let l = _UICellAccessoryLabel(text: text)
     if let f = options.font { l.font = f }
-    return .init(l, options.tintColor)
+    return .init(l, options.tintColor, displayed, hidden: options.isHidden)
   }
-  public struct OutlineDisclosureOptions {
-    public enum Style: Hashable, Sendable { case automatic, header, cell }
-    public var style: Style, isHidden: Bool?, reservedLayoutWidth: LayoutDimension?, tintColor: UIColor?
-    public init(style: Style = .automatic, isHidden: Bool? = nil, reservedLayoutWidth: LayoutDimension? = nil, tintColor: UIColor? = nil) { self.style = style; self.isHidden = isHidden; self.reservedLayoutWidth = reservedLayoutWidth; self.tintColor = tintColor }
+  public static func customView(configuration: CustomViewConfiguration) -> UICellAccessory {
+    let o = _UICellAccessoryCustomView(customView: configuration.customView)
+    switch configuration.placement {
+    case .leading(let displayed): o.placement = .leading; return .init(o, configuration.tintColor, displayed, hidden: configuration.isHidden)
+    case .trailing(let displayed): return .init(o, configuration.tintColor, displayed, hidden: configuration.isHidden)
+    }
   }
-  public static func outlineDisclosure(displayed: DisplayedState = .always, options: OutlineDisclosureOptions = .init(), actionHandler: (() -> Void)? = nil) -> UICellAccessory {
-    let o = _UICellAccessoryOutlineDisclosure()
-    o.style = switch options.style { case .automatic: .automatic; case .header: .header; case .cell: .cell }
-    o.actionHandler = actionHandler
-    return .init(o, options.tintColor)
+  /// Opens the row's trailing swipe actions unless there is an action handler.
+  public static func delete(displayed: DisplayedState = .whenEditing, options: DeleteOptions = .init(), actionHandler: ActionHandler? = nil) -> UICellAccessory {
+    let o = _UICellAccessoryDelete(); o.actionHandler = actionHandler
+    return .init(o, options.tintColor ?? options.backgroundColor, displayed, hidden: options.isHidden)
   }
-  public static func customView(configuration: CustomViewConfiguration) -> UICellAccessory { .init(_UICellAccessoryCustomView(customView: configuration.customView), configuration.tintColor) }
+  public static func insert(displayed: DisplayedState = .whenEditing, options: InsertOptions = .init(), actionHandler: ActionHandler? = nil) -> UICellAccessory {
+    let o = _UICellAccessoryInsert(); o.actionHandler = actionHandler
+    return .init(o, options.tintColor ?? options.backgroundColor, displayed, hidden: options.isHidden)
+  }
+  public static func reorder(displayed: DisplayedState = .whenEditing, options: ReorderOptions = .init()) -> UICellAccessory {
+    let o = _UICellAccessoryReorder()
+    if let s = options.showsVerticalSeparator { o.showsVerticalSeparator = s }
+    return .init(o, options.tintColor, displayed, hidden: options.isHidden)
+  }
+  public static func multiselect(displayed: DisplayedState = .whenEditing, options: MultiselectOptions = .init()) -> UICellAccessory {
+    .init(_UICellAccessoryMultiselect(), options.tintColor ?? options.backgroundColor, displayed, hidden: options.isHidden)
+  }
+  public static func detail(displayed: DisplayedState = .always, options: DetailOptions = .init(), actionHandler: ActionHandler? = nil) -> UICellAccessory {
+    let o = _UICellAccessoryDetail(); o.actionHandler = actionHandler
+    return .init(o, options.tintColor, displayed, hidden: options.isHidden)
+  }
+  public static func outlineDisclosure(displayed: DisplayedState = .always, options: OutlineDisclosureOptions = .init(), actionHandler: ActionHandler? = nil) -> UICellAccessory {
+    let o = _UICellAccessoryOutlineDisclosure(); o.actionHandler = actionHandler
+    o.style = options.style == .header ? .header : options.style == .cell ? .cell : .automatic
+    return .init(o, options.tintColor, displayed, hidden: options.isHidden)
+  }
 }
 extension UIContentUnavailableConfigurationState: UIConfigurationState {}
 extension UIContentUnavailableConfiguration {

@@ -15,6 +15,11 @@ extension CTFont {
 }
 /// What the rewriter puts in place of `as? UIFont`.
 public func _readFont(_ value: Any?) -> UIFont? { value as? UIFont ?? (value as? CTFont)?._uiFont }
+/// What the rewriter puts around a value that an app gives to a CTFont or a UIFont. It changes something only where the value is of the other kind.
+public func _simCTFont<T>(_ value: T) -> T { value }
+@_disfavoredOverload public func _simCTFont(_ value: UIFont) -> CTFont { value._ctFont }
+public func _simUIFont<T>(_ value: T) -> T { value }
+@_disfavoredOverload public func _simUIFont(_ value: CTFont) -> UIFont { value._uiFont }
 extension UIColor: _CGColorConvertible { public var _cgColor: CGColor { cgColor } }
 extension NSParagraphStyle: _CTParagraphStyleConvertible {
     public var _ctParagraphStyle: CTParagraphStyle {

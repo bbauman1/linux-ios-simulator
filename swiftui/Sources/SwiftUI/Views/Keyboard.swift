@@ -165,7 +165,7 @@ struct KeyboardHost: View {
             VStack(spacing: 0) { Spacer(minLength: 0); KeyboardBar(editing: editing, traits: traits); TypingBar(editing: editing, traits: traits).padding(.bottom, 23.5) }.environment(\.dynamicTypeSize, .large).ignoresSafeArea().transition(.opacity)
         } else if let editing, let traits = editing.keyboard.get() {
             KeyboardView(editing: editing, traits: traits).transition(.parts(insertion: [.window(.bottom, 0.5)], removal: [.window(.bottom, 0.5)]))
-        } else if let editing, case let height = editing.outsideHeight.get(), height > 0 {
+        } else if let editing, case let height = editing.outsideHeight.get(), height > 0, !editing.outsideHasBar.get() {
             VStack(spacing: 0) { Spacer(minLength: 0); KeyboardBar(editing: editing, traits: editing.outsideTraits); Color.clear.frame(height: height) }.ignoresSafeArea()
         }
         if let editing, editing.showsMenu.get() || editing.copied.get() != nil { EditMenu(editing: editing).modifyItems { EditMenuMotion($0, id: $1, env: $2, editing: editing) } }
@@ -328,7 +328,7 @@ struct Suggestions: View {
             if offersPasswords, word.isEmpty {
                 HStack(spacing: 0) {
                     line.frame(width: 1, height: high)
-                    HStack(spacing: 6) { Image(systemName: "key.fill").font(.system(size: usesGlass ? 21 : 17)).rotationEffect(.degrees(-45)); Text(verbatim: "Passwords") }.frame(maxWidth: .infinity)
+                    HStack(spacing: 6) { Image(systemName: "key.fill").font(.system(size: usesGlass ? 21 : 17)).turned(.degrees(-45)); Text(verbatim: "Passwords") }.frame(maxWidth: .infinity)
                     line.frame(width: 1, height: high)
                 }
                 .padding(.horizontal, 30)
@@ -351,7 +351,8 @@ private struct KeyboardBar: View {
     let editing: TextEditing, traits: KeyboardTraits
     var body: some View {
         let items = Array(editing.bar.get().enumerated())
-        let content = ForEach(items, id: \.offset) { $0.element.content }
+        // As in every other bar, a label shows its icon alone.
+        let content = ForEach(items, id: \.offset) { $0.element.content }.environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly))
         // These children are only drawn on glass.
         ChildrenReader(content.tint(Color.primary).environment(\.fontWeight, .medium)) { children in
             VStack(spacing: 0) {

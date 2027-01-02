@@ -40,6 +40,7 @@ open class NSPersistentContainer: NSObject, @unchecked Sendable {
   }
   open func loadPersistentStores(completionHandler block: @escaping (NSPersistentStoreDescription, (any Error)?) -> Void) {
     for description in persistentStoreDescriptions {
+      if self is NSPersistentCloudKitContainer, description.options[NSPersistentHistoryTrackingKey] == nil { description.setOption(NSNumber(value: true), forKey: NSPersistentHistoryTrackingKey) }  // iCloud needs it
       if let url = description.url, description.type != NSInMemoryStoreType, url.path != "/dev/null" { try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true) }
       persistentStoreCoordinator.addPersistentStore(with: description, completionHandler: block)
     }
@@ -50,7 +51,7 @@ open class NSPersistentContainer: NSObject, @unchecked Sendable {
 }
 /// Works like its parent class. Nothing goes to iCloud.
 open class NSPersistentCloudKitContainer: NSPersistentContainer, @unchecked Sendable {
-  open func initializeCloudKitSchema(options: Int = 0) throws {}
+  open func initializeCloudKitSchema(options: NSPersistentCloudKitContainerSchemaInitializationOptions = []) throws {}
   public enum EventType: Int, Sendable { case setup, `import`, export }
   /// One exchange with iCloud. None ever happens here, so the notification is never posted.
   open class Event: NSObject, @unchecked Sendable {

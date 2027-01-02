@@ -78,3 +78,7 @@ public final class TranslationSession: @unchecked Sendable {
   public func translations(from batch: [Request]) async throws -> [Response] { throw failure(batch.map(\.sourceText)) }
   public func translate(batch: [Request]) -> BatchResponse { BatchResponse(error: failure(batch.map(\.sourceText))) }
 }
+extension TranslationSession {
+  /// Which model an app would rather have. There is none here.
+  public struct Strategy: Equatable, Sendable { let name: String; public static let highFidelity = Self(name: "highFidelity"), lowLatency = Self(name: "lowLatency") }
+}

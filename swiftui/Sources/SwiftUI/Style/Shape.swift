@@ -13,6 +13,8 @@ public struct Path: Hashable, Sendable, LosslessStringConvertible {
     init(elements: [Element]) { self.elements = elements }
     public init(_ rect: CGRect) { addRect(rect) }
     public init(ellipseIn rect: CGRect) { addEllipse(in: rect) }
+    public init(roundedRect rect: CGRect, cornerSize: CGSize, style: RoundedCornerStyle = .continuous) { addRoundedRect(in: rect, cornerSize: cornerSize, style: style) }
+    public init(roundedRect rect: CGRect, cornerRadii: RectangleCornerRadii, style: RoundedCornerStyle = .continuous) { self = UnevenRoundedRectangle(cornerRadii: cornerRadii, style: style).path(in: rect) }
     public init(roundedRect rect: CGRect, cornerRadius: CGFloat, style: RoundedCornerStyle = .continuous) { addRoundedRect(in: rect, cornerSize: CGSize(width: cornerRadius, height: cornerRadius), style: style) }
     public init(_ build: (inout Path) -> Void) { build(&self) }
     public init?(_ description: String) { return nil }
@@ -54,7 +56,7 @@ public struct Path: Hashable, Sendable, LosslessStringConvertible {
     }
     public mutating func addRoundedRect(in r: CGRect, cornerSize: CGSize, style: RoundedCornerStyle = .continuous) {
         let radii = RectangleCornerRadii(topLeading: cornerSize.width, bottomLeading: cornerSize.width, bottomTrailing: cornerSize.width, topTrailing: cornerSize.width)
-        addCorners(r, radii, verticalScale: cornerSize.width > 0 ? cornerSize.height / cornerSize.width : 1, style: style)
+        addCorners(r, radii, verticalScale: cornerSize.width > 0 && cornerSize.width != cornerSize.height ? cornerSize.height / cornerSize.width : 1, style: style)
     }
     /// Corners as cubic curves. The points and their order are those that iOS 18.0 gives (test-apps/path-probe): from the middle
     /// of the right side down. Where a path starts decides what a trimmed shape, such as a progress ring, shows.
@@ -210,6 +212,9 @@ public struct FillStyle: Hashable, Sendable {
 public protocol Shape: View, Animatable, Sendable, _RemoveGlobalActorIsolation {
     nonisolated func path(in rect: CGRect) -> Path
     nonisolated func sizeThatFits(_ proposal: ProposedViewSize) -> CGSize
+    /// Whether the path is turned around where text runs from right to left. It is, unless a shape says otherwise.
+    nonisolated var layoutDirectionBehavior: LayoutDirectionBehavior { get }
+    nonisolated static var role: ShapeRole { get }
 }
 public struct AnyShape: Shape {
     private let make: @Sendable (CGRect) -> Path, fit: @Sendable (ProposedViewSize) -> CGSize
@@ -217,6 +222,7 @@ public struct AnyShape: Shape {
     let base: any Shape
     nonisolated public init<S: Shape>(_ shape: S) { (base, make, fit) = ((shape as? AnyShape)?.base ?? shape, { shape.path(in: $0) }, { shape.sizeThatFits($0) }) }
     nonisolated public func path(in rect: CGRect) -> Path { make(rect) }
+    nonisolated public var layoutDirectionBehavior: LayoutDirectionBehavior { base.layoutDirectionBehavior }
     nonisolated public func sizeThatFits(_ proposal: ProposedViewSize) -> CGSize { fit(proposal) }
 }
 extension Shape {
@@ -226,10 +232,20 @@ extension Shape {
     public func stroke<S: ShapeStyle>(_ content: S, style: StrokeStyle, antialiased: Bool = true) -> _ShapeView<Self, S> { .init(shape: self, style: content, stroke: style) }
     public func stroke<S: ShapeStyle>(_ content: S, lineWidth: CGFloat = 1, antialiased: Bool = true) -> _ShapeView<Self, S> { stroke(content, style: StrokeStyle(lineWidth: lineWidth)) }
 }
+extension Shape {
+    nonisolated public var layoutDirectionBehavior: LayoutDirectionBehavior { .mirrors }
+    nonisolated public static var role: ShapeRole { .fill }
+    /// The path as it is drawn where text runs in the given direction.
+    nonisolated func path(in rect: CGRect, _ direction: LayoutDirection) -> Path {
+        guard direction != .leftToRight || layoutDirectionBehavior != .mirrors, case .mirrors(let wanted) = layoutDirectionBehavior, wanted == direction else { return path(in: rect) }
+        return path(in: rect).mapPoints { CGPoint(x: rect.minX + rect.maxX - $0.x, y: $0.y) }
+    }
+}
 struct _MappedShape<Base: Shape>: Shape {
     var base: Base
     let map: @Sendable (CGRect, Base) -> Path
     nonisolated func path(in rect: CGRect) -> Path { map(rect, base) }
+    nonisolated var layoutDirectionBehavior: LayoutDirectionBehavior { base.layoutDirectionBehavior }
     nonisolated var animatableData: Base.AnimatableData { get { base.animatableData } set { base.animatableData = newValue } }
 }
 public struct _TrimmedShape<Base: Shape>: Shape {
@@ -311,15 +327,15 @@ public struct _ShapeView<S: Shape, Style: ShapeStyle>: View, PrimitiveView {
     fileprivate func item(_ node: LeafNode) -> LayoutItem {
         // An outline is drawn as a line, which is quicker than filling it.
         if stroke == nil, let line = shape as? any StrokedShape { return line.item(node, style) }
-        let paint = AnyShapeStyle(style).paint(in: node.env), shape = shape, drawing = ShapeDrawing(evenOdd: fill.isEOFilled, stroke: stroke)
+        let paint = AnyShapeStyle(style).paint(in: node.env), shape = shape, direction = node.env.layoutDirection, placed = AnyShapeStyle(style).style as? any PlacedStyle, drawing = ShapeDrawing(evenOdd: fill.isEOFilled, stroke: stroke)
         let morph = AnimatableNumbers.list(shape.animatableData).map { numbers in
             ShapeMorph(type: ObjectIdentifier(S.self), numbers: numbers) { rect, numbers in
                 var shape = shape, rest = numbers[...]
                 if let data = AnimatableNumbers.make(S.AnimatableData.self, &rest) { shape.animatableData = data }
-                return shape.path(in: rect)
+                return shape.path(in: rect, direction)
             }
         }
-        let item = ContentItem(id: node.host.itemID(node.id, 0), size: { shape.sizeThatFits($0) }, content: { .shape(shape.path(in: $0), paint, drawing) }, morph: morph)
+        let item = ContentItem(id: node.host.itemID(node.id, 0), size: { shape.sizeThatFits($0) }, content: { .shape(shape.path(in: $0, direction), placed?.place(paint, in: $0) ?? paint, drawing) }, morph: morph)
         return AnyShapeStyle(style).effects(in: node.env).applied(to: item, node)
     }
 }
@@ -347,15 +363,18 @@ public struct _InsetShape<Base: InsettableShape>: InsettableShape {
         }
         return base.path(in: inset)
     }
+    nonisolated public var layoutDirectionBehavior: LayoutDirectionBehavior { base.layoutDirectionBehavior }
     nonisolated public func inset(by amount: CGFloat) -> _InsetShape<Base> { .init(base: base, amount: self.amount + amount) }
 }
 
 public struct Rectangle: InsettableShape {
+    nonisolated public var layoutDirectionBehavior: LayoutDirectionBehavior { .fixed }
     nonisolated public init() {}
     nonisolated public func path(in rect: CGRect) -> Path { Path(rect) }
     nonisolated public func inset(by amount: CGFloat) -> _InsetShape<Rectangle> { .init(base: self, amount: amount) }
 }
 public struct RoundedRectangle: InsettableShape {
+    nonisolated public var layoutDirectionBehavior: LayoutDirectionBehavior { .fixed }
     public var cornerSize: CGSize, style: RoundedCornerStyle
     nonisolated public var animatableData: AnimatablePair<CGFloat, CGFloat> {
         get { .init(cornerSize.width, cornerSize.height) }
@@ -386,6 +405,7 @@ public struct UnevenRoundedRectangle: InsettableShape {
     nonisolated public func inset(by amount: CGFloat) -> _InsetShape<UnevenRoundedRectangle> { .init(base: self, amount: amount) }
 }
 public struct Circle: InsettableShape {
+    nonisolated public var layoutDirectionBehavior: LayoutDirectionBehavior { .fixed }
     nonisolated public init() {}
     nonisolated public func path(in rect: CGRect) -> Path {
         let side = min(rect.width, rect.height)
@@ -398,11 +418,13 @@ public struct Circle: InsettableShape {
     nonisolated public func inset(by amount: CGFloat) -> _InsetShape<Circle> { .init(base: self, amount: amount) }
 }
 public struct Ellipse: InsettableShape {
+    nonisolated public var layoutDirectionBehavior: LayoutDirectionBehavior { .fixed }
     nonisolated public init() {}
     nonisolated public func path(in rect: CGRect) -> Path { Path(ellipseIn: rect) }
     nonisolated public func inset(by amount: CGFloat) -> _InsetShape<Ellipse> { .init(base: self, amount: amount) }
 }
 public struct Capsule: InsettableShape {
+    nonisolated public var layoutDirectionBehavior: LayoutDirectionBehavior { .fixed }
     public var style: RoundedCornerStyle
     nonisolated public init(style: RoundedCornerStyle = .continuous) { self.style = style }
     nonisolated public func path(in rect: CGRect) -> Path { Path(roundedRect: rect, cornerRadius: min(rect.width, rect.height) / 2, style: style) }
@@ -410,9 +432,12 @@ public struct Capsule: InsettableShape {
 }
 extension Shape where Self == Rectangle { nonisolated public static var rect: Rectangle { .init() } }
 extension Shape where Self == Circle { nonisolated public static var circle: Circle { .init() } }
-extension Shape where Self == Capsule { nonisolated public static var capsule: Capsule { .init() } }
+extension Shape where Self == Capsule {
+    nonisolated public static func capsule(style: RoundedCornerStyle) -> Capsule { .init(style: style) }
+    nonisolated public static var capsule: Capsule { .init() } }
 extension Shape where Self == Ellipse { nonisolated public static var ellipse: Ellipse { .init() } }
 extension Shape where Self == RoundedRectangle {
+    nonisolated public static func rect(cornerSize: CGSize, style: RoundedCornerStyle = .continuous) -> RoundedRectangle { .init(cornerSize: cornerSize, style: style) }
     nonisolated public static func rect(cornerRadius: CGFloat, style: RoundedCornerStyle = .continuous) -> RoundedRectangle { .init(cornerRadius: cornerRadius, style: style) }
 }
 extension Shape where Self == UnevenRoundedRectangle {
