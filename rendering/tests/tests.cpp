@@ -1009,6 +1009,9 @@ static void glass_layers() {
     CHECK(near4(on_color({0, 165 / 255.0, 38 / 255.0, 1}, SR_BLEND_GLASS_TINT_DARK, accent), 50, 195, 255));
     CHECK(near4(on_grey(253 / 255.0, black, SR_BLEND_GLASS_LABEL_LIGHT), 151, 151, 151));
     CHECK(near4(on_grey(43 / 255.0, {1, 1, 1, 1}, SR_BLEND_GLASS_LABEL_DARK), 127, 127, 127));
+    // Secondary text, 60% opaque. Measured on page sheet-colors of test app 14 on iOS 27.2.
+    CHECK(near4(on_grey(199 / 255.0, {60 / 255.0, 60 / 255.0, 67 / 255.0, 0.6}, SR_BLEND_GLASS_SECOND_LIGHT), 97, 97, 97));
+    CHECK(near4(on_grey(100 / 255.0, {235 / 255.0, 235 / 255.0, 235 / 255.0, 0.6}, SR_BLEND_GLASS_SECOND_DARK), 178, 178, 178));
 
     // The ends of a capsule with continuous corners start to curve earlier. Everything else stays where it was.
     sr_layer_set_number(g, SR_GLASS_DARK, 1);

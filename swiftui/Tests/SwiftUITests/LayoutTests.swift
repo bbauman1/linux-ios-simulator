@@ -130,6 +130,11 @@ import ExampleApps
         #expect(host(300, 50, view).tree(shows: "wide"))
         #expect(host(100, 50, view).tree(shows: "narrow"))
     }
+    /// A child larger than the space makes the whole stack larger, and the others fill it. Measured on iOS 27.2, page menu-places of test app 14.
+    @Test func whatFillsAZStackIsAsLargeAsItsLargestChild() {
+        let h = host(100, 100, ZStack { Box("large", 20, 160); VStack { Box("top", 10, 10); Spacer(); Box("bottom", 10, 10) } })
+        #expect(h.frame("bottom")![1] - h.frame("top")![1] == 150)
+    }
     @Test func backgroundReachesUnderBars() {
         let h = phone(Text("x").frame(maxWidth: .infinity, maxHeight: .infinity).background(.blue))
         #expect(h.render().leafFrames.contains(CGRect(x: 0, y: 0, width: 402, height: 874)))

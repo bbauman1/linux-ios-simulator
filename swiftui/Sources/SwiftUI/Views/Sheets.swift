@@ -222,6 +222,7 @@ struct SheetView: View {
                 .overlay { if usesGlass { Color.black.opacity(isBehind ? (scheme == .dark ? 0.3 : 0.12) : 0).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true) } }
                 .modifyItems { [top = settings.cornerRadius ?? 38, bottom = float > 0 ? 54 : 62 as CGFloat, safe] in SheetCornersItem($0, id: $1, env: $2, top: top, bottom: bottom, safe: safe) }
                 .clipShape(shape)
+                .effect { [dark = usesGlass && before != nil && settings.background == nil && float > 0.5 ? scheme == .dark : nil] in $0.glassBelow = dark }
                 .background { if usesGlass, before != nil, settings.background == nil { Color.clear.glassEffect(.frosted, in: shape) } }
                 .frame(height: height)
                 .scaleEffect(scale, anchor: .bottom)
@@ -394,6 +395,7 @@ final class BubbleItem: UnaryItem {
         if usesGlass {
             back.content = .glass(GlassDrawing(kind: .frosted, isDark: isDark, shapes: [.init(rect: back.bounds, cornerRadius: radius, arrow: .init(at: tip, height: arrow.height, side: isSideways ? (isFar ? 8 : 4) : isFar ? 2 : 1))]))
             node.children = [back, content]
+            node.glassBelow = isDark
         } else { node.children = [.panelShadow(id: -id - (1 << 42), frame: node.bounds, cornerRadius: radius, isBubble: !isWide), back, content] }
         // Keeps taps beside the content from closing it.
         node.contentShape = Path(node.bounds)
