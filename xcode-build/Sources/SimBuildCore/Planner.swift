@@ -832,6 +832,8 @@ public final class Planner {
         // The compiler's shared cache confuses modules of the same name from other builds.
         arguments += ["-module-cache-path", locations.intermediates.appending(path: "ModuleCache")]
         arguments += searchFolders("SWIFT_INCLUDE_PATHS", settings).flatMap { ["-I", $0] }
+        // As in Xcode's debug builds, the module remembers these folders for those who import it. The Zip pod counts on it for its C module.
+        if !settings.list("SWIFT_INCLUDE_PATHS").isEmpty { arguments += ["-Xfrontend", "-serialize-debugging-options"] }
         for macro in macros { arguments += ["-load-plugin-executable", "\(macro.executable)#\(macro.module)"] }
 
         // As in Kingfisher: what fulfils a public protocol has to be public, and only Foundation's own function is.
