@@ -64,7 +64,9 @@
    "sha": "0301bc7092f71b01b8edb57c00856f08471140ec",
    "title": "SwiftUI: buttons in labels, Markdown blocks, readable fonts, and Equatable views as on iOS",
    "body": "SwiftUI and Foundation, from demo apps of open source packages and captures of iOS 18.0 and 27.2.\n\n- A button or link in the label of a button, link or switch is an accessibility element of its own, so it can be found and tapped.\n- Markdown in `AttributedString`: pictures, lists in lists, quotes, tables, indented and fenced code, and headings that are underlined.\n- `Mirror` of a `Font` shows the style, size and modifiers it is made of, which text libraries read to scale their headings.\n- A view that is `Equatable`, holds no references and has no `.equatable()` is compared by its parts and not by its `==`.",
-   "since": 1798879025.4791558
+   "since": 1798879025.4791558,
+   "ok": "0301bc7092f71b01b8edb57c00856f08471140ec",
+   "on": "737f4a834dfa29f480fe759e85b8422d0d98e755"
   },
   {
    "pr": 1000363,
@@ -109,23 +111,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798880534.7946808,
-  "beat": 1798880534.7946808
+  "since": 1798880537.7035666,
+  "beat": 1798880537.7035668
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "495d571f",
-   "kind": "check",
-   "prs": [
-    1000362
-   ],
-   "shas": [
-    "0301bc7092f71b01b8edb57c00856f08471140ec"
-   ],
-   "since": 1798879031.598948,
-   "beat": 1798880439.8300338
-  },
   {
    "by": "34ef17f3",
    "kind": "train",
