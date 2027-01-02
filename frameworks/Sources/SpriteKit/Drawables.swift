@@ -20,6 +20,8 @@ import UIKit
   public convenience init(texture: SKTexture?) { self.init(texture: texture, color: .white, size: texture?.size() ?? .zero) }
   public convenience init(texture: SKTexture?, size: CGSize) { self.init(texture: texture, color: .white, size: size) }
   public convenience init(imageNamed name: String) { self.init(texture: SKTexture(imageNamed: name)) }
+  public convenience init(texture: SKTexture?, normalMap: SKTexture?) { self.init(texture: texture); normalTexture = normalMap }
+  public convenience init(imageNamed name: String, normalMapped: Bool) { self.init(imageNamed: name); if normalMapped { normalTexture = texture?.generatingNormalMap() } }
   public convenience init(color: UIColor, size: CGSize) { self.init(texture: nil, color: color, size: size) }
   @preconcurrency @MainActor public convenience override init() { self.init(texture: nil, color: .white, size: .zero) }
   public required init?(coder: NSCoder) { super.init(coder: coder) }

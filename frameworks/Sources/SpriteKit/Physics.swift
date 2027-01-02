@@ -543,7 +543,7 @@ open class SKPhysicsJointSliding: SKPhysicsJoint {
 
 /// A region that pushes bodies.
 @preconcurrency @MainActor open class SKFieldNode: SKNode {
-  enum Kind { case none, linear(SIMD3<Float>), radial, spring, drag, vortex, noise, velocity(SIMD3<Float>), custom(SKFieldForceEvaluator) }
+  enum Kind { case none, linear(SIMD3<Float>), radial, spring, drag, vortex, noise, electric, magnetic, picture([UInt8], Int, Int, CGSize), velocity(SIMD3<Float>), custom(SKFieldForceEvaluator) }
   var kind = Kind.none
   open var isEnabled = true, isExclusive = false, strength: Float = 1, falloff: Float = 0, minimumRadius: Float = 0.001, categoryBitMask: UInt32 = .max
   open var animationSpeed: Float = 0, smoothness: Float = 0, direction = SIMD3<Float>(), region: SKRegion?, texture: SKTexture?
@@ -557,6 +557,13 @@ open class SKPhysicsJointSliding: SKPhysicsJoint {
   open class func noiseField(withSmoothness smoothness: CGFloat, animationSpeed speed: CGFloat) -> SKFieldNode { make(.noise) }
   open class func turbulenceField(withSmoothness smoothness: CGFloat, animationSpeed speed: CGFloat) -> SKFieldNode { make(.noise) }
   open class func customField(evaluationBlock block: @escaping SKFieldForceEvaluator) -> SKFieldNode { make(.custom(block)) }
+  open class func electricField() -> SKFieldNode { let node = make(.electric); node.falloff = 2; return node }
+  open class func magneticField() -> SKFieldNode { let node = make(.magnetic); node.falloff = 2; return node }
+  /// The pixels are ways to go, and the field is as large as the picture.
+  open class func velocityField(with velocityTexture: SKTexture) -> SKFieldNode {
+    guard let image = velocityTexture.image, let bytes = SKTexture.bytes(image) else { return make(.none) }
+    let node = make(.picture(bytes, image.width, image.height, velocityTexture.size())); node.texture = velocityTexture; node.region = SKRegion(size: velocityTexture.size()); return node
+  }
   override func blank() -> SKNode { SKFieldNode() }
   override func take(_ other: SKNode) {
     super.take(other)
@@ -582,6 +589,12 @@ open class SKPhysicsJointSliding: SKPhysicsJoint {
       case .vortex: force = CGVector(dx: -way.dy * s * m, dy: way.dx * s * m)
       case .noise: force = CGVector(dx: .random(in: -1...1) * s * m, dy: .random(in: -1...1) * s * m)
       case .velocity(let d): body.velocity = CGVector(dx: CGFloat(d.x) * s, dy: CGFloat(d.y) * s); continue
+      case .electric: force = CGVector(dx: way.dx * s * body.charge, dy: way.dy * s * body.charge)
+      // Across the way that the body goes, as with a field that points at the viewer
+      case .magnetic: force = CGVector(dx: -v.dy / ppm * s * body.charge, dy: v.dx / ppm * s * body.charge)
+      case .picture(let bytes, let w, let h, let size):
+        let x = min(max(Int((place.x / size.width + 0.5) * CGFloat(w)), 0), w - 1), y = min(max(Int((0.5 - place.y / size.height) * CGFloat(h)), 0), h - 1), i = (y * w + x) * 4
+        body.velocity = CGVector(dx: (CGFloat(bytes[i]) / 127.5 - 1) * s * ppm, dy: (CGFloat(bytes[i + 1]) / 127.5 - 1) * s * ppm); continue
       case .custom(let f):
         let r = f(SIMD3(Float(place.x), Float(place.y), 0), SIMD3(Float(v.dx), Float(v.dy), 0), Float(m), Float(body.charge), 1 / 60)
         force = CGVector(dx: CGFloat(r.x), dy: CGFloat(r.y))
@@ -600,5 +613,10 @@ open class SKRegion: NSObject {
   public init(size: CGSize) { path = CGPath(rect: CGRect(x: -size.width / 2, y: -size.height / 2, width: size.width, height: size.height), transform: nil); test = { abs($0.x) <= size.width / 2 && abs($0.y) <= size.height / 2 } }
   public init(path: CGPath) { self.path = path; test = { path.contains($0) } }
   open class func infinite() -> SKRegion { SKRegion(size: CGSize(width: 1e9, height: 1e9)) }
+  private init(_ test: @escaping (CGPoint) -> Bool) { path = nil; self.test = test }
+  open func inverse() -> SKRegion { let test = test; return SKRegion { !test($0) } }
+  open func byUnion(with region: SKRegion) -> SKRegion { let a = test, b = region.test; return SKRegion { a($0) || b($0) } }
+  open func byDifference(from region: SKRegion) -> SKRegion { let a = test, b = region.test; return SKRegion { a($0) && !b($0) } }
+  open func byIntersection(with region: SKRegion) -> SKRegion { let a = test, b = region.test; return SKRegion { a($0) && b($0) } }
   open func contains(_ point: CGPoint) -> Bool { test(point) }
 }

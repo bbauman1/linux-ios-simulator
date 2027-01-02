@@ -101,6 +101,7 @@ open class SKKeyframeSequence: NSObject, NSCopying {
   open func getKeyframeValue(for index: Int) -> Any { frames[index].value }
   open func getKeyframeTime(for index: Int) -> CGFloat { frames[index].time }
   open func setKeyframeValue(_ value: Any, for index: Int) { frames[index].value = value }
+  open func setKeyframeValue(_ value: Any, time: CGFloat, for index: Int) { frames[index] = (value, time) }
   open func setKeyframeTime(_ time: CGFloat, for index: Int) { frames[index].time = time }
   open func copy(with zone: NSZone? = nil) -> Any {
     let copy = SKKeyframeSequence(keyframeValues: frames.map(\.value), times: frames.map { NSNumber(value: Double($0.time)) })

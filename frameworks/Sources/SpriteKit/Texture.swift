@@ -4,7 +4,8 @@ import Metal
 import UIKit
 
 open class SKTexture: NSObject, NSCopying {
-  let image: CGImage?, points: CGSize
+  private(set) var image: CGImage?
+  let points: CGSize
   /// The part of another texture that this one shows, in units of it with y upwards.
   private let part: CGRect
   open var filteringMode = SKTextureFilteringMode.linear, usesMipmaps = false
@@ -31,6 +32,18 @@ open class SKTexture: NSObject, NSCopying {
     filteringMode = texture.filteringMode
   }
   public convenience init(data: Data, size: CGSize) { self.init(Self.picture([UInt8](data), Int(size.width), Int(size.height)), points: size) }
+  public convenience init(data: Data, size: CGSize, flipped: Bool) {
+    let w = Int(size.width), h = Int(size.height), bytes = [UInt8](data)
+    guard flipped, w > 0, h > 0, bytes.count >= w * h * 4 else { self.init(data: data, size: size); return }
+    self.init(Self.picture((0..<h).reversed().flatMap { bytes[$0 * w * 4..<($0 + 1) * w * 4] }, w, h), points: size)
+  }
+  /// The rows are `rowLength` pixels apart, and each begins at a multiple of `alignment` bytes.
+  public convenience init(data: Data, size: CGSize, rowLength: UInt32, alignment: UInt32) {
+    let w = Int(size.width), h = Int(size.height), bytes = [UInt8](data), even = max(Int(alignment), 1), row = (max(Int(rowLength), w) * 4 + even - 1) / even * even
+    guard w > 0, h > 0, bytes.count >= (h - 1) * row + w * 4 else { self.init(nil, points: size); return }
+    self.init(Self.picture((0..<h).flatMap { bytes[$0 * row..<$0 * row + w * 4] }, w, h), points: size)
+  }
+  public convenience init(vectorNoiseWithSmoothness smoothness: CGFloat, size: CGSize) { self.init(noiseWithSmoothness: smoothness, size: size, grayscale: false) }
   public convenience init(noiseWithSmoothness smoothness: CGFloat, size: CGSize, grayscale: Bool) {
     let width = max(Int(size.width), 1), height = max(Int(size.height), 1), cell = max(1, Int(1 + smoothness * 32)), across = width / cell + 2, down = height / cell + 2
     let seeds = (0..<across * down * 3).map { _ in Float.random(in: 0...255) }
@@ -56,7 +69,12 @@ open class SKTexture: NSObject, NSCopying {
     guard let result = filter.outputImage, let made = CIContext().createCGImage(result, from: given.extent) else { return self }
     let new = SKTexture(made, points: points); new.filteringMode = filteringMode; return new
   }
-  open func generatingNormalMap() -> SKTexture { self }
+  /// Shows other pixels from now on
+  func show(_ new: CGImage?) { image = new; tints = [:]; made = nil; alpha = AlphaMask(new) }
+  open func generatingNormalMap() -> SKTexture { generatingNormalMap(withSmoothness: 0, contrast: 1) }
+  open func generatingNormalMap(withSmoothness smoothness: CGFloat, contrast: CGFloat) -> SKTexture {
+    let map = SKTexture(bumps(smoothness, contrast), points: points); map.filteringMode = filteringMode; return map
+  }
   open func preload(completionHandler done: @escaping () -> Void) { let done = UnsafeSend(done); DispatchQueue.main.async { done.value() } }
   open func preload() async {}
   open class func preload(_ textures: [SKTexture], withCompletionHandler done: @escaping () -> Void) { let done = UnsafeSend(done); DispatchQueue.main.async { done.value() } }

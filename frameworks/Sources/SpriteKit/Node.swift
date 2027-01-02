@@ -14,7 +14,9 @@ import CoreImage
   open var speed: CGFloat = 1, isPaused = false
   open var isUserInteractionEnabled = false
   open var userData: NSMutableDictionary?
-  open var constraints: [SKConstraint]?
+  open var constraints: [SKConstraint]?, reachConstraints: SKReachConstraints?
+  /// For a remote, which iPhones don't have
+  open var focusBehavior = SKNodeFocusBehavior.none
   open var physicsBody: SKPhysicsBody? {
     didSet {
       guard physicsBody !== oldValue else { return }
@@ -232,11 +234,13 @@ import CoreImage
 #else
   open class func _simMade() -> Any? { nil }
 #endif
-  func blank() -> SKNode { SKNode() }
+  func blank() -> SKNode { _simBlank() }
+  open func _simBlank() -> SKNode { SKNode() }
   func take(_ other: SKNode) {
     (position, zPosition, zRotation, xScale, yScale) = (other.position, other.zPosition, other.zRotation, other.xScale, other.yScale)
     (alpha, isHidden, name, speed, isPaused) = (other.alpha, other.isHidden, other.name, other.speed, other.isPaused)
     (isUserInteractionEnabled, constraints) = (other.isUserInteractionEnabled, other.constraints)
+    reachConstraints = other.reachConstraints?.copy() as? SKReachConstraints; focusBehavior = other.focusBehavior
     attributes = other.attributes.mapValues { $0.copy() as! SKAttributeValue }
     userData = other.userData?.mutableCopy() as? NSMutableDictionary
     physicsBody = other.physicsBody?.copy() as? SKPhysicsBody

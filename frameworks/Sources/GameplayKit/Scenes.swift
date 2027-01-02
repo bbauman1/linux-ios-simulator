@@ -44,6 +44,7 @@ extension GKNoise {
 open class GKSKNodeComponent: GKComponent, GKAgentDelegate {
     open var node: SKNode
     public init(node: SKNode) { self.node = node; super.init() }
+    public override init() { node = SKNode(); super.init() }
     public required init?(coder: NSCoder) { nil }
     open override func didAddToEntity() { super.didAddToEntity(); MainActor.assumeIsolated { node.entity = entity } }
     open override func willRemoveFromEntity() { super.willRemoveFromEntity(); MainActor.assumeIsolated { node.entity = nil } }
@@ -83,4 +84,21 @@ extension SCNScene: GKSceneRootNodeType {}
     open func removeEntity(_ entity: GKEntity) { entities.removeAll { $0 === entity } }
     open func addGraph(_ graph: GKGraph, name: String) { graphs[name] = graph }
     open func removeGraph(_ name: String) { graphs[name] = nil }
+}
+
+extension SKTileMapNode {
+    /// One map for each group of the set. A tile lies in the map whose stretch between two thresholds holds the noise there.
+    public class func tileMapNodes(tileSet: SKTileSet, columns: Int, rows: Int, tileSize: CGSize, from noiseMap: GKNoiseMap, tileTypeNoiseMapThresholds thresholds: [NSNumber]) -> [SKTileMapNode] {
+        let limits = thresholds.map(\.floatValue)
+        return tileSet.tileGroups.enumerated().map { n, group in
+            let map = SKTileMapNode(tileSet: tileSet, columns: columns, rows: rows, tileSize: tileSize), one = group.rules.count < 2
+            map.enableAutomapping = false
+            for row in 0..<rows { for column in 0..<columns where limits.prefix(tileSet.tileGroups.count - 1).filter({ noiseMap.value(at: vector_int2(Int32(column), Int32(row))) >= $0 }).count == n {
+                map.setTileGroup(group, forColumn: column, row: row)
+            } }
+            map.enableAutomapping = true
+            if !one { map._simFit() }
+            return map
+        }
+    }
 }

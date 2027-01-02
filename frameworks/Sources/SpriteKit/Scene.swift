@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreImage
 import UIKit
 
 @preconcurrency @MainActor public protocol SKSceneDelegate: AnyObject {
@@ -155,11 +156,14 @@ extension SKSceneDelegate {
 }
 
 open class SKTransition: NSObject, NSCopying {
-  enum Kind { case fade(UIColor), crossFade, moveIn(SKTransitionDirection), push(SKTransitionDirection), reveal(SKTransitionDirection), doorsOpen(Bool), doorsClose(Bool), doorway, flip(Bool) }
+  enum Kind { case filter(CIFilter)
+  case fade(UIColor), crossFade, moveIn(SKTransitionDirection), push(SKTransitionDirection), reveal(SKTransitionDirection), doorsOpen(Bool), doorsClose(Bool), doorway, flip(Bool) }
   let kind: Kind, duration: TimeInterval
   open var pausesIncomingScene = true, pausesOutgoingScene = true
   init(_ kind: Kind, _ duration: TimeInterval) { (self.kind, self.duration) = (kind, duration) }
   open func copy(with zone: NSZone? = nil) -> Any { let copy = SKTransition(kind, duration); copy.pausesIncomingScene = pausesIncomingScene; copy.pausesOutgoingScene = pausesOutgoingScene; return copy }
+  /// The filter goes from the old scene, its image, to the new one, its target image.
+  public convenience init(ciFilter filter: CIFilter, duration sec: TimeInterval) { self.init(.filter(filter), sec) }
   open class func crossFade(withDuration sec: TimeInterval) -> SKTransition { .init(.crossFade, sec) }
   open class func fade(withDuration sec: TimeInterval) -> SKTransition { .init(.fade(.black), sec) }
   open class func fade(with color: UIColor, duration sec: TimeInterval) -> SKTransition { .init(.fade(color), sec) }
@@ -195,6 +199,17 @@ open class SKTransition: NSObject, NSCopying {
       else { moved(0, -h * gap, clip: CGRect(x: 0, y: 0, width: 2 * w, height: h), body); moved(0, h * gap, clip: CGRect(x: 0, y: h, width: 2 * w, height: h), body) }
     }
     switch kind {
+    case .filter(let filter):
+      let m = context.ctm, k = max(hypot(m.a, m.b), 0.001), w = max(1, Int((size.width * k).rounded())), h = max(1, Int((size.height * k).rounded()))
+      func picture(_ body: (CGContext) -> Void) -> CIImage? {
+        guard let own = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        // A view's space goes down, a picture's up.
+        own.translateBy(x: 0, y: CGFloat(h)); own.scaleBy(x: k, y: -k); UIGraphicsPushContext(own); body(own); UIGraphicsPopContext()
+        return own.makeImage().map { CIImage(cgImage: $0) }
+      }
+      filter.setValue(picture(old), forKey: kCIInputImageKey); filter.setValue(picture(new), forKey: kCIInputTargetImageKey); filter.setValue(t, forKey: kCIInputTimeKey)
+      guard let image = filter.outputImage.flatMap({ CIContext().createCGImage($0, from: CGRect(x: 0, y: 0, width: w, height: h)) }) else { return new(context) }
+      context.saveGState(); context.translateBy(x: 0, y: size.height); context.scaleBy(x: 1, y: -1); context.draw(image, in: all); context.restoreGState()
     case .crossFade: old(context); faded(t, new)
     case .fade(let color): fill(color); if t < 0.5 { faded(1 - 2 * t, old) } else { faded(2 * t - 1, new) }
     case .push(let d): let (x, y) = way(d); moved(x * t, y * t, clip: all, old); moved(x * (t - 1), y * (t - 1), clip: all, new)

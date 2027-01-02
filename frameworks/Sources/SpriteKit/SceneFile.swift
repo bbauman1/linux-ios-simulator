@@ -29,6 +29,8 @@ extension SceneArchive {
       case "SKLightNode": SKLightNode()
       case "SKAudioNode": SKAudioNode()
       case "SKReferenceNode": SKReferenceNode()
+      case "SKTileMapNode": SKTileMapNode()
+      case "SKTransformNode": SKTransformNode()
       default: SKNode()
       }
     }
@@ -42,7 +44,7 @@ extension SceneArchive {
     for name in [module + "." + name, name] { if let type = NSClassFromString(name) as? SKNode.Type { return type } }
     return nil
   }
-  @MainActor static func texture(_ file: Object) -> SKTexture? {
+  static func texture(_ file: Object) -> SKTexture? {
     guard let name = file.string("_imgName") else { return nil }
     let texture = SKTexture(imageNamed: name)
     if texture.image != nil { return texture }
@@ -81,7 +83,7 @@ extension SceneArchive {
 }
 /// Files name the classes without their module.
 @used @section(".init_array") private let names: @convention(c) () -> Void = {
-  let all: [SKNode.Type] = [SKNode.self, SKScene.self, SKSpriteNode.self, SKLabelNode.self, SKShapeNode.self, SKEmitterNode.self, SKCameraNode.self, SKEffectNode.self, SKCropNode.self, SKLightNode.self, SKAudioNode.self, SKReferenceNode.self]
+  let all: [SKNode.Type] = [SKNode.self, SKScene.self, SKSpriteNode.self, SKLabelNode.self, SKShapeNode.self, SKEmitterNode.self, SKCameraNode.self, SKEffectNode.self, SKCropNode.self, SKLightNode.self, SKAudioNode.self, SKTileMapNode.self, SKTransformNode.self, SKReferenceNode.self]
   for type in all { NSKeyedUnarchiver.setClass(type, forClassName: "\(type)") }
 }
 /// Handed to `init(coder:)` of the app's nodes. Ours reads the file, so that the app's finds its name, its size and its children there.

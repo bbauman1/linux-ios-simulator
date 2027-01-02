@@ -16,6 +16,7 @@ import UIKit
   open var particleColorSequence: SKKeyframeSequence?, particleAlphaSequence: SKKeyframeSequence?, particleScaleSequence: SKKeyframeSequence?, particleColorBlendFactorSequence: SKKeyframeSequence?
   open var particleAction: SKAction?, fieldBitMask: UInt32 = 0, shader: SKShader?
   open weak var targetNode: SKNode?
+  open var particleRenderOrder = SKParticleRenderOrder.oldestFirst, particleZPositionRange: CGFloat = 0, particleZPositionSpeed: CGFloat = 0
 
   private struct Particle {
     var place: CGPoint, speed: CGVector, age: CGFloat, life: CGFloat, scale: CGFloat, turn: CGFloat, alpha: CGFloat, color: RGBA, blend: CGFloat
@@ -119,7 +120,7 @@ import UIKit
     let texture = particleTexture, size = particleSize == .zero ? texture?.size() ?? CGSize(width: 8, height: 8) : particleSize
     context.setBlendMode(particleBlendMode.cg)
     context.interpolationQuality = .low
-    for p in alive {
+    for p in particleRenderOrder == .oldestLast ? alive.reversed() : alive {
       let t = p.life > 0 ? p.age / p.life : 0
       let scale = particleScaleSequence?.components(t).map { CGFloat($0.x) } ?? p.scale
       let color = particleColorSequence?.components(t) ?? p.color, blend = Float(min(max(particleColorBlendFactorSequence?.components(t).map { CGFloat($0.x) } ?? p.blend, 0), 1))

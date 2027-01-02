@@ -80,7 +80,7 @@ import UIKit
         for v in [n.lineWidth, n.glowWidth, n.miterLimit, CGFloat(n.lineCap.rawValue), CGFloat(n.lineJoin.rawValue), box.minX, box.minY, box.width, box.height] { all.combine(v) }
       case let n as SKCropNode: if let mask = n.maskNode { walk(mask) }
       case let n as SKEffectNode: if n.shouldEnableEffects { known = false }
-      case is SKEmitterNode: known = false
+      case is SKEmitterNode, is SKTileMapNode: known = false
       default: break
       }
       for child in node.children { walk(child) }

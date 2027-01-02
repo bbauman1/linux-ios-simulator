@@ -9,6 +9,8 @@ open class SKAction: NSObject, NSCopying {
     case timed(@MainActor (SKNode) -> (_ progress: CGFloat, _ time: CGFloat) -> Void)
     case instant(@MainActor (SKNode) -> Void)
     case wait
+    /// Called in every step with its seconds, until it gives back true
+    case open(@MainActor (SKNode) -> (_ seconds: Double) -> Bool)
     case sequence([SKAction]), group([SKAction]), loop(SKAction, Int?)
     case child(SKAction, String)
   }
@@ -163,6 +165,24 @@ open class SKAction: NSObject, NSCopying {
     action.opposite = { animate(with: textures.reversed(), timePerFrame: seconds, resize: resize, restore: restore) }
     return action
   }
+  open class func setNormalTexture(_ texture: SKTexture) -> SKAction { setNormalTexture(texture, resize: false) }
+  open class func setNormalTexture(_ texture: SKTexture, resize: Bool) -> SKAction {
+    SKAction(.instant { node in if let node = node as? SKSpriteNode { node.normalTexture = texture; if resize { node.size = texture.size() } } })
+  }
+  open class func animate(withNormalTextures textures: [SKTexture], timePerFrame seconds: TimeInterval) -> SKAction { animate(withNormalTextures: textures, timePerFrame: seconds, resize: false, restore: true) }
+  open class func animate(withNormalTextures textures: [SKTexture], timePerFrame seconds: TimeInterval, resize: Bool, restore: Bool) -> SKAction {
+    let action = sprite(seconds * Double(textures.count)) { node in
+      let start = node.normalTexture, size = node.size
+      return { t, _ in
+        guard !textures.isEmpty else { return }
+        if t >= 1, restore { node.normalTexture = start; if resize { node.size = size }; return }
+        let texture = textures[min(max(Int(Double(t) * Double(textures.count)), 0), textures.count - 1)]
+        node.normalTexture = texture; if resize { node.size = texture.size() }
+      }
+    }
+    action.opposite = { animate(withNormalTextures: textures.reversed(), timePerFrame: seconds, resize: resize, restore: restore) }
+    return action
+  }
   open class func colorize(with color: UIColor, colorBlendFactor: CGFloat, duration: TimeInterval) -> SKAction {
     sprite(duration) { node in
       let from = rgba(node.color), to = rgba(color), start = node.colorBlendFactor
@@ -212,6 +232,27 @@ open class SKAction: NSObject, NSCopying {
   }
   open class func applyTorque(_ torque: CGFloat, duration: TimeInterval) -> SKAction { body(duration) { body, _, part in body.applyAngularImpulse(torque * part * duration) } }
   open class func applyImpulse(_ impulse: CGVector, duration: TimeInterval) -> SKAction { body(duration) { body, _, part in body.applyImpulse(CGVector(dx: impulse.dx * part, dy: impulse.dy * part)) } }
+  open class func applyImpulse(_ impulse: CGVector, at point: CGPoint, duration: TimeInterval) -> SKAction {
+    body(duration) { body, node, part in if let scene = node.scene { body.applyImpulse(CGVector(dx: impulse.dx * part, dy: impulse.dy * part), at: scene.convert(point, from: node)) } }
+  }
+  private class func change(_ path: ReferenceWritableKeyPath<SKPhysicsBody, CGFloat>, _ duration: TimeInterval, _ goal: @escaping (CGFloat) -> CGFloat) -> SKAction {
+    SKAction(.timed { node in
+      guard let body = node.physicsBody else { return { _, _ in } }
+      let from = body[keyPath: path], to = goal(from); return { t, _ in body[keyPath: path] = from + (to - from) * t }
+    }, duration)
+  }
+  open class func changeMass(to v: Float, duration: TimeInterval) -> SKAction { change(\.mass, duration) { _ in CGFloat(v) } }
+  open class func changeMass(by v: Float, duration: TimeInterval) -> SKAction { let a = change(\.mass, duration) { $0 + CGFloat(v) }; a.opposite = { changeMass(by: -v, duration: duration) }; return a }
+  open class func changeCharge(to v: Float, duration: TimeInterval) -> SKAction { change(\.charge, duration) { _ in CGFloat(v) } }
+  open class func changeCharge(by v: Float, duration: TimeInterval) -> SKAction { let a = change(\.charge, duration) { $0 + CGFloat(v) }; a.opposite = { changeCharge(by: -v, duration: duration) }; return a }
+  private class func field(_ duration: TimeInterval, _ goal: @escaping (Float) -> Float) -> SKAction {
+    SKAction(.timed { node in
+      guard let node = node as? SKFieldNode else { return { _, _ in } }
+      let from = node.falloff, to = goal(from); return { t, _ in node.falloff = from + (to - from) * Float(t) }
+    }, duration)
+  }
+  open class func falloff(to falloff: Float, duration: TimeInterval) -> SKAction { field(duration) { _ in falloff } }
+  open class func falloff(by falloff: Float, duration: TimeInterval) -> SKAction { let a = field(duration) { $0 + falloff }; a.opposite = { Self.falloff(by: -falloff, duration: duration) }; return a }
   open class func applyAngularImpulse(_ impulse: CGFloat, duration: TimeInterval) -> SKAction { body(duration) { body, _, part in body.applyAngularImpulse(impulse * part) } }
 
   // MARK: Everything else
@@ -259,6 +300,14 @@ open class SKAction: NSObject, NSCopying {
   open class func stereoPan(to pan: Float, duration: TimeInterval) -> SKAction { sound(duration) { _, sound in let from = sound.pan; return { sound.pan = from + (pan - from) * Float($0) } } }
   open class func stereoPan(by pan: Float, duration: TimeInterval) -> SKAction { sound(duration) { _, sound in let from = sound.pan; return { sound.pan = from + pan * Float($0) } } }
 
+  // The place of a sound in the scene makes no difference yet, and neither do walls and rooms. These only take their time.
+  open class func changeReverb(to reverb: Float, duration: TimeInterval) -> SKAction { SKAction(.wait, duration) }
+  open class func changeReverb(by reverb: Float, duration: TimeInterval) -> SKAction { SKAction(.wait, duration) }
+  open class func changeObstruction(to obstruction: Float, duration: TimeInterval) -> SKAction { SKAction(.wait, duration) }
+  open class func changeObstruction(by obstruction: Float, duration: TimeInterval) -> SKAction { SKAction(.wait, duration) }
+  open class func changeOcclusion(to occlusion: Float, duration: TimeInterval) -> SKAction { SKAction(.wait, duration) }
+  open class func changeOcclusion(by occlusion: Float, duration: TimeInterval) -> SKAction { SKAction(.wait, duration) }
+
   /// An action from an .sks file isn't read; it takes no time.
   public convenience init?(named name: String) { return nil }
   public convenience init?(named name: String, duration: TimeInterval) { return nil }
@@ -282,6 +331,9 @@ struct UnsafeSend<T>: @unchecked Sendable { let value: T; init(_ value: T) { sel
   private func advance(_ node: SKNode, _ seconds: Double) -> Double? {
     switch action.kind {
     case .instant(let run): run(node); return seconds
+    case .open(let begin):
+      if until == nil { until = begin(node) }
+      return until!(seconds) ? 0 : nil
     case .wait: time += seconds; return time >= action.duration ? time - action.duration : nil
     case .timed(let begin):
       if tick == nil { tick = begin(node) }
@@ -322,6 +374,7 @@ struct UnsafeSend<T>: @unchecked Sendable { let value: T; init(_ value: T) { sel
     }
   }
   private weak var found: SKNode?
+  private var until: ((Double) -> Bool)?
 }
 
 /// A path as short straight lines, with the way walked up to each point.
