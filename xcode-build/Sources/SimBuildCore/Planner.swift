@@ -1123,6 +1123,9 @@ public final class Planner {
         if isTestProgram {
             // The app has a main function as well. The first one is used, and the tests' objects come first.
             arguments += ["-lXCTest", "-lTesting", "-Xlinker", "--allow-multiple-definition"]
+            // Packages look up what their test support has by name, as in Apple's test bundles. Only Swift's names, so that no C library of an app
+            // takes the place of the system's.
+            arguments += ["-Xlinker", "--export-dynamic-symbol=$s*"]
         } else if target.kind.isTest { arguments += ["-Xlinker", "--unresolved-symbols=ignore-all"] }
         if !key.host, let name = mainFunction(of: target) { arguments += ["-Xlinker", "--defsym=main=\(name)"] }
         // The compiler gives a class its short name only within the library that has the class. Library and app may have one each of the same name.

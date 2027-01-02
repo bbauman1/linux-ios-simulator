@@ -54,6 +54,8 @@ This is not a sandbox. The app can still read and write anything that you can.
 
 `simbuild test` builds the unit test targets and runs them, both XCTest and Swift Testing. `-t` chooses a target and `--filter`
 takes part of a name, such as `CartTests/testTotal`. It fails if a test fails or if nothing matches.
+The program has the variables that Xcode sets, such as `XCTestConfigurationFilePath`, and its Swift names can be looked up with `dlsym`, as
+in Apple's test bundles.
 
 The app's code and the tests go into one program, so `@testable import` works. `Bundle.main` shows the app's files, plus the tests'
 own. Each run starts with an empty home folder.

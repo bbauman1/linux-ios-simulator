@@ -103,7 +103,10 @@ final class Store: @unchecked Sendable {
                     if let server, server.recordType != record.recordType { throw CKError(.invalidArguments, "The type of a record can't change") }
                     next.change += 1
                     let new = server ?? CKRecord.make(record.recordType, id)
-                    for key in policy == .allKeys ? Set(record.fields.keys).union(record.changed) : record.changed where !["___parent", "___share", "___url"].contains(key) { new.fields[key] = try record.fields[key].map { try keep($0) } }
+                    for key in policy == .allKeys ? Set(record.fields.keys).union(record.changed) : record.changed where !["___parent", "___share", "___url"].contains(key) {
+                        new.fields[key] = try record.fields[key].map { try keep($0) }
+                        if record.encrypted.contains(key) { new.encrypted.insert(key) } else { new.encrypted.remove(key) }
+                    }
                     if record.changed.contains("___parent") || policy == .allKeys { new.parent = record.parent }
                     if record.changed.contains("___share") || policy == .allKeys { new.share = record.share }
                     if server == nil, new is CKShare { new.fields["___url"] = "https://www.icloud.com/share/0" + UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(21) }

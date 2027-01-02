@@ -79,6 +79,9 @@ extension __CKRecordObjCValue {
         check(put(Int64(4)) && !put(Int64(4)) && put("4") && ada["put"] as? String == "4", "compared and set as a generic value")
         let some: any CKRecordValueProtocol = Int32(9); ada["put"] = some; same(ada["put"] as? [Int] ?? [ada["put"] as? Int ?? 0], [9], "any value")
         ada["put"] = [Int64(1), 2]; same(ada["put"] as? [Int] ?? [], [1, 2], "a list of numbers"); ada["put"] = nil
+        ada.encryptedValues["secret"] = "x"; same(ada.encryptedValues.allKeys(), ["secret"], "the fields that were set as encrypted")
+        let other = ada.copy() as! CKRecord
+        check(ada.allKeys().contains("secret") && other.encryptedValues.allKeys() == ["secret"] && ada.encryptedValues["secret"] as? String == "x", "and in a copy"); ada["secret"] = nil
         check(ada["put"] == nil && type(of: container).init(identifier: "iCloud.other") !== container, "taken out")
         let link = CKRecord.Reference(record: ada, action: .deleteSelf), archive = try NSKeyedArchiver.archivedData(withRootObject: link, requiringSecureCoding: true)
         let again = try NSKeyedUnarchiver.unarchivedObject(ofClass: CKRecord.Reference.self, from: archive)
