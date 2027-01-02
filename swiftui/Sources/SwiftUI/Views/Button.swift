@@ -172,6 +172,21 @@ private struct BarIconStyleKey: EnvironmentKey { static var defaultValue: AnySha
 extension EnvironmentValues { var barIconStyle: AnyShapeStyle? { get { self[BarIconStyleKey.self] } set { self[BarIconStyleKey.self] = newValue } } }
 public typealias DefaultButtonStyle = BorderlessButtonStyle
 public enum ControlSize: Hashable, CaseIterable, Sendable { case mini, small, regular, large, extraLarge }
+extension ControlSize {
+    var isSmall: Bool { self == .small || self == .mini }
+    /// The room around the label of a filled button.
+    var buttonPadding: EdgeInsets {
+        switch self {
+        case .large, .extraLarge: EdgeInsets(top: 15, leading: 20, bottom: 15, trailing: 20)
+        case .regular: EdgeInsets(top: 7, leading: 12, bottom: 7, trailing: 12)
+        case .small, .mini: EdgeInsets(top: 5, leading: 10, bottom: 5, trailing: 10)
+        }
+    }
+}
+extension View {
+    /// Small filled buttons are in the style subheadline, unless the app names a font.
+    func buttonFont(_ size: ControlSize) -> some View { changeEnvironment(\.font, by: size.isSmall) { if size.isSmall, $0 == nil { $0 = .subheadline } } }
+}
 private struct ControlSizeKey: EnvironmentKey { static var defaultValue: ControlSize { .regular } }
 extension EnvironmentValues { public var controlSize: ControlSize { get { self[ControlSizeKey.self] } set { self[ControlSizeKey.self] = newValue } } }
 extension View { nonisolated public func controlSize(_ size: ControlSize) -> some View { environment(\.controlSize, size) } }
@@ -179,6 +194,8 @@ extension View { nonisolated public func controlSize(_ size: ControlSize) -> som
 public struct ButtonBorderShape: Equatable, Sendable {
     enum Kind: Equatable { case automatic, capsule, circle, rounded(CGFloat?) }
     let kind: Kind
+    /// The taller a button is, the rounder. Measured from 28 to 110 points, for all sizes and fonts (page button-corners of test app 18).
+    static func radius(height: CGFloat) -> CGFloat { (height * 0.175).rounded(.up) }
     public static let automatic = Self(kind: .automatic), capsule = Self(kind: .capsule), circle = Self(kind: .circle), roundedRectangle = Self(kind: .rounded(nil))
     public static func roundedRectangle(radius: CGFloat) -> Self { Self(kind: .rounded(radius)) }
 }
@@ -189,7 +206,7 @@ extension Shape where Self == ButtonBorderShape {
 extension ButtonBorderShape: InsettableShape {
     public func path(in rect: CGRect) -> Path {
         switch kind {
-        case .automatic, .rounded(nil): RoundedRectangle(cornerRadius: 7).path(in: rect)
+        case .automatic, .rounded(nil): RoundedRectangle(cornerRadius: Self.radius(height: rect.height)).path(in: rect)
         case .rounded(let radius?): RoundedRectangle(cornerRadius: radius).path(in: rect)
         case .capsule: Capsule().path(in: rect)
         case .circle: Circle().path(in: rect)
@@ -214,18 +231,17 @@ struct FilledButtonBody: View {
     @Environment(\.buttonIsFlexible) private var isFlexible
     @Environment(\.surface) private var surface
     var body: some View {
-        let padding: (h: CGFloat, v: CGFloat, radius: CGFloat) = size == .large || size == .extraLarge ? (20, 15, 12) : size == .regular ? (12, 7, 7) : (10, 5, 14)
-        // Next to glass, buttons are capsules.
-        let shape = border.kind == .automatic || border.kind == .rounded(nil) ? (usesGlass && border.kind == .automatic ? .capsule : .roundedRectangle(radius: padding.radius)) : border
+        // Next to glass, buttons are capsules, and so are small ones.
+        let padding = size.buttonPadding, shape = border.kind == .automatic && (usesGlass || size.isSmall) ? .capsule : border
         let tint = configuration.role == .destructive ? AnyShapeStyle(Color.red.steady) : AnyShapeStyle(TintShapeStyle())
         let label = own ?? (isEnabled ? (isProminent ? AnyShapeStyle(Color.white) : tint) : AnyShapeStyle(DisabledLabelStyle()))
         let fill = !isEnabled ? AnyShapeStyle(Color.secondaryFill) : isProminent ? (configuration.role == .destructive ? tint : AnyShapeStyle(ProminentTintShapeStyle())) : ownTint.map { !$0.isAccent } == true || configuration.role == .destructive ? AnyShapeStyle(_OpacityShapeStyle(base: tint, value: 0.15)) : AnyShapeStyle(surface != nil ? Color.adaptive(0xFFFFFF, 0x000000, 0.6, 0.5) : Color.secondaryFill)
         configuration.label
-            .centersLines()
+            .centersLines().buttonFont(size)
             .frame(maxWidth: isFlexible ? .infinity : nil)
             .buttonForeground(own, label)
             .opacity(!isEnabled ? 0.75 : !configuration.isPressed ? 1 : isProminent ? 0.72 : scheme == .dark ? 0.8 : 0.55)
-            .padding(EdgeInsets(top: padding.v, leading: padding.h, bottom: padding.v, trailing: padding.h))
+            .padding(padding)
             .background(Color.white.opacity(!configuration.isPressed ? 0 : isProminent ? 0.24 : scheme == .dark ? 0.06 : 0), in: shape)
             .background(fill, in: shape)
     }

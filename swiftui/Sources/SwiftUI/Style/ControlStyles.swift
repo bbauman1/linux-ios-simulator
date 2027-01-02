@@ -183,12 +183,15 @@ public struct ButtonToggleStyle: ToggleStyle {
 }
 private struct ToggleButton: View {
     let configuration: ToggleStyleConfiguration
+    @Environment(\.controlSize) private var size
+    @Environment(\.usesGlass) private var usesGlass
+    @Environment(\.buttonBorderShape) private var border
     var body: some View {
-        let isOn = configuration.isOn
+        let isOn = configuration.isOn, shape = border.kind == .automatic && (usesGlass || size.isSmall) ? .capsule : border
         Button { configuration.isOn.toggle() } label: {
-            configuration.label.centersLines().foregroundStyle(.tint)
-                .padding(EdgeInsets(top: 7, leading: 12, bottom: 7, trailing: 12))
-                .background(isOn ? AnyShapeStyle(_OpacityShapeStyle(base: TintShapeStyle(), value: 0.15)) : AnyShapeStyle(Color.clear), in: RoundedRectangle(cornerRadius: 7))
+            configuration.label.centersLines().buttonFont(size).foregroundStyle(.tint)
+                .padding(size.buttonPadding)
+                .background(isOn ? AnyShapeStyle(_OpacityShapeStyle(base: TintShapeStyle(), value: 0.18)) : AnyShapeStyle(Color.clear), in: shape)
         }
         .buttonStyle(.plainRow)
         .accessibilityValue(Text(verbatim: isOn ? "1" : "0"))

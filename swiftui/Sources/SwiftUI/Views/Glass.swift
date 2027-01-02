@@ -333,7 +333,7 @@ private struct GlassButtonBody: View {
         case .regular: (12, 7)
         case .small, .mini: (10, 5)
         }
-        let shape = border.kind == .automatic || isInBar ? .capsule : border.kind == .rounded(nil) ? .roundedRectangle(radius: size == .large || size == .extraLarge ? 12 : 7) : border
+        let shape = border.kind == .automatic || isInBar ? .capsule : border
         let full = environment.prominentTint ?? environment.tintColor
         let tint = isProminent ? (isEnabled ? Color(full) : full.disabledOnGlass(isDark: environment.colorScheme == .dark)) : isEnabled ? glass.tint : nil
         // With a tint, the label of plain glass has its colour, and lets the light behind through.
