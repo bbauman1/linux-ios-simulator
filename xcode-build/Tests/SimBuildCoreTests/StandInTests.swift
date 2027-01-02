@@ -273,6 +273,21 @@ final class StandInTests: XCTestCase {
         XCTAssert(try XCTUnwrap(readText(folder.appending(path: "out/include/ogg/config_types.h"))).contains("ogg_int64_t"))
         XCTAssert([[], ["libogg.so.0"]].contains(library.systemLibraries))
     }
+    /// Linux's ffmpeg takes the place of one with the same first number, and of no other.
+    func testFFmpegAsFramework() throws {
+        let folder = NSTemporaryDirectory().appending(path: "stand-in-ffmpeg-\(getpid())")
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        func libraries(_ major: Int) throws -> [String] {
+            let path = folder.appending(path: "\(major)/libavutil.xcframework"), root = path.appending(path: "ios-arm64_x86_64-simulator/libavutil.framework")
+            try Files.writeIfChanged("framework module libavutil {\n  umbrella header \"avutil.h\"\n}\n", to: root.appending(path: "Modules/module.modulemap"))
+            try Files.writeIfChanged("int avutil_version(void);\n", to: root.appending(path: "Headers/avutil.h"))
+            try Files.writeIfChanged("#define LIBAVUTIL_VERSION_MAJOR  \(major)\n", to: root.appending(path: "Headers/version.h"))
+            return try XCTUnwrap(StandIn(xcframework: path)).systemLibraries
+        }
+        let installed = (56...70).filter { major in ["x86_64", "aarch64"].contains { Files.exists("/usr/lib/\($0)-linux-gnu/libavutil.so.\(major)") } }
+        for major in installed { XCTAssertEqual(try libraries(major), ["libavutil.so.\(major)"]) }
+        XCTAssertEqual(try libraries(3), [])
+    }
     func testMetalInHeaders() {
         let header = """
             #import <MetalKit/MetalKit.h>
