@@ -163,6 +163,12 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
   if (self.clipsPlainly) { c.clipsToBounds = YES; c.layer.cornerCurve = kCACornerCurveContinuous; }
   else if (!_custom) c.layer.mask = _clip;
   [self addSubview:c];
+  [self simContentStyleChanged];
+}
+// The bubble is dark when its page asks for dark. From memory of iOS, not measured.
+- (void)simContentStyleChanged {
+  UIUserInterfaceStyle s = _content.simViewController.overrideUserInterfaceStyle ?: _content.overrideUserInterfaceStyle;
+  if (s != self.overrideUserInterfaceStyle) self.overrideUserInterfaceStyle = s;
 }
 // A bubble with a colour of its own hides its glass.
 - (void)setShownPart:(CGFloat)a { if (_glass && !_custom) { _glass.alpha = _content.alpha = a; _plate.alpha = _nook.alpha = a; } else self.alpha = a; }

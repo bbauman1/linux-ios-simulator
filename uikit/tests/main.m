@@ -12601,6 +12601,10 @@ static void TestPadWindows(void) {
   [home presentViewController:note animated:NO completion:nil];
   SIMHostAdvance(0.1);
   CHECK(note.view.bounds.size.width < 300 && note.appears == 1);
+  note.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+  CHECK(note.view.superview.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark && home.view.traitCollection.userInterfaceStyle == UIUserInterfaceStyleLight, "a dark page has a dark bubble");
+  note.overrideUserInterfaceStyle = UIUserInterfaceStyleUnspecified;
+  CHECK(note.view.superview.traitCollection.userInterfaceStyle == UIUserInterfaceStyleLight);
   Window(504);
   CHECK(!t.tabBar.hidden && note.view.bounds.size.width == 504 && note.presentingViewController == t && note.appears == 1 && note.view.alpha == 1);
   Window(834);

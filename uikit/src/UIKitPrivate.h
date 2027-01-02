@@ -314,6 +314,7 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 - (BOOL)simFocusInWindow;  // takes the keyboard once it is in a window, and returns NO
 /// Notices a new light or dark setting, here and below.
 - (void)simUpdateTraits;
+- (void)simContentStyleChanged;  // the page inside asks for light or dark
 /// Space that bars over this view take from its safe area.
 @property(nonatomic, readonly, nullable) NSArray<UIView *> *simAccessibilityChildren;
 // Whether this view keeps fingers from what lies behind it until it is closed: an alert, a sheet, a menu.
