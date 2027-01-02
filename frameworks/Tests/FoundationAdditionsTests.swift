@@ -377,6 +377,13 @@ do {
   let file = FileManager.default.temporaryDirectory.appendingPathComponent("named-\(UUID().uuidString)"); try Data("x".utf8).write(to: file)
   same(NSURL.resourceValues(forKeys: [.nameKey], fromBookmarkData: try file.bookmarkData())?[.nameKey] as? String, file.lastPathComponent, "a bookmark's name"); try FileManager.default.removeItem(at: file)
 }
+do {
+  var text = try AttributedString(markdown: "Read **this** [page](https://a.b/c)"); let data = try JSONEncoder().encode(text)
+  same(try JSONDecoder().decode(AttributedString.self, from: data), text, "a text with attributes comes back")
+  text = AttributedString("plain"); same(String(decoding: try JSONEncoder().encode([text]), as: UTF8.self), "[\"plain\"]", "a plain text is a string")
+  let table = #"{"runs":["a",1,"b",0],"attributeTable":[{},{"NSLanguage":"de"}]}"#
+  text = try JSONDecoder().decode(AttributedString.self, from: Data(table.utf8)); check(String(text.characters) == "ab" && text.runs.first?.languageIdentifier == "de", "attributes in a table")
+}
 let reader = NumberFormatter(); reader.numberStyle = .decimal; reader.locale = Locale(identifier: "en_US")
 for (text, value, length) in [("1,234.5", 1234.5, 7), ("12abc", 12, 2), ("1.2.3", 1.2, 3)] {
   var object: AnyObject?, range = NSRange(location: 0, length: text.utf16.count)

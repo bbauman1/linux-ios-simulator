@@ -642,6 +642,8 @@ final class Rewriter: SyntaxVisitor {
         }
     }
     override func visit(_ n: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
+        // LinkPresentation comes after UIKit, so a share sheet's provider has nothing to override there.
+        if n.name.text == "activityViewControllerLinkMetadata" { for m in n.modifiers where m.name.text == "override" { blank(m) } }
         eraseByVersion(n.signature.returnClause?.type, n.body?.statements)
         if extensionAround(n) == nil || !isOverride(n.modifiers) { edits += bothFonts(n.name.text, n.signature, n.body) }
         rename(n.name, n.modifiers, n)
@@ -887,7 +889,7 @@ final class Rewriter: SyntaxVisitor {
     /// An app delegate's window is optional twice on Apple's platforms, once because the delegate may not have the property.
     private func isDelegatesWindow(_ e: ExprSyntax) -> Bool {
         guard let m = e.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "window", let base = m.base?.trimmedDescription else { return false }
-        return base.hasSuffix("delegate?") || base.hasSuffix("delegate!")
+        return base.hasSuffix("delegate?") || base.hasSuffix("delegate!") || base.contains(#/(^[a-z]\w*Delegate|Delegate\))[?!]?$/#)  // also a window scene's
     }
     /// An optional member of a protocol, such as a text input's keyboardAppearance, is an optional on Apple's platforms: `case .dark?:`
     override func visit(_ n: SwitchExprSyntax) -> SyntaxVisitorContinueKind {
