@@ -526,9 +526,10 @@ struct Tool: ParsableCommand {
         static let configuration = CommandConfiguration(commandName: "data-model-classes")
         @Option var output: String
         @Flag var macros = false
+        @Flag var nonisolated = false
         @Option var identifiable: [String] = []
         @Argument var path: String
-        func run() throws { try ToolSteps.dataModelClasses(path, output: output, macros: macros, identifiable: identifiable) }
+        func run() throws { try ToolSteps.dataModelClasses(path, output: output, macros: macros, nonisolated: nonisolated, identifiable: identifiable) }
     }
 
     struct ModelClass: ParsableCommand {
