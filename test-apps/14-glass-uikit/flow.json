@@ -86,6 +86,7 @@
     { "args": ["-page", "filled"], "steps": [{ "shot": "filled" }] },
     { "args": ["-page", "solid"], "steps": [{ "shot": "solid" }] },
     { "args": ["-page", "tinted"], "steps": [{ "shot": "tinted" }] },
+    { "args": ["-page", "own-views", "-views", "symbols"], "steps": [{ "shot": "own-views-symbols" }] },
     { "args": ["-page", "own-views", "-views", "segments"], "steps": [{ "shot": "own-views-segments" }] }
   ]
 }

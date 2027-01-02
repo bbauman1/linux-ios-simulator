@@ -21,6 +21,11 @@ struct GlassApp: App {
             case "controls-on-glass": ControlsOnGlassPage()
             case "grays-on-materials": GraysOnMaterialsPage()
             case "texts-on-materials": TextsOnMaterialsPage()
+            case "texts-on-other-materials": TextsOnMaterialsPage(materials: [.thinMaterial, .ultraThickMaterial, .bar])
+            case "wide-symbols": WideSymbolsPage()
+            case "tall-buttons": TallButtonsPage()
+            case "scheme-tint": SchemeTintPage()
+            case "between-tints": BetweenTintsPage()
             case "inline-large": InlineLargePage()
             case "prominent-tab": if #available(iOS 27.0, *) { ProminentTabPage() }
             case "beyond-safe-area": BeyondSafeAreaPage()
