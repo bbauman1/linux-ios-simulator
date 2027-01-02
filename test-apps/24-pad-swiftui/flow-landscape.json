@@ -1,6 +1,7 @@
 {
   "devices": ["ipad18", "ipad27"],
   "scenarios": [
+    { "args": ["-page", "tabs-bars"], "steps": [{ "shot": "bars-small" }, { "tapLabel": "Middle" }, { "wait": 1.2 }, { "shot": "bars-middle" }, { "tapLabel": "Picker" }, { "wait": 1.2 }, { "shot": "bars-picker" }, { "tapLabel": "Many" }, { "wait": 1.2 }, { "shot": "bars-many" }, { "tapLabel": "Search" }, { "wait": 1.2 }, { "shot": "bars-search" }] },
     {"args": ["-page", "split"], "steps": [{"shot": "split"}, {"tapAt": [32, 46], "tapAt27": [288, 54]}, {"wait": 1.2}, {"shot": "split-sidebar"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"tapLabel": "Sent"}, {"wait": 1.2}, {"shot": "split-picked"}]},
     {"args": ["-page", "split-balanced"], "steps": [{"shot": "balanced"}, {"tapAt": [32, 46], "tapAt27": [288, 54]}, {"wait": 1.2}, {"shot": "balanced-sidebar"}]},
     {"args": ["-page", "split-prominent"], "steps": [{"shot": "prominent"}, {"tapAt": [32, 46], "tapAt27": []}, {"wait": 1.2}, {"shot": "prominent-sidebar"}]},
@@ -39,6 +40,8 @@
     {"args": ["-page", "navigation-view"], "steps": [{"shot": "older-one"}]},
     {"args": ["-page", "navigation-view-two"], "steps": [{"shot": "older-two"}, {"tapLabel": "Folder 2"}, {"wait": 1.2}, {"shot": "older-two-picked"}]},
     {"args": ["-page", "navigation-view-three"], "steps": [{"shot": "older-three"}]},
-    {"args": ["-page", "navigation-view-stack"], "steps": [{"shot": "older-stack"}]}
+    {"args": ["-page", "navigation-view-stack"], "steps": [{"shot": "older-stack"}]},
+    { "args": ["-page", "tabs-split"], "steps": [{ "shot": "tabs-split" }, { "tapLabel": "Hide Sidebar" }, { "wait": 1.2 }, { "shot": "tabs-split-toggled" }, { "tapLabel": "Home" }, { "wait": 1.2 }, { "shot": "tabs-split-home" }] },
+    { "args": ["-page", "split-links"], "steps": [{ "shot": "split-links" }, { "tapLabel": "Sent" }, { "wait": 1.2 }, { "shot": "split-links-picked" }] }
   ]
 }

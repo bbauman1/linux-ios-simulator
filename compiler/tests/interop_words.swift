@@ -1,4 +1,4 @@
-// The word finder that GNUstep lacks, and streams to a host.
+// The word finder that GNUstep lacks, streams to a host, and errors without details.
 import Foundation
 
 nonisolated(unsafe) var failed = 0
@@ -17,4 +17,10 @@ check(tagger.tokenRange(at: 5, unit: .word) == NSRange(location: 4, length: 3), 
 var input: InputStream?, output: OutputStream?
 Stream.getStreamsToHost(withName: "localhost", port: 9, inputStream: &input, outputStream: &output)
 check(input != nil && output != nil, "streams to a host")
+
+// They share one empty dictionary, which the second error found released
+enum Plain: Error { case one }
+var kept: [NSDictionary] = []
+for _ in 0..<50 { autoreleasepool { kept.append((Plain.one as NSError).userInfo as NSDictionary); _ = Plain.one.localizedDescription } }
+check(kept.allSatisfy { $0.count == 0 }, "errors without details")
 exit(failed == 0 ? 0 : 1)

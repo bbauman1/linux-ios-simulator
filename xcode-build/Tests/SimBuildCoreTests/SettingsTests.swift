@@ -204,6 +204,10 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(ToolSteps.nameBundle("let a = text(bundle: #bundle)", hasOwn: true) == "let a = text(bundle: Foundation.Bundle.module)")
         #expect(ToolSteps.nameBundle("let a = text(bundle: #bundle)", hasOwn: false) == "let a = text(bundle: Foundation.Bundle._simOwn(#dsohandle))")
         #expect(ToolSteps.nameBundle("let bundles = 1", hasOwn: true) == nil)
+        #expect(ToolSteps.nameBindable("import SwiftUI\n@Bindable var a: A\nlet b = Bindable(a).name, c: Bindable<A>") == "import SwiftUI\n@SwiftUI.Bindable var a: A\nlet b = SwiftUI.Bindable(a).name, c: SwiftUI.Bindable<A>")
+        #expect(ToolSteps.nameBindable("import SwiftUI\n@Perception.Bindable var a: A\nlet b = Perception.Bindable(a)") == nil)
+        #expect(ToolSteps.nameBindable("@Bindable var a: A") == nil)
+        #expect(ToolSteps.nameBindable("import SwiftUI\nstruct Bindable<A> {}") == nil)
     }
 
     @Test func filesOfOtherSystemsAreLeftOut() {

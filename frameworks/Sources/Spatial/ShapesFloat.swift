@@ -34,6 +34,9 @@ public struct Angle2DFloat: Hashable, Codable, Sendable, Comparable {
 }
 public func cos(_ a: Angle2DFloat) -> Float { Foundation.cos(a.radians) }
 public func sin(_ a: Angle2DFloat) -> Float { Foundation.sin(a.radians) }
+public func cosh(_ a: Angle2DFloat) -> Float { Foundation.cosh(a.radians) }
+public func sinh(_ a: Angle2DFloat) -> Float { Foundation.sinh(a.radians) }
+public func tanh(_ a: Angle2DFloat) -> Float { Foundation.tanh(a.radians) }
 public func tan(_ a: Angle2DFloat) -> Float { Foundation.tan(a.radians) }
 
 // MARK: What shapes have in common

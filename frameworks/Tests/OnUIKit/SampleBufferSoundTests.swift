@@ -67,7 +67,7 @@ import AudioToolbox
 
     same(await clock.removeRenderer(sound, at: .invalid), true, "removed"); same(clock.renderers.count, 0, "none left"); same(await clock.removeRenderer(sound, at: .invalid), false, "not there"); NotificationCenter.default.removeObserver(posted)
     var odd = AudioStreamBasicDescription(); odd.mFormatID = 0x3f3f3f3f; odd.mSampleRate = 8000; odd.mChannelsPerFrame = 1; var format: CMFormatDescription?, out: CMSampleBuffer?; _ = CMAudioFormatDescriptionCreate(allocator: nil, asbd: &odd, layoutSize: 0, layout: nil, magicCookieSize: 3, magicCookie: [UInt8(1), 2, 3], extensions: nil, formatDescriptionOut: &format)
-    var bytes = 0; same(CMAudioFormatDescriptionGetMagicCookie(format!, sizeOut: &bytes)?.load(fromByteOffset: 2, as: UInt8.self), 3, "cookie"); same(bytes, 3, "its size")
+    var bytes = 0; same(CMAudioFormatDescriptionGetMagicCookie(format!, sizeOut: &bytes)?.load(fromByteOffset: 2, as: UInt8.self), 3, "cookie"); same(bytes, 3, "its size"); same(AVAudioFormat(cmAudioFormatDescription: format!).magicCookie, format!.magicCookie, "a format keeps it")
     _ = CMAudioSampleBufferCreateReadyWithPacketDescriptions(allocator: nil, dataBuffer: CMBlockBuffer(copying: Data([1, 2])), formatDescription: format!, sampleCount: 1, presentationTimeStamp: .zero, packetDescriptions: nil, sampleBufferOut: &out); sound.enqueue(out!); same(sound.status, .failed, "an unknown kind fails"); check(sound.error != nil, "and says so")
     finish("Sample buffer sound")
   }

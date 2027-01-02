@@ -116,11 +116,14 @@ extern UIColor *SIMOffOnGlass(UIColor *tint, UITraitCollection *t);
 @class UITabBarItem, UITab, UITabBarController;
 extern CGFloat SIMTopRow(void);
 #define SIMTopTabsRow SIMTopRow()
+NSString *SIMSpokenSymbol(UIImage *image);  // for buttons without a name
 @interface SIMTopTabs : UIView
 - (void)showItems:(NSArray<UITabBarItem *> *)items icons:(NSArray<UITabBarItem *> *)icons;  // those without their names
 @property(nonatomic) UITabBarItem *selectedItem;
 @property(nonatomic, copy) void (^tapped)(UITabBarItem *item);
 @property(nonatomic, copy) dispatch_block_t toggle;  // opens the sidebar; nil without one
+@property(nonatomic, copy) dispatch_block_t moved;   // the capsule with the tabs starts at another place
+@property(nonatomic, readonly) CGFloat simStart;
 @end
 @interface SIMTabSidebar : UIView
 @property(class, nonatomic, readonly) CGFloat width;
@@ -170,6 +173,7 @@ extern BOOL SIMInFloatingColumn(UIView *view);
 @property(nonatomic, copy) void (^simToggle)(void);  // shows and hides the columns of a split view
 @property(nonatomic) BOOL simTallRow;                  // as high as the row of the tabs, which are in a sidebar now
 @property(nonatomic) BOOL simUnderTabs;                // tabs are in the middle of its row, instead of the title
+@property(nonatomic, readonly) BOOL simTabsAway;       // a search field takes their place now
 @end
 @interface SIMGlassView : UIView
 - (instancetype)initWithKind:(SrGlass)kind;
@@ -416,6 +420,9 @@ void SIMDrawSpokes(CGContextRef c, CGFloat inner, CGFloat outer, CGFloat width, 
 - (void)simChanged;
 @end
 @interface UITabBarController () <SIMBarOwner>
+@property(nonatomic, readonly) BOOL simTopShows;        // its tabs are at the top of a wide window
+- (void)simShowTabs;
+@property(nonatomic, readonly) CGFloat simTabsStart;     // where those begin, or 0
 @property(nonatomic, readonly) CGFloat simBarHeight;  // without the home indicator's space
 @property(nonatomic, readonly) BOOL simBarAway;
 /// Puts the bar into a page that is about to move, and back again.
@@ -468,6 +475,8 @@ extern id SIMDropPlaceholder(UIScrollView *list, SIMPlaceholders *places, UIDrag
 - (BOOL)simHoldsItemAt:(CGPoint)point;
 @end
 @interface UITableView ()
+/// Whether a plain table has a line above its first row on iOS 26 too, as the list of the More tab does.
+@property(nonatomic) BOOL simStartsWithLine;
 /// Placeholders for what was dropped; nil unless there are some. See UIDropPlaceholder.m.
 @property(nonatomic, strong, nullable) SIMPlaceholders *simPlaceholders;
 /// Makes room for a dragged item that starts at `path`; `simGapTo:` gives where it would land.
@@ -710,6 +719,7 @@ static inline BOOL SIMKeyboardIsNumeric(UIKeyboardType t) { return t == UIKeyboa
 @property(nonatomic) BOOL simFloats;
 /// In a tab bar that turns into the field (iOS 27): narrower space before the close button above the keyboard.
 @property(nonatomic) BOOL simTight;
+@property(nonatomic) BOOL simNoClose;  // iOS 27, in place of an iPad's tabs: no button to end it, the keyboard does
 /// The round search button the field grows out of and shrinks back into, in its coordinates. CGRectNull once it is a field.
 @property(nonatomic) CGRect simButton;
 /// The tab bar controller moves it back into the button; the navigation bar leaves it alone.
