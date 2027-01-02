@@ -29,8 +29,11 @@ open class UIHostingController<Content: View>: UIViewController {
             self?.setNeedsStatusBarAppearanceUpdate()
             self?.setNeedsUpdateOfHomeIndicatorAutoHidden()
         }
+        content.onBar = { [weak self] in self?.show($0) }
         view = content
     }
+    private var barItems = HostedBarItems()
+    private func show(_ bar: HostedBar) { barItems.show(bar, on: self, environment: content) }
     public var sizingOptions: UIHostingControllerSizingOptions = [] {
         didSet { content.sizesContent = sizingOptions.contains(.intrinsicContentSize); content.invalidateIntrinsicContentSize() }
     }

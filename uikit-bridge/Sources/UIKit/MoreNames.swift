@@ -168,6 +168,7 @@ extension UILayoutPriority {
   nonisolated public static func -= (a: inout Self, b: Float) { a = a - b }
 }
 extension UISegmentedControl { nonisolated public static var noSegment: Int { -1 } }
+@available(swift, obsoleted: 4.2, renamed: "UISegmentedControl.noSegment") public var UISegmentedControlNoSegment: Int { -1 }
 // Objective-C may let go of its block a little after the call, which `withoutActuallyEscaping` alone takes for an error. So the block
 // only knows where the closure is, and doesn't own it.
 @MainActor private func _borrowed(_ work: () -> Void, _ body: ((() -> Void)?) -> Void) {

@@ -685,6 +685,8 @@ static UIMenuElement *MenuElement(UIBarButtonItem *b);
   CGSize given = _titleView ? TitleViewSize(_titleView) : _title.intrinsicContentSize, t = given;
   NSArray<NSValue *> *was = _titleView ? objc_getAssociatedObject(_titleView, &kFitted) : nil;
   const BOOL unsized = CGSizeEqualToSize(was && CGSizeEqualToSize(was[1].CGSizeValue, _titleView.bounds.size) ? was[0].CGSizeValue : _titleView.bounds.size, CGSizeZero);
+  // iOS 18 cuts it to the bar's height, measured. On 27.2 it may be higher.
+  if (!Glass() && _titleView && _titleRow <= 0) t.height = MIN(t.height, h);
   CGFloat arrow = _opener ? kTitleArrow : 0;
   t.width += arrow;
   CGSize u = _sub ? SubSize(_sub, MAX(0, w - l - r - 8)) : CGSizeZero;

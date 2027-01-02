@@ -265,7 +265,8 @@ FIXES = {
     # A delegate that takes [String: String] as the attributes is only called with exactly this type.
     # GNUstep's search is abstract: starting it stops the app. Swift gets the one of FoundationAdditions.
     'NSMetadata.h': [(r'\A', '#ifndef __swift__\n'), (r'\Z', '\n#endif\n')],
-    'NSNetServices.h': [(r'(?<=dataFromTXTRecordDictionary: \()NSDictionary \*', 'NSDictionary<NSString *, NSData *> *'), (r'NSDictionary \*(?=\) dictionaryFromTXTRecordData)', 'NSDictionary<NSString *, NSData *> *'), (r'\(NSDictionary \*\) ?(?=errorDict;)', '(NSDictionary<NSString *, NSNumber *> *)')],
+    # GNUstep's need a running Avahi service. Swift gets those of FoundationAdditions, which find services of this machine without it.
+    'NSNetServices.h': [(r'\A', '#ifndef __swift__\n'), (r'\Z', '\n#endif\n')],
     'NSXMLParser.h': [(r'attributes: \(nullable NSDictionary ?\*\)', 'attributes: (NSDictionary<NSString *, NSString *> *)'),
                       (r'(namespaceURI|qualifiedName): \((?=NSString ?\*\))', r'\1: (nullable ')],
     'NSException.h': [(r'^@class\s+NSDictionary;', r'\g<0>\ntypedef NSString *NSExceptionName;'), (r'^GS_EXPORT NSString ?\* ?const (?=NS\w+Exception;)', 'GS_EXPORT NSExceptionName const '),
@@ -366,7 +367,7 @@ FIXES = {
                          (r'(?<=format: \()NSPropertyListFormat\*', 'nullable NSPropertyListFormat *')],
     'NSRegularExpression.h': [(r'^- \(NSArray\*\)(?= matchesInString)', '- (NSArray<NSTextCheckingResult *> *)'), (r'(?<=usingBlock: \()GSRegexBlock', 'void (NS_NOESCAPE ^)(NSTextCheckingResult *_Nullable, NSMatchingFlags, BOOL *_Nonnull)')],
     'NSDecimalNumber.h': [(r'(?<=ehavior:\()id ?<NSDecimalNumberBehaviors>\)', 'nullable id<NSDecimalNumberBehaviors>)'), (r'(?<=WithString:)\(NSString \*\)(?=numeric|number)', '(nullable NSString *)'), (r'locale:\s*\((?:nullable )?NSDictionary[^)]*\)', 'locale:(nullable id)')],
-    'NSProgress.h': [(r'(?#newer)^@property \(readwrite, nonatomic\) (GSProgress\w+Handler) ', r'@property (readwrite, nonatomic, copy, nullable) \1 '), (r'^@property \([^)]*\) (NSProgressKind|NSProgressFileOperationKind) (?=\w+;)', r'@property (readwrite, nonatomic, copy, nullable) \1 '), (r'^@property \(class, readonly, nonatomic, nullable\) NSProgress \* currentProgress;', '+ (nullable NSProgress *) currentProgress;'),
+    'NSProgress.h': [(r'(?#newer)nonnull\) (?=NSString \* localized(?:Additional)?Description;)', 'null_resettable) '), (r'(?#newer)^@property \(readwrite, nonatomic\) (GSProgress\w+Handler) ', r'@property (readwrite, nonatomic, copy, nullable) \1 '), (r'^@property \([^)]*\) (NSProgressKind|NSProgressFileOperationKind) (?=\w+;)', r'@property (readwrite, nonatomic, copy, nullable) \1 '), (r'^@property \(class, readonly, nonatomic, nullable\) NSProgress \* currentProgress;', '+ (nullable NSProgress *) currentProgress;'),
                      # Numbers in Swift, see MoreNames.swift. The getter's name has a typing error in GNUstep.
                      (r'(?<=NSNumber \* )estimatedTimeRemaining;', 'estimatedTimeRemaining __attribute__((swift_private));'), (r'^- \(void\) set(Throughput|EstimatedTimeRemaining): \(NSNumber \*\)n;', ''),
                      (r'^@property \([^)]*\) NSNumber \* throughtput;', '@property (readwrite, nonatomic, copy, nullable, getter=throughtput) NSNumber *throughput __attribute__((swift_private));'),

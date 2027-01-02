@@ -158,6 +158,9 @@ CGPathRef CGPathRetain(CGPathRef p) { return p ? (CGPathRef)(__bridge_retained v
 void CGPathRelease(CGPathRef p) { if (p) { id o = (__bridge_transfer id)(void *)p; (void)o; } }
 void CGPathMoveToPoint(CGMutablePathRef p, const CGAffineTransform *m, CGFloat x, CGFloat y) { CGPoint a = Map(m, x, y); sr_path_move(P(p), a.x, a.y); }
 void CGPathAddLineToPoint(CGMutablePathRef p, const CGAffineTransform *m, CGFloat x, CGFloat y) { CGPoint a = Map(m, x, y); sr_path_line(P(p), a.x, a.y); }
+void CGPathAddLines(CGMutablePathRef p, const CGAffineTransform *m, const CGPoint *points, size_t count) {
+  for (size_t i = 0; i < count; i++) (i ? CGPathAddLineToPoint : CGPathMoveToPoint)(p, m, points[i].x, points[i].y);
+}
 void CGPathAddQuadCurveToPoint(CGMutablePathRef p, const CGAffineTransform *m, CGFloat cx, CGFloat cy, CGFloat x, CGFloat y) {
   CGPoint c = Map(m, cx, cy), a = Map(m, x, y);
   sr_path_quad(P(p), c.x, c.y, a.x, a.y);
